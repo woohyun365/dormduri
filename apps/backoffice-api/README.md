@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업과 공개 법적 문서의 초안·게시·철회 승인을 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
+작업, 공개 법적 문서의 초안·게시·철회 승인과 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
 ## 1. 경계
@@ -14,7 +14,8 @@
 - DB에는 LOGIN user 둘로 접속한다. API 요청은 `dormduri_backoffice`(`backoffice_runtime`), 정리 작업은
   `dormduri_backoffice_retention`(`backoffice_retention`)이다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 둘 다 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표), §8).
+  법적 문서의 초안·판 table(판은 철회 시각만 고침)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표), §8). 운영
+  요약은 `SupportTicket`(`status`·`lastMessageAt`)과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
 - 화면(`apps/backoffice-web`)은 이 API가 준 session token을 `dormduri_bo_session` cookie에 두고 `Authorization: Bearer`로
@@ -24,17 +25,18 @@
 
 의존 방향은 `platform` ← `audit` ← `access-control/roles` ← `admin-identity` ← `access-control` ← `legal`이다. 예외는 다른 module을
 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
-모든 module의 controller와 session이 쓴다.
+모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator만 쓴다.
 
-| 모듈                                       | 책임                                                                                                 |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `src/platform`                             | 설정·시계·Prisma client 둘·HTTP 오류 형식·log 가림·metric                                            |
-| `src/audit`                                | 감사 기록(`AdminAuditWriter`)·조회·점검 기록과 관리자 기록 정리 작업(`retention/`)                   |
-| `src/access-control/roles`                 | 역할 부여·회수 행(`RoleAssignmentStore`). 초대 등록의 bootstrap 부여와 승인 결과가 같은 store를 쓴다 |
-| `src/admin-identity`                       | 비밀번호·passkey·TOTP·복구 code, 로그인·잠금, session·재인증, 초대·등록·비활성화, `bootstrap-owner`  |
-| `src/access-control`                       | 권한 상수와 역할 묶음, 전역 guard, 승인 요청과 직무 분리                                             |
-| `src/legal`                                | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                          |
-| `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                          |
+| 모듈                                       | 책임                                                                                                                   |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `src/platform`                             | 설정·시계·Prisma client 둘·HTTP 오류 형식·log 가림·metric                                                              |
+| `src/audit`                                | 감사 기록(`AdminAuditWriter`)·조회·점검 기록과 관리자 기록 정리 작업(`retention/`)                                     |
+| `src/access-control/roles`                 | 역할 부여·회수 행(`RoleAssignmentStore`). 초대 등록의 bootstrap 부여와 승인 결과가 같은 store를 쓴다                   |
+| `src/admin-identity`                       | 비밀번호·passkey·TOTP·복구 code, 로그인·잠금, session·재인증, 초대·등록·비활성화, `bootstrap-owner`                    |
+| `src/access-control`                       | 권한 상수와 역할 묶음, 전역 guard, 승인 요청과 직무 분리                                                               |
+| `src/legal`                                | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                            |
+| `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다)과 관리자 table 유지 지표(15분마다), 경보 기준 상수 |
+| `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                            |
 
 ## 3. 인증과 session
 
@@ -106,18 +108,19 @@ node dist/cli/bootstrap-owner.js --email <owner email> --display-name <이름>
 
 ## 6. 환경변수
 
-| 이름                                     | 뜻                                                             |
-| ---------------------------------------- | -------------------------------------------------------------- |
-| `BACKOFFICE_DATABASE_URL`                | `dormduri_backoffice` 접속 URL(필수)                           |
-| `BACKOFFICE_RETENTION_DATABASE_URL`      | `dormduri_backoffice_retention` 접속 URL(필수, 위와 달라야 함) |
-| `BACKOFFICE_TOTP_ENCRYPTION_KEY`         | TOTP 비밀 암호화 key, base64 32 byte(필수)                     |
-| `BACKOFFICE_METRICS_BEARER_TOKEN`        | `/internal/metrics` bearer token, 32자 이상(production 필수)   |
-| `BACKOFFICE_API_PORT`                    | 기본 4310                                                      |
-| `BACKOFFICE_DATABASE_POOL_MAX`           | 기본 5                                                         |
-| `BACKOFFICE_RETENTION_DATABASE_POOL_MAX` | 기본 1                                                         |
-| `BACKOFFICE_RETENTION_JOB_ENABLED`       | 정리 작업 실행 여부(기본: production만)                        |
-| `BACKOFFICE_RETENTION_JOB_INTERVAL_MS`   | 기본 3600000                                                   |
-| `BACKOFFICE_LOG_LEVEL`                   | `debug`·`info`·`warn`·`error`, 기본 `info`                     |
+| 이름                                      | 뜻                                                             |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| `BACKOFFICE_DATABASE_URL`                 | `dormduri_backoffice` 접속 URL(필수)                           |
+| `BACKOFFICE_RETENTION_DATABASE_URL`       | `dormduri_backoffice_retention` 접속 URL(필수, 위와 달라야 함) |
+| `BACKOFFICE_TOTP_ENCRYPTION_KEY`          | TOTP 비밀 암호화 key, base64 32 byte(필수)                     |
+| `BACKOFFICE_METRICS_BEARER_TOKEN`         | `/internal/metrics` bearer token, 32자 이상(production 필수)   |
+| `BACKOFFICE_API_PORT`                     | 기본 4310                                                      |
+| `BACKOFFICE_DATABASE_POOL_MAX`            | 기본 5                                                         |
+| `BACKOFFICE_RETENTION_DATABASE_POOL_MAX`  | 기본 1                                                         |
+| `BACKOFFICE_RETENTION_JOB_ENABLED`        | 정리 작업 실행 여부(기본: production만)                        |
+| `BACKOFFICE_RETENTION_JOB_INTERVAL_MS`    | 기본 3600000                                                   |
+| `BACKOFFICE_OPERATIONS_COLLECTOR_ENABLED` | 처리 대기·table 유지 지표 수집 여부(기본: production만)        |
+| `BACKOFFICE_LOG_LEVEL`                    | `debug`·`info`·`warn`·`error`, 기본 `info`                     |
 
 설정 오류는 값이 아니라 이름만 출력한다. Log는 pino JSON이고 비밀번호·code·token·passkey 응답·email·사유를 key와 문자열
 pattern으로 가린다.

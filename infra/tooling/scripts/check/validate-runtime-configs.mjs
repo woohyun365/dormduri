@@ -442,6 +442,12 @@ function validateAlertmanager() {
     )
       .replaceAll('__SLACK_ALERT_WEBHOOK_URL__', webhook)
       .replaceAll('__SLACK_ALERT_CHANNEL__', '#ci-alerts')
+      // 운영 channel receiver 둘(channel="operations")도 같은 검사를 받는다.
+      .replaceAll(
+        '__SLACK_OPERATIONS_WEBHOOK_URL__',
+        webhook && 'https://hooks.slack.com/services/fixture/fixture/operations',
+      )
+      .replaceAll('__SLACK_OPERATIONS_CHANNEL__', '#ci-operations')
       .replaceAll('__OBSERVABILITY_ENV__', 'ci');
     const configPath = resolve(temporaryDirectory, `${name}.yml`);
     writeFileSync(configPath, rendered);

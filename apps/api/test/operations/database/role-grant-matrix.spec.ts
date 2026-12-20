@@ -500,13 +500,16 @@ describe('DB role grant table', () => {
     expect(rowsFor('DataDisposalRecord', 'app_runtime')).toEqual([]);
     // Backoffice roles reach the admin tables; other tables arrive per feature, each adding only the tables, columns and
     // actions its production call sites use (infra/database/README.md, new role step; decision D-BOF4). The next case
-    // bounds what any feature may add. The legal feature adds the legal drafts and versions, never "UserAccount".
+    // bounds what any feature may add. The legal feature adds the legal drafts and versions, never "UserAccount"; the
+    // operations overview and queue collector read the queue state and time columns of tickets and reports only.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
         .filter((row) => !ADMIN_TABLES.includes(row.table))
         .map(describeRow),
     ).toEqual([
+      'ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt',
+      'SupportTicket,backoffice_runtime,SELECT,status lastMessageAt',
       'LegalDocumentVersion,backoffice_runtime,SELECT INSERT,',
       'LegalDocumentVersion,backoffice_runtime,UPDATE,withdrawnAt updatedAt',
       'LegalDocumentDraft,backoffice_runtime,SELECT INSERT UPDATE,',

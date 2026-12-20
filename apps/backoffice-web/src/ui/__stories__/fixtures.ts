@@ -5,6 +5,7 @@ import type {
   BackofficePermission,
   InvitationCreatedResponse,
   LoginPasswordResponse,
+  OperationsOverviewResponse,
   RegistrationOptionsResponse,
   RoleCatalogResponse,
   SessionInfoResponse,
@@ -436,4 +437,47 @@ export const invitationCreated: InvitationCreatedResponse = {
 export const passkeyOptions: WebAuthnChallengeResponse = {
   challengeId: '00000000-0000-4000-8000-000000000404',
   options: creationOptions,
+};
+
+/** The owner session with the operations summary permission (the home's 운영 현황 card reads with it). */
+export const operationsReaderSession: SessionInfoResponse = {
+  ...ownerSession,
+  permissions: [...OWNER_PERMISSIONS, 'admin:operations:read'],
+};
+
+const OPERATIONS_THRESHOLDS: OperationsOverviewResponse['thresholds'] = {
+  supportTicketWaitSeconds: 86_400,
+  reportCaseWaitSeconds: 86_400,
+  highRiskReportWaitSeconds: 14_400,
+};
+
+/** Every kind past its threshold: a support ticket and a low-risk report over a day, a high-risk report over 4 hours. */
+export const operationsOverviewExceeded: OperationsOverviewResponse = {
+  measuredAt: '2026-11-24T09:58:00+09:00',
+  supportTickets: { waiting: 3, oldestWaitSeconds: 93_600 },
+  reportCases: [
+    { riskTier: 'LOW', unreviewed: 2, oldestWaitSeconds: 90_000 },
+    { riskTier: 'MEDIUM', unreviewed: 0, oldestWaitSeconds: null },
+    { riskTier: 'HIGH', unreviewed: 1, oldestWaitSeconds: 18_000 },
+  ],
+  thresholds: OPERATIONS_THRESHOLDS,
+  exceeded: [
+    'SUPPORT_TICKET_WAIT',
+    'REPORT_CASE_WAIT',
+    'HIGH_RISK_REPORT_UNREVIEWED',
+    'HIGH_RISK_REPORT_WAIT',
+  ],
+};
+
+/** Waiting items all within their thresholds. */
+export const operationsOverviewQuiet: OperationsOverviewResponse = {
+  measuredAt: '2026-11-24T09:58:00+09:00',
+  supportTickets: { waiting: 1, oldestWaitSeconds: 1_200 },
+  reportCases: [
+    { riskTier: 'LOW', unreviewed: 1, oldestWaitSeconds: 45 },
+    { riskTier: 'MEDIUM', unreviewed: 2, oldestWaitSeconds: 7_200 },
+    { riskTier: 'HIGH', unreviewed: 0, oldestWaitSeconds: null },
+  ],
+  thresholds: OPERATIONS_THRESHOLDS,
+  exceeded: [],
 };

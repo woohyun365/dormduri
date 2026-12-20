@@ -7,6 +7,8 @@ RENDERED_CONFIG=${ALERTMANAGER_RENDERED_CONFIG:-$RENDER_DIR/alertmanager.yml}
 ENABLED=${SLACK_ALERTMANAGER_ENABLED:-false}
 WEBHOOK_URL=${SLACK_ALERT_WEBHOOK_URL:-}
 CHANNEL=${SLACK_ALERT_CHANNEL:-#dormduri-alerts}
+OPERATIONS_WEBHOOK_URL=${SLACK_OPERATIONS_WEBHOOK_URL:-}
+OPERATIONS_CHANNEL=${SLACK_OPERATIONS_CHANNEL:-#dormduri-operations}
 OBS_ENV=${OBSERVABILITY_ENV:-local}
 STRICT=${OBSERVABILITY_STRICT:-false}
 RETENTION=${ALERTMANAGER_RETENTION:-120h}
@@ -23,6 +25,12 @@ escape_sed_replacement() {
 }
 
 mkdir -p "$RENDER_DIR"
+
+# 운영 channel webhook은 선택 값이다. 없으면 운영 경보도 장애 channel로 간다(운영 배포와 같은 규칙, Owner BO-PR3-Q1).
+if is_placeholder_url "$OPERATIONS_WEBHOOK_URL"; then
+  OPERATIONS_WEBHOOK_URL=$WEBHOOK_URL
+  OPERATIONS_CHANNEL=$CHANNEL
+fi
 
 if [ "$STRICT" = 'true' ]; then
   if [ "$OBS_ENV" != 'production' ]; then
@@ -44,6 +52,8 @@ fi
 sed \
   -e "s|__SLACK_ALERT_WEBHOOK_URL__|$(escape_sed_replacement "$WEBHOOK_URL")|g" \
   -e "s|__SLACK_ALERT_CHANNEL__|$(escape_sed_replacement "$CHANNEL")|g" \
+  -e "s|__SLACK_OPERATIONS_WEBHOOK_URL__|$(escape_sed_replacement "$OPERATIONS_WEBHOOK_URL")|g" \
+  -e "s|__SLACK_OPERATIONS_CHANNEL__|$(escape_sed_replacement "$OPERATIONS_CHANNEL")|g" \
   -e "s|__OBSERVABILITY_ENV__|$(escape_sed_replacement "$OBS_ENV")|g" \
   "$TEMPLATE" > "$RENDERED_CONFIG"
 

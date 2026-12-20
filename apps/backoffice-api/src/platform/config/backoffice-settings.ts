@@ -50,6 +50,7 @@ const backofficeEnvSchema = z
       .min(60_000)
       .max(86_400_000)
       .default(3_600_000),
+    BACKOFFICE_OPERATIONS_COLLECTOR_ENABLED: booleanFlag.optional(),
     BACKOFFICE_LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   })
   .superRefine((env, context) => {
@@ -82,6 +83,8 @@ export interface BackofficeSettings {
   readonly totpEncryptionKey: Buffer;
   readonly metricsBearerToken: string | null;
   readonly retentionJob: { readonly enabled: boolean; readonly intervalMs: number };
+  /** Operations queue collector and admin table statistics (D-BOF6, DA-14). */
+  readonly operationsCollector: { readonly enabled: boolean };
   readonly logLevel: 'debug' | 'info' | 'warn' | 'error';
 }
 
@@ -115,6 +118,9 @@ export function loadBackofficeSettings(env: NodeJS.ProcessEnv): BackofficeSettin
     retentionJob: {
       enabled: value.BACKOFFICE_RETENTION_JOB_ENABLED ?? value.NODE_ENV === 'production',
       intervalMs: value.BACKOFFICE_RETENTION_JOB_INTERVAL_MS,
+    },
+    operationsCollector: {
+      enabled: value.BACKOFFICE_OPERATIONS_COLLECTOR_ENABLED ?? value.NODE_ENV === 'production',
     },
     logLevel: value.BACKOFFICE_LOG_LEVEL,
   };

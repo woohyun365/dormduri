@@ -31,13 +31,13 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
 
 ## Secret 묶음
 
-| Secret 이름                          | Key                                                                                                              | 읽는 주체                                   |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 21개, 선택 `optionalFiles`(`SENTRY_DSN`)          | host role(API 배포 document, restore drill) |
-| `/dormduri/production/api/migration` | `MIGRATION_DATABASE_URL`                                                                                         | host role(migrate one-off, restore drill)   |
-| `/dormduri/production/observability` | `SLACK_ALERT_WEBHOOK_URL`, `GRAFANA_ADMIN_PASSWORD`, 선택 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` | host role(관측 배포)                        |
-| `/dormduri/production/backoffice`    | `apps/backoffice-api/docker/secret-mount.contract.json`의 `requiredFiles` 6개                                    | 백오피스 host role(백오피스 배포 document)  |
-| RDS 관리 master secret(이름은 RDS)   | master user                                                                                                      | 사람(break-glass)만                         |
+| Secret 이름                          | Key                                                                                                                                             | 읽는 주체                                   |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 21개, 선택 `optionalFiles`(`SENTRY_DSN`)                                         | host role(API 배포 document, restore drill) |
+| `/dormduri/production/api/migration` | `MIGRATION_DATABASE_URL`                                                                                                                        | host role(migrate one-off, restore drill)   |
+| `/dormduri/production/observability` | `SLACK_ALERT_WEBHOOK_URL`, `GRAFANA_ADMIN_PASSWORD`, 선택 `SLACK_OPERATIONS_WEBHOOK_URL`·`BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` | host role(관측 배포)                        |
+| `/dormduri/production/backoffice`    | `apps/backoffice-api/docker/secret-mount.contract.json`의 `requiredFiles` 6개                                                                   | 백오피스 host role(백오피스 배포 document)  |
+| RDS 관리 master secret(이름은 RDS)   | master user                                                                                                                                     | 사람(break-glass)만                         |
 
 - 각 묶음의 `SecretString`은 key를 이름으로 갖는 JSON object다. 값은 비어 있지 않은 문자열이다.
 - runtime 묶음의 key 목록은 contract가 원본이고, contract는 `apps/api/src/config/composition/api-config.registry.ts`의 production
