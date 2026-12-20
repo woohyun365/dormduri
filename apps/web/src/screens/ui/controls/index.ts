@@ -9,3 +9,4 @@ export {
   quietButton,
   secondaryButton,
 } from './buttons';
+export { Tabs, type TabItem } from './Tabs';

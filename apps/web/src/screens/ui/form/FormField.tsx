@@ -10,10 +10,10 @@ import { passwordVisibilityCopy } from '../model/formCopy';
 // border under the ring. The error or passed check is an icon and words under the field, tied to it with
 // aria-describedby. A password field has a show/hide button and the attributes password managers read
 // (autocomplete, no autocapitalize or spellcheck); it never blocks paste.
-const control =
+export const fieldControl =
   'min-h-target-primary w-full min-w-0 rounded-control border bg-layer-default px-3 text-body text-fg-neutral placeholder:text-fg-placeholder focus-visible:focus-ring focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:text-fg-muted';
 
-const edge = {
+export const fieldEdge = {
   normal: 'border-stroke-neutral focus-visible:border-stroke-focus',
   invalid: 'border-danger-stroke',
 };
@@ -94,7 +94,7 @@ export function FormField({
             disabled={disabled}
             aria-invalid={error ? true : undefined}
             aria-describedby={description || undefined}
-            className={`${control} ${error ? edge.invalid : edge.normal} ${isPassword ? 'pr-12' : ''}`}
+            className={`${fieldControl} ${error ? fieldEdge.invalid : fieldEdge.normal} ${isPassword ? 'pr-12' : ''}`}
           />
           {isPassword ? (
             <button

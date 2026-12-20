@@ -75,7 +75,8 @@ props로 넘깁니다.
 - 로그인 상태를 확인하지 못하면 form 위 주의 상자 한 줄이고 재시도 단추는 없습니다(Owner 2026-12-09). 비밀번호 변경 뒤
   안내는 같은 자리의 성공 상자입니다. 주의·성공 상자는 한눈에 읽히도록 선명한 외곽선이 있습니다(`@/screens/ui/form` `Callout`,
   Owner 2026-12-12). 로그인 중과 이동 중은 form을 잠그고 화면 낭독기에 알립니다.
-- `components/AuthCheckbox.tsx`(네모 checkbox, 안내 줄을 상자에 묶음)와 `components/textLink.ts`(글자 link 모양)는 인증 화면만 씁니다.
+- `components/textLink.ts`(글자 link 모양)는 인증 화면만 씁니다. 네모 checkbox(`Checkbox`), 선택지 묶음(`ChoiceGroup`)과 직접
+  그린 선택 창(`Select`)은 운영 화면 form도 쓰므로 `@/screens/ui/form`에 있습니다.
 
 ## 가입과 비밀번호 찾기 화면
 
@@ -83,15 +84,13 @@ props로 넘깁니다.
 ([가입](../../auth/flows/signup/README.md)·[비밀번호 찾기](../../auth/flows/password-reset/README.md))가 props로 넘기고, 단계가 바뀌면
 제목이 초점을 받습니다(`@/screens/ui/form`의 `focus.ts` `useArrivalTitle`).
 
-| 파일                                              | 책임                                                                                                                              |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `components/signup/*.tsx`                         | 가입의 골격과 다섯 단계(학교 이메일, 필수 동의, 로그인 정보, 학교·기본 정보, 완료), 나가기 확인 창                                |
-| `components/LegalDocumentWindow.tsx`              | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창                                                                                  |
-| `components/passwordReset/*.tsx`                  | 비밀번호 찾기의 골격과 두 단계(학교 이메일, 새 비밀번호), 완료                                                                    |
-| `components/EmailCodeForms.tsx`                   | 두 흐름이 함께 쓰는 학교 이메일 form과 메일 도움말. 인증 코드 form·결과 상자는 계정 화면도 써서 `@/screens/ui/form/EmailCodeForm` |
-| `components/SessionNotice.tsx`                    | 로그인 상태 주의 한 줄. 칸이 아닌 값(요청한 주소, 인증한 이메일)은 계정 화면도 써서 `@/screens/ui/form/AuthValue`                 |
-| `components/AuthChoiceGroup.tsx`·`AuthSelect.tsx` | 선택지 묶음(native radio)과 직접 그린 선택 창                                                                                     |
-| `components/AuthDialog.tsx`·`ModalLayer.tsx`      | 확인 창과 읽기 창, 창이 서는 native modal dialog                                                                                  |
+| 파일                                 | 책임                                                                                                                              |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `components/signup/*.tsx`            | 가입의 골격과 다섯 단계(학교 이메일, 필수 동의, 로그인 정보, 학교·기본 정보, 완료), 나가기 확인 창                                |
+| `components/LegalDocumentWindow.tsx` | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창                                                                                  |
+| `components/passwordReset/*.tsx`     | 비밀번호 찾기의 골격과 두 단계(학교 이메일, 새 비밀번호), 완료                                                                    |
+| `components/EmailCodeForms.tsx`      | 두 흐름이 함께 쓰는 학교 이메일 form과 메일 도움말. 인증 코드 form·결과 상자는 계정 화면도 써서 `@/screens/ui/form/EmailCodeForm` |
+| `components/SessionNotice.tsx`       | 로그인 상태 주의 한 줄. 칸이 아닌 값(요청한 주소, 인증한 이메일)은 계정 화면도 써서 `@/screens/ui/form/AuthValue`                 |
 
 - 코드를 요청하면 이메일은 고칠 수 없는 값이 되고, 바꾸려면 메일 도움말의 '이메일 다시 입력'을 씁니다. 코드를 요청했다는 말만 하고 메일이
   갔다거나 그 이메일로 가입한 계정이 있는지는 말하지 않습니다(AU-R39·AU-R64). 재전송은 30초와 서비스가 준 시간을 단추에 둡니다.
@@ -99,9 +98,9 @@ props로 넘깁니다.
   모두 고르기 전에 꺼진 모양이고 이유가 단추 아래에 있으며, 누르면 남은 첫 항목으로 갑니다.
 - 동의 문구와 문서 내용은 controller가 읽어 넘긴 문서 묶음에서 옵니다. 묶음을 읽지 못하면 이 단계에서 멈추고 '다시 불러오기'만 둡니다.
   개인정보 처리방침은 link 하나이고 동의를 받지 않습니다.
-- 선택 창은 md 미만에서 아래에서 올라오는 창(높이는 문서 내용 보기 창과 같은 `max-h-window`), md 이상에서 칸 옆 목록(최대 240px)입니다. 목록은 열 때와 스크롤할 때 자리를 다시 재고
-  남은 자리보다 크지 않습니다(`components/selectList.ts`). 화살표·Home·End·Enter·Space로 고르고 Esc·바깥 누름·뒤로 가기로 닫습니다
-  (`components/useBackDismiss.ts`).
+- 선택 창은 md 미만에서 아래에서 올라오는 창(높이는 문서 내용 보기 창과 같은 `max-h-window`), md 이상에서 칸 옆 목록(최대 258px)입니다. 목록은 열 때와 스크롤할 때 자리를 다시 재고
+  남은 자리보다 크지 않습니다(`@/screens/ui/form`의 `selectList.ts`). 화살표·Home·End·Enter·Space로 고르고 Esc·바깥 누름·뒤로 가기로 닫습니다
+  (`@/screens/ui/overlay`의 `useBackDismiss`).
 - 문서 내용 보기 창(`LegalDocumentWindow`, 재동의와 함께 씀)은 높이가 화면의 90%(md 이상 85%)를 넘지 않습니다(`max-h-window`).
   제목·시행일·닫기는 위에 남고 본문만 창 안에서 스크롤합니다. 높이 320px 이하(400% 확대 등)에서는 창 위 여백과 머리줄을 줄여(`short:`) 본문이
   화면 높이의 절반을 넘습니다. 열면 초점은 닫기 단추에 있고, Tab으로 본문에 가면 화살표·Page

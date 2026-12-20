@@ -14,7 +14,7 @@ import type {
 } from '../model/loginForm';
 import type { LoginRouteStatus } from '../model/loginRouteStatus';
 import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
-import { AuthCheckbox } from './AuthCheckbox';
+import { Checkbox } from '@/screens/ui/form';
 import { AuthSplitFrame } from './AuthSplitFrame';
 import { textLink } from './textLink';
 
@@ -177,7 +177,7 @@ export function LoginScreen({
             disabled={pending}
             inputRef={passwordRef}
           />
-          <AuthCheckbox
+          <Checkbox
             label={loginCopy.keepSignedIn}
             hint={loginCopy.keepSignedInHint}
             checked={values.rememberMe}
