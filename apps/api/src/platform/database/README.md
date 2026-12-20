@@ -4,13 +4,12 @@ Database infrastructure boundary for API modules.
 
 ## Public boundary
 
-Product domains may import database platform services when they need runtime Prisma access or a configured worker/disclosure client. Platform database code must remain product-neutral.
+Product domains may import database platform services when they need runtime Prisma access or the configured retention worker client. Platform database code must remain product-neutral.
 
 - `PrismaModule`: consumer가 명시적으로 import하는 Prisma provider/export surface.
 - `PrismaService`: runtime database client, database clock, retryable transaction helper (a caller whose transaction grows with the data may pass its own time limit instead of Prisma's 5 s default), pool budget helper.
 - `SerializableTransactionRetryExhaustedError`(`serializable-transaction-retry.ts`): what the transaction helper throws when every attempt met a conflict ([Serializable transaction 재시도](#serializable-transaction-재시도)).
 - `RetentionWorkerPrismaService`: worker credential boundary for retention/auth cleanup execution.
-- `RetentionDisclosurePrismaService`: restricted disclosure credential boundary.
 - `prisma-error.ts`: Prisma error helper.
 
 모든 Prisma PostgreSQL connection session timezone은 `UTC`로 고정한다. 제품의 KST
@@ -21,7 +20,7 @@ session timezone에 맡기지 않는다. `getDatabaseNow()`도 adapter의 timest
 ## Directory responsibilities
 
 - `prisma.module.ts`: Prisma provider wiring and exports.
-- `prisma.service.ts`: runtime/worker/disclosure Prisma services and database utilities. Each service opens its own pool with its own max (`DATABASE_POOL_MAX`, `RETENTION_WORKER_DATABASE_POOL_MAX`, `RETENTION_DISCLOSURE_DATABASE_POOL_MAX`) so it stays under its LOGIN user's CONNECTION LIMIT (`infra/database/README.md` Connection budget).
+- `prisma.service.ts`: runtime/worker Prisma services and database utilities. Each service opens its own pool with its own max (`DATABASE_POOL_MAX`, `RETENTION_WORKER_DATABASE_POOL_MAX`) so it stays under its LOGIN user's CONNECTION LIMIT (`infra/database/README.md` Connection budget).
 - `serializable-transaction-retry.ts`: 재시도 사이의 대기 시간과 재시도 소진 오류.
 - `prisma-metric.definitions.ts`: PrismaModule이 등록하는 pool/retry와 table 통계 metric definition catalog.
 - `database-table-stats.service.ts`, `database-table-stats.module.ts`: 삭제·갱신이 잦은 table(`DATABASE_MAINTENANCE_TABLES`, `infra/database/README.md` 유지보수 절)의 `pg_stat_user_tables` 값을 15분마다 읽어 `api_db_table_*` gauge로 낸다. Prometheus adapter가 label 값을 소문자로 바꾸므로 exported `table` 값은 `archivejob`처럼 소문자다. Prisma client가 끊기기 전에 멈추도록 PrismaModule 밖의 module이고, 종료 때 진행 중 읽기는 상한 5초까지 기다린다.
@@ -67,7 +66,7 @@ Product-owned SQL lives under `packages/database/prisma/sql/*.sql` and is consum
 
 ## Architecture guard
 
-- `PrismaModule`은 global module이 아니다. Runtime/worker/disclosure client consumer는 owning module에서 명시적으로 import한다.
+- `PrismaModule`은 global module이 아니다. Runtime/worker client consumer는 owning module에서 명시적으로 import한다.
 - AppModule은 Prisma를 직접 소비하지 않으므로 root fallback import를 두지 않는다.
 - DB role, migration, and updated-at ownership specs guard infrastructure drift.
 
@@ -75,7 +74,7 @@ Product-owned SQL lives under `packages/database/prisma/sql/*.sql` and is consum
 
 - Runtime Prisma client and transaction helper: `prisma.service.ts`.
 - Transaction retry wait and exhausted error: `serializable-transaction-retry.ts`.
-- Worker/disclosure Prisma clients: `prisma.service.ts`.
+- Worker Prisma client: `prisma.service.ts`.
 - Prisma provider exports: `prisma.module.ts`.
 - Prisma metric definition: `prisma-metric.definitions.ts`.
 - Prisma pool/retry metric recording adapter: `../observability/metrics/prisma-pool-metrics.service.ts`.

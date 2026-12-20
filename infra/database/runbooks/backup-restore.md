@@ -38,14 +38,14 @@ workflow는 두지 않는다.
   디렉터리와 RDS CA(`/etc/dormduri/rds-ca/root.pem`)를 담으므로 smoke의 마지막 migration 대조와 TLS 검증이 배포한 commit
   기준이 된다.
 - 복원 DB용 secret: host role이 runtime 묶음 `/dormduri/production/api/runtime`과 migration 묶음
-  `/dormduri/production/api/migration`을 꺼내 DB URL 넷(`MIGRATION_DATABASE_URL`·`DATABASE_URL`·`RETENTION_WORKER_DATABASE_URL`·
-  `RETENTION_DISCLOSURE_DATABASE_URL`)의 host만 복원 endpoint로 바꾼다. 원본 endpoint는 바꾸기 전 migration 묶음 URL의 host다
+  `/dormduri/production/api/migration`을 꺼내 DB URL 셋(`MIGRATION_DATABASE_URL`·`DATABASE_URL`·`RETENTION_WORKER_DATABASE_URL`)의
+  host만 복원 endpoint로 바꾼다. 원본 endpoint는 바꾸기 전 migration 묶음 URL의 host다
   (11의 `RESTORE_DRILL_SOURCE_HOST`). 나머지 runtime key와 `METRICS_BEARER_TOKEN`은 그대로 쓴다. optional `DB_GRANT_SCHEMA`.
 
 ## Safety rules
 
 - Production source DB에서 fixture seed, reset, destructive DDL/DML을 실행하지 않는다.
-- Restore target은 production DB가 아니라 temporary DB여야 한다. 11의 `restore-drill`이 URL 넷의 host를 복원 endpoint와
+- Restore target은 production DB가 아니라 temporary DB여야 한다. 11의 `restore-drill`이 URL 셋의 host를 복원 endpoint와
   대조해(원본 endpoint와 같거나 `hostaddr`를 두면 거부) 강제하고, role grant와 임시 API는 그 확인을 통과한 파일만 쓴다.
 - DB URL, password, bearer token, HMAC secret은 issue/report/log/evidence에 붙이지 않는다.
 - Restore drill evidence 없이 production ready로 표시하지 않는다.
@@ -79,9 +79,9 @@ workflow는 두지 않는다.
 9. Restored DB에 3과 같은 사람 조회 user로 접속해(복원 DB는 원본의 role을 그대로 가진다) 같은 읽기 전용 query로
    마지막 migration 이름과 주요 table 행 수가 3의 값과 같은지, `pgaudit` extension이 있는지(`pg_extension`) 본다.
 10. User host에서 SSM Run Command(root)로 복원 DB용 secret을 준비한다. 복원 endpoint는 parameter로 받는다. Host role로 두
-    묶음을 꺼내 migration 묶음 URL의 host를 원본 endpoint로 읽고, 복원 endpoint와 같으면 멈춘다. URL 넷의 host만 복원
+    묶음을 꺼내 migration 묶음 URL의 host를 원본 endpoint로 읽고, 복원 endpoint와 같으면 멈춘다. URL 셋의 host만 복원
     endpoint로 바꿔 root 전용 임시 디렉터리(0700)에 key별 0400 파일(소유 10001)로 쓴다. 값은 출력하지 않는다.
-11. 같은 파일로 migrate image의 `restore-drill`을 부른다. entrypoint는 먼저 URL 넷이 TLS 검증 형식인지, 모두 host가 복원
+11. 같은 파일로 migrate image의 `restore-drill`을 부른다. entrypoint는 먼저 URL 셋이 TLS 검증 형식인지, 모두 host가 복원
     endpoint(`RESTORE_DRILL_EXPECTED_HOST`)이고 `hostaddr`가 없는지, 원본 endpoint(`RESTORE_DRILL_SOURCE_HOST`)와 복원 endpoint가
     다른지 보고, 하나라도 아니면 client를 부르기 전에 64로 끝난다. 그 뒤 PostgreSQL major, 마지막 적용 migration(image 안
     migration 디렉터리의 마지막과 같음), `pgaudit` extension·preload를 보고 LOGIN user별 credential boundary smoke를 한다. 배포
@@ -95,13 +95,12 @@ workflow는 두지 않는다.
       -v '<임시 migrate 디렉터리>/MIGRATION_DATABASE_URL:/run/secrets/dormduri-migrate/MIGRATION_DATABASE_URL:ro' \
       -v '<임시 migrate 디렉터리>/DATABASE_URL:/run/secrets/dormduri-migrate/DATABASE_URL:ro' \
       -v '<임시 migrate 디렉터리>/RETENTION_WORKER_DATABASE_URL:/run/secrets/dormduri-migrate/RETENTION_WORKER_DATABASE_URL:ro' \
-      -v '<임시 migrate 디렉터리>/RETENTION_DISCLOSURE_DATABASE_URL:/run/secrets/dormduri-migrate/RETENTION_DISCLOSURE_DATABASE_URL:ro' \
       '<migrate image digest>' restore-drill
     ```
 
 12. User host에 임시 API container를 SSM Run Command로 띄운다. 띄우기 전 host `MemAvailable`이 그 memory 상한 + 512MiB보다
     작으면 띄우지 않고 drill을 다른 때로 미룬다(production container를 멈추지 않는다).
-    - secret: runtime 묶음 21 key(contract `requiredFiles`)를 production release와 같은 형식(디렉터리 0500·파일 0400, 소유 10001:10001,
+    - secret: runtime 묶음 29 key(contract `requiredFiles`)를 production release와 같은 형식(디렉터리 0500·파일 0400, 소유 10001:10001,
       `infra/aws/secrets-manager-checklist.md` Host 전달)의 임시 디렉터리에 쓴다. DB URL 셋은 11에서 대상 확인을 통과한 임시
       migrate 디렉터리의 같은 key 파일을 복사하고 `cmp`로 같은지 확인한다(다르면 띄우지 않음). 나머지 18 key는 runtime 묶음
       그대로다. 선택 key `SENTRY_DSN`은 묶음에 있어도 이 디렉터리로 옮기지 않는다(훈련에서 난 오류가 운영 Sentry에 섞이지 않게). 그 디렉터리를 `/run/secrets/dormduri-api`에 read-only로 mount한다(`SECRET_SOURCE=mounted-files`).

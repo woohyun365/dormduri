@@ -1,165 +1,100 @@
-import Joi from 'joi';
+import Joi, { type CustomHelpers } from 'joi';
+import { RETENTION_KEY_VERSION_PATTERN } from '@repo/retention-data-access';
 import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
 import {
+  isForbiddenProductionValue,
   productionRequiredString,
   type EnvSchemaDefinition,
 } from '../../config/environment/joi-helpers.js';
+import {
+  DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+  DEFAULT_RETENTION_IDENTITY_HMAC_KEY_VERSION,
+  DEFAULT_RETENTION_KEY_VERSION,
+  LEGACY_RETENTION_KEY_VERSION,
+} from './retention-keys.js';
+
+const X25519_PUBLIC_KEY_BYTES = 32;
+
+// Production names every key version: the local defaults and the old symmetric version name are rejected there.
+function retentionKeyVersion(defaultVersion: string, options: { legacyForbidden: boolean }) {
+  const base = Joi.string().trim().pattern(RETENTION_KEY_VERSION_PATTERN);
+  const schema = options.legacyForbidden ? base.invalid(LEGACY_RETENTION_KEY_VERSION) : base;
+  return schema.when('NODE_ENV', {
+    is: 'production',
+    then: Joi.required().custom(rejectProductionDefault, 'production key version guard'),
+    otherwise: Joi.optional().default(defaultVersion),
+  });
+}
+
+function retentionPublicKey() {
+  return productionRequiredString({ base64: true, forbidProductionPlaceholder: true }).custom(
+    keyBytes({ exact: X25519_PUBLIC_KEY_BYTES }),
+    'retention public key length',
+  );
+}
+
+function rejectProductionDefault(value: string, helpers: CustomHelpers): string {
+  return isForbiddenProductionValue(value) ? (helpers.error('any.invalid') as never) : value;
+}
+
+function keyBytes(length: { exact?: number; min?: number }) {
+  return (value: string, helpers: CustomHelpers): string => {
+    const bytes = Buffer.from(value.trim(), 'base64').length;
+    const valid =
+      (length.exact === undefined || bytes === length.exact) &&
+      (length.min === undefined || bytes >= length.min);
+    return valid ? value : (helpers.error('any.invalid') as never);
+  };
+}
 
 export const retentionEnvSchema = {
-  RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64: productionRequiredString({
+  RETENTION_IDENTITY_PUBLIC_KEY_BASE64: retentionPublicKey(),
+  RETENTION_IDENTITY_KEY_VERSION: retentionKeyVersion(DEFAULT_RETENTION_KEY_VERSION, {
+    legacyForbidden: true,
+  }),
+  RETENTION_IDENTITY_HMAC_KEY_BASE64: productionRequiredString({
+    nonProductionDefault: DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64,
     base64: true,
     forbidProductionPlaceholder: true,
+  }).custom(keyBytes({ min: 32 }), 'retention identity HMAC key length'),
+  RETENTION_IDENTITY_HMAC_KEY_VERSION: retentionKeyVersion(
+    DEFAULT_RETENTION_IDENTITY_HMAC_KEY_VERSION,
+    {
+      legacyForbidden: false,
+    },
+  ),
+  RETENTION_VAULT_CHAT_BODY_PUBLIC_KEY_BASE64: retentionPublicKey(),
+  RETENTION_VAULT_CHAT_BODY_KEY_VERSION: retentionKeyVersion(DEFAULT_RETENTION_KEY_VERSION, {
+    legacyForbidden: true,
   }),
-  RETENTION_IDENTITY_KEY_VERSION: Joi.string().trim().default('local-v1'),
-  RETENTION_VAULT_CHAT_BODY_ENCRYPTION_KEY_BASE64: productionRequiredString({
-    base64: true,
-    forbidProductionPlaceholder: true,
+  RETENTION_VAULT_NICKNAME_AUDIT_PUBLIC_KEY_BASE64: retentionPublicKey(),
+  RETENTION_VAULT_NICKNAME_AUDIT_KEY_VERSION: retentionKeyVersion(DEFAULT_RETENTION_KEY_VERSION, {
+    legacyForbidden: true,
   }),
-  RETENTION_VAULT_CHAT_BODY_KEY_VERSION: Joi.string().trim().default('local-v1'),
-  RETENTION_VAULT_NICKNAME_AUDIT_ENCRYPTION_KEY_BASE64: productionRequiredString({
-    base64: true,
-    forbidProductionPlaceholder: true,
+  RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_PUBLIC_KEY_BASE64: retentionPublicKey(),
+  RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_KEY_VERSION: retentionKeyVersion(
+    DEFAULT_RETENTION_KEY_VERSION,
+    { legacyForbidden: true },
+  ),
+  RETENTION_VAULT_SEASON_PROFILE_HISTORY_PUBLIC_KEY_BASE64: retentionPublicKey(),
+  RETENTION_VAULT_SEASON_PROFILE_HISTORY_KEY_VERSION: retentionKeyVersion(
+    DEFAULT_RETENTION_KEY_VERSION,
+    { legacyForbidden: true },
+  ),
+  RETENTION_VAULT_MATCH_HISTORY_PUBLIC_KEY_BASE64: retentionPublicKey(),
+  RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION: retentionKeyVersion(DEFAULT_RETENTION_KEY_VERSION, {
+    legacyForbidden: true,
   }),
-  RETENTION_VAULT_NICKNAME_AUDIT_KEY_VERSION: Joi.string().trim().default('local-v1'),
-  RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_ENCRYPTION_KEY_BASE64: productionRequiredString({
-    base64: true,
-    forbidProductionPlaceholder: true,
-  }),
-  RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_KEY_VERSION: Joi.string().trim().default('local-v1'),
-  RETENTION_VAULT_SEASON_PROFILE_HISTORY_ENCRYPTION_KEY_BASE64: productionRequiredString({
-    base64: true,
-    forbidProductionPlaceholder: true,
-  }),
-  RETENTION_VAULT_SEASON_PROFILE_HISTORY_KEY_VERSION: Joi.string().trim().default('local-v1'),
-  RETENTION_VAULT_MATCH_HISTORY_ENCRYPTION_KEY_BASE64: productionRequiredString({
-    base64: true,
-    forbidProductionPlaceholder: true,
-  }),
-  RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION: Joi.string().trim().default('local-v1'),
-  RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64: productionRequiredString({
-    base64: true,
-    forbidProductionPlaceholder: true,
-  }),
-  RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION: Joi.string().trim().default('local-v1'),
+  RETENTION_VAULT_AUTH_SECURITY_RECORD_PUBLIC_KEY_BASE64: retentionPublicKey(),
+  RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION: retentionKeyVersion(
+    DEFAULT_RETENTION_KEY_VERSION,
+    { legacyForbidden: true },
+  ),
 } satisfies EnvSchemaDefinition;
 
 export const retentionEnvKeys = defineEnvKeys([
   {
-    key: 'RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64',
-    owner: 'retention',
-    category: 'secret',
-    source: 'secret-store',
-    defaultPolicy: 'production-required',
-    requiredInProduction: true,
-    secret: true,
-    forbidProductionPlaceholder: true,
-    description: 'Base64 identity encryption key for retention workflows.',
-  },
-  {
-    key: 'RETENTION_IDENTITY_KEY_VERSION',
-    owner: 'retention',
-    category: 'retention',
-    source: 'process-env',
-    defaultPolicy: 'safe-local-default',
-    description: 'Identity encryption key version marker.',
-  },
-  {
-    key: 'RETENTION_VAULT_CHAT_BODY_ENCRYPTION_KEY_BASE64',
-    owner: 'retention',
-    category: 'secret',
-    source: 'secret-store',
-    defaultPolicy: 'production-required',
-    requiredInProduction: true,
-    secret: true,
-    forbidProductionPlaceholder: true,
-    description: 'Base64 chat body encryption key for retention vault.',
-  },
-  {
-    key: 'RETENTION_VAULT_CHAT_BODY_KEY_VERSION',
-    owner: 'retention',
-    category: 'retention',
-    source: 'process-env',
-    defaultPolicy: 'safe-local-default',
-    description: 'Retention vault chat body key version marker.',
-  },
-  {
-    key: 'RETENTION_VAULT_NICKNAME_AUDIT_ENCRYPTION_KEY_BASE64',
-    owner: 'retention',
-    category: 'secret',
-    source: 'secret-store',
-    defaultPolicy: 'production-required',
-    requiredInProduction: true,
-    secret: true,
-    forbidProductionPlaceholder: true,
-    description: 'Base64 nickname audit archive encryption key for retention vault.',
-  },
-  {
-    key: 'RETENTION_VAULT_NICKNAME_AUDIT_KEY_VERSION',
-    owner: 'retention',
-    category: 'retention',
-    source: 'process-env',
-    defaultPolicy: 'safe-local-default',
-    description: 'Retention vault nickname audit archive key version marker.',
-  },
-  {
-    key: 'RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_ENCRYPTION_KEY_BASE64',
-    owner: 'retention',
-    category: 'secret',
-    source: 'secret-store',
-    defaultPolicy: 'production-required',
-    requiredInProduction: true,
-    secret: true,
-    forbidProductionPlaceholder: true,
-    description: 'Base64 academic identity audit archive encryption key for retention vault.',
-  },
-  {
-    key: 'RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_KEY_VERSION',
-    owner: 'retention',
-    category: 'retention',
-    source: 'process-env',
-    defaultPolicy: 'safe-local-default',
-    description: 'Retention vault academic identity audit archive key version marker.',
-  },
-  {
-    key: 'RETENTION_VAULT_SEASON_PROFILE_HISTORY_ENCRYPTION_KEY_BASE64',
-    owner: 'retention',
-    category: 'secret',
-    source: 'secret-store',
-    defaultPolicy: 'production-required',
-    requiredInProduction: true,
-    secret: true,
-    forbidProductionPlaceholder: true,
-    description: 'Base64 season profile history archive encryption key for retention vault.',
-  },
-  {
-    key: 'RETENTION_VAULT_SEASON_PROFILE_HISTORY_KEY_VERSION',
-    owner: 'retention',
-    category: 'retention',
-    source: 'process-env',
-    defaultPolicy: 'safe-local-default',
-    description: 'Retention vault season profile history archive key version marker.',
-  },
-  {
-    key: 'RETENTION_VAULT_MATCH_HISTORY_ENCRYPTION_KEY_BASE64',
-    owner: 'retention',
-    category: 'secret',
-    source: 'secret-store',
-    defaultPolicy: 'production-required',
-    requiredInProduction: true,
-    secret: true,
-    forbidProductionPlaceholder: true,
-    description: 'Base64 match history archive encryption key for retention vault.',
-  },
-  {
-    key: 'RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION',
-    owner: 'retention',
-    category: 'retention',
-    source: 'process-env',
-    defaultPolicy: 'safe-local-default',
-    description: 'Retention vault match history archive key version marker.',
-  },
-  {
-    key: 'RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64',
+    key: 'RETENTION_IDENTITY_PUBLIC_KEY_BASE64',
     owner: 'retention',
     category: 'secret',
     source: 'secret-store',
@@ -168,14 +103,185 @@ export const retentionEnvKeys = defineEnvKeys([
     secret: true,
     forbidProductionPlaceholder: true,
     description:
-      'Base64 withdrawn member session and security event encryption key for retention vault.',
+      'Base64 raw X25519 public key that seals retained identity anchors; the private key stays in the backoffice bundle.',
+  },
+  {
+    key: 'RETENTION_IDENTITY_KEY_VERSION',
+    owner: 'retention',
+    category: 'retention',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Key version of the retained identity public key, kept in the runtime bundle with it.',
+  },
+  {
+    key: 'RETENTION_IDENTITY_HMAC_KEY_BASE64',
+    owner: 'retention',
+    category: 'secret',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Base64 HMAC key (32 bytes or more) of retained identity email hashes, actor keys and vault payload digests.',
+  },
+  {
+    key: 'RETENTION_IDENTITY_HMAC_KEY_VERSION',
+    owner: 'retention',
+    category: 'retention',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Key version name of the retained identity HMAC key, kept in the runtime bundle with it.',
+  },
+  {
+    key: 'RETENTION_VAULT_CHAT_BODY_PUBLIC_KEY_BASE64',
+    owner: 'retention',
+    category: 'secret',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description: 'Base64 raw X25519 public key that seals the chat body retention vault objects.',
+  },
+  {
+    key: 'RETENTION_VAULT_CHAT_BODY_KEY_VERSION',
+    owner: 'retention',
+    category: 'retention',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Key version of the chat body retention vault public key, kept in the runtime bundle with it.',
+  },
+  {
+    key: 'RETENTION_VAULT_NICKNAME_AUDIT_PUBLIC_KEY_BASE64',
+    owner: 'retention',
+    category: 'secret',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Base64 raw X25519 public key that seals the nickname audit archive retention vault objects.',
+  },
+  {
+    key: 'RETENTION_VAULT_NICKNAME_AUDIT_KEY_VERSION',
+    owner: 'retention',
+    category: 'retention',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Key version of the nickname audit archive retention vault public key, kept in the runtime bundle with it.',
+  },
+  {
+    key: 'RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_PUBLIC_KEY_BASE64',
+    owner: 'retention',
+    category: 'secret',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Base64 raw X25519 public key that seals the academic identity audit archive retention vault objects.',
+  },
+  {
+    key: 'RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_KEY_VERSION',
+    owner: 'retention',
+    category: 'retention',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Key version of the academic identity audit archive retention vault public key, kept in the runtime bundle with it.',
+  },
+  {
+    key: 'RETENTION_VAULT_SEASON_PROFILE_HISTORY_PUBLIC_KEY_BASE64',
+    owner: 'retention',
+    category: 'secret',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Base64 raw X25519 public key that seals the season profile history archive retention vault objects.',
+  },
+  {
+    key: 'RETENTION_VAULT_SEASON_PROFILE_HISTORY_KEY_VERSION',
+    owner: 'retention',
+    category: 'retention',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Key version of the season profile history archive retention vault public key, kept in the runtime bundle with it.',
+  },
+  {
+    key: 'RETENTION_VAULT_MATCH_HISTORY_PUBLIC_KEY_BASE64',
+    owner: 'retention',
+    category: 'secret',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Base64 raw X25519 public key that seals the match history archive retention vault objects.',
+  },
+  {
+    key: 'RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION',
+    owner: 'retention',
+    category: 'retention',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Key version of the match history archive retention vault public key, kept in the runtime bundle with it.',
+  },
+  {
+    key: 'RETENTION_VAULT_AUTH_SECURITY_RECORD_PUBLIC_KEY_BASE64',
+    owner: 'retention',
+    category: 'secret',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Base64 raw X25519 public key that seals the withdrawn member session and security event retention vault objects.',
   },
   {
     key: 'RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION',
     owner: 'retention',
     category: 'retention',
-    source: 'process-env',
-    defaultPolicy: 'safe-local-default',
-    description: 'Retention vault withdrawn member session and security event key version marker.',
+    source: 'secret-store',
+    defaultPolicy: 'production-required',
+    requiredInProduction: true,
+    secret: true,
+    forbidProductionPlaceholder: true,
+    description:
+      'Key version of the withdrawn member session and security event retention vault public key, kept in the runtime bundle with it.',
   },
 ] as const);

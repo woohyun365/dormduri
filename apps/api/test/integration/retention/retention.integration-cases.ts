@@ -3,8 +3,12 @@ import { resolveIntegrationCaseOwners } from '../_support/integration-case-owner
 import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
 import type { PrismaClient } from '@repo/database/client';
 import {
+  parseRetainedAcademicIdentityAuditPayload,
+  parseRetainedMatchHistoryPayload,
+  parseRetainedNicknameAuditPayload,
+} from '@repo/retention-data-access';
+import {
   PrismaService,
-  RetentionDisclosurePrismaService,
   RetentionWorkerPrismaService,
 } from '../../../src/platform/database/prisma.service.js';
 import {
@@ -13,25 +17,21 @@ import {
 } from '../../../src/retention/archive-jobs/archive-job-runner.service.js';
 import { claimDueDeletionArchiveJobs } from '../../../src/retention/archive-jobs/archive-job.repository.js';
 import { createDeletionArchiveJobsTx } from '../../../src/retention/archive-jobs/create-deletion-archive-jobs.command.js';
-import { createRetainedIdentityCipher } from '../../../src/retention/retained-identities/retained-identity-cipher.js';
 import { createRetainedIdentityOwner } from '../../../src/retention/retained-identities/retained-identity.service.js';
 import { runRetentionDisposalTask } from '../../../src/retention/application/retention-disposal-runner.js';
 import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
 import type { RetentionTaskName } from '../../../src/retention/catalogue/retention-catalogue.types.js';
-import { createConversationRetainedBodyCipher } from '../../../src/chat/retention/conversation-retained-body.service.js';
 import { createChatRetentionTargetHandlers } from '../../../src/chat/retention/chat-retention-targets.js';
 import { RetentionTargetHandlerRegistry } from '../../../src/retention/composition/retention-target-handler.registry.js';
-import {
-  createRetentionVaultCipher,
-  createStaticRetentionVaultKeyring,
-} from '../../../src/retention/vault/retained-vault-keyring.js';
-import { parseRetainedMatchHistoryPayload } from '../../../src/retention/vault/retained-vault-payload-codecs.js';
-import {
-  discloseRetainedVaultPayload,
-  retainVaultPayloadTx,
-} from '../../../src/retention/vault/retained-vault.service.js';
+import { createStaticRetentionVaultSealKeyring } from '../../../src/retention/config/retention-keys.js';
+import { retainVaultPayloadTx } from '../../../src/retention/vault/retained-vault.service.js';
 import { ensureRetentionCaseTx } from '../../../src/retention/vault/retention-case.repository.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
+import {
+  createRetentionTestKey,
+  createRetentionTestOpenKeyring,
+  openRetainedVaultObjectForTest,
+} from '../_support/retention-test-keys.js';
 import { expectPrismaQueryBudget } from '../_support/integration-query-budget.js';
 import {
   createIntegrationAdminPrisma,
@@ -50,47 +50,34 @@ export function registerRetentionCases(
   const { owners, label } = resolveIntegrationCaseOwners(ownerInput);
   describe(`RetainedIdentity integration — ${label}`, () => {
     // Role clients follow production: general fixtures use runtime, RRPD calls use the
-    // retention worker (disclosure for vault disclosure), and RRPD fixtures or
-    // verification reads use the admin client so app grants stay under test.
+    // retention worker, and RRPD fixtures or verification reads use the admin client so
+    // app grants stay under test.
     let prisma: PrismaService;
     let retentionPrisma: RetentionWorkerPrismaService;
-    let retentionDisclosurePrisma: RetentionDisclosurePrismaService;
     // Archive handlers that the owner modules registered in the app graph (production wiring).
     let targetHandlers: RetentionTargetHandlerRegistry;
     let adminPrisma: PrismaClient;
     let closeApp: (() => Promise<void>) | null = null;
     let cleanupDb: (() => Promise<void>) | null = null;
-    const identifierCipher = createRetainedIdentityCipher({
-      key: Buffer.alloc(32, 11),
-      keyVersion: 'integration-v1',
+    // The API seals with the public keys; the test opens with the private keys (data-retention.md DR-R24).
+    const identifierSealKey = createRetentionTestKey('integration-v1').sealKey;
+    const chatBodyKey = createRetentionTestKey('chat-integration-v1');
+    const vaultKeys = {
+      NICKNAME_AUDIT: createRetentionTestKey('nickname-integration-v1'),
+      ACADEMIC_IDENTITY_AUDIT: createRetentionTestKey('academic-integration-v1'),
+      SEASON_PROFILE_HISTORY: createRetentionTestKey('profile-history-integration-v1'),
+      MATCH_HISTORY: createRetentionTestKey('match-history-integration-v1'),
+      AUTH_SECURITY_RECORD: createRetentionTestKey('auth-record-integration-v1'),
+    };
+    const retainedVaultKeyring = createStaticRetentionVaultSealKeyring({
+      CHAT_BODY: chatBodyKey.sealKey,
+      NICKNAME_AUDIT: vaultKeys.NICKNAME_AUDIT.sealKey,
+      ACADEMIC_IDENTITY_AUDIT: vaultKeys.ACADEMIC_IDENTITY_AUDIT.sealKey,
+      SEASON_PROFILE_HISTORY: vaultKeys.SEASON_PROFILE_HISTORY.sealKey,
+      MATCH_HISTORY: vaultKeys.MATCH_HISTORY.sealKey,
+      AUTH_SECURITY_RECORD: vaultKeys.AUTH_SECURITY_RECORD.sealKey,
     });
-    const chatBodyCipher = createConversationRetainedBodyCipher({
-      key: Buffer.alloc(32, 12),
-      keyVersion: 'chat-integration-v1',
-    });
-    const retainedVaultKeyring = createStaticRetentionVaultKeyring({
-      CHAT_BODY: chatBodyCipher,
-      NICKNAME_AUDIT: createRetentionVaultCipher({
-        key: Buffer.alloc(32, 13),
-        keyVersion: 'nickname-integration-v1',
-      }),
-      ACADEMIC_IDENTITY_AUDIT: createRetentionVaultCipher({
-        key: Buffer.alloc(32, 16),
-        keyVersion: 'academic-integration-v1',
-      }),
-      SEASON_PROFILE_HISTORY: createRetentionVaultCipher({
-        key: Buffer.alloc(32, 14),
-        keyVersion: 'profile-history-integration-v1',
-      }),
-      MATCH_HISTORY: createRetentionVaultCipher({
-        key: Buffer.alloc(32, 15),
-        keyVersion: 'match-history-integration-v1',
-      }),
-      AUTH_SECURITY_RECORD: createRetentionVaultCipher({
-        key: Buffer.alloc(32, 17),
-        keyVersion: 'auth-record-integration-v1',
-      }),
-    });
+    const vaultOpenKeyring = createRetentionTestOpenKeyring(Object.values(vaultKeys));
 
     beforeAll(async () => {
       const sandbox = await createIntegrationDatabaseSandbox('retention_integration');
@@ -104,7 +91,6 @@ export function registerRetentionCases(
       };
       prisma = prismaService;
       retentionPrisma = app.get(RetentionWorkerPrismaService);
-      retentionDisclosurePrisma = app.get(RetentionDisclosurePrismaService);
       targetHandlers = app.get(RetentionTargetHandlerRegistry);
     });
 
@@ -145,7 +131,7 @@ export function registerRetentionCases(
 
     if (owners.has('retained-identities')) {
       it('일반 탈퇴 retained identity는 identifier anchor만 만들고 profile history는 자동 생성하지 않는다', async () => {
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
         const historyCountBeforeRetention = await prisma.seasonParticipantProfileHistory.count({
           where: { participantId: 'participant-a' },
@@ -178,8 +164,8 @@ export function registerRetentionCases(
         });
         expect(retainedIdentity.identifierKeyVersion).toBe('integration-v1');
         expect(retainedIdentity.encryptedIdentifierPayload).toMatchObject({
-          schemaVersion: 1,
-          algorithm: 'aes-256-gcm',
+          schemaVersion: 2,
+          algorithm: 'x25519-hkdf-sha256-aes-256-gcm',
           keyVersion: 'integration-v1',
         });
 
@@ -258,7 +244,7 @@ export function registerRetentionCases(
 
     if (owners.has('retained-identities')) {
       it('legal hold가 있으면 일반 삭제 대신 LEGAL_HOLD retained identity로 분류한다', async () => {
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
 
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
@@ -289,7 +275,7 @@ export function registerRetentionCases(
 
     if (owners.has('retained-identities')) {
       it('5일 anchor 폐기 전 신고 신호가 생기면 REPORT_REVIEW 보존으로 승격하고 열린 hold가 anchor를 남긴다', async () => {
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
 
         const initial = await owner.createRetainedIdentitySnapshot({
@@ -349,65 +335,8 @@ export function registerRetentionCases(
     }
 
     if (owners.has('vault')) {
-      it('retained identity 식별 복원은 승인 근거와 접근 로그를 요구한다', async () => {
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
-        const retainedIdentity = await owner.createRetainedIdentitySnapshot({
-          userId: 'user-a',
-          deletedAt: new Date('2026-05-12T00:00:00.000Z'),
-          reportOpen: true,
-          metadata: {
-            schemaVersion: 1,
-            request: {
-              requestedBy: 'ADMIN',
-              note: '신고 검토 테스트',
-            },
-          },
-        });
-
-        await expect(
-          owner.discloseRetainedIdentityIdentifiers({
-            retainedIdentityId: retainedIdentity.id,
-            accessedBy: 'ops-1',
-            accessReason: 'REPORT_REVIEW',
-            approvalReference: '',
-            purpose: '신고 검토',
-          }),
-        ).rejects.toThrow('approvalReference is required');
-
-        const disclosure = await owner.discloseRetainedIdentityIdentifiers({
-          retainedIdentityId: retainedIdentity.id,
-          accessedBy: 'ops-1',
-          accessReason: 'REPORT_REVIEW',
-          approvalReference: 'report-123',
-          purpose: '신고 검토',
-          now: new Date('2026-05-13T00:00:00.000Z'),
-        });
-
-        expect(disclosure).toMatchObject({
-          retainedIdentityId: retainedIdentity.id,
-          originalUserId: 'user-a',
-          email: 'user-a@kangwon.ac.kr',
-          emailNormalized: 'user-a@kangwon.ac.kr',
-          keyVersion: 'integration-v1',
-        });
-
-        const logs = await adminPrisma.retentionAccessLog.findMany({
-          where: { retainedIdentityId: retainedIdentity.id },
-        });
-        expect(logs).toHaveLength(1);
-        expect(logs[0]).toMatchObject({
-          accessedBy: 'ops-1',
-          accessReason: 'REPORT_REVIEW',
-          approvalReference: 'report-123',
-          result: 'DISCLOSED',
-        });
-        expect(logs[0]?.logRetentionHoldUntil?.toISOString()).toBe('2029-05-12T00:00:00.000Z');
-      });
-    }
-
-    if (owners.has('vault')) {
       it('정상 탈퇴 anchor는 5일 경계에서 행째 지워지고 같은 문장이 파기 기록을 1 늘리며 주인 없는 case도 지워진다', async () => {
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
           deletedAt: new Date('2026-05-12T00:00:00.000Z'),
@@ -482,16 +411,6 @@ export function registerRetentionCases(
         });
 
         await expect(
-          owner.discloseRetainedIdentityIdentifiers({
-            retainedIdentityId: retainedIdentity.id,
-            accessedBy: 'ops-1',
-            accessReason: 'REPORT_REVIEW',
-            approvalReference: 'report-123',
-            purpose: '만료 후 조회 시도',
-          }),
-        ).rejects.toThrow('retained identity not found');
-
-        await expect(
           owner.createRetainedIdentitySnapshot({
             userId: 'user-a',
             deletedAt: new Date('2026-05-12T00:00:00.000Z'),
@@ -510,7 +429,7 @@ export function registerRetentionCases(
 
     if (owners.has('vault')) {
       it('기한이 지난 vault 객체는 행째 지워지고 작업마다 파기 기록을 남기며 끝없는 hold의 객체는 남는다', async () => {
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
@@ -687,7 +606,7 @@ export function registerRetentionCases(
         });
 
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
           deletedAt,
@@ -814,7 +733,7 @@ export function registerRetentionCases(
 
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
         const archiveNow = new Date('2026-05-13T00:00:00.000Z');
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
           deletedAt,
@@ -1072,6 +991,58 @@ export function registerRetentionCases(
         expect(academicVaultObjects[0]?.payloadDigest).toHaveLength(64);
         expect(academicVaultObjects[0]?.holds[0]?.holdReason).toBe('ACCOUNT_DELETION');
 
+        // Nickname and academic audit payloads hold the subject's own change only (schema version 2): no operator,
+        // approval, report, case or sanction id (data-retention.md DR-R24).
+        const nicknameVault = vaultObjects.find(
+          (object) => object.target === 'NICKNAME_AUDIT_EVENT',
+        );
+        const academicVault = academicVaultObjects[0];
+        if (!nicknameVault || !academicVault) {
+          throw new Error('identity audit vault objects not found');
+        }
+        expect(nicknameVault.payloadSchemaVersion).toBe(2);
+        expect(academicVault.payloadSchemaVersion).toBe(2);
+        const nicknamePayload = openRetainedVaultObjectForTest(
+          vaultOpenKeyring,
+          nicknameVault,
+          parseRetainedNicknameAuditPayload,
+        );
+        expect(nicknamePayload).toEqual({
+          schemaVersion: 2,
+          eventId: 'nickname-event-a',
+          previousNickname: '이전A',
+          nextNickname: '유저가',
+          changedAt: '2026-05-01T00:00:00.000Z',
+          changedBySubject: true,
+        });
+        const academicPayload = openRetainedVaultObjectForTest(
+          vaultOpenKeyring,
+          academicVault,
+          parseRetainedAcademicIdentityAuditPayload,
+        );
+        expect(academicPayload).toEqual({
+          schemaVersion: 2,
+          eventId: 'academic-event-a',
+          previousCollegeCode: 'CHUNCHEON_ARTS_ENGINEERING',
+          nextCollegeCode: 'CHUNCHEON_NURSING',
+          previousBirthYear: 2002,
+          nextBirthYear: 2002,
+          changedAt: '2026-05-01T00:10:00.000Z',
+          changedBySubject: true,
+        });
+        for (const payload of [nicknamePayload, academicPayload]) {
+          for (const field of [
+            'actorId',
+            'approvalReference',
+            'moderationCaseId',
+            'sanctionId',
+            'reportId',
+            'metadata',
+          ]) {
+            expect(payload).not.toHaveProperty(field);
+          }
+        }
+
         const matchLinks = await prisma.seasonMatchHistoryEntryRetentionLink.findMany({
           where: { retainedIdentityId: retainedIdentity.id },
           orderBy: [{ subjectRole: 'asc' }],
@@ -1221,22 +1192,14 @@ export function registerRetentionCases(
           throw new Error('viewer match vault object not found');
         }
 
-        const disclosure = await discloseRetainedVaultPayload(
-          retentionDisclosurePrisma,
-          {
-            retainedVaultObjectId: viewerMatchVault.id,
-            accessedBy: 'retention-integration-test',
-            accessReason: 'SECURITY_AUDIT',
-            approvalReference: 'phase-10a-match-history-closure-guard',
-            purpose: 'verify match history retained payload excludes chat closure fields',
-            parsePlaintext: parseRetainedMatchHistoryPayload,
-            now: archiveNow,
-          },
-          { keyring: retainedVaultKeyring },
+        const matchPayload = openRetainedVaultObjectForTest(
+          vaultOpenKeyring,
+          viewerMatchVault,
+          parseRetainedMatchHistoryPayload,
         );
-        expect(disclosure.payload.entry).not.toHaveProperty('threadClosedReason');
-        expect(disclosure.payload.entry).not.toHaveProperty('threadClosedAt');
-        expect(disclosure.payload.entry).not.toHaveProperty('hadConversation');
+        expect(matchPayload.entry).not.toHaveProperty('threadClosedReason');
+        expect(matchPayload.entry).not.toHaveProperty('threadClosedAt');
+        expect(matchPayload.entry).not.toHaveProperty('hadConversation');
       });
     }
 
@@ -1250,7 +1213,7 @@ export function registerRetentionCases(
         });
 
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
           deletedAt,
@@ -1330,7 +1293,7 @@ export function registerRetentionCases(
           new Date('2026-05-20T00:00:00.000Z'),
           {
             ...targetHandlers.archiveHandlers(),
-            ...createChatRetentionTargetHandlers({ bodyCipher: chatBodyCipher }).archive,
+            ...createChatRetentionTargetHandlers({ bodySealKey: chatBodyKey.sealKey }).archive,
           },
           {
             keyring: retainedVaultKeyring,
@@ -1428,8 +1391,8 @@ export function registerRetentionCases(
           keyVersion: 'chat-integration-v1',
         });
         expect(retainedBodies[0]?.encryptedPayload).toMatchObject({
-          schemaVersion: 1,
-          algorithm: 'aes-256-gcm',
+          schemaVersion: 2,
+          algorithm: 'x25519-hkdf-sha256-aes-256-gcm',
           keyVersion: 'chat-integration-v1',
         });
         expect(retainedBodies[0]?.payloadDigest).toHaveLength(64);
@@ -1447,8 +1410,8 @@ export function registerRetentionCases(
           keyVersion: 'chat-integration-v1',
         });
         expect(retainedBodies[1]?.encryptedPayload).toMatchObject({
-          schemaVersion: 1,
-          algorithm: 'aes-256-gcm',
+          schemaVersion: 2,
+          algorithm: 'x25519-hkdf-sha256-aes-256-gcm',
           keyVersion: 'chat-integration-v1',
         });
         expect(retainedBodies[1]?.payloadDigest).toHaveLength(64);
@@ -1504,7 +1467,7 @@ export function registerRetentionCases(
         });
 
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierCipher });
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
           deletedAt,
@@ -1606,7 +1569,7 @@ export function registerRetentionCases(
           archivedAt,
           {
             ...targetHandlers.archiveHandlers(),
-            ...createChatRetentionTargetHandlers({ bodyCipher: chatBodyCipher }).archive,
+            ...createChatRetentionTargetHandlers({ bodySealKey: chatBodyKey.sealKey }).archive,
           },
           { keyring: retainedVaultKeyring },
         );

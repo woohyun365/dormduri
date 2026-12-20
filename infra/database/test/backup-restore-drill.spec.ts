@@ -87,20 +87,16 @@ describe('backup and restore drill readiness boundary', () => {
     expect(helper).toContain('RESTORE_DRILL_MIGRATION_DATABASE_URL');
     expect(helper).toContain('RESTORE_DRILL_DATABASE_URL');
     expect(helper).toContain('RESTORE_DRILL_RETENTION_WORKER_DATABASE_URL');
-    expect(helper).toContain('RESTORE_DRILL_RETENTION_DISCLOSURE_DATABASE_URL');
     expect(helper).toContain('MIGRATION_DATABASE_URL="$RESTORE_DRILL_MIGRATION_DATABASE_URL"');
     expect(helper).toContain('DATABASE_URL="$RESTORE_DRILL_DATABASE_URL"');
     expect(helper).toContain(
       'RETENTION_WORKER_DATABASE_URL="$RESTORE_DRILL_RETENTION_WORKER_DATABASE_URL"',
     );
-    expect(helper).toContain(
-      'RETENTION_DISCLOSURE_DATABASE_URL="$RESTORE_DRILL_RETENTION_DISCLOSURE_DATABASE_URL"',
-    );
     expect(helper).toContain('smoke-role-grants.sh');
     expect(helper).not.toContain('echo "$RESTORE_DRILL_MIGRATION_DATABASE_URL"');
     expect(helper).not.toContain('echo "$RESTORE_DRILL_DATABASE_URL"');
     expect(helper).not.toContain('echo "$RESTORE_DRILL_RETENTION_WORKER_DATABASE_URL"');
-    expect(helper).not.toContain('echo "$RESTORE_DRILL_RETENTION_DISCLOSURE_DATABASE_URL"');
+    expect(helper).not.toContain('DISCLOSURE');
   });
 
   it('exposes package scripts for the restore drill smoke helper', () => {

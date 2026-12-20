@@ -8,7 +8,6 @@ import { AuthActorContextResolver } from '../../auth/application/auth-actor-cont
 import { AuthenticatedUserGuard } from '../../auth/access/authenticated-user.guard.js';
 import {
   PrismaService,
-  RetentionDisclosurePrismaService,
   RetentionWorkerPrismaService,
 } from '../../platform/database/prisma.service.js';
 import { ApiExceptionFilter } from '../../platform/http/api-exception.filter.js';
@@ -255,8 +254,6 @@ async function createApp(database: ReturnType<typeof createFakeDatabase>) {
     .overrideProvider(PrismaService)
     .useValue(database.prisma)
     .overrideProvider(RetentionWorkerPrismaService)
-    .useValue({})
-    .overrideProvider(RetentionDisclosurePrismaService)
     .useValue({})
     .compile();
   const app = module.createNestApplication(createHttpAdapter(false), { logger: false });

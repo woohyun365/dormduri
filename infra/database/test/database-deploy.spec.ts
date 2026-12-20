@@ -83,7 +83,7 @@ describe('production database deploy boundary', () => {
     expect(script).toContain('MIGRATION_DATABASE_URL');
     expect(script).toContain('DATABASE_URL');
     expect(script).toContain('RETENTION_WORKER_DATABASE_URL');
-    expect(script).toContain('RETENTION_DISCLOSURE_DATABASE_URL');
+    expect(script).not.toContain('RETENTION_DISCLOSURE_DATABASE_URL');
     expect(script).toContain('role-grant-matrix.csv');
     expect(script).toContain('smoke-role-grants.sql');
     expect(script).toContain("-c 'SET default_transaction_read_only = on'");

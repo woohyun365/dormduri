@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-18",
-    "basis": "#1298"
+    "date": "2026-12-20",
+    "basis": "#1312"
   },
   "productRoots": [
     "apps/**",
@@ -11,6 +11,7 @@
     "packages/account/**",
     "packages/legal/**",
     "packages/profile/**",
+    "packages/retention/**",
     "packages/shared/**",
     "infra/**",
     "package.json",
@@ -73,7 +74,7 @@
       "domains": ["notification-inbox"]
     },
     {
-      "globs": ["apps/api/src/retention/**", "apps/api/src/privacy/**"],
+      "globs": ["apps/api/src/retention/**", "apps/api/src/privacy/**", "packages/retention/**"],
       "domains": ["data-retention", "legal-basis"]
     },
     {

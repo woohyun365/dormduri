@@ -116,7 +116,7 @@ orbctl start
 
 1. 전용 external observability network를 생성한다.
 2. Disposable PostgreSQL 18을 fresh volume으로 시작한다.
-3. `prisma migrate deploy`, role grant, runtime/retention/disclosure credential smoke를 실행한다.
+3. `prisma migrate deploy`, role grant, runtime/retention credential smoke를 실행한다.
 4. API/nginx, Web/BFF, Prometheus/Loki/Alloy/Alertmanager/Grafana를 4096MiB 제품 envelope 안에서 시작한다.
 5. Health, readiness, metrics guard, Web→API BFF, API log→Loki, Prometheus target을 확인한다.
 6. Alloy/Loki/Prometheus/Grafana 중단 중 제품 요청의 fail-open과 recovery를 확인한다.
@@ -137,7 +137,7 @@ Local PostgreSQL 18이 필수 기본 경로다. 별도 disposable test DB를 사
 - `FULL_STACK_REHEARSAL_DB_MODE=external`
 - `FULL_STACK_REHEARSAL_EXTERNAL_DB_CLASSIFICATION=disposable-test`
 - `FULL_STACK_REHEARSAL_EXTERNAL_DB_APPROVAL=I_ACKNOWLEDGE_DESTRUCTIVE_TEST_DB`
-- migration/runtime/retention/disclosure용 `FULL_STACK_REHEARSAL_EXTERNAL_*_DATABASE_URL`
+- migration/runtime/retention용 `FULL_STACK_REHEARSAL_EXTERNAL_*_DATABASE_URL`
 
 `production` 또는 `prod`로 분류된 URL은 승인 문자열과 무관하게 거부한다. External 결과는 RDS
 latency/capacity evidence가 아니며 실제 production DB에 이 명령을 실행하지 않는다.

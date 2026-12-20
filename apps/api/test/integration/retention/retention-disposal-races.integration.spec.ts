@@ -13,7 +13,7 @@ import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/applicatio
 import { runRetentionDisposalTask } from '../../../src/retention/application/retention-disposal-runner.js';
 import type { RetentionTaskName } from '../../../src/retention/catalogue/retention-catalogue.types.js';
 import { ensureRetentionCaseTx } from '../../../src/retention/vault/retention-case.repository.js';
-import { placeRetentionHoldTx } from '../../../src/retention/vault/retention-holds.js';
+import { placeRetentionHoldTx } from '@repo/retention-data-access';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import {
   createIntegrationAdminPrisma,

@@ -1,21 +1,15 @@
 import type { Prisma } from '@repo/database/client';
-import type { RetentionAccessReason } from '@repo/database/enums';
+import type { RetentionSealKey } from '@repo/retention-data-access';
 import {
   ChatRealtimeOutboxService,
   hasChatRealtimeOutboxTx,
 } from '../outbox/chat-realtime-outbox.service.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
-import type { RetentionCipher } from '../../retention/crypto/retention-cipher.js';
+import {
+  createStaticRetentionVaultSealKeyring,
+  type RetentionVaultSealKeyring,
+} from '../../retention/config/retention-keys.js';
 import { ensureRetentionCaseTx } from '../../retention/vault/retention-case.repository.js';
-import {
-  createRetentionVaultCipher,
-  createStaticRetentionVaultKeyring,
-  type RetentionVaultKeyring,
-} from '../../retention/vault/retained-vault-keyring.js';
-import {
-  discloseRetainedVaultPayload,
-  retainVaultPayloadTx,
-} from '../../retention/vault/retained-vault.service.js';
+import { retainVaultPayloadTx } from '../../retention/vault/retained-vault.service.js';
 
 const CHAT_BODY_AAD_PREFIX = 'dormduri:chat-message-body:v1';
 const chatRealtimeOutbox = new ChatRealtimeOutboxService();
@@ -29,6 +23,7 @@ export const conversationMessageTombstoneText = {
 } as const;
 
 type ConversationMessageTombstoneReason = keyof typeof conversationMessageTombstoneText;
+// The backoffice reads it with the retention library parser (parseRetainedChatMessageBodyPayload).
 interface RetainedConversationBodyPlaintext {
   schemaVersion: 1;
   messageId: string;
@@ -53,11 +48,10 @@ type ThreadRecipientLookupTx = {
   };
 };
 
-export type ConversationRetainedBodyCipher = RetentionCipher;
-
 export interface ConversationRetainedBodyOwnerOptions {
-  keyring?: RetentionVaultKeyring;
-  bodyCipher?: ConversationRetainedBodyCipher | null;
+  keyring?: RetentionVaultSealKeyring;
+  /** null: no chat body key (the vault write fails). Unset: the public key of the runtime bundle. */
+  bodySealKey?: RetentionSealKey | null;
 }
 
 export interface RetainAndTombstoneThreadMessagesInput {
@@ -100,25 +94,6 @@ export interface RetainAndTombstoneThreadMessagesResult {
   events: ConversationMessageTombstoneEventPayload[];
 }
 
-export interface ConversationRetainedBodyDisclosureInput {
-  retainedVaultObjectId?: string;
-  messageId?: string;
-  accessedBy: string;
-  accessReason: RetentionAccessReason;
-  approvalReference: string;
-  purpose: string;
-  now?: Date;
-}
-
-export interface ConversationRetainedBodyDisclosure {
-  retainedVaultObjectId: string;
-  messageId: string;
-  threadId: string;
-  body: string;
-  keyVersion: string;
-  disclosedAt: Date;
-}
-
 export function createConversationRetainedBodyOwner(
   options: ConversationRetainedBodyOwnerOptions = {},
 ) {
@@ -135,20 +110,7 @@ export function createConversationRetainedBodyOwner(
     ) {
       return tombstoneConversationMessageTx(tx, input, options);
     },
-    discloseRetainedConversationMessageBody(
-      prisma: Pick<PrismaService, 'retainedVaultObject' | 'retentionAccessLog'>,
-      input: ConversationRetainedBodyDisclosureInput,
-    ) {
-      return discloseRetainedConversationMessageBody(prisma, input, options);
-    },
   };
-}
-
-export function createConversationRetainedBodyCipher(input: {
-  key: string | Buffer;
-  keyVersion: string;
-}): ConversationRetainedBodyCipher {
-  return createRetentionVaultCipher(input);
 }
 
 export async function retainAndTombstoneThreadMessagesTx(
@@ -412,71 +374,12 @@ function hasThreadRecipientLookupTx(candidate: unknown): candidate is ThreadReci
   );
 }
 
-export async function discloseRetainedConversationMessageBody(
-  prisma: Pick<PrismaService, 'retainedVaultObject' | 'retentionAccessLog'>,
-  input: ConversationRetainedBodyDisclosureInput,
-  options: ConversationRetainedBodyOwnerOptions = {},
-): Promise<ConversationRetainedBodyDisclosure> {
-  const disclosure = await discloseRetainedVaultPayload(
-    prisma,
-    {
-      retainedVaultObjectId: input.retainedVaultObjectId,
-      target: input.messageId ? 'CHAT_MESSAGE_BODY' : undefined,
-      sourceId: input.messageId,
-      subjectRole: input.messageId ? 'MESSAGE_SENDER' : undefined,
-      accessedBy: input.accessedBy,
-      accessReason: input.accessReason,
-      approvalReference: input.approvalReference,
-      purpose: input.purpose,
-      now: input.now,
-      parsePlaintext: parseRetainedConversationBodyPlaintext,
-    },
-    { keyring: resolveConversationKeyring(options) },
-  );
-
-  return {
-    retainedVaultObjectId: disclosure.retainedVaultObjectId,
-    messageId: disclosure.payload.messageId,
-    threadId: disclosure.payload.threadId,
-    body: disclosure.payload.body,
-    keyVersion: disclosure.keyVersion,
-    disclosedAt: disclosure.disclosedAt,
-  };
-}
-
-export function parseRetainedConversationBodyPlaintext(
-  payload: unknown,
-): RetainedConversationBodyPlaintext {
-  if (!payload || typeof payload !== 'object') {
-    throw new Error('[conversation-retained-body-owner] retained body plaintext invalid');
-  }
-
-  const candidate = payload as Partial<Record<keyof RetainedConversationBodyPlaintext, unknown>>;
-  if (
-    candidate.schemaVersion !== 1 ||
-    typeof candidate.messageId !== 'string' ||
-    typeof candidate.threadId !== 'string' ||
-    (typeof candidate.senderParticipantId !== 'string' && candidate.senderParticipantId !== null) ||
-    typeof candidate.sentAt !== 'string' ||
-    typeof candidate.body !== 'string' ||
-    typeof candidate.bodyVersionAtRetention !== 'number' ||
-    typeof candidate.retainedAt !== 'string' ||
-    typeof candidate.tombstoneReason !== 'string' ||
-    (typeof candidate.identityLinkReviewedAt !== 'string' &&
-      candidate.identityLinkReviewedAt !== null)
-  ) {
-    throw new Error('[conversation-retained-body-owner] retained body plaintext invalid');
-  }
-
-  return candidate as RetainedConversationBodyPlaintext;
-}
-
 function resolveConversationKeyring(options: ConversationRetainedBodyOwnerOptions) {
   if (options.keyring) {
     return options.keyring;
   }
-  if (options.bodyCipher !== undefined) {
-    return createStaticRetentionVaultKeyring({ CHAT_BODY: options.bodyCipher });
+  if (options.bodySealKey !== undefined) {
+    return createStaticRetentionVaultSealKeyring({ CHAT_BODY: options.bodySealKey });
   }
   return undefined;
 }

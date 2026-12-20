@@ -36,6 +36,7 @@ const TAGS = {
   '@repo/profile-contract': ['scope:profile', 'type:contract'],
   '@repo/profile-util': ['scope:profile', 'type:util'],
   '@repo/account-contract': ['scope:account', 'type:contract'],
+  '@repo/retention-data-access': ['scope:retention', 'type:data-access-api'],
   '@repo/shared': ['scope:shared', 'type:contract'],
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
@@ -70,6 +71,11 @@ const WORKSPACE_EDGES = [
   ['@repo/account-contract', '@repo/legal-contract'],
   ['@repo/account-contract', '@repo/profile-contract'],
   ['@repo/account-contract', '@repo/tsconfig', 'implicit'],
+  ['@repo/retention-data-access', '@repo/eslint-config'],
+  ['@repo/retention-data-access', '@repo/account-contract'],
+  ['@repo/retention-data-access', '@repo/database'],
+  ['@repo/retention-data-access', '@repo/tsconfig', 'implicit'],
+  ['api', '@repo/retention-data-access'],
   ['@repo/shared', '@repo/eslint-config'],
   ['@repo/shared', '@repo/account-contract'],
   ['@repo/shared', '@repo/legal-contract'],
@@ -141,6 +147,13 @@ const MANIFESTS = {
     dependencies: {
       '@repo/legal-contract': 'workspace:*',
       '@repo/profile-contract': 'workspace:*',
+      zod: '^4',
+    },
+  },
+  '@repo/retention-data-access': {
+    dependencies: {
+      '@repo/account-contract': 'workspace:*',
+      '@repo/database': 'workspace:*',
       zod: '^4',
     },
   },
@@ -313,6 +326,27 @@ test('the account contract may use the profile and Legal contracts and nothing e
       '@repo/account-contract [scope:account] may not depend on @repo/shared [scope:shared,type:contract] (static)',
       '@repo/account-contract [type:contract] may not depend on @repo/legal-util [scope:legal,type:util] (static)',
       '@repo/account-contract [type:contract] may not depend on @repo/profile-util [scope:profile,type:util] (static)',
+    ],
+  );
+});
+
+test('the retention data-access library may use the account contract and the database package and nothing else outside its scope', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['backoffice-api', '@repo/retention-data-access'],
+          ['@repo/retention-data-access', '@repo/profile-contract'],
+          ['@repo/retention-data-access', '@repo/shared'],
+          ['web', '@repo/retention-data-access'],
+        ],
+      }),
+    ),
+    [
+      '@repo/retention-data-access [scope:retention] may not depend on @repo/profile-contract [scope:profile,type:contract] (static)',
+      '@repo/retention-data-access [scope:retention] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+      'web [type:app-web] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
     ],
   );
 });

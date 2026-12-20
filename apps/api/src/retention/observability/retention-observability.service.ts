@@ -6,15 +6,25 @@ import {
 } from '../../platform/observability/metrics/domain-metrics.port.js';
 import { buildRetentionSweepEmission } from './retention-metrics.js';
 import type {
+  RetentionKeyVersionCount,
   RetentionMetric,
   RetentionMetricName,
   RetentionObservabilitySweepInput,
   RetentionOperationalAlert,
 } from './retention-observability.types.js';
 
+type KeyVersionGaugeTarget = 'identity_key_version' | 'vault_key_version';
+
 @Injectable()
 export class RetentionObservabilityService {
   private readonly logger = new Logger(RetentionObservabilityService.name);
+  // The key versions each target reported in the last sweep. The metrics port cannot drop a series, so a version that
+  // has no row left is set to 0 once instead of keeping its last count. After a restart this memory is empty; the
+  // key rotation runbook reads a missing series after the last successful sweep as 0.
+  private readonly reportedKeyVersions: Record<KeyVersionGaugeTarget, Set<string>> = {
+    identity_key_version: new Set(),
+    vault_key_version: new Set(),
+  };
 
   constructor(
     @Optional()
@@ -29,6 +39,8 @@ export class RetentionObservabilityService {
       this.logger.log(toMetricLogPayload(metric));
       this.recordBacklogGauge(metric);
     }
+    this.recordKeyVersionGauges('identity_key_version', emission.keyVersions.identity);
+    this.recordKeyVersionGauges('vault_key_version', emission.keyVersions.vault);
     recordDomainMetricSafely(this.domainMetrics, (metrics) =>
       metrics.observeHistogram({
         name: 'api_retention_sweep_duration_seconds',
@@ -65,6 +77,30 @@ export class RetentionObservabilityService {
         value: input.overdueSeconds,
       });
     });
+  }
+
+  private recordKeyVersionGauges(
+    target: KeyVersionGaugeTarget,
+    counts: readonly RetentionKeyVersionCount[],
+  ) {
+    const current = new Map(counts.map(({ keyVersion, count }) => [keyVersion, count]));
+    const values = new Map(current);
+    for (const keyVersion of this.reportedKeyVersions[target]) {
+      if (!current.has(keyVersion)) {
+        values.set(keyVersion, 0);
+      }
+    }
+    this.reportedKeyVersions[target] = new Set(current.keys());
+
+    for (const [state, value] of values) {
+      recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+        metrics.setGauge({
+          name: 'api_retention_backlog_total',
+          labels: { target, state },
+          value,
+        }),
+      );
+    }
   }
 
   private recordBacklogGauge(metric: RetentionMetric) {

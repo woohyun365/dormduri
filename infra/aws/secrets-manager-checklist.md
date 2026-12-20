@@ -33,7 +33,7 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
 
 | Secret 이름                          | Key                                                                                                              | 읽는 주체                                   |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 21개, 선택 `optionalFiles`(`SENTRY_DSN`)          | host role(API 배포 document, restore drill) |
+| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 29개, 선택 `optionalFiles`(`SENTRY_DSN`)          | host role(API 배포 document, restore drill) |
 | `/dormduri/production/api/migration` | `MIGRATION_DATABASE_URL`                                                                                         | host role(migrate one-off, restore drill)   |
 | `/dormduri/production/observability` | `SLACK_ALERT_WEBHOOK_URL`, `GRAFANA_ADMIN_PASSWORD`, 선택 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` | host role(관측 배포)                        |
 | `/dormduri/production/backoffice`    | `apps/backoffice-api/docker/secret-mount.contract.json`의 `requiredFiles` 6개                                    | 백오피스 host role(백오피스 배포 document)  |
@@ -137,9 +137,15 @@ pnpm --dir apps/api secrets:inventory
   Document는 `deploy`·`rollback` 모두 `AWSCURRENT`를 다시 꺼내 새 secret release로 설치한다. Auth를 연 뒤 host `previous`가
   가입 판정 전 묶음인 동안 이 다시 실행의 외부 smoke가 실패하면 CD는 되돌리지 않고 API를 내린다(`signup-gate-missing`,
   release-rollback runbook의 User host 경계 절).
-- 보존 data 암호화 key(`RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64`·`RETENTION_VAULT_*_ENCRYPTION_KEY_BASE64`)는 위 값 교체로 바꾸지
-  않는다. API는 용도마다 key 하나와 version 하나만 읽고 이전 key로 여는 경로가 없어, 바꾸면 이미 보존한 암호문(식별 anchor·vault
-  payload)을 열지 못한다. 이 key의 회전은 key 보관·회전 절차(#950)가 정한다.
+- 보존 data key([data-retention.md](../../docs/policies/data-retention.md) DR-R24)는 위 값 교체만으로 바꾸지 않는다. runtime 묶음에는
+  봉투를 만드는 용도별 공개키와 그 version(`RETENTION_IDENTITY_PUBLIC_KEY_BASE64`·`RETENTION_IDENTITY_KEY_VERSION`,
+  `RETENTION_VAULT_<용도>_PUBLIC_KEY_BASE64`·`_KEY_VERSION` 여섯 쌍)과 식별 HMAC key·version(`RETENTION_IDENTITY_HMAC_KEY_BASE64`·
+  `RETENTION_IDENTITY_HMAC_KEY_VERSION`)만 있고, 봉투를 여는 개인키는 사용자 API 묶음에 두지 않는다. 새 key는 Owner 기기에서
+  `node scripts/ops/retention-keys/generate.mjs --out <새 디렉터리>`로 만든다(값을 화면에 내지 않고, `api/` 파일은 runtime 묶음 값,
+  `offline/` 파일은 개인키 오프라인 사본이자 백오피스 열람 key). 공개키를 새 version으로 바꾸면 그 뒤 봉투만 새 key로 만들어지고
+  이전 봉투는 그 version 개인키로만 열리므로, 옛 version 행이 남아 있는 동안(정리 작업 지표 `api_retention_backlog_total`의
+  `identity_key_version`·`vault_key_version`) 그 개인키 사본을 지우지 않는다. 식별 HMAC key를 바꾸면 이미 저장한 `emailHash`·
+  `anonymizedActorKey`와 대조가 끊긴다. 순서는 [API 단계 배포의 보존 key 바꾸기](../release/runbooks/api-stage-deploy.md#보존-key-바꾸기)다.
 - Database credential: RDS role 비밀번호 변경, 묶음 갱신, API 배포 document 실행을 같은 change window에 묶는다. 그 사이 옛
   비밀번호로 도는 container는 새 연결을 열지 못한다.
 - Secret value rollback: 직전 version을 `AWSCURRENT`로 되돌린(`update-secret-version-stage`) 뒤 document를 다시 실행한다. Image
