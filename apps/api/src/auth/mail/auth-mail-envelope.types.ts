@@ -3,12 +3,18 @@ import type { LegalDocumentKind } from '@repo/legal-contract';
 
 /** The code mails: one kind per verification code purpose. */
 export type VerificationAuthMailKind =
-  'SIGNUP_VERIFICATION' | 'PASSWORD_RESET_VERIFICATION' | 'PASSWORD_CHANGE_VERIFICATION';
+  | 'SIGNUP_VERIFICATION'
+  | 'PASSWORD_RESET_VERIFICATION'
+  | 'PASSWORD_CHANGE_VERIFICATION'
+  | 'RECOVERY_EMAIL_VERIFICATION'
+  | 'FIND_EMAIL_VERIFICATION';
 
 const VERIFICATION_MAIL_KIND_BY_PURPOSE = {
   SIGNUP: 'SIGNUP_VERIFICATION',
   RESET_PASSWORD: 'PASSWORD_RESET_VERIFICATION',
   CHANGE_PASSWORD: 'PASSWORD_CHANGE_VERIFICATION',
+  RECOVERY_EMAIL: 'RECOVERY_EMAIL_VERIFICATION',
+  FIND_EMAIL: 'FIND_EMAIL_VERIFICATION',
 } as const satisfies Record<VerificationCodePurpose, VerificationAuthMailKind>;
 
 export function verificationMailKindFor(
@@ -61,6 +67,8 @@ export function isVerificationAuthMailKind(
   return (
     mailKind === 'SIGNUP_VERIFICATION' ||
     mailKind === 'PASSWORD_RESET_VERIFICATION' ||
-    mailKind === 'PASSWORD_CHANGE_VERIFICATION'
+    mailKind === 'PASSWORD_CHANGE_VERIFICATION' ||
+    mailKind === 'RECOVERY_EMAIL_VERIFICATION' ||
+    mailKind === 'FIND_EMAIL_VERIFICATION'
   );
 }

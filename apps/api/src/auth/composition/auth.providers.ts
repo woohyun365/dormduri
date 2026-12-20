@@ -63,6 +63,7 @@ import { AuthMailEnvelopeWriter } from '../mail/auth-mail-envelope-writer.servic
 import { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.service.js';
 import { AuthMailOutboxRepository } from '../mail/auth-mail-outbox.repository.js';
 import { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
+import { AuthRecoveryEmailUseCases } from '../recovery-email/recovery-email.use-cases.js';
 
 export const AUTH_APPLICATION_PROVIDERS: Provider[] = [
   AuthService,
@@ -81,6 +82,8 @@ export const AUTH_VERIFICATION_PROVIDERS: Provider[] = [
   AuthVerificationChallengeRepository,
   AuthVerificationGrantRepository,
 ];
+
+export const AUTH_RECOVERY_EMAIL_PROVIDERS: Provider[] = [AuthRecoveryEmailUseCases];
 
 export const AUTH_SESSION_PROVIDERS: Provider[] = [
   AuthSessionUseCases,
@@ -175,6 +178,7 @@ export const AUTH_ACCESS_PROVIDERS: Provider[] = [
 export const AUTH_PROVIDERS: Provider[] = [
   ...AUTH_APPLICATION_PROVIDERS,
   ...AUTH_VERIFICATION_PROVIDERS,
+  ...AUTH_RECOVERY_EMAIL_PROVIDERS,
   ...AUTH_SESSION_PROVIDERS,
   ...AUTH_CREDENTIAL_PROVIDERS,
   ...AUTH_LOGIN_ATTEMPT_PROVIDERS,

@@ -2,6 +2,7 @@ import { RequestMethod } from '@nestjs/common';
 import { AuthController } from '../../../src/auth/auth.controller.js';
 import { AuthJourneyController } from '../../../src/auth/journey/auth-journey.controller.js';
 import { AuthRealtimeTicketController } from '../../../src/auth/realtime-tickets/auth-realtime-ticket.controller.js';
+import { AuthRecoveryEmailController } from '../../../src/auth/recovery-email/recovery-email.controller.js';
 import { AUTH_CAPABILITIES } from '../../../src/auth/access/auth-capability.js';
 import {
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
@@ -144,6 +145,52 @@ export const expectedRoutes: ExpectedRoute[] = [
     path: 'auth/change-password/email-code',
     access: 'protected',
     capabilities: [AUTH_CAPABILITIES.AUTH_PASSWORD_CHANGE_SELF],
+  },
+  {
+    controller: AuthRecoveryEmailController,
+    handler: 'getRecoveryEmail',
+    method: RequestMethod.GET,
+    path: 'auth/recovery-email',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_READ_SELF],
+  },
+  {
+    controller: AuthRecoveryEmailController,
+    handler: 'sendRecoveryEmailCode',
+    method: RequestMethod.POST,
+    path: 'auth/recovery-email/code',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
+  },
+  {
+    controller: AuthRecoveryEmailController,
+    handler: 'saveRecoveryEmail',
+    method: RequestMethod.POST,
+    path: 'auth/recovery-email',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
+  },
+  {
+    controller: AuthRecoveryEmailController,
+    handler: 'deleteRecoveryEmail',
+    method: RequestMethod.DELETE,
+    path: 'auth/recovery-email',
+    access: 'protected',
+    capabilities: [AUTH_CAPABILITIES.USER_UPDATE_SELF],
+  },
+  {
+    controller: AuthRecoveryEmailController,
+    handler: 'sendFindEmailCode',
+    method: RequestMethod.POST,
+    path: 'auth/find-email/code',
+    access: 'public',
+  },
+  {
+    controller: AuthRecoveryEmailController,
+    handler: 'verifyFindEmail',
+    method: RequestMethod.POST,
+    path: 'auth/find-email/verify',
+    access: 'public',
   },
   {
     controller: AuthController,
