@@ -17,6 +17,7 @@ export const ROLE_LABELS: Record<BackofficeRole, string> = {
   LEGAL_APPROVER: '법적 문서 승인(legal-approver)',
   CONTENT_EDITOR: '콘텐츠 운영(content-editor)',
   SUPPORT_OPERATOR: '사건 처리(support-operator)',
+  RETENTION_OFFICER: '보존 정보 담당(retention-officer)',
 };
 
 export const REQUEST_KIND_LABELS: Record<AccessRequest['kind'], string> = {
@@ -65,6 +66,16 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   LEGAL_WITHDRAW_REJECT: '철회 거절',
   LEGAL_REQUEST_CANCEL: '법적 문서 요청 취소',
   TARGET_VIEW: '대상 열람',
+  RETENTION_DISCLOSURE_REQUEST: '보존 정보 열람 요청',
+  RETENTION_HOLD_REQUEST: '보존 걸기 요청',
+  RETENTION_HOLD_RELEASE_REQUEST: '보존 해제 요청',
+  RETENTION_REQUEST_APPROVE: '보존 요청 승인',
+  RETENTION_REQUEST_REJECT: '보존 요청 거절',
+  RETENTION_REQUEST_CANCEL: '보존 요청 취소',
+  RETENTION_DISCLOSE: '보존 정보 열람',
+  RETENTION_HOLD_PLACE: '보존 걸기',
+  RETENTION_HOLD_RELEASE: '보존 해제',
+  RETENTION_LOOKUP: '보존 대상 찾기',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
@@ -110,6 +121,9 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   LEGAL_DOCUMENT_VERSION: '법적 문서 판',
   SUPPORT_TICKET: '문의',
   REPORT_CASE: '신고',
+  RETAINED_IDENTITY: '보존 식별 정보',
+  RETAINED_VAULT_OBJECT: '보관 객체',
+  RETENTION_CASE: '보존 case',
 };
 
 /** An audit row's target kind in a short Korean name; an unknown kind shows its code. */

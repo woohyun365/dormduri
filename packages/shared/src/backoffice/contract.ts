@@ -5,8 +5,9 @@ import { z } from 'zod';
  * the backoffice API; the BFF forwards these bodies and keeps the session token in its own cookie.
  */
 
-// Permissions an operator role can hold (docs/policies/operator-access.md). Restricted permissions
-// (`admin:restricted:*`) are not part of the contract: no role holds them and no route grants them.
+// Permissions an operator role can hold (docs/policies/operator-access.md). The restricted permissions
+// (`admin:restricted:*`: retained vault read, export and hold, OA-R11) are listed so a role bundle can name them; which
+// bundle holds them is `ROLE_PERMISSIONS` in the backoffice API (`permissions.ts`).
 export const backofficePermissionSchema = z.enum([
   'admin:account:invite',
   'admin:account:deactivate',
@@ -26,6 +27,10 @@ export const backofficePermissionSchema = z.enum([
   'admin:report:read',
   'admin:report:decide',
   'admin:appeal:decide',
+  'admin:retention:approve',
+  'admin:restricted:retained-vault-read',
+  'admin:restricted:retained-vault-export',
+  'admin:restricted:retention-hold',
 ]);
 export type BackofficePermission = z.infer<typeof backofficePermissionSchema>;
 
@@ -37,6 +42,7 @@ export const backofficeRoleSchema = z.enum([
   'LEGAL_APPROVER',
   'CONTENT_EDITOR',
   'SUPPORT_OPERATOR',
+  'RETENTION_OFFICER',
 ]);
 export type BackofficeRole = z.infer<typeof backofficeRoleSchema>;
 
