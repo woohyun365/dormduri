@@ -624,7 +624,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"AuthMailOutboxEvent"/i,
-      /"mailKind"\s+IN\s+\('SIGNUP_VERIFICATION',\s*'PASSWORD_RESET_VERIFICATION',\s*'PASSWORD_CHANGE_VERIFICATION'\)/i,
+      /"mailKind"\s+IN\s+\('SIGNUP_VERIFICATION',\s*'PASSWORD_RESET_VERIFICATION',\s*'PASSWORD_CHANGE_VERIFICATION',\s*'RECOVERY_EMAIL_VERIFICATION',\s*'FIND_EMAIL_VERIFICATION'\)/i,
       /ORDER\s+BY\s+COALESCE\("completedAt",\s*"expiresAt"\)\s+ASC,\s*id\s+ASC/i,
       /LIMIT\s+\$2::int/i,
       /DELETE\s+FROM\s+"AuthMailOutboxEvent"/i,

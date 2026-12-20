@@ -108,6 +108,7 @@ function makeDeps(
   };
   const addressRecordEraser = {
     eraseInTransaction: vi.fn().mockResolvedValue(AUTH_SUBJECT_KEY),
+    eraseRecoveryEmailInTransaction: vi.fn().mockResolvedValue(true),
   };
 
   return {
@@ -446,6 +447,7 @@ describe('createRequestAccountDeletionCommand', () => {
       tx,
       'student@kangwon.ac.kr',
     );
+    expect(addressRecordEraser.eraseRecoveryEmailInTransaction).toHaveBeenCalledWith(tx, 'user-1');
     expect(tx.authSession.updateMany).toHaveBeenCalledWith({
       where: { userId: 'user-1', revokedAt: null },
       data: { revokedAt: NOW },
@@ -723,6 +725,7 @@ describe('replayAccountDeletion (backup restore replay)', () => {
       tx,
       'student@kangwon.ac.kr',
     );
+    expect(addressRecordEraser.eraseRecoveryEmailInTransaction).toHaveBeenCalledWith(tx, 'user-1');
     expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'user-1', deletedAt: ORIGINAL }),
     );
