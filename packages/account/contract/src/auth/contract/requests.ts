@@ -68,6 +68,33 @@ export const changePasswordWithEmailCodeRequestSchema = z.strictObject({
   newPassword: passwordSchema,
 });
 
+/**
+ * Recovery email code request (account-recovery D-K3·D-K8): the address is format-checked here only. The school
+ * domain, the login email and an address of another account are the server's to refuse. `consent` is the optional
+ * consent asked under the form; the server requires it on a first registration and not on a change.
+ */
+export const recoveryEmailCodeRequestSchema = z.strictObject({
+  email: emailSchema,
+  consent: z.literal(true).optional(),
+});
+
+/** Saves or replaces the recovery email once the code sent to that address is right. */
+export const recoveryEmailSaveRequestSchema = z.strictObject({
+  email: emailSchema,
+  code: verificationCodeSchema,
+});
+
+/** Public find-email code request (D-K5): the same answer whether the address is registered or not. */
+export const findEmailCodeRequestSchema = z.strictObject({
+  email: emailSchema,
+});
+
+/** Public find-email check: the code sent to the recovery address. */
+export const findEmailVerifyRequestSchema = z.strictObject({
+  email: emailSchema,
+  code: verificationCodeSchema,
+});
+
 export const renewSessionRequestSchema = z.strictObject({
   renewalToken: z.string().min(1),
 });
@@ -89,6 +116,10 @@ export type ChangePasswordVerificationCodeRequest = z.infer<
 export type ChangePasswordWithEmailCodeRequest = z.infer<
   typeof changePasswordWithEmailCodeRequestSchema
 >;
+export type RecoveryEmailCodeRequest = z.infer<typeof recoveryEmailCodeRequestSchema>;
+export type RecoveryEmailSaveRequest = z.infer<typeof recoveryEmailSaveRequestSchema>;
+export type FindEmailCodeRequest = z.infer<typeof findEmailCodeRequestSchema>;
+export type FindEmailVerifyRequest = z.infer<typeof findEmailVerifyRequestSchema>;
 export type RenewSessionRequest = z.infer<typeof renewSessionRequestSchema>;
 export type LogoutRequest = z.infer<typeof logoutRequestSchema>;
 

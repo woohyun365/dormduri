@@ -14,7 +14,7 @@ const DATABASE_ROLES: ReadonlySet<string> = new Set(Object.values(AdminRole));
  * is refused as invalid.
  */
 export function adminRoleOf(role: BackofficeRole): AdminRole | undefined {
-  return DATABASE_ROLES.has(role) ? (role as AdminRole) : undefined;
+  return DATABASE_ROLES.has(role) ? role : undefined;
 }
 
 /**
