@@ -67,3 +67,42 @@ describe('realtime forwarding activation', () => {
     expect(Object.isFrozen(settings.proxyProfile)).toBe(true);
   });
 });
+
+describe('realtime ticket rate settings', () => {
+  it('defaults the ticket user and IP budgets', () => {
+    expect(createRealtimePlatformSettings({})).toMatchObject({
+      ticketUserLimit: 10,
+      ticketUserWindowMs: 60_000,
+      ticketIpLimit: 60,
+      ticketIpWindowMs: 60_000,
+    });
+  });
+
+  it('reads the four REALTIME_TICKET_* keys, windows in seconds', () => {
+    const env = {
+      NODE_ENV: 'test',
+      REALTIME_TICKET_USER_LIMIT: '3',
+      REALTIME_TICKET_USER_WINDOW_SECONDS: '30',
+      REALTIME_TICKET_IP_LIMIT: '7',
+      REALTIME_TICKET_IP_WINDOW_SECONDS: '90',
+    };
+    expect(API_ENV_VALIDATION_SCHEMA.validate(env).error).toBeUndefined();
+    expect(createRealtimePlatformSettings(env)).toMatchObject({
+      ticketUserLimit: 3,
+      ticketUserWindowMs: 30_000,
+      ticketIpLimit: 7,
+      ticketIpWindowMs: 90_000,
+    });
+  });
+
+  it.each([
+    'REALTIME_TICKET_USER_LIMIT',
+    'REALTIME_TICKET_USER_WINDOW_SECONDS',
+    'REALTIME_TICKET_IP_LIMIT',
+    'REALTIME_TICKET_IP_WINDOW_SECONDS',
+  ])('rejects %s below 1 in factory and composition', (key) => {
+    const env = { NODE_ENV: 'test', [key]: '0' };
+    expect(() => createRealtimePlatformSettings(env)).toThrow();
+    expect(API_ENV_VALIDATION_SCHEMA.validate(env).error).toBeDefined();
+  });
+});

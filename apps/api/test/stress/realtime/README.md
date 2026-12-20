@@ -5,7 +5,7 @@
 ## 책임 경계
 
 - k6 HTTP stress: `/health`, search/profile/match/chat/support/report 같은 HTTP request/transaction latency를 검증한다.
-- Artillery realtime smoke: `/api/chat/realtime/tickets`로 one-time ticket을 사전 발급하고 Socket.IO `/chat` namespace에 연결한 뒤 `chat.thread.subscribe`/`chat.thread.unsubscribe` ack latency와 failure budget을 검증한다.
+- Artillery realtime smoke: `/api/realtime/tickets`(auth 실시간 ticket route)로 one-time ticket을 사전 발급하고 Socket.IO `/chat` namespace에 연결한 뒤 `chat.thread.subscribe`/`chat.thread.unsubscribe` ack latency와 failure budget을 검증한다.
 - message send/read-marker write는 기본 realtime scenario에 넣지 않는다. 해당 write-heavy path는 k6 HTTP opt-in mix가 담당한다.
 
 ## 실행 전 조건

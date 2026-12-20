@@ -43,6 +43,24 @@ export function resolveSessionRejectionReason(
   if (session.sessionTokenExpiresAt <= now) {
     return 'access_expired';
   }
+  return resolveSessionStandingRejectionReason(session, now);
+}
+
+/**
+ * The session's own standing without its access token: revoked, past its absolute expiry, a deleted account or an
+ * incomplete identity. A realtime ticket carries the session, not the access token, so its consumption reads only this
+ * (realtime platform plan D-RT3); the access token may expire while the ticket is still valid.
+ */
+export function resolveSessionStandingRejectionReason(
+  session: Omit<AuthenticatedSessionPolicyProjection, 'sessionTokenExpiresAt'> | null,
+  now: Date = new Date(),
+) {
+  if (!session) {
+    return 'not_found';
+  }
+  if (session.revokedAt) {
+    return 'revoked';
+  }
   if (session.expiresAt <= now) {
     return 'session_expired';
   }

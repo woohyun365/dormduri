@@ -1,12 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import realtimePlatformConfig, {
-  type RealtimePlatformSettings,
-} from '../../realtime/realtime-platform.config.js';
-import {
-  resolveRealtimeRequestIp,
-  type RealtimeRequestPeer,
-} from '../../realtime/transport/realtime-request-ip.js';
 import chatRealtimeConfig from './chat-realtime.config.js';
 import { tooManyRequestsError } from '../../platform/http/api-error.js';
 
@@ -14,8 +7,6 @@ export type ChatRealtimeRateLimitScope =
   | 'chat:message:user'
   | 'chat:message:pair'
   | 'chat:message:burst'
-  | 'chat:ticket:user'
-  | 'chat:ticket:ip'
   | 'chat:ws:subscribe:socket'
   | 'chat:ws:subscribe:failure';
 
@@ -47,8 +38,6 @@ export class ChatRealtimeRateLimiterService {
   constructor(
     @Inject(chatRealtimeConfig.KEY)
     private readonly settings: ConfigType<typeof chatRealtimeConfig>,
-    @Inject(realtimePlatformConfig.KEY)
-    private readonly platform: Pick<RealtimePlatformSettings, 'proxyProfile'>,
   ) {}
 
   setClockForTest(clock: () => number) {
@@ -82,28 +71,6 @@ export class ChatRealtimeRateLimiterService {
         scope: 'chat:message:burst',
       },
     ]);
-  }
-
-  consumeRealtimeTicket(input: { ip: string; userId: string }) {
-    return this.consumeAll([
-      {
-        key: `ticket:user:${input.userId}`,
-        limit: this.settings.ticketUserLimit,
-        windowMs: this.settings.ticketUserWindowMs,
-        scope: 'chat:ticket:user',
-      },
-      {
-        key: `ticket:ip:${input.ip}`,
-        limit: this.settings.ticketIpLimit,
-        windowMs: this.settings.ticketIpWindowMs,
-        scope: 'chat:ticket:ip',
-      },
-    ]);
-  }
-
-  /** Ticket route IP: the platform resolver with the platform proxy profile. */
-  resolveRequestIp(source: RealtimeRequestPeer | undefined): string {
-    return resolveRealtimeRequestIp(source, this.platform.proxyProfile);
   }
 
   consumeThreadSubscription(input: { failed?: boolean; socketId: string }) {

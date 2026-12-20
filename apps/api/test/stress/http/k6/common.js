@@ -180,9 +180,9 @@ export function maybeRunWriteMix(target, tags = {}) {
   }
 
   if (choice < 7) {
-    requestAuthenticatedWrite(target, 'POST', '/api/chat/realtime/tickets', actor, null, {
+    requestAuthenticatedWrite(target, 'POST', '/api/realtime/tickets', actor, null, {
       ...writeTags,
-      endpoint: 'chat-realtime-ticket',
+      endpoint: 'realtime-ticket',
     });
     return true;
   }

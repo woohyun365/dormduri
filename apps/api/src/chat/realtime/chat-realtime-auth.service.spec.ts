@@ -4,11 +4,8 @@ import { ChatRealtimeAuthService } from './chat-realtime-auth.service.js';
 describe('ChatRealtimeAuthService', () => {
   const authUser = {
     id: 'user-1',
-    gender: 'M' as const,
-    campus: 'CHUNCHEON' as const,
-  };
-  const ticketService = {
-    consumeTicket: vi.fn(),
+    sessionId: 'session-1',
+    accountKind: 'member' as const,
   };
   const subscriptionQueryService = {
     canSubscribeThreadForViewer: vi.fn(),
@@ -19,22 +16,9 @@ describe('ChatRealtimeAuthService', () => {
     vi.clearAllMocks();
   });
 
-  it('consumeTicket은 ticket service 결과를 그대로 반환한다', async () => {
-    ticketService.consumeTicket.mockResolvedValueOnce(authUser);
-    const service = new ChatRealtimeAuthService(
-      ticketService as never,
-      subscriptionQueryService as never,
-    );
-
-    await expect(service.consumeTicket('ticket-1')).resolves.toBe(authUser);
-  });
-
   it('side-effect 없는 subscribe 전용 read 결과가 true면 subscribe 가능하다', async () => {
     subscriptionQueryService.canSubscribeThreadForViewer.mockResolvedValueOnce(true);
-    const service = new ChatRealtimeAuthService(
-      ticketService as never,
-      subscriptionQueryService as never,
-    );
+    const service = new ChatRealtimeAuthService(subscriptionQueryService as never);
 
     await expect(service.canSubscribeThread(authUser, 'thread-1')).resolves.toBe(true);
     expect(subscriptionQueryService.canSubscribeThreadForViewer).toHaveBeenCalledWith(
@@ -46,10 +30,7 @@ describe('ChatRealtimeAuthService', () => {
 
   it('subscribe 전용 read가 false면 subscribe를 거절한다', async () => {
     subscriptionQueryService.canSubscribeThreadForViewer.mockResolvedValueOnce(false);
-    const service = new ChatRealtimeAuthService(
-      ticketService as never,
-      subscriptionQueryService as never,
-    );
+    const service = new ChatRealtimeAuthService(subscriptionQueryService as never);
 
     await expect(service.canSubscribeThread(authUser, 'thread-1')).resolves.toBe(false);
   });
@@ -58,10 +39,7 @@ describe('ChatRealtimeAuthService', () => {
     subscriptionQueryService.canSubscribeThreadForViewer.mockRejectedValueOnce(
       new Error('read failed'),
     );
-    const service = new ChatRealtimeAuthService(
-      ticketService as never,
-      subscriptionQueryService as never,
-    );
+    const service = new ChatRealtimeAuthService(subscriptionQueryService as never);
 
     await expect(service.canSubscribeThread(authUser, 'thread-1')).resolves.toBe(false);
   });

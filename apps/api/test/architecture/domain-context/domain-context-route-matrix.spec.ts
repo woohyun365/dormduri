@@ -8,6 +8,7 @@ import type { ChatThreadMemberContextRequirement } from '../../../src/chat/conte
 import type { ActiveMatchParticipantContextRequirement } from '../../../src/matches/context/active-match-context-requirement.js';
 import type { CurrentSeasonParticipantContextRequirement } from '../../../src/season-participants/context/current-season-participant-context-requirement.js';
 import { CurrentSeasonParticipantContextGuard } from '../../../src/season-participants/context/current-season-participant-context.guard.js';
+import { AuthRealtimeTicketController } from '../../../src/auth/realtime-tickets/auth-realtime-ticket.controller.js';
 import { ChatController } from '../../../src/chat/chat.controller.js';
 import { ChatThreadContextGuard } from '../../../src/chat/context/chat-thread-context.guard.js';
 import { MatchesController } from '../../../src/matches/matches.controller.js';
@@ -179,9 +180,9 @@ const expectedChatAndActiveMatchContextExcludedRoutes: ExpectedDomainContextRout
     domainContexts: [],
   },
   {
-    controller: ChatController,
+    controller: AuthRealtimeTicketController,
     handler: 'issueRealtimeTicket',
-    path: 'POST /api/chat/realtime/tickets',
+    path: 'POST /api/realtime/tickets',
     domainContexts: [],
   },
   {

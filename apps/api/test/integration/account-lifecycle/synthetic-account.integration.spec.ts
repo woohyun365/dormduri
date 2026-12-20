@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { realtimeTicketResponseSchema } from '@repo/shared/realtime';
 import { SyntheticAccountService } from '../../../src/account-lifecycle/synthetic-accounts/synthetic-account.service.js';
 import type { SyntheticAccountKind } from '../../../src/account-lifecycle/synthetic-accounts/synthetic-account.commands.js';
 import {
@@ -213,10 +214,9 @@ describe('synthetic account integration', () => {
         expect(response.status, path).toBe(403);
         expect((response.body as { code: string }).code, path).toBe(SYNTHETIC_NOT_ALLOWED);
       }
-      // Writes on member features, account deletion and the chat realtime ticket are refused before their checks.
+      // Writes on member features and account deletion are refused before their checks.
       for (const [path, body] of [
         ['/api/users/me/delete', { password: SYNTHETIC_PASSWORD }],
-        ['/api/chat/realtime/tickets', {}],
       ] as const) {
         const response = await request(fixture.httpServer)
           .post(path)
@@ -225,6 +225,12 @@ describe('synthetic account integration', () => {
         expect(response.status, path).toBe(403);
         expect((response.body as { code: string }).code, path).toBe(SYNTHETIC_NOT_ALLOWED);
       }
+      // A synthetic account takes a realtime ticket (D-RT15); the namespace decides whether it connects.
+      const ticketResponse = await request(fixture.httpServer)
+        .post('/api/realtime/tickets')
+        .set('Authorization', `Bearer ${accessToken}`);
+      expect(ticketResponse.status, JSON.stringify(ticketResponse.body)).toBe(201);
+      expect(realtimeTicketResponseSchema.safeParse(ticketResponse.body).success).toBe(true);
       expect(
         await fixture.prisma.userAccount.count({
           where: { email: SYNTHETIC_EMAIL, deletedAt: null },

@@ -816,6 +816,11 @@ AuthSession,reconsentRequired,operational
 AuthSession,reconsentCheckAt,operational
 AuthSession,createdAt,operational
 AuthSession,updatedAt,operational
+AuthRealtimeTicket,ticketHash,secret
+AuthRealtimeTicket,sessionId,reference
+AuthRealtimeTicket,userId,reference
+AuthRealtimeTicket,expiresAt,operational
+AuthRealtimeTicket,createdAt,operational
 AuthSecurityEvent,id,reference
 AuthSecurityEvent,type,operational
 AuthSecurityEvent,severity,operational

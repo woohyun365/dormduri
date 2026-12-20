@@ -4,9 +4,11 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
 import { PrismaModule } from '../platform/database/prisma.module.js';
 import { BackgroundJobsModule } from '../background-jobs/background-jobs.module.js';
+import { RealtimeModule } from '../realtime/realtime.module.js';
 import authConfig from './config/auth.config.js';
 import { AuthController } from './auth.controller.js';
 import { AuthJourneyController } from './journey/auth-journey.controller.js';
+import { AuthRealtimeTicketController } from './realtime-tickets/auth-realtime-ticket.controller.js';
 import {
   AUTH_EXPORTS,
   AUTH_LIFECYCLE_EXPORTS,
@@ -20,13 +22,14 @@ import { AUTH_METRIC_DEFINITIONS } from './observability/auth-metric.definitions
   imports: [
     PrismaModule,
     BackgroundJobsModule,
+    RealtimeModule,
     DomainMetricDefinitionsModule.register('auth', AUTH_METRIC_DEFINITIONS),
     ThrottlerModule.forRootAsync({
       inject: [authConfig.KEY],
       useFactory: (config: ConfigType<typeof authConfig>) => buildAuthThrottlerOptions(config),
     }),
   ],
-  controllers: [AuthController, AuthJourneyController],
+  controllers: [AuthController, AuthJourneyController, AuthRealtimeTicketController],
   providers: AUTH_PROVIDERS,
   exports: [...AUTH_EXPORTS, ...AUTH_REGISTRATION_EXPORTS, ...AUTH_LIFECYCLE_EXPORTS],
 })

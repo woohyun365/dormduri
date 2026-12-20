@@ -91,7 +91,6 @@ describe('combined runtime documentation boundary', () => {
       'Multi-instance limitation',
     ]);
     for (const owner of [
-      'ChatRealtimeTicketService',
       'ChatRealtimeRateLimiterService.buckets',
       'RealtimeConnectionLimiterService.buckets',
       'userSocketCounts / gateway registration',

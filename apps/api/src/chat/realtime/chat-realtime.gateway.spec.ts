@@ -16,8 +16,8 @@ type TestSocket = {
   data: {
     authUser?: {
       id: string;
-      gender: 'M';
-      campus: 'CHUNCHEON';
+      sessionId: string;
+      accountKind: 'member' | 'synthetic';
     };
     registeredRealtimeUserId?: string;
   };
@@ -53,8 +53,8 @@ function createSocket(ticket: string | null = 'ticket-1'): TestSocket {
 describe('ChatRealtimeGateway', () => {
   const authUser = {
     id: 'user-1',
-    gender: 'M' as const,
-    campus: 'CHUNCHEON' as const,
+    sessionId: 'session-1',
+    accountKind: 'member' as const,
   };
   const authService = {
     consumeTicket: vi.fn(),
