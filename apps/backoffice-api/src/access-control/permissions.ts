@@ -19,7 +19,28 @@ export const RESTRICTED_PERMISSIONS = [
 ] as const;
 export type RestrictedPermission = (typeof RESTRICTED_PERMISSIONS)[number];
 
-/** Role bundles. The owner role also holds both legal permissions. */
+/** Notices and FAQs: backoffice-owned content without member personal data. */
+const CONTENT_PERMISSIONS: readonly BackofficePermission[] = [
+  'admin:notice:edit',
+  'admin:notice:publish',
+  'admin:faq:edit',
+  'admin:faq:publish',
+];
+
+/** Inquiries, reports and appeals; each opens member personal data, so their body routes write a target-view audit. */
+const SUPPORT_PERMISSIONS: readonly BackofficePermission[] = [
+  'admin:operations:read',
+  'admin:support:read',
+  'admin:support:reply',
+  'admin:report:read',
+  'admin:report:decide',
+  'admin:appeal:decide',
+];
+
+/**
+ * Role bundles. The owner role also holds both legal permissions and every operation permission. The content role
+ * holds no permission that opens member personal data (inquiries, reports, appeals, the operations summary).
+ */
 export const ROLE_PERMISSIONS: Readonly<Record<AdminRole, readonly BackofficePermission[]>> = {
   [AdminRole.OWNER]: [
     'admin:account:invite',
@@ -30,10 +51,14 @@ export const ROLE_PERMISSIONS: Readonly<Record<AdminRole, readonly BackofficePer
     'admin:audit:review',
     'admin:legal:edit',
     'admin:legal:approve',
+    ...CONTENT_PERMISSIONS,
+    ...SUPPORT_PERMISSIONS,
   ],
   [AdminRole.AUDITOR]: ['admin:audit:read'],
   [AdminRole.LEGAL_EDITOR]: ['admin:legal:edit'],
   [AdminRole.LEGAL_APPROVER]: ['admin:legal:approve'],
+  [AdminRole.CONTENT_EDITOR]: CONTENT_PERMISSIONS,
+  [AdminRole.SUPPORT_OPERATOR]: SUPPORT_PERMISSIONS,
 };
 
 export function permissionsForRoles(

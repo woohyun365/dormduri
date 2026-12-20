@@ -14,8 +14,9 @@ import { AdminAuditWriter } from './admin-audit-writer.js';
 import { AuditController } from './audit.controller.js';
 import { AdminRecordsRetention } from './retention/admin-records-retention.js';
 import { AdminRecordsRetentionScheduler } from './retention/admin-records-retention.scheduler.js';
+import { TargetViewAudit } from './target-view-audit.js';
 
-/** Audit rows, the monthly review record and the backoffice records cleanup job. */
+/** Audit rows, the target-view audit, the monthly review record and the backoffice records cleanup job. */
 @Module({
   controllers: [AuditController],
   providers: [
@@ -23,6 +24,12 @@ import { AdminRecordsRetentionScheduler } from './retention/admin-records-retent
       provide: AdminAuditWriter,
       useFactory: (metrics: BackofficeMetrics) => new AdminAuditWriter(metrics),
       inject: [BackofficeMetrics],
+    },
+    {
+      provide: TargetViewAudit,
+      useFactory: (audit: AdminAuditWriter, metrics: BackofficeMetrics) =>
+        new TargetViewAudit(audit, metrics),
+      inject: [AdminAuditWriter, BackofficeMetrics],
     },
     {
       provide: AdminAuditQueryService,
@@ -46,6 +53,6 @@ import { AdminRecordsRetentionScheduler } from './retention/admin-records-retent
       inject: [AdminRecordsRetention, BACKOFFICE_SETTINGS],
     },
   ],
-  exports: [AdminAuditWriter, AdminRecordsRetention],
+  exports: [AdminAuditWriter, TargetViewAudit, AdminRecordsRetention],
 })
 export class AuditModule {}
