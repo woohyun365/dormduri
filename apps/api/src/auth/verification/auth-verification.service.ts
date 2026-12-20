@@ -54,6 +54,9 @@ const VERIFICATION_CODE_TTL_BY_PURPOSE = {
   SIGNUP: SIGNUP_VERIFICATION_CODE_TTL_SECONDS,
   RESET_PASSWORD: RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
   CHANGE_PASSWORD: CHANGE_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
+  // A recovery and a find-email code follow the reset code's rules and values (AU-R161).
+  RECOVERY_EMAIL: RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
+  FIND_EMAIL: RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
 } as const satisfies Record<VerificationCodePurpose, number>;
 
 // The security event of a code request names the request by purpose (AU-R112).
@@ -61,12 +64,25 @@ const CODE_REQUEST_METRIC_BY_PURPOSE = {
   SIGNUP: 'auth.signup.code.request',
   RESET_PASSWORD: AUTH_SECURITY_EVENT_METRICS.resetRequest,
   CHANGE_PASSWORD: 'auth.change_password.code.request',
+  RECOVERY_EMAIL: 'auth.recovery_email.code.request',
+  FIND_EMAIL: 'auth.find_email.code.request',
 } as const satisfies Record<VerificationCodePurpose, string>;
+
+/**
+ * The recovery and find-email codes are checked inside their own submission, so the grant never leaves the API: the
+ * caller consumes it in the transaction that writes (AU-R161).
+ */
+export type BoundVerificationCodeResponse =
+  | { success: true; verificationGrant: string; grantExpiresInSeconds: number }
+  | ReturnType<typeof authFailures.verificationCodeInvalid>;
+
+type BoundVerificationCodePurpose = 'RECOVERY_EMAIL' | 'FIND_EMAIL';
 
 type VerificationTransportResponse =
   | VerifySignupCodeTransportResponse
   | VerifyResetCodeTransportResponse
-  | VerifyChangePasswordCodeTransportResponse;
+  | VerifyChangePasswordCodeTransportResponse
+  | BoundVerificationCodeResponse;
 
 @Injectable()
 export class AuthVerificationService {
@@ -147,11 +163,39 @@ export class AuthVerificationService {
     return this.maybeSendCode('CHANGE_PASSWORD', emailNormalized, true, requestIpOrContext);
   }
 
+  /** The member typed the address; the code is bound to that member from issue (AU-R159). */
+  async maybeSendRecoveryEmailCode(
+    emailNormalized: string,
+    userId: string,
+    requestIpOrContext: string | null | AuthRequestContext,
+  ): Promise<GenericErrorResponse> {
+    return this.maybeSendCode('RECOVERY_EMAIL', emailNormalized, true, requestIpOrContext, userId);
+  }
+
+  /**
+   * A find-email code goes out only for a registered address and is bound to its account; the answer, the limits and
+   * the response time are the same either way (AU-R160).
+   */
+  async maybeSendFindEmailCode(
+    emailNormalized: string,
+    ownerUserId: string | null,
+    requestIpOrContext: string | null | AuthRequestContext,
+  ): Promise<GenericErrorResponse> {
+    return this.maybeSendCode(
+      'FIND_EMAIL',
+      emailNormalized,
+      ownerUserId !== null,
+      requestIpOrContext,
+      ownerUserId,
+    );
+  }
+
   private async maybeSendCode(
     purpose: VerificationCodePurpose,
     emailNormalized: string,
     userExists: boolean,
     requestIpOrContext: string | null | AuthRequestContext,
+    issuedForUserId: string | null = null,
   ): Promise<GenericErrorResponse> {
     const startedAt = Date.now();
     const requestContext = this.normalizeRequestContext(requestIpOrContext);
@@ -178,7 +222,12 @@ export class AuthVerificationService {
     const admitted = purpose !== 'SIGNUP' || this.isSignupAdmitted(emailNormalized);
     const candidate =
       admitted && this.shouldIssueVerificationCode(purpose, userExists)
-        ? this.createPendingVerificationCandidate(emailNormalized, purpose, requestContext)
+        ? this.createPendingVerificationCandidate(
+            emailNormalized,
+            purpose,
+            requestContext,
+            issuedForUserId,
+          )
         : null;
 
     try {
@@ -240,6 +289,17 @@ export class AuthVerificationService {
     return this.verifyCode(emailNormalized, 'CHANGE_PASSWORD', code, requestContext, userId);
   }
 
+  /** Only a code issued for this member checks out (AU-R161). */
+  async verifyBoundCode(
+    emailNormalized: string,
+    purpose: BoundVerificationCodePurpose,
+    code: string,
+    userId: string,
+    requestContext: AuthRequestContext = {},
+  ): Promise<BoundVerificationCodeResponse> {
+    return this.verifyCode(emailNormalized, purpose, code, requestContext, userId);
+  }
+
   resolveVerificationGrant(
     rawGrant: string | null,
     purpose: VerificationCodePurpose,
@@ -267,6 +327,7 @@ export class AuthVerificationService {
     emailNormalized: string,
     purpose: VerificationCodePurpose,
     requestContext: AuthRequestContext,
+    issuedForUserId: string | null,
   ) {
     const ttlSeconds = VERIFICATION_CODE_TTL_BY_PURPOSE[purpose];
     const code = generateVerificationCode();
@@ -292,6 +353,7 @@ export class AuthVerificationService {
       ttlSeconds,
       requestIpKey: this.toRequestIpKey(this.normalizeRequestIp(requestContext.requestIp ?? null)),
       emailEnvelope,
+      eligibleUserId: issuedForUserId,
     };
   }
 
@@ -347,6 +409,13 @@ export class AuthVerificationService {
     requestContext: AuthRequestContext,
     eligibleUserId: string,
   ): Promise<VerifyChangePasswordCodeTransportResponse>;
+  private verifyCode(
+    email: string,
+    purpose: BoundVerificationCodePurpose,
+    code: string,
+    requestContext: AuthRequestContext,
+    eligibleUserId: string,
+  ): Promise<BoundVerificationCodeResponse>;
   private async verifyCode(
     email: string,
     purpose: VerificationCodePurpose,
@@ -394,6 +463,7 @@ export class AuthVerificationService {
       grantTokenHash: hashVerificationGrant(rawGrant),
       grantTtlSeconds: AUTH_VERIFICATION_GRANT_TTL_SECONDS,
       eligibleUserId,
+      requireIssuedUser: purpose === 'RECOVERY_EMAIL' || purpose === 'FIND_EMAIL',
     });
     if (!verified) {
       await this.recordVerificationCodeResult(emailNormalized, purpose, false, requestContext, {
@@ -411,6 +481,9 @@ export class AuthVerificationService {
         return { success: true, resetGrant: rawGrant, grantExpiresInSeconds };
       case 'CHANGE_PASSWORD':
         return { success: true, changePasswordGrant: rawGrant, grantExpiresInSeconds };
+      case 'RECOVERY_EMAIL':
+      case 'FIND_EMAIL':
+        return { success: true, verificationGrant: rawGrant, grantExpiresInSeconds };
     }
   }
 

@@ -306,7 +306,7 @@ const schemaText = readFileSync(PRISMA_SCHEMA_PATH, 'utf8');
 const schema = parseSchema(schemaText);
 const policyText = readFileSync(join(officialPolicyRoot, 'data-retention.md'), 'utf8');
 const draft: unknown = JSON.parse(
-  readFileSync(join(legalSeedDirectory, 'privacy-policy-second-revision.draft.json'), 'utf8'),
+  readFileSync(join(legalSeedDirectory, 'privacy-policy-third-revision.draft.json'), 'utf8'),
 );
 
 function withoutLine(text: string, pattern: RegExp): string {

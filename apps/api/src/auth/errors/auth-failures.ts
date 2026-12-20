@@ -1,5 +1,8 @@
 import {
   AUTH_ACCOUNT_RESTRICTED_CODE,
+  AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED_CODE,
+  AUTH_RECOVERY_EMAIL_IN_USE_CODE,
+  AUTH_RECOVERY_EMAIL_SCHOOL_ADDRESS_CODE,
   AUTH_CHANGE_PASSWORD_RESTART_REQUIRED_CODE,
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
   AUTH_RESET_RESTART_REQUIRED_CODE,
@@ -189,6 +192,31 @@ export const authFailures = {
   verificationCodeInvalid() {
     return createFailure('AUTH_VERIFICATION_CODE_INVALID', '인증 코드가 올바르지 않습니다.', {
       fieldErrors: { code: '인증 코드가 올바르지 않습니다.' },
+    });
+  },
+
+  /** A school address or the member's own login email (authentication AU-R159). */
+  recoveryEmailSchoolAddress() {
+    return createFailure(
+      AUTH_RECOVERY_EMAIL_SCHOOL_ADDRESS_CODE,
+      '학교 메일이 아닌 다른 이메일을 입력해주세요.',
+      { fieldErrors: { email: '학교 메일이 아닌 다른 이메일을 입력해주세요.' } },
+    );
+  },
+
+  /** A first registration without the optional consent (AU-R159). */
+  recoveryEmailConsentRequired() {
+    return createFailure(
+      AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED_CODE,
+      '복구 이메일 수집·이용에 동의해주세요.',
+      { fieldErrors: { consent: '복구 이메일 수집·이용에 동의해주세요.' } },
+    );
+  },
+
+  /** Another account holds the address; told only after the code sent to it was right (AU-R159). */
+  recoveryEmailInUse() {
+    return createFailure(AUTH_RECOVERY_EMAIL_IN_USE_CODE, '이미 다른 계정에 등록된 이메일이에요.', {
+      fieldErrors: { email: '이미 다른 계정에 등록된 이메일이에요.' },
     });
   },
 

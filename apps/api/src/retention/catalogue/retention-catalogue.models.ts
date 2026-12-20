@@ -80,6 +80,7 @@ function reference(group: 'G24'): RetentionModelEntry {
 }
 
 const ACCOUNT_ACTIVE = '계정·프로필 활성 정보';
+const RECOVERY_EMAIL = '복구 이메일(선택)';
 const WITHDRAWAL_IDENTITY = '정상 탈퇴 식별 정보';
 const AUTH_RECORDS = '로그인·인증·보안 기록';
 const RETAINED_ACCOUNT_RECORDS = '신고·분쟁·제재 기록이 있는 탈퇴 계정의 이메일과 로그인·보안 기록';
@@ -155,6 +156,14 @@ export const RETENTION_MODEL_CATALOGUE = {
     personalData: true,
     policyRows: ['#1', '#5'],
     privacyPolicyRows: [ACCOUNT_ACTIVE],
+    rules: [atWithdrawal('delete', ['DELETE'])],
+  },
+  // The member's own deletion removes the row in its request as well (authentication AU-R159).
+  UserRecoveryEmail: {
+    group: 'G02',
+    personalData: true,
+    policyRows: ['DR-R25'],
+    privacyPolicyRows: [RECOVERY_EMAIL],
     rules: [atWithdrawal('delete', ['DELETE'])],
   },
 

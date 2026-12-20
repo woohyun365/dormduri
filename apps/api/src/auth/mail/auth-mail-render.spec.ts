@@ -14,11 +14,15 @@ const verificationKinds = [
   'SIGNUP_VERIFICATION',
   'PASSWORD_RESET_VERIFICATION',
   'PASSWORD_CHANGE_VERIFICATION',
+  'RECOVERY_EMAIL_VERIFICATION',
+  'FIND_EMAIL_VERIFICATION',
 ] as const;
 const authMailInputs: AuthMailInput[] = [
   { kind: 'SIGNUP_VERIFICATION', code: CODE, expiresInSeconds: 600 },
   { kind: 'PASSWORD_RESET_VERIFICATION', code: CODE, expiresInSeconds: 600 },
   { kind: 'PASSWORD_CHANGE_VERIFICATION', code: CODE, expiresInSeconds: 600 },
+  { kind: 'RECOVERY_EMAIL_VERIFICATION', code: CODE, expiresInSeconds: 600 },
+  { kind: 'FIND_EMAIL_VERIFICATION', code: CODE, expiresInSeconds: 600 },
   { kind: 'PASSWORD_CHANGED' },
 ];
 const revisionNotice = {
@@ -78,6 +82,20 @@ describe('renderAuthMail', () => {
       '비밀번호 변경 인증 코드',
       '돔두리 비밀번호 변경 인증 코드입니다.',
       '본인이 요청하지 않았다면 다른 사람이 계정에 로그인했을 수 있어요. 로그인한 기기를 확인하고 비밀번호를 바꿔 주세요.',
+    ],
+    [
+      'RECOVERY_EMAIL_VERIFICATION',
+      '[돔두리] 복구 이메일 인증 코드',
+      '복구 이메일 인증 코드',
+      '돔두리 복구 이메일 인증 코드입니다.',
+      '본인이 요청하지 않았다면 이 메일을 무시해 주세요. 코드를 입력하지 않으면 이 주소는 등록되지 않아요.',
+    ],
+    [
+      'FIND_EMAIL_VERIFICATION',
+      '[돔두리] 이메일 찾기 인증 코드',
+      '이메일 찾기 인증 코드',
+      '돔두리 이메일 찾기 인증 코드입니다.',
+      '본인이 요청하지 않았다면 이 메일을 무시해 주세요.',
     ],
   ] as const)('%s carries its confirmed words', (kind, subject, title, lead, safety) => {
     const mail = renderAuthMail({ kind, code: CODE, expiresInSeconds: 600 });
