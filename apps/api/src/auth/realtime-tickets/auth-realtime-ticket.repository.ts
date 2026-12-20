@@ -14,7 +14,10 @@ export interface AuthRealtimeTicketCreateInput {
 export class AuthRealtimeTicketRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Writes the ticket row; its expiry is counted on the database clock, the clock the consumption compares with. */
+  /**
+   * Writes the ticket row. Its creation and expiry come from one database clock read, the clock the consumption
+   * compares with, so the row lasts exactly the TTL.
+   */
   async create(input: AuthRealtimeTicketCreateInput): Promise<Date> {
     const databaseNow = await this.prisma.getDatabaseNow();
     const expiresAt = new Date(databaseNow.getTime() + input.ttlSeconds * 1_000);
@@ -24,6 +27,7 @@ export class AuthRealtimeTicketRepository {
         sessionId: input.sessionId,
         userId: input.userId,
         expiresAt,
+        createdAt: databaseNow,
       },
       select: { ticketHash: true },
     });

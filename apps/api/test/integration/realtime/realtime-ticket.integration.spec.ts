@@ -3,11 +3,14 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@repo/database/client';
 import { realtimeTicketResponseSchema } from '@repo/shared/realtime';
+import { AuthRetentionDisposalTasks } from '../../../src/auth/operations/cleanup/auth-retention-disposal.tasks.js';
 import { RevokeUserSessionsCommand } from '../../../src/auth/sessions/revoke-user-sessions.command.js';
+import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
 import {
   REALTIME_TICKET_CONSUMER_PORT,
   type RealtimeTicketConsumerPort,
 } from '../../../src/realtime/connection/realtime-ticket-consumer.port.js';
+import { runRetentionDisposalTask } from '../../../src/retention/application/retention-disposal-runner.js';
 import { createIntegrationApp, type IntegrationAppContext } from '../_support/integration-app.js';
 import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
@@ -79,8 +82,7 @@ describe('Auth realtime ticket across two API instances', () => {
       },
     ]);
     // Issue counts 60 seconds on the database clock.
-    expect(rows[0]!.expiresAt.getTime() - rows[0]!.createdAt.getTime()).toBeGreaterThan(59_000);
-    expect(rows[0]!.expiresAt.getTime() - rows[0]!.createdAt.getTime()).toBeLessThanOrEqual(60_000);
+    expect(rows[0]!.expiresAt.getTime() - rows[0]!.createdAt.getTime()).toBe(60_000);
 
     await expect(otherInstance().consumeTicket(issued.ticket)).resolves.toEqual({
       id: account.id,
@@ -116,6 +118,39 @@ describe('Auth realtime ticket across two API instances', () => {
     await expect(otherInstance().consumeTicket(issued.ticket)).resolves.toBeNull();
     // The expired row stays for the retention sweep; it can never open a socket.
     expect(await adminPrisma().authRealtimeTicket.count()).toBe(1);
+  });
+
+  it('the retention sweep task deletes unused expired tickets on the worker connection and keeps live ones', async () => {
+    const { session } = await signedInMember();
+    const expired = await issueOnInstanceA(session.accessToken);
+    const live = await issueOnInstanceA(session.accessToken);
+    const expiredHash = createHash('sha256').update(expired.ticket).digest('hex');
+    await adminPrisma().$executeRaw`
+      UPDATE "AuthRealtimeTicket" SET "expiresAt" = CURRENT_TIMESTAMP - interval '1 second'
+      WHERE "ticketHash" = ${expiredHash}
+    `;
+    const task = suite.app
+      .get(AuthRetentionDisposalTasks)
+      .all.find((candidate) => candidate.name === 'auth-realtime-ticket');
+    if (!task) throw new Error('auth-realtime-ticket disposal task required');
+
+    const run = await runRetentionDisposalTask(suite.app.get(RetentionWorkerPrismaService), task, {
+      now: new Date(),
+      runDeadlineMs: Date.now() + 60_000,
+    });
+
+    expect(run).toMatchObject({ disposedCount: 1, oldestDueAt: null, stoppedBy: 'drained' });
+    const remaining = await adminPrisma().authRealtimeTicket.findMany({
+      select: { ticketHash: true },
+    });
+    expect(remaining).toEqual([
+      { ticketHash: createHash('sha256').update(live.ticket).digest('hex') },
+    ]);
+    const records = await adminPrisma().dataDisposalRecord.findMany({
+      where: { task: 'auth-realtime-ticket' },
+      select: { deletedCount: true, batchCount: true },
+    });
+    expect(records).toEqual([{ deletedCount: 1, batchCount: 1 }]);
   });
 
   it('a ticket whose session was revoked after issue is refused', async () => {

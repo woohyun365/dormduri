@@ -210,11 +210,11 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'in-memory realtime connection limiter uses process time for local throttling only.',
   }),
   entry({
-    path: 'src/chat/realtime/chat-realtime-ticket.service.ts',
-    owner: 'chat/realtime',
+    path: 'src/auth/realtime-tickets/auth-realtime-ticket.repository.ts',
+    owner: 'auth/realtime-tickets',
     category: 'date-arithmetic',
     rationale:
-      'realtime ticket TTL is derived from an injectable now and is covered by ticket contract tests.',
+      'realtime ticket expiry adds the TTL to the database clock read once, so every API instance judges it alike.',
   }),
   entry({
     path: 'src/realtime/observability/realtime.metrics.ts',
@@ -500,6 +500,12 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
 ];
 
 export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
+  sqlEntry({
+    path: 'prisma/sql/consumeAuthRealtimeTicket.sql',
+    owner: 'auth/realtime-tickets',
+    rationale:
+      'realtime ticket consumption deletes the row only before its expiry by DB CURRENT_TIMESTAMP.',
+  }),
   sqlEntry({
     path: 'prisma/sql/getActiveLoginLock.sql',
     owner: 'auth/login-attempts',
