@@ -3,7 +3,7 @@
 # 백오피스 Web image(backoffice-foundation D-BF1). Next.js standalone server가 admin ingress 뒤 internal network에서만 듣고,
 # backoffice-api는 BACKOFFICE_API_URL(internal network 주소)로만 부른다. origin `http://localhost:4300`과 Host는 code 상수다.
 # build context는 저장소 root다. browser에 나가는 build 값(NEXT_PUBLIC_*)이 없다.
-ARG NODE_IMAGE=node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
+ARG NODE_IMAGE=node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 
 FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm
