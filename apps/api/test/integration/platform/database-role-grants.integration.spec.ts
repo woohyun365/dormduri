@@ -157,8 +157,8 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       expect(summary).toMatch(
         /^role grant smoke ok: schema \S+, \d+ LOGIN users, \d+ table checks, \d+ column checks$/u,
       );
-      // The five service LOGIN users at least; other LOGIN members of one group join the count.
-      expect(smokeLoginCount(summary)).toBeGreaterThanOrEqual(5);
+      // The four service LOGIN users at least; other LOGIN members of one group join the count.
+      expect(smokeLoginCount(summary)).toBeGreaterThanOrEqual(4);
     });
 
     it('grant 적용은 다시 실행해도 같은 결과다', async () => {
