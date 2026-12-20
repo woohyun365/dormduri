@@ -23,7 +23,7 @@
 
 ## Connection order
 
-`RealtimeGatewayBase.handleConnection`은 IP 빈도 → ticket 소비 → 합성 계정 허용(허용하지 않은 namespace는 `REALTIME_UNAUTHENTICATED`, metric 이유 `synthetic_account`) → user 빈도 → 동시 연결 한도 → `user:<id>` room join → 연결 gauge → 제품 gateway의 `onRealtimeConnected` 순서로 진행한다. 거부는 `realtime.error`를 emit하고 연결을 끊는다. 제품 event 처리(chat thread 구독 등)의 오류 event는 제품 gateway가 소유한다.
+`RealtimeGatewayBase.handleConnection`은 IP 빈도 → ticket 소비(소비가 실패하면 `REALTIME_UNAUTHENTICATED`, metric 이유 `ticket_unavailable`) → 합성 계정 허용(허용하지 않은 namespace는 `REALTIME_UNAUTHENTICATED`, metric 이유 `synthetic_account`) → user 빈도 → 동시 연결 한도 → `user:<id>` room join → 연결 gauge → 제품 gateway의 `onRealtimeConnected` 순서로 진행한다. 거부는 `realtime.error`를 emit하고 연결을 끊는다. 제품 event 처리(chat thread 구독 등)의 오류 event는 제품 gateway가 소유한다.
 
 ## Hard rules
 

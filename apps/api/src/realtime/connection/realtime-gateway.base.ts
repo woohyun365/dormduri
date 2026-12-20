@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { OnGatewayConnection, OnGatewayDisconnect } from '@nestjs/websockets';
 import type { Socket } from 'socket.io';
 import { REALTIME_ERROR_EVENT, realtimeErrorCodeSchema } from '@repo/shared/realtime';
@@ -35,6 +36,8 @@ export type RealtimeSocket<TData extends object = object> = Omit<Socket, 'data'>
  * A namespace gateway extends this class and implements only the post-connection hook.
  */
 export abstract class RealtimeGatewayBase implements OnGatewayConnection, OnGatewayDisconnect {
+  private readonly realtimeLogger = new Logger('RealtimeGateway');
+
   protected constructor(
     protected readonly connectionLimiter: RealtimeConnectionLimiterService,
     protected readonly realtimeMetrics: RealtimeMetricsService,
@@ -59,7 +62,19 @@ export abstract class RealtimeGatewayBase implements OnGatewayConnection, OnGate
       return;
     }
 
-    const consumed = await this.ticketConsumer.consumeTicket(extractTicket(client));
+    let consumed: RealtimeConnectionUser | null;
+    try {
+      consumed = await this.ticketConsumer.consumeTicket(extractTicket(client));
+    } catch (error) {
+      // Nest does not await this hook, so a rejection here would end the process. A consumer that fails (its database
+      // is unavailable) refuses only this socket; the client takes a new ticket and connects again.
+      this.disconnectUnauthenticated(client);
+      this.realtimeMetrics.recordConnectionAuthFailure(this.namespaceLabel(), 'ticket_unavailable');
+      this.realtimeLogger.warn(
+        `[RealtimeGateway] ticket consumption failed errorType=${error instanceof Error ? error.name : typeof error}`,
+      );
+      return;
+    }
     if (!consumed) {
       // Close first: the metric label lookup throws for a gateway outside the registration API,
       // and that must not leave a rejected socket open.

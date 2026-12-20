@@ -13,8 +13,12 @@ import type {
 } from '../realtime.tokens.js';
 
 export type RealtimeHandshakeRejectionReason = 'origin' | 'rate_limit';
-/** `synthetic_account`: a valid ticket of a synthetic account in a namespace that does not admit one (D-RT15). */
-export type RealtimeAuthFailureReason = 'ticket_invalid' | 'synthetic_account';
+/**
+ * `synthetic_account`: a valid ticket of a synthetic account in a namespace that does not admit one (D-RT15).
+ * `ticket_unavailable`: the ticket consumer failed (its database is unavailable), so the socket is refused.
+ */
+export type RealtimeAuthFailureReason =
+  'ticket_invalid' | 'synthetic_account' | 'ticket_unavailable';
 
 type DispatcherMetrics = {
   totalClaimed: number;

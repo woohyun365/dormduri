@@ -250,7 +250,15 @@ describe('RealtimeGatewayBase', () => {
         gateway.handleDisconnect(a as never);
         const duringDisconnect = metrics.snapshot();
         release();
-        expect(await settled).toBe(outcome === 'reject' ? error : null);
+        // A failed ticket consumption refuses the socket (the hook is not awaited by Nest); a failed join propagates.
+        expect(await settled).toBe(outcome === 'reject' && point === 'join' ? error : null);
+        if (outcome === 'reject' && point === 'auth') {
+          expect(metrics.snapshot().authFailures).toEqual({ ticket_unavailable: 1 });
+          expect(a.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT, {
+            code: 'REALTIME_UNAUTHENTICATED',
+          });
+          expect(a.disconnect).toHaveBeenCalledWith(true);
+        }
         if (outcome === 'invalid') {
           expect(metrics.snapshot().authFailures).toEqual({ ticket_invalid: 1 });
           expect(a.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT, {
