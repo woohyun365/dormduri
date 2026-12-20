@@ -39,7 +39,10 @@ interface RealtimeInstance {
   metrics(): ReturnType<RealtimeMetricsService['snapshot']>;
 }
 
+// Each test instance takes a small pool: the suite app and up to three instances share the runtime role's CONNECTION
+// LIMIT with the other integration workers, and delivery needs few queries.
 const ENV = {
+  DATABASE_POOL_MAX: '2',
   REALTIME_ALLOWED_ORIGINS: ORIGIN,
   REALTIME_TICKET_IP_LIMIT: '1000',
   REALTIME_TICKET_USER_LIMIT: '1000',
