@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { envValidationSchema } from '../../config/environment/env.validation.js';
 import {
   createEnvRetentionVaultSealKeyring,
+  DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64,
   DEFAULT_RETENTION_IDENTITY_HMAC_KEY_VERSION,
   DEFAULT_RETENTION_KEY_VERSION,
   readRetainedIdentitySealKey,
@@ -45,6 +46,20 @@ function retentionErrorKeys(env: Record<string, string>) {
 }
 
 describe('retention key env', () => {
+  it('production은 저장소에 있는 local 식별 HMAC key를 base64 표기와 무관하게 받지 않는다', () => {
+    const unpadded = DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64.replace(/=+$/u, '');
+    for (const key of [DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64, unpadded]) {
+      expect(
+        retentionErrorKeys(productionRetentionEnv({ RETENTION_IDENTITY_HMAC_KEY_BASE64: key })),
+      ).toEqual(['RETENTION_IDENTITY_HMAC_KEY_BASE64']);
+    }
+    expect(
+      retentionErrorKeys({
+        RETENTION_IDENTITY_HMAC_KEY_BASE64: DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+      }),
+    ).toEqual([]);
+  });
+
   it('env schema의 key version 형식은 보존 library 형식과 같다', () => {
     expect(RETENTION_ENV_KEY_VERSION_PATTERN.source).toBe(RETENTION_KEY_VERSION_PATTERN.source);
     expect(RETENTION_ENV_KEY_VERSION_PATTERN.flags).toBe(RETENTION_KEY_VERSION_PATTERN.flags);

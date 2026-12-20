@@ -37,6 +37,22 @@ function rejectProductionDefault(value: string, helpers: CustomHelpers): string 
   return isForbiddenProductionValue(value) ? (helpers.error('any.invalid') as never) : value;
 }
 
+const LOCAL_IDENTITY_HMAC_KEY_BYTES = Buffer.from(
+  DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+  'base64',
+);
+
+// The local identity HMAC key is in the repository. Its base64 text carries no `local-` mark for the placeholder guard,
+// so production rejects its bytes here, whatever base64 spelling carries them.
+function rejectProductionLocalHmacKey(value: string, helpers: CustomHelpers): string {
+  const ancestors = helpers.state.ancestors as unknown[];
+  const env = ancestors[0] as { NODE_ENV?: unknown } | undefined;
+  const isLocalKey = Buffer.from(value.trim(), 'base64').equals(LOCAL_IDENTITY_HMAC_KEY_BYTES);
+  return env?.NODE_ENV === 'production' && isLocalKey
+    ? (helpers.error('any.invalid') as never)
+    : value;
+}
+
 function keyBytes(length: { exact?: number; min?: number }) {
   return (value: string, helpers: CustomHelpers): string => {
     const bytes = Buffer.from(value.trim(), 'base64').length;
@@ -56,7 +72,9 @@ export const retentionEnvSchema = {
     nonProductionDefault: DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64,
     base64: true,
     forbidProductionPlaceholder: true,
-  }).custom(keyBytes({ min: 32 }), 'retention identity HMAC key length'),
+  })
+    .custom(keyBytes({ min: 32 }), 'retention identity HMAC key length')
+    .custom(rejectProductionLocalHmacKey, 'retention identity HMAC local key guard'),
   RETENTION_IDENTITY_HMAC_KEY_VERSION: retentionKeyVersion(
     DEFAULT_RETENTION_IDENTITY_HMAC_KEY_VERSION,
     {
