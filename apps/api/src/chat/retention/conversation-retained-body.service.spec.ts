@@ -1,16 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { encryptJsonPayload } from '../../retention/crypto/retention-cipher.js';
+import { createRetentionSealKey, generateRetentionKeyPair } from '@repo/retention-data-access';
 import {
   conversationMessageTombstoneText,
-  createConversationRetainedBodyCipher,
-  discloseRetainedConversationMessageBody,
   retainAndTombstoneThreadMessagesTx,
   tombstoneConversationMessageTx,
 } from './conversation-retained-body.service.js';
 
 describe('conversation retained body owner', () => {
-  const cipher = createConversationRetainedBodyCipher({
-    key: Buffer.alloc(32, 7),
+  const bodySealKey = createRetentionSealKey({
+    publicKey: generateRetentionKeyPair().publicKeyBase64,
     keyVersion: 'test-v1',
   });
 
@@ -116,7 +114,7 @@ describe('conversation retained body owner', () => {
         triggerRetainedIdentityId: 'retained-identity-1',
         now,
       },
-      { bodyCipher: cipher },
+      { bodySealKey },
     );
 
     expect(result).toMatchObject({ scannedCount: 1, retainedCount: 1, tombstonedCount: 1 });
@@ -147,8 +145,8 @@ describe('conversation retained body owner', () => {
     });
     expect(store.vaultObjects[0]?.payloadDigest).toHaveLength(64);
     expect(store.vaultObjects[0]?.encryptedPayload).toMatchObject({
-      schemaVersion: 1,
-      algorithm: 'aes-256-gcm',
+      schemaVersion: 2,
+      algorithm: 'x25519-hkdf-sha256-aes-256-gcm',
       keyVersion: 'test-v1',
     });
     expect(result.events[0]).toMatchObject({
@@ -179,112 +177,5 @@ describe('conversation retained body owner', () => {
       tombstoneReason: 'USER_MESSAGE_DELETED',
       body: conversationMessageTombstoneText.USER_MESSAGE_DELETED,
     });
-  });
-
-  it('retained body 복원은 공통 retained vault 접근 로그를 남긴다', async () => {
-    const now = new Date('2026-05-14T00:00:00.000Z');
-    const store = createMessageTx({ body: '복원 대상 원문' });
-    await retainAndTombstoneThreadMessagesTx(
-      store.tx as never,
-      { threadId: 'thread-1', now },
-      { bodyCipher: cipher },
-    );
-    const logs: unknown[] = [];
-    const prisma = {
-      retainedVaultObject: {
-        findUnique: vi.fn().mockResolvedValue({
-          ...store.vaultObjects[0],
-          id: 'vault-object-1',
-          state: 'RETAINED',
-        }),
-      },
-      retentionAccessLog: {
-        create: vi.fn().mockImplementation((input: unknown) => {
-          logs.push(input);
-          return Promise.resolve(input);
-        }),
-      },
-    };
-
-    const disclosure = await discloseRetainedConversationMessageBody(
-      prisma as never,
-      {
-        retainedVaultObjectId: 'vault-object-1',
-        accessedBy: 'ops-1',
-        accessReason: 'REPORT_REVIEW',
-        approvalReference: 'report-1',
-        purpose: '신고 검토',
-        now: new Date('2026-05-15T00:00:00.000Z'),
-      },
-      { bodyCipher: cipher },
-    );
-
-    expect(disclosure).toMatchObject({
-      retainedVaultObjectId: 'vault-object-1',
-      messageId: 'message-1',
-      threadId: 'thread-1',
-      body: '복원 대상 원문',
-      keyVersion: 'test-v1',
-    });
-    expect(logs[0]).toMatchObject({
-      data: {
-        retainedVaultObjectId: 'vault-object-1',
-        targetType: 'VAULT_OBJECT',
-        vaultTarget: 'CHAT_MESSAGE_BODY',
-        accessReason: 'REPORT_REVIEW',
-        approvalReference: 'report-1',
-        result: 'DISCLOSED',
-        disclosedFields: ['payload'],
-      },
-    });
-  });
-
-  it('aad 접두가 바뀌기 전에 저장한 retained body도 행에 저장된 aad로 복원한다', async () => {
-    // 지금 코드의 접두와 다른 aad로 저장된 행이다. 복호화가 접두로 aad를 다시 만들면 이 행을 풀지 못한다.
-    const legacyAad = 'legacy-service:chat-message-body:v1:message-1';
-    const plaintext = {
-      schemaVersion: 1,
-      messageId: 'message-1',
-      threadId: 'thread-1',
-      senderParticipantId: 'participant-1',
-      sentAt: '2026-05-14T00:00:00.000Z',
-      body: '접두 변경 전 원문',
-      bodyVersionAtRetention: 1,
-      retainedAt: '2026-05-14T00:00:00.000Z',
-      tombstoneReason: 'ACCOUNT_DELETION_RETENTION',
-      identityLinkReviewedAt: null,
-    } as const;
-    const legacyVaultObject = {
-      id: 'vault-object-1',
-      target: 'CHAT_MESSAGE_BODY',
-      sourceTable: 'ConversationMessage',
-      sourceId: 'message-1',
-      subjectRole: 'MESSAGE_SENDER',
-      subjectUserId: 'user-1',
-      subjectRetainedIdentityId: 'retained-identity-1',
-      encryptedPayload: encryptJsonPayload({ cipher, plaintext, aad: Buffer.from(legacyAad) }),
-      keyPurpose: 'CHAT_BODY',
-      keyVersion: 'test-v1',
-      aad: legacyAad,
-      metadata: null,
-      state: 'RETAINED',
-    };
-
-    const disclosure = await discloseRetainedConversationMessageBody(
-      {
-        retainedVaultObject: { findUnique: vi.fn().mockResolvedValue(legacyVaultObject) },
-        retentionAccessLog: { create: vi.fn().mockResolvedValue({ id: 'log-1' }) },
-      } as never,
-      {
-        retainedVaultObjectId: 'vault-object-1',
-        accessedBy: 'ops-1',
-        accessReason: 'REPORT_REVIEW',
-        approvalReference: 'report-1',
-        purpose: '신고 검토',
-        now: new Date('2026-05-15T00:00:00.000Z'),
-      },
-      { bodyCipher: cipher },
-    );
-    expect(disclosure.body).toBe('접두 변경 전 원문');
   });
 });

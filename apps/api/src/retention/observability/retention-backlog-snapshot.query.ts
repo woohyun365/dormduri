@@ -1,5 +1,7 @@
+import { Prisma } from '@repo/database/client';
 import type {
   RetentionBacklogSnapshot,
+  RetentionKeyVersionCounts,
   RetentionObservabilitySweepInput,
 } from './retention-observability.types.js';
 
@@ -38,4 +40,39 @@ function isRetryExhausted(row: { attemptCount: number; maxAttempts: number }) {
 
 function hasKeyUnavailableError(row: { lastErrorCode: string | null }) {
   return row.lastErrorCode?.includes('KEY_UNAVAILABLE') ?? false;
+}
+
+/**
+ * Rows with a sealed payload per key version: identity anchors by identifierKeyVersion, vault objects by keyVersion.
+ * A version whose count reaches 0 has nothing left for its private key to open (data-retention.md DR-R24).
+ */
+export async function collectRetentionKeyVersionCounts(
+  prisma: RetentionObservabilitySweepInput['prisma'],
+): Promise<RetentionKeyVersionCounts> {
+  const [identityRows, vaultRows] = await Promise.all([
+    prisma.retainedIdentity.groupBy({
+      by: ['identifierKeyVersion'],
+      where: {
+        identifierKeyVersion: { not: null },
+        encryptedIdentifierPayload: { not: Prisma.DbNull },
+      },
+      _count: { _all: true },
+    }),
+    prisma.retainedVaultObject.groupBy({
+      by: ['keyVersion'],
+      where: { keyVersion: { not: null }, encryptedPayload: { not: Prisma.DbNull } },
+      _count: { _all: true },
+    }),
+  ]);
+
+  return {
+    identity: identityRows.flatMap((row) =>
+      row.identifierKeyVersion
+        ? [{ keyVersion: row.identifierKeyVersion, count: row._count._all }]
+        : [],
+    ),
+    vault: vaultRows.flatMap((row) =>
+      row.keyVersion ? [{ keyVersion: row.keyVersion, count: row._count._all }] : [],
+    ),
+  };
 }

@@ -17,7 +17,7 @@ import {
 
 type DatabaseSettings = ConfigType<typeof databaseConfig>;
 
-export type PrismaConnectionRole = 'runtime' | 'retention_worker' | 'retention_disclosure';
+export type PrismaConnectionRole = 'runtime' | 'retention_worker';
 export const PRISMA_SESSION_TIME_ZONE = 'UTC';
 const PRISMA_SCHEMA_IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
@@ -113,13 +113,6 @@ export function resolveManagedPrismaClientSettings(
         schema: databaseSettings.retentionWorkerSchema,
         applicationName: databaseSettings.retentionWorkerApplicationName,
         poolMax: databaseSettings.retentionWorkerPoolMax,
-      };
-    case 'retention_disclosure':
-      return {
-        connectionString: databaseSettings.retentionDisclosureDatabaseUrl,
-        schema: databaseSettings.retentionDisclosureSchema,
-        applicationName: databaseSettings.retentionDisclosureApplicationName,
-        poolMax: databaseSettings.retentionDisclosurePoolMax,
       };
     case 'runtime':
     default:
@@ -293,25 +286,6 @@ export class RetentionWorkerPrismaService extends ManagedPrismaClient {
       databaseSettings,
       'retention_worker',
       RetentionWorkerPrismaService.name,
-      logger,
-      poolMetrics,
-    );
-  }
-}
-
-@Injectable()
-export class RetentionDisclosurePrismaService extends ManagedPrismaClient {
-  constructor(
-    @Inject(databaseConfig.KEY)
-    databaseSettings: DatabaseSettings,
-    logger: AppLoggerService,
-    @Optional()
-    poolMetrics?: PrismaPoolMetricsService,
-  ) {
-    super(
-      databaseSettings,
-      'retention_disclosure',
-      RetentionDisclosurePrismaService.name,
       logger,
       poolMetrics,
     );

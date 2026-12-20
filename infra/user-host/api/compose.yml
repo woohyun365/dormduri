@@ -37,7 +37,6 @@ services:
       SECRET_MOUNT_DIRECTORY: /run/secrets/dormduri-api
       DATABASE_POOL_MAX: '7'
       RETENTION_WORKER_DATABASE_POOL_MAX: '3'
-      RETENTION_DISCLOSURE_DATABASE_POOL_MAX: '1'
       DATABASE_POOL_MIN: '0'
       DATABASE_ADAPTER_CONNECT_TIMEOUT_MS: '5000'
       DATABASE_ADAPTER_IDLE_TIMEOUT_MS: '300000'
@@ -186,12 +185,6 @@ services:
       - type: bind
         source: ${MIGRATE_SECRET_DIR:-/opt/dormduri/secrets/migrate-unset}/RETENTION_WORKER_DATABASE_URL
         target: /run/secrets/dormduri-migrate/RETENTION_WORKER_DATABASE_URL
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${MIGRATE_SECRET_DIR:-/opt/dormduri/secrets/migrate-unset}/RETENTION_DISCLOSURE_DATABASE_URL
-        target: /run/secrets/dormduri-migrate/RETENTION_DISCLOSURE_DATABASE_URL
         read_only: true
         bind:
           create_host_path: false

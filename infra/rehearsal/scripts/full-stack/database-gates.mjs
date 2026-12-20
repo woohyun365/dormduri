@@ -36,7 +36,6 @@ export function runDatabaseGates({
     MIGRATION_DATABASE_URL: psqlDatabaseUrl(urls.container.migration),
     DATABASE_URL: psqlDatabaseUrl(urls.container.runtime),
     RETENTION_WORKER_DATABASE_URL: psqlDatabaseUrl(urls.container.retention),
-    RETENTION_DISCLOSURE_DATABASE_URL: psqlDatabaseUrl(urls.container.disclosure),
   });
   recordScenario('database-credential-boundary', 'pass', 'runtime and retention grants verified');
 }

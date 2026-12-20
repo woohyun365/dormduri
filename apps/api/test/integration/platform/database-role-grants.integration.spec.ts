@@ -27,7 +27,6 @@ import {
 const LOGIN_USERS_BY_ROLE = {
   app_runtime: INTEGRATION_LOGIN_USERS.runtime.user,
   retention_worker: INTEGRATION_LOGIN_USERS.retentionWorker.user,
-  retention_disclosure: INTEGRATION_LOGIN_USERS.retentionDisclosure.user,
   backoffice_runtime: INTEGRATION_LOGIN_USERS.backoffice.user,
   backoffice_retention: INTEGRATION_LOGIN_USERS.backofficeRetention.user,
 };
@@ -158,8 +157,8 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       expect(summary).toMatch(
         /^role grant smoke ok: schema \S+, \d+ LOGIN users, \d+ table checks, \d+ column checks$/u,
       );
-      // The five service LOGIN users at least; other LOGIN members of one group join the count.
-      expect(smokeLoginCount(summary)).toBeGreaterThanOrEqual(5);
+      // The four service LOGIN users at least; other LOGIN members of one group join the count.
+      expect(smokeLoginCount(summary)).toBeGreaterThanOrEqual(4);
     });
 
     it('grant 적용은 다시 실행해도 같은 결과다', async () => {
@@ -263,7 +262,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       }
     });
 
-    it('worker·disclosure LOGIN user는 RRPD 경계를 각자 credential로 가진다', async () => {
+    it('worker LOGIN user는 RRPD 경계를 자기 credential로 가진다', async () => {
       await withLogin(INTEGRATION_LOGIN_USERS.retentionWorker, async (client) => {
         await expect(
           client.query(`SELECT "encryptedPayload" FROM ${table('RetainedVaultObject')} LIMIT 1`),
@@ -301,17 +300,6 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         await expect(
           client.query(`SELECT 1 FROM ${table('NotificationOutboxEvent')} LIMIT 0`),
         ).rejects.toThrow(/permission denied/u);
-      });
-      await withLogin(INTEGRATION_LOGIN_USERS.retentionDisclosure, async (client) => {
-        await expect(
-          client.query(`SELECT "encryptedPayload" FROM ${table('RetainedVaultObject')} LIMIT 1`),
-        ).resolves.toBeDefined();
-        await expect(
-          client.query(`UPDATE ${table('UserAccount')} SET "updatedAt" = "updatedAt"`),
-        ).rejects.toThrow(/permission denied/u);
-        await expect(client.query(`SELECT 1 FROM ${table('ArchiveJob')} LIMIT 1`)).rejects.toThrow(
-          /permission denied/u,
-        );
       });
     });
 
@@ -448,11 +436,10 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       }
     });
 
-    it('사용자 API LOGIN user 셋은 관리자 table에 닿지 않는다', async () => {
+    it('사용자 API LOGIN user 둘은 관리자 table에 닿지 않는다', async () => {
       for (const login of [
         INTEGRATION_LOGIN_USERS.runtime,
         INTEGRATION_LOGIN_USERS.retentionWorker,
-        INTEGRATION_LOGIN_USERS.retentionDisclosure,
       ]) {
         await withLogin(login, async (client) => {
           for (const name of ADMIN_TABLES) {
@@ -881,7 +868,6 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       });
       for (const login of [
         INTEGRATION_LOGIN_USERS.retentionWorker,
-        INTEGRATION_LOGIN_USERS.retentionDisclosure,
         INTEGRATION_LOGIN_USERS.backoffice,
         INTEGRATION_LOGIN_USERS.backofficeRetention,
       ]) {

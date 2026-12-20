@@ -10,8 +10,6 @@ import {
   DEFAULT_DATABASE_STATEMENT_TIMEOUT_MS,
   DEFAULT_DATABASE_URL,
   DEFAULT_PRISMA_QUERY_LOG_EVENTS,
-  DEFAULT_RETENTION_DISCLOSURE_DATABASE_APPLICATION_NAME,
-  DEFAULT_RETENTION_DISCLOSURE_DATABASE_POOL_MAX,
   DEFAULT_RETENTION_WORKER_DATABASE_APPLICATION_NAME,
   DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
 } from './database.config.js';
@@ -29,9 +27,6 @@ export const databaseEnvSchema = {
   }),
   DIRECT_URL: Joi.string().trim().optional(),
   RETENTION_WORKER_DATABASE_URL: productionRequiredString({ forbidProductionPlaceholder: true }),
-  RETENTION_DISCLOSURE_DATABASE_URL: productionRequiredString({
-    forbidProductionPlaceholder: true,
-  }),
   MIGRATION_DATABASE_URL: Joi.string().trim().optional(),
   DATABASE_ADAPTER_CONNECT_TIMEOUT_MS: numberEnv(DEFAULT_DATABASE_ADAPTER_CONNECT_TIMEOUT_MS, {
     min: 1,
@@ -43,12 +38,6 @@ export const databaseEnvSchema = {
   RETENTION_WORKER_DATABASE_POOL_MAX: numberEnv(DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX, {
     min: 1,
   }),
-  RETENTION_DISCLOSURE_DATABASE_POOL_MAX: numberEnv(
-    DEFAULT_RETENTION_DISCLOSURE_DATABASE_POOL_MAX,
-    {
-      min: 1,
-    },
-  ),
   DATABASE_POOL_MIN: numberEnv(DEFAULT_DATABASE_POOL_MIN, { min: 0 }),
   DATABASE_QUERY_TIMEOUT_MS: numberEnv(DEFAULT_DATABASE_QUERY_TIMEOUT_MS, { min: 0 }),
   DATABASE_STATEMENT_TIMEOUT_MS: numberEnv(DEFAULT_DATABASE_STATEMENT_TIMEOUT_MS, { min: 0 }),
@@ -56,9 +45,6 @@ export const databaseEnvSchema = {
   RETENTION_WORKER_DATABASE_APPLICATION_NAME: Joi.string()
     .trim()
     .default(DEFAULT_RETENTION_WORKER_DATABASE_APPLICATION_NAME),
-  RETENTION_DISCLOSURE_DATABASE_APPLICATION_NAME: Joi.string()
-    .trim()
-    .default(DEFAULT_RETENTION_DISCLOSURE_DATABASE_APPLICATION_NAME),
   PRISMA_QUERY_LOG_EVENTS: booleanEnv(DEFAULT_PRISMA_QUERY_LOG_EVENTS),
 } satisfies EnvSchemaDefinition;
 
@@ -110,17 +96,6 @@ export const databaseEnvKeys = defineEnvKeys([
     description: 'Database URL for the retention worker role.',
   },
   {
-    key: 'RETENTION_DISCLOSURE_DATABASE_URL',
-    owner: 'platform-database',
-    category: 'database',
-    source: 'secret-store',
-    defaultPolicy: 'production-required',
-    requiredInProduction: true,
-    secret: true,
-    forbidProductionPlaceholder: true,
-    description: 'Database URL for retention disclosure access logging.',
-  },
-  {
     key: 'DATABASE_ADAPTER_CONNECT_TIMEOUT_MS',
     owner: 'platform-database',
     category: 'database',
@@ -151,14 +126,6 @@ export const databaseEnvKeys = defineEnvKeys([
     source: 'process-env',
     defaultPolicy: 'safe-local-default',
     description: 'Maximum PostgreSQL pool size for the retention worker Prisma role.',
-  },
-  {
-    key: 'RETENTION_DISCLOSURE_DATABASE_POOL_MAX',
-    owner: 'platform-database',
-    category: 'database',
-    source: 'process-env',
-    defaultPolicy: 'safe-local-default',
-    description: 'Maximum PostgreSQL pool size for the retention disclosure Prisma role.',
   },
   {
     key: 'DATABASE_POOL_MIN',
@@ -199,14 +166,6 @@ export const databaseEnvKeys = defineEnvKeys([
     source: 'process-env',
     defaultPolicy: 'safe-local-default',
     description: 'Retention worker PostgreSQL application name.',
-  },
-  {
-    key: 'RETENTION_DISCLOSURE_DATABASE_APPLICATION_NAME',
-    owner: 'platform-database',
-    category: 'database',
-    source: 'process-env',
-    defaultPolicy: 'safe-local-default',
-    description: 'Retention disclosure PostgreSQL application name.',
   },
   {
     key: 'PRISMA_QUERY_LOG_EVENTS',
