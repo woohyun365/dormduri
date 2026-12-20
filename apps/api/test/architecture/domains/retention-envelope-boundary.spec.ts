@@ -139,6 +139,37 @@ function readJson(path: string) {
   return JSON.parse(readFileSync(join(apiRoot, path), 'utf8')) as Record<string, unknown>;
 }
 
+// The source files a module loads at run time through relative imports (type-only imports are erased), with the ones that
+// import the retention library. The env manifest check loads the env schema where the library is not built (its build
+// needs the generated database client), so the manifest CLI must not reach the library.
+function runtimeLibraryImporters(entry: string) {
+  const seen = new Set<string>();
+  const importers: string[] = [];
+  const visit = (path: string) => {
+    if (seen.has(path)) return;
+    seen.add(path);
+    const file = ts.createSourceFile(
+      path,
+      readFileSync(join(apiRoot, path), 'utf8'),
+      ts.ScriptTarget.Latest,
+    );
+    for (const statement of file.statements) {
+      const specifier =
+        (ts.isImportDeclaration(statement) && !statement.importClause?.isTypeOnly) ||
+        (ts.isExportDeclaration(statement) && !statement.isTypeOnly)
+          ? literalText(statement.moduleSpecifier)
+          : undefined;
+      if (specifier === undefined) continue;
+      if (isLibrarySpecifier(specifier)) importers.push(path);
+      else if (specifier.startsWith('.')) {
+        visit(join(path, '..', specifier.replace(/\.js$/u, '.ts')).split(sep).join('/'));
+      }
+    }
+  };
+  visit(entry);
+  return { files: seen.size, importers };
+}
+
 const expectedRetentionKeys = [
   'RETENTION_IDENTITY_HMAC_KEY_BASE64',
   'RETENTION_IDENTITY_HMAC_KEY_VERSION',
@@ -179,6 +210,14 @@ describe('retention envelope boundary of the user API', () => {
       ['deep import'],
       [],
     ]);
+  });
+
+  it('keeps the env manifest CLI, which the infrastructure env check loads, off the retention library', () => {
+    const keys = runtimeLibraryImporters('src/retention/config/retention-keys.ts');
+    expect(keys.importers).toEqual(['src/retention/config/retention-keys.ts']);
+    const manifest = runtimeLibraryImporters('src/config/manifest/deployment-env-manifest.cli.ts');
+    expect(manifest.files).toBeGreaterThan(10);
+    expect(manifest.importers).toEqual([]);
   });
 
   it('imports no envelope opening or private key reading from the retention library', () => {

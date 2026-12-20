@@ -25,7 +25,7 @@
 - `archive-jobs/`: `ArchiveJob` queue claim, retry, manual-review transition, 등록된 처리기로 넘기는 dispatch. Target별 source row semantics는 handler owner domain에 둔다.
 - `retained-identities/`: 삭제 계정 identifier anchor decision, snapshot(식별자 HMAC·봉인), metadata validation. User-facing display identity owner가 아니다.
 - `vault/`: `RetentionCase`, `RetainedVaultObject` 봉인 보관(payload retain). hold와 `disposeAfter` 계산·봉투·payload 형식은 `@repo/retention-data-access`가 소유한다.
-- `config/`: 보존 env schema(`retention.env.ts`)와 공개키·key version·식별 HMAC key 읽기(`retention-keys.ts`). 개인키 env는 없다.
+- `config/`: 보존 env schema(`retention.env.ts`), key env 이름·local 기본값·key version 형식(`retention-key-names.ts`), 공개키·key version·식별 HMAC key 읽기(`retention-keys.ts`). 개인키 env는 없다. env schema와 key 이름 module은 보존 library를 import하지 않는다. env manifest 검사가 library build(생성한 DB client가 필요) 없이 이 schema를 읽기 때문이다.
 - `observability/`: Prometheus definition, archive job backlog snapshot, sweep emission mapping, 파기 작업별 metric recorder와 alert candidate signal을 함께 소유한다. Retained payload 원문을 로그/metric에 넣지 않는다.
 - `composition/`: RetentionModule provider/export/token과 처리기 registry의 source of truth. Module decorator에서 긴 provider list를 직접 소유하지 않는다.
 - Retention unit/integration specs는 owning slice 옆에 둔다. Cross-domain layout/import fitness는 `apps/api/test/architecture/`가 소유한다.

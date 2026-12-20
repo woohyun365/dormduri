@@ -1,4 +1,7 @@
-import { generateRetentionKeyPair } from '@repo/retention-data-access';
+import {
+  generateRetentionKeyPair,
+  RETENTION_KEY_VERSION_PATTERN,
+} from '@repo/retention-data-access';
 import { describe, expect, it } from 'vitest';
 import { envValidationSchema } from '../../config/environment/env.validation.js';
 import {
@@ -8,6 +11,7 @@ import {
   readRetainedIdentitySealKey,
   readRetentionIdentityHmacKey,
 } from './retention-keys.js';
+import { RETENTION_ENV_KEY_VERSION_PATTERN } from './retention-key-names.js';
 import { retentionEnvSchema } from './retention.env.js';
 
 const publicKey = generateRetentionKeyPair().publicKeyBase64;
@@ -41,6 +45,11 @@ function retentionErrorKeys(env: Record<string, string>) {
 }
 
 describe('retention key env', () => {
+  it('env schema의 key version 형식은 보존 library 형식과 같다', () => {
+    expect(RETENTION_ENV_KEY_VERSION_PATTERN.source).toBe(RETENTION_KEY_VERSION_PATTERN.source);
+    expect(RETENTION_ENV_KEY_VERSION_PATTERN.flags).toBe(RETENTION_KEY_VERSION_PATTERN.flags);
+  });
+
   it('production은 공개키·key version·HMAC key와 그 판 이름을 모두 요구하고 local 기본값과 옛 대칭 version을 받지 않는다', () => {
     expect(retentionErrorKeys(productionRetentionEnv())).toEqual([]);
     expect(retentionErrorKeys({ NODE_ENV: 'production' })).toEqual(

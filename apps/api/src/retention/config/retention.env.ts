@@ -1,5 +1,4 @@
 import Joi, { type CustomHelpers } from 'joi';
-import { RETENTION_KEY_VERSION_PATTERN } from '@repo/retention-data-access';
 import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
 import {
   isForbiddenProductionValue,
@@ -11,13 +10,14 @@ import {
   DEFAULT_RETENTION_IDENTITY_HMAC_KEY_VERSION,
   DEFAULT_RETENTION_KEY_VERSION,
   LEGACY_RETENTION_KEY_VERSION,
-} from './retention-keys.js';
+  RETENTION_ENV_KEY_VERSION_PATTERN,
+} from './retention-key-names.js';
 
 const X25519_PUBLIC_KEY_BYTES = 32;
 
 // Production names every key version: the local defaults and the old symmetric version name are rejected there.
 function retentionKeyVersion(defaultVersion: string, options: { legacyForbidden: boolean }) {
-  const base = Joi.string().trim().pattern(RETENTION_KEY_VERSION_PATTERN);
+  const base = Joi.string().trim().pattern(RETENTION_ENV_KEY_VERSION_PATTERN);
   const schema = options.legacyForbidden ? base.invalid(LEGACY_RETENTION_KEY_VERSION) : base;
   return schema.when('NODE_ENV', {
     is: 'production',
