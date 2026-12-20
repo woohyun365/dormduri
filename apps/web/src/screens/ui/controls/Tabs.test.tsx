@@ -41,4 +41,18 @@ describe('Tabs', () => {
     fireEvent.keyDown(tab(/끝남/), { key: 'Home' });
     expect(tab(/전체/)).toHaveFocus();
   });
+
+  it('keeps one tab stop and one shown panel when the items change under the selection', () => {
+    const { rerender } = render(<Tabs label="문의 상태" items={[]} />);
+    rerender(<Tabs label="문의 상태" items={items} />);
+    expect(tab(/전체/)).toHaveAttribute('aria-selected', 'true');
+    expect(tab(/전체/)).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('tabpanel', { name: /전체/ })).toHaveTextContent('전체 목록');
+
+    fireEvent.click(tab(/끝남/));
+    rerender(<Tabs label="문의 상태" items={items.slice(0, 2)} />);
+    expect(tab(/전체/)).toHaveAttribute('aria-selected', 'true');
+    expect(tab(/전체/)).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('tabpanel', { name: /전체/ })).toHaveTextContent('전체 목록');
+  });
 });

@@ -14,7 +14,7 @@ export function BarIconLink({
   countLabel,
   current = false,
 }: {
-  href: string;
+  href: Route;
   label: string;
   icon: LucideIcon;
   count?: number;
@@ -24,7 +24,7 @@ export function BarIconLink({
 }) {
   return (
     <Link
-      href={href as Route}
+      href={href}
       aria-current={current ? 'page' : undefined}
       className={`relative inline-flex size-target-primary items-center justify-center rounded-control hover:bg-brand-weak focus-visible:focus-ring ${current ? 'bg-brand-weak text-fg-brand' : 'text-fg-neutral'}`}
     >

@@ -1,7 +1,7 @@
-import type { Route } from 'next';
 import Link from 'next/link';
 import { activityCopy } from '../model/activityCopy';
 import { servicePaths, type ServicePage } from '../model/servicePaths';
+import { serviceRoute } from './serviceRoute';
 
 export type MenuPage = Extract<
   ServicePage,
@@ -37,7 +37,7 @@ export function ActivityMenu({
             return (
               <Link
                 key={page}
-                href={servicePaths[page] as Route}
+                href={serviceRoute(servicePaths[page])}
                 aria-current={here ? 'page' : undefined}
                 className={`flex items-center justify-between gap-2 rounded-control px-3 py-2.5 text-body focus-visible:focus-ring ${
                   here ? 'bg-layer-default font-medium text-fg-neutral' : 'text-fg-muted'

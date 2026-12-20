@@ -33,7 +33,7 @@ const withListWidths: Record<ServicePageLayout, string> = {
 };
 
 /** Back in history (below lg when there is a menu), or a link up to the list a detail page belongs to (always). */
-export type PageBack = boolean | { readonly href: string; readonly label: string };
+export type PageBack = boolean | { readonly href: Route; readonly label: string };
 
 export function ServicePage({
   layout,
@@ -56,9 +56,13 @@ export function ServicePage({
   barActions?: ReactNode;
   /** Where the logo goes; each frame names it, as HomeLink asks (#1294). */
   homeHref: Route;
-  /** A band over the bar, given the column's width classes (the legal revision notice, as on the arrival screen). */
+  /**
+   * A band over the bar, given the column's width classes (the legal revision notice, as on the arrival screen). The
+   * bands are functions, so the screen that gives one is a client component: a Server Component cannot pass a
+   * function to this client frame.
+   */
   aboveBar?: (width: string) => ReactNode;
-  /** A notice band under the bar, given the column's width classes (a service notice, a maintenance). */
+  /** A notice band under the bar, given the column's width classes (a service notice, a maintenance); a function too. */
   topNotice?: (width: string) => ReactNode;
   back?: PageBack;
   title: string;
@@ -87,7 +91,7 @@ export function ServicePage({
           <div className="flex min-w-0 flex-1 flex-col gap-4">
             {typeof back === 'object' ? (
               <div>
-                <Link href={back.href as Route} className={`${quietButton} -ml-3 gap-1`}>
+                <Link href={back.href} className={`${quietButton} -ml-3 gap-1`}>
                   <ChevronLeft aria-hidden="true" className="size-4" />
                   {back.label}
                 </Link>

@@ -19,6 +19,34 @@ export function ItemList({ label, children }: { label?: string; children: ReactN
   );
 }
 
+type ItemRowParts = {
+  icon?: LucideIcon;
+  title: ReactNode;
+  description?: ReactNode;
+  meta?: ReactNode;
+  /** A status badge at the row's end; an action button only on a row that opens no page. */
+  trailing?: ReactNode;
+  unread?: boolean;
+  /** Read before the title of an unread row ('안 읽음'). */
+  unreadLabel?: string;
+  /** A part under the whole row, outside its link, as wide as the row (a question asked before an action). */
+  after?: ReactNode;
+  /** The row of the page open beside the list. */
+  current?: boolean;
+};
+
+// A row that opens a page is one link, so it holds no control: a control inside the link would be nested in it.
+type ItemRowOpensPage = {
+  href: Route;
+  below?: never;
+};
+
+type ItemRowOpensNothing = {
+  href?: undefined;
+  /** An action under the lines (an appeal link). */
+  below?: ReactNode;
+};
+
 export function ItemRow({
   href,
   icon: Icon,
@@ -31,24 +59,7 @@ export function ItemRow({
   below,
   after,
   current = false,
-}: {
-  href?: string;
-  icon?: LucideIcon;
-  title: ReactNode;
-  description?: ReactNode;
-  meta?: ReactNode;
-  /** A status badge or an action button at the row's end. */
-  trailing?: ReactNode;
-  unread?: boolean;
-  /** Read before the title of an unread row ('안 읽음'). */
-  unreadLabel?: string;
-  /** An action under the lines of a row that does not open a page (an appeal link). */
-  below?: ReactNode;
-  /** A part under the whole row, as wide as the row (a question asked in the row before an action). */
-  after?: ReactNode;
-  /** The row of the page open beside the list. */
-  current?: boolean;
-}) {
+}: ItemRowParts & (ItemRowOpensPage | ItemRowOpensNothing)) {
   const body = (
     <>
       {Icon ? (
@@ -86,7 +97,7 @@ export function ItemRow({
     <li className={`first:rounded-t-panel last:rounded-b-panel ${here}`}>
       {href ? (
         <Link
-          href={href as Route}
+          href={href}
           aria-current={current ? 'page' : undefined}
           className={`${row} rounded-panel focus-visible:focus-ring`}
         >

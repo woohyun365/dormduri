@@ -15,7 +15,10 @@ export type TabItem = {
 // the hidden ones are hidden from everyone.
 export function Tabs({ label, items }: { label: string; items: readonly TabItem[] }) {
   const base = useId();
-  const [selected, setSelected] = useState(items[0]?.id ?? '');
+  const [chosen, setSelected] = useState(items[0]?.id ?? '');
+  // The chosen tab, or the first one while the items do not hold it (they came after the first render, or the chosen
+  // one went away), so the tab list keeps one tab stop and one panel is shown.
+  const selected = items.some((item) => item.id === chosen) ? chosen : (items[0]?.id ?? '');
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {

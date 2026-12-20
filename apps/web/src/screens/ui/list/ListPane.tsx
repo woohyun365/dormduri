@@ -16,7 +16,7 @@ export function ListPane<T>({
   children,
 }: {
   title: string;
-  href: string;
+  href: Route;
   list: LoadState<T>;
   /** The rows of a read list (an ItemList with the open row marked). */
   children: (value: T) => ReactNode;
@@ -35,7 +35,7 @@ export function ListPane<T>({
         </p>
       )}
       <div>
-        <Link href={href as Route} className={`${quietButton} -ml-2`}>
+        <Link href={href} className={`${quietButton} -ml-2`}>
           {copy.all}
         </Link>
       </div>
