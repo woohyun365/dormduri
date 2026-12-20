@@ -4,6 +4,7 @@ import {
   auditEventListResponseSchema,
   backofficeErrorResponseSchema,
   issuedSessionResponseSchema,
+  operationsOverviewResponseSchema,
   registrationResponseSchema,
   sessionInfoResponseSchema,
 } from '@repo/shared/backoffice';
@@ -126,5 +127,106 @@ describe('backoffice response contract', () => {
     expect(backofficeErrorResponseSchema.safeParse({ error: { code: 'teapot' } }).success).toBe(
       false,
     );
+  });
+});
+
+describe('operations overview contract', () => {
+  const overview = {
+    measuredAt: '2026-12-20T04:00:00.000Z',
+    supportTickets: { waiting: 2, oldestWaitSeconds: 5400 },
+    reportCases: [
+      { riskTier: 'LOW', unreviewed: 0, oldestWaitSeconds: null },
+      { riskTier: 'MEDIUM', unreviewed: 3, oldestWaitSeconds: 900 },
+      { riskTier: 'HIGH', unreviewed: 1, oldestWaitSeconds: 1200 },
+    ],
+    thresholds: {
+      supportTicketWaitSeconds: 3600,
+      reportCaseWaitSeconds: 86_400,
+      highRiskReportWaitSeconds: 600,
+    },
+    exceeded: ['SUPPORT_TICKET_WAIT', 'HIGH_RISK_REPORT_UNREVIEWED', 'HIGH_RISK_REPORT_WAIT'],
+  };
+  const parses = (body: unknown) => operationsOverviewResponseSchema.safeParse(body).success;
+  const withCases = (reportCases: unknown[]) => ({ ...overview, reportCases });
+
+  it('carries counts, oldest waits and thresholds for each risk tier', () => {
+    expect(operationsOverviewResponseSchema.parse(overview)).toEqual(overview);
+  });
+
+  it('has no field beyond counts, waits, thresholds and exceeded kinds', () => {
+    const shape = operationsOverviewResponseSchema.shape;
+    const keys = (object: { shape: object }) => Object.keys(object.shape).sort();
+    expect(Object.keys(shape).sort()).toEqual([
+      'exceeded',
+      'measuredAt',
+      'reportCases',
+      'supportTickets',
+      'thresholds',
+    ]);
+    expect(keys(shape.supportTickets)).toEqual(['oldestWaitSeconds', 'waiting']);
+    expect(keys(shape.reportCases.element)).toEqual([
+      'oldestWaitSeconds',
+      'riskTier',
+      'unreviewed',
+    ]);
+    expect(keys(shape.thresholds)).toEqual([
+      'highRiskReportWaitSeconds',
+      'reportCaseWaitSeconds',
+      'supportTicketWaitSeconds',
+    ]);
+  });
+
+  it('an empty overview has zero counts, no waits and nothing exceeded', () => {
+    const empty = {
+      ...overview,
+      supportTickets: { waiting: 0, oldestWaitSeconds: null },
+      reportCases: overview.reportCases.map((line) => ({
+        ...line,
+        unreviewed: 0,
+        oldestWaitSeconds: null,
+      })),
+      exceeded: [],
+    };
+    expect(operationsOverviewResponseSchema.parse(empty)).toEqual(empty);
+  });
+
+  it('rejects a risk tier outside the contract and a missing or repeated tier', () => {
+    const [low, medium, high] = overview.reportCases;
+    expect(parses(withCases([low, medium, { ...high, riskTier: 'CRITICAL' }]))).toBe(false);
+    expect(parses(withCases([medium, high]))).toBe(false);
+    expect(parses(withCases([low, medium, { ...medium }]))).toBe(false);
+    expect(parses(withCases([low, medium, high, { ...high }]))).toBe(false);
+  });
+
+  it('rejects negative or fractional counts and seconds', () => {
+    expect(parses({ ...overview, supportTickets: { waiting: -1, oldestWaitSeconds: 10 } })).toBe(
+      false,
+    );
+    expect(parses({ ...overview, supportTickets: { waiting: 1.5, oldestWaitSeconds: 10 } })).toBe(
+      false,
+    );
+    expect(parses({ ...overview, supportTickets: { waiting: 1, oldestWaitSeconds: 0.5 } })).toBe(
+      false,
+    );
+    expect(
+      parses({ ...overview, thresholds: { ...overview.thresholds, reportCaseWaitSeconds: -60 } }),
+    ).toBe(false);
+  });
+
+  it('rejects a wait without a count and a count without a wait', () => {
+    const [low, medium, high] = overview.reportCases;
+    expect(parses({ ...overview, supportTickets: { waiting: 0, oldestWaitSeconds: 60 } })).toBe(
+      false,
+    );
+    expect(parses({ ...overview, supportTickets: { waiting: 2, oldestWaitSeconds: null } })).toBe(
+      false,
+    );
+    expect(parses(withCases([{ ...low, oldestWaitSeconds: 60 }, medium, high]))).toBe(false);
+    expect(parses(withCases([low, { ...medium, oldestWaitSeconds: null }, high]))).toBe(false);
+  });
+
+  it('rejects a repeated or unknown exceeded kind', () => {
+    expect(parses({ ...overview, exceeded: ['REPORT_CASE_WAIT', 'REPORT_CASE_WAIT'] })).toBe(false);
+    expect(parses({ ...overview, exceeded: ['QUEUE_STALLED'] })).toBe(false);
   });
 });
