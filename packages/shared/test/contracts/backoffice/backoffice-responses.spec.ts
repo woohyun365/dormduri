@@ -190,6 +190,15 @@ describe('operations overview contract', () => {
     expect(operationsOverviewResponseSchema.parse(empty)).toEqual(empty);
   });
 
+  it('accepts a zero-second wait for something that just arrived', () => {
+    const [low, medium, high] = overview.reportCases;
+    const justArrived = {
+      ...withCases([low, { ...medium, unreviewed: 1, oldestWaitSeconds: 0 }, high]),
+      supportTickets: { waiting: 1, oldestWaitSeconds: 0 },
+    };
+    expect(operationsOverviewResponseSchema.parse(justArrived)).toEqual(justArrived);
+  });
+
   it('rejects a risk tier outside the contract and a missing or repeated tier', () => {
     const [low, medium, high] = overview.reportCases;
     expect(parses(withCases([low, medium, { ...high, riskTier: 'CRITICAL' }]))).toBe(false);

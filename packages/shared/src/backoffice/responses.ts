@@ -176,10 +176,9 @@ const countSchema = z.number().int().nonnegative();
 const secondsSchema = z.number().int().nonnegative();
 
 /**
- * Report risk tiers as the operations overview counts them. The overview keeps its own enum instead
- * of importing the report contract (that contract moves to its own package with a fixed list of
- * consumers). The API maps every DB tier to this enum in an exhaustive record, so a tier the DB adds
- * fails the API typecheck until this contract widens first.
+ * Report risk tiers as the operations overview counts them. The overview keeps its own enum and does
+ * not import the report contract, so it adds no consumer to that contract. When the DB gains a tier,
+ * this enum widens first, the same order as the other shared values the backoffice reads from the DB.
  */
 export const operationsReportRiskTierSchema = z.enum(['LOW', 'MEDIUM', 'HIGH']);
 export const operationsOverviewExceededSchema = z.enum([
@@ -210,8 +209,7 @@ const reportCaseLineSchema = z
   });
 
 /**
- * Operations overview: counts and oldest waits only, of the same states the alert collector counts.
- * It carries no rows, bodies, contacts or user and target ids. The thresholds are the API's constants,
+ * Operations overview: counts and oldest waits only. It carries no rows, bodies, contacts or user and target ids. The thresholds are the API's constants,
  * so the screen keeps no copy of the numbers.
  */
 export const operationsOverviewResponseSchema = z.object({
