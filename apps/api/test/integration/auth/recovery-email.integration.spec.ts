@@ -296,8 +296,9 @@ describe('Recovery email and find-email HTTP boundary', () => {
         answers.push({ code: body.code, keys: Object.keys(body).sort() });
       }
 
-      expect(answers[0]).toEqual({ code: 'AUTH_CODE_REQUEST_THROTTLED', keys: answers[0].keys });
-      expect(answers[1]).toEqual(answers[0]);
+      const [registered, unregistered] = answers;
+      expect(registered?.code).toBe('AUTH_CODE_REQUEST_THROTTLED');
+      expect(unregistered).toEqual(registered);
       expect(await addressRecords(unregisteredEmail)).toEqual({ codes: 0, requestLogs: 1 });
     });
   });
