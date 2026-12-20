@@ -28,8 +28,7 @@ export const reportOptionalActionSchema = z.enum(['BLOCK_TARGET']);
 export const reportOptionalActionResultStatusSchema = z.enum(['SUCCEEDED', 'FAILED', 'SKIPPED']);
 
 // Member-facing report stage. RECEIVED is the stage before review (DB SUBMITTED); IN_REVIEW and RESOLVED are the
-// review states of the report status model (Report operations D-RP2). The API writes the new stages from the report
-// state migration on; until then every report is RECEIVED.
+// review states of the report status model. A report the API has not started reviewing is RECEIVED.
 export const reportMemberStatusSchema = z.enum(['RECEIVED', 'IN_REVIEW', 'RESOLVED']);
 // Member-facing outcome of a resolved report. The operator resolution DISMISSED and NO_ACTION both read as NO_ACTION,
 // so the member never sees DISMISSED or the action taken on the other member (incident-enforcement.md reporter notice).
@@ -106,8 +105,8 @@ export const reportSubmissionSchema = z.strictObject({
   seasonLabel: z.string().trim().min(1).max(80).nullable(),
 });
 
-// One report of the member (GET /api/reports/:reportId, Report operations D-RP2). It carries the stage, the stage
-// times, the member outcome, the member's own submission and the member's appeal ticket that points at this report.
+// One report of the member (GET /api/reports/:reportId). It carries the stage, the stage times, the member outcome,
+// the member's own submission and the member's latest appeal ticket that points at this report.
 // It never carries the action type or period on the other member, the risk tier or operator notes.
 export const reportDetailSchema = z.strictObject({
   id: z.string().min(1),

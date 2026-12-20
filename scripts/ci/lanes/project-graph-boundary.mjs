@@ -105,7 +105,7 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:account', 'type:contract'],
     ),
   },
-  // The safety domain (reports, sanctions and content measures, Report operations D-RP1) builds on its own domain, the
+  // The safety domain (reports, sanctions and content measures) builds on its own domain, the
   // database package for its data-access library and the account contract for the session end signal of the account
   // restriction (docs/architecture/decisions/infra.md `infra.arch.code-unit`).
   {

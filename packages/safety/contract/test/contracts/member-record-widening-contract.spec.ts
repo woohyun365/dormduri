@@ -10,7 +10,7 @@ import {
 } from '@repo/safety-contract';
 
 // The member report and enforcement notice contracts take the current API responses and the responses of the report
-// state and sanction ledger changes (Report operations Phase RP1, Owner RP1-Q1).
+// state and sanction ledger changes: both shapes parse until the member contract is narrowed.
 const serverTime = '2026-12-20T00:00:00.000Z';
 const closedTime = '2026-12-21T00:00:00.000Z';
 

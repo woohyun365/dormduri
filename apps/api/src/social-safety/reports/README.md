@@ -29,7 +29,7 @@
 - `retention/`: retention reference bridge와 계정 삭제가 보존 판정 입력으로 읽는 열린 신고 조회. Retained vault disclosure internals import 금지.
 - `notifications/`: reporter receipt notification handoff. Raw report detail/body는 payload에 넣지 않는다.
 - `presenters/`: receipt response allowlist.
-- `contracts/`: report shared/API contract regression spec. Root social-safety contract spec에 report assertion을 남기지 않는다.
+- report contract regression spec은 `packages/safety/contract/test/contracts`가 소유한다. Root social-safety contract spec에 report assertion을 남기지 않는다.
 - `errors/`: probing-safe user-facing error mapping.
 
 `queries/`는 report intake slice에 두지 않는다. Reporter-facing report history와 운영자 queue/detail/status/review read model은 BackOffice/API operations owner가 `admin/`, `operations/`, 또는 dedicated backoffice prefix에서 소유한다.

@@ -3,9 +3,9 @@ import { memberAppealTicketSchema } from './appeal.js';
 import { isoDateTimeStringSchema } from './date.js';
 
 // The first five values are the notice values of the season participation hide rows. The sanction ledger and the
-// content measure of Report operations D-RP3 add the rest: sanction kinds FEEDBACK, WARNING (the same value),
+// content measure add the rest: sanction kinds FEEDBACK, WARNING (the same value),
 // CONTENT_RESTRICTION, SUSPENSION and PERMANENT_BAN map to the value of the same name, and a content measure maps to
-// CONTENT_HIDDEN. The values the ledger does not write leave with the narrowing contract change (Phase RP5).
+// CONTENT_HIDDEN. The values the ledger does not write leave when the member contract is narrowed to the ledger values.
 export const enforcementActionTypeSchema = z.enum([
   'WARNING',
   'MATCHING_RESTRICTION',
@@ -68,8 +68,9 @@ export const enforcementNoticeListResponseSchema = z.strictObject({
   }),
 });
 
-// One enforcement notice of the member (GET /api/enforcements/:enforcementNoticeId, Report operations D-RP3) with
-// the member's appeal ticket that points at it. The id is sanction:<id> or content-measure:<id> once the ledger exists.
+// One enforcement notice of the member (GET /api/enforcements/:enforcementNoticeId, incident-enforcement.md notice to
+// the reported member) with the member's latest appeal ticket that points at it (a re-inquiry after RESOLVED opens a new
+// ticket, support-communication.md). The id is sanction:<id> or content-measure:<id> once the ledger exists.
 export const enforcementNoticeDetailSchema = z.strictObject({
   ...enforcementNoticeSchema.shape,
   appeal: memberAppealTicketSchema.nullable(),
