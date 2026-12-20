@@ -64,6 +64,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   LEGAL_WITHDRAW_APPROVE: '철회 승인',
   LEGAL_WITHDRAW_REJECT: '철회 거절',
   LEGAL_REQUEST_CANCEL: '법적 문서 요청 취소',
+  TARGET_VIEW: '대상 열람',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
@@ -107,6 +108,8 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   ADMIN_SESSION: '접속',
   LEGAL_DOCUMENT_DRAFT: '법적 문서 초안',
   LEGAL_DOCUMENT_VERSION: '법적 문서 판',
+  SUPPORT_TICKET: '문의',
+  REPORT_CASE: '신고',
 };
 
 /** An audit row's target kind in a short Korean name; an unknown kind shows its code. */

@@ -1,8 +1,9 @@
 import { collectDefaultMetrics, Counter, Gauge, Registry } from '@prometheus-io/client';
 
 /**
- * Security events the alert rules read (OA-R2, OA-R5, OA-R9; `permission_denied` is a guard refusal, a burst of which
- * pages the Owner). Labels are fixed values; no account, email or code ever becomes a label.
+ * Security events the alert rules read (OA-R2, OA-R5, OA-R9, OA-R12; `permission_denied` is a guard refusal, a burst of
+ * which pages the Owner; `bulk_target_view` is a target view past one operator's hourly limit). Labels are fixed values;
+ * no account, email or code ever becomes a label.
  */
 export const SECURITY_EVENTS = [
   'account_locked',
@@ -13,6 +14,7 @@ export const SECURITY_EVENTS = [
   'bootstrap_owner_used',
   'audit_write_failed',
   'permission_denied',
+  'bulk_target_view',
 ] as const;
 export type SecurityEvent = (typeof SECURITY_EVENTS)[number];
 
@@ -53,7 +55,7 @@ export class BackofficeMetrics {
     collectDefaultMetrics({ register: this.registry });
     this.securityEvents = new Counter({
       name: 'backoffice_security_events_total',
-      help: 'Backoffice security events by kind (account lock, recovery login, role change, self approval, bootstrap, audit write failure, permission refusal).',
+      help: 'Backoffice security events by kind (account lock, recovery login, role change, self approval, bootstrap, audit write failure, permission refusal, bulk target view).',
       labelNames: ['event'],
       registers: [this.registry],
     });

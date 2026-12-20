@@ -85,6 +85,18 @@ groups:
           summary: 백오피스 권한 거부가 10분 동안 5번 이상 있었습니다.
           runbook: infra/release/runbooks/backoffice-stage-deploy.md#경보-대응
 
+      # 대량 열람(Owner BO-Q3·BO-Q7, OA-R12): 한 운영자가 지난 1시간에 개인정보가 든 대상을 30건 넘게 열면 그 뒤 열람마다
+      # 사건이 하나 늘어난다. 누구인지는 label이 아니라 감사 화면의 대상 열람 줄로 본다.
+      - alert: BackofficeBulkTargetView
+        expr: sum(increase(backoffice_security_events_total{job="backoffice-api",event="bulk_target_view"}[10m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+        annotations:
+          summary: 백오피스 운영자 한 명이 1시간 동안 개인정보가 든 대상을 30건 넘게 열었습니다.
+          runbook: infra/release/runbooks/backoffice-stage-deploy.md#경보-대응
+
       - alert: BackofficeNotReady
         expr: probe_success{job="backoffice-probe"} == 0
         for: 3m
