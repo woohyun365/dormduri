@@ -12,10 +12,12 @@ import emailConfig from './email.config.js';
 import type {
   EmailSendReceipt,
   EmailSender,
+  FindEmailCodeMailInput,
   LegalRevisionNoticeMailInput,
   PasswordChangedMailInput,
   PasswordChangeCodeMailInput,
   PasswordResetMailInput,
+  RecoveryEmailCodeMailInput,
   VerificationCodeMailInput,
 } from './email-sender.interface.js';
 import { sesCredentialsFromFile, type SesCredentialsFileOptions } from './ses-credentials-file.js';
@@ -85,6 +87,18 @@ export class SesEmailSenderService implements EmailSender {
   async sendPasswordChangeCode(input: PasswordChangeCodeMailInput): Promise<EmailSendReceipt> {
     return this.sendEmail(
       buildPasswordChangeCodeEmailInput(input, resolveSesEmailConfig(this.settings)),
+    );
+  }
+
+  async sendRecoveryEmailCode(input: RecoveryEmailCodeMailInput): Promise<EmailSendReceipt> {
+    return this.sendEmail(
+      buildRecoveryEmailCodeEmailInput(input, resolveSesEmailConfig(this.settings)),
+    );
+  }
+
+  async sendFindEmailCode(input: FindEmailCodeMailInput): Promise<EmailSendReceipt> {
+    return this.sendEmail(
+      buildFindEmailCodeEmailInput(input, resolveSesEmailConfig(this.settings)),
     );
   }
 
@@ -189,6 +203,40 @@ export function buildPasswordChangeCodeEmailInput(
     config,
     correlationId: input.correlationId,
     mailKind: 'PASSWORD_CHANGE_VERIFICATION',
+  });
+}
+
+export function buildRecoveryEmailCodeEmailInput(
+  input: RecoveryEmailCodeMailInput,
+  config: ResolvedSesEmailConfig,
+): SendEmailCommandInput {
+  return buildSimpleEmailInput({
+    toEmail: input.email,
+    mail: renderAuthMail({
+      kind: 'RECOVERY_EMAIL_VERIFICATION',
+      code: input.code,
+      expiresInSeconds: input.expiresInSeconds,
+    }),
+    config,
+    correlationId: input.correlationId,
+    mailKind: 'RECOVERY_EMAIL_VERIFICATION',
+  });
+}
+
+export function buildFindEmailCodeEmailInput(
+  input: FindEmailCodeMailInput,
+  config: ResolvedSesEmailConfig,
+): SendEmailCommandInput {
+  return buildSimpleEmailInput({
+    toEmail: input.email,
+    mail: renderAuthMail({
+      kind: 'FIND_EMAIL_VERIFICATION',
+      code: input.code,
+      expiresInSeconds: input.expiresInSeconds,
+    }),
+    config,
+    correlationId: input.correlationId,
+    mailKind: 'FIND_EMAIL_VERIFICATION',
   });
 }
 

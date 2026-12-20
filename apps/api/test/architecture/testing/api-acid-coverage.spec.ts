@@ -37,6 +37,17 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     rationale: '비밀번호 변경은 현재 credential 상태를 transaction 내부에서 재확인해야 한다.',
   }),
   entry({
+    path: 'src/auth/recovery-email/recovery-email.use-cases.ts',
+    owner: 'auth/recovery-email',
+    coverageClass: 'stale-state-recheck',
+    coverageRefs: [
+      'src/auth/recovery-email/recovery-email.use-cases.spec.ts',
+      'test/integration/auth/recovery-email.integration.spec.ts',
+    ],
+    rationale:
+      '복구 이메일 저장과 이메일 찾기는 grant 소비와 주소 주인·계정 상태를 transaction 안에서 다시 확인해야 한다.',
+  }),
+  entry({
     path: 'src/auth/credentials/reset-password.command.ts',
     owner: 'auth/credentials',
     coverageClass: 'transaction-atomicity',

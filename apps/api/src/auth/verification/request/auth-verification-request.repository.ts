@@ -25,6 +25,8 @@ export interface PendingVerificationRequestInput {
     payloadAuthTag: Buffer;
     keyVersion: string;
   };
+  /** The member a recovery or find-email code is issued for; null for the other purposes (AU-R161). */
+  eligibleUserId?: string | null;
 }
 
 export class VerificationRequestThrottledError extends Error {
@@ -133,6 +135,7 @@ export class AuthVerificationRequestRepository {
           codeExpiresAt,
           activatedAt: null,
           requestIpKey: input.candidate.requestIpKey,
+          eligibleUserId: input.candidate.eligibleUserId ?? null,
           mailEvents: {
             create: {
               mailKind: verificationMailKindFor(input.purpose),

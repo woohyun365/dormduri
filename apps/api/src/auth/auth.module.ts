@@ -9,6 +9,7 @@ import authConfig from './config/auth.config.js';
 import { AuthController } from './auth.controller.js';
 import { AuthJourneyController } from './journey/auth-journey.controller.js';
 import { AuthRealtimeTicketController } from './realtime-tickets/auth-realtime-ticket.controller.js';
+import { AuthRecoveryEmailController } from './recovery-email/recovery-email.controller.js';
 import {
   AUTH_EXPORTS,
   AUTH_LIFECYCLE_EXPORTS,
@@ -29,7 +30,12 @@ import { AUTH_METRIC_DEFINITIONS } from './observability/auth-metric.definitions
       useFactory: (config: ConfigType<typeof authConfig>) => buildAuthThrottlerOptions(config),
     }),
   ],
-  controllers: [AuthController, AuthJourneyController, AuthRealtimeTicketController],
+  controllers: [
+    AuthController,
+    AuthJourneyController,
+    AuthRealtimeTicketController,
+    AuthRecoveryEmailController,
+  ],
   providers: AUTH_PROVIDERS,
   exports: [...AUTH_EXPORTS, ...AUTH_REGISTRATION_EXPORTS, ...AUTH_LIFECYCLE_EXPORTS],
 })
