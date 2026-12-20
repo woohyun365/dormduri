@@ -245,7 +245,7 @@ async function applyAccountDeletionTx(
     tx,
     txUser.emailNormalized,
   );
-  // The optional recovery email and the codes kept under it go in the same commit (data-retention.md DR-R24).
+  // The optional recovery email and the codes kept under it go in the same commit (data-retention.md DR-R25).
   await deps.addressRecordEraser.eraseRecoveryEmailInTransaction(tx, txUser.id);
   await createDeletionArchiveJobsTx(tx, {
     retainedIdentityId: retained.id,

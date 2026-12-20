@@ -1,4 +1,4 @@
--- Recovery email and find-email (docs/policies/authentication.md AU-R159~AU-R162, data-retention.md DR-R24). A member may
+-- Recovery email and find-email (docs/policies/authentication.md AU-R159~AU-R162, data-retention.md DR-R25). A member may
 -- register one address outside the school mail domain, after a code mailed to it, to learn the sign-in email later.
 -- The row is the auth-owned contact for recovery, removed when the member deletes it or withdraws. The two code
 -- purposes and their mail kinds are new values; no existing row changes.

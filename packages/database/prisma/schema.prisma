@@ -950,7 +950,7 @@ model UserPasswordCredential {
 }
 
 // The optional recovery address a member registers to find the sign-in email (docs/policies/authentication.md,
-// data-retention.md DR-R24). It is a contact for recovery, not a sign-in method. One address belongs to one account;
+// data-retention.md DR-R25). It is a contact for recovery, not a sign-in method. One address belongs to one account;
 // the row goes when the member deletes it or withdraws.
 model UserRecoveryEmail {
   userId                        String      @id

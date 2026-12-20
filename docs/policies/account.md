@@ -32,7 +32,7 @@
 
 **AC-R11** `POST /auth/signup/validate-nickname`은 활성 `SIGNUP` 이메일 인증 grant를 가진 브라우저가 닉네임 형식·금칙어·현재 사용 가능 여부만 사전 확인하는 보조 API다. 이 결과는 닉네임을 예약하지 않으며, 최종 소유권은 `POST /auth/signup` transaction과 `nicknameNormalized` unique constraint가 결정한다.
 
-**AC-R22** 가입 단계 밖의 선택 수집 항목은 복구 이메일(학교 밖 주소 하나, 이메일 찾기 전용) 하나다. 가입을 마친 회원이 설정에서 항목·목적·보유 기간을 보고 따로 동의한 뒤 인증 코드로 확인해 등록하며, 동의하지 않아도 가입과 다른 기능은 그대로다. 등록·바꾸기·지우기와 찾기 규칙은 [authentication.md AU-R159~AU-R162](./authentication.md), 보유 기간은 [data-retention.md DR-R24](./data-retention.md)가 소유한다.
+**AC-R22** 가입 단계 밖의 선택 수집 항목은 복구 이메일(학교 밖 주소 하나, 이메일 찾기 전용) 하나다. 가입을 마친 회원이 설정에서 항목·목적·보유 기간을 보고 따로 동의한 뒤 인증 코드로 확인해 등록하며, 동의하지 않아도 가입과 다른 기능은 그대로다. 등록·바꾸기·지우기와 찾기 규칙은 [authentication.md AU-R159~AU-R162](./authentication.md), 보유 기간은 [data-retention.md DR-R25](./data-retention.md)가 소유한다.
 
 ### Registration atomic baseline
 

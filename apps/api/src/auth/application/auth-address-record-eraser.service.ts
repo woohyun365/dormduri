@@ -21,7 +21,7 @@ export type RecoveryEmailEraserClient = Pick<
  * verification codes with their request log. The withdrawal frees the address for a new account, so the rows go in
  * the withdrawal transaction (data-retention.md DR-R11). Returns the address HMAC that names the member in the
  * security events still to be moved. It also deletes a member's optional recovery email with the records kept under
- * that address (DR-R24).
+ * that address (DR-R25).
  */
 @Injectable()
 export class AuthAddressRecordEraser {
@@ -46,7 +46,7 @@ export class AuthAddressRecordEraser {
   /**
    * Deletes a member's recovery email with the find-email and recovery codes and request rows kept under it, and the
    * recovery codes the member asked for elsewhere. The withdrawal and the member's own deletion call it in their
-   * transaction (data-retention.md DR-R24). Returns whether a recovery email was registered.
+   * transaction (data-retention.md DR-R25). Returns whether a recovery email was registered.
    */
   async eraseRecoveryEmailInTransaction(
     tx: RecoveryEmailEraserClient,

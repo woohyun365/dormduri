@@ -162,7 +162,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   UserRecoveryEmail: {
     group: 'G02',
     personalData: true,
-    policyRows: ['DR-R24'],
+    policyRows: ['DR-R25'],
     privacyPolicyRows: [RECOVERY_EMAIL],
     rules: [atWithdrawal('delete', ['DELETE'])],
   },
