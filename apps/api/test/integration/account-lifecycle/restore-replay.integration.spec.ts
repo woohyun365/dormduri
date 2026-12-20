@@ -381,6 +381,36 @@ describe('restore replay integration', () => {
     expect(reportedErrors).toEqual([]);
   });
 
+  // The recovery and find-email code mails (AU-R161) are verification mails too (DR-R14·DR-R19).
+  it.each(['RECOVERY_EMAIL_VERIFICATION', 'FIND_EMAIL_VERIFICATION'] as const)(
+    'discards a waiting %s mail and disposes of an old one like the other code mails',
+    async (mailKind) => {
+      const member = await seedMember(`${mailKind.toLowerCase().replaceAll('_', '-')}-member`);
+      const now = await fixture.prisma.getDatabaseNow();
+      const waiting = await seedMail({ mailKind, status: 'PENDING', targetUserId: member.userId });
+      const sent = await seedMail({
+        mailKind,
+        status: 'ACCEPTED',
+        targetUserId: member.userId,
+        completedAt: new Date(now.getTime() - 91 * DAY_MS),
+      });
+
+      const summary = await runRestoreReplay(replayDeps(), { accounts: null });
+
+      expect(summary).toMatchObject({ complete: true, verificationMailsDiscarded: 1 });
+      await expect(
+        fixture.prisma.authMailOutboxEvent.findUniqueOrThrow({
+          where: { id: waiting.id },
+          select: { status: true, payloadCiphertext: true },
+        }),
+      ).resolves.toEqual({ status: 'SUPERSEDED', payloadCiphertext: null });
+      await expect(
+        fixture.prisma.authMailOutboxEvent.count({ where: { id: sent.id } }),
+      ).resolves.toBe(0);
+      expect(reportedErrors).toEqual([]);
+    },
+  );
+
   it('runs the retention sweep until no row is due and the disposal is on the disposal record', async () => {
     const now = await fixture.prisma.getDatabaseNow();
     const expiredMail = await seedMail({

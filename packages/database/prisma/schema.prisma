@@ -49,6 +49,8 @@ enum VerificationCodePurpose {
   SIGNUP
   RESET_PASSWORD
   CHANGE_PASSWORD
+  RECOVERY_EMAIL
+  FIND_EMAIL
 }
 
 enum VerificationCodeDeliveryStatus {
@@ -65,6 +67,8 @@ enum AuthMailKind {
   PASSWORD_CHANGED
   LEGAL_REVISION_NOTICE
   PASSWORD_CHANGE_VERIFICATION
+  RECOVERY_EMAIL_VERIFICATION
+  FIND_EMAIL_VERIFICATION
 }
 
 enum AuthMailOutboxStatus {
@@ -910,6 +914,7 @@ model UserAccount {
   updatedAt                DateTime                                 @default(now()) @updatedAt @db.Timestamptz(3)
   profileBasics            UserProfileBasics?
   passwordCredential       UserPasswordCredential?
+  recoveryEmail            UserRecoveryEmail?
   accountChangeEvents      AccountChangeEvent[]
   authSessions             AuthSession[]
   displayIdentity          UserDisplayIdentity?
@@ -942,6 +947,22 @@ model UserPasswordCredential {
   createdAt         DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
   user              UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// The optional recovery address a member registers to find the sign-in email (docs/policies/authentication.md,
+// data-retention.md DR-R24). It is a contact for recovery, not a sign-in method. One address belongs to one account;
+// the row goes when the member deletes it or withdraws.
+model UserRecoveryEmail {
+  userId                        String      @id
+  email                         String
+  emailNormalized               String      @unique
+  verifiedAt                    DateTime    @db.Timestamptz(3)
+  consentedAt                   DateTime    @db.Timestamptz(3)
+  // The privacy policy version in effect at consent (LegalDocumentVersion id); null when none was in effect.
+  consentPrivacyPolicyVersionId String?
+  createdAt                     DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt                     DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  user                          UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model UserProfileBasics {

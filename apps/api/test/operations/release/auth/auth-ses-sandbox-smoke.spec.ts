@@ -109,6 +109,8 @@ describe('auth SES sandbox smoke', () => {
         .mockResolvedValue({ providerMessageId: 'm-2' }),
       sendPasswordChanged: vi.fn().mockResolvedValue({ providerMessageId: null }),
       sendPasswordChangeCode: vi.fn(),
+      sendRecoveryEmailCode: vi.fn(),
+      sendFindEmailCode: vi.fn(),
       sendLegalRevisionNotice: vi.fn(),
     };
 
@@ -153,6 +155,8 @@ describe('auth SES sandbox smoke', () => {
         ),
       sendPasswordChanged: vi.fn(),
       sendPasswordChangeCode: vi.fn(),
+      sendRecoveryEmailCode: vi.fn(),
+      sendFindEmailCode: vi.fn(),
       sendLegalRevisionNotice: vi.fn(),
     };
 

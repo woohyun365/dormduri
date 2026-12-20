@@ -105,6 +105,9 @@ UserAccount,app_readonly,SELECT,-secret -content
 UserPasswordCredential,app_runtime,SELECT INSERT UPDATE DELETE,
 UserPasswordCredential,retention_worker,SELECT DELETE,
 UserPasswordCredential,app_readonly,SELECT,-secret -content
+UserRecoveryEmail,app_runtime,SELECT INSERT UPDATE DELETE,
+UserRecoveryEmail,retention_worker,SELECT DELETE,
+UserRecoveryEmail,app_readonly,SELECT,-secret -content
 UserProfileBasics,app_runtime,SELECT INSERT UPDATE DELETE,
 UserProfileBasics,retention_worker,SELECT DELETE,
 UserProfileBasics,app_readonly,SELECT,-secret -content

@@ -27,7 +27,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 
 - `access/`: route-level auth access metadata, capability, current user decorator, authenticated user guard. Domain context guard와 합치지 않는다.
 - `access/auth-request-context.decorator.ts`: HTTP IP/UA 추출과 `@AuthRequestMetadata()`를 소유한다. Controller와 guard는 같은 추출 함수를 사용하며, application/domain에는 순수 `AuthRequestContext` 값만 전달한다. `AuthenticatedRequest`는 authorization/actor만 담는 구조적 carrier이며 native request를 상속하지 않는다.
-- `application/`: controller-facing facade, public actor context resolver/type boundary와 password verifier·가입 hash·탈퇴 주소 기록 삭제 port. Workflow orchestration bucket을 두지 않는다.
+- `application/`: controller-facing facade, public actor context resolver/type boundary와 password verifier·가입 hash·탈퇴 주소 기록 삭제 port(복구 이메일 행과 그 주소의 인증 기록 포함, DR-R24). Workflow orchestration bucket을 두지 않는다.
 - `composition/`: `AuthModule` provider/export grouping. Slice provider 목록과 public module export surface를 모듈 decorator에서 분리해 읽기 쉽게 유지한다.
 - `contracts/`: shared auth contract behavior regression spec. Shared package layout fitness는 architecture가 소유한다.
 - `domain/`: request context와 auth email identity policy처럼 여러 auth flow가 공유하는 pure domain owner. Generic `utils.ts`·`types.ts` bucket은 두지 않고 request/response type은 shared contract, internal result는 owning slice에 둔다. Opaque session token primitive는 `sessions/opaque-token.ts`가 canonical owner다.
@@ -36,7 +36,8 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `verification/`: controller-facing use case/facade, eligibility와 verification metric recorder는 root에 둔다.
   - `verification/request/`: 요청 cooldown/backstop, request log, pending code와 encrypted mail outbox의 원자적 append를 소유한다.
   - `verification/challenge/`: active code 조회, 실패 횟수와 consume, code verified와 grant issue transition을 소유한다.
-  - `verification/grant/`: opaque purpose/subject-bound grant 조회·검증과 signup/reset/비밀번호 변경 owning transaction에서 사용하는 consume helper를 소유한다.
+  - `verification/grant/`: opaque purpose/subject-bound grant 조회·검증과 signup/reset/비밀번호 변경/복구 이메일/이메일 찾기 owning transaction에서 사용하는 consume helper를 소유한다.
+- `recovery-email/`: 선택 복구 이메일의 읽기·code 요청·저장·지우기와 공개 이메일 찾기(AU-R159~AU-R162) controller와 use case. code 확인과 grant 소비는 API 안에서 저장·응답 transaction이 하고 grant를 응답하지 않는다.
 - `credentials/`: `auth-credential-use-cases.service.ts`, login/reset/change password command, credential admission과 credential transition/policy metric recorder를 둔다.
   - `credentials/password-hashing/`: Argon2id hash/verify, hash profile adapter, process-local capacity admission과 hash capacity/duration metric recorder를 함께 소유한다.
   - `credentials/password-policy/`: Shared structure policy mapping, API-private common/contextual policy와 blocklist lookup을 함께 소유한다.
@@ -114,6 +115,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Verification code lookup, failed attempt/consume, verified+grant issue transition: `verification/challenge/`.
 - Verification grant parse/resolve/consume helper: `verification/grant/`.
 - Login, reset password, change password, and password hashing: `credentials/`.
+- Recovery email register/change/delete and public find-email (AU-R159~AU-R162): `recovery-email/`.
 - Signup nickname validation query, finalization admission, and signup orchestration: `apps/api/src/account-lifecycle/registration/`.
 - Login failure lockout and PostgreSQL failure counter state: `login-attempts/account-lock/`.
 - Login trusted-IP burst/sustained admission: `login-attempts/network-throttle/`.

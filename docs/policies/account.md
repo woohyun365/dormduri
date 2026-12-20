@@ -32,6 +32,8 @@
 
 **AC-R11** `POST /auth/signup/validate-nickname`은 활성 `SIGNUP` 이메일 인증 grant를 가진 브라우저가 닉네임 형식·금칙어·현재 사용 가능 여부만 사전 확인하는 보조 API다. 이 결과는 닉네임을 예약하지 않으며, 최종 소유권은 `POST /auth/signup` transaction과 `nicknameNormalized` unique constraint가 결정한다.
 
+**AC-R22** 가입 단계 밖의 선택 수집 항목은 복구 이메일(학교 밖 주소 하나, 이메일 찾기 전용) 하나다. 가입을 마친 회원이 설정에서 항목·목적·보유 기간을 보고 따로 동의한 뒤 인증 코드로 확인해 등록하며, 동의하지 않아도 가입과 다른 기능은 그대로다. 등록·바꾸기·지우기와 찾기 규칙은 [authentication.md AU-R159~AU-R162](./authentication.md), 보유 기간은 [data-retention.md DR-R24](./data-retention.md)가 소유한다.
+
 ### Registration atomic baseline
 
 - **AC-R12** Signup은 verification grant purpose lock/consume을 첫 authoritative write로 수행하고 account, display identity, academic identity, legal acceptance, initial session, 필수 `SIGNUP_SUCCEEDED` security event를 같은 serializable transaction에서 commit한다.
@@ -59,3 +61,4 @@
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | 2026-12-06 | `account-authentication.md`를 계정(이 문서, AC)·인증(`authentication.md`, AU)·프로필(`profile-model.md`, PM)로 나눴다. 이 문서는 계정 식별 체계·회원가입 기본 단계·가입 transaction 원자성·UUID 생성을 옮겨 받고 규칙 id(AC)를 붙였다. 규칙 뜻은 바꾸지 않았다. 나누기 전 이력은 `authentication.md` 변경 이력에 있다 | #1154     |
 | 2026-12-11 | 계정 상태·종류와 계정 변경 기록 절(AC-R16~AC-R21)을 더했다: 정상·일시정지·영구정지와 일시정지 끝 시각, 회원·무인 합성·Owner 점검 합성 종류, 합성 계정의 회원 목록·후보·집계·개정 안내·보존 처리 제외와 허용 route 밖 거부, 합성 계정 만들기의 메일 주소·가입 단계 예외, append-only 계정 변경 기록                    | #1194     |
+| 2026-12-20 | 가입 단계 밖의 선택 수집 항목 `AC-R22`(복구 이메일: 설정에서 따로 동의하고 인증 코드로 확인해 등록, 동의하지 않아도 다른 기능은 그대로)를 더했다                                                                                                                                                                      |           |

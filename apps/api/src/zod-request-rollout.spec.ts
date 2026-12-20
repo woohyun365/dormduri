@@ -5,6 +5,8 @@ import { HttpAdapterHost, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AuthController } from './auth/auth.controller.js';
+import { AuthRecoveryEmailController } from './auth/recovery-email/recovery-email.controller.js';
+import { AuthRecoveryEmailUseCases } from './auth/recovery-email/recovery-email.use-cases.js';
 import { AuthService } from './auth/application/auth.service.js';
 import { AuthActorContextResolver } from './auth/application/auth-actor-context.resolver.js';
 import { AuthenticatedUserGuard } from './auth/access/authenticated-user.guard.js';
@@ -241,6 +243,46 @@ row(
   AuthService,
   [actor, 'grant-1', 'New12345', authContext],
   { body: { newPassword: 'New12345' }, status: 200 },
+);
+row(
+  AuthRecoveryEmailController,
+  'sendRecoveryEmailCode',
+  'post',
+  '/auth/recovery-email/code',
+  AuthRecoveryEmailUseCases,
+  [actor, { email: 'backup@example.com', consent: true }, authContext],
+  { body: { email: 'Backup@Example.com', consent: true }, status: 200 },
+  'requestCode',
+);
+row(
+  AuthRecoveryEmailController,
+  'saveRecoveryEmail',
+  'post',
+  '/auth/recovery-email',
+  AuthRecoveryEmailUseCases,
+  [actor, { email: 'backup@example.com', code: '123456' }, authContext],
+  { body: { email: 'Backup@Example.com', code: ' 123456 ' }, status: 200 },
+  'save',
+);
+row(
+  AuthRecoveryEmailController,
+  'sendFindEmailCode',
+  'post',
+  '/auth/find-email/code',
+  AuthRecoveryEmailUseCases,
+  [{ email: 'backup@example.com' }, authContext],
+  { body: { email: 'Backup@Example.com' }, status: 200 },
+  'requestFindEmailCode',
+);
+row(
+  AuthRecoveryEmailController,
+  'verifyFindEmail',
+  'post',
+  '/auth/find-email/verify',
+  AuthRecoveryEmailUseCases,
+  [{ email: 'backup@example.com', code: '123456' }, authContext],
+  { body: { email: 'Backup@Example.com', code: ' 123456 ' }, status: 200 },
+  'verifyFindEmail',
 );
 row(
   AuthController,
