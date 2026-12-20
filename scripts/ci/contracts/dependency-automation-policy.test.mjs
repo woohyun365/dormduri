@@ -142,7 +142,7 @@ test('keeps the hosted Renovate policy active on dev with base branch config mer
   assert.deepEqual(policy.baseBranchPatterns, ['dev']);
   assert.equal(policy.useBaseBranchConfig, 'merge');
   assert.notEqual(policy.configMigration, true);
-  assert.equal(policy.dependencyDashboard, true);
+  assert.deepEqual(policy.dependencyDashboard, { enabled: true });
   assert.ok(policy.prConcurrentLimit <= 5);
   assert.ok(policy.prHourlyLimit <= 2);
   assert.equal(policy.vulnerabilityAlerts.prConcurrentLimit, 5);
@@ -153,6 +153,12 @@ test('keeps the hosted Renovate policy active on dev with base branch config mer
   for (const [mutate, message] of [
     [(config) => delete config.useBaseBranchConfig, /useBaseBranchConfig must be merge/u],
     [(config) => (config.configMigration = true), /configMigration PRs must stay off/u],
+    [(config) => (config.dependencyDashboard = true), /dependencyDashboard must remain enabled/u],
+    [
+      (config) => (config.dependencyDashboard = { enabled: false }),
+      /dependencyDashboard must remain enabled/u,
+    ],
+    [(config) => delete config.dependencyDashboard, /dependencyDashboard must remain enabled/u],
     [(config) => (config.enabledManagers = ['npm']), /enabledManagers must contain exactly/u],
     [
       (config) =>
