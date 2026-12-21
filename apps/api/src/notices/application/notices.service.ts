@@ -1,16 +1,34 @@
 import { Injectable } from '@nestjs/common';
 import type { ListGlobalNoticesQuery } from '@repo/shared/notices';
-import { GlobalNoticeQuery } from '../queries/global-notice.query.js';
+import { GlobalNoticeCache } from '../cache/global-notice.cache.js';
+import { DismissGlobalNoticeCommand } from '../commands/dismiss-global-notice.command.js';
+import { GlobalNoticeDismissalQuery } from '../queries/global-notice-dismissal.query.js';
 
 @Injectable()
 export class NoticesService {
-  constructor(private readonly globalNoticeQuery: GlobalNoticeQuery) {}
+  constructor(
+    private readonly notices: GlobalNoticeCache,
+    private readonly dismissals: GlobalNoticeDismissalQuery,
+    private readonly dismiss: DismissGlobalNoticeCommand,
+  ) {}
 
   listGlobalNotices(query: ListGlobalNoticesQuery) {
-    return this.globalNoticeQuery.list(query);
+    return this.notices.list(query);
+  }
+
+  getGlobalNoticeBanner() {
+    return this.notices.banner();
   }
 
   getGlobalNotice(noticeId: string) {
-    return this.globalNoticeQuery.get(noticeId);
+    return this.notices.get(noticeId);
+  }
+
+  listGlobalNoticeDismissals(userId: string) {
+    return this.dismissals.list(userId);
+  }
+
+  dismissGlobalNotice(userId: string, noticeId: string) {
+    return this.dismiss.execute({ userId, noticeId });
   }
 }

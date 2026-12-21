@@ -23,9 +23,10 @@ describe('global notice list cursor', () => {
       summary: '요약',
       body: '본문',
       severity: 'INFO',
-      relatedSeasonId: null,
       publishedAt,
       expiresAt: null,
+      maintenanceStartsAt: null,
+      maintenanceEndsAt: null,
       createdAt: publishedAt,
       updatedAt: publishedAt,
     });

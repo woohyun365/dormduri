@@ -1,9 +1,9 @@
-import {
-  noticeSeveritySchema,
-  type GlobalNotice,
-  type GlobalNoticeDetailResponse,
-  type GlobalNoticeListResponse,
-  type GlobalNoticePreview,
+import type {
+  GlobalNotice,
+  GlobalNoticeBannerResponse,
+  GlobalNoticeDetailResponse,
+  GlobalNoticeListResponse,
+  GlobalNoticePreview,
 } from '@repo/shared/notices';
 import type { GlobalNoticeRecord } from '../repositories/global-notice.repository.js';
 
@@ -12,10 +12,11 @@ function toGlobalNoticePreview(record: GlobalNoticeRecord): GlobalNoticePreview 
     id: record.id,
     title: record.title,
     summary: record.summary,
-    severity: noticeSeveritySchema.parse(record.severity),
-    relatedSeasonId: record.relatedSeasonId,
+    severity: record.severity,
     publishedAt: record.publishedAt.toISOString(),
     expiresAt: record.expiresAt?.toISOString() ?? null,
+    maintenanceStartsAt: record.maintenanceStartsAt?.toISOString() ?? null,
+    maintenanceEndsAt: record.maintenanceEndsAt?.toISOString() ?? null,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   };
@@ -41,6 +42,12 @@ export function toGlobalNoticeListResponse(input: {
       nextCursor: input.nextCursor,
     },
   };
+}
+
+export function toGlobalNoticeBannerResponse(
+  records: readonly GlobalNoticeRecord[],
+): GlobalNoticeBannerResponse {
+  return { items: records.map(toGlobalNoticePreview) };
 }
 
 export function toGlobalNoticeDetailResponse(

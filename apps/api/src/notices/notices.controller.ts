@@ -1,11 +1,19 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import {
+  createGlobalNoticeDismissalRequestSchema,
   globalNoticeIdSchema,
   listGlobalNoticesQuerySchema,
+  type CreateGlobalNoticeDismissalRequest,
   type ListGlobalNoticesQuery,
 } from '@repo/shared/notices';
-import { Public } from '../auth/access/auth-access.decorator.js';
-import { parsePathParam, parseQueryObject } from '../platform/http/zod-request.js';
+import { Public, RequireCapability } from '../auth/access/auth-access.decorator.js';
+import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
+import {
+  parsePathParam,
+  parseQueryObject,
+  parseRequestBody,
+} from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
 import { NoticesService } from './application/notices.service.js';
 
@@ -27,6 +35,38 @@ export class NoticesController {
     parsed: ListGlobalNoticesQuery,
   ) {
     return this.noticesService.listGlobalNotices(parsed);
+  }
+
+  // The fixed paths come before `:noticeId`, which would take them as an id.
+  @Public()
+  @Get('banner')
+  getGlobalNoticeBanner() {
+    return this.noticesService.getGlobalNoticeBanner();
+  }
+
+  @RequireCapability()
+  @Get('dismissals')
+  listGlobalNoticeDismissals(@CurrentUser() authUser: AuthenticatedUserContext) {
+    return this.noticesService.listGlobalNoticeDismissals(authUser.id);
+  }
+
+  @RequireCapability()
+  @Post('dismissals')
+  @HttpCode(204)
+  dismissGlobalNotice(
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @Body(
+      new ZodRequestPipe((body: unknown) =>
+        parseRequestBody(
+          createGlobalNoticeDismissalRequestSchema,
+          body ?? {},
+          '공지 닫기 요청 본문이 올바르지 않습니다.',
+        ),
+      ),
+    )
+    body: CreateGlobalNoticeDismissalRequest,
+  ) {
+    return this.noticesService.dismissGlobalNotice(authUser.id, body.noticeId);
   }
 
   @Public()

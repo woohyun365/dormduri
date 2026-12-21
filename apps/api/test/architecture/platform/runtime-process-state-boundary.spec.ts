@@ -106,6 +106,7 @@ describe('combined runtime documentation boundary', () => {
       'ProcessPasswordHashAdmission',
       'LegalPublishedVersionReader.snapshots',
       'SupportFaqCache.entries',
+      'GlobalNoticeCache.pages / details',
     ]) {
       const matchingRows = rows?.filter((row) => row[0]?.startsWith(`[${owner}]`));
       expect(matchingRows, owner).toHaveLength(1);

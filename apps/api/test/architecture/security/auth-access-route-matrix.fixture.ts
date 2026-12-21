@@ -663,6 +663,27 @@ export const expectedRoutes: ExpectedRoute[] = [
   },
   {
     controller: NoticesController,
+    handler: 'getGlobalNoticeBanner',
+    method: RequestMethod.GET,
+    path: 'api/notices/banner',
+    access: 'public',
+  },
+  {
+    controller: NoticesController,
+    handler: 'listGlobalNoticeDismissals',
+    method: RequestMethod.GET,
+    path: 'api/notices/dismissals',
+    access: 'protected',
+  },
+  {
+    controller: NoticesController,
+    handler: 'dismissGlobalNotice',
+    method: RequestMethod.POST,
+    path: 'api/notices/dismissals',
+    access: 'protected',
+  },
+  {
+    controller: NoticesController,
     handler: 'getGlobalNotice',
     method: RequestMethod.GET,
     path: 'api/notices/:noticeId',
