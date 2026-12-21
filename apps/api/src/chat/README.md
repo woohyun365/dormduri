@@ -12,11 +12,10 @@
 - `CHAT_LIFECYCLE_SWEEP_PORT`: top-level lifecycle sweep에서 chat thread cutoff/season lifecycle을 수렴한다.
 - `CHAT_BLOCK_SIDE_EFFECT_PORT`: social-safety block create transaction이 non-matched direct thread close를 요청할 때 사용하는 port contract다. 구현 provider/export는 `lifecycle/chat-block-side-effect.service.ts`와 `composition/`이 소유한다.
 - `CHAT_REPORT_TARGET_CONTEXT_PORT`: social-safety report intake가 chat thread/message target context를 검증할 때 사용하는 port contract다. Chat은 report domain status/reason을 알지 않고, thread/message pointer와 allowlist snapshot만 반환한다.
-- `REALTIME_*_PORT`: notification 등 외부 domain은 chat realtime concrete class 대신 목적별 generic realtime token을 사용한다. 운영 상태는 reader port나 health snapshot이 아니라 owner-local metric으로 관측한다.
+- 알림 발행은 notifications가 자기 namespace로 하며 chat을 거치지 않는다. 운영 상태는 reader port나 health snapshot이 아니라 owner-local metric으로 관측한다.
 
 ## Directory responsibilities
 
-- `adapters/`: notification realtime publisher adapter 같은 external port adapter.
 - `application/`: HTTP/Gateway-facing facade, command/user-context helper, public port definitions. `ChatService`는 controller-facing orchestration만 맡고 cross-domain lifecycle port 구현을 소유하지 않는다.
 - `commands/`: send/leave/read-marker write use case. DB transaction, idempotency, outbox append는 command owner 책임이다.
 - `context/`: route-level chat thread context decorator/guard/resolver. Guard는 route metadata와 request context 주입만 맡고, Prisma 조회는 resolver가 소유한다.

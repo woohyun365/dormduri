@@ -1,6 +1,7 @@
 # 정리 작업 경보(db-operations-baseline §7.7, production-api-baseline D-AB16). metric의 job label은 scrape job label과 겹쳐
-# 수집 뒤 exported_job이다(prometheus.production.yml job api, honor_labels 없음). 기준은 작업 주기의 3배이고 1초 주기
-# dispatcher는 scrape 간격(15초)을 넘는 60초다: lifecycle_sweep 5분 → 15분, retention_sweep·database_table_stats 15분 → 45분.
+# 수집 뒤 exported_job이다(prometheus.production.yml job api, honor_labels 없음). 기준은 작업 주기의 3배다:
+# lifecycle_sweep 5분 → 15분, retention_sweep·database_table_stats 15분 → 45분, notification_dispatcher 안전망 20초 → 60초.
+# 1초 주기 dispatcher(auth_mail_dispatcher·chat_realtime_dispatcher)는 scrape 간격(15초)을 넘는 60초로 둔다.
 # 반복 실패 창은 셋째 실패가 창 안에 들도록 주기 3배보다 조금 길다(20분, 50분, 2분).
 groups:
   - name: dormduri-background-jobs

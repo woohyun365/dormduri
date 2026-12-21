@@ -268,6 +268,23 @@ describe('cross-domain chat architecture boundary', () => {
     ).toEqual([]);
   });
 
+  it('keeps notifications production code and its realtime delivery independent from the chat module', () => {
+    const chatImport = /from\s+['"](?:[^'"]*\/)?chat\/|@repo\/shared\/chat/;
+
+    expect(offendingFiles(join(apiSourceRoot, 'notifications'), chatImport)).toEqual([]);
+    expect(offendingFiles(join(sharedSourceRoot, 'notifications'), chatImport)).toEqual([]);
+    // Chat writes a notification through the writer port and hosts none of its delivery.
+    expect(
+      offendingFiles(
+        join(apiSourceRoot, 'chat'),
+        /from\s+['"].*notifications\/(?:composition|outbox|realtime|config)\/|notification-realtime-publisher|NOTIFICATION_REALTIME_PUBLISHER/,
+      ),
+    ).toEqual([]);
+    expect(offendingFiles(join(sharedSourceRoot, 'chat'), /from\s+['"].*notifications\//)).toEqual(
+      [],
+    );
+  });
+
   it('keeps ChatModule public exports on narrow ports instead of concrete facade/metrics classes', () => {
     const source = readSource(join(apiSourceRoot, 'chat/composition/chat.exports.ts'));
 

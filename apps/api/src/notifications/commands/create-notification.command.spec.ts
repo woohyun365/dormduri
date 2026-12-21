@@ -9,6 +9,7 @@ type TxMock = {
   notificationOutboxEvent: {
     create: Mock;
   };
+  $queryRawTyped: Mock;
 };
 
 type UserNotificationCreateCall = [
@@ -70,6 +71,7 @@ function createTxMock(): TxMock {
     notificationOutboxEvent: {
       create: vi.fn().mockResolvedValue({ id: 'notification-event-1' }),
     },
+    $queryRawTyped: vi.fn().mockResolvedValue([{ notified: 1 }]),
   };
 }
 
@@ -91,9 +93,11 @@ function appendInput() {
   };
 }
 
+const listen = { channelName: (base: string) => `${base}@test` };
+
 describe('CreateNotificationCommand', () => {
   it('generic notification과 outbox event를 같은 tx client에 append한다', async () => {
-    const command = new CreateNotificationCommand();
+    const command = new CreateNotificationCommand(listen);
     const tx = createTxMock();
 
     await expect(command.appendNotification(tx as never, appendInput())).resolves.toEqual({
@@ -132,10 +136,18 @@ describe('CreateNotificationCommand', () => {
       sourceType: 'CONVERSATION_THREAD',
       sourceId: 'thread-1',
     });
+    // The signal goes out on the same tx client, after the row it announces, with a fixed value and no user data.
+    expect(tx.$queryRawTyped).toHaveBeenCalledOnce();
+    expect((tx.$queryRawTyped.mock.calls as Array<[{ values: unknown[] }]>)[0]?.[0].values).toEqual(
+      ['notification_outbox@test', 'wake'],
+    );
+    expect(tx.$queryRawTyped.mock.invocationCallOrder[0]).toBeGreaterThan(
+      tx.notificationOutboxEvent.create.mock.invocationCallOrder[0]!,
+    );
   });
 
   it('기존 source notification이 있으면 duplicate retry에서 outbox를 추가하지 않는다', async () => {
-    const command = new CreateNotificationCommand();
+    const command = new CreateNotificationCommand(listen);
     const tx = createTxMock();
     tx.userNotification.findUnique.mockResolvedValueOnce({ id: 'notification-existing' });
 
@@ -146,10 +158,11 @@ describe('CreateNotificationCommand', () => {
 
     expect(tx.userNotification.create).not.toHaveBeenCalled();
     expect(tx.notificationOutboxEvent.create).not.toHaveBeenCalled();
+    expect(tx.$queryRawTyped).not.toHaveBeenCalled();
   });
 
   it('forbidden payload key는 persistence 전에 거절한다', async () => {
-    const command = new CreateNotificationCommand();
+    const command = new CreateNotificationCommand(listen);
     const tx = createTxMock();
 
     await expect(

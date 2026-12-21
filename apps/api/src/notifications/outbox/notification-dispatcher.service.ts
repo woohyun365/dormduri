@@ -13,7 +13,11 @@ import {
 } from '../../background-jobs/background-job-metrics.service.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import {
-  REALTIME_DISPATCHER_CONFIG_PORT,
+  REALTIME_LISTEN_PORT,
+  type RealtimeListenPort,
+  type RealtimeListenSubscription,
+} from '../../realtime/listen/realtime-listen.port.js';
+import {
   REALTIME_DISPATCH_METRICS_PORT,
   type RealtimeDispatcherConfigPort,
   type RealtimeDispatchMetricsPort,
@@ -22,11 +26,13 @@ import {
   NOTIFICATION_REALTIME_PUBLISHER,
   type NotificationRealtimePublisherPort,
 } from '../application/ports/notification-realtime-publisher.port.js';
+import notificationDispatcherConfig from '../config/notification-dispatcher.config.js';
 import { isNotificationPayloadPrivacySafe } from '../policies/notification-payload.policy.js';
 import {
   type ClaimedNotificationOutboxEvent,
   NotificationOutboxRepository,
 } from './notification-outbox.repository.js';
+import { notificationOutboxChannel } from './notification-outbox-signal.js';
 
 export type NotificationDispatchResult = {
   claimedCount: number;
@@ -35,6 +41,11 @@ export type NotificationDispatchResult = {
   skippedReason: 'PUBLISHER_UNBOUND' | null;
 };
 
+/**
+ * Publishes the notification outbox. It claims on the database signal of a committed writer, when the LISTEN
+ * connection is back, and on a safety net timer. A signal lost while the connection is down, and a failed row whose
+ * retry time came, wait for the next of these.
+ */
 @Injectable()
 export class NotificationOutboxDispatcherService
   implements OnApplicationBootstrap, OnModuleDestroy
@@ -42,14 +53,20 @@ export class NotificationOutboxDispatcherService
   private readonly logger = new Logger(NotificationOutboxDispatcherService.name);
   private readonly repository = new NotificationOutboxRepository();
   private interval: NodeJS.Timeout | null = null;
+  private subscription: Promise<RealtimeListenSubscription | null> | null = null;
   private running = false;
+  private draining = false;
+  private signalledWhileDraining = false;
+  private stopped = false;
 
   constructor(
     private readonly prisma: PrismaService,
     @Inject(NOTIFICATION_REALTIME_PUBLISHER)
     private readonly publisher: NotificationRealtimePublisherPort,
-    @Inject(REALTIME_DISPATCHER_CONFIG_PORT)
+    @Inject(notificationDispatcherConfig.KEY)
     private readonly settings: RealtimeDispatcherConfigPort,
+    @Inject(REALTIME_LISTEN_PORT)
+    private readonly listen: RealtimeListenPort,
     @Inject(REALTIME_DISPATCH_METRICS_PORT)
     @Optional()
     private readonly metrics?: RealtimeDispatchMetricsPort,
@@ -62,26 +79,71 @@ export class NotificationOutboxDispatcherService
       return;
     }
 
-    this.interval = setInterval(() => {
-      void runBackgroundJobTick(this.backgroundJobMetrics, 'notification_dispatcher', async () => {
-        if (this.running) {
-          return 'skipped';
-        }
-        const result = await this.dispatchOnce();
-        return result.skippedReason ? 'skipped' : 'succeeded';
-      }).catch((error) => {
-        this.logger.warn(
-          `[NotificationOutboxDispatcher] dispatch tick failed: ${toErrorMessage(error)}`,
-        );
-      });
-    }, this.settings.dispatcherIntervalMs);
+    this.stopped = false;
+    this.interval = setInterval(() => this.runDrain(), this.settings.dispatcherIntervalMs);
     this.interval.unref?.();
+    this.subscription = this.listen
+      .subscribe(notificationOutboxChannel(this.listen), {
+        onNotification: () => this.wake(),
+        onReconnected: () => this.wake(),
+      })
+      .catch((error) => {
+        // The safety net timer still publishes.
+        this.logger.warn(
+          `[NotificationOutboxDispatcher] subscribe failed errorType=${toErrorLogType(error)}`,
+        );
+        return null;
+      });
   }
 
-  onModuleDestroy() {
+  async onModuleDestroy() {
+    this.stopped = true;
     if (this.interval) {
       clearInterval(this.interval);
       this.interval = null;
+    }
+    const subscription = this.subscription;
+    this.subscription = null;
+    await (await subscription)?.unsubscribe();
+  }
+
+  /** A signal during a drain may be about rows its last claim did not see, so that drain claims once more. */
+  private wake() {
+    if (this.draining) {
+      this.signalledWhileDraining = true;
+      return;
+    }
+    this.runDrain();
+  }
+
+  private runDrain() {
+    if (this.stopped) return;
+    void runBackgroundJobTick(this.backgroundJobMetrics, 'notification_dispatcher', () =>
+      this.drain(),
+    ).catch((error) => {
+      this.logger.warn(
+        `[NotificationOutboxDispatcher] dispatch tick failed: ${toErrorMessage(error)}`,
+      );
+    });
+  }
+
+  /** Claims until a claim comes back short of the batch size and no signal arrived meanwhile. */
+  private async drain(): Promise<'succeeded' | 'skipped'> {
+    if (this.draining) return 'skipped';
+    this.draining = true;
+    try {
+      let result: NotificationDispatchResult;
+      do {
+        this.signalledWhileDraining = false;
+        result = await this.dispatchOnce();
+        if (result.skippedReason) return 'skipped';
+      } while (
+        !this.stopped &&
+        (this.signalledWhileDraining || result.claimedCount >= this.settings.dispatcherBatchSize)
+      );
+      return 'succeeded';
+    } finally {
+      this.draining = false;
     }
   }
 
