@@ -4,10 +4,11 @@
 
 ## Public boundary
 
-auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test가 막는다. 계정 module 밖(기능·공용
-module)과 auth 아래·같은 줄 계정 module(`accounts`·`profiles`·`retention`)은 접근 port(`auth.module`·`access/**`·
-`application/auth-actor-context*`)만 import한다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 auth를 import할 수 있고 graph test는
-이 둘의 auth import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
+auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test가 막는다. user 위 context의
+module과 user 안 `accounts`·`profiles`·`identity`는 접근 port(`auth.module`·`access/**`·`application/auth-actor-context*`)만 import한다. user 아래
+context(platform·compliance·moderation)는 auth를 import하지 않는다. `health`·`legal`·`platform`이 접근 port를 쓰는 지금 import는 기준선에 남은
+위반이고 새로 더하지 않는다. `members`·`account-lifecycle`은 auth 위 module이라 auth를 import할 수 있고, graph test는 비밀번호 hash 말고는 이 둘의 auth
+import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
 mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `AuthPasswordVerifier`와
 `AuthAddressRecordEraser`를 쓴다. 그래서 이 함수들을 바꾸면 `account-lifecycle`
 가입 test도 함께 돌린다.
@@ -88,7 +89,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - Change Password는 actor/session 기준 10회/10분 admission을 expensive password hash/verify 전에 적용한다(이메일 확인 변경 route와 같은 key, 가입 admission은 `account-lifecycle` README). Global trusted-IP throttle은 보조 경계이며 login account lock과 상태를 공유하지 않는다.
 - Auth mail `ACCEPTED`는 provider 접수 상태다. 최종 delivery/bounce/complaint는 SES Configuration Set event publishing owner가 담당한다.
 - 새 `forwardRef()`로 boundary 문제를 봉합하지 않는다.
-- 계정 module 밖 production·spec code는 auth 접근 port만 import한다. raw password hash(`credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth 정책 export는 auth 밖에서 쓰지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test, auth 정책 export는 ESLint).
+- user 위 context의 production·spec code는 auth 접근 port만 import한다. raw password hash(`credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth 정책 export는 auth 밖에서 쓰지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test, auth 정책 export는 ESLint).
 - auth API module은 Web rendering/hook/page/component를 소유하지 않는다.
 
 ## Architecture guard
@@ -106,7 +107,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Verification/credentials use case는 각 slice가 소유한다.
 - Auth-local lifestyle parser와 generic `commands/` directory는 두지 않는다.
 - Login-attempt/security-event use case는 각각 `login-attempts/`, `security-events/` slice가 소유한다.
-- 계정 module 밖은 `auth/access/*`, `auth/application/auth-actor-context*`, `auth/auth.module`만 import한다(context graph test). Operations boundary는 조립 root(`lifecycle`)가 쓴다.
+- user 위 context는 `auth/access/*`, `auth/application/auth-actor-context*`, `auth/auth.module`만 import한다(context graph test). Operations boundary는 조립 root(`lifecycle`)가 쓴다.
 - policy/domain helper는 Nest provider와 `PrismaService`를 import하지 않는 pure boundary로 유지한다.
 
 ## Where to change auth behavior

@@ -295,7 +295,7 @@ flowchart LR
 ### Repository와 deploy 구조 목표
 
 ```text
-apps/                        # 배포 shell 넷: 진입점·설정·route·조립
+apps/                        # 배포 단위 넷: Web은 진입점·설정·route·조립, API는 업무 context 폴더도 둠
 ├── web/                     # docker/: app image(Dockerfile)
 ├── api/                     # docker/: app image(Dockerfile·entrypoint·env manifest·secret mount 계약)
 ├── backoffice-web/          # docker/: app image(Dockerfile)
@@ -327,9 +327,9 @@ infra/                       # 구성 요소마다 설정과 scripts/·test/·ru
 └── tooling/                 # infra 정적·runtime 검사, Compose 합성 순서, image inventory
 ```
 
-- 저장소는 하나이고 배포 단위는 app 넷이다([저장소 모양](../decisions/infra.md#infraarchrepository-shape)). App은 배포 shell이라
-  진입점·설정·route·조립만 둔다. 기능 code는 domain별 종류 library(`packages/<domain>/<type>`)로 옮기는 중이고, 영역을 다시 만들
-  때 옮긴다(Legal이 첫 영역). Legal은 contract와 순수 규칙 library 둘(`packages/legal/contract`·`packages/legal/util`)이 있고 app 안
+- 저장소는 하나이고 배포 단위는 app 넷이다([저장소 모양](../decisions/infra.md#infraarchrepository-shape)). Web app은 배포 shell이라
+  진입점·설정·route·조립만 두고 기능 code는 domain별 종류 library(`packages/<domain>/<type>`)로 옮긴다. API app의 기능 code는 app 안 업무 context
+  폴더에 두고 두 app 이상이 함께 쓰는 code만 library로 옮긴다. 옮기기는 영역을 다시 만들 때 한다(Legal이 첫 영역). Legal은 contract와 순수 규칙 library 둘(`packages/legal/contract`·`packages/legal/util`)이 있고 app 안
   Legal 기능 code는 app에 있다. 계정·프로필은 contract library 둘(`packages/account/contract`·`packages/profile/contract`)과 순수 규칙
   library 하나(`packages/profile/util`)가 있고, 신고·제재는 contract library 하나(`packages/safety/contract`)가 있고, 알림은 contract library 하나(`packages/notifications/contract`)가 있고, 보존은 두 API가 함께 쓸 data-access library 하나(`packages/retention/data-access`)가 있다. 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. 두 domain 이상이 쓰는 것만
   `packages/shared`에 둔다. 사용자 API와 백오피스 API가 함께 쓰는 server code는 domain data-access library(`packages/<domain>/data-access`)에
@@ -383,3 +383,4 @@ Release gate가 쓰는 container limit과 이후 단계 planning budget은
 | 2026-11-23 | 백오피스 단계 첫 배포 뒤 첫 절을 지금 단계(BackOffice host·운영자 포트 포워딩·backoffice-cd·사람 DB 조회 경로)로 고쳤다.         |
 | 2026-11-27 | 구조 목표에 배포 shell인 app 넷, 기능 code의 domain library 목표, 최상위 `e2e/` workspace와 저장소 구조 결정 기록 링크를 더했다. |
 | 2026-12-15 | 지금 단계의 Sentry 줄을 둘째 개정 시행 뒤 승격 배포부터 켜는 구성으로 고치고, 목표 그림에 Web server·API → Sentry 선을 더했다.   |
+| 2026-12-21 | 구조 목표에서 API app의 기능 code 자리를 app 안 업무 context 폴더로 고쳤다.                                                      |

@@ -20,7 +20,8 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
   두고 공유 DB package(`@repo/database`)와 계약 package(`@repo/shared/backoffice`)를 함께 쓴다. API 안의 owner는 사용자 API와 같은
   이름의 업무 context이고 의존은 한 방향 층이다(아래 → 위): `platform` ← `operator`(audit·admin-identity·access-control) ← `compliance`(legal) ←
   `user` ← `engagement` ← `safety` ← `app`(조립). 뒤 네 context는 그 업무를 처음 만드는 변경이 더한다. 지금 `src`는 context 폴더 없이 module이
-  바로 놓여 있고, module 사이 의존 방향은 [백오피스 API README](../../../apps/backoffice-api/README.md#2-모듈)가 소유한다. 사용자 API code는 import하지 않는다(ESLint
+  바로 놓여 있고, `platform`·`health`가 `operator`에 있는 route 접근 규칙 decorator(`access-control/route-access.ts`)를 import해 이 층과 다르다.
+  module 사이 의존 방향은 [백오피스 API README](../../../apps/backoffice-api/README.md#2-모듈)가 소유한다. 사용자 API code는 import하지 않는다(ESLint
   `no-restricted-imports`). 두 API가 함께 쓰는 server code는 domain data-access library(`packages/<domain>/data-access`,
   `@repo/<domain>-data-access`. 이름·tag·의존 표와 검사는 infra 결정 `infra.arch.code-unit`)에 둔다. library 함수는 framework 없이
   `@repo/database`의 transaction client를 첫 인자로 받고, 여러 domain을 묶는 운영자 조치는 app command가 한 transaction에서 ① 백오피스
@@ -47,7 +48,7 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
   API가 같은 context 이름을 쓰고, 운영자 기반(`operator`)을 업무 context 아래에 둔다. 출처 #1375, Owner 확인 2026-12-16
 - 재검토 조건: 같은 조립 순서가 세 app 넘게 반복될 때(feature library 후보), Prisma가 아닌 저장소가 생길 때. 앞 조건 "백오피스 기능이
   RRPD 열람으로 늘 때"는 2026-12-16 판정에서 고른 선택지를 그대로 두고 두 API가 함께 쓰는 RRPD code를 보존 library 하나에 두었다
-- 출처: #958, #1000, #1243, #950(RRPD 공용 code 자리), #1375(context 이름과 층), Owner 확인 2026-11-04·2026-11-12·2026-11-25·2026-12-14·2026-12-16
+- 출처: #958, #1000, #1243, #950(RRPD 공용 code 자리), #1375, Owner 확인 2026-11-04·2026-11-12·2026-11-25·2026-12-14·2026-12-16("같은 context 이름", "operator를 platform 바로 위")
 - pack 결정: [be.domain.owner-unit](../../development/agent-workflows/domain/swe-web/be.md#bedomainowner-unit)
 
 #### be.domain.owner-unit/user-account
@@ -66,8 +67,8 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
   matching이 소유하고(지금 code는 profiles에 있음), 인증 접근 선언(decorator·접근 metadata·actor context type)은 platform이 소유하며(지금 code는
   auth에 있음) guard와 session 판정은 user/auth에 둔다. 폴더 목표는 `src/{app, platform, <context>}`이고 진입 파일만 `src` 바로 아래에 둔다
 - 근거: 한 process·image·Nx project라 경계가 배포를 나누지 않지만, 경계를 따라 나중에 떼어 낼 수 있어야 한다. 최상위 module 27개가 한 층에
-  있어 업무 묶음과 인프라가 구별되지 않았고, 계정 module 안 순서만 ESLint가 지켜 그 밖의 방향은 검사가 없었다. import graph를 읽는 판정은
-  폴더 깊이가 늘어도 규칙이 늘지 않고, 이동 때 manifest의 경로만 바뀐다. 금칙어 판정은 user(닉네임)와 matching(자기소개·요청 메모)이 함께
+  있어 업무 묶음과 인프라가 구별되지 않았다. ESLint 손 규칙은 계정 module(retention 포함)을 드나드는 import만 막아, 나머지 module 사이
+  방향은 검사가 없었다. import graph를 읽는 판정은 폴더 깊이가 늘어도 규칙이 늘지 않고, 이동 때 manifest의 경로만 바뀐다. 금칙어 판정은 user(닉네임)와 matching(자기소개·요청 메모)이 함께
   쓰므로 user 아래 context다
 - 기각한 대안: 업무별 따로 배포하는 서비스(서비스 간 통신·배포·분산 transaction 비용), accounts가 가입·탈퇴·회원 문맥까지 소유(accounts ↔
   auth 순환을 역전으로 풀어야 하고 accounts가 커짐), moderation을 safety 안에(닉네임 검사가 user → safety 위
@@ -84,8 +85,9 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
   (한 방향 층)"에 닿아 사용자 API 전체를 context 층으로 정하고 판정을 manifest와 import graph test로 옮겼다. 출처 #1375, Owner 확인
   2026-12-16
 - 재검토 조건: context 하나를 따로 배포할 필요가 생길 때, 기준선이 port 역전으로 줄지 않고 남을 때
-- 출처: #1166, Owner 확인 2026-12-06·2026-12-07, #1218, Owner 확인 2026-12-13, #1375, Owner 확인 2026-12-16(context 층·user와 시즌 프로필
-  소유·판정 수단·접근 선언 자리)
+- 출처: #1166, Owner 확인 2026-12-06·2026-12-07, #1218, Owner 확인 2026-12-13, #1375, Owner 확인 2026-12-16("7 context 층",
+  "계정 프로필/시즌 프로필 분리", "manifest + #context import", "access를 platform으로", "guard는 user/auth에 둠", "src/{app, platform, <context>}",
+  "src root에 남김", "src/app에 더함")
 - pack 결정: [be.domain.owner-unit](../../development/agent-workflows/domain/swe-web/be.md#bedomainowner-unit)
 
 ## api-design-contract

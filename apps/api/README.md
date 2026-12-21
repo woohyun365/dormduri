@@ -295,11 +295,12 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
   `AuthPasswordHasher`를 쓴다.
 - `restrictions`는 층과 공개 entry보다 좁은 금지다: user 안 module 순서(`accounts` ← `auth`·`profiles` ← `members`, `account-lifecycle`이 맨 위),
   auth 접근 port, 보존 참여 port와 탈퇴 hold 원천 port를 쓰는 module 목록, profiles 내부, 보존 payload disclosure, 비밀번호 hash, 설정 집계.
-  항목마다 이유가 `message`에 있다.
+  항목마다 이유가 `message`에 있다. 항목이 가리키는 파일이나 이름이 사라지면 test가 실패한다. 돌아오면 안 되는 대상만 `absent`로 적는다.
 - 보존 contract `retention/catalogue/**`(보존 목록과 기간 상수)와 `retention/disposal/**`(파기 작업의 type)는 `src/`의 다른 파일을 import하지 않는
-  순수 data·type이라 모든 module이 쓴다. 순수성은 `test/architecture/domains/retention-catalogue.spec.ts`가 본다.
+  순수 data·type이라 platform 위 모든 module이 쓴다. 순수성은 `test/architecture/domains/retention-catalogue.spec.ts`가 본다.
 - 지금 남은 위반은 [`context-graph.baseline.json`](./context-graph.baseline.json)에 `<source> -> <target>` 줄로 적혀 있다. `upward`는 위 층 import,
-  `nonPublic`은 공개 entry 밖 import다. 기준선은 줄기만 한다.
+  `nonPublic`은 공개 entry 밖 import다. 기준선은 줄이기만 한다. test는 지금 위반과 기준선이 같은지만 보므로 줄을 손으로 더하면 통과한다. 늘어난
+  기준선은 리뷰에서 막는다.
 - 판정은 `src` 파일의 import·re-export·literal dynamic import·`import()` type을 본다. `test/` 파일은 import가 파일로 풀리는지만 본다. `@repo/*`
   library 사이 방향은 project graph 검사가 지킨다([infra 결정 `infra.arch.code-unit`](../../docs/architecture/decisions/infra.md#infraarchcode-unit)). 어느 context가 어느 domain library를
   import하는지는 아무 검사도 보지 않는다.
