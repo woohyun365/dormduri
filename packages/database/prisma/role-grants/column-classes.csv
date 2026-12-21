@@ -112,6 +112,9 @@ UserDismissedNotice,noticeKey,operational
 UserDismissedNotice,dismissedAt,operational
 UserDismissedNotice,createdAt,operational
 UserDismissedNotice,updatedAt,operational
+NoticeDismissal,userId,reference
+NoticeDismissal,noticeId,reference
+NoticeDismissal,dismissedAt,operational
 RetainedIdentity,id,reference
 RetainedIdentity,originalUserId,reference
 RetainedIdentity,anonymizedActorKey,pseudonymous
@@ -623,9 +626,15 @@ GlobalNotice,title,operational
 GlobalNotice,summary,content
 GlobalNotice,body,content
 GlobalNotice,severity,operational
-GlobalNotice,relatedSeasonId,reference
+GlobalNotice,status,operational
 GlobalNotice,publishedAt,operational
 GlobalNotice,expiresAt,operational
+GlobalNotice,maintenanceStartsAt,operational
+GlobalNotice,maintenanceEndsAt,operational
+GlobalNotice,withdrawnAt,operational
+GlobalNotice,revision,operational
+GlobalNotice,createdByAdminId,reference
+GlobalNotice,updatedByAdminId,reference
 GlobalNotice,createdAt,operational
 GlobalNotice,updatedAt,operational
 UserNotification,id,reference

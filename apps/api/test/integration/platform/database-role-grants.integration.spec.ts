@@ -337,6 +337,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
     it('worker LOGIN user는 파기를 시작하는 table만 지우고 딸린 행은 cascade로 함께 지워지며 본문 열은 읽지 못한다', async () => {
       const userId = randomUUID();
       const notificationId = `notification-${randomUUID()}`;
+      const noticeId = `notice-${randomUUID()}`;
       await admin.query(
         `INSERT INTO ${table('UserAccount')} ("id", "email", "emailNormalized") VALUES ($1, $2, $2)`,
         [userId, `${userId}@example.test`],
@@ -348,6 +349,14 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       await admin.query(
         `INSERT INTO ${table('UserDismissedNotice')} ("userId", "noticeKey") VALUES ($1, 'first-guide')`,
         [userId],
+      );
+      await admin.query(
+        `INSERT INTO ${table('GlobalNotice')} ("id", "title", "summary", "body", "updatedAt") VALUES ($1, '제목', '요약', '본문', CURRENT_TIMESTAMP)`,
+        [noticeId],
+      );
+      await admin.query(
+        `INSERT INTO ${table('NoticeDismissal')} ("userId", "noticeId") VALUES ($1, $2)`,
+        [userId, noticeId],
       );
       await admin.query(
         `INSERT INTO ${table('AccountChangeEvent')} ("id", "userId", "type", "actorType") VALUES ($1, $2, 'ACCOUNT_CREATED', 'USER')`,
@@ -369,6 +378,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
            UNION ALL SELECT 'NotificationOutboxEvent', count(*)::int FROM ${table('NotificationOutboxEvent')} WHERE "recipientUserId" = $1
            UNION ALL SELECT 'UserProfileBasics', count(*)::int FROM ${table('UserProfileBasics')} WHERE "userId" = $1
            UNION ALL SELECT 'UserDismissedNotice', count(*)::int FROM ${table('UserDismissedNotice')} WHERE "userId" = $1
+           UNION ALL SELECT 'NoticeDismissal', count(*)::int FROM ${table('NoticeDismissal')} WHERE "userId" = $1
            UNION ALL SELECT 'AccountChangeEvent', count(*)::int FROM ${table('AccountChangeEvent')} WHERE "userId" = $1
            UNION ALL SELECT 'UserAccount', count(*)::int FROM ${table('UserAccount')} WHERE "id" = $1`,
           [userId],
@@ -400,6 +410,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         await client.query(`DELETE FROM ${table('UserDismissedNotice')} WHERE "userId" = $1`, [
           userId,
         ]);
+        await client.query(`DELETE FROM ${table('NoticeDismissal')} WHERE "userId" = $1`, [userId]);
         await client.query(`DELETE FROM ${table('UserProfileBasics')} WHERE "userId" = $1`, [
           userId,
         ]);
@@ -422,6 +433,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         NotificationOutboxEvent: 0,
         UserProfileBasics: 0,
         UserDismissedNotice: 0,
+        NoticeDismissal: 0,
         AccountChangeEvent: 0,
         UserAccount: 0,
       });

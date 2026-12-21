@@ -355,9 +355,10 @@ function createNoticePreview(): GlobalNoticePreview {
     title: '2026년 2학기 시즌 운영 안내',
     summary: '운영 일정과 주요 기능 이용 가능 시간을 확인해주세요.',
     severity: 'INFO',
-    relatedSeasonId: 'season-2026-02',
     publishedAt: ISO_NOW,
     expiresAt: null,
+    maintenanceStartsAt: null,
+    maintenanceEndsAt: null,
     createdAt: ISO_NOW,
     updatedAt: ISO_NOW,
   };

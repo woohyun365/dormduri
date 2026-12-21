@@ -195,6 +195,7 @@ describe('synthetic account integration', () => {
       '/api/roommate-search/manifest',
       '/api/bookmarks',
       '/api/support/tickets/ticket-1',
+      '/api/notices/dismissals',
       '/api/seasons/current/participation/selectable-dormitories',
     ];
 
@@ -218,6 +219,7 @@ describe('synthetic account integration', () => {
       // Writes on member features and account deletion are refused before their checks.
       for (const [path, body] of [
         ['/api/users/me/delete', { password: SYNTHETIC_PASSWORD }],
+        ['/api/notices/dismissals', { noticeId: 'notice-1' }],
       ] as const) {
         const response = await request(fixture.httpServer)
           .post(path)
