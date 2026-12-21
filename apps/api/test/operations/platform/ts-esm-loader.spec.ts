@@ -26,7 +26,7 @@ describe('API TypeScript ESM loader', () => {
 
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
-    expect(result.stdout.trim()).toBe('12');
+    expect(result.stdout.trim()).toBe('13');
   });
 
   it('emits the constructor metadata Nest dependency injection reads', () => {

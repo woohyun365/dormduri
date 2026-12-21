@@ -121,9 +121,12 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 
 ## Realtime/outbox policy
 
-- Outbox event는 notification row 생성 결과를 delivery worker/realtime에 전달하기 위한 내부 이벤트다.
-- Realtime event는 상태 전이의 원인이 아니며, client는 cursor 만료/누락 시 REST list/unread count로 수렴해야 한다.
-- Dispatch 실패는 retry/backoff 대상이다. 실패 로그에는 payload 원문, report/support body, RRPD payload를 출력하지 않는다.
+- **NI-R1** 알림과 그 발행 대기열 기록은 알림을 만든 업무 변경과 같은 transaction에 쓴다. 취소(rollback)된 변경은 알림을 남기지 않고 실시간으로도 알리지 않는다.
+- **NI-R2** 실시간 event는 보조 전달이고 상태 전이의 원인이 아니다. 놓친 event가 있어도 화면은 알림함 목록과 안 읽은 수를 다시 읽어 같은 상태가 된다.
+- **NI-R3** 알림 실시간 event는 받는 회원 자신의 연결에만 보낸다. 알림은 채팅과 다른 전용 연결 이름(`/notifications` namespace)을 쓰고, 채팅이 닫혀 있어도 전달된다.
+- **NI-R4** 저장된 알림은 DB 신호를 받아 바로 발행한다. 신호를 놓쳐도 20초마다, 그리고 DB 연결이 다시 붙은 직후에 대기열을 다시 읽어 발행한다.
+- **NI-R5** 발행에 실패하면 간격을 늘려 가며 다시 시도한다. 그래서 같은 event가 두 번 갈 수 있고, 받는 화면은 같은 알림을 한 번만 보여야 한다.
+- **NI-R6** DB 신호에는 알림 내용이나 받는 사람을 싣지 않는다. 발행 실패 로그에는 payload 원문, 신고·문의 본문, RRPD payload를 출력하지 않는다.
 - Native push/device token과 marketing campaign은 MVP notification inbox와 분리된 후속 범위다.
 
 ## 후행 구현
@@ -137,11 +140,12 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 
 ## 변경 이력
 
-| 날짜       | 변경 내용                                                                                                      | 관련 이슈                 |
-| ---------- | -------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| 2026-06-08 | in-app notification primary, Push 제외, generic writer/outbox, payload privacy baseline을 추가했다             | #196 / #220               |
-| 2026-06-08 | `PROFILE_MISMATCH_FEEDBACK`, read-all, bounded campaign, operator alert 분리/disabled sink baseline을 추가했다 | #220 / #196               |
-| 2026-06-08 | support ticket created/replied pointer-only notification payload 구현 기준을 반영했다                          | #79 / #220                |
-| 2026-07-03 | global notice와 개인 notification inbox의 API/preview/body 경계를 분리했다                                     | Home notification surface |
-| 2026-07-05 | matching request/status notification kind와 pointer-only payload 기준, Storybook 시나리오를 추가했다           | Home matching surface     |
-| 2026-07-08 | 신고 접수 receipt와 검토 완료 coarse result 알림의 payload privacy, support appeal pointer 경계를 추가했다     | #263 / #264               |
+| 날짜       | 변경 내용                                                                                                                                | 관련 이슈                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 2026-06-08 | in-app notification primary, Push 제외, generic writer/outbox, payload privacy baseline을 추가했다                                       | #196 / #220               |
+| 2026-06-08 | `PROFILE_MISMATCH_FEEDBACK`, read-all, bounded campaign, operator alert 분리/disabled sink baseline을 추가했다                           | #220 / #196               |
+| 2026-06-08 | support ticket created/replied pointer-only notification payload 구현 기준을 반영했다                                                    | #79 / #220                |
+| 2026-07-03 | global notice와 개인 notification inbox의 API/preview/body 경계를 분리했다                                                               | Home notification surface |
+| 2026-07-05 | matching request/status notification kind와 pointer-only payload 기준, Storybook 시나리오를 추가했다                                     | Home matching surface     |
+| 2026-07-08 | 신고 접수 receipt와 검토 완료 coarse result 알림의 payload privacy, support appeal pointer 경계를 추가했다                               | #263 / #264               |
+| 2026-12-21 | 실시간·대기열 절에 규칙 id `NI-R1`~`NI-R6`을 붙이고, 알림 전용 연결, DB 신호로 바로 발행과 20초 안전망, 신호에 내용을 싣지 않음을 적었다 | #1345                     |

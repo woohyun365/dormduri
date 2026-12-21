@@ -508,6 +508,14 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     rationale: 'verification success timestamp and expiry are DB-time based.',
   }),
   sqlEntry({
+    path: 'prisma/sql/notifyChannel.sql',
+    owner: 'notifications/outbox, auth/sessions',
+    category: 'typedsql-query',
+    requiredPatterns: [/\bpg_notify\s*\(\s*\$1,\s*\$2\s*\)/i],
+    rationale:
+      'the outbox writer wakes the dispatchers and the end of a session names its member, each in its own transaction: the signal goes out on commit only.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/pruneEndedAdminInvitations.sql',
     owner: 'backoffice-api/audit-retention',
     category: 'cleanup-delete',

@@ -228,7 +228,7 @@ describe('notification shared contract guards', () => {
     ).toThrow();
   });
 
-  it('notification.created realtime event는 chat realtime event union에 포함된다', () => {
+  it('notification.created realtime event는 알림 schema를 통과하고 chat realtime event union에는 없다', () => {
     const event = {
       schemaVersion: 1,
       eventId: 'notification-event-1',
@@ -259,7 +259,7 @@ describe('notification shared contract guards', () => {
     expect(
       notificationContract.notificationCreatedRealtimeEventSchema.safeParse(event).success,
     ).toBe(true);
-    expect(chatRealtimeEvents.chatRealtimeEventSchema.safeParse(event).success).toBe(true);
+    expect(chatRealtimeEvents.chatRealtimeEventSchema.safeParse(event).success).toBe(false);
   });
 
   it('report notification payload는 pointer만 허용한다', () => {

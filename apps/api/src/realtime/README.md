@@ -14,7 +14,7 @@
 - `connection/realtime-gateway.base.ts`: `RealtimeGatewayBase`. 제품 gateway가 상속해 공통 연결 순서를 쓴다.
 - `connection/realtime-ticket-consumer.port.ts`: 연결 ticket을 소비해 `RealtimeConnectionUser`(사용자 id, ticket을 발급한 session id, 계정 종류 `member`·`synthetic`)를 돌려주는 port.
 - `lifetime/realtime-connection-lifetime.module.ts`: `RealtimeConnectionLifetimeModule.register({ imports })`. 열린 연결의 수명을 맡는다. AppModule이 판정 port(`REALTIME_CONNECTION_STANDING_PORT`, `lifetime/realtime-connection-standing.port.ts`)를 묶은 module을 넘긴다. auth가 그 port를 구현하고 platform은 auth를 import하지 않는다.
-- `realtime.tokens.ts`: dispatcher config·dispatch metric·user room publisher port token. 제품 composition이 config·publisher port를 provide하고 dispatch metric port는 `RealtimeModule`이 export한다.
+- `realtime.tokens.ts`: dispatcher config·dispatch metric port token. 제품 composition이 config를 provide하고 dispatch metric port는 `RealtimeModule`이 export한다. user room 발행은 namespace를 가진 제품 module의 publisher가 소유한다.
 
 ## Directory responsibilities
 

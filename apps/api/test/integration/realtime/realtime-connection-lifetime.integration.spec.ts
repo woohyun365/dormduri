@@ -12,13 +12,14 @@ import {
   realtimeTicketResponseSchema,
   type RealtimeDisconnectReason,
 } from '@repo/shared/realtime';
-import { io, type Socket as ClientSocket } from 'socket.io-client';
+import { io, Manager, type Socket as ClientSocket } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../../src/app.module.js';
 import { AuthMailOutboxWriter } from '../../../src/auth/mail/auth-mail-outbox-writer.service.js';
 import { RevokeUserSessionsCommand } from '../../../src/auth/sessions/revoke-user-sessions.command.js';
 import { CHAT_REALTIME_NAMESPACE } from '../../../src/chat/realtime/chat-realtime.constants.js';
+import { NOTIFICATION_REALTIME_NAMESPACE } from '../../../src/notifications/realtime/notification-realtime.constants.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import { createHttpAdapter } from '../../../src/platform/http/http-adapter.js';
 import { REALTIME_CONNECTION_LIFETIME_SETTINGS } from '../../../src/realtime/lifetime/realtime-connection-lifetime.service.js';
@@ -118,9 +119,10 @@ interface Connection {
  * FR-16). The writes go through the suite app, which holds no socket. Coverage: security-boundary, concurrency-race.
  */
 describe('Realtime connection lifetime across two API instances', () => {
-  // Registered before the suite's own hook, so the suite app takes the small pool too. startInstance unstubs it.
+  // Registered before the suite's own hook, so the suite app, which issues the tickets, takes the small pool and the
+  // raised limits too. startInstance unstubs them.
   beforeAll(() => {
-    vi.stubEnv('DATABASE_POOL_MAX', TEST_POOL_MAX);
+    for (const [key, value] of Object.entries(ENV)) vi.stubEnv(key, value);
   });
   const suite = useIntegrationTestSuite('realtime_connection_lifetime', {
     truncateBeforeEach: false,
@@ -380,6 +382,35 @@ describe('Realtime connection lifetime across two API instances', () => {
         await expectStillOpen(action.otherStays ? [...otherSockets, ...bobSockets] : bobSockets);
       },
     );
+
+    it('two namespaces that share one transport are both told why', async () => {
+      const alice = await member();
+      const session = await alice.signIn();
+      const tickets = [await ticketOf(session), await ticketOf(session)];
+      const before = a.metrics().totalConnections;
+      const manager = new Manager(a.url, {
+        transports: ['websocket'],
+        extraHeaders: { Origin: ORIGIN },
+        reconnection: false,
+      });
+      const shared = [CHAT_REALTIME_NAMESPACE, NOTIFICATION_REALTIME_NAMESPACE].map(
+        (namespace, index): Connection => {
+          const socket = manager.socket(namespace, { auth: { ticket: tickets[index] } });
+          const connection: Connection = { socket, told: [] };
+          socket.on(REALTIME_DISCONNECT_EVENT, (payload: unknown) => connection.told.push(payload));
+          connections.push(connection);
+          return connection;
+        },
+      );
+      await vi.waitFor(() => expect(a.metrics().totalConnections).toBe(before + 2), {
+        timeout: 5_000,
+      });
+      await expectStillOpen(shared);
+
+      await sessions.logout(session.accessToken, session.renewalToken).expect(200);
+
+      await expectClosed(shared, 'SESSION_ENDED');
+    });
 
     it('counts each closed connection by its reason in the metrics of the instance that closed it', async () => {
       const metric = 'api_realtime_connection_closes_total{';
