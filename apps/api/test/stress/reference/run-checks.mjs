@@ -24,6 +24,10 @@ export function targetProblems({
   return [
     [!environment.STRESS_ALLOW_PRODUCTION, 'STRESS_ALLOW_PRODUCTION is set'],
     [
+      !/dormduri\.com/iu.test(environment.STRESS_ALLOWED_HOSTS ?? ''),
+      'STRESS_ALLOWED_HOSTS has a production name',
+    ],
+    [
       guard.allowed && guard.target.isPrivateNetworkTarget,
       'the target is not a private address the stress guard allows',
     ],

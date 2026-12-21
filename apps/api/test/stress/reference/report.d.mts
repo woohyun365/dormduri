@@ -32,6 +32,7 @@ export interface Report {
       Record<string, { readonly verdict: string; readonly note: string }>
     >;
     readonly needsComparison: boolean;
+    readonly resources: Readonly<Record<string, number | null>>;
   }[];
   readonly criteria: Readonly<
     Record<string, { readonly verdict: string; readonly needsAnother: boolean }>

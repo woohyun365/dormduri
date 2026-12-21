@@ -40,13 +40,29 @@ const AUTHENTICATED = ['send-code', 'login', 'renew'];
 const pointsOf = (aws, target, metric) =>
   aws?.series.find((series) => series.target === target && series.metric === metric)?.points;
 
-/** 단계에 걸친 5분 칸까지 넣어 본 host burst가 0이 되었는지. 값이 없으면 null이다. */
-function burstEmptied(aws, { from, to }) {
+/** 단계에 조금이라도 걸친 5분 칸의 host burst(%). */
+function burstPoints(aws, { from, to }) {
   const start = Math.floor(Date.parse(from) / FIVE_MINUTES_MS) * FIVE_MINUTES_MS;
-  const touched = (pointsOf(aws, 'reference', 'BurstCapacityPercentage') ?? []).filter(
-    ({ at }) => Date.parse(at) >= start && Date.parse(at) <= Date.parse(to),
-  );
-  return touched.length ? touched.some(({ value }) => value <= 0) : null;
+  return (pointsOf(aws, 'reference', 'BurstCapacityPercentage') ?? [])
+    .filter(({ at }) => Date.parse(at) >= start && Date.parse(at) <= Date.parse(to))
+    .map(({ value }) => value);
+}
+
+/** 기준의 단계는 아니지만 판정과 나란히 적는 값. */
+function resourcesOf(aws, record, { host, memory }) {
+  const burst = burstPoints(aws, record);
+  const cpu = (pointsOf(aws, 'database', 'CPUUtilization') ?? [])
+    .filter(({ at }) => at >= record.from && at <= record.to)
+    .map(({ value }) => value);
+  return {
+    ...host,
+    rssPeakBytes: memory.rssPeakBytes,
+    burstStartPercent: burst[0] ?? null,
+    burstEndPercent: burst.at(-1) ?? null,
+    databaseCpuPercent: cpu.length
+      ? cpu.reduce((total, value) => total + value, 0) / cpu.length
+      : null,
+  };
 }
 
 /** 단계 안에 온전히 든 칸 가운데 값이 없는 수. 지표를 받지 않았으면 null이다. */
@@ -67,13 +83,14 @@ function missingPeriods(aws, { from, to }) {
 }
 
 function judgeStage({ record, measured }, aws, compared) {
+  const burst = burstPoints(aws, record);
   const invalid = invalidReasons({
     ...measured.validity,
     completed: record.completed,
     imagesMatch: record.imagesMatch,
     rehearsal: record.rehearsal,
     missingAwsPeriods: missingPeriods(aws, record),
-    burstEmptied: burstEmptied(aws, record),
+    burstEmptied: burst.length ? burst.some((value) => value <= 0) : null,
   });
   const { share, ...shareRange } = databaseWaitShare(measured.share);
   const window = { from: record.from, to: record.to };
@@ -102,6 +119,7 @@ function judgeStage({ record, measured }, aws, compared) {
       Boolean(STAGES[record.stage].judged?.includes('instance')) &&
       judges.instance().needsComparison,
     databaseShare: { share, ...shareRange },
+    resources: resourcesOf(aws, record, measured),
     measured,
   };
 }
@@ -266,6 +284,21 @@ export function buildReport(input, aws) {
 const table = (heads, rows) =>
   [heads, heads.map(() => '---'), ...rows].map((cells) => `| ${cells.join(' | ')} |`).join('\n');
 const percent = (value) => (value === null ? '모름' : `${(value * 100).toFixed(1)}%`);
+const orUnknown = (value, show) => (value === null ? '모름' : show(value));
+const point = (value) => orUnknown(value, (known) => `${known.toFixed(1)}%`);
+
+/** 기준마다 판정에 쓴 값. */
+const SHOWN_VALUES = {
+  cpu: point,
+  credit: (value) => `순 소비 ${value.toFixed(1)}개`,
+  connections: (value) => `넘은 표본 ${percent(value)}`,
+  writes: (value) =>
+    value.map((entry) => `${entry.operation} ${orUnknown(entry.ms, ms)}`).join(', '),
+  conflicts: (value) => `${(value * 100).toFixed(3)}%`,
+  instance: (value) =>
+    `1분 p95 최대 ${ms(Math.max(...value.map(({ p95Ms }) => p95Ms ?? 0)))}, 실패 ${value.reduce((total, { failed }) => total + failed, 0)}건`,
+};
+const shownValue = (name, value) => (value === null ? '' : `(${SHOWN_VALUES[name](value)})`);
 
 export function renderReport({ stages, criteria, findings: found }) {
   const asked = { true: '묻는다', false: '묻지 않는다', null: '못 잼' };
@@ -280,7 +313,14 @@ export function renderReport({ stages, criteria, findings: found }) {
         stages
           .filter(({ verdicts }) => verdicts[name])
           .map(({ id, verdicts }) =>
-            [id, verdicts[name].verdict, verdicts[name].note].filter(Boolean).join(' '),
+            [
+              id,
+              verdicts[name].verdict,
+              shownValue(name, verdicts[name].value),
+              verdicts[name].note,
+            ]
+              .filter(Boolean)
+              .join(' '),
           )
           .join('; '),
       ]),
@@ -292,19 +332,36 @@ export function renderReport({ stages, criteria, findings: found }) {
     ),
     '## 단계',
     table(
-      ['단계', '무효 이유', 'DB 대기 몫', '비교 구간 필요', 'host CPU 최대', 'API RSS 최대'],
-      stages.map(
-        ({ id, invalid, databaseShare: { low, high, share }, needsComparison, measured }) => [
-          id,
-          invalid.join('; ') || '없음',
-          `${share}(${percent(low)}~${percent(high)})`,
-          needsComparison ? '예' : '아니요',
-          measured.host.cpuPeakPercent === null
-            ? '모름'
-            : `${measured.host.cpuPeakPercent.toFixed(1)}%`,
-          measured.memory.rssPeakBytes === null ? '모름' : mib(measured.memory.rssPeakBytes),
+      ['단계', '무효 이유', 'DB 대기 몫', '비교 구간 필요'],
+      stages.map(({ id, invalid, databaseShare: { low, high, share }, needsComparison }) => [
+        id,
+        invalid.join('; ') || '없음',
+        `${share}(${percent(low)}~${percent(high)})`,
+        needsComparison ? '예' : '아니요',
+      ]),
+    ),
+    '## 자원',
+    table(
+      [
+        ...['단계', 'host CPU 최대', 'host burst 앞뒤', 'API CPU 평균', 'RDS CPU 평균'],
+        ...[
+          'event loop 지연 최대',
+          'API RSS 최대',
+          '한 주소의 로그인 최대(60초·600초)',
+          '한도 key',
         ],
-      ),
+      ],
+      stages.map(({ id, resources: used }) => [
+        id,
+        point(used.cpuPeakPercent),
+        `${point(used.burstStartPercent)} → ${point(used.burstEndPercent)}`,
+        point(used.apiCpuPercent),
+        point(used.databaseCpuPercent),
+        orUnknown(used.eventLoopLagPeakSeconds, (value) => ms(value * 1_000)),
+        orUnknown(used.rssPeakBytes, mib),
+        `${used.loginsPerMinutePeak}번·${used.loginsPerTenMinutesPeak}번`,
+        used.addressOperationPairs,
+      ]),
     ),
     '## 작업',
     table(

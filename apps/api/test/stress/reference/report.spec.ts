@@ -60,7 +60,15 @@ const measured = (change: Partial<MeasuredStage> = {}): MeasuredStage => ({
     unpreparedRatio: 0,
   },
   memory: { rssPeakBytes: 5e8, heapPeakBytes: 2e8, heapLastMinuteBytes: 1e8 },
-  host: { cpuPeakPercent: 30, eventLoopLagPeakSeconds: 0.01, codeWaitP95Ms: 900 },
+  host: {
+    cpuPeakPercent: 30,
+    apiCpuPercent: 40,
+    eventLoopLagPeakSeconds: 0.01,
+    codeWaitP95Ms: 900,
+    addressOperationPairs: 20,
+    loginsPerMinutePeak: 3,
+    loginsPerTenMinutesPeak: 9,
+  },
   ...change,
 });
 let serial = 0;
@@ -290,7 +298,27 @@ describe('표', () => {
     );
     expect(text).toContain('| 1a CPU |');
     expect(text).toContain('단계가 끝까지 가지 않음');
+    expect(text).toContain('안 걸림 (10.0%)');
+    expect(text).toContain('login 140 ms');
     expect(text).toContain('| D-LT6 1 |');
+  });
+
+  it('단계마다 burst의 앞뒤와 CPU, 한 주소의 로그인 최대를 적는다', () => {
+    const metrics = aws();
+    metrics.series.push({
+      ...series('reference', 'BurstCapacityPercentage', 300, 0),
+      points: [55, 52, 49, 46].map((value, index) => ({ at: iso(index * 5), value })),
+    });
+    const { series: all } = metrics;
+    const report = buildReport([stage('journey-237')], {
+      series: all.filter((_, index) => index !== 3),
+    });
+    expect(report.stages[0]?.resources).toMatchObject({
+      burstStartPercent: 55,
+      burstEndPercent: 49,
+      databaseCpuPercent: 10,
+    });
+    expect(renderReport(report)).toContain('55.0% → 49.0%');
   });
 
   it('단계 표에 없는 이름은 거절한다', () => {

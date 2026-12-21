@@ -2,7 +2,7 @@
 // 실행 값은 run-stage.mjs가 환경 변수로 준다. 주소·비밀번호·code·token을 console이나 tag에 쓰지 않는다.
 import http from 'k6/http';
 import exec from 'k6/execution';
-import { sleep } from 'k6';
+import { randomSeed, sleep } from 'k6';
 import { Counter, Trend } from 'k6/metrics';
 
 import { ACCOUNT_POOL_SIZE, LOAD_ADDRESS_COUNT } from '../stages.js';
@@ -25,6 +25,9 @@ export const run = Object.freeze({
   scale: Number(__ENV.LOAD_TEST_SCALE || 1),
   accounts: Number(__ENV.LOAD_TEST_ACCOUNTS || ACCOUNT_POOL_SIZE),
 });
+
+// 쉬는 시간의 난수를 단계 번호로 정해, stage.json의 serial만 있으면 같은 값을 다시 낼 수 있게 한다.
+randomSeed(run.serial * 10_000 + __VU);
 
 // 요청 하나에 한 줄: 걸린 시간과 작업 이름, 결과. measure.mjs가 이 줄과 요청이 아닌 사건(outcome)만 읽는다.
 const operationTime = new Trend('operation_ms', true);

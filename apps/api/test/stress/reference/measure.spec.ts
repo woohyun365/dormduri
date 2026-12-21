@@ -23,6 +23,7 @@ const TYPES = [
   'api_auth_login_password_verify_duration_seconds',
   'api_auth_password_hash_duration_seconds',
   'api_auth_password_hash_admission_total',
+  'process_cpu_seconds_total',
 ];
 const typeLines = Object.fromEntries(TYPES.map((name) => [`# TYPE ${name}`, null]));
 const post = (route: string) =>
@@ -310,6 +311,23 @@ describe('단계 측정', () => {
       heapLastMinuteBytes: 140,
     });
     expect(measured.host.cpuPeakPercent).toBe(50);
+    expect(measured.host.apiCpuPercent).toBe(100);
+  });
+
+  it('한 주소가 60초와 600초 창에 보낸 가장 많은 로그인을 센다', () => {
+    const logins = [
+      ...[0, 59, 60, 61].map((second) => ({ ...request(second, 'login', 100), slot: '3' })),
+      ...[1, 2, 400].map((second) => ({ ...request(second, 'login-wrong', 100), slot: '4' })),
+      ...[1, 2, 3, 4, 5].map((second) => ({ ...request(second, 'login-page', 100), slot: '3' })),
+    ];
+    const { host } = measureStage({
+      window: { from: START, to: START + 600_000 },
+      k6: { ...empty, requests: logins },
+      samples,
+      statements,
+      idleBusyAverage: 0,
+    });
+    expect(host).toMatchObject({ loginsPerMinutePeak: 3, loginsPerTenMinutesPeak: 4 });
   });
 
   it('구간 이름과 고르게 나눈 시간마다 작업을 나눠 센다', () => {

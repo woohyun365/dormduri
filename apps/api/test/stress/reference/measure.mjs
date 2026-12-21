@@ -15,6 +15,9 @@ const SOURCES = ['database', 'reference', 'load'];
 const EXPECTED_LIMITS = /^(limit-|guess$|abuse-|shared-|restart-)/u;
 /** 비밀번호 hash를 부르지 않는 인증 요청(기준 5). */
 const WITHOUT_HASH = new Set(['send-code', 'check-code', 'renew', 'sessions']);
+/** 한 주소의 로그인 한도를 쓰는 요청. */
+const LOGIN_ATTEMPTS =
+  /^(login|login-wrong|login-lock|prepare-login|guess|(limit|abuse|shared|restart)-.*)$/u;
 /** 기준 3의 쓰기 작업과 그 API route, 같은 route로 가는 k6 작업. */
 const LOGIN = {
   route: '/auth/login',
@@ -349,6 +352,23 @@ const byPhase = (requests) =>
       .map((phase) => [phase, summarize(requests.filter((request) => request.phase === phase))]),
   );
 
+/** 한 주소가 이 길이의 창 하나에 보낸 가장 많은 로그인. */
+function loginsPeak(requests, windowMs) {
+  const bySlot = {};
+  for (const { slot, at, operation } of requests)
+    if (LOGIN_ATTEMPTS.test(operation)) (bySlot[slot] ??= []).push(at);
+  let most = 0;
+  for (const times of Object.values(bySlot)) {
+    times.sort((left, right) => left - right);
+    let start = 0;
+    for (const [end, at] of times.entries()) {
+      while (at - times[start] >= windowMs) start += 1;
+      most = Math.max(most, end - start + 1);
+    }
+  }
+  return most;
+}
+
 const least = (values) => (values.length ? -peak(values.map((value) => -value)) : null);
 
 export function measureStage({
@@ -370,6 +390,7 @@ export function measureStage({
     withApi(samples)
       .filter(({ at }) => Date.parse(at) >= from)
       .map((sample) => seriesSum(sample.api, 'nodejs_heap_size_used_bytes'));
+  const apiCpuSeconds = increase(samples, 'process_cpu_seconds_total');
   const ready = k6.events.filter(({ operation }) => operation === 'prepared');
   return {
     seconds: (window.to - window.from) / 1_000,
@@ -404,11 +425,15 @@ export function measureStage({
     },
     host: {
       cpuPeakPercent: cpuPercentPeak(reference),
+      apiCpuPercent:
+        apiCpuSeconds === null ? null : (apiCpuSeconds / (window.to - window.from)) * 100_000,
       eventLoopLagPeakSeconds: peak(gauge('nodejs_eventloop_lag_p99_seconds')),
       codeWaitP95Ms: percentile(k6.codeWaits, 0.95),
       // 한도 저장소에 생기는 key는 주소와 경로의 조합마다 하나다.
       addressOperationPairs: new Set(requests.map(({ slot, operation }) => `${slot} ${operation}`))
         .size,
+      loginsPerMinutePeak: loginsPeak(requests, MINUTE_MS),
+      loginsPerTenMinutesPeak: loginsPeak(requests, 10 * MINUTE_MS),
     },
   };
 }

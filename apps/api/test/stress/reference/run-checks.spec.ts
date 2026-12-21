@@ -43,6 +43,7 @@ describe('대상 확인', () => {
     ['다른 회차의 메일 서버', { sinkRunId: 'other1' }],
     ['회차 id를 읽지 못함', { sinkRunId: undefined }],
     ['운영 override', { environment: { STRESS_ALLOW_PRODUCTION: 'I_UNDERSTAND' } }],
+    ['허용 host에 운영 이름', { environment: { STRESS_ALLOWED_HOSTS: 'a.internal,Dormduri.com' } }],
     ['운영 이름', { referenceAddress: 'dormduri.com' }],
     ['공인 주소', { referenceAddress: '8.8.8.8' }],
     ['이 host 자신', { referenceAddress: '127.0.0.1' }],
