@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import { createConnection } from 'node:net';
 import { API_DIR } from './database';
+import { USER_WEB_URL } from './ports';
 
 /** Fails when something already listens on the port: a server left from another run would answer for this one. */
 export async function assertPortFree(port: number): Promise<void> {
@@ -46,6 +47,9 @@ export async function startUserApi(
       // The Auth journeys of one run sign in from one address more often than the default login burst allows
       // (AUTH_LOGIN_BURST_LIMIT, apps/api/src/auth/config/auth.env.ts).
       AUTH_LOGIN_BURST_LIMIT: '300',
+      // The realtime socket takes the harness Web origin alone, through the same Origin check production runs
+      // (apps/api/src/realtime/realtime-platform.config.ts).
+      REALTIME_ALLOWED_ORIGINS: USER_WEB_URL,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: true,
