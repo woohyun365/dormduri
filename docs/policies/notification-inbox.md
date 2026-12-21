@@ -52,10 +52,10 @@ User-facing 알림은 “상태가 바뀌었다/확인할 항목이 있다”를
 
 ## Global notice vs inbox
 
-| Surface                 | 의미                                           | payload/body 정책                                                              | 읽기 경계                                          |
-| ----------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------- |
-| Global notice           | 운영자가 모든 사용자에게 공개하는 1:N 공지사항 | 목록 preview는 title/summary/severity만 제공하고 본문은 detail에서 조회한다    | `GET /api/notices*` public read path               |
-| User notification inbox | 특정 사용자에게 전달된 개인 알림 pointer       | support/report/chat 본문 원문 없이 owner resource id와 상태 pointer만 포함한다 | `GET /api/notifications*` protected self-only path |
+| Surface                 | 의미                                           | payload/body 정책                                                                         | 읽기 경계                                                                                                                        |
+| ----------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Global notice           | 운영자가 모든 사용자에게 공개하는 1:N 공지사항 | 목록과 띠의 미리보기는 제목·요약·중요도와 게시·점검 시각을 주고, 본문은 상세에서 조회한다 | 공개 읽기: `GET /api/notices`, `/api/notices/banner`, `/api/notices/:noticeId`. 회원 본인만: 닫기 기록 `/api/notices/dismissals` |
+| User notification inbox | 특정 사용자에게 전달된 개인 알림 pointer       | support/report/chat 본문 원문 없이 owner resource id와 상태 pointer만 포함한다            | `GET /api/notifications*` protected self-only path                                                                               |
 
 Global notice는 개인 알림함의 `SEASON_SYSTEM_NOTICE` filter로 대체하지 않는다. 개인 알림함은 “내가 확인해야 할 상태 변화”를 소유하고, global notice는 “모든 사용자에게 공개된 운영 공지”를 소유한다. Home 같은 dashboard surface는 두 feed를 UI에서 함께 배치할 수 있지만 contract/API/BFF 경계는 분리한다.
 
