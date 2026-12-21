@@ -6,6 +6,7 @@ import type {
   ListSupportTicketsQuery,
   ReplySupportTicketRequest,
   ResolveSupportTicketRequest,
+  UpdateSupportTicketEmailReplyConsentRequest,
 } from '@repo/shared/support';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import { SupportFaqCache } from '../cache/support-faq.cache.js';
@@ -13,7 +14,7 @@ import { AppendSupportTicketMessageCommand } from '../commands/append-support-ti
 import { CreateSupportTicketCommand } from '../commands/create-support-ticket.command.js';
 import { ReplySupportTicketCommand } from '../commands/reply-support-ticket.command.js';
 import { ResolveSupportTicketCommand } from '../commands/resolve-support-ticket.command.js';
-import { TurnOffSupportTicketEmailRepliesCommand } from '../commands/turn-off-support-ticket-email-replies.command.js';
+import { SetSupportTicketEmailRepliesCommand } from '../commands/set-support-ticket-email-replies.command.js';
 import { SupportTicketDetailQuery } from '../queries/support-ticket-detail.query.js';
 import { SupportTicketListQuery } from '../queries/support-ticket-list.query.js';
 
@@ -24,7 +25,7 @@ export class SupportService {
     private readonly appendMessageCommand: AppendSupportTicketMessageCommand,
     private readonly replyTicketCommand: ReplySupportTicketCommand,
     private readonly resolveTicketCommand: ResolveSupportTicketCommand,
-    private readonly turnOffEmailRepliesCommand: TurnOffSupportTicketEmailRepliesCommand,
+    private readonly setEmailRepliesCommand: SetSupportTicketEmailRepliesCommand,
     private readonly ticketListQuery: SupportTicketListQuery,
     private readonly ticketDetailQuery: SupportTicketDetailQuery,
     private readonly faqCache: SupportFaqCache,
@@ -50,8 +51,12 @@ export class SupportService {
     return this.appendMessageCommand.execute({ authUser, ticketId, request });
   }
 
-  turnOffOwnEmailReplies(authUser: AuthenticatedUserContext, ticketId: string) {
-    return this.turnOffEmailRepliesCommand.execute({ authUser, ticketId });
+  setOwnEmailReplies(
+    authUser: AuthenticatedUserContext,
+    ticketId: string,
+    request: UpdateSupportTicketEmailReplyConsentRequest,
+  ) {
+    return this.setEmailRepliesCommand.execute({ authUser, ticketId, request });
   }
 
   listOperationTickets(query: ListSupportTicketsQuery) {

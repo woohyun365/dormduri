@@ -52,7 +52,7 @@
 | `POST /api/support/tickets`                                      | protected | 본인 ticket 생성 + 첫 사용자 메시지를 같은 transaction으로 기록한다. 작성 한도와 FAQ 출발 기록은 SC-R3을 따른다.                                                                                                                          |
 | `GET /api/support/tickets`, `GET /api/support/tickets/:ticketId` | protected | 본인 ticket만 list/detail 조회할 수 있다. 합성 계정은 목록만 읽는다([account.md](./account.md) AC-R19).                                                                                                                                   |
 | `POST /api/support/tickets/:ticketId/messages`                   | protected | `CLOSED`가 아니면 본인 follow-up을 append하고 `WAITING_OPERATOR`로 전환한다.                                                                                                                                                              |
-| `PATCH /api/support/tickets/:ticketId/email-reply-consent`       | protected | 본인 ticket의 이메일 회신을 끈다. `false`만 받고 닫힌 ticket도 받는다.                                                                                                                                                                    |
+| `PATCH /api/support/tickets/:ticketId/email-reply-consent`       | protected | 본인 ticket의 이메일 회신을 켜거나 끈다. 닫힌 ticket도 받는다.                                                                                                                                                                            |
 
 **SC-R1** 운영 queue 조회·답변·해결은 사용자 API route가 없다. 사용자 session은 운영 권한을 주지 않고, 운영 경로는 백오피스가
 운영자 신원·권한·감사와 함께 둔다. 그 경로에서 운영자 답변은 답변 메시지를 append하고 ticket을 `WAITING_USER`·`RESOLVED`·`CLOSED`
@@ -76,13 +76,14 @@
 
 ## Email optional consent
 
-| 항목           | 정책                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------ |
-| 기본 채널      | in-app support inbox / notification                                                        |
-| 이메일 회신    | 사용자가 ticket별로 선택한 경우에만 발송                                                   |
-| 이메일 payload | ticket 상태, 답변 요약, 앱 내 확인 유도. 신고 원문/RRPD/민감 첨부 원문은 포함하지 않음     |
-| 동의 철회      | 답변 뒤와 닫힌 ticket을 포함해 언제든 끌 수 있고 다시 켜지 않는다. 끈 뒤에는 in-app만 사용 |
-| 운영 로그      | 이메일 발송 성공/실패, provider message id, retry 상태를 민감값 없이 기록                  |
+| 항목           | 정책                                                                                   |
+| -------------- | -------------------------------------------------------------------------------------- |
+| 기본 채널      | in-app support inbox / notification                                                    |
+| 이메일 회신    | 사용자가 ticket별로 선택한 경우에만 발송                                               |
+| 이메일 payload | ticket 상태, 답변 요약, 앱 내 확인 유도. 신고 원문/RRPD/민감 첨부 원문은 포함하지 않음 |
+| 동의 변경      | 답변 뒤와 닫힌 ticket을 포함해 언제든 켜고 끌 수 있다. 꺼져 있으면 in-app만 사용       |
+| 동의 기록      | ticket에 지금 값만 둔다. 켜고 끈 시각과 이력은 따로 남기지 않는다                      |
+| 운영 로그      | 이메일 발송 성공/실패, provider message id, retry 상태를 민감값 없이 기록              |
 
 ## FAQ policy
 
@@ -133,3 +134,4 @@ MVP의 사용자 통지는 in-app notification이 primary다. Push와 native ema
 | 2026-07-08 | 신고 처리 결과 이의 경로를 `APPEAL` + `REPORT_RESULT`로 명시하고, 텍스트-only 이의 신청 범위를 추가했다                                                                                               | #263 / #264       |
 | 2026-12-08 | 운영 문의 route 행을 API 표에서 빼고 SC-R1(운영 경로는 백오피스, 답변·해결 상태 전환)을 두었다                                                                                                        | #1151             |
 | 2026-12-21 | SC-R3(문의 작성 한도 1시간 5건·24시간 10건, FAQ 출발 기록)을 두고, FAQ 노출 위치에 Landing을 더해 처음 문안과 30초 반영을 적었다. 이메일 회신은 언제든 끌 수 있게 하고 합성 계정의 목록 읽기를 적었다 | #1358             |
+| 2026-12-22 | 이메일 회신을 끈 뒤에도 다시 켤 수 있게 하고, 켜고 끈 시각과 이력은 남기지 않는다고 적었다                                                                                                            | #1386             |
