@@ -1,5 +1,9 @@
-/** The list beside a field shows about five choices at once. */
-export const LIST_MAX_HEIGHT = 240;
+/**
+ * The list beside a field shows five choices and half of the sixth, so a longer list shows that it goes on (Owner
+ * 2026-12-14): the 1px edge and 4px inner space on top, five 44px choices with 2px after each, 22px of the sixth and
+ * the 1px edge under it.
+ */
+export const LIST_MAX_HEIGHT = 258;
 
 /** The space between the field and the list, and between the list and the window's edge. */
 const LIST_MARGIN = 8;

@@ -2,8 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { inAuthRoot } from '@/screens/ui/__stories__/authRootDecorator';
 import { Callout } from '@/screens/ui/form';
-import { AuthCheckbox } from '../../components/AuthCheckbox';
-import { AuthChoiceGroup } from '../../components/AuthChoiceGroup';
+import { Checkbox, ChoiceGroup } from '@/screens/ui/form';
 import { CAMPUS_OPTIONS } from '../../model/campusOptions';
 import { GENDER_OPTIONS } from '../../model/signupAcademic';
 import { signupAcademicCopy, signupConsentCopy } from '../../model/signupCopy';
@@ -16,35 +15,35 @@ function ChoiceStates() {
   const [gender, setGender] = useState<'M' | 'F' | null>(null);
   return (
     <div className="flex max-w-110 flex-col gap-6">
-      <AuthCheckbox strong label={signupConsentCopy.all} checked={agreed} onChange={setAgreed} />
-      <AuthCheckbox
+      <Checkbox strong label={signupConsentCopy.all} checked={agreed} onChange={setAgreed} />
+      <Checkbox
         label={signupConsentCopy.terms}
         hint={signupConsentCopy.termsSummary}
         checked
         onChange={ignore}
       />
-      <AuthCheckbox label={signupConsentCopy.terms} checked={false} onChange={ignore} disabled />
-      <AuthChoiceGroup
+      <Checkbox label={signupConsentCopy.terms} checked={false} onChange={ignore} disabled />
+      <ChoiceGroup
         label={signupAcademicCopy.genderLabel}
         options={GENDER_OPTIONS}
         value={gender}
         onChange={setGender}
       />
-      <AuthChoiceGroup
+      <ChoiceGroup
         label={signupAcademicCopy.campusLabel}
         options={CAMPUS_OPTIONS}
         value="SAMCHEOK"
         onChange={ignore}
         note={<Callout tone="caution" title={signupAcademicCopy.outsideChuncheon('삼척캠퍼스')} />}
       />
-      <AuthChoiceGroup
+      <ChoiceGroup
         label={signupAcademicCopy.campusLabel}
         options={CAMPUS_OPTIONS}
         value={null}
         onChange={ignore}
         error={signupAcademicCopy.campusRequired}
       />
-      <AuthChoiceGroup
+      <ChoiceGroup
         label={signupAcademicCopy.genderLabel}
         options={GENDER_OPTIONS}
         value="F"

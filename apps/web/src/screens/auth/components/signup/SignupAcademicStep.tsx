@@ -18,8 +18,7 @@ import {
 import type { SignupAccountData } from '../../model/signupAccount';
 import { signupAcademicCopy, signupResultCopy } from '../../model/signupCopy';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
-import { AuthChoiceGroup } from '../AuthChoiceGroup';
-import { AuthSelect } from '../AuthSelect';
+import { ChoiceGroup, Select } from '@/screens/ui/form';
 import { useArrivalTitle, useFocusRequest } from '@/screens/ui/form/focus';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
@@ -102,7 +101,7 @@ export function SignupAcademicStep({
         className={formStack}
       >
         <p className="text-body-sm font-medium">{copy.fixed}</p>
-        <AuthChoiceGroup
+        <ChoiceGroup
           label={copy.campusLabel}
           options={CAMPUS_OPTIONS}
           value={values.campus}
@@ -116,7 +115,7 @@ export function SignupAcademicStep({
           disabled={submitting}
           firstRef={campusRef}
         />
-        <AuthChoiceGroup
+        <ChoiceGroup
           label={copy.genderLabel}
           options={GENDER_OPTIONS}
           value={values.gender}
@@ -125,7 +124,7 @@ export function SignupAcademicStep({
           disabled={submitting}
           firstRef={genderRef}
         />
-        <AuthSelect
+        <Select
           label={copy.collegeLabel}
           placeholder={values.campus ? copy.collegePlaceholder : copy.collegeNeedsCampus}
           sheetTitle={pickerCopy.title(copy.collegeLabel)}
@@ -138,7 +137,7 @@ export function SignupAcademicStep({
           disabled={submitting || values.campus === null}
           fieldRef={collegeRef}
         />
-        <AuthSelect
+        <Select
           label={copy.birthYearLabel}
           placeholder={copy.birthYearPlaceholder}
           sheetTitle={pickerCopy.title(copy.birthYearLabel)}

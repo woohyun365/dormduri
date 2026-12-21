@@ -1,0 +1,153 @@
+'use client';
+
+import type { Route } from 'next';
+import { ChevronLeft } from 'lucide-react';
+import Link from 'next/link';
+import { useCallback, useRef, type ReactNode } from 'react';
+import { BackButton } from '../controls';
+import { quietButton } from '../controls/buttons';
+import { authRootProps, type AuthPalette } from '../form';
+import { activityCopy } from '../model/activityCopy';
+import { DocumentBackground } from './DocumentBackground';
+import { PageTitleFocus } from './pageTitle';
+import { ServiceBar } from './ServiceBar';
+
+// The service pages' frames (Owner OUX-Q10: frame A).
+// - menu (frame A, frame K grown for lists): from lg the activity menu stands left of the page column, the two as one
+//   centered group; below lg the menu is not drawn and the way back shows instead.
+// - single: the bar and one column as narrow as the account card, no menu, for a page someone not logged in opens
+//   (the help center home, the notices).
+// A detail page can give the list it belongs to (Owner OUX-Q16): from 2xl that list stands between the menu and the
+// page, with the open row marked, and the group grows by the list's width; below 2xl it is not drawn.
+export type ServicePageLayout = 'menu' | 'single';
+
+const widths: Record<ServicePageLayout, string> = {
+  menu: 'max-w-reading lg:max-w-246',
+  single: 'max-w-110',
+};
+
+// The menu (w-56) or nothing, the list (w-96) and the page column, with gap-10 between them.
+const withListWidths: Record<ServicePageLayout, string> = {
+  menu: '2xl:max-w-352',
+  single: '2xl:max-w-216',
+};
+
+/** Back in history (below lg when there is a menu), or a link up to the list a detail page belongs to (always). */
+export type PageBack = boolean | { readonly href: Route; readonly label: string };
+
+export function ServicePage({
+  layout,
+  menu,
+  barActions,
+  homeHref,
+  aboveBar,
+  topNotice,
+  back = false,
+  title,
+  description,
+  headerAction,
+  listPane,
+  palette = 'auto',
+  children,
+}: {
+  layout: ServicePageLayout;
+  /** The activity menu, drawn from lg in the menu layout. */
+  menu?: ReactNode;
+  barActions?: ReactNode;
+  /** Where the logo goes; each frame names it, as HomeLink asks (#1294). */
+  homeHref: Route;
+  /**
+   * A band over the bar, given the column's width classes (the legal revision notice, as on the arrival screen). The
+   * bands are functions, so the screen that gives one is a client component: a Server Component cannot pass a
+   * function to this client frame.
+   */
+  aboveBar?: (width: string) => ReactNode;
+  /** A notice band under the bar, given the column's width classes (a service notice, a maintenance); a function too. */
+  topNotice?: (width: string) => ReactNode;
+  back?: PageBack;
+  title: string;
+  description?: ReactNode;
+  /** One action beside the title (mark all read, write an inquiry). */
+  headerAction?: ReactNode;
+  /** The list a detail page belongs to, drawn from 2xl left of the page column (a ListPane). */
+  listPane?: ReactNode;
+  palette?: AuthPalette;
+  children: ReactNode;
+}) {
+  const { className, ...root } = authRootProps(palette);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const focusTitle = useCallback(() => titleRef.current?.focus(), []);
+  const withMenu = layout === 'menu' && menu !== undefined;
+  const width = listPane ? `${widths[layout]} ${withListWidths[layout]}` : widths[layout];
+  return (
+    <div {...root} className={`${className} flex min-h-svh flex-col`}>
+      {aboveBar?.(width)}
+      <ServiceBar width={width} actions={barActions} homeHref={homeHref} />
+      {topNotice?.(width)}
+      <div className="flex-1 px-gutter py-8 lg:px-10 lg:py-12">
+        <div className={`mx-auto flex w-full gap-10 ${width}`}>
+          {withMenu ? <div className="hidden w-56 shrink-0 lg:block">{menu}</div> : null}
+          {listPane ? <div className="hidden w-96 shrink-0 2xl:block">{listPane}</div> : null}
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            {typeof back === 'object' ? (
+              <div>
+                <Link href={back.href} className={`${quietButton} -ml-3 gap-1`}>
+                  <ChevronLeft aria-hidden="true" className="size-4" />
+                  {back.label}
+                </Link>
+              </div>
+            ) : back ? (
+              <div className={withMenu ? 'lg:hidden' : undefined}>
+                <BackButton
+                  label={activityCopy.back}
+                  className="-ml-3 gap-1"
+                  leading={<ChevronLeft aria-hidden="true" className="size-4" />}
+                />
+              </div>
+            ) : null}
+            <PageTitleFocus value={focusTitle}>
+              <main className="flex flex-col gap-6">
+                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <h1
+                      ref={titleRef}
+                      tabIndex={-1}
+                      className="text-title-1 font-bold text-balance focus:outline-none"
+                    >
+                      {title}
+                    </h1>
+                    {description ? <p className="text-body text-fg-muted">{description}</p> : null}
+                  </div>
+                  {headerAction}
+                </div>
+                {children}
+              </main>
+            </PageTitleFocus>
+          </div>
+        </div>
+      </div>
+      <DocumentBackground />
+    </div>
+  );
+}
+
+/** A titled part of a page (a list with its heading and an optional link to all of it). */
+export function PageSection({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-title-3 font-bold">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}

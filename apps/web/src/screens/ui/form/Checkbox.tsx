@@ -3,7 +3,7 @@ import { useId, type ReactNode, type Ref } from 'react';
 
 // A square checkbox: input radius, one-pixel edge, the brand fill and a
 // line check when on. The whole label row is the target; a hint under it is tied to the box.
-export function AuthCheckbox({
+export function Checkbox({
   label,
   hint,
   checked,

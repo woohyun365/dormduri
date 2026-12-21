@@ -16,11 +16,10 @@ import {
   type Ref,
   type RefObject,
 } from 'react';
-import type { Choice } from './AuthChoiceGroup';
+import { ModalLayer, useBackDismiss } from '../overlay';
+import type { Choice } from './ChoiceGroup';
 import { FieldError } from './FieldError';
-import { ModalLayer } from './ModalLayer';
 import { listKeyMove, placeList, type ListPlace } from './selectList';
-import { useBackDismiss } from './useBackDismiss';
 
 // The drawn select (Owner 2026-12-09, instead of the device's own picker): a field that opens a list of choices, a
 // sheet from the bottom on phones and a list beside the field from md. The field is a combobox with a list popup:
@@ -38,7 +37,7 @@ type ListProps<Value extends string> = {
   onPick: (at: number) => void;
 };
 
-export function AuthSelect<Value extends string>({
+export function Select<Value extends string>({
   label,
   placeholder,
   sheetTitle,
@@ -252,9 +251,9 @@ function Options<Value extends string>({
 }
 
 // The list beside the field from md: under it, or above it when there is less room under it than the list needs and
-// more above. It is never taller than the room on its side (a phone on its side) nor than the five choices of
-// LIST_MAX_HEIGHT, so it does not cover a choice of another field by its edge. The room is read when it opens and
-// again while the page scrolls or the window changes.
+// more above. It is never taller than the room on its side (a phone on its side) nor than LIST_MAX_HEIGHT (five
+// choices and half of the sixth, so a longer list shows that it goes on), so it does not cover a choice of another
+// field by its edge. The room is read when it opens and again while the page scrolls or the window changes.
 function SelectList<Value extends string>({
   fieldRef,
   onDismiss,
