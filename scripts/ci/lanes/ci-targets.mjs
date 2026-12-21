@@ -116,6 +116,11 @@ export const CI_TARGETS = Object.freeze({
     'ci:typecheck': sharedLibrary,
     'ci:test': sharedLibrary,
   }),
+  '@repo/safety-contract': Object.freeze({
+    'ci:lint': sharedLibrary,
+    'ci:typecheck': sharedLibrary,
+    'ci:test': sharedLibrary,
+  }),
   // The retention data-access library imports the database client by name: its checks run after the client generation from
   // the migrated schema, and their dependsOn builds the library and the packages it imports.
   '@repo/retention-data-access': Object.freeze({

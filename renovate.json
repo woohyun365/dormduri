@@ -23,7 +23,9 @@
   ],
   "baseBranchPatterns": ["dev"],
   "useBaseBranchConfig": "merge",
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "automerge": false,
   "automergeType": "pr",
   "automergeStrategy": "squash",

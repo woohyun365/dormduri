@@ -5,6 +5,7 @@ packages:
   - packages/legal/*
   - packages/profile/*
   - packages/retention/*
+  - packages/safety/*
   - e2e
   - infra
 
@@ -76,8 +77,8 @@ catalog:
   '@eslint/js': 10.0.1
   '@playwright/test': 1.66.0
   '@sentry/cli': 4.8.0
-  '@sentry/nestjs': 11.27.0
-  '@sentry/nextjs': 11.27.0
+  '@sentry/nestjs': 11.28.0
+  '@sentry/nextjs': 11.28.0
   '@tailwindcss/postcss': 4.3.5
   '@storybook/addon-docs': 11.0.7
   '@storybook/nextjs-vite': 11.0.7

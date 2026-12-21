@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AuthSelect } from './AuthSelect';
+import { Select } from './Select';
 
 const options = [
   { value: 'it', label: 'IT대학' },
@@ -15,7 +15,7 @@ function Example({ disabled = false, error }: { disabled?: boolean; error?: stri
   const [value, setValue] = useState<string | null>(null);
   return (
     <>
-      <AuthSelect
+      <Select
         label={LABEL}
         placeholder="단과대를 선택해요"
         sheetTitle={SHEET}
@@ -52,7 +52,7 @@ async function goBack() {
   });
 }
 
-describe('AuthSelect', () => {
+describe('Select', () => {
   afterEach(() => {
     window.matchMedia = realMatchMedia;
   });

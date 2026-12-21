@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ReportOptionalActionResult } from '@repo/shared/social-safety/report';
+import type { ReportOptionalActionResult } from '@repo/safety-contract';
 import type { Prisma } from '@repo/database/client';
 import type { ReportCaseEventType } from '@repo/database/enums';
 import type { ReportListCursor } from '../queries/report-list.cursor.js';

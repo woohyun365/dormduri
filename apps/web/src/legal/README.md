@@ -103,6 +103,6 @@ Verification surface:
 - Signup legal tests must cover stale legal document ids, the blocked step without the bundle, no
   full-body browser storage, and required consent separation from privacy-policy read evidence.
 - The window that shows a consent document belongs to [`src/screens/auth`](../screens/auth/README.md)
-  (`components/ModalLayer.tsx`). Its tests cover Esc, the close button, the focus given back and the page
-  held still. Keeping the keyboard inside and the page behind inert is the browser's part of a native modal
-  dialog.
+  (`components/LegalDocumentWindow.tsx`), on the shared modal layer (`src/screens/ui/overlay/ModalLayer.tsx`).
+  Its tests cover Esc, the close button, the focus given back and the page held still. Keeping the keyboard
+  inside and the page behind inert is the browser's part of a native modal dialog.

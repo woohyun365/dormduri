@@ -1,0 +1,37 @@
+# @repo/safety-contract
+
+Safety domain의 contract library(`type:contract`, `scope:safety`)입니다. 회원이 보는 신고 contract(신고하기 요청·접수 응답,
+내 신고 목록·하나 읽기, `report.ts`), 조치 고지 contract(목록·하나 읽기, `enforcement.ts`), 기록 요약(`records.ts`)과 신고·조치를
+가리키는 본인 이의 문의 칸(`appeal.ts`)을 담고, 사용자 API·사용자 Web이 씁니다. library 이름·type·tag는 결정 기록
+[`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 규칙의 원본은
+[신고·제재 정책](../../../docs/policies/incident-enforcement.md)입니다. 차단·북마크 contract는 `@repo/shared/social-safety`에 남습니다.
+
+## 공개 surface
+
+- `@repo/safety-contract` 하나(`src/index.ts`)만 export합니다. 하위 경로 export는 없습니다. 날짜 schema(`src/date.ts`)는 package
+  안에서만 씁니다.
+- 회원 응답은 상대에게 내린 조치의 종류·기간, 위험 등급, 운영자 메모, 운영 결과 `DISMISSED`를 담지 않습니다. 처리 결과는
+  `ACTION_TAKEN`·`NO_ACTION` 둘로만 보입니다.
+- 신고 목록 단계(`RECEIVED`·`IN_REVIEW`·`RESOLVED`)·단계 시각·처리 결과와 조치 종류 값은 다음 단계(신고 검토 상태·제재 장부)가
+  쓰기 전에 먼저 받는 모양입니다. 사용자 Web은 목록 응답을 strict schema로 읽고 배포는 API가 먼저이므로, API가 새 값을 내기 전에 그
+  값을 받는 Web이 배포되어야 합니다.
+
+## 의존 규칙
+
+- dependency는 `zod`뿐입니다. `@repo/shared`를 import하지 않습니다(src·test 모두). 신고 접수 알림 payload case는 알림 contract
+  spec(`packages/shared/test/contracts/notifications/`)이 소유합니다.
+- `src`는 renderer 중립 code입니다. `eslint.config.mjs`가 import 허용 목록(package 안 상대 경로, `zod`)과 browser·Node 전역·동적
+  import 금지를 두고, `test/architecture/renderer-neutral-boundary.spec.ts`가 실제 `src` 전체를 lint합니다. 규칙의 원본은
+  [화면 계층 README](../../../apps/web/src/screens/README.md)의 model 경계 절입니다.
+- project 사이 의존은 `package.json` `nx.tags`와 project graph 검사(`scripts/ci/lanes/project-graph-boundary.mjs`)의 tag 허용 표가
+  막습니다. `scope:safety`는 safety·tooling scope, database package, account contract만 의존하고, `type:contract`는 contract·config
+  type만 의존합니다. account contract는 safety를 의존하지 못합니다.
+
+## 명령
+
+- build: `pnpm --dir packages/safety/contract build`(tsc로 `dist`, `exports`가 `dist`를 가리킴). app보다 먼저 build합니다. root
+  `pnpm shared:build`와 사용자 API·Web의 `ci:prepare`가 build합니다.
+- test: `pnpm --dir packages/safety/contract test`(build 뒤 Vitest). contract spec은 `test/contracts/`, 경계·export spec은
+  `test/architecture/`에 있고 package 이름(`@repo/safety-contract`, build된 `dist`)으로 import합니다.
+- lint·typecheck: `pnpm --dir packages/safety/contract lint`, `pnpm --dir packages/safety/contract typecheck:test`. root
+  `pnpm shared:lint`·`pnpm shared:typecheck`·`pnpm shared:typecheck:test`가 함께 돌리고, CI는 `shared` 행이 돌립니다.
