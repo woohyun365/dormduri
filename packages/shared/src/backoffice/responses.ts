@@ -127,6 +127,13 @@ export const invitationCreatedResponseSchema = z.object({
   expiresAt: isoDateTimeSchema,
 });
 
+/** The reset code appears once; the owner hands it to the operator out of band. */
+export const passwordResetIssuedResponseSchema = z.object({
+  resetId: idSchema,
+  code: z.string().min(16).max(128),
+  expiresAt: isoDateTimeSchema,
+});
+
 export const roleCatalogResponseSchema = z.object({
   roles: z.array(
     z.object({ role: backofficeRoleSchema, permissions: z.array(backofficePermissionSchema) }),
@@ -368,6 +375,7 @@ export type SessionInfoResponse = z.infer<typeof sessionInfoResponseSchema>;
 export type ReauthenticationResponse = z.infer<typeof reauthenticationResponseSchema>;
 export type AccountListResponse = z.infer<typeof accountListResponseSchema>;
 export type InvitationCreatedResponse = z.infer<typeof invitationCreatedResponseSchema>;
+export type PasswordResetIssuedResponse = z.infer<typeof passwordResetIssuedResponseSchema>;
 export type RoleCatalogResponse = z.infer<typeof roleCatalogResponseSchema>;
 export type AccessRequest = z.infer<typeof accessRequestSchema>;
 export type AccessRequestListResponse = z.infer<typeof accessRequestListResponseSchema>;
