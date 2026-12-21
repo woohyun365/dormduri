@@ -39,18 +39,18 @@ describe('GlobalNoticeCache', () => {
     const banner = vi.fn(page);
     const get = vi.fn((_noticeId: string) => Promise.resolve({ notice: notice(expiresAt) }));
     const getDatabaseNow = vi.fn(() => Promise.resolve(at(elapsedMs)));
-    const findNextStart = vi.fn((_window: { after: Date; until: Date }) =>
+    const findNextChange = vi.fn((_window: { after: Date; until: Date }) =>
       Promise.resolve<Date | null>(null),
     );
     const cache = new GlobalNoticeCache(
       { list, banner, get } as unknown as GlobalNoticeQuery,
-      { getDatabaseNow, findNextStart } as unknown as GlobalNoticeRepository,
+      { getDatabaseNow, findNextChange } as unknown as GlobalNoticeRepository,
     );
-    return { cache, list, banner, get, getDatabaseNow, findNextStart };
+    return { cache, list, banner, get, getDatabaseNow, findNextChange };
   }
 
   it('같은 순간의 같은 읽기는 읽기 묶음 하나를 함께 쓴다', async () => {
-    const { cache, banner, list, get, getDatabaseNow, findNextStart } = setup();
+    const { cache, banner, list, get, getDatabaseNow, findNextChange } = setup();
 
     await Promise.all(
       Array.from({ length: 20 }, () => [
@@ -61,9 +61,9 @@ describe('GlobalNoticeCache', () => {
     );
 
     for (const read of [banner, list, get]) expect(read).toHaveBeenCalledTimes(1);
-    // The banner and the list each read the database time and the next start; a notice without an end needs neither.
+    // The banner and the list each read the database time and the next change; a notice without an end needs neither.
     expect(getDatabaseNow).toHaveBeenCalledTimes(2);
-    expect(findNextStart).toHaveBeenCalledTimes(2);
+    expect(findNextChange).toHaveBeenCalledTimes(2);
   });
 
   it('30초 안에는 다시 쓰고 30초가 되면 다시 읽는다', async () => {
@@ -82,13 +82,13 @@ describe('GlobalNoticeCache', () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
-  it('30초 안에 시작할 예약이 있으면 띠와 목록을 그 시각에 다시 읽는다', async () => {
-    const { cache, banner, list, findNextStart } = setup();
-    findNextStart.mockResolvedValueOnce(at(20_000)).mockResolvedValueOnce(at(20_000));
+  it('30초 안에 시작하거나 끝나는 공지가 있으면 띠와 목록을 그 시각에 다시 읽는다', async () => {
+    const { cache, banner, list, findNextChange } = setup();
+    findNextChange.mockResolvedValueOnce(at(20_000)).mockResolvedValueOnce(at(20_000));
 
     await cache.banner();
     await cache.list({ limit: 3 });
-    expect(findNextStart).toHaveBeenCalledWith({
+    expect(findNextChange).toHaveBeenCalledWith({
       after: at(0),
       until: at(GLOBAL_NOTICE_CACHE_TTL_MS),
     });
@@ -106,19 +106,17 @@ describe('GlobalNoticeCache', () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 
-  it('담긴 공지의 게시 끝이 30초보다 이르면 그 시각에 다시 읽는다', async () => {
-    const { cache, banner, list, get } = setup(at(10_000));
-    const readAll = () =>
-      Promise.all([cache.banner(), cache.list({ limit: 3 }), cache.get('notice-1')]);
+  it('상세는 그 공지의 게시 끝이 30초보다 이르면 그 시각에 다시 읽는다', async () => {
+    const { cache, get } = setup(at(10_000));
 
-    await readAll();
+    await cache.get('notice-1');
     elapsedMs = 9_999;
-    await readAll();
-    for (const read of [banner, list, get]) expect(read).toHaveBeenCalledTimes(1);
+    await cache.get('notice-1');
+    expect(get).toHaveBeenCalledTimes(1);
 
     elapsedMs = 10_000;
-    await readAll();
-    for (const read of [banner, list, get]) expect(read).toHaveBeenCalledTimes(2);
+    await cache.get('notice-1');
+    expect(get).toHaveBeenCalledTimes(2);
   });
 
   it('DB 시각을 기다린 시간만큼 답이 늦게 끝나지 않는다', async () => {
@@ -181,9 +179,9 @@ describe('GlobalNoticeCache', () => {
   });
 
   it('실패한 읽기와 없는 공지는 남기지 않는다', async () => {
-    const { cache, banner, get, findNextStart } = setup();
+    const { cache, banner, get, findNextChange } = setup();
     get.mockRejectedValueOnce(new Error('not found'));
-    findNextStart.mockRejectedValueOnce(new Error('database down'));
+    findNextChange.mockRejectedValueOnce(new Error('database down'));
 
     await expect(cache.get('notice-1')).rejects.toThrow('not found');
     await expect(cache.get('notice-1')).resolves.toEqual({ notice: notice() });

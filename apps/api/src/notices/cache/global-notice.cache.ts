@@ -18,8 +18,9 @@ export const GLOBAL_NOTICE_CACHE_MAX_DETAILS = 100;
 
 /**
  * Public notice answers kept in this API process, in front of `GlobalNoticeQuery`. An answer also ends when it would
- * change by itself: a page at the next scheduled start and at the first end among its notices, a detail at its end. The
- * time left counts from a database time, so the server clock has no part. A later list page is always read.
+ * change by itself: a page at the next start or end of any published notice, a detail at its own end. An end outside the
+ * page counts too, since it may be the notice that makes a next page. The time left counts from a database time, so the
+ * server clock has no part. A later list page is always read.
  */
 @Injectable()
 export class GlobalNoticeCache {
@@ -66,24 +67,16 @@ export class GlobalNoticeCache {
     this.details.clear();
   }
 
-  private readPage<Page extends { items: { expiresAt: string | null }[] }>(
-    key: string,
-    load: () => Promise<Page>,
-  ): Promise<Page> {
+  private readPage<Page>(key: string, load: () => Promise<Page>): Promise<Page> {
     return this.pages.read(key, async (endReuseAt) => {
       const clock = await this.readDatabaseClock();
       // Not kept in the answer: a schedule cancelled in the meantime must not show at its old start.
-      const nextStart = await this.repository.findNextStart({
+      const nextChange = await this.repository.findNextChange({
         after: clock.now,
         until: new Date(clock.now.getTime() + GLOBAL_NOTICE_CACHE_TTL_MS),
       });
-      if (nextStart) endReuseAt(clock.monotonicMsAt(nextStart.getTime()));
-
-      const page = await load();
-      for (const { expiresAt } of page.items) {
-        if (expiresAt) endReuseAt(clock.monotonicMsAt(Date.parse(expiresAt)));
-      }
-      return page;
+      if (nextChange) endReuseAt(clock.monotonicMsAt(nextChange.getTime()));
+      return load();
     });
   }
 

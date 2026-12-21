@@ -90,14 +90,20 @@ export class GlobalNoticeRepository {
     return this.prisma.getDatabaseNow();
   }
 
-  /** When the next scheduled notice after `after` starts, if it starts by `until`. */
-  async findNextStart(input: { after: Date; until: Date }): Promise<Date | null> {
-    const row = await this.prisma.globalNotice.findFirst({
-      where: { status: 'PUBLISHED', publishedAt: { gt: input.after, lte: input.until } },
-      select: { publishedAt: true },
-      orderBy: { publishedAt: 'asc' },
+  /** When the next published notice after `after` starts or ends, if one does by `until`. */
+  async findNextChange(input: { after: Date; until: Date }): Promise<Date | null> {
+    const soon = { gt: input.after, lte: input.until };
+    const rows = await this.prisma.globalNotice.findMany({
+      where: { status: 'PUBLISHED', OR: [{ publishedAt: soon }, { expiresAt: soon }] },
+      select: { publishedAt: true, expiresAt: true },
     });
-    return row?.publishedAt ?? null;
+    const changes = rows
+      .flatMap((row) => [row.publishedAt, row.expiresAt])
+      .filter((time) => time !== null && time > input.after);
+    return changes.reduce<Date | null>(
+      (first, time) => (first === null || (time !== null && time < first) ? time : first),
+      null,
+    );
   }
 }
 

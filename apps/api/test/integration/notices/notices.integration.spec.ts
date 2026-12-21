@@ -103,11 +103,15 @@ describe('Notices integration', () => {
 
   async function signIn(userId: string) {
     await seedBaseSeasonFixtures(suite.prisma);
+    return signInMember(userId);
+  }
+
+  async function signInMember(userId: string) {
     await seedRegisteredAssignedParticipant(suite.prisma, {
       userId,
       participantId: `participant-${userId}`,
       email: `${userId}@kangwon.ac.kr`,
-      nickname: '공지유저',
+      nickname: `공지-${userId}`,
     });
     const issued = await suite.app
       .get(AuthSessionService)
@@ -215,6 +219,23 @@ describe('Notices integration', () => {
     expect(await visibility('scheduled')).toEqual(HIDDEN);
   });
 
+  it('다음 쪽에 하나 남은 공지가 끝나면 그 시각에 첫 쪽의 다음 쪽 표시도 사라진다', async () => {
+    const clock = await stopClocks();
+    const at = (ms: number) => new Date(clock.start.getTime() + ms);
+    await seedNotice('first-page', at(-HOUR_MS));
+    await seedNotice('next-page', at(-2 * HOUR_MS), { expiresAt: at(10 * SECOND_MS) });
+    const hasNextPage = async () => {
+      const response = await http().get('/api/notices?limit=1').expect(200);
+      return globalNoticeListResponseSchema.parse(response.body).pageInfo.hasNextPage;
+    };
+
+    expect(await hasNextPage()).toBe(true);
+    clock.elapsedMs = 10 * SECOND_MS - 1;
+    expect(await hasNextPage()).toBe(true);
+    clock.elapsedMs = 10 * SECOND_MS;
+    expect(await hasNextPage()).toBe(false);
+  });
+
   it('시작 20초 전에 읽고 10초 전에 취소한 예약은 그 시각이 와도 보이지 않는다', async () => {
     const clock = await stopClocks();
     await seedNotice('cancelled', new Date(clock.start.getTime() + 20 * SECOND_MS));
@@ -297,6 +318,24 @@ describe('Notices integration', () => {
     expect(await dismissedIds(token)).toEqual(['info', 'warning']);
     expect(await listIds()).toEqual(['info', 'warning']);
     expect(await detailStatus('warning')).toBe(200);
+  });
+
+  it('닫기 기록 읽기는 요청한 회원이 닫은 공지만 준다', async () => {
+    const [tokenA, tokenB] = [await signIn('user-a'), await signInMember('user-b')];
+    const start = await suite.prisma.getDatabaseNow();
+    const closed = [
+      ['both', tokenA],
+      ['both', tokenB],
+      ['only-a', tokenA],
+      ['only-b', tokenB],
+    ] as const;
+    for (const [index, id] of ['both', 'only-a', 'only-b'].entries()) {
+      await seedNotice(id, new Date(start.getTime() - (index + 1) * HOUR_MS));
+    }
+    for (const [id, token] of closed) await dismiss(token, id).expect(204);
+
+    expect(await dismissedIds(tokenA)).toEqual(['both', 'only-a']);
+    expect(await dismissedIds(tokenB)).toEqual(['both', 'only-b']);
   });
 
   it('보이지 않는 공지와 없는 공지는 닫을 수 없고 같은 404를 받으며, 닫은 뒤 내린 공지는 기록 읽기에서 빠진다', async () => {
