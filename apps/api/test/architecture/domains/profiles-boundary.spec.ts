@@ -33,8 +33,8 @@ function apiRelativePath(path: string) {
   return relative(apiRoot, path).split(sep).join('/');
 }
 
-// Import boundaries of profiles (who may import profile internals) are apps/api ESLint
-// no-restricted-imports rules; this spec keeps the display identity policy ownership check.
+// Import boundaries of profiles (who may import profile internals) belong to the context graph test
+// (test/architecture/contexts); this spec keeps the display identity policy ownership check.
 describe('profiles product architecture boundary', () => {
   it('keeps signup and user nickname mutations on one display identity policy owner', () => {
     const accountLifecycleModuleSource = readSource(

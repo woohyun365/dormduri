@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS } from '../../../src/account-lifecycle/observability/account-lifecycle-metric.definitions.js';
@@ -70,9 +70,6 @@ describe('Platform metric definition ownership', () => {
 });
 
 function productionTypeScriptFiles(root: string): string[] {
-  if (!existsSync(root)) {
-    return [];
-  }
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
     const path = join(root, entry.name);
     if (entry.isDirectory()) {

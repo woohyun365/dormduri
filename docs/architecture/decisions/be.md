@@ -1,26 +1,27 @@
 # BE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-14
-**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 공유 domain data-access library, 2026-12-14), [#1345의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1345#issuecomment-7900660633)(transaction-concurrency-idempotency의 `be.txn.side-effect-delivery/notifications`, 2026-12-13·14)
+**확인일**: 2026-12-16
+**확인 근거**: [#773](https://github.com/woohyun365/dormduri/issues/773) 본문의 채택 판정과 계획 보강 댓글(application-architecture의 `be.arch.http-adapter`: adapter 채택, `qs` override, 성숙 기간 면제), [#958의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/958#issuecomment-7064557164)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, authn-authz의 `be.auth.session-model/backoffice`, background-integration-performance의 `be.bg.job-runner/backoffice` 실행 위치, 2026-11-04·12·21), [#996의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/996#issuecomment-7155467337)(api-design-contract의 `be.api.compatibility/legal`, 2026-11-17), [#1000의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1000#issuecomment-7164201580)(domain-model-invariant의 `be.domain.owner-unit/backoffice`, 2026-11-25), [#1047](https://github.com/woohyun365/dormduri/issues/1047) 본문의 결정(application-architecture의 `be.arch.http-adapter`: 오류 응답 charset, 2026-11-29), [#1052의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1052#issuecomment-7258713237)(application-architecture의 `be.arch.http-adapter`: `qs` override 제거·재측정 안 함, 2026-11-30), [#1166의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1166#issuecomment-7473191766)(domain-model-invariant의 `be.domain.owner-unit/user-account`, 2026-12-06·07), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(domain-model-invariant의 `be.domain.owner-unit/backoffice` 공유 domain data-access library, 2026-12-14), [#1345의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1345#issuecomment-7900660633)(transaction-concurrency-idempotency의 `be.txn.side-effect-delivery/notifications`, 2026-12-13·14), [#1375의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-7914859574)(domain-model-invariant의 `be.domain.owner-unit/user-account` context 층·판정 수단·접근 선언 자리와 `be.domain.owner-unit/backoffice` context 이름·층, 2026-12-16)
 **근거**: [API 모듈 경계](../../../apps/api/README.md#9-모듈-경계), [platform/http](../../../apps/api/src/platform/http/README.md), [백오피스 API](../../../apps/backoffice-api/README.md), [platform/observability](../../../apps/api/src/platform/observability/README.md), [Domain/SWE/Web/BE pack](../../development/agent-workflows/domain/swe-web/be.md)
 
 `Domain/SWE/Web/BE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
 
 ## domain-model-invariant
 
-백오피스 API의 module 구성과 의존 방향은 [백오피스 API README](../../../apps/backoffice-api/README.md#2-모듈)가 소유합니다. 사용자 API 계정 영역의
-module 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/README.md#9-모듈-경계)가 소유합니다.
+백오피스 API의 module 구성과 의존 방향은 [백오피스 API README](../../../apps/backoffice-api/README.md#2-모듈)가 소유합니다. 사용자 API의
+context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/README.md#9-모듈-경계)가 소유합니다.
 
 #### be.domain.owner-unit/backoffice
 
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: 업무 capability 단위. 백오피스는 사용자 앱과 따로 Next.js BFF(`apps/backoffice-web`)와 NestJS API(`apps/backoffice-api`)를
-  두고 공유 DB package(`@repo/database`)와 계약 package(`@repo/shared/backoffice`)를 함께 쓴다. API 안의 owner는 기능 module
-  (`platform`·`audit`·`access-control/roles`·`admin-identity`·`access-control`·`legal`)이고 의존은 이 순서의 한 방향이다. 예외는
-  다른 module을 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산
-  (`access-control/permissions.ts`)이고 모든 module의 controller와 session이 쓴다. 사용자 API code는 import하지 않는다(ESLint
+  두고 공유 DB package(`@repo/database`)와 계약 package(`@repo/shared/backoffice`)를 함께 쓴다. API 안의 owner는 사용자 API와 같은
+  이름의 업무 context이고 의존은 한 방향 층이다(아래 → 위): `platform` ← `operator`(audit·admin-identity·access-control) ← `compliance`(legal) ←
+  `user` ← `engagement` ← `safety` ← `app`(조립). 뒤 네 context는 그 업무를 처음 만드는 변경이 더한다. 지금 `src`는 context 폴더 없이 module이
+  바로 놓여 있고, `platform`·`health`가 `operator`에 있는 route 접근 규칙 decorator(`access-control/route-access.ts`)를 import해 이 층과 다르다.
+  module 사이 의존 방향은 [백오피스 API README](../../../apps/backoffice-api/README.md#2-모듈)가 소유한다. 사용자 API code는 import하지 않는다(ESLint
   `no-restricted-imports`). 두 API가 함께 쓰는 server code는 domain data-access library(`packages/<domain>/data-access`,
   `@repo/<domain>-data-access`. 이름·tag·의존 표와 검사는 infra 결정 `infra.arch.code-unit`)에 둔다. library 함수는 framework 없이
   `@repo/database`의 transaction client를 첫 인자로 받고, 여러 domain을 묶는 운영자 조치는 app command가 한 transaction에서 ① 백오피스
@@ -43,38 +44,50 @@ module 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/R
 - 이전 선택: 2026-11-25 두 API는 DB·계약 package만 함께 쓰고 공유 server code는 없음. 바꾼 이유: 문의 답변·신고 결정·제재 같은 운영자
   조치가 사용자 domain table에 감사와 같은 transaction으로 써야 해 재검토 조건 "두 API가 함께 쓸 server code가 생길 때"에 닿았다.
   출처 #1243, Owner 확인 2026-12-14
+- 이전 선택: 2026-11-25 owner 목록을 module 이름(`platform`부터 `legal`까지)으로 적음. 바꾼 이유: 사용자 API가 업무 context 층으로 바뀌어 두
+  API가 같은 context 이름을 쓰고, 운영자 기반(`operator`)을 업무 context 아래에 둔다. 출처 #1375, Owner 확인 2026-12-16
 - 재검토 조건: 같은 조립 순서가 세 app 넘게 반복될 때(feature library 후보), Prisma가 아닌 저장소가 생길 때. 앞 조건 "백오피스 기능이
   RRPD 열람으로 늘 때"는 2026-12-16 판정에서 고른 선택지를 그대로 두고 두 API가 함께 쓰는 RRPD code를 보존 library 하나에 두었다
-- 출처: #958, #1000, #1243, #950(RRPD 공용 code 자리), Owner 확인 2026-11-04·2026-11-12·2026-11-25·2026-12-14·2026-12-16
+- 출처: #958, #1000, #1243, #950(RRPD 공용 code 자리), #1375, Owner 확인 2026-11-04·2026-11-12·2026-11-25·2026-12-14·2026-12-16("같은 context 이름", "operator를 platform 바로 위")
 - pack 결정: [be.domain.owner-unit](../../development/agent-workflows/domain/swe-web/be.md#bedomainowner-unit)
 
 #### be.domain.owner-unit/user-account
 
 - 판정: Escalate
 - 상태: validated
-- 고른 선택지: 업무 capability 단위. 사용자 API(`apps/api`) 계정 영역은 한 process 안 module로 나누고 data owner가 각자 쓴다:
-  `accounts`(계정 식별·상태, onboarding 알림 닫기), `auth`(자격 증명·session·인증 code·로그인 시도·보안 사건·메일, 접근 decorator·actor
-  context), `profiles`(표시·학업 identity, 공개 프로필, 현재 사용자 화면), `retention`(보존 snapshot·hold·archive). `members`는 기능
-  domain이 쓰는 회원 문맥 읽기 창구(쓰기 없음)이고 `account-lifecycle`은 가입·탈퇴를 묶는다. 계정 module 안 의존은 `accounts` ←
-  `auth`·`profiles`·`retention` ← `members`, `account-lifecycle`이 맨 위이고 같은 줄은 auth 접근 port·retention 보존 참여 port로만
-  만난다. retention 보존 contract(보존 목록과 기간 상수 `retention/catalogue/**`, 파기 작업 type `retention/disposal/**`, `src/`의 다른
-  파일을 import하지 않는 순수 data·type)는 모든 module이 import한다. 기능·공용 module은 `members`, auth 접근 port, 보존 contract, (보존 archive에 넘기는 기능만) retention
-  보존 참여 port, (탈퇴 hold 원천 기능만) 탈퇴 hold 원천 port만 import하고, archive 처리기는 각 owner module이 retention registry에 등록한다. 조립 root(`app.module.ts`·
-  `main.ts`·설정 registry·`lifecycle`)는 규칙 밖이다. 계정 module이 기능 module을 import하는 파일은 기준선 목록으로 고정한다(맨 위
-  `account-lifecycle`은 탈퇴 hold 원천을 모으므로 목록 밖). 검사는 ESLint `no-restricted-imports`(production·spec 파일)
-- 근거: 가입·탈퇴처럼 여러 owner를 걸치는 쓰기가 한 orchestration에 모이고, 기능 domain이 계정 row delegate를 직접 쓰는 곳이 창구
-  하나로 줄어 table 배치가 바뀌어도 창구 안과 기능 domain의 관계 select만 고친다. module을 다시 배치하는 비용은 크지만 배포는 API 하나 그대로다.
-  사용자 API는 process·image·Nx project가 하나라 module 경계는 배포·CI 선택을 나누지 않고, 보존 기간처럼 모든 data owner가 같은 값을 읽어야 하는
-  순수 data는 같은 줄 금지 밖의 contract로 둔다
-- 기각한 대안: 업무별 따로 배포하는 서비스(서비스 간 통신·배포·분산 transaction 비용), 지금 폴더 유지와 읽기 창구만(가입·탈퇴의 섞인
-  책임이 남음), accounts가 가입·탈퇴·회원 문맥까지 소유(accounts ↔ auth 순환을 역전으로 풀어야 하고 accounts가 커짐), 한 방향 층까지
-  이번에(profiles를 기능 층으로 다시 나누고 identity 수정 잠금 port를 뒤집어야 함), 층 검사 없이 port만(계정 → 기능 import가 늘어도
-  막지 못함)
+- 고른 선택지: 업무 capability 단위. 사용자 API(`apps/api`)는 한 process 안에서 업무 context 일곱과 app으로 나누고 한 방향 층으로 둔다(아래 →
+  위): `platform` ← `compliance`(legal·retention·privacy) ← `moderation` ← `user`(accounts·auth·profiles·account-lifecycle·members·
+  identity) ← `engagement`(notifications·notices·support) ← `matching`(seasons·season-participants·roommate-search·matches·chat·
+  dormitories·home) ← `safety`(blocks·reports·enforcements) ← `app`(조립). User 관련 기능은 user context 하나가 소유하고 다른 context는 공개
+  entry로 읽는다. 위 context는 아래 context의 공개 entry만 import하고, 거꾸로 필요한 호출은 아래 context가 정의한 port를 위 context가
+  구현해 등록한다. user 안 module은 `accounts` ← `auth`·`profiles` ← `members`이고 `account-lifecycle`(가입·탈퇴를 묶음)이 맨 위다. `members`는 다른
+  context가 쓰는 회원 문맥 읽기 창구(쓰기 없음)다. module 소속·공개 entry·
+  좁은 금지의 원본은 `apps/api/context-manifest.json`이고 unit test `test/architecture/contexts/context-graph.spec.ts`가 import graph로
+  판정한다. 지금 남은 위반은 줄기만 하는 기준선(`context-graph.baseline.json`)에 적고 port 역전으로 없앤다. 공개 프로필·프로필 상세 읽기는
+  matching이 소유하고(지금 code는 profiles에 있음), 인증 접근 선언(decorator·접근 metadata·actor context type)은 platform이 소유하며(지금 code는
+  auth에 있음) guard와 session 판정은 user/auth에 둔다. 폴더 목표는 `src/{app, platform, <context>}`이고 진입 파일만 `src` 바로 아래에 둔다
+- 근거: 한 process·image·Nx project라 경계가 배포를 나누지 않지만, 경계를 따라 나중에 떼어 낼 수 있어야 한다. 최상위 module 27개가 한 층에
+  있어 업무 묶음과 인프라가 구별되지 않았다. ESLint 손 규칙은 계정 module(retention 포함)을 드나드는 import만 막아, 나머지 module 사이
+  방향은 검사가 없었다. import graph를 읽는 판정은 폴더 깊이가 늘어도 규칙이 늘지 않고, 이동 때 manifest의 경로만 바뀐다. 금칙어 판정은 user(닉네임)와 matching(자기소개·요청 메모)이 함께
+  쓰므로 user 아래 context다
+- 기각한 대안: 업무별 따로 배포하는 서비스(서비스 간 통신·배포·분산 transaction 비용), accounts가 가입·탈퇴·회원 문맥까지 소유(accounts ↔
+  auth 순환을 역전으로 풀어야 하고 accounts가 커짐), moderation을 safety 안에(닉네임 검사가 user → safety 위
+  층 import가 됨), chat을 따로 communication으로(chat과 matches·season-participants의 순환이 context 사이로 나감), context 넷으로 크게
+  (user와 matching이 한 context가 되어 User 경계가 흐려짐), context마다 Nx library를 지금(한 app의 feature code를 package로 옮기면 Nest module·
+  test·build 설정이 context마다 늘어남), 상대 경로 깊이 정규식 lint(nested 깊이마다 규칙이 늘고 이동 때 import 문자열이 모두 바뀜), 새 lint
+  plugin(새 dependency이고 Nx 규칙은 app 안 폴더를 보지 못함), legal을 user 위로(retention과 legal이 다른 층이 되고 auth의 legal 조회를
+  뒤집어야 함)
 - 이전 선택: 2026-12-07 retention은 보존 참여 port로만 열고 auth·accounts와 보존 archive 밖 기능은 retention을 import하지 않음. 바꾼 이유:
   보존 기간을 auth 정리 설정과 파기 작업이 한 원본에서 읽어야 하는데 auth가 retention을 import하지 못함(배포·CI 구조 점검 뒤 보존 목록
   contract를 모든 module에 엶). 출처 #1218, Owner 확인 2026-12-13
-- 재검토 조건: 계정 module → 기능 module 기준선 파일을 줄일 때(한 방향 층), 계정 영역을 따로 배포할 필요가 생길 때
-- 출처: #1166, Owner 확인 2026-12-06·2026-12-07, #1218, Owner 확인 2026-12-13
+- 이전 선택: 2026-12-13 계정 영역만 module 순서를 두고 계정 module → 기능 module import는 ESLint 기준선 파일 목록으로 고정, 기능·공용 module
+  사이 방향은 정하지 않음. "한 방향 층까지 이번에"는 기각했었다. 바꾼 이유: 재검토 조건 "계정 module → 기능 module 기준선 파일을 줄일 때
+  (한 방향 층)"에 닿아 사용자 API 전체를 context 층으로 정하고 판정을 manifest와 import graph test로 옮겼다. 출처 #1375, Owner 확인
+  2026-12-16
+- 재검토 조건: context 하나를 따로 배포할 필요가 생길 때, 기준선이 port 역전으로 줄지 않고 남을 때
+- 출처: #1166, Owner 확인 2026-12-06·2026-12-07, #1218, Owner 확인 2026-12-13, #1375, Owner 확인 2026-12-16("7 context 층",
+  "계정 프로필/시즌 프로필 분리", "manifest + #context import", "access를 platform으로", "guard는 user/auth에 둠", "src/{app, platform, <context>}",
+  "src root에 남김", "src/app에 더함")
 - pack 결정: [be.domain.owner-unit](../../development/agent-workflows/domain/swe-web/be.md#bedomainowner-unit)
 
 ## api-design-contract

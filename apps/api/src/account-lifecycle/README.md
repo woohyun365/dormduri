@@ -45,13 +45,13 @@
 - 가입 nickname 확인은 active `SIGNUP` grant를 요구하는 현재 사용 가능 여부 조회이며 예약이 아니다. 최종 소유권은 가입 transaction의
   `nicknameNormalized` unique constraint가 결정한다.
 - Final signup은 grant 기준 5회/10분 admission을 비밀번호 hash 전에 적용한다.
-- 비밀번호 hash는 auth hash port로만 계산한다. raw hash(`auth/credentials/password-hashing/`)와 auth 정책 export를 import하지 않는다(ESLint).
+- 비밀번호 hash는 auth hash port로만 계산한다. raw hash(`auth/credentials/password-hashing/`)와 auth 정책 export를 import하지 않는다(raw hash는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 `restrictions`, auth 정책 export는 ESLint).
 - 탈퇴는 현재 등록한 참여자면 fail closed한다. 받아들인 탈퇴는 active account identity를 즉시 비식별화하고 user-facing product path로
   retained payload를 복원하지 않는다.
 - hold 원천을 더할 때 계정 module 밖 원천은 그 domain이 port를 구현하고, 탈퇴 조회(`account-deletion-hold-sources.query.ts`)가 기존과 같은
   순서로 묶는다.
 - `account-lifecycle`은 profiles의 `details/`·`targets/`·`mappers/`와 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일,
-  retention의 `disclose*` 함수)를 import하지 않는다(ESLint).
+  retention의 `disclose*` 함수)를 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 `restrictions`).
 
 ## Useful verification
 
