@@ -14,6 +14,7 @@ image의 Dockerfile과 image 입력은 그 app의 `apps/<app>/docker/`가 소유
 | `aws/`             | AWS setup checklist, release-gated 입력, CD의 IAM·ECR 정책 template과 그 검사                               | IaC, 지금 적용한 구성의 설명([운영 환경과 비용](#운영-환경과-비용)), release 완료 증거 |
 | `database/`        | migration·reference data·role grant·credential smoke operator script와 그 계약 test                         | DB 생성, credential 발급, backup 승인                                                  |
 | `rehearsal/`       | API rehearsal 후보(`compose.api.yml`·`nginx/`)와 그 위에만 합성하는 local overlay, full-stack rehearsal     | 실제 release evidence, production DB 성능                                              |
+| `load-test/`       | 부하 시험 동안만 만들었다가 지우는 AWS 참조 환경의 template·compose 덮어쓰기·가짜 메일 서버·점검·표본 도구  | 운영 resource, 부하 script와 판정, 시험 결과                                           |
 | `release/`         | 배포 계획·배포 기록·runtime manifest·공개 기록 scanner, release evidence 계약 test                          | 승인·배포 실행(CD workflow), 제품 정책                                                 |
 | `tooling/`         | infra 정적·runtime 검사, Compose 합성 순서, image inventory·runtime hardening 원본                          | 구성 요소별 계약(그 구성 요소의 test)                                                  |
 
@@ -59,6 +60,7 @@ pnpm --dir infra typecheck
 - user host 배포 구성과 runtime candidate: [`user-host/README.md`](./user-host/README.md), 백오피스 host: [`backoffice-host/README.md`](./backoffice-host/README.md)
 - 관측 configuration: [`observability/README.md`](./observability/README.md)
 - DB operator script: [`database/README.md`](./database/README.md)
+- 일회용 부하 시험 환경: [`load-test/README.md`](./load-test/README.md)
 - 실제 배포 준비: [`release/runbooks/production-release-readiness.md`](./release/runbooks/production-release-readiness.md)
 - 지금 적용한 운영 환경과 서버 비용: [운영 환경과 비용](#운영-환경과-비용)
 
@@ -85,6 +87,7 @@ architecture 결정은 `docs/`에 두며 runbook은 실행 순서와 secret-free
 | `database/runbooks/`      | DB backup·restore 반복 운영 절차                                                    | 운영 기록 identifier만 연결                                                                             |
 | `observability/runbooks/` | 관측 stack 운영, Slack 전달, 관측 경보·수집 장애 대응                               | incident record는 외부 운영 기록에 남김                                                                 |
 | `rehearsal/runbooks/`     | account-free local 검증과 cleanup                                                   | local evidence만 소유                                                                                   |
+| `load-test/runbooks/`     | 일회용 부하 시험 환경 만들기·점검·지우기와 멈춤 조건                                | 시험 결과는 그 시험의 기록이 소유                                                                       |
 
 ### 주요 진입점
 
@@ -99,6 +102,7 @@ architecture 결정은 `docs/`에 두며 runbook은 실행 순서와 secret-free
 - 관측 alert 장애 대응: [`observability/runbooks/observability-alert-delivery.md`](./observability/runbooks/observability-alert-delivery.md)
 - API·관측 연결 rehearsal: [`rehearsal/runbooks/api-observability.md`](./rehearsal/runbooks/api-observability.md)
 - Full-stack local rehearsal: [`rehearsal/runbooks/full-stack.md`](./rehearsal/runbooks/full-stack.md)
+- 부하 시험 참조 환경 만들기·지우기: [`load-test/runbooks/reference-environment.md`](./load-test/runbooks/reference-environment.md)
 
 ### 파일 배치 원칙
 

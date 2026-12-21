@@ -39,7 +39,7 @@
 - `docs/development`: 개발·CI 기준과 troubleshooting
 - `docs/runbooks`: 제품·서비스 운영 절차
 - `docs/evidence`: 개선의 측정값·설계 근거·문제 해결 기록(사람 대상, 규칙 owner 아님)
-- `infra`: 구성 요소(`user-host`·`backoffice-host`·`observability`·`aws`·`database`·`rehearsal`·`release`·`tooling`)마다 설정·
+- `infra`: 구성 요소(`user-host`·`backoffice-host`·`observability`·`aws`·`database`·`rehearsal`·`load-test`·`release`·`tooling`)마다 설정·
   script·계약 test·기술 절차 runbook과 Nx project; 지금 적용한 운영 환경과 서버·도메인·메일 비용(식별자 없음)은 `infra/README.md`
 - 로컬 infra 환경 선택: `infra/rehearsal/runbooks/local-environments.md`에서 OrbStack·독립 Linux VM의 용도와 증거 경계를 확인한다.
 - `scripts`: CI·검증·artifact·infra 자동화. `agents`를 뺀 하위 디렉터리마다 Nx 도구 project(`project.json`)이고, `ci`는 CI 파이프라인

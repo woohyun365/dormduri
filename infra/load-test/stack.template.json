@@ -1,0 +1,548 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Disposable dormduri load test environment (one run). Owner creates and deletes it. See infra/load-test/README.md.",
+  "Parameters": {
+    "RunId": {
+      "Type": "String",
+      "AllowedPattern": "^[a-z0-9]{6,12}$",
+      "ConstraintDescription": "6 to 12 lowercase letters or digits",
+      "Description": "Run id. Every taggable resource carries it in the tag dormduri-load-test."
+    },
+    "VpcId": {
+      "Type": "AWS::EC2::VPC::Id",
+      "Description": "Default VPC (peered with the Lightsail VPC)"
+    },
+    "LoadSubnetId": {
+      "Type": "AWS::EC2::Subnet::Id",
+      "Description": "Subnet of the default VPC in ap-northeast-2a"
+    },
+    "DatabaseSubnetIds": {
+      "Type": "List<AWS::EC2::Subnet::Id>",
+      "Description": "Two or more subnets of the default VPC in different Availability Zones, one of them in ap-northeast-2a"
+    },
+    "ReferenceSshPublicKey": {
+      "Type": "String",
+      "AllowedPattern": "^ssh-ed25519 [A-Za-z0-9+/]{68}$",
+      "ConstraintDescription": "one ssh-ed25519 public key without a comment",
+      "Description": "Public half of the SSH key made for this run"
+    },
+    "LoadHostImageId": {
+      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
+      "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
+      "Description": "Amazon Linux 2023 arm64"
+    }
+  },
+  "Resources": {
+    "ReferenceHost": {
+      "Type": "AWS::Lightsail::Instance",
+      "Properties": {
+        "InstanceName": {
+          "Fn::Sub": "dormduri-load-test-${RunId}"
+        },
+        "AvailabilityZone": "ap-northeast-2a",
+        "BundleId": "medium_3_0",
+        "BlueprintId": "ubuntu_24_04",
+        "Networking": {
+          "Ports": [
+            {
+              "FromPort": 22,
+              "ToPort": 22,
+              "Protocol": "tcp",
+              "Cidrs": ["192.0.2.1/32"],
+              "Ipv6Cidrs": ["2001:db8::1/128"]
+            }
+          ]
+        },
+        "UserData": {
+          "Fn::Sub": "#!/bin/sh\nset -eu\ninstall -d -m 0700 -o ubuntu -g ubuntu /home/ubuntu/.ssh\nprintf '%s\\n' '${ReferenceSshPublicKey}' > /home/ubuntu/.ssh/authorized_keys\nchown ubuntu:ubuntu /home/ubuntu/.ssh/authorized_keys\nchmod 0600 /home/ubuntu/.ssh/authorized_keys\n"
+        },
+        "Tags": [
+          {
+            "Key": "dormduri-load-test",
+            "Value": {
+              "Ref": "RunId"
+            }
+          }
+        ]
+      }
+    },
+    "DatabaseSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "dormduri load test database",
+        "VpcId": {
+          "Ref": "VpcId"
+        },
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 5432,
+            "ToPort": 5432,
+            "CidrIp": {
+              "Fn::Sub": "${ReferenceHost.PrivateIpAddress}/32"
+            },
+            "Description": "reference host"
+          }
+        ],
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "-1",
+            "CidrIp": "127.0.0.1/32",
+            "Description": "no outbound"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "dormduri-load-test",
+            "Value": {
+              "Ref": "RunId"
+            }
+          }
+        ]
+      }
+    },
+    "DatabaseFromLoadHost": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "GroupId": {
+          "Fn::GetAtt": ["DatabaseSecurityGroup", "GroupId"]
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 5432,
+        "ToPort": 5432,
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": ["LoadSecurityGroup", "GroupId"]
+        },
+        "Description": "load host (samples and fixtures)"
+      }
+    },
+    "DatabaseSubnetGroup": {
+      "Type": "AWS::RDS::DBSubnetGroup",
+      "Properties": {
+        "DBSubnetGroupName": {
+          "Fn::Sub": "dormduri-load-test-${RunId}"
+        },
+        "DBSubnetGroupDescription": "dormduri load test database",
+        "SubnetIds": {
+          "Ref": "DatabaseSubnetIds"
+        },
+        "Tags": [
+          {
+            "Key": "dormduri-load-test",
+            "Value": {
+              "Ref": "RunId"
+            }
+          }
+        ]
+      }
+    },
+    "DatabaseParameters": {
+      "Type": "AWS::RDS::DBParameterGroup",
+      "Properties": {
+        "DBParameterGroupName": {
+          "Fn::Sub": "dormduri-load-test-${RunId}"
+        },
+        "Family": "postgres18",
+        "Description": "dormduri load test database, same values as production",
+        "Parameters": {
+          "log_autovacuum_min_duration": "1000",
+          "log_connections": "receipt,authentication,authorization",
+          "log_disconnections": "1",
+          "log_lock_waits": "1",
+          "log_min_duration_statement": "1000",
+          "log_parameter_max_length": "0",
+          "pgaudit.log": "ddl,role",
+          "pgaudit.log_parameter": "0",
+          "pgaudit.log_relation": "0",
+          "shared_preload_libraries": "pg_stat_statements,pgaudit"
+        },
+        "Tags": [
+          {
+            "Key": "dormduri-load-test",
+            "Value": {
+              "Ref": "RunId"
+            }
+          }
+        ]
+      }
+    },
+    "DatabaseLog": {
+      "Type": "AWS::Logs::LogGroup",
+      "DeletionPolicy": "Delete",
+      "UpdateReplacePolicy": "Delete",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/rds/instance/dormduri-load-test-${RunId}/postgresql"
+        },
+        "RetentionInDays": 7,
+        "Tags": [
+          {
+            "Key": "dormduri-load-test",
+            "Value": {
+              "Ref": "RunId"
+            }
+          }
+        ]
+      }
+    },
+    "Database": {
+      "Type": "AWS::RDS::DBInstance",
+      "DependsOn": "DatabaseLog",
+      "DeletionPolicy": "Delete",
+      "UpdateReplacePolicy": "Delete",
+      "Properties": {
+        "DBInstanceIdentifier": {
+          "Fn::Sub": "dormduri-load-test-${RunId}"
+        },
+        "DBName": "dormduri",
+        "Engine": "postgres",
+        "EngineVersion": "18.6",
+        "DBInstanceClass": "db.t4g.micro",
+        "StorageType": "gp3",
+        "AllocatedStorage": "20",
+        "MaxAllocatedStorage": 50,
+        "StorageEncrypted": true,
+        "AvailabilityZone": "ap-northeast-2a",
+        "MultiAZ": false,
+        "PubliclyAccessible": false,
+        "NetworkType": "IPV4",
+        "CACertificateIdentifier": "rds-ca-rsa2048-g1",
+        "DBSubnetGroupName": {
+          "Ref": "DatabaseSubnetGroup"
+        },
+        "DBParameterGroupName": {
+          "Ref": "DatabaseParameters"
+        },
+        "VPCSecurityGroups": [
+          {
+            "Fn::GetAtt": ["DatabaseSecurityGroup", "GroupId"]
+          }
+        ],
+        "MasterUsername": "dormduri_master",
+        "ManageMasterUserPassword": true,
+        "DatabaseInsightsMode": "standard",
+        "EnablePerformanceInsights": true,
+        "MonitoringInterval": 0,
+        "EnableCloudwatchLogsExports": ["postgresql"],
+        "BackupRetentionPeriod": 1,
+        "DeleteAutomatedBackups": true,
+        "DeletionProtection": false,
+        "AutoMinorVersionUpgrade": false,
+        "CopyTagsToSnapshot": true,
+        "Tags": [
+          {
+            "Key": "dormduri-load-test",
+            "Value": {
+              "Ref": "RunId"
+            }
+          }
+        ]
+      }
+    },
+    "LoadSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "dormduri load test load host, no inbound",
+        "VpcId": {
+          "Ref": "VpcId"
+        },
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "AWS APIs, packages, reference ingress, preflight control"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 22,
+            "ToPort": 22,
+            "CidrIp": {
+              "Fn::Sub": "${ReferenceHost.PrivateIpAddress}/32"
+            },
+            "Description": "reference host SSH"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 8026,
+            "ToPort": 8026,
+            "CidrIp": {
+              "Fn::Sub": "${ReferenceHost.PrivateIpAddress}/32"
+            },
+            "Description": "mail sink code reader"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "dormduri-load-test",
+            "Value": {
+              "Ref": "RunId"
+            }
+          }
+        ]
+      }
+    },
+    "DatabaseFromLoadHostEgress": {
+      "Type": "AWS::EC2::SecurityGroupEgress",
+      "Properties": {
+        "GroupId": {
+          "Fn::GetAtt": ["LoadSecurityGroup", "GroupId"]
+        },
+        "IpProtocol": "tcp",
+        "FromPort": 5432,
+        "ToPort": 5432,
+        "DestinationSecurityGroupId": {
+          "Fn::GetAtt": ["DatabaseSecurityGroup", "GroupId"]
+        },
+        "Description": "database samples and fixtures"
+      }
+    },
+    "LoadRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "RoleName": {
+          "Fn::Sub": "dormduri-load-test-${RunId}"
+        },
+        "Description": "dormduri load test load host",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ec2.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "load-host",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "SessionManager",
+                  "Effect": "Allow",
+                  "Action": [
+                    "ssm:UpdateInstanceInformation",
+                    "ssmmessages:CreateControlChannel",
+                    "ssmmessages:CreateDataChannel",
+                    "ssmmessages:OpenControlChannel",
+                    "ssmmessages:OpenDataChannel"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Sid": "EcrLogin",
+                  "Effect": "Allow",
+                  "Action": "ecr:GetAuthorizationToken",
+                  "Resource": "*"
+                },
+                {
+                  "Sid": "PullImages",
+                  "Effect": "Allow",
+                  "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/dormduri/web"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/dormduri/ingress"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/dormduri/api"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/dormduri/api-migrate"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/dormduri/observability-config"
+                    }
+                  ]
+                },
+                {
+                  "Sid": "DatabaseMasterSecret",
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": {
+                    "Fn::GetAtt": ["Database", "MasterUserSecret.SecretArn"]
+                  }
+                },
+                {
+                  "Sid": "DatabaseMetrics",
+                  "Effect": "Allow",
+                  "Action": "cloudwatch:GetMetricData",
+                  "Resource": "*"
+                },
+                {
+                  "Sid": "ReferenceHostMetrics",
+                  "Effect": "Allow",
+                  "Action": "lightsail:GetInstanceMetricData",
+                  "Resource": {
+                    "Fn::GetAtt": ["ReferenceHost", "InstanceArn"]
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "dormduri-load-test",
+            "Value": {
+              "Ref": "RunId"
+            }
+          }
+        ]
+      }
+    },
+    "LoadInstanceProfile": {
+      "Type": "AWS::IAM::InstanceProfile",
+      "Properties": {
+        "InstanceProfileName": {
+          "Fn::Sub": "dormduri-load-test-${RunId}"
+        },
+        "Roles": [
+          {
+            "Ref": "LoadRole"
+          }
+        ]
+      }
+    },
+    "LoadInterface": {
+      "Type": "AWS::EC2::NetworkInterface",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "LoadSubnetId"
+        },
+        "Description": "dormduri load test load host",
+        "GroupSet": [
+          {
+            "Fn::GetAtt": ["LoadSecurityGroup", "GroupId"]
+          }
+        ],
+        "Ipv4PrefixCount": 8,
+        "Tags": [
+          {
+            "Key": "dormduri-load-test",
+            "Value": {
+              "Ref": "RunId"
+            }
+          }
+        ]
+      }
+    },
+    "LoadAddress": {
+      "Type": "AWS::EC2::EIP",
+      "Properties": {
+        "Domain": "vpc",
+        "Tags": [
+          {
+            "Key": "dormduri-load-test",
+            "Value": {
+              "Ref": "RunId"
+            }
+          }
+        ]
+      }
+    },
+    "LoadAddressAssociation": {
+      "Type": "AWS::EC2::EIPAssociation",
+      "Properties": {
+        "AllocationId": {
+          "Fn::GetAtt": ["LoadAddress", "AllocationId"]
+        },
+        "NetworkInterfaceId": {
+          "Ref": "LoadInterface"
+        }
+      }
+    },
+    "LoadHost": {
+      "Type": "AWS::EC2::Instance",
+      "DependsOn": "LoadAddressAssociation",
+      "Properties": {
+        "ImageId": {
+          "Ref": "LoadHostImageId"
+        },
+        "InstanceType": "c7g.large",
+        "IamInstanceProfile": {
+          "Ref": "LoadInstanceProfile"
+        },
+        "NetworkInterfaces": [
+          {
+            "DeviceIndex": "0",
+            "NetworkInterfaceId": {
+              "Ref": "LoadInterface"
+            }
+          }
+        ],
+        "MetadataOptions": {
+          "HttpEndpoint": "enabled",
+          "HttpTokens": "required",
+          "HttpPutResponseHopLimit": 1
+        },
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/xvda",
+            "Ebs": {
+              "VolumeType": "gp3",
+              "VolumeSize": 30,
+              "Encrypted": true,
+              "DeleteOnTermination": true
+            }
+          }
+        ],
+        "PropagateTagsToVolumeOnCreation": true,
+        "Tags": [
+          {
+            "Key": "dormduri-load-test",
+            "Value": {
+              "Ref": "RunId"
+            }
+          },
+          {
+            "Key": "Name",
+            "Value": {
+              "Fn::Sub": "dormduri-load-test-${RunId}"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "ReferenceHostName": {
+      "Value": {
+        "Ref": "ReferenceHost"
+      },
+      "Description": "Lightsail instance name"
+    },
+    "ReferenceHostPrivateAddress": {
+      "Value": {
+        "Fn::GetAtt": ["ReferenceHost", "PrivateIpAddress"]
+      },
+      "Description": "Target of the load. Do not write it in evidence."
+    },
+    "DatabaseEndpoint": {
+      "Value": {
+        "Fn::GetAtt": ["Database", "Endpoint.Address"]
+      },
+      "Description": "Do not write it in evidence."
+    },
+    "DatabaseSecretArn": {
+      "Value": {
+        "Fn::GetAtt": ["Database", "MasterUserSecret.SecretArn"]
+      },
+      "Description": "Do not write it in evidence."
+    },
+    "LoadHostInstanceId": {
+      "Value": {
+        "Ref": "LoadHost"
+      },
+      "Description": "Session Manager target. Do not write it in evidence."
+    }
+  }
+}

@@ -1,0 +1,78 @@
+# 일회용 부하 시험 환경의 덮어쓰기(동작 설명: infra/load-test/README.md). 운영 조각(infra/user-host/compose.yml,
+# infra/user-host/api/compose.yml, infra/observability/compose.images.yml) 뒤에만 넘긴다. 여기서 바꾸는 key는
+# scripts/compose-contract.mjs의 목록이 전부이고, 그 밖의 차이는 validate-compose가 실패로 낸다.
+services:
+  api:
+    environment:
+      # SESv2 요청을 가짜 메일 서버로 보낸다. 제품 code와 image는 그대로다.
+      AWS_ENDPOINT_URL_SESV2: http://10.217.11.2:8025
+      # 허용 목록이 가입 수를 막지 않게 한다. 닿는 메일은 없다.
+      AUTH_SIGNUP_MODE: open
+
+  # 받는 곳이 없는 설정으로 띄운다. 경보가 나도 Slack으로 가지 않는다.
+  alertmanager:
+    command:
+      [
+        --config.file=/etc/dormduri-load-test/alertmanager.yml,
+        --storage.path=/alertmanager,
+        --data.retention=120h,
+        --web.listen-address=0.0.0.0:9093,
+        --cluster.listen-address=,
+      ]
+    volumes:
+      - type: bind
+        source: /opt/dormduri/load-test/alertmanager.load-test.yml
+        target: /etc/dormduri-load-test/alertmanager.yml
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # 가짜 SESv2 서버. API image 안의 Node로 돌아 새 image가 없다. 8025(SES)는 API transit 안에서만, 8026(code 읽기)은 참조
+  # host의 사설 주소에만 연다. 고정 주소는 동적 할당 범위(10.217.11.8/29) 밖이라 API가 믿는 proxy 주소가 될 수 없다.
+  mail-sink:
+    image: ${API_IMAGE:?API_IMAGE must be a registry digest reference}
+    entrypoint: ['node', '/srv/mail-sink/server.mjs']
+    command: []
+    environment:
+      LOAD_TEST_RUN_ID: ${LOAD_TEST_RUN_ID:?LOAD_TEST_RUN_ID must be the run id}
+      MAIL_SINK_SECRET_DIRECTORY: /run/secrets/mail-sink
+      TZ: Asia/Seoul
+    volumes:
+      - type: bind
+        source: /opt/dormduri/load-test/mail-sink
+        target: /srv/mail-sink
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /opt/dormduri/load-test/secrets/mail-sink
+        target: /run/secrets/mail-sink
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - '${LOAD_TEST_REFERENCE_ADDRESS:?LOAD_TEST_REFERENCE_ADDRESS must be the private address}:8026:8026'
+    healthcheck:
+      test: ['CMD', 'node', '/srv/mail-sink/server.mjs', '--health']
+      interval: 15s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    networks:
+      api-transit:
+        ipv4_address: 10.217.11.2
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          pids: 64

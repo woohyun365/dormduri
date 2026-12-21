@@ -189,8 +189,9 @@ RPO·RTO 목표는 [DB 결정 기록](./db.md#dbintegrityrecovery-target)이, �
   Proxy·AWS Backup·cross-region을 처음부터(지금 요구가 없고 비용이 든다)
 - 재검토 조건: 사용자 release 뒤 가용성 목표가 생길 때(Multi-AZ), 읽기 부하가 instance 한계에 닿을 때(read replica), connection
   예산이 넘칠 때(RDS Proxy), Region 장애 대비가 요구될 때(AWS Backup·cross-region), resource가 늘어 console 기록으로 재현이
-  어려울 때(IaC)
-- 출처: #886, Owner 확인 2026-11-04
+  어려울 때(IaC). 부하 시험 동안만 있는 일회용 환경은 빠뜨린 resource가 요금으로 남지 않게 CloudFormation template 하나로 만들고
+  지우며([`infra/load-test/`](../../../infra/load-test/README.md)), 운영 resource는 그대로 console로 만든다
+- 출처: #886, Owner 확인 2026-11-04. 일회용 환경의 template은 #1365, Owner 확인 2026-12-21
 - pack 결정: [infra.dr.backup-mode](../../development/agent-workflows/domain/swe-web/infra.md#infradrbackup-mode)
 
 ## ci-cd

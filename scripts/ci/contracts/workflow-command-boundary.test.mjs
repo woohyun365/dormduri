@@ -538,6 +538,7 @@ test('the infra package, the infra components and the project graph boundary run
     'rehearsal',
     'release',
     'tooling',
+    'load-test',
   ])
     assert.equal(taskCommands[`infra-${component}:ci:test`], `vitest run --project ${component}`);
   const contractScripts = readPackage('infra/package.json');
