@@ -338,7 +338,7 @@ User block은 viewer-specific relation이므로 participant-level hidden reason�
 
 ## RRPD disclosure와 운영 증거 접근
 
-신고/제재/분쟁/수사기관 협조에서 삭제 사용자의 nickname audit, season profile history, match history snapshot, chat message body 원문이 필요한 경우 일반 product API를 통해 복원하지 않는다. 해당 payload는 RRPD(`RetainedVaultObject`)로 분리 보관된 경우에만, 운영 disclosure workflow에서 `accessedBy`, `accessReason`, `approvalReference`, `purpose`를 요구하고 `RetentionAccessLog`를 남긴 뒤 제한적으로 복원할 수 있다.
+신고/제재/분쟁/수사기관 협조에서 삭제 사용자의 nickname audit, season profile history, match history snapshot, chat message body 원문이 필요한 경우 일반 product API를 통해 복원하지 않는다. 해당 payload는 RRPD(`RetainedVaultObject`)로 분리 보관된 경우에만, 운영 disclosure workflow에서 승인된 백오피스 요청([operator-access.md OA-R11](./operator-access.md))을 요구하고 `RetentionAccessLog`를 남긴 뒤 제한적으로 복원할 수 있다.
 
 운영자는 retained vault payload를 자유 조회할 수 없으며, 신고 건·제재 건·분쟁 대응·적법한 외부기관 요청처럼 목적과 승인 근거가 있는 경우에만 접근한다. 접근 로그는 payload 폐기 이후에도 감사 목적의 별도 보존 대상이며, user-facing 화면/소켓/cache에는 복원된 원문을 전달하지 않는다.
 

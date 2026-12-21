@@ -1,7 +1,7 @@
 # @repo/retention-data-access
 
 탈퇴 뒤 제한 보존 개인정보(RRPD)의 봉투 암호·key·HMAC·보존 정지(hold)·보관 payload 규칙을 담은 domain data-access
-library(`type:data-access-api`, `scope:retention`)입니다. 사용자 API가 봉인하고, 열람은 key를 가진 쪽만 합니다. library 이름·
+library(`type:data-access-api`, `scope:retention`)입니다. 사용자 API가 봉인하고, 개인키를 가진 백오피스 API만 엽니다. library 이름·
 type·tag의 기준은 결정 기록 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고,
 보존·열람 규칙은 [data-retention 정책](../../../docs/policies/data-retention.md)이 소유합니다.
 
@@ -12,9 +12,10 @@ type·tag의 기준은 결정 기록 [`infra.arch.code-unit`](../../../docs/arch
   대칭 봉투 v1(`aes-256-gcm`)을 함께 받고, 봉인은 v2만 만듭니다. 열 key version이 없으면
   `RetentionEnvelopeKeyUnavailableError`를 던집니다.
 - `keys.ts`: 봉인용 공개 key(`createRetentionSealKey`), 열기용 keyring(`createRetentionOpenKeyring`, version 중복 거부), key
-  pair 생성, key version 이름 규칙(`[A-Za-z0-9._-]` 1~64자)을 둡니다. key는 raw 32 byte base64입니다.
+  pair 생성, key version 이름 규칙(`[A-Za-z0-9._-]` 1~64자)을 둡니다. `parseRetentionOpenKeyrings`는 용도 일곱의 열 key 목록을 담은
+  JSON object를 용도별 keyring으로 읽고, 용도가 빠지거나 비거나 모르는 용도가 있으면 값을 담지 않은 오류를 던집니다. key는 raw 32 byte base64입니다.
 - `hmac.ts`: email hash·익명 행위자 key·payload digest를 HMAC-SHA256(domain 분리 접두사 포함)으로 만듭니다. key는 32 byte
-  이상이어야 합니다.
+  이상이어야 합니다. 저장소에 있는 local key와 그 version 이름 상수도 두며, 두 API는 production에서 이 값을 거부합니다.
 - `holds.ts`: 보존 정지를 걸고 풉니다. 마지막 정지가 풀리면 폐기 시각을 푼 시각으로 둡니다.
 - `payloads.ts`: 보관 payload의 schema version별 parser입니다. 닉네임·학적 감사 기록은 version 1(event 원본)과 version 2(필요한
   field만)를 함께 읽습니다.

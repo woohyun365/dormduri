@@ -37,6 +37,24 @@ export interface RetentionOpenKeyring {
   versions(): readonly string[];
 }
 
+/**
+ * One key pair per purpose: the retained identity and the six vault purposes (data-retention.md DR-R24). One key version
+ * name covers every purpose, so keys are always looked up by purpose first and by version second.
+ */
+export const RETENTION_KEY_PURPOSES = [
+  'IDENTITY',
+  'CHAT_BODY',
+  'NICKNAME_AUDIT',
+  'ACADEMIC_IDENTITY_AUDIT',
+  'SEASON_PROFILE_HISTORY',
+  'MATCH_HISTORY',
+  'AUTH_SECURITY_RECORD',
+] as const;
+
+export type RetentionKeyPurpose = (typeof RETENTION_KEY_PURPOSES)[number];
+
+export type RetentionOpenKeyrings = Readonly<Record<RetentionKeyPurpose, RetentionOpenKeyring>>;
+
 const openKeyEntrySchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('x25519'),
@@ -110,6 +128,32 @@ export function createRetentionOpenKeyring(
     legacy: (keyVersion) => legacy.get(keyVersion) ?? null,
     versions: () => versions,
   };
+}
+
+/**
+ * The open keyrings of every purpose from one JSON object, `{"<PURPOSE>": [open key entries]}` (the backoffice secret
+ * bundle value). A missing, empty or unknown purpose is refused, so a bundle that cannot open one purpose never starts.
+ */
+export function parseRetentionOpenKeyrings(value: unknown): RetentionOpenKeyrings {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('[retention-keys] open keys must be an object of purposes');
+  }
+  const unknown = Object.keys(value).filter(
+    (name) => !(RETENTION_KEY_PURPOSES as readonly string[]).includes(name),
+  );
+  if (unknown.length > 0) {
+    throw new Error('[retention-keys] open keys name an unknown purpose');
+  }
+  const byPurpose = value as Partial<Record<RetentionKeyPurpose, unknown>>;
+  return Object.fromEntries(
+    RETENTION_KEY_PURPOSES.map((purpose) => {
+      const entries = parseRetentionOpenKeyEntries(byPurpose[purpose]);
+      if (entries.length === 0) {
+        throw new Error(`[retention-keys] ${purpose} has no open key`);
+      }
+      return [purpose, createRetentionOpenKeyring(entries)];
+    }),
+  ) as unknown as RetentionOpenKeyrings;
 }
 
 /** A new X25519 key pair as raw 32-byte base64 strings (the key generation tool and tests). */

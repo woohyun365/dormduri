@@ -1,8 +1,9 @@
 // 백오피스 SSM document 셋의 본문을 일회용 container(`--network none`)에서 실제로 돌려 본다(user host의
 // infra/user-host/scripts/ssm-document-runtime.mjs와 같은 방식, 같은 harness image). document JSON의 runCommand를 그대로 script로
 // 쓰고, harness 본문·가짜 명령은 document-harness/ 아래 파일이다. 입력·상태 거부(Docker 하한 포함), rollout 전 실패, 배포·자동
-// 되돌림(host 안 smoke 실패·publish 위반·다른 Host 받음·metric 실패)·rollback·maintenance, Alloy fail-open, 첫 owner 등록 code와 앱 밖 owner 명령을
-// exit code·RESULT 줄·host 상태 파일로 판정하고, 가짜 secret 값과 1회용 code가 허용된 곳 밖에 나오지 않는지 본다.
+// 되돌림(host 안 smoke 실패·publish 위반·다른 Host 받음·metric 실패·DB 접속 smoke 실패)·rollback·maintenance, Alloy fail-open,
+// 첫 owner 등록 code와 앱 밖 owner 명령을 exit code·RESULT 줄·host 상태 파일로 판정하고, 가짜 secret 값과 1회용 code가 허용된
+// 곳 밖에 나오지 않는지 본다.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -230,6 +231,31 @@ export const BACKOFFICE_DOCUMENT_CASES = Object.freeze([
       obs: 'c',
       obsrec: 'c',
       obsdirs: '1',
+    }),
+  },
+  // DB 접속 smoke가 실패하면 직전 묶음으로 되돌린다. 그 명령이 없는 옛 image로 되돌릴 때는 smoke를 건너뛰어 되돌림이 끝난다(건너뛰는
+  // 조건이 없으면 앞은 entered-maintenance, 뒤는 rollback-failed-kept-current가 된다).
+  ...['database-smoke-failure-rolls-back', 'database-smoke-skipped-on-legacy-rollback'].map(
+    (name) => ({
+      name,
+      ...fields(1, 'RESULT=failed action=deploy reason=rolled-back-to-current', {
+        current: '5',
+        previous: 'none',
+        running: '5',
+      }),
+    }),
+  ),
+  {
+    name: 'database-smoke-first-deploy',
+    ...fields(0, 'RESULT=succeeded action=deploy', { current: '7', previous: '5', running: '7' }),
+  },
+  {
+    name: 'database-smoke-skipped-on-legacy-rollback-action',
+    ...fields(0, 'RESULT=succeeded action=rollback', {
+      current: '5',
+      previous: 'none',
+      running: '5',
+      perms: 'yes',
     }),
   },
   { name: 'leak', exit: 0, secret: 'no', code: 'no', result: 'none' },

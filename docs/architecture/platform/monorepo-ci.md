@@ -76,9 +76,9 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
   `FORCE_COLOR=0`으로 돌아 Nx 없이 script를 돌리던 옛 lane step과 같은 출력을 낸다.
 - Web-only 변경은 API 행을 돌리지 않는다. 최상위 `e2e` project가 app의 production input을 읽으므로 app 제품 code 변경은 e2e 행에서
   cross-app e2e target도 돌리고, app test 파일만 바꾼 변경은 e2e 행에서 project graph 경계 검사만 돌린다(아래 graph 검사 문단).
-- 두 API가 함께 쓰는 `packages/database`·`packages/shared`·`packages/legal/*`·`packages/account/*`·`packages/profile/contract` 변경은 그
+- 두 API가 함께 쓰는 `packages/database`·`packages/shared`·`packages/legal/*`·`packages/account/*`·`packages/profile/contract`·
+  `packages/retention/data-access` 변경은 그
   production input을 `^production`으로 읽는 app target을 함께 고른다. 사용자 app만 쓰는 `packages/profile/util`·`packages/safety/contract` 변경은 백오피스 행을
-  고르지 않는다. 보존 data-access library(`packages/retention/data-access`)는 지금 사용자 API만 의존하므로 그 변경은 백오피스 행을
   고르지 않는다. 알림 contract library(`packages/notifications/contract`)는 아직 의존하는 app이 없어 그 변경은 app 행을 고르지 않는다.
 - Docs-only 변경은 product 행을 돌리지 않고 governance profile의 저장소 정책·저장소 도구·agent workflow 행을 돌린다. API test가 읽는
   문서(`apiTestReads`)를 바꾸면 API test target도, infra 계약·infra script가 읽는 문서(`infraContractReads`·`infraScriptReads`, 예:

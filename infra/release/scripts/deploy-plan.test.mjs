@@ -311,8 +311,8 @@ test('the service lists are git pathspecs for the newer-change check and the upp
     );
 });
 
-// 보존 data-access library는 지금 API image에만 들어간다. 백오피스 image는 백오피스 API가 처음 import할 때 이 경로를 받는다.
-test('the retention data-access library is a deploy input of the API only', () => {
+// 보존 data-access library는 두 API image에 들어간다(사용자 API가 봉인하고 백오피스 API가 연다). 사용자 Web image에는 들지 않는다.
+test('the retention data-access library is a deploy input of the two APIs', () => {
   const upper = pushPaths(readFileSync(resolve(repoRoot, DEPLOY_WORKFLOW), 'utf8'));
   for (const path of [
     'packages/retention/data-access/package.json',
@@ -320,7 +320,7 @@ test('the retention data-access library is a deploy input of the API only', () =
   ]) {
     assert.deepEqual(
       ORDER.filter((name) => triggers(path, SERVICES[name].paths)),
-      ['api'],
+      ['api', 'backoffice'],
       path,
     );
     assert.ok(triggers(path, upper), path);

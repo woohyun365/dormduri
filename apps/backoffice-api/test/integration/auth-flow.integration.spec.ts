@@ -84,6 +84,7 @@ describe('backoffice login, sessions and recovery (OA-R2~OA-R5)', () => {
         'admin:operations:read',
         'admin:report:decide',
         'admin:report:read',
+        'admin:retention:approve',
         'admin:support:read',
         'admin:support:reply',
       ],

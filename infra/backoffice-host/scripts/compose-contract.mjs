@@ -5,7 +5,7 @@
 // 방화벽은 같은 계정 사설 IP traffic을 막지 않는다). read-only root·tmpfs·capability 모두 제거·no-new-privileges, root는 Docker
 // socket을 읽는 Alloy만, memory는 infrastructure-target readiness의 백오피스 시작값, json-file 10MB × 3(one-off 둘은 log 없음),
 // network는 고정 subnet 넷(publish·egress bridge, front·app internal)이고 direct routing 보호를 끄는 driver option이 없다.
-// secret은 contract의 파일만 읽기 전용 파일 mount로 받는다(API 넷, Alloy 셋).
+// secret은 contract의 파일만 읽기 전용 파일 mount로 받는다(API 여덟, Alloy 셋).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 

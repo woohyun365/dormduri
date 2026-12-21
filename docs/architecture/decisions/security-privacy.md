@@ -19,8 +19,8 @@ DB 계정·grant는 [Database operator scripts](../../../infra/database/README.m
 - 고른 선택지: DB 권한은 grant 표 하나(`packages/database/prisma/role-grants/role-grant-matrix.csv`)가 table마다 허용·거부의
   원본이고, apply와 smoke가 같은 표를 읽는다. 관리자 행위·RRPD 열람 감사는 앱의 append-only table에 남긴다(앱에서 기록하는 role은
   INSERT·SELECT만. 기한 폐기는 RRPD 열람 기록이 worker, 관리자 감사가 백오피스 host에만 credential이 있는 `backoffice_retention`이고,
-  사용자 API credential은 관리자 감사에 닿지 않는다). RRPD 열람 기록은 봉투를 여는 백오피스 열람 경로만 쓰고 사용자 API에는 RRPD 열람
-  credential(`retention_disclosure`의 LOGIN user)이 없다. DB 쪽은 pgAudit가 DDL·role class를 기본으로 남기고, 사람 LOGIN user와 master user는 모든 문장을 남긴다
+  사용자 API credential은 관리자 감사에 닿지 않는다). RRPD 열람 기록은 봉투를 여는 백오피스 disclosure 연결(`dormduri_backoffice_disclosure`)만 쓰고, 운영자·근거 대신 승인 요청·관리자
+  감사 행의 id를 담는다. 사용자 API에는 RRPD 열람 credential(`retention_disclosure`의 LOGIN user)이 없다. DB 쪽은 pgAudit가 DDL·role class를 기본으로 남기고, 사람 LOGIN user와 master user는 모든 문장을 남긴다
   (`pgaudit.log = 'all'`). bind 값은 pgAudit와 statement log 모두 남기지 않는다. 관리자 감사 시각은 DB 시계만 쓴다(`backoffice_runtime`은 `occurredAt`을 뺀 열에만 INSERT 권한이 있다). PostgreSQL log는 CloudWatch에 731일(2년)
   둔다. 사람 DB 계정의 권한 부여·변경·말소 내역(3년)과 break-glass 사용은 pgAudit log와 따로 전용 운영 이슈의 댓글로 남긴다
   ([권한 내역과 break-glass](../../../infra/database/README.md#권한-내역과-break-glass)). RRPD SELECT 객체 감사는 하지 않는다
@@ -50,8 +50,8 @@ DB 계정·grant는 [Database operator scripts](../../../infra/database/README.m
 - 상태: validated
 - 고른 선택지: 선택지 밖: 역할 묶음 + 세부 권한. 세부 권한(`admin:<자원>:<행동>`)은 `@repo/shared/backoffice`에, 역할 묶음은 백오피스 API
   code에 고정하고 DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. 세션의 권한은 활성 역할에서 계산하고 전역 guard가 route마다
-  선언한 권한과 대조한다(규칙이 없는 route는 거부). 제한 권한(`admin:restricted:*`)은 어느 역할에도 없다(`OA-R11`). 역할 부여·회수는
-  승인 요청을 거친다(`OA-R9`). 역할은 owner·감사 열람·법적 문서 편집·법적 문서 승인·콘텐츠 운영·사건 처리 여섯이고 콘텐츠 운영에는 회원
+  선언한 권한과 대조한다(규칙이 없는 route는 거부). 제한 권한(`admin:restricted:*`)은 보존 정보 담당 역할 하나만 갖고 그 요청은 owner가 승인한다(`OA-R11`). 역할 부여·회수는
+  승인 요청을 거친다(`OA-R9`). 역할은 owner·감사 열람·법적 문서 편집·법적 문서 승인·콘텐츠 운영·사건 처리·보존 정보 담당 일곱이고 콘텐츠 운영에는 회원
   개인정보를 여는 권한이 없다. 회원 개인정보가 든 대상(문의·신고)은 세부 권한에 더해 열람마다 같은 transaction의 감사 행을 남기고, 한
   운영자가 1시간에 30건을 넘게 열면 경보를 낸다(`OA-R12`)
 - 근거: 운영자가 몇 명이고 관리자 기능이 다루는 대상은 운영자 계정·승인 요청·감사라 사용자별 data 소유 관계가 없다. 대상 확인은
@@ -64,10 +64,12 @@ DB 계정·grant는 [Database operator scripts](../../../infra/database/README.m
   운영자에 배정 작업만 늘어난다), 열람마다 사유 입력(매번 입력하고 사유에 개인정보가 섞인다)
 - 이전 선택: 2026-11-12 역할 넷(owner·감사 열람·법적 문서 편집·법적 문서 승인)과 대상 단위 확인 없음, 재검토 조건에 "사용자 개인정보를
   다루는 백오피스 화면이 생길 때(대상 단위 확인)". 바꾼 이유: 문의·신고 운영 화면이 생기는 그 재검토 조건에서 역할 묶음 + 세부 권한을
-  유지하고 운영 역할 둘과 열람 감사·대량 열람 경보를 더함. 출처 #1258, Owner 확인 2026-12-14
-- 재검토 조건: 역할 밖 권한 조합이 세 번 넘게 필요할 때, RRPD 열람 기능이 제한 권한 역할을 만들 때, 운영자가 넷 이상이 될 때, 대량
+  유지하고 운영 역할 둘과 열람 감사·대량 열람 경보를 더함. 출처 #1258, Owner 확인 2026-12-14. 2026-12-14 역할 여섯, 제한 권한은 어느
+  역할에도 없음. 바꾼 이유: RRPD 열람을 백오피스로 옮기며 제한 권한 역할을 만듦(재검토 조건). owner가 제한 권한을 함께 갖지 않게 해
+  요청과 승인을 나눔. 출처 #950·#1357, Owner 확인 2026-12-14
+- 재검토 조건: 역할 밖 권한 조합이 세 번 넘게 필요할 때, 운영자가 넷 이상이 될 때, 대량
   열람 경보가 한 달에 둘 넘게 울릴 때
-- 출처: #958, Owner 확인 2026-11-12. 운영 역할·열람 감사 재검토 #1258, Owner 확인 2026-12-14
+- 출처: #958, Owner 확인 2026-11-12. 운영 역할·열람 감사 재검토 #1258, 보존 정보 담당 역할 #950·#1357, Owner 확인 2026-12-14
 - pack 결정: [sec.trust.authz-model](../../development/agent-workflows/domain/swe-web/security-privacy.md#sectrustauthz-model)
 
 #### sec.trust.admin-authentication

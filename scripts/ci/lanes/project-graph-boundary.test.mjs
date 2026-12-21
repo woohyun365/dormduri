@@ -78,6 +78,7 @@ const WORKSPACE_EDGES = [
   ['@repo/retention-data-access', '@repo/database'],
   ['@repo/retention-data-access', '@repo/tsconfig', 'implicit'],
   ['api', '@repo/retention-data-access'],
+  ['backoffice-api', '@repo/retention-data-access'],
   ['@repo/safety-contract', '@repo/eslint-config'],
   ['@repo/safety-contract', '@repo/tsconfig', 'implicit'],
   ['api', '@repo/safety-contract'],
