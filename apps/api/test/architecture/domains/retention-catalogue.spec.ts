@@ -393,6 +393,7 @@ describe('retention catalogue', () => {
     expect(added(before, findPrivacyRowViolations(rows, CATALOGUE, OUTSIDE))).toEqual([
       'UserNotification: privacy policy row "알림함" not in the draft',
       'NotificationOutboxEvent: privacy policy row "알림함" not in the draft',
+      'SocketIoAttachment: privacy policy row "알림함" not in the draft',
       'NotificationCampaign: privacy policy row "알림함" not in the draft',
       'OperatorAlert: privacy policy row "알림함" not in the draft',
     ]);

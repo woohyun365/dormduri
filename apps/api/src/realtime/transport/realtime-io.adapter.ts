@@ -5,13 +5,18 @@ import type { RealtimeMetricsService } from '../observability/realtime.metrics.j
 import type { RealtimePlatformSettings } from '../realtime-platform.config.js';
 import { createRealtimeAllowRequestIpRateLimiter } from './realtime-allow-request-limiter.js';
 import { createRealtimeAllowRequest } from './realtime-origin-policy.js';
+import type { RealtimeAdapterConstructor } from './realtime-cluster-adapter.service.js';
 
 export type RealtimeHandshakeMetrics = Pick<RealtimeMetricsService, 'recordHandshakeRejection'>;
+export interface RealtimeClusterAdapterSource {
+  adapterConstructor(): RealtimeAdapterConstructor;
+}
 
 /**
  * The one realtime root server shares the DI snapshot, not gateway import-time env. It serves
  * websocket only: a polling request gets Engine.IO's 400 `Transport unknown`, and a refused Origin
- * or pre-auth IP budget gets the 400 of a refused upgrade with no CORS headers to read.
+ * or pre-auth IP budget gets the 400 of a refused upgrade with no CORS headers to read. With a cluster adapter
+ * source, a room broadcast reaches that room's sockets on every API instance.
  */
 export class RealtimeIoAdapter extends IoAdapter {
   private readonly boundaryOptions: Partial<ServerOptions>;
@@ -20,6 +25,7 @@ export class RealtimeIoAdapter extends IoAdapter {
     app: INestApplicationContext,
     settings: RealtimePlatformSettings,
     metrics?: RealtimeHandshakeMetrics,
+    private readonly clusterAdapter?: RealtimeClusterAdapterSource,
   ) {
     super(app);
     const preAuthIpLimit = createRealtimeAllowRequestIpRateLimiter(settings);
@@ -40,6 +46,11 @@ export class RealtimeIoAdapter extends IoAdapter {
   override createIOServer(port: number, options?: Partial<ServerOptions>): Server {
     // Nest creates the root before its namespace; do not predicate this on namespace.
     // Nest may pass no options; Socket.IO's Server takes partial options although IoAdapter types them in full.
-    return super.createIOServer(port, { ...options, ...this.boundaryOptions } as ServerOptions);
+    const server = super.createIOServer(port, {
+      ...options,
+      ...this.boundaryOptions,
+    } as ServerOptions);
+    if (this.clusterAdapter) server.adapter(this.clusterAdapter.adapterConstructor());
+    return server;
   }
 }

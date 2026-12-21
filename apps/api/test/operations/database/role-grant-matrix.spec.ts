@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_DATABASE_POOL_MAX,
   DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
+  RUNTIME_LISTEN_CONNECTIONS,
 } from '../../../src/platform/database/database.config.js';
 import {
   COLUMN_CLASSES,
@@ -713,19 +714,23 @@ describe('DB connection budget', () => {
     return Number(line.slice(key.length + 1));
   };
 
-  it('service user CONNECTION LIMIT은 code 기본 pool × 2 + 2이고 env 예시 둘이 같은 pool을 쓴다', () => {
+  it('service user CONNECTION LIMIT은 (code 기본 pool + pool 밖 연결) × 2 + 2이고 env 예시 둘이 같은 pool을 쓴다', () => {
+    // The runtime user also holds the realtime platform LISTEN connection, outside its pool (#1180).
     const pools = [
-      ['dormduri_api', 'DATABASE_POOL_MAX', DEFAULT_DATABASE_POOL_MAX],
+      ['dormduri_api', 'DATABASE_POOL_MAX', DEFAULT_DATABASE_POOL_MAX, RUNTIME_LISTEN_CONNECTIONS],
       [
         'dormduri_retention_worker',
         'RETENTION_WORKER_DATABASE_POOL_MAX',
         DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
+        0,
       ],
     ] as const;
-    // Owner 2026-11-09(#238): db.t4g.micro max_connections 78이라 사용자 API runtime pool은 7이다.
-    expect(DEFAULT_DATABASE_POOL_MAX).toBe(7);
-    for (const [user, key, pool] of pools) {
-      expect(bootstrapLimit(user), user).toBe(pool * 2 + 2);
+    // Owner 2026-11-09(#238): db.t4g.micro max_connections 78이라 사용자 API runtime pool은 7이었고,
+    // 실시간 LISTEN 연결 1을 더하면서 6으로 줄여 합을 그대로 두었다(Owner 2026-12-14, #1180).
+    expect(DEFAULT_DATABASE_POOL_MAX).toBe(6);
+    expect(RUNTIME_LISTEN_CONNECTIONS).toBe(1);
+    for (const [user, key, pool, outsidePool] of pools) {
+      expect(bootstrapLimit(user), user).toBe((pool + outsidePool) * 2 + 2);
       for (const file of ['.env.api.example', '.env.api.lightsail.example']) {
         expect(envPool(file, key), `${file} ${key}`).toBe(pool);
       }
@@ -755,12 +760,13 @@ describe('DB connection budget', () => {
       if (!cell || !/^\d+( \/ \d+)*$/u.test(cell)) throw new Error(`no budget row for ${label}`);
       return cell.split(' / ').map(Number);
     };
-    const userApi = budgetPools('사용자 API runtime / worker');
+    const userApi = budgetPools('사용자 API runtime / LISTEN / worker');
     const backoffice = budgetPools('백오피스 API runtime / 정리 / disclosure');
     const [migration] = budgetPools('migration(one-off)');
     const [human] = budgetPools('사람 조회');
     expect(userApi).toEqual([
       DEFAULT_DATABASE_POOL_MAX,
+      RUNTIME_LISTEN_CONNECTIONS,
       DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
     ]);
     const [backofficeRuntime, backofficeRetention] = backoffice as [number, number, number];

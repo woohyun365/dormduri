@@ -33,6 +33,7 @@ DECLARE
   ];
   -- LOGIN user, group role, CONNECTION LIMIT, SET option(migrator only).
   -- CONNECTION LIMIT: service user = pool x 2 + 2 (old and new container overlap),
+  -- dormduri_api = (pool + LISTEN 1) x 2 + 2 (its realtime LISTEN connection is outside the pool),
   -- one-off and human user = pool + 1 (infra/database/README.md, Connection budget).
   service_users text[][] := ARRAY[
     ARRAY['dormduri_migrator', 'migration_owner', '3', 'set'],

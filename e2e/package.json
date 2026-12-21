@@ -24,6 +24,7 @@
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
+    "socket.io-client": "^4.8.4",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:"
   },

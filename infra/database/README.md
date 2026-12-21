@@ -38,6 +38,7 @@ LOGIN user는 group 권한을 상속하고(INHERIT) 다른 app group의 member�
 - 사람 LOGIN user와 master는 `pgaudit.log = 'all'`이다. master session은 그 설정을 끌 수 있어 접속·종료 log와
   break-glass 기록(아래)으로 보완한다.
 - CONNECTION LIMIT는 서비스 user가 pool × 2 + 2(rollout 때 옛·새 container 겹침), one-off·사람 user가 pool + 1이다.
+  `dormduri_api`는 pool 밖에 instance마다 실시간 LISTEN 연결 하나를 더 잡으므로 (runtime pool + LISTEN 1) × 2 + 2다.
 - `DIRECT_URL`은 Prisma CLI direct connection 후보다. Local/dev에서는 `DATABASE_URL` fallback이 가능하지만 production
   deploy에서는 migration credential과 같은 값이다.
 
@@ -109,6 +110,9 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   append-only 기록 table의 UPDATE·DELETE는 주지 않는다. 행은 `role-grant-matrix.csv`에 더하고 백오피스 정확 목록 test로 고정한다.
   RRPD table과 secret class 열에는 두 role 모두 권한이 없고(백오피스의 RRPD 열람은 #950), `backoffice_retention`은 관리자 table 밖
   권한이 없다.
+- Grant 표는 LISTEN·NOTIFY를 막지 못한다. PostgreSQL에는 channel 권한이 없어 database에 login하는 모든 role이 어느 channel이든
+  듣고 보낼 수 있다. 그래서 channel payload에는 다른 role이 읽어도 되는 값(id·신호)만 싣거나, 실시간 platform의 Socket.IO adapter처럼
+  전용 key로 봉인해 받는 쪽이 인증한다([apps/api/src/realtime/README.md](../../apps/api/src/realtime/README.md)).
 
 ## Release order
 
@@ -373,12 +377,12 @@ RDS parameter group의 `rds.force_ssl = 1`이 평문 연결을 거부하고, 모
 
 Pool은 Prisma role마다 따로다(#238).
 
-| 접속                                     | pool max  | Env key                                                             |
-| ---------------------------------------- | --------- | ------------------------------------------------------------------- |
-| 사용자 API runtime / worker              | 7 / 3     | `DATABASE_POOL_MAX` / `RETENTION_WORKER_DATABASE_POOL_MAX`          |
-| 백오피스 API runtime / 정리 / disclosure | 5 / 1 / 1 | 백오피스 API env(disclosure는 쓰는 기능이 생길 때까지 비워 둔 예약) |
-| migration(one-off)                       | 2         | —                                                                   |
-| 사람 조회                                | 3         | —                                                                   |
+| 접속                                     | pool max  | Env key                                                                                 |
+| ---------------------------------------- | --------- | --------------------------------------------------------------------------------------- |
+| 사용자 API runtime / LISTEN / worker     | 6 / 1 / 3 | `DATABASE_POOL_MAX` / 고정 1(실시간 LISTEN 연결) / `RETENTION_WORKER_DATABASE_POOL_MAX` |
+| 백오피스 API runtime / 정리 / disclosure | 5 / 1 / 1 | 백오피스 API env(disclosure는 쓰는 기능이 생길 때까지 비워 둔 예약)                     |
+| migration(one-off)                       | 2         | —                                                                                       |
+| 사람 조회                                | 3         | —                                                                                       |
 
 규칙: 옛·새 container가 겹칠 수 있으므로 서비스 pool 합을 2배로 센다(사용자 API rollout은 옛 container를 멈춘 뒤 새
 container를 시작하지만 계획은 겹침을 가정한다).
@@ -389,7 +393,9 @@ container를 시작하지만 계획은 겹침을 가정한다).
 
 Target(RDS PostgreSQL 18, `db.t4g.micro`)은 `max_connections` 78, 예약 연결 5(`superuser_reserved_connections` 3 +
 `reserved_connections` 2)다(2026-11-09 실측, #238). 합은 44이고 상한은 46.8이다(사용자 API는 봉투를 열지 않아 disclosure pool 1을 뺐다). 사용자 API runtime pool이 10이면 합이
-52라 넘치므로 instance class는 그대로 두고 runtime pool을 7로 줄였다(Owner 결정, 2026-11-09).
+52라 넘치므로 instance class는 그대로 두고 runtime pool을 7로 줄였다(Owner 결정, 2026-11-09). 실시간 LISTEN
+연결 하나가 runtime user에 더해질 때 runtime pool을 6으로 줄여 사용자 API 합 10과 이 식을 그대로 두었다(Owner 결정,
+2026-12-14, #1180).
 
 `× 0.6`은 계획 상한이고 경보 기준이 아니다. CloudWatch `DatabaseConnections` 경보는 `max_connections × 0.8`(78이면
 62)이다(`infra/aws/rds-setup-checklist.md` Alarms 절). 계획 합과 경보 사이가 순간 증가·사람 break-glass·RDS 관리
