@@ -667,8 +667,8 @@ test('the owner reissues TOTP and recovery codes and adds a passkey on another d
   await expect(codes).toHaveCount(10);
   ownerRecoveryCode = (await codes.first().textContent())!.trim();
 
-  // Adding a passkey needs no re-authentication (the API asks it for approvals, role requests,
-  // deactivation and the two reissues), so the new, empty device answers only the registration.
+  // Adding a passkey also needs a re-authentication in the last five minutes. The reissues above
+  // already did one, so the new, empty device answers only the registration.
   owner.authenticator = await replaceVirtualAuthenticator(owner.authenticator, 'usb');
   await page
     .getByRole('form', { name: 'passkey 추가' })
