@@ -76,11 +76,11 @@
 
 ## 7. Artillery safe parser summary
 
-| Scenario     | Status            | VUsers created | VUsers failed | Connections held | Hold time median | VU time median | Failed reasons                                                          |
-| ------------ | ----------------- | -------------- | ------------- | ---------------- | ---------------- | -------------- | ----------------------------------------------------------------------- |
-| smoke        |                   |                |               |                  |                  |                |                                                                         |
-| baseline-250 | blocked / skipped |                |               |                  |                  |                | chat namespace not registered; one-time ticket per VU strategy required |
-| peak-500     | blocked / skipped |                |               |                  |                  |                | chat namespace not registered; one-time ticket per VU strategy required |
+| Scenario     | Status            | VUsers created | VUsers failed | Connections held | Hold time max | VU time max | Failed reasons                                                          |
+| ------------ | ----------------- | -------------- | ------------- | ---------------- | ------------- | ----------- | ----------------------------------------------------------------------- |
+| smoke        |                   |                |               |                  |               |             |                                                                         |
+| baseline-250 | blocked / skipped |                |               |                  |               |             | chat namespace not registered; one-time ticket per VU strategy required |
+| peak-500     | blocked / skipped |                |               |                  |               |             | chat namespace not registered; one-time ticket per VU strategy required |
 
 ## 8. Observability readout
 

@@ -17,7 +17,7 @@ one API process / AppModule
   ├── LifecycleSweepService: enabled periodic/boundary state-transition sweep
   ├── RetentionSweepScheduler: enabled 15-minute archive and disposal sweep
   ├── AuthMailDispatcherService: enabled mail outbox dispatch
-   ├── NotificationOutboxDispatcherService: enabled local fanout dispatch (database signal + 20-second safety net)
+  ├── NotificationOutboxDispatcherService: enabled local fanout dispatch (database signal + 20-second safety net)
   ├── RealtimeConnectionLifetimeService: closes open connections whose session ended (database signal, timers, 60-second recheck)
  ├── DatabaseTableStatsService: metrics-enabled table gauge read
   └── purpose-specific local admission/state
@@ -51,7 +51,7 @@ hot reload를 보장하지 않는다. 이 스위치를 끄는 것은 자동 실�
 다른 process로 작업을 이전하는 것이 아니다. HTTP/Socket.IO serving을 없애는 스위치도 아니다.
 
 [Chat provider composition](../../../apps/api/src/chat/composition/chat.providers.ts)은
-메시지 전송 빈도 제한과 그 counter만 등록한다. `REALTIME_DISPATCHER_CONFIG_PORT`를 chat settings에 연결하고 `/chat` namespace를
+실시간 provider 가운데 메시지 전송 빈도 제한과 그 counter만 등록한다. `REALTIME_DISPATCHER_CONFIG_PORT`를 chat settings에 연결하고 `/chat` namespace를
 platform 등록 API로 올리는 provider는 등록하지 않는 목록(`CHAT_REALTIME_PROVIDERS`)에 따로 있어 `/chat` 연결은 거부된다.
 [Notification provider composition](../../../apps/api/src/notifications/composition/notifications.providers.ts)은 자기 dispatcher
 settings와 publisher를 갖고 `/notifications` namespace를 같은 API로 올리며 chat을 import하지 않는다. 알림 dispatcher가

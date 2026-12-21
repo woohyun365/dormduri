@@ -204,8 +204,8 @@ function renderArtillerySummary(summary) {
     `- vusers.failed: ${counters['vusers.failed'] ?? ''}`,
     `- socketio.response_time.p95: ${summaries['socketio.response_time']?.p95 ?? ''}`,
     `- connectionHeld: ${counters['stress.realtime.connection_held'] ?? ''}`,
-    `- hold.median: ${summaries['stress.realtime.hold_ms']?.median ?? ''}`,
-    `- vuserTime.median: ${summaries['vusers.session_length']?.median ?? ''}`,
+    `- hold.max: ${summaries['stress.realtime.hold_ms']?.max ?? ''}`,
+    `- vuserTime.max: ${summaries['vusers.session_length']?.max ?? ''}`,
   ].join('\n');
 }
 

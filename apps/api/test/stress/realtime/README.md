@@ -12,12 +12,12 @@
 
 ## 측정값 읽기
 
-| 값                                                          | 뜻                                                                            |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `vusers.failed`, `errors.*`                                 | 연결 거부, 유지 중 끊김, `realtime.error` 수신                                |
-| `stress.realtime.connection_held`                           | 정한 시간을 끊기지 않고 유지한 연결 수                                        |
-| `stress.realtime.hold_ms`                                   | 유지한 시간                                                                   |
-| `vusers.session_length`(report는 `vuserTimeMs`) - `hold_ms` | 연결과 인증, 끊기에 든 시간. 연결 시간만 따로 재는 값은 Artillery가 내지 않음 |
+| 값                                                          | 뜻                                                                                                               |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `vusers.failed`, `errors.*`                                 | 연결 거부, 유지 중 끊김, `realtime.error` 수신                                                                   |
+| `stress.realtime.connection_held`                           | 정한 시간을 끊기지 않고 유지한 연결 수                                                                           |
+| `stress.realtime.hold_ms`                                   | 유지한 시간                                                                                                      |
+| `vusers.session_length`(report는 `vuserTimeMs`) - `hold_ms` | 연결과 인증, 끊기에 든 시간. `max`끼리 뺀다(`median`은 근사값). 연결 시간만 따로 재는 값은 Artillery가 내지 않음 |
 
 ## 실행 전 조건
 
