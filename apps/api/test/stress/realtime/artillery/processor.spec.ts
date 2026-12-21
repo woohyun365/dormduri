@@ -1,6 +1,8 @@
+import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 
-import { describe, expect, it, vi } from 'vitest';
+import { REALTIME_ERROR_EVENT } from '@repo/shared/realtime';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const processor = require('./processor.cjs') as {
@@ -22,6 +24,7 @@ const processor = require('./processor.cjs') as {
   recordRealtimeSubscribeAttempt: (context: TestContext, events: TestEvents, done?: Done) => void;
   recordRealtimeSubscribeAck: (context: TestContext, events: TestEvents, done?: Done) => void;
   emitRealtimeUnsubscribe: (context: TestContext, events: TestEvents, done?: Done) => void;
+  holdRealtimeConnection: (context: HoldContext, events: TestEvents, done?: Done) => void;
   buildSafeRealtimeLog: (value: unknown) => unknown;
 };
 
@@ -30,6 +33,15 @@ type Done = (error?: Error | null) => void;
 interface TestContext {
   vars: Record<string, unknown>;
   sockets?: Record<string, TestSocket>;
+}
+
+interface HoldContext {
+  vars: Record<string, unknown>;
+  sockets: Record<string, HeldSocket | undefined>;
+}
+
+class HeldSocket extends EventEmitter {
+  connected = true;
 }
 
 interface TestRequestParams {
@@ -176,5 +188,72 @@ describe('Artillery realtime processor', () => {
     const error: unknown = done.mock.calls[0]?.[0];
     expect(error).toBeInstanceOf(Error);
     expect(error instanceof Error ? error.message : '').toContain('UNAUTHORIZED_THREAD');
+  });
+});
+
+describe('Artillery realtime connection hold', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function hold(socket?: HeldSocket) {
+    const done = vi.fn<Done>();
+    const events = createEvents();
+    processor.holdRealtimeConnection({ vars: {}, sockets: { '': socket } }, events, done);
+    return { done, events, error: () => done.mock.calls[0]?.[0]?.message };
+  }
+
+  it('1초 동안 열려 있으면 유지 시간을 남기고 한 번만 끝낸다', () => {
+    const socket = new HeldSocket();
+    const { done, events } = hold(socket);
+
+    vi.advanceTimersByTime(999);
+    expect(done).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    // The engine closes the socket after the flow. That close is not a failure.
+    socket.emit('disconnect', 'io client disconnect');
+
+    expect(done.mock.calls).toEqual([[null]]);
+    expect(events.emit).toHaveBeenCalledWith('counter', 'stress.realtime.connection_held', 1);
+    expect(events.emit).toHaveBeenCalledWith('histogram', 'stress.realtime.hold_ms', 1_000);
+  });
+
+  it('유지하는 동안 끊기면 실패한다', () => {
+    const socket = new HeldSocket();
+    const { done, events, error } = hold(socket);
+
+    vi.advanceTimersByTime(500);
+    socket.emit('disconnect', 'io server disconnect');
+    vi.advanceTimersByTime(1_000);
+
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(error()).toContain('disconnected io server disconnect');
+    expect(events.emit).toHaveBeenCalledWith('counter', 'stress.realtime.hold_failure', 1);
+    expect(events.emit).not.toHaveBeenCalledWith('counter', 'stress.realtime.connection_held', 1);
+  });
+
+  it('platform이 연결을 거부하면 그 code로 실패한다', () => {
+    const socket = new HeldSocket();
+    const { done, error } = hold(socket);
+
+    socket.emit(REALTIME_ERROR_EVENT, { code: 'REALTIME_UNAUTHENTICATED' });
+    socket.emit('disconnect', 'io server disconnect');
+
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(error()).toContain('refused REALTIME_UNAUTHENTICATED');
+  });
+
+  it.each([
+    ['이미 끊긴 socket', Object.assign(new HeldSocket(), { connected: false })],
+    ['socket 없음', undefined],
+  ])('유지를 시작할 때 %s이면 기다리지 않고 실패한다', (_name, socket) => {
+    const { done, error } = hold(socket);
+
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(error()).toContain('not connected');
   });
 });

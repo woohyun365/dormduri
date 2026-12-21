@@ -1,6 +1,7 @@
 'use strict';
 
 const REDACTED_STRESS_SECRET = '[REDACTED_STRESS_SECRET]';
+const REALTIME_HOLD_MS = 1_000;
 
 function validateRealtimeScenario(context, events, done) {
   try {
@@ -127,6 +128,43 @@ function emitRealtimeUnsubscribe(context, events, done) {
     },
     done,
   );
+}
+
+/**
+ * Keeps the connection open for a moment. The engine opens the socket before the first flow step, and the API consumes
+ * the ticket after it accepted the connection, so only a connection that stays open is an admitted one.
+ */
+function holdRealtimeConnection(context, events, done) {
+  const socket = readContextSocket(context);
+  let timer = null;
+
+  const settle = (reason) => {
+    clearTimeout(timer);
+    socket?.off?.('disconnect', onDisconnect);
+    socket?.off?.('realtime.error', onRefused);
+    if (reason) {
+      emitCounter(events, 'stress.realtime.hold_failure', 1);
+      emitCounter(events, `stress.realtime.hold_failure.${sanitizeMetricSegment(reason)}`, 1);
+      finish(done, new Error(`Realtime connection was not held: ${reason}.`));
+      return;
+    }
+
+    emitCounter(events, 'stress.realtime.connection_held', 1);
+    emitHistogram(events, 'stress.realtime.hold_ms', elapsedSince(startedAt));
+    finish(done);
+  };
+  const onDisconnect = (reason) => settle(`disconnected ${reason || 'unknown'}`);
+  const onRefused = (payload) => settle(`refused ${payload?.code || 'unknown'}`);
+
+  const startedAt = Date.now();
+  if (!socket || socket.connected !== true) {
+    settle('not connected');
+    return;
+  }
+
+  socket.on('disconnect', onDisconnect);
+  socket.on('realtime.error', onRefused);
+  timer = setTimeout(settle, REALTIME_HOLD_MS, null);
 }
 
 function recordRealtimeDisconnect(context, events, done) {
@@ -331,6 +369,7 @@ module.exports = {
   recordRealtimeSubscribeAck,
   recordRealtimeUnsubscribeAttempt,
   emitRealtimeUnsubscribe,
+  holdRealtimeConnection,
   recordRealtimeDisconnect,
   buildSafeRealtimeLog,
 };

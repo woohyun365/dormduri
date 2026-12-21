@@ -841,7 +841,8 @@ export const RETENTION_MODEL_CATALOGUE = {
     ],
   },
 
-  // G18 채팅 실시간 전달 기록
+  // G18 채팅 실시간 전달 기록. 채팅과 매칭이 닫힌 동안에는 아래 dispatcher를 등록하지 않고 새 행도 생기지 않는다.
+  // 둘 가운데 하나를 여는 변경이 이 기록을 지울 작업을 함께 등록한다(DR-R22).
   ChatRealtimeOutboxEvent: {
     group: 'G18',
     personalData: true,

@@ -398,7 +398,7 @@ try {
             ...stressEnv,
             STRESS_ARTILLERY_SUMMARY_PATH: artillerySummaryPath,
             STRESS_ARTILLERY_ACTOR_CSV_PATH: artilleryActorCsvPath,
-            STRESS_REALTIME_SOCKET_URL: `${targetUrl.replace(/\/$/u, '')}/chat`,
+            STRESS_REALTIME_SOCKET_URL: `${targetUrl.replace(/\/$/u, '')}/notifications`,
             STRESS_REALTIME_ORIGIN: new URL(targetUrl).origin,
           },
         },

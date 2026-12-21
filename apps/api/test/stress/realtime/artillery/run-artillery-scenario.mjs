@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const validScenarios = new Set(['smoke', 'baseline-250', 'peak-500']);
+const validScenarios = new Set(['smoke', 'thread-subscribe', 'baseline-250', 'peak-500']);
 const productionOverrideValue = 'I_UNDERSTAND';
 const scenario = process.argv[2];
 
@@ -111,7 +111,7 @@ process.exit(1);
 async function prepareRealtimeSmokeEnvironment({ artifactPath, csvPath, targetUrl, scenarioName }) {
   if (scenarioName !== 'smoke') {
     throw new Error(
-      'Only the smoke realtime scenario is executable by this runner. baseline-250/peak-500 need a separate approved runner because chat realtime tickets are one-time handshake credentials and Artillery opens sockets before per-row payload values can be applied to auth.',
+      'Only the smoke realtime scenario is executable by this runner. thread-subscribe/baseline-250/peak-500 use the /chat namespace, which the API does not register while chat is closed. baseline-250/peak-500 also need a separate approved runner because realtime tickets are one-time handshake credentials and Artillery opens sockets before per-row payload values can be applied to auth.',
     );
   }
 
@@ -123,43 +123,33 @@ async function prepareRealtimeSmokeEnvironment({ artifactPath, csvPath, targetUr
 
   const artifact = JSON.parse(readFileSync(artifactPath, 'utf8'));
   const actors = Array.isArray(artifact.actors) ? artifact.actors : [];
-  const chatActors = actors.filter(
-    (actor) =>
-      isNonEmptyString(actor.actorId) &&
-      isNonEmptyString(actor.userId) &&
-      isNonEmptyString(actor.participantId) &&
-      isNonEmptyString(actor.targetUserId) &&
-      isNonEmptyString(actor.threadId) &&
-      isNonEmptyString(actor.accessToken),
+  const actor = actors.find(
+    (row) =>
+      isNonEmptyString(row.actorId) &&
+      isNonEmptyString(row.userId) &&
+      isNonEmptyString(row.accessToken),
   );
 
-  if (chatActors.length === 0) {
+  if (!actor) {
     throw new Error(
-      'STRESS_ACTOR_TOKENS_PATH did not contain any actor rows with threadId for realtime stress.',
+      'STRESS_ACTOR_TOKENS_PATH did not contain any actor rows with accessToken for realtime stress.',
     );
   }
 
   mkdirSync(dirname(csvPath), { recursive: true });
-  const actor = chatActors[0];
   const realtimeTicket = await issueRealtimeTicket({
     actor,
     targetUrl,
   });
   writeFileSync(
     csvPath,
-    [
-      'actorId,userId,participantId,targetUserId,threadId',
-      [actor.actorId, actor.userId, actor.participantId, actor.targetUserId, actor.threadId]
-        .map(csvEscape)
-        .join(','),
-    ].join('\n') + '\n',
+    `actorId,userId\n${[actor.actorId, actor.userId].map(csvEscape).join(',')}\n`,
     { mode: 0o600 },
   );
 
   return {
     STRESS_ARTILLERY_ACTOR_CSV_PATH: relative(dirname(scriptPath), csvPath),
     STRESS_REALTIME_TICKET: realtimeTicket,
-    STRESS_REALTIME_THREAD_ID: actor.threadId,
   };
 }
 
@@ -228,7 +218,7 @@ function assertStressTargetAllowed(env) {
 
 function resolveRealtimeSocketUrl(targetUrl) {
   const socketUrl = new URL(targetUrl.href);
-  socketUrl.pathname = `${socketUrl.pathname.replace(/\/$/u, '')}/chat`;
+  socketUrl.pathname = `${socketUrl.pathname.replace(/\/$/u, '')}/notifications`;
   socketUrl.search = '';
   socketUrl.hash = '';
   return socketUrl.href;
