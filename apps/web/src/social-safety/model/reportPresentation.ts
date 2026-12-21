@@ -1,4 +1,4 @@
-import type { ReportReason } from '@repo/shared/social-safety/report';
+import type { ReportReason } from '@repo/safety-contract';
 
 export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
   SEXUAL_HARASSMENT: '성희롱/성적 불쾌감',

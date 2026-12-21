@@ -5,6 +5,7 @@ packages:
   - packages/legal/*
   - packages/profile/*
   - packages/retention/*
+  - packages/safety/*
   - e2e
   - infra
 

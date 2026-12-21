@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ReportTargetType } from '@repo/shared/social-safety/report';
+import type { ReportTargetType } from '@repo/safety-contract';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import { CHAT_REPORT_TARGET_CONTEXT_PORT } from '../../../chat/application/ports/chat-report-target-context.port.js';
 import type {

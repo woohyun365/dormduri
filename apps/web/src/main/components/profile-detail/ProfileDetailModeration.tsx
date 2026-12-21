@@ -2,7 +2,7 @@ import { ConfirmDialog } from '@/main/components/overlays/ConfirmDialog';
 import { ProfileMoreMenu } from '../ProfileMoreMenu';
 import { ReportSheet } from '../ReportSheet';
 import type { RoommateProfile } from '@/main/model/profile';
-import type { ReportReason } from '@repo/shared/social-safety/report';
+import type { ReportReason } from '@repo/safety-contract';
 
 interface ProfileMoreMenuInlineProps {
   isOpen: boolean;

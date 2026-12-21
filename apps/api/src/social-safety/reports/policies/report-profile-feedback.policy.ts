@@ -1,4 +1,4 @@
-import type { ReportReason, ReportTargetType } from '@repo/shared/social-safety/report';
+import type { ReportReason, ReportTargetType } from '@repo/safety-contract';
 
 export function shouldRecordProfileMismatchFeedbackCandidate(input: {
   reason: ReportReason;

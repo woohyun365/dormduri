@@ -4,7 +4,7 @@ import type {
   ReportListItem,
   ReportListResponse,
   ReportOptionalActionResult,
-} from '@repo/shared/social-safety/report';
+} from '@repo/safety-contract';
 import { encodeReportListCursor } from '../queries/report-list.cursor.js';
 import type { ReportCaseRecord } from '../repositories/report.repository.js';
 

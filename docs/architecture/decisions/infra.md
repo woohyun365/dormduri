@@ -48,6 +48,7 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   | contract                           | `packages/profile/contract`      | `@repo/profile-contract`      | `scope:profile`·`type:contract`          | `zod`                                                                              | 있음                                                                                                                                                                                                   |
   | util(순수 규칙)                    | `packages/profile/util`          | `@repo/profile-util`          | `scope:profile`·`type:util`              | `@repo/profile-contract`                                                           | 있음                                                                                                                                                                                                   |
   | contract                           | `packages/account/contract`      | `@repo/account-contract`      | `scope:account`·`type:contract`          | `zod`·`@repo/profile-contract`·`@repo/legal-contract`                              | 있음                                                                                                                                                                                                   |
+  | contract                           | `packages/safety/contract`       | `@repo/safety-contract`       | `scope:safety`·`type:contract`           | `zod`                                                                              | 있음(회원 신고·조치 고지 contract. safety util·data-access는 그것을 쓰는 기능 변경이 만듦)                                                                                                             |
   | feature-web·ui-web·data-access-web | `packages/legal/<type>`          | `@repo/legal-<type>`          | —                                        | —                                                                                  | 만들지 않음(만들 조건: Web Legal code가 import하는 app 내부 module(사용자 Web `screens/ui`·`config/env`·관측, 백오피스 Web `ui/*`·`client/*`)이 library가 될 때)                                       |
   | data-access-api                    | `packages/retention/data-access` | `@repo/retention-data-access` | `scope:retention`·`type:data-access-api` | `zod`·`@repo/account-contract`·`@repo/database`                                    | 있음(RRPD 봉투·key 형식·식별 HMAC·hold·대상별 payload parser, 사용자 API가 봉인하고 백오피스 API가 엶)                                                                                                 |
   | data-access-api                    | `packages/<domain>/data-access`  | `@repo/<domain>-data-access`  | `scope:<domain>`·`type:data-access-api`  | 자기 contract·util, `@repo/database`, 그 scope 행이 연 다른 domain contract, `zod` | 첫 library는 그것을 쓰는 기능 변경이 만듦(두 API가 함께 쓰는 server code, BE 결정 `be.domain.owner-unit/backoffice`)                                                                                   |
@@ -57,9 +58,9 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   util → util·contract·config, data-access-api → contract·util·config와 `scope:shared`+`type:data-access-api` 묶음, app-web → contract·util·config, app-api →
   contract·util·data-access-api·config, e2e → app·contract·util·config, test·config → config, tooling(`scripts/*` 도구
   project) → tooling·config를 의존할 수 있다. scope는 legal → legal·tooling, profile → profile·tooling, account → account·tooling과
-  profile·Legal contract, retention → retention·tooling과 account contract(이 domain scope 넷은 `scope:shared`+`type:data-access-api` 묶음도 연다), shared → shared·tooling과 Legal·account·profile contract(전환 예외: 공유 package의 백오피스 Legal API
+  profile·Legal contract, retention → retention·tooling과 account contract, safety → safety·tooling과 account contract(이 domain scope 다섯은 `scope:shared`+`type:data-access-api` 묶음도 연다), shared → shared·tooling과 Legal·account·profile contract(전환 예외: 공유 package의 백오피스 Legal API
   contract가 Legal contract를, 현재 사용자·home·season·roommate search·campus·dormitory contract가 account·profile contract를 쓴다. 그 갈래가 자기 domain
-  library로 옮겨지면 지운다), user·backoffice → 자기 scope·legal·account·profile·retention·shared·tooling이다. tooling·e2e·infra scope는 scope 제약
+  library로 옮겨지면 지운다), user·backoffice → 자기 scope·legal·account·profile·retention·safety·shared·tooling이다. tooling·e2e·infra scope는 scope 제약
   없이 type 제약만 받는다. project마다 scope·type tag가 하나씩이고 이 표가 이름 붙인 값이어야 해서, 표에 없는 tag나 오타는 실패한다.
   같은 검사가 `@repo/<domain>-contract`·`@repo/<domain>-util` 이름에 그 type tag를 요구하고, contract·util type의 외부 runtime 의존
   (`dependencies`·`peerDependencies`·`optionalDependencies`)을 `zod`로 제한한다(나머지는 workspace project). 사용자 Web 화면
@@ -100,7 +101,8 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   #1161, Owner 확인 2026-12-06(library 셋, 성별·캠퍼스·단과대·생활 습관은 profile contract로 옮기고 현재 사용자 응답은 공유 package에
   남김). 그 재검토 판정과 근거 고침은 #1161, Owner 확인 2026-12-06. domain data-access library 행, `scope:shared`+`type:data-access-api`
   묶음 허용과 그 고정(`@repo/database` 하나), data-access 이름·외부 의존 검사는 #1243, Owner 확인 2026-12-14. 보존 data-access
-  library 행과 retention scope 행(account contract를 엶)은 #950·#1312, Owner 확인 2026-12-16
+  library 행과 retention scope 행(account contract를 엶)은 #950·#1312, Owner 확인 2026-12-16. safety contract library 행과 safety
+  scope 행(account contract를 엶)은 #1322
 - pack 결정: [infra.arch.code-unit](../../development/agent-workflows/domain/swe-web/infra.md#infraarchcode-unit)
 
 #### infra.arch.test-placement

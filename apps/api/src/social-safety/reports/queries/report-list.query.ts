@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ListReportsQuery, ReportListResponse } from '@repo/shared/social-safety/report';
+import type { ListReportsQuery, ReportListResponse } from '@repo/safety-contract';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import { ReportPresenter } from '../presenters/report.presenter.js';
 import { ReportRepository } from '../repositories/report.repository.js';

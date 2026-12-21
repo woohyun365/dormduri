@@ -3,7 +3,7 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2026-12-20",
-    "basis": "#1312"
+    "basis": "#1322"
   },
   "productRoots": [
     "apps/**",
@@ -12,6 +12,7 @@
     "packages/legal/**",
     "packages/profile/**",
     "packages/retention/**",
+    "packages/safety/**",
     "packages/shared/**",
     "infra/**",
     "package.json",
@@ -441,7 +442,7 @@
       "domains": ["roommate-searching"]
     },
     {
-      "globs": ["packages/shared/src/social-safety/**"],
+      "globs": ["packages/shared/src/social-safety/**", "packages/safety/**"],
       "domains": ["community-safety", "incident-enforcement"]
     },
     {

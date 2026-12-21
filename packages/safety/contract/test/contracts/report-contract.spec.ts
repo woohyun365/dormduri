@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { notificationPayloadSchema } from '@repo/shared/notifications';
 import {
   createReportRequestSchema,
   createReportResponseSchema,
   listReportsQuerySchema,
   reportListResponseSchema,
   reportReceiptSchema,
-} from '@repo/shared/social-safety/report';
+} from '@repo/safety-contract';
 
 const serverTime = '2026-06-08T00:00:00.000Z';
 
@@ -130,27 +129,6 @@ describe('report shared contract', () => {
           },
         ],
         pageInfo: { hasNextPage: false, nextCursor: null },
-      }),
-    ).toThrow();
-  });
-
-  it('report notification payload는 pointer만 허용한다', () => {
-    expect(
-      notificationPayloadSchema.parse({
-        kind: 'REPORT_RECEIVED',
-        reportId: 'report-1',
-        status: 'RECEIVED',
-        occurredAt: serverTime,
-      }),
-    ).toMatchObject({ kind: 'REPORT_RECEIVED', reportId: 'report-1' });
-
-    expect(() =>
-      notificationPayloadSchema.parse({
-        kind: 'REPORT_RECEIVED',
-        reportId: 'report-1',
-        status: 'RECEIVED',
-        occurredAt: serverTime,
-        reportDetail: 'raw report detail',
       }),
     ).toThrow();
   });

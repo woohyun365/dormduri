@@ -93,6 +93,7 @@
       "@repo/profile-contract",
       "@repo/profile-util",
       "@repo/retention-data-access",
+      "@repo/safety-contract",
       "@repo/shared",
       "@repo/tsconfig"
     ],
@@ -202,6 +203,7 @@
     "@repo/profile-contract",
     "@repo/profile-util",
     "@repo/retention-data-access",
+    "@repo/safety-contract",
     "@repo/shared",
     "@repo/tsconfig"
   ]
