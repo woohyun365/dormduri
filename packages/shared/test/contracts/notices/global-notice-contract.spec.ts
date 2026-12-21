@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createGlobalNoticeDismissalRequestSchema,
+  GLOBAL_NOTICE_BANNER_LIMIT,
+  globalNoticeBannerResponseSchema,
   globalNoticeDetailResponseSchema,
+  globalNoticeDismissalListResponseSchema,
   globalNoticeListResponseSchema,
   globalNoticeSchema,
   listGlobalNoticesQuerySchema,
@@ -58,5 +62,74 @@ describe('global notice shared/API contract', () => {
     ).toEqual({
       notice: { ...preview, body: '상세 본문' },
     });
+  });
+
+  it('시즌 칸이 있는 지금 응답과 시즌 칸 없이 점검 시각이 있는 응답을 함께 받는다', () => {
+    const { relatedSeasonId, ...withoutSeason } = preview;
+    const maintenance = {
+      ...withoutSeason,
+      severity: 'MAINTENANCE',
+      maintenanceStartsAt: '2026-07-04T02:00:00.000Z',
+      maintenanceEndsAt: '2026-07-04T04:00:00.000Z',
+    };
+
+    expect(relatedSeasonId).toBeNull();
+    for (const item of [
+      preview,
+      { ...withoutSeason, maintenanceStartsAt: null, maintenanceEndsAt: null },
+      maintenance,
+    ]) {
+      expect(
+        globalNoticeListResponseSchema.parse({
+          items: [item],
+          pageInfo: { hasNextPage: false, nextCursor: null },
+        }).items,
+      ).toEqual([item]);
+      expect(
+        globalNoticeDetailResponseSchema.parse({ notice: { ...item, body: '본문' } }).notice,
+      ).toEqual({ ...item, body: '본문' });
+    }
+    expect(
+      globalNoticeListResponseSchema.safeParse({
+        items: [{ ...maintenance, maintenanceStartsAt: '내일 새벽' }],
+        pageInfo: { hasNextPage: false, nextCursor: null },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('띠 묶음은 INFO 밖의 미리보기만 상한까지 담는다', () => {
+    const items = Array.from({ length: GLOBAL_NOTICE_BANNER_LIMIT }, (_, index) => ({
+      ...preview,
+      id: `notice-${index}`,
+      severity: 'CRITICAL',
+    }));
+
+    expect(globalNoticeBannerResponseSchema.parse({ items })).toEqual({ items });
+    expect(globalNoticeBannerResponseSchema.parse({ items: [] })).toEqual({ items: [] });
+    for (const rejected of [
+      [...items, { ...preview, id: 'one-more', severity: 'WARNING' }],
+      [preview],
+      [{ ...preview, severity: 'WARNING', body: '본문' }],
+    ]) {
+      expect(globalNoticeBannerResponseSchema.safeParse({ items: rejected }).success).toBe(false);
+    }
+  });
+
+  it('닫기 기록은 공지 id만 읽고 쓴다', () => {
+    expect(createGlobalNoticeDismissalRequestSchema.parse({ noticeId: 'notice-1' })).toEqual({
+      noticeId: 'notice-1',
+    });
+    for (const rejected of [{}, { noticeId: '' }, { noticeId: 'notice-1', userId: 'user-1' }]) {
+      expect(createGlobalNoticeDismissalRequestSchema.safeParse(rejected).success).toBe(false);
+    }
+
+    const list = { noticeIds: ['notice-1', 'notice-2'] };
+    expect(globalNoticeDismissalListResponseSchema.parse(list)).toEqual(list);
+    for (const rejected of [
+      { noticeIds: ['notice-1', 'notice-1'] },
+      { ...list, dismissedAt: iso },
+    ]) {
+      expect(globalNoticeDismissalListResponseSchema.safeParse(rejected).success).toBe(false);
+    }
   });
 });
