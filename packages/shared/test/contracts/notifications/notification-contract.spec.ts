@@ -261,4 +261,25 @@ describe('notification shared contract guards', () => {
     ).toBe(true);
     expect(chatRealtimeEvents.chatRealtimeEventSchema.safeParse(event).success).toBe(true);
   });
+
+  it('report notification payload는 pointer만 허용한다', () => {
+    expect(
+      notificationContract.notificationPayloadSchema.parse({
+        kind: 'REPORT_RECEIVED',
+        reportId: 'report-1',
+        status: 'RECEIVED',
+        occurredAt,
+      }),
+    ).toMatchObject({ kind: 'REPORT_RECEIVED', reportId: 'report-1' });
+
+    expect(() =>
+      notificationContract.notificationPayloadSchema.parse({
+        kind: 'REPORT_RECEIVED',
+        reportId: 'report-1',
+        status: 'RECEIVED',
+        occurredAt,
+        reportDetail: 'raw report detail',
+      }),
+    ).toThrow();
+  });
 });

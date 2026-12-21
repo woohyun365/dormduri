@@ -21,7 +21,7 @@ import {
   createReportResponseSchema,
   type CreateReportRequest,
   type CreateReportResponse,
-} from '@repo/shared/social-safety/report';
+} from '@repo/safety-contract';
 
 export type ChatApiErrorCode =
   'CHAT_API_ABORTED' | 'CHAT_API_NETWORK' | 'CHAT_API_RESPONSE_INVALID' | 'CHAT_API_UNAVAILABLE';

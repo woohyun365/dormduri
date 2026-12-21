@@ -69,6 +69,14 @@ UserPasswordCredential,passwordHash,secret
 UserPasswordCredential,passwordChangedAt,operational
 UserPasswordCredential,createdAt,operational
 UserPasswordCredential,updatedAt,operational
+UserRecoveryEmail,userId,reference
+UserRecoveryEmail,email,identifier
+UserRecoveryEmail,emailNormalized,identifier
+UserRecoveryEmail,verifiedAt,operational
+UserRecoveryEmail,consentedAt,operational
+UserRecoveryEmail,consentPrivacyPolicyVersionId,reference
+UserRecoveryEmail,createdAt,operational
+UserRecoveryEmail,updatedAt,operational
 UserProfileBasics,userId,reference
 UserProfileBasics,gender,quasi
 UserProfileBasics,campus,quasi

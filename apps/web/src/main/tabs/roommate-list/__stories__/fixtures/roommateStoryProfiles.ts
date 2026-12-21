@@ -17,7 +17,7 @@ import type {
 import type { RoommateSearchSummary } from '@repo/shared/roommate-search/contract';
 import type { BookmarkListResponse } from '@repo/shared/social-safety/bookmark';
 import type { CreateBlockResponse } from '@repo/shared/social-safety/block';
-import type { CreateReportResponse } from '@repo/shared/social-safety/report';
+import type { CreateReportResponse } from '@repo/safety-contract';
 import {
   ACTIONABLE_ACTIONS,
   DIRECTION_LIMIT_REACHED_ACTIONS,

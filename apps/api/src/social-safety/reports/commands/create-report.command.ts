@@ -3,7 +3,7 @@ import type {
   CreateReportRequest,
   CreateReportResponse,
   ReportOptionalActionResult,
-} from '@repo/shared/social-safety/report';
+} from '@repo/safety-contract';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import { Prisma } from '@repo/database/client';
 import { PrismaService } from '../../../platform/database/prisma.service.js';

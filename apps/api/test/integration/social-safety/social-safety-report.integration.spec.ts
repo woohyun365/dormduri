@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createReportResponseSchema } from '@repo/shared/social-safety/report';
+import { createReportResponseSchema } from '@repo/safety-contract';
 import request from 'supertest';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';

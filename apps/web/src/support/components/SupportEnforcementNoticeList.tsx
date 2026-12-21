@@ -3,7 +3,7 @@ import type {
   EnforcementActionType,
   EnforcementNotice,
   EnforcementReasonCategory,
-} from '@repo/shared/social-safety/enforcement';
+} from '@repo/safety-contract';
 
 const ENFORCEMENT_ACTION_LABELS: Record<EnforcementActionType, string> = {
   WARNING: '경고',
@@ -11,6 +11,11 @@ const ENFORCEMENT_ACTION_LABELS: Record<EnforcementActionType, string> = {
   CHAT_RESTRICTION: '채팅 제한',
   ACCOUNT_RESTRICTION: '계정 제한',
   CONTENT_VISIBILITY_RESTRICTION: '프로필/목록 제한',
+  FEEDBACK: '안내',
+  CONTENT_RESTRICTION: '콘텐츠 제한',
+  SUSPENSION: '이용 정지',
+  PERMANENT_BAN: '영구 이용 정지',
+  CONTENT_HIDDEN: '게시물 임시 가림',
 };
 
 const ENFORCEMENT_REASON_LABELS: Record<EnforcementReasonCategory, string> = {

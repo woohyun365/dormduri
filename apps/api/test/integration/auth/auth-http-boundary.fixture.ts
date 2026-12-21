@@ -25,6 +25,9 @@ const CODE_MAIL_KIND = {
   SIGNUP: 'SIGNUP_VERIFICATION',
   RESET_PASSWORD: 'PASSWORD_RESET_VERIFICATION',
   CHANGE_PASSWORD: 'PASSWORD_CHANGE_VERIFICATION',
+  // A recovery code goes to the address a member typed; a find-email code to a registered recovery address (AU-R161).
+  RECOVERY_EMAIL: 'RECOVERY_EMAIL_VERIFICATION',
+  FIND_EMAIL: 'FIND_EMAIL_VERIFICATION',
 } as const;
 
 export const SIGNUP_LEGAL_IDS = {
@@ -187,10 +190,7 @@ export function createAuthHttpBoundary(suite: IntegrationTestSuiteHandle) {
      * Reads the code of the newest pending mail of the purpose from its encrypted envelope, then delivers
      * the pending mail through the stub sender so the code becomes active.
      */
-    async takeIssuedCode(
-      purpose: VerificationPurpose | 'CHANGE_PASSWORD',
-      email: string,
-    ): Promise<string> {
+    async takeIssuedCode(purpose: keyof typeof CODE_MAIL_KIND, email: string): Promise<string> {
       const event = await suite.prisma.authMailOutboxEvent.findFirstOrThrow({
         where: { mailKind: CODE_MAIL_KIND[purpose], status: 'PENDING' },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],

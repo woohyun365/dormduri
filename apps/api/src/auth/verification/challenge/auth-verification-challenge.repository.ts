@@ -50,6 +50,8 @@ export class AuthVerificationChallengeRepository {
       grantTokenHash: string;
       grantTtlSeconds: number;
       eligibleUserId: string | null;
+      /** The code must have been issued for `eligibleUserId` (recovery and find-email codes, AU-R161). */
+      requireIssuedUser?: boolean;
     },
   ): Promise<boolean> {
     const verifiedAt = await this.prisma.getDatabaseNow();
@@ -72,6 +74,7 @@ export class AuthVerificationChallengeRepository {
           activatedAt: { not: null },
           codeExpiresAt: { gt: verifiedAt },
           failedAttempts: { lt: input.maxAttempts },
+          ...(input.requireIssuedUser ? { eligibleUserId: input.eligibleUserId } : {}),
         },
         data: {
           verifiedAt,

@@ -31,4 +31,63 @@ describe('AuthAddressRecordEraser', () => {
       where: { subjectKey },
     });
   });
+
+  it('deletes the recovery email with the recovery and find-email records kept under it', async () => {
+    const settings = { persistenceHmacSecret: 'spec-secret', persistenceHmacKeyVersion: 'v7' };
+    const eraser = new AuthAddressRecordEraser(settings as ConfigType<typeof authConfig>);
+    const tx = {
+      userRecoveryEmail: {
+        findUnique: vi.fn().mockResolvedValue({ emailNormalized: 'backup@example.com' }),
+        delete: vi.fn().mockResolvedValue({}),
+      },
+      verificationCode: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      verificationCodeRequestLog: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    };
+
+    await expect(
+      eraser.eraseRecoveryEmailInTransaction(
+        tx as unknown as Parameters<AuthAddressRecordEraser['eraseRecoveryEmailInTransaction']>[0],
+        'user-1',
+      ),
+    ).resolves.toBe(true);
+
+    const subjectKey = hashAuthPersistenceDimension(
+      'subject',
+      'backup@example.com',
+      'spec-secret',
+      'v7',
+    );
+    const purpose = { in: ['RECOVERY_EMAIL', 'FIND_EMAIL'] };
+    expect(tx.userRecoveryEmail.delete).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+    expect(tx.verificationCode.deleteMany).toHaveBeenCalledWith({
+      where: { purpose: 'RECOVERY_EMAIL', eligibleUserId: 'user-1' },
+    });
+    expect(tx.verificationCode.deleteMany).toHaveBeenCalledWith({ where: { subjectKey, purpose } });
+    expect(tx.verificationCodeRequestLog.deleteMany).toHaveBeenCalledWith({
+      where: { subjectKey, purpose },
+    });
+  });
+
+  it('still drops the codes the member asked for when no recovery email is registered', async () => {
+    const settings = { persistenceHmacSecret: 'spec-secret', persistenceHmacKeyVersion: 'v7' };
+    const eraser = new AuthAddressRecordEraser(settings as ConfigType<typeof authConfig>);
+    const tx = {
+      userRecoveryEmail: { findUnique: vi.fn().mockResolvedValue(null), delete: vi.fn() },
+      verificationCode: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      verificationCodeRequestLog: { deleteMany: vi.fn() },
+    };
+
+    await expect(
+      eraser.eraseRecoveryEmailInTransaction(
+        tx as unknown as Parameters<AuthAddressRecordEraser['eraseRecoveryEmailInTransaction']>[0],
+        'user-1',
+      ),
+    ).resolves.toBe(false);
+
+    expect(tx.verificationCode.deleteMany).toHaveBeenCalledWith({
+      where: { purpose: 'RECOVERY_EMAIL', eligibleUserId: 'user-1' },
+    });
+    expect(tx.userRecoveryEmail.delete).not.toHaveBeenCalled();
+    expect(tx.verificationCodeRequestLog.deleteMany).not.toHaveBeenCalled();
+  });
 });

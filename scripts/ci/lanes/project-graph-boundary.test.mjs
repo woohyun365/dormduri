@@ -37,6 +37,7 @@ const TAGS = {
   '@repo/profile-util': ['scope:profile', 'type:util'],
   '@repo/account-contract': ['scope:account', 'type:contract'],
   '@repo/retention-data-access': ['scope:retention', 'type:data-access-api'],
+  '@repo/safety-contract': ['scope:safety', 'type:contract'],
   '@repo/shared': ['scope:shared', 'type:contract'],
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
@@ -76,6 +77,10 @@ const WORKSPACE_EDGES = [
   ['@repo/retention-data-access', '@repo/database'],
   ['@repo/retention-data-access', '@repo/tsconfig', 'implicit'],
   ['api', '@repo/retention-data-access'],
+  ['@repo/safety-contract', '@repo/eslint-config'],
+  ['@repo/safety-contract', '@repo/tsconfig', 'implicit'],
+  ['api', '@repo/safety-contract'],
+  ['web', '@repo/safety-contract'],
   ['@repo/shared', '@repo/eslint-config'],
   ['@repo/shared', '@repo/account-contract'],
   ['@repo/shared', '@repo/legal-contract'],
@@ -157,6 +162,7 @@ const MANIFESTS = {
       zod: '^4',
     },
   },
+  '@repo/safety-contract': { dependencies: { zod: '^4' } },
   '@repo/shared': {
     dependencies: {
       '@repo/account-contract': 'workspace:*',
@@ -406,6 +412,30 @@ test('a tag the constraints do not name and a second tag of an axis fail', () =>
       }),
     ),
     ['@repo/legal-util has more than one type:* tag (type:util,type:contract)'],
+  );
+});
+
+test('the safety contract depends on nothing outside its scope but the account contract, and the account contract may not depend on it', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['backoffice-api', '@repo/safety-contract'],
+          ['@repo/safety-contract', '@repo/account-contract'],
+          ['@repo/safety-contract', '@repo/database'],
+          ['@repo/safety-contract', '@repo/shared'],
+          ['@repo/safety-contract', '@repo/profile-contract'],
+          ['@repo/account-contract', '@repo/safety-contract'],
+        ],
+      }),
+    ),
+    [
+      '@repo/account-contract [scope:account] may not depend on @repo/safety-contract [scope:safety,type:contract] (static)',
+      '@repo/safety-contract [scope:safety] may not depend on @repo/profile-contract [scope:profile,type:contract] (static)',
+      '@repo/safety-contract [scope:safety] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+      '@repo/safety-contract [type:contract] may not depend on @repo/database [scope:shared,type:data-access-api] (static)',
+    ],
   );
 });
 

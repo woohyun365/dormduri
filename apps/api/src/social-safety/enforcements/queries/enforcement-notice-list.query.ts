@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type {
   EnforcementNoticeListResponse,
   ListEnforcementNoticesQuery,
-} from '@repo/shared/social-safety/enforcement';
+} from '@repo/safety-contract';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { EnforcementNoticePresenter } from '../presenters/enforcement-notice.presenter.js';
