@@ -296,10 +296,10 @@ importers:
     dependencies:
       '@aws-sdk/client-secrets-manager':
         specifier: ^3.1157.0
-        version: 3.1193.0
+        version: 3.1194.0
       '@aws-sdk/client-sesv2':
         specifier: ^3.1157.0
-        version: 3.1193.0
+        version: 3.1194.0
       '@nestjs/common':
         specifier: ^12.3.2
         version: 12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
@@ -1099,12 +1099,12 @@ packages:
     resolution: {integrity: sha512-a1h7xNqBLQVo1e5eCyOU3axSbA9AFU6nnSH5QhlNhggfMeZde+eBrueSt25xsewoxlKO8EvkVT3+knMUkDYiGQ==}
     engines: {node: ^22.22.3 || ^24.15.0 || >=26.0.0, npm: ^6.11.0 || ^7.5.6 || >=8.0.0, yarn: '>= 1.13.0'}
 
-  '@aws-sdk/client-secrets-manager@3.1193.0':
-    resolution: {integrity: sha512-nrlxCJN26mIIS4rOFxMo0pYuA/016L9fM+MVFoFyVBd2sSwWTKh/MgQS/GmaPqT8lgqVxhLZJrXWLoapxvHoLA==}
+  '@aws-sdk/client-secrets-manager@3.1194.0':
+    resolution: {integrity: sha512-APsr1SoL9zfCjDe7epLFq1dh7kOFuf2uQ3qO78ZvVdVOMkv+GhKa9yOXbdkzlG+Sv40sTYG5zMfAj/TODTDVig==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-sesv2@3.1193.0':
-    resolution: {integrity: sha512-21BmefnUBZ+3tfJFI/C2OzId2d05V2TrZ3w0IibRL0nH/2Dsi+D22u0OXkjo9Fsr3fYC9IcvvmRXkPcot89U6g==}
+  '@aws-sdk/client-sesv2@3.1194.0':
+    resolution: {integrity: sha512-i+sCayr1f0NJ9F5YhBopdy0kgyfNxRydCBpeMYxxIfsHaYji8giEws8fM0EPbF/iqIXp5e+YbIA7c4ljCnJ/OQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/core@3.982.2':
@@ -7857,7 +7857,7 @@ snapshots:
     transitivePeerDependencies:
       - chokidar
 
-  '@aws-sdk/client-secrets-manager@3.1193.0':
+  '@aws-sdk/client-secrets-manager@3.1194.0':
     dependencies:
       '@aws-sdk/core': 3.982.2
       '@aws-sdk/credential-provider-node': 3.973.2
@@ -7868,7 +7868,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/client-sesv2@3.1193.0':
+  '@aws-sdk/client-sesv2@3.1194.0':
     dependencies:
       '@aws-sdk/core': 3.982.2
       '@aws-sdk/credential-provider-node': 3.973.2
@@ -10482,7 +10482,7 @@ snapshots:
 
   '@types/babel__core@7.20.5':
     dependencies:
-      '@babel/parser': 7.29.20
+      '@babel/parser': 7.29.21
       '@babel/types': 7.29.20
       '@types/babel__generator': 7.27.0
       '@types/babel__template': 7.4.4
@@ -10496,7 +10496,7 @@ snapshots:
 
   '@types/babel__template@7.4.4':
     dependencies:
-      '@babel/parser': 7.29.20
+      '@babel/parser': 7.29.21
       '@babel/types': 7.29.20
     optional: true
 
