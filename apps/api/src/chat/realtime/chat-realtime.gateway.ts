@@ -16,6 +16,7 @@ import {
   REALTIME_TICKET_CONSUMER_PORT,
   type RealtimeTicketConsumerPort,
 } from '../../realtime/connection/realtime-ticket-consumer.port.js';
+import { RealtimeConnectionRegistry } from '../../realtime/lifetime/realtime-connection-registry.service.js';
 import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
 import {
   CHAT_REALTIME_ERROR_EVENT_NAME,
@@ -47,12 +48,13 @@ export class ChatRealtimeGateway extends RealtimeGatewayBase implements OnGatewa
     realtimeMetrics: RealtimeMetricsService,
     @Inject(REALTIME_TICKET_CONSUMER_PORT)
     ticketConsumer: RealtimeTicketConsumerPort,
+    connections: RealtimeConnectionRegistry,
     private readonly authService: ChatRealtimeAuthService,
     private readonly publisher: ChatRealtimePublisher,
     private readonly metrics: ChatRealtimeMetricsService,
     private readonly rateLimiter: ChatRealtimeRateLimiterService,
   ) {
-    super(connectionLimiter, realtimeMetrics, ticketConsumer);
+    super(connectionLimiter, realtimeMetrics, ticketConsumer, connections);
   }
 
   afterInit(server: Server) {

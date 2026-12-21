@@ -1,4 +1,5 @@
 import type { Prisma } from '@repo/database/client';
+import type { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type { Campus } from '@repo/database/enums';
 import {
@@ -115,11 +116,12 @@ export function findAccountDeletionCurrentParticipant(
   });
 }
 
-export function revokeActiveAuthSessionsForDeletedUserTx(
+export async function revokeActiveAuthSessionsForDeletedUserTx(
   tx: Prisma.TransactionClient,
+  sessionEndSignal: Pick<AccountSessionEndSignal, 'send'>,
   input: { userId: string; revokedAt: Date },
 ) {
-  return tx.authSession.updateMany({
+  const revoked = await tx.authSession.updateMany({
     where: {
       userId: input.userId,
       revokedAt: null,
@@ -128,6 +130,8 @@ export function revokeActiveAuthSessionsForDeletedUserTx(
       revokedAt: input.revokedAt,
     },
   });
+  if (revoked.count > 0) await sessionEndSignal.send(tx, [input.userId]);
+  return revoked;
 }
 
 // The member's legal revision notice mails still waiting for their turn end SUPERSEDED with their

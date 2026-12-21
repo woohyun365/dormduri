@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { AuthMailKind, AuthMailOutboxStatus } from '@repo/database/enums';
 import { AccountDeletionService } from '../../../src/account-lifecycle/account-deletion/account-deletion.service.js';
+import { AccountSessionEndSignal } from '../../../src/auth/sessions/account-session-end-signal.js';
 import { createRestoreReplayDeps } from '../../../src/account-lifecycle/restore-replay/restore-replay.composition.js';
 import {
   runRestoreReplay,
@@ -27,6 +28,7 @@ describe('restore replay integration', () => {
       accountDeletion: fixture.app.get(AccountDeletionService),
       retentionSweep: fixture.retentionSweepScheduler,
       prisma: fixture.prisma,
+      sessionEndSignal: fixture.app.get(AccountSessionEndSignal),
       reportError: (_step, error) => reportedErrors.push(error),
     });
   }

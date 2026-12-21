@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
 import type { AuthClientKind } from '@repo/account-contract';
+import {
+  readLegalReconsentSchedule,
+  type LegalReconsentSchedule,
+} from '../../legal/queries/legal-reconsent-pending.query.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
+import { AccountSessionEndSignal } from './account-session-end-signal.js';
 import { isReconsentCheckDue } from './session-lifecycle.policy.js';
 import { evaluateSessionReconsent, type SessionReconsentGate } from './session-reconsent.js';
 
@@ -55,6 +60,29 @@ const renewalSessionSelect = {
   },
 } satisfies Prisma.AuthSessionSelect;
 
+const sessionStandingSelect = {
+  id: true,
+  userId: true,
+  expiresAt: true,
+  revokedAt: true,
+  lastUsedAt: true,
+  reconsentRequired: true,
+  reconsentCheckAt: true,
+  user: {
+    select: {
+      deletedAt: true,
+      status: true,
+      suspendedUntil: true,
+      profileBasics: { select: { userId: true } },
+      displayIdentity: { select: { userId: true } },
+    },
+  },
+} satisfies Prisma.AuthSessionSelect;
+
+export type SessionStandingRecord = Prisma.AuthSessionGetPayload<{
+  select: typeof sessionStandingSelect;
+}>;
+
 export type AuthenticatedSessionRecord = Prisma.AuthSessionGetPayload<{
   select: typeof authenticatedSessionSelect;
 }>;
@@ -65,6 +93,9 @@ export type RenewalSessionRecord = Prisma.AuthSessionGetPayload<{
 
 type AuthSessionClient =
   Pick<PrismaService, 'authSession'> | Pick<Prisma.TransactionClient, 'authSession'>;
+
+/** A write that may end a session sends the session end signal with the same transaction (AU-R163). */
+type AuthSessionEndClient = Pick<Prisma.TransactionClient, 'authSession' | '$queryRawTyped'>;
 
 /** Session issue writes the session and reads the reconsent gate with one client (AU-R156). */
 export type AuthSessionIssueClient = Pick<
@@ -108,7 +139,10 @@ function activeSessionWhere(userId: string, databaseNow: Date) {
 
 @Injectable()
 export class AuthSessionRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sessionEndSignal: AccountSessionEndSignal,
+  ) {}
 
   getDatabaseNow(): Promise<Date> {
     return this.prisma.getDatabaseNow();
@@ -157,6 +191,18 @@ export class AuthSessionRepository {
     });
   }
 
+  /** The rows the open realtime connections are judged on (AU-R163); an id without a row is missing here. */
+  findSessionStandings(sessionIds: string[]): Promise<SessionStandingRecord[]> {
+    return this.prisma.authSession.findMany({
+      where: { id: { in: sessionIds } },
+      select: sessionStandingSelect,
+    });
+  }
+
+  readReconsentSchedule(databaseNow: Date): Promise<LegalReconsentSchedule> {
+    return readLegalReconsentSchedule(this.prisma, databaseNow);
+  }
+
   findRenewalSessionById(
     client: AuthSessionClient,
     sessionId: string,
@@ -167,22 +213,25 @@ export class AuthSessionRepository {
     });
   }
 
-  revokeSessionById(client: AuthSessionClient, sessionId: string, revokedAt: Date) {
-    return client.authSession.updateMany({
-      where: {
-        id: sessionId,
-        revokedAt: null,
-      },
-      data: {
-        revokedAt,
-      },
-    });
+  revokeSessionById(
+    client: AuthSessionEndClient,
+    session: { id: string; userId: string },
+    revokedAt: Date,
+  ) {
+    return this.endSessions(
+      client,
+      [session.userId],
+      { id: session.id, revokedAt: null },
+      revokedAt,
+    );
   }
 
-  rotateRenewalToken(
-    client: AuthSessionClient,
+  /** Writes the new tokens; a renewal that finds the member owes reconsent also closes their open connections. */
+  async rotateRenewalToken(
+    client: AuthSessionEndClient,
     input: SessionReconsentGate & {
       sessionId: string;
+      userId: string;
       currentRefreshTokenHash: string;
       nextRenewalTokenHash: string;
       nextAccessTokenHash: string;
@@ -192,7 +241,7 @@ export class AuthSessionRepository {
       databaseNow: Date;
     },
   ) {
-    return client.authSession.updateMany({
+    const rotation = await client.authSession.updateMany({
       where: {
         id: input.sessionId,
         rememberMe: input.rememberMe,
@@ -213,6 +262,10 @@ export class AuthSessionRepository {
         reconsentCheckAt: input.reconsentCheckAt,
       },
     });
+    if (rotation.count > 0 && input.reconsentRequired) {
+      await this.sessionEndSignal.send(client, [input.userId]);
+    }
+    return rotation;
   }
 
   findLogoutSessionByRenewalId(sessionId: string) {
@@ -234,8 +287,15 @@ export class AuthSessionRepository {
    * if it is not revoked (AU-R156). The read and the write share one serializable transaction: a consent that
    * commits in between (and clears the marks) makes this transaction retry and read the consent, so it never
    * writes back a mark the consent cleared.
+   *
+   * `effectiveAt` is an effective time the stored check time may not know, because the version was approved after the
+   * session was issued (AU-R163); the gate is then read again whatever the stored check time says.
    */
-  async refreshReconsentGate(sessionId: string, userId: string): Promise<SessionReconsentGate> {
+  async refreshReconsentGate(
+    sessionId: string,
+    userId: string,
+    options: { effectiveAt?: Date } = {},
+  ): Promise<SessionReconsentGate> {
     const databaseNow = await this.prisma.getDatabaseNow();
     return this.prisma.runSerializableTransaction(async (tx) => {
       // Parallel requests of one session all find its check time passed. The first to commit stores the gate; the
@@ -244,17 +304,24 @@ export class AuthSessionRepository {
         where: { id: sessionId },
         select: { reconsentRequired: true, reconsentCheckAt: true },
       });
-      if (stored && !isReconsentCheckDue(stored.reconsentCheckAt, databaseNow)) {
+      if (
+        !options.effectiveAt &&
+        stored &&
+        !isReconsentCheckDue(stored.reconsentCheckAt, databaseNow)
+      ) {
         return {
           reconsentRequired: stored.reconsentRequired,
           reconsentCheckAt: stored.reconsentCheckAt,
         };
       }
       const gate = await evaluateSessionReconsent(tx, userId, databaseNow);
-      await tx.authSession.updateMany({
+      const marked = await tx.authSession.updateMany({
         where: { id: sessionId, revokedAt: null },
         data: gate,
       });
+      if (marked.count > 0 && gate.reconsentRequired) {
+        await this.sessionEndSignal.send(tx, [userId]);
+      }
       return gate;
     });
   }
@@ -270,37 +337,53 @@ export class AuthSessionRepository {
 
   /** Ends one of the member's own active sessions; another member's or an ended session matches nothing. */
   revokeActiveSessionOfUser(userId: string, sessionId: string, databaseNow: Date) {
-    return this.prisma.authSession.updateMany({
-      where: { id: sessionId, ...activeSessionWhere(userId, databaseNow) },
-      data: { revokedAt: databaseNow },
-    });
+    return this.prisma.$transaction((tx) =>
+      this.endSessions(
+        tx,
+        [userId],
+        { id: sessionId, ...activeSessionWhere(userId, databaseNow) },
+        databaseNow,
+      ),
+    );
   }
 
   /** Ends the member's other active sessions in one statement and keeps the requesting one. */
   revokeOtherActiveSessionsOfUser(userId: string, keepSessionId: string, databaseNow: Date) {
-    return this.prisma.authSession.updateMany({
-      where: { ...activeSessionWhere(userId, databaseNow), id: { not: keepSessionId } },
-      data: { revokedAt: databaseNow },
-    });
+    return this.prisma.$transaction((tx) =>
+      this.endSessions(
+        tx,
+        [userId],
+        { ...activeSessionWhere(userId, databaseNow), id: { not: keepSessionId } },
+        databaseNow,
+      ),
+    );
   }
 
   /** Ends every session of the member that is not ended yet. */
   revokeAllSessionsOfUser(userId: string, revokedAt: Date) {
-    return this.prisma.authSession.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt },
-    });
+    return this.prisma.$transaction((tx) =>
+      this.endSessions(tx, [userId], { userId, revokedAt: null }, revokedAt),
+    );
   }
 
-  revokeSessionsByIds(sessionIds: string[], revokedAt: Date) {
-    return this.prisma.authSession.updateMany({
-      where: {
-        id: { in: sessionIds },
-        revokedAt: null,
-      },
-      data: {
-        revokedAt,
-      },
-    });
+  revokeSessionsByIds(sessionIds: string[], userIds: string[], revokedAt: Date) {
+    return this.prisma.$transaction((tx) =>
+      this.endSessions(tx, userIds, { id: { in: sessionIds }, revokedAt: null }, revokedAt),
+    );
+  }
+
+  /**
+   * One statement ends the sessions and the signal of the same transaction names their members, at the database's
+   * default isolation: nothing is read first, so there is no race to guard.
+   */
+  private async endSessions(
+    tx: AuthSessionEndClient,
+    userIds: string[],
+    where: Prisma.AuthSessionWhereInput,
+    revokedAt: Date,
+  ) {
+    const ended = await tx.authSession.updateMany({ where, data: { revokedAt } });
+    if (ended.count > 0) await this.sessionEndSignal.send(tx, userIds);
+    return ended;
   }
 }
