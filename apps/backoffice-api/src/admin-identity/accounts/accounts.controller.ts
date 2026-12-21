@@ -9,11 +9,15 @@ import { RequirePermission } from '../../access-control/route-access.js';
 import type { AdminRequestSession } from '../../platform/http/request-context.js';
 import { CurrentSession, RequestId } from '../../platform/http/request-decorators.js';
 import { UuidParamPipe, ZodPipe } from '../../platform/http/zod-pipe.js';
+import { AdminPasswordService } from '../password/admin-password.service.js';
 import { AdminAccountsService } from './admin-accounts.service.js';
 
 @Controller('accounts')
 export class AccountsController {
-  constructor(@Inject(AdminAccountsService) private readonly accounts: AdminAccountsService) {}
+  constructor(
+    @Inject(AdminAccountsService) private readonly accounts: AdminAccountsService,
+    @Inject(AdminPasswordService) private readonly passwords: AdminPasswordService,
+  ) {}
 
   /** Account emails and names are for the owner role only (§12 disclosure matrix). */
   @Get()
@@ -42,6 +46,18 @@ export class AccountsController {
     @RequestId() requestId: string,
   ) {
     await this.accounts.revokeInvitation(session, invitationId, requestId);
+  }
+
+  /** The reset code appears in this response only (shown once, README §3). */
+  @Post(':accountId/password-reset')
+  @RequirePermission('admin:account:password-reset', { reauthentication: true })
+  @HttpCode(200)
+  issuePasswordReset(
+    @CurrentSession() session: AdminRequestSession,
+    @Param('accountId', UuidParamPipe) accountId: string,
+    @RequestId() requestId: string,
+  ) {
+    return this.passwords.issueReset(session, accountId, requestId);
   }
 
   @Post(':accountId/deactivate')

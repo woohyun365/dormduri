@@ -22,6 +22,8 @@ import {
   LoginRateLimiter,
   LoginRateLimitGuard,
 } from './login/login-rate-limit.js';
+import { AdminPasswordService } from './password/admin-password.service.js';
+import { PasswordResetController } from './password/password-reset.controller.js';
 import { AdminRegistrationService } from './registration/admin-registration.service.js';
 import { RegistrationController } from './registration/registration.controller.js';
 import { AdminSelfService } from './self-service/admin-self-service.js';
@@ -29,10 +31,16 @@ import { SelfServiceController } from './self-service/self-service.controller.js
 import { AdminSessionService } from './session/admin-session.service.js';
 import { WebAuthnService } from './webauthn/webauthn.service.js';
 
-/** Accounts, passwords, passkeys, TOTP, recovery codes, sessions and invitations (README §2). */
+/** Accounts, passwords and their reset, passkeys, TOTP, recovery codes, sessions and invitations (README §2). */
 @Module({
   imports: [AuditModule, AccessRolesModule],
-  controllers: [LoginController, RegistrationController, SelfServiceController, AccountsController],
+  controllers: [
+    LoginController,
+    RegistrationController,
+    PasswordResetController,
+    SelfServiceController,
+    AccountsController,
+  ],
   providers: [
     {
       provide: SecretBox,
@@ -147,6 +155,25 @@ import { WebAuthnService } from './webauthn/webauthn.service.js';
         WebAuthnService,
         SecretBox,
         CredentialIssuer,
+        Clock,
+      ],
+    },
+    {
+      provide: AdminPasswordService,
+      useFactory: (
+        prisma: BackofficeRuntimePrisma,
+        audit: AdminAuditWriter,
+        sessions: AdminSessionService,
+        passwords: PasswordHasher,
+        metrics: BackofficeMetrics,
+        clock: Clock,
+      ) => new AdminPasswordService(prisma, audit, sessions, passwords, metrics, clock),
+      inject: [
+        BackofficeRuntimePrisma,
+        AdminAuditWriter,
+        AdminSessionService,
+        PasswordHasher,
+        BackofficeMetrics,
         Clock,
       ],
     },

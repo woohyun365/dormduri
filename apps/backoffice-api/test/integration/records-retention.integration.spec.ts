@@ -159,6 +159,18 @@ async function seed(sandbox: IntegrationSandbox): Promise<Fixture> {
   await invitation("now() + interval '10 minutes'", null, null);
   await invitation(ENDED_RECENTLY, ENDED_RECENTLY, null);
 
+  const reset = (expiresAt: string, usedAt: string | null, revokedAt: string | null) =>
+    q(
+      `INSERT INTO ${t('AdminPasswordReset')} ("id", "accountId", "codeHash", "expiresAt", "usedAt", "revokedAt")
+       VALUES ($1, $2, $1, ${expiresAt}, ${usedAt ?? 'NULL'}, ${revokedAt ?? 'NULL'})`,
+      [id(), accounts.active],
+    );
+  await reset(ENDED_LONG_AGO, ENDED_LONG_AGO, null);
+  await reset(ENDED_LONG_AGO, null, ENDED_LONG_AGO);
+  await reset(ENDED_LONG_AGO, null, null);
+  await reset(ENDED_RECENTLY, ENDED_RECENTLY, null);
+  await reset("now() + interval '10 minutes'", null, null);
+
   return { accounts, requests, assignments };
 }
 
@@ -231,8 +243,14 @@ describe('backoffice records cleanup as dormduri_backoffice_retention (DR-R5, DR
           sessions: 2,
           webauthn_challenges: 2,
           invitations: 2,
+          password_resets: 3,
         },
       });
+      // The pending code and the one used within the last seven days stay.
+      const { rows: resets } = await sandbox.admin.query<{ count: number }>(
+        `SELECT COUNT(*)::int AS count FROM ${sandbox.table('AdminPasswordReset')}`,
+      );
+      expect(resets[0]?.count).toBe(2);
       const state = await snapshot(sandbox);
       expect(state).toEqual({
         audit: 4,
@@ -260,6 +278,7 @@ describe('backoffice records cleanup as dormduri_backoffice_retention (DR-R5, DR
           sessions: 0,
           webauthn_challenges: 0,
           invitations: 0,
+          password_resets: 0,
         },
       });
       expect(await snapshot(sandbox)).toEqual(state);

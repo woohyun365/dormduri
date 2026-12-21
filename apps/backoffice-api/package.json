@@ -11,6 +11,7 @@
     "build": "pnpm run ci:prepare && pnpm run ci:build",
     "start:prod": "node dist/main",
     "bootstrap-owner": "node dist/cli/bootstrap-owner",
+    "owner-recovery": "node dist/cli/owner-recovery",
     "lint": "pnpm run ci:prepare && pnpm run ci:lint",
     "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck",
     "test": "pnpm run ci:prepare && pnpm run ci:test:unit",

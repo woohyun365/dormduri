@@ -27,16 +27,16 @@
 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
 모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator만 쓴다.
 
-| 모듈                                       | 책임                                                                                                                   |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `src/platform`                             | 설정·시계·Prisma client 둘·HTTP 오류 형식·log 가림·metric                                                              |
-| `src/audit`                                | 감사 기록(`AdminAuditWriter`)·조회·점검 기록과 관리자 기록 정리 작업(`retention/`)                                     |
-| `src/access-control/roles`                 | 역할 부여·회수 행(`RoleAssignmentStore`). 초대 등록의 bootstrap 부여와 승인 결과가 같은 store를 쓴다                   |
-| `src/admin-identity`                       | 비밀번호·passkey·TOTP·복구 code, 로그인·잠금, session·재인증, 초대·등록·비활성화, `bootstrap-owner`                    |
-| `src/access-control`                       | 권한 상수와 역할 묶음, 전역 guard, 승인 요청과 직무 분리                                                               |
-| `src/legal`                                | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                            |
-| `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다)과 관리자 table 유지 지표(15분마다), 경보 기준 상수 |
-| `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                            |
+| 모듈                                       | 책임                                                                                                                                                                              |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/platform`                             | 설정·시계·Prisma client 둘·HTTP 오류 형식·log 가림·metric                                                                                                                         |
+| `src/audit`                                | 감사 기록(`AdminAuditWriter`)·조회·점검 기록과 관리자 기록 정리 작업(`retention/`)                                                                                                |
+| `src/access-control/roles`                 | 역할 부여·회수 행(`RoleAssignmentStore`). 초대 등록의 bootstrap 부여와 승인 결과가 같은 store를 쓴다                                                                              |
+| `src/admin-identity`                       | 비밀번호·passkey·TOTP·복구 code, 로그인·잠금, session·재인증, 비밀번호 변경·재설정 code(`password/`), 초대·등록·비활성화, `bootstrap-owner`와 앱 밖 owner 명령(`owner-recovery/`) |
+| `src/access-control`                       | 권한 상수와 역할 묶음, 전역 guard, 승인 요청과 직무 분리                                                                                                                          |
+| `src/legal`                                | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                                                                                       |
+| `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
+| `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
 
 ## 3. 인증과 session
 
@@ -49,14 +49,20 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   차례로 돌아, 동시에 온 시도도 앞 시도가 남긴 실패 수와 잠금을 본다. 잠금은 `FOR NO KEY UPDATE`라 그 계정을 가리키는
   감사·session 행의 FK 검사는 기다리지 않는다(credential 행을 잡고 감사 행을 쓰는 재인증과 엇갈려도 deadlock이 없다). 로그인 route 전체는 process 안에서 분당 30번으로 막는다.
 - Session token은 32 byte 불투명 값이고 DB에는 SHA-256 hash만 둔다. 15분 동안 요청이 없거나 로그인 뒤 8시간이 지나면
-  끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할 회수는 바로 끝낸다.
+  끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할 회수와 비밀번호 변경·재설정은 바로 끝낸다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
-  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 계정 비활성화, TOTP·복구 code 재발급, 로그인한(`FULL`) session의 passkey
-  추가는 재인증을 요구한다(`OA-R4`). passkey 추가는 route 선언이 아니라 `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고,
+  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
+  code 발급, 로그인한(`FULL`) session의 passkey 추가는 재인증을 요구한다(`OA-R4`). passkey 추가는 route 선언이 아니라 `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고,
   `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
 - WebAuthn은 `@simplewebauthn/server`로 origin `http://localhost:4300`, RP ID `localhost`를 확인하고 user verification을
   요구한다. TOTP(RFC 6238, SHA-1, 30초, 6자리, 앞뒤 1단계)는 직접 구현하며 비밀은 AES-256-GCM(계정 id를 AAD로)으로 저장한다.
   같은 시간 단계의 code는 다시 받지 않는다. 복구 code 10개는 hash로만 두고 한 번씩 쓴다. 비밀번호는 argon2id다.
+- 비밀번호 변경(`POST /auth/password`)은 지금 session을 뺀 자기 session을 끝낸다. 재설정은 owner가 다른 활성 계정에 낸 code
+  (`POST /accounts/:accountId/password-reset`, `admin:account:password-reset`)를 session 없는 `POST /auth/password-reset`이 받아
+  비밀번호를 바꾸고 그 계정의 session을 모두 끝낸다. 이 route는 로그인 route와 같은 분당 상한을 쓰고, 없는·쓰인·만료·취소된 code에 같은
+  거절을 준다. code는 15분·1회용이고 `password-reset:` 접두를 붙인 hash만 `AdminPasswordReset`에 둔다. 같은 계정에 새 code를 내거나 계정을
+  비활성화하면 대기 code를 같은 transaction에서 취소한다. 비밀번호가 바뀌면 옛 비밀번호로 받아 둔 로그인 challenge도 쓸 수
+  없다(`OA-R13`, `src/admin-identity/password`).
 
 ## 4. 권한과 직무 분리
 
@@ -91,6 +97,17 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 node dist/cli/bootstrap-owner.js --email <owner email> --display-name <이름>
 ```
 
+- 앱 안의 절차로 풀 수 없을 때는 `owner-recovery` 명령을 쓴다(`OA-R14`). `revoke-owner`는 대상이 활성 owner이고 다른 활성 owner가 남을
+  때만 owner 역할을 회수하고 session을 끝낸다. `issue-password-reset`은 대상 밖의 활성 owner가 없을 때만 재설정 code를 낸다. 조건에
+  맞지 않으면 아무것도 바꾸지 않고 exit 2와 고정 이유(`no_active_account`·`not_an_owner`·`last_owner`·`another_owner_active`)로
+  끝난다. 명령 process는 지표를 내지 않으므로 API가 system 행위자의 그 감사 행 수를 1분마다 gauge
+  `backoffice_out_of_band_owner_action_rows`로 내고 경보 `BackofficeOutOfBandOwnerAction`이 그 증가를 본다. 보내는 절차는
+  [백오피스 단계 배포](../../infra/release/runbooks/backoffice-stage-deploy.md#앱-밖-owner-명령)에 있다.
+
+```sh
+node dist/cli/owner-recovery.js --action <revoke-owner|issue-password-reset> --email <대상 email>
+```
+
 ## 5. 관리자 기록 정리 작업
 
 `AdminRecordsRetention`이 `dormduri_backoffice_retention`으로 1시간마다(첫 실행은 기동 30초 뒤) 아래 순서로 돈다. 기준
@@ -102,7 +119,7 @@ node dist/cli/bootstrap-owner.js --email <owner email> --display-name <이름>
 2. 3년 전에 회수됐고 가리키는 감사 행이 없는 역할 부여 폐기
 3. 3년 전에 끝났거나(대기인 채 만료 포함) 가리키는 감사 행·역할 부여가 없는 승인 요청 폐기
 4. 가리키는 감사 행이 없는 비활성 계정의 email·이름 익명화(행과 id는 남김)
-5. 끝난 지 7일이 지난 session, 6. WebAuthn challenge, 7. 초대 폐기([DR-R6](../../docs/policies/data-retention.md))
+5. 끝난 지 7일이 지난 session, 6. WebAuthn challenge, 7. 초대, 8. 비밀번호 재설정 code 폐기([DR-R6](../../docs/policies/data-retention.md))
 
 단계별 처리 행 수·실패와 마지막 성공 시각은 `backoffice_retention_*` metric으로 낸다. DB 시계를 읽지 못한 회차는 실패
 `step="start"`로 센다. Production에서 기본으로 켜지고

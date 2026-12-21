@@ -18,6 +18,7 @@ export const BACKOFFICE_MAINTENANCE_TABLES = [
   'AdminSession',
   'AdminWebAuthnChallenge',
   'AdminInvitation',
+  'AdminPasswordReset',
 ] as const;
 
 /** Reads `pg_stat_user_tables` for the admin tables and sets the table gauges. */
