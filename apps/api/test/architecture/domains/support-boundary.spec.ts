@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { listSupportFaqQuerySchema, supportFaqSurfaceSchema } from '@repo/shared/support';
 
 const apiSourceRoot = join(process.cwd(), 'src');
 const supportRoot = join(apiSourceRoot, 'support');
 
 const publicFaqReadPathFiles = [
+  'cache/support-faq.cache.ts',
   'queries/support-faq.query.ts',
   'repositories/support-faq.repository.ts',
   'presenters/support-faq.presenter.ts',
@@ -39,13 +41,18 @@ describe('support public FAQ architecture boundary', () => {
     expect(presenter).toContain('answer: record.answer');
   });
 
-  it('keeps the public FAQ read path scoped to Support Center placements', () => {
+  it('reads the public FAQ of one placement at a time, the support center or the landing page', () => {
+    const cache = readSupportSource('cache/support-faq.cache.ts');
     const query = readSupportSource('queries/support-faq.query.ts');
     const repository = readSupportSource('repositories/support-faq.repository.ts');
 
-    expect(query).toContain('listPublishedForSupportCenter');
-    expect(query).toContain('findPublishedByIdForSupportCenter');
-    expect(repository).toContain("surface: 'SUPPORT_CENTER'");
-    expect(`${query}\n${repository}`).not.toContain('LANDING');
+    // Every placement read filters by the surface it was given; an article opens from the support center only.
+    expect(repository.match(/supportFaqPlacement\.find\w+\(/g)).toHaveLength(2);
+    expect(repository.match(/surface: input\.surface,/g)).toHaveLength(2);
+    expect(cache).toContain("const surface = query.surface ?? 'SUPPORT_CENTER'");
+    expect(query).toContain("surface: 'SUPPORT_CENTER'");
+    expect(listSupportFaqQuerySchema.shape.surface.safeParse('SUPPORT_CENTER').success).toBe(true);
+    expect(listSupportFaqQuerySchema.shape.surface.safeParse('LANDING').success).toBe(true);
+    expect(supportFaqSurfaceSchema.options).toEqual(['SUPPORT_CENTER', 'LANDING']);
   });
 });
