@@ -127,6 +127,7 @@ export const ROWS = Object.freeze([
       'infra-rehearsal',
       'infra-release',
       'infra-tooling',
+      'infra-load-test',
     ],
     skip: INFRA_CHECK_TARGETS,
   },

@@ -1,0 +1,22 @@
+#!/usr/sbin/nft -f
+# 부하 host에서 k6 사용자(dormduri-k6)가 여는 연결을 참조 host의 443(ingress)과 8026(가짜 메일 서버)으로만 묶는다. 나머지는
+# 거절하며 센다. 다른 사용자는 그대로 둔다(시작 전 점검의 대조 연결). 조건은 k6 사용자를 고르는 쪽으로 쓴다. 고르지 않는 쪽
+# (skuid !=)으로 쓰면 socket이 없는 kernel의 거절 응답까지 다시 거절되어 연결이 시간 초과까지 기다린다.
+# __REFERENCE_ADDRESS__는 scripts/load-host-setup.sh가 참조 host 사설 주소로 바꾼다.
+table inet dormduri_load_test
+delete table inet dormduri_load_test
+
+table inet dormduri_load_test {
+  counter k6_rejected { }
+
+  chain k6_out {
+    ip daddr __REFERENCE_ADDRESS__ tcp dport { 443, 8026 } accept
+    meta l4proto tcp counter name k6_rejected reject with tcp reset
+    counter name k6_rejected reject with icmpx admin-prohibited
+  }
+
+  chain output {
+    type filter hook output priority 0; policy accept;
+    meta skuid "dormduri-k6" jump k6_out
+  }
+}

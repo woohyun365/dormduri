@@ -150,6 +150,7 @@ export const CI_TARGETS = Object.freeze({
   'infra-database': Object.freeze({ 'ci:test': libraryStatic }),
   'infra-rehearsal': Object.freeze({ 'ci:test': libraryStatic }),
   'infra-release': Object.freeze({ 'ci:test': libraryStatic }),
+  'infra-load-test': Object.freeze({ 'ci:test': libraryStatic }),
   'infra-tooling': Object.freeze({
     'ci:test': libraryStatic,
     'ci:check:static': target('static'),
