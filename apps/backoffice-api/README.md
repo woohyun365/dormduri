@@ -51,7 +51,9 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 - Session token은 32 byte 불투명 값이고 DB에는 SHA-256 hash만 둔다. 15분 동안 요청이 없거나 로그인 뒤 8시간이 지나면
   끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할 회수는 바로 끝낸다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
-  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 계정 비활성화, TOTP·복구 code 재발급은 재인증을 요구한다(`OA-R4`).
+  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 계정 비활성화, TOTP·복구 code 재발급, 로그인한(`FULL`) session의 passkey
+  추가는 재인증을 요구한다(`OA-R4`). passkey 추가는 route 선언이 아니라 `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고,
+  `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
 - WebAuthn은 `@simplewebauthn/server`로 origin `http://localhost:4300`, RP ID `localhost`를 확인하고 user verification을
   요구한다. TOTP(RFC 6238, SHA-1, 30초, 6자리, 앞뒤 1단계)는 직접 구현하며 비밀은 AES-256-GCM(계정 id를 AAD로)으로 저장한다.
   같은 시간 단계의 code는 다시 받지 않는다. 복구 code 10개는 hash로만 두고 한 번씩 쓴다. 비밀번호는 argon2id다.

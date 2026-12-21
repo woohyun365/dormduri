@@ -405,6 +405,44 @@ describe('backoffice login, sessions and recovery (OA-R2~OA-R5)', () => {
     await test.http.post('/access/requests').set(bearer(token)).send(body).expect(403);
   });
 
+  it('adds a passkey to a logged-in session only within five minutes of a passkey re-authentication', async () => {
+    const operator = await inviteOperator(test, owner, 'add-passkey@backoffice.test');
+    const added = new SoftwareAuthenticator();
+    const requestOptions = () =>
+      test.http.post('/auth/passkeys/options').set(bearer(operator.token));
+    const passkeyCount = () =>
+      test.prisma.adminPasskeyCredential.count({ where: { accountId: operator.accountId } });
+
+    // A session token alone cannot start adding a passkey.
+    const first = await requestOptions().expect(403);
+    expect(first.body.error.code).toBe('reauthentication_required');
+
+    await reauthenticate(test, operator);
+    test.clock.advance(5 * 60_000 - 1_000);
+    const options = await requestOptions().expect(200);
+    const register = () =>
+      test.http
+        .post('/auth/passkeys')
+        .set(bearer(operator.token))
+        .send({
+          challengeId: options.body.challengeId,
+          credential: added.register(options.body.options),
+        });
+
+    // The registration checks the window again, so options taken in time do not carry it over.
+    test.clock.advance(1_000);
+    const late = await register().expect(403);
+    expect(late.body.error.code).toBe('reauthentication_required');
+    const lateOptions = await requestOptions().expect(403);
+    expect(lateOptions.body.error.code).toBe('reauthentication_required');
+    expect(await passkeyCount()).toBe(1);
+
+    await reauthenticate(test, operator);
+    await register().expect(200);
+    expect(await passkeyCount()).toBe(2);
+    await loginWithPasskey(test, { email: operator.email, authenticator: added });
+  });
+
   it('reissues TOTP and recovery codes after a passkey re-authentication, retiring the old ones', async () => {
     const operator = await inviteOperator(test, owner, 'reissue@backoffice.test');
     const oldSecret = base32Decode(operator.totpSecret);
