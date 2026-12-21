@@ -1,10 +1,20 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
+import type { PrismaClient } from '@repo/database/client';
+import { supportTicketRateLimitErrorSchema } from '@repo/shared/support';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
 import { SupportService } from '../../../src/support/application/support.service.js';
+import {
+  SUPPORT_FAQ_CACHE_TTL_MS,
+  SupportFaqCache,
+} from '../../../src/support/cache/support-faq.cache.js';
+import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
+import { resolveIntegrationDatabaseRoleMode } from '../_support/integration-db-roles.js';
 import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
 import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+
+const HOUR_MS = 60 * 60_000;
 
 interface SupportTicketResponseBody {
   ticket: {
@@ -33,6 +43,20 @@ interface SupportFaqListResponseBody {
 
 describe('Support integration', () => {
   const suite = useIntegrationTestSuite('support_integration');
+  // The app role reads the FAQ and does not write it.
+  let admin: PrismaClient;
+
+  beforeAll(() => {
+    admin = createIntegrationAdminPrisma(suite.databaseSandbox);
+  });
+
+  afterAll(async () => {
+    await admin?.$disconnect();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   function httpServer() {
     return suite.app.getHttpServer() as Parameters<typeof request>[0];
@@ -47,6 +71,7 @@ describe('Support integration', () => {
   }
 
   beforeEach(async () => {
+    suite.app.get(SupportFaqCache).clear();
     await seedBaseSeasonFixtures(suite.prisma);
     await seedRegisteredAssignedParticipant(suite.prisma, {
       userId: 'user-a',
@@ -176,35 +201,97 @@ describe('Support integration', () => {
     ).resolves.toBe(2);
   });
 
-  it('DB가 아직 저장하지 못하는 새 분류·FAQ 출발 id·FAQ 위치는 400으로 거절하고 문의를 만들지 않는다', async () => {
-    const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
-    const ticket = { category: 'BUG', subject: '문의', body: '문의 본문' };
+  function createTicket(accessToken: string, body: Record<string, unknown> = {}) {
+    return request(httpServer())
+      .post('/api/support/tickets')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ category: 'BUG', subject: '문의', body: '문의 본문', ...body });
+  }
 
-    for (const body of [
-      { ...ticket, category: 'PRIVACY_REQUEST' },
-      { ...ticket, sourceFaqArticleId: 'faq-1' },
-    ]) {
-      const response = await request(httpServer())
-        .post('/api/support/tickets')
-        .set('Authorization', `Bearer ${userAToken}`)
-        .send(body);
-      expect([body, response.status, (response.body as { code: string }).code]).toEqual([
-        body,
-        400,
-        'INVALID_REQUEST_BODY',
-      ]);
+  async function seedPastTickets(requesterUserId: string, minutesAgo: readonly number[]) {
+    const now = await suite.prisma.getDatabaseNow();
+    const createdAts = minutesAgo.map((minutes) => new Date(now.getTime() - minutes * 60_000));
+    await admin.supportTicket.createMany({
+      data: createdAts.map((createdAt) => ({
+        requesterUserId,
+        category: 'BUG' as const,
+        subject: '지난 문의',
+        createdAt,
+      })),
+    });
+    return createdAts;
+  }
+
+  function expectRateLimited(response: request.Response, leavesAt: Date) {
+    expect(response.status, JSON.stringify(response.body)).toBe(429);
+    expect(supportTicketRateLimitErrorSchema.parse(response.body)).toEqual({
+      code: 'SUPPORT_TICKET_RATE_LIMITED',
+      retryAt: leavesAt.toISOString(),
+    });
+    const retryAfterSeconds = Number(response.headers['retry-after']);
+    expect(retryAfterSeconds).toBeGreaterThan(0);
+    expect(retryAfterSeconds).toBeLessThanOrEqual(
+      Math.ceil((leavesAt.getTime() - Date.now()) / 1000) + 5,
+    );
+  }
+
+  it('개인정보 요청 분류와 FAQ 출발 id를 저장하고 분류로 다시 읽는다', async () => {
+    await admin.supportFaqArticle.createMany({
+      data: [
+        { id: 'faq-open', category: 'OTHER', question: '질문', answer: '답변', published: true },
+        { id: 'faq-down', category: 'OTHER', question: '질문', answer: '답변', published: false },
+      ],
+    });
+    const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+
+    for (const [sourceFaqArticleId, saved] of [
+      ['faq-open', 'faq-open'],
+      ['faq-down', null],
+      ['faq-gone', null],
+    ] as const) {
+      const response = await createTicket(token, {
+        category: 'PRIVACY_REQUEST',
+        sourceFaqArticleId,
+      }).expect(201);
+      const { ticket } = response.body as SupportTicketResponseBody;
+      await expect(
+        admin.supportTicket.findUniqueOrThrow({
+          where: { id: ticket.id },
+          select: { category: true, sourceFaqArticleId: true },
+        }),
+      ).resolves.toEqual({ category: 'PRIVACY_REQUEST', sourceFaqArticleId: saved });
     }
-    expect(await suite.prisma.supportTicket.count()).toBe(0);
 
     const list = await request(httpServer())
       .get('/api/support/tickets?category=PRIVACY_REQUEST')
-      .set('Authorization', `Bearer ${userAToken}`);
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect((list.body as SupportTicketListResponseBody).items).toHaveLength(3);
+
+    // Deleting the article keeps the ticket and empties where it came from.
+    await admin.supportFaqArticle.delete({ where: { id: 'faq-open' } });
+    expect(await admin.supportTicket.count({ where: { sourceFaqArticleId: null } })).toBe(3);
+  });
+
+  it('모르는 분류와 FAQ 위치는 400으로 거절하고 문의를 만들지 않는다', async () => {
+    const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+
+    const created = await createTicket(token, { category: 'UNKNOWN' });
+    expect([created.status, (created.body as { code: string }).code]).toEqual([
+      400,
+      'INVALID_REQUEST_BODY',
+    ]);
+    expect(await admin.supportTicket.count()).toBe(0);
+
+    const list = await request(httpServer())
+      .get('/api/support/tickets?category=UNKNOWN')
+      .set('Authorization', `Bearer ${token}`);
     expect([list.status, (list.body as { code: string }).code]).toEqual([
       400,
       'INVALID_SUPPORT_TICKET_QUERY',
     ]);
 
-    for (const query of ['category=PRIVACY_REQUEST', 'surface=LANDING', 'surface=SUPPORT_CENTER']) {
+    for (const query of ['category=UNKNOWN', 'surface=UNKNOWN']) {
       const response = await request(httpServer()).get(`/api/support/faq?${query}`);
       expect([query, response.status, (response.body as { code: string }).code]).toEqual([
         query,
@@ -214,8 +301,138 @@ describe('Support integration', () => {
     }
   });
 
+  describe('문의 작성 빈도', () => {
+    it('한 시간에 다섯 건까지 받고, 이어 쓰기와 다른 회원의 문의는 세지 않는다', async () => {
+      const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
+      // The oldest one has left the hour.
+      const past = await seedPastTickets('user-a', [10, 20, 30, 50, 61]);
+
+      const fifth = await createTicket(userAToken).expect(201);
+      expectRateLimited(await createTicket(userAToken), new Date(past[3]!.getTime() + HOUR_MS));
+      expect(await admin.supportTicket.count({ where: { requesterUserId: 'user-a' } })).toBe(6);
+
+      const { ticket } = fifth.body as SupportTicketResponseBody;
+      await request(httpServer())
+        .post(`/api/support/tickets/${ticket.id}/messages`)
+        .set('Authorization', `Bearer ${userAToken}`)
+        .send({ body: '이어 쓰는 내용' })
+        .expect(201);
+      await createTicket(userBToken).expect(201);
+    });
+
+    it('24시간에 열 건까지 받는다', async () => {
+      const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const past = await seedPastTickets(
+        'user-a',
+        [90, 120, 180, 240, 300, 360, 420, 480, 1380, 1441],
+      );
+
+      await createTicket(token).expect(201);
+      expectRateLimited(await createTicket(token), new Date(past[8]!.getTime() + 24 * HOUR_MS));
+    });
+
+    it('두 한도가 함께 차면 더 늦은 시각을 알린다', async () => {
+      const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const past = await seedPastTickets('user-a', [5, 10, 15, 20, 30, 120, 180, 240, 300, 600]);
+
+      const response = await createTicket(token);
+      const dayLeavesAt = new Date(past[9]!.getTime() + 24 * HOUR_MS);
+      expect(supportTicketRateLimitErrorSchema.parse(response.body).retryAt).toBe(
+        dayLeavesAt.toISOString(),
+      );
+    });
+
+    it('같은 회원이 겹쳐 보내도 한도를 넘지 않고, 다른 회원의 겹친 문의는 모두 받는다', async () => {
+      const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
+      await seedPastTickets('user-a', [10, 20, 30, 40]);
+
+      const own = await Promise.all([1, 2, 3].map(() => createTicket(userAToken)));
+      expect(own.map((response) => response.status).sort()).toEqual([201, 429, 429]);
+      expect(await admin.supportTicket.count({ where: { requesterUserId: 'user-a' } })).toBe(5);
+
+      await admin.supportTicket.deleteMany();
+      const others = await Promise.all([createTicket(userAToken), createTicket(userBToken)]);
+      expect(others.map((response) => response.status)).toEqual([201, 201]);
+    });
+  });
+
+  it('상태를 쓸 때마다 같은 값이어도 상태가 바뀐 시각을 새로 남긴다', async () => {
+    const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+    const longAgo = new Date('2026-01-01T00:00:00.000Z');
+    const statusChangedAt = async (id: string) =>
+      (await admin.supportTicket.findUniqueOrThrow({ where: { id } })).statusChangedAt;
+    const age = (id: string) =>
+      admin.supportTicket.update({ where: { id }, data: { statusChangedAt: longAgo } });
+
+    const created = await createTicket(token).expect(201);
+    const { id } = (created.body as SupportTicketResponseBody).ticket;
+    const row = await admin.supportTicket.findUniqueOrThrow({ where: { id } });
+    expect(row.statusChangedAt).toEqual(row.createdAt);
+
+    // OPEN to WAITING_OPERATOR, then WAITING_OPERATOR again.
+    for (let write = 0; write < 2; write += 1) {
+      await age(id);
+      await request(httpServer())
+        .post(`/api/support/tickets/${id}/messages`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ body: '이어 쓰는 내용' })
+        .expect(201);
+      expect((await statusChangedAt(id)).getTime()).toBeGreaterThan(longAgo.getTime());
+    }
+
+    await age(id);
+    await supportService().resolveAsOperator(
+      { id: 'user-b', gender: 'F', campus: 'CHUNCHEON' },
+      id,
+      { status: 'CLOSED' },
+    );
+    expect((await statusChangedAt(id)).getTime()).toBeGreaterThan(longAgo.getTime());
+
+    // Turning the email copy off is not a status write.
+    await age(id);
+    await request(httpServer())
+      .patch(`/api/support/tickets/${id}/email-reply-consent`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ emailReplyConsent: false })
+      .expect(200);
+    expect(await statusChangedAt(id)).toEqual(longAgo);
+  });
+
+  it('메일 답변은 본인 문의에서 닫힌 뒤에도 끌 수 있고 다시 켤 수 없다', async () => {
+    const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+    const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
+    const created = await createTicket(userAToken, { emailReplyConsent: true }).expect(201);
+    const { id } = (created.body as SupportTicketResponseBody).ticket;
+    const consent = async () =>
+      (await admin.supportTicket.findUniqueOrThrow({ where: { id } })).emailReplyConsent;
+    const send = (token: string, body: object) =>
+      request(httpServer())
+        .patch(`/api/support/tickets/${id}/email-reply-consent`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+
+    const other = await send(userBToken, { emailReplyConsent: false }).expect(404);
+    expect(other.body).toMatchObject({ code: 'SUPPORT_TICKET_NOT_FOUND' });
+    await send(userAToken, { emailReplyConsent: true }).expect(400);
+    expect(await consent()).toBe(true);
+
+    await admin.supportTicket.update({
+      where: { id },
+      data: { status: 'CLOSED', closedAt: new Date('2026-12-01T00:00:00.000Z') },
+    });
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await send(userAToken, { emailReplyConsent: false }).expect(200);
+      expect(response.body).toMatchObject({
+        ticket: { id, status: 'CLOSED', emailReplyConsent: false },
+      });
+    }
+    expect(await consent()).toBe(false);
+  });
+
   it('FAQ API는 Support Center에 배치된 published article만 반환한다', async () => {
-    await suite.prisma.supportFaqArticle.createMany({
+    await admin.supportFaqArticle.createMany({
       data: [
         {
           id: 'faq-public',
@@ -243,7 +460,7 @@ describe('Support integration', () => {
         },
       ],
     });
-    await suite.prisma.supportFaqPlacement.createMany({
+    await admin.supportFaqPlacement.createMany({
       data: [
         {
           articleId: 'faq-public',
@@ -269,7 +486,7 @@ describe('Support integration', () => {
   });
 
   it('FAQ API는 Support Center placement 순서와 category filter를 적용한다', async () => {
-    await suite.prisma.supportFaqArticle.createMany({
+    await admin.supportFaqArticle.createMany({
       data: [
         {
           id: 'faq-support-second',
@@ -305,7 +522,7 @@ describe('Support integration', () => {
         },
       ],
     });
-    await suite.prisma.supportFaqPlacement.createMany({
+    await admin.supportFaqPlacement.createMany({
       data: [
         {
           articleId: 'faq-support-second',
@@ -343,4 +560,97 @@ describe('Support integration', () => {
       }),
     ]);
   });
+
+  it('FAQ API는 위치를 적으면 그 위치에 놓인 문안만 그 순서로 준다', async () => {
+    await admin.supportFaqArticle.createMany({
+      data: ['faq-both', 'faq-landing', 'faq-center'].map((id) => ({
+        id,
+        category: 'OTHER' as const,
+        question: `${id} 질문`,
+        answer: `${id} 답변`,
+        published: true,
+      })),
+    });
+    await admin.supportFaqPlacement.createMany({
+      data: [
+        { articleId: 'faq-both', surface: 'LANDING', sortOrder: 20 },
+        { articleId: 'faq-landing', surface: 'LANDING', sortOrder: 10 },
+        { articleId: 'faq-both', surface: 'SUPPORT_CENTER', sortOrder: 10 },
+        { articleId: 'faq-center', surface: 'SUPPORT_CENTER', sortOrder: 20 },
+      ],
+    });
+    const ids = async (query: string) => {
+      const response = await request(httpServer()).get(`/api/support/faq${query}`).expect(200);
+      return (response.body as SupportFaqListResponseBody).items.map((item) => item.id);
+    };
+
+    expect(await ids('?surface=LANDING')).toEqual(['faq-landing', 'faq-both']);
+    expect(await ids('?surface=SUPPORT_CENTER')).toEqual(['faq-both', 'faq-center']);
+    expect(await ids('')).toEqual(['faq-both', 'faq-center']);
+    // The question page belongs to the support center.
+    await request(httpServer()).get('/api/support/faq/faq-both').expect(200);
+    await request(httpServer()).get('/api/support/faq/faq-landing').expect(404);
+  });
+
+  it('고친 FAQ는 30초 안에는 앞 답이 보일 수 있고 30초가 지나면 새 답이 보인다', async () => {
+    const monotonicNow = performance.now.bind(performance);
+    let elapsedMs = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => monotonicNow() + elapsedMs);
+    await admin.supportFaqArticle.create({
+      data: {
+        id: 'faq-edited',
+        category: 'OTHER',
+        question: '처음 질문',
+        answer: '처음 답변',
+        published: true,
+        placements: { create: { surface: 'SUPPORT_CENTER', sortOrder: 1 } },
+      },
+    });
+    const question = async () => {
+      const response = await request(httpServer()).get('/api/support/faq').expect(200);
+      return (response.body as SupportFaqListResponseBody).items[0]?.question;
+    };
+
+    expect(await question()).toBe('처음 질문');
+    await admin.supportFaqArticle.update({
+      where: { id: 'faq-edited' },
+      data: { question: '고친 질문' },
+    });
+    expect(await question()).toBe('처음 질문');
+
+    elapsedMs = SUPPORT_FAQ_CACHE_TTL_MS;
+    expect(await question()).toBe('고친 질문');
+
+    // An article taken down goes away the same way.
+    await request(httpServer()).get('/api/support/faq/faq-edited').expect(200);
+    await admin.supportFaqArticle.update({
+      where: { id: 'faq-edited' },
+      data: { published: false },
+    });
+    elapsedMs += SUPPORT_FAQ_CACHE_TTL_MS;
+    await request(httpServer()).get('/api/support/faq/faq-edited').expect(404);
+    expect(await question()).toBeUndefined();
+  });
+
+  it.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
+    '사용자 API의 DB 권한은 FAQ를 읽기만 하고 쓰지 못한다',
+    async () => {
+      const article = { category: 'OTHER' as const, question: '질문', answer: '답변' };
+      await admin.supportFaqArticle.create({ data: { id: 'faq-1', ...article } });
+
+      await expect(suite.prisma.supportFaqArticle.count()).resolves.toBe(1);
+      await expect(suite.prisma.supportFaqPlacement.count()).resolves.toBe(0);
+      for (const write of [
+        () => suite.prisma.supportFaqArticle.create({ data: article }),
+        () => suite.prisma.supportFaqArticle.updateMany({ data: { published: true } }),
+        () => suite.prisma.supportFaqArticle.deleteMany(),
+        () =>
+          suite.prisma.supportFaqPlacement.create({
+            data: { articleId: 'faq-1', surface: 'LANDING' },
+          }),
+      ]) {
+        await expect(write()).rejects.toThrow(/permission denied/);
+      }
+    },
+  );
 });

@@ -39,7 +39,11 @@ export type SupportTicketMessageRecord = Prisma.SupportTicketMessageGetPayload<{
 
 export type SupportTicketRepositoryClient = Pick<
   Prisma.TransactionClient,
-  'supportTicket' | 'supportTicketMessage' | 'reportCase' | 'seasonParticipant'
+  | 'supportTicket'
+  | 'supportTicketMessage'
+  | 'supportFaqArticle'
+  | 'reportCase'
+  | 'seasonParticipant'
 >;
 
 @Injectable()
@@ -136,6 +140,32 @@ export class SupportTicketRepository {
     });
   }
 
+  /** Creation times of the member's tickets written after `since`, latest first. */
+  async listRecentTicketCreatedAts(input: {
+    client: SupportTicketRepositoryClient;
+    requesterUserId: string;
+    since: Date;
+    limit: number;
+  }): Promise<Date[]> {
+    const tickets = await input.client.supportTicket.findMany({
+      where: { requesterUserId: input.requesterUserId, createdAt: { gt: input.since } },
+      orderBy: [{ createdAt: 'desc' }],
+      take: input.limit,
+      select: { createdAt: true },
+    });
+    return tickets.map((ticket) => ticket.createdAt);
+  }
+
+  findPublishedFaqArticle(input: {
+    client: SupportTicketRepositoryClient;
+    articleId: string;
+  }): Promise<{ id: string } | null> {
+    return input.client.supportFaqArticle.findFirst({
+      where: { id: input.articleId, published: true },
+      select: { id: true },
+    });
+  }
+
   listMessages(input: {
     ticketId: string;
     client?: SupportTicketRepositoryClient;
@@ -157,6 +187,7 @@ export class SupportTicketRepository {
     relatedEntityId?: string | null;
     appealCategory?: SupportTicketRecord['appealCategory'];
     emailReplyConsent: boolean;
+    sourceFaqArticleId: string | null;
     now: Date;
   }): Promise<{ ticket: SupportTicketRecord; message: SupportTicketMessageRecord }> {
     const ticket = await input.client.supportTicket.create({
@@ -168,6 +199,8 @@ export class SupportTicketRepository {
         relatedEntityId: input.relatedEntityId ?? null,
         appealCategory: input.appealCategory ?? null,
         emailReplyConsent: input.emailReplyConsent,
+        sourceFaqArticleId: input.sourceFaqArticleId,
+        statusChangedAt: input.now,
         lastMessageAt: input.now,
         createdAt: input.now,
         updatedAt: input.now,
@@ -218,12 +251,27 @@ export class SupportTicketRepository {
       where: { id: input.ticketId },
       data: {
         status: input.status,
+        statusChangedAt: input.now,
         ...(input.lastMessageAt ? { lastMessageAt: input.lastMessageAt } : {}),
         ...(input.closedAt !== undefined ? { closedAt: input.closedAt } : {}),
         updatedAt: input.now,
       },
       select: supportTicketSelect,
     });
+  }
+
+  /** Turns off the email copy of replies on the member's own ticket, in any status. Null when it is not theirs. */
+  async turnOffOwnedEmailReplies(input: {
+    ticketId: string;
+    requesterUserId: string;
+    now: Date;
+  }): Promise<SupportTicketRecord | null> {
+    const [ticket] = await this.prisma.supportTicket.updateManyAndReturn({
+      where: { id: input.ticketId, requesterUserId: input.requesterUserId },
+      data: { emailReplyConsent: false, updatedAt: input.now },
+      select: supportTicketSelect,
+    });
+    return ticket ?? null;
   }
 }
 

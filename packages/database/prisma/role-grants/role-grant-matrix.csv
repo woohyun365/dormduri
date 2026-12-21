@@ -38,9 +38,9 @@ SupportTicket,app_readonly,SELECT,-secret -content
 SupportTicket,backoffice_runtime,SELECT,status lastMessageAt
 SupportTicketMessage,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicketMessage,app_readonly,SELECT,-secret -content
-SupportFaqArticle,app_runtime,SELECT INSERT UPDATE DELETE,
+SupportFaqArticle,app_runtime,SELECT,
 SupportFaqArticle,app_readonly,SELECT,-secret -content
-SupportFaqPlacement,app_runtime,SELECT INSERT UPDATE DELETE,
+SupportFaqPlacement,app_runtime,SELECT,
 SupportFaqPlacement,app_readonly,SELECT,-secret -content
 LegalDocumentVersion,app_runtime,SELECT,
 LegalDocumentVersion,backoffice_runtime,SELECT INSERT,

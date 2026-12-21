@@ -428,6 +428,15 @@ describe('DB role grant table', () => {
     ).toEqual([]);
   });
 
+  it('사용자 API는 FAQ를 읽기만 한다', () => {
+    // The backoffice owns FAQ writes; the first copy came with a migration.
+    for (const table of ['SupportFaqArticle', 'SupportFaqPlacement']) {
+      expect(rowsFor(table, 'app_runtime').map(describeRow)).toEqual([
+        `${table},app_runtime,SELECT,`,
+      ]);
+    }
+  });
+
   it('worker·disclosure·backoffice는 정한 범위 밖 권한을 받지 않는다', () => {
     // The worker credential reaches AuthMailOutboxEvent to end a deleted member's queued legal revision notice
     // mails in the deletion transaction and to delete verification mail rows after 90 days (data-retention.md,

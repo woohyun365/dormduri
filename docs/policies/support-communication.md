@@ -46,16 +46,23 @@
 
 ## API/access baseline
 
-| API                                                              | access    | 정책                                                                                                                                |
-| ---------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/support/faq`, `GET /api/support/faq/:articleId`        | public    | `published=true` FAQ만 반환하고 unpublished article은 숨긴다. `surface` query가 있으면 해당 공개 노출 위치에 배치된 FAQ만 반환한다. |
-| `POST /api/support/tickets`                                      | protected | 본인 ticket 생성 + 첫 사용자 메시지를 같은 transaction으로 기록한다.                                                                |
-| `GET /api/support/tickets`, `GET /api/support/tickets/:ticketId` | protected | 본인 ticket만 list/detail 조회할 수 있다.                                                                                           |
-| `POST /api/support/tickets/:ticketId/messages`                   | protected | `CLOSED`가 아니면 본인 follow-up을 append하고 `WAITING_OPERATOR`로 전환한다.                                                        |
+| API                                                              | access    | 정책                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/support/faq`, `GET /api/support/faq/:articleId`        | public    | `published=true` FAQ만 반환하고 unpublished article은 숨긴다. 목록은 `surface` query의 노출 위치(`SUPPORT_CENTER`·`LANDING`, 없으면 `SUPPORT_CENTER`)에 배치된 FAQ만 그 위치의 순서로 반환하고, 질문 하나는 고객센터에 배치된 FAQ만 연다. |
+| `POST /api/support/tickets`                                      | protected | 본인 ticket 생성 + 첫 사용자 메시지를 같은 transaction으로 기록한다. 작성 한도와 FAQ 출발 기록은 SC-R3을 따른다.                                                                                                                          |
+| `GET /api/support/tickets`, `GET /api/support/tickets/:ticketId` | protected | 본인 ticket만 list/detail 조회할 수 있다. 합성 계정은 목록만 읽는다([account.md](./account.md) AC-R19).                                                                                                                                   |
+| `POST /api/support/tickets/:ticketId/messages`                   | protected | `CLOSED`가 아니면 본인 follow-up을 append하고 `WAITING_OPERATOR`로 전환한다.                                                                                                                                                              |
+| `PATCH /api/support/tickets/:ticketId/email-reply-consent`       | protected | 본인 ticket의 이메일 회신을 끈다. `false`만 받고 닫힌 ticket도 받는다.                                                                                                                                                                    |
 
 **SC-R1** 운영 queue 조회·답변·해결은 사용자 API route가 없다. 사용자 session은 운영 권한을 주지 않고, 운영 경로는 백오피스가
 운영자 신원·권한·감사와 함께 둔다. 그 경로에서 운영자 답변은 답변 메시지를 append하고 ticket을 `WAITING_USER`·`RESOLVED`·`CLOSED`
 가운데 하나로 전환하며, 해결은 메시지 없이 `RESOLVED`·`CLOSED`로 수렴한다.
+
+**SC-R3** 회원 한 명은 문의를 최근 1시간에 5건, 최근 24시간에 10건까지 새로 만들 수 있다. 이의 신청과 개인정보 요청도 같은 한도에
+들어가고, 이어 쓰기는 세지 않는다. 한도를 넘으면 `SUPPORT_TICKET_RATE_LIMITED`(429)와 다시 보낼 수 있는 시각(`retryAt`,
+`Retry-After` header)으로 거절하고 문의를 만들지 않는다. 두 한도가 함께 차면 더 늦은 시각을 알린다. 시각은 DB 시계로 재고, 셈과
+생성을 한 Serializable transaction에서 해 겹쳐 보낸 요청도 한도를 넘지 못한다. FAQ를 읽고 온 문의는 마지막으로 연 FAQ의 id를 함께
+기록하며, 없거나 내린 FAQ면 비워 두고 문의는 받는다.
 
 ## Appeal policy
 
@@ -69,19 +76,21 @@
 
 ## Email optional consent
 
-| 항목           | 정책                                                                                   |
-| -------------- | -------------------------------------------------------------------------------------- |
-| 기본 채널      | in-app support inbox / notification                                                    |
-| 이메일 회신    | 사용자가 ticket별로 선택한 경우에만 발송                                               |
-| 이메일 payload | ticket 상태, 답변 요약, 앱 내 확인 유도. 신고 원문/RRPD/민감 첨부 원문은 포함하지 않음 |
-| 동의 철회      | ticket 답변 전까지 철회 가능. 철회 후에는 in-app만 사용                                |
-| 운영 로그      | 이메일 발송 성공/실패, provider message id, retry 상태를 민감값 없이 기록              |
+| 항목           | 정책                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| 기본 채널      | in-app support inbox / notification                                                        |
+| 이메일 회신    | 사용자가 ticket별로 선택한 경우에만 발송                                                   |
+| 이메일 payload | ticket 상태, 답변 요약, 앱 내 확인 유도. 신고 원문/RRPD/민감 첨부 원문은 포함하지 않음     |
+| 동의 철회      | 답변 뒤와 닫힌 ticket을 포함해 언제든 끌 수 있고 다시 켜지 않는다. 끈 뒤에는 in-app만 사용 |
+| 운영 로그      | 이메일 발송 성공/실패, provider message id, retry 상태를 민감값 없이 기록                  |
 
 ## FAQ policy
 
 - FAQ는 공개 도움말 콘텐츠이며 개인 사건/신고 결과를 포함하지 않는다.
 - FAQ 항목은 `question`, `answer`, `category`, `published`, `updatedAt`을 기본 속성으로 본다.
 - FAQ 공개 노출 위치는 article content와 분리해 관리한다. Landing 같은 공개 위치는 `published=true` article 중 해당 surface placement가 있는 항목만 노출한다.
+- FAQ의 원본은 DB 하나이고, 처음 문안 11건은 migration이 한 번 넣는다. 사용자 API는 FAQ를 읽기만 한다.
+- 고치거나 내린 FAQ는 최대 30초 안에 공개 화면에 반영된다(사용자 API가 읽은 답을 instance마다 30초까지 다시 쓴다).
 - FAQ는 support ticket을 대체하지 않는다. 사용자가 해결하지 못한 경우 ticket 생성으로 이어져야 한다.
 - 신고/제재/개인정보/탈퇴 FAQ는 각 official policy 문서의 source-of-truth를 요약해야 하며, 정책 owner와 충돌하면 policy 문서를 우선한다.
 
@@ -116,10 +125,11 @@ MVP의 사용자 통지는 in-app notification이 primary다. Push와 native ema
 
 ## 변경 이력
 
-| 날짜       | 변경 내용                                                                                                | 관련 이슈         |
-| ---------- | -------------------------------------------------------------------------------------------------------- | ----------------- |
-| 2026-06-08 | support ticket, appeal, FAQ, email optional consent, notification handoff baseline을 추가했다            | #79 / #220 / #196 |
-| 2026-06-08 | support ticket/FAQ backend route, capability, self-only access, notification writer 구현 기준을 반영했다 | #79 / #220        |
-| 2026-06-22 | FAQ 공개 surface placement 기준을 추가해 Landing 노출과 support center 노출을 분리했다                   | Landing FAQ       |
-| 2026-07-08 | 신고 처리 결과 이의 경로를 `APPEAL` + `REPORT_RESULT`로 명시하고, 텍스트-only 이의 신청 범위를 추가했다  | #263 / #264       |
-| 2026-12-08 | 운영 문의 route 행을 API 표에서 빼고 SC-R1(운영 경로는 백오피스, 답변·해결 상태 전환)을 두었다           | #1151             |
+| 날짜       | 변경 내용                                                                                                                                                                                             | 관련 이슈         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| 2026-06-08 | support ticket, appeal, FAQ, email optional consent, notification handoff baseline을 추가했다                                                                                                         | #79 / #220 / #196 |
+| 2026-06-08 | support ticket/FAQ backend route, capability, self-only access, notification writer 구현 기준을 반영했다                                                                                              | #79 / #220        |
+| 2026-06-22 | FAQ 공개 surface placement 기준을 추가해 Landing 노출과 support center 노출을 분리했다                                                                                                                | Landing FAQ       |
+| 2026-07-08 | 신고 처리 결과 이의 경로를 `APPEAL` + `REPORT_RESULT`로 명시하고, 텍스트-only 이의 신청 범위를 추가했다                                                                                               | #263 / #264       |
+| 2026-12-08 | 운영 문의 route 행을 API 표에서 빼고 SC-R1(운영 경로는 백오피스, 답변·해결 상태 전환)을 두었다                                                                                                        | #1151             |
+| 2026-12-21 | SC-R3(문의 작성 한도 1시간 5건·24시간 10건, FAQ 출발 기록)을 두고, FAQ 노출 위치에 Landing을 더해 처음 문안과 30초 반영을 적었다. 이메일 회신은 언제든 끌 수 있게 하고 합성 계정의 목록 읽기를 적었다 | #1358             |

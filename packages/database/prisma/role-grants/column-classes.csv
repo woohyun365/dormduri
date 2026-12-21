@@ -280,6 +280,8 @@ SupportTicket,relatedEntityId,reference
 SupportTicket,appealCategory,operational
 SupportTicket,emailReplyConsent,operational
 SupportTicket,lastMessageAt,operational
+SupportTicket,statusChangedAt,operational
+SupportTicket,sourceFaqArticleId,reference
 SupportTicket,closedAt,operational
 SupportTicket,createdAt,operational
 SupportTicket,updatedAt,operational
@@ -288,6 +290,7 @@ SupportTicketMessage,ticketId,reference
 SupportTicketMessage,senderType,operational
 SupportTicketMessage,senderUserId,reference
 SupportTicketMessage,body,content
+SupportTicketMessage,operatorAuditEventId,operational
 SupportTicketMessage,createdAt,operational
 SupportFaqArticle,id,reference
 SupportFaqArticle,category,operational
