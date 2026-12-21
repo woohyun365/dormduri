@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "playwright test",
-    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/account-*\" --filter @repo/shared build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter \"@repo/account-*\" --filter @repo/shared build",
     "ci:lint": "eslint",
     "ci:typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "pnpm run ci:prepare && pnpm run ci:lint",
@@ -24,6 +24,7 @@
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
+    "socket.io-client": "^4.8.4",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:"
   },

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   createRealtimePlatformSettings,
+  DEFAULT_REALTIME_ADAPTER_MESSAGE_KEY_BASE64,
+  readRealtimeAdapterMessageKey,
   readRealtimeProxyProfile,
 } from './realtime-platform.config.js';
 import { API_ENV_VALIDATION_SCHEMA } from '../config/composition/api-config.registry.js';
@@ -104,5 +106,33 @@ describe('realtime ticket rate settings', () => {
     const env = { NODE_ENV: 'test', [key]: '0' };
     expect(() => createRealtimePlatformSettings(env)).toThrow();
     expect(API_ENV_VALIDATION_SCHEMA.validate(env).error).toBeDefined();
+  });
+});
+
+describe('realtime adapter message key', () => {
+  const productionKey = Buffer.alloc(32, 7).toString('base64');
+
+  it('uses the local key outside production and the given key in production', () => {
+    expect(readRealtimeAdapterMessageKey({ NODE_ENV: 'test' })).toBe(
+      DEFAULT_REALTIME_ADAPTER_MESSAGE_KEY_BASE64,
+    );
+    expect(
+      readRealtimeAdapterMessageKey({
+        NODE_ENV: 'production',
+        REALTIME_ADAPTER_MESSAGE_KEY_BASE64: productionKey,
+      }),
+    ).toBe(productionKey);
+  });
+
+  it('refuses the local key in production, given or defaulted', () => {
+    expect(() => readRealtimeAdapterMessageKey({ NODE_ENV: 'production' })).toThrow(
+      'must not be the local key',
+    );
+    expect(() =>
+      readRealtimeAdapterMessageKey({
+        NODE_ENV: 'production',
+        REALTIME_ADAPTER_MESSAGE_KEY_BASE64: DEFAULT_REALTIME_ADAPTER_MESSAGE_KEY_BASE64,
+      }),
+    ).toThrow('must not be the local key');
   });
 });

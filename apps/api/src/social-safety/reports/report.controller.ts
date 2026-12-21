@@ -4,7 +4,7 @@ import {
   listReportsQuerySchema,
   type ListReportsQuery,
   type CreateReportRequest,
-} from '@repo/shared/social-safety/report';
+} from '@repo/safety-contract';
 import { RequireCapability } from '../../auth/access/auth-access.decorator.js';
 import { CurrentUser } from '../../auth/access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';

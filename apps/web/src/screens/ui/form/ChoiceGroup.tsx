@@ -8,7 +8,7 @@ export type Choice<Value extends string> = { readonly value: Value; readonly lab
 // A few choices side by side, one of them picked (campus, gender): native radios, so the arrow keys move the choice.
 // On a phone too narrow for all of them (the three campuses under 375px) the last ones take the next row.
 // The picked one has the brand edge, fill and a heavier name besides its dot.
-export function AuthChoiceGroup<Value extends string>({
+export function ChoiceGroup<Value extends string>({
   label,
   options,
   value,

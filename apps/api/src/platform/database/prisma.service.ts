@@ -1,7 +1,7 @@
 import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Pool } from 'pg';
+import { Pool, type QueryResult, type QueryResultRow } from 'pg';
 import { Prisma, PrismaClient } from '@repo/database/client';
 import { getCurrentTimestamp } from '@repo/database/sql';
 import databaseConfig from './database.config.js';
@@ -195,6 +195,17 @@ export abstract class ManagedPrismaClient
     this.unregisterPoolMetrics?.();
     await this.$disconnect();
     await this.pool.end();
+  }
+
+  /**
+   * One raw query on this client's pool, for a platform library that speaks `pg` and brings its own SQL (the
+   * Socket.IO Postgres adapter). Product code uses TypedSQL instead.
+   */
+  queryPool<Row extends QueryResultRow = QueryResultRow>(
+    text: string,
+    values?: unknown[],
+  ): Promise<QueryResult<Row>> {
+    return this.pool.query<Row>(text, values);
   }
 
   snapshotPoolMetrics() {

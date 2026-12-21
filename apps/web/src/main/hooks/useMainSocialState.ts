@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo } from 'react';
-import type { ReportReason } from '@repo/shared/social-safety/report';
+import type { ReportReason } from '@repo/safety-contract';
 import type { BlockedUser } from '@/social-safety/model/socialSafety.types';
 
 export function useMainSocialState(showToast: (msg: string) => void, scopeKey?: string) {

@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  supportAppealCategorySchema,
+  supportFaqSurfaceSchema,
+  supportTicketCategorySchema,
+  supportTicketStatusSchema,
+} from '../support/contract.js';
 
 /**
  * Backoffice API contract (apps/backoffice-api ↔ apps/backoffice-web BFF). The browser never calls
@@ -11,6 +17,7 @@ import { z } from 'zod';
 export const backofficePermissionSchema = z.enum([
   'admin:account:invite',
   'admin:account:deactivate',
+  'admin:account:password-reset',
   'admin:access:request',
   'admin:access:approve',
   'admin:audit:read',
@@ -142,6 +149,15 @@ export const passkeyRegistrationRequestSchema = z.strictObject({
 export const totpConfirmRequestSchema = z.strictObject({
   code: totpCodeSchema,
 });
+/** The operator's own password. The recent re-authentication stands in for the current password (OA-R4). */
+export const passwordChangeRequestSchema = z.strictObject({
+  newPassword: passwordSchema,
+});
+/** Sent without a session. The code alone finds the account, so the request names none. */
+export const passwordResetCompleteRequestSchema = z.strictObject({
+  code: oneTimeCodeSchema,
+  newPassword: passwordSchema,
+});
 
 export const invitationCreateRequestSchema = z.strictObject({
   email: emailSchema,
@@ -205,6 +221,90 @@ export const auditReviewRequestSchema = z.strictObject({
   note: z.string().trim().min(1).max(500).optional(),
 });
 
+/** Days a privacy request may take from the day it was received (support ticket category `PRIVACY_REQUEST`). */
+export const PRIVACY_REQUEST_DUE_DAYS = 10;
+
+/**
+ * Support ticket queue. The wait is the time since the last message. The appeal kind narrows appeals only, and the
+ * deadline filter and order narrow privacy requests only, so each names its category. The cursor is the API's own text.
+ */
+export const backofficeSupportTicketQueueQuerySchema = z
+  .strictObject({
+    status: supportTicketStatusSchema.optional(),
+    category: supportTicketCategorySchema.optional(),
+    appealCategory: supportAppealCategorySchema.optional(),
+    minWaitSeconds: z.coerce.number().int().min(0).optional(),
+    dueWithinDays: z.coerce.number().int().min(0).max(PRIVACY_REQUEST_DUE_DAYS).optional(),
+    sort: z.enum(['LONGEST_WAIT', 'NEWEST', 'PRIVACY_REQUEST_DUE']).default('LONGEST_WAIT'),
+    cursor: z.string().trim().min(1).max(512).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .refine((query) => query.appealCategory === undefined || query.category === 'APPEAL', {
+    path: ['appealCategory'],
+    message: 'appealCategory narrows the APPEAL category',
+  })
+  .refine(
+    (query) =>
+      (query.dueWithinDays === undefined && query.sort !== 'PRIVACY_REQUEST_DUE') ||
+      query.category === 'PRIVACY_REQUEST',
+    { path: ['category'], message: 'a deadline belongs to the PRIVACY_REQUEST category' },
+  );
+
+// A reply, resolve or close request is `replySupportTicketRequestSchema` or `resolveSupportTicketRequestSchema`
+// of `@repo/shared/support`; the backoffice adds no second shape for them.
+
+const faqPlacementsSchema = z
+  .array(z.strictObject({ surface: supportFaqSurfaceSchema, sortOrder: z.number().int().min(0) }))
+  .refine((rows) => new Set(rows.map((row) => row.surface)).size === rows.length, {
+    message: 'one placement per surface',
+  });
+
+/** A new article is a draft: it is shown only after a publication request. */
+export const backofficeFaqArticleCreateRequestSchema = z.strictObject({
+  category: supportTicketCategorySchema,
+  question: z.string().trim().min(1).max(200),
+  answer: z.string().trim().min(1).max(4_000),
+  placements: faqPlacementsSchema,
+});
+/**
+ * Replaces the content and placements. `expectedUpdatedAt` is the `updatedAt` the operator read; the API refuses the
+ * request as a conflict when the article changed since, so one operator does not overwrite another.
+ */
+export const backofficeFaqArticleUpdateRequestSchema =
+  backofficeFaqArticleCreateRequestSchema.extend({
+    expectedUpdatedAt: z.iso.datetime({ offset: true }),
+  });
+/** Publishes (`true`) or takes down (`false`) the version the operator read. */
+export const backofficeFaqPublicationRequestSchema = z.strictObject({
+  published: z.boolean(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }),
+});
+export const backofficeFaqArticleListQuerySchema = z.strictObject({
+  category: supportTicketCategorySchema.optional(),
+  surface: supportFaqSurfaceSchema.optional(),
+  published: z.stringbool({ truthy: ['true'], falsy: ['false'] }).optional(),
+});
+
+export const backofficeSupportInquiryStatsDaysSchema = z.literal([7, 30, 90]);
+export const backofficeSupportInquiryStatsQuerySchema = z.strictObject({
+  days: z.coerce.number().pipe(backofficeSupportInquiryStatsDaysSchema).default(30),
+});
+
+export type BackofficeSupportTicketQueueQuery = z.infer<
+  typeof backofficeSupportTicketQueueQuerySchema
+>;
+export type BackofficeFaqArticleCreateRequest = z.infer<
+  typeof backofficeFaqArticleCreateRequestSchema
+>;
+export type BackofficeFaqArticleUpdateRequest = z.infer<
+  typeof backofficeFaqArticleUpdateRequestSchema
+>;
+export type BackofficeFaqPublicationRequest = z.infer<typeof backofficeFaqPublicationRequestSchema>;
+export type BackofficeFaqArticleListQuery = z.infer<typeof backofficeFaqArticleListQuerySchema>;
+export type BackofficeSupportInquiryStatsQuery = z.infer<
+  typeof backofficeSupportInquiryStatsQuerySchema
+>;
+
 export type LoginPasswordRequest = z.infer<typeof loginPasswordRequestSchema>;
 export type LoginPasskeyRequest = z.infer<typeof loginPasskeyRequestSchema>;
 export type LoginTotpRequest = z.infer<typeof loginTotpRequestSchema>;
@@ -214,6 +314,8 @@ export type RegistrationRequest = z.infer<typeof registrationRequestSchema>;
 export type ReauthenticationRequest = z.infer<typeof reauthenticationRequestSchema>;
 export type PasskeyRegistrationRequest = z.infer<typeof passkeyRegistrationRequestSchema>;
 export type TotpConfirmRequest = z.infer<typeof totpConfirmRequestSchema>;
+export type PasswordChangeRequest = z.infer<typeof passwordChangeRequestSchema>;
+export type PasswordResetCompleteRequest = z.infer<typeof passwordResetCompleteRequestSchema>;
 export type InvitationCreateRequest = z.infer<typeof invitationCreateRequestSchema>;
 export type AccountDeactivateRequest = z.infer<typeof accountDeactivateRequestSchema>;
 export type AccessRequestCreateRequest = z.infer<typeof accessRequestCreateRequestSchema>;

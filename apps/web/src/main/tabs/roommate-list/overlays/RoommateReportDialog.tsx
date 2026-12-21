@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { REPORT_DETAIL_MAX_LENGTH } from '@repo/shared/social-safety/report';
+import { REPORT_DETAIL_MAX_LENGTH } from '@repo/safety-contract';
 import { RoommateActionConfirmationDialog } from './RoommateActionConfirmationDialog';
 import {
   getReportReasonOptions,
@@ -9,7 +9,7 @@ import type {
   RoommateActionDialogState,
   RoommateProfileReportFormValue,
 } from '../hooks/useRoommateActions';
-import type { ReportReason } from '@repo/shared/social-safety/report';
+import type { ReportReason } from '@repo/safety-contract';
 
 interface RoommateReportDialogProps {
   readonly state: RoommateActionDialogState;

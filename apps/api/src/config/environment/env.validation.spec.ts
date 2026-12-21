@@ -43,6 +43,7 @@ function productionEnv(overrides: Record<string, string | undefined> = {}) {
     [ROOMMATE_SEARCH_CURSOR_HMAC_SECRET_ENV]: 'production-roommate-search-secret',
     [PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET_ENV]: 'production-profile-detail-secret',
     [CHAT_THREAD_LIST_CURSOR_HMAC_SECRET_ENV]: 'production-chat-thread-list-secret',
+    REALTIME_ADAPTER_MESSAGE_KEY_BASE64: validBase64Key,
     EMAIL_PROVIDER: 'ses',
     SES_REGION: 'ap-northeast-2',
     SES_FROM_EMAIL: 'no-reply@example.com',
@@ -169,6 +170,18 @@ describe('envValidationSchema', () => {
     expect(
       errorPaths(productionEnv({ AUTH_MAIL_ENVELOPE_ENCRYPTION_KEY_BASE64: undefined })),
     ).toContain('AUTH_MAIL_ENVELOPE_ENCRYPTION_KEY_BASE64');
+  });
+
+  it('requires the realtime adapter message key in production as base64', () => {
+    expect(errorPaths(productionEnv())).not.toContain('REALTIME_ADAPTER_MESSAGE_KEY_BASE64');
+    expect(errorPaths(productionEnv({ REALTIME_ADAPTER_MESSAGE_KEY_BASE64: undefined }))).toContain(
+      'REALTIME_ADAPTER_MESSAGE_KEY_BASE64',
+    );
+    expect(
+      errorPaths(
+        productionEnv({ REALTIME_ADAPTER_MESSAGE_KEY_BASE64: 'REPLACE_WITH_BASE64_32_BYTE_KEY' }),
+      ),
+    ).toContain('REALTIME_ADAPTER_MESSAGE_KEY_BASE64');
   });
 
   it('rejects production placeholders and local default secret values', () => {

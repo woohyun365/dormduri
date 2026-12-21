@@ -4,8 +4,9 @@ import type { UserNotification } from '@repo/shared/notifications';
 import type {
   EnforcementNotice,
   EnforcementNoticeListResponse,
-} from '@repo/shared/social-safety/enforcement';
-import type { ReportListItem, ReportListResponse } from '@repo/shared/social-safety/report';
+  ReportListItem,
+  ReportListResponse,
+} from '@repo/safety-contract';
 import type { SupportFaqItem, SupportTicketResponse } from '@repo/shared/support';
 import {
   createPreviousSeasonProfileResponse,

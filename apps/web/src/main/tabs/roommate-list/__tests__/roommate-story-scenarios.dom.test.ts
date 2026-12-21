@@ -8,7 +8,7 @@ import {
 } from '@repo/shared/roommate-search/contract';
 import { bookmarkListResponseSchema } from '@repo/shared/social-safety/bookmark';
 import { createBlockResponseSchema } from '@repo/shared/social-safety/block';
-import { createReportResponseSchema } from '@repo/shared/social-safety/report';
+import { createReportResponseSchema } from '@repo/safety-contract';
 import { render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';

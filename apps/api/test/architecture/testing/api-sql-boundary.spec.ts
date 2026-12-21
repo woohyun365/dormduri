@@ -217,6 +217,13 @@ describe('API SQL boundary inventory', () => {
     });
   });
 
+  it('keeps PrismaService.queryPool, which runs SQL it is given, to the Socket.IO adapter facade', () => {
+    // The adapter brings its own statements; its facade takes only those (realtime-adapter-pool.ts).
+    expect(findProductionFilesMatching(/\.queryPool\(/)).toEqual([
+      'src/realtime/transport/realtime-cluster-adapter.service.ts',
+    ]);
+  });
+
   it('keeps generated SQL imports on the index surface', () => {
     const deepSqlImportPattern = /@repo\/database\/sql\/|generated\/prisma\/sql\//;
     expect(findProductionFilesMatching(deepSqlImportPattern)).toEqual([]);

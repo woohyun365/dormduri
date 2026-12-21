@@ -50,6 +50,7 @@
       "@prisma/client",
       "@prometheus-io/client",
       "@rolldown/plugin-babel",
+      "@socket.io/postgres-adapter",
       "@swc/cli",
       "@swc/core",
       "@tabler/icons-react",
@@ -78,6 +79,8 @@
       "reflect-metadata",
       "rxjs",
       "socket.io",
+      "socket.io-adapter",
+      "socket.io-client",
       "sonner",
       "source-map-support",
       "supertest",
@@ -93,6 +96,7 @@
       "@repo/profile-contract",
       "@repo/profile-util",
       "@repo/retention-data-access",
+      "@repo/safety-contract",
       "@repo/shared",
       "@repo/tsconfig"
     ],
@@ -178,6 +182,7 @@
       "@aws-sdk/client-secrets-manager",
       "@aws-sdk/client-sesv2",
       "@node-rs/argon2",
+      "@socket.io/postgres-adapter",
       "dotenv",
       "helmet",
       "joi",
@@ -185,6 +190,8 @@
       "reflect-metadata",
       "rxjs",
       "socket.io",
+      "socket.io-adapter",
+      "socket.io-client",
       "source-map-support"
     ],
     "api-observability": ["@prometheus-io/client"],
@@ -202,6 +209,7 @@
     "@repo/profile-contract",
     "@repo/profile-util",
     "@repo/retention-data-access",
+    "@repo/safety-contract",
     "@repo/shared",
     "@repo/tsconfig"
   ]

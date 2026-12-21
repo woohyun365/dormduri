@@ -90,6 +90,8 @@ ChatRealtimeOutboxEvent,retention_worker,SELECT,id eventType aggregateType aggre
 ChatRealtimeEventRecipient,app_runtime,SELECT INSERT UPDATE DELETE,
 ChatRealtimeEventRecipient,app_readonly,SELECT,-secret -content
 ChatRealtimeEventRecipient,retention_worker,INSERT,
+SocketIoAttachment,app_runtime,SELECT INSERT DELETE,
+SocketIoAttachment,app_readonly,SELECT,-secret -content
 OperatorAlert,app_runtime,SELECT INSERT UPDATE DELETE,
 OperatorAlert,app_readonly,SELECT,-secret -content
 OperatorAlert,retention_worker,SELECT,id createdAt

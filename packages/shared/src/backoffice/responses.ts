@@ -1,11 +1,20 @@
 import { z } from 'zod';
 import {
+  supportAppealCategorySchema,
+  supportFaqSurfaceSchema,
+  supportMessageSenderTypeSchema,
+  supportTicketCategorySchema,
+  supportTicketPageInfoSchema,
+  supportTicketStatusSchema,
+} from '../support/contract.js';
+import {
   accessRequestKindSchema,
   accessRequestStatusSchema,
   backofficeErrorCodeSchema,
   backofficePermissionSchema,
   backofficeRoleSchema,
   backofficeSessionScopeSchema,
+  backofficeSupportInquiryStatsDaysSchema,
 } from './contract.js';
 
 /**
@@ -114,6 +123,13 @@ export const accountListResponseSchema = z.object({
 /** The invitation code appears once; the owner hands it to the new operator out of band. */
 export const invitationCreatedResponseSchema = z.object({
   invitationId: idSchema,
+  code: z.string().min(16).max(128),
+  expiresAt: isoDateTimeSchema,
+});
+
+/** The reset code appears once; the owner hands it to the operator out of band. */
+export const passwordResetIssuedResponseSchema = z.object({
+  resetId: idSchema,
   code: z.string().min(16).max(128),
   expiresAt: isoDateTimeSchema,
 });
@@ -231,6 +247,118 @@ export const operationsOverviewResponseSchema = z.object({
     .refine((kinds) => new Set(kinds).size === kinds.length, { message: 'each kind once' }),
 });
 
+// Support tickets and FAQ articles belong to the member service, whose ids are not all UUIDs.
+const supportIdSchema = z.string().min(1).max(128);
+
+const supportTicketQueueRowShape = {
+  id: supportIdSchema,
+  category: supportTicketCategorySchema,
+  status: supportTicketStatusSchema,
+  createdAt: isoDateTimeSchema,
+  lastMessageAt: isoDateTimeSchema,
+  appealCategory: supportAppealCategorySchema.nullable(),
+  /** The end of the last day (Korea time) a privacy request may take; null for every other category. */
+  privacyRequestDueAt: nullableDateTimeSchema,
+};
+const hasPrivacyDeadline = (ticket: { category: string; privacyRequestDueAt: string | null }) =>
+  (ticket.category === 'PRIVACY_REQUEST') === (ticket.privacyRequestDueAt !== null);
+const privacyDeadlineMessage = {
+  path: ['privacyRequestDueAt'],
+  message: 'a privacy request and only a privacy request has a deadline',
+};
+
+/**
+ * Support ticket queue. A row names no subject, body or requester (operator-access.md OA-R12). The support schemas are
+ * strict, so a member's data the API adds by mistake fails the BFF parse instead of being dropped unseen.
+ */
+export const backofficeSupportTicketQueueResponseSchema = z.strictObject({
+  items: z.array(
+    z.strictObject(supportTicketQueueRowShape).refine(hasPrivacyDeadline, privacyDeadlineMessage),
+  ),
+  pageInfo: supportTicketPageInfoSchema,
+});
+
+/**
+ * One ticket with its thread; the API records the read. The requester is the member id only, without name or email.
+ * `operatorDisplayName` is null on a message no operator wrote and once the audit row that names the operator is erased.
+ */
+export const backofficeSupportTicketDetailResponseSchema = z.strictObject({
+  ticket: z
+    .strictObject({
+      ...supportTicketQueueRowShape,
+      subject: z.string().min(1),
+      requesterUserId: supportIdSchema,
+      relatedEntityId: z.string().min(1).nullable(),
+      closedAt: nullableDateTimeSchema,
+    })
+    .refine(hasPrivacyDeadline, privacyDeadlineMessage),
+  messages: z.array(
+    z
+      .strictObject({
+        id: supportIdSchema,
+        senderType: supportMessageSenderTypeSchema,
+        operatorDisplayName: z.string().min(1).max(80).nullable(),
+        body: z.string().min(1),
+        createdAt: isoDateTimeSchema,
+      })
+      .refine(
+        (message) => message.senderType === 'OPERATOR' || message.operatorDisplayName === null,
+        { path: ['operatorDisplayName'], message: 'only an operator message names an operator' },
+      ),
+  ),
+});
+
+/** The state after a reply, resolve or close; the screen reads the thread again through the recorded detail. */
+export const backofficeSupportTicketCommandResponseSchema = z.strictObject({
+  ticketId: supportIdSchema,
+  status: supportTicketStatusSchema,
+  closedAt: nullableDateTimeSchema,
+});
+
+const faqArticleRowSchema = z.strictObject({
+  id: supportIdSchema,
+  category: supportTicketCategorySchema,
+  question: z.string().min(1),
+  placements: z.array(
+    z.strictObject({ surface: supportFaqSurfaceSchema, sortOrder: z.number().int() }),
+  ),
+  published: z.boolean(),
+  createdAt: isoDateTimeSchema,
+  updatedAt: isoDateTimeSchema,
+});
+export const backofficeFaqArticleListResponseSchema = z.strictObject({
+  articles: z.array(faqArticleRowSchema),
+});
+/** Also the answer to a create, update or publication request. */
+export const backofficeFaqArticleDetailResponseSchema = z.strictObject({
+  article: faqArticleRowSchema.extend({ answer: z.string().min(1) }),
+});
+
+/**
+ * Tickets created in the period, counted for each category and for each FAQ article they were written from. Counts only:
+ * no ticket id, content or requester.
+ */
+export const backofficeSupportInquiryStatsResponseSchema = z.strictObject({
+  days: backofficeSupportInquiryStatsDaysSchema,
+  from: isoDateTimeSchema,
+  to: isoDateTimeSchema,
+  categories: z
+    .array(z.strictObject({ category: supportTicketCategorySchema, ticketCount: countSchema }))
+    .length(supportTicketCategorySchema.options.length)
+    .refine((lines) => new Set(lines.map((line) => line.category)).size === lines.length, {
+      message: 'one line per category',
+    }),
+  faqArticles: z.array(
+    z.strictObject({
+      articleId: supportIdSchema,
+      category: supportTicketCategorySchema,
+      question: z.string().min(1),
+      published: z.boolean(),
+      ticketCount: countSchema,
+    }),
+  ),
+});
+
 export const backofficeErrorResponseSchema = z.object({
   error: z.object({ code: backofficeErrorCodeSchema, requestId: z.string().max(128).optional() }),
 });
@@ -247,6 +375,7 @@ export type SessionInfoResponse = z.infer<typeof sessionInfoResponseSchema>;
 export type ReauthenticationResponse = z.infer<typeof reauthenticationResponseSchema>;
 export type AccountListResponse = z.infer<typeof accountListResponseSchema>;
 export type InvitationCreatedResponse = z.infer<typeof invitationCreatedResponseSchema>;
+export type PasswordResetIssuedResponse = z.infer<typeof passwordResetIssuedResponseSchema>;
 export type RoleCatalogResponse = z.infer<typeof roleCatalogResponseSchema>;
 export type AccessRequest = z.infer<typeof accessRequestSchema>;
 export type AccessRequestListResponse = z.infer<typeof accessRequestListResponseSchema>;
@@ -255,4 +384,22 @@ export type AuditEventListResponse = z.infer<typeof auditEventListResponseSchema
 export type OperationsReportRiskTier = z.infer<typeof operationsReportRiskTierSchema>;
 export type OperationsOverviewExceeded = z.infer<typeof operationsOverviewExceededSchema>;
 export type OperationsOverviewResponse = z.infer<typeof operationsOverviewResponseSchema>;
+export type BackofficeSupportTicketQueueResponse = z.infer<
+  typeof backofficeSupportTicketQueueResponseSchema
+>;
+export type BackofficeSupportTicketDetailResponse = z.infer<
+  typeof backofficeSupportTicketDetailResponseSchema
+>;
+export type BackofficeSupportTicketCommandResponse = z.infer<
+  typeof backofficeSupportTicketCommandResponseSchema
+>;
+export type BackofficeFaqArticleListResponse = z.infer<
+  typeof backofficeFaqArticleListResponseSchema
+>;
+export type BackofficeFaqArticleDetailResponse = z.infer<
+  typeof backofficeFaqArticleDetailResponseSchema
+>;
+export type BackofficeSupportInquiryStatsResponse = z.infer<
+  typeof backofficeSupportInquiryStatsResponseSchema
+>;
 export type BackofficeErrorResponse = z.infer<typeof backofficeErrorResponseSchema>;

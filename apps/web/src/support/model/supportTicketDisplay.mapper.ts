@@ -19,6 +19,7 @@ export const SUPPORT_CATEGORY_LABEL: Record<SupportTicketCategory, string> = {
   MATCHING: '매칭/채팅',
   REPORT_OR_BLOCK: '신고/차단',
   APPEAL: '이의 신청',
+  PRIVACY_REQUEST: '개인정보 요청',
   BUG: '버그',
   OTHER: '기타',
 };

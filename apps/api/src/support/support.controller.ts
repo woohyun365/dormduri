@@ -11,12 +11,7 @@ import {
 import {
   appendSupportTicketMessageRequestSchema,
   createSupportTicketRequestSchema,
-  listSupportFaqQuerySchema,
-  listSupportTicketsQuerySchema,
-  type ListSupportTicketsQuery,
   type AppendSupportTicketMessageRequest,
-  type CreateSupportTicketRequest,
-  type ListSupportFaqQuery,
 } from '@repo/shared/support';
 import { Public, RequireCapability } from '../auth/access/auth-access.decorator.js';
 import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
@@ -28,6 +23,14 @@ import {
 } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
 import { SupportService } from './application/support.service.js';
+import {
+  storedCreateSupportTicketRequestSchema,
+  storedListSupportFaqQuerySchema,
+  storedListSupportTicketsQuerySchema,
+  type StoredCreateSupportTicketRequest,
+  type StoredListSupportFaqQuery,
+  type StoredListSupportTicketsQuery,
+} from './policies/support-request-storage.policy.js';
 
 const supportIdPathSchema = createSupportTicketRequestSchema.shape.relatedEntityId
   .unwrap()
@@ -78,13 +81,13 @@ export class SupportController {
   listFaq(
     @Query(
       new ZodRequestPipe((query: unknown) =>
-        parseQueryObject(listSupportFaqQuerySchema, query, {
+        parseQueryObject(storedListSupportFaqQuerySchema, query, {
           code: 'INVALID_SUPPORT_FAQ_QUERY',
           errorMessage: 'FAQ 목록 요청이 올바르지 않습니다.',
         }),
       ),
     )
-    query: ListSupportFaqQuery,
+    query: StoredListSupportFaqQuery,
   ) {
     return this.supportService.listFaq(query);
   }
@@ -114,13 +117,13 @@ export class SupportController {
     @Body(
       new ZodRequestPipe((body: unknown) =>
         parseRequestBody(
-          createSupportTicketRequestSchema,
+          storedCreateSupportTicketRequestSchema,
           body ?? {},
           '문의 생성 요청 본문이 올바르지 않습니다.',
         ),
       ),
     )
-    body: CreateSupportTicketRequest,
+    body: StoredCreateSupportTicketRequest,
   ) {
     return this.supportService.createTicket(authUser, body);
   }
@@ -131,13 +134,13 @@ export class SupportController {
     @CurrentUser() authUser: AuthenticatedUserContext,
     @Query(
       new ZodRequestPipe((query: unknown) =>
-        parseQueryObject(listSupportTicketsQuerySchema, query, {
+        parseQueryObject(storedListSupportTicketsQuerySchema, query, {
           code: 'INVALID_SUPPORT_TICKET_QUERY',
           errorMessage: '문의 목록 요청이 올바르지 않습니다.',
         }),
       ),
     )
-    parsed: ListSupportTicketsQuery,
+    parsed: StoredListSupportTicketsQuery,
   ) {
     return this.supportService.listOwnTickets(authUser, parsed);
   }

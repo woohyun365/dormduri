@@ -4,7 +4,7 @@ import type {
   CreateReportResponse,
   ListReportsQuery,
   ReportListResponse,
-} from '@repo/shared/social-safety/report';
+} from '@repo/safety-contract';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import { CreateReportCommand } from '../commands/create-report.command.js';
 import { ReportListQuery } from '../queries/report-list.query.js';

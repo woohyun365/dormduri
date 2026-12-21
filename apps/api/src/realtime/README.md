@@ -7,6 +7,8 @@
 제품 domain은 아래 surface로 realtime을 쓰며, message policy와 notification policy를 realtime으로 옮기지 않는다.
 
 - `realtime.module.ts`: `RealtimeModule`. 연결 limiter, realtime metric recorder, `REALTIME_DISPATCH_METRICS_PORT`를 export한다.
+- `realtime-cluster.module.ts`: `RealtimeClusterModule`. instance의 LISTEN 연결(`REALTIME_LISTEN_PORT`)과 cluster adapter를 export한다. AppModule이 IoAdapter를 위해, NOTIFY로 깨는 제품 module이 LISTEN port를 위해 import한다. PrismaModule을 import해 Prisma client보다 늦게 시작하고 먼저 멈춘다.
+- `listen/realtime-listen.port.ts`: instance의 LISTEN 연결 하나를 나눠 쓰는 port. `channelName(base)`는 runtime schema가 `public`이 아니면 schema hash 접미를 붙인 DB 전체 channel 이름을 주고(보내는 쪽 `pg_notify`도 이 이름을 씀), `subscribe(channel, { onNotification, onReconnected })`는 그 channel 알림만 넘기고 다시 붙은 뒤 `onReconnected`를 부른다. 끊긴 동안의 알림은 사라지므로 놓치면 안 되는 구독자는 `onReconnected`에서 table을 다시 읽는다.
 - `namespaces/register-realtime-namespace.ts`: `registerRealtimeNamespace({ namespace, gateway, allowSyntheticAccount? })`. 제품 module이 자기 gateway를 namespace에 묶고 합성 계정 허용 여부(기본 거부)를 정한다. gateway가 주입받는 `REALTIME_TICKET_CONSUMER_PORT`는 auth가 모든 namespace에 묶어 `AuthModule`로 내보낸다.
 - `connection/realtime-gateway.base.ts`: `RealtimeGatewayBase`. 제품 gateway가 상속해 공통 연결 순서를 쓴다.
 - `connection/realtime-ticket-consumer.port.ts`: 연결 ticket을 소비해 `RealtimeConnectionUser`(사용자 id, ticket을 발급한 session id, 계정 종류 `member`·`synthetic`)를 돌려주는 port.
@@ -15,7 +17,8 @@
 ## Directory responsibilities
 
 - `realtime-platform.config.ts`·`realtime-platform.env.ts`: `REALTIME_*` 설정 slice(허용 Origin, forwarding profile, 연결 빈도·동시 연결 한도, ticket 발급 사용자·IP 빈도 `REALTIME_TICKET_*`).
-- `transport/`: `RealtimeIoAdapter`(websocket 전용, CORS 없음, `allowRequest`로 Origin과 접속 전 IP 빈도 검사), 요청 IP 해석.
+- `transport/`: `RealtimeIoAdapter`(websocket 전용, CORS 없음, `allowRequest`로 Origin과 접속 전 IP 빈도 검사, root server에 cluster adapter를 붙임), 요청 IP 해석, cluster adapter(`@socket.io/postgres-adapter` 0.5.0)와 그 facade pool.
+- `listen/`: platform LISTEN 연결(`RealtimeListenConnectionService`). runtime role의 `pg.Client` 하나를 runtime pool 밖에 열고(application name `<DATABASE_APPLICATION_NAME>-listen`), `error`·`end`나 30초마다 보내는 ping이 10초 안에 답하지 않을 때(peer가 FIN·RST 없이 사라진 연결) backoff로 다시 붙어 모든 channel을 다시 LISTEN한다. 끊긴 동안 `api_realtime_listen_connected`는 0이고 끊길 때마다 `api_realtime_listen_connection_losses_total`이 는다. Prisma client가 연결된 뒤 시작하고 끊기기 전에 멈춘다.
 - `connection/`: 연결 limiter(`realtime:connect:ip|user|concurrent-user`와 ticket 발급의 `realtime:ticket:user|ip`), gateway base, ticket 소비 port.
 - `namespaces/`: namespace 등록 API와 gateway class별 namespace 기록.
 - `observability/`: `api_realtime_*` metric 정의와 recorder.
@@ -24,6 +27,16 @@
 ## Connection order
 
 `RealtimeGatewayBase.handleConnection`은 IP 빈도 → ticket 소비(소비가 실패하면 `REALTIME_UNAUTHENTICATED`, metric 이유 `ticket_unavailable`) → 합성 계정 허용(허용하지 않은 namespace는 `REALTIME_UNAUTHENTICATED`, metric 이유 `synthetic_account`) → user 빈도 → 동시 연결 한도 → `user:<id>` room join → 연결 gauge → 제품 gateway의 `onRealtimeConnected` 순서로 진행한다. 거부는 `realtime.error`를 emit하고 연결을 끊는다. 제품 event 처리(chat thread 구독 등)의 오류 event는 제품 gateway가 소유한다.
+
+## Instance 사이 전달
+
+- room broadcast(`server.to('user:<id>').emit`)는 cluster adapter가 `pg_notify`로 다른 instance에도 보내 그 room의 socket이 모두 받는다. channel은 `<channelName('socket.io')>#<namespace>`다.
+- adapter는 LISTEN에 facade pool을 받는다. `connect()`는 platform LISTEN 연결을 감싼 client를 주고 그 client는 adapter channel 알림만 넘기며 `end`를 내지 않는다(다시 붙기는 platform이 함). `release()`는 platform 연결을 닫지 않는다. `query()`는 runtime Prisma pool(`PrismaService.queryPool`)로 간다.
+- JSON이 5000 bytes보다 길거나 binary인 broadcast는 `SocketIoAttachment` table에 넣고 NOTIFY에는 id만 싣는다(한 번의 NOTIFY에 싣기에 큰 event). API instance의 adapter가 30초마다 30초가 지난 행을 지우므로 행은 생긴 뒤 30초가 지난 다음 정리 때(길어야 약 1분) 사라진다(`data-retention.md` DR-R22). heartbeat 5초, node 만료 10초, 요청 timeout 5초는 0.5.0 기본값이다.
+- 신뢰 경계: PostgreSQL LISTEN·NOTIFY에는 권한 검사가 없어 같은 database에 login하는 어느 role이든 adapter channel을 듣고 보낼 수 있다. 그래서 facade가 adapter가 database에 두는 것을 `REALTIME_ADAPTER_MESSAGE_KEY_BASE64`(32 bytes, AES-256-GCM)로 봉인한다. NOTIFY payload는 그 channel을, 첨부 행은 table 이름을 추가 인증 data로 묶는다. 받을 때 열리지 않는 NOTIFY는 버리고, 열리지 않는 첨부는 오류로 adapter에 돌려준다. 둘 다 `api_realtime_adapter_message_rejections_total{source}`로 센다. facade는 adapter 0.5.0의 statement 넷(`pg_notify`, 첨부 INSERT·SELECT, 정리 DELETE)만 받고 다른 statement는 거부한다.
+- 봉인 key를 바꾸면 rolling 배포에서 옛 key와 새 key instance가 겹치는 동안 서로의 broadcast를 버린다. 그동안 다른 instance에 붙은 socket은 그 event를 받지 못하고 다시 받기는 제품 owner의 경로(채팅 다시 받기 창 등)를 따른다.
+- 다른 channel(알림 wake, session 끝 신호)의 payload는 adapter channel로 넘어가지 않는다. platform이 channel로 나누고 facade가 adapter channel 접두를 한 번 더 확인한다.
+- 종료 때 cluster adapter가 Prisma client보다 먼저 namespace adapter를 닫고 마지막 query를 기다린다.
 
 ## Hard rules
 

@@ -1,5 +1,5 @@
 import { FileWarning, MessageCircleMore } from 'lucide-react';
-import type { ReportListItem } from '@repo/shared/social-safety/report';
+import type { ReportListItem } from '@repo/safety-contract';
 import { getReportReasonLabel } from '@/social-safety/model/reportPresentation';
 
 export type SupportReportListItemView = ReportListItem & {
