@@ -66,3 +66,14 @@ export const RevisionNoticeLight: Story = {
   name: '개정 예고 · light',
   args: { revisionNotices: notices, palette: 'light' },
 };
+
+// The screen once the activity, settings and member pages are open: the bar's four icons and the notices row. The
+// route draws the stories above until then.
+export const Activity: Story = {
+  name: '운영 진입점',
+  args: { activity: { unreadCount: 3 } },
+};
+export const ActivityLight: Story = {
+  name: '운영 진입점 · light',
+  args: { activity: { unreadCount: 3 }, palette: 'light' },
+};

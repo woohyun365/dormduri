@@ -7,8 +7,12 @@ export const PUBLIC_ROBOTS_DISALLOW = [
   '/account/',
   '/main',
   '/main/',
+  '/me',
+  '/me/',
   '/reconsent',
   '/reconsent/',
+  '/settings',
+  '/settings/',
   // Version addresses of the legal pages: crawlers read the current text at /privacy and /terms.
   '/privacy?version=',
   '/terms?version=',

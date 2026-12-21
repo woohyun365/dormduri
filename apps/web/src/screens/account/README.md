@@ -54,6 +54,12 @@ page 여백과 카드 안 여백을 40px에서 24px로 줄여, 가장 긴 탈퇴
 랜딩으로 나가지 않고 알림 상자를 보입니다. 로그아웃 중에는 단추가 누름을 받지 않고(초점은 그대로) 화면 낭독기에 알립니다. 로그인 상태를 확인하지 못하면 controller가 [Auth](../auth/README.md)의 로그인 상태 확인 실패
 화면을 그립니다.
 
+`activity`를 받으면 상단 막대에 활동 화면 link(알림·고객센터·내 정보·설정, `@/screens/ui/nav` `ActivityBarLinks`)를 두고 카드의 계정
+메뉴 자리에 공지 한 행을 둡니다. 계정 화면의 행은 설정 hub([Settings](../settings/README.md))에 있습니다. route는 `/settings`와 `/me`를
+운영에서 여는 변경까지 `activity`를 넘기지 않습니다. 이 화면은 이미 운영에 열려 있어, 먼저 바꾸면 계정 화면으로 가는 길이 없어지기
+때문입니다(Owner 2026-12-21). 서비스 공지는 `activity`와 상관없이 상단 막대 아래 띠(`topNotice`, 막대 열의 폭 class를 받음)나 화면 위
+창(`overlay`)으로 둘 수 있습니다.
+
 ## 계정 화면
 
 세 화면은 골격 K에 계정 메뉴를 두고 카드 안 열은 `@/screens/ui/frame`의 `FormColumn`입니다. 상태는 controller
@@ -100,7 +106,7 @@ page 여백과 카드 안 여백을 40px에서 24px로 줄여, 가장 긴 탈퇴
 - model unit: `model/*.test.ts`(거절 변환, 기기 순서와 날짜 표기, 모든 문구에 내부 낱말 없음, 시즌 참여 막힘 상자가 철회할 수 없는 경우와
   시즌 끝을 말함).
 - component: `components/ArrivalScreen.test.tsx`(안내와 계정 메뉴 link, 로그아웃, 로그아웃 중·실패, 개정 예고 띠, 액자 그림은 두 판
-  모두 dark), `PasswordChangeScreen.test.tsx`·`DevicesScreen.test.tsx`·`DeleteAccountScreen.test.tsx`(칸·초점·실패 안내·다시 로그인 link,
+  모두 dark, 활동 화면이 열린 모양의 공지 행과 막대 link, 공지 띠·창 자리), `PasswordChangeScreen.test.tsx`·`DevicesScreen.test.tsx`·`DeleteAccountScreen.test.tsx`(칸·초점·실패 안내·다시 로그인 link,
   줄 안 확인과 초점 되돌림, 막힘 상자와 꺼진 단추, 완료 화면).
 - controller: [`src/auth/flows/account-arrival`](../../auth/flows/account-arrival/AccountArrivalPageClient.tsx)의 test(로그인하지
   않은 사람은 `next`를 담아 로그인으로, 재동의를 기다리는 사람은 재동의 화면으로, 상태 확인 실패는 회복 화면과 다시 확인의 진행·재실패,

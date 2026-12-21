@@ -1,0 +1,35 @@
+import { invalidAnswer, refusalOf, type AccountResult } from './account-result';
+import { requestJson } from './request-json';
+import { withSessionRenewal } from './session-renewal';
+
+type AnswerSchema<T> = {
+  safeParse(value: unknown): { success: true; data: T } | { success: false };
+};
+type RefusedBody = Record<string, unknown> & { retryAfterSeconds?: number };
+
+// One signed-in call through the BFF, for the pages outside this directory: the answer the contract describes, or the
+// refusal's status and code. Like the account calls (./account-client.ts) a 401 asks the session check once first, and
+// a request that did not reach the BFF throws.
+export function signedInRequest<T>(
+  path: string,
+  schema: AnswerSchema<T>,
+  {
+    method = 'GET',
+    body,
+    signal,
+  }: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; signal?: AbortSignal } = {},
+): Promise<AccountResult<T>> {
+  return withSessionRenewal(async () => {
+    const { status, data, retryAfterSeconds } = await requestJson<RefusedBody>(path, {
+      method,
+      cache: 'no-store',
+      signal,
+      ...(body === undefined
+        ? {}
+        : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+    if (status >= 400) return refusalOf(status, data, retryAfterSeconds);
+    const parsed = schema.safeParse(data);
+    return parsed.success ? { ok: true, data: parsed.data } : invalidAnswer;
+  }, signal);
+}

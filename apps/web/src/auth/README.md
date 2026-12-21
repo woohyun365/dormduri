@@ -48,8 +48,8 @@ apps/web/src/auth/
   session에 열린 길인 탈퇴(`/account/delete`)만 gate를 지난다. 재동의 화면은 남은 동의 목록을 진실로 삼아 목록이 비면 `next`로 돌아간다.
 - session 확인이 지연되거나 실패하면 bounded timeout 후 `unavailable`로 수렴한다. 이 상태는 logout으로 해석하거나 auth cookie를 삭제하지 않는다.
 - 15분 access cookie는 session 확인만 갱신한다(AU-R16·AU-R76). 그래서 로그인한 page의 자기 읽기(기기 목록, 재동의 문서)는 session
-  확인이 로그인을 말한 뒤에 시작하고(`useSignedInPage`의 `signedIn`), 계정·재동의 호출(`accountApi`·`reconsentApi`)이 401을 받으면
-  session 확인을 한 번 거쳐 다시 부른다(`api/session-renewal.ts`). 401은 확인이 로그아웃을 말할 때만 남고, 확인이 답하지 못하면 로그인이
+  확인이 로그인을 말한 뒤에 시작하고(`useSignedInPage`의 `signedIn`), 계정·재동의 호출(`accountApi`·`reconsentApi`)과 다른 기능의 로그인한 호출(`signedInRequest`)이
+  401을 받으면 session 확인을 한 번 거쳐 다시 부른다(`api/session-renewal.ts`). 401은 확인이 로그아웃을 말할 때만 남고, 확인이 답하지 못하면 로그인이
   아니라 요청 실패다(AU-R54).
 - Main과 계정 화면은 unavailable recovery를 표시하고, Login/Signup/Password Reset은 nonblocking notice와 기존 flow를 함께 제공한다.
 - 이용 정지·영구 정지 계정의 로그인은 로그인 BFF가 넘긴 `restriction`으로 기간과 이의 신청 주소를 보이고, 내용을 읽지 못하면 서버
@@ -63,7 +63,9 @@ apps/web/src/auth/
 
 External Web features should consume auth through a small public facade:
 
-- `@/auth/api` for browser-side auth client calls such as login, logout, session, signup, and reset.
+- `@/auth/api` for browser-side auth client calls such as login, logout, session, signup, and reset, and
+  `signedInRequest` for a signed-in BFF call of another feature: the same session renewal and refusal shape as the account
+  calls, with the caller's own path and response schema.
 - `@/auth/server` for server-only, read-only session resolution. It never renews or mutates cookies.
 - `@/auth/hooks`, `@/auth/model` only for explicitly exported auth-wide hook/model helpers.
 - `@/auth` only if a broader facade becomes necessary.
