@@ -5,6 +5,7 @@ import {
   type DomainMetricsPort,
 } from '../../platform/observability/metrics/domain-metrics.port.js';
 import type { RealtimeConnectionRateLimitScope } from '../connection/realtime-connection-limiter.service.js';
+import type { RealtimeAdapterMessageRejection } from '../transport/realtime-adapter-pool.js';
 import { REALTIME_HANDSHAKE_NAMESPACE_LABEL } from '../realtime.constants.js';
 import type {
   RealtimeDispatchMetricsPort,
@@ -14,7 +15,7 @@ import type {
 
 export type RealtimeHandshakeRejectionReason = 'origin' | 'rate_limit';
 /**
- * `synthetic_account`: a valid ticket of a synthetic account in a namespace that does not admit one (D-RT15).
+ * `synthetic_account`: a valid ticket of a synthetic account in a namespace that does not admit one.
  * `ticket_unavailable`: the ticket consumer failed (its database is unavailable), so the socket is refused.
  */
 export type RealtimeAuthFailureReason =
@@ -73,6 +74,9 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
     notification: createDispatcherMetrics(),
   };
   private originRejections = 0;
+  private listenConnected = false;
+  private listenConnectionLosses = 0;
+  private readonly adapterMessageRejections = new Map<RealtimeAdapterMessageRejection, number>();
   private readonly rateLimitRejections = new Map<string, number>();
   private readonly authFailures = new Map<RealtimeAuthFailureReason, number>();
 
@@ -123,6 +127,32 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
   recordConnectionAuthFailure(namespace: string, reason: RealtimeAuthFailureReason) {
     this.authFailures.set(reason, (this.authFailures.get(reason) ?? 0) + 1);
     this.recordRejection({ namespace, reason, scope: 'auth' });
+  }
+
+  /** The platform LISTEN connection is up (1) or down (0); it reads 0 until the first connect. */
+  recordListenConnectionState(connected: boolean) {
+    this.listenConnected = connected;
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.setGauge({ name: 'api_realtime_listen_connected', value: connected ? 1 : 0 }),
+    );
+  }
+
+  recordListenConnectionLost() {
+    this.listenConnectionLosses += 1;
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.incrementCounter({ name: 'api_realtime_listen_connection_losses_total' }),
+    );
+  }
+
+  /** A NOTIFY payload or attachment row that did not open with the adapter message key; it never reaches a socket. */
+  recordAdapterMessageRejected(kind: RealtimeAdapterMessageRejection) {
+    this.adapterMessageRejections.set(kind, (this.adapterMessageRejections.get(kind) ?? 0) + 1);
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.incrementCounter({
+        name: 'api_realtime_adapter_message_rejections_total',
+        labels: { source: kind },
+      }),
+    );
   }
 
   recordPublishFailure(dispatcher: RealtimeDispatcherName = 'chat') {
@@ -221,6 +251,9 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
       originRejections: this.originRejections,
       rateLimitRejections: Object.fromEntries(this.rateLimitRejections),
       authFailures: Object.fromEntries(this.authFailures),
+      listenConnected: this.listenConnected,
+      listenConnectionLosses: this.listenConnectionLosses,
+      adapterMessageRejections: Object.fromEntries(this.adapterMessageRejections),
     };
   }
 

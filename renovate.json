@@ -192,6 +192,7 @@
         "@aws-sdk/client-secrets-manager",
         "@aws-sdk/client-sesv2",
         "@node-rs/argon2",
+        "@socket.io/postgres-adapter",
         "dotenv",
         "helmet",
         "joi",
@@ -199,6 +200,8 @@
         "reflect-metadata",
         "rxjs",
         "socket.io",
+        "socket.io-adapter",
+        "socket.io-client",
         "source-map-support"
       ],
       "groupName": "api-runtime",

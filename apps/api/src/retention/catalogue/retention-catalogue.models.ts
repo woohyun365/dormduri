@@ -921,6 +921,30 @@ export const RETENTION_MODEL_CATALOGUE = {
     privacyPolicyRows: [INBOX],
     rules: [withParent('UserNotification')],
   },
+  SocketIoAttachment: {
+    group: 'G20',
+    personalData: true,
+    policyRows: ['DR-R22'],
+    privacyPolicyRows: [INBOX],
+    rules: [
+      {
+        scope: '30초가 지난 Socket.IO adapter 첨부',
+        basis: {
+          kind: 'column',
+          column: 'created_at',
+          index: { exception: '길어야 약 1분 분량만 남는 table이라 순차 조회로 지운다' },
+        },
+        period: { kind: 'app-setting', owner: 'Socket.IO Postgres adapter cleanupInterval' },
+        action: 'delete',
+        execution: {
+          kind: 'dispatcher',
+          owner: 'Socket.IO Postgres adapter',
+          role: 'app_runtime',
+          privileges: ['DELETE'],
+        },
+      },
+    ],
+  },
 
   // G21 공지 발송 작업·운영자 경보
   NotificationCampaign: {

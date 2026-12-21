@@ -32,6 +32,7 @@ export function createRuntimeSecrets() {
     roommateCursor: randomSecret(),
     profileEntry: randomSecret(),
     chatCursor: randomSecret(),
+    realtimeAdapterMessage: randomBase64Secret(),
     grafanaPassword: randomSecret(),
   };
 }
@@ -128,6 +129,7 @@ export function writeApiRuntimeInputs({ runtimeEnvPath, metricsTokenPath, urls, 
     `ROOMMATE_SEARCH_CURSOR_HMAC_SECRET=${secrets.roommateCursor}`,
     `PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET=${secrets.profileEntry}`,
     `CHAT_THREAD_LIST_CURSOR_HMAC_SECRET=${secrets.chatCursor}`,
+    `REALTIME_ADAPTER_MESSAGE_KEY_BASE64=${secrets.realtimeAdapterMessage}`,
     'HTTP_TRUST_PROXY_HOPS=0',
     'HTTP_TRUST_PROXY_CIDRS=',
     'HTTP_CORS_ALLOWED_ORIGINS=http://127.0.0.1',

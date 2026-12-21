@@ -17,6 +17,7 @@ async function bootstrap() {
     { default: realtimePlatformConfig },
     { RealtimeIoAdapter },
     { RealtimeMetricsService },
+    { RealtimeClusterAdapterService },
   ] = await Promise.all([
     import('@nestjs/core'),
     import('./app.module.js'),
@@ -28,6 +29,7 @@ async function bootstrap() {
     import('./realtime/realtime-platform.config.js'),
     import('./realtime/transport/realtime-io.adapter.js'),
     import('./realtime/observability/realtime.metrics.js'),
+    import('./realtime/transport/realtime-cluster-adapter.service.js'),
   ]);
   // The adapter reads the trust-proxy env with the HTTP config reader, after the environment is prepared.
   const httpAdapter = createHttpAdapter(readHttpTrustProxy(process.env));
@@ -39,8 +41,10 @@ async function bootstrap() {
     const realtimeSettings = app.get<ConfigType<typeof realtimePlatformConfig>>(
       realtimePlatformConfig.KEY,
     );
+    const realtimeMetrics = app.get(RealtimeMetricsService);
+    const clusterAdapter = app.get(RealtimeClusterAdapterService);
     app.useWebSocketAdapter(
-      new RealtimeIoAdapter(app, realtimeSettings, app.get(RealtimeMetricsService)),
+      new RealtimeIoAdapter(app, realtimeSettings, realtimeMetrics, clusterAdapter),
     );
     configureHttpRuntime(app, httpSettings);
     app.enableShutdownHooks();
