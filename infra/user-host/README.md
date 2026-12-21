@@ -110,7 +110,8 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
   (`HTTP_TRUST_PROXY_CIDRS`), compose 계약 검사가 그 밖의 값과 hop 수를 거부한다(#1137). 켠 값의 실제 target 증거는 그
   배포를 승격할 때 남긴다([운영 topology](../../docs/architecture/platform/production-runtime-topology.md)).
 - 실시간 socket은 공개 host의 정확 경로 하나로 받고 지금은 닫혀 있다(위 표). API로 넘기는 설정은
-  `ingress/snippets/proxy-realtime.conf`에 있으나 어느 location도 include하지 않는다. 여는 절차는 그 파일 머리 주석에 있다. 연결
+  `ingress/snippets/proxy-realtime.conf`에 있으나 어느 location도 include하지 않는다. 연결 ticket과 연결 실패 신호를 받는 Web BFF도
+  아직 닫혀 있고 socket과 함께 연다. 여는 절차는 그 파일 머리 주석에 있다. 연결
   확인은 `scripts/realtime-smoke.mjs`가 허용 Origin의 연결과 허용 밖 Origin의 거부를 짝으로 본다(배포 단계에는 아직 넣지 않음).
 - 접속 log는 client IP를 가린 값(IPv4 /24·IPv6 /48), query string을 뗀 경로, user agent, `X-Request-Id`만 남기고 referer를
   남기지 않는다(`ingress/nginx.conf`, 정책은 `docs/policies/operational-observability.md` OO-R1). Error log는 nginx가 줄마다

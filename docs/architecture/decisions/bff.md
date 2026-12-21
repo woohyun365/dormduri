@@ -18,7 +18,7 @@
   cookie로 API에서 받아 ticket·만료·socket origin만 browser에 준다. Browser는 session token을 다루지 않고 cookie도 socket 인증에
   쓰지 않는다. API는 허용 Origin(공개 Web origin 하나)과 한 번만 쓰는 ticket으로 연결을 받는다. 지금 이 경로는 닫혀 있어
   ingress가 '준비 중' 503으로 답하고, API로 넘기는 설정(`infra/user-host/ingress/snippets/proxy-realtime.conf`)은 어느 location도
-  include하지 않는다
+  include하지 않는다. Ticket을 주는 BFF 경로도 공개 ingress에서는 아직 '준비 중'이고 socket과 함께 연다
 - 근거: websocket은 요청마다 답하는 BFF route로 넘길 수 없는 긴 연결이다. 같은 origin이면 DNS·인증서·CORS·cookie 범위가 그대로이고
   공개되는 API 노출이 경로 하나뿐이다. 되돌리려면 client·ingress·허용 Origin을 함께 바꿔야 한다
 - 기각한 대안: 같은 origin에서 경로 이름을 바꿈(사용자에게 차이가 없고 server·client·rehearsal 설정을 함께 바꿔야 함), API 하위
