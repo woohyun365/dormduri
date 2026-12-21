@@ -101,6 +101,20 @@ describe('Realtime Web ingress', () => {
     await expect(open(accessToken, WEB_ORIGIN)).resolves.toBe('connected');
     await expect(open(accessToken, 'https://evil.example')).resolves.toBe('refused');
     expect(app.get(RealtimeMetricsService).snapshot()).toMatchObject({ originRejections: 1 });
+    // The browser failure alert divides by these two issued tickets, read with exactly these labels
+    // (infra/observability/prometheus/rules/api-alerts.yml).
+    const scrape = await http().get('/internal/metrics').expect(200);
+    const issued = scrape.text
+      .split('\n')
+      .filter(
+        (line) =>
+          line.startsWith('api_http_requests_total{') &&
+          line.includes('method="POST"') &&
+          line.includes('route="/api/realtime/tickets"') &&
+          line.includes('status_class="2xx"'),
+      );
+    expect(issued).toHaveLength(1);
+    expect(issued[0]).toMatch(/ 2$/u);
   });
 
   it('a failure report needs no session, adds to its reason and stops at 60 a minute', async () => {
