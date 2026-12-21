@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { beforeStack, faqItems, pairSheets } from '@/screens/landing/model/landingCopy';
+import { beforeStack, landingCopy, pairSheets } from '@/screens/landing/model/landingCopy';
 import { getLandingPolicyCopy } from '@/screens/landing/model/landingPolicyCopy';
 import { loginCopy } from '@/screens/auth/model/loginCopy';
 import { signupEmailCopy } from '@/screens/auth/model/signupCopy';
@@ -233,7 +233,9 @@ test.describe('Landing public experience', () => {
     await expect(tabs.nth(0)).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('알아두세요와 자주 묻는 질문을 보여 준다', async ({ page }) => {
+  test('알아두세요를 보여 주고, 읽을 API가 없으면 자주 묻는 질문 절 없이 끝까지 그린다', async ({
+    page,
+  }) => {
     await page.goto('/');
 
     const notices = page.locator('#notices');
@@ -242,11 +244,12 @@ test.describe('Landing public experience', () => {
     const support = getLandingPolicyCopy('support_channel_boundary');
     await expect(notices.getByText(support.copy)).toBeVisible();
 
-    const faq = page.locator('#faq');
-    const [first] = faqItems;
-    await expect(faq.getByText(first.answer)).toBeHidden();
-    await faq.getByText(first.question).click();
-    await expect(faq.getByText(first.answer)).toBeVisible();
+    // This suite's API_URL reaches no API. The questions of a running API are the root e2e's (e2e/landing-faq.spec.ts).
+    await expect(page.getByRole('heading', { name: landingCopy.faqTitle })).toHaveCount(0);
+    await expect(page.locator('#faq')).toHaveCount(0);
+    await expect(
+      page.getByRole('contentinfo').getByRole('link', { name: landingCopy.footer.supportLabel }),
+    ).toHaveAttribute('href', '/support');
   });
 
   test('CTA links route to signup and login', async ({ page }) => {

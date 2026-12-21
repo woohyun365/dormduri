@@ -3,6 +3,7 @@ import type { BrandLogoTone } from '@/screens/ui/brand';
 import { DocumentBackground } from '@/screens/ui/frame/DocumentBackground';
 import { RevisionNoticeBand } from '@/screens/ui/frame/RevisionNoticeBand';
 import { toRevisionLines } from '@/screens/ui/model/revisionNotices';
+import type { FaqItem } from './components/FaqAccordion';
 import { LandingFrame } from './components/LandingFrame';
 import { LandingVisitAnalytics } from './components/LandingVisitAnalytics';
 import { BeforeSection } from './components/sections/BeforeSection';
@@ -28,11 +29,14 @@ import { container } from './components/sectionStyles';
 export function LandingScreen({
   logo = 'color',
   revisionNotices = [],
+  faqs = [],
 }: {
   /** Mark on the header and footer. */
   logo?: BrandLogoTone;
   /** The public reading API's announced versions (`/api/legal/revision-notices`), read per request. */
   revisionNotices?: readonly LegalRevisionNotice[];
+  /** The questions published for the landing, read per request; without one the page has no questions section. */
+  faqs?: readonly FaqItem[];
 }) {
   return (
     <LandingFrame className="min-h-screen">
@@ -47,7 +51,7 @@ export function LandingScreen({
         <StepSection step="match" />
         <SeasonSection />
         <NoticesSection />
-        <FaqSection />
+        <FaqSection items={faqs} />
         <ClosingSection />
       </main>
       <Footer logo={logo} />

@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import HomeTab from '../HomeTab';
 import NoticesPageClient from '@/notices/NoticesPageClient';
 import NotificationsPageClient from '@/notifications/NotificationsPageClient';
-import SupportPageClient from '@/support/SupportPageClient';
 import type { HomeStoryOperationsMode } from './home-story-api-fixtures';
 import { homeStoryScenarios } from './home-story-scenarios';
 import { useHomeStoryApiFixtures } from './home-story-api-fixtures';
@@ -11,8 +10,7 @@ import { useHomeStoryApiFixtures } from './home-story-api-fixtures';
 type StoryRoute =
   | { kind: 'home'; label: string }
   | { kind: 'notices'; label: string; noticeId?: string }
-  | { kind: 'notifications'; label: string }
-  | { kind: 'support'; label: string; ticketId?: string };
+  | { kind: 'notifications'; label: string };
 
 interface OperationsPageFlowProps {
   initialRoute: StoryRoute;
@@ -32,14 +30,6 @@ function resolveStoryRouteFromHref(href: string): StoryRoute | null {
   }
   if (url.pathname === '/notifications') {
     return { kind: 'notifications', label: '/notifications' };
-  }
-  if (url.pathname === '/support') {
-    const ticketId = url.searchParams.get('ticketId') ?? undefined;
-    return {
-      kind: 'support',
-      label: ticketId ? `/support?ticketId=${ticketId}` : '/support',
-      ticketId,
-    };
   }
   return null;
 }
@@ -107,7 +97,6 @@ function OperationsPageFlowState({ initialRoute, operationsMode }: OperationsPag
       )}
       {route.kind === 'notices' && <NoticesPageClient initialNoticeId={route.noticeId} />}
       {route.kind === 'notifications' && <NotificationsPageClient />}
-      {route.kind === 'support' && <SupportPageClient initialTicketIdOverride={route.ticketId} />}
     </div>
   );
 }
@@ -119,7 +108,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'HomeTab의 공지사항/알림함/문의하기 entry가 전용 SPA page(/notices, /notifications, /support)로 이어지는 흐름을 확인하는 story입니다. Storybook 안에서는 실제 route 이동 대신 story-local route state로 page를 전환합니다.',
+          'HomeTab의 공지사항/알림함 entry가 전용 SPA page(/notices, /notifications)로 이어지는 흐름을 확인하는 story입니다. 고객센터(/support)는 Support/Page story가 그립니다. Storybook 안에서는 실제 route 이동 대신 story-local route state로 page를 전환합니다.',
       },
     },
   },
@@ -253,53 +242,4 @@ export const NotificationsError = createOperationsPageStory(
   { kind: 'notifications', label: '/notifications' },
   'notifications-error',
   '알림함 fetch 실패는 HomeTab이 아니라 /notifications page error state에서 처리합니다.',
-);
-
-export const SupportWithTicket = createOperationsPageStory(
-  'Support / ticket thread',
-  { kind: 'support', label: '/support', ticketId: 'story-support-ticket-1' },
-  'loaded',
-  '문의하기 page에서 FAQ, 내 문의 목록, 선택된 ticket thread를 확인합니다.',
-);
-
-export const SupportReportListHandoff = createOperationsPageStory(
-  'Support / report success handoff',
-  { kind: 'support', label: '/support' },
-  'support-report-list',
-  '신고 접수 receipt 이후 Support page에서 내 신고 내역을 확인하고 신고 처리 이의 신청으로 이어지는 상태입니다.',
-);
-
-export const SupportReportListWithAppealThread = createOperationsPageStory(
-  'Support / report list + appeal thread',
-  { kind: 'support', label: '/support', ticketId: 'story-support-report-ticket-1' },
-  'support-report-list',
-  '신고 접수 후 Support page에서 내 신고 내역과 연결된 신고 처리 이의 thread를 확인합니다.',
-);
-
-export const SupportEnforcementNoticeListHandoff = createOperationsPageStory(
-  'Support / enforcement notice handoff',
-  { kind: 'support', label: '/support' },
-  'support-enforcement-list',
-  '제재 고지 이후 Support page에서 내 이용 제한 내역과 이의 신청 CTA를 확인합니다.',
-);
-
-export const SupportEnforcementNoticeWithAppealThread = createOperationsPageStory(
-  'Support / enforcement notice + appeal thread',
-  { kind: 'support', label: '/support', ticketId: 'story-support-enforcement-ticket-1' },
-  'support-enforcement-list',
-  '이용 제한 내역과 연결된 제재/임시 제한 이의 thread를 확인합니다.',
-);
-
-export const SupportEmpty = createOperationsPageStory(
-  'Support / empty',
-  { kind: 'support', label: '/support' },
-  'support-empty',
-  'FAQ와 문의 내역이 비어 있을 때 고객센터 page empty state를 확인합니다.',
-);
-
-export const SupportError = createOperationsPageStory(
-  'Support / error',
-  { kind: 'support', label: '/support' },
-  'support-error',
-  '문의하기 fetch 실패는 HomeTab이 아니라 /support page error state에서 처리합니다.',
 );

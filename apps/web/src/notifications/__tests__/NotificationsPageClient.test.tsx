@@ -63,6 +63,15 @@ describe('NotificationsPageClient', () => {
     expect(screen.getByText('문의 답변은 문의 내역에서 확인할 수 있어요.')).toBeInTheDocument();
   });
 
+  it('문의 답변 알림은 그 문의를 연다', async () => {
+    render(<NotificationsPageClient />);
+
+    expect(await screen.findByRole('link', { name: /문의 답변이 도착했어요/ })).toHaveAttribute(
+      'href',
+      '/support/inquiries/ticket-1',
+    );
+  });
+
   it('모두 읽음 action 후 unread count를 0으로 갱신한다', async () => {
     const user = userEvent.setup();
     render(<NotificationsPageClient />);

@@ -21,6 +21,7 @@ import { GET as getSupportFaq } from '../support/faq/[articleId]/route';
 import { GET as listSupportTickets, POST as createSupportTicket } from '../support/tickets/route';
 import { GET as getSupportTicket } from '../support/tickets/[ticketId]/route';
 import { POST as appendSupportTicketMessage } from '../support/tickets/[ticketId]/messages/route';
+import { PATCH as turnSupportTicketEmailOff } from '../support/tickets/[ticketId]/email-reply-consent/route';
 import { GET as listNotifications } from '../notifications/route';
 import { GET as getNotificationUnreadCount } from '../notifications/unread-count/route';
 import { POST as markAllNotificationsRead } from '../notifications/read-all/route';
@@ -390,6 +391,37 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
       }),
     );
     expect(existsSync(join(process.cwd(), 'src/app/api/operations/support'))).toBe(false);
+  });
+
+  it('메일 답변 끄기는 본문과 session을 넘기고, cookie가 없으면 Authorization을 만들지 않는다', async () => {
+    const send = async (headers: Record<string, string>) => {
+      const fetchMock = stubJsonFetch({ ticket: { id: 'ticket-1' } });
+      await turnSupportTicketEmailOff(
+        createRequest('/api/support/tickets/ticket-1/email-reply-consent', {
+          method: 'PATCH',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ emailReplyConsent: false }),
+        }),
+        { params: Promise.resolve({ ticketId: 'ticket-1' }) },
+      );
+      return fetchMock;
+    };
+
+    const signedIn = await send({ Cookie: `auth-token=${AUTH_TOKEN}` });
+    expect(firstFetchInput(signedIn)).toBe(
+      'http://localhost:4000/api/support/tickets/ticket-1/email-reply-consent',
+    );
+    expect(firstFetchInit(signedIn)).toEqual(
+      expect.objectContaining({
+        method: 'PATCH',
+        body: JSON.stringify({ emailReplyConsent: false }),
+        headers: expect.objectContaining({ Authorization: `Bearer ${AUTH_TOKEN}` }),
+      }),
+    );
+
+    vi.unstubAllGlobals();
+    const signedOut = await send({});
+    expect(firstFetchInit(signedOut)?.headers).not.toHaveProperty('Authorization');
   });
 
   it('notification routes는 protected forwarding으로 list/unread/read-all/single-read를 전달한다', async () => {

@@ -3,6 +3,7 @@ import { connection } from 'next/server';
 import { loadLegalRevisionNotices } from '@/legal/api/legal-document.server';
 import { createLandingMetadata } from './metadata';
 import { LandingScreen } from '@/screens/landing';
+import { loadLandingFaq } from '@/support/server/landingFaq';
 
 export const metadata: Metadata = createLandingMetadata();
 
@@ -18,14 +19,18 @@ const REVISION_NOTICES_TIMEOUT_MS = 500;
 // The legal revision line reads the public reading API's announced versions per request (D-LU17):
 // connection() keeps the page out of the build's static output without force-dynamic. Only an API
 // answer draws the line; a kept copy can name a version already in force, so the read keeps no copy
-// and serves none, and with no answer the landing draws without the line.
+// and serves none, and with no answer the landing draws without the line. The questions come from the
+// service's FAQ the same way, read beside it so the two waits do not add up.
 export default async function Home() {
   await connection();
-  const notices = await loadLegalRevisionNotices({
-    timeoutMs: REVISION_NOTICES_TIMEOUT_MS,
-    lastSuccess: 'none',
-  });
+  const [notices, faqs] = await Promise.all([
+    loadLegalRevisionNotices({ timeoutMs: REVISION_NOTICES_TIMEOUT_MS, lastSuccess: 'none' }),
+    loadLandingFaq(),
+  ]);
   return (
-    <LandingScreen revisionNotices={notices.status === 'published' ? notices.data.notices : []} />
+    <LandingScreen
+      revisionNotices={notices.status === 'published' ? notices.data.notices : []}
+      faqs={faqs}
+    />
   );
 }

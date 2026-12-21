@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LegalDocumentKind } from '@repo/legal-contract';
 import { LEGAL_VERSION_CHECK_HEADER } from '@/legal/api/legal-version-address.server';
 import { AUTH_ARRIVAL_PATH, LOGIN_RETURN_PATH_ROOTS } from '@/screens/auth';
+import { normalizeLoginRedirectTarget } from '@/screens/auth/login';
 import { config, proxy } from './proxy';
 
 // The API check itself has its own tests (src/legal/api/legal-version-address.server.test.ts).
@@ -16,6 +17,13 @@ vi.mock('@/legal/api/legal-version-address.server', async (importOriginal) => ({
 function forwardedMarker(response: Response): string | null {
   return response.headers.get(`x-middleware-request-${LEGAL_VERSION_CHECK_HEADER}`);
 }
+
+// The help center and the notices open without a login; of the help center the member's inquiries do not.
+const openRoots: readonly string[] = ['/notices', '/support'];
+const protectedRoots = [
+  ...LOGIN_RETURN_PATH_ROOTS.filter((root) => !openRoots.includes(root)),
+  '/support/inquiries',
+];
 
 beforeEach(() => {
   versionCheck.checkLegalVersion.mockReset();
@@ -32,8 +40,8 @@ describe('proxy route/session boundary', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
-  // The protected screens are the login screen's `next` allow list, so a member comes back to the screen.
-  it.each([...LOGIN_RETURN_PATH_ROOTS, '/main/roommates', '/account/password'])(
+  // The protected screens are on the login screen's `next` allow list, so a member comes back to the screen.
+  it.each([...protectedRoots, '/main/roommates', '/account/password', '/support/inquiries/t-1'])(
     'auth transport가 없는 사용자가 %s에 접근하면 돌아올 화면을 next에 담아 /login으로 이동한다',
     async (pathname) => {
       const response = await proxy(new NextRequest(`http://localhost${pathname}?tab=1`));
@@ -43,6 +51,34 @@ describe('proxy route/session boundary', () => {
       expect(location.searchParams.get('next')).toBe(pathname);
     },
   );
+
+  it.each(['/support', '/support/faq?category=SEASON', '/support/faq/f1'])(
+    '고객센터 홈과 FAQ(%s)는 로그인 없이 연다',
+    async (address) => {
+      const response = await proxy(new NextRequest(`http://localhost${address}`));
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('location')).toBeNull();
+    },
+  );
+
+  // The two sides keep the rule apart: what proxy sends is what the login screen takes back whole.
+  it.each([
+    [
+      '?category=APPEAL&appeal=REPORT_RESULT&related=r-1&faq=f1',
+      '?category=APPEAL&appeal=REPORT_RESULT&related=r-1&faq=f1',
+    ],
+    ['?utm=x&faq=f1&category=SEASON', '?category=SEASON&faq=f1'],
+    ['?category=BUG&category=OTHER&related=%2Fmain&faq=', ''],
+    ['?category=BUG%26x%3D1&faq=f1', '?faq=f1'],
+    ['', ''],
+  ])('작성 주소의 query %s는 %s로 next에 남아 로그인 뒤 그대로 돌아온다', async (sent, kept) => {
+    const response = await proxy(new NextRequest(`http://localhost/support/inquiries/new${sent}`));
+
+    const next = new URL(response.headers.get('location') ?? '').searchParams.get('next');
+    expect(next).toBe(`/support/inquiries/new${kept}`);
+    expect(normalizeLoginRedirectTarget(next)).toBe(next);
+  });
 
   it('auth cookie가 있으면 dependency 확인 없이 protected route를 client shell까지 통과시킨다', async () => {
     const response = await proxy(
@@ -81,12 +117,12 @@ describe('proxy route/session boundary', () => {
     },
   );
 
-  it('랜딩과 보호 화면은 proxy를 거치고 공지 화면은 거치지 않는다', () => {
+  it('랜딩과 보호 화면은 proxy를 거치고 공지 화면과 고객센터 홈·FAQ는 거치지 않는다', () => {
     expect(config.matcher).toContain('/');
-    for (const root of LOGIN_RETURN_PATH_ROOTS) {
+    for (const root of protectedRoots) {
       expect(config.matcher).toContain(`${root}/:path*`);
     }
-    expect(config.matcher).not.toContain('/notices/:path*');
+    for (const root of openRoots) expect(config.matcher).not.toContain(`${root}/:path*`);
   });
 
   it.each([

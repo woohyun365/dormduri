@@ -26,6 +26,9 @@ export function Footer({ logo }: { logo: BrandLogoTone }) {
           <a href="/login" className={`self-start ${link}`}>
             {landingCopy.loginLabel}
           </a>
+          <a href="/support" className={`self-start ${link}`}>
+            {footer.supportLabel}
+          </a>
         </nav>
         <div className="flex flex-col gap-3">
           <p className="font-bold">{footer.legalNavLabel}</p>

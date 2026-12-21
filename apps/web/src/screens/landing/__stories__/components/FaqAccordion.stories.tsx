@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import type { ComponentProps } from 'react';
 import { FaqAccordion } from '../../components/FaqAccordion';
-import { faqItems } from '../../model/landingCopy';
+import { landingFaqs } from '../faqFixtures';
 import { inLandingPanel } from '../storyFrame';
 
 const meta = {
@@ -16,7 +16,7 @@ const meta = {
     },
   },
   decorators: [inLandingPanel],
-  args: { items: faqItems },
+  args: { items: landingFaqs },
 } satisfies Meta<ComponentProps<typeof FaqAccordion>>;
 export default meta;
 

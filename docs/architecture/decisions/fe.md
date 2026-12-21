@@ -2,7 +2,7 @@
 
 **상태**: owner-confirmed
 **확인일**: 2026-12-21
-**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06), [#1198](https://github.com/woohyun365/dormduri/issues/1198)(Auth 로그인·도착 화면을 새 계층으로 만들 때의 재검토: `fe.ds.token-layer`·`fe.comp.route-entry-import-guard`·`fe.ds.motion-usage`·`fe.ds.copy-authority`·`fe.ds.anti-slop-review`, 2026-12-12), [#1203](https://github.com/woohyun365/dormduri/issues/1203)(가입·비밀번호 찾기 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-12), [#1217](https://github.com/woohyun365/dormduri/issues/1217)(재동의·계정 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-13), [#1346](https://github.com/woohyun365/dormduri/issues/1346)(설정·내 정보 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-21)
+**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06), [#1198](https://github.com/woohyun365/dormduri/issues/1198)(Auth 로그인·도착 화면을 새 계층으로 만들 때의 재검토: `fe.ds.token-layer`·`fe.comp.route-entry-import-guard`·`fe.ds.motion-usage`·`fe.ds.copy-authority`·`fe.ds.anti-slop-review`, 2026-12-12), [#1203](https://github.com/woohyun365/dormduri/issues/1203)(가입·비밀번호 찾기 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-12), [#1217](https://github.com/woohyun365/dormduri/issues/1217)(재동의·계정 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-13), [#1346](https://github.com/woohyun365/dormduri/issues/1346)(설정·내 정보 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-21), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(고객센터 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-21)
 **근거**: [새 화면 계층](../../../apps/web/src/screens/README.md), [시각 값 token](../../../apps/web/src/styles/tokens/README.md), [Landing 화면](../../../apps/web/src/screens/landing/README.md), [Legal 화면](../../../apps/web/src/screens/legal/README.md), [백오피스 디자인 지침](../../../apps/backoffice-web/src/ui/README.md), [Domain/SWE/Web/FE pack](../../development/agent-workflows/domain/swe-web/fe.md)
 
 `Domain/SWE/Web/FE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -131,14 +131,18 @@
   `apps/web/src/app/settings-routes.test.ts`: `/settings`·`/settings/about`·`/settings/about/licenses`·`/me`·`/me/nickname`·
   `/me/profile`·`/me/profile/{college,birth-year}`는 `src/settings` controller로 로그인을 확인하고 그 route 파일과 controller는
   공개 entry(`@/screens/settings`)와 `@/screens/ui/**`만 import함(계정·인증 화면의 공개 entry는 이동 경로와 거절 판단),
+  `apps/web/src/app/support-routes.test.ts`: `/support`·`/support/faq`·`/support/faq/[id]`·`/support/inquiries`·`/support/inquiries/new`·
+  `/support/inquiries/[id]`는 `src/support` controller를 그리고 그 route 파일과 controller는 공개 entry(`@/screens/support`)와
+  `@/screens/ui/**`만 import함(계정·인증 화면의 공개 entry는 위와 같음). 로그인은 문의 화면 셋의 controller만 확인함,
   `apps/web/src/app/error-routes.test.ts`: `error.tsx`·`global-error.tsx`는 화면 계층에서 `@/screens/error`만 import하고 그
   `ErrorScreen`을 렌더링)와 리뷰가 확인한다([새 화면 계층 import 규칙](../../../apps/web/src/screens/README.md#import-규칙))
 - 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, `/login`, `/signup`, `/password-reset`,
   `/reconsent`, `/account`, `/account/password`, `/account/devices`, `/account/delete`, 설정·내 정보 여덟(`/settings`, `/settings/about`,
-  `/settings/about/licenses`, `/me`, `/me/nickname`, `/me/profile`, `/me/profile/college`, `/me/profile/birth-year`)과 오류
-  화면(`app/error.tsx`·`app/global-error.tsx`) 스물둘이다.
-  모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth·계정·설정 route는
-  화면 계층 밖 controller(`src/auth`, `src/settings`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
+  `/settings/about/licenses`, `/me`, `/me/nickname`, `/me/profile`, `/me/profile/college`, `/me/profile/birth-year`), 고객센터 여섯(`/support`,
+  `/support/faq`, `/support/faq/[id]`, `/support/inquiries`, `/support/inquiries/new`, `/support/inquiries/[id]`)과 오류
+  화면(`app/error.tsx`·`app/global-error.tsx`) 스물여덟이다.
+  모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth·계정·설정·고객센터 route는
+  화면 계층 밖 controller(`src/auth`, `src/settings`, `src/support`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
   글로 본다. 인증 화면의 공개 entry는 흐름마다 나눈다: entry 하나이면 세 화면이 모든 인증 화면의 code를 함께 받아 `/login` 첫 script가
   317.0KB였고, 나누면 293.3KB다(gzip, production build, 2026-12-12. 로그인 form은 script가 붙어야 입력을 받는다). 계정 화면의 공개
   entry도 같은 이유로 화면마다 나누고, 도착 화면과 함께 쓰는 값만 `@/screens/account`에 둔다.
@@ -152,7 +156,7 @@
   유지는 #1012, Owner 확인 2026-11-17. Auth route(`/login`·`/account`)에서 결정 유지는 #1198, Owner 확인 2026-12-12. 오류 화면
   route(`error.tsx`·`global-error.tsx`)에서 결정 유지는 #1198, Owner 확인 2026-12-12. 가입·비밀번호 찾기 route와 흐름마다 나눈 공개
   entry는 #1203, Owner 확인 2026-12-12. 재동의·계정 화면 route와 화면마다 나눈 계정 공개 entry는 #1217, Owner 확인 2026-12-13. 설정·내 정보 route(스물둘)에서
-  결정 유지는 #1346, Owner 확인 2026-12-21
+  결정 유지는 #1346, Owner 확인 2026-12-21. 고객센터 route(스물여덟)에서 결정 유지는 #1368, Owner 확인 2026-12-21
 - pack 결정: 없음
 
 ## rendering-boundary
@@ -195,8 +199,8 @@
 - 상태: validated
 - 고른 선택지: semantic token 파일. DTCG JSON(`apps/web/src/styles/tokens/*.tokens.json`과 resolver `knu.resolver.json`)이 원본이고
   생성기가 Tailwind `@theme`·`:root` CSS(`tokens.generated.css`)를 만든다. 색 기본 문맥은 라이트이고 `palette: dark`는 nestable
-  선택자 `[data-palette='dark']`와 `prefers-color-scheme: dark` 안 `[data-palette='auto']`(인증·계정·설정·내 정보 화면 root가 OS
-  색 설정을 따름) 문맥 하나, `motion: reduced`는 `prefers-reduced-motion` 문맥이다. 글꼴 역할은 `font-body`와 인증·계정·설정·내 정보
+  선택자 `[data-palette='dark']`와 `prefers-color-scheme: dark` 안 `[data-palette='auto']`(인증·계정·설정·내 정보·고객센터 화면 root가 OS
+  색 설정을 따름) 문맥 하나, `motion: reduced`는 `prefers-reduced-motion` 문맥이다. 글꼴 역할은 `font-body`와 인증·계정·설정·내 정보·고객센터
   화면의 `font-auth`(Pretendard Variable self-host, 그 화면들의 route layout만 load)다. 새 화면 계층만 쓰고 기존 화면
   theme(`globals.css`·`knu.css`)은 바꾸지 않는다. 지금 화면이 쓰는 역할만 둔다
 - 근거: 영향은 새 화면 계층 style 전체이고 되돌림은 `costly`(모든 style 참조)다. 값이 한 곳에 있고 원본과 생성 CSS의 차이는 drift
@@ -208,7 +212,8 @@
   다크 값을 화면 CSS에 따로 두기(값 원본이 둘이 된다), 화면별 값(`web-fe-design-system.md F1` 결함)
 - 재검토 조건: Auth·Legal·Main을 새 계층으로 만들어 역할을 더할 때(token README의 "token 추가와 이름"), 두 번째 renderer를 승인할 때
   (token 출력 형식), 기존 화면 theme을 지울 때
-- 출처: #671, Owner 확인 2026-10-26. Auth 상태 역할·`palette: auto` media 문맥·글꼴 역할은 #1198, Owner 확인 2026-12-12
+- 출처: #671, Owner 확인 2026-10-26. Auth 상태 역할·`palette: auto` media 문맥·글꼴 역할은 #1198, Owner 확인 2026-12-12. 고객센터
+  화면이 그 문맥과 글꼴을 씀은 #1368, Owner 확인 2026-12-21
 - pack 결정: [fe.ds.token-layer](../../development/agent-workflows/domain/swe-web/fe.md#fedstoken-layer)
 
 #### fe.ds.token-layer/backoffice

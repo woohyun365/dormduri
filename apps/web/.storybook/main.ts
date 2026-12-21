@@ -107,6 +107,8 @@ const config: StorybookConfig = {
         ],
         'Settings',
         ['Page', ['Hub', 'About', 'Licenses', 'Me', 'Profile', 'Nickname', 'College', 'BirthYear']],
+        'Support',
+        ['Page', ['Home', 'Faq', 'Inquiries', 'InquiryForm', 'InquiryDetail']],
         '*',
       ],
     },

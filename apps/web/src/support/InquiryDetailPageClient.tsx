@@ -1,0 +1,110 @@
+'use client';
+
+import type { SupportTicketDetailResponse } from '@repo/shared/support';
+import { useCallback, useState } from 'react';
+import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
+import {
+  InquiryDetailScreen,
+  toInquiryDetail,
+  toInquiryRows,
+  type InquiryFocusTarget,
+  type MailOff,
+  type ReplySubmit,
+} from '@/screens/support';
+import { inquiryPath } from '@/screens/ui/model/servicePaths';
+import { readAs, useSendAway } from '@/settings/hooks/useMember';
+import { GatedPage } from '@/settings/SignedInGate';
+import { supportApi } from './api/supportApi';
+import { useSupportRead } from './hooks/useSupportRead';
+import { useWideWindow } from './hooks/useWideWindow';
+
+const closedNow = (read: SupportTicketDetailResponse): SupportTicketDetailResponse => ({
+  ...read,
+  ticket: { ...read.ticket, status: 'CLOSED' },
+});
+
+// One inquiry's controller (/support/inquiries/[id]). An answer joins the thread as the service wrote it. An inquiry
+// closed while the page was open refuses the answer, so the page reads it again and shows it closed. A not-found one
+// (deleted, or another member's) reads as missing.
+export default function InquiryDetailPageClient({
+  id,
+  justSent,
+}: {
+  id: string;
+  justSent: boolean;
+}) {
+  const path = inquiryPath(id);
+  const page = useSignedInPage(useAuthSession(), { path });
+  const sendAway = useSendAway(path);
+  const read = useCallback((signal: AbortSignal) => supportApi.inquiry(id, signal), [id]);
+  const { state, retry, change } = useSupportRead(read, {
+    when: page.signedIn,
+    onRefused: sendAway,
+  });
+  const wide = useWideWindow();
+  const list = useSupportRead(supportApi.inquiries, { when: page.signedIn && wide });
+  const [reply, setReply] = useState<ReplySubmit>('idle');
+  const [mail, setMail] = useState<MailOff>('idle');
+  const { focus, askFocus } = useFocusRequests<InquiryFocusTarget>();
+
+  async function handleReply(body: string) {
+    setReply('pending');
+    const answer = await supportApi.reply(id, { body }).catch(() => null);
+    if (answer?.ok) {
+      const { ticket, message } = answer.data;
+      change(({ messages }) => ({ ticket, messages: [...messages, message] }));
+      setReply('idle');
+      askFocus('lastMessage');
+      return;
+    }
+    if (answer && sendAway(answer)) return;
+    if (answer?.code === 'SUPPORT_TICKET_CLOSED') {
+      const latest = await supportApi.inquiry(id).catch(() => null);
+      change(latest?.ok ? () => latest.data : closedNow);
+      setReply('idle');
+      askFocus('closed');
+      return;
+    }
+    setReply('failed');
+    askFocus('replyResult');
+  }
+
+  async function handleMailOff() {
+    setMail('pending');
+    const answer = await supportApi.turnMailOff(id).catch(() => null);
+    if (answer?.ok) {
+      const { ticket } = answer.data;
+      change((current) => ({ ...current, ticket }));
+    } else if (answer && sendAway(answer)) return;
+    setMail(answer?.ok ? 'done' : 'failed');
+    askFocus('mailResult');
+  }
+
+  return (
+    <GatedPage page={page}>
+      <InquiryDetailScreen
+        inquiry={
+          state.status === 'unavailable' && state.refusal?.status === 404
+            ? { status: 'missing' }
+            : readAs(state, (detail) => toInquiryDetail(detail, new Date()))
+        }
+        list={
+          wide
+            ? readAs(list.state, ({ items, pageInfo }) => ({
+                rows: toInquiryRows(items, new Date()),
+                hasMore: pageInfo.nextCursor !== null,
+              }))
+            : undefined
+        }
+        unreadCount={0}
+        justSent={justSent}
+        reply={reply}
+        mail={mail}
+        focus={focus}
+        onReply={(body) => void handleReply(body)}
+        onMailOff={() => void handleMailOff()}
+        onRetry={retry}
+      />
+    </GatedPage>
+  );
+}

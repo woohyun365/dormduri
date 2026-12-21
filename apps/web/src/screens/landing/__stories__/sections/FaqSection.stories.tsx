@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import type { ComponentProps } from 'react';
 import { FaqSection } from '../../components/sections/FaqSection';
+import { landingFaqs } from '../faqFixtures';
 import { inLandingFrame } from '../storyFrame';
 
 const meta = {
@@ -11,11 +12,13 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: '자주 묻는 질문 다섯 개. 정적 문구이고 고객센터 FAQ API를 부르지 않습니다.',
+        component:
+          '운영자가 랜딩에 올린 자주 묻는 질문과 고객센터 link. `/` route가 요청마다 읽어 넘기고, 질문이 없으면 이 절이 없습니다.',
       },
     },
   },
   decorators: [inLandingFrame],
+  args: { items: landingFaqs },
 } satisfies Meta<ComponentProps<typeof FaqSection>>;
 export default meta;
 

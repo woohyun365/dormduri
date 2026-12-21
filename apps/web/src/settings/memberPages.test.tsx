@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { sessionRecoveryCopy } from '@/screens/auth/session-recovery';
@@ -37,14 +37,18 @@ describe('member pages', () => {
   beforeEach(() => sessionIs('authenticated'));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows the profile card and no row whose page is not there', async () => {
+  it('shows the profile card and only the rows whose page is there', async () => {
     stubBff({ [ME]: [ok(makeCurrentUser())] });
     render(<MePageClient />);
 
     const card = await screen.findByRole('link', { name: /곰두리/ });
     expect(card).toHaveAttribute('href', '/me/profile');
     expect(card).toHaveTextContent('춘천 · IT대');
-    expect(screen.queryByRole('region')).toBeNull();
+    const rows = within(screen.getByRole('region')).getAllByRole('link');
+    expect(rows.map((row) => row.getAttribute('href'))).toEqual([
+      '/support',
+      '/support/inquiries/new?category=PRIVACY_REQUEST',
+    ]);
   });
 
   it('shows the profile values with the pages that change them', async () => {
