@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page, type Response } from '@playwright/test';
 import { totpCode } from './support/totp';
 import {
   addVirtualAuthenticator,
@@ -12,8 +12,8 @@ import {
  * the owner on a platform passkey and the second operator on a security key, then the legal
  * documents (JSON import → edit → publish request → single-approver approval → comparison →
  * withdrawal) and every other BFF route once (rejection, cancellation, invitation revoke,
- * deactivation, monthly review, credential reissue, recovery logins and a recovery passkey), so each
- * route meets the real API's status and body. Every page is checked for CSP violations; the session cookie and the response headers are
+ * deactivation, monthly review, credential reissue, recovery logins and a recovery passkey, a password
+ * change and a password reset code), so each route meets the real API's status and body. Every page is checked for CSP violations; the session cookie and the response headers are
  * checked on the real responses.
  */
 
@@ -44,6 +44,13 @@ const reachedRoutes = new Set<string>();
 // A path id is a segment of its own, inside the path or at its end (a legal draft save posts to the draft's path).
 const UUID_SEGMENT = /\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/gu;
 
+function recordReachedRoute(response: Response) {
+  const url = new URL(response.url());
+  if (url.pathname.startsWith('/api/') && response.status() < 300) {
+    reachedRoutes.add(url.pathname.replace(UUID_SEGMENT, '/:id'));
+  }
+}
+
 interface Operator {
   readonly context: BrowserContext;
   readonly page: Page;
@@ -72,12 +79,7 @@ async function openOperator(
       cspViolations.push(message.text());
     }
   });
-  page.on('response', (response) => {
-    const url = new URL(response.url());
-    if (url.pathname.startsWith('/api/') && response.status() < 300) {
-      reachedRoutes.add(url.pathname.replace(UUID_SEGMENT, '/:id'));
-    }
-  });
+  page.on('response', recordReachedRoute);
   const authenticator = await addVirtualAuthenticator(context, page, transport);
   return { context, page, cspViolations, authenticator };
 }
@@ -718,6 +720,58 @@ test('the owner logs in with TOTP and with a recovery code; a recovery session a
   ).toBeVisible();
 });
 
+test('the owner changes the password and issues a reset code an operator uses to set a new one', async () => {
+  const { page } = owner;
+  const ownerPassword = 'owner changed password 2026';
+  await page.goto('/security');
+  const change = page.getByRole('form', { name: '비밀번호 변경' });
+  await change.getByLabel('새 비밀번호', { exact: true }).fill(ownerPassword);
+  await change.getByLabel('새 비밀번호 확인', { exact: true }).fill(ownerPassword);
+  await change.getByRole('button', { name: '비밀번호 변경' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: '비밀번호를 바꿨습니다.' }),
+  ).toBeVisible();
+
+  // This session stays; the next login takes the new password.
+  await page.goto('/accounts');
+  await page
+    .getByRole('row')
+    .filter({ hasText: OPERATOR.name })
+    .getByRole('button', { name: /비밀번호 재설정 code 발급/u })
+    .click();
+  const code = (await page.getByTestId('password-reset-code').textContent())!.trim();
+
+  // The code opens no session: it ends the operator's open one and leaves the passkey login to do.
+  const operatorPassword = 'operator reset password 2026';
+  const resetPage = await operator.context.newPage();
+  const resetCspViolations = watchCspViolations(resetPage);
+  resetPage.on('response', recordReachedRoute);
+  await resetPage.goto('/password-reset');
+  await resetPage.getByLabel('재설정 code', { exact: true }).fill(code);
+  await resetPage.getByLabel('새 비밀번호', { exact: true }).fill(operatorPassword);
+  await resetPage.getByLabel('새 비밀번호 확인', { exact: true }).fill(operatorPassword);
+  await resetPage.getByRole('button', { name: '비밀번호 바꾸기' }).click();
+  await expect(
+    resetPage.getByRole('status').filter({ hasText: '비밀번호를 바꿨습니다.' }),
+  ).toBeVisible();
+  expect(resetCspViolations).toEqual([]);
+  await resetPage.close();
+  await operator.page.goto('/');
+  await expect(operator.page).toHaveURL(/\/login\?ended=closed$/u);
+
+  await loginWithPassword(operator, OPERATOR.email, operatorPassword);
+  await operator.page.getByRole('button', { name: 'passkey로 로그인' }).click();
+  await expect(
+    operator.page.getByRole('heading', { name: `${OPERATOR.name}님, 안녕하세요` }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await expect(page.getByRole('heading', { name: '백오피스 로그인' })).toBeVisible();
+  await loginWithPassword(owner, OWNER.email, ownerPassword);
+  await page.getByRole('button', { name: 'passkey로 로그인' }).click();
+  await expect(page.getByRole('heading', { name: `${OWNER.name}님, 안녕하세요` })).toBeVisible();
+});
+
 test('the flow reached every BFF route through the real backoffice API', () => {
   expect([...reachedRoutes].sort()).toEqual(
     [
@@ -726,6 +780,7 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/access/requests/:id/cancel',
       '/api/access/requests/:id/reject',
       '/api/accounts/:id/deactivate',
+      '/api/accounts/:id/password-reset',
       '/api/accounts/invitations',
       '/api/accounts/invitations/:id/revoke',
       '/api/audit/reviews',
@@ -736,6 +791,8 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/auth/logout',
       '/api/auth/passkeys',
       '/api/auth/passkeys/options',
+      '/api/auth/password',
+      '/api/auth/password-reset',
       '/api/auth/reauthentication',
       '/api/auth/reauthentication/options',
       '/api/auth/recovery-codes',

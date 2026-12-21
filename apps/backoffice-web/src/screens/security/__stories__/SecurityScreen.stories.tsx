@@ -4,12 +4,13 @@ import {
   activeOwnerWithoutRecovery,
   issuedTotp,
   recoveryCodes,
+  STORY_PASSWORD,
 } from '../../../ui/__stories__/fixtures';
 import { consoleFrame } from '../../../ui/__stories__/frames';
 import { SecurityScreen } from '../SecurityScreen';
 
-// The operator's own credentials inside the console shell in three sections: ready, without recovery means, the TOTP
-// and recovery codes shown once after a reissue, and a result under the title.
+// The operator's own credentials inside the console shell in four sections: ready, without recovery means, the TOTP
+// and recovery codes shown once after a reissue, a changed password, and a result under the title.
 
 const meta = {
   title: 'Security/Screen',
@@ -48,6 +49,31 @@ export const Success: Story = {
     await context.userEvent.type(context.canvas.getByLabelText('인증 앱의 6자리 code'), '123456');
     await context.userEvent.click(context.canvas.getByRole('button', { name: 'TOTP 확인' }));
     await context.canvas.findByText('TOTP를 확인했습니다.');
+  },
+};
+
+const typePassword =
+  (confirm: string): NonNullable<Story['play']> =>
+  async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByLabelText('새 비밀번호'), STORY_PASSWORD);
+    await userEvent.type(canvas.getByLabelText('새 비밀번호 확인'), confirm);
+    await userEvent.click(canvas.getByRole('button', { name: '비밀번호 변경' }));
+  };
+
+/** The password changed: the result under the title and empty fields. */
+export const PasswordChanged: Story = {
+  beforeEach: () => answerBff({ '/api/auth/password': {} }),
+  play: async (context) => {
+    await typePassword(STORY_PASSWORD)(context);
+    await context.canvas.findByText('비밀번호를 바꿨습니다. 내 다른 접속은 모두 끝났습니다.');
+  },
+};
+
+/** Two different passwords: nothing is sent. */
+export const PasswordMismatch: Story = {
+  play: async (context) => {
+    await typePassword('another-story-password')(context);
+    await context.canvas.findByText('두 비밀번호가 같지 않습니다.');
   },
 };
 

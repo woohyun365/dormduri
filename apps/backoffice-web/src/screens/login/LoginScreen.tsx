@@ -9,6 +9,7 @@ import { Button } from '@/ui/Button';
 import { errorMessage } from '@/ui/error-messages';
 import { TextField } from '@/ui/fields';
 import { Notice } from '@/ui/Notice';
+import { TextLink } from '@/ui/TextLink';
 
 type Step =
   | { readonly kind: 'password' }
@@ -163,6 +164,9 @@ export function LoginScreen({
           <Button type="submit" disabled={pending} className="w-full">
             다음
           </Button>
+          <TextLink href="/password-reset" className="self-start text-body">
+            재설정 code로 비밀번호 바꾸기
+          </TextLink>
         </form>
       ) : null}
 

@@ -6,6 +6,7 @@ import type {
   InvitationCreatedResponse,
   LoginPasswordResponse,
   OperationsOverviewResponse,
+  PasswordResetIssuedResponse,
   RegistrationOptionsResponse,
   RoleCatalogResponse,
   SessionInfoResponse,
@@ -22,13 +23,15 @@ export const AUDITOR_ID = '2b8d4fa1-0000-4000-8000-000000000002';
 export const LOCKED_ID = '3c9e50b2-0000-4000-8000-000000000003';
 export const LEAVER_ID = '4daf61c3-0000-4000-8000-000000000004';
 export const OWNER_EMAIL = 'owner@example.test';
-/** What the login and registration stories type as a password and an invitation code. */
+/** What the login, registration and password stories type as a password and a one-time code. */
 export const STORY_PASSWORD = 'story-password-0000';
 export const STORY_INVITATION_CODE = 'story-invitation-code-0000';
+export const STORY_RESET_CODE = 'story-password-reset-code-0000';
 
 const OWNER_PERMISSIONS: readonly BackofficePermission[] = [
   'admin:account:invite',
   'admin:account:deactivate',
+  'admin:account:password-reset',
   'admin:access:request',
   'admin:access:approve',
   'admin:audit:read',
@@ -430,6 +433,12 @@ export const registrationInvitation: RegistrationOptionsResponse = {
 export const invitationCreated: InvitationCreatedResponse = {
   invitationId: '00000000-0000-4000-8000-000000000403',
   code: 'STORY-INVITATION-CODE-0000',
+  expiresAt: '2026-11-24T10:15:00+09:00',
+};
+
+export const passwordResetIssued: PasswordResetIssuedResponse = {
+  resetId: '00000000-0000-4000-8000-000000000405',
+  code: 'STORY-PASSWORD-RESET-CODE-0000',
   expiresAt: '2026-11-24T10:15:00+09:00',
 };
 

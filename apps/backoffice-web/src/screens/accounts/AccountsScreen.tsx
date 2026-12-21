@@ -2,12 +2,17 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { AccountListResponse, InvitationCreatedResponse } from '@repo/shared/backoffice';
+import type {
+  AccountListResponse,
+  InvitationCreatedResponse,
+  PasswordResetIssuedResponse,
+} from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
+import { OneTimeCode } from '@/screens/credentials/IssuedCredentials';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
-import { formatKstDetail, formatKstShort } from '@/ui/format';
+import { formatKstShort } from '@/ui/format';
 import { Icon } from '@/ui/icons';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
@@ -25,16 +30,22 @@ export function AccountsScreen({
   data,
   selfAccountId,
   canDeactivate,
+  canResetPassword,
 }: {
   readonly data: AccountListResponse;
   readonly selfAccountId: string;
   readonly canDeactivate: boolean;
+  readonly canResetPassword: boolean;
 }) {
   const router = useRouter();
   const failure = useFailure();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<ResultMessage | null>(null);
   const [issued, setIssued] = useState<InvitationCreatedResponse | null>(null);
+  const [reset, setReset] = useState<{
+    readonly displayName: string;
+    readonly issued: PasswordResetIssuedResponse;
+  } | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteFailure, setInviteFailure] = useState<ResultMessage | null>(null);
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
@@ -80,6 +91,20 @@ export function AccountsScreen({
     router.refresh();
   }
 
+  async function resetPassword(account: AccountListResponse['accounts'][number]) {
+    setPending(true);
+    setMessage(null);
+    const result = await withReauthentication(() =>
+      postBff<PasswordResetIssuedResponse>(`/api/accounts/${account.id}/password-reset`),
+    );
+    setPending(false);
+    if (!result.ok) {
+      setMessage(failure(result.code));
+      return;
+    }
+    setReset({ displayName: account.displayName, issued: result.data });
+  }
+
   async function deactivate(event: FormEvent<HTMLFormElement>, accountId: string) {
     event.preventDefault();
     const reason = String(new FormData(event.currentTarget).get('reason') ?? '');
@@ -118,19 +143,22 @@ export function AccountsScreen({
         }
       />
       {issued ? (
-        // The one-time code stays until the operator leaves the page, also after the drawer closed (README §3).
-        <Notice tone="success" role="status">
-          <span className="flex flex-col gap-1">
-            <span>초대 code를 만들었습니다. 이 화면을 떠나면 다시 볼 수 없습니다.</span>
-            <span className="font-code break-all" data-testid="invitation-code">
-              {issued.code}
-            </span>
-            <span>
-              {formatKstDetail(issued.expiresAt)}까지 한 번 쓸 수 있습니다. 역할은 등록 뒤 권한
-              요청으로 줍니다.
-            </span>
-          </span>
-        </Notice>
+        <OneTimeCode
+          title="초대 code를 만들었습니다."
+          code={issued.code}
+          expiresAt={issued.expiresAt}
+          note="역할은 등록 뒤 권한 요청으로 줍니다."
+          testId="invitation-code"
+        />
+      ) : null}
+      {reset ? (
+        <OneTimeCode
+          title={`${reset.displayName} 계정의 비밀번호 재설정 code를 만들었습니다.`}
+          code={reset.issued.code}
+          expiresAt={reset.issued.expiresAt}
+          note="그 운영자가 로그인 화면의 '재설정 code로 비밀번호 바꾸기'에서 씁니다. 앞에 낸 code는 더 쓸 수 없습니다."
+          testId="password-reset-code"
+        />
       ) : null}
       {message ? (
         <Notice tone={message.tone} role={message.role} focusRef={resultRef}>
@@ -143,7 +171,9 @@ export function AccountsScreen({
           accounts={data.accounts}
           selfAccountId={selfAccountId}
           canDeactivate={canDeactivate}
+          canResetPassword={canResetPassword}
           pending={pending}
+          onResetPassword={(account) => void resetPassword(account)}
           onDeactivate={(accountId) => {
             setDeactivateFailure(null);
             setDeactivatingId(accountId);

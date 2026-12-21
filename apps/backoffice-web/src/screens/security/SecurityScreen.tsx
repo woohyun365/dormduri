@@ -10,17 +10,19 @@ import type {
 import { postBff } from '@/client/bff-client';
 import { attempt, createPasskey, withReauthentication } from '@/client/passkeys';
 import { RecoveryCodeList, TotpEnrollment } from '@/screens/credentials/IssuedCredentials';
+import { PASSWORD_MISMATCH, typedPassword } from '@/screens/credentials/NewPasswordFields';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { TextField } from '@/ui/fields';
 import { Icon } from '@/ui/icons';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
-import { success, useFailure, type ResultMessage } from '@/ui/result-message';
+import { failureText, success, useFailure, type ResultMessage } from '@/ui/result-message';
 import { StatusBadge } from '@/ui/status';
+import { PasswordCard } from './PasswordCard';
 
 /**
- * The operator's own credentials (README §3) in three stacked sections (design guide ④). Every change asks for a recent
+ * The operator's own credentials (README §3) in four stacked sections (design guide ④). Every change asks for a recent
  * passkey confirmation; the result shows under the title.
  */
 export function SecurityScreen({
@@ -72,6 +74,26 @@ export function SecurityScreen({
     router.refresh();
   }
 
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const newPassword = typedPassword(new FormData(form));
+    if (newPassword === null) {
+      setMessage(failureText(PASSWORD_MISMATCH));
+      return;
+    }
+    setPending(true);
+    setMessage(null);
+    const result = await withReauthentication(() => postBff('/api/auth/password', { newPassword }));
+    setPending(false);
+    if (!result.ok) {
+      setMessage(failure(result.code));
+      return;
+    }
+    form.reset();
+    setMessage(success('비밀번호를 바꿨습니다. 내 다른 접속은 모두 끝났습니다.'));
+  }
+
   async function reissueTotp() {
     setPending(true);
     setMessage(null);
@@ -110,6 +132,7 @@ export function SecurityScreen({
         </Notice>
       ) : null}
       <div className="flex flex-col gap-stack">
+        <PasswordCard pending={pending} onSubmit={(event) => void changePassword(event)} />
         <Card
           id="security-passkeys"
           title="passkey"
