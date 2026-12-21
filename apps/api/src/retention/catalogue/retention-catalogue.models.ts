@@ -193,6 +193,13 @@ export const RETENTION_MODEL_CATALOGUE = {
     privacyPolicyRows: [ACCOUNT_ACTIVE],
     rules: [atWithdrawal('delete', ['DELETE'], '탈퇴한 회원이 닫은 안내')],
   },
+  NoticeDismissal: {
+    group: 'G05',
+    personalData: true,
+    policyRows: ['DR-R21'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    rules: [atWithdrawal('delete', ['DELETE'], '탈퇴한 회원이 닫은 공지')],
+  },
 
   // G06 닉네임·학적 변경 기록
   UserDisplayIdentityNicknameChangeEvent: {
