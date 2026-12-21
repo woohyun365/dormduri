@@ -42,10 +42,11 @@ interface RealtimeInstance {
   metrics(): ReturnType<RealtimeMetricsService['snapshot']>;
 }
 
-// Each test instance takes a small pool: the suite app and up to three instances share the runtime role's CONNECTION
-// LIMIT with the other integration workers, and delivery needs few queries.
+// The suite app and up to three instances run at once and share the runtime role's CONNECTION LIMIT (16) with the app of
+// the other integration worker (pool 6 + LISTEN 1). A pool of one keeps this file at 4 x (1 + LISTEN 1) = 8.
+const TEST_POOL_MAX = '1';
 const ENV = {
-  DATABASE_POOL_MAX: '2',
+  DATABASE_POOL_MAX: TEST_POOL_MAX,
   REALTIME_ALLOWED_ORIGINS: ORIGIN,
   REALTIME_TICKET_IP_LIMIT: '1000',
   REALTIME_TICKET_USER_LIMIT: '1000',
@@ -100,6 +101,10 @@ async function startInstance(
  * Socket.IO adapter delivery across two API instances on one database (FN-08·FN-09·FN-14·FN-15). Coverage: security-boundary, concurrency-race.
  */
 describe('Realtime delivery across two API instances', () => {
+  // Registered before the suite's own hook, so the suite app takes the small pool too. startInstance unstubs it.
+  beforeAll(() => {
+    vi.stubEnv('DATABASE_POOL_MAX', TEST_POOL_MAX);
+  });
   const suite = useIntegrationTestSuite('realtime_instance_delivery', {
     truncateBeforeEach: false,
   });
