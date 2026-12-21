@@ -58,11 +58,14 @@ export const supportApi = {
       body: message,
     }),
 
-  /** Off only: the service never turns the mailed copy on again. */
-  turnMailOff: (id: string): Promise<AccountResult<UpdateSupportTicketEmailReplyConsentResponse>> =>
+  /** Turns the mailed copy of this inquiry's answers on or off. */
+  changeMail: (
+    id: string,
+    emailReplyConsent: boolean,
+  ): Promise<AccountResult<UpdateSupportTicketEmailReplyConsentResponse>> =>
     signedInRequest(
       `${ticketPath(id)}/email-reply-consent`,
       updateSupportTicketEmailReplyConsentResponseSchema,
-      { method: 'PATCH', body: { emailReplyConsent: false } },
+      { method: 'PATCH', body: { emailReplyConsent } },
     ),
 };

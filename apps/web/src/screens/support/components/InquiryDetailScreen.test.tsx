@@ -72,27 +72,46 @@ describe('InquiryDetailScreen', () => {
     expect(onReply).toHaveBeenCalledWith('고마워요');
   });
 
-  it('closes the answer box of a closed inquiry and leads to a new one', () => {
+  it('locks the answer box of a closed inquiry in its place and leads to a new one', () => {
     show({ ...inquiry, status: 'CLOSED' });
+    const answer = screen.getByRole('heading', { level: 2, name: copy.reply }).closest('section')!;
+    expect(within(answer).getByText(copy.closed.reason)).toBeVisible();
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.getByRole('link', { name: copy.closed.action })).toHaveAttribute(
+    expect(screen.queryByRole('button', { name: copy.replySend })).toBeNull();
+    expect(within(answer).getByRole('link', { name: copy.closed.action })).toHaveAttribute(
       'href',
       '/support/inquiries/new',
     );
   });
 
-  it('turns the mailed answers off, on a closed inquiry too, and has no way to turn them on', () => {
-    const onMailOff = vi.fn();
-    const { unmount } = show(
-      { ...inquiry, status: 'CLOSED', emailReplyConsent: true },
-      { onMailOff },
-    );
-    fireEvent.click(screen.getByRole('button', { name: copy.mail.offName }));
-    expect(onMailOff).toHaveBeenCalledOnce();
+  it.each([true, false])('asks for the other side of the mailed answers (now %s)', (on) => {
+    const onMailChange = vi.fn();
+    show({ ...inquiry, emailReplyConsent: on }, { onMailChange });
+    const mail = screen.getByRole('switch', { name: copy.mail.title });
+    expect(mail).toHaveAttribute('aria-checked', String(on));
+    fireEvent.click(mail);
+    expect(onMailChange).toHaveBeenCalledExactlyOnceWith(!on);
+  });
+
+  it('shows the asked side while it is saved, takes no second press, and goes back when it failed', () => {
+    const onMailChange = vi.fn();
+    const { unmount } = show(inquiry, { mail: 'pending', onMailChange });
+    const saving = screen.getByRole('switch', { name: copy.mail.title });
+    expect(saving).toHaveAttribute('aria-checked', 'true');
+    expect(saving).toHaveAttribute('aria-disabled', 'true');
+    expect(saving).toBeEnabled();
+    fireEvent.click(saving);
+    expect(onMailChange).not.toHaveBeenCalled();
     unmount();
 
-    show(inquiry, { mail: 'done', focus: { target: 'mailResult', id: 1 } });
-    expect(screen.getByText(copy.mail.done).closest('[role="status"]')).toHaveFocus();
+    show(inquiry, { mail: 'failed', onMailChange });
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('alert')).toHaveTextContent(copy.mail.failed.title);
+  });
+
+  it('has no mail switch on a closed inquiry', () => {
+    show({ ...inquiry, status: 'CLOSED', emailReplyConsent: true });
+    expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.queryByText(copy.mail.title)).toBeNull();
   });
 

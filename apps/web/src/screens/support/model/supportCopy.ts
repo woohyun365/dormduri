@@ -158,8 +158,7 @@ export const inquiryDetailCopy = {
     detail: '운영팀의 글을 읽고 답글을 남겨 주세요.',
   },
   closed: {
-    title: '닫힌 문의예요',
-    detail: '같은 내용을 더 묻고 싶으면 새 문의를 남겨 주세요.',
+    reason: '닫힌 문의라 답글을 쓸 수 없어요.',
     action: '새 문의 남기기',
   },
   unsent: {
@@ -176,14 +175,9 @@ export const inquiryDetailCopy = {
     detail: `${keptText} 잠시 후 다시 보내 주세요.`,
   },
   mail: {
-    title: '메일로도 알림',
-    detail: '답변이 오면 학교 이메일로도 알려 드려요. 끄면 이 문의에서는 다시 켤 수 없어요.',
-    off: '끄기',
-    turningOff: '끄는 중',
-    offName: '메일로도 알림 끄기',
-    done: '메일 알림을 껐어요. 답변은 알림함으로 계속 알려 드려요.',
+    title: '답변을 메일로도 받기',
     failed: {
-      title: '메일 알림을 끄지 못했어요',
+      title: '메일 답변 설정을 바꾸지 못했어요',
       detail: '잠시 후 다시 눌러 주세요.',
     },
   },

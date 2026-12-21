@@ -6,7 +6,7 @@ export {
   InquiryDetailScreen,
   type InquiryFocusTarget,
   type InquiryRead,
-  type MailOff,
+  type MailChange,
   type ReplySubmit,
 } from './components/InquiryDetailScreen';
 export {

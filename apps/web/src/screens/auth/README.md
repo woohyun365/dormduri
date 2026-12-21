@@ -82,7 +82,8 @@ props로 넘깁니다.
 - 로그인 단추 아래에는 글자 link만 둡니다. 비밀번호 찾기와 고객센터가 먼저이고 가입이 그다음이라, 단추를 빗나간 손가락이 가입을
   열지 않습니다(Owner 2026-12-21).
 - `components/textLink.ts`(글자 link 모양)는 인증 화면만 씁니다. 네모 checkbox(`Checkbox`), 선택지 묶음(`ChoiceGroup`)과 직접
-  그린 선택 창(`Select`)은 운영 화면 form도 쓰므로 `@/screens/ui/form`에 있습니다.
+  그린 선택 창(`Select`)은 운영 화면 form도 쓰므로 `@/screens/ui/form`에 있습니다. 알림 상자에는 문장 속 link 말고 단추나
+  link를 두지 않고, 누를 것은 상자 밖에 둡니다(Owner 2026-12-22).
 
 ## 가입과 비밀번호 찾기 화면
 

@@ -33,7 +33,7 @@ const LIST = 'GET /api/support/tickets';
 const CREATE = 'POST /api/support/tickets';
 const DETAIL = 'GET /api/support/tickets/t1';
 const REPLY = 'POST /api/support/tickets/t1/messages';
-const MAIL_OFF = 'PATCH /api/support/tickets/t1/email-reply-consent';
+const MAIL = 'PATCH /api/support/tickets/t1/email-reply-consent';
 const SESSION = 'POST /api/auth/session/resolve';
 const signedOutAnswer = ok({ status: 'unauthenticated' });
 
@@ -339,19 +339,39 @@ describe('one inquiry', () => {
     expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('');
   });
 
-  it('turns the mailed answers off, and says a failed try', async () => {
-    const calls = stubBff({
-      [DETAIL]: [detail()],
-      [MAIL_OFF]: [offline, ok({ ticket: { ...ticket('t1'), emailReplyConsent: false } })],
-    });
+  it('turns the mailed answers off and on again, and goes back and says so when a try failed', async () => {
+    const saved = (emailReplyConsent: boolean) =>
+      ok({ ticket: { ...ticket('t1'), emailReplyConsent } });
+    const calls = stubBff({ [DETAIL]: [detail()], [MAIL]: [offline, saved(false), saved(true)] });
     await open();
-    fireEvent.click(button('메일로도 알림 끄기'));
-    expect(await screen.findByText('메일 알림을 끄지 못했어요')).toBeVisible();
-    fireEvent.click(button('메일로도 알림 끄기'));
-    const done = await screen.findByText(/메일 알림을 껐어요/);
-    await waitFor(() => expect(done.closest('[role="status"]')).toHaveFocus());
-    expect(screen.queryByRole('button', { name: '메일로도 알림 끄기' })).toBeNull();
-    expect(calls.at(-1)?.body).toEqual({ emailReplyConsent: false });
+    const mail = screen.getByRole('switch', { name: '답변을 메일로도 받기' });
+    mail.focus();
+    fireEvent.click(mail);
+    expect(mail).toHaveAttribute('aria-checked', 'false');
+    expect(await screen.findByRole('alert')).toHaveTextContent('메일 답변 설정을 바꾸지 못했어요');
+    expect(mail).toHaveAttribute('aria-checked', 'true');
+
+    for (const on of [false, true]) {
+      fireEvent.click(mail);
+      await waitFor(() => expect(mail).not.toHaveAttribute('aria-disabled'));
+      expect(mail).toHaveAttribute('aria-checked', String(on));
+      expect(calls.at(-1)?.body).toEqual({ emailReplyConsent: on });
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+    expect(mail).toHaveFocus();
+  });
+
+  it('keeps an answer being written when the switch finds the inquiry closed', async () => {
+    const closed = { ...ticket('t1', 'CLOSED'), emailReplyConsent: false };
+    stubBff({ [DETAIL]: [detail()], [MAIL]: [ok({ ticket: closed })] });
+    await open();
+    const box = screen.getByRole('textbox', { name: '답글' });
+    fireEvent.change(box, { target: { value: '쓰던 글' } });
+    const mail = screen.getByRole('switch');
+    fireEvent.click(mail);
+    await waitFor(() => expect(mail).not.toHaveAttribute('aria-disabled'));
+    expect(mail).toHaveAttribute('aria-checked', 'false');
+    expect(box).toHaveValue('쓰던 글');
   });
 
   it("reads a deleted or another member's inquiry as not found", async () => {

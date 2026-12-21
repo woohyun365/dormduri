@@ -1,12 +1,12 @@
 'use client';
 
-import { SearchX, ShieldAlert } from 'lucide-react';
+import { Lock, SearchX, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls/buttons';
 import { EmptyState, LoadStatus, StatusBadge } from '@/screens/ui/feedback';
-import { Callout, FormMessage, TextAreaField, type AuthPalette } from '@/screens/ui/form';
+import { Callout, FormMessage, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow, ListPane } from '@/screens/ui/list';
@@ -33,23 +33,23 @@ import { InquiryRows } from './InquiryRows';
 /** Sending an answer: not sent, running, or failed (what was written stays). */
 export type ReplySubmit = 'idle' | 'pending' | 'failed';
 
-/** Turning the mailed copy of answers off: as it is, running, failed, or turned off just now. */
-export type MailOff = 'idle' | 'pending' | 'failed' | 'done';
+/** Turning the mailed copy of answers on or off: as it is, being saved, or failed (it stays as it was). */
+export type MailChange = 'idle' | 'pending' | 'failed';
 
 /** The inquiry's read, or none to show: deleted or not the member's own (the same answer for both). */
 export type InquiryRead = LoadState<InquiryDetail> | { readonly status: 'missing' };
 
 /** Where the focus goes after an action whose control went away or failed. */
-export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed' | 'mailResult';
+export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its kind, state and day on top,
 // the messages in order (the member's on the brand's weak color), and the way to answer while it is open. An appeal
 // names what it is about, and the sent line says when its result comes. An inquiry the operators asked about says so
-// above the answer box; a closed one has no box and leads to a new inquiry. An answer an inquiry refused because it had
-// just been closed stays in its box, and the button carries it into a new inquiry (Owner 2026-12-21). While answers are
-// also mailed, the member can turn that off, a closed inquiry included. An inquiry the member cannot see reads as not
-// found, never as someone else's. From 2xl the member's inquiries stand beside it with this inquiry's row marked (Owner
-// OUX-Q16).
+// above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
+// answer an inquiry refused because it had just been closed stays in its box, and the button carries it into a new
+// inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and off. An inquiry
+// the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries stand beside it
+// with this inquiry's row marked (Owner OUX-Q16).
 export function InquiryDetailScreen({
   inquiry,
   list,
@@ -61,7 +61,7 @@ export function InquiryDetailScreen({
   focus = null,
   onReply,
   onCarryOn,
-  onMailOff,
+  onMailChange,
   onRetry,
   palette = 'auto',
 }: {
@@ -74,12 +74,12 @@ export function InquiryDetailScreen({
   reply?: ReplySubmit;
   /** An answer the inquiry refused because it had just been closed: it stays in the box, to go on in a new inquiry. */
   unsentReply?: string | null;
-  mail?: MailOff;
+  mail?: MailChange;
   focus?: FocusRequest<InquiryFocusTarget> | null;
   onReply?: (body: string) => void;
   /** Goes on with the refused answer in a new inquiry. */
   onCarryOn?: (body: string) => void;
-  onMailOff?: () => void;
+  onMailChange?: (on: boolean) => void;
   onRetry?: () => void;
   palette?: AuthPalette;
 }) {
@@ -87,8 +87,7 @@ export function InquiryDetailScreen({
   const replyResult = useRef<HTMLDivElement>(null);
   const lastMessage = useRef<HTMLLIElement>(null);
   const closed = useRef<HTMLTextAreaElement>(null);
-  const mailResult = useRef<HTMLDivElement>(null);
-  useFocusRequest(focus, { replyResult, lastMessage, closed, mailResult });
+  useFocusRequest(focus, { replyResult, lastMessage, closed });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
   const title = inquiry.status === 'missing' ? copy.missing.title : (detail?.subject ?? copy.title);
   return (
@@ -162,33 +161,21 @@ export function InquiryDetailScreen({
             </ol>
           </PageSection>
           {inquiry.value.status !== 'CLOSED' ? (
-            <Reply
-              key={inquiry.value.messages.length}
-              waiting={inquiry.value.status === 'WAITING_USER'}
-              reply={reply}
-              resultRef={replyResult}
-              onReply={onReply}
-            />
+            <>
+              <Reply
+                key={inquiry.value.messages.length}
+                waiting={inquiry.value.status === 'WAITING_USER'}
+                reply={reply}
+                resultRef={replyResult}
+                onReply={onReply}
+              />
+              <MailPart on={inquiry.value.emailReplyConsent} mail={mail} onChange={onMailChange} />
+            </>
           ) : unsentReply !== null ? (
             <UnsentReply unsent={unsentReply} areaRef={closed} onCarryOn={onCarryOn} />
           ) : (
-            <Callout
-              tone="info"
-              title={copy.closed.title}
-              detail={copy.closed.detail}
-              action={
-                <Link href={serviceRoute(servicePaths.newInquiry)} className={secondaryButton}>
-                  {copy.closed.action}
-                </Link>
-              }
-            />
+            <LockedReply />
           )}
-          <MailPart
-            on={inquiry.value.emailReplyConsent}
-            mail={mail}
-            resultRef={mailResult}
-            onMailOff={onMailOff}
-          />
         </>
       )}
     </ActivityPage>
@@ -311,6 +298,26 @@ function Reply({
   );
 }
 
+// The answer box's place in a closed inquiry: a lower gray box with a lock that says why nothing can be written, and the
+// way to a new inquiry under it.
+function LockedReply() {
+  const copy = inquiryDetailCopy;
+  return (
+    <PageSection title={copy.reply}>
+      <p className="flex min-h-22 items-center justify-center gap-2 rounded-control bg-stroke-subtle px-3 text-body text-fg-muted">
+        <Lock aria-hidden="true" className="size-4 shrink-0" />
+        {copy.closed.reason}
+      </p>
+      <Link
+        href={serviceRoute(servicePaths.newInquiry)}
+        className={`${secondaryButton} sm:self-end`}
+      >
+        {copy.closed.action}
+      </Link>
+    </PageSection>
+  );
+}
+
 // The answer box of an inquiry closed while the member was writing: what they wrote stays and can still be changed, the
 // reason stands under it, and the button goes on with it in a new inquiry.
 function UnsentReply({
@@ -355,48 +362,30 @@ function UnsentReply({
   );
 }
 
-// The mailed copy of the answers while it is on, and the way to turn it off. The button goes away once it is off, so
-// the result takes the focus.
+// Whether the answers are also mailed. The switch shows the side asked for while it is saved and goes back when that
+// failed; it stays in its place, so it keeps the focus and the reason is read as an alert.
 function MailPart({
   on,
   mail,
-  resultRef,
-  onMailOff,
+  onChange,
 }: {
   on: boolean;
-  mail: MailOff;
-  resultRef: RefObject<HTMLDivElement | null>;
-  onMailOff?: () => void;
+  mail: MailChange;
+  onChange?: (on: boolean) => void;
 }) {
   const copy = inquiryDetailCopy.mail;
-  if (!on) {
-    return mail === 'done' ? (
-      <Callout tone="positive" role="status" focusRef={resultRef} title={copy.done} />
-    ) : null;
-  }
   const pending = mail === 'pending';
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2 border-t border-stroke-subtle pt-2">
+      <Switch
+        label={copy.title}
+        checked={pending ? !on : on}
+        onChange={onChange}
+        pending={pending}
+      />
       {mail === 'failed' ? (
-        <FormMessage focusRef={resultRef} detail={copy.failed.detail}>
-          {copy.failed.title}
-        </FormMessage>
+        <FormMessage detail={copy.failed.detail}>{copy.failed.title}</FormMessage>
       ) : null}
-      <div className="flex items-center justify-between gap-4 rounded-panel border border-stroke-subtle bg-layer-default p-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="text-body-sm font-medium">{copy.title}</p>
-          <p className="text-body-sm text-fg-muted">{copy.detail}</p>
-        </div>
-        <button
-          type="button"
-          aria-label={pending ? undefined : copy.offName}
-          aria-disabled={pending ? 'true' : undefined}
-          onClick={pending ? undefined : onMailOff}
-          className={secondaryButton}
-        >
-          {pending ? copy.turningOff : copy.off}
-        </button>
-      </div>
     </div>
   );
 }

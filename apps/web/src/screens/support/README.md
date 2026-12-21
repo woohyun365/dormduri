@@ -17,29 +17,30 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
   종류(`appeal`)를 정합니다. 대상이 있으면 분류를 바꾸지 않으며, 신고 처리 결과의 이의는 종류까지 정해져 있습니다. 알 수 없는 값은
   버리고 빈 form으로 엽니다(`model/inquiryAddress.ts`).
 - 보내면 form 자리를 그 문의 상세가 대신하고(`?sent=1`) 보냈다는 줄을 보입니다. 뒤로 가도 보낸 form으로 돌아오지 않습니다.
-- 답글은 닫히지 않은 문의에만 있고, 닫힌 문의는 새 문의로 안내합니다. 쓰는 사이 닫혀 거절된 답글은 칸에 그대로 남고, 단추가 그
+- 답글은 닫히지 않은 문의에만 씁니다. 닫힌 문의는 답글 칸 자리를 잠근 모양으로 두고 그 아래에서 새 문의로 안내합니다. 쓰는 사이 닫혀 거절된 답글은 칸에 그대로 남고, 단추가 그
   글을 새 문의로 옮깁니다(분류·제목·이의 대상도 함께. 글은 주소에 싣지 않습니다).
-- 메일 답변은 작성할 때만 켤 수 있고 상세에서 끌 수만 있습니다. 닫힌 문의에서도 끕니다.
+- 답변을 메일로도 받을지는 작성할 때 고르고, 닫히지 않은 문의의 상세에서 언제든 켜고 끕니다. 닫힌 문의에는 스위치가 없습니다.
 - 남의 문의와 지운 문의는 같은 '찾을 수 없음' 화면입니다.
 - 신고 내역과 이용 제한 내역은 이 화면에 없습니다. 이의 대상은 종류 이름만 보이고 link를 두지 않습니다.
 
 ## 화면
 
-| 파일                                 | 책임                                                    |
-| ------------------------------------ | ------------------------------------------------------- |
-| `components/SupportHomeScreen.tsx`   | 홈: FAQ 앞부분, 문의하는 길, 회원의 최근 문의           |
-| `components/FaqScreen.tsx`           | FAQ: 분류별 질문, 주소가 정한 질문 펼치기               |
-| `components/InquiriesScreen.tsx`     | 내 문의: 상태와 마지막 글 시각, 더 보기                 |
-| `components/InquiryFormScreen.tsx`   | 문의·이의 작성: 칸마다 이유, 보내지 못한 이유           |
-| `components/InquiryDetailScreen.tsx` | 문의 하나: 주고받은 글, 답글, 이의 대상, 메일 답변 끄기 |
-| `components/CategoryNav.tsx`         | FAQ 분류 이동                                           |
-| `components/FaqList.tsx`             | 펼치는 질문 목록(`details`)                             |
-| `components/InquiryRows.tsx`         | 문의 행. 홈, 내 문의, 상세 옆 목록이 함께 씀            |
-| `components/WaysToWrite.tsx`         | FAQ 뒤의 문의하는 길: 작성 화면, 공개 주소와 응답 시간  |
+| 파일                                 | 책임                                                      |
+| ------------------------------------ | --------------------------------------------------------- |
+| `components/SupportHomeScreen.tsx`   | 홈: FAQ 앞부분, 문의하는 길, 회원의 최근 문의             |
+| `components/FaqScreen.tsx`           | FAQ: 분류별 질문, 주소가 정한 질문 펼치기                 |
+| `components/InquiriesScreen.tsx`     | 내 문의: 상태와 마지막 글 시각, 더 보기                   |
+| `components/InquiryFormScreen.tsx`   | 문의·이의 작성: 칸마다 이유, 보내지 못한 이유             |
+| `components/InquiryDetailScreen.tsx` | 문의 하나: 주고받은 글, 답글, 이의 대상, 메일 답변 스위치 |
+| `components/CategoryNav.tsx`         | FAQ 분류 이동                                             |
+| `components/FaqList.tsx`             | 펼치는 질문 목록(`details`)                               |
+| `components/InquiryRows.tsx`         | 문의 행. 홈, 내 문의, 상세 옆 목록이 함께 씀              |
+| `components/WaysToWrite.tsx`         | FAQ 뒤의 문의하는 길: 작성 화면, 공개 주소와 응답 시간    |
 
 - 단추는 꺼지지 않습니다. 비운 칸이 있으면 누를 때 칸마다 이유를 두고 첫 칸으로 초점을 옮깁니다.
 - 보내지 못하면 쓴 글을 그대로 두고 이유로 초점을 옮깁니다. 작성 한도를 넘으면 다시 보낼 수 있는 시각을 말합니다(분은 올림).
-- 보낸 답글, 닫혀서 보내지 못한 답글 칸, 메일 끄기 결과처럼 누른 단추가 사라지는 자리에서는 결과로 초점을 옮깁니다.
+- 보낸 답글, 닫혀서 보내지 못한 답글 칸처럼 누른 단추가 사라지는 자리에서는 결과로 초점을 옮깁니다. 메일 스위치는 그 자리에 남아
+  초점을 지키고, 저장하지 못하면 앞 값으로 돌아가 이유를 아래에 둡니다.
 - 상세는 2xl부터 내 문의 목록을 옆에 두고, 그보다 좁으면 목록을 읽지 않습니다.
 
 ## model
@@ -69,7 +70,7 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 
 - model unit: `model/supportModel.test.ts`(주소 읽기와 되만들기, 빈 칸 순서, 요청 모양, 거절, 시각, 이의 대상).
 - 화면: `components/*.test.tsx`(질문 주소, 이의 form, 칸 이유와 초점, 상세의 상태별 자리).
-- controller: `src/support/supportPages.test.tsx`(로그인 상태마다 홈, 더 보기, 작성 결과, 답글·닫힘·메일 끄기, 느린 연결, 401).
+- controller: `src/support/supportPages.test.tsx`(로그인 상태마다 홈, 더 보기, 작성 결과, 답글·닫힘·메일 켜고 끄기, 느린 연결, 401).
 - route: [`src/app/support-routes.test.ts`](../../app/support-routes.test.ts)(공개 entry만 import, 회원 화면만 gate,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
 - 보호 주소와 로그인 복귀: `src/proxy.test.ts`, `src/app/protected-paths.test.ts`, `../auth/model/loginRedirectAllowList.test.ts`.

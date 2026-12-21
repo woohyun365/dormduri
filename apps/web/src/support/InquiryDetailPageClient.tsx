@@ -11,7 +11,7 @@ import {
   toInquiryDetail,
   toInquiryRows,
   type InquiryFocusTarget,
-  type MailOff,
+  type MailChange,
   type ReplySubmit,
 } from '@/screens/support';
 import { inquiryPath } from '@/screens/ui/model/servicePaths';
@@ -51,7 +51,7 @@ export default function InquiryDetailPageClient({
   const list = useSupportRead(supportApi.inquiries, { when: page.signedIn && wide });
   const [reply, setReply] = useState<ReplySubmit>('idle');
   const [unsentReply, setUnsentReply] = useState<string | null>(null);
-  const [mail, setMail] = useState<MailOff>('idle');
+  const [mail, setMail] = useState<MailChange>('idle');
   const { focus, askFocus } = useFocusRequests<InquiryFocusTarget>();
 
   async function handleReply(body: string) {
@@ -85,15 +85,15 @@ export default function InquiryDetailPageClient({
     push(inquiryFormPath({ category, appeal: appealCategory, related: relatedEntityId }) as Route);
   }
 
-  async function handleMailOff() {
+  // Only the mail choice is taken from the answer: were the inquiry closed meanwhile, the box being written in would go.
+  async function handleMailChange(on: boolean) {
     setMail('pending');
-    const answer = await supportApi.turnMailOff(id).catch(() => null);
+    const answer = await supportApi.changeMail(id, on).catch(() => null);
     if (answer?.ok) {
-      const { ticket } = answer.data;
-      change((current) => ({ ...current, ticket }));
+      const { emailReplyConsent } = answer.data.ticket;
+      change(({ ticket, ...rest }) => ({ ...rest, ticket: { ...ticket, emailReplyConsent } }));
     } else if (answer && sendAway(answer)) return;
-    setMail(answer?.ok ? 'done' : 'failed');
-    askFocus('mailResult');
+    setMail(answer?.ok ? 'idle' : 'failed');
   }
 
   return (
@@ -122,7 +122,7 @@ export default function InquiryDetailPageClient({
         onCarryOn={(body) => {
           if (state.status === 'ready') carryOn(state.value.ticket, body);
         }}
-        onMailOff={() => void handleMailOff()}
+        onMailChange={(on) => void handleMailChange(on)}
         onRetry={retry}
       />
     </GatedPage>
