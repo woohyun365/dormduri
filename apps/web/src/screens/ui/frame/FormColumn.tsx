@@ -23,7 +23,7 @@ export function FormColumn({
   children: ReactNode;
   /** Links that belong to this form (find password, help). */
   secondary?: ReactNode;
-  /** The way to another flow (signup from login), under a rule. */
+  /** The way to another flow (login from signup), under a rule. */
   invite?: ReactNode;
 }) {
   return (

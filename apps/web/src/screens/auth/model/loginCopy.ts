@@ -50,7 +50,10 @@ export const loginCopy = {
     description: '새 비밀번호로 다시 로그인해 주세요.',
   },
   findPassword: '비밀번호 찾기',
-  noAccount: '아직 계정이 없으신가요?',
+  // To the help center, which opens without a login and has the address to write to. Named by where it goes, so that it
+  // is not read as finding the login email (Owner 2026-12-21).
+  helpCenter: '고객센터',
+  noAccount: '처음이신가요?',
   // The one name of the signup action across screens (fe.ds.copy-style).
   signup: '학교 이메일로 시작하기',
 } as const;
