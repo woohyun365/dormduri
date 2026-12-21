@@ -84,8 +84,8 @@
 - 고른 선택지: 허용 목록만 통과하고 나머지는 실패한다(fail-closed). screens model은 같은 `model/` 안 상대 경로·새 화면 계층 공용 순수
   module `src/screens/ui/model/`로 가는 상대 경로(`../../ui/model/…`, `ui/model/` 뒤 `..` 없음)·`@repo/shared/**`·renderer 중립 type의
   domain library(`@repo/<domain>-contract`·`@repo/<domain>-util`, 하위 경로 없음)·`zod`다. shared는 package 안 상대 경로·`zod`·공유
-  package가 쓰는 domain contract(`@repo/legal-contract`·`@repo/account-contract`·`@repo/profile-contract`), Legal·Profile·Safety
-  contract는 package 안 상대 경로와 `zod`, Legal util은 package 안 상대 경로·`@repo/legal-contract`·`zod`, Account contract는 package 안
+  package가 쓰는 domain contract(`@repo/legal-contract`·`@repo/account-contract`·`@repo/profile-contract`), Legal·Profile·Safety·
+  Notifications contract는 package 안 상대 경로와 `zod`, Legal util은 package 안 상대 경로·`@repo/legal-contract`·`zod`, Account contract는 package 안
   상대 경로·`@repo/legal-contract`·`@repo/profile-contract`·`zod`, Profile util은 package 안 상대 경로·`@repo/profile-contract`·`zod`다. domain library의 다른 type(`feature-*`·`ui-*`·`data-access-*`)은 실패한다. `ui/model/`도 같은 model 규칙을 받고 `@/screens/ui/model` alias는 다른 `@/`처럼 실패한다. Next.js·React·React DOM·React Native·Expo·Node builtin·`@/` Web alias·목록 밖 package는
   값·`import type`·inline `type`·`export … from`·`export *`·`import x = require()` 모두 실패하고, 진단 메시지는 금지 family와 허용
   목록, 새 화면 계층 README 경로를 담는다

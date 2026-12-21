@@ -163,7 +163,7 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
 ## Build와 cache 경계
 
 - API 행은 Shared build와 Prisma generation을 각각 한 번 수행한다(API 준비가 Shared build를 포함하므로 행은 Shared build를 따로 돌리지 않는다).
-- Shared library(`@repo/shared`·`@repo/legal-*`·`@repo/profile-*`·`@repo/account-contract`)의 CI target은 행 준비로 Shared build를 한 번 수행한 뒤 돈다. source와 test가 package 이름으로
+- Shared library(`@repo/shared`·`@repo/legal-*`·`@repo/profile-*`·`@repo/account-contract`·`@repo/safety-contract`·`@repo/notifications-contract`)의 CI target은 행 준비로 Shared build를 한 번 수행한 뒤 돈다. source와 test가 package 이름으로
   import하고 그 진입점이 build된 `dist`인데 CI checkout에는 build 산출물이 없다(옛 Shared contract gate도 build를 먼저 했다).
 - 보존 data-access library(`@repo/retention-data-access`)는 database client를 이름으로 import하므로 그 CI target은 Shared 행에서
   migrate한 schema로 client를 만든 준비 뒤에 돌고, target의 `dependsOn`이 library와 그것이 import하는 package를 build한다. API
