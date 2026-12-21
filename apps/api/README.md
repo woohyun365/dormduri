@@ -287,6 +287,7 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
 - 거꾸로 필요한 호출은 아래 context가 port(interface)와 registry를 공개 entry에 두고, 위 context module이 구현을 등록한다. 보존 archive
   처리기가 이 모양이다: 각 owner module이 `retention/composition/retention-target-handler.registry.ts`에 등록하고 retention은 그 module을
   import하지 않는다.
+- module README의 import 설명이 이 절보다 넓게 읽히면 이 절과 manifest를 따른다.
 - app 층은 조립 root(manifest `compositionRoots`: `app.module.ts`, `lifecycle`, 설정 집계, runtime 준비, 복원 재적용 CLI, `src/*.spec.ts`)이고 그 위에
   진입 파일(`entryFiles`)이 있다. 둘은 모든 context를 조립하지만 `restrictions`는 지킨다.
 - 여러 context가 쓰는 공개 port는 넷이다. 회원 문맥 읽기 `members/**`, auth 접근 port(`auth/auth.module.ts`·`auth/access/**`·

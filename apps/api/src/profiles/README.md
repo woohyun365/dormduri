@@ -4,9 +4,10 @@ This document is the server-side boundary map for `apps/api/src/profiles`. It ex
 
 ## Public boundary
 
-Imports into profiles follow the [API module boundary](../../README.md#9-모듈-경계) checked by the context graph test: feature and shared modules import
-nothing from profiles and read its public contracts through `members`; the account modules above profiles (`members`,
-`account-lifecycle`) use the public contracts and providers below, not `details/`, `targets/` or `mappers/`. The stable surface is:
+Imports into profiles follow the [API module boundary](../../README.md#9-모듈-경계) checked by the context graph test. Contexts above user import
+nothing from profiles and read its public contracts through `members`. Contexts below user (platform, compliance, moderation) import neither
+profiles nor `members`. In user, `members` and `account-lifecycle` use the public contracts and providers below, not `details/`, `targets/` or
+`mappers/`; `accounts`, `auth` and `identity` import nothing from profiles. The stable surface is:
 
 - `ProfilesModule`: profile detail and current-user routes and provider wiring.
 - `CurrentUserController`: `GET`·`PATCH /api/users/me`, `PATCH /api/users/me/onboarding` delegation. `CurrentUserService` is its thin

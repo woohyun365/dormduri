@@ -30,7 +30,7 @@ External domain production code should not import roommate-search internals dire
 ## Hard rules
 
 - Keep `/api/roommate-search` and `/api/roommate-search/manifest` route behavior, response shape, and error code stable during structure refactors.
-- Do not import profile detail internals directly. Use `profiles/contracts` public target reader surfaces for profile materialization.
+- Do not import `profiles` directly. Use the public target reader that `members/profiles/` re-exports for profile materialization.
 - Do not make roommate-search the authority for bookmark/block relation rules. Social-safety owns those relations; search only consumes the minimal metadata needed for the visible result set.
 - Do not leak block direction or raw social-safety metadata in user-facing search responses.
 - Do not add Redis/cache/materialized search projection without operational evidence and an owning design decision.
