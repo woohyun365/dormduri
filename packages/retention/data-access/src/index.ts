@@ -26,6 +26,8 @@ export {
 } from './envelope.js';
 export {
   createRetentionIdentityHmacKey,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
   retainedAnonymizedActorKey,
   retainedEmailHash,
   retainedPayloadDigest,

@@ -15,7 +15,7 @@ type·tag의 기준은 결정 기록 [`infra.arch.code-unit`](../../../docs/arch
   pair 생성, key version 이름 규칙(`[A-Za-z0-9._-]` 1~64자)을 둡니다. `parseRetentionOpenKeyrings`는 용도 일곱의 열 key 목록을 담은
   JSON object를 용도별 keyring으로 읽고, 용도가 빠지거나 비거나 모르는 용도가 있으면 값을 담지 않은 오류를 던집니다. key는 raw 32 byte base64입니다.
 - `hmac.ts`: email hash·익명 행위자 key·payload digest를 HMAC-SHA256(domain 분리 접두사 포함)으로 만듭니다. key는 32 byte
-  이상이어야 합니다.
+  이상이어야 합니다. 저장소에 있는 local key와 그 version 이름 상수도 두며, 두 API는 production에서 이 값을 거부합니다.
 - `holds.ts`: 보존 정지를 걸고 풉니다. 마지막 정지가 풀리면 폐기 시각을 푼 시각으로 둡니다.
 - `payloads.ts`: 보관 payload의 schema version별 parser입니다. 닉네임·학적 감사 기록은 version 1(event 원본)과 version 2(필요한
   field만)를 함께 읽습니다.

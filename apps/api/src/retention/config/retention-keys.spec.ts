@@ -1,5 +1,7 @@
 import {
   generateRetentionKeyPair,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
   RETENTION_KEY_PURPOSES,
   RETENTION_KEY_VERSION_PATTERN,
 } from '@repo/retention-data-access';
@@ -68,6 +70,15 @@ describe('retention key env', () => {
         RETENTION_IDENTITY_HMAC_KEY_BASE64: DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64,
       }),
     ).toEqual([]);
+  });
+
+  it('local 식별 HMAC key와 그 판 이름은 백오피스가 거부하는 보존 library 값과 같다', () => {
+    expect(DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64).toBe(
+      LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+    );
+    expect(DEFAULT_RETENTION_IDENTITY_HMAC_KEY_VERSION).toBe(
+      LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
+    );
   });
 
   it('env schema의 key version 형식은 보존 library 형식과 같다', () => {

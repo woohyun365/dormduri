@@ -69,6 +69,9 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
   그 값을, 없으면 `SLACK_ALERT_WEBHOOK_URL` 값을 `slack-operations-webhook-url`로 써서 운영 경보가 장애 channel로 간다. 이 key를 아는
   host 도구([Host 도구 document](../release/runbooks/api-stage-deploy.md#host-도구-document))가 깔린 뒤에만 넣는다(앞 판 도구는
   여분 key로 관측 묶음을 거부해 관측 단계가 실패한다, fail-open). Host 도구를 앞 판으로 돌릴 때는 key를 먼저 뺀다.
+- 백오피스 묶음의 key 목록(`apps/backoffice-api/docker/secret-mount.contract.json`)을 바꾼 변경을 `main`에 올리면 묶음의 key 변경과
+  AWS document `dormduri-backoffice-deploy` 새 버전을 같은 때(그 변경을 담은 `backoffice-cd` 실행의 deploy 승인 전)에 한다. 한쪽만
+  바뀐 동안의 deploy·rollback은 `secret-invalid`로 멈춘다(돌고 있는 백오피스는 그대로).
 - 백오피스 묶음 key: `BACKOFFICE_DATABASE_URL`(`dormduri_backoffice` LOGIN user), `BACKOFFICE_RETENTION_DATABASE_URL`
   (`dormduri_backoffice_retention`), `BACKOFFICE_DISCLOSURE_DATABASE_URL`(`dormduri_backoffice_disclosure`). 세 값은 서로 달라야
   하고 모두 runtime 셋과 같은 `sslmode=verify-full` 형식이다.

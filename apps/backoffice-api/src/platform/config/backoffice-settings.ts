@@ -1,5 +1,7 @@
 import {
   createRetentionIdentityHmacKey,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
   parseRetentionOpenKeyrings,
   type RetentionIdentityHmacKey,
   type RetentionOpenKeyrings,
@@ -16,6 +18,8 @@ export const BACKOFFICE_WEBAUTHN_RP_ID = 'localhost';
 export const BACKOFFICE_WEBAUTHN_RP_NAME = 'dormduri backoffice';
 
 export const BACKOFFICE_SETTINGS = Symbol('BACKOFFICE_SETTINGS');
+
+const LOCAL_IDENTITY_HMAC_KEY = Buffer.from(LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64, 'base64');
 
 const booleanFlag = z
   .enum(['true', 'false', '1', '0'])
@@ -130,10 +134,26 @@ const backofficeEnvSchema = z
     }
     if (env.RETENTION_IDENTITY_HMAC_KEY_BASE64 && env.RETENTION_IDENTITY_HMAC_KEY_VERSION) {
       try {
-        createRetentionIdentityHmacKey({
+        const { key, keyVersion } = createRetentionIdentityHmacKey({
           key: env.RETENTION_IDENTITY_HMAC_KEY_BASE64,
           keyVersion: env.RETENTION_IDENTITY_HMAC_KEY_VERSION,
         });
+        // With the local key of the repository every email lookup would miss without an error. The bytes are compared,
+        // whatever base64 spelling carries them.
+        const local = {
+          RETENTION_IDENTITY_HMAC_KEY_BASE64: key.equals(LOCAL_IDENTITY_HMAC_KEY),
+          RETENTION_IDENTITY_HMAC_KEY_VERSION:
+            keyVersion === LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
+        };
+        for (const [field, isLocal] of Object.entries(local)) {
+          if (env.NODE_ENV === 'production' && isLocal) {
+            context.addIssue({
+              code: 'custom',
+              path: [field],
+              message: 'must not be the local default in production',
+            });
+          }
+        }
       } catch {
         context.addIssue({
           code: 'custom',

@@ -150,7 +150,8 @@ node dist/cli/owner-recovery.js --action <revoke-owner|issue-password-reset> --e
 | `BACKOFFICE_LOG_LEVEL`                    | `debug`·`info`·`warn`·`error`, 기본 `info`                                                                           |
 
 Disclosure 설정 넷(접속 URL·개인키 목록·HMAC key·그 version)은 모두 있거나 모두 없어야 하고, 없으면 disclosure client를 만들지
-않는다(production은 넷 모두 필수). Disclosure pool은 1로 고정이다.
+않는다(production은 넷 모두 필수). Production은 저장소에 있는 local HMAC key와 그 version 이름을 거부한다. Disclosure pool은 1로
+고정이다.
 
 설정 오류는 값이 아니라 이름만 출력한다. Log는 pino JSON이고 비밀번호·code·token·passkey 응답·email·사유를 key와 문자열
 pattern으로 가린다.

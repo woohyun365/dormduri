@@ -104,7 +104,7 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
    deploy document를 함께 바꾸므로 셋을 함께 갱신하고, host 도구 document는 API 배포 전에 user host에 보낸다
    ([Host 도구 document](./api-stage-deploy.md#host-도구-document)).
 5. Secrets Manager `/dormduri/production/backoffice`의 key 열이 [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와
-   같다. 관측 secret 묶음 `/dormduri/production/observability`에 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` 둘을 더했고,
+   같다. Key 목록이 바뀐 변경이면 key와 4의 deploy document를 같은 때 바꾼다(한쪽만 바뀌면 `secret-invalid`로 멈춘다). 관측 secret 묶음 `/dormduri/production/observability`에 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` 둘을 더했고,
    그 token이 백오피스 묶음의 `OBSERVABILITY_INGEST_TOKEN`과 같다. 둘이 없으면 user host 수신 gateway가 모두 거부한다(백오피스
    경보가 오지 않음).
 6. User host에 수신 gateway(`obs-gateway`)가 든 API 묶음이 배포돼 있다(`api-cd`가 먼저). User host Lightsail 방화벽은 9480을 열지

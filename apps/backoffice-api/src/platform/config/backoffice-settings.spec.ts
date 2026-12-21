@@ -1,5 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { generateRetentionKeyPair, RETENTION_KEY_PURPOSES } from '@repo/retention-data-access';
+import {
+  generateRetentionKeyPair,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
+  RETENTION_KEY_PURPOSES,
+} from '@repo/retention-data-access';
 import { describe, expect, it } from 'vitest';
 import { BackofficeSettingsError, loadBackofficeSettings } from './backoffice-settings.js';
 
@@ -118,6 +123,32 @@ describe('backoffice settings', () => {
         `backoffice settings rejected: ${field} is required in production`,
       );
     }
+  });
+
+  it('refuses the local identity HMAC key and version of the repository in production only', () => {
+    const local = {
+      RETENTION_IDENTITY_HMAC_KEY_BASE64: LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+      RETENTION_IDENTITY_HMAC_KEY_VERSION: LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
+    };
+    const production = {
+      ...base,
+      ...disclosure,
+      NODE_ENV: 'production',
+      BACKOFFICE_METRICS_BEARER_TOKEN: 'm'.repeat(32),
+    };
+    const refusal = (field: string) =>
+      `backoffice settings rejected: ${field} must not be the local default in production`;
+    for (const [field, value] of Object.entries(local)) {
+      expect(rejected({ ...production, [field]: value }), field).toBe(refusal(field));
+    }
+    const unpadded = LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64.replace(/=+$/u, '');
+    expect(rejected({ ...production, RETENTION_IDENTITY_HMAC_KEY_BASE64: unpadded })).toBe(
+      refusal('RETENTION_IDENTITY_HMAC_KEY_BASE64'),
+    );
+    expect(
+      loadBackofficeSettings({ ...base, ...disclosure, ...local, NODE_ENV: 'test' }).disclosure
+        ?.identityHmacKey.keyVersion,
+    ).toBe(LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION);
   });
 
   it('has no disclosure settings outside production unless all four are set', () => {
