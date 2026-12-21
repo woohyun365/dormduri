@@ -200,6 +200,10 @@ export async function deleteProfileBasicsAndDismissedNoticesForDeletedUserTx(
   await tx.userDismissedNotice.deleteMany({
     where: { userId },
   });
+
+  await tx.noticeDismissal.deleteMany({
+    where: { userId },
+  });
 }
 
 export function minimizeSeasonParticipantProfilesForDeletedUserTx(

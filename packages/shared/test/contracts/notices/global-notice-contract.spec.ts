@@ -18,9 +18,10 @@ const preview = {
   title: '운영 안내',
   summary: '서비스 점검 안내입니다.',
   severity: 'INFO',
-  relatedSeasonId: null,
   publishedAt: iso,
   expiresAt: null,
+  maintenanceStartsAt: null,
+  maintenanceEndsAt: null,
   createdAt: iso,
   updatedAt: iso,
 };
@@ -64,21 +65,15 @@ describe('global notice shared/API contract', () => {
     });
   });
 
-  it('시즌 칸이 있는 지금 응답과 시즌 칸 없이 점검 시각이 있는 응답을 함께 받는다', () => {
-    const { relatedSeasonId, ...withoutSeason } = preview;
+  it('시즌 칸이 있거나 점검 시각 칸이 빠진 응답은 거절하고, 점검 시각이나 null이 있는 응답만 받는다', () => {
     const maintenance = {
-      ...withoutSeason,
+      ...preview,
       severity: 'MAINTENANCE',
       maintenanceStartsAt: '2026-07-04T02:00:00.000Z',
       maintenanceEndsAt: '2026-07-04T04:00:00.000Z',
     };
 
-    expect(relatedSeasonId).toBeNull();
-    for (const item of [
-      preview,
-      { ...withoutSeason, maintenanceStartsAt: null, maintenanceEndsAt: null },
-      maintenance,
-    ]) {
+    for (const item of [preview, maintenance]) {
       expect(
         globalNoticeListResponseSchema.parse({
           items: [item],
@@ -89,12 +84,28 @@ describe('global notice shared/API contract', () => {
         globalNoticeDetailResponseSchema.parse({ notice: { ...item, body: '본문' } }).notice,
       ).toEqual({ ...item, body: '본문' });
     }
-    expect(
-      globalNoticeListResponseSchema.safeParse({
-        items: [{ ...maintenance, maintenanceStartsAt: '내일 새벽' }],
-        pageInfo: { hasNextPage: false, nextCursor: null },
-      }).success,
-    ).toBe(false);
+    const { maintenanceStartsAt: _start, ...withoutStart } = maintenance;
+    const { maintenanceEndsAt: _end, ...withoutEnd } = preview;
+    for (const rejected of [
+      { ...preview, relatedSeasonId: null },
+      withoutStart,
+      withoutEnd,
+      { ...maintenance, maintenanceStartsAt: '내일 새벽' },
+    ]) {
+      expect(
+        globalNoticeListResponseSchema.safeParse({
+          items: [rejected],
+          pageInfo: { hasNextPage: false, nextCursor: null },
+        }).success,
+      ).toBe(false);
+      expect(
+        globalNoticeDetailResponseSchema.safeParse({ notice: { ...rejected, body: '본문' } })
+          .success,
+      ).toBe(false);
+    }
+    expect(listGlobalNoticesQuerySchema.safeParse({ relatedSeasonId: 'season-1' }).success).toBe(
+      false,
+    );
   });
 
   it('띠 묶음은 INFO 밖의 미리보기만 상한까지 담는다', () => {

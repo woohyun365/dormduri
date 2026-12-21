@@ -362,6 +362,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'global notice cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
+    path: 'src/notices/cache/global-notice.cache.ts',
+    owner: 'notices/cache',
+    category: 'cache-ttl',
+    rationale:
+      'the end of the scheduled-start search is the database-now plus the reuse time; it never reads the server wall clock.',
+  }),
+  entry({
     path: 'src/platform/database/prisma.service.ts',
     owner: 'platform/database',
     category: 'business-db-now',

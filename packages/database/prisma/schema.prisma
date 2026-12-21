@@ -926,6 +926,7 @@ model UserAccount {
   academicChangeAllowance  UserAcademicIdentityChangeAllowance?
   academicChangeEvents     UserAcademicIdentityChangeEvent[]
   dismissedNotices         UserDismissedNotice[]
+  noticeDismissals         NoticeDismissal[]
   nicknameChangeEvents     UserDisplayIdentityNicknameChangeEvent[]
   seasonParticipants       SeasonParticipant[]
   receivedNotifications    UserNotification[]                       @relation("UserNotificationRecipient")
@@ -1969,19 +1970,54 @@ model SocketIoAttachment {
 
 model GlobalNotice {
   id              String    @id @default(cuid())
-  title           String
-  summary         String
-  body            String
-  severity        String    @default("INFO")
-  relatedSeasonId String?
-  publishedAt     DateTime? @db.Timestamptz(3)
-  expiresAt       DateTime? @db.Timestamptz(3)
-  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  title               String
+  summary             String
+  body                String
+  severity            NoticeSeverity    @default(INFO)
+  status              NoticeStatus      @default(DRAFT)
+  // Members see a PUBLISHED notice from publishedAt until expiresAt; a start ahead is a schedule.
+  publishedAt         DateTime?         @db.Timestamptz(3)
+  expiresAt           DateTime?         @db.Timestamptz(3)
+  maintenanceStartsAt DateTime?         @db.Timestamptz(3)
+  maintenanceEndsAt   DateTime?         @db.Timestamptz(3)
+  withdrawnAt         DateTime?         @db.Timestamptz(3)
+  revision            Int               @default(1)
+  createdByAdminId    String?
+  updatedByAdminId    String?
+  createdAt           DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  createdByAdmin      AdminAccount?     @relation("GlobalNoticeCreatedBy", fields: [createdByAdminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  updatedByAdmin      AdminAccount?     @relation("GlobalNoticeUpdatedBy", fields: [updatedByAdminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  dismissals          NoticeDismissal[]
 
-  @@index([publishedAt, expiresAt, id])
-  @@index([severity, publishedAt, id])
-  @@index([relatedSeasonId, publishedAt, id])
+  @@index([status, publishedAt(sort: Desc), id(sort: Desc)])
+  @@index([status, severity(sort: Desc), publishedAt(sort: Desc), id(sort: Desc)])
+}
+
+// A member closed this notice for good: it leaves the band and the window, not the list.
+model NoticeDismissal {
+  userId      String
+  noticeId    String
+  dismissedAt DateTime     @default(now()) @db.Timestamptz(3)
+  user        UserAccount  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notice      GlobalNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, noticeId])
+  @@index([noticeId])
+}
+
+enum NoticeStatus {
+  DRAFT
+  PUBLISHED
+  WITHDRAWN
+}
+
+// Declared from the least to the most urgent, so a descending sort puts the most urgent notice first.
+enum NoticeSeverity {
+  INFO
+  WARNING
+  MAINTENANCE
+  CRITICAL
 }
 
 model UserNotification {
@@ -2543,6 +2579,13 @@ enum AdminAuditAction {
   RETENTION_HOLD_PLACE
   RETENTION_HOLD_RELEASE
   RETENTION_LOOKUP
+  NOTICE_DRAFT_CREATE
+  NOTICE_DRAFT_UPDATE
+  NOTICE_DRAFT_DISCARD
+  NOTICE_PUBLISH
+  NOTICE_SCHEDULE_CANCEL
+  NOTICE_PUBLISHED_UPDATE
+  NOTICE_WITHDRAW
 }
 
 enum AdminAuditTargetType {
@@ -2559,6 +2602,7 @@ enum AdminAuditTargetType {
   RETAINED_IDENTITY
   RETAINED_VAULT_OBJECT
   RETENTION_CASE
+  GLOBAL_NOTICE
 }
 
 enum AdminAuditResult {
@@ -2599,6 +2643,8 @@ model AdminAccount {
   authoredLegalDrafts    LegalDocumentDraft[]     @relation("LegalDocumentDraftAuthor")
   requestedLegalVersions LegalDocumentVersion[]   @relation("LegalDocumentVersionRequester")
   approvedLegalVersions  LegalDocumentVersion[]   @relation("LegalDocumentVersionApprover")
+  createdNotices         GlobalNotice[]           @relation("GlobalNoticeCreatedBy")
+  updatedNotices         GlobalNotice[]           @relation("GlobalNoticeUpdatedBy")
 
   @@index([status, deactivatedAt])
 }

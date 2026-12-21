@@ -52,12 +52,16 @@ User-facing 알림은 “상태가 바뀌었다/확인할 항목이 있다”를
 
 ## Global notice vs inbox
 
-| Surface                 | 의미                                           | payload/body 정책                                                              | 읽기 경계                                          |
-| ----------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------- |
-| Global notice           | 운영자가 모든 사용자에게 공개하는 1:N 공지사항 | 목록 preview는 title/summary/severity만 제공하고 본문은 detail에서 조회한다    | `GET /api/notices*` public read path               |
-| User notification inbox | 특정 사용자에게 전달된 개인 알림 pointer       | support/report/chat 본문 원문 없이 owner resource id와 상태 pointer만 포함한다 | `GET /api/notifications*` protected self-only path |
+| Surface                 | 의미                                           | payload/body 정책                                                                         | 읽기 경계                                                                                                                        |
+| ----------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Global notice           | 운영자가 모든 사용자에게 공개하는 1:N 공지사항 | 목록과 띠의 미리보기는 제목·요약·중요도와 게시·점검 시각을 주고, 본문은 상세에서 조회한다 | 공개 읽기: `GET /api/notices`, `/api/notices/banner`, `/api/notices/:noticeId`. 회원 본인만: 닫기 기록 `/api/notices/dismissals` |
+| User notification inbox | 특정 사용자에게 전달된 개인 알림 pointer       | support/report/chat 본문 원문 없이 owner resource id와 상태 pointer만 포함한다            | `GET /api/notifications*` protected self-only path                                                                               |
 
 Global notice는 개인 알림함의 `SEASON_SYSTEM_NOTICE` filter로 대체하지 않는다. 개인 알림함은 “내가 확인해야 할 상태 변화”를 소유하고, global notice는 “모든 사용자에게 공개된 운영 공지”를 소유한다. Home 같은 dashboard surface는 두 feed를 UI에서 함께 배치할 수 있지만 contract/API/BFF 경계는 분리한다.
+
+- **NI-R7** 공지의 표시 자리는 중요도가 정한다. 안내(`INFO`)는 목록과 상세에만 있고, 주의·점검·긴급은 화면 위 띠에도 올 수 있다. 공지 창에는 긴급 공지만 뜨고, 로그인한 회원에게만 보인다. 초안, 시작 전 예약, 내린 공지, 게시가 끝난 공지는 어느 자리에도 없고 없는 공지와 같은 답을 준다.
+- **NI-R8** 회원이 띠를 닫거나 창에서 '다시 보지 않기'를 누르면 계정에 적어, 다른 기기에서도 그 공지를 띠와 창에 다시 띄우지 않는다. 목록과 상세에는 남는다. 비회원이 띠를 닫은 기억은 그 기기에만 둔다. 창의 '닫기'는 그날(한국 날짜) 그 기기에서만 그 창의 공지를 창으로 다시 열지 않고 띠에는 남긴다. 회원의 닫기 기록은 탈퇴 때 지운다([data-retention.md](./data-retention.md) `DR-R21`).
+- **NI-R9** 예약한 시작과 게시 끝은 그 시각에 맞춰 보이고 사라진다. 바로 올린 공지, 고친 내용, 내린 공지, 그리고 30초 안에 시작하도록 새로 잡은 예약은 길어야 30초 늦게 반영된다.
 
 ### Matching notification payload
 
@@ -149,3 +153,4 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 | 2026-07-05 | matching request/status notification kind와 pointer-only payload 기준, Storybook 시나리오를 추가했다                                     | Home matching surface     |
 | 2026-07-08 | 신고 접수 receipt와 검토 완료 coarse result 알림의 payload privacy, support appeal pointer 경계를 추가했다                               | #263 / #264               |
 | 2026-12-21 | 실시간·대기열 절에 규칙 id `NI-R1`~`NI-R6`을 붙이고, 알림 전용 연결, DB 신호로 바로 발행과 20초 안전망, 신호에 내용을 싣지 않음을 적었다 | #1345                     |
+| 2026-12-21 | 전역 공지에 표시 자리(`NI-R7`), 닫기 기억(`NI-R8`), 반영 지연(`NI-R9`) 규칙을 더했다                                                     | #1369                     |

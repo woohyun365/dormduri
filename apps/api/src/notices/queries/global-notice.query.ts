@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  GlobalNoticeBannerResponse,
   GlobalNoticeDetailResponse,
   GlobalNoticeListResponse,
   ListGlobalNoticesQuery,
 } from '@repo/shared/notices';
 import { noticeErrors } from '../errors/notices.errors.js';
 import {
+  toGlobalNoticeBannerResponse,
   toGlobalNoticeDetailResponse,
   toGlobalNoticeListResponse,
 } from '../mappers/global-notice.presenter.js';
@@ -29,6 +31,10 @@ export class GlobalNoticeQuery {
       limit: query.limit,
       nextCursor: nextRecord ? encodeGlobalNoticeListCursor(nextRecord) : null,
     });
+  }
+
+  async banner(): Promise<GlobalNoticeBannerResponse> {
+    return toGlobalNoticeBannerResponse(await this.repository.listBanner());
   }
 
   async get(noticeId: string): Promise<GlobalNoticeDetailResponse> {

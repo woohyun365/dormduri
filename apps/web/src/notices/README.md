@@ -5,6 +5,7 @@
 ## 책임
 
 - `GET /api/notices`, `GET /api/notices/:noticeId` BFF를 통해 global 1:N 공지 list/detail을 읽는다.
+- 띠 묶음(`GET /api/notices/banner`)과 회원 닫기 기록(`/api/notices/dismissals`) BFF route는 있고, 띠와 공지 창 화면은 아직 없다.
 - 공지 preview와 본문을 표시하되, 개인 알림함이나 support ticket 본문과 섞지 않는다.
 - `/notices`는 public route다. 로그인 여부와 무관하게 공개 공지만 읽고, 개인 알림·문의 상태는 조회하지 않는다.
 - HomeTab은 공지사항 목록/상세/error를 fetch하지 않고 `/notices` 진입 CTA만 제공한다.

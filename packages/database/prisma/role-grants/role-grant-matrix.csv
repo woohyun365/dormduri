@@ -14,6 +14,10 @@ UserDismissedNotice,app_runtime,SELECT INSERT UPDATE DELETE,
 UserDismissedNotice,app_readonly,SELECT,-secret -content
 UserDismissedNotice,retention_worker,SELECT,userId
 UserDismissedNotice,retention_worker,DELETE,
+NoticeDismissal,app_runtime,SELECT INSERT,
+NoticeDismissal,app_readonly,SELECT,-secret -content
+NoticeDismissal,retention_worker,SELECT,userId
+NoticeDismissal,retention_worker,DELETE,
 UserBookmark,app_runtime,SELECT INSERT UPDATE DELETE,
 UserBookmark,app_readonly,SELECT,-secret -content
 UserBookmark,retention_worker,SELECT,id seasonId
@@ -71,7 +75,7 @@ ConversationThreadLifecycleEvent,app_readonly,SELECT,-secret -content
 ConversationThreadMember,app_runtime,SELECT INSERT UPDATE DELETE,
 ConversationThreadMember,app_readonly,SELECT,-secret -content
 ConversationThreadMember,retention_worker,SELECT,
-GlobalNotice,app_runtime,SELECT INSERT UPDATE DELETE,
+GlobalNotice,app_runtime,SELECT,
 GlobalNotice,app_readonly,SELECT,-secret -content
 UserNotification,app_runtime,SELECT INSERT UPDATE DELETE,
 UserNotification,app_readonly,SELECT,-secret -content
