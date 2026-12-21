@@ -43,7 +43,8 @@ migration credential로 한 transaction에 적용한다. 같은 image의 migrati
 [API 단계 배포](../../../../../infra/release/runbooks/api-stage-deploy.md#reference-data-확인)가 소유한다.
 
 - 운영에 싣는 것은 이 디렉터리의 캠퍼스·생활관·단과대·moderation term뿐이다. `apps/api/prisma/seed.js`의 support FAQ·법적
-  문서 판·시즌·사용자와 `seed-data/fixtures/`는 개발·test용이고 운영 배포에 싣지 않는다.
+  문서 판·시즌·사용자와 `seed-data/fixtures/`는 개발·test용이고 운영 배포에 싣지 않는다. 운영 FAQ의 처음 문안은 migration
+  `support_faq_first_copy`가 한 번 넣는다.
 - seed 함수는 query 결과 행을 읽지 않아야 한다(배포 SQL은 결과 없이 미리 기록한다). 요약의 `rowCount`만 로그용이다.
 
 ## 동시성·보안·실패 처리

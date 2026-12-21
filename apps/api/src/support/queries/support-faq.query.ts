@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import type { SupportFaqSurface, SupportTicketCategory } from '@repo/database/enums';
 import type { SupportFaqDetailResponse, SupportFaqListResponse } from '@repo/shared/support';
 import { supportErrors } from '../errors/support.errors.js';
-import type { StoredListSupportFaqQuery } from '../policies/support-request-storage.policy.js';
 import {
   toSupportFaqDetailResponse,
   toSupportFaqListResponse,
@@ -12,15 +12,20 @@ import { SupportFaqRepository } from '../repositories/support-faq.repository.js'
 export class SupportFaqQuery {
   constructor(private readonly repository: SupportFaqRepository) {}
 
-  async list(query: StoredListSupportFaqQuery): Promise<SupportFaqListResponse> {
-    const records = await this.repository.listPublishedForSupportCenter({
-      category: query.category,
-    });
+  /** `SupportFaqCache` names the surface: a request without one reads the support center. */
+  async list(query: {
+    surface: SupportFaqSurface;
+    category?: SupportTicketCategory | null;
+  }): Promise<SupportFaqListResponse> {
+    const records = await this.repository.listPublished(query);
     return toSupportFaqListResponse(records);
   }
 
   async get(articleId: string): Promise<SupportFaqDetailResponse> {
-    const record = await this.repository.findPublishedByIdForSupportCenter(articleId);
+    const record = await this.repository.findPublishedById({
+      id: articleId,
+      surface: 'SUPPORT_CENTER',
+    });
     if (!record) {
       throw supportErrors.faqNotFound();
     }

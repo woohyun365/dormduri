@@ -15,7 +15,6 @@ import request from 'supertest';
 import { createSupportTicketRequestSchema } from '@repo/shared/support';
 import { SupportController } from '../../support/support.controller.js';
 import { SupportService } from '../../support/application/support.service.js';
-import { storedCreateSupportTicketRequestSchema } from '../../support/policies/support-request-storage.policy.js';
 import { DormitoriesController } from '../../dormitories/dormitories.controller.js';
 import { DormitoriesService } from '../../dormitories/application/dormitories.service.js';
 import { AuthActorContextResolver } from '../../auth/application/auth-actor-context.resolver.js';
@@ -220,7 +219,7 @@ describe('existing HTTP behavior', () => {
             "code": "invalid_value",
             "message": "허용되지 않는 값입니다.",
             "path": "category",
-            "sourceMessage": "Invalid option: expected one of "ACCOUNT"|"SEASON"|"MATCHING"|"REPORT_OR_BLOCK"|"APPEAL"|"BUG"|"OTHER"",
+            "sourceMessage": "Invalid option: expected one of "ACCOUNT"|"SEASON"|"MATCHING"|"REPORT_OR_BLOCK"|"APPEAL"|"PRIVACY_REQUEST"|"BUG"|"OTHER"",
           },
           {
             "code": "invalid_type",
@@ -334,7 +333,7 @@ describe('existing HTTP behavior', () => {
             "code": "invalid_value",
             "message": "허용되지 않는 쿼리 파라미터 값입니다.",
             "path": "category",
-            "sourceMessage": "Invalid option: expected one of "ACCOUNT"|"SEASON"|"MATCHING"|"REPORT_OR_BLOCK"|"APPEAL"|"BUG"|"OTHER"",
+            "sourceMessage": "Invalid option: expected one of "ACCOUNT"|"SEASON"|"MATCHING"|"REPORT_OR_BLOCK"|"APPEAL"|"PRIVACY_REQUEST"|"BUG"|"OTHER"",
           },
         ],
         "error": "FAQ 목록 요청이 올바르지 않습니다.",
@@ -363,7 +362,7 @@ describe('existing HTTP behavior', () => {
             "code": "invalid_value",
             "message": "허용되지 않는 쿼리 파라미터 값입니다.",
             "path": "category",
-            "sourceMessage": "Invalid option: expected one of "ACCOUNT"|"SEASON"|"MATCHING"|"REPORT_OR_BLOCK"|"APPEAL"|"BUG"|"OTHER"",
+            "sourceMessage": "Invalid option: expected one of "ACCOUNT"|"SEASON"|"MATCHING"|"REPORT_OR_BLOCK"|"APPEAL"|"PRIVACY_REQUEST"|"BUG"|"OTHER"",
           },
         ],
         "error": "FAQ 목록 요청이 올바르지 않습니다.",
@@ -670,7 +669,7 @@ describe('existing HTTP behavior', () => {
       const pipe = firstBoundPipe(SupportController, 'createTicket');
       const legacyResponse = badRequestResponse(() => {
         parseRequestBody(
-          storedCreateSupportTicketRequestSchema,
+          createSupportTicketRequestSchema,
           {},
           '문의 생성 요청 본문이 올바르지 않습니다.',
         );

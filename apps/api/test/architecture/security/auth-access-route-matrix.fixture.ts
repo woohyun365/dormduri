@@ -646,6 +646,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     path: 'api/support/tickets/:ticketId/messages',
     access: 'protected',
   },
+  {
+    controller: SupportController,
+    handler: 'turnOffOwnEmailReplies',
+    method: RequestMethod.PATCH,
+    path: 'api/support/tickets/:ticketId/email-reply-consent',
+    access: 'protected',
+  },
 
   {
     controller: NoticesController,
@@ -777,9 +784,9 @@ export const reconsentAllowedRoutes: readonly string[] = [
 /**
  * The routes a synthetic account (CD smoke, cron, Owner check; D-ADB10) reaches with a session: reading the session,
  * signing out, changing its password, its own devices, the current user and dismissing its notice, reconsent, the
- * home dashboard and a realtime ticket (D-RT15; the namespace decides whether it connects). Every other session route
- * refuses it, optional routes included. Public routes (season and notice
- * guides among them) resolve no session.
+ * home dashboard, a realtime ticket (D-RT15; the namespace decides whether it connects) and the list of its own support
+ * tickets (not their content, and no write). Every other session route refuses it, optional routes included. Public
+ * routes (season and notice guides among them) resolve no session.
  */
 export const syntheticAccountAllowedRoutes: readonly string[] = [
   'GET auth/session',
@@ -794,6 +801,7 @@ export const syntheticAccountAllowedRoutes: readonly string[] = [
   'POST api/legal/consents',
   'GET api/home/dashboard',
   'POST api/realtime/tickets',
+  'GET api/support/tickets',
 ];
 
 export {
