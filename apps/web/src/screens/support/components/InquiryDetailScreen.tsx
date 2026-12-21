@@ -45,10 +45,10 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed' | 'mai
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its kind, state and day on top,
 // the messages in order (the member's on the brand's weak color), and the way to answer while it is open. An appeal
 // names what it is about, and the sent line says when its result comes. An inquiry the operators asked about says so
-// above the answer box; a closed one has no box and leads to a new inquiry, and an answer it refused stays under that,
-// to copy. While answers are also mailed, the member
-// can turn that off, a closed inquiry included. An inquiry the member cannot see reads as not found,
-// never as someone else's. From 2xl the member's inquiries stand beside it with this inquiry's row marked (Owner
+// above the answer box; a closed one has no box and leads to a new inquiry. An answer an inquiry refused because it had
+// just been closed stays in its box, and the button carries it into a new inquiry (Owner 2026-12-21). While answers are
+// also mailed, the member can turn that off, a closed inquiry included. An inquiry the member cannot see reads as not
+// found, never as someone else's. From 2xl the member's inquiries stand beside it with this inquiry's row marked (Owner
 // OUX-Q16).
 export function InquiryDetailScreen({
   inquiry,
@@ -60,6 +60,7 @@ export function InquiryDetailScreen({
   mail = 'idle',
   focus = null,
   onReply,
+  onCarryOn,
   onMailOff,
   onRetry,
   palette = 'auto',
@@ -71,11 +72,13 @@ export function InquiryDetailScreen({
   /** Opened right after writing it: the sent line stands on top. */
   justSent?: boolean;
   reply?: ReplySubmit;
-  /** An answer the inquiry refused because it had just been closed: kept on the page, to copy into a new inquiry. */
+  /** An answer the inquiry refused because it had just been closed: it stays in the box, to go on in a new inquiry. */
   unsentReply?: string | null;
   mail?: MailOff;
   focus?: FocusRequest<InquiryFocusTarget> | null;
   onReply?: (body: string) => void;
+  /** Goes on with the refused answer in a new inquiry. */
+  onCarryOn?: (body: string) => void;
   onMailOff?: () => void;
   onRetry?: () => void;
   palette?: AuthPalette;
@@ -83,7 +86,7 @@ export function InquiryDetailScreen({
   const copy = inquiryDetailCopy;
   const replyResult = useRef<HTMLDivElement>(null);
   const lastMessage = useRef<HTMLLIElement>(null);
-  const closed = useRef<HTMLDivElement>(null);
+  const closed = useRef<HTMLTextAreaElement>(null);
   const mailResult = useRef<HTMLDivElement>(null);
   useFocusRequest(focus, { replyResult, lastMessage, closed, mailResult });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
@@ -158,35 +161,26 @@ export function InquiryDetailScreen({
               ))}
             </ol>
           </PageSection>
-          {inquiry.value.status === 'CLOSED' ? (
-            <>
-              <Callout
-                tone="info"
-                title={copy.closed.title}
-                detail={copy.closed.detail}
-                focusRef={closed}
-                action={
-                  <Link href={serviceRoute(servicePaths.newInquiry)} className={secondaryButton}>
-                    {copy.closed.action}
-                  </Link>
-                }
-              />
-              {unsentReply === null ? null : (
-                <PageSection title={copy.unsent.title}>
-                  <p className="text-body-sm text-fg-muted">{copy.unsent.detail}</p>
-                  <p className="rounded-panel border border-stroke-subtle bg-layer-default p-4 text-body-sm break-words whitespace-pre-line">
-                    {unsentReply}
-                  </p>
-                </PageSection>
-              )}
-            </>
-          ) : (
+          {inquiry.value.status !== 'CLOSED' ? (
             <Reply
               key={inquiry.value.messages.length}
               waiting={inquiry.value.status === 'WAITING_USER'}
               reply={reply}
               resultRef={replyResult}
               onReply={onReply}
+            />
+          ) : unsentReply !== null ? (
+            <UnsentReply unsent={unsentReply} areaRef={closed} onCarryOn={onCarryOn} />
+          ) : (
+            <Callout
+              tone="info"
+              title={copy.closed.title}
+              detail={copy.closed.detail}
+              action={
+                <Link href={serviceRoute(servicePaths.newInquiry)} className={secondaryButton}>
+                  {copy.closed.action}
+                </Link>
+              }
             />
           )}
           <MailPart
@@ -310,6 +304,50 @@ function Reply({
             className={`${primaryButton} px-6`}
           >
             {pending ? copy.replySending : copy.replySend}
+          </button>
+        </div>
+      </form>
+    </PageSection>
+  );
+}
+
+// The answer box of an inquiry closed while the member was writing: what they wrote stays and can still be changed, the
+// reason stands under it, and the button goes on with it in a new inquiry.
+function UnsentReply({
+  unsent,
+  areaRef,
+  onCarryOn,
+}: {
+  unsent: string;
+  /** The box takes the focus, so its reason is read with it. */
+  areaRef: RefObject<HTMLTextAreaElement | null>;
+  onCarryOn?: (body: string) => void;
+}) {
+  const copy = inquiryDetailCopy;
+  const [body, setBody] = useState(unsent);
+  return (
+    <PageSection title={copy.reply}>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          onCarryOn?.(body.trim());
+        }}
+        className="flex flex-col gap-3"
+      >
+        <TextAreaField
+          label={copy.reply}
+          labelHidden
+          value={body}
+          onChange={setBody}
+          rows={4}
+          maxLength={inquiryLimits.body}
+          error={copy.unsent.reason}
+          areaRef={areaRef}
+        />
+        <div className="w-full sm:w-auto sm:self-end">
+          <button type="submit" className={`${primaryButton} px-6`}>
+            {copy.unsent.action}
           </button>
         </div>
       </form>

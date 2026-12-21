@@ -62,7 +62,7 @@ export const Closed: Story = {
   args: { inquiry: { status: 'ready', value: closedInquiry } },
 };
 export const ClosedUnderReply: Story = {
-  name: '닫힘 · 보내지 못한 답글',
+  name: '닫혀서 보내지 못한 답글',
   args: {
     inquiry: { status: 'ready', value: closedInquiry },
     unsentReply: '알려 주신 대로 다시 해 봤는데 같은 화면이 나와요.\n어제 저녁부터 그랬어요.',

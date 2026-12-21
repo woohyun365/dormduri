@@ -63,7 +63,7 @@ export function InquiryFormScreen({
   submit?: InquirySubmit;
   focus?: FocusRequest<'result'> | null;
   onSubmit?: (values: FilledInquiry) => void;
-  /** What a story starts with. */
+  /** What the form starts with beside the address: an answer a closed inquiry refused, or a story's values. */
   initial?: Partial<InquiryValues>;
   palette?: AuthPalette;
 }) {

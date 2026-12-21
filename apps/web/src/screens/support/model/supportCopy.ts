@@ -163,8 +163,8 @@ export const inquiryDetailCopy = {
     action: '새 문의 남기기',
   },
   unsent: {
-    title: '보내지 못한 답글',
-    detail: '새 문의에 옮겨 적을 수 있게 남겨 두었어요. 이 화면을 나가면 사라져요.',
+    reason: '문의가 닫혀서 보내지 못했어요.',
+    action: '새 문의로 이어 쓰기',
   },
   reply: '답글',
   replyPlaceholder: '답글을 적어 주세요.',

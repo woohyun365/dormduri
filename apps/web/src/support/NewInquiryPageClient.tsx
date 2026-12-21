@@ -2,7 +2,7 @@
 
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
 import {
   formatWaitEnd,
@@ -19,10 +19,12 @@ import { inquiryPath } from '@/screens/ui/model/servicePaths';
 import { useSendAway } from '@/settings/hooks/useMember';
 import { GatedPage } from '@/settings/SignedInGate';
 import { supportApi } from './api/supportApi';
+import { dropCarriedInquiry, readCarriedInquiry } from './carriedInquiry';
 
 // The writing page's controller (/support/inquiries/new), an appeal included. What the address says (the kind, the
 // appeal's record, the question opened last) comes back with the member after a login or a reconsent. A sent inquiry's
-// own page takes this page's place in the history, so going back does not open a form already sent.
+// own page takes this page's place in the history, so going back does not open a form already sent. An answer a closed
+// inquiry refused fills the form once.
 export default function NewInquiryPageClient({ query }: { query: AddressQuery }) {
   const address = readInquiryAddress(query);
   const path = inquiryFormPath(address);
@@ -31,6 +33,8 @@ export default function NewInquiryPageClient({ query }: { query: AddressQuery })
   const sendAway = useSendAway(path);
   const [submit, setSubmit] = useState<InquirySubmit>({ status: 'idle' });
   const { focus, askFocus } = useFocusRequests<'result'>();
+  const [carried] = useState(readCarriedInquiry);
+  useEffect(dropCarriedInquiry, []);
 
   function fail(failure: InquirySubmit) {
     setSubmit(failure);
@@ -57,6 +61,7 @@ export default function NewInquiryPageClient({ query }: { query: AddressQuery })
       <InquiryFormScreen
         key={path}
         address={address}
+        initial={carried}
         unreadCount={0}
         submit={submit}
         focus={focus}

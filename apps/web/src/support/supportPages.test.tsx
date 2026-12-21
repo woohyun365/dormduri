@@ -1,5 +1,5 @@
 import type { SupportTicketResponse, SupportTicketStatus } from '@repo/shared/support';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
@@ -11,8 +11,9 @@ import NewInquiryPageClient from './NewInquiryPageClient';
 import SupportHomePageClient from './SupportHomePageClient';
 
 const mockReplace = vi.fn();
+const mockPush = vi.fn();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: mockReplace }),
+  useRouter: () => ({ replace: mockReplace, push: mockPush }),
 }));
 vi.mock('@/auth/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/auth/hooks')>()),
@@ -75,6 +76,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 beforeEach(() => {
   sessionIs('authenticated');
   mockReplace.mockReset();
+  mockPush.mockReset();
   retrySession.mockReset();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -287,15 +289,54 @@ describe('one inquiry', () => {
   it.each([
     ['read again', detail('CLOSED')],
     ['that cannot be read again', offline],
-  ])('shows an inquiry closed under the page as closed, %s', async (_name, again) => {
+  ])('keeps an answer an inquiry closed under the page refused, %s', async (_name, again) => {
     stubBff({ [DETAIL]: [detail(), again], [REPLY]: [refused(409, 'SUPPORT_TICKET_CLOSED')] });
     await open();
     answer();
-    expect(await screen.findByText('닫힌 문의예요')).toBeVisible();
-    expect(screen.queryByRole('textbox', { name: '답글' })).toBeNull();
-    const unsent = screen.getByRole('heading', { name: '보내지 못한 답글' }).closest('section')!;
-    expect(within(unsent).getByText('더')).toBeVisible();
-    await waitFor(() => expect(document.activeElement).toHaveTextContent('닫힌 문의예요'));
+    expect(await screen.findByText('문의가 닫혀서 보내지 못했어요.')).toBeVisible();
+    expect(screen.getByText('닫힘')).toBeVisible();
+    const box = screen.getByRole('textbox', { name: '답글' });
+    expect(box).toHaveValue('더');
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(box).toHaveAccessibleDescription('문의가 닫혀서 보내지 못했어요.');
+    expect(screen.queryByRole('button', { name: '답글 보내기' })).toBeNull();
+  });
+
+  it('goes on with the refused answer in a new inquiry, once and not in the address', async () => {
+    const closed = {
+      ...ticket('t1', 'CLOSED'),
+      category: 'APPEAL',
+      appealCategory: 'SANCTION',
+      relatedEntityId: 'e3',
+    };
+    const calls = stubBff({
+      [DETAIL]: [detail(), ok({ ticket: closed, messages: [message('m1', '처음 글')] })],
+      [REPLY]: [refused(409, 'SUPPORT_TICKET_CLOSED')],
+      [CREATE]: [offline],
+    });
+    render(<InquiryDetailPageClient id="t1" justSent={false} />);
+    await screen.findByText('처음 글');
+    answer();
+    await screen.findByText('문의가 닫혀서 보내지 못했어요.');
+    fireEvent.change(screen.getByRole('textbox', { name: '답글' }), { target: { value: '더요' } });
+    fireEvent.click(button('새 문의로 이어 쓰기'));
+    expect(mockPush).toHaveBeenCalledWith(
+      '/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=e3',
+    );
+    cleanup();
+
+    const query = { category: 'APPEAL', appeal: 'SANCTION', related: 'e3' };
+    const { unmount } = render(<NewInquiryPageClient query={query} />);
+    expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('문의 t1');
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('더요');
+    fireEvent.click(button('이의 신청 보내기'));
+    await waitFor(() =>
+      expect(calls.at(-1)?.body).toMatchObject({ body: '더요', relatedEntityId: 'e3' }),
+    );
+    unmount();
+
+    render(<NewInquiryPageClient query={query} />);
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('');
   });
 
   it('turns the mailed answers off, and says a failed try', async () => {

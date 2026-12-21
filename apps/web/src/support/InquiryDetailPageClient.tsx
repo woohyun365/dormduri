@@ -1,9 +1,12 @@
 'use client';
 
-import type { SupportTicketDetailResponse } from '@repo/shared/support';
+import type { SupportTicketDetailResponse, SupportTicketResponse } from '@repo/shared/support';
+import type { Route } from 'next';
+import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
 import {
+  inquiryFormPath,
   InquiryDetailScreen,
   toInquiryDetail,
   toInquiryRows,
@@ -15,6 +18,7 @@ import { inquiryPath } from '@/screens/ui/model/servicePaths';
 import { readAs, useSendAway } from '@/settings/hooks/useMember';
 import { GatedPage } from '@/settings/SignedInGate';
 import { supportApi } from './api/supportApi';
+import { carryInquiry } from './carriedInquiry';
 import { useSupportRead } from './hooks/useSupportRead';
 import { useWideWindow } from './hooks/useWideWindow';
 
@@ -25,7 +29,8 @@ const closedNow = (read: SupportTicketDetailResponse): SupportTicketDetailRespon
 
 // One inquiry's controller (/support/inquiries/[id]). An answer joins the thread as the service wrote it. An inquiry
 // closed while the page was open refuses the answer, so the page reads it again and shows it closed, with what the
-// member wrote still there to copy. A not-found one (deleted, or another member's) reads as missing.
+// member wrote still in the box; from there it goes on in a new inquiry of the same kind and subject. A not-found one
+// (deleted, or another member's) reads as missing.
 export default function InquiryDetailPageClient({
   id,
   justSent,
@@ -34,6 +39,7 @@ export default function InquiryDetailPageClient({
   justSent: boolean;
 }) {
   const path = inquiryPath(id);
+  const { push } = useRouter();
   const page = useSignedInPage(useAuthSession(), { path });
   const sendAway = useSendAway(path);
   const read = useCallback((signal: AbortSignal) => supportApi.inquiry(id, signal), [id]);
@@ -71,6 +77,14 @@ export default function InquiryDetailPageClient({
     askFocus('replyResult');
   }
 
+  function carryOn(
+    { category, appealCategory, relatedEntityId, subject }: SupportTicketResponse,
+    body: string,
+  ) {
+    carryInquiry({ subject, body });
+    push(inquiryFormPath({ category, appeal: appealCategory, related: relatedEntityId }) as Route);
+  }
+
   async function handleMailOff() {
     setMail('pending');
     const answer = await supportApi.turnMailOff(id).catch(() => null);
@@ -105,6 +119,9 @@ export default function InquiryDetailPageClient({
         mail={mail}
         focus={focus}
         onReply={(body) => void handleReply(body)}
+        onCarryOn={(body) => {
+          if (state.status === 'ready') carryOn(state.value.ticket, body);
+        }}
         onMailOff={() => void handleMailOff()}
         onRetry={retry}
       />
