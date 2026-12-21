@@ -239,7 +239,7 @@ if (userHost && userHostRehearsal) {
   }
 }
 
-// 백오피스 host 묶음(backoffice-foundation D-BF2·D-BF16): bootstrap profile까지 render해 one-off service도 본다. Alloy image는
+// 백오피스 host 묶음(backoffice-foundation D-BF2·D-BF16): one-off profile 둘까지 render해 그 service도 본다. Alloy image는
 // 백오피스 관측 설정 image의 판 조각이 주고 Alloy는 observability profile에만 있다(document 관측 단계의 compose 인자와 같다).
 const backofficeRender = spawnSync(
   'docker',
@@ -252,6 +252,8 @@ const backofficeRender = spawnSync(
     '--profile',
     'bootstrap',
     '--profile',
+    'owner-recovery',
+    '--profile',
     'observability',
     'config',
     '--format',
@@ -259,7 +261,7 @@ const backofficeRender = spawnSync(
   ],
   { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...BACKOFFICE_RENDER_ENVIRONMENT } },
 );
-// 앱 rollout·bootstrap-owner는 판 조각 없이 성립하고 Alloy를 profile 밖에 둔다.
+// 앱 rollout·one-off는 판 조각 없이 성립하고 Alloy를 profile 밖에 둔다.
 const backofficePinless = spawnSync(
   'docker',
   [
@@ -268,6 +270,8 @@ const backofficePinless = spawnSync(
     'infra/backoffice-host/compose.yml',
     '--profile',
     'bootstrap',
+    '--profile',
+    'owner-recovery',
     'config',
     '--format',
     'json',

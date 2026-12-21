@@ -1,6 +1,6 @@
-# 백오피스 document 둘(배포·첫 owner 등록 code)을 가짜 aws·docker·curl과 실제 python3(secret 설치기) 위에서 차례로 실행한다.
-# 판정 기준은 ssm-document-runtime.mjs의 BACKOFFICE_DOCUMENT_CASES다. 마지막 줄은 가짜 secret 값과 등록 code가 SSM 출력·host
-# log·명령 인자 가운데 허용된 곳(등록 code는 bootstrap SSM 출력) 밖에 나오지 않았는지다.
+# 백오피스 document 셋(배포·첫 owner 등록 code·앱 밖 owner 명령)을 가짜 aws·docker·curl과 실제 python3(secret 설치기) 위에서 차례로 실행한다.
+# 판정 기준은 ssm-document-runtime.mjs의 BACKOFFICE_DOCUMENT_CASES다. 마지막 줄은 가짜 secret 값과 1회용 code가 SSM 출력·host
+# log·명령 인자 가운데 허용된 곳(code를 낸 one-off document의 SSM 출력) 밖에 나오지 않았는지다.
 set -u
 . /work/common.sh
 for stub in aws docker curl sleep pidof; do install -m 0755 "/work/stubs/${stub}" "/usr/local/bin/${stub}"; done
@@ -25,7 +25,11 @@ run() {
   env "$@" bash "/work/${script}" "${argv[@]}" >/tmp/out 2>/tmp/err
   code=$?
   cat /tmp/out /tmp/err /tmp/docker.log /tmp/aws.log /tmp/curl.log >>/tmp/seen
-  [ "${script}" = bootstrap.sh ] || cat /tmp/out >>/tmp/seen-deploy-stdout
+  case "${script}" in
+    bootstrap.sh | recovery.sh) ;;
+    *) cat /tmp/out >>/tmp/seen-deploy-stdout ;;
+  esac
+  cat /tmp/err /tmp/docker.log /tmp/aws.log /tmp/curl.log >>/tmp/seen-side-channels
   current=$(label backoffice-api "${state}/current")
   previous=$(label backoffice-api "${state}/previous")
   running=$(cat /tmp/running 2>/dev/null || printf none)
@@ -55,6 +59,7 @@ run() {
 deploy() { run "$1" deploy.sh SSM_action="$2" SSM_backofficeApiDigest="$(pair "$3")" SSM_backofficeWebDigest="$(pair "$3")" \
   SSM_backofficeIngressDigest="$(pair "$3")" SSM_backofficeObservabilityConfigDigest="$(pair c)" "${@:4}"; }
 bootstrap() { run "$1" bootstrap.sh SSM_email="$2" SSM_displayName="$3" "${@:4}"; }
+recovery() { run "$1" recovery.sh SSM_action="$2" SSM_email="$3" "${@:4}"; }
 
 # 입력·상태 거부(Docker·AWS에 닿기 전, 또는 Docker 하한 검사에서 멈춤).
 run action deploy.sh SSM_action=destroy SSM_backofficeApiDigest="${P1}" SSM_backofficeWebDigest="${P1}" SSM_backofficeIngressDigest="${P1}" \
@@ -79,6 +84,7 @@ deploy daemon-flag-direct-routing deploy 1 PIDOF_DOCKERD=parent DOCKERD_ARGV=--a
 printf '{"iptables": false}\n' >/tmp/weak-daemon.json
 deploy daemon-config-file deploy 1 PIDOF_DOCKERD=parent DOCKERD_ARGV=--config-file=/tmp/weak-daemon.json
 bootstrap bootstrap-no-current owner@example.com Owner
+recovery recovery-no-current revoke-owner owner@example.com
 # rollout 전 실패와 첫 배포 실패.
 deploy secret-fetch deploy 1 BAD_FETCH=1
 deploy secret-keys deploy 1 BAD_SECRET=1
@@ -100,6 +106,13 @@ bootstrap bootstrap-input 'not-an-email' Owner
 bootstrap bootstrap-input-long owner@example.com "$(printf '가%.0s' $(seq 61))"
 bootstrap bootstrap-issued owner@example.com "$(printf '가%.0s' $(seq 60))"
 bootstrap bootstrap-refused owner@example.com Owner BOOTSTRAP_EXIT=2
+# 앱 밖 owner 명령.
+recovery recovery-action destroy owner@example.com
+recovery recovery-input revoke-owner 'not-an-email'
+recovery recovery-code issue-password-reset owner@example.com
+recovery recovery-revoked revoke-owner owner@example.com
+recovery recovery-refused issue-password-reset owner@example.com RECOVERY_REFUSAL=another_owner_active
+recovery recovery-failure revoke-owner owner@example.com RECOVERY_EXIT=1
 deploy maintenance maintenance 2
 # 관측 설정 image 경계(저장소 구조 계획 Owner S5-Q8): 관측 설정 image 전 document가 남긴 기록(recordFormat=1, 관측 설정 줄 없음, Alloy 설정은 release
 # 디렉터리 옆 alloy/)에서 시작한다. 관측 설정 image를 처음 싣는 배포는 그 묶음을 previous로 두고 관측 설정 image로 Alloy를 다시 만든다. 그 묶음으로
@@ -115,9 +128,9 @@ printf 'recordFormat=1\nrelease=backoffice-legacy-5\nbackoffice-api=%s\nbackoffi
 deploy legacy-first-s5b-deploy deploy 6
 deploy legacy-rollback-other-config rollback 5 SSM_backofficeObservabilityConfigDigest="$(pair d)"
 deploy legacy-rollback-keeps-observability rollback 5
-# 누설: 가짜 secret 값은 어디에도, 등록 code는 bootstrap SSM 출력 밖(배포 출력·host log·명령 인자)에 없어야 한다.
+# 누설: 가짜 secret 값은 어디에도, 1회용 code는 그것을 낸 document의 SSM 출력 밖(배포 출력·표준 오류·host log·명령 인자)에 없어야 한다.
 leak=no
 grep -q fakesecretvalue /tmp/seen /opt/dormduri/state/*.log 2>/dev/null && leak=yes
 code_leak=no
-grep -q fakebootstrapcode /tmp/seen-deploy-stdout /opt/dormduri/state/*.log 2>/dev/null && code_leak=yes
+grep -qE 'fakebootstrapcode|fakeresetcode' /tmp/seen-deploy-stdout /tmp/seen-side-channels /opt/dormduri/state/*.log 2>/dev/null && code_leak=yes
 printf 'case=leak exit=0 secret=%s code=%s out=none\n' "${leak}" "${code_leak}"

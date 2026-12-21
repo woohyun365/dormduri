@@ -38,6 +38,8 @@ import {
   DEPLOY_DOCUMENT_PATH,
   DEPLOY_SCRIPT_PATH,
   LIB_PATH,
+  OWNER_RECOVERY_DOCUMENT_PATH,
+  OWNER_RECOVERY_SCRIPT_PATH,
   SECRET_CONTRACT_PATH,
 } from './ssm-document.mjs';
 
@@ -344,9 +346,8 @@ test('tag and record follow api-cd: after a successful deploy, skip what a re-ru
 });
 
 // 배포 입력: 네 image의 Dockerfile·COPY 원본(ingress·관측 설정은 build context 전체)·.dockerignore, deploy document의 원본·
-// 생성본(compose·lib·secret 묶음 script·contract), bootstrap document의 원본·생성본, 이 workflow와 그것이 부르는 CD composite
-// action. filter는 그 밖의 tracked
-// 파일을 걸지 않는다(document 생성기·test는 걸지 않음).
+// 생성본(compose·lib·secret 묶음 script·contract), bootstrap·owner-recovery document의 원본·생성본, 이 workflow와 그것이
+// 부르는 CD composite action. filter는 그 밖의 tracked 파일을 걸지 않는다(document 생성기·test는 걸지 않음).
 const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
   cwd: repoRoot,
   encoding: 'utf8',
@@ -373,6 +374,7 @@ const INPUTS = new Set([
   '.dockerignore',
   DEPLOY_SCRIPT_PATH,
   BOOTSTRAP_SCRIPT_PATH,
+  OWNER_RECOVERY_SCRIPT_PATH,
   LIB_PATH,
   COMPOSE_PATH,
   ALLOY_CONFIG_PATH,
@@ -380,6 +382,7 @@ const INPUTS = new Set([
   SECRET_CONTRACT_PATH,
   DEPLOY_DOCUMENT_PATH,
   BOOTSTRAP_DOCUMENT_PATH,
+  OWNER_RECOVERY_DOCUMENT_PATH,
   '.github/workflows/backoffice-cd.yml',
   DEPLOY_WORKFLOW,
   ...expand(localActions(read('.github/workflows/backoffice-cd.yml'))),

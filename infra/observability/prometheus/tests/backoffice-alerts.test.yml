@@ -237,6 +237,94 @@ tests:
               summary: 백오피스 관리자 기록 정리 작업이 3시간 동안 성공하지 않았습니다.
               runbook: infra/release/runbooks/backoffice-stage-deploy.md#경보-대응
 
+  # 비밀번호 재설정 code 발급(앱 안).
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_security_events_total{job="backoffice-api",event="password_reset_issued"}'
+        values: '0x4 1x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: BackofficePasswordResetIssued
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: BackofficePasswordResetIssued
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice }
+            exp_annotations:
+              summary: 백오피스 비밀번호 재설정 code가 발급되었습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#경보-대응
+      - eval_time: 20m
+        alertname: BackofficePasswordResetIssued
+        exp_alerts: []
+
+  # 앱 밖 owner 명령. 감사 행 수가 늘면 울리고 5분 뒤 그친다. 이미 있던 행(첫 읽기부터 2)은 새 명령이 아니라 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_out_of_band_owner_action_rows{job="backoffice-api"}'
+        values: '0x9 1x30'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: BackofficeOutOfBandOwnerAction
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: BackofficeOutOfBandOwnerAction
+        exp_alerts:
+          - exp_labels: { severity: critical, service: backoffice }
+            exp_annotations:
+              summary: 앱 밖 명령으로 백오피스 owner 회수 또는 비밀번호 재설정 code 발급이 있었습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#경보-대응
+      - eval_time: 20m
+        alertname: BackofficeOutOfBandOwnerAction
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_out_of_band_owner_action_rows{job="backoffice-api"}'
+        values: '2x30'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: BackofficeOutOfBandOwnerAction
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: BackofficeOutOfBandOwnerAction
+        exp_alerts: []
+
+  # API가 내려가 있던 30분 사이의 명령도 다시 읽은 뒤 울린다. 보존 정리로 수가 줄면 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_out_of_band_owner_action_rows{job="backoffice-api"}'
+        values: '1x9 _x30 2x20 1x20'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: BackofficeOutOfBandOwnerAction
+        exp_alerts: []
+      - eval_time: 41m
+        alertname: BackofficeOutOfBandOwnerAction
+        exp_alerts:
+          - exp_labels: { severity: critical, service: backoffice }
+            exp_annotations:
+              summary: 앱 밖 명령으로 백오피스 owner 회수 또는 비밀번호 재설정 code 발급이 있었습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#경보-대응
+      - eval_time: 70m
+        alertname: BackofficeOutOfBandOwnerAction
+        exp_alerts: []
+
+  # 읽기가 10분 넘게 성공하지 않으면 울린다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_out_of_band_owner_action_job_last_success_timestamp_seconds{job="backoffice-api"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: BackofficeOutOfBandOwnerActionJobStale
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: BackofficeOutOfBandOwnerActionJobStale
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice }
+            exp_annotations:
+              summary: 백오피스 앱 밖 owner 명령 확인이 10분 넘게 성공하지 않았습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#경보-대응
+
   # 백오피스 host 지표. user host 경보(job host)와 섞이지 않는다.
   - interval: 1m
     input_series:

@@ -130,6 +130,7 @@ test('the backoffice document judge passes the expected lines and catches a chan
       (c) => (c.name === 'publish-violation-rolls-back' ? { ...c, current: '3' } : c),
       /publish-violation-rolls-back: current/u,
     ],
+    [(c) => (c.name === 'recovery-refused' ? { ...c, exit: 0 } : c), /recovery-refused: exit/u],
     [(c) => (c.name === 'leak' ? { ...c, code: 'yes' } : c), /leak: code/u],
     [(c) => (c.name === 'first-deploy' ? { ...c, perms: 'no' } : c), /first-deploy: perms/u],
   ]) {
