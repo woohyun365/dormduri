@@ -185,6 +185,14 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     path: '/api/auth/synthetic-check-forced-failure',
     expect: jsonComingSoon(),
   },
+  // 실시간 socket은 아직 닫혀 있다. 직전 ingress에는 없던 경로라 외부 smoke는 그 '찾을 수 없음'도 받는다(previousNotFound). production
+  // 기록의 직전 쌍도 이 경로를 가진 판이 되면 표시를 지운다.
+  {
+    mode: 'serving',
+    path: '/socket.io/?EIO=4&transport=websocket',
+    expect: jsonComingSoon(),
+    previousNotFound: true,
+  },
   { mode: 'serving', path: '/apix', expect: page(PAGE_TITLES.notFound, 404, null) },
   {
     mode: 'serving',
@@ -200,7 +208,14 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     expect: page(PAGE_TITLES.notFound, 404, null),
     previousExpect: previousComingSoon(),
   })),
-  ...['/abc', '/loginx', '/privacy/x', '/__pages/coming-soon.html'].map((path) => ({
+  ...[
+    '/abc',
+    '/loginx',
+    '/privacy/x',
+    '/socket.io',
+    '/socket.io/x',
+    '/__pages/coming-soon.html',
+  ].map((path) => ({
     mode: 'serving',
     path,
     expect: page(PAGE_TITLES.notFound, 404, null),
@@ -283,12 +298,16 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
 ]);
 
 // previousTitleForm: 이전 쌍이 떠 있을 수 있는 production 외부 smoke만 켠다. 정적 page 제목을 지금 형식과 이전
-// 형식(previousTitleFormat) 둘 다 받고, case에 previousExpect가 있으면 직전 ingress가 그 경로에 내던 응답도 받는다. local
-// smoke는 지금 저장소의 ingress와 page를 띄우므로 지금 기대만 받는다.
+// 형식(previousTitleFormat) 둘 다 받고, case에 previousExpect가 있으면 직전 ingress가 그 경로에 내던 응답도, previousNotFound가
+// 있으면 그 경로가 없던 직전 ingress의 '찾을 수 없음'도 받는다. local smoke는 지금 저장소의 ingress와 page를 띄우므로 지금 기대만
+// 받는다.
 export function checkResponse(testCase, response, { previousTitleForm = false } = {}) {
   const problems = expectationProblems(testCase, testCase.expect, response, previousTitleForm);
-  if (!problems.length || !previousTitleForm || !testCase.previousExpect) return problems;
-  const previous = expectationProblems(testCase, testCase.previousExpect, response, true);
+  const previousExpect =
+    testCase.previousExpect ??
+    (testCase.previousNotFound ? page(PAGE_TITLES.notFound, 404, null) : undefined);
+  if (!problems.length || !previousTitleForm || !previousExpect) return problems;
+  const previous = expectationProblems(testCase, previousExpect, response, true);
   return previous.length ? problems : [];
 }
 

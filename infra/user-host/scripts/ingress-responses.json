@@ -71,6 +71,17 @@
       "retryAfter": "3600"
     },
     {
+      "id": "socket-coming-soon",
+      "listener": "https",
+      "when": "exact-path",
+      "paths": ["/socket.io/"],
+      "request": "{paths}(실시간 socket, 아직 열지 않음)",
+      "status": 503,
+      "form": "json",
+      "body": "{\"status\":\"coming-soon\"}",
+      "retryAfter": "3600"
+    },
+    {
       "id": "not-found",
       "listener": "https",
       "when": "other-path",

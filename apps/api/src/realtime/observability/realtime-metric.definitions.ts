@@ -20,6 +20,12 @@ export const REALTIME_METRIC_DEFINITIONS = [
     labelNames: ['namespace', 'reason', 'scope'],
   },
   {
+    name: 'api_realtime_client_connection_failures_total',
+    kind: 'counter',
+    help: 'Total realtime connection failures browsers reported, by reason.',
+    labelNames: ['reason'],
+  },
+  {
     name: 'api_realtime_connection_closes_total',
     kind: 'counter',
     help: 'Total open realtime connections the server closed because the session behind them ended, by reason.',

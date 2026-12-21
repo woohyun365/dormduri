@@ -296,6 +296,60 @@ test('the BFF prefix answers a JSON coming-soon 503 before reading a body and ne
   assert.doesNotMatch(body, /proxy|snippets\/proxy-/u);
 });
 
+// The realtime socket path is one exact path, closed with the same JSON answer as the BFF prefix: a query is not part of
+// the match, and `/socket.io` or a path under it is no route.
+test('the realtime socket path is closed exactly and reaches neither Web nor API', () => {
+  const closed = apexLocations.filter((location) => location.path.includes('socket.io'));
+  assert.deepEqual(
+    closed.map(({ modifier, path }) => ({ modifier, path })),
+    [{ modifier: '=', path: '/socket.io/' }],
+  );
+  const lines = (body) =>
+    body
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+  assert.deepEqual(lines(closed[0].body), lines(jsonComingSoon[0].body));
+  // Opening the path is its own change: until then no ingress file uses the realtime proxy snippet.
+  const users = ['conf.d', 'snippets'].flatMap((directory) =>
+    readdirSync(resolve(ingressRoot, directory))
+      .map((name) => `${directory}/${name}`)
+      .filter((path) => /^[^#\n]*proxy-realtime\.conf/mu.test(read(path))),
+  );
+  assert.deepEqual(users, []);
+});
+
+// What the socket proxy sends once the path opens. The API reads the client address from the one address this listener
+// saw, so a value the caller wrote never reaches it; the login cookie stays out because the ticket is the credential; the
+// browser's Origin goes on as it came, because the API checks it (D-RT14).
+test('the realtime proxy snippet passes one fixed path, the caller address it saw and the Origin untouched', () => {
+  const directives = read('snippets/proxy-realtime.conf')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'));
+  assert.deepEqual(directives, [
+    'set $api_upstream http://api:4000;',
+    'proxy_pass $api_upstream/socket.io/$is_args$args;',
+    'proxy_http_version 1.1;',
+    'proxy_set_header Upgrade $http_upgrade;',
+    'proxy_set_header Connection "upgrade";',
+    'proxy_set_header Host $host;',
+    'proxy_set_header X-Request-Id $request_id_or_fallback;',
+    'proxy_set_header X-Forwarded-For $remote_addr;',
+    'proxy_set_header X-Forwarded-Host $host;',
+    'proxy_set_header X-Forwarded-Proto $scheme;',
+    'proxy_set_header X-Real-IP "";',
+    'proxy_set_header Forwarded "";',
+    'proxy_set_header Cookie "";',
+    'proxy_set_header Authorization "";',
+    'proxy_connect_timeout 5s;',
+    'proxy_send_timeout 60s;',
+    'proxy_read_timeout 60s;',
+    'proxy_intercept_errors off;',
+    'error_page 502 504 = @realtime_unavailable;',
+  ]);
+});
+
 test('the route reader fails closed on conventions it does not map', () => {
   const root = mkdtempSync(join(tmpdir(), 'dormduri-web-routes-'));
   try {

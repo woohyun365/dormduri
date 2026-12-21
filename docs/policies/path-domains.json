@@ -3,7 +3,7 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2026-12-21",
-    "basis": "#1346"
+    "basis": "#1360"
   },
   "productRoots": [
     "apps/**",
@@ -390,6 +390,10 @@
     {
       "globs": ["apps/web/src/app/api/profiles/**"],
       "domains": ["profile-model"]
+    },
+    {
+      "globs": ["apps/web/src/app/api/realtime/**"],
+      "domains": ["authentication"]
     },
     {
       "globs": ["apps/web/src/app/api/roommate-search/**"],

@@ -2,7 +2,7 @@
 
 ## 목적
 
-Web 운영 관측성은 Landing, Auth, Main에서 발생하는 예상하지 못한 오류와 실제 사용자 성능, BFF 신뢰성을 확인하기 위한 운영 데이터만 소유한다. 제품 기능 사용 분석, 사용자 funnel, Session Replay, DOM autocapture는 이 경계에 포함하지 않는다. 예외로 가입·로그인·비밀번호 변경 여정은 단계별 익명 집계 counter와 이름·결과 종류·시간만 담은 FE 동작 표본 span만 둔다([operational-observability.md OO-R2·OO-R3](../../policies/operational-observability.md)). Landing 방문 통계(Cloudflare Web Analytics)도 이 경계 밖이며 목적·항목·수탁자는 결정 기록 [`sec.privacy.landing-visit-analytics`](../decisions/security-privacy.md#secprivacylanding-visit-analytics)이, 보존은 [data-retention.md DR-R2](../../policies/data-retention.md)가 소유한다.
+Web 운영 관측성은 Landing, Auth, Main에서 발생하는 예상하지 못한 오류와 실제 사용자 성능, BFF 신뢰성을 확인하기 위한 운영 데이터만 소유한다. 제품 기능 사용 분석, 사용자 funnel, Session Replay, DOM autocapture는 이 경계에 포함하지 않는다. 예외로 가입·로그인·비밀번호 변경 여정은 단계별 익명 집계 counter와 이름·결과 종류·시간만 담은 FE 동작 표본 span만 둔다([operational-observability.md OO-R2·OO-R3](../../policies/operational-observability.md)). 실시간 연결 실패는 browser가 이유 값 하나만 보내 익명 집계 counter로만 센다(`OO-R5`). Landing 방문 통계(Cloudflare Web Analytics)도 이 경계 밖이며 목적·항목·수탁자는 결정 기록 [`sec.privacy.landing-visit-analytics`](../decisions/security-privacy.md#secprivacylanding-visit-analytics)이, 보존은 [data-retention.md DR-R2](../../policies/data-retention.md)가 소유한다.
 
 ## 책임 분리
 

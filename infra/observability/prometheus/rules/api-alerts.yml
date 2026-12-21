@@ -38,6 +38,38 @@ groups:
           summary: Realtime outbox oldest claimed lag가 30초를 초과했습니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
+      # 실시간 신호(instance 사이 전달·session 종료·알림 outbox)를 받는 연결이다. 끊긴 동안은 재확인과 안전망 주기로만 전달된다.
+      - alert: RealtimeListenDisconnected
+        expr: api_realtime_listen_connected == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: api
+        annotations:
+          summary: 실시간 전달의 LISTEN 연결이 2분 넘게 끊겨 있습니다.
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
+
+      # 막힌 WebSocket은 서버에 닿지 않아 브라우저가 알린 실패로만 보인다. 분모는 연결하려고 받은 ticket 수다. 발급 성공 series가
+      # 없으면 0건으로 본다(빼면 비교할 짝이 없어 울리지 않는다).
+      - alert: RealtimeBrowserConnectionFailuresHigh
+        expr: |
+          sum(increase(api_realtime_client_connection_failures_total[10m])) >= 10
+          and
+          sum(increase(api_realtime_client_connection_failures_total[10m]))
+          >
+          0.5 * (
+            sum(increase(api_http_requests_total{method="POST",route="/api/realtime/tickets",status_class="2xx"}[10m]))
+            or
+            vector(0)
+          )
+        for: 30m
+        labels:
+          severity: warning
+          service: api
+        annotations:
+          summary: 브라우저 실시간 연결 실패가 발급한 ticket의 절반을 넘는 상태가 30분 이어졌습니다.
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
+
       - alert: PrismaPoolWaitingHigh
         expr: max(api_prisma_pool_connections{state="waiting"}) > 0
         for: 5m
