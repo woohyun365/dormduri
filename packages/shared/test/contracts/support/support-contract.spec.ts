@@ -10,6 +10,9 @@ import {
   supportFaqListResponseSchema,
   supportTicketDetailResponseSchema,
   supportTicketListResponseSchema,
+  supportTicketRateLimitErrorSchema,
+  updateSupportTicketEmailReplyConsentRequestSchema,
+  updateSupportTicketEmailReplyConsentResponseSchema,
 } from '@repo/shared/support';
 
 describe('support shared/API contract', () => {
@@ -69,8 +72,68 @@ describe('support shared/API contract', () => {
       listSupportTicketsQuerySchema.parse({ status: 'OPEN', category: 'BUG', limit: '10' }),
     ).toEqual({ status: 'OPEN', category: 'BUG', limit: 10 });
     expect(listSupportFaqQuerySchema.parse({ category: 'OTHER' })).toEqual({ category: 'OTHER' });
-    expect(listSupportFaqQuerySchema.safeParse({ surface: 'LANDING' }).success).toBe(false);
-    expect(listSupportFaqQuerySchema.safeParse({ surface: 'SUPPORT_CENTER' }).success).toBe(false);
+  });
+
+  it('FAQ 목록 query는 배치 위치 둘만 받고 위치 기본값을 schema에 두지 않는다', () => {
+    expect(listSupportFaqQuerySchema.parse({ surface: 'LANDING' })).toEqual({ surface: 'LANDING' });
+    expect(listSupportFaqQuerySchema.parse({ surface: 'SUPPORT_CENTER' })).toEqual({
+      surface: 'SUPPORT_CENTER',
+    });
+    expect(listSupportFaqQuerySchema.parse({})).toEqual({});
+    expect(listSupportFaqQuerySchema.safeParse({ surface: 'HOME' }).success).toBe(false);
+    expect(listSupportFaqQuerySchema.safeParse({ published: 'false' }).success).toBe(false);
+  });
+
+  it('개인정보 요청 분류와 문의를 시작한 FAQ id를 받는다', () => {
+    const request = {
+      category: 'PRIVACY_REQUEST',
+      subject: '열람 요청',
+      body: '내 정보를 열람하고 싶어요.',
+    };
+
+    expect(createSupportTicketRequestSchema.parse(request)).toEqual({
+      ...request,
+      emailReplyConsent: false,
+    });
+    expect(
+      createSupportTicketRequestSchema.parse({ ...request, sourceFaqArticleId: 'faq-1' }),
+    ).toMatchObject({ sourceFaqArticleId: 'faq-1' });
+    expect(
+      createSupportTicketRequestSchema.safeParse({ ...request, sourceFaqArticleId: '' }).success,
+    ).toBe(false);
+    expect(listSupportTicketsQuerySchema.parse({ category: 'PRIVACY_REQUEST' })).toEqual({
+      category: 'PRIVACY_REQUEST',
+      limit: 20,
+    });
+  });
+
+  it('작성 빈도 오류는 code와 다시 보낼 수 있는 시각을 담는다', () => {
+    const error = { code: 'SUPPORT_TICKET_RATE_LIMITED', retryAt: '2026-06-08T01:00:00.000Z' };
+
+    expect(
+      supportTicketRateLimitErrorSchema.parse({
+        success: false,
+        error: '문의가 많아요.',
+        ...error,
+      }),
+    ).toEqual(error);
+    expect(supportTicketRateLimitErrorSchema.safeParse({ code: error.code }).success).toBe(false);
+    expect(
+      supportTicketRateLimitErrorSchema.safeParse({ ...error, code: 'TOO_MANY_REQUESTS' }).success,
+    ).toBe(false);
+  });
+
+  it('메일 알림 동의는 끄기만 받는다', () => {
+    expect(
+      updateSupportTicketEmailReplyConsentRequestSchema.parse({ emailReplyConsent: false }),
+    ).toEqual({ emailReplyConsent: false });
+    for (const body of [
+      { emailReplyConsent: true },
+      {},
+      { emailReplyConsent: false, status: 'CLOSED' },
+    ]) {
+      expect(updateSupportTicketEmailReplyConsentRequestSchema.safeParse(body).success).toBe(false);
+    }
   });
 
   it('list/detail/FAQ response는 ticket pointer와 공개 필드만 허용한다', () => {
@@ -105,6 +168,14 @@ describe('support shared/API contract', () => {
       ticket,
       messages: [message],
     });
+    expect(updateSupportTicketEmailReplyConsentResponseSchema.parse({ ticket })).toEqual({
+      ticket,
+    });
+    const privacyTicket = { ...ticket, category: 'PRIVACY_REQUEST' };
+    expect(
+      supportTicketDetailResponseSchema.parse({ ticket: privacyTicket, messages: [message] })
+        .ticket,
+    ).toEqual(privacyTicket);
 
     const faq = {
       id: 'faq-1',

@@ -7,10 +7,16 @@ export const supportTicketCategorySchema = z.enum([
   'MATCHING',
   'REPORT_OR_BLOCK',
   'APPEAL',
+  // Access, correction, deletion or suspension of the member's own personal data.
+  'PRIVACY_REQUEST',
   'BUG',
   'OTHER',
 ]);
 export const SupportTicketCategory = supportTicketCategorySchema.enum;
+
+/** Where a published FAQ article is shown. */
+export const supportFaqSurfaceSchema = z.enum(['SUPPORT_CENTER', 'LANDING']);
+export const SupportFaqSurface = supportFaqSurfaceSchema.enum;
 
 export const supportTicketStatusSchema = z.enum([
   'OPEN',
@@ -74,8 +80,24 @@ export const createSupportTicketRequestSchema = z
     relatedEntityId: supportTicketIdSchema.optional().nullable(),
     appealCategory: supportAppealCategorySchema.optional().nullable(),
     emailReplyConsent: z.boolean().optional().default(false),
+    /** The FAQ article the member opened last before writing. An id that is not published is dropped, not refused. */
+    sourceFaqArticleId: supportTicketIdSchema.optional().nullable(),
   })
   .superRefine(requireAppealCategoryForAppeal);
+
+/** The email copy of replies can be turned off at any time and is never turned back on. */
+export const updateSupportTicketEmailReplyConsentRequestSchema = z.strictObject({
+  emailReplyConsent: z.literal(false),
+});
+
+/**
+ * What a client reads from the 429 answer to a ticket over the hourly or daily limit; the other fields of the API error
+ * body are dropped. `retryAt` is when the oldest counted ticket leaves its window.
+ */
+export const supportTicketRateLimitErrorSchema = z.object({
+  code: z.literal('SUPPORT_TICKET_RATE_LIMITED'),
+  retryAt: isoDateTimeStringSchema,
+});
 
 export const appendSupportTicketMessageRequestSchema = z.strictObject({
   body: supportMessageBodySchema,
@@ -97,8 +119,10 @@ export const listSupportTicketsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
 });
 
+/** Without a surface the API answers for `SUPPORT_CENTER`. */
 export const listSupportFaqQuerySchema = z.strictObject({
   category: supportTicketCategorySchema.optional().nullable(),
+  surface: supportFaqSurfaceSchema.optional().nullable(),
 });
 
 export const supportTicketMessageSchema = z.strictObject({
@@ -153,6 +177,10 @@ export const resolveSupportTicketResponseSchema = z.strictObject({
   ticket: supportTicketResponseSchema,
 });
 
+export const updateSupportTicketEmailReplyConsentResponseSchema = z.strictObject({
+  ticket: supportTicketResponseSchema,
+});
+
 export const supportFaqItemSchema = z.strictObject({
   id: z.string().min(1),
   category: supportTicketCategorySchema,
@@ -169,12 +197,17 @@ export const supportFaqDetailResponseSchema = z.strictObject({
 });
 
 export type SupportTicketCategory = z.infer<typeof supportTicketCategorySchema>;
+export type SupportFaqSurface = z.infer<typeof supportFaqSurfaceSchema>;
 export type CreateSupportTicketRequest = z.infer<typeof createSupportTicketRequestSchema>;
 export type AppendSupportTicketMessageRequest = z.infer<
   typeof appendSupportTicketMessageRequestSchema
 >;
 export type ReplySupportTicketRequest = z.infer<typeof replySupportTicketRequestSchema>;
 export type ResolveSupportTicketRequest = z.infer<typeof resolveSupportTicketRequestSchema>;
+export type UpdateSupportTicketEmailReplyConsentRequest = z.infer<
+  typeof updateSupportTicketEmailReplyConsentRequestSchema
+>;
+export type SupportTicketRateLimitError = z.infer<typeof supportTicketRateLimitErrorSchema>;
 export type ListSupportTicketsQuery = z.infer<typeof listSupportTicketsQuerySchema>;
 export type ListSupportFaqQuery = z.infer<typeof listSupportFaqQuerySchema>;
 export type SupportTicketResponse = z.infer<typeof supportTicketResponseSchema>;
@@ -186,6 +219,9 @@ export type AppendSupportTicketMessageResponse = z.infer<
 >;
 export type ReplySupportTicketResponse = z.infer<typeof replySupportTicketResponseSchema>;
 export type ResolveSupportTicketResponse = z.infer<typeof resolveSupportTicketResponseSchema>;
+export type UpdateSupportTicketEmailReplyConsentResponse = z.infer<
+  typeof updateSupportTicketEmailReplyConsentResponseSchema
+>;
 export type SupportTicketStatus = z.infer<typeof supportTicketStatusSchema>;
 export type SupportFaqItem = z.infer<typeof supportFaqItemSchema>;
 export type SupportFaqListResponse = z.infer<typeof supportFaqListResponseSchema>;

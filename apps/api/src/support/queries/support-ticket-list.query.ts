@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { ListSupportTicketsQuery, SupportTicketListResponse } from '@repo/shared/support';
+import type { SupportTicketListResponse } from '@repo/shared/support';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { StoredListSupportTicketsQuery } from '../policies/support-request-storage.policy.js';
 import { toSupportTicketListResponse } from '../presenters/support-ticket.presenter.js';
 import { decodeSupportTicketCursor } from './support-ticket-list.cursor.js';
 import { SupportTicketRepository } from '../repositories/support-ticket.repository.js';
@@ -11,7 +12,7 @@ export class SupportTicketListQuery {
 
   async listOwn(
     authUser: AuthenticatedUserContext,
-    query: ListSupportTicketsQuery,
+    query: StoredListSupportTicketsQuery,
   ): Promise<SupportTicketListResponse> {
     const records = await this.repository.listForRequester({
       requesterUserId: authUser.id,
@@ -23,7 +24,7 @@ export class SupportTicketListQuery {
     return toSupportTicketListResponse({ records, limit: query.limit });
   }
 
-  async listOperations(query: ListSupportTicketsQuery): Promise<SupportTicketListResponse> {
+  async listOperations(query: StoredListSupportTicketsQuery): Promise<SupportTicketListResponse> {
     const records = await this.repository.listForOperations({
       status: query.status,
       category: query.category,
