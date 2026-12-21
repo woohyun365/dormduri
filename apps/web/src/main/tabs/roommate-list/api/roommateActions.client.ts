@@ -16,7 +16,7 @@ import {
   createReportResponseSchema,
   type CreateReportRequest,
   type CreateReportResponse,
-} from '@repo/shared/social-safety/report';
+} from '@repo/safety-contract';
 import {
   matchRequestActionResponseSchema,
   type CreateMatchRequestRequest,

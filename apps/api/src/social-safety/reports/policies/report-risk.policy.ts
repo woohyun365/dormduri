@@ -1,4 +1,4 @@
-import type { ReportReason, ReportRiskTier } from '@repo/shared/social-safety/report';
+import type { ReportReason, ReportRiskTier } from '@repo/safety-contract';
 
 const HIGH_RISK_REASONS = new Set<ReportReason>([
   'SEXUAL_HARASSMENT',

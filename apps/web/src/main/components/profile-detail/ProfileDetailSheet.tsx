@@ -12,7 +12,7 @@ import type {
 } from './model/profileDetailMatchAction';
 import type { RoommateProfile } from '@/main/model/profile';
 import type { LifestyleData } from '@repo/profile-contract';
-import type { ReportReason } from '@repo/shared/social-safety/report';
+import type { ReportReason } from '@repo/safety-contract';
 
 interface ProfileDetailSheetProps {
   profile: RoommateProfile | null;

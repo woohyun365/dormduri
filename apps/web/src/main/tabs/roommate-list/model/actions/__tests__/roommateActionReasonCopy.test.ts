@@ -7,7 +7,7 @@ import {
   reportReasonLabel,
 } from '../roommateActionReasonCopy';
 import type { PublicTargetActionUnavailableReason } from '@repo/profile-contract';
-import type { ReportReason } from '@repo/shared/social-safety/report';
+import type { ReportReason } from '@repo/safety-contract';
 
 const unavailableReasons: readonly PublicTargetActionUnavailableReason[] = [
   'VIEWER_NOT_REGISTERED',

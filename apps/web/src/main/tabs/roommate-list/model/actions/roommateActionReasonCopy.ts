@@ -1,7 +1,7 @@
 import type { RoommateApiError } from '../../api/roommateApiErrors';
 import type { PublicTargetActionUnavailableReason } from '@repo/profile-contract';
 import type { MatchRequestSummary } from '@repo/shared/match/contract';
-import type { ReportOptionalActionResult } from '@repo/shared/social-safety/report';
+import type { ReportOptionalActionResult } from '@repo/safety-contract';
 import {
   getReportReasonLabel,
   getReportReasonOptions as getSharedReportReasonOptions,

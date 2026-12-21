@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { BaseBottomSheet } from '@/main/components/overlays/BaseBottomSheet';
-import { REPORT_DETAIL_MAX_LENGTH } from '@repo/shared/social-safety/report';
+import { REPORT_DETAIL_MAX_LENGTH } from '@repo/safety-contract';
 import { getReportReasonOptions } from '@/social-safety/model/reportPresentation';
-import type { ReportReason } from '@repo/shared/social-safety/report';
+import type { ReportReason } from '@repo/safety-contract';
 
 interface ReportSheetProps {
   isOpen: boolean;

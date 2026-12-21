@@ -23,13 +23,11 @@ import {
   listEnforcementNoticesQuerySchema,
   type EnforcementNoticeListResponse,
   type ListEnforcementNoticesQuery,
-} from '@repo/shared/social-safety/enforcement';
-import {
   listReportsQuerySchema,
   reportListResponseSchema,
   type ListReportsQuery,
   type ReportListResponse,
-} from '@repo/shared/social-safety/report';
+} from '@repo/safety-contract';
 
 export class SupportPageFetchError extends Error {
   constructor(

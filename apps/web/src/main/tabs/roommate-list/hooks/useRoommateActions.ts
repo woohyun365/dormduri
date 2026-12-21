@@ -20,7 +20,7 @@ import type {
   CreateReportRequest,
   CreateReportResponse,
   ReportReason,
-} from '@repo/shared/social-safety/report';
+} from '@repo/safety-contract';
 import type {
   CreateMatchRequestRequest,
   MatchRequestActionResponse,
