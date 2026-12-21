@@ -1,9 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type {
   AppendSupportTicketMessageRequest,
-  CreateSupportTicketRequest,
-  ListSupportFaqQuery,
-  ListSupportTicketsQuery,
   ReplySupportTicketRequest,
   ResolveSupportTicketRequest,
 } from '@repo/shared/support';
@@ -12,6 +9,11 @@ import { AppendSupportTicketMessageCommand } from '../commands/append-support-ti
 import { CreateSupportTicketCommand } from '../commands/create-support-ticket.command.js';
 import { ReplySupportTicketCommand } from '../commands/reply-support-ticket.command.js';
 import { ResolveSupportTicketCommand } from '../commands/resolve-support-ticket.command.js';
+import type {
+  StoredCreateSupportTicketRequest,
+  StoredListSupportFaqQuery,
+  StoredListSupportTicketsQuery,
+} from '../policies/support-request-storage.policy.js';
 import { SupportFaqQuery } from '../queries/support-faq.query.js';
 import { SupportTicketDetailQuery } from '../queries/support-ticket-detail.query.js';
 import { SupportTicketListQuery } from '../queries/support-ticket-list.query.js';
@@ -28,11 +30,11 @@ export class SupportService {
     private readonly faqQuery: SupportFaqQuery,
   ) {}
 
-  createTicket(authUser: AuthenticatedUserContext, request: CreateSupportTicketRequest) {
+  createTicket(authUser: AuthenticatedUserContext, request: StoredCreateSupportTicketRequest) {
     return this.createTicketCommand.execute({ authUser, request });
   }
 
-  listOwnTickets(authUser: AuthenticatedUserContext, query: ListSupportTicketsQuery) {
+  listOwnTickets(authUser: AuthenticatedUserContext, query: StoredListSupportTicketsQuery) {
     return this.ticketListQuery.listOwn(authUser, query);
   }
 
@@ -48,7 +50,7 @@ export class SupportService {
     return this.appendMessageCommand.execute({ authUser, ticketId, request });
   }
 
-  listOperationTickets(query: ListSupportTicketsQuery) {
+  listOperationTickets(query: StoredListSupportTicketsQuery) {
     return this.ticketListQuery.listOperations(query);
   }
 
@@ -72,7 +74,7 @@ export class SupportService {
     return this.resolveTicketCommand.execute({ authUser, ticketId, request });
   }
 
-  listFaq(query: ListSupportFaqQuery) {
+  listFaq(query: StoredListSupportFaqQuery) {
     return this.faqQuery.list(query);
   }
 

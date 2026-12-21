@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  ListSupportFaqQuery,
-  SupportFaqDetailResponse,
-  SupportFaqListResponse,
-} from '@repo/shared/support';
+import type { SupportFaqDetailResponse, SupportFaqListResponse } from '@repo/shared/support';
 import { supportErrors } from '../errors/support.errors.js';
+import type { StoredListSupportFaqQuery } from '../policies/support-request-storage.policy.js';
 import {
   toSupportFaqDetailResponse,
   toSupportFaqListResponse,
@@ -15,7 +12,7 @@ import { SupportFaqRepository } from '../repositories/support-faq.repository.js'
 export class SupportFaqQuery {
   constructor(private readonly repository: SupportFaqRepository) {}
 
-  async list(query: ListSupportFaqQuery): Promise<SupportFaqListResponse> {
+  async list(query: StoredListSupportFaqQuery): Promise<SupportFaqListResponse> {
     const records = await this.repository.listPublishedForSupportCenter({
       category: query.category,
     });
