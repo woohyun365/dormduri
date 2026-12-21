@@ -23,7 +23,7 @@ pnpm web:check
 - `web:typecheck`: shared package를 빌드한 뒤 Web product/test/e2e TypeScript 타입을 각각 확인합니다.
 - `web:test`: Vitest 기반 컴포넌트/훅/BFF route 테스트를 실행합니다.
 - `web:test:coverage`: Vitest coverage report(`apps/web/coverage/`)를 생성합니다.
-- `web:build`: shared package 빌드 후 Next.js production build를 실행합니다.
+- `web:build`: shared package 빌드 후 Next.js production build를 실행합니다. build와 `next dev` 앞에서 `scripts/write-open-source-licenses.mjs`가 설치된 production 의존의 이름·판·라이선스를 `.generated/open-source-licenses.json`(버전 관리하지 않음)에 쓰고 `/settings/about/licenses`가 그것을 그립니다.
 - `web:e2e`: Playwright Chromium desktop/mobile project로 production-like standalone browser smoke를 실행합니다.
 - `e2e:test`: 최상위 [`e2e/`](../../e2e/README.md) workspace가 local Postgres의 일회용 schema와 API·Web dev server, 백오피스를 띄워 로그인 사용자 `/main`과 법적 문서 게시·열람 흐름을 실행합니다. 기본 PR gate는 아니지만 `/main`/Home/Auth handoff를 마감할 때는 final-readiness evidence로 실행합니다.
 - `web:storybook`: 로그인/DB 없이 HomeTab의 주요 시즌·매칭 UI 상태를 비교하는 visual workshop을 실행합니다.

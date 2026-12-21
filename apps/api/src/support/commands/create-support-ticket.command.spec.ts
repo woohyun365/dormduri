@@ -49,10 +49,14 @@ function setup() {
   const createTicketWithMessage = vi.fn().mockResolvedValue({ ticket, message });
   const findOwnedReportCase = vi.fn().mockResolvedValue({ id: 'report-1' });
   const findOwnedEnforcementNotice = vi.fn().mockResolvedValue({ id: 'participant-1' });
+  const listRecentTicketCreatedAts = vi.fn().mockResolvedValue([]);
+  const findPublishedFaqArticle = vi.fn().mockResolvedValue({ id: 'faq-1' });
   const repository = {
     createTicketWithMessage,
     findOwnedReportCase,
     findOwnedEnforcementNotice,
+    listRecentTicketCreatedAts,
+    findPublishedFaqArticle,
   } as unknown as Mocked<SupportTicketRepository>;
   const appendTicketCreated = vi.fn().mockResolvedValue({ notificationId: 'n-1', created: true });
   const notificationService = {
@@ -68,6 +72,8 @@ function setup() {
     tx,
     findOwnedReportCase,
     findOwnedEnforcementNotice,
+    listRecentTicketCreatedAts,
+    findPublishedFaqArticle,
   };
 }
 
@@ -206,6 +212,75 @@ describe('CreateSupportTicketCommand', () => {
     ).rejects.toHaveProperty('response.code', 'SUPPORT_RELATED_ENFORCEMENT_NOTICE_NOT_FOUND');
 
     expect(createTicketWithMessage).not.toHaveBeenCalled();
+  });
+
+  it('한도를 채운 회원의 문의는 다시 보낼 시각과 함께 거절하고 ticket을 만들지 않는다', async () => {
+    const {
+      command,
+      createTicketWithMessage,
+      appendTicketCreated,
+      listRecentTicketCreatedAts,
+      findOwnedReportCase,
+      tx,
+    } = setup();
+    listRecentTicketCreatedAts.mockResolvedValueOnce(
+      [10, 20, 30, 40, 50].map((minutes) => new Date(now.getTime() - minutes * 60_000)),
+    );
+
+    await expect(
+      command.execute({
+        authUser: { id: 'user-1', gender: 'M', campus: 'CHUNCHEON' },
+        request: {
+          category: 'APPEAL',
+          appealCategory: 'REPORT_RESULT',
+          relatedEntityId: 'report-1',
+          subject: '신고 처리 이의 신청',
+          body: '재검토를 요청합니다.',
+          emailReplyConsent: false,
+        },
+      }),
+    ).rejects.toMatchObject({
+      status: 429,
+      response: {
+        code: 'SUPPORT_TICKET_RATE_LIMITED',
+        retryAt: '2026-06-08T00:10:00.000Z',
+        retryAfterSeconds: 600,
+      },
+    });
+
+    expect(listRecentTicketCreatedAts).toHaveBeenCalledExactlyOnceWith({
+      client: tx,
+      requesterUserId: 'user-1',
+      since: new Date('2026-06-07T00:00:00.000Z'),
+      limit: 10,
+    });
+    expect(findOwnedReportCase).not.toHaveBeenCalled();
+    expect(createTicketWithMessage).not.toHaveBeenCalled();
+    expect(appendTicketCreated).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { name: '게시된 FAQ면 저장한다', article: { id: 'faq-1' }, saved: 'faq-1' },
+    { name: '없거나 내린 FAQ면 비우고 문의는 받는다', article: null, saved: null },
+  ])('출발 FAQ id는 $name', async ({ article, saved }) => {
+    const { command, createTicketWithMessage, findPublishedFaqArticle, tx } = setup();
+    findPublishedFaqArticle.mockResolvedValueOnce(article);
+
+    await command.execute({
+      authUser: { id: 'user-1', gender: 'M', campus: 'CHUNCHEON' },
+      request: {
+        category: 'BUG',
+        subject: '버그 문의',
+        body: '문의 본문',
+        emailReplyConsent: false,
+        sourceFaqArticleId: 'faq-1',
+      },
+    });
+
+    expect(findPublishedFaqArticle).toHaveBeenCalledWith({ client: tx, articleId: 'faq-1' });
+    expect(createTicketWithMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ sourceFaqArticleId: saved }),
+    );
   });
 
   it('notification append 실패는 command 실패로 전파되어 transaction rollback 대상이 된다', async () => {

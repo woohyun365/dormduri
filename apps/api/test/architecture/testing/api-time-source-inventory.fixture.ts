@@ -485,6 +485,19 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'bookmark list cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
+    path: 'src/support/commands/create-support-ticket.command.ts',
+    owner: 'support/commands',
+    category: 'date-arithmetic',
+    rationale: 'the rate limit look-back start derives from the database now of the write.',
+  }),
+  entry({
+    path: 'src/support/policies/support-ticket-rate-limit.policy.ts',
+    owner: 'support/policies',
+    category: 'date-arithmetic',
+    rationale:
+      'the time a full window frees a place derives from ticket creation times and explicit now input.',
+  }),
+  entry({
     path: 'src/support/queries/support-ticket-list.cursor.ts',
     owner: 'support/queries',
     category: 'parser',

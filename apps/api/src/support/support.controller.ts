@@ -4,6 +4,7 @@ import {
   createParamDecorator,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   type ExecutionContext,
@@ -11,9 +12,20 @@ import {
 import {
   appendSupportTicketMessageRequestSchema,
   createSupportTicketRequestSchema,
+  listSupportFaqQuerySchema,
+  listSupportTicketsQuerySchema,
+  updateSupportTicketEmailReplyConsentRequestSchema,
   type AppendSupportTicketMessageRequest,
+  type CreateSupportTicketRequest,
+  type ListSupportFaqQuery,
+  type ListSupportTicketsQuery,
+  type UpdateSupportTicketEmailReplyConsentRequest,
 } from '@repo/shared/support';
-import { Public, RequireCapability } from '../auth/access/auth-access.decorator.js';
+import {
+  AllowSyntheticAccount,
+  Public,
+  RequireCapability,
+} from '../auth/access/auth-access.decorator.js';
 import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
 import {
@@ -22,34 +34,26 @@ import {
   parseRequestBody,
 } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
+import type { SchemaParser } from '../platform/http/zod-request-types.js';
 import { SupportService } from './application/support.service.js';
-import {
-  storedCreateSupportTicketRequestSchema,
-  storedListSupportFaqQuerySchema,
-  storedListSupportTicketsQuerySchema,
-  type StoredCreateSupportTicketRequest,
-  type StoredListSupportFaqQuery,
-  type StoredListSupportTicketsQuery,
-} from './policies/support-request-storage.policy.js';
 
 const supportIdPathSchema = createSupportTicketRequestSchema.shape.relatedEntityId
   .unwrap()
   .unwrap();
 
-interface RawSupportMessage {
+interface RawTicketWrite {
   ticketId: unknown;
   body: unknown;
 }
 
-interface SupportMessageInput {
+interface TicketWrite<Body> {
   ticketId: string;
-  body: AppendSupportTicketMessageRequest;
+  body: Body;
 }
 
 // Extract only; validation stays in one ordered Pipe because Nest resolves parameters concurrently.
-// eslint-disable-next-line no-useless-assignment -- ESLint misses reads in parameter decorators of the last class member.
-const SupportMessage = createParamDecorator(
-  (_: unknown, context: ExecutionContext): RawSupportMessage => {
+const RawTicketWriteInput = createParamDecorator(
+  (_: unknown, context: ExecutionContext): RawTicketWrite => {
     const request = context
       .switchToHttp()
       .getRequest<{ params: { ticketId: string }; body?: unknown }>();
@@ -57,20 +61,17 @@ const SupportMessage = createParamDecorator(
   },
 );
 
-// eslint-disable-next-line no-useless-assignment -- ESLint misses reads in parameter decorators of the last class member.
-const supportMessagePipe = new ZodRequestPipe((input: RawSupportMessage): SupportMessageInput => {
-  const ticketId = parsePathParam(supportIdPathSchema, input.ticketId, {
-    code: 'INVALID_SUPPORT_TICKET_ID',
-    errorMessage: '문의 식별자가 올바르지 않습니다.',
-    fieldName: 'ticketId',
-  });
-  const body = parseRequestBody(
-    appendSupportTicketMessageRequestSchema,
-    input.body ?? {},
-    '문의 메시지 요청 본문이 올바르지 않습니다.',
-  );
-  return { ticketId, body };
-});
+/** Checks the ticket id first, then the body, for a write on one ticket. */
+function ticketWritePipe<Body>(bodySchema: SchemaParser<Body>, bodyErrorMessage: string) {
+  return new ZodRequestPipe((input: RawTicketWrite): TicketWrite<Body> => ({
+    ticketId: parsePathParam(supportIdPathSchema, input.ticketId, {
+      code: 'INVALID_SUPPORT_TICKET_ID',
+      errorMessage: '문의 식별자가 올바르지 않습니다.',
+      fieldName: 'ticketId',
+    }),
+    body: parseRequestBody(bodySchema, input.body ?? {}, bodyErrorMessage),
+  }));
+}
 
 @Controller()
 export class SupportController {
@@ -81,13 +82,13 @@ export class SupportController {
   listFaq(
     @Query(
       new ZodRequestPipe((query: unknown) =>
-        parseQueryObject(storedListSupportFaqQuerySchema, query, {
+        parseQueryObject(listSupportFaqQuerySchema, query, {
           code: 'INVALID_SUPPORT_FAQ_QUERY',
           errorMessage: 'FAQ 목록 요청이 올바르지 않습니다.',
         }),
       ),
     )
-    query: StoredListSupportFaqQuery,
+    query: ListSupportFaqQuery,
   ) {
     return this.supportService.listFaq(query);
   }
@@ -117,30 +118,31 @@ export class SupportController {
     @Body(
       new ZodRequestPipe((body: unknown) =>
         parseRequestBody(
-          storedCreateSupportTicketRequestSchema,
+          createSupportTicketRequestSchema,
           body ?? {},
           '문의 생성 요청 본문이 올바르지 않습니다.',
         ),
       ),
     )
-    body: StoredCreateSupportTicketRequest,
+    body: CreateSupportTicketRequest,
   ) {
     return this.supportService.createTicket(authUser, body);
   }
 
+  @AllowSyntheticAccount()
   @RequireCapability()
   @Get('api/support/tickets')
   listOwnTickets(
     @CurrentUser() authUser: AuthenticatedUserContext,
     @Query(
       new ZodRequestPipe((query: unknown) =>
-        parseQueryObject(storedListSupportTicketsQuerySchema, query, {
+        parseQueryObject(listSupportTicketsQuerySchema, query, {
           code: 'INVALID_SUPPORT_TICKET_QUERY',
           errorMessage: '문의 목록 요청이 올바르지 않습니다.',
         }),
       ),
     )
-    parsed: StoredListSupportTicketsQuery,
+    parsed: ListSupportTicketsQuery,
   ) {
     return this.supportService.listOwnTickets(authUser, parsed);
   }
@@ -168,8 +170,29 @@ export class SupportController {
   @Post('api/support/tickets/:ticketId/messages')
   appendOwnMessage(
     @CurrentUser() authUser: AuthenticatedUserContext,
-    @SupportMessage(supportMessagePipe) input: SupportMessageInput,
+    @RawTicketWriteInput(
+      ticketWritePipe(
+        appendSupportTicketMessageRequestSchema,
+        '문의 메시지 요청 본문이 올바르지 않습니다.',
+      ),
+    )
+    input: TicketWrite<AppendSupportTicketMessageRequest>,
   ) {
     return this.supportService.appendOwnMessage(authUser, input.ticketId, input.body);
+  }
+
+  @RequireCapability()
+  @Patch('api/support/tickets/:ticketId/email-reply-consent')
+  turnOffOwnEmailReplies(
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @RawTicketWriteInput(
+      ticketWritePipe(
+        updateSupportTicketEmailReplyConsentRequestSchema,
+        '메일 답변 끄기 요청 본문이 올바르지 않습니다.',
+      ),
+    )
+    input: TicketWrite<UpdateSupportTicketEmailReplyConsentRequest>,
+  ) {
+    return this.supportService.turnOffOwnEmailReplies(authUser, input.ticketId);
   }
 }

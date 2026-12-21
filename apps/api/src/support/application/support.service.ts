@@ -1,20 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import type {
   AppendSupportTicketMessageRequest,
+  CreateSupportTicketRequest,
+  ListSupportFaqQuery,
+  ListSupportTicketsQuery,
   ReplySupportTicketRequest,
   ResolveSupportTicketRequest,
 } from '@repo/shared/support';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import { SupportFaqCache } from '../cache/support-faq.cache.js';
 import { AppendSupportTicketMessageCommand } from '../commands/append-support-ticket-message.command.js';
 import { CreateSupportTicketCommand } from '../commands/create-support-ticket.command.js';
 import { ReplySupportTicketCommand } from '../commands/reply-support-ticket.command.js';
 import { ResolveSupportTicketCommand } from '../commands/resolve-support-ticket.command.js';
-import type {
-  StoredCreateSupportTicketRequest,
-  StoredListSupportFaqQuery,
-  StoredListSupportTicketsQuery,
-} from '../policies/support-request-storage.policy.js';
-import { SupportFaqQuery } from '../queries/support-faq.query.js';
+import { TurnOffSupportTicketEmailRepliesCommand } from '../commands/turn-off-support-ticket-email-replies.command.js';
 import { SupportTicketDetailQuery } from '../queries/support-ticket-detail.query.js';
 import { SupportTicketListQuery } from '../queries/support-ticket-list.query.js';
 
@@ -25,16 +24,17 @@ export class SupportService {
     private readonly appendMessageCommand: AppendSupportTicketMessageCommand,
     private readonly replyTicketCommand: ReplySupportTicketCommand,
     private readonly resolveTicketCommand: ResolveSupportTicketCommand,
+    private readonly turnOffEmailRepliesCommand: TurnOffSupportTicketEmailRepliesCommand,
     private readonly ticketListQuery: SupportTicketListQuery,
     private readonly ticketDetailQuery: SupportTicketDetailQuery,
-    private readonly faqQuery: SupportFaqQuery,
+    private readonly faqCache: SupportFaqCache,
   ) {}
 
-  createTicket(authUser: AuthenticatedUserContext, request: StoredCreateSupportTicketRequest) {
+  createTicket(authUser: AuthenticatedUserContext, request: CreateSupportTicketRequest) {
     return this.createTicketCommand.execute({ authUser, request });
   }
 
-  listOwnTickets(authUser: AuthenticatedUserContext, query: StoredListSupportTicketsQuery) {
+  listOwnTickets(authUser: AuthenticatedUserContext, query: ListSupportTicketsQuery) {
     return this.ticketListQuery.listOwn(authUser, query);
   }
 
@@ -50,7 +50,11 @@ export class SupportService {
     return this.appendMessageCommand.execute({ authUser, ticketId, request });
   }
 
-  listOperationTickets(query: StoredListSupportTicketsQuery) {
+  turnOffOwnEmailReplies(authUser: AuthenticatedUserContext, ticketId: string) {
+    return this.turnOffEmailRepliesCommand.execute({ authUser, ticketId });
+  }
+
+  listOperationTickets(query: ListSupportTicketsQuery) {
     return this.ticketListQuery.listOperations(query);
   }
 
@@ -74,11 +78,11 @@ export class SupportService {
     return this.resolveTicketCommand.execute({ authUser, ticketId, request });
   }
 
-  listFaq(query: StoredListSupportFaqQuery) {
-    return this.faqQuery.list(query);
+  listFaq(query: ListSupportFaqQuery) {
+    return this.faqCache.list(query);
   }
 
   getFaq(articleId: string) {
-    return this.faqQuery.get(articleId);
+    return this.faqCache.get(articleId);
   }
 }

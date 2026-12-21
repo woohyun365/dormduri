@@ -271,7 +271,7 @@
       }
     },
     "auth": {
-      "$description": "The auth and account screens (login, signup, password reset, reconsent, account). Pretendard Variable is self-hosted from src/styles/fonts/pretendard and loaded only by those routes.",
+      "$description": "The auth, account, settings and member screens (login, signup, password reset, reconsent, account, settings, me). Pretendard Variable is self-hosted from src/styles/fonts/pretendard and loaded only by those routes.",
       "$value": ["Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", "sans-serif"]
     }
   },

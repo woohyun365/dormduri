@@ -253,6 +253,7 @@ enum SupportTicketCategory {
   MATCHING
   REPORT_OR_BLOCK
   APPEAL
+  PRIVACY_REQUEST
   BUG
   OTHER
 }
@@ -280,6 +281,7 @@ enum SupportAppealCategory {
 
 enum SupportFaqSurface {
   SUPPORT_CENTER
+  LANDING
 }
 
 enum LegalDocumentKind {
@@ -1347,51 +1349,61 @@ model ReportCaseEvent {
 }
 
 model SupportTicket {
-  id                String                 @id @default(uuid())
-  requesterUserId   String
-  category          SupportTicketCategory
-  subject           String
-  status            SupportTicketStatus    @default(OPEN)
-  relatedEntityId   String?
-  appealCategory    SupportAppealCategory?
-  emailReplyConsent Boolean                @default(false)
-  lastMessageAt     DateTime               @default(now()) @db.Timestamptz(3)
-  closedAt          DateTime?              @db.Timestamptz(3)
-  createdAt         DateTime               @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime               @default(now()) @updatedAt @db.Timestamptz(3)
-  requester         UserAccount            @relation("SupportTicketRequester", fields: [requesterUserId], references: [id], onDelete: Cascade)
-  messages          SupportTicketMessage[]
+  id                 String                 @id @default(uuid())
+  requesterUserId    String
+  category           SupportTicketCategory
+  subject            String
+  status             SupportTicketStatus    @default(OPEN)
+  relatedEntityId    String?
+  appealCategory     SupportAppealCategory?
+  emailReplyConsent  Boolean                @default(false)
+  lastMessageAt      DateTime               @default(now()) @db.Timestamptz(3)
+  // Every write of status sets this, also when the value stays the same: automatic closing counts from it.
+  statusChangedAt    DateTime               @default(now()) @db.Timestamptz(3)
+  // The FAQ article the member opened last before writing.
+  sourceFaqArticleId String?
+  closedAt           DateTime?              @db.Timestamptz(3)
+  createdAt          DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime               @default(now()) @updatedAt @db.Timestamptz(3)
+  requester          UserAccount            @relation("SupportTicketRequester", fields: [requesterUserId], references: [id], onDelete: Cascade)
+  sourceFaqArticle   SupportFaqArticle?     @relation(fields: [sourceFaqArticleId], references: [id], onDelete: SetNull)
+  messages           SupportTicketMessage[]
 
   @@index([requesterUserId, status, lastMessageAt, id])
   @@index([status, lastMessageAt, id])
   @@index([category, status, lastMessageAt, id])
+  @@index([status, statusChangedAt, id])
+  @@index([sourceFaqArticleId, createdAt])
   @@index([closedAt, id])
 }
 
 model SupportTicketMessage {
-  id           String                   @id @default(uuid())
-  ticketId     String
-  senderType   SupportMessageSenderType
-  senderUserId String?
-  body         String
-  createdAt    DateTime                 @default(now()) @db.Timestamptz(3)
-  ticket       SupportTicket            @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  senderUser   UserAccount?             @relation("SupportTicketMessageSender", fields: [senderUserId], references: [id], onDelete: SetNull)
+  id                   String                   @id @default(uuid())
+  ticketId             String
+  senderType           SupportMessageSenderType
+  senderUserId         String?
+  body                 String
+  // The admin audit event of the operator action that wrote this message. No foreign key: the audit row goes first.
+  operatorAuditEventId String?
+  createdAt            DateTime                 @default(now()) @db.Timestamptz(3)
+  ticket               SupportTicket            @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderUser           UserAccount?             @relation("SupportTicketMessageSender", fields: [senderUserId], references: [id], onDelete: SetNull)
 
   @@index([ticketId, createdAt, id])
   @@index([senderUserId, createdAt, id])
 }
 
 model SupportFaqArticle {
-  id         String                @id @default(uuid())
-  category   SupportTicketCategory
-  question   String
-  answer     String
-  published  Boolean               @default(false)
-  sortOrder  Int                   @default(0)
-  createdAt  DateTime              @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
-  placements SupportFaqPlacement[]
+  id             String                @id @default(uuid())
+  category       SupportTicketCategory
+  question       String
+  answer         String
+  published      Boolean               @default(false)
+  sortOrder      Int                   @default(0)
+  createdAt      DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
+  placements     SupportFaqPlacement[]
+  sourcedTickets SupportTicket[]
 
   @@index([published, category, sortOrder, id])
   @@index([category, sortOrder, id])

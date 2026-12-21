@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/write-open-source-licenses.mjs && next dev",
     "build": "pnpm run ci:prepare && pnpm run ci:build",
     "start": "next start",
     "lint": "pnpm run ci:prepare && pnpm run ci:lint",
@@ -20,7 +20,7 @@
     "typecheck:storybook": "pnpm run ci:prepare && pnpm run ci:typecheck:storybook",
     "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter \"@repo/account-*\" --filter @repo/shared build",
     "ci:check": "pnpm run ci:lint && pnpm run ci:typecheck && pnpm run ci:test && pnpm run ci:build",
-    "ci:build": "next build",
+    "ci:build": "node scripts/write-open-source-licenses.mjs && next build",
     "ci:lint": "eslint",
     "ci:test": "vitest run",
     "ci:test:watch": "vitest",

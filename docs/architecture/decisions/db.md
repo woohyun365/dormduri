@@ -133,7 +133,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   닿지 않는다. 공개 법적 문서 판은 사용자 table이 아니라 공개 기록이라 `backoffice_runtime`이 초안을 쓰고 판을 더하며 철회 시각만
   고치고, `app_runtime`은 판 SELECT와 동의 기록 SELECT·INSERT만 갖는다(동의 기록을 고치거나 지우는 code 경로가 없음). 중대
   변경 판의 개정 안내 메일은 사용자 API가 승인 판을 찾아 회원마다 메일 outbox 행을 만들고, 판마다 안내 기록
-  `LegalRevisionNotice`(판 id·대상 수·만든 시각, 개인정보 없음)를 `app_runtime`의 SELECT·INSERT로 남긴다. `backoffice_runtime`이
+  `LegalRevisionNotice`(판 id·대상 수·만든 시각, 개인정보 없음)를 `app_runtime`의 SELECT·INSERT로 남긴다. 공개 FAQ
+  (`SupportFaqArticle`·`SupportFaqPlacement`)도 백오피스가 소유하는 콘텐츠라 `app_runtime`은 SELECT만 갖는다(처음 문안은 migration이
+  넣고 사용자 API에 고치는 code 경로가 없음). `backoffice_runtime`이
   사용자 table에서 읽는 값은 운영 요약·처리 대기 지표가 쓰는 operational 열뿐이다(`SupportTicket`의 `status`·`lastMessageAt`,
   `ReportCase`의 `status`·`riskTier`·`receivedAt`)
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
@@ -153,15 +155,18 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   Owner 확인 2026-12-09. 2026-12-09 `backoffice_runtime`은 사용자 table에서 읽는 값이 없음. 바꾼 이유: 백오피스 운영 요약이 처리
   대기 수와 가장 오래 기다린 시간을 읽음(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때", 열 단위로 더함). 출처 #1316,
   Owner 확인 2026-12-14. 2026-11-21 `retention_disclosure`는 읽기와 열람 기록 INSERT만 받고 백오피스 LOGIN user가 없음. 바꾼 이유:
-  백오피스가 RRPD 열람과 승인된 보존 걸기·풀기를 맡음. 출처 #950·#1357, Owner 확인 2026-12-14
+  백오피스가 RRPD 열람과 승인된 보존 걸기·풀기를 맡음. 출처 #950·#1357, Owner 확인 2026-12-14.
+  2026-12-14 `app_runtime`은 FAQ table 둘에 일반 DML. 바꾼 이유: FAQ를 쓰는 사용자 API code가 없고 처음
+  문안을 migration이 넣음(재검토 조건 "runtime 권한을 table별로 더 좁힐 때"). 출처 #1358, Owner 확인 2026-12-21
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).
   실시간 platform이 runtime role에 instance마다 pool 밖 LISTEN 연결 하나를 더하며 같은 예산을 지키려고 runtime pool을 6으로
   줄였다(#1180)
-- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
-  백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)
+  백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)·2026-12-21
+  (FAQ table은 `app_runtime` SELECT만)
 - pack 결정: [db.integrity.role-separation](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityrole-separation)
 
 #### db.integrity.retention-execution

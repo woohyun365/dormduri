@@ -16,3 +16,9 @@ export const passwordRuleCopy = {
   confirmMatch: '비밀번호 확인 일치',
   state: { unchecked: '확인 전', met: '충족', unmet: '확인 필요' },
 } as const;
+
+// The sheet a drawn select opens on a phone: its title from the field's name, and the close control.
+export const pickerCopy = {
+  title: (label: string) => `${label} 선택`,
+  close: '닫기',
+} as const;

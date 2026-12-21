@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { CreateSupportTicketResponse } from '@repo/shared/support';
+import type { CreateSupportTicketRequest, CreateSupportTicketResponse } from '@repo/shared/support';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { SupportNotificationService } from '../notifications/support-notification.service.js';
 import { supportErrors } from '../errors/support.errors.js';
 import { toSupportTicketResponse } from '../presenters/support-ticket.presenter.js';
-import type { StoredCreateSupportTicketRequest } from '../policies/support-request-storage.policy.js';
+import {
+  resolveSupportTicketRetryAt,
+  SUPPORT_TICKET_RATE_LOOKBACK_MS,
+  SUPPORT_TICKET_RATE_READ_LIMIT,
+} from '../policies/support-ticket-rate-limit.policy.js';
 import { SupportTicketRepository } from '../repositories/support-ticket.repository.js';
 
 @Injectable()
@@ -19,10 +23,11 @@ export class CreateSupportTicketCommand {
 
   async execute(input: {
     authUser: AuthenticatedUserContext;
-    request: StoredCreateSupportTicketRequest;
+    request: CreateSupportTicketRequest;
   }): Promise<CreateSupportTicketResponse> {
     const now = await this.prisma.getDatabaseNow();
     const ticket = await this.prisma.runSerializableTransaction(async (tx) => {
+      await this.assertWithinRateLimit({ tx, authUser: input.authUser, now });
       await this.assertReportResultAppealRelatedEntity({
         tx,
         authUser: input.authUser,
@@ -43,6 +48,7 @@ export class CreateSupportTicketCommand {
         relatedEntityId: input.request.relatedEntityId,
         appealCategory: input.request.appealCategory,
         emailReplyConsent: input.request.emailReplyConsent,
+        sourceFaqArticleId: await this.resolveSourceFaqArticleId({ tx, request: input.request }),
         now,
       });
 
@@ -60,10 +66,44 @@ export class CreateSupportTicketCommand {
     return { ticket: toSupportTicketResponse(ticket) };
   }
 
+  // The count and the INSERT meet in one Serializable transaction: of two tickets the same member writes at once, one
+  // fails to serialize, runs again and counts the other. A lock would not hold the limit, because the snapshot is taken
+  // before the lock is granted.
+  private async assertWithinRateLimit(input: {
+    tx: Prisma.TransactionClient;
+    authUser: AuthenticatedUserContext;
+    now: Date;
+  }): Promise<void> {
+    const latestCreatedAts = await this.repository.listRecentTicketCreatedAts({
+      client: input.tx,
+      requesterUserId: input.authUser.id,
+      since: new Date(input.now.getTime() - SUPPORT_TICKET_RATE_LOOKBACK_MS),
+      limit: SUPPORT_TICKET_RATE_READ_LIMIT,
+    });
+    const retryAt = resolveSupportTicketRetryAt({ latestCreatedAts, now: input.now });
+    if (retryAt) {
+      throw supportErrors.ticketRateLimited({ retryAt, now: input.now });
+    }
+  }
+
+  private async resolveSourceFaqArticleId(input: {
+    tx: Prisma.TransactionClient;
+    request: CreateSupportTicketRequest;
+  }): Promise<string | null> {
+    if (!input.request.sourceFaqArticleId) {
+      return null;
+    }
+    const article = await this.repository.findPublishedFaqArticle({
+      client: input.tx,
+      articleId: input.request.sourceFaqArticleId,
+    });
+    return article?.id ?? null;
+  }
+
   private async assertReportResultAppealRelatedEntity(input: {
     tx: Prisma.TransactionClient;
     authUser: AuthenticatedUserContext;
-    request: StoredCreateSupportTicketRequest;
+    request: CreateSupportTicketRequest;
   }): Promise<void> {
     if (input.request.category !== 'APPEAL' || input.request.appealCategory !== 'REPORT_RESULT') {
       return;
@@ -86,7 +126,7 @@ export class CreateSupportTicketCommand {
   private async assertEnforcementAppealRelatedEntity(input: {
     tx: Prisma.TransactionClient;
     authUser: AuthenticatedUserContext;
-    request: StoredCreateSupportTicketRequest;
+    request: CreateSupportTicketRequest;
   }): Promise<void> {
     if (
       input.request.category !== 'APPEAL' ||

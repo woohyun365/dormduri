@@ -37,8 +37,4 @@ export const sessionNoticeCopy = {
   redirecting: '이미 로그인했어요. 이동하고 있어요.',
 } as const;
 
-// The sheet a drawn select opens on a phone: its title from the field's name, and the close control.
-export const pickerCopy = {
-  title: (label: string) => `${label} 선택`,
-  close: '닫기',
-} as const;
+export { pickerCopy } from '../../ui/model/formCopy';

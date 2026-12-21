@@ -1,4 +1,9 @@
-import { badRequestError, conflictError, notFoundError } from '../../platform/http/api-error.js';
+import {
+  badRequestError,
+  conflictError,
+  notFoundError,
+  tooManyRequestsError,
+} from '../../platform/http/api-error.js';
 
 export const supportErrors = {
   ticketNotFound() {
@@ -6,6 +11,17 @@ export const supportErrors = {
   },
   ticketClosed() {
     return conflictError('SUPPORT_TICKET_CLOSED', '종료된 문의에는 메시지를 추가할 수 없습니다.');
+  },
+  /** The exception filter answers `retryAfterSeconds` as `Retry-After` too. */
+  ticketRateLimited(input: { retryAt: Date; now: Date }) {
+    return tooManyRequestsError(
+      'SUPPORT_TICKET_RATE_LIMITED',
+      '문의를 너무 많이 보냈습니다. 잠시 후 다시 보내 주세요.',
+      {
+        retryAt: input.retryAt.toISOString(),
+        retryAfterSeconds: Math.ceil((input.retryAt.getTime() - input.now.getTime()) / 1000),
+      },
+    );
   },
   relatedReportRequired() {
     return badRequestError(

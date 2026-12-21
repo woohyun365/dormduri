@@ -378,6 +378,19 @@ row(
   { invalidPath: '/api/support/tickets/%20' },
 );
 row(
+  SupportController,
+  'turnOffOwnEmailReplies',
+  'patch',
+  '/api/support/tickets/%20ticket-1%20/email-reply-consent',
+  SupportService,
+  [actor, 'ticket-1'],
+  {
+    body: { emailReplyConsent: false },
+    invalidPath: '/api/support/tickets/%20/email-reply-consent',
+    coupled: true,
+  },
+);
+row(
   LegalController,
   'getActiveDocument',
   'get',
