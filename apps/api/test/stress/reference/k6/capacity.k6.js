@@ -3,7 +3,7 @@
 import exec from 'k6/execution';
 import { sleep } from 'k6';
 
-import { LOAD_ADDRESS_COUNT } from '../stages.js';
+import { LOAD_ADDRESS_COUNT, wrongPasswordTurn } from '../stages.js';
 import {
   addressSlot,
   commonOptions,
@@ -122,7 +122,7 @@ function operationFor(iteration) {
   if (run.profile === 'h7' || run.profile === 'h8') return 'login';
   const place = iteration % 200;
   if (place < 160) return 'login';
-  if (place < 190) return 'login-wrong';
+  if (wrongPasswordTurn(iteration) !== null) return 'login-wrong';
   if (place < 196) return 'signup';
   if (place < 199) return 'reset-password';
   return 'change-password';
@@ -133,7 +133,10 @@ export function mix() {
   const operation = operationFor(iteration);
   if (operation === 'login') return logIn(poolMember(iteration % FAILURE_FROM), operation);
   if (operation === 'login-wrong')
-    return logIn(wrongPassword(poolMember(FAILURE_FROM + (iteration % FAILURE_FROM))), operation);
+    return logIn(
+      wrongPassword(poolMember(FAILURE_FROM + (wrongPasswordTurn(iteration) % FAILURE_FROM))),
+      operation,
+    );
   // 한 번만 쓰는 grant는 반복 안에서 새 계정으로 만든다. 준비 요청은 결과에서 뺀다.
   const person = member(memberKey(run.serial, iteration));
   if (operation === 'signup') return prepareSignup(person) && finishSignup(person);

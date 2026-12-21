@@ -12,9 +12,20 @@ import {
   loginFailurePlan,
   loginsPerAddress,
   worstAddressRequests,
+  wrongPasswordTurn,
 } from './stages.js';
 
 const journeys = Object.entries(STAGES).filter(([, stage]) => stage.script === 'journey');
+
+describe('H 단계의 틀린 비밀번호', () => {
+  it('한 단계 안에서 같은 계정을 두 번 틀리지 않는다', () => {
+    // 잠긴 계정은 hash를 부르지 않아, 겹치면 부하가 정한 것보다 가벼워진다.
+    const iterations = Array.from({ length: 5 * 600 }, (_, index) => index);
+    const turns = iterations.map(wrongPasswordTurn).filter((turn) => turn !== null);
+    expect(turns).toHaveLength(iterations.length * 0.15);
+    expect(new Set(turns.map((turn) => turn % 800)).size).toBe(turns.length);
+  });
+});
 
 describe('단계 표', () => {
   it('정상 섞음은 주소 하나가 어느 창에서도 한도를 넘지 않는다', () => {

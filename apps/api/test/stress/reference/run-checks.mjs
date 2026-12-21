@@ -87,7 +87,7 @@ export function startProblems({ stage, now, createdAt, burstPercent }) {
       `the stage would not end within ${MAX_STACK_HOURS} hours of the stack`,
     ],
     [
-      Number.isFinite(burstPercent) && burstPercent > needed,
+      burstPercent > needed,
       `CPU burst left ${burstPercent ?? 'not read'}%, the stage may use ${needed.toFixed(1)}%`,
     ],
   ]

@@ -35,6 +35,7 @@ export function loginFailurePlan(
   virtualUser: number,
   iteration: number,
 ): { readonly wrongFirst: boolean; readonly lockLast: boolean };
+export function wrongPasswordTurn(iteration: number): number | null;
 export function loginsPerAddress(stage: Stage): number;
 export function worstAddressRequests(
   stage: Pick<Stage, 'users'>,

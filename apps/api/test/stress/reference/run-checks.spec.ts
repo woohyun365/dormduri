@@ -39,28 +39,41 @@ describe('대상 확인', () => {
     expect(targetProblems(target)).toEqual([]);
   });
 
+  const notPrivate = 'the target is not a private address the stress guard allows';
+  const otherRun = 'the mail server is not of this run';
+  const openEgress = 'the egress rules of the k6 user are missing or changed';
+  const rules = (...nftables: object[]) => ({ ruleset: { nftables } });
+  const counted = rule('k6_out', { counter: 'k6_rejected' });
+  const partly = rule('k6_out', toReference, { reject: { type: 'icmpx' } });
   it.each([
-    ['다른 회차의 메일 서버', { sinkRunId: 'other1' }],
-    ['회차 id를 읽지 못함', { sinkRunId: undefined }],
-    ['운영 override', { environment: { STRESS_ALLOW_PRODUCTION: 'I_UNDERSTAND' } }],
-    ['허용 host에 운영 이름', { environment: { STRESS_ALLOWED_HOSTS: 'a.internal,Dormduri.com' } }],
-    ['운영 이름', { referenceAddress: 'dormduri.com' }],
-    ['공인 주소', { referenceAddress: '8.8.8.8' }],
-    ['이 host 자신', { referenceAddress: '127.0.0.1' }],
-    ['규칙을 읽지 못함', { ruleset: null }],
-    ['거절 규칙이 없음', { ruleset: { nftables: [RULES.accept, RULES.jump] } }],
-    ['k6 사용자를 고르는 규칙이 없음', { ruleset: { nftables: [RULES.accept, RULES.reject] } }],
-    ['다른 사용자에게 건 규칙', { k6UserId: 1_000 }],
+    ['다른 회차의 메일 서버', { sinkRunId: 'other1' }, otherRun],
+    ['회차 id를 읽지 못함', { runId: undefined, sinkRunId: undefined }, otherRun],
+    [
+      '운영 override',
+      { environment: { STRESS_ALLOW_PRODUCTION: 'I_UNDERSTAND' } },
+      'STRESS_ALLOW_PRODUCTION is set',
+    ],
+    [
+      '허용 host에 운영 이름',
+      { environment: { STRESS_ALLOWED_HOSTS: 'a.internal,Dormduri.com' } },
+      'STRESS_ALLOWED_HOSTS has a production name',
+    ],
+    ['운영 이름', { referenceAddress: 'dormduri.com' }, notPrivate],
+    ['공인 주소', { referenceAddress: '8.8.8.8' }, notPrivate],
+    ['이 host 자신', { referenceAddress: '127.0.0.1' }, notPrivate],
+    ['규칙을 읽지 못함', { ruleset: null }, openEgress],
+    ['거절 규칙이 없음', rules(RULES.accept, RULES.jump), openEgress],
+    ['끝 규칙이 세기만 함', rules(RULES.accept, counted, RULES.jump), openEgress],
+    ['거절에 조건이 붙음', rules(RULES.accept, partly, RULES.jump), openEgress],
+    ['k6 사용자를 고르는 규칙이 없음', rules(RULES.accept, RULES.reject), openEgress],
+    ['다른 사용자에게 건 규칙', { k6UserId: 1_000 }, openEgress],
     [
       '다른 주소를 여는 규칙',
-      {
-        ruleset: {
-          nftables: [rule('k6_out', { accept: null }), RULES.accept, RULES.reject, RULES.jump],
-        },
-      },
+      rules(rule('k6_out', { accept: null }), RULES.accept, RULES.reject, RULES.jump),
+      openEgress,
     ],
-  ])('%s이면 시작하지 않는다', (_, change) => {
-    expect(targetProblems({ ...target, ...change }).length).toBeGreaterThan(0);
+  ])('%s이면 시작하지 않는다', (_, change, problem) => {
+    expect(targetProblems({ ...target, ...change })).toContain(problem);
   });
 
   it('허용 host 환경 변수로 운영 이름을 열 수 없다', () => {

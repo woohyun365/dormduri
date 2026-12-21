@@ -251,7 +251,7 @@ describe('Owner에게 묻는 조건', () => {
         ],
         aws(),
       );
-    expect(finding(report(60, 1e8), 'D-LT6 throttle')).toBe(false);
+    expect(finding(report(60, 1e8 + 10_485_760), 'D-LT6 throttle')).toBe(false);
     expect(finding(report(61, 1e8), 'D-LT6 throttle')).toBe(true);
     expect(finding(report(60, 1e8 + 10_485_761), 'D-LT6 throttle')).toBe(true);
   });
@@ -280,14 +280,18 @@ describe('Owner에게 묻는 조건', () => {
       login: operation({ p95Ms }),
       renew: operation({ p95Ms: 400 }),
     });
-    const report = (...steps: MeasuredStage['steps']) =>
+    const report = (before: number, ...steps: MeasuredStage['steps']) =>
       buildReport(
-        [stage('journey-50', { operations: authenticated(400) }), stage('public-read', { steps })],
+        [
+          stage('journey-50', { operations: authenticated(before) }),
+          stage('public-read', { steps }),
+        ],
         aws(),
       );
-    expect(finding(report(authenticated(450)), 'D-LT11')).toBe(false);
-    expect(finding(report(authenticated(451)), 'D-LT11')).toBe(true);
-    expect(finding(report(authenticated(400), { login: operation() }), 'D-LT11')).toBeNull();
+    expect(finding(report(400, authenticated(450)), 'D-LT11')).toBe(false);
+    expect(finding(report(400, authenticated(451)), 'D-LT11')).toBe(true);
+    expect(finding(report(1_000, authenticated(1_100)), 'D-LT11')).toBe(false);
+    expect(finding(report(400, authenticated(400), { login: operation() }), 'D-LT11')).toBeNull();
   });
 });
 

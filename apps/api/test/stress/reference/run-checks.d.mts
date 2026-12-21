@@ -2,7 +2,7 @@ import type { Stage } from './stages.js';
 
 export const MAX_STACK_HOURS: number;
 export function targetProblems(input: {
-  readonly runId: string;
+  readonly runId: string | undefined;
   readonly sinkRunId: string | undefined;
   readonly referenceAddress: string;
   readonly environment: Readonly<Record<string, string | undefined>>;

@@ -172,11 +172,12 @@ describe('단계 측정', () => {
     ['api_auth_password_hash_admission_total{operation="login_verify",outcome="queued"}']: 50,
     ['api_prisma_transaction_retries_total{outcome="retry"}']: 2,
     ['api_auth_session_renewals_total{outcome="stale"}']: 1,
+    ['api_auth_session_renewals_total{outcome="reused"}']: 2,
     ['api_auth_session_renewals_total{outcome="renewed"}']: 30,
   };
   const samples = [
     ...every5.map((second) => reference(second, totals)),
-    ...every5.map((second) => database(second, second === 30 ? 5 : 1, second === 60 ? 1 : 0)),
+    ...every5.map((second) => database(second, second === 30 ? 4 : 1, second === 60 ? 1 : 0)),
     ...every5.map((second) => load(second)),
   ];
   const requests = [
@@ -186,6 +187,7 @@ describe('단계 측정', () => {
     request(50, 'send-code', 500),
     request(51, 'renew', 100),
     request(52, 'sessions', 100, 'error'),
+    request(53, 'sessions', 100, 'timeout'),
     request(70, 'login', 9_999),
   ];
   const measured = measureStage({
@@ -213,8 +215,8 @@ describe('단계 측정', () => {
       waitingAverage: null,
     });
     // 쓰는 중 연결은 active와 idle in transaction의 합이다.
-    expect(measured.share.busyAverage).toBeCloseTo(2 + 4 / 13);
-    // 연결이 5를 넘은 30초 표본의 앞뒤 5초에 끝난 두 요청
+    expect(measured.share.busyAverage).toBeCloseTo(2 + 3 / 13);
+    // 연결이 5인 30초 표본의 앞뒤 5초에 끝난 두 요청
     expect(measured.share.crowdedRequestSeconds).toBeCloseTo(0.8);
   });
 
@@ -259,13 +261,13 @@ describe('단계 측정', () => {
       retries: 2,
       exhausted: 0,
       deadlocks: 1,
-      renewalConflicts: 1,
+      renewalConflicts: 3,
       writes: 140,
     });
   });
 
   it('hash를 부르지 않는 요청의 온전한 1분 값을 낸다', () => {
-    expect(measured.minutes).toEqual([{ count: 3, failed: 1, p95Ms: 500 }]);
+    expect(measured.minutes).toEqual([{ count: 4, failed: 2, p95Ms: 500 }]);
   });
 
   it('정한 제한 시험이 아닌 429와 보내지 못한 반복을 무효 조건에 넣는다', () => {
@@ -316,7 +318,7 @@ describe('단계 측정', () => {
 
   it('한 주소가 60초와 600초 창에 보낸 가장 많은 로그인을 센다', () => {
     const logins = [
-      ...[0, 59, 60, 61].map((second) => ({ ...request(second, 'login', 100), slot: '3' })),
+      ...[0, 60, 61, 120].map((second) => ({ ...request(second, 'login', 100), slot: '3' })),
       ...[1, 2, 400].map((second) => ({ ...request(second, 'login-wrong', 100), slot: '4' })),
       ...[1, 2, 3, 4, 5].map((second) => ({ ...request(second, 'login-page', 100), slot: '3' })),
     ];
@@ -327,7 +329,7 @@ describe('단계 측정', () => {
       statements,
       idleBusyAverage: 0,
     });
-    expect(host).toMatchObject({ loginsPerMinutePeak: 3, loginsPerTenMinutesPeak: 4 });
+    expect(host).toMatchObject({ loginsPerMinutePeak: 2, loginsPerTenMinutesPeak: 4 });
   });
 
   it('구간 이름과 고르게 나눈 시간마다 작업을 나눠 센다', () => {
@@ -364,7 +366,7 @@ describe('단계 측정', () => {
   });
 
   it('쉬는 상태의 연결 평균을 낸다', () => {
-    expect(idleBusyAverage(samples, WINDOW)).toBeCloseTo(2 + 4 / 13);
+    expect(idleBusyAverage(samples, WINDOW)).toBeCloseTo(2 + 3 / 13);
     expect(idleBusyAverage([], WINDOW)).toBeNull();
   });
 });

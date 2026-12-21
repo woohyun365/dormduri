@@ -55,9 +55,9 @@ describe('기준 1b: credit 순 소비 시간당 12', () => {
     expect(result.verdict).toBe(verdict);
   });
 
-  it('5분 값이 열하나면 못 잼이다', () => {
+  it.each([60, 55])('구간 %i분에 5분 값이 열하나면 못 잼이다', (length) => {
     const points = fiveMinutes(Array(11).fill(9) as number[]);
-    expect(judgeCredit({ points, ...window(60) }).verdict).toBe('못 잼');
+    expect(judgeCredit({ points, ...window(length) }).verdict).toBe('못 잼');
   });
 });
 
@@ -135,6 +135,12 @@ describe('DB 대기 몫(LT-G2)', () => {
   it.each([
     ['아래값이 절반', { busyAverage: 50 / 60 }, '절반 이상'],
     ['위값이 절반보다 조금 작음', { busyAverage: 29.9 / 60 }, '절반 미만'],
+    [
+      '위값이 절반이고 아래값은 절반 아래',
+      { busyAverage: 0.5, apiRequestSeconds: 60, dispatcherSeconds: 1 },
+      '모름',
+    ],
+    ['hash를 빼면 남는 요청 시간이 없음', { hashSeconds: 100 }, '모름'],
     ['발송기 몫을 빼면 절반 아래지만 위값은 절반 위', { dispatcherSeconds: 20 }, '모름'],
     ['code 요청이 일부러 늦춘 시간', { busyAverage: 0.5, codeRequests: 125 }, '모름'],
   ])('%s → %s', (_name, change, share) => {
@@ -272,15 +278,20 @@ describe('무효 조건', () => {
 
   it.each([
     ['completed', false],
+    ['completed', undefined],
     ['imagesMatch', false],
+    ['imagesMatch', null],
     ['loadCpuMaxPercent', 80.1],
     ['loadCpuMaxPercent', null],
     ['droppedIterations', 1],
     ['limitedJourneyRequests', 1],
     ['sampleGaps', 1],
     ['missingAwsPeriods', 1],
+    ['missingAwsPeriods', null],
     ['burstEmptied', true],
+    ['burstEmptied', null],
     ['unpreparedRatio', 0.011],
+    ['unpreparedRatio', null],
     ['rehearsal', true],
   ] as const)('%s=%s이면 무효다', (key, value) => {
     expect(invalidReasons({ ...valid, [key]: value })).toHaveLength(1);
@@ -302,5 +313,9 @@ describe('같은 단계의 반복', () => {
   it('두 번의 판정이 다르면 세 번째를 돌리라고 한다', () => {
     expect(decideRepeats(['걸림', '안 걸림']).needsAnother).toBe(true);
     expect(decideRepeats(['걸림', '걸림']).needsAnother).toBe(false);
+  });
+
+  it('세 번 돌렸으면 더 돌리라고 하지 않는다', () => {
+    expect(decideRepeats(['걸림', '안 걸림', '못 잼']).needsAnother).toBe(false);
   });
 });

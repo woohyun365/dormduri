@@ -167,6 +167,15 @@ export function loginFailurePlan(virtualUser, iteration) {
   return { wrongFirst: turn % 10 === address % 10, lockLast: turn % 50 === address % 50 };
 }
 
+/**
+ * H1~H5 섞음에서 이 반복이 틀린 비밀번호를 넣을 차례면 몇 번째인지, 아니면 null. 반복 200번에 30번(15%)이다. 반복 번호로 계정을
+ * 고르면 몇 계정에 몰려 잠기고, 잠긴 계정은 hash를 부르지 않는다.
+ */
+export function wrongPasswordTurn(iteration) {
+  const place = (iteration % 200) - 160;
+  return place >= 0 && place < 30 ? Math.floor(iteration / 200) * 30 + place : null;
+}
+
 /** 한 주소의 로그인 한도 창(600초) 동안 이 단계가 주소 하나에서 보낼 수 있는 가장 많은 로그인. 한도를 다 쓰는 단계는 셈하지 않는다. */
 export function loginsPerAddress(stage) {
   if (stage.requestsPerSecond)
