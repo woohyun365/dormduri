@@ -45,7 +45,12 @@ const names = {
 type Field = keyof typeof names;
 
 const picker = (field: Field) => screen.getByRole('combobox', { name: names[field].label });
-const submit = () => fireEvent.click(screen.getByRole('button', { name: '정정하기' }));
+/** A press as in a browser: the button takes the focus before the click. */
+const submit = () => {
+  const button = screen.getByRole('button', { name: '정정하기' });
+  button.focus();
+  fireEvent.click(button);
+};
 
 async function open(field: Field, replies: Parameters<typeof stubBff>[0]) {
   const calls = stubBff(replies);
@@ -75,9 +80,11 @@ describe('CorrectionPageClient', () => {
 
     submit();
     expect(picker('college')).toHaveAccessibleDescription(/새 단과대를 선택해 주세요/);
+    expect(picker('college')).toHaveFocus();
     pick('college', 'IT대');
     submit();
     expect(picker('college')).toHaveAccessibleDescription(/지금 단과대와 같아요/);
+    expect(picker('college')).toHaveFocus();
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(calls).toHaveLength(1);
   });
@@ -126,8 +133,22 @@ describe('CorrectionPageClient', () => {
     confirm('birthYear');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('정정하지 못했어요');
+    await vi.waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
     expect(picker('birthYear')).toHaveTextContent('2005년');
     expect(calls.some(({ call }) => call === SAVE)).toBe(false);
+  });
+
+  it('keeps the form for another try when the saves came too often', async () => {
+    await open('college', {
+      [ME]: [ok(makeCurrentUser()), ok(makeCurrentUser())],
+      [SAVE]: [refused(429, 'TOO_MANY_REQUESTS')],
+    });
+    pick('college', '간호대');
+    submit();
+    confirm('college');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('정정하지 못했어요');
+    expect(picker('college')).toHaveTextContent('간호대');
   });
 
   it('puts the reason in the form place when the service will not take the correction', async () => {
@@ -156,6 +177,7 @@ describe('CorrectionPageClient', () => {
     await vi.waitFor(() =>
       expect(picker('college')).toHaveAccessibleDescription(/선택할 수 없는 단과대예요/),
     );
+    await vi.waitFor(() => expect(picker('college')).toHaveFocus());
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 

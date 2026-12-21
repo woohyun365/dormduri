@@ -2,12 +2,15 @@
 
 import { DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH } from '@repo/account-contract';
 import Link from 'next/link';
+import { useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls';
 import { LoadStatus } from '@/screens/ui/feedback';
 import { Callout, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
+import { useFocusRequest } from '@/screens/ui/form/focus';
 import { ServicePage } from '@/screens/ui/frame';
+import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks } from '@/screens/ui/nav';
 import { QuestionDialog } from '@/screens/ui/overlay';
@@ -23,7 +26,7 @@ export type NicknameMember = { readonly nickname: string; readonly lock: Nicknam
 export type NicknameError = Exclude<keyof typeof nicknameCopy.errors, 'failed'>;
 
 /**
- * The nickname check before the change (Owner SET-Q12 1). A nickname taken between the check and the change comes back
+ * The nickname check before the change (Owner 2026-12-16). A nickname taken between the check and the change comes back
  * as `rejected` with `taken` and the change question closed.
  */
 export type NicknameCheck =
@@ -48,7 +51,10 @@ export type NicknameSubmit =
   | { readonly status: 'locked' }
   | { readonly status: 'failed' };
 
-// The nickname change (/me/nickname, PM-R14~R21, Owner SET-Q12 1): the nickname now, the field with its own check as
+/** What the page puts the focus on: the field a check or the save sent the member back to, or why the save failed. */
+export type NicknameFocusTarget = 'nickname' | 'result';
+
+// The nickname change (/me/nickname, PM-R14~R21, Owner 2026-12-16): the nickname now, the field with its own check as
 // at signup ('중복 확인' beside it, '확인 완료' once it passes, typing again asks for the check again), the 30-day rule,
 // and '바꾸기', which asks once more with the new nickname and the 30 days before anything changes: the change cannot be
 // undone for 30 days. '바꾸기' is never off (Owner 2026-12-09): pressed before the check, the reason shows at the field.
@@ -59,6 +65,7 @@ export function NicknameScreen({
   value,
   check,
   submit,
+  focus = null,
   onChange,
   onCheck,
   onSubmit,
@@ -72,6 +79,7 @@ export function NicknameScreen({
   value: string;
   check: NicknameCheck;
   submit: NicknameSubmit;
+  focus?: FocusRequest<NicknameFocusTarget> | null;
   onChange: (value: string) => void;
   onCheck: () => void;
   /** '바꾸기' on the page: opens the question when the check passed, else asks for the check. */
@@ -84,6 +92,9 @@ export function NicknameScreen({
   palette?: AuthPalette;
 }) {
   const copy = nicknameCopy;
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  useFocusRequest(focus, { nickname: fieldRef, result: resultRef });
   const checking = check.status === 'checking';
   const available = check.status === 'available';
   const checkHolds = checking || available;
@@ -144,6 +155,7 @@ export function NicknameScreen({
           }}
         >
           <FormField
+            inputRef={fieldRef}
             label={copy.label}
             value={value}
             onChange={onChange}
@@ -180,7 +192,9 @@ export function NicknameScreen({
             />
           ) : null}
           <p className="text-body-sm text-fg-muted">{copy.rule}</p>
-          {submit.status === 'failed' ? <FormMessage>{copy.errors.failed}</FormMessage> : null}
+          {submit.status === 'failed' ? (
+            <FormMessage focusRef={resultRef}>{copy.errors.failed}</FormMessage>
+          ) : null}
           <button type="submit" className={primaryButton}>
             {copy.submit}
           </button>

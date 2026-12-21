@@ -65,6 +65,7 @@ describe('NicknamePageClient', () => {
     type('곰');
     press('중복 확인');
     expect(field()).toHaveAccessibleDescription(/2~8자를 써 주세요/);
+    expect(field()).toHaveFocus();
     expect(calls).toHaveLength(1);
 
     type('감자두리');
@@ -77,16 +78,24 @@ describe('NicknamePageClient', () => {
     ['ALREADY_TAKEN', '이미 사용 중인 닉네임이에요.'],
     ['SAME_AS_CURRENT', '지금 닉네임과 같아요.'],
     ['MODERATION_REJECTED', '쓸 수 없는 닉네임이에요.'],
-  ])('says at the field why the check refused %s', async (reason, words) => {
-    await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [ok({ result: 'REJECTED', reason })] });
+  ])(
+    'says at the field why the check refused %s and puts the focus there',
+    async (reason, words) => {
+      await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [ok({ result: 'REJECTED', reason })] });
 
-    type('감자두리');
-    press('중복 확인');
+      type('감자두리');
+      press('중복 확인');
 
-    await vi.waitFor(() =>
-      expect(field()).toHaveAccessibleDescription(expect.stringContaining(words)),
-    );
-  });
+      await vi.waitFor(() =>
+        expect(field()).toHaveAccessibleDescription(expect.stringContaining(words)),
+      );
+      await vi.waitFor(() => expect(field()).toHaveFocus());
+      screen.getByRole('button', { name: '바꾸기' }).focus();
+      press('바꾸기');
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(field()).toHaveFocus();
+    },
+  );
 
   it('drops the answer about a nickname the member typed over', async () => {
     let answer = (_reply: ReturnType<typeof ok>) => {};
@@ -105,6 +114,7 @@ describe('NicknamePageClient', () => {
     press('바꾸기');
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(field()).toHaveAccessibleDescription(/중복 확인을 완료해 주세요/);
+    expect(field()).toHaveFocus();
   });
 
   it('asks for the check again after a checked nickname is typed over', async () => {
@@ -120,8 +130,11 @@ describe('NicknamePageClient', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('says the check could not be made and takes another try', async () => {
-    await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [offline, available] });
+  it.each([
+    ['did not reach the service', offline],
+    ['came too often', refused(429, 'TOO_MANY_REQUESTS')],
+  ])('says a check that %s could not be made and takes another try', async (_name, reply) => {
+    await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [reply, available] });
     type('감자두리');
     press('중복 확인');
 
@@ -188,6 +201,7 @@ describe('NicknamePageClient', () => {
     await vi.waitFor(() =>
       expect(field()).toHaveAccessibleDescription(/이미 사용 중인 닉네임이에요/),
     );
+    await vi.waitFor(() => expect(field()).toHaveFocus());
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
@@ -212,6 +226,7 @@ describe('NicknamePageClient', () => {
   it.each([
     ['the save did not reach the service', { [SAVE]: [offline] }],
     ['the service failed', { [SAVE]: [refused(500, 'INTERNAL')] }],
+    ['the saves came too often', { [SAVE]: [refused(429, 'TOO_MANY_REQUESTS')] }],
     [
       'the reason could not be read',
       {
@@ -219,14 +234,18 @@ describe('NicknamePageClient', () => {
         [ME]: [ok(makeCurrentUser()), offline],
       },
     ],
-  ])('keeps the form for another try when %s', async (_name, replies) => {
-    await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [available], ...replies });
-    await ask();
-    confirm();
+  ])(
+    'keeps the form for another try with the focus on the alert when %s',
+    async (_name, replies) => {
+      await open({ [ME]: [ok(makeCurrentUser())], [CHECK]: [available], ...replies });
+      await ask();
+      confirm();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('닉네임을 바꾸지 못했어요');
-    expect(field()).toHaveValue('감자두리');
-  });
+      expect(await screen.findByRole('alert')).toHaveTextContent('닉네임을 바꾸지 못했어요');
+      await vi.waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
+      expect(field()).toHaveValue('감자두리');
+    },
+  );
 
   it('says a hold it read first without an alert and without moving the focus', async () => {
     await open({

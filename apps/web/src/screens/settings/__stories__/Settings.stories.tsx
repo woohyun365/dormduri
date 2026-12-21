@@ -4,8 +4,8 @@ import '@/styles/authFont';
 import { SettingsScreen } from '../components/SettingsScreen';
 import type { SettingsAccount } from '../model/settingsRows';
 
-// The settings hub (/settings) the bar's gear opens (Owner PC7-Q13), one column at every width
-// (SET-Q4 A), with the account rows that left the arrival card (PC7-Q14). Round 4 (SET-Q10, SET-Q11): the profile, the
+// The settings hub (/settings) the bar's gear opens (Owner 2026-12-16), one column at every width
+//, with the account rows that left the arrival card. Round 4: the profile, the
 // blocks and the data request moved to the member's hub, so the hub keeps the account, the legal documents and the
 // service's information.
 const account: SettingsAccount = { email: 'student@kangwon.ac.kr' };

@@ -57,7 +57,7 @@ page 여백과 카드 안 여백을 40px에서 24px로 줄여, 가장 긴 탈퇴
 `activity`를 받으면 상단 막대에 활동 화면 link(알림·고객센터·내 정보·설정, `@/screens/ui/nav` `ActivityBarLinks`)를 두고 카드의 계정
 메뉴 자리에 공지 한 행을 둡니다. 계정 화면의 행은 설정 hub([Settings](../settings/README.md))에 있습니다. route는 `/settings`와 `/me`를
 운영에서 여는 변경까지 `activity`를 넘기지 않습니다. 이 화면은 이미 운영에 열려 있어, 먼저 바꾸면 계정 화면으로 가는 길이 없어지기
-때문입니다(Owner ST2-Q1). 서비스 공지는 `activity`와 상관없이 상단 막대 아래 띠(`topNotice`, 막대 열의 폭 class를 받음)나 화면 위
+때문입니다(Owner 2026-12-21). 서비스 공지는 `activity`와 상관없이 상단 막대 아래 띠(`topNotice`, 막대 열의 폭 class를 받음)나 화면 위
 창(`overlay`)으로 둘 수 있습니다.
 
 ## 계정 화면

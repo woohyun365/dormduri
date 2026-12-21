@@ -134,7 +134,7 @@ describe('ArrivalScreen', () => {
     ).toBeNull();
   });
 
-  // Owner ST2-Q1: the route gives no `activity` until /settings and /me open, so this card keeps the account rows.
+  // Owner 2026-12-21: the route gives no `activity` until /settings and /me open, so this card keeps the account rows.
   it('puts the notices in place of the account rows and before the logout once the activity pages are open', () => {
     const { container } = render(
       <ArrivalScreen logout="idle" onLogout={vi.fn()} activity={{ unreadCount: 3 }} />,

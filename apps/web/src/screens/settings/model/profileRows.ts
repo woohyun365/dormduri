@@ -23,7 +23,7 @@ export function birthYearText(year: number): string {
 
 /**
  * Why an academic value cannot change by the member now. The read names the season lock only; the others come as the
- * refusal of a save (Owner ST2-Q2), and a read that names them early shows them on the row.
+ * refusal of a save (Owner 2026-12-21), and a read that names them early shows them on the row.
  */
 export type AcademicEditBlock = AcademicIdentityEditUnavailableReason;
 
@@ -54,9 +54,10 @@ function blockNote(block: AcademicEditBlock): string {
   return notes.cycleUnavailable;
 }
 
-// The page's sections: the name others see (the nickname, its own page), then the school and basic values. Campus and
-// gender change only on the operator's side (PM-R32); college and birth year open their correction page while the
-// policy allows it (PM-R50~R54) and otherwise say why not. The season profile is not here (Owner SET-Q6).
+// The page's sections: the name others see (the nickname, its own page), then the school and basic values. Campus
+// changes only on the operator's side (PM-R32) and gender has no page to change it, so both point to the help center;
+// college and birth year open their correction page while the
+// policy allows it (PM-R50~R54) and otherwise say why not. The season profile is not here (Owner 2026-12-16).
 export function profileSections(account: ProfileAccount): readonly ProfileSection[] {
   const { rows, sections, notes } = profileCopy;
   return [

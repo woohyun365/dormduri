@@ -1,12 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls';
 import { LoadStatus } from '@/screens/ui/feedback';
 import { Callout, FormMessage, Select, type AuthPalette, type Choice } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
+import { useFocusRequest } from '@/screens/ui/form/focus';
 import { ServicePage } from '@/screens/ui/frame';
+import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { pickerCopy } from '@/screens/ui/model/formCopy';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks } from '@/screens/ui/nav';
@@ -31,8 +34,11 @@ export type CorrectionSubmit =
   | { readonly status: 'saving' }
   | { readonly status: 'saved' }
   | { readonly status: 'failed' }
-  /** The service refused the save for a reason another try does not change (Owner ST2-Q2). */
+  /** The service refused the save for a reason another try does not change (Owner 2026-12-21). */
   | { readonly status: 'blocked'; readonly reason: AcademicEditBlock };
+
+/** What the page puts the focus on: the select that needs another value, or why the save failed. */
+export type CorrectionFocusTarget = 'value' | 'result';
 
 // The correction of the college (/me/profile/college) or the birth year (/me/profile/birth-year), in the nickname
 // change's frame: the value now, one drawn select with the new one, the rule, and '정정하기', which asks once more
@@ -45,6 +51,7 @@ export function CorrectionScreen({
   value,
   error,
   submit,
+  focus = null,
   onChange,
   onSubmit,
   onConfirm,
@@ -59,6 +66,7 @@ export function CorrectionScreen({
   value: string | null;
   error?: CorrectionError;
   submit: CorrectionSubmit;
+  focus?: FocusRequest<CorrectionFocusTarget> | null;
   onChange: (value: string) => void;
   /** '정정하기' on the page: opens the question when a new value is picked. */
   onSubmit: () => void;
@@ -71,6 +79,9 @@ export function CorrectionScreen({
 }) {
   const shared = correctionCopy;
   const copy = correctionCopy[field];
+  const fieldRef = useRef<HTMLButtonElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  useFocusRequest(focus, { value: fieldRef, result: resultRef });
   const saving = submit.status === 'saving';
   const asking = saving || submit.status === 'confirming';
   const block =
@@ -115,6 +126,7 @@ export function CorrectionScreen({
           }}
         >
           <Select
+            fieldRef={fieldRef}
             label={copy.label}
             placeholder={copy.placeholder}
             sheetTitle={pickerCopy.title(copy.label)}
@@ -125,7 +137,9 @@ export function CorrectionScreen({
             onChange={onChange}
           />
           <p className="text-body-sm text-fg-muted">{copy.rule}</p>
-          {submit.status === 'failed' ? <FormMessage>{shared.failed}</FormMessage> : null}
+          {submit.status === 'failed' ? (
+            <FormMessage focusRef={resultRef}>{shared.failed}</FormMessage>
+          ) : null}
           <button type="submit" className={primaryButton}>
             {shared.submit}
           </button>

@@ -25,7 +25,7 @@ import { AccountBar, accountGroupWidth } from './AccountFrame';
 export type LogoutState = 'idle' | 'pending' | 'failed';
 
 /**
- * The arrival screen once the activity, settings and member pages are open (Owner PC3-D5, PC7-Q14, SET-Q10, SET-Q14):
+ * The arrival screen once the activity, settings and member pages are open (Owner 2026-12-16):
  * the bar's icon links and, in the card, the notices in place of the account rows, which the settings hub holds.
  */
 export type ArrivalActivity = { readonly unreadCount: number };
@@ -41,7 +41,7 @@ export type ArrivalActivity = { readonly unreadCount: number };
 // Above the bar the revision line of the landing, when a public document has a version announced. A service notice may
 // stand as a band under the bar or as a window over the screen, with or without `activity`. The route gives no
 // `activity` until the pull request that opens /settings and /me in production: this screen is open there already, and
-// without the account rows a member would have no way to those pages (Owner ST2-Q1).
+// without the account rows a member would have no way to those pages (Owner 2026-12-21).
 export function ArrivalScreen({
   logout,
   onLogout,
@@ -131,7 +131,7 @@ function AccountLinks() {
   );
 }
 
-// The notices, the one activity page the card holds (Owner SET-Q14): the others open from the bar and the member's hub.
+// The notices, the one activity page the card holds (Owner 2026-12-16): the others open from the bar and the member's hub.
 function NoticesLink() {
   return (
     <nav aria-label={activityCopy.menuName}>

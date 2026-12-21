@@ -3,6 +3,7 @@
 import type { CollegeCode } from '@repo/profile-contract';
 import type { CurrentUserResponse } from '@repo/shared/current-user';
 import { useState } from 'react';
+import { useFocusRequests } from '@/auth/hooks';
 import {
   academicBlock,
   birthYearText,
@@ -11,6 +12,7 @@ import {
   mapCorrectionSaveRefusal,
   mePaths,
   type CorrectionError,
+  type CorrectionFocusTarget,
   type CorrectionSubmit,
 } from '@/screens/settings';
 import { birthYearOptions, collegeOptions } from '@/screens/ui/model/academicOptions';
@@ -35,12 +37,13 @@ function optionsOf(field: Field, member: CurrentUserResponse) {
 // The controller of the college's and the birth year's correction (/me/profile/college, /me/profile/birth-year). The
 // save takes both values, so the member is read once more before it and the one not corrected goes as that read says:
 // a page left open does not put back what another tab corrected. A refusal another try cannot change takes the form's
-// place (Owner ST2-Q2); the rest can be tried again.
+// place (Owner 2026-12-21); the rest can be tried again.
 export default function CorrectionPageClient({ field }: { field: Field }) {
   const { page, member, retry, setValues, sendAway } = useMember(mePaths[field]);
   const [value, setValue] = useState<string | null>(null);
   const [error, setError] = useState<CorrectionError | undefined>();
   const [submit, setSubmit] = useState<CorrectionSubmit>({ status: 'idle' });
+  const { focus, askFocus } = useFocusRequests<CorrectionFocusTarget>();
   const values = member.status === 'ready' ? member.value : null;
 
   function handleSubmit() {
@@ -48,6 +51,12 @@ export default function CorrectionPageClient({ field }: { field: Field }) {
     const problem = !value ? 'required' : value === currentOf(field, values) ? 'same' : undefined;
     setError(problem);
     setSubmit({ status: problem ? 'idle' : 'confirming' });
+    if (problem) askFocus('value');
+  }
+
+  function fail() {
+    setSubmit({ status: 'failed' });
+    askFocus('result');
   }
 
   async function handleConfirm() {
@@ -55,7 +64,7 @@ export default function CorrectionPageClient({ field }: { field: Field }) {
     setSubmit({ status: 'saving' });
     const latest = await currentUserApi.read().catch(() => null);
     if (!latest?.ok) {
-      if (!latest || !sendAway(latest)) setSubmit({ status: 'failed' });
+      if (!latest || !sendAway(latest)) fail();
       return;
     }
     const { academicIdentity } = latest.data;
@@ -81,7 +90,8 @@ export default function CorrectionPageClient({ field }: { field: Field }) {
     else if (failure.kind === 'unavailable') {
       setSubmit({ status: 'idle' });
       setError('unavailable');
-    } else setSubmit({ status: 'failed' });
+      askFocus('value');
+    } else fail();
   }
 
   return (
@@ -99,6 +109,7 @@ export default function CorrectionPageClient({ field }: { field: Field }) {
         value={value}
         error={error}
         submit={submit}
+        focus={focus}
         onChange={(next) => {
           setValue(next);
           setError(undefined);

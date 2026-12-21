@@ -10,7 +10,7 @@ import { profileCopy } from '../model/settingsCopy';
 import { mePaths } from '../model/settingsPaths';
 import { SettingsItem, SettingsSectionHeading } from './SettingsItem';
 
-// The member's own profile (/me/profile, Owner SET-Q6, SET-Q11: under the member's hub): the
+// The member's own profile (/me/profile, Owner 2026-12-16: under the member's hub): the
 // account-level values, each with whether and how it changes, and a line saying the season profile
 // is written on the season's screens, not here.
 export function ProfileScreen({

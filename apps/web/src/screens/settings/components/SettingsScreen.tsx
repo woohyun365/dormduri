@@ -12,9 +12,9 @@ import { SettingsItem, SettingsSectionHeading } from './SettingsItem';
 
 export type LogoutState = 'idle' | 'pending' | 'failed';
 
-// The settings hub (/settings) the bar's gear opens (Owner PC7-Q13), one column as narrow as the account card at every
-// width (SET-Q4 A): the account pages' rows that left the arrival card (PC7-Q14), the legal documents and the service's
-// information as sections of one list (SET-Q10, SET-Q11: the profile, the blocks and the data request are the member's
+// The settings hub (/settings) the bar's gear opens (Owner 2026-12-16), one column as narrow as the account card at every
+// width: the account pages' rows that left the arrival card, the legal documents and the service's
+// information as sections of one list (the profile, the blocks and the data request are the member's
 // hub's), and logging out at the end. Every row opens its page whether or not the member's values have been read; a read that
 // runs or failed shows its status above the sections and leaves the values out.
 export function SettingsScreen({

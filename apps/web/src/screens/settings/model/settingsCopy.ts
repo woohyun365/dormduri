@@ -2,7 +2,7 @@ import { loadCopy } from '../../ui/model/loadCopy';
 
 // The settings hub's words. Each section names what its rows change; a row's line under its
 // name is its value now or what the row is for. The profile, the blocks and the data request are the member's hub's
-// (Owner SET-Q10, SET-Q11); the hub keeps the account, the legal documents and the service's information.
+// (Owner 2026-12-16); the hub keeps the account, the legal documents and the service's information.
 export const settingsCopy = {
   title: '설정',
   load: loadCopy('계정 정보를'),
@@ -118,7 +118,7 @@ export const nicknameCopy = {
   },
 } as const;
 
-// The member's own hub the bar's person icon opens (Owner SET-Q10): the profile, the activity pages with the data
+// The member's own hub the bar's person icon opens (Owner 2026-12-16): the profile, the activity pages with the data
 // request beside the help center, and the safety pages.
 export const meCopy = {
   title: '내 정보',

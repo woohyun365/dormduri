@@ -5,7 +5,7 @@ import { BarIconLink } from './BarIconLink';
 import { serviceRoute } from './serviceRoute';
 
 // The links on the right of the service bar (Owner OUX-Q9 B): notifications with the unread count, then the help
-// center, then the member's own hub and the settings hub (Owner PC7-Q13, SET-Q10: the person icon stands before the
+// center, then the member's own hub and the settings hub (Owner 2026-12-16: the person icon stands before the
 // gear). Each goes to its page in the same tab (OUX-Q14) and is marked on that page.
 export function ActivityBarLinks({
   unreadCount = 0,

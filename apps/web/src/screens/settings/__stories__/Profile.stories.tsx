@@ -4,7 +4,7 @@ import '@/styles/authFont';
 import { ProfileScreen } from '../components/ProfileScreen';
 import type { ProfileAccount } from '../model/profileRows';
 
-// The member's own profile (Owner SET-Q6), the account-level values and where the season
+// The member's own profile (Owner 2026-12-16), the account-level values and where the season
 // profile lives.
 const account: ProfileAccount = {
   nickname: '새벽의룸메',

@@ -38,9 +38,9 @@ const icons: Readonly<Record<MeRowKey, LucideIcon>> = {
   blocks: UserX,
 };
 
-// The member's own hub (/me) the bar's person icon opens before the gear (Owner SET-Q10 E2): the profile on top as the
-// one way in to it (SET-Q11), then the activity pages with the data request beside the help center, and the safety
-// pages with the blocks (SET-Q10: closer to the profile and the activity than to the settings). The notifications and
+// The member's own hub (/me) the bar's person icon opens before the gear (Owner 2026-12-16): the profile on top as the
+// one way in to it, then the activity pages with the data request beside the help center, and the safety
+// pages with the blocks (closer to the profile and the activity than to the settings). The notifications and
 // the help center keep their bar icons too. Only the profile card waits for the read: while it runs or after it failed
 // its status stands in the card's place and every row still opens its page.
 export function MeScreen({

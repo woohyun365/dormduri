@@ -23,12 +23,14 @@ export {
   NicknameScreen,
   type NicknameCheck,
   type NicknameError,
+  type NicknameFocusTarget,
   type NicknameMember,
   type NicknameSubmit,
 } from './components/NicknameScreen';
 export {
   CorrectionScreen,
   type CorrectionError,
+  type CorrectionFocusTarget,
   type CorrectionMember,
   type CorrectionSubmit,
 } from './components/CorrectionScreen';

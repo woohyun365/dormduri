@@ -15,12 +15,12 @@ const palettes: Array<{ id: Palette; name: string; note: string }> = [
   { id: 'dark', name: '다크', note: '남색 기운 검정 바탕, 밝은 글자, 같은 울트라마린 버튼' },
 ];
 
-// The auth and account screen roots: dark values while the browser or OS asks for a dark scheme, the
-// light default otherwise. Native controls follow the same scheme (color-scheme: light dark).
+// The auth, account, settings and member screen roots: dark values while the browser or OS asks for a dark scheme,
+// the light default otherwise. Native controls follow the same scheme (color-scheme: light dark).
 const autoPalette = {
   id: 'auto' as const,
   name: 'OS 설정 따름(auto)',
-  note: '인증·계정 화면 root. 브라우저·OS가 어두운 화면이면 다크 값, 아니면 라이트 값',
+  note: '인증·계정·설정·내 정보 화면 root. 브라우저·OS가 어두운 화면이면 다크 값, 아니면 라이트 값',
 };
 
 const roleGroups: Array<{ title: string; roles: string[] }> = [

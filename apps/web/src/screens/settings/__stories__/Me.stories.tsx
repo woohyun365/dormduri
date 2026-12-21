@@ -3,8 +3,8 @@ import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { MeScreen } from '../components/MeScreen';
 
-// The member's own hub (/me) the bar's person icon opens before the gear (Owner SET-Q10 E2): the
-// profile as the one way in to it (SET-Q11), the activity pages with the data request, and the safety pages.
+// The member's own hub (/me) the bar's person icon opens before the gear (Owner 2026-12-16): the
+// profile as the one way in to it, the activity pages with the data request, and the safety pages.
 const meta = {
   title: 'Settings/Page/Me',
   component: MeScreen,

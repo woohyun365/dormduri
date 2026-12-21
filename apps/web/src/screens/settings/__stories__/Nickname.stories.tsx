@@ -3,7 +3,7 @@ import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { NicknameScreen } from '../components/NicknameScreen';
 
-// The nickname change with its own check and one question before it (Owner SET-Q12 1).
+// The nickname change with its own check and one question before it (Owner 2026-12-16).
 const meta = {
   title: 'Settings/Page/Nickname',
   component: NicknameScreen,

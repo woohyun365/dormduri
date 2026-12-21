@@ -2,7 +2,7 @@ import { activityCopy } from '../../ui/model/activityCopy';
 import { servicePaths } from '../../ui/model/servicePaths';
 import { meCopy } from './settingsCopy';
 
-/** The pages the member's hub can open under the profile (Owner SET-Q10). */
+/** The pages the member's hub can open under the profile (Owner 2026-12-16). */
 export type MeRowKey = 'notifications' | 'notices' | 'support' | 'request' | 'records' | 'blocks';
 
 export type MeRow = {
