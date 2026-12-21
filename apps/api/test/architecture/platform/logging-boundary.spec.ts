@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
 
 function walkTypeScriptFiles(root: string): string[] {
-  if (!existsSync(root)) {
-    return [];
-  }
-
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
     const path = join(root, entry.name);
     if (entry.isDirectory()) {

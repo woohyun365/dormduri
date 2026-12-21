@@ -13,7 +13,7 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 ## Directory responsibilities
 
 - `application/`: `SupportService` controller-facing facade. Ticket command/query/FAQ query에만 위임한다.
-- `commands/`: ticket 생성(작성 한도·FAQ 출발 기록), 본인 ticket의 이메일 회신 끄기, user message append, operator reply, resolve/close write use case. Ticket/message/status/notification 변경은 transaction 안에서 처리한다.
+- `commands/`: ticket 생성(작성 한도·FAQ 출발 기록), 본인 ticket의 이메일 회신 켜기·끄기, user message append, operator reply, resolve/close write use case. Ticket/message/status/notification 변경은 transaction 안에서 처리한다.
 - `queries/`: own/operations ticket list/detail, FAQ published read model, cursor encode/decode owner, and the open appeal read that account deletion uses as a hold source.
 - `cache/`: 공개 FAQ 답을 instance마다 30초 다시 쓰는 `SupportFaqCache`. query 앞에 두고 회원 data는 담지 않는다.
 - `policies/`: status transition, support payload privacy, ownership helper, 문의 작성 한도(`support-ticket-rate-limit.policy.ts`, [SC-R3](../../../../docs/policies/support-communication.md)). Notification internals나 Prisma mutation을 넣지 않는다.

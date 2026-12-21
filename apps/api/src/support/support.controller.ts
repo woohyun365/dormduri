@@ -183,16 +183,16 @@ export class SupportController {
 
   @RequireCapability()
   @Patch('api/support/tickets/:ticketId/email-reply-consent')
-  turnOffOwnEmailReplies(
+  setOwnEmailReplies(
     @CurrentUser() authUser: AuthenticatedUserContext,
     @RawTicketWriteInput(
       ticketWritePipe(
         updateSupportTicketEmailReplyConsentRequestSchema,
-        '메일 답변 끄기 요청 본문이 올바르지 않습니다.',
+        '메일 답변 설정 요청 본문이 올바르지 않습니다.',
       ),
     )
     input: TicketWrite<UpdateSupportTicketEmailReplyConsentRequest>,
   ) {
-    return this.supportService.turnOffOwnEmailReplies(authUser, input.ticketId);
+    return this.supportService.setOwnEmailReplies(authUser, input.ticketId, input.body);
   }
 }
