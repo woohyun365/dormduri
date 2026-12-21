@@ -3,6 +3,7 @@ packages:
   - packages/*
   - packages/account/*
   - packages/legal/*
+  - packages/notifications/*
   - packages/profile/*
   - packages/retention/*
   - packages/safety/*

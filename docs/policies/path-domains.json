@@ -3,13 +3,14 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2026-12-21",
-    "basis": "#1360"
+    "basis": "#1362"
   },
   "productRoots": [
     "apps/**",
     "packages/database/**",
     "packages/account/**",
     "packages/legal/**",
+    "packages/notifications/**",
     "packages/profile/**",
     "packages/retention/**",
     "packages/safety/**",
@@ -448,7 +449,11 @@
       "domains": ["matching-lifecycle"]
     },
     {
-      "globs": ["packages/shared/src/notices/**", "packages/shared/src/notifications/**"],
+      "globs": [
+        "packages/shared/src/notices/**",
+        "packages/shared/src/notifications/**",
+        "packages/notifications/**"
+      ],
       "domains": ["notification-inbox"]
     },
     {

@@ -331,7 +331,7 @@ infra/                       # 구성 요소마다 설정과 scripts/·test/·ru
   진입점·설정·route·조립만 둔다. 기능 code는 domain별 종류 library(`packages/<domain>/<type>`)로 옮기는 중이고, 영역을 다시 만들
   때 옮긴다(Legal이 첫 영역). Legal은 contract와 순수 규칙 library 둘(`packages/legal/contract`·`packages/legal/util`)이 있고 app 안
   Legal 기능 code는 app에 있다. 계정·프로필은 contract library 둘(`packages/account/contract`·`packages/profile/contract`)과 순수 규칙
-  library 하나(`packages/profile/util`)가 있고, 신고·제재는 contract library 하나(`packages/safety/contract`)가 있고, 보존은 두 API가 함께 쓸 data-access library 하나(`packages/retention/data-access`)가 있다. 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. 두 domain 이상이 쓰는 것만
+  library 하나(`packages/profile/util`)가 있고, 신고·제재는 contract library 하나(`packages/safety/contract`)가 있고, 알림은 contract library 하나(`packages/notifications/contract`)가 있고, 보존은 두 API가 함께 쓸 data-access library 하나(`packages/retention/data-access`)가 있다. 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. 두 domain 이상이 쓰는 것만
   `packages/shared`에 둔다. 사용자 API와 백오피스 API가 함께 쓰는 server code는 domain data-access library(`packages/<domain>/data-access`)에
   두고 library는 그것을 쓰는 기능이 만든다(첫 library는 보존). library 이름·type·tag 표와 만들지 않은 type의 만들 조건은 [code 단위](../decisions/infra.md#infraarchcode-unit)
   결정 기록이 원본이다.

@@ -38,6 +38,7 @@ const TAGS = {
   '@repo/account-contract': ['scope:account', 'type:contract'],
   '@repo/retention-data-access': ['scope:retention', 'type:data-access-api'],
   '@repo/safety-contract': ['scope:safety', 'type:contract'],
+  '@repo/notifications-contract': ['scope:notifications', 'type:contract'],
   '@repo/shared': ['scope:shared', 'type:contract'],
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
@@ -82,6 +83,8 @@ const WORKSPACE_EDGES = [
   ['@repo/safety-contract', '@repo/tsconfig', 'implicit'],
   ['api', '@repo/safety-contract'],
   ['web', '@repo/safety-contract'],
+  ['@repo/notifications-contract', '@repo/eslint-config'],
+  ['@repo/notifications-contract', '@repo/tsconfig', 'implicit'],
   ['@repo/shared', '@repo/eslint-config'],
   ['@repo/shared', '@repo/account-contract'],
   ['@repo/shared', '@repo/legal-contract'],
@@ -164,6 +167,7 @@ const MANIFESTS = {
     },
   },
   '@repo/safety-contract': { dependencies: { zod: '^4' } },
+  '@repo/notifications-contract': { dependencies: { zod: '^4' } },
   '@repo/shared': {
     dependencies: {
       '@repo/account-contract': 'workspace:*',
@@ -436,6 +440,32 @@ test('the safety contract depends on nothing outside its scope but the account c
       '@repo/safety-contract [scope:safety] may not depend on @repo/profile-contract [scope:profile,type:contract] (static)',
       '@repo/safety-contract [scope:safety] may not depend on @repo/shared [scope:shared,type:contract] (static)',
       '@repo/safety-contract [type:contract] may not depend on @repo/database [scope:shared,type:data-access-api] (static)',
+    ],
+  );
+});
+
+test('the notifications contract serves both API apps and both Web apps and depends on nothing outside its scope', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ...['api', 'backoffice-api', 'web', 'backoffice-web'].map((app) => [
+            app,
+            '@repo/notifications-contract',
+          ]),
+          ['@repo/notifications-contract', '@repo/account-contract'],
+          ['@repo/notifications-contract', '@repo/database'],
+          ['@repo/notifications-contract', '@repo/shared'],
+          ['@repo/safety-contract', '@repo/notifications-contract'],
+        ],
+      }),
+    ),
+    [
+      '@repo/notifications-contract [scope:notifications] may not depend on @repo/account-contract [scope:account,type:contract] (static)',
+      '@repo/notifications-contract [scope:notifications] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+      '@repo/notifications-contract [type:contract] may not depend on @repo/database [scope:shared,type:data-access-api] (static)',
+      '@repo/safety-contract [scope:safety] may not depend on @repo/notifications-contract [scope:notifications,type:contract] (static)',
     ],
   );
 });
