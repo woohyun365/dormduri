@@ -193,6 +193,7 @@ const configFactoryBaseline = {
       'src/config/composition/api-config.registry.ts',
       'src/platform/database/database.env.ts',
       'src/platform/database/prisma.service.ts',
+      'src/realtime/listen/realtime-listen-channel-names.ts',
       'src/realtime/listen/realtime-listen-connection.service.ts',
     ],
   },

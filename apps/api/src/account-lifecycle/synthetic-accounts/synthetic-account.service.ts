@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { DisplayIdentityNicknamePolicyService } from '../../profiles/identity/display/display-identity-nickname-policy.service.js';
 import {
@@ -16,19 +17,22 @@ export class SyntheticAccountService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly nicknamePolicy: DisplayIdentityNicknamePolicyService,
+    private readonly sessionEndSignal: AccountSessionEndSignal,
   ) {}
 
   create(input: CreateSyntheticAccountInput): Promise<{ userId: string }> {
-    return createSyntheticAccount(
-      { prisma: this.prisma, nicknamePolicy: this.nicknamePolicy },
-      input,
-    );
+    return createSyntheticAccount(this.commandDeps(), input);
   }
 
   resetPassword(input: ResetSyntheticAccountPasswordInput): Promise<{ userId: string }> {
-    return resetSyntheticAccountPassword(
-      { prisma: this.prisma, nicknamePolicy: this.nicknamePolicy },
-      input,
-    );
+    return resetSyntheticAccountPassword(this.commandDeps(), input);
+  }
+
+  private commandDeps() {
+    return {
+      prisma: this.prisma,
+      nicknamePolicy: this.nicknamePolicy,
+      sessionEndSignal: this.sessionEndSignal,
+    };
   }
 }

@@ -36,6 +36,7 @@ import { AuthRealtimeTicketService } from '../realtime-tickets/auth-realtime-tic
 import { REALTIME_TICKET_CONSUMER_PORT } from '../../realtime/connection/realtime-ticket-consumer.port.js';
 import { AuthSecurityEventRepository } from '../security-events/auth-security-event.repository.js';
 import { AuthSecurityEventService } from '../security-events/auth-security-event.service.js';
+import { AccountSessionEndSignal } from '../sessions/account-session-end-signal.js';
 import { AuthSessionRepository } from '../sessions/auth-session.repository.js';
 import { AuthSessionMetricsService } from '../sessions/auth-session-metrics.service.js';
 import { AuthSessionUseCases } from '../sessions/auth-session-use-cases.service.js';
@@ -49,6 +50,8 @@ import { ListSessionsQuery } from '../sessions/list-sessions.query.js';
 import { RevokeOtherSessionCommand } from '../sessions/revoke-other-session.command.js';
 import { RevokeOtherDevicesCommand } from '../sessions/revoke-other-devices.command.js';
 import { RevokeUserSessionsCommand } from '../sessions/revoke-user-sessions.command.js';
+import { RealtimeConnectionStandingQuery } from '../sessions/realtime-connection-standing.query.js';
+import { REALTIME_CONNECTION_STANDING_PORT } from '../../realtime/lifetime/realtime-connection-standing.port.js';
 import { AuthVerificationEligibilityQuery } from '../verification/auth-verification-eligibility.query.js';
 import { AuthVerificationUseCases } from '../verification/auth-verification-use-cases.service.js';
 import { AuthVerificationService } from '../verification/auth-verification.service.js';
@@ -90,6 +93,7 @@ export const AUTH_SESSION_PROVIDERS: Provider[] = [
   AuthSessionService,
   AuthSessionMetricsService,
   AuthSessionRepository,
+  AccountSessionEndSignal,
   CurrentSessionQuery,
   IssueSessionCommand,
   RenewSessionCommand,
@@ -163,6 +167,15 @@ export const AUTH_REALTIME_TICKET_PROVIDERS: Provider[] = [
   },
 ];
 
+// The judgment that closes open realtime connections (AU-R163): auth owns sessions and binds the platform port.
+export const AUTH_REALTIME_CONNECTION_PROVIDERS: Provider[] = [
+  RealtimeConnectionStandingQuery,
+  {
+    provide: REALTIME_CONNECTION_STANDING_PORT,
+    useExisting: RealtimeConnectionStandingQuery,
+  },
+];
+
 export const AUTH_ACCESS_PROVIDERS: Provider[] = [
   AuthenticatedUserGuard,
   {
@@ -186,5 +199,6 @@ export const AUTH_PROVIDERS: Provider[] = [
   ...AUTH_EMAIL_ADAPTER_PROVIDERS,
   ...AUTH_JOURNEY_PROVIDERS,
   ...AUTH_REALTIME_TICKET_PROVIDERS,
+  ...AUTH_REALTIME_CONNECTION_PROVIDERS,
   ...AUTH_ACCESS_PROVIDERS,
 ];

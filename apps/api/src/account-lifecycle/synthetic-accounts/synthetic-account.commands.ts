@@ -6,6 +6,7 @@ import {
 import type { Campus, Gender } from '@repo/database/enums';
 import { randomUUID } from 'node:crypto';
 import { appendAccountChangeEvent } from '../../accounts/events/account-change-event.writer.js';
+import type { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
 import { normalizeAuthEmail } from '../../auth/domain/auth-email-identity.policy.js';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import {
@@ -73,6 +74,7 @@ export interface ResetSyntheticAccountPasswordInput {
 export interface SyntheticAccountCommandDeps {
   prisma: Pick<PrismaService, 'runSerializableTransaction' | 'getDatabaseNow'>;
   nicknamePolicy: Pick<DisplayIdentityNicknamePolicyService, 'validate'>;
+  sessionEndSignal: Pick<AccountSessionEndSignal, 'send'>;
 }
 
 // Synthetic accounts (CD smoke, cron, Owner check; D-ADB10) do not sign up: this command creates one with the account,
@@ -179,10 +181,11 @@ export async function resetSyntheticAccountPassword(
       update: { passwordHash: input.passwordHash, passwordChangedAt: changedAt },
       select: { userId: true },
     });
-    await tx.authSession.updateMany({
+    const revoked = await tx.authSession.updateMany({
       where: { userId: account.id, revokedAt: null },
       data: { revokedAt: changedAt },
     });
+    if (revoked.count > 0) await deps.sessionEndSignal.send(tx, [account.id]);
     await appendAccountChangeEvent(tx, {
       userId: account.id,
       type: 'SYNTHETIC_PASSWORD_RESET',

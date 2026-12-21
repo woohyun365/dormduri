@@ -9,6 +9,7 @@ import {
   consumeVerificationGrantOrThrow,
   RESET_VERIFICATION_GRANT_UNAVAILABLE,
 } from '../verification/grant/verification-grant-consumption.js';
+import type { AuthSessionService } from '../sessions/auth-session.service.js';
 import type { AuthSecurityEventService } from '../security-events/auth-security-event.service.js';
 import type { AuthRequestContext } from '../domain/auth-request-context.js';
 import type { AuthLoginAttemptService } from '../login-attempts/account-lock/auth-login-attempt.service.js';
@@ -26,6 +27,7 @@ interface AuthResetPasswordOwnerDeps {
     'resolveVerificationGrant' | 'matchesVerificationGrantSubject'
   >;
   passwordPolicy: Pick<AuthPasswordPolicyService, 'evaluateNewPassword'>;
+  sessionService: Pick<AuthSessionService, 'signalSessionEnd'>;
   loginAttemptService: Pick<AuthLoginAttemptService, 'clearFailuresInTransaction'>;
   securityEvents: Pick<AuthSecurityEventService, 'recordInTransaction'>;
   mailOutboxWriter: Pick<AuthMailOutboxWriter, 'appendPasswordChanged'>;
@@ -138,6 +140,9 @@ export async function resetPassword(
         where: { userId: user.id, revokedAt: null },
         data: { revokedAt: databaseNow },
       });
+      if (revokeResult.count > 0) {
+        await deps.sessionService.signalSessionEnd(tx, user.id);
+      }
       await deps.loginAttemptService.clearFailuresInTransaction(tx, emailNormalized);
 
       await deps.securityEvents.recordInTransaction(tx, {

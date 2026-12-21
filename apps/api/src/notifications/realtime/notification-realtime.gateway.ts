@@ -7,6 +7,7 @@ import {
   REALTIME_TICKET_CONSUMER_PORT,
   type RealtimeTicketConsumerPort,
 } from '../../realtime/connection/realtime-ticket-consumer.port.js';
+import { RealtimeConnectionRegistry } from '../../realtime/lifetime/realtime-connection-registry.service.js';
 import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
 import { NotificationRealtimePublisher } from './notification-realtime-publisher.js';
 
@@ -24,9 +25,10 @@ export class NotificationRealtimeGateway
     realtimeMetrics: RealtimeMetricsService,
     @Inject(REALTIME_TICKET_CONSUMER_PORT)
     ticketConsumer: RealtimeTicketConsumerPort,
+    connections: RealtimeConnectionRegistry,
     private readonly publisher: NotificationRealtimePublisher,
   ) {
-    super(connectionLimiter, realtimeMetrics, ticketConsumer);
+    super(connectionLimiter, realtimeMetrics, ticketConsumer, connections);
   }
 
   afterInit(server: Namespace) {

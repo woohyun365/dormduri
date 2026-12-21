@@ -26,6 +26,7 @@ describe('NotificationRealtimePublisher', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       publisher,
     );
 

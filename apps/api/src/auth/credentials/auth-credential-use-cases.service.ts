@@ -74,6 +74,7 @@ export class AuthCredentialUseCases {
           prisma: this.prisma,
           verificationService: this.verificationService,
           passwordPolicy: this.passwordPolicy,
+          sessionService: this.sessionService,
           loginAttemptService: this.loginAttemptService,
           securityEvents: this.securityEvents,
           mailOutboxWriter: this.mailOutboxWriter,

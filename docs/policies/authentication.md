@@ -188,10 +188,19 @@
 - **AU-R156** 재동의 gate: 재동의를 빚진 회원([legal-basis.md LB-R11](./legal-basis.md)의 대기, 동의 기록이 없는 계정도 시행이 시작된 재동의 필요 판이 하나라도 있으면 대기)은 동의하기 전까지 사용자 API의 서비스 route를 쓰지 못한다.
   - 로그인·가입·비밀번호 변경의 session 발급과 session 갱신이 Legal 대기 계산을 불러 session 행에 재동의 필요 여부와, 승인됐지만 아직 시행 전인 재동의 필요 판의 가장 이른 시행 시각을 적는다. 누구나 가입하게 연 뒤에는 승인이 시행일 7일 이상 전이므로(LB-R10) 그 시각은 앞선 로그인·갱신 때 늘 알려져 있다. 가입을 열기 전과 운영자가 정한 계정만 가입할 수 있는 동안(AU-R158)에는 승인 다음 날 시행할 수 있어 승인 전의 로그인·갱신은 그 시각을 모를 수 있다. 그 session은 승인 뒤 첫 갱신이 시각을 적으므로, 그 전에 받은 access token 수명 안의 요청은 시행 뒤에도 걸리지 않을 수 있다(LB-R10은 이 기간을 회원이 없는 것과 같게 본다).
   - 요청 시각이 적힌 시행 시각을 지나면 그 요청의 인증 단계가 대기 계산을 다시 불러 표시와 다음 시각을 고친다. 그래서 시행 시각 직전에 갱신한 session도 access token 수명을 기다리지 않고 시행 뒤 첫 요청부터 걸린다.
+  - 열린 실시간 연결은 요청을 보내지 않으므로 시행 시각과 재검증 때 같은 대기 계산으로 판정하고, 재동의 필요로 표시되면 연결을 끊는다(`AU-R163`).
   - 전역 인증 guard는 표시된 session의 요청을 허용 목록 밖이면 403 `AUTH_RECONSENT_REQUIRED`로 거부한다. 허용 목록은 `GET /auth/session`, `POST /auth/logout`, `GET /api/legal/consents/pending`, `POST /api/legal/consents`, `POST /api/users/me/delete`이고, 인증 없이 도는 Public route(`POST /auth/renew-session` 포함)는 session을 읽지 않아 gate 밖이다.
   - 로그인 성공 응답과 `GET /auth/session`의 인증된 응답은 `reconsentRequired`로 재동의 필요를 알려 BFF·화면이 재동의 화면으로 보낸다.
   - 동의가 그 회원의 대기를 모두 비우면 같은 transaction에서 그 회원의 모든 session 표시를 지운다.
   - 무인 합성 계정(`SYNTHETIC_UNATTENDED`, 배포 smoke·cron)은 gate 판정에서 빠져 재동의 필요 판이 시행돼도 표시되지 않는다. Owner 점검 합성 계정(`SYNTHETIC_OWNER_CHECK`)은 회원처럼 gate에 남아 동의한다.
+
+### 열린 실시간 연결 baseline
+
+- **AU-R163** 열린 실시간 연결의 수명: 실시간 연결은 붙을 때뿐 아니라 열려 있는 동안에도 그 session·계정·재동의 상태를 따른다.
+  - session이 끝나거나(로그아웃, 기기 끊기, 모두 종료, 비밀번호 변경·재설정, 탈퇴, renewal token 재사용 감지, 절대 만료) 계정이 정지되거나 회원이 재동의를 빚지면, 모든 사용자 API instance가 그 session의 열린 연결을 끊는다. 끊기 직전에 이유(`SESSION_ENDED`·`ACCOUNT_RESTRICTED`·`RECONSENT_REQUIRED`)를 담은 `realtime.disconnect` event를 보낸다. 같은 회원의 끝나지 않은 다른 session의 연결은 그대로 둔다. access token 만료는 연결을 끊지 않는다.
+  - session을 끝내거나 재동의 필요를 적는 사용자 API transaction은 회원 id만 담은 신호를 같은 transaction에서 보낸다. 새 session 발급은 아직 열린 연결이 없어 신호를 보내지 않는다. commit해야 신호가 나가고, 신호를 보내지 못하면 그 쓰기도 실패한다. 신호는 판정을 시작하게 할 뿐이고, 끊을지는 신호를 받은 instance가 DB의 상태와 DB 시각으로 정한다.
+  - 놓친 신호와 신호 없이 쓴 변경은 60초마다 하는 재검증과 신호 연결이 다시 붙은 직후의 재검증이 잡는다. DB를 읽지 못한 판정은 연결을 그대로 두고 다음 재검증이 다시 판정한다.
+  - 승인된 재동의 필요 판의 시행 시각이 되면 열린 연결을 다시 판정한다. 마지막 로그인·갱신이 그 시각보다 앞인 session은 session에 적힌 확인 시각과 관계없이 대기 계산을 다시 불러 결과를 session 행에 적는다(`AU-R156`).
 
 ### Verification code/proof ACID baseline
 
@@ -361,3 +370,4 @@
 | 2026-12-20 | 복구 이메일·이메일 찾기 규칙 `AU-R159`~`AU-R162`(학교 밖 선택 주소 하나를 code 확인 뒤 저장·바꾸기·지우기, 학교 주소와 로그인 이메일 거절, 처음 등록만 선택 동의, 다른 계정 주소는 code 뒤에만 거절, 공개 찾기는 등록 여부와 같은 답·같은 실패, 두 목적의 code는 발급 때 회원에 묶이고 grant는 쓰는 transaction에서 소비)을 더하고 `AU-R48`·`AU-R50` route 목록과 `AU-R93`·`AU-R97`·`AU-R112`의 두 목적을 고쳤다                                                                                                                                      |                                 |
 | 2026-12-20 | `AU-R50` route 칸에 로그인 회원 닉네임 확인 `POST /api/users/me/nickname/check`를, `AU-R116`에 그 확인의 회원 id fingerprint 기준 20회/1분 admission을 더했다                                                                                                                                                                                                                                                                                                                                                                                         | #1335                           |
 | 2026-12-20 | `AU-R134` 사용자 API runtime 기본 pool을 7에서 6으로 줄이고, runtime role이 pool 밖에 instance마다 실시간 LISTEN 연결 1을 잡는다고 적었다. 합 10은 그대로다                                                                                                                                                                                                                                                                                                                                                                                           | #1180                           |
+| 2026-12-21 | 열린 실시간 연결의 수명 규칙 `AU-R163`(session 끝·정지·재동의 대기 때 모든 instance의 연결을 이유와 함께 끊음, 같은 transaction의 신호, 60초 재검증, 시행 시각의 다시 판정)을 더하고 `AU-R156`에 열린 연결의 판정 시점을 적었다                                                                                                                                                                                                                                                                                                                       | #1180                           |
