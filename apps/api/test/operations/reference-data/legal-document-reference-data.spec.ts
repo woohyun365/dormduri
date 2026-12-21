@@ -382,7 +382,7 @@ describe('legal document reference seed data', () => {
     // which goes three years after withdrawal (DR-R15). Verification mail rows keep 90 days (DR-R19),
     // blocks three years after they end (DR-R16), past seasons three years after the season (DR-R17),
     // archived chats three years after archiving (DR-R18), and campaigns and operator alerts one year
-    // (DR-R20).
+    // (a policy row that went with the two tables).
     const operationsRow = (table: Table) => table.rows.find((row) => row[0] === '운영·보안 기록');
     expect(operationsRow(after['처리하는 개인정보 항목']!)).toEqual([
       '운영·보안 기록',

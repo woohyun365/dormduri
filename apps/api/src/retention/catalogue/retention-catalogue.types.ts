@@ -29,7 +29,6 @@ export type RetentionGroupId =
   | 'G18'
   | 'G19'
   | 'G20'
-  | 'G21'
   | 'G22'
   | 'G23'
   | 'G24';

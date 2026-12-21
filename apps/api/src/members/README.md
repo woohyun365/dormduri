@@ -7,10 +7,9 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
 ## Public boundary
 
 - `context/member-context.reader.ts`: caller의 client를 받는 회원 문맥 읽기 함수. 활성 여부·email 인증·성별·캠퍼스(`findMemberContext`),
-  시즌 등록이 snapshot하는 표시·학업 identity(`findMemberWithIdentities`), 탈퇴하지 않은 회원 id(`findActiveMemberId`), 캠퍼스의 인증 회원
-  목록(`listVerifiedMembersOnCampus`), 탈퇴하지 않은 회원 page(`listActiveMembers`, 시즌 참여 조건은 caller가 넘긴다). 다른 회원을 대상으로
-  찾는 읽기(`findActiveMemberContext`·`findActiveMemberId`)와 두 목록은 합성 계정을 빼고, actor 자신을 읽는 `findMemberContext`는 종류와
-  무관하게 그 계정을 읽는다. client를 받으므로 caller transaction에 들어가고 Nest import가 필요 없다.
+  시즌 등록이 snapshot하는 표시·학업 identity(`findMemberWithIdentities`), 캠퍼스의 인증 회원 목록(`listVerifiedMembersOnCampus`). 다른 회원을
+  대상으로 찾는 읽기(`findActiveMemberContext`)와 회원 목록은 합성 계정을 빼고, actor 자신을 읽는 `findMemberContext`는 종류와 무관하게 그
+  계정을 읽는다. client를 받으므로 caller transaction에 들어가고 Nest import가 필요 없다.
 - `relations/member-relation.fragments.ts`: 기능 domain이 자기 row의 계정 relation(`user`·`blockedUser`·`targetUser` 등)에 넘기는 select·where
   조각과 결과 변환 함수. '활성 회원'(`activeMemberWhere`: 탈퇴 시각 없음·종류 `MEMBER`, 성별·캠퍼스 선택), 탈퇴 상태·id·기본 정보
   select와 `toMemberBasics`·`isWithdrawnMember`·`memberWithdrawnAt`. 탈퇴 transaction이 기본 정보 행을 지우므로 탈퇴한 회원도 찾는

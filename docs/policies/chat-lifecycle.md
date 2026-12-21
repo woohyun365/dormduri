@@ -107,7 +107,7 @@ User block은 viewer-specific relation이며 신고/제재나 participant-level 
 ## Report / safety 연동
 
 - 신고 접수는 intake-only이며, chat thread를 직접 archive/hidden 처리하지 않는다.
-- 고위험 신고는 operator alert 또는 즉시 보호 조치 검토 후보가 될 수 있다.
+- 고위험 신고는 우선 확인 또는 즉시 보호 조치 검토 후보가 될 수 있다.
 - 일반 신고는 관리자 검토 후 필요한 경우 chat lifecycle side-effect 또는 participant projection을 갱신한다.
 - 신고/제재 알림 payload와 `ConversationThreadLifecycleEvent` metadata에는 raw message body, report detail, RRPD payload를 넣지 않는다. 필요한 경우 lifecycle event에는 `sourceReportCaseId` 같은 source pointer만 남기고, 세부 판단·증거는 social-safety 원장 또는 승인된 retention disclosure workflow에서 조회한다.
 

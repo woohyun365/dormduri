@@ -320,28 +320,6 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     rationale: 'terminal request resolution은 duplicate terminal writes와 status race를 닫는다.',
   }),
   entry({
-    path: 'src/notifications/campaigns/notification-campaign-fanout.service.ts',
-    owner: 'notifications/campaigns',
-    coverageClass: 'side-effect-rollback',
-    coverageRefs: [
-      'src/notifications/campaigns/notification-campaign-bounds.spec.ts',
-      'test/integration/notifications/notifications.integration.spec.ts',
-    ],
-    rationale:
-      'campaign fanout은 notification/outbox materialization이 bounded batch 단위로 원자 처리되어야 한다.',
-  }),
-  entry({
-    path: 'src/notifications/commands/materialize-profile-mismatch-feedback.command.ts',
-    owner: 'notifications/commands',
-    coverageClass: 'side-effect-rollback',
-    coverageRefs: [
-      'src/notifications/commands/create-notification.command.spec.ts',
-      'test/integration/notifications/notifications.integration.spec.ts',
-    ],
-    rationale:
-      'profile mismatch feedback notification은 report candidate consumption과 notification write를 함께 처리한다.',
-  }),
-  entry({
     path: 'src/platform/database/prisma.service.ts',
     owner: 'platform/database',
     coverageClass: 'transaction-infrastructure',
