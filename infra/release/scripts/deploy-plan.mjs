@@ -100,6 +100,7 @@ export const SERVICES = Object.freeze({
       'packages/legal/util/**',
       'packages/profile/contract/**',
       'packages/account/contract/**',
+      'packages/retention/data-access/**',
       'packages/shared/**',
       'packages/tsconfig/**',
       'packages/eslint-config/**',

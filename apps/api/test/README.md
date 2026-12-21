@@ -61,7 +61,7 @@ API public 명령은 fresh checkout에서 단독 실행할 수 있도록 `ci:pre
 - negative는 인증·권한·입력 검증·fail-closed 경로에 둔다. route마다의 접근 규칙은 route 전수 표
   (`test/architecture/security/auth-access-route-matrix.spec.ts`, 백오피스 API `test/architecture/route-access-table.spec.ts`)가 고정한다.
 - DB 권한 경계는 운영과 같은 LOGIN user로 접속한 integration이 확인한다(`DORMDURI_API_INTEGRATION_DATABASE_ROLES=separated`,
-  백오피스 API는 늘 두 LOGIN user로 접속).
+  백오피스 API는 늘 자기 LOGIN user들로 접속).
 
 ## Runner owner
 

@@ -24,6 +24,7 @@ const LOGIN_PASSWORDS: Record<string, string> = {
   dormduri_migrator: 'dormduri_migrator_integration_password',
   dormduri_backoffice: 'dormduri_backoffice_integration_password',
   dormduri_backoffice_retention: 'dormduri_backoffice_retention_integration_password',
+  dormduri_backoffice_disclosure: 'dormduri_backoffice_disclosure_integration_password',
 };
 
 export function adminDatabaseUrl(): string {

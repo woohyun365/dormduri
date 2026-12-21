@@ -11,9 +11,11 @@
   둔다. 여러 domain을 묶는 운영자 조치는 이 API의 command가 한 transaction에서 ① 감사 행 ② domain 함수 ③ 다른 domain writer 순서로
   조립하고 library는 이 API code를 import하지 않는다([BE 결정 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice),
   의존 표와 검사는 [infra 결정 `infra.arch.code-unit`](../../docs/architecture/decisions/infra.md#infraarchcode-unit)). 계약은 `@repo/shared/backoffice`다.
-- DB에는 LOGIN user 둘로 접속한다. API 요청은 `dormduri_backoffice`(`backoffice_runtime`), 정리 작업은
-  `dormduri_backoffice_retention`(`backoffice_retention`)이다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
-  `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 둘 다 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
+- DB에는 LOGIN user 셋으로 접속한다. API 요청은 `dormduri_backoffice`(`backoffice_runtime`), 정리 작업은
+  `dormduri_backoffice_retention`(`backoffice_retention`), 제한 보존 개인정보(RRPD) 열람·보존은
+  `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
+  `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
+  RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
   법적 문서의 초안·판 table(판은 철회 시각만 고침)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표), §8). 운영
   요약은 `SupportTicket`(`status`·`lastMessageAt`)과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
@@ -29,7 +31,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 
 | 모듈                                       | 책임                                                                                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/platform`                             | 설정·시계·Prisma client 둘·HTTP 오류 형식·log 가림·metric                                                                                                                         |
+| `src/platform`                             | 설정·시계·Prisma client 셋·DB 접속 smoke·HTTP 오류 형식·log 가림·metric                                                                                                           |
 | `src/audit`                                | 감사 기록(`AdminAuditWriter`)·조회·점검 기록과 관리자 기록 정리 작업(`retention/`)                                                                                                |
 | `src/access-control/roles`                 | 역할 부여·회수 행(`RoleAssignmentStore`). 초대 등록의 bootstrap 부여와 승인 결과가 같은 store를 쓴다                                                                              |
 | `src/admin-identity`                       | 비밀번호·passkey·TOTP·복구 code, 로그인·잠금, session·재인증, 비밀번호 변경·재설정 code(`password/`), 초대·등록·비활성화, `bootstrap-owner`와 앱 밖 owner 명령(`owner-recovery/`) |
@@ -69,10 +71,10 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 ## 4. 권한과 직무 분리
 
 - 세부 권한(`admin:<자원>:<행동>`)은 `@repo/shared/backoffice`, 역할 묶음은 `src/access-control/permissions.ts`가 정한다.
-  DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는 공유 계약의 권한
-  목록에 있지만 어느 역할에도 없다(`OA-R11`).
+  DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는
+  `RETENTION_OFFICER` 하나만 갖고 다른 권한은 없다. 그 요청의 승인 권한 `admin:retention:approve`는 owner가 갖는다(`OA-R11`).
 - 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지·FAQ 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의와
-  운영 요약)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
+  운영 요약)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
   `admin:operations:read`)이 없고 owner는 모든 운영 권한을 갖는다(`OA-R9`, `permissions.spec.ts`). 운영 권한에 route를 붙이는 것은
   그 업무 module이다.
 - 회원 개인정보(`column-classes.csv`의 content 열)를 응답에 담는 route는 대상을 읽는 transaction 안에서 응답 전에
@@ -129,19 +131,26 @@ node dist/cli/owner-recovery.js --action <revoke-owner|issue-password-reset> --e
 
 ## 6. 환경변수
 
-| 이름                                      | 뜻                                                             |
-| ----------------------------------------- | -------------------------------------------------------------- |
-| `BACKOFFICE_DATABASE_URL`                 | `dormduri_backoffice` 접속 URL(필수)                           |
-| `BACKOFFICE_RETENTION_DATABASE_URL`       | `dormduri_backoffice_retention` 접속 URL(필수, 위와 달라야 함) |
-| `BACKOFFICE_TOTP_ENCRYPTION_KEY`          | TOTP 비밀 암호화 key, base64 32 byte(필수)                     |
-| `BACKOFFICE_METRICS_BEARER_TOKEN`         | `/internal/metrics` bearer token, 32자 이상(production 필수)   |
-| `BACKOFFICE_API_PORT`                     | 기본 4310                                                      |
-| `BACKOFFICE_DATABASE_POOL_MAX`            | 기본 5                                                         |
-| `BACKOFFICE_RETENTION_DATABASE_POOL_MAX`  | 기본 1                                                         |
-| `BACKOFFICE_RETENTION_JOB_ENABLED`        | 정리 작업 실행 여부(기본: production만)                        |
-| `BACKOFFICE_RETENTION_JOB_INTERVAL_MS`    | 기본 3600000                                                   |
-| `BACKOFFICE_OPERATIONS_COLLECTOR_ENABLED` | 처리 대기·table 유지 지표 수집 여부(기본: production만)        |
-| `BACKOFFICE_LOG_LEVEL`                    | `debug`·`info`·`warn`·`error`, 기본 `info`                     |
+| 이름                                      | 뜻                                                                                                                   |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `BACKOFFICE_DATABASE_URL`                 | `dormduri_backoffice` 접속 URL(필수)                                                                                 |
+| `BACKOFFICE_RETENTION_DATABASE_URL`       | `dormduri_backoffice_retention` 접속 URL(필수, 위와 달라야 함)                                                       |
+| `BACKOFFICE_DISCLOSURE_DATABASE_URL`      | `dormduri_backoffice_disclosure` 접속 URL(위 둘과 달라야 함, production 필수)                                        |
+| `RETENTION_OPEN_KEYS_JSON`                | 보존 봉투를 여는 용도별 개인키 목록 JSON(production 필수, [만드는 법](../../infra/aws/secrets-manager-checklist.md)) |
+| `RETENTION_IDENTITY_HMAC_KEY_BASE64`      | 식별 HMAC key, 사용자 API와 같은 값(production 필수)                                                                 |
+| `RETENTION_IDENTITY_HMAC_KEY_VERSION`     | 그 key의 version 이름(production 필수)                                                                               |
+| `BACKOFFICE_TOTP_ENCRYPTION_KEY`          | TOTP 비밀 암호화 key, base64 32 byte(필수)                                                                           |
+| `BACKOFFICE_METRICS_BEARER_TOKEN`         | `/internal/metrics` bearer token, 32자 이상(production 필수)                                                         |
+| `BACKOFFICE_API_PORT`                     | 기본 4310                                                                                                            |
+| `BACKOFFICE_DATABASE_POOL_MAX`            | 기본 5                                                                                                               |
+| `BACKOFFICE_RETENTION_DATABASE_POOL_MAX`  | 기본 1                                                                                                               |
+| `BACKOFFICE_RETENTION_JOB_ENABLED`        | 정리 작업 실행 여부(기본: production만)                                                                              |
+| `BACKOFFICE_RETENTION_JOB_INTERVAL_MS`    | 기본 3600000                                                                                                         |
+| `BACKOFFICE_OPERATIONS_COLLECTOR_ENABLED` | 처리 대기·table 유지 지표 수집 여부(기본: production만)                                                              |
+| `BACKOFFICE_LOG_LEVEL`                    | `debug`·`info`·`warn`·`error`, 기본 `info`                                                                           |
+
+Disclosure 설정 넷(접속 URL·개인키 목록·HMAC key·그 version)은 모두 있거나 모두 없어야 하고, 없으면 disclosure client를 만들지
+않는다(production은 넷 모두 필수). Disclosure pool은 1로 고정이다.
 
 설정 오류는 값이 아니라 이름만 출력한다. Log는 pino JSON이고 비밀번호·code·token·passkey 응답·email·사유를 key와 문자열
 pattern으로 가린다.
@@ -158,7 +167,7 @@ Test를 어느 층에 둘지는 [BE test 기준](../api/test/README.md#be-test-�
 | `pnpm backoffice-api:build:prepared`            | `nest build`                                                                                                             |
 
 Integration은 global setup이 운영과 같은 `bootstrap-roles.sql`로 group role과 LOGIN user를 만들고, suite마다 새 schema에
-migration과 grant 표를 적용한 뒤 앱을 두 LOGIN user로 띄운다. 그래서 모든 query가 운영 권한 아래에서 돈다. Admin URL은
+migration과 grant 표를 적용한 뒤 앱을 백오피스 LOGIN user로 띄운다. 그래서 모든 query가 운영 권한 아래에서 돈다. Admin URL은
 `DORMDURI_BACKOFFICE_INTEGRATION_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`이고 loopback이 아니면
 `DORMDURI_BACKOFFICE_INTEGRATION_DISPOSABLE_DATABASE=yes`가 있어야 돈다. Passkey는 `test/support/software-authenticator.ts`의
 software authenticator(ES256, `none` attestation)가 응답한다. CI는 `.github/workflows/ci.yml`의 db profile job이 `backoffice-api` 행으로 이 순서를 돌린다(schema migrate와 준비 뒤 각 target을 Nx task로).

@@ -41,7 +41,8 @@ const SUPPORT_PERMISSIONS: readonly BackofficePermission[] = [
 
 /**
  * Role bundles. The owner role also holds both legal permissions and every operation permission. The content role
- * holds no permission that opens member personal data (inquiries, reports, appeals, the operations summary).
+ * holds no permission that opens member personal data (inquiries, reports, appeals, the operations summary). Only the
+ * retention officer holds the restricted permissions; the owner decides its requests and never opens retained data (OA-R11).
  */
 export const ROLE_PERMISSIONS: Readonly<Record<AdminRole, readonly BackofficePermission[]>> = {
   [AdminRole.OWNER]: [
@@ -54,6 +55,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<AdminRole, readonly BackofficePer
     'admin:audit:review',
     'admin:legal:edit',
     'admin:legal:approve',
+    'admin:retention:approve',
     ...CONTENT_PERMISSIONS,
     ...SUPPORT_PERMISSIONS,
   ],
@@ -62,6 +64,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<AdminRole, readonly BackofficePer
   [AdminRole.LEGAL_APPROVER]: ['admin:legal:approve'],
   [AdminRole.CONTENT_EDITOR]: CONTENT_PERMISSIONS,
   [AdminRole.SUPPORT_OPERATOR]: SUPPORT_PERMISSIONS,
+  [AdminRole.RETENTION_OFFICER]: RESTRICTED_PERMISSIONS,
 };
 
 export function permissionsForRoles(

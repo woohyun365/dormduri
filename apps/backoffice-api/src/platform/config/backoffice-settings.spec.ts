@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { generateRetentionKeyPair, RETENTION_KEY_PURPOSES } from '@repo/retention-data-access';
 import { describe, expect, it } from 'vitest';
 import { BackofficeSettingsError, loadBackofficeSettings } from './backoffice-settings.js';
 
@@ -7,6 +8,38 @@ const base = {
   BACKOFFICE_RETENTION_DATABASE_URL:
     'postgresql://dormduri_backoffice_retention:pw@db:5432/dormduri',
   BACKOFFICE_TOTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+};
+
+const openKeys = (keyVersion = 'x25519-test') =>
+  Object.fromEntries(
+    RETENTION_KEY_PURPOSES.map((purpose) => [
+      purpose,
+      [
+        {
+          type: 'x25519',
+          keyVersion,
+          privateKeyBase64: generateRetentionKeyPair().privateKeyBase64,
+        },
+      ],
+    ]),
+  );
+
+const disclosure = {
+  BACKOFFICE_DISCLOSURE_DATABASE_URL:
+    'postgresql://dormduri_backoffice_disclosure:pw@db:5432/dormduri',
+  RETENTION_OPEN_KEYS_JSON: JSON.stringify(openKeys()),
+  RETENTION_IDENTITY_HMAC_KEY_BASE64: randomBytes(32).toString('base64'),
+  RETENTION_IDENTITY_HMAC_KEY_VERSION: 'hmac-test',
+};
+
+const rejected = (env: Record<string, string>) => {
+  try {
+    loadBackofficeSettings(env);
+  } catch (error) {
+    expect(error).toBeInstanceOf(BackofficeSettingsError);
+    return (error as Error).message;
+  }
+  throw new Error('settings were accepted');
 };
 
 describe('backoffice settings', () => {
@@ -19,11 +52,12 @@ describe('backoffice settings', () => {
   });
 
   it('runs the cleanup job by default in production, which also needs the metrics token', () => {
-    expect(() => loadBackofficeSettings({ ...base, NODE_ENV: 'production' })).toThrow(
-      BackofficeSettingsError,
-    );
+    expect(() =>
+      loadBackofficeSettings({ ...base, ...disclosure, NODE_ENV: 'production' }),
+    ).toThrow(BackofficeSettingsError);
     const settings = loadBackofficeSettings({
       ...base,
+      ...disclosure,
       NODE_ENV: 'production',
       BACKOFFICE_METRICS_BEARER_TOKEN: 'm'.repeat(32),
     });
@@ -36,6 +70,7 @@ describe('backoffice settings', () => {
     });
     const production = {
       ...base,
+      ...disclosure,
       NODE_ENV: 'production',
       BACKOFFICE_METRICS_BEARER_TOKEN: 'm'.repeat(32),
     };
@@ -54,15 +89,6 @@ describe('backoffice settings', () => {
   });
 
   it('refuses one URL for both LOGIN users and a key of another length, naming fields only', () => {
-    const rejected = (env: Record<string, string>) => {
-      try {
-        loadBackofficeSettings(env);
-      } catch (error) {
-        expect(error).toBeInstanceOf(BackofficeSettingsError);
-        return (error as Error).message;
-      }
-      throw new Error('settings were accepted');
-    };
     const sameUrl = rejected({
       ...base,
       BACKOFFICE_RETENTION_DATABASE_URL: base.BACKOFFICE_DATABASE_URL,
@@ -72,5 +98,61 @@ describe('backoffice settings', () => {
     expect(
       rejected({ ...base, BACKOFFICE_TOTP_ENCRYPTION_KEY: randomBytes(16).toString('base64') }),
     ).toContain('BACKOFFICE_TOTP_ENCRYPTION_KEY');
+  });
+
+  it('needs every retained data disclosure setting in production', () => {
+    const production = {
+      ...base,
+      ...disclosure,
+      NODE_ENV: 'production',
+      BACKOFFICE_METRICS_BEARER_TOKEN: 'm'.repeat(32),
+    };
+    expect(loadBackofficeSettings(production).disclosure?.databaseUrl).toBe(
+      disclosure.BACKOFFICE_DISCLOSURE_DATABASE_URL,
+    );
+    for (const field of Object.keys(disclosure)) {
+      const without = Object.fromEntries(
+        Object.entries(production).filter(([name]) => name !== field),
+      );
+      expect(rejected(without), field).toBe(
+        `backoffice settings rejected: ${field} is required in production`,
+      );
+    }
+  });
+
+  it('has no disclosure settings outside production unless all four are set', () => {
+    expect(loadBackofficeSettings({ ...base, NODE_ENV: 'test' }).disclosure).toBeNull();
+    const settings = loadBackofficeSettings({ ...base, ...disclosure, NODE_ENV: 'test' });
+    expect(settings.disclosure?.identityHmacKey.keyVersion).toBe('hmac-test');
+    expect(settings.disclosure?.openKeyrings.IDENTITY.versions()).toEqual(['x25519-test']);
+    expect(settings.disclosure?.openKeyrings.CHAT_BODY.x25519('x25519-test')).not.toBeNull();
+    expect(
+      rejected({
+        ...base,
+        NODE_ENV: 'test',
+        BACKOFFICE_DISCLOSURE_DATABASE_URL: disclosure.BACKOFFICE_DISCLOSURE_DATABASE_URL,
+      }),
+    ).toContain('RETENTION_OPEN_KEYS_JSON is required with the other');
+  });
+
+  it('refuses a disclosure URL of another LOGIN user and broken keys without repeating a value', () => {
+    const env = { ...base, ...disclosure, NODE_ENV: 'test' };
+    for (const url of [base.BACKOFFICE_DATABASE_URL, base.BACKOFFICE_RETENTION_DATABASE_URL]) {
+      const message = rejected({ ...env, BACKOFFICE_DISCLOSURE_DATABASE_URL: url });
+      expect(message).toContain('BACKOFFICE_DISCLOSURE_DATABASE_URL must differ');
+      expect(message).not.toContain('pw@');
+    }
+    const withoutChat = Object.fromEntries(
+      Object.entries(openKeys()).filter(([purpose]) => purpose !== 'CHAT_BODY'),
+    );
+    for (const value of ['secret-not-json', JSON.stringify(withoutChat)]) {
+      const message = rejected({ ...env, RETENTION_OPEN_KEYS_JSON: value });
+      expect(message).toContain('RETENTION_OPEN_KEYS_JSON must be a JSON object');
+      expect(message).not.toContain(value);
+    }
+    const shortKey = randomBytes(16).toString('base64');
+    const message = rejected({ ...env, RETENTION_IDENTITY_HMAC_KEY_BASE64: shortKey });
+    expect(message).toContain('RETENTION_IDENTITY_HMAC_KEY_BASE64 must be at least 32 bytes');
+    expect(message).not.toContain(shortKey);
   });
 });

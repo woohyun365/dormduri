@@ -41,7 +41,9 @@ DECLARE
     ARRAY['dormduri_retention_worker', 'retention_worker', '8', 'noset'],
     -- Backoffice host only: the backoffice API and its admin-record cleanup job (infra/database/README.md Credential boundary).
     ARRAY['dormduri_backoffice', 'backoffice_runtime', '12', 'noset'],
-    ARRAY['dormduri_backoffice_retention', 'backoffice_retention', '4', 'noset']
+    ARRAY['dormduri_backoffice_retention', 'backoffice_retention', '4', 'noset'],
+    -- Backoffice host only too: opens retained personal data and places or releases its holds (data-retention.md DR-R24).
+    ARRAY['dormduri_backoffice_disclosure', 'retention_disclosure', '4', 'noset']
   ];
   human_connection_limit integer := 4;
   role_name text;

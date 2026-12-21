@@ -502,6 +502,9 @@ importers:
       '@repo/legal-util':
         specifier: workspace:*
         version: link:../../packages/legal/util
+      '@repo/retention-data-access':
+        specifier: workspace:*
+        version: link:../../packages/retention/data-access
       '@repo/shared':
         specifier: workspace:*
         version: link:../../packages/shared

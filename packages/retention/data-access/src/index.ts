@@ -4,9 +4,13 @@ export {
   createRetentionSealKey,
   generateRetentionKeyPair,
   parseRetentionOpenKeyEntries,
+  parseRetentionOpenKeyrings,
+  RETENTION_KEY_PURPOSES,
   RETENTION_KEY_VERSION_PATTERN,
+  type RetentionKeyPurpose,
   type RetentionOpenKeyEntry,
   type RetentionOpenKeyring,
+  type RetentionOpenKeyrings,
   type RetentionOpenX25519Key,
   type RetentionSealKey,
 } from './keys.js';

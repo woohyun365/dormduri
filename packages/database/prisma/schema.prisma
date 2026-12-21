@@ -572,6 +572,7 @@ enum RetentionAccessReason {
 enum RetentionAccessResult {
   DISCLOSED
   DENIED
+  EXPORTED
 }
 
 enum LifestyleBedtime {
@@ -1067,6 +1068,9 @@ model RetainedIdentity {
 
   @@index([deletedAt])
   @@index([disposeAfter, id])
+  // The backoffice finds the anchors of an email by its keyed hash (data-retention.md DR-R24). Not unique: a person may
+  // sign up again and withdraw again.
+  @@index([emailHash])
 }
 
 model UserDisplayIdentityNicknameChangeEvent {
@@ -2091,7 +2095,11 @@ model RetentionCase {
   sourceId                  String?
   retentionHoldUntil        DateTime?                 @db.Timestamptz(3)
   legalHoldReason           LegalHoldReason?
-  approvalReference         String?
+  /// The backoffice approval request that opened this case; null for a case the user API opened. No foreign key: the
+  /// request is purged after 3 years and the case may stay longer. A partial unique index gives one request one case.
+  adminApprovalRequestId    String?
+  /// When a hold without an end, or longer than a year, must be reviewed again.
+  reviewDueAt               DateTime?                 @db.Timestamptz(3)
   policyVersion             String
   metadata                  Json?
   createdAt                 DateTime                  @default(now()) @db.Timestamptz(3)
@@ -2181,27 +2189,30 @@ model RetainedIdentityHold {
 }
 
 /// An access or denial of a retained identity or vault payload, kept 3 years. The two target ids have no foreign key,
-/// so a log still names its target after the target is disposed.
+/// so a log still names its target after the target is disposed. Who opened it and on what document is in the backoffice
+/// audit event and approval request it points at, also without foreign keys; the row keeps no operator free text. Partial
+/// unique indexes give one approval request at most one successful row per target.
 model RetentionAccessLog {
-  id                    String                     @id @default(uuid())
-  targetType            RetentionAccessTargetType
-  retainedIdentityId    String?
-  retainedVaultObjectId String?
-  vaultTarget           RetainedVaultObjectTarget?
-  accessedBy            String?
-  accessReason          RetentionAccessReason
-  approvalReference     String?
-  purpose               String?
-  result                RetentionAccessResult
-  disclosedFields       Json?
-  createdAt             DateTime                   @default(now()) @db.Timestamptz(3)
-  logRetentionHoldUntil DateTime?                  @db.Timestamptz(3)
+  id                     String                     @id @default(uuid())
+  targetType             RetentionAccessTargetType
+  retainedIdentityId     String?
+  retainedVaultObjectId  String?
+  vaultTarget            RetainedVaultObjectTarget?
+  accessReason           RetentionAccessReason
+  adminAuditEventId      String?
+  adminApprovalRequestId String?
+  result                 RetentionAccessResult
+  disclosedFields        Json?
+  /// The items returned from a vault object that holds several (a conversation segment); the object is the target above.
+  returnedItemIds        String[]                   @default([])
+  createdAt              DateTime                   @default(now()) @db.Timestamptz(3)
+  logRetentionHoldUntil  DateTime?                  @db.Timestamptz(3)
 
   @@index([retainedIdentityId, createdAt])
   @@index([retainedVaultObjectId, createdAt])
   @@index([targetType, accessReason, createdAt])
   @@index([vaultTarget, accessReason, createdAt])
-  @@index([accessedBy, createdAt])
+  @@index([adminApprovalRequestId])
   @@index([logRetentionHoldUntil, id])
 }
 
@@ -2443,6 +2454,7 @@ enum AdminRole {
   LEGAL_APPROVER
   CONTENT_EDITOR
   SUPPORT_OPERATOR
+  RETENTION_OFFICER
 }
 
 enum AdminApprovalRequestKind {
@@ -2450,6 +2462,9 @@ enum AdminApprovalRequestKind {
   ROLE_REVOKE
   LEGAL_PUBLISH
   LEGAL_WITHDRAW
+  RETENTION_DISCLOSURE
+  RETENTION_HOLD
+  RETENTION_HOLD_RELEASE
 }
 
 enum AdminApprovalRequestStatus {
@@ -2506,6 +2521,16 @@ enum AdminAuditAction {
   PASSWORD_RESET_ISSUE
   PASSWORD_RESET_COMPLETE
   OWNER_REVOKE
+  RETENTION_DISCLOSURE_REQUEST
+  RETENTION_HOLD_REQUEST
+  RETENTION_HOLD_RELEASE_REQUEST
+  RETENTION_REQUEST_APPROVE
+  RETENTION_REQUEST_REJECT
+  RETENTION_REQUEST_CANCEL
+  RETENTION_DISCLOSE
+  RETENTION_HOLD_PLACE
+  RETENTION_HOLD_RELEASE
+  RETENTION_LOOKUP
 }
 
 enum AdminAuditTargetType {
@@ -2519,6 +2544,9 @@ enum AdminAuditTargetType {
   LEGAL_DOCUMENT_VERSION
   SUPPORT_TICKET
   REPORT_CASE
+  RETAINED_IDENTITY
+  RETAINED_VAULT_OBJECT
+  RETENTION_CASE
 }
 
 enum AdminAuditResult {
@@ -2713,31 +2741,47 @@ model AdminRoleAssignment {
 // decision pair CHECKs (migration 20261121120000) keep the decider, status and self-approval flag
 // consistent.
 model AdminApprovalRequest {
-  id                   String                     @id @default(uuid())
-  kind                 AdminApprovalRequestKind
-  status               AdminApprovalRequestStatus @default(PENDING)
-  contentDigest        String
-  targetAccountId      String?
-  targetRole           AdminRole?
+  id                       String                     @id @default(uuid())
+  kind                     AdminApprovalRequestKind
+  status                   AdminApprovalRequestStatus @default(PENDING)
+  contentDigest            String
+  targetAccountId          String?
+  targetRole               AdminRole?
   // LEGAL_PUBLISH names the draft, LEGAL_WITHDRAW the scheduled version (AdminApprovalRequest_legal_target_check).
-  targetLegalDraftId   String?
-  targetLegalVersionId String?
-  requestedByAccountId String
-  requestReason        String?
-  expiresAt            DateTime                   @db.Timestamptz(3)
-  decidedByAccountId   String?
-  closedAt             DateTime?                  @db.Timestamptz(3)
-  decisionReason       String?
-  selfApproved         Boolean                    @default(false)
-  createdAt            DateTime                   @default(now()) @db.Timestamptz(3)
-  targetAccount        AdminAccount?              @relation("AdminApprovalRequestTargetAccount", fields: [targetAccountId], references: [id], onDelete: Restrict)
-  requestedBy          AdminAccount               @relation("AdminApprovalRequestRequestedBy", fields: [requestedByAccountId], references: [id], onDelete: Restrict)
-  decidedBy            AdminAccount?              @relation("AdminApprovalRequestDecidedBy", fields: [decidedByAccountId], references: [id], onDelete: Restrict)
-  targetLegalDraft     LegalDocumentDraft?        @relation("AdminApprovalRequestTargetLegalDraft", fields: [targetLegalDraftId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  targetLegalVersion   LegalDocumentVersion?      @relation("AdminApprovalRequestTargetLegalVersion", fields: [targetLegalVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  grantedAssignments   AdminRoleAssignment[]      @relation("AdminRoleAssignmentGrantedBy")
-  revokedAssignments   AdminRoleAssignment[]      @relation("AdminRoleAssignmentRevokedBy")
-  auditEvents          AdminAuditEvent[]
+  targetLegalDraftId       String?
+  targetLegalVersionId     String?
+  // The three RETENTION_* kinds use the columns below and no other kind does (AdminApprovalRequest_retention_*_check,
+  // operator-access.md OA-R11). They hold codes, ids and the evidence document number, never free text. The target ids and
+  // the case id have no foreign key: retained rows are disposed on their own deadline.
+  evidenceDocumentNumber   String?
+  retentionTargetType      RetentionAccessTargetType?
+  retentionTargetIds       String[]                   @default([])
+  retentionAccessReason    RetentionAccessReason?
+  retentionIdentityItems   String[]                   @default([])
+  retentionIncludeExport   Boolean                    @default(false)
+  retentionHoldReason      RetentionCaseReason?
+  retentionLegalHoldReason LegalHoldReason?
+  retentionHoldUntil       DateTime?                  @db.Timestamptz(3)
+  retentionCaseId          String?
+  retentionReleaseReason   String?
+  // When an approved retention request was opened or carried out; it happens once.
+  consumedAt               DateTime?                  @db.Timestamptz(3)
+  requestedByAccountId     String
+  requestReason            String?
+  expiresAt                DateTime                   @db.Timestamptz(3)
+  decidedByAccountId       String?
+  closedAt                 DateTime?                  @db.Timestamptz(3)
+  decisionReason           String?
+  selfApproved             Boolean                    @default(false)
+  createdAt                DateTime                   @default(now()) @db.Timestamptz(3)
+  targetAccount            AdminAccount?              @relation("AdminApprovalRequestTargetAccount", fields: [targetAccountId], references: [id], onDelete: Restrict)
+  requestedBy              AdminAccount               @relation("AdminApprovalRequestRequestedBy", fields: [requestedByAccountId], references: [id], onDelete: Restrict)
+  decidedBy                AdminAccount?              @relation("AdminApprovalRequestDecidedBy", fields: [decidedByAccountId], references: [id], onDelete: Restrict)
+  targetLegalDraft         LegalDocumentDraft?        @relation("AdminApprovalRequestTargetLegalDraft", fields: [targetLegalDraftId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  targetLegalVersion       LegalDocumentVersion?      @relation("AdminApprovalRequestTargetLegalVersion", fields: [targetLegalVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  grantedAssignments       AdminRoleAssignment[]      @relation("AdminRoleAssignmentGrantedBy")
+  revokedAssignments       AdminRoleAssignment[]      @relation("AdminRoleAssignmentRevokedBy")
+  auditEvents              AdminAuditEvent[]
 
   @@index([status, expiresAt])
   @@index([closedAt])
