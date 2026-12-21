@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { REALTIME_ERROR_EVENT } from '@repo/shared/realtime';
+import { RealtimeConnectionRegistry } from '../lifetime/realtime-connection-registry.service.js';
 import { registerRealtimeNamespace } from '../namespaces/register-realtime-namespace.js';
 import { RealtimeMetricsService } from '../observability/realtime.metrics.js';
 import type { RealtimeConnectionLimiterService } from './realtime-connection-limiter.service.js';
@@ -69,8 +70,9 @@ class TestGateway extends RealtimeGatewayBase {
     connectionLimiter: RealtimeConnectionLimiterService,
     metrics: RealtimeMetricsService,
     ticketConsumer: RealtimeTicketConsumerPort,
+    connections = new RealtimeConnectionRegistry(),
   ) {
-    super(connectionLimiter, metrics, ticketConsumer);
+    super(connectionLimiter, metrics, ticketConsumer, connections);
   }
 }
 registerRealtimeNamespace({ namespace: '/test', gateway: TestGateway });
@@ -80,7 +82,7 @@ class SyntheticAdmittingGateway extends RealtimeGatewayBase {
     metrics: RealtimeMetricsService,
     ticketConsumer: RealtimeTicketConsumerPort,
   ) {
-    super(connectionLimiter, metrics, ticketConsumer);
+    super(connectionLimiter, metrics, ticketConsumer, new RealtimeConnectionRegistry());
   }
 }
 registerRealtimeNamespace({
@@ -350,6 +352,28 @@ describe('RealtimeGatewayBase', () => {
     gateway.handleDisconnect(socket as never);
     expect(connectionLimiter.unregisterUserSocket).toHaveBeenCalledWith({ userId: 'user-1' });
     expect(metrics.snapshot().connectedSockets).toBe(0);
+  });
+
+  it('user room에 들어간 연결만 session id로 등록하고 끊기면 뺀다', async () => {
+    const connections = new RealtimeConnectionRegistry();
+    gateway = new TestGateway(connectionLimiter as never, metrics, ticketConsumer, connections);
+    const refused = createSocket('expired-ticket');
+    ticketConsumer.consumeTicket.mockResolvedValueOnce(null).mockResolvedValueOnce(authUser);
+    await gateway.handleConnection(refused as never);
+    expect(connections.allSessions()).toEqual([]);
+
+    const socket = createSocket('ticket-1');
+    vi.mocked(socket.join).mockImplementationOnce(() => {
+      expect(connections.allSessions()).toEqual([]);
+      return Promise.resolve();
+    });
+    await gateway.handleConnection(socket as never);
+    expect(connections.sessionsOfUsers(['user-1'])).toEqual([
+      { sessionId: 'session-1', userId: 'user-1', sockets: new Set([socket]) },
+    ]);
+
+    gateway.handleDisconnect(socket as never);
+    expect(connections.allSessions()).toEqual([]);
   });
 
   it('gateway connection은 HTTP global throttler에 의존하지 않고 자체 IP limiter를 ticket consume 전에 호출한다', async () => {

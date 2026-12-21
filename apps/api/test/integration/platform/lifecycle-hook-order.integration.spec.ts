@@ -6,6 +6,7 @@ import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.
 import { NotificationOutboxDispatcherService } from '../../../src/notifications/outbox/notification-dispatcher.service.js';
 import { DatabaseTableStatsService } from '../../../src/platform/database/database-table-stats.service.js';
 import { ManagedPrismaClient } from '../../../src/platform/database/prisma.service.js';
+import { RealtimeConnectionLifetimeService } from '../../../src/realtime/lifetime/realtime-connection-lifetime.service.js';
 import { RealtimeListenConnectionService } from '../../../src/realtime/listen/realtime-listen-connection.service.js';
 import { RealtimeClusterAdapterService } from '../../../src/realtime/transport/realtime-cluster-adapter.service.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
@@ -24,6 +25,8 @@ const WORKERS = [
   DatabaseTableStatsService,
   // The realtime platform LISTEN connection runs on the runtime role outside the Prisma pool.
   RealtimeListenConnectionService,
+  // Its judgments of the open connections read the database.
+  RealtimeConnectionLifetimeService,
 ] as const;
 
 const restores: Array<() => void> = [];

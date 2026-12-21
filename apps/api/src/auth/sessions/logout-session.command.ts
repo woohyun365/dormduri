@@ -51,7 +51,11 @@ export class LogoutSessionCommand {
       const revokedAt = await this.repository.getDatabaseNow();
       const sessionIds = [...userIdBySessionId.keys()];
       const userIds = [...new Set(userIdBySessionId.values())];
-      const revokeResult = await this.revokeSessionsCommand.revokeSessionIds(sessionIds, revokedAt);
+      const revokeResult = await this.revokeSessionsCommand.revokeSessionIds(
+        sessionIds,
+        userIds,
+        revokedAt,
+      );
       await recordAuthSecurityEventSafely(this.securityEvents, {
         type: 'SESSION_REVOKED',
         severity: 'INFO',

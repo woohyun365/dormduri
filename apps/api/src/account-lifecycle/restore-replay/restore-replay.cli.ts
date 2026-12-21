@@ -92,12 +92,14 @@ async function main(): Promise<number> {
 
   const [
     { AccountDeletionService },
+    { AccountSessionEndSignal },
     { RetentionSweepScheduler },
     { PrismaService },
     { createRestoreReplayDeps },
     { runRestoreReplay },
   ] = await Promise.all([
     import('../account-deletion/account-deletion.service.js'),
+    import('../../auth/sessions/account-session-end-signal.js'),
     import('../../lifecycle/retention-sweep.scheduler.js'),
     import('../../platform/database/prisma.service.js'),
     import('./restore-replay.composition.js'),
@@ -112,6 +114,7 @@ async function main(): Promise<number> {
         accountDeletion: app.get(AccountDeletionService),
         retentionSweep: app.get(RetentionSweepScheduler),
         prisma: app.get(PrismaService),
+        sessionEndSignal: app.get(AccountSessionEndSignal),
         reportError: (step, error) =>
           writeLine(process.stderr, {
             level: 'error',

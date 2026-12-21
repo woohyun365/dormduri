@@ -1,20 +1,36 @@
+import type { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 
-type RestoreReplayClient = Pick<PrismaService, 'authSession' | 'authMailOutboxEvent'>;
+type RestoreReplayClient = Pick<PrismaService, 'authMailOutboxEvent'>;
+
+/** The update and its signals grow with the members signed in, so they take longer than Prisma's 5,000 ms limit. */
+export const RESTORE_REPLAY_SESSION_TRANSACTION_TIMEOUT_MS = 60_000;
 
 /**
  * Ends every session the restored copy brought back: sessions that a member ended, or that a password change or a
- * withdrawal ended, after the restore point are live again in the copy. Every member signs in again.
+ * withdrawal ended, after the restore point are live again in the copy. Every member signs in again. The session end
+ * signal goes out in the same transaction, for an API that already serves the copy.
  */
 export async function revokeAllAuthSessions(
-  client: RestoreReplayClient,
+  prisma: Pick<PrismaService, '$transaction'>,
+  sessionEndSignal: Pick<AccountSessionEndSignal, 'send'>,
   revokedAt: Date,
 ): Promise<number> {
-  const { count } = await client.authSession.updateMany({
-    where: { revokedAt: null },
-    data: { revokedAt },
-  });
-  return count;
+  return prisma.$transaction(
+    async (tx) => {
+      const revoked = await tx.authSession.updateManyAndReturn({
+        where: { revokedAt: null },
+        data: { revokedAt },
+        select: { userId: true },
+      });
+      await sessionEndSignal.send(
+        tx,
+        revoked.map((session) => session.userId),
+      );
+      return revoked.length;
+    },
+    { timeout: RESTORE_REPLAY_SESSION_TRANSACTION_TIMEOUT_MS },
+  );
 }
 
 /**

@@ -3,6 +3,7 @@ import type {
   RequestAccountDeletion,
 } from '@repo/account-contract';
 import type { AuthAddressRecordEraser } from '../../auth/application/auth-address-record-eraser.service.js';
+import type { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
 import type { AuthPasswordVerifier } from '../../auth/application/auth-password-verifier.service.js';
 import type {
   PrismaService,
@@ -53,6 +54,7 @@ interface RequestAccountDeletionCommandDeps {
     AuthAddressRecordEraser,
     'eraseInTransaction' | 'eraseRecoveryEmailInTransaction'
   >;
+  sessionEndSignal: Pick<AccountSessionEndSignal, 'send'>;
 }
 
 /**
@@ -219,7 +221,7 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
 // de-identifies the account, places its holds and archive jobs, ends its sessions and records the change.
 async function applyAccountDeletionTx(
   tx: Prisma.TransactionClient,
-  deps: Pick<RequestAccountDeletionCommandDeps, 'addressRecordEraser'>,
+  deps: Pick<RequestAccountDeletionCommandDeps, 'addressRecordEraser' | 'sessionEndSignal'>,
   input: { txUser: AccountDeletionTransactionUser; now: Date; actor: AccountDeletionActor },
 ) {
   const { txUser, now, actor } = input;
@@ -254,7 +256,7 @@ async function applyAccountDeletionTx(
     authSubjectKey,
   });
 
-  await revokeActiveAuthSessionsForDeletedUserTx(tx, {
+  await revokeActiveAuthSessionsForDeletedUserTx(tx, deps.sessionEndSignal, {
     userId: txUser.id,
     revokedAt: now,
   });

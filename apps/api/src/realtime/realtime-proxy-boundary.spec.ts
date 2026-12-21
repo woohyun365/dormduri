@@ -13,6 +13,7 @@ import { ChatService } from '../chat/application/chat.service.js';
 import { ChatThreadContextResolver } from '../chat/context/chat-thread-context.resolver.js';
 import { AuthenticatedUserGuard } from '../auth/access/authenticated-user.guard.js';
 import { AuthActorContextResolver } from '../auth/application/auth-actor-context.resolver.js';
+import databaseConfig from '../platform/database/database.config.js';
 import { ApiExceptionFilter } from '../platform/http/api-exception.filter.js';
 import { PrometheusRegistryService } from '../platform/observability/metrics/prometheus-registry.service.js';
 import observabilityConfig from '../platform/observability/observability.config.js';
@@ -71,7 +72,7 @@ async function initialize(overrides: Record<string, string | undefined> = {}) {
       ConfigModule.forRoot({
         isGlobal: true,
         ignoreEnvFile: true,
-        load: [chatRealtimeConfig, realtimePlatformConfig, observabilityConfig],
+        load: [databaseConfig, chatRealtimeConfig, realtimePlatformConfig, observabilityConfig],
       }),
       RealtimeModule,
     ],

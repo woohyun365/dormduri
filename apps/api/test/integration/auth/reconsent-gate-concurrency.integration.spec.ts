@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { toLegalKstDate } from '@repo/legal-util';
+import { AccountSessionEndSignal } from '../../../src/auth/sessions/account-session-end-signal.js';
 import { AuthSessionRepository } from '../../../src/auth/sessions/auth-session.repository.js';
 import { IssueSessionCommand } from '../../../src/auth/sessions/issue-session.command.js';
 import type { PrismaService } from '../../../src/platform/database/prisma.service.js';
@@ -132,6 +133,7 @@ describe('Reconsent gate and a consent that commits in between', () => {
       prismaPausingAfterConsentRead(async () => {
         await consent(laptop.accessToken).expect(201, { pending: [] });
       }),
+      suite.app.get(AccountSessionEndSignal),
     );
 
     const gate = await repository.refreshReconsentGate(phone.sessionId, user.id);
@@ -153,6 +155,7 @@ describe('Reconsent gate and a consent that commits in between', () => {
         prismaPausingAfterConsentRead(async () => {
           await consent(laptop.accessToken).expect(201, { pending: [] });
         }),
+        suite.app.get(AccountSessionEndSignal),
       ),
     );
 
