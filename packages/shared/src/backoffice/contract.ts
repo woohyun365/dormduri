@@ -17,6 +17,7 @@ import {
 export const backofficePermissionSchema = z.enum([
   'admin:account:invite',
   'admin:account:deactivate',
+  'admin:account:password-reset',
   'admin:access:request',
   'admin:access:approve',
   'admin:audit:read',
@@ -147,6 +148,15 @@ export const passkeyRegistrationRequestSchema = z.strictObject({
 });
 export const totpConfirmRequestSchema = z.strictObject({
   code: totpCodeSchema,
+});
+/** The operator's own password. The recent re-authentication stands in for the current password (OA-R4). */
+export const passwordChangeRequestSchema = z.strictObject({
+  newPassword: passwordSchema,
+});
+/** Sent without a session. The code alone finds the account, so the request names none. */
+export const passwordResetCompleteRequestSchema = z.strictObject({
+  code: oneTimeCodeSchema,
+  newPassword: passwordSchema,
 });
 
 export const invitationCreateRequestSchema = z.strictObject({
@@ -304,6 +314,8 @@ export type RegistrationRequest = z.infer<typeof registrationRequestSchema>;
 export type ReauthenticationRequest = z.infer<typeof reauthenticationRequestSchema>;
 export type PasskeyRegistrationRequest = z.infer<typeof passkeyRegistrationRequestSchema>;
 export type TotpConfirmRequest = z.infer<typeof totpConfirmRequestSchema>;
+export type PasswordChangeRequest = z.infer<typeof passwordChangeRequestSchema>;
+export type PasswordResetCompleteRequest = z.infer<typeof passwordResetCompleteRequestSchema>;
 export type InvitationCreateRequest = z.infer<typeof invitationCreateRequestSchema>;
 export type AccountDeactivateRequest = z.infer<typeof accountDeactivateRequestSchema>;
 export type AccessRequestCreateRequest = z.infer<typeof accessRequestCreateRequestSchema>;
