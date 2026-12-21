@@ -149,6 +149,22 @@ up() {
 
 api_container() { compose ps -q api; }
 
+# API를 다시 만들고 응답할 때까지 기다린다. 첫 인자는 libuv thread 수이고, 없으면 운영과 같은 원래 설정이다. API의 counter와
+# 로그인 한도 저장소는 process memory라 0에서 다시 시작한다.
+recreate_api() {
+  local setting=$root/api-setting.yml
+  if [ -n "${1:-}" ]; then
+    printf 'services:\n  api:\n    environment:\n      UV_THREADPOOL_SIZE: "%s"\n' "$1" >"$setting"
+    quiet api-setting compose -f "$setting" up -d --no-deps --force-recreate --wait --wait-timeout 150 api
+  else
+    quiet api-setting compose up -d --no-deps --force-recreate --wait --wait-timeout 150 api
+  fi
+}
+restart_api() {
+  quiet api-restart compose restart api
+  quiet api-restart compose up -d --no-deps --no-recreate --wait --wait-timeout 150 api
+}
+
 case "${1:-}" in
   setup) setup ;;
   up) up ;;
@@ -172,12 +188,17 @@ case "${1:-}" in
       socket.on("connect", () => done("connected"));
       socket.on("error", (error) => done(error.errors?.[0]?.code ?? error.code));'
     ;;
+  recreate-api) recreate_api ;;
+  recreate-api-threadpool-8) recreate_api 8 ;;
+  restart-api) restart_api ;;
+  # API와 같은 container에서 같은 설정으로 뜬 Node의 heap 한도(byte)
+  heap-limit) docker exec "$(api_container)" node -p 'v8.getHeapStatistics().heap_size_limit' ;;
   # 5초마다 host·container·API 값을 한 묶음씩 낸다. 읽는 쪽(samples.mjs)이 끊으면 끝난다.
   sample)
     exec bash "$root/reference-sample.sh" "$base/secrets/api/releases/load-test/METRICS_BEARER_TOKEN"
     ;;
   *)
-    echo 'usage: reference-host.sh setup|up|production-config|containers|images|counter|authorized-keys|mail-config|real-ses|sample' >&2
+    echo 'usage: reference-host.sh setup|up|production-config|containers|images|counter|authorized-keys|mail-config|real-ses|recreate-api|recreate-api-threadpool-8|restart-api|heap-limit|sample' >&2
     exit 64
     ;;
 esac
