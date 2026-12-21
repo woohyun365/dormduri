@@ -2,7 +2,7 @@ import type { LegalDocumentResponse, LegalDocumentSection } from '@repo/legal-co
 import { Callout } from '@/screens/ui/form';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import { legalDocumentWindowCopy } from '../model/frameCopy';
-import { AuthReadingDialog } from './AuthDialog';
+import { ReadingDialog } from '@/screens/ui/overlay';
 
 // The whole text of a document over a consent (the signup's consent step, the reconsent screen): its title and effective
 // date, the key points, the sections. It draws the document the service answered, the version the consent is recorded
@@ -16,7 +16,7 @@ export function LegalDocumentWindow({
 }) {
   const copy = legalDocumentWindowCopy;
   return (
-    <AuthReadingDialog
+    <ReadingDialog
       wide
       eyebrow={copy.eyebrow}
       title={document.title}
@@ -37,7 +37,7 @@ export function LegalDocumentWindow({
       {document.sections.map((section, at) => (
         <DocumentSection key={`${section.type}-${at}`} section={section} />
       ))}
-    </AuthReadingDialog>
+    </ReadingDialog>
   );
 }
 

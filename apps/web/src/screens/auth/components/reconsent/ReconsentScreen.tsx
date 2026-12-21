@@ -16,7 +16,7 @@ import {
 import { reconsentCopy, reconsentResultCopy } from '../../model/reconsentCopy';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
 import { AuthCardFrame } from '../AuthCardFrame';
-import { AuthCheckbox } from '../AuthCheckbox';
+import { Checkbox } from '@/screens/ui/form';
 import { dangerSecondaryButton } from '../dangerSecondaryButton';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { LegalDocumentWindow } from '../LegalDocumentWindow';
@@ -217,7 +217,7 @@ function ConsentItem({
           <span className="sr-only"> ({document.title})</span>
         </button>
       </div>
-      <AuthCheckbox
+      <Checkbox
         label={copy.agree(document.title)}
         checked={checked}
         disabled={disabled}

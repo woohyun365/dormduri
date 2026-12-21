@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, screen, userEvent, within } from 'storybook/test';
 import { inAuthRoot } from '@/screens/ui/__stories__/authRootDecorator';
-import { AuthSelect } from '../../components/AuthSelect';
+import { Select } from '@/screens/ui/form';
 import { pickerCopy } from '../../model/frameCopy';
 import { collegeOptions } from '../../model/signupAcademic';
 import { signupAcademicCopy } from '../../model/signupCopy';
@@ -11,12 +11,12 @@ const options = collegeOptions('CHUNCHEON');
 type College = (typeof options)[number]['value'];
 
 function College(
-  props: Pick<Parameters<typeof AuthSelect>[0], 'error' | 'disabled'> & { initial?: College },
+  props: Pick<Parameters<typeof Select>[0], 'error' | 'disabled'> & { initial?: College },
 ) {
   const { initial = null, ...state } = props;
   const [value, setValue] = useState<College | null>(initial);
   return (
-    <AuthSelect
+    <Select
       {...state}
       label={signupAcademicCopy.collegeLabel}
       placeholder={signupAcademicCopy.collegePlaceholder}

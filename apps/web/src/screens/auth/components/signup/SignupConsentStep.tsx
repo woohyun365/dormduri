@@ -19,7 +19,7 @@ import {
   type SignupConsentItem,
 } from '../../model/signupConsent';
 import { signupConsentCopy, signupFlowCopy } from '../../model/signupCopy';
-import { AuthCheckbox } from '../AuthCheckbox';
+import { Checkbox } from '@/screens/ui/form';
 import { LegalDocumentWindow } from '../LegalDocumentWindow';
 import { useArrivalTitle } from '@/screens/ui/form/focus';
 import { textLink } from '../textLink';
@@ -97,7 +97,7 @@ export function SignupConsentStep({
               detail={copy.stale.detail}
             />
           ) : null}
-          <AuthCheckbox
+          <Checkbox
             strong
             label={copy.all}
             checked={left === null}
@@ -176,7 +176,7 @@ function ConsentItems({
     <>
       <ul className="flex flex-col gap-2">
         <li className={itemBox}>
-          <AuthCheckbox
+          <Checkbox
             label={`${copy.required} ${copy.age}`}
             checked={checks.age}
             onChange={(checked) => onChange('age', checked)}
@@ -188,7 +188,7 @@ function ConsentItems({
             name={copy.terms}
             onView={() => setReading(bundle.termsOfService)}
             checkbox={
-              <AuthCheckbox
+              <Checkbox
                 label={`${copy.required} ${copy.terms}`}
                 checked={checks.terms}
                 onChange={(checked) => onChange('terms', checked)}
@@ -206,7 +206,7 @@ function ConsentItems({
             name={copy.collection}
             onView={() => setReading(bundle.personalDataCollectionUseConsent)}
             checkbox={
-              <AuthCheckbox
+              <Checkbox
                 label={`${copy.required} ${copy.collection}`}
                 checked={checks.collection}
                 onChange={(checked) => onChange('collection', checked)}
