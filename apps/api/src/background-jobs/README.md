@@ -30,14 +30,14 @@ leaf module이다.
 
 `job` 값은 고정된 여섯이다.
 
-| `job`                      | owner                                                     | 한 번의 실행                                           |
-| -------------------------- | --------------------------------------------------------- | ------------------------------------------------------ |
-| `lifecycle_sweep`          | `lifecycle/lifecycle-sweep.service.ts`                    | 주기·경계 sweep 한 번(task 전체)                       |
-| `retention_sweep`          | `lifecycle/retention-sweep.scheduler.ts`                  | 15분 주기 sweep 한 번(task 전체, 120초 상한)           |
-| `auth_mail_dispatcher`     | `auth/mail/auth-mail-dispatcher.service.ts`               | dispatch tick 한 번                                    |
-| `notification_dispatcher`  | `notifications/outbox/notification-dispatcher.service.ts` | dispatch tick 한 번                                    |
-| `chat_realtime_dispatcher` | `chat/realtime/chat-realtime-dispatcher.service.ts`       | dispatch와 replay window prune tick(prune 실패도 실패) |
-| `database_table_stats`     | `platform/database/database-table-stats.service.ts`       | watched table 통계 읽기와 gauge 갱신 한 번             |
+| `job`                      | owner                                                     | 한 번의 실행                                                                                         |
+| -------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `lifecycle_sweep`          | `lifecycle/lifecycle-sweep.service.ts`                    | 주기·경계 sweep 한 번(task 전체)                                                                     |
+| `retention_sweep`          | `lifecycle/retention-sweep.scheduler.ts`                  | 15분 주기 sweep 한 번(task 전체, 120초 상한)                                                         |
+| `auth_mail_dispatcher`     | `auth/mail/auth-mail-dispatcher.service.ts`               | dispatch tick 한 번                                                                                  |
+| `notification_dispatcher`  | `notifications/outbox/notification-dispatcher.service.ts` | dispatch tick 한 번                                                                                  |
+| `chat_realtime_dispatcher` | `chat/realtime/chat-realtime-dispatcher.service.ts`       | dispatch와 replay window prune tick(prune 실패도 실패). 채팅이 닫힌 동안 등록하지 않아 series가 없음 |
+| `database_table_stats`     | `platform/database/database-table-stats.service.ts`       | watched table 통계 읽기와 gauge 갱신 한 번                                                           |
 
 두 정리 sweep의 실행은 task가 하나라도 실패하면 실패, 아니면 성공으로 기록한다. 끝낸 task는 성공 시각을, 실패한 task는
 실패 수를 남기고, 꺼 둔 task와 120초 상한으로 다음 실행에 넘긴 task는 기록하지 않는다.
