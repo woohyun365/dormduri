@@ -648,7 +648,7 @@ export const expectedRoutes: ExpectedRoute[] = [
   },
   {
     controller: SupportController,
-    handler: 'turnOffOwnEmailReplies',
+    handler: 'setOwnEmailReplies',
     method: RequestMethod.PATCH,
     path: 'api/support/tickets/:ticketId/email-reply-consent',
     access: 'protected',

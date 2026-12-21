@@ -123,13 +123,17 @@ describe('support shared/API contract', () => {
     ).toBe(false);
   });
 
-  it('메일 알림 동의는 끄기만 받는다', () => {
-    expect(
-      updateSupportTicketEmailReplyConsentRequestSchema.parse({ emailReplyConsent: false }),
-    ).toEqual({ emailReplyConsent: false });
+  it('메일 알림 동의는 켜기와 끄기만 받는다', () => {
+    for (const emailReplyConsent of [true, false]) {
+      expect(
+        updateSupportTicketEmailReplyConsentRequestSchema.parse({ emailReplyConsent }),
+      ).toEqual({ emailReplyConsent });
+    }
     for (const body of [
-      { emailReplyConsent: true },
       {},
+      { emailReplyConsent: 'true' },
+      { emailReplyConsent: null },
+      { emailReplyConsent: true, status: 'CLOSED' },
       { emailReplyConsent: false, status: 'CLOSED' },
     ]) {
       expect(updateSupportTicketEmailReplyConsentRequestSchema.safeParse(body).success).toBe(false);
