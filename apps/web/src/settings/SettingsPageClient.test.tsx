@@ -1,0 +1,130 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveForLanding, useAuthSession } from '@/auth/hooks';
+import { makeCurrentUser } from '@/test/current-user';
+import SettingsPageClient from './SettingsPageClient';
+import { offline, ok, refused, stubBff } from './test-support/memberPage';
+
+const mockReplace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
+}));
+vi.mock('@/auth/hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/auth/hooks')>();
+  return { ...actual, useAuthSession: vi.fn(), leaveForLanding: vi.fn() };
+});
+
+const cancel = vi.fn();
+function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
+  vi.mocked(useAuthSession).mockReturnValue({
+    user: null,
+    status,
+    isLoading: status === 'loading',
+    code: undefined,
+    reconsentRequired: false,
+    retry: vi.fn(),
+    cancel,
+  });
+}
+
+const ME = 'GET /api/users/me';
+const LOGOUT = 'POST /api/auth/logout';
+const logoutButton = () => screen.getByRole('button', { name: '로그아웃' });
+
+// The settings hub (/settings): the signed-in gate, the one read and logging out.
+describe('SettingsPageClient', () => {
+  beforeEach(() => sessionIs('authenticated'));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the login address once it is read', async () => {
+    stubBff({ [ME]: [ok(makeCurrentUser())] });
+    render(<SettingsPageClient />);
+
+    expect(screen.getByText('계정 정보를 불러오고 있어요.')).toBeInTheDocument();
+    expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+  });
+
+  it('sends a visitor who is not signed in to the login that comes back here and reads nothing', () => {
+    sessionIs('unauthenticated');
+    const calls = stubBff({});
+    const { container } = render(<SettingsPageClient />);
+
+    expect(mockReplace).toHaveBeenCalledWith('/login?next=%2Fsettings');
+    expect(container).toBeEmptyDOMElement();
+    expect(calls).toEqual([]);
+  });
+
+  it('keeps every row when the read failed and reads again on 다시 불러오기', async () => {
+    stubBff({ [ME]: [offline, ok(makeCurrentUser())] });
+    render(<SettingsPageClient />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('계정 정보를 불러오지 못했어요');
+    expect(screen.getByRole('link', { name: /비밀번호 변경/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says a read that runs long is slow and still takes its answer', async () => {
+    vi.useFakeTimers();
+    let answer = (_reply: ReturnType<typeof ok>) => {};
+    stubBff({ [ME]: [new Promise((resolve) => (answer = resolve))] });
+    render(<SettingsPageClient />);
+
+    await act(() => vi.advanceTimersByTimeAsync(4_999));
+    expect(screen.getByText('계정 정보를 불러오고 있어요.')).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(screen.getByText('계정 정보를 불러오는 데 시간이 걸리고 있어요.')).toBeInTheDocument();
+    await act(async () => {
+      answer(ok(makeCurrentUser()));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText('member@example.com')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['AUTH_RECONSENT_REQUIRED', 403, '/reconsent?next=%2Fsettings'],
+    ['AUTH_REQUIRED', 401, '/login?next=%2Fsettings'],
+  ])('sends a read refused as %s to %s', async (code, status, path) => {
+    stubBff({
+      [ME]: [refused(status, code)],
+      'POST /api/auth/session/resolve': [ok({ status: 'unauthenticated' })],
+    });
+    render(<SettingsPageClient />);
+
+    await vi.waitFor(() => expect(mockReplace).toHaveBeenCalledWith(path));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('cuts the running session check, logs out once and leaves for the landing page', async () => {
+    const calls = stubBff({ [ME]: [ok(makeCurrentUser())], [LOGOUT]: [ok({ success: true })] });
+    render(<SettingsPageClient />);
+    await screen.findByText('member@example.com');
+
+    fireEvent.click(logoutButton());
+    fireEvent.click(logoutButton());
+
+    expect(cancel).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(leaveForLanding).toHaveBeenCalledTimes(1));
+    expect(calls.filter(({ call }) => call === LOGOUT)).toHaveLength(1);
+  });
+
+  it('says so when logging out failed and takes another try', async () => {
+    stubBff({ [ME]: [ok(makeCurrentUser())], [LOGOUT]: [offline, ok({ success: true })] });
+    render(<SettingsPageClient />);
+    await screen.findByText('member@example.com');
+
+    fireEvent.click(logoutButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('로그아웃하지 못했어요');
+    expect(leaveForLanding).not.toHaveBeenCalled();
+
+    fireEvent.click(logoutButton());
+    await vi.waitFor(() => expect(leaveForLanding).toHaveBeenCalledTimes(1));
+  });
+});

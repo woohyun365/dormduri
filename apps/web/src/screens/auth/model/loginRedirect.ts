@@ -6,8 +6,10 @@ import { AUTH_ARRIVAL_PATH } from './arrival';
 export const LOGIN_RETURN_PATH_ROOTS = [
   '/account',
   '/main',
+  '/me',
   '/notifications',
   '/reconsent',
+  '/settings',
   '/support',
 ] as const;
 

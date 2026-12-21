@@ -122,6 +122,8 @@ describe('web metadata baseline', () => {
     expect(PUBLIC_ROBOTS_DISALLOW).toContain('/main');
     expect(PUBLIC_ROBOTS_DISALLOW).toContain('/account');
     expect(PUBLIC_ROBOTS_DISALLOW).toContain('/reconsent');
+    expect(PUBLIC_ROBOTS_DISALLOW).toContain('/settings');
+    expect(PUBLIC_ROBOTS_DISALLOW).toContain('/me');
   });
 
   // A version address answers an old version: crawlers keep to the current page, which stays open.
