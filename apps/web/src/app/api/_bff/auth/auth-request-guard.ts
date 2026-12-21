@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { getWebEnv } from '@/config/env';
 import { startBffReliabilityMeasurement } from '@/app/api/_bff/reliability';
+import { inspectRequestOrigin } from '@/app/api/_bff/request-origin';
 
 type StrictRequestIssue = {
   code: string;
@@ -25,13 +25,6 @@ export type AuthMutationResponseBody = {
   fieldErrors?: unknown;
   retryAfterSeconds?: unknown;
 };
-
-export type AuthMutationRequestInspection =
-  | { trusted: true }
-  | {
-      trusted: false;
-      reason: 'CROSS_SITE_FETCH_METADATA' | 'ORIGIN_MISMATCH' | 'REFERER_MISMATCH';
-    };
 
 function buildRequestFieldErrors(issues: readonly StrictRequestIssue[]) {
   const fieldErrors: Record<string, string> = {};
@@ -66,41 +59,8 @@ function buildInvalidRequestResponse(code: string, fieldErrors?: Record<string, 
   );
 }
 
-function readHeaderOrigin(value: string | null): string | null {
-  if (!value) {
-    return null;
-  }
-  try {
-    return new URL(value).origin;
-  } catch {
-    return null;
-  }
-}
-
-export function inspectAuthMutationRequest(request: NextRequest): AuthMutationRequestInspection {
-  const fetchSite = request.headers.get('sec-fetch-site')?.toLowerCase();
-  if (fetchSite === 'cross-site') {
-    return { trusted: false, reason: 'CROSS_SITE_FETCH_METADATA' };
-  }
-
-  const expectedOrigin = new URL(getWebEnv().appUrl).origin;
-  const origin = readHeaderOrigin(request.headers.get('origin'));
-  if (origin && origin !== expectedOrigin) {
-    return { trusted: false, reason: 'ORIGIN_MISMATCH' };
-  }
-
-  if (!origin) {
-    const refererOrigin = readHeaderOrigin(request.headers.get('referer'));
-    if (refererOrigin && refererOrigin !== expectedOrigin) {
-      return { trusted: false, reason: 'REFERER_MISMATCH' };
-    }
-  }
-
-  return { trusted: true };
-}
-
 export function recordAuthMutationRequestInspection(request: NextRequest) {
-  const inspection = inspectAuthMutationRequest(request);
+  const inspection = inspectRequestOrigin(request);
   if (!inspection.trusted) {
     startBffReliabilityMeasurement({
       operation: `auth.request_guard.${inspection.reason.toLowerCase()}`,

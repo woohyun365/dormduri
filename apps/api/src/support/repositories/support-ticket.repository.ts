@@ -260,15 +260,16 @@ export class SupportTicketRepository {
     });
   }
 
-  /** Turns off the email copy of replies on the member's own ticket, in any status. Null when it is not theirs. */
-  async turnOffOwnedEmailReplies(input: {
+  /** Turns the email copy of replies on or off on the member's own ticket, in any status. Null when it is not theirs. */
+  async setOwnedEmailReplies(input: {
     ticketId: string;
     requesterUserId: string;
+    emailReplyConsent: boolean;
     now: Date;
   }): Promise<SupportTicketRecord | null> {
     const [ticket] = await this.prisma.supportTicket.updateManyAndReturn({
       where: { id: input.ticketId, requesterUserId: input.requesterUserId },
-      data: { emailReplyConsent: false, updatedAt: input.now },
+      data: { emailReplyConsent: input.emailReplyConsent, updatedAt: input.now },
       select: supportTicketSelect,
     });
     return ticket ?? null;

@@ -570,6 +570,10 @@
       "reason": "안내 문서·로컬 rehearsal 환경"
     },
     {
+      "globs": ["infra/load-test/**"],
+      "reason": "일회용 부하 시험 환경(운영 host에 싣지 않음)"
+    },
+    {
       "globs": [
         "apps/web/src/components/**",
         "apps/web/src/hooks/**",

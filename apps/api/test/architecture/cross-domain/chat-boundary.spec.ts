@@ -9,10 +9,6 @@ const workspaceRoot = join(apiRoot, '../..');
 const sharedSourceRoot = join(workspaceRoot, 'packages/shared/src');
 
 function walkTypeScriptFiles(root: string): string[] {
-  if (!existsSync(root)) {
-    return [];
-  }
-
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
     const path = join(root, entry.name);
     if (entry.isDirectory()) {

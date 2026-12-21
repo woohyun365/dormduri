@@ -95,7 +95,6 @@ function buildNoticeListPath(query: Partial<ListGlobalNoticesQuery> = {}): strin
     limit: query.limit,
     cursor: query.cursor,
     severity: query.severity,
-    relatedSeasonId: query.relatedSeasonId,
   })}`;
 }
 

@@ -439,6 +439,16 @@ describe('DB role grant table', () => {
     }
   });
 
+  it('사용자 API는 공지를 읽기만 하고, 닫기 기록은 읽고 더하기만 한다', () => {
+    // The backoffice owns notice writes. A member closes a notice once; the deletion worker removes the rows.
+    expect(rowsFor('GlobalNotice', 'app_runtime').map(describeRow)).toEqual([
+      'GlobalNotice,app_runtime,SELECT,',
+    ]);
+    expect(rowsFor('NoticeDismissal', 'app_runtime').map(describeRow)).toEqual([
+      'NoticeDismissal,app_runtime,SELECT INSERT,',
+    ]);
+  });
+
   it('worker·disclosure·backoffice는 정한 범위 밖 권한을 받지 않는다', () => {
     // The worker credential reaches AuthMailOutboxEvent to end a deleted member's queued legal revision notice
     // mails in the deletion transaction and to delete verification mail rows after 90 days (data-retention.md,
@@ -462,6 +472,8 @@ describe('DB role grant table', () => {
       'Season,retention_worker,SELECT,id seasonEndDate',
       'UserDismissedNotice,retention_worker,SELECT,userId',
       'UserDismissedNotice,retention_worker,DELETE,',
+      'NoticeDismissal,retention_worker,SELECT,userId',
+      'NoticeDismissal,retention_worker,DELETE,',
       'UserBookmark,retention_worker,SELECT,id seasonId',
       'UserBookmark,retention_worker,DELETE,',
       'UserBlock,retention_worker,SELECT,id blockerUserId blockedUserId unblockedAt',

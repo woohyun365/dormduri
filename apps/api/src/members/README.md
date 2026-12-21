@@ -30,8 +30,8 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
   둔다(`docs/policies/account.md` AC-R18).
 - `members`는 쓰기를 두지 않는다.
 - `members`는 `account-lifecycle`과 기능 module을 import하지 않고, profiles는 공개 contract·provider만 쓴다(`details/`·`targets/`·`mappers/`
-  금지, ESLint). 시즌 참여 노출 같은 기능 규칙을 두지 않는다(조건은 caller가 넘김).
-- `members`는 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일, retention의 `disclose*` 함수)를 import하지 않는다(ESLint).
+  금지, [API README 모듈 경계](../../README.md#9-모듈-경계)). 시즌 참여 노출 같은 기능 규칙을 두지 않는다(조건은 caller가 넘김).
+- `members`는 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일, retention의 `disclose*` 함수)를 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 `restrictions`).
 
 ## Where to change members behavior
 

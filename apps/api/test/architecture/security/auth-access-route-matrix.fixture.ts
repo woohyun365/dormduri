@@ -648,7 +648,7 @@ export const expectedRoutes: ExpectedRoute[] = [
   },
   {
     controller: SupportController,
-    handler: 'turnOffOwnEmailReplies',
+    handler: 'setOwnEmailReplies',
     method: RequestMethod.PATCH,
     path: 'api/support/tickets/:ticketId/email-reply-consent',
     access: 'protected',
@@ -660,6 +660,27 @@ export const expectedRoutes: ExpectedRoute[] = [
     method: RequestMethod.GET,
     path: 'api/notices',
     access: 'public',
+  },
+  {
+    controller: NoticesController,
+    handler: 'getGlobalNoticeBanner',
+    method: RequestMethod.GET,
+    path: 'api/notices/banner',
+    access: 'public',
+  },
+  {
+    controller: NoticesController,
+    handler: 'listGlobalNoticeDismissals',
+    method: RequestMethod.GET,
+    path: 'api/notices/dismissals',
+    access: 'protected',
+  },
+  {
+    controller: NoticesController,
+    handler: 'dismissGlobalNotice',
+    method: RequestMethod.POST,
+    path: 'api/notices/dismissals',
+    access: 'protected',
   },
   {
     controller: NoticesController,

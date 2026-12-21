@@ -13,6 +13,7 @@ export const COMPONENTS = [
   'rehearsal',
   'release',
   'tooling',
+  'load-test',
 ] as const;
 
 export default defineConfig({

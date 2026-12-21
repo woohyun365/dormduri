@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { forwardValidatedBffRequest } from '@/app/api/_bff/forward';
 import { buildSafeBffErrorResponse } from '@/app/api/_bff/security';
 
-const GLOBAL_NOTICE_QUERY_KEYS = ['limit', 'cursor', 'severity', 'relatedSeasonId'] as const;
+const GLOBAL_NOTICE_QUERY_KEYS = ['limit', 'cursor', 'severity'] as const;
 const GLOBAL_NOTICE_QUERY_KEY_SET = new Set<string>(GLOBAL_NOTICE_QUERY_KEYS);
 
 type GlobalNoticeQueryKey = (typeof GLOBAL_NOTICE_QUERY_KEYS)[number];
@@ -43,7 +43,6 @@ function buildGlobalNoticeListPath(request: NextRequest): string | NextResponse 
   query.set('limit', String(parsed.data.limit));
   if (parsed.data.cursor) query.set('cursor', parsed.data.cursor);
   if (parsed.data.severity) query.set('severity', parsed.data.severity);
-  if (parsed.data.relatedSeasonId) query.set('relatedSeasonId', parsed.data.relatedSeasonId);
 
   return `/api/notices?${query.toString()}`;
 }

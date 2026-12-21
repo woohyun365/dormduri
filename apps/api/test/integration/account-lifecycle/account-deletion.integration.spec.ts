@@ -81,6 +81,9 @@ describe('account deletion integration', () => {
   });
 
   it('탈퇴 수락은 그 회원의 기본 정보 행과 닫은 안내 행을 지우고 다른 회원 행은 둔다', async () => {
+    await fixture.adminPrisma.globalNotice.create({
+      data: { id: 'notice-1', title: '제목', summary: '요약', body: '본문' },
+    });
     for (const userId of ['user-leaving', 'user-staying']) {
       await fixture.seedVerifiedUser({
         userId,
@@ -89,6 +92,9 @@ describe('account deletion integration', () => {
       });
       await fixture.adminPrisma.userDismissedNotice.create({
         data: { userId, noticeKey: 'integration-notice' },
+      });
+      await fixture.adminPrisma.noticeDismissal.create({
+        data: { userId, noticeId: 'notice-1' },
       });
     }
     const accessToken = await fixture.issueAccessToken(
@@ -105,9 +111,18 @@ describe('account deletion integration', () => {
     const remaining = async (userId: string) => ({
       basics: await fixture.adminPrisma.userProfileBasics.count({ where: { userId } }),
       dismissedNotices: await fixture.adminPrisma.userDismissedNotice.count({ where: { userId } }),
+      closedNotices: await fixture.adminPrisma.noticeDismissal.count({ where: { userId } }),
     });
-    await expect(remaining('user-leaving')).resolves.toEqual({ basics: 0, dismissedNotices: 0 });
-    await expect(remaining('user-staying')).resolves.toEqual({ basics: 1, dismissedNotices: 1 });
+    await expect(remaining('user-leaving')).resolves.toEqual({
+      basics: 0,
+      dismissedNotices: 0,
+      closedNotices: 0,
+    });
+    await expect(remaining('user-staying')).resolves.toEqual({
+      basics: 1,
+      dismissedNotices: 1,
+      closedNotices: 1,
+    });
   });
 
   it('계정 삭제 요청은 현재 비밀번호가 틀리면 계정을 비식별화하지 않는다', async () => {

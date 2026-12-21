@@ -95,6 +95,16 @@
         "infra/observability/compose.images.yml"
       ]
     },
+    "user-host-load-test": {
+      "classification": "rehearsal-only",
+      "project": "dormduri-web",
+      "files": [
+        "infra/user-host/compose.yml",
+        "infra/user-host/api/compose.yml",
+        "infra/observability/compose.images.yml",
+        "infra/load-test/compose.load-test.yml"
+      ]
+    },
     "user-host-rehearsal": {
       "classification": "rehearsal-only",
       "project": "dormduri-user-host-rehearsal",

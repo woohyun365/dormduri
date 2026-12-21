@@ -37,13 +37,17 @@ describe('notices architecture boundary', () => {
   it('keeps notice owner files in application/composition/errors/mappers/query/repository boundaries', () => {
     const requiredFiles = [
       'application/notices.service.ts',
+      'cache/global-notice.cache.ts',
+      'commands/dismiss-global-notice.command.ts',
       'composition/notices.providers.ts',
       'composition/notices.exports.ts',
       'errors/notices.errors.ts',
       'mappers/global-notice.presenter.ts',
       'queries/global-notice.query.ts',
+      'queries/global-notice-dismissal.query.ts',
       'queries/global-notice-list.cursor.ts',
       'repositories/global-notice.repository.ts',
+      'repositories/notice-dismissal.repository.ts',
     ];
 
     expect(requiredFiles.filter((relativePath) => !pathExists(relativePath))).toEqual([]);
