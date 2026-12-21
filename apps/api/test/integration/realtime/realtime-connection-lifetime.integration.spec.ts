@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import { Inject, Module, type INestApplication } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import {
@@ -16,18 +16,27 @@ import { io, Manager, type Socket as ClientSocket } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../../src/app.module.js';
+import { AuthModule } from '../../../src/auth/auth.module.js';
 import { AuthMailOutboxWriter } from '../../../src/auth/mail/auth-mail-outbox-writer.service.js';
 import { RevokeUserSessionsCommand } from '../../../src/auth/sessions/revoke-user-sessions.command.js';
-import { CHAT_REALTIME_NAMESPACE } from '../../../src/chat/realtime/chat-realtime.constants.js';
 import { NOTIFICATION_REALTIME_NAMESPACE } from '../../../src/notifications/realtime/notification-realtime.constants.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import { createHttpAdapter } from '../../../src/platform/http/http-adapter.js';
+import { RealtimeConnectionLimiterService } from '../../../src/realtime/connection/realtime-connection-limiter.service.js';
+import { RealtimeGatewayBase } from '../../../src/realtime/connection/realtime-gateway.base.js';
+import {
+  REALTIME_TICKET_CONSUMER_PORT,
+  type RealtimeTicketConsumerPort,
+} from '../../../src/realtime/connection/realtime-ticket-consumer.port.js';
 import { REALTIME_CONNECTION_LIFETIME_SETTINGS } from '../../../src/realtime/lifetime/realtime-connection-lifetime.service.js';
+import { RealtimeConnectionRegistry } from '../../../src/realtime/lifetime/realtime-connection-registry.service.js';
 import {
   REALTIME_LISTEN_PORT,
   type RealtimeListenPort,
 } from '../../../src/realtime/listen/realtime-listen.port.js';
 import { RealtimeMetricsService } from '../../../src/realtime/observability/realtime.metrics.js';
+import { registerRealtimeNamespace } from '../../../src/realtime/namespaces/register-realtime-namespace.js';
+import { RealtimeModule } from '../../../src/realtime/realtime.module.js';
 import realtimePlatformConfig from '../../../src/realtime/realtime-platform.config.js';
 import { RealtimeClusterAdapterService } from '../../../src/realtime/transport/realtime-cluster-adapter.service.js';
 import { RealtimeIoAdapter } from '../../../src/realtime/transport/realtime-io.adapter.js';
@@ -60,6 +69,29 @@ const ENV = {
   REALTIME_WS_CONCURRENT_USER_LIMIT: '100',
 };
 
+// The API registers one namespace, so the case of two namespaces on one transport adds its own.
+const PROBE_REALTIME_NAMESPACE = '/realtime-probe';
+
+class ProbeRealtimeGateway extends RealtimeGatewayBase {
+  constructor(
+    connectionLimiter: RealtimeConnectionLimiterService,
+    realtimeMetrics: RealtimeMetricsService,
+    @Inject(REALTIME_TICKET_CONSUMER_PORT) ticketConsumer: RealtimeTicketConsumerPort,
+    connections: RealtimeConnectionRegistry,
+  ) {
+    super(connectionLimiter, realtimeMetrics, ticketConsumer, connections);
+  }
+}
+
+@Module({
+  imports: [RealtimeModule, AuthModule],
+  providers: registerRealtimeNamespace({
+    namespace: PROBE_REALTIME_NAMESPACE,
+    gateway: ProbeRealtimeGateway,
+  }),
+})
+class ProbeRealtimeModule {}
+
 interface RealtimeInstance {
   readonly app: INestApplication;
   readonly url: string;
@@ -79,7 +111,7 @@ async function startInstance(
     vi.stubEnv(key, value);
   }
   try {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule, ProbeRealtimeModule] })
       .overrideProvider(REALTIME_CONNECTION_LIFETIME_SETTINGS)
       .useValue({ recheckIntervalMs })
       .compile();
@@ -172,7 +204,7 @@ describe('Realtime connection lifetime across two API instances', () => {
   /** Connects and waits until the server counted the socket, which it does right before it registers it. */
   async function connectWith(instance: RealtimeInstance, ticket: string): Promise<Connection> {
     const before = instance.metrics().totalConnections;
-    const socket = io(`${instance.url}${CHAT_REALTIME_NAMESPACE}`, {
+    const socket = io(`${instance.url}${NOTIFICATION_REALTIME_NAMESPACE}`, {
       transports: ['websocket'],
       auth: { ticket },
       extraHeaders: { Origin: ORIGIN },
@@ -399,7 +431,7 @@ describe('Realtime connection lifetime across two API instances', () => {
         extraHeaders: { Origin: ORIGIN },
         reconnection: false,
       });
-      const shared = [CHAT_REALTIME_NAMESPACE, NOTIFICATION_REALTIME_NAMESPACE].map(
+      const shared = [PROBE_REALTIME_NAMESPACE, NOTIFICATION_REALTIME_NAMESPACE].map(
         (namespace, index): Connection => {
           const socket = manager.socket(namespace, { auth: { ticket: tickets[index] } });
           const connection: Connection = { socket, told: [] };

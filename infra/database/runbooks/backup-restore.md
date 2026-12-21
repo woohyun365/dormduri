@@ -250,8 +250,8 @@ incident record·이슈에 남기지 않고, one-off는 건수만 낸다. incide
    `retentionSweep.failedTasks`·`notDrainedTasks`·`disabledTasks`가 비어 있어야 한다. 그날 파기 기록(`DataDisposalRecord`)에
    작업별 지운 건수가 늘었는지 자기 사람 조회 user로 본다. `seasonBlocked`가 1 이상이면 그 건수를 incident record에 적는다.
    `archiveJobsRetryScheduled`·`archiveJobsManualReview`가 1 이상이면 트래픽 뒤에도 15분 retention sweep이 다시 시도하므로
-   archive job 경보를 지켜본다. chat dispatcher가 지우는 채팅 전달 기록(`DR-R22`)은 트래픽을 연 뒤 dispatcher가 다시 돌 때
-   정리된다.
+   archive job 경보를 지켜본다. chat dispatcher가 지우는 채팅 전달 기록(`DR-R22`)은 그 dispatcher를
+   등록한 판에서만 트래픽을 연 뒤 정리된다. 채팅과 매칭이 모두 닫힌 동안에는 등록하지 않으므로 지우는 작업도 돌지 않는다.
 7. 노트북과 user host의 계정 파일과 임시 replay 디렉터리를 지우고, 임시 API container·secret 디렉터리·env 파일을 위 16처럼
    지운 뒤 운영 API를 복원본으로 바꿔 트래픽을 연다.
 

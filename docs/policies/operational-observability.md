@@ -64,7 +64,7 @@ Grafana로 본다. 집계 실패는 제품 요청을 바꾸지 않는다.
 
 ## Browser와 Web 관측 정책
 
-- **OO-R3** Browser는 runtime error, sampled Web Vitals와 표본 운영 span만 운영 관측 범위로 수집한다. 표본 운영 span은 page load·navigation·fetch 요청 span과 가입·로그인·비밀번호 변경의 FE 동작 span이고 이름·결과 종류·시간만 담는다.
+- **OO-R3** Browser는 runtime error, sampled Web Vitals와 표본 운영 span만 운영 관측 범위로 수집한다. 표본 운영 span은 page load·navigation·fetch 요청 span과 가입·로그인·비밀번호 변경의 FE 동작 span이고 이름·결과 종류·시간만 담는다. 여정 단계와 실시간 연결 실패는 이 범위와 따로 익명 집계 counter로만 센다(OO-R2·OO-R5).
 - Browser event와 span은 allowlist된 error/performance field만 허용한다. Span 이름은 route group이나 정해 둔 bounded 이름이고 raw pathname, query, hash와 경로 매개변수를 span 이름·attribute에 넣지 않는다.
 - Session Replay, heatmap, DOM autocapture, user identity 수집, Sentry Logs, User Feedback, 생성형 AI 기능과 release health(session 추적)는 사용하지 않는다.
 - Browser SDK는 쿠키와 브라우저 저장소를 쓰지 않는다. 이전 trace 연결은 memory에만 두고 전송 실패분을 브라우저에 저장하는 offline 전송은 쓰지 않는다.
@@ -128,3 +128,4 @@ Transaction·span 이름은 route template이고 4xx 응답은 오류로 보내�
 | 2026-12-17 | 운영 DB 금지 대상을 개발·test seed·fixture로 좁히고 reference data는 배포 `reference` 단계가 맡는다.                                                   | #820                      |
 | 2026-12-18 | 오류 event·표본 span의 보존 문장에 Sentry가 접속 IP로 계산하는 지역 정보도 저장하지 않는다는 것과 조직 가림 규칙·시험 event 확인을 더했다(Owner 확인). | #1269                     |
 | 2026-12-21 | 실시간 연결 실패의 이유별 익명 집계 `OO-R5`를 정했다(Owner 확인).                                                                                      | #1360                     |
+| 2026-12-21 | `OO-R3` browser 수집 범위에 여정 단계와 실시간 연결 실패는 따로 익명 집계 counter로만 센다고 적었다(Owner 확인).                                       | #1370                     |

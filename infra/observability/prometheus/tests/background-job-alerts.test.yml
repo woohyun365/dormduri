@@ -68,8 +68,9 @@ tests:
       - eval_time: 66m
         alertname: BackgroundJobRepeatedFailures
         exp_alerts: []
-  # 60초 기준 dispatcher 셋: 15초마다 성공하다 300초에 멈춤. time() - 300 > 60은 6분 15초에 처음 참이고 1분 뒤 울린다.
-  # 실패: notification은 30·60·90초(2분 창 안의 셋), chat realtime은 30·105·180초(셋이 2분을 넘게 퍼짐)라 울리지 않는다.
+  # 60초 기준 dispatcher 둘: 15초마다 성공하다 300초에 멈춤. time() - 300 > 60은 6분 15초에 처음 참이고 1분 뒤 울린다.
+  # 실패: notification은 30·60·90초(2분 창 안의 셋)라 울리고, auth mail은 30·105·180초(셋이 2분을 넘게 퍼짐)라 울리지 않는다.
+  # chat realtime은 등록하지 않는 작업이라 같은 때 멈추고 2분 창 안에서 셋 실패해도 두 경보가 울리지 않는다.
   - interval: 15s
     input_series:
       - series: 'api_background_job_last_success_timestamp_seconds{job="api",instance="api:4000",exported_job="auth_mail_dispatcher"}'
@@ -80,8 +81,10 @@ tests:
         values: '0+15x20 300x20'
       - series: 'api_background_job_failures_total{job="api",instance="api:4000",exported_job="notification_dispatcher"}'
         values: '0 0 1 1 2 2 3x34'
-      - series: 'api_background_job_failures_total{job="api",instance="api:4000",exported_job="chat_realtime_dispatcher"}'
+      - series: 'api_background_job_failures_total{job="api",instance="api:4000",exported_job="auth_mail_dispatcher"}'
         values: '0 0 1x4 2x4 3x30'
+      - series: 'api_background_job_failures_total{job="api",instance="api:4000",exported_job="chat_realtime_dispatcher"}'
+        values: '0 0 1 1 2 2 3x34'
     alert_rule_test:
       - eval_time: 4m
         alertname: BackgroundJobStalled
@@ -97,10 +100,6 @@ tests:
               summary: 정리 작업의 마지막 성공이 작업 주기의 3배보다 오래됐습니다.
               runbook: infra/observability/runbooks/production-stack.md#경보-대응
           - exp_labels: { severity: warning, service: api, exported_job: notification_dispatcher }
-            exp_annotations:
-              summary: 정리 작업의 마지막 성공이 작업 주기의 3배보다 오래됐습니다.
-              runbook: infra/observability/runbooks/production-stack.md#경보-대응
-          - exp_labels: { severity: warning, service: api, exported_job: chat_realtime_dispatcher }
             exp_annotations:
               summary: 정리 작업의 마지막 성공이 작업 주기의 3배보다 오래됐습니다.
               runbook: infra/observability/runbooks/production-stack.md#경보-대응

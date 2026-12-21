@@ -63,6 +63,17 @@ export const CHAT_LIFECYCLE_PROVIDERS: Provider[] = [
   },
 ];
 
+// The HTTP message send uses both (send rate limit and its rejection metric). The gateway shares them.
+export const CHAT_MESSAGE_RATE_LIMIT_PROVIDERS: Provider[] = [
+  ChatRealtimeMetricsService,
+  ChatRealtimeRateLimiterService,
+];
+
+/**
+ * The `/chat` namespace, its outbox dispatcher and what only they use. ChatModule does not register this list while chat
+ * is closed: an unused dispatcher would poll the database every second. Opening chat adds it to CHAT_PROVIDERS with the
+ * RealtimeModule and BackgroundJobsModule imports, and brings back the `chat_realtime_dispatcher` alert conditions.
+ */
 export const CHAT_REALTIME_PROVIDERS: Provider[] = [
   ChatRealtimeAuthService,
   ChatRealtimeDispatcherService,
@@ -70,9 +81,7 @@ export const CHAT_REALTIME_PROVIDERS: Provider[] = [
     namespace: CHAT_REALTIME_NAMESPACE,
     gateway: ChatRealtimeGateway,
   }),
-  ChatRealtimeMetricsService,
   ChatRealtimePublisher,
-  ChatRealtimeRateLimiterService,
   {
     provide: REALTIME_DISPATCHER_CONFIG_PORT,
     useExisting: chatRealtimeConfig.KEY,
@@ -82,5 +91,5 @@ export const CHAT_REALTIME_PROVIDERS: Provider[] = [
 export const CHAT_PROVIDERS: Provider[] = [
   ...CHAT_APPLICATION_PROVIDERS,
   ...CHAT_LIFECYCLE_PROVIDERS,
-  ...CHAT_REALTIME_PROVIDERS,
+  ...CHAT_MESSAGE_RATE_LIMIT_PROVIDERS,
 ];

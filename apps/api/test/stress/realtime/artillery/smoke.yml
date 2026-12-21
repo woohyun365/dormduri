@@ -14,10 +14,8 @@ config:
     auth:
       ticket: '{{ $env.STRESS_REALTIME_TICKET }}'
 scenarios:
-  - name: chat realtime smoke
+  - name: notification realtime smoke
     engine: socketio
-    beforeScenario: validateRealtimeScenario
     flow:
-      - function: emitRealtimeSubscribe
-      - function: emitRealtimeUnsubscribe
+      - function: holdRealtimeConnection
       - function: recordRealtimeDisconnect

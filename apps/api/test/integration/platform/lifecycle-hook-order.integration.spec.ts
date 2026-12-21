@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthMailDispatcherService } from '../../../src/auth/mail/auth-mail-dispatcher.service.js';
-import { ChatRealtimeDispatcherService } from '../../../src/chat/realtime/chat-realtime-dispatcher.service.js';
 import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
 import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
 import { NotificationOutboxDispatcherService } from '../../../src/notifications/outbox/notification-dispatcher.service.js';
@@ -18,7 +17,6 @@ import { cleanupIntegrationTestResources } from '../_support/integration-suite.j
 // hierarchy, so this pins the order the API relies on across framework upgrades.
 const WORKERS = [
   AuthMailDispatcherService,
-  ChatRealtimeDispatcherService,
   NotificationOutboxDispatcherService,
   LifecycleSweepService,
   RetentionSweepScheduler,
