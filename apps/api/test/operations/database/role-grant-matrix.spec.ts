@@ -62,6 +62,7 @@ const ADMIN_TABLES = [
   'AdminTotpCredential',
   'AdminRecoveryCode',
   'AdminInvitation',
+  'AdminPasswordReset',
   'AdminSession',
   'AdminWebAuthnChallenge',
   'AdminRoleAssignment',
@@ -82,6 +83,7 @@ const ADMIN_RETENTION_DELETE_TABLES = [
   'AdminSession',
   'AdminWebAuthnChallenge',
   'AdminInvitation',
+  'AdminPasswordReset',
 ];
 const USER_API_ROLES = ['app_runtime', 'retention_worker', 'retention_disclosure'] as const;
 // Backoffice-owned content tables (notices, FAQs) where backoffice_runtime may delete rows. The notice and FAQ
