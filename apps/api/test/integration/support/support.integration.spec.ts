@@ -382,12 +382,19 @@ describe('Support integration', () => {
       expect((await statusChangedAt(id)).getTime()).toBeGreaterThan(longAgo.getTime());
     }
 
+    // WAITING_OPERATOR to WAITING_USER, then WAITING_USER again.
+    const operator = { id: 'user-b', gender: 'F', campus: 'CHUNCHEON' } as const;
+    for (let write = 0; write < 2; write += 1) {
+      await age(id);
+      await supportService().replyAsOperator(operator, id, {
+        body: '운영자 답변',
+        status: 'WAITING_USER',
+      });
+      expect((await statusChangedAt(id)).getTime()).toBeGreaterThan(longAgo.getTime());
+    }
+
     await age(id);
-    await supportService().resolveAsOperator(
-      { id: 'user-b', gender: 'F', campus: 'CHUNCHEON' },
-      id,
-      { status: 'CLOSED' },
-    );
+    await supportService().resolveAsOperator(operator, id, { status: 'CLOSED' });
     expect((await statusChangedAt(id)).getTime()).toBeGreaterThan(longAgo.getTime());
 
     // Turning the email copy off is not a status write.

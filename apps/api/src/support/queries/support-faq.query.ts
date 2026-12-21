@@ -1,9 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  ListSupportFaqQuery,
-  SupportFaqDetailResponse,
-  SupportFaqListResponse,
-} from '@repo/shared/support';
+import type { SupportFaqSurface, SupportTicketCategory } from '@repo/database/enums';
+import type { SupportFaqDetailResponse, SupportFaqListResponse } from '@repo/shared/support';
 import { supportErrors } from '../errors/support.errors.js';
 import {
   toSupportFaqDetailResponse,
@@ -15,11 +12,12 @@ import { SupportFaqRepository } from '../repositories/support-faq.repository.js'
 export class SupportFaqQuery {
   constructor(private readonly repository: SupportFaqRepository) {}
 
-  async list(query: ListSupportFaqQuery): Promise<SupportFaqListResponse> {
-    const records = await this.repository.listPublished({
-      surface: query.surface ?? 'SUPPORT_CENTER',
-      category: query.category,
-    });
+  /** `SupportFaqCache` names the surface: a request without one reads the support center. */
+  async list(query: {
+    surface: SupportFaqSurface;
+    category?: SupportTicketCategory | null;
+  }): Promise<SupportFaqListResponse> {
+    const records = await this.repository.listPublished(query);
     return toSupportFaqListResponse(records);
   }
 

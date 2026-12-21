@@ -290,7 +290,7 @@ SupportTicketMessage,ticketId,reference
 SupportTicketMessage,senderType,operational
 SupportTicketMessage,senderUserId,reference
 SupportTicketMessage,body,content
-SupportTicketMessage,operatorAuditEventId,operational
+SupportTicketMessage,operatorAuditEventId,reference
 SupportTicketMessage,createdAt,operational
 SupportFaqArticle,id,reference
 SupportFaqArticle,category,operational
