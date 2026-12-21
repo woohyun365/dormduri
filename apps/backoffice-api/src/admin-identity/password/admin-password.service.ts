@@ -1,3 +1,4 @@
+import { lockAdminAccountRow } from '@repo/database/sql';
 import type { PasswordChangeRequest, PasswordResetCompleteRequest } from '@repo/shared/backoffice';
 import { adminActor, type AdminAuditWriter } from '../../audit/admin-audit-writer.js';
 import type {
@@ -14,14 +15,17 @@ import {
   issuePasswordReset,
   PASSWORD_RESET_TTL_MS,
   passwordResetCodeHash,
+  revokePendingPasswordResets,
   type IssuedPasswordReset,
 } from './password-reset.js';
 
 /**
  * Operator password change and reset (OA-R13). A new password never logs anyone in: the next login
- * still needs a passkey, or a re-registration factor for a recovery-scope session (OA-R2). The
- * transactions are serializable with account deactivation, so a deactivated account never gets a
- * password hash or a usable reset code back (OA-R6).
+ * still needs a passkey, or a re-registration factor for a recovery-scope session (OA-R2).
+ *
+ * A new password is stored under the account row lock that login attempts take, so an old-password
+ * login either finishes first and is ended here, or reads the new hash. The same lock and the
+ * serializable issue keep a password hash or a usable code from a deactivated account (OA-R6).
  */
 export class AdminPasswordService {
   constructor(
@@ -41,12 +45,13 @@ export class AdminPasswordService {
   ): Promise<void> {
     const passwordHash = await this.passwords.hash(input.newPassword);
     const now = this.clock.now();
-    await this.prisma.serializable(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
+      const active = await this.lockActiveAccount(tx, session.accountId);
       const current = await tx.adminSession.findFirst({
-        where: { id: session.sessionId, revokedAt: null, account: { status: 'ACTIVE' } },
+        where: { id: session.sessionId, revokedAt: null },
         select: { id: true },
       });
-      if (!current) {
+      if (!active || !current) {
         throw new BackofficeApiError('session_required');
       }
       await this.replacePassword(tx, session.accountId, passwordHash, now);
@@ -123,12 +128,13 @@ export class AdminPasswordService {
     }
     const { id: resetId, accountId } = reset;
     const passwordHash = await this.passwords.hash(input.newPassword);
-    await this.prisma.serializable(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
+      const active = await this.lockActiveAccount(tx, accountId);
       const consumed = await tx.adminPasswordReset.updateMany({
         where: usable,
         data: { usedAt: now },
       });
-      if (consumed.count !== 1) {
+      if (!active || consumed.count !== 1) {
         throw new BackofficeApiError('authentication_failed');
       }
       await this.replacePassword(tx, accountId, passwordHash, now);
@@ -148,8 +154,18 @@ export class AdminPasswordService {
   }
 
   /**
+   * Takes the row lock first. The transaction stays READ COMMITTED: a serializable snapshot would be
+   * taken before the wait, and the writes after it would miss a login that committed meanwhile.
+   */
+  private async lockActiveAccount(tx: BackofficeTransaction, accountId: string): Promise<boolean> {
+    const [account] = await tx.$queryRawTyped(lockAdminAccountRow(accountId));
+    return account?.status === 'ACTIVE';
+  }
+
+  /**
    * The hash row is replaced, not updated: backoffice_runtime has no UPDATE on it. A login that
-   * passed the password step with the old password ends here too, before its second factor.
+   * passed the password step with the old password ends here too, before its second factor, and so
+   * does a reset code that is still pending: it would replace the password just chosen.
    */
   private async replacePassword(
     tx: BackofficeTransaction,
@@ -159,6 +175,7 @@ export class AdminPasswordService {
   ): Promise<void> {
     await tx.adminPasswordCredential.deleteMany({ where: { accountId } });
     await tx.adminPasswordCredential.create({ data: { accountId, passwordHash } });
+    await revokePendingPasswordResets(tx, accountId, now);
     await tx.adminWebAuthnChallenge.updateMany({
       where: { accountId, purpose: 'AUTHENTICATION', usedAt: null },
       data: { usedAt: now },

@@ -275,6 +275,21 @@ describe('operator password change and reset (OA-R13)', () => {
     expect(rows).toEqual([]);
   });
 
+  it('ends the pending reset code when the operator changes the password', async () => {
+    const operator = await newOperator();
+    await reauthenticate(test, owner);
+    const { code } = (await issue(operator.accountId).expect(200)).body as { code: string };
+    await reauthenticate(test, operator);
+    await test.http
+      .post('/auth/password')
+      .set(bearer(operator.token))
+      .send({ newPassword: NEW_PASSWORD })
+      .expect(204);
+    expect((await resetsOf(operator.accountId))[0]?.revokedAt).not.toBeNull();
+    await complete(code, 'yet another long password').expect(401);
+    await passwordStep(test, operator.email, NEW_PASSWORD).expect(200);
+  });
+
   it('uses a code once when two requests bring it at the same time', async () => {
     const operator = await newOperator();
     await reauthenticate(test, owner);
@@ -285,6 +300,142 @@ describe('operator password change and reset (OA-R13)', () => {
     ]);
     expect(answers.map((answer) => answer.status).sort()).toEqual([204, 401]);
     expect(await auditOf('PASSWORD_RESET_COMPLETE', operator.accountId)).toHaveLength(1);
+  });
+
+  /** Sessions waiting on a lock while they use this suite's account table. */
+  const waitingOnAccount = async () => {
+    const { rows } = await sandbox.admin.query<{ waiting: number }>(
+      `SELECT count(DISTINCT blocked.pid)::int AS waiting
+       FROM pg_locks blocked
+       JOIN pg_locks used ON used.pid = blocked.pid AND used.relation = $1::regclass
+       WHERE NOT blocked.granted`,
+      [sandbox.table('AdminAccount')],
+    );
+    return rows[0]!.waiting;
+  };
+
+  /** Queues both requests on the account row lock in this order, then lets them run. */
+  async function inLockOrder<A, B>(
+    accountId: string,
+    first: () => PromiseLike<A>,
+    second: () => PromiseLike<B>,
+  ): Promise<[A, B]> {
+    const queued = async <T>(start: () => PromiseLike<T>, position: number) => {
+      let settled = false;
+      const answer = Promise.resolve(start()).finally(() => (settled = true));
+      await expect
+        .poll(async () => settled || (await waitingOnAccount()) >= position, { timeout: 5_000 })
+        .toBe(true);
+      return { answer };
+    };
+    await sandbox.admin.query('BEGIN');
+    try {
+      await sandbox.admin.query(
+        `SELECT 1 FROM ${sandbox.table('AdminAccount')} WHERE "id" = $1 FOR NO KEY UPDATE`,
+        [accountId],
+      );
+      const one = await queued(first, 1);
+      const two = await queued(second, 2);
+      await sandbox.admin.query('COMMIT');
+      return await Promise.all([one.answer, two.answer]);
+    } catch (error) {
+      await sandbox.admin.query('ROLLBACK');
+      throw error;
+    }
+  }
+
+  /** The two ways to a new password, ready to send. */
+  const newPasswordRequests = {
+    change: async (operator: RegisteredOperator) => {
+      await reauthenticate(test, operator);
+      return () =>
+        test.http
+          .post('/auth/password')
+          .set(bearer(operator.token))
+          .send({ newPassword: NEW_PASSWORD });
+    },
+    reset: async (operator: RegisteredOperator) => {
+      await reauthenticate(test, owner);
+      const { code } = (await issue(operator.accountId).expect(200)).body as { code: string };
+      return () => complete(code);
+    },
+  };
+
+  it.each(['change', 'reset'] as const)(
+    'refuses the old password to a login that waits behind the %s',
+    async (way) => {
+      const operator = await newOperator();
+      const send = await newPasswordRequests[way](operator);
+      const [replaced, login] = await inLockOrder(operator.accountId, send, () =>
+        passwordStep(test, operator.email),
+      );
+      expect([replaced.status, login.status]).toEqual([204, 401]);
+    },
+  );
+
+  it.each(['change', 'reset'] as const)(
+    'ends the challenge of an old-password login that ran just before the %s',
+    async (way) => {
+      const operator = await newOperator();
+      const send = await newPasswordRequests[way](operator);
+      const [login, replaced] = await inLockOrder(
+        operator.accountId,
+        () => passwordStep(test, operator.email),
+        send,
+      );
+      expect([login.status, replaced.status]).toEqual([200, 204]);
+      await test.http
+        .post('/auth/login/passkey')
+        .send({
+          challengeId: login.body.challengeId,
+          credential: operator.authenticator.authenticate(login.body.options),
+        })
+        .expect(401);
+    },
+  );
+
+  it('leaves no password on an account deactivated around a reset, whichever comes first', async () => {
+    const deactivate = (accountId: string) => () =>
+      test.http
+        .post(`/accounts/${accountId}/deactivate`)
+        .set(bearer(owner.token))
+        .send({ reason: 'left the team' });
+    const passwordsOf = async (accountId: string) =>
+      (
+        await sandbox.admin.query<{ accountId: string }>(
+          `SELECT "accountId" FROM ${sandbox.table('AdminPasswordCredential')} WHERE "accountId" = $1`,
+          [accountId],
+        )
+      ).rows;
+
+    const reset = await newOperator();
+    const sendFirst = await newPasswordRequests.reset(reset);
+    const after = await inLockOrder(reset.accountId, sendFirst, deactivate(reset.accountId));
+    expect(after.map((answer) => answer.status)).toEqual([204, 204]);
+    expect(await passwordsOf(reset.accountId)).toEqual([]);
+
+    const ended = await newOperator();
+    const sendLast = await newPasswordRequests.reset(ended);
+    const before = await inLockOrder(ended.accountId, deactivate(ended.accountId), sendLast);
+    expect(before.map((answer) => answer.status)).toEqual([204, 401]);
+    expect(await passwordsOf(ended.accountId)).toEqual([]);
+  });
+
+  it('ends the session of a login that finished just before the reset', async () => {
+    const operator = await newOperator();
+    const send = await newPasswordRequests.reset(operator);
+    const started = await passwordStep(test, operator.email).expect(200);
+    const [login, replaced] = await inLockOrder(
+      operator.accountId,
+      () =>
+        test.http.post('/auth/login/passkey').send({
+          challengeId: started.body.challengeId,
+          credential: operator.authenticator.authenticate(started.body.options),
+        }),
+      send,
+    );
+    expect([login.status, replaced.status]).toEqual([200, 204]);
+    await test.http.get('/auth/session').set(bearer(login.body.session.token)).expect(401);
   });
 
   it('counts code entries toward the process-wide login ceiling', async () => {

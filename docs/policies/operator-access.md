@@ -93,9 +93,9 @@ API는 RRPD 열람 기능을 더하는 변경이 이 절을 지키도록 만든�
 
 13. **OA-R13** 운영자는 passkey 재인증(OA-R4) 뒤 자기 비밀번호를 바꾸고, 바꾸면 그 session을 뺀 자기 session이 모두 끝난다. 비밀번호를
     잊은 운영자에게는 owner가 재인증 뒤 재설정 code를 낸다. 자기 계정과 비활성 계정에는 내지 못한다. code는 15분 동안 한 번만 쓰고
-    hash로만 두며, 새 code를 내거나 계정을 비활성화하면 앞 대기 code는 취소된다. code로는 비밀번호만 바뀌고 그 계정의 session이 모두
-    끝난다. 로그인은 여전히 OA-R2를 따르므로 code만으로는 들어올 수 없다. code 발급·사용과 비밀번호 변경은 관리자 감사에 남기고, 발급할
-    때마다 경보를 낸다.
+    hash로만 두며, 새 code를 내거나 계정을 비활성화하거나 그 계정의 비밀번호를 바꾸면 앞 대기 code는 취소된다. code로는 비밀번호만
+    바뀌고 그 계정의 session이 모두 끝난다. 로그인은 여전히 OA-R2를 따르므로 code만으로는 들어올 수 없다. code 발급·사용과
+    비밀번호 변경은 관리자 감사에 남기고, 발급할 때마다 경보를 낸다.
 14. **OA-R14** 앱 안의 절차로 풀 수 없을 때만 Owner가 SSM 일회성 명령(`owner-recovery`)으로 owner 역할을 회수하거나(`revoke-owner`)
     비밀번호 재설정 code를 낸다(`issue-password-reset`). `revoke-owner`는 대상이 활성 owner이고 회수 뒤에도 활성 owner가 남을 때만 하고 그
     계정의 session을 끝낸다. `issue-password-reset`은 대상 밖의 활성 owner가 없을 때만 하고 code는 OA-R13과 같다. 두 명령 모두 활성

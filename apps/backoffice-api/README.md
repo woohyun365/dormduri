@@ -62,8 +62,9 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   (`POST /accounts/:accountId/password-reset`, `admin:account:password-reset`)를 session 없는 `POST /auth/password-reset`이 받아
   비밀번호를 바꾸고 그 계정의 session을 모두 끝낸다. 이 route는 로그인 route와 같은 분당 상한을 쓰고, 없는·쓰인·만료·취소된 code에 같은
   거절을 준다. code는 15분·1회용이고 `password-reset:` 접두를 붙인 hash만 `AdminPasswordReset`에 둔다. 같은 계정에 새 code를 내거나 계정을
-  비활성화하면 대기 code를 같은 transaction에서 취소한다. 비밀번호가 바뀌면 옛 비밀번호로 받아 둔 로그인 challenge도 쓸 수
-  없다(`OA-R13`, `src/admin-identity/password`).
+  비활성화하거나 비밀번호를 바꾸면 대기 code를 같은 transaction에서 취소한다. 비밀번호가 바뀌면 옛 비밀번호로 받아 둔 로그인 challenge도 쓸 수
+  없다. 비밀번호 교체는 로그인 시도와 같은 계정 행 잠금을 먼저 잡고 로그인은 잠근 뒤 hash를 읽으므로, 둘이 겹쳐도 옛 비밀번호로 연
+  로그인은 남지 않는다(`OA-R13`, `src/admin-identity/password`).
 
 ## 4. 권한과 직무 분리
 
