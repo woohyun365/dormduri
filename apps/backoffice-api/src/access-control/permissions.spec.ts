@@ -40,7 +40,7 @@ describe('backoffice permissions', () => {
   it('computes permissions from roles and nothing else', () => {
     expect([...permissionsForRoles([])]).toEqual([]);
     expect([...permissionsForRoles(['AUDITOR'])]).toEqual(['admin:audit:read']);
-    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(18);
+    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(19);
   });
 
   it('gives the content role notices and FAQs and no permission that opens member personal data (D-BOF2)', () => {
@@ -99,6 +99,13 @@ describe('backoffice permissions', () => {
 
   it('counts the owner and legal approver roles as legal approvers', () => {
     expect(LEGAL_APPROVER_ROLES).toEqual(['OWNER', 'LEGAL_APPROVER']);
+  });
+
+  it('lets only the owner role issue a password reset code (OA-R13)', () => {
+    const holders = Object.entries(ROLE_PERMISSIONS)
+      .filter(([, permissions]) => permissions.includes('admin:account:password-reset'))
+      .map(([role]) => role);
+    expect(holders).toEqual(['OWNER']);
   });
 
   it('lets only the owner role decide role changes', () => {

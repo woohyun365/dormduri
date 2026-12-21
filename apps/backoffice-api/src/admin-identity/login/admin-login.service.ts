@@ -81,7 +81,7 @@ export class AdminLoginService {
       select: {
         id: true,
         status: true,
-        passwordCredential: { select: { passwordHash: true } },
+        passwordCredential: { select: { accountId: true } },
       },
     });
     if (!account || account.status !== 'ACTIVE' || !account.passwordCredential) {
@@ -90,11 +90,18 @@ export class AdminLoginService {
       throw new BackofficeApiError('authentication_failed');
     }
     const accountId = account.id;
-    const passwordHash = account.passwordCredential.passwordHash;
     return this.attempt<PasswordStepResult>(accountId, 'password', requestId, {
       whileLocked: () => this.passwords.verifyDummy(input.password),
       run: async (tx, now) => {
-        if (!(await this.passwords.verify(passwordHash, input.password))) {
+        // Read under the lock: a change or reset this attempt waited for already replaced the hash.
+        const credential = await tx.adminPasswordCredential.findUnique({
+          where: { accountId },
+          select: { passwordHash: true },
+        });
+        if (
+          !credential ||
+          !(await this.passwords.verify(credential.passwordHash, input.password))
+        ) {
           return { kind: 'failed' };
         }
         const factors = await tx.adminAccount.findUniqueOrThrow({

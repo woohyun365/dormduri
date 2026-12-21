@@ -71,6 +71,7 @@ describe('backoffice login, sessions and recovery (OA-R2~OA-R5)', () => {
         'admin:access:request',
         'admin:account:deactivate',
         'admin:account:invite',
+        'admin:account:password-reset',
         'admin:appeal:decide',
         'admin:audit:read',
         'admin:audit:review',

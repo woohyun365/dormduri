@@ -53,7 +53,7 @@ wrong-password 로그인 동시 4개와 화면 요청 반복, 약 3분, cgroup `
 | Alloy                   |      0.10 |  96MiB | 96MiB(page cache, anon 18~47MiB) | 96MiB(page cache, anon 55MiB)    |
 | bootstrap-owner one-off |      없음 | 256MiB | 124~133MiB(등록 code를 낼 때만)  | 재지 않음(one-off가 끝나 지워짐) |
 
-상시 limit 합계는 960MiB이고 one-off가 돌 때 1216MiB다. 2GB host의 사용 가능 memory(약 1.9GiB)에서 약 900MiB 이상이 남는다. Alloy의
+같은 host lock을 쓰는 앱 밖 owner 명령 one-off(`owner-recovery`)도 limit이 256MiB이고, 그 peak는 재지 않았다. 상시 limit 합계는 960MiB이고 one-off가 돌 때 1216MiB다(두 one-off는 함께 돌지 않는다). 2GB host의 사용 가능 memory(약 1.9GiB)에서 약 900MiB 이상이 남는다. Alloy의
 peak는 WAL page cache가 limit까지 찬 것이라 cgroup이 되찾는다. 운영에서도 limit에서 page cache를 되찾으며 OOM이 0이라 96MiB를
 유지하고, `anon`이 limit의 80%(77MiB)를 넘거나 OOM·restart가 생기면 128MiB로 올린다(상시 합계 992MiB). 실제 host 지표가 이 표와 어긋나면
 [백오피스 단계 배포의 경보 대응](../../backoffice-stage-deploy.md#경보-대응)에 따라 limit을 다시 정한다.

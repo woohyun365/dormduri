@@ -29,14 +29,18 @@ export function AccountTable({
   accounts,
   selfAccountId,
   canDeactivate,
+  canResetPassword,
   pending,
   onDeactivate,
+  onResetPassword,
 }: {
   readonly accounts: readonly Account[];
   readonly selfAccountId: string;
   readonly canDeactivate: boolean;
+  readonly canResetPassword: boolean;
   readonly pending: boolean;
   readonly onDeactivate: (accountId: string) => void;
+  readonly onResetPassword: (account: Account) => void;
 }) {
   return (
     <TableRegion label="운영자 계정 표">
@@ -87,17 +91,33 @@ export function AccountTable({
                 <TimeText text={formatKstShort(account.lastLoginAt)} />
               </td>
               <td className={`${TD} text-right`}>
-                {canDeactivate && account.status === 'ACTIVE' && account.id !== selfAccountId ? (
-                  <Button
-                    tone="danger"
-                    size="sm"
-                    disabled={pending}
-                    onClick={() => onDeactivate(account.id)}
-                  >
-                    <Icon name="ban" className="size-4" />
-                    비활성화
-                    <span className="sr-only"> {account.displayName}</span>
-                  </Button>
+                {account.status === 'ACTIVE' && account.id !== selfAccountId ? (
+                  <span className="flex flex-wrap justify-end gap-2">
+                    {canResetPassword ? (
+                      <Button
+                        tone="secondary"
+                        size="sm"
+                        disabled={pending}
+                        onClick={() => onResetPassword(account)}
+                      >
+                        <Icon name="refresh" className="size-4" />
+                        비밀번호 재설정 code 발급
+                        <span className="sr-only"> {account.displayName}</span>
+                      </Button>
+                    ) : null}
+                    {canDeactivate ? (
+                      <Button
+                        tone="danger"
+                        size="sm"
+                        disabled={pending}
+                        onClick={() => onDeactivate(account.id)}
+                      >
+                        <Icon name="ban" className="size-4" />
+                        비활성화
+                        <span className="sr-only"> {account.displayName}</span>
+                      </Button>
+                    ) : null}
+                  </span>
                 ) : null}
               </td>
             </tr>

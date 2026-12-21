@@ -84,7 +84,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 | RRPD anchor `RetentionCase`                 | INSERT, `id` 열 SELECT                              | DML                                      | SELECT                 | `id` 열 SELECT      |
 | RRPD 그 밖(5)                               | —                                                   | DML                                      | `ArchiveJob` 밖 SELECT | —                   |
 | `_prisma_migrations`                        | `finished_at`·`rolled_back_at` 열 SELECT(readiness) | —                                        | —                      | SELECT              |
-| 관리자 table(11, `Admin*`)                  | —                                                   | —                                        | —                      | secret·content 제외 |
+| 관리자 table(12, `Admin*`)                  | —                                                   | —                                        | —                      | secret·content 제외 |
 
 관리자 table은 백오피스 role 둘만 쓰고 사용자 API role 둘(`app_runtime`·`retention_worker`)과 `retention_disclosure`는 권한이 없다.
 
@@ -98,10 +98,10 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   고치거나 지우는 제품 code는 worker 연결의 탈퇴 archive뿐이다.
 - `backoffice_runtime`: 자격 증명 table 넷은 SELECT·INSERT·DELETE(비활성화 때 지움)와 쓰는 열만 UPDATE(passkey 서명
   counter·마지막 사용 시각, TOTP 비밀·확인·마지막 시간 단계, 복구 code 사용 시각. 비밀번호 hash는 UPDATE 없음), 계정·초대·
-  session·WebAuthn challenge·역할 부여·승인 요청은 SELECT·INSERT와 결정·회수·운영 열만 UPDATE(계정 이메일·이름·익명화 시각은
+  비밀번호 재설정 code·session·WebAuthn challenge·역할 부여·승인 요청은 SELECT·INSERT와 결정·회수·운영 열만 UPDATE(계정 이메일·이름·익명화 시각은
   없음), 감사 `AdminAuditEvent`는 SELECT와 `occurredAt`을 뺀 열의 INSERT(append-only, 감사 시각은 늘 DB 시계).
 - `backoffice_retention`: 정리 조건에 쓰는 열만 SELECT(secret·content·identifier 없음), 감사·역할 부여·승인 요청·session·
-  challenge·초대 DELETE(3년 폐기, 끝난 인증 상태 7일 정리), 비활성 계정 익명화 열(`email`·`displayName`·`anonymizedAt`·
+  challenge·초대·비밀번호 재설정 code DELETE(3년 폐기, 끝난 인증 상태 7일 정리), 비활성 계정 익명화 열(`email`·`displayName`·`anonymizedAt`·
   `updatedAt`)만 UPDATE. INSERT는 없다. 감사 FK `Restrict`는 감사가 가리키는 관리자 계정·승인 요청을, 역할 부여의 FK는 승인
   요청을 먼저 지우지 못하게 한다. 감사가 역할 부여를 가리키는 것은 값(`targetType`·`targetId`)이라 DB가 막지 않으므로 정리
   작업이 그 감사 행을 먼저 폐기한 뒤 역할 부여를 지운다([data-retention.md DR-R5](../../docs/policies/data-retention.md)).
@@ -411,8 +411,8 @@ Procedure 14).
 - autovacuum: 삭제·갱신이 잦은 table(outbox 3개, auth 정리 5개, `ArchiveJob`·`RetentionAccessLog`·
   `DataDisposalRecord`)의 `pg_stat_user_tables` dead tuple 비율과 마지막 autovacuum 시각을 본다. 사용자 API가 같은 값을
   15분마다 `api_db_table_*` gauge로 낸다(`table` label은 소문자 table 이름, `apps/api/src/platform/database/README.md`). 백오피스 API는
-  관리자 기록 정리 작업이 지우거나 고치는 관리자 table 일곱(`AdminAuditEvent`·`AdminRoleAssignment`·`AdminApprovalRequest`·
-  `AdminAccount`·`AdminSession`·`AdminWebAuthnChallenge`·`AdminInvitation`)의 같은 값을 15분마다 `backoffice_db_table_*` gauge로
+  관리자 기록 정리 작업이 지우거나 고치는 관리자 table 여덟(`AdminAuditEvent`·`AdminRoleAssignment`·`AdminApprovalRequest`·
+  `AdminAccount`·`AdminSession`·`AdminWebAuthnChallenge`·`AdminInvitation`·`AdminPasswordReset`)의 같은 값을 15분마다 `backoffice_db_table_*` gauge로
   낸다(`table` label은 PostgreSQL이 저장한 table 이름, `apps/backoffice-api/src/platform/observability/backoffice-table-stats.ts`). dead tuple이 live의
   20%를 넘는 상태가 하루 넘게 이어지는 table만 table별 storage parameter(낮은 `autovacuum_vacuum_scale_factor`)를
   migration으로 둔다.

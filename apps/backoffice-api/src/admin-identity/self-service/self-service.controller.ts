@@ -1,9 +1,11 @@
 import { Body, Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';
 import {
   passkeyRegistrationRequestSchema,
+  passwordChangeRequestSchema,
   reauthenticationRequestSchema,
   totpConfirmRequestSchema,
   type PasskeyRegistrationRequest,
+  type PasswordChangeRequest,
   type ReauthenticationRequest,
   type TotpConfirmRequest,
 } from '@repo/shared/backoffice';
@@ -11,11 +13,15 @@ import { SessionRoute } from '../../access-control/route-access.js';
 import type { AdminRequestSession } from '../../platform/http/request-context.js';
 import { CurrentSession, RequestId } from '../../platform/http/request-decorators.js';
 import { ZodPipe } from '../../platform/http/zod-pipe.js';
+import { AdminPasswordService } from '../password/admin-password.service.js';
 import { AdminSelfService } from './admin-self-service.js';
 
 @Controller('auth')
 export class SelfServiceController {
-  constructor(@Inject(AdminSelfService) private readonly self: AdminSelfService) {}
+  constructor(
+    @Inject(AdminSelfService) private readonly self: AdminSelfService,
+    @Inject(AdminPasswordService) private readonly passwords: AdminPasswordService,
+  ) {}
 
   @Get('session')
   @SessionRoute({ allowRecovery: true })
@@ -65,6 +71,18 @@ export class SelfServiceController {
     @RequestId() requestId: string,
   ) {
     return this.self.registerPasskey(session, body, requestId);
+  }
+
+  /** The operator's other sessions end; this one stays. */
+  @Post('password')
+  @SessionRoute({ reauthentication: true })
+  @HttpCode(204)
+  async changePassword(
+    @CurrentSession() session: AdminRequestSession,
+    @Body(new ZodPipe(passwordChangeRequestSchema)) body: PasswordChangeRequest,
+    @RequestId() requestId: string,
+  ) {
+    await this.passwords.changeOwn(session, body, requestId);
   }
 
   @Post('totp/confirm')

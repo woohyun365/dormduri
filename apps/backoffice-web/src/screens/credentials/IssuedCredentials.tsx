@@ -5,6 +5,7 @@ import type { IssuedTotp } from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
 import { Button } from '@/ui/Button';
 import { TextField } from '@/ui/fields';
+import { formatKstDetail } from '@/ui/format';
 import { Notice } from '@/ui/Notice';
 import { useFailure, type ResultMessage } from '@/ui/result-message';
 
@@ -30,6 +31,38 @@ export function RecoveryCodeList({ codes }: { readonly codes: readonly string[] 
         ))}
       </ol>
     </div>
+  );
+}
+
+/**
+ * An invitation or password reset code an owner hands over. It stays until the operator leaves the page, also after a
+ * drawer closed (README §3).
+ */
+export function OneTimeCode({
+  title,
+  code,
+  expiresAt,
+  note,
+  testId,
+}: {
+  readonly title: string;
+  readonly code: string;
+  readonly expiresAt: string;
+  readonly note: string;
+  readonly testId: string;
+}) {
+  return (
+    <Notice tone="success" role="status">
+      <span className="flex flex-col gap-1">
+        <span>{title} 이 화면을 떠나면 다시 볼 수 없습니다.</span>
+        <span className="font-code break-all" data-testid={testId}>
+          {code}
+        </span>
+        <span>
+          {formatKstDetail(expiresAt)}까지 한 번 쓸 수 있습니다. {note}
+        </span>
+      </span>
+    </Notice>
   );
 }
 

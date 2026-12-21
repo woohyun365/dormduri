@@ -169,7 +169,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
 - 고른 선택지: 주기 작업. 정리 sweep과 outbox dispatcher는 사용자 API instance 하나 안에서 돌고, 작업마다 마지막 성공 시각과
   실패 수를 공통 metric으로 낸다([Background job metrics](../../../apps/api/src/background-jobs/README.md)). Rollout은 옛
   container를 멈춘 뒤 새 container를 시작해 두 container의 작업이 겹치지 않게 한다. 관리자 기록 정리(감사 3년 폐기, 끝난 승인 요청·
-  회수된 역할 부여 3년 폐기, 비활성 관리자 계정 익명화, 끝난 session·WebAuthn challenge·초대 7일 정리)는 사용자 API sweep이 아니라
+  회수된 역할 부여 3년 폐기, 비활성 관리자 계정 익명화, 끝난 session·WebAuthn challenge·초대·비밀번호 재설정 code 7일 정리)는 사용자 API sweep이 아니라
   백오피스 API instance 하나의 예약 작업이 `backoffice_retention`으로 돈다([data-retention.md DR-R5](../../policies/data-retention.md),
   [data-retention.md DR-R6](../../policies/data-retention.md)). 작업마다 실행 위치는 하나다. 사용자 API의 예약 실행은 상태 전이
   (`lifecycle_sweep`, 5분과 시즌 경계)와 archive job·보존 기한 파기(`retention_sweep`, 15분) 둘이고, 파기 작업마다 예외를 격리하고

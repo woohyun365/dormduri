@@ -2426,6 +2426,8 @@ enum AdminSessionRevocationReason {
   ROLE_REVOKED
   ACCOUNT_LOCKED
   ACCOUNT_DEACTIVATED
+  PASSWORD_CHANGED
+  PASSWORD_RESET
 }
 
 enum AdminWebAuthnChallengePurpose {
@@ -2500,6 +2502,10 @@ enum AdminAuditAction {
   LEGAL_WITHDRAW_REJECT
   LEGAL_REQUEST_CANCEL
   TARGET_VIEW
+  PASSWORD_CHANGE
+  PASSWORD_RESET_ISSUE
+  PASSWORD_RESET_COMPLETE
+  OWNER_REVOKE
 }
 
 enum AdminAuditTargetType {
@@ -2544,6 +2550,8 @@ model AdminAccount {
   roleAssignments        AdminRoleAssignment[]
   sentInvitations        AdminInvitation[]        @relation("AdminInvitationInvitedBy")
   acceptedInvitation     AdminInvitation?         @relation("AdminInvitationAcceptedAccount")
+  passwordResets         AdminPasswordReset[]     @relation("AdminPasswordResetAccount")
+  issuedPasswordResets   AdminPasswordReset[]     @relation("AdminPasswordResetIssuedBy")
   requestedApprovals     AdminApprovalRequest[]   @relation("AdminApprovalRequestRequestedBy")
   decidedApprovals       AdminApprovalRequest[]   @relation("AdminApprovalRequestDecidedBy")
   targetedApprovals      AdminApprovalRequest[]   @relation("AdminApprovalRequestTargetAccount")
@@ -2618,6 +2626,24 @@ model AdminInvitation {
   webAuthnChallenges AdminWebAuthnChallenge[]
 
   @@index([email])
+  @@index([expiresAt])
+}
+
+// A 15-minute one-time code that sets a new password (operator-access.md OA-R13, OA-R14). Only the hash is stored. An
+// owner issues it in the app; the out-of-band command issues it as the system, with no issuing account.
+model AdminPasswordReset {
+  id                String        @id @default(uuid())
+  accountId         String
+  codeHash          String        @unique
+  issuedByAccountId String?
+  expiresAt         DateTime      @db.Timestamptz(3)
+  usedAt            DateTime?     @db.Timestamptz(3)
+  revokedAt         DateTime?     @db.Timestamptz(3)
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
+  account           AdminAccount  @relation("AdminPasswordResetAccount", fields: [accountId], references: [id], onDelete: Restrict)
+  issuedBy          AdminAccount? @relation("AdminPasswordResetIssuedBy", fields: [issuedByAccountId], references: [id], onDelete: Restrict)
+
+  @@index([accountId])
   @@index([expiresAt])
 }
 

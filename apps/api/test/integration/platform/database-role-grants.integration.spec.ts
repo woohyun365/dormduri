@@ -38,6 +38,7 @@ const ADMIN_TABLES = [
   'AdminTotpCredential',
   'AdminRecoveryCode',
   'AdminInvitation',
+  'AdminPasswordReset',
   'AdminSession',
   'AdminWebAuthnChallenge',
   'AdminRoleAssignment',

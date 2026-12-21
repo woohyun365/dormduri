@@ -47,6 +47,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<AdminRole, readonly BackofficePer
   [AdminRole.OWNER]: [
     'admin:account:invite',
     'admin:account:deactivate',
+    'admin:account:password-reset',
     'admin:access:request',
     'admin:access:approve',
     'admin:audit:read',

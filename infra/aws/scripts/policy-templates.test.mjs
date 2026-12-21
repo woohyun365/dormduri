@@ -447,6 +447,14 @@ test('the committed backoffice role templates name the backoffice-cd workflow, e
   );
 });
 
+// 앱 밖 owner 회수·재설정 code document(OA-R14)는 Owner 관리 권한으로만 보낸다.
+test('no role template names the owner recovery document', () => {
+  const files = readPolicyTemplates(repoRoot);
+  const roles = Object.keys(files).filter((path) => path.startsWith('infra/aws/iam/'));
+  assert.ok(roles.includes('infra/aws/iam/backoffice-deploy-role.permissions.json'));
+  for (const path of roles) assert.doesNotMatch(files[path], /owner-recovery/u, path);
+});
+
 test('no CD role template names the synthetic account document', () => {
   const files = readPolicyTemplates(repoRoot);
   const roles = Object.keys(files).filter((path) => path.startsWith('infra/aws/iam/'));

@@ -2,15 +2,15 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import {
-  BACKOFFICE_PASSWORD_MAX_LENGTH,
-  BACKOFFICE_PASSWORD_MIN_LENGTH,
-  type IssuedTotp,
-  type RegistrationOptionsResponse,
-} from '@repo/shared/backoffice';
+import type { IssuedTotp, RegistrationOptionsResponse } from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
 import { attempt, createPasskey } from '@/client/passkeys';
 import { RecoveryCodeList, TotpEnrollment } from '@/screens/credentials/IssuedCredentials';
+import {
+  NewPasswordFields,
+  PASSWORD_MISMATCH,
+  typedPassword,
+} from '@/screens/credentials/NewPasswordFields';
 import { Button } from '@/ui/Button';
 import { errorMessage } from '@/ui/error-messages';
 import { TextField } from '@/ui/fields';
@@ -66,9 +66,9 @@ export function RegistrationScreen() {
   ) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const password = String(form.get('password') ?? '');
-    if (password !== String(form.get('passwordConfirm') ?? '')) {
-      setError('두 비밀번호가 같지 않습니다.');
+    const password = typedPassword(form);
+    if (password === null) {
+      setError(PASSWORD_MISMATCH);
       return;
     }
     const label = String(form.get('passkeyLabel') ?? '').trim();
@@ -139,27 +139,7 @@ export function RegistrationScreen() {
             <dt className="font-medium text-fg-label">이름</dt>
             <dd className="text-fg-neutral">{step.invitation.displayName}</dd>
           </dl>
-          <TextField
-            id="registration-password"
-            name="password"
-            type="password"
-            label="비밀번호"
-            hint={`${BACKOFFICE_PASSWORD_MIN_LENGTH}자 이상 ${BACKOFFICE_PASSWORD_MAX_LENGTH}자 이하입니다.`}
-            autoComplete="new-password"
-            minLength={BACKOFFICE_PASSWORD_MIN_LENGTH}
-            maxLength={BACKOFFICE_PASSWORD_MAX_LENGTH}
-            required
-          />
-          <TextField
-            id="registration-password-confirm"
-            name="passwordConfirm"
-            type="password"
-            label="비밀번호 확인"
-            autoComplete="new-password"
-            minLength={BACKOFFICE_PASSWORD_MIN_LENGTH}
-            maxLength={BACKOFFICE_PASSWORD_MAX_LENGTH}
-            required
-          />
+          <NewPasswordFields idPrefix="registration" label="비밀번호" />
           <TextField
             id="registration-passkey-label"
             name="passkeyLabel"
