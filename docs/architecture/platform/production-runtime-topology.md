@@ -208,9 +208,12 @@ flowchart TB
 #### User public ingress와 BFF trust
 
 초기 User App ingress는 upstream CDN/LB 없이 **containerized Nginx 하나에서 HTTPS/WSS를 종료**한다.
-Public Web/API virtual host는 분리한다. Browser Web `/api/auth/*`는 Web/BFF로, direct API/Socket.IO는
-API host로 들어간다. Web/BFF는 Web transit의 Web 주소만 허용하는 Nginx private listener를 거쳐 API로 간다(listener 주소를
-transit에 bind하면 network가 container 시작 뒤 붙을 때 nginx가 뜨지 못해, 모든 주소에서 듣고 `allow`·`deny`로 거른다).
+공개 host는 Web 하나이고 공개 API host는 없다. Browser의 HTTP 요청은 모두 Web/BFF로 들어가고, Socket.IO만 같은 host의 정확 경로
+`/socket.io/` 하나로 BFF를 거치지 않고 API로 간다([BFF 결정 기록](../decisions/bff.md)). 이 경로는 아직 닫혀 있어 ingress가
+'준비 중' 503으로 답한다. 실제 host에서 forwarding trust를 확인한 뒤 따로 연다.
+
+Web/BFF는 Web transit의 Web 주소만 허용하는 Nginx private listener를 거쳐 API로 간다(listener 주소를 transit에 bind하면
+network가 container 시작 뒤 붙을 때 nginx가 뜨지 못해, 모든 주소에서 듣고 `allow`·`deny`로 거른다).
 
 Public edge는 caller forwarded identity를 무시하고 원본 socket IP로 XFF를 덮어쓴다. Web은 단일 IP만
 검증해 전달하고 private listener는 exact Web peer ACL 통과 후 그 identity를 유지한다. Private 경유
@@ -226,8 +229,8 @@ collector peer의 token-protected metrics만 중계하며 API trust CIDR에 obse
 Public IPv6는 explicit dual-stack IPAM/listener로 지원하고 내부 transit은 IPv4를 유지할 수 있다.
 
 API 단계 첫 구성은 user host ingress(`infra/user-host/ingress/`)에 private listener와 Web·API transit만 둔다. 가입·로그인을 여는
-변경이 API의 forwarding trust를 그 private listener의 API transit 주소 범위 하나로 켠다(`HTTP_TRUST_PROXY_CIDRS`, #1137). 공개 API
-host는 이용자 API를 여는 단계가 더한다([repository 구조](#repository와-deploy-구조-목표)).
+변경이 API의 forwarding trust를 그 private listener의 API transit 주소 범위 하나로 켠다(`HTTP_TRUST_PROXY_CIDRS`, #1137).
+이용자 API를 여는 단계도 공개 API host를 더하지 않고 ingress가 Web으로 보내는 BFF 경로를 더한다.
 실제 hostname/TLS/peer 관찰·network isolation·distinct-client/transport 검증 및 rollout/rollback
 증거가 없으면 forwarding trust 활성화는 승인되지 않는다. Source/정적 검증은 release evidence를 대신하지 않는다.
 

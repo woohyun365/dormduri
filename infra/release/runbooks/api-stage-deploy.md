@@ -117,7 +117,8 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 5. 밖에서 외부 smoke(`infra/user-host/scripts/external-smoke.mjs --mode=serving`)를 돌린다. 공개 API 주소가 없으므로 공개 경로의
    응답은 API가 있든 없든 같다([경로와 응답](../../user-host/README.md#경로와-응답) 원본 표의 HTTPS 행). API를 Web보다 먼저
    배포하므로 이때 떠 있는 ingress는 직전 Web 쌍일 수 있다. 외부 smoke는 그 ingress가 '준비 중'으로 닫던 조각
-   (`ingress-smoke.mjs` `PREVIOUS_COMING_SOON_SEGMENTS`) 안 경로의 '준비 중'도 받는다.
+   (`ingress-smoke.mjs` `PREVIOUS_COMING_SOON_SEGMENTS`) 안 경로의 '준비 중'도 받고, 그 ingress에 아직 없던 경로(같은 파일의
+   `previousNotFound` 사례)의 404 화면도 받는다.
 6. 성공하면 tag·record job이 deploy image tag와 Release를 남긴다. Release의 `components`는 `미판정`으로 시작한다. Operator가
    evidence를 본 뒤 Release 본문을 고친다. `deploy` 기록의 DB migration 줄에는 host `RESULT=` 줄의 `migrateStarted`(UTC)를
    옮겨 적는다(데이터가 망가졌을 때의 PITR 기준 시각). `rollback`·`maintenance` 기록의 DB 항목은 `해당 없음(이 실행은 DB를

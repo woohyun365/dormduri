@@ -14,6 +14,7 @@
 - `connection/realtime-gateway.base.ts`: `RealtimeGatewayBase`. 제품 gateway가 상속해 공통 연결 순서를 쓴다.
 - `connection/realtime-ticket-consumer.port.ts`: 연결 ticket을 소비해 `RealtimeConnectionUser`(사용자 id, ticket을 발급한 session id, 계정 종류 `member`·`synthetic`)를 돌려주는 port.
 - `lifetime/realtime-connection-lifetime.module.ts`: `RealtimeConnectionLifetimeModule.register({ imports })`. 열린 연결의 수명을 맡는다. AppModule이 판정 port(`REALTIME_CONNECTION_STANDING_PORT`, `lifetime/realtime-connection-standing.port.ts`)를 묶은 module을 넘긴다. auth가 그 port를 구현하고 platform은 auth를 import하지 않는다.
+- 브라우저가 알린 연결 실패는 `RealtimeModule`이 export하는 metric recorder의 `recordClientConnectionFailure(reason)`로만 센다. 신호를 받는 route는 auth가 소유한다.
 - `realtime.tokens.ts`: dispatcher config·dispatch metric port token. 제품 composition이 config를 provide하고 dispatch metric port는 `RealtimeModule`이 export한다. user room 발행은 namespace를 가진 제품 module의 publisher가 소유한다.
 
 ## Directory responsibilities
@@ -24,7 +25,7 @@
 - `connection/`: 연결 limiter(`realtime:connect:ip|user|concurrent-user`와 ticket 발급의 `realtime:ticket:user|ip`), gateway base, ticket 소비 port.
 - `lifetime/`: 열린 연결 registry, 판정 port, session이 끝난 연결을 끊는 수명 service와 그 module.
 - `namespaces/`: namespace 등록 API와 gateway class별 namespace 기록.
-- `observability/`: `api_realtime_*` metric 정의와 recorder.
+- `observability/`: `api_realtime_*` metric 정의와 recorder. 브라우저 연결 실패 `api_realtime_client_connection_failures_total{reason}`은 계약의 이유 셋을 process 시작 때 0으로 두어 첫 실패부터 증가로 보인다.
 - `realtime.constants.ts`: `user:<id>` room. 연결 거부 event `realtime.error`와 거부 code는 공유 계약 `@repo/shared/realtime`(`REALTIME_ERROR_EVENT`·`realtimeErrorCodeSchema`)을 쓴다.
 
 ## Connection order
@@ -75,7 +76,8 @@
 - 연결 인증 순서와 연결 한도: `connection/`.
 - 열린 연결을 끊는 때와 재검증 간격: `lifetime/`. 무엇이 session의 끝인지는 auth의 판정 port 구현이 정한다.
 - 새 namespace: 제품 module provider에 `registerRealtimeNamespace(...)`.
-- Realtime ticket 발급·소비(route, DB 행, 판정): auth `realtime-tickets/` owner.
+- Realtime ticket 발급·소비(route, DB 행, 판정)와 브라우저 연결 실패 신호 route: auth `realtime-tickets/` owner.
+- 공개 ingress의 socket 경로와 upgrade 전달 설정: [user host README](../../../../infra/user-host/README.md). 공개 경로는 아직 닫혀 있다.
 - Chat realtime thread subscription and message flow: chat realtime owner.
 - Notification realtime delivery and outbox: notifications realtime/outbox owner.
 - Auth session transport and ticket validation: auth sessions/access owner.
