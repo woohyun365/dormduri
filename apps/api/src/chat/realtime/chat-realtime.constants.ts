@@ -1,6 +1,4 @@
 export const CHAT_REALTIME_NAMESPACE = '/chat';
-export const CHAT_REALTIME_TICKET_TTL_SECONDS = 60;
-export const CHAT_REALTIME_TICKET_SCOPE = 'chat:realtime';
 
 export const CHAT_REALTIME_EVENT_NAME = 'chat.event';
 /** Thread subscription failures; connection rejections use the platform `realtime.error`. */

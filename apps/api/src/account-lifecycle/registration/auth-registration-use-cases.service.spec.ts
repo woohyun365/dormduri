@@ -160,7 +160,7 @@ describe('AuthRegistrationUseCases', () => {
       campus: 'CHUNCHEON',
       displayIdentity: { nickname: '테스터' },
     });
-    await expect(useCases.signup(input as never, null, requestContext)).resolves.toMatchObject({
+    await expect(useCases.signup(input, null, requestContext)).resolves.toMatchObject({
       success: true,
       accessToken: 'access-token',
       renewalToken: 'renewal-token',

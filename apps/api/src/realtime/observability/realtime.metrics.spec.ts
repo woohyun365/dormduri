@@ -139,6 +139,40 @@ describe('RealtimeMetricsService', () => {
       ],
     ]);
   });
+
+  it('ticket 빈도 거부는 namespace 없는 rate_limit, 합성 계정 거부는 그 namespace의 auth 거부로 센다', () => {
+    const domainMetrics = makeDomainMetrics();
+    const metrics = new RealtimeMetricsService(domainMetrics);
+
+    metrics.recordTicketRateLimitRejection('realtime:ticket:user');
+    metrics.recordTicketRateLimitRejection('realtime:ticket:ip');
+    metrics.recordConnectionAuthFailure('/chat', 'synthetic_account');
+
+    expect(metrics.snapshot()).toMatchObject({
+      authFailures: { synthetic_account: 1 },
+      rateLimitRejections: { 'realtime:ticket:user': 1, 'realtime:ticket:ip': 1 },
+    });
+    expect(domainMetrics.incrementCounter.mock.calls).toEqual([
+      [
+        {
+          name: 'api_realtime_rejections_total',
+          labels: { namespace: 'none', reason: 'rate_limit', scope: 'realtime:ticket:user' },
+        },
+      ],
+      [
+        {
+          name: 'api_realtime_rejections_total',
+          labels: { namespace: 'none', reason: 'rate_limit', scope: 'realtime:ticket:ip' },
+        },
+      ],
+      [
+        {
+          name: 'api_realtime_rejections_total',
+          labels: { namespace: '/chat', reason: 'synthetic_account', scope: 'auth' },
+        },
+      ],
+    ]);
+  });
 });
 
 function makeDomainMetrics() {

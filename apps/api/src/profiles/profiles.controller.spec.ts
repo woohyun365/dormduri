@@ -23,7 +23,7 @@ describe('ProfilesController', () => {
     profilesService.getProfileByUserId.mockResolvedValue({ id: 'target-user' });
 
     await expect(
-      controller.getProfileByUserId(authUser as never, 'target-user', 'detail-token'),
+      controller.getProfileByUserId(authUser, 'target-user', 'detail-token'),
     ).resolves.toEqual({
       id: 'target-user',
     });

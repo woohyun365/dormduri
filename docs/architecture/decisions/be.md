@@ -25,7 +25,9 @@ module 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/R
   `@repo/<domain>-data-access`. 이름·tag·의존 표와 검사는 infra 결정 `infra.arch.code-unit`)에 둔다. library 함수는 framework 없이
   `@repo/database`의 transaction client를 첫 인자로 받고, 여러 domain을 묶는 운영자 조치는 app command가 한 transaction에서 ① 백오피스
   감사 행 ② domain 함수(감사 사건 id를 actor로 받음) ③ 다른 domain writer 순서로 조립한다. 감사 기록이 실패하면 모두 rollback되고
-  library는 백오피스 감사 code를 import하지 않는다
+  library는 백오피스 감사 code를 import하지 않는다. RRPD는 보존 library(`@repo/retention-data-access`)가 봉투·key 형식, 식별 HMAC,
+  hold 걸기·풀기, 대상별 payload parser를 두고, 사용자 API는 공개키 봉인·HMAC·hold 걸기만, 백오피스 API는 봉투 열기와 열람 읽기·열람
+  기록 쓰기를 맡는다([data-retention.md DR-R24](../../policies/data-retention.md))
 - 근거: 관리자 계정·session·감사가 사용자 API image와 session 경계에서 떨어져 사용자 API process가 뚫려도 관리자 기록에 닿지 않는다.
   역할 부여 행은 초대 등록(bootstrap)과 승인 결과가 함께 바꾸므로 한 store(`access-control/roles`)가 소유해 identity와 access-control의
   순환을 끊었다. Module을 다시 나누는 비용은 크지만 DB·계약 package는 그대로 둔다. 운영자 조치가 사용자 domain table을 같은
@@ -41,9 +43,9 @@ module 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/R
 - 이전 선택: 2026-11-25 두 API는 DB·계약 package만 함께 쓰고 공유 server code는 없음. 바꾼 이유: 문의 답변·신고 결정·제재 같은 운영자
   조치가 사용자 domain table에 감사와 같은 transaction으로 써야 해 재검토 조건 "두 API가 함께 쓸 server code가 생길 때"에 닿았다.
   출처 #1243, Owner 확인 2026-12-14
-- 재검토 조건: 같은 조립 순서가 세 app 넘게 반복될 때(feature library 후보), Prisma가 아닌 저장소가 생길 때, 백오피스 기능이 RRPD
-  열람으로 늘 때
-- 출처: #958, #1000, #1243, Owner 확인 2026-11-04·2026-11-12·2026-11-25·2026-12-14
+- 재검토 조건: 같은 조립 순서가 세 app 넘게 반복될 때(feature library 후보), Prisma가 아닌 저장소가 생길 때. 앞 조건 "백오피스 기능이
+  RRPD 열람으로 늘 때"는 2026-12-16 판정에서 고른 선택지를 그대로 두고 두 API가 함께 쓰는 RRPD code를 보존 library 하나에 두었다
+- 출처: #958, #1000, #1243, #950(RRPD 공용 code 자리), Owner 확인 2026-11-04·2026-11-12·2026-11-25·2026-12-14·2026-12-16
 - pack 결정: [be.domain.owner-unit](../../development/agent-workflows/domain/swe-web/be.md#bedomainowner-unit)
 
 #### be.domain.owner-unit/user-account

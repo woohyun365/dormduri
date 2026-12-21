@@ -1,0 +1,157 @@
+# promtool test rules(infra/tooling/scripts/check/validate-runtime-configs.mjs). 백오피스 운영 경보(backoffice-operations-foundation
+# D-BOF6)가 수집기 gauge에 따라 울리고 그친다. 운영 경보는 channel="operations" label을 달고 수집기 멈춤은 달지 않는다.
+rule_files:
+  - ../rules/operations-alerts.yml
+evaluation_interval: 1m
+tests:
+  # 첫 고위험 신고: 미검토 경보만 바로 울리고 추가 접수 경보는 울리지 않는다. 검토되면 풀린다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_report_case_unreviewed{job="backoffice-api",service="backoffice-api",env="production",risk_tier="high"}'
+        values: '0x4 1x10 0x10'
+      - series: 'backoffice_report_case_unreviewed_newest_received_timestamp_seconds{job="backoffice-api",service="backoffice-api",env="production",risk_tier="high"}'
+        values: '0x4 270x10 0x10'
+      # 다른 job의 같은 이름 series는 세지 않는다.
+      - series: 'backoffice_report_case_unreviewed{job="api",risk_tier="high"}'
+        values: '5x25'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: HighRiskReportUnreviewed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: HighRiskReportUnreviewed
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice, channel: operations }
+            exp_annotations:
+              summary: 검토하지 않은 고위험 신고가 있습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+      - eval_time: 16m
+        alertname: HighRiskReportUnreviewed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: HighRiskReportAdded
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: HighRiskReportAdded
+        exp_alerts: []
+
+  # 경보가 울리는 동안 둘째 고위험 신고(11분)가 들어오면 추가 접수 경보가 울리고, 새 접수가 3분 없으면 그친다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_report_case_unreviewed{job="backoffice-api",service="backoffice-api",env="production",risk_tier="high"}'
+        values: '0x4 1x5 2x15'
+      - series: 'backoffice_report_case_unreviewed_newest_received_timestamp_seconds{job="backoffice-api",service="backoffice-api",env="production",risk_tier="high"}'
+        values: '0x4 270x5 570x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HighRiskReportAdded
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: HighRiskReportAdded
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice, channel: operations }
+            exp_annotations:
+              summary: 검토하지 않은 고위험 신고가 더 들어왔습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+      - eval_time: 13m
+        alertname: HighRiskReportAdded
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice, channel: operations }
+            exp_annotations:
+              summary: 검토하지 않은 고위험 신고가 더 들어왔습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+      - eval_time: 14m
+        alertname: HighRiskReportAdded
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: HighRiskReportUnreviewed
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice, channel: operations }
+            exp_annotations:
+              summary: 검토하지 않은 고위험 신고가 있습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+
+  # 기다림 기준: 고위험 4시간, 신고 24시간(위험도 무관), 문의 24시간. 기준과 같은 값은 넘은 것이 아니다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_report_case_unreviewed_oldest_seconds{job="backoffice-api",service="backoffice-api",env="production",risk_tier="high"}'
+        values: '14400x2 14460x3 0x3'
+      - series: 'backoffice_report_case_unreviewed_oldest_seconds{job="backoffice-api",service="backoffice-api",env="production",risk_tier="low"}'
+        values: '86400x2 86460x3 0x3'
+      - series: 'backoffice_support_ticket_wait_oldest_seconds{job="backoffice-api",service="backoffice-api",env="production"}'
+        values: '86400x2 86460x3 0x3'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: HighRiskReportWaitExceeded
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HighRiskReportWaitExceeded
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice, channel: operations }
+            exp_annotations:
+              summary: 고위험 신고가 4시간 넘게 검토되지 않았습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+      - eval_time: 7m
+        alertname: HighRiskReportWaitExceeded
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: ReportCaseWaitExceeded
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: ReportCaseWaitExceeded
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice, channel: operations }
+            exp_annotations:
+              summary: 신고가 24시간 넘게 검토되지 않았습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+      - eval_time: 7m
+        alertname: ReportCaseWaitExceeded
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: SupportTicketWaitExceeded
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: SupportTicketWaitExceeded
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice, channel: operations }
+            exp_annotations:
+              summary: 운영자 답을 24시간 넘게 기다리는 문의가 있습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+      - eval_time: 7m
+        alertname: SupportTicketWaitExceeded
+        exp_alerts: []
+
+  # 고위험이 아닌 오래된 신고는 고위험 4시간 경보를 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_report_case_unreviewed_oldest_seconds{job="backoffice-api",service="backoffice-api",env="production",risk_tier="medium"}'
+        values: '20000x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: HighRiskReportWaitExceeded
+        exp_alerts: []
+
+  # 수집기 멈춤: 마지막 성공 시각이 10분 넘게 그대로면 장애 channel(channel label 없음)로 울린다. 1분마다 갱신되면 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_operations_collector_last_success_timestamp_seconds{job="backoffice-api",service="backoffice-api",env="production",instance="stale"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: BackofficeOperationsCollectorStale
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: BackofficeOperationsCollectorStale
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice }
+            exp_annotations:
+              summary: 백오피스 운영 대기 수집기가 10분 넘게 성공하지 않았습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_operations_collector_last_success_timestamp_seconds{job="backoffice-api",service="backoffice-api",env="production"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: BackofficeOperationsCollectorStale
+        exp_alerts: []

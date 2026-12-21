@@ -1,6 +1,9 @@
 # User host 운영 Alertmanager 설정(production-api-baseline D-AB3·D-AB16). 관측 설정 image에 들어가고 API 묶음 조각의
 # alertmanager가 /etc/alertmanager/alertmanager.production.yml로 읽는다. Slack Incoming Webhook URL은 관측 secret 묶음에만 있고
 # document가 이 container UID 소유 0400 파일로 쓴다(D-AB7). 이 파일과 저장소에는 URL이 없다. local은 render script다.
+# 운영 처리 요청(rule label channel="operations", backoffice-operations-foundation D-BOF6)은 운영 channel receiver 둘로 가고, 장애·보안
+# 경보는 label 없이 지금 channel로 간다. 운영 webhook은 관측 묶음의 선택 key라, 없으면 배포가 장애 channel webhook을 그 파일에
+# 쓴다(Owner BO-PR3-Q1). 운영 route의 group_interval 10초는 풀린 경보가 30초 안에 다시 울려도 알리게 풀림을 먼저 보낸다(BO-F28).
 global:
   resolve_timeout: 5m
 
@@ -15,6 +18,18 @@ route:
   group_interval: 5m
   repeat_interval: 4h
   routes:
+    # 고위험 신고 추가 접수(BO-Q13): 이어지는 동안 5분마다 다시 알리고 풀림 알림은 보내지 않는다.
+    - receiver: slack-operations-no-resolve
+      matchers:
+        - channel="operations"
+        - alertname="HighRiskReportAdded"
+      group_interval: 10s
+      repeat_interval: 5m
+    - receiver: slack-operations
+      matchers:
+        - channel="operations"
+      group_interval: 10s
+      repeat_interval: 4h
     - receiver: slack-alerts
       matchers:
         - severity="critical"
@@ -40,6 +55,30 @@ receivers:
         text: '{{ template "dormduri.slack.text" . }}'
         # Alertmanager 기본 fallback은 공통 label 값을 모두 출력하고 기본 title_link는 내부 주소다. 둘 다 고정해 가림을 우회하지
         # 않게 한다(infra/observability/scripts/production/alertmanager-render.mjs가 실제 payload로 확인한다).
+        fallback: '{{ template "dormduri.slack.title" . }}'
+        title_link: ''
+        footer: '돔두리 observability'
+  - name: slack-operations
+    slack_configs:
+      - api_url_file: /run/secrets/dormduri-observability/slack-operations-webhook-url
+        channel: '#dormduri-operations'
+        username: '돔두리 Operations'
+        icon_emoji: ':inbox_tray:'
+        send_resolved: true
+        title: '{{ template "dormduri.slack.title" . }}'
+        text: '{{ template "dormduri.slack.text" . }}'
+        fallback: '{{ template "dormduri.slack.title" . }}'
+        title_link: ''
+        footer: '돔두리 observability'
+  - name: slack-operations-no-resolve
+    slack_configs:
+      - api_url_file: /run/secrets/dormduri-observability/slack-operations-webhook-url
+        channel: '#dormduri-operations'
+        username: '돔두리 Operations'
+        icon_emoji: ':inbox_tray:'
+        send_resolved: false
+        title: '{{ template "dormduri.slack.title" . }}'
+        text: '{{ template "dormduri.slack.text" . }}'
         fallback: '{{ template "dormduri.slack.title" . }}'
         title_link: ''
         footer: '돔두리 observability'

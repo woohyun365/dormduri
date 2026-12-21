@@ -210,11 +210,11 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'in-memory realtime connection limiter uses process time for local throttling only.',
   }),
   entry({
-    path: 'src/chat/realtime/chat-realtime-ticket.service.ts',
-    owner: 'chat/realtime',
+    path: 'src/auth/realtime-tickets/auth-realtime-ticket.repository.ts',
+    owner: 'auth/realtime-tickets',
     category: 'date-arithmetic',
     rationale:
-      'realtime ticket TTL is derived from an injectable now and is covered by ticket contract tests.',
+      'realtime ticket expiry adds the TTL to the database clock read once, so every API instance judges it alike.',
   }),
   entry({
     path: 'src/realtime/observability/realtime.metrics.ts',
@@ -382,13 +382,6 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'KST helper converts explicit dates and local date strings without owning product time policy.',
   }),
   entry({
-    path: 'src/retention/access-logs/create-retention-access-log.command.ts',
-    owner: 'retention/access-logs',
-    category: 'date-arithmetic',
-    rationale:
-      'access log creation accepts createdAt and derives retention hold dates from that explicit value.',
-  }),
-  entry({
     path: 'src/retention/archive-jobs/archive-job-transition.policy.ts',
     owner: 'retention/archive-jobs',
     category: 'date-arithmetic',
@@ -425,20 +418,6 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     owner: 'retention/retained-identities',
     category: 'date-arithmetic',
     rationale: 'retained identity hold dates are derived from explicit deletion date input.',
-  }),
-  entry({
-    path: 'src/retention/retained-identities/retained-identity-disclosure.service.ts',
-    owner: 'retention/retained-identities',
-    category: 'date-arithmetic',
-    rationale:
-      'retained identity disclosure accepts now and passes it through to access-log creation.',
-  }),
-  entry({
-    path: 'src/retention/vault/retained-vault.service.ts',
-    owner: 'retention/vault',
-    category: 'date-arithmetic',
-    rationale:
-      'retained vault disclosure/disposal accepts now and derives retention dates from explicit inputs.',
   }),
   entry({
     path: 'src/seasons/operations/clear-season-override.command.ts',
@@ -521,6 +500,12 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
 ];
 
 export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
+  sqlEntry({
+    path: 'prisma/sql/consumeAuthRealtimeTicket.sql',
+    owner: 'auth/realtime-tickets',
+    rationale:
+      'realtime ticket consumption deletes the row only before its expiry by DB CURRENT_TIMESTAMP.',
+  }),
   sqlEntry({
     path: 'prisma/sql/getActiveLoginLock.sql',
     owner: 'auth/login-attempts',

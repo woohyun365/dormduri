@@ -30,7 +30,6 @@ import { ChatRealtimeGateway } from '../realtime/chat-realtime.gateway.js';
 import { ChatRealtimeMetricsService } from '../realtime/chat-realtime.metrics.js';
 import { ChatRealtimePublisher } from '../realtime/chat-realtime-publisher.js';
 import { ChatRealtimeRateLimiterService } from '../realtime/chat-realtime-rate-limiter.service.js';
-import { ChatRealtimeTicketService } from '../realtime/chat-realtime-ticket.service.js';
 import { CHAT_REALTIME_NAMESPACE } from '../realtime/chat-realtime.constants.js';
 
 export const CHAT_APPLICATION_PROVIDERS: Provider[] = [
@@ -85,12 +84,10 @@ export const CHAT_REALTIME_PROVIDERS: Provider[] = [
   ...registerRealtimeNamespace({
     namespace: CHAT_REALTIME_NAMESPACE,
     gateway: ChatRealtimeGateway,
-    ticketConsumer: ChatRealtimeAuthService,
   }),
   ChatRealtimeMetricsService,
   ChatRealtimePublisher,
   ChatRealtimeRateLimiterService,
-  ChatRealtimeTicketService,
   {
     provide: REALTIME_DISPATCHER_CONFIG_PORT,
     useExisting: chatRealtimeConfig.KEY,

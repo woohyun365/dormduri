@@ -11,7 +11,7 @@ describe('ChatRealtimeMetricsService', () => {
     metrics.recordReplayResyncRequired('CURSOR_EXPIRED');
     metrics.recordReplayResyncRequired('SCHEMA_UNSUPPORTED');
     metrics.recordOutboxPrune({ deletedCount: 7, now });
-    metrics.recordRateLimitRejection('chat:ticket:user');
+    metrics.recordRateLimitRejection('chat:message:pair');
 
     expect(metrics.snapshot()).toMatchObject({
       replayResyncRequired: {
@@ -24,7 +24,7 @@ describe('ChatRealtimeMetricsService', () => {
         lastPrunedAt: now.toISOString(),
       },
       rateLimitRejections: {
-        'chat:ticket:user': 1,
+        'chat:message:pair': 1,
       },
     });
     expect(domainMetrics.incrementCounter).toHaveBeenCalledWith({
@@ -34,7 +34,7 @@ describe('ChatRealtimeMetricsService', () => {
     });
     expect(domainMetrics.incrementCounter).toHaveBeenCalledWith({
       name: 'api_chat_realtime_rejections_total',
-      labels: { reason: 'rate_limit', scope: 'chat:ticket:user' },
+      labels: { reason: 'rate_limit', scope: 'chat:message:pair' },
     });
     expect(domainMetrics.incrementCounter).toHaveBeenCalledWith({
       name: 'api_chat_realtime_rejections_total',

@@ -10,6 +10,8 @@ export const AUTH_VERIFICATION_MAIL_KINDS = [
   'SIGNUP_VERIFICATION',
   'PASSWORD_RESET_VERIFICATION',
   'PASSWORD_CHANGE_VERIFICATION',
+  'RECOVERY_EMAIL_VERIFICATION',
+  'FIND_EMAIL_VERIFICATION',
 ] as const satisfies readonly AuthMailKind[];
 
 /** Account notice mails: their rows stay with the account row and go when it is deleted. */

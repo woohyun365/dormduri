@@ -37,7 +37,6 @@ services:
       SECRET_MOUNT_DIRECTORY: /run/secrets/dormduri-api
       DATABASE_POOL_MAX: '7'
       RETENTION_WORKER_DATABASE_POOL_MAX: '3'
-      RETENTION_DISCLOSURE_DATABASE_POOL_MAX: '1'
       DATABASE_POOL_MIN: '0'
       DATABASE_ADAPTER_CONNECT_TIMEOUT_MS: '5000'
       DATABASE_ADAPTER_IDLE_TIMEOUT_MS: '300000'
@@ -165,7 +164,7 @@ services:
       # Prisma CLI의 update 확인(외부 통신)을 끈다.
       CHECKPOINT_DISABLE: '1'
       MIGRATE_SECRET_DIRECTORY: /run/secrets/dormduri-migrate
-      # outbox 단계의 Auth 단계(closed|open)와 닫힌 시각(UTC). 배포 document가 ingress 응답과 Web 기록으로 정해 넘긴다.
+      # outbox 단계의 Auth 단계(closed|open)와 닫힌 시각(UTC). 배포 document가 ingress 응답과 Web 배포 document의 기록으로 정해 넘긴다.
       AUTH_MAIL_OUTBOX_STAGE: ${AUTH_MAIL_OUTBOX_STAGE:-}
       AUTH_MAIL_OUTBOX_CLOSED_SINCE: ${AUTH_MAIL_OUTBOX_CLOSED_SINCE:-}
     # migration 묶음과 이번 runtime 묶음의 DB URL 셋. document가 root 전용 임시 디렉터리에 0400·10001 소유로 쓰고 단계가
@@ -186,12 +185,6 @@ services:
       - type: bind
         source: ${MIGRATE_SECRET_DIR:-/opt/dormduri/secrets/migrate-unset}/RETENTION_WORKER_DATABASE_URL
         target: /run/secrets/dormduri-migrate/RETENTION_WORKER_DATABASE_URL
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${MIGRATE_SECRET_DIR:-/opt/dormduri/secrets/migrate-unset}/RETENTION_DISCLOSURE_DATABASE_URL
-        target: /run/secrets/dormduri-migrate/RETENTION_DISCLOSURE_DATABASE_URL
         read_only: true
         bind:
           create_host_path: false
@@ -348,6 +341,13 @@ services:
           type: bind,
           source: /opt/dormduri/secrets/observability/slack-webhook-url,
           target: /run/secrets/dormduri-observability/slack-webhook-url,
+          read_only: true,
+          bind: { create_host_path: false },
+        }
+      - {
+          type: bind,
+          source: /opt/dormduri/secrets/observability/slack-operations-webhook-url,
+          target: /run/secrets/dormduri-observability/slack-operations-webhook-url,
           read_only: true,
           bind: { create_host_path: false },
         }

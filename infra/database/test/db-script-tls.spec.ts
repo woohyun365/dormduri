@@ -23,7 +23,6 @@ const runtimeUrl = (user: string) =>
 const RUNTIME_URLS = {
   DATABASE_URL: runtimeUrl('dormduri_api'),
   RETENTION_WORKER_DATABASE_URL: runtimeUrl('dormduri_retention_worker'),
-  RETENTION_DISCLOSURE_DATABASE_URL: runtimeUrl('dormduri_api_disclosure'),
 };
 const LAST_MIGRATION = readdirSync(join(repoRoot, 'packages/database/prisma/migrations'), {
   withFileTypes: true,
@@ -54,8 +53,6 @@ case "$query" in
     if [ "$user" = dormduri_api ]; then echo 'ERROR:  permission denied for table RetainedIdentity'; exit 1; fi ;;
   *'"NotificationOutboxEvent" LIMIT 0'*)
     if [ "$user" = dormduri_retention_worker ]; then echo 'ERROR:  permission denied for table NotificationOutboxEvent'; exit 1; fi ;;
-  *'"UserAccount" LIMIT 0'*)
-    if [ "$user" = dormduri_api_disclosure ]; then echo 'ERROR:  permission denied for table UserAccount'; exit 1; fi ;;
 esac
 exit 0
 `;
@@ -302,10 +299,10 @@ describe('migrate image entrypoint TLS 강제 (D-AB5)', () => {
     expect(verified.status, verified.output).toBe(0);
   });
 
-  // restore drill(user host의 migrate image one-off): host role이 꺼낸 묶음의 URL 넷(host만 복원 endpoint)을 smoke와 같은
+  // restore drill(user host의 migrate image one-off): host role이 꺼낸 묶음의 URL 셋(host만 복원 endpoint)을 smoke와 같은
   // 형식 검사로 읽어 RESTORE_DRILL_* 이름으로 restore-drill-smoke.sh에 넘긴다. 노트북에 production credential을 두지 않는다.
   // 원본 묶음을 그대로 쓰면 production이 같은 검사를 통과하므로, 복원 endpoint(기대 host)와 원본 endpoint를 따로 받아
-  // URL 넷이 모두 복원 endpoint를 가리키는지 client를 부르기 전에 본다.
+  // URL 셋이 모두 복원 endpoint를 가리키는지 client를 부르기 전에 본다.
   const RESTORED_HOST = 'db.invalid';
   const target = {
     RESTORE_DRILL_EXPECTED_HOST: RESTORED_HOST,
@@ -313,7 +310,7 @@ describe('migrate image entrypoint TLS 강제 (D-AB5)', () => {
   };
   const allUrls = { MIGRATION_DATABASE_URL: PRISMA_FORM_B, ...RUNTIME_URLS };
 
-  it('restore-drill 단계는 같은 URL 넷을 검증 형식으로 읽고 PostgreSQL major·마지막 migration·pgaudit 뒤 role smoke를 한다', () => {
+  it('restore-drill 단계는 같은 URL 셋을 검증 형식으로 읽고 PostgreSQL major·마지막 migration·pgaudit 뒤 role smoke를 한다', () => {
     const result = runEntrypoint('restore-drill', allUrls, target);
 
     expect(result.status, result.output).toBe(0);
@@ -328,12 +325,12 @@ describe('migrate image entrypoint TLS 강제 (D-AB5)', () => {
 
     const weakRuntime = runEntrypoint(
       'restore-drill',
-      { ...allUrls, RETENTION_DISCLOSURE_DATABASE_URL: local('dormduri_api_disclosure') },
+      { ...allUrls, RETENTION_WORKER_DATABASE_URL: local('dormduri_retention_worker') },
       target,
     );
     expect(weakRuntime.status).toBe(64);
     expect(weakRuntime.calls).toEqual([]);
-    expect(weakRuntime.output).toContain('RETENTION_DISCLOSURE_DATABASE_URL');
+    expect(weakRuntime.output).toContain('RETENTION_WORKER_DATABASE_URL');
   });
 
   it('restore-drill 단계는 복원 endpoint를 가리키지 않는 URL이나 대상 입력이 없으면 client를 부르지 않고 64로 끝난다', () => {
@@ -389,7 +386,6 @@ describe('restore drill smoke (B2 work 6 보강)', () => {
     RESTORE_DRILL_MIGRATION_DATABASE_URL: PRISMA_FORM_B,
     RESTORE_DRILL_DATABASE_URL: RUNTIME_URLS.DATABASE_URL,
     RESTORE_DRILL_RETENTION_WORKER_DATABASE_URL: RUNTIME_URLS.RETENTION_WORKER_DATABASE_URL,
-    RESTORE_DRILL_RETENTION_DISCLOSURE_DATABASE_URL: RUNTIME_URLS.RETENTION_DISCLOSURE_DATABASE_URL,
   };
 
   it('복원 DB의 마지막 migration이 저장소 마지막 migration 디렉터리이고 pgaudit가 있으면 role smoke까지 통과한다', () => {

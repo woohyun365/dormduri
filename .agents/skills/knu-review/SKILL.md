@@ -86,7 +86,8 @@ Claude knu-review의 같은 절과 같습니다.
   Header 다음 줄에 `node --version` 출력을 남깁니다. 오래 도는 단계에는 시간 상한을 두고, 회차 log는 회차마다 새 경로에 써서
   이미 있는 log를 덮지 않으며, script 안에서 앞 출력을 지우는 대신 새 디렉터리를 씁니다.
   Runner를 중단했으면 다음 runner를 시작할 때 앞 회차가 만든 저장소 밖 독립 clone·container를 찾아 정리합니다. macOS의 시간 상한은
-  `perl -e 'alarm N; exec @ARGV' <명령>`으로 둡니다. 독립 clone에 원본 `node_modules`를 symlink하지 않습니다. 그 clone에서 pnpm
+  `perl -e 'alarm shift; exec @ARGV or die "exec: $!\n"' N <명령>`으로 둡니다. `exec`는 shell 함수를 실행하지 못하고, `or die`가 없으면
+  명령이 돌지 않은 채 exit 0이 됩니다. 함수로 만든 단계는 script 파일로 옮겨 `bash <파일>`로 넘깁니다. 독립 clone에 원본 `node_modules`를 symlink하지 않습니다. 그 clone에서 pnpm
   script를 돌리면 pnpm의 실행 전 의존성 확인이 install을 돌려 원본 `node_modules/.pnpm-workspace-state-v1.json`을 clone 경로로
   덮어쓰고 `npm_config_verify_deps_before_run=false`로도 막히지 않습니다. 덮였으면 원본에서
   `pnpm install --frozen-lockfile --offline`으로 되돌립니다. 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에

@@ -31,23 +31,24 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
 
 ## Secret 묶음
 
-| Secret 이름                          | Key                                                                                                              | 읽는 주체                                   |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 21개, 선택 `optionalFiles`(`SENTRY_DSN`)          | host role(API 배포 document, restore drill) |
-| `/dormduri/production/api/migration` | `MIGRATION_DATABASE_URL`                                                                                         | host role(migrate one-off, restore drill)   |
-| `/dormduri/production/observability` | `SLACK_ALERT_WEBHOOK_URL`, `GRAFANA_ADMIN_PASSWORD`, 선택 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` | host role(관측 배포)                        |
-| `/dormduri/production/backoffice`    | `apps/backoffice-api/docker/secret-mount.contract.json`의 `requiredFiles` 6개                                    | 백오피스 host role(백오피스 배포 document)  |
-| RDS 관리 master secret(이름은 RDS)   | master user                                                                                                      | 사람(break-glass)만                         |
+| Secret 이름                          | Key                                                                                                                                             | 읽는 주체                                   |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 29개, 선택 `optionalFiles`(`SENTRY_DSN`)                                         | host role(API 배포 document, restore drill) |
+| `/dormduri/production/api/migration` | `MIGRATION_DATABASE_URL`                                                                                                                        | host role(migrate one-off, restore drill)   |
+| `/dormduri/production/observability` | `SLACK_ALERT_WEBHOOK_URL`, `GRAFANA_ADMIN_PASSWORD`, 선택 `SLACK_OPERATIONS_WEBHOOK_URL`·`BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` | host role(관측 배포)                        |
+| `/dormduri/production/backoffice`    | `apps/backoffice-api/docker/secret-mount.contract.json`의 `requiredFiles` 6개                                                                   | 백오피스 host role(백오피스 배포 document)  |
+| RDS 관리 master secret(이름은 RDS)   | master user                                                                                                                                     | 사람(break-glass)만                         |
 
 - 각 묶음의 `SecretString`은 key를 이름으로 갖는 JSON object다. 값은 비어 있지 않은 문자열이다.
 - runtime 묶음의 key 목록은 contract가 원본이고, contract는 `apps/api/src/config/composition/api-config.registry.ts`의 production
   required secret과 같다(`apps/api/test/operations/platform/lightsail-secret-delivery.spec.ts`).
-- contract의 `requiredFiles`가 바뀐 변경을 `main`에 올리면 runtime 묶음의 key 변경과 AWS document `dormduri-api-deploy` 새 버전을
-  같은 때(그 변경을 담은 `api-cd` 실행의 deploy 승인 전)에 한다. `optionalFiles`의 key는 그 key를 아는 document 판이 기본이 된
-  뒤에만 넣는다(앞 판 document는 여분 key로 거부한다). 빼는 것은 언제든 되고, Sentry를 되돌릴 때는 key를 먼저 빼고 재배포한 뒤
-  document를 앞 판으로 돌린다([API Sentry readiness](../release/runbooks/components/api-sentry/readiness.md)). Document의 묶음 설치는 빠진 key와 여분 key를 모두 거부하므로(아래
+- contract의 `requiredFiles`가 바뀐 변경을 `main`에 올리면 runtime 묶음의 key 변경, AWS document `dormduri-api-deploy` 새 버전,
+  [Host 도구 document](../release/runbooks/api-stage-deploy.md#host-도구-document) 새 버전과 재전송을 같은 때(그 변경을 담은 `api-cd` 실행의 deploy 승인 전)에 한다. `optionalFiles`의 key는 그 key를 아는 host 도구를 다시
+  보내고 배포 document 판이 기본이 된 뒤에만 넣는다(앞 판은 여분 key로 거부한다). 빼는 것은 언제든 되고, Sentry를 되돌릴 때는 key를 먼저 빼고 재배포한 뒤
+  배포 document와 host 도구를 같은 앞 판으로 돌린다([API Sentry readiness](../release/runbooks/components/api-sentry/readiness.md)). Document의 묶음 설치는 빠진 key와 여분 key를 모두 거부하므로(아래
   Host 전달 2) 한쪽만 바뀐 동안의 deploy·rollback은 `secret-invalid`로 멈춘다(돌고 있는 API는 그대로). API는 자기 image가 요구하는
-  파일만 읽으므로 새 document로 이전 image를 rollback해도 뜬다.
+  파일만 읽으므로 이전 image가 요구하는 key가 묶음에 남아 있으면 새 document로 이전 image를 rollback해도 뜬다. 보존 key 바꾸기처럼
+  이전 image의 필수 key를 빼는 변경 뒤에는 뜨지 않는다([보존 key 바꾸기](../release/runbooks/api-stage-deploy.md#보존-key-바꾸기) 되돌림).
 - runtime 묶음의 `AUTH_SIGNUP_ALLOWLIST`는 베타 가입 허용 목록이다([인증 정책](../../docs/policies/authentication.md) AU-R158). 값은
   학교 이메일 주소 문자열의 JSON 배열이고, 빈 배열(`[]`)이면 아무도 가입할 수 없다. API는 가입 방식이 `allowlist`(API compose
   `AUTH_SIGNUP_MODE`)일 때만 이 목록으로 가입 code 요청과 가입 완료를 판정한다. 목록을 바꾸는 것은 Owner 일이고 아래
@@ -64,6 +65,10 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
   token만 받음)를 쓰고, 없으면 모두 거부하는 include를 쓴다. 한쪽만 있거나 형식이 틀리면 관측 단계가 실패한다(fail-open, API는
   그대로). Token은 백오피스 묶음의 `OBSERVABILITY_INGEST_TOKEN`과 같은 값이어야 한다. 바꿀 때는 두 묶음을 함께 바꾸고 `api-cd`·
   `backoffice-cd`를 차례로 다시 배포한다(그 사이 백오피스 지표·log가 401로 끊겨 `BackofficeTelemetryAbsent`가 올 수 있다).
+- 관측 묶음의 `SLACK_OPERATIONS_WEBHOOK_URL`(백오피스 운영 처리 요청 channel의 Slack webhook)은 선택이다. 있으면 API 배포 document가
+  그 값을, 없으면 `SLACK_ALERT_WEBHOOK_URL` 값을 `slack-operations-webhook-url`로 써서 운영 경보가 장애 channel로 간다. 이 key를 아는
+  host 도구([Host 도구 document](../release/runbooks/api-stage-deploy.md#host-도구-document))가 깔린 뒤에만 넣는다(앞 판 도구는
+  여분 key로 관측 묶음을 거부해 관측 단계가 실패한다, fail-open). Host 도구를 앞 판으로 돌릴 때는 key를 먼저 뺀다.
 - 백오피스 묶음 key: `BACKOFFICE_DATABASE_URL`(`dormduri_backoffice` LOGIN user), `BACKOFFICE_RETENTION_DATABASE_URL`
   (`dormduri_backoffice_retention`, 앞 값과 달라야 함), 두 URL 모두 runtime 셋과 같은 `sslmode=verify-full` 형식.
   `BACKOFFICE_TOTP_ENCRYPTION_KEY`(32 byte base64, 잃으면 모든 TOTP 재등록이라 Owner 오프라인 사본을 둔다),
@@ -74,7 +79,8 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
 
 ## Host 전달
 
-API 배포 document(`infra/user-host/api/ssm/deploy-api.sh`)가 rollout 전에 다음을 한다.
+API 배포 document(`infra/user-host/api/ssm/deploy-api.sh`)가 rollout 전에 다음을 한다. 쓰는 도구 둘(`secret_bundle.py`와 contract)은
+Owner가 미리 깐 host 도구이고, 배포 document와 다른 판이면 1 전에 `host-tools`로 멈춘다.
 
 1. Host role로 `get-secret-value`를 부르고 받은 JSON은 pipe로만 넘긴다. SSM 출력과 host log에 값이 남지 않는다.
 2. `secret_bundle.py`(host의 `python3`, contract를 읽음)가 `/opt/dormduri/secrets/api/releases/<release>`에 key별 파일을 쓴다.
@@ -136,9 +142,15 @@ pnpm --dir apps/api secrets:inventory
   Document는 `deploy`·`rollback` 모두 `AWSCURRENT`를 다시 꺼내 새 secret release로 설치한다. Auth를 연 뒤 host `previous`가
   가입 판정 전 묶음인 동안 이 다시 실행의 외부 smoke가 실패하면 CD는 되돌리지 않고 API를 내린다(`signup-gate-missing`,
   release-rollback runbook의 User host 경계 절).
-- 보존 data 암호화 key(`RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64`·`RETENTION_VAULT_*_ENCRYPTION_KEY_BASE64`)는 위 값 교체로 바꾸지
-  않는다. API는 용도마다 key 하나와 version 하나만 읽고 이전 key로 여는 경로가 없어, 바꾸면 이미 보존한 암호문(식별 anchor·vault
-  payload)을 열지 못한다. 이 key의 회전은 key 보관·회전 절차(#950)가 정한다.
+- 보존 data key([data-retention.md](../../docs/policies/data-retention.md) DR-R24)는 위 값 교체만으로 바꾸지 않는다. runtime 묶음에는
+  봉투를 만드는 용도별 공개키와 그 version(`RETENTION_IDENTITY_PUBLIC_KEY_BASE64`·`RETENTION_IDENTITY_KEY_VERSION`,
+  `RETENTION_VAULT_<용도>_PUBLIC_KEY_BASE64`·`_KEY_VERSION` 여섯 쌍)과 식별 HMAC key·version(`RETENTION_IDENTITY_HMAC_KEY_BASE64`·
+  `RETENTION_IDENTITY_HMAC_KEY_VERSION`)만 있고, 봉투를 여는 개인키는 사용자 API 묶음에 두지 않는다. 새 key는 Owner 기기에서
+  `node scripts/ops/retention-keys/generate.mjs --out <새 디렉터리>`로 만든다(값을 화면에 내지 않고, `api/` 파일은 runtime 묶음 값,
+  `offline/` 파일은 개인키 오프라인 사본이자 백오피스 열람 key). 공개키를 새 version으로 바꾸면 그 뒤 봉투만 새 key로 만들어지고
+  이전 봉투는 그 version 개인키로만 열리므로, 옛 version 행이 남아 있는 동안(정리 작업 지표 `api_retention_backlog_total`의
+  `identity_key_version`·`vault_key_version`) 그 개인키 사본을 지우지 않는다. 식별 HMAC key를 바꾸면 이미 저장한 `emailHash`·
+  `anonymizedActorKey`와 대조가 끊긴다. 순서는 [API 단계 배포의 보존 key 바꾸기](../release/runbooks/api-stage-deploy.md#보존-key-바꾸기)다.
 - Database credential: RDS role 비밀번호 변경, 묶음 갱신, API 배포 document 실행을 같은 change window에 묶는다. 그 사이 옛
   비밀번호로 도는 container는 새 연결을 열지 못한다.
 - Secret value rollback: 직전 version을 `AWSCURRENT`로 되돌린(`update-secret-version-stage`) 뒤 document를 다시 실행한다. Image

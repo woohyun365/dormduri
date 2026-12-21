@@ -19,7 +19,7 @@ API /internal/metrics (bearer token) ← 수신 gateway 관측 전용 listener �
 Alloy host exporter (host /·/proc·/sys 읽기 전용) ← Prometheus job host
 백오피스 host Alloy (admin ingress·Web·API stdout 가림, API metrics·readiness probe 둘·host 지표 scrape)
   → user host 수신 gateway (백오피스 host 사설 /32 + token만) → Loki·Prometheus remote write
-Prometheus rules (user·백오피스) → Alertmanager → Slack channel 하나
+Prometheus rules (user·백오피스) → Alertmanager → Slack channel 둘 (장애·보안, 백오피스 운영 처리 요청)
 
 RDS 지표 → CloudWatch alarm 다섯 (서울) → SNS 주제 → email 구독
 
@@ -34,6 +34,9 @@ Route 53 HTTPS health check (apex /, SNI)
   forwarding을 연다.
 - 백오피스 host에는 들어오는 port가 없어 user host가 긁지 않는다. 백오피스 Alloy도 Docker socket을 읽고 root로 돌며, 그 위험
   수용은 백오피스 단계 기록(`deploy-backoffice-*` Release의 관측 줄)에 있다.
+- 경보 channel은 둘이다. 장애·보안 경보는 장애 channel로, 백오피스 운영 처리 요청(rule label `channel="operations"`: 신고·문의
+  대기와 위험 신고)은 운영 channel로 간다. 운영 webhook은 관측 묶음의 선택 key이고, 없으면 운영 경보도 장애 channel로 간다
+  (Owner 2026-12-20). Route와 전달 확인은 [Alertmanager 설정](../../../infra/observability/alertmanager/README.md)이 소유한다.
 - 관측은 제품 요청에 fail-open이다. API 배포의 관측 단계가 실패해도 배포 결과를 바꾸지 않고 host `RESULT` 줄의
   `observability` 값으로 남는다.
 - Health check는 밖에서 본 공개 HTTPS 응답만 확인한다. Host 안 container 상태와 로그는 관측 stack이 본다.

@@ -3,7 +3,7 @@
 # api up은 secret release 디렉터리가 0500·10001일 때만 뜬다(BAD_UP digest는 실패). exec web은 host 안 smoke다(BAD_SMOKE).
 # 관측: create·cp는 설정 image를 흉내 내 fixture 설정과 관측 image 판 조각(compose.images.yml)을 펼친다(BAD_CONFIG=partial은 파일
 # 하나를 빼고 symlink는 symlink를 더함, LEGACY_CONFIG=<label>은 그 digest를 판 조각 없는 옛 설정 image로 흉내 냄). 관측
-# pull·up은 그 설정 경로의 판 조각과 observability profile을 넘길 때만 받고, up은 설정 경로와 관측 secret 파일 셋이 그 container
+# pull·up은 그 설정 경로의 판 조각과 observability profile을 넘길 때만 받고, up은 설정 경로와 관측 secret 파일 넷이 그 container
 # UID 소유 0400일 때만 container를 다시 만든다. 실제 compose처럼 다시 만든 뒤 healthy 대기에서 실패할 수 있다(BAD_OBS_UP: 새
 # 설정으로 다시 만든 뒤 실패).
 # 메일 설정 확인 one-off(api service의 ses-preflight-cli): SES credential 디렉터리가 없으면 mount 실패, 파일이 0400·10001이 아니면
@@ -80,7 +80,7 @@ case "${sub}" in
         exit 0
         ;;
     esac
-    for file in MIGRATION_DATABASE_URL DATABASE_URL RETENTION_WORKER_DATABASE_URL RETENTION_DISCLOSURE_DATABASE_URL; do
+    for file in MIGRATION_DATABASE_URL DATABASE_URL RETENTION_WORKER_DATABASE_URL; do
       [ "$(stat -c '%u:%a' "${MIGRATE_SECRET_DIR:-/nonexistent}/${file}" 2>/dev/null)" = 10001:400 ] || exit 3
     done
     # --entrypoint는 reference SQL 확인이다: LEGACY_MIGRATE는 SQL 없는 옛 image(exit 42), BAD_PROBE는 확인 실패.
@@ -103,8 +103,8 @@ case "${sub}" in
       *" prometheus "*)
         [ -f "${OBSERVABILITY_CONFIG_DIR:-/nonexistent}/prometheus/prometheus.production.yml" ] || exit 5
         s=/opt/dormduri/secrets/observability
-        [ "$(stat -c '%u:%g:%a' "${s}/slack-webhook-url" "${s}/grafana-admin-password" "${s}/api-metrics-bearer-token" \
-          "${s}/gateway-access.conf" 2>/dev/null | paste -sd' ')" = '65534:65534:400 472:0:400 65534:65534:400 101:101:400' ] || exit 6
+        [ "$(stat -c '%u:%g:%a' "${s}/slack-webhook-url" "${s}/slack-operations-webhook-url" "${s}/grafana-admin-password" \
+          "${s}/api-metrics-bearer-token" "${s}/gateway-access.conf" 2>/dev/null | paste -sd' ')" = '65534:65534:400 65534:65534:400 472:0:400 65534:65534:400 101:101:400' ] || exit 6
         basename "${OBSERVABILITY_CONFIG_DIR}" | cut -c1 >/tmp/running_obs
         [ -z "${BAD_OBS_UP:-}" ] || exit 1
         exit 0

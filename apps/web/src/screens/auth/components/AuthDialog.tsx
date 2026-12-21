@@ -108,10 +108,13 @@ function DialogBox({
       className={`mt-auto flex w-full flex-col rounded-t-sheet border border-stroke-subtle bg-layer-floating pb-safe-area md:my-auto md:rounded-sheet md:pb-0 ${wide ? 'md:max-w-160' : 'md:max-w-100'} ${className}`}
     >
       <div
-        className={`flex shrink-0 items-start justify-between gap-4 p-5 ${corner ? '' : 'pb-0'}`}
+        className={`flex shrink-0 items-start justify-between gap-4 p-5 ${corner ? 'short:py-3' : 'pb-0'}`}
       >
         <div className="flex min-w-0 flex-col gap-1">
-          {eyebrow ? <p className="text-label font-medium text-fg-brand">{eyebrow}</p> : null}
+          {/* Heard but not drawn on a short screen: the text below needs the line. */}
+          {eyebrow ? (
+            <p className="text-label font-medium text-fg-brand short:sr-only">{eyebrow}</p>
+          ) : null}
           <h2 id={`${id}-title`} className="text-title-3 font-bold">
             {title}
           </h2>

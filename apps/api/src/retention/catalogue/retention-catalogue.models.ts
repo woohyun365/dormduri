@@ -80,6 +80,7 @@ function reference(group: 'G24'): RetentionModelEntry {
 }
 
 const ACCOUNT_ACTIVE = '계정·프로필 활성 정보';
+const RECOVERY_EMAIL = '복구 이메일(선택)';
 const WITHDRAWAL_IDENTITY = '정상 탈퇴 식별 정보';
 const AUTH_RECORDS = '로그인·인증·보안 기록';
 const RETAINED_ACCOUNT_RECORDS = '신고·분쟁·제재 기록이 있는 탈퇴 계정의 이메일과 로그인·보안 기록';
@@ -155,6 +156,14 @@ export const RETENTION_MODEL_CATALOGUE = {
     personalData: true,
     policyRows: ['#1', '#5'],
     privacyPolicyRows: [ACCOUNT_ACTIVE],
+    rules: [atWithdrawal('delete', ['DELETE'])],
+  },
+  // The member's own deletion removes the row in its request as well (authentication AU-R159).
+  UserRecoveryEmail: {
+    group: 'G02',
+    personalData: true,
+    policyRows: ['DR-R25'],
+    privacyPolicyRows: [RECOVERY_EMAIL],
     rules: [atWithdrawal('delete', ['DELETE'])],
   },
 
@@ -233,7 +242,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   RetainedIdentity: {
     group: 'G07',
     personalData: true,
-    policyRows: ['#1', 'DR-R7'],
+    policyRows: ['#1', 'DR-R7', 'DR-R24'],
     privacyPolicyRows: [WITHDRAWAL_IDENTITY, RETAINED_ACCOUNT_RECORDS],
     rules: [
       {
@@ -262,7 +271,7 @@ export const RETENTION_MODEL_CATALOGUE = {
   RetainedVaultObject: {
     group: 'G08',
     personalData: true,
-    policyRows: ['DR-R18', 'DR-R7', 'DR-R12'],
+    policyRows: ['DR-R18', 'DR-R7', 'DR-R12', 'DR-R24'],
     privacyPolicyRows: [RETAINED_ACCOUNT_RECORDS, CHAT],
     rules: [
       {
@@ -507,6 +516,30 @@ export const RETENTION_MODEL_CATALOGUE = {
           privileges: ['DELETE'],
         },
       },
+    ],
+  },
+
+  AuthRealtimeTicket: {
+    group: 'G10',
+    personalData: true,
+    policyRows: ['DR-R12'],
+    privacyPolicyRows: [AUTH_RECORDS],
+    rules: [
+      {
+        // A used ticket is deleted when the socket handshake consumes it; only unused tickets reach this rule.
+        scope: '쓰지 않고 만료된 실시간 연결 ticket',
+        basis: { kind: 'column', column: 'expiresAt', index: 'leading' },
+        period: { kind: 'immediate' },
+        action: 'delete',
+        execution: {
+          kind: 'sweep-task',
+          task: 'auth-realtime-ticket',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
+      },
+      withParent('AuthSession', '지워진 세션의 ticket'),
+      withParent('UserAccount', '지워진 계정의 ticket'),
     ],
   },
 

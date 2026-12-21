@@ -20,6 +20,8 @@ const mailNames: Record<AuthMailFixtureName, string> = {
   'signup-verification': '가입 인증 코드',
   'password-reset-verification': '비밀번호 재설정 인증 코드',
   'password-change-verification': '비밀번호 변경 인증 코드',
+  'recovery-email-verification': '복구 이메일 인증 코드',
+  'find-email-verification': '이메일 찾기 인증 코드',
   'password-changed': '비밀번호 변경 알림',
   'legal-revision-notice': '처리방침 개정 안내',
 };
@@ -121,6 +123,16 @@ export const Reset: Story = {
 export const ChangeCode: Story = {
   name: '비밀번호 변경 인증 코드',
   args: { mail: 'password-change-verification' },
+};
+
+export const RecoveryCode: Story = {
+  name: '복구 이메일 인증 코드',
+  args: { mail: 'recovery-email-verification' },
+};
+
+export const FindEmailCode: Story = {
+  name: '이메일 찾기 인증 코드',
+  args: { mail: 'find-email-verification' },
 };
 
 export const Changed: Story = { name: '비밀번호 변경 알림', args: { mail: 'password-changed' } };

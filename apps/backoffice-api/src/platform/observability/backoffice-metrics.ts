@@ -1,8 +1,9 @@
 import { collectDefaultMetrics, Counter, Gauge, Registry } from '@prometheus-io/client';
 
 /**
- * Security events the alert rules read (OA-R2, OA-R5, OA-R9; `permission_denied` is a guard refusal, a burst of which
- * pages the Owner). Labels are fixed values; no account, email or code ever becomes a label.
+ * Security events the alert rules read (OA-R2, OA-R5, OA-R9, OA-R12; `permission_denied` is a guard refusal, a burst of
+ * which pages the Owner; `bulk_target_view` is a target view past one operator's hourly limit). Labels are fixed values;
+ * no account, email or code ever becomes a label.
  */
 export const SECURITY_EVENTS = [
   'account_locked',
@@ -13,6 +14,7 @@ export const SECURITY_EVENTS = [
   'bootstrap_owner_used',
   'audit_write_failed',
   'permission_denied',
+  'bulk_target_view',
 ] as const;
 export type SecurityEvent = (typeof SECURITY_EVENTS)[number];
 
@@ -39,6 +41,28 @@ export type RetentionStep = (typeof RETENTION_STEPS)[number];
 export const RETENTION_FAILURE_POINTS = ['start', ...RETENTION_STEPS] as const;
 export type RetentionFailurePoint = (typeof RETENTION_FAILURE_POINTS)[number];
 
+/** Risk tiers as gauge label values (lowercase like every other fixed label here). */
+export const OPERATIONS_RISK_TIER_LABELS = ['low', 'medium', 'high'] as const;
+export type OperationsRiskTierLabel = (typeof OPERATIONS_RISK_TIER_LABELS)[number];
+
+/** One collector reading: counts and seconds only, no ticket, report or user identifiers. */
+export interface OperationsQueueReading {
+  readonly supportTicketWaitOldestSeconds: number;
+  readonly reportCases: Readonly<
+    Record<
+      OperationsRiskTierLabel,
+      { unreviewed: number; oldestSeconds: number; newestReceivedEpochSeconds: number }
+    >
+  >;
+}
+
+export interface TableMaintenanceReading {
+  readonly table: string;
+  readonly liveTuples: number;
+  readonly deadTuples: number;
+  readonly lastAutovacuumEpochSeconds: number | null;
+}
+
 export class BackofficeMetrics {
   readonly registry = new Registry();
   private readonly securityEvents: Counter<'event'>;
@@ -47,13 +71,21 @@ export class BackofficeMetrics {
   private readonly retentionFailures: Counter<'step'>;
   private readonly retentionLastSuccess: Gauge;
   private readonly retentionLastRun: Gauge;
+  private readonly supportTicketWaitOldest: Gauge;
+  private readonly reportCaseUnreviewed: Gauge<'risk_tier'>;
+  private readonly reportCaseUnreviewedOldest: Gauge<'risk_tier'>;
+  private readonly reportCaseUnreviewedNewest: Gauge<'risk_tier'>;
+  private readonly operationsCollectorLastSuccess: Gauge;
+  private readonly tableDeadTupleRatio: Gauge<'table'>;
+  private readonly tableDeadTuples: Gauge<'table'>;
+  private readonly tableLastAutovacuum: Gauge<'table'>;
 
   constructor(env: string) {
     this.registry.setDefaultLabels({ service: 'backoffice-api', env });
     collectDefaultMetrics({ register: this.registry });
     this.securityEvents = new Counter({
       name: 'backoffice_security_events_total',
-      help: 'Backoffice security events by kind (account lock, recovery login, role change, self approval, bootstrap, audit write failure, permission refusal).',
+      help: 'Backoffice security events by kind (account lock, recovery login, role change, self approval, bootstrap, audit write failure, permission refusal, bulk target view).',
       labelNames: ['event'],
       registers: [this.registry],
     });
@@ -85,6 +117,59 @@ export class BackofficeMetrics {
       help: 'Unix time of the last cleanup run, successful or not.',
       registers: [this.registry],
     });
+    this.supportTicketWaitOldest = new Gauge({
+      name: 'backoffice_support_ticket_wait_oldest_seconds',
+      help: 'Seconds the longest-waiting support ticket in OPEN or WAITING_OPERATOR has waited since its last message (0 when none waits).',
+      registers: [this.registry],
+    });
+    this.reportCaseUnreviewed = new Gauge({
+      name: 'backoffice_report_case_unreviewed',
+      help: 'Unreviewed (SUBMITTED) report cases, by risk tier.',
+      labelNames: ['risk_tier'],
+      registers: [this.registry],
+    });
+    this.reportCaseUnreviewedOldest = new Gauge({
+      name: 'backoffice_report_case_unreviewed_oldest_seconds',
+      help: 'Seconds the oldest unreviewed report case of each risk tier has waited since receipt (0 when none waits).',
+      labelNames: ['risk_tier'],
+      registers: [this.registry],
+    });
+    this.reportCaseUnreviewedNewest = new Gauge({
+      name: 'backoffice_report_case_unreviewed_newest_received_timestamp_seconds',
+      help: 'Unix time the newest unreviewed report case of each risk tier was received (0 when none waits).',
+      labelNames: ['risk_tier'],
+      registers: [this.registry],
+    });
+    this.operationsCollectorLastSuccess = new Gauge({
+      name: 'backoffice_operations_collector_last_success_timestamp_seconds',
+      help: 'Unix time of the last successful operations queue read; process start until the first one.',
+      registers: [this.registry],
+    });
+    this.tableDeadTupleRatio = new Gauge({
+      name: 'backoffice_db_table_dead_tuple_ratio',
+      help: 'Dead tuples per live tuple of a delete-heavy admin table (pg_stat_user_tables).',
+      labelNames: ['table'],
+      registers: [this.registry],
+    });
+    this.tableDeadTuples = new Gauge({
+      name: 'backoffice_db_table_dead_tuples',
+      help: 'Dead tuples of a delete-heavy admin table (pg_stat_user_tables).',
+      labelNames: ['table'],
+      registers: [this.registry],
+    });
+    this.tableLastAutovacuum = new Gauge({
+      name: 'backoffice_db_table_last_autovacuum_timestamp_seconds',
+      help: 'Unix time of the last autovacuum of a delete-heavy admin table (pg_stat_user_tables).',
+      labelNames: ['table'],
+      registers: [this.registry],
+    });
+    // A collector that never succeeds after a restart goes stale ten minutes after the start.
+    this.operationsCollectorLastSuccess.set(Date.now() / 1_000);
+    for (const tier of OPERATIONS_RISK_TIER_LABELS) {
+      this.reportCaseUnreviewed.set({ risk_tier: tier }, 0);
+      this.reportCaseUnreviewedOldest.set({ risk_tier: tier }, 0);
+      this.reportCaseUnreviewedNewest.set({ risk_tier: tier }, 0);
+    }
     for (const event of SECURITY_EVENTS) {
       this.securityEvents.inc({ event }, 0);
     }
@@ -119,6 +204,29 @@ export class BackofficeMetrics {
   retentionSucceeded(at: Date): void {
     this.retentionLastSuccess.set(at.getTime() / 1_000);
     this.retentionLastRun.set(at.getTime() / 1_000);
+  }
+
+  /** Sets every queue gauge from one reading, then the success time (`at` is the database time). */
+  operationsQueueRead(reading: OperationsQueueReading, at: Date): void {
+    this.supportTicketWaitOldest.set(reading.supportTicketWaitOldestSeconds);
+    for (const tier of OPERATIONS_RISK_TIER_LABELS) {
+      const line = reading.reportCases[tier];
+      this.reportCaseUnreviewed.set({ risk_tier: tier }, line.unreviewed);
+      this.reportCaseUnreviewedOldest.set({ risk_tier: tier }, line.oldestSeconds);
+      this.reportCaseUnreviewedNewest.set({ risk_tier: tier }, line.newestReceivedEpochSeconds);
+    }
+    this.operationsCollectorLastSuccess.set(at.getTime() / 1_000);
+  }
+
+  tableMaintenance(rows: readonly TableMaintenanceReading[]): void {
+    for (const row of rows) {
+      const labels = { table: row.table };
+      this.tableDeadTupleRatio.set(labels, row.deadTuples / Math.max(row.liveTuples, 1));
+      this.tableDeadTuples.set(labels, row.deadTuples);
+      if (row.lastAutovacuumEpochSeconds !== null) {
+        this.tableLastAutovacuum.set(labels, row.lastAutovacuumEpochSeconds);
+      }
+    }
   }
 
   contentType(): string {

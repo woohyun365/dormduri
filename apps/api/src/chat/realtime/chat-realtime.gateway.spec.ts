@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { REALTIME_ERROR_EVENT } from '@repo/shared/realtime';
+import { CHAT_REALTIME_PROVIDERS } from '../composition/chat.providers.js';
 import { CHAT_REALTIME_ERROR_EVENT_NAME } from './chat-realtime.constants.js';
 import { ChatRealtimeGateway } from './chat-realtime.gateway.js';
 import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
@@ -16,8 +18,8 @@ type TestSocket = {
   data: {
     authUser?: {
       id: string;
-      gender: 'M';
-      campus: 'CHUNCHEON';
+      sessionId: string;
+      accountKind: 'member' | 'synthetic';
     };
     registeredRealtimeUserId?: string;
   };
@@ -53,8 +55,8 @@ function createSocket(ticket: string | null = 'ticket-1'): TestSocket {
 describe('ChatRealtimeGateway', () => {
   const authUser = {
     id: 'user-1',
-    gender: 'M' as const,
-    campus: 'CHUNCHEON' as const,
+    sessionId: 'session-1',
+    accountKind: 'member' as const,
   };
   const authService = {
     consumeTicket: vi.fn(),
@@ -120,6 +122,23 @@ describe('ChatRealtimeGateway', () => {
     expect(authService.consumeTicket).toHaveBeenCalledWith('ticket-1');
     expect(socket.data.authUser).toBe(authUser);
     expect(socket.join).toHaveBeenCalledWith('user:user-1');
+  });
+
+  it('chat namespace 등록은 합성 계정을 허용하지 않아 합성 계정 ticket 연결을 거부한다', async () => {
+    expect(CHAT_REALTIME_PROVIDERS).toContain(ChatRealtimeGateway);
+    authService.consumeTicket.mockResolvedValueOnce({ ...authUser, accountKind: 'synthetic' });
+    const socket = createSocket('ticket-1');
+
+    await gateway.handleConnection(socket as never);
+
+    expect(authService.consumeTicket).toHaveBeenCalledWith('ticket-1');
+    expect(socket.emit).toHaveBeenCalledWith(REALTIME_ERROR_EVENT, {
+      code: 'REALTIME_UNAUTHENTICATED',
+    });
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+    expect(socket.join).not.toHaveBeenCalled();
+    expect(socket.data.authUser).toBeUndefined();
+    expect(connectionLimiter.consumeConnectUser).not.toHaveBeenCalled();
   });
 
   it('authorized thread subscribe는 thread room에 join한다', async () => {

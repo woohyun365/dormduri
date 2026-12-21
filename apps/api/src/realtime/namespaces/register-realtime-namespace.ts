@@ -1,34 +1,29 @@
 import type { Provider, Type } from '@nestjs/common';
 import { WebSocketGateway } from '@nestjs/websockets';
 import type { RealtimeGatewayBase } from '../connection/realtime-gateway.base.js';
-import {
-  REALTIME_TICKET_CONSUMER_PORT,
-  type RealtimeTicketConsumerPort,
-} from '../connection/realtime-ticket-consumer.port.js';
 import { bindRealtimeNamespace } from './realtime-namespace-registry.js';
 
 export type RealtimeNamespaceRegistration = {
   /** Socket.IO namespace, for example `/chat`. */
   namespace: `/${string}`;
   gateway: Type<RealtimeGatewayBase>;
-  /** Provider in the registering module that consumes connection tickets for this namespace. */
-  ticketConsumer?: Type<RealtimeTicketConsumerPort>;
+  /**
+   * Lets a synthetic account (CD smoke, cron, Owner check) connect, like the route mark `AllowSyntheticAccount`
+   * (D-RT15, AC-R19). Default refused: the connection is closed with `REALTIME_UNAUTHENTICATED` after the ticket.
+   */
+  allowSyntheticAccount?: boolean;
 };
 
 /**
- * Attaches the namespace to a gateway that extends the platform connection base and returns the
- * providers the registering domain module adds. The domain module also imports RealtimeModule.
+ * Attaches the namespace to a gateway that extends the platform connection base and returns the providers the
+ * registering domain module adds. The domain module also imports RealtimeModule, and AuthModule for the ticket
+ * consumer port it exports.
  */
 export function registerRealtimeNamespace(registration: RealtimeNamespaceRegistration): Provider[] {
-  bindRealtimeNamespace(registration.gateway, registration.namespace);
+  bindRealtimeNamespace(registration.gateway, {
+    namespace: registration.namespace,
+    allowSyntheticAccount: registration.allowSyntheticAccount ?? false,
+  });
   WebSocketGateway({ namespace: registration.namespace })(registration.gateway);
-
-  const providers: Provider[] = [registration.gateway];
-  if (registration.ticketConsumer) {
-    providers.push({
-      provide: REALTIME_TICKET_CONSUMER_PORT,
-      useExisting: registration.ticketConsumer,
-    });
-  }
-  return providers;
+  return [registration.gateway];
 }

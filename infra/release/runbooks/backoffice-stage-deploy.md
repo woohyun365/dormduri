@@ -97,8 +97,9 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
    ([원격 저장소 설정](../../../docs/development/github/remote-repository-settings.md)). Environment는 `backoffice-cd.yml`이 든 `main`
    승격보다 먼저 만든다.
 4. AWS document `dormduri-backoffice-deploy`·`dormduri-backoffice-bootstrap-owner`를 `main`의
-   `infra/backoffice-host/ssm/*.json`으로 만든다. `secret_bundle.py`를 바꾼 PR은 API document와 백오피스 deploy document를 함께
-   바꾸므로 둘을 함께 갱신한다.
+   `infra/backoffice-host/ssm/*.json`으로 만든다. `secret_bundle.py`를 바꾼 PR은 API document·host 도구 document와 백오피스
+   deploy document를 함께 바꾸므로 셋을 함께 갱신하고, host 도구 document는 API 배포 전에 user host에 보낸다
+   ([Host 도구 document](./api-stage-deploy.md#host-도구-document)).
 5. Secrets Manager `/dormduri/production/backoffice`의 key 여섯이 [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와
    같다. 관측 secret 묶음 `/dormduri/production/observability`에 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` 둘을 더했고,
    그 token이 백오피스 묶음의 `OBSERVABILITY_INGEST_TOKEN`과 같다. 둘이 없으면 user host 수신 gateway가 모두 거부한다(백오피스
@@ -217,10 +218,32 @@ Alertmanager → Slack 고정 형식으로 온다(규칙 `infra/observability/pr
 | `BackofficeAccountLocked`                                        | warning          | 로그인 실패가 본인 것인지 그 시각의 CloudTrail `StartSession`과 감사 기록(`로그인` `실패` 다섯, `계정 잠금`, 잠긴 동안의 `거부`)으로 확인한다. 잠긴 15분 동안 그 계정은 화면에 들어갈 수 없으므로 감사는 자기 사람 조회 user로 읽거나 잠금이 풀린 뒤 화면에서 본다. 본인이면 15분 뒤 다시 로그인한다. 아니면 누군가 운영자 터널까지 들어와 로그인을 시도한 것이므로(비밀번호나 2단계 인증을 아는지는 알 수 없다) `maintenance`로 내리고 운영자 permission set 할당을 본다. 앱 안에는 비밀번호 변경이 없다([Break-glass](#break-glass)) |
 | `BackofficeRoleChanged`·`BackofficeSelfApproval`                 | warning          | 감사 화면에서 그 변경과 승인 사유를 확인한다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `BackofficePermissionDeniedBurst`                                | warning          | 10분에 5번 이상 권한 밖 기능을 시도했다. 감사 화면과 log에서 그 계정을 보고 의도하지 않았으면 session을 끊는다                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `BackofficeBulkTargetView`                                       | warning          | 한 운영자가 지난 1시간에 개인정보가 든 대상(문의·신고)을 30건 넘게 열었다. 감사 화면의 `대상 열람` 줄로 그 운영자와 대상·업무 목적을 보고, 업무와 맞지 않으면 그 운영자의 session을 끊고 역할 회수를 요청한다                                                                                                                                                                                                                                                                                                                          |
 | `BackofficeNotReady`·`BackofficeApiMetricsDown`                  | critical         | host log와 container 상태를 본다. 배포 직후면 직전 묶음으로 `rollback`한다                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `BackofficeTelemetryAbsent`                                      | critical         | 백오피스 host·Alloy·user host gateway 가운데 무엇이 멈췄는지 본다(gateway health, 관측 묶음 두 key, 백오피스 host 상태)                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `BackofficeRetentionFailed`·`BackofficeRetentionStalled`         | warning          | 관리자 기록 정리가 실패하거나 3시간 성공하지 않았다. DB 연결과 `backoffice_retention` 권한을 본다. 다음 실행이 밀린 것을 따라잡는다                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `BackofficeHostDiskUsageHigh`·`BackofficeHostMemoryAvailableLow` | warning·critical | 백오피스 host image·log 정리, container memory 표([readiness](./components/backoffice/readiness.md))와 대조                                                                                                                                                                                                                                                                                                                                                                                                                            |
+
+## 운영 경보 대응
+
+운영 처리 요청은 백오피스 API 수집기가 1분마다 대기 문의·미검토 신고의 수와 가장 오래 기다린 시간을 열 SELECT로 읽어 낸 지표에서
+온다(규칙 `infra/observability/prometheus/rules/operations-alerts.yml`, 기준 값은 `apps/backoffice-api/src/operations/operations-thresholds.ts`).
+`channel="operations"` 경보는 운영 channel(`#dormduri-operations`)로 간다. 관측 묶음에 운영 webhook key(`SLACK_OPERATIONS_WEBHOOK_URL`)가
+없으면 장애 channel로 가고, key를 더한 다음 배포부터 운영 channel로 갈라진다. 접수에서 Slack까지는 약 2분이고 경보는 모두 warning이라
+`@channel`이 붙지 않는다. 알림에는 수와 시간만 있고 문의·신고·회원 정보는 없으므로, 내용은 백오피스 첫 화면의 운영 요약과 각 업무 화면에서
+본다.
+
+| 경보                                 | 대응                                                                                                                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HighRiskReportUnreviewed`           | 미검토 고위험 신고가 생겼다. 신고 화면에서 고위험 신고를 먼저 검토한다. 검토하면(신고가 접수 상태를 벗어나면) 다음 수집에서 풀린다                                      |
+| `HighRiskReportAdded`                | 위 경보가 울리는 동안 고위험 신고가 더 들어왔다. 새 접수가 3분 안 간격으로 이어지면 5분마다 다시 오고, 새 접수가 3분 없으면 풀림 알림 없이 풀린다                       |
+| `HighRiskReportWaitExceeded`         | 고위험 신고가 4시간 넘게 검토되지 않았다. 담당자를 정해 바로 검토한다                                                                                                   |
+| `ReportCaseWaitExceeded`             | 위험도와 상관없이 신고가 24시간 넘게 검토되지 않았다. 신고 queue를 오래된 순으로 처리한다                                                                               |
+| `SupportTicketWaitExceeded`          | 운영자 답을 24시간 넘게 기다리는 문의가 있다. 문의 화면에서 오래된 문의부터 답한다                                                                                      |
+| `BackofficeOperationsCollectorStale` | 장애 channel로 온다. 수집기가 10분 넘게 성공하지 않아 위 경보가 빠질 수 있다. 백오피스 API log의 `backoffice_operations_collector_failed`(오류 종류만)와 DB 연결을 본다 |
+
+백오피스 API를 배포하거나 다시 시작하는 동안에는 지표가 잠깐 비거나 0이 되어, 울리던 운영 경보가 풀림 알림을 보낸 뒤 다음 수집에서 다시
+울릴 수 있다. 배포 중에 온 풀림 알림은 처리되었다는 뜻이 아니므로, 배포가 끝나면 백오피스 첫 화면의 운영 요약에서 대기가 남았는지 본다.
 
 ## 비상 절차
 

@@ -1,28 +1,34 @@
-import { randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 
 export function createRuntimeSecrets() {
   const randomSecret = () => randomBytes(32).toString('hex');
   const randomBase64Secret = () => randomBytes(32).toString('base64');
+  // The API holds only the raw 32-byte X25519 public key; the rehearsal drops the private key.
+  const retentionPublicKey = () =>
+    generateKeyPairSync('x25519')
+      .publicKey.export({ type: 'spki', format: 'der' })
+      .subarray(-32)
+      .toString('base64');
 
   return {
     migrationPassword: randomSecret(),
     runtimePassword: randomSecret(),
     retentionPassword: randomSecret(),
-    disclosurePassword: randomSecret(),
     logHash: randomSecret(),
     metricsToken: randomSecret(),
     verificationHmac: randomSecret(),
     authPersistenceHmac: randomSecret(),
     authMailEnvelope: randomBase64Secret(),
-    retentionIdentity: randomBase64Secret(),
-    retentionVault: randomBase64Secret(),
-    retentionVaultNicknameAudit: randomBase64Secret(),
-    retentionVaultAcademicIdentityAudit: randomBase64Secret(),
-    retentionVaultSeasonProfileHistory: randomBase64Secret(),
-    retentionVaultMatchHistory: randomBase64Secret(),
-    retentionVaultAuthSecurityRecord: randomBase64Secret(),
+    retentionIdentity: retentionPublicKey(),
+    retentionIdentityHmac: randomBase64Secret(),
+    retentionVault: retentionPublicKey(),
+    retentionVaultNicknameAudit: retentionPublicKey(),
+    retentionVaultAcademicIdentityAudit: retentionPublicKey(),
+    retentionVaultSeasonProfileHistory: retentionPublicKey(),
+    retentionVaultMatchHistory: retentionPublicKey(),
+    retentionVaultAuthSecurityRecord: retentionPublicKey(),
     roommateCursor: randomSecret(),
     profileEntry: randomSecret(),
     chatCursor: randomSecret(),
@@ -49,7 +55,6 @@ export function resolveDatabaseUrls({ databaseMode, ports, secrets, environment,
       migration: 'FULL_STACK_REHEARSAL_EXTERNAL_MIGRATION_DATABASE_URL',
       runtime: 'FULL_STACK_REHEARSAL_EXTERNAL_RUNTIME_DATABASE_URL',
       retention: 'FULL_STACK_REHEARSAL_EXTERNAL_RETENTION_DATABASE_URL',
-      disclosure: 'FULL_STACK_REHEARSAL_EXTERNAL_DISCLOSURE_DATABASE_URL',
     };
     const values = Object.fromEntries(
       Object.entries(keys).map(([name, key]) => {
@@ -81,26 +86,27 @@ export function writeApiRuntimeInputs({ runtimeEnvPath, metricsTokenPath, urls, 
     `DIRECT_URL=${urls.container.migration}`,
     `MIGRATION_DATABASE_URL=${urls.container.migration}`,
     `RETENTION_WORKER_DATABASE_URL=${urls.container.retention}`,
-    `RETENTION_DISCLOSURE_DATABASE_URL=${urls.container.disclosure}`,
     'DATABASE_POOL_MAX=5',
     'DATABASE_POOL_MIN=0',
     'DATABASE_ADAPTER_CONNECT_TIMEOUT_MS=5000',
     'DATABASE_ADAPTER_IDLE_TIMEOUT_MS=300000',
     `LOG_HASH_SECRET=${secrets.logHash}`,
-    `RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64=${secrets.retentionIdentity}`,
-    'RETENTION_IDENTITY_KEY_VERSION=v1',
-    `RETENTION_VAULT_CHAT_BODY_ENCRYPTION_KEY_BASE64=${secrets.retentionVault}`,
-    'RETENTION_VAULT_CHAT_BODY_KEY_VERSION=v1',
-    `RETENTION_VAULT_NICKNAME_AUDIT_ENCRYPTION_KEY_BASE64=${secrets.retentionVaultNicknameAudit}`,
-    'RETENTION_VAULT_NICKNAME_AUDIT_KEY_VERSION=v1',
-    `RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_ENCRYPTION_KEY_BASE64=${secrets.retentionVaultAcademicIdentityAudit}`,
-    'RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_KEY_VERSION=v1',
-    `RETENTION_VAULT_SEASON_PROFILE_HISTORY_ENCRYPTION_KEY_BASE64=${secrets.retentionVaultSeasonProfileHistory}`,
-    'RETENTION_VAULT_SEASON_PROFILE_HISTORY_KEY_VERSION=v1',
-    `RETENTION_VAULT_MATCH_HISTORY_ENCRYPTION_KEY_BASE64=${secrets.retentionVaultMatchHistory}`,
-    'RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION=v1',
-    `RETENTION_VAULT_AUTH_SECURITY_RECORD_ENCRYPTION_KEY_BASE64=${secrets.retentionVaultAuthSecurityRecord}`,
-    'RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION=v1',
+    `RETENTION_IDENTITY_PUBLIC_KEY_BASE64=${secrets.retentionIdentity}`,
+    'RETENTION_IDENTITY_KEY_VERSION=rehearsal-x25519-v1',
+    `RETENTION_IDENTITY_HMAC_KEY_BASE64=${secrets.retentionIdentityHmac}`,
+    'RETENTION_IDENTITY_HMAC_KEY_VERSION=rehearsal-hmac-v1',
+    `RETENTION_VAULT_CHAT_BODY_PUBLIC_KEY_BASE64=${secrets.retentionVault}`,
+    'RETENTION_VAULT_CHAT_BODY_KEY_VERSION=rehearsal-x25519-v1',
+    `RETENTION_VAULT_NICKNAME_AUDIT_PUBLIC_KEY_BASE64=${secrets.retentionVaultNicknameAudit}`,
+    'RETENTION_VAULT_NICKNAME_AUDIT_KEY_VERSION=rehearsal-x25519-v1',
+    `RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_PUBLIC_KEY_BASE64=${secrets.retentionVaultAcademicIdentityAudit}`,
+    'RETENTION_VAULT_ACADEMIC_IDENTITY_AUDIT_KEY_VERSION=rehearsal-x25519-v1',
+    `RETENTION_VAULT_SEASON_PROFILE_HISTORY_PUBLIC_KEY_BASE64=${secrets.retentionVaultSeasonProfileHistory}`,
+    'RETENTION_VAULT_SEASON_PROFILE_HISTORY_KEY_VERSION=rehearsal-x25519-v1',
+    `RETENTION_VAULT_MATCH_HISTORY_PUBLIC_KEY_BASE64=${secrets.retentionVaultMatchHistory}`,
+    'RETENTION_VAULT_MATCH_HISTORY_KEY_VERSION=rehearsal-x25519-v1',
+    `RETENTION_VAULT_AUTH_SECURITY_RECORD_PUBLIC_KEY_BASE64=${secrets.retentionVaultAuthSecurityRecord}`,
+    'RETENTION_VAULT_AUTH_SECURITY_RECORD_KEY_VERSION=rehearsal-x25519-v1',
     'METRICS_ENABLED=true',
     `METRICS_BEARER_TOKEN=${secrets.metricsToken}`,
     `VERIFICATION_CODE_HMAC_SECRET=${secrets.verificationHmac}`,
@@ -116,6 +122,8 @@ export function writeApiRuntimeInputs({ runtimeEnvPath, metricsTokenPath, urls, 
     'SES_REGION=ap-northeast-2',
     'SES_FROM_EMAIL=no-reply@rehearsal.invalid',
     'SES_REPLY_TO_EMAIL=support@rehearsal.invalid',
+    // Production requires the path. The rehearsal sends no mail, so no file is mounted there.
+    'SES_CREDENTIALS_FILE=/run/aws/dormduri-api-ses/credentials.json',
     'AUTH_SIGNUP_ALLOWLIST=[]',
     `ROOMMATE_SEARCH_CURSOR_HMAC_SECRET=${secrets.roommateCursor}`,
     `PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET=${secrets.profileEntry}`,
@@ -140,7 +148,6 @@ function databaseRoles(host, database, secrets) {
     migration: databaseUrl('rehearsal_migration', secrets.migrationPassword, host, database),
     runtime: databaseUrl('rehearsal_runtime', secrets.runtimePassword, host, database),
     retention: databaseUrl('rehearsal_retention', secrets.retentionPassword, host, database),
-    disclosure: databaseUrl('rehearsal_disclosure', secrets.disclosurePassword, host, database),
   };
 }
 

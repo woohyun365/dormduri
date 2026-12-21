@@ -1,9 +1,9 @@
 import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../../privacy/deidentification/deidentified-display.policy.js';
 import type { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { RetainedNicknameAuditPayloadV2 } from '@repo/retention-data-access';
 import {
   buildJobMetadata,
   buildVaultAad,
-  toVaultJson,
 } from '../../../retention/archive-jobs/archive-job.payload.js';
 import { toArchiveStorageError } from '../../../retention/archive-jobs/archive-job-transition.policy.js';
 import type {
@@ -66,8 +66,16 @@ export async function archiveNicknameAuditJob(
             subjectRetainedIdentityId: retainedIdentityId,
             subjectRole: 'USER',
             keyPurpose: 'NICKNAME_AUDIT',
-            payloadSchemaVersion: 1,
-            plaintext: toVaultJson({ schemaVersion: 1, event }),
+            payloadSchemaVersion: 2,
+            // The subject's own change only: who else changed it (operator, report, sanction) stays out (data-retention.md DR-R24).
+            plaintext: {
+              schemaVersion: 2,
+              eventId: event.id,
+              previousNickname: event.previousNickname,
+              nextNickname: event.nextNickname,
+              changedAt: event.changedAt.toISOString(),
+              changedBySubject: event.actorType === 'USER' && event.actorId === userId,
+            } satisfies RetainedNicknameAuditPayloadV2,
             aad: buildVaultAad('NICKNAME_AUDIT_EVENT', event.id),
             retainedAt: now,
             metadata: buildJobMetadata(job),

@@ -41,8 +41,7 @@ test('external database inputs require disposable approval and reject production
     FULL_STACK_REHEARSAL_EXTERNAL_DB_APPROVAL: 'I_ACKNOWLEDGE_DESTRUCTIVE_TEST_DB',
     FULL_STACK_REHEARSAL_EXTERNAL_MIGRATION_DATABASE_URL: 'postgresql://test/migration',
     FULL_STACK_REHEARSAL_EXTERNAL_RUNTIME_DATABASE_URL: 'postgresql://test/runtime',
-    FULL_STACK_REHEARSAL_EXTERNAL_RETENTION_DATABASE_URL: 'postgresql://test/retention',
-    FULL_STACK_REHEARSAL_EXTERNAL_DISCLOSURE_DATABASE_URL: 'postgresql://test/production',
+    FULL_STACK_REHEARSAL_EXTERNAL_RETENTION_DATABASE_URL: 'postgresql://test/production',
   };
 
   assert.throws(

@@ -13,7 +13,12 @@ import type {
 } from '../realtime.tokens.js';
 
 export type RealtimeHandshakeRejectionReason = 'origin' | 'rate_limit';
-export type RealtimeAuthFailureReason = 'ticket_invalid';
+/**
+ * `synthetic_account`: a valid ticket of a synthetic account in a namespace that does not admit one (D-RT15).
+ * `ticket_unavailable`: the ticket consumer failed (its database is unavailable), so the socket is refused.
+ */
+export type RealtimeAuthFailureReason =
+  'ticket_invalid' | 'synthetic_account' | 'ticket_unavailable';
 
 type DispatcherMetrics = {
   totalClaimed: number;
@@ -97,6 +102,16 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
       namespace: REALTIME_HANDSHAKE_NAMESPACE_LABEL,
       reason,
       scope: HANDSHAKE_SCOPES[reason],
+    });
+  }
+
+  /** The ticket route is HTTP, before any namespace; its refusals carry the handshake namespace label. */
+  recordTicketRateLimitRejection(scope: RealtimeConnectionRateLimitScope) {
+    this.countRateLimit(scope);
+    this.recordRejection({
+      namespace: REALTIME_HANDSHAKE_NAMESPACE_LABEL,
+      reason: 'rate_limit',
+      scope,
     });
   }
 

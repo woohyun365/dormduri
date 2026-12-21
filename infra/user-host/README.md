@@ -24,10 +24,12 @@ SSM document가 정한다.
 infra/user-host/
 ├── compose.yml                      # Web 묶음 조각: web·ingress service와 hardening
 ├── ingress/                         # ingress image: nginx.conf, conf.d/, snippets/, html/(정적 안내 화면 다섯)
-├── ssm/                             # lib.sh(두 document 공통), deploy.sh(원본)와 dormduri-web-deploy.json(생성본)
+├── ssm/                             # lib.sh(배포 document 공통), deploy.sh(원본)와 dormduri-web-deploy.json(생성본)
 ├── api/
 │   ├── compose.yml                  # API 묶음 조각: api service, migrate one-off(profile migrate), 관측 service 다섯·수신 gateway(profile observability)
 │   ├── ssm/                         # deploy-api.sh·secret_bundle.py(원본)와 dormduri-api-deploy.json(생성본)
+│   ├── host-tools/                  # API 배포가 쓰는 secret 설치 도구 document(Owner 전용): 원본과 생성본
+│   ├── ses-credentials/             # SES 발신 credential 갱신 document(Owner 전용): 원본과 생성본
 │   ├── .env.api.example             # API runtime env projection
 │   ├── .env.api.lightsail.example   # Lightsail non-secret runtime projection
 │   ├── .env.api.migration.example   # deploy-time DB credential projection
@@ -155,7 +157,7 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   계정 사설 IP traffic은 방화벽이 거르지 않는다, F7).
 - Host 경로: `/opt/dormduri/state`(root 0700, 기록·lock·host log), `/opt/dormduri/releases/{web,api}/<release>`(release마다
   쓴 compose 조각), `/opt/dormduri/secrets/api/releases/<release>`(API secret, `infra/aws/secrets-manager-checklist.md`),
-  `/opt/dormduri/secrets/observability/`(관측 secret 파일 셋과 gateway 접근 include, 파일마다 읽는 container UID 소유 0400),
+  `/opt/dormduri/secrets/observability/`(관측 secret 파일 넷과 gateway 접근 include, 파일마다 읽는 container UID 소유 0400),
   `/opt/dormduri/observability/config/<digest>/`(관측 설정 image에서 꺼낸 설정, root 소유), `/opt/dormduri/{tls,acme-webroot,mode}`
   (Web 묶음). 운영 관측은 [운영 관측 runbook](../observability/runbooks/production-stack.md)이 소유한다.
 
@@ -172,25 +174,35 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   `/opt/dormduri/state/{current,previous}`다. 기록마다 그 release의 조각 경로와 형식 표지(`recordFormat=2`)를 쓴다. 조각 경로가
   없는 옛 기록은 처음 만났을 때 옛 compose 파일을 `releases/web/legacy-*`로 복사해 채택하고, 옛 형식으로 되돌린 동안은
   표지 없이 둔다(API document가 이 표지로 Web 상태를 본다).
+- Auth가 닫힌 시각(UTC)은 `/opt/dormduri/state/auth-closed-since`에 적는다. `deploy`·`rollback`이 host ingress의 Auth 경로를 읽어,
+  닫힌 쌍을 띄웠고 기록이 없으면 그 시각을 적고, 닫힌 채 다시 배포하면 그대로 두며, 열려 있으면 지운다. 점검 mode이거나 응답이 없으면
+  바꾸지 않는다. 배포 전부터 닫혀 있었는데 기록이 없으면 그때의 Web 기록이 마지막으로 바뀐 시각을 적는다. API document의 outbox
+  단계가 이 시각을 읽는다.
+- aws CLI 오류는 원문(account·role ARN이 들어감) 대신 `AWS_ERROR code=<오류 이름> operation=<작업 이름> exit=<코드>` 줄로 host log에
+  남긴다(`lib.sh`의 `quiet_aws`, API·합성 계정·SES credential document도 같다).
 - `rollback`은 입력 쌍이 host의 `previous`와 같을 때만 실행한다. 성공하면 `current`를 그 쌍으로 바꾸고 `previous`를
   비운다(되돌린 쌍을 다음 rollback 대상으로 두지 않는다. 다시 되돌리려면 새 배포가 필요하다). `maintenance`는 점검 flag를
   켜고 ingress만 남긴다.
 
 ### API 배포 명령(SSM document)
 
-- `api/ssm/deploy-api.sh`가 원본이다. 같은 생성 script가 이 파일, 공통 `ssm/lib.sh`, `api/compose.yml`,
-  `secret_bundle.py`와 `apps/api/docker/secret-mount.contract.json`을 묶어 `api/ssm/dormduri-api-deploy.json`을 만든다. 두
-  document는 64 KB 한도 안이어야 하고, 생성 script가 넘으면 멈춘다.
+- `api/ssm/deploy-api.sh`가 원본이다. 같은 생성 script가 이 파일, 공통 `ssm/lib.sh`, `api/compose.yml`을 묶어
+  `api/ssm/dormduri-api-deploy.json`을 만든다. 모든 document는 64 KB 한도 안이어야 하고, 생성 script가 넘으면 멈춘다.
+- Secret 설치 도구 둘(`secret_bundle.py`, `apps/api/docker/secret-mount.contract.json`)은 배포 document에 담지 않는다. Owner만 보내는
+  SSM document `dormduri-api-host-tools`(원본 `api/host-tools/host-tools.sh`)가 원본 바이트 그대로
+  `/opt/dormduri/state/api/tools/`(root 전용)에 깔고, 배포 document는 두 파일의 sha256만 담아 `deploy`·`rollback` 시작에 대조한다.
+  다르거나 없으면 secret을 꺼내기 전에 `host-tools`(exit 2)로 멈춘다. `maintenance`는 도구 없이 된다. 보내는 순서는
+  [API 단계 배포](../release/runbooks/api-stage-deploy.md#host-도구-document)가 소유한다.
 - `secret_bundle.py`는 contract의 `requiredFiles`를 모두 요구하고 `optionalFiles`(지금 `SENTRY_DSN`)는 있어도 없어도 받으며
   그 밖의 key는 거부한다. 백오피스 contract처럼 `optionalFiles`가 없으면 빈 목록이다.
 - 입력은 `action`(`deploy`·`rollback`·`maintenance`)과 digest 셋 `apiDigest`·`apiMigrateDigest`·`observabilityConfigDigest`다.
   셋 중 하나라도 없거나 형식이 틀리면 `RESULT=rejected reason=digest`(exit 2)다. Web document와 같은 host lock을 쓴다.
-- `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → secret 꺼내기·설치 → 메일 설정 확인(compose의 `api` service
+- `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → 설치 도구 sha256 대조(`host-tools`) → secret 꺼내기·설치 → 메일 설정 확인(compose의 `api` service
   그대로 새 image의 `ses-preflight-cli`를 one-off로 실행: SES credential·계정 발송·구성 세트·발신 domain, 실패면 `mail-config`) →
-  Auth 단계 판정(host ingress가 `/api/auth/session/resolve`에 '준비 중' JSON 503을 내면 닫힘이고 닫힌 시각은 Web 기록이 마지막으로
-  바뀐 시각, 응답이 없으면 `auth-stage`) → migrate image one-off
+  Auth 단계 판정(host ingress가 `/api/auth/session/resolve`에 '준비 중' JSON 503을 내면 닫힘이고 닫힌 시각은 `auth-closed-since`
+  기록, 기록이 없거나 형식이 틀리면 Web 기록이 마지막으로 바뀐 시각, 응답이 없으면 `auth-stage`) → migrate image one-off
   `migrate`·`reference`·`grant`·`smoke`·`outbox`(outbox는 그 단계와 시각을 받는다) → 옛 API 정지 → 새 API 시작 → readiness → host 안 smoke(private listener를 거친 공개 열람
-  응답, `/internal/metrics`가 닫혔는지) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 셋, 펼친
+  응답, `/internal/metrics`가 닫혔는지) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 넷, 펼친
   판 조각으로 upstream 관측 image 받기, 관측 다섯 다시 만들기). 판 조각이 없는 설정 image(판을 document가 담던 때의 묶음)로
   배포하거나 되돌리면 관측 container는 지금 것 그대로 두고 관측 secret만 다시 쓴다(`observability=kept`). 세 digest 가운데
   하나라도 다르면 지금 묶음을 `previous`로 남긴다(관측 설정만 바뀐
@@ -205,11 +217,14 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   `maintenance`는 API를 내리고 관측 stack은 건드리지 않는다. 관측 배치·접근·대응은
   [운영 관측 runbook](../observability/runbooks/production-stack.md)이 소유한다.
 - SES 발신 credential: API container는 AWS credential을 env나 장기 파일로 받지 않는다. Owner만 보내는 SSM document
-  `dormduri-api-ses-credentials`(원본 `api/ses-credentials/`: 본문 `ses-credentials.sh`, 갱신 script `ses-credentials-refresh.sh`. API 배포 입력 경로 밖이라 바꿔도 API CD가 돌지 않는다)가 갱신 script와
-  systemd timer(15분마다)를 설치하고, 갱신은 host role로 발신 전용 role `dormduri-api-ses-send`를 1시간 assume해 credential_process
+  `dormduri-api-ses-credentials`(원본 `api/ses-credentials/`: 본문 `ses-credentials.sh`, 갱신 script
+  `ses-credentials-refresh.sh`. API 배포 입력 경로 밖이라 바꿔도 API CD가 돌지 않는다)가 갱신 script와 systemd timer(15분마다)를
+  설치하고, 갱신은 host role로 발신 전용 role `dormduri-api-ses-send`를 1시간 assume해 credential_process
   JSON을 `/opt/dormduri/secrets/api/ses-credentials/credentials.json`(디렉터리 0500·파일 0400, 소유 10001)에 원자적으로 바꿔
   쓴다. API compose는 그 디렉터리를 읽기 전용으로 mount하고 `SES_CREDENTIALS_FILE`로 SDK 호출마다 다시 읽는다. 갱신이 실패하면
-  지금 파일을 그대로 두고 남은 유효 시간 안에 다음 timer가 다시 한다. 정책 원본과 Owner 절차는
+  지금 파일을 그대로 두고 남은 유효 시간 안에 다음 timer가 다시 한다. Host가 다시 켜질 때는 부팅 unit
+  `dormduri-api-ses-credentials-boot.service`가 Docker보다 먼저 갱신한다(될 때까지 5초마다, 최대 2분. 실패해도 Docker는 그 뒤
+  시작한다). 그래서 다시 뜬 API가 만료된 credential로 메일을 집지 않는다. 정책 원본과 Owner 절차는
   [AWS SES setup checklist](../aws/ses-setup-checklist.md#iam)가 소유한다.
 
 ### Local rehearsal과 검사
@@ -235,8 +250,8 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   (`--ingress-image=<local image>`를 더하면 ingress를 build하지 않고 그 image를 쓴다). Web CD build job은 push 전에 방금 build한
   Web·ingress 쌍으로 이 smoke를 돌려, stub이 아닌 실제 Web 응답이 smoke 표와 다르면 배포하지 않는다(stub 전용 case와 query 요청의
   접속 log 행 판정은 뺀다). 그 Web은 배포 image와 같은 build 인자(운영 Sentry DSN, environment production, 그 commit의 release)로
-  build되고 smoke network는 바깥으로 나갈 수 있으므로, API 없이 도는 동안 생긴 Web 서버 오류나 표본 trace가 아직 배포하지 않은 그
-  release로 운영 Sentry에 갈 수 있다.
+  build된다. smoke는 Web을 바깥 경로가 없는 network에만 두고 기본 경로가 없는지 확인하므로, API 없이 도는 동안 생긴 Web 서버
+  오류나 표본 trace가 운영 Sentry로 가지 않는다.
 
 ## 정적 안내 화면
 

@@ -28,12 +28,14 @@ ReportCase,app_runtime,SELECT INSERT UPDATE DELETE,
 ReportCase,retention_worker,SELECT,id reporterUserId targetUserId targetThreadId targetMessageId targetMatchRequestId status closedAt createdAt
 ReportCase,retention_worker,DELETE,
 ReportCase,app_readonly,SELECT,-secret -content
+ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt
 ReportCaseEvent,app_runtime,SELECT INSERT,
 ReportCaseEvent,app_readonly,SELECT,-secret -content
 SupportTicket,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt
 SupportTicket,retention_worker,DELETE,
 SupportTicket,app_readonly,SELECT,-secret -content
+SupportTicket,backoffice_runtime,SELECT,status lastMessageAt
 SupportTicketMessage,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicketMessage,app_readonly,SELECT,-secret -content
 SupportFaqArticle,app_runtime,SELECT INSERT UPDATE DELETE,
@@ -105,6 +107,9 @@ UserAccount,app_readonly,SELECT,-secret -content
 UserPasswordCredential,app_runtime,SELECT INSERT UPDATE DELETE,
 UserPasswordCredential,retention_worker,SELECT DELETE,
 UserPasswordCredential,app_readonly,SELECT,-secret -content
+UserRecoveryEmail,app_runtime,SELECT INSERT UPDATE DELETE,
+UserRecoveryEmail,retention_worker,SELECT DELETE,
+UserRecoveryEmail,app_readonly,SELECT,-secret -content
 UserProfileBasics,app_runtime,SELECT INSERT UPDATE DELETE,
 UserProfileBasics,retention_worker,SELECT DELETE,
 UserProfileBasics,app_readonly,SELECT,-secret -content
@@ -160,6 +165,9 @@ VerificationCodeRequestLog,app_readonly,SELECT,-secret -content
 AuthSession,app_runtime,SELECT INSERT UPDATE DELETE,
 AuthSession,retention_worker,SELECT UPDATE DELETE,
 AuthSession,app_readonly,SELECT,-secret -content
+AuthRealtimeTicket,app_runtime,SELECT INSERT DELETE,
+AuthRealtimeTicket,retention_worker,SELECT DELETE,
+AuthRealtimeTicket,app_readonly,SELECT,-secret -content
 AuthSecurityEvent,app_runtime,SELECT INSERT,
 AuthSecurityEvent,retention_worker,SELECT DELETE,
 AuthSecurityEvent,app_readonly,SELECT,-secret -content

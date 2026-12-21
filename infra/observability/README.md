@@ -187,7 +187,9 @@ Prometheus rule은 Alertmanager로 route된다. Local Alertmanager는 기본적�
 운영 rule(`prometheus/rules/`의 `retention-`·`background-job-`·`database-`·`host-`·`observability-alerts.yml`과 아래 API rule의 일반 경보
 `ApiHigh5xxRate`~`PrismaPoolWaitingHigh` 넷)의 기준과 대응은
 [운영 관측 runbook의 경보 대응](./runbooks/production-stack.md#경보-대응)이 소유한다. 기준을 바꾸면 같은
-이름의 promtool 시험(`prometheus/tests/*.test.yml`)도 고친다.
+이름의 promtool 시험(`prometheus/tests/*.test.yml`)도 고친다. 백오피스 운영 처리 요청 rule(`operations-alerts.yml`, label
+`channel="operations"`)의 기준과 대응은 [백오피스 단계 배포 runbook의 운영 경보 대응](../release/runbooks/backoffice-stage-deploy.md#운영-경보-대응)이
+소유하고 운영 channel로 간다([경보 channel](./alertmanager/README.md#경보-channel)).
 
 API rule(`api-alerts.yml`):
 

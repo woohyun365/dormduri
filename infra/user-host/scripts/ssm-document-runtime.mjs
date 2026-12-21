@@ -9,6 +9,8 @@
 //   거부·실패)를 실행하고 메일 주소·hash가 SSM 출력·host log에 나오지 않는지 본다.
 // - SES credentials: SES 발신 credential 갱신 document의 설치(credential 파일·디렉터리 mode, 갱신 script, unit, timer), 갱신·timer
 //   실패, host lock을 가짜 aws·systemctl 위에서 실행하고 가짜 credential 값이 SSM 출력·host log에 나오지 않는지 본다.
+// - host tools: API 배포가 쓰는 secret 설치 도구 document의 설치(원본 바이트·mode), digest 불일치, host lock을 실행한다. API 배포
+//   경로 harness도 이 본문으로 도구를 먼저 설치한다.
 // harness image는 `web-build-node`(Debian)에 Debian python3만 더한 일회용 image다(host Ubuntu처럼 python3가 있다).
 // node 내장 module만 쓴다(runtime gate에는 package 설치가 없다).
 import { spawnSync } from 'node:child_process';
@@ -21,6 +23,8 @@ import { PAGE_TITLES, previousTitleFormat } from './ingress-smoke.mjs';
 import {
   API_DOCUMENT_PATH,
   DOCUMENT_PATH,
+  HOST_TOOLS_DOCUMENT_PATH,
+  SECRET_BUNDLE_PATH,
   SECRET_CONTRACT_PATH,
   SES_CREDENTIALS_DOCUMENT_PATH,
   SYNTHETIC_ACCOUNT_DOCUMENT_PATH,
@@ -47,6 +51,16 @@ const webCase = (name, exit, result, current, previous, flag, extra = {}) => ({
   previous,
   flag,
   ...extra,
+});
+const authCase = (name, action, current, previous, closed) =>
+  webCase(name, 0, `RESULT=succeeded action=${action}`, current, previous, 'no', { closed });
+// aws 실패는 오류 이름·작업 이름만 남고 원문의 role ARN은 host log·SSM 출력에 없다.
+const AWS_ERROR_NAMES_CASE = Object.freeze({
+  name: 'aws-errors-keep-names-only',
+  exit: 0,
+  arn: 'no',
+  named: 'yes',
+  result: 'none',
 });
 export const DEPLOY_PATH_CASES = Object.freeze([
   webCase('first-deploy', 0, 'RESULT=succeeded action=deploy', '1', 'none', 'no', {
@@ -248,6 +262,38 @@ export const DEPLOY_PATH_CASES = Object.freeze([
     'no',
     { composed: 'no' },
   ),
+  // Auth 닫힌 시각 기록(closed): 닫는 배포가 그 시각을 적고 닫힌 채의 배포·rollback·점검 mode·무응답은 밀지 않으며 열리면 지운다.
+  authCase('auth-open-records-nothing', 'deploy', '1', 'none', 'none'),
+  webCase(
+    'auth-closing-pair-rolled-back-records-nothing',
+    1,
+    'RESULT=failed action=deploy reason=rolled-back-to-current',
+    '1',
+    'none',
+    'no',
+    { closed: 'none' },
+  ),
+  authCase('auth-closing-records-deploy-time', 'deploy', '2', '1', 'now'),
+  authCase('auth-closed-redeploy-keeps-time', 'deploy', '3', '2', 'same'),
+  authCase('auth-no-answer-keeps-time', 'deploy', '4', '3', 'same'),
+  webCase(
+    'auth-maintenance-keeps-time',
+    0,
+    'RESULT=succeeded action=maintenance',
+    '4',
+    '3',
+    'yes',
+    { closed: 'same' },
+  ),
+  authCase('auth-closed-after-maintenance-keeps-time', 'deploy', '5', '4', 'same'),
+  authCase('auth-closed-rollback-keeps-time', 'rollback', '4', 'none', 'same'),
+  authCase('auth-closed-without-record-uses-web-record', 'deploy', '6', '4', 'current'),
+  authCase('auth-closed-broken-record-uses-web-record', 'deploy', '7', '6', 'current'),
+  authCase('auth-open-clears-time', 'deploy', '8', '7', 'none'),
+  webCase('sts-failure', 1, 'RESULT=failed action=deploy reason=sts', '8', '7', 'no', {
+    composed: 'no',
+  }),
+  AWS_ERROR_NAMES_CASE,
   // 모든 실행에서: API 묶음 service 이름·project 전체 down 없음, 모든 compose 호출이 `-p dormduri-web`, SSM 출력에 registry 없음.
   {
     name: 'bundle-isolation',
@@ -289,6 +335,12 @@ export const API_GUARD_CASES = Object.freeze([
     exit: 2,
     aws: 'no',
     result: 'RESULT=failed action=deploy reason=web-maintenance',
+  },
+  {
+    name: 'host-tools-missing',
+    exit: 2,
+    aws: 'no',
+    result: 'RESULT=failed action=deploy reason=host-tools',
   },
 ]);
 
@@ -743,7 +795,7 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
   },
   // 메일 발신 경로와 outbox 단계: 새 API image의 SES 설정 확인이 rollout 전에 돌고(SSM 출력에는 MAIL_CONFIG 줄만,
   // 확인 CLI의 다른 줄은 새지 않음), outbox 단계는
-  // host ingress의 Auth 응답으로 정한 단계와 닫힌 시각(Web 기록이 바뀐 시각)을 받는다. 확인 실패·credential 디렉터리 없음·Auth 응답
+  // host ingress의 Auth 응답으로 정한 단계와 닫힌 시각(기록이 없으면 Web 기록이 바뀐 시각)을 받는다. 확인 실패·credential 디렉터리 없음·Auth 응답
   // 없음은 migrate 없이 멈추고, rollback은 두 확인 없이 되돌린다.
   mailCase('mail-closed-stage', 0, 'RESULT=succeeded action=deploy', ['7', '6', '7'], {
     steps: ALL_STEPS,
@@ -803,6 +855,47 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
       stage: 'none',
     },
   ),
+  // 닫힌 시각은 web document가 적은 기록이 먼저다. 기록이 없거나 형식이 틀리면 Web 기록이 바뀐 시각이다.
+  mailCase(
+    'mail-closed-stage-recorded-time',
+    0,
+    'RESULT=succeeded action=deploy',
+    ['8', '7', '8'],
+    { steps: ALL_STEPS, stage: 'closed', since: 'closed-record' },
+  ),
+  mailCase('mail-closed-stage-broken-time', 0, 'RESULT=succeeded action=deploy', ['9', '8', '9'], {
+    steps: ALL_STEPS,
+    stage: 'closed',
+    since: 'web-record',
+  }),
+  // host에 깔린 secret 설치 도구가 이 document와 다른 판이면 secret을 꺼내기 전에 멈춘다. maintenance는 도구를 쓰지 않는다.
+  ...['deploy', 'rollback'].map((action) => ({
+    name: `host-tools-mismatch-blocks-${action}`,
+    exit: 2,
+    result: `RESULT=failed action=${action} reason=host-tools`,
+    current: '9',
+    previous: '8',
+    running: '9',
+    fetched: 'no',
+    steps: 'none',
+    stopped: 'no',
+  })),
+  {
+    name: 'host-tools-mismatch-allows-maintenance',
+    exit: 0,
+    result: 'RESULT=succeeded action=maintenance',
+    current: '9',
+    running: 'none',
+  },
+  {
+    name: 'deploy-after-host-tools-install',
+    exit: 0,
+    result: 'RESULT=succeeded action=deploy',
+    current: '1',
+    running: '1',
+    fetched: 'yes',
+  },
+  AWS_ERROR_NAMES_CASE,
   { name: 'secret-values-stay-off-output', exit: 0, found: 'no', result: 'none' },
   {
     name: 'bundle-isolation',
@@ -830,6 +923,7 @@ export const SES_CREDENTIALS_CASES = Object.freeze([
     script: 'ok',
     units: 'yes',
     timer: 'yes',
+    boot: 'yes',
   }),
   sesCase('assume-failure-keeps-file', 1, 'RESULT=failed action=install reason=refresh', {
     file: 'ok',
@@ -839,7 +933,23 @@ export const SES_CREDENTIALS_CASES = Object.freeze([
   { name: 'failure-keeps-current', exit: 0, kept: 'yes', result: 'none' },
   sesCase('timer-failure', 1, 'RESULT=failed action=install reason=timer', { file: 'ok' }),
   sesCase('locked', 75, 'RESULT=locked action=install', {}),
+  AWS_ERROR_NAMES_CASE,
   { name: 'ses-credential-values-stay-off-output', exit: 0, found: 'no', result: 'none' },
+]);
+
+// host 도구 document(Owner만 보냄): 두 파일을 원본 바이트·0600으로 깔고, digest가 어긋나면 지금 파일을 그대로 둔다.
+const hostToolsCase = (name, exit, result, files) => ({ name, exit, result, files });
+export const HOST_TOOLS_CASES = Object.freeze([
+  hostToolsCase('digest-mismatch-first', 1, 'RESULT=failed action=install reason=digest', 'none'),
+  hostToolsCase('installed', 0, 'RESULT=succeeded action=install', 'ok'),
+  hostToolsCase(
+    'digest-mismatch-keeps-files',
+    1,
+    'RESULT=failed action=install reason=digest',
+    'ok',
+  ),
+  hostToolsCase('replaces-other-version', 0, 'RESULT=succeeded action=install', 'ok'),
+  hostToolsCase('locked', 75, 'RESULT=locked action=install', 'ok'),
 ]);
 
 // `case=<이름> <key>=<값> ... out=<RESULT 줄>`. RESULT 줄 앞의 UTC 시각은 뗀다.
@@ -888,6 +998,7 @@ export const judgeApiGuardOutput = (output) => judgeCases(output, API_GUARD_CASE
 export const judgeApiDeployPathOutput = (output) => judgeCases(output, API_DEPLOY_PATH_CASES);
 export const judgeSyntheticAccountOutput = (output) => judgeCases(output, SYNTHETIC_ACCOUNT_CASES);
 export const judgeSesCredentialsOutput = (output) => judgeCases(output, SES_CREDENTIALS_CASES);
+export const judgeHostToolsOutput = (output) => judgeCases(output, HOST_TOOLS_CASES);
 
 const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
 
@@ -912,14 +1023,24 @@ export function removeHarnessImage(tag) {
   spawnSync('docker', ['image', 'rm', '-f', tag], { stdio: 'ignore' });
 }
 
-function runHarness({ repoRoot, image, documentPath, harness, judge }) {
+const documentBody = (repoRoot, documentPath) => {
   const document = JSON.parse(readFileSync(resolve(repoRoot, documentPath), 'utf8'));
+  return `${document.mainSteps[0].inputs.runCommand.join('\n')}\n`;
+};
+
+function runHarness({ repoRoot, image, documentPath, harness, judge }) {
   const directory = mkdtempSync(join(tmpdir(), 'dormduri-ssm-harness-'));
   try {
     cpSync(HARNESS_DIRECTORY, directory, { recursive: true });
+    writeFileSync(join(directory, 'deploy.sh'), documentBody(repoRoot, documentPath));
+    // API 배포 harness가 secret 설치 도구를 먼저 설치하는 본문과, 설치 결과를 견줄 원본.
     writeFileSync(
-      join(directory, 'deploy.sh'),
-      `${document.mainSteps[0].inputs.runCommand.join('\n')}\n`,
+      join(directory, 'host-tools.sh'),
+      documentBody(repoRoot, HOST_TOOLS_DOCUMENT_PATH),
+    );
+    writeFileSync(
+      join(directory, 'secret_bundle.py'),
+      readFileSync(resolve(repoRoot, SECRET_BUNDLE_PATH)),
     );
     writeFileSync(
       join(directory, 'contract.json'),
@@ -998,11 +1119,21 @@ export function runSesCredentialsChecks({ repoRoot, image }) {
   });
 }
 
+export function runHostToolsChecks({ repoRoot, image }) {
+  return runHarness({
+    repoRoot,
+    image,
+    documentPath: HOST_TOOLS_DOCUMENT_PATH,
+    harness: 'api-host-tools.sh',
+    judge: judgeHostToolsOutput,
+  });
+}
+
 export function runApiDeployPathChecks({ repoRoot, image }) {
   return runHarness({ repoRoot, image, ...apiHarness('api-deploy.sh', judgeApiDeployPathOutput) });
 }
 
-// 다섯 검사를 한 harness image로 돌린다. image는 끝나면 지운다.
+// 모든 검사를 한 harness image로 돌린다. image는 끝나면 지운다.
 export function runAllDocumentChecks({ repoRoot, baseImage }) {
   const image = buildHarnessImage(baseImage);
   try {
@@ -1013,13 +1144,14 @@ export function runAllDocumentChecks({ repoRoot, baseImage }) {
       ['user-host-api-document-deploy-paths', runApiDeployPathChecks],
       ['user-host-synthetic-account-document', runSyntheticAccountChecks],
       ['user-host-ses-credentials-document', runSesCredentialsChecks],
+      ['user-host-host-tools-document', runHostToolsChecks],
     ].map(([name, check]) => ({ name, ...check({ repoRoot, image }) }));
   } finally {
     removeHarnessImage(image);
   }
 }
 
-// CLI: 다섯 검사를 실행하고 어긋난 점이 있으면 exit 1(mutation 검사와 수동 확인에 쓴다). `--output`이면 harness 줄도 낸다.
+// CLI: 모든 검사를 실행하고 어긋난 점이 있으면 exit 1(mutation 검사와 수동 확인에 쓴다). `--output`이면 harness 줄도 낸다.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { loadImageInventory, resolveImageReference } =
     await import('../../tooling/scripts/artifacts/image-inventory.mjs');

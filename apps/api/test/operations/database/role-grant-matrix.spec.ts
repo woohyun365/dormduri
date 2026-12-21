@@ -3,7 +3,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_DATABASE_POOL_MAX,
-  DEFAULT_RETENTION_DISCLOSURE_DATABASE_POOL_MAX,
   DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
 } from '../../../src/platform/database/database.config.js';
 import {
@@ -84,6 +83,51 @@ const ADMIN_RETENTION_DELETE_TABLES = [
   'AdminInvitation',
 ];
 const USER_API_ROLES = ['app_runtime', 'retention_worker', 'retention_disclosure'] as const;
+// Backoffice-owned content tables (notices, FAQs) where backoffice_runtime may delete rows. The notice and FAQ
+// features add theirs; every other table outside the admin tables is deleted by retention_worker only.
+const BACKOFFICE_CONTENT_TABLES: readonly string[] = [];
+
+/**
+ * Grants the backoffice roles must never get outside the admin tables (decision D-BOF4, operator-access.md
+ * OA-R11·OA-R12): RRPD tables, secret class columns, deletes outside the backoffice content tables, updates or
+ * deletes of append-only records, and any backoffice_retention grant. Inside the admin tables the cases above
+ * guard credentials and cleanup. Returns one line per broken row.
+ */
+function backofficeGrantViolations(
+  rows: readonly RoleGrantMatrixRow[],
+  classes: readonly { table: string; column: string; columnClass: string }[],
+): string[] {
+  const secretColumns = (table: string) =>
+    classes
+      .filter((row) => row.table === table && row.columnClass === 'secret')
+      .map((row) => row.column);
+  const violations: string[] = [];
+  for (const row of rows) {
+    if (row.role !== 'backoffice_runtime' && row.role !== 'backoffice_retention') continue;
+    if (ADMIN_TABLES.includes(row.table)) continue;
+    const label = `${row.table},${row.role},${row.privileges.join(' ')},${row.columns}`;
+    if (row.role === 'backoffice_retention')
+      violations.push(`retention outside admin tables: ${label}`);
+    if (RRPD_TABLES.includes(row.table)) violations.push(`RRPD table: ${label}`);
+    const tokens = row.columns === '' ? [] : row.columns.split(/\s+/u);
+    const secret = secretColumns(row.table);
+    const reachesSecret =
+      tokens.length === 0 || tokens.every((token) => token.startsWith('-'))
+        ? secret.length > 0 && !tokens.includes('-secret')
+        : tokens.some((column) => secret.includes(column));
+    if (reachesSecret) violations.push(`secret column: ${label}`);
+    if (row.privileges.includes('DELETE') && !BACKOFFICE_CONTENT_TABLES.includes(row.table)) {
+      violations.push(`delete outside content tables: ${label}`);
+    }
+    if (
+      APPEND_ONLY_RUNTIME_TABLES.includes(row.table) &&
+      (row.privileges.includes('UPDATE') || row.privileges.includes('DELETE'))
+    ) {
+      violations.push(`append-only record change: ${label}`);
+    }
+  }
+  return violations;
+}
 
 /**
  * role-grant-matrix.csv is the one grant table (infra/database/README.md, Grant 표).
@@ -431,6 +475,7 @@ describe('DB role grant table', () => {
       'AuthMailOutboxEvent,retention_worker,DELETE,',
       'UserAccount,retention_worker,SELECT UPDATE DELETE,',
       'UserPasswordCredential,retention_worker,SELECT DELETE,',
+      'UserRecoveryEmail,retention_worker,SELECT DELETE,',
       'UserProfileBasics,retention_worker,SELECT DELETE,',
       'UserAcademicIdentity,retention_worker,SELECT DELETE,',
       'UserAcademicIdentityChangeAllowance,retention_worker,SELECT DELETE,',
@@ -443,6 +488,7 @@ describe('DB role grant table', () => {
       'VerificationCode,retention_worker,SELECT DELETE,',
       'VerificationCodeRequestLog,retention_worker,SELECT DELETE,',
       'AuthSession,retention_worker,SELECT UPDATE DELETE,',
+      'AuthRealtimeTicket,retention_worker,SELECT DELETE,',
       'AuthSecurityEvent,retention_worker,SELECT DELETE,',
       'SeasonOperationAuditEvent,retention_worker,SELECT,id createdAt',
       'SeasonOperationAuditEvent,retention_worker,DELETE,',
@@ -453,14 +499,18 @@ describe('DB role grant table', () => {
       'DataDisposalRecord,app_readonly,SELECT,-secret -content',
     ]);
     expect(rowsFor('DataDisposalRecord', 'app_runtime')).toEqual([]);
-    // Backoffice roles reach the admin tables; other tables arrive per feature (infra/database/README.md, new role
-    // step). The legal feature adds the legal drafts and versions, never "UserAccount".
+    // Backoffice roles reach the admin tables; other tables arrive per feature, each adding only the tables, columns and
+    // actions its production call sites use (infra/database/README.md, new role step; decision D-BOF4). The next case
+    // bounds what any feature may add. The legal feature adds the legal drafts and versions, never "UserAccount"; the
+    // operations overview and queue collector read the queue state and time columns of tickets and reports only.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
         .filter((row) => !ADMIN_TABLES.includes(row.table))
         .map(describeRow),
     ).toEqual([
+      'ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt',
+      'SupportTicket,backoffice_runtime,SELECT,status lastMessageAt',
       'LegalDocumentVersion,backoffice_runtime,SELECT INSERT,',
       'LegalDocumentVersion,backoffice_runtime,UPDATE,withdrawnAt updatedAt',
       'LegalDocumentDraft,backoffice_runtime,SELECT INSERT UPDATE,',
@@ -476,6 +526,56 @@ describe('DB role grant table', () => {
         .filter((row) => row.role === 'retention_disclosure')
         .filter((row) => !RRPD_TABLES.includes(row.table))
         .map(describeRow),
+    ).toEqual([]);
+  });
+
+  it('backoffice role는 관리자 table 밖에서 RRPD·secret 열·콘텐츠 table 밖 삭제·append-only 기록 변경·정리 role 권한을 받지 않는다', () => {
+    expect(backofficeGrantViolations(matrix, classes)).toEqual([]);
+  });
+
+  it('backoffice 권한 불변 조건은 금지한 행마다 실패를 낸다', () => {
+    const secretTable = classes.find(
+      (row) => row.columnClass === 'secret' && !ADMIN_TABLES.includes(row.table),
+    )!;
+    const forbidden = (table: string, role: string, privileges: string[], columns = '') => ({
+      table,
+      role,
+      privileges,
+      columns,
+    });
+    const cases: [RoleGrantMatrixRow, string][] = [
+      [forbidden('RetainedIdentity', 'backoffice_runtime', ['SELECT'], 'id'), 'RRPD table'],
+      [
+        forbidden(secretTable.table, 'backoffice_runtime', ['SELECT'], secretTable.column),
+        'secret column',
+      ],
+      [forbidden(secretTable.table, 'backoffice_runtime', ['SELECT']), 'secret column'],
+      [forbidden(secretTable.table, 'backoffice_runtime', ['SELECT'], '-content'), 'secret column'],
+      [
+        forbidden('SupportTicket', 'backoffice_runtime', ['DELETE']),
+        'delete outside content tables',
+      ],
+      [
+        forbidden('ReportCaseEvent', 'backoffice_runtime', ['UPDATE'], 'id'),
+        'append-only record change',
+      ],
+      [
+        forbidden('SupportTicket', 'backoffice_retention', ['SELECT'], 'id'),
+        'retention outside admin tables',
+      ],
+    ];
+    for (const [row, kind] of cases) {
+      expect(backofficeGrantViolations([row], classes).join('\n'), kind).toContain(`${kind}:`);
+    }
+    // Allowed shapes pass: a column SELECT without secret columns and an admin table row.
+    expect(
+      backofficeGrantViolations(
+        [
+          forbidden(secretTable.table, 'backoffice_runtime', ['SELECT'], '-secret -content'),
+          forbidden('AdminAuditEvent', 'backoffice_retention', ['DELETE']),
+        ],
+        classes,
+      ),
     ).toEqual([]);
   });
 
@@ -510,7 +610,6 @@ describe('DB role grant SQL artifacts', () => {
       "ARRAY['dormduri_migrator', 'migration_owner', '3', 'set']",
       "ARRAY['dormduri_api', 'app_runtime', '16', 'noset']",
       "ARRAY['dormduri_retention_worker', 'retention_worker', '8', 'noset']",
-      "ARRAY['dormduri_api_disclosure', 'retention_disclosure', '4', 'noset']",
       "ARRAY['dormduri_backoffice', 'backoffice_runtime', '12', 'noset']",
       "ARRAY['dormduri_backoffice_retention', 'backoffice_retention', '4', 'noset']",
     ]) {
@@ -622,11 +721,6 @@ describe('DB connection budget', () => {
         'RETENTION_WORKER_DATABASE_POOL_MAX',
         DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
       ],
-      [
-        'dormduri_api_disclosure',
-        'RETENTION_DISCLOSURE_DATABASE_POOL_MAX',
-        DEFAULT_RETENTION_DISCLOSURE_DATABASE_POOL_MAX,
-      ],
     ] as const;
     // Owner 2026-11-09(#238): db.t4g.micro max_connections 78이라 사용자 API runtime pool은 7이다.
     expect(DEFAULT_DATABASE_POOL_MAX).toBe(7);
@@ -643,7 +737,6 @@ describe('DB connection budget', () => {
       'dormduri_migrator',
       'dormduri_api',
       'dormduri_retention_worker',
-      'dormduri_api_disclosure',
       'dormduri_backoffice',
       'dormduri_backoffice_retention',
     ]) {
@@ -662,14 +755,13 @@ describe('DB connection budget', () => {
       if (!cell || !/^\d+( \/ \d+)*$/u.test(cell)) throw new Error(`no budget row for ${label}`);
       return cell.split(' / ').map(Number);
     };
-    const userApi = budgetPools('사용자 API runtime / worker / disclosure');
+    const userApi = budgetPools('사용자 API runtime / worker');
     const backoffice = budgetPools('백오피스 API runtime / 정리 / disclosure');
     const [migration] = budgetPools('migration(one-off)');
     const [human] = budgetPools('사람 조회');
     expect(userApi).toEqual([
       DEFAULT_DATABASE_POOL_MAX,
       DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
-      DEFAULT_RETENTION_DISCLOSURE_DATABASE_POOL_MAX,
     ]);
     const [backofficeRuntime, backofficeRetention] = backoffice as [number, number, number];
     expect(bootstrapLimit('dormduri_backoffice')).toBe(backofficeRuntime * 2 + 2);

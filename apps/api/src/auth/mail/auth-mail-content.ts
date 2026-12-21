@@ -6,7 +6,12 @@
 
 export type AuthMailInput =
   | {
-      kind: 'SIGNUP_VERIFICATION' | 'PASSWORD_RESET_VERIFICATION' | 'PASSWORD_CHANGE_VERIFICATION';
+      kind:
+        | 'SIGNUP_VERIFICATION'
+        | 'PASSWORD_RESET_VERIFICATION'
+        | 'PASSWORD_CHANGE_VERIFICATION'
+        | 'RECOVERY_EMAIL_VERIFICATION'
+        | 'FIND_EMAIL_VERIFICATION';
       code: string;
       expiresInSeconds: number;
     }
@@ -50,6 +55,10 @@ const NOT_REQUESTED = '본인이 요청하지 않았다면 이 메일을 무시�
 const CHANGE_NOT_REQUESTED =
   '본인이 요청하지 않았다면 다른 사람이 계정에 로그인했을 수 있어요. 로그인한 기기를 확인하고 비밀번호를 바꿔 주세요.';
 
+// A recovery code goes to an address the member typed, so the mail says the address stays unregistered without the
+// code (docs/policies/authentication.md AU-R159).
+const RECOVERY_NOT_REQUESTED = `${NOT_REQUESTED} 코드를 입력하지 않으면 이 주소는 등록되지 않아요.`;
+
 const VERIFICATION_MAIL_WORDS = {
   SIGNUP_VERIFICATION: {
     subject: '[돔두리] 이메일 인증 코드',
@@ -68,6 +77,18 @@ const VERIFICATION_MAIL_WORDS = {
     title: '비밀번호 변경 인증 코드',
     lead: '돔두리 비밀번호 변경 인증 코드입니다.',
     safety: CHANGE_NOT_REQUESTED,
+  },
+  RECOVERY_EMAIL_VERIFICATION: {
+    subject: '[돔두리] 복구 이메일 인증 코드',
+    title: '복구 이메일 인증 코드',
+    lead: '돔두리 복구 이메일 인증 코드입니다.',
+    safety: RECOVERY_NOT_REQUESTED,
+  },
+  FIND_EMAIL_VERIFICATION: {
+    subject: '[돔두리] 이메일 찾기 인증 코드',
+    title: '이메일 찾기 인증 코드',
+    lead: '돔두리 이메일 찾기 인증 코드입니다.',
+    safety: NOT_REQUESTED,
   },
 } as const;
 const SUMMARY_MARKER = '주요 변경:';
@@ -115,7 +136,9 @@ export function buildAuthMailContent(input: AuthMailInput): AuthMailContent {
   switch (input.kind) {
     case 'SIGNUP_VERIFICATION':
     case 'PASSWORD_RESET_VERIFICATION':
-    case 'PASSWORD_CHANGE_VERIFICATION': {
+    case 'PASSWORD_CHANGE_VERIFICATION':
+    case 'RECOVERY_EMAIL_VERIFICATION':
+    case 'FIND_EMAIL_VERIFICATION': {
       const words = VERIFICATION_MAIL_WORDS[input.kind];
       const expiry = `만료 시간: ${formatExpiresIn(input.expiresInSeconds)}`;
       return {

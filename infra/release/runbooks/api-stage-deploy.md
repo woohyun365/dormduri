@@ -33,7 +33,7 @@ host의 one-off container가 한다.
   [`infra/aws/iam/`](../../aws/iam/)).
 - API 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 api 목록)는 API Dockerfile이 복사하는 경로(`apps/api/**`, `packages/database/**`,
   `packages/legal/contract/**`, `packages/legal/util/**`, `packages/profile/contract/**`, `packages/profile/util/**`,
-  `packages/account/contract/**`, `packages/shared/**`, `packages/tsconfig/**`,
+  `packages/account/contract/**`, `packages/retention/data-access/**`, `packages/shared/**`, `packages/tsconfig/**`,
   `packages/eslint-config/package.json`, root lockfile·workspace 파일,
   `apps/api/docker/**`, `infra/database/*.sh`·`infra/database/README.md`), `.dockerignore`, 관측 설정 image가 복사하는 운영 관측 설정(`infra/observability/Dockerfile`
   `COPY` 원본, local compose·예시·README는 빠짐), API 묶음 조각·document 원본(`infra/user-host/api/compose.yml`·`infra/user-host/api/ssm/**`), 두 document가 같이 담는
@@ -46,7 +46,7 @@ host의 one-off container가 한다.
 
 ## Host가 하는 일
 
-`deploy`는 lock → Web 기록 확인 → secret 꺼내기·설치(0400 파일) → 메일 설정 확인(새 API image의 one-off, 아래) → Auth 단계 판정 →
+`deploy`는 lock → Web 기록 확인 → 설치 도구 대조 → secret 꺼내기·설치(0400 파일) → 메일 설정 확인(새 API image의 one-off, 아래) → Auth 단계 판정 →
 migrate image one-off `migrate`·`reference`·`grant`·`smoke`·`outbox` → 옛
 API 정지 → 새 API 시작 → readiness(`/health/ready`) → host 안 smoke(ingress private listener를 거친 공개 열람 응답,
 `/internal/metrics` 닫힘) → `current` 갱신 → 관측 단계(설정 image 펼치기, 관측 secret 파일 쓰기, upstream 관측 image 받기,
@@ -57,19 +57,20 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 경우) ([운영 관측 runbook](../../observability/runbooks/production-stack.md#배포rollback과-fail-open)). `maintenance`는 관측 stack을
 건드리지 않는다.
 
-| 결과                                                                                                                                | 뜻                                                                                                                   | host 상태                                                                                                                              |
-| ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| exit 0 `RESULT=succeeded`                                                                                                           | 끝까지 통과                                                                                                          | `deploy`: 새 묶음이 `current`, 이전 묶음이 `previous`. `rollback`: 직전 묶음이 `current`, `previous`는 비움. `maintenance`: API를 내림 |
-| exit 2 `RESULT=failed reason=web-record-legacy`·`web-maintenance`·`web-record`                                                      | Web 기록이 옛 형식이거나 Web이 점검 mode이거나 Web 기록을 읽지 못해 secret을 꺼내기 전에 멈춤                        | 바뀌지 않음                                                                                                                            |
-| exit 2 `RESULT=rejected`(입력), `reason=no-previous`·`previous-mismatch`·`no-current`·`api-record`(상태)                            | 입력이나 host 기록 상태가 맞지 않아 거부                                                                             | 바뀌지 않음                                                                                                                            |
-| exit 2 `RESULT=failed reason=signup-gate-missing`(`rollback`)                                                                       | 지금 묶음에 가입 판정(`AUTH_SIGNUP_MODE`)이 있고 직전 묶음에 없어 되돌리지 않음                                      | 바뀌지 않음. CD의 외부 smoke 실패 되돌림이면 이어서 API를 내림                                                                         |
-| exit 75 `RESULT=locked`                                                                                                             | 다른 배포(Web 포함)가 host lock을 잡음                                                                               | 바뀌지 않음                                                                                                                            |
-| exit 1 `reason=migrate`·`reference`·`grant`·`smoke`·`outbox`·`secret-fetch`·`secret-invalid`·`migration-secret`·`pull`·`api-record` | rollout 전 실패                                                                                                      | 이전 API가 계속 돈다. migrate 실패면 부분 적용을 가정한다                                                                              |
-| exit 1 `reason=mail-config`·`auth-stage`                                                                                            | rollout 전 실패(메일 설정 확인 실패, 또는 host ingress가 Auth 경로에 응답하지 않음). migrate 전이라 DB는 바뀌지 않음 | 이전 API가 계속 돈다                                                                                                                   |
-| exit 1 `reason=rolled-back-to-current`(`deploy`)                                                                                    | 새 API가 readiness·host 안 smoke에서 실패                                                                            | 지금 묶음을 다시 띄움                                                                                                                  |
-| exit 1 `reason=rollback-failed-kept-current`(`rollback`)                                                                            | 직전 묶음이 readiness·host 안 smoke에서 실패                                                                         | 지금 묶음을 다시 띄움. 기록은 그대로                                                                                                   |
-| exit 1 `reason=entered-maintenance`                                                                                                 | 새 묶음(또는 rollback 대상)이 실패했고 지금 묶음이 없거나 다시 띄우지 못함                                           | API를 내림(공개 법적 문서는 Web의 마지막 성공본)                                                                                       |
-| `RESULT` 줄 없음(command `TimedOut`·`Cancelled` 등)                                                                                 | document가 step 상한 안에 끝나지 못하고 끊김                                                                         | 알 수 없음. [실패 대응](#실패-대응)의 결과 줄 없는 command                                                                             |
+| 결과                                                                                                                                | 뜻                                                                                                                                   | host 상태                                                                                                                              |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| exit 0 `RESULT=succeeded`                                                                                                           | 끝까지 통과                                                                                                                          | `deploy`: 새 묶음이 `current`, 이전 묶음이 `previous`. `rollback`: 직전 묶음이 `current`, `previous`는 비움. `maintenance`: API를 내림 |
+| exit 2 `RESULT=failed reason=web-record-legacy`·`web-maintenance`·`web-record`                                                      | Web 기록이 옛 형식이거나 Web이 점검 mode이거나 Web 기록을 읽지 못해 secret을 꺼내기 전에 멈춤                                        | 바뀌지 않음                                                                                                                            |
+| exit 2 `RESULT=failed reason=host-tools`                                                                                            | host에 깔린 secret 설치 도구가 없거나 이 document와 다른 판이라 secret을 꺼내기 전에 멈춤([Host 도구 document](#host-도구-document)) | 바뀌지 않음                                                                                                                            |
+| exit 2 `RESULT=rejected`(입력), `reason=no-previous`·`previous-mismatch`·`no-current`·`api-record`(상태)                            | 입력이나 host 기록 상태가 맞지 않아 거부                                                                                             | 바뀌지 않음                                                                                                                            |
+| exit 2 `RESULT=failed reason=signup-gate-missing`(`rollback`)                                                                       | 지금 묶음에 가입 판정(`AUTH_SIGNUP_MODE`)이 있고 직전 묶음에 없어 되돌리지 않음                                                      | 바뀌지 않음. CD의 외부 smoke 실패 되돌림이면 이어서 API를 내림                                                                         |
+| exit 75 `RESULT=locked`                                                                                                             | 다른 배포(Web 포함)가 host lock을 잡음                                                                                               | 바뀌지 않음                                                                                                                            |
+| exit 1 `reason=migrate`·`reference`·`grant`·`smoke`·`outbox`·`secret-fetch`·`secret-invalid`·`migration-secret`·`pull`·`api-record` | rollout 전 실패                                                                                                                      | 이전 API가 계속 돈다. migrate 실패면 부분 적용을 가정한다                                                                              |
+| exit 1 `reason=mail-config`·`auth-stage`                                                                                            | rollout 전 실패(메일 설정 확인 실패, 또는 host ingress가 Auth 경로에 응답하지 않음). migrate 전이라 DB는 바뀌지 않음                 | 이전 API가 계속 돈다                                                                                                                   |
+| exit 1 `reason=rolled-back-to-current`(`deploy`)                                                                                    | 새 API가 readiness·host 안 smoke에서 실패                                                                                            | 지금 묶음을 다시 띄움                                                                                                                  |
+| exit 1 `reason=rollback-failed-kept-current`(`rollback`)                                                                            | 직전 묶음이 readiness·host 안 smoke에서 실패                                                                                         | 지금 묶음을 다시 띄움. 기록은 그대로                                                                                                   |
+| exit 1 `reason=entered-maintenance`                                                                                                 | 새 묶음(또는 rollback 대상)이 실패했고 지금 묶음이 없거나 다시 띄우지 못함                                                           | API를 내림(공개 법적 문서는 Web의 마지막 성공본)                                                                                       |
+| `RESULT` 줄 없음(command `TimedOut`·`Cancelled` 등)                                                                                 | document가 step 상한 안에 끝나지 못하고 끊김                                                                                         | 알 수 없음. [실패 대응](#실패-대응)의 결과 줄 없는 command                                                                             |
 
 ## 첫 실행 전 Owner 확인
 
@@ -91,7 +92,8 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 4. AWS document `dormduri-api-deploy`가 `main`의 `infra/user-host/api/ssm/dormduri-api-deploy.json`과 같고,
    `dormduri-web-deploy`가 `main`의 `infra/user-host/ssm/dormduri-web-deploy.json`과 같다. 다르면 deploy job의 해시 대조가
    멈춘다. 고칠 때는 그 파일 내용으로 새 버전을 만들고 기본 버전으로 둔다(Systems Manager > Documents). `lib.sh`를 바꾼 PR은 두
-   생성본을 함께 바꾸므로 두 document를 함께 갱신한다.
+   생성본을 함께 바꾸므로 두 document를 함께 갱신한다(합성 계정 document도 바뀌지만 다음에 보내기 전에 갱신하면 된다). 설치 도구를
+   바꾼 PR이면 아래 [Host 도구 document](#host-도구-document)도 승인 전에 보낸다.
 5. Web 묶음이 새 형식 document로 배포돼 있다(Web `current` 기록에 형식 표지가 있음). 아니면 API `deploy`·`rollback`이 exit 2로
    멈춘다. 아래 [대기 실행](#대기-실행)의 Web 먼저 규칙을 따른다.
 6. Secrets Manager의 API 묶음 둘과 DB role bootstrap이 저장소 기준과 같다([Secrets Manager checklist](../../aws/secrets-manager-checklist.md),
@@ -123,6 +125,54 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 7. 첫 실행 뒤에는 Web 단계 배포의 [배포](./web-stage-deploy.md#배포) 7과 같이 run log·Release·attestation을 내려받아 공개 기록
    scanner로 검사하고 workflow artifact가 source map(`api-source-maps`. 같은 run에서 Web도 배포면 `web-source-maps`도) 말고
    없는지 본다.
+
+## 보존 key 바꾸기
+
+보존 data key([data-retention.md](../../../docs/policies/data-retention.md) DR-R24)를 바꾸는 배포(옛 대칭 key에서 공개키 봉투로 바꾸는
+판과 뒤의 key version 회전)는 다음 순서로 한다. key 값·version 이름은 화면·저장소·기록에 내지 않는다.
+
+1. 옛 대칭 key 판에서 바꿀 때는 runtime 묶음의 옛 key(`RETENTION_IDENTITY_ENCRYPTION_KEY_BASE64`·
+   `RETENTION_VAULT_<용도>_ENCRYPTION_KEY_BASE64` 여섯)와 그 version 이름(옛 판은 env에 version을 두지 않았으면 기본값 `local-v1`)을
+   Owner가 먼저 오프라인 사본으로 옮긴다. 옛 봉투(schema version 1)는 이 사본을 백오피스 열람 key에 더한
+   `{"type":"legacy-aes-256-gcm","keyVersion":…,"keyBase64":…}` 항목으로만 열린다.
+2. Owner 기기에서 `node scripts/ops/retention-keys/generate.mjs --out <새 디렉터리> --legacy-version <옛 version 이름>`(옛 이름마다
+   반복)으로 새 key를 만든다. 도구는 `local-` 이름, 옛 이름과 겹치는 이름, 봉투 version과 같은 HMAC version을 거부한다. `api/` 파일
+   열여섯은 runtime 묶음 값이고 `offline/` 파일 일곱은 개인키 오프라인 사본이다.
+3. runtime 묶음에서 옛 key와 `RETENTION_DISCLOSURE_DATABASE_URL`을 빼고 `api/` 값 열여섯을 넣는 일을, contract `requiredFiles`가
+   바뀐 변경의 순서([Secrets Manager checklist](../../aws/secrets-manager-checklist.md#secret-묶음))대로 그 변경을 담은 `api-cd` 실행의
+   deploy 승인 전에 document·host 도구 새 판과 같이 한다.
+4. 배포가 성공한 뒤 사용자 API가 더 쓰지 않는 LOGIN user `dormduri_api_disclosure`를 bootstrap과 같은 master user로 지운다
+   (`DROP ROLE IF EXISTS dormduri_api_disclosure`, NOLOGIN group `retention_disclosure`는 남김). bootstrap은 이 user를 더 만들지
+   않는다. 권한 말소는 [권한 내역](../../database/README.md#권한-내역과-break-glass) 이슈에 남긴다.
+5. 배포 뒤 정리 작업이 한 번 돈 다음 `api_retention_backlog_total{target="identity_key_version"}`·`{target="vault_key_version"}`에서
+   version별 행 수를 읽어 단계 이슈 댓글에 수만 남긴다. 옛 version 행이 0이 될 때까지 그 version 개인키·옛 key 사본을 지우지 않는다.
+
+되돌림: 3단계 뒤의 runtime 묶음에는 직전 image가 요구하는 옛 key와 `RETENTION_DISCLOSURE_DATABASE_URL`이 없다. `rollback`은 지금
+묶음을 다시 설치하므로([재배포, rollback, API 내림](#재배포-rollback-api-내림)) 직전 image가 시작하지 못하고 결과는
+`rollback-failed-kept-current`(지금 묶음을 다시 띄움)다. 외부 smoke 실패 뒤 자동 rollback도 같다. 이 배포 뒤에는 forward-fix가
+먼저다. 꼭 직전 image로 가야 하면 오프라인 사본의 옛 key와 disclosure URL을 runtime 묶음에 되돌리고(4단계를 했으면 같은 master
+user로 `dormduri_api_disclosure`를 직전 판 bootstrap SQL로 다시 만든다) document·host 도구를 직전 판으로 돌린 뒤 직전 묶음을 `deploy`한다.
+그 뒤에는 새 판이 봉인한 보존 행(schema version 2)을 직전 image의 열람 경로가 열지 못하고, 식별 행의 `emailHash`가 HMAC과 key 없는
+SHA-256으로 섞인다.
+
+## Host 도구 document
+
+API 배포 document는 secret 설치 도구 둘(`infra/user-host/api/ssm/secret_bundle.py`, `apps/api/docker/secret-mount.contract.json`)을 담지
+않고 sha256만 대조한다. 도구는 Owner가 document `dormduri-api-host-tools`로 host에 깐다(CD role은 보낼 수 없다). 처음 한 번, 그리고
+둘 가운데 하나라도 바꾼 판이 `main`에 들어갈 때마다 API 배포 승인 전에 다음을 한다.
+
+1. AWS console > Systems Manager > 문서(Documents)에서 `main`의
+   `infra/user-host/api/host-tools/dormduri-api-host-tools.json`으로 document를 둔다.
+   - 처음: 문서 생성(Create document) > 명령 또는 세션(Command or Session), 이름 `dormduri-api-host-tools`, 문서 유형 Command,
+     형식 JSON, 파일 내용을 붙여 넣고 만든다.
+   - 이미 있으면: 그 document > 작업(Actions) > 새 버전 생성(Create new version)에 붙여 넣고, 만든 버전을 기본 버전으로 둔다.
+2. 문서 세부의 해시(Hash)가 그 파일의 `shasum -a 256`과 같은지 본다.
+3. Systems Manager > 명령 실행(Run Command) > 명령 실행(Run command)에서 `dormduri-api-host-tools`를 고르고, 대상은 인스턴스 태그
+   `dormduri-deploy-target` = `user-app`으로 두고 실행한다. Parameter는 없다.
+4. 출력이 `RESULT=succeeded action=install`인지 본다. `RESULT=locked`면 다른 배포가 끝난 뒤 다시 보낸다.
+5. 같은 판의 `dormduri-api-deploy`를 기본 버전으로 둔 뒤 API 배포를 승인한다.
+
+도구와 배포 document는 같은 판이어야 하므로, 배포 document를 앞 판으로 돌리면 host 도구도 앞 판 document 버전으로 다시 보낸다.
 
 ## Reference data 확인
 
@@ -211,20 +261,22 @@ Host는 지금 묶음 조각에 가입 허용 목록 판정(`AUTH_SIGNUP_MODE`)�
 - reference 실패(`reason=reference`): rollout하지 않는다. reference data는 한 transaction이라 실패하면 아무 행도 바뀌지 않는다.
   같은 commit의 migration과 seed SQL이 어긋난 경우가 흔하므로 고친 commit을 다시 배포한다([Reference data 확인](#reference-data-확인)).
 - grant·smoke·outbox 실패: rollout하지 않는다. grant는 한 transaction이라 실패하면 권한이 바뀌지 않는다. outbox 실패는 Auth가
-  닫힌 단계(host ingress가 Auth 경로에 '준비 중' JSON 503)인데 닫힌 시각(Web 기록이 마지막으로 바뀐 시각) 뒤에 auth mail outbox 행이
-  생겼다는 뜻이다(닫힌 단계는 가입·로그인·재설정이 없어 메일 행이 없어야 한다). host log의 `closed-stage row` 줄(메일 종류·상태·
+  닫힌 단계(host ingress가 Auth 경로에 '준비 중' JSON 503)인데 닫힌 시각(Web 배포 document가 적은
+  `/opt/dormduri/state/auth-closed-since`, 기록이 없으면 Web 기록이 마지막으로 바뀐 시각) 뒤에 auth mail outbox 행이 생겼다는
+  뜻이다(닫힌 단계는 가입·로그인·재설정이 없어 메일 행이 없어야 한다). host log의 `closed-stage row` 줄(메일 종류·상태·
   오류 분류별 수)로 무엇이 메일을 만들었는지 본다. 닫힌 시각 전(Auth가 열려 있던 때)의 행은 막지 않고 `earlier row` 줄로 수만
-  남는다. 한계: 닫힌 채로 Web을 다시 배포하면 닫힌 시각이 그 배포 시각으로 옮겨져, 그 전에 생긴 닫힌 단계 행도 `earlier row`로만
-  남는다(정확한 닫힘 전환 시각은 Web 배포 document만 안다). 닫힌 단계에서 Web을 다시 배포한 뒤의 API 배포는 host log의 `earlier
-row` 줄도 본다. Auth가 열린 단계에서는 이 단계가 행 수만 남기고 막지 않는다. 원인을 고친 뒤 같은 묶음을 `deploy`로 다시 보낸다
-  ([DB operator scripts](../../database/README.md#release-order) 5).
+  남는다. 닫힌 채로 Web을 다시 배포해도 닫힌 시각은 옮겨지지 않는다. Auth가 열린 단계에서는 이 단계가 행 수만 남기고 막지 않는다.
+  행이 모두 닫힌 동안 일부러 보낸 개정 안내 메일이면 [닫힌 단계에 의도한 메일 행](#닫힌-단계에-의도한-메일-행)을 따르고, 아니면
+  원인을 고친 뒤 같은 묶음을 `deploy`로 다시 보낸다([DB operator scripts](../../database/README.md#release-order) 5).
 - 메일 설정 확인 실패(`reason=mail-config`): SSM 출력의 `MAIL_CONFIG check=<항목> result=failed` 줄(`category`·`providerError`·
   `httpStatus`·`hint`, provider 원문 없음)로 무엇이 어긋났는지 본다. SES 호출마다 10초, 확인 CLI 전체는 60초 상한이라 SES가
-  답하지 않으면 `hint=timeout` 줄이나 `check=setup result=failed reason=timeout` 줄로 멈춘다. `MAIL_CONFIG` 줄이 하나도 없으면 API container가 뜨지 못했거나 상한에 걸린 것이다: SES credential 디렉터리(`/opt/dormduri/secrets/api/ses-credentials`)가 없으면 SES 발신
+  답하지 않으면 `hint=timeout` 줄이나 `check=setup result=failed reason=timeout` 줄로 멈춘다. `MAIL_CONFIG` 줄이 하나도 없으면 API
+  container가 뜨지 못했거나 상한에 걸린 것이다: SES credential 디렉터리(`/opt/dormduri/secrets/api/ses-credentials`)가 없으면 SES 발신
   credential 갱신 document를 아직 보내지 않은 것이다([AWS SES setup checklist](../../aws/ses-setup-checklist.md#iam)). 항목별 대응도
   그 checklist의 IAM 절이 소유한다. AWS 설정을 고친 뒤 같은 묶음을 `deploy`로 다시 보낸다.
 - Auth 단계 판정 실패(`reason=auth-stage`): host의 ingress가 `https://dormduri.com/api/auth/session/resolve`(host 안 `--resolve`
   127.0.0.1)에 응답하지 않았다. Web 묶음(ingress)이 떠 있는지 본 뒤 다시 보낸다.
+- `host-tools`(exit 2): [Host 도구 document](#host-도구-document)를 이 배포와 같은 판으로 보낸 뒤 같은 묶음을 `deploy`로 다시 보낸다.
 - `web-record-legacy`·`web-maintenance`(exit 2): Web을 새 document로 다시 배포하거나 Web 점검 mode를 끝낸 뒤 API를 다시 배포한다.
 - secret 꺼내기·형식 실패(`secret-fetch`·`secret-invalid`·`migration-secret`): Owner가 console에서 host role 정책과 묶음 key를
   [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와 대조한다. 값은 기록하지 않는다.
@@ -239,6 +291,47 @@ row` 줄도 본다. Auth가 열린 단계에서는 이 단계가 행 수만 남�
   `_prisma_migrations`를 읽는다.
 - Provenance·SBOM·기록 대조·document 해시에서 멈추면 host는 바뀌지 않았다. 다른 workflow나 로컬에서 만든 image, 기록이 없는
   묶음, document 갱신 누락이 흔한 원인이다.
+
+### 닫힌 단계에 의도한 메일 행
+
+Auth가 닫혀 있는 동안 개정 안내 메일([개정 안내 메일](../../../docs/runbooks/legal-publication.md#개정-안내-메일))을 보내면 그 행이 닫힌 시각 뒤에
+남아, 다음 API 배포가 `reason=outbox`로 멈춘다. 행을 지우지 않고 닫힌 시각 기록만 그 행들 바로 뒤로 옮긴다. Owner만 한다.
+
+1. Session Manager로 host에 들어가 `/opt/dormduri/state/deploy-api.log` 끝의 `closed-stage row` 줄을 본다. 모든 줄이
+   `mailKind=LEGAL_REVISION_NOTICE`일 때만 이어 간다. 다른 종류가 하나라도 있으면 닫힌 단계에 생기면 안 되는 메일이므로 멈추고
+   원인을 찾는다.
+2. 사람 조회 user(`dormduri_ro_<별칭>`)로 읽기만 해서, 게시한 판의 대상 수와 행 수가 같고 발송이 끝났는지 본다.
+
+   ```sql
+   BEGIN READ ONLY;
+   SELECT "recipientCount", "createdAt" FROM "LegalRevisionNotice" ORDER BY "createdAt" DESC LIMIT 5;
+   SELECT "mailKind", status, count(*), date_trunc('second', max("createdAt") AT TIME ZONE 'UTC') + interval '1 second' AS after_last
+   FROM "AuthMailOutboxEvent" WHERE "createdAt" >= TIMESTAMPTZ '<host log의 since>' GROUP BY 1, 2;
+   ROLLBACK;
+   ```
+
+   종류가 `LEGAL_REVISION_NOTICE`뿐이고, 행 수의 합이 그 사이 만든 안내 기록의 대상 수 합과 같고, `PENDING`·`PROCESSING`이 0이어야
+   한다. 아니면 발송이 끝나기를 기다리거나 원인을 찾는다.
+
+3. 새 닫힌 시각은 2의 `after_last` 가운데 가장 늦은 값(마지막 의도한 행의 다음 초, UTC)이다. 지금 시각으로 두지 않는다. 그러면 그
+   사이에 생긴 다른 행도 가려진다. Session Manager에서 배포와 같은 host lock 아래 기록을 바꾼다.
+
+   ```bash
+   sudo bash -c '
+   set -eu
+   since=YYYY-MM-DDTHH:MM:SSZ
+   file=/opt/dormduri/state/auth-closed-since
+   exec 9>/opt/dormduri/state/lock
+   flock -n 9 || { echo locked; exit 75; }
+   echo "before $(cat "$file" 2>/dev/null || echo none)"
+   printf "%s\n" "$since" >"$file.tmp"
+   mv "$file.tmp" "$file"
+   echo "after $(cat "$file")"'
+   ```
+
+4. 단계 이슈 댓글에 메일 종류·행 수·옮기기 전과 뒤의 시각·이유를 남긴다(주소·회원 id·연결 문자열은 적지 않음).
+5. 같은 묶음을 `deploy`로 다시 보낸다. 출력의 `AUTH_STAGE stage=closed closedSince=`가 옮긴 시각이고 옮긴 행들은 host log에
+   `earlier row`로 남는다. 형식이 틀린 기록은 없는 것으로 보고 Web 기록이 바뀐 시각을 쓰므로, 시각이 다르면 3을 다시 한다.
 
 ## Break-glass
 

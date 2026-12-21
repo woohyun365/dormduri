@@ -4,6 +4,8 @@
 # WRONG_SCREEN·NO_TITLE에 든 쌍이 떠 있으면 정적 page가 status는 그대로, 제목은 다른 화면(점검 중)이거나 없이 나온다.
 # Web 문서(/privacy·/terms 200)는 API 게시본 출처 표지를 담는다. NO_LEGAL_SOURCE에 든 쌍은 표지 없이 낸다(마지막 성공본·표지가
 # 없던 이전 Web).
+# Auth 경로(/api/auth/session/resolve)는 AUTH_CLOSED(공백으로 나눈 web digest)에 든 쌍이 떠 있으면 '준비 중' JSON 503, 아니면 API의 401
+# JSON이고, AUTH_DOWN이면 연결 실패(000, exit 7)다. 점검 flag가 있으면 다른 경로와 같은 점검 중 503이다.
 . /work/titles.env
 out=/dev/null
 url=
@@ -50,6 +52,23 @@ else
       title=${!title_var}
       ;;
   esac
+fi
+if [ "${path}" = /api/auth/session/resolve ] && [ ! -f /opt/dormduri/mode/maintenance ]; then
+  if [ -n "${AUTH_DOWN:-}" ]; then
+    printf 000
+    exit 7
+  fi
+  case " ${AUTH_CLOSED:-} " in
+    *" ${running:-none} "*)
+      printf '{"status":"coming-soon"}' >"${out}"
+      printf 503
+      ;;
+    *)
+      printf '{"code":"AUTH_SESSION_REQUIRED"}' >"${out}"
+      printf 401
+      ;;
+  esac
+  exit 0
 fi
 no_title=0
 if [ -n "${running}" ] && [ -n "${title}" ]; then

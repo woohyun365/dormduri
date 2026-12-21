@@ -49,6 +49,8 @@ enum VerificationCodePurpose {
   SIGNUP
   RESET_PASSWORD
   CHANGE_PASSWORD
+  RECOVERY_EMAIL
+  FIND_EMAIL
 }
 
 enum VerificationCodeDeliveryStatus {
@@ -65,6 +67,8 @@ enum AuthMailKind {
   PASSWORD_CHANGED
   LEGAL_REVISION_NOTICE
   PASSWORD_CHANGE_VERIFICATION
+  RECOVERY_EMAIL_VERIFICATION
+  FIND_EMAIL_VERIFICATION
 }
 
 enum AuthMailOutboxStatus {
@@ -910,8 +914,10 @@ model UserAccount {
   updatedAt                DateTime                                 @default(now()) @updatedAt @db.Timestamptz(3)
   profileBasics            UserProfileBasics?
   passwordCredential       UserPasswordCredential?
+  recoveryEmail            UserRecoveryEmail?
   accountChangeEvents      AccountChangeEvent[]
   authSessions             AuthSession[]
+  authRealtimeTickets      AuthRealtimeTicket[]
   displayIdentity          UserDisplayIdentity?
   academicIdentity         UserAcademicIdentity?
   academicChangeAllowance  UserAcademicIdentityChangeAllowance?
@@ -942,6 +948,25 @@ model UserPasswordCredential {
   createdAt         DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
   user              UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// The optional recovery address a member registers to find the sign-in email (docs/policies/authentication.md,
+// data-retention.md DR-R25). It is a contact for recovery, not a sign-in method. One address belongs to one account;
+// the row goes when the member deletes it or withdraws.
+model UserRecoveryEmail {
+  userId                        String                @id
+  email                         String
+  emailNormalized               String                @unique
+  verifiedAt                    DateTime              @db.Timestamptz(3)
+  consentedAt                   DateTime              @db.Timestamptz(3)
+  // The privacy policy version in effect at consent (LegalDocumentVersion id); null when none was in effect.
+  consentPrivacyPolicyVersionId String?
+  createdAt                     DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt                     DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
+  user                          UserAccount           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentPrivacyPolicyVersion   LegalDocumentVersion? @relation(fields: [consentPrivacyPolicyVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([consentPrivacyPolicyVersionId])
 }
 
 model UserProfileBasics {
@@ -1416,6 +1441,7 @@ model LegalDocumentVersion {
   drafts               LegalDocumentDraft[]
   withdrawalRequests   AdminApprovalRequest[]  @relation("AdminApprovalRequestTargetLegalVersion")
   revisionNotice       LegalRevisionNotice?
+  recoveryEmails       UserRecoveryEmail[]
 
   @@unique([kind, version])
   @@index([kind, effectiveDate])
@@ -2294,11 +2320,30 @@ model AuthSession {
   createdAt                      DateTime              @default(now()) @db.Timestamptz(3)
   updatedAt                      DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
   user                           UserAccount           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  realtimeTickets                AuthRealtimeTicket[]
 
   @@index([userId])
   @@index([userId, revokedAt, expiresAt])
   @@index([expiresAt])
   @@index([revokedAt])
+}
+
+// One-time realtime connection ticket (D-RT3 of the realtime platform plan): the ticket route writes one row bound to
+// the signed-in session, and the socket handshake on any API instance deletes it once before it expires. Only the
+// sha256 hash of the ticket is stored; the raw access token is never stored. Expired rows that were never used go with
+// the auth retention sweep (DR-R12), and the rows of a session or account go with it.
+model AuthRealtimeTicket {
+  ticketHash String      @id
+  sessionId  String
+  userId     String
+  expiresAt  DateTime    @db.Timestamptz(3)
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
+  session    AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user       UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([sessionId])
+  @@index([userId])
 }
 
 model AuthSecurityEvent {
@@ -2384,6 +2429,8 @@ enum AdminRole {
   AUDITOR
   LEGAL_EDITOR
   LEGAL_APPROVER
+  CONTENT_EDITOR
+  SUPPORT_OPERATOR
 }
 
 enum AdminApprovalRequestKind {
@@ -2442,6 +2489,7 @@ enum AdminAuditAction {
   LEGAL_WITHDRAW_APPROVE
   LEGAL_WITHDRAW_REJECT
   LEGAL_REQUEST_CANCEL
+  TARGET_VIEW
 }
 
 enum AdminAuditTargetType {
@@ -2453,6 +2501,8 @@ enum AdminAuditTargetType {
   ADMIN_APPROVAL_REQUEST
   LEGAL_DOCUMENT_DRAFT
   LEGAL_DOCUMENT_VERSION
+  SUPPORT_TICKET
+  REPORT_CASE
 }
 
 enum AdminAuditResult {

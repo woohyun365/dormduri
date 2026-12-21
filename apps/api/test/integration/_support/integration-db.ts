@@ -72,9 +72,6 @@ function setRuntimeDatabaseUrl(databaseUrl: string) {
 
   process.env.DATABASE_URL = roleUrl(INTEGRATION_LOGIN_USERS.runtime);
   process.env.RETENTION_WORKER_DATABASE_URL = roleUrl(INTEGRATION_LOGIN_USERS.retentionWorker);
-  process.env.RETENTION_DISCLOSURE_DATABASE_URL = roleUrl(
-    INTEGRATION_LOGIN_USERS.retentionDisclosure,
-  );
   process.env.DIRECT_URL = databaseUrl;
   process.env.MIGRATION_DATABASE_URL = databaseUrl;
   process.env.PRISMA_QUERY_LOG_EVENTS = '1';

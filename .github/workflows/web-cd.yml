@@ -150,8 +150,8 @@ jobs:
       # 셋째 PR(#1284)의 Web CD 외부 smoke가 보호 화면 다섯의 307을 Web 200으로 기대해 직전 쌍으로 되돌렸다. OCI layout은 docker
       # image가 아니므로 같은 builder로 배포 build 줄(`web`)과 같은 build 인자, ingress 줄과 같은 context를 다시 build해 cache에서
       # 꺼낸다(--load). credential을 받기 전이고, 실패하면 push·배포하지 않는다. 이 Web은 배포 image와 같은 build 인자라 운영 Sentry
-      # DSN·environment production·이 commit의 release를 갖고 smoke network는 바깥으로 나갈 수 있으므로, API 없이 도는 동안 생긴 Web
-      # 서버 오류나 표본 trace가 아직 배포하지 않은 그 release로 운영 Sentry에 갈 수 있다.
+      # DSN·environment production·이 commit의 release를 갖는다. smoke는 Web을 바깥 경로가 없는 network에만 두고 그 경로가 없는지
+      # 확인하므로, API 없이 도는 동안 생긴 Web 서버 오류나 표본 trace가 운영 Sentry로 가지 않는다.
       - name: Smoke the built pair behind a local ingress before push
         if: ${{ steps.decide.outputs.deploy == 'true' }}
         env:

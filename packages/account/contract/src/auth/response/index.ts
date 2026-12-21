@@ -70,3 +70,27 @@ export type {
   SignupNicknameValidationFailureCode,
   SignupNicknameValidationResponse,
 } from './signup-nickname-validation.js';
+export {
+  AUTH_VERIFICATION_CODE_INVALID_CODE,
+  AUTH_RECOVERY_EMAIL_SCHOOL_ADDRESS_CODE,
+  AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED_CODE,
+  AUTH_RECOVERY_EMAIL_IN_USE_CODE,
+  recoveryEmailStatusResponseSchema,
+  recoveryEmailCodeFailureCodeSchema,
+  recoveryEmailCodeResponseSchema,
+  recoveryEmailSaveFailureCodeSchema,
+  recoveryEmailSaveResponseSchema,
+  recoveryEmailDeleteResponseSchema,
+  findEmailCodeResponseSchema,
+  findEmailVerifyResponseSchema,
+} from './recovery-email.js';
+export type {
+  RecoveryEmailStatusResponse,
+  RecoveryEmailCodeFailureCode,
+  RecoveryEmailCodeResponse,
+  RecoveryEmailSaveFailureCode,
+  RecoveryEmailSaveResponse,
+  RecoveryEmailDeleteResponse,
+  FindEmailCodeResponse,
+  FindEmailVerifyResponse,
+} from './recovery-email.js';

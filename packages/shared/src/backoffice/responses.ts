@@ -172,6 +172,65 @@ export const auditEventListResponseSchema = z.object({
 });
 export const auditReviewRecordedResponseSchema = z.object({ auditEventId: idSchema });
 
+const countSchema = z.number().int().nonnegative();
+const secondsSchema = z.number().int().nonnegative();
+
+/**
+ * Report risk tiers as the operations overview counts them. The overview keeps its own enum and does
+ * not import the report contract, so it adds no consumer to that contract. When the DB gains a tier,
+ * this enum widens first, the same order as the other shared values the backoffice reads from the DB.
+ */
+export const operationsReportRiskTierSchema = z.enum(['LOW', 'MEDIUM', 'HIGH']);
+export const operationsOverviewExceededSchema = z.enum([
+  'SUPPORT_TICKET_WAIT',
+  'REPORT_CASE_WAIT',
+  'HIGH_RISK_REPORT_UNREVIEWED',
+  'HIGH_RISK_REPORT_WAIT',
+]);
+
+// A count of zero has no oldest wait and a positive count has one, so a half-filled queue line fails
+// the parse instead of showing a wait for nothing.
+const waitPairs = (count: number, oldestWaitSeconds: number | null) =>
+  (count === 0) === (oldestWaitSeconds === null);
+
+const queueWaitSchema = z
+  .object({ waiting: countSchema, oldestWaitSeconds: secondsSchema.nullable() })
+  .refine((line) => waitPairs(line.waiting, line.oldestWaitSeconds), {
+    message: 'oldestWaitSeconds is null exactly when nothing waits',
+  });
+const reportCaseLineSchema = z
+  .object({
+    riskTier: operationsReportRiskTierSchema,
+    unreviewed: countSchema,
+    oldestWaitSeconds: secondsSchema.nullable(),
+  })
+  .refine((line) => waitPairs(line.unreviewed, line.oldestWaitSeconds), {
+    message: 'oldestWaitSeconds is null exactly when nothing is unreviewed',
+  });
+
+/**
+ * Operations overview: counts and oldest waits only. It carries no rows, bodies, contacts or user and target ids. The thresholds are the API's constants,
+ * so the screen keeps no copy of the numbers.
+ */
+export const operationsOverviewResponseSchema = z.object({
+  measuredAt: isoDateTimeSchema,
+  supportTickets: queueWaitSchema,
+  reportCases: z
+    .array(reportCaseLineSchema)
+    .length(operationsReportRiskTierSchema.options.length)
+    .refine((lines) => new Set(lines.map((line) => line.riskTier)).size === lines.length, {
+      message: 'one line per risk tier',
+    }),
+  thresholds: z.object({
+    supportTicketWaitSeconds: secondsSchema,
+    reportCaseWaitSeconds: secondsSchema,
+    highRiskReportWaitSeconds: secondsSchema,
+  }),
+  exceeded: z
+    .array(operationsOverviewExceededSchema)
+    .refine((kinds) => new Set(kinds).size === kinds.length, { message: 'each kind once' }),
+});
+
 export const backofficeErrorResponseSchema = z.object({
   error: z.object({ code: backofficeErrorCodeSchema, requestId: z.string().max(128).optional() }),
 });
@@ -193,4 +252,7 @@ export type AccessRequest = z.infer<typeof accessRequestSchema>;
 export type AccessRequestListResponse = z.infer<typeof accessRequestListResponseSchema>;
 export type AuditEvent = z.infer<typeof auditEventSchema>;
 export type AuditEventListResponse = z.infer<typeof auditEventListResponseSchema>;
+export type OperationsReportRiskTier = z.infer<typeof operationsReportRiskTierSchema>;
+export type OperationsOverviewExceeded = z.infer<typeof operationsOverviewExceededSchema>;
+export type OperationsOverviewResponse = z.infer<typeof operationsOverviewResponseSchema>;
 export type BackofficeErrorResponse = z.infer<typeof backofficeErrorResponseSchema>;

@@ -18,7 +18,6 @@ Required env for a real smoke:
   MIGRATION_DATABASE_URL
   DATABASE_URL
   RETENTION_WORKER_DATABASE_URL
-  RETENTION_DISCLOSURE_DATABASE_URL
 Optional:
   DB_GRANT_SCHEMA            target schema (default: public)
   DB_EXPECTED_TABLE_OWNER    role that owns every object (default: migration_owner)
@@ -123,7 +122,7 @@ for file in "$inputs_sql" "$matrix_csv" "$columns_csv" "$smoke_sql"; do
 done
 
 if [ "$dry_run" = true ]; then
-  echo 'dry-run: would log in with DATABASE_URL, RETENTION_WORKER_DATABASE_URL and RETENTION_DISCLOSURE_DATABASE_URL and probe one allowed and one denied read each'
+  echo 'dry-run: would log in with DATABASE_URL and RETENTION_WORKER_DATABASE_URL and probe one allowed and one denied read each'
   echo "dry-run: would compare every table and column privilege in schema $schema with role-grant-matrix.csv on MIGRATION_DATABASE_URL (read-only), expecting owner $expected_owner, without printing URL values"
   exit 0
 fi
@@ -135,11 +134,9 @@ fi
 require_env MIGRATION_DATABASE_URL
 require_env DATABASE_URL
 require_env RETENTION_WORKER_DATABASE_URL
-require_env RETENTION_DISCLOSURE_DATABASE_URL
 
 check_login DATABASE_URL app_runtime UserAccount RetainedIdentity
 check_login RETENTION_WORKER_DATABASE_URL retention_worker RetainedIdentity NotificationOutboxEvent
-check_login RETENTION_DISCLOSURE_DATABASE_URL retention_disclosure RetentionAccessLog UserAccount
 
 migration_role="$(psql_value "$MIGRATION_DATABASE_URL" 'SELECT current_user')" ||
   fail 'failed smoke: MIGRATION_DATABASE_URL cannot connect' 1

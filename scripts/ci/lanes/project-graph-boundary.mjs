@@ -94,6 +94,17 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:legal', 'type:contract'],
     ),
   },
+  // The retention data-access library seals envelopes, hashes identities (the account contract normalizes the email)
+  // and holds retained rows through the database package (docs/architecture/decisions/infra.md `infra.arch.code-unit`).
+  {
+    sourceTag: 'scope:retention',
+    allowed: only(
+      ['scope:retention'],
+      ['scope:tooling'],
+      ['scope:shared', 'type:data-access-api'],
+      ['scope:account', 'type:contract'],
+    ),
+  },
   // Transitional exceptions: the backoffice Legal API contract of @repo/shared uses the Legal contract, and its current
   // user, home, season, roommate search, campus and dormitory contracts use the account and profile contracts. Remove a
   // set when the branches that use it move to their own domain libraries.
@@ -114,6 +125,7 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:legal'],
       ['scope:account'],
       ['scope:profile'],
+      ['scope:retention'],
       ['scope:shared'],
       ['scope:tooling'],
     ),
@@ -125,6 +137,7 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:legal'],
       ['scope:account'],
       ['scope:profile'],
+      ['scope:retention'],
       ['scope:shared'],
       ['scope:tooling'],
     ),

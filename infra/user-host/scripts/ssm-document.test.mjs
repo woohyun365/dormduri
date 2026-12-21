@@ -10,6 +10,7 @@ import {
   API_DOCUMENT_PATH,
   buildApiDocument,
   buildDocument,
+  buildHostToolsDocument,
   buildSesCredentialsDocument,
   buildSyntheticAccountDocument,
   DIGEST_PATTERN,
@@ -17,7 +18,10 @@ import {
   DOCUMENT_PATH,
   DOCUMENT_SIZE_LIMIT,
   externalImageReferences,
+  HOST_TOOLS_DOCUMENT_NAME,
+  HOST_TOOLS_DOCUMENT_PATH,
   readApiSources,
+  readHostToolsSources,
   readSesCredentialsSources,
   readSources,
   readSyntheticAccountSources,
@@ -43,6 +47,7 @@ const load = (path) => {
 };
 const web = load(DOCUMENT_PATH);
 const api = load(API_DOCUMENT_PATH);
+const hostTools = load(HOST_TOOLS_DOCUMENT_PATH);
 // The first non-comment line matching a pattern.
 const firstLine = (lines, pattern) =>
   lines.findIndex((line) => !/^\s*#/u.test(line) && pattern.test(line));
@@ -185,8 +190,24 @@ test('the documents carry their fragments and the shared library, and keep regis
   const embedded = (text) => stripCommentLines(text).trimEnd();
   assert.ok(web.body.includes(embedded(webSources.compose)), 'web fragment is embedded verbatim');
   assert.ok(api.body.includes(embedded(apiSources.compose)), 'API fragment is embedded verbatim');
-  assert.ok(api.body.includes(embedded(apiSources.secretBundle)), 'secret installer is embedded');
-  assert.ok(api.body.includes(apiSources.contract.trimEnd()), 'secret contract is embedded');
+  // secret 설치 도구 둘은 host 도구 document가 원본 바이트 그대로 담고, API document는 본문 없이 sha256만 담아 대조한다.
+  assert.ok(
+    hostTools.body.includes(`<<'PY'\n${apiSources.secretBundle}PY\n`),
+    'secret installer is embedded byte for byte',
+  );
+  assert.ok(
+    hostTools.body.includes(`<<'JSON'\n${apiSources.contract}JSON\n`),
+    'secret contract is embedded byte for byte',
+  );
+  assert.ok(!api.body.includes(embedded(apiSources.secretBundle)), 'no installer copy');
+  assert.ok(!api.body.includes(apiSources.contract.trimEnd()), 'no contract copy');
+  for (const [source, name] of [
+    [apiSources.secretBundle, 'secret_bundle.py'],
+    [apiSources.contract, 'secret-mount.contract.json'],
+  ]) {
+    assert.ok(api.lines.includes(`${sha256(source)}  \${tools}/${name}`), name);
+    assert.ok(hostTools.lines.includes(`${sha256(source)}  \${tools}/${name}.tmp`), name);
+  }
   for (const { body } of [web, api]) {
     assert.ok(body.includes(embedded(webSources.lib)), 'the shared library is embedded verbatim');
     assert.match(body, /^project=dormduri-web$/mu);
@@ -224,14 +245,22 @@ test('the generator refuses bodies that would change meaning inside SSM or a her
   assert.throws(() => buildDocument({ ...ok, compose: 'x: 1\nCOMPOSE\n' }), /heredoc terminator/u);
   assert.throws(() => buildDocument({ ...ok, lib: 'echo {{ action }}' }), /SSM parameter syntax/u);
   assert.match(buildDocument(ok), /"runCommand": \[\n\s+"a",\n\s+"lib",\n/u);
-  const apiScript = `${script}#__SECRET_BUNDLE_PY__\n#__SECRET_CONTRACT_JSON__\n`;
-  const apiOk = { ...ok, script: apiScript, secretBundle: 'print(1)\n', contract: '{}\n' };
+  const digests = '__SECRET_BUNDLE_SHA256__\n__SECRET_CONTRACT_SHA256__\n';
+  const tools = { secretBundle: 'print(1)\n', contract: '{}\n' };
+  const apiOk = { ...ok, script: `${script}${digests}`, ...tools };
+  assert.match(buildApiDocument(apiOk), new RegExp(`"${sha256(tools.secretBundle)}"`, 'u'));
+  assert.throws(() => buildApiDocument({ ...apiOk, script }), /__SECRET_BUNDLE_SHA256__ marker/u);
+  const hostToolsOk = {
+    script: `document_source=__DOCUMENT_SOURCE_SHA256__\n#__SECRET_BUNDLE_PY__\n#__SECRET_CONTRACT_JSON__\n${digests}`,
+    ...tools,
+  };
+  assert.match(buildHostToolsDocument(hostToolsOk), /"print\(1\)"/u);
   assert.throws(
-    () => buildApiDocument({ ...apiOk, secretBundle: 'print(1)\nPY\n' }),
+    () => buildHostToolsDocument({ ...hostToolsOk, secretBundle: 'print(1)\nPY\n' }),
     /heredoc terminator line PY/u,
   );
   assert.throws(
-    () => buildApiDocument({ ...apiOk, contract: '{}\nJSON\n' }),
+    () => buildHostToolsDocument({ ...hostToolsOk, contract: '{}\nJSON\n' }),
     /heredoc terminator line JSON/u,
   );
   // A `$` sequence in a source stays literal (String.replace patterns are not applied).
@@ -575,7 +604,6 @@ test('the synthetic account script runs only the profiled one-off of the current
 // 메일 발신 경로: rollout 전에 새 API image로 SES 설정을 확인하고, outbox 단계는 host ingress의
 // Auth 응답으로 정한 단계와 닫힌 시각을 받는다. 둘 다 migrate 전이고 rollback은 돌지 않는다.
 test('the API document checks the mail config with the new image and reads the Auth stage before migrate', () => {
-  const lines = api.lines;
   const deploy = caseBody(api.body, 'deploy');
   const preflight = deploy.indexOf('mail_preflight || abort mail-config');
   const stage = deploy.indexOf('auth_stage || abort auth-stage');
@@ -593,15 +621,21 @@ test('the API document checks the mail config with the new image and reads the A
   );
   // SSM output gets only the MAIL_CONFIG lines (bounded fields); other CLI output stays in the host log.
   assert.match(check, /sed -n '\/\^MAIL_CONFIG \/p'/u);
-  const auth = functionBody(api.body, 'auth_stage');
-  assert.match(auth, /--resolve "\$\{auth_host\}:443:127\.0\.0\.1"/u);
-  assert.match(auth, /"https:\/\/\$\{auth_host\}\/api\/auth\/session\/resolve"/u);
-  assert.match(auth, /grep -qF '"status":"coming-soon"'/u);
-  assert.match(auth, /stat -c %Y "\$\{web_record\}"/u);
-  // The Auth probe goes to the same host name the Web document's smoke uses.
+  // The probe is the shared library function both documents call. It goes to the same host name the Web document's
+  // smoke uses.
   const webHost = /^host=(\S+)$/mu.exec(web.body)?.[1];
   assert.ok(webHost);
-  assert.ok(lines.includes(`auth_host=${webHost}`));
+  for (const { body } of [web, api]) {
+    const probe = functionBody(body, 'auth_stage_now');
+    assert.ok(probe.includes(`--resolve "${webHost}:443:127.0.0.1"`));
+    assert.ok(probe.includes(`"https://${webHost}/api/auth/session/resolve"`));
+    assert.match(probe, /grep -qF '"status":"coming-soon"'/u);
+  }
+  const auth = functionBody(api.body, 'auth_stage');
+  assert.match(auth, /AUTH_MAIL_OUTBOX_STAGE=\$\(auth_stage_now\)/u);
+  // The closing time is the Web document's transition record first, then the time the Web record changed.
+  assert.match(auth, /\$\(auth_closed_time \|\| utc_mtime "\$\{web_record\}"\)/u);
+  assert.match(api.body, /^utc_mtime\(\) \{ date -u -d "@\$\(stat -c %Y "\$1"\)"/mu);
   // The closed-stage body is the ingress api-coming-soon row.
   const responses = JSON.parse(
     readFileSync(resolve(repoRoot, 'infra/user-host/scripts/ingress-responses.json'), 'utf8'),
@@ -629,4 +663,44 @@ test('the SES credential document installs the refresh script and timer and is t
   // The credential file is replaced atomically in the mounted directory and never printed.
   assert.match(body, /mv -f "\$\{tmp\}" "\$\{dir\}\/credentials\.json"/u);
   assert.doesNotMatch(body, /echo .*\$\{account\}|printf .*\$\{account\}/u);
+});
+
+// host 도구 document: Owner만 보내고 파라미터가 없다. 배포 document와 같은 host lock 안에서 두 파일을 digest 확인 뒤 바꾼다.
+test('the host tools document is the generator output, takes no parameters and replaces the tools under the host lock', () => {
+  assert.equal(HOST_TOOLS_DOCUMENT_NAME, 'dormduri-api-host-tools');
+  assert.equal(hostTools.committed, buildHostToolsDocument(readHostToolsSources(repoRoot)));
+  assert.ok(Buffer.byteLength(hostTools.committed) <= DOCUMENT_SIZE_LIMIT);
+  assert.equal(hostTools.document.parameters, undefined);
+  const lock = hostTools.lines.indexOf('exec 9>"${state}/lock"');
+  const write = firstLine(hostTools.lines, /secret_bundle\.py\.tmp" <</u);
+  const check = firstLine(hostTools.lines, /^if ! sha256sum --check --status/u);
+  const swap = firstLine(hostTools.lines, /^mv -f "\$\{tools\}\/secret_bundle\.py\.tmp"/u);
+  assert.ok(lock >= 0 && lock < write && write < check && check < swap, 'lock, write, check, swap');
+  assert.match(hostTools.body, /^umask 077$/mu);
+});
+
+// aws 오류 정리는 배포 document의 공통 library와 혼자 도는 SES 갱신 script에 같은 본문으로 있다.
+test('the aws error filter has one body in the shared library and the SES refresh script', () => {
+  const ses = load(SES_CREDENTIALS_DOCUMENT_PATH);
+  const shared = functionBody(web.body, 'quiet_aws');
+  for (const body of [api.body, ses.body]) assert.equal(functionBody(body, 'quiet_aws'), shared);
+  // 모든 aws 호출은 그 함수를 거치거나(관측은 시간 상한 함수까지 함께) stderr를 host log로 바로 보내지 않는다.
+  for (const { lines } of [web, api, ses])
+    for (const line of lines.filter((text) =>
+      /(?:^|[\s(])aws (?:sts|ecr|secretsmanager)\b/u.test(text),
+    ))
+      assert.match(line, /quiet_aws (?:obs_within \S+ )?aws /u, line);
+});
+
+// 부팅 갱신 unit은 Docker보다 먼저 돌고, 실패해도 Docker를 막지 않는다(Requires 없음, 시간 상한 있음).
+test('the SES boot refresh runs before Docker with a time limit and without blocking it', () => {
+  const { body } = load(SES_CREDENTIALS_DOCUMENT_PATH);
+  const unit = /cat >"\$\{units\}\/\$\{unit\}-boot\.service" <<UNIT\n([\s\S]*?)\nUNIT/u.exec(
+    body,
+  )?.[1];
+  assert.ok(unit);
+  assert.match(unit, /^Before=docker\.service$/mu);
+  assert.match(unit, /^TimeoutStartSec=120$/mu);
+  assert.match(unit, /^WantedBy=multi-user\.target$/mu);
+  assert.doesNotMatch(unit, /Require|docker\.service[\s\S]*docker\.service/u);
 });

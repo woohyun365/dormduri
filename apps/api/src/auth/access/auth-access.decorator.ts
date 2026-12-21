@@ -35,9 +35,10 @@ export function AllowPendingReconsent() {
 /**
  * Lets a synthetic account (CD smoke, cron, Owner check; D-ADB10) through. Every other route that resolves a session,
  * optional ones included, refuses a synthetic actor: the marked routes read the session, sign out, change the
- * password, list devices and end other devices' sessions, read the current user and dismiss its notices, reconsent
- * and read the home dashboard. None of them reads another member's data. Season and notice guides are public routes
- * and resolve no session.
+ * password, list devices and end other devices' sessions, read the current user and dismiss its notices, reconsent,
+ * read the home dashboard and take a realtime ticket. None of them reads another member's data. The ticket opens a
+ * socket only on a namespace registered to admit synthetic accounts (D-RT15). Season and notice guides are public
+ * routes and resolve no session.
  */
 export function AllowSyntheticAccount() {
   return SetMetadata(AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY, true);

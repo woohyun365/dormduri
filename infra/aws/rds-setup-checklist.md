@@ -12,7 +12,7 @@
 - [ ] Credentials: role과 LOGIN user는 master user가 `pnpm api:db:bootstrap-roles`로 만들고, 서비스마다 자기 LOGIN user URL을 쓴다(`infra/database/README.md` Credential boundary). master user는 bootstrap·break-glass에만 쓴다.
 - [ ] Runtime credential: `DATABASE_URL`은 app runtime LOGIN user로 제한한다.
 - [ ] Migration credential: `MIGRATION_DATABASE_URL`은 one-off migration/admin 경로에서만 사용한다.
-- [ ] Retention credentials: `RETENTION_WORKER_DATABASE_URL`, `RETENTION_DISCLOSURE_DATABASE_URL`은 RRPD worker/disclosure 경계로 분리한다.
+- [ ] Retention credential: `RETENTION_WORKER_DATABASE_URL`은 RRPD worker 경계로 분리한다. 사용자 API는 보존 봉투를 열지 않아 disclosure credential이 없다.
 - [ ] Automated backup: retention period를 14일로 설정한다.
 - [ ] PITR: automated backup window 안에서 point-in-time restore가 가능한지 확인한다.
 - [ ] Backup window: daily low write IOPS 시간대로 둔다.

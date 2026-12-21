@@ -21,7 +21,7 @@ port·secret 파일)은 `infra/user-host/scripts/compose-contract.mjs`, 운영 �
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Image        | upstream 다섯은 `infra/observability/compose.base.yml`의 pin(`infra/tooling/image-inventory.json`)과 같은 digest. 수신 gateway는 inventory `user-host-obs-gateway`(nginx) pin                                                                                                       |
 | 설정         | ECR `dormduri/observability-config`(설정 파일만 담은 `FROM scratch` image, [Dockerfile](../Dockerfile)). document가 `docker create`·`docker cp`로 `/opt/dormduri/observability/config/<digest>/`에 펼치고 각 container가 읽기 전용으로 mount                                        |
-| Secret       | `/opt/dormduri/secrets/observability/`의 파일 셋. 각 파일은 그것을 읽는 container UID 소유 0400이고 그 container에만 파일 단위로 mount                                                                                                                                              |
+| Secret       | `/opt/dormduri/secrets/observability/`의 파일(아래 표). 각 파일은 그것을 읽는 container UID 소유 0400이고 그 container에만 파일 단위로 mount                                                                                                                                        |
 | Network      | 관측 network(고정 subnet, 묶음 안). 수신 gateway만 API transit에도 붙는다. Prometheus는 gateway의 관측 network 전용 listener(9482)로 API metrics를 긁고 API transit에 붙지 않는다                                                                                                   |
 | 공개 port    | 없음. Prometheus `127.0.0.1:9090`, Alertmanager `127.0.0.1:9093`, Grafana `127.0.0.1:3001`만 host loopback에 bind. 수신 gateway만 9480을 host 모든 주소에 publish하고 백오피스 host 사설 `/32`와 token이 맞는 log push·remote write만 넘긴다. Lightsail 방화벽은 9480을 열지 않는다 |
 | 보존         | Prometheus 15일, Loki 30일(compactor), Alertmanager 120h                                                                                                                                                                                                                            |
@@ -29,12 +29,13 @@ port·secret 파일)은 `infra/user-host/scripts/compose-contract.mjs`, 운영 �
 
 Secret 파일과 원본:
 
-| 파일                       | 읽는 container(UID) | 원본                                                                                                                                 |
-| -------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `api-metrics-bearer-token` | Prometheus(65534)   | API runtime secret release의 `METRICS_BEARER_TOKEN`(API가 검사하는 같은 값)                                                          |
-| `slack-webhook-url`        | Alertmanager(65534) | Secrets Manager 관측 묶음 `SLACK_ALERT_WEBHOOK_URL`                                                                                  |
-| `grafana-admin-password`   | Grafana(472)        | Secrets Manager 관측 묶음 `GRAFANA_ADMIN_PASSWORD`                                                                                   |
-| `gateway-access.conf`      | 수신 gateway(101)   | 관측 묶음 선택 key `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN`으로 document가 쓴 nginx include. 두 key가 없으면 모두 거부 |
+| 파일                           | 읽는 container(UID) | 원본                                                                                                                                    |
+| ------------------------------ | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `api-metrics-bearer-token`     | Prometheus(65534)   | API runtime secret release의 `METRICS_BEARER_TOKEN`(API가 검사하는 같은 값)                                                             |
+| `slack-webhook-url`            | Alertmanager(65534) | Secrets Manager 관측 묶음 `SLACK_ALERT_WEBHOOK_URL`                                                                                     |
+| `slack-operations-webhook-url` | Alertmanager(65534) | 관측 묶음 선택 key `SLACK_OPERATIONS_WEBHOOK_URL`. 없으면 document가 `SLACK_ALERT_WEBHOOK_URL` 값을 쓴다(운영 경보가 장애 channel로 감) |
+| `grafana-admin-password`       | Grafana(472)        | Secrets Manager 관측 묶음 `GRAFANA_ADMIN_PASSWORD`                                                                                      |
+| `gateway-access.conf`          | 수신 gateway(101)   | 관측 묶음 선택 key `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN`으로 document가 쓴 nginx include. 두 key가 없으면 모두 거부    |
 
 ## 배포·rollback과 fail-open
 
