@@ -7,6 +7,7 @@ for stub in aws docker curl sleep pidof; do install -m 0755 "/work/stubs/${stub}
 state=/opt/dormduri/state
 secrets=/opt/dormduri/secrets/backoffice
 P1=$(pair 1)
+required_files=$(python3 -I -c 'import json; print(len(json.load(open("/work/contract.json"))["requiredFiles"]))')
 count() { find "$1" -mindepth 1 -maxdepth 1 "${@:2}" 2>/dev/null | wc -l | tr -d ' '; }
 run() {
   local name=$1 script=$2 code current previous running up perms obs obsrec pulled published arg
@@ -39,13 +40,13 @@ run() {
   grep -q '^docker pull' /tmp/docker.log && pulled=yes
   obs=$(cat /tmp/running_obs 2>/dev/null || printf none)
   obsrec=$(label backoffice-observability-config "${state}/current")
-  # 지금 기록의 secret release 모양: API 디렉터리 0500·10001과 파일 여섯 0400, Alloy 디렉터리 0500·root와 파일 셋 0400.
+  # 지금 기록의 secret release 모양: API 디렉터리 0500·10001과 contract 필수 파일 수만큼 0400, Alloy 디렉터리 0500·root와 파일 셋 0400.
   perms=none
   if [ -f "${state}/current" ]; then
     release=$(sed -n 's/^secretRelease=//p' "${state}/current")
     perms=no
     [ "$(stat -c '%u:%a' "${secrets}/releases/${release}")" = 10001:500 ] \
-      && [ "$(count "${secrets}/releases/${release}" -type f -user 10001 -perm 0400)" = 6 ] \
+      && [ "$(count "${secrets}/releases/${release}" -type f -user 10001 -perm 0400)" = "${required_files}" ] \
       && [ "$(stat -c '%u:%a' "${secrets}/observability/${release}")" = 0:500 ] \
       && [ "$(count "${secrets}/observability/${release}" -type f -user 0 -perm 0400)" = 3 ] && perms=yes
   fi
@@ -128,6 +129,12 @@ printf 'recordFormat=1\nrelease=backoffice-legacy-5\nbackoffice-api=%s\nbackoffi
 deploy legacy-first-s5b-deploy deploy 6
 deploy legacy-rollback-other-config rollback 5 SSM_backofficeObservabilityConfigDigest="$(pair d)"
 deploy legacy-rollback-keeps-observability rollback 5
+# DB 접속 smoke: 명령이 실패하면 직전 묶음으로 되돌린다. 그 명령이 없던 옛 image(NO_DATABASE_SMOKE label)로 되돌릴 때는 첫 배포가 실패한 뒤의
+# 되돌림이든 rollback action이든 건너뛴다.
+deploy database-smoke-failure-rolls-back deploy 7 BAD_DATABASE=7
+deploy database-smoke-skipped-on-legacy-rollback deploy 7 BAD_DATABASE=7 NO_DATABASE_SMOKE=5
+deploy database-smoke-first-deploy deploy 7 NO_DATABASE_SMOKE=5
+deploy database-smoke-skipped-on-legacy-rollback-action rollback 5 NO_DATABASE_SMOKE=5
 # 누설: 가짜 secret 값은 어디에도, 1회용 code는 그것을 낸 document의 SSM 출력 밖(배포 출력·표준 오류·host log·명령 인자)에 없어야 한다.
 leak=no
 grep -q fakesecretvalue /tmp/seen /opt/dormduri/state/*.log 2>/dev/null && leak=yes

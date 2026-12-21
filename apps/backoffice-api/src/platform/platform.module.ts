@@ -1,6 +1,7 @@
 import { Global, Module, type DynamicModule, type OnModuleDestroy } from '@nestjs/common';
 import { BACKOFFICE_SETTINGS, type BackofficeSettings } from './config/backoffice-settings.js';
 import {
+  BackofficeDisclosurePrisma,
   BackofficeRetentionPrisma,
   BackofficeRuntimePrisma,
 } from './database/backoffice-prisma.js';
@@ -22,7 +23,10 @@ class DatabaseLifecycle implements OnModuleDestroy {
   }
 }
 
-/** Settings, the two database clients, clock, metrics and logger for every other module. */
+/**
+ * Settings, the database clients, clock, metrics and logger for every other module. The disclosure client is a provider
+ * only when the retained data disclosure settings exist (always in production).
+ */
 @Global()
 @Module({})
 export class PlatformModule {
@@ -37,6 +41,13 @@ export class PlatformModule {
       poolMax: options.settings.database.retentionPoolMax,
       applicationName: 'dormduri-backoffice-retention',
     });
+    const disclosure = options.settings.disclosure
+      ? new BackofficeDisclosurePrisma({
+          url: options.settings.disclosure.databaseUrl,
+          poolMax: 1,
+          applicationName: 'dormduri-backoffice-disclosure',
+        })
+      : null;
     const providers = [
       { provide: BACKOFFICE_SETTINGS, useValue: options.settings },
       { provide: Clock, useValue: options.clock },
@@ -44,7 +55,11 @@ export class PlatformModule {
       { provide: BackofficeMetrics, useValue: new BackofficeMetrics(options.settings.env) },
       { provide: BackofficeRuntimePrisma, useValue: runtime },
       { provide: BackofficeRetentionPrisma, useValue: retention },
-      { provide: DatabaseLifecycle, useValue: new DatabaseLifecycle([runtime, retention]) },
+      ...(disclosure ? [{ provide: BackofficeDisclosurePrisma, useValue: disclosure }] : []),
+      {
+        provide: DatabaseLifecycle,
+        useValue: new DatabaseLifecycle([runtime, retention, ...(disclosure ? [disclosure] : [])]),
+      },
     ];
     return {
       module: PlatformModule,

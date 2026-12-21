@@ -1,5 +1,8 @@
 import {
   generateRetentionKeyPair,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
+  RETENTION_KEY_PURPOSES,
   RETENTION_KEY_VERSION_PATTERN,
 } from '@repo/retention-data-access';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +15,10 @@ import {
   readRetainedIdentitySealKey,
   readRetentionIdentityHmacKey,
 } from './retention-keys.js';
-import { RETENTION_ENV_KEY_VERSION_PATTERN } from './retention-key-names.js';
+import {
+  RETENTION_ENV_KEY_VERSION_PATTERN,
+  RETENTION_VAULT_KEY_PURPOSES,
+} from './retention-key-names.js';
 import { retentionEnvSchema } from './retention.env.js';
 
 const publicKey = generateRetentionKeyPair().publicKeyBase64;
@@ -46,6 +52,12 @@ function retentionErrorKeys(env: Record<string, string>) {
 }
 
 describe('retention key env', () => {
+  it('봉투를 만드는 key 용도와 백오피스가 여는 key 용도가 같다', () => {
+    expect([...RETENTION_KEY_PURPOSES].sort()).toEqual(
+      ['IDENTITY', ...RETENTION_VAULT_KEY_PURPOSES].sort(),
+    );
+  });
+
   it('production은 저장소에 있는 local 식별 HMAC key를 base64 표기와 무관하게 받지 않는다', () => {
     const unpadded = DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64.replace(/=+$/u, '');
     for (const key of [DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64, unpadded]) {
@@ -58,6 +70,15 @@ describe('retention key env', () => {
         RETENTION_IDENTITY_HMAC_KEY_BASE64: DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64,
       }),
     ).toEqual([]);
+  });
+
+  it('local 식별 HMAC key와 그 판 이름은 백오피스가 거부하는 보존 library 값과 같다', () => {
+    expect(DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64).toBe(
+      LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+    );
+    expect(DEFAULT_RETENTION_IDENTITY_HMAC_KEY_VERSION).toBe(
+      LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
+    );
   });
 
   it('env schema의 key version 형식은 보존 library 형식과 같다', () => {

@@ -9,6 +9,15 @@ const EMAIL_PREFIX = 'dormduri:retention:email:v1\n';
 const ACTOR_PREFIX = 'dormduri:retention:actor:v1\n';
 const PAYLOAD_PREFIX = 'dormduri:retention:payload:v1\n';
 
+/**
+ * The identity HMAC key and version name of local environments. The repository holds them, so production refuses both
+ * (production-runtime-safety.md PRS-R10). The user API env schema keeps its own copy; its retention-keys.spec.ts asserts
+ * that the two are the same.
+ */
+export const LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64 =
+  'bG9jYWwtcmV0ZW50aW9uLWlkZW50aXR5LWhtYWMtazE=';
+export const LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION = 'local-hmac-v1';
+
 /** The identity HMAC key; both API secret bundles hold it (the backoffice searches by email with it). */
 export interface RetentionIdentityHmacKey {
   readonly keyVersion: string;

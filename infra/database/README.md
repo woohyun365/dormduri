@@ -20,16 +20,16 @@
 권한은 NOLOGIN group role이 갖고, 접속은 서비스·사람마다 따로 둔 LOGIN user가 그 group의 member로 한다.
 LOGIN user는 group 권한을 상속하고(INHERIT) 다른 app group의 member가 아니다.
 
-| Group role(NOLOGIN)    | LOGIN user                                                         | 쓰는 곳                                             | Env key                             | CONNECTION LIMIT |
-| ---------------------- | ------------------------------------------------------------------ | --------------------------------------------------- | ----------------------------------- | ---------------- |
-| `migration_owner`      | `dormduri_migrator`(`SET role = migration_owner`)                  | migration·reference data·grant·smoke one-off        | `MIGRATION_DATABASE_URL`            | 3                |
-| `app_runtime`          | `dormduri_api`                                                     | 사용자 API                                          | `DATABASE_URL`                      | 16               |
-| `retention_worker`     | `dormduri_retention_worker`                                        | 사용자 API의 정리·파기·계정 삭제                    | `RETENTION_WORKER_DATABASE_URL`     | 8                |
-| `retention_disclosure` | 없음(사용자 API는 열지 않음, 백오피스 열람 user는 백오피스가 더함) | RRPD 제한 열람                                      | —                                   | —                |
-| `backoffice_runtime`   | `dormduri_backoffice`                                              | 백오피스 API(백오피스 host)                         | `BACKOFFICE_DATABASE_URL`           | 12               |
-| `backoffice_retention` | `dormduri_backoffice_retention`                                    | 백오피스 API의 관리자 기록 정리 작업(백오피스 host) | `BACKOFFICE_RETENTION_DATABASE_URL` | 4                |
-| `app_readonly`         | `dormduri_ro_<운영자 별칭>`                                        | 사람 조회(SSM 포트 포워딩)                          | 사람 접속                           | 4                |
-| (master)               | RDS master user                                                    | bootstrap·비상(break-glass)                         | Secrets Manager, 일상 사용 안 함    | —                |
+| Group role(NOLOGIN)    | LOGIN user                                        | 쓰는 곳                                                       | Env key                              | CONNECTION LIMIT |
+| ---------------------- | ------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------ | ---------------- |
+| `migration_owner`      | `dormduri_migrator`(`SET role = migration_owner`) | migration·reference data·grant·smoke one-off                  | `MIGRATION_DATABASE_URL`             | 3                |
+| `app_runtime`          | `dormduri_api`                                    | 사용자 API                                                    | `DATABASE_URL`                       | 16               |
+| `retention_worker`     | `dormduri_retention_worker`                       | 사용자 API의 정리·파기·계정 삭제                              | `RETENTION_WORKER_DATABASE_URL`      | 8                |
+| `retention_disclosure` | `dormduri_backoffice_disclosure`                  | 백오피스 API의 RRPD 제한 열람과 보존 걸기·해제(백오피스 host) | `BACKOFFICE_DISCLOSURE_DATABASE_URL` | 4                |
+| `backoffice_runtime`   | `dormduri_backoffice`                             | 백오피스 API(백오피스 host)                                   | `BACKOFFICE_DATABASE_URL`            | 12               |
+| `backoffice_retention` | `dormduri_backoffice_retention`                   | 백오피스 API의 관리자 기록 정리 작업(백오피스 host)           | `BACKOFFICE_RETENTION_DATABASE_URL`  | 4                |
+| `app_readonly`         | `dormduri_ro_<운영자 별칭>`                       | 사람 조회(SSM 포트 포워딩)                                    | 사람 접속                            | 4                |
+| (master)               | RDS master user                                   | bootstrap·비상(break-glass)                                   | Secrets Manager, 일상 사용 안 함     | —                |
 
 - `migration_owner`가 schema의 모든 객체를 소유한다. `dormduri_migrator`는 접속하면 `migration_owner`가 되므로
   Prisma가 만드는 객체도 그 소유다. `migration_owner`는 대상 schema의 USAGE·CREATE와 database CREATE를 받는다
@@ -71,20 +71,20 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 
 묶음별 요약(원본은 CSV):
 
-| 묶음                                        | runtime                                             | worker                                   | disclosure             | readonly            |
-| ------------------------------------------- | --------------------------------------------------- | ---------------------------------------- | ---------------------- | ------------------- |
-| 일반 기능·outbox                            | DML                                                 | 대화 보존·탈퇴가 쓰는 outbox·구성원 연산 | —                      | secret·content 제외 |
-| 계정 삭제·archive가 고치는 사용자 table(13) | DML                                                 | 계정 삭제·archive가 쓰는 연산            | —                      | secret·content 제외 |
-| 상태 전이·보안·신고·차단 기록(8)            | SELECT·INSERT(append-only)                          | 탈퇴 archive가 쓰는 연산                 | —                      | secret·content 제외 |
-| 기한 파기가 지우기 시작하는 table           | DML                                                 | 고르는 meta 열 SELECT, DELETE            | —                      | secret·content 제외 |
-| auth 정리(5)                                | DML                                                 | SELECT·DELETE(`AuthSession` UPDATE)      | —                      | secret·content 제외 |
-| 시즌 운영 감사                              | SELECT·INSERT(append-only)                          | `id`·`createdAt` SELECT, DELETE(3년)     | —                      | content 제외        |
-| 파기 기록 `DataDisposalRecord`              | —                                                   | DML                                      | —                      | SELECT              |
-| RRPD 열람 기록 `RetentionAccessLog`         | —                                                   | SELECT·INSERT·DELETE(3년)                | SELECT·INSERT          | —                   |
-| RRPD anchor `RetentionCase`                 | INSERT, `id` 열 SELECT                              | DML                                      | SELECT                 | `id` 열 SELECT      |
-| RRPD 그 밖(5)                               | —                                                   | DML                                      | `ArchiveJob` 밖 SELECT | —                   |
-| `_prisma_migrations`                        | `finished_at`·`rolled_back_at` 열 SELECT(readiness) | —                                        | —                      | SELECT              |
-| 관리자 table(12, `Admin*`)                  | —                                                   | —                                        | —                      | secret·content 제외 |
+| 묶음                                        | runtime                                             | worker                                   | disclosure                                | readonly            |
+| ------------------------------------------- | --------------------------------------------------- | ---------------------------------------- | ----------------------------------------- | ------------------- |
+| 일반 기능·outbox                            | DML                                                 | 대화 보존·탈퇴가 쓰는 outbox·구성원 연산 | —                                         | secret·content 제외 |
+| 계정 삭제·archive가 고치는 사용자 table(13) | DML                                                 | 계정 삭제·archive가 쓰는 연산            | —                                         | secret·content 제외 |
+| 상태 전이·보안·신고·차단 기록(8)            | SELECT·INSERT(append-only)                          | 탈퇴 archive가 쓰는 연산                 | —                                         | secret·content 제외 |
+| 기한 파기가 지우기 시작하는 table           | DML                                                 | 고르는 meta 열 SELECT, DELETE            | —                                         | secret·content 제외 |
+| auth 정리(5)                                | DML                                                 | SELECT·DELETE(`AuthSession` UPDATE)      | —                                         | secret·content 제외 |
+| 시즌 운영 감사                              | SELECT·INSERT(append-only)                          | `id`·`createdAt` SELECT, DELETE(3년)     | —                                         | content 제외        |
+| 파기 기록 `DataDisposalRecord`              | —                                                   | DML                                      | —                                         | SELECT              |
+| RRPD 열람 기록 `RetentionAccessLog`         | —                                                   | SELECT·INSERT·DELETE(3년)                | SELECT·INSERT                             | —                   |
+| RRPD anchor `RetentionCase`                 | INSERT, `id` 열 SELECT                              | DML                                      | SELECT·INSERT, 검토 기한 UPDATE           | `id` 열 SELECT      |
+| RRPD 그 밖(5)                               | —                                                   | DML                                      | `ArchiveJob` 밖 SELECT, 보존 걸기·해제 열 | —                   |
+| `_prisma_migrations`                        | `finished_at`·`rolled_back_at` 열 SELECT(readiness) | —                                        | —                                         | SELECT              |
+| 관리자 table(12, `Admin*`)                  | —                                                   | —                                        | —                                         | secret·content 제외 |
 
 관리자 table은 백오피스 role 둘만 쓰고 사용자 API role 둘(`app_runtime`·`retention_worker`)과 `retention_disclosure`는 권한이 없다.
 
@@ -97,6 +97,10 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 - `app_runtime`: 보안 사건·신고 사건·차단 사건·닉네임·학적 변경·시즌 참여·매칭·대화 상태 전이 기록은 SELECT·INSERT만 받는다.
   고치거나 지우는 제품 code는 worker 연결의 탈퇴 archive뿐이다. 공개 FAQ(`SupportFaqArticle`·`SupportFaqPlacement`)는 SELECT만
   받는다. 처음 문안은 migration이 넣고 사용자 API는 읽기만 한다.
+- `retention_disclosure`: 백오피스 API의 disclosure 연결(`dormduri_backoffice_disclosure`)만 쓴다. `ArchiveJob` 밖 RRPD table을 읽고
+  열람 기록을 더한다(append-only). 보존을 걸고 풀려고 case와 hold 둘을 INSERT하고 case의 `reviewDueAt`, hold의 `holdReason`·
+  `holdUntil`·`releasedAt`·`releaseReason`, 식별 anchor·보관 객체의 `disposeAfter`(그리고 `updatedAt`)만 UPDATE한다. DELETE와 RRPD 밖
+  table 권한은 없다. 지우기는 `retention_worker`만 한다([data-retention.md](../../docs/policies/data-retention.md)).
 - `backoffice_runtime`: 자격 증명 table 넷은 SELECT·INSERT·DELETE(비활성화 때 지움)와 쓰는 열만 UPDATE(passkey 서명
   counter·마지막 사용 시각, TOTP 비밀·확인·마지막 시간 단계, 복구 code 사용 시각. 비밀번호 hash는 UPDATE 없음), 계정·초대·
   비밀번호 재설정 code·session·WebAuthn challenge·역할 부여·승인 요청은 SELECT·INSERT와 결정·회수·운영 열만 UPDATE(계정 이메일·이름·익명화 시각은
@@ -109,7 +113,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 - 사용자 table은 백오피스 API의 production 호출부가 쓰는 table·열·행동만 `backoffice_runtime`에 더한다. 읽기는 열 단위 SELECT,
   쓰기는 domain 함수가 쓰는 행동과 열 단위 UPDATE이고, 백오피스가 소유하는 콘텐츠 table 밖 DELETE(지우기는 `retention_worker`)와
   append-only 기록 table의 UPDATE·DELETE는 주지 않는다. 행은 `role-grant-matrix.csv`에 더하고 백오피스 정확 목록 test로 고정한다.
-  RRPD table과 secret class 열에는 두 role 모두 권한이 없고(백오피스의 RRPD 열람은 #950), `backoffice_retention`은 관리자 table 밖
+  RRPD table과 secret class 열에는 두 role 모두 권한이 없고(백오피스의 RRPD 열람은 `retention_disclosure` 연결만), `backoffice_retention`은 관리자 table 밖
   권한이 없다.
 - Grant 표는 LISTEN·NOTIFY를 막지 못한다. PostgreSQL에는 channel 권한이 없어 database에 login하는 모든 role이 어느 channel이든
   듣고 보낼 수 있다. 그래서 channel payload에는 다른 role이 읽어도 되는 값(id·신호)만 싣거나, 실시간 platform의 Socket.IO adapter처럼
@@ -356,12 +360,12 @@ RDS parameter group의 `rds.force_ssl = 1`이 평문 연결을 거부하고, 모
   읽지 못해 단일 루트를 쓴다.
 - Secret에 저장하는 URL 형식:
 
-  | 연결                                                                        | client                              | TLS 인자                                                                 |
-  | --------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------ |
-  | runtime 셋(`DATABASE_URL`, `RETENTION_*`)                                   | `@prisma/adapter-pg`(node-postgres) | `sslmode=verify-full&sslrootcert=/etc/dormduri/rds-ca/root.pem`          |
-  | 백오피스 둘(`BACKOFFICE_DATABASE_URL`, `BACKOFFICE_RETENTION_DATABASE_URL`) | `@prisma/adapter-pg`(node-postgres) | runtime 셋과 같음                                                        |
-  | migration(`MIGRATION_DATABASE_URL`)                                         | Prisma CLI(`migrate deploy`)        | `sslmode=require&sslcert=/etc/dormduri/rds-ca/root.pem&sslaccept=strict` |
-  | `infra/database/*.sh`의 psql(위 두 URL을 그대로 받음)                       | libpq(`infra/database/psql-tls.sh`) | URL의 TLS 인자를 떼고 `PGSSLMODE=verify-full`·`PGSSLROOTCERT`로 준다     |
+  | 연결                                                                                                              | client                              | TLS 인자                                                                 |
+  | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------ |
+  | runtime 셋(`DATABASE_URL`, `RETENTION_*`)                                                                         | `@prisma/adapter-pg`(node-postgres) | `sslmode=verify-full&sslrootcert=/etc/dormduri/rds-ca/root.pem`          |
+  | 백오피스 셋(`BACKOFFICE_DATABASE_URL`, `BACKOFFICE_RETENTION_DATABASE_URL`, `BACKOFFICE_DISCLOSURE_DATABASE_URL`) | `@prisma/adapter-pg`(node-postgres) | runtime 셋과 같음                                                        |
+  | migration(`MIGRATION_DATABASE_URL`)                                                                               | Prisma CLI(`migrate deploy`)        | `sslmode=require&sslcert=/etc/dormduri/rds-ca/root.pem&sslaccept=strict` |
+  | `infra/database/*.sh`의 psql(위 두 URL을 그대로 받음)                                                             | libpq(`infra/database/psql-tls.sh`) | URL의 TLS 인자를 떼고 `PGSSLMODE=verify-full`·`PGSSLROOTCERT`로 준다     |
 
 - Prisma CLI는 `sslmode=verify-full&sslrootcert`로는 서버 인증서를 검증하지 않았다(잘못된 CA·다른 host에도 붙음).
   migration URL의 형식에서 Prisma는 `sslcert`를 신뢰할 CA로 읽고 `sslaccept=strict`로 인증서와 이름을 검증한다. libpq는
@@ -381,7 +385,7 @@ Pool은 Prisma role마다 따로다(#238).
 | 접속                                     | pool max  | Env key                                                                                 |
 | ---------------------------------------- | --------- | --------------------------------------------------------------------------------------- |
 | 사용자 API runtime / LISTEN / worker     | 6 / 1 / 3 | `DATABASE_POOL_MAX` / 고정 1(실시간 LISTEN 연결) / `RETENTION_WORKER_DATABASE_POOL_MAX` |
-| 백오피스 API runtime / 정리 / disclosure | 5 / 1 / 1 | 백오피스 API env(disclosure는 쓰는 기능이 생길 때까지 비워 둔 예약)                     |
+| 백오피스 API runtime / 정리 / disclosure | 5 / 1 / 1 | `BACKOFFICE_DATABASE_POOL_MAX` / `BACKOFFICE_RETENTION_DATABASE_POOL_MAX` / 고정 1      |
 | migration(one-off)                       | 2         | —                                                                                       |
 | 사람 조회                                | 3         | —                                                                                       |
 

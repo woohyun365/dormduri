@@ -7,7 +7,7 @@ import { Client } from 'pg';
 
 /**
  * Integration DB harness. The admin URL (the disposable test database owner) creates one schema
- * per suite, applies every migration and the grant table there, then the app connects as the two
+ * per suite, applies every migration and the grant table there, then the app connects as the
  * backoffice LOGIN users, so every query runs under the production grants (README §7).
  */
 const SUPPORT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -25,6 +25,10 @@ export const BACKOFFICE_LOGIN_USERS = {
   retention: {
     user: 'dormduri_backoffice_retention',
     password: 'dormduri_backoffice_retention_integration_password',
+  },
+  disclosure: {
+    user: 'dormduri_backoffice_disclosure',
+    password: 'dormduri_backoffice_disclosure_integration_password',
   },
 } as const;
 
@@ -105,8 +109,9 @@ export async function bootstrapIntegrationRoles(url = adminDatabaseUrl()): Promi
     await client.query(readRoleGrantFile('bootstrap-roles.sql'));
     const passwords: Record<string, string> = {
       ...OTHER_LOGIN_USERS,
-      [BACKOFFICE_LOGIN_USERS.runtime.user]: BACKOFFICE_LOGIN_USERS.runtime.password,
-      [BACKOFFICE_LOGIN_USERS.retention.user]: BACKOFFICE_LOGIN_USERS.retention.password,
+      ...Object.fromEntries(
+        Object.values(BACKOFFICE_LOGIN_USERS).map(({ user, password }) => [user, password]),
+      ),
     };
     for (const [user, password] of Object.entries(passwords)) {
       await client.query(`ALTER ROLE ${quoteIdentifier(user)} PASSWORD ${quoteLiteral(password)}`);
@@ -146,6 +151,7 @@ export interface IntegrationSandbox {
   readonly admin: Client;
   readonly runtimeUrl: string;
   readonly retentionUrl: string;
+  readonly disclosureUrl: string;
   /** Runs one statement as a backoffice LOGIN user inside this schema. */
   asUser(
     login: { user: string; password: string },
@@ -177,6 +183,7 @@ export async function createIntegrationSandbox(prefix: string): Promise<Integrat
     admin,
     runtimeUrl: withUser(schemaUrl, BACKOFFICE_LOGIN_USERS.runtime),
     retentionUrl: withUser(schemaUrl, BACKOFFICE_LOGIN_USERS.retention),
+    disclosureUrl: withUser(schemaUrl, BACKOFFICE_LOGIN_USERS.disclosure),
     async asUser(login, sql, values = []) {
       const client = new Client({ connectionString: withUser(base, login) });
       await client.connect();

@@ -148,17 +148,17 @@ ingress 계약 test가 실패한다.
 
 `RetainedVaultObject`에 저장되는 nickname·academic identity audit, season profile history, match history snapshot, chat message body 원문과 탈퇴한 회원의 세션·보안 기록 사본은 복원 가능한 제한 보존 개인정보(RRPD)다. 따라서 “익명정보”로 보지 않고, 개인정보보호법 제21조의 파기/분리 보관, 제29조의 안전조치, 제30조의 처리방침 공개 요구를 구현 기준으로 삼는다.
 
-| 설계 기준           | 법적/운영 해석                                                                            | 코드/정책 반영                                                    |
-| ------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 파기 또는 분리 보관 | 목적 달성 후 불필요한 개인정보는 파기하고, 보존 근거가 있으면 active 개인정보와 분리 관리 | hot row는 tombstone/minimized, 원문은 retained vault로 분리       |
-| 접근자 최소화       | retained payload 복원은 일반 product application 기능이 아님                              | disclosure owner만 decrypt 가능, product read path import 금지    |
-| 접속/접근 기록      | 개인정보처리시스템 접근과 retained payload disclosure는 책임추적성을 가져야 함            | `RetentionAccessLog`에 접근자, 사유, 승인 근거, 결과 기록         |
-| 처리방침 공개       | 보유기간, 파기절차, 보존 근거, 보존 항목을 사용자가 확인할 수 있어야 함                   | data-retention 문서와 product/privacy notice에서 RRPD 범주를 설명 |
-| 가명/익명 구분      | 서비스가 key/anchor를 보유해 복원 가능하면 익명정보가 아님                                | `DEIDENTIFIED` user-facing 상태와 RRPD internal payload를 분리    |
+| 설계 기준           | 법적/운영 해석                                                                            | 코드/정책 반영                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 파기 또는 분리 보관 | 목적 달성 후 불필요한 개인정보는 파기하고, 보존 근거가 있으면 active 개인정보와 분리 관리 | hot row는 tombstone/minimized, 원문은 retained vault로 분리                                               |
+| 접근자 최소화       | retained payload 복원은 일반 product application 기능이 아님                              | disclosure owner만 decrypt 가능, product read path import 금지                                            |
+| 접속/접근 기록      | 개인정보처리시스템 접근과 retained payload disclosure는 책임추적성을 가져야 함            | 백오피스 승인 요청·관리자 감사에 접근자와 승인 근거, `RetentionAccessLog`에 사유·대상·결과와 두 기록의 id |
+| 처리방침 공개       | 보유기간, 파기절차, 보존 근거, 보존 항목을 사용자가 확인할 수 있어야 함                   | data-retention 문서와 product/privacy notice에서 RRPD 범주를 설명                                         |
+| 가명/익명 구분      | 서비스가 key/anchor를 보유해 복원 가능하면 익명정보가 아님                                | `DEIDENTIFIED` user-facing 상태와 RRPD internal payload를 분리                                            |
 
 운영자가 RRPD를 복원할 때도 application/backoffice level에서 승인 근거와 접근 로그를 남겨야 하며, 일반 사용자-facing API, socket, cache, profile/history read model은 retained payload를 복원하지 않는다.
 
-DB 계층에서는 최소 권한 원칙을 별도 credential로 보강한다. `app_runtime` role은 product 기능 수행에 필요한 일반 테이블 권한만 가지고 retained vault/identifier payload 테이블을 직접 읽거나 쓰지 않는다. `retention_worker`는 archive/disposal 처리에 필요한 권한을, `retention_disclosure`는 승인된 disclosure read와 `RetentionAccessLog` 기록 권한을 가진다. 이는 개인정보보호법 제28조의 접근자 최소화와 제29조의 접근권한 제한·안전조치 요구를 application guard 밖 DB layer에서도 fail-closed로 보강하기 위한 기준이다.
+DB 계층에서는 최소 권한 원칙을 별도 credential로 보강한다. `app_runtime` role은 product 기능 수행에 필요한 일반 테이블 권한만 가지고 retained vault/identifier payload 테이블을 직접 읽거나 쓰지 않는다. `retention_worker`는 archive/disposal 처리에 필요한 권한을, `retention_disclosure`는 승인된 disclosure read, `RetentionAccessLog` 기록과 승인된 보존 걸기·풀기 권한을 가진다. 이는 개인정보보호법 제28조의 접근자 최소화와 제29조의 접근권한 제한·안전조치 요구를 application guard 밖 DB layer에서도 fail-closed로 보강하기 위한 기준이다.
 
 ## Retained identity 제한 조회의 법적 기준
 

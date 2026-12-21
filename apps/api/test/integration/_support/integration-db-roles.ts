@@ -37,6 +37,10 @@ export const INTEGRATION_LOGIN_USERS = {
     user: 'dormduri_backoffice_retention',
     password: 'dormduri_backoffice_retention_integration_password',
   },
+  backofficeDisclosure: {
+    user: 'dormduri_backoffice_disclosure',
+    password: 'dormduri_backoffice_disclosure_integration_password',
+  },
 } as const;
 
 export function parseIntegrationDatabaseRoleMode(

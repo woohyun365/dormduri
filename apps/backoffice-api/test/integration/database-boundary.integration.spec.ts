@@ -7,9 +7,9 @@ import {
 } from '../support/integration-database.js';
 
 /**
- * The two backoffice LOGIN users reach only the admin tables (infra/database/README.md grant 표). The RRPD tables stay out of
- * reach of the backoffice API until an RRPD plan adds its own disclosure user (#236, OA-R11). Outside them the runtime
- * user reads only the queue state and time columns of tickets and reports (operations overview, D-BOF4).
+ * The runtime and cleanup LOGIN users reach only the admin tables (infra/database/README.md grant 표). The RRPD tables stay
+ * out of their reach; only the disclosure user reads them, and it reaches nothing else (#236, OA-R11). Outside the admin
+ * tables the runtime user reads only the queue state and time columns of tickets and reports (operations overview, D-BOF4).
  */
 describe('backoffice database boundary', () => {
   let sandbox: IntegrationSandbox;
@@ -87,6 +87,55 @@ describe('backoffice database boundary', () => {
       await expect(sandbox.asUser(BACKOFFICE_LOGIN_USERS.retention, sql), sql).rejects.toThrow(
         /permission denied/u,
       );
+    }
+  });
+
+  it('lets dormduri_backoffice_disclosure read the RRPD tables and write only holds, review dates and access logs', async () => {
+    const disclosure = BACKOFFICE_LOGIN_USERS.disclosure;
+    for (const table of [
+      'RetentionCase',
+      'RetainedIdentity',
+      'RetainedIdentityHold',
+      'RetainedVaultObject',
+      'RetainedVaultObjectHold',
+      'RetentionAccessLog',
+    ]) {
+      await expect(
+        sandbox.asUser(disclosure, `SELECT * FROM "${table}" LIMIT 1`),
+        table,
+      ).resolves.toBeDefined();
+      await expect(sandbox.asUser(disclosure, `DELETE FROM "${table}"`), table).rejects.toThrow(
+        /permission denied/u,
+      );
+    }
+    for (const sql of [
+      'UPDATE "RetentionCase" SET "reviewDueAt" = "reviewDueAt"',
+      'UPDATE "RetainedIdentity" SET "disposeAfter" = "disposeAfter"',
+      'UPDATE "RetainedVaultObject" SET "disposeAfter" = "disposeAfter"',
+      ...['RetainedIdentityHold', 'RetainedVaultObjectHold'].map(
+        (table) =>
+          `UPDATE "${table}" SET "holdReason" = "holdReason", "holdUntil" = "holdUntil", "releasedAt" = "releasedAt", "releaseReason" = "releaseReason"`,
+      ),
+    ]) {
+      await expect(sandbox.asUser(disclosure, sql), sql).resolves.toBeDefined();
+    }
+    for (const sql of [
+      'UPDATE "RetentionCase" SET "reason" = "reason"',
+      'UPDATE "RetainedIdentity" SET "emailHash" = "emailHash"',
+      'UPDATE "RetainedIdentity" SET "encryptedIdentifierPayload" = "encryptedIdentifierPayload"',
+      'UPDATE "RetainedVaultObject" SET "encryptedPayload" = "encryptedPayload"',
+      'UPDATE "RetainedIdentityHold" SET "retentionCaseId" = "retentionCaseId"',
+      'UPDATE "RetentionAccessLog" SET "result" = "result"',
+      'SELECT 1 FROM "ArchiveJob" LIMIT 1',
+      'SELECT 1 FROM "UserAccount" LIMIT 1',
+      'SELECT 1 FROM "UserProfileBasics" LIMIT 1',
+      'SELECT 1 FROM "SupportTicket" LIMIT 1',
+      'SELECT 1 FROM "ReportCase" LIMIT 1',
+      'SELECT 1 FROM "AdminAccount" LIMIT 1',
+      'SELECT 1 FROM "AdminApprovalRequest" LIMIT 1',
+      'SELECT 1 FROM "AdminAuditEvent" LIMIT 1',
+    ]) {
+      await expect(sandbox.asUser(disclosure, sql), sql).rejects.toThrow(/permission denied/u);
     }
   });
 

@@ -153,7 +153,7 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   admin ingress·Web·API·Alloy)다. 공개 port·도메인을 두지 않고 운영자는 SSM 포트 포워딩으로 `http://localhost:4300`에만 닿는다. Host
   publish는 admin ingress의 `127.0.0.1:4300` 한 줄이고(compose 계약 test), Lightsail 방화벽 규칙은 없고 sshd는 mask했다. 같은 계정
   사설 IP traffic을 방화벽이 거르지 않으므로 loopback publish를 다른 host의 직접 route에서 막는 Docker Engine 28 이상을 배포 document가
-  매번 확인한다. 같은 RDS에 백오피스 LOGIN user 둘로 붙고 RDS security group은 두 host의 `/32`만 받는다. 관측은 백오피스 Alloy가 user
+  매번 확인한다. 같은 RDS에 백오피스 LOGIN user 셋으로 붙고 RDS security group은 두 host의 `/32`만 받는다. 관측은 백오피스 Alloy가 user
   host API 묶음의 수신 gateway로 밀어 넣는 한 방향이고, gateway는 백오피스 host 주소와 token만 받으며 Prometheus 대신 API 지표를 긁어
   API container가 Prometheus에 닿지 않게 한다
 - 근거: 관리자 기능에 공개 주소가 없어 들어오는 길이 SSM 인증(Identity Center 단기 credential·MFA) 하나로 준다. user host의 장애·

@@ -17,7 +17,6 @@ export interface EnsureRetentionCaseInput {
     | 'SAFETY_INCIDENT'
     | 'ADMIN_LEGAL_REVIEW'
     | null;
-  approvalReference?: string | null;
   metadata?: Record<string, unknown> | null;
 }
 
@@ -55,7 +54,6 @@ export async function ensureRetentionCaseTx(
       sourceId: input.sourceId ?? undefined,
       retentionHoldUntil: input.retentionHoldUntil ?? undefined,
       legalHoldReason: input.legalHoldReason ?? undefined,
-      approvalReference: input.approvalReference ?? undefined,
       policyVersion: POLICY_VERSION,
       metadata: input.metadata ? (input.metadata as Prisma.InputJsonValue) : undefined,
     },

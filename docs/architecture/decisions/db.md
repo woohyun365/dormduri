@@ -116,7 +116,8 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   `migration_owner`가 소유하고, table마다 허용 권한은 grant 표 하나(`packages/database/prisma/role-grants/role-grant-matrix.csv`)가
   원본이다. Default privilege는 PUBLIC만 막고 앱 role에 자동 grant를 두지 않는다. 규칙은
   [Database operator scripts](../../../infra/database/README.md#grant-표)다
-- 근거: RRPD payload·식별 복원 table은 worker·disclosure만, 감사 table은 append만, migration 기록은 사람 조회만(runtime은
+- 근거: RRPD payload·식별 복원 table은 worker·disclosure만(disclosure는 백오피스 API 연결이고 읽기·열람 기록·승인된 보존 걸기·풀기
+  열만, DELETE 없음), 감사 table은 append만, migration 기록은 사람 조회만(runtime은
   readiness가 쓰는 `finished_at`·`rolled_back_at` 두 열만) 닿게 해야 해서
   권한 경계가 실제로 다르다. 사람 조회를 운영자별로 나누고 credential 교체를 group 권한과 떼려면 LOGIN user가 따로 있어야 한다.
   runtime은 일반 table DML을 유지하되 보안·신고·차단·상태 전이 기록은 SELECT·INSERT만 갖는다(고치거나 지우는 code는 worker의
@@ -153,14 +154,16 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   사용자 API가 승인된 중대 판의 개정 안내 메일을 보내 회원 수 검사가 필요 없어져 view·typed SQL·grant 행을 함께 지움. 출처 #721,
   Owner 확인 2026-12-09. 2026-12-09 `backoffice_runtime`은 사용자 table에서 읽는 값이 없음. 바꾼 이유: 백오피스 운영 요약이 처리
   대기 수와 가장 오래 기다린 시간을 읽음(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때", 열 단위로 더함). 출처 #1316,
-  Owner 확인 2026-12-14. 2026-12-14 `app_runtime`은 FAQ table 둘에 일반 DML. 바꾼 이유: FAQ를 쓰는 사용자 API code가 없고 처음
+  Owner 확인 2026-12-14. 2026-11-21 `retention_disclosure`는 읽기와 열람 기록 INSERT만 받고 백오피스 LOGIN user가 없음. 바꾼 이유:
+  백오피스가 RRPD 열람과 승인된 보존 걸기·풀기를 맡음. 출처 #950·#1357, Owner 확인 2026-12-14.
+  2026-12-14 `app_runtime`은 FAQ table 둘에 일반 DML. 바꾼 이유: FAQ를 쓰는 사용자 API code가 없고 처음
   문안을 migration이 넣음(재검토 조건 "runtime 권한을 table별로 더 좁힐 때"). 출처 #1358, Owner 확인 2026-12-21
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).
   실시간 platform이 runtime role에 instance마다 pool 밖 LISTEN 연결 하나를 더하며 같은 예산을 지키려고 runtime pool을 6으로
   줄였다(#1180)
-- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #1358, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
   백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)·2026-12-21
   (FAQ table은 `app_runtime` SELECT만)
@@ -197,7 +200,8 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: 관리자 행위 감사는 append-only table 하나(`AdminAuditEvent`)로 두고(관리자 계정 table과 함께 만듦), RRPD 열람 기록
-  `RetentionAccessLog`는 따로 둔다. 감사 table 셋은 앱에서 기록하는 role이 INSERT·SELECT만 받는다
+  `RetentionAccessLog`는 따로 둔다. 열람 기록은 운영자·근거를 적지 않고 승인 요청과 `AdminAuditEvent` 행의 id를 FK 없이 가리킨다
+  (두 기록의 폐기 시각이 다름). 감사 table 셋은 앱에서 기록하는 role이 INSERT·SELECT만 받는다
   (`SeasonOperationAuditEvent`는 runtime, `RetentionAccessLog`는 disclosure, `AdminAuditEvent`는 `backoffice_runtime`). 감사 행이 가리키는
   부모(시즌, 관리자 계정, 승인 요청) FK는 삭제·수정 모두 `Restrict`라 부모를 지우거나 id를 바꿔도 감사 행이 사라지거나 바뀌지
   않고, 관리자 계정은 지우지 않는다. 같은 계정·역할의 활성 부여는 하나이고(partial unique index), 정리 조건이 기대는 상태·시각
@@ -214,7 +218,8 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
 - 이전 선택: 2026-11-04 감사 table 둘, `SeasonOperationAuditEvent`의 Season FK `Cascade`. 바꾼 이유: 관리자 계정·감사 table을 만듦
   (재검토 조건), 시즌 삭제가 감사를 지우는 경로를 닫음(#868). 출처 #949, Owner 확인 2026-11-21. 2026-11-08 `RetentionAccessLog`의
   3년 처리는 열람자·목적 열을 비우는 UPDATE. 바꾼 이유: 기한이 지난 RRPD 행은 값만 비우지 않고 지우고 지운 사실은 파기 기록 table이
-  남김. 출처 #1218
+  남김. 출처 #1218. 2026-11-21 `RetentionAccessLog`가 열람자·승인·목적을 자유 문자열로 가짐. 바꾼 이유: 백오피스 계정·승인·감사와
+  이어지지 않아 id로 가리킴. 출처 #950·#1151·#1357, Owner 확인 2026-12-14
 - 재검토 조건: 시즌 운영을 백오피스로 옮길 때, 감사 보존이 append-only 밖 보관(WORM)을 요구할 때
 - 출처: #862, #868, #949, Owner 확인 2026-11-04·2026-11-21
 - pack 결정: 없음

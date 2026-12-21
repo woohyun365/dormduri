@@ -7,7 +7,8 @@ import { Client } from 'pg';
 /**
  * Disposable database for the e2e run. Like the backoffice API integration harness it applies the
  * production role bootstrap, every migration and the grant table to a fresh schema, so the API in
- * the e2e connects as `dormduri_backoffice` and `dormduri_backoffice_retention` under the real grants.
+ * the e2e connects as `dormduri_backoffice`, `dormduri_backoffice_retention` and `dormduri_backoffice_disclosure`
+ * under the real grants.
  */
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
 const DATABASE_DIR = path.join(REPO_ROOT, 'packages/database');
@@ -24,6 +25,7 @@ const LOGIN_PASSWORDS: Record<string, string> = {
   dormduri_migrator: 'dormduri_migrator_integration_password',
   dormduri_backoffice: 'dormduri_backoffice_integration_password',
   dormduri_backoffice_retention: 'dormduri_backoffice_retention_integration_password',
+  dormduri_backoffice_disclosure: 'dormduri_backoffice_disclosure_integration_password',
 };
 
 export function adminDatabaseUrl(): string {
@@ -76,6 +78,7 @@ export interface E2eDatabase {
   readonly schema: string;
   readonly runtimeUrl: string;
   readonly retentionUrl: string;
+  readonly disclosureUrl: string;
   drop(): Promise<void>;
 }
 
@@ -135,6 +138,10 @@ export async function createE2eDatabase(): Promise<E2eDatabase> {
     retentionUrl: withUrl(schemaUrl, {
       user: 'dormduri_backoffice_retention',
       password: LOGIN_PASSWORDS.dormduri_backoffice_retention,
+    }),
+    disclosureUrl: withUrl(schemaUrl, {
+      user: 'dormduri_backoffice_disclosure',
+      password: LOGIN_PASSWORDS.dormduri_backoffice_disclosure,
     }),
     async drop() {
       const client = new Client({ connectionString: base });

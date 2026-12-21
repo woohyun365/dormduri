@@ -32,7 +32,7 @@ API는 migration을 실행하지 않는다. 운영 DB schema는 `api-cd`만 바�
   node에 보낸다. 첫 owner 등록 code document는 어느 CD role도 보내지 못한다(Owner 관리 권한만). 정책 원본은
   [`infra/aws/iam/backoffice-*`](../../aws/iam/)이고 `infra/aws/scripts/policy-templates.test.mjs`가 고정한다.
 - 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 backoffice 목록)는 두 Dockerfile이 복사하는 경로(`apps/backoffice-*/**`, `packages/{database,shared,tsconfig,
-eslint-config}/**`, `packages/legal/{contract,util}/**`, `packages/{profile,account}/contract/**`, root manifest·lockfile, `.dockerignore`, `apps/api/docker/rds-ca-bundle.sha256`), 백오피스 host 묶음(`infra/backoffice-host/compose.yml`·`alloy/**`·`ingress/**`·`ssm/**`. 같은
+eslint-config}/**`, `packages/legal/{contract,util}/**`, `packages/{profile,account}/contract/**`, `packages/retention/data-access/**`, root manifest·lockfile, `.dockerignore`, `apps/api/docker/rds-ca-bundle.sha256`), 백오피스 host 묶음(`infra/backoffice-host/compose.yml`·`alloy/**`·`ingress/**`·`ssm/**`. 같은
   구성 요소의 `scripts/`·`test/`·`runbooks/`·README는 빠진다),
   deploy document가 담는 `infra/user-host/api/ssm/secret_bundle.py`, 이 workflow·그것이 부르는 CD 공통 단계 action
   (`.github/actions/cd-*`, 외부 smoke·되돌림 둘은 쓰지 않음)·상위 배포 workflow다. Concurrency group은 `backoffice-host-production`
@@ -46,18 +46,20 @@ Document 원본은 [`infra/backoffice-host/ssm/deploy.sh`](../../backoffice-host
 1. 입력 검사(action·digest 넷: 앱 image 셋과 백오피스 관측 설정 image, exit 2)와 host lock(`/opt/dormduri/state/lock`, 다른 실행이 잡았으면 exit 75). 첫 owner 등록 code
    document도 같은 lock을 쓴다.
 2. [Docker Engine 하한](#docker-engine-하한) 확인. 하한 밖이면 image를 받기 전에 exit 2로 멈춘다.
-3. 세 image를 digest로 받고 Secrets Manager `/dormduri/production/backoffice`를 꺼내 key 여섯을 UID 10001 소유 0400
+3. 세 image를 digest로 받고 Secrets Manager `/dormduri/production/backoffice`를 꺼내 key 열을 UID 10001 소유 0400
    release(디렉터리 0500)로, Alloy가 읽는 셋(metrics token, 수신 주소·token)을 root 소유 0400 사본으로 설치한다. API container는
-   그 가운데 네 파일만 파일 단위로 mount한다. 여기까지 실패하면 지금 묶음은 그대로 돈다.
+   그 가운데 여덟 파일만 파일 단위로 mount한다. 여기까지 실패하면 지금 묶음은 그대로 돈다.
 4. 새 release 디렉터리(compose·기록)로 세 service를 `up --wait`한 뒤 host 안 smoke를 본다: Host `localhost:4300`의
    `/login` 200, 다른 Host(`127.0.0.1:4300`) 421, 다른 Origin의 BFF 상태 변경 403과 고정 origin header의 통과, API metrics가 token이
-   있을 때만 열림, 묶음이 host에 publish한 것이 `127.0.0.1:4300` 하나뿐.
+   있을 때만 열림, 묶음이 host에 publish한 것이 `127.0.0.1:4300` 하나뿐, API container 안에서 DB URL 셋이 각자의 LOGIN user로
+   접속해 허용 읽기 하나가 되고 거부 읽기 하나가 막힘(`dist/cli/database-login-smoke.js`, 읽기 전용이고 행을 읽지 않음). 이 명령이
+   없는 옛 image로 되돌릴 때는 DB 접속 확인을 건너뛴다.
 5. 실패하면 직전 묶음으로 다시 띄우고(`reason=rolled-back-to-current`), 직전이 없으면 세 service를 내린 채 둔다
    (`reason=entered-maintenance`, 운영자 접속 닫힘). 성공하면 기록(`current`·`previous`)을 바꾸고, 관측 설정 image를
    `/opt/dormduri/observability/config/<digest>/`에 펼쳐 그 판 조각(`compose.images.yml`)으로 Alloy를 다시 띄운다(fail-open, 실패는
    RESULT 줄 `observability=failed`로만 남는다). Alloy 설정과 Alloy image 판은 document가 아니라 관측 설정 image가 싣는다.
 
-실제 동작은 `infra/backoffice-host/scripts/ssm-document-runtime.mjs`가 일회용 container에서 가짜 docker·aws·curl로 32가지 경로를
+실제 동작은 `infra/backoffice-host/scripts/ssm-document-runtime.mjs`가 일회용 container에서 가짜 docker·aws·curl로 위 경로를
 돌려 판정하고(`pnpm infra:check` runtime gate), admin ingress의 Host·header 경계는 `infra/backoffice-host/scripts/ingress-smoke.mjs`가
 실제 nginx로 본다.
 
@@ -101,14 +103,14 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
    배포하기 전에 deploy document를 갱신한다. `secret_bundle.py`를 바꾼 PR은 API document·host 도구 document와 백오피스
    deploy document를 함께 바꾸므로 셋을 함께 갱신하고, host 도구 document는 API 배포 전에 user host에 보낸다
    ([Host 도구 document](./api-stage-deploy.md#host-도구-document)).
-5. Secrets Manager `/dormduri/production/backoffice`의 key 여섯이 [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와
-   같다. 관측 secret 묶음 `/dormduri/production/observability`에 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` 둘을 더했고,
+5. Secrets Manager `/dormduri/production/backoffice`의 key 열이 [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와
+   같다. Key 목록이 바뀐 변경이면 key와 4의 deploy document를 같은 때 바꾼다(한쪽만 바뀌면 `secret-invalid`로 멈춘다). 관측 secret 묶음 `/dormduri/production/observability`에 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` 둘을 더했고,
    그 token이 백오피스 묶음의 `OBSERVABILITY_INGEST_TOKEN`과 같다. 둘이 없으면 user host 수신 gateway가 모두 거부한다(백오피스
    경보가 오지 않음).
 6. User host에 수신 gateway(`obs-gateway`)가 든 API 묶음이 배포돼 있다(`api-cd`가 먼저). User host Lightsail 방화벽은 9480을 열지
    않는다(백오피스 host가 사설 IP로 닿는다).
-7. Bootstrap SQL 재실행으로 `dormduri_backoffice`·`dormduri_backoffice_retention` LOGIN user가 있고 묶음의 두 URL이 그 user와
-   `sslmode=verify-full`을 쓴다([DB operator scripts](../../database/README.md)). master 사용은 #883에 댓글로 남긴다.
+7. Bootstrap SQL 재실행으로 `dormduri_backoffice`·`dormduri_backoffice_retention`·`dormduri_backoffice_disclosure` LOGIN user가
+   있고 묶음의 세 URL이 그 user와 `sslmode=verify-full`을 쓴다([DB operator scripts](../../database/README.md)). master 사용은 #883에 댓글로 남긴다.
 8. 백오피스 host에 AWS CLI v2가 있다(user host 준비와 같은 snap `aws-cli --classic`, `/usr/local/bin/aws`). Document는 image를
    받기 전에 `aws sts get-caller-identity`로 host role credential을 보므로 CLI가 없으면 `reason=sts`로 멈춘다(host는 그대로).
 9. Identity Center에 운영자 permission set이 있고 Owner에게 할당돼 있다. 대상은 배포 대상 tag `dormduri-deploy-target=backoffice-app`
@@ -230,7 +232,8 @@ DB migration은 되돌리지 않는다. 옛 백오피스 image가 새 schema와 
   Re-run failed jobs로 다시 돌린다(승인을 다시 받는다).
 - `secret-fetch`·`secret-invalid`: Owner가 host role 정책과 묶음 key를 checklist와 대조한다. 값은 기록하지 않는다.
 - `rolled-back-to-current`·`entered-maintenance`: host 안 smoke나 readiness가 실패했다. Owner가 Session Manager로 host log
-  (`/opt/dormduri/state/deploy-backoffice.log`, `SMOKE` 줄)를 읽고 원인을 고친 묶음을 다시 배포한다.
+  (`/opt/dormduri/state/deploy-backoffice.log`, `SMOKE` 줄)를 읽고 원인을 고친 묶음을 다시 배포한다. `SMOKE database`면 바로 앞
+  줄의 env key와 LOGIN user를 보고 그 URL·비밀번호·grant 적용을 고친다.
 - 결과 줄 없이 끝난 command(`TimedOut`·`Cancelled`): Owner가 host의 `/opt/dormduri/state/current`와 실행 중인 container의 image
   digest를 읽고(digest만 기록) 원하는 Release의 `images` 묶음을 `deploy`로 다시 올려 기록과 host를 맞춘다.
 - schema gate 멈춤: 마지막 build 경로 API 배포가 이 commit의 schema가 아니다(같은 run의 api가 거절·실패·건너뜀). API 단계를 먼저

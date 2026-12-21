@@ -139,8 +139,9 @@ write_record() {
 }
 
 # host 안 smoke(D-BF2·D-BF4): 고정 origin의 Host만 화면을 받고 다른 Host는 421, 상태 변경 BFF는 다른 Origin을 403으로 거부하고
-# 고정 origin의 header는 그대로 넘긴다(port를 포함한 Host가 BFF에 닿는다), API metric은 token이 있을 때만 열린다. 그리고 묶음이
-# host에 publish한 것이 127.0.0.1:4300 하나뿐이다. ingress resolver는 Web 주소를 10초 cache하므로 첫 확인은 30초까지 다시 본다.
+# 고정 origin의 header는 그대로 넘긴다(port를 포함한 Host가 BFF에 닿는다), API metric은 token이 있을 때만 열린다. DB URL 셋은
+# 각자 LOGIN user의 권한만 갖는다. 그리고 묶음이 host에 publish한 것이 127.0.0.1:4300 하나뿐이다. ingress resolver는 Web 주소를
+# 10초 cache하므로 첫 확인은 30초까지 다시 본다.
 http_code() { curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$@" 2>>"${log}" || printf '000'; }
 host_smoke() {
   local origin=http://localhost:4300 url=http://127.0.0.1:4300 code attempt container containers published
@@ -171,6 +172,15 @@ const url = "http://127.0.0.1:" + (process.env.BACKOFFICE_API_PORT || "4310") + 
   process.exit(open.status === 200 && body.includes("backoffice_security_events_total") && closed.status !== 200 ? 0 : 1);
 })().catch(() => process.exit(1));
 ' || { say "SMOKE metrics"; return 1; }
+  # DB 접속 smoke: 백오피스 URL 셋이 각자 LOGIN user로 접속해 허용 읽기 하나와 거부 읽기 하나를 본다(행은 읽지 않음). 이 명령이 없는 옛
+  # image로 되돌릴 때는 건너뛴다. entrypoint가 secret 파일을 env로 넘긴다. 결과는 env key와 LOGIN user 이름만 host log에 남는다.
+  run_compose exec -T backoffice-api sh -c '
+if [ ! -f dist/cli/database-login-smoke.js ]; then
+  echo "database login smoke skipped: this image has no command"
+  exit 0
+fi
+exec ./entrypoint.sh node dist/cli/database-login-smoke.js
+' || { say "SMOKE database"; return 1; }
   # container ID는 공백이 없어 단어로 나눈다(document는 sh -n 검사도 지나야 해 process substitution을 쓰지 않는다).
   containers=$(docker ps -q --filter "label=com.docker.compose.project=${project}" 2>>"${log}")
   for container in ${containers}; do
