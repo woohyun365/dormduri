@@ -16,8 +16,8 @@ function relativeSourcePath(path: string) {
   return relative(apiRoot, path).split(sep).join('/');
 }
 
-// Who may import retention (the participation port) and retention importing no feature module are apps/api
-// ESLint no-restricted-imports rules; this spec keeps the checks that are not imports.
+// Who may import retention (the participation port) and retention importing no feature module are judged by
+// the context graph test (test/architecture/contexts); this spec keeps the checks that are not imports.
 describe('retention product architecture boundary', () => {
   it('keeps retention sweep tasks on the retention sweep port and the state sweep off it', () => {
     const retentionSweepAdapterSource = readSource(

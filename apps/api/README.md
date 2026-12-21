@@ -273,40 +273,50 @@ curl "http://localhost:4000/api/dormitories?campus=CHUNCHEON&gender=M"
 
 ## 9. 모듈 경계
 
-`src/` 아래 module import 경계는 `eslint.config.mjs`의 `no-restricted-imports`가 production과 spec 파일 모두에 막는다(`pnpm --dir apps/api ci:lint`).
-구조 결정은 [BE 결정 기록 `be.domain.owner-unit/user-account`](../../docs/architecture/decisions/be.md#bedomainowner-unituser-account)이다.
+`src/`의 module은 업무 context로 묶이고 context는 한 방향 층이다. 구조 결정은
+[BE 결정 기록 `be.domain.owner-unit/user-account`](../../docs/architecture/decisions/be.md#bedomainowner-unituser-account)이고, module 소속·공개 entry·
+좁은 금지의 값은 [`context-manifest.json`](./context-manifest.json)이 소유한다. 판정은 unit lane의
+`test/architecture/contexts/context-graph.spec.ts`가 한다.
 
-- 계정 module 순서: `accounts`(계정 식별·상태) ← `auth`(자격 증명·session·인증 code·로그인 시도·보안 사건·메일)·`profiles`(표시·학업
-  identity, 공개 프로필, 현재 사용자 화면)·`retention`(보존) ← `members`(기능 domain용 회원 문맥 읽기 창구), `account-lifecycle`(가입·탈퇴)이
-  맨 위다. 아래 module은 위 module을 import하지 않고 같은 줄(`auth`·`profiles`·`retention`)은 아래 공개 port로만 만난다. 위 module은
-  순서상 아래 module 내부를 import할 수 있고 lint는 순서를 본다. 예외로 `members`·`account-lifecycle`은 profiles 내부(`details`·
-  `targets`·`mappers`)와 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일, retention의 `disclose*` 함수)를 import하지
-  않는다.
-- 공개 port:
-  - auth 접근 port: `auth/auth.module.ts`, `auth/access/**`, `auth/application/auth-actor-context*`. 모든 module이 쓴다.
-  - retention 보존 참여 port: archive job 형식·전이 정책·payload, vault·keyring, 보존 case, hold 조회, cipher, 처리기
-    registry(`retention/composition/retention-target-handler.registry.ts`), `retention.module.ts`. 보존 archive에 넘기는 module(`chat`·
-    `matches`·`season-participants`, 계정 module 안 `profiles`·`account-lifecycle`)이 쓰는 port다. 처리기는 각 owner module이 registry에 등록하고 retention은
-    기능 module을 import하지 않는다.
-  - retention 보존 contract: 보존 목록 contract `retention/catalogue/**`(보존 목록과 기간 상수)와 파기 작업 contract
-    `retention/disposal/**`(행을 소유한 module이 구현하는 파기 작업의 type). `src/`의 다른 파일을 import하지 않는 순수 data·type이라 모든
-    module이 쓰고, 각 data owner의 정리 설정과 파기 작업이 기간을 여기서 읽는다. 순수성은 `test/architecture/domains/retention-catalogue.spec.ts`가
-    본다.
-  - 탈퇴 hold 원천 port: `account-lifecycle/ports/account-deletion-hold-source.port.ts`. hold 원천을 가진 기능(`chat`·`season-participants`·
-    `social-safety`·`support`)만 쓴다.
-  - `members/**`: 기능·공용 module이 쓴다.
-- 기능 module(계정 module·공용·조립 root 밖의 모든 `src/` 하위 폴더)과 공용 module(`platform`·`config`·`privacy`·`identity`·`legal`·
-  `background-jobs`·`realtime`)은 계정 module 가운데 위 port만 import한다.
-- 계정 module → 기능 module import는 `eslint.config.mjs`의 기준선 파일 목록(`profiles` 21개)만 허용하고 목록을 늘리지 않는다.
-  `account-lifecycle`은 맨 위라 목록 밖이다.
-- auth 밖에서는 비밀번호 hash(`auth/credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth
-  정책 export를 import하지 않는다. 가입은 auth hash port `AuthPasswordHasher`를 쓴다.
-- 조립 root(`app.module.ts`·`main.ts`·`config/composition/**`·`lifecycle/**`, 모든 module controller를 조립하는 `src/*.spec.ts` HTTP 계약
-  test)는 계정 경계 밖이다.
-- 모든 `src/` 파일은 `@nestjs/common`의 `forwardRef`를 import하지 않고, spec 파일은 `node:fs`·`node:fs/promises`를 import하지 않는다.
+```text
+platform ← compliance ← moderation ← user ← engagement ← matching ← safety ← app
+```
+
+- 위 context는 아래 context의 공개 entry만 import하고, 아래 context는 위 context를 import하지 않는다. 같은 context 안 module은 서로 import할
+  수 있다(아래 `restrictions`가 막는 것은 제외).
+- 거꾸로 필요한 호출은 아래 context가 port(interface)와 registry를 공개 entry에 두고, 위 context module이 구현을 등록한다. 보존 archive
+  처리기가 이 모양이다: 각 owner module이 `retention/composition/retention-target-handler.registry.ts`에 등록하고 retention은 그 module을
+  import하지 않는다.
+- module README의 import 설명이 이 절보다 넓게 읽히면 이 절과 manifest를 따른다.
+- app 층은 조립 root(manifest `compositionRoots`: `app.module.ts`, `lifecycle`, 설정 집계, runtime 준비, 복원 재적용 CLI, `src/*.spec.ts`)이고 그 위에
+  진입 파일(`entryFiles`)이 있다. 둘은 모든 context를 조립하지만 `restrictions`는 지킨다.
+- 여러 context가 쓰는 공개 port는 넷이다. 회원 문맥 읽기 `members/**`, auth 접근 port(`auth/auth.module.ts`·`auth/access/**`·
+  `auth/application/auth-actor-context*`), 보존 참여 port(manifest compliance `public`의 `retention/` 줄 가운데 `catalogue`·`disposal` 밖),
+  탈퇴 hold 원천 port(`account-lifecycle/ports/account-deletion-hold-source.port.ts`)다. 비밀번호 hash는 auth 안에서만 계산하고 가입은 hash port
+  `AuthPasswordHasher`를 쓴다.
+- `restrictions`는 층과 공개 entry보다 좁은 금지다: user 안 module 순서(`accounts` ← `auth`·`profiles` ← `members`, `account-lifecycle`이 맨 위),
+  auth 접근 port, 보존 참여 port와 탈퇴 hold 원천 port를 쓰는 module 목록, profiles 내부, 보존 payload disclosure, 비밀번호 hash, 설정 집계.
+  항목마다 이유가 `message`에 있다. 항목이 가리키는 파일이나 이름이 사라지면 test가 실패한다. 돌아오면 안 되는 대상만 `absent`로 적는다.
+- 보존 contract `retention/catalogue/**`(보존 목록과 기간 상수)와 `retention/disposal/**`(파기 작업의 type)는 `src/`의 다른 파일을 import하지 않는
+  순수 data·type이라 platform 위 모든 module이 쓴다. 순수성은 `test/architecture/domains/retention-catalogue.spec.ts`가 본다.
+- 지금 남은 위반은 [`context-graph.baseline.json`](./context-graph.baseline.json)에 `<source> -> <target>` 줄로 적혀 있다. `upward`는 위 층 import,
+  `nonPublic`은 공개 entry 밖 import다. 기준선은 줄이기만 한다. test는 지금 위반과 기준선이 같은지만 보므로 줄을 손으로 더하면 통과한다. 늘어난
+  기준선은 리뷰에서 막는다.
+- 판정은 `src` 파일의 import·re-export·literal dynamic import·`import()` type을 본다. `test/` 파일은 import가 파일로 풀리는지만 본다. `@repo/*`
+  library 사이 방향은 project graph 검사가 지킨다([infra 결정 `infra.arch.code-unit`](../../docs/architecture/decisions/infra.md#infraarchcode-unit)). 어느 context가 어느 domain library를
+  import하는지는 아무 검사도 보지 않는다.
+- ESLint에는 import graph가 필요 없는 금지만 있다: 모든 `src/` 파일의 `forwardRef`, auth 밖의 `@repo/account-contract` auth 정책 export, spec 파일의
+  `node:fs`·`node:fs/promises`.
 - 백오피스 API와 함께 쓰는 server code는 domain data-access library(`@repo/<domain>-data-access`)에 둔다. module은 그 함수에
-  transaction client를 넘겨 부르고, library는 이 API code와 framework를 import하지 않는다([BE 결정 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice),
-  의존 표와 검사는 [infra 결정 `infra.arch.code-unit`](../../docs/architecture/decisions/infra.md#infraarchcode-unit)).
-- 상대 import는 파일 깊이에 맞는 `../` 수(`src/` 바로 아래 파일은 `./`)로 `src/`를 가리킬 때만 그 module로 본다. `chat/retention`처럼
-  module 이름과 같은 하위 폴더는 그 module이 아니고, 깊이보다 `../`가 많아 `src/` 밖(test support 등)으로 나가는 import는 기능 module이
-  아니다. 깊이별 설정 객체는 `src/` 파일의 가장 깊은 깊이까지 만든다.
+  transaction client를 넘겨 부르고, library는 이 API code와 framework를 import하지 않는다([BE 결정 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice)).
+
+### 파일이나 import를 더할 때
+
+| 하는 일                                       | 할 것                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 있던 module 폴더 안에 새 파일                 | 할 것이 없다. 다른 context가 import해야 하는 파일이면 manifest의 그 context `public`에 적는다                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| 새 최상위 module                              | manifest의 그 context `modules`에 한 줄을 더하고 밖에서 쓰는 파일만 `public`에 적는다. `src/` 바로 아래에 새 파일을 두지 않는다. 새 module의 기본 자리는 그 context의 있던 module보다 위다: user의 새 module은 accounts·profiles·account-lifecycle과 auth 내부를 import하지 못하고, accounts·auth·profiles·members는 그 새 module을 import하지 못한다. compliance의 새 module은 retention이 import하지 못한다. 이 기본을 바꿔야 하면 앞의 것은 그 restriction의 `except`에, 뒤의 둘은 `allow`에 module을 더하고 PR 본문에 이유를 적는다 |
+| 위 층이나 공개 entry 밖 import가 필요함       | 기준선에 더하지 않는다. 아래 context가 정한 port를 위 context가 구현하게 하거나 공개 entry를 거친다. 공개 entry를 넓히면 PR 본문에 이유를 적는다                                                                                                                                                                                                                                                                                                                                                                                        |
+| `restrictions` 위반                           | 기준선에 적을 자리가 없다. 실패 줄 끝의 문장이 가리키는 port나 owner로 바꾼다. module이 그 port의 새 사용자이면(보존 archive에 넘기는 새 module, 탈퇴 hold 원천을 가진 새 기능 등) 그 restriction의 `except`에 더하고 PR 본문에 이유를 적는다. 금지를 지우거나 `to`를 좁히려면 결정 기록을 함께 고친다                                                                                                                                                                                                                                  |
+| 위반을 고침, 또는 dev를 받은 뒤 test가 실패함 | `pnpm --dir apps/api context:baseline`을 실행하고 줄어든 기준선을 commit한다. 이 명령은 고친 줄을 지우기만 하고, 새 위반이 있으면 파일을 그대로 두고 실패한다. 기준선을 다시 만드는 명령은 이것 하나다                                                                                                                                                                                                                                                                                                                                  |
+| 기준선에 있는 파일을 옮기거나 이름을 바꿈     | 그 줄의 경로만 새 경로로 직접 고친다. 줄 수는 늘리지 않는다                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
