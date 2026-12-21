@@ -2,6 +2,7 @@ import { RequestMethod } from '@nestjs/common';
 import { AuthController } from '../../../src/auth/auth.controller.js';
 import { AuthJourneyController } from '../../../src/auth/journey/auth-journey.controller.js';
 import { AuthRealtimeTicketController } from '../../../src/auth/realtime-tickets/auth-realtime-ticket.controller.js';
+import { RealtimeConnectionFailureController } from '../../../src/auth/realtime-tickets/realtime-connection-failure.controller.js';
 import { AuthRecoveryEmailController } from '../../../src/auth/recovery-email/recovery-email.controller.js';
 import { AUTH_CAPABILITIES } from '../../../src/auth/access/auth-capability.js';
 import {
@@ -736,6 +737,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     method: RequestMethod.POST,
     path: 'api/realtime/tickets',
     access: 'protected',
+  },
+  {
+    controller: RealtimeConnectionFailureController,
+    handler: 'recordConnectionFailure',
+    method: RequestMethod.POST,
+    path: 'api/realtime/connection-failures',
+    access: 'public',
   },
   {
     controller: ChatController,

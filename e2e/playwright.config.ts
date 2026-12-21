@@ -71,6 +71,8 @@ export default defineConfig({
       env: {
         API_URL: `http://127.0.0.1:${USER_API_PORT}`,
         DORMDURI_LEGAL_LAST_SUCCESS_DIR: E2E_LEGAL_LAST_SUCCESS_DIR,
+        // The harness has no ingress, so the ticket response sends the browser to the API's own port for the socket.
+        DORMDURI_REALTIME_SOCKET_ORIGIN: `http://127.0.0.1:${USER_API_PORT}`,
       },
       url: USER_WEB_URL,
       reuseExistingServer: false,

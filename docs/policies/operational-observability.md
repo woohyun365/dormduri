@@ -29,6 +29,11 @@ fail-open 불변 조건을 소유한다. 구체적인 도구 선택과 데이터
 authorization·사용자 식별자를 넘기지 않는다. 요청 제한에 쓰는 IP는 log·label·counter에 남기지 않는다. 보존은 Prometheus 15일이고
 Grafana로 본다. 집계 실패는 제품 요청을 바꾸지 않는다.
 
+**OO-R5** 실시간 연결을 열거나 유지하지 못한 횟수는 이유별 익명 집계 counter로만 센다. 목적은 websocket이 막힌 network와 실시간 장애를
+찾는 것이다. Browser는 정해 둔 이유 값 하나만 Web BFF에 보내고, BFF는 cookie·session·authorization·사용자 식별자를 넘기지 않는다. 요청
+제한에 쓰는 IP는 log·label·counter에 남기지 않는다. 보존은 Prometheus 15일이고 Grafana로 본다. 신호를 보내지 못해도 화면 동작은 바뀌지
+않는다.
+
 ## 허용 로그
 
 - requestId/correlationId
@@ -122,3 +127,4 @@ Transaction·span 이름은 route template이고 4xx 응답은 오류로 보내�
 | 2026-12-11 | Auth 여정 집계 `OO-R2`, browser 표본 span `OO-R3`, 서버 SDK `OO-R4`와 Sentry 보존 30일을 정했다.                                                       | #289                      |
 | 2026-12-17 | 운영 DB 금지 대상을 개발·test seed·fixture로 좁히고 reference data는 배포 `reference` 단계가 맡는다.                                                   | #820                      |
 | 2026-12-18 | 오류 event·표본 span의 보존 문장에 Sentry가 접속 IP로 계산하는 지역 정보도 저장하지 않는다는 것과 조직 가림 규칙·시험 event 확인을 더했다(Owner 확인). | #1269                     |
+| 2026-12-21 | 실시간 연결 실패의 이유별 익명 집계 `OO-R5`를 정했다(Owner 확인).                                                                                      | #1360                     |

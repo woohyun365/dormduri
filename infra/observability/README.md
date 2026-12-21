@@ -185,7 +185,7 @@ Web BFF event의 Loki ingest와 장애 중 BFF 경로 응답은 지금 자동 �
 Prometheus rule은 Alertmanager로 route된다. Local Alertmanager는 기본적으로 no-op receiver로 기동하며, Slack delivery는 ignored local env에 webhook을 넣고 명시적으로 켠 경우에만 활성화된다. 운영 Alertmanager는 늘 Slack receiver이고 webhook은 관측 secret 파일에서 읽는다.
 
 운영 rule(`prometheus/rules/`의 `retention-`·`background-job-`·`database-`·`host-`·`observability-alerts.yml`과 아래 API rule의 일반 경보
-`ApiHigh5xxRate`~`PrismaPoolWaitingHigh` 넷)의 기준과 대응은
+`ApiHigh5xxRate`~`PrismaPoolWaitingHigh` 여섯)의 기준과 대응은
 [운영 관측 runbook의 경보 대응](./runbooks/production-stack.md#경보-대응)이 소유한다. 기준을 바꾸면 같은
 이름의 promtool 시험(`prometheus/tests/*.test.yml`)도 고친다. 백오피스 운영 처리 요청 rule(`operations-alerts.yml`, label
 `channel="operations"`)의 기준과 대응은 [백오피스 단계 배포 runbook의 운영 경보 대응](../release/runbooks/backoffice-stage-deploy.md#운영-경보-대응)이
@@ -196,6 +196,9 @@ API rule(`api-alerts.yml`):
 - `ApiHigh5xxRate`
 - `ApiP95LatencyHigh`
 - `RealtimeOutboxLagHigh`
+- `RealtimeListenDisconnected` — instance의 LISTEN 연결이 2분 넘게 끊겨 있다
+- `RealtimeBrowserConnectionFailuresHigh` — 10분 창의 브라우저 연결 실패가 10건 이상이고 같은 창에서 발급한 ticket의 절반을 넘는
+  상태가 30분 이어졌다. 처음 값이고 운영 한 달 뒤 다시 정한다
 - `PrismaPoolWaitingHigh`
 - `AuthMailFailureSpike`
 - `AuthMailOutboxLagHigh`

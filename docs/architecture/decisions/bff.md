@@ -1,11 +1,31 @@
 # BFF 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-05
-**확인 근거**: [#1008의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1008#issuecomment-7180684316)(server-read-error-privacy-shaping의 `bff.read.server-read-path/legal`: 마지막 성공본 2026-11-17, 시간 상한 2026-11-26), [#1018의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1018#issuecomment-7438557768)(같은 결정의 판 주소 Proxy 확인 2026-12-05)
+**확인일**: 2026-12-14
+**확인 근거**: [#1008의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1008#issuecomment-7180684316)(server-read-error-privacy-shaping의 `bff.read.server-read-path/legal`: 마지막 성공본 2026-11-17, 시간 상한 2026-11-26), [#1018의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1018#issuecomment-7438557768)(같은 결정의 판 주소 Proxy 확인 2026-12-05), [#1360의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1360#issuecomment-7906247775)(gateway-forwarding의 `bff.gw.need-bff/realtime`: 실시간 socket의 공개 경로 2026-12-14)
 **근거**: [Web legal](../../../apps/web/src/legal/README.md), [Legal 게시 runbook](../../runbooks/legal-publication.md#마지막-성공본-확인), [Legal 단계 배포](../../../infra/release/runbooks/legal-stage-deploy.md), [Domain/SWE/Web/BFF pack](../../development/agent-workflows/domain/swe-web/bff.md)
 
 `Domain/SWE/Web/BFF` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
+
+## gateway-forwarding
+
+#### bff.gw.need-bff/realtime
+
+- 판정: Escalate
+- 상태: validated
+- 고른 선택지: 일부 route만. HTTP API는 모두 BFF를 거치고, 실시간 socket만 공개 ingress가 같은 origin의 정확 경로
+  `/socket.io/` 하나를 websocket upgrade로 API에 바로 넘긴다. 연결 ticket은 BFF route `POST /api/realtime/tickets`가 로그인
+  cookie로 API에서 받아 ticket·만료·socket origin만 browser에 준다. Browser는 session token을 다루지 않고 cookie도 socket 인증에
+  쓰지 않는다. API는 허용 Origin(공개 Web origin 하나)과 한 번만 쓰는 ticket으로 연결을 받는다. 지금 이 경로는 닫혀 있어
+  ingress가 '준비 중' 503으로 답하고, API로 넘기는 설정(`infra/user-host/ingress/snippets/proxy-realtime.conf`)은 어느 location도
+  include하지 않는다. Ticket을 주는 BFF 경로도 공개 ingress에서는 아직 '준비 중'이고 socket과 함께 연다
+- 근거: websocket은 요청마다 답하는 BFF route로 넘길 수 없는 긴 연결이다. 같은 origin이면 DNS·인증서·CORS·cookie 범위가 그대로이고
+  공개되는 API 노출이 경로 하나뿐이다. 되돌리려면 client·ingress·허용 Origin을 함께 바꿔야 한다
+- 기각한 대안: 같은 origin에서 경로 이름을 바꿈(사용자에게 차이가 없고 server·client·rehearsal 설정을 함께 바꿔야 함), API 하위
+  domain(DNS·TLS·CORS·cookie 범위를 새로 정하고 공개 노출이 늘어남)
+- 재검토 조건: 실시간을 독립 배포 단위나 다른 host로 나눌 때
+- 출처: #1360, Owner 확인 2026-12-14
+- pack 결정: [bff.gw.need-bff](../../development/agent-workflows/domain/swe-web/bff.md#bffgwneed-bff)
 
 ## server-read-error-privacy-shaping
 

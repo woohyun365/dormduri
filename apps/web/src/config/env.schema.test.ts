@@ -107,6 +107,7 @@ describe('web env schema', () => {
       apiUpstreamUrl: 'https://api.example.com',
       publicApiBase: '/api',
       legalLastSuccessDirectory: '/var/lib/dormduri/legal',
+      realtimeSocketOrigin: 'https://app.example.com',
       operationalTelemetry: {
         environment: 'production',
         release: 'development',
@@ -135,6 +136,31 @@ describe('web env schema', () => {
     expect(() =>
       parseWebServerEnv({ ...base, DORMDURI_LEGAL_LAST_SUCCESS_DIR: 'legal' }, 'production'),
     ).toThrow(WebEnvValidationError);
+  });
+
+  it('realtime socket origin은 비면 앱 URL의 origin이고, 주면 origin 하나만 받는다', () => {
+    const base = {
+      API_URL: 'https://api.example.com',
+      WEB_APP_URL: 'https://app.example.com/web/',
+    };
+    const originOf = (value: string | undefined, mode: 'production' | 'development') =>
+      parseWebServerEnv({ ...base, DORMDURI_REALTIME_SOCKET_ORIGIN: value }, mode)
+        .realtimeSocketOrigin;
+
+    expect(originOf(undefined, 'production')).toBe('https://app.example.com');
+    expect(originOf('  ', 'production')).toBe('https://app.example.com');
+    expect(originOf('https://rt.example.com', 'production')).toBe('https://rt.example.com');
+    expect(originOf('http://127.0.0.1:4000', 'development')).toBe('http://127.0.0.1:4000');
+    for (const rejected of [
+      'https://rt.example.com/socket.io/',
+      'https://rt.example.com?room=1',
+      'https://user:pass@rt.example.com',
+      'wss://rt.example.com',
+      'rt.example.com',
+    ]) {
+      expect(() => originOf(rejected, 'production'), rejected).toThrow(WebEnvValidationError);
+    }
+    expect(() => originOf('http://rt.example.com', 'production')).toThrow(/https/);
   });
 
   it('production Sentry는 privacy, release evidence, HTTPS DSN이 없으면 no-op이다', () => {
