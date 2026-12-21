@@ -24,8 +24,7 @@
 - `campaigns/`: season/system campaign row 생성과 bounded fanout worker logic. Root HTTP API나 BackOffice UI는 소유하지 않는다.
 - `commands/`: durable notification write use case. `create-notification.command.ts`가 generic writer source of truth이고 chat-specific command는 adapter다.
 - `composition/`: module provider/export summary, dispatcher 등록과 `/notifications` namespace 등록(합성 계정 허용). External module은 outbox concrete가 아니라 composition provider를 사용한다.
-- `config/`: 알림 dispatcher 설정(`NOTIFICATION_DISPATCHER_*`). 켜기, 안전망 주기(기본 20초), 한 번에 claim할 수, lease, 재시도 간격.
-- `contracts/`: notification shared contract behavior regression spec.
+- `config/`: 알림 dispatcher 설정(`NOTIFICATION_DISPATCHER_*`). 켜기, 안전망 주기(기본 20초), 한 번에 claim할 수(100을 넘게 정해도 100), lease, 재시도 간격.
 - `errors/`: notification user-facing error contract.
 - `mappers/`: `UserNotification` response projection allowlist.
 - `operator-alerts/`: operator alert sink port와 default disabled logger sink. 사용자 알림함과 분리한다.
@@ -63,9 +62,9 @@
 
 ## Architecture guard
 
-- Root production file boundary는 `apps/api/src/architecture/notifications/notifications-boundary.spec.ts`가 고정한다.
-- Cross-domain notification/chat realtime boundary는 `apps/api/src/architecture/cross-domain-chat-boundary.spec.ts`가 고정한다.
-- Shared notification contract layout은 `apps/api/src/architecture/contracts/layout/notification-shared-contract-layout.spec.ts`가 고정한다.
+- Root production file boundary는 `apps/api/test/architecture/domains/notifications-boundary.spec.ts`가 고정한다.
+- Cross-domain notification/chat realtime boundary는 `apps/api/test/architecture/cross-domain/chat-boundary.spec.ts`가 고정한다.
+- Shared notification contract는 `packages/shared/test/contracts/notifications/notification-contract.spec.ts`가 고정한다.
 - Payload privacy guard는 `policies/notification-payload.policy.spec.ts`와 dispatcher spec이 고정한다.
 
 ## Where to change
@@ -90,7 +89,7 @@
 
 ```bash
 pnpm --dir apps/api test -- src/notifications
-pnpm --dir apps/api test -- src/architecture/notifications/notifications-boundary.spec.ts src/architecture/cross-domain-chat-boundary.spec.ts src/architecture/module-boundary.spec.ts
+pnpm --dir apps/api test -- test/architecture/domains/notifications-boundary.spec.ts test/architecture/cross-domain/chat-boundary.spec.ts test/architecture/platform/module-boundary.spec.ts
 pnpm api:typecheck
 git diff --check
 ```

@@ -31,9 +31,3 @@ export interface RealtimeDispatchMetricsPort {
     now: Date;
   }): void;
 }
-
-export interface RealtimeUserRoomPublisherPort {
-  isBound(): boolean;
-
-  publishToUserRoom(input: { userId: string; eventName: string; payload: unknown }): void;
-}

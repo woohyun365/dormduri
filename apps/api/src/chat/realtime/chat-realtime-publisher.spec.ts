@@ -28,24 +28,27 @@ describe('ChatRealtimePublisher', () => {
     const second = new ChatRealtimePublisher();
     const firstServer = createServerMock();
     const secondServer = createServerMock();
-    const input = { userId: 'user-1', eventName: 'chat.event', payload: { marker: 'first' } };
+    const input = {
+      event: { ...outboxEvent, id: 'first', roomKeys: ['user:user-1'] },
+      recipients: [],
+    };
 
     first.bindServer(firstServer.server as never);
     expect(first.isBound()).toBe(true);
     expect(second.isBound()).toBe(false);
-    expect(() => second.publishToUserRoom(input)).toThrow('server is not bound');
-    first.publishToUserRoom(input);
+    expect(() => second.publishOutboxEvent(input)).toThrow('server is not bound');
+    first.publishOutboxEvent(input);
     second.bindServer(secondServer.server as never);
-    second.publishToUserRoom({ ...input, payload: { marker: 'second' } });
-    first.publishToUserRoom(input);
+    second.publishOutboxEvent({ ...input, event: { ...input.event, id: 'second' } });
+    first.publishOutboxEvent(input);
 
-    expect(firstServer.emits).toEqual([
-      { room: 'user:user-1', eventName: 'chat.event', payload: input.payload },
-      { room: 'user:user-1', eventName: 'chat.event', payload: input.payload },
-    ]);
-    expect(secondServer.emits).toEqual([
-      { room: 'user:user-1', eventName: 'chat.event', payload: { marker: 'second' } },
-    ]);
+    const emitted = (eventId: string) => ({
+      room: 'user:user-1',
+      eventName: 'chat.event',
+      payload: expect.objectContaining({ eventId }) as unknown,
+    });
+    expect(firstServer.emits).toEqual([emitted('first'), emitted('first')]);
+    expect(secondServer.emits).toEqual([emitted('second')]);
   });
 
   const outboxEvent = {

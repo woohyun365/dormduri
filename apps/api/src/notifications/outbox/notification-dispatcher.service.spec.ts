@@ -442,6 +442,50 @@ describe('NotificationOutboxDispatcherService', () => {
       await dispatcher.onModuleDestroy();
     });
 
+    it('batch 설정이 claim 상한보다 커도 상한만큼 찬 claim 뒤에 이어서 claim한다', async () => {
+      const { dispatcher, prisma, listen } = createFixture(true, undefined, {
+        dispatcherBatchSize: 200,
+      });
+      const [row] = (await prisma.$queryRawTyped()) as unknown[];
+      prisma.$queryRawTyped.mockReset();
+      prisma.$queryRawTyped
+        .mockResolvedValueOnce(Array.from({ length: 100 }, () => row))
+        .mockResolvedValue([]);
+      dispatcher.onApplicationBootstrap();
+      listen.subscribed[0]!.handlers.onNotification('wake');
+      await vi.advanceTimersByTimeAsync(0);
+
+      await vi.waitFor(() => expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(2));
+      await dispatcher.onModuleDestroy();
+    });
+
+    it('dispatch가 실패해도 그 사이 온 신호는 안전망을 기다리지 않고 다시 claim한다', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const backgroundJobMetrics = { recordSucceeded: vi.fn(), recordFailed: vi.fn() };
+      const { dispatcher, prisma, publisher, listen } = createFixture(true, backgroundJobMetrics);
+      let fail!: (error: Error) => void;
+      prisma.$queryRawTyped.mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+      dispatcher.onApplicationBootstrap();
+      const { handlers } = listen.subscribed[0]!;
+      handlers.onNotification('wake');
+      await flush();
+      handlers.onNotification('wake');
+      fail(new Error('claim unavailable'));
+      await flush();
+
+      expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(2);
+      expect(publisher.publishNotificationCreated).toHaveBeenCalledOnce();
+      expect(backgroundJobMetrics.recordFailed).toHaveBeenCalledOnce();
+      expect(backgroundJobMetrics.recordSucceeded).toHaveBeenCalledOnce();
+      await dispatcher.onModuleDestroy();
+      warn.mockRestore();
+    });
+
     it('꺼진 dispatcher는 구독하지 않고, 멈춘 뒤에는 구독을 풀고 신호에 claim하지 않는다', async () => {
       const off = createFixture(false);
       off.dispatcher.onApplicationBootstrap();

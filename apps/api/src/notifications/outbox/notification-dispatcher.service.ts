@@ -30,6 +30,7 @@ import notificationDispatcherConfig from '../config/notification-dispatcher.conf
 import { isNotificationPayloadPrivacySafe } from '../policies/notification-payload.policy.js';
 import {
   type ClaimedNotificationOutboxEvent,
+  NOTIFICATION_OUTBOX_MAX_CLAIM,
   NotificationOutboxRepository,
 } from './notification-outbox.repository.js';
 import { notificationOutboxChannel } from './notification-outbox-signal.js';
@@ -127,23 +128,25 @@ export class NotificationOutboxDispatcherService
     });
   }
 
-  /** Claims until a claim comes back short of the batch size and no signal arrived meanwhile. */
+  /**
+   * Claims until a claim comes back short of the batch size and no signal arrived meanwhile. A dispatch that throws ends
+   * this tick as failed; a signal that arrived during it starts the next tick at once.
+   */
   private async drain(): Promise<'succeeded' | 'skipped'> {
     if (this.draining) return 'skipped';
     this.draining = true;
+    const batchSize = Math.min(this.settings.dispatcherBatchSize, NOTIFICATION_OUTBOX_MAX_CLAIM);
     try {
       let result: NotificationDispatchResult;
       do {
         this.signalledWhileDraining = false;
         result = await this.dispatchOnce();
         if (result.skippedReason) return 'skipped';
-      } while (
-        !this.stopped &&
-        (this.signalledWhileDraining || result.claimedCount >= this.settings.dispatcherBatchSize)
-      );
+      } while (!this.stopped && (this.signalledWhileDraining || result.claimedCount >= batchSize));
       return 'succeeded';
     } finally {
       this.draining = false;
+      if (this.signalledWhileDraining) this.runDrain();
     }
   }
 

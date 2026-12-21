@@ -228,7 +228,7 @@ incident record·이슈에 남기지 않고, one-off는 건수만 낸다. incide
 3. 같은 임시 env 파일·API secret 디렉터리로 API image의 restore replay one-off를 SSM Run Command로 부른다. 계정 파일의
    계정마다 제품의 탈퇴 command를 원래 탈퇴 시각으로 부른다. 본인 비밀번호 확인 대신 system 행위자(`RESTORE_REPLAY`)로
    남기고, 복원본에 없거나 이미 탈퇴한 계정은 건너뛴다. 복원본에서 이번 시즌 등록 참여자로 남은 계정은 탈퇴시키지 않고
-   `seasonBlocked`로만 센다(그 회원은 복원 시점 뒤 시즌 철회와 탈퇴를 함께 했다). 예약 작업 셋 가운데 하나라도 켜져 있으면
+   `seasonBlocked`로만 센다(그 회원은 복원 시점 뒤 시즌 철회와 탈퇴를 함께 했다). 예약 작업 넷 가운데 하나라도 켜져 있으면
    application을 띄우기 전에 64로 끝난다.
 
    ```bash
