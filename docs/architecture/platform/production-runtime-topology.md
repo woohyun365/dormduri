@@ -31,6 +31,7 @@ Lightsail host 2 GB 백오피스 (서울, 같은 가용 영역, static IP 없음
 ├── admin ingress (host 127.0.0.1:4300 하나만 publish)
 │   └── BackOffice Web (Next.js, UI + BFF) → BackOffice API (NestJS)
 ├── bootstrap-owner one-off (첫 owner 등록 code 때만)
+├── owner-recovery one-off (앱 밖 owner 회수·비밀번호 재설정 code 때만)
 └── Alloy (log·지표 → user host 수신 gateway)
 
 Owner 노트북 localhost:4300 → SSM 포트 포워딩(운영자 permission set) → 백오피스 host 127.0.0.1:4300

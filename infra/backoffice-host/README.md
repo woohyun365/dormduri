@@ -6,10 +6,10 @@
 
 ```text
 infra/backoffice-host/
-├── compose.yml                      # admin ingress·backoffice-web·backoffice-api·bootstrap-owner one-off·Alloy
+├── compose.yml                      # admin ingress·backoffice-web·backoffice-api·one-off 둘(bootstrap-owner·owner-recovery)·Alloy
 ├── ingress/                         # admin ingress image: Dockerfile, nginx.conf
 ├── alloy/                           # 백오피스 관측 설정 image: Dockerfile, config.alloy(user host 수신 gateway로 보냄), compose.images.yml(Alloy 판)
-├── ssm/                             # lib.sh·deploy.sh·bootstrap-owner.sh(원본)와 document 생성본 둘
+├── ssm/                             # lib.sh·deploy.sh·bootstrap-owner.sh·owner-recovery.sh(원본)와 document 생성본 셋
 └── scripts/                         # SSM document 생성기·실행 harness, compose·ingress·CD 계약 검사와 그 test
 ```
 
@@ -20,10 +20,10 @@ infra/backoffice-host/
 
 - Compose project `dormduri-backoffice`(`compose.yml`): admin ingress(`ingress`, nginx), `backoffice-web`
   (Next.js standalone, `apps/backoffice-web/docker/Dockerfile`), `backoffice-api`(`apps/backoffice-api/docker/Dockerfile`, migration 없음), one-off
-  `bootstrap-owner`(profile `bootstrap`, 같은 API image, log driver none), Alloy(profile `observability`, Docker socket·host 경로
+  `bootstrap-owner`(profile `bootstrap`)와 `owner-recovery`(profile `owner-recovery`, 둘 다 같은 API image, log driver none), Alloy(profile `observability`, Docker socket·host 경로
   읽기 전용). Alloy 설정과 Alloy image 판은 백오피스 관측 설정 image(`alloy/Dockerfile`, FROM scratch, build context
   `alloy/`: `config.alloy`와 판 조각 `compose.images.yml`)가 싣고, 배포 document의 관측 단계만 펼친 판 조각을 compose 뒤에
-  넘기고 profile을 켠다(앱 rollout·bootstrap-owner는 판 조각 없이 Alloy를 profile 밖에 둔다).
+  넘기고 profile을 켠다(앱 rollout과 두 one-off는 판 조각 없이 Alloy를 profile 밖에 둔다).
 - Host publish는 admin ingress의 `127.0.0.1:4300 → 8080` 한 줄뿐이다. 운영자는 SSM 포트 포워딩으로 `http://localhost:4300`에
   닿는다. Admin ingress는 Host가 정확히 `localhost:4300`일 때만 Web에 넘기고(다른 Host 421), Host를 port까지 그대로, Origin·
   Sec-Fetch-*·Cookie를 받은 그대로 넘기며 forwarding header를 비운다. 접속 log에는 주소·query string을 쓰지 않는다.
@@ -37,10 +37,12 @@ infra/backoffice-host/
   `observability`), `/opt/dormduri/releases/backoffice/<release>`(compose·기록 사본. `recordFormat=2` 전 release는 옆 `alloy/`에 Alloy 설정),
   `/opt/dormduri/observability/config/<digest>/`(관측 설정 image를 펼친 Alloy 설정과 판 조각). 기록은 `recordFormat=2`부터 관측
   설정 digest 줄을 갖고, 그 줄이 없는 옛 기록도 읽는다(앱 image만 되돌리고 관측 설정은 지금 것).
-- Document 둘(`ssm/`, 생성기 `infra/backoffice-host/scripts/ssm-document.mjs`, `--check`로 생성본 대조):
+- Document 셋(`ssm/`, 생성기 `infra/backoffice-host/scripts/ssm-document.mjs`, `--check`로 생성본 대조):
   `dormduri-backoffice-deploy`(입력 `action`과 digest 넷 `backofficeApiDigest`·`backofficeWebDigest`·`backofficeIngressDigest`·
-  `backofficeObservabilityConfigDigest`)와
-  `dormduri-backoffice-bootstrap-owner`(입력 email·표시 이름, Owner만 보낸다). 두 document는 같은 host lock을 쓴다. Deploy document는
+  `backofficeObservabilityConfigDigest`),
+  `dormduri-backoffice-bootstrap-owner`(입력 email·표시 이름, Owner만 보낸다)와 `dormduri-backoffice-owner-recovery`(입력
+  `action` 둘 가운데 하나와 email, Owner만 보낸다. [앱 밖 owner 명령](../release/runbooks/backoffice-stage-deploy.md#앱-밖-owner-명령)).
+  세 document는 같은 host lock을 쓴다. Deploy document는
   Docker Engine 하한(28, iptables backend, loopback 보호를 끄는 설정 없음)을 먼저 보고, rollout 뒤 host 안 smoke가 실패하면 직전 묶음으로
   되돌린다.
 - 검사: compose 계약 `infra/backoffice-host/scripts/compose-contract.mjs`(publish 한 줄·hardening·network·secret mount, validate-compose가

@@ -129,7 +129,8 @@ schema에 운영과 같은 role bootstrap·migration·grant 표를 적용한 뒤
 JSON 가져오기 → 편집 → 게시 요청 → 첫 게시의 1인 자기 승인(본문 전체 확인) → 그 판으로 새 일반 초안 → 대조표 확인 뒤 승인 →
 시행 예정 판의 철회 요청과 승인 → 요청 취소·초안 버림을 지난다(1인 예외는 승인 권한 계정이 owner 하나일 때라 둘째 owner 전).
 이어 둘째 owner의 역할 요청·법적 문서 게시 요청 거절, 요청 취소, 초대 취소, 계정 비활성화, 월 점검 기록, TOTP·복구 code 재발급, 다른 기기 passkey 추가, TOTP·복구 code 복구
-로그인과 복구 session의 passkey 등록, 비밀번호 변경과 재설정 code로 모든 BFF route를 실제 API로 한 번씩 지난다. 모든 page의 CSP 위반 0, cookie 속성, 보안
+로그인과 복구 session의 passkey 등록, 비밀번호 변경과 재설정 code로 모든 BFF route를 실제 API로 한 번씩 지난다.
+모든 page의 CSP 위반 0, cookie 속성, 보안
 header, 가짜 시계로 16분을 보낸 page의 요청 0과 idle 안내, 비활성화된 운영자의 끝난 접속 안내(새 page의 `/login?ended=closed`, 열려
 있던 page의 셸 안내), 감사 표의 복구 로그인 이름, 위조 출처 403, axe 검사 한 번을 본다.
 `e2e/cross-port-request.spec.ts`는 다른 localhost port에 띄운 page의 이미지·prefetch를 실제 Chromium이 `Sec-Fetch-Site: same-site`로

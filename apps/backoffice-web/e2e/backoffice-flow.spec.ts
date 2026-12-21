@@ -13,8 +13,8 @@ import {
  * documents (JSON import → edit → publish request → single-approver approval → comparison →
  * withdrawal) and every other BFF route once (rejection, cancellation, invitation revoke,
  * deactivation, monthly review, credential reissue, recovery logins and a recovery passkey, a password
- * change and a password reset code), so each route meets the real API's status and body. Every page is checked for CSP violations; the session cookie and the response headers are
- * checked on the real responses.
+ * change and a password reset code), so each route meets the real API's status and body. Every page is
+ * checked for CSP violations; the session cookie and the response headers are checked on the real responses.
  */
 
 const OWNER = {
