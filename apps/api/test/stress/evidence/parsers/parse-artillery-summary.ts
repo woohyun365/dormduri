@@ -21,10 +21,14 @@ export interface ParsedArtillerySummaryReport {
     readonly vusersCreated: ArtilleryMetricSnapshot;
     readonly vusersCompleted: ArtilleryMetricSnapshot;
     readonly vusersFailed: ArtilleryMetricSnapshot;
+    /** Whole VU time in ms, the connection included. Minus `realtimeHoldMs` it is what connecting cost. */
+    readonly vuserTimeMs: ArtilleryMetricSnapshot;
     readonly socketioEmit: ArtilleryMetricSnapshot;
     readonly socketioResponseTime: ArtilleryMetricSnapshot;
     readonly httpResponseTime: ArtilleryMetricSnapshot;
     readonly realtimeTicketIssued: ArtilleryMetricSnapshot;
+    readonly realtimeConnectionHeld: ArtilleryMetricSnapshot;
+    readonly realtimeHoldMs: ArtilleryMetricSnapshot;
     readonly realtimeSubscribeAck: ArtilleryMetricSnapshot;
     readonly realtimeTicketIssueMs: ArtilleryMetricSnapshot;
     readonly realtimeSubscribeAckMs: ArtilleryMetricSnapshot;
@@ -57,6 +61,7 @@ export function parseArtillerySummary(
       vusersCreated: readMetric(counters, rates, summaries, histograms, 'vusers.created'),
       vusersCompleted: readMetric(counters, rates, summaries, histograms, 'vusers.completed'),
       vusersFailed,
+      vuserTimeMs: readMetric(counters, rates, summaries, histograms, 'vusers.session_length'),
       socketioEmit: readMetric(counters, rates, summaries, histograms, 'socketio.emit'),
       socketioResponseTime: readMetric(
         counters,
@@ -73,6 +78,14 @@ export function parseArtillerySummary(
         histograms,
         'stress.realtime.ticket_issued',
       ),
+      realtimeConnectionHeld: readMetric(
+        counters,
+        rates,
+        summaries,
+        histograms,
+        'stress.realtime.connection_held',
+      ),
+      realtimeHoldMs: readMetric(counters, rates, summaries, histograms, 'stress.realtime.hold_ms'),
       realtimeSubscribeAck: readMetric(
         counters,
         rates,

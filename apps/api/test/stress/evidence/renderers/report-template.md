@@ -49,19 +49,19 @@
 
 ## 5. Command results
 
-| Command                          | Status                    | Safe result artifact | Notes                                    |
-| -------------------------------- | ------------------------- | -------------------- | ---------------------------------------- |
-| `stress:fixture:plan`            | pass / fail / skipped     |                      |                                          |
-| `stress:fixture:seed`            | pass / fail / skipped     |                      |                                          |
-| `stress:fixture:tokens`          | pass / fail / skipped     |                      |                                          |
-| `stress:http:baseline`           | pass / fail / skipped     |                      |                                          |
-| `stress:http:peak`               | pass / fail / skipped     |                      |                                          |
-| `stress:http:spike`              | pass / fail / skipped     |                      |                                          |
-| `stress:http:soak`               | pass / fail / skipped     |                      |                                          |
-| `stress:http:score-cohort`       | pass / fail / skipped     |                      |                                          |
-| `stress:realtime:smoke`          | pass / fail / skipped     |                      |                                          |
-| realtime baseline/peak readiness | ready / blocked / skipped |                      | one-time ticket per VU strategy required |
-| `stress:fixture:reset`           | pass / fail / skipped     |                      |                                          |
+| Command                          | Status                    | Safe result artifact | Notes                                                                   |
+| -------------------------------- | ------------------------- | -------------------- | ----------------------------------------------------------------------- |
+| `stress:fixture:plan`            | pass / fail / skipped     |                      |                                                                         |
+| `stress:fixture:seed`            | pass / fail / skipped     |                      |                                                                         |
+| `stress:fixture:tokens`          | pass / fail / skipped     |                      |                                                                         |
+| `stress:http:baseline`           | pass / fail / skipped     |                      |                                                                         |
+| `stress:http:peak`               | pass / fail / skipped     |                      |                                                                         |
+| `stress:http:spike`              | pass / fail / skipped     |                      |                                                                         |
+| `stress:http:soak`               | pass / fail / skipped     |                      |                                                                         |
+| `stress:http:score-cohort`       | pass / fail / skipped     |                      |                                                                         |
+| `stress:realtime:smoke`          | pass / fail / skipped     |                      |                                                                         |
+| realtime baseline/peak readiness | ready / blocked / skipped |                      | chat namespace not registered; one-time ticket per VU strategy required |
+| `stress:fixture:reset`           | pass / fail / skipped     |                      |                                                                         |
 
 ## 6. k6 safe parser summary
 
@@ -76,11 +76,11 @@
 
 ## 7. Artillery safe parser summary
 
-| Scenario     | Status            | VUsers created | VUsers failed | Socket response p95 | Subscribe ack p95 | Failed reasons                           |
-| ------------ | ----------------- | -------------- | ------------- | ------------------- | ----------------- | ---------------------------------------- |
-| smoke        |                   |                |               |                     |                   |                                          |
-| baseline-250 | blocked / skipped |                |               |                     |                   | one-time ticket per VU strategy required |
-| peak-500     | blocked / skipped |                |               |                     |                   | one-time ticket per VU strategy required |
+| Scenario     | Status            | VUsers created | VUsers failed | Connections held | Hold time median | VU time median | Failed reasons                                                          |
+| ------------ | ----------------- | -------------- | ------------- | ---------------- | ---------------- | -------------- | ----------------------------------------------------------------------- |
+| smoke        |                   |                |               |                  |                  |                |                                                                         |
+| baseline-250 | blocked / skipped |                |               |                  |                  |                | chat namespace not registered; one-time ticket per VU strategy required |
+| peak-500     | blocked / skipped |                |               |                  |                  |                | chat namespace not registered; one-time ticket per VU strategy required |
 
 ## 8. Observability readout
 
