@@ -20,7 +20,8 @@ function noticePreview() {
     severity: 'INFO',
     publishedAt: iso,
     expiresAt: null,
-    relatedSeasonId: null,
+    maintenanceStartsAt: null,
+    maintenanceEndsAt: null,
     createdAt: iso,
     updatedAt: iso,
   };

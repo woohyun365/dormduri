@@ -20,7 +20,8 @@ const notice = {
   severity: 'INFO' as const,
   publishedAt: iso,
   expiresAt: null,
-  relatedSeasonId: null,
+  maintenanceStartsAt: null,
+  maintenanceEndsAt: null,
   createdAt: iso,
   updatedAt: iso,
 };
