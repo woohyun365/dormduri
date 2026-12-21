@@ -5,7 +5,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 ## Public boundary
 
 - `LegalModule`: 공개 legal document HTTP API와 재동의 API provider wiring을 제공한다. 외부 도메인에 repository/concrete provider를 export하지 않는다.
-- 재동의 gate 판정(`queries/legal-reconsent-pending.query.ts`의 `readLegalReconsentGate`): Auth session이 로그인·갱신과 확인 시각 뒤 요청에서 부르는 plain 함수다. 회원이 지금 재동의를 빚졌는지와, 승인됐지만 아직 시행 전인 재동의 필요 판의 가장 이른 시행 시각을 낸다(`authentication.md` AU-R156).
+- 재동의 gate 판정(`queries/legal-reconsent-pending.query.ts`의 `readLegalReconsentGate`): Auth session이 로그인·갱신, 확인 시각 뒤 요청, 열린 실시간 연결의 판정에서 부르는 plain 함수다. 회원이 지금 재동의를 빚졌는지와, 승인됐지만 아직 시행 전인 재동의 필요 판의 가장 이른 시행 시각을 낸다(`authentication.md` AU-R156).
 - 재동의 필요 판의 시행 시각(같은 파일의 `readLegalReconsentSchedule`): Auth가 열린 실시간 연결을 판정할 때 부르는 plain 함수다. 승인된 재동의 필요 판의 이미 시행된 가장 늦은 시각과 다음 시행 시각을 낸다(`authentication.md` AU-R163).
 - 공개 열람(`LegalController`, class 단위 `@Public()`, 가입 전 사용자도 문서를 읽어야 함):
   - `GET /api/legal/documents/:kind/active`: 그 kind의 시행 중 판.

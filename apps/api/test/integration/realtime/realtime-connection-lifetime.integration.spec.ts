@@ -264,6 +264,12 @@ describe('Realtime connection lifetime across two API instances', () => {
       await expectClosed([suspended], 'ACCOUNT_RESTRICTED');
       await expectStillOpen([bystander]);
       expect(heard).not.toHaveBeenCalled();
+      const metrics = await request(instance.app.getHttpServer() as Parameters<typeof request>[0])
+        .get('/internal/metrics')
+        .expect(200);
+      expect(metrics.text).toMatch(
+        /^api_realtime_connection_recheck_duration_seconds_count\{[^}]*outcome="success"[^}]*\} [1-9]/mu,
+      );
     });
   });
 

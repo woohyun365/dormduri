@@ -42,7 +42,7 @@
   - 재검증: 60초마다와 LISTEN 연결이 다시 붙은 직후 모든 연결을 판정한다. 놓친 신호와 신호 없이 쓴 변경을 여기서 잡는다.
 - NOTIFY에는 권한 검사가 없으므로 신호는 판정을 일으킬 뿐 끊을 근거가 아니다. 모양이 틀린 payload는 원문을 log에 남기지 않고 버린다.
 - 판정이 실패하면 연결을 그대로 두고 다음 재검증이 다시 판정한다.
-- metric: 끊은 연결 수 `api_realtime_connection_closes_total{reason}`, 판정 시간 `api_realtime_connection_judgment_duration_seconds{outcome}`(`partial`은 일부 session의 재동의 재평가 실패).
+- metric: 끊은 연결 수 `api_realtime_connection_closes_total{reason}`, 신호·새 연결·만료가 시작한 판정 시간 `api_realtime_connection_judgment_duration_seconds{outcome}`, 모든 연결을 다시 보는 재검증 시간 `api_realtime_connection_recheck_duration_seconds{outcome}`(`partial`은 일부 session의 재동의 재평가 실패).
 
 ## Instance 사이 전달
 

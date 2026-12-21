@@ -23,7 +23,11 @@ const DATABASE_SKEW_MS = -60 * 60 * 1_000;
 type Reason = Extract<RealtimeConnectionStanding, { open: false }>['reason'];
 
 describe('RealtimeConnectionLifetimeService', () => {
-  const metrics = { recordConnectionClosed: vi.fn(), recordConnectionJudgment: vi.fn() };
+  const metrics = {
+    recordConnectionClosed: vi.fn(),
+    recordConnectionJudgment: vi.fn(),
+    recordConnectionRecheck: vi.fn(),
+  };
   const unsubscribe = vi.fn();
   const warnings = vi.fn<(message: string) => void>();
   const judge =
@@ -384,6 +388,24 @@ describe('RealtimeConnectionLifetimeService', () => {
       await vi.advanceTimersByTimeAsync(RECHECK_MS);
 
       expectClosed(socket, 'ACCOUNT_RESTRICTED');
+    });
+
+    it('is timed apart from the judgments that events start', async () => {
+      await connect('s-1', 'user-1');
+      signal(['user-1']);
+      await settle();
+      expect(metrics.recordConnectionJudgment).toHaveBeenCalledTimes(2);
+      expect(metrics.recordConnectionRecheck).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(RECHECK_MS);
+      judge.mockRejectedValueOnce(new TypeError('unavailable'));
+      await vi.advanceTimersByTimeAsync(RECHECK_MS);
+
+      expect(metrics.recordConnectionRecheck.mock.calls).toEqual([
+        ['success', expect.any(Number)],
+        ['failure', expect.any(Number)],
+      ]);
+      expect(metrics.recordConnectionJudgment).toHaveBeenCalledTimes(2);
     });
 
     it('runs when the LISTEN connection is back, since the signals sent meanwhile are lost', async () => {

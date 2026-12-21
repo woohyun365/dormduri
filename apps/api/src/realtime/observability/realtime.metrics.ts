@@ -143,10 +143,22 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
     );
   }
 
+  /** A judgment a signal, a new connection or an expiry started, of the connections it concerns. */
   recordConnectionJudgment(outcome: RealtimeConnectionJudgmentOutcome, seconds: number) {
     recordDomainMetricSafely(this.domainMetrics, (metrics) =>
       metrics.observeHistogram({
         name: 'api_realtime_connection_judgment_duration_seconds',
+        labels: { outcome },
+        value: seconds,
+      }),
+    );
+  }
+
+  /** One recheck of every open connection of this instance. */
+  recordConnectionRecheck(outcome: RealtimeConnectionJudgmentOutcome, seconds: number) {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.observeHistogram({
+        name: 'api_realtime_connection_recheck_duration_seconds',
         labels: { outcome },
         value: seconds,
       }),

@@ -19,7 +19,10 @@ import {
   type RealtimeListenPort,
   type RealtimeListenSubscription,
 } from '../listen/realtime-listen.port.js';
-import { RealtimeMetricsService } from '../observability/realtime.metrics.js';
+import {
+  RealtimeMetricsService,
+  type RealtimeConnectionJudgmentOutcome,
+} from '../observability/realtime.metrics.js';
 import {
   RealtimeConnectionRegistry,
   type RealtimeConnectionRegistryObserver,
@@ -49,6 +52,8 @@ export const REALTIME_CONNECTION_TIMER_MAX_DELAY_MS = 2 ** 31 - 1;
 function errorType(error: unknown) {
   return error instanceof Error ? error.name : typeof error;
 }
+
+type JudgmentRecorder = (outcome: RealtimeConnectionJudgmentOutcome, seconds: number) => void;
 
 /**
  * Closes the open connections of this instance whose session ended, whose account was restricted or whose member
@@ -166,21 +171,30 @@ export class RealtimeConnectionLifetimeService
     try {
       while (this.recheckRequested && !this.stopped) {
         this.recheckRequested = false;
-        await this.judge(this.registry.allSessions());
+        // Timed apart: the few rechecks of every connection would be lost among the judgments of one member.
+        await this.judge(this.registry.allSessions(), (outcome, seconds) =>
+          this.metrics.recordConnectionRecheck(outcome, seconds),
+        );
       }
     } finally {
       this.rechecking = false;
     }
   }
 
-  private judge(sessions: readonly RealtimeLiveSession[]): Promise<void> {
+  private judge(
+    sessions: readonly RealtimeLiveSession[],
+    record: JudgmentRecorder = (outcome, seconds) =>
+      this.metrics.recordConnectionJudgment(outcome, seconds),
+  ): Promise<void> {
     if (sessions.length === 0 || this.stopped) return Promise.resolve();
-    const judgment = this.runJudgment(sessions).finally(() => this.judgments.delete(judgment));
+    const judgment = this.runJudgment(sessions, record).finally(() =>
+      this.judgments.delete(judgment),
+    );
     this.judgments.add(judgment);
     return judgment;
   }
 
-  private async runJudgment(sessions: readonly RealtimeLiveSession[]) {
+  private async runJudgment(sessions: readonly RealtimeLiveSession[], record: JudgmentRecorder) {
     // Only the connections open now: one that joins during the judgment gets its own.
     const judged = new Map(
       sessions.map((session) => [session.sessionId, { session, sockets: [...session.sockets] }]),
@@ -194,7 +208,7 @@ export class RealtimeConnectionLifetimeService
           reconsentEvaluatedThrough: this.evaluatedThrough.get(session) ?? null,
         })),
       );
-      this.metrics.recordConnectionJudgment(result.incomplete ? 'partial' : 'success', seconds());
+      record(result.incomplete ? 'partial' : 'success', seconds());
       if (this.stopped) return;
       for (const standing of result.standings) {
         const target = judged.get(standing.sessionId);
@@ -208,7 +222,7 @@ export class RealtimeConnectionLifetimeService
       }
       this.armReconsentTimer(result.nextReconsentAt, result.databaseNow);
     } catch (error) {
-      this.metrics.recordConnectionJudgment('failure', seconds());
+      record('failure', seconds());
       this.logger.warn(
         `[RealtimeConnectionLifetime] judgment failed errorType=${errorType(error)} sessions=${sessions.length}`,
       );

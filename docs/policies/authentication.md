@@ -198,7 +198,7 @@
 
 - **AU-R163** 열린 실시간 연결의 수명: 실시간 연결은 붙을 때뿐 아니라 열려 있는 동안에도 그 session·계정·재동의 상태를 따른다.
   - session이 끝나거나(로그아웃, 기기 끊기, 모두 종료, 비밀번호 변경·재설정, 탈퇴, renewal token 재사용 감지, 절대 만료) 계정이 정지되거나 회원이 재동의를 빚지면, 모든 사용자 API instance가 그 session의 열린 연결을 끊는다. 끊기 직전에 이유(`SESSION_ENDED`·`ACCOUNT_RESTRICTED`·`RECONSENT_REQUIRED`)를 담은 `realtime.disconnect` event를 보낸다. 같은 회원의 끝나지 않은 다른 session의 연결은 그대로 둔다. access token 만료는 연결을 끊지 않는다.
-  - session을 끝내거나 재동의 필요를 적는 사용자 API transaction은 회원 id만 담은 신호를 같은 transaction에서 보낸다. commit해야 신호가 나가고, 신호를 보내지 못하면 그 쓰기도 실패한다. 신호는 판정을 시작하게 할 뿐이고, 끊을지는 신호를 받은 instance가 DB의 상태와 DB 시각으로 정한다.
+  - session을 끝내거나 재동의 필요를 적는 사용자 API transaction은 회원 id만 담은 신호를 같은 transaction에서 보낸다. 새 session 발급은 아직 열린 연결이 없어 신호를 보내지 않는다. commit해야 신호가 나가고, 신호를 보내지 못하면 그 쓰기도 실패한다. 신호는 판정을 시작하게 할 뿐이고, 끊을지는 신호를 받은 instance가 DB의 상태와 DB 시각으로 정한다.
   - 놓친 신호와 신호 없이 쓴 변경은 60초마다 하는 재검증과 신호 연결이 다시 붙은 직후의 재검증이 잡는다. DB를 읽지 못한 판정은 연결을 그대로 두고 다음 재검증이 다시 판정한다.
   - 승인된 재동의 필요 판의 시행 시각이 되면 열린 연결을 다시 판정한다. 마지막 로그인·갱신이 그 시각보다 앞인 session은 session에 적힌 확인 시각과 관계없이 대기 계산을 다시 불러 결과를 session 행에 적는다(`AU-R156`).
 

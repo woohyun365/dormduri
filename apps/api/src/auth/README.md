@@ -36,7 +36,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `realtime-tickets/`: 실시간 연결 ticket(`POST /api/realtime/tickets`). 발급은 전역 인증 guard 뒤 인증 context의 session id로 DB 행 하나(ticket sha256 hash·session·user·DB 시각 60초 만료)를 쓰고, IP 빈도 key는 HTTP trust 주소(`req.ip`)다. 소비는 hash로 `DELETE … RETURNING`(만료 전 한 번, instance 무관) 뒤 `CurrentSessionQuery.resolveSessionActorContext`로 HTTP guard와 같은 session·계정 판정(access token 없이)을 하고 재동의 대기 회원을 거부한다. 합성 계정도 발급받고(`@AllowSyntheticAccount()`), 소비 결과의 계정 종류로 namespace가 연결을 가른다. ticket 행은 session·사용자와 함께 지워진다.
 - `sessions/`: opaque DB-backed session lifecycle. `auth-session-use-cases.service.ts`, opaque token primitive, current actor/session query, issue/renew/logout/revoke command, 기기 목록 query와 다른 기기 하나·다른 기기 모두·전체 종료 command, 기기 이름 표(`session-device.policy.ts`), repository, renewal/reuse/revoke policy와 low-cardinality renewal metric recorder를 함께 둔다.
   - `sessions/account-session-end-signal.ts`: session을 끝내거나 재동의 필요를 쓰는 transaction의 client로 회원 id만 담은 신호를 보내는 provider다. `AuthModule`이 export해 account-lifecycle의 탈퇴·합성 계정·복구 재생도 쓴다.
-  - `sessions/realtime-connection-standing.query.ts`: realtime platform이 정의한 판정 port의 구현이다. 열린 연결의 session을 HTTP guard와 같은 규칙과 DB 시각으로 판정하고 access token은 보지 않는다.
+  - `sessions/realtime-connection-standing.query.ts`: realtime platform이 정의한 판정 port의 구현이다. 열린 연결의 session을 HTTP guard와 같은 규칙과 DB 시각으로 판정하고 access token은 보지 않는다. 재동의를 다시 계산해야 하면 repository의 재평가 함수로 결과를 session 행에 쓴다.
 - `verification/`: controller-facing use case/facade, eligibility와 verification metric recorder는 root에 둔다.
   - `verification/request/`: 요청 cooldown/backstop, request log, pending code와 encrypted mail outbox의 원자적 append를 소유한다.
   - `verification/challenge/`: active code 조회, 실패 횟수와 consume, code verified와 grant issue transition을 소유한다.
@@ -63,9 +63,10 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - JWT transport/JWT bridge를 재도입하지 않는다.
 - Renewal rotation은 current hash를 previous hash로 옮기고 DB clock 기준 8초 grace를 둔다. Grace 안의 previous token은 stale이며, grace 밖의 old/unknown token만 reuse로 session family를 revoke한다.
 - Session 행은 기기 목록용 client 종류·기기 이름·마지막 사용 시각만 더 갖고 원문 사용자 에이전트와 IP는 두지 않는다(AU-R155). 마지막 사용 시각은 발급과 renewal rotation이 DB 시각으로 쓴다.
-- Session 행의 재동의 표시와 확인 시각(AU-R156)은 발급·갱신과 확인 시각이 지난 요청이 Legal 판정 함수로 Serializable transaction 안에서
-  쓴다. 전역 guard는 표시된 session의 `@AllowPendingReconsent()` 밖 요청을 403 `AUTH_RECONSENT_REQUIRED`로 막고, 로그인·session
-  응답은 대기 중일 때만 `reconsentRequired: true`를 싣는다(직전 판 Web의 strict schema가 그대로 읽음).
+- Session 행의 재동의 표시와 확인 시각(AU-R156)은 발급·갱신, 확인 시각이 지난 요청, 열린 실시간 연결의 판정이 Legal 판정 함수로
+  Serializable transaction 안에서 쓴다. 연결 판정은 확인 시각이 지났을 때뿐 아니라 재동의 필요 판이 그 session의 마지막 발급·갱신 뒤에
+  시행됐을 때도 쓴다(AU-R163). 전역 guard는 표시된 session의 `@AllowPendingReconsent()` 밖 요청을 403 `AUTH_RECONSENT_REQUIRED`로
+  막고, 로그인·session 응답은 대기 중일 때만 `reconsentRequired: true`를 싣는다(직전 판 Web의 strict schema가 그대로 읽음).
 - Session을 끝내거나 재동의 필요를 쓰는 code는 같은 transaction client로 `AccountSessionEndSignal`을 보낸다(AU-R163). 새 쓰기 자리가 신호를
   빠뜨리면 `test/architecture/domains/session-end-signal-boundary.spec.ts`가 실패하고, 보내지 않아도 되는 자리는 그 test의 예외 목록에 이유와 함께 둔다.
 - 합성 계정 session(actor context의 계정 종류가 `MEMBER`가 아님)은 같은 전역 guard가 재동의 판정보다 먼저 `@AllowSyntheticAccount()`
