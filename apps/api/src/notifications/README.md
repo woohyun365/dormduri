@@ -10,7 +10,7 @@
 - `NOTIFICATION_WRITER`: social-safety/support/system/chat/matching이 durable `UserNotification` + outbox append를 요청할 때 사용하는 generic writer port다.
 - `CHAT_THREAD_NOTIFICATION_WRITER`: chat thread created notification을 위한 adapter token이다. 내부 구현은 `NOTIFICATION_WRITER`를 호출한다.
 - `NotificationQueryService`: internal module export가 필요한 read facade다. User-facing HTTP route는 `NotificationsService`와 controller가 소유한다.
-- `NOTIFICATION_REALTIME_PUBLISHER`: notification outbox dispatcher가 realtime publish를 요청하는 port다. 현재 host는 chat realtime module이며, external domain은 dispatcher concrete를 직접 import하지 않는다.
+- `NOTIFICATION_REALTIME_PUBLISHER`: notification outbox dispatcher가 realtime publish를 요청하는 port다. 구현은 `realtime/`의 `NotificationRealtimePublisher`이고, external domain은 dispatcher concrete를 직접 import하지 않는다.
 - `MaterializeProfileMismatchFeedbackCommand`: report 후보 event를 target user의 비처벌 `PROFILE_MISMATCH_FEEDBACK` 알림으로 materialize한다.
 - `MaterializeReportOperatorAlertCommand`: high-risk report 후보 event를 user notification이 아닌 operator alert record/sink payload로 materialize한다.
 - `CreateNotificationCampaignCommand` / `NotificationCampaignFanoutService`: season/system notice를 bounded chunk로 per-user notification에 fanout하는 internal operations surface다.
@@ -23,14 +23,15 @@
 - `application/ports/`: external domain이 import할 수 있는 notification writer/realtime/chat adapter port token과 types.
 - `campaigns/`: season/system campaign row 생성과 bounded fanout worker logic. Root HTTP API나 BackOffice UI는 소유하지 않는다.
 - `commands/`: durable notification write use case. `create-notification.command.ts`가 generic writer source of truth이고 chat-specific command는 adapter다.
-- `composition/`: module provider/export summary와 dispatcher host provider handoff. External module은 outbox concrete가 아니라 composition provider를 사용한다.
-- `contracts/`: notification shared contract behavior regression spec.
+- `composition/`: module provider/export summary, dispatcher 등록과 `/notifications` namespace 등록(합성 계정 허용). External module은 outbox concrete가 아니라 composition provider를 사용한다.
+- `config/`: 알림 dispatcher 설정(`NOTIFICATION_DISPATCHER_*`). 켜기, 안전망 주기(기본 20초), 한 번에 claim할 수(100을 넘게 정해도 100), lease, 재시도 간격.
 - `errors/`: notification user-facing error contract.
 - `mappers/`: `UserNotification` response projection allowlist.
 - `operator-alerts/`: operator alert sink port와 default disabled logger sink. 사용자 알림함과 분리한다.
-- `outbox/`: notification outbox claim/publish/retry persistence and dispatcher orchestration. External domain import 금지.
+- `outbox/`: notification outbox claim/publish/retry persistence and dispatcher orchestration. External domain import 금지. Writer는 대기열 행을 쓴 transaction에서 `signalNotificationOutbox`로 NOTIFY를 보내고(고정 값, 내용 없음), dispatcher는 그 신호·LISTEN 연결이 다시 붙은 때·안전망 timer에서 claim한다. 진행 중에 온 신호는 끝난 뒤 한 번 더 claim하고, 한 묶음이 가득 차면 이어서 claim한다. 실패한 행은 재시도 시각이 지난 뒤 다음 claim 때 다시 발행한다.
 - `policies/`: notification payload privacy allowlist. report detail, block note, support body, email, RRPD/retained vault payload를 금지한다.
 - `queries/`: notification list/unread/read state query owner and cursor policy.
+- `realtime/`: `/notifications` namespace gateway와 user room publisher. 연결 인증·한도·user room은 `src/realtime`(realtime platform)이 소유한다.
 
 ## Hard rules
 
@@ -61,9 +62,9 @@
 
 ## Architecture guard
 
-- Root production file boundary는 `apps/api/src/architecture/notifications/notifications-boundary.spec.ts`가 고정한다.
-- Cross-domain notification/chat realtime boundary는 `apps/api/src/architecture/cross-domain-chat-boundary.spec.ts`가 고정한다.
-- Shared notification contract layout은 `apps/api/src/architecture/contracts/layout/notification-shared-contract-layout.spec.ts`가 고정한다.
+- Root production file boundary는 `apps/api/test/architecture/domains/notifications-boundary.spec.ts`가 고정한다.
+- Cross-domain notification/chat realtime boundary는 `apps/api/test/architecture/cross-domain/chat-boundary.spec.ts`가 고정한다.
+- Shared notification contract는 `packages/shared/test/contracts/notifications/notification-contract.spec.ts`가 고정한다.
 - Payload privacy guard는 `policies/notification-payload.policy.spec.ts`와 dispatcher spec이 고정한다.
 
 ## Where to change
@@ -80,13 +81,15 @@
 - Notification response projection: `mappers/notification-presenter.ts`.
 - Payload privacy policy: `policies/notification-payload.policy.ts`.
 - Outbox claim/publish/retry behavior: `outbox/`.
+- Dispatcher 켜기·주기: `config/`.
+- Realtime event 이름과 발행: `realtime/`.
 - Module provider/export wiring: `composition/`.
 
 ## Useful verification
 
 ```bash
 pnpm --dir apps/api test -- src/notifications
-pnpm --dir apps/api test -- src/architecture/notifications/notifications-boundary.spec.ts src/architecture/cross-domain-chat-boundary.spec.ts src/architecture/module-boundary.spec.ts
+pnpm --dir apps/api test -- test/architecture/domains/notifications-boundary.spec.ts test/architecture/cross-domain/chat-boundary.spec.ts test/architecture/platform/module-boundary.spec.ts
 pnpm api:typecheck
 git diff --check
 ```

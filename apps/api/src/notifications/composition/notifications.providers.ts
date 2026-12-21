@@ -1,6 +1,8 @@
 import type { Provider } from '@nestjs/common';
+import { registerRealtimeNamespace } from '../../realtime/namespaces/register-realtime-namespace.js';
 import { NotificationsService } from '../application/notifications.service.js';
 import { CHAT_THREAD_NOTIFICATION_WRITER } from '../application/ports/chat-thread-notification-writer.port.js';
+import { NOTIFICATION_REALTIME_PUBLISHER } from '../application/ports/notification-realtime-publisher.port.js';
 import { NOTIFICATION_WRITER } from '../application/ports/notification-writer.port.js';
 import { CreateChatThreadNotificationCommand } from '../commands/create-chat-thread-notification.command.js';
 import { CreateNotificationCommand } from '../commands/create-notification.command.js';
@@ -12,6 +14,9 @@ import { LoggerOperatorAlertSink } from '../operator-alerts/logger-operator-aler
 import { OPERATOR_ALERT_SINK } from '../operator-alerts/operator-alert-sink.port.js';
 import { NotificationOutboxDispatcherService } from '../outbox/notification-dispatcher.service.js';
 import { NotificationQueryService } from '../queries/notification-query.service.js';
+import { NOTIFICATION_REALTIME_NAMESPACE } from '../realtime/notification-realtime.constants.js';
+import { NotificationRealtimeGateway } from '../realtime/notification-realtime.gateway.js';
+import { NotificationRealtimePublisher } from '../realtime/notification-realtime-publisher.js';
 
 export const NOTIFICATIONS_APPLICATION_PROVIDERS: Provider[] = [
   NotificationsService,
@@ -40,14 +45,23 @@ export const NOTIFICATIONS_WRITER_PROVIDERS: Provider[] = [
   },
 ];
 
+export const NOTIFICATIONS_REALTIME_PROVIDERS: Provider[] = [
+  // A synthetic account (deploy smoke, scheduled check) may connect; it receives only its own user room.
+  ...registerRealtimeNamespace({
+    namespace: NOTIFICATION_REALTIME_NAMESPACE,
+    gateway: NotificationRealtimeGateway,
+    allowSyntheticAccount: true,
+  }),
+  NotificationRealtimePublisher,
+  NotificationOutboxDispatcherService,
+  {
+    provide: NOTIFICATION_REALTIME_PUBLISHER,
+    useExisting: NotificationRealtimePublisher,
+  },
+];
+
 export const NOTIFICATIONS_PROVIDERS: Provider[] = [
   ...NOTIFICATIONS_APPLICATION_PROVIDERS,
   ...NOTIFICATIONS_WRITER_PROVIDERS,
-];
-
-// The dispatcher is hosted by the chat realtime module until notification realtime
-// publisher ownership is extracted. Import this composition provider instead of
-// importing outbox internals from external modules.
-export const NOTIFICATION_OUTBOX_DISPATCHER_PROVIDERS: Provider[] = [
-  NotificationOutboxDispatcherService,
+  ...NOTIFICATIONS_REALTIME_PROVIDERS,
 ];

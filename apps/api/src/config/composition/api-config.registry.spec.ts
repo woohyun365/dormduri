@@ -18,10 +18,10 @@ describe('API config registry', () => {
       keys?: Record<string, unknown>;
     };
 
-    expect(API_CONFIG_SLICES).toHaveLength(16);
-    expect(API_CONFIG_FACTORIES).toHaveLength(12);
-    expect(API_ENV_KEYS).toHaveLength(120);
-    expect(Object.keys(schemaDescription.keys ?? {})).toHaveLength(120);
+    expect(API_CONFIG_SLICES).toHaveLength(17);
+    expect(API_CONFIG_FACTORIES).toHaveLength(13);
+    expect(API_ENV_KEYS).toHaveLength(126);
+    expect(Object.keys(schemaDescription.keys ?? {})).toHaveLength(126);
   });
 
   it('rejects duplicate env metadata keys', () => {
