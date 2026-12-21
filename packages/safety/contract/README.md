@@ -1,20 +1,22 @@
 # @repo/safety-contract
 
 Safety domain의 contract library(`type:contract`, `scope:safety`)입니다. 회원이 보는 신고 contract(신고하기 요청·접수 응답,
-내 신고 목록·하나 읽기, `report.ts`), 조치 고지 contract(목록·하나 읽기, `enforcement.ts`), 기록 요약(`records.ts`)과 신고·조치를
-가리키는 본인 이의 문의 칸(`appeal.ts`)을 담고, 사용자 API·사용자 Web이 씁니다. library 이름·type·tag는 결정 기록
+신고 빈도 제한 429 본문, 내 신고 목록·하나 읽기, `report.ts`), 조치 고지 contract(목록·하나 읽기, `enforcement.ts`), 기록 요약
+(`records.ts`)과 신고·조치를 가리키는 본인 이의 문의 칸(`appeal.ts`)을 담고, 사용자 API·사용자 Web이 씁니다. library 이름·type·tag는 결정 기록
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 규칙의 원본은
 [신고·제재 정책](../../../docs/policies/incident-enforcement.md)입니다. 차단·북마크 contract는 `@repo/shared/social-safety`에 남습니다.
 
 ## 공개 surface
 
-- `@repo/safety-contract` 하나(`src/index.ts`)만 export합니다. 하위 경로 export는 없습니다. 날짜 schema(`src/date.ts`)는 package
-  안에서만 씁니다.
+- `@repo/safety-contract` 하나(`src/index.ts`)만 export합니다. 하위 경로 export는 없습니다. 날짜 schema(`src/date.ts`)와 시즌 밖 거름
+  (`src/season.ts`)은 package 안에서만 씁니다.
 - 회원 응답은 상대에게 내린 조치의 종류·기간, 위험 등급, 운영자 메모, 운영 결과 `DISMISSED`를 담지 않습니다. 처리 결과는
   `ACTION_TAKEN`·`NO_ACTION` 둘로만 보입니다.
 - 신고 목록 단계(`RECEIVED`·`IN_REVIEW`·`RESOLVED`)·단계 시각·처리 결과와 조치 종류 값은 다음 단계(신고 검토 상태·제재 장부)가
   쓰기 전에 먼저 받는 모양입니다. 사용자 Web은 목록 응답을 strict schema로 읽고 배포는 API가 먼저이므로, API가 새 값을 내기 전에 그
   값을 받는 Web이 배포되어야 합니다.
+- 두 목록 query의 시즌 거름은 `seasonId`(시즌 하나)와 `seasonScope=OUTSIDE_SEASON`(기록 요약의 시즌 밖 줄) 가운데 하나만 받습니다.
+  함께 보내면 거절합니다. 사용자 API는 아직 두 거름을 받기만 하고 목록을 거르지 않습니다.
 
 ## 의존 규칙
 
