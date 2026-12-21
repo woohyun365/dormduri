@@ -30,8 +30,10 @@ export interface ContextRestriction {
   toContext?: string;
   /** Files taken out of to. */
   allow?: string[];
-  /** Restrict only these imported names (regular expression). import * and export * bring every name. */
-  names?: string;
+  /** Restrict only these imported names; a trailing * matches the rest. import * and export * bring every name. */
+  names?: string[];
+  /** The target is gone and must not come back. Without this mark a target that names nothing is a stale entry. */
+  absent?: boolean;
   message: string;
 }
 
@@ -65,6 +67,9 @@ export interface ContextFindings extends ContextBaseline {
 }
 
 const EVERY_NAME = '*';
+
+const isNamed = (names: readonly string[], patterns: readonly string[]) =>
+  names.some((name) => patterns.some((pattern) => matchesGlob(name, pattern)));
 
 function importedNames(node: ts.ImportDeclaration | ts.ExportDeclaration): string[] {
   if (ts.isExportDeclaration(node)) {
@@ -269,8 +274,8 @@ export function judgeContextGraph(
           ? matches(target, rule.to ?? [])
           : contextOf(target) === rule.toContext;
       if (!reaches || matches(target, rule.allow ?? [])) continue;
-      const names = rule.names === undefined ? undefined : new RegExp(rule.names);
-      if (names && !edge.names.some((name) => name === EVERY_NAME || names.test(name))) continue;
+      if (rule.names && !edge.names.includes(EVERY_NAME) && !isNamed(edge.names, rule.names))
+        continue;
       restricted.add(`${line} (${rule.id}: ${rule.message})`);
     }
   }
@@ -290,9 +295,15 @@ export function misplacedPublicEntries(manifest: ContextManifest) {
   );
 }
 
-/** Manifest paths and globs that name nothing. to is left out: a restriction may name a file that must not come back. */
-export function staleManifestEntries(manifest: ContextManifest, files: readonly string[]) {
-  const paths = files.flatMap((file) => (file.startsWith('src/') ? [file.slice(4)] : []));
+/**
+ * Manifest entries that name nothing: a path or glob without a file, a restricted name nobody imports from the target.
+ * Such an entry would keep passing while it guards nothing. A restriction marked absent is the other way round.
+ */
+export function staleManifestEntries(
+  manifest: ContextManifest,
+  graph: { files: readonly string[]; edges: readonly ImportEdge[] },
+) {
+  const paths = graph.files.flatMap((file) => (file.startsWith('src/') ? [file.slice(4)] : []));
   const matches = createMatcher(manifest);
   const globs = [
     ...manifest.contexts.flatMap((context) => [
@@ -305,9 +316,27 @@ export function staleManifestEntries(manifest: ContextManifest, files: readonly 
       ...(rule.from ?? []),
       ...(rule.except ?? []),
       ...(rule.allow ?? []),
+      ...(rule.absent ? [] : (rule.to ?? [])),
     ]),
   ];
-  return [...new Set(globs)].filter((glob) => !paths.some((path) => matches(path, [glob])));
+  const namesFile = (glob: string) => paths.some((path) => matches(path, [glob]));
+  const targets = manifest.restrictions.flatMap((rule) => {
+    const { id, to = [], names, absent = false } = rule;
+    const isImported = (name: string) =>
+      graph.edges.some(
+        (edge) =>
+          edge.target.startsWith('src/') &&
+          matches(edge.target.slice(4), to) &&
+          isNamed(edge.names, [name]),
+      );
+    if (names) {
+      return names
+        .filter((name) => isImported(name) === absent)
+        .map((name) => `${id}: ${name}${absent ? ' (absent)' : ''}`);
+    }
+    return absent ? to.filter(namesFile).map((glob) => `${id}: ${glob} (absent)`) : [];
+  });
+  return [...new Set(globs.filter((glob) => !namesFile(glob))), ...targets];
 }
 
 export const BASELINE_FILE = 'context-graph.baseline.json';

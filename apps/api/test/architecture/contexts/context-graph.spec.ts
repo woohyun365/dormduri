@@ -53,7 +53,7 @@ describe('context graph of apps/api', { timeout: GRAPH_TIMEOUT_MS }, () => {
     ).toEqual([]);
   });
 
-  it('keeps imports of higher layers and non-public files to the baseline, which only shrinks', () => {
+  it('keeps imports of higher layers and non-public files to the baseline, and nothing else', () => {
     const { added, fixed } = compareWithBaseline(findings, readBaseline(apiRoot));
 
     expect(
@@ -94,11 +94,15 @@ describe('context graph of apps/api', { timeout: GRAPH_TIMEOUT_MS }, () => {
   });
 
   it('names only paths that exist in the manifest', () => {
-    const stale = staleManifestEntries(manifest, graph.files);
+    const stale = staleManifestEntries(manifest, graph);
 
     expect(
       stale,
-      report('가리키는 파일이 없는 manifest 항목입니다.', '옮긴 경로로 고치거나 지웁니다.', stale),
+      report(
+        '가리키는 파일이나 이름이 없는 manifest 항목입니다.',
+        '옮긴 경로나 바뀐 이름으로 고치거나 지웁니다. absent 항목이면 돌아온 것을 지웁니다.',
+        stale,
+      ),
     ).toEqual([]);
   });
 
@@ -143,7 +147,7 @@ describe('context graph judgement', () => {
         id: 'name',
         from: ['feature/**'],
         to: ['reader/**'],
-        names: '^secret',
+        names: ['secret*'],
         message: 'feature does not read secrets.',
       },
       {
@@ -330,7 +334,42 @@ describe('context graph judgement', () => {
     ]);
   });
 
-  it('reports manifest entries that name no file', () => {
+  it('reports manifest entries that name no file, and restricted names nobody imports', () => {
+    const files = [
+      'src/main.ts',
+      'src/app.module.ts',
+      'src/kernel/composition/registry.ts',
+      'src/kernel/open/vault/contract.ts',
+      'src/owner/owner.ts',
+      'src/owner/internal/store.ts',
+      'src/middle/reader/index.ts',
+      'src/feature/feature.ts',
+    ];
+
+    const edges = [edge('middle/reader/index.ts', 'middle/reader/secret.ts', ['secretValue'])];
+    const without = (path: string) => files.filter((file) => file !== path);
+
+    expect(staleManifestEntries(manifest, { files, edges })).toEqual([]);
+    expect(
+      staleManifestEntries(manifest, { files: without('src/middle/reader/index.ts'), edges }),
+    ).toEqual(['reader/**', 'reader/index.ts']);
+    expect(
+      staleManifestEntries(manifest, { files: without('src/owner/internal/store.ts'), edges }),
+    ).toEqual(['owner/internal/**']);
+    expect(staleManifestEntries(manifest, { files, edges: [] })).toEqual(['name: secret*']);
+  });
+
+  it('reports a restriction marked absent once its target is there', () => {
+    const [order, port, name, closed] = manifest.restrictions;
+    const absent = {
+      ...manifest,
+      restrictions: [
+        order!,
+        port!,
+        { ...name!, absent: true },
+        { ...closed!, to: ['owner/gone/**'], absent: true },
+      ],
+    };
     const files = [
       'src/main.ts',
       'src/app.module.ts',
@@ -341,13 +380,13 @@ describe('context graph judgement', () => {
       'src/feature/feature.ts',
     ];
 
-    expect(staleManifestEntries(manifest, files)).toEqual([]);
+    expect(staleManifestEntries(absent, { files, edges: [] })).toEqual([]);
     expect(
-      staleManifestEntries(
-        manifest,
-        files.filter((file) => file !== 'src/middle/reader/index.ts'),
-      ),
-    ).toEqual(['reader/**', 'reader/index.ts']);
+      staleManifestEntries(absent, {
+        files: [...files, 'src/owner/gone/again.ts'],
+        edges: [edge('middle/reader/index.ts', 'middle/reader/secret.ts', ['secretValue'])],
+      }),
+    ).toEqual(['name: secret* (absent)', 'closed: owner/gone/** (absent)']);
   });
 
   it('builds one package import per module once the specifier rule is on', () => {

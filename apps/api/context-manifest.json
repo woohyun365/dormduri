@@ -243,13 +243,15 @@
       "id": "retention-disclosure-path",
       "from": ["members/**", "account-lifecycle/**"],
       "to": ["retention/**/*disclosure*", "retention/**/*disclosure*/**"],
+      "absent": true,
       "message": "보존 payload disclosure는 retention과 원천 owner만 import합니다."
     },
     {
       "id": "retention-disclosure-name",
       "from": ["members/**", "account-lifecycle/**"],
       "to": ["retention/**"],
-      "names": "^disclose",
+      "names": ["disclose*"],
+      "absent": true,
       "message": "보존 payload disclose 함수는 retention과 원천 owner만 import합니다."
     },
     {
@@ -264,7 +266,7 @@
       "from": ["**"],
       "except": ["auth/**"],
       "to": ["auth/**"],
-      "names": "^(?:hashPassword|verifyPasswordHash)$",
+      "names": ["hashPassword", "verifyPasswordHash"],
       "message": "비밀번호 hash 함수는 auth 밖으로 다시 내보내지 않습니다."
     }
   ],
