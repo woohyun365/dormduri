@@ -3,14 +3,20 @@ import { describe, expect, it } from 'vitest';
 import {
   ACCOUNT_POOL_SIZE,
   ADDRESS_LIMITS,
+  ATTACK_ACCOUNTS,
   CODE_CHECK_GAP_SECONDS,
+  DISTRIBUTED_FAILURES,
+  FAILURE_FROM,
   JOURNEY_SECONDS,
   LOAD_ADDRESS_COUNT,
   RUN_ORDER,
   STAGES,
+  burstAccount,
   burstNeeded,
+  distributedFailureAccount,
   loginFailurePlan,
   loginsPerAddress,
+  usesAccounts,
   worstAddressRequests,
   wrongPasswordTurn,
 } from './stages.js';
@@ -24,6 +30,56 @@ describe('H 단계의 틀린 비밀번호', () => {
     const turns = iterations.map(wrongPasswordTurn).filter((turn) => turn !== null);
     expect(turns).toHaveLength(iterations.length * 0.15);
     expect(new Set(turns.map((turn) => turn % 800)).size).toBe(turns.length);
+  });
+});
+
+describe('미리 만든 계정의 몫', () => {
+  const range = (length: number, account: (index: number) => number) =>
+    new Set(Array.from({ length }, (_, index) => account(index)));
+  const burst = (attempt: number) => range(240, (place) => burstAccount(attempt, place));
+  const LOCK_MINUTES = 5;
+
+  it('첫 몰림의 계정은 H1~H9가 틀리는 계정과 겹치지 않는다', () => {
+    // 잠긴 계정은 준비 로그인을 못 한다. h8을 빼면 h9 바로 뒤가 burst다.
+    const failures = DISTRIBUTED_FAILURES.perSecond * DISTRIBUTED_FAILURES.seconds;
+    const failed = new Set([
+      FAILURE_FROM,
+      ...range(failures, distributedFailureAccount),
+      ...range(3_000, (iteration) => FAILURE_FROM + (wrongPasswordTurn(iteration) ?? 0)),
+    ]);
+    expect(range(failures, distributedFailureAccount).size).toBe(failures);
+    expect([...burst(1)].filter((account) => failed.has(account))).toEqual([]);
+  });
+
+  it('몰림 세 번이 서로 겹치지 않고 정상 로그인의 계정을 바꾸지 않는다', () => {
+    expect(STAGES.burst?.runsPerAccounts).toBe(3);
+    const used = [1, 2, 3].flatMap((attempt) => [...burst(attempt)]);
+    expect(new Set(used).size).toBe(720);
+    expect(Math.min(...used)).toBeGreaterThanOrEqual(FAILURE_FROM);
+    expect(Math.max(...used)).toBeLessThan(ATTACK_ACCOUNTS);
+  });
+
+  it('h8을 빼도 대입이 잠근 계정은 다시 쓰기 전에 풀린다', () => {
+    const order = RUN_ORDER.filter((name) => name !== 'h8');
+    const attack = order.indexOf('attack');
+    for (const [index, name] of order.entries()) {
+      const stage = STAGES[name];
+      if (index <= attack || !stage || !usesAccounts(stage) || name === 'unknown-email') continue;
+      const between = order
+        .slice(attack + 1, index)
+        .reduce((sum, entry) => sum + (STAGES[entry]?.minutes ?? 0), 0);
+      expect({ name, unlocked: between >= LOCK_MINUTES }).toEqual({ name, unlocked: true });
+    }
+  });
+
+  it('미리 만든 계정으로 로그인하는 단계를 가려낸다', () => {
+    const names = Object.keys(STAGES).filter((name) => {
+      const stage = STAGES[name];
+      return stage && usesAccounts(stage);
+    });
+    expect(names).toEqual(expect.arrayContaining(['compare-237', 'addresses', 'burst', 'restart']));
+    expect(names).not.toContain('journey-237');
+    expect(names).not.toContain('accounts');
   });
 });
 

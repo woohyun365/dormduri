@@ -33,6 +33,7 @@ randomSeed(run.serial * 10_000 + __VU);
 const operationTime = new Trend('operation_ms', true);
 const events = new Counter('outcome');
 const codeWait = new Trend('code_wait_ms', true);
+const loginWait = new Trend('login_wait_ms', true);
 const reader = `http://${run.referenceAddress}:8026`;
 
 function required(name) {
@@ -51,6 +52,8 @@ export const commonOptions = {
   userAgent: 'dormduri-load-test',
 };
 
+/** 첫 로그인 요청에서 로그인에 성공할 때까지. 막혀서 기다린 시간이 든다. */
+export const recordLoginWait = (milliseconds) => loginWait.add(milliseconds);
 export const record = (operation, outcome) => events.add(1, { operation, outcome });
 
 /** 이 가상 사용자가 지금부터 보내는 요청에 구간 이름을 붙인다. */
@@ -58,8 +61,11 @@ export const setPhase = (phase) => {
   exec.vu.metrics.tags.phase = phase;
 };
 
-/** 지금 가상 사용자가 쓰는 주소의 차례(0~127). k6는 --local-ips를 가상 사용자 번호 차례로 나눈다. */
-export const addressSlot = () => (exec.vu.idInTest - 1) % LOAD_ADDRESS_COUNT;
+/** 지금 가상 사용자가 쓰는 주소의 차례(0~127). k6는 --local-ips를 가상 사용자 번호 차례로 나누고, 주소 하나를 받은 단계는 모두 그 주소다. */
+export const addressSlot = () =>
+  __ENV.LOAD_TEST_ADDRESS_INDEX
+    ? Number(__ENV.LOAD_TEST_ADDRESS_INDEX)
+    : (exec.vu.idInTest - 1) % LOAD_ADDRESS_COUNT;
 
 function outcomeOf(response) {
   if (response.status === 0) return 'timeout';
@@ -96,6 +102,7 @@ export function call(method, path, operation, body = null, headers = {}) {
   operationTime.add(response.timings.duration, {
     operation,
     outcome,
+    path,
     slot: String(addressSlot()),
   });
   return { status: response.status, outcome, body: safeJson(response), headers: response.headers };
@@ -134,7 +141,11 @@ function prepareCode(path, email, operation) {
   let failed = false;
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const { status, outcome } = post(path, operation, { email });
-    if (outcome === 'ok' || (failed && status === 429)) return true;
+    if (outcome === 'ok') return true;
+    if (failed && status === 429) {
+      record('stored-before-limit', 'ok');
+      return true;
+    }
     if (status !== 503) return false;
     failed = true;
     sleep(1 + Math.random());

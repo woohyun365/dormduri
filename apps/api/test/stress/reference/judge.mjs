@@ -22,6 +22,7 @@ const FAILURE_RATIO = 0.01;
 const INSTANCE_P95_MS = 1_500;
 const LOAD_CPU_PERCENT = 80;
 const UNPREPARED_RATIO = 0.01;
+const REJECTED_LOGIN_RATIO = 0.01;
 const FIVE_MINUTES_MS = 300_000;
 const SAMPLE_MS = 5_000;
 
@@ -193,6 +194,7 @@ export function invalidReasons({
   missingAwsPeriods,
   burstEmptied,
   unpreparedRatio,
+  rejectedLoginRatio,
   rehearsal,
 }) {
   const zero = (value) => value === 0;
@@ -211,6 +213,10 @@ export function invalidReasons({
     [
       known(unpreparedRatio) && unpreparedRatio <= UNPREPARED_RATIO,
       '정한 시각까지 준비하지 못한 가상 사용자가 1%를 넘음',
+    ],
+    [
+      known(rejectedLoginRatio) && rejectedLoginRatio <= REJECTED_LOGIN_RATIO,
+      '맞는 비밀번호의 로그인이 1% 넘게 거부됨(계정이 없거나 잠김)',
     ],
     [rehearsal === false, '배선 확인이라 판정하지 않음'],
   ]

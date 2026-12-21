@@ -269,6 +269,7 @@ describe('무효 조건', () => {
     missingAwsPeriods: 0,
     burstEmptied: false,
     unpreparedRatio: 0.01,
+    rejectedLoginRatio: 0.01,
     rehearsal: false,
   };
 
@@ -292,6 +293,8 @@ describe('무효 조건', () => {
     ['burstEmptied', null],
     ['unpreparedRatio', 0.011],
     ['unpreparedRatio', null],
+    ['rejectedLoginRatio', 0.011],
+    ['rejectedLoginRatio', null],
     ['rehearsal', true],
   ] as const)('%s=%s이면 무효다', (key, value) => {
     expect(invalidReasons({ ...valid, [key]: value })).toHaveLength(1);

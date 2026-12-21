@@ -18,8 +18,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 
-import { seriesSum } from './measure.mjs';
+import { seriesSum, seriesValue } from './measure.mjs';
 import {
+  accountProblems,
   alignedStart,
   k6Command,
   mailProblem,
@@ -187,7 +188,7 @@ async function settledMail(samplesPath, since = 0) {
       last.every(
         (sample) =>
           mailSent(sample) === mailSent(first) &&
-          seriesSum(sample.api, 'api_auth_mail_outbox_lag_seconds') === 0,
+          seriesValue(sample.api, 'api_auth_mail_outbox_lag_seconds') === 0,
       );
     const { accepted } = await reader('GET', '/v1/stats');
     if (quiet) return { sink: accepted, api: mailSent(first) };
@@ -220,6 +221,13 @@ async function runK6(directory, numbers) {
 const statements = (path) =>
   execute('node', [join(TOOLS, 'samples.mjs'), 'statements', '--out', path]);
 
+/** 앞 실행 하나가 어떻게 끝났는지. 기록을 남기지 못하고 끊긴 단계는 이름만 안다. */
+function earlierRun(directory) {
+  const path = join(RESULTS, directory, 'stage.json');
+  const { completed, refused } = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+  return { name: directory, completed, refused };
+}
+
 async function main() {
   const reasons = targetProblems({
     runId: run.LOAD_TEST_RUN_ID,
@@ -234,7 +242,9 @@ async function main() {
   if (reasons.length) refuse(reasons);
 
   mkdirSync(RESULTS, { recursive: true });
-  const numbers = nextSerial(readdirSync(RESULTS), name);
+  const numbers = nextSerial(readdirSync(RESULTS).map(earlierRun), name);
+  const missing = accountProblems({ stage, ...numbers });
+  if (missing.length) refuse(missing);
   const id = `${String(numbers.serial).padStart(2, '0')}-${name}`;
   const directory = join(RESULTS, id);
   mkdirSync(directory);
@@ -252,12 +262,15 @@ async function main() {
       burstPercent: record.burstStartPercent,
     });
     if (problems.length) {
+      record.refused = true;
       save();
       refuse(problems);
     }
   }
 
   const undo = [];
+  // 단계가 어떻게 끝나든 한도 저장소를 비운다. 표본을 끈 뒤 마지막에 한다.
+  if (stage.after) undo.push(() => referenceCommand(run, stage.after));
   try {
     if (stage.apiSetting) {
       const original = await apiEnvironment();
@@ -291,14 +304,20 @@ async function main() {
     const startedAt = alignedStart(Date.now(), stage);
     await pause(startedAt - Date.now());
     say(`STARTED ${id} users=${stage.users} minutes=${stage.minutes}`);
-    const during = stage.during && restartDuring(stage.during, compareMail, () => (mail.api = 0));
+    // k6가 도는 동안의 실패는 붙잡아 두었다가 k6가 끝난 뒤에 단계의 실패로 남긴다.
+    const during = Promise.resolve(
+      stage.during && restartDuring(stage.during, compareMail, () => (mail.api = 0)),
+    ).then(
+      () => null,
+      (error) => redact(String(error.message), [token]),
+    );
     record.k6Exit = await runK6(directory, numbers);
-    await during;
+    record.duringProblem = (await during) ?? undefined;
     const end = Date.now();
     await statements(join(directory, 'statements-after.jsonl'));
     record.from = new Date(startedAt + stage.warmupMinutes * 60_000).toISOString();
     record.to = new Date(Math.min(end, startedAt + stage.minutes * 60_000)).toISOString();
-    record.completed = record.k6Exit === 0;
+    record.completed = record.k6Exit === 0 && !record.duringProblem;
     save();
     await compareMail(end);
     save();
@@ -310,9 +329,8 @@ async function main() {
       });
     save();
   }
-  if (stage.after) await referenceCommand(run, stage.after);
   say(
-    `ENDED ${id} k6=${record.k6Exit} images=${record.imagesMatch} mail=${record.mailProblem ?? 'same'} undo=${record.undoProblem ?? 'done'}`,
+    `ENDED ${id} k6=${record.k6Exit} images=${record.imagesMatch} during=${record.duringProblem ?? 'done'} mail=${record.mailProblem ?? 'same'} undo=${record.undoProblem ?? 'done'}`,
   );
   return record.mailProblem ? 3 : record.completed && !record.undoProblem ? 0 : 2;
 }

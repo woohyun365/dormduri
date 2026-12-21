@@ -3,7 +3,15 @@
 import exec from 'k6/execution';
 import { sleep } from 'k6';
 
-import { LOAD_ADDRESS_COUNT, wrongPasswordTurn } from '../stages.js';
+import {
+  ATTACK_ACCOUNTS,
+  DISTRIBUTED_FAILURES,
+  FAILURE_FROM,
+  LOAD_ADDRESS_COUNT,
+  burstAccount,
+  distributedFailureAccount,
+  wrongPasswordTurn,
+} from '../stages.js';
 import {
   addressSlot,
   commonOptions,
@@ -26,15 +34,10 @@ const attemptNumber = Number(__ENV.LOAD_TEST_ATTEMPT);
 const at = (value) => `${Math.round(value * run.scale)}s`;
 const seconds = (value) => `${Math.max(5, Math.round(value * run.scale))}s`;
 
-// 계정 1,600개의 몫. 정상 로그인은 0~799, 틀리는 계정은 800부터다. 대입은 0~1535를 계정마다 5번까지 틀리고, 그때 정상 로그인은
-// 나머지 64개가 한다. 몰림은 비밀번호를 바꿔 버리므로 정상 로그인이 쓰지 않는 800부터 240개씩 쓴다.
-const ATTACK_ACCOUNTS = 1_536;
-const FAILURE_FROM = 800;
 const ATTACK_ADDRESSES = 64;
 const GUESSES_PER_ADDRESS = 119;
 const BASELINE_SECONDS = 120;
 const ATTACK_SECONDS = 300;
-const BURST_ACCOUNTS = 240;
 const BURST_PER_SECOND = 5;
 const BURST_SEND_SECONDS = 180;
 const BURST_PREPARE_SECONDS = 300;
@@ -96,7 +99,9 @@ const PROFILES = {
   },
   h9: {
     h9_same: steady(1, 120, 'sameActor'),
-    h9_distributed: arrival(3, 120, { traffic: 'distributedFailures' }),
+    h9_distributed: arrival(DISTRIBUTED_FAILURES.perSecond, DISTRIBUTED_FAILURES.seconds, {
+      traffic: 'distributedFailures',
+    }),
   },
   attack: GUESSING,
   'unknown-email': GUESSING,
@@ -171,7 +176,7 @@ export function sameActor() {
   sleep(0.4);
 }
 export function distributedFailures() {
-  const person = poolMember(FAILURE_FROM + 1 + (exec.scenario.iterationInTest % 700));
+  const person = poolMember(distributedFailureAccount(exec.scenario.iterationInTest));
   logIn(wrongPassword(person), 'abuse-distributed');
 }
 
@@ -223,7 +228,7 @@ function prepareBurst(index) {
     return prepareSignup(person) ? () => finishSignup(person) : null;
   }
   const place = Math.floor(index / 10) * 4 + turn - 6;
-  const person = poolMember(FAILURE_FROM + (attemptNumber - 1) * BURST_ACCOUNTS + place);
+  const person = poolMember(burstAccount(attemptNumber, place));
   if (turn < 9) return prepareReset(person) ? () => resetPassword(person) : null;
   return logIn(person, 'prepare-login').outcome === 'ok' ? () => changePassword(person) : null;
 }

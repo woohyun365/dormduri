@@ -5,6 +5,7 @@ export interface MeasuredRequest {
   readonly outcome: string;
   readonly phase?: string;
   readonly step?: string;
+  readonly path?: string;
   readonly slot?: string;
 }
 export interface K6Output {
@@ -15,6 +16,7 @@ export interface K6Output {
     readonly outcome: string;
   }[];
   readonly codeWaits: readonly number[];
+  readonly loginWaits: readonly number[];
   readonly dropped: number;
 }
 interface Window {
@@ -32,6 +34,7 @@ export type Operations = Readonly<Record<string, OperationSummary | undefined>>;
 export interface MeasuredStage {
   readonly seconds: number;
   readonly operations: Operations;
+  readonly events: Readonly<Record<string, Readonly<Record<string, number>> | undefined>>;
   readonly phases: Readonly<Record<string, Operations>>;
   readonly steps: readonly Operations[];
   readonly minutes: readonly { count: number; failed: number; p95Ms: number }[];
@@ -59,6 +62,10 @@ export function seriesSum(
   name: string,
   keep?: (labels: Readonly<Record<string, string>>) => boolean,
 ): number;
+export function seriesValue(
+  api: Readonly<Record<string, number | null>>,
+  name: string,
+): number | null;
 export function increase(
   samples: readonly unknown[],
   name: string,

@@ -15,6 +15,11 @@ export function startProblems(input: {
   readonly createdAt: number;
   readonly burstPercent: number | null;
 }): string[];
+export function accountProblems(input: {
+  readonly stage: Stage;
+  readonly accountSerial: number | null;
+  readonly attempt: number;
+}): string[];
 export function alignedStart(now: number, stage: Stage): number;
 export function mailProblem(input: {
   readonly sink: { readonly before: number; readonly after: number };
@@ -22,7 +27,11 @@ export function mailProblem(input: {
 }): string | null;
 export function redact(text: string, secrets?: readonly string[]): string;
 export function nextSerial(
-  names: readonly string[],
+  earlier: readonly {
+    readonly name: string;
+    readonly completed?: boolean | undefined;
+    readonly refused?: boolean | undefined;
+  }[],
   stage: string,
 ): {
   readonly serial: number;

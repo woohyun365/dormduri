@@ -51,6 +51,25 @@ describe('부하 script의 계약', () => {
     );
   });
 
+  it('제한 시험의 정상 섞음은 반복을 이어 가 새 계정과 빈 cookie로 돈다', () => {
+    const script = read('k6/addresses.k6.js');
+    expect(script).toMatch(/limits: \{ executor: 'constant-vus'/u);
+    // 한 반복 안에서 섞음을 되풀이하면 같은 계정으로 다시 가입하려다 오지 않는 메일을 기다린다.
+    expect(script).not.toMatch(/while [^\n]*journey\(/u);
+  });
+
+  it('요청 기록의 경로는 script에 적힌 고정 값이라 계정 값이 들지 않는다', () => {
+    const paths = k6Files.flatMap((path) =>
+      [
+        ...read(path).matchAll(
+          /(?<!\.)\b(?:get|post|call|requestCode|passed)\((`[^`]*`|'[^']*')/gu,
+        ),
+      ].map(([, first]) => first ?? ''),
+    );
+    expect(paths.length).toBeGreaterThan(10);
+    for (const path of paths) expect(path).toMatch(/^'(GET|POST|\/[a-z0-9/-]*)'$/u);
+  });
+
   it.each(k6Files)('%s은 console에 쓰지 않는다', (path) => {
     expect(read(path)).not.toContain('console.');
   });
@@ -60,7 +79,7 @@ describe('부하 script의 계약', () => {
     expect(client).toContain("systemTags: ['status', 'name', 'scenario', 'error_code']");
     expect(client).toContain('tags: { name: operation }');
     expect(client).toMatch(
-      /operationTime\.add\(response\.timings\.duration, \{\s*operation,\s*outcome,\s*slot: String\(addressSlot\(\)\),\s*\}\)/u,
+      /operationTime\.add\(response\.timings\.duration, \{\s*operation,\s*outcome,\s*path,\s*slot: String\(addressSlot\(\)\),\s*\}\)/u,
     );
   });
 });

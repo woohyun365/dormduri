@@ -7,6 +7,18 @@ export const JOURNEY_SECONDS = 60;
 export const CODE_CHECK_GAP_SECONDS = 61;
 export const ACCOUNT_POOL_SIZE = 1_600;
 
+// accounts 단계가 만든 계정의 몫. 정상 로그인은 0~799, 틀리는 계정은 800부터다. 대입은 0~1535를 계정마다 5번까지 틀리고, 그때 정상
+// 로그인은 나머지 64개가 한다. 몰림은 비밀번호를 바꾸고 재설정하므로 대입 몫의 끝에서부터 240개씩 쓴다. H9가 방금 잠근 계정은 준비
+// 로그인을 못 하므로 첫 몰림은 H9와 겹치지 않는다.
+export const FAILURE_FROM = 800;
+export const ATTACK_ACCOUNTS = 1_536;
+const BURST_ACCOUNTS = 240;
+export const DISTRIBUTED_FAILURES = Object.freeze({ perSecond: 3, seconds: 120 });
+export const distributedFailureAccount = (iteration) =>
+  FAILURE_FROM + 1 + (iteration % (DISTRIBUTED_FAILURES.perSecond * DISTRIBUTED_FAILURES.seconds));
+/** 몰림 섞음이 attempt번째 실행에서 쓰는 계정. place는 0~239다. */
+export const burstAccount = (attempt, place) => ATTACK_ACCOUNTS - attempt * BURST_ACCOUNTS + place;
+
 /** 주소 하나마다의 한도(제품 값 그대로). 단계 표가 이 안에 드는지 test가 본다. */
 export const ADDRESS_LIMITS = Object.freeze({
   codeCheck: { limit: 5, seconds: 60 },
@@ -59,7 +71,8 @@ export const STAGES = Object.freeze({
     before: 'restart-api',
     ...emptiedAfter,
   },
-  attack: capacity('attack', 7, emptiedAfter),
+  // 실패 수는 로그인에 성공해야 지워진다. 같은 계정으로 다시 돌리면 한 번 만에 잠겨 hash를 부르지 않는다.
+  attack: capacity('attack', 7, { ...emptiedAfter, runsPerAccounts: 1 }),
   'unknown-email': capacity('unknown-email', 7, emptiedAfter),
   h1: capacity('h1', 10, { requestsPerSecond: 1 }),
   h2: capacity('h2', 10, { requestsPerSecond: 2 }),
@@ -70,7 +83,7 @@ export const STAGES = Object.freeze({
   h7: capacity('h7', 10, { requestsPerSecond: 5 }),
   h9: capacity('h9', 2, emptiedAfter),
   h8: capacity('h8', 60, { requestsPerSecond: 7 }),
-  burst: capacity('burst', 8, { users: 600, requestsPerSecond: 5 }),
+  burst: capacity('burst', 8, { users: 600, requestsPerSecond: 5, runsPerAccounts: 3 }),
   'shared-address-20': {
     script: 'addresses',
     profile: 'shared',
@@ -153,6 +166,10 @@ export const RUN_ORDER = Object.freeze([
   'journey-500',
   'settle',
 ]);
+
+/** accounts 단계가 만든 계정으로 로그인하는 단계인지. */
+export const usesAccounts = ({ script, profile }) =>
+  script === 'capacity' || script === 'addresses' || profile === 'without-hash';
 
 /** 이 단계를 참조 host CPU 100%로 돌릴 때 줄어드는 burst(%). 기준 CPU 20%, 1시간에 4.17%가 찬다. */
 export const burstNeeded = ({ minutes }) => (minutes * (100 - 20)) / 4.8 / 60;

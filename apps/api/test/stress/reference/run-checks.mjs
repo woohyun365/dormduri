@@ -1,6 +1,6 @@
 // 단계를 시작하기 전의 확인과 k6에 줄 값. 모두 값만 받아 답하고, 읽고 부르는 일은 run-stage.mjs가 한다.
 import { evaluateStressTarget } from '../safety/stress-target.guard.ts';
-import { burstNeeded } from './stages.js';
+import { burstNeeded, usesAccounts } from './stages.js';
 
 export const MAX_STACK_HOURS = 11;
 /** 단계 앞뒤로 표본을 켜고 메일이 다 나가기를 기다리는 몫(분). */
@@ -95,6 +95,14 @@ export function startProblems({ stage, now, createdAt, burstPercent }) {
     .map(([, problem]) => problem);
 }
 
+/** 미리 만든 계정으로 이 단계를 돌릴 수 없는 이유. */
+export function accountProblems({ stage, accountSerial, attempt }) {
+  if (usesAccounts(stage) && accountSerial === null) return ['the accounts stage has not finished'];
+  if (attempt > (stage.runsPerAccounts ?? Infinity))
+    return [`these accounts allow ${stage.runsPerAccounts} runs, run the accounts stage again`];
+  return [];
+}
+
 /** 가짜 메일 서버가 받은 수와 API가 보냈다고 센 수의 차이가 다르면 메일이 다른 곳으로 갔을 수 있다. */
 export function mailProblem({ sink, api }) {
   const [received, sent] = [sink.after - sink.before, api.after - api.before];
@@ -117,21 +125,24 @@ export function redact(text, secrets = []) {
   return HIDDEN.reduce((shown, [pattern, label]) => shown.replace(pattern, label), known);
 }
 
-/** 결과 디렉터리 이름 '<번호>-<단계>'에서 이번 번호, 계정을 만든 번호, 같은 단계의 몇 번째인지를 정한다. */
-export function nextSerial(names, stage) {
-  const done = names
-    .map((name) => /^(\d{2})-(.+)$/u.exec(name))
-    .filter(Boolean)
-    .map(([, serial, name]) => ({ serial: Number(serial), name }));
-  const of = (wanted) => done.filter(({ name }) => name === wanted).map(({ serial }) => serial);
-  const serial = Math.max(0, ...done.map((one) => one.serial)) + 1;
+/**
+ * 앞 실행의 결과 디렉터리(이름은 '<번호>-<단계>')에서 이번 번호, 계정을 만든 번호, 그 계정으로 같은 단계를 몇 번째 돌리는지를 정한다.
+ * 끝까지 가지 못한 계정 단계의 계정은 쓰지 않는다.
+ */
+export function nextSerial(earlier, stage) {
+  const done = earlier.flatMap(({ name, completed, refused }) => {
+    const [, serial, of] = /^(\d{2})-(.+)$/u.exec(name) ?? [];
+    return serial ? [{ serial: Number(serial), of, completed, refused }] : [];
+  });
+  const last = (runs) => runs.reduce((most, one) => Math.max(most, one.serial), 0);
+  const serial = last(done) + 1;
+  const accounts = last(done.filter(({ of, completed }) => of === 'accounts' && completed));
   // 계정 단계는 이번 번호로 새 계정을 만들고, 그 밖의 단계는 마지막에 만든 계정을 쓴다.
-  const accounts = stage === 'accounts' ? [serial] : of('accounts');
-  return {
-    serial,
-    accountSerial: accounts.length ? Math.max(...accounts) : null,
-    attempt: of(stage).length + 1,
-  };
+  const accountSerial = stage === 'accounts' ? serial : accounts || null;
+  const attempts = done.filter(
+    (one) => one.of === stage && !one.refused && one.serial > (accountSerial ?? 0),
+  );
+  return { serial, accountSerial, attempt: attempts.length + 1 };
 }
 
 /** 부하 host가 쓰는 주소 범위 목록에서 한 주소. */
@@ -186,6 +197,7 @@ export function k6Command({
       LOAD_TEST_USERS: String(stage.users),
       LOAD_TEST_SECONDS: String(stage.minutes * 60),
       LOAD_TEST_JOURNEY_USERS: String(stage.journeyUsers ?? 0),
+      LOAD_TEST_ADDRESS_INDEX: String(stage.addressIndex ?? ''),
       LOAD_TEST_WITNESS_ADDRESS: addressAt(localAddresses, 2),
       LOAD_TEST_SCALE: String(stage.scale ?? 1),
       LOAD_TEST_ACCOUNTS: String(stage.accounts ?? ''),

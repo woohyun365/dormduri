@@ -18,6 +18,9 @@ const WITHOUT_HASH = new Set(['send-code', 'check-code', 'renew', 'sessions']);
 /** 한 주소의 로그인 한도를 쓰는 요청. */
 const LOGIN_ATTEMPTS =
   /^(login|login-wrong|login-lock|prepare-login|guess|(limit|abuse|shared|restart)-.*)$/u;
+/** API가 요청 하나를 세는 한도 key의 수. 로그인은 공통·60초·600초 셋이다. 그 밖의 경로는 화면이거나 한도가 없다(법적 문서). */
+const throttlersOf = (path = '') =>
+  path === '/api/auth/login' ? 3 : Number(path.startsWith('/api/auth/'));
 /** 기준 3의 쓰기 작업과 그 API route, 같은 route로 가는 k6 작업. */
 const LOGIN = {
   route: '/auth/login',
@@ -48,7 +51,7 @@ export function percentile(values, ratio) {
 
 /** k6 CSV에서 이 시험이 낸 줄만 읽는다. 값에 쉼표가 없는 metric만 고르므로 쉼표로 나눈다. */
 export async function parseK6Lines(lines) {
-  const output = { requests: [], events: [], codeWaits: [], dropped: 0 };
+  const output = { requests: [], events: [], codeWaits: [], loginWaits: [], dropped: 0 };
   let columns = null;
   for await (const line of lines) {
     const cells = line.split(',');
@@ -61,6 +64,7 @@ export async function parseK6Lines(lines) {
     const value = Number(cells[columns.metric_value]);
     if (cells[0] === 'dropped_iterations') output.dropped += value;
     else if (cells[0] === 'code_wait_ms') output.codeWaits.push(value);
+    else if (cells[0] === 'login_wait_ms') output.loginWaits.push(value);
     else if (cells[0] === 'operation_ms' || cells[0] === 'outcome') {
       const tags = Object.fromEntries(
         cells[columns.extra_tags].split('&').map((tag) => tag.split('=')),
@@ -88,6 +92,12 @@ export const seriesSum = (api, name, keep = () => true) =>
       )
       .map(([, value]) => value),
   );
+
+/** 표본에 그 이름이 있을 때의 값. 없으면 0이 아니라 null이다. */
+export const seriesValue = (api, name) =>
+  Object.keys(api).some((key) => key === name || key.startsWith(`${name}{`))
+    ? seriesSum(api, name)
+    : null;
 
 const withApi = (samples) =>
   samples.filter((sample) => sample.source === 'reference' && Object.keys(sample.api ?? {}).length);
@@ -369,6 +379,22 @@ function loginsPeak(requests, windowMs) {
   return most;
 }
 
+/** 부하가 만든 한도 key의 수. 주소와 경로의 짝마다 생기고, 비밀번호 변경은 계정 몫이 요청마다 하나 더 생긴다. */
+function throttleKeys(requests) {
+  const pairs = new Map(requests.map(({ slot, path }) => [`${slot} ${path}`, throttlersOf(path)]));
+  const changes = requests.filter(({ path }) => path === '/api/auth/change-password');
+  return sum([...pairs.values()]) + changes.length;
+}
+
+function countEvents(events) {
+  const counted = {};
+  for (const { operation, outcome } of events) {
+    const outcomes = (counted[operation] ??= {});
+    outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+  }
+  return counted;
+}
+
 const least = (values) => (values.length ? -peak(values.map((value) => -value)) : null);
 
 export function measureStage({
@@ -384,17 +410,23 @@ export function measureStage({
   const connections = connectionsOf(samples);
   const operations = summarize(requests);
   const api = withApi(samples).map((sample) => sample.api);
-  const gauge = (name) => api.map((values) => seriesSum(values, name));
+  const events = countEvents(k6.events);
+  const present = (value) => value !== null;
+  const gauge = (name) => api.map((values) => seriesValue(values, name)).filter(present);
   const reference = samples.filter(({ source, error }) => source === 'reference' && !error);
   const heap = (from) =>
     withApi(samples)
       .filter(({ at }) => Date.parse(at) >= from)
-      .map((sample) => seriesSum(sample.api, 'nodejs_heap_size_used_bytes'));
+      .map((sample) => seriesValue(sample.api, 'nodejs_heap_size_used_bytes'))
+      .filter(present);
   const apiCpuSeconds = increase(samples, 'process_cpu_seconds_total');
   const ready = k6.events.filter(({ operation }) => operation === 'prepared');
+  const limited = ({ outcome }) => outcome === 'limited';
+  const logins = operations.login;
   return {
     seconds: (window.to - window.from) / 1_000,
     operations,
+    events,
     phases: byPhase(requests),
     steps: bySteps(requests, window, steps),
     minutes: minuteValues(
@@ -410,13 +442,16 @@ export function measureStage({
         samples.filter(({ source, error }) => source === 'load' && !error),
       ),
       droppedIterations: k6.dropped,
-      limitedJourneyRequests: k6.requests.filter(
-        ({ outcome, operation }) => outcome === 'limited' && !EXPECTED_LIMITS.test(operation),
-      ).length,
+      // 503 뒤의 429는 앞 요청이 저장됐다는 답이라 준비가 이어진다(k6/client.js).
+      limitedJourneyRequests:
+        k6.requests.filter(
+          (request) => limited(request) && !EXPECTED_LIMITS.test(request.operation),
+        ).length - (events['stored-before-limit']?.ok ?? 0),
       sampleGaps: gaps(samples, window),
       unpreparedRatio: ready.length
         ? ready.filter(({ outcome }) => outcome !== 'ok').length / ready.length
         : 0,
+      rejectedLoginRatio: logins ? (logins.outcomes.rejected ?? 0) / logins.count : 0,
     },
     memory: {
       rssPeakBytes: peak(gauge('process_resident_memory_bytes')),
@@ -429,9 +464,13 @@ export function measureStage({
         apiCpuSeconds === null ? null : (apiCpuSeconds / (window.to - window.from)) * 100_000,
       eventLoopLagPeakSeconds: peak(gauge('nodejs_eventloop_lag_p99_seconds')),
       codeWaitP95Ms: percentile(k6.codeWaits, 0.95),
-      // 한도 저장소에 생기는 key는 주소와 경로의 조합마다 하나다.
-      addressOperationPairs: new Set(requests.map(({ slot, operation }) => `${slot} ${operation}`))
-        .size,
+      loginWaitP95Ms: percentile(k6.loginWaits, 0.95),
+      loginWaitMaxMs: peak(k6.loginWaits),
+      throttleKeys: throttleKeys(requests),
+      loginsLimited: requests.filter(
+        (request) => limited(request) && LOGIN_ATTEMPTS.test(request.operation),
+      ).length,
+      loginsThrottled: increase(samples, 'api_auth_login_throttle_total'),
       loginsPerMinutePeak: loginsPeak(requests, MINUTE_MS),
       loginsPerTenMinutesPeak: loginsPeak(requests, 10 * MINUTE_MS),
     },

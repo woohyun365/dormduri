@@ -133,12 +133,18 @@ const shown = (summary) =>
 const ms = (value) => `${Math.round(value)} ms`;
 const mib = (value) => `${(value / MIB).toFixed(1)} MiB`;
 
+const outcomesText = (outcomes) =>
+  Object.entries(outcomes)
+    .map(([outcome, count]) => `${outcome} ${count}`)
+    .join(', ');
+
 /** 유효한 단계마다 값을 하나씩 본다. 필요한 값이 하나도 없으면 ask가 null('못 잼')이다. */
 function findings(stages) {
   const runs = (name) => stages.filter(({ stage, invalid }) => stage === name && !invalid.length);
   const first = (name, operation) => runs(name)[0]?.measured.operations[operation];
   const finding = (id, name, checks) => {
-    const known = checks.filter((check) => check !== null);
+    const present = checks.filter((check) => check !== null);
+    const known = present.filter(({ ask }) => ask !== null);
     return {
       id,
       name,
@@ -146,7 +152,7 @@ function findings(stages) {
       ask:
         known.some(({ ask }) => ask) ||
         (known.length && known.length === checks.length ? false : null),
-      value: known.map(({ value }) => value).join('; '),
+      value: present.map(({ value }) => value).join('; '),
     };
   };
   const each = (name, check) => (runs(name).length ? runs(name).map(check) : [null]);
@@ -178,12 +184,15 @@ function findings(stages) {
     );
 
   const busy = first('journey-237', 'public-api');
-  const memory = ({ id, record: { heapLimitBytes }, measured: { memory: used } }) => ({
-    ask:
-      used.rssPeakBytes >= API_MEMORY_BYTES * 0.85 ||
-      heapLimitBytes + HASH_NATIVE_BYTES > API_MEMORY_BYTES,
-    value: `${id} RSS ${mib(used.rssPeakBytes)}, heap ${mib(used.heapPeakBytes)}, heap 한도 ${mib(heapLimitBytes)}`,
-  });
+  const memory = ({ id, record: { heapLimitBytes }, measured: { memory: used } }) =>
+    used.rssPeakBytes === null || used.heapPeakBytes === null || !(heapLimitBytes > 0)
+      ? null
+      : {
+          ask:
+            used.rssPeakBytes >= API_MEMORY_BYTES * 0.85 ||
+            heapLimitBytes + HASH_NATIVE_BYTES > API_MEMORY_BYTES,
+          value: `${id} RSS ${mib(used.rssPeakBytes)}, heap ${mib(used.heapPeakBytes)}, heap 한도 ${mib(heapLimitBytes)}`,
+        };
   const restarted = each('restart', ({ measured: { operations } }) => {
     const passed = operations['restart-login']?.outcomes.ok ?? 0;
     return { ask: passed > LOGIN_LIMIT_TWICE, value: `재시작 앞뒤로 통과한 로그인 ${passed}번` };
@@ -198,6 +207,10 @@ function findings(stages) {
           value: `창이 지난 뒤 heap ${mib(heapBefore)} → ${mib(heapAfter)}`,
         };
   return [
+    finding('D-LT3', '한 주소를 함께 쓰는 로그인', [
+      ...each('shared-address-20', sharedAddress),
+      ...each('shared-address-40', sharedAddress),
+    ]),
     finding('D-LT6 1', '로그인 몰림(237명)', operationsOver('journey-237', ['login'])),
     finding('D-LT6 2', '여러 주소의 비밀번호 대입', guessing('attack')),
     finding('D-LT6 3', '없는 email', guessing('unknown-email')),
@@ -222,26 +235,59 @@ function findings(stages) {
       ),
     ]),
     finding('D-LT6 throttle', '한도 저장소', [...restarted, heapLeft]),
-    finding('D-LT7', '주소 단위 제한(#1296)', each('addresses', addressLimits)),
+    finding('D-LT7', '주소 단위 제한(#1296)', each('addresses', addressLimits).flat()),
     finding('D-LT11', '공개 화면 읽기', publicReads(runs('journey-50')[0], runs('public-read')[0])),
   ];
 }
 
-/** 막혀야 할 요청이 막혔고 막히지 않아야 할 요청이 통과했는지. */
-function addressLimits({ measured: { operations } }) {
-  const only = (operation, outcome) =>
-    operations[operation]?.count > 0 &&
-    operations[operation].outcomes[outcome] === operations[operation].count;
-  const wrong = [
-    ...['limit-short', 'limit-long', 'limit-witness'].filter((name) => !only(name, 'ok')),
-    ...['limit-short-last', 'limit-long-last', 'limit-forged'].filter(
-      (name) => !only(name, 'limited'),
-    ),
-  ];
+/** 한 번이라도 막힌 사용자의 비율과 로그인까지 기다린 시간. */
+function sharedAddress({ id, measured: { events, host } }) {
+  const outcomes = events['shared-signed-in'];
+  if (!outcomes) return null;
+  const { ok = 0, blocked = 0, error = 0 } = outcomes;
+  const [stopped, users] = [blocked + error, ok + blocked + error];
+  const wait = (value) => (value === null ? '모름' : ms(value));
   return {
-    ask: wrong.length > 0,
-    value: wrong.length ? `기대와 다름: ${wrong.join(', ')}` : '기대와 같음',
+    ask: stopped > 0,
+    value: `${id} 막힌 사용자 ${stopped}/${users}명(${((stopped / users) * 100).toFixed(1)}%), 로그인까지 p95 ${wait(host.loginWaitP95Ms)}·최대 ${wait(host.loginWaitMaxMs)}, 끝내 로그인하지 못 한 사용자 ${error}명`,
   };
+}
+
+const LIMIT_TESTERS = 3;
+const EXPECTED_AT_LIMIT = {
+  'limit-short': 'ok',
+  'limit-short-last': 'limited',
+  'limit-long': 'ok',
+  'limit-long-last': 'limited',
+  'limit-forged': 'limited',
+  'limit-witness': 'ok',
+};
+const RETRY_AFTER = ['limit-short-last', 'limit-long-last', 'limit-forged'].map(
+  (operation) => `${operation}-retry-after`,
+);
+
+/** 막혀야 할 요청이 기다릴 시간과 함께 막혔고, 막히지 않아야 할 요청이 통과했고, 그동안 정상 섞음이 돌았는지. */
+function addressLimits({ record, measured: { seconds, operations, events, host } }) {
+  const only = (name, outcomes, wanted) =>
+    outcomes && {
+      ask: Object.keys(outcomes).some((outcome) => outcome !== wanted),
+      value: `${name} ${outcomesText(outcomes)}`,
+    };
+  const { loginsLimited: answered, loginsThrottled: counted } = host;
+  // 섞음 한 반복은 1분보다 짧지 않고 메일을 기다리면 길어진다. 절반도 돌지 않았으면 정상 부하 위에서 잰 것이 아니다.
+  const users = record.users - LIMIT_TESTERS;
+  const journeys = operations.renew?.count ?? 0;
+  const busy = journeys >= (users * seconds) / 60 / 2;
+  return [
+    ...Object.entries(EXPECTED_AT_LIMIT).map(
+      ([name, wanted]) => only(name, operations[name]?.outcomes, wanted) ?? null,
+    ),
+    ...RETRY_AFTER.map((name) => only(name, events[name], 'ok') ?? null),
+    counted === null
+      ? null
+      : { ask: counted !== answered, value: `API가 센 제한 ${counted}번, 응답 429 ${answered}번` },
+    { ask: busy ? false : null, value: `정상 섞음 ${journeys}번(${users}명)` },
+  ];
 }
 
 function publicReads(baseline, reading) {
@@ -348,7 +394,7 @@ export function renderReport({ stages, criteria, findings: found }) {
           'event loop 지연 최대',
           'API RSS 최대',
           '한 주소의 로그인 최대(60초·600초)',
-          '한도 key',
+          '한도 key(계산)',
         ],
       ],
       stages.map(({ id, resources: used }) => [
@@ -360,7 +406,7 @@ export function renderReport({ stages, criteria, findings: found }) {
         orUnknown(used.eventLoopLagPeakSeconds, (value) => ms(value * 1_000)),
         orUnknown(used.rssPeakBytes, mib),
         `${used.loginsPerMinutePeak}번·${used.loginsPerTenMinutesPeak}번`,
-        used.addressOperationPairs,
+        used.throttleKeys,
       ]),
     ),
     '## 작업',
@@ -374,9 +420,18 @@ export function renderReport({ stages, criteria, findings: found }) {
           ms(summary.averageMs),
           ms(summary.p95Ms),
           ms(summary.p99Ms),
-          Object.entries(summary.outcomes)
-            .map(([outcome, count]) => `${outcome} ${count}`)
-            .join(', '),
+          outcomesText(summary.outcomes),
+        ]),
+      ),
+    ),
+    '## 요청이 아닌 사건',
+    table(
+      ['단계', '사건', '결과'],
+      stages.flatMap(({ id, measured }) =>
+        Object.entries(measured.events).map(([name, outcomes]) => [
+          id,
+          name,
+          outcomesText(outcomes),
         ]),
       ),
     ),

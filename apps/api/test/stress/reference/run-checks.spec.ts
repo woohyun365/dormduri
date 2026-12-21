@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  accountProblems,
   alignedStart,
   k6Command,
   mailProblem,
@@ -123,19 +124,60 @@ describe('메일 수 대조', () => {
 });
 
 describe('실행 번호', () => {
+  const ran = (name: string, more = {}) => ({ name, completed: true, ...more });
+
   it('이름 끝의 번호를 이어 세고 마지막 계정 단계와 같은 단계의 회수를 찾는다', () => {
-    const names = ['01-accounts', '02-idle', '03-burst', 'notes'];
-    expect(nextSerial(names, 'burst')).toEqual({ serial: 4, accountSerial: 1, attempt: 2 });
+    const earlier = ['01-accounts', '02-idle', '03-burst', 'notes'].map((name) => ran(name));
+    expect(nextSerial(earlier, 'burst')).toEqual({ serial: 4, accountSerial: 1, attempt: 2 });
     expect(nextSerial([], 'accounts')).toEqual({ serial: 1, accountSerial: 1, attempt: 1 });
     expect(nextSerial([], 'idle')).toMatchObject({ accountSerial: null });
   });
 
   it('계정 단계를 다시 돌리면 새 번호로 새 계정을 만든다', () => {
-    expect(nextSerial(['01-accounts', '02-idle'], 'accounts')).toEqual({
+    expect(nextSerial([ran('01-accounts'), ran('02-idle')], 'accounts')).toEqual({
       serial: 3,
       accountSerial: 3,
-      attempt: 2,
+      attempt: 1,
     });
+  });
+
+  it('끝까지 가지 못한 계정 단계의 번호는 쓰지 않는다', () => {
+    const failed = [
+      ran('01-accounts'),
+      ran('02-accounts', { completed: undefined, refused: true }),
+      ran('03-accounts', { completed: false }),
+    ];
+    expect(nextSerial(failed, 'h1')).toEqual({ serial: 4, accountSerial: 1, attempt: 1 });
+    expect(nextSerial(failed.slice(1), 'h1').accountSerial).toBeNull();
+  });
+
+  it('회수는 마지막 계정 단계 뒤에 시작한 것만 센다', () => {
+    const earlier = [
+      ran('01-accounts'),
+      ran('02-burst'),
+      ran('03-accounts'),
+      ran('04-burst', { completed: undefined, refused: true }),
+      ran('05-burst', { completed: false }),
+    ];
+    expect(nextSerial(earlier, 'burst')).toMatchObject({ accountSerial: 3, attempt: 2 });
+  });
+});
+
+describe('미리 만든 계정', () => {
+  const problems = (name: string, change = {}) =>
+    accountProblems({ stage: stageOf(name), accountSerial: 1, attempt: 1, ...change });
+
+  it('계정 단계가 끝나지 않았으면 그 계정을 쓰는 단계를 시작하지 않는다', () => {
+    expect(problems('h1')).toEqual([]);
+    expect(problems('h1', { accountSerial: null })).toHaveLength(1);
+    expect(problems('journey-237', { accountSerial: null })).toEqual([]);
+  });
+
+  it('같은 계정으로 돌릴 수 있는 회수를 넘으면 계정을 다시 만들게 한다', () => {
+    expect(problems('attack', { attempt: 2 })).toHaveLength(1);
+    expect(problems('burst', { attempt: 3 })).toEqual([]);
+    expect(problems('burst', { attempt: 4 })).toHaveLength(1);
+    expect(problems('h1', { attempt: 9 })).toEqual([]);
   });
 });
 
@@ -183,6 +225,9 @@ describe('k6 명령', () => {
       environment: {},
     });
     expect(shared.args).toContain('10.0.1.18');
+    // 요청 기록의 주소 차례도 그 주소 하나여야 로그인 최대를 바르게 센다.
+    expect(shared.environment.LOAD_TEST_ADDRESS_INDEX).toBe('10');
+    expect(environment.LOAD_TEST_ADDRESS_INDEX).toBe('');
   });
 });
 

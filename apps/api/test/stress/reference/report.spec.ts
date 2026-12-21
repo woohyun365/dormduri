@@ -20,6 +20,7 @@ const slow = { count: 10, failed: 0, p95Ms: 1_600 };
 const measured = (change: Partial<MeasuredStage> = {}): MeasuredStage => ({
   seconds: 720,
   operations: { login: operation(), 'login-page': operation(), 'public-api': operation() },
+  events: {},
   phases: {},
   steps: [],
   minutes: Array.from({ length: 12 }, () => quiet),
@@ -58,6 +59,7 @@ const measured = (change: Partial<MeasuredStage> = {}): MeasuredStage => ({
     limitedJourneyRequests: 0,
     sampleGaps: 0,
     unpreparedRatio: 0,
+    rejectedLoginRatio: 0,
   },
   memory: { rssPeakBytes: 5e8, heapPeakBytes: 2e8, heapLastMinuteBytes: 1e8 },
   host: {
@@ -65,9 +67,13 @@ const measured = (change: Partial<MeasuredStage> = {}): MeasuredStage => ({
     apiCpuPercent: 40,
     eventLoopLagPeakSeconds: 0.01,
     codeWaitP95Ms: 900,
-    addressOperationPairs: 20,
+    throttleKeys: 20,
     loginsPerMinutePeak: 3,
     loginsPerTenMinutesPeak: 9,
+    loginsLimited: 0,
+    loginsThrottled: 0,
+    loginWaitP95Ms: null,
+    loginWaitMaxMs: null,
   },
   ...change,
 });
@@ -219,6 +225,38 @@ describe('Owner에게 묻는 조건', () => {
     expect(finding(buildReport([stage('journey-237')], aws()), 'D-LT6 5')).toBe(false);
   });
 
+  it.each([
+    ['RSS', { memory: { rssPeakBytes: null, heapPeakBytes: 1, heapLastMinuteBytes: 1 } }, {}],
+    ['heap', { memory: { rssPeakBytes: 1, heapPeakBytes: null, heapLastMinuteBytes: 1 } }, {}],
+    ['heap 한도', {}, { heapLimitBytes: 0 }],
+  ])('%s를 읽지 못했으면 memory는 못 잼이다', (_, change, record) => {
+    const report = buildReport([stage('journey-237', change, record)], aws());
+    expect(finding(report, 'D-LT6 5')).toBeNull();
+  });
+
+  it('한 주소를 함께 쓰는 사용자가 하나라도 막히면 묻고 비율과 기다린 시간을 적는다', () => {
+    const shared = (outcomes: Record<string, number>, name = 'shared-address-20') =>
+      stage(name, {
+        events: { 'shared-signed-in': outcomes },
+        host: { ...measured().host, loginWaitP95Ms: 61_000, loginWaitMaxMs: 62_000 },
+      });
+    const calm = buildReport([shared({ ok: 20 }), shared({ ok: 40 }, 'shared-address-40')], aws());
+    expect(finding(calm, 'D-LT3')).toBe(false);
+    expect(finding(buildReport([shared({ ok: 20 })], aws()), 'D-LT3')).toBeNull();
+    const blocked = buildReport([shared({ ok: 14, blocked: 5, error: 1 })], aws());
+    expect(blocked.findings.find(({ id }) => id === 'D-LT3')).toMatchObject({
+      ask: true,
+      value: expect.stringMatching(
+        /막힌 사용자 6\/20명\(30\.0%\).*p95 61000 ms.*못 한 사용자 1명/u,
+      ) as string,
+    });
+    const unread = buildReport(
+      [stage('shared-address-20'), shared({ ok: 40 }, 'shared-address-40')],
+      aws(),
+    );
+    expect(finding(unread, 'D-LT3')).toBeNull();
+  });
+
   it('인증 밖 읽기가 두 배 느려지거나 thread 8로 20% 빨라지면 묻는다', () => {
     const reads = (p95Ms: number) => ({ operations: { 'public-api': operation({ p95Ms }) } });
     const report = (idle: number, busy: number, eight: number) =>
@@ -264,14 +302,39 @@ describe('Owner에게 묻는 조건', () => {
       'limit-short-last': all('limited'),
       'limit-long': all('ok', 120),
       'limit-long-last': all('limited'),
-      'limit-forged': all('limited', 40),
+      'limit-forged': all('limited', 29),
       'limit-witness': all('ok', 100),
+      // 53명 가운데 50명이 12분에 한 번씩 도는 섞음의 절반
+      renew: all('ok', 300),
     };
-    expect(finding(buildReport([stage('addresses', { operations })], aws()), 'D-LT7')).toBe(false);
-    const passed = { ...operations, 'limit-forged': all('ok', 40) };
-    expect(finding(buildReport([stage('addresses', { operations: passed })], aws()), 'D-LT7')).toBe(
+    const events = {
+      'limit-short-last-retry-after': { ok: 1 },
+      'limit-long-last-retry-after': { ok: 1 },
+      'limit-forged-retry-after': { ok: 29 },
+    };
+    const host = { ...measured().host, loginsLimited: 31, loginsThrottled: 31 };
+    const ask = (change: Partial<MeasuredStage> = {}) =>
+      finding(
+        buildReport(
+          [stage('addresses', { operations, events, host, ...change }, { users: 53 })],
+          aws(),
+        ),
+        'D-LT7',
+      );
+    expect(ask()).toBe(false);
+    expect(ask({ operations: { ...operations, 'limit-forged': all('ok', 29) } })).toBe(true);
+    expect(ask({ operations: { ...operations, 'limit-witness': all('limited', 100) } })).toBe(true);
+    // Retry-After가 하나라도 없으면 다르고, 읽지 못했으면 못 잼이다.
+    expect(ask({ events: { ...events, 'limit-forged-retry-after': { ok: 28, error: 1 } } })).toBe(
       true,
     );
+    expect(ask({ events: { ...events, 'limit-long-last-retry-after': undefined } })).toBeNull();
+    // API가 센 수와 응답이 다르면 다른 곳이 막은 것이다.
+    expect(ask({ host: { ...host, loginsThrottled: 30 } })).toBe(true);
+    expect(ask({ host: { ...host, loginsThrottled: null } })).toBeNull();
+    // 정상 부하 없이 잰 결과는 답이 아니다.
+    expect(ask({ operations: { ...operations, renew: all('ok', 299) } })).toBeNull();
+    expect(ask({ operations: { ...operations, renew: undefined } })).toBeNull();
   });
 
   it('공개 읽기가 인증을 10%와 50 ms 모두 넘게 늦추면 묻고, 재지 못한 작업이 있으면 못 잼이다', () => {
@@ -323,6 +386,13 @@ describe('표', () => {
       databaseCpuPercent: 10,
     });
     expect(renderReport(report)).toContain('55.0% → 49.0%');
+  });
+
+  it('요청이 아닌 사건을 결과마다 적는다', () => {
+    const events = { 'mail-arrival': { timeout: 3 } };
+    expect(renderReport(buildReport([stage('journey-50', { events })], aws()))).toMatch(
+      /-journey-50 \| mail-arrival \| timeout 3 \|/u,
+    );
   });
 
   it('단계 표에 없는 이름은 거절한다', () => {

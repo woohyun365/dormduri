@@ -68,6 +68,7 @@ export function invalidReasons(input: {
   readonly missingAwsPeriods: number | null;
   readonly burstEmptied: boolean | null;
   readonly unpreparedRatio: number | null;
+  readonly rejectedLoginRatio: number | null;
   readonly rehearsal: boolean;
 }): string[];
 export function decideRepeats(verdicts: readonly Verdict[]): {

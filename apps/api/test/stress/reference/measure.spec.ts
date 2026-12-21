@@ -72,7 +72,7 @@ const request = (seconds: number, operation: string, ms: number, outcome = 'ok')
   ms,
   outcome,
 });
-const empty = { requests: [], events: [], codeWaits: [], dropped: 0 };
+const empty = { requests: [], events: [], codeWaits: [], loginWaits: [], dropped: 0 };
 const statements = {
   before: [
     { queryid: '1', calls: 10, totalMs: 1_000, query: 'UPDATE "AuthMailOutboxEvent" SET x' },
@@ -93,6 +93,7 @@ describe('k6 원출력 읽기', () => {
       'outcome,2000,1,,operation=mail-arrival&outcome=timeout,',
       'dropped_iterations,3000,4,,,',
       'code_wait_ms,4000,900,,operation=send-code,',
+      'login_wait_ms,4500,61000,,,',
       'http_reqs,1000,1,,operation=login,',
     ]);
     expect(output.requests).toEqual([
@@ -101,6 +102,7 @@ describe('k6 원출력 읽기', () => {
     expect(output.events).toEqual([{ at: 2_000, operation: 'mail-arrival', outcome: 'timeout' }]);
     expect(output.dropped).toBe(4);
     expect(output.codeWaits).toEqual([900]);
+    expect(output.loginWaits).toEqual([61_000]);
   });
 
   it('열 이름이 다르면 멈춘다', async () => {
@@ -330,6 +332,110 @@ describe('단계 측정', () => {
       idleBusyAverage: 0,
     });
     expect(host).toMatchObject({ loginsPerMinutePeak: 2, loginsPerTenMinutesPeak: 4 });
+  });
+
+  it('한도 key는 주소와 API 경로의 짝이고 로그인은 셋, 비밀번호 변경은 계정 몫이 하나 더 든다', () => {
+    const at = (path: string, slot: string) => ({ ...request(1, 'x', 5), path, slot });
+    const { host } = measureStage({
+      window: WINDOW,
+      k6: {
+        ...empty,
+        requests: [
+          at('/login', '1'),
+          at('/api/legal/documents/active-bundle', '1'),
+          ...['1', '1', '2'].map((slot) => at('/api/auth/login', slot)),
+          ...['1', '1'].map((slot) => at('/api/auth/sessions', slot)),
+          ...['1', '1'].map((slot) => at('/api/auth/change-password', slot)),
+        ],
+      },
+      samples,
+      statements,
+      idleBusyAverage: 0,
+    });
+    expect(host.throttleKeys).toBe(3 + 3 + 1 + 1 + 2);
+  });
+
+  it('사건을 결과마다 세고 로그인까지 기다린 시간과 API가 센 제한을 낸다', () => {
+    const throttled = every5.map((second) =>
+      reference(
+        second,
+        { 'api_auth_login_throttle_total{scope="ip_burst"}': 2 },
+        {
+          '# TYPE api_auth_login_throttle_total': null,
+        },
+      ),
+    );
+    const { events, host } = measureStage({
+      window: WINDOW,
+      k6: {
+        ...empty,
+        requests: [request(1, 'limit-short', 5, 'limited'), request(2, 'send-code', 5, 'limited')],
+        events: ['ok', 'ok', 'error'].map((outcome) => ({
+          at: START,
+          operation: 'limit-short-last-retry-after',
+          outcome,
+        })),
+        loginWaits: [100, 61_000],
+      },
+      samples: throttled,
+      statements,
+      idleBusyAverage: 0,
+    });
+    expect(events).toEqual({ 'limit-short-last-retry-after': { ok: 2, error: 1 } });
+    expect(host).toMatchObject({
+      loginWaitP95Ms: 61_000,
+      loginsLimited: 1,
+      loginsThrottled: 2,
+    });
+    expect(measured.host.loginsThrottled).toBeNull();
+    expect(measured.host.loginWaitP95Ms).toBeNull();
+  });
+
+  it('저장된 뒤에 온 준비 요청의 429는 무효로 세지 않는다', () => {
+    const limits = (events: { at: number; operation: string; outcome: string }[]) =>
+      measureStage({
+        window: WINDOW,
+        k6: { ...empty, events, requests: [request(1, 'prepare-send-code', 5, 'limited')] },
+        samples,
+        statements,
+        idleBusyAverage: 0,
+      }).validity.limitedJourneyRequests;
+    expect(limits([])).toBe(1);
+    expect(limits([{ at: START, operation: 'stored-before-limit', outcome: 'ok' }])).toBe(0);
+  });
+
+  it('맞는 비밀번호의 로그인이 거부된 비율을 낸다', () => {
+    const ratio = (requests: ReturnType<typeof request>[]) =>
+      measureStage({
+        window: WINDOW,
+        k6: { ...empty, requests },
+        samples,
+        statements,
+        idleBusyAverage: 0,
+      }).validity.rejectedLoginRatio;
+    expect(
+      ratio([
+        request(1, 'login', 5),
+        request(2, 'login', 5, 'rejected'),
+        request(3, 'login-wrong', 5, 'rejected'),
+      ]),
+    ).toBe(0.5);
+    expect(ratio([])).toBe(0);
+  });
+
+  it('표본에 이름이 없는 memory 값은 0이 아니라 null이다', () => {
+    const { memory, host } = measureStage({
+      window: WINDOW,
+      k6: empty,
+      samples: every5.map((second) => ({
+        ...reference(second),
+        api: { ...typeLines, process_cpu_seconds_total: 10 + second },
+      })),
+      statements,
+      idleBusyAverage: 0,
+    });
+    expect(memory).toEqual({ rssPeakBytes: null, heapPeakBytes: null, heapLastMinuteBytes: null });
+    expect(host.eventLoopLagPeakSeconds).toBeNull();
   });
 
   it('구간 이름과 고르게 나눈 시간마다 작업을 나눠 센다', () => {
