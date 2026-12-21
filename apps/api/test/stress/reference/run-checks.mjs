@@ -124,9 +124,12 @@ export function nextSerial(names, stage) {
     .filter(Boolean)
     .map(([, serial, name]) => ({ serial: Number(serial), name }));
   const of = (wanted) => done.filter(({ name }) => name === wanted).map(({ serial }) => serial);
+  const serial = Math.max(0, ...done.map((one) => one.serial)) + 1;
+  // 계정 단계는 이번 번호로 새 계정을 만들고, 그 밖의 단계는 마지막에 만든 계정을 쓴다.
+  const accounts = stage === 'accounts' ? [serial] : of('accounts');
   return {
-    serial: Math.max(0, ...done.map(({ serial }) => serial)) + 1,
-    accountSerial: of('accounts').length ? Math.max(...of('accounts')) : null,
+    serial,
+    accountSerial: accounts.length ? Math.max(...accounts) : null,
     attempt: of(stage).length + 1,
   };
 }

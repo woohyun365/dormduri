@@ -15,15 +15,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 
-import { imageFingerprint } from '../../../../../infra/load-test/scripts/preflight.mjs';
-import {
-  INPUTS,
-  LOAD_HOST_ROOT,
-  readRunEnvironment,
-  referenceCommand,
-} from '../../../../../infra/load-test/scripts/run-context.mjs';
 import { seriesSum } from './measure.mjs';
 import {
   alignedStart,
@@ -38,6 +32,11 @@ import { STAGES } from './stages.js';
 
 const execute = promisify(execFile);
 const TOOLS = join(import.meta.dirname, '../../../../../infra/load-test/scripts');
+// 부하 host에 함께 놓인 도구를 실행할 때 읽는다. 정적으로 import하면 api project가 infra에 의존하게 되어 순환이 생긴다.
+const tool = (name) => import(pathToFileURL(join(TOOLS, name)).href);
+const { imageFingerprint } = await tool('preflight.mjs');
+const { INPUTS, LOAD_HOST_ROOT, readRunEnvironment, referenceCommand } =
+  await tool('run-context.mjs');
 const RESULTS = join(LOAD_HOST_ROOT, 'results');
 const K6_USER = 'dormduri-k6';
 const DEFAULT_MAIL_DELAY_MS = 200;

@@ -9,6 +9,10 @@ const GAP_SECONDS = 13;
 
 export const options = {
   ...commonOptions,
+  // 뒤 단계가 모두 이 계정을 쓴다. 1% 넘게 만들지 못하면 k6가 실패로 끝나 단계가 끝나지 않은 것이 된다.
+  thresholds: {
+    'outcome{operation:prepared,outcome:error}': [`count<=${run.accounts * 0.01}`],
+  },
   scenarios: {
     accounts: {
       executor: 'shared-iterations',

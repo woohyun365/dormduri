@@ -126,7 +126,16 @@ describe('실행 번호', () => {
   it('이름 끝의 번호를 이어 세고 마지막 계정 단계와 같은 단계의 회수를 찾는다', () => {
     const names = ['01-accounts', '02-idle', '03-burst', 'notes'];
     expect(nextSerial(names, 'burst')).toEqual({ serial: 4, accountSerial: 1, attempt: 2 });
-    expect(nextSerial([], 'accounts')).toEqual({ serial: 1, accountSerial: null, attempt: 1 });
+    expect(nextSerial([], 'accounts')).toEqual({ serial: 1, accountSerial: 1, attempt: 1 });
+    expect(nextSerial([], 'idle')).toMatchObject({ accountSerial: null });
+  });
+
+  it('계정 단계를 다시 돌리면 새 번호로 새 계정을 만든다', () => {
+    expect(nextSerial(['01-accounts', '02-idle'], 'accounts')).toEqual({
+      serial: 3,
+      accountSerial: 3,
+      attempt: 2,
+    });
   });
 });
 
