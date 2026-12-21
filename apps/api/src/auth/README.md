@@ -4,9 +4,9 @@
 
 ## Public boundary
 
-auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙이 막는다. 계정 module 밖(기능·공용
+auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test가 막는다. 계정 module 밖(기능·공용
 module)과 auth 아래·같은 줄 계정 module(`accounts`·`profiles`·`retention`)은 접근 port(`auth.module`·`access/**`·
-`application/auth-actor-context*`)만 import한다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 auth를 import할 수 있고 ESLint는
+`application/auth-actor-context*`)만 import한다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 auth를 import할 수 있고 graph test는
 이 둘의 auth import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
 mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `AuthPasswordVerifier`와
 `AuthAddressRecordEraser`를 쓴다. 그래서 이 함수들을 바꾸면 `account-lifecycle`
@@ -88,7 +88,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - Change Password는 actor/session 기준 10회/10분 admission을 expensive password hash/verify 전에 적용한다(이메일 확인 변경 route와 같은 key, 가입 admission은 `account-lifecycle` README). Global trusted-IP throttle은 보조 경계이며 login account lock과 상태를 공유하지 않는다.
 - Auth mail `ACCEPTED`는 provider 접수 상태다. 최종 delivery/bounce/complaint는 SES Configuration Set event publishing owner가 담당한다.
 - 새 `forwardRef()`로 boundary 문제를 봉합하지 않는다.
-- 계정 module 밖 production·spec code는 auth 접근 port만 import한다. raw password hash(`credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth 정책 export는 auth 밖에서 쓰지 않는다(ESLint, [API README 모듈 경계](../../README.md#9-모듈-경계)).
+- 계정 module 밖 production·spec code는 auth 접근 port만 import한다. raw password hash(`credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth 정책 export는 auth 밖에서 쓰지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test, auth 정책 export는 ESLint).
 - auth API module은 Web rendering/hook/page/component를 소유하지 않는다.
 
 ## Architecture guard
@@ -106,7 +106,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Verification/credentials use case는 각 slice가 소유한다.
 - Auth-local lifestyle parser와 generic `commands/` directory는 두지 않는다.
 - Login-attempt/security-event use case는 각각 `login-attempts/`, `security-events/` slice가 소유한다.
-- 계정 module 밖은 `auth/access/*`, `auth/application/auth-actor-context*`, `auth/auth.module`만 import한다(ESLint). Operations boundary는 조립 root(`lifecycle`)가 쓴다.
+- 계정 module 밖은 `auth/access/*`, `auth/application/auth-actor-context*`, `auth/auth.module`만 import한다(context graph test). Operations boundary는 조립 root(`lifecycle`)가 쓴다.
 - policy/domain helper는 Nest provider와 `PrismaService`를 import하지 않는 pure boundary로 유지한다.
 
 ## Where to change auth behavior
@@ -136,7 +136,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Auth table disposal tasks (session, login lock, verification code, code request log, security event): `operations/cleanup/auth-retention-disposal.tasks.ts`.
 - Verification/credential/password-hash/mail flow metrics: 각 owning slice의 `*-metrics.service.ts`(가입 metric은 `account-lifecycle`).
 - AuthModule metric definition catalog: `observability/auth-metric.definitions.ts`.
-- Auth route access matrix, domain context matrix, root-only/no-JWT architecture guard: `architecture/security/auth-access-route-matrix.spec.ts`, `architecture/domain-context/domain-context-route-matrix.spec.ts`, `architecture/domains/auth-*-boundary.spec.ts`. Import 경계와 `forwardRef` 금지는 `apps/api/eslint.config.mjs`.
+- Auth route access matrix, domain context matrix, root-only/no-JWT architecture guard: `architecture/security/auth-access-route-matrix.spec.ts`, `architecture/domain-context/domain-context-route-matrix.spec.ts`, `architecture/domains/auth-*-boundary.spec.ts`. Import 경계는 `architecture/contexts/context-graph.spec.ts`, `forwardRef` 금지는 `apps/api/eslint.config.mjs`.
 - Password policy source/import boundary: `architecture/domains/auth-password-policy-boundary.spec.ts`.
 - Shared auth request/response/policy/session contracts: `packages/account/contract/src/auth/**`; public imports use the single `@repo/account-contract` entry only.
 

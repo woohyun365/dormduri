@@ -4,7 +4,7 @@ This document is the server-side boundary map for `apps/api/src/profiles`. It ex
 
 ## Public boundary
 
-Imports into profiles follow the [API module boundary](../../README.md#9-모듈-경계) ESLint rules: feature and shared modules import
+Imports into profiles follow the [API module boundary](../../README.md#9-모듈-경계) checked by the context graph test: feature and shared modules import
 nothing from profiles and read its public contracts through `members`; the account modules above profiles (`members`,
 `account-lifecycle`) use the public contracts and providers below, not `details/`, `targets/` or `mappers/`. The stable surface is:
 
@@ -72,7 +72,7 @@ Architecture specs own cross-cutting fitness rules:
 
 - root production files allow only `profiles.module.ts` and `profiles.controller.ts`;
 - root legacy responsibility-suffix production files are not part of the final product layout;
-- who may import profiles is an ESLint rule (`apps/api/eslint.config.mjs`), and `test/architecture/domains/profiles-boundary.spec.ts`
+- who may import profiles is judged by `test/architecture/contexts/context-graph.spec.ts` from `context-manifest.json`, and `test/architecture/domains/profiles-boundary.spec.ts`
   keeps signup and nickname mutations on the one display identity policy owner;
 - the profile contract and score rule libraries (`packages/profile/contract`, `packages/profile/util`) keep one `.` entry each, guarded by their package manifests, renderer-neutral boundary specs and the project graph boundary check; the shared roommate-search contract stays under the shared package's renderer-neutral boundary spec.
 

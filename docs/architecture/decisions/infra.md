@@ -1,8 +1,8 @@
 # Infra 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-14
-**확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(repository-structure의 `infra.arch.code-unit` Legal library 표·경계 수단, 2026-12-01), [#1084의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7317774374)(`infra.arch.code-unit` 재검토 조건 판정, 2026-12-02), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(`infra.arch.code-unit` 표에 없는 tag와 contract·util 이름·외부 의존 검사, 2026-12-02), [#1161의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7459407473)(`infra.arch.code-unit` 계정·프로필 library 재검토 판정, 2026-12-06), [#289의 Sentry 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/289#issuecomment-7615474932)(observability의 `infra.obs.stack`·`infra.obs.retention-access`: 관리형 Sentry EU·Developer와 오류·span 30일, 2026-12-09), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(repository-structure의 `infra.arch.code-unit` domain data-access library 행·tag 허용·검사, 2026-12-14)
+**확인일**: 2026-12-16
+**확인 근거**: [#696](https://github.com/woohyun365/dormduri/issues/696)의 Web 단계 결정 기록 댓글(topology-runtime-config의 `infra.topo.runtime-platform`: Lightsail 4 GB host 하나, ci-cd의 `infra.ci.deploy-authority`: 승인 뒤 배포 전용 job), [#886의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/886#issuecomment-6769539474)(`infra.topo.runtime-platform`의 managed PostgreSQL 위치, data-durability-recovery의 `infra.dr.backup-mode`), [#890의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/890#issuecomment-6785250115)(ci-cd의 `infra.ci.deploy-authority` API 단계 재검토), [#974의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/974#issuecomment-7081174825)(topology-runtime-config의 `infra.topo.runtime-platform/backoffice`, ci-cd의 `infra.ci.deploy-authority` 백오피스 재검토, 2026-11-04·2026-11-22), [#1023의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1023#issuecomment-7216168685)(repository-structure의 `infra.arch.repository-shape`·`infra.arch.code-unit`·`infra.arch.test-placement`, 2026-11-26·2026-11-27), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(repository-structure의 `infra.arch.code-unit` Legal library 표·경계 수단, 2026-12-01), [#1084의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7317774374)(`infra.arch.code-unit` 재검토 조건 판정, 2026-12-02), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(`infra.arch.code-unit` 표에 없는 tag와 contract·util 이름·외부 의존 검사, 2026-12-02), [#1161의 재검토 판정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7459407473)(`infra.arch.code-unit` 계정·프로필 library 재검토 판정, 2026-12-06), [#289의 Sentry 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/289#issuecomment-7615474932)(observability의 `infra.obs.stack`·`infra.obs.retention-access`: 관리형 Sentry EU·Developer와 오류·span 30일, 2026-12-09), [#1243의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1243#issuecomment-7702797699)(repository-structure의 `infra.arch.code-unit` domain data-access library 행·tag 허용·검사, 2026-12-14), [#1375의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/1375#issuecomment-7914859574)(repository-structure의 `infra.arch.code-unit` app 안 context 폴더와 manifest 검사, 2026-12-16)
 **근거**: [Production runtime topology](../platform/production-runtime-topology.md), [Web 단계 배포](../../../infra/release/runbooks/web-stage-deploy.md), [API 단계 배포](../../../infra/release/runbooks/api-stage-deploy.md), [백오피스 단계 배포](../../../infra/release/runbooks/backoffice-stage-deploy.md), [Production environment](../../../infra/README.md#production-environment), [Observability topology](../platform/observability-topology.md), [Domain/SWE/Web/infra pack](../../development/agent-workflows/domain/swe-web/infra.md)
 
 `Domain/SWE/Web/infra` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -38,7 +38,9 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   기능 code는 app에 있다. 계정(account)과 프로필(profile)이 둘째 영역이다. auth·user contract는 account contract로, profile contract와
   그 아래층(성별·캠퍼스 enum, 단과대, 생활 습관)은 profile contract로, 궁합 점수 규칙은 profile util로 옮겼다. season·match·기숙사 상태를
   합친 현재 사용자 응답 contract는 공유 package에 남는다(account·profile이 공유 package를 import하면 package 순환이 된다). 그때까지 app
-  안에는 domain 폴더와 기술 폴더가 섞여 있다. library 이름·type·tag와 만들지 않은 type의 만들
+  안에는 domain 폴더와 기술 폴더가 섞여 있다. 한 app 안의 업무 경계는 library가 아니라 context 폴더와 manifest 검사로 둔다. 사용자 API는
+  `apps/api/context-manifest.json`과 import graph test가 context 층을 지키고(BE 결정 `be.domain.owner-unit/user-account`), 두 app이 함께 쓰는
+  code만 `packages/<domain>/<type>` library로 옮긴다. library 이름·type·tag와 만들지 않은 type의 만들
   조건은 아래 표가 원본이다. tag는 project `package.json`의 `nx.tags`이고, 모든 project(app·library·`e2e`·infra 계약 test)가 tag를 갖는다
 
   | type                               | 경로                              | package                        | tag                                      | 의존                                                                               | 상태                                                                                                                                                                                                   |
@@ -80,7 +82,11 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
 - 이전 선택: 2026-11-26 domain 경계 수단은 tag 규칙 lint(ESLint). 바꾼 이유: Nx ESLint 규칙과 Conformance 규칙 모두 새
   devDependency가 필요해, 새 dependency 없이 기존 project graph 경계 검사를 넓혀 graph의 모든 의존에 tag 허용 표를 적용한다. 출처
   #1084, Owner 확인 2026-12-01
-- 기각한 대안: app 안 기능 폴더(바뀐 부분만 검사하는 단위가 app이라 CI가 줄지 않고 경계는 손으로 쓴 lint뿐이다), domain마다
+- 이전 선택: 2026-11-26 app 안 기능 폴더를 기각(바뀐 부분만 검사하는 단위가 app이라 CI가 줄지 않고 경계는 손으로 쓴 lint뿐). 바꾼 이유:
+  사용자 API의 경계를 손 규칙이 아니라 manifest와 import graph test가 판정하게 되어 library 없이도 한 방향 층을 지킨다. CI 선택 단위가 app인 것은
+  그대로다. 출처 #1375, Owner 확인 2026-12-16
+- 기각한 대안: 사용자 API context마다 Nx library를 지금(한 app의 feature code를 package로 옮기면 Nest module·test·build 설정이 context마다
+  늘고 배포 단위는 그대로다. context 하나를 따로 배포하거나 그 test·build 시간이 app 검사 비용의 대부분이 되면 다시 본다), domain마다
   app(`apps/<domain>/{web,api}`. 배포 단위가 domain 수만큼 늘어 route·인증 공유와 CD 비용이 크다)
 - 재검토 조건: 다음 domain library도 app 넷이 모두 기대어 바뀐 library만 검사하는 lane이 줄지 않을 때, 저장소 모양을 다시 정할 때
   - 판정(2026-12-02, #1084, Owner 확인 2026-12-02): 이전 조건 "Legal library 시범에서 library 설정·build 비용이 바뀐 부분만 검사하는
@@ -103,7 +109,8 @@ test 배치 값은 [KNU domain binding](../../development/agent-workflows/domain
   남김). 그 재검토 판정과 근거 고침은 #1161, Owner 확인 2026-12-06. domain data-access library 행, `scope:shared`+`type:data-access-api`
   묶음 허용과 그 고정(`@repo/database` 하나), data-access 이름·외부 의존 검사는 #1243, Owner 확인 2026-12-14. 보존 data-access
   library 행과 retention scope 행(account contract를 엶)은 #950·#1312, Owner 확인 2026-12-16. safety contract library 행과 safety
-  scope 행(account contract를 엶)은 #1322. 알림 contract library 행과 notifications scope 행은 #1362, Owner 확인 2026-12-21
+  scope 행(account contract를 엶)은 #1322. 알림 contract library 행과 notifications scope 행은 #1362, Owner 확인 2026-12-21. 사용자 API
+  안 업무 경계(context 폴더와 manifest 검사)는 #1375, Owner 확인 2026-12-16
 - pack 결정: [infra.arch.code-unit](../../development/agent-workflows/domain/swe-web/infra.md#infraarchcode-unit)
 
 #### infra.arch.test-placement

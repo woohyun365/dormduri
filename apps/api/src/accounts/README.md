@@ -24,7 +24,7 @@ Nest module은 없다. 읽기·쓰기는 client를 받는 함수라 위 module�
 ## Hard rules
 
 - `accounts`는 위 계정 module(`auth`·`profiles`·`retention`·`members`·`account-lifecycle`)과 기능 module을 import하지 않는다. 예외는
-  모든 module이 쓰는 auth 접근 port다(ESLint).
+  모든 module이 쓰는 auth 접근 port다([API README 모듈 경계](../../README.md#9-모듈-경계)).
 - 읽기 port는 `UserAccount` row와 profiles 소유 프로필 기본 정보(`UserProfileBasics`)를 읽는다. 호출자는 row 모양이 아니라 port의 반환
   type에 기대므로 table 배치가 바뀌어도 port 안만 고친다. 비밀번호 자격 증명(`UserPasswordCredential`)은 auth와 account-lifecycle만 읽는다.
 - 계정 변경 기록은 고치거나 지우지 않는다. 운영자 행위자 칸은 두지 않는다.
