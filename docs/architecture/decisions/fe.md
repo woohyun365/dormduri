@@ -128,13 +128,17 @@
   `src/auth` controller에 page를 넘기고 그 route 파일과 auth controller는 공개 entry(`@/screens/auth`와 흐름마다 하나인
   `@/screens/auth/{login,signup,password-reset,reconsent,session-recovery}`, `@/screens/account`와 화면마다 하나인
   `@/screens/account/{password,devices,delete}`)와 `@/screens/ui/**`만 import하고 한 흐름·화면은 다른 흐름·화면의 entry를 import하지 않음,
+  `apps/web/src/app/settings-routes.test.ts`: `/settings`·`/settings/about`·`/settings/about/licenses`·`/me`·`/me/nickname`·
+  `/me/profile`·`/me/profile/{college,birth-year}`는 `src/settings` controller로 로그인을 확인하고 그 route 파일과 controller는
+  공개 entry(`@/screens/settings`)와 `@/screens/ui/**`만 import함(계정·인증 화면의 공개 entry는 이동 경로와 거절 판단),
   `apps/web/src/app/error-routes.test.ts`: `error.tsx`·`global-error.tsx`는 화면 계층에서 `@/screens/error`만 import하고 그
   `ErrorScreen`을 렌더링)와 리뷰가 확인한다([새 화면 계층 import 규칙](../../../apps/web/src/screens/README.md#import-규칙))
 - 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, `/login`, `/signup`, `/password-reset`,
-  `/reconsent`, `/account`, `/account/password`, `/account/devices`, `/account/delete`와 오류 화면(`app/error.tsx`·`app/global-error.tsx`)
-  열넷이다.
-  모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth·계정 route는
-  화면 계층 밖 controller(`src/auth`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
+  `/reconsent`, `/account`, `/account/password`, `/account/devices`, `/account/delete`, 설정·내 정보 여덟(`/settings`, `/settings/about`,
+  `/settings/about/licenses`, `/me`, `/me/nickname`, `/me/profile`, `/me/profile/college`, `/me/profile/birth-year`)과 오류
+  화면(`app/error.tsx`·`app/global-error.tsx`) 스물둘이다.
+  모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth·계정·설정 route는
+  화면 계층 밖 controller(`src/auth`, `src/settings`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
   글로 본다. 인증 화면의 공개 entry는 흐름마다 나눈다: entry 하나이면 세 화면이 모든 인증 화면의 code를 함께 받아 `/login` 첫 script가
   317.0KB였고, 나누면 293.3KB다(gzip, production build, 2026-12-12. 로그인 form은 script가 붙어야 입력을 받는다). 계정 화면의 공개
   entry도 같은 이유로 화면마다 나누고, 도착 화면과 함께 쓰는 값만 `@/screens/account`에 둔다.
@@ -147,7 +151,8 @@
 - 출처: #671, Owner 확인 2026-10-26. 두 번째 route(없는 주소)에서 결정 유지는 #913, Owner 확인 2026-11-17. Legal route(넷)에서 결정
   유지는 #1012, Owner 확인 2026-11-17. Auth route(`/login`·`/account`)에서 결정 유지는 #1198, Owner 확인 2026-12-12. 오류 화면
   route(`error.tsx`·`global-error.tsx`)에서 결정 유지는 #1198, Owner 확인 2026-12-12. 가입·비밀번호 찾기 route와 흐름마다 나눈 공개
-  entry는 #1203, Owner 확인 2026-12-12. 재동의·계정 화면 route와 화면마다 나눈 계정 공개 entry는 #1217, Owner 확인 2026-12-13
+  entry는 #1203, Owner 확인 2026-12-12. 재동의·계정 화면 route와 화면마다 나눈 계정 공개 entry는 #1217, Owner 확인 2026-12-13. 설정·내 정보 route(스물둘)에서
+  결정 유지는 #1346, Owner 확인 2026-12-21
 - pack 결정: 없음
 
 ## rendering-boundary

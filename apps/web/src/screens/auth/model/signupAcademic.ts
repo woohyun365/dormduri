@@ -1,41 +1,16 @@
 import {
-  getCollegeCatalog,
   isCollegeAvailableForCampus,
   profileBirthYearSchema,
   type Campus,
-  type CollegeCode,
 } from '@repo/profile-contract';
-import {
-  MAX_SIGNUP_AGE_YEARS,
-  MIN_SIGNUP_AGE_YEARS,
-  type SignupAccountData,
-} from './signupAccount';
+import { GENDER_OPTIONS, birthYearOptions, collegeOptions } from '../../ui/model/academicOptions';
+import type { SignupAccountData } from './signupAccount';
 import { signupAcademicCopy } from './signupCopy';
 
 export type SignupAcademicField = 'campus' | 'gender' | 'collegeCode' | 'birthYear';
 export type SignupAcademicErrors = Partial<Record<SignupAcademicField, string>>;
 
-export const GENDER_OPTIONS = [
-  { value: 'M', label: '남성' },
-  { value: 'F', label: '여성' },
-] as const;
-
-/** The colleges a member of the campus can pick today. */
-export function collegeOptions(campus: Campus | null): { value: CollegeCode; label: string }[] {
-  if (!campus) return [];
-  return getCollegeCatalog(campus)
-    .filter((college) => college.isActive)
-    .map((college) => ({ value: college.code, label: college.nameKo }));
-}
-
-/** The birth years signup takes in `currentYear`, the youngest first. */
-export function birthYearOptions(currentYear: number): number[] {
-  const youngest = currentYear - MIN_SIGNUP_AGE_YEARS;
-  return Array.from(
-    { length: MAX_SIGNUP_AGE_YEARS - MIN_SIGNUP_AGE_YEARS + 1 },
-    (_, at) => youngest - at,
-  );
-}
+export { GENDER_OPTIONS, birthYearOptions, collegeOptions };
 
 /** The account data after another campus: a college the new campus does not have is dropped. */
 export function withCampus(data: SignupAccountData, campus: Campus): SignupAccountData {

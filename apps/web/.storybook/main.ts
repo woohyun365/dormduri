@@ -105,6 +105,8 @@ const config: StorybookConfig = {
           'Components',
           ['Account Frame', 'Account Menu'],
         ],
+        'Settings',
+        ['Page', ['Hub', 'About', 'Licenses', 'Me', 'Profile', 'Nickname', 'College', 'BirthYear']],
         '*',
       ],
     },

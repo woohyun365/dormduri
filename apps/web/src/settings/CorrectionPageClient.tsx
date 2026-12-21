@@ -1,0 +1,114 @@
+'use client';
+
+import type { CollegeCode } from '@repo/profile-contract';
+import type { CurrentUserResponse } from '@repo/shared/current-user';
+import { useState } from 'react';
+import {
+  academicBlock,
+  birthYearText,
+  collegeName,
+  CorrectionScreen,
+  mapCorrectionSaveRefusal,
+  mePaths,
+  type CorrectionError,
+  type CorrectionSubmit,
+} from '@/screens/settings';
+import { birthYearOptions, collegeOptions } from '@/screens/ui/model/academicOptions';
+import { currentUserApi } from './api/currentUserApi';
+import { readAs, useMember } from './hooks/useMember';
+import { GatedPage } from './SignedInGate';
+
+type Field = 'college' | 'birthYear';
+
+const currentOf = (field: Field, { academicIdentity }: CurrentUserResponse) =>
+  field === 'college' ? academicIdentity.collegeCode : String(academicIdentity.birthYear);
+
+function optionsOf(field: Field, member: CurrentUserResponse) {
+  return field === 'college'
+    ? collegeOptions(member.user.campus)
+    : birthYearOptions(new Date().getFullYear()).map((year) => ({
+        value: String(year),
+        label: birthYearText(year),
+      }));
+}
+
+// The controller of the college's and the birth year's correction (/me/profile/college, /me/profile/birth-year). The
+// save takes both values, so the member is read once more before it and the one not corrected goes as that read says:
+// a page left open does not put back what another tab corrected. A refusal another try cannot change takes the form's
+// place (Owner ST2-Q2); the rest can be tried again.
+export default function CorrectionPageClient({ field }: { field: Field }) {
+  const { page, member, retry, setValues, sendAway } = useMember(mePaths[field]);
+  const [value, setValue] = useState<string | null>(null);
+  const [error, setError] = useState<CorrectionError | undefined>();
+  const [submit, setSubmit] = useState<CorrectionSubmit>({ status: 'idle' });
+  const values = member.status === 'ready' ? member.value : null;
+
+  function handleSubmit() {
+    if (!values) return;
+    const problem = !value ? 'required' : value === currentOf(field, values) ? 'same' : undefined;
+    setError(problem);
+    setSubmit({ status: problem ? 'idle' : 'confirming' });
+  }
+
+  async function handleConfirm() {
+    if (!value) return;
+    setSubmit({ status: 'saving' });
+    const latest = await currentUserApi.read().catch(() => null);
+    if (!latest?.ok) {
+      if (!latest || !sendAway(latest)) setSubmit({ status: 'failed' });
+      return;
+    }
+    const { academicIdentity } = latest.data;
+    const answer = await currentUserApi
+      .update({
+        academicIdentity:
+          field === 'college'
+            ? { ...academicIdentity, collegeCode: value as CollegeCode }
+            : { ...academicIdentity, birthYear: Number(value) },
+      })
+      .catch(() => null);
+    if (answer?.ok) {
+      setValues(answer.data.currentUser);
+      setSubmit({ status: 'saved' });
+      return;
+    }
+    if (answer && sendAway(answer)) return;
+    setValues(latest.data);
+    const failure = answer
+      ? mapCorrectionSaveRefusal(field, answer)
+      : ({ kind: 'failed' } as const);
+    if (failure.kind === 'blocked') setSubmit({ status: 'blocked', reason: failure.reason });
+    else if (failure.kind === 'unavailable') {
+      setSubmit({ status: 'idle' });
+      setError('unavailable');
+    } else setSubmit({ status: 'failed' });
+  }
+
+  return (
+    <GatedPage page={page}>
+      <CorrectionScreen
+        field={field}
+        member={readAs(member, (read) => ({
+          current:
+            field === 'college'
+              ? collegeName(read.user.campus, read.academicIdentity.collegeCode)
+              : birthYearText(read.academicIdentity.birthYear),
+          block: academicBlock(field, read),
+        }))}
+        options={values ? optionsOf(field, values) : []}
+        value={value}
+        error={error}
+        submit={submit}
+        onChange={(next) => {
+          setValue(next);
+          setError(undefined);
+          setSubmit({ status: 'idle' });
+        }}
+        onSubmit={handleSubmit}
+        onConfirm={() => void handleConfirm()}
+        onCancel={() => setSubmit({ status: 'idle' })}
+        onRetry={retry}
+      />
+    </GatedPage>
+  );
+}

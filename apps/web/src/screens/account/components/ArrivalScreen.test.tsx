@@ -133,4 +133,47 @@ describe('ArrivalScreen', () => {
       screen.queryByRole('complementary', { name: revisionNoticeCopy.regionLabel }),
     ).toBeNull();
   });
+
+  // Owner ST2-Q1: the route gives no `activity` until /settings and /me open, so this card keeps the account rows.
+  it('puts the notices in place of the account rows and before the logout once the activity pages are open', () => {
+    const { container } = render(
+      <ArrivalScreen logout="idle" onLogout={vi.fn()} activity={{ unreadCount: 3 }} />,
+    );
+
+    const main = screen.getByRole('main');
+    expect(
+      within(main)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/notices']);
+    const notices = within(main).getByRole('link', { name: '공지' });
+    const logout = within(main).getByRole('button', { name: arrivalCopy.logout });
+    expect(notices.compareDocumentPosition(logout)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      [...container.querySelectorAll('header a')].map((link) => link.getAttribute('href')),
+    ).toEqual([AUTH_ARRIVAL_PATH, '/notifications', '/support', '/me', '/settings']);
+  });
+
+  it.each([undefined, { unreadCount: 0 }])(
+    'stands a notice band under the bar and a window over the screen with activity %o',
+    (activity) => {
+      const topNotice = vi.fn((width: string) => <p data-width={width}>점검 안내</p>);
+      render(
+        <ArrivalScreen
+          logout="idle"
+          onLogout={vi.fn()}
+          activity={activity}
+          topNotice={topNotice}
+          overlay={<div role="dialog" aria-label="공지" />}
+        />,
+      );
+
+      const band = screen.getByText('점검 안내');
+      expect(band.dataset.width).toContain('max-w-110');
+      expect(band.compareDocumentPosition(screen.getByRole('main'))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(screen.getByRole('dialog', { name: '공지' })).toBeInTheDocument();
+    },
+  );
 });

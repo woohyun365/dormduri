@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-20",
-    "basis": "#1322"
+    "date": "2026-12-21",
+    "basis": "#1346"
   },
   "productRoots": [
     "apps/**",
@@ -226,6 +226,16 @@
     {
       "globs": ["apps/web/src/screens/account/**", "apps/web/src/app/account/**"],
       "domains": ["account", "authentication"]
+    },
+    {
+      "globs": [
+        "apps/web/src/screens/settings/**",
+        "apps/web/src/settings/**",
+        "apps/web/src/app/settings/**",
+        "apps/web/src/app/me/**",
+        "apps/web/src/app/api/users/me/**"
+      ],
+      "domains": ["account", "authentication", "profile-model"]
     },
     {
       "globs": ["apps/web/src/screens/account/model/deleteCopy.ts"],

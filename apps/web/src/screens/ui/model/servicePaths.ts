@@ -10,6 +10,9 @@ export const servicePaths = {
   newInquiry: '/support/inquiries/new',
   records: '/account/records',
   blocks: '/account/blocks',
+  // The member's own hub (profile, activity, safety) and the settings hub, behind the bar's person icon and gear.
+  me: '/me',
+  settings: '/settings',
 } as const;
 
 export type ServicePage = keyof typeof servicePaths;
