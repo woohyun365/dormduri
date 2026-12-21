@@ -110,6 +110,7 @@ function makeDeps(
     eraseInTransaction: vi.fn().mockResolvedValue(AUTH_SUBJECT_KEY),
     eraseRecoveryEmailInTransaction: vi.fn().mockResolvedValue(true),
   };
+  const sessionEndSignal = { send: vi.fn().mockResolvedValue(undefined) };
 
   return {
     command: createRequestAccountDeletionCommand({
@@ -118,8 +119,10 @@ function makeDeps(
       seasonsService: seasonsService as unknown as SeasonContextPort,
       passwordVerifier,
       addressRecordEraser,
+      sessionEndSignal,
     }),
     addressRecordEraser,
+    sessionEndSignal,
     prisma,
     retentionWorkerPrisma,
     seasonsService,
@@ -714,7 +717,7 @@ describe('replayAccountDeletion (backup restore replay)', () => {
 
   it('비밀번호 확인 없이 원래 탈퇴 시각으로 같은 탈퇴를 하고 system 행위자로 남긴다', async () => {
     const tx = makeAcceptedPathTx();
-    const { command, passwordVerifier, addressRecordEraser } = makeDeps({ tx });
+    const { command, passwordVerifier, addressRecordEraser, sessionEndSignal } = makeDeps({ tx });
 
     await expect(command.replayAccountDeletion('user-1', { deletedAt: ORIGINAL })).resolves.toBe(
       'deleted',
@@ -741,6 +744,7 @@ describe('replayAccountDeletion (backup restore replay)', () => {
       where: { userId: 'user-1', revokedAt: null },
       data: { revokedAt: ORIGINAL },
     });
+    expect(sessionEndSignal.send).toHaveBeenCalledExactlyOnceWith(tx, ['user-1']);
     const [[auditCreateArgs]] = tx.userDisplayIdentityNicknameChangeEvent.create.mock.calls as [
       [{ data: { actorType?: string; actorId?: string; changedAt?: Date } }],
     ];

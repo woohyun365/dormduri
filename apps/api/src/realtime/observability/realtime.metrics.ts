@@ -5,6 +5,7 @@ import {
   type DomainMetricsPort,
 } from '../../platform/observability/metrics/domain-metrics.port.js';
 import type { RealtimeConnectionRateLimitScope } from '../connection/realtime-connection-limiter.service.js';
+import type { RealtimeDisconnectReason } from '@repo/shared/realtime';
 import type { RealtimeAdapterMessageRejection } from '../transport/realtime-adapter-pool.js';
 import { REALTIME_HANDSHAKE_NAMESPACE_LABEL } from '../realtime.constants.js';
 import type {
@@ -20,6 +21,9 @@ export type RealtimeHandshakeRejectionReason = 'origin' | 'rate_limit';
  */
 export type RealtimeAuthFailureReason =
   'ticket_invalid' | 'synthetic_account' | 'ticket_unavailable';
+
+/** `partial`: the reconsent gate of some sessions could not be read again; the next recheck retries them. */
+export type RealtimeConnectionJudgmentOutcome = 'success' | 'partial' | 'failure';
 
 type DispatcherMetrics = {
   totalClaimed: number;
@@ -127,6 +131,38 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
   recordConnectionAuthFailure(namespace: string, reason: RealtimeAuthFailureReason) {
     this.authFailures.set(reason, (this.authFailures.get(reason) ?? 0) + 1);
     this.recordRejection({ namespace, reason, scope: 'auth' });
+  }
+
+  /** The server closed an open connection because its session ended, its account is restricted or it owes reconsent. */
+  recordConnectionClosed(reason: RealtimeDisconnectReason) {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.incrementCounter({
+        name: 'api_realtime_connection_closes_total',
+        labels: { reason },
+      }),
+    );
+  }
+
+  /** A judgment a signal, a new connection or an expiry started, of the connections it concerns. */
+  recordConnectionJudgment(outcome: RealtimeConnectionJudgmentOutcome, seconds: number) {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.observeHistogram({
+        name: 'api_realtime_connection_judgment_duration_seconds',
+        labels: { outcome },
+        value: seconds,
+      }),
+    );
+  }
+
+  /** One recheck of every open connection of this instance. */
+  recordConnectionRecheck(outcome: RealtimeConnectionJudgmentOutcome, seconds: number) {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.observeHistogram({
+        name: 'api_realtime_connection_recheck_duration_seconds',
+        labels: { outcome },
+        value: seconds,
+      }),
+    );
   }
 
   /** The platform LISTEN connection is up (1) or down (0); it reads 0 until the first connect. */

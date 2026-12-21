@@ -78,7 +78,7 @@ export class RenewSessionCommand {
       );
 
       if (tokenClassification === 'unknown') {
-        await this.repository.revokeSessionById(tx, session.id, databaseNow);
+        await this.repository.revokeSessionById(tx, session, databaseNow);
         return { kind: 'reused' as const, userId: session.userId };
       }
 
@@ -96,6 +96,7 @@ export class RenewSessionCommand {
       const rotation = await this.repository.rotateRenewalToken(tx, {
         ...reconsentGate,
         sessionId: session.id,
+        userId: session.userId,
         currentRefreshTokenHash,
         nextRenewalTokenHash,
         nextAccessTokenHash,

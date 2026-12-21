@@ -10,20 +10,25 @@ describe('RevokeOtherDevicesCommand', () => {
   const prisma = {
     authSession: { updateMany: vi.fn() },
     getDatabaseNow: vi.fn(),
+    $transaction: vi.fn(),
   };
+  const sessionEndSignal = { send: vi.fn() };
   const securityEvents = {
     recordSafely: vi
       .fn<(input: AuthSecurityEventInput) => Promise<void>>()
       .mockResolvedValue(undefined),
   };
   const command = new RevokeOtherDevicesCommand(
-    new AuthSessionRepository(prisma as never),
+    new AuthSessionRepository(prisma as never, sessionEndSignal as never),
     securityEvents as never,
   );
 
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.getDatabaseNow.mockResolvedValue(databaseNow);
+    prisma.$transaction.mockImplementation((callback: (tx: unknown) => unknown) =>
+      callback({ authSession: prisma.authSession }),
+    );
   });
 
   it('요청 session을 뺀 그 회원의 끝나지 않은 session을 update 한 번으로 끝내고 끝낸 수를 돌려준다', async () => {
@@ -43,6 +48,10 @@ describe('RevokeOtherDevicesCommand', () => {
       },
       data: { revokedAt: databaseNow },
     });
+    expect(sessionEndSignal.send).toHaveBeenCalledExactlyOnceWith(
+      { authSession: prisma.authSession },
+      ['user-1'],
+    );
   });
 
   it('보안 사건 SESSION_REVOKED에 사유 other_devices와 끝낸 수를 남기고 session id는 싣지 않는다', async () => {
@@ -71,6 +80,7 @@ describe('RevokeOtherDevicesCommand', () => {
       success: true,
       revokedCount: 0,
     });
+    expect(sessionEndSignal.send).not.toHaveBeenCalled();
 
     expect(securityEvents.recordSafely).toHaveBeenCalledWith(
       expect.objectContaining({ metadata: { reason: 'other_devices', revokedCount: 0 } }),

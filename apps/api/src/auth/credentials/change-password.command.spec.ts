@@ -49,6 +49,7 @@ describe('changePassword command', () => {
   const sessionService = {
     prepareSessionIssue: vi.fn(),
     appendPreparedSession: vi.fn(),
+    signalSessionEnd: vi.fn(),
   };
   const securityEvents = {
     recordInTransaction: vi.fn(),
@@ -152,6 +153,10 @@ describe('changePassword command', () => {
       where: { userId: 'user-1', revokedAt: null },
       data: { revokedAt: databaseNow },
     });
+    expect(sessionService.signalSessionEnd).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ accountChangeEvent: prisma.accountChangeEvent }),
+      'user-1',
+    );
     expect(sessionService.prepareSessionIssue).toHaveBeenCalledWith(
       'user-1',
       'test@kangwon.ac.kr',

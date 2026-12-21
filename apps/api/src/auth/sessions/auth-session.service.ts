@@ -7,6 +7,10 @@ import type {
   ApiSessionResponse,
 } from '@repo/account-contract';
 import type { AuthRequestContext } from '../domain/auth-request-context.js';
+import {
+  AccountSessionEndSignal,
+  type AccountSessionEndSignalClient,
+} from './account-session-end-signal.js';
 import { CurrentSessionQuery } from './current-session.query.js';
 import { IssueSessionCommand } from './issue-session.command.js';
 import type { AuthSessionIssueResult, PreparedSessionIssue } from './issue-session.command.js';
@@ -32,6 +36,7 @@ export class AuthSessionService {
     private readonly listSessionsQuery: ListSessionsQuery,
     private readonly revokeOtherSessionCommand: RevokeOtherSessionCommand,
     private readonly revokeOtherDevicesCommand: RevokeOtherDevicesCommand,
+    private readonly sessionEndSignal: AccountSessionEndSignal,
   ) {}
 
   getSession(
@@ -71,6 +76,11 @@ export class AuthSessionService {
     prepared: PreparedSessionIssue,
   ): Promise<void> {
     await this.issueSessionCommand.appendPreparedSession(client, prepared);
+  }
+
+  /** For a credential change that ends the member's sessions in its own transaction (AU-R163). */
+  signalSessionEnd(tx: AccountSessionEndSignalClient, userId: string): Promise<void> {
+    return this.sessionEndSignal.send(tx, [userId]);
   }
 
   renewSession(

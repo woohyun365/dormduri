@@ -5,11 +5,11 @@ import { AuthSessionRepository } from './auth-session.repository.js';
 export class RevokeSessionsCommand {
   constructor(private readonly repository: AuthSessionRepository) {}
 
-  async revokeSessionIds(sessionIds: string[], revokedAt: Date) {
+  async revokeSessionIds(sessionIds: string[], userIds: string[], revokedAt: Date) {
     if (sessionIds.length === 0) {
       return { count: 0 };
     }
 
-    return this.repository.revokeSessionsByIds(sessionIds, revokedAt);
+    return this.repository.revokeSessionsByIds(sessionIds, userIds, revokedAt);
   }
 }

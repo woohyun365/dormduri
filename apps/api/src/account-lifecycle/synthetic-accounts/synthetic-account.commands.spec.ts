@@ -21,7 +21,8 @@ describe('synthetic account commands', () => {
     runSerializableTransaction: vi.fn(),
   };
   const nicknamePolicy = { validate: vi.fn() };
-  const deps = { prisma, nicknamePolicy } as never;
+  const sessionEndSignal = { send: vi.fn() };
+  const deps = { prisma, nicknamePolicy, sessionEndSignal } as never;
 
   const input: CreateSyntheticAccountInput = {
     kind: 'SYNTHETIC_UNATTENDED',
@@ -168,6 +169,7 @@ describe('synthetic account commands', () => {
         where: { userId: 'synthetic-1', revokedAt: null },
         data: { revokedAt: NOW },
       });
+      expect(sessionEndSignal.send).toHaveBeenCalledExactlyOnceWith(tx, ['synthetic-1']);
       expect(tx.accountChangeEvent.create).toHaveBeenCalledWith({
         data: {
           userId: 'synthetic-1',

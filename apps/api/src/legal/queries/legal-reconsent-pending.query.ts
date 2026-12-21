@@ -84,19 +84,45 @@ export interface LegalReconsentGateState {
   readonly nextCheckAt: Date | null;
 }
 
+/** When the approved, not withdrawn versions that ask again take effect. */
+export interface LegalReconsentSchedule {
+  /** The latest of them already in effect; a member judged before it must be judged again. */
+  readonly latestEffectiveAt: Date | null;
+  /** The earliest of them not in effect yet. */
+  readonly nextEffectiveAt: Date | null;
+}
+
+function reconsentScheduleOf(versions: readonly LegalVersion[], now: Date): LegalReconsentSchedule {
+  const instants = versions
+    .filter((version) => version.consentRequired)
+    .map((version) => legalEffectiveInstant(version.effectiveDate))
+    .sort((left, right) => left.getTime() - right.getTime());
+  return {
+    latestEffectiveAt: instants.findLast((instant) => instant.getTime() <= now.getTime()) ?? null,
+    nextEffectiveAt: instants.find((instant) => instant.getTime() > now.getTime()) ?? null,
+  };
+}
+
+/**
+ * The effective times the open realtime connections are judged against (authentication AU-R163). A session signed in
+ * before a version was approved does not carry that version's time in its own check time.
+ */
+export async function readLegalReconsentSchedule(
+  client: Pick<Prisma.TransactionClient, 'legalDocumentVersion'>,
+  now: Date,
+): Promise<LegalReconsentSchedule> {
+  const versions = await findPublishedLegalVersions(client, LEGAL_CONSENT_KINDS, now);
+  return reconsentScheduleOf(versions.map(toLegalVersion), now);
+}
+
 export async function readLegalReconsentGate(
   client: LegalReconsentReadClient,
   userId: string,
   now: Date,
 ): Promise<LegalReconsentGateState> {
   const { versions, agreedIds } = await readReconsentInputs(client, userId, now);
-  const scheduledAsks = versions
-    .filter((version) => version.consentRequired)
-    .map((version) => legalEffectiveInstant(version.effectiveDate))
-    .filter((instant) => instant.getTime() > now.getTime())
-    .sort((left, right) => left.getTime() - right.getTime());
   return {
     pending: pendingOf(versions, agreedIds, now).length > 0,
-    nextCheckAt: scheduledAsks[0] ?? null,
+    nextCheckAt: reconsentScheduleOf(versions, now).nextEffectiveAt,
   };
 }

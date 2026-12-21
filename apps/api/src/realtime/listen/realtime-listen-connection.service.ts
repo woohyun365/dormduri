@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   Inject,
   Injectable,
@@ -15,11 +14,17 @@ import {
   stripPrismaConnectionOptions,
 } from '../../platform/database/prisma.service.js';
 import { RealtimeMetricsService } from '../observability/realtime.metrics.js';
+import {
+  assertRealtimeListenChannel,
+  realtimeListenChannelName,
+} from './realtime-listen-channel-names.js';
 import type {
   RealtimeListenHandlers,
   RealtimeListenPort,
   RealtimeListenSubscription,
 } from './realtime-listen.port.js';
+
+export { realtimeListenChannelName } from './realtime-listen-channel-names.js';
 
 type DatabaseSettings = ConfigType<typeof databaseConfig>;
 
@@ -47,9 +52,6 @@ export const REALTIME_LISTEN_RECONNECT_MAX_DELAY_MS = 30_000;
  */
 export const REALTIME_LISTEN_PING_INTERVAL_MS = 30_000;
 export const REALTIME_LISTEN_PING_TIMEOUT_MS = 10_000;
-// A PostgreSQL channel is an identifier: at most 63 bytes. The quoted LISTEN takes no double quote.
-const CHANNEL_PATTERN = /^[A-Za-z0-9_.:#/@-]+$/u;
-const CHANNEL_MAX_BYTES = 63;
 
 export class RealtimeListenPingTimeoutError extends Error {
   constructor() {
@@ -60,17 +62,6 @@ export class RealtimeListenPingTimeoutError extends Error {
 
 interface Subscriber {
   readonly handlers: RealtimeListenHandlers;
-}
-
-export function realtimeListenChannelName(base: string, schema: string | null): string {
-  if (!schema || schema === 'public') return base;
-  return `${base}@${createHash('sha256').update(schema).digest('hex').slice(0, 12)}`;
-}
-
-function assertChannel(channel: string) {
-  if (!CHANNEL_PATTERN.test(channel) || Buffer.byteLength(channel) > CHANNEL_MAX_BYTES) {
-    throw new Error('[RealtimeListen] invalid channel name');
-  }
 }
 
 function errorType(error: unknown) {
@@ -111,7 +102,7 @@ export class RealtimeListenConnectionService
 
   channelName(base: string): string {
     const channel = realtimeListenChannelName(base, this.settings.runtimeSchema);
-    assertChannel(channel);
+    assertRealtimeListenChannel(channel);
     return channel;
   }
 
@@ -119,7 +110,7 @@ export class RealtimeListenConnectionService
     channel: string,
     handlers: RealtimeListenHandlers,
   ): Promise<RealtimeListenSubscription> {
-    assertChannel(channel);
+    assertRealtimeListenChannel(channel);
     const subscriber: Subscriber = { handlers };
     let channelSubscribers = this.subscribers.get(channel);
     const isNewChannel = !channelSubscribers;

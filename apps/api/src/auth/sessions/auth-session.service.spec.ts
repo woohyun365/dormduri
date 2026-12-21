@@ -49,7 +49,9 @@ describe('AuthSessionService', () => {
     legalAcceptanceRecord: { findMany: vi.fn() },
     getDatabaseNow: vi.fn(),
     runSerializableTransaction: vi.fn(),
+    $transaction: vi.fn(),
   };
+  const sessionEndSignal = { send: vi.fn() };
   const securityEvents = {
     recordSafely: vi
       .fn<(arg0: AuthSecurityEventInput) => Promise<void>>()
@@ -59,7 +61,7 @@ describe('AuthSessionService', () => {
     recordRenewal: vi.fn(),
   };
 
-  const repository = new AuthSessionRepository(prisma as never);
+  const repository = new AuthSessionRepository(prisma as never, sessionEndSignal as never);
   const currentSessionQuery = new CurrentSessionQuery(repository, securityEvents as never);
   const issueSessionCommand = new IssueSessionCommand(repository);
   const authSettings = {
@@ -87,6 +89,7 @@ describe('AuthSessionService', () => {
     new ListSessionsQuery(repository),
     new RevokeOtherSessionCommand(repository, securityEvents as never),
     new RevokeOtherDevicesCommand(repository, securityEvents as never),
+    sessionEndSignal as never,
   );
 
   beforeEach(() => {
@@ -106,6 +109,9 @@ describe('AuthSessionService', () => {
         legalDocumentVersion: prisma.legalDocumentVersion,
         legalAcceptanceRecord: prisma.legalAcceptanceRecord,
       }),
+    );
+    prisma.$transaction.mockImplementation((callback: (tx: unknown) => unknown) =>
+      callback({ authSession: { updateMany: prisma.authSession.updateMany } }),
     );
   });
 
