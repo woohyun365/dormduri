@@ -21,8 +21,10 @@ const AUTH_ROUTES = ['/login', '/signup', '/password-reset'] as const;
 const PROTECTED_PREFIXES = [
   '/account',
   '/main',
+  '/me',
   '/notifications',
   '/reconsent',
+  '/settings',
   '/support',
 ] as const;
 const AUTH_COOKIE_NAMES = [
@@ -102,8 +104,10 @@ export const config = {
     '/password-reset',
     '/account/:path*',
     '/main/:path*',
+    '/me/:path*',
     '/notifications/:path*',
     '/reconsent/:path*',
+    '/settings/:path*',
     '/support/:path*',
   ],
 };

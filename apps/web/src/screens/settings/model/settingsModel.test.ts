@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { servicePaths } from '@/screens/ui/model/servicePaths';
+import { buildVersion } from './buildVersion';
+import { meSections, openMeRows } from './meRows';
+import { aboutCopy, nicknameCopy } from './settingsCopy';
+import { settingsSections } from './settingsRows';
+
+describe('buildVersion', () => {
+  it('shows the first letters of the commit and words for a build of our own', () => {
+    expect(buildVersion('afe0bb20'.repeat(5))).toBe('afe0bb2');
+    for (const release of [undefined, '', 'local-rehearsal', 'afe0bb20', `${'g'.repeat(40)}`]) {
+      expect(buildVersion(release)).toBe(aboutCopy.developmentVersion);
+    }
+  });
+});
+
+describe('the member hub rows', () => {
+  it('opens no row until its page comes', () => {
+    expect(meSections(openMeRows)).toEqual([]);
+  });
+
+  it('draws the open rows in the fixed order and no section without one', () => {
+    const keys = meSections(['request', 'notices']).map((section) => [
+      section.key,
+      section.rows.map((row) => row.key),
+    ]);
+    expect(keys).toEqual([['activity', ['notices', 'request']]]);
+    // The data request starts an inquiry of the account kind.
+    expect(meSections(['request'])[0]?.rows[0]?.href).toBe(
+      `${servicePaths.newInquiry}?category=ACCOUNT`,
+    );
+  });
+});
+
+describe('the settings hub rows', () => {
+  it('opens every page before the member is read and leaves only the value out', () => {
+    const hrefs = (email: string | null) =>
+      settingsSections(email === null ? null : { email }).map((section) =>
+        section.rows.map((row) => row.href),
+      );
+    expect(hrefs(null)).toEqual([
+      [undefined, '/account/password', '/account/devices', '/account/delete'],
+      ['/terms', '/privacy'],
+      ['/settings/about'],
+    ]);
+    expect(hrefs('member@example.com')).toEqual(hrefs(null));
+    expect(settingsSections(null)[0]?.rows[0]?.value).toBeUndefined();
+  });
+});
+
+describe('the nickname question', () => {
+  it.each([
+    ['감자두리', "'감자두리'로"],
+    ['달', "'달'로"],
+    ['곰', "'곰'으로"],
+    ['bear', "'bear'(으)로"],
+  ])('ends %s with the right particle', (next, words) => {
+    expect(nicknameCopy.confirm.detail(next)).toContain(words);
+  });
+});

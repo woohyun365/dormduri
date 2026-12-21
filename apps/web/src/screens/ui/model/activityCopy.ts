@@ -9,6 +9,8 @@ export const activityCopy = {
   support: '고객센터',
   records: '신고·제재 기록',
   blocks: '차단 관리',
+  me: '내 정보',
+  settings: '설정',
   unread: (count: number) => `안 읽은 알림 ${count}개`,
   back: '이전 화면으로',
   login: '로그인',

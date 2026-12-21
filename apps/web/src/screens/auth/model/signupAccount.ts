@@ -1,8 +1,10 @@
 import type { Campus, CollegeCode } from '@repo/profile-contract';
 
 /** The ages signup takes, counted in birth years from the current year. */
-export const MIN_SIGNUP_AGE_YEARS = 18;
-export const MAX_SIGNUP_AGE_YEARS = 30;
+export {
+  MIN_SELECTABLE_AGE_YEARS as MIN_SIGNUP_AGE_YEARS,
+  MAX_SELECTABLE_AGE_YEARS as MAX_SIGNUP_AGE_YEARS,
+} from '../../ui/model/academicOptions';
 
 export interface SignupAccountData {
   nickname: string;
