@@ -91,6 +91,11 @@ export const WEB_ENV_KEYS = [
     requirement: 'safe-default',
   },
   {
+    key: 'DORMDURI_REALTIME_SOCKET_ORIGIN',
+    scope: 'runtime-server',
+    requirement: 'safe-default',
+  },
+  {
     key: 'WEB_BFF_OPERATIONAL_LOGGING_ENABLED',
     scope: 'runtime-server',
     requirement: 'safe-default',
@@ -149,6 +154,8 @@ export type WebServerEnv = {
   publicApiBase: string;
   /** Absolute directory of the legal last success files. */
   legalLastSuccessDirectory: string;
+  /** Origin the browser opens the realtime socket on: the app's own unless a target sets another. */
+  realtimeSocketOrigin: string;
   operationalTelemetry: WebOperationalTelemetryEnv;
   sentry: WebSentryEnv;
 };
@@ -168,6 +175,7 @@ export const webEnvDefaults = {
   apiUpstreamUrl: DEFAULT_API_UPSTREAM_URL,
   publicApiBase: DEFAULT_PUBLIC_API_BASE,
   legalLastSuccessDirectory: DEFAULT_LEGAL_LAST_SUCCESS_DIR,
+  realtimeSocketOrigin: DEFAULT_APP_URL,
   operationalTelemetry: {
     environment: 'local',
     release: 'development',
@@ -377,6 +385,35 @@ export function parseLegalLastSuccessDirectory(rawEnv: RawWebEnv): string {
   return directory;
 }
 
+/**
+ * The value is what the ticket response carries, so it is an origin and nothing more: a path, query or credentials
+ * would be dropped by the browser and hide a wrong setting.
+ */
+function parseRealtimeSocketOrigin(
+  rawEnv: RawWebEnv,
+  appUrl: URL,
+  runtimeMode: WebRuntimeMode,
+): string {
+  const key = 'DORMDURI_REALTIME_SOCKET_ORIGIN';
+  const value = readEnvValue(rawEnv, key);
+  if (!value) return appUrl.origin;
+
+  const { url } = normalizeHttpUrl(value, key);
+  if (url.origin !== value) {
+    throw new WebEnvValidationError(
+      `${key} must be an origin without a path, query or credentials.`,
+      `${key}_NOT_AN_ORIGIN`,
+    );
+  }
+  if (runtimeMode === 'production' && url.protocol !== 'https:') {
+    throw new WebEnvValidationError(
+      `${key} must use https in production runtime.`,
+      `${key}_HTTPS_REQUIRED_IN_PRODUCTION`,
+    );
+  }
+  return url.origin;
+}
+
 export function parseWebServerEnv(
   rawEnv: RawWebEnv,
   runtimeMode: WebRuntimeMode = normalizeWebRuntimeMode(rawEnv.NODE_ENV),
@@ -409,6 +446,7 @@ export function parseWebServerEnv(
     apiUpstreamUrl: apiUpstreamUrl.value,
     publicApiBase: normalizePublicApiBase(publicApiBaseInput ?? DEFAULT_PUBLIC_API_BASE),
     legalLastSuccessDirectory,
+    realtimeSocketOrigin: parseRealtimeSocketOrigin(rawEnv, appUrl.url, runtimeMode),
     operationalTelemetry: parseOperationalTelemetryEnv(rawEnv, runtimeMode),
     sentry: parseWebSentryEnv(rawEnv, runtimeMode),
   };
