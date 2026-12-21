@@ -7,6 +7,8 @@
 #   뜬다(BAD_OBS_UP은 실패). 실행 중 Alloy는 /tmp/running_obs(관측 설정 digest의 label 한 글자)에 둔다
 # - compose exec backoffice-api: metric smoke(BAD_METRICS label은 실패)
 # - compose run bootstrap-owner: 등록 code JSON을 표준 출력에 낸다(BOOTSTRAP_EXIT가 있으면 그 code)
+# - compose run owner-recovery: 동작에 맞는 JSON을 표준 출력에 낸다. RECOVERY_REFUSAL이면 그 이유로 거절(exit 2), RECOVERY_EXIT이면 그 code로
+#   끝난다
 # - ps·port: 묶음 container 셋과 ingress publish(BAD_PUBLISH label은 0.0.0.0에 publish한 것처럼 보인다)
 . /work/common.sh
 echo "docker $*" >>/tmp/docker.log
@@ -80,6 +82,23 @@ case "${sub}" in
     ;;
   run)
     [ -f /tmp/running ] || exit 1
+    # 실제 compose처럼 one-off는 자기 profile을 켰을 때만 있다.
+    case "${services}:${profiles}" in
+      'bootstrap-owner: bootstrap' | 'owner-recovery: owner-recovery') ;;
+      *) exit 8 ;;
+    esac
+    if [ "${services}" = owner-recovery ]; then
+      if [ -n "${RECOVERY_REFUSAL:-}" ]; then
+        echo "{\"event\":\"backoffice_owner_recovery_refused\",\"action\":\"issue-password-reset\",\"reason\":\"${RECOVERY_REFUSAL}\"}" >&2
+        exit 2
+      fi
+      [ -z "${RECOVERY_EXIT:-}" ] || exit "${RECOVERY_EXIT}"
+      case "$*" in
+        *'--action revoke-owner '*) echo '{"event":"backoffice_owner_revoked"}' ;;
+        *) echo '{"event":"backoffice_password_reset_issued","code":"fakeresetcode-0123456789","expiresAt":"2026-11-22T00:15:00.000Z"}' ;;
+      esac
+      exit 0
+    fi
     if [ -n "${BOOTSTRAP_EXIT:-}" ]; then
       echo '{"event":"backoffice_bootstrap_owner_refused"}' >&2
       exit "${BOOTSTRAP_EXIT}"

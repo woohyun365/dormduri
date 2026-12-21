@@ -23,7 +23,8 @@ Web 단계 CD가 쓰는 계정 resource와 관측 도구 접속의 정책 원본
   네 백오피스 repository(`dormduri/backoffice-api`·`backoffice-web`·`backoffice-ingress`·`backoffice-observability-config`)만
   다루고, deploy role은 environment
   `production-backoffice`에서만 `dormduri-backoffice-deploy` document를 tag `dormduri-deploy-target=backoffice-app` node에 부른다.
-  첫 owner 등록 code document(`dormduri-backoffice-bootstrap-owner`)는 어느 OIDC role도 부르지 못한다
+  첫 owner 등록 code document(`dormduri-backoffice-bootstrap-owner`)와 앱 밖 owner 명령 document
+  (`dormduri-backoffice-owner-recovery`)는 어느 OIDC role도 부르지 못한다
 - `iam/backoffice-host-role.ecr-pull.json`·`iam/backoffice-host-role.secrets-read.json`: 백오피스 host role
   (`dormduri-backoffice-host-ssm`, trust는 `host-role.trust.json`과 같음)이 네 백오피스 repository에서 image를 받고 Secrets Manager
   `/dormduri/production/backoffice` 하나만 읽는 권한. User host role과 서로의 repository·secret에 닿지 않는다

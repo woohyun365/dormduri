@@ -7,6 +7,7 @@ import type { AdminRequestSession } from '../../platform/http/request-context.js
 import type { BackofficeMetrics } from '../../platform/observability/backoffice-metrics.js';
 import { addMs, MINUTE_MS, type Clock } from '../../platform/time/clock.js';
 import { generateOpaqueToken } from '../crypto/tokens.js';
+import { revokePendingPasswordResets } from '../password/password-reset.js';
 import { invitationCodeHash } from '../registration/admin-registration.service.js';
 import type { AdminSessionService } from '../session/admin-session.service.js';
 
@@ -21,8 +22,8 @@ export interface IssuedInvitation {
 
 /**
  * Operator accounts (OA-R1, OA-R6). An invitation gives no role; roles come from approval requests.
- * Deactivation ends the account's sessions and roles the same day, deletes its credentials and
- * keeps the row so audit rows still point at it.
+ * Deactivation ends the account's sessions, roles and pending password reset code the same day,
+ * deletes its credentials and keeps the row so audit rows still point at it.
  */
 export class AdminAccountsService {
   constructor(
@@ -186,6 +187,7 @@ export class AdminAccountsService {
       await tx.adminPasskeyCredential.deleteMany({ where: { accountId } });
       await tx.adminTotpCredential.deleteMany({ where: { accountId } });
       await tx.adminRecoveryCode.deleteMany({ where: { accountId } });
+      await revokePendingPasswordResets(tx, accountId, now);
       await this.sessions.revokeAllForAccount(tx, accountId, 'ACCOUNT_DEACTIVATED', now);
       const roles = await this.roles.activeRoles(tx, accountId);
       for (const role of roles) {

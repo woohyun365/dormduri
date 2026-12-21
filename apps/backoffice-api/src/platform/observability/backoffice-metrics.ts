@@ -1,7 +1,7 @@
 import { collectDefaultMetrics, Counter, Gauge, Registry } from '@prometheus-io/client';
 
 /**
- * Security events the alert rules read (OA-R2, OA-R5, OA-R9, OA-R12; `permission_denied` is a guard refusal, a burst of
+ * Security events the alert rules read (OA-R2, OA-R5, OA-R9, OA-R12, OA-R13; `permission_denied` is a guard refusal, a burst of
  * which pages the Owner; `bulk_target_view` is a target view past one operator's hourly limit). Labels are fixed values;
  * no account, email or code ever becomes a label.
  */
@@ -15,6 +15,7 @@ export const SECURITY_EVENTS = [
   'audit_write_failed',
   'permission_denied',
   'bulk_target_view',
+  'password_reset_issued',
 ] as const;
 export type SecurityEvent = (typeof SECURITY_EVENTS)[number];
 
@@ -35,6 +36,7 @@ export const RETENTION_STEPS = [
   'sessions',
   'webauthn_challenges',
   'invitations',
+  'password_resets',
 ] as const;
 export type RetentionStep = (typeof RETENTION_STEPS)[number];
 /** Where a cleanup run can stop: `start` is the database clock read before the first step. */
@@ -76,6 +78,9 @@ export class BackofficeMetrics {
   private readonly reportCaseUnreviewedOldest: Gauge<'risk_tier'>;
   private readonly reportCaseUnreviewedNewest: Gauge<'risk_tier'>;
   private readonly operationsCollectorLastSuccess: Gauge;
+  private readonly outOfBandOwnerActionRows: Gauge;
+  private outOfBandOwnerActionRowsExposed = false;
+  private readonly outOfBandOwnerActionJobLastSuccess: Gauge;
   private readonly tableDeadTupleRatio: Gauge<'table'>;
   private readonly tableDeadTuples: Gauge<'table'>;
   private readonly tableLastAutovacuum: Gauge<'table'>;
@@ -85,7 +90,7 @@ export class BackofficeMetrics {
     collectDefaultMetrics({ register: this.registry });
     this.securityEvents = new Counter({
       name: 'backoffice_security_events_total',
-      help: 'Backoffice security events by kind (account lock, recovery login, role change, self approval, bootstrap, audit write failure, permission refusal, bulk target view).',
+      help: 'Backoffice security events by kind (account lock, recovery login, role change, self approval, bootstrap, audit write failure, permission refusal, bulk target view, password reset code issued).',
       labelNames: ['event'],
       registers: [this.registry],
     });
@@ -145,6 +150,17 @@ export class BackofficeMetrics {
       help: 'Unix time of the last successful operations queue read; process start until the first one.',
       registers: [this.registry],
     });
+    // Exposed from the first reading on: a 0 before it would make old rows look like new ones.
+    this.outOfBandOwnerActionRows = new Gauge({
+      name: 'backoffice_out_of_band_owner_action_rows',
+      help: 'Audit rows of the out-of-band owner commands (owner revoke, password reset issue by the system actor).',
+      registers: [],
+    });
+    this.outOfBandOwnerActionJobLastSuccess = new Gauge({
+      name: 'backoffice_out_of_band_owner_action_job_last_success_timestamp_seconds',
+      help: 'Unix time of the last successful out-of-band owner action read; process start until the first one.',
+      registers: [this.registry],
+    });
     this.tableDeadTupleRatio = new Gauge({
       name: 'backoffice_db_table_dead_tuple_ratio',
       help: 'Dead tuples per live tuple of a delete-heavy admin table (pg_stat_user_tables).',
@@ -163,8 +179,9 @@ export class BackofficeMetrics {
       labelNames: ['table'],
       registers: [this.registry],
     });
-    // A collector that never succeeds after a restart goes stale ten minutes after the start.
+    // A job that never succeeds after a restart goes stale ten minutes after the start.
     this.operationsCollectorLastSuccess.set(Date.now() / 1_000);
+    this.outOfBandOwnerActionJobLastSuccess.set(Date.now() / 1_000);
     for (const tier of OPERATIONS_RISK_TIER_LABELS) {
       this.reportCaseUnreviewed.set({ risk_tier: tier }, 0);
       this.reportCaseUnreviewedOldest.set({ risk_tier: tier }, 0);
@@ -216,6 +233,16 @@ export class BackofficeMetrics {
       this.reportCaseUnreviewedNewest.set({ risk_tier: tier }, line.newestReceivedEpochSeconds);
     }
     this.operationsCollectorLastSuccess.set(at.getTime() / 1_000);
+  }
+
+  /** Sets the out-of-band owner action count, then the success time (`at` is the database time). */
+  outOfBandOwnerActionsRead(rows: number, at: Date): void {
+    this.outOfBandOwnerActionRows.set(rows);
+    if (!this.outOfBandOwnerActionRowsExposed) {
+      this.registry.registerMetric(this.outOfBandOwnerActionRows);
+      this.outOfBandOwnerActionRowsExposed = true;
+    }
+    this.outOfBandOwnerActionJobLastSuccess.set(at.getTime() / 1_000);
   }
 
   tableMaintenance(rows: readonly TableMaintenanceReading[]): void {

@@ -1,6 +1,6 @@
 # apps/backoffice-web
 
-운영자가 SSM 포트 포워딩의 `http://localhost:4300`으로 여는 백오피스 화면과 BFF다. 로그인·초대 등록·복구 로그인, 운영자 계정·초대,
+운영자가 SSM 포트 포워딩의 `http://localhost:4300`으로 여는 백오피스 화면과 BFF다. 로그인·초대 등록·복구 로그인·비밀번호 재설정, 운영자 계정·초대,
 권한 요청·승인, 법적 문서의 초안·게시·철회(§8), 감사 목록과 월 점검 기록, 내 보안 설정을 보인다. 운영자 접근 규칙의 원본은
 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 업무 판정은 [백오피스 API](../backoffice-api/README.md)가 한다.
 이 문서는 화면과 BFF가 그 규칙을 어디서 지키는지와 실행·test 방법을 설명한다.
@@ -19,20 +19,20 @@
 
 ## 2. 구조
 
-| 위치                                 | 책임                                                                                                                                                                            |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/proxy.ts`                       | 모든 page 요청의 nonce CSP(§5)                                                                                                                                                  |
-| `src/bff/`                           | 출처 대조(`request-guard.ts`), session cookie, 활동 header, upstream client, BFF route wrapper                                                                                  |
-| `src/app/api/**`                     | BFF route 30개. 모두 `bffMutation`으로 만든 POST(초안 저장만 upstream `PUT`, §3)                                                                                                |
-| `src/server/`                        | server render read: session gate(`requireFullSession`·`requireRecoverySession`), 화면 read                                                                                      |
-| `src/app/(auth)/**`                  | 로그인·초대 등록·복구 로그인 page. layout은 인증 카드(`AuthCard`)                                                                                                               |
-| `src/app/(console)/**`               | 로그인 뒤 page: 홈, 운영자 계정, 권한 요청, 법적 문서(문서 판·판 상세, 초안 목록·편집, 게시 요청), 감사 기록, 내 보안 설정. layout은 console 셸                                 |
-| `src/screens/<기능>/`                | 화면 component. `console/`은 셸(menu 묶음 `navigation.ts`, `ConsoleFrame`), `credentials/`는 TOTP·복구 code 한 번 보기를 등록·보안 화면이 같이 씀, `feedback/`은 없는 화면·오류 |
-| `src/client/`                        | browser의 BFF 호출과 passkey 의식(`@simplewebauthn/browser`)·재인증                                                                                                             |
-| `src/ui/`                            | 공통 부품(단추·입력·카드·상태 표시·안내 문단·표·drawer·확인 창 등), 로고 사본, 오류 문구, 한국어 이름표, KST 시각 표시. 디자인 지침은 [`src/ui/README.md`](./src/ui/README.md)  |
-| `src/app/globals.css`                | 시각 값 token 원본(`@theme`, 폭별 값은 `@media`). 화면은 token 이름만 쓰고 ESLint가 그 밖의 값을 막는다                                                                         |
-| `src/security/`                      | CSP와 공통 보안 header 값                                                                                                                                                       |
-| `.storybook/`, `src/**/__stories__/` | Storybook 설정과 story(가짜 fixture, 디자인 지침 ⑨)                                                                                                                             |
+| 위치                                 | 책임                                                                                                                                                                                                              |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/proxy.ts`                       | 모든 page 요청의 nonce CSP(§5)                                                                                                                                                                                    |
+| `src/bff/`                           | 출처 대조(`request-guard.ts`), session cookie, 활동 header, upstream client, BFF route wrapper                                                                                                                    |
+| `src/app/api/**`                     | BFF route 33개. 모두 `bffMutation`으로 만든 POST(초안 저장만 upstream `PUT`, §3)                                                                                                                                  |
+| `src/server/`                        | server render read: session gate(`requireFullSession`·`requireRecoverySession`), 화면 read                                                                                                                        |
+| `src/app/(auth)/**`                  | 로그인·초대 등록·복구 로그인·비밀번호 재설정 page. layout은 인증 카드(`AuthCard`)                                                                                                                                 |
+| `src/app/(console)/**`               | 로그인 뒤 page: 홈, 운영자 계정, 권한 요청, 법적 문서(문서 판·판 상세, 초안 목록·편집, 게시 요청), 감사 기록, 내 보안 설정. layout은 console 셸                                                                   |
+| `src/screens/<기능>/`                | 화면 component. `console/`은 셸(menu 묶음 `navigation.ts`, `ConsoleFrame`), `credentials/`는 한 번만 보이는 값(TOTP·복구 code·재설정 code)과 새 비밀번호 입력을 여러 화면이 같이 씀, `feedback/`은 없는 화면·오류 |
+| `src/client/`                        | browser의 BFF 호출과 passkey 의식(`@simplewebauthn/browser`)·재인증                                                                                                                                               |
+| `src/ui/`                            | 공통 부품(단추·입력·카드·상태 표시·안내 문단·표·drawer·확인 창 등), 로고 사본, 오류 문구, 한국어 이름표, KST 시각 표시. 디자인 지침은 [`src/ui/README.md`](./src/ui/README.md)                                    |
+| `src/app/globals.css`                | 시각 값 token 원본(`@theme`, 폭별 값은 `@media`). 화면은 token 이름만 쓰고 ESLint가 그 밖의 값을 막는다                                                                                                           |
+| `src/security/`                      | CSP와 공통 보안 header 값                                                                                                                                                                                         |
+| `.storybook/`, `src/**/__stories__/` | Storybook 설정과 story(가짜 fixture, 디자인 지침 ⑨)                                                                                                                                                               |
 
 ## 3. BFF와 session
 
@@ -50,7 +50,7 @@
   출처 대조가 browser가 보내는 위조 요청을 막고, 운영자 컴퓨터 안 process가 cookie를 재사용하는 것은 막지 못한다(전용 browser
   profile 안내는 배포 runbook).
 - 재인증이 필요한 작업(권한 요청·승인·거절, 법적 문서 게시·철회 요청과 그 승인·거절, 계정 비활성화, TOTP·복구 code 재발급,
-  passkey 추가. 백오피스 API README의 목록과 같다)은 API가 `reauthentication_required`로 답하면 화면이 passkey 재인증을 한 번
+  비밀번호 변경, 비밀번호 재설정 code 발급, passkey 추가. 백오피스 API README의 목록과 같다)은 API가 `reauthentication_required`로 답하면 화면이 passkey 재인증을 한 번
   하고 같은 작업을 다시 보낸다(`withReauthentication`). passkey 추가는 등록 선택지 요청만 이 wrapper로 보내고, 기기 확인 뒤의
   등록 요청이 5분을 넘겨 거절되면 실패 문구를 보인다.
 - 모든 route는 `src/app/api/bff-route-table.test.ts`의 표와 같아야 한다. 표는 route마다 접근 방식, upstream path, 요청 fixture,
@@ -129,7 +129,8 @@ schema에 운영과 같은 role bootstrap·migration·grant 표를 적용한 뒤
 JSON 가져오기 → 편집 → 게시 요청 → 첫 게시의 1인 자기 승인(본문 전체 확인) → 그 판으로 새 일반 초안 → 대조표 확인 뒤 승인 →
 시행 예정 판의 철회 요청과 승인 → 요청 취소·초안 버림을 지난다(1인 예외는 승인 권한 계정이 owner 하나일 때라 둘째 owner 전).
 이어 둘째 owner의 역할 요청·법적 문서 게시 요청 거절, 요청 취소, 초대 취소, 계정 비활성화, 월 점검 기록, TOTP·복구 code 재발급, 다른 기기 passkey 추가, TOTP·복구 code 복구
-로그인과 복구 session의 passkey 등록으로 모든 BFF route를 실제 API로 한 번씩 지난다. 모든 page의 CSP 위반 0, cookie 속성, 보안
+로그인과 복구 session의 passkey 등록, 비밀번호 변경과 재설정 code로 모든 BFF route를 실제 API로 한 번씩 지난다.
+모든 page의 CSP 위반 0, cookie 속성, 보안
 header, 가짜 시계로 16분을 보낸 page의 요청 0과 idle 안내, 비활성화된 운영자의 끝난 접속 안내(새 page의 `/login?ended=closed`, 열려
 있던 page의 셸 안내), 감사 표의 복구 로그인 이름, 위조 출처 403, axe 검사 한 번을 본다.
 `e2e/cross-port-request.spec.ts`는 다른 localhost port에 띄운 page의 이미지·prefetch를 실제 Chromium이 `Sec-Fetch-Site: same-site`로

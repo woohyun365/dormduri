@@ -216,6 +216,11 @@ AdminInvitation,backoffice_runtime,UPDATE,usedAt acceptedAccountId revokedAt
 AdminInvitation,backoffice_retention,SELECT,id expiresAt usedAt revokedAt
 AdminInvitation,backoffice_retention,DELETE,
 AdminInvitation,app_readonly,SELECT,-secret -content
+AdminPasswordReset,backoffice_runtime,SELECT INSERT,
+AdminPasswordReset,backoffice_runtime,UPDATE,usedAt revokedAt
+AdminPasswordReset,backoffice_retention,SELECT,id expiresAt usedAt revokedAt
+AdminPasswordReset,backoffice_retention,DELETE,
+AdminPasswordReset,app_readonly,SELECT,-secret -content
 AdminSession,backoffice_runtime,SELECT INSERT,
 AdminSession,backoffice_runtime,UPDATE,lastActivityAt reauthenticatedAt revokedAt revocationReason
 AdminSession,backoffice_retention,SELECT,id lastActivityAt absoluteExpiresAt revokedAt

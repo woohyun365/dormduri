@@ -20,6 +20,7 @@ infra/user-host/api/ses-credentials/dormduri-api-ses-credentials.json
 infra/user-host/api/host-tools/dormduri-api-host-tools.json
 infra/backoffice-host/ssm/dormduri-backoffice-deploy.json
 infra/backoffice-host/ssm/dormduri-backoffice-bootstrap-owner.json
+infra/backoffice-host/ssm/dormduri-backoffice-owner-recovery.json
 
 # Next.js generated typing artifact; Next rewrites quote style during build.
 **/next-env.d.ts

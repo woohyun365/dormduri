@@ -18,6 +18,7 @@ describe('backoffice records cleanup', () => {
       'sessions',
       'webauthn_challenges',
       'invitations',
+      'password_resets',
     ]);
   });
 

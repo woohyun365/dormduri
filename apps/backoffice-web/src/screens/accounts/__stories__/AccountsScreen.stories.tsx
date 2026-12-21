@@ -7,6 +7,7 @@ import {
   invitationCreated,
   longAccountList,
   manyAccountList,
+  passwordResetIssued,
 } from '../../../ui/__stories__/fixtures';
 import { consoleFrame } from '../../../ui/__stories__/frames';
 import { AccountsScreen } from '../AccountsScreen';
@@ -18,7 +19,7 @@ const meta = {
   title: 'Accounts/Screen',
   component: AccountsScreen,
   decorators: [consoleFrame],
-  args: { data: accountList, selfAccountId: OWNER_ID, canDeactivate: true },
+  args: { data: accountList, selfAccountId: OWNER_ID, canDeactivate: true, canResetPassword: true },
   parameters: { nextjs: { navigation: { pathname: '/accounts' } } },
 } satisfies Meta<typeof AccountsScreen>;
 
@@ -92,6 +93,20 @@ export const Deactivated: Story = {
     );
     // The row's button leaves with the refreshed row in the app, so focus waits on the result.
     await waitFor(() => expect(result).toHaveFocus());
+  },
+};
+
+/** The password reset code shown once under the page title, with whose account it is for. */
+export const PasswordResetIssued: Story = {
+  beforeEach: () =>
+    answerBff({
+      [`/api/accounts/${accountList.accounts[1]!.id}/password-reset`]: passwordResetIssued,
+    }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getAllByRole('button', { name: /^비밀번호 재설정 code 발급/u })[0]!,
+    );
+    await canvas.findByTestId('password-reset-code');
   },
 };
 

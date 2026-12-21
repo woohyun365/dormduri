@@ -18,6 +18,7 @@ export default async function AccountsPage() {
       data={accounts.data}
       selfAccountId={session.account.id}
       canDeactivate={hasPermission(session, 'admin:account:deactivate')}
+      canResetPassword={hasPermission(session, 'admin:account:password-reset')}
     />
   );
 }

@@ -905,6 +905,14 @@ AdminInvitation,expiresAt,operational
 AdminInvitation,usedAt,operational
 AdminInvitation,revokedAt,operational
 AdminInvitation,createdAt,operational
+AdminPasswordReset,id,reference
+AdminPasswordReset,accountId,reference
+AdminPasswordReset,codeHash,secret
+AdminPasswordReset,issuedByAccountId,reference
+AdminPasswordReset,expiresAt,operational
+AdminPasswordReset,usedAt,operational
+AdminPasswordReset,revokedAt,operational
+AdminPasswordReset,createdAt,operational
 AdminSession,id,reference
 AdminSession,accountId,reference
 AdminSession,tokenHash,secret

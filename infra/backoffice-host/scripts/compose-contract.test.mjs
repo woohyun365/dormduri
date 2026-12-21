@@ -18,7 +18,7 @@ const repoRoot = resolve(import.meta.dirname, '../../..');
 const contract = readSecretContract(repoRoot);
 const ALLOY = `grafana/alloy:v1.21.3@sha256:${'a'.repeat(64)}`;
 
-// The shape `docker compose --profile bootstrap config --format json` renders for infra/backoffice-host/compose.yml.
+// The shape `docker compose --profile bootstrap --profile owner-recovery config --format json` renders for infra/backoffice-host/compose.yml.
 // validate-compose runs the same checks on the real file; these fixtures prove each check rejects a weakened boundary.
 function service(name, networks, extra = {}) {
   return {
@@ -93,6 +93,14 @@ function validConfig() {
         image: ENV.BACKOFFICE_API_IMAGE,
         profiles: ['bootstrap'],
         entrypoint: ['./entrypoint.sh', 'node', 'dist/cli/bootstrap-owner.js'],
+        restart: 'no',
+        logging: { driver: 'none' },
+        volumes: apiSecrets,
+      }),
+      'owner-recovery': service('owner-recovery', ['backoffice-egress'], {
+        image: ENV.BACKOFFICE_API_IMAGE,
+        profiles: ['owner-recovery'],
+        entrypoint: ['./entrypoint.sh', 'node', 'dist/cli/owner-recovery.js'],
         restart: 'no',
         logging: { driver: 'none' },
         volumes: apiSecrets,
@@ -222,6 +230,11 @@ test('each weakened container boundary is rejected', () => {
         driver: 'json-file',
         options: { 'max-size': '10m', 'max-file': '3' },
       }),
+    'an owner recovery log': (config) =>
+      (config.services['owner-recovery'].logging = {
+        driver: 'json-file',
+        options: { 'max-size': '10m', 'max-file': '3' },
+      }),
     'Web reaches out': (config) =>
       (config.services['backoffice-web'].networks['backoffice-egress'] = {}),
     'ingress on the app network': (config) =>
@@ -242,6 +255,23 @@ test('each weakened container boundary is rejected', () => {
     'bootstrap without profile': (config) => delete config.services['bootstrap-owner'].profiles,
     'bootstrap with another image': (config) =>
       (config.services['bootstrap-owner'].image = ENV.BACKOFFICE_WEB_IMAGE),
+    'owner recovery behind the bootstrap profile': (config) =>
+      (config.services['owner-recovery'].profiles = ['bootstrap']),
+    'owner recovery with another image': (config) =>
+      (config.services['owner-recovery'].image = ENV.BACKOFFICE_WEB_IMAGE),
+    'owner recovery running the bootstrap command': (config) =>
+      (config.services['owner-recovery'].entrypoint =
+        config.services['bootstrap-owner'].entrypoint),
+    'owner recovery that restarts': (config) =>
+      (config.services['owner-recovery'].restart = 'unless-stopped'),
+    'owner recovery on the app network': (config) =>
+      (config.services['owner-recovery'].networks['backoffice-app'] = {}),
+    'owner recovery with an extra mount': (config) =>
+      (config.services['owner-recovery'].volumes = [
+        ...config.services['owner-recovery'].volumes,
+        { type: 'bind', source: '/etc', target: '/host-etc', read_only: true },
+      ]),
+    'no owner recovery': (config) => delete config.services['owner-recovery'],
     'API behind a profile': (config) => (config.services['backoffice-api'].profiles = ['x']),
     'Alloy outside the observability profile': (config) => delete config.services.alloy.profiles,
     'Alloy behind the bootstrap profile': (config) =>
@@ -284,7 +314,7 @@ test('each weakened container boundary is rejected', () => {
           ? '--server.http.listen-addr=0.0.0.0:12345'
           : arg,
       )),
-    'a sixth service': (config) => (config.services.extra = config.services['backoffice-web']),
+    'a seventh service': (config) => (config.services.extra = config.services['backoffice-web']),
   };
   for (const [name, mutate] of Object.entries(cases)) {
     assert.notDeepEqual(weakened(mutate), [], `${name} must be rejected`);

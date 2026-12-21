@@ -1,9 +1,9 @@
 // 백오피스 host compose(infra/backoffice-host/compose.yml)의 구조 계약(backoffice-foundation D-BF2·D-BF13·D-BF15).
-// `docker compose --profile bootstrap config --format json` 결과를 받아 어긋난 점의 목록을 돌려준다(빈 목록 = 통과).
+// `docker compose --profile bootstrap --profile owner-recovery config --format json` 결과를 받아 어긋난 점의 목록을 돌려준다(빈 목록 = 통과).
 // validate-compose가 실제 파일에, test가 fixture에 쓴다.
 // 기준: host publish는 admin ingress의 `127.0.0.1:4300 → 8080` 한 줄뿐(다른 service·다른 주소·IPv6·여러 줄은 실패, Lightsail
 // 방화벽은 같은 계정 사설 IP traffic을 막지 않는다). read-only root·tmpfs·capability 모두 제거·no-new-privileges, root는 Docker
-// socket을 읽는 Alloy만, memory는 infrastructure-target readiness의 백오피스 시작값, json-file 10MB × 3(bootstrap-owner는 log 없음),
+// socket을 읽는 Alloy만, memory는 infrastructure-target readiness의 백오피스 시작값, json-file 10MB × 3(one-off 둘은 log 없음),
 // network는 고정 subnet 넷(publish·egress bridge, front·app internal)이고 direct routing 보호를 끄는 driver option이 없다.
 // secret은 contract의 파일만 읽기 전용 파일 mount로 받는다(API 넷, Alloy 셋).
 import { readFileSync } from 'node:fs';
@@ -15,7 +15,13 @@ export const BACKOFFICE_MEMORY_LIMITS = Object.freeze({
   'backoffice-web': 256 * MiB,
   'backoffice-api': 512 * MiB,
   'bootstrap-owner': 256 * MiB,
+  'owner-recovery': 256 * MiB,
   alloy: 96 * MiB,
+});
+// 1회용 code를 표준 출력으로 내는 one-off. 자기 profile에만 있고 restart·log 없이 API image와 API secret으로 돈다.
+const ONE_OFFS = Object.freeze({
+  'bootstrap-owner': { profile: 'bootstrap', command: 'dist/cli/bootstrap-owner.js' },
+  'owner-recovery': { profile: 'owner-recovery', command: 'dist/cli/owner-recovery.js' },
 });
 export const PUBLISHED_PORT = Object.freeze({
   service: 'backoffice-ingress',
@@ -42,6 +48,7 @@ const SERVICE_NETWORKS = Object.freeze({
   'backoffice-web': ['backoffice-app', 'backoffice-front'],
   'backoffice-api': ['backoffice-app', 'backoffice-egress'],
   'bootstrap-owner': ['backoffice-egress'],
+  'owner-recovery': ['backoffice-egress'],
   alloy: ['backoffice-app', 'backoffice-egress', 'backoffice-front'],
 });
 export const API_SECRET_TARGET = '/run/secrets/dormduri-backoffice';
@@ -108,12 +115,12 @@ function hardeningProblems(name, service) {
     problems.push(`${name}: memory limit differs from the infrastructure-target start value`);
   if (!Number.isInteger(service.deploy?.resources?.limits?.pids))
     problems.push(`${name}: no pids limit`);
-  const restart = name === 'bootstrap-owner' ? 'no' : 'unless-stopped';
+  const restart = name in ONE_OFFS ? 'no' : 'unless-stopped';
   if ((service.restart ?? 'no') !== restart)
     problems.push(`${name}: restart policy is not ${restart}`);
   const logging = service.logging ?? {};
-  if (name === 'bootstrap-owner') {
-    if (logging.driver !== 'none') problems.push(`${name}: keeps a log of the registration code`);
+  if (name in ONE_OFFS) {
+    if (logging.driver !== 'none') problems.push(`${name}: keeps a log of its one-time code`);
   } else if (
     logging.driver !== 'json-file' ||
     logging.options?.['max-size'] !== '10m' ||
@@ -220,7 +227,7 @@ export function checkBackofficeCompose(config, { contract, pins = {}, environmen
   if (config.name !== 'dormduri-backoffice')
     problems.push('name: the project is not dormduri-backoffice');
   if (sorted(Object.keys(services)) !== sorted(Object.keys(BACKOFFICE_MEMORY_LIMITS))) {
-    problems.push(`services ${Object.keys(services).join(', ')} differ from the backoffice five`);
+    problems.push(`services ${Object.keys(services).join(', ')} differ from the backoffice six`);
     return problems;
   }
   for (const [name, service] of Object.entries(services))
@@ -251,20 +258,22 @@ export function checkBackofficeCompose(config, { contract, pins = {}, environmen
   if ((api.volumes ?? []).length !== contract.apiFiles.length)
     problems.push('backoffice-api: mounts more than its secret files');
 
-  const bootstrap = services['bootstrap-owner'];
-  if (JSON.stringify(bootstrap.profiles ?? []) !== '["bootstrap"]')
-    problems.push('bootstrap-owner: is not behind the bootstrap profile');
-  if (bootstrap.image !== api.image) problems.push('bootstrap-owner: does not run the API image');
-  if (!(bootstrap.entrypoint ?? []).includes('dist/cli/bootstrap-owner.js'))
-    problems.push('bootstrap-owner: does not run the bootstrap-owner command');
-  problems.push(...secretMountProblems('bootstrap-owner', bootstrap, apiSecrets));
-  if ((bootstrap.volumes ?? []).length !== contract.apiFiles.length)
-    problems.push('bootstrap-owner: mounts more than its secret files');
+  for (const [name, { profile, command }] of Object.entries(ONE_OFFS)) {
+    const oneOff = services[name];
+    if (JSON.stringify(oneOff.profiles ?? []) !== JSON.stringify([profile]))
+      problems.push(`${name}: is not behind the ${profile} profile`);
+    if (oneOff.image !== api.image) problems.push(`${name}: does not run the API image`);
+    if (!(oneOff.entrypoint ?? []).includes(command))
+      problems.push(`${name}: does not run the ${name} command`);
+    problems.push(...secretMountProblems(name, oneOff, apiSecrets));
+    if ((oneOff.volumes ?? []).length !== contract.apiFiles.length)
+      problems.push(`${name}: mounts more than its secret files`);
+  }
   for (const [name, service] of Object.entries(services)) {
-    if (name !== 'bootstrap-owner' && name !== 'alloy' && service.profiles?.length)
+    if (!(name in ONE_OFFS) && name !== 'alloy' && service.profiles?.length)
       problems.push(`${name}: is behind a profile`);
   }
-  // Alloy는 `observability` profile에만 있고 image는 백오피스 관측 설정 image의 판 조각이 준다(앱 rollout·bootstrap-owner는 판
+  // Alloy는 `observability` profile에만 있고 image는 백오피스 관측 설정 image의 판 조각이 준다(앱 rollout·one-off는 판
   // 조각 없이 Alloy를 profile 밖에 둔다, 저장소 구조 Phase S5b).
   if (JSON.stringify(services.alloy.profiles ?? []) !== '["observability"]')
     problems.push('alloy: is not behind the observability profile');

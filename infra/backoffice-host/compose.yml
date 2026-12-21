@@ -1,4 +1,4 @@
-# 백오피스 host 묶음 compose(admin ingress·backoffice-web·backoffice-api·Alloy와 one-off bootstrap-owner, 동작 설명:
+# 백오피스 host 묶음 compose(admin ingress·backoffice-web·backoffice-api·Alloy와 one-off 둘(bootstrap-owner·owner-recovery), 동작 설명:
 # infra/backoffice-host/README.md "백오피스 host 묶음", backoffice-foundation D-BF2·D-BF13·D-BF15·D-BF16).
 # 배포 document(ssm/deploy.sh)가 이 파일을 document 안에 담아 `/opt/dormduri/releases/backoffice/<release>/compose.yml`에 쓰고,
 # 그 release의 기록이 이 파일을 가리킨다. rollback은 기록된 파일로 띄운다. 경로는 host 절대 경로만 쓴다.
@@ -6,7 +6,7 @@
 #   traffic을 막지 않으므로 다른 interface에 publish하지 않는다). Web·API port는 internal network에만 있다.
 # - image는 registry digest 참조만 받는다(Alloy image는 관측 설정 image의 판 조각이 정한다). secret은 document가 Secrets Manager
 #   백오피스 묶음에서 꺼내 쓴 host 파일만 파일 단위로 읽기 전용으로 받는다(API 넷, Alloy 셋).
-# - bootstrap-owner one-off는 log를 남기지 않는다(출력의 1회용 등록 code가 host log·Loki로 가지 않게, D-BF13).
+# - one-off 둘은 log를 남기지 않는다(출력의 1회용 code가 host log·Loki로 가지 않게, D-BF13).
 name: dormduri-backoffice
 
 x-hardening: &hardening
@@ -121,12 +121,30 @@ services:
       backoffice-egress: {}
     deploy: { resources: { limits: { memory: 256M, pids: 128 } } }
 
+  # 앱 밖 owner 회수·비밀번호 재설정 code one-off(OA-R14). owner-recovery document만 `run`으로 부른다. 실행 방식은 위와 같다.
+  owner-recovery:
+    <<: *hardening
+    image: ${BACKOFFICE_API_IMAGE:?BACKOFFICE_API_IMAGE must be a registry digest reference}
+    profiles: ['owner-recovery']
+    entrypoint: ['./entrypoint.sh', 'node', 'dist/cli/owner-recovery.js']
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Seoul
+    volumes: *api-secrets
+    restart: 'no'
+    tmpfs: ['/tmp:size=16m,mode=1777']
+    # 출력(재설정 code)은 SSM 결과로만 간다. json-file에 남기지 않는다.
+    logging: { driver: none }
+    networks:
+      backoffice-egress: {}
+    deploy: { resources: { limits: { memory: 256M, pids: 128 } } }
+
   # 관측(D-BF15). compose project `dormduri-backoffice`의 세 service log와 API metric·readiness probe·host 지표를 user host의 관측
   # 수신 gateway로 보낸다. Docker socket·host `/`·`/proc`·`/sys`를 읽기 전용으로 읽어 root(0:473)로 돈다. 이 host에는 Alloy를 network로
   # 긁는 쪽이 없으므로 HTTP server(UI·component API)는 container 안 loopback에만 연다. 설정은 document가 백오피스 관측 설정 image를
   # 펼친 디렉터리의 alloy/를, 수신 주소·token과 metric token은 root 소유 0400 파일을 읽는다. 관측이 멈춰도 운영자 요청은 막히지 않는다.
   # image 줄이 없고 `observability` profile에만 있다. document의 관측 단계만 관측 설정 image의 판 조각
-  # (infra/backoffice-host/alloy/compose.images.yml)을 이 파일 뒤에 넘기고 profile을 켠다. 앱 rollout·bootstrap-owner는 판 조각 없이
+  # (infra/backoffice-host/alloy/compose.images.yml)을 이 파일 뒤에 넘기고 profile을 켠다. 앱 rollout·one-off는 판 조각 없이
   # Alloy를 profile 밖에 둔다.
   alloy:
     <<: *hardening

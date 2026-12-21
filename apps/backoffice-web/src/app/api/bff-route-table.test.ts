@@ -177,6 +177,16 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     page: { scope: 'FULL', totp: TOTP, recoveryCodes: RECOVERY_CODES },
     issuesSession: true,
   },
+  'auth/password-reset': {
+    access: 'public',
+    upstream: '/auth/password-reset',
+    body: { code: 'c'.repeat(16), newPassword: 'p'.repeat(12) },
+  },
+  'auth/password': {
+    access: 'session',
+    upstream: '/auth/password',
+    body: { newPassword: 'p'.repeat(12) },
+  },
   'auth/logout': { access: 'session', upstream: '/auth/logout' },
   'auth/passkeys/options': {
     access: 'session',
@@ -225,6 +235,11 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     access: 'session',
     upstream: `/accounts/${ID}/deactivate`,
     body: { reason: '퇴직' },
+  },
+  'accounts/[accountId]/password-reset': {
+    access: 'session',
+    upstream: `/accounts/${ID}/password-reset`,
+    upstreamBody: { resetId: ID, code: 'c'.repeat(43), expiresAt: NOW },
   },
   'access/requests': {
     access: 'session',
