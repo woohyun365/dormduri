@@ -45,7 +45,8 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed' | 'mai
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its kind, state and day on top,
 // the messages in order (the member's on the brand's weak color), and the way to answer while it is open. An appeal
 // names what it is about, and the sent line says when its result comes. An inquiry the operators asked about says so
-// above the answer box; a closed one has no box and leads to a new inquiry. While answers are also mailed, the member
+// above the answer box; a closed one has no box and leads to a new inquiry, and an answer it refused stays under that,
+// to copy. While answers are also mailed, the member
 // can turn that off, a closed inquiry included. An inquiry the member cannot see reads as not found,
 // never as someone else's. From 2xl the member's inquiries stand beside it with this inquiry's row marked (Owner
 // OUX-Q16).
@@ -55,6 +56,7 @@ export function InquiryDetailScreen({
   unreadCount,
   justSent = false,
   reply = 'idle',
+  unsentReply = null,
   mail = 'idle',
   focus = null,
   onReply,
@@ -69,6 +71,8 @@ export function InquiryDetailScreen({
   /** Opened right after writing it: the sent line stands on top. */
   justSent?: boolean;
   reply?: ReplySubmit;
+  /** An answer the inquiry refused because it had just been closed: kept on the page, to copy into a new inquiry. */
+  unsentReply?: string | null;
   mail?: MailOff;
   focus?: FocusRequest<InquiryFocusTarget> | null;
   onReply?: (body: string) => void;
@@ -155,17 +159,27 @@ export function InquiryDetailScreen({
             </ol>
           </PageSection>
           {inquiry.value.status === 'CLOSED' ? (
-            <Callout
-              tone="info"
-              title={copy.closed.title}
-              detail={copy.closed.detail}
-              focusRef={closed}
-              action={
-                <Link href={serviceRoute(servicePaths.newInquiry)} className={secondaryButton}>
-                  {copy.closed.action}
-                </Link>
-              }
-            />
+            <>
+              <Callout
+                tone="info"
+                title={copy.closed.title}
+                detail={copy.closed.detail}
+                focusRef={closed}
+                action={
+                  <Link href={serviceRoute(servicePaths.newInquiry)} className={secondaryButton}>
+                    {copy.closed.action}
+                  </Link>
+                }
+              />
+              {unsentReply === null ? null : (
+                <PageSection title={copy.unsent.title}>
+                  <p className="text-body-sm text-fg-muted">{copy.unsent.detail}</p>
+                  <p className="rounded-panel border border-stroke-subtle bg-layer-default p-4 text-body-sm break-words whitespace-pre-line">
+                    {unsentReply}
+                  </p>
+                </PageSection>
+              )}
+            </>
           ) : (
             <Reply
               key={inquiry.value.messages.length}

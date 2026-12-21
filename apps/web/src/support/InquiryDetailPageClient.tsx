@@ -24,8 +24,8 @@ const closedNow = (read: SupportTicketDetailResponse): SupportTicketDetailRespon
 });
 
 // One inquiry's controller (/support/inquiries/[id]). An answer joins the thread as the service wrote it. An inquiry
-// closed while the page was open refuses the answer, so the page reads it again and shows it closed. A not-found one
-// (deleted, or another member's) reads as missing.
+// closed while the page was open refuses the answer, so the page reads it again and shows it closed, with what the
+// member wrote still there to copy. A not-found one (deleted, or another member's) reads as missing.
 export default function InquiryDetailPageClient({
   id,
   justSent,
@@ -44,6 +44,7 @@ export default function InquiryDetailPageClient({
   const wide = useWideWindow();
   const list = useSupportRead(supportApi.inquiries, { when: page.signedIn && wide });
   const [reply, setReply] = useState<ReplySubmit>('idle');
+  const [unsentReply, setUnsentReply] = useState<string | null>(null);
   const [mail, setMail] = useState<MailOff>('idle');
   const { focus, askFocus } = useFocusRequests<InquiryFocusTarget>();
 
@@ -61,6 +62,7 @@ export default function InquiryDetailPageClient({
     if (answer?.code === 'SUPPORT_TICKET_CLOSED') {
       const latest = await supportApi.inquiry(id).catch(() => null);
       change(latest?.ok ? () => latest.data : closedNow);
+      setUnsentReply(body);
       setReply('idle');
       askFocus('closed');
       return;
@@ -99,6 +101,7 @@ export default function InquiryDetailPageClient({
         unreadCount={0}
         justSent={justSent}
         reply={reply}
+        unsentReply={unsentReply}
         mail={mail}
         focus={focus}
         onReply={(body) => void handleReply(body)}

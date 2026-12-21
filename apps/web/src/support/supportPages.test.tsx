@@ -1,5 +1,5 @@
 import type { SupportTicketResponse, SupportTicketStatus } from '@repo/shared/support';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
@@ -293,6 +293,8 @@ describe('one inquiry', () => {
     answer();
     expect(await screen.findByText('닫힌 문의예요')).toBeVisible();
     expect(screen.queryByRole('textbox', { name: '답글' })).toBeNull();
+    const unsent = screen.getByRole('heading', { name: '보내지 못한 답글' }).closest('section')!;
+    expect(within(unsent).getByText('더')).toBeVisible();
     await waitFor(() => expect(document.activeElement).toHaveTextContent('닫힌 문의예요'));
   });
 

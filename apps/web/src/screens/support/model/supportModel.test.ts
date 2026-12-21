@@ -36,6 +36,18 @@ describe('the writing page address', () => {
     }
   });
 
+  it('writes every value it reads as it is, so the login takes the address back', () => {
+    const address = {
+      category: 'APPEAL',
+      appeal: 'SANCTION',
+      related: 'a.b_c~1-2',
+      faq: 'f~1',
+    } as const;
+    expect(inquiryFormPath(address)).toBe(
+      '/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=a.b_c~1-2&faq=f~1',
+    );
+  });
+
   it('drops a value the service does not have, a repeated one and a record without an appeal', () => {
     expect(readInquiryAddress({ category: 'NOPE', faq: ['f1', 'f2'] })).toEqual(none);
     expect(readInquiryAddress({ category: 'BUG', related: 'r3', appeal: 'SANCTION' })).toEqual({

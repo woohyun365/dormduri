@@ -17,7 +17,7 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
   종류(`appeal`)를 정합니다. 대상이 있으면 분류를 바꾸지 않으며, 신고 처리 결과의 이의는 종류까지 정해져 있습니다. 알 수 없는 값은
   버리고 빈 form으로 엽니다(`model/inquiryAddress.ts`).
 - 보내면 form 자리를 그 문의 상세가 대신하고(`?sent=1`) 보냈다는 줄을 보입니다. 뒤로 가도 보낸 form으로 돌아오지 않습니다.
-- 답글은 닫히지 않은 문의에만 있고, 닫힌 문의는 새 문의로 안내합니다. 메일 답변은 작성할 때만 켤 수 있고 상세에서 끌 수만 있습니다.
+- 답글은 닫히지 않은 문의에만 있고, 닫힌 문의는 새 문의로 안내합니다. 쓰는 사이 닫혀 거절된 답글은 그 아래에 남겨 옮겨 적게 합니다. 메일 답변은 작성할 때만 켤 수 있고 상세에서 끌 수만 있습니다.
   닫힌 문의에서도 끕니다.
 - 남의 문의와 지운 문의는 같은 '찾을 수 없음' 화면입니다.
 - 신고 내역과 이용 제한 내역은 이 화면에 없습니다. 이의 대상은 종류 이름만 보이고 link를 두지 않습니다.
@@ -57,7 +57,7 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 [`src/support`](../../support)의 page client가 상태를 정해 화면에 넘깁니다.
 
 - 회원 화면 셋은 설정 화면과 같은 gate(`@/settings/SignedInGate`)로 로그인과 재동의를 확인하고, 읽거나 보내다 401을 받으면 지금 주소로
-  돌아오는 로그인 화면으로 보냅니다.
+  돌아오는 로그인 화면으로 보냅니다. 그때 쓰던 글은 남지 않습니다.
 - 홈과 FAQ는 누구도 다른 화면으로 보내지 않습니다. session 확인이 끝날 때까지는 server가 본 로그인 cookie가 어느 모양을 그릴지
   정하고(`server/mayBeSignedIn.ts`), 회원의 문의는 확인이 끝난 뒤에만 읽습니다(`hooks/useSupportViewer.ts`).
 - BFF 호출은 [Web auth](../../auth/README.md)의 `signedInRequest`입니다. BFF가 `Retry-After` header를 넘기지 않아 한도 거절의 시각은

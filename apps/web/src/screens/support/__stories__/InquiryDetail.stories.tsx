@@ -61,6 +61,13 @@ export const Closed: Story = {
   name: '닫힘',
   args: { inquiry: { status: 'ready', value: closedInquiry } },
 };
+export const ClosedUnderReply: Story = {
+  name: '닫힘 · 보내지 못한 답글',
+  args: {
+    inquiry: { status: 'ready', value: closedInquiry },
+    unsentReply: '알려 주신 대로 다시 해 봤는데 같은 화면이 나와요.\n어제 저녁부터 그랬어요.',
+  },
+};
 export const Replying: Story = { name: '답글 보내는 중', args: { reply: 'pending' } };
 export const ReplyFailed: Story = { name: '답글 못 보냄', args: { reply: 'failed' } };
 export const Mailed: Story = {

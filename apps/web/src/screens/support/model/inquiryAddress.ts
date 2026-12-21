@@ -57,10 +57,9 @@ export function inquiryFormPath({
   related = null,
   faq = null,
 }: Partial<InquiryAddress> = {}): string {
-  const query = new URLSearchParams(
-    Object.entries({ category, appeal, related, faq }).filter(
-      (entry): entry is [string, string] => entry[1] !== null,
-    ),
-  ).toString();
+  // encodeURIComponent and not URLSearchParams, which writes the ~ a value may have as %7E: the login refuses a percent.
+  const query = Object.entries({ category, appeal, related, faq })
+    .flatMap(([name, value]) => (value === null ? [] : [`${name}=${encodeURIComponent(value)}`]))
+    .join('&');
   return query ? `${servicePaths.newInquiry}?${query}` : servicePaths.newInquiry;
 }

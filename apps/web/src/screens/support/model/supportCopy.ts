@@ -162,6 +162,10 @@ export const inquiryDetailCopy = {
     detail: '같은 내용을 더 묻고 싶으면 새 문의를 남겨 주세요.',
     action: '새 문의 남기기',
   },
+  unsent: {
+    title: '보내지 못한 답글',
+    detail: '새 문의에 옮겨 적을 수 있게 남겨 두었어요. 이 화면을 나가면 사라져요.',
+  },
   reply: '답글',
   replyPlaceholder: '답글을 적어 주세요.',
   replyMissing: '답글을 적어 주세요.',

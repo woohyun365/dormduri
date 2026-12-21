@@ -4,6 +4,6 @@ export const textLink =
   'inline-flex min-h-target-min items-center font-medium text-fg-brand underline-offset-4 hover:underline focus-visible:focus-ring';
 
 // The same link beside another, in one row under the form (find password, help center): neutral, so that the
-// way to sign up over it stands out.
+// way to sign up under it stands out.
 export const quietTextLink =
   'inline-flex min-h-target-min items-center font-medium text-fg-muted underline-offset-4 hover:underline focus-visible:focus-ring';

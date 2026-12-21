@@ -393,10 +393,25 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
     expect(existsSync(join(process.cwd(), 'src/app/api/operations/support'))).toBe(false);
   });
 
-  it('메일 답변 끄기는 본문과 session을 넘기고, cookie가 없으면 Authorization을 만들지 않는다', async () => {
-    const send = async (headers: Record<string, string>) => {
-      const fetchMock = stubJsonFetch({ ticket: { id: 'ticket-1' } });
-      await turnSupportTicketEmailOff(
+  it('메일 답변 끄기는 본문과 session을 넘기고, cookie가 없으면 Authorization을 만들지 않으며, 계약과 다른 답은 넘기지 않는다', async () => {
+    const turnedOff = {
+      ticket: {
+        id: 'ticket-1',
+        category: 'SEASON',
+        subject: '문의',
+        status: 'OPEN',
+        relatedEntityId: null,
+        appealCategory: null,
+        emailReplyConsent: false,
+        lastMessageAt: '2026-12-20T03:00:00.000Z',
+        closedAt: null,
+        createdAt: '2026-12-20T03:00:00.000Z',
+        updatedAt: '2026-12-20T03:00:00.000Z',
+      },
+    };
+    const send = async (headers: Record<string, string>, answer: unknown = turnedOff) => {
+      const fetchMock = stubJsonFetch(answer);
+      const response = await turnSupportTicketEmailOff(
         createRequest('/api/support/tickets/ticket-1/email-reply-consent', {
           method: 'PATCH',
           headers: { ...headers, 'Content-Type': 'application/json' },
@@ -404,10 +419,11 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
         }),
         { params: Promise.resolve({ ticketId: 'ticket-1' }) },
       );
-      return fetchMock;
+      return { fetchMock, response };
     };
 
-    const signedIn = await send({ Cookie: `auth-token=${AUTH_TOKEN}` });
+    const { fetchMock: signedIn, response } = await send({ Cookie: `auth-token=${AUTH_TOKEN}` });
+    await expect(response.json()).resolves.toEqual(turnedOff);
     expect(firstFetchInput(signedIn)).toBe(
       'http://localhost:4000/api/support/tickets/ticket-1/email-reply-consent',
     );
@@ -420,8 +436,13 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
     );
 
     vi.unstubAllGlobals();
-    const signedOut = await send({});
+    const { fetchMock: signedOut } = await send({});
     expect(firstFetchInit(signedOut)?.headers).not.toHaveProperty('Authorization');
+
+    vi.unstubAllGlobals();
+    const { response: unknownAnswer } = await send({}, { ticket: { id: 'ticket-1' } });
+    expect(unknownAnswer.status).toBe(502);
+    await expect(unknownAnswer.json()).resolves.not.toHaveProperty('ticket');
   });
 
   it('notification routes는 protected forwarding으로 list/unread/read-all/single-read를 전달한다', async () => {
