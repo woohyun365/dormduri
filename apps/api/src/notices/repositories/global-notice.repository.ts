@@ -34,7 +34,7 @@ export type GlobalNoticeCursorBoundary = Readonly<{
   noticeId: string;
 }>;
 
-/** The band and the notice window show every severity but INFO. */
+/** The band shows every severity but INFO; the notice window picks the CRITICAL ones out of the same answer. */
 const BANNER_SEVERITIES: NoticeSeverity[] = ['CRITICAL', 'MAINTENANCE', 'WARNING'];
 
 @Injectable()
