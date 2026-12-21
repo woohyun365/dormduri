@@ -31,8 +31,8 @@ import {
 import { STAGES } from './stages.js';
 
 const execute = promisify(execFile);
-const TOOLS = join(import.meta.dirname, '../../../../../infra/load-test/scripts');
-// 부하 host에 함께 놓인 도구를 실행할 때 읽는다. 정적으로 import하면 api project가 infra에 의존하게 되어 순환이 생긴다.
+// 부하 host에 놓인 환경 도구. 저장소가 아니라 그 host의 파일을 부르므로 다른 곳에서는 여기서 멈춘다.
+const TOOLS = '/opt/dormduri-load-test/tools/infra/load-test/scripts';
 const tool = (name) => import(pathToFileURL(join(TOOLS, name)).href);
 const { imageFingerprint } = await tool('preflight.mjs');
 const { INPUTS, LOAD_HOST_ROOT, readRunEnvironment, referenceCommand } =
