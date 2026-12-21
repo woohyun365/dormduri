@@ -1,0 +1,333 @@
+#!/usr/bin/env node
+// 부하 단계 하나를 시작 확인부터 메일 수 대조까지 돌린다. 부하 host에서 root로 돈다(README.md '돌리기').
+//   run-stage.mjs <단계> --created-at <묶음을 만든 UTC 시각>
+//   run-stage.mjs <단계> --rehearsal [--users n] [--seconds n] [--scale n] [--accounts n]   local 배선 확인. 판정에 쓰지 않는다
+// 결과는 /opt/dormduri-load-test/results/<번호>-<단계>/에 남는다. exit: 0 끝남, 1 시작하지 않음, 2 단계가 끝까지 가지 않음,
+// 3 메일 수가 다름(회차를 멈춘다).
+import { execFile, spawn } from 'node:child_process';
+import {
+  chownSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs, promisify } from 'node:util';
+
+import { imageFingerprint } from '../../../../../infra/load-test/scripts/preflight.mjs';
+import {
+  INPUTS,
+  LOAD_HOST_ROOT,
+  readRunEnvironment,
+  referenceCommand,
+} from '../../../../../infra/load-test/scripts/run-context.mjs';
+import { seriesSum } from './measure.mjs';
+import {
+  alignedStart,
+  k6Command,
+  mailProblem,
+  nextSerial,
+  redact,
+  startProblems,
+  targetProblems,
+} from './run-checks.mjs';
+import { STAGES } from './stages.js';
+
+const execute = promisify(execFile);
+const TOOLS = join(import.meta.dirname, '../../../../../infra/load-test/scripts');
+const RESULTS = join(LOAD_HOST_ROOT, 'results');
+const K6_USER = 'dormduri-k6';
+const DEFAULT_MAIL_DELAY_MS = 200;
+const MAIL_WAIT_MS = 10 * 60_000;
+const SAMPLE_WAIT_MS = 60_000;
+const IMAGES = ['web', 'ingress', 'api'];
+const pause = (ms) => new Promise((done) => setTimeout(done, Math.max(0, ms)));
+const say = (line) => process.stdout.write(`${line}\n`);
+
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    'created-at': { type: 'string' },
+    rehearsal: { type: 'boolean', default: false },
+    ...Object.fromEntries(
+      ['users', 'seconds', 'scale', 'accounts'].map((name) => [name, { type: 'string' }]),
+    ),
+  },
+});
+const name = positionals[0];
+if (!Object.hasOwn(STAGES, name ?? '')) refuse([`unknown stage: ${name}`]);
+const stage = stageOf(STAGES[name], values);
+const run = readRunEnvironment();
+const token = readFileSync(join(INPUTS, 'reference/mail-sink/token'), 'utf8').trim();
+
+function refuse(problems) {
+  for (const problem of problems) say(`REFUSED ${redact(problem)}`);
+  process.exit(1);
+}
+
+function stageOf(planned, { rehearsal, users, seconds, scale, accounts }) {
+  if (!rehearsal) {
+    if (users ?? seconds ?? scale ?? accounts)
+      refuse(['the stage sizes change only in a rehearsal']);
+    return planned;
+  }
+  return {
+    ...planned,
+    warmupMinutes: 0,
+    alignMinutes: undefined,
+    users: Number(users ?? planned.users),
+    minutes: seconds ? Number(seconds) / 60 : planned.minutes,
+    scale: Number(scale ?? 1),
+    accounts: accounts && Number(accounts),
+    journeyUsers: planned.journeyUsers && Math.min(3, planned.journeyUsers),
+  };
+}
+
+async function reader(method, path, body) {
+  const response = await fetch(`http://${run.LOAD_TEST_REFERENCE_ADDRESS}:8026${path}`, {
+    method,
+    headers: { authorization: `Bearer ${token}` },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`the mail server answered ${response.status}`);
+  return response.json();
+}
+
+const userId = async (flag) => Number((await execute('id', [flag, K6_USER])).stdout.trim());
+
+/** 참조 host의 남은 burst(%). 40분 안의 마지막 5분 값이다. */
+async function burstPercent(directory) {
+  const out = join(directory, 'aws-before.json');
+  const now = Date.now();
+  const iso = (time) => new Date(time).toISOString();
+  // 끝 구간은 아직 비어 있어 exit 1일 수 있다. 파일이 없으면 읽지 못한 것이다.
+  await execute('node', [
+    join(TOOLS, 'samples.mjs'),
+    'aws',
+    ...['--from', iso(now - 40 * 60_000), '--to', iso(now), '--out', out],
+  ]).catch(() => null);
+  if (!existsSync(out)) return null;
+  const { series } = JSON.parse(readFileSync(out, 'utf8'));
+  return series.find(({ metric }) => metric === 'BurstCapacityPercentage')?.points.at(-1)?.value;
+}
+
+const containers = async () => JSON.parse(await referenceCommand(run, 'containers'));
+const serviceOf = ({ Config }) => Config.Labels['com.docker.compose.service'];
+const apiEnvironment = async () =>
+  JSON.stringify((await containers()).find((one) => serviceOf(one) === 'api').Config.Env.sort());
+
+/** 도는 container의 image가 회차 값에 적힌 digest로 받은 것과 같은지. */
+async function imagesMatch() {
+  const tag = (image) => `dormduri-load-test/${image}:run`;
+  const { stdout } = await execute('docker', ['image', 'inspect', ...IMAGES.map(tag)], {
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  const wanted = JSON.parse(stdout);
+  const actual = JSON.parse(await referenceCommand(run, 'images'));
+  const running = await containers();
+  return IMAGES.every((image) => {
+    const digest = run[`LOAD_TEST_${image.toUpperCase()}_DIGEST`];
+    const local = wanted.find(({ RepoTags }) => RepoTags.includes(tag(image)));
+    const remote = actual.find(({ RepoTags }) => RepoTags.includes(tag(image)));
+    return (
+      local?.RepoDigests.some((reference) => reference.endsWith(`@${digest}`)) &&
+      imageFingerprint(local) === imageFingerprint(remote) &&
+      running.some((one) => serviceOf(one) === image && one.Image === remote.Id)
+    );
+  });
+}
+
+const readSamples = (path) =>
+  existsSync(path)
+    ? readFileSync(path, 'utf8')
+        .split('\n')
+        .slice(0, -1)
+        .map((line) => JSON.parse(line))
+    : [];
+
+/** 표본을 켜고 세 곳의 첫 표본이 모두 온 뒤에 돌아온다. */
+async function startSamples(path) {
+  const child = spawn('node', [join(TOOLS, 'samples.mjs'), 'collect', '--out', path], {
+    stdio: 'ignore',
+  });
+  const ended = new Promise((done) => child.on('close', done));
+  const stop = async () => {
+    child.kill('SIGTERM');
+    await ended;
+  };
+  const deadline = Date.now() + SAMPLE_WAIT_MS;
+  while (Date.now() < deadline) {
+    await pause(1_000);
+    const usable = readSamples(path).filter(({ error }) => !error);
+    if (new Set(usable.map(({ source }) => source)).size === 3) return stop;
+  }
+  await stop();
+  throw new Error('the samples did not start');
+}
+
+const mailSent = (sample) =>
+  seriesSum(sample.api, 'api_auth_mail_dispatch_total', ({ outcome }) => outcome === 'accepted');
+
+/** 대기열이 비고 보낸 수가 15초 동안 그대로인 때의 두 수. 부하가 끝나기 전 표본은 그 뒤 메일을 모르므로 부른 뒤의 표본만 본다. */
+async function settledMail(samplesPath) {
+  const calledAt = Date.now();
+  const deadline = calledAt + MAIL_WAIT_MS;
+  while (Date.now() < deadline) {
+    const last = readSamples(samplesPath)
+      .filter(
+        ({ source, at, api }) =>
+          source === 'reference' && Date.parse(at) >= calledAt && api && Object.keys(api).length,
+      )
+      .slice(-4);
+    const [first] = last;
+    const quiet =
+      last.length === 4 &&
+      last.every(
+        (sample) =>
+          mailSent(sample) === mailSent(first) &&
+          seriesSum(sample.api, 'api_auth_mail_outbox_lag_seconds') === 0,
+      );
+    const { accepted } = await reader('GET', '/v1/stats');
+    if (quiet) return { sink: accepted, api: mailSent(first) };
+    await pause(5_000);
+  }
+  throw new Error('the mail queue did not become empty');
+}
+
+/** k6를 돌리고 가린 출력을 남긴다. */
+async function runK6(directory, numbers) {
+  const output = join(directory, 'k6');
+  mkdirSync(output, { mode: 0o700 });
+  chownSync(output, await userId('-u'), await userId('-g'));
+  const { args, environment } = k6Command({
+    ...{ stage, run, token, output, ...numbers },
+    localAddresses: readFileSync(join(LOAD_HOST_ROOT, 'local-ips'), 'utf8').trim(),
+    scripts: join(import.meta.dirname, 'k6'),
+    environment: process.env,
+  });
+  const child = spawn('bash', [join(TOOLS, 'run-k6.sh'), ...args], { env: environment });
+  let text = '';
+  for (const stream of [child.stdout, child.stderr])
+    stream.setEncoding('utf8').on('data', (chunk) => (text += chunk));
+  const exit = await new Promise((done) => child.on('close', done));
+  writeFileSync(join(directory, 'k6.log'), redact(text, [token]), { mode: 0o600 });
+  renameSync(join(output, 'k6.csv.gz'), join(directory, 'k6.csv.gz'));
+  return exit;
+}
+
+const statements = (path) =>
+  execute('node', [join(TOOLS, 'samples.mjs'), 'statements', '--out', path]);
+
+async function main() {
+  const reasons = targetProblems({
+    runId: run.LOAD_TEST_RUN_ID,
+    sinkRunId: (await reader('GET', '/v1/run').catch(() => null))?.runId,
+    referenceAddress: run.LOAD_TEST_REFERENCE_ADDRESS,
+    environment: process.env,
+    k6UserId: await userId('-u').catch(() => null),
+    ruleset: await execute('nft', ['-j', 'list', 'table', 'inet', 'dormduri_load_test'])
+      .then(({ stdout }) => JSON.parse(stdout))
+      .catch(() => null),
+  });
+  if (reasons.length) refuse(reasons);
+
+  mkdirSync(RESULTS, { recursive: true });
+  const numbers = nextSerial(readdirSync(RESULTS), name);
+  const id = `${String(numbers.serial).padStart(2, '0')}-${name}`;
+  const directory = join(RESULTS, id);
+  mkdirSync(directory);
+  const samplesPath = join(directory, 'samples.jsonl');
+  const record = { id, stage: name, ...numbers, users: stage.users, rehearsal: values.rehearsal };
+  const save = () =>
+    writeFileSync(join(directory, 'stage.json'), `${JSON.stringify(record, null, 1)}\n`);
+
+  if (!values.rehearsal) {
+    record.burstStartPercent = (await burstPercent(directory)) ?? null;
+    const problems = startProblems({
+      stage,
+      now: Date.now(),
+      createdAt: Date.parse(values['created-at']),
+      burstPercent: record.burstStartPercent,
+    });
+    if (problems.length) {
+      save();
+      refuse(problems);
+    }
+  }
+
+  const undo = [];
+  try {
+    if (stage.apiSetting) {
+      const original = await apiEnvironment();
+      undo.push(async () => {
+        await referenceCommand(run, 'recreate-api');
+        if ((await apiEnvironment()) !== original)
+          throw new Error('the API setting did not return');
+      });
+      await referenceCommand(run, `recreate-api-${stage.apiSetting}`);
+    }
+    if (stage.mailDelayMilliseconds !== undefined) {
+      undo.push(() => reader('PUT', '/v1/delay', { delayMs: DEFAULT_MAIL_DELAY_MS }));
+      await reader('PUT', '/v1/delay', { delayMs: stage.mailDelayMilliseconds });
+    }
+    if (stage.before) await referenceCommand(run, stage.before);
+    record.imagesMatch = await imagesMatch().catch(() => null);
+    record.heapLimitBytes = Number(await referenceCommand(run, 'heap-limit'));
+    undo.push(await startSamples(samplesPath));
+
+    let mail = await settledMail(samplesPath);
+    const compareMail = async () => {
+      const now = await settledMail(samplesPath);
+      record.mailProblem ??= mailProblem({
+        sink: { before: mail.sink, after: now.sink },
+        api: { before: mail.api, after: now.api },
+      });
+      mail = now;
+    };
+    await statements(join(directory, 'statements-before.jsonl'));
+
+    const startedAt = alignedStart(Date.now(), stage);
+    await pause(startedAt - Date.now());
+    say(`STARTED ${id} users=${stage.users} minutes=${stage.minutes}`);
+    const during = stage.during && restartDuring(stage.during, compareMail, () => (mail.api = 0));
+    record.k6Exit = await runK6(directory, numbers);
+    await during;
+    const end = Date.now();
+    await statements(join(directory, 'statements-after.jsonl'));
+    record.from = new Date(startedAt + stage.warmupMinutes * 60_000).toISOString();
+    record.to = new Date(Math.min(end, startedAt + stage.minutes * 60_000)).toISOString();
+    record.completed = record.k6Exit === 0;
+    save();
+    await compareMail();
+    save();
+  } finally {
+    // 하나가 실패해도 나머지는 되돌린다.
+    for (const step of undo.reverse())
+      await step().catch((error) => {
+        record.undoProblem = redact(String(error.message));
+      });
+    save();
+  }
+  if (stage.after) await referenceCommand(run, stage.after);
+  say(
+    `ENDED ${id} k6=${record.k6Exit} images=${record.imagesMatch} mail=${record.mailProblem ?? 'same'} undo=${record.undoProblem ?? 'done'}`,
+  );
+  return record.mailProblem ? 3 : record.completed && !record.undoProblem ? 0 : 2;
+}
+
+/** 부하 도중 API를 재시작한다. API의 수가 0으로 돌아가므로 바로 앞에서 한 번 대조한다. */
+async function restartDuring({ afterSeconds, command }, compareMail, onRestart) {
+  await pause(afterSeconds * 1_000);
+  await compareMail();
+  await referenceCommand(run, command);
+  onRestart();
+}
+
+process.exitCode = await main().catch((error) => {
+  say(`FAILED ${redact(String(error.message), [token])}`);
+  return 2;
+});

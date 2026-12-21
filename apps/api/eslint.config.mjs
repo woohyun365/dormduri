@@ -438,6 +438,7 @@ export default defineConfig([
       'test/stress/docker/**/*.mjs',
       'test/stress/decisions/**/*.mjs',
       'test/stress/evidence/**/*.mjs',
+      'test/stress/reference/**/*.{js,mjs}',
     ],
     ...tseslint.configs.disableTypeChecked,
     languageOptions: {

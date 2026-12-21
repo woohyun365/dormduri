@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  alignedStart,
+  k6Command,
+  mailProblem,
+  nextSerial,
+  redact,
+  startProblems,
+  targetProblems,
+} from './run-checks.mjs';
+import { STAGES } from './stages.js';
+
+const ADDRESS = '172.26.0.10';
+const match = (field: object, right: unknown) => ({ match: { op: '==', left: field, right } });
+const toReference = match({ payload: { protocol: 'ip', field: 'daddr' } }, ADDRESS);
+const rule = (chain: string, ...expr: object[]) => ({ rule: { chain, expr } });
+const RULES = {
+  accept: rule('k6_out', toReference, { accept: null }),
+  reject: rule('k6_out', { counter: 'k6_rejected' }, { reject: { type: 'icmpx' } }),
+  jump: rule('output', match({ meta: { key: 'skuid' } }, 999), { jump: { target: 'k6_out' } }),
+};
+const target = {
+  runId: 'run123',
+  sinkRunId: 'run123',
+  referenceAddress: ADDRESS,
+  environment: {},
+  k6UserId: 999,
+  ruleset: { nftables: [RULES.accept, RULES.reject, RULES.jump] },
+};
+
+describe('대상 확인', () => {
+  it('회차의 참조 host이고 차단 규칙이 있으면 통과한다', () => {
+    expect(targetProblems(target)).toEqual([]);
+  });
+
+  it.each([
+    ['다른 회차의 메일 서버', { sinkRunId: 'other1' }],
+    ['회차 id를 읽지 못함', { sinkRunId: undefined }],
+    ['운영 override', { environment: { STRESS_ALLOW_PRODUCTION: 'I_UNDERSTAND' } }],
+    ['운영 이름', { referenceAddress: 'dormduri.com' }],
+    ['공인 주소', { referenceAddress: '8.8.8.8' }],
+    ['이 host 자신', { referenceAddress: '127.0.0.1' }],
+    ['규칙을 읽지 못함', { ruleset: null }],
+    ['거절 규칙이 없음', { ruleset: { nftables: [RULES.accept, RULES.jump] } }],
+    ['k6 사용자를 고르는 규칙이 없음', { ruleset: { nftables: [RULES.accept, RULES.reject] } }],
+    ['다른 사용자에게 건 규칙', { k6UserId: 1_000 }],
+    [
+      '다른 주소를 여는 규칙',
+      {
+        ruleset: {
+          nftables: [rule('k6_out', { accept: null }), RULES.accept, RULES.reject, RULES.jump],
+        },
+      },
+    ],
+  ])('%s이면 시작하지 않는다', (_, change) => {
+    expect(targetProblems({ ...target, ...change }).length).toBeGreaterThan(0);
+  });
+
+  it('허용 host 환경 변수로 운영 이름을 열 수 없다', () => {
+    expect(
+      targetProblems({
+        ...target,
+        referenceAddress: 'dormduri.com',
+        environment: { STRESS_ALLOWED_HOSTS: 'dormduri.com' },
+      }).length,
+    ).toBeGreaterThan(0);
+  });
+});
+
+describe('시작 조건', () => {
+  const now = Date.parse('2027-01-05T10:00:00Z');
+  const stage = STAGES['journey-100-long'];
+  const hoursAgo = (hours: number) => now - hours * 3_600_000;
+
+  it('시간과 burst가 남으면 시작한다', () => {
+    expect(startProblems({ stage, now, createdAt: hoursAgo(5), burstPercent: 60 })).toEqual([]);
+  });
+
+  it.each([
+    ['11시간 전에 끝나지 않음', { createdAt: hoursAgo(10) }],
+    ['만든 시각이 뒤', { createdAt: hoursAgo(-1) }],
+    ['burst가 단계 몫보다 작음', { burstPercent: 17 }],
+    ['burst를 읽지 못함', { burstPercent: null }],
+  ])('%s이면 시작하지 않는다', (_, change) => {
+    expect(
+      startProblems({ stage, now, createdAt: hoursAgo(5), burstPercent: 60, ...change }),
+    ).toHaveLength(1);
+  });
+
+  it('재는 구간의 시작을 5분 경계에 맞춘다', () => {
+    const start = alignedStart(now + 1_000, stage);
+    expect(new Date(start + 3 * 60_000).toISOString()).toBe('2027-01-05T10:05:00.000Z');
+    expect(alignedStart(now + 1_000, STAGES['journey-25'])).toBe(now + 1_000);
+  });
+});
+
+describe('메일 수 대조', () => {
+  it('두 차이가 같을 때만 통과한다', () => {
+    const sink = { before: 10, after: 30 };
+    expect(mailProblem({ sink, api: { before: 100, after: 120 } })).toBeNull();
+    expect(mailProblem({ sink, api: { before: 100, after: 121 } })).toContain('20');
+  });
+});
+
+describe('실행 번호', () => {
+  it('이름 끝의 번호를 이어 세고 마지막 계정 단계와 같은 단계의 회수를 찾는다', () => {
+    const names = ['01-accounts', '02-idle', '03-burst', 'notes'];
+    expect(nextSerial(names, 'burst')).toEqual({ serial: 4, accountSerial: 1, attempt: 2 });
+    expect(nextSerial([], 'accounts')).toEqual({ serial: 1, accountSerial: null, attempt: 1 });
+  });
+});
+
+describe('k6 명령', () => {
+  const token = 't'.repeat(40);
+  const { args, environment } = k6Command({
+    stage: STAGES['journey-25'],
+    run: { LOAD_TEST_RUN_ID: 'run123', LOAD_TEST_REFERENCE_ADDRESS: ADDRESS },
+    serial: 4,
+    accountSerial: 1,
+    attempt: 1,
+    token,
+    localAddresses: '10.0.0.0-10.0.0.15',
+    scripts: '/scripts',
+    output: '/out',
+    environment: { PATH: '/bin', STRESS_ALLOWED_HOSTS: 'dormduri.com', K6_VUS: '1' },
+  });
+
+  it('token은 환경 변수로만 주고 인자에 넣지 않는다', () => {
+    expect(args.join(' ')).not.toContain(token);
+    expect(environment.LOAD_TEST_READER_TOKEN).toBe(token);
+  });
+
+  it('부른 쪽의 K6 설정과 허용 host를 물려받지 않는다', () => {
+    expect(environment).toMatchObject({
+      PATH: '/bin',
+      LOAD_TEST_USERS: '25',
+      LOAD_TEST_SECONDS: '120',
+    });
+    expect(environment.K6_VUS).toBeUndefined();
+    expect(environment.STRESS_ALLOWED_HOSTS).toBeUndefined();
+  });
+
+  it('주소 하나를 쓰는 단계는 그 주소만 준다', () => {
+    const shared = k6Command({
+      stage: STAGES['shared-address-20'],
+      run: {},
+      serial: 1,
+      accountSerial: 1,
+      attempt: 1,
+      token,
+      localAddresses: '10.0.0.0-10.0.0.7,10.0.1.16-10.0.1.23',
+      scripts: '/scripts',
+      output: '/out',
+      environment: {},
+    });
+    expect(shared.args).toContain('10.0.1.18');
+  });
+});
+
+describe('출력 가리기', () => {
+  it('주소·email·비밀번호·token·cookie·code를 남기지 않는다', () => {
+    const secrets = ['s3cret-token-value'];
+    const text = [
+      'dial 172.26.0.10:443 from 10.0.0.9',
+      'ltrun123-0400001@kangwon.ac.kr',
+      'Lt.run123.0400001.0',
+      's3cret-token-value',
+      'Bearer abc.def-ghi',
+      '__Host-auth-token=eyJhbGciOi.x.y; Path=/',
+      '{"code":"123456"}',
+    ].join('\n');
+    const shown = redact(text, secrets);
+    for (const hidden of [
+      '172.26.0.10',
+      '10.0.0.9',
+      'kangwon',
+      'Lt.run123',
+      's3cret',
+      'abc.def',
+      'eyJhbGciOi',
+      '123456',
+    ])
+      expect(shown).not.toContain(hidden);
+  });
+});

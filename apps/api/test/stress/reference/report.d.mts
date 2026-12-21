@@ -1,0 +1,42 @@
+import type { MeasuredStage } from './measure.mjs';
+
+export interface ReportStage {
+  readonly record: Readonly<Record<string, unknown>> & {
+    readonly id: string;
+    readonly stage: string;
+    readonly from: string;
+    readonly to: string;
+  };
+  readonly measured: MeasuredStage;
+}
+export interface AwsMetrics {
+  readonly series: readonly {
+    readonly target: string;
+    readonly metric: string;
+    readonly period: number;
+    readonly points: readonly { readonly at: string; readonly value: number }[];
+  }[];
+}
+export interface Finding {
+  readonly id: string;
+  readonly name: string;
+  readonly ask: boolean | null;
+  readonly value: string;
+}
+export interface Report {
+  readonly stages: readonly {
+    readonly id: string;
+    readonly stage: string;
+    readonly invalid: readonly string[];
+    readonly verdicts: Readonly<
+      Record<string, { readonly verdict: string; readonly note: string }>
+    >;
+    readonly needsComparison: boolean;
+  }[];
+  readonly criteria: Readonly<
+    Record<string, { readonly verdict: string; readonly needsAnother: boolean }>
+  >;
+  readonly findings: readonly Finding[];
+}
+export function buildReport(stages: readonly ReportStage[], aws: AwsMetrics | null): Report;
+export function renderReport(report: Report): string;

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 참조 host의 값을 5초마다 한 묶음씩 낸다(reference-host.sh sample). 해석은 부하 host의 samples.mjs가 한다. 묶음은 '@@sample <초>'로
-# 시작하고 구역은 '@@<이름>' 줄로 나뉜다. metric은 이름을 고른 줄만 내고 label에 개인 값이 없다(API metric 계약).
+# 시작하고 구역은 '@@<이름>' 줄로 나뉜다. metric은 이름을 고른 줄만 내고 label에 개인 값이 없다(API metric 계약). '# TYPE' 줄도
+# 내서 아직 한 번도 세지 않은 metric과 API가 내지 않는 metric을 가른다. 시간 bucket은 인증과 법적 문서 route만 낸다.
 set -uo pipefail
 token_file=$1
 interval=${2:-5}
@@ -28,8 +29,8 @@ while :; do
   address=$(docker inspect -f '{{(index .NetworkSettings.Networks "dormduri-api-transit").IPAddress}}' \
     "$(docker ps -q --filter label=com.docker.compose.project=dormduri-web --filter label=com.docker.compose.service=api)" 2>/dev/null)
   curl --silent --max-time 4 --config "$curl_config" "http://$address:4000/internal/metrics" |
-    grep -E '^(api_(auth|prisma|mail)_|(api_)?nodejs_(eventloop_lag_p99|heap_size_used)|(api_)?process_(resident_memory|cpu_seconds_total))' |
-    grep -v '_bucket{'
+    grep -E '^(# TYPE )?(api_(auth|prisma|mail|http)_|(api_)?nodejs_(eventloop_lag_p99|heap_size_used)|(api_)?process_(resident_memory|cpu_seconds_total))' |
+    sed -E '/^api_http_request_duration_seconds_bucket[{].*route="\/(auth|api\/legal)\//b; /_bucket[{]/d'
   printf '@@end\n'
   sleep "$interval"
 done

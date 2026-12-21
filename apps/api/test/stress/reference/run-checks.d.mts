@@ -1,0 +1,43 @@
+import type { Stage } from './stages.js';
+
+export const MAX_STACK_HOURS: number;
+export function targetProblems(input: {
+  readonly runId: string;
+  readonly sinkRunId: string | undefined;
+  readonly referenceAddress: string;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+  readonly k6UserId: number | null;
+  readonly ruleset: unknown;
+}): string[];
+export function startProblems(input: {
+  readonly stage: Stage;
+  readonly now: number;
+  readonly createdAt: number;
+  readonly burstPercent: number | null;
+}): string[];
+export function alignedStart(now: number, stage: Stage): number;
+export function mailProblem(input: {
+  readonly sink: { readonly before: number; readonly after: number };
+  readonly api: { readonly before: number; readonly after: number };
+}): string | null;
+export function redact(text: string, secrets?: readonly string[]): string;
+export function nextSerial(
+  names: readonly string[],
+  stage: string,
+): {
+  readonly serial: number;
+  readonly accountSerial: number | null;
+  readonly attempt: number;
+};
+export function k6Command(input: {
+  readonly stage: Stage;
+  readonly run: Readonly<Record<string, string>>;
+  readonly serial: number;
+  readonly accountSerial: number | null;
+  readonly attempt: number;
+  readonly token: string;
+  readonly localAddresses: string;
+  readonly scripts: string;
+  readonly output: string;
+  readonly environment: Readonly<Record<string, string | undefined>>;
+}): { readonly args: string[]; readonly environment: Record<string, string | undefined> };
