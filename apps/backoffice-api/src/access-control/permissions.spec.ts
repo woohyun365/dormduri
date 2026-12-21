@@ -10,8 +10,7 @@ import {
 } from './permissions.js';
 
 describe('backoffice permissions', () => {
-  it('gives no role a restricted RRPD permission (#236, OA-R11)', () => {
-    // The contract lists the three restricted permissions so a bundle can name them; no bundle holds one yet.
+  it('gives the restricted RRPD permissions to the retention officer alone (#236, OA-R11)', () => {
     expect(RESTRICTED_PERMISSIONS).toEqual([
       'admin:restricted:retained-vault-read',
       'admin:restricted:retained-vault-export',
@@ -20,11 +19,21 @@ describe('backoffice permissions', () => {
     expect(
       BACKOFFICE_PERMISSIONS.filter((permission) => permission.startsWith('admin:restricted:')),
     ).toEqual(RESTRICTED_PERMISSIONS);
-    const granted = Object.values(ROLE_PERMISSIONS).flat() as string[];
-    for (const restricted of RESTRICTED_PERMISSIONS) {
-      expect(granted).not.toContain(restricted);
+    expect([...permissionsForRoles(['RETENTION_OFFICER'])]).toEqual(RESTRICTED_PERMISSIONS);
+    for (const [role, permissions] of Object.entries(ROLE_PERMISSIONS)) {
+      if (role !== 'RETENTION_OFFICER') {
+        for (const restricted of RESTRICTED_PERMISSIONS) {
+          expect(permissions, role).not.toContain(restricted);
+        }
+      }
     }
-    expect(granted.filter((permission) => permission.startsWith('admin:restricted:'))).toEqual([]);
+  });
+
+  it('lets only the owner role decide retained data requests, without opening the data (OA-R11)', () => {
+    const holders = Object.entries(ROLE_PERMISSIONS)
+      .filter(([, permissions]) => permissions.includes('admin:retention:approve'))
+      .map(([role]) => role);
+    expect(holders).toEqual(['OWNER']);
   });
 
   it('names every permission admin:<resource>:<action>', () => {
@@ -40,7 +49,7 @@ describe('backoffice permissions', () => {
   it('computes permissions from roles and nothing else', () => {
     expect([...permissionsForRoles([])]).toEqual([]);
     expect([...permissionsForRoles(['AUDITOR'])]).toEqual(['admin:audit:read']);
-    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(18);
+    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(20);
   });
 
   it('gives the content role notices and FAQs and no permission that opens member personal data (D-BOF2)', () => {
@@ -82,13 +91,19 @@ describe('backoffice permissions', () => {
     }
   });
 
-  it('gives roles only contract permissions and never a restricted one', () => {
+  it('gives roles only contract permissions and a restricted one only to the retention officer', () => {
     // The shared contract may name a permission before any bundle holds it (contract first), so this
     // checks the bundles against the contract and not the other way round.
     const contract: readonly string[] = BACKOFFICE_PERMISSIONS;
     const granted = Object.values(ROLE_PERMISSIONS).flat();
     expect(granted.filter((permission) => !contract.includes(permission))).toEqual([]);
-    expect(granted.filter((permission) => permission.startsWith('admin:restricted:'))).toEqual([]);
+    const restricted = (permissions: readonly string[]) =>
+      permissions.filter((permission) => permission.startsWith('admin:restricted:'));
+    const holders = Object.entries(ROLE_PERMISSIONS).filter(
+      ([, permissions]) => restricted(permissions).length > 0,
+    );
+    expect(holders.map(([role]) => role)).toEqual(['RETENTION_OFFICER']);
+    expect(restricted(ROLE_PERMISSIONS.RETENTION_OFFICER)).toHaveLength(3);
   });
 
   it('gives the owner role both legal permissions', () => {
@@ -99,6 +114,13 @@ describe('backoffice permissions', () => {
 
   it('counts the owner and legal approver roles as legal approvers', () => {
     expect(LEGAL_APPROVER_ROLES).toEqual(['OWNER', 'LEGAL_APPROVER']);
+  });
+
+  it('lets only the owner role issue a password reset code (OA-R13)', () => {
+    const holders = Object.entries(ROLE_PERMISSIONS)
+      .filter(([, permissions]) => permissions.includes('admin:account:password-reset'))
+      .map(([role]) => role);
+    expect(holders).toEqual(['OWNER']);
   });
 
   it('lets only the owner role decide role changes', () => {

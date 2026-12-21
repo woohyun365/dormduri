@@ -6,13 +6,16 @@
 
 제품 domain은 아래 surface로 realtime을 쓰며, message policy와 notification policy를 realtime으로 옮기지 않는다.
 
-- `realtime.module.ts`: `RealtimeModule`. 연결 limiter, realtime metric recorder, `REALTIME_DISPATCH_METRICS_PORT`를 export한다.
+- `realtime.module.ts`: `RealtimeModule`. 연결 limiter, 열린 연결 registry, channel 이름 provider(`RealtimeListenChannelNames`), realtime metric recorder, `REALTIME_DISPATCH_METRICS_PORT`를 export한다.
 - `realtime-cluster.module.ts`: `RealtimeClusterModule`. instance의 LISTEN 연결(`REALTIME_LISTEN_PORT`)과 cluster adapter를 export한다. AppModule이 IoAdapter를 위해, NOTIFY로 깨는 제품 module이 LISTEN port를 위해 import한다. PrismaModule을 import해 Prisma client보다 늦게 시작하고 먼저 멈춘다.
 - `listen/realtime-listen.port.ts`: instance의 LISTEN 연결 하나를 나눠 쓰는 port. `channelName(base)`는 runtime schema가 `public`이 아니면 schema hash 접미를 붙인 DB 전체 channel 이름을 주고(보내는 쪽 `pg_notify`도 이 이름을 씀), `subscribe(channel, { onNotification, onReconnected })`는 그 channel 알림만 넘기고 다시 붙은 뒤 `onReconnected`를 부른다. 끊긴 동안의 알림은 사라지므로 놓치면 안 되는 구독자는 `onReconnected`에서 table을 다시 읽는다.
 - `namespaces/register-realtime-namespace.ts`: `registerRealtimeNamespace({ namespace, gateway, allowSyntheticAccount? })`. 제품 module이 자기 gateway를 namespace에 묶고 합성 계정 허용 여부(기본 거부)를 정한다. gateway가 주입받는 `REALTIME_TICKET_CONSUMER_PORT`는 auth가 모든 namespace에 묶어 `AuthModule`로 내보낸다.
+- `listen/realtime-listen-channel-names.ts`: `RealtimeListenChannelNames`. LISTEN 연결 없이 신호만 보내는 쪽이 쓰는 channel 이름 provider다. DB 설정만 읽어 one-off CLI도 쓰고, 이름은 `REALTIME_LISTEN_PORT.channelName`과 같다.
 - `connection/realtime-gateway.base.ts`: `RealtimeGatewayBase`. 제품 gateway가 상속해 공통 연결 순서를 쓴다.
 - `connection/realtime-ticket-consumer.port.ts`: 연결 ticket을 소비해 `RealtimeConnectionUser`(사용자 id, ticket을 발급한 session id, 계정 종류 `member`·`synthetic`)를 돌려주는 port.
-- `realtime.tokens.ts`: dispatcher config·dispatch metric·user room publisher port token. 제품 composition이 config·publisher port를 provide하고 dispatch metric port는 `RealtimeModule`이 export한다.
+- `lifetime/realtime-connection-lifetime.module.ts`: `RealtimeConnectionLifetimeModule.register({ imports })`. 열린 연결의 수명을 맡는다. AppModule이 판정 port(`REALTIME_CONNECTION_STANDING_PORT`, `lifetime/realtime-connection-standing.port.ts`)를 묶은 module을 넘긴다. auth가 그 port를 구현하고 platform은 auth를 import하지 않는다.
+- 브라우저가 알린 연결 실패는 `RealtimeModule`이 export하는 metric recorder의 `recordClientConnectionFailure(reason)`로만 센다. 신호를 받는 route는 auth가 소유한다.
+- `realtime.tokens.ts`: dispatcher config·dispatch metric port token. 제품 composition이 config를 provide하고 dispatch metric port는 `RealtimeModule`이 export한다. user room 발행은 namespace를 가진 제품 module의 publisher가 소유한다.
 
 ## Directory responsibilities
 
@@ -20,13 +23,27 @@
 - `transport/`: `RealtimeIoAdapter`(websocket 전용, CORS 없음, `allowRequest`로 Origin과 접속 전 IP 빈도 검사, root server에 cluster adapter를 붙임), 요청 IP 해석, cluster adapter(`@socket.io/postgres-adapter` 0.5.0)와 그 facade pool.
 - `listen/`: platform LISTEN 연결(`RealtimeListenConnectionService`). runtime role의 `pg.Client` 하나를 runtime pool 밖에 열고(application name `<DATABASE_APPLICATION_NAME>-listen`), `error`·`end`나 30초마다 보내는 ping이 10초 안에 답하지 않을 때(peer가 FIN·RST 없이 사라진 연결) backoff로 다시 붙어 모든 channel을 다시 LISTEN한다. 끊긴 동안 `api_realtime_listen_connected`는 0이고 끊길 때마다 `api_realtime_listen_connection_losses_total`이 는다. Prisma client가 연결된 뒤 시작하고 끊기기 전에 멈춘다.
 - `connection/`: 연결 limiter(`realtime:connect:ip|user|concurrent-user`와 ticket 발급의 `realtime:ticket:user|ip`), gateway base, ticket 소비 port.
+- `lifetime/`: 열린 연결 registry, 판정 port, session이 끝난 연결을 끊는 수명 service와 그 module.
 - `namespaces/`: namespace 등록 API와 gateway class별 namespace 기록.
-- `observability/`: `api_realtime_*` metric 정의와 recorder.
+- `observability/`: `api_realtime_*` metric 정의와 recorder. 브라우저 연결 실패 `api_realtime_client_connection_failures_total{reason}`은 계약의 이유 셋을 process 시작 때 0으로 두어 첫 실패부터 증가로 보인다.
 - `realtime.constants.ts`: `user:<id>` room. 연결 거부 event `realtime.error`와 거부 code는 공유 계약 `@repo/shared/realtime`(`REALTIME_ERROR_EVENT`·`realtimeErrorCodeSchema`)을 쓴다.
 
 ## Connection order
 
-`RealtimeGatewayBase.handleConnection`은 IP 빈도 → ticket 소비(소비가 실패하면 `REALTIME_UNAUTHENTICATED`, metric 이유 `ticket_unavailable`) → 합성 계정 허용(허용하지 않은 namespace는 `REALTIME_UNAUTHENTICATED`, metric 이유 `synthetic_account`) → user 빈도 → 동시 연결 한도 → `user:<id>` room join → 연결 gauge → 제품 gateway의 `onRealtimeConnected` 순서로 진행한다. 거부는 `realtime.error`를 emit하고 연결을 끊는다. 제품 event 처리(chat thread 구독 등)의 오류 event는 제품 gateway가 소유한다.
+`RealtimeGatewayBase.handleConnection`은 IP 빈도 → ticket 소비(소비가 실패하면 `REALTIME_UNAUTHENTICATED`, metric 이유 `ticket_unavailable`) → 합성 계정 허용(허용하지 않은 namespace는 `REALTIME_UNAUTHENTICATED`, metric 이유 `synthetic_account`) → user 빈도 → 동시 연결 한도 → `user:<id>` room join → 연결 gauge → 열린 연결 registry 등록 → 제품 gateway의 `onRealtimeConnected` 순서로 진행한다. 거부는 `realtime.error`를 emit하고 연결을 끊는다. 제품 event 처리(chat thread 구독 등)의 오류 event는 제품 gateway가 소유한다.
+
+## 열린 연결의 수명
+
+`RealtimeConnectionLifetimeService`가 이 instance의 열린 연결을 판정 port로 판정하고, session이 끝났거나 계정이 막혔거나 회원이 재동의를 빚졌으면 `realtime.disconnect`(`{ reason }`, 공유 계약 `@repo/shared/realtime`)를 보낸 뒤 연결을 끊는다(`authentication.md` AU-R163). 한 client의 namespace들은 transport 하나를 나눠 쓰므로 그 session의 모든 socket에 이유를 먼저 보내고 끊는다.
+
+- 판정을 시작하는 것은 넷이다.
+  - session 끝 신호: channel `ACCOUNT_SESSION_END_CHANNEL`(`@repo/account-contract`)의 회원 id 가운데 이 instance에 연결이 있는 회원만 판정한다.
+  - 새 연결: 등록 직후 한 번 판정해 ticket 소비와 등록 사이에 끝난 session을 잡고 만료 시각을 얻는다.
+  - 시각: 연결마다 session 절대 만료, instance마다 다음 재동의 판 시행 시각의 timer를 둔다. 지연은 판정이 돌려준 DB 시각과의 차이로 구한다.
+  - 재검증: 60초마다와 LISTEN 연결이 다시 붙은 직후 모든 연결을 판정한다. 놓친 신호와 신호 없이 쓴 변경을 여기서 잡는다.
+- NOTIFY에는 권한 검사가 없으므로 신호는 판정을 일으킬 뿐 끊을 근거가 아니다. 모양이 틀린 payload는 원문을 log에 남기지 않고 버린다.
+- 판정이 실패하면 연결을 그대로 두고 다음 재검증이 다시 판정한다.
+- metric: 끊은 연결 수 `api_realtime_connection_closes_total{reason}`, 신호·새 연결·만료가 시작한 판정 시간 `api_realtime_connection_judgment_duration_seconds{outcome}`, 모든 연결을 다시 보는 재검증 시간 `api_realtime_connection_recheck_duration_seconds{outcome}`(`partial`은 일부 session의 재동의 재평가 실패).
 
 ## Instance 사이 전달
 
@@ -57,8 +74,10 @@
 
 - Origin·forwarding·접속 전 빈도: `transport/`와 `realtime-platform.config.ts`.
 - 연결 인증 순서와 연결 한도: `connection/`.
+- 열린 연결을 끊는 때와 재검증 간격: `lifetime/`. 무엇이 session의 끝인지는 auth의 판정 port 구현이 정한다.
 - 새 namespace: 제품 module provider에 `registerRealtimeNamespace(...)`.
-- Realtime ticket 발급·소비(route, DB 행, 판정): auth `realtime-tickets/` owner.
+- Realtime ticket 발급·소비(route, DB 행, 판정)와 브라우저 연결 실패 신호 route: auth `realtime-tickets/` owner.
+- 공개 ingress의 socket 경로와 upgrade 전달 설정: [user host README](../../../../infra/user-host/README.md). 공개 경로는 아직 닫혀 있다.
 - Chat realtime thread subscription and message flow: chat realtime owner.
 - Notification realtime delivery and outbox: notifications realtime/outbox owner.
 - Auth session transport and ticket validation: auth sessions/access owner.

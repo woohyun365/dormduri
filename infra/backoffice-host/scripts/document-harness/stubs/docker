@@ -5,8 +5,11 @@
 # - create·cp: 관측 설정 image를 흉내 내 Alloy 설정과 Alloy image 판 조각(compose.images.yml)을 펼친다
 # - compose up alloy: 판 조각과 observability profile을 넘기고, 펼친 Alloy 설정과 Alloy secret 파일 셋이 root 소유 0400일 때만
 #   뜬다(BAD_OBS_UP은 실패). 실행 중 Alloy는 /tmp/running_obs(관측 설정 digest의 label 한 글자)에 둔다
-# - compose exec backoffice-api: metric smoke(BAD_METRICS label은 실패)
+# - compose exec backoffice-api: metric smoke(BAD_METRICS label은 실패). DB 접속 smoke는 가짜 /app에서 넘긴 명령을 그대로 돌린다:
+#   smoke 파일이 BAD_DATABASE label에서는 실패하고, NO_DATABASE_SMOKE label(그 명령이 없던 옛 image)에는 파일이 없다
 # - compose run bootstrap-owner: 등록 code JSON을 표준 출력에 낸다(BOOTSTRAP_EXIT가 있으면 그 code)
+# - compose run owner-recovery: 동작에 맞는 JSON을 표준 출력에 낸다. RECOVERY_REFUSAL이면 그 이유로 거절(exit 2), RECOVERY_EXIT이면 그 code로
+#   끝난다
 # - ps·port: 묶음 container 셋과 ingress publish(BAD_PUBLISH label은 0.0.0.0에 publish한 것처럼 보인다)
 . /work/common.sh
 echo "docker $*" >>/tmp/docker.log
@@ -76,10 +79,44 @@ case "${sub}" in
   stop) rm -f /tmp/running ;;
   exec)
     [ -f /tmp/running ] || exit 1
+    case "$*" in
+      *database-login-smoke*)
+        while [ "$1" != backoffice-api ]; do shift; done
+        shift
+        app=$(mktemp -d)
+        printf '#!/bin/sh\nexec "$@"\n' >"${app}/entrypoint.sh"
+        chmod 0755 "${app}/entrypoint.sh"
+        if [ "${NO_DATABASE_SMOKE:-none}" != "$(running)" ]; then
+          mkdir -p "${app}/dist/cli"
+          failed=0
+          [ "${BAD_DATABASE:-none}" != "$(running)" ] || failed=1
+          printf 'process.exit(%s);\n' "${failed}" >"${app}/dist/cli/database-login-smoke.js"
+        fi
+        cd "${app}" || exit 1
+        exec "$@"
+        ;;
+    esac
     [ "${BAD_METRICS:-none}" != "$(running)" ] || exit 1
     ;;
   run)
     [ -f /tmp/running ] || exit 1
+    # 실제 compose처럼 one-off는 자기 profile을 켰을 때만 있다.
+    case "${services}:${profiles}" in
+      'bootstrap-owner: bootstrap' | 'owner-recovery: owner-recovery') ;;
+      *) exit 8 ;;
+    esac
+    if [ "${services}" = owner-recovery ]; then
+      if [ -n "${RECOVERY_REFUSAL:-}" ]; then
+        echo "{\"event\":\"backoffice_owner_recovery_refused\",\"action\":\"issue-password-reset\",\"reason\":\"${RECOVERY_REFUSAL}\"}" >&2
+        exit 2
+      fi
+      [ -z "${RECOVERY_EXIT:-}" ] || exit "${RECOVERY_EXIT}"
+      case "$*" in
+        *'--action revoke-owner '*) echo '{"event":"backoffice_owner_revoked"}' ;;
+        *) echo '{"event":"backoffice_password_reset_issued","code":"fakeresetcode-0123456789","expiresAt":"2026-11-22T00:15:00.000Z"}' ;;
+      esac
+      exit 0
+    fi
     if [ -n "${BOOTSTRAP_EXIT:-}" ]; then
       echo '{"event":"backoffice_bootstrap_owner_refused"}' >&2
       exit "${BOOTSTRAP_EXIT}"

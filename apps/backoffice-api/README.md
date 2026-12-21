@@ -11,9 +11,11 @@
   둔다. 여러 domain을 묶는 운영자 조치는 이 API의 command가 한 transaction에서 ① 감사 행 ② domain 함수 ③ 다른 domain writer 순서로
   조립하고 library는 이 API code를 import하지 않는다([BE 결정 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice),
   의존 표와 검사는 [infra 결정 `infra.arch.code-unit`](../../docs/architecture/decisions/infra.md#infraarchcode-unit)). 계약은 `@repo/shared/backoffice`다.
-- DB에는 LOGIN user 둘로 접속한다. API 요청은 `dormduri_backoffice`(`backoffice_runtime`), 정리 작업은
-  `dormduri_backoffice_retention`(`backoffice_retention`)이다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
-  `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 둘 다 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
+- DB에는 LOGIN user 셋으로 접속한다. API 요청은 `dormduri_backoffice`(`backoffice_runtime`), 정리 작업은
+  `dormduri_backoffice_retention`(`backoffice_retention`), 제한 보존 개인정보(RRPD) 열람·보존은
+  `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
+  `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
+  RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
   법적 문서의 초안·판 table(판은 철회 시각만 고침)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표), §8). 운영
   요약은 `SupportTicket`(`status`·`lastMessageAt`)과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
@@ -27,16 +29,16 @@
 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
 모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator만 쓴다.
 
-| 모듈                                       | 책임                                                                                                                   |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `src/platform`                             | 설정·시계·Prisma client 둘·HTTP 오류 형식·log 가림·metric                                                              |
-| `src/audit`                                | 감사 기록(`AdminAuditWriter`)·조회·점검 기록과 관리자 기록 정리 작업(`retention/`)                                     |
-| `src/access-control/roles`                 | 역할 부여·회수 행(`RoleAssignmentStore`). 초대 등록의 bootstrap 부여와 승인 결과가 같은 store를 쓴다                   |
-| `src/admin-identity`                       | 비밀번호·passkey·TOTP·복구 code, 로그인·잠금, session·재인증, 초대·등록·비활성화, `bootstrap-owner`                    |
-| `src/access-control`                       | 권한 상수와 역할 묶음, 전역 guard, 승인 요청과 직무 분리                                                               |
-| `src/legal`                                | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                            |
-| `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다)과 관리자 table 유지 지표(15분마다), 경보 기준 상수 |
-| `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                            |
+| 모듈                                       | 책임                                                                                                                                                                              |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/platform`                             | 설정·시계·Prisma client 셋·DB 접속 smoke·HTTP 오류 형식·log 가림·metric                                                                                                           |
+| `src/audit`                                | 감사 기록(`AdminAuditWriter`)·조회·점검 기록과 관리자 기록 정리 작업(`retention/`)                                                                                                |
+| `src/access-control/roles`                 | 역할 부여·회수 행(`RoleAssignmentStore`). 초대 등록의 bootstrap 부여와 승인 결과가 같은 store를 쓴다                                                                              |
+| `src/admin-identity`                       | 비밀번호·passkey·TOTP·복구 code, 로그인·잠금, session·재인증, 비밀번호 변경·재설정 code(`password/`), 초대·등록·비활성화, `bootstrap-owner`와 앱 밖 owner 명령(`owner-recovery/`) |
+| `src/access-control`                       | 권한 상수와 역할 묶음, 전역 guard, 승인 요청과 직무 분리                                                                                                                          |
+| `src/legal`                                | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                                                                                       |
+| `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
+| `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
 
 ## 3. 인증과 session
 
@@ -49,22 +51,30 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   차례로 돌아, 동시에 온 시도도 앞 시도가 남긴 실패 수와 잠금을 본다. 잠금은 `FOR NO KEY UPDATE`라 그 계정을 가리키는
   감사·session 행의 FK 검사는 기다리지 않는다(credential 행을 잡고 감사 행을 쓰는 재인증과 엇갈려도 deadlock이 없다). 로그인 route 전체는 process 안에서 분당 30번으로 막는다.
 - Session token은 32 byte 불투명 값이고 DB에는 SHA-256 hash만 둔다. 15분 동안 요청이 없거나 로그인 뒤 8시간이 지나면
-  끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할 회수는 바로 끝낸다.
+  끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할
+  회수와 비밀번호 변경·재설정은 바로 끝낸다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
-  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 계정 비활성화, TOTP·복구 code 재발급, 로그인한(`FULL`) session의 passkey
-  추가는 재인증을 요구한다(`OA-R4`). passkey 추가는 route 선언이 아니라 `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고,
-  `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
+  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
+  code 발급, 로그인한(`FULL`) session의 passkey 추가는 재인증을 요구한다(`OA-R4`). passkey 추가는 route 선언이 아니라
+  `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고, `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
 - WebAuthn은 `@simplewebauthn/server`로 origin `http://localhost:4300`, RP ID `localhost`를 확인하고 user verification을
   요구한다. TOTP(RFC 6238, SHA-1, 30초, 6자리, 앞뒤 1단계)는 직접 구현하며 비밀은 AES-256-GCM(계정 id를 AAD로)으로 저장한다.
   같은 시간 단계의 code는 다시 받지 않는다. 복구 code 10개는 hash로만 두고 한 번씩 쓴다. 비밀번호는 argon2id다.
+- 비밀번호 변경(`POST /auth/password`)은 지금 session을 뺀 자기 session을 끝낸다. 재설정은 owner가 다른 활성 계정에 낸 code
+  (`POST /accounts/:accountId/password-reset`, `admin:account:password-reset`)를 session 없는 `POST /auth/password-reset`이 받아
+  비밀번호를 바꾸고 그 계정의 session을 모두 끝낸다. 이 route는 로그인 route와 같은 분당 상한을 쓰고, 없는·쓰인·만료·취소된 code에 같은
+  거절을 준다. code는 15분·1회용이고 `password-reset:` 접두를 붙인 hash만 `AdminPasswordReset`에 둔다. 같은 계정에 새 code를 내거나 계정을
+  비활성화하거나 비밀번호를 바꾸면 대기 code를 같은 transaction에서 취소한다. 비밀번호가 바뀌면 옛 비밀번호로 받아 둔 로그인 challenge도 쓸 수
+  없다. 비밀번호 교체는 로그인 시도와 같은 계정 행 잠금을 먼저 잡고 로그인은 잠근 뒤 hash를 읽으므로, 둘이 겹쳐도 옛 비밀번호로 연
+  로그인은 남지 않는다(`OA-R13`, `src/admin-identity/password`).
 
 ## 4. 권한과 직무 분리
 
 - 세부 권한(`admin:<자원>:<행동>`)은 `@repo/shared/backoffice`, 역할 묶음은 `src/access-control/permissions.ts`가 정한다.
-  DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는 공유 계약의 권한
-  목록에 있지만 어느 역할에도 없다(`OA-R11`).
+  DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는
+  `RETENTION_OFFICER` 하나만 갖고 다른 권한은 없다. 그 요청의 승인 권한 `admin:retention:approve`는 owner가 갖는다(`OA-R11`).
 - 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지·FAQ 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의와
-  운영 요약)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
+  운영 요약)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
   `admin:operations:read`)이 없고 owner는 모든 운영 권한을 갖는다(`OA-R9`, `permissions.spec.ts`). 운영 권한에 route를 붙이는 것은
   그 업무 module이다.
 - 회원 개인정보(`column-classes.csv`의 content 열)를 응답에 담는 route는 대상을 읽는 transaction 안에서 응답 전에
@@ -91,6 +101,17 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 node dist/cli/bootstrap-owner.js --email <owner email> --display-name <이름>
 ```
 
+- 앱 안의 절차로 풀 수 없을 때는 `owner-recovery` 명령을 쓴다(`OA-R14`). `revoke-owner`는 대상이 활성 owner이고 다른 활성 owner가 남을
+  때만 owner 역할을 회수하고 session을 끝낸다. `issue-password-reset`은 대상 밖의 활성 owner가 없을 때만 재설정 code를 낸다. 조건에
+  맞지 않으면 아무것도 바꾸지 않고 exit 2와 고정 이유(`no_active_account`·`not_an_owner`·`last_owner`·`another_owner_active`)로
+  끝난다. 명령 process는 지표를 내지 않으므로 API가 system 행위자의 그 감사 행 수를 1분마다 gauge
+  `backoffice_out_of_band_owner_action_rows`로 내고 경보 `BackofficeOutOfBandOwnerAction`이 그 증가를 본다. 보내는 절차는
+  [백오피스 단계 배포](../../infra/release/runbooks/backoffice-stage-deploy.md#앱-밖-owner-명령)에 있다.
+
+```sh
+node dist/cli/owner-recovery.js --action <revoke-owner|issue-password-reset> --email <대상 email>
+```
+
 ## 5. 관리자 기록 정리 작업
 
 `AdminRecordsRetention`이 `dormduri_backoffice_retention`으로 1시간마다(첫 실행은 기동 30초 뒤) 아래 순서로 돈다. 기준
@@ -102,7 +123,7 @@ node dist/cli/bootstrap-owner.js --email <owner email> --display-name <이름>
 2. 3년 전에 회수됐고 가리키는 감사 행이 없는 역할 부여 폐기
 3. 3년 전에 끝났거나(대기인 채 만료 포함) 가리키는 감사 행·역할 부여가 없는 승인 요청 폐기
 4. 가리키는 감사 행이 없는 비활성 계정의 email·이름 익명화(행과 id는 남김)
-5. 끝난 지 7일이 지난 session, 6. WebAuthn challenge, 7. 초대 폐기([DR-R6](../../docs/policies/data-retention.md))
+5. 끝난 지 7일이 지난 session, 6. WebAuthn challenge, 7. 초대, 8. 비밀번호 재설정 code 폐기([DR-R6](../../docs/policies/data-retention.md))
 
 단계별 처리 행 수·실패와 마지막 성공 시각은 `backoffice_retention_*` metric으로 낸다. DB 시계를 읽지 못한 회차는 실패
 `step="start"`로 센다. Production에서 기본으로 켜지고
@@ -110,19 +131,27 @@ node dist/cli/bootstrap-owner.js --email <owner email> --display-name <이름>
 
 ## 6. 환경변수
 
-| 이름                                      | 뜻                                                             |
-| ----------------------------------------- | -------------------------------------------------------------- |
-| `BACKOFFICE_DATABASE_URL`                 | `dormduri_backoffice` 접속 URL(필수)                           |
-| `BACKOFFICE_RETENTION_DATABASE_URL`       | `dormduri_backoffice_retention` 접속 URL(필수, 위와 달라야 함) |
-| `BACKOFFICE_TOTP_ENCRYPTION_KEY`          | TOTP 비밀 암호화 key, base64 32 byte(필수)                     |
-| `BACKOFFICE_METRICS_BEARER_TOKEN`         | `/internal/metrics` bearer token, 32자 이상(production 필수)   |
-| `BACKOFFICE_API_PORT`                     | 기본 4310                                                      |
-| `BACKOFFICE_DATABASE_POOL_MAX`            | 기본 5                                                         |
-| `BACKOFFICE_RETENTION_DATABASE_POOL_MAX`  | 기본 1                                                         |
-| `BACKOFFICE_RETENTION_JOB_ENABLED`        | 정리 작업 실행 여부(기본: production만)                        |
-| `BACKOFFICE_RETENTION_JOB_INTERVAL_MS`    | 기본 3600000                                                   |
-| `BACKOFFICE_OPERATIONS_COLLECTOR_ENABLED` | 처리 대기·table 유지 지표 수집 여부(기본: production만)        |
-| `BACKOFFICE_LOG_LEVEL`                    | `debug`·`info`·`warn`·`error`, 기본 `info`                     |
+| 이름                                      | 뜻                                                                                                                   |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `BACKOFFICE_DATABASE_URL`                 | `dormduri_backoffice` 접속 URL(필수)                                                                                 |
+| `BACKOFFICE_RETENTION_DATABASE_URL`       | `dormduri_backoffice_retention` 접속 URL(필수, 위와 달라야 함)                                                       |
+| `BACKOFFICE_DISCLOSURE_DATABASE_URL`      | `dormduri_backoffice_disclosure` 접속 URL(위 둘과 달라야 함, production 필수)                                        |
+| `RETENTION_OPEN_KEYS_JSON`                | 보존 봉투를 여는 용도별 개인키 목록 JSON(production 필수, [만드는 법](../../infra/aws/secrets-manager-checklist.md)) |
+| `RETENTION_IDENTITY_HMAC_KEY_BASE64`      | 식별 HMAC key, 사용자 API와 같은 값(production 필수)                                                                 |
+| `RETENTION_IDENTITY_HMAC_KEY_VERSION`     | 그 key의 version 이름(production 필수)                                                                               |
+| `BACKOFFICE_TOTP_ENCRYPTION_KEY`          | TOTP 비밀 암호화 key, base64 32 byte(필수)                                                                           |
+| `BACKOFFICE_METRICS_BEARER_TOKEN`         | `/internal/metrics` bearer token, 32자 이상(production 필수)                                                         |
+| `BACKOFFICE_API_PORT`                     | 기본 4310                                                                                                            |
+| `BACKOFFICE_DATABASE_POOL_MAX`            | 기본 5                                                                                                               |
+| `BACKOFFICE_RETENTION_DATABASE_POOL_MAX`  | 기본 1                                                                                                               |
+| `BACKOFFICE_RETENTION_JOB_ENABLED`        | 정리 작업 실행 여부(기본: production만)                                                                              |
+| `BACKOFFICE_RETENTION_JOB_INTERVAL_MS`    | 기본 3600000                                                                                                         |
+| `BACKOFFICE_OPERATIONS_COLLECTOR_ENABLED` | 처리 대기·table 유지 지표 수집 여부(기본: production만)                                                              |
+| `BACKOFFICE_LOG_LEVEL`                    | `debug`·`info`·`warn`·`error`, 기본 `info`                                                                           |
+
+Disclosure 설정 넷(접속 URL·개인키 목록·HMAC key·그 version)은 모두 있거나 모두 없어야 하고, 없으면 disclosure client를 만들지
+않는다(production은 넷 모두 필수). Production은 저장소에 있는 local HMAC key와 그 version 이름을 거부한다. Disclosure pool은 1로
+고정이다.
 
 설정 오류는 값이 아니라 이름만 출력한다. Log는 pino JSON이고 비밀번호·code·token·passkey 응답·email·사유를 key와 문자열
 pattern으로 가린다.
@@ -139,7 +168,7 @@ Test를 어느 층에 둘지는 [BE test 기준](../api/test/README.md#be-test-�
 | `pnpm backoffice-api:build:prepared`            | `nest build`                                                                                                             |
 
 Integration은 global setup이 운영과 같은 `bootstrap-roles.sql`로 group role과 LOGIN user를 만들고, suite마다 새 schema에
-migration과 grant 표를 적용한 뒤 앱을 두 LOGIN user로 띄운다. 그래서 모든 query가 운영 권한 아래에서 돈다. Admin URL은
+migration과 grant 표를 적용한 뒤 앱을 백오피스 LOGIN user로 띄운다. 그래서 모든 query가 운영 권한 아래에서 돈다. Admin URL은
 `DORMDURI_BACKOFFICE_INTEGRATION_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`이고 loopback이 아니면
 `DORMDURI_BACKOFFICE_INTEGRATION_DISPOSABLE_DATABASE=yes`가 있어야 돈다. Passkey는 `test/support/software-authenticator.ts`의
 software authenticator(ES256, `none` attestation)가 응답한다. CI는 `.github/workflows/ci.yml`의 db profile job이 `backoffice-api` 행으로 이 순서를 돌린다(schema migrate와 준비 뒤 각 target을 Nx task로).

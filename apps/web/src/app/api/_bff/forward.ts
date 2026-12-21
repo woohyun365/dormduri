@@ -226,8 +226,12 @@ export async function forwardBffRequest<TResponse = unknown>(input: {
 
   const body =
     input.bodyMode === 'json' ? (input.body ?? (await readJsonBody(input.request))) : undefined;
+  // A body the route wrote is JSON whatever the browser sent it as: a beacon sends text/plain, which the API does not
+  // parse.
   const contentType = body
-    ? (input.request.headers.get('content-type') ?? 'application/json')
+    ? input.body === undefined
+      ? (input.request.headers.get('content-type') ?? 'application/json')
+      : 'application/json'
     : undefined;
   const upstreamPath =
     input.includeQuery === true ? appendRequestSearch(input.path, input.request) : input.path;

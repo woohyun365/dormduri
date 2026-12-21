@@ -186,6 +186,7 @@ describe('synthetic account integration', () => {
       '/auth/sessions',
       '/api/users/me',
       '/api/home/dashboard',
+      '/api/support/tickets',
     ];
     const deniedReads = [
       '/api/notifications',
@@ -193,7 +194,7 @@ describe('synthetic account integration', () => {
       '/api/matches/overview',
       '/api/roommate-search/manifest',
       '/api/bookmarks',
-      '/api/support/tickets',
+      '/api/support/tickets/ticket-1',
       '/api/seasons/current/participation/selectable-dormitories',
     ];
 
@@ -236,6 +237,50 @@ describe('synthetic account integration', () => {
           where: { email: SYNTHETIC_EMAIL, deletedAt: null },
         }),
       ).toBe(1);
+    });
+
+    it('합성 계정은 자기 문의 목록만 읽고, 문의 상세·작성·이어 쓰기·메일 끄기는 거부된다', async () => {
+      const { userId } = await createSynthetic();
+      await fixture.seedVerifiedUser({
+        userId: 'member-a',
+        email: 'member-a@kangwon.ac.kr',
+        nickname: '회원가',
+      });
+      await fixture.prisma.supportTicket.createMany({
+        data: [
+          { id: 'ticket-own', requesterUserId: userId, category: 'OTHER', subject: '점검 문의' },
+          { id: 'ticket-member', requesterUserId: 'member-a', category: 'OTHER', subject: '문의' },
+        ],
+      });
+      const accessToken = await signIn(SYNTHETIC_EMAIL, SYNTHETIC_PASSWORD);
+
+      const list = await request(fixture.httpServer)
+        .get('/api/support/tickets')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200);
+      expect((list.body as { items: Array<{ id: string }> }).items.map((item) => item.id)).toEqual([
+        'ticket-own',
+      ]);
+
+      for (const [method, path, body] of [
+        ['get', '/api/support/tickets/ticket-own', undefined],
+        ['post', '/api/support/tickets', { category: 'OTHER', subject: '문의', body: '본문' }],
+        ['post', '/api/support/tickets/ticket-own/messages', { body: '본문' }],
+        [
+          'patch',
+          '/api/support/tickets/ticket-own/email-reply-consent',
+          { emailReplyConsent: false },
+        ],
+      ] as const) {
+        const response = await request(fixture.httpServer)
+          [method](path)
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send(body);
+        expect(response.status, `${method} ${path}`).toBe(403);
+        expect((response.body as { code: string }).code, path).toBe(SYNTHETIC_NOT_ALLOWED);
+      }
+      expect(await fixture.prisma.supportTicket.count()).toBe(2);
+      expect(await fixture.prisma.supportTicketMessage.count()).toBe(0);
     });
 
     it('회원 session은 같은 거부 route에 합성 계정 거부 code를 받지 않는다', async () => {

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
-import type { SupportTicketCategory } from '@repo/database/enums';
+import type { SupportFaqSurface, SupportTicketCategory } from '@repo/database/enums';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 
 const supportFaqSelect = {
@@ -35,12 +35,13 @@ function toPlacementSupportFaqRecord(placement: SupportFaqPlacementRecord): Supp
 export class SupportFaqRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listPublishedForSupportCenter(input: {
+  async listPublished(input: {
+    surface: SupportFaqSurface;
     category?: SupportTicketCategory | null;
   }): Promise<SupportFaqRecord[]> {
     const placements = await this.prisma.supportFaqPlacement.findMany({
       where: {
-        surface: 'SUPPORT_CENTER',
+        surface: input.surface,
         article: {
           published: true,
           ...(input.category ? { category: input.category } : {}),
@@ -53,11 +54,14 @@ export class SupportFaqRepository {
     return placements.map(toPlacementSupportFaqRecord);
   }
 
-  async findPublishedByIdForSupportCenter(id: string): Promise<SupportFaqRecord | null> {
+  async findPublishedById(input: {
+    id: string;
+    surface: SupportFaqSurface;
+  }): Promise<SupportFaqRecord | null> {
     const placement = await this.prisma.supportFaqPlacement.findFirst({
       where: {
-        articleId: id,
-        surface: 'SUPPORT_CENTER',
+        articleId: input.id,
+        surface: input.surface,
         article: { published: true },
       },
       select: supportFaqPlacementSelect,

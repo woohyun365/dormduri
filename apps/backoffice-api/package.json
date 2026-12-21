@@ -11,11 +11,12 @@
     "build": "pnpm run ci:prepare && pnpm run ci:build",
     "start:prod": "node dist/main",
     "bootstrap-owner": "node dist/cli/bootstrap-owner",
+    "owner-recovery": "node dist/cli/owner-recovery",
     "lint": "pnpm run ci:prepare && pnpm run ci:lint",
     "typecheck": "pnpm run ci:prepare && pnpm run ci:typecheck",
     "test": "pnpm run ci:prepare && pnpm run ci:test:unit",
     "test:integration": "pnpm run ci:prepare && pnpm run ci:test:integration",
-    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter \"@repo/account-*\" --filter @repo/shared build && pnpm --filter @repo/database prisma:generate && pnpm --filter @repo/database build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter @repo/notifications-contract --filter \"@repo/account-*\" --filter @repo/shared build && pnpm --filter @repo/database prisma:generate && pnpm --filter @repo/database build && pnpm --filter @repo/retention-data-access build",
     "ci:build": "nest build",
     "ci:lint": "eslint",
     "ci:typecheck": "tsc --noEmit && tsc -p test/tsconfig.json --noEmit",
@@ -32,6 +33,7 @@
     "@repo/database": "workspace:*",
     "@repo/legal-contract": "workspace:*",
     "@repo/legal-util": "workspace:*",
+    "@repo/retention-data-access": "workspace:*",
     "@repo/shared": "workspace:*",
     "@simplewebauthn/server": "^14.1.0",
     "helmet": "^9.0.0",
@@ -73,6 +75,7 @@
         "inputs": [
           "default",
           "^production",
+          "{workspaceRoot}/apps/backoffice-web/src/ui/labels.ts",
           "{workspaceRoot}/infra/observability/prometheus/rules/operations-alerts.yml",
           {
             "externalDependencies": [

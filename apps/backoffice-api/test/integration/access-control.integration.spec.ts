@@ -516,6 +516,7 @@ describe('roles, approval requests and separation of duties (OA-R6, OA-R9)', () 
       'LEGAL_APPROVER',
       'CONTENT_EDITOR',
       'SUPPORT_OPERATOR',
+      'RETENTION_OFFICER',
     ]);
     const grants = [
       [

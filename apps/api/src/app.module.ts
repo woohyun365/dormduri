@@ -23,6 +23,7 @@ import { DatabaseTableStatsModule } from './platform/database/database-table-sta
 import { ObservabilityModule } from './platform/observability/observability.module.js';
 import { NoticesModule } from './notices/notices.module.js';
 import { RealtimeClusterModule } from './realtime/realtime-cluster.module.js';
+import { RealtimeConnectionLifetimeModule } from './realtime/lifetime/realtime-connection-lifetime.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 
 @Module({
@@ -49,6 +50,8 @@ import { RealtimeModule } from './realtime/realtime.module.js';
     SocialSafetyModule,
     SupportModule,
     NoticesModule,
+    // Closes open connections when their session ends; auth binds the judgment.
+    RealtimeConnectionLifetimeModule.register({ imports: [AuthModule] }),
   ],
   providers: [
     {

@@ -9,7 +9,7 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../../src/app.module.js';
 import { CHAT_REALTIME_NAMESPACE } from '../../../src/chat/realtime/chat-realtime.constants.js';
-import { ChatRealtimePublisher } from '../../../src/chat/realtime/chat-realtime-publisher.js';
+import { ChatRealtimeGateway } from '../../../src/chat/realtime/chat-realtime.gateway.js';
 import { createHttpAdapter } from '../../../src/platform/http/http-adapter.js';
 import {
   REALTIME_LISTEN_PORT,
@@ -80,7 +80,7 @@ async function startInstance(
     );
     await app.listen(0, '127.0.0.1');
     const metrics = app.get(RealtimeMetricsService);
-    const publisher = app.get(ChatRealtimePublisher, { strict: false });
+    const chatServer = app.get(ChatRealtimeGateway, { strict: false })['server'];
     await vi.waitFor(() => expect(metrics.snapshot().listenConnected).toBe(true), {
       timeout: 5_000,
     });
@@ -88,8 +88,9 @@ async function startInstance(
       app,
       url: await app.getUrl(),
       applicationName,
-      publish: (userId, payload, eventName = EVENT) =>
-        publisher.publishToUserRoom({ userId, eventName, payload }),
+      publish: (userId, payload, eventName = EVENT) => {
+        chatServer.to(realtimeUserRoom(userId)).emit(eventName, payload);
+      },
       metrics: () => metrics.snapshot(),
     };
   } finally {

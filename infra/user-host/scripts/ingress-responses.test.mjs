@@ -12,6 +12,7 @@ import {
   PAGE_FILES,
   PAGE_TITLES,
   INGRESS_SMOKE_CASES,
+  checkResponse,
   loginRedirect,
   PREVIOUS_COMING_SOON_SEGMENTS,
   PRIVATE_LISTENER_SMOKE_CASES,
@@ -255,6 +256,28 @@ function observeConfig() {
       });
     }
   }
+
+  // 정확 경로 하나를 JSON '준비 중'으로 닫는 location(실시간 socket). 정확 location 가운데 직접 return하는 것은 이것뿐이다.
+  const closedExact = only(
+    locations(apex).filter(
+      (item) => locationOf(item).modifier === '=' && children(item, 'return').length,
+    ),
+    'closed exact location',
+  );
+  own(closedExact, 'socket-coming-soon');
+  const closedReturn = only(children(closedExact, 'return'), 'closed exact return');
+  const closedRetryAfter = only(
+    children(closedExact, 'add_header', 'Retry-After'),
+    'closed exact Retry-After',
+  );
+  use(closedReturn, closedRetryAfter);
+  set('socket-coming-soon', {
+    paths: [locationOf(closedExact).path],
+    status: Number(closedReturn.args[0]),
+    form: 'json',
+    body: closedReturn.args[1],
+    retryAfter: closedRetryAfter.args[1],
+  });
 
   const fallback = only(
     locations(apex).filter((item) => {
@@ -679,6 +702,63 @@ test('every smoke case expects what its table row says and every row except the 
     declared.filter((id) => covered.has(id)),
     [],
     'a row declared without smoke has no case',
+  );
+});
+
+// previousNotFound: a path the previous ingress did not have and this one closes with a JSON coming-soon. The external
+// smoke runs after an API deploy, before the ingress of the same release, and after a Web rollback, so on that path alone
+// it takes the not-found page of the table too. Everything else about the response, and every other path, stays strict.
+test('only the realtime socket path is marked as absent from the previous ingress, and only the external smoke takes its not-found page', () => {
+  const marked = INGRESS_SMOKE_CASES.filter((testCase) => testCase.previousNotFound);
+  assert.deepEqual(
+    marked.map((testCase) => [testCase.mode, normalizeUri(testCase.path), testCase.previousExpect]),
+    [['serving', '/socket.io/', undefined]],
+  );
+  const [socket] = marked;
+  assert.equal(classifyPublic(socket), 'socket-coming-soon');
+
+  const common = {
+    'x-robots-tag': 'noindex',
+    'strict-transport-security': 'max-age=604800',
+    'x-content-type-options': 'nosniff',
+    'cache-control': 'no-store',
+  };
+  const row = rowById.get('not-found');
+  const notFound = {
+    status: row.status,
+    title: pageTitles[row.page],
+    body: '<!doctype html>',
+    headers: {
+      ...common,
+      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+      'content-type': 'text/html; charset=utf-8',
+    },
+  };
+  const closedRow = rowById.get('socket-coming-soon');
+  const closed = {
+    status: closedRow.status,
+    title: null,
+    body: closedRow.body,
+    headers: {
+      ...common,
+      'content-type': 'application/json',
+      'retry-after': closedRow.retryAfter,
+    },
+  };
+  const external = { previousTitleForm: true };
+  assert.deepEqual(checkResponse(socket, closed), []);
+  assert.deepEqual(checkResponse(socket, closed, external), []);
+  assert.deepEqual(checkResponse(socket, notFound, external), []);
+  assert.notDeepEqual(checkResponse(socket, notFound), [], 'the local smoke runs this ingress');
+  assert.notDeepEqual(
+    checkResponse(socket, { ...notFound, status: 200 }, external),
+    [],
+    'the not-found page has to be the not-found answer',
+  );
+  assert.notDeepEqual(
+    checkResponse({ ...socket, previousNotFound: undefined }, notFound, external),
+    [],
+    'the mark is what lets the not-found page pass',
   );
 });
 

@@ -1,16 +1,16 @@
 # 백오피스 단계 배포
 
 백오피스 단계(백오피스 host에 admin ingress·`backoffice-web`·`backoffice-api`·Alloy 묶음을 올리는 단계)의 배포·재배포·rollback·
-내림, 운영자 접속, 첫 owner 등록 code, 경보 대응, 비상 절차다. 실행은 GitHub Actions workflow
+내림, 운영자 접속, 첫 owner 등록 code, 앱 밖 owner 명령, 경보 대응, 비상 절차다. 실행은 GitHub Actions workflow
 [`backoffice-cd.yml`](../../../.github/workflows/backoffice-cd.yml)이 하고, host에서 할 일은 SSM Command document
-`dormduri-backoffice-deploy`와 `dormduri-backoffice-bootstrap-owner`([백오피스 host 묶음](../../backoffice-host/README.md#백오피스-host-묶음))가
+`dormduri-backoffice-deploy`·`dormduri-backoffice-bootstrap-owner`·`dormduri-backoffice-owner-recovery`([백오피스 host 묶음](../../backoffice-host/README.md#백오피스-host-묶음))가
 정한다. 신뢰 구조(승인 뒤 배포 전용 job, OIDC 단기 role, provenance, mask, 단계 기록)는 [API 단계 배포](./api-stage-deploy.md)와
 같고, 이 문서는 다른 점과 백오피스 고유 절차를 적는다. 단계 기록 형식은
 [단계 배포 기록](./production-release-evidence.md#단계-배포-기록)이, 백오피스 규칙은
 [운영자 접근 정책](../../../docs/policies/operator-access.md)이 소유한다.
 
 공개 저장소라 log·run 요약·Release·이슈·노트에 AWS account ID(registry host·ARN·role unique ID 포함), IP, node·instance ID,
-email, secret 값, 등록 code, DB 연결 문자열을 쓰지 않는다([식별자 규칙](../../README.md#식별자-규칙)). 이
+email, secret 값, 등록 code·재설정 code, DB 연결 문자열을 쓰지 않는다([식별자 규칙](../../README.md#식별자-규칙)). 이
 workflow는 Secrets Manager와 운영 DB에 닿지 않는다(build job의 PostgreSQL service는 Prisma 생성에만 쓰는 일회용 DB다). 백오피스
 API는 migration을 실행하지 않는다. 운영 DB schema는 `api-cd`만 바꾼다.
 
@@ -32,7 +32,7 @@ API는 migration을 실행하지 않는다. 운영 DB schema는 `api-cd`만 바�
   node에 보낸다. 첫 owner 등록 code document는 어느 CD role도 보내지 못한다(Owner 관리 권한만). 정책 원본은
   [`infra/aws/iam/backoffice-*`](../../aws/iam/)이고 `infra/aws/scripts/policy-templates.test.mjs`가 고정한다.
 - 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 backoffice 목록)는 두 Dockerfile이 복사하는 경로(`apps/backoffice-*/**`, `packages/{database,shared,tsconfig,
-eslint-config}/**`, `packages/legal/{contract,util}/**`, `packages/{profile,account}/contract/**`, root manifest·lockfile, `.dockerignore`, `apps/api/docker/rds-ca-bundle.sha256`), 백오피스 host 묶음(`infra/backoffice-host/compose.yml`·`alloy/**`·`ingress/**`·`ssm/**`. 같은
+eslint-config}/**`, `packages/legal/{contract,util}/**`, `packages/{profile,account}/contract/**`, `packages/retention/data-access/**`, root manifest·lockfile, `.dockerignore`, `apps/api/docker/rds-ca-bundle.sha256`), 백오피스 host 묶음(`infra/backoffice-host/compose.yml`·`alloy/**`·`ingress/**`·`ssm/**`. 같은
   구성 요소의 `scripts/`·`test/`·`runbooks/`·README는 빠진다),
   deploy document가 담는 `infra/user-host/api/ssm/secret_bundle.py`, 이 workflow·그것이 부르는 CD 공통 단계 action
   (`.github/actions/cd-*`, 외부 smoke·되돌림 둘은 쓰지 않음)·상위 배포 workflow다. Concurrency group은 `backoffice-host-production`
@@ -46,18 +46,20 @@ Document 원본은 [`infra/backoffice-host/ssm/deploy.sh`](../../backoffice-host
 1. 입력 검사(action·digest 넷: 앱 image 셋과 백오피스 관측 설정 image, exit 2)와 host lock(`/opt/dormduri/state/lock`, 다른 실행이 잡았으면 exit 75). 첫 owner 등록 code
    document도 같은 lock을 쓴다.
 2. [Docker Engine 하한](#docker-engine-하한) 확인. 하한 밖이면 image를 받기 전에 exit 2로 멈춘다.
-3. 세 image를 digest로 받고 Secrets Manager `/dormduri/production/backoffice`를 꺼내 key 여섯을 UID 10001 소유 0400
+3. 세 image를 digest로 받고 Secrets Manager `/dormduri/production/backoffice`를 꺼내 key 열을 UID 10001 소유 0400
    release(디렉터리 0500)로, Alloy가 읽는 셋(metrics token, 수신 주소·token)을 root 소유 0400 사본으로 설치한다. API container는
-   그 가운데 네 파일만 파일 단위로 mount한다. 여기까지 실패하면 지금 묶음은 그대로 돈다.
+   그 가운데 여덟 파일만 파일 단위로 mount한다. 여기까지 실패하면 지금 묶음은 그대로 돈다.
 4. 새 release 디렉터리(compose·기록)로 세 service를 `up --wait`한 뒤 host 안 smoke를 본다: Host `localhost:4300`의
    `/login` 200, 다른 Host(`127.0.0.1:4300`) 421, 다른 Origin의 BFF 상태 변경 403과 고정 origin header의 통과, API metrics가 token이
-   있을 때만 열림, 묶음이 host에 publish한 것이 `127.0.0.1:4300` 하나뿐.
+   있을 때만 열림, 묶음이 host에 publish한 것이 `127.0.0.1:4300` 하나뿐, API container 안에서 DB URL 셋이 각자의 LOGIN user로
+   접속해 허용 읽기 하나가 되고 거부 읽기 하나가 막힘(`dist/cli/database-login-smoke.js`, 읽기 전용이고 행을 읽지 않음). 이 명령이
+   없는 옛 image로 되돌릴 때는 DB 접속 확인을 건너뛴다.
 5. 실패하면 직전 묶음으로 다시 띄우고(`reason=rolled-back-to-current`), 직전이 없으면 세 service를 내린 채 둔다
    (`reason=entered-maintenance`, 운영자 접속 닫힘). 성공하면 기록(`current`·`previous`)을 바꾸고, 관측 설정 image를
    `/opt/dormduri/observability/config/<digest>/`에 펼쳐 그 판 조각(`compose.images.yml`)으로 Alloy를 다시 띄운다(fail-open, 실패는
    RESULT 줄 `observability=failed`로만 남는다). Alloy 설정과 Alloy image 판은 document가 아니라 관측 설정 image가 싣는다.
 
-실제 동작은 `infra/backoffice-host/scripts/ssm-document-runtime.mjs`가 일회용 container에서 가짜 docker·aws·curl로 32가지 경로를
+실제 동작은 `infra/backoffice-host/scripts/ssm-document-runtime.mjs`가 일회용 container에서 가짜 docker·aws·curl로 위 경로를
 돌려 판정하고(`pnpm infra:check` runtime gate), admin ingress의 Host·header 경계는 `infra/backoffice-host/scripts/ingress-smoke.mjs`가
 실제 nginx로 본다.
 
@@ -96,18 +98,19 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
    secret `AWS_BACKOFFICE_DEPLOY_ROLE_ARN`, repository secret `AWS_BACKOFFICE_PUBLISH_ROLE_ARN`
    ([원격 저장소 설정](../../../docs/development/github/remote-repository-settings.md)). Environment는 `backoffice-cd.yml`이 든 `main`
    승격보다 먼저 만든다.
-4. AWS document `dormduri-backoffice-deploy`·`dormduri-backoffice-bootstrap-owner`를 `main`의
-   `infra/backoffice-host/ssm/*.json`으로 만든다. `secret_bundle.py`를 바꾼 PR은 API document·host 도구 document와 백오피스
+4. AWS document `dormduri-backoffice-deploy`·`dormduri-backoffice-bootstrap-owner`·`dormduri-backoffice-owner-recovery`를 `main`의
+   `infra/backoffice-host/ssm/*.json`으로 만든다. Compose 파일은 deploy document가 싣고 host에 쓰므로 `compose.yml`을 바꾼 묶음을
+   배포하기 전에 deploy document를 갱신한다. `secret_bundle.py`를 바꾼 PR은 API document·host 도구 document와 백오피스
    deploy document를 함께 바꾸므로 셋을 함께 갱신하고, host 도구 document는 API 배포 전에 user host에 보낸다
    ([Host 도구 document](./api-stage-deploy.md#host-도구-document)).
-5. Secrets Manager `/dormduri/production/backoffice`의 key 여섯이 [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와
-   같다. 관측 secret 묶음 `/dormduri/production/observability`에 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` 둘을 더했고,
+5. Secrets Manager `/dormduri/production/backoffice`의 key 열이 [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와
+   같다. Key 목록이 바뀐 변경이면 key와 4의 deploy document를 같은 때 바꾼다(한쪽만 바뀌면 `secret-invalid`로 멈춘다). 관측 secret 묶음 `/dormduri/production/observability`에 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` 둘을 더했고,
    그 token이 백오피스 묶음의 `OBSERVABILITY_INGEST_TOKEN`과 같다. 둘이 없으면 user host 수신 gateway가 모두 거부한다(백오피스
    경보가 오지 않음).
 6. User host에 수신 gateway(`obs-gateway`)가 든 API 묶음이 배포돼 있다(`api-cd`가 먼저). User host Lightsail 방화벽은 9480을 열지
    않는다(백오피스 host가 사설 IP로 닿는다).
-7. Bootstrap SQL 재실행으로 `dormduri_backoffice`·`dormduri_backoffice_retention` LOGIN user가 있고 묶음의 두 URL이 그 user와
-   `sslmode=verify-full`을 쓴다([DB operator scripts](../../database/README.md)). master 사용은 #883에 댓글로 남긴다.
+7. Bootstrap SQL 재실행으로 `dormduri_backoffice`·`dormduri_backoffice_retention`·`dormduri_backoffice_disclosure` LOGIN user가
+   있고 묶음의 세 URL이 그 user와 `sslmode=verify-full`을 쓴다([DB operator scripts](../../database/README.md)). master 사용은 #883에 댓글로 남긴다.
 8. 백오피스 host에 AWS CLI v2가 있다(user host 준비와 같은 snap `aws-cli --classic`, `/usr/local/bin/aws`). Document는 image를
    받기 전에 `aws sts get-caller-identity`로 host role credential을 보므로 CLI가 없으면 `reason=sts`로 멈춘다(host는 그대로).
 9. Identity Center에 운영자 permission set이 있고 Owner에게 할당돼 있다. 대상은 배포 대상 tag `dormduri-deploy-target=backoffice-app`
@@ -155,9 +158,41 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
    오프라인 저장소)에만 두고 이 저장소·이슈·노트에 쓰지 않는다. `BACKOFFICE_TOTP_ENCRYPTION_KEY`의 Owner 오프라인 사본도 같다.
 3. 비밀번호·passkey 단계를 마쳐 계정이 생기면 `BackofficeBootstrapOwnerUsed` critical 경보가 온다(정상, 그 뒤 TOTP 확인과 복구 code
    저장이 이어진다). 경보 시각과 등록 시각이 맞는지 본다.
-4. 첫 초대 전 선행(Owner 2026-11-22 Q4): 앱 밖에서 owner 역할을 회수하는 절차(유일한 owner가 기기·TOTP·복구 code를 모두 잃었거나
-   계정이 탈취됐을 때)를 정하기 전에는 다른 운영자를 초대하지 않는다. 그 절차가 생기기 전의 break-glass는 아래
-   [Break-glass](#break-glass)의 master 경계뿐이다.
+4. 첫 초대 전 선행(Owner 2026-11-22 Q4): [앱 밖 owner 명령](#앱-밖-owner-명령)의 document를 만들고 시험 실행의 거절까지 확인하기 전에는 다른 운영자를
+   초대하지 않는다. 그 전에 앱 밖에서 owner를 회수하는 길은 [Break-glass](#break-glass)의 master 경계뿐이다.
+
+## 앱 밖 owner 명령
+
+앱 안의 절차로 풀 수 없을 때만 Owner가 자기 관리 권한으로 Systems Manager > Run Command에서 `dormduri-backoffice-owner-recovery`를
+백오피스 host에 보낸다(parameter `action`과 대상 `email`). 배포 role과 운영자 permission set은 이 document를 보낼 수 없다. 규칙은
+[운영자 접근 정책 OA-R13·OA-R14](../../../docs/policies/operator-access.md#7-비밀번호-변경과-재설정-앱-밖-owner-명령)다.
+
+먼저 앱 안의 길을 쓴다.
+
+| 상황                                                              | 길                                                               |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 로그인할 수 있고 비밀번호를 바꾸려 함                             | 내 보안 설정의 비밀번호 변경                                     |
+| 비밀번호를 잊었고 다른 활성 owner가 있음                          | 그 owner가 운영자 계정 화면에서 재설정 code를 낸다               |
+| owner 역할 회수에 다른 승인 계정이 결정할 수 있음                 | 권한 요청의 역할 회수                                            |
+| 비밀번호를 잊었고 자기 밖의 활성 owner가 없음                     | `issue-password-reset`                                           |
+| 여러 owner 가운데 한 계정이 탈취됐거나 승인 절차로 회수할 수 없음 | `revoke-owner`, 이어서 남은 owner가 앱 안에서 그 계정을 비활성화 |
+
+1. `issue-password-reset`: 15분 일회용 code JSON 한 줄이 그 command의 표준 출력(SSM 결과)에만 나온다. host log와 docker log에는 남지
+   않는다. 본인이 로그인 화면의 `재설정 code로 비밀번호 바꾸기`에서 쓴다. Code는 비밀번호만 바꾸므로 로그인에는 passkey(또는 TOTP·복구
+   code의 복구 로그인)가 그대로 필요하다. 앞에 낸 대기 code는 취소된다.
+2. `revoke-owner`: 대상 계정의 owner 역할만 회수하고 session을 끝낸다. 다른 역할과 비밀번호·passkey는 남으므로 탈취가 의심되면 남은
+   owner가 바로 그 계정을 비활성화한다(자격 증명이 지워진다).
+3. 결과는 표준 출력의 `RESULT` 줄로 본다. 성공은 `RESULT=succeeded`다. 거절(exit 2)은 아무것도 바꾸지 않은 것이고 이유는
+   `refused-no-active-account`(없거나 비활성인 계정), `refused-not-an-owner`, `refused-last-owner`(회수하면 활성 owner가 없음),
+   `refused-another-owner-active`(앱 안에서 다른 owner가 낸다) 가운데 하나다. exit 75는 배포나 다른 명령이 host lock을 쥔 것이라 끝난
+   뒤 다시 보낸다.
+4. 성공한 명령은 감사 기록에 system 행위자의 `앱 밖 owner 회수`나 `비밀번호 재설정 code 발급` 줄로 남고, 백오피스 API가 켜져 있으면 몇
+   분 안에 `BackofficeOutOfBandOwnerAction` critical 경보가 온다. 경보 시각과 보낸 시각이 맞는지 본다. `maintenance` 중에 보낸 명령의
+   경보는 API가 다시 뜬 뒤에 온다. 재설정 code를 쓰는 화면도 그때 열린다.
+
+시험 실행(document를 만들거나 바꾼 뒤): 이 명령이 든 묶음을 배포한 뒤, 활성 owner가 하나일 때 `revoke-owner`를 그 owner의 email로
+보내 exit 2와 `refused-last-owner`를 확인한다. 거절은 아무것도 바꾸지 않고 감사 행과 경보도 남기지 않는다. Owner가 둘 이상이면 이
+시험이 실제 회수가 되므로 보내지 않고, `issue-password-reset`을 owner 한 명의 email로 보내 `refused-another-owner-active`를 확인한다.
 
 ## 대기 실행
 
@@ -197,7 +232,8 @@ DB migration은 되돌리지 않는다. 옛 백오피스 image가 새 schema와 
   Re-run failed jobs로 다시 돌린다(승인을 다시 받는다).
 - `secret-fetch`·`secret-invalid`: Owner가 host role 정책과 묶음 key를 checklist와 대조한다. 값은 기록하지 않는다.
 - `rolled-back-to-current`·`entered-maintenance`: host 안 smoke나 readiness가 실패했다. Owner가 Session Manager로 host log
-  (`/opt/dormduri/state/deploy-backoffice.log`, `SMOKE` 줄)를 읽고 원인을 고친 묶음을 다시 배포한다.
+  (`/opt/dormduri/state/deploy-backoffice.log`, `SMOKE` 줄)를 읽고 원인을 고친 묶음을 다시 배포한다. `SMOKE database`면 바로 앞
+  줄의 env key와 LOGIN user를 보고 그 URL·비밀번호·grant 적용을 고친다.
 - 결과 줄 없이 끝난 command(`TimedOut`·`Cancelled`): Owner가 host의 `/opt/dormduri/state/current`와 실행 중인 container의 image
   digest를 읽고(digest만 기록) 원하는 Release의 `images` 묶음을 `deploy`로 다시 올려 기록과 host를 맞춘다.
 - schema gate 멈춤: 마지막 build 경로 API 배포가 이 commit의 schema가 아니다(같은 run의 api가 거절·실패·건너뜀). API 단계를 먼저
@@ -210,19 +246,22 @@ Alertmanager → Slack 고정 형식으로 온다(규칙 `infra/observability/pr
 (`increase(…[10m]) > 0`)의 울림은 사건 뒤 약 1분 안에 오고, 해제는 사건 10분 뒤 판정된 다음 Alertmanager의 5분 간격 차례에 와서
 10~15분 뒤다. 10분 안에 같은 사건이 또 나면 새 울림 없이 이어진다. `@channel`은 critical 울림에만 붙어 warning은 알림 없이 온다.
 
-| 경보                                                             | 등급             | 대응                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BackofficeRecoveryLogin`                                        | critical         | 복구 로그인(TOTP 또는 복구 code)이 본인인지 Owner가 감사 기록의 그 시각 `복구 로그인(TOTP)`·`복구 로그인(복구 code)` 줄과 CloudTrail `StartSession`으로 바로 확인한다. 아니면 감사 기록의 `passkey 등록` 줄을 먼저 본 뒤 `maintenance`로 내려 운영자 접속을 닫는다(내린 뒤의 감사는 자기 사람 조회 user로 사유·metadata 밖 열을 읽는다). 앱 안에는 비밀번호 변경이 없으므로 자격 증명은 [Break-glass](#break-glass)의 master 경계로 바꾼다                                                                                             |
-| `BackofficeBootstrapOwnerUsed`                                   | critical         | 첫 owner 등록이 계획된 것인지 본다. 아니면 백오피스를 `maintenance`로 내리고 자기 사람 조회 user로 감사 행을 읽는다                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `BackofficeAuditWriteFailed`                                     | critical         | 감사 쓰기 실패는 그 작업도 되돌린다. DB 연결·권한을 보고 고칠 때까지 권한 변경을 멈춘다                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `BackofficeAccountLocked`                                        | warning          | 로그인 실패가 본인 것인지 그 시각의 CloudTrail `StartSession`과 감사 기록(`로그인` `실패` 다섯, `계정 잠금`, 잠긴 동안의 `거부`)으로 확인한다. 잠긴 15분 동안 그 계정은 화면에 들어갈 수 없으므로 감사는 자기 사람 조회 user로 읽거나 잠금이 풀린 뒤 화면에서 본다. 본인이면 15분 뒤 다시 로그인한다. 아니면 누군가 운영자 터널까지 들어와 로그인을 시도한 것이므로(비밀번호나 2단계 인증을 아는지는 알 수 없다) `maintenance`로 내리고 운영자 permission set 할당을 본다. 앱 안에는 비밀번호 변경이 없다([Break-glass](#break-glass)) |
-| `BackofficeRoleChanged`·`BackofficeSelfApproval`                 | warning          | 감사 화면에서 그 변경과 승인 사유를 확인한다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `BackofficePermissionDeniedBurst`                                | warning          | 10분에 5번 이상 권한 밖 기능을 시도했다. 감사 화면과 log에서 그 계정을 보고 의도하지 않았으면 session을 끊는다                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `BackofficeBulkTargetView`                                       | warning          | 한 운영자가 지난 1시간에 개인정보가 든 대상(문의·신고)을 30건 넘게 열었다. 감사 화면의 `대상 열람` 줄로 그 운영자와 대상·업무 목적을 보고, 업무와 맞지 않으면 그 운영자의 session을 끊고 역할 회수를 요청한다                                                                                                                                                                                                                                                                                                                          |
-| `BackofficeNotReady`·`BackofficeApiMetricsDown`                  | critical         | host log와 container 상태를 본다. 배포 직후면 직전 묶음으로 `rollback`한다                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `BackofficeTelemetryAbsent`                                      | critical         | 백오피스 host·Alloy·user host gateway 가운데 무엇이 멈췄는지 본다(gateway health, 관측 묶음 두 key, 백오피스 host 상태)                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `BackofficeRetentionFailed`·`BackofficeRetentionStalled`         | warning          | 관리자 기록 정리가 실패하거나 3시간 성공하지 않았다. DB 연결과 `backoffice_retention` 권한을 본다. 다음 실행이 밀린 것을 따라잡는다                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `BackofficeHostDiskUsageHigh`·`BackofficeHostMemoryAvailableLow` | warning·critical | 백오피스 host image·log 정리, container memory 표([readiness](./components/backoffice/readiness.md))와 대조                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 경보                                                             | 등급             | 대응                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BackofficeRecoveryLogin`                                        | critical         | 복구 로그인(TOTP 또는 복구 code)이 본인인지 Owner가 감사 기록의 그 시각 `복구 로그인(TOTP)`·`복구 로그인(복구 code)` 줄과 CloudTrail `StartSession`으로 바로 확인한다. 아니면 감사 기록의 `passkey 등록` 줄을 먼저 본 뒤 `maintenance`로 내려 운영자 접속을 닫는다(내린 뒤의 감사는 자기 사람 조회 user로 사유·metadata 밖 열을 읽는다). 다시 올린 뒤 본인이 passkey로 로그인해 내 보안 설정에서 비밀번호를 바꾸고 TOTP·복구 code를 새로 받는다. 로그인할 수 없으면 재설정 code로 비밀번호부터 바꾼다(다른 owner가 없으면 [앱 밖 owner 명령](#앱-밖-owner-명령)). 모르는 passkey가 남았으면 다른 owner가 그 계정을 비활성화하고, 유일한 owner면 [Break-glass](#break-glass)의 master 경계로 지운다 |
+| `BackofficeBootstrapOwnerUsed`                                   | critical         | 첫 owner 등록이 계획된 것인지 본다. 아니면 백오피스를 `maintenance`로 내리고 자기 사람 조회 user로 감사 행을 읽는다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `BackofficeAuditWriteFailed`                                     | critical         | 감사 쓰기 실패는 그 작업도 되돌린다. DB 연결·권한을 보고 고칠 때까지 권한 변경을 멈춘다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `BackofficeAccountLocked`                                        | warning          | 로그인 실패가 본인 것인지 그 시각의 CloudTrail `StartSession`과 감사 기록(`로그인` `실패` 다섯, `계정 잠금`, 잠긴 동안의 `거부`)으로 확인한다. 잠긴 15분 동안 그 계정은 화면에 들어갈 수 없으므로 감사는 자기 사람 조회 user로 읽거나 잠금이 풀린 뒤 화면에서 본다. 본인이면 15분 뒤 다시 로그인한다. 아니면 누군가 운영자 터널까지 들어와 로그인을 시도한 것이므로(비밀번호나 2단계 인증을 아는지는 알 수 없다) `maintenance`로 내리고 운영자 permission set 할당을 본다. 비밀번호가 알려졌다고 보이면 다시 올린 뒤 내 보안 설정에서 바꾼다                                                                                                                                                       |
+| `BackofficeOutOfBandOwnerAction`                                 | critical         | [앱 밖 owner 명령](#앱-밖-owner-명령)으로 owner 역할이 회수됐거나 재설정 code가 나갔다. Owner가 보낸 것인지 CloudTrail `SendCommand`와 감사 기록의 system 행위자 줄(`앱 밖 owner 회수`·`비밀번호 재설정 code 발급`)로 바로 확인한다. 아니면 `maintenance`로 내려 code를 쓰지 못하게 하고(15분 뒤 만료) Owner 관리 권한의 할당과 session을 본다                                                                                                                                                                                                                                                                                                                                                     |
+| `BackofficeOutOfBandOwnerActionJobStale`                         | warning          | 위 경보의 원천을 10분 넘게 읽지 못했다. 백오피스 API log와 DB 연결을 본다. 다시 읽으면 멈춘 동안(7일 안)의 명령도 울린다. 더 오래 멈췄으면 월 점검(OA-R8)에서 감사 기록의 system 행위자 줄을 직접 본다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `BackofficePasswordResetIssued`                                  | warning          | Owner가 앱 안에서 재설정 code를 냈다. 감사 기록의 `비밀번호 재설정 code 발급` 줄에서 낸 owner와 대상을 보고 두 사람에게 확인한다. 의도하지 않았으면 대상 계정을 비활성화하거나 새 code를 내 앞 code를 취소하고(code는 15분 뒤 만료), 낸 owner 계정의 session과 로그인 기록을 본다                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `BackofficeRoleChanged`·`BackofficeSelfApproval`                 | warning          | 감사 화면에서 그 변경과 승인 사유를 확인한다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `BackofficePermissionDeniedBurst`                                | warning          | 10분에 5번 이상 권한 밖 기능을 시도했다. 감사 화면과 log에서 그 계정을 보고 의도하지 않았으면 session을 끊는다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `BackofficeBulkTargetView`                                       | warning          | 한 운영자가 지난 1시간에 개인정보가 든 대상(문의·신고)을 30건 넘게 열었다. 감사 화면의 `대상 열람` 줄로 그 운영자와 대상·업무 목적을 보고, 업무와 맞지 않으면 그 운영자의 session을 끊고 역할 회수를 요청한다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `BackofficeNotReady`·`BackofficeApiMetricsDown`                  | critical         | host log와 container 상태를 본다. 배포 직후면 직전 묶음으로 `rollback`한다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `BackofficeTelemetryAbsent`                                      | critical         | 백오피스 host·Alloy·user host gateway 가운데 무엇이 멈췄는지 본다(gateway health, 관측 묶음 두 key, 백오피스 host 상태)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `BackofficeRetentionFailed`·`BackofficeRetentionStalled`         | warning          | 관리자 기록 정리가 실패하거나 3시간 성공하지 않았다. DB 연결과 `backoffice_retention` 권한을 본다. 다음 실행이 밀린 것을 따라잡는다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `BackofficeHostDiskUsageHigh`·`BackofficeHostMemoryAvailableLow` | warning·critical | 백오피스 host image·log 정리, container memory 표([readiness](./components/backoffice/readiness.md))와 대조                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## 운영 경보 대응
 
@@ -268,6 +307,8 @@ Alertmanager → Slack 고정 형식으로 온다(규칙 `infra/observability/pr
 - CD가 동작하지 않으면 Owner가 Run Command로 `dormduri-backoffice-deploy`를 대상 tag로 직접 보낼 수 있다. 묶음은 Release 기록에
   있는 것만 쓴다. 이 실행은 Release를 남기지 않으므로 이슈 댓글에 동작과 묶음을 적고, CD가 돌아오면 지금 묶음을 `deploy`로 다시
   올린다.
-- 앱 밖에서 계정·역할을 바꾸는 유일한 길은 RDS master다. master 사용은 [DB operator scripts](../../database/README.md#권한-내역과-break-glass)의
-  기록 규칙을 따르고 #883에 댓글로 남긴다. 유일한 owner가 기기·TOTP·복구 code를 모두 잃으면 master로 그 계정 자격 증명을 지우는
-  것 말고는 길이 없다(`bootstrap-owner`는 활성 계정이 있으면 거부한다). 그래서 복구 code를 오프라인에 두는 절차를 먼저 지킨다.
+- Owner 역할 회수와 비밀번호 재설정은 [앱 밖 owner 명령](#앱-밖-owner-명령)으로 한다. 그 밖에 앱 밖에서 계정·역할을 바꾸는 길은 RDS master뿐이다. master 사용은
+  [DB operator scripts](../../database/README.md#권한-내역과-break-glass)의 기록 규칙을 따르고 #883에 댓글로 남긴다. 유일한 owner가
+  passkey·TOTP·복구 code를 모두 잃으면 재설정 code로 비밀번호를 바꿔도 로그인할 수 없고 `revoke-owner`도 마지막 owner를 거절하므로,
+  master로 그 계정 자격 증명을 지우는 것 말고는 길이 없다(`bootstrap-owner`는 활성 계정이 있으면 거부한다). 그래서 복구 code를
+  오프라인에 두는 절차를 먼저 지킨다.

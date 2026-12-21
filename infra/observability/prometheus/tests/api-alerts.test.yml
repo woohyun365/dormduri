@@ -248,6 +248,130 @@ tests:
       - eval_time: 275m
         alertname: AuthMailFailureObserved
         exp_alerts: []
+  # 알림·채팅 outbox 지연: 30초를 넘은 채 5분이 지나면 울리고 내려오면 그친다. 알림 dispatcher의 안전망 주기(20초)만큼
+  # 늦은 claim은 신호를 놓쳐도 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_realtime_dispatch_oldest_claimed_outbox_lag_seconds{dispatcher="notification"}'
+        values: '20x10 31x10 0x10'
+      - series: 'api_realtime_dispatch_oldest_claimed_outbox_lag_seconds{dispatcher="chat"}'
+        values: '0x32'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RealtimeOutboxLagHigh
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: RealtimeOutboxLagHigh
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: RealtimeOutboxLagHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: Realtime outbox oldest claimed lag가 30초를 초과했습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 23m
+        alertname: RealtimeOutboxLagHigh
+        exp_alerts: []
+  # 실시간 LISTEN 연결: 끊긴 채 2분이 지나면 울리고 다시 이어지면 그친다.
+  - interval: 1m
+    input_series:
+      - series: 'api_realtime_listen_connected'
+        values: '1x5 0x10 1x5'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: RealtimeListenDisconnected
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: RealtimeListenDisconnected
+        exp_alerts:
+          - exp_labels: { severity: critical, service: api }
+            exp_annotations:
+              summary: 실시간 전달의 LISTEN 연결이 2분 넘게 끊겨 있습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 17m
+        alertname: RealtimeListenDisconnected
+        exp_alerts: []
+  # 1분 만에 다시 이어진 끊김(배포·DB failover의 재연결)은 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_realtime_listen_connected'
+        values: '1x5 0x1 1x10'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: RealtimeListenDisconnected
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: RealtimeListenDisconnected
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: RealtimeListenDisconnected
+        exp_alerts: []
+  # 브라우저 연결 실패: 10분 창의 실패가 10건 이상이고 같은 창에서 발급한 ticket(30건)의 절반을 넘은 채 30분이 지나면 울린다.
+  # 이유는 합해서 센다. 실패는 11분부터 1분에 2건이라 18분에 16건으로 절반(15건)을 넘고 29분째(47분)에는 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_realtime_client_connection_failures_total{reason="websocket_error"}'
+        values: '0x10 1+1x40 41x30'
+      - series: 'api_realtime_client_connection_failures_total{reason="connect_timeout"}'
+        values: '0x10 1+1x40 41x30'
+      - series: 'api_http_requests_total{method="POST",route="/api/realtime/tickets",status_class="2xx"}'
+        values: '0+3x90'
+    alert_rule_test:
+      - eval_time: 47m
+        alertname: RealtimeBrowserConnectionFailuresHigh
+        exp_alerts: []
+      - eval_time: 48m
+        alertname: RealtimeBrowserConnectionFailuresHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 브라우저 실시간 연결 실패가 발급한 ticket의 절반을 넘는 상태가 30분 이어졌습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 62m
+        alertname: RealtimeBrowserConnectionFailuresHigh
+        exp_alerts: []
+  # 실패가 정확히 절반이면 넘은 것이 아니다.
+  - interval: 1m
+    input_series:
+      - series: 'api_realtime_client_connection_failures_total{reason="websocket_error"}'
+        values: '0+2x90'
+      - series: 'api_http_requests_total{method="POST",route="/api/realtime/tickets",status_class="2xx"}'
+        values: '0+4x90'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: RealtimeBrowserConnectionFailuresHigh
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: RealtimeBrowserConnectionFailuresHigh
+        exp_alerts: []
+  # 10분 창에 9건이면 발급이 없어도 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_realtime_client_connection_failures_total{reason="reconnect_failed"}'
+        values: '0+0.9x90'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: RealtimeBrowserConnectionFailuresHigh
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: RealtimeBrowserConnectionFailuresHigh
+        exp_alerts: []
+  # 발급 성공 series가 없으면 0건으로 본다. 거부된 발급(4xx)은 발급으로 세지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_realtime_client_connection_failures_total{reason="websocket_error"}'
+        values: '0+2x90'
+      - series: 'api_http_requests_total{method="POST",route="/api/realtime/tickets",status_class="4xx"}'
+        values: '0+50x90'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: RealtimeBrowserConnectionFailuresHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 브라우저 실시간 연결 실패가 발급한 ticket의 절반을 넘는 상태가 30분 이어졌습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
   # 인증 메일 outbox 지연: 60초를 넘은 채 2분이 지나면 울리고 60초 이하로 내려오면 그친다.
   - interval: 1m
     input_series:

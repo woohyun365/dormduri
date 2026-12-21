@@ -2,6 +2,7 @@ import { RequestMethod } from '@nestjs/common';
 import { AuthController } from '../../../src/auth/auth.controller.js';
 import { AuthJourneyController } from '../../../src/auth/journey/auth-journey.controller.js';
 import { AuthRealtimeTicketController } from '../../../src/auth/realtime-tickets/auth-realtime-ticket.controller.js';
+import { RealtimeConnectionFailureController } from '../../../src/auth/realtime-tickets/realtime-connection-failure.controller.js';
 import { AuthRecoveryEmailController } from '../../../src/auth/recovery-email/recovery-email.controller.js';
 import { AUTH_CAPABILITIES } from '../../../src/auth/access/auth-capability.js';
 import {
@@ -645,6 +646,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     path: 'api/support/tickets/:ticketId/messages',
     access: 'protected',
   },
+  {
+    controller: SupportController,
+    handler: 'turnOffOwnEmailReplies',
+    method: RequestMethod.PATCH,
+    path: 'api/support/tickets/:ticketId/email-reply-consent',
+    access: 'protected',
+  },
 
   {
     controller: NoticesController,
@@ -731,6 +739,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     access: 'protected',
   },
   {
+    controller: RealtimeConnectionFailureController,
+    handler: 'recordConnectionFailure',
+    method: RequestMethod.POST,
+    path: 'api/realtime/connection-failures',
+    access: 'public',
+  },
+  {
     controller: ChatController,
     handler: 'leaveThread',
     method: RequestMethod.POST,
@@ -769,9 +784,9 @@ export const reconsentAllowedRoutes: readonly string[] = [
 /**
  * The routes a synthetic account (CD smoke, cron, Owner check; D-ADB10) reaches with a session: reading the session,
  * signing out, changing its password, its own devices, the current user and dismissing its notice, reconsent, the
- * home dashboard and a realtime ticket (D-RT15; the namespace decides whether it connects). Every other session route
- * refuses it, optional routes included. Public routes (season and notice
- * guides among them) resolve no session.
+ * home dashboard, a realtime ticket (D-RT15; the namespace decides whether it connects) and the list of its own support
+ * tickets (not their content, and no write). Every other session route refuses it, optional routes included. Public
+ * routes (season and notice guides among them) resolve no session.
  */
 export const syntheticAccountAllowedRoutes: readonly string[] = [
   'GET auth/session',
@@ -786,6 +801,7 @@ export const syntheticAccountAllowedRoutes: readonly string[] = [
   'POST api/legal/consents',
   'GET api/home/dashboard',
   'POST api/realtime/tickets',
+  'GET api/support/tickets',
 ];
 
 export {

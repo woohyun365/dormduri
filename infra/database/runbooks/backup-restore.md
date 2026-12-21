@@ -105,9 +105,9 @@ workflow는 두지 않는다.
       migrate 디렉터리의 같은 key 파일을 복사하고 `cmp`로 같은지 확인한다(다르면 띄우지 않음). 나머지 18 key는 runtime 묶음
       그대로다. 선택 key `SENTRY_DSN`은 묶음에 있어도 이 디렉터리로 옮기지 않는다(훈련에서 난 오류가 운영 Sentry에 섞이지 않게). 그 디렉터리를 `/run/secrets/dormduri-api`에 read-only로 mount한다(`SECRET_SOURCE=mounted-files`).
     - env: 지금 돌고 있는 production `api` container의 env(`docker inspect`의 `Config.Env`. secret은 파일이라 값이 없다)를
-      root 전용 env 파일로 옮기고 예약 작업 셋을 `LIFECYCLE_SWEEP_ENABLED=false`, `AUTH_MAIL_DISPATCHER_ENABLED=false`,
-      `CHAT_REALTIME_DISPATCHER_ENABLED=false`(notification outbox dispatcher도 이 설정을 쓴다)로 바꾼다. 복원 DB의 데이터로
-      정리 작업이 돌거나 메일·알림이 나가지 않게 한다.
+      root 전용 env 파일로 옮기고 예약 작업 넷을 `LIFECYCLE_SWEEP_ENABLED=false`, `AUTH_MAIL_DISPATCHER_ENABLED=false`,
+      `CHAT_REALTIME_DISPATCHER_ENABLED=false`, `NOTIFICATION_DISPATCHER_ENABLED=false`로 바꾼다(production env에 없는 key는
+      줄을 더한다). 복원 DB의 데이터로 정리 작업이 돌거나 메일·알림이 나가지 않게 한다.
     - 실행: API 조각 `api` service와 같은 image digest·hardening·상한으로, compose 밖에서 production과 다른 이름과 host
       `127.0.0.1`의 임시 port로 띄운다(Docker 기본 bridge network).
 
@@ -210,8 +210,8 @@ incident record·이슈에 남기지 않고, one-off는 건수만 낸다. incide
 건수만 적는다.
 
 1. 복원본에 붙는 API는 예약 작업과 메일 발송을 끈 채로 둔다. 위 12의 임시 API container(env 파일의
-   `LIFECYCLE_SWEEP_ENABLED=false`, `AUTH_MAIL_DISPATCHER_ENABLED=false`, `CHAT_REALTIME_DISPATCHER_ENABLED=false`)로
-   readiness만 보고, 운영 API는 아직 바꾸지 않는다.
+   `LIFECYCLE_SWEEP_ENABLED=false`, `AUTH_MAIL_DISPATCHER_ENABLED=false`, `CHAT_REALTIME_DISPATCHER_ENABLED=false`,
+   `NOTIFICATION_DISPATCHER_ENABLED=false`)로 readiness만 보고, 운영 API는 아직 바꾸지 않는다.
 2. 사고 전 DB instance를 읽을 수 있으면 자기 사람 조회 user(위 3과 같은 SSM 포트 포워딩, `BEGIN READ ONLY`)로 복원 시각
    10분 전부터 탈퇴한 계정의 id와 탈퇴 시각을 노트북의 임시 디렉터리(0700)에 쓴다. 10분은 복원 시각 앞에 시작해 뒤에
    끝난 탈퇴 transaction까지 담는 여유이고, 복원본에서 이미 탈퇴한 계정은 3이 건너뛴다.
@@ -228,7 +228,7 @@ incident record·이슈에 남기지 않고, one-off는 건수만 낸다. incide
 3. 같은 임시 env 파일·API secret 디렉터리로 API image의 restore replay one-off를 SSM Run Command로 부른다. 계정 파일의
    계정마다 제품의 탈퇴 command를 원래 탈퇴 시각으로 부른다. 본인 비밀번호 확인 대신 system 행위자(`RESTORE_REPLAY`)로
    남기고, 복원본에 없거나 이미 탈퇴한 계정은 건너뛴다. 복원본에서 이번 시즌 등록 참여자로 남은 계정은 탈퇴시키지 않고
-   `seasonBlocked`로만 센다(그 회원은 복원 시점 뒤 시즌 철회와 탈퇴를 함께 했다). 예약 작업 셋 가운데 하나라도 켜져 있으면
+   `seasonBlocked`로만 센다(그 회원은 복원 시점 뒤 시즌 철회와 탈퇴를 함께 했다). 예약 작업 넷 가운데 하나라도 켜져 있으면
    application을 띄우기 전에 64로 끝난다.
 
    ```bash

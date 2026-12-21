@@ -508,6 +508,14 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     rationale: 'verification success timestamp and expiry are DB-time based.',
   }),
   sqlEntry({
+    path: 'prisma/sql/notifyChannel.sql',
+    owner: 'notifications/outbox, auth/sessions',
+    category: 'typedsql-query',
+    requiredPatterns: [/\bpg_notify\s*\(\s*\$1,\s*\$2\s*\)/i],
+    rationale:
+      'the outbox writer wakes the dispatchers and the end of a session names its member, each in its own transaction: the signal goes out on commit only.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/pruneEndedAdminInvitations.sql',
     owner: 'backoffice-api/audit-retention',
     category: 'cleanup-delete',
@@ -521,6 +529,21 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     ],
     rationale:
       'backoffice cleanup step 7 deletes invitations used, expired or revoked before the seven-day cutoff in bounded batches.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/pruneEndedAdminPasswordResets.sql',
+    owner: 'backoffice-api/audit-retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /FROM\s+"AdminPasswordReset"/i,
+      /"usedAt"\s+<\s+\$1\s+OR\s+"expiresAt"\s+<\s+\$1\s+OR\s+"revokedAt"\s+<\s+\$1/i,
+      /ORDER\s+BY\s+"expiresAt"\s+ASC,\s*"id"\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"AdminPasswordReset"\s+reset\s+USING\s+target/i,
+      /COUNT\(\*\)::int\s+AS\s+"deletedCount"/i,
+    ],
+    rationale:
+      'backoffice cleanup step 8 deletes password reset codes used, expired or revoked before the seven-day cutoff in bounded batches.',
   }),
   sqlEntry({
     path: 'prisma/sql/pruneEndedAdminSessions.sql',

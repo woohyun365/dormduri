@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # 백오피스 API image(backoffice-foundation D-BF1·D-BF13·D-BF16). migration을 실행하지 않고(D-SF5, migration owner는 api-cd의
-# migrate image), runtime과 one-off `bootstrap-owner`(dist/cli)를 같은 image로 띄운다. build context는 저장소 root다.
+# migrate image), runtime과 one-off `bootstrap-owner`·`owner-recovery`(dist/cli)를 같은 image로 띄운다. build context는 저장소 root다.
 ARG NODE_IMAGE=node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 # RDS 서버 인증서를 검증하는 CA(D-AB5). 사용자 API image와 같은 서울 regional bundle과 같은 sha256 원본
 # (apps/api/docker/rds-ca-bundle.sha256)으로 대조해 단일 루트만 넣는다. 원본이 바뀌면 두 image가 함께 바뀐다.
@@ -38,6 +38,7 @@ COPY packages/legal/contract/package.json packages/legal/contract/package.json
 COPY packages/legal/util/package.json packages/legal/util/package.json
 COPY packages/profile/contract/package.json packages/profile/contract/package.json
 COPY packages/account/contract/package.json packages/account/contract/package.json
+COPY packages/retention/data-access/package.json packages/retention/data-access/package.json
 COPY packages/shared/package.json packages/shared/package.json
 # END workspace manifests (backoffice-api)
 RUN pnpm install --frozen-lockfile
@@ -51,6 +52,7 @@ COPY packages/legal/contract packages/legal/contract
 COPY packages/legal/util packages/legal/util
 COPY packages/profile/contract packages/profile/contract
 COPY packages/account/contract packages/account/contract
+COPY packages/retention/data-access packages/retention/data-access
 COPY packages/shared packages/shared
 # END workspace sources (backoffice-api)
 # 생성 client와 TypedSQL은 Git 밖이라 CD가 일회용 PostgreSQL에서 만들어 build context에 둔다(backoffice-cd.yml).
@@ -61,9 +63,12 @@ RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/legal/contract/tsc
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/legal/util/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/profile/contract/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/account/contract/tsconfig.json
+RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/retention/data-access/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/shared/tsconfig.json
 # END workspace compile (backoffice-api)
 RUN pnpm --dir apps/backoffice-api exec nest build
+# 배포 document의 DB 접속 smoke는 이 명령이 없는 image에서 건너뛴다. 이 image에서 빠지면 조용히 건너뛰지 않게 build를 멈춘다.
+RUN test -f apps/backoffice-api/dist/cli/database-login-smoke.js
 RUN pnpm deploy --legacy --filter backoffice-api --prod /workspace/runtime
 
 FROM ${NODE_IMAGE} AS runtime

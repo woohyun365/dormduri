@@ -68,7 +68,7 @@ tests:
       - eval_time: 66m
         alertname: BackgroundJobRepeatedFailures
         exp_alerts: []
-  # 1초 주기 dispatcher 셋: 15초마다 성공하다 300초에 멈춤. time() - 300 > 60은 6분 15초에 처음 참이고 1분 뒤 울린다.
+  # 60초 기준 dispatcher 셋: 15초마다 성공하다 300초에 멈춤. time() - 300 > 60은 6분 15초에 처음 참이고 1분 뒤 울린다.
   # 실패: notification은 30·60·90초(2분 창 안의 셋), chat realtime은 30·105·180초(셋이 2분을 넘게 퍼짐)라 울리지 않는다.
   - interval: 15s
     input_series:

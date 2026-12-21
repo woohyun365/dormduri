@@ -27,6 +27,7 @@ import {
 const LOGIN_USERS_BY_ROLE = {
   app_runtime: INTEGRATION_LOGIN_USERS.runtime.user,
   retention_worker: INTEGRATION_LOGIN_USERS.retentionWorker.user,
+  retention_disclosure: INTEGRATION_LOGIN_USERS.backofficeDisclosure.user,
   backoffice_runtime: INTEGRATION_LOGIN_USERS.backoffice.user,
   backoffice_retention: INTEGRATION_LOGIN_USERS.backofficeRetention.user,
 };
@@ -38,6 +39,7 @@ const ADMIN_TABLES = [
   'AdminTotpCredential',
   'AdminRecoveryCode',
   'AdminInvitation',
+  'AdminPasswordReset',
   'AdminSession',
   'AdminWebAuthnChallenge',
   'AdminRoleAssignment',
@@ -1344,6 +1346,15 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
           `GRANT retention_disclosure TO ${quoteIdentifier(human)}`,
           `REVOKE retention_disclosure FROM ${quoteIdentifier(human)}`,
           new RegExp(`LOGIN user ${human} is a member of app_readonly, retention_disclosure`, 'u'),
+        ],
+        // The disclosure user holds its own group and no other: retained data stays apart from the admin tables.
+        [
+          `GRANT backoffice_runtime TO ${quoteIdentifier(INTEGRATION_LOGIN_USERS.backofficeDisclosure.user)}`,
+          `REVOKE backoffice_runtime FROM ${quoteIdentifier(INTEGRATION_LOGIN_USERS.backofficeDisclosure.user)}`,
+          new RegExp(
+            `LOGIN user ${INTEGRATION_LOGIN_USERS.backofficeDisclosure.user} is (?:also )?a member of (?:backoffice_runtime|.*backoffice_runtime)`,
+            'u',
+          ),
         ],
         [
           `GRANT SELECT ("id") ON ${table('UserAccount')} TO ${quoteIdentifier(human)}`,

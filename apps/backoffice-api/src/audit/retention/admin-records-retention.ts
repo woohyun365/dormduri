@@ -1,6 +1,7 @@
 import {
   anonymizeDeactivatedAdminAccounts,
   pruneEndedAdminInvitations,
+  pruneEndedAdminPasswordResets,
   pruneEndedAdminSessions,
   pruneEndedAdminWebAuthnChallenges,
   purgeClosedAdminApprovalRequests,
@@ -50,8 +51,8 @@ const count = (rows: readonly { deletedCount: number | null }[]) => rows[0]?.del
 /**
  * Order matters (README §5, DR-R5, DR-R6): audit rows first, then the revoked role assignments and closed approval
  * requests no remaining audit row points at, then anonymization of deactivated accounts whose last
- * audit row is gone, then the 7-day cleanup of sessions, challenges and invitations. Each batch
- * picks and changes its rows in one statement, and every state it picks (past the cutoff, ended,
+ * audit row is gone, then the 7-day cleanup of sessions, challenges, invitations and password
+ * reset codes. Each batch picks and changes its rows in one statement, and every state it picks (past the cutoff, ended,
  * closed, revoked, deactivated without audit rows) never changes back; the anonymization also
  * checks its condition again in the UPDATE. So a second run, or two containers overlapping during
  * a rollout, finds nothing left to change and ends in the same state.
@@ -95,6 +96,13 @@ export const RETENTION_STEP_ORDER: readonly RetentionStepDefinition[] = [
     step: 'invitations',
     run: async (prisma, cutoffs, limit) =>
       count(await prisma.$queryRawTyped(pruneEndedAdminInvitations(cutoffs.endedAuthState, limit))),
+  },
+  {
+    step: 'password_resets',
+    run: async (prisma, cutoffs, limit) =>
+      count(
+        await prisma.$queryRawTyped(pruneEndedAdminPasswordResets(cutoffs.endedAuthState, limit)),
+      ),
   },
 ];
 

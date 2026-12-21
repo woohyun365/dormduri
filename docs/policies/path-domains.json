@@ -2,14 +2,15 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-20",
-    "basis": "#1322"
+    "date": "2026-12-21",
+    "basis": "#1362"
   },
   "productRoots": [
     "apps/**",
     "packages/database/**",
     "packages/account/**",
     "packages/legal/**",
+    "packages/notifications/**",
     "packages/profile/**",
     "packages/retention/**",
     "packages/safety/**",
@@ -228,6 +229,16 @@
       "domains": ["account", "authentication"]
     },
     {
+      "globs": [
+        "apps/web/src/screens/settings/**",
+        "apps/web/src/settings/**",
+        "apps/web/src/app/settings/**",
+        "apps/web/src/app/me/**",
+        "apps/web/src/app/api/users/me/**"
+      ],
+      "domains": ["account", "authentication", "profile-model"]
+    },
+    {
       "globs": ["apps/web/src/screens/account/model/deleteCopy.ts"],
       "domains": ["data-retention"]
     },
@@ -382,6 +393,10 @@
       "domains": ["profile-model"]
     },
     {
+      "globs": ["apps/web/src/app/api/realtime/**"],
+      "domains": ["authentication"]
+    },
+    {
       "globs": ["apps/web/src/app/api/roommate-search/**"],
       "domains": ["roommate-searching"]
     },
@@ -434,7 +449,11 @@
       "domains": ["matching-lifecycle"]
     },
     {
-      "globs": ["packages/shared/src/notices/**", "packages/shared/src/notifications/**"],
+      "globs": [
+        "packages/shared/src/notices/**",
+        "packages/shared/src/notifications/**",
+        "packages/notifications/**"
+      ],
       "domains": ["notification-inbox"]
     },
     {

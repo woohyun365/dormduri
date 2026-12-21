@@ -12,15 +12,13 @@
 - `CHAT_LIFECYCLE_SWEEP_PORT`: top-level lifecycle sweep에서 chat thread cutoff/season lifecycle을 수렴한다.
 - `CHAT_BLOCK_SIDE_EFFECT_PORT`: social-safety block create transaction이 non-matched direct thread close를 요청할 때 사용하는 port contract다. 구현 provider/export는 `lifecycle/chat-block-side-effect.service.ts`와 `composition/`이 소유한다.
 - `CHAT_REPORT_TARGET_CONTEXT_PORT`: social-safety report intake가 chat thread/message target context를 검증할 때 사용하는 port contract다. Chat은 report domain status/reason을 알지 않고, thread/message pointer와 allowlist snapshot만 반환한다.
-- `REALTIME_*_PORT`: notification 등 외부 domain은 chat realtime concrete class 대신 목적별 generic realtime token을 사용한다. 운영 상태는 reader port나 health snapshot이 아니라 owner-local metric으로 관측한다.
+- 알림 발행은 notifications가 자기 namespace로 하며 chat을 거치지 않는다. 운영 상태는 reader port나 health snapshot이 아니라 owner-local metric으로 관측한다.
 
 ## Directory responsibilities
 
-- `adapters/`: notification realtime publisher adapter 같은 external port adapter.
 - `application/`: HTTP/Gateway-facing facade, command/user-context helper, public port definitions. `ChatService`는 controller-facing orchestration만 맡고 cross-domain lifecycle port 구현을 소유하지 않는다.
 - `commands/`: send/leave/read-marker write use case. DB transaction, idempotency, outbox append는 command owner 책임이다.
 - `context/`: route-level chat thread context decorator/guard/resolver. Guard는 route metadata와 request context 주입만 맡고, Prisma 조회는 resolver가 소유한다.
-- `contracts/`: shared chat/realtime contract behavior regression spec. Shared package layout fitness는 architecture가 소유한다.
 - `errors/`: chat user-facing error contract.
 - `events/`: realtime payload mapper allowlist. raw retained body, vault payload, internal audit data를 payload에 넣지 않는다.
 - `lifecycle/`: active match, participant withdrawal, season/cutoff lifecycle owner. 외부 domain에서 발생한 chat state side effect는 이 디렉토리의 port 구현으로 들어온다. social-safety block side-effect도 chat thread lifecycle authority를 유지하기 위해 이 경계로 들어온다.
@@ -31,7 +29,7 @@
 - `persistence/`: advisory lock and Prisma select shape helpers.
 - `policies/`: pure policy/helper 우선. Nest provider나 Prisma mutation을 넣지 않는다. DB가 필요한 orchestration은 command/query/lifecycle owner에 둔다.
 - `queries/`: thread list/detail/subscription/read-only query owner. message body over-fetch를 피하고 pagination/cursor boundary를 유지한다.
-- `realtime/`: chat namespace/thread 구독 판정/subscribe/gateway adapter, `ChatRealtimeMetricsService`, ChatModule이 등록하는 realtime metric definition catalog를 함께 둔다. Domain-neutral publish/metrics/config token은 `apps/api/src/realtime`에 둔다.
+- `realtime/`: chat namespace/thread 구독 판정/subscribe/gateway adapter, `ChatRealtimeMetricsService`, ChatModule이 등록하는 realtime metric definition catalog를 함께 둔다. Domain-neutral metrics/config token은 `apps/api/src/realtime`에 둔다.
 - `retention/`: 대화 보존 archive handler와 retained body owner. 계정 삭제 보존 판정(`DR-R7`)이 읽는 탈퇴자 메시지의 운영 삭제 표시 조회도 둔다.
 
 ## Hard rules
@@ -60,9 +58,9 @@
 
 - Root production TypeScript file은 `chat.module.ts`, `chat.controller.ts`만 허용한다.
 - Root spec file은 `chat.controller.spec.ts`만 허용한다.
-- Cross-domain chat boundary는 `apps/api/src/architecture/cross-domain-chat-boundary.spec.ts`와 `apps/api/src/architecture/chat/chat-boundary.spec.ts`가 고정한다.
+- Cross-domain chat boundary는 `apps/api/test/architecture/cross-domain/chat-boundary.spec.ts`와 `apps/api/test/architecture/domains/chat-boundary.spec.ts`가 고정한다.
 - Chat context guard/resolver boundary는 `context/chat-thread-context.guard.spec.ts`, `context/chat-thread-context.resolver.spec.ts`가 고정한다.
-- Shared chat/realtime behavior contract는 `contracts/chat-realtime-contract.spec.ts`가 소유한다.
+- Shared chat/realtime behavior contract는 `packages/shared/test/contracts/chat/chat-realtime-contract.spec.ts`가 소유한다.
 - ChatModule provider/export wiring은 `composition/chat.providers.ts`와 `composition/chat.exports.ts`가 소유한다. `chat.module.ts`는 imports/controllers/provider-export summary만 유지한다.
 
 ## Social-safety integration guide
@@ -88,18 +86,18 @@
 - Chat/realtime Prometheus definition catalog: `realtime/chat-realtime-metric.definitions.ts`.
 - Transactional outbox and replay behavior: `outbox/`.
 - Realtime payload mapping: `events/`.
-- Shared chat/realtime response/event contracts: `packages/shared/src/chat/**` and API `contracts/` specs.
+- Shared chat/realtime response/event contracts: `packages/shared/src/chat/**` and `packages/shared/test/contracts/chat/**` specs.
 
 ## Useful verification
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/architecture/cross-domain-chat-boundary.spec.ts \
-  src/architecture/chat/chat-boundary.spec.ts \
+  test/architecture/cross-domain/chat-boundary.spec.ts \
+  test/architecture/domains/chat-boundary.spec.ts \
   src/chat/context/chat-thread-context.guard.spec.ts \
   src/chat/context/chat-thread-context.resolver.spec.ts \
-  src/chat/contracts/chat-realtime-contract.spec.ts \
   src/chat
+pnpm --dir packages/shared exec vitest run test/contracts/chat/chat-realtime-contract.spec.ts
 pnpm api:typecheck
 git diff --check
 ```

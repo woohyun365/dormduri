@@ -63,6 +63,7 @@ async function main(): Promise<number> {
     { default: lifecycleConfig },
     { default: authConfig },
     { createChatRealtimeSettings },
+    { createNotificationDispatcherSettings },
   ] = await Promise.all([
     import('@nestjs/core'),
     import('../../app.module.js'),
@@ -70,15 +71,19 @@ async function main(): Promise<number> {
     import('../../lifecycle/config/lifecycle.config.js'),
     import('../../auth/config/auth.config.js'),
     import('../../chat/realtime/chat-realtime.config.js'),
+    import('../../notifications/config/notification-dispatcher.config.js'),
   ]);
 
   // The automatic jobs start when the application context starts, so they are checked before it: the sweeps, the
-  // mail dispatcher and the realtime dispatchers must stay off on a restored copy until traffic opens.
+  // mail dispatcher and the chat and notification dispatchers must stay off on a restored copy until traffic opens.
   const runningJobs = [
     lifecycleConfig().sweepEnabled ? 'LIFECYCLE_SWEEP_ENABLED' : null,
     authConfig().mailDispatcherEnabled ? 'AUTH_MAIL_DISPATCHER_ENABLED' : null,
     createChatRealtimeSettings(process.env).dispatcherEnabled
       ? 'CHAT_REALTIME_DISPATCHER_ENABLED'
+      : null,
+    createNotificationDispatcherSettings(process.env).dispatcherEnabled
+      ? 'NOTIFICATION_DISPATCHER_ENABLED'
       : null,
   ].filter((name) => name !== null);
   if (runningJobs.length > 0) {
@@ -92,12 +97,14 @@ async function main(): Promise<number> {
 
   const [
     { AccountDeletionService },
+    { AccountSessionEndSignal },
     { RetentionSweepScheduler },
     { PrismaService },
     { createRestoreReplayDeps },
     { runRestoreReplay },
   ] = await Promise.all([
     import('../account-deletion/account-deletion.service.js'),
+    import('../../auth/sessions/account-session-end-signal.js'),
     import('../../lifecycle/retention-sweep.scheduler.js'),
     import('../../platform/database/prisma.service.js'),
     import('./restore-replay.composition.js'),
@@ -112,6 +119,7 @@ async function main(): Promise<number> {
         accountDeletion: app.get(AccountDeletionService),
         retentionSweep: app.get(RetentionSweepScheduler),
         prisma: app.get(PrismaService),
+        sessionEndSignal: app.get(AccountSessionEndSignal),
         reportError: (step, error) =>
           writeLine(process.stderr, {
             level: 'error',

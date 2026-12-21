@@ -1,6 +1,5 @@
 export const REALTIME_DISPATCHER_CONFIG_PORT = Symbol('REALTIME_DISPATCHER_CONFIG_PORT');
 export const REALTIME_DISPATCH_METRICS_PORT = Symbol('REALTIME_DISPATCH_METRICS_PORT');
-export const REALTIME_USER_ROOM_PUBLISHER_PORT = Symbol('REALTIME_USER_ROOM_PUBLISHER_PORT');
 
 export type RealtimeDispatcherName = 'chat' | 'notification';
 export type RealtimeDispatcherSkippedReason = 'PUBLISHER_UNBOUND';
@@ -31,10 +30,4 @@ export interface RealtimeDispatchMetricsPort {
     oldestOccurredAt: Date | null;
     now: Date;
   }): void;
-}
-
-export interface RealtimeUserRoomPublisherPort {
-  isBound(): boolean;
-
-  publishToUserRoom(input: { userId: string; eventName: string; payload: unknown }): void;
 }

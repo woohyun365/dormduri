@@ -95,6 +95,9 @@ describe('combined runtime documentation boundary', () => {
       'RealtimeConnectionLimiterService.buckets',
       'userSocketCounts / gateway registration',
       'RealtimeIoAdapter pre-auth closure',
+      'RealtimeConnectionRegistry',
+      'RealtimeConnectionLifetimeService',
+      'RealtimeConnectionStandingQuery',
       'ChatRealtimePublisher',
       'AuthMailDispatcherService',
       'ChatRealtimeDispatcherService',
@@ -102,6 +105,7 @@ describe('combined runtime documentation boundary', () => {
       'LifecycleSweepService',
       'ProcessPasswordHashAdmission',
       'LegalPublishedVersionReader.snapshots',
+      'SupportFaqCache.entries',
     ]) {
       const matchingRows = rows?.filter((row) => row[0]?.startsWith(`[${owner}]`));
       expect(matchingRows, owner).toHaveLength(1);

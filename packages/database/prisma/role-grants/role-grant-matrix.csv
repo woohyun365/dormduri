@@ -38,9 +38,9 @@ SupportTicket,app_readonly,SELECT,-secret -content
 SupportTicket,backoffice_runtime,SELECT,status lastMessageAt
 SupportTicketMessage,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicketMessage,app_readonly,SELECT,-secret -content
-SupportFaqArticle,app_runtime,SELECT INSERT UPDATE DELETE,
+SupportFaqArticle,app_runtime,SELECT,
 SupportFaqArticle,app_readonly,SELECT,-secret -content
-SupportFaqPlacement,app_runtime,SELECT INSERT UPDATE DELETE,
+SupportFaqPlacement,app_runtime,SELECT,
 SupportFaqPlacement,app_readonly,SELECT,-secret -content
 LegalDocumentVersion,app_runtime,SELECT,
 LegalDocumentVersion,backoffice_runtime,SELECT INSERT,
@@ -184,16 +184,21 @@ DataDisposalRecord,app_readonly,SELECT,-secret -content
 RetentionCase,app_runtime,INSERT,
 RetentionCase,app_runtime,SELECT,id
 RetentionCase,retention_worker,SELECT INSERT UPDATE DELETE,
-RetentionCase,retention_disclosure,SELECT,
+RetentionCase,retention_disclosure,SELECT INSERT,
+RetentionCase,retention_disclosure,UPDATE,reviewDueAt updatedAt
 RetentionCase,app_readonly,SELECT,id
 RetainedIdentity,retention_worker,SELECT INSERT UPDATE DELETE,
 RetainedIdentity,retention_disclosure,SELECT,
+RetainedIdentity,retention_disclosure,UPDATE,disposeAfter updatedAt
 RetainedIdentityHold,retention_worker,SELECT INSERT UPDATE DELETE,
-RetainedIdentityHold,retention_disclosure,SELECT,
+RetainedIdentityHold,retention_disclosure,SELECT INSERT,
+RetainedIdentityHold,retention_disclosure,UPDATE,holdReason holdUntil releasedAt releaseReason
 RetainedVaultObject,retention_worker,SELECT INSERT UPDATE DELETE,
 RetainedVaultObject,retention_disclosure,SELECT,
+RetainedVaultObject,retention_disclosure,UPDATE,disposeAfter updatedAt
 RetainedVaultObjectHold,retention_worker,SELECT INSERT UPDATE DELETE,
-RetainedVaultObjectHold,retention_disclosure,SELECT,
+RetainedVaultObjectHold,retention_disclosure,SELECT INSERT,
+RetainedVaultObjectHold,retention_disclosure,UPDATE,holdReason holdUntil releasedAt releaseReason
 ArchiveJob,retention_worker,SELECT INSERT UPDATE DELETE,
 AdminAccount,backoffice_runtime,SELECT INSERT,
 AdminAccount,backoffice_runtime,UPDATE,status failedAuthAttemptCount lockedUntil lastLoginAt deactivatedAt updatedAt
@@ -216,6 +221,11 @@ AdminInvitation,backoffice_runtime,UPDATE,usedAt acceptedAccountId revokedAt
 AdminInvitation,backoffice_retention,SELECT,id expiresAt usedAt revokedAt
 AdminInvitation,backoffice_retention,DELETE,
 AdminInvitation,app_readonly,SELECT,-secret -content
+AdminPasswordReset,backoffice_runtime,SELECT INSERT,
+AdminPasswordReset,backoffice_runtime,UPDATE,usedAt revokedAt
+AdminPasswordReset,backoffice_retention,SELECT,id expiresAt usedAt revokedAt
+AdminPasswordReset,backoffice_retention,DELETE,
+AdminPasswordReset,app_readonly,SELECT,-secret -content
 AdminSession,backoffice_runtime,SELECT INSERT,
 AdminSession,backoffice_runtime,UPDATE,lastActivityAt reauthenticatedAt revokedAt revocationReason
 AdminSession,backoffice_retention,SELECT,id lastActivityAt absoluteExpiresAt revokedAt
@@ -232,7 +242,7 @@ AdminRoleAssignment,backoffice_retention,SELECT,id revokedAt grantedByApprovalRe
 AdminRoleAssignment,backoffice_retention,DELETE,
 AdminRoleAssignment,app_readonly,SELECT,-secret -content
 AdminApprovalRequest,backoffice_runtime,SELECT INSERT,
-AdminApprovalRequest,backoffice_runtime,UPDATE,status decidedByAccountId closedAt decisionReason selfApproved
+AdminApprovalRequest,backoffice_runtime,UPDATE,status decidedByAccountId closedAt decisionReason selfApproved consumedAt
 AdminApprovalRequest,backoffice_retention,SELECT,id status expiresAt closedAt
 AdminApprovalRequest,backoffice_retention,DELETE,
 AdminApprovalRequest,app_readonly,SELECT,-secret -content

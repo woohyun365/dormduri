@@ -8,6 +8,7 @@ import {
 } from '../namespaces/realtime-namespace-registry.js';
 import type { RealtimeMetricsService } from '../observability/realtime.metrics.js';
 import { realtimeUserRoom } from '../realtime.constants.js';
+import type { RealtimeConnectionRegistry } from '../lifetime/realtime-connection-registry.service.js';
 import type {
   RealtimeConnectionLimiterService,
   RealtimeConnectionRateLimitResult,
@@ -31,7 +32,8 @@ export type RealtimeSocket<TData extends object = object> = Omit<Socket, 'data'>
 /**
  * Platform connection admission for a namespace gateway. Order: connection IP rate →
  * ticket consumption → account kind (a synthetic account only where the namespace admits it) → user rate →
- * concurrent sockets per user (all namespaces) → `user:<id>` room → connection gauge. Rejections emit
+ * concurrent sockets per user (all namespaces) → `user:<id>` room → connection gauge → connection registry,
+ * whose observer closes the connection when its session ends. Rejections emit
  * `realtime.error` (the shared contract event) and disconnect.
  * A namespace gateway extends this class and implements only the post-connection hook.
  */
@@ -42,6 +44,7 @@ export abstract class RealtimeGatewayBase implements OnGatewayConnection, OnGate
     protected readonly connectionLimiter: RealtimeConnectionLimiterService,
     protected readonly realtimeMetrics: RealtimeMetricsService,
     private readonly ticketConsumer: RealtimeTicketConsumerPort,
+    private readonly connections: RealtimeConnectionRegistry,
   ) {}
 
   /** Runs after the socket joined its user room and was counted. */
@@ -110,12 +113,14 @@ export abstract class RealtimeGatewayBase implements OnGatewayConnection, OnGate
     if (client.data.realtimeDisconnected) return;
     client.data.realtimeConnectionCounted = true;
     this.realtimeMetrics.recordSocketConnected();
+    this.connections.register(client, authUser);
     await this.onRealtimeConnected?.(client, authUser);
   }
 
   handleDisconnect(client?: RealtimeSocket) {
     if (!client) return;
     client.data.realtimeDisconnected = true;
+    this.connections.unregister(client);
     const registeredUserId = client.data.registeredRealtimeUserId;
     if (registeredUserId) {
       this.connectionLimiter.unregisterUserSocket({ userId: registeredUserId });

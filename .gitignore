@@ -25,6 +25,8 @@ dist
 build
 out
 packages/database/src/generated/
+# Web build·dev가 쓰는 오픈소스 라이선스 목록(apps/web/scripts/write-open-source-licenses.mjs)
+apps/web/.generated/
 # 공유 DB package 이동 전 Prisma client 생성 위치. 남은 로컬 산출물은 `pnpm api:prisma:generate`가 지운다.
 apps/api/src/generated/
 

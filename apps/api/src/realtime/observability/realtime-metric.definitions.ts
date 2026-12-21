@@ -20,6 +20,32 @@ export const REALTIME_METRIC_DEFINITIONS = [
     labelNames: ['namespace', 'reason', 'scope'],
   },
   {
+    name: 'api_realtime_client_connection_failures_total',
+    kind: 'counter',
+    help: 'Total realtime connection failures browsers reported, by reason.',
+    labelNames: ['reason'],
+  },
+  {
+    name: 'api_realtime_connection_closes_total',
+    kind: 'counter',
+    help: 'Total open realtime connections the server closed because the session behind them ended, by reason.',
+    labelNames: ['reason'],
+  },
+  {
+    name: 'api_realtime_connection_judgment_duration_seconds',
+    kind: 'histogram',
+    help: 'Duration of the judgments a signal, a new connection or an expiry started, by outcome (success, partial, failure).',
+    labelNames: ['outcome'],
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
+  },
+  {
+    name: 'api_realtime_connection_recheck_duration_seconds',
+    kind: 'histogram',
+    help: 'Duration of the rechecks of every open realtime connection of an instance by outcome (success, partial, failure).',
+    labelNames: ['outcome'],
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
+  },
+  {
     name: 'api_realtime_listen_connected',
     kind: 'gauge',
     help: 'Whether the platform LISTEN connection of this instance is up (1) or reconnecting (0).',

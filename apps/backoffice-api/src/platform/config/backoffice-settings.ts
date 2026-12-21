@@ -1,3 +1,11 @@
+import {
+  createRetentionIdentityHmacKey,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64,
+  LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
+  parseRetentionOpenKeyrings,
+  type RetentionIdentityHmacKey,
+  type RetentionOpenKeyrings,
+} from '@repo/retention-data-access';
 import { z } from 'zod';
 
 /**
@@ -10,6 +18,8 @@ export const BACKOFFICE_WEBAUTHN_RP_ID = 'localhost';
 export const BACKOFFICE_WEBAUTHN_RP_NAME = 'dormduri backoffice';
 
 export const BACKOFFICE_SETTINGS = Symbol('BACKOFFICE_SETTINGS');
+
+const LOCAL_IDENTITY_HMAC_KEY = Buffer.from(LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64, 'base64');
 
 const booleanFlag = z
   .enum(['true', 'false', '1', '0'])
@@ -33,6 +43,30 @@ const encryptionKey = z
     return key;
   });
 
+// The private keys that open retained data, by purpose (data-retention.md DR-R24). The messages never repeat the value.
+const retentionOpenKeys = z
+  .string()
+  .min(1)
+  .transform((value, context) => {
+    try {
+      return parseRetentionOpenKeyrings(JSON.parse(value));
+    } catch {
+      context.addIssue({
+        code: 'custom',
+        message: 'must be a JSON object with the open key list of every retention purpose',
+      });
+      return z.NEVER;
+    }
+  });
+
+/** The retained data disclosure settings: production needs all four, elsewhere all or none. */
+const DISCLOSURE_FIELDS = [
+  'BACKOFFICE_DISCLOSURE_DATABASE_URL',
+  'RETENTION_OPEN_KEYS_JSON',
+  'RETENTION_IDENTITY_HMAC_KEY_BASE64',
+  'RETENTION_IDENTITY_HMAC_KEY_VERSION',
+] as const;
+
 const backofficeEnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -41,7 +75,11 @@ const backofficeEnvSchema = z
     BACKOFFICE_RETENTION_DATABASE_URL: databaseUrl,
     BACKOFFICE_DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),
     BACKOFFICE_RETENTION_DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(4).default(1),
+    BACKOFFICE_DISCLOSURE_DATABASE_URL: databaseUrl.optional(),
     BACKOFFICE_TOTP_ENCRYPTION_KEY: encryptionKey,
+    RETENTION_OPEN_KEYS_JSON: retentionOpenKeys.optional(),
+    RETENTION_IDENTITY_HMAC_KEY_BASE64: z.string().min(1).optional(),
+    RETENTION_IDENTITY_HMAC_KEY_VERSION: z.string().min(1).optional(),
     BACKOFFICE_METRICS_BEARER_TOKEN: z.string().min(32).optional(),
     BACKOFFICE_RETENTION_JOB_ENABLED: booleanFlag.optional(),
     BACKOFFICE_RETENTION_JOB_INTERVAL_MS: z.coerce
@@ -69,7 +107,69 @@ const backofficeEnvSchema = z
         message: 'must differ from BACKOFFICE_DATABASE_URL',
       });
     }
+    const missing = DISCLOSURE_FIELDS.filter((field) => env[field] === undefined);
+    if (missing.length === DISCLOSURE_FIELDS.length && env.NODE_ENV !== 'production') {
+      return;
+    }
+    for (const field of missing) {
+      context.addIssue({
+        code: 'custom',
+        path: [field],
+        message:
+          env.NODE_ENV === 'production'
+            ? 'is required in production'
+            : 'is required with the other retained data disclosure settings',
+      });
+    }
+    if (
+      env.BACKOFFICE_DISCLOSURE_DATABASE_URL === env.BACKOFFICE_DATABASE_URL ||
+      env.BACKOFFICE_DISCLOSURE_DATABASE_URL === env.BACKOFFICE_RETENTION_DATABASE_URL
+    ) {
+      // Only dormduri_backoffice_disclosure reads retained data (infra/database/README.md grant 표).
+      context.addIssue({
+        code: 'custom',
+        path: ['BACKOFFICE_DISCLOSURE_DATABASE_URL'],
+        message: 'must differ from the two other database URLs',
+      });
+    }
+    if (env.RETENTION_IDENTITY_HMAC_KEY_BASE64 && env.RETENTION_IDENTITY_HMAC_KEY_VERSION) {
+      try {
+        const { key, keyVersion } = createRetentionIdentityHmacKey({
+          key: env.RETENTION_IDENTITY_HMAC_KEY_BASE64,
+          keyVersion: env.RETENTION_IDENTITY_HMAC_KEY_VERSION,
+        });
+        // With the local key of the repository every email lookup would miss without an error. The bytes are compared,
+        // whatever base64 spelling carries them.
+        const local = {
+          RETENTION_IDENTITY_HMAC_KEY_BASE64: key.equals(LOCAL_IDENTITY_HMAC_KEY),
+          RETENTION_IDENTITY_HMAC_KEY_VERSION:
+            keyVersion === LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
+        };
+        for (const [field, isLocal] of Object.entries(local)) {
+          if (env.NODE_ENV === 'production' && isLocal) {
+            context.addIssue({
+              code: 'custom',
+              path: [field],
+              message: 'must not be the local default in production',
+            });
+          }
+        }
+      } catch {
+        context.addIssue({
+          code: 'custom',
+          path: ['RETENTION_IDENTITY_HMAC_KEY_BASE64'],
+          message:
+            'must be at least 32 bytes encoded as base64, with a version name of 1-64 characters of A-Z a-z 0-9 . _ -',
+        });
+      }
+    }
   });
+
+export interface BackofficeDisclosureSettings {
+  readonly databaseUrl: string;
+  readonly openKeyrings: RetentionOpenKeyrings;
+  readonly identityHmacKey: RetentionIdentityHmacKey;
+}
 
 export interface BackofficeSettings {
   readonly env: 'development' | 'test' | 'production';
@@ -80,6 +180,11 @@ export interface BackofficeSettings {
     readonly runtimePoolMax: number;
     readonly retentionPoolMax: number;
   };
+  /**
+   * Retained data disclosure (OA-R11): its own LOGIN user and the keys that open and look up retained data. `null` only
+   * outside production, and then no disclosure client exists.
+   */
+  readonly disclosure: BackofficeDisclosureSettings | null;
   readonly totpEncryptionKey: Buffer;
   readonly metricsBearerToken: string | null;
   readonly retentionJob: { readonly enabled: boolean; readonly intervalMs: number };
@@ -93,6 +198,27 @@ export class BackofficeSettingsError extends Error {
     super(`backoffice settings rejected: ${fields.join(', ')}`);
     this.name = 'BackofficeSettingsError';
   }
+}
+
+function disclosureSettings(
+  value: z.output<typeof backofficeEnvSchema>,
+): BackofficeDisclosureSettings | null {
+  if (
+    value.BACKOFFICE_DISCLOSURE_DATABASE_URL === undefined ||
+    value.RETENTION_OPEN_KEYS_JSON === undefined ||
+    value.RETENTION_IDENTITY_HMAC_KEY_BASE64 === undefined ||
+    value.RETENTION_IDENTITY_HMAC_KEY_VERSION === undefined
+  ) {
+    return null;
+  }
+  return {
+    databaseUrl: value.BACKOFFICE_DISCLOSURE_DATABASE_URL,
+    openKeyrings: value.RETENTION_OPEN_KEYS_JSON,
+    identityHmacKey: createRetentionIdentityHmacKey({
+      key: value.RETENTION_IDENTITY_HMAC_KEY_BASE64,
+      keyVersion: value.RETENTION_IDENTITY_HMAC_KEY_VERSION,
+    }),
+  };
 }
 
 /** Parses the process env. The error names the fields only, never their values. */
@@ -113,6 +239,7 @@ export function loadBackofficeSettings(env: NodeJS.ProcessEnv): BackofficeSettin
       runtimePoolMax: value.BACKOFFICE_DATABASE_POOL_MAX,
       retentionPoolMax: value.BACKOFFICE_RETENTION_DATABASE_POOL_MAX,
     },
+    disclosure: disclosureSettings(value),
     totpEncryptionKey: value.BACKOFFICE_TOTP_ENCRYPTION_KEY,
     metricsBearerToken: value.BACKOFFICE_METRICS_BEARER_TOKEN ?? null,
     retentionJob: {

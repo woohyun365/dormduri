@@ -62,6 +62,7 @@ const ADMIN_TABLES = [
   'AdminTotpCredential',
   'AdminRecoveryCode',
   'AdminInvitation',
+  'AdminPasswordReset',
   'AdminSession',
   'AdminWebAuthnChallenge',
   'AdminRoleAssignment',
@@ -82,6 +83,7 @@ const ADMIN_RETENTION_DELETE_TABLES = [
   'AdminSession',
   'AdminWebAuthnChallenge',
   'AdminInvitation',
+  'AdminPasswordReset',
 ];
 const USER_API_ROLES = ['app_runtime', 'retention_worker', 'retention_disclosure'] as const;
 // Backoffice-owned content tables (notices, FAQs) where backoffice_runtime may delete rows. The notice and FAQ
@@ -428,6 +430,15 @@ describe('DB role grant table', () => {
     ).toEqual([]);
   });
 
+  it('사용자 API는 FAQ를 읽기만 한다', () => {
+    // The backoffice owns FAQ writes; the first copy came with a migration.
+    for (const table of ['SupportFaqArticle', 'SupportFaqPlacement']) {
+      expect(rowsFor(table, 'app_runtime').map(describeRow)).toEqual([
+        `${table},app_runtime,SELECT,`,
+      ]);
+    }
+  });
+
   it('worker·disclosure·backoffice는 정한 범위 밖 권한을 받지 않는다', () => {
     // The worker credential reaches AuthMailOutboxEvent to end a deleted member's queued legal revision notice
     // mails in the deletion transaction and to delete verification mail rows after 90 days (data-retention.md,
@@ -521,7 +532,19 @@ describe('DB role grant table', () => {
         .filter((row) => row.role === 'retention_disclosure')
         .filter((row) => row.privileges.some((privilege) => privilege !== 'SELECT'))
         .map(describeRow),
-    ).toEqual(['RetentionAccessLog,retention_disclosure,SELECT INSERT,']);
+    ).toEqual([
+      'RetentionAccessLog,retention_disclosure,SELECT INSERT,',
+      // Holds and their one-year review (OA-R11): a case and its holds, and the due date of the held row. Deletion and
+      // the rest of each row stay with the user API worker.
+      'RetentionCase,retention_disclosure,SELECT INSERT,',
+      'RetentionCase,retention_disclosure,UPDATE,reviewDueAt updatedAt',
+      'RetainedIdentity,retention_disclosure,UPDATE,disposeAfter updatedAt',
+      'RetainedIdentityHold,retention_disclosure,SELECT INSERT,',
+      'RetainedIdentityHold,retention_disclosure,UPDATE,holdReason holdUntil releasedAt releaseReason',
+      'RetainedVaultObject,retention_disclosure,UPDATE,disposeAfter updatedAt',
+      'RetainedVaultObjectHold,retention_disclosure,SELECT INSERT,',
+      'RetainedVaultObjectHold,retention_disclosure,UPDATE,holdReason holdUntil releasedAt releaseReason',
+    ]);
     expect(
       matrix
         .filter((row) => row.role === 'retention_disclosure')
@@ -613,6 +636,7 @@ describe('DB role grant SQL artifacts', () => {
       "ARRAY['dormduri_retention_worker', 'retention_worker', '8', 'noset']",
       "ARRAY['dormduri_backoffice', 'backoffice_runtime', '12', 'noset']",
       "ARRAY['dormduri_backoffice_retention', 'backoffice_retention', '4', 'noset']",
+      "ARRAY['dormduri_backoffice_disclosure', 'retention_disclosure', '4', 'noset']",
     ]) {
       expect(bootstrap).toContain(user);
     }
@@ -744,6 +768,7 @@ describe('DB connection budget', () => {
       'dormduri_retention_worker',
       'dormduri_backoffice',
       'dormduri_backoffice_retention',
+      'dormduri_backoffice_disclosure',
     ]) {
       expect(readmeLimit(user), user).toBe(bootstrapLimit(user));
     }
@@ -769,15 +794,21 @@ describe('DB connection budget', () => {
       RUNTIME_LISTEN_CONNECTIONS,
       DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
     ]);
-    const [backofficeRuntime, backofficeRetention] = backoffice as [number, number, number];
+    const [backofficeRuntime, backofficeRetention, backofficeDisclosure] = backoffice as [
+      number,
+      number,
+      number,
+    ];
     expect(bootstrapLimit('dormduri_backoffice')).toBe(backofficeRuntime * 2 + 2);
     expect(bootstrapLimit('dormduri_backoffice_retention')).toBe(backofficeRetention * 2 + 2);
+    expect(bootstrapLimit('dormduri_backoffice_disclosure')).toBe(backofficeDisclosure * 2 + 2);
 
     const maxConnections = Number(/`max_connections` (\d+)/u.exec(readme)?.[1]);
     const reserved = Number(/예약 연결 (\d+)/u.exec(readme)?.[1]);
     const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
     const total = (sum(userApi) + sum(backoffice)) * 2 + migration! + human! + reserved;
     expect(maxConnections).toBe(78);
+    expect(total).toBe(44);
     expect(total).toBeLessThanOrEqual(maxConnections * 0.6);
   });
 });

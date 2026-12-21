@@ -1,5 +1,5 @@
-# 백오피스 host document 공통 함수. infra/backoffice-host/scripts/ssm-document.mjs가 이 파일을 두 document(배포 deploy.sh,
-# 첫 owner 등록 code bootstrap-owner.sh)의 `#__BACKOFFICE_HOST_LIB__` 자리에 그대로 넣는다. 혼자 실행하지 않는다.
+# 백오피스 host document 공통 함수. infra/backoffice-host/scripts/ssm-document.mjs가 이 파일을 세 document(배포 deploy.sh,
+# 첫 owner 등록 code bootstrap-owner.sh, 앱 밖 owner 명령 owner-recovery.sh)의 `#__BACKOFFICE_HOST_LIB__` 자리에 그대로 넣는다. 혼자 실행하지 않는다.
 # 부르는 쪽이 정하는 값: action, log, state, base. user host document(infra/user-host/ssm/lib.sh)와 host가 달라 공유하지 않는다.
 #
 # release 기록(key=value 줄, `current`·`previous`):

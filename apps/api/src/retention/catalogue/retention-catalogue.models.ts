@@ -1044,6 +1044,13 @@ export const RETENTION_MODEL_CATALOGUE = {
     privacyPolicyRows: [SYSTEM_ACCESS],
     rules: [backoffice('invitations', 'pruneEndedAdminInvitations.sql', ['DELETE'])],
   },
+  AdminPasswordReset: {
+    group: 'G23',
+    personalData: true,
+    policyRows: ['DR-R6'],
+    privacyPolicyRows: [SYSTEM_ACCESS],
+    rules: [backoffice('password_resets', 'pruneEndedAdminPasswordResets.sql', ['DELETE'])],
+  },
   AdminSession: {
     group: 'G23',
     personalData: true,

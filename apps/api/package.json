@@ -71,7 +71,7 @@
     "db:deploy:smoke": "../../infra/database/smoke-role-grants.sh",
     "db:restore-drill:smoke": "../../infra/database/restore-drill-smoke.sh",
     "test:ci": "pnpm run ci:prepare && pnpm run ci:test",
-    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter \"@repo/account-*\" --filter @repo/shared build && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter @repo/notifications-contract --filter \"@repo/account-*\" --filter @repo/shared build && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access build",
     "ci:build": "nest build",
     "ci:lint": "eslint",
     "ci:typecheck": "pnpm run ci:typecheck:product && pnpm run ci:typecheck:test",

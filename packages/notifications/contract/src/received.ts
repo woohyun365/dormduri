@@ -1,0 +1,80 @@
+import { z } from 'zod';
+import { isoDateTimeStringSchema } from './date.js';
+import {
+  NOTIFICATION_TARGET_TYPE_BY_KIND,
+  notificationIdSchema,
+  notificationKindSchema,
+  notificationPayloadSchemaByKind,
+  notificationSenderSchema,
+  notificationSubjectSchema,
+  type NotificationKind,
+  type NotificationTargetType,
+} from './notification.js';
+
+// The kind a client gives a notification whose kind its build does not know. The API never sends it.
+export const UNKNOWN_NOTIFICATION_KIND = 'UNKNOWN' as const;
+
+function receivedKnownNotificationSchema<
+  Kind extends NotificationKind,
+  TargetType extends NotificationTargetType,
+  Payload extends z.ZodRawShape,
+>(kind: Kind, targetType: TargetType, payload: z.ZodObject<Payload>) {
+  return z.object({
+    id: notificationIdSchema,
+    kind: z.literal(kind),
+    target: z.object({ type: z.literal(targetType), id: notificationIdSchema }),
+    payload: z.object(payload.shape),
+    sender: z.object(notificationSenderSchema.shape),
+    subject: notificationSubjectSchema.nullable(),
+    readAt: isoDateTimeStringSchema.nullable(),
+    createdAt: isoDateTimeStringSchema,
+  });
+}
+
+const knownNotificationSchema = z.discriminatedUnion('kind', [
+  receivedKnownNotificationSchema(
+    'SUPPORT_TICKET_CREATED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.SUPPORT_TICKET_CREATED,
+    notificationPayloadSchemaByKind.SUPPORT_TICKET_CREATED,
+  ),
+  receivedKnownNotificationSchema(
+    'SUPPORT_TICKET_REPLIED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.SUPPORT_TICKET_REPLIED,
+    notificationPayloadSchemaByKind.SUPPORT_TICKET_REPLIED,
+  ),
+  receivedKnownNotificationSchema(
+    'REPORT_RECEIVED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.REPORT_RECEIVED,
+    notificationPayloadSchemaByKind.REPORT_RECEIVED,
+  ),
+  receivedKnownNotificationSchema(
+    'CHAT_THREAD_CREATED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.CHAT_THREAD_CREATED,
+    notificationPayloadSchemaByKind.CHAT_THREAD_CREATED,
+  ),
+]);
+
+const unknownNotificationSchema = z.object({
+  id: notificationIdSchema,
+  kind: z
+    .string()
+    .min(1)
+    .refine((kind) => !notificationKindSchema.safeParse(kind).success, {
+      message: 'a known notification kind must match the shape of its kind',
+    })
+    .transform(() => UNKNOWN_NOTIFICATION_KIND),
+  readAt: isoDateTimeStringSchema.nullable(),
+  createdAt: isoDateTimeStringSchema,
+});
+
+// What a client reads. The API is deployed before the Web and an installed app stays on its build, so a client meets
+// kinds and fields added after it was built: unknown fields are dropped and a notification of an unknown kind keeps its
+// id and times only. A known kind with a missing or wrong value is a contract break and still fails. Reading the result
+// again (BFF, then screen) gives the same value.
+export const receivedNotificationSchema = z.union([
+  knownNotificationSchema,
+  unknownNotificationSchema,
+]);
+
+export type ReceivedNotification = z.infer<typeof receivedNotificationSchema>;
+export type ReceivedNotificationKind = ReceivedNotification['kind'];

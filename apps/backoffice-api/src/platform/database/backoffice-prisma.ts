@@ -45,9 +45,10 @@ function isSerializationConflict(error: unknown): boolean {
 }
 
 /**
- * One PrismaClient over its own pg pool. The backoffice API opens two: the runtime client as
- * `dormduri_backoffice` and the cleanup client as `dormduri_backoffice_retention` (infra/database/README.md grant 표). Each
- * holds only its LOGIN user's grants, so a query outside the grant table fails at the database.
+ * One PrismaClient over its own pg pool. The backoffice API opens three: the runtime client as `dormduri_backoffice`, the
+ * cleanup client as `dormduri_backoffice_retention` and, when its settings exist, the disclosure client as
+ * `dormduri_backoffice_disclosure` (infra/database/README.md grant 표). Each holds only its LOGIN user's grants, so a query
+ * outside the grant table fails at the database.
  */
 export class BackofficePrismaClient extends PrismaClient {
   private readonly pool: Pool;
@@ -117,3 +118,9 @@ export class BackofficeRuntimePrisma extends BackofficePrismaClient {}
 
 /** Cleanup client: only the backoffice records cleanup job (dormduri_backoffice_retention). */
 export class BackofficeRetentionPrisma extends BackofficePrismaClient {}
+
+/**
+ * Disclosure client: the only one that reaches retained personal data (dormduri_backoffice_disclosure, group
+ * retention_disclosure, OA-R11). One connection, so two disclosures never run side by side.
+ */
+export class BackofficeDisclosurePrisma extends BackofficePrismaClient {}

@@ -22,12 +22,15 @@ export type ClaimedNotificationOutboxEvent = {
   publishAttempts: number;
 };
 
+/** The most rows one claim takes, whatever batch size is configured. */
+export const NOTIFICATION_OUTBOX_MAX_CLAIM = 100;
+
 export class NotificationOutboxRepository {
   async claimPublishableBatch(
     prisma: TypedQueryable,
     input: { limit: number; now: Date; claimLeaseMs: number; lockedBy?: string },
   ): Promise<ClaimedNotificationOutboxEvent[]> {
-    const safeLimit = Math.max(1, Math.min(input.limit, 100));
+    const safeLimit = Math.max(1, Math.min(input.limit, NOTIFICATION_OUTBOX_MAX_CLAIM));
     const lockedBy = input.lockedBy ?? `notification-dispatcher-${randomUUID()}`;
     const staleLockedBefore = new Date(input.now.getTime() - input.claimLeaseMs);
 

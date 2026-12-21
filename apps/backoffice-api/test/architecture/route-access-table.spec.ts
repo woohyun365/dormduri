@@ -27,6 +27,7 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /auth/login/recovery-code': 'public',
   'POST /auth/registration/options': 'public',
   'POST /auth/registration': 'public',
+  'POST /auth/password-reset': 'public',
   'GET /auth/session': 'session+recovery',
   'POST /auth/logout': 'session+recovery',
   'POST /auth/passkeys/options': 'session+recovery',
@@ -36,10 +37,12 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /auth/totp/confirm': 'session',
   'POST /auth/totp': 'session+reauth',
   'POST /auth/recovery-codes': 'session+reauth',
+  'POST /auth/password': 'session+reauth',
   'GET /accounts': 'admin:account:invite',
   'POST /accounts/invitations': 'admin:account:invite',
   'POST /accounts/invitations/:invitationId/revoke': 'admin:account:invite',
   'POST /accounts/:accountId/deactivate': 'admin:account:deactivate+reauth',
+  'POST /accounts/:accountId/password-reset': 'admin:account:password-reset+reauth',
   'GET /access/roles': 'session',
   'GET /access/requests': 'admin:access:request|admin:access:approve',
   'POST /access/requests': 'admin:access:request+reauth',
@@ -162,6 +165,13 @@ describe('backoffice route access table', () => {
     for (const permission of permissions) {
       expect(BACKOFFICE_PERMISSIONS).toContain(permission);
       expect(permission.startsWith('admin:restricted:')).toBe(false);
+    }
+  });
+
+  it('asks for a passkey re-authentication on a password change and a reset code (OA-R4, OA-R13)', () => {
+    const access = new Map(routes.map((route) => [route.key, route.access]));
+    for (const key of ['POST /auth/password', 'POST /accounts/:accountId/password-reset']) {
+      expect(describeRouteAccess(access.get(key)), key).toMatch(/\+reauth$/u);
     }
   });
 

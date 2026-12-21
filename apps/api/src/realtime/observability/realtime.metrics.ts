@@ -1,10 +1,15 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional, type OnApplicationBootstrap } from '@nestjs/common';
 import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
   type DomainMetricsPort,
 } from '../../platform/observability/metrics/domain-metrics.port.js';
 import type { RealtimeConnectionRateLimitScope } from '../connection/realtime-connection-limiter.service.js';
+import {
+  realtimeConnectionFailureReasonSchema,
+  type RealtimeConnectionFailureReason,
+  type RealtimeDisconnectReason,
+} from '@repo/shared/realtime';
 import type { RealtimeAdapterMessageRejection } from '../transport/realtime-adapter-pool.js';
 import { REALTIME_HANDSHAKE_NAMESPACE_LABEL } from '../realtime.constants.js';
 import type {
@@ -20,6 +25,9 @@ export type RealtimeHandshakeRejectionReason = 'origin' | 'rate_limit';
  */
 export type RealtimeAuthFailureReason =
   'ticket_invalid' | 'synthetic_account' | 'ticket_unavailable';
+
+/** `partial`: the reconsent gate of some sessions could not be read again; the next recheck retries them. */
+export type RealtimeConnectionJudgmentOutcome = 'success' | 'partial' | 'failure';
 
 type DispatcherMetrics = {
   totalClaimed: number;
@@ -58,7 +66,7 @@ const HANDSHAKE_SCOPES: Record<RealtimeHandshakeRejectionReason, string> = {
 
 /** Instance-local realtime platform metrics: handshake, connection and dispatcher families. */
 @Injectable()
-export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
+export class RealtimeMetricsService implements RealtimeDispatchMetricsPort, OnApplicationBootstrap {
   constructor(
     @Optional()
     @Inject(DOMAIN_METRICS_PORT)
@@ -79,6 +87,14 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
   private readonly adapterMessageRejections = new Map<RealtimeAdapterMessageRejection, number>();
   private readonly rateLimitRejections = new Map<string, number>();
   private readonly authFailures = new Map<RealtimeAuthFailureReason, number>();
+
+  // Labelled counters show no sample until a label set is used, so a new process adds every reason at 0: the alert and
+  // the dashboard read 0, not "no data", while no browser has reported a failure.
+  onApplicationBootstrap(): void {
+    for (const reason of realtimeConnectionFailureReasonSchema.options) {
+      this.countClientConnectionFailure(reason, 0);
+    }
+  }
 
   recordSocketConnected() {
     this.connectedSockets += 1;
@@ -127,6 +143,43 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
   recordConnectionAuthFailure(namespace: string, reason: RealtimeAuthFailureReason) {
     this.authFailures.set(reason, (this.authFailures.get(reason) ?? 0) + 1);
     this.recordRejection({ namespace, reason, scope: 'auth' });
+  }
+
+  /** A browser reported that it could not hold a connection; the report carries the reason and no user identifier. */
+  recordClientConnectionFailure(reason: RealtimeConnectionFailureReason) {
+    this.countClientConnectionFailure(reason);
+  }
+
+  /** The server closed an open connection because its session ended, its account is restricted or it owes reconsent. */
+  recordConnectionClosed(reason: RealtimeDisconnectReason) {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.incrementCounter({
+        name: 'api_realtime_connection_closes_total',
+        labels: { reason },
+      }),
+    );
+  }
+
+  /** A judgment a signal, a new connection or an expiry started, of the connections it concerns. */
+  recordConnectionJudgment(outcome: RealtimeConnectionJudgmentOutcome, seconds: number) {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.observeHistogram({
+        name: 'api_realtime_connection_judgment_duration_seconds',
+        labels: { outcome },
+        value: seconds,
+      }),
+    );
+  }
+
+  /** One recheck of every open connection of this instance. */
+  recordConnectionRecheck(outcome: RealtimeConnectionJudgmentOutcome, seconds: number) {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.observeHistogram({
+        name: 'api_realtime_connection_recheck_duration_seconds',
+        labels: { outcome },
+        value: seconds,
+      }),
+    );
   }
 
   /** The platform LISTEN connection is up (1) or down (0); it reads 0 until the first connect. */
@@ -255,6 +308,16 @@ export class RealtimeMetricsService implements RealtimeDispatchMetricsPort {
       listenConnectionLosses: this.listenConnectionLosses,
       adapterMessageRejections: Object.fromEntries(this.adapterMessageRejections),
     };
+  }
+
+  private countClientConnectionFailure(reason: RealtimeConnectionFailureReason, value?: number) {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.incrementCounter({
+        name: 'api_realtime_client_connection_failures_total',
+        labels: { reason },
+        ...(value === undefined ? {} : { value }),
+      }),
+    );
   }
 
   private countRateLimit(scope: string) {

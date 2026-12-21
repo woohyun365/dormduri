@@ -659,6 +659,7 @@ export function registerAuthUserTransactionCases(
                 {
                   passwordPolicy: allowPasswordPolicy,
                   prisma,
+                  sessionService: authSessionService,
                   verificationService: {
                     resolveVerificationGrant() {
                       return Promise.resolve(
@@ -747,6 +748,7 @@ export function registerAuthUserTransactionCases(
                 {
                   passwordPolicy: allowPasswordPolicy,
                   prisma,
+                  sessionService: authSessionService,
                   verificationService: {
                     resolveVerificationGrant() {
                       return Promise.resolve(
@@ -853,6 +855,7 @@ export function registerAuthUserTransactionCases(
                 {
                   passwordPolicy: allowPasswordPolicy,
                   prisma,
+                  sessionService: authSessionService,
                   verificationService: {
                     resolveVerificationGrant() {
                       return Promise.resolve(
@@ -1312,6 +1315,8 @@ export function registerAuthUserTransactionCases(
                         failurePoint === 'session'
                           ? () => Promise.reject(new Error('injected session append failure'))
                           : authSessionService.appendPreparedSession.bind(authSessionService),
+                      signalSessionEnd:
+                        authSessionService.signalSessionEnd.bind(authSessionService),
                     },
                     securityEvents:
                       failurePoint === 'audit'

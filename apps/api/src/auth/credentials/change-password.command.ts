@@ -32,7 +32,10 @@ const CHANGE_PASSWORD_OWNER_STALE = '[AuthChangePasswordOwner] observed password
 
 interface AuthChangePasswordOwnerDeps {
   prisma: PrismaService;
-  sessionService: Pick<AuthSessionService, 'prepareSessionIssue' | 'appendPreparedSession'>;
+  sessionService: Pick<
+    AuthSessionService,
+    'prepareSessionIssue' | 'appendPreparedSession' | 'signalSessionEnd'
+  >;
   securityEvents: Pick<AuthSecurityEventService, 'recordInTransaction'>;
   mailOutboxWriter: Pick<AuthMailOutboxWriter, 'appendPasswordChanged'>;
   admission: Pick<ChangePasswordAdmissionService, 'consume'>;
@@ -353,6 +356,9 @@ async function commitPasswordChange<TFailure>(
         where: { userId: account.id, revokedAt: null },
         data: { revokedAt: databaseNow },
       });
+      if (revokeResult.count > 0) {
+        await deps.sessionService.signalSessionEnd(tx, account.id);
+      }
       try {
         await deps.sessionService.appendPreparedSession(tx, preparedSession);
       } catch (error) {

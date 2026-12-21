@@ -7,15 +7,16 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 - `SupportModule`: support ticket/FAQ HTTP API provider wiring을 제공한다. 외부 도메인에 production provider를 export하지 않는다.
 - `support tickets`: 계정/시즌/매칭/신고 관련 사용자 문의 thread를 소유한다. 사용자는 본인 ticket만 list/detail/reply할 수 있다.
 - `appeals`: 제재·임시조치·신고 처리 결과에 대한 이의 신청 intake를 `APPEAL` category와 `appealCategory` metadata로 접수한다. 판단은 incident-enforcement/review owner가 소유한다.
-- `FAQ`: Support Center placement가 있는 published FAQ read model을 제공한다. `published=false` 또는 Support Center에 배치되지 않은 article은 public API에서 not found 또는 list 제외로 fail-closed 한다.
+- `FAQ`: 노출 위치(Support Center·Landing) 하나로 거른 published FAQ read model을 제공한다. 질문 하나는 Support Center에 배치된 것만 연다. `published=false` 또는 그 위치에 배치되지 않은 article은 public API에서 not found 또는 list 제외로 fail-closed 한다.
 - `support notifications`: notification outbox/repository/command concrete를 직접 import하지 않고 `NOTIFICATION_WRITER` port로 pointer-only in-app notification을 요청한다.
 
 ## Directory responsibilities
 
 - `application/`: `SupportService` controller-facing facade. Ticket command/query/FAQ query에만 위임한다.
-- `commands/`: ticket 생성, user message append, operator reply, resolve/close write use case. Ticket/message/status/notification 변경은 transaction 안에서 처리한다.
+- `commands/`: ticket 생성(작성 한도·FAQ 출발 기록), 본인 ticket의 이메일 회신 끄기, user message append, operator reply, resolve/close write use case. Ticket/message/status/notification 변경은 transaction 안에서 처리한다.
 - `queries/`: own/operations ticket list/detail, FAQ published read model, cursor encode/decode owner, and the open appeal read that account deletion uses as a hold source.
-- `policies/`: status transition, support payload privacy, ownership helper, and the request values the database can store. The shared contract names the `PRIVACY_REQUEST` category, the FAQ surface and the FAQ article a ticket came from before the database does; `support-request-storage.policy.ts` answers them with 400 until then. Notification internals나 Prisma mutation을 넣지 않는다.
+- `cache/`: 공개 FAQ 답을 instance마다 30초 다시 쓰는 `SupportFaqCache`. query 앞에 두고 회원 data는 담지 않는다.
+- `policies/`: status transition, support payload privacy, ownership helper, 문의 작성 한도(`support-ticket-rate-limit.policy.ts`, [SC-R3](../../../../docs/policies/support-communication.md)). Notification internals나 Prisma mutation을 넣지 않는다.
 - `repositories/`: `SupportTicket`, `SupportTicketMessage`, `SupportFaqArticle`, `SupportFaqPlacement` persistence owner. Notification/report/enforcement 판단을 하지 않는다.
 - `presenters/`: ticket/message/FAQ response allowlist projection. Ticket list/detail root에 email/raw support body/RRPD payload를 노출하지 않는다.
 - `notifications/`: `NOTIFICATION_WRITER` adapter. Payload는 ticket id/status/action pointer만 포함한다.
@@ -53,8 +54,8 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 - User-facing response projection: `presenters/`.
 - In-app support notification handoff: `notifications/support-notification.service.ts`.
 - Shared request/response contracts: `packages/shared/src/support/contract.ts` and `contracts/support-contract.spec.ts`.
-- Default Support Center FAQ seed: `apps/api/prisma/seed-data/reference/support-faq-seed-data.js`.
-- Persistence schema/migration SQL: `packages/database/prisma/schema.prisma` and the initial migration SQL.
+- FAQ 처음 문안: migration `support_faq_first_copy`가 모든 DB에 한 번 넣는다. 같은 문안을 개발 DB에 맞추는 seed는 `apps/api/prisma/seed-data/reference/support-faq-seed-data.js`이고, 둘이 같은지는 `test/operations/reference-data/support-faq-reference-data.spec.ts`가 지킨다.
+- Persistence schema/migration SQL: `packages/database/prisma/schema.prisma` and `packages/database/prisma/migrations/`.
 
 ## Route matrix
 
@@ -66,6 +67,7 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
   - `GET /api/support/tickets`
   - `GET /api/support/tickets/:ticketId`
   - `POST /api/support/tickets/:ticketId/messages`
+  - `PATCH /api/support/tickets/:ticketId/email-reply-consent`
 
 ## Useful verification
 

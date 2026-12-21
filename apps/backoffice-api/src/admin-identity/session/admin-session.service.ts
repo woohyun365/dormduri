@@ -139,6 +139,21 @@ export class AdminSessionService {
     return result.count;
   }
 
+  /** Ends every other session of the account and keeps the one that asked for it. */
+  async revokeOthersForAccount(
+    tx: BackofficeTransaction,
+    accountId: string,
+    keptSessionId: string,
+    reason: AdminSessionRevocationReason,
+    now: Date,
+  ): Promise<number> {
+    const result = await tx.adminSession.updateMany({
+      where: { accountId, id: { not: keptSessionId }, revokedAt: null },
+      data: { revokedAt: now, revocationReason: reason },
+    });
+    return result.count;
+  }
+
   /**
    * The request after an idle or absolute expiry leaves one audit row for that session. When no
    * such request comes, the last audit action and the session row show when the access ended.

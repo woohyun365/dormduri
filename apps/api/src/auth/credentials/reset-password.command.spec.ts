@@ -47,6 +47,9 @@ describe('resetPassword command', () => {
   const passwordPolicy = {
     evaluateNewPassword: vi.fn(),
   };
+  const sessionService = {
+    signalSessionEnd: vi.fn(),
+  };
   const loginAttemptService = {
     clearFailuresInTransaction: vi.fn(),
   };
@@ -63,6 +66,7 @@ describe('resetPassword command', () => {
     prisma,
     verificationService,
     passwordPolicy,
+    sessionService,
     loginAttemptService,
     securityEvents,
     mailOutboxWriter,
@@ -261,6 +265,10 @@ describe('resetPassword command', () => {
       where: { userId: 'user-1', revokedAt: null },
       data: { revokedAt: databaseNow },
     });
+    expect(sessionService.signalSessionEnd).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ accountChangeEvent: prisma.accountChangeEvent }),
+      'user-1',
+    );
     expect(loginAttemptService.clearFailuresInTransaction).toHaveBeenCalledTimes(1);
     const clearFailureCalls = loginAttemptService.clearFailuresInTransaction.mock
       .calls as unknown as Array<[{ loginAttempt: { deleteMany: unknown } }, string]>;

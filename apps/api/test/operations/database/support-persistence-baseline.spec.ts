@@ -18,8 +18,11 @@ describe('support persistence baseline', () => {
     expect(schema).toContain('model SupportTicketMessage');
     expect(schema).toContain('model SupportFaqArticle');
     expect(schema).toContain('model SupportFaqPlacement');
-    expect(schema).toContain('SUPPORT_CENTER');
-    expect(schema).not.toContain('  LANDING');
+    // The FAQ shows in the support center and on the landing page, and nowhere else.
+    expect(/enum SupportFaqSurface \{([^}]*)\}/.exec(schema)?.[1]?.trim().split(/\s+/)).toEqual([
+      'SUPPORT_CENTER',
+      'LANDING',
+    ]);
     expect(migration).toContain('SupportTicket_requesterUserId_status_lastMessageAt_id_idx');
     expect(migration).toContain('SupportFaqPlacement_articleId_surface_key');
     expect(migration).toContain('SupportFaqPlacement_surface_sortOrder_articleId_idx');
