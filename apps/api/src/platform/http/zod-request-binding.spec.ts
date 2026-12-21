@@ -15,6 +15,7 @@ import request from 'supertest';
 import { createSupportTicketRequestSchema } from '@repo/shared/support';
 import { SupportController } from '../../support/support.controller.js';
 import { SupportService } from '../../support/application/support.service.js';
+import { storedCreateSupportTicketRequestSchema } from '../../support/policies/support-request-storage.policy.js';
 import { DormitoriesController } from '../../dormitories/dormitories.controller.js';
 import { DormitoriesService } from '../../dormitories/application/dormitories.service.js';
 import { AuthActorContextResolver } from '../../auth/application/auth-actor-context.resolver.js';
@@ -669,7 +670,7 @@ describe('existing HTTP behavior', () => {
       const pipe = firstBoundPipe(SupportController, 'createTicket');
       const legacyResponse = badRequestResponse(() => {
         parseRequestBody(
-          createSupportTicketRequestSchema,
+          storedCreateSupportTicketRequestSchema,
           {},
           '문의 생성 요청 본문이 올바르지 않습니다.',
         );

@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import type { CreateSupportTicketRequest, CreateSupportTicketResponse } from '@repo/shared/support';
+import type { CreateSupportTicketResponse } from '@repo/shared/support';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { SupportNotificationService } from '../notifications/support-notification.service.js';
 import { supportErrors } from '../errors/support.errors.js';
 import { toSupportTicketResponse } from '../presenters/support-ticket.presenter.js';
+import type { StoredCreateSupportTicketRequest } from '../policies/support-request-storage.policy.js';
 import { SupportTicketRepository } from '../repositories/support-ticket.repository.js';
 
 @Injectable()
@@ -18,7 +19,7 @@ export class CreateSupportTicketCommand {
 
   async execute(input: {
     authUser: AuthenticatedUserContext;
-    request: CreateSupportTicketRequest;
+    request: StoredCreateSupportTicketRequest;
   }): Promise<CreateSupportTicketResponse> {
     const now = await this.prisma.getDatabaseNow();
     const ticket = await this.prisma.runSerializableTransaction(async (tx) => {
@@ -62,7 +63,7 @@ export class CreateSupportTicketCommand {
   private async assertReportResultAppealRelatedEntity(input: {
     tx: Prisma.TransactionClient;
     authUser: AuthenticatedUserContext;
-    request: CreateSupportTicketRequest;
+    request: StoredCreateSupportTicketRequest;
   }): Promise<void> {
     if (input.request.category !== 'APPEAL' || input.request.appealCategory !== 'REPORT_RESULT') {
       return;
@@ -85,7 +86,7 @@ export class CreateSupportTicketCommand {
   private async assertEnforcementAppealRelatedEntity(input: {
     tx: Prisma.TransactionClient;
     authUser: AuthenticatedUserContext;
-    request: CreateSupportTicketRequest;
+    request: StoredCreateSupportTicketRequest;
   }): Promise<void> {
     if (
       input.request.category !== 'APPEAL' ||

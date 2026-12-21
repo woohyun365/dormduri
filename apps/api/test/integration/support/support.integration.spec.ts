@@ -176,6 +176,44 @@ describe('Support integration', () => {
     ).resolves.toBe(2);
   });
 
+  it('DB가 아직 저장하지 못하는 새 분류·FAQ 출발 id·FAQ 위치는 400으로 거절하고 문의를 만들지 않는다', async () => {
+    const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+    const ticket = { category: 'BUG', subject: '문의', body: '문의 본문' };
+
+    for (const body of [
+      { ...ticket, category: 'PRIVACY_REQUEST' },
+      { ...ticket, sourceFaqArticleId: 'faq-1' },
+    ]) {
+      const response = await request(httpServer())
+        .post('/api/support/tickets')
+        .set('Authorization', `Bearer ${userAToken}`)
+        .send(body);
+      expect([body, response.status, (response.body as { code: string }).code]).toEqual([
+        body,
+        400,
+        'INVALID_REQUEST_BODY',
+      ]);
+    }
+    expect(await suite.prisma.supportTicket.count()).toBe(0);
+
+    const list = await request(httpServer())
+      .get('/api/support/tickets?category=PRIVACY_REQUEST')
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect([list.status, (list.body as { code: string }).code]).toEqual([
+      400,
+      'INVALID_SUPPORT_TICKET_QUERY',
+    ]);
+
+    for (const query of ['category=PRIVACY_REQUEST', 'surface=LANDING', 'surface=SUPPORT_CENTER']) {
+      const response = await request(httpServer()).get(`/api/support/faq?${query}`);
+      expect([query, response.status, (response.body as { code: string }).code]).toEqual([
+        query,
+        400,
+        'INVALID_SUPPORT_FAQ_QUERY',
+      ]);
+    }
+  });
+
   it('FAQ API는 Support Center에 배치된 published article만 반환한다', async () => {
     await suite.prisma.supportFaqArticle.createMany({
       data: [
