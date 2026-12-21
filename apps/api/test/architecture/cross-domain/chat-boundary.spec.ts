@@ -269,7 +269,8 @@ describe('cross-domain chat architecture boundary', () => {
   });
 
   it('keeps notifications production code and its realtime delivery independent from the chat module', () => {
-    const chatImport = /from\s+['"](?:[^'"]*\/)?chat\/|@repo\/shared\/chat/;
+    // Static, side effect and dynamic imports.
+    const chatImport = /(?:from|import)\s*\(?\s*['"](?:[^'"]*\/)?chat\/|@repo\/shared\/chat/;
 
     expect(offendingFiles(join(apiSourceRoot, 'notifications'), chatImport)).toEqual([]);
     expect(offendingFiles(join(sharedSourceRoot, 'notifications'), chatImport)).toEqual([]);
@@ -277,7 +278,7 @@ describe('cross-domain chat architecture boundary', () => {
     expect(
       offendingFiles(
         join(apiSourceRoot, 'chat'),
-        /from\s+['"].*notifications\/(?:composition|outbox|realtime|config)\/|notification-realtime-publisher|NOTIFICATION_REALTIME_PUBLISHER/,
+        /(?:from|import)\s*\(?\s*['"].*notifications\/(?:composition|outbox|realtime|config)\/|notification-realtime-publisher|NOTIFICATION_REALTIME_PUBLISHER/,
       ),
     ).toEqual([]);
     expect(offendingFiles(join(sharedSourceRoot, 'chat'), /from\s+['"].*notifications\//)).toEqual(

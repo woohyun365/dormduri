@@ -141,7 +141,7 @@ describe('NotificationOutboxDispatcherService', () => {
           }
         }
       } finally {
-        dispatcher.onModuleDestroy();
+        await dispatcher.onModuleDestroy();
         vi.clearAllTimers();
         vi.useRealTimers();
         warn.mockRestore();
@@ -160,12 +160,12 @@ describe('NotificationOutboxDispatcherService', () => {
         await vi.advanceTimersByTimeAsync(1_000);
         expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(enabled ? 1 : 0);
         expect(publisher.publishNotificationCreated).toHaveBeenCalledTimes(enabled ? 1 : 0);
-        dispatcher.onModuleDestroy();
+        await dispatcher.onModuleDestroy();
         expect(vi.getTimerCount()).toBe(0);
         await vi.advanceTimersByTimeAsync(2_000);
         expect(prisma.getDatabaseNow).toHaveBeenCalledTimes(enabled ? 1 : 0);
       } finally {
-        dispatcher.onModuleDestroy();
+        await dispatcher.onModuleDestroy();
         vi.clearAllTimers();
         vi.useRealTimers();
       }
@@ -196,7 +196,7 @@ describe('NotificationOutboxDispatcherService', () => {
         ]);
         expect(warn).toHaveBeenCalledOnce();
       } finally {
-        dispatcher.onModuleDestroy();
+        await dispatcher.onModuleDestroy();
         vi.clearAllTimers();
         vi.useRealTimers();
         warn.mockRestore();
@@ -234,7 +234,7 @@ describe('NotificationOutboxDispatcherService', () => {
     } finally {
       release();
       await Promise.allSettled([first]);
-      dispatcher.onModuleDestroy();
+      await dispatcher.onModuleDestroy();
     }
   });
 
@@ -406,11 +406,11 @@ describe('NotificationOutboxDispatcherService', () => {
         return [];
       });
       dispatcher.onApplicationBootstrap();
-      const { onNotification } = listen.subscribed[0]!.handlers;
-      onNotification('wake');
+      const { handlers } = listen.subscribed[0]!;
+      handlers.onNotification('wake');
       await flush();
-      onNotification('wake');
-      onNotification('wake');
+      handlers.onNotification('wake');
+      handlers.onNotification('wake');
       await flush();
       expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(1);
 
