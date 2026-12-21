@@ -1,13 +1,7 @@
 import type { Provider } from '@nestjs/common';
 import chatRealtimeConfig from '../realtime/chat-realtime.config.js';
-import { NOTIFICATION_REALTIME_PUBLISHER } from '../../notifications/application/ports/notification-realtime-publisher.port.js';
-import { NOTIFICATION_OUTBOX_DISPATCHER_PROVIDERS } from '../../notifications/composition/notifications.providers.js';
 import { registerRealtimeNamespace } from '../../realtime/namespaces/register-realtime-namespace.js';
-import {
-  REALTIME_DISPATCHER_CONFIG_PORT,
-  REALTIME_USER_ROOM_PUBLISHER_PORT,
-} from '../../realtime/realtime.tokens.js';
-import { ChatNotificationRealtimePublisherAdapter } from '../adapters/chat-notification-realtime-publisher.adapter.js';
+import { REALTIME_DISPATCHER_CONFIG_PORT } from '../../realtime/realtime.tokens.js';
 import { ChatService } from '../application/chat.service.js';
 import { CHAT_BLOCK_SIDE_EFFECT_PORT } from '../application/ports/chat-block-side-effect.port.js';
 import { CHAT_LIFECYCLE_SWEEP_PORT } from '../application/ports/chat-lifecycle-sweep.port.js';
@@ -69,15 +63,6 @@ export const CHAT_LIFECYCLE_PROVIDERS: Provider[] = [
   },
 ];
 
-export const CHAT_NOTIFICATION_ADAPTER_PROVIDERS: Provider[] = [
-  ChatNotificationRealtimePublisherAdapter,
-  ...NOTIFICATION_OUTBOX_DISPATCHER_PROVIDERS,
-  {
-    provide: NOTIFICATION_REALTIME_PUBLISHER,
-    useExisting: ChatNotificationRealtimePublisherAdapter,
-  },
-];
-
 export const CHAT_REALTIME_PROVIDERS: Provider[] = [
   ChatRealtimeAuthService,
   ChatRealtimeDispatcherService,
@@ -92,15 +77,10 @@ export const CHAT_REALTIME_PROVIDERS: Provider[] = [
     provide: REALTIME_DISPATCHER_CONFIG_PORT,
     useExisting: chatRealtimeConfig.KEY,
   },
-  {
-    provide: REALTIME_USER_ROOM_PUBLISHER_PORT,
-    useExisting: ChatRealtimePublisher,
-  },
 ];
 
 export const CHAT_PROVIDERS: Provider[] = [
   ...CHAT_APPLICATION_PROVIDERS,
   ...CHAT_LIFECYCLE_PROVIDERS,
-  ...CHAT_NOTIFICATION_ADAPTER_PROVIDERS,
   ...CHAT_REALTIME_PROVIDERS,
 ];

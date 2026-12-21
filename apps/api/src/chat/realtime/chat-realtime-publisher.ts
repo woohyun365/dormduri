@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type { Server } from 'socket.io';
-import type { RealtimeUserRoomPublisherPort } from '../../realtime/realtime.tokens.js';
 import type {
   ChatRealtimeOutboxRecipient,
   ClaimedChatRealtimeOutboxEvent,
@@ -17,7 +16,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 @Injectable()
-export class ChatRealtimePublisher implements RealtimeUserRoomPublisherPort {
+export class ChatRealtimePublisher {
   private server: Server | null = null;
 
   bindServer(server: Server) {
@@ -26,14 +25,6 @@ export class ChatRealtimePublisher implements RealtimeUserRoomPublisherPort {
 
   isBound() {
     return this.server !== null;
-  }
-
-  publishToUserRoom(input: { userId: string; eventName: string; payload: unknown }): void {
-    if (!this.server) {
-      throw new Error('[ChatRealtimePublisher] server is not bound');
-    }
-
-    this.server.to(realtimeUserRoom(input.userId)).emit(input.eventName, input.payload);
   }
 
   publishOutboxEvent(input: {

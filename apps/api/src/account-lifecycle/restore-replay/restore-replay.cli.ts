@@ -63,6 +63,7 @@ async function main(): Promise<number> {
     { default: lifecycleConfig },
     { default: authConfig },
     { createChatRealtimeSettings },
+    { createNotificationDispatcherSettings },
   ] = await Promise.all([
     import('@nestjs/core'),
     import('../../app.module.js'),
@@ -70,15 +71,19 @@ async function main(): Promise<number> {
     import('../../lifecycle/config/lifecycle.config.js'),
     import('../../auth/config/auth.config.js'),
     import('../../chat/realtime/chat-realtime.config.js'),
+    import('../../notifications/config/notification-dispatcher.config.js'),
   ]);
 
   // The automatic jobs start when the application context starts, so they are checked before it: the sweeps, the
-  // mail dispatcher and the realtime dispatchers must stay off on a restored copy until traffic opens.
+  // mail dispatcher and the chat and notification dispatchers must stay off on a restored copy until traffic opens.
   const runningJobs = [
     lifecycleConfig().sweepEnabled ? 'LIFECYCLE_SWEEP_ENABLED' : null,
     authConfig().mailDispatcherEnabled ? 'AUTH_MAIL_DISPATCHER_ENABLED' : null,
     createChatRealtimeSettings(process.env).dispatcherEnabled
       ? 'CHAT_REALTIME_DISPATCHER_ENABLED'
+      : null,
+    createNotificationDispatcherSettings(process.env).dispatcherEnabled
+      ? 'NOTIFICATION_DISPATCHER_ENABLED'
       : null,
   ].filter((name) => name !== null);
   if (runningJobs.length > 0) {

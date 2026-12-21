@@ -12,7 +12,7 @@
 - `namespaces/register-realtime-namespace.ts`: `registerRealtimeNamespace({ namespace, gateway, allowSyntheticAccount? })`. 제품 module이 자기 gateway를 namespace에 묶고 합성 계정 허용 여부(기본 거부)를 정한다. gateway가 주입받는 `REALTIME_TICKET_CONSUMER_PORT`는 auth가 모든 namespace에 묶어 `AuthModule`로 내보낸다.
 - `connection/realtime-gateway.base.ts`: `RealtimeGatewayBase`. 제품 gateway가 상속해 공통 연결 순서를 쓴다.
 - `connection/realtime-ticket-consumer.port.ts`: 연결 ticket을 소비해 `RealtimeConnectionUser`(사용자 id, ticket을 발급한 session id, 계정 종류 `member`·`synthetic`)를 돌려주는 port.
-- `realtime.tokens.ts`: dispatcher config·dispatch metric·user room publisher port token. 제품 composition이 config·publisher port를 provide하고 dispatch metric port는 `RealtimeModule`이 export한다.
+- `realtime.tokens.ts`: dispatcher config·dispatch metric port token. 제품 composition이 config를 provide하고 dispatch metric port는 `RealtimeModule`이 export한다. user room 발행은 namespace를 가진 제품 module의 publisher가 소유한다.
 
 ## Directory responsibilities
 

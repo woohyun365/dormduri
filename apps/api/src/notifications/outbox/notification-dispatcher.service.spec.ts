@@ -1,6 +1,7 @@
-import { describe, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { NotificationOutboxDispatcherService } from './notification-dispatcher.service.js';
+import type { RealtimeListenHandlers } from '../../realtime/listen/realtime-listen.port.js';
 import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
 
 type PublisherMock = {
@@ -29,6 +30,20 @@ function createSettings(overrides: Partial<Record<string, number | boolean>> = {
     dispatcherRetryBaseMs: 1_000,
     dispatcherRetryMaxMs: 60_000,
     ...overrides,
+  };
+}
+
+function createListenMock() {
+  const subscribed: Array<{ channel: string; handlers: RealtimeListenHandlers }> = [];
+  const unsubscribe = vi.fn().mockResolvedValue(undefined);
+  return {
+    channelName: vi.fn((base: string) => `${base}@test`),
+    subscribe: vi.fn((channel: string, handlers: RealtimeListenHandlers) => {
+      subscribed.push({ channel, handlers });
+      return Promise.resolve({ unsubscribe });
+    }),
+    subscribed,
+    unsubscribe,
   };
 }
 
@@ -79,20 +94,23 @@ describe('NotificationOutboxDispatcherService', () => {
       recordSucceeded: ReturnType<typeof vi.fn>;
       recordFailed: ReturnType<typeof vi.fn>;
     },
+    settings: Parameters<typeof createSettings>[0] = {},
   ) {
     const prisma = createPrismaMock();
     const publisher: PublisherMock = {
       isBound: vi.fn(() => true),
       publishNotificationCreated: vi.fn(),
     };
+    const listen = createListenMock();
     const dispatcher = new NotificationOutboxDispatcherService(
       prisma as never,
       publisher,
-      createSettings({ dispatcherEnabled }),
+      createSettings({ dispatcherEnabled, ...settings }),
+      listen,
       new RealtimeMetricsService(),
       backgroundJobMetrics as never,
     );
-    return { dispatcher, prisma, publisher };
+    return { dispatcher, prisma, publisher, listen };
   }
 
   it.each([
@@ -123,7 +141,7 @@ describe('NotificationOutboxDispatcherService', () => {
           }
         }
       } finally {
-        dispatcher.onModuleDestroy();
+        await dispatcher.onModuleDestroy();
         vi.clearAllTimers();
         vi.useRealTimers();
         warn.mockRestore();
@@ -142,12 +160,12 @@ describe('NotificationOutboxDispatcherService', () => {
         await vi.advanceTimersByTimeAsync(1_000);
         expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(enabled ? 1 : 0);
         expect(publisher.publishNotificationCreated).toHaveBeenCalledTimes(enabled ? 1 : 0);
-        dispatcher.onModuleDestroy();
+        await dispatcher.onModuleDestroy();
         expect(vi.getTimerCount()).toBe(0);
         await vi.advanceTimersByTimeAsync(2_000);
         expect(prisma.getDatabaseNow).toHaveBeenCalledTimes(enabled ? 1 : 0);
       } finally {
-        dispatcher.onModuleDestroy();
+        await dispatcher.onModuleDestroy();
         vi.clearAllTimers();
         vi.useRealTimers();
       }
@@ -178,7 +196,7 @@ describe('NotificationOutboxDispatcherService', () => {
         ]);
         expect(warn).toHaveBeenCalledOnce();
       } finally {
-        dispatcher.onModuleDestroy();
+        await dispatcher.onModuleDestroy();
         vi.clearAllTimers();
         vi.useRealTimers();
         warn.mockRestore();
@@ -216,7 +234,7 @@ describe('NotificationOutboxDispatcherService', () => {
     } finally {
       release();
       await Promise.allSettled([first]);
-      dispatcher.onModuleDestroy();
+      await dispatcher.onModuleDestroy();
     }
   });
 
@@ -233,6 +251,7 @@ describe('NotificationOutboxDispatcherService', () => {
       prisma as never,
       publisher,
       createSettings(),
+      createListenMock(),
       metrics,
     );
 
@@ -262,6 +281,7 @@ describe('NotificationOutboxDispatcherService', () => {
       prisma as never,
       publisher,
       createSettings(),
+      createListenMock(),
       metrics,
     );
 
@@ -322,6 +342,7 @@ describe('NotificationOutboxDispatcherService', () => {
       prisma as never,
       publisher,
       createSettings(),
+      createListenMock(),
       metrics,
     );
 
@@ -338,5 +359,157 @@ describe('NotificationOutboxDispatcherService', () => {
     expect(typeof failedUpdateCall?.[0].data.lastError).toBe('string');
     expect(metrics.snapshot().dispatchers.notification.totalFailed).toBe(1);
     expect(metrics.snapshot().publishFailures).toBe(1);
+  });
+
+  describe('database signal', () => {
+    const flush = () => vi.advanceTimersByTimeAsync(0);
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    });
+
+    it('신호와 LISTEN 다시 붙음은 안전망 주기를 기다리지 않고 claim한다', async () => {
+      const { dispatcher, prisma, listen } = createFixture(true, undefined, {
+        dispatcherIntervalMs: 20_000,
+      });
+      dispatcher.onApplicationBootstrap();
+      await flush();
+      expect(listen.subscribed.map(({ channel }) => channel)).toEqual(['notification_outbox@test']);
+      expect(prisma.$queryRawTyped).not.toHaveBeenCalled();
+
+      listen.subscribed[0]!.handlers.onNotification('wake');
+      await flush();
+      expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(1);
+
+      listen.subscribed[0]!.handlers.onReconnected?.();
+      await flush();
+      expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(2);
+
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(3);
+      await dispatcher.onModuleDestroy();
+    });
+
+    it('진행 중 들어온 신호들은 버리지 않고 그 dispatch 직후 한 번만 더 claim한다', async () => {
+      const { dispatcher, prisma, publisher, listen } = createFixture(true);
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      prisma.$queryRawTyped.mockImplementationOnce(async () => {
+        await pending;
+        return [];
+      });
+      dispatcher.onApplicationBootstrap();
+      const { handlers } = listen.subscribed[0]!;
+      handlers.onNotification('wake');
+      await flush();
+      handlers.onNotification('wake');
+      handlers.onNotification('wake');
+      await flush();
+      expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(1);
+
+      release();
+      await flush();
+      expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(2);
+      expect(publisher.publishNotificationCreated).toHaveBeenCalledOnce();
+      await dispatcher.onModuleDestroy();
+    });
+
+    it('claim이 batch를 채우면 덜 찰 때까지 이어서 claim하고 한 번의 작업으로 기록한다', async () => {
+      const backgroundJobMetrics = { recordSucceeded: vi.fn(), recordFailed: vi.fn() };
+      const { dispatcher, prisma, publisher, listen } = createFixture(true, backgroundJobMetrics, {
+        dispatcherBatchSize: 1,
+      });
+      const [row] = (await prisma.$queryRawTyped()) as unknown[];
+      prisma.$queryRawTyped.mockReset();
+      prisma.$queryRawTyped
+        .mockResolvedValueOnce([row])
+        .mockResolvedValueOnce([row])
+        .mockResolvedValue([]);
+      dispatcher.onApplicationBootstrap();
+      listen.subscribed[0]!.handlers.onNotification('wake');
+      await flush();
+
+      expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(3);
+      expect(publisher.publishNotificationCreated).toHaveBeenCalledTimes(2);
+      expect(backgroundJobMetrics.recordSucceeded).toHaveBeenCalledOnce();
+      await dispatcher.onModuleDestroy();
+    });
+
+    it('batch 설정이 claim 상한보다 커도 상한만큼 찬 claim 뒤에 이어서 claim한다', async () => {
+      const { dispatcher, prisma, listen } = createFixture(true, undefined, {
+        dispatcherBatchSize: 200,
+      });
+      const [row] = (await prisma.$queryRawTyped()) as unknown[];
+      prisma.$queryRawTyped.mockReset();
+      prisma.$queryRawTyped
+        .mockResolvedValueOnce(Array.from({ length: 100 }, () => row))
+        .mockResolvedValue([]);
+      dispatcher.onApplicationBootstrap();
+      listen.subscribed[0]!.handlers.onNotification('wake');
+      await vi.advanceTimersByTimeAsync(0);
+
+      await vi.waitFor(() => expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(2));
+      await dispatcher.onModuleDestroy();
+    });
+
+    it('dispatch가 실패해도 그 사이 온 신호는 안전망을 기다리지 않고 다시 claim한다', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const backgroundJobMetrics = { recordSucceeded: vi.fn(), recordFailed: vi.fn() };
+      const { dispatcher, prisma, publisher, listen } = createFixture(true, backgroundJobMetrics);
+      let fail!: (error: Error) => void;
+      prisma.$queryRawTyped.mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+      dispatcher.onApplicationBootstrap();
+      const { handlers } = listen.subscribed[0]!;
+      handlers.onNotification('wake');
+      await flush();
+      handlers.onNotification('wake');
+      fail(new Error('claim unavailable'));
+      await flush();
+
+      expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(2);
+      expect(publisher.publishNotificationCreated).toHaveBeenCalledOnce();
+      expect(backgroundJobMetrics.recordFailed).toHaveBeenCalledOnce();
+      expect(backgroundJobMetrics.recordSucceeded).toHaveBeenCalledOnce();
+      await dispatcher.onModuleDestroy();
+      warn.mockRestore();
+    });
+
+    it('꺼진 dispatcher는 구독하지 않고, 멈춘 뒤에는 구독을 풀고 신호에 claim하지 않는다', async () => {
+      const off = createFixture(false);
+      off.dispatcher.onApplicationBootstrap();
+      expect(off.listen.subscribe).not.toHaveBeenCalled();
+
+      const { dispatcher, prisma, listen } = createFixture(true);
+      dispatcher.onApplicationBootstrap();
+      await dispatcher.onModuleDestroy();
+      expect(listen.unsubscribe).toHaveBeenCalledOnce();
+      listen.subscribed[0]!.handlers.onNotification('wake');
+      await flush();
+      expect(prisma.$queryRawTyped).not.toHaveBeenCalled();
+    });
+
+    it('구독이 실패해도 안전망 주기로 계속 발행한다', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const { dispatcher, publisher, listen } = createFixture(true);
+      listen.subscribe.mockRejectedValueOnce(new Error('listen unavailable'));
+      dispatcher.onApplicationBootstrap();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(publisher.publishNotificationCreated).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledOnce();
+      await dispatcher.onModuleDestroy();
+      warn.mockRestore();
+    });
   });
 });

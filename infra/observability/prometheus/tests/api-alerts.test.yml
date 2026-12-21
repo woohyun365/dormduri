@@ -248,6 +248,31 @@ tests:
       - eval_time: 275m
         alertname: AuthMailFailureObserved
         exp_alerts: []
+  # 알림·채팅 outbox 지연: 30초를 넘은 채 5분이 지나면 울리고 내려오면 그친다. 알림 dispatcher의 안전망 주기(20초)만큼
+  # 늦은 claim은 신호를 놓쳐도 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_realtime_dispatch_oldest_claimed_outbox_lag_seconds{dispatcher="notification"}'
+        values: '20x10 31x10 0x10'
+      - series: 'api_realtime_dispatch_oldest_claimed_outbox_lag_seconds{dispatcher="chat"}'
+        values: '0x32'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RealtimeOutboxLagHigh
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: RealtimeOutboxLagHigh
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: RealtimeOutboxLagHigh
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: Realtime outbox oldest claimed lag가 30초를 초과했습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 23m
+        alertname: RealtimeOutboxLagHigh
+        exp_alerts: []
   # 인증 메일 outbox 지연: 60초를 넘은 채 2분이 지나면 울리고 60초 이하로 내려오면 그친다.
   - interval: 1m
     input_series:

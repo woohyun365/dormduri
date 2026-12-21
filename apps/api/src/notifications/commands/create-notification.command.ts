@@ -1,11 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
+import {
+  REALTIME_LISTEN_PORT,
+  type RealtimeListenPort,
+} from '../../realtime/listen/realtime-listen.port.js';
 import {
   type AppendNotificationInput,
   type AppendNotificationResult,
   type NotificationWriterPort,
 } from '../application/ports/notification-writer.port.js';
 import { toUserNotification } from '../mappers/notification-presenter.js';
+import { signalNotificationOutbox } from '../outbox/notification-outbox-signal.js';
 import { assertNotificationPayloadAllowed } from '../policies/notification-payload.policy.js';
 
 const NOTIFICATION_CREATED_EVENT_TYPE = 'notification.created';
@@ -14,6 +19,11 @@ type NotificationTx = Prisma.TransactionClient;
 
 @Injectable()
 export class CreateNotificationCommand implements NotificationWriterPort {
+  constructor(
+    @Inject(REALTIME_LISTEN_PORT)
+    private readonly listen: Pick<RealtimeListenPort, 'channelName'>,
+  ) {}
+
   async appendNotification(
     tx: NotificationTx,
     input: AppendNotificationInput,
@@ -74,6 +84,8 @@ export class CreateNotificationCommand implements NotificationWriterPort {
         updatedAt: input.occurredAt,
       },
     });
+
+    await signalNotificationOutbox(tx, this.listen);
 
     return { notificationId: notification.id, created: true };
   }
