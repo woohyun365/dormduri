@@ -46,7 +46,7 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed' | 'mai
 // the messages in order (the member's on the brand's weak color), and the way to answer while it is open. An appeal
 // names what it is about, and the sent line says when its result comes. An inquiry the operators asked about says so
 // above the answer box; a closed one has no box and leads to a new inquiry. While answers are also mailed, the member
-// can turn that off, a closed inquiry included (Owner SPR-Q11). An inquiry the member cannot see reads as not found,
+// can turn that off, a closed inquiry included. An inquiry the member cannot see reads as not found,
 // never as someone else's. From 2xl the member's inquiries stand beside it with this inquiry's row marked (Owner
 // OUX-Q16).
 export function InquiryDetailScreen({

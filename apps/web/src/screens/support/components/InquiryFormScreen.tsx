@@ -42,7 +42,7 @@ export type FilledInquiry = InquiryValues & {
   readonly category: NonNullable<InquiryValues['category']>;
 };
 
-// Writing an inquiry (/support/inquiries/new), for a member only (Owner PC3-Q30). The kind first (the FAQ's kinds),
+// Writing an inquiry (/support/inquiries/new), for a member only. The kind first (the FAQ's kinds),
 // then the subject and the body with their limits, and whether an answer is also mailed. An appeal about a record is
 // the same form opened with that record in the address (OUX-Q3, OUX-Q24): what it is about stands on top, the kind is
 // fixed and the appeal's own kind is asked (a report's result starts picked). Both kinds are picked from a list that

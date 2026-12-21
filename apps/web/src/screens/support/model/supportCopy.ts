@@ -5,11 +5,11 @@ import type {
 } from '@repo/shared/support';
 import { loadCopy } from '../../ui/model/loadCopy';
 
-// How soon an answer comes, said beside the public address and on the writing page (Owner SPR-Q4).
+// How soon an answer comes, said beside the public address and on the writing page.
 const answerWithin = '보통 하루 안에 답변드려요.';
 
 // The help center home's words (/support). A member writes an inquiry with the form; someone not logged in reads
-// the FAQ and, when they cannot log in, the public inquiry address (Owner PC3-Q30: the form for members, the FAQ and
+// the FAQ and, when they cannot log in, the public inquiry address (the form for members, the FAQ and
 // the address for the rest). The home and the FAQ open without a login (Owner OUX-Q13); the inquiry pages need one.
 export const supportCopy = {
   title: '고객센터',

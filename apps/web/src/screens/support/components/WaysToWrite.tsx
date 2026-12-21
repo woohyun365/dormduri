@@ -10,8 +10,7 @@ const { waysToWrite: copy } = supportCopy;
 
 // After the questions, the ways to write when none answered, as rows of one list (Owner 2026-12-21): the writing page (a
 // member goes straight to it, someone not logged in logs in first) and, for someone the page is no use to (not logged
-// in, a suspended account), the public inquiry address, which they can select and copy, with how soon an answer comes
-// (Owner PC3-Q30, SPR-Q4).
+// in, a suspended account), the public inquiry address, which they can select and copy, with how soon an answer comes.
 export function WaysToWrite({
   form,
   mail = false,

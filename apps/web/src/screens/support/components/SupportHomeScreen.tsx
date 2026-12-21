@@ -34,7 +34,7 @@ const HOME_FAQS = 5;
 // The help center home (/support), as Zendesk and Intercom help centers open: the FAQ first with its kinds, then the
 // way to write. It opens without a login and changes with it (Owner OUX-Q13): a member sees the write action and
 // their latest inquiries with their state; someone not logged in sees the FAQ and, after it, the ways to write: log in
-// first, or mail when they cannot. Writing starts with the question opened last (D-SP3).
+// first, or mail when they cannot. Writing starts with the question opened last.
 export function SupportHomeScreen({
   viewer,
   reads,

@@ -20,7 +20,7 @@ import { WaysToWrite } from './WaysToWrite';
 // opening in place, and at the end the way to write when none answered (a member writes; someone not logged in logs
 // in first or mails). It opens without a login (Owner OUX-Q13). A question's own address (/support/faq/[id], Owner
 // OUX-Q28) opens this page of its kind with that question open and in view; a question no longer there says so above
-// the list. Writing takes the kind and the id of the question opened last (D-SP3), else the kind shown.
+// the list. Writing takes the kind and the id of the question opened last, else the kind shown.
 export function FaqScreen({
   viewer,
   category = null,
