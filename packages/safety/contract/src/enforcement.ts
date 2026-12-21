@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { memberAppealTicketSchema } from './appeal.js';
 import { isoDateTimeStringSchema } from './date.js';
+import { recordSeasonScopeSchema, refuseSeasonIdWithSeasonScope } from './season.js';
 
 // The first five values are the notice values of the season participation hide rows. The sanction ledger and the
 // content measure add the rest: sanction kinds FEEDBACK, WARNING (the same value),
@@ -40,12 +41,15 @@ export const EnforcementNoticeStatus = enforcementNoticeStatusSchema.enum;
 
 const enforcementCursorSchema = z.string().trim().min(1).max(512);
 
-export const listEnforcementNoticesQuerySchema = z.strictObject({
-  cursor: enforcementCursorSchema.optional().nullable(),
-  limit: z.coerce.number().int().min(1).max(50).optional().default(20),
-  status: enforcementNoticeStatusSchema.optional(),
-  seasonId: z.string().trim().min(1).max(128).optional(),
-});
+export const listEnforcementNoticesQuerySchema = z
+  .strictObject({
+    cursor: enforcementCursorSchema.optional().nullable(),
+    limit: z.coerce.number().int().min(1).max(50).optional().default(20),
+    status: enforcementNoticeStatusSchema.optional(),
+    seasonId: z.string().trim().min(1).max(128).optional(),
+    seasonScope: recordSeasonScopeSchema.optional(),
+  })
+  .superRefine(refuseSeasonIdWithSeasonScope);
 
 export const enforcementNoticeSchema = z.strictObject({
   id: z.string().trim().min(1).max(160),

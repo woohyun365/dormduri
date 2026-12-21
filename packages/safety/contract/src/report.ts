@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { memberAppealTicketSchema } from './appeal.js';
 import { isoDateTimeStringSchema } from './date.js';
+import { recordSeasonScopeSchema, refuseSeasonIdWithSeasonScope } from './season.js';
 
 export const REPORT_DETAIL_MAX_LENGTH = 2_000;
 
@@ -66,15 +67,25 @@ export const createReportResponseSchema = z.strictObject({
   optionalActionResult: reportOptionalActionResultSchema.optional().nullable(),
 });
 
+// What a client reads from the 429 answer to a report over the daily limit; the other fields of the API error body are
+// dropped. retryAt is when the oldest counted report leaves the window.
+export const reportRateLimitErrorSchema = z.object({
+  code: z.literal('REPORT_RATE_LIMITED'),
+  retryAt: isoDateTimeStringSchema,
+});
+
 const reportListCursorSchema = z.string().trim().min(1).max(512);
 const seasonIdSchema = z.string().trim().min(1).max(128);
 
-export const listReportsQuerySchema = z.strictObject({
-  cursor: reportListCursorSchema.optional().nullable(),
-  limit: z.coerce.number().int().min(1).max(50).optional().default(20),
-  progress: reportProgressFilterSchema.optional(),
-  seasonId: seasonIdSchema.optional(),
-});
+export const listReportsQuerySchema = z
+  .strictObject({
+    cursor: reportListCursorSchema.optional().nullable(),
+    limit: z.coerce.number().int().min(1).max(50).optional().default(20),
+    progress: reportProgressFilterSchema.optional(),
+    seasonId: seasonIdSchema.optional(),
+    seasonScope: recordSeasonScopeSchema.optional(),
+  })
+  .superRefine(refuseSeasonIdWithSeasonScope);
 
 export const reportListItemSchema = z.strictObject({
   id: z.string().min(1),
@@ -137,6 +148,7 @@ export type CreateReportRequest = z.infer<typeof createReportRequestSchema>;
 export type ReportOptionalActionResult = z.infer<typeof reportOptionalActionResultSchema>;
 export type ReportReceipt = z.infer<typeof reportReceiptSchema>;
 export type CreateReportResponse = z.infer<typeof createReportResponseSchema>;
+export type ReportRateLimitError = z.infer<typeof reportRateLimitErrorSchema>;
 export type ListReportsQuery = z.infer<typeof listReportsQuerySchema>;
 export type ReportListItem = z.infer<typeof reportListItemSchema>;
 export type ReportListResponse = z.infer<typeof reportListResponseSchema>;
