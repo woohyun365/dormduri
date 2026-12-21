@@ -11,6 +11,11 @@ import {
 } from './run-checks.mjs';
 import { STAGES } from './stages.js';
 
+const stageOf = (name: string) => {
+  const stage = STAGES[name];
+  if (!stage) throw new Error(`unknown stage: ${name}`);
+  return stage;
+};
 const ADDRESS = '172.26.0.10';
 const match = (field: object, right: unknown) => ({ match: { op: '==', left: field, right } });
 const toReference = match({ payload: { protocol: 'ip', field: 'daddr' } }, ADDRESS);
@@ -70,7 +75,7 @@ describe('대상 확인', () => {
 
 describe('시작 조건', () => {
   const now = Date.parse('2027-01-05T10:00:00Z');
-  const stage = STAGES['journey-100-long'];
+  const stage = stageOf('journey-100-long');
   const hoursAgo = (hours: number) => now - hours * 3_600_000;
 
   it('시간과 burst가 남으면 시작한다', () => {
@@ -91,7 +96,7 @@ describe('시작 조건', () => {
   it('재는 구간의 시작을 5분 경계에 맞춘다', () => {
     const start = alignedStart(now + 1_000, stage);
     expect(new Date(start + 3 * 60_000).toISOString()).toBe('2027-01-05T10:05:00.000Z');
-    expect(alignedStart(now + 1_000, STAGES['journey-25'])).toBe(now + 1_000);
+    expect(alignedStart(now + 1_000, stageOf('journey-25'))).toBe(now + 1_000);
   });
 });
 
@@ -114,7 +119,7 @@ describe('실행 번호', () => {
 describe('k6 명령', () => {
   const token = 't'.repeat(40);
   const { args, environment } = k6Command({
-    stage: STAGES['journey-25'],
+    stage: stageOf('journey-25'),
     run: { LOAD_TEST_RUN_ID: 'run123', LOAD_TEST_REFERENCE_ADDRESS: ADDRESS },
     serial: 4,
     accountSerial: 1,
@@ -143,7 +148,7 @@ describe('k6 명령', () => {
 
   it('주소 하나를 쓰는 단계는 그 주소만 준다', () => {
     const shared = k6Command({
-      stage: STAGES['shared-address-20'],
+      stage: stageOf('shared-address-20'),
       run: {},
       serial: 1,
       accountSerial: 1,

@@ -231,7 +231,7 @@ function publicReads(baseline, reading) {
   return reading.measured.steps.flatMap((step, index) =>
     AUTHENTICATED.flatMap((operation) => {
       const [before, after] = [baseline.measured.operations[operation], step[operation]];
-      if (!before || !after) return [];
+      if (!before || !after) return [null];
       const added = after.p95Ms - before.p95Ms;
       return {
         ask: added > 50 && added > before.p95Ms * 0.1,

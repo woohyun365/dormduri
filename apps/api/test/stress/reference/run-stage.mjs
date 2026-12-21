@@ -172,15 +172,14 @@ async function startSamples(path) {
 const mailSent = (sample) =>
   seriesSum(sample.api, 'api_auth_mail_dispatch_total', ({ outcome }) => outcome === 'accepted');
 
-/** 대기열이 비고 보낸 수가 15초 동안 그대로인 때의 두 수. 부하가 끝나기 전 표본은 그 뒤 메일을 모르므로 부른 뒤의 표본만 본다. */
-async function settledMail(samplesPath) {
-  const calledAt = Date.now();
-  const deadline = calledAt + MAIL_WAIT_MS;
+/** 대기열이 비고 보낸 수가 15초 동안 그대로인 때의 두 수. since 앞의 표본은 그 뒤에 나간 메일을 모르므로 보지 않는다. */
+async function settledMail(samplesPath, since = 0) {
+  const deadline = Date.now() + MAIL_WAIT_MS;
   while (Date.now() < deadline) {
     const last = readSamples(samplesPath)
       .filter(
         ({ source, at, api }) =>
-          source === 'reference' && Date.parse(at) >= calledAt && api && Object.keys(api).length,
+          source === 'reference' && Date.parse(at) >= since && api && Object.keys(api).length,
       )
       .slice(-4);
     const [first] = last;
@@ -280,8 +279,8 @@ async function main() {
     undo.push(await startSamples(samplesPath));
 
     let mail = await settledMail(samplesPath);
-    const compareMail = async () => {
-      const now = await settledMail(samplesPath);
+    const compareMail = async (since) => {
+      const now = await settledMail(samplesPath, since);
       record.mailProblem ??= mailProblem({
         sink: { before: mail.sink, after: now.sink },
         api: { before: mail.api, after: now.api },
@@ -302,7 +301,7 @@ async function main() {
     record.to = new Date(Math.min(end, startedAt + stage.minutes * 60_000)).toISOString();
     record.completed = record.k6Exit === 0;
     save();
-    await compareMail();
+    await compareMail(end);
     save();
   } finally {
     // 하나가 실패해도 나머지는 되돌린다.
@@ -319,7 +318,7 @@ async function main() {
   return record.mailProblem ? 3 : record.completed && !record.undoProblem ? 0 : 2;
 }
 
-/** 부하 도중 API를 재시작한다. API의 수가 0으로 돌아가므로 바로 앞에서 한 번 대조한다. */
+/** 부하 도중 API를 재시작한다. API의 수가 0으로 돌아가므로 바로 앞에서 한 번 대조한다. 이 단계는 메일을 보내지 않아 지난 표본으로 본다. */
 async function restartDuring({ afterSeconds, command }, compareMail, onRestart) {
   await pause(afterSeconds * 1_000);
   await compareMail();

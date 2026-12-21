@@ -266,17 +266,20 @@ describe('Owner에게 묻는 조건', () => {
     );
   });
 
-  it('공개 읽기가 인증을 10%와 50 ms 모두 넘게 늦추면 묻는다', () => {
-    const report = (p95Ms: number) =>
+  it('공개 읽기가 인증을 10%와 50 ms 모두 넘게 늦추면 묻고, 재지 못한 작업이 있으면 못 잼이다', () => {
+    const authenticated = (p95Ms: number) => ({
+      'send-code': operation({ p95Ms: 400 }),
+      login: operation({ p95Ms }),
+      renew: operation({ p95Ms: 400 }),
+    });
+    const report = (...steps: MeasuredStage['steps']) =>
       buildReport(
-        [
-          stage('journey-50', { operations: { login: operation({ p95Ms: 400 }) } }),
-          stage('public-read', { steps: [{ login: operation({ p95Ms }) }] }),
-        ],
+        [stage('journey-50', { operations: authenticated(400) }), stage('public-read', { steps })],
         aws(),
       );
-    expect(finding(report(450), 'D-LT11')).toBe(false);
-    expect(finding(report(451), 'D-LT11')).toBe(true);
+    expect(finding(report(authenticated(450)), 'D-LT11')).toBe(false);
+    expect(finding(report(authenticated(451)), 'D-LT11')).toBe(true);
+    expect(finding(report(authenticated(400), { login: operation() }), 'D-LT11')).toBeNull();
   });
 });
 
