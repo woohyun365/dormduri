@@ -32,7 +32,7 @@ export const AUTH_EXPORTS = [
 ];
 
 // Auth capabilities that account-lifecycle registration composes in one signup transaction. Outside the
-// account modules only the auth access port may be imported (apps/api/eslint.config.mjs).
+// account modules only the auth access port may be imported (apps/api/context-manifest.json).
 export const AUTH_REGISTRATION_EXPORTS = [
   AuthPasswordHasher,
   AuthVerificationService,

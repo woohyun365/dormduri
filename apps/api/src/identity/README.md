@@ -27,7 +27,7 @@
 
 ## Architecture guard
 
-- 기능 module은 profiles(현재 사용자 route error 포함)를 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙).
+- 기능 module은 profiles(현재 사용자 route error 포함)를 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test).
 - Identity shared-kernel은 platform/database/http/auth/profiles concrete implementation을 import하지 않아야 한다.
 - HTTP adapter placement는 `platform/http/account-identity-invariant.error.ts`가 소유한다.
 
