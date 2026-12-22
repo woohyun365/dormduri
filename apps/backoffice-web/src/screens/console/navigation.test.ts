@@ -14,6 +14,8 @@ const EVERY: readonly BackofficePermission[] = [
   'admin:audit:review',
   'admin:legal:edit',
   'admin:legal:approve',
+  'admin:notice:edit',
+  'admin:notice:publish',
 ];
 
 function shape(groups: ReturnType<typeof visibleNavigation>) {
@@ -24,7 +26,7 @@ function shape(groups: ReturnType<typeof visibleNavigation>) {
 }
 
 describe('console navigation (design guide ③)', () => {
-  it('groups the menu as 홈 · 운영자 관리 · 법적 문서 · 감사 · 내 설정 with their labels and paths', () => {
+  it('groups the menu as 홈 · 운영자 관리 · 법적 문서 · 콘텐츠 · 감사 · 내 설정 with their labels and paths', () => {
     expect(shape(visibleNavigation(EVERY))).toEqual([
       { label: null, items: [['홈', '/']] },
       {
@@ -42,10 +44,28 @@ describe('console navigation (design guide ③)', () => {
           ['게시 요청', '/legal/requests'],
         ],
       },
+      { label: '콘텐츠', items: [['공지', '/notices']] },
       { label: '감사', items: [['감사 기록', '/audit']] },
       { label: '내 설정', items: [['내 보안 설정', '/security']] },
     ]);
-    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(8);
+    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(9);
+  });
+
+  it('shows the content group with either notice permission and hides it without both', () => {
+    const content = { label: '콘텐츠', items: [['공지', '/notices']] };
+    expect(shape(visibleNavigation(['admin:notice:edit']))).toContainEqual(content);
+    expect(shape(visibleNavigation(['admin:notice:publish']))).toContainEqual(content);
+    expect(
+      visibleNavigation(['admin:legal:edit', 'admin:audit:read']).map((group) => group.label),
+    ).not.toContain('콘텐츠');
+    // A notice and the new notice page keep the item current.
+    expect(currentItem(visibleNavigation(['admin:notice:edit']), '/notices/new')?.label).toBe(
+      '공지',
+    );
+    expect(locate('/notices/0f8fad5b-d9cb-469f-a165-70867728950e')).toEqual({
+      group: '콘텐츠',
+      page: '공지',
+    });
   });
 
   it('shows the legal documents group with either legal permission and hides it without both', () => {

@@ -2,7 +2,7 @@ import type { Route } from 'next';
 import type { BackofficePermission } from '@repo/shared/backoffice';
 import type { IconName } from '@/ui/icons';
 
-// The console menu (design guide ③): work groups 홈 / 운영자 관리 / 법적 문서 / 감사 / 내 설정. The server decides every action;
+// The console menu (design guide ③): work groups 홈 / 운영자 관리 / 법적 문서 / 콘텐츠 / 감사 / 내 설정. The server decides every action;
 // the menu only hides what the session's roles do not grant (README §1).
 
 export type NavigationItem = {
@@ -47,6 +47,18 @@ export const NAVIGATION: readonly NavigationGroup[] = [
       { href: '/legal', label: '문서 판', icon: 'document', anyOf: LEGAL },
       { href: '/legal/drafts', label: '초안', icon: 'draft', anyOf: LEGAL },
       { href: '/legal/requests', label: '게시 요청', icon: 'approval', anyOf: LEGAL },
+    ],
+  },
+  {
+    // What the content role writes for members; either notice permission reads the notices (backoffice-api README §9).
+    label: '콘텐츠',
+    items: [
+      {
+        href: '/notices',
+        label: '공지',
+        icon: 'notice',
+        anyOf: ['admin:notice:edit', 'admin:notice:publish'],
+      },
     ],
   },
   {

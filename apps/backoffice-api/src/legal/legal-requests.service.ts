@@ -24,6 +24,7 @@ import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
 } from '../platform/database/backoffice-prisma.js';
+import { transactionNow } from '../platform/database/transaction-now.js';
 import { BackofficeApiError } from '../platform/http/api-error.js';
 import { nextPageAfter, pageCursor } from '../platform/http/keyset-page.js';
 import type { AdminRequestSession } from '../platform/http/request-context.js';
@@ -51,7 +52,6 @@ import {
   serializeVersion,
   serializeVersionDetail,
   toVersionKey,
-  transactionNow,
   versionFact,
   versionSections,
   type DraftRow,

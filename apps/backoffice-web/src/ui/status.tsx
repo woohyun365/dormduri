@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { AccessRequest, LegalDraftStatus, LegalVersionState } from '@repo/shared/backoffice';
+import type { NoticeStage } from './notice-stage';
 
 /** The five status meanings of the screens (design guide ⑥): waiting, in progress or neutral news, done, attention, failed. */
 export type Meaning = 'pending' | 'info' | 'success' | 'warning' | 'danger';
@@ -34,6 +35,15 @@ export const LEGAL_VERSION_STATE_MEANING: Record<LegalVersionState, Meaning> = {
   scheduled: 'info',
   current: 'success',
   previous: 'pending',
+  withdrawn: 'warning',
+};
+
+/** A notice as of now: written, waiting for its start, read by members, over, or taken down. */
+export const NOTICE_STAGE_MEANING: Record<NoticeStage, Meaning> = {
+  draft: 'info',
+  scheduled: 'info',
+  live: 'success',
+  ended: 'pending',
   withdrawn: 'warning',
 };
 

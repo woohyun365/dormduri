@@ -65,6 +65,15 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /legal/requests/:requestId/approve': 'admin:legal:approve+reauth',
   'POST /legal/requests/:requestId/reject': 'admin:legal:approve+reauth',
   'POST /legal/requests/:requestId/cancel': 'admin:legal:edit',
+  'GET /notices': 'admin:notice:edit|admin:notice:publish',
+  'POST /notices': 'admin:notice:edit',
+  'GET /notices/:noticeId': 'admin:notice:edit|admin:notice:publish',
+  'PUT /notices/:noticeId': 'admin:notice:edit',
+  'POST /notices/:noticeId/discard': 'admin:notice:edit',
+  'POST /notices/:noticeId/publish': 'admin:notice:publish+reauth',
+  'POST /notices/:noticeId/cancel-schedule': 'admin:notice:publish+reauth',
+  'PUT /notices/:noticeId/published': 'admin:notice:publish+reauth',
+  'POST /notices/:noticeId/withdraw': 'admin:notice:publish+reauth',
   'GET /operations/overview': 'admin:operations:read',
 };
 

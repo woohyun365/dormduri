@@ -8,7 +8,7 @@ export const globalNoticeIdSchema = z.string().trim().min(1).max(128);
 export const globalNoticeTitleSchema = z.string().trim().min(1).max(120);
 export const globalNoticeSummarySchema = z.string().trim().min(1).max(240);
 export const globalNoticeBodySchema = z.string().trim().min(1).max(10_000);
-const globalNoticeCursorSchema = z.string().trim().min(1).max(512);
+export const globalNoticeCursorSchema = z.string().trim().min(1).max(512);
 
 /** The maintenance times are null outside a maintenance notice. */
 export const globalNoticePreviewSchema = z.strictObject({

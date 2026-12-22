@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인과 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시와 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
 ## 1. 경계
@@ -16,7 +16,7 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표), §8). 운영
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
   요약은 `SupportTicket`(`status`·`lastMessageAt`)과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
@@ -27,7 +27,7 @@
 
 의존 방향은 `platform` ← `audit` ← `access-control/roles` ← `admin-identity` ← `access-control` ← `legal`이다. 예외는 다른 module을
 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
-모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator만 쓴다.
+모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator만 쓰고, `notices`는 거기에 `audit`만 더 쓴다.
 
 | 모듈                                       | 책임                                                                                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,6 +37,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 | `src/admin-identity`                       | 비밀번호·passkey·TOTP·복구 code, 로그인·잠금, session·재인증, 비밀번호 변경·재설정 code(`password/`), 초대·등록·비활성화, `bootstrap-owner`와 앱 밖 owner 명령(`owner-recovery/`) |
 | `src/access-control`                       | 권한 상수와 역할 묶음, 전역 guard, 승인 요청과 직무 분리                                                                                                                          |
 | `src/legal`                                | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                                                                                       |
+| `src/notices`                              | 공지의 초안·예약·게시·수정·내림(§9)                                                                                                                                               |
 | `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
 | `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
 
@@ -54,7 +55,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할
   회수와 비밀번호 변경·재설정은 바로 끝낸다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
-  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
+  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
   code 발급, 로그인한(`FULL`) session의 passkey 추가는 재인증을 요구한다(`OA-R4`). passkey 추가는 route 선언이 아니라
   `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고, `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
 - WebAuthn은 `@simplewebauthn/server`로 origin `http://localhost:4300`, RP ID `localhost`를 확인하고 user verification을
@@ -73,7 +74,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 - 세부 권한(`admin:<자원>:<행동>`)은 `@repo/shared/backoffice`, 역할 묶음은 `src/access-control/permissions.ts`가 정한다.
   DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는
   `RETENTION_OFFICER` 하나만 갖고 다른 권한은 없다. 그 요청의 승인 권한 `admin:retention:approve`는 owner가 갖는다(`OA-R11`).
-- 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지·FAQ 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의와
+- 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지(§9)·FAQ 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의와
   운영 요약)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
   `admin:operations:read`)이 없고 owner는 모든 운영 권한을 갖는다(`OA-R9`, `permissions.spec.ts`). 운영 권한에 route를 붙이는 것은
   그 업무 module이다.
@@ -209,3 +210,39 @@ pnpm backoffice-api:test:integration:prepared
   `withdraw_approved`·`withdraw_rejected`)와 감사 행(대상 종류 `LEGAL_DOCUMENT_DRAFT`·`LEGAL_DOCUMENT_VERSION`)이다.
 - 첫 게시 가져오기 파일: `node apps/api/prisma/seed-data/reference/export-legal-import-files.js --out <디렉터리>`가 seed의 판
   목록을 가져오기 JSON으로 쓴다(있는 파일은 덮지 않음). 가져온 초안의 digest는 그 seed 판의 digest와 같다.
+
+## 9. 공지
+
+모든 회원에게 공개하는 공지의 규칙 원본은 [알림함 정책](../../docs/policies/notification-inbox.md)(`NI-R7`~`NI-R10`)이고, 회원이
+읽는 길과 회원의 닫기 기록은 [사용자 API notices README](../api/src/notices/README.md)가 소유한다. 이 API는 공지를 쓴다(`src/notices`).
+운영 절차는 [공지 게시 runbook](../../docs/runbooks/notice-publication.md)이다.
+
+- 권한: 목록과 상세는 `admin:notice:edit`나 `admin:notice:publish`, 초안 만들기·저장·버림은 `admin:notice:edit`, 게시·예약 취소·게시 중
+  수정·내림은 `admin:notice:publish`와 재인증이다(`OA-R4`). 두 권한은 `CONTENT_EDITOR`와 `OWNER`가 함께 갖고 승인 요청은 없다. 응답은
+  공지를 만든·마지막으로 고친 운영자의 이름을 두 권한 모두에 준다(이메일과 계정 id는 없음).
+- 단계: 저장한 상태(`DRAFT`·`PUBLISHED`·`WITHDRAWN`)와 transaction의 DB 시각에서 순수 함수 `noticeStage`(`notice-policy.ts`)가 정한다.
+  시작 시각은 게시 구간에 들고 끝 시각은 들지 않아, 회원이 읽는 조건과 같다.
+
+| 단계    | 조건                                                       | 할 수 있는 조치                 |
+| ------- | ---------------------------------------------------------- | ------------------------------- |
+| 초안    | `DRAFT`                                                    | 저장, 버림, 게시(지금이나 예약) |
+| 예약    | `PUBLISHED`, 시작이 지금보다 뒤                            | 예약 취소, 게시 중 수정         |
+| 게시 중 | `PUBLISHED`, 시작이 지금이거나 앞, 끝이 없거나 지금보다 뒤 | 게시 중 수정, 내림              |
+| 게시 끝 | `PUBLISHED`, 끝이 지금이거나 앞                            | 없음                            |
+| 내림    | `WITHDRAWN`                                                | 없음                            |
+
+- 쓰기: 조치마다 한 transaction에서 DB 시각과 공지를 읽어 단계를 보고, 읽은 상태와 판 번호(`revision`)를 조건으로 한 UPDATE나 DELETE와
+  감사 행을 함께 쓴다. 단계 밖 조치, 옛 판 번호, 동시에 온 두 쓰기 가운데 진 쪽은 `conflict`이고 감사 행도 남지 않는다. 쓰기마다 판
+  번호가 하나 오른다.
+- 시각: 게시 요청의 시작이 지금이거나 앞이면(지금 올리려면 비움), 끝이 시작보다 늦지 않으면, 게시 중 수정의 끝이 이미 지났거나 저장된
+  시작보다 늦지 않으면 `invalid_request`다. 초안 저장은 지난 시각을 받는다. 게시 중 수정은 시작을 바꾸지 않고, 예약 취소는 그 시작을
+  예정 시각으로 남긴 초안으로 되돌린다. DB CHECK가 마지막 방어다.
+- 회원 화면 반영: 예약 시작과 게시 끝은 그 시각에, 바로 게시·수정·내림은 길어야 30초 뒤에 보인다(사용자 API cache, `NI-R9`). 이 API는
+  사용자 API에 알리지 않는다.
+- 목록: 만든 시각의 최신순이라 page 사이에 저장된 공지도 빠지거나 겹치지 않는다. 다음 page는 응답 `pageInfo.nextCursor`로 받고, 읽을 수
+  없는 cursor는 `invalid_request`다(§4 목록의 `nextPage`와 다른 모양. 사용자 공지 계약과 같은 cursor schema).
+- 감사: `NOTICE_DRAFT_CREATE`·`NOTICE_DRAFT_UPDATE`·`NOTICE_DRAFT_DISCARD`·`NOTICE_PUBLISH`(예약 포함)·`NOTICE_SCHEDULE_CANCEL`·
+  `NOTICE_PUBLISHED_UPDATE`·`NOTICE_WITHDRAW`이고 대상은 `GLOBAL_NOTICE`와 공지 id다. metadata는 중요도, 저장 뒤 판 번호, 게시 시작과
+  끝만 담고 제목·요약·본문은 담지 않는다(`OA-R7`).
+- DB 권한: `GlobalNotice`의 SELECT·INSERT·UPDATE·DELETE다. 회원의 닫기 기록(`NoticeDismissal`)은 읽지도 쓰지도 못하고, 초안을 지울 때 딸린
+  행은 FK cascade가 지운다.
