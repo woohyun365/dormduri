@@ -4,6 +4,7 @@ import type { LegalRevisionNotice } from '@repo/legal-contract';
 import { useState } from 'react';
 import { authApi } from '@/auth/api';
 import { leaveForLanding, useAuthSession, useSignedInPage } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import { useArrivalNotices } from '@/notices/useArrivalNotices';
 import { ArrivalScreen, type LogoutState } from '@/screens/account';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
@@ -24,6 +25,7 @@ export default function AccountArrivalPageClient({
   const session = useAuthSession();
   const page = useSignedInPage(session, { path: AUTH_ARRIVAL_PATH });
   const notices = useArrivalNotices(page.signedIn);
+  const unreadCount = useUnreadNotifications(page.signedIn);
   const [logout, setLogout] = useState<LogoutState>('idle');
 
   async function handleLogout() {
@@ -50,6 +52,7 @@ export default function AccountArrivalPageClient({
       logout={logout}
       onLogout={() => void handleLogout()}
       revisionNotices={revisionNotices}
+      unreadCount={unreadCount}
       topNotice={notices.topNotice}
       overlay={notices.overlay}
     />
