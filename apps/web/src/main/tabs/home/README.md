@@ -93,7 +93,7 @@ Home CTA는 각 owner tab으로 이동하거나 해당 owner가 제공한 callba
 - 사용자에게는 raw upstream body, stack, token, cookie, internal code를 노출하지 않고 safe copy와 `다시 시도` CTA를 보여준다.
 - BFF route는 shared schema로 dashboard DTO를 strict parse하고, public contract 외 key가 섞이면 fail-closed한다.
 - `PATCH /api/users/me/onboarding`은 account/user dismissed notice compatibility route로 남지만 HomeTab 기본 render path와 Home-local client에서는 더 이상 호출하지 않는다.
-- Browser/API가 실패할 수 있는 동작은 owner page에서 사용자-facing fallback copy를 둔다. Home operations surface는 unread count 실패를 조용한 fallback copy로 처리하고 fake rows/error retry UI를 렌더링하지 않는다.
+- Browser/API가 실패할 수 있는 동작은 owner page에서 사용자-facing fallback copy를 둔다. Home operations surface는 공지사항과 문의하기 link만 그리고 요청을 하지 않으므로 실패 문장이나 재시도 UI를 두지 않는다.
 - `/notices`와 고객센터 홈·FAQ(`/support`·`/support/faq`)는 로그인 없이 여는 page이고, `/notifications`와 내 문의(`/support/inquiries`)는 self-only data page로 `proxy.ts` 보호 경계에 포함한다.
 
 ## Test map
@@ -113,7 +113,7 @@ Home CTA는 각 owner tab으로 이동하거나 해당 owner가 제공한 callba
 - `src/main/tabs/home/model/*.test.ts`
   - dashboard view model and quick action policy matrix.
 - `src/main/tabs/home/__tests__/*.test.tsx`
-  - state cards, layout/header/grid, readiness checklist, registered matching guide, notice/notification/support preview route entry, browser API fallback.
+  - state cards, layout/header/grid, readiness checklist, registered matching guide, notice/support route entry, browser API fallback.
 - `src/main/tabs/home/__tests__/home-runtime-boundary.test.ts`, `src/main/tabs/home/__tests__/home-componentization-baseline.test.ts`
   - Home runtime source의 legacy fixture/root API/story/test-support import 금지, section component 직접 browser/network I/O 금지, 삭제된 compatibility facade 재도입 방지, overlay/layout entry point 유지를 고정한다.
 - `src/main/__tests__/Main.direct-action.test.tsx`
@@ -128,7 +128,7 @@ Storybook은 로그인 세션, DB seed, API server를 대체하지 않는 **visu
 
 - 실행: `pnpm --dir apps/web storybook`
 - 정적 빌드 검증: `pnpm --dir apps/web storybook:build`
-- 현재 HomeTab story matrix는 시즌/매칭/프로필 상태를 중심으로 구성하고, operations error/empty/list 상태는 `Main/HomeTab/Operations Pages` story 하위에서 `/notices`, `/notifications` 전용 page별로 분리해 확인한다. 고객센터 화면은 `Support/Page` story다.
+- 현재 HomeTab story matrix는 시즌/매칭/프로필 상태를 중심으로 구성하고, `/notices`의 error/empty/list 상태는 `Main/HomeTab/Operations/Pages` story에서 확인한다. 알림함(`/notifications`)은 `Notifications/Page/Inbox` story, 고객센터 화면은 `Support/Page` story다.
 - story data는 `main/test-support` typed builder를 재사용할 수 있지만, production runtime source가 `__stories__`, `main/test-support`, 삭제된 `main/dev-only/fixtures` mock surface를 import하면 안 된다.
 - `storybook:build`는 visual workshop surface가 빌드 가능한지 확인할 뿐, API/BFF/auth/DB 정합성 완료 근거가 아니다.
 
