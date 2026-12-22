@@ -21,7 +21,7 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
   "role": "knu_explorer",
   "profileId": "bounded-standard",
   "selectionBasisRef": "plan:example/delegate",
-  "expectedResolvedModel": "claude-sonnet-5-5",
+  "expectedResolvedModel": "claude-sonnet-5-6",
   "kind": "extract",
   "impactRisk": "low",
   "complexity": "bounded",
@@ -159,7 +159,7 @@ child도 `attempt.json`이 없으므로 child가 실행되지 않았음을 먼�
 ```json
 {
   "profileId": "complex-critical",
-  "expectedResolvedModel": "claude-opus-5-5",
+  "expectedResolvedModel": "claude-opus-5-6",
   "recovery": { "of": "<failed first taskId>", "cause": "result-error" }
 }
 ```

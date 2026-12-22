@@ -73,24 +73,25 @@ Auto mode 판정이 누락되면 [classifier no verdict 대응](../../troublesho
 `expectedResolvedModel`과 native 기록의 `resolvedModel`을 대조해 확인하며, 다르면 그 결과를 쓰지 않습니다. 권한 규칙처럼 이
 기록에 나타나지 않는 변경은 실제 허용·거절을 관측하기 전까지 적용됐다고 보지 않습니다.
 
-Routine 위임 대상은 live 관측(CLI 2.1.284~2.1.306, owner Home·third-party plugin 로드)이 있는 역할×profile 조합뿐입니다. 관측은 해당 조합이
+Routine 위임 대상은 live 관측(CLI 판은 아래 표, owner Home·third-party plugin 로드)이 있는 역할×profile 조합뿐입니다. 관측은 해당 조합이
 동작했다는 증거이지 가용성·품질 보장이 아닙니다. Q 행은 live 증거가 생길 때까지 routine으로 쓰지 않습니다.
 Live 증거는 필요조건일 뿐이며, Q 행을 routine으로 바꾸는 것은 이 표를 갱신하는 별도 채택 결정입니다.
 `Q(관측 <버전>, 채택 대기)`는 live 관측은 있지만 채택 결정 전인 Q 행입니다.
 
 Alias는 Agent 호출의 요청값이고 실제 모델은 Claude Code가 호출 시점에 정합니다. 같은 family의 Parent면 Parent의 exact 모델로
 해석되므로 Parent 모델과 CLI 버전에 따라 달라질 수 있습니다([Model 설정](https://code.claude.com/docs/en/model-config)).
-`prepare`의 `expectedResolvedModel`에 exact ID를 두고 관측값이 다르면 거부합니다. 아래 관측 ID 밖의 exact 모델로 해석되는
+안전 분류기에 걸린 child 요청은 다른 모델로 다시 돌 수 있습니다(같은 문서, 저장소 관측 없음).
+`prepare`의 `expectedResolvedModel`에 exact ID를 두고 관측값이 다르면 정산이 거부합니다. 아래 관측 ID 밖의 exact 모델로 해석되는
 조합은 관측 전까지 routine이 아닙니다.
 
 | 역할                 | Profile              | Alias    | Effort    | 관측된 모델 ID               | 작업                                        | 상태              |
 | -------------------- | -------------------- | -------- | --------- | ---------------------------- | ------------------------------------------- | ----------------- |
-| `knu_explorer_xhigh` | `bounded-extraction` | `haiku`  | xhigh     | `claude-haiku-5-5`(2.1.306)  | 고정 입력 추출                              | 관측              |
+| `knu_explorer_xhigh` | `bounded-extraction` | `haiku`  | xhigh     | `claude-haiku-5-5`(2.1.354)  | 고정 입력 추출                              | 관측              |
 | `knu_explorer`       | `bounded-extraction` | `haiku`  | —(미지원) | `claude-haiku-4-5-20251001`  | 고정 입력 추출                              | 대체됨(등록 거부) |
-| `knu_explorer`       | `bounded-standard`   | `sonnet` | high      | `claude-sonnet-5-5`(2.1.286) | 고정 입력 추출                              | 관측              |
-| `knu_researcher`     | `bounded-standard`   | `sonnet` | high      | `claude-sonnet-5-5`(2.1.286) | 공식 근거 조사(`read`·`extract`, 인용 대조) | 관측              |
-| `knu_reviewer`       | `complex-critical`   | `opus`   | xhigh     | `claude-opus-5-5`(2.1.286)   | 독립 source review                          | 관측              |
-| `knu_explorer`       | `bounded-standard`   | `sonnet` | high      | `claude-sonnet-5-5`(2.1.286) | repository 읽기 조사                        | 관측              |
+| `knu_explorer`       | `bounded-standard`   | `sonnet` | high      | `claude-sonnet-5-6`(2.1.354) | 고정 입력 추출                              | 관측              |
+| `knu_researcher`     | `bounded-standard`   | `sonnet` | high      | `claude-sonnet-5-6`(2.1.354) | 공식 근거 조사(`read`·`extract`, 인용 대조) | 관측              |
+| `knu_reviewer`       | `complex-critical`   | `opus`   | xhigh     | `claude-opus-5-6`(2.1.354)   | 독립 source review                          | 관측              |
+| `knu_explorer`       | `bounded-standard`   | `sonnet` | high      | `claude-sonnet-5-6`(2.1.354) | repository 읽기 조사                        | 관측              |
 
 Effort 열은 역할 파일의 설정값이고(모델 능력표가 effort 미지원으로 둔 ID는 적용하지 않음), 상태의 "관측"은 모델 ID 관측입니다. 실제 effort는 정산이 task마다 child transcript로
 대조합니다([Model profiles](./claude-model-profiles.md#역할-effort와-effort-변형)).
@@ -125,8 +126,8 @@ reviewer를 짝지은 researcher(`required:true`)는 reviewer 연결 정산을 �
 - `context-missing`은 같은 profile·역할로 다시 등록합니다. Prompt에만 context를 보탭니다.
 - Acceptance나 scope를 바꿔야 하면 재시도가 아닙니다. Owner와 정합니다.
 - 올린 역할×profile이 [Routine operation](#routine-operation) 표에 없거나 live 관측이 없는 Q 행이면 그 재시도가 해당 조합의
-  첫 live 관측입니다. `expectedResolvedModel`에는 같은 alias가 현재 CLI 버전에서 관측된 ID(예: `opus` → `claude-opus-5-5`,
-  2.1.284의 `sonnet` → `claude-sonnet-5-5`)를 두고, 결과는 그 조합의 증거로 기록할 뿐 routine 채택으로 보지 않습니다.
+  첫 live 관측입니다. `expectedResolvedModel`에는 같은 alias가 현재 CLI 버전에서 관측된 ID를 두고,
+  결과는 그 조합의 증거로 기록할 뿐 routine 채택으로 보지 않습니다.
 - 실패한 Agent 호출(PostToolUseFailure)은 해석된 모델이 없어 결속할 수 없습니다(`effective-model-mismatch`). Lead와 Owner가
   원인을 보고 다음 행동을 정합니다.
 - 등록된 재시도가 실행되지 못해도 재시도 기회는 쓴 것입니다. 1차 task는 이미 superseded라 완료할 수 없습니다. 다음 행동은
@@ -143,9 +144,9 @@ Coverage gap이 있는 단일 reviewer FAIL은 완료된 리뷰로 기록되지 
 
 공통 조건은 [Quality stop](../orchestration.md#quality-stop)을 따르며, 이 절은 Claude Parent 설정과 추가 stop 조건을 정합니다.
 
-Claude Parent 기본값은 **Opus 5.5 high**입니다. Framing·통합 추론 부족이 재발하면 xhigh를 권고합니다. Fable은 사용 근거가
-생기기 전에는 쓰지 않습니다. Parent 모델·effort는 Owner가 session control에서 직접 바꾸며, 이 문서나 설정 파일 값만으로
-현재 Parent 설정을 주장하지 않습니다. Host는 이 규칙을 강제하지 않습니다(advisory).
+Framing·통합 추론 부족이 재발하면 xhigh를 권고합니다. Fable은 사용 근거가 생기기 전에는 쓰지 않습니다.
+Parent 모델·effort는 Owner가 session control에서 바꾸며, 이 문서나 설정 파일 값만으로 현재 Parent 설정을
+주장하지 않습니다. Host는 이 규칙을 강제하지 않습니다(advisory).
 
 - 같은 subject의 연속 non-PASS 회차가 상한에 이르면 **quality stop**입니다([QA 리뷰 회차](../qa.md#리뷰-회차), 3회).
   Native FAIL을 새 builder task로 고쳐도 같은 변경이면 같은 subject로 세며, 회차는 reviewer 실행 수가 아니라 리뷰한 snapshot
