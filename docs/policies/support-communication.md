@@ -66,7 +66,8 @@
 - 해결되거나 추가 정보를 요청한 뒤 14일 동안 회원 글이 없는 문의는 저절로 닫힌다. 다시 답하면 14일을 새로 센다. 운영자의 답을 기다리는
   문의(`OPEN`·`WAITING_OPERATOR`)는 저절로 닫히지 않는다. 저절로 닫힐 때는 알림을 보내지 않는다([notification-inbox.md](./notification-inbox.md)
   NI-R13).
-- 닫힌 문의는 다시 열 수 없다. 보관 기간은 닫힌 때부터 센다([data-retention.md](./data-retention.md) #8).
+- 닫힌 문의는 다시 열 수 없다. 보관 기간은 닫힌 때부터 세고, 해결된 뒤 저절로 닫힌 문의는 해결된 때부터 센다
+  ([data-retention.md](./data-retention.md) #8).
 
 **SC-R3** 회원 한 명은 문의를 최근 1시간에 5건, 최근 24시간에 10건까지 새로 만들 수 있다. 이의 신청과 개인정보 요청도 같은 한도에
 들어가고, 이어 쓰기는 세지 않는다. 한도를 넘으면 `SUPPORT_TICKET_RATE_LIMITED`(429)와 다시 보낼 수 있는 시각(`retryAt`,

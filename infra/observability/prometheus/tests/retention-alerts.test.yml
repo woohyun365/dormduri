@@ -51,7 +51,7 @@ tests:
               summary: 보존 archive job이 수동 검토를 기다립니다.
               runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
-  # 두 문의 파기 작업 가운데 하나라도 30분 넘게 1년 지난 열린 문의를 세면 울리고, 닫히면 그친다. 다른 상태의 값은 세지 않는다.
+  # 문의 파기 작업이 30분 넘게 1년 지난 열린 문의를 세면 그 작업 이름을 달고 울리고, 닫히면 그친다. 다른 상태의 값은 세지 않는다.
   - interval: 1m
     input_series:
       - series: 'api_retention_backlog_total{job="api",target="support-ticket",state="clock_not_started"}'
@@ -67,7 +67,7 @@ tests:
       - eval_time: 31m
         alertname: RetentionClockNotStarted
         exp_alerts:
-          - exp_labels: { severity: warning, service: api }
+          - exp_labels: { severity: warning, service: api, target: support-incident-ticket }
             exp_annotations:
               summary: 만든 지 1년이 넘도록 닫히지 않은 문의가 있습니다.
               runbook: infra/observability/runbooks/production-stack.md#경보-대응

@@ -36,7 +36,7 @@ groups:
 
       # 만든 지 1년이 지나도록 닫히지 않은 문의는 종결 시각이 없어 파기 기한이 오지 않는다. 기한 지남 경보는 이런 행을 보지 못한다.
       - alert: RetentionClockNotStarted
-        expr: max(api_retention_backlog_total{state="clock_not_started"}) > 0
+        expr: max by (target) (api_retention_backlog_total{state="clock_not_started"}) > 0
         for: 30m
         labels:
           severity: warning
