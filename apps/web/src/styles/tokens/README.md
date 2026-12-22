@@ -75,7 +75,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
   함께 더합니다. 신호등 채도를 피하고, 상태는 색만으로 전하지 않고 글·아이콘을 함께 둡니다. 예외는 주의·성공 알림 상자의 경계
   (`caution-stroke`·`positive-stroke`)로, 한눈에 주의·완료로 읽히도록 선명한 색입니다(Owner 2026-12-12). `danger-solid`·`fg-on-danger`는
   두 문맥에서 같습니다.
-- OS 색 설정 따름: 인증·계정·설정·내 정보·고객센터 화면 root는 `data-palette="auto"`와 `scheme-light-dark`(`color-scheme: light dark`)를 겁니다. CSS
+- OS 색 설정 따름: 인증·계정·설정·내 정보·고객센터·공지 화면 root는 `data-palette="auto"`와 `scheme-light-dark`(`color-scheme: light dark`)를 겁니다. CSS
   media 조건이라 script 없이 첫 그림부터 설정을 따르고, native control(select·scrollbar)도 같은 판입니다. auto는 page root에만
   겁니다. 다른 palette 문맥 안에 두면 라이트 설정에서 바깥 문맥 값이 남습니다. 그 안의 그림 면처럼 한 판으로 고정할 곳은 nestable
   `dark`·`light`와 `scheme-dark`·`scheme-light`를 함께 겁니다.
@@ -127,7 +127,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 - 글꼴은 [`../fonts.ts`](../fonts.ts)가 `next/font/google`로 걸고 root layout이 `<html>`에 변수 class를 둡니다. preload는 latin 파일
   하나이고 한글 slice는 unicode-range로 쓰일 때 받습니다. fallback 목록은 글꼴을 받기 전·실패했을 때 macOS·Windows 한국어 글꼴로
   보이게 합니다. 기존 화면의 body 글꼴(Arial)과 `--font-sans`(Geist)는 그대로입니다.
-- `font-auth`: Pretendard Variable → Apple SD Gothic Neo → Malgun Gothic → sans-serif. 인증·계정·설정·내 정보·고객센터 화면 root에만 겁니다(나머지
+- `font-auth`: Pretendard Variable → Apple SD Gothic Neo → Malgun Gothic → sans-serif. 인증·계정·설정·내 정보·고객센터·공지 화면 root에만 겁니다(나머지
   새 화면은 `font-body`). 글꼴은 npm `pretendard` 1.3.9의 dynamic-subset(woff2 92조각, unicode-range)을
   `../fonts/pretendard`에 SIL OFL 1.1 고지([`LICENSE.txt`](../fonts/pretendard/LICENSE.txt))와 함께 두고, [`../authFont.ts`](../authFont.ts)가 그
   stylesheet를 import합니다. 제품 code에서는 그 화면들의 route layout만 그 module을 import하므로 랜딩·법적 문서·404는 Pretendard

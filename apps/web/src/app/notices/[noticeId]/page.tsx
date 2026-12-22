@@ -1,16 +1,12 @@
 import type { Metadata } from 'next';
-import NoticesPageClient from '@/notices/NoticesPageClient';
+import NoticeDetailPageClient from '@/notices/NoticeDetailPageClient';
+import { mayBeSignedIn } from '@/support/server/mayBeSignedIn';
 
-export const metadata: Metadata = {
-  title: '공지사항',
-  description: '돔두리 운영 공지사항 상세',
-};
+export const metadata: Metadata = { title: '공지사항' };
 
-export default async function NoticeDetailPage({
-  params,
-}: {
-  params: Promise<{ noticeId: string }>;
-}) {
+export default async function NoticePage({ params }: { params: Promise<{ noticeId: string }> }) {
   const { noticeId } = await params;
-  return <NoticesPageClient initialNoticeId={noticeId} />;
+  return (
+    <NoticeDetailPageClient key={noticeId} id={noticeId} mayBeSignedIn={await mayBeSignedIn()} />
+  );
 }

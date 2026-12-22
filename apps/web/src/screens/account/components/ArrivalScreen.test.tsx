@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
+import { useFocusPageTitle } from '@/screens/ui/frame';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
 import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
@@ -19,6 +20,14 @@ vi.mock('next/image', () => ({
     props: { src: srcOf(src), alt, sizes },
   }),
 }));
+
+function CloseBand() {
+  return (
+    <button type="button" onClick={useFocusPageTitle()}>
+      띠 닫기
+    </button>
+  );
+}
 
 // The arrival screen (/account): the fact that the service is being prepared and the one way out.
 describe('ArrivalScreen', () => {
@@ -176,4 +185,10 @@ describe('ArrivalScreen', () => {
       expect(screen.getByRole('dialog', { name: '공지' })).toBeInTheDocument();
     },
   );
+
+  it('takes the keyboard to its title when the band under the bar goes', () => {
+    render(<ArrivalScreen logout="idle" onLogout={vi.fn()} topNotice={() => <CloseBand />} />);
+    fireEvent.click(screen.getByRole('button', { name: '띠 닫기' }));
+    expect(screen.getByRole('heading', { level: 1, name: arrivalCopy.title })).toHaveFocus();
+  });
 });
