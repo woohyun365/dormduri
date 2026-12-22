@@ -14,16 +14,11 @@ UPDATE "NotificationOutboxEvent" AS event
 SET "status" = 'PENDING',
     "lockedAt" = $1,
     "lockedBy" = $3,
-    "publishAttempts" = event."publishAttempts" + 1,
-    "updatedAt" = $1
+    "publishAttempts" = event."publishAttempts" + 1
 FROM picked
 WHERE event."id" = picked."id"
 RETURNING
   event."id",
   event."notificationId",
-  event."recipientUserId",
-  event."eventType",
-  event."schemaVersion",
-  event."payload",
   event."createdAt",
   event."publishAttempts";

@@ -79,7 +79,8 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
 - 두 API가 함께 쓰는 `packages/database`·`packages/shared`·`packages/legal/*`·`packages/account/*`·`packages/profile/contract`·
   `packages/retention/data-access` 변경은 그
   production input을 `^production`으로 읽는 app target을 함께 고른다. 사용자 app만 쓰는 `packages/profile/util`·`packages/safety/contract` 변경은 백오피스 행을
-  고르지 않는다. 알림 contract library(`packages/notifications/contract`)는 아직 의존하는 app이 없어 그 변경은 app 행을 고르지 않는다.
+  고르지 않는다. 알림 contract·writer library(`packages/notifications/contract`·`packages/notifications/data-access`)는 지금 사용자 API만 의존해
+  그 변경은 사용자 API 행을 고르고 백오피스 행을 고르지 않는다(백오피스 API는 알림을 쓰는 변경이 의존을 더한다).
 - Docs-only 변경은 product 행을 돌리지 않고 governance profile의 저장소 정책·저장소 도구·agent workflow 행을 돌린다. API test가 읽는
   문서(`apiTestReads`)를 바꾸면 API test target도, infra 계약·infra script가 읽는 문서(`infraContractReads`·`infraScriptReads`, 예:
   `docs/README.md`)를 바꾸면 그 infra target도 고른다.
@@ -165,9 +166,9 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
 - API 행은 Shared build와 Prisma generation을 각각 한 번 수행한다(API 준비가 Shared build를 포함하므로 행은 Shared build를 따로 돌리지 않는다).
 - Shared library(`@repo/shared`·`@repo/legal-*`·`@repo/profile-*`·`@repo/account-contract`·`@repo/safety-contract`·`@repo/notifications-contract`)의 CI target은 행 준비로 Shared build를 한 번 수행한 뒤 돈다. source와 test가 package 이름으로
   import하고 그 진입점이 build된 `dist`인데 CI checkout에는 build 산출물이 없다(옛 Shared contract gate도 build를 먼저 했다).
-- 보존 data-access library(`@repo/retention-data-access`)는 database client를 이름으로 import하므로 그 CI target은 Shared 행에서
-  migrate한 schema로 client를 만든 준비 뒤에 돌고, target의 `dependsOn`이 library와 그것이 import하는 package를 build한다. API
-  준비도 Prisma generation 뒤에 이 library를 build한다.
+- data-access library(`@repo/retention-data-access`·`@repo/notifications-data-access`)는 database client를 이름으로 import하므로 그 CI
+  target은 Shared 행에서 migrate한 schema로 client를 만든 준비 뒤에 돌고, target의 `dependsOn`이 library와 그것이 import하는 package를
+  build한다. API 준비도 Prisma generation 뒤에 이 library들을 build한다.
 - API runtime emit은 ESM-configured Nest SWC를 사용하고 TypeScript noEmit typecheck는 `ci:typecheck` target이 별도로 소유한다. API는
   private runtime app이므로 declaration emit을 build artifact로 사용하지 않는다.
 - DB를 쓰는 행은 public CI schema migration을 한 번 적용한 뒤 TypedSQL/Prisma prepare를 실행한다. Integration/E2E suite의

@@ -27,7 +27,8 @@
 - `packages/database`: Prisma schema·migration·typed SQL·DB role grant와 generated client
 - `packages/account`: 계정 domain library. `packages/account/contract`는 auth·user contract schema
 - `packages/legal`: Legal domain library. `packages/legal/contract`는 Legal contract schema, `packages/legal/util`은 판 계산·대조·digest 순수 규칙
-- `packages/notifications`: 알림 domain library. `packages/notifications/contract`는 회원 알림함 contract schema
+- `packages/notifications`: 알림 domain library. `packages/notifications/contract`는 회원 알림함 contract schema,
+  `packages/notifications/data-access`는 두 API가 함께 쓰는 알림 writer
 - `packages/profile`: 프로필 domain library. `packages/profile/contract`는 profile contract와 성별·캠퍼스·단과대·생활 습관 schema,
   `packages/profile/util`은 궁합 점수 순수 규칙
 - `packages/retention`: 보존 domain library. `packages/retention/data-access`는 두 API가 함께 쓰는 RRPD 봉투·key 형식·식별 HMAC·hold·payload parser

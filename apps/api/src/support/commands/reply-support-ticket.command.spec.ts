@@ -84,6 +84,7 @@ describe('ReplySupportTicketCommand', () => {
       requesterUserId: 'user-1',
       operatorUserId: 'operator-1',
       supportTicketId: 'ticket-1',
+      supportTicketMessageId: 'message-1',
       status: 'WAITING_USER',
       occurredAt: now,
     });

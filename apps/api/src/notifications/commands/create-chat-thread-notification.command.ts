@@ -1,17 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
+import { notificationSourceEventKeys } from '@repo/notifications-data-access';
 import { type ChatThreadNotificationWriter } from '../application/ports/chat-thread-notification-writer.port.js';
 import {
   NOTIFICATION_WRITER,
+  type NotificationWriteResult,
   type NotificationWriterPort,
 } from '../application/ports/notification-writer.port.js';
-import { toChatThreadCreatedNotificationPayload } from '../policies/notification-payload.policy.js';
 
-const CHAT_THREAD_CREATED_KIND = 'CHAT_THREAD_CREATED' as const;
-const CONVERSATION_THREAD_SOURCE = 'CONVERSATION_THREAD' as const;
-
-type NotificationTx = Prisma.TransactionClient;
-
+/** The member who starts a thread tells the other member; nobody is told about their own thread. */
 @Injectable()
 export class CreateChatThreadNotificationCommand implements ChatThreadNotificationWriter {
   constructor(
@@ -20,25 +17,25 @@ export class CreateChatThreadNotificationCommand implements ChatThreadNotificati
   ) {}
 
   async appendChatThreadCreated(
-    tx: NotificationTx,
+    tx: Prisma.TransactionClient,
     input: {
       threadId: string;
       actorUserId: string;
       recipientUserId: string;
       occurredAt: Date;
     },
-  ): Promise<{ notificationId: string; created: boolean }> {
+  ): Promise<NotificationWriteResult> {
     if (input.actorUserId === input.recipientUserId) {
       return { notificationId: '', created: false };
     }
 
     return this.notificationWriter.appendNotification(tx, {
+      kind: 'CHAT_THREAD_CREATED',
       recipientUserId: input.recipientUserId,
-      actorUserId: input.actorUserId,
-      kind: CHAT_THREAD_CREATED_KIND,
-      sourceType: CONVERSATION_THREAD_SOURCE,
-      sourceId: input.threadId,
-      payload: toChatThreadCreatedNotificationPayload(input),
+      sender: { type: 'USER', userId: input.actorUserId },
+      sourceEventKey: notificationSourceEventKeys.chatThreadCreated(input.threadId),
+      targetId: input.threadId,
+      payload: { occurredAt: input.occurredAt.toISOString() },
       occurredAt: input.occurredAt,
     });
   }

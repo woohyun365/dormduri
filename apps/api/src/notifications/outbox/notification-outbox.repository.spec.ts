@@ -40,33 +40,28 @@ describe('NotificationOutboxRepository', () => {
     expect(sqlArg?.values).toHaveLength(4);
   });
 
-  it('markPublished와 markPublishFailed는 dispatcher가 상태 전이를 소유한다', async () => {
+  it('deletePublished와 markPublishFailed는 dispatcher가 상태 전이를 소유한다', async () => {
     const repository = new NotificationOutboxRepository();
     const update = vi.fn<(arg0: unknown) => Promise<unknown>>().mockResolvedValue({});
-    const now = new Date('2026-06-02T00:00:00.000Z');
+    const deleteMany = vi.fn<(arg0: unknown) => Promise<unknown>>().mockResolvedValue({ count: 1 });
 
-    await repository.markPublished(
-      { notificationOutboxEvent: { update } },
-      {
-        eventId: 'event-1',
-        now,
-      },
+    await repository.deletePublished(
+      { notificationOutboxEvent: { update, deleteMany } },
+      { eventId: 'event-1' },
     );
     await repository.markPublishFailed(
-      { notificationOutboxEvent: { update } },
+      { notificationOutboxEvent: { update, deleteMany } },
       {
         eventId: 'event-2',
-        now,
         nextAvailableAt: new Date('2026-06-02T00:00:01.000Z'),
         error: 'x'.repeat(2_000),
       },
     );
 
-    const [publishedCall, failedCall] = update.mock.calls as NotificationOutboxUpdateCall[];
-    expect(publishedCall?.[0]).toMatchObject({
-      where: { id: 'event-1' },
-      data: { status: 'PUBLISHED', lockedAt: null, lockedBy: null },
-    });
+    // A published row goes; it is not kept as published (data-retention.md DR-R22).
+    expect(deleteMany.mock.calls).toEqual([[{ where: { id: 'event-1' } }]]);
+    const [failedCall] = update.mock.calls as NotificationOutboxUpdateCall[];
+    expect(update).toHaveBeenCalledTimes(1);
     expect(failedCall?.[0]).toMatchObject({
       where: { id: 'event-2' },
       data: { status: 'FAILED', lockedAt: null, lockedBy: null },

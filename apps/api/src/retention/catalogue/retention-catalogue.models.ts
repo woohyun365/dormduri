@@ -927,7 +927,21 @@ export const RETENTION_MODEL_CATALOGUE = {
     personalData: true,
     policyRows: ['DR-R22'],
     privacyPolicyRows: [INBOX],
-    rules: [withParent('UserNotification')],
+    rules: [
+      {
+        scope: '발행이 끝난 알림의 발행 대기열 행',
+        basis: { kind: 'event', event: 'notification-published' },
+        period: { kind: 'immediate' },
+        action: 'delete',
+        execution: {
+          kind: 'dispatcher',
+          owner: 'notification outbox dispatcher',
+          role: 'app_runtime',
+          privileges: ['DELETE'],
+        },
+      },
+      withParent('UserNotification'),
+    ],
   },
   SocketIoAttachment: {
     group: 'G20',
