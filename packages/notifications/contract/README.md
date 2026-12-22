@@ -6,8 +6,8 @@
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 규칙의 원본은
 [알림함 정책](../../../docs/policies/notification-inbox.md)입니다.
 
-사용자 API(알림 writer `@repo/notifications-data-access`, 목록·읽음 응답과 실시간 event)와 사용자 Web(알림함과 안 읽은 수,
-`apps/web/src/notifications`)이 이 library를 의존합니다.
+사용자 API(목록·읽음 응답과 실시간 event), 두 API가 함께 쓰는 알림 writer(`@repo/notifications-data-access`), 사용자 Web(알림함과 안
+읽은 수, `apps/web/src/notifications`)이 이 library를 의존합니다.
 
 ## 공개 surface
 
