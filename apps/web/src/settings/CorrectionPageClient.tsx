@@ -4,7 +4,7 @@ import type { CollegeCode } from '@repo/profile-contract';
 import type { CurrentUserResponse } from '@repo/shared/current-user';
 import { useState } from 'react';
 import { useFocusRequests } from '@/auth/hooks';
-import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
   academicBlock,
   birthYearText,
@@ -18,8 +18,9 @@ import {
 } from '@/screens/settings';
 import { birthYearOptions, collegeOptions } from '@/screens/ui/model/academicOptions';
 import { currentUserApi } from './api/currentUserApi';
-import { readAs, useMember } from './hooks/useMember';
-import { GatedPage } from './SignedInGate';
+import { readAs } from '@/hooks/usePageRead';
+import { useMember } from './hooks/useMember';
+import { GatedPage } from '@/components/GatedPage';
 
 type Field = 'college' | 'birthYear';
 

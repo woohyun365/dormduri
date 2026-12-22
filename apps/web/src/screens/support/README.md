@@ -58,10 +58,10 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 
 [`src/support`](../../support)의 page client가 상태를 정해 화면에 넘깁니다.
 
-- 회원 화면 셋은 설정 화면과 같은 gate(`@/settings/SignedInGate`)로 로그인과 재동의를 확인하고, 읽거나 보내다 401을 받으면 지금 주소로
+- 회원 화면 셋은 설정 화면과 같은 gate(`@/components/GatedPage`)로 로그인과 재동의를 확인하고, 읽거나 보내다 401을 받으면 지금 주소로
   돌아오는 로그인 화면으로 보냅니다. 그때 쓰던 글은 남지 않습니다.
 - 홈과 FAQ는 누구도 다른 화면으로 보내지 않습니다. session 확인이 끝날 때까지는 server가 본 로그인 cookie가 어느 모양을 그릴지
-  정하고(`server/mayBeSignedIn.ts`), 회원의 문의는 확인이 끝난 뒤에만 읽습니다(`hooks/useSupportViewer.ts`).
+  정하고(`server/mayBeSignedIn.ts`), 회원의 문의는 확인이 끝난 뒤에만 읽습니다([`useOpenPageVisitor`](../../hooks/useOpenPageVisitor.ts)).
 - BFF 호출은 [Web auth](../../auth/README.md)의 `signedInRequest`입니다. BFF가 `Retry-After` header를 넘기지 않아 한도 거절의 시각은
   본문 `retryAt`으로 읽습니다.
 - 랜딩 FAQ를 읽는 server loader(`server/landingFaq.ts`)도 이 디렉터리에 있습니다. 규칙은 [Landing](../landing/README.md)입니다.

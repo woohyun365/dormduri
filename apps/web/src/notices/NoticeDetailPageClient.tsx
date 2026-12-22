@@ -3,10 +3,9 @@
 import { useCallback } from 'react';
 import { NoticeDetailScreen, toNoticeDetail, toNoticePage } from '@/screens/notices';
 import { noticePath } from '@/screens/ui/model/servicePaths';
-import { readAs } from '@/settings/hooks/useMember';
-import { useSupportRead } from '@/support/hooks/useSupportRead';
-import { useSupportViewer } from '@/support/hooks/useSupportViewer';
-import { useWideWindow } from '@/support/hooks/useWideWindow';
+import { readAs, usePageRead } from '@/hooks/usePageRead';
+import { useOpenPageVisitor } from '@/hooks/useOpenPageVisitor';
+import { useWideWindow } from '@/hooks/useWideWindow';
 import { noticesApi } from './api/noticesApi';
 
 const firstPage = (signal: AbortSignal) => noticesApi.list({}, signal);
@@ -21,11 +20,11 @@ export default function NoticeDetailPageClient({
   id: string;
   mayBeSignedIn: boolean;
 }) {
-  const { viewer } = useSupportViewer(noticePath(id), mayBeSignedIn);
+  const { viewer } = useOpenPageVisitor(noticePath(id), mayBeSignedIn);
   const read = useCallback((signal: AbortSignal) => noticesApi.notice(id, signal), [id]);
-  const { state, retry } = useSupportRead(read);
+  const { state, retry } = usePageRead(read);
   const wide = useWideWindow();
-  const list = useSupportRead(firstPage, { when: wide });
+  const list = usePageRead(firstPage, { when: wide });
   return (
     <NoticeDetailScreen
       viewer={viewer}

@@ -5,9 +5,8 @@ import type { NoticeSeverity } from '@repo/shared/notices';
 import { useCallback, useState } from 'react';
 import { NoticesScreen, toNoticePage, type MoreRead } from '@/screens/notices';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { readAs } from '@/settings/hooks/useMember';
-import { useSupportRead } from '@/support/hooks/useSupportRead';
-import { useSupportViewer } from '@/support/hooks/useSupportViewer';
+import { readAs, usePageRead } from '@/hooks/usePageRead';
+import { useOpenPageVisitor } from '@/hooks/useOpenPageVisitor';
 import { noticesApi } from './api/noticesApi';
 
 /** The notice list's controller (/notices): the kind of the address, twenty at a time, the next ones under the list. */
@@ -20,12 +19,12 @@ export default function NoticesPageClient({
   mayBeSignedIn: boolean;
   revisionNotices?: readonly LegalRevisionNotice[];
 }) {
-  const { viewer } = useSupportViewer(servicePaths.notices, mayBeSignedIn);
+  const { viewer } = useOpenPageVisitor(servicePaths.notices, mayBeSignedIn);
   const read = useCallback(
     (signal: AbortSignal) => noticesApi.list({ severity }, signal),
     [severity],
   );
-  const { state, retry, change } = useSupportRead(read);
+  const { state, retry, change } = usePageRead(read);
   const [more, setMore] = useState<MoreRead>('idle');
 
   async function handleMore() {

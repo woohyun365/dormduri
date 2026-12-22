@@ -1,9 +1,10 @@
 'use client';
 
-import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import { mePaths, ProfileScreen, toProfileAccount } from '@/screens/settings';
-import { readAs, useMember } from './hooks/useMember';
-import { GatedPage } from './SignedInGate';
+import { readAs } from '@/hooks/usePageRead';
+import { useMember } from './hooks/useMember';
+import { GatedPage } from '@/components/GatedPage';
 
 /** The member's own profile's controller (/me/profile). */
 export default function ProfilePageClient() {
