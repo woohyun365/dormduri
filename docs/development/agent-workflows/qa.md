@@ -136,6 +136,18 @@ acceptance coverage gap 0**이 merge 조건입니다. 보고된 blocking finding
   4회차부터 두 host 리뷰 등록은 직전 세 회차가 quality stop이면 세 칸을 채운 표 파일(`--stop-analysis`)이 있어야 등록하고,
   판정 입력과 거부 사유는 host adapter가 정합니다. "같은 뿌리 2회" 발동은 Parent 판단이고 등록이 강제하지 않습니다.
 
+### PASS 확정
+
+PASS 결과에 아래 줄이 있으면 Parent가 줄마다 처분해 확정한 뒤에만 그 PASS를 씁니다.
+
+- 기본 severity가 `medium` 이상인데 `low`로 낸 finding. 낮춤 근거가 있어도 확정합니다.
+- 기본 severity를 알 수 없는 `low` finding: `criteriaItem`이 기준 문서에 없는 값이거나, 항목이 없는데 `baseSeverity`도 없거나 네 등급
+  밖입니다. 항목이 없고 `baseSeverity`를 `low`로 적은 finding은 확정하지 않습니다(한계. Claude 정산 출력 `lowWithoutCriterion`이 그 수).
+- 미판정 줄 가운데 `boundary`가 `outside-scope`가 아닌 줄.
+
+Parent가 severity를 `medium` 이상으로 올리거나 미판정 줄을 `raised`로 두면 그 PASS는 쓰지 못하고, 고친 뒤 다음 회차로 갑니다. 받는
+처분과 결정적 검사는 [처분 기록](./review-criteria/README.md#처분-기록)이, 정산 순서는 host adapter가 정합니다.
+
 ### PASS 뒤 처분
 
 기본은 PASS한 snapshot을 그대로 merge하는 것입니다. 남은 `low`는 다음 처분 값 중 하나로 기록합니다.
@@ -214,7 +226,7 @@ Result
 Reviewer는 요구가 말하지 않은 동작을 intent·결정 기록과 합리적 사용자 기대로 판정하고, 판정하지 않고 둔 동작은
 `unjudgedBehaviors`에 줄마다 이유와 함께 적습니다. 같은 유형의 결함이 다른 위치에도 있으면 그 finding의 `sameTypeLocations`에
 `path:line`으로 적습니다. 두 필드는 선택이고 `unjudgedBehaviors`는 coverage gap·`knownGaps`와 달리 PASS를 막지 않으며, Parent가
-정산 때 줄마다 처분합니다(`out-of-scope`·`raised`·`follow-up`과 이유). 미판정 줄을 처분할 때는 그 줄의 주장과 같은 원천(같은
+정산 때 줄마다 처분합니다([PASS 확정](#pass-확정), 값은 [처분 기록](./review-criteria/README.md#처분-기록)). 미판정 줄을 처분할 때는 그 줄의 주장과 같은 원천(같은
 명령 출력·같은 기록)을 쓰는 주장과 같은 문단의 주장을 한 번에 대조합니다. `raised`가 하나라도 있으면 그 문단 전체를 다시 대조한
 뒤 다음 회차를 요청합니다. 대조한 주장과 결과는 처분 근거 log에 남깁니다. Reviewer가 읽을 intent·결정 기록·정책 문서·변경 등급 기록은
 [리뷰어 입력](./review-criteria/README.md#리뷰어-입력)이 고릅니다.

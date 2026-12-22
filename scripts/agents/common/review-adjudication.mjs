@@ -9,9 +9,13 @@
 // path of every parent-checked line. A caller that passes no root (round 2 review inputs, the builder group check)
 // keeps the older rules.
 //
-// Record: { schema: 'review-adjudication/v1', subject, round, reviews: [{ taskId, resultPath }],
-//           findings: [{ id, severity, disposition, reason?, duplicateOf?, origin?, fixRef? }],
+// Record: { schema: 'review-adjudication/v1', subject, round, confirm?: 1, reviews: [{ taskId, resultPath }],
+//           findings: [{ id, severity, disposition, reason?, duplicateOf?, origin?, fixRef?,
+//                        downgradeBasis?: { kind, evidence } }],
 //           unjudged?: [{ id, disposition, reason }] }
+// The confirm rule (every line of confirmLines settled) is on for a record with `confirm: 1` or a review registered
+// under it (`confirm: 1` in the open record beside its result); the summary counts the records it is off for. Ledger
+// readers, round 2 review inputs and the stop analysis never turn it on, so an older record keeps its verdict.
 // Finding ids: a result finding's own `id`, otherwise `<taskId>#<index in the result findings array, from 0>`.
 // Unjudged ids: `<taskId>#u<index in the result unjudgedBehaviors array, from 0>`; every line needs one disposition.
 
@@ -22,6 +26,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { readableEvidencePath } from '../../artifacts/paths.mjs';
+import { reviewCriteriaSeverities } from './review-criteria-selection.mjs';
 
 // How every reader of a record opens it and the results it names during the transition: at the written path while its
 // file is there, else where a move bundle relocated it (the stop analysis reads records through this module only).
@@ -48,6 +53,9 @@ export const UNJUDGED_DISPOSITIONS = [
   'parent-checked',
   'pre-existing',
 ];
+// Why a finding may have a lower severity than its criterion default (qa.md Severity): no behavior, verdict or result
+// changes; another check or guard already stops it; only human-readable text or comments differ.
+export const DOWNGRADE_KINDS = ['no-behavior-change', 'covered-elsewhere', 'wording-only'];
 // The two fixRef kinds: a ledger reader counts them as legacy and keeps building rows from such a record.
 export const FIX_REF_KINDS = ['missing-fix-ref', 'invalid-fix-ref'];
 // Violation kinds of records written before today's rules (measured on the real records at P6 PR ② start: pre-schema
@@ -62,8 +70,17 @@ export const LEGACY_VIOLATION_KINDS = [
   'duplicate-review',
   ...FIX_REF_KINDS,
 ];
-const RECORD_KEYS = ['schema', 'subject', 'round', 'reviews', 'findings', 'unjudged'];
-const FINDING_KEYS = ['id', 'severity', 'disposition', 'reason', 'duplicateOf', 'origin', 'fixRef'];
+const RECORD_KEYS = ['schema', 'subject', 'round', 'confirm', 'reviews', 'findings', 'unjudged'];
+const FINDING_KEYS = [
+  'id',
+  'severity',
+  'disposition',
+  'reason',
+  'duplicateOf',
+  'origin',
+  'fixRef',
+  'downgradeBasis',
+];
 const UNJUDGED_KEYS = ['id', 'disposition', 'reason'];
 const NEEDS_REASON = ['deferred', 'rejected'];
 
@@ -118,18 +135,128 @@ function fixRefProblem(root, fixRef) {
 const namesRepositoryPath = (root, reason) =>
   [...reason.matchAll(/`([^`]+)`/gu)].some(([, span]) => repositoryPath(root, span.trim()));
 
+const isBlocking = (severity) => SEVERITIES.includes(severity) && severity !== 'low';
+const isDowngrade = (value) =>
+  isObject(value) &&
+  DOWNGRADE_KINDS.includes(value.kind) &&
+  isText(value.reason) &&
+  isText(value.location);
+
+// The lines of a PASS result the Parent confirms before the PASS stands (qa.md Severity): a low finding whose default
+// severity is higher or unknown, and an unjudged line that is not outside the request. `severities` is the default
+// severity by criteria item (reviewCriteriaSeverities); the document value wins over the reviewer's `baseSeverity`,
+// which counts only for a finding without an item. `lowWithoutCriterion` counts the low findings nothing can check.
+export function confirmLines(taskId, result, severities) {
+  const lines = [];
+  let lowWithoutCriterion = 0;
+  if (result.verdict !== 'PASS') return { lines, lowWithoutCriterion };
+  const ids = resultFindingIds(taskId, result);
+  for (const [index, finding] of result.findings.entries()) {
+    if (finding?.severity !== 'low') continue;
+    const criteriaItem = String(finding.criteriaItem ?? '').trim() || null;
+    const given = SEVERITIES.includes(finding.baseSeverity) ? finding.baseSeverity : undefined;
+    const baseSeverity = (criteriaItem ? severities.get(criteriaItem) : given) ?? 'unknown';
+    if (baseSeverity === 'low') {
+      if (!criteriaItem) lowWithoutCriterion += 1;
+      continue;
+    }
+    lines.push({
+      id: ids[index],
+      kind: 'finding',
+      baseSeverity,
+      criteriaItem,
+      downgrade: isDowngrade(finding.downgrade) ? finding.downgrade.kind : 'missing',
+    });
+  }
+  for (const [index, id] of resultUnjudgedIds(taskId, result).entries()) {
+    const { boundary, behavior } = result.unjudgedBehaviors[index] ?? {};
+    if (boundary !== 'outside-scope')
+      lines.push({ id, kind: 'unjudged', boundary: 'criteria-undecided', behavior });
+  }
+  return { lines, lowWithoutCriterion };
+}
+
+// `downgradeBasis`: which accepted kind, and the repository path (`:line` or `:from-to` allowed) that shows it.
+const isDowngradeBasis = (value) =>
+  isObject(value) &&
+  Object.keys(value).every((key) => ['kind', 'evidence'].includes(key)) &&
+  DOWNGRADE_KINDS.includes(value.kind) &&
+  isText(value.evidence);
+const showsDowngrade = (root, basis) =>
+  isDowngradeBasis(basis) && repositoryPath(root, basis.evidence.replace(/:\d+(?:-\d+)?$/u, ''));
+
+// How a record settles one confirm line: `confirmed` (the PASS may stand), `raised` (it may not) or null with the
+// problem. A duplicate follows the finding it names, unless the Parent raised the duplicate itself.
+export function confirmOutcome(record, line, root) {
+  if (line.kind === 'unjudged') {
+    const entry = record.unjudged?.find?.(({ id }) => id === line.id);
+    if (entry?.disposition === 'raised') return { outcome: 'raised' };
+    if (
+      ['parent-checked', 'pre-existing'].includes(entry?.disposition) &&
+      isText(entry.reason) &&
+      namesRepositoryPath(root, entry.reason)
+    )
+      return { outcome: 'confirmed' };
+    return {
+      outcome: null,
+      problem:
+        'an undecided line needs raised, or parent-checked or pre-existing with a reason naming a repository log path in backticks',
+    };
+  }
+  const find = (id) => record.findings?.find?.((entry) => entry?.id === id);
+  const finding = find(line.id);
+  const raised = (entry) => isBlocking(entry?.severity) && entry.disposition !== 'rejected';
+  const target = finding?.duplicateOf === undefined ? finding : find(finding.duplicateOf);
+  if (raised(finding) || raised(target)) return { outcome: 'raised' };
+  if (target?.disposition === 'rejected' || showsDowngrade(root, target?.downgradeBasis))
+    return { outcome: 'confirmed' };
+  return {
+    outcome: null,
+    problem: `a finding lowered from ${line.baseSeverity} needs a downgradeBasis (${DOWNGRADE_KINDS.join(', ')} with an existing repository path), a severity of medium or higher, or rejected`,
+  };
+}
+
+// How a record settles a whole PASS result: its confirm lines, and every other line the Parent raised, since a raised
+// defect stops the PASS whichever line carries it.
+export function confirmResult(record, taskId, result, lines, root) {
+  const outcomeOf = (line) => confirmOutcome(record, line, root).outcome;
+  const settled = lines.map((line) => ({ id: line.id, outcome: outcomeOf(line) }));
+  const listed = new Set(lines.map(({ id }) => id));
+  for (const [kind, ids] of [
+    ['finding', resultFindingIds(taskId, result)],
+    ['unjudged', resultUnjudgedIds(taskId, result)],
+  ])
+    for (const id of ids)
+      if (!listed.has(id) && outcomeOf({ id, kind }) === 'raised')
+        settled.push({ id, outcome: 'raised' });
+  return {
+    outcome: settled.some(({ outcome }) => outcome === 'raised') ? 'raised' : 'confirmed',
+    lines: settled,
+  };
+}
+
 // `readResult(resultPath)` returns the parsed result or throws. Returns violations `{ kind, id?, detail }`.
 // With `root` (the repository fixRef and log paths resolve against) the fixRef and parent-checked rules apply;
-// without it only the older rules do.
-export function validateAdjudication(record, readResult, { root } = {}) {
+// without it only the older rules do. `confirm: true` adds the confirm rule, which needs a root; `linesOf(taskId)` may
+// give the lines a settlement already recorded for a review, else they come from the root's criteria documents.
+export function validateAdjudication(
+  record,
+  readResult,
+  { root, confirm = false, linesOf = () => undefined } = {},
+) {
+  if (confirm && root === undefined) throw new TypeError('the confirm rule needs a root');
   const violations = [];
   const add = (kind, detail, id) => violations.push(id ? { kind, id, detail } : { kind, detail });
+  const severities = confirm ? reviewCriteriaSeverities(root) : null;
+  const toConfirm = [];
   for (const key of Object.keys(record))
     if (!RECORD_KEYS.includes(key)) add('unknown-key', `unknown record key ${key}`);
   if (record.schema !== SCHEMA) add('invalid-field', `schema must be ${SCHEMA}`);
   if (!isText(record.subject)) add('invalid-field', 'subject must be a non-empty string');
   if (!(Number.isInteger(record.round) && record.round >= 1))
     add('invalid-field', 'round must be a positive integer');
+  if (record.confirm !== undefined && record.confirm !== 1)
+    add('invalid-field', 'confirm must be 1');
 
   const known = new Map();
   const knownUnjudged = new Set();
@@ -162,6 +289,10 @@ export function validateAdjudication(record, readResult, { root } = {}) {
       known.set(id, result.findings[index]);
     }
     for (const id of resultUnjudgedIds(review.taskId, result)) knownUnjudged.add(id);
+    if (confirm)
+      toConfirm.push(
+        ...(linesOf(review.taskId) ?? confirmLines(review.taskId, result, severities).lines),
+      );
   }
 
   const findings = Array.isArray(record.findings) ? record.findings : [];
@@ -203,6 +334,12 @@ export function validateAdjudication(record, readResult, { root } = {}) {
       add(
         'missing-fix-ref',
         `${finding.disposition} needs a fixRef: a 40-character commit SHA, a sha256 snapshot digest or a repository path`,
+        id,
+      );
+    if (finding.downgradeBasis !== undefined && !isDowngradeBasis(finding.downgradeBasis))
+      add(
+        'invalid-field',
+        `downgradeBasis must be { kind, evidence } with a kind of ${DOWNGRADE_KINDS.join(', ')}`,
         id,
       );
     if (finding.origin !== undefined && !ORIGINS.includes(finding.origin))
@@ -263,6 +400,12 @@ export function validateAdjudication(record, readResult, { root } = {}) {
   }
   for (const id of knownUnjudged)
     if (!unjudged.has(id)) add('missing-unjudged', 'unjudged line has no disposition', id);
+  for (const line of toConfirm) {
+    // A line without a disposition is already a missing-finding or missing-unjudged violation.
+    if (!(line.kind === 'finding' ? byId : unjudged).has(line.id)) continue;
+    const { problem } = confirmOutcome(record, line, root);
+    if (problem) add(`unconfirmed-${line.kind}`, problem, line.id);
+  }
   return violations;
 }
 
@@ -340,6 +483,22 @@ function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
+// Whether the confirm rule is on for a record: it says so, or a review it names was registered under the rule (the open
+// record the registration wrote beside the result, native-task-helper.mjs).
+function confirmMarked(root, record) {
+  if (record.confirm === 1) return true;
+  return (Array.isArray(record.reviews) ? record.reviews : []).some((review) => {
+    if (typeof review?.resultPath !== 'string' || !review.resultPath.endsWith('.result.json'))
+      return false;
+    const open = review.resultPath.replace(/\.result\.json$/u, '.open.json');
+    try {
+      return readJson(resolve(root, readableEvidencePath(root, open)))?.confirm === 1;
+    } catch {
+      return false;
+    }
+  });
+}
+
 function readRecord(path) {
   let record;
   try {
@@ -404,13 +563,16 @@ export function main(argv, { cwd = process.cwd(), log = console.log, error = con
     const records = positionals.map((path) => ({ path, record: readRecord(resolve(cwd, path)) }));
     const violations = [];
     const findings = [];
+    let withoutConfirm = 0;
     for (const { path, record } of records) {
+      const confirm = confirmMarked(root, record);
+      if (!confirm) withoutConfirm += 1;
       if (Array.isArray(record.findings)) findings.push(...record.findings);
       const file = relative(root, resolve(cwd, path)) || path;
       for (const violation of validateAdjudication(
         record,
         (resultPath) => readJson(resolve(root, readableEvidencePath(root, resultPath))),
-        { root },
+        { root, confirm },
       ))
         violations.push({ file, ...violation });
     }
@@ -419,6 +581,7 @@ export function main(argv, { cwd = process.cwd(), log = console.log, error = con
         files: records.length,
         findings: findings.length,
         violations: violations.length,
+        withoutConfirm,
         dispositions: countBy(findings, 'disposition', DISPOSITIONS),
         severities: countBy(findings, 'severity', SEVERITIES),
       },

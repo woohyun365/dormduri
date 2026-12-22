@@ -189,7 +189,7 @@ test가 보호하지만, ignored 입력(계획·증거·runner 기록)에 대한
 | RED 사유    | `node scripts/htyc.mjs common:red-reason-check --log <file> --expect <regex> [--expect <regex>...] [--json]`                                                      | `missing-summary`·`no-failure`·`no-failure-blocks`·`unexpected-reason`·`unexpected-signature`                                                                                                                                                                                                                                                                                                                                                                                     |
 | Mutation    | `node scripts/htyc.mjs common:mutation-harness --spec <JSON> [--link-node-modules] [--root <repo>] [--json]`                                                      | `baseline-failed`·`survived`·`target-missing`·`ambiguous`·`wrong-reason`·`timeout`                                                                                                                                                                                                                                                                                                                                                                                                |
 | 계획 참조   | `node scripts/htyc.mjs common:plan-reference-check [--root <repo>] [--report-only] [--json] <plan md...>`                                                         | `unresolved`·`unresolved-target`·`duplicate-definition`·`broken-link`                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 처분 기록   | `node scripts/htyc.mjs common:review-adjudication [--root <repo>] [--json] <adjudication.json...>`                                                                | `invalid-field`·`unknown-key`·`result-unreadable`·`missing-finding`·`duplicate-finding`·`unknown-finding`·`missing-reason`·`missing-origin`·`invalid-duplicate`·`duplicate-result-id`·`missing-unjudged`·`duplicate-unjudged`·`unknown-unjudged`                                                                                                                                                                                                                                  |
+| 처분 기록   | `node scripts/htyc.mjs common:review-adjudication [--root <repo>] [--json] <adjudication.json...>`                                                                | `invalid-field`·`unknown-key`·`result-unreadable`·`missing-finding`·`duplicate-finding`·`unknown-finding`·`missing-reason`·`missing-origin`·`invalid-duplicate`·`duplicate-result-id`·`missing-unjudged`·`duplicate-unjudged`·`unknown-unjudged`·`missing-fix-ref`·`invalid-fix-ref`·`unconfirmed-finding`·`unconfirmed-unjudged`                                                                                                                                                 |
 
 - Exit 0은 위반 없음, 1은 위반, 2는 입력 오류(option·파일·root 없음, 읽기 실패, 빈 입력, 형식이 틀린 header·regex·spec·JSON,
   git 저장소 밖의 root, 알 수 없는 option·spec key·위치 인자, 지원하지 않는 형식, 만들 수 없는 mutation 사본)입니다. 입력 오류를 통과로 세지 않습니다. `--json`은 summary와 위반 목록을 JSON으로 냅니다(runner 기록은 경고 목록 `warnings`, RED 사유는 읽은 형식 `format`도).
@@ -367,6 +367,7 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
   "schema": "review-adjudication/v1",
   "subject": "<변경 이름>",
   "round": 2,
+  "confirm": 1,
   "reviews": [{ "taskId": "<reviewer task id>", "resultPath": "<--root 기준 result JSON 경로>" }],
   "findings": [
     {
@@ -375,6 +376,14 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
       "disposition": "fixed",
       "origin": "fix-induced",
       "fixRef": "<수정 commit의 40자 SHA>"
+    },
+    {
+      "id": "<task id>#1",
+      "severity": "low",
+      "disposition": "deferred",
+      "reason": "<이유>",
+      "origin": "previously-missed",
+      "downgradeBasis": { "kind": "covered-elsewhere", "evidence": "<저장소 상대 경로>:<줄>" }
     }
   ]
 }
@@ -403,6 +412,15 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
   필요합니다. `parent-checked`의 `reason`은 그 재현·대조 log를 backtick 안 저장소 상대 경로(있는 파일·디렉터리, root 자체는 아님)로 가리키고,
   없으면 `missing-reason`입니다. 줄마다 정확히 한 번 나와야 하며 처분이 빠진 줄(`missing-unjudged`), 같은 줄의 두 번째
   처분(`duplicate-unjudged`), result에 없는 id(`unknown-unjudged`)는 위반입니다.
+- 확정 규칙은 [PASS 확정](../qa.md#pass-확정)의 줄을 기록이 모두 확정했는지 봅니다. 확정할 finding은 `downgradeBasis`(낮춤 근거
+  `kind`와, 그것을 보이는 저장소 상대 경로 `evidence`. 경로 뒤 `:줄`·`:시작-끝` 허용)가 있거나, `severity`가 `medium` 이상이거나,
+  `rejected`여야 합니다(`unconfirmed-finding`). `duplicateOf`가 있는 finding은 가리킨 finding을 따릅니다. 확정할 미판정 줄은
+  `raised`이거나 `reason`이 저장소 log를 가리키는 `parent-checked`·`pre-existing`이어야 합니다. `out-of-scope`·`follow-up`은 받지
+  않습니다(`unconfirmed-unjudged`). Reviewer가 범위 밖 동작을 잘못 분류했으면 그것을 보이는 log와 함께 `parent-checked`로 둡니다.
+- 확정 규칙은 작성 때 검사가 기록에 `confirm: 1`이 있거나 `reviews[].resultPath` 옆 열림 기록(`<reviewId>.open.json`)에 `confirm: 1`이
+  있을 때 켜고, Claude 정산이 켭니다. 새 기록에는 `confirm: 1`을 적습니다. 켜지 않은 기록 수는 요약의 `withoutConfirm`이고, 표시를
+  빠뜨린 기록은 이 수로만 드러납니다. Ledger reader, 2회차 리뷰 입력, builder 완료 그룹, stop 분석은 켜지 않으므로 옛 기록의
+  판정은 그대로입니다.
 - `fixRef`와 `parent-checked` 경로 검사는 작성 때 검사와 ledger reader가 합니다. 작성 때 검사는
   `node scripts/htyc.mjs common:review-adjudication [--root <repo>] <파일>`입니다. 2회차 리뷰 입력과 builder 완료 그룹처럼
   저장소 root 없이 기록을 읽는 검사는 앞 규칙만 봅니다.
