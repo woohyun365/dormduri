@@ -19,7 +19,6 @@
 | Realtime event            | 보조 동기화                                             | DB 상태가 source of truth. 누락 시 REST snapshot으로 수렴 |
 | Push notification         | 제외                                                    | native push/device token/campaign은 후속 이슈             |
 | Email notification        | support ticket별 optional consent 또는 운영 고지에 한정 | marketing/campaign 제외                                   |
-| Operator alert sink       | 내부 운영 handoff                                       | 사용자 알림함이 아니며 local/test 기본 sink는 disabled    |
 
 ## Notification owner matrix
 
@@ -28,7 +27,6 @@
 | chat thread created                          | chat                                 | chat compatibility writer → generic writer | thread id, actor/recipient id, occurredAt                                   |
 | match request / active match notice          | matching                             | generic writer                             | match request id, active match id, season id, occurredAt                    |
 | report receipt / status / enforcement notice | social-safety / incident-enforcement | generic writer                             | report/support id, status category, coarse result code, generic reason code |
-| profile mismatch feedback                    | social-safety → notifications        | generic writer                             | report id, feedback prompt code, occurredAt                                 |
 | support ticket update                        | support                              | generic writer                             | support ticket id, category, status/action code                             |
 | season lifecycle notice                      | seasons/lifecycle                    | generic writer                             | season id/campus/dormitory id, notice kind, deadline                        |
 | system notice                                | operations/system                    | generic writer                             | notice id, title key, severity                                              |
@@ -109,21 +107,6 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 - 적용 범위/기간과 정책 기준 요약은 social-safety owner의 self-read API와 Support 화면에서 다시 권한 확인 후 제공한다.
 - 신고인 정보, 신고 원문, 증거 원문, 내부 risk tier, 운영자 메모, 세부 제재 산정 기준은 notification payload에 넣지 않는다.
 
-### Profile mismatch feedback
-
-허위 프로필 신고 중 생활패턴/주관적 필드 불일치는 제재 알림이 아니라 다음 시즌 프로필 재검토를 유도하는 feedback/prompt pointer다.
-
-- `PROFILE_MISMATCH_FEEDBACK` payload는 `reportId`, `promptCode`, `occurredAt`만 포함한다.
-- reporter id, 신고 detail, 증거 본문, mismatch 원문은 notification payload에 넣지 않는다.
-- 실제 prompt rendering/hook/page는 Web 후속 범위이며, backend inbox는 delivery pointer만 소유한다.
-
-### Campaign and operator alert separation
-
-- `NotificationCampaign`은 season/system notice를 bounded chunk로 per-user inbox에 fanout하는 내부 operations state다.
-- Campaign fanout은 idempotent append와 cursor/progress를 사용하며, marketing/native push campaign은 이 문서 범위가 아니다.
-- `OperatorAlert`는 high-risk report 등 운영자 확인이 필요한 내부 alert다. 사용자-facing notification row를 만들지 않는다.
-- External Discord/Slack류 sink는 adapter seam만 두고, 실제 webhook/secret 값은 배포 환경에서 주입한다. local/test 기본 sink는 disabled/noop로 동작한다.
-
 ## Realtime/outbox policy
 
 - **NI-R1** 알림과 그 발행 대기열 기록은 알림을 만든 업무 변경과 같은 transaction에 쓴다. 취소(rollback)된 변경은 알림을 남기지 않고 실시간으로도 알리지 않는다.
@@ -139,7 +122,6 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 | 구현 항목                             | 관련 이슈                      |
 | ------------------------------------- | ------------------------------ |
 | report/support notification kind 추가 | #196 / #220                    |
-| operator alert external channel value | #220 follow-up                 |
 | native push/device token              | follow-up                      |
 | notification retention cleanup        | operations/retention follow-up |
 
@@ -155,4 +137,5 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 | 2026-07-08 | 신고 접수 receipt와 검토 완료 coarse result 알림의 payload privacy, support appeal pointer 경계를 추가했다                               | #263 / #264               |
 | 2026-12-21 | 실시간·대기열 절에 규칙 id `NI-R1`~`NI-R6`을 붙이고, 알림 전용 연결, DB 신호로 바로 발행과 20초 안전망, 신호에 내용을 싣지 않음을 적었다 | #1345                     |
 | 2026-12-21 | 전역 공지에 표시 자리(`NI-R7`), 닫기 기억(`NI-R8`), 반영 지연(`NI-R9`) 규칙을 더했다                                                     | #1369                     |
+| 2026-12-22 | 쓰는 곳이 없던 프로필 불일치 안내, 회원 전체 발송(campaign), 운영자 경보 기록·sink의 절과 표 행을 지웠다                                 | #1371                     |
 | 2026-12-22 | 전역 공지에 누가 쓰고 게시하는지와 재인증·감사·금지 내용(`NI-R10`) 규칙을 더했다(Owner 확인)                                             | #1393                     |

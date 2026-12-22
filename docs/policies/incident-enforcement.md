@@ -40,7 +40,7 @@ Report intake는 신고 원장을 생성하고 접수 사실을 기록하는 단
 | 검토 완료 알림 | review/decision owner가 처리 완료 후 신고자에게 coarse result(검토 완료, 정책 위반 확인, 추가 조치 없음, 서비스 이용 제한 또는 경고 조치)를 알림함으로 고지할 수 있다 |
 | 알림 privacy   | 피신고인 개인정보, 세부 제재 기간, 내부 risk tier, 운영자 메모, 신고 상세 원문, RRPD/vault payload는 신고자 알림과 피신고인 알림 모두에 포함하지 않는다               |
 | 피신고인 고지  | 피신고인에게는 제재/임시조치 decision 이후 필요한 범위에서 제재 사실, 위반 사유 카테고리, 이의 신청 방법만 고지한다                                                   |
-| 즉시 효과      | 없음. 고위험 신고도 operator alert/protective review 후보일 뿐 intake command가 직접 숨김/정지를 수행하지 않음                                                        |
+| 즉시 효과      | 없음. 고위험 신고도 우선 확인·protective review 후보일 뿐 intake command가 직접 숨김/정지를 수행하지 않음                                                             |
 
 ### False report / disclaimer
 
@@ -53,17 +53,17 @@ Report intake는 신고 원장을 생성하고 접수 사실을 기록하는 단
 | 반복적 악의 신고    | 경고 또는 이용 제한 후보                        |
 | 조작 증거 제출      | 중대 위반 후보. 운영 검토 후 제재               |
 
-### Risk tier / operator alert candidate
+### Risk tier / 고위험 신고 확인
 
 `riskTier`는 신고 접수 후 운영 우선순위와 알림을 위한 내부 signal이다. 사용자-facing response나 notification payload에는 raw risk detail을 노출하지 않는다.
 
-| risk tier | 예시                                           | 운영 효과                                |
-| --------- | ---------------------------------------------- | ---------------------------------------- |
-| `LOW`     | 기타/스팸/경미한 불일치                        | 일반 queue                               |
-| `MEDIUM`  | 반복 신고, 개인정보 노출 의심, 혐오 표현       | 우선 검토 queue 후보                     |
-| `HIGH`    | 협박/위협, 성희롱, 스토킹, 자해/신체 안전 우려 | operator alert 후보, 즉시 보호 조치 검토 |
+| risk tier | 예시                                           | 운영 효과                             |
+| --------- | ---------------------------------------------- | ------------------------------------- |
+| `LOW`     | 기타/스팸/경미한 불일치                        | 일반 queue                            |
+| `MEDIUM`  | 반복 신고, 개인정보 노출 의심, 혐오 표현       | 우선 검토 queue 후보                  |
+| `HIGH`    | 협박/위협, 성희롱, 스토킹, 자해/신체 안전 우려 | 운영자 우선 확인, 즉시 보호 조치 검토 |
 
-Operator alert는 notification campaign이나 사용자 알림함이 아니라 운영자 확인을 요구하는 internal alert다. High-risk 신고 접수는 먼저 candidate event를 남기고, notification owner가 allowlist payload만 가진 `OperatorAlert` record/sink handoff로 materialize한다. MVP에서 사용자 알림함에 operator alert raw payload를 싣지 않는다.
+고위험 신고를 운영자에게 알리는 일은 회원 알림함이 아니라 백오피스 API가 맡는다. 백오피스 API가 확인하지 않은 고위험 신고의 수와 가장 오래 기다린 시간을 집계 지표로 내고, 그 지표의 경보가 운영자에게 알린다. 경보에는 신고 id, 사유, 당사자를 싣지 않는다. 이 집계와 경보는 아직 없다. 신고 접수는 신고 기록에 고위험 후보 사건만 남기고, 사용자 알림함에는 운영자용 내용을 싣지 않는다.
 
 ## 제재 체계
 
@@ -326,7 +326,7 @@ User block은 viewer-specific relation이므로 participant-level hidden reason�
 
 ## 후행 구현
 
-이 정책의 구체적 구현은 social-safety/support/notification 구현 이슈에서 단계적으로 다룬다. 신고 접수/차단/bookmark는 #196, 문의/이의 신청은 #79, FAQ/알림 확장은 #220을 기준으로 분리한다. 관리자 백오피스와 operator alert 화면은 별도 후속 범위다.
+이 정책의 구체적 구현은 social-safety/support/notification 구현 이슈에서 단계적으로 다룬다. 신고 접수/차단/bookmark는 #196, 문의/이의 신청은 #79, FAQ/알림 확장은 #220을 기준으로 분리한다. 관리자 백오피스와 고위험 신고 경보는 별도 후속 범위다.
 
 | 구현 항목                    | 해당 이슈   | Sprint                                                                                     |
 | ---------------------------- | ----------- | ------------------------------------------------------------------------------------------ |
@@ -360,3 +360,4 @@ User block은 viewer-specific relation이므로 participant-level hidden reason�
 | 2026-07-08 | 신고 접수 receipt와 검토 완료 알림을 분리하고, 검토 완료 후에는 coarse result만 허용하며 신고 처리 결과 이의 경로를 support appeal로 연결한다고 명시했다                                                  | #263 / #264 / support appeal |
 | 2026-11-08 | 접속 로그 보관 기간을 `data-retention.md` #7과 같게 2년으로 맞췄다                                                                                                                                        | #869                         |
 | 2026-12-13 | 탈퇴 계정 신고 처리 표와 법적 근거, 연동 표의 채팅 2년 식별 연결 검토·기본 archive를 보관 전환 3년 뒤 삭제(data-retention.md `DR-R18`)로 맞추고 그 표에 첫 규칙 id `IE-R1`을 붙였다(Owner 확인)           | #1218                        |
+| 2026-12-22 | 고위험 신고를 운영자에게 알리는 일을 사용자 API의 운영자 경보 기록에서 백오피스 API의 집계 지표 경보로 옮겨 적었다. 운영자 경보 기록과 외부 sink는 지웠다                                                 | #1371                        |

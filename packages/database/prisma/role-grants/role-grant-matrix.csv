@@ -82,10 +82,6 @@ UserNotification,app_runtime,SELECT INSERT UPDATE DELETE,
 UserNotification,app_readonly,SELECT,-secret -content
 UserNotification,retention_worker,SELECT,id readAt createdAt
 UserNotification,retention_worker,DELETE,
-NotificationCampaign,app_runtime,SELECT INSERT UPDATE DELETE,
-NotificationCampaign,app_readonly,SELECT,-secret -content
-NotificationCampaign,retention_worker,SELECT,id createdAt
-NotificationCampaign,retention_worker,DELETE,
 ModerationTerm,app_runtime,SELECT INSERT UPDATE DELETE,
 ModerationTerm,app_readonly,SELECT,-secret -content
 ChatRealtimeOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
@@ -97,10 +93,6 @@ ChatRealtimeEventRecipient,app_readonly,SELECT,-secret -content
 ChatRealtimeEventRecipient,retention_worker,INSERT,
 SocketIoAttachment,app_runtime,SELECT INSERT DELETE,
 SocketIoAttachment,app_readonly,SELECT,-secret -content
-OperatorAlert,app_runtime,SELECT INSERT UPDATE DELETE,
-OperatorAlert,app_readonly,SELECT,-secret -content
-OperatorAlert,retention_worker,SELECT,id createdAt
-OperatorAlert,retention_worker,DELETE,
 NotificationOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 NotificationOutboxEvent,app_readonly,SELECT,-secret -content
 AuthMailOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,

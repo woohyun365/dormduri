@@ -40,7 +40,7 @@
 - Report intake는 account sanction/enforcement action을 만들지 않는다.
 - Deleted/deidentified target report는 evidence-only/intake state로만 처리하고 RRPD raw payload를 복원하지 않는다.
 - Optional block 실패 또는 active match block reject는 report 접수를 rollback하지 않고 `optionalActionResult`와 event로만 기록한다.
-- `FALSE_PROFILE` lifestyle/profile mismatch는 feedback/prompt candidate event만 기록한다. Notification delivery는 notification owner가 수행한다.
+- `FALSE_PROFILE` lifestyle/profile mismatch는 feedback/prompt candidate event만 기록한다. 그 event를 회원 알림으로 바꾸는 code는 없다.
 - Review outcome/enforcement status/event는 dedicated review/enforcement/projection owners가 확장한다.
 
 ## Where to change
