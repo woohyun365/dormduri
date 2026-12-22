@@ -10,5 +10,6 @@ export { moveInPicture } from './moveInPicture';
 export { PictureCard, pictureCardPage } from './PictureCard';
 export { RevisionNoticeBand } from './RevisionNoticeBand';
 export { ServiceBar } from './ServiceBar';
-export { useFocusPageTitle } from './pageTitle';
+export { PageTitleFocus, useFocusPageTitle } from './pageTitle';
 export { PageSection, ServicePage, type PageBack, type ServicePageLayout } from './ServicePage';
+export { StandingNotice } from './standingNotice';

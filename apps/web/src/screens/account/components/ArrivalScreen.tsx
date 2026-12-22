@@ -1,13 +1,16 @@
+'use client';
+
 import type { LegalRevisionNotice } from '@repo/legal-contract';
 import { ChevronRight, Megaphone } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useCallback, useRef, type ReactNode } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { secondaryButton } from '@/screens/ui/controls';
 import { authRootProps, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import {
   DocumentBackground,
   moveInPicture,
+  PageTitleFocus,
   PictureCard,
   pictureCardPage,
   RevisionNoticeBand,
@@ -39,7 +42,8 @@ export type ArrivalActivity = { readonly unreadCount: number };
 // while logging out but keeps the focus. A logout that failed says so and keeps the button for another try. Above the
 // logout the account pages open, leaving the service apart in danger words, as in the account menu (Owner 2026-12-09).
 // Above the bar the revision line of the landing, when a public document has a version announced. A service notice may
-// stand as a band under the bar or as a window over the screen, with or without `activity`. The route gives no
+// stand as a band under the bar or as a window over the screen, with or without `activity`; closing the last band takes
+// the keyboard to the title. The route gives no
 // `activity` until the pull request that opens /settings and /me in production: this screen is open there already, and
 // without the account rows a member would have no way to those pages (Owner 2026-12-21).
 export function ArrivalScreen({
@@ -64,6 +68,8 @@ export function ArrivalScreen({
 }) {
   const pending = logout === 'pending';
   const { className, ...root } = authRootProps(palette);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const focusTitle = useCallback(() => titleRef.current?.focus(), []);
   return (
     <div {...root} className={`${className} flex min-h-svh flex-col`}>
       <RevisionNoticeBand lines={toRevisionLines(revisionNotices)} inner={bandInner} />
@@ -75,10 +81,18 @@ export function ArrivalScreen({
       ) : (
         <AccountBar />
       )}
-      {topNotice?.(activity ? 'max-w-110' : `max-w-110 ${accountGroupWidth}`)}
+      <PageTitleFocus value={focusTitle}>
+        {topNotice?.(activity ? 'max-w-110' : `max-w-110 ${accountGroupWidth}`)}
+      </PageTitleFocus>
       <main className={pictureCardPage}>
         <PictureCard picture={moveInPicture()}>
-          <h1 className="text-title-1 font-bold text-balance break-keep">{arrivalCopy.title}</h1>
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            className="text-title-1 font-bold text-balance break-keep focus:outline-none"
+          >
+            {arrivalCopy.title}
+          </h1>
           <p className="text-body text-fg-muted break-keep">{arrivalCopy.description}</p>
           <div className="mt-3 flex w-full max-w-72 flex-col gap-3">
             {activity ? <NoticesLink /> : <AccountLinks />}
