@@ -119,6 +119,7 @@
     "@repo/notifications-data-access": "workspace:*",
     "@repo/retention-data-access": "workspace:*",
     "@repo/safety-contract": "workspace:*",
+    "@repo/safety-util": "workspace:*",
     "@repo/shared": "workspace:*",
     "@sentry/nestjs": "catalog:",
     "@socket.io/postgres-adapter": "^0.5.0",

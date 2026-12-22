@@ -6,7 +6,8 @@ Social-safety 도메인의 server-side boundary map이다. 이 문서는 bookmar
 
 - `bookmarks`: viewer-private saved candidate relation을 소유한다. Public target projection은 읽지만 profile/match/chat concrete service에 직접 결합하지 않는다. Campus operated/current-season service-state는 `seasons/runtime/campus-service-state.query.ts`를 소비한다. HTTP surface는 `GET /api/bookmarks`, `POST /api/bookmarks/:targetUserId`, `DELETE /api/bookmarks/:targetUserId`다.
 - `blocks`: viewer-specific block relation을 소유한다. Block target policy는 campus operated/current-season service-state를 `seasons/runtime/campus-service-state.query.ts`로 확인한다. Block create는 bookmark 제거와 non-matched direct thread close side-effect를 orchestration port로 요청한다.
-- `reports`: report intake 원장을 소유한다. Intake만으로 participant hidden/deactivated projection이나 계정 제재를 직접 변경하지 않는다.
+- `reports`: report intake 원장과 내 신고 목록·상세를 소유한다. Intake만으로 participant hidden/deactivated projection이나 계정 제재를 직접 변경하지 않는다.
+- `records`: 회원의 신고·조치 기록 요약(`GET /api/records/summary`)을 소유한다. 시즌마다 신고 수와 조치 수를 최신 시즌부터 주고, 시즌이 없거나 없어진 기록은 시즌 밖 한 줄로 준다. 조치 수는 조치 고지 목록과 같은 조건으로 센다.
 - `PARTICIPANT_VISIBILITY_WRITER_PORT`: 운영 검토/시스템 결정 이후 participant-level current visibility projection을 갱신해야 할 때 사용하는 boundary port다.
 
 ## Directory responsibilities
@@ -16,6 +17,8 @@ Social-safety 도메인의 server-side boundary map이다. 이 문서는 bookmar
 - `bookmarks/`: 독립 bookmark slice다. root production TS는 `bookmark.module.ts`, `bookmark.controller.ts`만 둔다. `README.md`는 docs 예외이며, facade/use-case entrypoint는 `application/`, write use case는 `commands/`, read model은 `queries/`, DB-backed target evaluation은 `policies/`, Prisma access는 `repositories/`, response allowlist는 `presenters/`, probing-safe errors는 `errors/`가 소유한다.
 - `blocks/`: 독립 block slice다. root production TS는 `block.module.ts`, `block.controller.ts`만 둔다. `README.md`는 docs 예외이며, facade/use-case entrypoint는 `application/`, block/unblock/list, event history, bookmark/match/chat side-effect는 하위 디렉토리로 분리한다.
 - `reports/`: 독립 report intake slice다. root production TS는 `report.module.ts`, `report.controller.ts`만 둔다. `README.md`는 docs 예외이며, facade/use-case entrypoint는 `application/`, target resolver, risk/dedupe/privacy policy, retention bridge, notification publisher, persistence는 하위 디렉토리로 분리한다.
+- `records/`: 기록 요약 slice다. 수는 `reports`·`enforcements` repository가 센다.
+- `queries/`: 신고·조치 기록이 함께 쓰는 시즌 이름 조회(`record-season.query.ts`).
 - child `contracts/`: API/shared contract regression spec은 root가 아니라 `bookmarks/contracts/`, `blocks/contracts/`가 각각 소유하고, 신고 contract regression spec은 `packages/safety/contract/test/contracts`가 소유한다. Architecture-wide layout specs는 `apps/api/src/architecture`를 우선한다.
 
 ## Hard rules

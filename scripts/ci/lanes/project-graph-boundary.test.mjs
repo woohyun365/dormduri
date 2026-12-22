@@ -39,6 +39,7 @@ const TAGS = {
   '@repo/account-contract': ['scope:account', 'type:contract'],
   '@repo/retention-data-access': ['scope:retention', 'type:data-access-api'],
   '@repo/safety-contract': ['scope:safety', 'type:contract'],
+  '@repo/safety-util': ['scope:safety', 'type:util'],
   '@repo/notifications-contract': ['scope:notifications', 'type:contract'],
   '@repo/notifications-data-access': ['scope:notifications', 'type:data-access-api'],
   '@repo/shared': ['scope:shared', 'type:contract'],
@@ -83,8 +84,12 @@ const WORKSPACE_EDGES = [
   ['backoffice-api', '@repo/retention-data-access'],
   ['@repo/safety-contract', '@repo/eslint-config'],
   ['@repo/safety-contract', '@repo/tsconfig', 'implicit'],
+  ['@repo/safety-util', '@repo/eslint-config'],
+  ['@repo/safety-util', '@repo/safety-contract'],
+  ['@repo/safety-util', '@repo/tsconfig', 'implicit'],
   ['api', '@repo/safety-contract'],
   ['web', '@repo/safety-contract'],
+  ['api', '@repo/safety-util'],
   ['@repo/notifications-contract', '@repo/eslint-config'],
   ['@repo/notifications-contract', '@repo/tsconfig', 'implicit'],
   ['@repo/notifications-data-access', '@repo/eslint-config'],
@@ -178,6 +183,7 @@ const MANIFESTS = {
     },
   },
   '@repo/safety-contract': { dependencies: { zod: '^4' } },
+  '@repo/safety-util': { dependencies: { '@repo/safety-contract': 'workspace:*' } },
   '@repo/notifications-contract': { dependencies: { zod: '^4' } },
   '@repo/notifications-data-access': {
     dependencies: {

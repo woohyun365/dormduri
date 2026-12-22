@@ -121,6 +121,11 @@ export const CI_TARGETS = Object.freeze({
     'ci:typecheck': sharedLibrary,
     'ci:test': sharedLibrary,
   }),
+  '@repo/safety-util': Object.freeze({
+    'ci:lint': sharedLibrary,
+    'ci:typecheck': sharedLibrary,
+    'ci:test': sharedLibrary,
+  }),
   '@repo/notifications-contract': Object.freeze({
     'ci:lint': sharedLibrary,
     'ci:typecheck': sharedLibrary,

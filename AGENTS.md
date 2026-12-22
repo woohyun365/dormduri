@@ -32,7 +32,8 @@
 - `packages/profile`: 프로필 domain library. `packages/profile/contract`는 profile contract와 성별·캠퍼스·단과대·생활 습관 schema,
   `packages/profile/util`은 궁합 점수 순수 규칙
 - `packages/retention`: 보존 domain library. `packages/retention/data-access`는 두 API가 함께 쓰는 RRPD 봉투·key 형식·식별 HMAC·hold·payload parser
-- `packages/safety`: 신고·제재 domain library. `packages/safety/contract`는 회원 신고·조치 고지 contract schema
+- `packages/safety`: 신고·제재 domain library. `packages/safety/contract`는 회원 신고·조치 고지 contract schema,
+  `packages/safety/util`은 신고 상태·전이·회원 결과 순수 규칙
 - `packages/shared`: FE/BE 공유 contract와 schema
 - `packages/eslint-config`·`packages/tsconfig`: 공통 lint·test·build 설정
 - `docs/policies`: 제품·보안·운영 불변 정책

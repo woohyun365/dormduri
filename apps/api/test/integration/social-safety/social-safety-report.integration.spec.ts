@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { notificationPayloadSchemaByKind } from '@repo/notifications-contract';
-import { createReportResponseSchema } from '@repo/safety-contract';
+import { createReportResponseSchema, reportRateLimitErrorSchema } from '@repo/safety-contract';
 import request from 'supertest';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
+import { ReportRepository } from '../../../src/social-safety/reports/repositories/report.repository.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
@@ -14,9 +15,18 @@ import { seedActiveMatchFixture } from '../_support/fixtures/matches.fixture.js'
 import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
 import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
 
+// What one accepted report writes: no candidate event for any reason or risk tier.
+const INTAKE_EVENT_TYPES = [
+  'REPORT_RECEIPT_NOTIFICATION_QUEUED',
+  'REPORT_SUBMITTED',
+  'RETENTION_REFERENCE_RECORDED',
+];
+const HOUR_MS = 60 * 60 * 1000;
+
 describe('Social-safety report intake integration', () => {
   let prisma: PrismaService;
   let authSessionService: AuthSessionService;
+  let reportRepository: ReportRepository;
   let httpServer: Parameters<typeof request>[0];
   let closeApp: (() => Promise<void>) | null = null;
   let cleanupDb: (() => Promise<void>) | null = null;
@@ -29,6 +39,7 @@ describe('Social-safety report intake integration', () => {
     closeApp = () => app.close();
     prisma = prismaService;
     authSessionService = app.get(AuthSessionService);
+    reportRepository = app.get(ReportRepository, { strict: false });
     httpServer = app.getHttpServer() as Parameters<typeof request>[0];
   });
 
@@ -76,6 +87,47 @@ describe('Social-safety report intake integration', () => {
     await expect(prisma.reportCaseEvent.count()).resolves.toBe(0);
     await expect(prisma.userNotification.count()).resolves.toBe(0);
     await expect(prisma.notificationOutboxEvent.count()).resolves.toBe(0);
+  }
+
+  async function reportEventTypes(reportCaseId: string) {
+    const events = await prisma.reportCaseEvent.findMany({
+      where: { reportCaseId },
+      select: { eventType: true },
+    });
+    return events.map(({ eventType }) => eventType).sort();
+  }
+
+  /** Earlier reports of the viewer about other members, received this many hours ago by the database clock. */
+  async function seedEarlierReports(hoursAgo: readonly number[]) {
+    const now = await prisma.getDatabaseNow();
+    const receivedAts = hoursAgo.map((hours) => new Date(now.getTime() - hours * HOUR_MS));
+    await prisma.reportCase.createMany({
+      data: receivedAts.map((receivedAt, index) => ({
+        id: `earlier-report-${index}`,
+        reporterUserId: 'viewer-user',
+        targetType: 'PROFILE' as const,
+        targetId: `earlier-target-${index}`,
+        reason: 'OTHER' as const,
+        riskTier: 'LOW' as const,
+        falseReportDisclaimerAcceptedAt: receivedAt,
+        targetSnapshot: {},
+        receivedAt,
+      })),
+    });
+    return receivedAts;
+  }
+
+  async function submitProfileReport(extra: Record<string, unknown> = {}) {
+    return request(httpServer)
+      .post('/api/reports')
+      .set('Authorization', await authHeader())
+      .send({
+        targetType: 'PROFILE',
+        targetId: 'target-user',
+        reason: 'OTHER',
+        falseReportDisclaimerAccepted: true,
+        ...extra,
+      });
   }
 
   async function seedPendingMatchRequest() {
@@ -148,12 +200,7 @@ describe('Social-safety report intake integration', () => {
     });
 
     await expect(prisma.reportCase.count()).resolves.toBe(1);
-    await expect(
-      prisma.reportCaseEvent.count({ where: { eventType: 'REPORT_SUBMITTED' } }),
-    ).resolves.toBe(1);
-    await expect(
-      prisma.reportCaseEvent.count({ where: { eventType: 'HIGH_RISK_ALERT_CANDIDATE_RECORDED' } }),
-    ).resolves.toBe(1);
+    await expect(reportEventTypes(body.report.id)).resolves.toEqual(INTAKE_EVENT_TYPES);
     const notification = await prisma.userNotification.findFirstOrThrow({
       where: { recipientUserId: 'viewer-user', kind: 'REPORT_RECEIVED' },
     });
@@ -206,6 +253,123 @@ describe('Social-safety report intake integration', () => {
     await expect(
       prisma.reportCaseEvent.count({ where: { eventType: 'REPORT_REPLAYED' } }),
     ).resolves.toBe(1);
+  });
+
+  it('24시간 안의 열째 신고까지 접수하고 열한째는 429로 막으며 함께 요청한 차단도 하지 않는다', async () => {
+    const receivedAts = await seedEarlierReports([1, 2, 3, 4, 5, 6, 7, 8, 20]);
+
+    const tenth = await submitProfileReport();
+    expect(tenth.status).toBe(201);
+
+    const eleventh = await submitProfileReport({
+      reason: 'THREAT',
+      optionalAction: 'BLOCK_TARGET',
+    });
+    expect(eleventh.status).toBe(429);
+    const error = reportRateLimitErrorSchema.parse(eleventh.body);
+    const retryAt = receivedAts[8]!.getTime() + 24 * HOUR_MS;
+    expect(new Date(error.retryAt).getTime()).toBe(retryAt);
+    const retryAfter = Number(eleventh.headers['retry-after']);
+    expect(eleventh.body).toMatchObject({ retryAfterSeconds: retryAfter });
+    expect(retryAfter).toBeGreaterThan(3.9 * 3_600);
+    expect(retryAfter).toBeLessThanOrEqual(4 * 3_600);
+
+    await expect(prisma.reportCase.count()).resolves.toBe(10);
+    await expect(prisma.userBlock.count()).resolves.toBe(0);
+    await expect(
+      prisma.userNotification.count({ where: { kind: 'REPORT_RECEIVED' } }),
+    ).resolves.toBe(1);
+  });
+
+  it('24시간이 지난 신고와 열린 신고에 합쳐진 재전송은 한도에 세지 않는다', async () => {
+    await seedEarlierReports([1, 2, 3, 4, 5, 6, 7, 8, 24]);
+
+    expect((await submitProfileReport()).status).toBe(201);
+    for (let resend = 0; resend < 3; resend += 1) {
+      const merged = await submitProfileReport();
+      expect(merged.status).toBe(201);
+      expect(createReportResponseSchema.parse(merged.body).received).toBe(false);
+    }
+    expect((await submitProfileReport({ reason: 'SPAM_OR_AD' })).status).toBe(201);
+
+    // Ten new reports are inside the window now. A resend still merges, only a new one is refused.
+    expect((await submitProfileReport()).status).toBe(201);
+    expect((await submitProfileReport({ reason: 'THREAT' })).status).toBe(429);
+  });
+
+  it('아홉 건 뒤 동시에 보낸 새 신고 둘은 하나만 접수되어 한도를 넘지 않는다', async () => {
+    await seedEarlierReports([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    // Neither transaction goes on until both have counted nine reports, so the two always overlap.
+    const count = reportRepository.listRecentReceivedAts.bind(reportRepository);
+    let release = () => {};
+    const bothCounted = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const spy = vi
+      .spyOn(reportRepository, 'listRecentReceivedAts')
+      .mockImplementation(async (input) => {
+        const receivedAts = await count(input);
+        if (spy.mock.calls.length >= 2) release();
+        await bothCounted;
+        return receivedAts;
+      });
+
+    const responses = await Promise.all([
+      submitProfileReport({ reason: 'OTHER' }),
+      submitProfileReport({ reason: 'THREAT' }),
+    ]).finally(() => spy.mockRestore());
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 429]);
+    await expect(prisma.reportCase.count()).resolves.toBe(10);
+  });
+
+  it('검토 중인 신고에는 재전송이 합쳐지고, 처리가 끝난 신고 뒤에는 같은 신고를 새로 접수한다', async () => {
+    const first = createReportResponseSchema.parse((await submitProfileReport()).body);
+    const now = await prisma.getDatabaseNow();
+    await prisma.reportCase.update({
+      where: { id: first.report.id },
+      data: { status: 'IN_REVIEW', reviewStartedAt: now },
+    });
+
+    const merged = createReportResponseSchema.parse((await submitProfileReport()).body);
+    expect(merged).toMatchObject({
+      received: false,
+      report: { id: first.report.id, status: 'RECEIVED' },
+    });
+
+    await prisma.reportCase.update({
+      where: { id: first.report.id },
+      data: { status: 'RESOLVED', closedAt: now, resolution: 'NO_ACTION' },
+    });
+    const again = createReportResponseSchema.parse((await submitProfileReport()).body);
+    expect(again.received).toBe(true);
+    expect(again.report.id).not.toBe(first.report.id);
+    await expect(prisma.reportCase.count()).resolves.toBe(2);
+  });
+
+  it('고위험 신고 접수만으로 피신고인의 상태·고지·알림이 바뀌지 않고 접수 응답과 알림에 위험 등급이 없다', async () => {
+    const targetBefore = await prisma.seasonParticipant.findUniqueOrThrow({
+      where: { id: 'target-participant' },
+    });
+    const response = await submitProfileReport({ reason: 'THREAT', detail: '위협 신고 상세' });
+    expect(response.status).toBe(201);
+
+    await expect(
+      prisma.seasonParticipant.findUniqueOrThrow({ where: { id: 'target-participant' } }),
+    ).resolves.toEqual(targetBefore);
+    const notices = await request(httpServer)
+      .get('/api/enforcements')
+      .set('Authorization', await authHeader('target-user', 'target@kangwon.ac.kr'))
+      .expect(200);
+    expect(notices.body).toMatchObject({ items: [] });
+
+    const notifications = await prisma.userNotification.findMany();
+    expect(notifications.map(({ recipientUserId, kind }) => [recipientUserId, kind])).toEqual([
+      ['viewer-user', 'REPORT_RECEIVED'],
+    ]);
+    for (const shown of [response.body, notifications[0]?.payload]) {
+      expect(JSON.stringify(shown)).not.toMatch(/riskTier|HIGH|resolution|outcome|위협 신고 상세/u);
+    }
   });
 
   it('report가 충돌로 재시도를 다 쓰면 503과 Retry-After를 주고 아무것도 남기지 않으며, 다시 보내면 접수된다', async () => {
@@ -437,7 +601,7 @@ describe('Social-safety report intake integration', () => {
     ).resolves.toMatchObject({ hiddenReasonCode: 'SAFETY_REVIEW' });
   });
 
-  it('FALSE_PROFILE profile report는 feedback candidate만 기록하고 실제 feedback notification은 발송하지 않는다', async () => {
+  it('FALSE_PROFILE profile report는 접수 사건만 기록하고 접수 알림 말고 다른 알림을 만들지 않는다', async () => {
     const response = await request(httpServer)
       .post('/api/reports')
       .set('Authorization', await authHeader())
@@ -448,13 +612,9 @@ describe('Social-safety report intake integration', () => {
         falseReportDisclaimerAccepted: true,
       })
       .expect(201);
-    createReportResponseSchema.parse(response.body);
+    const body = createReportResponseSchema.parse(response.body);
 
-    await expect(
-      prisma.reportCaseEvent.count({
-        where: { eventType: 'PROFILE_MISMATCH_FEEDBACK_CANDIDATE_RECORDED' },
-      }),
-    ).resolves.toBe(1);
+    await expect(reportEventTypes(body.report.id)).resolves.toEqual(INTAKE_EVENT_TYPES);
     await expect(
       prisma.userNotification.count({ where: { kind: { not: 'REPORT_RECEIVED' } } }),
     ).resolves.toBe(0);
