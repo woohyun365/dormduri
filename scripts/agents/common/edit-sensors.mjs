@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { workspaceRoot } from '../../artifacts/workspace-layout.mjs';
+import { readGit } from './read-git.mjs';
 import {
   REVIEW_BINDING_PATH,
   REVIEW_CRITERIA_DIR,
@@ -245,21 +246,19 @@ const workspaceOf = (path) =>
 const missingPrerequisite = (root, workspace) =>
   workspace.prerequisites.find((path) => !existsSync(join(root, path))) ?? null;
 
-function git(context, args, timeout) {
-  return spawnSync(
-    'git',
-    ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', context.root, ...args],
-    {
-      env: { ...process.env, ...context.env },
-      encoding: 'utf8',
-      timeout,
-      maxBuffer: 16 * 1024 * 1024,
-    },
-  );
-}
 const inHead = (context, path) =>
-  git(context, ['cat-file', '-e', `HEAD:${path}`], Math.max(context.deadline - Date.now(), 1))
-    .status === 0;
+  spawnSync('git', ['-C', context.root, 'cat-file', '-e', `HEAD:${path}`], {
+    env: { ...process.env, ...context.env },
+    timeout: Math.max(context.deadline - Date.now(), 1),
+  }).status === 0;
+// The tracked files that differ from HEAD with their status, read on a copy of the index.
+const changesSinceHead = (context, timeout) =>
+  readGit(context.root, ['diff', '--name-status', '--no-renames', '-z', 'HEAD'], {
+    env: { ...process.env, ...context.env },
+    encoding: 'utf8',
+    timeout,
+    maxBuffer: 16 * 1024 * 1024,
+  });
 
 function formatCheck(context, row) {
   return context.files
@@ -345,7 +344,7 @@ function testsDeleted(context, row) {
   }
   const left = context.deadline - Date.now();
   if (left <= 0) return [{ result: 'timeout', file: null, detail: 'git' }];
-  const diff = git(context, ['diff', '--name-status', '--no-renames', '-z', 'HEAD'], left);
+  const diff = changesSinceHead(context, left);
   if (diff.error?.code === 'ETIMEDOUT') return [{ result: 'timeout', file: null, detail: 'git' }];
   if (diff.error || diff.status !== 0)
     return [{ result: 'error', file: null, detail: `git diff exit ${diff.status}` }];
@@ -645,11 +644,7 @@ export function recordParentBaseline({
       if (error.code !== 'EEXIST') throw error;
     }
   };
-  const diff = git(
-    context,
-    ['diff', '--name-status', '--no-renames', '-z', 'HEAD'],
-    Math.max(1, Math.min(limitMs, BASELINE_LIMIT_MS)),
-  );
+  const diff = changesSinceHead(context, Math.max(1, Math.min(limitMs, BASELINE_LIMIT_MS)));
   if (diff.error?.code === 'ETIMEDOUT') {
     write({ timedOut: true });
     appendEditSensorActivation(

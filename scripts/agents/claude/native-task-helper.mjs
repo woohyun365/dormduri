@@ -38,6 +38,7 @@ import {
 } from '../common/review-adjudication.mjs';
 import { PLAN_ROOT } from '../common/plan-store.mjs';
 import { evidenceSummary, runnerGapIssues } from '../common/evidence-summary.mjs';
+import { readGitOutput } from '../common/read-git.mjs';
 import {
   prejudgmentPhraseMatches,
   prejudgmentWarning,
@@ -1012,7 +1013,7 @@ function referencePathIssues(root, references, paths) {
       return [`reference-path-invalid: ${path} is not a repository file or directory`];
     if (paths.some((subjectPath) => overlapping(path, subjectPath)))
       return [`reference-path-in-paths: ${path} overlaps a subject path`];
-    const dirty = gitOutput(root, [
+    const dirty = worktreeOutput(root, [
       'status',
       '--porcelain=v1',
       '-z',
@@ -1511,7 +1512,7 @@ function readSourceText(root, path) {
 function evidenceClaims(root, subject, commit) {
   const pathspecs = subject.selectionPaths.map(literalPathspec);
   const tracked = nulList(
-    gitOutput(root, ['diff', '--name-only', '-z', commit, '--', ...pathspecs]),
+    worktreeOutput(root, ['diff', '--name-only', '-z', commit, '--', ...pathspecs]),
   );
   const untracked = nulList(
     gitOutput(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', ...pathspecs]),
@@ -1522,7 +1523,9 @@ function evidenceClaims(root, subject, commit) {
   const tokens = [];
   for (const path of documents) {
     const added = tracked.includes(path)
-      ? lineList(gitOutput(root, ['diff', '-U0', commit, '--', literalPathspec(path)]).toString())
+      ? lineList(
+          worktreeOutput(root, ['diff', '-U0', commit, '--', literalPathspec(path)]).toString(),
+        )
           .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
           .map((line) => line.slice(1))
       : lineList(readSourceText(root, path));
@@ -2134,14 +2137,16 @@ function reviewerPrompt(
 // The working tree a round was reviewed at, small enough to keep per review: HEAD and the content
 // digest of every file that differs from it (tracked changes and untracked files, never ignored ones).
 const SCOPE_SCHEMA = 'claude-review-scope/v1';
+const GIT_LIMITS = { maxBuffer: 64 * 1024 * 1024, timeout: 10000 };
 // A lookup that may fail on purpose passes quiet, so git's stderr stays in the thrown error instead of the terminal.
 const gitOutput = (root, args, { quiet = false } = {}) =>
   execFileSync('git', ['-c', 'core.fsmonitor=false', ...args], {
     cwd: root,
-    maxBuffer: 64 * 1024 * 1024,
-    timeout: 10000,
+    ...GIT_LIMITS,
     ...(quiet ? { stdio: ['ignore', 'pipe', 'pipe'] } : {}),
   });
+// A status or diff of the working tree, read on a copy of the index.
+const worktreeOutput = (root, args) => readGitOutput(root, args, GIT_LIMITS);
 const contentDigest = (bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 // A file's content as Git stores it: a symlink by its link text. Null when it is not there.
 function workingFileDigest(root, path) {
@@ -2165,7 +2170,7 @@ const nulList = (bytes) => bytes.toString().split('\0').filter(Boolean);
 function workingTreeState(root) {
   const headSHA = gitOutput(root, ['rev-parse', 'HEAD']).toString().trim();
   const paths = new Set([
-    ...nulList(gitOutput(root, ['diff', '--name-only', '-z', 'HEAD'])),
+    ...nulList(worktreeOutput(root, ['diff', '--name-only', '-z', 'HEAD'])),
     ...nulList(gitOutput(root, ['ls-files', '-z', '--others', '--exclude-standard'])),
   ]);
   return {
