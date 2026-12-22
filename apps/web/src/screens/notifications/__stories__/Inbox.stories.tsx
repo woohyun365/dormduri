@@ -81,6 +81,17 @@ const olderRows: NotificationRow[] = [
   },
 ];
 
+const resolvedRow: NotificationRow = {
+  id: 'n9',
+  kind: 'SUPPORT_TICKET_RESOLVED',
+  subject: '학교 메일을 바꿨어요',
+  sender: '돔두리 운영팀',
+  at: '방금',
+  day: 'today',
+  unread: true,
+  path: '/support/inquiries/t-88',
+};
+
 const list = (value: readonly NotificationRow[], changes: Partial<InboxList> = {}): InboxList => ({
   read: { status: 'ready', value: { rows: value, hasMore: false } },
   more: 'idle',
@@ -114,6 +125,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const List: Story = { name: '목록' };
+export const InquiryEnded: Story = {
+  name: '문의 처리 끝',
+  args: {
+    all: list([resolvedRow, ...olderRows]),
+    unread: list([resolvedRow]),
+    unreadCount: 1,
+  },
+};
 export const AllRead: Story = {
   name: '모두 읽음',
   args: { all: list(readAll(rows)), unread: list([]), unreadCount: 0 },
