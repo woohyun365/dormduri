@@ -40,6 +40,7 @@ COPY packages/notifications/contract/package.json packages/notifications/contrac
 COPY packages/notifications/data-access/package.json packages/notifications/data-access/package.json
 COPY packages/profile/contract/package.json packages/profile/contract/package.json
 COPY packages/account/contract/package.json packages/account/contract/package.json
+COPY packages/account/data-access/package.json packages/account/data-access/package.json
 COPY packages/retention/data-access/package.json packages/retention/data-access/package.json
 COPY packages/shared/package.json packages/shared/package.json
 COPY packages/support/data-access/package.json packages/support/data-access/package.json
@@ -57,6 +58,7 @@ COPY packages/notifications/contract packages/notifications/contract
 COPY packages/notifications/data-access packages/notifications/data-access
 COPY packages/profile/contract packages/profile/contract
 COPY packages/account/contract packages/account/contract
+COPY packages/account/data-access packages/account/data-access
 COPY packages/retention/data-access packages/retention/data-access
 COPY packages/shared packages/shared
 COPY packages/support/data-access packages/support/data-access
@@ -71,6 +73,7 @@ RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/notifications/cont
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/notifications/data-access/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/profile/contract/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/account/contract/tsconfig.json
+RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/account/data-access/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/retention/data-access/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/shared/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/support/data-access/tsconfig.json

@@ -111,6 +111,7 @@ export const ROWS = Object.freeze([
       '@repo/notifications-data-access',
       '@repo/retention-data-access',
       '@repo/support-data-access',
+      '@repo/account-data-access',
       '@repo/database',
     ],
   },

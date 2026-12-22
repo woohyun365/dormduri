@@ -37,6 +37,7 @@ const TAGS = {
   '@repo/profile-contract': ['scope:profile', 'type:contract'],
   '@repo/profile-util': ['scope:profile', 'type:util'],
   '@repo/account-contract': ['scope:account', 'type:contract'],
+  '@repo/account-data-access': ['scope:account', 'type:data-access-api'],
   '@repo/retention-data-access': ['scope:retention', 'type:data-access-api'],
   '@repo/safety-contract': ['scope:safety', 'type:contract'],
   '@repo/safety-util': ['scope:safety', 'type:util'],
@@ -106,6 +107,11 @@ const WORKSPACE_EDGES = [
   ['@repo/support-data-access', '@repo/tsconfig', 'implicit'],
   ['api', '@repo/support-data-access'],
   ['backoffice-api', '@repo/support-data-access'],
+  ['@repo/account-data-access', '@repo/eslint-config'],
+  ['@repo/account-data-access', '@repo/account-contract'],
+  ['@repo/account-data-access', '@repo/database'],
+  ['@repo/account-data-access', '@repo/tsconfig', 'implicit'],
+  ['backoffice-api', '@repo/account-data-access'],
   ['@repo/shared', '@repo/eslint-config'],
   ['@repo/shared', '@repo/account-contract'],
   ['@repo/shared', '@repo/legal-contract'],
@@ -200,6 +206,9 @@ const MANIFESTS = {
     },
   },
   '@repo/support-data-access': { dependencies: { '@repo/database': 'workspace:*' } },
+  '@repo/account-data-access': {
+    dependencies: { '@repo/account-contract': 'workspace:*', '@repo/database': 'workspace:*' },
+  },
   '@repo/shared': {
     dependencies: {
       '@repo/account-contract': 'workspace:*',
@@ -437,6 +446,30 @@ test('the support data-access library may use the database package only, and onl
       '@repo/support-data-access [scope:support] may not depend on @repo/shared [scope:shared,type:contract] (static)',
       '@repo/support-data-access [type:data-access-api] may not depend on @repo/notifications-data-access [scope:notifications,type:data-access-api] (static)',
       'web [type:app-web] may not depend on @repo/support-data-access [scope:support,type:data-access-api] (static)',
+    ],
+  );
+});
+
+// The account library reads members for the backoffice API. The account contract shares its scope, not its type: a contract never
+// reaches the library, so no Web gets the database through it.
+test('the account data-access library may use its contract and the database, and no Web or contract may use it', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['@repo/account-data-access', '@repo/shared'],
+          ['@repo/account-contract', '@repo/account-data-access'],
+          ['web', '@repo/account-data-access'],
+          ['backoffice-web', '@repo/account-data-access'],
+        ],
+      }),
+    ),
+    [
+      '@repo/account-contract [type:contract] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
+      '@repo/account-data-access [scope:account] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+      'backoffice-web [type:app-web] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
+      'web [type:app-web] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
     ],
   );
 });

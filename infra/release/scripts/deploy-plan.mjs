@@ -104,6 +104,7 @@ export const SERVICES = Object.freeze({
       'packages/legal/util/**',
       'packages/profile/contract/**',
       'packages/account/contract/**',
+      'packages/account/data-access/**',
       'packages/notifications/contract/**',
       'packages/notifications/data-access/**',
       'packages/retention/data-access/**',

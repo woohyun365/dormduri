@@ -29,7 +29,10 @@ const CONTENT_PERMISSIONS: readonly BackofficePermission[] = [
   'admin:faq:publish',
 ];
 
-/** Inquiries, reports and appeals; each opens member personal data, so their body routes write a target-view audit. */
+/**
+ * Inquiries, reports, appeals and member operations; each opens member personal data, so their body routes write a
+ * target-view audit.
+ */
 const SUPPORT_PERMISSIONS: readonly BackofficePermission[] = [
   'admin:operations:read',
   'admin:support:read',
@@ -37,11 +40,17 @@ const SUPPORT_PERMISSIONS: readonly BackofficePermission[] = [
   'admin:report:read',
   'admin:report:decide',
   'admin:appeal:decide',
+  'admin:user:read',
+  'admin:user:session-end',
+  'admin:user:nickname-enforce',
+  'admin:user:academic-grant',
+  'admin:moderation:term-write',
+  'admin:moderation:nickname-review',
 ];
 
 /**
  * Role bundles. The owner role also holds both legal permissions and every operation permission. The content role
- * holds no permission that opens member personal data (inquiries, reports, appeals, the operations summary). Only the
+ * holds no permission that opens member personal data (inquiries, reports, appeals, members, the operations summary). Only the
  * retention officer holds the restricted permissions; the owner decides its requests and never opens retained data (OA-R11).
  */
 export const ROLE_PERMISSIONS: Readonly<Record<AdminRole, readonly BackofficePermission[]>> = {
