@@ -1,9 +1,5 @@
 import { z } from 'zod';
-import {
-  accessRequestApproveRequestSchema,
-  accessRequestRejectRequestSchema,
-  accessRequestStatusSchema,
-} from '../contract.js';
+import { accessRequestStatusSchema } from '../contract.js';
 
 /**
  * Retained personal data (RRPD) requests of the backoffice (docs/policies/operator-access.md OA-R11,
@@ -96,6 +92,9 @@ export const retentionEvidenceDocumentNumberSchema = z
 
 /** The most targets one request names; they are opened or held together. */
 export const RETENTION_REQUEST_MAX_TARGETS = 1000;
+
+/** How long after its approval a disclosure request can be opened, once (OA-R11). */
+export const RETENTION_DISCLOSURE_WINDOW_HOURS = 24;
 
 const targetIdsSchema = z
   .array(idSchema)
@@ -200,10 +199,22 @@ export const retentionRequestCreateSchema = z.discriminatedUnion('kind', [
   holdReleaseRequestCreateSchema,
 ]);
 
-// Approve and reject read like the role and legal requests. The single-approver exception takes the evidence document
-// number in place of a reason (OA-R11), so its reason may stay empty.
-export const retentionRequestApproveRequestSchema = accessRequestApproveRequestSchema;
-export const retentionRequestRejectRequestSchema = accessRequestRejectRequestSchema;
+/** Why an approver rejects a request. A code, so no personal data slips into a sentence (OA-R7). */
+export const retentionRequestRejectReasonSchema = z.enum([
+  'EVIDENCE_NOT_CONFIRMED',
+  'REASON_TARGET_MISMATCH',
+  'TARGET_TOO_BROAD',
+  'WRONG_TARGET',
+  'DUPLICATE_REQUEST',
+]);
+
+// An approval has no reason to write: the single-approver exception takes the evidence document number of the request in
+// its place (OA-R11).
+export const retentionRequestApproveRequestSchema = z.strictObject({ contentDigest: digestSchema });
+export const retentionRequestRejectRequestSchema = z.strictObject({
+  contentDigest: digestSchema,
+  reason: retentionRequestRejectReasonSchema,
+});
 
 const pageQueryShape = {
   beforeTime: isoDateTimeSchema.optional(),
@@ -227,21 +238,34 @@ export const retentionRequestListQuerySchema = z
  * A request as listed and decided. `content` is what the request names; the digest covers it. `consumedAt` is when the
  * approved request was opened or carried out; an approved request without it is still waiting to run.
  */
-export const retentionRequestSchema = z.object({
-  id: idSchema,
-  kind: retentionRequestKindSchema,
-  status: accessRequestStatusSchema,
-  contentDigest: digestSchema,
-  content: retentionRequestCreateSchema,
-  requestedByAccountId: idSchema,
-  expiresAt: isoDateTimeSchema,
-  decidedByAccountId: idSchema.nullable(),
-  closedAt: isoDateTimeSchema.nullable(),
-  decisionReason: z.string().nullable(),
-  selfApproved: z.boolean(),
-  consumedAt: isoDateTimeSchema.nullable(),
-  createdAt: isoDateTimeSchema,
-});
+export const retentionRequestSchema = z
+  .object({
+    id: idSchema,
+    kind: retentionRequestKindSchema,
+    status: accessRequestStatusSchema,
+    contentDigest: digestSchema,
+    content: retentionRequestCreateSchema,
+    /**
+     * How many vault objects of each kind a disclosure request named when it was made, so an approver who cannot look
+     * them up can judge the request. Empty for retained identities and hold requests, and for an old request whose
+     * audit event, which keeps the counts, is gone.
+     */
+    vaultObjectCounts: z.array(
+      z.object({ target: retainedVaultObjectTargetSchema, count: z.number().int().min(1) }),
+    ),
+    requestedByAccountId: idSchema,
+    expiresAt: isoDateTimeSchema,
+    decidedByAccountId: idSchema.nullable(),
+    closedAt: isoDateTimeSchema.nullable(),
+    decisionReason: retentionRequestRejectReasonSchema.nullable(),
+    selfApproved: z.boolean(),
+    consumedAt: isoDateTimeSchema.nullable(),
+    createdAt: isoDateTimeSchema,
+  })
+  .refine((request) => request.kind === request.content.kind, {
+    path: ['content', 'kind'],
+    message: 'the content is of another kind',
+  });
 
 export const retentionRequestListResponseSchema = z.object({
   requests: z.array(retentionRequestSchema),
@@ -251,10 +275,13 @@ export const retentionRequestDetailResponseSchema = z.object({ request: retentio
 export const retentionDecisionResponseSchema = z.object({ request: retentionRequestSchema });
 
 /**
- * Finds the retained identities of an email, to name them in a request. The email goes in the body, so it is in no URL;
- * the API keeps only the ids it found in the audit.
+ * Finds the retained identities of an email, or one by its id, to name them in a request. The email and the ids go in the
+ * body, so they are in no URL; the API keeps only the ids it found in the audit.
  */
-export const retentionLookupRequestSchema = z.strictObject({ email: emailSchema });
+export const retentionLookupRequestSchema = z.union([
+  z.strictObject({ email: emailSchema }),
+  z.strictObject({ retainedIdentityId: idSchema }),
+]);
 
 /** What a lookup shows: ids, deadlines and hold reasons, never the identifier payload. */
 export const retentionLookupResponseSchema = z.object({
@@ -267,6 +294,37 @@ export const retentionLookupResponseSchema = z.object({
       activeHoldReasons: z.array(retentionCaseReasonSchema),
     }),
   ),
+});
+
+/**
+ * Finds the vault objects of one kind that a retained identity has, newest first, or one object by its id. Sent in the
+ * body like the identity lookup, so `limit` is a number and not query text.
+ */
+export const retentionVaultObjectLookupRequestSchema = z.union([
+  z
+    .strictObject({
+      retainedIdentityId: idSchema,
+      target: retainedVaultObjectTargetSchema,
+      ...pageQueryShape,
+      limit: z.number().int().min(1).max(100).default(50),
+    })
+    .refine(cursorComplete, cursorMessage),
+  z.strictObject({ retainedVaultObjectId: idSchema }),
+]);
+
+/** What a vault object lookup shows: id, kind, times and hold reasons, never the retained payload or another id. */
+export const retentionVaultObjectLookupResponseSchema = z.object({
+  objects: z.array(
+    z.object({
+      retainedVaultObjectId: idSchema,
+      target: retainedVaultObjectTargetSchema,
+      retainedAt: isoDateTimeSchema,
+      /** null while an unreleased hold has no end. */
+      disposeAfter: isoDateTimeSchema.nullable(),
+      activeHoldReasons: z.array(retentionCaseReasonSchema),
+    }),
+  ),
+  nextPage: pageCursorSchema.nullable(),
 });
 
 /**
@@ -311,10 +369,17 @@ export type RetainedVaultObjectTarget = z.infer<typeof retainedVaultObjectTarget
 export type RetainedIdentityItem = z.infer<typeof retainedIdentityItemSchema>;
 export type RetentionTarget = z.infer<typeof retentionTargetSchema>;
 export type RetentionRequestCreate = z.infer<typeof retentionRequestCreateSchema>;
+export type RetentionRequestRejectReason = z.infer<typeof retentionRequestRejectReasonSchema>;
 export type RetentionRequestApproveRequest = z.infer<typeof retentionRequestApproveRequestSchema>;
 export type RetentionRequestRejectRequest = z.infer<typeof retentionRequestRejectRequestSchema>;
 export type RetentionRequestListQuery = z.infer<typeof retentionRequestListQuerySchema>;
 export type RetentionRequest = z.infer<typeof retentionRequestSchema>;
 export type RetentionLookupRequest = z.infer<typeof retentionLookupRequestSchema>;
 export type RetentionLookupResponse = z.infer<typeof retentionLookupResponseSchema>;
+export type RetentionVaultObjectLookupRequest = z.infer<
+  typeof retentionVaultObjectLookupRequestSchema
+>;
+export type RetentionVaultObjectLookupResponse = z.infer<
+  typeof retentionVaultObjectLookupResponseSchema
+>;
 export type RetentionDisclosureResponse = z.infer<typeof retentionDisclosureResponseSchema>;
