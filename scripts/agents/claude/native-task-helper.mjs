@@ -2966,7 +2966,12 @@ export function buildClaudeNativeReview(
         '.stop-analysis.json',
       );
     writeClaudeReviewPacket(root, member.reviewId, member.contextBytes, '.context.json');
-    writeClaudeReviewPacket(root, member.reviewId, openingRecord(member.reviewId), OPEN_SUFFIX);
+    writeClaudeReviewPacket(
+      root,
+      member.reviewId,
+      openingRecord(member.reviewId, group && { groupId, reviewers: group.size }),
+      OPEN_SUFFIX,
+    );
   }
   // The review point of the edit-time sensor records (evaluation input); a record failure never fails the review.
   if (subject.prejudgment?.length && typeof (sessionId ?? subject.sessionId) === 'string')
@@ -3823,9 +3828,10 @@ function reviewPacketStatus(state, root) {
 // the check. A Parent subject's review id comes from its packet file line, a native subject's from its
 // packet id, as registration takes them.
 // The review id of a reviewer task: a Parent reviewer prompt's packet file line, or a native subject reviewer's packet id.
+const packetReviewId = (packet) =>
+  /^review-([a-z0-9]{8}-[a-f0-9]{8})$/u.exec(packet?.packetId)?.[1];
 const taskReviewId = (root, record) =>
-  claudeReviewPromptId(root, record.prompt) ??
-  /^review-([a-z0-9]{8}-[a-f0-9]{8})$/u.exec(record.independentReview?.packet?.packetId)?.[1];
+  claudeReviewPromptId(root, record.prompt) ?? packetReviewId(record.independentReview?.packet);
 function reviewExtractStatus(state, root, { suffix, key, named = false }) {
   // The caller prompt as registered; the invocation prompt also carries the registry marker.
   const { prompt } = state.record;
@@ -3903,9 +3909,19 @@ const OPEN_SUFFIX = '.open.json';
 const CONFIRM_SUFFIX = '.confirm.json';
 // The opening record names the closing record, so a packet with it is open until <reviewId>.settled.json exists.
 // `confirm: 1` says a PASS of this packet closes only when the Parent has settled every line to confirm (OSS-RL P9);
-// a packet registered without it is settled in one step.
-const openingRecord = (reviewId) =>
-  `${JSON.stringify({ reviewId, closedBy: `${reviewId}${SETTLED_SUFFIX}`, confirm: 1 }, null, 2)}\n`;
+// a packet registered without it is settled in one step. `group` names the first-round group of a member, so the PASS
+// line check finds the packets of the other members (review-snapshot-check.mjs).
+const openingRecord = (reviewId, group) =>
+  `${JSON.stringify(
+    {
+      reviewId,
+      closedBy: `${reviewId}${SETTLED_SUFFIX}`,
+      confirm: 1,
+      ...(group ? { group } : {}),
+    },
+    null,
+    2,
+  )}\n`;
 // A record beside the packet: undefined without the file, null when it cannot be read.
 function packetRecord(root, reviewId, suffix) {
   const full = join(root, reviewPacketPath(root, reviewId, suffix).path);
@@ -3915,6 +3931,19 @@ function packetRecord(root, reviewId, suffix) {
   } catch {
     return null;
   }
+}
+// A record the confirm rule is read from: one that is there but no JSON object stops the settlement, since it may hold
+// what the rule needs (the marker, the lines, a raised outcome).
+function confirmRecord(root, reviewId, suffix) {
+  const record = packetRecord(root, reviewId, suffix);
+  if (
+    record !== undefined &&
+    (record === null || typeof record !== 'object' || Array.isArray(record))
+  )
+    throw new TypeError(
+      `review-record-unreadable: ${reviewPacketPath(root, reviewId, suffix).path} is no JSON object; build a new review and review again`,
+    );
+  return record;
 }
 // A Parent reviewer's response is its result when it is one text whose result JSON text (the whole text, or the one
 // fenced block that ends it: claudeResultJsonText) is one JSON object of this review's result template (schemaVersion,
@@ -3959,7 +3988,8 @@ function packetSettledBy(root, reviewId) {
 // errors). A later settlement replaces it, so the record is the latest settlement: the same reviewer settled again, or
 // for a native subject reviewer another task of the same packet (a Parent reviewer packet another task settled is
 // refused before this, review-packet-settled). A target that is not a regular file is refused as for the packet files.
-// `confirm` is how the Parent settled the lines of a PASS that had some (settledConfirm).
+// `confirm` is how the Parent settled the lines of a PASS that had some (settledConfirm); a packet it raised is not
+// closed any other way (checkStaysRaised).
 function closeReviewPacket(root, reviewId, taskId, { valid, errors, confirm }) {
   const { path } = reviewPacketPath(root, reviewId, SETTLED_SUFFIX);
   const bytes = `${JSON.stringify(
@@ -3982,22 +4012,42 @@ function closeReviewPacket(root, reviewId, taskId, { valid, errors, confirm }) {
 // the packet does not carry the rule or the result is not a PASS.
 function reviewConfirmLines(root, reviewId, taskId, result) {
   if (result?.verdict !== 'PASS' || !Array.isArray(result.findings)) return null;
-  if (reviewId === undefined || packetRecord(root, reviewId, OPEN_SUFFIX)?.confirm !== 1)
+  if (reviewId === undefined || confirmRecord(root, reviewId, OPEN_SUFFIX)?.confirm !== 1)
     return null;
   return confirmLines(taskId, result, reviewCriteriaSeverities(root));
+}
+const isRaised = (root, reviewId) =>
+  reviewId !== undefined &&
+  confirmRecord(root, reviewId, SETTLED_SUFFIX)?.confirm?.outcome === 'raised';
+// The Parent raised a line of this packet's PASS: the defect is fixed and reviewed again (qa.md), so no later settlement
+// of the packet takes that back.
+function checkStaysRaised(root, reviewId, confirm) {
+  if (confirm?.outcome !== 'raised' && isRaised(root, reviewId))
+    throw new TypeError(
+      `review-confirm-raised: the Parent raised a line of the PASS of packet ${reviewId}; fix it and review again`,
+    );
+}
+// Why a PASS of a native subject's reviewer does not count yet, or null: the Parent raised a line of it, or no judgment
+// has settled the lines it has to confirm (a receipt is written only by one that did).
+function passError(root, { id, packet, result, judged }) {
+  const reviewId = packetReviewId(packet);
+  if (isRaised(root, reviewId)) return `review-confirm-raised: ${id}`;
+  return !judged && reviewConfirmLines(root, reviewId, id, result)?.lines.length
+    ? `review-confirm-required: ${id}`
+    : null;
 }
 // The pending record of a Parent reviewer task: its PASS has lines to confirm and the first settle has read it. It stays
 // beside the closing record, so either step can be asked again.
 function pendingConfirm(root, taskId) {
   const reviewId = claudeReviewPromptId(root, reviewerTaskPrompt(root, taskId));
   if (reviewId === undefined) return null;
-  const record = packetRecord(root, reviewId, CONFIRM_SUFFIX);
+  const record = confirmRecord(root, reviewId, CONFIRM_SUFFIX);
   return record?.taskId === taskId ? record : null;
 }
 // What the first settle shows for a pending record, now or asked again: the stored observation and the lines, and the
 // Parent's settlement once the second step has closed the packet.
 function pendingStatus(root, { reviewId, observation, lines, lowWithoutCriterion }) {
-  const closed = packetRecord(root, reviewId, SETTLED_SUFFIX);
+  const closed = confirmRecord(root, reviewId, SETTLED_SUFFIX);
   return {
     ...observation,
     confirmPath: reviewPacketPath(root, reviewId, CONFIRM_SUFFIX).path,
@@ -4039,7 +4089,7 @@ function settledConfirm(root, { taskId, result, lines, adjudication, sameResult 
     if (pending) return pending.lines;
     const reviewId = claudeReviewPromptId(root, reviewerTaskPrompt(root, id));
     const settled =
-      reviewId === undefined ? undefined : packetRecord(root, reviewId, SETTLED_SUFFIX);
+      reviewId === undefined ? undefined : confirmRecord(root, reviewId, SETTLED_SUFFIX);
     return settled?.taskId === id && !settled.confirm ? [] : undefined;
   };
   const violations = validateAdjudication(
@@ -4083,6 +4133,7 @@ function settlePendingConfirm(taskId, adjudication, root) {
     adjudication,
     sameResult: ({ digest }) => digest === resultDigest,
   });
+  checkStaysRaised(root, reviewId, confirm);
   const settledPath = closeReviewPacket(root, reviewId, taskId, {
     valid: true,
     errors: [],
@@ -4469,16 +4520,7 @@ export function settleClaudeNativeTask(
     throw new TypeError(
       `${changed.join(',')}: a review extract differs from its prompt record; build a new review and review again`,
     );
-  const linkedReviewId = linked ? taskReviewId(root, linked.record) : undefined;
-  const linkedClosing =
-    linkedReviewId === undefined ? undefined : packetRecord(root, linkedReviewId, SETTLED_SUFFIX);
-  if (
-    linkedClosing?.taskId === judgment.reviewerTaskId &&
-    linkedClosing?.confirm?.outcome === 'raised'
-  )
-    throw new TypeError(
-      `review-confirm-raised: the Parent raised a line of the PASS of ${judgment.reviewerTaskId}; fix it and review again`,
-    );
+  if (linked) checkStaysRaised(root, taskReviewId(root, linked.record));
   const lane = prepareClaudeWorkflow({
     ...record.input,
     currentSnapshot: observation.finalSnapshot,
@@ -4530,7 +4572,11 @@ export function settleClaudeNativeTask(
       });
     }
   }
-  const completed = completeClaudeNativeTask(taskId, submitted, { root });
+  checkStaysRaised(root, reviewId, confirm);
+  const completed = completeClaudeNativeTask(taskId, submitted, {
+    root,
+    passError: (member) => passError(root, member),
+  });
   // A native subject reviewer's settlement ends with this judgment, which closes its packet.
   const settledPath =
     reviewId !== undefined

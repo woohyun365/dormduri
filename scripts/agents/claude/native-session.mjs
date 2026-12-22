@@ -2879,7 +2879,7 @@ export function completeClaudeNativeTask(
     acceptance = [],
     quoteCheck,
   } = {},
-  { root = process.cwd() } = {},
+  { root = process.cwd(), passError = () => null } = {},
 ) {
   root = realpathSync(root);
   const task = loadTask(root, id),
@@ -3082,6 +3082,7 @@ export function completeClaudeNativeTask(
         id: otherId,
         group: reviewGroupOf(other.invocation),
         packet: other.record.independentReview.packet,
+        judged: existsSync(receiptPath),
         status: 'undispatched',
         result: null,
       };
@@ -3151,6 +3152,11 @@ export function completeClaudeNativeTask(
         if (verdict !== 'PASS')
           nonPassErrors.push(`subject has a delivered non-PASS review: ${otherId}`);
       }
+    }
+    // A PASS sibling blocks too while the caller says it does not count (`passError`: a line the Parent has to confirm).
+    for (const member of siblings) {
+      const error = member.status === 'pass' ? passError(member) : null;
+      if (error) errors.push(error);
     }
     // A non-PASS sibling blocks unless the linked reviewer's first-round group closes it (V1c).
     if (nonPassErrors.length) {

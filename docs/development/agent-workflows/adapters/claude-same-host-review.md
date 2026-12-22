@@ -393,15 +393,17 @@ packet을 처음 정산한 Parent reviewer task의 것입니다. 같은 packet�
 `review-run`으로 새 review를 만듭니다.
 
 등록은 packet마다 같은 디렉터리에 열림 기록 `<reviewId>.open.json`(`reviewId`, 닫힘 기록 이름 `closedBy`, 확정 규칙 표시
-`confirm: 1`)을 씁니다. Reviewer 정산이 끝나면 같은 디렉터리에 닫힘 기록 `<reviewId>.settled.json`(`taskId`·`settledAt`·`valid`·
+`confirm: 1`, 1회차 그룹 구성원이면 `group`의 그룹 id와 구성원 수)을 씁니다. Reviewer 정산이 끝나면 같은 디렉터리에 닫힘 기록 `<reviewId>.settled.json`(`taskId`·`settledAt`·`valid`·
 `observationErrors`, 확정할 줄이 있던 PASS면 `confirm`)을 씁니다. Parent reviewer는 완료 관측이 있는 `settle --task`(확정할 줄이 있으면
 아래 2단계), native subject reviewer는 판정을 준 `settle --task --judgment`가
-정산의 끝이고, 같은 reviewer를 다시 정산하면(native subject reviewer를 다시 판정하는 경우) 마지막 정산으로 다시 씁니다. 완료
+정산의 끝이고, 같은 reviewer를 다시 정산하면(native subject reviewer를 다시 판정하는 경우) 마지막 정산으로 다시 씁니다. 다만
+`confirm.outcome`이 `raised`로 닫힌 packet은 `raised`가 아닌 정산을 `review-confirm-raised`로 거부합니다. 완료
 관측이 없어 거부된 정산이나 native subject reviewer의 관측 정산은 쓰지 않습니다.
 
 열림 기록에 `confirm: 1`이 있는 packet의 PASS에 [확정할 줄](../qa.md#pass-확정)이 있으면 정산은 두 단계입니다. 기본 severity는 정산할
 때의 기준 문서에서 읽습니다. 표시가 없는 packet(이 규칙 전에 등록), PASS가 아닌 결과, 관측 오류가 있는 결과, 확정할 줄이 없는 PASS는
-한 단계로 닫습니다.
+한 단계로 닫습니다. 열림·대기·닫힘 기록이 있는데 JSON object로 읽히지 않으면 확정 규칙을 끄지 않고
+`review-record-unreadable`로 멈추며, 그 packet은 새 review로 다시 리뷰합니다.
 
 1. `settle --task <taskId>`는 결과 파일을 쓰고, 닫힘 기록 대신 대기 기록 `<reviewId>.confirm.json`(`taskId`, 결과 경로와 digest,
    관측 결과, 확정할 줄 `lines`)을 씁니다. 출력은 `confirmPending: true`, `confirmPath`, `confirmLines`, 확인할 수 없는 `low` 수
@@ -415,9 +417,15 @@ packet을 처음 정산한 Parent reviewer task의 것입니다. 같은 packet�
 
 Native subject reviewer는 판정 정산이 한 번뿐이므로 확정할 줄이 있으면 판정에 `reviewAdjudication`이 있어야 하고
 (`review-adjudication-required`) 같은 검사를 지나야 합니다. 결과가 `raised`면 그 reviewer를 연결한 subject 정산은
-`review-confirm-raised`로 거부됩니다. `review-snapshot-check.mjs --result`는 결과 파일 옆에 대기 기록이 있고 확정되지 않았거나
-`raised`인 PASS의 줄을 만들지 않습니다(다른 곳에 복사한 결과 파일은 알 수 없음). `complete`를 직접 부르는 경로는 packet을 닫지 않으므로
-이 규칙 밖입니다.
+`review-confirm-raised`로 거부됩니다. 연결하지 않은 다른 reviewer의 PASS도 같아서, `raised`면 `review-confirm-raised: <task id>`,
+확정할 줄이 있는데 판정하지 않았으면 `review-confirm-required: <task id>`로 subject 정산이 `valid: false`입니다. `complete`를 직접
+부르는 경로는 packet을 닫지 않으므로 이 규칙 밖입니다.
+
+`review-snapshot-check.mjs --result`는 결과 파일 옆 열림 기록에 `confirm: 1`이 있으면 그 packet과, 1회차 그룹이면 그룹의 모든 packet이
+`valid: true`로 닫히고 `raised`가 아닐 때만 PASS 줄을 만듭니다. 그룹의 열림 기록이 구성원 수보다 적거나 기록을 읽을 수 없어도 만들지
+않습니다. 그룹 구성원의 FAIL은 이 검사가 보지 않고 Parent가 회차 처분으로 다룹니다. 알 수 없는 것은 둘입니다: 다른 곳에 복사한 결과
+파일, 그리고 확정할 줄이 없어 한 단계로 닫힌 PASS의 줄(기본 `low` finding, `outside-scope` 미판정)을 Parent가 뒤에 처분 기록에서만 올린
+경우입니다. 뒤의 경우 Parent가 [PASS 확정](../qa.md#pass-확정)대로 그 PASS를 쓰지 않습니다.
 
 열린 리뷰 packet은 `<reviewId>.inputs.json`이 있고 아래 규칙으로 닫히지 않은 것입니다. 대기 기록만 있는 packet도 열린
 packet이고 `confirmPending: true`가 붙습니다. 그래서 promote와 이동은 확정할 때까지 막히고, main thread의 파일 쓰기 확인은 이 표시가

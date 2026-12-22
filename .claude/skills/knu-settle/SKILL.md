@@ -67,8 +67,9 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
   `missing`이면 낮춤 근거가 없거나 받는 종류가 아님)를 냅니다. 아래 처분 기록을 쓴 뒤
   `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native settle --task <taskId> --adjudication <absolute-adjudication-path>)`로
   닫습니다. 이 단계는 지금 source를 보지 않으므로 결함을 고치기 전이나 뒤 어느 때든 부릅니다. 그룹은 구성원마다 첫 정산을 끝내고 처분
-  기록 하나를 쓴 뒤 구성원마다 부릅니다. 출력 `confirm.outcome`이 `raised`면 그 PASS를 쓰지 않고, 고친 뒤 다음 회차로 갑니다. 닫지
-  않았거나 `raised`인 PASS로는 PR의 `리뷰 PASS` 줄을 만들 수 없습니다. Native subject reviewer는 첫 `settle` 결과에 `confirmLines`가
+  기록 하나를 쓴 뒤 구성원마다 부릅니다. 출력 `confirm.outcome`이 `raised`면 그 PASS를 쓰지 않고, 고친 뒤 다음 회차로 갑니다(확정으로
+  되돌리는 정산은 `review-confirm-raised`로 거부). 닫지 않았거나 `raised`인 PASS로는 PR의 `리뷰 PASS` 줄을 만들 수 없고, 1회차 그룹은
+  구성원의 packet이 모두 닫히고 `raised`가 없어야 합니다. Native subject reviewer는 첫 `settle` 결과에 `confirmLines`가
   있으면 처분 기록을 먼저 쓰고 그 root 기준 경로를 판정 파일 `reviewAdjudication`에 적습니다(없으면 `review-adjudication-required`).
 
 ## 회차 처분 기록

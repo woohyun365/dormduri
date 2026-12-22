@@ -428,31 +428,66 @@ test('the PASS line CLI writes none for a clean snapshot and refuses a result th
   assert.match(adapterHead.stderr, /reviewedSnapshot\.headSHA/u);
 });
 
-// P9 R9-4: a PASS whose lines wait for the Parent's confirmation (the pending record beside the result, no closing record)
-// or that the Parent raised cannot be the PR's PASS line.
-test('the PASS line CLI refuses a PASS that waits for confirmation or was raised (P9 R9-4)', (t) => {
+// P9 R9-4: the packet a result was settled in decides whether its PASS is the PR's PASS line. A registration under the
+// confirm rule leaves `<reviewId>.open.json` (`confirm: 1`, and the group of a first-round member); its packet, and every
+// packet of its group, has to be closed as valid without a line the Parent raised.
+test('the PASS line CLI needs every packet of the review closed and not raised (P9 R9-4)', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'knu-review-confirm-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const beside = (suffix, value) =>
-    writeFileSync(join(root, `c542b64e-32855c6a${suffix}`), JSON.stringify(value));
-  beside('.result.json', JSON.parse(readFileSync(resultFixture('claude-pass.json'), 'utf8')));
+  const OWN = 'c542b64e-32855c6a';
+  const write = (name, value) =>
+    writeFileSync(join(root, name), typeof value === 'string' ? value : JSON.stringify(value));
+  const remove = (name) => rmSync(join(root, name));
   const run = () =>
-    spawnSync(
-      process.execPath,
-      [checkScript, '--result', join(root, 'c542b64e-32855c6a.result.json')],
-      { encoding: 'utf8' },
-    );
-  assert.equal(run().status, 0, 'a result without a pending record');
-  beside('.confirm.json', { lines: [{ id: 't#0' }] });
-  for (const [name, closing, reason] of [
-    ['pending', null, /확정 대기/u],
-    ['raised', { confirm: { outcome: 'raised' } }, /raised/u],
-  ]) {
-    if (closing) beside('.settled.json', closing);
-    const refused = run();
-    assert.deepEqual([refused.status, refused.stdout], [2, ''], `P9 R9-4: ${name}`);
-    assert.match(refused.stderr, reason, `P9 R9-4: ${name}`);
+    spawnSync(process.execPath, [checkScript, '--result', join(root, `${OWN}.result.json`)], {
+      encoding: 'utf8',
+    });
+  const passes = (name) => assert.match(run().stdout, /^- 리뷰 PASS: /u, `P9 R9-4: ${name}`);
+  const refused = (name, reason) => {
+    const { status, stdout, stderr } = run();
+    assert.deepEqual([status, stdout], [2, ''], `P9 R9-4: ${name}`);
+    assert.match(stderr, reason, `P9 R9-4: ${name}`);
+  };
+  write(`${OWN}.result.json`, readFileSync(resultFixture('claude-pass.json'), 'utf8'));
+  passes('a result without an open record');
+  write(`${OWN}.confirm.json`, { lines: [] });
+  refused('a pending record without its open record', /읽을 수 없음/u);
+  remove(`${OWN}.confirm.json`);
+  write(`${OWN}.open.json`, { reviewId: OWN });
+  passes('a packet registered before the rule');
+  for (const text of ['{', 'null', '[]']) {
+    write(`${OWN}.open.json`, text);
+    refused(`an open record ${text}`, /읽을 수 없음/u);
   }
-  beside('.settled.json', { confirm: { outcome: 'confirmed' } });
-  assert.match(run().stdout, /^- 리뷰 PASS: /u, 'P9 R9-4: confirmed');
+
+  // The packet itself, then the same states of the other member of its group.
+  const confirmed = { valid: true, confirm: { outcome: 'confirmed' } };
+  const states = (id) => {
+    refused(`${id} not closed`, /닫히지 않은/u);
+    for (const [closing, reason] of [
+      [{ valid: true, confirm: { outcome: 'raised' } }, /raised/u],
+      [{ valid: false }, /관측 오류/u],
+      ['{', /읽을 수 없음/u],
+    ]) {
+      write(`${id}.settled.json`, closing);
+      refused(`${id} closed as ${JSON.stringify(closing)}`, reason);
+    }
+    for (const closing of [{ valid: true }, confirmed]) {
+      write(`${id}.settled.json`, closing);
+      passes(`${id} closed as ${JSON.stringify(closing)}`);
+    }
+  };
+  write(`${OWN}.open.json`, { reviewId: OWN, confirm: 1 });
+  states(OWN);
+  const open = (reviewId, groupId = 'aaaaaaaa') =>
+    write(`${reviewId}.open.json`, { reviewId, confirm: 1, group: { groupId, reviewers: 2 } });
+  open(OWN);
+  open('other-group', 'bbbbbbbb');
+  write('broken.open.json', '{');
+  refused('the other member has no open record', /그룹/u);
+  open('member');
+  states('member');
+  remove('member.settled.json');
+  write('member.open.json', '{');
+  refused('the open record of the other member cannot be read', /그룹/u);
 });

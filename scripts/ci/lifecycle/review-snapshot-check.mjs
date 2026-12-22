@@ -9,11 +9,11 @@
 //
 // Usage: node scripts/ci/lifecycle/review-snapshot-check.mjs --result <review result JSON>
 // Prints the `- 리뷰 PASS: …` line of a PASS result. Exit 0 = printed, 2 = input error (unreadable file, not a PASS,
-// malformed snapshot, a PASS whose lines wait for the Parent's confirmation or were raised).
+// malformed snapshot, a PASS whose packet or first-round group is not closed yet, closed as invalid or raised).
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -178,22 +178,54 @@ export function reviewPassLine(result) {
   return `- 리뷰 PASS: ${value}`;
 }
 
-// A Claude settlement leaves `<reviewId>.confirm.json` beside the result of a PASS with lines the Parent confirms, and
-// its closing record `<reviewId>.settled.json` says how they were settled. Only a confirmed PASS is the PR's PASS. A
-// result without that pending record, or copied elsewhere, is not checked.
+// A JSON object file, or null when it cannot be read as one.
+function jsonObject(path) {
+  try {
+    const value = JSON.parse(readFileSync(path, 'utf8'));
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+// A Claude registration under the confirm rule leaves `<reviewId>.open.json` (`confirm: 1`) beside the result, and the
+// closing record `<reviewId>.settled.json` says how the Parent settled the packet. Only a PASS whose packet, and every
+// packet of its first-round group (`group` in the open record), is closed as valid without a raised line is the PR's
+// PASS. A result with neither that record nor a pending one (`.confirm.json`), so copied elsewhere, and one registered
+// before the rule are not checked.
 function checkConfirmed(resultPath) {
-  const beside = (suffix) => resultPath.replace(/\.result\.json$/u, suffix);
-  if (beside('') === resultPath || !existsSync(beside('.confirm.json'))) return;
-  const settled = existsSync(beside('.settled.json'))
-    ? JSON.parse(readFileSync(beside('.settled.json'), 'utf8'))
-    : null;
-  const outcome = settled?.confirm?.outcome;
-  if (outcome === 'raised')
-    throw new TypeError('Parent가 확정에서 올린 줄이 있는 PASS(raised): 고친 뒤 다음 회차로 감');
-  if (outcome !== 'confirmed')
+  const own = resultPath.replace(/\.result\.json$/u, '');
+  if (own === resultPath) return;
+  if (!['.open.json', '.confirm.json'].some((suffix) => existsSync(`${own}${suffix}`))) return;
+  const open = jsonObject(`${own}.open.json`);
+  if (!open) throw new TypeError(`열림 기록을 읽을 수 없음: ${own}.open.json`);
+  if (open.confirm !== 1) return;
+  const { groupId, reviewers } = open.group ?? {};
+  const packets = groupId
+    ? readdirSync(dirname(resultPath))
+        .filter((name) => name.endsWith('.open.json'))
+        .map((name) => join(dirname(resultPath), name))
+        .filter((path) => jsonObject(path)?.group?.groupId === groupId)
+        .map((path) => path.replace(/\.open\.json$/u, ''))
+    : [own];
+  if (groupId && packets.length !== reviewers)
     throw new TypeError(
-      '확정 대기 중인 PASS: settle --task <id> --adjudication <처분 기록>으로 먼저 닫음',
+      `그룹 ${groupId} 구성원 ${reviewers}명 가운데 열림 기록을 읽은 packet이 ${packets.length}개임`,
     );
+  for (const packet of packets) {
+    const id = basename(packet);
+    if (!existsSync(`${packet}.settled.json`))
+      throw new TypeError(
+        `닫히지 않은 packet ${id}: settle --task <id>로 정산하고, 확정 대기면 --adjudication <처분 기록>으로 닫음`,
+      );
+    const settled = jsonObject(`${packet}.settled.json`);
+    if (!settled) throw new TypeError(`닫힘 기록을 읽을 수 없음: ${packet}.settled.json`);
+    if (settled.confirm?.outcome === 'raised')
+      throw new TypeError(
+        `Parent가 확정에서 올린 줄이 있는 PASS(raised) ${id}: 고친 뒤 다음 회차로 감`,
+      );
+    if (settled.valid !== true)
+      throw new TypeError(`관측 오류로 닫힌 packet ${id}: 그 결과를 쓰지 않음`);
+  }
 }
 
 const isDirectExecution =

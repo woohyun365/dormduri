@@ -153,7 +153,8 @@ PASS 결과에 아래 줄이 있으면 Parent가 줄마다 처분해 확정한 �
   밖입니다. 항목이 없고 `baseSeverity`를 `low`로 적은 finding은 확정하지 않습니다(한계. Claude 정산 출력 `lowWithoutCriterion`이 그 수).
 - 미판정 줄 가운데 `boundary`가 `outside-scope`가 아닌 줄.
 
-Parent가 severity를 `medium` 이상으로 올리거나 미판정 줄을 `raised`로 두면 그 PASS는 쓰지 못하고, 고친 뒤 다음 회차로 갑니다. 받는
+Parent가 severity를 `medium` 이상으로 올리거나 미판정 줄을 `raised`로 두면 그 PASS는 쓰지 못하고, 고친 뒤 다음 회차로 갑니다. 올린
+PASS를 나중에 확정으로 되돌리지 않습니다. 1회차 그룹에서 확정 전이거나 올린 줄이 있는 PASS가 하나라도 있으면 다른 구성원의 PASS도 쓰지 않습니다. 받는
 처분과 결정적 검사는 [처분 기록](./review-criteria/README.md#처분-기록)이, 정산 순서는 host adapter가 정합니다.
 
 ### PASS 뒤 처분

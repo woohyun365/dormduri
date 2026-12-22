@@ -11609,6 +11609,130 @@ test('the settle command takes an adjudication record for the second step (P9 R9
   assert.equal(JSON.parse(run.stdout).confirm.outcome, 'confirmed');
 });
 
+// Asked again after the second step, the first settle shows how the packet closed; a raised PASS stays raised.
+test('a closed packet shows its confirmation and a raised one takes no other settlement (P9 R9-4)', (t) => {
+  const c = confirmReview(t, withLines);
+  c.settle();
+  const { confirm } = c.settle({ adjudication: c.adjudicate() });
+  const again = c.settle();
+  assert.deepEqual(
+    [again.confirmPending, again.confirm, again.settledPath],
+    [false, confirm, c.pathOf('.settled.json')],
+    'P9 R9-3: the first settle after the packet closed',
+  );
+  const raise = (record) => ({
+    ...record,
+    unjudged: [{ ...record.unjudged[0], disposition: 'raised' }, record.unjudged[1]],
+  });
+  // The Parent may still raise a line of a confirmed PASS, not take a raised one back.
+  for (const name of ['raised after confirmed', 'raised again'])
+    assert.equal(
+      c.settle({ adjudication: c.adjudicate(raise) }).confirm.outcome,
+      'raised',
+      `P9 R9-4: ${name}`,
+    );
+  assert.throws(
+    () => c.settle({ adjudication: c.adjudicate() }),
+    /review-confirm-raised/u,
+    'P9 R9-4: a raised PASS is not confirmed later',
+  );
+  assert.equal(c.read('.settled.json').confirm.outcome, 'raised');
+});
+
+test('a record of the confirm rule that cannot be read stops the settlement (P9 R9-1)', (t) => {
+  for (const text of ['{"confirm": 1', 'null', '[]']) {
+    const c = confirmReview(t, withLines);
+    const spoil = (suffix) => {
+      const path = join(c.r.root, c.pathOf(suffix));
+      const bytes = readFileSync(path);
+      writeFileSync(path, text);
+      return () => writeFileSync(path, bytes);
+    };
+    const refused = (suffix, options) =>
+      assert.throws(
+        () => c.settle(options),
+        (error) => error.message.includes(`review-record-unreadable: ${c.pathOf(suffix)}`),
+        `P9 R9-1: ${suffix} ${text}`,
+      );
+    const opened = spoil('.open.json');
+    refused('.open.json');
+    assert.equal(c.has('.settled.json'), false, 'P9 R9-1: nothing is closed');
+    opened();
+    c.settle();
+    const adjudication = c.adjudicate();
+    const waiting = spoil('.confirm.json');
+    refused('.confirm.json');
+    refused('.confirm.json', { adjudication });
+    waiting();
+    c.settle({ adjudication });
+    spoil('.settled.json');
+    refused('.settled.json');
+    refused('.settled.json', { adjudication });
+  }
+});
+
+// Every packet of a first-round group closes before one of its PASS results is the PR's PASS.
+test('a group PASS gives no PASS line while another member waits or was raised (P9 R9-4)', (t) => {
+  const c = confirmReview(t, withLines);
+  c.settle();
+  const built = roundReview(c.r, { reviewRound: 1, composition: 'e2', reviewers: 2 });
+  const { groupId } = built.group;
+  const members = built.reviewers.map((review, at) => {
+    const fileOf = (suffix) => `${PACKET_DIR}/${reviewIdOf(review)}${suffix}`;
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(c.r.root, fileOf('.open.json')), 'utf8')).group,
+      { groupId, reviewers: 2 },
+      'P9 R9-4: the open record names the group',
+    );
+    const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: c.r.root });
+    const result = { ...structuredClone(review.resultTemplate), verdict: 'PASS' };
+    if (at) withLines(result);
+    dispatch(c.r, reviewer, `group-${at}`, JSON.stringify(result));
+    readRows(c.r, `group-${at}-agent`, review.packetFile.path);
+    return { taskId: reviewer.taskId, resultPath: fileOf('.result.json') };
+  });
+  const [clean, lined] = members;
+  const passLine = () =>
+    spawnSync(
+      process.execPath,
+      [
+        resolve(import.meta.dirname, '../../lifecycle/review-snapshot-check.mjs'),
+        '--result',
+        join(c.r.root, clean.resultPath),
+      ],
+      { cwd: c.r.root, encoding: 'utf8' },
+    );
+  const refused = (name) => {
+    const run = passLine();
+    assert.deepEqual([run.status, run.stdout], [2, ''], `P9 R9-4: ${name}`);
+  };
+  assert.ok(c.settle({}, clean.taskId).settledPath);
+  refused('the other member is not settled');
+  assert.equal(c.settle({}, lined.taskId).confirmPending, true);
+  refused('the other member waits');
+  // The record of the review above, renamed to the member's lines.
+  const close = (disposition) =>
+    c.settle(
+      {
+        adjudication: c.adjudicate((record) => ({
+          ...record,
+          reviews: [{ taskId: lined.taskId, resultPath: lined.resultPath }],
+          findings: [{ ...record.findings[0], id: `${lined.taskId}#0` }],
+          unjudged: record.unjudged.map((entry, at) => ({
+            ...entry,
+            id: `${lined.taskId}#u${at}`,
+            ...(at ? {} : { disposition }),
+          })),
+        })),
+      },
+      lined.taskId,
+    );
+  assert.equal(close('parent-checked').confirm.outcome, 'confirmed');
+  assert.match(passLine().stdout, /^- 리뷰 PASS: /u, 'P9 R9-4: every member closed');
+  assert.equal(close('raised').confirm.outcome, 'raised');
+  refused('the other member was raised');
+});
+
 test('a pending packet stays open for promotes and lets the fixes be written (P9 R9-10)', (t) => {
   const c = confirmReview(t, withLines);
   const packetOf = () =>
@@ -11751,7 +11875,117 @@ test('a native subject PASS with lines to confirm needs an adjudication record i
     /review-confirm-raised/u,
     'P9 R9-4: a raised PASS does not finish its subject',
   );
-  assert.equal(judge(record('parent-checked')).valid, true);
-  assert.equal(JSON.parse(readFileSync(settled, 'utf8')).confirm.outcome, 'confirmed');
-  assert.equal(link().valid, true);
+  assert.throws(
+    () => judge(record('parent-checked')),
+    /review-confirm-raised/u,
+    'P9 R9-4: a raised PASS is not confirmed later',
+  );
+  assert.equal(JSON.parse(readFileSync(settled, 'utf8')).confirm.outcome, 'raised');
+  writeFileSync(settled, 'not JSON');
+  assert.throws(link, /review-record-unreadable/u, 'P9 R9-4: an unreadable closing record');
+});
+
+// Every PASS of a native subject counts, not only the linked one: another member of its group may hold a line the Parent
+// raised or has not settled.
+test('a native subject is not finished by one PASS while another waits or was raised (P9 R9-4)', (t) => {
+  for (const [disposition, reason] of [
+    ['raised', 'review-confirm-raised'],
+    ['parent-checked', undefined],
+  ]) {
+    const r = settledSubject(t);
+    const { snapshotDigest } = buildClaudeNativeReview(
+      { subjectTaskId: r.subject.taskId },
+      { root: r.root },
+    );
+    const { reviewers } = buildClaudeNativeReview(
+      {
+        subjectTaskId: r.subject.taskId,
+        runnerEvidence: runnerEvidence(snapshotDigest),
+        selectionBasisRef: 'plan:helper-test/review',
+        reviewerModel: 'claude-opus-4-6',
+        reviewRound: 1,
+        composition: 'e2',
+        reviewers: 2,
+      },
+      { root: r.root },
+    );
+    const dir = '.artifacts/plans/helper-test';
+    mkdirSync(join(r.root, dir), { recursive: true });
+    writeFileSync(join(r.root, dir, 'check.log'), 'compared\n');
+    const [clean, lined] = reviewers.map((review, at) => {
+      const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
+      const result = JSON.parse(passing(review));
+      if (at) result.unjudgedBehaviors = [undecidedLine()];
+      dispatch(r, reviewer, `review-${at}`, JSON.stringify(result));
+      writeFileSync(join(r.root, dir, `result-${at}.json`), JSON.stringify(result));
+      return reviewer;
+    });
+    const judge = (reviewer, extra) =>
+      settleClaudeNativeTask(
+        reviewer.taskId,
+        judgment(reviewer, 'terminal review result delivered for the frozen packet', extra),
+        { root: r.root },
+      );
+    const link = () =>
+      settleClaudeNativeTask(
+        r.subject.taskId,
+        judgment(r.subject, 'sample.txt analyzed', { reviewerTaskId: clean.taskId }),
+        { root: r.root },
+      );
+    assert.equal(judge(clean).valid, true);
+    const waiting = link();
+    assert.deepEqual(
+      [waiting.valid, waiting.errors],
+      [false, [`review-confirm-required: ${lined.taskId}`]],
+      'P9 R9-4: the other PASS has lines nobody settled',
+    );
+    writeFileSync(
+      join(r.root, dir, 'adjudication.json'),
+      JSON.stringify({
+        schema: 'review-adjudication/v1',
+        subject: 'helper-test',
+        round: 1,
+        confirm: 1,
+        reviews: [{ taskId: lined.taskId, resultPath: `${dir}/result-1.json` }],
+        findings: [],
+        unjudged: [
+          { id: `${lined.taskId}#u0`, disposition, reason: `compared: \`${dir}/check.log\`` },
+        ],
+      }),
+    );
+    assert.equal(judge(lined, { reviewAdjudication: `${dir}/adjudication.json` }).valid, true);
+    const done = link();
+    assert.deepEqual(
+      [done.valid, done.errors],
+      reason ? [false, [`${reason}: ${lined.taskId}`]] : [true, []],
+      `P9 R9-4: the other PASS ${disposition}`,
+    );
+  }
+});
+
+test('a native judgment names its observation error, not the confirmation, and takes no adjudication option (P9 R9-3)', (t) => {
+  const r = settledSubject(t);
+  const review = reviewOf(r);
+  const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
+  const delivered = { ...JSON.parse(passing(review)), unjudgedBehaviors: [undecidedLine()] };
+  dispatch(r, reviewer, 'review-1', JSON.stringify(delivered));
+  const judged = judgment(reviewer, 'terminal review result delivered for the frozen packet');
+  assert.throws(
+    () =>
+      settleClaudeNativeTask(reviewer.taskId, judged, { root: r.root, adjudication: 'any.json' }),
+    /judgment-and-adjudication/u,
+    'P9 R9-3: both records',
+  );
+  writeFileSync(join(r.root, 'sample.txt'), 'changed after the review');
+  const { observationErrors } = settleClaudeNativeTask(reviewer.taskId, undefined, {
+    root: r.root,
+  });
+  const invalid = settleClaudeNativeTask(reviewer.taskId, judged, { root: r.root });
+  assert.equal(invalid.valid, false, 'P9 R9-3: the changed source');
+  assert.ok(observationErrors.length > 0);
+  for (const error of observationErrors) assert.ok(invalid.errors.includes(error), error);
+  const closing = JSON.parse(
+    readFileSync(join(r.root, `${PACKET_DIR}/${reviewIdOf(review)}.settled.json`), 'utf8'),
+  );
+  assert.deepEqual([closing.valid, closing.confirm], [false, undefined], 'P9 R9-3: closed');
 });
