@@ -61,6 +61,7 @@ import { parseArgs } from 'node:util';
 
 import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { basisCommit, logResults } from './evidence-summary.mjs';
+import { readGit } from './read-git.mjs';
 
 export const INDEX_SCHEMA = 'evidence-selector-index/v1';
 export const SHADOW_SCHEMA = 'evidence-selector-shadow/v1';
@@ -138,12 +139,9 @@ const readsNodeModules = (entry) =>
 
 class InputError extends Error {}
 
+const GIT_OPTIONS = { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60000 };
 const git = (root, args) =>
-  spawnSync('git', ['-C', root, '-c', 'core.fsmonitor=false', ...args], {
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-    timeout: 60000,
-  });
+  spawnSync('git', ['-C', root, '-c', 'core.fsmonitor=false', ...args], GIT_OPTIONS);
 
 // The `evidence-selector` tool kind is not overridable: KNU_ARTIFACTS_DIR leaves both in the checkout, where review-run
 // reads the index of the checkout's base.
@@ -155,7 +153,7 @@ export const shadowPath = (root, reviewId, environment = process.env) =>
 // The paths changed from the base commit to the working tree: modified (M), added (A, untracked included) and deleted
 // (D); a rename is a deletion and an addition.
 export function changesSince(root, base) {
-  const diff = git(root, ['diff', '--name-status', '-M', base, '--']);
+  const diff = readGit(root, ['diff', '--name-status', '-M', base, '--'], GIT_OPTIONS);
   if (diff.status !== 0) throw new TypeError(`git diff failed: ${diff.stderr.trim()}`);
   const changes = [];
   for (const line of diff.stdout.split('\n').filter(Boolean)) {

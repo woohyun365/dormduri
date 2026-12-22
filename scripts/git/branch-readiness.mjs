@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { readGitOutput } from '../agents/common/read-git.mjs';
 import { planComparison } from '../ci/lanes/ci-plan.mjs';
 
 const RECOMMENDATIONS = new Set(['cohesive', 'scope-audit-required', 'stop-and-split']);
@@ -33,7 +34,8 @@ function normalizePath(path) {
   return path.replaceAll('\\', '/').replace(/^\.\//u, '');
 }
 
-// Readiness only reads: no git call takes the optional index lock another session may need (registry S62).
+// Readiness only reads: no git call takes the optional index lock another session may need (registry S62), and a diff of
+// the working tree, which writes the index without asking for that lock, runs on a copy of it (read-git.mjs).
 function runGit(args, cwd, { trim = true } = {}) {
   const output = execFileSync('git', args, {
     cwd,
@@ -146,7 +148,9 @@ function countUntrackedLines(path, cwd) {
 }
 
 function parseNumstat(base, cwd) {
-  const output = runGit(['diff', '--numstat', '--no-renames', base, '--'], cwd, { trim: false });
+  const output = readGitOutput(cwd, ['diff', '--numstat', '--no-renames', base, '--'], {
+    encoding: 'utf8',
+  });
   if (!output) return [];
 
   return output
@@ -222,8 +226,8 @@ export function collectBranchEvidence({
     }),
   );
   const workingTrackedPaths = splitZeroTerminated(
-    runGit(['diff', '--name-only', '--diff-filter=ACDMRTUXB', '-z', head, '--'], cwd, {
-      trim: false,
+    readGitOutput(cwd, ['diff', '--name-only', '--diff-filter=ACDMRTUXB', '-z', head, '--'], {
+      encoding: 'utf8',
     }),
   );
   const untrackedPaths = splitZeroTerminated(

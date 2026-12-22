@@ -5616,6 +5616,7 @@ const IDENTITY_CLOSURE = [
   'scripts/agents/common/plan-readiness-policy.mjs',
   'scripts/agents/common/plan-store.mjs',
   'scripts/agents/common/quote-check.mjs',
+  'scripts/agents/common/read-git.mjs',
   'scripts/agents/common/review-adjudication.mjs',
   'scripts/agents/common/review-context-inputs.mjs',
   'scripts/agents/common/review-criteria-selection.mjs',

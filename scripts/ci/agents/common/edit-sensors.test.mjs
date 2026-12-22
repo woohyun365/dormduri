@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -27,9 +37,12 @@ async function sensors() {
     assert.fail('edit-sensors module is not implemented');
   }
 }
+// The fixture keeps its sample files in the first workspace; the web trigger of its criteria needs that to be the web app.
 async function repo(t, options = {}) {
   const module = await sensors();
-  return { module, ...sensorRepo(t, { workspaces: module.EDIT_SENSOR_WORKSPACES, ...options }) };
+  const isWeb = ({ dir }) => dir === 'apps/web';
+  const workspaces = module.EDIT_SENSOR_WORKSPACES.toSorted((a, b) => isWeb(b) - isWeb(a));
+  return { module, ...sensorRepo(t, { workspaces, ...options }) };
 }
 const base = (r, extra = {}) => ({
   root: r.root,
@@ -207,6 +220,162 @@ test('the Legal libraries are sensor workspaces and every dependent waits for th
   assert.ok(
     r.stubCalls().some((call) => /^eslint (?:-\S+ )*src\/edition\.ts$/u.test(call)),
     r.stubCalls().join('\n'),
+  );
+});
+
+// #1162: the sensor workspaces come from the workspace definition (pnpm-workspace.yaml and each package.json), so a new
+// library is one without an edit here. The packages are found on their own, by directory, to check the result.
+test('every app and package with a tsconfig is a sensor workspace that waits for the dist of its whole library closure (#1162)', async () => {
+  const { EDIT_SENSOR_WORKSPACES } = await sensors();
+  const manifests = new Map();
+  const find = (parent) => {
+    for (const entry of readdirSync(join(repoRoot, parent), { withFileTypes: true })) {
+      const dir = `${parent}/${entry.name}`;
+      if (!entry.isDirectory() || entry.name === 'node_modules') continue;
+      if (existsSync(join(repoRoot, dir, 'package.json')))
+        manifests.set(dir, JSON.parse(readFileSync(join(repoRoot, dir, 'package.json'), 'utf8')));
+      else if (!parent.includes('/')) find(dir);
+    }
+  };
+  find('apps');
+  find('packages');
+  const dirOf = new Map([...manifests].map(([dir, { name }]) => [name, dir]));
+  const closure = (dir, found = new Set()) => {
+    const { dependencies, devDependencies } = manifests.get(dir);
+    for (const name of Object.keys({ ...dependencies, ...devDependencies })) {
+      const library = dirOf.get(name);
+      if (!library || found.has(library)) continue;
+      found.add(library);
+      closure(library, found);
+    }
+    return found;
+  };
+  const expected = [...manifests.keys()].filter((dir) =>
+    existsSync(join(repoRoot, dir, 'tsconfig.json')),
+  );
+  assert.ok(expected.length > 10, expected.join(', '));
+  const dirs = EDIT_SENSOR_WORKSPACES.map(({ dir }) => dir);
+  assert.deepEqual(
+    expected.filter((dir) => !dirs.includes(dir)),
+    [],
+    '#1162: a workspace has no edit sensor',
+  );
+  for (const { dir, tsconfig, prerequisites } of EDIT_SENSOR_WORKSPACES) {
+    assert.ok(existsSync(join(repoRoot, dir, tsconfig)), `${dir}/${tsconfig}`);
+    if (!manifests.has(dir)) continue;
+    const dists = [...closure(dir)]
+      .filter((library) => JSON.stringify(manifests.get(library).exports).includes('"./dist/'))
+      .map((library) => `${library}/dist`);
+    assert.deepEqual(
+      dists.filter((dist) => !prerequisites.includes(dist)),
+      [],
+      `#1162: ${dir} does not wait for a library it is built on`,
+    );
+  }
+  const of = (dir) => EDIT_SENSOR_WORKSPACES.find((workspace) => workspace.dir === dir);
+  assert.equal(of('apps/web').tsconfig, 'tsconfig.product.json');
+  assert.ok(of('apps/web').prerequisites.includes('apps/web/.next/types'));
+  assert.ok(
+    of('packages/database').prerequisites.includes('packages/database/src/generated/prisma'),
+  );
+});
+
+test('the sensor workspaces follow a workspace definition: globs, literals, indirect libraries, broken and missing files (#1162)', async (t) => {
+  const { editSensorWorkspaces } = await sensors();
+  assert.equal(typeof editSensorWorkspaces, 'function', '#1162: no editSensorWorkspaces');
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'sensor-workspaces-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const write = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const dist = { '.': { types: './dist/index.d.ts', default: './dist/index.js' } };
+  const manifest = (dir, value, ...tsconfigs) => {
+    write(`${dir}/package.json`, JSON.stringify(value));
+    for (const name of tsconfigs) write(`${dir}/${name}`, '{}\n');
+  };
+  assert.deepEqual(editSensorWorkspaces(root), [], 'no workspace definition');
+  write(
+    'pnpm-workspace.yaml',
+    [
+      '# The workspaces.',
+      'packages:',
+      "  - 'apps/*'",
+      '  # Libraries',
+      '',
+      '  - libs/* # every library',
+      '  - "tool"',
+      '  - missing/*',
+      '  - gone',
+      'overrides:',
+      '  - other/*',
+      '',
+    ].join('\n'),
+  );
+  assert.deepEqual(editSensorWorkspaces(root), [], 'no workspace directory');
+  manifest(
+    'apps/site',
+    { name: 'site', dependencies: { next: '16.0.0', '@x/top': 'workspace:*' } },
+    'tsconfig.json',
+    'tsconfig.product.json',
+  );
+  manifest(
+    'libs/top',
+    { name: '@x/top', exports: dist, devDependencies: { '@x/base': 'workspace:*', left: '1.0.0' } },
+    'tsconfig.json',
+  );
+  // Two libraries that depend on each other, and a config package without a build or a tsconfig.
+  manifest(
+    'libs/base',
+    { name: '@x/base', exports: dist, dependencies: { '@x/top': 'workspace:*', '@x/config': '*' } },
+    'tsconfig.json',
+  );
+  manifest('libs/config', { name: '@x/config', exports: { './base': './base.mjs' } });
+  manifest('libs/plain', { name: '@x/plain' });
+  manifest(
+    'tool',
+    { name: 'tool', dependencies: { '@x/config': 'workspace:*', '@x/plain': 'workspace:*' } },
+    'tsconfig.json',
+  );
+  manifest('other/unlisted', { name: 'unlisted' }, 'tsconfig.json');
+  write('libs/broken/package.json', '{ "name": ');
+  write('libs/broken/tsconfig.json', '{}\n');
+  write('libs/null/package.json', 'null\n');
+  write('libs/null/tsconfig.json', '{}\n');
+  write('libs/empty/README.md', 'no manifest\n');
+  write('libs/file.txt', 'no directory\n');
+  assert.deepEqual(editSensorWorkspaces(root), [
+    {
+      dir: 'apps/site',
+      tsconfig: 'tsconfig.product.json',
+      prerequisites: ['libs/base/dist', 'libs/top/dist', 'apps/site/.next/types'],
+    },
+    { dir: 'libs/base', tsconfig: 'tsconfig.json', prerequisites: ['libs/top/dist'] },
+    { dir: 'libs/top', tsconfig: 'tsconfig.json', prerequisites: ['libs/base/dist'] },
+    { dir: 'tool', tsconfig: 'tsconfig.json', prerequisites: [] },
+  ]);
+  // The same list without indentation, with a comment in it and no line break at the end of the file.
+  write('pnpm-workspace.yaml', 'packages:\n- apps/*\n# Libraries\n- libs/top');
+  assert.deepEqual(editSensorWorkspaces(root), [
+    {
+      dir: 'apps/site',
+      tsconfig: 'tsconfig.product.json',
+      prerequisites: ['libs/top/dist', 'apps/site/.next/types'],
+    },
+    { dir: 'libs/top', tsconfig: 'tsconfig.json', prerequisites: [] },
+  ]);
+});
+
+test('an edit in a library the list by hand left out is linted once its own libraries are built (#1162)', async (t) => {
+  const r = await repo(t);
+  const file = 'packages/account/contract/src/session.ts';
+  r.write(file, `export const unused = 1; // ${LINT_ERROR}\n`);
+  const lint = () => r.module.afterEdit(base(r, { agent: 'parent', files: [file] })).records;
+  assert.deepEqual(results(lint()), ['sensor.lint:fail'], '#1162: no lint ran');
+  rmSync(join(r.root, 'packages/profile/contract/dist'), { recursive: true });
+  assert.deepEqual(
+    lint().map(({ sensor, result, detail }) => [sensor, result, detail]),
+    [['sensor.lint', 'skipped', 'prerequisite packages/profile/contract/dist']],
   );
 });
 

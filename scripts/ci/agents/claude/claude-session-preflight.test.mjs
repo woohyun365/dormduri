@@ -9,6 +9,7 @@ import {
   writeFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -355,6 +356,25 @@ for (const filters of [['clean'], ['process'], ['clean', 'process']])
     assert.deepEqual(readFileSync(join(root, '.git/config')), before);
   });
 
+// A file changed to the same size in the second the index was written keeps its cached stat, so only the index's own
+// mtime tells git to read its content. ctime is left out so that the case does not depend on the clock.
+test('a file changed in the second the index was written is not clean (R8a-3)', (t) => {
+  const { root, git } = fixture(t);
+  git('config', 'core.trustctime', 'false');
+  const second = 1_700_000_000;
+  const source = join(root, 'source.txt');
+  utimesSync(source, second, second);
+  git('update-index', '--refresh');
+  writeFileSync(source, 'modified\n');
+  utimesSync(source, second, second);
+  utimesSync(join(root, '.git/index'), second, second);
+  const before = indexDigest(root);
+  const { baseline, diagnostics } = runClaudePreflight({ root });
+  assert.deepEqual(diagnostics, []);
+  assert.equal(baseline.rawStatus, ' M source.txt\0', 'R8a-3: the change is missing');
+  assert.equal(baseline.clean, false);
+  assert.equal(indexDigest(root), before);
+});
 test('unrepresentable or excessive filter config fails before status/diff instead of running drivers', (t) => {
   for (const sections of [
     '[filter "unsafe=name"]\n clean = false\n',
