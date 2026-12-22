@@ -99,7 +99,9 @@ function isRetryableTransactionConflict(error: unknown) {
     cause?.originalCode === '40001' ||
     error.message.includes('TransactionWriteConflict') ||
     error.message.includes('could not serialize access due to concurrent update') ||
-    error.message.includes('Code: `40001`')
+    error.message.includes('Code: `40001`') ||
+    // A raw query reports a deadlock as P2010 with the SQLSTATE only in the message; a model query as P2034.
+    error.message.includes('Code: `40P01`')
   );
 }
 

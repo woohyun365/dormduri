@@ -9,7 +9,8 @@
 ## 1. 문제와 관측
 
 Code 요청은 사람·목적별 advisory lock을 잡은 Serializable transaction이었습니다. 부하 시험 준비 중 가입 code 40건을 한 IP에서 동시에
-보내자 6~12건이 503 `TRANSACTION_RETRY_EXHAUSTED`였고, 요청마다 IP를 달리하면 0건이었습니다(#1385, 2026-12-21, 표 셋에 3만 행).
+보내자 6~12건이 503 `TRANSACTION_RETRY_EXHAUSTED`였고, 요청마다 IP를 달리하면 0건이었습니다(#1385, 2026-12-21). 한 IP의 실패는 관련
+table에 3만 행씩 넣은 뒤에도 6~16건이었습니다.
 학교 Wi-Fi처럼 IP 하나를 함께 쓰는 사람들만의 문제로 보였습니다.
 
 ## 2. 측정 방법과 재현 명령

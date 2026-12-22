@@ -31,7 +31,7 @@ session timezone에 맡기지 않는다. `getDatabaseNow()`도 adapter의 timest
 
 ## Serializable transaction 재시도
 
-`runSerializableTransaction`은 직렬화 충돌(SQLSTATE 40001, Prisma `P2034`)로 취소된 transaction을 처음부터 다시 실행한다. 기본은 모두
+`runSerializableTransaction`은 직렬화 충돌(SQLSTATE 40001)이나 deadlock(40P01)으로 취소된 transaction을 처음부터 다시 실행한다. 기본은 모두
 4번이고, 충돌이 아닌 오류는 다시 시도하지 않고 그대로 던진다.
 
 - 대기: 충돌 뒤 25~50ms 안에서 무작위로 기다리고, 충돌할 때마다 범위가 두 배가 된다(50~100ms, 100~200ms). PostgreSQL은 이긴 transaction이

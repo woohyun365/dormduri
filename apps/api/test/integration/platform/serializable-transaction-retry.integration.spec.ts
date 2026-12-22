@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Prisma } from '@repo/database/client';
+import { acquireTransactionAdvisoryLock } from '@repo/database/sql';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import { SerializableTransactionRetryExhaustedError } from '../../../src/platform/database/serializable-transaction-retry.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
@@ -82,4 +83,30 @@ describe('Serializable transaction retry integration', () => {
     expect(cause).toBeInstanceOf(Prisma.PrismaClientKnownRequestError);
     expect((cause as Prisma.PrismaClientKnownRequestError).code).toBe('P2034');
   });
+
+  it('Read Committed transaction도 PostgreSQL deadlock으로 취소되면 다시 시도해 둘 다 끝난다', async () => {
+    const holding = [signal(), signal()] as const;
+    let attempts = 0;
+    // Each transaction holds its own key before it asks for the other's, so PostgreSQL cancels one (SQLSTATE 40P01).
+    const lockBoth = (own: 0 | 1, other: 0 | 1) =>
+      prisma.runReadCommittedTransaction(async (tx) => {
+        attempts += 1;
+        await tx.$queryRawTyped(acquireTransactionAdvisoryLock('deadlock-test', `key-${own}`));
+        holding[own].resolve();
+        await holding[other].promise;
+        await tx.$queryRawTyped(acquireTransactionAdvisoryLock('deadlock-test', `key-${other}`));
+        return own;
+      });
+
+    await expect(Promise.all([lockBoth(0, 1), lockBoth(1, 0)])).resolves.toEqual([0, 1]);
+    expect(attempts).toBe(3);
+  });
 });
+
+function signal() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}

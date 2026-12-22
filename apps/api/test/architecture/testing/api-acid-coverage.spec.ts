@@ -612,7 +612,8 @@ function isProductionSourceFile(path: string) {
   );
 }
 
-// The transaction helpers of PrismaService. A Read Committed owner must show the lock that puts its work in order.
+// The transaction helpers of PrismaService. This test asks only for the entry; the concurrency tests in coverageRefs
+// prove the lock that puts the work of a Read Committed owner in order.
 const TRANSACTION_OWNER_CALLS = ['runSerializableTransaction', 'runReadCommittedTransaction'];
 
 function findTransactionOwnerFiles() {
