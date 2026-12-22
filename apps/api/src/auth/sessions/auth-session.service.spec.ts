@@ -1064,6 +1064,34 @@ describe('AuthSessionService', () => {
     });
   });
 
+  it('logout은 previous-token grace flag가 꺼진 갱신이 바꾼 직전 renewal token으로도 session을 끝낸다', async () => {
+    const replacedToken = makeOpaqueToken('session-1');
+    const row = {
+      id: 'session-1',
+      userId: 'user-1',
+      rememberMe: true,
+      refreshTokenHash: hashTokenForTest(replacedToken),
+      expiresAt: new Date('2099-04-30T00:00:00.000Z'),
+      revokedAt: null as Date | null,
+      user: activeSessionUser,
+    };
+    prisma.authSession.findUnique.mockImplementation(() => Promise.resolve({ ...row }));
+    prisma.authSession.updateMany.mockImplementation(({ data }: { data: object }) => {
+      Object.assign(row, data);
+      return Promise.resolve({ count: 1 });
+    });
+    authSettings.renewalPreviousTokenGraceEnabled = false;
+    try {
+      await expect(service.renewSession(replacedToken)).resolves.toMatchObject({ success: true });
+      await expect(service.logout(null, replacedToken)).resolves.toEqual({ success: true });
+    } finally {
+      authSettings.renewalPreviousTokenGraceEnabled = true;
+    }
+
+    expect(row.refreshTokenHash).not.toBe(hashTokenForTest(replacedToken));
+    expect(row.revokedAt).toEqual(new Date('2026-04-23T00:00:00.000Z'));
+  });
+
   it('logout은 현재 token도 직전 token도 아닌 renewal token으로는 revoke하지 않는다', async () => {
     prisma.authSession.findUnique.mockResolvedValue({
       id: 'session-1',
