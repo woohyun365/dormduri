@@ -8,7 +8,7 @@ import {
   stubNotices,
 } from '../test-support/noticeBff';
 import { closedOnDevice, closeOnDevice, setAsideForToday, setAsideToday } from './deviceMemory';
-import { createShownNotices, forgetLastBanner } from './shownNotices';
+import { createShownNotices, forgetPageMemory } from './shownNotices';
 
 const start = new Date('2026-12-22T00:00:00.000Z');
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -40,7 +40,7 @@ const critical = (id: string) => notice(id, { severity: 'CRITICAL' });
 beforeEach(() => {
   vi.useFakeTimers({ now: start });
   localStorage.clear();
-  forgetLastBanner();
+  forgetPageMemory();
 });
 afterEach(() => {
   for (const notices of running.splice(0)) notices.stop();
@@ -313,6 +313,27 @@ describe('who the visitor is', () => {
     expect(band(second)).toEqual(['a', 'c']);
   });
 
+  it('takes a page kept from before the login for the member, until the session ends', async () => {
+    closeOnDevice('b');
+    const bff = stubNotices({
+      banner: [bundle([notice('a'), notice('b')])],
+      closed: [closedRecord('a'), closedRecord('a'), signedOut],
+    });
+    (await stay(member)).stop();
+
+    // The browser goes back to a page the server drew without a login.
+    const back = await stay(visitor);
+    expect(band(back)).toEqual(['b']);
+    back.close('b');
+    expect(bff.closes()).toEqual([{ noticeId: 'b' }]);
+    back.stop();
+
+    expect(band(await stay(visitor))).toEqual(['a']);
+    expect(bff.records()).toBe(3);
+    await stay(visitor);
+    expect(bff.records()).toBe(3);
+  });
+
   it('remembers on the device a close that found the session ended', async () => {
     stubNotices({ banner: [bundle([notice('a'), notice('b')])], close: [signedOut] });
     const notices = await stay(member);
@@ -429,7 +450,7 @@ describe('the end of a notice (FA-08)', () => {
     await pass(1_000);
     expect(band(notices)).toEqual(['b']);
 
-    forgetLastBanner();
+    forgetPageMemory();
     const never = new Promise<never>(() => undefined);
     stubNotices({ banner: [bundle([notice('c', { expiresAt: isoIn(1_000) })]), never, 'offline'] });
     const other = await stay(visitor);

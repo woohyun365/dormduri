@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ServicePage } from '@/screens/ui/frame';
 import { ServiceNotices } from './ServiceNotices';
 import { useNoticeRecord } from './shown/noticeRecord';
-import { forgetLastBanner } from './shown/shownNotices';
+import { forgetPageMemory } from './shown/shownNotices';
 import { bundle, closedRecord, notice, stubNotices } from './test-support/noticeBff';
 
 vi.mock('next/navigation', () => ({ usePathname: vi.fn() }));
@@ -30,7 +30,7 @@ const band = () => screen.queryByRole('region', { name: '공지' });
 
 beforeEach(() => {
   localStorage.clear();
-  forgetLastBanner();
+  forgetPageMemory();
   vi.mocked(usePathname).mockReturnValue('/support');
 });
 afterEach(() => vi.unstubAllGlobals());

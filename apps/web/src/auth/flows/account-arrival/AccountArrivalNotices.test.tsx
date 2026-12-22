@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
-import { forgetLastBanner } from '@/notices/shown/shownNotices';
+import { forgetPageMemory } from '@/notices/shown/shownNotices';
 import { bundle, closedRecord, later, notice, stubNotices } from '@/notices/test-support/noticeBff';
 import { arrivalCopy } from '@/screens/account';
 import AccountArrivalPageClient from './AccountArrivalPageClient';
@@ -31,7 +31,7 @@ const press = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 
 beforeEach(() => {
   localStorage.clear();
-  forgetLastBanner();
+  forgetPageMemory();
   sessionIs('authenticated');
 });
 afterEach(() => vi.unstubAllGlobals());

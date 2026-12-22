@@ -37,10 +37,14 @@ const withoutEnded = ({ items, clockGapMs }: Banner): Banner => ({
 // The last bundle, for the next layout to stand while it reads its own. It is public, so it may outlive a visitor; what a
 // visitor closed never leaves the instance below, as a login does not load the page anew.
 let lastBanner: Banner | null = null;
+// Whether a member's record has answered since this document loaded. The browser's back can bring a page the server drew
+// before the login, which still says no one is logged in. A logout loads the page anew.
+let memberIsHere = false;
 
 /** For the tests, which share the module. */
-export function forgetLastBanner() {
+export function forgetPageMemory() {
   lastBanner = null;
+  memberIsHere = false;
 }
 
 // The notices one stay shows: the pages of a layout, or the arrival screen (`opensWindow`). It reads the bundle on every
@@ -106,6 +110,7 @@ export function createShownNotices({
 
   // The session ended: nothing of the member stays, and the device's memory counts from here.
   function becomeVisitor() {
+    memberIsHere = false;
     isMember = false;
     closed = closedOnDevice();
     compared = none;
@@ -126,6 +131,7 @@ export function createShownNotices({
         if (read.signal.aborted) return;
         recordRead = undefined;
         if (answer?.ok) {
+          memberIsHere = true;
           closed = new Set(answer.data.noticeIds);
           compared = new Set(asked);
           endWait(false);
@@ -231,6 +237,10 @@ export function createShownNotices({
     /** Begins a stay with the last bundle, if there is one. */
     start() {
       mayUseRecord = recordAllowed;
+      if (memberIsHere && !isMember) {
+        isMember = true;
+        closed = none;
+      }
       compareWithRecord();
       waitForNextEnd();
       draw();
