@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getWebEnv } from '@/config/env';
 import { createBffRequest, firstFetchInit, stubJsonFetch } from '@/test/bff-route';
 import { forwardBffRequest, getBffForwardHeaders } from './forward';
 import * as reliability from './reliability';
@@ -161,6 +162,61 @@ describe('generic BFF forward helper hardening', () => {
       await expect(response.json()).resolves.toEqual({ success: false, code: expectedCode });
     },
   );
+
+  const appOrigin = new URL(getWebEnv().appUrl).origin;
+  const foreignHeaders = {
+    '다른 출처': { Origin: 'https://evil.example' },
+    '주소가 아닌 Origin: null': { Origin: 'null' },
+    '같은 Origin이라도 cross-site': { Origin: appOrigin, 'Sec-Fetch-Site': 'cross-site' },
+    'Origin 없이 다른 출처의 Referer': { Referer: 'https://evil.example/page' },
+  };
+
+  it.each(
+    (['POST', 'PATCH', 'DELETE'] as const).flatMap((method) =>
+      Object.entries(foreignHeaders).map(([name, headers]) => ({ method, name, headers })),
+    ),
+  )(
+    '다른 곳에서 온 $method 요청($name)을 upstream 호출 없이 거부하고 기록한다',
+    async ({ method, headers }) => {
+      const fetchMock = stubJsonFetch({ success: true });
+      const complete = vi.fn();
+      vi.spyOn(reliability, 'startBffReliabilityMeasurement').mockReturnValue({
+        requestId: 'request-1',
+        correlationHeaders: { 'x-request-id': 'request-1' },
+        complete,
+      });
+
+      const response = await forwardBffRequest({
+        request: createBffRequest('/api/bookmarks', { method, headers }),
+        method,
+        path: '/api/bookmarks',
+        authenticated: true,
+      });
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({ success: false, code: 'FORBIDDEN_ORIGIN' });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(complete).toHaveBeenCalledExactlyOnceWith({ outcome: 'client_error', status: 403 });
+    },
+  );
+
+  it.each([
+    ['POST', '같은 출처', { Origin: appOrigin, 'Sec-Fetch-Site': 'same-origin' }],
+    ['POST', '세 header가 모두 없음', {}],
+    ['DELETE', 'Origin 없이 같은 출처의 Referer', { Referer: `${appOrigin}/main` }],
+    ['GET', '다른 곳에서 연 읽기', foreignHeaders['같은 Origin이라도 cross-site']],
+  ] as const)('%s는 그대로 전달한다: %s', async (method, _name, headers) => {
+    const fetchMock = stubJsonFetch({ success: true });
+
+    const response = await forwardBffRequest({
+      request: createBffRequest('/api/bookmarks', { method, headers }),
+      method,
+      path: '/api/bookmarks',
+    });
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
 
   it('malformed upstream JSON은 safe error response로 변환한다', async () => {
     vi.stubGlobal(
