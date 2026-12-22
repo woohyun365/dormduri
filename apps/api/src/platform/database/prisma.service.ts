@@ -19,6 +19,7 @@ type DatabaseSettings = ConfigType<typeof databaseConfig>;
 
 export type PrismaConnectionRole = 'runtime' | 'retention_worker';
 export const PRISMA_SESSION_TIME_ZONE = 'UTC';
+const DEFAULT_TRANSACTION_ATTEMPTS = 4;
 const PRISMA_SCHEMA_IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
 interface ManagedPrismaClientSettings {
@@ -224,7 +225,37 @@ export abstract class ManagedPrismaClient
    */
   async runSerializableTransaction<T>(
     operation: (tx: Prisma.TransactionClient) => Promise<T>,
-    maxRetries: number = 4,
+    maxRetries: number = DEFAULT_TRANSACTION_ATTEMPTS,
+    options: { timeoutMs?: number } = {},
+  ): Promise<T> {
+    return this.runTransactionWithRetry(
+      Prisma.TransactionIsolationLevel.Serializable,
+      operation,
+      maxRetries,
+      options,
+    );
+  }
+
+  /**
+   * Runs `operation` in a Read Committed transaction, for work that a lock already puts in order. `operation`
+   * takes the lock in its first statement: every later statement then sees what the previous holder committed.
+   * Unlike Serializable, rows of other subjects that share an index page are no conflict (#1385). A deadlock is
+   * tried again like a serialization conflict.
+   */
+  async runReadCommittedTransaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.runTransactionWithRetry(
+      Prisma.TransactionIsolationLevel.ReadCommitted,
+      operation,
+      DEFAULT_TRANSACTION_ATTEMPTS,
+    );
+  }
+
+  private async runTransactionWithRetry<T>(
+    isolationLevel: Prisma.TransactionIsolationLevel,
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+    maxRetries: number,
     options: { timeoutMs?: number } = {},
   ): Promise<T> {
     let lastConflict: unknown = null;
@@ -232,7 +263,7 @@ export abstract class ManagedPrismaClient
     for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
       try {
         return await this.$transaction(operation, {
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          isolationLevel,
           ...(options.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
         });
       } catch (error) {
