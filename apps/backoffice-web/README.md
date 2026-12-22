@@ -1,7 +1,7 @@
 # apps/backoffice-web
 
 운영자가 SSM 포트 포워딩의 `http://localhost:4300`으로 여는 백오피스 화면과 BFF다. 로그인·초대 등록·복구 로그인·비밀번호 재설정, 운영자 계정·초대,
-권한 요청·승인, 법적 문서의 초안·게시·철회(§8), 감사 목록과 월 점검 기록, 내 보안 설정을 보인다. 운영자 접근 규칙의 원본은
+권한 요청·승인, 법적 문서의 초안·게시·철회(§8), 공지 작성·게시(§9), 감사 목록과 월 점검 기록, 내 보안 설정을 보인다. 운영자 접근 규칙의 원본은
 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 업무 판정은 [백오피스 API](../backoffice-api/README.md)가 한다.
 이 문서는 화면과 BFF가 그 규칙을 어디서 지키는지와 실행·test 방법을 설명한다.
 
@@ -23,10 +23,10 @@
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/proxy.ts`                       | 모든 page 요청의 nonce CSP(§5)                                                                                                                                                                                    |
 | `src/bff/`                           | 출처 대조(`request-guard.ts`), session cookie, 활동 header, upstream client, BFF route wrapper                                                                                                                    |
-| `src/app/api/**`                     | BFF route 33개. 모두 `bffMutation`으로 만든 POST(초안 저장만 upstream `PUT`, §3)                                                                                                                                  |
+| `src/app/api/**`                     | BFF route 40개. 모두 `bffMutation`으로 만든 POST(upstream `PUT` 셋은 §3)                                                                                                                                          |
 | `src/server/`                        | server render read: session gate(`requireFullSession`·`requireRecoverySession`), 화면 read                                                                                                                        |
 | `src/app/(auth)/**`                  | 로그인·초대 등록·복구 로그인·비밀번호 재설정 page. layout은 인증 카드(`AuthCard`)                                                                                                                                 |
-| `src/app/(console)/**`               | 로그인 뒤 page: 홈, 운영자 계정, 권한 요청, 법적 문서(문서 판·판 상세, 초안 목록·편집, 게시 요청), 감사 기록, 내 보안 설정. layout은 console 셸                                                                   |
+| `src/app/(console)/**`               | 로그인 뒤 page: 홈, 운영자 계정, 권한 요청, 법적 문서(문서 판·판 상세, 초안 목록·편집, 게시 요청), 공지(목록·새 공지·공지 하나), 감사 기록, 내 보안 설정. layout은 console 셸                                     |
 | `src/screens/<기능>/`                | 화면 component. `console/`은 셸(menu 묶음 `navigation.ts`, `ConsoleFrame`), `credentials/`는 한 번만 보이는 값(TOTP·복구 code·재설정 code)과 새 비밀번호 입력을 여러 화면이 같이 씀, `feedback/`은 없는 화면·오류 |
 | `src/client/`                        | browser의 BFF 호출과 passkey 의식(`@simplewebauthn/browser`)·재인증                                                                                                                                               |
 | `src/ui/`                            | 공통 부품(단추·입력·카드·상태 표시·안내 문단·표·drawer·확인 창 등), 로고 사본, 오류 문구, 한국어 이름표, KST 시각 표시. 디자인 지침은 [`src/ui/README.md`](./src/ui/README.md)                                    |
@@ -40,7 +40,7 @@
   `SameSite=Strict`·`Path=/`이고 Domain과 만료가 없다(browser를 닫으면 사라진다). page에는 token을 주지 않는다. API가
   `session_required`·`session_expired`로 답한 BFF 응답은 cookie를 지운다. 로그아웃은 API 결과와 관계없이 cookie를 지우고,
   API가 끝냈음을 확인하지 못했으면(닿지 못함·오류) 그 오류로 답해 로그인 화면이 그 사실을 알린다.
-- 모든 BFF route는 POST다. API 쪽 method는 route가 정하고(`upstreamMethod`, 기본 POST) 초안 저장만 `PUT /legal/drafts/:draftId`다. route wrapper(`src/bff/mutation-route.ts`)는 차례로 ① `Origin`이 `http://localhost:4300`이고
+- 모든 BFF route는 POST다. API 쪽 method는 route가 정하고(`upstreamMethod`, 기본 POST) 법적 문서 초안 저장(`PUT /legal/drafts/:draftId`), 공지 초안 저장(`PUT /notices/:noticeId`), 게시 중 공지 수정(`PUT /notices/:noticeId/published`)만 PUT이다. route wrapper(`src/bff/mutation-route.ts`)는 차례로 ① `Origin`이 `http://localhost:4300`이고
   `Sec-Fetch-Site`가 `same-origin`이며 `Host`가 `localhost:4300`인지(하나라도 없거나 다르면 403 `forbidden_origin`), ② path id가
   UUID인지(아니면 404), ③ session이 필요한 route에 cookie가 있는지(없으면 401), ④ 본문이 `application/json`이고(아니면 415)
   64 KiB 이하이며(넘으면 그 자리에서 읽기를 멈춤) shared 요청 schema에 맞는지(아니면 400)를 본 뒤에만 API를 한 번 부른다. 앞 단계에서 거절한 요청은 API에 닿지
@@ -49,7 +49,7 @@
 - `SameSite=Strict`는 같은 site인 다른 localhost port(사용자 Web 개발 server 3000, Grafana 터널 3001)의 요청을 막지 못한다. 위
   출처 대조가 browser가 보내는 위조 요청을 막고, 운영자 컴퓨터 안 process가 cookie를 재사용하는 것은 막지 못한다(전용 browser
   profile 안내는 배포 runbook).
-- 재인증이 필요한 작업(권한 요청·승인·거절, 법적 문서 게시·철회 요청과 그 승인·거절, 계정 비활성화, TOTP·복구 code 재발급,
+- 재인증이 필요한 작업(권한 요청·승인·거절, 법적 문서 게시·철회 요청과 그 승인·거절, 공지의 게시·예약 취소·게시 중 수정·내림, 계정 비활성화, TOTP·복구 code 재발급,
   비밀번호 변경, 비밀번호 재설정 code 발급, passkey 추가. 백오피스 API README의 목록과 같다)은 API가 `reauthentication_required`로 답하면 화면이 passkey 재인증을 한 번
   하고 같은 작업을 다시 보낸다(`withReauthentication`). passkey 추가는 등록 선택지 요청만 이 wrapper로 보내고, 기기 확인 뒤의
   등록 요청이 5분을 넘겨 거절되면 실패 문구를 보인다.
@@ -68,9 +68,10 @@
   센다. API에 닿은 BFF 호출(BFF가 `x-backoffice-session-activity` header로 알림. API의 권한 거부도 활동이다)이나 page 이동
   뒤에는 15분을 다시 세고 이미 뜬 안내를 지운다. BFF가 스스로 거절했거나 API에 닿지 못한 호출은 세지 않는다. absolute 8시간은
   활동으로 늘지 않는다. 시간이 다 되면 안내와 로그인 링크를 보이고 아무 요청도 보내지 않는다.
-- 감사·승인 요청·법적 문서 초안·게시 요청 목록은 최신순 keyset page다. 다음 page 링크는 API가 준 `nextPage`(`beforeTime`·`beforeId`)를 query로 넘긴다.
-- 운영자 이름·이메일은 owner 역할만 본다. 화면은 이름을 계정 목록 API에서 얻고, 그 API가 `admin:account:invite`를 요구한다. 그 밖의
-  운영자는 감사·요청 목록에서 계정 id만 본다.
+- 감사·승인 요청·법적 문서 초안·게시 요청 목록은 최신순 keyset page다. 다음 page 링크는 API가 준 `nextPage`(`beforeTime`·`beforeId`)를 query로 넘긴다. 공지 목록은 `pageInfo.nextCursor`를 query `cursor`로 넘긴다.
+- 운영자 이메일은 owner 역할만 본다. 이름도 owner 역할만 보며 예외는 공지 하나다: 공지 화면은 그 공지를 만든·마지막으로 고친 운영자의
+  이름을 공지 권한이 있는 운영자에게 보인다(공지 API 응답, §9). 그 밖의 화면은 이름을 계정 목록 API에서 얻고, 그 API가
+  `admin:account:invite`를 요구한다. owner가 아닌 운영자는 감사·요청 목록에서 계정 id만 본다.
 - 홈의 운영 현황 카드는 `admin:operations:read`가 있는 session만 `GET /operations/overview`로 읽는다(없으면 카드가 없음). 기준을
   넘은 항목(고위험 신고 먼저)과 대기 문의·위험도별 미검토 신고의 수·가장 오래 기다린 시간만 보이고 행·본문·연락처·id는 없다. 기준
   숫자는 API 응답의 `thresholds`를 쓰고, 읽기 거부·실패는 그 카드 한 줄로 알린다(나머지 홈은 그대로).
@@ -113,14 +114,14 @@ Origin(`http://localhost:4300`)과 Host는 code 상수다. 바꾸면 WebAuthn RP
 
 ## 7. Test
 
-| 명령(root)                                     | 범위                                                                                                                                                                                                                                                                                                                                                                   |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm backoffice-web:check`                    | 준비(shared build) 뒤 lint·typecheck·unit                                                                                                                                                                                                                                                                                                                              |
-| `pnpm backoffice-web:test:prepared`            | BFF(출처 대조, cookie 속성, route wrapper와 upstream fake·method, route 전수 표), CSP, server session gate(끝난 접속의 이동)·없는 대상 404, 감사 복구 로그인 parse, component(role·label query: menu 묶음·셸 접기·홈 처리할 일·운영 현황·console 결과 문단 role, 법적 문서 편집기·가져오기·승인·철회), token·server action lint 실효 설정, story fixture의 공유 schema |
-| `pnpm backoffice-web:build:prepared`           | `next build`                                                                                                                                                                                                                                                                                                                                                           |
-| `pnpm backoffice-web:e2e:prepared`             | Playwright Chromium e2e(아래)                                                                                                                                                                                                                                                                                                                                          |
-| `pnpm backoffice-web:storybook:build:prepared` | Storybook static build(`storybook-static/`)                                                                                                                                                                                                                                                                                                                            |
-| `pnpm backoffice-web:storybook:check:prepared` | story 검사: 모든 story의 render 오류 0·axe 위반 0, `play` 단언(drawer·확인 창 focus 복귀 등) 실패 0(디자인 지침 ⑨)                                                                                                                                                                                                                                                     |
+| 명령(root)                                     | 범위                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm backoffice-web:check`                    | 준비(shared build) 뒤 lint·typecheck·unit                                                                                                                                                                                                                                                                                                                                                          |
+| `pnpm backoffice-web:test:prepared`            | BFF(출처 대조, cookie 속성, route wrapper와 upstream fake·method, route 전수 표), CSP, server session gate(끝난 접속의 이동)·없는 대상 404, 감사 복구 로그인 parse, component(role·label query: menu 묶음·셸 접기·홈 처리할 일·운영 현황·console 결과 문단 role, 법적 문서 편집기·가져오기·승인·철회, 공지 단계별 조치·저장·게시), token·server action lint 실효 설정, story fixture의 공유 schema |
+| `pnpm backoffice-web:build:prepared`           | `next build`                                                                                                                                                                                                                                                                                                                                                                                       |
+| `pnpm backoffice-web:e2e:prepared`             | Playwright Chromium e2e(아래)                                                                                                                                                                                                                                                                                                                                                                      |
+| `pnpm backoffice-web:storybook:build:prepared` | Storybook static build(`storybook-static/`)                                                                                                                                                                                                                                                                                                                                                        |
+| `pnpm backoffice-web:storybook:check:prepared` | story 검사: 모든 story의 render 오류 0·axe 위반 0, `play` 단언(drawer·확인 창 focus 복귀 등) 실패 0(디자인 지침 ⑨)                                                                                                                                                                                                                                                                                 |
 
 E2e(`e2e/backoffice-flow.spec.ts`)는 production build를 고정 origin `http://localhost:4300`에 띄우고, global setup이 일회용
 schema에 운영과 같은 role bootstrap·migration·grant 표를 적용한 뒤 실제 백오피스 API build를 `dormduri_backoffice`로 띄워
@@ -128,11 +129,12 @@ schema에 운영과 같은 role bootstrap·migration·grant 표를 적용한 뒤
 → 운영자 초대 → 운영자(security key) 등록 → 권한 요청과 1인 자기 승인 → 운영자가 감사 목록에서 승인 확인을 지난다. 법적 문서는
 JSON 가져오기 → 편집 → 게시 요청 → 첫 게시의 1인 자기 승인(본문 전체 확인) → 그 판으로 새 일반 초안 → 대조표 확인 뒤 승인 →
 시행 예정 판의 철회 요청과 승인 → 요청 취소·초안 버림을 지난다(1인 예외는 승인 권한 계정이 owner 하나일 때라 둘째 owner 전).
+공지는 새 초안 → 저장 → 지금 게시 → 게시 중 수정 → 내림 → 그 글로 새 초안 → 예약 → 예약 취소 → 초안 버림을 지난다.
 이어 둘째 owner의 역할 요청·법적 문서 게시 요청 거절, 요청 취소, 초대 취소, 계정 비활성화, 월 점검 기록, TOTP·복구 code 재발급, 다른 기기 passkey 추가, TOTP·복구 code 복구
 로그인과 복구 session의 passkey 등록, 비밀번호 변경과 재설정 code로 모든 BFF route를 실제 API로 한 번씩 지난다.
 모든 page의 CSP 위반 0, cookie 속성, 보안
 header, 가짜 시계로 16분을 보낸 page의 요청 0과 idle 안내, 비활성화된 운영자의 끝난 접속 안내(새 page의 `/login?ended=closed`, 열려
-있던 page의 셸 안내), 감사 표의 복구 로그인 이름, 위조 출처 403, axe 검사 한 번을 본다.
+있던 page의 셸 안내), 감사 표의 복구 로그인 이름, 위조 출처 403, 법적 문서와 공지 화면의 axe 검사를 본다.
 `e2e/cross-port-request.spec.ts`는 다른 localhost port에 띄운 page의 이미지·prefetch를 실제 Chromium이 `Sec-Fetch-Site: same-site`로
 보내고 403을 받는지 본다(§5). Admin DB URL은
 `DORMDURI_BACKOFFICE_E2E_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`이고 loopback이 아니면
@@ -177,3 +179,23 @@ pnpm backoffice-web:e2e:prepared
   결정은 화면에 보인 요청의 digest를 보내 그 뒤 바뀐 초안·판은 충돌로 거절된다. 자기 요청은 승인 권한 계정이 하나뿐일 때만
   사유와 함께 자기 승인하고(거절 단추 없음), 거절은 사유가 필요하다. 요청자는 대기 요청을 취소한다.
 - 홈 처리할 일은 `admin:legal:approve`가 있으면 대기 게시·철회 요청 수 한 줄과 `게시 요청 보기` link를 더한다.
+
+## 9. 공지
+
+규칙 원본은 [알림함 정책](../../docs/policies/notification-inbox.md)(`NI-R7`~`NI-R10`)이고, 단계·검사·감사는
+[백오피스 API](../backoffice-api/README.md) §9가 한다. 운영 절차는 [공지 게시 runbook](../../docs/runbooks/notice-publication.md)이다.
+
+- 메뉴: `콘텐츠` 묶음의 `공지`(`/notices`)이고 `admin:notice:edit`나 `admin:notice:publish`가 있으면 보인다. 새 공지(`/notices/new`)와 공지
+  하나(`/notices/:noticeId`)는 그 항목의 아래 경로다. 저장·버림·새 공지는 `admin:notice:edit`, 게시·예약 취소·게시 중 수정·내림은
+  `admin:notice:publish`가 있을 때만 보인다. 판정은 API가 한다.
+- 목록: 상태와 중요도 필터는 API query다. 상태 필터는 저장한 상태(초안·게시·내림)이고, 표의 상태 칸은 단계(초안·예약·게시 중·게시
+  끝·내림)다. 단계는 `src/ui/notice-stage.ts`가 page를 그린 때의 server 시각으로 정한다.
+- 공지 하나: 단계에 맞는 조치만 둔다. 초안은 저장, 게시(예정한 시작이 있으면 `게시 예약`), 버림이고, 예약은 수정과 예약 취소, 게시 중은
+  수정과 내림이다. 게시 끝과 내림은 읽기 전용이고 `이 내용으로 새 초안 만들기`가 글과 중요도를 새 공지로 가져간다(시각은 비움). 게시·
+  내림·버림은 확인 창을 지나고, 조치가 단추를 없애면 focus는 결과 문단으로 간다. 입력 칸의 Enter는 저장하지 않는다.
+- 저장: 읽은 판 번호(`revision`)를 보내고 다른 운영자가 먼저 고쳤으면 충돌 결과를 보이며 쓴 글은 남긴다. 저장하지 않은 변경이 있으면
+  게시가 닫히고, 다른 화면으로 가는 link와 창 닫기는 확인을 묻는다(`useLeaveGuard`). 비어 있는 칸과 맞지 않는 시각은 BFF를 부르기 전에
+  칸 이름으로 알린다. API가 시각 때문에 거절하면(`invalid_request`) 시각을 다시 확인하라고 보인다.
+- 시각 입력과 표시는 운영자 컴퓨터의 시간대와 관계없이 한국 시각이다. 점검 공지의 게시 끝은 따로 정하기 전까지 점검 끝을 따른다.
+- 미리보기: 목록 줄, 화면 위 띠, 상세 본문의 글을 저장하지 않은 변경까지 보인다. 자리와 글자를 확인하는 용도이고 회원 화면의 모양은
+  `apps/web`이 소유한다.
