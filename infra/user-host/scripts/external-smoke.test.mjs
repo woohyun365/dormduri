@@ -439,3 +439,27 @@ test('the previous static page title form is the one the recorded older ingress 
     /is not in the "돔두리 \| <화면>" form/u,
   );
 });
+
+// In maintenance the BFF answers JSON; the previous ingress gave it the maintenance page. The external smoke may meet
+// either ingress, and takes the page on the BFF paths alone. The screens never answer JSON.
+test('in maintenance the external smoke takes the JSON or the previous page on the BFF paths, and only the page elsewhere', () => {
+  const cases = externalSmokeCases('maintenance');
+  const bff = cases.filter((testCase) => testCase.path.startsWith('/api'));
+  const screens = cases.filter((testCase) => testCase.path === '/');
+  assert.ok(bff.some((testCase) => testCase.method === 'POST') && screens.length === 1);
+  const external = { previousTitleForm: true };
+  const json = ingressAnswer({
+    status: 503,
+    json: '{"status":"maintenance"}',
+    retryAfter: '3600',
+  });
+  const page = ingressAnswer(screens[0].expect);
+  for (const testCase of bff.filter(({ path }) => path === '/api' || path.startsWith('/api/'))) {
+    assert.deepEqual(checkResponse(testCase, json, external), [], testCase.path);
+    assert.deepEqual(checkResponse(testCase, page, external), [], testCase.path);
+    assert.notDeepEqual(checkResponse(testCase, page), [], 'the local smoke runs this ingress');
+    assert.notDeepEqual(checkResponse(testCase, { ...json, status: 200 }, external), []);
+  }
+  assert.deepEqual(checkResponse(screens[0], page, external), []);
+  assert.notDeepEqual(checkResponse(screens[0], json, external), []);
+});
