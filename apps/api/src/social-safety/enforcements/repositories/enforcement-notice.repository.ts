@@ -1,113 +1,201 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
+import type { EnforcementNoticeStatus } from '@repo/safety-contract';
+import {
+  RESTRICTING_SANCTION_KINDS,
+  parseEnforcementNoticeId,
+  type EnforcementRecordType,
+} from '@repo/safety-util';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import type { EnforcementNoticeListCursor } from '../queries/enforcement-notice-list.cursor.js';
 
-export const enforcementNoticeParticipantSelect = {
+const sanctionNoticeSelect = {
   id: true,
-  userId: true,
+  kind: true,
+  reason: true,
   seasonId: true,
-  dormitoryId: true,
-  hiddenByAdminAt: true,
-  hiddenReasonCode: true,
-  hiddenReasonDetail: true,
-  deactivatedAt: true,
+  startsAt: true,
+  endsAt: true,
+  revokedAt: true,
   createdAt: true,
-  updatedAt: true,
-  season: {
-    select: {
-      id: true,
-      name: true,
-      academicYear: true,
-      semester: true,
-      seasonEndDate: true,
-    },
-  },
-  dormitory: {
-    select: {
-      id: true,
-      nameKo: true,
-    },
-  },
-} as const;
+} as const satisfies Prisma.SanctionSelect;
 
-export type EnforcementNoticeProjectionRecord = Prisma.SeasonParticipantGetPayload<{
-  select: typeof enforcementNoticeParticipantSelect;
+const contentMeasureNoticeSelect = {
+  id: true,
+  targetType: true,
+  status: true,
+  reason: true,
+  seasonId: true,
+  hiddenAt: true,
+  closedAt: true,
+  createdAt: true,
+} as const satisfies Prisma.ContentMeasureSelect;
+
+type SanctionRow = Prisma.SanctionGetPayload<{ select: typeof sanctionNoticeSelect }>;
+type ContentMeasureRow = Prisma.ContentMeasureGetPayload<{
+  select: typeof contentMeasureNoticeSelect;
 }>;
 
-export type EnforcementNoticeRepositoryClient = Pick<Prisma.TransactionClient, 'seasonParticipant'>;
+/** One row of either ledger, named by the ledger it comes from. */
+export type EnforcementNoticeRecord =
+  ({ type: 'sanction' } & SanctionRow) | ({ type: 'content-measure' } & ContentMeasureRow);
 
+/** Reads the notices of a member from the two ledgers, sanctions and content measures. It never writes one. */
 @Injectable()
 export class EnforcementNoticeRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findForUser(input: {
+  /** One page and one row more, latest first. Each ledger gives at most that many, so the merge misses none. */
+  async findForUser(input: {
     userId: string;
     cursor: EnforcementNoticeListCursor | null;
     limit: number;
-  }): Promise<EnforcementNoticeProjectionRecord[]> {
-    return this.prisma.seasonParticipant.findMany({
-      where: {
-        ...noticeWhere(input.userId),
-        ...(input.cursor ? { AND: [cursorWhere(input.cursor)] } : {}),
-      },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-      take: input.limit + 1,
-      select: enforcementNoticeParticipantSelect,
-    });
+    now: Date;
+    status?: EnforcementNoticeStatus;
+    seasonId?: string;
+    seasonScope?: 'OUTSIDE_SEASON';
+  }): Promise<EnforcementNoticeRecord[]> {
+    const { userId, cursor, status, now } = input;
+    const season = input.seasonScope
+      ? await this.outsideSeasonWhere(userId)
+      : input.seasonId
+        ? { seasonId: input.seasonId }
+        : {};
+    const orderBy = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
+    const take = input.limit + 1;
+
+    // The cursor and the filters each hold an OR or a NOT, so they meet in one AND list.
+    const [sanctions, measures] = await Promise.all([
+      this.prisma.sanction.findMany({
+        where: {
+          targetUserId: userId,
+          AND: [
+            season,
+            cursor ? cursorWhere('sanction', cursor) : {},
+            status ? sanctionStatusWhere(status, now) : {},
+          ],
+        },
+        orderBy,
+        take,
+        select: sanctionNoticeSelect,
+      }),
+      this.prisma.contentMeasure.findMany({
+        where: {
+          targetUserId: userId,
+          AND: [
+            season,
+            cursor ? cursorWhere('content-measure', cursor) : {},
+            status ? contentMeasureStatusWhere(status) : {},
+          ],
+        },
+        orderBy,
+        take,
+        select: contentMeasureNoticeSelect,
+      }),
+    ]);
+    return mergeLatestFirst(sanctions.map(asSanction), measures.map(asContentMeasure)).slice(
+      0,
+      take,
+    );
   }
 
-  /** Notices of one member per season, counted by the same condition as the notice list. */
-  async countBySeason(userId: string): Promise<Array<{ seasonId: string; count: number }>> {
-    const groups = await this.prisma.seasonParticipant.groupBy({
-      by: ['seasonId'],
-      where: noticeWhere(userId),
-      _count: { _all: true },
-    });
-    return groups.map((group) => ({ seasonId: group.seasonId, count: group._count._all }));
-  }
-
-  findOwnedByNoticeId(input: {
-    client: EnforcementNoticeRepositoryClient;
+  async findOwnByNoticeId(input: {
     enforcementNoticeId: string;
     userId: string;
-  }): Promise<{ id: string } | null> {
-    const participantId = parseParticipantNoticeId(input.enforcementNoticeId);
-    if (!participantId) return Promise.resolve(null);
+  }): Promise<EnforcementNoticeRecord | null> {
+    const ref = parseEnforcementNoticeId(input.enforcementNoticeId);
+    if (!ref) return null;
+    const where = { id: ref.recordId, targetUserId: input.userId };
 
-    return input.client.seasonParticipant.findFirst({
-      where: {
-        id: participantId,
-        ...noticeWhere(input.userId),
-      },
+    if (ref.type === 'sanction') {
+      const row = await this.prisma.sanction.findFirst({ where, select: sanctionNoticeSelect });
+      return row && asSanction(row);
+    }
+    const row = await this.prisma.contentMeasure.findFirst({
+      where,
+      select: contentMeasureNoticeSelect,
+    });
+    return row && asContentMeasure(row);
+  }
+
+  /** Notices of one member per season and ledger, counted over the same rows as the list; null has no season. */
+  async countBySeason(userId: string): Promise<Array<{ seasonId: string | null; count: number }>> {
+    const [sanctions, measures] = await Promise.all([
+      this.prisma.sanction.groupBy({
+        by: ['seasonId'],
+        where: { targetUserId: userId },
+        _count: { _all: true },
+      }),
+      this.prisma.contentMeasure.groupBy({
+        by: ['seasonId'],
+        where: { targetUserId: userId },
+        _count: { _all: true },
+      }),
+    ]);
+    return [...sanctions, ...measures].map((group) => ({
+      seasonId: group.seasonId,
+      count: group._count._all,
+    }));
+  }
+
+  /** The records the summary counts outside seasons: no season id, or one whose season row is gone. */
+  private async outsideSeasonWhere(userId: string) {
+    const seasonIds = (await this.countBySeason(userId)).flatMap(({ seasonId }) =>
+      seasonId === null ? [] : [seasonId],
+    );
+    const seasons = await this.prisma.season.findMany({
+      where: { id: { in: seasonIds } },
       select: { id: true },
     });
+    return { OR: [{ seasonId: null }, { seasonId: { notIn: seasons.map(({ id }) => id) } }] };
   }
 }
 
-export function toEnforcementNoticeId(participantId: string): string {
-  return `season-participant:${participantId}`;
+function asSanction(row: SanctionRow): EnforcementNoticeRecord {
+  return { type: 'sanction', ...row };
 }
 
-function parseParticipantNoticeId(value: string): string | null {
-  const prefix = 'season-participant:';
-  if (!value.startsWith(prefix)) return null;
-  const participantId = value.slice(prefix.length).trim();
-  return participantId.length > 0 ? participantId : null;
+function asContentMeasure(row: ContentMeasureRow): EnforcementNoticeRecord {
+  return { type: 'content-measure', ...row };
 }
 
-function noticeWhere(userId: string): Prisma.SeasonParticipantWhereInput {
-  return {
-    userId,
-    OR: [{ hiddenByAdminAt: { not: null } }, { deactivatedAt: { not: null } }],
-  };
+// The same rule as sanctionNoticeStatus of @repo/safety-util, asked of the database.
+function sanctionStatusWhere(
+  status: EnforcementNoticeStatus,
+  now: Date,
+): Prisma.SanctionWhereInput {
+  const active = {
+    kind: { in: [...RESTRICTING_SANCTION_KINDS] },
+    revokedAt: null,
+    OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+  } satisfies Prisma.SanctionWhereInput;
+  return status === 'ACTIVE' ? active : { NOT: active };
 }
 
-function cursorWhere(cursor: EnforcementNoticeListCursor): Prisma.SeasonParticipantWhereInput {
-  return {
-    OR: [
-      { updatedAt: { lt: cursor.updatedAt } },
-      { updatedAt: cursor.updatedAt, id: { lt: cursor.id } },
-    ],
-  };
+function contentMeasureStatusWhere(
+  status: EnforcementNoticeStatus,
+): Prisma.ContentMeasureWhereInput {
+  return { status: status === 'ACTIVE' ? 'HIDDEN' : { not: 'HIDDEN' } };
+}
+
+// Rows of one moment are ordered by notice id, latest first, and "sanction:" sorts after "content-measure:".
+// So all sanctions of a moment come before its content measures.
+function cursorWhere(ledger: EnforcementRecordType, cursor: EnforcementNoticeListCursor) {
+  const earlier = { createdAt: { lt: cursor.createdAt } };
+  if (ledger === cursor.record.type) {
+    return {
+      OR: [earlier, { createdAt: cursor.createdAt, id: { lt: cursor.record.recordId } }],
+    };
+  }
+  return ledger === 'content-measure' ? { createdAt: { lte: cursor.createdAt } } : earlier;
+}
+
+function mergeLatestFirst(
+  sanctions: readonly EnforcementNoticeRecord[],
+  measures: readonly EnforcementNoticeRecord[],
+): EnforcementNoticeRecord[] {
+  // Array sort is stable, so each ledger keeps its order and sanctions stay first within one moment.
+  return [...sanctions, ...measures].sort(
+    (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
+  );
 }

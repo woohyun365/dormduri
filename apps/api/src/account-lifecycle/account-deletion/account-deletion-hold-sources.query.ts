@@ -3,9 +3,15 @@ import { messageEnforcementDeletionHoldSource } from '../../chat/retention/messa
 import { hasNicknameEnforcementRecordSinceTx } from '../../profiles/identity/retention/nickname-enforcement-record.query.js';
 import { resolveEnforcementRecordWindowStart } from '../../retention/retained-identities/retained-identity-decision.policy.js';
 import { participantEnforcementDeletionHoldSource } from '../../season-participants/retention/participant-enforcement-record.query.js';
-import { openReportDeletionHoldSource } from '../../social-safety/reports/retention/open-report-target.query.js';
+import {
+  ledgerEnforcementDeletionHoldSource,
+  openReportDeletionHoldSource,
+} from '../../social-safety/account-deletion-hold-sources.js';
 import { openAppealDeletionHoldSource } from '../../support/queries/open-appeal.query.js';
-import type { AccountDeletionHoldSource } from '../ports/account-deletion-hold-source.port.js';
+import type {
+  AccountDeletionHoldSource,
+  AccountDeletionHoldSourceInput,
+} from '../ports/account-deletion-hold-source.port.js';
 
 export interface AccountDeletionHoldSources {
   disputeOpen: boolean;
@@ -24,6 +30,7 @@ const enforcementHoldSources: readonly AccountDeletionHoldSource[] = [
   participantEnforcementDeletionHoldSource,
   profilesNicknameEnforcementHoldSource,
   messageEnforcementDeletionHoldSource,
+  ledgerEnforcementDeletionHoldSource,
 ];
 
 // Reads every retention decision input that has a source before deletion (data-retention.md DR-R7)
@@ -36,6 +43,7 @@ export async function findAccountDeletionHoldSourcesTx(
   const holdInput = {
     userId: input.userId,
     since: resolveEnforcementRecordWindowStart(input.deletedAt),
+    deletedAt: input.deletedAt,
   };
   const disputeOpen = await hasAnyHoldRecordTx(tx, disputeHoldSources, holdInput);
   const reportOpen = await hasAnyHoldRecordTx(tx, reportHoldSources, holdInput);
@@ -47,7 +55,7 @@ export async function findAccountDeletionHoldSourcesTx(
 async function hasAnyHoldRecordTx(
   tx: Prisma.TransactionClient,
   sources: readonly AccountDeletionHoldSource[],
-  input: { userId: string; since: Date },
+  input: AccountDeletionHoldSourceInput,
 ): Promise<boolean> {
   for (const source of sources) {
     if (await source.hasHoldRecordTx(tx, input)) {

@@ -172,7 +172,7 @@ describe('CreateSupportTicketCommand', () => {
       request: {
         category: 'APPEAL',
         appealCategory: 'SANCTION',
-        relatedEntityId: 'season-participant:participant-1',
+        relatedEntityId: 'sanction:sanction-1',
         subject: '이용 제한 이의 신청',
         body: '재검토를 요청합니다.',
         emailReplyConsent: false,
@@ -181,14 +181,14 @@ describe('CreateSupportTicketCommand', () => {
 
     expect(findOwnedEnforcementNotice).toHaveBeenCalledWith({
       client: tx,
-      enforcementNoticeId: 'season-participant:participant-1',
+      enforcementNoticeId: 'sanction:sanction-1',
       requesterUserId: 'user-1',
     });
     expect(createTicketWithMessage).toHaveBeenCalledWith(
       expect.objectContaining({
         category: 'APPEAL',
         appealCategory: 'SANCTION',
-        relatedEntityId: 'season-participant:participant-1',
+        relatedEntityId: 'sanction:sanction-1',
       }),
     );
   });
@@ -203,7 +203,7 @@ describe('CreateSupportTicketCommand', () => {
         request: {
           category: 'APPEAL',
           appealCategory: 'SANCTION',
-          relatedEntityId: 'season-participant:other-participant-1',
+          relatedEntityId: 'sanction:other-sanction-1',
           subject: '이용 제한 이의 신청',
           body: '재검토를 요청합니다.',
           emailReplyConsent: false,

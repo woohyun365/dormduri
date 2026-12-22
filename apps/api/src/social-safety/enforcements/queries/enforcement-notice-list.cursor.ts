@@ -1,17 +1,24 @@
+import {
+  parseEnforcementNoticeId,
+  toEnforcementNoticeId,
+  type EnforcementRecordRef,
+} from '@repo/safety-util';
+
 interface EnforcementNoticeListCursorPayload {
   id: string;
-  updatedAt: string;
+  createdAt: string;
 }
 
+/** The last notice of a page: when it was made and the ledger row it stands for. */
 export interface EnforcementNoticeListCursor {
-  id: string;
-  updatedAt: Date;
+  record: EnforcementRecordRef;
+  createdAt: Date;
 }
 
 export function encodeEnforcementNoticeListCursor(input: EnforcementNoticeListCursor): string {
   const payload: EnforcementNoticeListCursorPayload = {
-    id: input.id,
-    updatedAt: input.updatedAt.toISOString(),
+    id: toEnforcementNoticeId(input.record),
+    createdAt: input.createdAt.toISOString(),
   };
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 }
@@ -24,10 +31,11 @@ export function decodeEnforcementNoticeListCursor(
     const payload = JSON.parse(
       Buffer.from(cursor, 'base64url').toString('utf8'),
     ) as Partial<EnforcementNoticeListCursorPayload>;
-    if (!payload.id || !payload.updatedAt) return null;
-    const updatedAt = new Date(payload.updatedAt);
-    if (Number.isNaN(updatedAt.getTime())) return null;
-    return { id: payload.id, updatedAt };
+    if (!payload.id || !payload.createdAt) return null;
+    const record = parseEnforcementNoticeId(payload.id);
+    const createdAt = new Date(payload.createdAt);
+    if (!record || Number.isNaN(createdAt.getTime())) return null;
+    return { record, createdAt };
   } catch {
     return null;
   }

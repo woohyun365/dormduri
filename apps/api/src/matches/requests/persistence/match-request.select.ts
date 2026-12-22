@@ -9,6 +9,7 @@ export const matchRequestSummarySelect = {
   receiverParticipantId: true,
   status: true,
   note: true,
+  noteHiddenAt: true,
   createdAt: true,
   expiresAt: true,
   terminalAt: true,
@@ -31,6 +32,7 @@ export const matchRequestSummarySelect = {
         select: {
           nicknameSnapshot: true,
           intro: true,
+          introHiddenAt: true,
           ...lifestyleColumnSelect,
         },
       },
@@ -53,6 +55,7 @@ export const matchRequestSummarySelect = {
         select: {
           nicknameSnapshot: true,
           intro: true,
+          introHiddenAt: true,
           ...lifestyleColumnSelect,
         },
       },

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Prisma } from '@repo/database/client';
+import type { Prisma, PrismaClient } from '@repo/database/client';
 import {
   reportDetailResponseSchema,
   reportListResponseSchema,
@@ -10,6 +10,7 @@ import { AuthSessionService } from '../../../src/auth/sessions/auth-session.serv
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import {
+  createIntegrationAdminPrisma,
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
 } from '../_support/integration-db.js';
@@ -22,6 +23,8 @@ const at = (hour: number) => new Date(Date.UTC(2026, 11, 20, hour));
 
 describe('member safety records integration', () => {
   let prisma: PrismaService;
+  // The API role only reads the sanction ledger, so the cases write it on the admin connection.
+  let adminPrisma: PrismaClient;
   let authSessionService: AuthSessionService;
   let httpServer: Parameters<typeof request>[0];
   let closeApp: (() => Promise<void>) | null = null;
@@ -30,6 +33,7 @@ describe('member safety records integration', () => {
   beforeAll(async () => {
     const sandbox = await createIntegrationDatabaseSandbox('ss_records');
     cleanupDb = sandbox.cleanup;
+    adminPrisma = createIntegrationAdminPrisma(sandbox);
     const { app, prisma: prismaService } = await createIntegrationApp();
     closeApp = () => app.close();
     prisma = prismaService;
@@ -39,6 +43,7 @@ describe('member safety records integration', () => {
 
   afterAll(async () => {
     await closeApp?.();
+    await adminPrisma.$disconnect();
     await cleanupDb?.();
   });
 
@@ -262,9 +267,16 @@ describe('member safety records integration', () => {
     await seedReport('no-season', at(4), { seasonId: null });
     await seedReport('gone-season', at(5), { seasonId: 'season-that-is-gone' });
     await seedReport('other-1', at(6), { reporterUserId: 'other-user' });
-    await prisma.seasonParticipant.updateMany({
-      where: { id: { in: ['viewer-participant', 'other-participant'] } },
-      data: { hiddenByAdminAt: at(1), hiddenReasonCode: 'SAFETY_REVIEW' },
+    await adminPrisma.sanction.createMany({
+      data: ['viewer-user', 'other-user'].map((targetUserId) => ({
+        targetUserId,
+        kind: 'WARNING' as const,
+        severity: 'MINOR' as const,
+        reason: 'OTHER' as const,
+        seasonId: SEASON_ID,
+        startsAt: at(1),
+        operatorAuditEventId: 'audit-1',
+      })),
     });
 
     const response = await get('/api/records/summary');

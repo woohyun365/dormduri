@@ -3,6 +3,7 @@ import { getVerifiedUserForSeasonAction } from '../application/season-action-use
 import { assertReadableSeasonContext } from '../application/season-context.query.js';
 import type { SeasonParticipantUseCaseDeps } from '../application/season-participant-use-case.deps.js';
 import type { SeasonParticipantContainerOwner } from '../participants/season-participant-container.command.js';
+import { findIntroMeasure } from '../participants/intro-measure.query.js';
 import {
   buildEmptySeasonProfileDraftResponse,
   buildSeasonProfileDraftResponse,
@@ -25,7 +26,12 @@ export function createGetCurrentSeasonProfileQuery(
     );
 
     return participant
-      ? buildSeasonProfileDraftResponse(participant, seasonContext, referenceNow)
+      ? buildSeasonProfileDraftResponse(
+          participant,
+          seasonContext,
+          referenceNow,
+          await findIntroMeasure(deps.prisma, participant.profile),
+        )
       : buildEmptySeasonProfileDraftResponse(seasonContext);
   }
 

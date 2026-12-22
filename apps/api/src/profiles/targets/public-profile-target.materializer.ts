@@ -1,4 +1,5 @@
 import type { PublicProfile } from '@repo/profile-contract';
+import { introForOthers } from '@repo/safety-util';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import type { BlockVisibilityReaderPort } from '../../social-safety/blocks/application/ports/block-visibility-reader.port.js';
@@ -471,7 +472,7 @@ function toProfileViewRecord(
     nickname: profile.nicknameSnapshot,
     nicknameNormalized: profile.nicknameNormalizedSnapshot,
     lifestyle: profile.lifestyle,
-    intro: profile.intro,
+    intro: introForOthers(profile),
     collegeCode: profile.collegeCode,
     grade: profile.grade,
     mbti: profile.mbti,

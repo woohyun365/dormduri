@@ -51,6 +51,7 @@ function makeRequestParticipant(input: {
       : {
           nicknameSnapshot: input.nicknameSnapshot ?? input.userId,
           intro: input.intro ?? '',
+          introHiddenAt: null,
           ...toCompleteLifestyleColumnData(COMPLETE_LIFESTYLE),
         },
   };
@@ -65,6 +66,7 @@ describe('match request presenter', () => {
       receiverParticipantId: 'participant-2',
       status: 'PENDING',
       note: '안녕하세요',
+      noteHiddenAt: null,
       createdAt: new Date('2026-02-10T03:00:00.000Z'),
       expiresAt: new Date('2026-02-11T14:59:59.000Z'),
       terminalAt: null,
@@ -101,6 +103,37 @@ describe('match request presenter', () => {
     expect(receivedSummary.counterpartSummary.profileSummary.nickname).toBe('요청자');
   });
 
+  it('메시지 임시조치 안내는 보낸 사람 응답에만 싣는다', () => {
+    const request: MatchRequestRecord = {
+      id: 'request-1',
+      seasonId: 'season-1',
+      requesterParticipantId: 'participant-1',
+      receiverParticipantId: 'participant-2',
+      status: 'PENDING',
+      note: '숨긴 원문',
+      noteHiddenAt: new Date('2026-02-10T04:00:00.000Z'),
+      createdAt: new Date('2026-02-10T03:00:00.000Z'),
+      expiresAt: new Date('2026-02-11T14:59:59.000Z'),
+      terminalAt: null,
+      acceptedAt: null,
+      terminalReason: null,
+      requesterParticipant: makeRequestParticipant({ userId: 'user-1' }),
+      receiverParticipant: makeRequestParticipant({ userId: 'user-2' }),
+    };
+    const measure = {
+      hiddenAt: '2026-02-10T04:00:00.000Z',
+      enforcementNoticeId: 'content-measure:measure-1',
+    };
+    const measures = new Map([['request-1', measure]]);
+    const summaryFor = (viewerParticipantId: string) =>
+      toMatchRequestSummary(request, viewerParticipantId, undefined, undefined, measures);
+
+    expect(summaryFor('participant-1')).toMatchObject({ note: '숨긴 원문', noteMeasure: measure });
+    const received = summaryFor('participant-2');
+    expect(received.note).not.toContain('숨긴 원문');
+    expect(received).not.toHaveProperty('noteMeasure');
+  });
+
   it('request summary는 profile missing을 삭제 사용자 tombstone label로 위장하지 않는다', () => {
     const request: MatchRequestRecord = {
       id: 'request-1',
@@ -109,6 +142,7 @@ describe('match request presenter', () => {
       receiverParticipantId: 'participant-2',
       status: 'PENDING',
       note: null,
+      noteHiddenAt: null,
       createdAt: new Date('2026-02-10T03:00:00.000Z'),
       expiresAt: new Date('2026-02-11T14:59:59.000Z'),
       terminalAt: null,

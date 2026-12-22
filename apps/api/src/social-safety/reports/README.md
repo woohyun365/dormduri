@@ -29,7 +29,7 @@
 - `resolvers/`: report target context resolver. Profile/match request는 social-safety intake가 매핑하고, chat thread/message는 `CHAT_REPORT_TARGET_CONTEXT_PORT`에 위임한다. Chat/message body나 retained payload를 읽지 않고 pointer만 snapshot한다.
 - `policies/`: risk/열린 상태/신고 한도/attachment pure policy. 상태 목록과 회원 단계·결과 규칙은 `@repo/safety-util`이 소유한다.
 - `queries/`: 본인 신고 목록·상세 read model. 운영자 queue/detail/review read model은 백오피스 API가 소유한다.
-- `repositories/`: `ReportCase`/`ReportCaseEvent` persistence와 본인 이의 문의 읽기(`report-appeal.repository.ts`).
+- `repositories/`: `ReportCase`/`ReportCaseEvent` persistence. 본인 이의 문의는 `social-safety/queries/member-appeal.query.ts`로 읽는다.
 - `retention/`: retention reference bridge와 계정 삭제가 보존 판정 입력으로 읽는 열린 신고 조회. Retained vault disclosure internals import 금지.
 - `notifications/`: reporter receipt notification handoff. Raw report detail/body는 payload에 넣지 않는다.
 - `presenters/`: receipt·목록·상세 response allowlist. 위험 등급, 운영 결과 `DISMISSED`, 상대에게 내린 조치를 담지 않는다.

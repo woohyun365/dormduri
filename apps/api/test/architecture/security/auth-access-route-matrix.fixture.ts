@@ -568,6 +568,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     path: 'api/enforcements',
     access: 'protected',
   },
+  {
+    controller: EnforcementNoticeController,
+    handler: 'getOwn',
+    method: RequestMethod.GET,
+    path: 'api/enforcements/:enforcementNoticeId',
+    access: 'protected',
+  },
 
   {
     controller: LegalController,
@@ -827,8 +834,8 @@ export const reconsentAllowedRoutes: readonly string[] = [
 /**
  * The routes a synthetic account (CD smoke, cron, Owner check; D-ADB10) reaches with a session: reading the session,
  * signing out, changing its password, its own devices, the current user and dismissing its notice, reconsent, the
- * home dashboard, a realtime ticket (D-RT15; the namespace decides whether it connects) and the list of its own support
- * tickets (not their content, and no write). Every other session route refuses it, optional routes included. Public
+ * home dashboard, a realtime ticket (D-RT15; the namespace decides whether it connects) the list of its own support tickets
+ * (not their content, and no write) and the list of its own enforcement notices (not one notice). Every other session route refuses it, optional routes included. Public
  * routes (season and notice guides among them) resolve no session.
  */
 export const syntheticAccountAllowedRoutes: readonly string[] = [
@@ -847,6 +854,7 @@ export const syntheticAccountAllowedRoutes: readonly string[] = [
   'GET api/support/tickets',
   'GET api/notifications',
   'GET api/notifications/unread-count',
+  'GET api/enforcements',
 ];
 
 export {

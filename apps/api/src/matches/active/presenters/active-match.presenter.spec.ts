@@ -96,6 +96,7 @@ function makeActiveMatch(
         ...toCompleteLifestyleColumnData(COMPLETE_LIFESTYLE),
         nicknameSnapshot: '나',
         intro: '내 소개',
+        introHiddenAt: null,
       },
     },
     participantB: {
@@ -107,6 +108,7 @@ function makeActiveMatch(
         ...toCompleteLifestyleColumnData(COMPLETE_LIFESTYLE),
         nicknameSnapshot: '감자친구',
         intro: '상대 소개',
+        introHiddenAt: null,
       },
     },
     unmatchRequests: [],
@@ -220,6 +222,7 @@ describe('match read model helpers', () => {
               ...toCompleteLifestyleColumnData(COMPLETE_LIFESTYLE),
               nicknameSnapshot: '감자친구',
               intro: '상대 소개',
+              introHiddenAt: null,
             },
           },
         }),

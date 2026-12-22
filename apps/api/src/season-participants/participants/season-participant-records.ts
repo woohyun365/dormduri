@@ -20,6 +20,7 @@ export const currentSeasonParticipantProfileSelect = {
   nicknameNormalizedSnapshot: true,
   ...lifestyleColumnSelect,
   intro: true,
+  introHiddenAt: true,
   collegeCode: true,
   grade: true,
   mbti: true,
@@ -69,6 +70,7 @@ export interface CurrentSeasonParticipantProfileRecord {
   nicknameNormalizedSnapshot: string;
   lifestyle: LifestyleData;
   intro: string;
+  introHiddenAt: Date | null;
   collegeCode: string | null;
   grade: string | null;
   mbti: string | null;
@@ -151,6 +153,7 @@ export function mapCurrentSeasonParticipantProfileRecord(
     nicknameNormalizedSnapshot: profile.nicknameNormalizedSnapshot,
     lifestyle,
     intro: profile.intro,
+    introHiddenAt: profile.introHiddenAt,
     collegeCode: profile.collegeCode,
     grade: profile.grade,
     mbti: profile.mbti,

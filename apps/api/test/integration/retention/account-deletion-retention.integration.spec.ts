@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type {
+  ContentMeasureStatus,
   ConversationMessageTombstoneReason,
   DisplayIdentityNicknameChangeSource,
   ReportStatus,
   RetentionCaseReason,
+  SanctionKind,
   SupportTicketCategory,
   SupportTicketStatus,
 } from '@repo/database/enums';
@@ -126,6 +128,54 @@ describe('account deletion retention integration', () => {
         campusCodeSnapshot: 'CHUNCHEON',
         genderSnapshot: 'M',
         ...data,
+      },
+    });
+  }
+
+  /** A sanction made `madeDaysAgo` days before now; `endsInDays` counts from now, null has no end. */
+  async function seedSanction(
+    userId: string,
+    input: {
+      kind: SanctionKind;
+      madeDaysAgo: number;
+      endsInDays?: number | null;
+      revoked?: boolean;
+    },
+  ) {
+    const createdAt = await daysBeforeDatabaseNow(input.madeDaysAgo);
+    const endsInDays = input.endsInDays ?? null;
+    await fixture.adminPrisma.sanction.create({
+      data: {
+        targetUserId: userId,
+        kind: input.kind,
+        severity: 'CRITICAL',
+        reason: 'OTHER',
+        startsAt: createdAt,
+        endsAt: endsInDays === null ? null : await daysBeforeDatabaseNow(-endsInDays),
+        ...(input.revoked ? { revokedAt: createdAt, revokeReason: '재심에서 철회' } : {}),
+        operatorAuditEventId: 'audit-1',
+        createdAt,
+      },
+    });
+  }
+
+  async function seedContentMeasure(
+    userId: string,
+    input: { status: ContentMeasureStatus; madeDaysAgo: number },
+  ) {
+    const createdAt = await daysBeforeDatabaseNow(input.madeDaysAgo);
+    await fixture.adminPrisma.contentMeasure.create({
+      data: {
+        targetUserId: userId,
+        targetType: 'SEASON_PROFILE_INTRO',
+        targetId: `${userId}-participant`,
+        status: input.status,
+        reason: 'OTHER',
+        hiddenAt: createdAt,
+        deletionDueAt: new Date(createdAt.getTime() + 30 * DAY_MS),
+        closedAt: input.status === 'HIDDEN' ? null : createdAt,
+        operatorAuditEventId: 'audit-1',
+        createdAt,
       },
     });
   }
@@ -354,6 +404,59 @@ describe('account deletion retention integration', () => {
       await expectDeletionHold('user-plain', deletion, 'ACCOUNT_DELETION');
     },
   );
+
+  it.each<{ name: string; seed: (userId: string) => Promise<void> }>([
+    {
+      name: '3년 안 경고',
+      seed: (userId) => seedSanction(userId, { kind: 'WARNING', madeDaysAgo: 1_094 }),
+    },
+    {
+      name: '3년 안에 만들고 이미 끝난 정지',
+      seed: (userId) =>
+        seedSanction(userId, { kind: 'SUSPENSION', madeDaysAgo: 1_094, endsInDays: -1_000 }),
+    },
+    {
+      name: '3년보다 먼저 만들었지만 끝이 남은 정지',
+      seed: (userId) =>
+        seedSanction(userId, { kind: 'SUSPENSION', madeDaysAgo: 1_500, endsInDays: 1 }),
+    },
+    {
+      name: '3년보다 먼저 만든 영구정지',
+      seed: (userId) => seedSanction(userId, { kind: 'PERMANENT_BAN', madeDaysAgo: 1_500 }),
+    },
+    {
+      name: '3년 안에 숨긴 글',
+      seed: (userId) => seedContentMeasure(userId, { status: 'HIDDEN', madeDaysAgo: 1_094 }),
+    },
+    {
+      name: '3년 안에 숨겼다가 삭제한 글',
+      seed: (userId) => seedContentMeasure(userId, { status: 'DELETED', madeDaysAgo: 1_094 }),
+    },
+  ])(
+    '제재 장부의 기록($name)이 있으면 ENFORCEMENT_RECORD hold가 deletedAt + 3년이다',
+    async ({ seed }) => {
+      await seedDeletionCandidate('user-ledger');
+      await seed('user-ledger');
+
+      const deletion = await requestAccountDeletion('user-ledger');
+      await expectDeletionHold('user-ledger', deletion, 'ENFORCEMENT_RECORD');
+    },
+  );
+
+  it('안내·철회한 제재·복원한 글·3년이 지난 끝난 조치와 다른 회원의 제재만 있으면 ACCOUNT_DELETION hold다', async () => {
+    const userId = 'user-ledger-plain';
+    await seedDeletionCandidate(userId);
+    await seedSanction(userId, { kind: 'FEEDBACK', madeDaysAgo: 1 });
+    await seedSanction(userId, { kind: 'PERMANENT_BAN', madeDaysAgo: 1, revoked: true });
+    await seedSanction(userId, { kind: 'WARNING', madeDaysAgo: 1_096 });
+    await seedSanction(userId, { kind: 'SUSPENSION', madeDaysAgo: 1_096, endsInDays: -1_000 });
+    await seedContentMeasure(userId, { status: 'RESTORED', madeDaysAgo: 1 });
+    await seedContentMeasure(userId, { status: 'DELETED', madeDaysAgo: 1_096 });
+    await seedSanction('someone-else', { kind: 'PERMANENT_BAN', madeDaysAgo: 1 });
+
+    const deletion = await requestAccountDeletion(userId);
+    await expectDeletionHold(userId, deletion, 'ACCOUNT_DELETION');
+  });
 
   it('비참여 사용자의 삭제 요청은 즉시 비식별화하고 5일 후 retained identity anchor를 폐기한다', async () => {
     await fixture.seedVerifiedUser({

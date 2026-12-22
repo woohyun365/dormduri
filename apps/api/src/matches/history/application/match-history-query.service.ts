@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { MatchHistoryResponse } from '@repo/shared/match/contract';
 import type { PublicProfile, PublicProfileActionCapabilities } from '@repo/profile-contract';
+import { introForOthers } from '@repo/safety-util';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { formatKstDate } from '../../../platform/time/kst-date.js';
 import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../../privacy/deidentification/deidentified-display.policy.js';
@@ -220,6 +221,7 @@ export class MatchHistoryQueryService {
 
     const profile = mapProfileViewRecordFromColumns({
       ...finalProfile,
+      intro: introForOthers(finalProfile),
       nickname: finalProfile.nicknameSnapshot,
       nicknameNormalized: finalProfile.nicknameNormalizedSnapshot,
     });
@@ -247,6 +249,7 @@ const seasonParticipantProfileHistoryPublicSelect = {
   nicknameNormalizedSnapshot: true,
   ...lifestyleColumnSelect,
   intro: true,
+  introHiddenAt: true,
   collegeCode: true,
   grade: true,
   mbti: true,

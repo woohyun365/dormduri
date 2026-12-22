@@ -8,9 +8,12 @@ import {
   type ReportOptionalActionResult,
 } from '@repo/safety-contract';
 import { toReportMemberOutcome, toReportMemberStatus } from '@repo/safety-util';
+import {
+  toMemberAppealTicket,
+  type MemberAppealRecord,
+} from '../../queries/member-appeal.query.js';
 import type { RecordSeason } from '../../queries/record-season.query.js';
 import { encodeReportListCursor } from '../queries/report-list.cursor.js';
-import type { ReportAppealRecord } from '../repositories/report-appeal.repository.js';
 import type {
   ReportCaseRecord,
   ReportDetailRecord,
@@ -68,7 +71,7 @@ export class ReportPresenter {
   toDetailResponse(input: {
     record: ReportDetailRecord;
     season: RecordSeason | null;
-    appeal: ReportAppealRecord | null;
+    appeal: MemberAppealRecord | null;
   }): ReportDetailResponse {
     const { record, season, appeal } = input;
     return {
@@ -83,9 +86,7 @@ export class ReportPresenter {
           seasonId: season?.id ?? null,
           seasonLabel: season?.label ?? null,
         },
-        appeal: appeal
-          ? { id: appeal.id, status: appeal.status, submittedAt: appeal.createdAt.toISOString() }
-          : null,
+        appeal: toMemberAppealTicket(appeal),
       },
     };
   }

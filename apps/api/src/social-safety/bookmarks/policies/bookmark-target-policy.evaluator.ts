@@ -5,6 +5,7 @@ import {
   lifestyleSchema,
   type LifestyleData,
 } from '@repo/profile-contract';
+import { introForOthers } from '@repo/safety-util';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender } from '@repo/database/enums';
@@ -342,7 +343,7 @@ function toBookmarkProfileSummary(
 
   return {
     nickname: profile.nicknameSnapshot,
-    intro: profile.intro,
+    intro: introForOthers(profile),
     smokingBehavior: profile.lifestyle.smokingBehavior,
     sleepHabit: profile.lifestyle.sleepHabit,
     relationshipStyle: profile.lifestyle.relationshipStyle,

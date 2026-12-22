@@ -6,6 +6,7 @@ import type {
 } from '@repo/shared/match/contract';
 import { currentActiveMatchSummarySchema } from '@repo/shared/match/contract';
 import type { RoommateSearchSummary } from '@repo/shared/roommate-search/contract';
+import { introForOthers } from '@repo/safety-util';
 import { buildDirectionalMatchScoreProjection } from '../../scoring/match-score-projection.js';
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
 import { parseLifestyleOrNull } from '../../../members/profiles/public-profile.presenter.js';
@@ -201,7 +202,7 @@ function toActiveMatchCounterpartSummary(
     },
     profileSummary: {
       nickname: resolveActiveMatchCounterpartNickname(participant),
-      intro: participant.profile?.intro ?? '',
+      intro: participant.profile ? introForOthers(participant.profile) : '',
       smokingBehavior: participant.profile?.smokingBehavior ?? null,
       sleepHabit: participant.profile?.sleepHabit ?? null,
       relationshipStyle: participant.profile?.relationshipStyle ?? null,

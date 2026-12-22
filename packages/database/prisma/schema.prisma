@@ -235,6 +235,38 @@ enum ReportResolution {
   ACTION_TAKEN
 }
 
+/// What an operator did to a member. FEEDBACK and WARNING are records and restrict nothing.
+enum SanctionKind {
+  FEEDBACK
+  WARNING
+  CONTENT_RESTRICTION
+  SUSPENSION
+  PERMANENT_BAN
+}
+
+enum SanctionSeverity {
+  MINOR
+  MAJOR
+  CRITICAL
+}
+
+enum ParticipantVisibilityHoldKind {
+  HIDE
+  DEACTIVATE
+}
+
+enum ContentMeasureTargetType {
+  SEASON_PROFILE_INTRO
+  MATCH_REQUEST_NOTE
+}
+
+/// A hidden text ends DELETED or RESTORED and is never hidden again by the same row.
+enum ContentMeasureStatus {
+  HIDDEN
+  DELETED
+  RESTORED
+}
+
 enum ReportOptionalAction {
   BLOCK_TARGET
 }
@@ -1214,6 +1246,7 @@ model SeasonParticipant {
   sentMessages                   ConversationMessage[]             @relation("ConversationMessageSender")
   lifecycleEvents                SeasonParticipantLifecycleEvent[]
   receivedBookmarks              UserBookmark[]                    @relation("UserBookmarkTargetParticipant")
+  visibilityHolds                ParticipantVisibilityHold[]
 
   @@unique([seasonId, userId])
   @@index([userId, seasonId])
@@ -1342,6 +1375,72 @@ model ReportCaseEvent {
   @@index([reportCaseId, occurredAt, id])
   @@index([actorUserId, occurredAt, id])
   @@index([eventType, occurredAt, id])
+}
+
+/// One operator sanction of a member and the source of its notice. The member, report, season and participation ids have
+/// no foreign key: the record outlives those rows (ReportCase keeps its ids the same way).
+model Sanction {
+  id                   String                      @id @default(uuid())
+  targetUserId         String
+  kind                 SanctionKind
+  severity             SanctionSeverity
+  reason               ReportReason
+  /// The report the operator decided; null for a sanction without a report.
+  reportCaseId         String?
+  seasonId             String?
+  participantId        String?
+  startsAt             DateTime                    @db.Timestamptz(3)
+  /// Which kinds have an end is fixed by Sanction_period_check.
+  endsAt               DateTime?                   @db.Timestamptz(3)
+  revokedAt            DateTime?                   @db.Timestamptz(3)
+  revokeReason         String?
+  /// Why the operator chose another step than the suggested one.
+  stepOverrideReason   String?
+  operatorAuditEventId String
+  createdAt            DateTime                    @default(now()) @db.Timestamptz(3)
+  visibilityHolds      ParticipantVisibilityHold[]
+
+  @@index([targetUserId, createdAt, id])
+  @@index([targetUserId, seasonId, createdAt, id])
+}
+
+/// Why a season participation is hidden or deactivated. SeasonParticipant.hiddenByAdminAt and deactivatedAt are the
+/// earliest unreleased hold of each kind, so lifting one sanction does not undo another.
+model ParticipantVisibilityHold {
+  id            String                        @id @default(uuid())
+  participantId String
+  kind          ParticipantVisibilityHoldKind
+  sanctionId    String
+  placedAt      DateTime                      @db.Timestamptz(3)
+  releasedAt    DateTime?                     @db.Timestamptz(3)
+  participant   SeasonParticipant             @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  sanction      Sanction                      @relation(fields: [sanctionId], references: [id], onDelete: Cascade)
+
+  @@unique([sanctionId, participantId, kind])
+  @@index([participantId, releasedAt, placedAt])
+}
+
+/// A text of a member that other members no longer read (docs/policies/incident-enforcement.md content status model).
+/// The target row carries the time it was hidden; this row is the source of the notice and of what happens next.
+model ContentMeasure {
+  id                   String                   @id @default(uuid())
+  targetUserId         String
+  targetType           ContentMeasureTargetType
+  /// The participant id of the intro or the match request id of the note.
+  targetId             String
+  seasonId             String?
+  status               ContentMeasureStatus     @default(HIDDEN)
+  reason               ReportReason
+  reportCaseId         String?
+  hiddenAt             DateTime                 @db.Timestamptz(3)
+  deletionDueAt        DateTime                 @db.Timestamptz(3)
+  /// When the text was deleted or restored.
+  closedAt             DateTime?                @db.Timestamptz(3)
+  operatorAuditEventId String
+  createdAt            DateTime                 @default(now()) @db.Timestamptz(3)
+
+  @@index([targetUserId, createdAt, id])
+  @@index([targetUserId, seasonId, createdAt, id])
 }
 
 model SupportTicket {
@@ -1566,6 +1665,8 @@ model SeasonParticipantProfile {
   cleanExpectation           RoommateCleanExpectation?
   drinkingTolerance          RoommateDrinkingTolerance?
   intro                      String                           @default("")
+  /// Set while a content measure hides the intro from other members.
+  introHiddenAt              DateTime?                        @db.Timestamptz(3)
   collegeCode                String?
   grade                      String?
   mbti                       String?
@@ -1612,6 +1713,8 @@ model SeasonParticipantProfileHistory {
   cleanExpectation           RoommateCleanExpectation?
   drinkingTolerance          RoommateDrinkingTolerance?
   intro                      String
+  /// Set with SeasonParticipantProfile.introHiddenAt on the copies that hold the hidden text.
+  introHiddenAt              DateTime?                        @db.Timestamptz(3)
   collegeCode                String?
   grade                      String?
   mbti                       String?
@@ -1637,6 +1740,8 @@ model MatchRequest {
   requesterParticipantId          String
   receiverParticipantId           String
   note                            String?
+  /// Set while a content measure hides the note from the receiver.
+  noteHiddenAt                    DateTime?                   @db.Timestamptz(3)
   status                          MatchRequestStatus          @default(PENDING)
   terminalReason                  MatchRequestTerminalReason?
   systemCancellationActiveMatchId String?
