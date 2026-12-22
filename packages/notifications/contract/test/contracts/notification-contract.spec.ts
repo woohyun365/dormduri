@@ -86,7 +86,14 @@ describe('서버가 내보내는 알림', () => {
           expect(accepts({ ...sent, target: other.target })).toBe(false);
         }
         if (other.kind !== sent.kind) {
-          expect(accepts({ ...sent, payload: other.payload })).toBe(false);
+          // 해결·닫힘 알림의 payload는 상태와 시각뿐이라, 같은 상태로도 끝나는 답변 알림의 payload로도 맞는다.
+          const resolvedInReply =
+            sent.kind === 'SUPPORT_TICKET_REPLIED' && other.kind === 'SUPPORT_TICKET_RESOLVED';
+          expect([sent.kind, other.kind, accepts({ ...sent, payload: other.payload })]).toEqual([
+            sent.kind,
+            other.kind,
+            resolvedInReply,
+          ]);
         }
       }
     }
@@ -94,13 +101,14 @@ describe('서버가 내보내는 알림', () => {
 
   it('payload의 상태·분류·시각이 틀리면 거절한다', () => {
     const { SUPPORT_TICKET_CREATED: created, SUPPORT_TICKET_REPLIED: replied } = sentSamples;
-    const { REPORT_RECEIVED: received } = sentSamples;
+    const { REPORT_RECEIVED: received, SUPPORT_TICKET_RESOLVED: resolved } = sentSamples;
     for (const wrong of [
       { ...created, payload: { ...created.payload, status: 'WAITING_USER' } },
       { ...created, payload: { ...created.payload, category: ' ' } },
       { ...created, payload: { ...created.payload, category: '가'.repeat(65) } },
       { ...replied, payload: { ...replied.payload, status: 'OPEN' } },
       { ...replied, payload: { ...replied.payload, occurredAt: '2026-12-21' } },
+      { ...resolved, payload: { ...resolved.payload, status: 'WAITING_USER' } },
       { ...received, payload: { ...received.payload, status: 'RESOLVED' } },
     ]) {
       expect([wrong.payload, accepts(wrong)]).toEqual([wrong.payload, false]);

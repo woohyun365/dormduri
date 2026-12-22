@@ -2,9 +2,8 @@ import type { Provider } from '@nestjs/common';
 import { SupportService } from '../application/support.service.js';
 import { SupportFaqCache } from '../cache/support-faq.cache.js';
 import { AppendSupportTicketMessageCommand } from '../commands/append-support-ticket-message.command.js';
+import { CloseIdleSupportTicketsCommand } from '../commands/close-idle-support-tickets.command.js';
 import { CreateSupportTicketCommand } from '../commands/create-support-ticket.command.js';
-import { ReplySupportTicketCommand } from '../commands/reply-support-ticket.command.js';
-import { ResolveSupportTicketCommand } from '../commands/resolve-support-ticket.command.js';
 import { SetSupportTicketEmailRepliesCommand } from '../commands/set-support-ticket-email-replies.command.js';
 import { SupportNotificationSubjectRegistration } from '../notifications/support-notification-subject.registration.js';
 import { SupportNotificationService } from '../notifications/support-notification.service.js';
@@ -18,9 +17,8 @@ export const SUPPORT_PROVIDERS: Provider[] = [
   SupportService,
   CreateSupportTicketCommand,
   AppendSupportTicketMessageCommand,
-  ReplySupportTicketCommand,
-  ResolveSupportTicketCommand,
   SetSupportTicketEmailRepliesCommand,
+  CloseIdleSupportTicketsCommand,
   SupportTicketListQuery,
   SupportTicketDetailQuery,
   SupportFaqQuery,

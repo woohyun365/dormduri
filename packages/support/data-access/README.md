@@ -1,0 +1,37 @@
+# @repo/support-data-access
+
+문의 상태 규칙과 운영자 처리(답변·해결·닫기)를 담은 domain data-access library(`type:data-access-api`, `scope:support`)입니다. 사용자
+API는 상태 규칙을, 백오피스 API는 상태 규칙과 운영자 처리 함수를 씁니다. library 이름·type·tag의 기준은 결정 기록
+[`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 문의 규칙의 원본은
+[Support Center 정책](../../../docs/policies/support-communication.md)입니다.
+
+## 공개 surface
+
+- `@repo/support-data-access` 하나(`src/index.ts`)만 export합니다.
+- `ticket-status.ts`: 회원 글·운영자 답변·해결·닫기가 허용되는 상태, 열린 상태 목록, 자동 닫힘 대상 상태와 14일, 상태를 쓴 시각을 앞
+  값보다 늘 늦게 정하는 `nextStatusChangedAt`입니다.
+- `operator-actions.ts`: `replyToSupportTicket(tx, …)`과 `resolveSupportTicket(tx, …)`이 부르는 쪽 transaction 안에서 문의와 메시지를
+  씁니다.
+  - 부르는 쪽은 같은 transaction에서 운영 감사 행을 먼저 쓰고 그 id를 `actor.auditEventId`로 넘깁니다. 운영자 계정 id는 회원 서비스
+    table에 남지 않습니다.
+  - 읽은 상태와 `statusChangedAt`이 그대로일 때만 씁니다. 그 사이 다른 처리가 있었으면 메시지를 쓰지 않고
+    `TICKET_ALREADY_HANDLED`로 끝납니다. 이 거절이 살아 있으려면 부르는 쪽이 직렬화 재시도로 감싸지 않아야 합니다(재시도는 새 상태를 읽고
+    두 번째 처리를 넣음).
+  - 알림과 감사는 쓰지 않습니다. 결과로 받는 회원·상태·바뀐 시각·메시지 id를 돌려주고 부르는 쪽이 이어 씁니다.
+- `ticket-state-error.ts`: 상태 때문에 거절된 쓰기 `SupportTicketStateError`입니다. HTTP 응답으로 바꾸는 일은 각 app이 합니다.
+
+## 의존 규칙
+
+- dependency는 `@repo/database`(Prisma client type·enum)뿐입니다. framework와 app을 import하지 않습니다. `eslint.config.mjs`의
+  import 허용 목록이 이를 막습니다.
+- project 사이 의존은 `package.json` `nx.tags`와 project graph 검사(`scripts/ci/lanes/project-graph-boundary.mjs`)의 tag 허용
+  표가 막습니다. 두 API만 이 library를 의존할 수 있고 두 Web은 의존할 수 없습니다.
+- 문의 작성·회원 글·자동 닫힘·파기는 사용자 API 문의 module이, 문의 목록·상세·열람 감사는 백오피스 API가 소유합니다.
+
+## 명령
+
+- build: `pnpm --dir packages/support/data-access build`. `@repo/database` client를 만든 다음에 build합니다. API `ci:prepare`와 root
+  `pnpm support:build`가 이 순서로 부릅니다.
+- test: `pnpm --dir packages/support/data-access test`(spec은 `src` 안 source 옆).
+- lint·typecheck: `pnpm --dir packages/support/data-access lint`, `pnpm --dir packages/support/data-access typecheck:test`. root
+  `pnpm lint`·`pnpm typecheck`·`pnpm check`가 함께 돌립니다.

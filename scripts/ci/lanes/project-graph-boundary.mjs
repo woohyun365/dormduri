@@ -128,6 +128,12 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:shared', 'type:data-access-api'],
     ),
   },
+  // The support domain (the ticket status rules and operator actions both API apps share) builds on its own domain and the
+  // database package for its data-access library (docs/architecture/decisions/infra.md `infra.arch.code-unit`).
+  {
+    sourceTag: 'scope:support',
+    allowed: only(['scope:support'], ['scope:tooling'], ['scope:shared', 'type:data-access-api']),
+  },
   // Transitional exceptions: the backoffice Legal API contract of @repo/shared uses the Legal contract, and its current
   // user, home, season, roommate search, campus and dormitory contracts use the account and profile contracts. Remove a
   // set when the branches that use it move to their own domain libraries.
@@ -151,6 +157,7 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:retention'],
       ['scope:safety'],
       ['scope:notifications'],
+      ['scope:support'],
       ['scope:shared'],
       ['scope:tooling'],
     ),
@@ -165,6 +172,7 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:retention'],
       ['scope:safety'],
       ['scope:notifications'],
+      ['scope:support'],
       ['scope:shared'],
       ['scope:tooling'],
     ),

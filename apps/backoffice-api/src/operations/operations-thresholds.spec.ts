@@ -42,6 +42,9 @@ describe('operations thresholds', () => {
     expect(exprOf('HighRiskReportUnreviewed')).toMatch(
       new RegExp(`\\) > ${OPERATIONS_THRESHOLDS.highRiskReportUnreviewedAbove}\\s*$`, 'u'),
     );
+    expect(exprOf('SupportPrivacyRequestDueSoon')).toMatch(
+      new RegExp(`\\) < ${OPERATIONS_THRESHOLDS.privacyRequestDueSoonSeconds}\\s*$`, 'u'),
+    );
     const window = `offset ${OPERATIONS_THRESHOLDS.highRiskReportAddedWindowSeconds / 60}m`;
     expect(exprOf('HighRiskReportAdded').split(window)).toHaveLength(3);
   });

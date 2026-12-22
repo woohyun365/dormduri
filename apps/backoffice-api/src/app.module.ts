@@ -11,6 +11,7 @@ import {
   MetricsTokenGuard,
 } from './platform/observability/metrics.controller.js';
 import { PlatformModule, type PlatformOptions } from './platform/platform.module.js';
+import { SupportModule } from './support/support.module.js';
 
 @Module({})
 export class BackofficeAppModule {
@@ -25,6 +26,7 @@ export class BackofficeAppModule {
         LegalModule,
         NoticesModule,
         OperationsModule,
+        SupportModule,
       ],
       controllers: [HealthController, MetricsController],
       providers: [MetricsTokenGuard],

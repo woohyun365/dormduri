@@ -29,6 +29,7 @@ import {
 const kindIcons: Record<NotificationRowKind, LucideIcon> = {
   SUPPORT_TICKET_CREATED: LifeBuoy,
   SUPPORT_TICKET_REPLIED: LifeBuoy,
+  SUPPORT_TICKET_RESOLVED: LifeBuoy,
   REPORT_RECEIVED: ShieldAlert,
   CHAT_THREAD_CREATED: MessagesSquare,
   UNKNOWN: Bell,

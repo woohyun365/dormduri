@@ -8,6 +8,7 @@ export const NOTIFICATION_SUBJECT_MAX_LENGTH = 120;
 export const notificationKindSchema = z.enum([
   'SUPPORT_TICKET_CREATED',
   'SUPPORT_TICKET_REPLIED',
+  'SUPPORT_TICKET_RESOLVED',
   'REPORT_RECEIVED',
   'CHAT_THREAD_CREATED',
 ]);
@@ -20,6 +21,7 @@ export type NotificationTargetType = z.infer<typeof notificationTargetTypeSchema
 export const NOTIFICATION_TARGET_TYPE_BY_KIND = {
   SUPPORT_TICKET_CREATED: 'SUPPORT_TICKET',
   SUPPORT_TICKET_REPLIED: 'SUPPORT_TICKET',
+  SUPPORT_TICKET_RESOLVED: 'SUPPORT_TICKET',
   REPORT_RECEIVED: 'REPORT',
   CHAT_THREAD_CREATED: 'CHAT_THREAD',
 } as const satisfies Record<NotificationKind, NotificationTargetType>;
@@ -36,6 +38,11 @@ export const notificationPayloadSchemaByKind = {
   }),
   SUPPORT_TICKET_REPLIED: z.strictObject({
     status: z.enum(['WAITING_USER', 'RESOLVED', 'CLOSED']),
+    occurredAt: isoDateTimeStringSchema,
+  }),
+  // An operator resolved or closed the ticket without an answer.
+  SUPPORT_TICKET_RESOLVED: z.strictObject({
+    status: z.enum(['RESOLVED', 'CLOSED']),
     occurredAt: isoDateTimeStringSchema,
   }),
   REPORT_RECEIVED: z.strictObject({
@@ -97,6 +104,12 @@ export const notificationSchema = z.discriminatedUnion('kind', [
     'SUPPORT_TICKET_REPLIED',
     NOTIFICATION_TARGET_TYPE_BY_KIND.SUPPORT_TICKET_REPLIED,
     notificationPayloadSchemaByKind.SUPPORT_TICKET_REPLIED,
+    notificationSubjectSchema.nullable(),
+  ),
+  sentNotificationSchema(
+    'SUPPORT_TICKET_RESOLVED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.SUPPORT_TICKET_RESOLVED,
+    notificationPayloadSchemaByKind.SUPPORT_TICKET_RESOLVED,
     notificationSubjectSchema.nullable(),
   ),
   sentNotificationSchema(

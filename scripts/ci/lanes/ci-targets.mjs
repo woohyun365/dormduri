@@ -143,6 +143,11 @@ export const CI_TARGETS = Object.freeze({
     'ci:typecheck': dataAccessLibrary,
     'ci:test': dataAccessLibrary,
   }),
+  '@repo/support-data-access': Object.freeze({
+    'ci:lint': dataAccessLibrary,
+    'ci:typecheck': dataAccessLibrary,
+    'ci:test': dataAccessLibrary,
+  }),
   // The database lint is type-aware: it reads the Prisma client that TypedSQL generation writes from the migrated schema.
   '@repo/database': Object.freeze({
     'ci:lint': target('db', { schema: true, prepare: 'database' }),

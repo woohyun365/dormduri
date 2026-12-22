@@ -43,6 +43,7 @@ export const notificationCopy = {
 export const notificationKindLines: Record<NotificationRowKind, string> = {
   SUPPORT_TICKET_CREATED: '문의가 접수됐어요',
   SUPPORT_TICKET_REPLIED: '문의에 답변이 왔어요',
+  SUPPORT_TICKET_RESOLVED: '문의 처리가 끝났어요',
   REPORT_RECEIVED: '신고가 접수됐어요',
   CHAT_THREAD_CREATED: '새 대화가 시작됐어요',
   UNKNOWN: '새 소식이 있어요',

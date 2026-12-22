@@ -67,6 +67,18 @@ groups:
           summary: 운영자 답을 24시간 넘게 기다리는 문의가 있습니다.
           runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
 
+      # 열린 개인정보 요청 가운데 가장 이른 기한(받은 날부터 10일)이 3일 안이면 울리고, 지나도 계속 울린다. 열린 요청이 없으면 지표가 없다.
+      - alert: SupportPrivacyRequestDueSoon
+        expr: min(backoffice_support_privacy_request_due_seconds{job="backoffice-api"}) < 259200
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+          channel: operations
+        annotations:
+          summary: 처리 기한이 3일 안으로 남은 개인정보 요청이 있습니다.
+          runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+
       # 수집기가 멈추면 위 경보가 조용히 빠진다. 마지막 성공 시각은 process 시작 시각에서 출발하므로, 재시작 뒤 한 번도 성공하지 못해도
       # 10분 뒤 울린다.
       - alert: BackofficeOperationsCollectorStale

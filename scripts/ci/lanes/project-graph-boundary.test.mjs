@@ -42,6 +42,7 @@ const TAGS = {
   '@repo/safety-util': ['scope:safety', 'type:util'],
   '@repo/notifications-contract': ['scope:notifications', 'type:contract'],
   '@repo/notifications-data-access': ['scope:notifications', 'type:data-access-api'],
+  '@repo/support-data-access': ['scope:support', 'type:data-access-api'],
   '@repo/shared': ['scope:shared', 'type:contract'],
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
@@ -99,6 +100,12 @@ const WORKSPACE_EDGES = [
   ['@repo/notifications-data-access', '@repo/tsconfig', 'implicit'],
   ['api', '@repo/notifications-contract'],
   ['api', '@repo/notifications-data-access'],
+  ['backoffice-api', '@repo/notifications-data-access'],
+  ['@repo/support-data-access', '@repo/eslint-config'],
+  ['@repo/support-data-access', '@repo/database'],
+  ['@repo/support-data-access', '@repo/tsconfig', 'implicit'],
+  ['api', '@repo/support-data-access'],
+  ['backoffice-api', '@repo/support-data-access'],
   ['@repo/shared', '@repo/eslint-config'],
   ['@repo/shared', '@repo/account-contract'],
   ['@repo/shared', '@repo/legal-contract'],
@@ -192,6 +199,7 @@ const MANIFESTS = {
       '@repo/notifications-contract': 'workspace:*',
     },
   },
+  '@repo/support-data-access': { dependencies: { '@repo/database': 'workspace:*' } },
   '@repo/shared': {
     dependencies: {
       '@repo/account-contract': 'workspace:*',
@@ -406,6 +414,29 @@ test('the notifications data-access library may use its contract and the databas
       '@repo/notifications-data-access [scope:notifications] may not depend on @repo/shared [scope:shared,type:contract] (static)',
       '@repo/notifications-data-access [type:data-access-api] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
       'web [type:app-web] may not depend on @repo/notifications-data-access [scope:notifications,type:data-access-api] (static)',
+    ],
+  );
+});
+
+// The support library is the one place of the ticket status rules both API apps apply (docs/architecture/decisions/infra.md
+// infra.arch.code-unit). An app joins it with the notifications writer; the two libraries do not know each other.
+test('the support data-access library may use the database package only, and only the API apps may use it', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['@repo/support-data-access', '@repo/notifications-data-access'],
+          ['@repo/support-data-access', '@repo/shared'],
+          ['web', '@repo/support-data-access'],
+        ],
+      }),
+    ),
+    [
+      '@repo/support-data-access [scope:support] may not depend on @repo/notifications-data-access [scope:notifications,type:data-access-api] (static)',
+      '@repo/support-data-access [scope:support] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+      '@repo/support-data-access [type:data-access-api] may not depend on @repo/notifications-data-access [scope:notifications,type:data-access-api] (static)',
+      'web [type:app-web] may not depend on @repo/support-data-access [scope:support,type:data-access-api] (static)',
     ],
   );
 });

@@ -57,7 +57,7 @@ const detail = {
     items: [
       {
         id: EVENT_ID,
-        type: 'LOGIN_FAILED',
+        type: 'LOGIN_FAILURE',
         severity: 'WARNING',
         occurredAt: AT,
         emailHashPrefix: '0a1b2c3d',
@@ -66,25 +66,34 @@ const detail = {
     truncated: true,
   },
   accountChanges: {
-    items: [{ id: EVENT_ID, type: 'PASSWORD_CHANGED', actorType: 'USER', occurredAt: AT }],
+    items: [
+      {
+        id: EVENT_ID,
+        type: 'PASSWORD_CHANGED',
+        actorType: 'USER',
+        operatorAuditEventId: null,
+        occurredAt: AT,
+      },
+    ],
     truncated: false,
   },
   nicknameChanges: {
     items: [
       {
         id: EVENT_ID,
-        source: 'USER_SETTINGS',
+        source: 'USER_SELF',
         reason: 'USER_REQUEST',
         actorType: 'USER',
         previousNickname: '알밤',
         nextNickname: '도토리',
+        operatorAuditEventId: null,
         changedAt: AT,
       },
     ],
     truncated: false,
   },
   academicChanges: {
-    items: [{ id: EVENT_ID, source: 'USER_SETTINGS', actorType: 'USER', changedAt: AT }],
+    items: [{ id: EVENT_ID, source: 'USER_SELF', actorType: 'USER', changedAt: AT }],
     truncated: false,
   },
   codeMail,
@@ -256,6 +265,58 @@ describe('backoffice member operations response contract', () => {
         user: { ...withdrawn.user, email: 'member@example.com', nickname: '도토리' },
       }),
     ).toEqual(['user.email', 'user.nickname']);
+  });
+
+  it('shows a withdrawn member without any record of a panel', () => {
+    const withdrawn = {
+      ...detail,
+      user: { ...detail.user, withdrawnAt: AT, email: null, nickname: null },
+    };
+    expect(issuePaths(backofficeUserDetailResponseSchema, withdrawn)).toEqual([
+      'login',
+      'codeMail',
+      'authEvents',
+      'accountChanges',
+      'nicknameChanges',
+      'academicChanges',
+    ]);
+  });
+
+  it('names the audit event of exactly the changes an operator made', () => {
+    const [account] = detail.accountChanges.items;
+    const [nickname] = detail.nicknameChanges.items;
+    const changedBy = (actorType: string, operatorAuditEventId: unknown) => {
+      const change = { actorType, operatorAuditEventId };
+      return {
+        ...detail,
+        accountChanges: { items: [{ ...account, ...change }], truncated: false },
+        nicknameChanges: { items: [{ ...nickname, ...change }], truncated: false },
+      };
+    };
+    for (const [actorType, id] of [
+      ['ADMIN', EVENT_ID],
+      ['USER', null],
+      ['SYSTEM', null],
+    ] as const) {
+      expect(passes(backofficeUserDetailResponseSchema, changedBy(actorType, id)), actorType).toBe(
+        true,
+      );
+    }
+    for (const [actorType, id] of [
+      ['ADMIN', null],
+      ['USER', EVENT_ID],
+      ['SYSTEM', EVENT_ID],
+      ['USER', undefined],
+      ['ADMIN', 'operator@example.com'],
+    ] as const) {
+      expect(
+        issuePaths(backofficeUserDetailResponseSchema, changedBy(actorType, id)),
+        `${actorType} ${String(id)}`,
+      ).toEqual([
+        'accountChanges.items.0.operatorAuditEventId',
+        'nicknameChanges.items.0.operatorAuditEventId',
+      ]);
+    }
   });
 
   it('keeps the email hash to its first eight characters', () => {

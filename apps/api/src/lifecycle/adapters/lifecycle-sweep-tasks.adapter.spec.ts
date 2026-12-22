@@ -7,6 +7,7 @@ import {
   MatchLifecycleTransitionSweepTask,
   SeasonParticipantBackfillSweepTask,
   SocialSafetyBookmarkCleanupSweepTask,
+  SupportTicketAutoCloseSweepTask,
 } from './lifecycle-sweep-tasks.adapter.js';
 
 describe('lifecycle sweep task adapters', () => {
@@ -19,6 +20,7 @@ describe('lifecycle sweep task adapters', () => {
       MatchHistoryMaterializationSweepTask,
       SeasonParticipantBackfillSweepTask,
       SocialSafetyBookmarkCleanupSweepTask,
+      SupportTicketAutoCloseSweepTask,
       LegalRevisionNoticeSweepTask,
     ]);
   });
@@ -53,6 +55,7 @@ describe('lifecycle sweep task adapters', () => {
     const bookmarkLifecycleService = {
       expireEndedSeasonBookmarks: vi.fn().mockResolvedValue({ scannedCount: 11, expiredCount: 10 }),
     };
+    const closeIdleTickets = { execute: vi.fn().mockResolvedValue({ closedCount: 12 }) };
     // The legal command calls the appender once per due version inside its transaction.
     const legalRevisionNotice = {
       queueDueNotices: vi.fn(
@@ -78,6 +81,7 @@ describe('lifecycle sweep task adapters', () => {
       new MatchHistoryMaterializationSweepTask(matchHistoryMaterialization as never),
       new SeasonParticipantBackfillSweepTask(seasonParticipantsService as never),
       new SocialSafetyBookmarkCleanupSweepTask(bookmarkLifecycleService as never),
+      new SupportTicketAutoCloseSweepTask(closeIdleTickets as never),
       new LegalRevisionNoticeSweepTask(legalRevisionNotice as never, authMailOutbox as never),
     ];
 
@@ -95,6 +99,7 @@ describe('lifecycle sweep task adapters', () => {
         },
       ],
       { scannedCount: 11, expiredCount: 10 },
+      { closedCount: 12 },
       { noticedVersions: 1, queuedMails: 31 },
     ]);
     expect(tasks.map((task) => task.name)).toEqual([
@@ -103,14 +108,16 @@ describe('lifecycle sweep task adapters', () => {
       'matchHistory',
       'participantBackfill',
       'socialSafetyBookmarkCleanupSweep',
+      'supportTicketAutoClose',
       'legalRevisionNoticeSweep',
     ]);
-    expect(tasks.map((task) => task.order)).toEqual([10, 20, 30, 40, 45, 110]);
+    expect(tasks.map((task) => task.order)).toEqual([10, 20, 30, 40, 45, 50, 110]);
     expect(matchLifecycleSweep.sweepMatchLifecycleTransitions).toHaveBeenCalledWith(now);
     expect(matchHistoryMaterialization.materializeEndedSeasonHistory).toHaveBeenCalledWith(now);
     expect(chatLifecycleSweep.sweepThreadLifecycle).toHaveBeenCalledWith(now);
     expect(seasonParticipantsService.backfillCurrentSeasonParticipants).toHaveBeenCalledWith(now);
     expect(bookmarkLifecycleService.expireEndedSeasonBookmarks).toHaveBeenCalledWith(now);
+    expect(closeIdleTickets.execute).toHaveBeenCalledWith(now);
     expect(legalRevisionNotice.queueDueNotices).toHaveBeenCalledWith(now, expect.any(Function));
     expect(authMailOutbox.appendLegalRevisionNotices).toHaveBeenCalledWith(
       'tx-1',

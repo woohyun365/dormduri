@@ -101,6 +101,61 @@ describe('operations collector', () => {
     );
   });
 
+  it.each([
+    // Came in on 11 December in Korea, so it is due by the end of the 21st, a day and three hours from now.
+    ['ahead', '2026-12-10T15:00:00.000Z', 97_199],
+    // One moment earlier is still the 10th: due by the end of the 20th, three hours from now.
+    ['ahead on the day it falls', '2026-12-10T14:59:59.999Z', 10_799],
+    ['past', '2026-12-09T14:59:59.999Z', -75_601],
+  ])('shows the earliest privacy request deadline, %s', async (_when, createdAt, seconds) => {
+    const metrics = new BackofficeMetrics('test');
+    const { prisma, tx } = fakePrisma(() => ({ tickets: [], reports: [] }));
+    tx.supportTicket.groupBy.mockImplementation((...args: unknown[]) => {
+      const { by } = args[0] as { by: string[] };
+      return Promise.resolve(
+        by.includes('category')
+          ? [{ category: 'PRIVACY_REQUEST', _min: { createdAt: new Date(createdAt) } }]
+          : [],
+      );
+    });
+    await new OperationsCollector(prisma, metrics, logger).collectOnce();
+
+    expect(tx.supportTicket.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          category: 'PRIVACY_REQUEST',
+          status: { in: ['OPEN', 'WAITING_USER', 'WAITING_OPERATOR'] },
+        },
+      }),
+    );
+    expect(sample(await metrics.render(), 'backoffice_support_privacy_request_due_seconds')).toBe(
+      seconds,
+    );
+  });
+
+  it('drops the deadline gauge once no privacy request is open, so its alert ends', async () => {
+    const metrics = new BackofficeMetrics('test');
+    let open = true;
+    const { prisma, tx } = fakePrisma(() => ({ tickets: [], reports: [] }));
+    tx.supportTicket.groupBy.mockImplementation((...args: unknown[]) => {
+      const { by } = args[0] as { by: string[] };
+      return Promise.resolve(
+        open && by.includes('category')
+          ? [{ category: 'PRIVACY_REQUEST', _min: { createdAt: ago(60) } }]
+          : [],
+      );
+    });
+    const collector = new OperationsCollector(prisma, metrics, logger);
+    expect(await metrics.render()).not.toContain('backoffice_support_privacy_request_due_seconds');
+    await collector.collectOnce();
+    expect(
+      sample(await metrics.render(), 'backoffice_support_privacy_request_due_seconds'),
+    ).toBeGreaterThan(0);
+    open = false;
+    await collector.collectOnce();
+    expect(await metrics.render()).not.toContain('backoffice_support_privacy_request_due_seconds');
+  });
+
   it('keeps every gauge and the last success time when a read fails, logging the error type only', async () => {
     const metrics = new BackofficeMetrics('test');
     let fail = false;

@@ -21,6 +21,7 @@ describe('createLifecycleSweepRunner', () => {
       'matchHistory',
       'participantBackfill',
       'socialSafetyBookmarkCleanupSweep',
+      'supportTicketAutoClose',
       'legalRevisionNoticeSweep',
     ]);
     expect(result).toMatchObject({
@@ -28,6 +29,7 @@ describe('createLifecycleSweepRunner', () => {
       results: {
         threadTransitions: { scannedCount: 2, updatedCount: 1 },
         socialSafetyBookmarkCleanupSweep: { scannedCount: 2, expiredCount: 1 },
+        supportTicketAutoClose: { closedCount: 4 },
         legalRevisionNoticeSweep: { noticedVersions: 1, queuedMails: 3 },
       },
       failedTasks: [],
@@ -81,6 +83,7 @@ describe('createLifecycleSweepRunner', () => {
 function lifecycleTasks(calls: string[]): LifecycleSweepTaskPort[] {
   return [
     makeTask('legalRevisionNoticeSweep', 110, calls, { noticedVersions: 1, queuedMails: 3 }),
+    makeTask('supportTicketAutoClose', 50, calls, { closedCount: 4 }),
     makeTask('matchTransitions', 10, calls, {
       expiredRequests: 0,
       expiredUnmatchRequests: 0,

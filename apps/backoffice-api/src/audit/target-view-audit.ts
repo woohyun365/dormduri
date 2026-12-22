@@ -1,6 +1,10 @@
 import type { AdminAuditTargetType } from '@repo/database/enums';
-import { getCurrentTimestamp } from '@repo/database/sql';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
+import { acquireTransactionAdvisoryLock } from '@repo/database/sql';
+import type {
+  BackofficeRuntimePrisma,
+  BackofficeTransaction,
+} from '../platform/database/backoffice-prisma.js';
+import { transactionNow } from '../platform/database/transaction-now.js';
 import type { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
 import { adminActor, type AdminAuditWriter, type AuditActor } from './admin-audit-writer.js';
 
@@ -22,11 +26,14 @@ export interface TargetView {
   readonly purpose: TargetViewPurpose;
 }
 
+/** Records one view in the transaction of the read. */
+export type RecordTargetView = (view: TargetView) => Promise<void>;
+
 /**
- * Target-view audit for routes whose response holds content class columns (OA-R12). The route calls it inside the
- * transaction that reads the target and answers only after it returns: a failed audit write rolls the read back and the
- * route answers with an error (OA-R7). It then counts the operator's views in the last hour on the database clock and
- * counts every view past the limit as a security event; the alert carries no account, the audit list names it.
+ * Target-view audit for routes whose response holds content class columns (OA-R12). The route reads the target inside
+ * `open` and answers only after it returns: a failed audit write rolls the read back and the route answers with an error
+ * (OA-R7). Every view past the operator's hourly limit is a security event, raised once the read has committed, so a
+ * read that rolled back raises none; the alert carries no account, the audit list names it.
  */
 export class TargetViewAudit {
   constructor(
@@ -34,7 +41,29 @@ export class TargetViewAudit {
     private readonly metrics: BackofficeMetrics,
   ) {}
 
-  async record(tx: BackofficeTransaction, view: TargetView): Promise<void> {
+  /** Runs one read in its own transaction. `read` records each target it opens with the function it gets. */
+  async open<T>(
+    prisma: Pick<BackofficeRuntimePrisma, '$transaction'>,
+    read: (tx: BackofficeTransaction, recordView: RecordTargetView) => Promise<T>,
+  ): Promise<T> {
+    let pastLimit = 0;
+    const result = await prisma.$transaction((tx) =>
+      read(tx, async (view) => {
+        if (await this.record(tx, view)) pastLimit += 1;
+      }),
+    );
+    for (let event = 0; event < pastLimit; event += 1) {
+      this.metrics.securityEvent('bulk_target_view');
+    }
+    return result;
+  }
+
+  /**
+   * Writes the audit row and says whether this view is past the limit; `open` raises the event after the commit. The
+   * lock lets one operator's views through one at a time, so two at once do not both count without the other.
+   */
+  async record(tx: BackofficeTransaction, view: TargetView): Promise<boolean> {
+    await tx.$queryRawTyped(acquireTransactionAdvisoryLock('target_view', view.actor.accountId));
     await this.audit.record(tx, {
       ...adminActor(view.actor),
       action: 'TARGET_VIEW',
@@ -44,19 +73,14 @@ export class TargetViewAudit {
       metadata: { purpose: view.purpose },
     });
     // The row just written takes the transaction's clock as `occurredAt`, the same clock this reads.
-    const [clock] = await tx.$queryRawTyped(getCurrentTimestamp());
-    if (typeof clock?.epochSeconds !== 'number' || !Number.isFinite(clock.epochSeconds)) {
-      throw new Error('database clock is unavailable');
-    }
+    const now = await transactionNow(tx);
     const views = await tx.adminAuditEvent.count({
       where: {
         actorAccountId: view.actor.accountId,
         action: 'TARGET_VIEW',
-        occurredAt: { gt: new Date(clock.epochSeconds * 1_000 - BULK_TARGET_VIEW_WINDOW_MS) },
+        occurredAt: { gt: new Date(now.getTime() - BULK_TARGET_VIEW_WINDOW_MS) },
       },
     });
-    if (views > BULK_TARGET_VIEW_LIMIT) {
-      this.metrics.securityEvent('bulk_target_view');
-    }
+    return views > BULK_TARGET_VIEW_LIMIT;
   }
 }

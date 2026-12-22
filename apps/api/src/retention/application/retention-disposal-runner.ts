@@ -65,6 +65,16 @@ export function findRetentionDisposalOldestDueAt(
   return inBatchTransaction(worker, (tx) => task.findOldestDueAt({ tx, now }));
 }
 
+/** Null for a task that has no such rows to report. */
+export function countRetentionClockNotStarted(
+  worker: RetentionWorkerTransactions,
+  task: RetentionDisposalTask,
+  now: Date,
+): Promise<number | null> {
+  const count = task.countClockNotStarted?.bind(task);
+  return count ? inBatchTransaction(worker, (tx) => count({ tx, now })) : Promise.resolve(null);
+}
+
 // The statement timeout is set inside the transaction only (is_local), so the pooled connection that the
 // withdrawal and archive work also use goes back without it.
 function inBatchTransaction<T>(

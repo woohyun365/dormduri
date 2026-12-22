@@ -100,21 +100,35 @@ const authEventSchema = z.strictObject({
     .regex(/^[a-f0-9]{8}$/u)
     .nullable(),
 });
-const accountChangeSchema = z.strictObject({
-  id: idSchema,
-  type: codeSchema,
-  actorType: codeSchema,
-  occurredAt: isoDateTimeSchema,
-});
-const nicknameChangeSchema = z.strictObject({
-  id: idSchema,
-  source: codeSchema,
-  reason: codeSchema,
-  actorType: codeSchema,
-  previousNickname: nicknameTextSchema,
-  nextNickname: nicknameTextSchema,
-  changedAt: isoDateTimeSchema,
-});
+/** The admin audit event of a change an operator made (actor `ADMIN`); null for every other change. */
+const operatorAuditEventIdSchema = idSchema.nullable();
+const auditOfOperatorOnly = (change: { actorType: string; operatorAuditEventId: string | null }) =>
+  (change.actorType === 'ADMIN') === (change.operatorAuditEventId !== null);
+const auditOfOperatorOnlyIssue = {
+  path: ['operatorAuditEventId'],
+  message: 'a change names an audit event exactly when an operator made it',
+};
+const accountChangeSchema = z
+  .strictObject({
+    id: idSchema,
+    type: codeSchema,
+    actorType: codeSchema,
+    operatorAuditEventId: operatorAuditEventIdSchema,
+    occurredAt: isoDateTimeSchema,
+  })
+  .refine(auditOfOperatorOnly, auditOfOperatorOnlyIssue);
+const nicknameChangeSchema = z
+  .strictObject({
+    id: idSchema,
+    source: codeSchema,
+    reason: codeSchema,
+    actorType: codeSchema,
+    previousNickname: nicknameTextSchema,
+    nextNickname: nicknameTextSchema,
+    operatorAuditEventId: operatorAuditEventIdSchema,
+    changedAt: isoDateTimeSchema,
+  })
+  .refine(auditOfOperatorOnly, auditOfOperatorOnlyIssue);
 /** Says that a college or birth year changed, never the values. */
 const academicChangeSchema = z.strictObject({
   id: idSchema,
@@ -178,16 +192,33 @@ export const backofficeCodeMailLookupRequestSchema = z.strictObject({
 });
 
 /** A withdrawn member shows only the id, kind, status and times: the lists are empty and the rest is null. */
-export const backofficeUserDetailResponseSchema = z.strictObject({
-  user: userOverviewSchema,
-  /** null when no failed login is on record. */
-  login: loginFailuresSchema.nullable(),
-  authEvents: newestFirst(authEventSchema, 100),
-  accountChanges: newestFirst(accountChangeSchema, 50),
-  nicknameChanges: newestFirst(nicknameChangeSchema, 50),
-  academicChanges: newestFirst(academicChangeSchema, 50),
-  codeMail: backofficeCodeMailLookupResponseSchema.nullable(),
-});
+export const backofficeUserDetailResponseSchema = z
+  .strictObject({
+    user: userOverviewSchema,
+    /** null when no failed login is on record. */
+    login: loginFailuresSchema.nullable(),
+    authEvents: newestFirst(authEventSchema, 100),
+    accountChanges: newestFirst(accountChangeSchema, 50),
+    nicknameChanges: newestFirst(nicknameChangeSchema, 50),
+    academicChanges: newestFirst(academicChangeSchema, 50),
+    codeMail: backofficeCodeMailLookupResponseSchema.nullable(),
+  })
+  .superRefine((detail, context) => {
+    if (detail.user.withdrawnAt === null) {
+      return;
+    }
+    const lists = ['authEvents', 'accountChanges', 'nicknameChanges', 'academicChanges'] as const;
+    for (const panel of [
+      ...(['login', 'codeMail'] as const).filter((name) => detail[name] !== null),
+      ...lists.filter((name) => detail[name].items.length > 0 || detail[name].truncated),
+    ]) {
+      context.addIssue({
+        code: 'custom',
+        path: [panel],
+        message: 'a withdrawn member is shown without records',
+      });
+    }
+  });
 
 /** Why an operator ends every session of a member. */
 export const backofficeUserSessionEndReasonSchema = z.enum([

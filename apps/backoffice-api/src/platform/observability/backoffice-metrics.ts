@@ -47,9 +47,13 @@ export type RetentionFailurePoint = (typeof RETENTION_FAILURE_POINTS)[number];
 export const OPERATIONS_RISK_TIER_LABELS = ['low', 'medium', 'high'] as const;
 export type OperationsRiskTierLabel = (typeof OPERATIONS_RISK_TIER_LABELS)[number];
 
+const PRIVACY_REQUEST_DUE_GAUGE = 'backoffice_support_privacy_request_due_seconds';
+
 /** One collector reading: counts and seconds only, no ticket, report or user identifiers. */
 export interface OperationsQueueReading {
   readonly supportTicketWaitOldestSeconds: number;
+  /** Seconds until the earliest deadline, below 0 once it passed; absent when no privacy request is open. */
+  readonly privacyRequestDueSeconds?: number;
   readonly reportCases: Readonly<
     Record<
       OperationsRiskTierLabel,
@@ -74,6 +78,7 @@ export class BackofficeMetrics {
   private readonly retentionLastSuccess: Gauge;
   private readonly retentionLastRun: Gauge;
   private readonly supportTicketWaitOldest: Gauge;
+  private readonly privacyRequestDue: Gauge;
   private readonly reportCaseUnreviewed: Gauge<'risk_tier'>;
   private readonly reportCaseUnreviewedOldest: Gauge<'risk_tier'>;
   private readonly reportCaseUnreviewedNewest: Gauge<'risk_tier'>;
@@ -126,6 +131,12 @@ export class BackofficeMetrics {
       name: 'backoffice_support_ticket_wait_oldest_seconds',
       help: 'Seconds the longest-waiting support ticket in OPEN or WAITING_OPERATOR has waited since its last message (0 when none waits).',
       registers: [this.registry],
+    });
+    // Exposed only while a privacy request is open: no value of it means "nothing is due".
+    this.privacyRequestDue = new Gauge({
+      name: PRIVACY_REQUEST_DUE_GAUGE,
+      help: 'Seconds until the earliest deadline of the open privacy requests (negative once it passed; absent when none is open).',
+      registers: [],
     });
     this.reportCaseUnreviewed = new Gauge({
       name: 'backoffice_report_case_unreviewed',
@@ -226,6 +237,11 @@ export class BackofficeMetrics {
   /** Sets every queue gauge from one reading, then the success time (`at` is the database time). */
   operationsQueueRead(reading: OperationsQueueReading, at: Date): void {
     this.supportTicketWaitOldest.set(reading.supportTicketWaitOldestSeconds);
+    this.registry.removeSingleMetric(PRIVACY_REQUEST_DUE_GAUGE);
+    if (reading.privacyRequestDueSeconds !== undefined) {
+      this.privacyRequestDue.set(reading.privacyRequestDueSeconds);
+      this.registry.registerMetric(this.privacyRequestDue);
+    }
     for (const tier of OPERATIONS_RISK_TIER_LABELS) {
       const line = reading.reportCases[tier];
       this.reportCaseUnreviewed.set({ risk_tier: tier }, line.unreviewed);
