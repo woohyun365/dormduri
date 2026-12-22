@@ -55,7 +55,7 @@ export class AuthVerificationChallengeRepository {
     },
   ): Promise<boolean> {
     const verifiedAt = await this.prisma.getDatabaseNow();
-    const updated = await this.prisma.runSerializableTransaction(async (tx) => {
+    const updated = await this.prisma.runReadCommittedTransaction(async (tx) => {
       await tx.$queryRawTyped(
         acquireTransactionAdvisoryLock(
           VERIFICATION_CODE_PURPOSE_LOCK_NAMESPACE,
@@ -91,7 +91,7 @@ export class AuthVerificationChallengeRepository {
   async recordFailure(
     input: VerificationCodeTransitionInput,
   ): Promise<VerificationFailureRecordResult> {
-    const rows = await this.prisma.runSerializableTransaction(async (tx) => {
+    const rows = await this.prisma.runReadCommittedTransaction(async (tx) => {
       await tx.$queryRawTyped(
         acquireTransactionAdvisoryLock(
           VERIFICATION_CODE_PURPOSE_LOCK_NAMESPACE,
