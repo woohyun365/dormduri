@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { inlineLink, secondaryButton } from '../controls';
+import { inlineLink } from '../controls';
 import { Callout, FormMessage } from '../form';
 import { inAuthRoot } from './authRootDecorator';
 
@@ -34,11 +34,6 @@ function CalloutTones() {
             </a>
             를 확인해 주세요.
           </>
-        }
-        action={
-          <button type="button" className={secondaryButton}>
-            이메일 다시 입력
-          </button>
         }
       />
     </div>

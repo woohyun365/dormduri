@@ -96,7 +96,8 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
   `ingress-config.test.mjs`). Web에 page를 더하면 이 test가 실패하므로 ingress 설정도 함께 고친다. Route 파일은 user host test target의
   input이라(`nx.json`의 `webIngressSources`) 바뀌면 CI `infra-tests` 행도 돈다.
 - Web으로 보낸 page라도 Web Proxy(`apps/web/src/proxy.ts`)가 로그인 cookie 없는 요청을 보호 경로(`PROTECTED_PREFIXES`)에서
-  로그인 화면으로 보낸다(`next`에 요청 pathname만 담고 query는 넘기지 않는 상대 Location). 외부 smoke는 cookie 없이 요청하므로
+  로그인 화면으로 보낸다(`next`에 요청 pathname만 담는 상대 Location. 고객센터 작성 주소 `/support/inquiries/new`만 정해 둔 query 넷
+  가운데 값이 하나이고 꼴이 맞는 것을 더 담고, 다른 query는 넘기지 않는다). 외부 smoke는 cookie 없이 요청하므로
   로그인 뒤 Auth 화면은 Web page가 아니라 그 redirect를 기대한다. smoke 표 기대값과 stub Web은 이 규칙을 proxy.ts에서 읽어 대조하므로(`web-routes.mjs` `readWebProxyRedirect`,
   `ingress-responses.test.mjs`) 보호 경로나 redirect 꼴이 바뀌면 smoke 표도 함께 고친다. proxy.ts는 user host test와 runtime
   검사의 input이다(`nx.json`의 `webProxySources`).

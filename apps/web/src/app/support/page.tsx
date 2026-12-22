@@ -1,24 +1,12 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
-import SupportPageClient from '@/support/SupportPageClient';
+import { mayBeSignedIn } from '@/support/server/mayBeSignedIn';
+import SupportHomePageClient from '@/support/SupportHomePageClient';
 
 export const metadata: Metadata = {
-  title: '문의하기',
-  description: '돔두리 고객센터와 문의 내역',
+  title: '고객센터',
+  description: '돔두리 자주 묻는 질문과 문의',
 };
 
-function SupportPageFallback() {
-  return (
-    <main className="mx-auto max-w-6xl px-5 py-8 md:py-12" aria-label="문의하기 로딩 중">
-      <div className="h-40 animate-pulse rounded-3xl bg-white" />
-    </main>
-  );
-}
-
-export default function SupportPage() {
-  return (
-    <Suspense fallback={<SupportPageFallback />}>
-      <SupportPageClient />
-    </Suspense>
-  );
+export default async function SupportPage() {
+  return <SupportHomePageClient mayBeSignedIn={await mayBeSignedIn()} />;
 }

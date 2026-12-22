@@ -24,20 +24,10 @@ describe('Callout', () => {
     expect(new Set(icons).size).toBe(4);
   });
 
-  it('reads the title, the detail and the action', () => {
-    render(
-      <Callout
-        tone="info"
-        role="status"
-        title="안내"
-        detail="자세한 내용"
-        action={<a href="/x">열기</a>}
-      />,
-    );
+  it('reads the title and the detail', () => {
+    render(<Callout tone="info" role="status" title="안내" detail="자세한 내용" />);
 
-    const box = screen.getByRole('status');
-    expect(box).toHaveTextContent('안내자세한 내용열기');
-    expect(screen.getByRole('link', { name: '열기' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('안내자세한 내용');
   });
 
   it('announces a form result as an alert', () => {

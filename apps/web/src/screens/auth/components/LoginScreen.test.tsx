@@ -324,6 +324,14 @@ describe('LoginScreen', () => {
     expect(screen.getByText(loginCopy.redirecting)).toHaveAttribute('role', 'status');
   });
 
+  it('leads someone who cannot log in to the help center', () => {
+    render(<LoginScreen {...props()} />);
+    expect(screen.getByRole('link', { name: loginCopy.helpCenter })).toHaveAttribute(
+      'href',
+      '/support',
+    );
+  });
+
   it('links to password reset, signup, the home page and the legal documents, in the given palette', () => {
     const { container } = render(<LoginScreen {...props({ palette: 'light' })} />);
 

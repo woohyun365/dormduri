@@ -1,6 +1,7 @@
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Bell, Circle, ExternalLink } from 'lucide-react';
+import { inquiryPath } from '@/screens/ui/model/servicePaths';
 import type { NotificationDisplay } from '../model/notificationCopy.mapper';
 
 export function NotificationListItem({
@@ -13,7 +14,7 @@ export function NotificationListItem({
   onMarkRead: (notificationId: string) => void;
 }) {
   const supportHref = notification.supportTicketId
-    ? (`/support?ticketId=${encodeURIComponent(notification.supportTicketId)}` as Route)
+    ? (inquiryPath(notification.supportTicketId) as Route)
     : null;
 
   const content = (

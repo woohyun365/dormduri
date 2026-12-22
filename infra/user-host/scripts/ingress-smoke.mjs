@@ -89,7 +89,8 @@ export const LOG_PROBE_REFERER = 'https://referer.invalid/from?token=probe';
 // sameAs: Web이 그 경로와 같은 page를 내야 한다(stub Web은 받은 URI를 X-Stub-Uri로 돌려준다).
 const web = (sameAs) => ({ status: 200, web: true, ...(sameAs ? { sameAs } : {}) });
 // Web Proxy가 로그인 cookie 없는 요청을 로그인 화면으로 보내는 보호 화면: 307과 `/login?next=<요청 pathname>`(query는 넘기지
-// 않는다, Next.js는 같은 origin redirect를 상대 경로로 낸다). 이 기대값은 손으로 쓰고, ingress-responses.test.mjs가 proxy.ts에서
+// 않는다, Next.js는 같은 origin redirect를 상대 경로로 낸다). 고객센터 작성 주소만 정해 둔 query를 더 담지만 ingress가 고객센터를
+// 아직 Web으로 보내지 않아 이 표에 없다. 이 기대값은 손으로 쓰고, ingress-responses.test.mjs가 proxy.ts에서
 // 읽은 규칙(web-routes.mjs webProxyRedirect)과 대조한다. 보호 경로가 늘거나 줄면 그 test가 이 표를 고치게 한다.
 export const loginRedirect = (path) => ({
   status: 307,
@@ -130,7 +131,7 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     previousExpect: previousComingSoon(),
   })),
   // 로그인 뒤 화면은 smoke가 로그인 cookie 없이 부르므로 Web Proxy가 로그인 화면으로 보낸다(다섯째 승격 셋째 PR #1284의 Web CD
-  // 외부 smoke가 이 다섯을 200으로 기대해 막혔다). query가 붙어도 `next`에는 pathname만 간다.
+  // 외부 smoke가 이 다섯을 200으로 기대해 막혔다). query가 붙어도 이 화면들의 `next`에는 pathname만 간다.
   ...[
     '/account',
     '/account/delete',

@@ -14,19 +14,11 @@ import { currentUserApi } from '../api/currentUserApi';
 /** How long a read runs before the page says the connection is slow. */
 export const SLOW_READ_MS = 5_000;
 
-// The signed-in page gate and the member's own values, for the settings and member pages. The values are read once the
-// gate's session check said signed in (that check renews the login cookie) and again on '다시 불러오기'. A read or a save
-// whose session ended goes to the login and one the reconsent gate refused to the reconsent screen (`sendAway`), both
-// coming back to `path`.
-export function useMember(path: string) {
+/** Sends a refused member away: an ended session to the login, one the reconsent gate stopped to its screen. */
+export function useSendAway(path: string) {
   const { replace } = useRouter();
-  const session = useAuthSession();
-  const page = useSignedInPage(session, { path });
-  const [attempt, setAttempt] = useState(0);
-  const [member, setMember] = useState<LoadState<CurrentUserResponse>>({ status: 'loading' });
-
   /** Whether the refusal sent the member to another page. */
-  const sendAway = useCallback(
+  return useCallback(
     (refusal: AccountRefusal) => {
       if (isSignedOutRefusal(refusal)) replace(loginPathFor(path) as Route);
       else if (isReconsentRefusal(refusal)) replace(reconsentPathFor(path) as Route);
@@ -35,6 +27,18 @@ export function useMember(path: string) {
     },
     [replace, path],
   );
+}
+
+// The signed-in page gate and the member's own values, for the settings and member pages. The values are read once the
+// gate's session check said signed in (that check renews the login cookie) and again on '다시 불러오기'. A read or a save
+// whose session ended goes to the login and one the reconsent gate refused to the reconsent screen (`sendAway`), both
+// coming back to `path`.
+export function useMember(path: string) {
+  const session = useAuthSession();
+  const page = useSignedInPage(session, { path });
+  const [attempt, setAttempt] = useState(0);
+  const [member, setMember] = useState<LoadState<CurrentUserResponse>>({ status: 'loading' });
+  const sendAway = useSendAway(path);
 
   const { signedIn } = page;
   useEffect(() => {

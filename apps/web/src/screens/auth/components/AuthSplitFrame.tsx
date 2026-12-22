@@ -13,7 +13,9 @@ import { AuthServiceFooter } from './AuthServiceFooter';
 // - from lg on a screen under 800px tall (a tablet on its side, 1024×768) the column's margins tighten a
 //   step, so the login screens' terms line under a failure or the lock stays in the first screen.
 // Height has no breakpoint token, so the branches are at-rule variants (src/screens/README.md, lint limits).
-// `notice` puts the independent-service notice and legal links under the column (login and signup).
+// `notice` puts the independent-service notice and legal links under the column (login and signup). On a phone the
+// column ends in small centered links as well, so there they stand at the foot of the screen under a rule (Owner
+// 2026-12-21).
 export function AuthSplitFrame({
   children,
   notice = false,
@@ -41,8 +43,10 @@ export function AuthSplitFrame({
           {children}
         </main>
         {notice ? (
-          <footer className="mt-8 w-full max-w-110 lg:[@media(max-height:49.99rem)]:mt-6">
-            <AuthServiceFooter linksInNewTab={noticeLinksInNewTab} />
+          <footer className="mt-auto w-full max-w-110 pt-8 md:max-lg:[@media(min-height:37.5rem)]:mt-0 lg:[@media(max-height:49.99rem)]:pt-6">
+            <div className="border-t border-stroke-subtle pt-4 md:max-lg:[@media(min-height:37.5rem)]:border-t-0 md:max-lg:[@media(min-height:37.5rem)]:pt-0 lg:border-t-0 lg:pt-0">
+              <AuthServiceFooter linksInNewTab={noticeLinksInNewTab} />
+            </div>
           </footer>
         ) : null}
       </div>

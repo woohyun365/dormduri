@@ -1,6 +1,6 @@
-// The pages of the service's activity area (notifications, notices, the help center and the safety pages), drawn in
-// the ops-ux-explore design stories. The notices, the help center home and the FAQ open without a login (Owner
-// OUX-Q13); the inquiry pages, the notifications and the safety pages need one.
+// The pages of the service's activity area (notifications, notices, the help center and the safety pages). The notices,
+// the help center home and the FAQ open without a login (Owner OUX-Q13); the inquiry pages, the notifications and the
+// safety pages need one.
 export const servicePaths = {
   notifications: '/notifications',
   notices: '/notices',

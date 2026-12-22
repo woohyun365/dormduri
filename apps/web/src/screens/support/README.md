@@ -1,0 +1,77 @@
+# Support
+
+`apps/web/src/screens/support`는 고객센터(`/support`) 화면과 renderer 중립 model을 소유합니다. route 파일(`src/app/support/**`)과
+controller([`src/support`](../../support))는 공개 entry `index.ts`만 import합니다(`src/app/support-routes.test.ts`). 화면 계층 공통
+규칙(구조, import, lint, token)은 [새 화면 계층 README](../README.md), 문의 분류·상태·한도·이의 규칙은
+[support-communication.md](../../../../../docs/policies/support-communication.md)를 따릅니다.
+
+## 제품 책임
+
+- 고객센터 홈(`/support`)과 FAQ(`/support/faq`·`/support/faq/[id]`)는 로그인 없이 엽니다. 내 문의(`/support/inquiries`), 작성
+  (`/support/inquiries/new`), 상세(`/support/inquiries/[id]`)는 로그인한 회원만 엽니다.
+- 홈은 FAQ를 먼저, 문의하는 길을 다음에 둡니다. 회원에게는 작성 단추와 최근 문의 셋을, 로그인하지 않은 사람에게는 FAQ 뒤에
+  '찾는 답이 없나요?' 목록으로 로그인하고 문의하는 길과 메일로 문의하는 길(로그인할 수 없거나 정지된 계정)을 보입니다. 재동의를
+  기다리는 회원은 문의 목록 대신 메일로 문의하는 길을 봅니다. FAQ 화면도 끝에 같은 목록을 두고, 회원에게는 작성 화면만 보입니다.
+- 질문 하나의 주소는 그 질문을 분류 안에서 펼칩니다. 고객센터에 없는 질문이면 없다고 알리고 전체 FAQ를 보입니다.
+- 작성 화면은 마지막에 펼친 질문(`faq`)과 분류(`category`)를 주소로 받습니다. 이의 신청도 같은 화면이고 주소가 대상(`related`)과
+  종류(`appeal`)를 정합니다. 대상이 있으면 분류를 바꾸지 않으며, 신고 처리 결과의 이의는 종류까지 정해져 있습니다. 알 수 없는 값은
+  버리고 빈 form으로 엽니다(`model/inquiryAddress.ts`).
+- 보내면 form 자리를 그 문의 상세가 대신하고(`?sent=1`) 보냈다는 줄을 보입니다. 뒤로 가도 보낸 form으로 돌아오지 않습니다.
+- 답글은 닫히지 않은 문의에만 씁니다. 닫힌 문의는 답글 칸 자리를 잠근 모양으로 두고 그 아래에서 새 문의로 안내합니다. 쓰는 사이 닫혀 거절된 답글은 칸에 그대로 남고, 단추가 그
+  글을 새 문의로 옮깁니다(분류·제목·이의 대상도 함께. 글은 주소에 싣지 않습니다).
+- 답변을 메일로도 받을지는 작성할 때 고르고, 닫히지 않은 문의의 상세에서 언제든 켜고 끕니다. 닫힌 문의에는 스위치가 없습니다.
+- 남의 문의와 지운 문의는 같은 '찾을 수 없음' 화면입니다.
+- 신고 내역과 이용 제한 내역은 이 화면에 없습니다. 이의 대상은 종류 이름만 보이고 link를 두지 않습니다.
+
+## 화면
+
+| 파일                                 | 책임                                                      |
+| ------------------------------------ | --------------------------------------------------------- |
+| `components/SupportHomeScreen.tsx`   | 홈: FAQ 앞부분, 문의하는 길, 회원의 최근 문의             |
+| `components/FaqScreen.tsx`           | FAQ: 분류별 질문, 주소가 정한 질문 펼치기                 |
+| `components/InquiriesScreen.tsx`     | 내 문의: 상태와 마지막 글 시각, 더 보기                   |
+| `components/InquiryFormScreen.tsx`   | 문의·이의 작성: 칸마다 이유, 보내지 못한 이유             |
+| `components/InquiryDetailScreen.tsx` | 문의 하나: 주고받은 글, 답글, 이의 대상, 메일 답변 스위치 |
+| `components/CategoryNav.tsx`         | FAQ 분류 이동                                             |
+| `components/FaqList.tsx`             | 펼치는 질문 목록(`details`)                               |
+| `components/InquiryRows.tsx`         | 문의 행. 홈, 내 문의, 상세 옆 목록이 함께 씀              |
+| `components/WaysToWrite.tsx`         | FAQ 뒤의 문의하는 길: 작성 화면, 공개 주소와 응답 시간    |
+
+- 단추는 꺼지지 않습니다. 비운 칸이 있으면 누를 때 칸마다 이유를 두고 첫 칸으로 초점을 옮깁니다.
+- 보내지 못하면 쓴 글을 그대로 두고 이유로 초점을 옮깁니다. 작성 한도를 넘으면 다시 보낼 수 있는 시각을 말합니다(분은 올림).
+- 보낸 답글, 닫혀서 보내지 못한 답글 칸처럼 누른 단추가 사라지는 자리에서는 결과로 초점을 옮깁니다. 메일 스위치는 그 자리에 남아
+  초점을 지키고, 저장하지 못하면 앞 값으로 돌아가 이유를 아래에 둡니다.
+- 상세는 2xl부터 내 문의 목록을 옆에 두고, 그보다 좁으면 목록을 읽지 않습니다.
+
+## model
+
+| 파일                      | 책임                                                             |
+| ------------------------- | ---------------------------------------------------------------- |
+| `model/supportRows.ts`    | 화면이 그리는 질문·문의·글의 모양과 상태의 색 뜻                 |
+| `model/supportAnswers.ts` | API 답을 그 모양으로 바꿈                                        |
+| `model/supportTime.ts`    | 한국 시간의 날짜, 지난 시간, 다시 보낼 수 있는 시각              |
+| `model/inquiryAddress.ts` | 작성·FAQ 주소의 query 읽기와 만들기                              |
+| `model/inquiryForm.ts`    | 작성 form의 처음 값, 빈 칸, 요청 만들기, 거절을 화면 자리로 바꿈 |
+| `model/supportCopy.ts`    | 화면 문구(해요체)와 분류·상태·이의 종류 이름                     |
+
+## controller
+
+[`src/support`](../../support)의 page client가 상태를 정해 화면에 넘깁니다.
+
+- 회원 화면 셋은 설정 화면과 같은 gate(`@/settings/SignedInGate`)로 로그인과 재동의를 확인하고, 읽거나 보내다 401을 받으면 지금 주소로
+  돌아오는 로그인 화면으로 보냅니다. 그때 쓰던 글은 남지 않습니다.
+- 홈과 FAQ는 누구도 다른 화면으로 보내지 않습니다. session 확인이 끝날 때까지는 server가 본 로그인 cookie가 어느 모양을 그릴지
+  정하고(`server/mayBeSignedIn.ts`), 회원의 문의는 확인이 끝난 뒤에만 읽습니다(`hooks/useSupportViewer.ts`).
+- BFF 호출은 [Web auth](../../auth/README.md)의 `signedInRequest`입니다. BFF가 `Retry-After` header를 넘기지 않아 한도 거절의 시각은
+  본문 `retryAt`으로 읽습니다.
+- 랜딩 FAQ를 읽는 server loader(`server/landingFaq.ts`)도 이 디렉터리에 있습니다. 규칙은 [Landing](../landing/README.md)입니다.
+
+## 검사
+
+- model unit: `model/supportModel.test.ts`(주소 읽기와 되만들기, 빈 칸 순서, 요청 모양, 거절, 시각, 이의 대상).
+- 화면: `components/*.test.tsx`(질문 주소, 이의 form, 칸 이유와 초점, 상세의 상태별 자리).
+- controller: `src/support/supportPages.test.tsx`(로그인 상태마다 홈, 더 보기, 작성 결과, 답글·닫힘·메일 켜고 끄기, 느린 연결, 401).
+- route: [`src/app/support-routes.test.ts`](../../app/support-routes.test.ts)(공개 entry만 import, 회원 화면만 gate,
+  [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
+- 보호 주소와 로그인 복귀: `src/proxy.test.ts`, `src/app/protected-paths.test.ts`, `../auth/model/loginRedirectAllowList.test.ts`.
+- Storybook: `Support/Page/<화면>`.

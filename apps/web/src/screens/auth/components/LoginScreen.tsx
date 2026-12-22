@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, type FormEvent, type Ref } from 'react';
-import { primaryButton, secondaryButton } from '@/screens/ui/controls';
+import { primaryButton } from '@/screens/ui/controls';
 import { Callout, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import { loginCopy } from '../model/loginCopy';
@@ -16,7 +16,7 @@ import type { LoginRouteStatus } from '../model/loginRouteStatus';
 import { formatRemainingTime } from '@/screens/ui/model/remainingTime';
 import { Checkbox } from '@/screens/ui/form';
 import { AuthSplitFrame } from './AuthSplitFrame';
-import { textLink } from './textLink';
+import { quietTextLink, textLink } from './textLink';
 
 export type LoginScreenProps = {
   /** The server's first HTML, before the page's script listens: the form takes no input yet. */
@@ -59,7 +59,9 @@ export type LoginScreenProps = {
 // appeal, in the same box as a failed login. A server or network failure keeps what was typed and the button stays
 // on for another try. The login state that could not be confirmed is one caution line with no retry (Owner
 // 2026-12-09) in the caution box, at the place the changed-password notice shows in the success box (Owner
-// 2026-12-12). The independent-service notice and the legal links sit under the column.
+// 2026-12-12). Under the button only links follow, find password and the help center first and signup last, so that a
+// tap that misses the button does not open signup (Owner 2026-12-21). The independent-service notice and the legal
+// links sit under the column.
 export function LoginScreen({
   preparing = false,
   values,
@@ -119,16 +121,22 @@ export function LoginScreen({
         title={loginCopy.title}
         description={loginCopy.description}
         secondary={
-          <Link href="/password-reset" className={`${textLink} self-center`}>
-            {loginCopy.findPassword}
-          </Link>
-        }
-        invite={
-          <div className="flex flex-col items-center gap-2">
-            <p className="text-fg-muted">{loginCopy.noAccount}</p>
-            <Link href="/signup" className={`${secondaryButton} w-full`}>
-              {loginCopy.signup}
-            </Link>
+          <div className="flex flex-col items-center gap-3 text-body-sm">
+            <div className="flex items-center gap-3">
+              <Link href="/password-reset" className={quietTextLink}>
+                {loginCopy.findPassword}
+              </Link>
+              <span aria-hidden="true" className="h-3 w-px bg-stroke-subtle" />
+              <Link href="/support" className={quietTextLink}>
+                {loginCopy.helpCenter}
+              </Link>
+            </div>
+            <p className="text-fg-muted">
+              {loginCopy.noAccount}{' '}
+              <Link href="/signup" className={textLink}>
+                {loginCopy.signup}
+              </Link>
+            </p>
           </div>
         }
       >

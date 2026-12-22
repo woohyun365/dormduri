@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getWebEnv } from '@/config/env';
 import {
   createBffRequest as createRequest,
   firstFetchInit,
@@ -21,12 +22,14 @@ import { GET as getSupportFaq } from '../support/faq/[articleId]/route';
 import { GET as listSupportTickets, POST as createSupportTicket } from '../support/tickets/route';
 import { GET as getSupportTicket } from '../support/tickets/[ticketId]/route';
 import { POST as appendSupportTicketMessage } from '../support/tickets/[ticketId]/messages/route';
+import { PATCH as changeSupportTicketMail } from '../support/tickets/[ticketId]/email-reply-consent/route';
 import { GET as listNotifications } from '../notifications/route';
 import { GET as getNotificationUnreadCount } from '../notifications/unread-count/route';
 import { POST as markAllNotificationsRead } from '../notifications/read-all/route';
 import { POST as markNotificationRead } from '../notifications/[notificationId]/read/route';
 
 const AUTH_TOKEN = `v1.session-social-safety.${'a'.repeat(43)}`;
+const APP_ORIGIN = new URL(getWebEnv().appUrl).origin;
 
 describe('social-safety/support/notification BFF forwarding routes', () => {
   afterEach(() => {
@@ -391,6 +394,102 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
     );
     expect(existsSync(join(process.cwd(), 'src/app/api/operations/support'))).toBe(false);
   });
+
+  it.each([
+    ['켜기', true],
+    ['끄기', false],
+  ])(
+    '메일 답변 %s는 본문과 session을 넘기고, cookie가 없으면 Authorization을 만들지 않으며, 계약과 다른 답은 넘기지 않는다',
+    async (_name, emailReplyConsent) => {
+      const changed = {
+        ticket: {
+          id: 'ticket-1',
+          category: 'SEASON',
+          subject: '문의',
+          status: 'OPEN',
+          relatedEntityId: null,
+          appealCategory: null,
+          emailReplyConsent,
+          lastMessageAt: '2026-12-20T03:00:00.000Z',
+          closedAt: null,
+          createdAt: '2026-12-20T03:00:00.000Z',
+          updatedAt: '2026-12-20T03:00:00.000Z',
+        },
+      };
+      const send = async (headers: Record<string, string>, answer: unknown = changed) => {
+        const fetchMock = stubJsonFetch(answer);
+        const response = await changeSupportTicketMail(
+          createRequest('/api/support/tickets/ticket-1/email-reply-consent', {
+            method: 'PATCH',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ emailReplyConsent }),
+          }),
+          { params: Promise.resolve({ ticketId: 'ticket-1' }) },
+        );
+        return { fetchMock, response };
+      };
+
+      const { fetchMock: signedIn, response } = await send({ Cookie: `auth-token=${AUTH_TOKEN}` });
+      await expect(response.json()).resolves.toEqual(changed);
+      expect(firstFetchInput(signedIn)).toBe(
+        'http://localhost:4000/api/support/tickets/ticket-1/email-reply-consent',
+      );
+      expect(firstFetchInit(signedIn)).toEqual(
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ emailReplyConsent }),
+          headers: expect.objectContaining({ Authorization: `Bearer ${AUTH_TOKEN}` }),
+        }),
+      );
+
+      vi.unstubAllGlobals();
+      const { fetchMock: signedOut } = await send({});
+      expect(firstFetchInit(signedOut)?.headers).not.toHaveProperty('Authorization');
+
+      vi.unstubAllGlobals();
+      const { response: unknownAnswer } = await send({}, { ticket: { id: 'ticket-1' } });
+      expect(unknownAnswer.status).toBe(502);
+      await expect(unknownAnswer.json()).resolves.not.toHaveProperty('ticket');
+    },
+  );
+
+  it.each([
+    ['같은 출처', { Origin: APP_ORIGIN, 'Sec-Fetch-Site': 'same-origin' }, 200],
+    ['다른 출처', { Origin: 'https://evil.example' }, 403],
+    ['주소가 아닌 Origin: null', { Origin: 'null' }, 403],
+    ['같은 Origin이라도 cross-site', { Origin: APP_ORIGIN, 'Sec-Fetch-Site': 'cross-site' }, 403],
+    ['Origin 없이 다른 출처의 Referer', { Referer: 'https://evil.example/page' }, 403],
+  ])(
+    '메일 답변 켜기·끄기는 우리 화면의 요청만 회원 session으로 넘긴다: %s',
+    async (_name, headers, status) => {
+      const fetchMock = stubJsonFetch({ ticket: { id: 'ticket-1' } });
+      const response = await changeSupportTicketMail(
+        createRequest('/api/support/tickets/ticket-1/email-reply-consent', {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            Cookie: `auth-token=${AUTH_TOKEN}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ emailReplyConsent: true }),
+        }),
+        { params: Promise.resolve({ ticketId: 'ticket-1' }) },
+      );
+
+      if (status === 403) {
+        expect(response.status).toBe(403);
+        await expect(response.json()).resolves.toEqual({
+          success: false,
+          code: 'FORBIDDEN_ORIGIN',
+        });
+        expect(fetchMock).not.toHaveBeenCalled();
+      } else {
+        expect(firstFetchInput(fetchMock)).toBe(
+          'http://localhost:4000/api/support/tickets/ticket-1/email-reply-consent',
+        );
+      }
+    },
+  );
 
   it('notification routes는 protected forwarding으로 list/unread/read-all/single-read를 전달한다', async () => {
     const listFetchMock = stubJsonFetch({ items: [] });

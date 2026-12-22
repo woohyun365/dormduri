@@ -15,6 +15,9 @@ describe('reconsent model', () => {
   it('comes back to the protected screen it was sent from, never to itself', () => {
     expect(reconsentPathFor('/main')).toBe('/reconsent?next=%2Fmain');
     expect(reconsentPathFor('/account/password')).toBe('/reconsent?next=%2Faccount%2Fpassword');
+    const appeal = '/support/inquiries/new?category=APPEAL&appeal=REPORT_RESULT&related=r-1&faq=f1';
+    expect(new URLSearchParams(reconsentPathFor(appeal).split('?')[1]).get('next')).toBe(appeal);
+    expect(reconsentReturnTarget(appeal)).toBe(appeal);
     expect(reconsentPathFor('/account')).toBe('/reconsent');
     expect(reconsentPathFor('/reconsent')).toBe('/reconsent');
     expect(reconsentReturnTarget('https://example.com')).toBe('/account');

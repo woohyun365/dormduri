@@ -1,0 +1,150 @@
+import type { FaqEntry, InquiryDetail, InquiryRow } from '../model/supportRows';
+
+// Story fixtures of the help center: four FAQ entries, the member's inquiries in different states, one inquiry's
+// messages, and an appeal of each kind. The FAQ's text is made up for the stories.
+export const faqs: FaqEntry[] = [
+  {
+    id: 'f1',
+    category: 'SEASON',
+    question: '시즌 신청서를 낸 뒤에 고칠 수 있나요?',
+    answer:
+      '신청 기간 안에는 시즌 화면에서 다시 고칠 수 있어요. 기간이 끝난 뒤에는 고칠 수 없어요.',
+  },
+  {
+    id: 'f2',
+    category: 'MATCHING',
+    question: '매칭 요청은 몇 번까지 보낼 수 있나요?',
+    answer: '한 시즌에 보낼 수 있는 요청 수는 시즌 안내에 적혀 있어요.',
+  },
+  {
+    id: 'f3',
+    category: 'ACCOUNT',
+    question: '비밀번호가 기억나지 않아요.',
+    answer: '로그인 화면의 비밀번호 찾기에서 학교 메일로 받은 코드로 새 비밀번호를 정할 수 있어요.',
+  },
+  {
+    id: 'f4',
+    category: 'REPORT_OR_BLOCK',
+    question: '신고하면 어떻게 처리되나요?',
+    answer: '운영팀이 신고 내용을 확인하고, 처리 상태가 바뀌면 알림으로 알려 드려요.',
+  },
+];
+
+export const inquiries: InquiryRow[] = [
+  {
+    id: 't-104',
+    category: 'SEASON',
+    subject: '시즌 신청서를 다시 고칠 수 있나요?',
+    status: 'WAITING_USER',
+    lastAt: '12분 전',
+  },
+  {
+    id: 't-097',
+    category: 'BUG',
+    subject: '프로필 사진이 올라가지 않아요',
+    status: 'RESOLVED',
+    lastAt: '12월 10일',
+  },
+  {
+    id: 't-090',
+    category: 'ACCOUNT',
+    subject: '비밀번호 재설정 메일이 오지 않아요',
+    status: 'CLOSED',
+    lastAt: '12월 2일',
+  },
+];
+
+export const moreInquiries: InquiryRow[] = [
+  ...inquiries,
+  {
+    id: 't-081',
+    category: 'MATCHING',
+    subject: '매칭 요청을 실수로 거절했어요',
+    status: 'RESOLVED',
+    lastAt: '11월 24일',
+  },
+  {
+    id: 't-075',
+    category: 'OTHER',
+    subject: '기숙사 동 정보를 바꾸고 싶어요',
+    status: 'CLOSED',
+    lastAt: '11월 18일',
+  },
+];
+
+export const waitingInquiry: InquiryDetail = {
+  id: 't-104',
+  category: 'SEASON',
+  appealCategory: null,
+  subject: '시즌 신청서를 다시 고칠 수 있나요?',
+  status: 'WAITING_USER',
+  createdAt: '12월 12일',
+  emailReplyConsent: false,
+  messages: [
+    {
+      id: 'm1',
+      sender: 'USER',
+      at: '12월 12일 오후 3:10',
+      body: '신청서를 낸 뒤에 생활 습관 답을 잘못 고른 걸 알았어요. 다시 고칠 수 있나요?',
+    },
+    {
+      id: 'm2',
+      sender: 'OPERATOR',
+      at: '12월 13일 오전 9:42',
+      body: '신청 기간 안이라 고칠 수 있어요. 어느 문항을 고치고 싶은지 알려 주시면 방법을 안내해 드릴게요.',
+    },
+  ],
+  appealOf: null,
+};
+
+export const openInquiry: InquiryDetail = {
+  ...waitingInquiry,
+  status: 'OPEN',
+  messages: waitingInquiry.messages.slice(0, 1),
+};
+export const resolvedInquiry: InquiryDetail = { ...waitingInquiry, status: 'RESOLVED' };
+export const closedInquiry: InquiryDetail = { ...waitingInquiry, status: 'CLOSED' };
+
+export const measureAppealInquiry: InquiryDetail = {
+  id: 'q8',
+  category: 'APPEAL',
+  appealCategory: 'SANCTION',
+  subject: '매칭 제한을 다시 봐 주세요',
+  status: 'WAITING_USER',
+  createdAt: '12월 11일',
+  emailReplyConsent: true,
+  messages: [
+    {
+      id: 'm1',
+      sender: 'USER',
+      at: '12월 11일 오전 10:20',
+      body: '스팸을 보낸 적이 없어요. 같은 문장을 두 번 보낸 건 연결이 끊겨서였어요.',
+    },
+    {
+      id: 'm2',
+      sender: 'OPERATOR',
+      at: '12월 12일 오후 1:30',
+      body: '연결이 끊긴 때를 확인하려고 해요. 두 번째 요청을 보낸 시각을 대략 알려 주세요.',
+    },
+  ],
+  appealOf: 'measure',
+};
+
+export const reportAppealInquiry: InquiryDetail = {
+  id: 'q7',
+  category: 'APPEAL',
+  appealCategory: 'REPORT_RESULT',
+  subject: '신고 처리 결과를 다시 봐 주세요',
+  status: 'OPEN',
+  createdAt: '12월 3일',
+  emailReplyConsent: false,
+  messages: [
+    {
+      id: 'm1',
+      sender: 'USER',
+      at: '12월 3일 오후 2:05',
+      body: '같은 사람이 다른 요청에서도 비슷한 말을 했어요.',
+    },
+  ],
+  appealOf: 'report',
+};

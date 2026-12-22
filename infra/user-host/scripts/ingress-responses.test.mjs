@@ -902,6 +902,26 @@ test('every smoke case that reaches Web expects what the Web Proxy answers a req
   assert.equal(loginRedirect('/account?x=1').location, webProxyRedirect(rules, '/account?x=1'));
 });
 
+// 고객센터 작성 주소만 정해 둔 query를 `next`에 담는다. ingress는 이 주소를 아직 Web으로 보내지 않으므로 기대값을 여기에 손으로 쓴다.
+test('the Web Proxy keeps the writing page query in next: one plain value for each name, nothing else', () => {
+  const rules = readWebProxyRedirect(repoRoot);
+  const nextOf = (path) =>
+    new URL(webProxyRedirect(rules, path), 'http://web.invalid').searchParams.get('next');
+  assert.equal(
+    nextOf('/support/inquiries/new?faq=f1&category=APPEAL&appeal=REPORT_RESULT&related=r-1'),
+    '/support/inquiries/new?category=APPEAL&appeal=REPORT_RESULT&related=r-1&faq=f1',
+  );
+  assert.equal(
+    nextOf('/support/inquiries/new?category=BUG&category=OTHER&related=%2Fmain&x=1&faq=f1'),
+    '/support/inquiries/new?faq=f1',
+  );
+  assert.equal(nextOf('/support/inquiries/new?x=1'), '/support/inquiries/new');
+  assert.equal(nextOf('/support/inquiries?category=BUG'), '/support/inquiries');
+  // the help center home and the FAQ open without a login
+  assert.equal(webProxyRedirect(rules, '/support'), null);
+  assert.equal(webProxyRedirect(rules, '/support/faq?category=BUG'), null);
+});
+
 test('a protected path added to or dropped from the Web Proxy fails the smoke table check', () => {
   const rules = readWebProxyRedirect(repoRoot);
   const dropped = {
@@ -934,7 +954,7 @@ test('the Web Proxy reader stops when the login redirect changes its form', () =
   // next carrying the query, or another redirect target form, is a change the smoke expectations must follow
   for (const changed of [
     source.replace(
-      "loginUrl.searchParams.set('next', pathname);",
+      "loginUrl.searchParams.set('next', returnTarget(pathname, request.nextUrl.searchParams));",
       "loginUrl.searchParams.set('next', pathname + request.nextUrl.search);",
     ),
     source.replace("new URL('/login', request.url)", 'new URL(LOGIN_PATH, request.url)'),
@@ -951,6 +971,16 @@ test('the Web Proxy reader stops when the login redirect changes its form', () =
   ]) {
     assert.notEqual(changed, source);
     assert.throws(() => parseWebProxyRedirect(changed), /login redirect is not in the form/u);
+  }
+  // the return address kept another way: a repeated name let through, another value form, another path form
+  for (const changed of [
+    source.replace('values.length === 1 && ', ''),
+    source.replace('[`${name}=${values[0]}`]', '[`${name}=${values.join()}`]'),
+    source.replace(/^const RETURN_QUERY_VALUE = .*$/mu, 'const RETURN_QUERY_VALUE = ANY_VALUE;'),
+    source.replace(/^const RETURN_QUERY_PATH = .*$/mu, 'const RETURN_QUERY_PATH = NEW_INQUIRY;'),
+  ]) {
+    assert.notEqual(changed, source);
+    assert.throws(() => parseWebProxyRedirect(changed), /return address is not in the form/u);
   }
 });
 

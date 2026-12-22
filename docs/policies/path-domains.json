@@ -3,7 +3,7 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2026-12-21",
-    "basis": "#1365"
+    "basis": "#1368"
   },
   "productRoots": [
     "apps/**",
@@ -283,7 +283,11 @@
       "domains": ["season-participation", "matching-lifecycle"]
     },
     {
-      "globs": ["apps/web/src/support/**", "apps/web/src/app/support/**"],
+      "globs": [
+        "apps/web/src/screens/support/**",
+        "apps/web/src/support/**",
+        "apps/web/src/app/support/**"
+      ],
       "domains": ["support-communication"]
     },
     {

@@ -1,0 +1,409 @@
+import type { SupportTicketResponse, SupportTicketStatus } from '@repo/shared/support';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuthSession } from '@/auth/hooks';
+import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
+import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
+import FaqPageClient from './FaqPageClient';
+import InquiriesPageClient from './InquiriesPageClient';
+import InquiryDetailPageClient from './InquiryDetailPageClient';
+import NewInquiryPageClient from './NewInquiryPageClient';
+import SupportHomePageClient from './SupportHomePageClient';
+
+const mockReplace = vi.fn();
+const mockPush = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: mockReplace, push: mockPush }),
+}));
+vi.mock('@/auth/hooks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/auth/hooks')>()),
+  useAuthSession: vi.fn(),
+}));
+
+type Session = ReturnType<typeof useAuthSession>;
+const retrySession = vi.fn();
+const sessionIs = (status: Session['status'], reconsentRequired = false) =>
+  vi
+    .mocked(useAuthSession)
+    .mockReturnValue({ status, reconsentRequired, retry: retrySession } as unknown as Session);
+
+const FAQ = 'GET /api/support/faq';
+const LATEST = 'GET /api/support/tickets?limit=3';
+const LIST = 'GET /api/support/tickets';
+const CREATE = 'POST /api/support/tickets';
+const DETAIL = 'GET /api/support/tickets/t1';
+const REPLY = 'POST /api/support/tickets/t1/messages';
+const MAIL = 'PATCH /api/support/tickets/t1/email-reply-consent';
+const SESSION = 'POST /api/auth/session/resolve';
+const signedOutAnswer = ok({ status: 'unauthenticated' });
+
+const faqs = ok({
+  items: [{ id: 'f1', category: 'SEASON', question: '고칠 수 있나요?', answer: '네.' }],
+});
+
+function ticket(id: string, status: SupportTicketStatus = 'OPEN'): SupportTicketResponse {
+  return {
+    id,
+    category: 'SEASON',
+    subject: `문의 ${id}`,
+    status,
+    relatedEntityId: null,
+    appealCategory: null,
+    emailReplyConsent: true,
+    lastMessageAt: '2026-12-20T03:00:00.000Z',
+    closedAt: null,
+    createdAt: '2026-12-20T03:00:00.000Z',
+    updatedAt: '2026-12-20T03:00:00.000Z',
+  };
+}
+const page = (ids: readonly string[], nextCursor: string | null = null) =>
+  ok({
+    items: ids.map((id) => ticket(id)),
+    pageInfo: { hasNextPage: nextCursor !== null, nextCursor },
+  });
+const message = (id: string, body: string) => ({
+  id,
+  ticketId: 't1',
+  senderType: 'USER',
+  createdAt: '2026-12-20T03:00:00.000Z',
+  body,
+});
+const detail = (status: SupportTicketStatus = 'OPEN') =>
+  ok({ ticket: ticket('t1', status), messages: [message('m1', '처음 글')] });
+
+const button = (name: string) => screen.getByRole('button', { name });
+
+beforeEach(() => {
+  sessionIs('authenticated');
+  mockReplace.mockReset();
+  mockPush.mockReset();
+  retrySession.mockReset();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the help center home', () => {
+  it("shows a member the FAQ and their latest inquiries, and a visitor's login the way to write", async () => {
+    stubBff({ [FAQ]: [faqs, faqs], [LATEST]: [page(['t1'])] });
+    const { unmount } = render(<SupportHomePageClient mayBeSignedIn />);
+    expect(await screen.findByRole('link', { name: /문의 t1/ })).toHaveAttribute(
+      'href',
+      '/support/inquiries/t1',
+    );
+    unmount();
+
+    sessionIs('unauthenticated');
+    render(<SupportHomePageClient mayBeSignedIn={false} />);
+    expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
+    expect(screen.getByRole('link', { name: /로그인하고 문의하기/ })).toHaveAttribute(
+      'href',
+      '/login?next=%2Fsupport%2Finquiries%2Fnew',
+    );
+    expect(screen.getByText('메일로 문의하기')).toBeVisible();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('waits as the page the login cookie says until the session check answers', () => {
+    sessionIs('loading');
+    const calls = stubBff({ [FAQ]: [faqs, faqs] });
+    const { unmount } = render(<SupportHomePageClient mayBeSignedIn />);
+    expect(screen.getByRole('heading', { name: '내 문의' })).toBeInTheDocument();
+    unmount();
+
+    render(<SupportHomePageClient mayBeSignedIn={false} />);
+    expect(screen.queryByRole('heading', { name: '내 문의' })).toBeNull();
+    expect(calls.map(({ call }) => call)).toEqual([FAQ, FAQ]);
+  });
+
+  it('keeps the page and checks the session again when the check failed', async () => {
+    sessionIs('unavailable');
+    stubBff({ [FAQ]: [faqs] });
+    render(<SupportHomePageClient mayBeSignedIn />);
+    expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
+    fireEvent.click(button('다시 불러오기'));
+    expect(retrySession).toHaveBeenCalledOnce();
+  });
+
+  it('turns into the signed-out page when the session ended under it', async () => {
+    stubBff({
+      [FAQ]: [faqs],
+      [LATEST]: [refused(401, 'AUTH_SESSION_INVALID')],
+      [SESSION]: [signedOutAnswer],
+    });
+    render(<SupportHomePageClient mayBeSignedIn />);
+    expect(await screen.findByRole('link', { name: /로그인하고 문의하기/ })).toBeVisible();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('reads no inquiry for a member who owes a reconsent and keeps the address to write to', async () => {
+    sessionIs('authenticated', true);
+    const calls = stubBff({ [FAQ]: [faqs] });
+    render(<SupportHomePageClient mayBeSignedIn />);
+    expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
+    expect(screen.getByText('메일로 문의하기')).toBeVisible();
+    expect(screen.queryByRole('link', { name: /로그인하고 문의하기/ })).toBeNull();
+    expect(calls.map(({ call }) => call)).toEqual([FAQ]);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('reads the FAQ again after a failed read', async () => {
+    sessionIs('unauthenticated');
+    stubBff({ [FAQ]: [offline, faqs] });
+    render(<FaqPageClient mayBeSignedIn={false} />);
+    fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
+    expect(await screen.findByText('고칠 수 있나요?')).toBeVisible();
+  });
+});
+
+describe("the member's inquiries", () => {
+  it('brings the next ones under the list once each and moves the focus to the first of them', async () => {
+    stubBff({ [LIST]: [page(['t1', 't2'], 'c1')], [`${LIST}?cursor=c1`]: [page(['t2', 't3'])] });
+    render(<InquiriesPageClient />);
+    await screen.findByRole('link', { name: /문의 t1/ });
+
+    fireEvent.click(button('더 보기'));
+    const next = await screen.findByRole('link', { name: /문의 t3/ });
+    await waitFor(() => expect(next).toHaveFocus());
+    expect(screen.getAllByRole('link', { name: /문의 t2/ })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
+  });
+
+  it('keeps the list when the next ones do not come', async () => {
+    stubBff({ [LIST]: [page(['t1'], 'c1')], [`${LIST}?cursor=c1`]: [offline] });
+    render(<InquiriesPageClient />);
+    await screen.findByRole('link', { name: /문의 t1/ });
+    fireEvent.click(button('더 보기'));
+    expect(await screen.findByText('다음 문의를 불러오지 못했어요')).toBeVisible();
+    expect(screen.getByRole('link', { name: /문의 t1/ })).toBeVisible();
+  });
+
+  it('sends a signed-out member to the login that comes back', () => {
+    sessionIs('unauthenticated');
+    render(<InquiriesPageClient />);
+    expect(mockReplace).toHaveBeenCalledWith('/login?next=%2Fsupport%2Finquiries');
+  });
+});
+
+describe('writing an inquiry', () => {
+  const query = { category: 'SEASON', faq: 'f1' };
+  function fill() {
+    fireEvent.change(screen.getByRole('textbox', { name: '제목' }), { target: { value: '제목' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '내용' }), { target: { value: '본문' } });
+    fireEvent.click(button('문의 보내기'));
+  }
+
+  it('sends it with the question opened last and opens it in place of the form', async () => {
+    const calls = stubBff({ [CREATE]: [ok({ ticket: ticket('t1') })] });
+    render(<NewInquiryPageClient query={query} />);
+    fill();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/support/inquiries/t1?sent=1'));
+    expect(calls[0]?.body).toEqual({
+      category: 'SEASON',
+      subject: '제목',
+      body: '본문',
+      emailReplyConsent: false,
+      sourceFaqArticleId: 'f1',
+    });
+  });
+
+  it('keeps the address through the login and the reconsent', () => {
+    const target = '/support/inquiries/new?category=SEASON&faq=f1';
+    sessionIs('unauthenticated');
+    const { unmount } = render(<NewInquiryPageClient query={query} />);
+    unmount();
+    sessionIs('authenticated', true);
+    render(<NewInquiryPageClient query={query} />);
+    const next = mockReplace.mock.calls.map(([path]) => {
+      const { pathname, searchParams } = new URL(String(path), 'https://web.test');
+      return [pathname, searchParams.get('next')];
+    });
+    expect(next).toEqual([
+      ['/login', target],
+      ['/reconsent', target],
+    ]);
+  });
+
+  it('says when it can be sent again over the limit, and keeps the text', async () => {
+    stubBff({
+      [CREATE]: [
+        {
+          status: 429,
+          body: { code: 'SUPPORT_TICKET_RATE_LIMITED', retryAt: '2026-12-21T12:09:30.000Z' },
+        },
+      ],
+    });
+    render(<NewInquiryPageClient query={query} />);
+    fill();
+    const reason = await screen.findByRole('alert');
+    expect(reason).toHaveTextContent(/오후 9:10부터 다시 보낼 수 있어요/);
+    await waitFor(() => expect(reason).toHaveFocus());
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('본문');
+  });
+
+  it.each([
+    [offline, /네트워크를 확인한 뒤/],
+    [refused(500, 'INTERNAL'), /잠시 후 다시 보내 주세요/],
+    [refused(404, 'SUPPORT_RELATED_REPORT_NOT_FOUND'), /이의 신청할 대상을 찾지 못했어요/],
+  ])('says why a send failed (%#)', async (reply, words) => {
+    stubBff({ [CREATE]: [reply] });
+    render(<NewInquiryPageClient query={query} />);
+    fill();
+    const reason = await screen.findByRole('alert');
+    expect(reason).toHaveTextContent(words);
+    expect(reason.textContent).not.toMatch(INTERNAL_COPY_PATTERN);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+describe('one inquiry', () => {
+  const open = async () => {
+    render(<InquiryDetailPageClient id="t1" justSent={false} />);
+    await screen.findByText('처음 글');
+  };
+  function answer() {
+    fireEvent.change(screen.getByRole('textbox', { name: '답글' }), { target: { value: '더' } });
+    fireEvent.click(button('답글 보내기'));
+  }
+
+  it('joins the answer to the thread, moves the focus to it and empties the box', async () => {
+    const calls = stubBff({
+      [DETAIL]: [detail('WAITING_USER')],
+      [REPLY]: [ok({ ticket: ticket('t1', 'WAITING_OPERATOR'), message: message('m2', '더') })],
+    });
+    await open();
+    answer();
+    const joined = await screen.findByText('더', { selector: 'li p' });
+    await waitFor(() => expect(joined.closest('li')).toHaveFocus());
+    expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('');
+    expect(screen.getByText('답변 준비 중')).toBeVisible();
+    expect(calls.at(-1)?.body).toEqual({ body: '더' });
+  });
+
+  it('keeps the text of an answer that failed', async () => {
+    stubBff({ [DETAIL]: [detail()], [REPLY]: [refused(500, 'INTERNAL')] });
+    await open();
+    answer();
+    expect(await screen.findByText('답글을 보내지 못했어요')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('더');
+  });
+
+  it.each([
+    ['read again', detail('CLOSED')],
+    ['that cannot be read again', offline],
+  ])('keeps an answer an inquiry closed under the page refused, %s', async (_name, again) => {
+    stubBff({ [DETAIL]: [detail(), again], [REPLY]: [refused(409, 'SUPPORT_TICKET_CLOSED')] });
+    await open();
+    answer();
+    expect(await screen.findByText('문의가 닫혀서 보내지 못했어요.')).toBeVisible();
+    expect(screen.getByText('닫힘')).toBeVisible();
+    const box = screen.getByRole('textbox', { name: '답글' });
+    expect(box).toHaveValue('더');
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(box).toHaveAccessibleDescription('문의가 닫혀서 보내지 못했어요.');
+    expect(screen.queryByRole('button', { name: '답글 보내기' })).toBeNull();
+  });
+
+  it('goes on with the refused answer in a new inquiry, once and not in the address', async () => {
+    const closed = {
+      ...ticket('t1', 'CLOSED'),
+      category: 'APPEAL',
+      appealCategory: 'SANCTION',
+      relatedEntityId: 'e3',
+    };
+    const calls = stubBff({
+      [DETAIL]: [detail(), ok({ ticket: closed, messages: [message('m1', '처음 글')] })],
+      [REPLY]: [refused(409, 'SUPPORT_TICKET_CLOSED')],
+      [CREATE]: [offline],
+    });
+    render(<InquiryDetailPageClient id="t1" justSent={false} />);
+    await screen.findByText('처음 글');
+    answer();
+    await screen.findByText('문의가 닫혀서 보내지 못했어요.');
+    fireEvent.change(screen.getByRole('textbox', { name: '답글' }), { target: { value: '더요' } });
+    fireEvent.click(button('새 문의로 이어 쓰기'));
+    expect(mockPush).toHaveBeenCalledWith(
+      '/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=e3',
+    );
+    cleanup();
+
+    const query = { category: 'APPEAL', appeal: 'SANCTION', related: 'e3' };
+    const { unmount } = render(<NewInquiryPageClient query={query} />);
+    expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('문의 t1');
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('더요');
+    fireEvent.click(button('이의 신청 보내기'));
+    await waitFor(() =>
+      expect(calls.at(-1)?.body).toMatchObject({ body: '더요', relatedEntityId: 'e3' }),
+    );
+    unmount();
+
+    render(<NewInquiryPageClient query={query} />);
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('');
+  });
+
+  it('turns the mailed answers off and on again, and goes back and says so when a try failed', async () => {
+    const saved = (emailReplyConsent: boolean) =>
+      ok({ ticket: { ...ticket('t1'), emailReplyConsent } });
+    const calls = stubBff({ [DETAIL]: [detail()], [MAIL]: [offline, saved(false), saved(true)] });
+    await open();
+    const mail = screen.getByRole('switch', { name: '답변을 메일로도 받기' });
+    mail.focus();
+    fireEvent.click(mail);
+    expect(mail).toHaveAttribute('aria-checked', 'false');
+    expect(await screen.findByRole('alert')).toHaveTextContent('메일 답변 설정을 바꾸지 못했어요');
+    expect(mail).toHaveAttribute('aria-checked', 'true');
+
+    for (const on of [false, true]) {
+      fireEvent.click(mail);
+      await waitFor(() => expect(mail).not.toHaveAttribute('aria-disabled'));
+      expect(mail).toHaveAttribute('aria-checked', String(on));
+      expect(calls.at(-1)?.body).toEqual({ emailReplyConsent: on });
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+    expect(mail).toHaveFocus();
+  });
+
+  it('keeps an answer being written when the switch finds the inquiry closed', async () => {
+    const closed = { ...ticket('t1', 'CLOSED'), emailReplyConsent: false };
+    stubBff({ [DETAIL]: [detail()], [MAIL]: [ok({ ticket: closed })] });
+    await open();
+    const box = screen.getByRole('textbox', { name: '답글' });
+    fireEvent.change(box, { target: { value: '쓰던 글' } });
+    const mail = screen.getByRole('switch');
+    fireEvent.click(mail);
+    await waitFor(() => expect(mail).not.toHaveAttribute('aria-disabled'));
+    expect(mail).toHaveAttribute('aria-checked', 'false');
+    expect(box).toHaveValue('쓰던 글');
+  });
+
+  it("reads a deleted or another member's inquiry as not found", async () => {
+    stubBff({ [DETAIL]: [refused(404, 'SUPPORT_TICKET_NOT_FOUND')] });
+    render(<InquiryDetailPageClient id="t1" justSent />);
+    expect(await screen.findByRole('heading', { name: '문의를 찾을 수 없어요' })).toBeVisible();
+  });
+
+  it('says the connection is slow, then failed, and reads again', async () => {
+    vi.useFakeTimers();
+    try {
+      let fail = (_: unknown) => {};
+      stubBff({
+        [DETAIL]: [new Promise((_resolve, reject) => (fail = reject)), detail()],
+      });
+      render(<InquiryDetailPageClient id="t1" justSent={false} />);
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(screen.getByText(/연결이 느린 것 같아요/)).toBeVisible();
+      await act(async () => fail(new TypeError('offline')));
+      fireEvent.click(button('다시 불러오기'));
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByText('처음 글')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('comes back to this inquiry after the login when the session ended under it', async () => {
+    stubBff({ [DETAIL]: [refused(401, 'AUTH_SESSION_INVALID')], [SESSION]: [signedOutAnswer] });
+    render(<InquiryDetailPageClient id="t1" justSent={false} />);
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith('/login?next=%2Fsupport%2Finquiries%2Ft1'),
+    );
+  });
+});

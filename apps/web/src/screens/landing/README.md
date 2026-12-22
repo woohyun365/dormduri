@@ -1,8 +1,8 @@
 # Landing
 
 `apps/web/src/screens/landing`은 미인증 사용자가 처음 보는 공개 랜딩(`/` route)의 화면, 문구, 정책 고지 배치, 최소 상호작용을
-소유합니다. route 파일(`src/app/page.tsx`)은 공개 entry `index.ts`의 `LandingScreen`만 렌더링하고, 요청마다 법적 문서 개정 예고를
-읽어 넘깁니다(아래 개정 예고 띠). 화면 계층 공통 규칙(구조,
+소유합니다. route 파일(`src/app/page.tsx`)은 공개 entry `index.ts`의 `LandingScreen`만 렌더링하고, 요청마다 법적 문서 개정 예고와
+랜딩 FAQ를 읽어 넘깁니다(아래 개정 예고 띠, 자주 묻는 질문). 화면 계층 공통 규칙(구조,
 import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다.
 
 ## 제품 책임
@@ -13,8 +13,9 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
   알립니다.
 - 시즌이 학기마다 열리는 기간이고 후보 보기·대화·매칭 신청이 시즌 중에만 열린다는 점을 설명합니다. 지금 시즌 상태는 보이지 않고
   시즌 API를 부르지 않습니다.
-- 개인정보 처리방침·이용약관에 시행 예정 판이 공지되어 있으면 header 위 띠에 문서마다 한 줄로 알립니다(법이 정한 개정 고지). 랜딩이
-  부르는 API는 이 공개 열람 개정 예고(`/api/legal/revision-notices`) 하나입니다.
+- 개인정보 처리방침·이용약관에 시행 예정 판이 공지되어 있으면 header 위 띠에 문서마다 한 줄로 알립니다(법이 정한 개정 고지).
+- 자주 묻는 질문은 운영자가 랜딩에 보이도록 게시한 FAQ입니다. 랜딩이 부르는 API는 공개 열람 개정 예고
+  (`/api/legal/revision-notices`)와 이 FAQ(`/api/support/faq?surface=LANDING`) 둘입니다.
 - 랜딩은 이용 권한을 판단하지 않습니다. 기능 허용·거부는 API와 도메인 정책이 판단합니다.
 - 로그인한 사람은 랜딩 대신 도착 화면으로 갑니다(Owner 2026-12-18). 로그인 cookie가 있는 요청을 [`src/proxy.ts`](../../proxy.ts)가
   `AUTH_ARRIVAL_PATH`([Auth](../auth/README.md))로 보내므로, 이 화면은 로그인 상태를 읽지 않고 로그인·가입 행동을 늘 그립니다.
@@ -39,7 +40,7 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
    보이고 링크가 아닙니다
 6. `SeasonSection`(`#season`): 시즌 설명, 한 해 위 시즌 등록 기간, 시즌 기능 고지
 7. `NoticesSection`(`#notices`): 알아두세요 다섯 줄
-8. `FaqSection`(`#faq`): 자주 묻는 질문
+8. `FaqSection`(`#faq`): 자주 묻는 질문과 고객센터(`/support`) link. 질문이 없으면 절이 없습니다
 9. `ClosingSection`: 마지막 제목과 가입 행동
 10. `Footer`(`#landing-footer`): 서비스·약관과 정책·서비스 외부 문의, 독립 운영 고지
 
@@ -89,7 +90,8 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
   이름입니다(가입: "학교 이메일로 시작하기"). 헤더만 320·360px 폭 때문에 "시작하기"를 씁니다(Owner 예외).
 - 예시 화면과 예시 답(`model/demoData.ts`, 게시판 글 `examplePost`)은 예시라고 표시하고 실제 사용자 정보·점수·결과를 쓰지
   않습니다.
-- FAQ는 정적 문구입니다. 고객센터 FAQ API는 support 화면이 소유하고 랜딩은 부르지 않습니다.
+- FAQ의 질문과 답은 고객센터 FAQ의 게시본이 원본입니다(`apps/api/src/support`, 노출 자리 `LANDING`). 이 화면은 절 제목과 고객센터
+  link 이름만 소유합니다.
 - 서비스 외부 문의 주소는 링크가 아닌 글로 둡니다. 문의 이름·주소의 글자는 법적 문서 화면과 함께 쓰는 원본
   `src/screens/ui/model/serviceNotices.ts`에 있고 `landingCopy.ts`가 import합니다.
 - footer의 처리방침 링크는 "개인정보 처리방침"이라는 명칭을 쓰고 이용약관 링크보다 굵게(`font-bold`) 그려 다른 고지와
@@ -106,9 +108,9 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
    표를 거칩니다.
 4. 문구, `testAnchor`, 같은 문장을 확인하는 test·e2e를 함께 바꿉니다.
 
-- 제품 사실(기능, 기간, 대상)과 FAQ 답은 정책 문서의 줄과 실제 화면 용어에 맞춥니다. 날짜·기간은 정책 표뿐 아니라 설계 근거와
-  seed까지 확인합니다. 근거가 없는 질문은 넣지 않습니다.
-- 랜딩은 개정 예고 밖의 API를 부르지 않으므로 "지금 열린 시즌"처럼 실시간 상태를 말하지 않습니다. 개정 예고 띠는 공지된 판의
+- 제품 사실(기능, 기간, 대상)은 정책 문서의 줄과 실제 화면 용어에 맞춥니다. 날짜·기간은 정책 표뿐 아니라 설계 근거와
+  seed까지 확인합니다. FAQ 질문·답도 게시하기 전에 같은 대조를 합니다.
+- 랜딩은 시즌 API를 부르지 않으므로 "지금 열린 시즌"처럼 실시간 상태를 말하지 않습니다. 개정 예고 띠는 공지된 판의
   적용일만 말합니다.
 - 섹션별로 문구를 고친 뒤에는 화면 글 전체를 순서대로 읽어 같은 질문의 다른 답, 용어·표기 어긋남, 요약 반복을 찾습니다.
 
@@ -126,6 +128,13 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
   두고 한 줄이고, 그 아래에서는 link가 다음 줄입니다. link는 안에서 끊기지 않습니다(Owner 2026-11-26). 띠가 있어도
   390×844 첫 화면에 첫 화면 고지 두 문장과 가입 행동이 보입니다. 개정 예고가 없으면 Landing은 띠가 없던 때와 같습니다(`Landing/Page` `Default` 전후
   캡처 hash 같음).
+
+## 자주 묻는 질문
+
+- 입력: `/` route가 개정 예고와 함께(동시에) FAQ를 읽어 `LandingScreen`의 `faqs`로 넘깁니다
+  ([`src/support/server/landingFaq.ts`](../../support/server/landingFaq.ts)). 500ms 안에 답이 없거나 거절되면 질문이 없는 것으로 봅니다.
+- 질문이 없으면 절을 그리지 않고 나머지는 그대로입니다. 순서는 운영자가 정한 랜딩 순서이고, 답은 줄바꿈을 살립니다.
+- FAQ rich result용 구조화 data(JSON-LD)는 넣지 않습니다.
 
 ## 렌더링·상호작용·접근성
 
@@ -162,7 +171,7 @@ test가 깨지지 않아야 합니다.
 | 예시 답과 공유 schema                                                                            | `model/comparePairs.test.ts`                                                                                  |
 | 방문 통계 script: token 없음·있음(`spa:false`)·잘못된 형식                                       | `components/LandingVisitAnalytics.test.tsx`(형식), `src/config/env.schema.test.ts`(공개 build 입력)           |
 | Storybook 렌더·axe                                                                               | `pnpm --dir apps/web ci:storybook:build && pnpm --dir apps/web ci:storybook:visual`                           |
-| route가 공개 entry만 렌더링, 개정 예고 요청 때 읽기·짧은 timeout·못 읽을 때                      | `apps/web/src/app/page.test.ts`                                                                               |
+| route가 공개 entry만 렌더링, 개정 예고·FAQ를 요청 때 읽기·짧은 timeout·못 읽을 때                | `apps/web/src/app/page.test.ts`                                                                               |
 | 이 계층 밖 `@/` import·동적 `import()` 없음(지운 skeleton·옛 기능 디렉터리 포함)                 | `apps/web/eslint.config.mjs` 화면 계층 제품 파일 블록, `apps/web/test/architecture/presentation-lint.spec.ts` |
 | 개정 예고 줄 고르기·띠 문구, 띠 줄과 link, 띠 없음                                               | `../ui/model/revisionNotices.test.ts`, `LandingScreen.test.tsx`                                               |
 | 개정 예고 띠: 390×844 첫 화면, 320·1440px 가로 넘침, header 붙음, 처리방침 굵기                  | `apps/web/e2e/storybook/landing.storybook.ts`                                                                 |
@@ -170,3 +179,5 @@ test가 깨지지 않아야 합니다.
 | 실제 `/`: footer 처리방침 링크의 명칭과 이용약관 링크보다 굵은 계산 굵기                         | `apps/web/e2e/landing.spec.ts`                                                                                |
 | `html`·`body` 배경 설정과 되돌림                                                                 | `../ui/frame/DocumentBackground.test.tsx`                                                                     |
 | 실제 `/`: `viewport-fit=cover`·문서 배경, 법적 문서는 원래 값, 미리보기 이미지, FAQ JSON-LD 없음 | `apps/web/e2e/landing.spec.ts`, `src/app/metadata.test.ts`                                                    |
+| FAQ 절: 질문·고객센터 link, 질문이 없으면 절 없음                                                | `LandingScreen.test.tsx`                                                                                      |
+| API와 DB를 띄운 `/`: 게시된 질문 순서와 펼침, 그 화면의 JSON-LD 없음                             | `e2e/landing-faq.spec.ts`(`pnpm e2e:test`)                                                                    |
