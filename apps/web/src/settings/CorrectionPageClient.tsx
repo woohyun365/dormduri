@@ -4,6 +4,7 @@ import type { CollegeCode } from '@repo/profile-contract';
 import type { CurrentUserResponse } from '@repo/shared/current-user';
 import { useState } from 'react';
 import { useFocusRequests } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
 import {
   academicBlock,
   birthYearText,
@@ -40,6 +41,7 @@ function optionsOf(field: Field, member: CurrentUserResponse) {
 // place (Owner 2026-12-21); the rest can be tried again.
 export default function CorrectionPageClient({ field }: { field: Field }) {
   const { page, member, retry, setValues, sendAway } = useMember(mePaths[field]);
+  const unreadCount = useUnreadNotifications(page.signedIn);
   const [value, setValue] = useState<string | null>(null);
   const [error, setError] = useState<CorrectionError | undefined>();
   const [submit, setSubmit] = useState<CorrectionSubmit>({ status: 'idle' });
@@ -98,6 +100,7 @@ export default function CorrectionPageClient({ field }: { field: Field }) {
     <GatedPage page={page}>
       <CorrectionScreen
         field={field}
+        unreadCount={unreadCount}
         member={readAs(member, (read) => ({
           current:
             field === 'college'

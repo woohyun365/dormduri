@@ -2,15 +2,12 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useEffect, useState } from 'react';
 import HomeTab from '../HomeTab';
 import NoticesPageClient from '@/notices/NoticesPageClient';
-import NotificationsPageClient from '@/notifications/NotificationsPageClient';
 import type { HomeStoryOperationsMode } from './home-story-api-fixtures';
 import { homeStoryScenarios } from './home-story-scenarios';
 import { useHomeStoryApiFixtures } from './home-story-api-fixtures';
 
 type StoryRoute =
-  | { kind: 'home'; label: string }
-  | { kind: 'notices'; label: string; noticeId?: string }
-  | { kind: 'notifications'; label: string };
+  { kind: 'home'; label: string } | { kind: 'notices'; label: string; noticeId?: string };
 
 interface OperationsPageFlowProps {
   initialRoute: StoryRoute;
@@ -27,9 +24,6 @@ function resolveStoryRouteFromHref(href: string): StoryRoute | null {
       label: url.pathname,
       noticeId: decodeURIComponent(url.pathname.split('/').at(-1) ?? ''),
     };
-  }
-  if (url.pathname === '/notifications') {
-    return { kind: 'notifications', label: '/notifications' };
   }
   return null;
 }
@@ -96,7 +90,6 @@ function OperationsPageFlowState({ initialRoute, operationsMode }: OperationsPag
         />
       )}
       {route.kind === 'notices' && <NoticesPageClient initialNoticeId={route.noticeId} />}
-      {route.kind === 'notifications' && <NotificationsPageClient />}
     </div>
   );
 }
@@ -108,7 +101,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'HomeTab의 공지사항/알림함 entry가 전용 SPA page(/notices, /notifications)로 이어지는 흐름을 확인하는 story입니다. 고객센터(/support)는 Support/Page story가 그립니다. Storybook 안에서는 실제 route 이동 대신 story-local route state로 page를 전환합니다.',
+          'HomeTab의 공지사항 entry가 전용 SPA page(/notices)로 이어지는 흐름을 확인하는 story입니다. 고객센터(/support)는 Support/Page story가, 알림함(/notifications)은 Notifications/Page story가 그립니다. Storybook 안에서는 실제 route 이동 대신 story-local route state로 page를 전환합니다.',
       },
     },
   },
@@ -143,7 +136,7 @@ export const HomeEntryFlow = createOperationsPageStory(
   'HomeTab entry → dedicated pages',
   { kind: 'home', label: 'HomeTab' },
   'loaded',
-  'HomeTab은 공지사항/알림함/문의하기 route entry와 unread count만 보여주고, 목록/상세/error 상태는 전용 page가 담당합니다.',
+  'HomeTab은 공지사항/문의하기 route entry만 보여주고, 목록/상세/error 상태는 전용 page가 담당합니다.',
 );
 
 export const NoticesWithOneNotice = createOperationsPageStory(
@@ -165,81 +158,4 @@ export const NoticesError = createOperationsPageStory(
   { kind: 'notices', label: '/notices' },
   'notices-error',
   '공지사항 fetch 실패는 HomeTab이 아니라 /notices page error state에서 처리합니다.',
-);
-
-export const NotificationsSupportReplied = createOperationsPageStory(
-  'Notifications / support reply',
-  { kind: 'notifications', label: '/notifications' },
-  'notifications-support-replied',
-  '문의 답변 알림이 문의하기 handoff와 함께 표시되는지 확인합니다.',
-);
-
-export const NotificationsMatchRequestReceived = createOperationsPageStory(
-  'Notifications / match request received',
-  { kind: 'notifications', label: '/notifications' },
-  'notifications-match-request-received',
-  '새롭게 받은 매칭 요청 알림이 매칭 탭 확인 안내로 표시되는지 확인합니다.',
-);
-
-export const NotificationsMatchRequestAccepted = createOperationsPageStory(
-  'Notifications / sent request accepted',
-  { kind: 'notifications', label: '/notifications' },
-  'notifications-match-request-accepted',
-  '보낸 매칭 요청이 수락되어 매칭이 확정된 알림 copy를 확인합니다.',
-);
-
-export const NotificationsMatchRequestRejected = createOperationsPageStory(
-  'Notifications / sent request rejected',
-  { kind: 'notifications', label: '/notifications' },
-  'notifications-match-request-rejected',
-  '보낸 매칭 요청이 거절된 상태를 사용자에게 중립적으로 안내하는지 확인합니다.',
-);
-
-export const NotificationsActiveMatchCreated = createOperationsPageStory(
-  'Notifications / active match created',
-  { kind: 'notifications', label: '/notifications' },
-  'notifications-active-match-created',
-  '매칭 성공 알림이 매칭 결과 확인 안내로 표시되는지 확인합니다.',
-);
-
-export const NotificationsReportStatusUpdated = createOperationsPageStory(
-  'Notifications / report status updated',
-  { kind: 'notifications', label: '/notifications' },
-  'notifications-report-status-updated',
-  '신고 처리 상태 변경 알림이 민감한 신고 원문 없이 표시되는지 확인합니다.',
-);
-
-export const NotificationsEnforcementNotice = createOperationsPageStory(
-  'Notifications / enforcement notice',
-  { kind: 'notifications', label: '/notifications' },
-  'notifications-enforcement-notice',
-  '피신고인 제재 고지가 신고자/증거 원문 없이 coarse category와 이의 경로만 표시되는지 확인합니다.',
-);
-
-export const NotificationsSeasonSystemNotice = createOperationsPageStory(
-  'Notifications / season notice',
-  { kind: 'notifications', label: '/notifications' },
-  'notifications-season-system-notice',
-  '시즌 운영 안내 알림이 공지사항과 분리된 개인 알림으로 표시되는지 확인합니다.',
-);
-
-export const NotificationsChatThreadCreated = createOperationsPageStory(
-  'Notifications / chat thread created',
-  { kind: 'notifications', label: '/notifications' },
-  'notifications-chat-thread-created',
-  '새 대화 시작 알림이 대화 탭 확인 안내로 표시되는지 확인합니다.',
-);
-
-export const NotificationsEmpty = createOperationsPageStory(
-  'Notifications / empty',
-  { kind: 'notifications', label: '/notifications' },
-  'notifications-empty',
-  '알림이 없을 때 알림함 전용 empty state를 확인합니다.',
-);
-
-export const NotificationsError = createOperationsPageStory(
-  'Notifications / error',
-  { kind: 'notifications', label: '/notifications' },
-  'notifications-error',
-  '알림함 fetch 실패는 HomeTab이 아니라 /notifications page error state에서 처리합니다.',
 );

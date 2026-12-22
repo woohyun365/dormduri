@@ -79,8 +79,8 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
 - 두 API가 함께 쓰는 `packages/database`·`packages/shared`·`packages/legal/*`·`packages/account/*`·`packages/profile/contract`·
   `packages/retention/data-access` 변경은 그
   production input을 `^production`으로 읽는 app target을 함께 고른다. 사용자 app만 쓰는 `packages/profile/util`·`packages/safety/contract`·`packages/safety/util` 변경은 백오피스 행을
-  고르지 않는다. 알림 contract·writer library(`packages/notifications/contract`·`packages/notifications/data-access`)는 지금 사용자 API만 의존해
-  그 변경은 사용자 API 행을 고르고 백오피스 행을 고르지 않는다(백오피스 API는 알림을 쓰는 변경이 의존을 더한다).
+  고르지 않는다. 알림 contract library(`packages/notifications/contract`)는 사용자 API와 Web이, writer library(`packages/notifications/data-access`)는
+  사용자 API만 의존해 그 변경은 그 app의 행을 고르고 백오피스 행을 고르지 않는다(백오피스 API는 알림을 쓰는 변경이 의존을 더한다).
 - Docs-only 변경은 product 행을 돌리지 않고 governance profile의 저장소 정책·저장소 도구·agent workflow 행을 돌린다. API test가 읽는
   문서(`apiTestReads`)를 바꾸면 API test target도, infra 계약·infra script가 읽는 문서(`infraContractReads`·`infraScriptReads`, 예:
   `docs/README.md`)를 바꾸면 그 infra target도 고른다.

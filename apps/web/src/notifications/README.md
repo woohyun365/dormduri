@@ -1,19 +1,39 @@
 # notifications
 
-`/notifications` 전용 개인 알림함 page boundary다.
-
-## 책임
-
-- 개인별 `UserNotification` inbox list, unread count, mark read/all read를 소유한다.
-- 알림 card에는 support/report/chat/matching 원문을 노출하지 않고 사용자가 다음 행동을 이해할 수 있는 안전한 요약 문구만 표시한다.
-- support ticket 알림은 그 문의의 화면 `/support/inquiries/<id>`로 handoff한다(`@/screens/ui/model/servicePaths` `inquiryPath`).
-- matching 알림은 `matchRequestId`/`activeMatchId` pointer만 사용하고 닉네임·프로필·요청 메시지 원문은 매칭 탭에서 다시 조회한다.
-- `/notifications`는 protected self-only route다. `proxy.ts`가 비로그인 사용자를 `/login`으로 보낸다.
-- HomeTab은 unread count fallback만 읽고, 목록/read/read-all/error UI는 이 page가 소유한다.
+`apps/web/src/notifications`는 회원 알림의 controller와 안 읽은 수를 소유합니다. 화면은 [screens/notifications](../screens/notifications/README.md),
+규칙은 [알림함 정책](../../../../docs/policies/notification-inbox.md), 응답과 실시간 event의 모양은
+[`@repo/notifications-contract`](../../../../packages/notifications/contract/README.md)의 받는 schema입니다.
 
 ## 구조
 
-- `api/`: page-local BFF client와 shared notification contract parse.
-- `components/`: filter/list/item UI.
-- `model/`: notification summary copy mapper.
-- `__tests__/`: client와 copy/privacy 테스트.
+| 파일                           | 책임                                                                  |
+| ------------------------------ | --------------------------------------------------------------------- |
+| `NotificationsPageClient.tsx`  | 알림함(`/notifications`) controller                                   |
+| `NotificationFeedProvider.tsx` | root layout에 서는 자리. 로그인한 page가 처음 따를 때 feed를 내려받음 |
+| `feed/notificationFeed.ts`     | document 하나에 하나인 feed: 안 읽은 수, 새로 온 알림, 다시 읽을 때   |
+| `hooks/useNotificationFeed.ts` | page가 feed를 따르고 안 읽은 수를 읽는 hook                           |
+| `hooks/useInboxList.ts`        | 목록 하나(전체·안 읽음)의 읽기, 더 보기, 다시 읽기                    |
+| `model/inboxPages.ts`          | 새 알림·다음 쪽·다시 읽은 목록을 화면의 목록에 합치는 순수 규칙       |
+| `api/notificationsApi.ts`      | BFF 호출                                                              |
+
+## 규칙
+
+- 원본은 서비스의 목록과 안 읽은 수입니다(`NI-R2`). 알림이 오면 목록 맨 위에 한 번 더하고, 수는 더하지 않고 다시 읽습니다. 그래서 같은
+  event가 두 번 오거나 하나를 놓쳐도 수가 틀린 채 남지 않습니다. 목록을 읽는 사이에 온 알림은 그 답에 없어도 목록에 남습니다.
+- 연결이 열릴 때마다, 숨겼던 탭으로 돌아올 때, 보이는 탭의 네트워크가 돌아올 때 수와 목록을 다시 읽습니다. 다시 읽기가 실패하면 보던 것을
+  둡니다. 숨긴 탭은 네트워크가 돌아와도 다시 보일 때까지 연결하지 않습니다.
+- websocket이 막혀도 알림함과 안 읽은 수는 그대로 동작하고 화면에 오류를 내지 않습니다. 연결 규칙은 [realtime](../realtime/README.md)입니다.
+- 연결은 page를 옮겨도 이어지고, 따르는 page가 없어진 지 3초 뒤나 탭을 숨긴 지 1분 뒤에 닫습니다(회원 하나가 동시에 여는 연결에 상한이 있음).
+- 막대에 알림 아이콘이 있는 page의 controller는 `useUnreadNotifications(signedIn)`으로 안 읽은 수를 화면에 넘깁니다. server가 그리는
+  page는 `SignedInGate`가 `UnreadCountContext`로 넘깁니다. provider가 없는 자리(test·story)에서는 수가 0이고 아무것도 요청하지 않습니다.
+- 로그인이 끝났거나 재동의가 필요하면 알림함은 그 화면으로 보냅니다. 다른 page는 쓰던 글을 잃지 않게 그대로 두고, 그 page의 다음 요청이
+  보냅니다.
+- 누른 줄은 답을 기다리지 않고 읽음으로 그리고, 표시하지 못하면 되돌리고 그 줄 아래에 알립니다.
+- 안 읽은 수를 아직 모르면 막대에는 수가 없고, 알림함의 '안 읽음' tab도 0 대신 수를 비웁니다. 이때 '모두 읽음'은 목록에 안 읽은 줄이 있으면
+  누를 수 있습니다.
+
+## 검사
+
+- feed·목록 규칙: `feed/notificationFeed.test.ts`, `model/inboxPages.test.ts`.
+- 알림함과 다른 page의 안 읽은 수: `notificationsPage.test.tsx`.
+- route와 내려받는 자리: [`src/app/notifications-routes.test.ts`](../app/notifications-routes.test.ts).

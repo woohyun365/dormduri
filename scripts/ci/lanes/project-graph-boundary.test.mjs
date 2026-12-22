@@ -90,6 +90,7 @@ const WORKSPACE_EDGES = [
   ['api', '@repo/safety-contract'],
   ['web', '@repo/safety-contract'],
   ['api', '@repo/safety-util'],
+  ['web', '@repo/notifications-contract'],
   ['@repo/notifications-contract', '@repo/eslint-config'],
   ['@repo/notifications-contract', '@repo/tsconfig', 'implicit'],
   ['@repo/notifications-data-access', '@repo/eslint-config'],

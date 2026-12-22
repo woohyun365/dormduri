@@ -2,7 +2,9 @@
 
 import type { ReactNode } from 'react';
 import { useAuthSession, useSignedInPage } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
 import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
+import { UnreadCountContext } from '@/screens/ui/nav';
 
 /** What the signed-in page gate decided: the page, the recovery screen, or nothing while the member is sent away. */
 export function GatedPage({
@@ -19,8 +21,13 @@ export function GatedPage({
   return children;
 }
 
-/** The gate alone, for a signed-in page that reads nothing about the member. */
+/** The gate alone, for a signed-in page the server draws; the bar's unread count reaches it through the context. */
 export default function SignedInGate({ path, children }: { path: string; children: ReactNode }) {
   const page = useSignedInPage(useAuthSession(), { path });
-  return <GatedPage page={page}>{children}</GatedPage>;
+  const unreadCount = useUnreadNotifications(page.signedIn);
+  return (
+    <GatedPage page={page}>
+      <UnreadCountContext value={unreadCount}>{children}</UnreadCountContext>
+    </GatedPage>
+  );
 }

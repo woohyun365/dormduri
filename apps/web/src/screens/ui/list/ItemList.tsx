@@ -4,10 +4,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 // Rows of one bordered list (the shadcn Item shape): an optional icon, a title, a line under it and a small meta
-// line, and on the right a status or an action. A row that opens a page is one link with an arrow. An unread row
-// says so in words for screen readers and shows a dot and a bold title, never color alone. The row of the page open
-// beside the list (the list beside a detail page) is marked as the current page, with a bar on its left and a weak
-// brand face.
+// line, and on the right a status or an action. A row that opens a page is one link with an arrow; a row that acts in
+// place (marking itself read) is one button without it. An unread row says so in words for screen readers and shows a
+// dot and a bold title, never color alone. The row of the page open beside the list (the list beside a detail page) is
+// marked as the current page, with a bar on its left and a weak brand face.
 export function ItemList({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <ul
@@ -38,17 +38,33 @@ type ItemRowParts = {
 // A row that opens a page is one link, so it holds no control: a control inside the link would be nested in it.
 type ItemRowOpensPage = {
   href: Route;
+  /** Runs beside opening the page (marking the row read). */
+  onPress?: () => void;
+  pressLabel?: never;
+  below?: never;
+};
+
+// The button stays when there is nothing left to do (no `onPress`), so the focus on it is not lost.
+type ItemRowActs = {
+  href?: undefined;
+  /** What pressing the row does, read after its lines. */
+  pressLabel: string;
+  onPress?: () => void;
   below?: never;
 };
 
 type ItemRowOpensNothing = {
   href?: undefined;
+  pressLabel?: undefined;
+  onPress?: never;
   /** An action under the lines (an appeal link). */
   below?: ReactNode;
 };
 
 export function ItemRow({
   href,
+  pressLabel,
+  onPress,
   icon: Icon,
   title,
   description,
@@ -59,7 +75,7 @@ export function ItemRow({
   below,
   after,
   current = false,
-}: ItemRowParts & (ItemRowOpensPage | ItemRowOpensNothing)) {
+}: ItemRowParts & (ItemRowOpensPage | ItemRowActs | ItemRowOpensNothing)) {
   const body = (
     <>
       {Icon ? (
@@ -98,11 +114,22 @@ export function ItemRow({
       {href ? (
         <Link
           href={href}
+          onClick={onPress}
           aria-current={current ? 'page' : undefined}
           className={`${row} rounded-panel focus-visible:focus-ring`}
         >
           {body}
         </Link>
+      ) : pressLabel ? (
+        <button
+          type="button"
+          onClick={onPress}
+          aria-disabled={onPress ? undefined : 'true'}
+          className={`${row} w-full rounded-panel text-left focus-visible:focus-ring aria-disabled:cursor-default`}
+        >
+          {body}
+          {onPress ? <span className="sr-only">{pressLabel}</span> : null}
+        </button>
       ) : (
         <div className={row}>{body}</div>
       )}

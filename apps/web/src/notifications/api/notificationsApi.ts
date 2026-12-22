@@ -1,0 +1,54 @@
+import {
+  receivedMarkNotificationReadResponseSchema,
+  receivedMarkNotificationsReadResponseSchema,
+  receivedNotificationListResponseSchema,
+  receivedNotificationUnreadCountResponseSchema,
+  type MarkNotificationReadResponse,
+  type MarkNotificationsReadResponse,
+  type NotificationUnreadCountResponse,
+  type ReceivedNotificationListResponse,
+} from '@repo/notifications-contract';
+import { signedInRequest, type AccountResult } from '@/auth/api';
+
+const NOTIFICATIONS = '/api/notifications';
+
+export type NotificationListQuery = {
+  readonly filter: 'ALL' | 'UNREAD';
+  readonly cursor?: string;
+  readonly limit?: number;
+};
+
+// The member's notifications through the BFF, read with the contract's received schemas: a field or a kind this build
+// does not know does not fail the read.
+export const notificationsApi = {
+  list: (
+    { filter, cursor, limit }: NotificationListQuery,
+    signal?: AbortSignal,
+  ): Promise<AccountResult<ReceivedNotificationListResponse>> => {
+    const query = new URLSearchParams({
+      filter,
+      ...(cursor === undefined ? {} : { cursor }),
+      ...(limit === undefined ? {} : { limit: String(limit) }),
+    });
+    return signedInRequest(
+      `${NOTIFICATIONS}?${query.toString()}`,
+      receivedNotificationListResponseSchema,
+      { signal },
+    );
+  },
+
+  unreadCount: (): Promise<AccountResult<NotificationUnreadCountResponse>> =>
+    signedInRequest(`${NOTIFICATIONS}/unread-count`, receivedNotificationUnreadCountResponseSchema),
+
+  markRead: (id: string): Promise<AccountResult<MarkNotificationReadResponse>> =>
+    signedInRequest(
+      `${NOTIFICATIONS}/${encodeURIComponent(id)}/read`,
+      receivedMarkNotificationReadResponseSchema,
+      { method: 'POST' },
+    ),
+
+  markAllRead: (): Promise<AccountResult<MarkNotificationsReadResponse>> =>
+    signedInRequest(`${NOTIFICATIONS}/read-all`, receivedMarkNotificationsReadResponseSchema, {
+      method: 'POST',
+    }),
+};

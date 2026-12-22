@@ -3,6 +3,7 @@
 import { parseDisplayIdentityNickname } from '@repo/account-contract';
 import { useRef, useState } from 'react';
 import { useFocusRequests } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
 import {
   mapNicknameSaveRefusal,
   mePaths,
@@ -25,6 +26,7 @@ import { GatedPage } from './SignedInGate';
 // save that failed take the focus there.
 export default function NicknamePageClient() {
   const { page, member, retry, setValues, sendAway } = useMember(mePaths.nickname);
+  const unreadCount = useUnreadNotifications(page.signedIn);
   const [value, setValue] = useState('');
   const [check, setCheck] = useState<NicknameCheck>({ status: 'unchecked' });
   const [submit, setSubmit] = useState<NicknameSubmit>({ status: 'idle' });
@@ -115,6 +117,7 @@ export default function NicknamePageClient() {
           nickname: values.displayIdentity.nickname,
           lock: nicknameLock(values),
         }))}
+        unreadCount={unreadCount}
         value={value}
         check={check}
         submit={submit}
