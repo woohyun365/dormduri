@@ -77,6 +77,7 @@ ConversationThreadMember,app_readonly,SELECT,-secret -content
 ConversationThreadMember,retention_worker,SELECT,
 GlobalNotice,app_runtime,SELECT,
 GlobalNotice,app_readonly,SELECT,-secret -content
+GlobalNotice,backoffice_runtime,SELECT INSERT UPDATE DELETE,
 UserNotification,app_runtime,SELECT INSERT UPDATE DELETE,
 UserNotification,app_readonly,SELECT,-secret -content
 UserNotification,retention_worker,SELECT,id readAt createdAt
