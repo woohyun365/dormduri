@@ -2,18 +2,102 @@
   "$comment": [
     "User host 정적 안내 화면(infra/user-host/ingress/html/) 다섯이 복사한 Web 원본과 그 대응이다. static-pages.test.mjs가 사본을 원본과 대조하고,",
     "원본이 바뀌면 사본을 다시 만들 때까지 실패한다. 사본 만드는 법은 infra/user-host/README.md '정적 안내 화면'이다.",
-    "palette.colors는 화면 <style>의 색 값마다 Landing 어두운 palette([data-palette='dark'], 덮지 않은 token은 @theme 기본값)의 token이다.",
-    "mark는 원본 PNG와 화면에 넣은 축소 사본(sips -Z 96)의 sha256이다. 축소를 원본에서 재현하지 않으므로 두 digest를 기록한다.",
+    "palette.colors는 화면 <style>의 색 값마다 Web palette의 token이다. palette light는 @theme 기본값에 [data-palette='light']를 덮은 값,",
+    "dark는 @theme 기본값에 [data-palette='dark']를 덮은 값이고, alpha가 있으면 그 token 색을 그 투명도로 쓴 rgb() 값이다.",
+    "mark와 picture는 원본 그림과 화면에 넣은 축소 사본의 sha256이다. 축소를 원본에서 재현하지 않으므로 두 digest를 기록한다.",
     "이 파일은 ingress image 입력과 CD trigger 경로 밖에 둔다."
   ],
   "palette": {
     "source": "apps/web/src/styles/tokens/tokens.generated.css",
     "colors": {
-      "#0b0d18": "--color-layer-basement",
-      "#a4b0ff": "--color-fg-brand",
-      "#b0b5c9": "--color-fg-muted",
-      "#eceefa": "--color-fg-neutral",
-      "rgb(67 83 255 / 22%)": { "token": "--color-brand-solid", "alpha": "22%" }
+      "#f5f6fb": {
+        "token": "--color-layer-basement",
+        "palette": "light"
+      },
+      "#ffffff": {
+        "token": "--color-layer-default",
+        "palette": "light"
+      },
+      "#e1e4ee": {
+        "token": "--color-stroke-subtle",
+        "palette": "light"
+      },
+      "#10131f": {
+        "token": "--color-fg-neutral",
+        "palette": "light"
+      },
+      "#474c5e": {
+        "token": "--color-fg-muted",
+        "palette": "light"
+      },
+      "#4353ff": {
+        "token": "--color-brand-solid",
+        "palette": "light"
+      },
+      "rgb(10 12 22 / 18%)": {
+        "token": "--color-media-scrim",
+        "palette": "light",
+        "alpha": "18%"
+      },
+      "rgb(10 12 22 / 20%)": {
+        "token": "--color-media-scrim",
+        "palette": "light",
+        "alpha": "20%"
+      },
+      "rgb(10 12 22 / 45%)": {
+        "token": "--color-media-scrim",
+        "palette": "light",
+        "alpha": "45%"
+      },
+      "rgb(10 12 22 / 60%)": {
+        "token": "--color-media-scrim",
+        "palette": "light",
+        "alpha": "60%"
+      },
+      "#0b0d18": {
+        "token": "--color-layer-basement",
+        "palette": "dark"
+      },
+      "#12152a": {
+        "token": "--color-layer-default",
+        "palette": "dark"
+      },
+      "#262a44": {
+        "token": "--color-stroke-subtle",
+        "palette": "dark"
+      },
+      "#eceefa": {
+        "token": "--color-fg-neutral",
+        "palette": "dark"
+      },
+      "#b0b5c9": {
+        "token": "--color-fg-muted",
+        "palette": "dark"
+      },
+      "#a4b0ff": {
+        "token": "--color-fg-brand",
+        "palette": "dark"
+      },
+      "rgb(5 6 12 / 18%)": {
+        "token": "--color-media-scrim",
+        "palette": "dark",
+        "alpha": "18%"
+      },
+      "rgb(5 6 12 / 20%)": {
+        "token": "--color-media-scrim",
+        "palette": "dark",
+        "alpha": "20%"
+      },
+      "rgb(5 6 12 / 45%)": {
+        "token": "--color-media-scrim",
+        "palette": "dark",
+        "alpha": "45%"
+      },
+      "rgb(5 6 12 / 60%)": {
+        "token": "--color-media-scrim",
+        "palette": "dark",
+        "alpha": "60%"
+      }
     }
   },
   "lettering": {
@@ -22,6 +106,11 @@
   "mark": {
     "source": "apps/web/src/screens/ui/brand/art/logo-mark.png",
     "sourceSha256": "9630fe959269705b72db7c548cdf6cbd4f70638b78dbb86aba285e7417816434",
-    "copySha256": "262eadc9c0642e80c1f891b2257510feaf17450de29ca03e32cd00bd89f6d054"
+    "copySha256": "57be7f1d18fcbac0cbdf32ae66b54769161dadf5380d2175a8f01c12e37b8079"
+  },
+  "picture": {
+    "source": "apps/web/src/screens/ui/frame/art/move-in-dawn-tall.webp",
+    "sourceSha256": "7f1aaae71df4f7a9700d8d770436879a4397b2540ac15d1ddff8a2e6079db651",
+    "copySha256": "0a8e017473c76be6727ff0c278439a4ac0a269702d6cf7d6a85be80f8527ecf1"
   }
 }

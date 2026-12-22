@@ -273,19 +273,29 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
 | `not-found.html`         | 찾을 수 없음 |
 | `too-many-requests.html` | 요청 과다    |
 
+- 다섯 화면은 Web 예외 화면(Storybook Exception/Page의 Not Found·Service Error)과 같은 모양이다. 위에 홈으로 가는 로고 막대,
+  가운데에 새벽 그림 카드, 그 아래에 제목과 안내를 둔다. 다시 시도할 수 있는 화면(일시적 오류·요청 과다)만 같은 주소로 가는
+  '다시 시도' 알약 단추를 둔다. 페이지와 카드는 OS 색 설정(밝게·어둡게)을 따르고, 그림 액자는 두 판 모두 어둡다. '찾을 수
+  없음'의 제목과 안내는 Web 404 문구(`apps/web/src/screens/not-found/model/notFoundCopy.ts`)와 같다. '준비 중'은 열리지 않은
+  어느 기능 앞에도 쓰므로 기능 이름을 쓰지 않는다.
 - Web이 내려가도 떠야 하므로 각 파일은 한 파일로 끝난다. CSS는 파일 안 `<style>` 하나이고 다섯 파일이 같은
-  `<style>`을 쓴다. JavaScript, 외부 CSS·글꼴·그림, 외부 주소가 없고 그림은 `data:` URI뿐이다.
+  `<style>`을 쓴다. JavaScript, 외부 CSS·글꼴·그림, 외부 주소가 없고 그림은 `data:` URI뿐이다. CSS at-rule은 어두운 판의
+  `@media (prefers-color-scheme: dark)` 하나뿐이다. `<style>`을 바꾸면 `ingress/snippets/static-page.conf` CSP의 style hash도
+  바꾼다(`ingress-config.test.mjs`가 대조).
   `infra/user-host/scripts/static-pages.test.mjs`가 이 형식과 화면별 링크를 검사한다. 이 test는 쓸 수 있는 tag·속성·CSS
   함수를 허용 목록으로 정하므로, 새 요소가 필요하면 그것이 아무것도 받아 오지 않는지 확인한 뒤 test 목록에 더한다.
-- 색과 로고는 Web 원본을 복사했다. Landing 어두운 palette(`apps/web/src/styles/tokens/tokens.generated.css`),
-  곰 mark(`apps/web/src/screens/ui/brand/art/logo-mark.png`를 96px로 줄인 PNG), 손글씨 글자
-  (`apps/web/src/screens/ui/brand/BrandLogo.tsx`의 SVG 그림: path·점·group 배치와 색 역할)다. 원본과 대응은
-  [`static-page-sources.json`](../user-host/scripts/static-page-sources.json)(화면 색 값마다 palette token, 곰 mark
-  원본과 사본의 sha256)에 있고, `static-pages.test.mjs`가 사본을 원본과 대조해 로고나 palette가 바뀌면 이 다섯 파일을 다시
-  만들 때까지 실패한다. 원본은 user host test target의 input이라 바꾸면 CI `infra-tests` 행도 돈다. 곰 mark는 macOS에서
-  `sips -Z 96 apps/web/src/screens/ui/brand/art/logo-mark.png --out <임시 파일>`로 줄이고 `base64 -i <임시 파일>` 출력을
-  `data:image/png;base64,` 뒤에 넣은 뒤, 원본과 사본(임시 파일)의 sha256을 기록 파일의 `mark`에 적는다. 다섯 파일의 그림은 이
-  명령으로 만들었다.
+- 색과 로고·그림은 Web 원본을 복사했다. Web 밝은·어두운 palette(`apps/web/src/styles/tokens/tokens.generated.css`),
+  곰 mark(`apps/web/src/screens/ui/brand/art/logo-mark.png`를 56px로 줄인 PNG), 손글씨 글자
+  (`apps/web/src/screens/ui/brand/BrandLogo.tsx`의 SVG 그림: path·점·group 배치와 색 역할), 새벽 그림
+  (`apps/web/src/screens/ui/frame/art/move-in-dawn-tall.webp`의 아래쪽을 잘라 줄인 WebP)이다. 원본과 대응은
+  [`static-page-sources.json`](../user-host/scripts/static-page-sources.json)(화면 색 값마다 palette와 token, 곰 mark와
+  그림의 원본·사본 sha256)에 있고, `static-pages.test.mjs`가 사본을 원본과 대조해 로고·palette·그림이 바뀌면 이 다섯 파일을
+  다시 만들 때까지 실패한다. 원본은 user host test target의 input이라 바꾸면 CI `infra-tests` 행도 돈다. 곰 mark는 macOS에서
+  `sips -Z 56 apps/web/src/screens/ui/brand/art/logo-mark.png --out <임시 파일>`로 줄인다. 그림은
+  `cwebp -crop 0 888 941 784 -resize 600 499 -q 65 apps/web/src/screens/ui/frame/art/move-in-dawn-tall.webp -o <임시 파일>`
+  (libwebp 1.6)로 자른다. 잘라 낸 높이는 가장 좁은 카드(360px 화면)에서도 Web 카드와 같은 아래쪽이 보이게 정했다. 각 임시
+  파일의 `base64 -i <임시 파일>` 출력을 `data:image/png;base64,`·`data:image/webp;base64,` 뒤에 넣은 뒤, 원본과 사본의
+  sha256을 기록 파일의 `mark`·`picture`에 적는다. 다섯 파일의 그림은 이 명령으로 만들었다. 각 파일은 32KB 이하다.
 - Storybook과 자동 시각 비교에 들어가지 않는다. 화면을 고치면 로컬 nginx가 실제로 내보낸 화면을 데스크톱과
   360×640으로 찍어 사람이 확인한다.
 - nginx가 요청 자체를 거절하는 400·413·414·494는 이 화면으로 보내지 않고 nginx 기본 응답으로 둔다. 그 응답과
