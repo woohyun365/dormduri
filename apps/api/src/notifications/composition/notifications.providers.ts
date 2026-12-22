@@ -1,20 +1,27 @@
 import type { Provider } from '@nestjs/common';
+import { NOTIFICATION_REALTIME_NAMESPACE } from '@repo/notifications-contract';
 import { registerRealtimeNamespace } from '../../realtime/namespaces/register-realtime-namespace.js';
 import { NotificationsService } from '../application/notifications.service.js';
 import { CHAT_THREAD_NOTIFICATION_WRITER } from '../application/ports/chat-thread-notification-writer.port.js';
 import { NOTIFICATION_REALTIME_PUBLISHER } from '../application/ports/notification-realtime-publisher.port.js';
+import { NOTIFICATION_SUBJECT_READERS } from '../application/ports/notification-subject-reader.port.js';
 import { NOTIFICATION_WRITER } from '../application/ports/notification-writer.port.js';
 import { CreateChatThreadNotificationCommand } from '../commands/create-chat-thread-notification.command.js';
 import { CreateNotificationCommand } from '../commands/create-notification.command.js';
+import { NotificationSubjectReaders } from '../mappers/notification-subject-readers.js';
 import { NotificationOutboxDispatcherService } from '../outbox/notification-dispatcher.service.js';
 import { NotificationQueryService } from '../queries/notification-query.service.js';
-import { NOTIFICATION_REALTIME_NAMESPACE } from '../realtime/notification-realtime.constants.js';
 import { NotificationRealtimeGateway } from '../realtime/notification-realtime.gateway.js';
 import { NotificationRealtimePublisher } from '../realtime/notification-realtime-publisher.js';
 
 export const NOTIFICATIONS_APPLICATION_PROVIDERS: Provider[] = [
   NotificationsService,
   NotificationQueryService,
+  NotificationSubjectReaders,
+  {
+    provide: NOTIFICATION_SUBJECT_READERS,
+    useExisting: NotificationSubjectReaders,
+  },
 ];
 
 export const NOTIFICATIONS_WRITER_PROVIDERS: Provider[] = [

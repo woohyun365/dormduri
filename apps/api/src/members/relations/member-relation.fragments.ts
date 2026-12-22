@@ -1,6 +1,7 @@
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender } from '@repo/database/enums';
 import { activeMemberAccountWhere } from '../../accounts/records/account-records.reader.js';
+import { resolveProfileDisplayName } from '../../privacy/deidentification/deidentified-display.policy.js';
 
 // Relation fragments for feature domain queries (D-ADB9). A feature query keeps reading through its own row's account
 // relation (`user`, `blockedUser`, `targetUser`, ...) but passes these fragments instead of naming account or profile
@@ -32,6 +33,16 @@ export const memberBasicsRelationSelect = {
   },
 } as const satisfies Prisma.UserAccountDefaultArgs;
 
+// Withdrawal state and display name of a related member, for a feature that shows who did something (a notification
+// sender, ...). Read the result with `toMemberDisplayName`.
+export const memberDisplayNameRelationSelect = {
+  select: { deletedAt: true, displayIdentity: { select: { nickname: true } } },
+} as const satisfies Prisma.UserAccountDefaultArgs;
+
+export type MemberDisplayNameRecord = Prisma.UserAccountGetPayload<
+  typeof memberDisplayNameRelationSelect
+>;
+
 export interface MemberStateRecord {
   deletedAt: Date | null;
 }
@@ -58,6 +69,16 @@ export function isWithdrawnMember(member: MemberStateRecord): boolean {
 // When the related member withdrew, or null (also for a relation the caller did not select).
 export function memberWithdrawnAt(member: MemberStateRecord | null | undefined): Date | null {
   return member?.deletedAt ?? null;
+}
+
+// The name other members see. A member who withdrew, and an account that is gone (null), show the withdrawn display of
+// privacy/deidentification/deidentified-display.policy.ts.
+export function toMemberDisplayName(member: MemberDisplayNameRecord | null | undefined): string {
+  return resolveProfileDisplayName({
+    deletedOrDeidentified: !member,
+    deletedAt: member?.deletedAt,
+    displayName: member?.displayIdentity?.nickname,
+  });
 }
 
 // The related member's basics, flat. Every account gets its profile basics row in the same transaction that creates

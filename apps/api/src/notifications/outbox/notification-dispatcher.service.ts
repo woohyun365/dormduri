@@ -6,7 +6,10 @@ import {
   OnModuleDestroy,
   Optional,
 } from '@nestjs/common';
-import { notificationCreatedRealtimeEventSchema } from '@repo/shared/notifications';
+import {
+  notificationCreatedEventSchema,
+  type NotificationCreatedEvent,
+} from '@repo/notifications-contract';
 import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
@@ -26,8 +29,14 @@ import {
   NOTIFICATION_REALTIME_PUBLISHER,
   type NotificationRealtimePublisherPort,
 } from '../application/ports/notification-realtime-publisher.port.js';
+import { NOTIFICATION_SUBJECT_READERS } from '../application/ports/notification-subject-reader.port.js';
 import notificationDispatcherConfig from '../config/notification-dispatcher.config.js';
-import { isNotificationPayloadPrivacySafe } from '../policies/notification-payload.policy.js';
+import {
+  notificationRecordSelect,
+  toSentNotification,
+  type NotificationRecord,
+} from '../mappers/notification-presenter.js';
+import type { NotificationSubjectReaders } from '../mappers/notification-subject-readers.js';
 import {
   type ClaimedNotificationOutboxEvent,
   NOTIFICATION_OUTBOX_MAX_CLAIM,
@@ -45,7 +54,8 @@ export type NotificationDispatchResult = {
 /**
  * Publishes the notification outbox. It claims on the database signal of a committed writer, when the LISTEN
  * connection is back, and on a safety net timer. A signal lost while the connection is down, and a failed row whose
- * retry time came, wait for the next of these.
+ * retry time came, wait for the next of these. The outbox row holds no content: the event is built from the
+ * notification when it is published, and the row is deleted once the event is out (notification-inbox.md NI-R15).
  */
 @Injectable()
 export class NotificationOutboxDispatcherService
@@ -68,6 +78,8 @@ export class NotificationOutboxDispatcherService
     private readonly settings: RealtimeDispatcherConfigPort,
     @Inject(REALTIME_LISTEN_PORT)
     private readonly listen: RealtimeListenPort,
+    @Inject(NOTIFICATION_SUBJECT_READERS)
+    private readonly subjectReaders: NotificationSubjectReaders,
     @Inject(REALTIME_DISPATCH_METRICS_PORT)
     @Optional()
     private readonly metrics?: RealtimeDispatchMetricsPort,
@@ -180,35 +192,36 @@ export class NotificationOutboxDispatcherService
 
       let publishedCount = 0;
       let failedCount = 0;
+      // A failed read of the batch leaves every claimed event to its retry time, as a failed publish does.
+      const batch = await this.readNotifications(claimed).then(
+        (value) => ({ ok: true as const, ...value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      );
 
       for (const event of claimed) {
+        if (!batch.ok) {
+          await this.markPublishFailed(event, batch.error, databaseNow);
+          failedCount += 1;
+          continue;
+        }
         try {
-          const realtimeEvent = toNotificationCreatedRealtimeEvent(event);
-          this.publisher.publishNotificationCreated({
-            recipientUserId: event.recipientUserId,
-            event: realtimeEvent,
-          });
-          await this.repository.markPublished(this.prisma, {
-            eventId: event.id,
-            now: databaseNow,
-          });
+          const record = batch.records.get(event.notificationId);
+          // A notification deleted after the claim takes its outbox row with it; nothing is left to publish.
+          if (record) {
+            const notification = toSentNotification(
+              record,
+              batch.subjects.get(record.targetId) ?? null,
+            );
+            this.publisher.publishNotificationCreated({
+              recipientUserId: record.recipientUserId,
+              event: toNotificationCreatedEvent(event, notification),
+            });
+          }
+          await this.repository.deletePublished(this.prisma, { eventId: event.id });
           publishedCount += 1;
         } catch (error) {
-          const nextAvailableAt = new Date(
-            databaseNow.getTime() + this.resolveRetryDelayMs(event.publishAttempts),
-          );
-          const errorMessage = toErrorMessage(error);
-          await this.repository.markPublishFailed(this.prisma, {
-            eventId: event.id,
-            now: databaseNow,
-            nextAvailableAt,
-            error: errorMessage,
-          });
-          this.metrics?.recordPublishFailure('notification');
+          await this.markPublishFailed(event, error, databaseNow);
           failedCount += 1;
-          this.logger.warn(
-            `[NotificationOutboxDispatcher] publish failed eventId=${event.id} eventType=${event.eventType} attempts=${event.publishAttempts} errorType=${toErrorLogType(error)}`,
-          );
         }
       }
 
@@ -232,6 +245,40 @@ export class NotificationOutboxDispatcherService
     }
   }
 
+  /** The claimed notifications and their ticket titles, read once for the whole batch. */
+  private async readNotifications(claimed: readonly ClaimedNotificationOutboxEvent[]) {
+    const rows: NotificationRecord[] =
+      claimed.length === 0
+        ? []
+        : await this.prisma.userNotification.findMany({
+            where: { id: { in: claimed.map((event) => event.notificationId) } },
+            select: notificationRecordSelect,
+          });
+    return {
+      records: new Map(rows.map((row) => [row.id, row])),
+      subjects: await this.subjectReaders.read(this.prisma, rows),
+    };
+  }
+
+  /** The event waits for its retry time, counted as a failed publish. */
+  private async markPublishFailed(
+    event: ClaimedNotificationOutboxEvent,
+    error: unknown,
+    databaseNow: Date,
+  ): Promise<void> {
+    await this.repository.markPublishFailed(this.prisma, {
+      eventId: event.id,
+      nextAvailableAt: new Date(
+        databaseNow.getTime() + this.resolveRetryDelayMs(event.publishAttempts),
+      ),
+      error: toErrorMessage(error),
+    });
+    this.metrics?.recordPublishFailure('notification');
+    this.logger.warn(
+      `[NotificationOutboxDispatcher] publish failed eventId=${event.id} attempts=${event.publishAttempts} errorType=${toErrorLogType(error)}`,
+    );
+  }
+
   private resolveRetryDelayMs(publishAttempts: number) {
     const exponent = Math.max(0, Math.min(publishAttempts - 1, 8));
     return Math.min(
@@ -241,21 +288,16 @@ export class NotificationOutboxDispatcherService
   }
 }
 
-function toNotificationCreatedRealtimeEvent(event: ClaimedNotificationOutboxEvent) {
-  if (event.eventType !== 'notification.created' || event.schemaVersion !== 1) {
-    throw new Error('[NotificationOutboxDispatcher] unsupported event type or schema version');
-  }
-  if (!isNotificationPayloadPrivacySafe(event.payload)) {
-    throw new Error('[NotificationOutboxDispatcher] unsafe notification payload');
-  }
-
-  return notificationCreatedRealtimeEventSchema.parse({
-    schemaVersion: 1,
+function toNotificationCreatedEvent(
+  event: ClaimedNotificationOutboxEvent,
+  notification: NotificationCreatedEvent['payload']['notification'],
+): NotificationCreatedEvent {
+  return notificationCreatedEventSchema.parse({
+    schemaVersion: 2,
     eventId: event.id,
     eventType: 'notification.created',
     occurredAt: event.createdAt.toISOString(),
-    cursor: event.id,
-    payload: event.payload,
+    payload: { notification },
   });
 }
 

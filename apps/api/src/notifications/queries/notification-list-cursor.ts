@@ -1,3 +1,4 @@
+import type { NotificationListFilter } from '@repo/notifications-contract';
 import {
   OpaqueTokenError,
   signOpaqueHmacToken,
@@ -14,10 +15,12 @@ export type NotificationListCursorBoundary = {
   notificationId: string;
 };
 
+// Version 2 binds the list filter: a cursor of the unread list does not continue the full list, and the other way.
 type NotificationListCursorPayload = {
-  v: 1;
+  v: 2;
   purpose: 'NOTIFICATION_LIST_CURSOR';
   viewerUserId: string;
+  filter: NotificationListFilter;
   after: {
     createdAt: string;
     notificationId: string;
@@ -32,15 +35,17 @@ export function createNotificationListCursorOwner(
   return {
     signCursor(input: {
       viewerUserId: string;
+      filter: NotificationListFilter;
       after: NotificationListCursorBoundary;
       now: Date;
     }): string {
       const issuedAt = input.now.getTime();
       return signOpaqueHmacToken(
         {
-          v: 1,
+          v: 2,
           purpose: 'NOTIFICATION_LIST_CURSOR',
           viewerUserId: input.viewerUserId,
+          filter: input.filter,
           after: {
             createdAt: input.after.createdAt.toISOString(),
             notificationId: input.after.notificationId,
@@ -55,12 +60,14 @@ export function createNotificationListCursorOwner(
     verifyCursor(input: {
       cursor: string;
       viewerUserId: string;
+      filter: NotificationListFilter;
       now: Date;
     }): NotificationListCursorBoundary {
       const payload = verifyOpaqueHmacToken(input.cursor, secret);
       const parsed = parsePayload(payload);
       if (
         parsed.viewerUserId !== input.viewerUserId ||
+        parsed.filter !== input.filter ||
         parsed.expiresAt < input.now.getTime() ||
         parsed.issuedAt > input.now.getTime() + 60_000
       ) {
@@ -87,9 +94,10 @@ function parsePayload(payload: unknown): NotificationListCursorPayload {
 
   const candidate = payload as Partial<NotificationListCursorPayload>;
   if (
-    candidate.v !== 1 ||
+    candidate.v !== 2 ||
     candidate.purpose !== 'NOTIFICATION_LIST_CURSOR' ||
     typeof candidate.viewerUserId !== 'string' ||
+    (candidate.filter !== 'ALL' && candidate.filter !== 'UNREAD') ||
     typeof candidate.issuedAt !== 'number' ||
     typeof candidate.expiresAt !== 'number' ||
     !candidate.after ||

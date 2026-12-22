@@ -5,15 +5,18 @@ import { resolve } from 'node:path';
 import { test } from 'vitest';
 
 // The pages nginx serves without the Web: they must render with the Web down, so each is one file that asks the
-// browser for nothing else. infra/user-host/README.md ("정적 안내 화면") owns the rules; the wording is checked by a
-// person against local nginx screenshots, so this test does not copy it.
+// browser for nothing else. infra/user-host/README.md ("정적 안내 화면") owns the rules. A person checks the screens
+// against local nginx screenshots; this test checks only the words other code owns or a rule fixes: the not-found
+// title and description equal the Web 404 copy, and the coming-soon page names no feature.
 const htmlDir = resolve(import.meta.dirname, '../ingress/html');
+// Every page has the Web exception screens' logo bar, whose logo links home; the pages that can pass on a reload
+// add the '다시 시도' pill, a link to the same address.
 const pages = {
   'coming-soon.html': { links: ['/'] },
-  'maintenance.html': { links: [] },
-  'unavailable.html': { links: [''] },
+  'maintenance.html': { links: ['/'] },
+  'unavailable.html': { links: ['/', ''] },
   'not-found.html': { links: ['/'] },
-  'too-many-requests.html': { links: [''] },
+  'too-many-requests.html': { links: ['/', ''] },
 };
 const maxBytes = 32 * 1024;
 
@@ -44,22 +47,40 @@ const linksOf = (html) =>
     .map((tag) => tag.attributes.find((attr) => attr.name === 'href')?.value);
 
 // The pages may use only what is listed here, and nothing listed asks the browser for anything: no script, no other
-// file, no at-rule, no fetching attribute or CSS function. The one image is an inline PNG in <img src>; an <a href> is navigation,
-// judged by the link rule. To use another element, attribute or CSS function, first check that it fetches nothing,
-// then add it here.
+// file, no at-rule but the color-scheme query, no fetching attribute or CSS function. The images are inline PNG or WebP
+// in <img src>; an <a href> is navigation, judged by the link rule. To use another element, attribute or CSS function,
+// first check that it fetches nothing, then add it here.
 const allowedElements = new Set([
-  ...['html', 'head', 'meta', 'title', 'style', 'body', 'main', 'div', 'h1', 'p', 'br', 'a', 'img'],
+  ...[
+    'html',
+    'head',
+    'meta',
+    'title',
+    'style',
+    'body',
+    'header',
+    'main',
+    'div',
+    'h1',
+    'p',
+    'br',
+    'a',
+  ],
+  'img',
   ...['svg', 'g', 'path', 'circle'],
 ]);
 const allowedAttributes = new Set([
   ...['lang', 'charset', 'name', 'content', 'class', 'href', 'src', 'alt', 'width', 'height'],
-  ...['role', 'aria-label', 'viewbox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap'],
+  ...['role', 'aria-label', 'aria-hidden', 'viewbox', 'fill', 'stroke', 'stroke-width'],
+  'stroke-linecap',
   ...['stroke-linejoin', 'transform', 'd', 'cx', 'cy', 'r'],
 ]);
 const allowedCssFunctions = new Set([
   ...['rgb', 'rgba', 'radial-gradient', 'linear-gradient', 'calc', 'min', 'max', 'clamp', 'var'],
 ]);
-const inlinePng = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/u;
+const inlineImage = /^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+=*$/u;
+// The one at-rule: the dark palette for a dark OS setting, as the Web screens follow it (data-palette auto).
+const allowedAtRule = /^@media\s*\(prefers-color-scheme:\s*dark\)$/u;
 
 function disallowed(html) {
   const found = [];
@@ -68,14 +89,17 @@ function disallowed(html) {
     for (const { name, value } of attributes) {
       if (!allowedAttributes.has(name)) found.push(`${element} ${name}`);
       else if (name === 'href' && element !== 'a') found.push(`${element} href`);
-      else if (name === 'src' && !(element === 'img' && inlinePng.test(value)))
+      else if (name === 'src' && !(element === 'img' && inlineImage.test(value)))
         found.push(`${element} src="${value.slice(0, 40)}"`);
     }
   }
   for (const css of styleOf(html)) {
     if (css.includes('\\')) found.push('CSS escape');
-    for (const rule of css.matchAll(/@[\w-]+/gu)) found.push(rule[0]);
-    for (const call of css.matchAll(/([\w-]+)\s*\(/gu)) {
+    for (const rule of css.matchAll(/@[\w-]+[^{;]*/gu)) {
+      if (!allowedAtRule.test(rule[0].trim())) found.push(rule[0].trim());
+    }
+    // An at-rule prelude is judged above; its parentheses are a query, not a function call.
+    for (const call of css.replace(/@[\w-]+[^{;]*/gu, '').matchAll(/([\w-]+)\s*\(/gu)) {
       if (!allowedCssFunctions.has(call[1].toLowerCase())) found.push(`${call[1]}()`);
     }
   }
@@ -91,6 +115,10 @@ test('the allowlist check finds each kind of fetch or script and passes a self-c
     '<script src="/x.js"></script>',
     '<style>@import "x.css";</style>',
     '<style>@font-face { font-family: X; }</style>',
+    '<style>@media print { .a { color: red } }</style>',
+    '<style>@media (prefers-color-scheme: dark) and (min-width: 1px) { .a { color: red } }</style>',
+    '<img src="data:image/gif;base64,AA==" alt="">',
+    '<img src="data:image/webp;base64,AA==" srcset="/x.webp 2x" alt="">',
     '<style>.a { background-image: image-set("/bg.png" 1x); }</style>',
     '<style>.a { background: u\\72l(/bg.png); }</style>',
     '<img src="/logo.png" alt="">',
@@ -113,9 +141,12 @@ test('the allowlist check finds each kind of fetch or script and passes a self-c
     assert.notDeepEqual(disallowed(sample), [], sample);
   }
   const selfContained =
-    '<style>.a { background: radial-gradient(rgb(1 2 3 / 20%), transparent) }</style>' +
-    '<img src="data:image/png;base64,AA==" alt=""><svg role="img" aria-label="a > b"><g fill="none">' +
-    '<path d="M0 0 H1"/></g></svg><a href="/">home</a><a href="">again</a>';
+    '<style>.a { background: radial-gradient(rgb(1 2 3 / 20%), transparent) }' +
+    '@media (prefers-color-scheme: dark) { .a { color: rgb(1 2 3) } }</style>' +
+    '<img src="data:image/png;base64,AA==" alt=""><img src="data:image/webp;base64,AA==" alt="">' +
+    '<header><svg role="img" aria-label="a > b"><g fill="none">' +
+    '<path d="M0 0 H1"/></g></svg></header><a href="/">home</a>' +
+    '<a href=""><svg aria-hidden="true"><path d="M0 0 H1"/></svg>again</a>';
   assert.deepEqual(disallowed(selfContained), []);
 });
 
@@ -136,6 +167,7 @@ for (const [name, expected] of Object.entries(pages)) {
     assert.equal(styleOf(html).length, 1, 'one <style> block');
     assert.equal([...html.matchAll(/<h1\b/giu)].length, 1, 'one heading');
     assert.match(html, /<img\b[^>]*\bsrc="data:image\/png;base64,[^"]+"[^>]*\balt=""/u);
+    assert.match(html, /<img\b[^>]*\bsrc="data:image\/webp;base64,[^"]+"[^>]*\balt=""/u);
     assert.match(html, /<svg\b[^>]*\brole="img"[^>]*\baria-label="돔두리"/u);
     assert.deepEqual(disallowed(html), []);
   });
@@ -154,13 +186,34 @@ test('the pages share one design', () => {
   for (const style of rest) assert.equal(style, first);
 });
 
-// After the Auth opening only the features after login stay coming-soon: the page says sign-up, login and the account
-// are open now and the rest opens later.
-test('the coming-soon page says the feature opens soon while sign-up, login and the account are open', () => {
+// The coming-soon page stands in front of any feature that is not open yet, whichever opens next, so it names no
+// feature: the words stay right as features open and new ones wait behind it (Owner 2026-12-22, #1400).
+test('the coming-soon page says the feature opens soon and names no feature', () => {
   const text = visibleText(read('coming-soon.html'));
   assert.match(text, /이 기능은 곧 열려요/u);
-  assert.match(text, /가입·로그인과 계정 관리를 쓸 수 있어요/u);
-  assert.doesNotMatch(text, /가입과 로그인은 곧 열려요/u);
+  assert.match(text, /조금만 기다려 주세요/u);
+  assert.doesNotMatch(text, /가입|로그인|계정|룸메이트|매칭|채팅|프로필|알림|고객센터|공지|신고/u);
+});
+
+// ingress가 허용 목록 밖 주소에 내보내는 404 화면은 Web 404 화면과 한 화면이다(Owner 2026-12-22, #1400): 제목과 안내 글이
+// Web 404 문구와 같다. Web 문구의 줄바꿈은 화면의 <br>이다.
+test('not-found.html says what the Web 404 screen says', () => {
+  const copy = readFileSync(
+    resolve(import.meta.dirname, '../../../apps/web/src/screens/not-found/model/notFoundCopy.ts'),
+    'utf8',
+  );
+  const title = /^\s*title: '([^']+)',$/mu.exec(copy)?.[1];
+  const description = /^\s*description: '([^']+)',$/mu.exec(copy)?.[1];
+  assert.ok(title && description, 'the Web 404 copy has a title and a description');
+  const html = read('not-found.html');
+  const heading = /<h1>([^<]+)<\/h1>/u.exec(html)?.[1].trim();
+  const line = /<p>([\s\S]*?)<\/p>/u
+    .exec(html)?.[1]
+    .split(/<br\s*\/?>/u)
+    .map((part) => part.trim())
+    .join('\\n');
+  assert.equal(heading, title);
+  assert.equal(line, description);
 });
 
 // ingress가 허용 목록 밖 주소에 내보내는 404 화면은 production에서 Web의 404 화면을 대신하므로 탭 제목이 같아야 한다.
@@ -182,8 +235,9 @@ const sources = JSON.parse(
 );
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-// Landing 어두운 palette의 색 token: `[data-palette='dark']`가 덮은 값, 덮지 않은 token은 `@theme` 기본값.
-function darkPalette(css) {
+// Web palette의 색 token: light는 `[data-palette='light']`, dark는 `[data-palette='dark']`가 덮은 값, 덮지 않은 token은
+// `@theme` 기본값.
+function webPalettes(css) {
   const block = (selector) => {
     const start = css.indexOf(`\n${selector} {\n`);
     assert.ok(start >= 0, `${selector} block`);
@@ -195,39 +249,95 @@ function darkPalette(css) {
       ]),
     );
   };
-  return { ...block('@theme'), ...block("[data-palette='dark']") };
+  return {
+    light: { ...block('@theme'), ...block("[data-palette='light']") },
+    dark: { ...block('@theme'), ...block("[data-palette='dark']") },
+  };
 }
 
-test('the page colors are the Landing dark palette tokens recorded for them', () => {
-  const palette = darkPalette(readFileSync(resolve(repoRoot, sources.palette.source), 'utf8'));
-  const style = styleOf(read('not-found.html'))[0];
-  const colors = [...new Set(style.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/gu))].sort();
-  assert.deepEqual(
-    colors,
-    Object.keys(sources.palette.colors).sort(),
-    'every page color is recorded',
+// The dark palette is the color-scheme query at the end of the style; the rest of the style is the light one.
+function splitDarkQuery(style) {
+  const start = style.indexOf('@media');
+  assert.ok(start >= 0, 'the dark color-scheme query');
+  let depth = 0;
+  let end = style.indexOf('{', start);
+  do {
+    if (style[end] === '{') depth += 1;
+    if (style[end] === '}') depth -= 1;
+    end += 1;
+  } while (depth > 0 && end < style.length);
+  return { light: style.slice(0, start) + style.slice(end), dark: style.slice(start, end) };
+}
+const rootBlock = /:root\s*\{([^}]*)\}/gu;
+const declaredColors = (css) => {
+  const blocks = [...css.matchAll(rootBlock)];
+  assert.equal(blocks.length, 1, 'one :root block');
+  return Object.fromEntries(
+    [...blocks[0][1].matchAll(/(--[\w-]+):\s*([^;]+);/gu)].map(([, name, value]) => [
+      name,
+      value.trim(),
+    ]),
   );
-  for (const [color, token] of Object.entries(sources.palette.colors)) {
-    const name = typeof token === 'string' ? token : token.token;
-    const value = palette[name];
-    assert.match(value ?? '', /^#[0-9a-f]{6}$/u, `${name} is an opaque palette color`);
-    const [red, green, blue] = [1, 3, 5].map((index) =>
-      Number.parseInt(value.slice(index, index + 2), 16),
+};
+// A recorded use reads back to its token in its palette (the block's own unless the record names another).
+const recordedPaint = (mode, { token, palette = mode, alpha }) =>
+  palette === mode && !alpha ? token : `${token} (${palette}${alpha ? ` at ${alpha}` : ''})`;
+
+// The pages follow the OS color setting as the Web exception screens do. Each color is a custom property named for its
+// use and recorded with the Web token it copies (static-page-sources.json palette.properties): the light :root block
+// and the dark one inside the color-scheme query declare exactly the recorded properties, each the value of its token
+// in its palette, and the rest of the style paints with these properties only.
+test('the page colors are the Web palette tokens recorded for their uses', () => {
+  const palettes = webPalettes(readFileSync(resolve(repoRoot, sources.palette.source), 'utf8'));
+  const { properties } = sources.palette;
+  assert.deepEqual(
+    Object.keys(properties.dark).sort(),
+    Object.keys(properties.light).sort(),
+    'both palettes record the same uses',
+  );
+  for (const name of Object.keys(pages)) {
+    const style = styleOf(read(name))[0];
+    assert.deepEqual(
+      style.replace(rootBlock, '').match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/gu),
+      null,
+      `${name} writes colors only in the :root blocks`,
     );
-    const expected =
-      typeof token === 'string' ? value : `rgb(${red} ${green} ${blue} / ${token.alpha})`;
-    assert.equal(
-      color,
-      expected,
-      `${color} must be ${name}${typeof token === 'string' ? '' : ` at ${token.alpha}`}`,
-    );
+    const blocks = splitDarkQuery(style);
+    for (const mode of ['light', 'dark']) {
+      const declared = declaredColors(blocks[mode]);
+      assert.deepEqual(
+        Object.keys(declared).sort(),
+        Object.keys(properties[mode]).sort(),
+        `${name} ${mode} block declares the recorded uses`,
+      );
+      for (const [property, { token, palette = mode, alpha }] of Object.entries(properties[mode])) {
+        assert.ok(
+          palette === 'light' || palette === 'dark',
+          `${property} names the light or the dark palette`,
+        );
+        const value = palettes[palette][token];
+        assert.match(
+          value ?? '',
+          /^#[0-9a-f]{6}$/u,
+          `${token} is an opaque ${palette} palette color`,
+        );
+        const [red, green, blue] = [1, 3, 5].map((index) =>
+          Number.parseInt(value.slice(index, index + 2), 16),
+        );
+        assert.equal(
+          declared[property],
+          alpha ? `rgb(${red} ${green} ${blue} / ${alpha})` : value,
+          `${name} ${mode} ${property} must be the ${palette} ${token}${alpha ? ` at ${alpha}` : ''}`,
+        );
+      }
+    }
   }
 });
 
 // The lettering drawing: the svg·g·path·circle elements in order with the attributes that decide the shape, and the paint
 // each element declares. The Web source paints with Tailwind `stroke-*`·`fill-*` utilities (a palette token, `current` or
-// `none`); the page copy with `stroke`·`fill` attributes and class rules in its <style>, whose colors read back to tokens
-// through the recorded palette. JSX camelCase names and `{15}` values read the same as the HTML copy.
+// `none`); the page copy with `stroke`·`fill` attributes and class rules in its <style>, whose color properties read
+// back to tokens through the uses recorded for each palette. JSX camelCase names and `{15}` values read the same as the HTML copy.
 const SHAPE_ATTRIBUTES = new Set([
   'view-box',
   'd',
@@ -239,9 +349,6 @@ const SHAPE_ATTRIBUTES = new Set([
   'stroke-linecap',
   'stroke-linejoin',
 ]);
-const PALETTE_TOKENS = Object.fromEntries(
-  Object.entries(sources.palette.colors).filter(([, token]) => typeof token === 'string'),
-);
 const attributesOf = (text) =>
   Object.fromEntries(
     [...text.matchAll(/([A-Za-z-]+)=(?:"([^"]*)"|\{([^}]*)\})/gu)].map(
@@ -262,8 +369,36 @@ const utilityPaint = (attributes) =>
         { none: 'none', current: 'currentColor' }[value] ?? `--color-${value}`,
       ]),
   );
-const stylePaint = (style) => {
-  const rules = Object.fromEntries(
+// Each palette reads the class rules it applies: the light one those outside the color-scheme query, the dark one
+// those and then the ones inside it.
+const stylePaint = (style, mode) => {
+  const { light, dark } = splitDarkQuery(style);
+  const rules = {};
+  for (const css of mode === 'dark' ? [light, dark] : [light]) {
+    for (const [name, paint] of Object.entries(classPaint(css))) {
+      rules[name] = { ...rules[name], ...paint };
+    }
+  }
+  const uses = sources.palette.properties[mode];
+  const resolved = (value) => {
+    const use = /^var\((--[\w-]+)\)$/u.exec(value)?.[1];
+    return use && uses[use] ? recordedPaint(mode, uses[use]) : value;
+  };
+  // A class rule wins over a presentation attribute, as in SVG.
+  return (attributes) => {
+    const paint = Object.fromEntries(
+      ['stroke', 'fill']
+        .filter((property) => attributes[property])
+        .map((property) => [property, attributes[property]]),
+    );
+    for (const name of (attributes.class ?? '').split(' ')) Object.assign(paint, rules[name] ?? {});
+    return Object.fromEntries(
+      Object.entries(paint).map(([property, value]) => [property, resolved(value)]),
+    );
+  };
+};
+const classPaint = (style) =>
+  Object.fromEntries(
     [...style.matchAll(/\.([\w-]+)\s*\{([^}]*)\}/gu)].map(([, name, body]) => [
       name,
       Object.fromEntries(
@@ -274,19 +409,6 @@ const stylePaint = (style) => {
       ),
     ]),
   );
-  // A class rule wins over a presentation attribute, as in SVG.
-  return (attributes) => {
-    const paint = Object.fromEntries(
-      ['stroke', 'fill']
-        .filter((property) => attributes[property])
-        .map((property) => [property, attributes[property]]),
-    );
-    for (const name of (attributes.class ?? '').split(' ')) Object.assign(paint, rules[name] ?? {});
-    return Object.fromEntries(
-      Object.entries(paint).map(([property, value]) => [property, PALETTE_TOKENS[value] ?? value]),
-    );
-  };
-};
 function letteringDrawing(svg, paintOf) {
   return [...svg.matchAll(/<(\/?)(svg|g|path|circle)\b([^>]*?)\/?>/gu)].map(
     ([, close, name, text]) => {
@@ -327,11 +449,28 @@ test('the page lettering is the BrandLogo SVG drawing', () => {
   );
   for (const name of Object.keys(pages)) {
     const html = read(name);
-    assert.deepEqual(
-      letteringDrawing(svgOf(html, '<svg class="lettering"'), stylePaint(styleOf(html)[0])),
-      lettering,
-      name,
+    for (const mode of ['light', 'dark']) {
+      assert.deepEqual(
+        letteringDrawing(svgOf(html, '<svg class="lettering"'), stylePaint(styleOf(html)[0], mode)),
+        lettering,
+        `${name} ${mode}`,
+      );
+    }
+  }
+});
+
+test('the page picture is the recorded copy of the Web exception screens picture', () => {
+  assert.equal(
+    sha256(readFileSync(resolve(repoRoot, sources.picture.source))),
+    sources.picture.sourceSha256,
+    'the Web picture changed: make the copy again (infra/user-host/README.md 정적 안내 화면) and record both digests',
+  );
+  for (const name of Object.keys(pages)) {
+    const pictures = [...read(name).matchAll(/src="data:image\/webp;base64,([^"]+)"/gu)].map(
+      (match) => match[1],
     );
+    assert.equal(pictures.length, 1, `${name} has one picture`);
+    assert.equal(sha256(Buffer.from(pictures[0], 'base64')), sources.picture.copySha256, name);
   }
 });
 

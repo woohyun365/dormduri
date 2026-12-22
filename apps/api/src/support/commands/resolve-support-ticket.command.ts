@@ -38,14 +38,17 @@ export class ResolveSupportTicketCommand {
         now,
       });
 
-      await this.notificationService.appendTicketReplied({
-        tx,
-        requesterUserId: existing.requesterUserId,
-        operatorUserId: input.authUser.id,
-        supportTicketId: existing.id,
-        status: input.request.status,
-        occurredAt: now,
-      });
+      // Resolving a ticket that already has this status tells the member nothing new (notification-inbox.md NI-R13).
+      if (existing.status !== input.request.status) {
+        await this.notificationService.appendTicketReplied({
+          tx,
+          requesterUserId: existing.requesterUserId,
+          operatorUserId: input.authUser.id,
+          supportTicketId: existing.id,
+          status: input.request.status,
+          occurredAt: now,
+        });
+      }
 
       return updated;
     });

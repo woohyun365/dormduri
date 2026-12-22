@@ -1,5 +1,5 @@
 import type { Prisma } from '@repo/database/client';
-import type { AppendNotificationResult } from './notification-writer.port.js';
+import type { NotificationWriteResult } from './notification-writer.port.js';
 
 export const CHAT_THREAD_NOTIFICATION_WRITER = Symbol('CHAT_THREAD_NOTIFICATION_WRITER');
 
@@ -12,5 +12,5 @@ export type ChatThreadNotificationWriter = {
       recipientUserId: string;
       occurredAt: Date;
     },
-  ): Promise<AppendNotificationResult>;
+  ): Promise<NotificationWriteResult>;
 };

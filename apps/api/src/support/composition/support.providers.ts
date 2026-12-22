@@ -6,6 +6,7 @@ import { CreateSupportTicketCommand } from '../commands/create-support-ticket.co
 import { ReplySupportTicketCommand } from '../commands/reply-support-ticket.command.js';
 import { ResolveSupportTicketCommand } from '../commands/resolve-support-ticket.command.js';
 import { SetSupportTicketEmailRepliesCommand } from '../commands/set-support-ticket-email-replies.command.js';
+import { SupportNotificationSubjectRegistration } from '../notifications/support-notification-subject.registration.js';
 import { SupportNotificationService } from '../notifications/support-notification.service.js';
 import { SupportFaqQuery } from '../queries/support-faq.query.js';
 import { SupportTicketDetailQuery } from '../queries/support-ticket-detail.query.js';
@@ -27,4 +28,5 @@ export const SUPPORT_PROVIDERS: Provider[] = [
   SupportTicketRepository,
   SupportFaqRepository,
   SupportNotificationService,
+  SupportNotificationSubjectRegistration,
 ];

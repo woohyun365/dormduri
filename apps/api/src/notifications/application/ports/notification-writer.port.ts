@@ -1,30 +1,20 @@
-import type {
-  NotificationKind,
-  NotificationPayload,
-  NotificationSourceType,
-} from '@repo/shared/notifications';
 import type { Prisma } from '@repo/database/client';
+import type {
+  NotificationWriteInput,
+  NotificationWriteResult,
+} from '@repo/notifications-data-access';
 
 export const NOTIFICATION_WRITER = Symbol('NOTIFICATION_WRITER');
 
-export interface AppendNotificationInput {
-  recipientUserId: string;
-  actorUserId: string;
-  kind: NotificationKind;
-  sourceType: NotificationSourceType;
-  sourceId: string;
-  payload: NotificationPayload;
-  occurredAt: Date;
-}
-
-export interface AppendNotificationResult {
-  notificationId: string;
-  created: boolean;
-}
-
+/**
+ * The one place the user API writes a notification (docs/policies/notification-inbox.md NI-R1). A caller builds the
+ * event key with `notificationSourceEventKeys` of @repo/notifications-data-access and passes its own transaction.
+ */
 export interface NotificationWriterPort {
   appendNotification(
     tx: Prisma.TransactionClient,
-    input: AppendNotificationInput,
-  ): Promise<AppendNotificationResult>;
+    input: NotificationWriteInput,
+  ): Promise<NotificationWriteResult>;
 }
+
+export type { NotificationWriteInput, NotificationWriteResult };

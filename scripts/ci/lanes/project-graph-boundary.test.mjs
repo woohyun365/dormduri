@@ -40,6 +40,7 @@ const TAGS = {
   '@repo/retention-data-access': ['scope:retention', 'type:data-access-api'],
   '@repo/safety-contract': ['scope:safety', 'type:contract'],
   '@repo/notifications-contract': ['scope:notifications', 'type:contract'],
+  '@repo/notifications-data-access': ['scope:notifications', 'type:data-access-api'],
   '@repo/shared': ['scope:shared', 'type:contract'],
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
@@ -86,6 +87,12 @@ const WORKSPACE_EDGES = [
   ['web', '@repo/safety-contract'],
   ['@repo/notifications-contract', '@repo/eslint-config'],
   ['@repo/notifications-contract', '@repo/tsconfig', 'implicit'],
+  ['@repo/notifications-data-access', '@repo/eslint-config'],
+  ['@repo/notifications-data-access', '@repo/database'],
+  ['@repo/notifications-data-access', '@repo/notifications-contract'],
+  ['@repo/notifications-data-access', '@repo/tsconfig', 'implicit'],
+  ['api', '@repo/notifications-contract'],
+  ['api', '@repo/notifications-data-access'],
   ['@repo/shared', '@repo/eslint-config'],
   ['@repo/shared', '@repo/account-contract'],
   ['@repo/shared', '@repo/legal-contract'],
@@ -172,6 +179,12 @@ const MANIFESTS = {
   },
   '@repo/safety-contract': { dependencies: { zod: '^4' } },
   '@repo/notifications-contract': { dependencies: { zod: '^4' } },
+  '@repo/notifications-data-access': {
+    dependencies: {
+      '@repo/database': 'workspace:*',
+      '@repo/notifications-contract': 'workspace:*',
+    },
+  },
   '@repo/shared': {
     dependencies: {
       '@repo/account-contract': 'workspace:*',
@@ -362,6 +375,30 @@ test('the retention data-access library may use the account contract and the dat
       '@repo/retention-data-access [scope:retention] may not depend on @repo/profile-contract [scope:profile,type:contract] (static)',
       '@repo/retention-data-access [scope:retention] may not depend on @repo/shared [scope:shared,type:contract] (static)',
       'web [type:app-web] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
+    ],
+  );
+});
+
+// The notifications writer is the one library both API apps share for notifications (docs/architecture/decisions/infra.md
+// infra.arch.code-unit). The user Web reads notifications through the contract only.
+test('the notifications data-access library may use its contract and the database package, and only the API apps may use it', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['backoffice-api', '@repo/notifications-data-access'],
+          ['@repo/notifications-data-access', '@repo/retention-data-access'],
+          ['@repo/notifications-data-access', '@repo/shared'],
+          ['web', '@repo/notifications-data-access'],
+        ],
+      }),
+    ),
+    [
+      '@repo/notifications-data-access [scope:notifications] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
+      '@repo/notifications-data-access [scope:notifications] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+      '@repo/notifications-data-access [type:data-access-api] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
+      'web [type:app-web] may not depend on @repo/notifications-data-access [scope:notifications,type:data-access-api] (static)',
     ],
   );
 });
