@@ -4,6 +4,7 @@ import {
   additionalProfileSchema,
   seasonAdditionalProfileDraftSchema,
 } from '@repo/profile-contract';
+import { contentMeasureNoticeSchema } from '../../social-safety/content-measure-notice.js';
 import { seasonParticipationCompletionStateSchema, seasonProfileStateSchema } from './state.js';
 
 export const SEASON_PROFILE_INTRO_MAX_LENGTH = 200;
@@ -23,6 +24,8 @@ export const seasonProfileDraftResponseSchema = z.strictObject({
   state: seasonProfileStateSchema,
   lifestyle: lifestyleSchema,
   intro: z.string(),
+  /** 소개가 임시조치로 숨겨졌을 때만 낸다. `intro`는 원문 그대로다. */
+  introMeasure: contentMeasureNoticeSchema.optional(),
   additional: seasonAdditionalProfileDraftSchema,
   completion: seasonParticipationCompletionStateSchema,
   draftWritable: z.boolean(),
