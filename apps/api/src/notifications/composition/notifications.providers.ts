@@ -6,12 +6,6 @@ import { NOTIFICATION_REALTIME_PUBLISHER } from '../application/ports/notificati
 import { NOTIFICATION_WRITER } from '../application/ports/notification-writer.port.js';
 import { CreateChatThreadNotificationCommand } from '../commands/create-chat-thread-notification.command.js';
 import { CreateNotificationCommand } from '../commands/create-notification.command.js';
-import { MaterializeProfileMismatchFeedbackCommand } from '../commands/materialize-profile-mismatch-feedback.command.js';
-import { MaterializeReportOperatorAlertCommand } from '../commands/materialize-report-operator-alert.command.js';
-import { CreateNotificationCampaignCommand } from '../campaigns/create-notification-campaign.command.js';
-import { NotificationCampaignFanoutService } from '../campaigns/notification-campaign-fanout.service.js';
-import { LoggerOperatorAlertSink } from '../operator-alerts/logger-operator-alert.sink.js';
-import { OPERATOR_ALERT_SINK } from '../operator-alerts/operator-alert-sink.port.js';
 import { NotificationOutboxDispatcherService } from '../outbox/notification-dispatcher.service.js';
 import { NotificationQueryService } from '../queries/notification-query.service.js';
 import { NOTIFICATION_REALTIME_NAMESPACE } from '../realtime/notification-realtime.constants.js';
@@ -26,11 +20,6 @@ export const NOTIFICATIONS_APPLICATION_PROVIDERS: Provider[] = [
 export const NOTIFICATIONS_WRITER_PROVIDERS: Provider[] = [
   CreateNotificationCommand,
   CreateChatThreadNotificationCommand,
-  MaterializeProfileMismatchFeedbackCommand,
-  MaterializeReportOperatorAlertCommand,
-  CreateNotificationCampaignCommand,
-  NotificationCampaignFanoutService,
-  LoggerOperatorAlertSink,
   {
     provide: NOTIFICATION_WRITER,
     useExisting: CreateNotificationCommand,
@@ -38,10 +27,6 @@ export const NOTIFICATIONS_WRITER_PROVIDERS: Provider[] = [
   {
     provide: CHAT_THREAD_NOTIFICATION_WRITER,
     useExisting: CreateChatThreadNotificationCommand,
-  },
-  {
-    provide: OPERATOR_ALERT_SINK,
-    useExisting: LoggerOperatorAlertSink,
   },
 ];
 

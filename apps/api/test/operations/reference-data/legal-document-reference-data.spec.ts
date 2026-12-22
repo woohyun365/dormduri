@@ -382,7 +382,7 @@ describe('legal document reference seed data', () => {
     // which goes three years after withdrawal (DR-R15). Verification mail rows keep 90 days (DR-R19),
     // blocks three years after they end (DR-R16), past seasons three years after the season (DR-R17),
     // archived chats three years after archiving (DR-R18), and campaigns and operator alerts one year
-    // (DR-R20).
+    // (a policy row that went with the two tables).
     const operationsRow = (table: Table) => table.rows.find((row) => row[0] === '운영·보안 기록');
     expect(operationsRow(after['처리하는 개인정보 항목']!)).toEqual([
       '운영·보안 기록',
@@ -646,6 +646,38 @@ describe('legal document reference seed data', () => {
     for (const processor of processing.rows.map((row) => row[0]!)) {
       expect(changeSummary, processor).toContain(processor);
     }
+  });
+
+  it('처리방침 셋째 개정 초안의 변경 요약은 둘째 개정 초안에서 새로 생기거나 바뀐 표 행의 항목을 모두 말한다', () => {
+    type Table = { type: 'table'; caption: string; rows: string[][] };
+    const tables = (draft: Record<string, unknown>) =>
+      new Map(
+        (draft.sections as Array<Record<string, unknown>>)
+          .filter((section): section is Table => section.type === 'table')
+          .map((table) => [table.caption, table.rows]),
+      );
+    const second = tables(readDraftFile(PRIVACY_SECOND_REVISION_DRAFT_FILE));
+    const third = readDraftFile(PRIVACY_THIRD_REVISION_DRAFT_FILE);
+    // Several rows can share a first cell, so a row counts as changed when no identical row was there.
+    const changed = [...tables(third)].flatMap(([caption, rows]) =>
+      rows
+        .filter((row) => {
+          const before = new Set((second.get(caption) ?? []).map((other) => JSON.stringify(other)));
+          return !before.has(JSON.stringify(row));
+        })
+        // A row named "복구 이메일(선택)" is named "복구 이메일" in the summary.
+        .map((row) => row[0]!.replace(/\(.*\)$/u, '')),
+    );
+
+    // A published summary is final (LB-R6), so a changed row the summary leaves out cannot be told later.
+    expect(changed.length).toBeGreaterThan(0);
+    const changeSummary = String(third.changeSummary);
+    for (const item of new Set(changed)) {
+      expect(changeSummary, item).toContain(item);
+    }
+    expect(changeSummary).toContain(
+      '알림함 보유 기준에서 회원 전체 공지의 발송 작업 기록과 신고 접수 때 운영자에게 보낸 알림 기록의 보관 기간을 뺐습니다',
+    );
   });
 
   it('약관 첫 개정 초안은 시행 중 약관에서 제11조만 LB-R10·LB-R11 기준으로 바꾼 일반 고지 초안이다', () => {

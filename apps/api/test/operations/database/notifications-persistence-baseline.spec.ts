@@ -2,23 +2,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const apiRoot = process.cwd();
-const schemaPath = join(apiRoot, '../../packages/database/prisma/schema.prisma');
-const baselineMigrationPath = join(
-  apiRoot,
-  '../../packages/database/prisma/migrations/000000000000_initial_baseline/migration.sql',
-);
+const schemaPath = join(process.cwd(), '../../packages/database/prisma/schema.prisma');
 
 describe('notifications persistence baseline', () => {
-  it('keeps campaign and operator alert records with idempotent source keys', () => {
-    const schema = readFileSync(schemaPath, 'utf8');
-    const migration = readFileSync(baselineMigrationPath, 'utf8');
+  // Nothing wrote these two tables, so they were dropped with their retention rule DR-R20, whose id is
+  // never reused (docs/policies/data-retention.md, change history of 2026-12-22, #1371).
+  it('keeps no member-wide campaign or operator alert table', () => {
+    const declared = [
+      ...readFileSync(schemaPath, 'utf8').matchAll(/^(?:model|enum) (\w+) \{$/gmu),
+    ].map((match) => match[1]!);
 
-    expect(schema).toContain('model NotificationCampaign');
-    expect(schema).toContain('model OperatorAlert');
-    expect(schema).toContain('PROFILE_MISMATCH_FEEDBACK');
-    expect(schema).toContain('SEASON_SYSTEM_NOTICE');
-    expect(migration).toContain('NotificationCampaign_kind_sourceType_sourceId_key');
-    expect(migration).toContain('OperatorAlert_sourceType_sourceId_category_key');
+    expect(declared).toEqual(expect.arrayContaining(['UserNotification', 'NotificationKind']));
+    expect(declared.filter((name) => /NotificationCampaign|OperatorAlert/u.test(name))).toEqual([]);
   });
 });
