@@ -154,8 +154,8 @@
 - Parent reviewer의 `settle --task` `observationErrors`에 `review-requirements-changed`·`review-binding-changed`·
   `review-lifecycle-changed`·`review-verification-changed`·`review-scope-changed`·`review-runner-file-changed`·
   `review-template-changed`·`review-previous-result-changed` 중 하나가 있습니다.
-  Native subject reviewer는 `observationErrors`에 `review-binding-changed`·`review-runner-file-changed`·`review-template-changed`가
-  있고 `settle --task --judgment`도 그 사유로 거부됩니다. 그 reviewer를 연결한 subject의 `settle --task --judgment`도 같은 사유로
+  Native subject reviewer는 `observationErrors`에 `review-binding-changed`·`review-runner-file-changed`·`review-template-changed`·
+  `review-previous-result-changed`가 있고 `settle --task --judgment`도 그 사유로 거부됩니다. 그 reviewer를 연결한 subject의 `settle --task --judgment`도 같은 사유로
   거부됩니다.
 - Reviewer child의 Grep·Glob이 `KNU review read: a Grep without a path searches the whole repository; …`,
   `KNU review read: Grep path <path> is the repository root or a directory above it; …`,
@@ -463,9 +463,9 @@
   `settle --task <taskId> --adjudication <파일>`로 닫습니다. 그 단계의 거부는 사유가 가리키는 것을 고칩니다:
   `review-adjudication-invalid`는 위반 줄의 처분, `adjudication-review-missing`·`adjudication-result-mismatch`는 처분 기록
   `reviews[]`의 task id와 결과 경로입니다. `review-result-changed`면 결과 파일을 고치지 말고 `review-run`으로 다시 리뷰합니다.
-  `review-record-unreadable`도 그 packet의 기록이 깨진 것이라 고쳐 쓰지 않고 다시 리뷰합니다. `review-confirm-raised`는 이미 올린
+  `review-record-unreadable`도 그 packet의 기록이 깨진 것이라 고쳐 쓰지 않고 다시 리뷰합니다(native subject는 새 subject task로). `review-confirm-raised`는 이미 올린
   PASS이므로 결함을 고친 뒤 다음 회차로 갑니다. Native subject 정산의 `review-confirm-required: <task id>`는 그 reviewer의 PASS에
-  확정할 줄이 남은 것이라, 그 reviewer를 `reviewAdjudication`과 함께 먼저 판정합니다. 규칙은
+  확정할 줄이 남은 것이라, 그 reviewer를 `reviewAdjudication`과 함께 먼저 판정합니다(그 판정이 다른 이유로 `valid: false`여도 확정은 남음). 규칙은
   [정산 결과 파일과 packet 닫힘](../../agent-workflows/adapters/claude-same-host-review.md#정산-결과-파일과-packet-닫힘)이 소유합니다.
 - `review-prompt-changed`·`review-prompt-unbound`는 prompt나 기록을 고쳐 맞추지 않습니다. `review` 출력의 `reviewerSpec`(그룹이면
   구성원 각자의 spec)을 그대로 `prepare`하고, 바꿀 것이 있으면 `review`를 다시 만듭니다.

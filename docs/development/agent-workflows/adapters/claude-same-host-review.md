@@ -403,7 +403,8 @@ packet을 처음 정산한 Parent reviewer task의 것입니다. 같은 packet�
 열림 기록에 `confirm: 1`이 있는 packet의 PASS에 [확정할 줄](../qa.md#pass-확정)이 있으면 정산은 두 단계입니다. 기본 severity는 정산할
 때의 기준 문서에서 읽습니다. 표시가 없는 packet(이 규칙 전에 등록), PASS가 아닌 결과, 관측 오류가 있는 결과, 확정할 줄이 없는 PASS는
 한 단계로 닫습니다. 열림·대기·닫힘 기록이 있는데 JSON object로 읽히지 않으면 확정 규칙을 끄지 않고
-`review-record-unreadable`로 멈추며, 그 packet은 새 review로 다시 리뷰합니다.
+`review-record-unreadable`로 멈추며, 그 packet은 새 review로 다시 리뷰합니다. Native subject는 그 packet이 계속 막으므로 subject도 새
+task로 등록합니다.
 
 1. `settle --task <taskId>`는 결과 파일을 쓰고, 닫힘 기록 대신 대기 기록 `<reviewId>.confirm.json`(`taskId`, 결과 경로와 digest,
    관측 결과, 확정할 줄 `lines`)을 씁니다. 출력은 `confirmPending: true`, `confirmPath`, `confirmLines`, 확인할 수 없는 `low` 수
@@ -418,7 +419,9 @@ packet을 처음 정산한 Parent reviewer task의 것입니다. 같은 packet�
 Native subject reviewer는 판정 정산이 한 번뿐이므로 확정할 줄이 있으면 판정에 `reviewAdjudication`이 있어야 하고
 (`review-adjudication-required`) 같은 검사를 지나야 합니다. 결과가 `raised`면 그 reviewer를 연결한 subject 정산은
 `review-confirm-raised`로 거부됩니다. 연결하지 않은 다른 reviewer의 PASS도 같아서, `raised`면 `review-confirm-raised: <task id>`,
-확정할 줄이 있는데 판정하지 않았으면 `review-confirm-required: <task id>`로 subject 정산이 `valid: false`입니다. `complete`를 직접
+확정할 줄이 남았으면 `review-confirm-required: <task id>`로 subject 정산이 `valid: false`입니다. 확정할 줄은 첫 정산, 판정, 이 대조가
+같은 조건으로 봅니다: 관측 오류가 있거나, prompt가 결속한 추출·직전 결과가 바뀌었거나, release한 reviewer의 PASS는 판정에 쓸 수 없으므로
+확정할 줄이 없습니다. 처분 기록으로 확정한 줄은 그 판정이 다른 이유로 `valid: false`여도 다시 묻지 않습니다. `complete`를 직접
 부르는 경로는 packet을 닫지 않으므로 이 규칙 밖입니다.
 
 `review-snapshot-check.mjs --result`는 결과 파일 옆 열림 기록에 `confirm: 1`이 있으면 그 packet과, 1회차 그룹이면 그룹의 모든 packet이
