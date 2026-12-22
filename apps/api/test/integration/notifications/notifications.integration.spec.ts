@@ -558,6 +558,40 @@ describe('Notifications integration', () => {
     expect(mixed.body).toMatchObject({ code: 'NOTIFICATION_LIST_CURSOR_INVALID' });
   });
 
+  it('목록 다음 page는 최신순으로 겹침·빠짐 없이 이어지고 그 사이 새 알림이 생겨도 밀리지 않는다', async () => {
+    await seedReportNotifications([
+      { id: 'notification-page-1', recipientUserId: 'user-b' },
+      { id: 'notification-page-2', recipientUserId: 'user-b' },
+      { id: 'notification-page-3', recipientUserId: 'user-b' },
+    ]);
+    const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
+
+    const first = await listNotifications(userBToken, { limit: '2' });
+    expect(first.items.map((item) => item.id)).toEqual([
+      'notification-page-3',
+      'notification-page-2',
+    ]);
+    const cursor = first.pageInfo.nextCursor;
+    if (!cursor) throw new Error('Expected a list cursor');
+
+    // A notification that arrives between the two pages is newer than the cursor and stays on the first page.
+    await seedReportNotifications([{ id: 'notification-page-new', recipientUserId: 'user-b' }]);
+    await prisma.userNotification.update({
+      where: { id: 'notification-page-new' },
+      data: { createdAt: await prisma.getDatabaseNow() },
+    });
+
+    const second = await listNotifications(userBToken, { limit: '2', cursor });
+    expect(second.items.map((item) => item.id)).toEqual(['notification-page-1']);
+    expect(second.pageInfo).toEqual({ hasNextPage: false, nextCursor: null });
+
+    const refreshed = await listNotifications(userBToken, { limit: '2' });
+    expect(refreshed.items.map((item) => item.id)).toEqual([
+      'notification-page-new',
+      'notification-page-3',
+    ]);
+  });
+
   it('여러 알림 읽음은 본인 알림만 바꾸고 다른 회원의 id와 없는 id를 구분해 알리지 않는다', async () => {
     await seedReportNotifications([
       { id: 'notification-many-1', recipientUserId: 'user-b' },
