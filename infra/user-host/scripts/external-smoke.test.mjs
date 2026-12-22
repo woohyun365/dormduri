@@ -222,14 +222,17 @@ test('the external smoke takes the previous static page title form of an older p
   assert.deepEqual(checkResponse(first, staticResponse(first, first.expect.title)), []);
 });
 
-// CD smokes again after a rollback to the previous pair, whose ingress may still close the Auth screens this one opens.
+// CD smokes again after a rollback to the previous pair, whose ingress may still close the screens this one opens.
 // Only the external smoke takes that previous answer, and only the coming-soon page it was.
 test('the external smoke takes the previous coming-soon answer on a path this ingress opens, the local smoke does not', () => {
   const opened = externalSmokeCases('serving').filter(
     (testCase) => testCase.previousExpect && testCase.expect.web,
   );
-  // The screens before login are Web pages; the screens after login redirect (next test).
-  assert.deepEqual(opened.map(({ path }) => path).sort(), ['/login', '/password-reset', '/signup']);
+  // The notices open without a login; the member's screens redirect (next test).
+  assert.deepEqual(
+    opened.map(({ path }) => path),
+    ['/notices'],
+  );
   const response = (status, title, retryAfter) => ({
     closed: false,
     status,
@@ -272,12 +275,16 @@ test('the external smoke takes the login redirect or the previous coming-soon an
     (testCase) => testCase.previousExpect && testCase.expect.webRedirect,
   );
   assert.deepEqual(protectedScreens.map(({ path }) => path).sort(), [
-    '/account',
-    '/account/delete',
-    '/account/devices',
-    '/account/password',
-    '/account?x=1',
-    '/reconsent',
+    '/me',
+    '/me/nickname',
+    '/me/profile',
+    '/me/profile/birth-year',
+    '/me/profile/college',
+    '/notifications',
+    '/notifications?x=1',
+    '/settings',
+    '/settings/about',
+    '/settings/about/licenses',
   ]);
   const response = (status, title, extra = {}) => ({
     closed: false,
@@ -327,13 +334,17 @@ test('the external smoke takes the login redirect or the previous coming-soon an
   }
 });
 
-// Below an opened Auth screen this ingress answers not found, where the previous pair closed the whole segment as
+// Below an opened screen this ingress answers not found, where the previous pair closed the whole segment as
 // coming-soon. The fifth promotion's API CD met that ingress (API before Web) and failed on these two paths (#1278).
-test('the external smoke takes the previous coming-soon answer below an opened Auth screen, the local smoke does not', () => {
+test('the external smoke takes the previous coming-soon answer below an opened screen, the local smoke does not', () => {
   const closedBelow = externalSmokeCases('serving').filter(
     (testCase) => testCase.previousExpect && !testCase.expect.web && !testCase.expect.webRedirect,
   );
-  assert.deepEqual(closedBelow.map(({ path }) => path).sort(), ['/account/x', '/signup/x']);
+  assert.deepEqual(closedBelow.map(({ path }) => path).sort(), [
+    '/me/x',
+    '/notifications/x',
+    '/settings/x',
+  ]);
   const external = { previousTitleForm: true };
   for (const testCase of closedBelow) {
     const notFound = ingressAnswer(testCase.expect);
@@ -363,7 +374,7 @@ test('the external smoke takes the previous coming-soon answer below an opened A
   }
 });
 
-// The previous pair's ingress (the fourth promotion's, before #1274 opened the Auth screens) closed every path in
+// The previous pair's ingress (the eleventh promotion's, before #1424 opened these screens) closed every path in
 // PREVIOUS_COMING_SOON_SEGMENTS as coming-soon and answered the rest of this table as this ingress does.
 // The API CD meets it when it deploys before the Web CD, and the Web CD meets it again after a rollback; the external
 // smoke has to pass on it and on this ingress.
@@ -396,7 +407,7 @@ test('the external smoke passes on the previous pair ingress and on this one', a
   assert.ok(
     cases.filter((testCase) => previousClosed(testCase) && testCase.expect.status !== 503).length >=
       10,
-    'the previous pair answers the Auth screens and the paths below them differently',
+    'the previous pair answers the newly opened screens and the paths below them differently',
   );
   assert.deepEqual(failed(await run((testCase) => ingressAnswer(testCase.expect))), []);
 });

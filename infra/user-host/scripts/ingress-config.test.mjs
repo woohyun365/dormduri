@@ -19,8 +19,10 @@ import {
   expectedIngressRoutes,
   OPENED_BFF_PATHS,
   OPENED_BFF_ROOTS,
+  OPENED_DYNAMIC_PAGES,
   OPENED_PAGES,
   openedBffRoutes,
+  openedPagePrefixes,
   readWebRoutes,
 } from './web-routes.mjs';
 
@@ -154,13 +156,20 @@ test('the allow list sends only the opened pages, Next.js assets and the Web met
   assert.ok(guard.index < proxyWeb.indexOf('proxy_pass '), 'the guard runs before proxy_pass');
 });
 
-// The Auth opening sends the Auth screens and the BFF they call from the browser to Web (#820 Auth part, D-AST12). An
+// Each opening sends its screens and the BFF they call from the browser to Web (#820 Auth part, D-AST12, #1424). An
 // opened path that is no Web route would reach Web's not-found instead of nginx's, a new page under an opened segment
-// would answer nginx's not-found until the allow list decides it, and a new Auth BFF route opens with the next ingress
-// unless it is listed closed.
+// would answer nginx's not-found until the allow list decides it, and a new route under an opened BFF root opens with the
+// next ingress unless it is listed closed.
 test('the opened pages and BFF paths are Web routes, and every page under an opened segment is opened', () => {
   const routes = readWebRoutes(repoRoot);
-  for (const page of OPENED_PAGES) assert.ok(routes.pages.includes(page), `${page} is a Web page`);
+  const opened = [...OPENED_PAGES, ...OPENED_DYNAMIC_PAGES];
+  for (const page of opened) assert.ok(routes.pages.includes(page), `${page} is a Web page`);
+  for (const page of OPENED_PAGES) assert.ok(!page.includes('['), `${page} is one exact path`);
+  for (const page of OPENED_DYNAMIC_PAGES) {
+    assert.match(page, /^\/[^[\]]+\/\[\w+\]$/u, `${page} ends in its one dynamic segment`);
+    const list = page.slice(0, page.indexOf('/['));
+    assert.ok(OPENED_PAGES.includes(list), `${list} is opened exactly`);
+  }
   for (const path of [...OPENED_BFF_PATHS, ...CLOSED_BFF_PATHS])
     assert.ok(routes.handlers.includes(path), `${path} is a BFF route`);
   for (const root of OPENED_BFF_ROOTS)
@@ -170,11 +179,9 @@ test('the opened pages and BFF paths are Web routes, and every page under an ope
     [],
     'every route handler is a BFF route, opened or answered with JSON coming-soon',
   );
-  const openedSegments = new Set(OPENED_PAGES.map((page) => page.split('/')[1]).filter(Boolean));
+  const openedSegments = new Set(opened.map((page) => page.split('/')[1]).filter(Boolean));
   assert.deepEqual(
-    routes.pages.filter(
-      (page) => openedSegments.has(page.split('/')[1]) && !OPENED_PAGES.includes(page),
-    ),
+    routes.pages.filter((page) => openedSegments.has(page.split('/')[1]) && !opened.includes(page)),
     [],
     'a new page under an opened segment needs an ingress decision',
   );
@@ -185,7 +192,7 @@ test('the opened pages and BFF paths are Web routes, and every page under an ope
 test('every opened BFF prefix ends in a slash after a dynamic segment and its path without the slash is opened exactly', () => {
   const routes = readWebRoutes(repoRoot);
   const bff = openedBffRoutes(routes);
-  assert.deepEqual(bff.prefix, ['/api/auth/sessions/']);
+  assert.deepEqual(bff.prefix, ['/api/auth/sessions/', '/api/notices/', '/api/notifications/']);
   for (const prefix of bff.prefix) {
     assert.ok(prefix.endsWith('/'), prefix);
     assert.ok(bff.exact.includes(prefix.slice(0, -1)), `${prefix.slice(0, -1)} is opened exactly`);
@@ -462,15 +469,17 @@ function renderLocations() {
     ...routes.metadata,
     ...routes.publicFiles,
     ...expectedIngressRoutes(routes).bff.exact,
+    ...expectedIngressRoutes(routes).bff.prefix,
+    '/_next/static/',
   ]);
-  return proxied.filter((location) => location.modifier === '=' && !files.has(location.path));
+  return proxied.filter((location) => !files.has(location.path));
 }
 
 test('every rendered Web location includes the render limit before proxy-web, and nothing else does', () => {
   const rendered = renderLocations();
   assert.deepEqual(
     rendered.map((location) => location.path).sort(),
-    [...OPENED_PAGES, '/_next/image'].sort(),
+    [...OPENED_PAGES, ...openedPagePrefixes(), '/_next/image'].sort(),
   );
   for (const location of rendered) {
     const limit = location.body.indexOf(LIMIT_RENDERED);

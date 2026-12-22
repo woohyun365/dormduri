@@ -11,9 +11,10 @@ planning budget)과 release 결과는 infrastructure-target readiness/evidence�
 
 ## 지금 단계
 
-지금은 사용자 Web(Landing)을 공개하고 API를 같은 user host에 올린 API 단계와, 운영자 BackOffice를 따로 둔 2 GB host에 올린
-백오피스 단계다. API는 공개 주소 없이 ingress의 private listener로 Web BFF에서만 받고, 공개 `/api/**`는 JSON 503이다. 가입·로그인은
-닫혀 있다. BackOffice는 공개 주소 없이 운영자 SSM 포트 포워딩(`http://localhost:4300`)으로만 열린다.
+지금은 사용자 Web을 공개하고 API를 같은 user host에 올린 API 단계와, 운영자 BackOffice를 따로 둔 2 GB host에 올린 백오피스
+단계다. Ingress는 Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지 화면과 그 화면이 부르는 BFF만 열고, 그 밖의 제품
+화면은 '준비 중', 그 밖의 `/api/**`는 JSON 503으로 답한다([경로와 응답](../../../infra/user-host/README.md#경로와-응답)). API는
+공개 주소 없이 ingress의 private listener로 Web BFF에서만 받는다. BackOffice는 공개 주소 없이 운영자 SSM 포트 포워딩(`http://localhost:4300`)으로만 열린다.
 Resource 종류·상태와 확인하는 Owner console 위치는 [Production environment](../../../infra/README.md#production-environment)가
 소유하고, 이 절은 배치만 적는다.
 
@@ -219,8 +220,8 @@ Public edge는 caller forwarded identity를 무시하고 원본 socket IP로 XFF
 검증해 전달하고 private listener는 exact Web peer ACL 통과 후 그 identity를 유지한다. Private 경유
 scheme/authority는 외부 HTTPS와 canonical API authority이며 내부 HTTP나 임의 Host로 바뀌지 않는다.
 
-Public edge는 Web이 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정 화면과 `/_next/image`)에 원본 socket IP별 요청 한도를
-두고 넘으면 429 안내 화면과 `Retry-After`로 답한다. API의 IP 한도는 forwarding trust로 받은 방문자 주소로 세고, 렌더 경로의
+Public edge는 Web이 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지 화면과 `/_next/image`)에 원본 socket IP별
+요청 한도를 두고 넘으면 429 안내 화면과 `Retry-After`로 답한다. API의 IP 한도는 forwarding trust로 받은 방문자 주소로 세고, 렌더 경로의
 한도는 그 앞 ingress에서 센다([렌더 경로 요청 한도](../../../infra/user-host/README.md#렌더-경로-요청-한도)).
 
 API와 Web은 각각 전용 transit만 사용하며 application port를 host에 publish하지 않는다. Nginx만
