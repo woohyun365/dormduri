@@ -163,6 +163,9 @@
   Researcher·explorer child는 `KNU read: a Grep without a path searches the whole repository; give a path inside the task readScope`,
   `KNU read: Grep path <path> is outside the task readScope; give a path inside it` 꼴로 거부되고, child task를 찾으면 끝에
   `(task readScope: <경로>, …)`(정렬한 앞 8개, 나머지는 `and <수> more`)가 붙습니다.
+  Glob은 path가 범위 안이어도 `Glob pattern <pattern> with path <path> reaches <닿는 경로>, outside …; give a pattern that stays inside it`
+  (거부 기록 `pattern-outside-read-paths`)나 `Glob pattern <pattern> with path <path> reaches the repository root or a directory above it; …`
+  (거부 기록 `pattern-whole-repository`)로 거부됩니다. Brace가 너무 많은 pattern은 `is past the brace check limit`입니다.
   또는 reviewer settle 출력 `readOutsidePaths`(read 범위 밖 Read 대상)에 경로가 있습니다.
 - Parent reviewer의 `settle --task` `observationErrors`에 `review-result-unparsed`나 `review-packet-settled`가 있고 출력
   `resultPath`가 null입니다. 응답이 text 한 조각이면 울타리에서 읽었거나 읽지 못했을 때 출력 `resultShape`가 울타리 줄 수·앞뒤
@@ -415,7 +418,9 @@
   `uncertain`과 `complex-critical`입니다. 그 밖의 profile 사유는 안내 줄의 `next:` 행동을 따릅니다.
 - Researcher·explorer의 read 경계 거부는 거부 기록으로 정산 의존 판정에서 빠지므로 결과는 쓸 수 있습니다. 거부 뒤 답에 gap이
   남으면 prompt에 Grep·Glob을 `readScope` 안 path로 부르라고 적거나, 넓은 질문이면 `readScope`에 찾을 top-level 디렉터리를
-  나열해 새로 위임합니다.
+  나열해 새로 위임합니다. Glob `pattern` 거부(reviewer 포함)는 `..`이나 절대 경로로 path 밖에 닿은 것입니다. Child는 찾을 디렉터리를
+  path로 주고 `pattern`은 그 아래 상대 pattern(`**/*.md` 등)으로 다시 부르며, Parent는 필요하면 그 규칙을 prompt에 적습니다. Brace가
+  한도를 넘은 pattern은 나눠 부릅니다.
 - 검증 명령은 Parent(runner)가 실행하고 `node scripts/htyc.mjs claude:native review`로 packet을 만듭니다. `review --subject <taskId>`만 실행하면
   이번 회차의 `snapshotDigest`와 `logHeader`가 나옵니다. Runner는 `logHeader`를 검증 로그 첫 줄에 두고, 각 기록을
   `{command, exit, environment, observedResult, outputPaths, sourceDigest}`로 남깁니다(`sourceDigest`는 그 digest,
