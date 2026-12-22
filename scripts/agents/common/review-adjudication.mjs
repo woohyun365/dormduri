@@ -142,30 +142,32 @@ const isDowngrade = (value) =>
   isText(value.reason) &&
   isText(value.location);
 
-// The lines of a PASS result the Parent confirms before the PASS stands (qa.md Severity): a low finding whose default
-// severity is higher or unknown, and an unjudged line that is not outside the request. `severities` is the default
-// severity by criteria item (reviewCriteriaSeverities); the document value wins over the reviewer's `baseSeverity`,
-// which counts only for a finding without an item. `lowWithoutCriterion` counts the low findings nothing can check.
+// The lines of a PASS result the Parent confirms before the PASS stands (qa.md PASS 확정): every finding but a low one
+// whose default severity is low (a severity other than `low` is named in the line), and an unjudged line that is not
+// outside the request. `severities` is the default severity by criteria item (reviewCriteriaSeverities); the document
+// value wins over the reviewer's `baseSeverity`, which counts only for a finding without an item. `lowWithoutCriterion`
+// counts the low findings nothing can check.
 export function confirmLines(taskId, result, severities) {
   const lines = [];
   let lowWithoutCriterion = 0;
   if (result.verdict !== 'PASS') return { lines, lowWithoutCriterion };
   const ids = resultFindingIds(taskId, result);
   for (const [index, finding] of result.findings.entries()) {
-    if (finding?.severity !== 'low') continue;
-    const criteriaItem = String(finding.criteriaItem ?? '').trim() || null;
-    const given = SEVERITIES.includes(finding.baseSeverity) ? finding.baseSeverity : undefined;
+    const severity = finding?.severity ?? null;
+    const criteriaItem = String(finding?.criteriaItem ?? '').trim() || null;
+    const given = SEVERITIES.includes(finding?.baseSeverity) ? finding.baseSeverity : undefined;
     const baseSeverity = (criteriaItem ? severities.get(criteriaItem) : given) ?? 'unknown';
-    if (baseSeverity === 'low') {
+    if (severity === 'low' && baseSeverity === 'low') {
       if (!criteriaItem) lowWithoutCriterion += 1;
       continue;
     }
     lines.push({
       id: ids[index],
       kind: 'finding',
+      ...(severity === 'low' ? {} : { severity }),
       baseSeverity,
       criteriaItem,
-      downgrade: isDowngrade(finding.downgrade) ? finding.downgrade.kind : 'missing',
+      downgrade: isDowngrade(finding?.downgrade) ? finding.downgrade.kind : 'missing',
     });
   }
   for (const [index, id] of resultUnjudgedIds(taskId, result).entries()) {
@@ -212,7 +214,7 @@ export function confirmOutcome(record, line, root) {
     return { outcome: 'confirmed' };
   return {
     outcome: null,
-    problem: `a finding lowered from ${line.baseSeverity} needs a downgradeBasis (${DOWNGRADE_KINDS.join(', ')} with an existing repository path), a severity of medium or higher, or rejected`,
+    problem: `a finding to confirm (default severity ${line.baseSeverity}) needs a downgradeBasis (${DOWNGRADE_KINDS.join(', ')} with an existing repository path), a severity of medium or higher, or rejected`,
   };
 }
 
@@ -484,17 +486,21 @@ function readJson(path) {
 }
 
 // Whether the confirm rule is on for a record: it says so, or a review it names was registered under the rule (the open
-// record the registration wrote beside the result, native-task-helper.mjs).
+// record the registration wrote beside the result, native-task-helper.mjs). An open record that cannot be read may say
+// so too, and does not turn the rule off.
 function confirmMarked(root, record) {
   if (record.confirm === 1) return true;
   return (Array.isArray(record.reviews) ? record.reviews : []).some((review) => {
     if (typeof review?.resultPath !== 'string' || !review.resultPath.endsWith('.result.json'))
       return false;
-    const open = review.resultPath.replace(/\.result\.json$/u, '.open.json');
+    const beside = review.resultPath.replace(/\.result\.json$/u, '.open.json');
+    const path = resolve(root, readableEvidencePath(root, beside));
+    if (!existsSync(path)) return false;
     try {
-      return readJson(resolve(root, readableEvidencePath(root, open)))?.confirm === 1;
+      const open = readJson(path);
+      return !isObject(open) || open.confirm === 1;
     } catch {
-      return false;
+      return true;
     }
   });
 }

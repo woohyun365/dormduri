@@ -418,10 +418,10 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
   `raised`이거나 `reason`이 저장소 log를 가리키는 `parent-checked`·`pre-existing`이어야 합니다. `out-of-scope`·`follow-up`은 받지
   않습니다(`unconfirmed-unjudged`). Reviewer가 범위 밖 동작을 잘못 분류했으면 그것을 보이는 log와 함께 `parent-checked`로 둡니다.
 - 확정 규칙은 작성 때 검사가 기록에 `confirm: 1`이 있거나 `reviews[].resultPath` 옆 열림 기록(`<reviewId>.open.json`)에 `confirm: 1`이
-  있을 때 켜고, Claude 정산이 켭니다. 새 기록에는 `confirm: 1`을 적습니다. 켜지 않은 기록 수는 요약의 `withoutConfirm`이고, 표시를
+  있거나 그 열림 기록을 읽을 수 없을 때 켜고, Claude 정산이 켭니다. 새 기록에는 `confirm: 1`을 적습니다. 켜지 않은 기록 수는 요약의 `withoutConfirm`이고, 표시를
   빠뜨린 기록은 이 수로만 드러납니다. Ledger reader, 2회차 리뷰 입력, builder 완료 그룹, stop 분석은 켜지 않으므로 옛 기록의
   판정은 그대로입니다.
-- `fixRef`와 `parent-checked` 경로 검사는 작성 때 검사와 ledger reader가 합니다. 작성 때 검사는
+- `fixRef`와 `parent-checked` 경로 검사는 작성 때 검사, ledger reader, 확정 규칙을 켜는 Claude 정산이 합니다. 작성 때 검사는
   `node scripts/htyc.mjs common:review-adjudication [--root <repo>] <파일>`입니다. 2회차 리뷰 입력과 builder 완료 그룹처럼
   저장소 root 없이 기록을 읽는 검사는 앞 규칙만 봅니다.
 - 작성 때 검사의 마지막 줄(`--json`이면 `summary`)은 기록·finding·위반 수와 처분별·심각도별 finding 수(`dispositions`·

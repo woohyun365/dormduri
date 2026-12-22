@@ -585,6 +585,25 @@ test('a PASS result names the lines the Parent has to confirm (P9 R9-2)', () => 
       { lines: expected ? [expected] : [], lowWithoutCriterion: 0 },
       `P9 R9-2: ${name}`,
     );
+  // A PASS holds low findings only: any other severity, or none, is for the Parent whatever its default is.
+  for (const [value, severity] of [
+    ['medium', 'medium'],
+    ['Low', 'Low'],
+    [undefined, null],
+  ])
+    assert.deepEqual(
+      linesOf({ findings: [finding(value, { criteriaItem: 'swe.md S8' })] }),
+      {
+        lines: [line({ severity, baseSeverity: 'low', criteriaItem: 'swe.md S8' })],
+        lowWithoutCriterion: 0,
+      },
+      `P9 R9-2: severity ${severity}`,
+    );
+  assert.deepEqual(
+    linesOf({ findings: [null] }).lines,
+    [line({ severity: null, baseSeverity: 'unknown', criteriaItem: null })],
+    'P9 R9-2: a finding that is no object',
+  );
   // The known limit: with no item and a reviewer value of low nothing shows a lowering, so only the count is given.
   assert.deepEqual(
     linesOf({ findings: [finding('low', { baseSeverity: 'low' })] }),
@@ -744,6 +763,11 @@ test('the confirm rule is on by the open record of the result and off without a 
     const old = confirmFixture(open);
     assert.deepEqual(checkIn(old, unmarked), { code: 0, kinds: [] }, 'P9 R9-5: old record');
     assert.equal(summaryIn(old), 1, 'P9 R9-5: old record count');
+  }
+  // An open record nobody can read may have carried the marker, so it does not turn the rule off.
+  for (const text of ['{"confirm": 1', 'null', '[]']) {
+    writeFileSync(resolve(opened, 'review/p1.open.json'), text);
+    assert.deepEqual(checkIn(opened, unmarked), { code: 1, kinds }, `P9 R9-5: open ${text}`);
   }
 });
 

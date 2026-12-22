@@ -151,6 +151,7 @@ PASS 결과에 아래 줄이 있으면 Parent가 줄마다 처분해 확정한 �
 - 기본 severity가 `medium` 이상인데 `low`로 낸 finding. 낮춤 근거가 있어도 확정합니다.
 - 기본 severity를 알 수 없는 `low` finding: `criteriaItem`이 기준 문서에 없는 값이거나, 항목이 없는데 `baseSeverity`도 없거나 네 등급
   밖입니다. 항목이 없고 `baseSeverity`를 `low`로 적은 finding은 확정하지 않습니다(한계. Claude 정산 출력 `lowWithoutCriterion`이 그 수).
+- Severity가 `low`가 아닌 finding(`medium` 이상, 네 등급 밖, 값 없음). PASS에는 `low`만 남으므로 기본 severity와 관계없이 확정합니다.
 - 미판정 줄 가운데 `boundary`가 `outside-scope`가 아닌 줄.
 
 Parent가 severity를 `medium` 이상으로 올리거나 미판정 줄을 `raised`로 두면 그 PASS는 쓰지 못하고, 고친 뒤 다음 회차로 갑니다. 올린
