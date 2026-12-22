@@ -74,6 +74,7 @@ test('the CI targets of the libraries the shared build builds run after that bui
     '@repo/profile-contract',
     '@repo/profile-util',
     '@repo/safety-contract',
+    '@repo/safety-util',
     '@repo/shared',
   ]);
   for (const project of libraries)

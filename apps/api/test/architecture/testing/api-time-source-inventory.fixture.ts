@@ -178,6 +178,19 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'enforcement notice cursor decodes an ISO updatedAt timestamp string for pagination only.',
   }),
   entry({
+    path: 'src/social-safety/reports/commands/create-report.command.ts',
+    owner: 'social-safety/reports',
+    category: 'date-arithmetic',
+    rationale: 'the rate limit look-back start derives from the database now of the write.',
+  }),
+  entry({
+    path: 'src/social-safety/reports/policies/report-rate-limit.policy.ts',
+    owner: 'social-safety/reports',
+    category: 'date-arithmetic',
+    rationale:
+      'the time a full window frees a place derives from report receipt times and explicit now input.',
+  }),
+  entry({
     path: 'src/social-safety/reports/queries/report-list.cursor.ts',
     owner: 'social-safety/reports',
     category: 'parser',

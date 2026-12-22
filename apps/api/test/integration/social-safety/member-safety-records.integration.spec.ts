@@ -1,0 +1,320 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { Prisma } from '@repo/database/client';
+import {
+  reportDetailResponseSchema,
+  reportListResponseSchema,
+  safetyRecordSummarySchema,
+} from '@repo/safety-contract';
+import request from 'supertest';
+import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
+import { PrismaService } from '../../../src/platform/database/prisma.service.js';
+import { createIntegrationApp } from '../_support/integration-app.js';
+import {
+  createIntegrationDatabaseSandbox,
+  truncateIntegrationSchema,
+} from '../_support/integration-db.js';
+import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
+
+const SEASON_ID = 'season-integration';
+const NEXT_SEASON_ID = 'season-integration-next';
+const at = (hour: number) => new Date(Date.UTC(2026, 11, 20, hour));
+
+describe('member safety records integration', () => {
+  let prisma: PrismaService;
+  let authSessionService: AuthSessionService;
+  let httpServer: Parameters<typeof request>[0];
+  let closeApp: (() => Promise<void>) | null = null;
+  let cleanupDb: (() => Promise<void>) | null = null;
+
+  beforeAll(async () => {
+    const sandbox = await createIntegrationDatabaseSandbox('ss_records');
+    cleanupDb = sandbox.cleanup;
+    const { app, prisma: prismaService } = await createIntegrationApp();
+    closeApp = () => app.close();
+    prisma = prismaService;
+    authSessionService = app.get(AuthSessionService);
+    httpServer = app.getHttpServer() as Parameters<typeof request>[0];
+  });
+
+  afterAll(async () => {
+    await closeApp?.();
+    await cleanupDb?.();
+  });
+
+  beforeEach(async () => {
+    await truncateIntegrationSchema(prisma);
+    await seedBaseSeasonFixtures(prisma);
+    for (const name of ['viewer', 'other']) {
+      await seedRegisteredAssignedParticipant(prisma, {
+        userId: `${name}-user`,
+        participantId: `${name}-participant`,
+        email: `${name}@kangwon.ac.kr`,
+        nickname: name === 'viewer' ? '뷰어' : '다른이',
+      });
+    }
+  });
+
+  async function get(path: string, name = 'viewer') {
+    const { accessToken } = await authSessionService.issueAuthResult(
+      `${name}-user`,
+      `${name}@kangwon.ac.kr`,
+      false,
+    );
+    return request(httpServer).get(path).set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  async function seedReport(
+    id: string,
+    receivedAt: Date,
+    data: Partial<Prisma.ReportCaseCreateManyInput> = {},
+  ) {
+    await prisma.reportCase.create({
+      data: {
+        id,
+        reporterUserId: 'viewer-user',
+        targetType: 'PROFILE',
+        targetId: `target-of-${id}`,
+        reason: 'OTHER',
+        riskTier: 'LOW',
+        falseReportDisclaimerAcceptedAt: receivedAt,
+        targetSnapshot: { targetDisplayName: '지우' },
+        receivedAt,
+        seasonId: SEASON_ID,
+        ...data,
+      },
+    });
+  }
+
+  /** A later season copied from the fixture season, so the summary has two to order. */
+  async function seedNextSeason(name: string) {
+    const season = await prisma.season.findUniqueOrThrow({ where: { id: SEASON_ID } });
+    await prisma.season.create({
+      data: {
+        ...season,
+        id: NEXT_SEASON_ID,
+        name,
+        academicYear: season.academicYear + 1,
+        matchingStartDate: new Date(season.matchingStartDate.getTime() + 180 * 86_400_000),
+      },
+    });
+  }
+
+  const listIds = async (query: string) => {
+    const response = await get(`/api/reports?${query}`);
+    expect(response.status).toBe(200);
+    const body = reportListResponseSchema.parse(response.body);
+    return { ids: body.items.map(({ id }) => id), next: body.pageInfo.nextCursor };
+  };
+
+  it('접수부터 처리 완료까지 단계·단계 시각·큰 범위 결과를 본인에게 보인다', async () => {
+    await seedReport('report-1', at(1), {
+      riskTier: 'HIGH',
+      reason: 'THREAT',
+      detail: '본인이 쓴 상세',
+      evidenceAttachmentIds: ['pointer-1', 'pointer-2'],
+      optionalBlockResult: { action: 'BLOCK_TARGET', status: 'SUCCEEDED', code: 'BLOCK_CREATED' },
+    });
+    const detail = async () => {
+      const response = await get('/api/reports/report-1');
+      expect(response.status).toBe(200);
+      return reportDetailResponseSchema.parse(response.body).report;
+    };
+
+    const received = await detail();
+    expect(received).toMatchObject({
+      status: 'RECEIVED',
+      targetLabel: '지우님',
+      receivedAt: at(1).toISOString(),
+      reviewStartedAt: null,
+      closedAt: null,
+      outcome: null,
+      submission: {
+        detail: '본인이 쓴 상세',
+        evidenceAttachmentCount: 2,
+        optionalActionResult: { status: 'SUCCEEDED', code: 'BLOCK_CREATED' },
+        seasonId: SEASON_ID,
+      },
+      appeal: null,
+    });
+    expect(received.submission.seasonLabel).not.toBeNull();
+
+    await prisma.reportCase.update({
+      where: { id: 'report-1' },
+      data: { status: 'IN_REVIEW', reviewStartedAt: at(2) },
+    });
+    expect(await detail()).toMatchObject({
+      status: 'IN_REVIEW',
+      reviewStartedAt: at(2).toISOString(),
+      closedAt: null,
+      outcome: null,
+    });
+
+    for (const [resolution, outcome] of [
+      ['DISMISSED', 'NO_ACTION'],
+      ['NO_ACTION', 'NO_ACTION'],
+      ['ACTION_TAKEN', 'ACTION_TAKEN'],
+    ] as const) {
+      await prisma.reportCase.update({
+        where: { id: 'report-1' },
+        data: { status: 'RESOLVED', closedAt: at(3), resolution },
+      });
+      const resolved = await detail();
+      expect(resolved).toMatchObject({
+        status: 'RESOLVED',
+        closedAt: at(3).toISOString(),
+        outcome,
+      });
+      expect(JSON.stringify(resolved)).not.toMatch(/DISMISSED|riskTier|HIGH|resolution|target-of/u);
+    }
+  });
+
+  it('남의 신고와 없는 신고는 같은 404다', async () => {
+    await seedReport('other-report', at(1), { reporterUserId: 'other-user' });
+
+    const others = await get('/api/reports/other-report');
+    const missing = await get('/api/reports/missing-report');
+    for (const response of [others, missing]) {
+      expect(response.status).toBe(404);
+      expect(response.body).toMatchObject({ code: 'REPORT_NOT_FOUND' });
+    }
+    expect((others.body as { message: string }).message).toBe(
+      (missing.body as { message: string }).message,
+    );
+    expect((await get('/api/reports/other-report', 'other')).status).toBe(200);
+  });
+
+  it('상세의 이의 문의는 이 신고를 가리키는 본인 문의 가운데 가장 늦은 하나다', async () => {
+    await seedReport('report-1', at(1));
+    const ticket = (id: string, createdAt: Date, data: object = {}) => ({
+      id,
+      requesterUserId: 'viewer-user',
+      category: 'APPEAL' as const,
+      appealCategory: 'REPORT_RESULT' as const,
+      subject: '이의',
+      relatedEntityId: 'report-1',
+      createdAt,
+      ...data,
+    });
+    await prisma.supportTicket.createMany({
+      data: [
+        ticket('appeal-old', at(4), { status: 'RESOLVED' }),
+        ticket('appeal-latest', at(5), { status: 'WAITING_OPERATOR' }),
+        ticket('appeal-of-other-report', at(6), { relatedEntityId: 'report-2' }),
+        ticket('appeal-of-other-member', at(7), { requesterUserId: 'other-user' }),
+        ticket('plain-ticket', at(8), { category: 'REPORT_OR_BLOCK', appealCategory: null }),
+      ],
+    });
+
+    const response = await get('/api/reports/report-1');
+    expect(reportDetailResponseSchema.parse(response.body).report.appeal).toEqual({
+      id: 'appeal-latest',
+      status: 'WAITING_OPERATOR',
+      submittedAt: at(5).toISOString(),
+    });
+  });
+
+  it('목록은 진행 상태·시즌·시즌 밖으로 거르고 거른 채로 다음 쪽을 잇는다', async () => {
+    await seedNextSeason('다음 시즌');
+    await seedReport('open-1', at(1));
+    await seedReport('review-1', at(2), { status: 'IN_REVIEW', reviewStartedAt: at(3) });
+    await seedReport('resolved-1', at(3), {
+      status: 'RESOLVED',
+      closedAt: at(4),
+      resolution: 'NO_ACTION',
+    });
+    await seedReport('next-1', at(4), { seasonId: NEXT_SEASON_ID });
+    await seedReport('no-season', at(5), { seasonId: null });
+    await seedReport('gone-season', at(6), { seasonId: 'season-that-is-gone' });
+    await seedReport('other-no-season', at(7), { reporterUserId: 'other-user', seasonId: null });
+
+    expect((await listIds('progress=OPEN')).ids).toEqual([
+      'gone-season',
+      'no-season',
+      'next-1',
+      'review-1',
+      'open-1',
+    ]);
+    expect((await listIds('progress=RESOLVED')).ids).toEqual(['resolved-1']);
+    expect((await listIds(`seasonId=${SEASON_ID}`)).ids).toEqual([
+      'resolved-1',
+      'review-1',
+      'open-1',
+    ]);
+    expect((await listIds(`seasonId=${SEASON_ID}&progress=OPEN`)).ids).toEqual([
+      'review-1',
+      'open-1',
+    ]);
+
+    const first = await listIds('seasonScope=OUTSIDE_SEASON&limit=1');
+    expect(first.ids).toEqual(['gone-season']);
+    const second = await listIds(
+      `seasonScope=OUTSIDE_SEASON&limit=1&cursor=${encodeURIComponent(first.next ?? '')}`,
+    );
+    expect(second).toEqual({ ids: ['no-season'], next: null });
+  });
+
+  it('기록 요약은 최신 시즌부터 본인 신고·조치 수를 주고 시즌 밖 수는 시즌 밖 목록의 행 수와 같다', async () => {
+    await seedNextSeason('  ');
+    await seedReport('season-1', at(1));
+    await seedReport('season-2', at(2));
+    await seedReport('next-1', at(3), { seasonId: NEXT_SEASON_ID });
+    await seedReport('no-season', at(4), { seasonId: null });
+    await seedReport('gone-season', at(5), { seasonId: 'season-that-is-gone' });
+    await seedReport('other-1', at(6), { reporterUserId: 'other-user' });
+    await prisma.seasonParticipant.updateMany({
+      where: { id: { in: ['viewer-participant', 'other-participant'] } },
+      data: { hiddenByAdminAt: at(1), hiddenReasonCode: 'SAFETY_REVIEW' },
+    });
+
+    const response = await get('/api/records/summary');
+    expect(response.status).toBe(200);
+    const summary = safetyRecordSummarySchema.parse(response.body);
+    const next = await prisma.season.findUniqueOrThrow({ where: { id: NEXT_SEASON_ID } });
+    expect(summary.seasons).toEqual([
+      {
+        seasonId: NEXT_SEASON_ID,
+        seasonLabel: `${next.academicYear}년 ${next.semester}학기`,
+        reportCount: 1,
+        enforcementCount: 0,
+      },
+      {
+        seasonId: SEASON_ID,
+        seasonLabel: expect.any(String) as string,
+        reportCount: 2,
+        enforcementCount: 1,
+      },
+    ]);
+    expect(summary.outsideSeason).toEqual({ reportCount: 2, enforcementCount: 0 });
+    expect((await listIds('seasonScope=OUTSIDE_SEASON')).ids).toHaveLength(
+      summary.outsideSeason.reportCount,
+    );
+  });
+
+  it('기록이 없으면 빈 요약이다', async () => {
+    await seedReport('other-1', at(1), { reporterUserId: 'other-user' });
+    const response = await get('/api/records/summary');
+    expect(safetyRecordSummarySchema.parse(response.body)).toEqual({
+      seasons: [],
+      outsideSeason: { reportCount: 0, enforcementCount: 0 },
+    });
+  });
+
+  it('DB는 단계와 시각·결과가 맞지 않는 신고를 거부한다', async () => {
+    await seedReport('report-1', at(1));
+    for (const data of [
+      { status: 'RESOLVED' as const },
+      { status: 'RESOLVED' as const, closedAt: at(2) },
+      { status: 'RESOLVED' as const, resolution: 'NO_ACTION' as const },
+      { status: 'IN_REVIEW' as const },
+      { reviewStartedAt: at(2) },
+      { closedAt: at(2) },
+      { resolution: 'DISMISSED' as const },
+    ]) {
+      await expect(
+        prisma.reportCase.update({ where: { id: 'report-1' }, data }),
+        JSON.stringify(data),
+      ).rejects.toThrow(/ReportCase_review_state_check/u);
+    }
+  });
+});
