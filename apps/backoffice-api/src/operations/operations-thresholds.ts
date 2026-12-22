@@ -14,6 +14,8 @@ export const OPERATIONS_THRESHOLDS = {
   highRiskReportUnreviewedAbove: 0,
   /** A high-risk report received within this window while others are still unreviewed pages again. */
   highRiskReportAddedWindowSeconds: 3 * 60,
+  /** An open privacy request with less than this left until its ten-day deadline pages (SC-R4). */
+  privacyRequestDueSoonSeconds: 3 * 24 * 60 * 60,
 } as const;
 
 /** How often the collector reads the queues (D-BOF6: about two minutes from receipt to Slack). */

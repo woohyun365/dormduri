@@ -23,13 +23,4 @@ export class SupportTicketDetailQuery {
     const messages = await this.repository.listMessages({ ticketId: ticket.id });
     return toSupportTicketDetailResponse({ ticket, messages });
   }
-
-  async getOperations(ticketId: string): Promise<SupportTicketDetailResponse> {
-    const ticket = await this.repository.findById({ id: ticketId });
-    if (!ticket) {
-      throw supportErrors.ticketNotFound();
-    }
-    const messages = await this.repository.listMessages({ ticketId: ticket.id });
-    return toSupportTicketDetailResponse({ ticket, messages });
-  }
 }

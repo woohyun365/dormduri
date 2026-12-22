@@ -1,5 +1,9 @@
 import { EventEmitter } from 'node:events';
 import type { ConfigType } from '@nestjs/config';
+import {
+  NOTIFICATION_OUTBOX_CHANNEL_BASE,
+  notificationOutboxChannel,
+} from '@repo/notifications-data-access';
 import type { ClientConfig, Notification } from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type databaseConfig from '../../platform/database/database.config.js';
@@ -258,6 +262,15 @@ describe('RealtimeListenConnectionService', () => {
     expect(realtimeListenChannelName('socket.io', 'it_suite_other')).not.toBe(scoped);
     expect(setup({ runtimeSchema: 'it_suite_0123' }).service.channelName('socket.io')).toBe(scoped);
   });
+
+  it.each([null, 'public', 'it_suite_0123'])(
+    'listens on the notification channel the backoffice API signals on schema %s',
+    (schema) => {
+      expect(notificationOutboxChannel(schema)).toBe(
+        realtimeListenChannelName(NOTIFICATION_OUTBOX_CHANNEL_BASE, schema),
+      );
+    },
+  );
 
   it('a ping that answers keeps the connection; one that hangs past the timeout counts as a loss and reconnects', async () => {
     const { service, clients, metrics } = setup();

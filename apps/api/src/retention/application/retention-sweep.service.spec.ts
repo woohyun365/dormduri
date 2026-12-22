@@ -9,7 +9,11 @@ vi.mock('@repo/database/sql', async (importOriginal) => ({
 }));
 
 function makeObservability() {
-  return { emitSweep: vi.fn().mockResolvedValue(undefined), recordDisposalTaskRun: vi.fn() };
+  return {
+    emitSweep: vi.fn().mockResolvedValue(undefined),
+    recordDisposalTaskRun: vi.fn(),
+    recordClockNotStarted: vi.fn(),
+  };
 }
 
 // The batch transaction hands the task a client that only has to accept the statement timeout here.
@@ -110,6 +114,34 @@ describe('RetentionSweepService', () => {
       'auth-login-attempt',
       { disposedCount: 0, overdueSeconds: 86_400 },
     );
+  });
+
+  it('기준 시각이 없는 오래된 행을 세는 작업은 돌 때도 꺼져 있을 때도 그 수를 기록하고, 세지 않는 작업은 기록하지 않는다', async () => {
+    const observability = makeObservability();
+    const service = new RetentionSweepService(
+      makeTransactionalWorker() as never,
+      new RetentionTargetHandlerRegistry(),
+      observability as never,
+    );
+    const task: RetentionDisposalTask = {
+      name: 'support-ticket',
+      disposeBatch: vi.fn().mockResolvedValue(0),
+      findOldestDueAt: vi.fn().mockResolvedValue(null),
+    };
+
+    await service.runDisposalTask(task, now, Number.POSITIVE_INFINITY);
+    await service.observeDisposalTask(task, now);
+    expect(observability.recordClockNotStarted).not.toHaveBeenCalled();
+
+    const counted = { ...task, countClockNotStarted: vi.fn().mockResolvedValue(0) };
+    await service.runDisposalTask(counted, now, Number.POSITIVE_INFINITY);
+    counted.countClockNotStarted.mockResolvedValue(3);
+    await service.observeDisposalTask(counted, now);
+    // Zero is recorded too: the gauge has to come down when the last such row is closed.
+    expect(observability.recordClockNotStarted.mock.calls).toEqual([
+      ['support-ticket', 0],
+      ['support-ticket', 3],
+    ]);
   });
 
   it('sweep 끝 snapshot은 retention_worker 연결로 archive job backlog를 낸다', async () => {

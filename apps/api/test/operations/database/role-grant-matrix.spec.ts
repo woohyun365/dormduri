@@ -522,8 +522,10 @@ describe('DB role grant table', () => {
     // Backoffice roles reach the admin tables; other tables arrive per feature, each adding only the tables, columns and
     // actions its production call sites use (infra/database/README.md, new role step; decision D-BOF4). The next case
     // bounds what any feature may add. The legal feature adds the legal drafts and versions, never "UserAccount"; the
-    // operations overview and queue collector read the queue state and time columns of tickets and reports only; the
-    // notice feature writes notices and deletes drafts, and never reads who closed one ("NoticeDismissal").
+    // operations overview and queue collector read the queue state and time columns of reports only; the notice feature
+    // writes notices and deletes drafts, and never reads who closed one ("NoticeDismissal"); the support feature reads
+    // tickets and their messages, moves the state and time columns, and adds messages and member notifications. It reads
+    // no notification payload or read time and no mail consent, and deletes none of them.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
@@ -531,11 +533,17 @@ describe('DB role grant table', () => {
         .map(describeRow),
     ).toEqual([
       'ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt',
-      'SupportTicket,backoffice_runtime,SELECT,status lastMessageAt',
+      'SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt closedAt createdAt',
+      'SupportTicket,backoffice_runtime,UPDATE,status statusChangedAt closedAt lastMessageAt updatedAt',
+      'SupportTicketMessage,backoffice_runtime,SELECT INSERT,',
       'LegalDocumentVersion,backoffice_runtime,SELECT INSERT,',
       'LegalDocumentVersion,backoffice_runtime,UPDATE,withdrawnAt updatedAt',
       'LegalDocumentDraft,backoffice_runtime,SELECT INSERT UPDATE,',
       'GlobalNotice,backoffice_runtime,SELECT INSERT UPDATE DELETE,',
+      'UserNotification,backoffice_runtime,SELECT,id recipientUserId sourceEventKey',
+      'UserNotification,backoffice_runtime,INSERT,',
+      'NotificationOutboxEvent,backoffice_runtime,SELECT,id',
+      'NotificationOutboxEvent,backoffice_runtime,INSERT,',
     ]);
     expect(
       matrix

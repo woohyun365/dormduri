@@ -242,7 +242,7 @@ describe('synthetic account integration', () => {
       ).toBe(1);
     });
 
-    it('합성 계정은 자기 문의 목록만 읽고, 문의 상세·작성·이어 쓰기·메일 끄기는 거부된다', async () => {
+    it('합성 계정은 자기 문의 목록만 읽고, 문의 상세·작성·이어 쓰기·메일 켜기와 끄기는 거부된다', async () => {
       const { userId } = await createSynthetic();
       await fixture.seedVerifiedUser({
         userId: 'member-a',
@@ -273,6 +273,11 @@ describe('synthetic account integration', () => {
           'patch',
           '/api/support/tickets/ticket-own/email-reply-consent',
           { emailReplyConsent: false },
+        ],
+        [
+          'patch',
+          '/api/support/tickets/ticket-own/email-reply-consent',
+          { emailReplyConsent: true },
         ],
       ] as const) {
         const response = await request(fixture.httpServer)

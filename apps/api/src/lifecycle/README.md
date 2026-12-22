@@ -13,8 +13,9 @@
 - `LIFECYCLE_BOUNDARY_SCHEDULE`: season boundary schedule provider token이다.
 - `LifecycleSweepTaskPort`: 상태 전이 task adapter가 구현하는 port다. task별 DB transaction/ACID 책임은 owning domain service에 남는다.
 - Retention archive job 단계와 파기 작업 실행은 `RetentionModule`이 export하는 `RETENTION_SWEEP_PORT` narrow surface를 통해 연결한다. 끝에 같은 port로 archive job·key gauge를 낸다.
-- 데이터 owner의 파기 작업(지금은 `AuthOperationsModule`의 `AuthRetentionDisposalTasks`)은 보존 contract `retention/disposal`의 `RetentionDisposalTask`를 구현하고, 이 module이 `RETENTION_SWEEP_TASKS`에 넘긴다.
+- 데이터 owner의 파기 작업(지금은 `AuthOperationsModule`의 `AuthRetentionDisposalTasks`와 support의 상수 `SUPPORT_TICKET_DISPOSAL_TASKS`)은 보존 contract `retention/disposal`의 `RetentionDisposalTask`를 구현하고, 이 module이 `RETENTION_SWEEP_TASKS`에 넘긴다.
 - Social-safety bookmark expiration cleanup은 owning service를 lifecycle task adapter로 감싼다.
+- 14일 동안 회원 글이 없는 문의의 자동 닫힘(`supportTicketAutoClose`)은 `SupportModule`이 export하는 `CloseIdleSupportTicketsCommand`를 lifecycle task adapter로 감싼다. 한 번에 100건까지 닫는다.
 - 법적 문서 개정 안내(`legalRevisionNoticeSweep`, 마지막 순서)는 `LegalModule`의 `LegalRevisionNoticeCommand`에 `AuthModule`이 export하는 `AuthMailOutboxWriter`의 개정 안내 appender를 넘긴다. legal은 auth mail을 import하지 않는다. 반대 방향으로 auth 메일 dispatcher는 발송 직전 판 철회 확인에 legal의 plain 함수 `isLegalRevisionNoticeLive` 하나만 부른다.
 
 ## Directory responsibilities
@@ -31,7 +32,7 @@
 - `lifecycle-boundary-schedule.port.ts`: season/date boundary cron job contract.
 - `lifecycle-sweep.tokens.ts`: DI token owner.
 - `lifecycle-sweep.types.ts`·`retention-sweep.types.ts`: 두 sweep의 result/task result type owner.
-- `adapters/lifecycle-sweep-tasks.adapter.ts`: matches/chat/season-participants/social-safety/legal domain service·port를 ordered task port로 감싸는 composition adapter.
+- `adapters/lifecycle-sweep-tasks.adapter.ts`: matches/chat/season-participants/social-safety/support/legal domain service·port를 ordered task port로 감싸는 composition adapter.
 - `adapters/retention-sweep-tasks.adapter.ts`: retention archive job 단계와 넘겨받은 파기 작업을 retention sweep 순서로 놓는 adapter.
 - `adapters/season-boundary-schedule.adapter.ts`: season boundary schedule을 lifecycle port로 감싸는 adapter.
 

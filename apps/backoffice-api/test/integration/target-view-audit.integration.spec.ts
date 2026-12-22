@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TargetViewAudit, type TargetView } from '../../src/audit/target-view-audit.js';
 import {
@@ -26,13 +27,20 @@ describe('target-view audit and the bulk view signal (OA-R7, OA-R12)', () => {
     targetId,
     purpose: 'REPORT_REVIEW',
   });
-  const view = (target: TargetView) => test.prisma.$transaction((tx) => audit.record(tx, target));
+  const view = (target: TargetView) =>
+    audit.open(test.prisma, (_tx, recordView) => recordView(target));
   const bulkViews = async () =>
     Number(
       /backoffice_security_events_total\{event="bulk_target_view"[^}]*\} (\d+)/u.exec(
         await test.metrics.render(),
       )?.[1],
     );
+  const waitsForAdvisoryLock = async () =>
+    (
+      await sandbox.admin.query(
+        `SELECT 1 FROM pg_locks WHERE "locktype" = 'advisory' AND NOT "granted" LIMIT 1`,
+      )
+    ).rowCount === 1;
   const rowsFor = async (targetId: string) =>
     (
       await sandbox.admin.query<Record<string, unknown>>(
@@ -124,6 +132,40 @@ describe('target-view audit and the bulk view signal (OA-R7, OA-R12)', () => {
        WHERE "action" = 'TARGET_VIEW' AND "actorAccountId" = $1`,
       [heavy.accountId],
     );
+    await view(viewOf(heavy));
+    expect(await bulkViews()).toBe(before + 1);
+  });
+
+  it('counts two views opened at once one after the other, so the 31st raises one event', async () => {
+    const heavy = await inviteOperator(test, owner, 'twice-viewer@backoffice.test');
+    for (let index = 0; index < 29; index += 1) await view(viewOf(heavy));
+    const before = await bulkViews();
+
+    let second: Promise<void> | undefined;
+    await audit.open(test.prisma, async (_tx, recordView) => {
+      await recordView(viewOf(heavy));
+      let done = false;
+      second = view(viewOf(heavy)).finally(() => {
+        done = true;
+      });
+      // The first commits only once the second waits for it; without the lock the second would finish here, uncounted.
+      while (!done && !(await waitsForAdvisoryLock())) await sleep(10);
+    });
+    await second;
+    expect(await bulkViews()).toBe(before + 1);
+  });
+
+  it('raises no event for the 31st view when its read rolls back', async () => {
+    const heavy = await inviteOperator(test, owner, 'undone-viewer@backoffice.test');
+    for (let index = 0; index < 30; index += 1) await view(viewOf(heavy));
+    const before = await bulkViews();
+    await expect(
+      audit.open(test.prisma, async (_tx, recordView) => {
+        await recordView(viewOf(heavy));
+        throw new Error('the route failed after the audit');
+      }),
+    ).rejects.toThrow('the route failed after the audit');
+    expect(await bulkViews()).toBe(before);
     await view(viewOf(heavy));
     expect(await bulkViews()).toBe(before + 1);
   });

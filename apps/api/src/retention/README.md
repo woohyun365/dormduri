@@ -44,7 +44,7 @@ Retention core는 queue/case/vault boundary를 소유한다. Source row의 의�
 
 ## Observability and operations runbook
 
-Retention observability는 파기 작업의 실행 결과와 archive job backlog를 count/status/error-code 중심의 metric과 alert candidate signal로 변환한다. 작업별 성공 시각과 실패 수는 lifecycle의 background job metric(`retention_sweep` job)이 맡는다. 이 layer는 retained payload 원문, identifier payload, key 값을 로그나 metric에 포함하지 않는다. Backlog gauge(`api_retention_backlog_total`)는 `target` `identity_key_version`·`vault_key_version`에 key version 이름(`state`)별로 payload가 남은 행 수를 내고, 앞 sweep에 있다가 사라진 version은 0으로 쓴다. API를 다시 시작하면 그 기억이 없어 0이 된 version의 series가 다시 나오지 않는다.
+Retention observability는 파기 작업의 실행 결과와 archive job backlog를 count/status/error-code 중심의 metric과 alert candidate signal로 변환한다. 작업별 성공 시각과 실패 수는 lifecycle의 background job metric(`retention_sweep` job)이 맡는다. 이 layer는 retained payload 원문, identifier payload, key 값을 로그나 metric에 포함하지 않는다. Backlog gauge(`api_retention_backlog_total`)는 `target` `identity_key_version`·`vault_key_version`에 key version 이름(`state`)별로 payload가 남은 행 수를 내고, 앞 sweep에 있다가 사라진 version은 0으로 쓴다. 기한이 시작되지 않은 행을 세는 파기 작업(지금은 문의)이 있으면 그 작업 이름을 `target`, `clock_not_started`를 `state`로 그 수를 낸다. API를 다시 시작하면 그 기억이 없어 0이 된 version의 series가 다시 나오지 않는다.
 
 ### Metric/alert ownership
 
@@ -60,6 +60,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 - `RETENTION_ARCHIVE_MANUAL_REVIEW`: `ArchiveJob`이 manual-review 상태로 이동했다. target handler owner domain의 source row transformation, retry history, last error code를 확인한다.
 - `RETENTION_RETRY_EXHAUSTED`: archive retry budget이 소진됐다. 같은 target의 반복 실패 원인, worker crash loop, TypedSQL claim lease, source handler idempotency를 확인한다.
 - `RETENTION_KEY_UNAVAILABLE`: 보관할 용도의 공개키를 찾지 못했다. 용도별 공개키·key version env(secret 묶음), key rotation history를 확인한다.
+- 기한이 시작되지 않은 행이 오래 남음(Prometheus `RetentionClockNotStarted`): 만든 지 1년이 넘도록 닫히지 않은 문의가 있다. 파기는 닫힌 때부터 세므로 백오피스에서 그 문의를 처리해 닫는다.
 - 파기 작업이 기한을 넘김(Prometheus `RetentionTaskOverdue`·`RetentionWithdrawalAnchorOverdue`): `api_retention_task_overdue_seconds`의 `task` label로 작업을 찾고, 같은 작업의 실패 수(`api_background_job_task_failures_total`), 꺼 둔 작업 목록(`LIFECYCLE_SWEEP_DISABLED_TASKS`), batch가 120초 run 상한에서 밀렸는지 확인한다. 작업 실패는 `<sweep> task <작업 이름> failed` error log 한 줄로 남는다. 파기 작업은 retained payload를 읽지 않고 기한·key 열로만 지운다.
 
 ### Worker count and RDS signals

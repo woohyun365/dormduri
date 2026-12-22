@@ -34,6 +34,17 @@ groups:
           summary: 보존 archive job이 수동 검토를 기다립니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
+      # 만든 지 1년이 지나도록 닫히지 않은 문의는 종결 시각이 없어 파기 기한이 오지 않는다. 기한 지남 경보는 이런 행을 보지 못한다.
+      - alert: RetentionClockNotStarted
+        expr: max(api_retention_backlog_total{state="clock_not_started"}) > 0
+        for: 30m
+        labels:
+          severity: warning
+          service: api
+        annotations:
+          summary: 만든 지 1년이 넘도록 닫히지 않은 문의가 있습니다.
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
+
       # 나이는 파기 조회와 같은 제외 조건으로 잰다: 끝나지 않은 신고·법적 보존으로 남긴 행은 세지 않는다. 꺼진 작업도
       # retention_sweep이 나이를 계속 낸다.
       - alert: RetentionTaskOverdue

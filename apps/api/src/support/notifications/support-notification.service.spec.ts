@@ -36,32 +36,4 @@ describe('SupportNotificationService', () => {
       }),
     ]);
   });
-
-  it('operator reply 알림은 body/email 없이 ticket status만 전달한다', async () => {
-    const writer: Mocked<NotificationWriterPort> = {
-      appendNotification: vi
-        .fn()
-        .mockResolvedValue({ notificationId: 'notification-1', created: true }),
-    };
-    const service = new SupportNotificationService(writer);
-    const tx = {} as never;
-
-    await service.appendTicketReplied({
-      tx,
-      requesterUserId: 'user-1',
-      operatorUserId: 'operator-1',
-      supportTicketId: 'ticket-1',
-      supportTicketMessageId: 'message-1',
-      status: 'WAITING_USER',
-      occurredAt: new Date('2026-06-08T00:00:00.000Z'),
-    });
-
-    const payload = writer.appendNotification.mock.calls[0]?.[1].payload;
-    expect(payload).toEqual({
-      status: 'WAITING_USER',
-      occurredAt: '2026-06-08T00:00:00.000Z',
-    });
-    expect(payload).not.toHaveProperty('body');
-    expect(payload).not.toHaveProperty('email');
-  });
 });

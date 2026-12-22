@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AuthRetentionDisposalTasks } from '../../../src/auth/operations/cleanup/auth-retention-disposal.tasks.js';
+import { SUPPORT_TICKET_DISPOSAL_TASKS } from '../../../src/support/retention/support-ticket-disposal.tasks.js';
 import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
 import { RETENTION_MODEL_CATALOGUE } from '../../../src/retention/catalogue/retention-catalogue.models.js';
 import { RETENTION_OUTSIDE_DATABASE_CATALOGUE } from '../../../src/retention/catalogue/retention-catalogue.outside-database.js';
@@ -412,7 +413,7 @@ describe('retention catalogue', () => {
 
     expect(findPeriodViolations(policy, privacyRows, CATALOGUE)).toEqual([
       'UserBlock: no cited privacy policy row says 3년 (풀었거나 한 명이 탈퇴한 차단)',
-      'SupportTicket: no cited policy row says 1년 (종결 뒤 1년(신고·차단·이의 신청 분류는 3년)이 지난 문의)',
+      'SupportTicket: no cited policy row says 1년 (종결 뒤 1년이 지난 일반 문의(신고·차단·이의 신청 분류 제외))',
     ]);
   });
 
@@ -428,7 +429,6 @@ describe('retention catalogue', () => {
       'SeasonOperationAuditEvent #1220',
       'SeasonParticipant #1220',
       'SeasonParticipantProfileHistory #1220',
-      'SupportTicket #1220',
       'UserAccount #1220',
       'UserBlock #1220',
       'UserBookmark #1219',
@@ -451,6 +451,7 @@ describe('retention catalogue', () => {
     const run = [
       ...RETENTION_CORE_DISPOSAL_TASKS,
       ...new AuthRetentionDisposalTasks(AUTH_RETENTION_SETTINGS).all,
+      ...SUPPORT_TICKET_DISPOSAL_TASKS,
     ].map((task) => task.name);
 
     expect(new Set(run).size).toBe(run.length);

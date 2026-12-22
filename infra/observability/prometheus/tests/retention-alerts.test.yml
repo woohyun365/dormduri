@@ -51,6 +51,30 @@ tests:
               summary: 보존 archive job이 수동 검토를 기다립니다.
               runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
+  # 두 문의 파기 작업 가운데 하나라도 30분 넘게 1년 지난 열린 문의를 세면 울리고, 닫히면 그친다. 다른 상태의 값은 세지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_retention_backlog_total{job="api",target="support-ticket",state="clock_not_started"}'
+        values: '0x60'
+      - series: 'api_retention_backlog_total{job="api",target="support-incident-ticket",state="clock_not_started"}'
+        values: '0 1x40 0x20'
+      - series: 'api_retention_backlog_total{job="api",target="archive_jobs",state="due"}'
+        values: '5x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: RetentionClockNotStarted
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: RetentionClockNotStarted
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 만든 지 1년이 넘도록 닫히지 않은 문의가 있습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 42m
+        alertname: RetentionClockNotStarted
+        exp_alerts: []
+
   # auth-security-event는 1분에 24시간째, 2분에 24시간 1초를 넘고 4분에 다 지워진다. anchor는 1분에 1시간째(탈퇴 5일),
   # 2분에 넘는다. anchor의 1시간 넘김은 24시간 경고 기준에는 들지 않는다.
   - interval: 1m

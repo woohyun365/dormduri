@@ -34,5 +34,10 @@ export const RETENTION_ACCESS_LOG_RETENTION_DAYS = THREE_YEARS_DAYS;
 /** DR-R19: verification code mail rows, 90 days after delivery ended (or after expiry when it never ended). */
 export const AUTH_VERIFICATION_MAIL_RETENTION_DAYS = 90;
 
+/** Policy row #8: closed support tickets. A ticket about a personal data request has no longer period. */
+export const SUPPORT_TICKET_RETENTION_DAYS = ONE_YEAR_DAYS;
+/** Policy row #8: closed support tickets about a report, a block or an appeal. */
+export const SUPPORT_INCIDENT_TICKET_RETENTION_DAYS = THREE_YEARS_DAYS;
+
 /** DR-R22: chat realtime outbox, the replay window. */
 export const CHAT_REALTIME_REPLAY_WINDOW_DAYS = 7;

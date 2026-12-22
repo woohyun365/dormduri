@@ -8,15 +8,20 @@ import {
   notificationPayloadSchemaByKind,
   type NotificationCreatedEvent,
 } from '@repo/notifications-contract';
+import { notificationSourceEventKeys } from '@repo/notifications-data-access';
+import { replyToSupportTicket } from '@repo/support-data-access';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
 import { ChatService } from '../../../src/chat/application/chat.service.js';
 import {
   NOTIFICATION_REALTIME_PUBLISHER,
   type NotificationRealtimePublisherPort,
 } from '../../../src/notifications/application/ports/notification-realtime-publisher.port.js';
+import {
+  NOTIFICATION_WRITER,
+  type NotificationWriterPort,
+} from '../../../src/notifications/application/ports/notification-writer.port.js';
 import { NotificationOutboxDispatcherService } from '../../../src/notifications/outbox/notification-dispatcher.service.js';
 import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../../src/privacy/deidentification/deidentified-display.policy.js';
-import { SupportService } from '../../../src/support/application/support.service.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import { expectPrismaQueryBudget } from '../_support/integration-query-budget.js';
@@ -46,7 +51,7 @@ describe('Notifications integration', () => {
   let prisma: PrismaService;
   let chatService: ChatService;
   let authSessionService: AuthSessionService;
-  let supportService: SupportService;
+  let notificationWriter: NotificationWriterPort;
   let dispatcher: NotificationOutboxDispatcherService;
   let publisher: NotificationRealtimePublisherPort;
   let httpServer: Parameters<typeof request>[0];
@@ -63,7 +68,7 @@ describe('Notifications integration', () => {
     prisma = prismaService;
     chatService = app.get(ChatService);
     authSessionService = app.get(AuthSessionService);
-    supportService = app.get(SupportService);
+    notificationWriter = app.get<NotificationWriterPort>(NOTIFICATION_WRITER);
     dispatcher = app.get(NotificationOutboxDispatcherService);
     publisher = app.get<NotificationRealtimePublisherPort>(NOTIFICATION_REALTIME_PUBLISHER);
   });
@@ -400,9 +405,25 @@ describe('Notifications integration', () => {
   it('문의 접수·운영팀 답변·신고 접수는 사건마다 받은 회원에게 알림 하나를 쓰고 보낸 사람을 서비스·운영팀으로 보인다', async () => {
     const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
     const ticketId = await createSupportTicket(userAToken, '알림 제목 확인 문의');
-    await supportService.replyAsOperator(authContext('user-b'), ticketId, {
-      body: '운영팀 답변 본문',
-      status: 'WAITING_USER',
+    // What the backoffice API writes for an answer: the ticket library and the shared writer in one transaction.
+    const now = await prisma.getDatabaseNow();
+    await prisma.$transaction(async (tx) => {
+      const answer = await replyToSupportTicket(tx, {
+        ticketId,
+        actor: { type: 'OPERATOR', auditEventId: 'audit-notifications-integration' },
+        body: '운영팀 답변 본문',
+        status: 'WAITING_USER',
+        now,
+      });
+      await notificationWriter.appendNotification(tx, {
+        kind: 'SUPPORT_TICKET_REPLIED',
+        recipientUserId: answer.requesterUserId,
+        sender: { type: 'OPERATOR' },
+        sourceEventKey: notificationSourceEventKeys.supportTicketReplied(answer.messageId),
+        targetId: ticketId,
+        payload: { status: 'WAITING_USER', occurredAt: now.toISOString() },
+        occurredAt: now,
+      });
     });
     const reportResponse = await request(httpServer)
       .post('/api/reports')
@@ -455,39 +476,6 @@ describe('Notifications integration', () => {
     });
     expect(JSON.stringify(body)).not.toContain('user-a');
     expect(JSON.stringify(body)).not.toContain('user-b');
-  });
-
-  it('답변 둘과 해결은 알림 셋이고, 해결된 문의를 다시 해결해도 늘지 않으며, 다시 열린 문의가 또 해결되면 새 알림이 생긴다', async () => {
-    const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
-    const ticketId = await createSupportTicket(userAToken, '두 번 해결되는 문의');
-    const resolvedCount = () =>
-      prisma.userNotification.count({
-        where: { targetId: ticketId, kind: 'SUPPORT_TICKET_REPLIED' },
-      });
-
-    for (const body of ['첫 답변', '둘째 답변']) {
-      await supportService.replyAsOperator(authContext('user-b'), ticketId, {
-        body,
-        status: 'WAITING_USER',
-      });
-    }
-    await supportService.resolveAsOperator(authContext('user-b'), ticketId, { status: 'RESOLVED' });
-    await expect(resolvedCount()).resolves.toBe(3);
-
-    await supportService.resolveAsOperator(authContext('user-b'), ticketId, { status: 'RESOLVED' });
-    await expect(resolvedCount()).resolves.toBe(3);
-
-    await request(httpServer)
-      .post(`/api/support/tickets/${ticketId}/messages`)
-      .set('Authorization', `Bearer ${userAToken}`)
-      .send({ body: '아직 해결되지 않았습니다.' })
-      .expect(201);
-    await supportService.resolveAsOperator(authContext('user-b'), ticketId, { status: 'RESOLVED' });
-    await expect(resolvedCount()).resolves.toBe(4);
-    // The created notification and the four replied ones, each with its outbox row.
-    await expect(
-      prisma.notificationOutboxEvent.count({ where: { notification: { targetId: ticketId } } }),
-    ).resolves.toBe(5);
   });
 
   it('보낸 회원이 탈퇴했거나 계정이 지워졌으면 탈퇴 표시를 쓰고 회원 id를 내보내지 않는다', async () => {

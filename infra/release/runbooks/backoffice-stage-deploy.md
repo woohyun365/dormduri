@@ -32,7 +32,7 @@ API는 migration을 실행하지 않는다. 운영 DB schema는 `api-cd`만 바�
   node에 보낸다. 첫 owner 등록 code document는 어느 CD role도 보내지 못한다(Owner 관리 권한만). 정책 원본은
   [`infra/aws/iam/backoffice-*`](../../aws/iam/)이고 `infra/aws/scripts/policy-templates.test.mjs`가 고정한다.
 - 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 backoffice 목록)는 두 Dockerfile이 복사하는 경로(`apps/backoffice-*/**`, `packages/{database,shared,tsconfig,
-eslint-config}/**`, `packages/legal/{contract,util}/**`, `packages/{profile,account}/contract/**`, `packages/retention/data-access/**`, root manifest·lockfile, `.dockerignore`, `apps/api/docker/rds-ca-bundle.sha256`), 백오피스 host 묶음(`infra/backoffice-host/compose.yml`·`alloy/**`·`ingress/**`·`ssm/**`. 같은
+eslint-config}/**`, `packages/legal/{contract,util}/**`, `packages/{profile,account,notifications}/contract/**`, `packages/{retention,notifications,support}/data-access/**`, root manifest·lockfile, `.dockerignore`, `apps/api/docker/rds-ca-bundle.sha256`), 백오피스 host 묶음(`infra/backoffice-host/compose.yml`·`alloy/**`·`ingress/**`·`ssm/**`. 같은
   구성 요소의 `scripts/`·`test/`·`runbooks/`·README는 빠진다),
   deploy document가 담는 `infra/user-host/api/ssm/secret_bundle.py`, 이 workflow·그것이 부르는 CD 공통 단계 action
   (`.github/actions/cd-*`, 외부 smoke·되돌림 둘은 쓰지 않음)·상위 배포 workflow다. Concurrency group은 `backoffice-host-production`
@@ -272,17 +272,32 @@ Alertmanager → Slack 고정 형식으로 온다(규칙 `infra/observability/pr
 `@channel`이 붙지 않는다. 알림에는 수와 시간만 있고 문의·신고·회원 정보는 없으므로, 내용은 백오피스 첫 화면의 운영 요약과 각 업무 화면에서
 본다.
 
-| 경보                                 | 대응                                                                                                                                                                    |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HighRiskReportUnreviewed`           | 미검토 고위험 신고가 생겼다. 신고 화면에서 고위험 신고를 먼저 검토한다. 검토하면(신고가 접수 상태를 벗어나면) 다음 수집에서 풀린다                                      |
-| `HighRiskReportAdded`                | 위 경보가 울리는 동안 고위험 신고가 더 들어왔다. 새 접수가 3분 안 간격으로 이어지면 5분마다 다시 오고, 새 접수가 3분 없으면 풀림 알림 없이 풀린다                       |
-| `HighRiskReportWaitExceeded`         | 고위험 신고가 4시간 넘게 검토되지 않았다. 담당자를 정해 바로 검토한다                                                                                                   |
-| `ReportCaseWaitExceeded`             | 위험도와 상관없이 신고가 24시간 넘게 검토되지 않았다. 신고 queue를 오래된 순으로 처리한다                                                                               |
-| `SupportTicketWaitExceeded`          | 운영자 답을 24시간 넘게 기다리는 문의가 있다. 문의 화면에서 오래된 문의부터 답한다                                                                                      |
-| `BackofficeOperationsCollectorStale` | 장애 channel로 온다. 수집기가 10분 넘게 성공하지 않아 위 경보가 빠질 수 있다. 백오피스 API log의 `backoffice_operations_collector_failed`(오류 종류만)와 DB 연결을 본다 |
+| 경보                                 | 대응                                                                                                                                                                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `HighRiskReportUnreviewed`           | 미검토 고위험 신고가 생겼다. 신고 화면에서 고위험 신고를 먼저 검토한다. 검토하면(신고가 접수 상태를 벗어나면) 다음 수집에서 풀린다                                                                                       |
+| `HighRiskReportAdded`                | 위 경보가 울리는 동안 고위험 신고가 더 들어왔다. 새 접수가 3분 안 간격으로 이어지면 5분마다 다시 오고, 새 접수가 3분 없으면 풀림 알림 없이 풀린다                                                                        |
+| `HighRiskReportWaitExceeded`         | 고위험 신고가 4시간 넘게 검토되지 않았다. 담당자를 정해 바로 검토한다                                                                                                                                                    |
+| `ReportCaseWaitExceeded`             | 위험도와 상관없이 신고가 24시간 넘게 검토되지 않았다. 신고 queue를 오래된 순으로 처리한다                                                                                                                                |
+| `SupportTicketWaitExceeded`          | 운영자 답을 24시간 넘게 기다리는 문의가 있다. 문의 화면에서 오래된 문의부터 답한다                                                                                                                                       |
+| `SupportPrivacyRequestDueSoon`       | 처리 기한(받은 날부터 10일)이 3일 안으로 남았거나 지난 개인정보 요청이 있다. 문의 화면에서 기한이 가까운 요청부터 [개인정보 요청 처리](#개인정보-요청-처리)대로 답한다. 그 요청을 해결하거나 닫으면 다음 수집에서 풀린다 |
+| `BackofficeOperationsCollectorStale` | 장애 channel로 온다. 수집기가 10분 넘게 성공하지 않아 위 경보가 빠질 수 있다. 백오피스 API log의 `backoffice_operations_collector_failed`(오류 종류만)와 DB 연결을 본다                                                  |
 
 백오피스 API를 배포하거나 다시 시작하는 동안에는 지표가 잠깐 비거나 0이 되어, 울리던 운영 경보가 풀림 알림을 보낸 뒤 다음 수집에서 다시
 울릴 수 있다. 배포 중에 온 풀림 알림은 처리되었다는 뜻이 아니므로, 배포가 끝나면 백오피스 첫 화면의 운영 요약에서 대기가 남았는지 본다.
+
+### 개인정보 요청 처리
+
+열람·정정·삭제·처리정지 요청은 받은 날부터 10일 안에 결과를 답변 메시지로 알린다
+([support-communication.md SC-R4](../../../docs/policies/support-communication.md)). 답변에는 다음을 적는다.
+
+| 경우                                 | 답변에 적는 것                                          |
+| ------------------------------------ | ------------------------------------------------------- |
+| 처리했다                             | 무엇을 열람하게 했거나 고치고 지우고 멈췄는지           |
+| 10일 안에 열람하게 할 수 없다        | 늦어지는 이유. 이유가 없어지면 바로 열람하게 한다       |
+| 열람을 제한하거나 요구를 받지 않는다 | 받지 않는 이유와 이의를 제기하는 방법(문의의 이의 신청) |
+
+열람이 늦어진다고 알린 요청은 해결로 바꾸지 않는다. 해결하면 기한 표시와 경보에서 빠지므로, 열람하게 한 뒤에 해결한다. 문의에는 요청한
+회원의 다른 개인정보나 다른 회원의 정보를 옮겨 적지 않는다.
 
 ## 비상 절차
 

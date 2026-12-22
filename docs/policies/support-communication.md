@@ -23,24 +23,25 @@
 
 ## 지원 카테고리 baseline
 
-| 카테고리    | 예시                                     | 연결 policy                                     |
-| ----------- | ---------------------------------------- | ----------------------------------------------- |
-| 계정/인증   | 로그인, 이메일 인증, 비밀번호, 탈퇴      | authentication.md / data-retention.md           |
-| 시즌/기숙사 | 시즌 등록, 기숙사 선택, 참여 철회        | season-lifecycle.md / season-participation.md   |
-| 매칭/채팅   | 요청, 확정, 대화, read-only 전환         | matching-lifecycle.md / chat-lifecycle.md       |
-| 신고/차단   | 신고 접수 상태, 차단 관리                | incident-enforcement.md / matching-lifecycle.md |
-| 이의 신청   | 제재/임시조치/신고 처리 결과 재검토 요청 | incident-enforcement.md                         |
-| 기타/버그   | 위 카테고리에 속하지 않는 운영 문의      | support                                         |
+| 카테고리      | 예시                                     | 연결 policy                                     |
+| ------------- | ---------------------------------------- | ----------------------------------------------- |
+| 계정/인증     | 로그인, 이메일 인증, 비밀번호, 탈퇴      | authentication.md / data-retention.md           |
+| 시즌/기숙사   | 시즌 등록, 기숙사 선택, 참여 철회        | season-lifecycle.md / season-participation.md   |
+| 매칭/채팅     | 요청, 확정, 대화, read-only 전환         | matching-lifecycle.md / chat-lifecycle.md       |
+| 신고/차단     | 신고 접수 상태, 차단 관리                | incident-enforcement.md / matching-lifecycle.md |
+| 이의 신청     | 제재/임시조치/신고 처리 결과 재검토 요청 | incident-enforcement.md                         |
+| 개인정보 요청 | 열람, 정정, 삭제, 처리정지               | 이 문서 SC-R4                                   |
+| 기타/버그     | 위 카테고리에 속하지 않는 운영 문의      | support                                         |
 
 ## Support ticket lifecycle
 
-| 상태               | 의미                               | 사용자-facing 동작                                         |
-| ------------------ | ---------------------------------- | ---------------------------------------------------------- |
-| `OPEN`             | 접수 완료, 아직 답변 없음          | 접수 확인 알림 가능                                        |
-| `WAITING_USER`     | 추가 정보 요청                     | 사용자가 답변/첨부 보완 가능                               |
-| `WAITING_OPERATOR` | 사용자가 보완했고 운영자 확인 대기 | 중복 제출을 막고 기존 ticket thread에 누적                 |
-| `RESOLVED`         | 답변 또는 처리 완료                | 답변 알림 가능, 재문의는 새 ticket 또는 reopen 정책에 따름 |
-| `CLOSED`           | 운영상 종료                        | read-only                                                  |
+| 상태               | 의미                                 | 사용자-facing 동작                                           |
+| ------------------ | ------------------------------------ | ------------------------------------------------------------ |
+| `OPEN`             | 접수 완료, 아직 답변 없음            | 접수 확인 알림 가능                                          |
+| `WAITING_USER`     | 추가 정보 요청                       | 사용자가 답변/첨부 보완 가능                                 |
+| `WAITING_OPERATOR` | 사용자가 보완했고 운영자 확인 대기   | 중복 제출을 막고 기존 ticket thread에 누적                   |
+| `RESOLVED`         | 답변 또는 처리 완료                  | 답변이나 해결 알림. 이어 쓰면 `WAITING_OPERATOR`로 다시 열림 |
+| `CLOSED`           | 운영자가 닫았거나 저절로 닫힘(SC-R2) | read-only                                                    |
 
 지원 ticket은 신고/제재 결정을 직접 수행하지 않는다. 신고 사유 판단, 제재 단계, 임시조치, 외부기관 이관은 [incident-enforcement.md](./incident-enforcement.md)가 소유한다.
 
@@ -58,11 +59,26 @@
 운영자 신원·권한·감사와 함께 둔다. 그 경로에서 운영자 답변은 답변 메시지를 append하고 ticket을 `WAITING_USER`·`RESOLVED`·`CLOSED`
 가운데 하나로 전환하며, 해결은 메시지 없이 `RESOLVED`·`CLOSED`로 수렴한다.
 
+**SC-R2** 문의를 끝내는 규칙은 다음과 같다.
+
+- 운영자가 답변·해결·닫기를 하는 동안 다른 처리가 먼저 끝났으면 뒤의 것은 '이미 처리됨'으로 거절하고 답변·알림·감사를 남기지 않는다.
+  닫힌 문의의 답변·해결·닫기와 이미 해결된 문의의 해결도 같은 거절이다. 해결된 문의에 더 답하거나 그 문의를 닫는 것은 된다.
+- 해결되거나 추가 정보를 요청한 뒤 14일 동안 회원 글이 없는 문의는 저절로 닫힌다. 다시 답하면 14일을 새로 센다. 운영자의 답을 기다리는
+  문의(`OPEN`·`WAITING_OPERATOR`)는 저절로 닫히지 않는다. 저절로 닫힐 때는 알림을 보내지 않는다([notification-inbox.md](./notification-inbox.md)
+  NI-R13).
+- 닫힌 문의는 다시 열 수 없다. 보관 기간은 닫힌 때부터 센다([data-retention.md](./data-retention.md) #8).
+
 **SC-R3** 회원 한 명은 문의를 최근 1시간에 5건, 최근 24시간에 10건까지 새로 만들 수 있다. 이의 신청과 개인정보 요청도 같은 한도에
 들어가고, 이어 쓰기는 세지 않는다. 한도를 넘으면 `SUPPORT_TICKET_RATE_LIMITED`(429)와 다시 보낼 수 있는 시각(`retryAt`,
 `Retry-After` header)으로 거절하고 문의를 만들지 않는다. 두 한도가 함께 차면 더 늦은 시각을 알린다. 시각은 DB 시계로 재고, 셈과
 생성을 한 Serializable transaction에서 해 겹쳐 보낸 요청도 한도를 넘지 못한다. FAQ를 읽고 온 문의는 마지막으로 연 FAQ의 id를 함께
 기록하며, 없거나 내린 FAQ면 비워 두고 문의는 받는다.
+
+**SC-R4** 열람·정정·삭제·처리정지 요청은 개인정보 요청 분류로 받고, 받은 날부터 10일 안에 결과를 답변 메시지로 알린다. 기한은 한국
+시각으로 받은 날의 10일 뒤 날이 끝날 때다. 백오피스 문의 목록이 요청마다 기한을 보이고, 끝나지 않은 요청의 가장 이른 기한이 3일 안으로
+남으면(지난 것도 같음) 운영 경보가 울린다. 10일 안에 열람하게 할 수 없으면 그 이유를, 요구를 받지 않으면 이유와 이의를 제기하는 방법을
+답변 메시지로 알린다(개인정보 보호법 제35조 제3항, 시행령 제41조 제4항·제43조 제3항·제44조 제2항). 운영 절차는
+[백오피스 runbook](../../infra/release/runbooks/backoffice-stage-deploy.md#개인정보-요청-처리)이다.
 
 ## Appeal policy
 
@@ -99,12 +115,13 @@
 
 지원 도메인은 notification outbox나 realtime dispatcher를 직접 소유하지 않는다.
 
-| 이벤트         | notification kind 후보           | payload 원칙                                                 |
-| -------------- | -------------------------------- | ------------------------------------------------------------ |
-| ticket 접수    | `SUPPORT_TICKET_CREATED`         | ticket id, category, 상태, 발생시각                          |
-| 답변 등록      | `SUPPORT_TICKET_REPLIED`         | ticket id, 상태, 답변 존재 여부. 답변 본문 원문 제외         |
-| 추가 정보 요청 | `SUPPORT_TICKET_ACTION_REQUIRED` | ticket id, required action code                              |
-| 이의 결과      | `SUPPORT_APPEAL_RESOLVED`        | appeal/support ticket id, 결과 category. 내부 심사 메모 제외 |
+| 이벤트              | notification kind 후보           | payload 원칙                                                                          |
+| ------------------- | -------------------------------- | ------------------------------------------------------------------------------------- |
+| ticket 접수         | `SUPPORT_TICKET_CREATED`         | ticket id, category, 상태, 발생시각                                                   |
+| 답변 등록           | `SUPPORT_TICKET_REPLIED`         | ticket id, 상태, 답변 존재 여부. 답변 본문 원문 제외                                  |
+| 답변 없이 해결·닫기 | `SUPPORT_TICKET_RESOLVED`        | ticket id, 상태(`RESOLVED`·`CLOSED`), 발생시각. 저절로 닫힌 문의는 알리지 않음(SC-R2) |
+| 추가 정보 요청      | `SUPPORT_TICKET_ACTION_REQUIRED` | ticket id, required action code                                                       |
+| 이의 결과           | `SUPPORT_APPEAL_RESOLVED`        | appeal/support ticket id, 결과 category. 내부 심사 메모 제외                          |
 
 MVP의 사용자 통지는 in-app notification이 primary다. Push와 native email marketing/campaign은 이 문서 범위가 아니며 [notification-inbox.md](./notification-inbox.md)의 제외 범위를 따른다.
 
@@ -135,3 +152,4 @@ MVP의 사용자 통지는 in-app notification이 primary다. Push와 native ema
 | 2026-12-08 | 운영 문의 route 행을 API 표에서 빼고 SC-R1(운영 경로는 백오피스, 답변·해결 상태 전환)을 두었다                                                                                                        | #1151             |
 | 2026-12-21 | SC-R3(문의 작성 한도 1시간 5건·24시간 10건, FAQ 출발 기록)을 두고, FAQ 노출 위치에 Landing을 더해 처음 문안과 30초 반영을 적었다. 이메일 회신은 언제든 끌 수 있게 하고 합성 계정의 목록 읽기를 적었다 | #1358             |
 | 2026-12-22 | 이메일 회신을 끈 뒤에도 다시 켤 수 있게 하고, 켜고 끈 시각과 이력은 남기지 않는다고 적었다                                                                                                            | #1386             |
+| 2026-12-22 | SC-R2(동시 처리 거절, 14일 뒤 저절로 닫힘)와 SC-R4(개인정보 요청 분류, 10일 기한, 3일 전 경보)를 두고, 답변 없이 해결하거나 닫은 문의의 알림을 더했다                                                 | #1414             |

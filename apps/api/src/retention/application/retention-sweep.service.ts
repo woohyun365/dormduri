@@ -13,6 +13,7 @@ import {
 import type { RetentionDisposalTaskRun, RetentionSweepPort } from './ports/retention-sweep.port.js';
 import { RETENTION_CORE_DISPOSAL_TASKS } from './retention-core-disposal.tasks.js';
 import {
+  countRetentionClockNotStarted,
   findRetentionDisposalOldestDueAt,
   runRetentionDisposalTask,
 } from './retention-disposal-runner.js';
@@ -59,6 +60,7 @@ export class RetentionSweepService implements RetentionSweepPort {
         now,
       ),
     });
+    await this.recordClockNotStarted(task, now);
     return run;
   }
 
@@ -72,9 +74,17 @@ export class RetentionSweepService implements RetentionSweepPort {
       disposedCount: 0,
       overdueSeconds: retentionOverdueSeconds(oldestDueAt, now),
     });
+    await this.recordClockNotStarted(task, now);
   }
 
   async emitSweepSnapshot(now: Date, durationMs: number): Promise<void> {
     await this.observability.emitSweep({ prisma: this.retentionWorkerPrisma, now, durationMs });
+  }
+
+  private async recordClockNotStarted(task: RetentionDisposalTask, now: Date): Promise<void> {
+    const count = await countRetentionClockNotStarted(this.retentionWorkerPrisma, task, now);
+    if (count !== null) {
+      this.observability.recordClockNotStarted(task.name, count);
+    }
   }
 }
