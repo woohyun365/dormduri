@@ -463,6 +463,8 @@ test('the severity lookup reads the default severity of every criteria item (P9 
   const item = (id, severity) =>
     [`### ${id}. 예시`, '', '- 질문: 예시인가?', `- 기본 severity: ${severity}`, ''].join('\n');
   writeFileSync(join(base, CRITERIA_DIR, 'README.md'), item('R1', '`high`'));
+  // Only Markdown files are criteria documents.
+  writeFileSync(join(base, CRITERIA_DIR, 'notes.js'), item('N1', '`high`'));
   writeFileSync(
     join(base, CRITERIA_DIR, 'swe.md'),
     ['# 예시', '', item('S1', '`high`'), item('S2', '`low`'), item('S3', '미정')].join('\n'),

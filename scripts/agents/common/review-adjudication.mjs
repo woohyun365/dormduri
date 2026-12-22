@@ -189,7 +189,7 @@ const showsDowngrade = (root, basis) =>
 // problem. A duplicate follows the finding it names, unless the Parent raised the duplicate itself.
 export function confirmOutcome(record, line, root) {
   if (line.kind === 'unjudged') {
-    const entry = record.unjudged?.find?.(({ id }) => id === line.id);
+    const entry = record.unjudged?.find?.((value) => value?.id === line.id);
     if (entry?.disposition === 'raised') return { outcome: 'raised' };
     if (
       ['parent-checked', 'pre-existing'].includes(entry?.disposition) &&

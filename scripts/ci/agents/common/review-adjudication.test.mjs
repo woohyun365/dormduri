@@ -756,6 +756,94 @@ test('a ledger reader does not apply the confirm rule (P9 R9-5)', () => {
   assert.equal(byTask.get('task-p').valid, true);
 });
 
+// A PASS with several reviews is under the rule when any of them was registered under it, and a malformed entry is a
+// violation of the record, not a crash of the check.
+test('one marked review turns the confirm rule on and malformed entries stay violations (P9 R9-5)', () => {
+  const { confirm, ...unmarked } = CONFIRM_RECORD;
+  assert.equal(confirm, 1);
+  const root = confirmFixture({ reviewId: 'p1', closedBy: 'settle' });
+  const write = (path, value) => writeFileSync(resolve(root, path), JSON.stringify(value));
+  write('review/p2.result.json', {
+    ...CONFIRM_RESULT,
+    findings: [],
+    unjudgedBehaviors: [null, { behavior: 'b', reason: 'r', boundary: 'outside-scope' }],
+  });
+  write('review/p2.open.json', { reviewId: 'p2', closedBy: 'settle', confirm: 1 });
+  const both = {
+    ...unmarked,
+    reviews: [...unmarked.reviews, { taskId: 'task-q', resultPath: 'review/p2.result.json' }],
+    unjudged: [
+      ...unmarked.unjudged,
+      { id: 'task-q#u0', disposition: 'out-of-scope', reason: 'r' },
+      { id: 'task-q#u1', disposition: 'out-of-scope', reason: 'r' },
+    ],
+  };
+  assert.deepEqual(
+    checkIn(root, both),
+    { code: 1, kinds: ['unconfirmed-unjudged:task-q#u0'] },
+    'P9 R9-5: the second review is marked, and its malformed line is undecided',
+  );
+  assert.deepEqual(
+    checkIn(root, { ...unmarked, reviews: [...unmarked.reviews, { taskId: 'task-r' }] }),
+    { code: 1, kinds: ['invalid-field'] },
+    'P9 R9-5: a review without a result path',
+  );
+  assert.deepEqual(
+    checkIn(root, { ...CONFIRM_RECORD, unjudged: [null, ...CONFIRM_RECORD.unjudged] }),
+    { code: 1, kinds: ['invalid-field'] },
+    'P9 R9-5: a null unjudged entry',
+  );
+});
+
+test('a settlement gives the lines it recorded instead of the criteria documents (P9 R9-3)', () => {
+  const root = confirmFixture();
+  const lineless = patched(CONFIRM_RECORD, 'findings', 0, { downgradeBasis: undefined });
+  const kinds = (options) =>
+    adjudication
+      .validateAdjudication(lineless, () => CONFIRM_RESULT, { root, confirm: true, ...options })
+      .map(({ kind, id }) => `${kind}:${id}`);
+  assert.deepEqual(kinds(), ['unconfirmed-finding:task-p#0'], 'P9 R9-3: documents');
+  assert.deepEqual(kinds({ linesOf: () => [] }), [], 'P9 R9-3: recorded lines');
+});
+
+// A raised line stops the PASS whether or not it had to be confirmed; the settlement keeps every such line once.
+test('any raised line makes the result of a PASS raised (P9 R9-4)', () => {
+  assert.equal(typeof adjudication.confirmResult, 'function', 'P9 R9-4: no confirmResult');
+  const root = confirmFixture();
+  const { lines } = linesOf(CONFIRM_RESULT);
+  const settled = (list, at, patch) =>
+    adjudication.confirmResult(
+      list ? patched(CONFIRM_RECORD, list, at, patch) : CONFIRM_RECORD,
+      'task-p',
+      CONFIRM_RESULT,
+      lines,
+      root,
+    );
+  const result = (outcome, ...expected) => ({
+    outcome,
+    lines: expected.map(([id, lineOutcome]) => ({ id: `task-p#${id}`, outcome: lineOutcome })),
+  });
+  for (const [name, args, expected] of [
+    ['all confirmed', [], result('confirmed', ['0', 'confirmed'], ['u0', 'confirmed'])],
+    [
+      'a listed finding',
+      ['findings', 0, { severity: 'medium' }],
+      result('raised', ['0', 'raised'], ['u0', 'confirmed']),
+    ],
+    [
+      'a finding outside the list',
+      ['findings', 1, { severity: 'medium' }],
+      result('raised', ['0', 'confirmed'], ['u0', 'confirmed'], ['1', 'raised']),
+    ],
+    [
+      'an unjudged line outside the list',
+      ['unjudged', 1, { disposition: 'raised' }],
+      result('raised', ['0', 'confirmed'], ['u0', 'confirmed'], ['u1', 'raised']),
+    ],
+  ])
+    assert.deepEqual(settled(...args), expected, `P9 R9-4: ${name}`);
+});
+
 // A duplicate follows the finding it names: another reviewer's copy of the same defect needs no basis of its own.
 test('a duplicate of a confirmed or raised finding follows it (P9 R9-3)', () => {
   assert.equal(typeof adjudication.confirmOutcome, 'function', 'P9 R9-3: no confirmOutcome');
