@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -223,15 +224,21 @@ test('the Legal libraries are sensor workspaces and every dependent waits for th
 });
 
 // #1162: the sensor workspaces come from the workspace definition (pnpm-workspace.yaml and each package.json), so a new
-// library is one without an edit here. The tracked manifests are read on their own to check the result.
+// library is one without an edit here. The packages are found on their own, by directory, to check the result.
 test('every app and package with a tsconfig is a sensor workspace that waits for the dist of its whole library closure (#1162)', async () => {
   const { EDIT_SENSOR_WORKSPACES } = await sensors();
-  const manifests = new Map(
-    execFileSync('git', ['ls-files', '--', 'apps', 'packages'], { cwd: repoRoot, encoding: 'utf8' })
-      .split('\n')
-      .filter((path) => path.endsWith('/package.json'))
-      .map((path) => [dirname(path), JSON.parse(readFileSync(join(repoRoot, path), 'utf8'))]),
-  );
+  const manifests = new Map();
+  const find = (parent) => {
+    for (const entry of readdirSync(join(repoRoot, parent), { withFileTypes: true })) {
+      const dir = `${parent}/${entry.name}`;
+      if (!entry.isDirectory() || entry.name === 'node_modules') continue;
+      if (existsSync(join(repoRoot, dir, 'package.json')))
+        manifests.set(dir, JSON.parse(readFileSync(join(repoRoot, dir, 'package.json'), 'utf8')));
+      else if (!parent.includes('/')) find(dir);
+    }
+  };
+  find('apps');
+  find('packages');
   const dirOf = new Map([...manifests].map(([dir, { name }]) => [name, dir]));
   const closure = (dir, found = new Set()) => {
     const { dependencies, devDependencies } = manifests.get(dir);
