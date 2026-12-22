@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  RETENTION_DISCLOSURE_WINDOW_HOURS,
   RETENTION_REQUEST_MAX_TARGETS,
   retentionDisclosureResponseSchema,
   retentionLookupRequestSchema,
   retentionLookupResponseSchema,
+  retentionRequestApproveRequestSchema,
   retentionRequestCreateSchema,
   retentionRequestListQuerySchema,
+  retentionRequestRejectRequestSchema,
+  retentionRequestSchema,
+  retentionVaultObjectLookupRequestSchema,
+  retentionVaultObjectLookupResponseSchema,
 } from '@repo/shared/backoffice';
 
 const ANCHOR_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
@@ -27,6 +33,32 @@ const disputeHold = {
   target: { type: 'RETAINED_VAULT_OBJECT', ids: [OBJECT_ID] },
   holdUntil: '2027-12-20T00:00:00.000Z',
 } as const;
+
+const DIGEST = 'a'.repeat(64);
+
+/** A pending disclosure of two retained chat messages, as the API lists it. */
+const listedRequest = {
+  id: CASE_ID,
+  kind: 'RETENTION_DISCLOSURE',
+  status: 'PENDING',
+  contentDigest: DIGEST,
+  content: {
+    kind: 'RETENTION_DISCLOSURE',
+    reason: 'REPORT_REVIEW',
+    evidenceDocumentNumber: 'REPORT-17',
+    target: { type: 'RETAINED_VAULT_OBJECT', ids: [OBJECT_ID, ANCHOR_ID] },
+    includeExport: false,
+  },
+  vaultObjectCounts: [{ target: 'CHAT_MESSAGE_BODY', count: 2 }],
+  requestedByAccountId: ANCHOR_ID,
+  expiresAt: '2026-12-29T00:00:00.000Z',
+  decidedByAccountId: null,
+  closedAt: null,
+  decisionReason: null,
+  selfApproved: false,
+  consumedAt: null,
+  createdAt: '2026-12-22T00:00:00.000Z',
+};
 
 function issuePaths(value: unknown): string[] {
   const result = retentionRequestCreateSchema.safeParse(value);
@@ -151,6 +183,65 @@ describe('RRPD request contract', () => {
   });
 });
 
+describe('RRPD decision contract', () => {
+  it('approves by the digest alone, with no reason to write', () => {
+    expect(retentionRequestApproveRequestSchema.parse({ contentDigest: DIGEST })).toEqual({
+      contentDigest: DIGEST,
+    });
+    expect(
+      retentionRequestApproveRequestSchema.safeParse({
+        contentDigest: DIGEST,
+        reason: '근거 문서를 확인함',
+      }).success,
+    ).toBe(false);
+  });
+
+  it('rejects with one of five reason codes and never a sentence (OA-R7)', () => {
+    for (const reason of [
+      'EVIDENCE_NOT_CONFIRMED',
+      'REASON_TARGET_MISMATCH',
+      'TARGET_TOO_BROAD',
+      'WRONG_TARGET',
+      'DUPLICATE_REQUEST',
+    ]) {
+      expect(
+        retentionRequestRejectRequestSchema.safeParse({ contentDigest: DIGEST, reason }).success,
+        reason,
+      ).toBe(true);
+    }
+    for (const reason of ['근거 문서를 확인하지 못했습니다', '', undefined]) {
+      expect(
+        retentionRequestRejectRequestSchema.safeParse({ contentDigest: DIGEST, reason }).success,
+        String(reason),
+      ).toBe(false);
+    }
+  });
+
+  it('lists a request with the kinds and counts of its vault objects and a code as its decision reason', () => {
+    expect(retentionRequestSchema.parse(listedRequest)).toEqual(listedRequest);
+    expect(
+      retentionRequestSchema.safeParse({ ...listedRequest, vaultObjectCounts: undefined }).success,
+    ).toBe(false);
+    expect(
+      retentionRequestSchema.safeParse({ ...listedRequest, decisionReason: 'WRONG_TARGET' })
+        .success,
+    ).toBe(true);
+    expect(
+      retentionRequestSchema.safeParse({ ...listedRequest, decisionReason: '대상이 틀렸습니다' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('refuses a request whose kind is not the kind of its content', () => {
+    const result = retentionRequestSchema.safeParse({ ...listedRequest, kind: 'RETENTION_HOLD' });
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['content.kind']);
+  });
+
+  it('opens an approved request within one day', () => {
+    expect(RETENTION_DISCLOSURE_WINDOW_HOURS).toBe(24);
+  });
+});
+
 describe('RRPD lookup and disclosure contract', () => {
   it('looks up by a normalized email in the body', () => {
     expect(retentionLookupRequestSchema.parse({ email: ' Member@Example.COM ' })).toEqual({
@@ -175,6 +266,72 @@ describe('RRPD lookup and disclosure contract', () => {
       identities: [{ ...body.identities[0], email: 'member@example.com' }],
     });
     expect(parsed.identities[0]).not.toHaveProperty('email');
+  });
+
+  it('looks up a retained identity by its id too, and takes one of the two', () => {
+    expect(retentionLookupRequestSchema.parse({ retainedIdentityId: ANCHOR_ID })).toEqual({
+      retainedIdentityId: ANCHOR_ID,
+    });
+    for (const body of [
+      {},
+      { email: 'member@example.com', retainedIdentityId: ANCHOR_ID },
+      { retainedIdentityId: 'not an id' },
+    ]) {
+      expect(retentionLookupRequestSchema.safeParse(body).success, JSON.stringify(body)).toBe(
+        false,
+      );
+    }
+  });
+
+  it('looks up the vault objects of an identity by kind and page, or one object by its id', () => {
+    const byIdentity = { retainedIdentityId: ANCHOR_ID, target: 'CHAT_MESSAGE_BODY' };
+    const cursor = { beforeTime: '2026-12-20T00:00:00.000Z', beforeId: OBJECT_ID };
+    expect(retentionVaultObjectLookupRequestSchema.parse(byIdentity)).toEqual({
+      ...byIdentity,
+      limit: 50,
+    });
+    expect(
+      retentionVaultObjectLookupRequestSchema.parse({ ...byIdentity, ...cursor, limit: 100 }),
+    ).toEqual({ ...byIdentity, ...cursor, limit: 100 });
+    const byObject = { retainedVaultObjectId: OBJECT_ID };
+    expect(retentionVaultObjectLookupRequestSchema.parse(byObject)).toEqual(byObject);
+    for (const body of [
+      {},
+      { retainedIdentityId: ANCHOR_ID },
+      { ...byIdentity, target: 'UNKNOWN_TARGET' },
+      { ...byIdentity, ...byObject },
+      { ...byObject, limit: 20 },
+      { ...byIdentity, beforeTime: cursor.beforeTime },
+      { ...byIdentity, beforeId: cursor.beforeId },
+      { ...byIdentity, limit: 0 },
+      { ...byIdentity, limit: 101 },
+      { ...byIdentity, limit: '20' },
+    ]) {
+      expect(
+        retentionVaultObjectLookupRequestSchema.safeParse(body).success,
+        JSON.stringify(body),
+      ).toBe(false);
+    }
+  });
+
+  it('shows the id, kind, times and hold reasons of vault objects and nothing of the payload', () => {
+    const object = {
+      retainedVaultObjectId: OBJECT_ID,
+      target: 'CHAT_MESSAGE_BODY',
+      retainedAt: '2026-01-02T03:04:05.000Z',
+      disposeAfter: null,
+      activeHoldReasons: ['REPORT_REVIEW'],
+    };
+    const body = {
+      objects: [object],
+      nextPage: { beforeTime: object.retainedAt, beforeId: OBJECT_ID },
+    };
+    expect(retentionVaultObjectLookupResponseSchema.parse(body)).toEqual(body);
+    const parsed = retentionVaultObjectLookupResponseSchema.parse({
+      objects: [{ ...object, payload: { body: 'text' }, senderId: ANCHOR_ID }],
+      nextPage: null,
+    });
+    expect(parsed).toEqual({ objects: [object], nextPage: null });
   });
 
   it('carries the opened targets, the payloads and the targets that could not be opened', () => {
