@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
+import * as selection from '../../../agents/common/review-criteria-selection.mjs';
 import {
   REVIEW_CRITERIA_SELECTION_SCHEMA,
   bindingPathGlobs,
@@ -437,6 +438,44 @@ test('the repository catalog reads items by heading and keeps the release artifa
   const artifact = pick('infra/tooling/scripts/artifacts/example.mjs');
   assert.ok(artifact.includes('web-operations-release-release-gate'), artifact.join());
   assert.ok(artifact.includes('swe'), artifact.join());
+});
+
+// The settlement compares a finding's severity with the default its criteria item has in the document, so every item
+// must have one that the lookup reads; an item no document has is absent (unknown), never a guessed value.
+test('the severity lookup reads the default severity of every criteria item (P9 R9-6)', (t) => {
+  assert.equal(
+    typeof selection.reviewCriteriaSeverities,
+    'function',
+    'P9 R9-6: no severity lookup',
+  );
+  const severities = selection.reviewCriteriaSeverities(root);
+  const items = Object.values(loadReviewCriteriaCatalog(root).documents).flatMap(
+    (document) => document.items,
+  );
+  assert.ok(items.length > 0);
+  assert.deepEqual([...severities.keys()].sort(), [...items].sort(), 'P9 R9-6: items');
+  for (const [item, severity] of severities)
+    assert.ok(['critical', 'high', 'medium', 'low'].includes(severity), `P9 R9-6: ${item}`);
+
+  const base = mkdtempSync(join(tmpdir(), 'criteria-severities-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  mkdirSync(join(base, CRITERIA_DIR), { recursive: true });
+  const item = (id, severity) =>
+    [`### ${id}. 예시`, '', '- 질문: 예시인가?', `- 기본 severity: ${severity}`, ''].join('\n');
+  writeFileSync(join(base, CRITERIA_DIR, 'README.md'), item('R1', '`high`'));
+  writeFileSync(
+    join(base, CRITERIA_DIR, 'swe.md'),
+    ['# 예시', '', item('S1', '`high`'), item('S2', '`low`'), item('S3', '미정')].join('\n'),
+  );
+  assert.deepEqual(
+    [...selection.reviewCriteriaSeverities(base)],
+    [
+      ['swe.md S1', 'high'],
+      ['swe.md S2', 'low'],
+    ],
+    'P9 R9-6: an item without a readable severity and the README are absent',
+  );
+  assert.deepEqual([...selection.reviewCriteriaSeverities(join(base, 'missing'))], []);
 });
 
 test('a path the registry cannot judge is recorded apart from a missing layer signal', () => {

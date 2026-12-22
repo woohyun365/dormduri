@@ -272,6 +272,24 @@ test('a PASS result may list unjudged behavior, each line with a non-empty reaso
   }
 });
 
+// P9: `boundary` says whether an unjudged line is outside the request or an undecided criterion, and `otherLowCount` is
+// the number of low defects a later round does not list. Their shape never refuses a result: settlement reads an unusable
+// boundary as undecided, and a refused result would cost another review.
+test('a result may carry an unjudged boundary and a count of other low defects in any shape (P9 R9-7)', () => {
+  for (const [boundary, otherLowCount] of [
+    ['outside-scope', 0],
+    ['criteria-undecided', 3],
+    ['somewhere', 'three'],
+    [null, null],
+  ]) {
+    const { valid, errors } = resultCheck((result) => {
+      result.unjudgedBehaviors = [{ behavior: 'empty list order', reason: 'r', boundary }];
+      result.otherLowCount = otherLowCount;
+    });
+    assert.deepEqual({ valid, errors }, { valid: true, errors: [] }, 'P9 R9-7: result fields');
+  }
+});
+
 test('a finding may list same-type locations only as an array of strings', () => {
   const ok = resultCheck((result) => {
     result.findings = [lowFinding({ sameTypeLocations: ['scripts/b.mjs:9', 'scripts/c.mjs:12'] })];
