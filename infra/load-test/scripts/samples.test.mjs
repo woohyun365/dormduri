@@ -99,6 +99,21 @@ test('a reference block becomes one sample', () => {
   });
 });
 
+test('a metric name without a series yet is kept without a number', () => {
+  const sample = parseReferenceSample([
+    '@@sample 1797822000',
+    '@@cpu',
+    'cpu  1 0 0 1 0 0 0 0 0 0',
+    '@@api',
+    '# TYPE api_auth_session_renewals_total counter',
+    'api_http_request_duration_seconds_bucket{le="0.5",route="/auth/login"} 7',
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(sample.api)), {
+    '# TYPE api_auth_session_renewals_total': null,
+    'api_http_request_duration_seconds_bucket{le="0.5",route="/auth/login"}': 7,
+  });
+});
+
 test('a missing metric period is named', () => {
   const minutes = [0, 60, 180, 240].map(at);
   assert.deepEqual(missingPeriods(minutes, { from: at(0), to: at(300), period: 60 }), [at(120)]);
