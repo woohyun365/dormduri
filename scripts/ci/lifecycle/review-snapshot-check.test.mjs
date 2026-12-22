@@ -30,6 +30,7 @@ const short = (sha) => sha.slice(0, 12);
 
 const REVIEW_CHECKS = LIFECYCLE_CHECKS.filter((check) => check.name === 'review-snapshot');
 const TRIGGER_PATHS = [
+  'docs/development/agent-workflows/qa.md',
   'docs/development/agent-workflows/review-criteria/**',
   'scripts/agents/claude/native-task-helper.mjs',
   'scripts/agents/common/review-context-inputs.mjs',
@@ -312,13 +313,23 @@ test('the rescore trigger paths stay the contract list and leave binding, pack a
     '.claude/skills/knu-settle/SKILL.md',
     'docs/development/agent-workflows/domain/knu-binding.md',
     'docs/development/agent-workflows/domain/web/pack.md',
-    'docs/development/agent-workflows/qa.md',
     'scripts/agents/claude/native-session.mjs',
     'scripts/agents/common/review-criteria-selection.mjs',
   ]) {
     const result = evaluate({ lifecycle: section('feature', passLine()), changedPaths: [path] });
     assert.deepEqual(rows(result, 'W-REVIEW').at(-1), ['pass', NO_TRIGGER], path);
   }
+});
+
+// P9 R9-9: qa.md holds the severity rule and what each round reports, so a change to it asks for a rescore too.
+test('W-REVIEW asks a PR that changes only qa.md for a rescore line (P9 R9-9)', () => {
+  const path = 'docs/development/agent-workflows/qa.md';
+  const result = evaluate({ lifecycle: section('feature', passLine()), changedPaths: [path] });
+  assert.deepEqual(
+    rows(result, 'W-REVIEW').at(-1),
+    ['warn', `재채점 줄 없음: trigger 경로 1개(${path})`],
+    'P9 R9-9: qa.md',
+  );
 });
 
 test('W-CAUSE asks bugfix and hotfix for a cause PR line and leaves other grades out', () => {

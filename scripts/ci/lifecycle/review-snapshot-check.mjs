@@ -23,9 +23,10 @@ import { globToRegExp } from './policy-first-check.mjs';
 const REVIEW_CHECK_ID = 'W-REVIEW';
 const CAUSE_CHECK_ID = 'W-CAUSE';
 const CAUSE_GRADES = ['bugfix', 'hotfix'];
-// Paths whose change asks for a held-out rescore: review criteria, reviewer prompt sources and model policies. Binding
-// and pack documents are left out (a rescore fixes `--criteria`, so it does not measure selection changes).
+// Paths whose change asks for a held-out rescore: review rules, criteria, reviewer prompt sources and model policies.
+// Binding and pack documents are left out (a rescore fixes `--criteria`, so it does not measure selection changes).
 export const RESCORE_TRIGGER_PATHS = [
+  'docs/development/agent-workflows/qa.md',
   'docs/development/agent-workflows/review-criteria/**',
   'scripts/agents/claude/native-task-helper.mjs',
   'scripts/agents/common/review-context-inputs.mjs',
