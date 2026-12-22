@@ -1032,7 +1032,7 @@ describe('AuthSessionService', () => {
 
     expect(prisma.authSession.findUnique).toHaveBeenCalledWith({
       where: { id: 'session-1' },
-      select: { id: true, userId: true, refreshTokenHash: true },
+      select: { id: true, userId: true, refreshTokenHash: true, previousRefreshTokenHash: true },
     });
     expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
       where: {
@@ -1043,6 +1043,40 @@ describe('AuthSessionService', () => {
         revokedAt: new Date('2026-04-23T00:00:00.000Z'),
       },
     });
+  });
+
+  it('logout은 갱신이 방금 바꾼 직전 renewal token으로도 유예 시간과 관계없이 session을 끝낸다', async () => {
+    const replacedToken = makeOpaqueToken('session-1');
+    prisma.authSession.findUnique.mockResolvedValueOnce({
+      id: 'session-1',
+      userId: 'user-1',
+      refreshTokenHash: hashTokenForTest(makeOpaqueToken('session-1', 'c'.repeat(43))),
+      previousRefreshTokenHash: hashTokenForTest(replacedToken),
+      previousRefreshTokenValidUntil: new Date('2026-04-22T23:59:00.000Z'),
+    });
+    prisma.authSession.updateMany.mockResolvedValue({ count: 1 });
+
+    await expect(service.logout(null, replacedToken)).resolves.toEqual({ success: true });
+
+    expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['session-1'] }, revokedAt: null },
+      data: { revokedAt: new Date('2026-04-23T00:00:00.000Z') },
+    });
+  });
+
+  it('logout은 현재 token도 직전 token도 아닌 renewal token으로는 revoke하지 않는다', async () => {
+    prisma.authSession.findUnique.mockResolvedValue({
+      id: 'session-1',
+      userId: 'user-1',
+      refreshTokenHash: hashTokenForTest(makeOpaqueToken('session-1', 'a'.repeat(43))),
+      previousRefreshTokenHash: hashTokenForTest(makeOpaqueToken('session-1', 'c'.repeat(43))),
+    });
+
+    await expect(
+      service.logout(null, makeOpaqueToken('session-1', 'b'.repeat(43))),
+    ).resolves.toEqual({ success: true });
+
+    expect(prisma.authSession.updateMany).not.toHaveBeenCalled();
   });
 
   it('logout은 forged renewal token의 session id만 믿고 revoke하지 않는다', async () => {
