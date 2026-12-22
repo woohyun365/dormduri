@@ -58,7 +58,7 @@
 ## Hard rules
 
 - Chat message send/read policy는 chat domain이 소유한다.
-- Notification fanout, inbox, campaign, operator alert policy는 notifications domain이 소유한다.
+- Notification fanout, inbox policy는 notifications domain이 소유한다.
 - Auth session/ticket validation semantics는 auth domain이 소유한다.
 - Realtime primitive는 product DB write transaction을 직접 수행하지 않는다.
 - Raw token/session/user-sensitive payload를 log/metric payload에 남기지 않는다.

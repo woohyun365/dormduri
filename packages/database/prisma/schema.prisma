@@ -498,30 +498,6 @@ enum NotificationOutboxStatus {
   FAILED
 }
 
-enum NotificationCampaignStatus {
-  PENDING
-  RUNNING
-  COMPLETED
-  FAILED
-}
-
-enum OperatorAlertStatus {
-  PENDING
-  DISPATCHED
-  FAILED
-  SKIPPED
-}
-
-enum OperatorAlertCategory {
-  HIGH_RISK_REPORT
-}
-
-enum OperatorAlertSeverity {
-  INFO
-  WARNING
-  CRITICAL
-}
-
 enum RetainedVaultObjectTarget {
   CHAT_MESSAGE_BODY
   SEASON_PROFILE_HISTORY
@@ -2039,51 +2015,6 @@ model UserNotification {
   @@index([recipientUserId, readAt, createdAt, id])
   @@index([recipientUserId, createdAt, id])
   @@index([actorUserId, createdAt, id])
-  @@index([createdAt, id])
-}
-
-model NotificationCampaign {
-  id             String                     @id @default(cuid())
-  kind           NotificationKind
-  sourceType     String
-  sourceId       String
-  payload        Json
-  targetSeasonId String?
-  status         NotificationCampaignStatus @default(PENDING)
-  cursorUserId   String?
-  chunkSize      Int                        @default(100)
-  enqueuedCount  Int                        @default(0)
-  processedCount Int                        @default(0)
-  lastError      String?
-  startedAt      DateTime?                  @db.Timestamptz(3)
-  completedAt    DateTime?                  @db.Timestamptz(3)
-  createdAt      DateTime                   @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime                   @default(now()) @updatedAt @db.Timestamptz(3)
-
-  @@unique([kind, sourceType, sourceId])
-  @@index([status, createdAt, id])
-  @@index([targetSeasonId, status, createdAt, id])
-  @@index([createdAt, id])
-}
-
-model OperatorAlert {
-  id               String                @id @default(cuid())
-  sourceType       String
-  sourceId         String
-  category         OperatorAlertCategory
-  riskTier         ReportRiskTier?
-  severity         OperatorAlertSeverity
-  status           OperatorAlertStatus   @default(PENDING)
-  payload          Json
-  deliveryAttempts Int                   @default(0)
-  deliveredAt      DateTime?             @db.Timestamptz(3)
-  lastError        String?
-  createdAt        DateTime              @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
-
-  @@unique([sourceType, sourceId, category])
-  @@index([status, createdAt, id])
-  @@index([category, riskTier, createdAt, id])
   @@index([createdAt, id])
 }
 

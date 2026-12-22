@@ -389,8 +389,6 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       await withLogin(INTEGRATION_LOGIN_USERS.retentionWorker, async (client) => {
         for (const sql of [
           `SELECT "payload" FROM ${table('UserNotification')} LIMIT 1`,
-          `SELECT "payload" FROM ${table('NotificationCampaign')} LIMIT 1`,
-          `SELECT "payload" FROM ${table('OperatorAlert')} LIMIT 1`,
           `SELECT "note" FROM ${table('UserBlock')} LIMIT 1`,
           `SELECT "note" FROM ${table('MatchRequest')} LIMIT 1`,
           `SELECT "detail" FROM ${table('ReportCase')} LIMIT 1`,

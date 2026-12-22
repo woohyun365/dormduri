@@ -954,38 +954,6 @@ export const RETENTION_MODEL_CATALOGUE = {
     ],
   },
 
-  // G21 공지 발송 작업·운영자 경보
-  NotificationCampaign: {
-    group: 'G21',
-    personalData: true,
-    policyRows: ['DR-R20'],
-    privacyPolicyRows: [INBOX],
-    rules: [
-      {
-        scope: '만든 지 1년이 지난 공지 발송 작업',
-        basis: { kind: 'column', column: 'createdAt', index: 'leading' },
-        period: { kind: 'days', days: ONE_YEAR_DAYS },
-        action: 'delete',
-        execution: noneYet(1220, '첫 공지 발송 뒤 1년'),
-      },
-    ],
-  },
-  OperatorAlert: {
-    group: 'G21',
-    personalData: true,
-    policyRows: ['DR-R20'],
-    privacyPolicyRows: [INBOX],
-    rules: [
-      {
-        scope: '만든 지 1년이 지난 운영자 경보',
-        basis: { kind: 'column', column: 'createdAt', index: 'leading' },
-        period: { kind: 'days', days: ONE_YEAR_DAYS },
-        action: 'delete',
-        execution: noneYet(1220, '첫 운영자 경보 뒤 1년'),
-      },
-    ],
-  },
-
   // G22 시즌 운영 감사
   SeasonOperationAuditEvent: {
     group: 'G22',
