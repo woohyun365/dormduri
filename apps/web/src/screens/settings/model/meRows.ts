@@ -22,7 +22,7 @@ export type MeSection = {
  * The rows the hub shows today. A page's row joins in the change that adds the page, so no row opens a page that is not
  * there; the order is the sections' below.
  */
-export const openMeRows: readonly MeRowKey[] = ['support', 'request'];
+export const openMeRows: readonly MeRowKey[] = ['notifications', 'support', 'request'];
 
 const sections: readonly MeSection[] = [
   {
