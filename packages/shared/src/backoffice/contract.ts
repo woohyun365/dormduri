@@ -5,6 +5,7 @@ import {
   supportTicketCategorySchema,
   supportTicketStatusSchema,
 } from '../support/contract.js';
+import { cursorComplete, cursorMessage, pageQueryShape } from './paging.js';
 
 /**
  * Backoffice API contract (apps/backoffice-api ↔ apps/backoffice-web BFF). The browser never calls
@@ -197,20 +198,7 @@ export const accessRequestRejectRequestSchema = z.strictObject({
   contentDigest: contentDigestSchema,
   reason: reasonSchema,
 });
-/**
- * Keyset page cursor of the newest-first lists: the time and id of the last row of the previous
- * page (the response's `nextPage`). Rows written in one transaction share one time, so the id
- * orders them; a page asks for both or neither.
- */
-const pageQueryShape = {
-  beforeTime: z.iso.datetime({ offset: true }).optional(),
-  beforeId: idSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-};
-const cursorComplete = (query: { beforeTime?: string; beforeId?: string }) =>
-  (query.beforeTime === undefined) === (query.beforeId === undefined);
-const cursorMessage = { message: 'beforeTime and beforeId go together' };
-
+/** The page cursor of the newest-first lists (`paging.ts`). */
 export interface PageCursor {
   readonly beforeTime: string;
   readonly beforeId: string;
