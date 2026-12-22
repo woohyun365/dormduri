@@ -282,4 +282,24 @@ describe('chat realtime shared contract guards', () => {
       }).success,
     ).toBe(false);
   });
+
+  it('chat event union은 알림 event를 받지 않는다', () => {
+    const occurredAt = '2026-12-22T00:00:00.000Z';
+    expect(
+      chatRealtimeEvents.chatRealtimeEventSchema.safeParse({
+        schemaVersion: 2,
+        eventId: 'notification-event-1',
+        eventType: 'notification.created',
+        occurredAt,
+        payload: {
+          notification: {
+            id: 'notification-1',
+            kind: 'UNKNOWN',
+            readAt: null,
+            createdAt: occurredAt,
+          },
+        },
+      }).success,
+    ).toBe(false);
+  });
 });

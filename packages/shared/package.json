@@ -35,14 +35,6 @@
       "types": "./dist/roommate-search/contract/index.d.ts",
       "default": "./dist/roommate-search/contract/index.js"
     },
-    "./notifications": {
-      "types": "./dist/notifications/index.d.ts",
-      "default": "./dist/notifications/index.js"
-    },
-    "./notifications/contract": {
-      "types": "./dist/notifications/contract.d.ts",
-      "default": "./dist/notifications/contract.js"
-    },
     "./notices": {
       "types": "./dist/notices/index.d.ts",
       "default": "./dist/notices/index.js"

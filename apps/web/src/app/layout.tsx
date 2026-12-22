@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { createRootMetadata } from './metadata';
 import { Geist, Geist_Mono } from 'next/font/google';
 import { Toaster } from 'sonner';
+import { NotificationFeedProvider } from '@/notifications/NotificationFeedProvider';
 import { WebVitalsReporter } from '@/observability/web-vitals/WebVitalsReporter';
 import { fontVariablesClassName } from '@/styles/fonts';
 import './globals.css';
@@ -27,7 +28,7 @@ export default function RootLayout({
   return (
     <html lang="ko" className={fontVariablesClassName}>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        {children}
+        <NotificationFeedProvider>{children}</NotificationFeedProvider>
         <Toaster position="top-center" richColors closeButton duration={3000} />
         {process.env.NODE_ENV !== 'production' ? <WebVitalsReporter /> : null}
       </body>

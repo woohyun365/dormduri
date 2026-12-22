@@ -1,27 +1,12 @@
 import { useEffect, useLayoutEffect } from 'react';
 import type { GlobalNotice, GlobalNoticePreview } from '@repo/shared/notices';
-import type { UserNotification } from '@repo/shared/notifications';
 import {
   createPreviousSeasonProfileResponse,
   createPublicProfileFull,
   createSeasonProfileDraftResponse,
 } from '@/test/home-profile-detail-fixtures';
 
-export type HomeStoryOperationsMode =
-  | 'loaded'
-  | 'notices-empty'
-  | 'notices-error'
-  | 'notifications-empty'
-  | 'notifications-error'
-  | 'notifications-match-request-received'
-  | 'notifications-match-request-accepted'
-  | 'notifications-match-request-rejected'
-  | 'notifications-active-match-created'
-  | 'notifications-support-replied'
-  | 'notifications-report-status-updated'
-  | 'notifications-enforcement-notice'
-  | 'notifications-season-system-notice'
-  | 'notifications-chat-thread-created';
+export type HomeStoryOperationsMode = 'loaded' | 'notices-empty' | 'notices-error';
 export type HomeStoryProfileMode = 'default' | 'counterpart-error';
 
 export interface HomeStoryApiFixtureOptions {
@@ -171,7 +156,6 @@ function resolveOperationsFixtureResponse(
 ): Response | null {
   if (
     !request.pathname.startsWith('/api/notices') &&
-    !request.pathname.startsWith('/api/notifications') &&
     !request.pathname.startsWith('/api/support') &&
     !request.pathname.startsWith('/api/reports') &&
     !request.pathname.startsWith('/api/enforcements')
@@ -201,45 +185,6 @@ function resolveOperationsFixtureResponse(
     return createStoryJsonResponse({ notice });
   }
 
-  if (request.pathname === '/api/notifications' && request.method === 'GET') {
-    if (operationsMode === 'notifications-error') {
-      return createStoryJsonResponse({ message: 'notifications unavailable' }, 503);
-    }
-
-    return createStoryJsonResponse({
-      items: createNotificationItems(operationsMode),
-      pageInfo: { hasNextPage: false, nextCursor: null },
-    });
-  }
-
-  if (request.pathname === '/api/notifications/unread-count' && request.method === 'GET') {
-    if (operationsMode === 'notifications-error') {
-      return createStoryJsonResponse({ message: 'notifications unavailable' }, 503);
-    }
-
-    return createStoryJsonResponse({
-      unreadCount: createNotificationItems(operationsMode).length,
-    });
-  }
-
-  if (/^\/api\/notifications\/[^/]+\/read$/.test(request.pathname) && request.method === 'POST') {
-    const [notification] = createNotificationItems(operationsMode);
-    if (!notification) {
-      return createStoryJsonResponse({ message: 'notification not found' }, 404);
-    }
-
-    return createStoryJsonResponse({
-      notification: { ...notification, readAt: ISO_NOW },
-    });
-  }
-
-  if (request.pathname === '/api/notifications/read-all' && request.method === 'POST') {
-    return createStoryJsonResponse({
-      updatedCount: createNotificationItems(operationsMode).length,
-      readAt: ISO_NOW,
-    });
-  }
-
   return createStoryJsonResponse({ message: 'story fixture not found' }, 404);
 }
 
@@ -264,152 +209,6 @@ function createNoticeDetail(noticeId: string): GlobalNotice {
     id: noticeId,
     body: '시즌 참여, 룸메 후보 탐색, 매칭 요청 가능 기간은 운영 일정에 따라 달라져요.\n학교 공식 기숙사 일정과 서비스 안내를 함께 확인해주세요.',
   };
-}
-
-function createNotificationItems(operationsMode: HomeStoryOperationsMode): UserNotification[] {
-  if (operationsMode === 'notifications-empty') return [];
-
-  return [createNotification(operationsMode)];
-}
-
-function createNotification(operationsMode: HomeStoryOperationsMode): UserNotification {
-  const base = {
-    id: 'story-notification-1',
-    recipientUserId: 'story-user-1',
-    actorUserId: 'story-actor-1',
-    readAt: null,
-    createdAt: ISO_NOW,
-  } satisfies Pick<
-    UserNotification,
-    'id' | 'recipientUserId' | 'actorUserId' | 'readAt' | 'createdAt'
-  >;
-
-  switch (operationsMode) {
-    case 'notifications-match-request-received':
-      return {
-        ...base,
-        kind: 'MATCH_REQUEST_RECEIVED',
-        sourceType: 'MATCH_REQUEST',
-        sourceId: 'story-match-request-received-1',
-        payload: {
-          kind: 'MATCH_REQUEST_RECEIVED',
-          matchRequestId: 'story-match-request-received-1',
-          seasonId: 'season-2026-02',
-          occurredAt: ISO_NOW,
-        },
-      };
-    case 'notifications-match-request-accepted':
-      return {
-        ...base,
-        kind: 'MATCH_REQUEST_ACCEPTED',
-        sourceType: 'MATCH_REQUEST',
-        sourceId: 'story-match-request-accepted-1',
-        payload: {
-          kind: 'MATCH_REQUEST_ACCEPTED',
-          matchRequestId: 'story-match-request-accepted-1',
-          activeMatchId: 'story-active-match-1',
-          seasonId: 'season-2026-02',
-          occurredAt: ISO_NOW,
-        },
-      };
-    case 'notifications-match-request-rejected':
-      return {
-        ...base,
-        kind: 'MATCH_REQUEST_REJECTED',
-        sourceType: 'MATCH_REQUEST',
-        sourceId: 'story-match-request-rejected-1',
-        payload: {
-          kind: 'MATCH_REQUEST_REJECTED',
-          matchRequestId: 'story-match-request-rejected-1',
-          seasonId: 'season-2026-02',
-          occurredAt: ISO_NOW,
-        },
-      };
-    case 'notifications-active-match-created':
-      return {
-        ...base,
-        kind: 'ACTIVE_MATCH_CREATED',
-        sourceType: 'ACTIVE_MATCH',
-        sourceId: 'story-active-match-1',
-        payload: {
-          kind: 'ACTIVE_MATCH_CREATED',
-          activeMatchId: 'story-active-match-1',
-          seasonId: 'season-2026-02',
-          occurredAt: ISO_NOW,
-        },
-      };
-    case 'notifications-report-status-updated':
-      return {
-        ...base,
-        kind: 'REPORT_STATUS_UPDATED',
-        sourceType: 'REPORT_CASE',
-        sourceId: 'story-report-1',
-        payload: {
-          kind: 'REPORT_STATUS_UPDATED',
-          reportId: 'story-report-1',
-          status: 'RESOLVED',
-          occurredAt: ISO_NOW,
-        },
-      };
-    case 'notifications-enforcement-notice':
-      return {
-        ...base,
-        actorUserId: 'story-operator-1',
-        kind: 'ENFORCEMENT_NOTICE',
-        sourceType: 'ENFORCEMENT_NOTICE',
-        sourceId: 'season-participant:story-participant-enforcement-1',
-        payload: {
-          kind: 'ENFORCEMENT_NOTICE',
-          enforcementNoticeId: 'season-participant:story-participant-enforcement-1',
-          actionType: 'MATCHING_RESTRICTION',
-          reasonCategory: 'HATE_OR_DISCRIMINATION',
-          occurredAt: ISO_NOW,
-        },
-      };
-    case 'notifications-season-system-notice':
-      return {
-        ...base,
-        kind: 'SEASON_SYSTEM_NOTICE',
-        sourceType: 'SEASON',
-        sourceId: 'season-2026-02',
-        payload: {
-          kind: 'SEASON_SYSTEM_NOTICE',
-          campaignId: 'story-season-campaign-1',
-          seasonId: 'season-2026-02',
-          noticeCode: 'SEASON_MATCHING_OPEN',
-          occurredAt: ISO_NOW,
-        },
-      };
-    case 'notifications-chat-thread-created':
-      return {
-        ...base,
-        kind: 'CHAT_THREAD_CREATED',
-        sourceType: 'CONVERSATION_THREAD',
-        sourceId: 'story-thread-1',
-        payload: {
-          kind: 'CHAT_THREAD_CREATED',
-          threadId: 'story-thread-1',
-          actorUserId: 'story-actor-1',
-          recipientUserId: 'story-user-1',
-          occurredAt: ISO_NOW,
-        },
-      };
-    case 'notifications-support-replied':
-    default:
-      return {
-        ...base,
-        actorUserId: 'story-operator-1',
-        kind: 'SUPPORT_TICKET_REPLIED',
-        sourceType: 'SUPPORT_TICKET',
-        sourceId: 'story-support-ticket-1',
-        payload: {
-          kind: 'SUPPORT_TICKET_REPLIED',
-          supportTicketId: 'story-support-ticket-1',
-          status: 'WAITING_USER',
-          occurredAt: ISO_NOW,
-        },
-      };
-  }
 }
 
 function createStoryJsonResponse(json: unknown, status = 200): Response {

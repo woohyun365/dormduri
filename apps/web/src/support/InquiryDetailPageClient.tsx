@@ -5,6 +5,7 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
 import {
   inquiryFormPath,
   InquiryDetailScreen,
@@ -41,6 +42,7 @@ export default function InquiryDetailPageClient({
   const path = inquiryPath(id);
   const { push } = useRouter();
   const page = useSignedInPage(useAuthSession(), { path });
+  const unreadCount = useUnreadNotifications(page.signedIn);
   const sendAway = useSendAway(path);
   const read = useCallback((signal: AbortSignal) => supportApi.inquiry(id, signal), [id]);
   const { state, retry, change } = useSupportRead(read, {
@@ -112,7 +114,7 @@ export default function InquiryDetailPageClient({
               }))
             : undefined
         }
-        unreadCount={0}
+        unreadCount={unreadCount}
         justSent={justSent}
         reply={reply}
         unsentReply={unsentReply}

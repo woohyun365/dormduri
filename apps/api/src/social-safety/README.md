@@ -43,7 +43,7 @@ Social-safety 도메인의 server-side boundary map이다. 이 문서는 bookmar
 - Bookmark shared contract: `packages/shared/src/social-safety/bookmark.ts`.
 - Roommate-search bookmark state projection: `apps/api/src/profiles/roommate-search-owner.ts` reads active `UserBookmark` rows and exposes coarse `{ bookmarked, bookmarkedAt? }` metadata only for already-visible candidates.
 - Block shared contract: `packages/shared/src/social-safety/block.ts`.
-- Notification kind/payload handoff: `packages/shared/src/notifications/contract.ts` and notification writer port.
+- Notification kind/payload handoff: `packages/notifications/contract/src/notification.ts` and notification writer port.
 - Participant visibility projection handoff: `application/ports/participant-visibility-writer.port.ts`.
 
 ## Useful verification

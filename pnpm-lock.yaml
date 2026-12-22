@@ -714,6 +714,9 @@ importers:
       '@repo/legal-util':
         specifier: workspace:*
         version: link:../../packages/legal/util
+      '@repo/notifications-contract':
+        specifier: workspace:*
+        version: link:../../packages/notifications/contract
       '@repo/profile-contract':
         specifier: workspace:*
         version: link:../../packages/profile/contract

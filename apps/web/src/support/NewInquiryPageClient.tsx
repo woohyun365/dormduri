@@ -4,6 +4,7 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
 import {
   formatWaitEnd,
   inquiryFormPath,
@@ -30,6 +31,7 @@ export default function NewInquiryPageClient({ query }: { query: AddressQuery })
   const path = inquiryFormPath(address);
   const { replace } = useRouter();
   const page = useSignedInPage(useAuthSession(), { path });
+  const unreadCount = useUnreadNotifications(page.signedIn);
   const sendAway = useSendAway(path);
   const [submit, setSubmit] = useState<InquirySubmit>({ status: 'idle' });
   const { focus, askFocus } = useFocusRequests<'result'>();
@@ -62,7 +64,7 @@ export default function NewInquiryPageClient({ query }: { query: AddressQuery })
         key={path}
         address={address}
         initial={carried}
-        unreadCount={0}
+        unreadCount={unreadCount}
         submit={submit}
         focus={focus}
         onSubmit={(values) => void handleSubmit(values)}

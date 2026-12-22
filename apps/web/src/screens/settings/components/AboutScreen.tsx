@@ -17,7 +17,7 @@ export type LicenseEntry = {
 // The service's information (/settings/about): the version the build carries and the way to its open source licenses.
 export function AboutScreen({
   version,
-  unreadCount = 0,
+  unreadCount,
   palette = 'auto',
 }: {
   version: string;
@@ -51,7 +51,7 @@ export function AboutScreen({
 // The open source licenses (/settings/about/licenses): each package with its version and license, from the build.
 export function LicensesScreen({
   entries,
-  unreadCount = 0,
+  unreadCount,
   palette = 'auto',
 }: {
   entries: readonly LicenseEntry[];
