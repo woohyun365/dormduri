@@ -830,6 +830,36 @@ test('the delegate skill routine table matches the adapter routine rows one to o
   );
 });
 
+// An ID the reader copies into a spec is refused at settlement when the alias resolves to another model.
+test('the delegate skill examples expect the model ID the adapter table observed', () => {
+  const observed = new Map();
+  const routine =
+    read('docs/development/agent-workflows/adapters/claude-code.md')
+      .split('## Routine operation')[1]
+      ?.split('## Recovery')[0] ?? '';
+  for (const line of routine.split('\n').filter((row) => row.startsWith('| `knu_'))) {
+    const cells = line.split('|').map((cell) => cell.trim());
+    if (cells[7] === '관측')
+      observed.set(cells[2].replaceAll('`', ''), /^`([^`]+)`/u.exec(cells[5])?.[1]);
+  }
+  const blocks = read('.claude/skills/knu-delegate/SKILL.md').matchAll(
+    /```json\n([\s\S]*?)\n```/gu,
+  );
+  const examples = [...blocks]
+    .map(([, body]) => ({
+      profile: /"profileId": "([^"]+)"/u.exec(body)?.[1],
+      model: /"expectedResolvedModel": "([^"]+)"/u.exec(body)?.[1],
+    }))
+    .filter(({ model }) => model);
+  assert.deepEqual(
+    examples.map(({ profile }) => profile),
+    ['bounded-standard', 'complex-critical'],
+    'both spec examples name an expected model',
+  );
+  for (const { profile, model } of examples)
+    assert.equal(model, observed.get(profile), `${profile}: expectedResolvedModel`);
+});
+
 // #776 Acceptance 4 (D-RET-7): the adapter routine, the delegate skill and the Codex delegation guide
 // carry one researcher rule: claims {url, quote, checkedAt} and the shared quote-check CLI for the claims
 // that move into evidence. The request risk is per host: the Claude read delegation is registered on its
