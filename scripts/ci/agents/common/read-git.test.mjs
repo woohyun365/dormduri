@@ -34,6 +34,7 @@ async function load(red) {
     return assert.fail(`${red}: scripts/agents/common/read-git.mjs is not there`);
   }
 }
+const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 const git = (root, ...args) =>
   execFileSync(
     'git',
@@ -384,6 +385,24 @@ function ownTemporary(t) {
   return () => readdirSync(dir);
 }
 
+test('a read starts no configured fsmonitor (R8a-2)', async (t) => {
+  const { readGit } = await load('R8a-2');
+  const { root } = repo(t);
+  const dir = temporary(t, 'read-git-monitor-');
+  const marker = join(dir, 'ran');
+  writeFileSync(join(dir, 'monitor'), `#!/bin/sh\necho ran >> "${marker}"\nexit 1\n`, {
+    mode: 0o755,
+  });
+  git(root, 'config', 'core.fsmonitor', join(dir, 'monitor'));
+  put(root, 'lib.mjs', 'export const base = 2;\n');
+  const run = readGit(root, ['diff', '--name-only', 'HEAD'], { encoding: 'utf8' });
+  assert.equal(run.stdout, 'lib.mjs\n');
+  assert.equal(existsSync(marker), false);
+  // Control: git itself starts it.
+  git(root, 'status');
+  assert.equal(existsSync(marker), true);
+});
+
 test('each read copies the index it finds then and removes the copy (R8a-2)', async (t) => {
   const { readGit } = await load('R8a-2');
   const { root } = repo(t);
@@ -451,6 +470,10 @@ test('a read that fails returns the failure, or throws it with its stderr, and l
     );
   }
   assert.deepEqual(left(), []);
+  // Output past the buffer limit is no output.
+  assert.throws(() => readGitOutput(root, ['diff', '--stat', EMPTY_TREE], { maxBuffer: 1 }), {
+    code: 'ENOBUFS',
+  });
   // Without a place for the copy there is no read.
   process.env.TMPDIR = join(outside, 'missing');
   const unread = readGit(root, ['status'], { encoding: 'utf8' });
@@ -477,5 +500,7 @@ test('the time limit covers finding the index and the read together (R8a-2)', as
   const options = { env: { ...process.env, PATH: half.path }, timeout: 1700 };
   assert.throws(() => readGitOutput(root, ['status'], options), { code: 'ETIMEDOUT' });
   assert.equal(half.calls().length, 2);
+  // A limit that has already passed is not a read without a limit.
+  assert.equal(readGit(root, ['status'], { ...options, timeout: 0 }).error?.code, 'ETIMEDOUT');
   assert.deepEqual(left(), []);
 });

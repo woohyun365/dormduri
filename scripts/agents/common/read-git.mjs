@@ -22,20 +22,16 @@ export function copyIndex(from, to) {
 // the index. When the index is not found or cannot be copied, the read does not run and that failure is the result.
 export function readGit(root, args, { env = process.env, timeout, ...options } = {}) {
   const deadline = timeout === undefined ? null : Date.now() + timeout;
-  const run = (gitArgs, index, spawnOptions) =>
+  const run = (gitArgs, spawnOptions, index) =>
     spawnSync('git', ['-C', root, '-c', 'core.fsmonitor=false', ...gitArgs], {
       ...spawnOptions,
       env: { ...env, ...index, GIT_OPTIONAL_LOCKS: '0' },
       ...(deadline === null ? {} : { timeout: Math.max(deadline - Date.now(), 1) }),
     });
-  const located = run(
-    ['rev-parse', '--path-format=absolute', '--git-path', 'index'],
-    {},
-    {
-      encoding: 'utf8',
-    },
-  );
-  if (located.error || located.status !== 0) return located;
+  const located = run(['rev-parse', '--path-format=absolute', '--git-path', 'index'], {
+    encoding: 'utf8',
+  });
+  if (located.status !== 0) return located;
   const index = located.stdout.replace(/\n$/u, '');
   let directory;
   try {
@@ -43,7 +39,7 @@ export function readGit(root, args, { env = process.env, timeout, ...options } =
     const copy = join(directory, 'index');
     // A repository without an index yet reads as one with an empty index.
     if (existsSync(index)) copyIndex(index, copy);
-    return run(args, { GIT_INDEX_FILE: copy }, options);
+    return run(args, options, { GIT_INDEX_FILE: copy });
   } catch (error) {
     return { status: null, signal: null, error, stdout: '', stderr: error.message };
   } finally {
