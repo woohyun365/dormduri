@@ -4019,7 +4019,8 @@ function pendingStatus(root, { reviewId, observation, lines, lowWithoutCriterion
 function settledConfirm(root, { taskId, result, lines, adjudication, sameResult }) {
   const input = previousInput(root, adjudication);
   const record = input.value;
-  if (input.issue || record === null || typeof record !== 'object' || Array.isArray(record))
+  // A path that cannot be read has no value.
+  if (record === null || typeof record !== 'object' || Array.isArray(record))
     throw new TypeError(
       `review-adjudication-unreadable: ${adjudication} is not a repository file with a ${ADJUDICATION_SCHEMA} record`,
     );
@@ -4372,9 +4373,7 @@ function settlementStatus(taskId, root) {
   if (!waits) return status;
   // An earlier settle of this task may have closed the packet with an observation error that is gone now.
   if (settledBy === taskId)
-    rmSync(join(root, reviewPacketPath(root, parentReviewId, SETTLED_SUFFIX).path), {
-      force: true,
-    });
+    rmSync(join(root, reviewPacketPath(root, parentReviewId, SETTLED_SUFFIX).path));
   const { response, ...observation } = status;
   const waiting = {
     reviewId: parentReviewId,
@@ -4456,13 +4455,13 @@ export function settleClaudeNativeTask(
   // A native subject reviewer completes from this judgment, so an extract changed after its review was
   // built is refused here as well as in the settle observation. A subject settled with its reviewer checks
   // that reviewer's extracts again: a change after the reviewer settled stops the subject too.
-  // A reviewer id that names no task this checkout can observe adds no extract check here.
+  // No reviewer id, or one that names no task this checkout can observe, adds no check here.
   let linked = null;
-  if (!reviewer && typeof judgment.reviewerTaskId === 'string')
+  if (!reviewer)
     try {
       linked = observeClaudeNativeTask(judgment.reviewerTaskId, { root });
     } catch {
-      /* complete names an unreadable reviewer. */
+      /* complete names a missing or unreadable reviewer. */
     }
   const reviewed = reviewer ? state : linked;
   const changed = reviewed ? reviewExtractChecks(reviewed, root).errors : [];
