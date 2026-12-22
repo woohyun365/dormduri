@@ -15,7 +15,8 @@ export const HIDDEN_MS = 60_000;
 export type NotificationFeed = {
   /** A signed-in page is on the screen; the answer ends it. Each page reads the count again. */
   readonly follow: () => () => void;
-  readonly unreadCount: () => number;
+  /** Null until the service has answered. */
+  readonly unreadCount: () => number | null;
   readonly onUnreadCount: (listener: () => void) => () => void;
   readonly refreshCount: () => void;
   /** A notification the service sent. The same one may come twice. */
@@ -42,14 +43,14 @@ export function createNotificationFeed(): NotificationFeed {
   const counts = listeners<void>();
   const arrivals = listeners<ReceivedNotification>();
   const stale = listeners<void>();
-  let count = 0;
+  let count: number | null = null;
   let followers = 0;
   let reading = false;
   let readAgain = false;
   let leaving: ReturnType<typeof setTimeout> | undefined;
   let hiding: ReturnType<typeof setTimeout> | undefined;
 
-  function setCount(next: number) {
+  function setCount(next: number | null) {
     if (next === count) return;
     count = next;
     counts.tell();
@@ -98,31 +99,30 @@ export function createNotificationFeed(): NotificationFeed {
     onEnd: readEverything,
   });
 
-  function comeBack() {
-    clearTimeout(hiding);
-    readEverything();
-    connection.start();
-  }
+  const shown = () => document.visibilityState === 'visible';
   function handleVisibility() {
-    if (document.visibilityState === 'visible') comeBack();
-    else {
-      clearTimeout(hiding);
-      hiding = setTimeout(connection.stop, HIDDEN_MS);
-    }
+    clearTimeout(hiding);
+    if (shown()) {
+      readEverything();
+      connection.start();
+    } else hiding = setTimeout(connection.stop, HIDDEN_MS);
+  }
+  // A hidden tab waits until it is shown, so the tabs behind a waking laptop do not take the member's connections.
+  function handleOnline() {
+    if (shown()) handleVisibility();
   }
 
   function begin() {
     document.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('online', comeBack);
-    if (document.visibilityState === 'hidden') handleVisibility();
+    window.addEventListener('online', handleOnline);
   }
   function end() {
     leaving = undefined;
     clearTimeout(hiding);
     document.removeEventListener('visibilitychange', handleVisibility);
-    window.removeEventListener('online', comeBack);
+    window.removeEventListener('online', handleOnline);
     connection.stop();
-    setCount(0);
+    setCount(null);
   }
 
   return {
@@ -134,6 +134,7 @@ export function createNotificationFeed(): NotificationFeed {
       followers += 1;
       refreshCount();
       connection.start();
+      if (!shown()) handleVisibility();
       return () => {
         followers -= 1;
         if (followers === 0) leaving = setTimeout(end, LEAVE_MS);

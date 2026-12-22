@@ -115,6 +115,11 @@ describe('the notification inbox', () => {
     );
     expect(await row(/질문 a/)).toHaveAttribute('href', '/support/inquiries/t-a');
     expect(screen.queryByRole('alert')).toBeNull();
+    // The count is not known: no number, and the unread row can still be marked.
+    expect(screen.getByRole('tab', { name: '안 읽음' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '모두 읽음으로 표시' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
   });
 
   it('puts an arrival on top once and reads it out', async () => {
@@ -181,11 +186,11 @@ describe('the notification inbox', () => {
     expect(calls.map(({ call }) => call)).toEqual([LIST, REREAD]);
   });
 
-  it('marks a row read from the press, and puts the mark back when it failed', async () => {
+  it('marks a row read from the press, and puts the mark back and says so when it failed', async () => {
     const calls = stubBff({
       [LIST]: [page([report('a', 2), report('b', 1)])],
       'POST /api/notifications/a/read': [ok({ id: 'a', readAt: at(5) })],
-      'POST /api/notifications/b/read': [refused(503, 'X')],
+      'POST /api/notifications/b/read': [refused(503, 'X'), ok({ id: 'b', readAt: at(6) })],
     });
     const feed = fakeFeed(2);
     render(<NotificationsPageClient />, { wrapper: feed.wrapper });
@@ -202,7 +207,13 @@ describe('the notification inbox', () => {
     expect(second).not.toHaveTextContent('안 읽음');
     await waitFor(() => expect(second).toHaveTextContent('안 읽음'));
     expect(feed.refreshCount).toHaveBeenCalledOnce();
-    expect(calls.filter(({ call }) => call.startsWith('POST'))).toHaveLength(2);
+    expect(await screen.findByRole('alert')).toHaveTextContent('읽음으로 표시하지 못했어요');
+    expect(second.closest('li')).toContainElement(screen.getByRole('alert'));
+
+    fireEvent.click(second);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(feed.refreshCount).toHaveBeenCalledTimes(2));
+    expect(calls.filter(({ call }) => call.startsWith('POST'))).toHaveLength(3);
   });
 
   it('reads the unread list from the service when its tab is opened, and again each time', async () => {
@@ -280,6 +291,28 @@ describe('the notification inbox', () => {
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/login?next=%2Fnotifications'),
     );
+  });
+
+  it('sends the member away when marking a row was refused, but not from the page the row opened', async () => {
+    const late = Promise.withResolvers<ReturnType<typeof refused>>();
+    stubBff({
+      [LIST]: [page([report('a', 2), replied('b', 1)])],
+      'POST /api/notifications/a/read': [refused(401, 'AUTH_SESSION_INVALID')],
+      'POST /api/notifications/b/read': [late.promise],
+      [SESSION]: [ok({ status: 'unauthenticated' }), ok({ status: 'unauthenticated' })],
+    });
+    const { unmount } = render(<NotificationsPageClient />);
+    fireEvent.click(await screen.findByRole('button', { name: /신고가 접수됐어요/ }));
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/login?next=%2Fnotifications'),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.click(await row(/질문 b/));
+    unmount();
+    await act(async () => late.resolve(refused(401, 'AUTH_SESSION_INVALID')));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(mockReplace).toHaveBeenCalledOnce();
   });
 
   it('reads and follows nothing before the session check, and stops when it leaves', async () => {

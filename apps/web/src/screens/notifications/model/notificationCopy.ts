@@ -15,6 +15,11 @@ export const notificationCopy = {
   },
   /** What pressing a row that opens no page does. */
   markRead: '읽음으로 표시',
+  /** Under a row whose mark did not reach the service. */
+  readFailed: {
+    title: '읽음으로 표시하지 못했어요',
+    detail: '네트워크를 확인한 뒤 다시 시도해 주세요.',
+  },
   load: loadCopy('알림을'),
   tabsName: '알림 보기',
   all: '전체',

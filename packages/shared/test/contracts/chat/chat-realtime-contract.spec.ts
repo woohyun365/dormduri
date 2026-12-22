@@ -285,6 +285,12 @@ describe('chat realtime shared contract guards', () => {
 
   it('chat event union은 알림 event를 받지 않는다', () => {
     const occurredAt = '2026-12-22T00:00:00.000Z';
+    // Every member of the union is a chat event, whatever its version or payload is.
+    const eventTypes = chatRealtimeEvents.chatRealtimeEventSchema.options.map(
+      (option) => option.shape.eventType.value,
+    );
+    expect(eventTypes).toContain('chat.message.created');
+    expect(eventTypes.filter((eventType) => !eventType.startsWith('chat.'))).toEqual([]);
     expect(
       chatRealtimeEvents.chatRealtimeEventSchema.safeParse({
         schemaVersion: 2,

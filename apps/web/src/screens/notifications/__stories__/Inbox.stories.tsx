@@ -126,6 +126,7 @@ export const Loading: Story = { name: '불러오는 중', args: { all: waiting('
 export const Slow: Story = { name: '느린 연결', args: { all: waiting('slow') } };
 export const Unavailable: Story = { name: '못 불러옴', args: { all: waiting('unavailable') } };
 export const Marking: Story = { name: '모두 읽음 표시하는 중', args: { markAll: 'pending' } };
+export const ReadFailed: Story = { name: '읽음 표시 실패', args: { readFailed: 'n3' } };
 export const MarkFailed: Story = { name: '모두 읽음 실패', args: { markAll: 'failed' } };
 export const More: Story = { name: '더 보기', args: { all: paged(rows) } };
 export const LoadingMore: Story = { name: '더 불러오는 중', args: { all: paged(rows, 'pending') } };

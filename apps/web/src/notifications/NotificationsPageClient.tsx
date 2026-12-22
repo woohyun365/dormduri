@@ -1,7 +1,8 @@
 'use client';
 
 import type { ReceivedNotification } from '@repo/notifications-contract';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import type { AccountRefusal } from '@/auth/api';
 import { useAuthSession, useSignedInPage } from '@/auth/hooks';
 import {
   notificationCopy,
@@ -23,10 +24,22 @@ const PATH = servicePaths.notifications;
 
 // The inbox's controller (/notifications). The lists come from the service first; the feed only adds what arrives and
 // says when to read again, so the page works the same without a websocket. A row reads as read from the press, before
-// the service answers, and goes back when it could not.
+// the service answers, and goes back and says so when it could not.
 export default function NotificationsPageClient() {
   const page = useSignedInPage(useAuthSession(), { path: PATH });
-  const sendAway = useSendAway(PATH);
+  const sendToLogin = useSendAway(PATH);
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  // An answer that comes after the member left (a row opens its page) does not pull them out of the next page.
+  const sendAway = useCallback(
+    (refusal: AccountRefusal) => !here.current || sendToLogin(refusal),
+    [sendToLogin],
+  );
   const feed = useNotificationFeed(page.signedIn);
   const unreadCount = useFeedCount(feed);
   const [unreadOpened, setUnreadOpened] = useState(false);
@@ -36,6 +49,7 @@ export default function NotificationsPageClient() {
     onRefused: sendAway,
   });
   const [readHere, setReadHere] = useState<ReadonlySet<string>>(new Set());
+  const [readFailed, setReadFailed] = useState<string>();
   const [markAll, setMarkAll] = useState<MarkAllState>('idle');
   const [announcement, setAnnouncement] = useState<InboxAnnouncement>();
 
@@ -58,15 +72,18 @@ export default function NotificationsPageClient() {
   }, [feed]);
 
   async function handleRead(id: string) {
+    setReadFailed(undefined);
     setReadHere((current) => new Set(current).add(id));
     const answer = await notificationsApi.markRead(id).catch(() => null);
     // One already deleted has nothing left to mark.
     if (answer?.ok || answer?.status === 404) return feed?.refreshCount();
     setReadHere((current) => new Set([...current].filter((read) => read !== id)));
+    if (!answer || !sendAway(answer)) setReadFailed(id);
   }
 
   async function handleMarkAll() {
     setMarkAll('pending');
+    setReadFailed(undefined);
     const answer = await notificationsApi.markAllRead().catch(() => null);
     if (answer?.ok) {
       setMarkAll('idle');
@@ -103,6 +120,7 @@ export default function NotificationsPageClient() {
         all={draw(all)}
         unread={draw(unread)}
         unreadCount={unreadCount}
+        readFailed={readFailed}
         markAll={markAll}
         announcement={announcement}
         onMarkAll={() => void handleMarkAll()}

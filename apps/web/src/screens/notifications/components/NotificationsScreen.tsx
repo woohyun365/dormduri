@@ -53,12 +53,14 @@ export type InboxAnnouncement = { readonly id: string; readonly text: string };
 // The notification inbox (/notifications): every notification newest first under a day heading (Owner OUX-Q21), a tab
 // for the unread ones, one action that marks them all read, and twenty more at a time (Owner OUX-Q23). The unread tab is
 // a list of its own that the service filters, read when it is opened, and its number is the service's count (the bar's
-// number). A row opens the page of what it is about, or only marks itself read while that page does not exist. A
-// notification that comes while the inbox is open is read out and never takes the focus.
+// number). A row opens the page of what it is about, or only marks itself read while that page does not exist, and
+// says under itself when the mark failed. A notification that comes while the inbox is open is read out and never takes
+// the focus.
 export function NotificationsScreen({
   all,
   unread,
   unreadCount,
+  readFailed,
   markAll = 'idle',
   announcement,
   onMarkAll,
@@ -68,7 +70,10 @@ export function NotificationsScreen({
 }: {
   all: InboxList;
   unread: InboxList;
-  unreadCount: number;
+  /** Null while the service's count is not known: the tab shows no number instead of a wrong one. */
+  unreadCount: number | null;
+  /** The row whose read mark failed. */
+  readFailed?: string;
   markAll?: MarkAllState;
   announcement?: InboxAnnouncement;
   onMarkAll?: () => void;
@@ -77,13 +82,15 @@ export function NotificationsScreen({
   onTab?: (tab: InboxTab) => void;
   palette?: AuthPalette;
 }) {
-  const listed = all.read.status === 'ready' && all.read.value.rows.length > 0;
+  const rows = all.read.status === 'ready' ? all.read.value.rows : [];
+  const listed = rows.length > 0;
   const pending = markAll === 'pending';
-  const markable = unreadCount > 0 && !pending;
+  const anyUnread = unreadCount === null ? rows.some((row) => row.unread) : unreadCount > 0;
+  const markable = anyUnread && !pending;
   return (
     <ActivityPage
       current="notifications"
-      viewer={{ signedIn: true, unreadCount }}
+      viewer={{ signedIn: true, unreadCount: unreadCount ?? 0 }}
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
       title={notificationCopy.title}
@@ -126,13 +133,13 @@ export function NotificationsScreen({
               {
                 id: 'all',
                 label: notificationCopy.all,
-                panel: <ListPanel list={all} onRead={onRead} />,
+                panel: <ListPanel list={all} readFailed={readFailed} onRead={onRead} />,
               },
               {
                 id: 'unread',
                 label: notificationCopy.unread,
-                count: unreadCount,
-                panel: <ListPanel list={unread} onRead={onRead} />,
+                count: unreadCount ?? undefined,
+                panel: <ListPanel list={unread} readFailed={readFailed} onRead={onRead} />,
               },
             ]}
           />
@@ -142,7 +149,9 @@ export function NotificationsScreen({
   );
 }
 
-function ListPanel({ list, onRead }: { list: InboxList; onRead?: (id: string) => void }) {
+type RowReading = { readFailed?: string; onRead?: (id: string) => void };
+
+function ListPanel({ list, ...reading }: { list: InboxList } & RowReading) {
   const { read, more, onMore, onRetry } = list;
   if (read.status !== 'ready') {
     return <LoadStatus phase={read.status} copy={notificationCopy.load} onRetry={onRetry} />;
@@ -156,7 +165,7 @@ function ListPanel({ list, onRead }: { list: InboxList; onRead?: (id: string) =>
       />
     );
   }
-  return <Pages page={read.value} more={more} onMore={onMore} onRead={onRead} />;
+  return <Pages page={read.value} more={more} onMore={onMore} {...reading} />;
 }
 
 // The more button goes away with the last page, so the first row the next page brought takes the focus. A row that
@@ -165,13 +174,13 @@ function Pages({
   page,
   more,
   onMore,
+  readFailed,
   onRead,
 }: {
   page: NotificationPage;
   more: InboxList['more'];
   onMore?: () => void;
-  onRead?: (id: string) => void;
-}) {
+} & RowReading) {
   const listRef = useRef<HTMLDivElement>(null);
   const lastBefore = useRef<string | null>(null);
   const { rows, hasMore } = page;
@@ -191,7 +200,7 @@ function Pages({
           <PageSection key={group.day} title={notificationCopy.days[group.day]}>
             <ItemList label={notificationCopy.days[group.day]}>
               {group.rows.map((row) => (
-                <Row key={row.id} row={row} onRead={onRead} />
+                <Row key={row.id} row={row} failed={row.id === readFailed} onRead={onRead} />
               ))}
             </ItemList>
           </PageSection>
@@ -223,7 +232,15 @@ function Pages({
   );
 }
 
-function Row({ row, onRead }: { row: NotificationRow; onRead?: (id: string) => void }) {
+function Row({
+  row,
+  failed,
+  onRead,
+}: {
+  row: NotificationRow;
+  failed: boolean;
+  onRead?: (id: string) => void;
+}) {
   const lines = {
     icon: kindIcons[row.kind],
     title: notificationKindLines[row.kind],
@@ -232,6 +249,11 @@ function Row({ row, onRead }: { row: NotificationRow; onRead?: (id: string) => v
     unread: row.unread,
     unreadLabel: notificationCopy.unread,
     onPress: row.unread ? () => onRead?.(row.id) : undefined,
+    after: failed ? (
+      <FormMessage detail={notificationCopy.readFailed.detail}>
+        {notificationCopy.readFailed.title}
+      </FormMessage>
+    ) : undefined,
   };
   return row.path ? (
     <ItemRow href={serviceRoute(row.path)} {...lines} />

@@ -71,6 +71,7 @@ describe('createNotificationFeed', () => {
       eventName: 'notification.event',
     });
     expect(connection.start).toHaveBeenCalledOnce();
+    expect(feed.unreadCount()).toBeNull();
     await settle();
     expect(feed.unreadCount()).toBe(3);
     expect(changed).toHaveBeenCalledOnce();
@@ -174,6 +175,22 @@ describe('createNotificationFeed', () => {
     expect(connection.stop).not.toHaveBeenCalled();
   });
 
+  it('leaves a hidden tab closed when the network is back, and gives back one that a hidden page opened', async () => {
+    const feed = followed();
+    showTab('hidden');
+    await vi.advanceTimersByTimeAsync(HIDDEN_MS / 2);
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(HIDDEN_MS / 2);
+    expect(connection.stop).toHaveBeenCalledOnce();
+    window.dispatchEvent(new Event('online'));
+    expect(connection.start).toHaveBeenCalledOnce();
+
+    leaves.push(feed.follow());
+    expect(connection.start).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(HIDDEN_MS);
+    expect(connection.stop).toHaveBeenCalledTimes(2);
+  });
+
   it('outlives a move to the next page and ends after the last one', async () => {
     readCount.mockResolvedValue(counted(2));
     const feed = createNotificationFeed();
@@ -189,7 +206,7 @@ describe('createNotificationFeed', () => {
     leaveSecond();
     await vi.advanceTimersByTimeAsync(LEAVE_MS);
     expect(connection.stop).toHaveBeenCalledOnce();
-    expect(feed.unreadCount()).toBe(0);
+    expect(feed.unreadCount()).toBeNull();
     connection.start.mockClear();
     showTab('visible');
     expect(connection.start).not.toHaveBeenCalled();

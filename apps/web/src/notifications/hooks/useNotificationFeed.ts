@@ -30,13 +30,14 @@ export function useNotificationFeed(signedIn: boolean): NotificationFeed | null 
 }
 
 const noListener = () => () => undefined;
-const none = () => 0;
+const none = () => null;
 
-export function useFeedCount(feed: NotificationFeed | null): number {
+/** The service's unread count; null until it is known. */
+export function useFeedCount(feed: NotificationFeed | null): number | null {
   return useSyncExternalStore(feed?.onUnreadCount ?? noListener, feed?.unreadCount ?? none, none);
 }
 
 /** The unread count for the bar and the menu of a signed-in page; 0 until it is known. */
 export function useUnreadNotifications(signedIn: boolean): number {
-  return useFeedCount(useNotificationFeed(signedIn));
+  return useFeedCount(useNotificationFeed(signedIn)) ?? 0;
 }
