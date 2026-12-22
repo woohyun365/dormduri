@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import {
+  NOTIFICATION_REALTIME_EVENT_NAME,
+  type NotificationCreatedEvent,
+} from '@repo/notifications-contract';
 import type { Namespace } from 'socket.io';
 import { realtimeUserRoom } from '../../realtime/realtime.constants.js';
 import type { NotificationRealtimePublisherPort } from '../application/ports/notification-realtime-publisher.port.js';
-import { NOTIFICATION_REALTIME_EVENT_NAME } from './notification-realtime.constants.js';
 
 /** Sends notification events to the recipient's user room of the notification namespace. */
 @Injectable()
@@ -17,7 +20,10 @@ export class NotificationRealtimePublisher implements NotificationRealtimePublis
     return this.server !== null;
   }
 
-  publishNotificationCreated(input: { recipientUserId: string; event: unknown }): void {
+  publishNotificationCreated(input: {
+    recipientUserId: string;
+    event: NotificationCreatedEvent;
+  }): void {
     if (!this.server) {
       throw new Error('[NotificationRealtimePublisher] server is not bound');
     }

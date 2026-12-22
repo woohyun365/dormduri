@@ -1,7 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { notificationCreatedRealtimeEventSchema } from '@repo/shared/notifications';
+import { notificationCreatedEventSchema } from '@repo/notifications-contract';
+import { notificationSourceEventKeys } from '@repo/notifications-data-access';
 import { realtimeTicketResponseSchema } from '@repo/shared/realtime';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import request from 'supertest';
@@ -122,17 +123,11 @@ describe('Notification outbox wake and delivery', () => {
       .get<NotificationWriterPort>(NOTIFICATION_WRITER, { strict: false })
       .appendNotification(tx, {
         recipientUserId: input.recipientUserId,
-        actorUserId: input.actorUserId,
+        sender: { type: 'USER', userId: input.actorUserId },
         kind: 'CHAT_THREAD_CREATED',
-        sourceType: 'CONVERSATION_THREAD',
-        sourceId: input.threadId,
-        payload: {
-          kind: 'CHAT_THREAD_CREATED',
-          threadId: input.threadId,
-          actorUserId: input.actorUserId,
-          recipientUserId: input.recipientUserId,
-          occurredAt: input.occurredAt.toISOString(),
-        },
+        sourceEventKey: notificationSourceEventKeys.chatThreadCreated(input.threadId),
+        targetId: input.threadId,
+        payload: { occurredAt: input.occurredAt.toISOString() },
         occurredAt: input.occurredAt,
       });
   }
@@ -155,12 +150,16 @@ describe('Notification outbox wake and delivery', () => {
 
     await vi.waitFor(() => expect(recipientEvents).toHaveLength(1), WAKE_TIMEOUT_MS);
     expect(
-      notificationCreatedRealtimeEventSchema.parse(recipientEvents[0]).payload.notification,
-    ).toMatchObject({ id: notificationId, recipientUserId: recipient.id });
+      notificationCreatedEventSchema.parse(recipientEvents[0]).payload.notification,
+    ).toMatchObject({
+      id: notificationId,
+      target: { type: 'CHAT_THREAD', id: 'thread-delivered' },
+    });
+    // A published event leaves no outbox row (notification-inbox.md NI-R15).
     await vi.waitFor(async () =>
       expect(
         await suite.prisma.notificationOutboxEvent.findFirst({ where: { notificationId } }),
-      ).toMatchObject({ status: 'PUBLISHED', publishAttempts: 1 }),
+      ).toBeNull(),
     );
     await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
     expect(recipientEvents).toHaveLength(1);

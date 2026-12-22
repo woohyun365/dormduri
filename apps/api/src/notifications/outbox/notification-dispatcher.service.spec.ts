@@ -47,7 +47,7 @@ function createListenMock() {
   };
 }
 
-function createPrismaMock(eventPayload?: unknown) {
+function createPrismaMock(notificationPayload?: unknown) {
   const now = new Date('2026-06-02T00:00:00.000Z');
   return {
     getDatabaseNow: vi.fn().mockResolvedValue(now),
@@ -55,34 +55,32 @@ function createPrismaMock(eventPayload?: unknown) {
       {
         id: 'notification-event-1',
         notificationId: 'notification-1',
-        recipientUserId: 'user-b',
-        eventType: 'notification.created',
-        schemaVersion: 1,
-        payload: eventPayload ?? {
-          notification: {
-            id: 'notification-1',
-            recipientUserId: 'user-b',
-            actorUserId: 'user-a',
-            kind: 'CHAT_THREAD_CREATED',
-            sourceType: 'CONVERSATION_THREAD',
-            sourceId: 'thread-1',
-            payload: {
-              kind: 'CHAT_THREAD_CREATED',
-              threadId: 'thread-1',
-              actorUserId: 'user-a',
-              recipientUserId: 'user-b',
-              occurredAt: now.toISOString(),
-            },
-            readAt: null,
-            createdAt: now.toISOString(),
-          },
-        },
         createdAt: now,
         publishAttempts: 1,
       },
     ]),
+    userNotification: {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: 'notification-1',
+          recipientUserId: 'user-b',
+          kind: 'CHAT_THREAD_CREATED',
+          actorType: 'USER',
+          targetType: 'CHAT_THREAD',
+          targetId: 'thread-1',
+          payload: notificationPayload ?? { occurredAt: now.toISOString() },
+          readAt: null,
+          createdAt: now,
+          actor: { deletedAt: null, displayIdentity: { nickname: '보낸 회원' } },
+        },
+      ]),
+    },
+    supportTicket: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     notificationOutboxEvent: {
       update: vi.fn().mockResolvedValue({}),
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
 }
@@ -191,8 +189,8 @@ describe('NotificationOutboxDispatcherService', () => {
         expect(prisma.getDatabaseNow).toHaveBeenCalledTimes(2);
         expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(failurePoint === 'clock' ? 1 : 2);
         expect(publisher.publishNotificationCreated).toHaveBeenCalledOnce();
-        expect(prisma.notificationOutboxEvent.update.mock.calls).toMatchObject([
-          [{ data: { status: 'PUBLISHED' } }],
+        expect(prisma.notificationOutboxEvent.deleteMany.mock.calls).toEqual([
+          [{ where: { id: 'notification-event-1' } }],
         ]);
         expect(warn).toHaveBeenCalledOnce();
       } finally {
@@ -269,7 +267,7 @@ describe('NotificationOutboxDispatcherService', () => {
     });
   });
 
-  it('claim된 notification.created를 recipient user room publisher에 전달하고 published로 전이한다', async () => {
+  it('claim된 notification.created를 recipient user room publisher에 전달하고 대기열 행을 지운다', async () => {
     const prisma = createPrismaMock();
     const metrics = new RealtimeMetricsService();
     const publisher: PublisherMock = {
@@ -293,17 +291,22 @@ describe('NotificationOutboxDispatcherService', () => {
     const [publishCall] = publisher.publishNotificationCreated.mock.calls;
     expect(publishCall?.[0].recipientUserId).toBe('user-b');
     expect(publishCall?.[0].event).toMatchObject({
+      schemaVersion: 2,
       eventType: 'notification.created',
       eventId: 'notification-event-1',
-      cursor: 'notification-event-1',
+      payload: {
+        notification: {
+          id: 'notification-1',
+          target: { type: 'CHAT_THREAD', id: 'thread-1' },
+          sender: { type: 'USER', displayName: '보낸 회원' },
+        },
+      },
     });
 
-    const [publishedUpdateCall] = prisma.notificationOutboxEvent.update.mock
-      .calls as NotificationOutboxUpdateCall[];
-    expect(publishedUpdateCall?.[0]).toMatchObject({
-      where: { id: 'notification-event-1' },
-      data: { status: 'PUBLISHED' },
-    });
+    expect(prisma.notificationOutboxEvent.deleteMany.mock.calls).toEqual([
+      [{ where: { id: 'notification-event-1' } }],
+    ]);
+    expect(prisma.notificationOutboxEvent.update).not.toHaveBeenCalled();
     expect(metrics.snapshot().dispatchers.notification).toMatchObject({
       totalClaimed: 1,
       totalPublished: 1,
@@ -314,24 +317,8 @@ describe('NotificationOutboxDispatcherService', () => {
   it('unsafe payload는 publisher 호출 없이 failed/backoff로 전이한다', async () => {
     const metrics = new RealtimeMetricsService();
     const prisma = createPrismaMock({
-      notification: {
-        id: 'notification-1',
-        recipientUserId: 'user-b',
-        actorUserId: 'user-a',
-        kind: 'CHAT_THREAD_CREATED',
-        sourceType: 'CONVERSATION_THREAD',
-        sourceId: 'thread-1',
-        payload: {
-          kind: 'CHAT_THREAD_CREATED',
-          threadId: 'thread-1',
-          actorUserId: 'user-a',
-          recipientUserId: 'user-b',
-          occurredAt: '2026-06-02T00:00:00.000Z',
-          retainedOriginalBody: '금지 payload',
-        },
-        readAt: null,
-        createdAt: '2026-06-02T00:00:00.000Z',
-      },
+      occurredAt: '2026-06-02T00:00:00.000Z',
+      retainedOriginalBody: '금지 payload',
     });
     const publisher: PublisherMock = {
       isBound: vi.fn(() => true),

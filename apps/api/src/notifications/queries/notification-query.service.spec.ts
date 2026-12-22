@@ -13,6 +13,9 @@ function createPrismaMock() {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       findFirst: vi.fn().mockResolvedValue(null),
     },
+    supportTicket: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
   };
 }
 
@@ -20,19 +23,14 @@ function notificationRecord(id: string, createdAt = now) {
   return {
     id,
     recipientUserId: 'user-b',
-    actorUserId: 'user-a',
     kind: 'CHAT_THREAD_CREATED' as const,
-    sourceType: 'CONVERSATION_THREAD',
-    sourceId: 'thread-1',
-    payload: {
-      kind: 'CHAT_THREAD_CREATED' as const,
-      threadId: 'thread-1',
-      actorUserId: 'user-a',
-      recipientUserId: 'user-b',
-      occurredAt: now.toISOString(),
-    },
+    actorType: 'USER' as const,
+    targetType: 'CHAT_THREAD' as const,
+    targetId: 'thread-1',
+    payload: { occurredAt: now.toISOString() },
     readAt: null,
     createdAt,
+    actor: { deletedAt: null, displayIdentity: { nickname: '보낸 회원' } },
   };
 }
 
@@ -45,7 +43,7 @@ describe('NotificationQueryService', () => {
     ]);
     const service = new NotificationQueryService(prisma as never);
 
-    const result = await service.listNotifications('user-b', { limit: 1 });
+    const result = await service.listNotifications('user-b', { limit: 1, filter: 'ALL' });
     expect(result.items).toEqual([expect.objectContaining({ id: 'notification-2' })]);
     expect(result.pageInfo.hasNextPage).toBe(true);
     expect(typeof result.pageInfo.nextCursor).toBe('string');
@@ -62,12 +60,15 @@ describe('NotificationQueryService', () => {
     const prisma = createPrismaMock();
     const cursor = createNotificationListCursorOwner().signCursor({
       viewerUserId: 'user-a',
+      filter: 'ALL',
       after: { createdAt: now, notificationId: 'notification-1' },
       now,
     });
     const service = new NotificationQueryService(prisma as never);
 
-    await expect(service.listNotifications('user-b', { cursor })).rejects.toMatchObject({
+    await expect(
+      service.listNotifications('user-b', { cursor, limit: 20, filter: 'ALL' }),
+    ).rejects.toMatchObject({
       response: { code: 'NOTIFICATION_LIST_CURSOR_INVALID' },
     });
     expect(prisma.userNotification.findMany).not.toHaveBeenCalled();
@@ -84,24 +85,22 @@ describe('NotificationQueryService', () => {
     });
     expect(prisma.userNotification.updateMany).toHaveBeenCalledWith({
       where: { recipientUserId: 'user-b', readAt: null },
-      data: { readAt: now, updatedAt: now },
+      data: { readAt: now },
     });
   });
 
   it('markRead는 recipient 소유 알림만 idempotent하게 읽음 처리한다', async () => {
     const prisma = createPrismaMock();
-    prisma.userNotification.findFirst.mockResolvedValueOnce({
-      ...notificationRecord('notification-1'),
-      readAt: now,
-    });
+    prisma.userNotification.findFirst.mockResolvedValueOnce({ id: 'notification-1', readAt: now });
     const service = new NotificationQueryService(prisma as never);
 
-    await expect(service.markRead('user-b', 'notification-1')).resolves.toMatchObject({
-      notification: { id: 'notification-1', readAt: now.toISOString() },
+    await expect(service.markRead('user-b', 'notification-1')).resolves.toEqual({
+      id: 'notification-1',
+      readAt: now.toISOString(),
     });
     expect(prisma.userNotification.updateMany).toHaveBeenCalledWith({
       where: { id: 'notification-1', recipientUserId: 'user-b', readAt: null },
-      data: { readAt: now, updatedAt: now },
+      data: { readAt: now },
     });
   });
 });

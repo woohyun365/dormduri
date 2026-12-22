@@ -63,7 +63,7 @@ export type RetentionPeriod =
   /** The period is owned by another app's or library's settings (the backoffice API, the Socket.IO adapter). */
   | { readonly kind: 'app-setting'; readonly owner: string };
 
-export type RetentionEvent = 'account-withdrawal' | 'mail-sent';
+export type RetentionEvent = 'account-withdrawal' | 'mail-sent' | 'notification-published';
 
 /**
  * What a disposal query selects by.

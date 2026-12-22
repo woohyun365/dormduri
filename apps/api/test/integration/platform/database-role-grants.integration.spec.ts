@@ -363,25 +363,24 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         [randomUUID(), userId],
       );
       await admin.query(
-        `INSERT INTO ${table('UserNotification')} ("id", "recipientUserId", "actorUserId", "kind", "sourceType", "sourceId", "payload")
-         VALUES ($1, $2, $2, 'SEASON_SYSTEM_NOTICE', 'season', 'season-1', '{}'::jsonb)`,
+        `INSERT INTO ${table('UserNotification')} ("id", "recipientUserId", "kind", "actorType", "sourceEventKey", "targetType", "targetId", "payload")
+         VALUES ($1, $2, 'REPORT_RECEIVED', 'SYSTEM', 'report:report-1:received', 'REPORT', 'report-1', '{}'::jsonb)`,
         [notificationId, userId],
       );
       await admin.query(
-        `INSERT INTO ${table('NotificationOutboxEvent')} ("id", "notificationId", "recipientUserId", "eventType", "payload")
-         VALUES ($1, $2, $3, 'notification.created', '{}'::jsonb)`,
-        [`outbox-${randomUUID()}`, notificationId, userId],
+        `INSERT INTO ${table('NotificationOutboxEvent')} ("id", "notificationId") VALUES ($1, $2)`,
+        [`outbox-${randomUUID()}`, notificationId],
       );
       const remaining = async () => {
         const { rows } = await admin.query<{ name: string; count: number }>(
           `SELECT 'UserNotification' AS name, count(*)::int AS count FROM ${table('UserNotification')} WHERE "recipientUserId" = $1
-           UNION ALL SELECT 'NotificationOutboxEvent', count(*)::int FROM ${table('NotificationOutboxEvent')} WHERE "recipientUserId" = $1
+           UNION ALL SELECT 'NotificationOutboxEvent', count(*)::int FROM ${table('NotificationOutboxEvent')} WHERE "notificationId" = $2
            UNION ALL SELECT 'UserProfileBasics', count(*)::int FROM ${table('UserProfileBasics')} WHERE "userId" = $1
            UNION ALL SELECT 'UserDismissedNotice', count(*)::int FROM ${table('UserDismissedNotice')} WHERE "userId" = $1
            UNION ALL SELECT 'NoticeDismissal', count(*)::int FROM ${table('NoticeDismissal')} WHERE "userId" = $1
            UNION ALL SELECT 'AccountChangeEvent', count(*)::int FROM ${table('AccountChangeEvent')} WHERE "userId" = $1
            UNION ALL SELECT 'UserAccount', count(*)::int FROM ${table('UserAccount')} WHERE "id" = $1`,
-          [userId],
+          [userId, notificationId],
         );
         return Object.fromEntries(rows.map((row) => [row.name, row.count]));
       };

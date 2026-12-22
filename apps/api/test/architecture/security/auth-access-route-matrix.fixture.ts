@@ -705,6 +705,13 @@ export const expectedRoutes: ExpectedRoute[] = [
   },
   {
     controller: NotificationsController,
+    handler: 'markManyRead',
+    method: RequestMethod.POST,
+    path: 'api/notifications/read',
+    access: 'protected',
+  },
+  {
+    controller: NotificationsController,
     handler: 'markAllRead',
     method: RequestMethod.POST,
     path: 'api/notifications/read-all',
@@ -823,6 +830,8 @@ export const syntheticAccountAllowedRoutes: readonly string[] = [
   'GET api/home/dashboard',
   'POST api/realtime/tickets',
   'GET api/support/tickets',
+  'GET api/notifications',
+  'GET api/notifications/unread-count',
 ];
 
 export {

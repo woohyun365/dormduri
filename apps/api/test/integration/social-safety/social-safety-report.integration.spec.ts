@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { notificationPayloadSchemaByKind } from '@repo/notifications-contract';
 import { createReportResponseSchema } from '@repo/safety-contract';
 import request from 'supertest';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
@@ -156,11 +157,16 @@ describe('Social-safety report intake integration', () => {
     const notification = await prisma.userNotification.findFirstOrThrow({
       where: { recipientUserId: 'viewer-user', kind: 'REPORT_RECEIVED' },
     });
-    expect(notification.payload).toMatchObject({
-      kind: 'REPORT_RECEIVED',
-      reportId: body.report.id,
-      status: 'RECEIVED',
+    expect(notification).toMatchObject({
+      actorType: 'SYSTEM',
+      actorUserId: null,
+      targetType: 'REPORT',
+      targetId: body.report.id,
     });
+    // The report id sits in the target; the payload keeps state and time only.
+    expect(() =>
+      notificationPayloadSchemaByKind.REPORT_RECEIVED.parse(notification.payload),
+    ).not.toThrow();
     expect(JSON.stringify(notification.payload)).not.toContain('신고 상세');
   });
 

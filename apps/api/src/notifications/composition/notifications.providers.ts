@@ -1,4 +1,5 @@
 import type { Provider } from '@nestjs/common';
+import { NOTIFICATION_REALTIME_NAMESPACE } from '@repo/notifications-contract';
 import { registerRealtimeNamespace } from '../../realtime/namespaces/register-realtime-namespace.js';
 import { NotificationsService } from '../application/notifications.service.js';
 import { CHAT_THREAD_NOTIFICATION_WRITER } from '../application/ports/chat-thread-notification-writer.port.js';
@@ -8,7 +9,6 @@ import { CreateChatThreadNotificationCommand } from '../commands/create-chat-thr
 import { CreateNotificationCommand } from '../commands/create-notification.command.js';
 import { NotificationOutboxDispatcherService } from '../outbox/notification-dispatcher.service.js';
 import { NotificationQueryService } from '../queries/notification-query.service.js';
-import { NOTIFICATION_REALTIME_NAMESPACE } from '../realtime/notification-realtime.constants.js';
 import { NotificationRealtimeGateway } from '../realtime/notification-realtime.gateway.js';
 import { NotificationRealtimePublisher } from '../realtime/notification-realtime-publisher.js';
 

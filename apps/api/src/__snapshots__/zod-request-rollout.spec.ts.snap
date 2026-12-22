@@ -756,6 +756,50 @@ exports[`rollout HTTP contract > legacy exact invalid envelope and no service: N
 }
 `;
 
+exports[`rollout HTTP contract > legacy exact invalid envelope and no service: NotificationsController.listNotificatio… 1`] = `
+{
+  "code": "INVALID_QUERY",
+  "details": [
+    {
+      "code": "unrecognized_keys",
+      "message": "알 수 없는 쿼리 항목가 포함되어 있습니다: extra",
+      "path": "",
+      "sourceMessage": "Unrecognized key: "extra"",
+    },
+  ],
+  "error": "알림 목록 요청이 올바르지 않습니다.",
+  "fieldErrors": {},
+  "formErrors": [
+    "알 수 없는 쿼리 항목가 포함되어 있습니다: extra",
+  ],
+  "path": "/api/notifications?filter=UNREAD&limit=5&extra=true",
+  "statusCode": 400,
+  "success": false,
+}
+`;
+
+exports[`rollout HTTP contract > legacy exact invalid envelope and no service: NotificationsController.markManyRead 1`] = `
+{
+  "code": "INVALID_REQUEST_BODY",
+  "details": [
+    {
+      "code": "unrecognized_keys",
+      "message": "알 수 없는 필드가 포함되어 있습니다: extra",
+      "path": "",
+      "sourceMessage": "Unrecognized key: "extra"",
+    },
+  ],
+  "error": "알림 읽음 요청 본문이 올바르지 않습니다.",
+  "fieldErrors": {},
+  "formErrors": [
+    "알 수 없는 필드가 포함되어 있습니다: extra",
+  ],
+  "path": "/api/notifications/read",
+  "statusCode": 400,
+  "success": false,
+}
+`;
+
 exports[`rollout HTTP contract > legacy exact invalid envelope and no service: RegistrationController.signup 1`] = `
 {
   "code": "INVALID_REQUEST_BODY",
@@ -1794,6 +1838,34 @@ exports[`rollout HTTP contract > legacy missing body: MatchesController.createRe
       "필수 값이 누락되었습니다.",
     ],
     "path": "/api/matches/requests",
+    "statusCode": 400,
+    "success": false,
+  },
+  "calls": [],
+  "status": 400,
+}
+`;
+
+exports[`rollout HTTP contract > legacy missing body: NotificationsController.markManyRead 1`] = `
+{
+  "body": {
+    "code": "INVALID_REQUEST_BODY",
+    "details": [
+      {
+        "code": "invalid_type",
+        "message": "필수 값이 누락되었습니다.",
+        "path": "notificationIds",
+        "sourceMessage": "필수 값이 누락되었습니다.",
+      },
+    ],
+    "error": "알림 읽음 요청 본문이 올바르지 않습니다.",
+    "fieldErrors": {
+      "notificationIds": [
+        "필수 값이 누락되었습니다.",
+      ],
+    },
+    "formErrors": [],
+    "path": "/api/notifications/read",
     "statusCode": 400,
     "success": false,
   },

@@ -185,10 +185,10 @@ describe('synthetic account integration', () => {
       '/api/users/me',
       '/api/home/dashboard',
       '/api/support/tickets',
-    ];
-    const deniedReads = [
       '/api/notifications',
       '/api/notifications/unread-count',
+    ];
+    const deniedReads = [
       '/api/matches/overview',
       '/api/roommate-search/manifest',
       '/api/bookmarks',
@@ -218,6 +218,9 @@ describe('synthetic account integration', () => {
       for (const [path, body] of [
         ['/api/users/me/delete', { password: SYNTHETIC_PASSWORD }],
         ['/api/notices/dismissals', { noticeId: 'notice-1' }],
+        ['/api/notifications/read', { notificationIds: ['notification-1'] }],
+        ['/api/notifications/read-all', {}],
+        ['/api/notifications/notification-1/read', {}],
       ] as const) {
         const response = await request(fixture.httpServer)
           .post(path)

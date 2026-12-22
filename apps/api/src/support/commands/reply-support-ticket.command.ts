@@ -54,6 +54,7 @@ export class ReplySupportTicketCommand {
         requesterUserId: existing.requesterUserId,
         operatorUserId: input.authUser.id,
         supportTicketId: existing.id,
+        supportTicketMessageId: message.id,
         status: input.request.status,
         occurredAt: now,
       });
