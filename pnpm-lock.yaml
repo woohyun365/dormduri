@@ -171,8 +171,8 @@ catalogs:
       specifier: 1.66.1
       version: 1.66.1
     '@sentry/cli':
-      specifier: 4.8.0
-      version: 4.8.0
+      specifier: 4.9.0
+      version: 4.9.0
     '@sentry/nestjs':
       specifier: 11.28.0
       version: 11.28.0
@@ -426,7 +426,7 @@ importers:
         version: link:../../packages/tsconfig
       '@sentry/cli':
         specifier: 'catalog:'
-        version: 4.8.0
+        version: 4.9.0
       '@swc/cli':
         specifier: ^0.8.1
         version: 0.8.2(@swc/core@1.16.31(@swc/helpers@0.5.24))(chokidar@5.0.0)(supports-color@7.2.0)
@@ -3446,8 +3446,8 @@ packages:
     resolution: {integrity: sha512-HIRpw5de8VcIpySK4nhkYCQgyGG6uT4LFaSLjExffzNS9Zpm8HJMQj7wzrgku6Y4J2fWFxGJeEE1TmLWpxWXiw==}
     engines: {node: <22.15}
 
-  '@sentry/cli@4.8.0':
-    resolution: {integrity: sha512-1asM3YziFrAdG/Kc39047U4cELuUFkh9yGu7sY+vGnx3kkliiGchDi6lSVewRBpiJTqImTI7me7uOw5b0tv0Ww==}
+  '@sentry/cli@4.9.0':
+    resolution: {integrity: sha512-MSSV7nyi+/Nl6oE6ZVMidqoDGmN0Zvi+wsNs+n9vimboSQciAzjoIWx6BehoMdOlqBXV0H1WCBwZJaCQxo57RQ==}
     engines: {node: '>=20.0'}
     hasBin: true
 
@@ -10016,7 +10016,7 @@ snapshots:
       node-sqlite3-wasm: 0.8.59
     optional: true
 
-  '@sentry/cli@4.8.0':
+  '@sentry/cli@4.9.0':
     optionalDependencies:
       '@sentry/cli-sqlite-wasm': 0.8.59
 
