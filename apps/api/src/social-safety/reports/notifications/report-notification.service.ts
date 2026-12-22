@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { NotificationPayload } from '@repo/shared/notifications';
 import type { Prisma } from '@repo/database/client';
+import { notificationSourceEventKeys } from '@repo/notifications-data-access';
 import {
   NOTIFICATION_WRITER,
   type NotificationWriterPort,
 } from '../../../notifications/application/ports/notification-writer.port.js';
 
+/** The receipt the reporter gets from the service (docs/policies/notification-inbox.md NI-R12). */
 @Injectable()
 export class ReportNotificationService {
   constructor(
@@ -21,20 +22,13 @@ export class ReportNotificationService {
       occurredAt: Date;
     },
   ) {
-    const payload = {
-      kind: 'REPORT_RECEIVED',
-      reportId: input.reportCaseId,
-      status: 'RECEIVED',
-      occurredAt: input.occurredAt.toISOString(),
-    } satisfies Extract<NotificationPayload, { kind: 'REPORT_RECEIVED' }>;
-
     return this.notificationWriter.appendNotification(tx, {
-      recipientUserId: input.reporterUserId,
-      actorUserId: input.reporterUserId,
       kind: 'REPORT_RECEIVED',
-      sourceType: 'REPORT_CASE',
-      sourceId: input.reportCaseId,
-      payload,
+      recipientUserId: input.reporterUserId,
+      sender: { type: 'SYSTEM' },
+      sourceEventKey: notificationSourceEventKeys.reportReceived(input.reportCaseId),
+      targetId: input.reportCaseId,
+      payload: { status: 'RECEIVED', occurredAt: input.occurredAt.toISOString() },
       occurredAt: input.occurredAt,
     });
   }

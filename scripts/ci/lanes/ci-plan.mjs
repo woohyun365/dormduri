@@ -107,6 +107,7 @@ export const ROWS = Object.freeze([
       '@repo/account-contract',
       '@repo/safety-contract',
       '@repo/notifications-contract',
+      '@repo/notifications-data-access',
       '@repo/retention-data-access',
       '@repo/database',
     ],

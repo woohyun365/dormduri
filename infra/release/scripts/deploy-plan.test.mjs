@@ -327,6 +327,24 @@ test('the retention data-access library is a deploy input of the two APIs', () =
   }
 });
 
+// 알림 contract와 writer library는 사용자 API image에 들어간다. 백오피스 API는 알림을 쓰는 변경이 의존과 함께 더하고, 사용자 Web
+// image는 이 경로로 다시 배포하지 않는다(Web은 build 때 contract를 읽지만 그 배포 입력은 Web CD가 정한다).
+test('the notifications contract and writer libraries are deploy inputs of the user API', () => {
+  const upper = pushPaths(readFileSync(resolve(repoRoot, DEPLOY_WORKFLOW), 'utf8'));
+  for (const path of [
+    'packages/notifications/contract/src/notification.ts',
+    'packages/notifications/data-access/package.json',
+    'packages/notifications/data-access/src/writer.ts',
+  ]) {
+    assert.deepEqual(
+      ORDER.filter((name) => triggers(path, SERVICES[name].paths)),
+      ['api'],
+      path,
+    );
+    assert.ok(triggers(path, upper), path);
+  }
+});
+
 // 구성 요소 안에 함께 두는 test·검사 script·runbook과 Nx project 설정은 배포 입력이 아니다. 배포 입력은 image 입력과 host 설정만이라
 // 구성 요소 디렉터리 전체 glob으로 넓히면 여기서 실패한다.
 test('no component test, script, runbook or project file is a deploy input of any service', () => {

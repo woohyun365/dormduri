@@ -31,18 +31,12 @@ describe('CreateChatThreadNotificationCommand', () => {
       [
         tx,
         {
-          recipientUserId: 'user-b',
-          actorUserId: 'user-a',
           kind: 'CHAT_THREAD_CREATED',
-          sourceType: 'CONVERSATION_THREAD',
-          sourceId: 'thread-1',
-          payload: {
-            kind: 'CHAT_THREAD_CREATED',
-            threadId: 'thread-1',
-            actorUserId: 'user-a',
-            recipientUserId: 'user-b',
-            occurredAt: occurredAt.toISOString(),
-          },
+          recipientUserId: 'user-b',
+          sender: { type: 'USER', userId: 'user-a' },
+          sourceEventKey: 'chat-thread:thread-1:created',
+          targetId: 'thread-1',
+          payload: { occurredAt: occurredAt.toISOString() },
           occurredAt,
         },
       ],

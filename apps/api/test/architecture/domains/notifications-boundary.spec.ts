@@ -44,12 +44,19 @@ describe('notifications architecture boundary', () => {
       join(notificationsRoot, 'commands/create-chat-thread-notification.command.ts'),
     );
 
+    // The user API writes a notification through the data-access library only (docs/policies/notification-inbox.md
+    // NI-R1); no production file creates a notification or an outbox row itself.
     expect(genericWriter).toContain('appendNotification');
-    expect(genericWriter).toContain('assertNotificationPayloadAllowed');
-    expect(chatAdapter).toContain('NOTIFICATION_WRITER');
-    expect(chatAdapter).not.toMatch(
-      /userNotification\.(?:findUnique|create)|notificationOutboxEvent\.create/,
+    expect(genericWriter).toMatch(
+      /import \{ writeNotification \} from '@repo\/notifications-data-access'/,
     );
+    expect(chatAdapter).toContain('NOTIFICATION_WRITER');
+    expect(
+      offendingFiles(
+        apiSourceRoot,
+        /userNotification\.(?:create|createMany|createManyAndReturn|upsert)\b|notificationOutboxEvent\.(?:create|createMany|upsert)\b/,
+      ),
+    ).toEqual([]);
   });
 
   it('keeps external domains away from notification internals', () => {

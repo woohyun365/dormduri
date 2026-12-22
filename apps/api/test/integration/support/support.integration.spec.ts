@@ -114,7 +114,7 @@ describe('Support integration', () => {
     expect(await suite.prisma.supportTicketMessage.count({ where: { ticketId: ticket.id } })).toBe(
       1,
     );
-    expect(await suite.prisma.userNotification.count({ where: { sourceId: ticket.id } })).toBe(1);
+    expect(await suite.prisma.userNotification.count({ where: { targetId: ticket.id } })).toBe(1);
     expect(await suite.prisma.notificationOutboxEvent.count()).toBe(1);
 
     const listResponse = await request(httpServer())
@@ -192,11 +192,11 @@ describe('Support integration', () => {
     expect(closedTicket.status).toBe('CLOSED');
     expect(closedTicket.closedAt).toBeInstanceOf(Date);
     await expect(
-      suite.prisma.userNotification.count({ where: { sourceId: ticketId } }),
+      suite.prisma.userNotification.count({ where: { targetId: ticketId } }),
     ).resolves.toBe(2);
     await expect(
       suite.prisma.notificationOutboxEvent.count({
-        where: { notification: { sourceId: ticketId } },
+        where: { notification: { targetId: ticketId } },
       }),
     ).resolves.toBe(2);
   });

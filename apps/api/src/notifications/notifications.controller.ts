@@ -1,56 +1,73 @@
-import { BadRequestException, Controller, Get, Param, Post, Query } from '@nestjs/common';
-import { RequireCapability } from '../auth/access/auth-access.decorator.js';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  listNotificationsQuerySchema,
+  markNotificationsReadRequestSchema,
+  type ListNotificationsQuery,
+  type MarkNotificationsReadRequest,
+} from '@repo/notifications-contract';
+import { AllowSyntheticAccount, RequireCapability } from '../auth/access/auth-access.decorator.js';
 import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
+import { parseQueryObject, parseRequestBody } from '../platform/http/zod-request.js';
+import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
 import { NotificationsService } from './application/notifications.service.js';
 
-function parseNotificationListLimit(rawLimit: string | undefined): number | undefined {
-  if (rawLimit === undefined) {
-    return undefined;
-  }
-
-  const limit = Number(rawLimit);
-  if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
-    throw new BadRequestException({
-      code: 'INVALID_QUERY',
-      fieldErrors: {
-        limit: ['limit must be an integer between 1 and 50'],
-      },
-    });
-  }
-
-  return limit;
-}
-
+/**
+ * The member's own notifications. A synthetic account (deploy smoke, scheduled check) reads the list and the unread count
+ * and cannot mark anything read (docs/policies/account.md AC-R19).
+ */
 @Controller('api/notifications')
 @RequireCapability()
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
+  @AllowSyntheticAccount()
   @Get()
-  async listNotifications(
+  listNotifications(
     @CurrentUser() authUser: AuthenticatedUserContext,
-    @Query('limit') limit?: string,
-    @Query('cursor') cursor?: string,
+    @Query(
+      new ZodRequestPipe((query: unknown) =>
+        parseQueryObject(listNotificationsQuerySchema, query, {
+          code: 'INVALID_QUERY',
+          errorMessage: '알림 목록 요청이 올바르지 않습니다.',
+        }),
+      ),
+    )
+    query: ListNotificationsQuery,
   ) {
-    return this.notificationsService.listNotifications(authUser, {
-      limit: parseNotificationListLimit(limit),
-      cursor: cursor && cursor.trim().length > 0 ? cursor.trim() : null,
-    });
+    return this.notificationsService.listNotifications(authUser, query);
   }
 
+  @AllowSyntheticAccount()
   @Get('unread-count')
-  async getUnreadCount(@CurrentUser() authUser: AuthenticatedUserContext) {
+  getUnreadCount(@CurrentUser() authUser: AuthenticatedUserContext) {
     return this.notificationsService.getUnreadCount(authUser);
   }
 
+  @Post('read')
+  markManyRead(
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @Body(
+      new ZodRequestPipe((body: unknown) =>
+        parseRequestBody(
+          markNotificationsReadRequestSchema,
+          body ?? {},
+          '알림 읽음 요청 본문이 올바르지 않습니다.',
+        ),
+      ),
+    )
+    body: MarkNotificationsReadRequest,
+  ) {
+    return this.notificationsService.markManyRead(authUser, body.notificationIds);
+  }
+
   @Post('read-all')
-  async markAllRead(@CurrentUser() authUser: AuthenticatedUserContext) {
+  markAllRead(@CurrentUser() authUser: AuthenticatedUserContext) {
     return this.notificationsService.markAllRead(authUser);
   }
 
   @Post(':notificationId/read')
-  async markRead(
+  markRead(
     @CurrentUser() authUser: AuthenticatedUserContext,
     @Param('notificationId') notificationId: string,
   ) {

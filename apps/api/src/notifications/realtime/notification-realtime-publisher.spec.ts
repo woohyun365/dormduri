@@ -1,4 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  NOTIFICATION_REALTIME_EVENT_NAME,
+  NOTIFICATION_REALTIME_NAMESPACE,
+  type NotificationCreatedEvent,
+} from '@repo/notifications-contract';
 import { realtimeUserRoom } from '../../realtime/realtime.constants.js';
 import {
   realtimeNamespaceAllowsSyntheticAccount,
@@ -9,7 +14,25 @@ import { NotificationRealtimeGateway } from './notification-realtime.gateway.js'
 import { NotificationRealtimePublisher } from './notification-realtime-publisher.js';
 
 describe('NotificationRealtimePublisher', () => {
-  const input = { recipientUserId: 'user-b', event: { eventType: 'notification.created' } };
+  const event: NotificationCreatedEvent = {
+    schemaVersion: 2,
+    eventId: 'event-1',
+    eventType: 'notification.created',
+    occurredAt: '2026-06-02T00:00:00.000Z',
+    payload: {
+      notification: {
+        id: 'notification-1',
+        kind: 'CHAT_THREAD_CREATED',
+        target: { type: 'CHAT_THREAD', id: 'thread-1' },
+        payload: { occurredAt: '2026-06-02T00:00:00.000Z' },
+        sender: { type: 'USER', displayName: '보낸 회원' },
+        subject: null,
+        readAt: null,
+        createdAt: '2026-06-02T00:00:00.000Z',
+      },
+    },
+  };
+  const input = { recipientUserId: 'user-b', event };
 
   it('gateway가 server를 결합하기 전에는 unbound이고 발행을 거부한다', () => {
     const publisher = new NotificationRealtimePublisher();
@@ -35,12 +58,12 @@ describe('NotificationRealtimePublisher', () => {
     publisher.publishNotificationCreated(input);
 
     expect(to.mock.calls).toEqual([[realtimeUserRoom('user-b')]]);
-    expect(emit.mock.calls).toEqual([['notification.event', input.event]]);
+    expect(emit.mock.calls).toEqual([[NOTIFICATION_REALTIME_EVENT_NAME, input.event]]);
   });
 
   it('알림 namespace를 합성 계정 허용으로 등록한다', () => {
     expect(NOTIFICATIONS_REALTIME_PROVIDERS).toContain(NotificationRealtimeGateway);
-    expect(realtimeNamespaceOf(NotificationRealtimeGateway)).toBe('/notifications');
+    expect(realtimeNamespaceOf(NotificationRealtimeGateway)).toBe(NOTIFICATION_REALTIME_NAMESPACE);
     expect(realtimeNamespaceAllowsSyntheticAccount(NotificationRealtimeGateway)).toBe(true);
   });
 });

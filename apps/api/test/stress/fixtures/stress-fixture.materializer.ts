@@ -443,7 +443,7 @@ export async function resetStressFixture(
       tx.supportFaqArticle.deleteMany({ where: { id: startsWith(plan.marker) } }),
     );
     await recordDelete(deleted, 'userNotification', () =>
-      tx.userNotification.deleteMany({ where: { sourceId: startsWith(plan.marker) } }),
+      tx.userNotification.deleteMany({ where: { targetId: startsWith(plan.marker) } }),
     );
     await recordDelete(deleted, 'chatRealtimeEventRecipient', () =>
       tx.chatRealtimeEventRecipient.deleteMany({ where: { threadId: startsWith(plan.marker) } }),

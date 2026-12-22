@@ -475,26 +475,30 @@ enum ConversationMessageTombstoneReason {
   RETENTION_DISPOSED
 }
 
+// The kinds a writer exists for (@repo/notifications-contract). A change that adds a kind adds it here and in the contract.
 enum NotificationKind {
-  CHAT_THREAD_CREATED
-  ENFORCEMENT_NOTICE
-  REPORT_RECEIVED
-  REPORT_STATUS_UPDATED
-  PROFILE_MISMATCH_FEEDBACK
-  SEASON_SYSTEM_NOTICE
-  MATCH_REQUEST_RECEIVED
-  MATCH_REQUEST_ACCEPTED
-  MATCH_REQUEST_REJECTED
-  ACTIVE_MATCH_CREATED
   SUPPORT_TICKET_CREATED
   SUPPORT_TICKET_REPLIED
-  SUPPORT_TICKET_ACTION_REQUIRED
-  SUPPORT_APPEAL_RESOLVED
+  REPORT_RECEIVED
+  CHAT_THREAD_CREATED
+}
+
+// Who a notification is from: a member (actorUserId while that account exists), the operators or the service itself.
+enum NotificationActorType {
+  USER
+  OPERATOR
+  SYSTEM
+}
+
+// What a notification opens. The target has no foreign key: a notification stays when its target goes.
+enum NotificationTargetType {
+  SUPPORT_TICKET
+  REPORT
+  CHAT_THREAD
 }
 
 enum NotificationOutboxStatus {
   PENDING
-  PUBLISHED
   FAILED
 }
 
@@ -881,42 +885,41 @@ model SeasonDormitoryOperation {
 }
 
 model UserAccount {
-  id                       String                                   @id @default(uuid())
-  email                    String
-  emailNormalized          String                                   @unique
-  emailVerifiedAt          DateTime?                                @db.Timestamptz(3)
-  status                   UserAccountStatus                        @default(ACTIVE)
-  suspendedUntil           DateTime?                                @db.Timestamptz(3)
-  kind                     UserAccountKind                          @default(MEMBER)
-  deletedAt                DateTime?                                @db.Timestamptz(3)
-  createdAt                DateTime                                 @default(now()) @db.Timestamptz(3)
-  updatedAt                DateTime                                 @default(now()) @updatedAt @db.Timestamptz(3)
-  profileBasics            UserProfileBasics?
-  passwordCredential       UserPasswordCredential?
-  recoveryEmail            UserRecoveryEmail?
-  accountChangeEvents      AccountChangeEvent[]
-  authSessions             AuthSession[]
-  authRealtimeTickets      AuthRealtimeTicket[]
-  displayIdentity          UserDisplayIdentity?
-  academicIdentity         UserAcademicIdentity?
-  academicChangeAllowance  UserAcademicIdentityChangeAllowance?
-  academicChangeEvents     UserAcademicIdentityChangeEvent[]
-  dismissedNotices         UserDismissedNotice[]
-  noticeDismissals         NoticeDismissal[]
-  nicknameChangeEvents     UserDisplayIdentityNicknameChangeEvent[]
-  seasonParticipants       SeasonParticipant[]
-  receivedNotifications    UserNotification[]                       @relation("UserNotificationRecipient")
-  actedNotifications       UserNotification[]                       @relation("UserNotificationActor")
-  notificationOutboxEvents NotificationOutboxEvent[]
-  bookmarksCreated         UserBookmark[]                           @relation("UserBookmarkViewer")
-  bookmarksReceived        UserBookmark[]                           @relation("UserBookmarkTarget")
-  blocksCreated            UserBlock[]                              @relation("UserBlockBlocker")
-  blocksReceived           UserBlock[]                              @relation("UserBlockBlocked")
-  blockEventsAuthored      UserBlockEvent[]                         @relation("UserBlockEventActor")
-  blockEventsTargeted      UserBlockEvent[]                         @relation("UserBlockEventTarget")
-  supportTicketsRequested  SupportTicket[]                          @relation("SupportTicketRequester")
-  supportMessagesAuthored  SupportTicketMessage[]                   @relation("SupportTicketMessageSender")
-  legalAcceptances         LegalAcceptanceRecord[]
+  id                      String                                   @id @default(uuid())
+  email                   String
+  emailNormalized         String                                   @unique
+  emailVerifiedAt         DateTime?                                @db.Timestamptz(3)
+  status                  UserAccountStatus                        @default(ACTIVE)
+  suspendedUntil          DateTime?                                @db.Timestamptz(3)
+  kind                    UserAccountKind                          @default(MEMBER)
+  deletedAt               DateTime?                                @db.Timestamptz(3)
+  createdAt               DateTime                                 @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                                 @default(now()) @updatedAt @db.Timestamptz(3)
+  profileBasics           UserProfileBasics?
+  passwordCredential      UserPasswordCredential?
+  recoveryEmail           UserRecoveryEmail?
+  accountChangeEvents     AccountChangeEvent[]
+  authSessions            AuthSession[]
+  authRealtimeTickets     AuthRealtimeTicket[]
+  displayIdentity         UserDisplayIdentity?
+  academicIdentity        UserAcademicIdentity?
+  academicChangeAllowance UserAcademicIdentityChangeAllowance?
+  academicChangeEvents    UserAcademicIdentityChangeEvent[]
+  dismissedNotices        UserDismissedNotice[]
+  noticeDismissals        NoticeDismissal[]
+  nicknameChangeEvents    UserDisplayIdentityNicknameChangeEvent[]
+  seasonParticipants      SeasonParticipant[]
+  receivedNotifications   UserNotification[]                       @relation("UserNotificationRecipient")
+  actedNotifications      UserNotification[]                       @relation("UserNotificationActor")
+  bookmarksCreated        UserBookmark[]                           @relation("UserBookmarkViewer")
+  bookmarksReceived       UserBookmark[]                           @relation("UserBookmarkTarget")
+  blocksCreated           UserBlock[]                              @relation("UserBlockBlocker")
+  blocksReceived          UserBlock[]                              @relation("UserBlockBlocked")
+  blockEventsAuthored     UserBlockEvent[]                         @relation("UserBlockEventActor")
+  blockEventsTargeted     UserBlockEvent[]                         @relation("UserBlockEventTarget")
+  supportTicketsRequested SupportTicket[]                          @relation("SupportTicketRequester")
+  supportMessagesAuthored SupportTicketMessage[]                   @relation("SupportTicketMessageSender")
+  legalAcceptances        LegalAcceptanceRecord[]
 
   @@index([deletedAt, id])
 }
@@ -1945,7 +1948,7 @@ model SocketIoAttachment {
 }
 
 model GlobalNotice {
-  id              String    @id @default(cuid())
+  id                  String            @id @default(cuid())
   title               String
   summary             String
   body                String
@@ -1996,51 +1999,49 @@ enum NoticeSeverity {
   CRITICAL
 }
 
+// One notification one member received (docs/policies/notification-inbox.md NI-R11~NI-R14). The migration adds a CHECK
+// that actorUserId is null unless actorType is USER, and the partial index of unread notifications
+// [recipientUserId, createdAt, id] WHERE readAt IS NULL: Prisma does not model either.
 model UserNotification {
-  id              String                    @id @default(cuid())
+  id              String                   @id @default(cuid())
   recipientUserId String
-  actorUserId     String
   kind            NotificationKind
-  sourceType      String
-  sourceId        String
+  actorType       NotificationActorType
+  // Null for the operators and the service, and once the sending member's account is deleted.
+  actorUserId     String?
+  // The event the notification is about; the writer library builds it, so one event leaves one notification per member.
+  sourceEventKey  String
+  targetType      NotificationTargetType
+  targetId        String
+  // State, category and time only, checked against the payload schema of the kind.
   payload         Json
-  readAt          DateTime?                 @db.Timestamptz(3)
-  createdAt       DateTime                  @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime                  @default(now()) @updatedAt @db.Timestamptz(3)
-  recipient       UserAccount               @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
-  actor           UserAccount               @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: Cascade)
-  outboxEvents    NotificationOutboxEvent[]
+  readAt          DateTime?                @db.Timestamptz(3)
+  createdAt       DateTime                 @default(now()) @db.Timestamptz(3)
+  recipient       UserAccount              @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  actor           UserAccount?             @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  outboxEvent     NotificationOutboxEvent?
 
-  @@unique([recipientUserId, kind, sourceType, sourceId])
-  @@index([recipientUserId, readAt, createdAt, id])
+  @@unique([recipientUserId, sourceEventKey])
   @@index([recipientUserId, createdAt, id])
-  @@index([actorUserId, createdAt, id])
+  @@index([actorUserId])
   @@index([createdAt, id])
 }
 
+// A notification waiting to be published (NI-R15). It holds no content: the dispatcher builds the event from the
+// notification and deletes this row once the event is out.
 model NotificationOutboxEvent {
   id              String                   @id @default(cuid())
-  notificationId  String
-  recipientUserId String
-  eventType       String
-  schemaVersion   Int                      @default(1)
-  payload         Json
+  notificationId  String                   @unique
   status          NotificationOutboxStatus @default(PENDING)
   availableAt     DateTime                 @default(now()) @db.Timestamptz(3)
   publishAttempts Int                      @default(0)
   lockedAt        DateTime?                @db.Timestamptz(3)
   lockedBy        String?
-  publishedAt     DateTime?                @db.Timestamptz(3)
-  failedAt        DateTime?                @db.Timestamptz(3)
   lastError       String?
   createdAt       DateTime                 @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime                 @default(now()) @updatedAt @db.Timestamptz(3)
   notification    UserNotification         @relation(fields: [notificationId], references: [id], onDelete: Cascade)
-  recipient       UserAccount              @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
 
   @@index([status, availableAt, createdAt, id])
-  @@index([notificationId, createdAt, id])
-  @@index([recipientUserId, createdAt, id])
 }
 
 model SeasonMatchHistoryEntryRetentionLink {

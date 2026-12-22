@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type {
   ListNotificationsQuery,
-  MarkAllNotificationsReadResponse,
   MarkNotificationReadResponse,
+  MarkNotificationsReadResponse,
   NotificationListResponse,
   NotificationUnreadCountResponse,
-} from '@repo/shared/notifications';
+} from '@repo/notifications-contract';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import { NotificationQueryService } from '../queries/notification-query.service.js';
 
@@ -15,7 +15,7 @@ export class NotificationsService {
 
   listNotifications(
     authUser: AuthenticatedUserContext,
-    input: ListNotificationsQuery = {},
+    input: ListNotificationsQuery,
   ): Promise<NotificationListResponse> {
     return this.queryService.listNotifications(authUser.id, input);
   }
@@ -24,7 +24,14 @@ export class NotificationsService {
     return this.queryService.getUnreadCount(authUser.id);
   }
 
-  markAllRead(authUser: AuthenticatedUserContext): Promise<MarkAllNotificationsReadResponse> {
+  markManyRead(
+    authUser: AuthenticatedUserContext,
+    notificationIds: readonly string[],
+  ): Promise<MarkNotificationsReadResponse> {
+    return this.queryService.markManyRead(authUser.id, notificationIds);
+  }
+
+  markAllRead(authUser: AuthenticatedUserContext): Promise<MarkNotificationsReadResponse> {
     return this.queryService.markAllRead(authUser.id);
   }
 
