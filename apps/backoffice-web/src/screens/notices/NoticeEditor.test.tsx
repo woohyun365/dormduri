@@ -28,7 +28,7 @@ vi.mock('@simplewebauthn/browser', () => browser);
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
-  // The published update compares its end with the clock; the stage is as of the drawing time.
+  // The stage and every check before sending are as of the drawing time; the browser clock never decides them.
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(NOTICES_DRAWN_AT) });
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -217,6 +217,18 @@ describe('a save', () => {
     await userEvent.click(button('게시한 공지 고치기')!);
     expect(screen.getByRole('alert')).toHaveTextContent('게시 끝이 이미 지났습니다.');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('judges a new end with the drawing time, not a browser clock that runs ahead', async () => {
+    vi.setSystemTime(Date.parse(NOTICES_DRAWN_AT) + 10 * 60_000);
+    fetchMock.mockResolvedValueOnce(answered({ ...noticeLive, revision: 5 }));
+    show(noticeLive);
+    fireEvent.change(screen.getByLabelText('게시 끝(KST)'), {
+      target: { value: '2026-12-01T10:05' },
+    });
+    await userEvent.click(button('게시한 공지 고치기')!);
+    expect(await screen.findByText(/공지를 고쳤습니다/u)).toBeVisible();
+    expect(sent(0).url).toBe(`/api/notices/${noticeLive.id}/published`);
   });
 });
 

@@ -108,9 +108,10 @@ describe('backoffice notices', () => {
       result: string;
       requestId: string | null;
       metadata: Record<string, unknown>;
+      occurredAt: Date;
     }>(
       `SELECT "action", "actorType", "actorAccountId", "sessionId", "accessPath", "targetType", "result",
-              "requestId", "metadata"
+              "requestId", "metadata", "occurredAt"
        FROM ${sandbox.table('AdminAuditEvent')} WHERE "targetId" = $1 ORDER BY "occurredAt", "id"`,
       [noticeId],
     );
@@ -384,10 +385,42 @@ describe('backoffice notices', () => {
   it('writes who, from where, what, on which notice and how it ended, never its text (FO-11)', async () => {
     const start = fromNow(HOUR_MS);
     const end = fromNow(2 * HOUR_MS);
+    const startedAt = Date.now();
     const scheduled = await publishedNotice({ severity: 'CRITICAL', expiresAt: end }, start);
+    // Every other action on the same notice, then a discarded draft: each leaves the same six facts.
+    await post(`/notices/${scheduled.id}/cancel-schedule`, { revision: 2 }).expect(200);
+    await put(`/notices/${scheduled.id}`, {
+      ...content({ severity: 'CRITICAL', expiresAt: end }),
+      publishedAt: null,
+      revision: 3,
+    }).expect(200);
+    await post(`/notices/${scheduled.id}/publish`, { revision: 4, publishedAt: null }).expect(200);
+    await put(`/notices/${scheduled.id}/published`, {
+      ...content({ severity: 'CRITICAL', expiresAt: end, title: '고친 공지' }),
+      revision: 5,
+    }).expect(200);
+    await post(`/notices/${scheduled.id}/withdraw`, { revision: 6 }).expect(200);
+    const discarded = await createDraft();
+    await post(`/notices/${discarded.id}/discard`, { revision: 1 }).expect(204);
     const events = await auditOf(scheduled.id);
-    expect(events).toHaveLength(2);
-    for (const event of events) {
+    expect(events.map((event) => event.action)).toEqual([
+      'NOTICE_DRAFT_CREATE',
+      'NOTICE_PUBLISH',
+      'NOTICE_SCHEDULE_CANCEL',
+      'NOTICE_DRAFT_UPDATE',
+      'NOTICE_PUBLISH',
+      'NOTICE_PUBLISHED_UPDATE',
+      'NOTICE_WITHDRAW',
+    ]);
+    const discardEvents = await auditOf(discarded.id);
+    expect(discardEvents.map((event) => event.action)).toEqual([
+      'NOTICE_DRAFT_CREATE',
+      'NOTICE_DRAFT_DISCARD',
+    ]);
+    for (const event of [...events, ...discardEvents]) {
+      // The audit time is the database clock; the test clock only bounds it loosely.
+      expect(event.occurredAt.getTime()).toBeGreaterThan(startedAt - 60_000);
+      expect(event.occurredAt.getTime()).toBeLessThan(Date.now() + 60_000);
       expect(event).toMatchObject({
         actorType: 'ADMIN',
         actorAccountId: editor.accountId,

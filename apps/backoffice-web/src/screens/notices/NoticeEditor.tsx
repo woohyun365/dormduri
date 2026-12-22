@@ -115,9 +115,7 @@ export function NoticeEditor({
 
   async function save() {
     if (!editable || !dirty || pending) return;
-    const problems = isDraft
-      ? draftProblems(form)
-      : publishedProblems(form, base.publishedAt, new Date().toISOString());
+    const problems = isDraft ? draftProblems(form) : publishedProblems(form, base.publishedAt, now);
     if (problems.length > 0) {
       setMessage(failureText(`저장할 수 없습니다. ${problems.join(' ')}`));
       return;

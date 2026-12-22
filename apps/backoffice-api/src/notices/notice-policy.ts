@@ -9,7 +9,11 @@ export interface NoticeWindow {
   readonly expiresAt: Date | null;
 }
 
-/** The start belongs to the window and the end does not, as members read it (notification-inbox.md, Global notice). */
+/**
+ * The start belongs to the window and the end does not, as members read it (notification-inbox.md, Global notice). The
+ * backoffice screens keep a copy of these rules to show the stage and check times before sending
+ * (apps/backoffice-web ui/notice-stage.ts, screens/notices/notice-form.ts); change both together. This one decides.
+ */
 export function noticeStage(notice: NoticeWindow, now: Date): NoticeStage {
   if (notice.status === 'DRAFT') return 'draft';
   if (notice.status === 'WITHDRAWN') return 'withdrawn';

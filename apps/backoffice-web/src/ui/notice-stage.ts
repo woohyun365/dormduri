@@ -5,7 +5,8 @@ export type NoticeStage = 'draft' | 'scheduled' | 'live' | 'ended' | 'withdrawn'
 
 /**
  * The stage as of `now`, which the page takes from the server that drew it: it picks the badge and the actions shown.
- * The API judges every action again with the database clock.
+ * The API judges every action again with the database clock; this mirrors apps/backoffice-api notices/notice-policy.ts
+ * and changes with it.
  */
 export function noticeStage(
   notice: Pick<BackofficeNotice, 'status' | 'publishedAt' | 'expiresAt'>,
