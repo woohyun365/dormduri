@@ -47,6 +47,7 @@ describe('member pages', () => {
     const rows = within(screen.getByRole('region')).getAllByRole('link');
     expect(rows.map((row) => row.getAttribute('href'))).toEqual([
       '/notifications',
+      '/notices',
       '/support',
       '/support/inquiries/new?category=PRIVACY_REQUEST',
     ]);

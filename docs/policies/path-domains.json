@@ -3,7 +3,7 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2026-12-22",
-    "basis": "#1409"
+    "basis": "#1413"
   },
   "productRoots": [
     "apps/**",
@@ -294,6 +294,7 @@
       "globs": [
         "apps/web/src/notifications/**",
         "apps/web/src/screens/notifications/**",
+        "apps/web/src/screens/notices/**",
         "apps/web/src/notices/**",
         "apps/web/src/app/notifications/**",
         "apps/web/src/app/notices/**"
@@ -329,6 +330,7 @@
       "globs": [
         "apps/web/src/app/page.tsx",
         "apps/web/src/app/account/page.tsx",
+        "apps/web/src/app/notices/page.tsx",
         "apps/web/src/screens/ui/frame/RevisionNoticeBand.tsx",
         "apps/web/src/screens/ui/model/revisionNotices.ts",
         "apps/web/src/app/reconsent/**",
