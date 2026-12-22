@@ -263,6 +263,19 @@ describe('retention-observability', () => {
     });
   });
 
+  it('기준 시각이 없는 오래된 행 수를 작업 이름의 backlog gauge로 낸다', () => {
+    const domainMetrics = makeDomainMetrics();
+    const service = new RetentionObservabilityService(domainMetrics);
+
+    service.recordClockNotStarted('support-ticket', 4);
+
+    expect(domainMetrics.setGauge).toHaveBeenCalledExactlyOnceWith({
+      name: 'api_retention_backlog_total',
+      labels: { target: 'support-ticket', state: 'clock_not_started' },
+      value: 4,
+    });
+  });
+
   it('밀린 초는 기한이 없거나 아직 오지 않았으면 0, 지났으면 내림한 초다', () => {
     const now = new Date('2026-05-26T00:00:10.900Z');
 

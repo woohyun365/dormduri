@@ -67,6 +67,24 @@ describe('a notification as a row', () => {
     expect(replied?.subject).toBeUndefined();
   });
 
+  it('opens the inquiry whose handling the operators ended', () => {
+    const resolved: ReceivedNotification = {
+      ...base,
+      kind: 'SUPPORT_TICKET_RESOLVED',
+      target: { type: 'SUPPORT_TICKET', id: 't/1' },
+      payload: { status: 'RESOLVED', occurredAt },
+      sender: operators,
+      subject: '로그인이 안 돼요',
+    };
+    expect(toNotificationRow(resolved, now)).toMatchObject({
+      kind: 'SUPPORT_TICKET_RESOLVED',
+      subject: '로그인이 안 돼요',
+      sender: '돔두리 운영팀',
+      path: '/support/inquiries/t%2F1',
+    });
+    expect(notificationKindLines.SUPPORT_TICKET_RESOLVED).toBe('문의 처리가 끝났어요');
+  });
+
   it('opens nothing for a report or a chat, whose pages do not exist yet', () => {
     const [, , report, chat] = received.map((item) => toNotificationRow(item, now));
     expect(report?.path).toBeUndefined();
@@ -90,7 +108,7 @@ describe('a notification as a row', () => {
   it('says every kind in words for members', () => {
     const words = JSON.stringify([notificationCopy, Object.values(notificationKindLines)]);
     expect(words).not.toMatch(INTERNAL_COPY_PATTERN);
-    expect(new Set(Object.values(notificationKindLines)).size).toBe(5);
+    expect(new Set(Object.values(notificationKindLines)).size).toBe(6);
   });
 });
 

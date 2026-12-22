@@ -30,4 +30,9 @@ export interface RetentionDisposalTask {
    * row is due. Rows kept on purpose (an open report, a legal hold) are not due.
    */
   findOldestDueAt(step: RetentionDisposalStep): Promise<Date | null>;
+  /**
+   * How many rows are old but have no basis time yet, so that no deadline will ever reach them (a ticket nobody
+   * closed). For a task whose basis is set by a person or another job; `findOldestDueAt` cannot see such rows.
+   */
+  countClockNotStarted?(step: RetentionDisposalStep): Promise<number>;
 }

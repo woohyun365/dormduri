@@ -75,6 +75,7 @@ function pathOf(notification: ReceivedNotification): string | undefined {
   switch (notification.kind) {
     case 'SUPPORT_TICKET_CREATED':
     case 'SUPPORT_TICKET_REPLIED':
+    case 'SUPPORT_TICKET_RESOLVED':
       return inquiryPath(notification.target.id);
     // The report's page and the chat are not open yet; the change that opens one adds its path here.
     case 'REPORT_RECEIVED':

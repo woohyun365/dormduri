@@ -486,27 +486,6 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'support ticket creation은 ticket/message/notification 초기 row를 partial write 없이 생성한다.',
   }),
   entry({
-    path: 'src/support/commands/reply-support-ticket.command.ts',
-    owner: 'support/commands',
-    coverageClass: 'side-effect-rollback',
-    coverageRefs: [
-      'src/support/commands/reply-support-ticket.command.spec.ts',
-      'test/integration/support/support.integration.spec.ts',
-    ],
-    rationale:
-      'operator reply는 ticket transition과 notification write를 동일 transaction에서 처리한다.',
-  }),
-  entry({
-    path: 'src/support/commands/resolve-support-ticket.command.ts',
-    owner: 'support/commands',
-    coverageClass: 'transaction-atomicity',
-    coverageRefs: [
-      'src/support/commands/resolve-support-ticket.command.spec.ts',
-      'test/integration/support/support.integration.spec.ts',
-    ],
-    rationale: 'support resolve는 terminal status와 resolution metadata를 atomic하게 반영한다.',
-  }),
-  entry({
     path: 'src/account-lifecycle/account-deletion/request-account-deletion.command.ts',
     owner: 'account-lifecycle/account-deletion',
     coverageClass: 'side-effect-rollback',

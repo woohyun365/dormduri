@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { SupportTicketStatus } from '@repo/shared/support';
 import type { Prisma } from '@repo/database/client';
 import type { SupportMessageSenderType, SupportTicketCategory } from '@repo/database/enums';
+import { closeIdleSupportTickets } from '@repo/database/sql';
+import { nextStatusChangedAt } from '@repo/support-data-access';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import type { SupportTicketCursor } from '../queries/support-ticket-list.cursor.js';
 
@@ -66,35 +68,6 @@ export class SupportTicketRepository {
       },
       orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
       take: input.limit + 1,
-      select: supportTicketSelect,
-    });
-  }
-
-  listForOperations(input: {
-    status?: SupportTicketStatus | null;
-    category?: SupportTicketCategory | null;
-    cursor: SupportTicketCursor | null;
-    limit: number;
-  }): Promise<SupportTicketRecord[]> {
-    return this.prisma.supportTicket.findMany({
-      where: {
-        ...(input.status ? { status: input.status } : {}),
-        ...(input.category ? { category: input.category } : {}),
-        ...(input.cursor ? cursorWhere(input.cursor) : {}),
-      },
-      orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
-      take: input.limit + 1,
-      select: supportTicketSelect,
-    });
-  }
-
-  findById(input: {
-    id: string;
-    client?: SupportTicketRepositoryClient;
-  }): Promise<SupportTicketRecord | null> {
-    const client = input.client ?? this.prisma;
-    return client.supportTicket.findUnique({
-      where: { id: input.id },
       select: supportTicketSelect,
     });
   }
@@ -239,25 +212,41 @@ export class SupportTicketRepository {
     });
   }
 
-  updateTicketStatus(input: {
+  /**
+   * Writes the status in the caller's serializable transaction. The stamp always moves past the one it replaces, so an
+   * operator who read the ticket before this write does not match it afterwards.
+   */
+  async updateTicketStatus(input: {
     client: SupportTicketRepositoryClient;
     ticketId: string;
     status: SupportTicketStatus;
-    lastMessageAt?: Date;
-    closedAt?: Date | null;
+    lastMessageAt: Date;
+    closedAt: Date | null;
     now: Date;
   }): Promise<SupportTicketRecord> {
+    const current = await input.client.supportTicket.findUniqueOrThrow({
+      where: { id: input.ticketId },
+      select: { statusChangedAt: true },
+    });
     return input.client.supportTicket.update({
       where: { id: input.ticketId },
       data: {
         status: input.status,
-        statusChangedAt: input.now,
-        ...(input.lastMessageAt ? { lastMessageAt: input.lastMessageAt } : {}),
-        ...(input.closedAt !== undefined ? { closedAt: input.closedAt } : {}),
+        statusChangedAt: nextStatusChangedAt(current.statusChangedAt, input.now),
+        lastMessageAt: input.lastMessageAt,
+        closedAt: input.closedAt,
         updatedAt: input.now,
       },
       select: supportTicketSelect,
     });
+  }
+
+  /** Closes at most `limit` tickets whose wait for the member began by `cutoff`, the longest wait first. */
+  async closeIdle(input: { now: Date; cutoff: Date; limit: number }): Promise<number> {
+    const closed = await this.prisma.$queryRawTyped(
+      closeIdleSupportTickets(input.now, input.cutoff, input.limit),
+    );
+    return closed.length;
   }
 
   /** Turns the email copy of replies on or off on the member's own ticket, in any status. Null when it is not theirs. */

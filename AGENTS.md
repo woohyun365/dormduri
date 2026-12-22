@@ -29,6 +29,7 @@
 - `packages/legal`: Legal domain library. `packages/legal/contract`는 Legal contract schema, `packages/legal/util`은 판 계산·대조·digest 순수 규칙
 - `packages/notifications`: 알림 domain library. `packages/notifications/contract`는 회원 알림함 contract schema,
   `packages/notifications/data-access`는 두 API가 함께 쓰는 알림 writer
+- `packages/support`: 문의 domain library. `packages/support/data-access`는 두 API가 함께 쓰는 문의 상태 규칙과 답변·해결·닫기 함수
 - `packages/profile`: 프로필 domain library. `packages/profile/contract`는 profile contract와 성별·캠퍼스·단과대·생활 습관 schema,
   `packages/profile/util`은 궁합 점수 순수 규칙
 - `packages/retention`: 보존 domain library. `packages/retention/data-access`는 두 API가 함께 쓰는 RRPD 봉투·key 형식·식별 HMAC·hold·payload parser

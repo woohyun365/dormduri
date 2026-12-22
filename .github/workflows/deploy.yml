@@ -28,6 +28,7 @@ on:
       - packages/safety/contract/**
       - packages/safety/util/**
       - packages/shared/**
+      - packages/support/data-access/**
       - packages/tsconfig/**
       - packages/eslint-config/package.json
       - package.json

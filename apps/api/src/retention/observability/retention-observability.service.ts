@@ -79,6 +79,17 @@ export class RetentionObservabilityService {
     });
   }
 
+  /** Sets how many old rows of a disposal task have no basis time yet, so that no deadline reaches them. */
+  recordClockNotStarted(task: string, count: number) {
+    recordDomainMetricSafely(this.domainMetrics, (metrics) =>
+      metrics.setGauge({
+        name: 'api_retention_backlog_total',
+        labels: { target: task, state: 'clock_not_started' },
+        value: count,
+      }),
+    );
+  }
+
   private recordKeyVersionGauges(
     target: KeyVersionGaugeTarget,
     counts: readonly RetentionKeyVersionCount[],

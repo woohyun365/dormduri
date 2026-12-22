@@ -41,12 +41,6 @@ export const supportErrors = {
       '연결할 수 있는 이용 제한 내역을 찾을 수 없습니다.',
     );
   },
-  invalidTicketTransition() {
-    return conflictError(
-      'SUPPORT_TICKET_INVALID_TRANSITION',
-      '문의 상태 전환이 올바르지 않습니다.',
-    );
-  },
   faqNotFound() {
     return notFoundError('SUPPORT_FAQ_NOT_FOUND', 'FAQ를 찾을 수 없습니다.');
   },

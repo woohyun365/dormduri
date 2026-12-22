@@ -505,10 +505,23 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'bookmark list cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
+    path: 'src/support/commands/close-idle-support-tickets.command.ts',
+    owner: 'support/commands',
+    category: 'date-arithmetic',
+    rationale: 'the 14-day cutoff derives from the database-now the lifecycle sweep passes in.',
+  }),
+  entry({
     path: 'src/support/commands/create-support-ticket.command.ts',
     owner: 'support/commands',
     category: 'date-arithmetic',
     rationale: 'the rate limit look-back start derives from the database now of the write.',
+  }),
+  entry({
+    path: 'src/support/retention/support-ticket-disposal.tasks.ts',
+    owner: 'support/retention',
+    category: 'date-arithmetic',
+    rationale:
+      'disposal cutoffs and deadlines are derived from the database-now the retention sweep passes in.',
   }),
   entry({
     path: 'src/support/policies/support-ticket-rate-limit.policy.ts',

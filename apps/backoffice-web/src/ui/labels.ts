@@ -97,6 +97,9 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   RETENTION_HOLD_PLACE: '보존 걸기',
   RETENTION_HOLD_RELEASE: '보존 해제',
   RETENTION_LOOKUP: '보존 대상 찾기',
+  SUPPORT_TICKET_REPLY: '문의 답변',
+  SUPPORT_TICKET_RESOLVE: '문의 해결',
+  SUPPORT_TICKET_CLOSE: '문의 닫기',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
