@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isoDateTimeStringSchema } from '../date/primitives.js';
 import {
   globalNoticeBodySchema,
+  globalNoticeCursorSchema,
   globalNoticeIdSchema,
   globalNoticePageInfoSchema,
   globalNoticeSummarySchema,
@@ -100,7 +101,7 @@ export const backofficeNoticeRevisionRequestSchema = z.strictObject({ revision: 
 export const backofficeNoticeListQuerySchema = z.strictObject({
   status: backofficeNoticeStatusSchema.optional(),
   severity: noticeSeveritySchema.optional(),
-  cursor: z.string().trim().min(1).max(512).optional(),
+  cursor: globalNoticeCursorSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 

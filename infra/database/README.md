@@ -105,7 +105,9 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 - `backoffice_runtime`: 자격 증명 table 넷은 SELECT·INSERT·DELETE(비활성화 때 지움)와 쓰는 열만 UPDATE(passkey 서명
   counter·마지막 사용 시각, TOTP 비밀·확인·마지막 시간 단계, 복구 code 사용 시각. 비밀번호 hash는 UPDATE 없음), 계정·초대·
   비밀번호 재설정 code·session·WebAuthn challenge·역할 부여·승인 요청은 SELECT·INSERT와 결정·회수·운영 열만 UPDATE(계정 이메일·이름·익명화 시각은
-  없음), 감사 `AdminAuditEvent`는 SELECT와 `occurredAt`을 뺀 열의 INSERT(append-only, 감사 시각은 늘 DB 시계).
+  없음), 감사 `AdminAuditEvent`는 SELECT와 `occurredAt`을 뺀 열의 INSERT(append-only, 감사 시각은 늘 DB 시계). 백오피스가
+  소유하는 콘텐츠인 공지 `GlobalNotice`는 SELECT·INSERT·UPDATE·DELETE(초안을 버릴 때 지움)이고, 회원의 닫기 기록 `NoticeDismissal`
+  권한은 없다. 초안에 딸린 닫기 기록은 FK cascade가 table 소유자 권한으로 지운다.
 - `backoffice_retention`: 정리 조건에 쓰는 열만 SELECT(secret·content·identifier 없음), 감사·역할 부여·승인 요청·session·
   challenge·초대·비밀번호 재설정 code DELETE(3년 폐기, 끝난 인증 상태 7일 정리), 비활성 계정 익명화 열(`email`·`displayName`·`anonymizedAt`·
   `updatedAt`)만 UPDATE. INSERT는 없다. 감사 FK `Restrict`는 감사가 가리키는 관리자 계정·승인 요청을, 역할 부여의 FK는 승인

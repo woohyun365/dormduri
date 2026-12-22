@@ -500,6 +500,80 @@ test('the owner imports, edits and publishes a legal document as the only approv
   await expect(page.getByRole('status').filter({ hasText: '초안을 버렸습니다.' })).toBeVisible();
 });
 
+/** The menu's notices page, with the notice's row in the list. */
+async function noticeRow(page: Page, title: string) {
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '공지', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: '공지', exact: true })).toBeVisible();
+  return page.getByRole('row').filter({ hasText: title });
+}
+
+/** A `datetime-local` value of Korean time so many days ahead. */
+function kstDaysAhead(days: number): string {
+  return new Date(Date.now() + (days * 24 + 9) * 60 * 60 * 1000).toISOString().slice(0, 16);
+}
+
+test('the owner writes, publishes, changes and withdraws a notice, then schedules a copy and discards it', async () => {
+  const { page } = owner;
+  const result = (text: string) => page.getByRole('status').filter({ hasText: text });
+  const confirmIn = (dialog: string, name: string) =>
+    page.getByRole('alertdialog', { name: dialog }).getByRole('button', { name }).click();
+  const title = page.getByRole('textbox', { name: '제목', exact: true });
+
+  // A draft, saved again, then published now.
+  await expect(await noticeRow(page, '알림 지연')).toHaveCount(0);
+  await page.getByRole('button', { name: '새 공지 쓰기' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '새 공지' })).toBeVisible();
+  await title.fill('알림 지연 안내');
+  await page.getByLabel('요약', { exact: true }).fill('알림이 늦을 수 있습니다.');
+  await page.getByLabel('본문', { exact: true }).fill('채팅은 정상입니다.\n알림만 늦습니다.');
+  await page.getByLabel('중요도', { exact: true }).selectOption('WARNING');
+  await page.getByRole('button', { name: '초안 저장' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '공지 초안' })).toBeVisible();
+  await page.getByLabel('요약', { exact: true }).fill('알림이 몇 분 늦을 수 있습니다.');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(result('초안을 저장했습니다.')).toBeVisible();
+  await page.getByRole('button', { name: '지금 게시' }).click();
+  await confirmIn('지금 게시', '게시하기');
+  await expect(result('공지를 게시했습니다.')).toBeFocused();
+
+  // Changed in place while live, then withdrawn.
+  await title.fill('알림 지연을 고쳤습니다');
+  await page.getByRole('button', { name: '게시한 공지 고치기' }).click();
+  await expect(result('공지를 고쳤습니다.')).toBeVisible();
+  const accessibility = await new AxeBuilder({ page }).analyze();
+  expect(accessibility.violations).toEqual([]);
+  await expect(await noticeRow(page, '알림 지연을 고쳤습니다')).toContainText('게시 중');
+  await page.getByRole('link', { name: '알림 지연을 고쳤습니다' }).click();
+  await page.getByRole('button', { name: '공지 내리기' }).click();
+  await confirmIn('공지 내리기', '내리기');
+  await expect(result('공지를 내렸습니다.')).toBeFocused();
+  await expect(title).toBeDisabled();
+
+  // Its text starts a new draft, which is scheduled, cancelled and discarded.
+  await page.getByRole('link', { name: '이 내용으로 새 초안 만들기' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '새 공지' })).toBeVisible();
+  await expect(title).toHaveValue('알림 지연을 고쳤습니다');
+  await title.fill('점검 예고');
+  await page.getByLabel('게시 시작(KST)', { exact: true }).fill(kstDaysAhead(2));
+  await page.getByRole('button', { name: '초안 저장' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '공지 초안' })).toBeVisible();
+  await page.getByRole('button', { name: '게시 예약' }).click();
+  await confirmIn('게시 예약', '예약하기');
+  await expect(result('공지를 예약했습니다.')).toBeFocused();
+  await page.getByRole('button', { name: '예약 취소' }).click();
+  await expect(result('예약을 취소했습니다.')).toBeFocused();
+  await page.getByRole('button', { name: '초안 버리기' }).click();
+  await confirmIn('초안 버리기', '버리기');
+  await expect(page.getByRole('heading', { level: 1, name: '공지', exact: true })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: '점검 예고' })).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: '알림 지연을 고쳤습니다' })).toContainText(
+    '내림',
+  );
+});
+
 test('a second owner rejects a request and the owner cancels one', async () => {
   // The auditor becomes a second owner (still a self-approval: the owner is the only approver).
   await requestRole(owner, 'ROLE_GRANT', 'OWNER');
@@ -808,6 +882,13 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/legal/requests/:id/cancel',
       '/api/legal/requests/:id/reject',
       '/api/legal/versions/:id/withdraw-requests',
+      '/api/notices',
+      '/api/notices/:id',
+      '/api/notices/:id/cancel-schedule',
+      '/api/notices/:id/discard',
+      '/api/notices/:id/publish',
+      '/api/notices/:id/published',
+      '/api/notices/:id/withdraw',
     ].sort(),
   );
 });

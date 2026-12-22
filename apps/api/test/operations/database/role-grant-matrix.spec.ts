@@ -88,7 +88,7 @@ const ADMIN_RETENTION_DELETE_TABLES = [
 const USER_API_ROLES = ['app_runtime', 'retention_worker', 'retention_disclosure'] as const;
 // Backoffice-owned content tables (notices, FAQs) where backoffice_runtime may delete rows. The notice and FAQ
 // features add theirs; every other table outside the admin tables is deleted by retention_worker only.
-const BACKOFFICE_CONTENT_TABLES: readonly string[] = [];
+const BACKOFFICE_CONTENT_TABLES: readonly string[] = ['GlobalNotice'];
 
 /**
  * Grants the backoffice roles must never get outside the admin tables (decision D-BOF4, operator-access.md
@@ -522,7 +522,8 @@ describe('DB role grant table', () => {
     // Backoffice roles reach the admin tables; other tables arrive per feature, each adding only the tables, columns and
     // actions its production call sites use (infra/database/README.md, new role step; decision D-BOF4). The next case
     // bounds what any feature may add. The legal feature adds the legal drafts and versions, never "UserAccount"; the
-    // operations overview and queue collector read the queue state and time columns of tickets and reports only.
+    // operations overview and queue collector read the queue state and time columns of tickets and reports only; the
+    // notice feature writes notices and deletes drafts, and never reads who closed one ("NoticeDismissal").
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
@@ -534,6 +535,7 @@ describe('DB role grant table', () => {
       'LegalDocumentVersion,backoffice_runtime,SELECT INSERT,',
       'LegalDocumentVersion,backoffice_runtime,UPDATE,withdrawnAt updatedAt',
       'LegalDocumentDraft,backoffice_runtime,SELECT INSERT UPDATE,',
+      'GlobalNotice,backoffice_runtime,SELECT INSERT UPDATE DELETE,',
     ]);
     expect(
       matrix

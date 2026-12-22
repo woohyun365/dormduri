@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import type { Prisma } from '@repo/database/client';
-import { getCurrentTimestamp } from '@repo/database/sql';
 import type {
   LegalBackofficeVersion,
   LegalBackofficeVersionDetail,
@@ -309,15 +308,6 @@ export function versionFact(row: {
     appliesUntil: row.appliesUntil ? toVersionKey(row.appliesUntil) : null,
     withdrawnAt: row.withdrawnAt,
   };
-}
-
-/** The transaction's database time (CURRENT_TIMESTAMP), the clock publication facts use. */
-export async function transactionNow(tx: BackofficeTransaction): Promise<Date> {
-  const [row] = await tx.$queryRawTyped(getCurrentTimestamp());
-  if (typeof row?.epochSeconds !== 'number' || !Number.isFinite(row.epochSeconds)) {
-    throw new Error('database clock is unavailable');
-  }
-  return new Date(row.epochSeconds * 1_000);
 }
 
 /** The kind's versions without their bodies, latest effective date first. */

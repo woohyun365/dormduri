@@ -5,6 +5,7 @@
 
 - [`season-operation.md`](./season-operation.md): 시즌 운영 절차
 - [`legal-publication.md`](./legal-publication.md): 법적 문서 첫 게시·이전 판 기록·개정·철회와 공개 열람 확인
+- [`notice-publication.md`](./notice-publication.md): 공지 작성·예약·게시·수정·내림과 회원 화면 확인
 - [`observability/`](./observability/): API/Auth workload와 제품 metric 검증
 - [`auth-session.md`](./auth-session.md): 로그인 비밀번호 검증 포화와 renewal token 재사용 경보의 조사·대응
 

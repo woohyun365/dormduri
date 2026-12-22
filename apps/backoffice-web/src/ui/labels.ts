@@ -1,6 +1,7 @@
 import {
   LEGAL_NOTICE_DAYS,
   type AccessRequest,
+  type BackofficeNotice,
   type BackofficeRole,
   type LegalDraftStatus,
   type LegalPublicationRefusal,
@@ -10,6 +11,7 @@ import {
   type OperationsReportRiskTier,
 } from '@repo/shared/backoffice';
 import type { LegalDocumentKind, LegalNoticeClass } from '@repo/legal-contract';
+import type { NoticeStage } from './notice-stage';
 
 export const ROLE_LABELS: Record<BackofficeRole, string> = {
   OWNER: '소유자(owner)',
@@ -77,6 +79,13 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   LEGAL_WITHDRAW_APPROVE: '철회 승인',
   LEGAL_WITHDRAW_REJECT: '철회 거절',
   LEGAL_REQUEST_CANCEL: '법적 문서 요청 취소',
+  NOTICE_DRAFT_CREATE: '공지 초안 만들기',
+  NOTICE_DRAFT_UPDATE: '공지 초안 저장',
+  NOTICE_DRAFT_DISCARD: '공지 초안 버림',
+  NOTICE_PUBLISH: '공지 게시',
+  NOTICE_SCHEDULE_CANCEL: '공지 예약 취소',
+  NOTICE_PUBLISHED_UPDATE: '게시한 공지 수정',
+  NOTICE_WITHDRAW: '공지 내림',
   TARGET_VIEW: '대상 열람',
   RETENTION_DISCLOSURE_REQUEST: '보존 정보 열람 요청',
   RETENTION_HOLD_REQUEST: '보존 걸기 요청',
@@ -129,6 +138,7 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   ADMIN_PASSKEY_CREDENTIAL: 'passkey',
   ADMIN_ROLE_ASSIGNMENT: '역할 배정',
   ADMIN_SESSION: '접속',
+  GLOBAL_NOTICE: '공지',
   LEGAL_DOCUMENT_DRAFT: '법적 문서 초안',
   LEGAL_DOCUMENT_VERSION: '법적 문서 판',
   SUPPORT_TICKET: '문의',
@@ -142,6 +152,23 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
 export function auditTargetLabel(code: string): string {
   return AUDIT_TARGET_LABELS[code] ?? code;
 }
+
+/** Notice importance in the words the member screens use (notification-inbox.md NI-R7). */
+export const NOTICE_SEVERITY_LABELS: Record<BackofficeNotice['severity'], string> = {
+  INFO: '공지',
+  WARNING: '확인 필요',
+  MAINTENANCE: '점검',
+  CRITICAL: '중요',
+};
+
+/** Where a notice stands now: its stored status read with its publication times. */
+export const NOTICE_STAGE_LABELS: Record<NoticeStage, string> = {
+  draft: '초안',
+  scheduled: '예약',
+  live: '게시 중',
+  ended: '게시 끝',
+  withdrawn: '내림',
+};
 
 // Public legal documents (backoffice-api README §8). The words follow the public screens and legal-basis LB-R6·LB-R10.
 export const LEGAL_KIND_LABELS: Record<LegalDocumentKind, string> = {

@@ -136,7 +136,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   `LegalRevisionNotice`(판 id·대상 수·만든 시각, 개인정보 없음)를 `app_runtime`의 SELECT·INSERT로 남긴다. 공개 FAQ
   (`SupportFaqArticle`·`SupportFaqPlacement`)도 백오피스가 소유하는 콘텐츠라 `app_runtime`은 SELECT만 갖는다(처음 문안은 migration이
   넣고 사용자 API에 고치는 code 경로가 없음). 공지(`GlobalNotice`)도 같은 콘텐츠라 `app_runtime`은 SELECT만, 회원이 닫은 공지 기록
-  (`NoticeDismissal`)은 SELECT·INSERT만 갖는다(닫은 기록을 고치는 code 경로가 없고 탈퇴 때 `retention_worker`가 지움).
+  (`NoticeDismissal`)은 SELECT·INSERT만 갖는다(닫은 기록을 고치는 code 경로가 없고 탈퇴 때 `retention_worker`가 지움). 공지를 쓰는
+  role은 `backoffice_runtime` 하나이고 게시 전 초안을 버리므로 DELETE까지 갖는다. 닫기 기록 권한은 없다(초안에 딸린 닫기 기록은 FK
+  cascade가 table 소유자 권한으로 지움).
   `backoffice_runtime`이 사용자 table에서 읽는 값은 운영 요약·처리 대기 지표가 쓰는 operational 열뿐이다(`SupportTicket`의 `status`·`lastMessageAt`,
   `ReportCase`의 `status`·`riskTier`·`receivedAt`)
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
