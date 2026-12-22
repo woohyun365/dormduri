@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isoDateTimeStringSchema } from '../../date/primitives.js';
 import { roommateSearchSummarySchema } from '../../roommate-search/contract/index.js';
+import { contentMeasureNoticeSchema } from '../../social-safety/content-measure-notice.js';
 import {
   activeMatchEndReasonSchema,
   activeMatchStatusSchema,
@@ -48,6 +49,8 @@ export const matchRequestSummarySchema = z.strictObject({
   counterpartSummary: roommateSearchSummarySchema,
   status: matchRequestStatusSchema,
   note: z.string().nullable(),
+  /** 메모가 임시조치로 숨겨졌을 때 메모를 쓴 보낸 사람(`SENT`)에게만 낸다. */
+  noteMeasure: contentMeasureNoticeSchema.optional(),
   createdAt: isoDateTimeStringSchema,
   expiresAt: isoDateTimeStringSchema,
   terminalAt: isoDateTimeStringSchema.nullable(),
