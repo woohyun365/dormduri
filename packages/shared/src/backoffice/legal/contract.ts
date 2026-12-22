@@ -12,6 +12,7 @@ import {
   accessRequestRejectRequestSchema,
   accessRequestStatusSchema,
 } from '../contract.js';
+import { cursorComplete, cursorMessage, pageQueryShape } from '../paging.js';
 
 /**
  * Backoffice legal API: drafts, publish and withdraw requests and
@@ -53,15 +54,6 @@ export const legalWithdrawRequestCreateSchema = z.strictObject({ reason: reasonS
 // single-approver exception, and always a reason for a rejection (OA-R9).
 export const legalRequestApproveRequestSchema = accessRequestApproveRequestSchema;
 export const legalRequestRejectRequestSchema = accessRequestRejectRequestSchema;
-
-const pageQueryShape = {
-  beforeTime: z.iso.datetime({ offset: true }).optional(),
-  beforeId: idSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-};
-const cursorComplete = (query: { beforeTime?: string; beforeId?: string }) =>
-  (query.beforeTime === undefined) === (query.beforeId === undefined);
-const cursorMessage = { message: 'beforeTime and beforeId go together' };
 
 export const legalDraftListQuerySchema = z
   .strictObject({

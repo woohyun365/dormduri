@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { accessRequestStatusSchema } from '../contract.js';
+import { cursorComplete, cursorMessage, pageQueryShape } from '../paging.js';
 
 /**
  * Retained personal data (RRPD) requests of the backoffice (docs/policies/operator-access.md OA-R11,
@@ -216,14 +217,6 @@ export const retentionRequestRejectRequestSchema = z.strictObject({
   reason: retentionRequestRejectReasonSchema,
 });
 
-const pageQueryShape = {
-  beforeTime: isoDateTimeSchema.optional(),
-  beforeId: idSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-};
-const cursorComplete = (query: { beforeTime?: string; beforeId?: string }) =>
-  (query.beforeTime === undefined) === (query.beforeId === undefined);
-const cursorMessage = { message: 'beforeTime and beforeId go together' };
 const pageCursorSchema = z.object({ beforeTime: isoDateTimeSchema, beforeId: idSchema });
 
 export const retentionRequestListQuerySchema = z
