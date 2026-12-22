@@ -38,6 +38,8 @@ const OWNER_PERMISSIONS: readonly BackofficePermission[] = [
   'admin:audit:review',
   'admin:legal:edit',
   'admin:legal:approve',
+  'admin:notice:edit',
+  'admin:notice:publish',
 ];
 
 const ownerSession: SessionInfoResponse = {

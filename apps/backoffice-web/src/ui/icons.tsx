@@ -26,6 +26,7 @@ const paths = {
   draft:
     'M4.5 15.5 5.2 12 13 4.2a1.4 1.4 0 0 1 2 0l.8.8a1.4 1.4 0 0 1 0 2L8 14.8zM11.5 5.7l2.8 2.8M3.5 17.5h13',
   approval: 'M3.5 10.5 7.5 14.5 16.5 5.5',
+  notice: 'M4 8v4h2.5l7 3.5v-11l-7 3.5zM6.5 12v3.5a1 1 0 0 0 1 1h.5a1 1 0 0 0 1-1v-2.3M16 8.5v3',
 } as const;
 
 export type IconName = keyof typeof paths;
