@@ -2,6 +2,12 @@ import { render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it } from 'vitest';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
+import {
+  maintenanceTime,
+  noticeDetailCopy,
+  noticesCopy,
+  noticeSeverityLabels,
+} from '../model/noticeCopy';
 import type { NoticeDetail, NoticeRow } from '../model/noticeRows';
 import { NoticeDetailScreen } from './NoticeDetailScreen';
 import { NoticesScreen } from './NoticesScreen';
@@ -30,10 +36,12 @@ const list = (props: Partial<ComponentProps<typeof NoticesScreen>> = {}) =>
 describe('NoticesScreen', () => {
   it('links the kinds with the shown one marked, and the logo to the landing', () => {
     list({ severity: 'WARNING' });
-    const kinds = screen.getByRole('navigation', { name: '공지 종류' });
-    expect(kinds).toHaveTextContent('전체공지확인 필요중요점검');
-    expect(screen.getByRole('link', { name: '전체' })).toHaveAttribute('href', '/notices');
-    const here = screen.getByRole('link', { name: '확인 필요' });
+    const kinds = screen.getByRole('navigation', { name: noticesCopy.kindsName });
+    expect(kinds).toHaveTextContent(
+      [noticesCopy.all, ...Object.values(noticeSeverityLabels)].join(''),
+    );
+    expect(screen.getByRole('link', { name: noticesCopy.all })).toHaveAttribute('href', '/notices');
+    const here = screen.getByRole('link', { name: noticeSeverityLabels.WARNING });
     expect(here).toHaveAttribute('href', '/notices?severity=WARNING');
     expect(here).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: frameCopy.home })).toHaveAttribute('href', '/');
@@ -43,17 +51,17 @@ describe('NoticesScreen', () => {
     list();
     const link = screen.getByRole('link', { name: /새벽 점검/ });
     expect(link).toHaveAttribute('href', '/notices/n1');
-    expect(link).toHaveTextContent('점검 시간 12월 20일 오전 2:00~4:00');
-    expect(link).toHaveTextContent('12월 14일 · 12월 20일 오전 4:00까지');
+    expect(link).toHaveTextContent(maintenanceTime(row.maintenance!));
+    expect(link).toHaveTextContent(`${row.publishedAt} · ${noticesCopy.until(row.until!)}`);
   });
 
   it('tells an empty kind from no notice at all', () => {
     const empty = { status: 'ready', value: { rows: [], hasMore: false } } as const;
     const { unmount } = list({ notices: empty });
-    expect(screen.getByText('아직 올라온 공지가 없어요')).toBeVisible();
+    expect(screen.getByText(noticesCopy.empty.title)).toBeVisible();
     unmount();
     list({ notices: empty, severity: 'CRITICAL' });
-    expect(screen.getByRole('link', { name: '전체 공지 보기' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: noticesCopy.emptyKind.action })).toHaveAttribute(
       'href',
       '/notices',
     );
@@ -89,18 +97,21 @@ describe('NoticeDetailScreen', () => {
     render(<NoticeDetailScreen viewer={guest} notice={{ status: 'ready', value: detail }} />);
     expect(screen.getByRole('heading', { level: 1, name: '새벽 점검' })).toBeVisible();
     const article = screen.getByRole('article');
-    expect(article).toHaveTextContent('점검 시간 12월 20일 오전 2:00~4:00');
+    expect(article).toHaveTextContent(maintenanceTime(row.maintenance!));
     expect(screen.getByText('둘째 문단')).toBeVisible();
-    expect(article).toHaveTextContent('12월 15일에 고쳤어요.');
-    expect(screen.getByRole('link', { name: '공지사항' })).toHaveAttribute('href', '/notices');
+    expect(article).toHaveTextContent(noticeDetailCopy.updated(detail.updatedAt!));
+    expect(screen.getByRole('link', { name: noticeDetailCopy.back })).toHaveAttribute(
+      'href',
+      '/notices',
+    );
   });
 
   it('says a notice that cannot be shown and the way to the list', () => {
     render(<NoticeDetailScreen viewer={guest} notice={{ status: 'missing' }} />);
     expect(
-      screen.getByRole('heading', { level: 1, name: '공지를 찾을 수 없어요' }),
+      screen.getByRole('heading', { level: 1, name: noticeDetailCopy.missing.title }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '공지 목록 보기' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: noticeDetailCopy.missing.action })).toHaveAttribute(
       'href',
       '/notices',
     );

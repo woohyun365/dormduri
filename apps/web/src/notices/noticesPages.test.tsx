@@ -1,5 +1,5 @@
 import type { GlobalNoticePreview } from '@repo/shared/notices';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
@@ -72,6 +72,17 @@ describe('the notice list (/notices)', () => {
     expect(await link(/공지 b/)).toHaveFocus();
     expect(screen.getAllByRole('link', { name: /공지 a/ })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
+  });
+
+  it('keeps the keyboard on the last row when the last page brings no new one', async () => {
+    const more = 'GET /api/notices?limit=20&cursor=c1';
+    stubBff({ [LIST]: [page([notice('a'), notice('b')], 'c1')], [more]: [page([notice('b')])] });
+    render(<NoticesPageClient severity={null} mayBeSignedIn={false} />);
+    await link(/공지 a/);
+    button('더 보기').focus();
+    fireEvent.click(button('더 보기'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull());
+    expect(await link(/공지 b/)).toHaveFocus();
   });
 
   it('says a list that cannot be read and reads it again', async () => {

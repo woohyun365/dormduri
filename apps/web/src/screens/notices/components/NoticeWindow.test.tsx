@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { noticeWindowCopy as copy } from '../model/noticeCopy';
 import type { NoticeRow } from '../model/noticeRows';
 import { NoticeWindow } from './NoticeWindow';
 
@@ -30,44 +31,44 @@ describe('NoticeWindow', () => {
   it('goes forward and back, and "닫기" on the last says every notice of the window', () => {
     const said = open(three);
     expect(heading()).toHaveTextContent('첫 공지');
-    expect(screen.queryByRole('button', { name: '이전 공지' })).toBeNull();
-    expect(screen.getByRole('button', { name: '다음 공지' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: copy.previous })).toBeNull();
+    expect(screen.getByRole('button', { name: copy.next })).toHaveFocus();
 
-    press('다음 공지');
+    press(copy.next);
     expect(heading()).toHaveTextContent('둘째 공지');
-    expect(screen.getByText('중요 공지 2/3')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '다음 공지' })).toHaveFocus();
+    expect(screen.getByText(copy.eyebrow(2, 3))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: copy.next })).toHaveFocus();
 
-    press('이전 공지');
+    press(copy.previous);
     expect(heading()).toHaveTextContent('첫 공지');
 
-    press('다음 공지');
-    press('다음 공지');
+    press(copy.next);
+    press(copy.next);
     expect(heading()).toHaveTextContent('셋째 공지');
-    press('닫기');
+    press(copy.close);
     expect(said.onClose).toHaveBeenCalledExactlyOnceWith(['a', 'b', 'c']);
     expect(said.onDismiss).not.toHaveBeenCalled();
   });
 
   it('takes a notice set aside for good out of the window and shows the next in its place', () => {
     const said = open(three);
-    press('다음 공지');
-    press('다시 보지 않기');
+    press(copy.next);
+    press(copy.hide);
     expect(said.onHide).toHaveBeenCalledExactlyOnceWith('b');
     expect(heading()).toHaveTextContent('셋째 공지');
-    expect(screen.getByText('중요 공지 2/2')).toBeInTheDocument();
+    expect(screen.getByText(copy.eyebrow(2, 2))).toBeInTheDocument();
 
-    press('이전 공지');
+    press(copy.previous);
     expect(heading()).toHaveTextContent('첫 공지');
-    press('다음 공지');
-    press('닫기');
+    press(copy.next);
+    press(copy.close);
     expect(said.onClose).toHaveBeenCalledExactlyOnceWith(['a', 'c']);
   });
 
   it('ends without the day memory when the last notice is set aside for good', () => {
     const said = open([row('a', '첫 공지')]);
-    expect(screen.getByText('중요 공지')).toBeInTheDocument();
-    press('다시 보지 않기');
+    expect(screen.getByText(copy.eyebrow(1, 1))).toBeInTheDocument();
+    press(copy.hide);
     expect(said.onHide).toHaveBeenCalledExactlyOnceWith('a');
     expect(said.onDismiss).toHaveBeenCalledOnce();
     expect(said.onClose).not.toHaveBeenCalled();
@@ -75,8 +76,8 @@ describe('NoticeWindow', () => {
 
   it('says which notice the link opened', () => {
     const said = open(three);
-    press('다음 공지');
-    const link = screen.getByRole('link', { name: '공지 보기' });
+    press(copy.next);
+    const link = screen.getByRole('link', { name: copy.open });
     expect(link).toHaveAttribute('href', '/notices/b');
     fireEvent.click(link);
     expect(said.onOpen).toHaveBeenCalledExactlyOnceWith('b');

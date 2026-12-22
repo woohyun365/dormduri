@@ -90,17 +90,22 @@ export function NoticesScreen({
   );
 }
 
-// The rows read so far. The first row a next page brought takes the keyboard, as the button goes away with the last page.
+// The rows read so far. The first row a next page brought takes the keyboard, as the button goes away with the last
+// page. A last page that brought no new row leaves it on the row over the button.
 function Pages({ page, more, onMore }: { page: NoticePage; more: MoreRead; onMore?: () => void }) {
   const listRef = useRef<HTMLDivElement>(null);
-  const seen = useRef(page.rows.length);
   const count = page.rows.length;
+  const { hasMore } = page;
+  const seen = useRef({ count, hasMore });
   useEffect(() => {
-    if (count > seen.current) {
-      listRef.current?.querySelectorAll<HTMLAnchorElement>('li > a')[seen.current]?.focus();
+    const before = seen.current;
+    const isOver = before.hasMore && !hasMore;
+    if (count > before.count || isOver) {
+      const links = listRef.current?.querySelectorAll<HTMLAnchorElement>('li > a');
+      links?.[Math.min(before.count, count - 1)]?.focus();
     }
-    seen.current = count;
-  }, [count]);
+    seen.current = { count, hasMore };
+  }, [count, hasMore]);
   const pending = more === 'pending';
   return (
     <div className="flex flex-col gap-4">
