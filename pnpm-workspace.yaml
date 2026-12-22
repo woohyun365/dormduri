@@ -64,7 +64,7 @@ overrides:
   # builds under the old and new minimatch. Remove each line when that parent declares
   # minimatch 11.0.10 or newer.
   '@nestjs/cli>minimatch': 11.0.19
-  'nx>minimatch': 11.0.18
+  'nx>minimatch': 11.0.19
   # The Sentry bundler plugins name rollup and webpack as optional peers and never import
   # them. pnpm fills those peers with the copies that Vite and the Nest CLI bring, which put
   # webpack, Rollup, esbuild and SWC into the API production image through @sentry/node. The
@@ -77,7 +77,7 @@ catalog:
   '@types/node': 26.6.12
   '@eslint/js': 10.0.1
   '@playwright/test': 1.66.1
-  '@sentry/cli': 4.8.0
+  '@sentry/cli': 4.9.0
   '@sentry/nestjs': 11.28.0
   '@sentry/nextjs': 11.28.0
   '@tailwindcss/postcss': 4.3.5

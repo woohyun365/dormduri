@@ -327,18 +327,18 @@ test('the retention data-access library is a deploy input of the two APIs', () =
   }
 });
 
-// 알림 contract와 writer library는 사용자 API image에 들어간다. 백오피스 API는 알림을 쓰는 변경이 의존과 함께 더하고, 사용자 Web
-// image는 이 경로로 다시 배포하지 않는다(Web은 build 때 contract를 읽지만 그 배포 입력은 Web CD가 정한다).
-test('the notifications contract and writer libraries are deploy inputs of the user API', () => {
+// 알림 contract는 사용자 API image와 사용자 Web image에, writer library는 사용자 API image에 들어간다. 백오피스 API는 알림을 쓰는 변경이
+// 의존과 함께 더한다.
+test('the notifications contract is a deploy input of the user API and Web, the writer library of the API', () => {
   const upper = pushPaths(readFileSync(resolve(repoRoot, DEPLOY_WORKFLOW), 'utf8'));
-  for (const path of [
-    'packages/notifications/contract/src/notification.ts',
-    'packages/notifications/data-access/package.json',
-    'packages/notifications/data-access/src/writer.ts',
+  for (const [path, services] of [
+    ['packages/notifications/contract/src/notification.ts', ['api', 'web']],
+    ['packages/notifications/data-access/package.json', ['api']],
+    ['packages/notifications/data-access/src/writer.ts', ['api']],
   ]) {
     assert.deepEqual(
       ORDER.filter((name) => triggers(path, SERVICES[name].paths)),
-      ['api'],
+      services,
       path,
     );
     assert.ok(triggers(path, upper), path);

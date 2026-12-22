@@ -14,7 +14,6 @@ interface HomeTabStorySurfaceProps {
 
 export function HomeTabStorySurface({ scenario }: HomeTabStorySurfaceProps) {
   useHomeStoryApiFixtures({
-    operationsMode: scenario.operationsMode,
     profileMode: scenario.profileMode,
   });
 

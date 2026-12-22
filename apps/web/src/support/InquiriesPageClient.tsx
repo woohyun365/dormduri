@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useAuthSession, useSignedInPage } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
 import { InquiriesScreen, toInquiryRows, type MoreRead } from '@/screens/support';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { readAs, useSendAway } from '@/settings/hooks/useMember';
@@ -14,6 +15,7 @@ const PATH = servicePaths.inquiries;
 /** The controller of the member's inquiries (/support/inquiries): twenty at a time, the next ones under the list. */
 export default function InquiriesPageClient() {
   const page = useSignedInPage(useAuthSession(), { path: PATH });
+  const unreadCount = useUnreadNotifications(page.signedIn);
   const sendAway = useSendAway(PATH);
   const { state, retry, change } = useSupportRead(supportApi.inquiries, {
     when: page.signedIn,
@@ -44,7 +46,7 @@ export default function InquiriesPageClient() {
           rows: toInquiryRows(items, new Date()),
           hasMore: pageInfo.nextCursor !== null,
         }))}
-        unreadCount={0}
+        unreadCount={unreadCount}
         more={more}
         onMore={() => void handleMore()}
         onRetry={retry}

@@ -17,7 +17,7 @@ describe('buildVersion', () => {
 describe('the member hub rows', () => {
   it('opens a row only when its page is there', () => {
     const open = meSections(openMeRows).map(({ key, rows }) => [key, rows.map((row) => row.key)]);
-    expect(open).toEqual([['activity', ['notices', 'support', 'request']]]);
+    expect(open).toEqual([['activity', ['notifications', 'notices', 'support', 'request']]]);
   });
 
   it('draws the open rows in the fixed order and no section without one', () => {

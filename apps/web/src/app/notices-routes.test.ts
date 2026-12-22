@@ -33,12 +33,13 @@ const pages: Readonly<Record<string, string>> = {
   'app/notices/page.tsx': '@/notices/NoticesPageClient',
   'app/notices/[noticeId]/page.tsx': '@/notices/NoticeDetailPageClient',
 };
-// The layouts whose pages stand the notice band; /me and /settings need a login, the other two may be open.
+// The layouts whose pages stand the notice band; /me, /settings and /notifications need a login, the other two may be open.
 const bandLayouts: Readonly<Record<string, string>> = {
   'app/notices/layout.tsx': '<ServiceNotices member={await mayBeSignedIn()}>',
   'app/support/layout.tsx': '<ServiceNotices member={await mayBeSignedIn()}>',
   'app/me/layout.tsx': '<ServiceNotices member>',
   'app/settings/layout.tsx': '<ServiceNotices member>',
+  'app/notifications/layout.tsx': '<ServiceNotices member>',
 };
 
 describe('notice routes on the new screen layer', () => {

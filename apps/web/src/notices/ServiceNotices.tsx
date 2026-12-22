@@ -7,9 +7,9 @@ import { StandingNotice } from '@/screens/ui/frame';
 import { NoticeRecord } from './shown/noticeRecord';
 import { useShownNotices } from './shown/useShownNotices';
 
-// Stands the notice band on every page of a layout (/notices, /support, /me, /settings) under its bar. `member` says
-// whether a login may be there; the record of what a member closed decides, and without a login the device's memory
-// counts. These pages open no notice window: that is the arrival screen's.
+// Stands the notice band on every page of a layout (/notices, /support, /me, /settings, /notifications) under its bar.
+// `member` says whether a login may be there; the record of what a member closed decides, and without a login the
+// device's memory counts. These pages open no notice window: that is the arrival screen's.
 export function ServiceNotices({ member, children }: { member: boolean; children: ReactNode }) {
   const { notices, shown } = useShownNotices({ member }, usePathname());
   return (

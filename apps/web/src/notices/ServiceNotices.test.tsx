@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-// The band every service page under a layout stands on (/notices, /support, /me, /settings).
+// The band every service page under a layout stands on (/notices, /support, /me, /settings, /notifications).
 describe('ServiceNotices', () => {
   it('stands the most pressing notice under the bar and opens no window', async () => {
     stubNotices({ banner: [bundle([notice('a'), notice('b', { severity: 'CRITICAL' })])] });

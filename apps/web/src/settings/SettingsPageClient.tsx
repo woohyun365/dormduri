@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { authApi } from '@/auth/api';
 import { leaveForLanding } from '@/auth/hooks';
 import { useNoticeRecord } from '@/notices/shown/noticeRecord';
+import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
 import {
   SettingsScreen,
   settingsPaths,
@@ -19,6 +20,7 @@ import { GatedPage } from './SignedInGate';
 export default function SettingsPageClient() {
   const { session, page, member, retry } = useMember(settingsPaths.hub);
   const { stopRecord, allowRecord } = useNoticeRecord();
+  const unreadCount = useUnreadNotifications(page.signedIn);
   const [logout, setLogout] = useState<LogoutState>('idle');
 
   async function handleLogout() {
@@ -40,6 +42,7 @@ export default function SettingsPageClient() {
     <GatedPage page={page}>
       <SettingsScreen
         account={readAs(member, toSettingsAccount)}
+        unreadCount={unreadCount}
         logout={logout}
         onLogout={() => void handleLogout()}
         onRetry={retry}

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Tabs } from './Tabs';
 
 const items = [
@@ -54,5 +54,14 @@ describe('Tabs', () => {
     expect(tab(/전체/)).toHaveAttribute('aria-selected', 'true');
     expect(tab(/전체/)).toHaveAttribute('tabindex', '0');
     expect(screen.getByRole('tabpanel', { name: /전체/ })).toHaveTextContent('전체 목록');
+  });
+
+  it('says which tab the member chose, by press or by key', () => {
+    const onSelect = vi.fn();
+    render(<Tabs label="문의 상태" items={items} onSelect={onSelect} />);
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(tab(/끝남/));
+    fireEvent.keyDown(tab(/끝남/), { key: 'Home' });
+    expect(onSelect.mock.calls).toEqual([[items.at(-1)?.id], [items[0]?.id]]);
   });
 });

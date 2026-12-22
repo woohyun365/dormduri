@@ -134,6 +134,9 @@
   `apps/web/src/app/support-routes.test.ts`: `/support`·`/support/faq`·`/support/faq/[id]`·`/support/inquiries`·`/support/inquiries/new`·
   `/support/inquiries/[id]`는 `src/support` controller를 그리고 그 route 파일과 controller는 공개 entry(`@/screens/support`)와
   `@/screens/ui/**`만 import함(계정·인증 화면의 공개 entry는 위와 같음). 로그인은 문의 화면 셋의 controller만 확인함,
+  `apps/web/src/app/notifications-routes.test.ts`: `/notifications`는 `src/notifications` controller로 로그인을 확인하고 그 route 파일과
+  controller는 공개 entry(`@/screens/notifications`)와 `@/screens/ui/**`만 import함(계정·인증 화면의 공개 entry는 위와 같음). root layout은
+  실시간 연결 code를 동적 import로만 받음,
   `apps/web/src/app/notices-routes.test.ts`: `/notices`·`/notices/[noticeId]`는 `src/notices` controller를 그리고 그 route 파일과
   controller는 공개 entry(`@/screens/notices`)와 `@/screens/ui/**`만 import함(계정 화면의 공개 entry는 거절 판단). 로그인은 확인하지 않음,
   `apps/web/src/app/error-routes.test.ts`: `error.tsx`·`global-error.tsx`는 화면 계층에서 `@/screens/error`만 import하고 그
@@ -141,10 +144,10 @@
 - 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, `/login`, `/signup`, `/password-reset`,
   `/reconsent`, `/account`, `/account/password`, `/account/devices`, `/account/delete`, 설정·내 정보 여덟(`/settings`, `/settings/about`,
   `/settings/about/licenses`, `/me`, `/me/nickname`, `/me/profile`, `/me/profile/college`, `/me/profile/birth-year`), 고객센터 여섯(`/support`,
-  `/support/faq`, `/support/faq/[id]`, `/support/inquiries`, `/support/inquiries/new`, `/support/inquiries/[id]`), 공지
-  둘(`/notices`, `/notices/[noticeId]`)과 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 서른이다.
-  모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth·계정·설정·고객센터·공지 route는
-  화면 계층 밖 controller(`src/auth`, `src/settings`, `src/support`, `src/notices`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
+  `/support/faq`, `/support/faq/[id]`, `/support/inquiries`, `/support/inquiries/new`, `/support/inquiries/[id]`), 알림함(`/notifications`), 공지
+  둘(`/notices`, `/notices/[noticeId]`)과 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 서른하나다.
+  모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth·계정·설정·고객센터·알림함·공지 route는
+  화면 계층 밖 controller(`src/auth`, `src/settings`, `src/support`, `src/notifications`, `src/notices`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
   글로 본다. 인증 화면의 공개 entry는 흐름마다 나눈다: entry 하나이면 세 화면이 모든 인증 화면의 code를 함께 받아 `/login` 첫 script가
   317.0KB였고, 나누면 293.3KB다(gzip, production build, 2026-12-12. 로그인 form은 script가 붙어야 입력을 받는다). 계정 화면의 공개
   entry도 같은 이유로 화면마다 나누고, 도착 화면과 함께 쓰는 값만 `@/screens/account`에 둔다.
@@ -159,7 +162,7 @@
   route(`error.tsx`·`global-error.tsx`)에서 결정 유지는 #1198, Owner 확인 2026-12-12. 가입·비밀번호 찾기 route와 흐름마다 나눈 공개
   entry는 #1203, Owner 확인 2026-12-12. 재동의·계정 화면 route와 화면마다 나눈 계정 공개 entry는 #1217, Owner 확인 2026-12-13. 설정·내 정보 route(스물둘)에서
   결정 유지는 #1346, Owner 확인 2026-12-21. 고객센터 route(스물여덟)에서 결정 유지는 #1368, Owner 확인 2026-12-21.
-  공지 route(서른)에서 결정 유지는 #1413, Owner 확인 2026-12-22
+  공지 route(서른하나)에서 결정 유지는 #1413, Owner 확인 2026-12-22
 - pack 결정: 없음
 
 ## rendering-boundary

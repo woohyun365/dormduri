@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import type { AccountRefusal } from '@/auth/api';
 import { useAuthSession } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
 import { isReconsentRefusal, isSignedOutRefusal } from '@/screens/account';
 import type { ActivityViewer } from '@/screens/ui/nav';
 
@@ -44,9 +45,10 @@ export function useSupportViewer(returnTo: string, mayBeSignedIn: boolean): Supp
         : status === 'loading'
           ? 'wait'
           : 'failed';
+  const unreadCount = useUnreadNotifications(inquiries === 'read');
 
   return {
-    viewer: signedIn ? { signedIn: true, unreadCount: 0 } : { signedIn: false, returnTo },
+    viewer: signedIn ? { signedIn: true, unreadCount } : { signedIn: false, returnTo },
     inquiries,
     refuse,
     retrySession: retry,

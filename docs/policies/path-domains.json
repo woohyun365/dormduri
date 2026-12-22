@@ -293,6 +293,7 @@
     {
       "globs": [
         "apps/web/src/notifications/**",
+        "apps/web/src/screens/notifications/**",
         "apps/web/src/screens/notices/**",
         "apps/web/src/notices/**",
         "apps/web/src/app/notifications/**",
@@ -399,7 +400,7 @@
       "domains": ["profile-model"]
     },
     {
-      "globs": ["apps/web/src/app/api/realtime/**"],
+      "globs": ["apps/web/src/realtime/**", "apps/web/src/app/api/realtime/**"],
       "domains": ["authentication"]
     },
     {
@@ -455,11 +456,7 @@
       "domains": ["matching-lifecycle"]
     },
     {
-      "globs": [
-        "packages/shared/src/notices/**",
-        "packages/shared/src/notifications/**",
-        "packages/notifications/**"
-      ],
+      "globs": ["packages/shared/src/notices/**", "packages/notifications/**"],
       "domains": ["notification-inbox"]
     },
     {

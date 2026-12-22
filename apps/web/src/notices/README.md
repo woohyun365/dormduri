@@ -4,15 +4,15 @@
 [알림함 정책](../../../../docs/policies/notification-inbox.md) `NI-R7`~`NI-R9`, API는
 [사용자 API notices](../../../api/src/notices/README.md)가 소유합니다. 개인 알림함과 문의는 다루지 않습니다.
 
-| 파일                                                 | 책임                                                        |
-| ---------------------------------------------------- | ----------------------------------------------------------- |
-| `NoticesPageClient.tsx`·`NoticeDetailPageClient.tsx` | 목록과 상세. 로그인을 확인해 다른 화면으로 보내지 않음      |
-| `ServiceNotices.tsx`                                 | layout(`/notices`·`/support`·`/me`·`/settings`)의 띠        |
-| `useArrivalNotices.tsx`                              | 도착 화면의 띠와 창                                         |
-| `shown/shownNotices.ts`                              | 무엇을 띠와 창에 보일지 정하는 규칙 전부. React를 쓰지 않음 |
-| `shown/deviceMemory.ts`                              | 기기 기억 둘: 창의 하루 기억, 비회원이 닫은 띠              |
-| `shown/noticeRecord.ts`                              | 로그아웃이 닫기 기록 호출을 끊는 길                         |
-| `api/noticesApi.ts`                                  | BFF 호출과 계약 확인                                        |
+| 파일                                                 | 책임                                                                  |
+| ---------------------------------------------------- | --------------------------------------------------------------------- |
+| `NoticesPageClient.tsx`·`NoticeDetailPageClient.tsx` | 목록과 상세. 로그인을 확인해 다른 화면으로 보내지 않음                |
+| `ServiceNotices.tsx`                                 | layout(`/notices`·`/support`·`/me`·`/settings`·`/notifications`)의 띠 |
+| `useArrivalNotices.tsx`                              | 도착 화면의 띠와 창                                                   |
+| `shown/shownNotices.ts`                              | 무엇을 띠와 창에 보일지 정하는 규칙 전부. React를 쓰지 않음           |
+| `shown/deviceMemory.ts`                              | 기기 기억 둘: 창의 하루 기억, 비회원이 닫은 띠                        |
+| `shown/noticeRecord.ts`                              | 로그아웃이 닫기 기록 호출을 끊는 길                                   |
+| `api/noticesApi.ts`                                  | BFF 호출과 계약 확인                                                  |
 
 ## 띠와 창의 규칙
 

@@ -178,6 +178,39 @@ describe('PrismaService serializable transaction retry', () => {
   });
 });
 
+describe('PrismaService read committed transaction', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('Read Committed로 실행하고 deadlock이면 같은 isolation으로 다시 시도한다', async () => {
+    vi.useFakeTimers();
+    const poolMetrics = { recordSerializableTransactionRetry: vi.fn() };
+    const harness = makeHarness({ poolMetrics });
+    const tx = { tx: true };
+    const operation = vi.fn().mockResolvedValue('committed');
+    harness.$transaction
+      .mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('write conflict or deadlock', {
+          code: 'P2034',
+          clientVersion: 'test',
+        }),
+      )
+      .mockImplementationOnce(async (callback) => callback(tx));
+
+    const outcome = harness.runReadCommittedTransaction(operation);
+    await vi.advanceTimersByTimeAsync(50);
+
+    await expect(outcome).resolves.toBe('committed');
+    expect(operation).toHaveBeenCalledExactlyOnceWith(tx);
+    expect(harness.$transaction.mock.calls.map(([, options]) => options)).toStrictEqual([
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    ]);
+    expect(poolMetrics.recordSerializableTransactionRetry.mock.calls).toEqual([['retry']]);
+  });
+});
+
 describe('PrismaService database clock', () => {
   it('Prisma pg session timezone은 timestamptz adapter 경계를 위해 UTC로 고정한다', () => {
     expect(PRISMA_SESSION_TIME_ZONE).toBe('UTC');
