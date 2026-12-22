@@ -5,8 +5,9 @@ import { resolve } from 'node:path';
 import { test } from 'vitest';
 
 // The pages nginx serves without the Web: they must render with the Web down, so each is one file that asks the
-// browser for nothing else. infra/user-host/README.md ("정적 안내 화면") owns the rules; the wording is checked by a
-// person against local nginx screenshots, so this test does not copy it.
+// browser for nothing else. infra/user-host/README.md ("정적 안내 화면") owns the rules. A person checks the screens
+// against local nginx screenshots; this test checks only the words other code owns or a rule fixes: the not-found
+// title and description equal the Web 404 copy, and the coming-soon page names no feature.
 const htmlDir = resolve(import.meta.dirname, '../ingress/html');
 // Every page has the Web exception screens' logo bar, whose logo links home; the pages that can pass on a reload
 // add the '다시 시도' pill, a link to the same address.
@@ -50,12 +51,28 @@ const linksOf = (html) =>
 // in <img src>; an <a href> is navigation, judged by the link rule. To use another element, attribute or CSS function,
 // first check that it fetches nothing, then add it here.
 const allowedElements = new Set([
-  ...['html', 'head', 'meta', 'title', 'style', 'body', 'main', 'div', 'h1', 'p', 'br', 'a', 'img'],
+  ...[
+    'html',
+    'head',
+    'meta',
+    'title',
+    'style',
+    'body',
+    'header',
+    'main',
+    'div',
+    'h1',
+    'p',
+    'br',
+    'a',
+  ],
+  'img',
   ...['svg', 'g', 'path', 'circle'],
 ]);
 const allowedAttributes = new Set([
   ...['lang', 'charset', 'name', 'content', 'class', 'href', 'src', 'alt', 'width', 'height'],
-  ...['role', 'aria-label', 'viewbox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap'],
+  ...['role', 'aria-label', 'aria-hidden', 'viewbox', 'fill', 'stroke', 'stroke-width'],
+  'stroke-linecap',
   ...['stroke-linejoin', 'transform', 'd', 'cx', 'cy', 'r'],
 ]);
 const allowedCssFunctions = new Set([
@@ -127,8 +144,9 @@ test('the allowlist check finds each kind of fetch or script and passes a self-c
     '<style>.a { background: radial-gradient(rgb(1 2 3 / 20%), transparent) }' +
     '@media (prefers-color-scheme: dark) { .a { color: rgb(1 2 3) } }</style>' +
     '<img src="data:image/png;base64,AA==" alt=""><img src="data:image/webp;base64,AA==" alt="">' +
-    '<svg role="img" aria-label="a > b"><g fill="none">' +
-    '<path d="M0 0 H1"/></g></svg><a href="/">home</a><a href="">again</a>';
+    '<header><svg role="img" aria-label="a > b"><g fill="none">' +
+    '<path d="M0 0 H1"/></g></svg></header><a href="/">home</a>' +
+    '<a href=""><svg aria-hidden="true"><path d="M0 0 H1"/></svg>again</a>';
   assert.deepEqual(disallowed(selfContained), []);
 });
 
@@ -237,40 +255,89 @@ function webPalettes(css) {
   };
 }
 
-// The pages follow the OS color setting as the Web exception screens do: each color is a token of the light or the dark
-// Web palette, recorded with the palette it comes from.
-test('the page colors are the Web palette tokens recorded for them', () => {
-  const palettes = webPalettes(readFileSync(resolve(repoRoot, sources.palette.source), 'utf8'));
-  const style = styleOf(read('not-found.html'))[0];
-  const colors = [...new Set(style.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/gu))].sort();
-  assert.deepEqual(
-    colors,
-    Object.keys(sources.palette.colors).sort(),
-    'every page color is recorded',
+// The dark palette is the color-scheme query at the end of the style; the rest of the style is the light one.
+function splitDarkQuery(style) {
+  const start = style.indexOf('@media');
+  assert.ok(start >= 0, 'the dark color-scheme query');
+  let depth = 0;
+  let end = style.indexOf('{', start);
+  do {
+    if (style[end] === '{') depth += 1;
+    if (style[end] === '}') depth -= 1;
+    end += 1;
+  } while (depth > 0 && end < style.length);
+  return { light: style.slice(0, start) + style.slice(end), dark: style.slice(start, end) };
+}
+const rootBlock = /:root\s*\{([^}]*)\}/gu;
+const declaredColors = (css) => {
+  const blocks = [...css.matchAll(rootBlock)];
+  assert.equal(blocks.length, 1, 'one :root block');
+  return Object.fromEntries(
+    [...blocks[0][1].matchAll(/(--[\w-]+):\s*([^;]+);/gu)].map(([, name, value]) => [
+      name,
+      value.trim(),
+    ]),
   );
-  for (const [color, { token: name, palette, alpha }] of Object.entries(sources.palette.colors)) {
-    assert.ok(
-      palette === 'light' || palette === 'dark',
-      `${color} names the light or the dark palette`,
+};
+// A recorded use reads back to its token in its palette (the block's own unless the record names another).
+const recordedPaint = (mode, { token, palette = mode, alpha }) =>
+  palette === mode && !alpha ? token : `${token} (${palette}${alpha ? ` at ${alpha}` : ''})`;
+
+// The pages follow the OS color setting as the Web exception screens do. Each color is a custom property named for its
+// use and recorded with the Web token it copies (static-page-sources.json palette.properties): the light :root block
+// and the dark one inside the color-scheme query declare exactly the recorded properties, each the value of its token
+// in its palette, and the rest of the style paints with these properties only.
+test('the page colors are the Web palette tokens recorded for their uses', () => {
+  const palettes = webPalettes(readFileSync(resolve(repoRoot, sources.palette.source), 'utf8'));
+  const { properties } = sources.palette;
+  assert.deepEqual(
+    Object.keys(properties.dark).sort(),
+    Object.keys(properties.light).sort(),
+    'both palettes record the same uses',
+  );
+  for (const name of Object.keys(pages)) {
+    const style = styleOf(read(name))[0];
+    assert.deepEqual(
+      style.replace(rootBlock, '').match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/gu),
+      null,
+      `${name} writes colors only in the :root blocks`,
     );
-    const value = palettes[palette][name];
-    assert.match(value ?? '', /^#[0-9a-f]{6}$/u, `${name} is an opaque ${palette} palette color`);
-    const [red, green, blue] = [1, 3, 5].map((index) =>
-      Number.parseInt(value.slice(index, index + 2), 16),
-    );
-    const expected = alpha ? `rgb(${red} ${green} ${blue} / ${alpha})` : value;
-    assert.equal(
-      color,
-      expected,
-      `${color} must be the ${palette} ${name}${alpha ? ` at ${alpha}` : ''}`,
-    );
+    const blocks = splitDarkQuery(style);
+    for (const mode of ['light', 'dark']) {
+      const declared = declaredColors(blocks[mode]);
+      assert.deepEqual(
+        Object.keys(declared).sort(),
+        Object.keys(properties[mode]).sort(),
+        `${name} ${mode} block declares the recorded uses`,
+      );
+      for (const [property, { token, palette = mode, alpha }] of Object.entries(properties[mode])) {
+        assert.ok(
+          palette === 'light' || palette === 'dark',
+          `${property} names the light or the dark palette`,
+        );
+        const value = palettes[palette][token];
+        assert.match(
+          value ?? '',
+          /^#[0-9a-f]{6}$/u,
+          `${token} is an opaque ${palette} palette color`,
+        );
+        const [red, green, blue] = [1, 3, 5].map((index) =>
+          Number.parseInt(value.slice(index, index + 2), 16),
+        );
+        assert.equal(
+          declared[property],
+          alpha ? `rgb(${red} ${green} ${blue} / ${alpha})` : value,
+          `${name} ${mode} ${property} must be the ${palette} ${token}${alpha ? ` at ${alpha}` : ''}`,
+        );
+      }
+    }
   }
 });
 
 // The lettering drawing: the svg·g·path·circle elements in order with the attributes that decide the shape, and the paint
 // each element declares. The Web source paints with Tailwind `stroke-*`·`fill-*` utilities (a palette token, `current` or
-// `none`); the page copy with `stroke`·`fill` attributes and class rules in its <style>, whose colors read back to tokens
-// through the recorded palette. JSX camelCase names and `{15}` values read the same as the HTML copy.
+// `none`); the page copy with `stroke`·`fill` attributes and class rules in its <style>, whose color properties read
+// back to tokens through the uses recorded for each palette. JSX camelCase names and `{15}` values read the same as the HTML copy.
 const SHAPE_ATTRIBUTES = new Set([
   'view-box',
   'd',
@@ -282,13 +349,6 @@ const SHAPE_ATTRIBUTES = new Set([
   'stroke-linecap',
   'stroke-linejoin',
 ]);
-// The lettering's last class rules are the dark ones (inside the dark color-scheme query), so its colors read back
-// through the dark palette.
-const PALETTE_TOKENS = Object.fromEntries(
-  Object.entries(sources.palette.colors)
-    .filter(([, { palette, alpha }]) => palette === 'dark' && !alpha)
-    .map(([color, { token }]) => [color, token]),
-);
 const attributesOf = (text) =>
   Object.fromEntries(
     [...text.matchAll(/([A-Za-z-]+)=(?:"([^"]*)"|\{([^}]*)\})/gu)].map(
@@ -309,8 +369,36 @@ const utilityPaint = (attributes) =>
         { none: 'none', current: 'currentColor' }[value] ?? `--color-${value}`,
       ]),
   );
-const stylePaint = (style) => {
-  const rules = Object.fromEntries(
+// Each palette reads the class rules it applies: the light one those outside the color-scheme query, the dark one
+// those and then the ones inside it.
+const stylePaint = (style, mode) => {
+  const { light, dark } = splitDarkQuery(style);
+  const rules = {};
+  for (const css of mode === 'dark' ? [light, dark] : [light]) {
+    for (const [name, paint] of Object.entries(classPaint(css))) {
+      rules[name] = { ...rules[name], ...paint };
+    }
+  }
+  const uses = sources.palette.properties[mode];
+  const resolved = (value) => {
+    const use = /^var\((--[\w-]+)\)$/u.exec(value)?.[1];
+    return use && uses[use] ? recordedPaint(mode, uses[use]) : value;
+  };
+  // A class rule wins over a presentation attribute, as in SVG.
+  return (attributes) => {
+    const paint = Object.fromEntries(
+      ['stroke', 'fill']
+        .filter((property) => attributes[property])
+        .map((property) => [property, attributes[property]]),
+    );
+    for (const name of (attributes.class ?? '').split(' ')) Object.assign(paint, rules[name] ?? {});
+    return Object.fromEntries(
+      Object.entries(paint).map(([property, value]) => [property, resolved(value)]),
+    );
+  };
+};
+const classPaint = (style) =>
+  Object.fromEntries(
     [...style.matchAll(/\.([\w-]+)\s*\{([^}]*)\}/gu)].map(([, name, body]) => [
       name,
       Object.fromEntries(
@@ -321,19 +409,6 @@ const stylePaint = (style) => {
       ),
     ]),
   );
-  // A class rule wins over a presentation attribute, as in SVG.
-  return (attributes) => {
-    const paint = Object.fromEntries(
-      ['stroke', 'fill']
-        .filter((property) => attributes[property])
-        .map((property) => [property, attributes[property]]),
-    );
-    for (const name of (attributes.class ?? '').split(' ')) Object.assign(paint, rules[name] ?? {});
-    return Object.fromEntries(
-      Object.entries(paint).map(([property, value]) => [property, PALETTE_TOKENS[value] ?? value]),
-    );
-  };
-};
 function letteringDrawing(svg, paintOf) {
   return [...svg.matchAll(/<(\/?)(svg|g|path|circle)\b([^>]*?)\/?>/gu)].map(
     ([, close, name, text]) => {
@@ -374,11 +449,13 @@ test('the page lettering is the BrandLogo SVG drawing', () => {
   );
   for (const name of Object.keys(pages)) {
     const html = read(name);
-    assert.deepEqual(
-      letteringDrawing(svgOf(html, '<svg class="lettering"'), stylePaint(styleOf(html)[0])),
-      lettering,
-      name,
-    );
+    for (const mode of ['light', 'dark']) {
+      assert.deepEqual(
+        letteringDrawing(svgOf(html, '<svg class="lettering"'), stylePaint(styleOf(html)[0], mode)),
+        lettering,
+        `${name} ${mode}`,
+      );
+    }
   }
 });
 

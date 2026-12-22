@@ -2,101 +2,117 @@
   "$comment": [
     "User host 정적 안내 화면(infra/user-host/ingress/html/) 다섯이 복사한 Web 원본과 그 대응이다. static-pages.test.mjs가 사본을 원본과 대조하고,",
     "원본이 바뀌면 사본을 다시 만들 때까지 실패한다. 사본 만드는 법은 infra/user-host/README.md '정적 안내 화면'이다.",
-    "palette.colors는 화면 <style>의 색 값마다 Web palette의 token이다. palette light는 @theme 기본값에 [data-palette='light']를 덮은 값,",
-    "dark는 @theme 기본값에 [data-palette='dark']를 덮은 값이고, alpha가 있으면 그 token 색을 그 투명도로 쓴 rgb() 값이다.",
+    "palette.properties는 화면 <style>의 색 CSS 변수(쓰임)마다 Web palette의 token이다. light는 밝은 :root 블록, dark는 @media 안 어두운 :root 블록의 변수다.",
+    "palette를 적은 변수는 그 palette의 token 값(그림 액자는 두 판 모두 dark)이고, 적지 않으면 그 블록의 palette다. light palette는 @theme 기본값에 [data-palette='light']를, dark는 [data-palette='dark']를 덮은 값이고, alpha가 있으면 그 token 색을 그 투명도로 쓴 rgb() 값이다.",
     "mark와 picture는 원본 그림과 화면에 넣은 축소 사본의 sha256이다. 축소를 원본에서 재현하지 않으므로 두 digest를 기록한다.",
     "이 파일은 ingress image 입력과 CD trigger 경로 밖에 둔다."
   ],
   "palette": {
     "source": "apps/web/src/styles/tokens/tokens.generated.css",
-    "colors": {
-      "#f5f6fb": {
-        "token": "--color-layer-basement",
-        "palette": "light"
+    "properties": {
+      "light": {
+        "--basement": {
+          "token": "--color-layer-basement"
+        },
+        "--layer": {
+          "token": "--color-layer-default"
+        },
+        "--stroke": {
+          "token": "--color-stroke-subtle"
+        },
+        "--fg": {
+          "token": "--color-fg-neutral"
+        },
+        "--muted": {
+          "token": "--color-fg-muted"
+        },
+        "--fg-brand": {
+          "token": "--color-fg-brand"
+        },
+        "--focus": {
+          "token": "--color-stroke-focus"
+        },
+        "--brand-solid": {
+          "token": "--color-brand-solid"
+        },
+        "--on-brand": {
+          "token": "--color-fg-on-brand"
+        },
+        "--frame-stroke": {
+          "token": "--color-stroke-subtle",
+          "palette": "dark"
+        },
+        "--frame-ground": {
+          "token": "--color-layer-basement",
+          "palette": "dark"
+        },
+        "--shadow-near": {
+          "token": "--color-media-scrim",
+          "alpha": "20%"
+        },
+        "--shadow-far": {
+          "token": "--color-media-scrim",
+          "alpha": "60%"
+        },
+        "--button-near": {
+          "token": "--color-media-scrim",
+          "alpha": "18%"
+        },
+        "--button-far": {
+          "token": "--color-media-scrim",
+          "alpha": "45%"
+        }
       },
-      "#ffffff": {
-        "token": "--color-layer-default",
-        "palette": "light"
-      },
-      "#e1e4ee": {
-        "token": "--color-stroke-subtle",
-        "palette": "light"
-      },
-      "#10131f": {
-        "token": "--color-fg-neutral",
-        "palette": "light"
-      },
-      "#474c5e": {
-        "token": "--color-fg-muted",
-        "palette": "light"
-      },
-      "#4353ff": {
-        "token": "--color-brand-solid",
-        "palette": "light"
-      },
-      "rgb(10 12 22 / 18%)": {
-        "token": "--color-media-scrim",
-        "palette": "light",
-        "alpha": "18%"
-      },
-      "rgb(10 12 22 / 20%)": {
-        "token": "--color-media-scrim",
-        "palette": "light",
-        "alpha": "20%"
-      },
-      "rgb(10 12 22 / 45%)": {
-        "token": "--color-media-scrim",
-        "palette": "light",
-        "alpha": "45%"
-      },
-      "rgb(10 12 22 / 60%)": {
-        "token": "--color-media-scrim",
-        "palette": "light",
-        "alpha": "60%"
-      },
-      "#0b0d18": {
-        "token": "--color-layer-basement",
-        "palette": "dark"
-      },
-      "#12152a": {
-        "token": "--color-layer-default",
-        "palette": "dark"
-      },
-      "#262a44": {
-        "token": "--color-stroke-subtle",
-        "palette": "dark"
-      },
-      "#eceefa": {
-        "token": "--color-fg-neutral",
-        "palette": "dark"
-      },
-      "#b0b5c9": {
-        "token": "--color-fg-muted",
-        "palette": "dark"
-      },
-      "#a4b0ff": {
-        "token": "--color-fg-brand",
-        "palette": "dark"
-      },
-      "rgb(5 6 12 / 18%)": {
-        "token": "--color-media-scrim",
-        "palette": "dark",
-        "alpha": "18%"
-      },
-      "rgb(5 6 12 / 20%)": {
-        "token": "--color-media-scrim",
-        "palette": "dark",
-        "alpha": "20%"
-      },
-      "rgb(5 6 12 / 45%)": {
-        "token": "--color-media-scrim",
-        "palette": "dark",
-        "alpha": "45%"
-      },
-      "rgb(5 6 12 / 60%)": {
-        "token": "--color-media-scrim",
-        "palette": "dark",
-        "alpha": "60%"
+      "dark": {
+        "--basement": {
+          "token": "--color-layer-basement"
+        },
+        "--layer": {
+          "token": "--color-layer-default"
+        },
+        "--stroke": {
+          "token": "--color-stroke-subtle"
+        },
+        "--fg": {
+          "token": "--color-fg-neutral"
+        },
+        "--muted": {
+          "token": "--color-fg-muted"
+        },
+        "--fg-brand": {
+          "token": "--color-fg-brand"
+        },
+        "--focus": {
+          "token": "--color-stroke-focus"
+        },
+        "--brand-solid": {
+          "token": "--color-brand-solid"
+        },
+        "--on-brand": {
+          "token": "--color-fg-on-brand"
+        },
+        "--frame-stroke": {
+          "token": "--color-stroke-subtle"
+        },
+        "--frame-ground": {
+          "token": "--color-layer-basement"
+        },
+        "--shadow-near": {
+          "token": "--color-media-scrim",
+          "alpha": "20%"
+        },
+        "--shadow-far": {
+          "token": "--color-media-scrim",
+          "alpha": "60%"
+        },
+        "--button-near": {
+          "token": "--color-media-scrim",
+          "alpha": "18%"
+        },
+        "--button-far": {
+          "token": "--color-media-scrim",
+          "alpha": "45%"
+        }
       }
     }
   },

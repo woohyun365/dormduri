@@ -288,9 +288,11 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   곰 mark(`apps/web/src/screens/ui/brand/art/logo-mark.png`를 56px로 줄인 PNG), 손글씨 글자
   (`apps/web/src/screens/ui/brand/BrandLogo.tsx`의 SVG 그림: path·점·group 배치와 색 역할), 새벽 그림
   (`apps/web/src/screens/ui/frame/art/move-in-dawn-tall.webp`의 아래쪽을 잘라 줄인 WebP)이다. 원본과 대응은
-  [`static-page-sources.json`](../user-host/scripts/static-page-sources.json)(화면 색 값마다 palette와 token, 곰 mark와
-  그림의 원본·사본 sha256)에 있고, `static-pages.test.mjs`가 사본을 원본과 대조해 로고·palette·그림이 바뀌면 이 다섯 파일을
-  다시 만들 때까지 실패한다. 원본은 user host test target의 input이라 바꾸면 CI `infra-tests` 행도 돈다. 곰 mark는 macOS에서
+  [`static-page-sources.json`](../user-host/scripts/static-page-sources.json)(화면 색 CSS 변수의 쓰임마다 palette와 token, 곰 mark와
+  그림의 원본·사본 sha256)에 있고, `static-pages.test.mjs`가 사본을 원본과 대조해 로고 그림·그 칠의 token, 기록한 쓰임의
+  palette 값, 그림이 바뀌면 이 다섯 파일을 다시 만들 때까지 실패한다. 색은 쓰임(로고 글자, 단추 바탕, focus 테두리 등)마다
+  CSS 변수 하나로 두고 값은 밝은·어두운 `:root` 블록에만 쓴다. 어느 규칙이 어느 변수를 쓰는지는 test가 대조하지 않으므로
+  화면 캡처로 확인한다. 원본은 user host test target의 input이라 바꾸면 CI `infra-tests` 행도 돈다. 곰 mark는 macOS에서
   `sips -Z 56 apps/web/src/screens/ui/brand/art/logo-mark.png --out <임시 파일>`로 줄인다. 그림은
   `cwebp -crop 0 888 941 784 -resize 600 499 -q 65 apps/web/src/screens/ui/frame/art/move-in-dawn-tall.webp -o <임시 파일>`
   (libwebp 1.6)로 자른다. 잘라 낸 높이는 가장 좁은 카드(360px 화면)에서도 Web 카드와 같은 아래쪽이 보이게 정했다. 각 임시

@@ -13,7 +13,12 @@
         --stroke: #e1e4ee;
         --fg: #10131f;
         --muted: #474c5e;
-        --brand: #4353ff;
+        --fg-brand: #4353ff;
+        --focus: #4353ff;
+        --brand-solid: #4353ff;
+        --on-brand: #ffffff;
+        --frame-stroke: #262a44;
+        --frame-ground: #0b0d18;
         --shadow-near: rgb(10 12 22 / 20%);
         --shadow-far: rgb(10 12 22 / 60%);
         --button-near: rgb(10 12 22 / 18%);
@@ -72,10 +77,10 @@
         height: 2rem;
       }
       .lettering-brand {
-        stroke: #4353ff;
+        stroke: var(--fg-brand);
       }
       .lettering-dot {
-        fill: #4353ff;
+        fill: var(--fg-brand);
         stroke: none;
       }
       main {
@@ -100,9 +105,9 @@
         position: relative;
         height: 15rem;
         overflow: hidden;
-        border: 1px solid #262a44;
+        border: 1px solid var(--frame-stroke);
         border-radius: 0.75rem;
-        background: #0b0d18;
+        background: var(--frame-ground);
       }
       .picture {
         position: absolute;
@@ -140,31 +145,21 @@
         margin-top: 0.75rem;
         padding: 0 1.5rem;
         border-radius: 9999px;
-        background: #4353ff;
-        color: #ffffff;
+        background: var(--brand-solid);
+        color: var(--on-brand);
         font-weight: 500;
         text-decoration: none;
         box-shadow:
           0 1px 2px var(--button-near),
           0 12px 32px -12px var(--button-far);
       }
-      .action-round {
-        width: 3.5rem;
-        height: 3.5rem;
-        min-height: 3.5rem;
-        padding: 0;
-      }
-      .action-round .action-icon {
-        width: 1.5rem;
-        height: 1.5rem;
-      }
       .action-icon {
-        width: 1.25rem;
-        height: 1.25rem;
+        width: 1rem;
+        height: 1rem;
       }
       .home:focus-visible,
       .action:focus-visible {
-        outline: 2px solid var(--brand);
+        outline: 2px solid var(--focus);
         outline-offset: 2px;
       }
       @media (prefers-color-scheme: dark) {
@@ -174,24 +169,22 @@
           --stroke: #262a44;
           --fg: #eceefa;
           --muted: #b0b5c9;
-          --brand: #a4b0ff;
+          --fg-brand: #a4b0ff;
+          --focus: #a4b0ff;
+          --brand-solid: #4353ff;
+          --on-brand: #ffffff;
+          --frame-stroke: #262a44;
+          --frame-ground: #0b0d18;
           --shadow-near: rgb(5 6 12 / 20%);
           --shadow-far: rgb(5 6 12 / 60%);
           --button-near: rgb(5 6 12 / 18%);
           --button-far: rgb(5 6 12 / 45%);
         }
-        .lettering-brand {
-          stroke: #a4b0ff;
-        }
-        .lettering-dot {
-          fill: #a4b0ff;
-          stroke: none;
-        }
       }
     </style>
   </head>
   <body>
-    <div class="bar">
+    <header class="bar">
       <div class="bar-inner">
         <a class="home" href="/">
           <img
@@ -240,7 +233,7 @@
           </svg>
         </a>
       </div>
-    </div>
+    </header>
     <main>
       <div class="card">
         <div class="frame">
