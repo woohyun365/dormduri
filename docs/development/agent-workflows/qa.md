@@ -87,7 +87,13 @@ builder transcript를 다시 붙이지 않습니다. **Codex native 예시로만
 | `low`      | 동작과 판정을 바꾸지 않는 개선: 표현, 일관성, 작은 중복, 비차단 risk 기록                                                                      |
 
 - `critical`·`high`·`medium`이 **blocking**이며 PASS를 막습니다(공통 result validator). `low`만 남으면 PASS할 수 있습니다.
-- 기준 항목에 기본 severity가 있으면 그 값에서 시작합니다. 다르게 매기면 finding에 이유를 적습니다.
+- 모든 finding에 기본 severity(`baseSeverity`)를 적습니다. 기준 항목이 있으면 그 항목의 값(기준 문서 값이 우선), 없으면 낮추기 전에
+  본 등급입니다. 항목에 `등급 조건` 줄이 있으면 그 조건에 맞는 등급으로 매기고, 기본보다 높게 매기면 finding에 이유를 적습니다.
+- 기본 severity보다 낮게 매기면 낮춤 근거(`downgrade`: 종류 `kind`, 이유 한 문장 `reason`, 위치 `location`)를 적습니다. 받는 종류는
+  셋입니다: `no-behavior-change`(동작·판정·결과가 바뀌지 않음을 위치나 실행으로 보임), `covered-elsewhere`(이미 있는 다른 검사나
+  방어가 막는 위치를 댐), `wording-only`(사람이 읽는 표현·주석만 어긋남). "초안이라서", "계획이 정해서", "나중에 고칠 예정이라서"만으로는
+  낮추지 않습니다. 근거가 없거나 셋 밖이어도 결과를 버리지 않고, PASS면 Parent가 [확정](#pass-확정)합니다.
+- Finding은 위치·재현·근거·영향을 먼저 쓰고 기본 severity, 낮춤 근거, severity 순서로 씁니다. Severity가 마지막입니다.
 - 변경 전부터 있던 결함은 severity가 아니라 처분 값 `pre-existing`으로 기록합니다.
 
 ### Gate
@@ -102,12 +108,14 @@ acceptance coverage gap 0**이 merge 조건입니다. 보고된 blocking finding
 회차는 reviewer 실행 수가 아니라 같은 subject의 한 snapshot에 대한 리뷰 한 번입니다. 수정 뒤 새 snapshot을 리뷰하면 다음
 회차입니다. Subject는 리뷰 대상 변경(같은 PR 또는 계획)이며, 고치려고 task를 새로 만들어도 같은 변경이면 같은 subject입니다.
 
-- **1회차**는 넓게 봅니다. 확신이 낮은 blocking 후보도 근거와 함께 보고하고 `low`는 중요한 순서로 5건까지 보고합니다.
+- **1회차**는 넓게 봅니다. 확신이 낮은 blocking 후보도 근거와 함께 보고합니다. 기본 severity가 `low`인 결함은 중요한
+  순서로 5건까지, `low`로 낮춘 결함은 모두 보고합니다.
   Trigger를 충족한 변경의 1회차는 같은 snapshot에 reviewer 여러 명을 둡니다. 구성(같은 범위 여러 명 또는 기준 항목 분담)과
   지원 범위는 host adapter가 정하며, 다중 reviewer를 지원하지 않는 host는 단일 reviewer로 리뷰하고 그 사실을 PR에 적습니다.
-- **2회차부터**는 단일 독립 reviewer가 delta만 읽고 blocking finding만 보고합니다. 입력은 직전 회차의 blocking·미해소
+- **2회차부터**는 단일 독립 reviewer가 delta만 읽고 blocking finding과 `low`로 낮춘 결함을 보고합니다. 입력은 직전 회차의 blocking·미해소
   finding 목록, 직전 회차 snapshot 뒤의 수정 diff, 수정이 닿은 절·함수이고, reviewer는 그 finding의 해소 여부와 그 범위의 새
-  blocking을 보고합니다. `low`는 보고하지 않습니다. 수정이 직전 subject paths 밖 파일을 고치거나 새 파일을 만들었거나, 변경이
+  blocking을 보고합니다. `low`로 낮춘 결함은 결함마다 finding 하나를 한 줄로 쓰고, 그 밖의 `low`는 결과
+  `otherLowCount`에 개수만 적습니다. 수정이 직전 subject paths 밖 파일을 고치거나 새 파일을 만들었거나, 변경이
   [Independent review disposition](#independent-review-disposition)의 trigger를 충족하면 전 범위를 다시 읽습니다. Trigger
   충족은 Parent가 정해 회차 기록에 적고, diff 크기로는 정하지 않습니다. 결정적 검사는 매 회차 다시 실행합니다. 같은 기계에서
   무거운 결정적 검사(전체 suite 등)는 한 번에 한 판 돌립니다. 우선순위를 낮춘 실행(macOS `taskpolicy -b`)은 세션 Owner가 고를
@@ -215,8 +223,10 @@ Input
 Result
   reviewedSnapshot / contextIsolationMethod
   acceptanceCoverage[]: criterion -> evidence or gap
-  findings[]: severity / path:line / impact / reproduction / evidence / sameTypeLocations[](optional, path:line)
-  unjudgedBehaviors[](optional, does not block PASS): behavior / reason
+  findings[]: path:line / reproduction / evidence / impact / criteriaItem(optional) / baseSeverity
+    / downgrade(when lowered): kind, reason, location / severity / sameTypeLocations[](optional, path:line)
+  unjudgedBehaviors[](optional, does not block PASS): behavior / reason / boundary(outside-scope | criteria-undecided)
+  otherLowCount(optional, round 2 and later)
   commandsActuallyRun[]: runner / exit / observedResult / environment
   notRun[] / knownGaps[] / confidence
   verdict: PASS | FAIL | BLOCKED (scope and reason)
@@ -224,7 +234,9 @@ Result
 ```
 
 Reviewer는 요구가 말하지 않은 동작을 intent·결정 기록과 합리적 사용자 기대로 판정하고, 판정하지 않고 둔 동작은
-`unjudgedBehaviors`에 줄마다 이유와 함께 적습니다. 같은 유형의 결함이 다른 위치에도 있으면 그 finding의 `sameTypeLocations`에
+`unjudgedBehaviors`에 줄마다 이유와 분류(`boundary`)를 적습니다. `outside-scope`는 요청·기준 밖이고 `criteria-undecided`는 기준에
+닿지만 판정하지 못한 것이며, 값이 없거나 둘 밖이면 `criteria-undecided`로 다룹니다. 계획·결속 표·code가 서로 어긋나는 사실은 미판정
+줄이 아니라 finding으로 내고, runner evidence `gaps[]`에 받는 곳이 적힌 확인은 미판정 줄로 다시 쓰지 않습니다. 같은 유형의 결함이 다른 위치에도 있으면 그 finding의 `sameTypeLocations`에
 `path:line`으로 적습니다. 두 필드는 선택이고 `unjudgedBehaviors`는 coverage gap·`knownGaps`와 달리 PASS를 막지 않으며, Parent가
 정산 때 줄마다 처분합니다([PASS 확정](#pass-확정), 값은 [처분 기록](./review-criteria/README.md#처분-기록)). 미판정 줄을 처분할 때는 그 줄의 주장과 같은 원천(같은
 명령 출력·같은 기록)을 쓰는 주장과 같은 문단의 주장을 한 번에 대조합니다. `raised`가 하나라도 있으면 그 문단 전체를 다시 대조한
@@ -249,8 +261,8 @@ Reviewer는 요구가 말하지 않은 동작을 intent·결정 기록과 합리
 
 Source/contract 또는 acceptance에 영향을 주는 요구사항·guide가 바뀌면 이전 리뷰는 해당 snapshot의 historical evidence입니다.
 바뀐 가정과 영향 범위를 packet에 밝힌 delta re-review와 관련 regression을 수행한 후 새 snapshot을 기록합니다. Delta re-review는
-[리뷰 회차](#리뷰-회차)의 다음 회차이므로 reviewer는 그 2회차 범위(delta와 전 범위로 돌아가는 조건)를 읽고 blocking
-finding만 보고합니다. 무관한 metadata 수정으로
+[리뷰 회차](#리뷰-회차)의 다음 회차이므로 reviewer는 그 2회차 범위(delta와 전 범위로 돌아가는 조건)를 읽고 2회차 보고 범위대로
+보고합니다. 무관한 metadata 수정으로
 전체 suite를 자동 재실행하지 않지만, 기존 PASS를 새 코드의 PASS로 옮기지 않습니다. PASS 뒤 기계적 수정만
 [PASS 뒤 처분](#pass-뒤-처분)으로 닫습니다.
 

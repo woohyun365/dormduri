@@ -203,9 +203,11 @@ Packet을 만들 때 [QA 리뷰 회차](../qa.md#리뷰-회차)의 입력을 함
 packet `sources.owners`와 read path에 들어가고, 출력 `criteriaSelection`이 문서·항목 수와 경로 키가 맞지 않은 경로를, helper 디렉터리의
 `<reviewId>.criteria.json`(read path 아님)이 선택 이유와 override 때의 자동 선택 결과를 남깁니다. 직전 result도
 read path에 들어가고(ignored 경로면 입력 사본으로) prompt에 경로와 sha256 digest가 남습니다. Reviewer prompt는 회차에 따라 보고 범위를 다르게 지시합니다.
-1회차는 넓게 보고하고 low를 5건까지, 2회차부터는 blocking finding만 보고합니다. 두 경우 모두 finding 0건을 허용하고, low를 포함한
+보고 범위는 [리뷰 회차](../qa.md#리뷰-회차)대로입니다: 1회차는 기본 severity가 low인 결함 5건까지와 low로 낮춘 결함 모두, 2회차부터는
+blocking finding과 low로 낮춘 결함, 나머지 low는 `otherLowCount` 개수입니다. 두 경우 모두 finding 0건을 허용하고, low를 포함한
 모든 finding은 `findings`에 두고 coverage 근거는 finding id로 가리키게 합니다. 기준 문서가 있으면 디렉터리를 한 번 쓰고 문서 id를
-나열한 줄로 알리고, 미충족 항목 id를 finding `criteriaItem`에 하나만 적고 기본 severity를 쓰게 합니다. 직전 입력이 처분 기록이면 그
+나열한 줄로 알리고, 미충족 항목 id를 finding `criteriaItem`에 하나만 적고 낮춤 근거가 없으면 기본 severity를 쓰게 합니다. Finding의 field 순서(severity가
+마지막)와 낮춤 근거 종류의 뜻은 결과 template 파일의 `findings` 칸이 설명합니다. 직전 입력이 처분 기록이면 그
 처분과 이유(미판정 줄의 `parent-checked` 등 포함)를 근거가 아닌 Parent 주장으로 적습니다.
 
 Parent subject의 2회차 이상은 [리뷰 회차](../qa.md#리뷰-회차)의 읽을 범위를 `review-run`이 정합니다. Helper는 Parent subject의
@@ -249,7 +251,7 @@ reviewer마다 `.artifacts/state/claude-review-packets/<reviewId>.binding.md`(�
 빠진 layer·도메인(`absent`)을 남깁니다. Prompt 입력 줄은 경로와 이유만 담고 입력이 없으면 `- Context inputs: none.`입니다. 초안이
 없으면 변경을 feature로 보라는 줄을, 있으면 그 절 추출의 `변경 등급`·`등급 근거`·`정책 영향 없음`·`인용 규칙`이 근거가 아니라 diff와
 대조할 주장이고 diff가 선언보다 높은 등급의 동작·계약 변경을 보이면 등급을 올리는 finding을 내라는 줄을 둡니다. 모든 prompt는 요구가 말하지 않은 동작을 intent·결정 기록과
-합리적 사용자 기대로 판정하고 판정하지 않은 동작을 결과 `unjudgedBehaviors`(줄마다 이유, PASS를 막지 않음)에, 같은 유형 결함의
+합리적 사용자 기대로 판정하고 판정하지 않은 동작을 결과 `unjudgedBehaviors`(줄마다 이유와 `boundary`, PASS를 막지 않음)에, 같은 유형 결함의
 다른 위치를 finding `sameTypeLocations`(`path:line`)에 적게 하며, 결과 template은 빈 `unjudgedBehaviors`를 담습니다.
 
 1회차에는 `--composition e2|e3 --reviewers 2|3`으로 같은 snapshot의 reviewer 그룹을 만들 수 있습니다. 1회차가 아니면
