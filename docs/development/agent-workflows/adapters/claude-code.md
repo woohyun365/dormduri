@@ -80,8 +80,8 @@ Live 증거는 필요조건일 뿐이며, Q 행을 routine으로 바꾸는 것�
 
 Alias는 Agent 호출의 요청값이고 실제 모델은 Claude Code가 호출 시점에 정합니다. 같은 family의 Parent면 Parent의 exact 모델로
 해석되므로 Parent 모델과 CLI 버전에 따라 달라질 수 있습니다([Model 설정](https://code.claude.com/docs/en/model-config)).
-안전 분류기에 걸린 child 요청은 다른 모델로 다시 돌 수 있습니다(같은 문서, 이 저장소 관측 없음).
-`prepare`의 `expectedResolvedModel`에 exact ID를 두고 관측값이 다르면 거부합니다. 아래 관측 ID 밖의 exact 모델로 해석되는
+안전 분류기에 걸린 child 요청은 다른 모델로 다시 돌 수 있습니다(같은 문서, 저장소 관측 없음).
+`prepare`의 `expectedResolvedModel`에 exact ID를 두고 관측값이 다르면 정산이 거부합니다. 아래 관측 ID 밖의 exact 모델로 해석되는
 조합은 관측 전까지 routine이 아닙니다.
 
 | 역할                 | Profile              | Alias    | Effort    | 관측된 모델 ID               | 작업                                        | 상태              |

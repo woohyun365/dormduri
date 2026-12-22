@@ -602,7 +602,7 @@ test('Claude entry documents actual host commands and keeps native/lifecycle evi
     ],
     'routine table keeps only live-observed rows adopted by the Owner',
   );
-  const observedIds = new Map();
+  const observedCells = new Map();
   for (const row of rows) {
     const cells = row.split('|').map((cell) => cell.trim());
     const alias = cells[3].replaceAll('`', '');
@@ -611,9 +611,10 @@ test('Claude entry documents actual host commands and keeps native/lifecycle evi
     assert.equal(observed[2], alias, `${cells[1]}: observed model family`);
     if (cells[7] !== '관측') continue;
     assert.ok(observed[3], `${cells[1]}: an observed row names its CLI version`);
-    // One alias resolves to one model at a time, so its observed rows move together.
-    assert.equal(observedIds.get(alias) ?? observed[1], observed[1], `${alias}: one observed ID`);
-    observedIds.set(alias, observed[1]);
+    // One alias resolves to one model at a time, so its observed rows move together, ID and CLI version alike.
+    const seen = observedCells.get(alias) ?? cells[5];
+    assert.equal(cells[5], seen, `${alias}: one observed ID and CLI version`);
+    observedCells.set(alias, seen);
   }
   // The capability table, not the alias, decides which rows have no effort to compare.
   for (const row of rows) {
