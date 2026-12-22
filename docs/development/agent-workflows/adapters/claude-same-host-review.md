@@ -413,7 +413,7 @@ packet을 처음 정산한 Parent reviewer task의 것입니다. 같은 packet�
    이 task와 같은 결과를 가리키고 확정 규칙을 켠 [처분 기록 검사](../review-criteria/README.md#처분-기록)의 위반이 0이면 닫힘 기록에
    `confirm`(`outcome`, 줄마다의 결과 `lines`, 처분 기록 경로와 digest)을 씁니다. 줄을 하나라도 올렸으면 `outcome`이 `raised`이고 그 PASS는
    쓰지 않습니다. 거부 사유는 `review-confirm-not-pending`·`review-result-changed`·`review-adjudication-unreadable`·
-   `adjudication-review-missing`·`adjudication-result-mismatch`·`review-adjudication-invalid`입니다.
+   `adjudication-review-missing`·`adjudication-result-mismatch`·`review-adjudication-invalid`·`review-confirm-raised`입니다.
 
 Native subject reviewer는 판정 정산이 한 번뿐이므로 확정할 줄이 있으면 판정에 `reviewAdjudication`이 있어야 하고
 (`review-adjudication-required`) 같은 검사를 지나야 합니다. 결과가 `raised`면 그 reviewer를 연결한 subject 정산은
