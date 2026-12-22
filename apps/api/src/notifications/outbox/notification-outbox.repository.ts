@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { claimNotificationOutboxEvents } from '@repo/database/sql';
+import { isPrismaKnownRequestError } from '../../platform/database/prisma-error.js';
 
 type TypedQueryable = {
   $queryRawTyped<T = unknown>(query: unknown): Promise<T[]>;
@@ -42,7 +43,24 @@ export class NotificationOutboxRepository {
     await prisma.notificationOutboxEvent.deleteMany({ where: { id: input.eventId } });
   }
 
+  /**
+   * The event waits for its retry time. A row that went after the claim, with the notification it pointed at, has
+   * nothing left to retry, so it is not an error.
+   */
   async markPublishFailed(
+    prisma: OutboxMutableClient,
+    input: { eventId: string; nextAvailableAt: Date; error: string },
+  ): Promise<void> {
+    try {
+      await this.updateFailed(prisma, input);
+    } catch (error) {
+      if (!isPrismaKnownRequestError(error, 'P2025')) {
+        throw error;
+      }
+    }
+  }
+
+  private async updateFailed(
     prisma: OutboxMutableClient,
     input: { eventId: string; nextAvailableAt: Date; error: string },
   ): Promise<void> {

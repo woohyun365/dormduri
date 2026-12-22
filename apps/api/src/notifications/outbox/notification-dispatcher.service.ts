@@ -29,13 +29,14 @@ import {
   NOTIFICATION_REALTIME_PUBLISHER,
   type NotificationRealtimePublisherPort,
 } from '../application/ports/notification-realtime-publisher.port.js';
+import { NOTIFICATION_SUBJECT_READERS } from '../application/ports/notification-subject-reader.port.js';
 import notificationDispatcherConfig from '../config/notification-dispatcher.config.js';
 import {
   notificationRecordSelect,
-  readNotificationSubjects,
   toSentNotification,
   type NotificationRecord,
 } from '../mappers/notification-presenter.js';
+import type { NotificationSubjectReaders } from '../mappers/notification-subject-readers.js';
 import {
   type ClaimedNotificationOutboxEvent,
   NOTIFICATION_OUTBOX_MAX_CLAIM,
@@ -77,6 +78,8 @@ export class NotificationOutboxDispatcherService
     private readonly settings: RealtimeDispatcherConfigPort,
     @Inject(REALTIME_LISTEN_PORT)
     private readonly listen: RealtimeListenPort,
+    @Inject(NOTIFICATION_SUBJECT_READERS)
+    private readonly subjectReaders: NotificationSubjectReaders,
     @Inject(REALTIME_DISPATCH_METRICS_PORT)
     @Optional()
     private readonly metrics?: RealtimeDispatchMetricsPort,
@@ -189,14 +192,26 @@ export class NotificationOutboxDispatcherService
 
       let publishedCount = 0;
       let failedCount = 0;
-      const { records, subjects } = await this.readNotifications(claimed);
+      // A failed read of the batch leaves every claimed event to its retry time, as a failed publish does.
+      const batch = await this.readNotifications(claimed).then(
+        (value) => ({ ok: true as const, ...value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      );
 
       for (const event of claimed) {
+        if (!batch.ok) {
+          await this.markPublishFailed(event, batch.error, databaseNow);
+          failedCount += 1;
+          continue;
+        }
         try {
-          const record = records.get(event.notificationId);
+          const record = batch.records.get(event.notificationId);
           // A notification deleted after the claim takes its outbox row with it; nothing is left to publish.
           if (record) {
-            const notification = toSentNotification(record, subjects.get(record.targetId) ?? null);
+            const notification = toSentNotification(
+              record,
+              batch.subjects.get(record.targetId) ?? null,
+            );
             this.publisher.publishNotificationCreated({
               recipientUserId: record.recipientUserId,
               event: toNotificationCreatedEvent(event, notification),
@@ -205,20 +220,8 @@ export class NotificationOutboxDispatcherService
           await this.repository.deletePublished(this.prisma, { eventId: event.id });
           publishedCount += 1;
         } catch (error) {
-          const nextAvailableAt = new Date(
-            databaseNow.getTime() + this.resolveRetryDelayMs(event.publishAttempts),
-          );
-          const errorMessage = toErrorMessage(error);
-          await this.repository.markPublishFailed(this.prisma, {
-            eventId: event.id,
-            nextAvailableAt,
-            error: errorMessage,
-          });
-          this.metrics?.recordPublishFailure('notification');
+          await this.markPublishFailed(event, error, databaseNow);
           failedCount += 1;
-          this.logger.warn(
-            `[NotificationOutboxDispatcher] publish failed eventId=${event.id} attempts=${event.publishAttempts} errorType=${toErrorLogType(error)}`,
-          );
         }
       }
 
@@ -253,8 +256,27 @@ export class NotificationOutboxDispatcherService
           });
     return {
       records: new Map(rows.map((row) => [row.id, row])),
-      subjects: await readNotificationSubjects(this.prisma, rows),
+      subjects: await this.subjectReaders.read(this.prisma, rows),
     };
+  }
+
+  /** The event waits for its retry time, counted as a failed publish. */
+  private async markPublishFailed(
+    event: ClaimedNotificationOutboxEvent,
+    error: unknown,
+    databaseNow: Date,
+  ): Promise<void> {
+    await this.repository.markPublishFailed(this.prisma, {
+      eventId: event.id,
+      nextAvailableAt: new Date(
+        databaseNow.getTime() + this.resolveRetryDelayMs(event.publishAttempts),
+      ),
+      error: toErrorMessage(error),
+    });
+    this.metrics?.recordPublishFailure('notification');
+    this.logger.warn(
+      `[NotificationOutboxDispatcher] publish failed eventId=${event.id} attempts=${event.publishAttempts} errorType=${toErrorLogType(error)}`,
+    );
   }
 
   private resolveRetryDelayMs(publishAttempts: number) {

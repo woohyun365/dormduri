@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { NotificationOutboxDispatcherService } from './notification-dispatcher.service.js';
+import { NotificationSubjectReaders } from '../mappers/notification-subject-readers.js';
 import type { RealtimeListenHandlers } from '../../realtime/listen/realtime-listen.port.js';
 import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
 
@@ -75,9 +76,6 @@ function createPrismaMock(notificationPayload?: unknown) {
         },
       ]),
     },
-    supportTicket: {
-      findMany: vi.fn().mockResolvedValue([]),
-    },
     notificationOutboxEvent: {
       update: vi.fn().mockResolvedValue({}),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -105,6 +103,7 @@ describe('NotificationOutboxDispatcherService', () => {
       publisher,
       createSettings({ dispatcherEnabled, ...settings }),
       listen,
+      new NotificationSubjectReaders(),
       new RealtimeMetricsService(),
       backgroundJobMetrics as never,
     );
@@ -250,6 +249,7 @@ describe('NotificationOutboxDispatcherService', () => {
       publisher,
       createSettings(),
       createListenMock(),
+      new NotificationSubjectReaders(),
       metrics,
     );
 
@@ -280,6 +280,7 @@ describe('NotificationOutboxDispatcherService', () => {
       publisher,
       createSettings(),
       createListenMock(),
+      new NotificationSubjectReaders(),
       metrics,
     );
 
@@ -330,6 +331,7 @@ describe('NotificationOutboxDispatcherService', () => {
       publisher,
       createSettings(),
       createListenMock(),
+      new NotificationSubjectReaders(),
       metrics,
     );
 
@@ -346,6 +348,108 @@ describe('NotificationOutboxDispatcherService', () => {
     expect(typeof failedUpdateCall?.[0].data.lastError).toBe('string');
     expect(metrics.snapshot().dispatchers.notification.totalFailed).toBe(1);
     expect(metrics.snapshot().publishFailures).toBe(1);
+  });
+
+  it('알림 묶음 읽기가 실패하면 publisher 호출 없이 claim한 사건마다 failed/backoff로 전이한다', async () => {
+    const metrics = new RealtimeMetricsService();
+    const prisma = createPrismaMock();
+    prisma.userNotification.findMany.mockRejectedValueOnce(new Error('read unavailable'));
+    const publisher: PublisherMock = {
+      isBound: vi.fn(() => true),
+      publishNotificationCreated:
+        vi.fn<(arg0: { recipientUserId: string; event: Record<string, unknown> }) => void>(),
+    };
+    const dispatcher = new NotificationOutboxDispatcherService(
+      prisma as never,
+      publisher,
+      createSettings(),
+      createListenMock(),
+      new NotificationSubjectReaders(),
+      metrics,
+    );
+
+    await expect(dispatcher.dispatchOnce()).resolves.toMatchObject({
+      claimedCount: 1,
+      publishedCount: 0,
+      failedCount: 1,
+    });
+    expect(publisher.publishNotificationCreated).not.toHaveBeenCalled();
+    expect(prisma.notificationOutboxEvent.deleteMany).not.toHaveBeenCalled();
+    const [failedUpdateCall] = prisma.notificationOutboxEvent.update.mock
+      .calls as NotificationOutboxUpdateCall[];
+    expect(failedUpdateCall?.[0].where).toEqual({ id: 'notification-event-1' });
+    expect(failedUpdateCall?.[0].data.status).toBe('FAILED');
+    expect(metrics.snapshot().dispatchers.notification.totalFailed).toBe(1);
+    expect(metrics.snapshot().publishFailures).toBe(1);
+  });
+
+  it('실패 표시 전에 대기열 행이 사라졌어도 묶음의 남은 사건을 이어서 발행한다', async () => {
+    const claimedAt = new Date('2026-06-02T00:00:00.000Z');
+    const metrics = new RealtimeMetricsService();
+    const prisma = createPrismaMock();
+    prisma.$queryRawTyped.mockResolvedValueOnce([
+      {
+        id: 'notification-event-1',
+        notificationId: 'notification-1',
+        createdAt: claimedAt,
+        publishAttempts: 1,
+      },
+      {
+        id: 'notification-event-2',
+        notificationId: 'notification-2',
+        createdAt: claimedAt,
+        publishAttempts: 1,
+      },
+    ]);
+    prisma.userNotification.findMany.mockResolvedValueOnce(
+      ['notification-1', 'notification-2'].map((id, index) => ({
+        id,
+        recipientUserId: 'user-b',
+        kind: 'CHAT_THREAD_CREATED',
+        actorType: 'USER',
+        targetType: 'CHAT_THREAD',
+        targetId: `thread-${index + 1}`,
+        payload: { occurredAt: claimedAt.toISOString() },
+        readAt: null,
+        createdAt: claimedAt,
+        actor: { deletedAt: null, displayIdentity: { nickname: '보낸 회원' } },
+      })),
+    );
+    // The notification went after the claim, and its outbox row with it.
+    prisma.notificationOutboxEvent.update.mockRejectedValueOnce(
+      Object.assign(new Error('Record to update not found.'), { code: 'P2025' }),
+    );
+    const publisher: PublisherMock = {
+      isBound: vi.fn(() => true),
+      publishNotificationCreated: vi
+        .fn<(arg0: { recipientUserId: string; event: Record<string, unknown> }) => void>()
+        .mockImplementationOnce(() => {
+          throw new Error('publish unavailable');
+        }),
+    };
+    const dispatcher = new NotificationOutboxDispatcherService(
+      prisma as never,
+      publisher,
+      createSettings(),
+      createListenMock(),
+      new NotificationSubjectReaders(),
+      metrics,
+    );
+
+    await expect(dispatcher.dispatchOnce()).resolves.toMatchObject({
+      claimedCount: 2,
+      publishedCount: 1,
+      failedCount: 1,
+    });
+    expect(publisher.publishNotificationCreated).toHaveBeenCalledTimes(2);
+    expect(prisma.notificationOutboxEvent.deleteMany.mock.calls).toEqual([
+      [{ where: { id: 'notification-event-2' } }],
+    ]);
+    expect(metrics.snapshot().dispatchers.notification).toMatchObject({
+      totalClaimed: 2,
+      totalPublished: 1,
+      totalFailed: 1,
+    });
   });
 
   describe('database signal', () => {

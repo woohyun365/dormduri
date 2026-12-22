@@ -8,7 +8,6 @@ import {
   memberDisplayNameRelationSelect,
   toMemberDisplayName,
 } from '../../members/relations/member-relation.fragments.js';
-import { readOwnSupportTicketSubjects } from '../../support/queries/support-ticket-subject.reader.js';
 
 /** The display names of the senders that are not a member (docs/policies/notification-inbox.md NI-R12). */
 export const OPERATOR_SENDER_DISPLAY_NAME = '돔두리 운영팀';
@@ -31,8 +30,6 @@ export const notificationRecordSelect = {
 export type NotificationRecord = Prisma.UserNotificationGetPayload<{
   select: typeof notificationRecordSelect;
 }>;
-
-type NotificationPresentClient = Pick<Prisma.TransactionClient, 'supportTicket'>;
 
 export function toNotificationSender(
   record: Pick<NotificationRecord, 'actorType' | 'actor'>,
@@ -69,24 +66,10 @@ export function toSentNotification(
   });
 }
 
-/** The titles of the recipients' own tickets the support notifications among records point at, read at once. */
-export function readNotificationSubjects(
-  client: NotificationPresentClient,
+/** Presents records in their order with the ticket titles read for all of them at once (NotificationSubjectReaders). */
+export function presentNotifications(
   records: readonly NotificationRecord[],
-): Promise<Map<string, string>> {
-  return readOwnSupportTicketSubjects(
-    client,
-    records
-      .filter((record) => record.targetType === 'SUPPORT_TICKET')
-      .map((record) => ({ requesterUserId: record.recipientUserId, ticketId: record.targetId })),
-  );
-}
-
-/** Presents records in their order, reading the ticket titles of all of them at once. */
-export async function presentNotifications(
-  client: NotificationPresentClient,
-  records: readonly NotificationRecord[],
-): Promise<SentNotification[]> {
-  const subjects = await readNotificationSubjects(client, records);
+  subjects: ReadonlyMap<string, string>,
+): SentNotification[] {
   return records.map((record) => toSentNotification(record, subjects.get(record.targetId) ?? null));
 }

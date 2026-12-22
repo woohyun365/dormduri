@@ -10,18 +10,19 @@
 - `NOTIFICATION_WRITER`: social-safety/support/system/chat/matching이 durable `UserNotification` + outbox append를 요청할 때 사용하는 generic writer port다. 받는 회원, 보낸 사람(회원·운영팀·서비스), 원천 사건 키(`notificationSourceEventKeys`), 이동 대상 id, 종류별 payload를 받는다. 같은 사건 키가 이미 있으면 새 행·대기열 행·신호 없이 기존 알림 id를 돌려준다(`docs/policies/notification-inbox.md` NI-R13).
 - `CHAT_THREAD_NOTIFICATION_WRITER`: chat thread created notification을 위한 adapter token이다. 내부 구현은 `NOTIFICATION_WRITER`를 호출한다.
 - `NotificationQueryService`: internal module export가 필요한 read facade다. User-facing HTTP route는 `NotificationsService`와 controller가 소유한다.
+- `NOTIFICATION_SUBJECT_READERS`: 문의 알림이 보이는 문의 제목을 읽는 reader 등록 port다. support가 module 초기화 때 본인 문의 제목 reader를 등록하고(`support/notifications/support-notification-subject.registration.ts`), 목록과 dispatcher는 이 등록부로만 제목을 읽는다. support가 writer 때문에 notifications를 import하므로 알림 module은 support를 import하지 않는다. reader가 등록되지 않았으면 문의 알림을 제목 없이 내보내지 않고 실패한다.
 - `NOTIFICATION_REALTIME_PUBLISHER`: notification outbox dispatcher가 realtime publish를 요청하는 port다. 구현은 `realtime/`의 `NotificationRealtimePublisher`이고, external domain은 dispatcher concrete를 직접 import하지 않는다.
 
 ## Directory responsibilities
 
 - `application/`: controller-facing facade와 public port definitions. `NotificationsService`는 query delegation만 맡는다.
-- `application/ports/`: external domain이 import할 수 있는 notification writer/realtime/chat adapter port token과 types.
+- `application/ports/`: external domain이 import할 수 있는 notification writer/realtime/chat adapter/문의 제목 reader 등록 port token과 types.
 - `commands/`: durable notification write use case. `create-notification.command.ts`는 두 API가 함께 쓰는 writer(`@repo/notifications-data-access`의 `writeNotification`)에 이 schema의 대기열 channel을 넘기는 adapter이고, chat-specific command는 그 위의 adapter다(보낸 회원이 받는 회원이면 쓰지 않음).
 - `composition/`: module provider/export summary, dispatcher 등록과 `/notifications` namespace 등록(합성 계정 허용). External module은 outbox concrete가 아니라 composition provider를 사용한다.
 - `config/`: 알림 dispatcher 설정(`NOTIFICATION_DISPATCHER_*`). 켜기, 안전망 주기(기본 20초), 한 번에 claim할 수(100을 넘게 정해도 100), lease, 재시도 간격.
 - `errors/`: notification user-facing error contract.
-- `mappers/`: 저장된 알림을 `@repo/notifications-contract`의 `notificationSchema`로 내보내는 projection. 보낸 사람 표시 이름은 members의 표시 이름 relation select(`memberDisplayNameRelationSelect`·`toMemberDisplayName`)로, 문의 제목은 support의 본인 문의 제목 reader(`readOwnSupportTicketSubjects`)로 목록 한 번에 읽는다. 알림 module은 문의 table과 계정 열을 직접 읽지 않는다.
-- `outbox/`: notification outbox claim/publish/retry persistence and dispatcher orchestration. External domain import 금지. Writer는 대기열 행을 쓴 transaction에서 NOTIFY를 보내고(고정 값, 내용 없음, channel 이름은 `notification-outbox-signal.ts`), dispatcher는 그 신호·LISTEN 연결이 다시 붙은 때·안전망 timer에서 claim한다. 진행 중에 온 신호는 끝난 뒤 한 번 더 claim하고, 한 묶음이 가득 차면 이어서 claim한다. 대기열 행에는 알림 내용이 없어 dispatcher는 claim한 행의 알림을 한 번에 읽어 event를 만들고, 발행이 끝난 행은 지운다(NI-R15). 실패한 행은 재시도 시각이 지난 뒤 다음 claim 때 다시 발행한다.
+- `mappers/`: 저장된 알림을 `@repo/notifications-contract`의 `notificationSchema`로 내보내는 projection. 보낸 사람 표시 이름은 members의 표시 이름 relation select(`memberDisplayNameRelationSelect`·`toMemberDisplayName`)로, 문의 제목은 support가 등록한 reader를 `NotificationSubjectReaders`(`NOTIFICATION_SUBJECT_READERS`)로 목록 한 번에 읽는다. 알림 module은 문의 table과 계정 열을 직접 읽지 않고 support를 import하지 않는다.
+- `outbox/`: notification outbox claim/publish/retry persistence and dispatcher orchestration. External domain import 금지. Writer는 대기열 행을 쓴 transaction에서 NOTIFY를 보내고(고정 값, 내용 없음, channel 이름은 `notification-outbox-signal.ts`), dispatcher는 그 신호·LISTEN 연결이 다시 붙은 때·안전망 timer에서 claim한다. 진행 중에 온 신호는 끝난 뒤 한 번 더 claim하고, 한 묶음이 가득 차면 이어서 claim한다. 대기열 행에는 알림 내용이 없어 dispatcher는 claim한 행의 알림을 한 번에 읽어 event를 만들고, 발행이 끝난 행은 지운다(NI-R15). 실패한 행은 재시도 시각이 지난 뒤 다음 claim 때 다시 발행한다. 묶음의 알림을 읽지 못하면 claim한 행마다 실패로 표시하고, 실패 표시 전에 알림과 함께 사라진 행은 건너뛰고 남은 행을 이어 처리한다.
 - `queries/`: notification list/unread/read state query owner and cursor policy.
 - `realtime/`: `/notifications` namespace gateway와 user room publisher. 연결 인증·한도·user room은 `src/realtime`(realtime platform)이 소유한다.
 

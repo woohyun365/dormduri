@@ -14,7 +14,7 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 
 - `application/`: `SupportService` controller-facing facade. Ticket command/query/FAQ query에만 위임한다.
 - `commands/`: ticket 생성(작성 한도·FAQ 출발 기록), 본인 ticket의 이메일 회신 켜기·끄기, user message append, operator reply, resolve/close write use case. Ticket/message/status/notification 변경은 transaction 안에서 처리한다.
-- `queries/`: own/operations ticket list/detail, FAQ published read model, cursor encode/decode owner, and the open appeal read that account deletion uses as a hold source. `support-ticket-subject.reader.ts`는 알림이 붙이는 본인 문의 제목을 여러 문의에 한 번에 읽는다(받는 회원 본인의 문의만, notifications presenter가 caller).
+- `queries/`: own/operations ticket list/detail, FAQ published read model, cursor encode/decode owner, and the open appeal read that account deletion uses as a hold source. `support-ticket-subject.reader.ts`는 알림이 붙이는 본인 문의 제목을 여러 문의에 한 번에 읽는다(받는 회원 본인의 문의만). `notifications/support-notification-subject.registration.ts`가 이 reader를 알림 module의 `NOTIFICATION_SUBJECT_READERS` port에 module 초기화 때 등록하고, 알림 module은 support를 import하지 않는다.
 - `cache/`: 공개 FAQ 답을 instance마다 30초 다시 쓰는 `SupportFaqCache`. query 앞에 두고 회원 data는 담지 않는다.
 - `policies/`: status transition, support payload privacy, ownership helper, 문의 작성 한도(`support-ticket-rate-limit.policy.ts`, [SC-R3](../../../../docs/policies/support-communication.md)). Notification internals나 Prisma mutation을 넣지 않는다.
 - `repositories/`: `SupportTicket`, `SupportTicketMessage`, `SupportFaqArticle`, `SupportFaqPlacement` persistence owner. Notification/report/enforcement 판단을 하지 않는다.

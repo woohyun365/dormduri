@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type {
   ListNotificationsQuery,
   MarkNotificationReadResponse,
@@ -7,11 +7,13 @@ import type {
   NotificationUnreadCountResponse,
 } from '@repo/notifications-contract';
 import { PrismaService } from '../../platform/database/prisma.service.js';
+import { NOTIFICATION_SUBJECT_READERS } from '../application/ports/notification-subject-reader.port.js';
 import { notificationErrors } from '../errors/notification.errors.js';
 import {
   notificationRecordSelect,
   presentNotifications,
 } from '../mappers/notification-presenter.js';
+import type { NotificationSubjectReaders } from '../mappers/notification-subject-readers.js';
 import {
   createNotificationListCursorOwner,
   type NotificationListCursorBoundary,
@@ -20,7 +22,11 @@ import {
 /** Reads and marks the member's own notifications; another member's notification is never told apart from none. */
 @Injectable()
 export class NotificationQueryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(NOTIFICATION_SUBJECT_READERS)
+    private readonly subjectReaders: NotificationSubjectReaders,
+  ) {}
 
   private get cursorOwner() {
     return createNotificationListCursorOwner();
@@ -78,7 +84,7 @@ export class NotificationQueryService {
         : null;
 
     return {
-      items: await presentNotifications(this.prisma, page),
+      items: presentNotifications(page, await this.subjectReaders.read(this.prisma, page)),
       pageInfo: {
         hasNextPage: rows.length > limit,
         nextCursor,
