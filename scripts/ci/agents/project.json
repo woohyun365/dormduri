@@ -63,6 +63,7 @@
         "{workspaceRoot}/apps/web/playwright.config.ts",
         "{workspaceRoot}/apps/web/src/app/api/__tests__/matches-bff-routes.test.ts",
         "{workspaceRoot}/apps/web/src/app/api/__tests__/notice-banner-dismissal-bff-routes.test.ts",
+        "{workspaceRoot}/apps/web/src/app/api/__tests__/social-safety-bff-routes.test.ts",
         "{workspaceRoot}/apps/web/src/app/api/_bff/auth/auth-cookies.ts",
         "{workspaceRoot}/apps/web/src/app/api/_bff/auth/auth-request-guard.ts",
         "{workspaceRoot}/apps/web/src/app/api/_bff/forward.ts",
