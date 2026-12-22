@@ -13,6 +13,7 @@ import {
 } from '../../../src/auth/access/auth-access.decorator.js';
 import { ChatController } from '../../../src/chat/chat.controller.js';
 import { BlockController } from '../../../src/social-safety/blocks/block.controller.js';
+import { SafetyRecordController } from '../../../src/social-safety/records/safety-record.controller.js';
 import { ReportController } from '../../../src/social-safety/reports/report.controller.js';
 import { BookmarkController } from '../../../src/social-safety/bookmarks/bookmark.controller.js';
 import { EnforcementNoticeController } from '../../../src/social-safety/enforcements/enforcement-notice.controller.js';
@@ -544,6 +545,20 @@ export const expectedRoutes: ExpectedRoute[] = [
     handler: 'create',
     method: RequestMethod.POST,
     path: 'api/reports',
+    access: 'protected',
+  },
+  {
+    controller: ReportController,
+    handler: 'getOwn',
+    method: RequestMethod.GET,
+    path: 'api/reports/:reportId',
+    access: 'protected',
+  },
+  {
+    controller: SafetyRecordController,
+    handler: 'getSummary',
+    method: RequestMethod.GET,
+    path: 'api/records/summary',
     access: 'protected',
   },
   {

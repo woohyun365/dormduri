@@ -20,6 +20,9 @@ export class ReportListQuery {
       reporterUserId: authUser.id,
       cursor: decodeReportListCursor(query.cursor),
       limit: query.limit,
+      progress: query.progress,
+      seasonId: query.seasonId,
+      seasonScope: query.seasonScope,
     });
     return this.presenter.toListResponse({ records, limit: query.limit });
   }

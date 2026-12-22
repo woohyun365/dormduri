@@ -12,14 +12,20 @@ import {
   REPORT_ATTACHMENT_POLICY_UNVERIFIED_POINTERS,
   resolveReportAttachmentPolicy,
 } from '../policies/report-attachment.policy.js';
-import { shouldRecordProfileMismatchFeedbackCandidate } from '../policies/report-profile-feedback.policy.js';
 import {
-  resolveReportRiskTier,
-  shouldRecordHighRiskAlertCandidate,
-} from '../policies/report-risk.policy.js';
+  REPORT_RATE_LIMIT,
+  REPORT_RATE_WINDOW_MS,
+  resolveReportRetryAt,
+} from '../policies/report-rate-limit.policy.js';
+import { resolveReportRiskTier } from '../policies/report-risk.policy.js';
+import { reportErrors } from '../errors/report.errors.js';
 import { ReportPresenter } from '../presenters/report.presenter.js';
 import { ReportNotificationService } from '../notifications/report-notification.service.js';
-import { ReportRepository, type ReportCaseRecord } from '../repositories/report.repository.js';
+import {
+  ReportRepository,
+  type ReportCaseRecord,
+  type ReportRepositoryClient,
+} from '../repositories/report.repository.js';
 import { ReportTargetContextResolver } from '../resolvers/report-target-context.resolver.js';
 import { ReportRetentionReferenceService } from '../retention/report-retention-reference.service.js';
 
@@ -103,6 +109,7 @@ export class CreateReportCommand {
           });
           return { report: existing, received: false };
         }
+        await this.assertWithinRateLimit({ client: tx, reporterUserId: authUser.id, now });
 
         const evidenceAttachmentIds = request.evidenceAttachmentIds ?? [];
         const evidenceAttachmentPolicy = resolveReportAttachmentPolicy(evidenceAttachmentIds);
@@ -150,34 +157,6 @@ export class CreateReportCommand {
             actorUserId: authUser.id,
             eventType: 'UNVERIFIED_ATTACHMENT_POINTERS_RECORDED',
             metadata: { evidenceAttachmentIds },
-            now,
-          });
-        }
-
-        if (shouldRecordHighRiskAlertCandidate(request.reason)) {
-          await this.repository.appendEvent({
-            client: tx,
-            reportCaseId: report.id,
-            actorUserId: null,
-            actorType: 'SYSTEM',
-            eventType: 'HIGH_RISK_ALERT_CANDIDATE_RECORDED',
-            metadata: { riskTier: report.riskTier, externalDelivery: false },
-            now,
-          });
-        }
-
-        if (
-          shouldRecordProfileMismatchFeedbackCandidate({
-            reason: request.reason,
-            targetType: request.targetType,
-          })
-        ) {
-          await this.repository.appendEvent({
-            client: tx,
-            reportCaseId: report.id,
-            actorUserId: null,
-            actorType: 'SYSTEM',
-            eventType: 'PROFILE_MISMATCH_FEEDBACK_CANDIDATE_RECORDED',
             now,
           });
         }
@@ -232,6 +211,26 @@ export class CreateReportCommand {
         throw error;
       }
       return { report: existing, received: false };
+    }
+  }
+
+  // The count and the INSERT meet in one Serializable transaction: of two reports the same member sends at once, one
+  // fails to serialize, runs again and counts the other. A refused report writes nothing, and the block asked for with
+  // it is not made either.
+  private async assertWithinRateLimit(input: {
+    client: ReportRepositoryClient;
+    reporterUserId: string;
+    now: Date;
+  }): Promise<void> {
+    const latestReceivedAts = await this.repository.listRecentReceivedAts({
+      client: input.client,
+      reporterUserId: input.reporterUserId,
+      since: new Date(input.now.getTime() - REPORT_RATE_WINDOW_MS),
+      limit: REPORT_RATE_LIMIT,
+    });
+    const retryAt = resolveReportRetryAt({ latestReceivedAts, now: input.now });
+    if (retryAt) {
+      throw reportErrors.reportRateLimited({ retryAt, now: input.now });
     }
   }
 
