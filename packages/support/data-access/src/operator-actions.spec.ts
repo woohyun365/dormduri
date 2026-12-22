@@ -119,6 +119,29 @@ describe('replyToSupportTicket', () => {
     expect(fake.create).not.toHaveBeenCalled();
   });
 
+  it('운영자가 본 시각이 지금 값이면 답하고, 다르면 아무것도 쓰지 않고 이미 처리됨으로 끝난다', async () => {
+    const input = {
+      ticketId: 'ticket-1',
+      actor,
+      now,
+      body: '답변',
+      status: 'WAITING_USER',
+    } as const;
+    const seen = fakeClient();
+    await expect(
+      replyToSupportTicket(seen.tx, { ...input, expectedStatusChangedAt: new Date(readAt) }),
+    ).resolves.toMatchObject({ status: 'WAITING_USER' });
+
+    const changed = fakeClient();
+    await expect(
+      replyToSupportTicket(changed.tx, {
+        ...input,
+        expectedStatusChangedAt: new Date(readAt.getTime() - 1),
+      }),
+    ).rejects.toMatchObject({ code: 'TICKET_ALREADY_HANDLED' });
+    expect(changed.calls).toEqual([]);
+  });
+
   it.each([
     ['없는 문의', { missing: true }, 'TICKET_NOT_FOUND'],
     ['닫힌 문의', { status: 'CLOSED' }, 'TICKET_CLOSED'],
@@ -169,5 +192,20 @@ describe('resolveSupportTicket', () => {
       resolveSupportTicket(fake.tx, { ticketId: 'ticket-1', actor, now, status: 'RESOLVED' }),
     ).rejects.toMatchObject({ code });
     expect(fake.calls).toHaveLength(writes);
+  });
+
+  it('운영자가 본 시각과 지금 값이 다르면 쓰지 않는다', async () => {
+    const fake = fakeClient();
+
+    await expect(
+      resolveSupportTicket(fake.tx, {
+        ticketId: 'ticket-1',
+        actor,
+        now,
+        status: 'CLOSED',
+        expectedStatusChangedAt: now,
+      }),
+    ).rejects.toMatchObject({ code: 'TICKET_ALREADY_HANDLED' });
+    expect(fake.calls).toEqual([]);
   });
 });

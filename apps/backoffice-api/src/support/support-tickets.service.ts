@@ -9,8 +9,9 @@ import type {
   BackofficeSupportTicketDetailResponse,
   BackofficeSupportTicketQueueQuery,
   BackofficeSupportTicketQueueResponse,
+  BackofficeSupportTicketReplyRequest,
+  BackofficeSupportTicketResolveRequest,
 } from '@repo/shared/backoffice';
-import type { ReplySupportTicketRequest, ResolveSupportTicketRequest } from '@repo/shared/support';
 import {
   replyToSupportTicket,
   resolveSupportTicket,
@@ -94,6 +95,7 @@ export class SupportTicketsService {
           requesterUserId: true,
           relatedEntityId: true,
           closedAt: true,
+          statusChangedAt: true,
         },
       });
       if (!ticket) throw new BackofficeApiError('not_found');
@@ -125,6 +127,7 @@ export class SupportTicketsService {
           requesterUserId: ticket.requesterUserId,
           relatedEntityId: ticket.relatedEntityId,
           closedAt: ticket.closedAt?.toISOString() ?? null,
+          statusChangedAt: ticket.statusChangedAt.toISOString(),
         },
         messages: messages.map((message) => ({
           id: message.id,
@@ -140,14 +143,23 @@ export class SupportTicketsService {
   reply(
     session: AdminRequestSession,
     ticketId: string,
-    input: ReplySupportTicketRequest,
+    input: BackofficeSupportTicketReplyRequest,
     requestId: string,
   ): Promise<BackofficeSupportTicketCommandResponse> {
     const { body, status } = input;
+    const expectedStatusChangedAt = new Date(input.expectedStatusChangedAt);
     return this.run(
       { session, requestId, ticketId, action: 'SUPPORT_TICKET_REPLY', status },
       {
-        write: (tx, actor, now) => replyToSupportTicket(tx, { ticketId, actor, body, status, now }),
+        write: (tx, actor, now) =>
+          replyToSupportTicket(tx, {
+            ticketId,
+            actor,
+            body,
+            status,
+            now,
+            expectedStatusChangedAt,
+          }),
         notification: (change, now) => ({
           kind: 'SUPPORT_TICKET_REPLIED',
           sourceEventKey: notificationSourceEventKeys.supportTicketReplied(change.messageId),
@@ -162,15 +174,17 @@ export class SupportTicketsService {
   resolve(
     session: AdminRequestSession,
     ticketId: string,
-    input: ResolveSupportTicketRequest,
+    input: BackofficeSupportTicketResolveRequest,
     requestId: string,
   ): Promise<BackofficeSupportTicketCommandResponse> {
     const { status } = input;
+    const expectedStatusChangedAt = new Date(input.expectedStatusChangedAt);
     const action = status === 'CLOSED' ? 'SUPPORT_TICKET_CLOSE' : 'SUPPORT_TICKET_RESOLVE';
     return this.run(
       { session, requestId, ticketId, action, status },
       {
-        write: (tx, actor, now) => resolveSupportTicket(tx, { ticketId, actor, status, now }),
+        write: (tx, actor, now) =>
+          resolveSupportTicket(tx, { ticketId, actor, status, now, expectedStatusChangedAt }),
         notification: (change, now) => ({
           kind: 'SUPPORT_TICKET_RESOLVED',
           sourceEventKey: notificationSourceEventKeys.supportTicketStatusChanged({
@@ -211,6 +225,7 @@ export class SupportTicketsService {
       ticketId: change.ticketId,
       status: change.status,
       closedAt: change.closedAt?.toISOString() ?? null,
+      statusChangedAt: change.statusChangedAt.toISOString(),
     };
   }
 }
@@ -225,7 +240,10 @@ function addressedTo(change: OperatorTicketChange, now: Date) {
   } as const;
 }
 
-/** A closed ticket and one another operator handled first are the same answer: `conflict`, nothing written. */
+/**
+ * A closed ticket, one another operator handled first and one that moved after the operator read it are the same answer:
+ * `conflict`, nothing written.
+ */
 function refuseTicketState(error: unknown): never {
   if (error instanceof SupportTicketStateError) {
     throw new BackofficeApiError(

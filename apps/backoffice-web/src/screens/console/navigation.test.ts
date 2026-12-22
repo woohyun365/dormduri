@@ -16,6 +16,7 @@ const EVERY: readonly BackofficePermission[] = [
   'admin:legal:approve',
   'admin:notice:edit',
   'admin:notice:publish',
+  'admin:support:read',
 ];
 
 function shape(groups: ReturnType<typeof visibleNavigation>) {
@@ -26,7 +27,7 @@ function shape(groups: ReturnType<typeof visibleNavigation>) {
 }
 
 describe('console navigation (design guide ③)', () => {
-  it('groups the menu as 홈 · 운영자 관리 · 법적 문서 · 콘텐츠 · 감사 · 내 설정 with their labels and paths', () => {
+  it('groups the menu as 홈 · 운영자 관리 · 법적 문서 · 콘텐츠 · 사건 처리 · 감사 · 내 설정 with their labels and paths', () => {
     expect(shape(visibleNavigation(EVERY))).toEqual([
       { label: null, items: [['홈', '/']] },
       {
@@ -45,10 +46,11 @@ describe('console navigation (design guide ③)', () => {
         ],
       },
       { label: '콘텐츠', items: [['공지', '/notices']] },
+      { label: '사건 처리', items: [['문의', '/support']] },
       { label: '감사', items: [['감사 기록', '/audit']] },
       { label: '내 설정', items: [['내 보안 설정', '/security']] },
     ]);
-    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(9);
+    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(10);
   });
 
   it('shows the content group with either notice permission and hides it without both', () => {
@@ -65,6 +67,19 @@ describe('console navigation (design guide ③)', () => {
     expect(locate('/notices/0f8fad5b-d9cb-469f-a165-70867728950e')).toEqual({
       group: '콘텐츠',
       page: '공지',
+    });
+  });
+
+  it('shows the inquiries with the permission to read them, not with the one to answer alone', () => {
+    const cases = { label: '사건 처리', items: [['문의', '/support']] };
+    expect(shape(visibleNavigation(['admin:support:read']))).toContainEqual(cases);
+    expect(
+      visibleNavigation(['admin:support:reply', 'admin:notice:edit']).map((group) => group.label),
+    ).not.toContain('사건 처리');
+    // One inquiry keeps the item current.
+    expect(locate('/support/0f8fad5b-d9cb-469f-a165-70867728950e')).toEqual({
+      group: '사건 처리',
+      page: '문의',
     });
   });
 

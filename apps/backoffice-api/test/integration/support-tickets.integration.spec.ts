@@ -53,10 +53,35 @@ describe('backoffice support tickets', () => {
   const get = (path: string, operator = support) => test.http.get(path).set(bearer(operator.token));
   const post = (path: string, body: object, operator = support) =>
     test.http.post(path).set(bearer(operator.token)).send(body);
-  const reply = (ticketId: string, status = 'WAITING_USER', operator = support) =>
-    post(`/support/tickets/${ticketId}/replies`, { body: 'the operator answer', status }, operator);
-  const resolve = (ticketId: string, status = 'RESOLVED', operator = support) =>
-    post(`/support/tickets/${ticketId}/resolve`, { status }, operator);
+  // Each request names the state it read. Without `seenAt` that is the state the ticket has now.
+  const reply = (ticketId: string, status = 'WAITING_USER', operator = support, seenAt?: string) =>
+    asSeen(ticketId, seenAt, 'replies', { body: 'the operator answer', status }, operator);
+  const resolve = (ticketId: string, status = 'RESOLVED', operator = support, seenAt?: string) =>
+    asSeen(ticketId, seenAt, 'resolve', { status }, operator);
+  const asSeen = (
+    ticketId: string,
+    seenAt: string | undefined,
+    command: 'replies' | 'resolve',
+    body: object,
+    operator: RegisteredOperator,
+  ) => {
+    const response = (async () =>
+      post(
+        `/support/tickets/${ticketId}/${command}`,
+        { ...body, expectedStatusChangedAt: seenAt ?? (await stateSeenNow(ticketId)) },
+        operator,
+      ))();
+    return Object.assign(response, {
+      expect: async (status: number) => {
+        const answer = await response;
+        expect(answer.status).toBe(status);
+        return answer;
+      },
+    });
+  };
+  /** A ticket that does not exist has no state; any time reaches the same refusal. */
+  const stateSeenNow = async (ticketId: string): Promise<string> =>
+    ((await rowOrNone(ticketId))?.statusChangedAt ?? new Date()).toISOString();
 
   const message = async (ticketId: string, senderType: string, auditEventId: string | null) => {
     await sandbox.admin.query(
@@ -85,7 +110,7 @@ describe('backoffice support tickets', () => {
     return id;
   };
 
-  const row = async (ticketId: string) => {
+  const rowOrNone = async (ticketId: string) => {
     const { rows } = await sandbox.admin.query<{
       status: string;
       closedAt: Date | null;
@@ -95,8 +120,9 @@ describe('backoffice support tickets', () => {
       `SELECT "status", "closedAt", "statusChangedAt", "lastMessageAt" FROM ${sandbox.table('SupportTicket')} WHERE "id" = $1`,
       [ticketId],
     );
-    return rows[0]!;
+    return rows[0];
   };
+  const row = async (ticketId: string) => (await rowOrNone(ticketId))!;
   const operatorMessages = async (ticketId: string) => {
     const { rows } = await sandbox.admin.query<{ id: string; operatorAuditEventId: string }>(
       `SELECT "id", "operatorAuditEventId" FROM ${sandbox.table('SupportTicketMessage')}
@@ -284,6 +310,21 @@ describe('backoffice support tickets', () => {
       ).toEqual([overdue, soon]);
     });
 
+    it('shows what waits for an operator, and a privacy request whose deadline runs while the member is asked', async () => {
+      const open = await ticket({ waitedHours: 1 });
+      const again = await ticket({ waitedHours: 2, status: 'WAITING_OPERATOR' });
+      const asked = await ticket({
+        category: 'PRIVACY_REQUEST',
+        status: 'WAITING_USER',
+        createdHoursAgo: 8 * DAY_HOURS,
+      });
+      await ticket({ status: 'RESOLVED' });
+
+      expect(await ids('?awaitingOperator=true')).toEqual([again, open]);
+      expect(await ids('?category=PRIVACY_REQUEST&sort=PRIVACY_REQUEST_DUE')).toEqual([asked]);
+      await get('/support/tickets?awaitingOperator=true&status=OPEN').expect(400);
+    });
+
     it('narrows appeals by their kind', async () => {
       const sanction = await ticket({ category: 'APPEAL', appealCategory: 'SANCTION' });
       await ticket({ category: 'APPEAL', appealCategory: 'REPORT_RESULT' });
@@ -311,6 +352,7 @@ describe('backoffice support tickets', () => {
         status: 'WAITING_USER',
         privacyRequestDueAt: null,
         closedAt: null,
+        statusChangedAt: (await row(ticketId)).statusChangedAt.toISOString(),
       });
       expect(
         thread.messages.map(({ senderType, operatorDisplayName }) => [
@@ -383,6 +425,7 @@ describe('backoffice support tickets', () => {
           ticketId,
           status: 'RESOLVED',
           closedAt: changed.closedAt!.toISOString(),
+          statusChangedAt: changed.statusChangedAt.toISOString(),
         });
         expect(changed.status).toBe('RESOLVED');
         expect(changed.lastMessageAt).toEqual(changed.closedAt);
@@ -453,6 +496,58 @@ describe('backoffice support tickets', () => {
         'SUPPORT_TICKET_RESOLVE',
         'SUPPORT_TICKET_RESOLVE',
       ]);
+    });
+
+    it.each([
+      ['the member wrote again', 'member'],
+      ['another operator answered', 'operator'],
+    ])('refuses every action on a ticket opened before %s', async (_case, change) => {
+      const ticketId = await ticket({ status: 'WAITING_USER' });
+      const seenAt = await stateSeenNow(ticketId);
+      if (change === 'member') {
+        // As the user API writes a follow-up.
+        await message(ticketId, 'USER', null);
+        await sandbox.admin.query(
+          `UPDATE ${sandbox.table('SupportTicket')} SET "status" = 'WAITING_OPERATOR', "statusChangedAt" = now() WHERE "id" = $1`,
+          [ticketId],
+        );
+      } else {
+        await reply(ticketId, 'WAITING_USER', owner).expect(200);
+      }
+      const before = {
+        row: await row(ticketId),
+        answers: await operatorMessages(ticketId),
+        audits: await audits(ticketId),
+        notifications: await notifications(ticketId),
+      };
+
+      for (const refused of [
+        await reply(ticketId, 'WAITING_USER', support, seenAt),
+        await resolve(ticketId, 'RESOLVED', support, seenAt),
+        await resolve(ticketId, 'CLOSED', support, seenAt),
+      ]) {
+        expect(refused.status).toBe(409);
+        expect(refused.body.error.code).toBe('conflict');
+      }
+      expect({
+        row: await row(ticketId),
+        answers: await operatorMessages(ticketId),
+        audits: await audits(ticketId),
+        notifications: await notifications(ticketId),
+      }).toEqual(before);
+    });
+
+    it('takes the state an answer returned for the next action, and refuses a request without one', async () => {
+      const ticketId = await ticket();
+      const answered = backofficeSupportTicketCommandResponseSchema.parse(
+        (await reply(ticketId).expect(200)).body,
+      );
+      await resolve(ticketId, 'CLOSED', support, answered.statusChangedAt).expect(200);
+
+      const other = await ticket();
+      await post(`/support/tickets/${other}/replies`, { body: 'the operator answer' }).expect(400);
+      await post(`/support/tickets/${other}/resolve`, { status: 'CLOSED' }).expect(400);
+      expect(await audits(other)).toEqual([]);
     });
 
     it('closes a resolved ticket, and a closed one takes no answer', async () => {
