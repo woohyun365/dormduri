@@ -3903,6 +3903,11 @@ function reviewExtractChecks(state, root) {
   }
   return { statuses, errors };
 }
+// The files a review's prompt binds that are not the ones it was given: no settlement uses its result.
+const boundErrors = (state, root) => [
+  ...reviewExtractChecks(state, root).errors,
+  ...previousResultChecks(state, root).errors,
+];
 const RESULT_SUFFIX = '.result.json';
 const SETTLED_SUFFIX = '.settled.json';
 const OPEN_SUFFIX = '.open.json';
@@ -3941,7 +3946,7 @@ function confirmRecord(root, reviewId, suffix) {
     (record === null || typeof record !== 'object' || Array.isArray(record))
   )
     throw new TypeError(
-      `review-record-unreadable: ${reviewPacketPath(root, reviewId, suffix).path} is no JSON object; build a new review and review again`,
+      `review-record-unreadable: ${reviewPacketPath(root, reviewId, suffix).path} is no JSON object; build a new review and review again (a native subject: as a new task)`,
     );
   return record;
 }
@@ -4016,9 +4021,9 @@ function reviewConfirmLines(root, reviewId, taskId, result) {
     return null;
   return confirmLines(taskId, result, reviewCriteriaSeverities(root));
 }
-const isRaised = (root, reviewId) =>
-  reviewId !== undefined &&
-  confirmRecord(root, reviewId, SETTLED_SUFFIX)?.confirm?.outcome === 'raised';
+const closingRecord = (root, reviewId) =>
+  reviewId === undefined ? undefined : confirmRecord(root, reviewId, SETTLED_SUFFIX);
+const isRaised = (root, reviewId) => closingRecord(root, reviewId)?.confirm?.outcome === 'raised';
 // The Parent raised a line of this packet's PASS: the defect is fixed and reviewed again (qa.md), so no later settlement
 // of the packet takes that back.
 function checkStaysRaised(root, reviewId, confirm) {
@@ -4027,12 +4032,28 @@ function checkStaysRaised(root, reviewId, confirm) {
       `review-confirm-raised: the Parent raised a line of the PASS of packet ${reviewId}; fix it and review again`,
     );
 }
-// Why a PASS of a native subject's reviewer does not count yet, or null: the Parent raised a line of it, or no judgment
-// has settled the lines it has to confirm (a receipt is written only by one that did).
-function passError(root, { id, packet, result, judged }) {
+// The lines the Parent has to settle on a native subject reviewer's result, or null: the one answer for its first settle,
+// its judgment and its place beside the reviewer another settlement links. A result no judgment can use has none, as a
+// confirmation asked for it could never be given.
+function nativeConfirmLines(root, state) {
+  if (state.errors.length || boundErrors(state, root).length) return null;
+  const { record, observation } = state;
+  return reviewConfirmLines(
+    root,
+    taskReviewId(root, record),
+    record.taskId,
+    deliveredResult(observation.response),
+  );
+}
+// Why a PASS of a native subject's reviewer holds the subject, or null: the Parent raised a line of its packet, or its
+// lines are still to settle. They are settled once a judgment took the result (a receipt, `judged`) or closed the packet
+// with their confirmation, whatever else that judgment refused.
+function passError(root, { id, packet, judged }) {
   const reviewId = packetReviewId(packet);
   if (isRaised(root, reviewId)) return `review-confirm-raised: ${id}`;
-  return !judged && reviewConfirmLines(root, reviewId, id, result)?.lines.length
+  const closed = closingRecord(root, reviewId);
+  if (judged || (closed?.taskId === id && closed.confirm)) return null;
+  return nativeConfirmLines(root, observeClaudeNativeTask(id, { root }))?.lines.length
     ? `review-confirm-required: ${id}`
     : null;
 }
@@ -4087,9 +4108,7 @@ function settledConfirm(root, { taskId, result, lines, adjudication, sameResult 
     if (id === taskId) return lines;
     const pending = pendingConfirm(root, id);
     if (pending) return pending.lines;
-    const reviewId = claudeReviewPromptId(root, reviewerTaskPrompt(root, id));
-    const settled =
-      reviewId === undefined ? undefined : confirmRecord(root, reviewId, SETTLED_SUFFIX);
+    const settled = closingRecord(root, claudeReviewPromptId(root, reviewerTaskPrompt(root, id)));
     return settled?.taskId === id && !settled.confirm ? [] : undefined;
   };
   const violations = validateAdjudication(
@@ -4339,13 +4358,7 @@ function settlementStatus(taskId, root) {
     // The shape a result was read from is named when it was fenced or when no result was read (#1268).
     if (parsed.read && (parsed.read.shape.fenceLines > 0 || !result))
       resultShape = parsed.read.shape;
-  } else if (record.independentReview && !state.errors.length)
-    confirm = reviewConfirmLines(
-      root,
-      taskReviewId(root, record),
-      taskId,
-      deliveredResult(state.observation.response),
-    );
+  } else if (record.independentReview) confirm = nativeConfirmLines(root, state);
   let judgmentTemplatePath = null;
   let quoteCheckResponsePath = null;
   // A reviewer without a native subject is judged by the Parent from this settle observation.
@@ -4503,9 +4516,9 @@ export function settleClaudeNativeTask(
     throw new TypeError(
       'parent-adjudication: this reviewer has no native subject; the Parent judges its settle --task observation (observationErrors empty) and findings',
     );
-  // A native subject reviewer completes from this judgment, so an extract changed after its review was
-  // built is refused here as well as in the settle observation. A subject settled with its reviewer checks
-  // that reviewer's extracts again: a change after the reviewer settled stops the subject too.
+  // A native subject reviewer completes from this judgment, so an extract or a previous result changed after its
+  // review was built is refused here as well as in the settle observation. A subject settled with its reviewer checks
+  // that reviewer's again: a change after the reviewer settled stops the subject too.
   // No reviewer id, or one that names no task this checkout can observe, adds no check here.
   let linked = null;
   if (!reviewer)
@@ -4515,10 +4528,10 @@ export function settleClaudeNativeTask(
       /* complete names a missing or unreadable reviewer. */
     }
   const reviewed = reviewer ? state : linked;
-  const changed = reviewed ? reviewExtractChecks(reviewed, root).errors : [];
+  const changed = reviewed ? boundErrors(reviewed, root) : [];
   if (changed.length)
     throw new TypeError(
-      `${changed.join(',')}: a review extract differs from its prompt record; build a new review and review again`,
+      `${changed.join(',')}: a review extract or previous result differs from its prompt record; build a new review and review again`,
     );
   if (linked) checkStaysRaised(root, taskReviewId(root, linked.record));
   const lane = prepareClaudeWorkflow({
@@ -4555,9 +4568,7 @@ export function settleClaudeNativeTask(
   if (record.independentReview) {
     const result = deliveredResult(observation.response);
     if (result !== undefined) submitted.reviewResult = result;
-    const lines = state.errors.length
-      ? []
-      : (reviewConfirmLines(root, reviewId, taskId, result)?.lines ?? []);
+    const lines = nativeConfirmLines(root, state)?.lines ?? [];
     if (lines.length) {
       if (judgment.reviewAdjudication === undefined)
         throw new TypeError(

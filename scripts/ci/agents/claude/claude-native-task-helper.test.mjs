@@ -11885,82 +11885,210 @@ test('a native subject PASS with lines to confirm needs an adjudication record i
   assert.throws(link, /review-record-unreadable/u, 'P9 R9-4: an unreadable closing record');
 });
 
-// Every PASS of a native subject counts, not only the linked one: another member of its group may hold a line the Parent
-// raised or has not settled.
-test('a native subject is not finished by one PASS while another waits or was raised (P9 R9-4)', (t) => {
-  for (const [disposition, reason] of [
-    ['raised', 'review-confirm-raised'],
-    ['parent-checked', undefined],
-  ]) {
-    const r = settledSubject(t);
-    const { snapshotDigest } = buildClaudeNativeReview(
-      { subjectTaskId: r.subject.taskId },
-      { root: r.root },
-    );
-    const { reviewers } = buildClaudeNativeReview(
-      {
-        subjectTaskId: r.subject.taskId,
-        runnerEvidence: runnerEvidence(snapshotDigest),
-        selectionBasisRef: 'plan:helper-test/review',
-        reviewerModel: 'claude-opus-4-6',
-        reviewRound: 1,
-        composition: 'e2',
-        reviewers: 2,
-      },
-      { root: r.root },
-    );
-    const dir = '.artifacts/plans/helper-test';
-    mkdirSync(join(r.root, dir), { recursive: true });
-    writeFileSync(join(r.root, dir, 'check.log'), 'compared\n');
-    const [clean, lined] = reviewers.map((review, at) => {
-      const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
-      const result = JSON.parse(passing(review));
-      if (at) result.unjudgedBehaviors = [undecidedLine()];
-      dispatch(r, reviewer, `review-${at}`, JSON.stringify(result));
-      writeFileSync(join(r.root, dir, `result-${at}.json`), JSON.stringify(result));
-      return reviewer;
-    });
-    const judge = (reviewer, extra) =>
-      settleClaudeNativeTask(
-        reviewer.taskId,
-        judgment(reviewer, 'terminal review result delivered for the frozen packet', extra),
-        { root: r.root },
-      );
-    const link = () =>
-      settleClaudeNativeTask(
-        r.subject.taskId,
-        judgment(r.subject, 'sample.txt analyzed', { reviewerTaskId: clean.taskId }),
-        { root: r.root },
-      );
-    assert.equal(judge(clean).valid, true);
-    const waiting = link();
-    assert.deepEqual(
-      [waiting.valid, waiting.errors],
-      [false, [`review-confirm-required: ${lined.taskId}`]],
-      'P9 R9-4: the other PASS has lines nobody settled',
-    );
+// Every PASS of a native subject counts, not only the linked one. A subject with two reviewers: clean is linked and
+// judged, lined delivers a PASS with a line to confirm.
+function siblingReviews(t, { change = () => {}, resolvedModel } = {}) {
+  const r = settledSubject(t);
+  const { snapshotDigest } = buildClaudeNativeReview(
+    { subjectTaskId: r.subject.taskId },
+    { root: r.root },
+  );
+  const { reviewers } = buildClaudeNativeReview(
+    {
+      subjectTaskId: r.subject.taskId,
+      runnerEvidence: runnerEvidence(snapshotDigest),
+      selectionBasisRef: 'plan:helper-test/review',
+      reviewerModel: 'claude-opus-4-6',
+      reviewRound: 1,
+      composition: 'e2',
+      reviewers: 2,
+    },
+    { root: r.root },
+  );
+  const dir = '.artifacts/plans/helper-test';
+  mkdirSync(join(r.root, dir), { recursive: true });
+  writeFileSync(join(r.root, dir, 'check.log'), 'compared\n');
+  const add = (review, name, edit, model) => {
+    const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
+    const result = JSON.parse(passing(review));
+    edit(result);
+    const observed = model
+      ? { ...reviewer, registerInput: { ...reviewer.registerInput, expectedResolvedModel: model } }
+      : reviewer;
+    dispatch(r, observed, name, JSON.stringify(result));
+    writeFileSync(join(r.root, dir, `${reviewer.taskId}.json`), JSON.stringify(result));
+    return reviewer;
+  };
+  const withLine = (edit) => (result) => {
+    result.unjudgedBehaviors = [undecidedLine()];
+    edit(result);
+  };
+  const judge = (reviewer, disposition) => {
+    const { taskId } = reviewer;
+    const reviewAdjudication = `${dir}/${taskId}-adjudication.json`;
     writeFileSync(
-      join(r.root, dir, 'adjudication.json'),
+      join(r.root, reviewAdjudication),
       JSON.stringify({
         schema: 'review-adjudication/v1',
         subject: 'helper-test',
         round: 1,
         confirm: 1,
-        reviews: [{ taskId: lined.taskId, resultPath: `${dir}/result-1.json` }],
+        reviews: [{ taskId, resultPath: `${dir}/${taskId}.json` }],
         findings: [],
-        unjudged: [
-          { id: `${lined.taskId}#u0`, disposition, reason: `compared: \`${dir}/check.log\`` },
-        ],
+        unjudged: [{ id: `${taskId}#u0`, disposition, reason: `compared: \`${dir}/check.log\`` }],
       }),
     );
-    assert.equal(judge(lined, { reviewAdjudication: `${dir}/adjudication.json` }).valid, true);
-    const done = link();
+    return settleClaudeNativeTask(
+      taskId,
+      judgment(
+        reviewer,
+        'terminal review result delivered for the frozen packet',
+        disposition ? { reviewAdjudication } : {},
+      ),
+      { root: r.root },
+    );
+  };
+  const clean = add(reviewers[0], 'review-0', () => {});
+  assert.equal(judge(clean).valid, true);
+  return {
+    r,
+    judge,
+    review: reviewers[1],
+    lined: add(reviewers[1], 'review-1', withLine(change), resolvedModel),
+    // The same packet registered again: another reviewer task of it.
+    again: () =>
+      add(
+        reviewers[1],
+        'review-2',
+        withLine(() => {}),
+      ),
+    release: ({ taskId }) =>
+      sessionModule.releaseClaudeNativeTask(taskId, { root: r.root, ended: true }),
+    path: (suffix) => join(r.root, `${PACKET_DIR}/${reviewIdOf(reviewers[1])}${suffix}`),
+    link: () => {
+      const { valid, errors } = settleClaudeNativeTask(
+        r.subject.taskId,
+        judgment(r.subject, 'sample.txt analyzed', { reviewerTaskId: clean.taskId }),
+        { root: r.root },
+      );
+      assert.equal(valid, errors.length === 0);
+      return errors;
+    },
+  };
+}
+// Runs a check with a file of the packet changed (null: removed) and puts the file back.
+function withFile(path, bytes, check) {
+  const written = existsSync(path) ? readFileSync(path) : null;
+  if (bytes === null) rmSync(path);
+  else writeFileSync(path, bytes);
+  try {
+    return check();
+  } finally {
+    if (written === null) rmSync(path);
+    else writeFileSync(path, written);
+  }
+}
+
+test('a native subject is not finished by one PASS while another waits or was raised (P9 R9-4)', (t) => {
+  for (const [disposition, reason] of [
+    ['raised', 'review-confirm-raised'],
+    ['parent-checked', undefined],
+  ]) {
+    const c = siblingReviews(t);
+    const { taskId } = c.lined;
     assert.deepEqual(
-      [done.valid, done.errors],
-      reason ? [false, [`${reason}: ${lined.taskId}`]] : [true, []],
-      `P9 R9-4: the other PASS ${disposition}`,
+      c.link(),
+      [`review-confirm-required: ${taskId}`],
+      'P9 R9-4: the other PASS has lines nobody settled',
+    );
+    assert.equal(c.judge(c.lined, disposition).valid, true);
+    const settled = reason ? [`${reason}: ${taskId}`] : [];
+    assert.deepEqual(c.link(), settled, `P9 R9-4: the other PASS ${disposition}`);
+    c.release(c.lined);
+    assert.deepEqual(c.link(), settled, 'P9 R9-4: a release takes nothing back');
+    withFile(c.path('.settled.json'), 'not JSON', () =>
+      assert.throws(c.link, /review-record-unreadable/u, 'P9 R9-4: it may hold a raised line'),
     );
   }
+});
+
+// A PASS that no judgment can use owes no confirmation: asking for one could never be answered.
+test('another PASS that does not stand never holds a native subject (P9 R9-4)', (t) => {
+  const invalid = siblingReviews(t, { resolvedModel: 'claude-sonnet-4-6' });
+  assert.deepEqual(invalid.link(), [], 'P9 R9-4: an observation error');
+  withFile(invalid.path('.open.json'), 'not JSON', () =>
+    assert.deepEqual(invalid.link(), [], 'P9 R9-4: an observation error and no readable record'),
+  );
+  const closed = invalid.judge(invalid.lined, 'parent-checked');
+  assert.ok(closed.errors.includes('effective-model-mismatch'));
+  assert.deepEqual(invalid.link(), [], 'P9 R9-4: closed as invalid');
+
+  const c = siblingReviews(t);
+  const required = [`review-confirm-required: ${c.lined.taskId}`];
+  const mark = JSON.parse(readFileSync(c.path('.open.json'), 'utf8'));
+  withFile(c.path('.open.json'), JSON.stringify({ ...mark, confirm: undefined }), () =>
+    assert.deepEqual(c.link(), [], 'P9 R9-4: registered before the rule'),
+  );
+  withFile(c.path('.open.json'), null, () =>
+    assert.deepEqual(c.link(), [], 'P9 R9-4: no opening record'),
+  );
+  withFile(c.path('.open.json'), 'not JSON', () =>
+    assert.throws(c.link, /review-record-unreadable/u, 'P9 R9-4: an unreadable opening record'),
+  );
+  // What the prompt binds is read by the first settle, the judgment and here alike.
+  const prompt = JSON.parse(readFileSync(c.path('.prompt.json'), 'utf8'));
+  const previousResults = [
+    { path: '.artifacts/plans/helper-test/check.log', digest: sha256('another result') },
+  ];
+  for (const [reason, path, bytes] of [
+    ['review-template-changed', join(c.r.root, c.review.templateFile.path), '{}'],
+    [
+      'review-previous-result-changed',
+      c.path('.prompt.json'),
+      JSON.stringify({ ...prompt, previousResults }),
+    ],
+  ])
+    withFile(path, bytes, () => {
+      const first = settleClaudeNativeTask(c.lined.taskId, undefined, { root: c.r.root });
+      assert.ok(first.observationErrors.includes(reason), reason);
+      assert.equal(first.confirmLines, undefined, `P9 R9-3: ${reason} leaves nothing to confirm`);
+      assert.throws(
+        () => c.judge(c.lined, 'parent-checked'),
+        new RegExp(reason, 'u'),
+        `P9 R9-3: ${reason} is refused by the judgment`,
+      );
+      assert.deepEqual(c.link(), [], `P9 R9-4: ${reason}`);
+    });
+  // An observation error that is gone again: the PASS stands, and its lines are still owed.
+  withFile(join(c.r.root, 'sample.txt'), 'changed after the review', () =>
+    assert.equal(c.judge(c.lined, 'parent-checked').valid, false),
+  );
+  assert.deepEqual(c.link(), required, 'P9 R9-4: closed without a confirmation');
+  c.release(c.lined);
+  assert.deepEqual(c.link(), [], 'P9 R9-4: released');
+});
+
+test('a settled line of another PASS stays settled when its result is refused (P9 R9-4)', (t) => {
+  const c = siblingReviews(t, {
+    change: (result) => {
+      result.acceptanceCoverage[0].gap = 'not checked';
+    },
+  });
+  const required = ({ taskId }) => `review-confirm-required: ${taskId}`;
+  assert.deepEqual(c.link(), [required(c.lined)]);
+  assert.equal(c.judge(c.lined, 'parent-checked').valid, false, 'the coverage gap');
+  assert.deepEqual(c.link(), [], 'P9 R9-4: the Parent settled its line');
+  // The closing record is the packet's: it settles the lines of the task it names only.
+  const again = c.again();
+  assert.deepEqual(c.link(), [required(again)], 'P9 R9-4: another result of the packet');
+  assert.equal(c.judge(again, 'parent-checked').valid, true);
+  assert.deepEqual(c.link(), [required(c.lined)], 'P9 R9-4: the record names the other task now');
+  assert.equal(c.judge(c.lined, 'parent-checked').valid, false);
+  assert.deepEqual(
+    c.link(),
+    [],
+    'P9 R9-4: a receipt settles the lines of the task it is written for',
+  );
 });
 
 test('a native judgment names its observation error, not the confirmation, and takes no adjudication option (P9 R9-3)', (t) => {
