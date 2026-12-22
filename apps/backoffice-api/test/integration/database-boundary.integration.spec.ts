@@ -78,6 +78,44 @@ describe('backoffice database boundary', () => {
     }
   });
 
+  it('lets dormduri_backoffice write notices and never read who closed one', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
+    const [noticeId, userId] = [randomUUID(), randomUUID()];
+    await expect(
+      sandbox.asUser(
+        runtime,
+        `INSERT INTO "GlobalNotice" ("id", "title", "summary", "body", "updatedAt") VALUES ($1, 't', 's', 'b', now())`,
+        [noticeId],
+      ),
+    ).resolves.toBeDefined();
+    await expect(
+      sandbox.asUser(runtime, 'UPDATE "GlobalNotice" SET "revision" = 2 WHERE "id" = $1', [
+        noticeId,
+      ]),
+    ).resolves.toBeDefined();
+    for (const sql of [
+      'SELECT 1 FROM "NoticeDismissal" LIMIT 1',
+      `INSERT INTO "NoticeDismissal" ("userId", "noticeId") VALUES ('u', 'n')`,
+      'DELETE FROM "NoticeDismissal"',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
+    }
+    // A cancelled schedule may have been closed by members before: its rows go with the draft, by the foreign key.
+    await sandbox.admin.query(
+      `INSERT INTO "UserAccount" ("id", "email", "emailNormalized") VALUES ($1, 'm@example.test', 'm@example.test')`,
+      [userId],
+    );
+    await sandbox.admin.query(
+      'INSERT INTO "NoticeDismissal" ("userId", "noticeId") VALUES ($1, $2)',
+      [userId, noticeId],
+    );
+    await expect(
+      sandbox.asUser(runtime, 'DELETE FROM "GlobalNotice" WHERE "id" = $1', [noticeId]),
+    ).resolves.toBeDefined();
+    const left = await sandbox.admin.query('SELECT 1 FROM "NoticeDismissal"');
+    expect(left.rowCount).toBe(0);
+  });
+
   it('refuses dormduri_backoffice_retention the same reads and the queue tables', async () => {
     for (const sql of [
       ...RRPD_AND_USER_READS,
