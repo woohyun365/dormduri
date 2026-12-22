@@ -171,7 +171,7 @@ test('review criteria documents are registered owners with complete items and no
           `${path} ${item.split('\n')[0]}: ${field.source} out of order`,
         );
       }
-      // Exactly the seven fields and then the optional selection lines: no unknown or repeated line.
+      // Exactly the seven fields and then the optional 등급 조건 and selection lines: no unknown or repeated line.
       assert.deepEqual(
         criteriaItemViolations(item, keys),
         [],
@@ -438,9 +438,10 @@ test('pack and criteria documents reference repository values only through resol
     assert.doesNotMatch(text, REPOSITORY_VALUE, `${path} names a repository value`);
   }
 });
-// An item may end with two selection lines after the seven fields: `- trigger:` then `- 센서:`, each at
-// most once. Their values are binding references only. A sensor reference names a row of the binding
-// document's `## 센서` table, which owns the target, the command and the timing of that check.
+// An item may end with optional lines after the seven fields, each at most once: `- 등급 조건:`, which says the severity
+// under each condition, then the two selection lines `- trigger:` and `- 센서:`. The values of the selection lines are
+// binding references only. A sensor reference names a row of the binding document's `## 센서` table, which owns the
+// target, the command and the timing of that check.
 const bindingKeys = (text) =>
   new Set([...text.matchAll(/^\| `([^`]+)` +\|/gmu)].map((match) => match[1]));
 const criteriaItemBlocks = (text) =>
@@ -460,15 +461,57 @@ function itemFields(item) {
   }
   return fields;
 }
+const SEVERITY_LABEL = '등급 조건';
+const SEVERITIES = ['critical', 'high', 'medium', 'low'];
+// The severities a 등급 조건 value names, in its order, or null when the value is not `<severity>`: condition pairs.
+function conditionSeverities(value) {
+  const [before, ...pairs] = value.split(/`(critical|high|medium|low)`: /u);
+  const conditions = pairs.filter((_, index) => index % 2 === 1);
+  if (before || conditions.some((condition) => !condition.trim())) return null;
+  return pairs.filter((_, index) => index % 2 === 0);
+}
+function severityLineViolations(fields) {
+  const lines = fields.filter((field) => field.label === SEVERITY_LABEL);
+  if (!lines.length) return [];
+  const labels = fields.map((field) => field.label);
+  const at = labels.indexOf(SEVERITY_LABEL);
+  const violations = [];
+  if (
+    labels.slice(0, at).some((label) => SELECTION_LABELS.includes(label)) ||
+    labels.slice(at).some((label) => CRITERIA_LABELS.includes(label))
+  )
+    violations.push(
+      `${SEVERITY_LABEL} must come right after the seven lines, before trigger and 센서`,
+    );
+  if (lines.length > 1) violations.push(`${SEVERITY_LABEL} appears twice`);
+  const base = fields
+    .find((field) => field.label === '기본 severity')
+    ?.value.match(/^`([a-z]+)`/u)?.[1];
+  for (const { value } of lines) {
+    const named = conditionSeverities(value)?.map((severity) => SEVERITIES.indexOf(severity));
+    if (
+      !named ||
+      named.length < 2 ||
+      named.some((rank, index) => index && rank <= named[index - 1])
+    )
+      violations.push(
+        `${SEVERITY_LABEL} must name two or more severities from high to low, each with its condition`,
+      );
+    else if (!named.includes(SEVERITIES.indexOf(base)))
+      violations.push(`${SEVERITY_LABEL} must name the default severity ${base}`);
+  }
+  return violations;
+}
 const SELECTION_LABELS = ['trigger', '센서'];
 const SELECTION_KINDS = { trigger: ['repo-structure'], 센서: ['sensor'] };
 const BINDING_REFERENCES =
   /^\{\{binding:[a-z-]+\.[a-z0-9-]+\}\}(?:, \{\{binding:[a-z-]+\.[a-z0-9-]+\}\})*$/u;
 function criteriaItemViolations(item, keys) {
-  const fields = itemFields(item);
+  const all = itemFields(item);
+  const fields = all.filter((field) => field.label !== SEVERITY_LABEL);
   const labels = fields.map((field) => field.label);
   const selected = (label) => SELECTION_LABELS.includes(label);
-  const violations = [];
+  const violations = severityLineViolations(all);
   if (labels.filter((label) => !selected(label)).join('|') !== CRITERIA_LABELS.join('|'))
     violations.push('fields must be exactly the seven lines');
   const selection = labels.filter(selected);
@@ -635,6 +678,53 @@ test('a selection line before a field or 센서 before trigger is out of order',
   );
   const early = [...FIXTURE_ITEM.slice(0, -1), SENSOR_LINE, FIXTURE_ITEM.at(-1)].join('\n');
   assert.deepEqual(criteriaItemViolations(early, fixtureKeys), order);
+});
+// `- 등급 조건:` is an optional line between the seven fields and `trigger`: it says which severity a defect of the item
+// has under which condition. It names two or more severities from high to low, the item's default one among them.
+const SEVERITY_LINE = '- 등급 조건: `medium`: 따라 하면 결과가 다르다. `low`: 결과가 같다';
+test('an item accepts a 등급 조건 line after the seven fields, before trigger and 센서 (P9 R9-8)', () => {
+  for (const lines of [
+    [SEVERITY_LINE],
+    [SEVERITY_LINE, SENSOR_LINE],
+    [SEVERITY_LINE, TRIGGER_LINE, SENSOR_LINE],
+  ])
+    assert.deepEqual(
+      criteriaItemViolations(fixtureItem(...lines), fixtureKeys),
+      [],
+      `P9 R9-8: ${lines.join()}`,
+    );
+});
+test('a 등급 조건 line after trigger, before a field or written twice is refused (P9 R9-8)', () => {
+  const place = ['등급 조건 must come right after the seven lines, before trigger and 센서'];
+  const early = [...FIXTURE_ITEM.slice(0, -1), SEVERITY_LINE, FIXTURE_ITEM.at(-1)].join('\n');
+  for (const item of [fixtureItem(TRIGGER_LINE, SEVERITY_LINE), early])
+    assert.deepEqual(criteriaItemViolations(item, fixtureKeys), place, 'P9 R9-8: place');
+  assert.deepEqual(
+    criteriaItemViolations(fixtureItem(SEVERITY_LINE, SEVERITY_LINE), fixtureKeys),
+    ['등급 조건 appears twice'],
+    'P9 R9-8: twice',
+  );
+});
+test('a 등급 조건 value names two or more severities from high to low with the default among them (P9 R9-8)', () => {
+  const violations = (value) =>
+    criteriaItemViolations(fixtureItem(`- 등급 조건: ${value}`), fixtureKeys);
+  for (const value of [
+    '결과가 다르면 `medium`',
+    '`medium`: 결과가 다르다',
+    '`low`: 결과가 같다. `medium`: 결과가 다르다',
+    '`medium`: 결과가 다르다. `medium`: 판정이 다르다',
+    '`medium`: `low`: 결과가 같다',
+  ])
+    assert.deepEqual(
+      violations(value),
+      ['등급 조건 must name two or more severities from high to low, each with its condition'],
+      `P9 R9-8: ${value}`,
+    );
+  assert.deepEqual(
+    violations('`critical`: 되돌릴 수 없다. `high`: 되돌릴 수 있다'),
+    ['등급 조건 must name the default severity medium'],
+    'P9 R9-8: default',
+  );
 });
 test('a repeated selection line is refused apart from an unknown field', () => {
   assert.deepEqual(criteriaItemViolations(fixtureItem(SENSOR_LINE, SENSOR_LINE), fixtureKeys), [
