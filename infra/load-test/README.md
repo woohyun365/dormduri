@@ -2,9 +2,9 @@
 
 이 디렉터리는 부하 시험 동안만 만들었다가 지우는 AWS 참조 환경을 소유한다. 운영 host·RDS와 같은 크기와 설정을 가진 사본에 부하를
 보내 제한 값과 용량을 재며, 운영에는 부하를 보내지 않는다. 만들고 지우는 순서는
-[`runbooks/reference-environment.md`](./runbooks/reference-environment.md)가 가진다. 부하 섞음과 판정, 시험 수치는 여기서
-소유하지 않는다. 운영 resource는 console로 만들고 이 template으로 만들지 않는다
-([infra 결정](../../docs/architecture/decisions/infra.md)).
+[`runbooks/reference-environment.md`](./runbooks/reference-environment.md)가 가진다. 부하 섞음과 판정은
+[`apps/api/test/stress/reference/`](../../apps/api/test/stress/reference/README.md)가 소유한다. 운영 resource는 console로
+만들고 이 template으로 만들지 않는다([infra 결정](../../docs/architecture/decisions/infra.md)).
 
 ## 구성
 
@@ -53,6 +53,8 @@
 - 한 번 띄운 host에는 `prepare-reference.sh`가 다시 넘기지 않는다(`FAILED step=reference-in-use-or-unreachable`). 다시 하려면 묶음을
   지우고 새 회차로 만든다.
 - 공인 port는 문서용 예약 주소에서 오는 22만 허용해 사실상 모두 닫는다. 사람은 부하 host를 거쳐 들어간다.
+- 부하 단계 사이에 API를 다시 만들거나(`recreate-api`, 비교용 `recreate-api-threadpool-8`) 재시작하고(`restart-api`) heap 한도를
+  읽는다(`heap-limit`). 단계 실행기가 부르며, API의 counter와 로그인 한도 저장소는 process memory라 그때 0으로 돌아간다.
 - 배포 tag를 달지 않으므로 CD가 이 host에 배포하지 않는다.
 
 ## 회차 secret
@@ -90,7 +92,9 @@ k6 규칙은 그 사용자의 연결만 고르고, 나머지 사용자는 그대
 
 ## 표본
 
-`scripts/samples.mjs`가 값만 모으고 판정하지 않는다. DB, 참조 host·container·API metric, 부하 host CPU를 5초마다 한 줄씩 쓴다.
+`scripts/samples.mjs`가 값만 모으고 판정하지 않는다. DB, 참조 host·container·API metric, 부하 host CPU를 5초마다 한 줄씩 쓴다. API
+metric은 인증·DB·메일·HTTP와 process의 이름을 고른 것이고, 시간 bucket은 인증과 법적 문서 route만 둔다. 이름마다 `# TYPE` 줄을 함께
+남겨, 아직 세지 않은 값과 API가 내지 않는 값을 가른다.
 `check`는 1분 넘게 빈 구간이 있으면 실패다. `statements`는 DB의 상위 query 100개, `aws`는 RDS·Lightsail 지표를 받는다. 부하
 host를 지우면 이 script로 AWS 지표를 다시 받을 수 없고 Lightsail 지표는 instance와 함께 사라지므로, 빈 구간이 없는 것을 확인한 뒤
 지운다.

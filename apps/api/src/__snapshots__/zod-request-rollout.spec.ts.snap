@@ -958,7 +958,7 @@ exports[`rollout HTTP contract > legacy exact invalid envelope and no service: S
 }
 `;
 
-exports[`rollout HTTP contract > legacy exact invalid envelope and no service: SupportController.turnOffOwnEmailReplies 1`] = `
+exports[`rollout HTTP contract > legacy exact invalid envelope and no service: SupportController.setOwnEmailReplies 1`] = `
 {
   "code": "INVALID_REQUEST_BODY",
   "details": [
@@ -969,7 +969,7 @@ exports[`rollout HTTP contract > legacy exact invalid envelope and no service: S
       "sourceMessage": "Unrecognized key: "extra"",
     },
   ],
-  "error": "메일 답변 끄기 요청 본문이 올바르지 않습니다.",
+  "error": "메일 답변 설정 요청 본문이 올바르지 않습니다.",
   "fieldErrors": {},
   "formErrors": [
     "알 수 없는 필드가 포함되어 있습니다: extra",
@@ -1909,22 +1909,22 @@ exports[`rollout HTTP contract > legacy missing body: ReportController.create 1`
 }
 `;
 
-exports[`rollout HTTP contract > legacy missing body: SupportController.turnOffOwnEmailReplies 1`] = `
+exports[`rollout HTTP contract > legacy missing body: SupportController.setOwnEmailReplies 1`] = `
 {
   "body": {
     "code": "INVALID_REQUEST_BODY",
     "details": [
       {
-        "code": "invalid_value",
-        "message": "허용되지 않는 값입니다.",
+        "code": "invalid_type",
+        "message": "필수 값이 누락되었습니다.",
         "path": "emailReplyConsent",
-        "sourceMessage": "Invalid input: expected false",
+        "sourceMessage": "필수 값이 누락되었습니다.",
       },
     ],
-    "error": "메일 답변 끄기 요청 본문이 올바르지 않습니다.",
+    "error": "메일 답변 설정 요청 본문이 올바르지 않습니다.",
     "fieldErrors": {
       "emailReplyConsent": [
-        "허용되지 않는 값입니다.",
+        "필수 값이 누락되었습니다.",
       ],
     },
     "formErrors": [],
@@ -2017,7 +2017,7 @@ exports[`rollout HTTP contract > legacy path first for every input combination: 
 }
 `;
 
-exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.turnOffOwnEmailReplies 1`] = `
+exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.setOwnEmailReplies 1`] = `
 {
   "code": "INVALID_SUPPORT_TICKET_ID",
   "details": [
@@ -2041,7 +2041,7 @@ exports[`rollout HTTP contract > legacy path first for every input combination: 
 }
 `;
 
-exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.turnOffOwnEmailReplies 2`] = `
+exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.setOwnEmailReplies 2`] = `
 {
   "code": "INVALID_SUPPORT_TICKET_ID",
   "details": [
@@ -2065,7 +2065,7 @@ exports[`rollout HTTP contract > legacy path first for every input combination: 
 }
 `;
 
-exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.turnOffOwnEmailReplies 3`] = `
+exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.setOwnEmailReplies 3`] = `
 {
   "code": "INVALID_SUPPORT_TICKET_ID",
   "details": [
@@ -2089,7 +2089,7 @@ exports[`rollout HTTP contract > legacy path first for every input combination: 
 }
 `;
 
-exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.turnOffOwnEmailReplies 4`] = `
+exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.setOwnEmailReplies 4`] = `
 {
   "code": "INVALID_SUPPORT_TICKET_ID",
   "details": [

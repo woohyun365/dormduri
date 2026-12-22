@@ -5,7 +5,7 @@ import { AppendSupportTicketMessageCommand } from '../commands/append-support-ti
 import { CreateSupportTicketCommand } from '../commands/create-support-ticket.command.js';
 import { ReplySupportTicketCommand } from '../commands/reply-support-ticket.command.js';
 import { ResolveSupportTicketCommand } from '../commands/resolve-support-ticket.command.js';
-import { TurnOffSupportTicketEmailRepliesCommand } from '../commands/turn-off-support-ticket-email-replies.command.js';
+import { SetSupportTicketEmailRepliesCommand } from '../commands/set-support-ticket-email-replies.command.js';
 import { SupportNotificationService } from '../notifications/support-notification.service.js';
 import { SupportFaqQuery } from '../queries/support-faq.query.js';
 import { SupportTicketDetailQuery } from '../queries/support-ticket-detail.query.js';
@@ -19,7 +19,7 @@ export const SUPPORT_PROVIDERS: Provider[] = [
   AppendSupportTicketMessageCommand,
   ReplySupportTicketCommand,
   ResolveSupportTicketCommand,
-  TurnOffSupportTicketEmailRepliesCommand,
+  SetSupportTicketEmailRepliesCommand,
   SupportTicketListQuery,
   SupportTicketDetailQuery,
   SupportFaqQuery,

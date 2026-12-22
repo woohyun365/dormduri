@@ -379,13 +379,13 @@ row(
 );
 row(
   SupportController,
-  'turnOffOwnEmailReplies',
+  'setOwnEmailReplies',
   'patch',
   '/api/support/tickets/%20ticket-1%20/email-reply-consent',
   SupportService,
-  [actor, 'ticket-1'],
+  [actor, 'ticket-1', { emailReplyConsent: true }],
   {
-    body: { emailReplyConsent: false },
+    body: { emailReplyConsent: true },
     invalidPath: '/api/support/tickets/%20/email-reply-consent',
     coupled: true,
   },

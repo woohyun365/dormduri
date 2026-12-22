@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { UpdateSupportTicketEmailReplyConsentResponse } from '@repo/shared/support';
+import type {
+  UpdateSupportTicketEmailReplyConsentRequest,
+  UpdateSupportTicketEmailReplyConsentResponse,
+} from '@repo/shared/support';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { supportErrors } from '../errors/support.errors.js';
@@ -7,7 +10,7 @@ import { toSupportTicketResponse } from '../presenters/support-ticket.presenter.
 import { SupportTicketRepository } from '../repositories/support-ticket.repository.js';
 
 @Injectable()
-export class TurnOffSupportTicketEmailRepliesCommand {
+export class SetSupportTicketEmailRepliesCommand {
   constructor(
     private readonly prisma: PrismaService,
     private readonly repository: SupportTicketRepository,
@@ -16,10 +19,12 @@ export class TurnOffSupportTicketEmailRepliesCommand {
   async execute(input: {
     authUser: AuthenticatedUserContext;
     ticketId: string;
+    request: UpdateSupportTicketEmailReplyConsentRequest;
   }): Promise<UpdateSupportTicketEmailReplyConsentResponse> {
-    const ticket = await this.repository.turnOffOwnedEmailReplies({
+    const ticket = await this.repository.setOwnedEmailReplies({
       ticketId: input.ticketId,
       requesterUserId: input.authUser.id,
+      emailReplyConsent: input.request.emailReplyConsent,
       now: await this.prisma.getDatabaseNow(),
     });
     if (!ticket) {

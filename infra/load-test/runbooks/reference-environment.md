@@ -162,9 +162,15 @@ Docker 판입니다. Owner가 확인한 운영 host의 판과 함께 결과에 �
 않습니다. 한 시간이 지났으면 처음부터 다시 점검합니다. 두 host 가운데 하나라도 다시 시작했으면 차단 규칙이 사라졌으므로 부하를 시작하지 않고,
 묶음을 지운 뒤 새 회차로 합니다. 부하 도중이었으면 먼저 부하를 멈춥니다.
 
+## 부하
+
+단계는 부하 host의 root shell에서 `apps/api/test/stress/reference/run-stage.mjs`로 하나씩 돌립니다. 순서, exit의 뜻, 표를 만드는 법은
+[부하 섞음 README](../../../apps/api/test/stress/reference/README.md#돌리기)에 있습니다. 이 실행기가 표본을 켜고 끄고 메일 수를 대조하므로
+단계를 돌릴 때 아래 표본 명령을 따로 부르지 않습니다. 끝나면 `/opt/dormduri-load-test/results/`를 옮깁니다.
+
 ## 표본
 
-부하 전에 켜고 부하 뒤에 끕니다. 파일은 `/opt/dormduri-load-test/samples/` 아래에 둡니다.
+실행기 없이 표본만 볼 때 씁니다. 부하 전에 켜고 부하 뒤에 끕니다. 파일은 `/opt/dormduri-load-test/samples/` 아래에 둡니다.
 
 ```sh
 node samples.mjs collect --out <표본 파일>                          # Ctrl+C로 끝냄
@@ -184,7 +190,7 @@ node samples.mjs aws --from <시작> --to <끝> --out <지표 파일>        # �
 - 묶음을 만든 지 11시간이 지났거나 장부 판정이 `stop`입니다. 바로 지웁니다.
 - 장부 판정이 `ask`입니다. 이번 회차는 끝내되 새 회차는 Owner에게 묻고 시작합니다.
 
-부하는 `bash run-k6.sh run …`으로만 켭니다. k6 process를 멈추면 끝납니다: 부하 host에서 `pkill -u dormduri-k6`
+부하는 단계 실행기나 `bash run-k6.sh run …`으로만 켭니다. k6 process를 멈추면 끝납니다: 부하 host에서 `pkill -u dormduri-k6`
 
 ## 6. 지우기(Owner)
 

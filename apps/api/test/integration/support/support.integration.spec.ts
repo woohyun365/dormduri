@@ -397,17 +397,19 @@ describe('Support integration', () => {
     await supportService().resolveAsOperator(operator, id, { status: 'CLOSED' });
     expect((await statusChangedAt(id)).getTime()).toBeGreaterThan(longAgo.getTime());
 
-    // Turning the email copy off is not a status write.
-    await age(id);
-    await request(httpServer())
-      .patch(`/api/support/tickets/${id}/email-reply-consent`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({ emailReplyConsent: false })
-      .expect(200);
-    expect(await statusChangedAt(id)).toEqual(longAgo);
+    // Turning the email copy on or off is not a status write.
+    for (const emailReplyConsent of [true, false]) {
+      await age(id);
+      await request(httpServer())
+        .patch(`/api/support/tickets/${id}/email-reply-consent`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ emailReplyConsent })
+        .expect(200);
+      expect(await statusChangedAt(id)).toEqual(longAgo);
+    }
   });
 
-  it('메일 답변은 본인 문의에서 닫힌 뒤에도 끌 수 있고 다시 켤 수 없다', async () => {
+  it('메일 답변은 본인 문의에서만 끄고 다시 켤 수 있고, 닫힌 문의도 받는다', async () => {
     const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
     const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
     const created = await createTicket(userAToken, { emailReplyConsent: true }).expect(201);
@@ -420,22 +422,28 @@ describe('Support integration', () => {
         .set('Authorization', `Bearer ${token}`)
         .send(body);
 
-    const other = await send(userBToken, { emailReplyConsent: false }).expect(404);
-    expect(other.body).toMatchObject({ code: 'SUPPORT_TICKET_NOT_FOUND' });
-    await send(userAToken, { emailReplyConsent: true }).expect(400);
+    // Each value twice: the same value again is the same answer.
+    const setBothWays = async (status: string) => {
+      for (const emailReplyConsent of [false, false, true, true]) {
+        const response = await send(userAToken, { emailReplyConsent }).expect(200);
+        expect(response.body).toMatchObject({ ticket: { id, status, emailReplyConsent } });
+        expect(await consent()).toBe(emailReplyConsent);
+
+        const other = await send(userBToken, { emailReplyConsent: !emailReplyConsent }).expect(404);
+        expect(other.body).toMatchObject({ code: 'SUPPORT_TICKET_NOT_FOUND' });
+        expect(await consent()).toBe(emailReplyConsent);
+      }
+    };
+    await setBothWays('OPEN');
+    await send(userAToken, {}).expect(400);
+    await send(userAToken, { emailReplyConsent: false, status: 'CLOSED' }).expect(400);
     expect(await consent()).toBe(true);
 
     await admin.supportTicket.update({
       where: { id },
       data: { status: 'CLOSED', closedAt: new Date('2026-12-01T00:00:00.000Z') },
     });
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const response = await send(userAToken, { emailReplyConsent: false }).expect(200);
-      expect(response.body).toMatchObject({
-        ticket: { id, status: 'CLOSED', emailReplyConsent: false },
-      });
-    }
-    expect(await consent()).toBe(false);
+    await setBothWays('CLOSED');
   });
 
   it('FAQ API는 Support Center에 배치된 published article만 반환한다', async () => {

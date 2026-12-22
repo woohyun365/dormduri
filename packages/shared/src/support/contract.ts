@@ -85,9 +85,9 @@ export const createSupportTicketRequestSchema = z
   })
   .superRefine(requireAppealCategoryForAppeal);
 
-/** The email copy of replies can be turned off at any time and is never turned back on. */
+/** The email copy of replies can be turned on or off at any time. */
 export const updateSupportTicketEmailReplyConsentRequestSchema = z.strictObject({
-  emailReplyConsent: z.literal(false),
+  emailReplyConsent: z.boolean(),
 });
 
 /**
