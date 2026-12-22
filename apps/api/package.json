@@ -55,6 +55,8 @@
     "stress:auth:hash-micro": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/stress/benchmarks/password-hash/run-auth-password-hash-micro.ts",
     "stress:http:auth-recovery": "node test/stress/http/k6/run-k6-scenario.mjs auth-recovery-abuse",
     "stress:fixture:tokens": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/stress/fixtures/stress-fixture.auth-tokens.ts",
+    "stress:reference:stage": "node test/stress/reference/run-stage.mjs",
+    "stress:reference:report": "node test/stress/reference/report.mjs",
     "stress:realtime:smoke": "node test/stress/realtime/artillery/run-artillery-scenario.mjs smoke",
     "stress:realtime:baseline": "node test/stress/realtime/artillery/run-artillery-scenario.mjs baseline-250",
     "stress:realtime:peak": "node test/stress/realtime/artillery/run-artillery-scenario.mjs peak-500",

@@ -9,6 +9,7 @@
 - `stress:http:*`: `test/stress/http/k6/run-k6-scenario.mjs`
 - `stress:realtime:*`: `test/stress/realtime/artillery/run-artillery-scenario.mjs`
 - `stress:docker:*`, `stress:local:*`: `test/stress/docker/`의 bounded runner
+- `stress:reference:*`: `test/stress/reference/`의 참조 환경 단계 실행과 판정([README](./reference/README.md)). 부하 host에서만 돈다
 - `test:stress`: 외부 load 실행이 아니라 parser·fixture·redaction·static contract를 검증하는 Vitest lane
 
 ## 구조
@@ -36,6 +37,7 @@ apps/api/test/stress/
     *.yml                         # Artillery Socket.IO scenario scripts
     processor.cjs                 # redaction + connection hold/ticket/ack helper hooks
     run-artillery-scenario.mjs    # Artillery CLI + summary parser runner
+  reference/                      # 일회용 AWS 참조 환경의 부하 섞음·실행기·판정기(README.md)
   reports/
     parse-k6-summary.ts           # k6 summary-export safe report parser
     parse-auth-password-capacity-summary.ts # operation별 Argon2id capacity 판정
