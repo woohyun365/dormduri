@@ -72,6 +72,8 @@ export default function NotificationsPageClient() {
       setMarkAll('idle');
       setAnnouncement({ id: answer.data.readAt, text: notificationCopy.marked });
       feed?.refreshCount();
+      all.markAllRead(answer.data.readAt);
+      unread.markAllRead(answer.data.readAt);
       await Promise.all([all.refresh(), unread.refresh()]);
     } else if (!answer || !sendAway(answer)) setMarkAll('failed');
   }

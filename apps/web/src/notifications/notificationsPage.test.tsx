@@ -149,6 +149,38 @@ describe('the notification inbox', () => {
     expect(await row(/질문 a/)).not.toHaveTextContent('안 읽음');
   });
 
+  it('keeps what arrives while the list is read again', async () => {
+    const reread = Promise.withResolvers<ReturnType<typeof page>>();
+    stubBff({ [LIST]: [page([replied('a', 1)])], [REREAD]: [reread.promise] });
+    const feed = fakeFeed();
+    render(<NotificationsPageClient />, { wrapper: feed.wrapper });
+    await row(/질문 a/);
+    await waitFor(() => expect(feed.listening()).toBe(2));
+
+    await feed.goStale();
+    feed.arrive(replied('b', 2));
+    await act(async () => reread.resolve(page([replied('a', 1, at(3))])));
+    expect(rowNames()).toEqual(['b', 'a']);
+    expect(await row(/질문 a/)).not.toHaveTextContent('안 읽음');
+  });
+
+  it('reads the first page once more when something arrived while it loaded', async () => {
+    const first = Promise.withResolvers<ReturnType<typeof page>>();
+    const calls = stubBff({
+      [LIST]: [first.promise],
+      [REREAD]: [page([replied('b', 2), replied('a', 1)])],
+    });
+    const feed = fakeFeed();
+    render(<NotificationsPageClient />, { wrapper: feed.wrapper });
+    await waitFor(() => expect(feed.listening()).toBe(2));
+
+    feed.arrive(replied('b', 2));
+    await act(async () => first.resolve(page([replied('a', 1)])));
+    await row(/질문 b/);
+    expect(rowNames()).toEqual(['b', 'a']);
+    expect(calls.map(({ call }) => call)).toEqual([LIST, REREAD]);
+  });
+
   it('marks a row read from the press, and puts the mark back when it failed', async () => {
     const calls = stubBff({
       [LIST]: [page([report('a', 2), report('b', 1)])],
@@ -211,6 +243,19 @@ describe('the notification inbox', () => {
     expect(feed.refreshCount).toHaveBeenCalledOnce();
     expect(screen.getByText('모두 읽음으로 표시했어요.')).toBeInTheDocument();
     expect(screen.queryByText('모두 읽음으로 표시하지 못했어요')).toBeNull();
+  });
+
+  it('shows every row read once all were marked, also when the list cannot be read again', async () => {
+    stubBff({
+      [LIST]: [page([replied('b', 2), replied('a', 1)])],
+      [MARK_ALL]: [ok({ updatedCount: 2, readAt: at(5) })],
+      [REREAD]: [offline],
+    });
+    render(<NotificationsPageClient />, { wrapper: fakeFeed(2).wrapper });
+    fireEvent.click(await screen.findByRole('button', { name: '모두 읽음으로 표시' }));
+    expect(await screen.findByText('모두 읽음으로 표시했어요.')).toBeInTheDocument();
+    expect(await row(/질문 a/)).not.toHaveTextContent('안 읽음');
+    expect(await row(/질문 b/)).not.toHaveTextContent('안 읽음');
   });
 
   it('adds the next page under the list', async () => {

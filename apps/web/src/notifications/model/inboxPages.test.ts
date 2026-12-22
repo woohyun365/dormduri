@@ -1,6 +1,6 @@
 import type { ReceivedNotificationListResponse } from '@repo/notifications-contract';
 import { describe, expect, it } from 'vitest';
-import { rereadLimit, withArrival, withNextPage, withReread } from './inboxPages';
+import { rereadLimit, withAllRead, withArrival, withNextPage, withReread } from './inboxPages';
 
 // Item n was made at minute n, so a list goes from a high number to a low one.
 const item = (minute: number, id = `n${minute}`) => ({
@@ -57,6 +57,12 @@ describe('the inbox pages', () => {
     const top = { items: [at('c'), at('b')], pageInfo: { hasNextPage: true, nextCursor: 'b' } };
     const read = { items: [at('b'), at('a')], pageInfo: { hasNextPage: false, nextCursor: null } };
     expect(ids(withReread(read, top))).toBe('c b a');
+  });
+
+  it('marks every row up to the moment all were marked read', () => {
+    const marked = withAllRead(list([5, 4, 3], 'c'), item(4).createdAt);
+    expect(marked.items.map(({ readAt }) => readAt !== null)).toEqual([false, true, true]);
+    expect(marked.pageInfo.nextCursor).toBe('c');
   });
 
   it('asks for as many as it shows, from one page to what one read holds', () => {

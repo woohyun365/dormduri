@@ -24,7 +24,7 @@ export function withArrival(
   return { ...read, items: [arrived, ...read.items] };
 }
 
-/** The next page under the list. Null when the list was read again meanwhile and the page no longer follows it. */
+/** The next page under the list, left out when the list was read again meanwhile and the page no longer follows it. */
 export function withNextPage(
   read: ReceivedNotificationListResponse,
   cursor: string,
@@ -34,6 +34,17 @@ export function withNextPage(
   const listed = new Set(read.items.map(({ id }) => id));
   return { items: [...read.items, ...items.filter(({ id }) => !listed.has(id))], pageInfo };
 }
+
+/** Every row the service marked at `readAt`, also those a read again does not reach. A later arrival stays unread. */
+export const withAllRead = (
+  read: ReceivedNotificationListResponse,
+  readAt: string,
+): ReceivedNotificationListResponse => ({
+  ...read,
+  items: read.items.map((item) =>
+    item.readAt === null && item.createdAt <= readAt ? { ...item, readAt } : item,
+  ),
+});
 
 /**
  * The top of the list read again, over what the page shows. The older rows stay only when the new read reaches them;
