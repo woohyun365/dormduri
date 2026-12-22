@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getWebEnv } from '@/config/env';
 import {
   createBffRequest as createRequest,
   firstFetchInit,
@@ -28,6 +29,7 @@ import { POST as markAllNotificationsRead } from '../notifications/read-all/rout
 import { POST as markNotificationRead } from '../notifications/[notificationId]/read/route';
 
 const AUTH_TOKEN = `v1.session-social-safety.${'a'.repeat(43)}`;
+const APP_ORIGIN = new URL(getWebEnv().appUrl).origin;
 
 describe('social-safety/support/notification BFF forwarding routes', () => {
   afterEach(() => {
@@ -448,6 +450,44 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
       const { response: unknownAnswer } = await send({}, { ticket: { id: 'ticket-1' } });
       expect(unknownAnswer.status).toBe(502);
       await expect(unknownAnswer.json()).resolves.not.toHaveProperty('ticket');
+    },
+  );
+
+  it.each([
+    ['같은 출처', { Origin: APP_ORIGIN, 'Sec-Fetch-Site': 'same-origin' }, 200],
+    ['다른 출처', { Origin: 'https://evil.example' }, 403],
+    ['주소가 아닌 Origin: null', { Origin: 'null' }, 403],
+    ['같은 Origin이라도 cross-site', { Origin: APP_ORIGIN, 'Sec-Fetch-Site': 'cross-site' }, 403],
+    ['Origin 없이 다른 출처의 Referer', { Referer: 'https://evil.example/page' }, 403],
+  ])(
+    '메일 답변 켜기·끄기는 우리 화면의 요청만 회원 session으로 넘긴다: %s',
+    async (_name, headers, status) => {
+      const fetchMock = stubJsonFetch({ ticket: { id: 'ticket-1' } });
+      const response = await changeSupportTicketMail(
+        createRequest('/api/support/tickets/ticket-1/email-reply-consent', {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            Cookie: `auth-token=${AUTH_TOKEN}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ emailReplyConsent: true }),
+        }),
+        { params: Promise.resolve({ ticketId: 'ticket-1' }) },
+      );
+
+      if (status === 403) {
+        expect(response.status).toBe(403);
+        await expect(response.json()).resolves.toEqual({
+          success: false,
+          code: 'FORBIDDEN_ORIGIN',
+        });
+        expect(fetchMock).not.toHaveBeenCalled();
+      } else {
+        expect(firstFetchInput(fetchMock)).toBe(
+          'http://localhost:4000/api/support/tickets/ticket-1/email-reply-consent',
+        );
+      }
     },
   );
 
