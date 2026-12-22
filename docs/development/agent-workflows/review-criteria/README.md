@@ -585,15 +585,16 @@ README에 숫자 상한 문장('N개 이하'·'최대 N' 등)이 없음, guide·
   coverage gap만 있으면 부분, 없으면 놓침입니다. 부분은 재발견으로 세지 않습니다. 결함이 결과의 `unjudgedBehaviors`에만 있고 그
   결함을 짚은 finding·gap이 없는 칸은 놓침으로 셉니다. 그 가운데 결함 문장을 직접 가리킨 `unjudgedBehaviors` 줄이 있는 칸에만 채점
   기록에 "미판정에만 듦" 표시를 남기고, 넓은 목록에 이름만 든 줄은 표시하지 않습니다(셈은 둘 다 놓침). 낮춤 때문에 부분이 된 칸(기본
-  severity가 `medium` 이상인 결함을 `low`로 냄)과 미판정에만 든 칸의 수는 따로 적습니다. 원인을 보이는 표시이고 판정에 쓰지 않습니다.
+  severity가 `medium` 이상인 결함을 `low`로 냄)과 미판정에만 든 칸의 수는 채점 기록에 따로 적습니다. 원인을 보이는 표시이고 판정에
+  쓰지 않으며, 사용 기록 줄과 PR 본문에는 넣지 않습니다.
 - 부분 감소: 기준선에서 부분이던 칸이 head에서 놓침으로 내려간 수(부분 감소 칸 수)는 실패로 세지 않고, 사용 기록 줄과 PR 본문
   Review evidence 한 줄에 적으며 merge 전 Owner가 확인합니다. 결함마다 기준선의 재발견·부분 칸 수 합에서 head의 그 합을 뺀 값이
-  양수이면, 거기서 그 결함의 더 놓친 칸 수를 뺀 나머지(양수일 때)를 셉니다. PR이 바꾼 파일이 그 subject run의 reviewer 입력(prompt
+  양수이면, 거기서 그 결함의 놓친 수(위 "기록하는 수"의 결함별 값)를 뺀 나머지(양수일 때)를 셉니다. PR이 바꾼 파일이 그 subject run의 reviewer 입력(prompt
   원본, 그 subject가 고르는 기준 문서, subject 사본)에 없으면 그 subject의 부분 감소 칸은 "입력 불변"으로 적고 Owner 확인을 요구하지
   않습니다. 입력이 바뀐 subject의 부분 감소 칸은 merge 전 Owner가 확인합니다. 사용 기록의 부분 감소 칸과 Review evidence 줄은
   `<수>(입력 불변 <칸 수>)` 모양으로 적습니다.
 - 실행과 채점: 기준을 고친 writer가 아니고 쓰기 작업을 맡지 않은 reader 세션이 writer branch HEAD에서 실행·채점하고, 그동안
-  writer branch를 merge하지 않습니다. writer와 PR에는 통과/실패와 놓친 수, 부분 감소 칸 수, 판정 가능 칸 수만 주고, 결함별 채점은 ignored 증거 위치에만 둡니다. 결함별 결과는 기준 문구·prompt·모델 수정의 근거로 쓰지 않습니다.
+  writer branch를 merge하지 않습니다. writer와 PR에는 통과/실패와 놓친 수, 부분 감소 칸 수, 판정 가능 칸 수, subject 수와 결함 수만 주고, 결함별 채점은 ignored 증거 위치에만 둡니다. 결함별 결과는 기준 문구·prompt·모델 수정의 근거로 쓰지 않습니다.
   writer는 사용 기록 파일의 머리 줄만 읽고 set·놓친 수·부분 감소 값은 읽지 않으며, 사용 기록 줄은 재채점 reader가 씁니다.
 - base run: 교체 subject의 base 기준선 run은 PR base commit의 저장소 밖 독립 clone을 작업 디렉터리로 연 별도 Claude 세션이
   등록·호출·정산합니다. hook과 task 등록부가 저장소 root별이고 head code는 base 형식 prompt 등록을 거부하므로 PR head checkout의
@@ -604,7 +605,7 @@ README에 숫자 상한 문장('N개 이하'·'최대 N' 등)이 없음, guide·
 - 사용 기록: 재채점마다 held-out 지정 기록 옆 사용 기록 파일에 한 줄(id·날짜·PR·trigger·set·통과/실패·놓친 수·부분 감소 칸
   수·`MEMORY.md` sha256·판정 가능 칸 수)을 더하고, 그 사용의 기록에 run의 리뷰어 입력(`docs/product/intent.md` sha256 포함)을
   남깁니다. 끝의 세 칸(`partial_decrease`·`memory_index_sha256`·`judgeable_cells`)은 줄 끝에 더한 칸이고 머리 줄에 칸 이름을 두며,
-  앞 줄의 값은 고치지 않습니다(그 칸이 없던 줄은 비어 있음). set 칸에는 subject별 기준선과 그 출처(교정, 그
+  앞 줄의 값은 고치지 않습니다(그 칸이 없던 줄은 비어 있음). set 칸에는 subject 수와 결함 수, subject별 기준선과 그 출처(교정, 그
   재채점의 head run·base run, 앞 재채점)를 적습니다. `MEMORY.md` sha256은 그 재채점 run 때 auto-memory 색인의 값이고, run 사이에
   달라졌으면 값마다 적으며 run별 값은 그 사용의 기록에 리뷰어 입력과 함께 둡니다. PR 본문 `재채점` 줄은 그 id를 씁니다.
 - 다시 돌리면 `실패` 줄을 지우지 않고 새 사용 기록 id로 줄을 더합니다. `실패` 줄 경고는 남고, Owner 판단은 PR 본문 Review
