@@ -133,7 +133,7 @@ Storybook은 로그인 세션, DB seed, API server를 대체하지 않는 **visu
 
 - 실행: `pnpm --dir apps/web storybook`
 - 정적 빌드 검증: `pnpm --dir apps/web storybook:build`
-- 현재 HomeTab story matrix는 시즌/매칭/프로필 상태를 중심으로 구성하고, operations error/empty/list 상태는 `Main/HomeTab/Operations Pages` story 하위에서 `/notices`, `/notifications` 전용 page별로 분리해 확인한다. 고객센터 화면은 `Support/Page` story다.
+- 현재 HomeTab story matrix는 시즌/매칭/프로필 상태를 중심으로 구성하고, operations error/empty/list 상태는 `Main/HomeTab/Operations Pages` story 하위에서 `/notifications` 전용 page로 분리해 확인한다. 공지 화면은 `Notices/Page` story, 고객센터 화면은 `Support/Page` story다.
 - story data는 `main/test-support` typed builder를 재사용할 수 있지만, production runtime source가 `__stories__`, `main/test-support`, 삭제된 `main/dev-only/fixtures` mock surface를 import하면 안 된다.
 - `storybook:build`는 visual workshop surface가 빌드 가능한지 확인할 뿐, API/BFF/auth/DB 정합성 완료 근거가 아니다.
 

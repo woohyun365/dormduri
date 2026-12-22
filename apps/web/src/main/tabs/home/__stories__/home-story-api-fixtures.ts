@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect } from 'react';
-import type { GlobalNotice, GlobalNoticePreview } from '@repo/shared/notices';
 import type { UserNotification } from '@repo/shared/notifications';
 import {
   createPreviousSeasonProfileResponse,
@@ -9,8 +8,6 @@ import {
 
 export type HomeStoryOperationsMode =
   | 'loaded'
-  | 'notices-empty'
-  | 'notices-error'
   | 'notifications-empty'
   | 'notifications-error'
   | 'notifications-match-request-received'
@@ -170,35 +167,12 @@ function resolveOperationsFixtureResponse(
   operationsMode: HomeStoryOperationsMode,
 ): Response | null {
   if (
-    !request.pathname.startsWith('/api/notices') &&
     !request.pathname.startsWith('/api/notifications') &&
     !request.pathname.startsWith('/api/support') &&
     !request.pathname.startsWith('/api/reports') &&
     !request.pathname.startsWith('/api/enforcements')
   ) {
     return null;
-  }
-
-  if (request.pathname === '/api/notices' && request.method === 'GET') {
-    if (operationsMode === 'notices-error') {
-      return createStoryJsonResponse({ message: 'notices unavailable' }, 503);
-    }
-
-    return createStoryJsonResponse({
-      items: operationsMode === 'notices-empty' ? [] : [createNoticePreview()],
-      pageInfo: { hasNextPage: false, nextCursor: null },
-    });
-  }
-
-  if (/^\/api\/notices\/[^/]+$/.test(request.pathname) && request.method === 'GET') {
-    if (operationsMode === 'notices-error') {
-      return createStoryJsonResponse({ message: 'notice unavailable' }, 503);
-    }
-
-    const notice = createNoticeDetail(
-      decodeURIComponent(request.pathname.split('/').at(-1) ?? 'notice-1'),
-    );
-    return createStoryJsonResponse({ notice });
   }
 
   if (request.pathname === '/api/notifications' && request.method === 'GET') {
@@ -241,29 +215,6 @@ function resolveOperationsFixtureResponse(
   }
 
   return createStoryJsonResponse({ message: 'story fixture not found' }, 404);
-}
-
-function createNoticePreview(): GlobalNoticePreview {
-  return {
-    id: 'story-notice-1',
-    title: '2026년 2학기 시즌 운영 안내',
-    summary: '운영 일정과 주요 기능 이용 가능 시간을 확인해주세요.',
-    severity: 'INFO',
-    publishedAt: ISO_NOW,
-    expiresAt: null,
-    maintenanceStartsAt: null,
-    maintenanceEndsAt: null,
-    createdAt: ISO_NOW,
-    updatedAt: ISO_NOW,
-  };
-}
-
-function createNoticeDetail(noticeId: string): GlobalNotice {
-  return {
-    ...createNoticePreview(),
-    id: noticeId,
-    body: '시즌 참여, 룸메 후보 탐색, 매칭 요청 가능 기간은 운영 일정에 따라 달라져요.\n학교 공식 기숙사 일정과 서비스 안내를 함께 확인해주세요.',
-  };
 }
 
 function createNotificationItems(operationsMode: HomeStoryOperationsMode): UserNotification[] {

@@ -2,15 +2,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Pretendard (font-auth) is for the auth, account, settings, member and help center screens only: the landing, legal documents and
-// 404 keep font-body and must never request a Pretendard file. Product code reaches the stylesheet only through
+// Pretendard (font-auth) is for the auth, account, settings, member, help center and notice screens only: the landing, legal
+// documents and 404 keep font-body and must never request a Pretendard file. Product code reaches the stylesheet only through
 // styles/authFont.ts, and only the layouts of those screens' routes import that module. Stories, docs and tests
 // may import it to draw those screens.
 const webSrc = join(process.cwd(), 'src');
 const fontModule = 'styles/authFont';
 const fontStylesheet = 'styles/fonts/pretendard/pretendardvariable-dynamic-subset.css';
 const productImporterPattern =
-  /^app\/(?:login|signup|password-reset|reconsent|account|settings|me|support)(?:\/.+)?\/layout\.tsx$/;
+  /^app\/(?:login|signup|password-reset|reconsent|account|settings|me|support|notices)(?:\/.+)?\/layout\.tsx$/;
 const nonProductPattern = /(?:^|\/)__(?:stories|tests)__\/|\.(?:stories|test|spec)\.tsx?$|\.mdx$/;
 const sourceExtensions = /\.(?:ts|tsx|mdx|css)$/;
 
@@ -89,6 +89,7 @@ describe('auth font imports', () => {
         'app/settings/layout.tsx',
         'app/me/layout.tsx',
         'app/support/layout.tsx',
+        'app/notices/layout.tsx',
       ]),
     );
   });

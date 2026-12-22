@@ -1,16 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useEffect, useState } from 'react';
 import HomeTab from '../HomeTab';
-import NoticesPageClient from '@/notices/NoticesPageClient';
 import NotificationsPageClient from '@/notifications/NotificationsPageClient';
 import type { HomeStoryOperationsMode } from './home-story-api-fixtures';
 import { homeStoryScenarios } from './home-story-scenarios';
 import { useHomeStoryApiFixtures } from './home-story-api-fixtures';
 
-type StoryRoute =
-  | { kind: 'home'; label: string }
-  | { kind: 'notices'; label: string; noticeId?: string }
-  | { kind: 'notifications'; label: string };
+type StoryRoute = { kind: 'home'; label: string } | { kind: 'notifications'; label: string };
 
 interface OperationsPageFlowProps {
   initialRoute: StoryRoute;
@@ -20,14 +16,6 @@ interface OperationsPageFlowProps {
 function resolveStoryRouteFromHref(href: string): StoryRoute | null {
   const url = new URL(href, window.location.origin);
   if (url.pathname === '/main') return { kind: 'home', label: 'HomeTab' };
-  if (url.pathname === '/notices') return { kind: 'notices', label: '/notices' };
-  if (url.pathname.startsWith('/notices/')) {
-    return {
-      kind: 'notices',
-      label: url.pathname,
-      noticeId: decodeURIComponent(url.pathname.split('/').at(-1) ?? ''),
-    };
-  }
   if (url.pathname === '/notifications') {
     return { kind: 'notifications', label: '/notifications' };
   }
@@ -57,6 +45,12 @@ function OperationsPageFlowState({ initialRoute, operationsMode }: OperationsPag
       const target = event.target as HTMLElement | null;
       const anchor = target?.closest<HTMLAnchorElement>('a[href]');
       if (!anchor) return;
+
+      // The notices are drawn by their own stories (Notices/Page), so their link stays here.
+      if (new URL(anchor.href).pathname === '/notices') {
+        event.preventDefault();
+        return;
+      }
 
       const nextRoute = resolveStoryRouteFromHref(anchor.href);
       if (!nextRoute) return;
@@ -95,7 +89,6 @@ function OperationsPageFlowState({ initialRoute, operationsMode }: OperationsPag
           onDeregisterSeasonParticipation={async () => undefined}
         />
       )}
-      {route.kind === 'notices' && <NoticesPageClient initialNoticeId={route.noticeId} />}
       {route.kind === 'notifications' && <NotificationsPageClient />}
     </div>
   );
@@ -108,7 +101,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'HomeTab의 공지사항/알림함 entry가 전용 SPA page(/notices, /notifications)로 이어지는 흐름을 확인하는 story입니다. 고객센터(/support)는 Support/Page story가 그립니다. Storybook 안에서는 실제 route 이동 대신 story-local route state로 page를 전환합니다.',
+          'HomeTab의 알림함 entry가 전용 SPA page(/notifications)로 이어지는 흐름을 확인하는 story입니다. 공지사항(/notices)은 Notices/Page story가, 고객센터(/support)는 Support/Page story가 그립니다. Storybook 안에서는 실제 route 이동 대신 story-local route state로 page를 전환합니다.',
       },
     },
   },
@@ -144,27 +137,6 @@ export const HomeEntryFlow = createOperationsPageStory(
   { kind: 'home', label: 'HomeTab' },
   'loaded',
   'HomeTab은 공지사항/알림함/문의하기 route entry와 unread count만 보여주고, 목록/상세/error 상태는 전용 page가 담당합니다.',
-);
-
-export const NoticesWithOneNotice = createOperationsPageStory(
-  'Notices / one notice',
-  { kind: 'notices', label: '/notices' },
-  'loaded',
-  '공지사항 page에서 공개 공지 1개와 상세 article을 확인합니다.',
-);
-
-export const NoticesEmpty = createOperationsPageStory(
-  'Notices / empty',
-  { kind: 'notices', label: '/notices' },
-  'notices-empty',
-  '공개된 공지사항이 없을 때 전용 page empty state를 확인합니다.',
-);
-
-export const NoticesError = createOperationsPageStory(
-  'Notices / error',
-  { kind: 'notices', label: '/notices' },
-  'notices-error',
-  '공지사항 fetch 실패는 HomeTab이 아니라 /notices page error state에서 처리합니다.',
 );
 
 export const NotificationsSupportReplied = createOperationsPageStory(
