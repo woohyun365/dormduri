@@ -46,6 +46,7 @@ import { PLAN_ROOT } from '../../../agents/common/plan-store.mjs';
 import * as helperModule from '../../../agents/claude/native-task-helper.mjs';
 import * as sessionModule from '../../../agents/claude/native-session.mjs';
 import * as adjudicationModule from '../../../agents/common/review-adjudication.mjs';
+import * as openPacketModule from '../../../agents/claude/review-packet-open.mjs';
 
 const cliPath = resolve(import.meta.dirname, '../../../agents/claude/native-session.mjs');
 const PACKET_KEYS = [
@@ -6131,7 +6132,12 @@ test('a review packet records its opening at registration and keeps it after the
     assert.ok(existsSync(path), label);
     assert.deepEqual(
       JSON.parse(readFileSync(path, 'utf8')),
-      { reviewId: reviewIdOf(review), closedBy: `${reviewIdOf(review)}.settled.json` },
+      // confirm (P9) marks a packet whose PASS may wait for a confirmation; an older packet has none.
+      {
+        reviewId: reviewIdOf(review),
+        closedBy: `${reviewIdOf(review)}.settled.json`,
+        confirm: 1,
+      },
       label,
     );
   };
@@ -11148,4 +11154,535 @@ test('the budget check numbers a carried line with the widest record number (OSS
       registered.replace(/^ {2}2\./u, `  ${index}.`).length <= budget.length,
       String(index),
     );
+});
+
+// P9 two-step settlement: a valid PASS whose reviewer rated a defect below its criterion default, or left a criterion
+// undecided, is not closed by the first settle. It writes the pending record (<reviewId>.confirm.json) with those lines,
+// and `settle --adjudication` closes the packet once the Parent's adjudication record settles every one of them.
+const CONFIRM_SEVERITIES = { S1: 'medium', S8: 'low' };
+const CONFIRM_LOW = {
+  severity: 'low',
+  location: 'sample.txt:1',
+  impact: 'i',
+  reproduction: 'r',
+  evidence: 'e',
+};
+const loweredFinding = (extra = {}) => ({
+  ...CONFIRM_LOW,
+  criteriaItem: 'swe.md S1',
+  baseSeverity: 'medium',
+  downgrade: { kind: 'wording-only', reason: 'only a comment differs', location: 'sample.txt:1' },
+  ...extra,
+});
+const undecidedLine = (extra = {}) => ({
+  behavior: 'empty list order',
+  reason: 'no record covers it',
+  boundary: 'criteria-undecided',
+  ...extra,
+});
+// The runner log of the review: an ignored input, so the packet's inputs manifest binds it.
+const BOUND_INPUT = '.artifacts/plans/helper-test/runner.log';
+// What the Parent does between the two steps: fix the reviewed source and a bound input.
+function fixReviewed(r) {
+  writeFileSync(join(r.root, 'sample.txt'), 'fixed after the review');
+  writeFileSync(join(r.root, BOUND_INPUT), '4/4 pass\n');
+}
+function confirmReview(t, change = () => {}, { read = true, open } = {}) {
+  const r = repo(t);
+  mkdirSync(join(r.root, CRITERIA_DIR), { recursive: true });
+  writeFileSync(
+    join(r.root, CRITERIA_DIR, 'swe.md'),
+    Object.entries(CONFIRM_SEVERITIES)
+      .map(([id, severity]) => `### ${id}. x\n\n- 기본 severity: \`${severity}\`\n`)
+      .join('\n'),
+  );
+  execFileSync('git', ['add', '.'], { cwd: r.root });
+  writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
+  mkdirSync(join(r.root, dirname(BOUND_INPUT)), { recursive: true });
+  writeFileSync(join(r.root, BOUND_INPUT), '3/3 pass\n');
+  const review = parentReview(r, SMALL_PARENT_SUBJECT);
+  const id = reviewIdOf(review);
+  const pathOf = (suffix) => `${PACKET_DIR}/${id}${suffix}`;
+  const has = (suffix) => existsSync(join(r.root, pathOf(suffix)));
+  const read_ = (suffix) => JSON.parse(readFileSync(join(r.root, pathOf(suffix)), 'utf8'));
+  if (open)
+    writeFileSync(join(r.root, pathOf('.open.json')), JSON.stringify(open(read_('.open.json'))));
+  const deliver = (toolUseId) => {
+    const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
+    const result = { ...structuredClone(review.resultTemplate), verdict: 'PASS' };
+    change(result);
+    dispatch(r, reviewer, toolUseId, JSON.stringify(result));
+    if (read) readRows(r, `${toolUseId}-agent`, review.packetFile.path);
+    return reviewer.taskId;
+  };
+  const taskId = deliver('review-1');
+  const settle = (options = {}, task = taskId) =>
+    settleClaudeNativeTask(task, undefined, { root: r.root, ...options });
+  // The Parent's record of this result; `patch` changes it before it is written.
+  const adjudicate = (patch = (record) => record) => {
+    const path = '.artifacts/plans/helper-test/r1-adjudication.json';
+    mkdirSync(join(r.root, dirname(path)), { recursive: true });
+    writeFileSync(join(r.root, dirname(path), 'check.log'), 'compared\n');
+    const evidence = `${dirname(path)}/check.log`;
+    const result = read_('.result.json');
+    const record = {
+      schema: 'review-adjudication/v1',
+      subject: 'helper-test',
+      round: 1,
+      confirm: 1,
+      reviews: [{ taskId, resultPath: pathOf('.result.json') }],
+      findings: result.findings.map((_, at) => ({
+        id: `${taskId}#${at}`,
+        severity: 'low',
+        disposition: 'deferred',
+        reason: 'issue #1',
+        downgradeBasis: { kind: 'wording-only', evidence },
+      })),
+      unjudged: result.unjudgedBehaviors.map((_, at) => ({
+        id: `${taskId}#u${at}`,
+        disposition: 'parent-checked',
+        reason: `compared: \`${evidence}\``,
+      })),
+    };
+    writeFileSync(join(r.root, path), JSON.stringify(patch(record)));
+    return path;
+  };
+  return { r, review, taskId, deliver, settle, adjudicate, pathOf, has, read: read_ };
+}
+const withLines = (result) => {
+  result.findings = [loweredFinding()];
+  result.unjudgedBehaviors = [undecidedLine(), undecidedLine({ boundary: 'outside-scope' })];
+};
+
+test('a PASS with lines to confirm stays open with a pending record (P9 R9-1)', (t) => {
+  const c = confirmReview(t, withLines);
+  const second = c.deliver('review-2');
+  const status = c.settle();
+  assert.deepEqual(
+    [status.observationErrors, c.has('.result.json'), c.has('.settled.json'), status.settledPath],
+    [[], true, false, undefined],
+    'P9 R9-1: the first settle does not close the packet',
+  );
+  assert.equal(status.confirmPath, c.pathOf('.confirm.json'), 'P9 R9-1: pending record path');
+  assert.deepEqual(status.confirmLines, [
+    {
+      id: `${c.taskId}#0`,
+      kind: 'finding',
+      baseSeverity: 'medium',
+      criteriaItem: 'swe.md S1',
+      downgrade: 'wording-only',
+    },
+    {
+      id: `${c.taskId}#u0`,
+      kind: 'unjudged',
+      boundary: 'criteria-undecided',
+      behavior: 'empty list order',
+    },
+  ]);
+  const pending = c.read('.confirm.json');
+  assert.deepEqual(
+    [pending.taskId, pending.resultPath, pending.resultDigest, pending.lines],
+    [
+      c.taskId,
+      c.pathOf('.result.json'),
+      sha256(readFileSync(join(c.r.root, c.pathOf('.result.json')))),
+      status.confirmLines,
+    ],
+  );
+  // The pending record decides whose packet it is, as the closing record does.
+  assert.ok(
+    c.settle({}, second).observationErrors.includes('review-packet-settled'),
+    'P9 R9-1: another task of the packet is refused',
+  );
+  // Settling again gives the same lines without observing the source, which the fixes have changed by then.
+  fixReviewed(c.r);
+  const again = c.settle();
+  assert.deepEqual(
+    [again.confirmLines, again.observationErrors, c.read('.confirm.json')],
+    [status.confirmLines, [], pending],
+    'P9 R9-1: repeated first settle',
+  );
+});
+
+test('a result without lines to confirm closes at the first settle as before (P9 R9-2)', (t) => {
+  const undecided = (result) => {
+    result.unjudgedBehaviors = [undecidedLine()];
+  };
+  for (const [name, change, options, valid] of [
+    [
+      'FAIL',
+      (result) => {
+        withLines(result);
+        result.verdict = 'FAIL';
+      },
+    ],
+    [
+      'default low and outside the request',
+      (result) => {
+        result.findings = [{ ...CONFIRM_LOW, criteriaItem: 'swe.md S8' }];
+        result.unjudgedBehaviors = [undecidedLine({ boundary: 'outside-scope' })];
+      },
+    ],
+    ['an observation error', withLines, { read: false }, false],
+    [
+      'a packet registered before the rule',
+      undecided,
+      { open: ({ confirm: _, ...record }) => record },
+    ],
+  ]) {
+    const c = confirmReview(t, change, options);
+    const status = c.settle();
+    assert.deepEqual(
+      [status.settledPath, c.has('.confirm.json'), c.read('.settled.json').valid],
+      [c.pathOf('.settled.json'), false, valid ?? true],
+      `P9 R9-2: ${name}`,
+    );
+  }
+  const c = confirmReview(t, (result) => {
+    result.findings = [{ ...CONFIRM_LOW, baseSeverity: 'low' }];
+  });
+  assert.equal(c.settle().lowWithoutCriterion, 1, 'P9 R9-2: a low finding nothing can check');
+  assert.ok(c.has('.settled.json'));
+});
+
+test('settle --adjudication closes the packet only when every line is settled (P9 R9-3)', (t) => {
+  const c = confirmReview(t, withLines);
+  const refused = (patch, reason, name) => {
+    assert.throws(
+      () => c.settle({ adjudication: c.adjudicate(patch) }),
+      reason,
+      `P9 R9-3: ${name}`,
+    );
+    assert.equal(c.has('.settled.json'), false, `P9 R9-3: ${name} closes nothing`);
+  };
+  assert.throws(
+    () => c.settle({ adjudication: 'sample.txt' }),
+    /review-confirm-not-pending/u,
+    'P9 R9-3: before the first settle',
+  );
+  c.settle();
+  const without = (list) => (record) => ({ ...record, [list]: record[list].slice(1) });
+  refused(without('findings'), /missing-finding/u, 'a finding without a disposition');
+  refused(without('unjudged'), /missing-unjudged/u, 'an unjudged line without a disposition');
+  refused(
+    (record) => ({
+      ...record,
+      findings: [{ ...record.findings[0], downgradeBasis: undefined }],
+    }),
+    /unconfirmed-finding/u,
+    'a lowered finding without a basis',
+  );
+  refused(
+    (record) => ({
+      ...record,
+      unjudged: [{ ...record.unjudged[0], disposition: 'out-of-scope' }, record.unjudged[1]],
+    }),
+    /unconfirmed-unjudged/u,
+    'an undecided line called out of scope',
+  );
+  refused(
+    (record) => ({ ...record, reviews: [{ ...record.reviews[0], taskId: 'other' }] }),
+    /adjudication-review-missing/u,
+    'a record of another task',
+  );
+  const copy = '.artifacts/plans/helper-test/other-result.json';
+  writeFileSync(
+    join(c.r.root, copy),
+    JSON.stringify({ ...c.read('.result.json'), confidence: 'low' }),
+  );
+  refused(
+    (record) => ({ ...record, reviews: [{ ...record.reviews[0], resultPath: copy }] }),
+    /adjudication-result-mismatch/u,
+    'a record of another result',
+  );
+  const resultFile = join(c.r.root, c.pathOf('.result.json'));
+  const bytes = readFileSync(resultFile);
+  writeFileSync(resultFile, JSON.stringify({ ...JSON.parse(bytes), confidence: 'low' }));
+  refused((record) => record, /review-result-changed/u, 'a result changed after the first settle');
+  writeFileSync(resultFile, bytes);
+
+  // The fixes changed the reviewed source, and one of them the criteria document: the second step reads neither.
+  fixReviewed(c.r);
+  writeFileSync(join(c.r.root, CRITERIA_DIR, 'swe.md'), '### S1. x\n\n- 기본 severity: `low`\n');
+  const adjudication = c.adjudicate();
+  const closed = c.settle({ adjudication });
+  assert.equal(closed.settledPath, c.pathOf('.settled.json'), 'P9 R9-3: closed');
+  assert.deepEqual(
+    { ...c.read('.settled.json'), settledAt: null },
+    {
+      taskId: c.taskId,
+      settledAt: null,
+      valid: true,
+      observationErrors: [],
+      confirm: {
+        outcome: 'confirmed',
+        lines: [
+          { id: `${c.taskId}#0`, outcome: 'confirmed' },
+          { id: `${c.taskId}#u0`, outcome: 'confirmed' },
+        ],
+        adjudication: {
+          path: adjudication,
+          digest: sha256(readFileSync(join(c.r.root, adjudication))),
+        },
+      },
+    },
+  );
+});
+
+test('a line the Parent raises closes the packet as raised and gives no PASS line (P9 R9-4)', (t) => {
+  const passLine = (c) =>
+    spawnSync(
+      process.execPath,
+      [
+        resolve(import.meta.dirname, '../../lifecycle/review-snapshot-check.mjs'),
+        '--result',
+        join(c.r.root, c.pathOf('.result.json')),
+      ],
+      { cwd: c.r.root, encoding: 'utf8' },
+    );
+  const confirmed = confirmReview(t, withLines);
+  confirmed.settle();
+  const waiting = passLine(confirmed);
+  assert.deepEqual([waiting.status, waiting.stdout], [2, ''], 'P9 R9-4: pending');
+  confirmed.settle({ adjudication: confirmed.adjudicate() });
+  assert.match(passLine(confirmed).stdout, /^- 리뷰 PASS: /u, 'P9 R9-4: confirmed');
+  for (const [name, patch] of [
+    [
+      'severity',
+      (record) => ({
+        ...record,
+        findings: [{ ...record.findings[0], severity: 'medium', downgradeBasis: undefined }],
+      }),
+    ],
+    [
+      'unjudged line',
+      (record) => ({
+        ...record,
+        unjudged: [{ ...record.unjudged[0], disposition: 'raised' }, record.unjudged[1]],
+      }),
+    ],
+  ]) {
+    const c = confirmReview(t, withLines);
+    c.settle();
+    c.settle({ adjudication: c.adjudicate(patch) });
+    assert.equal(c.read('.settled.json').confirm.outcome, 'raised', `P9 R9-4: ${name}`);
+    const run = passLine(c);
+    assert.deepEqual([run.status, run.stdout], [2, ''], `P9 R9-4: ${name} gives no line`);
+  }
+});
+
+test('a line outside the confirm list that the Parent raises stops the PASS too (P9 R9-4)', (t) => {
+  const c = confirmReview(t, (result) => {
+    withLines(result);
+    result.findings.push({ ...CONFIRM_LOW, criteriaItem: 'swe.md S8' });
+  });
+  assert.equal(c.settle().confirmLines?.length, 2, 'P9 R9-4: two lines wait');
+  const raise = (record) => ({
+    ...record,
+    findings: [
+      record.findings[0],
+      { ...record.findings[1], severity: 'medium', downgradeBasis: undefined },
+    ],
+  });
+  assert.deepEqual(c.settle({ adjudication: c.adjudicate(raise) }).confirm.lines, [
+    { id: `${c.taskId}#0`, outcome: 'confirmed' },
+    { id: `${c.taskId}#u0`, outcome: 'confirmed' },
+    { id: `${c.taskId}#1`, outcome: 'raised' },
+  ]);
+  assert.equal(c.read('.settled.json').confirm.outcome, 'raised');
+});
+
+test('a clean first settle after an invalid one waits for the confirmation (P9 R9-1)', (t) => {
+  const c = confirmReview(t, withLines, { read: false });
+  c.settle();
+  assert.equal(c.read('.settled.json').valid, false);
+  readRows(c.r, 'review-1-agent', c.review.packetFile.path);
+  assert.equal(c.settle().confirmPending, true, 'P9 R9-1: waits after an invalid settle');
+  assert.deepEqual([c.has('.confirm.json'), c.has('.settled.json')], [true, false]);
+});
+
+// One record settles every member; each review it names is held to the lines its own first settle recorded, also after
+// a fix changed the criteria document.
+test('a record that names another review is held to that review’s recorded lines (P9 R9-3)', (t) => {
+  const settledMember = (c, change) => {
+    const review = parentReview(c.r, SMALL_PARENT_SUBJECT);
+    const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: c.r.root });
+    const result = { ...structuredClone(review.resultTemplate), verdict: 'PASS' };
+    change(result);
+    dispatch(c.r, reviewer, 'review-2', JSON.stringify(result));
+    readRows(c.r, 'review-2-agent', review.packetFile.path);
+    const status = c.settle({}, reviewer.taskId);
+    return { taskId: reviewer.taskId, resultPath: status.resultPath, status };
+  };
+  const both = (member, finding) => (record) => ({
+    ...record,
+    reviews: [...record.reviews, { taskId: member.taskId, resultPath: member.resultPath }],
+    findings: [...record.findings, { ...record.findings[0], id: `${member.taskId}#0`, ...finding }],
+  });
+  const criteria = (c, severity) =>
+    writeFileSync(
+      join(c.r.root, CRITERIA_DIR, 'swe.md'),
+      ['S1', 'S8'].map((id) => `### ${id}. x\n\n- 기본 severity: \`${severity}\`\n`).join('\n'),
+    );
+
+  const pending = confirmReview(t, withLines);
+  const waits = settledMember(pending, (result) => {
+    result.findings = [loweredFinding()];
+  });
+  assert.equal(waits.status.confirmPending, true, 'P9 R9-3: the other review waits');
+  pending.settle();
+  criteria(pending, 'low');
+  assert.throws(
+    () =>
+      pending.settle({
+        adjudication: pending.adjudicate(both(waits, { downgradeBasis: undefined })),
+      }),
+    (error) => error.message.includes(`unconfirmed-finding ${waits.taskId}#0`),
+  );
+  const adjudication = pending.adjudicate(both(waits, {}));
+  for (const task of [pending.taskId, waits.taskId])
+    assert.equal(pending.settle({ adjudication }, task).confirm.outcome, 'confirmed');
+
+  const closed = confirmReview(t, withLines);
+  const done = settledMember(closed, (result) => {
+    result.findings = [{ ...CONFIRM_LOW, criteriaItem: 'swe.md S8' }];
+  });
+  assert.ok(done.status.settledPath);
+  closed.settle();
+  criteria(closed, 'medium');
+  const second = closed.adjudicate(both(done, { downgradeBasis: undefined }));
+  assert.equal(closed.settle({ adjudication: second }).confirm.outcome, 'confirmed');
+});
+
+test('the settle command takes an adjudication record for the second step (P9 R9-3)', (t) => {
+  const c = confirmReview(t, withLines);
+  c.settle();
+  const cli = (...args) =>
+    spawnSync(process.execPath, [cliPath, 'settle', '--task', c.taskId, ...args], {
+      cwd: c.r.root,
+      encoding: 'utf8',
+    });
+  const run = cli('--adjudication', c.adjudicate());
+  assert.equal(run.status, 0, `P9 R9-3: ${run.stderr}`);
+  assert.equal(JSON.parse(run.stdout).confirm.outcome, 'confirmed');
+  assert.notEqual(cli('--adjudication').status, 0);
+});
+
+test('a pending packet stays open for promotes and lets the fixes be written (P9 R9-10)', (t) => {
+  const c = confirmReview(t, withLines);
+  const packetOf = () =>
+    openPacketModule
+      .checkOpenPackets({ root: c.r.root, paths: [BOUND_INPUT] })
+      .packets.find(({ reviewId }) => reviewId === reviewIdOf(c.review));
+  const edit = () =>
+    sessionModule.guardClaudeNativeFileWrite(
+      {
+        tool_name: 'Edit',
+        tool_input: { file_path: join(c.r.root, BOUND_INPUT) },
+        cwd: c.r.root,
+      },
+      { root: c.r.root },
+    );
+  assert.equal(edit().hookSpecificOutput?.permissionDecision, 'ask', 'before the first settle');
+  c.settle();
+  const pending = packetOf();
+  assert.deepEqual([pending.state, pending.confirmPending], ['open', true], 'P9 R9-10: open');
+  assert.equal(
+    openPacketModule.main(['--root', c.r.root, '--paths', BOUND_INPUT], { log: () => {} }),
+    1,
+    'P9 R9-10: exit',
+  );
+  assert.deepEqual(edit(), {}, 'P9 R9-10: a fix is written without a prompt');
+  c.settle({ adjudication: c.adjudicate() });
+  assert.deepEqual(
+    [packetOf().state, Object.hasOwn(packetOf(), 'confirmPending')],
+    ['closed', false],
+    'P9 R9-10: closed',
+  );
+});
+
+// A native subject reviewer is settled by its judgment, so the adjudication record comes with it.
+test('a native subject PASS with lines to confirm needs an adjudication record in its judgment (P9 R9-3)', (t) => {
+  const r = settledSubject(t);
+  const review = reviewOf(r);
+  const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
+  const delivered = structuredClone(review.resultTemplate);
+  delivered.acceptanceCoverage = delivered.acceptanceCoverage.map((entry) => ({
+    ...entry,
+    sourceRefs: ['sample.txt'],
+    evidenceRefs: ['runner:node --test'],
+    gap: null,
+  }));
+  Object.assign(delivered, {
+    verdict: 'PASS',
+    confidence: 'high',
+    unjudgedBehaviors: [undecidedLine()],
+  });
+  dispatch(r, reviewer, 'review-1', JSON.stringify(delivered));
+  const observed = settleClaudeNativeTask(reviewer.taskId, undefined, { root: r.root });
+  assert.deepEqual(
+    observed.confirmLines?.map(({ id }) => id),
+    [`${reviewer.taskId}#u0`],
+    'P9 R9-3: the observation names the lines',
+  );
+  const settled = join(r.root, `${PACKET_DIR}/${reviewIdOf(review)}.settled.json`);
+  const judge = (extra) =>
+    settleClaudeNativeTask(
+      reviewer.taskId,
+      judgment(reviewer, 'terminal review result delivered for the frozen packet', extra),
+      { root: r.root },
+    );
+  assert.throws(() => judge(), /review-adjudication-required/u, 'P9 R9-3: no record');
+  const dir = '.artifacts/plans/helper-test';
+  mkdirSync(join(r.root, dir), { recursive: true });
+  writeFileSync(join(r.root, dir, 'native-result.json'), JSON.stringify(delivered));
+  writeFileSync(join(r.root, dir, 'check.log'), 'compared\n');
+  const record = (disposition, resultPath = `${dir}/native-result.json`) => {
+    writeFileSync(
+      join(r.root, dir, 'native-adjudication.json'),
+      JSON.stringify({
+        schema: 'review-adjudication/v1',
+        subject: 'helper-test',
+        round: 1,
+        confirm: 1,
+        reviews: [{ taskId: reviewer.taskId, resultPath }],
+        findings: [],
+        unjudged: [
+          {
+            id: `${reviewer.taskId}#u0`,
+            disposition,
+            reason: `compared: \`${dir}/check.log\``,
+          },
+        ],
+      }),
+    );
+    return { reviewAdjudication: `${dir}/native-adjudication.json` };
+  };
+  assert.throws(() => judge(record('follow-up')), /unconfirmed-unjudged/u, 'P9 R9-3: unconfirmed');
+  writeFileSync(
+    join(r.root, dir, 'other.json'),
+    JSON.stringify({ ...delivered, confidence: 'low' }),
+  );
+  assert.throws(
+    () => judge(record('parent-checked', `${dir}/other.json`)),
+    /adjudication-result-mismatch/u,
+    'P9 R9-3: another result',
+  );
+  assert.equal(existsSync(settled), false, 'P9 R9-3: nothing is closed');
+  const link = () =>
+    settleClaudeNativeTask(
+      r.subject.taskId,
+      judgment(r.subject, 'sample.txt analyzed', { reviewerTaskId: reviewer.taskId }),
+      { root: r.root },
+    );
+  assert.equal(judge(record('raised')).valid, true);
+  assert.equal(JSON.parse(readFileSync(settled, 'utf8')).confirm.outcome, 'raised');
+  assert.throws(
+    link,
+    /review-confirm-raised/u,
+    'P9 R9-4: a raised PASS does not finish its subject',
+  );
+  assert.equal(judge(record('parent-checked')).valid, true);
+  assert.equal(JSON.parse(readFileSync(settled, 'utf8')).confirm.outcome, 'confirmed');
+  assert.equal(link().valid, true);
 });

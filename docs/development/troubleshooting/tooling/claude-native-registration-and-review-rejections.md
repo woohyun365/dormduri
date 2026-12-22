@@ -459,6 +459,11 @@
 - `review-packet-settled`는 그 packet을 다른 Parent reviewer task가 이미 정산한 것입니다(같은 reviewerSpec을 다시 등록함). 결과
   파일과 닫힘 기록은 첫 정산의 것이고 이 task는 쓰지 않습니다. 이 task를 `release --task <taskId> --ended`로 해제하고, 다시
   리뷰할 때는 `review-run`으로 새 review를 만듭니다.
+- 첫 `settle --task` 출력이 `confirmPending: true`면 오류가 아니라 PASS에 확정할 줄이 있는 것입니다. 처분 기록을 쓰고
+  `settle --task <taskId> --adjudication <파일>`로 닫습니다. 그 단계의 거부는 사유가 가리키는 것을 고칩니다:
+  `review-adjudication-invalid`는 위반 줄의 처분, `adjudication-review-missing`·`adjudication-result-mismatch`는 처분 기록
+  `reviews[]`의 task id와 결과 경로입니다. `review-result-changed`면 결과 파일을 고치지 말고 `review-run`으로 다시 리뷰합니다. 규칙은
+  [정산 결과 파일과 packet 닫힘](../../agent-workflows/adapters/claude-same-host-review.md#정산-결과-파일과-packet-닫힘)이 소유합니다.
 - `review-prompt-changed`·`review-prompt-unbound`는 prompt나 기록을 고쳐 맞추지 않습니다. `review` 출력의 `reviewerSpec`(그룹이면
   구성원 각자의 spec)을 그대로 `prepare`하고, 바꿀 것이 있으면 `review`를 다시 만듭니다.
 - `local-state-path`는 그 경로를 `paths`에서 빼고 리뷰 대상인 추적 파일만 줍니다. `path-not-repository-relative`는 저장소 root 기준

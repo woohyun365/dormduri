@@ -9,10 +9,10 @@
 //
 // Usage: node scripts/ci/lifecycle/review-snapshot-check.mjs --result <review result JSON>
 // Prints the `- 리뷰 PASS: …` line of a PASS result. Exit 0 = printed, 2 = input error (unreadable file, not a PASS,
-// malformed snapshot).
+// malformed snapshot, a PASS whose lines wait for the Parent's confirmation or were raised).
 
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -177,6 +177,24 @@ export function reviewPassLine(result) {
   return `- 리뷰 PASS: ${value}`;
 }
 
+// A Claude settlement leaves `<reviewId>.confirm.json` beside the result of a PASS with lines the Parent confirms, and
+// its closing record `<reviewId>.settled.json` says how they were settled. Only a confirmed PASS is the PR's PASS. A
+// result without that pending record, or copied elsewhere, is not checked.
+function checkConfirmed(resultPath) {
+  const beside = (suffix) => resultPath.replace(/\.result\.json$/u, suffix);
+  if (beside('') === resultPath || !existsSync(beside('.confirm.json'))) return;
+  const settled = existsSync(beside('.settled.json'))
+    ? JSON.parse(readFileSync(beside('.settled.json'), 'utf8'))
+    : null;
+  const outcome = settled?.confirm?.outcome;
+  if (outcome === 'raised')
+    throw new TypeError('Parent가 확정에서 올린 줄이 있는 PASS(raised): 고친 뒤 다음 회차로 감');
+  if (outcome !== 'confirmed')
+    throw new TypeError(
+      '확정 대기 중인 PASS: settle --task <id> --adjudication <처분 기록>으로 먼저 닫음',
+    );
+}
+
 const isDirectExecution =
   process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
 
@@ -187,6 +205,7 @@ if (isDirectExecution) {
       options: { result: { type: 'string' } },
     });
     if (!values.result) throw new TypeError('--result 없음');
+    checkConfirmed(values.result);
     process.stdout.write(`${reviewPassLine(JSON.parse(readFileSync(values.result, 'utf8')))}\n`);
   } catch (error) {
     process.stderr.write(`review-snapshot-check: ${error.message}\n`);

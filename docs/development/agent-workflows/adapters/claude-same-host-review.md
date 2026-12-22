@@ -392,13 +392,36 @@ packet을 처음 정산한 Parent reviewer task의 것입니다. 같은 packet�
 등록한 task)의 `settle --task`는 둘 다 쓰지 않고 `resultPath` null과 `review-packet-settled`를 냅니다. 다시 리뷰할 때는
 `review-run`으로 새 review를 만듭니다.
 
-등록은 packet마다 같은 디렉터리에 열림 기록 `<reviewId>.open.json`(`reviewId`, 닫힘 기록 이름 `closedBy`)을 씁니다. Reviewer
-정산이 끝나면 같은 디렉터리에 닫힘 기록 `<reviewId>.settled.json`(`taskId`·`settledAt`·`valid`·`observationErrors`)을
-씁니다. Parent reviewer는 완료 관측이 있는 `settle --task`, native subject reviewer는 판정을 준 `settle --task --judgment`가
+등록은 packet마다 같은 디렉터리에 열림 기록 `<reviewId>.open.json`(`reviewId`, 닫힘 기록 이름 `closedBy`, 확정 규칙 표시
+`confirm: 1`)을 씁니다. Reviewer 정산이 끝나면 같은 디렉터리에 닫힘 기록 `<reviewId>.settled.json`(`taskId`·`settledAt`·`valid`·
+`observationErrors`, 확정할 줄이 있던 PASS면 `confirm`)을 씁니다. Parent reviewer는 완료 관측이 있는 `settle --task`(확정할 줄이 있으면
+아래 2단계), native subject reviewer는 판정을 준 `settle --task --judgment`가
 정산의 끝이고, 같은 reviewer를 다시 정산하면(native subject reviewer를 다시 판정하는 경우) 마지막 정산으로 다시 씁니다. 완료
 관측이 없어 거부된 정산이나 native subject reviewer의 관측 정산은 쓰지 않습니다.
 
-열린 리뷰 packet은 `<reviewId>.inputs.json`이 있고 아래 규칙으로 닫히지 않은 것입니다. 기준 task는 그 packet을 가리키는
+열림 기록에 `confirm: 1`이 있는 packet의 PASS에 [확정할 줄](../qa.md#pass-확정)이 있으면 정산은 두 단계입니다. 기본 severity는 정산할
+때의 기준 문서에서 읽습니다. 표시가 없는 packet(이 규칙 전에 등록), PASS가 아닌 결과, 관측 오류가 있는 결과, 확정할 줄이 없는 PASS는
+한 단계로 닫습니다.
+
+1. `settle --task <taskId>`는 결과 파일을 쓰고, 닫힘 기록 대신 대기 기록 `<reviewId>.confirm.json`(`taskId`, 결과 경로와 digest,
+   관측 결과, 확정할 줄 `lines`)을 씁니다. 출력은 `confirmPending: true`, `confirmPath`, `confirmLines`, 확인할 수 없는 `low` 수
+   `lowWithoutCriterion`입니다. 다시 부르면 관측하지 않고 같은 줄을 냅니다. 대기 기록도 packet을 처음 정산한 task를 정하므로 같은
+   packet의 다른 task는 `review-packet-settled`입니다.
+2. `settle --task <taskId> --adjudication <처분 기록>`은 대기 기록, 결과 파일, 처분 기록만 읽고 지금 source는 보지 않습니다. 처분 기록이
+   이 task와 같은 결과를 가리키고 확정 규칙을 켠 [처분 기록 검사](../review-criteria/README.md#처분-기록)의 위반이 0이면 닫힘 기록에
+   `confirm`(`outcome`, 줄마다의 결과 `lines`, 처분 기록 경로와 digest)을 씁니다. 줄을 하나라도 올렸으면 `outcome`이 `raised`이고 그 PASS는
+   쓰지 않습니다. 거부 사유는 `review-confirm-not-pending`·`review-result-changed`·`review-adjudication-unreadable`·
+   `adjudication-review-missing`·`adjudication-result-mismatch`·`review-adjudication-invalid`입니다.
+
+Native subject reviewer는 판정 정산이 한 번뿐이므로 확정할 줄이 있으면 판정에 `reviewAdjudication`이 있어야 하고
+(`review-adjudication-required`) 같은 검사를 지나야 합니다. 결과가 `raised`면 그 reviewer를 연결한 subject 정산은
+`review-confirm-raised`로 거부됩니다. `review-snapshot-check.mjs --result`는 결과 파일 옆에 대기 기록이 있고 확정되지 않았거나
+`raised`인 PASS의 줄을 만들지 않습니다(다른 곳에 복사한 결과 파일은 알 수 없음). `complete`를 직접 부르는 경로는 packet을 닫지 않으므로
+이 규칙 밖입니다.
+
+열린 리뷰 packet은 `<reviewId>.inputs.json`이 있고 아래 규칙으로 닫히지 않은 것입니다. 대기 기록만 있는 packet도 열린
+packet이고 `confirmPending: true`가 붙습니다. 그래서 promote와 이동은 확정할 때까지 막히고, main thread의 파일 쓰기 확인은 이 표시가
+있는 packet을 건너뜁니다(결함을 고치는 편집마다 묻지 않으려는 것). 기준 task는 그 packet을 가리키는
 reviewer task(Parent reviewer는 prompt의 `KNU_REVIEW_PACKET_FILE:` 줄, native subject reviewer는 packet id
 `review-<reviewId>`) 가운데 무효 기록이 없고(task 디렉터리에 `observation-error.json`이 없음. release·대체 등록·관측 오류가
 쓰는 기록) 가장 나중에 등록(`issuedAt`)한 task이고, 기준 task가 없으면 열린 packet이 아닙니다. 열림 기록이 있는 packet은

@@ -15,6 +15,7 @@ import {
   readFileSync,
   readlinkSync,
   realpathSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -25,6 +26,7 @@ import { buildTaskEnvelope } from '../common/intake-policy.mjs';
 import { validateCrossModelPacket } from '../common/index.mjs';
 import {
   loadReviewCriteriaCatalog,
+  reviewCriteriaSeverities,
   selectReviewCriteria,
 } from '../common/review-criteria-selection.mjs';
 import {
@@ -34,6 +36,8 @@ import {
 } from '../common/review-context-inputs.mjs';
 import {
   SCHEMA as ADJUDICATION_SCHEMA,
+  confirmLines,
+  confirmResult,
   validateAdjudication,
 } from '../common/review-adjudication.mjs';
 import { PLAN_ROOT } from '../common/plan-store.mjs';
@@ -1772,7 +1776,8 @@ const packetDigest = (bytes) => `sha256:${createHash('sha256').update(bytes).dig
 // record (<reviewId>.scope.json), for a round with a carried runner record its carry record (<reviewId>.carry.json),
 // and the packet's opening record (<reviewId>.open.json: the settled record closes
 // this packet, which tells it apart from a packet an earlier helper registered). Settling a reviewer adds, for a
-// Parent reviewer, its parsed result (<reviewId>.result.json) and, for both paths, the record that closes the packet
+// Parent reviewer, its parsed result (<reviewId>.result.json) and, while its PASS waits for the Parent's confirmation,
+// the pending record (<reviewId>.confirm.json), and, for both paths, the record that closes the packet
 // (<reviewId>.settled.json).
 function reviewPacketPath(root, reviewId, suffix = '.json') {
   if (typeof reviewId !== 'string' || !REVIEW_PACKET_ID.test(reviewId))
@@ -3895,9 +3900,22 @@ function reviewExtractChecks(state, root) {
 const RESULT_SUFFIX = '.result.json';
 const SETTLED_SUFFIX = '.settled.json';
 const OPEN_SUFFIX = '.open.json';
+const CONFIRM_SUFFIX = '.confirm.json';
 // The opening record names the closing record, so a packet with it is open until <reviewId>.settled.json exists.
+// `confirm: 1` says a PASS of this packet closes only when the Parent has settled every line to confirm (OSS-RL P9);
+// a packet registered without it is settled in one step.
 const openingRecord = (reviewId) =>
-  `${JSON.stringify({ reviewId, closedBy: `${reviewId}${SETTLED_SUFFIX}` }, null, 2)}\n`;
+  `${JSON.stringify({ reviewId, closedBy: `${reviewId}${SETTLED_SUFFIX}`, confirm: 1 }, null, 2)}\n`;
+// A record beside the packet: undefined without the file, null when it cannot be read.
+function packetRecord(root, reviewId, suffix) {
+  const full = join(root, reviewPacketPath(root, reviewId, suffix).path);
+  if (!existsSync(full)) return undefined;
+  try {
+    return JSON.parse(readFileSync(full, 'utf8'));
+  } catch {
+    return null;
+  }
+}
 // A Parent reviewer's response is its result when it is one text whose result JSON text (the whole text, or the one
 // fenced block that ends it: claudeResultJsonText) is one JSON object of this review's result template (schemaVersion,
 // packet id, verdict, findings); anything else is no result, as on the native subject path. The read names the JSON
@@ -3928,26 +3946,30 @@ function parentReviewResult(content, reviewId) {
     Array.isArray(result.findings);
   return { result: valid ? result : null, read };
 }
-// The task the packet's closing record names: undefined without the record, null when it cannot be read.
+// The task that settled the packet first, by its closing record or, while that is missing, its pending record:
+// undefined without either, null when the record cannot be read.
 function packetSettledBy(root, reviewId) {
-  const full = join(root, reviewPacketPath(root, reviewId, SETTLED_SUFFIX).path);
-  if (!existsSync(full)) return undefined;
-  try {
-    const { taskId } = JSON.parse(readFileSync(full, 'utf8'));
-    return typeof taskId === 'string' ? taskId : null;
-  } catch {
-    return null;
-  }
+  const settled = packetRecord(root, reviewId, SETTLED_SUFFIX);
+  const record = settled === undefined ? packetRecord(root, reviewId, CONFIRM_SUFFIX) : settled;
+  if (record === undefined) return undefined;
+  return typeof record?.taskId === 'string' ? record.taskId : null;
 }
 
 // Closes a review packet: a finished settlement writes <reviewId>.settled.json (task, settle time, valid, observation
 // errors). A later settlement replaces it, so the record is the latest settlement: the same reviewer settled again, or
 // for a native subject reviewer another task of the same packet (a Parent reviewer packet another task settled is
 // refused before this, review-packet-settled). A target that is not a regular file is refused as for the packet files.
-function closeReviewPacket(root, reviewId, taskId, { valid, errors }) {
+// `confirm` is how the Parent settled the lines of a PASS that had some (settledConfirm).
+function closeReviewPacket(root, reviewId, taskId, { valid, errors, confirm }) {
   const { path } = reviewPacketPath(root, reviewId, SETTLED_SUFFIX);
   const bytes = `${JSON.stringify(
-    { taskId, settledAt: new Date().toISOString(), valid, observationErrors: errors },
+    {
+      taskId,
+      settledAt: new Date().toISOString(),
+      valid,
+      observationErrors: errors,
+      ...(confirm ? { confirm } : {}),
+    },
     null,
     2,
   )}\n`;
@@ -3955,6 +3977,127 @@ function closeReviewPacket(root, reviewId, taskId, { valid, errors }) {
   if (existsSync(full) && lstatSync(full).isFile()) writeFileSync(full, bytes, { mode: 0o600 });
   else writeClaudeReviewPacket(root, reviewId, bytes, SETTLED_SUFFIX);
   return path;
+}
+// The lines of a result the Parent confirms before its PASS stands (review-adjudication.mjs confirmLines), or null when
+// the packet does not carry the rule or the result is not a PASS.
+function reviewConfirmLines(root, reviewId, taskId, result) {
+  if (result?.verdict !== 'PASS' || !Array.isArray(result.findings)) return null;
+  if (reviewId === undefined || packetRecord(root, reviewId, OPEN_SUFFIX)?.confirm !== 1)
+    return null;
+  return confirmLines(taskId, result, reviewCriteriaSeverities(root));
+}
+// The pending record of a Parent reviewer task: its PASS has lines to confirm and the first settle has read it. It stays
+// beside the closing record, so either step can be asked again.
+function pendingConfirm(root, taskId) {
+  const reviewId = claudeReviewPromptId(root, reviewerTaskPrompt(root, taskId));
+  if (reviewId === undefined) return null;
+  const record = packetRecord(root, reviewId, CONFIRM_SUFFIX);
+  return record?.taskId === taskId ? record : null;
+}
+// What the first settle shows for a pending record, now or asked again: the stored observation and the lines, and the
+// Parent's settlement once the second step has closed the packet.
+function pendingStatus(root, { reviewId, observation, lines, lowWithoutCriterion }) {
+  const closed = packetRecord(root, reviewId, SETTLED_SUFFIX);
+  return {
+    ...observation,
+    confirmPath: reviewPacketPath(root, reviewId, CONFIRM_SUFFIX).path,
+    confirmPending: closed === undefined,
+    confirmLines: lines,
+    lowWithoutCriterion,
+    ...(closed
+      ? {
+          confirm: closed.confirm,
+          settledPath: reviewPacketPath(root, reviewId, SETTLED_SUFFIX).path,
+        }
+      : {}),
+  };
+}
+// How the Parent's adjudication record settles the lines of one PASS result. The record has to name this task with this
+// result (`sameResult` of the read result file) and pass the record check with the confirm rule on, which holds every
+// review it names to its lines: another member's are the ones its own first settle recorded, none when that settle
+// closed its packet, and else read from the criteria documents.
+function settledConfirm(root, { taskId, result, lines, adjudication, sameResult }) {
+  const input = previousInput(root, adjudication);
+  const record = input.value;
+  if (input.issue || record === null || typeof record !== 'object' || Array.isArray(record))
+    throw new TypeError(
+      `review-adjudication-unreadable: ${adjudication} is not a repository file with a ${ADJUDICATION_SCHEMA} record`,
+    );
+  const review = Array.isArray(record.reviews)
+    ? record.reviews.find((entry) => entry?.taskId === taskId)
+    : undefined;
+  if (!review)
+    throw new TypeError(`adjudication-review-missing: ${input.path} names no review ${taskId}`);
+  if (!sameResult(previousInput(root, review.resultPath)))
+    throw new TypeError(
+      `adjudication-result-mismatch: ${review.resultPath} is not the result of ${taskId}`,
+    );
+  const linesOf = (id) => {
+    if (id === taskId) return lines;
+    const pending = pendingConfirm(root, id);
+    if (pending) return pending.lines;
+    const reviewId = claudeReviewPromptId(root, reviewerTaskPrompt(root, id));
+    const settled =
+      reviewId === undefined ? undefined : packetRecord(root, reviewId, SETTLED_SUFFIX);
+    return settled?.taskId === id && !settled.confirm ? [] : undefined;
+  };
+  const violations = validateAdjudication(
+    record,
+    (resultPath) => {
+      const read = previousInput(root, resultPath);
+      if (read.issue) throw new Error(read.issue);
+      return read.value;
+    },
+    { root, confirm: true, linesOf },
+  );
+  if (violations.length)
+    throw new TypeError(
+      `review-adjudication-invalid: ${violations
+        .map((v) => `${v.kind}${v.id ? ` ${v.id}` : ''}: ${v.detail}`)
+        .join('; ')}`,
+    );
+  return {
+    ...confirmResult(record, taskId, result, lines, root),
+    adjudication: { path: input.path, digest: input.digest },
+  };
+}
+// The second step of a pending settlement. It reads the pending record, the result file and the adjudication record
+// only, never the current source, so the Parent may fix the findings before or after it.
+function settlePendingConfirm(taskId, adjudication, root) {
+  const pending = pendingConfirm(root, taskId);
+  if (!pending)
+    throw new TypeError(
+      'review-confirm-not-pending: --adjudication closes a Parent reviewer PASS whose first settle --task left lines to confirm; a native subject reviewer gives the record as reviewAdjudication in its --judgment',
+    );
+  const { reviewId, resultPath, resultDigest, lines } = pending;
+  const result = previousInput(root, resultPath);
+  if (result.digest !== resultDigest)
+    throw new TypeError(
+      `review-result-changed: ${resultPath} is not the result the first settle wrote`,
+    );
+  const confirm = settledConfirm(root, {
+    taskId,
+    result: result.value,
+    lines,
+    adjudication,
+    sameResult: ({ digest }) => digest === resultDigest,
+  });
+  const settledPath = closeReviewPacket(root, reviewId, taskId, {
+    valid: true,
+    errors: [],
+    confirm,
+  });
+  return { taskId, resultPath, confirm, settledPath, dispatchAuthorized: false };
+}
+// The JSON result a delivered response holds, read as the completion reads it: the whole text or the one fenced block
+// that ends it (#1268). Undefined without one; complete reports the missing result.
+function deliveredResult(response) {
+  try {
+    const { json } = claudeResultJsonText(response.content[0].text);
+    return json === null ? undefined : JSON.parse(json);
+  } catch {
+    return undefined;
+  }
 }
 // The confirm comparison of a carried round (carriedFrom): a registered prompt with a carried record line, a prompt
 // record binding a carry record or a carry record in the packet directory asks for the carry record its prompt record
@@ -4054,6 +4197,8 @@ function carryConfirmErrors(root, prompt, reviewId) {
   return errors;
 }
 function settlementStatus(taskId, root) {
+  const pending = pendingConfirm(root, taskId);
+  if (pending) return pendingStatus(root, pending);
   const state = observeClaudeNativeTask(taskId, { root });
   if (state.errors.includes('no-completion-observation'))
     throw new TypeError(
@@ -4096,6 +4241,8 @@ function settlementStatus(taskId, root) {
   // A Parent reviewer is settled here: its response is read as the result JSON and written beside the packet,
   // and the packet is closed. A native subject reviewer is settled by its judgment.
   let resultPath;
+  let resultDigest;
+  let confirm = null;
   let resultParseError = null;
   let resultShape = null;
   let settledPath;
@@ -4120,14 +4267,16 @@ function settlementStatus(taskId, root) {
         ? { result: null, read: null }
         : parentReviewResult(content, parentReviewId);
     const { result } = parsed;
-    resultPath = result
+    ({ path: resultPath, digest: resultDigest } = result
       ? writeClaudeReviewPacket(
           root,
           parentReviewId,
           `${JSON.stringify(result, null, 2)}\n`,
           RESULT_SUFFIX,
-        ).path
-      : null;
+        )
+      : { path: null });
+    // Only a PASS that stands otherwise waits for the Parent: with an observation error it closes as invalid.
+    if (!state.errors.length) confirm = reviewConfirmLines(root, parentReviewId, taskId, result);
     if (!result && !carryErrors.length) {
       state.errors.push('review-result-unparsed');
       // A result JSON text that is not JSON names where JSON.parse stopped (KNU-CFG 14③ goal 19), inside the fenced
@@ -4138,7 +4287,13 @@ function settlementStatus(taskId, root) {
     // The shape a result was read from is named when it was fenced or when no result was read (#1268).
     if (parsed.read && (parsed.read.shape.fenceLines > 0 || !result))
       resultShape = parsed.read.shape;
-  }
+  } else if (record.independentReview && !state.errors.length)
+    confirm = reviewConfirmLines(
+      root,
+      taskReviewId(root, record),
+      taskId,
+      deliveredResult(state.observation.response),
+    );
   let judgmentTemplatePath = null;
   let quoteCheckResponsePath = null;
   // A reviewer without a native subject is judged by the Parent from this settle observation.
@@ -4179,12 +4334,13 @@ function settlementStatus(taskId, root) {
       if (error.code !== 'EEXIST') throw error; // Keep the Lead's edits.
     }
   }
-  if (parentReviewId !== undefined && !packetTaken)
+  const waits = parentReviewer && confirm?.lines.length > 0;
+  if (parentReviewId !== undefined && !packetTaken && !waits)
     settledPath = closeReviewPacket(root, parentReviewId, taskId, {
       valid: state.errors.length === 0,
       errors: state.errors,
     });
-  return {
+  const status = {
     taskId,
     responseDigest: state.observation.responseDigest,
     response: content?.length === 1 && content[0]?.type === 'text' ? content[0].text : content,
@@ -4207,12 +4363,48 @@ function settlementStatus(taskId, root) {
     ...(parentReviewer ? { resultPath } : {}),
     ...(resultParseError ? { resultParseError } : {}),
     ...(resultShape ? { resultShape } : {}),
+    ...(confirm
+      ? { confirmLines: confirm.lines, lowWithoutCriterion: confirm.lowWithoutCriterion }
+      : {}),
     ...(settledPath ? { settledPath } : {}),
     dispatchAuthorized: false,
   };
+  if (!waits) return status;
+  // An earlier settle of this task may have closed the packet with an observation error that is gone now.
+  if (settledBy === taskId)
+    rmSync(join(root, reviewPacketPath(root, parentReviewId, SETTLED_SUFFIX).path), {
+      force: true,
+    });
+  const { response, ...observation } = status;
+  const waiting = {
+    reviewId: parentReviewId,
+    taskId,
+    resultPath,
+    resultDigest,
+    observedAt: new Date().toISOString(),
+    ...confirm,
+    observation,
+  };
+  writeClaudeReviewPacket(
+    root,
+    parentReviewId,
+    `${JSON.stringify(waiting, null, 2)}\n`,
+    CONFIRM_SUFFIX,
+  );
+  return { response, ...pendingStatus(root, waiting) };
 }
-export function settleClaudeNativeTask(taskId, judgment, { root = process.cwd() } = {}) {
+// `adjudication` (a record path) asks for the second step of a pending PASS instead of an observation or a judgment.
+export function settleClaudeNativeTask(
+  taskId,
+  judgment,
+  { root = process.cwd(), adjudication } = {},
+) {
   root = realpathSync(root);
+  if (adjudication !== undefined) {
+    if (judgment !== undefined)
+      fail('invalid settle judgment', ['judgment-and-adjudication: give one of them']);
+    return settlePendingConfirm(taskId, adjudication, root);
+  }
   if (judgment === undefined) return settlementStatus(taskId, root);
   const issues = [];
   if (!judgment || typeof judgment !== 'object' || Array.isArray(judgment))
@@ -4265,23 +4457,28 @@ export function settleClaudeNativeTask(taskId, judgment, { root = process.cwd() 
   // built is refused here as well as in the settle observation. A subject settled with its reviewer checks
   // that reviewer's extracts again: a change after the reviewer settled stops the subject too.
   // A reviewer id that names no task this checkout can observe adds no extract check here.
-  const linkedExtractErrors = (id) => {
-    let linked;
+  let linked = null;
+  if (!reviewer && typeof judgment.reviewerTaskId === 'string')
     try {
-      linked = observeClaudeNativeTask(id, { root });
+      linked = observeClaudeNativeTask(judgment.reviewerTaskId, { root });
     } catch {
-      return [];
+      /* complete names an unreadable reviewer. */
     }
-    return reviewExtractChecks(linked, root).errors;
-  };
-  const changed = reviewer
-    ? reviewExtractChecks(state, root).errors
-    : typeof judgment.reviewerTaskId === 'string'
-      ? linkedExtractErrors(judgment.reviewerTaskId)
-      : [];
+  const reviewed = reviewer ? state : linked;
+  const changed = reviewed ? reviewExtractChecks(reviewed, root).errors : [];
   if (changed.length)
     throw new TypeError(
       `${changed.join(',')}: a review extract differs from its prompt record; build a new review and review again`,
+    );
+  const linkedReviewId = linked ? taskReviewId(root, linked.record) : undefined;
+  const linkedClosing =
+    linkedReviewId === undefined ? undefined : packetRecord(root, linkedReviewId, SETTLED_SUFFIX);
+  if (
+    linkedClosing?.taskId === judgment.reviewerTaskId &&
+    linkedClosing?.confirm?.outcome === 'raised'
+  )
+    throw new TypeError(
+      `review-confirm-raised: the Parent raised a line of the PASS of ${judgment.reviewerTaskId}; fix it and review again`,
     );
   const lane = prepareClaudeWorkflow({
     ...record.input,
@@ -4312,25 +4509,36 @@ export function settleClaudeNativeTask(taskId, judgment, { root = process.cwd() 
       : { reviewAdjudication: judgment.reviewAdjudication }),
     ...(judgment.quoteCheck === undefined ? {} : { quoteCheck: judgment.quoteCheck }),
   };
+  const reviewId = reviewer ? taskReviewId(root, record) : undefined;
+  let confirm;
   if (record.independentReview) {
-    try {
-      // Read as the completion reads it: the whole text or the one fenced block that ends it (#1268).
-      const { json } = claudeResultJsonText(observation.response.content[0].text);
-      if (json !== null) submitted.reviewResult = JSON.parse(json);
-    } catch {
-      /* complete reports the missing delivered JSON result. */
+    const result = deliveredResult(observation.response);
+    if (result !== undefined) submitted.reviewResult = result;
+    const lines = state.errors.length
+      ? []
+      : (reviewConfirmLines(root, reviewId, taskId, result)?.lines ?? []);
+    if (lines.length) {
+      if (judgment.reviewAdjudication === undefined)
+        throw new TypeError(
+          `review-adjudication-required: this PASS has lines to confirm (${lines.map(({ id }) => id).join(', ')}); give the adjudication record path as reviewAdjudication`,
+        );
+      confirm = settledConfirm(root, {
+        taskId,
+        result,
+        lines,
+        adjudication: judgment.reviewAdjudication,
+        sameResult: ({ value }) => isDeepStrictEqual(value, result),
+      });
     }
   }
   const completed = completeClaudeNativeTask(taskId, submitted, { root });
   // A native subject reviewer's settlement ends with this judgment, which closes its packet.
-  const reviewId = /^review-([a-z0-9]{8}-[a-f0-9]{8})$/u.exec(
-    record.independentReview?.packet?.packetId,
-  )?.[1];
   const settledPath =
-    reviewer && reviewId !== undefined
+    reviewId !== undefined
       ? closeReviewPacket(root, reviewId, taskId, {
           valid: completed.valid === true,
           errors: completed.errors ?? [],
+          confirm,
         })
       : undefined;
   return { ...completed, submitted, ...(settledPath ? { settledPath } : {}) };

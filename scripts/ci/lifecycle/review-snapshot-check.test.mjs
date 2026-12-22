@@ -416,3 +416,32 @@ test('the PASS line CLI writes none for a clean snapshot and refuses a result th
   assert.equal(adapterHead.status, 2);
   assert.match(adapterHead.stderr, /reviewedSnapshot\.headSHA/u);
 });
+
+// P9 R9-4: a PASS whose lines wait for the Parent's confirmation (the pending record beside the result, no closing record)
+// or that the Parent raised cannot be the PR's PASS line.
+test('the PASS line CLI refuses a PASS that waits for confirmation or was raised (P9 R9-4)', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'knu-review-confirm-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const beside = (suffix, value) =>
+    writeFileSync(join(root, `c542b64e-32855c6a${suffix}`), JSON.stringify(value));
+  beside('.result.json', JSON.parse(readFileSync(resultFixture('claude-pass.json'), 'utf8')));
+  const run = () =>
+    spawnSync(
+      process.execPath,
+      [checkScript, '--result', join(root, 'c542b64e-32855c6a.result.json')],
+      { encoding: 'utf8' },
+    );
+  assert.equal(run().status, 0, 'a result without a pending record');
+  beside('.confirm.json', { lines: [{ id: 't#0' }] });
+  for (const [name, closing, reason] of [
+    ['pending', null, /확정 대기/u],
+    ['raised', { confirm: { outcome: 'raised' } }, /raised/u],
+  ]) {
+    if (closing) beside('.settled.json', closing);
+    const refused = run();
+    assert.deepEqual([refused.status, refused.stdout], [2, ''], `P9 R9-4: ${name}`);
+    assert.match(refused.stderr, reason, `P9 R9-4: ${name}`);
+  }
+  beside('.settled.json', { confirm: { outcome: 'confirmed' } });
+  assert.match(run().stdout, /^- 리뷰 PASS: /u, 'P9 R9-4: confirmed');
+});

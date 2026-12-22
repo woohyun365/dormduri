@@ -62,11 +62,20 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
   그 task의 결과는 쓸 수 없으므로 다시 등록해 재리뷰합니다.
 - Coverage gap이 있는 단일 reviewer FAIL은 완료된 리뷰로 기록되지 않습니다. 재리뷰하거나 Parent가 교차 참조로 마감합니다.
   1회차 그룹 구성원은 아래 처분 기록 규칙만 따릅니다.
+- PASS 확정([QA PASS 확정](../../../docs/development/agent-workflows/qa.md#pass-확정)): PASS에 확정할 줄이 있으면 Parent reviewer의 첫
+  `settle --task`는 packet을 닫지 않고 `confirmPending: true`와 `confirmPath`(대기 기록), `confirmLines`(확정할 줄. `downgrade`가
+  `missing`이면 낮춤 근거가 없거나 받는 종류가 아님)를 냅니다. 아래 처분 기록을 쓴 뒤
+  `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native settle --task <taskId> --adjudication <absolute-adjudication-path>)`로
+  닫습니다. 이 단계는 지금 source를 보지 않으므로 결함을 고치기 전이나 뒤 어느 때든 부릅니다. 그룹은 구성원마다 첫 정산을 끝내고 처분
+  기록 하나를 쓴 뒤 구성원마다 부릅니다. 출력 `confirm.outcome`이 `raised`면 그 PASS를 쓰지 않고, 고친 뒤 다음 회차로 갑니다. 닫지
+  않았거나 `raised`인 PASS로는 PR의 `리뷰 PASS` 줄을 만들 수 없습니다. Native subject reviewer는 첫 `settle` 결과에 `confirmLines`가
+  있으면 처분 기록을 먼저 쓰고 그 root 기준 경로를 판정 파일 `reviewAdjudication`에 적습니다(없으면 `review-adjudication-required`).
 
 ## 회차 처분 기록
 
 - 회차마다 `r<N>-adjudication.json`(`review-adjudication/v1`)을 계획 증거 위치에 써서
-  `node scripts/htyc.mjs common:review-adjudication <파일>`이 exit 0인지 확인합니다. PR 본문 처분 집계는 모든 회차 기록을 함께
+  `node scripts/htyc.mjs common:review-adjudication <파일>`이 exit 0인지 확인합니다. 새 기록에는 `confirm: 1`을 적습니다. 확정할
+  finding은 `downgradeBasis`(낮춤 근거 종류와 저장소 경로)를 적거나, severity를 `medium` 이상으로 올리거나, `rejected`로 둡니다. PR 본문 처분 집계는 모든 회차 기록을 함께
   준 출력의 summary 줄(처분별·심각도별 finding 수)에서 옮깁니다. Parent reviewer의 result는 `settle --task`
   출력 `resultPath`의 결과 파일이고 처분 기록 `reviews[].resultPath`에 그 경로를 적습니다. 출력 `response` 문자열을 그대로
   저장하지 않습니다(`review-result-unparsed`면 결과 없는 회차입니다). Native subject reviewer는 전달한 result를 그대로
@@ -83,7 +92,8 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
   `sameTypeLocations`는 모두 고치거나 고치지 않은 위치를 그 finding 처분 `reason`에 남깁니다.
 - Result에 `unjudgedBehaviors`(판정하지 않은 동작) 줄이 있으면 처분 기록 `unjudged`에 줄마다(`<taskId>#u<index>`) 처분과
   이유를 적습니다. Parent가 재현·대조해 결함이 없으면 `parent-checked`(그 log의 저장소 경로를 `reason`에 backtick으로), 이 변경의
-  결함이면 `raised`, 이 변경 전부터 있던 결함이면 `pre-existing`, 이 변경 범위 밖이면 `out-of-scope`·`follow-up`입니다. PASS
+  결함이면 `raised`, 이 변경 전부터 있던 결함이면 `pre-existing`, 이 변경 범위 밖이면 `out-of-scope`·`follow-up`입니다. PASS에서
+  `boundary`가 `outside-scope`가 아닌 줄은 앞의 셋만 받고 `pre-existing`에도 log 경로가 필요합니다. PASS
   회차도 같고, 처분이 빠진 줄은 `missing-unjudged`로 거부됩니다. 미판정 줄을 처분할 때는 그 줄의 주장과 같은 원천(같은 명령
   출력·같은 기록)을 쓰는 주장과 같은 문단의 주장을 한 번에 대조합니다. `raised`가 하나라도 있으면 그 문단 전체를 다시 대조한 뒤
   다음 회차를 요청합니다. 대조한 주장과 결과는 처분 근거 log에 남깁니다.
