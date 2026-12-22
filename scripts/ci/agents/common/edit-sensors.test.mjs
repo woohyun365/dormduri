@@ -324,7 +324,12 @@ test('the sensor workspaces follow a workspace definition: globs, literals, indi
     'tsconfig.json',
   );
   manifest('libs/config', { name: '@x/config', exports: { './base': './base.mjs' } });
-  manifest('tool', { name: 'tool', dependencies: { '@x/config': 'workspace:*' } }, 'tsconfig.json');
+  manifest('libs/plain', { name: '@x/plain' });
+  manifest(
+    'tool',
+    { name: 'tool', dependencies: { '@x/config': 'workspace:*', '@x/plain': 'workspace:*' } },
+    'tsconfig.json',
+  );
   manifest('other/unlisted', { name: 'unlisted' }, 'tsconfig.json');
   write('libs/broken/package.json', '{ "name": ');
   write('libs/broken/tsconfig.json', '{}\n');
@@ -341,6 +346,16 @@ test('the sensor workspaces follow a workspace definition: globs, literals, indi
     { dir: 'libs/base', tsconfig: 'tsconfig.json', prerequisites: ['libs/top/dist'] },
     { dir: 'libs/top', tsconfig: 'tsconfig.json', prerequisites: ['libs/base/dist'] },
     { dir: 'tool', tsconfig: 'tsconfig.json', prerequisites: [] },
+  ]);
+  // The same list without indentation, with a comment in it and no line break at the end of the file.
+  write('pnpm-workspace.yaml', 'packages:\n- apps/*\n# Libraries\n- libs/top');
+  assert.deepEqual(editSensorWorkspaces(root), [
+    {
+      dir: 'apps/site',
+      tsconfig: 'tsconfig.product.json',
+      prerequisites: ['libs/top/dist', 'apps/site/.next/types'],
+    },
+    { dir: 'libs/top', tsconfig: 'tsconfig.json', prerequisites: [] },
   ]);
 });
 

@@ -485,21 +485,32 @@ test('a read that fails returns the failure, or throws it with its stderr, and l
 test('the time limit covers finding the index and the read together (R8a-2)', async (t) => {
   const { readGit, readGitOutput } = await load('R8a-2');
   const { root } = repo(t);
-  const [whole, half] = [3, 1].map((sleepSeconds) =>
+  const [whole, half] = [4, 2].map((sleepSeconds) =>
     stubCommand(t, 'git', { sleepSeconds, stdout: join(root, '.git/index') }),
+  );
+  const calm = temporary(t, 'read-git-calm-');
+  writeFileSync(
+    join(calm, 'git'),
+    `#!/bin/sh\ncase "$*" in *rev-parse*) printf '%s' '${join(root, '.git/index')}'; exit 0;; esac\ntrap 'exit 0' TERM\nprintf partial\nsleep 5 >/dev/null 2>&1 &\nwait\n`,
+    { mode: 0o755 },
   );
   const left = ownTemporary(t);
   // Finding the index already takes the whole limit: the read itself never starts.
   const first = readGit(root, ['status'], {
     env: { ...process.env, PATH: whole.path },
-    timeout: 300,
+    timeout: 1500,
   });
   assert.equal(first.error?.code, 'ETIMEDOUT');
   assert.equal(whole.calls().length, 1);
   // Each call alone is inside the limit, both together are not.
-  const options = { env: { ...process.env, PATH: half.path }, timeout: 1700 };
+  const options = { env: { ...process.env, PATH: half.path }, timeout: 3500 };
   assert.throws(() => readGitOutput(root, ['status'], options), { code: 'ETIMEDOUT' });
   assert.equal(half.calls().length, 2);
+  // A read stopped at its limit is no output, even when git then ends with 0.
+  const stopped = { env: { ...process.env, PATH: `${calm}:${process.env.PATH}` }, timeout: 2000 };
+  const partial = readGit(root, ['status'], { ...stopped, encoding: 'utf8' });
+  assert.deepEqual([partial.status, partial.stdout], [0, 'partial']);
+  assert.throws(() => readGitOutput(root, ['status'], stopped), { code: 'ETIMEDOUT', status: 0 });
   // A limit that has already passed is not a read without a limit.
   assert.equal(readGit(root, ['status'], { ...options, timeout: 0 }).error?.code, 'ETIMEDOUT');
   assert.deepEqual(left(), []);
