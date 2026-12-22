@@ -37,13 +37,6 @@
 - user-facing notification API route/response contract는 refactor만으로 변경하지 않는다.
 - root production TypeScript file은 `notifications.module.ts`, `notifications.controller.ts`만 허용한다.
 
-## Operations signals
-
-아래 이름은 notifications module이 노출하는 운영 관측 후보명이다. 실제 dashboard/alert rule은 배포 환경 운영 설정이 소유한다.
-
-- `notification_outbox_pending`
-- `notification_write_duplicate_count`
-
 ## Architecture guard
 
 - Root production file boundary는 `apps/api/test/architecture/domains/notifications-boundary.spec.ts`가 고정한다.

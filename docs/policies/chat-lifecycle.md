@@ -161,3 +161,4 @@ Lifecycle event metadata는 allowlist 기반 pointer만 저장한다.
 | 2026-07-15 | `roomSelectionDate` cutoff의 대상이 non-matched direct thread임을 명시하고, active matched pair thread는 chat capability에 따라 `seasonEndDate` 전까지 쓰기를 유지하도록 transition matrix를 정렬했다 | MatchingTab lifecycle  |
 | 2026-12-13 | 책임 경계 표의 retention owner 행에서 검토 job을 지우고, outbox 7일 삭제(`DR-R22`)와 보관 전환 3년 뒤 대화 삭제(`DR-R18`)를 적어 첫 규칙 id `CH-R1`을 붙였다(Owner 확인)                              | #1218                  |
 | 2026-12-13 | 보관 원문 상태를 소유하는 경계 문장에서 지운 검토 경계(`retention review`)를 뺐다(Owner 확인)                                                                                                         | #1218                  |
+| 2026-12-22 | 고위험 신고를 부르는 말을 운영자 경보(operator alert)에서 우선 확인으로 바꿨다. 채팅 규칙은 그대로다(Owner 확인)                                                                                      | #1371                  |
