@@ -46,9 +46,9 @@ describe('operations overview and queue collector', () => {
   const report = async (riskTier: string, status: string, waitedSeconds: number) =>
     sandbox.admin.query(
       `INSERT INTO ${sandbox.table('ReportCase')} ("id", "reporterUserId", "targetType", "targetId", "reason", "riskTier", "status",
-         "detail", "falseReportDisclaimerAcceptedAt", "targetSnapshot", "receivedAt")
+         "detail", "falseReportDisclaimerAcceptedAt", "targetSnapshot", "receivedAt", "reviewStartedAt")
        VALUES ($1, $2, 'PROFILE', $3, 'OTHER', $4::"ReportRiskTier", $5::"ReportStatus", 'private detail', now(), '{}'::jsonb,
-         now() - make_interval(secs => $6))`,
+         now() - make_interval(secs => $6), CASE WHEN $5 = 'IN_REVIEW' THEN now() END)`,
       [randomUUID(), randomUUID(), randomUUID(), riskTier, status, waitedSeconds],
     );
   const overview = async () => {
@@ -108,7 +108,7 @@ describe('operations overview and queue collector', () => {
     await report('HIGH', 'SUBMITTED', 5 * 3_600);
     await report('HIGH', 'SUBMITTED', 30);
     await report('LOW', 'SUBMITTED', 25 * 3_600);
-    await report('MEDIUM', 'EVIDENCE_ONLY', 48 * 3_600);
+    await report('MEDIUM', 'IN_REVIEW', 48 * 3_600);
 
     const body = await overview();
     expect(operationsOverviewResponseSchema.parse(body)).toEqual(body);

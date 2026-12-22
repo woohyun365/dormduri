@@ -20,7 +20,7 @@ export interface ResolvedReportTargetContext {
   targetMessageId: string | null;
   targetMatchRequestId: string | null;
   seasonId: string | null;
-  status: 'SUBMITTED' | 'EVIDENCE_ONLY';
+  status: 'SUBMITTED';
   snapshot: Prisma.InputJsonObject;
 }
 

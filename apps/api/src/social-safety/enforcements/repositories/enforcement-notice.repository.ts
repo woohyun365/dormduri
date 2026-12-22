@@ -48,14 +48,23 @@ export class EnforcementNoticeRepository {
   }): Promise<EnforcementNoticeProjectionRecord[]> {
     return this.prisma.seasonParticipant.findMany({
       where: {
-        userId: input.userId,
-        OR: [{ hiddenByAdminAt: { not: null } }, { deactivatedAt: { not: null } }],
-        ...(input.cursor ? cursorWhere(input.cursor) : {}),
+        ...noticeWhere(input.userId),
+        ...(input.cursor ? { AND: [cursorWhere(input.cursor)] } : {}),
       },
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: input.limit + 1,
       select: enforcementNoticeParticipantSelect,
     });
+  }
+
+  /** Notices of one member per season, counted by the same condition as the notice list. */
+  async countBySeason(userId: string): Promise<Array<{ seasonId: string; count: number }>> {
+    const groups = await this.prisma.seasonParticipant.groupBy({
+      by: ['seasonId'],
+      where: noticeWhere(userId),
+      _count: { _all: true },
+    });
+    return groups.map((group) => ({ seasonId: group.seasonId, count: group._count._all }));
   }
 
   findOwnedByNoticeId(input: {
@@ -69,8 +78,7 @@ export class EnforcementNoticeRepository {
     return input.client.seasonParticipant.findFirst({
       where: {
         id: participantId,
-        userId: input.userId,
-        OR: [{ hiddenByAdminAt: { not: null } }, { deactivatedAt: { not: null } }],
+        ...noticeWhere(input.userId),
       },
       select: { id: true },
     });
@@ -86,6 +94,13 @@ function parseParticipantNoticeId(value: string): string | null {
   if (!value.startsWith(prefix)) return null;
   const participantId = value.slice(prefix.length).trim();
   return participantId.length > 0 ? participantId : null;
+}
+
+function noticeWhere(userId: string): Prisma.SeasonParticipantWhereInput {
+  return {
+    userId,
+    OR: [{ hiddenByAdminAt: { not: null } }, { deactivatedAt: { not: null } }],
+  };
 }
 
 function cursorWhere(cursor: EnforcementNoticeListCursor): Prisma.SeasonParticipantWhereInput {

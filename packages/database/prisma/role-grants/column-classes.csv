@@ -263,7 +263,9 @@ ReportCase,optionalBlockResult,operational
 ReportCase,falseReportDisclaimerAcceptedAt,operational
 ReportCase,targetSnapshot,content
 ReportCase,receivedAt,operational
+ReportCase,reviewStartedAt,operational
 ReportCase,closedAt,operational
+ReportCase,resolution,operational
 ReportCase,createdAt,operational
 ReportCase,updatedAt,operational
 ReportCaseEvent,id,reference
@@ -272,6 +274,7 @@ ReportCaseEvent,actorUserId,reference
 ReportCaseEvent,actorType,operational
 ReportCaseEvent,eventType,operational
 ReportCaseEvent,metadata,content
+ReportCaseEvent,operatorAuditEventId,reference
 ReportCaseEvent,occurredAt,operational
 ReportCaseEvent,createdAt,operational
 SupportTicket,id,reference

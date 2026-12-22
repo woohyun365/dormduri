@@ -21,7 +21,3 @@ export function resolveReportRiskTier(reason: ReportReason): ReportRiskTier {
   }
   return 'LOW';
 }
-
-export function shouldRecordHighRiskAlertCandidate(reason: ReportReason): boolean {
-  return resolveReportRiskTier(reason) === 'HIGH';
-}
