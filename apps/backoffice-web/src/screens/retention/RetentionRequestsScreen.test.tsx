@@ -89,8 +89,6 @@ afterEach(() => {
 
 /** Stands for the Navigation API, which jsdom lacks. `back` tells whether the browser's back was stopped. */
 function browserHistory() {
-  const navigation = Object.assign(new EventTarget(), { traverseTo: vi.fn() });
-  vi.stubGlobal('navigation', navigation);
   const back = (key: string, cancelable = true) => {
     const event = Object.assign(new Event('navigate', { cancelable }), {
       navigationType: 'traverse',
@@ -99,7 +97,14 @@ function browserHistory() {
     navigation.dispatchEvent(event);
     return event.defaultPrevented;
   };
-  return { navigation, back };
+  // A move the page asks for sends the same event, before it is committed.
+  const traverseTo = vi.fn((key: string) => {
+    const moved = back(key) ? Promise.reject(new Error('stopped')) : Promise.resolve();
+    return { committed: moved, finished: moved };
+  });
+  const navigation = Object.assign(new EventTarget(), { traverseTo });
+  vi.stubGlobal('navigation', navigation);
+  return { traverseTo, back };
 }
 
 describe('RetentionRequestsScreen decision', () => {
@@ -257,7 +262,7 @@ describe('RetentionRequestsScreen opening', () => {
   });
 
   it("asks before the browser's back takes the result away, and goes back when told to", async () => {
-    const { navigation, back } = browserHistory();
+    const { traverseTo, back } = browserHistory();
     fetchMock.mockResolvedValue(respond(200, chatDisclosure));
     render(view(approvedDisclosureRequest, 'officer'));
     expect(back('before')).toBe(false);
@@ -268,13 +273,14 @@ describe('RetentionRequestsScreen opening', () => {
     const dialog = screen.getByRole('alertdialog', { name: '열람 결과를 닫습니다' });
     await userEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
     expect(screen.getByRole('region', { name: /^열람 결과/u })).toBeInTheDocument();
-    expect(navigation.traverseTo).not.toHaveBeenCalled();
+    expect(traverseTo).not.toHaveBeenCalled();
 
     act(() => expect(back('before')).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: '결과를 버리고 떠나기' }));
-    expect(navigation.traverseTo).toHaveBeenCalledWith('before');
+    expect(traverseTo).toHaveBeenCalledExactlyOnceWith('before');
     // The move the operator confirmed goes through.
-    expect(back('before')).toBe(false);
+    await expect(traverseTo.mock.results[0]?.value.committed).resolves.toBeUndefined();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     // One the browser does not let a page stop raises no question it could not keep.
     expect(back('elsewhere', false)).toBe(false);
     expect(screen.queryByRole('alertdialog')).toBeNull();

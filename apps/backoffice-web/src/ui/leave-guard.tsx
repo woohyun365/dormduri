@@ -78,6 +78,17 @@ export function useLeaveQuestion(
       document.removeEventListener('click', click, true);
     };
   }, [active]);
+  function go(entry: string) {
+    confirmedEntry.current = entry;
+    const { committed, finished } = window.navigation.traverseTo(entry);
+    // The answer covers this move only. When it did not happen, or the screen stayed, the next one asks again.
+    const spent = () => {
+      confirmedEntry.current = null;
+    };
+    committed?.then(spent, spent);
+    finished?.catch(() => undefined);
+  }
+
   const dialog = leaving ? (
     <Overlay
       id="unsaved-leave"
@@ -95,8 +106,7 @@ export function useLeaveQuestion(
             if ('href' in leaving) {
               router.push(leaving.href as Route);
             } else {
-              confirmedEntry.current = leaving.entry;
-              window.navigation.traverseTo(leaving.entry);
+              go(leaving.entry);
             }
           }}
         >
