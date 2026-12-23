@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VerificationCodePurpose } from '@repo/database/enums';
 import { DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET } from '../../../../src/auth/config/auth.config.js';
 import { AuthMailOutboxRepository } from '../../../../src/auth/mail/auth-mail-outbox.repository.js';
-import { hashAuthPersistenceDimension } from '../../../../src/auth/persistence/auth-persistence-dimension.js';
+import { hashAuthPersistenceDimension } from '@repo/account-data-access';
 import { AuthVerificationChallengeRepository } from '../../../../src/auth/verification/challenge/auth-verification-challenge.repository.js';
 import {
   AuthVerificationRequestRepository,

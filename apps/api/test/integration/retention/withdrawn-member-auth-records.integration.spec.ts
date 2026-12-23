@@ -6,7 +6,7 @@ import {
   DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
   DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET,
 } from '../../../src/auth/config/auth.config.js';
-import { hashAuthPersistenceDimension } from '../../../src/auth/persistence/auth-persistence-dimension.js';
+import { hashAuthPersistenceDimension } from '@repo/account-data-access';
 import { archiveAuthSecurityRecordJob } from '../../../src/account-lifecycle/retention/auth-security-record-archive.handler.js';
 import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
 import { archiveJobWorkItemSelect } from '../../../src/retention/archive-jobs/archive-job.types.js';

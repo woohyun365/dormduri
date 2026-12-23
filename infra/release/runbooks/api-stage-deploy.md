@@ -33,7 +33,7 @@ host의 one-off container가 한다.
   [`infra/aws/iam/`](../../aws/iam/)).
 - API 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 api 목록)는 API Dockerfile이 복사하는 경로(`apps/api/**`, `packages/database/**`,
   `packages/legal/contract/**`, `packages/legal/util/**`, `packages/profile/contract/**`, `packages/profile/util/**`,
-  `packages/account/contract/**`, `packages/notifications/contract/**`, `packages/notifications/data-access/**`, `packages/retention/data-access/**`,
+  `packages/account/contract/**`, `packages/account/data-access/**`, `packages/notifications/contract/**`, `packages/notifications/data-access/**`, `packages/retention/data-access/**`,
   `packages/safety/contract/**`, `packages/safety/util/**`, `packages/shared/**`, `packages/support/data-access/**`,
   `packages/tsconfig/**`,
   `packages/eslint-config/package.json`, root lockfile·workspace 파일,

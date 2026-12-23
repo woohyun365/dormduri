@@ -348,7 +348,7 @@ test('the notifications contract is a deploy input of the two APIs and Web, the 
 });
 
 // 계정 data-access library는 그것을 쓰는 백오피스 API image에만 들어간다.
-test('the account data-access library is a deploy input of the backoffice', () => {
+test('the account data-access library is a deploy input of the user API and the backoffice', () => {
   const upper = pushPaths(readFileSync(resolve(repoRoot, DEPLOY_WORKFLOW), 'utf8'));
   for (const path of [
     'packages/account/data-access/package.json',
@@ -356,7 +356,7 @@ test('the account data-access library is a deploy input of the backoffice', () =
   ]) {
     assert.deepEqual(
       ORDER.filter((name) => triggers(path, SERVICES[name].paths)),
-      ['backoffice'],
+      ['api', 'backoffice'],
       path,
     );
     assert.ok(triggers(path, upper), path);

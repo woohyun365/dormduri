@@ -111,6 +111,7 @@ const WORKSPACE_EDGES = [
   ['@repo/account-data-access', '@repo/account-contract'],
   ['@repo/account-data-access', '@repo/database'],
   ['@repo/account-data-access', '@repo/tsconfig', 'implicit'],
+  ['api', '@repo/account-data-access'],
   ['backoffice-api', '@repo/account-data-access'],
   ['@repo/shared', '@repo/eslint-config'],
   ['@repo/shared', '@repo/account-contract'],

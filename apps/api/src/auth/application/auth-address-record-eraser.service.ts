@@ -3,7 +3,7 @@ import type { ConfigType } from '@nestjs/config';
 import type { Prisma } from '@repo/database/client';
 import type { VerificationCodePurpose } from '@repo/database/enums';
 import authConfig from '../config/auth.config.js';
-import { hashAuthPersistenceDimension } from '../persistence/auth-persistence-dimension.js';
+import { hashAuthPersistenceDimension } from '@repo/account-data-access';
 
 /** The purposes whose codes and request rows are kept under a recovery address (authentication AU-R161). */
 const RECOVERY_ADDRESS_PURPOSES = [

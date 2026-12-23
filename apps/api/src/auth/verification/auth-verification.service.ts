@@ -41,7 +41,7 @@ import {
   AuthVerificationGrantRepository,
   type ResolvedVerificationGrant,
 } from './grant/auth-verification-grant.repository.js';
-import { hashAuthPersistenceDimension } from '../persistence/auth-persistence-dimension.js';
+import { hashAuthPersistenceDimension } from '@repo/account-data-access';
 import { AuthMailEnvelopeWriter } from '../mail/auth-mail-envelope-writer.service.js';
 import { verificationMailKindFor } from '../mail/auth-mail-envelope.types.js';
 import {
