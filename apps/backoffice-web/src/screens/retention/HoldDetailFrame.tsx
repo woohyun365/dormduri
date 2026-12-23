@@ -44,7 +44,7 @@ export function HoldDetailFrame({
         ))}
       </dl>
       {actions ? (
-        <div className="flex flex-col gap-3 border-t border-stroke-subtle bg-layer-muted px-card py-4">
+        <div className="flex flex-col gap-3 rounded-b-card border-t border-stroke-subtle bg-layer-muted px-card py-4">
           {actions}
         </div>
       ) : null}
