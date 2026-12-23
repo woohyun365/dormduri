@@ -110,12 +110,12 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
   화면 code이기 때문이다. Web의 BFF client는 무응답·오류·점검 JSON을 일시적 오류로 다루고, 성공이나 로그아웃으로 읽지 않는다
   (`apps/web/src/auth/api/__tests__/ingress-answers.test.ts`). Web과 API가 스스로 낸 오류 응답은 가로채지 않는다.
 - nginx 기본 응답으로 두는 거절은 둘이다. 첫째, 요청 줄이나 header가 너무 길거나 꼴이 틀린 요청은 nginx가 location을 고르기 전에
-  끝내므로 BFF와 화면을 나눌 수 없고, 연 화면이 이런 요청을 만들지 않는다. 둘째, BFF 밖 경로의 본문 크기 초과와 경로 거절은
-  화면이 본문을 보내지 않고 손으로 만든 주소에서만 나므로 안내 화면을 따로 두지 않는다.
+  끝내므로 BFF와 화면을 나눌 수 없고, 연 화면이 이런 요청을 만들지 않는다. 둘째, 화면 경로와 닫힌 `/api/**`의 본문 크기 초과, 화면 경로의
+  거절은 손으로 만든 요청에서만 난다. 화면은 이 경로에 큰 본문을 보내지 않으므로 안내를 따로 두지 않는다.
 - 모르는 주소의 '찾을 수 없음'은 nginx가 맡는다. 허용 목록 밖 요청을 Web 렌더까지 보내지 않아야 crawler나 주소 훑기가 Web·API
   읽기를 부르지 않는다. 연 화면 안에서 없는 자료(지운 공지 등)는 Web이 답한다.
 - 공개 API 주소는 없다. Web으로 보내는 BFF는 연 화면(Auth·설정·내 정보·알림함·공지)이 브라우저에서 부르는 것뿐이고, 그 밖의 BFF
-  요청은 JSON 준비 중으로 끝난다(위 표). API는 공개 listener에 닿지 않는다. Auth BFF 목록은 `apps/web/src/app/api/auth` 아래 route 파일에서 닫는 목록
+  요청은 JSON 준비 중으로 끝난다(위 표). 본문 상한을 넘는 요청만 위 기본 응답이다. API는 공개 listener에 닿지 않는다. Auth BFF 목록은 `apps/web/src/app/api/auth` 아래 route 파일에서 닫는 목록
   (`web-routes.mjs` `CLOSED_BFF_PATHS`)을 빼고 유도하므로, Auth BFF route를 더하면 ingress 설정을 함께 고치거나 닫는 목록에 둔다.
 - Web의 `API_URL`은 ingress의 private listener `http://ingress:8081`이다. 받는 peer(`allow`·`deny all`)와 닫는 API 운영 경로는
   위 표의 private(8081) 행이고, 나머지를 API(`api:4000`)로 넘긴다. 공개 edge가 `X-Forwarded-For`를 접속 주소로 덮어쓰고 Web

@@ -16,7 +16,8 @@ import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 // checks the session again and never logs out. Logging out calls the BFF through the auth client (it answers JSON and
 // clears the cookies) and then leaves for the landing page with a full load; a failure, an HTTP error included, stays
 // here and says so. Logging out cuts a session check still running, whose late answer could set the cookies again, and
-// the notices' calls that can run one. The service notices stand under the bar and open a window over the screen.
+// the notices' calls that can run one. The unread count's read can run one as well and is not cut: the service ends the
+// login whatever renews it meanwhile (AU-R106), so cookies from such a late answer open nothing. The service notices stand under the bar and open a window over the screen.
 export default function AccountArrivalPageClient({
   revisionNotices = [],
 }: {

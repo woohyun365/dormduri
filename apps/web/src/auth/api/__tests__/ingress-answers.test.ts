@@ -3,6 +3,8 @@ import { authApi } from '..';
 import { accountApi } from '../account-client';
 import { SERVER_ERROR_MESSAGE } from '../error-mapper';
 import { signedInRequest } from '../signed-in-request';
+import { noticesApi } from '@/notices/api/noticesApi';
+import { notificationsApi } from '@/notifications/api/notificationsApi';
 
 // What the ingress answers for the BFF when the request does not reach Web (infra/user-host/scripts/ingress-responses.json,
 // rows bff-*). The body names no `success` and no `code`, and the Retry-After is not a wait the form counts down.
@@ -70,5 +72,17 @@ describe.each(INGRESS_ANSWERS)('ingress의 $name JSON', ({ status, body, retryAf
       signedInRequest('/api/users/me', anyAnswer),
     ]);
     for (const answer of answers) expect(answer).toMatchObject({ ok: false, status });
+  });
+
+  it('공지와 알림 읽기는 빈 목록이나 0개로 읽지 않는다', async () => {
+    const answers = await Promise.all([
+      noticesApi.list({}),
+      noticesApi.notice('a'),
+      noticesApi.closed(),
+      notificationsApi.list({ filter: 'ALL' }),
+      notificationsApi.unreadCount(),
+    ]);
+    for (const answer of answers) expect(answer).toMatchObject({ ok: false, status });
+    await expect(noticesApi.banner()).resolves.toBeNull();
   });
 });

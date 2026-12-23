@@ -68,12 +68,13 @@ GitHub Actions backoffice-cd (main, schema gate, production-backoffice 승인)
   부른다. SSH는 쓰지 않는다. 절차는 [Web 단계 배포](../../../infra/release/runbooks/web-stage-deploy.md),
   [API 단계 배포](../../../infra/release/runbooks/api-stage-deploy.md),
   [백오피스 단계 배포](../../../infra/release/runbooks/backoffice-stage-deploy.md)다.
-- 지금 상태: Landing을 공개하고 API와 BackOffice를 배포했다. 마지막 배포 기록은 [Production environment](../../../infra/README.md#지금-상태)가 적는다.
+- 지금 상태: 사용자 Web과 API, BackOffice를 배포했다. 마지막 배포 기록은 [Production environment](../../../infra/README.md#지금-상태)가 적는다.
 - 관측: 관측 stack 다섯, Slack 경보, RDS 경보, 외부 가용성 경보의 흐름은
   [Observability topology](./observability-topology.md#지금-단계)가 적는다.
-- 메일: SES(서울) domain identity와 구성 세트가 있고 계정은 sandbox다. 가입·비밀번호 재설정이 닫혀 API는 메일을 보내지 않고,
-  API container에는 AWS credential이 없다. 준비·시험 절차는 [SES setup checklist](../../../infra/aws/ses-setup-checklist.md)가
-  소유한다.
+- 메일: API가 가입·비밀번호 재설정 같은 인증 메일을 SES(서울)로 보낸다. API container는 AWS credential을 env로 받지 않고, 발신 전용
+  role의 1시간 credential 파일을 읽기 전용 mount로 받는다([User host](../../../infra/user-host/README.md)). SES 계정 상태는
+  [Production environment](../../../infra/README.md#production-environment)의 메일 행이, 준비·시험 절차는
+  [SES setup checklist](../../../infra/aws/ses-setup-checklist.md)가 소유한다.
 - 이 단계는 아래 이후 목표의 User App host 구성(ingress·Web·API·관측 stack)을 4 GB host 하나에, BackOffice host 구성(admin
   ingress·BackOffice Web·API·collector)을 2 GB host 하나에 올린 단계다. Sentry(Web·API)는 처리방침 둘째 개정 시행 뒤 그 설정을 담은
   승격 배포부터 켜진다([Observability topology](./observability-topology.md#지금-단계)).
