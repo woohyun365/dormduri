@@ -26,7 +26,9 @@ on:
       - packages/notifications/data-access/**
       - packages/retention/data-access/**
       - packages/safety/contract/**
+      - packages/safety/util/**
       - packages/shared/**
+      - packages/support/data-access/**
       - packages/tsconfig/**
       - packages/eslint-config/package.json
       - package.json
@@ -68,6 +70,7 @@ on:
       - .github/actions/cd-verify-provenance/**
       - apps/backoffice-api/**
       - apps/backoffice-web/**
+      - packages/account/data-access/**
       - packages/eslint-config/**
       - apps/api/docker/rds-ca-bundle.sha256
       - infra/backoffice-host/compose.yml

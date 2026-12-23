@@ -9,6 +9,8 @@ import {
   CHAT_REALTIME_REPLAY_WINDOW_DAYS,
   ONE_YEAR_DAYS,
   RETENTION_ACCESS_LOG_RETENTION_DAYS,
+  SUPPORT_INCIDENT_TICKET_RETENTION_DAYS,
+  SUPPORT_TICKET_RETENTION_DAYS,
   THREE_YEARS_DAYS,
 } from './retention-periods.js';
 import type {
@@ -890,11 +892,28 @@ export const RETENTION_MODEL_CATALOGUE = {
     privacyPolicyRows: [SUPPORT],
     rules: [
       {
-        scope: '종결 뒤 1년(신고·차단·이의 신청 분류는 3년)이 지난 문의',
+        scope: '종결 뒤 1년이 지난 일반 문의(신고·차단·이의 신청 분류 제외)',
         basis: { kind: 'column', column: 'closedAt', index: 'leading' },
-        period: { kind: 'days', days: ONE_YEAR_DAYS },
+        period: { kind: 'days', days: SUPPORT_TICKET_RETENTION_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 종결 뒤 1년'),
+        execution: {
+          kind: 'sweep-task',
+          task: 'support-ticket',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
+      },
+      {
+        scope: '종결 뒤 3년이 지난 신고·차단·이의 신청 문의',
+        basis: { kind: 'column', column: 'closedAt', index: 'leading' },
+        period: { kind: 'days', days: SUPPORT_INCIDENT_TICKET_RETENTION_DAYS },
+        action: 'delete',
+        execution: {
+          kind: 'sweep-task',
+          task: 'support-incident-ticket',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
       },
     ],
   },

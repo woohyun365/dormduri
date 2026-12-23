@@ -120,6 +120,38 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'realtime ticket consumption deletes the row once before its expiry on DB time, so two instances cannot both admit it.',
   }),
   sqlEntry({
+    path: 'prisma/sql/closeIdleSupportTickets.sql',
+    owner: 'support/repositories',
+    category: 'worker-claim',
+    requiredPatterns: [
+      /status\s+IN\s+\('WAITING_USER',\s*'RESOLVED'\)/i,
+      /"statusChangedAt"\s+<=\s+\$2/i,
+      /ORDER\s+BY\s+"statusChangedAt"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$3::int/i,
+      skipLockedPattern,
+      /"closedAt"\s+=\s+COALESCE\(ticket\."closedAt",\s*\$1\)/i,
+      /"statusChangedAt"\s+=\s+\$1/i,
+    ],
+    rationale:
+      'the lifecycle sweep closes a bounded batch of tickets that waited 14 days for the member, leaving a ticket another write holds to the next run; a resolved ticket keeps the time its retention period counts from.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeClosedSupportTickets.sql',
+    owner: 'support/retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /status\s+=\s+'CLOSED'/i,
+      /"closedAt"\s+<=\s+\$1/i,
+      /\(category\s+IN\s+\('REPORT_OR_BLOCK',\s*'APPEAL'\)\)\s+=\s+\$5::boolean/i,
+      /ORDER\s+BY\s+"closedAt"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"SupportTicket"\s+ticket\s+USING\s+target/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'support ticket disposal deletes bounded closed tickets of one retention group with their messages and records the count in the same statement; a closed ticket changes no more, so it takes no row lock (the worker has no UPDATE grant there).',
+  }),
+  sqlEntry({
     path: 'prisma/sql/disposeDueRetainedIdentities.sql',
     owner: 'retention/application',
     category: 'worker-claim',

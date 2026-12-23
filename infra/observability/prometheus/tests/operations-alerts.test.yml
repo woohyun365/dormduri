@@ -121,6 +121,33 @@ tests:
         alertname: SupportTicketWaitExceeded
         exp_alerts: []
 
+  # 개인정보 요청 기한: 3일(259200초)이 남은 것은 아직 안이 아니고, 그보다 적게 남거나 지나면(음수) 울린다. 열린 요청이 없어 지표가 사라지면 풀린다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_support_privacy_request_due_seconds{job="backoffice-api",service="backoffice-api",env="production"}'
+        values: '259200x2 259140x2 -60x2 stale'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SupportPrivacyRequestDueSoon
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: SupportPrivacyRequestDueSoon
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice, channel: operations }
+            exp_annotations:
+              summary: 처리 기한이 3일 안으로 남은 개인정보 요청이 있습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+      - eval_time: 7m
+        alertname: SupportPrivacyRequestDueSoon
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice, channel: operations }
+            exp_annotations:
+              summary: 처리 기한이 3일 안으로 남은 개인정보 요청이 있습니다.
+              runbook: infra/release/runbooks/backoffice-stage-deploy.md#운영-경보-대응
+      - eval_time: 10m
+        alertname: SupportPrivacyRequestDueSoon
+        exp_alerts: []
+
   # 고위험이 아닌 오래된 신고는 고위험 4시간 경보를 울리지 않는다.
   - interval: 1m
     input_series:

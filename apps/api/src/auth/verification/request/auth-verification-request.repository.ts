@@ -91,7 +91,7 @@ export class AuthVerificationRequestRepository {
   }): Promise<void> {
     const issuedAt = await this.prisma.getDatabaseNow();
 
-    await this.prisma.runSerializableTransaction(async (tx) => {
+    await this.prisma.runReadCommittedTransaction(async (tx) => {
       await tx.$queryRawTyped(
         acquireTransactionAdvisoryLock(
           VERIFICATION_CODE_PURPOSE_LOCK_NAMESPACE,

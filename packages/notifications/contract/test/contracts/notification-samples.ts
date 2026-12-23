@@ -24,6 +24,15 @@ export const sentSamples = {
     sender: { type: 'OPERATOR', displayName: '돔두리 운영팀' },
     subject: null,
   },
+  SUPPORT_TICKET_RESOLVED: {
+    ...row,
+    id: 'notification-5',
+    kind: 'SUPPORT_TICKET_RESOLVED',
+    target: { type: 'SUPPORT_TICKET', id: 'ticket-1' },
+    payload: { status: 'CLOSED', occurredAt },
+    sender: { type: 'OPERATOR', displayName: '돔두리 운영팀' },
+    subject: '로그인이 되지 않아요',
+  },
   REPORT_RECEIVED: {
     ...row,
     id: 'notification-3',

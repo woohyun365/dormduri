@@ -11,6 +11,12 @@ import {
   type OperationsReportRiskTier,
 } from '@repo/shared/backoffice';
 import type { LegalDocumentKind, LegalNoticeClass } from '@repo/legal-contract';
+import type {
+  SupportAppealCategory,
+  SupportMessageSenderType,
+  SupportTicketCategory,
+  SupportTicketStatus,
+} from '@repo/shared/support';
 import type { NoticeStage } from './notice-stage';
 
 export const ROLE_LABELS: Record<BackofficeRole, string> = {
@@ -97,6 +103,9 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   RETENTION_HOLD_PLACE: '보존 걸기',
   RETENTION_HOLD_RELEASE: '보존 해제',
   RETENTION_LOOKUP: '보존 대상 찾기',
+  SUPPORT_TICKET_REPLY: '문의 답변',
+  SUPPORT_TICKET_RESOLVE: '문의 해결',
+  SUPPORT_TICKET_CLOSE: '문의 닫기',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
@@ -146,6 +155,7 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   RETAINED_IDENTITY: '보존 식별 정보',
   RETAINED_VAULT_OBJECT: '보관 객체',
   RETENTION_CASE: '보존 case',
+  USER_ACCOUNT: '회원',
 };
 
 /** An audit row's target kind in a short Korean name; an unknown kind shows its code. */
@@ -168,6 +178,39 @@ export const NOTICE_STAGE_LABELS: Record<NoticeStage, string> = {
   live: '게시 중',
   ended: '게시 끝',
   withdrawn: '내림',
+};
+
+// Member inquiries (support-communication.md SC-R1). The kinds use the words members choose from; a status says who is next.
+export const SUPPORT_CATEGORY_LABELS: Record<SupportTicketCategory, string> = {
+  ACCOUNT: '계정',
+  SEASON: '시즌',
+  MATCHING: '매칭',
+  REPORT_OR_BLOCK: '신고·차단',
+  APPEAL: '이의 신청',
+  PRIVACY_REQUEST: '개인정보 요청',
+  BUG: '오류 신고',
+  OTHER: '기타',
+};
+
+export const SUPPORT_APPEAL_LABELS: Record<SupportAppealCategory, string> = {
+  SANCTION: '이용 제한 조치',
+  TEMPORARY_RESTRICTION: '임시 제한',
+  REPORT_RESULT: '신고 처리 결과',
+  CONTENT_ACTION: '게시물·대화 조치',
+};
+
+export const SUPPORT_STATUS_LABELS: Record<SupportTicketStatus, string> = {
+  OPEN: '새 문의',
+  WAITING_OPERATOR: '답변 필요',
+  WAITING_USER: '회원 답 기다림',
+  RESOLVED: '해결',
+  CLOSED: '닫힘',
+};
+
+export const SUPPORT_SENDER_LABELS: Record<SupportMessageSenderType, string> = {
+  USER: '회원',
+  OPERATOR: '운영자',
+  SYSTEM: 'system',
 };
 
 // Public legal documents (backoffice-api README §8). The words follow the public screens and legal-basis LB-R6·LB-R10.

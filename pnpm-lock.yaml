@@ -171,8 +171,8 @@ catalogs:
       specifier: 1.66.1
       version: 1.66.1
     '@sentry/cli':
-      specifier: 4.8.0
-      version: 4.8.0
+      specifier: 4.9.0
+      version: 4.9.0
     '@sentry/nestjs':
       specifier: 11.28.0
       version: 11.28.0
@@ -248,9 +248,9 @@ overrides:
   postcss: 8.5.35
   '@prisma/config>effect': 3.22.6
   '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.9
-  '@swc/cli>minimatch': 11.0.18
-  '@nestjs/cli>minimatch': 11.0.18
-  nx>minimatch: 11.0.18
+  '@swc/cli>minimatch': 11.0.19
+  '@nestjs/cli>minimatch': 11.0.19
+  nx>minimatch: 11.0.19
   '@sentry/bundler-plugins>rollup': '-'
   '@sentry/bundler-plugins>webpack': '-'
 
@@ -363,9 +363,15 @@ importers:
       '@repo/safety-contract':
         specifier: workspace:*
         version: link:../../packages/safety/contract
+      '@repo/safety-util':
+        specifier: workspace:*
+        version: link:../../packages/safety/util
       '@repo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@repo/support-data-access':
+        specifier: workspace:*
+        version: link:../../packages/support/data-access
       '@sentry/nestjs':
         specifier: 'catalog:'
         version: 11.28.0(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.3)
@@ -423,7 +429,7 @@ importers:
         version: link:../../packages/tsconfig
       '@sentry/cli':
         specifier: 'catalog:'
-        version: 4.8.0
+        version: 4.9.0
       '@swc/cli':
         specifier: ^0.8.1
         version: 0.8.2(@swc/core@1.16.31(@swc/helpers@0.5.24))(chokidar@5.0.0)(supports-color@7.2.0)
@@ -499,6 +505,9 @@ importers:
       '@prometheus-io/client':
         specifier: ^0.16.1
         version: 0.16.1
+      '@repo/account-data-access':
+        specifier: workspace:*
+        version: link:../../packages/account/data-access
       '@repo/database':
         specifier: workspace:*
         version: link:../../packages/database
@@ -508,12 +517,18 @@ importers:
       '@repo/legal-util':
         specifier: workspace:*
         version: link:../../packages/legal/util
+      '@repo/notifications-data-access':
+        specifier: workspace:*
+        version: link:../../packages/notifications/data-access
       '@repo/retention-data-access':
         specifier: workspace:*
         version: link:../../packages/retention/data-access
       '@repo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@repo/support-data-access':
+        specifier: workspace:*
+        version: link:../../packages/support/data-access
       '@simplewebauthn/server':
         specifier: ^14.1.0
         version: 14.2.1
@@ -711,6 +726,9 @@ importers:
       '@repo/legal-util':
         specifier: workspace:*
         version: link:../../packages/legal/util
+      '@repo/notifications-contract':
+        specifier: workspace:*
+        version: link:../../packages/notifications/contract
       '@repo/profile-contract':
         specifier: workspace:*
         version: link:../../packages/profile/contract
@@ -744,6 +762,9 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
+      socket.io-client:
+        specifier: ^4.8.4
+        version: 4.8.4(supports-color@8.1.1)
       sonner:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -901,6 +922,25 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0(@noble/hashes@1.8.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  packages/account/data-access:
+    dependencies:
+      '@repo/account-contract':
+        specifier: workspace:*
+        version: link:../contract
+      '@repo/database':
+        specifier: workspace:*
+        version: link:../../database
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -1070,6 +1110,22 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0(@noble/hashes@1.8.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
+  packages/safety/util:
+    dependencies:
+      '@repo/safety-contract':
+        specifier: workspace:*
+        version: link:../contract
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0(@noble/hashes@1.8.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
   packages/shared:
     dependencies:
       '@repo/account-contract':
@@ -1084,6 +1140,22 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0(@noble/hashes@1.8.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  packages/support/data-access:
+    dependencies:
+      '@repo/database':
+        specifier: workspace:*
+        version: link:../../database
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -3421,8 +3493,8 @@ packages:
     resolution: {integrity: sha512-HIRpw5de8VcIpySK4nhkYCQgyGG6uT4LFaSLjExffzNS9Zpm8HJMQj7wzrgku6Y4J2fWFxGJeEE1TmLWpxWXiw==}
     engines: {node: <22.15}
 
-  '@sentry/cli@4.8.0':
-    resolution: {integrity: sha512-1asM3YziFrAdG/Kc39047U4cELuUFkh9yGu7sY+vGnx3kkliiGchDi6lSVewRBpiJTqImTI7me7uOw5b0tv0Ww==}
+  '@sentry/cli@4.9.0':
+    resolution: {integrity: sha512-MSSV7nyi+/Nl6oE6ZVMidqoDGmN0Zvi+wsNs+n9vimboSQciAzjoIWx6BehoMdOlqBXV0H1WCBwZJaCQxo57RQ==}
     engines: {node: '>=20.0'}
     hasBin: true
 
@@ -6227,8 +6299,8 @@ packages:
     resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
     engines: {node: 20 || >=22}
 
-  minimatch@11.0.18:
-    resolution: {integrity: sha512-sL8R+gWZvASkF/qbV/71se5RXpyx5SkNvOZbJUVQX5fHHVnuMKJ5nm3l+pAyr+nlaYuKdRJLikWQDD4w324DvA==}
+  minimatch@11.0.19:
+    resolution: {integrity: sha512-k74Kq8GIMPEh/ygepGxIYNv/AMT1lf98ckFRB9HnSAkGdEjyXih2Y+kb/jGLU8myZtadZa2ldDunKROH4rEn6Q==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -8880,7 +8952,7 @@ snapshots:
       cli-table3: 0.6.5
       commander: 15.1.0
       jsonc-parser: 3.3.1
-      minimatch: 11.0.18
+      minimatch: 11.0.19
       node-emoji: 2.2.0
       ora: 9.4.1
       tsconfig-paths: 4.2.0
@@ -8905,7 +8977,7 @@ snapshots:
       cli-table3: 0.6.5
       commander: 15.1.0
       jsonc-parser: 3.3.1
-      minimatch: 11.0.18
+      minimatch: 11.0.19
       node-emoji: 2.2.0
       ora: 9.4.1
       tsconfig-paths: 4.2.0
@@ -9987,7 +10059,7 @@ snapshots:
       node-sqlite3-wasm: 0.8.59
     optional: true
 
-  '@sentry/cli@4.8.0':
+  '@sentry/cli@4.9.0':
     optionalDependencies:
       '@sentry/cli-sqlite-wasm': 0.8.59
 
@@ -10252,7 +10324,7 @@ snapshots:
       '@swc/counter': 0.1.3
       '@xhmikosr/bin-wrapper': 14.5.1(supports-color@7.2.0)
       commander: 8.3.0
-      minimatch: 11.0.18
+      minimatch: 11.0.19
       piscina: 4.9.4
       semver: 7.8.6
       slash: 3.0.0
@@ -10272,7 +10344,7 @@ snapshots:
       '@swc/counter': 0.1.3
       '@xhmikosr/bin-wrapper': 14.5.1(supports-color@8.1.1)
       commander: 8.3.0
-      minimatch: 11.0.18
+      minimatch: 11.0.19
       piscina: 4.9.4
       semver: 7.8.6
       slash: 3.0.0
@@ -13435,7 +13507,7 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
 
-  minimatch@11.0.18:
+  minimatch@11.0.19:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.9
       brace-expansion: 5.0.12
@@ -13624,7 +13696,7 @@ snapshots:
       lines-and-columns: 2.0.3
       log-symbols: 4.1.0
       mimic-fn: 2.1.0
-      minimatch: 11.0.18
+      minimatch: 11.0.19
       minimist: 1.2.8
       npm-run-path: 4.0.1
       once: 1.4.0

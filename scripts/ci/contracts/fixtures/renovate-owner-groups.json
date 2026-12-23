@@ -99,7 +99,9 @@
       "@repo/profile-util",
       "@repo/retention-data-access",
       "@repo/safety-contract",
+      "@repo/safety-util",
       "@repo/shared",
+      "@repo/support-data-access",
       "@repo/tsconfig"
     ],
     "overrideSelectors": [
@@ -214,7 +216,9 @@
     "@repo/profile-util",
     "@repo/retention-data-access",
     "@repo/safety-contract",
+    "@repo/safety-util",
     "@repo/shared",
+    "@repo/support-data-access",
     "@repo/tsconfig"
   ]
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import {
   createReportRequestSchema,
   listReportsQuerySchema,
@@ -8,9 +8,15 @@ import {
 import { RequireCapability } from '../../auth/access/auth-access.decorator.js';
 import { CurrentUser } from '../../auth/access/authenticated-user.decorator.js';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
-import { parseQueryObject, parseRequestBody } from '../../platform/http/zod-request.js';
+import {
+  parsePathParam,
+  parseQueryObject,
+  parseRequestBody,
+} from '../../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../../platform/http/zod-request.pipe.js';
 import { ReportIntakeService } from './application/report-intake.service.js';
+
+const reportIdPathSchema = createReportRequestSchema.shape.targetId;
 
 @Controller('api/reports')
 @RequireCapability()
@@ -31,6 +37,24 @@ export class ReportController {
     parsed: ListReportsQuery,
   ) {
     return this.reportIntakeService.listOwn(authUser, parsed);
+  }
+
+  @Get(':reportId')
+  async getOwn(
+    @CurrentUser() authUser: AuthenticatedUserContext,
+    @Param(
+      'reportId',
+      new ZodRequestPipe((reportId: unknown) =>
+        parsePathParam(reportIdPathSchema, reportId, {
+          code: 'INVALID_REPORT_ID',
+          errorMessage: '신고 접수 ID가 올바르지 않습니다.',
+          fieldName: 'reportId',
+        }),
+      ),
+    )
+    parsed: string,
+  ) {
+    return this.reportIntakeService.getOwn(authUser, parsed);
   }
 
   @Post()

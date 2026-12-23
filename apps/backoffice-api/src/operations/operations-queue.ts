@@ -6,6 +6,10 @@ import type {
   OperationsOverviewResponse,
   OperationsReportRiskTier,
 } from '@repo/shared/backoffice';
+import {
+  OPEN_SUPPORT_TICKET_STATUSES,
+  OPERATOR_WAITING_SUPPORT_TICKET_STATUSES,
+} from '@repo/support-data-access';
 import type { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
 import { OPERATIONS_THRESHOLDS } from './operations-thresholds.js';
 
@@ -19,8 +23,6 @@ const RISK_TIERS: Readonly<Record<ReportRiskTier, OperationsReportRiskTier>> = {
   HIGH: 'HIGH',
 };
 
-/** Ticket states waiting for an operator; the user is not the one to answer. */
-const WAITING_TICKET_STATES = ['OPEN', 'WAITING_OPERATOR'] as const;
 /** A report is unreviewed until an operator moves it out of SUBMITTED. */
 const UNREVIEWED_REPORT_STATE = 'SUBMITTED';
 
@@ -34,6 +36,8 @@ export interface ReportTierQueue {
 export interface OperationsQueueSnapshot {
   readonly measuredAt: Date;
   readonly supportTickets: { readonly waiting: number; readonly oldestLastMessageAt: Date | null };
+  /** When the oldest privacy request still open came in; absent when none is open. */
+  readonly oldestOpenPrivacyRequestAt?: Date;
   readonly reportCases: Readonly<Record<OperationsReportRiskTier, ReportTierQueue>>;
 }
 
@@ -44,7 +48,7 @@ const EMPTY_TIER: ReportTierQueue = {
 };
 
 /**
- * Reads the queues with the column grants only (`SupportTicket`: status, lastMessageAt;
+ * Reads the queues with the column grants only (`SupportTicket`: status, lastMessageAt, category, createdAt;
  * `ReportCase`: status, riskTier, receivedAt, D-BOF4). One repeatable-read transaction gives the
  * counts and the database clock the same snapshot.
  */
@@ -59,10 +63,20 @@ export async function readOperationsQueues(
       }
       const tickets = await tx.supportTicket.groupBy({
         by: ['status'],
-        where: { status: { in: [...WAITING_TICKET_STATES] } },
+        where: { status: { in: [...OPERATOR_WAITING_SUPPORT_TICKET_STATUSES] } },
         _count: { _all: true },
         _min: { lastMessageAt: true },
       });
+      // Every state before resolved counts: the deadline runs on while the member is asked for more.
+      const privacyRequests = await tx.supportTicket.groupBy({
+        by: ['category'],
+        where: {
+          category: 'PRIVACY_REQUEST',
+          status: { in: [...OPEN_SUPPORT_TICKET_STATUSES] },
+        },
+        _min: { createdAt: true },
+      });
+      const oldestOpenPrivacyRequestAt = privacyRequests[0]?._min.createdAt;
       const reports = await tx.reportCase.groupBy({
         by: ['riskTier'],
         where: { status: UNREVIEWED_REPORT_STATE },
@@ -88,6 +102,7 @@ export async function readOperationsQueues(
           waiting: tickets.reduce((sum, row) => sum + row._count._all, 0),
           oldestLastMessageAt: earliest(tickets.map((row) => row._min.lastMessageAt)),
         },
+        ...(oldestOpenPrivacyRequestAt ? { oldestOpenPrivacyRequestAt } : {}),
         reportCases,
       };
     },

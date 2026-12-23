@@ -866,6 +866,30 @@ exports[`rollout HTTP contract > legacy exact invalid envelope and no service: R
 }
 `;
 
+exports[`rollout HTTP contract > legacy exact invalid envelope and no service: ReportController.getOwn 1`] = `
+{
+  "code": "INVALID_REPORT_ID",
+  "details": [
+    {
+      "code": "too_small",
+      "message": "최소 허용 기준보다 작습니다.",
+      "path": "reportId",
+      "sourceMessage": "Too small: expected string to have >=1 characters",
+    },
+  ],
+  "error": "신고 접수 ID가 올바르지 않습니다.",
+  "fieldErrors": {
+    "reportId": [
+      "최소 허용 기준보다 작습니다.",
+    ],
+  },
+  "formErrors": [],
+  "path": "/api/reports/%20",
+  "statusCode": 400,
+  "success": false,
+}
+`;
+
 exports[`rollout HTTP contract > legacy exact invalid envelope and no service: ReportController.listOwn 1`] = `
 {
   "code": "INVALID_REPORT_LIST_QUERY",

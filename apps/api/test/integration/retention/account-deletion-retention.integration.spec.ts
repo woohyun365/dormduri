@@ -74,6 +74,7 @@ describe('account deletion retention integration', () => {
     targetUserId: string,
     input: { status: ReportStatus; reporterUserId?: string },
   ) {
+    const now = await fixture.prisma.getDatabaseNow();
     await fixture.prisma.reportCase.create({
       data: {
         reporterUserId: input.reporterUserId ?? 'reporter-user',
@@ -83,7 +84,9 @@ describe('account deletion retention integration', () => {
         reason: 'THREAT',
         riskTier: 'HIGH',
         status: input.status,
-        falseReportDisclaimerAcceptedAt: await fixture.prisma.getDatabaseNow(),
+        ...(input.status === 'IN_REVIEW' ? { reviewStartedAt: now } : {}),
+        ...(input.status === 'RESOLVED' ? { closedAt: now, resolution: 'ACTION_TAKEN' } : {}),
+        falseReportDisclaimerAcceptedAt: now,
         targetSnapshot: { schemaVersion: 1 },
       },
     });
@@ -195,7 +198,7 @@ describe('account deletion retention integration', () => {
     });
   }
 
-  it.each<ReportStatus>(['SUBMITTED', 'EVIDENCE_ONLY'])(
+  it.each<ReportStatus>(['SUBMITTED', 'IN_REVIEW'])(
     '열린 신고(%s) 대상자가 탈퇴하면 REPORT_REVIEW hold가 deletedAt + 3년이고 5일 sweep이 anchor를 폐기하지 않는다',
     async (status) => {
       await seedDeletionCandidate('user-reported');
@@ -298,6 +301,10 @@ describe('account deletion retention integration', () => {
     {
       name: '이의 신청이 아닌 열린 문의',
       seed: async (userId) => seedSupportTicket(userId, { category: 'ACCOUNT', status: 'OPEN' }),
+    },
+    {
+      name: '처리가 끝난 신고의 대상',
+      seed: async (userId) => seedReportAgainst(userId, { status: 'RESOLVED' }),
     },
     {
       name: '본인이 낸 신고',

@@ -3,6 +3,7 @@
 import { parseDisplayIdentityNickname } from '@repo/account-contract';
 import { useRef, useState } from 'react';
 import { useFocusRequests } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
   mapNicknameSaveRefusal,
   mePaths,
@@ -15,8 +16,9 @@ import {
   type NicknameSubmit,
 } from '@/screens/settings';
 import { currentUserApi } from './api/currentUserApi';
-import { readAs, useMember } from './hooks/useMember';
-import { GatedPage } from './SignedInGate';
+import { readAs } from '@/hooks/usePageRead';
+import { useMember } from './hooks/useMember';
+import { GatedPage } from '@/components/GatedPage';
 
 // The nickname change's controller (/me/nickname, Owner 2026-12-16). A nickname is asked of the service only in a form the
 // shared rule accepts; an answer that comes back after the member typed again is dropped. '바꾸기' opens the question
@@ -25,6 +27,7 @@ import { GatedPage } from './SignedInGate';
 // save that failed take the focus there.
 export default function NicknamePageClient() {
   const { page, member, retry, setValues, sendAway } = useMember(mePaths.nickname);
+  const unreadCount = useUnreadNotifications(page.signedIn);
   const [value, setValue] = useState('');
   const [check, setCheck] = useState<NicknameCheck>({ status: 'unchecked' });
   const [submit, setSubmit] = useState<NicknameSubmit>({ status: 'idle' });
@@ -115,6 +118,7 @@ export default function NicknamePageClient() {
           nickname: values.displayIdentity.nickname,
           lock: nicknameLock(values),
         }))}
+        unreadCount={unreadCount}
         value={value}
         check={check}
         submit={submit}

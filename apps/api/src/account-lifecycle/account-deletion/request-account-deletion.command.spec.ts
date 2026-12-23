@@ -580,7 +580,7 @@ describe('createRequestAccountDeletionCommand', () => {
     });
     expect(queriedWhere(tx.reportCase.findFirst)).toEqual({
       targetUserId: 'user-1',
-      status: { in: ['SUBMITTED', 'EVIDENCE_ONLY'] },
+      status: { in: ['SUBMITTED', 'IN_REVIEW'] },
     });
     expect(queriedWhere(tx.seasonParticipant.findFirst)).toEqual({
       userId: 'user-1',

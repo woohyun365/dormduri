@@ -1,8 +1,7 @@
 # @repo/notifications-data-access
 
 회원 알림을 쓰는 domain data-access library(`type:data-access-api`, `scope:notifications`)입니다. 알림 행, 발행 대기열 행, 대기열
-깨우기 신호(NOTIFY)를 부르는 쪽 transaction 안에서 함께 씁니다. 사용자 API가 쓰고, 백오피스 API는 알림을 쓰는 기능이 생길 때 같은
-함수를 씁니다. library 이름·type·tag의 기준은 결정 기록
+깨우기 신호(NOTIFY)를 부르는 쪽 transaction 안에서 함께 씁니다. 사용자 API와 백오피스 API(문의 답변·해결·닫기)가 같은 함수를 씁니다. library 이름·type·tag의 기준은 결정 기록
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 알림 규칙의 원본은
 [알림함 정책](../../../docs/policies/notification-inbox.md)입니다.
 
@@ -18,11 +17,13 @@
 - `source-event-key.ts`: 원천 사건 키를 만드는 함수 묶음 `notificationSourceEventKeys`입니다. 키 type은 이 함수만 만들 수 있어서 부르는
   쪽이 문자열을 짓지 않습니다. 문의 접수(문의 id), 답변(답변 message id), 해결·닫힘(문의 id·새 상태·바뀐 시각), 신고 접수(신고 id),
   대화방 시작(대화방 id)입니다.
-- `outbox-signal.ts`: 대기열 channel의 기본 이름과 신호 값입니다. 실제 channel 이름은 부르는 app이 schema마다 만들어 넘깁니다.
+- `outbox-signal.ts`: 대기열 channel의 기본 이름과 신호 값, DB schema에서 실제 channel 이름을 만드는
+  `notificationOutboxChannel(schema)`입니다. 사용자 API는 자기 LISTEN channel 이름 규칙으로 만들어 넘기고, 백오피스 API는 이 함수를
+  씁니다. 두 규칙이 같은 이름을 내는지는 사용자 API test가 대조합니다.
 
 ## 의존 규칙
 
-- dependency는 `@repo/notifications-contract`(종류·이동 대상·payload schema)와 `@repo/database`(Prisma client type·TypedSQL)뿐입니다.
+- package dependency는 `@repo/notifications-contract`(종류·이동 대상·payload schema)와 `@repo/database`(Prisma client type·TypedSQL)뿐이고, 그 밖에는 `node:crypto`만 씁니다.
   framework와 app을 import하지 않습니다. `eslint.config.mjs`의 import 허용 목록이 이를 막습니다.
 - project 사이 의존은 `package.json` `nx.tags`와 project graph 검사(`scripts/ci/lanes/project-graph-boundary.mjs`)의 tag 허용
   표가 막습니다. 두 API만 이 library를 의존할 수 있고 두 Web은 의존할 수 없습니다.

@@ -1,4 +1,8 @@
-export { NOTIFICATION_OUTBOX_CHANNEL_BASE, NOTIFICATION_OUTBOX_SIGNAL } from './outbox-signal.js';
+export {
+  NOTIFICATION_OUTBOX_CHANNEL_BASE,
+  NOTIFICATION_OUTBOX_SIGNAL,
+  notificationOutboxChannel,
+} from './outbox-signal.js';
 export {
   notificationSourceEventKeys,
   type NotificationSourceEventKey,

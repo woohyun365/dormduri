@@ -1,154 +1,133 @@
 'use client';
 
-import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BrandLogo } from '@/screens/ui/brand';
-import { notificationsPageApi } from './api/notifications-page.api';
+import type { ReceivedNotification } from '@repo/notifications-contract';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import type { AccountRefusal } from '@/auth/api';
+import { useAuthSession, useSignedInPage } from '@/auth/hooks';
 import {
-  NotificationFilterBar,
-  type NotificationReadFilter,
-} from './components/NotificationFilterBar';
-import { NotificationList } from './components/NotificationList';
-import { toNotificationDisplay, type NotificationDisplay } from './model/notificationCopy.mapper';
+  notificationCopy,
+  notificationKindLines,
+  NotificationsScreen,
+  toNotificationRow,
+  type InboxAnnouncement,
+  type InboxTab,
+  type MarkAllState,
+} from '@/screens/notifications';
+import { servicePaths } from '@/screens/ui/model/servicePaths';
+import { readAs } from '@/hooks/usePageRead';
+import { useSendAway } from '@/hooks/useSendAway';
+import { GatedPage } from '@/components/GatedPage';
+import { notificationsApi } from './api/notificationsApi';
+import { useInboxList } from './hooks/useInboxList';
+import { useFeedCount, useNotificationFeed } from './hooks/useNotificationFeed';
 
-type PageStatus = 'loading' | 'success' | 'error';
+const PATH = servicePaths.notifications;
 
+// The inbox's controller (/notifications). The lists come from the service first; the feed only adds what arrives and
+// says when to read again, so the page works the same without a websocket. A row reads as read from the press, before
+// the service answers, and goes back and says so when it could not.
 export default function NotificationsPageClient() {
-  const [status, setStatus] = useState<PageStatus>('loading');
-  const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<NotificationReadFilter>('all');
-  const [notifications, setNotifications] = useState<NotificationDisplay[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [markingId, setMarkingId] = useState<string | null>(null);
-  const [markingAll, setMarkingAll] = useState(false);
-
-  const refresh = useCallback(async (isCancelled: () => boolean = () => false) => {
-    setStatus('loading');
-    setError(null);
-    try {
-      const [listResponse, unreadResponse] = await Promise.all([
-        notificationsPageApi.listNotifications({ limit: 50 }),
-        notificationsPageApi.getUnreadCount(),
-      ]);
-      if (isCancelled()) return;
-      setNotifications(listResponse.items.map(toNotificationDisplay));
-      setUnreadCount(unreadResponse.unreadCount);
-      setStatus('success');
-    } catch {
-      if (isCancelled()) return;
-      setStatus('error');
-      setError('알림함을 불러오지 못했어요. 잠시 후 다시 시도해주세요.');
-    }
-  }, []);
-
+  const page = useSignedInPage(useAuthSession(), { path: PATH });
+  const sendToLogin = useSendAway(PATH);
+  const here = useRef(false);
   useEffect(() => {
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (!cancelled) void refresh(() => cancelled);
-    });
+    here.current = true;
     return () => {
-      cancelled = true;
+      here.current = false;
     };
-  }, [refresh]);
+  }, []);
+  // An answer that comes after the member left (a row opens its page) does not pull them out of the next page.
+  const sendAway = useCallback(
+    (refusal: AccountRefusal) => !here.current || sendToLogin(refusal),
+    [sendToLogin],
+  );
+  const feed = useNotificationFeed(page.signedIn);
+  const unreadCount = useFeedCount(feed);
+  const [unreadOpened, setUnreadOpened] = useState(false);
+  const all = useInboxList('ALL', { when: page.signedIn, onRefused: sendAway });
+  const unread = useInboxList('UNREAD', {
+    when: page.signedIn && unreadOpened,
+    onRefused: sendAway,
+  });
+  const [readHere, setReadHere] = useState<ReadonlySet<string>>(new Set());
+  const [readFailed, setReadFailed] = useState<string>();
+  const [markAll, setMarkAll] = useState<MarkAllState>('idle');
+  const [announcement, setAnnouncement] = useState<InboxAnnouncement>();
 
-  const filteredNotifications = useMemo(() => {
-    if (filter === 'unread') return notifications.filter((notification) => !notification.read);
-    return notifications;
-  }, [filter, notifications]);
+  const arrive = useEffectEvent((arrived: ReceivedNotification) => {
+    all.add(arrived);
+    unread.add(arrived);
+    setAnnouncement({
+      id: arrived.id,
+      text: notificationCopy.arrived(notificationKindLines[arrived.kind]),
+    });
+  });
+  const readAgain = useEffectEvent(() => {
+    void all.refresh();
+    void unread.refresh();
+  });
+  useEffect(() => {
+    if (!feed) return;
+    const stops = [feed.onArrival(arrive), feed.onStale(readAgain)];
+    return () => stops.forEach((stop) => stop());
+  }, [feed]);
 
-  async function handleMarkRead(notificationId: string) {
-    setMarkingId(notificationId);
-    try {
-      const response = await notificationsPageApi.markRead(notificationId);
-      setNotifications((current) =>
-        current.map((item) =>
-          item.id === notificationId ? toNotificationDisplay(response.notification) : item,
-        ),
-      );
-      setUnreadCount((current) => Math.max(0, current - 1));
-    } finally {
-      setMarkingId(null);
-    }
+  async function handleRead(id: string) {
+    setReadFailed(undefined);
+    setReadHere((current) => new Set(current).add(id));
+    const answer = await notificationsApi.markRead(id).catch(() => null);
+    // One already deleted has nothing left to mark.
+    if (answer?.ok || answer?.status === 404) return feed?.refreshCount();
+    setReadHere((current) => new Set([...current].filter((read) => read !== id)));
+    if (!answer || !sendAway(answer)) setReadFailed(id);
   }
 
-  async function handleMarkAllRead() {
-    setMarkingAll(true);
-    try {
-      await notificationsPageApi.markAllRead();
-      setNotifications((current) => current.map((item) => ({ ...item, read: true })));
-      setUnreadCount(0);
-    } finally {
-      setMarkingAll(false);
-    }
+  async function handleMarkAll() {
+    setMarkAll('pending');
+    setReadFailed(undefined);
+    const answer = await notificationsApi.markAllRead().catch(() => null);
+    if (answer?.ok) {
+      setMarkAll('idle');
+      setAnnouncement({ id: answer.data.readAt, text: notificationCopy.marked });
+      feed?.refreshCount();
+      all.markAllRead(answer.data.readAt);
+      unread.markAllRead(answer.data.readAt);
+      await Promise.all([all.refresh(), unread.refresh()]);
+    } else if (!answer || !sendAway(answer)) setMarkAll('failed');
   }
+
+  function handleTab(tab: InboxTab) {
+    if (tab !== 'unread') return;
+    if (unreadOpened) void unread.refresh();
+    setUnreadOpened(true);
+  }
+
+  const draw = ({ state, more, loadMore, retry }: typeof all) => ({
+    read: readAs(state, ({ items, pageInfo }) => ({
+      rows: items.map((item) => {
+        const row = toNotificationRow(item, new Date());
+        return readHere.has(row.id) ? { ...row, unread: false } : row;
+      }),
+      hasMore: pageInfo.nextCursor !== null,
+    })),
+    more,
+    onMore: () => void loadMore(),
+    onRetry: retry,
+  });
 
   return (
-    <div className="min-h-screen bg-(--knu-background-alt)">
-      <header className="sticky top-0 z-10 border-b border-(--knu-border) bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-5">
-          <Link
-            href="/main"
-            className="flex items-center gap-2 rounded-xl text-xl font-bold text-(--knu-text-primary)"
-          >
-            <BrandLogo />
-          </Link>
-          <Link
-            href="/main"
-            className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-(--knu-text-secondary) shadow-sm ring-1 ring-(--knu-border)"
-          >
-            홈으로
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-5xl px-5 py-8 md:py-12">
-        <section className="rounded-3xl border border-purple-100 bg-linear-to-br from-purple-50 via-white to-violet-50 p-6 shadow-sm md:p-8">
-          <p className="text-sm font-extrabold text-purple-700">알림함</p>
-          <h1 className="mt-2 text-3xl font-black tracking-tight text-(--knu-text-primary) md:text-4xl">
-            내 알림을 한곳에서 확인해요
-          </h1>
-          <p className="mt-3 max-w-3xl text-sm leading-7 text-(--knu-text-secondary) md:text-base">
-            자세한 내용을 확인할 수 있어요.
-          </p>
-        </section>
-
-        <div className="mt-6">
-          <NotificationFilterBar
-            unreadCount={unreadCount}
-            filter={filter}
-            markingAll={markingAll}
-            onFilterChange={setFilter}
-            onMarkAllRead={() => void handleMarkAllRead()}
-          />
-        </div>
-
-        {status === 'loading' && (
-          <div className="mt-6 space-y-3" aria-label="알림함 로딩 중">
-            {[0, 1, 2].map((index) => (
-              <div key={index} className="h-24 animate-pulse rounded-3xl bg-white" />
-            ))}
-          </div>
-        )}
-
-        {status === 'error' && (
-          <div className="mt-6 rounded-3xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-800">
-            {error}
-            <button type="button" onClick={() => void refresh()} className="ml-3 underline">
-              다시 시도
-            </button>
-          </div>
-        )}
-
-        {status === 'success' && (
-          <div className="mt-6">
-            <NotificationList
-              notifications={filteredNotifications}
-              markingId={markingId}
-              onMarkRead={(notificationId) => void handleMarkRead(notificationId)}
-            />
-          </div>
-        )}
-      </main>
-    </div>
+    <GatedPage page={page}>
+      <NotificationsScreen
+        all={draw(all)}
+        unread={draw(unread)}
+        unreadCount={unreadCount}
+        readFailed={readFailed}
+        markAll={markAll}
+        announcement={announcement}
+        onMarkAll={() => void handleMarkAll()}
+        onRead={(id) => void handleRead(id)}
+        onTab={handleTab}
+      />
+    </GatedPage>
   );
 }

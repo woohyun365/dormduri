@@ -46,6 +46,8 @@ describe('member pages', () => {
     expect(card).toHaveTextContent('춘천 · IT대');
     const rows = within(screen.getByRole('region')).getAllByRole('link');
     expect(rows.map((row) => row.getAttribute('href'))).toEqual([
+      '/notifications',
+      '/notices',
       '/support',
       '/support/inquiries/new?category=PRIVACY_REQUEST',
     ]);

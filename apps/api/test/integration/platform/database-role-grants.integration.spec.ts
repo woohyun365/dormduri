@@ -47,6 +47,17 @@ const ADMIN_TABLES = [
   'AdminAuditEvent',
 ];
 
+/** Member tables the backoffice reads by column only (role-grant-matrix.csv): never whole rows, never a write. */
+const BACKOFFICE_MEMBER_TABLES = [
+  'UserAccount',
+  'UserDisplayIdentity',
+  'LoginAttempt',
+  'AuthSecurityEvent',
+  'AccountChangeEvent',
+  'UserDisplayIdentityNicknameChangeEvent',
+  'UserAcademicIdentityChangeEvent',
+];
+
 /**
  * The production order once on a fresh schema (infra/database/README.md, Release order):
  * master bootstrap → dormduri_migrator `migrate deploy` → database defaults and grant
@@ -467,7 +478,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       }
     });
 
-    it('backoffice LOGIN user는 관리자 table만 쓰고 감사는 append만 한다', async () => {
+    it('backoffice LOGIN user는 관리자 table만 쓰고 감사는 append만 하며 회원 table은 정한 열만 읽는다', async () => {
       const accountId = randomUUID();
       const auditId = randomUUID();
       try {
@@ -503,7 +514,12 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
             `UPDATE ${table('AdminAccount')} SET "anonymizedAt" = now()`,
             `DELETE FROM ${table('AdminSession')}`,
             `DELETE FROM ${table('AdminRoleAssignment')}`,
-            `SELECT 1 FROM ${table('UserAccount')} LIMIT 1`,
+            `SELECT 1 FROM ${table('UserPasswordCredential')} LIMIT 1`,
+            `UPDATE ${table('UserAccount')} SET "status" = "status"`,
+            ...BACKOFFICE_MEMBER_TABLES.flatMap((name) => [
+              `SELECT * FROM ${table(name)} LIMIT 1`,
+              `DELETE FROM ${table(name)}`,
+            ]),
             `SELECT "encryptedPayload" FROM ${table('RetainedVaultObject')} LIMIT 1`,
             `SELECT 1 FROM ${table('SeasonOperationAuditEvent')} LIMIT 1`,
           ]) {
@@ -863,7 +879,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       });
     });
 
-    it('개정 안내 기록은 runtime만 더하고 아무도 고치거나 지우지 못하며 backoffice는 회원 수 view 없이 사용자 table에 닿지 않는다', async () => {
+    it('개정 안내 기록은 runtime만 더하고 아무도 고치거나 지우지 못하며 backoffice는 회원 수 view 없이 정한 회원 열만 읽는다', async () => {
       const notice = table('LegalRevisionNotice');
       await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
         await expect(client.query(`SELECT 1 FROM ${notice} LIMIT 1`)).resolves.toBeDefined();
@@ -893,9 +909,12 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         await expect(
           client.query(`SELECT * FROM ${table('LegalNoticeRecipientCount')}`),
         ).rejects.toThrow(/does not exist/u);
+        await expect(
+          client.query(`SELECT "id", "deletedAt" FROM ${table('UserAccount')} LIMIT 1`),
+        ).resolves.toBeDefined();
         for (const sql of [
-          `SELECT 1 FROM ${table('UserAccount')} LIMIT 1`,
-          `SELECT "deletedAt" FROM ${table('UserAccount')} LIMIT 1`,
+          `SELECT * FROM ${table('UserAccount')} LIMIT 1`,
+          `SELECT "updatedAt" FROM ${table('UserAccount')} LIMIT 1`,
         ]) {
           await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
         }

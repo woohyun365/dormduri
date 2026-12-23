@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-21",
-    "basis": "#1368"
+    "date": "2026-12-22",
+    "basis": "#1414"
   },
   "productRoots": [
     "apps/**",
@@ -15,6 +15,7 @@
     "packages/retention/**",
     "packages/safety/**",
     "packages/shared/**",
+    "packages/support/**",
     "infra/**",
     "package.json",
     "pnpm-lock.yaml",
@@ -68,8 +69,17 @@
       "domains": ["community-safety", "incident-enforcement"]
     },
     {
-      "globs": ["apps/api/src/support/**"],
+      "globs": [
+        "apps/api/src/support/**",
+        "apps/backoffice-api/src/support/**",
+        "packages/support/**",
+        "packages/database/prisma/sql/closeIdleSupportTickets.sql"
+      ],
       "domains": ["support-communication"]
+    },
+    {
+      "globs": ["packages/database/prisma/sql/disposeClosedSupportTickets.sql"],
+      "domains": ["support-communication", "data-retention"]
     },
     {
       "globs": ["apps/api/src/notifications/**", "apps/api/src/notices/**"],
@@ -293,6 +303,8 @@
     {
       "globs": [
         "apps/web/src/notifications/**",
+        "apps/web/src/screens/notifications/**",
+        "apps/web/src/screens/notices/**",
         "apps/web/src/notices/**",
         "apps/web/src/app/notifications/**",
         "apps/web/src/app/notices/**"
@@ -328,6 +340,7 @@
       "globs": [
         "apps/web/src/app/page.tsx",
         "apps/web/src/app/account/page.tsx",
+        "apps/web/src/app/notices/page.tsx",
         "apps/web/src/screens/ui/frame/RevisionNoticeBand.tsx",
         "apps/web/src/screens/ui/model/revisionNotices.ts",
         "apps/web/src/app/reconsent/**",
@@ -397,7 +410,7 @@
       "domains": ["profile-model"]
     },
     {
-      "globs": ["apps/web/src/app/api/realtime/**"],
+      "globs": ["apps/web/src/realtime/**", "apps/web/src/app/api/realtime/**"],
       "domains": ["authentication"]
     },
     {
@@ -453,11 +466,7 @@
       "domains": ["matching-lifecycle"]
     },
     {
-      "globs": [
-        "packages/shared/src/notices/**",
-        "packages/shared/src/notifications/**",
-        "packages/notifications/**"
-      ],
+      "globs": ["packages/shared/src/notices/**", "packages/notifications/**"],
       "domains": ["notification-inbox"]
     },
     {

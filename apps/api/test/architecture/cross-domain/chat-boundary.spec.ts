@@ -269,7 +269,9 @@ describe('cross-domain chat architecture boundary', () => {
     const chatImport = /(?:from|import)\s*\(?\s*['"](?:[^'"]*\/)?chat\/|@repo\/shared\/chat/;
 
     expect(offendingFiles(join(apiSourceRoot, 'notifications'), chatImport)).toEqual([]);
-    expect(offendingFiles(join(sharedSourceRoot, 'notifications'), chatImport)).toEqual([]);
+    expect(
+      offendingFiles(join(workspaceRoot, 'packages/notifications/contract/src'), chatImport),
+    ).toEqual([]);
     // Chat writes a notification through the writer port and hosts none of its delivery.
     expect(
       offendingFiles(

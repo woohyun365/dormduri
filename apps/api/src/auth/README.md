@@ -39,8 +39,8 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
   - `sessions/account-session-end-signal.ts`: session을 끝내거나 재동의 필요를 쓰는 transaction의 client로 회원 id만 담은 신호를 보내는 provider다. `AuthModule`이 export해 account-lifecycle의 탈퇴·합성 계정·복구 재생도 쓴다.
   - `sessions/realtime-connection-standing.query.ts`: realtime platform이 정의한 판정 port의 구현이다. 열린 연결의 session을 HTTP guard와 같은 규칙과 DB 시각으로 판정하고 access token은 보지 않는다. 재동의를 다시 계산해야 하면 repository의 재평가 함수로 결과를 session 행에 쓴다.
 - `verification/`: controller-facing use case/facade, eligibility와 verification metric recorder는 root에 둔다.
-  - `verification/request/`: 요청 cooldown/backstop, request log, pending code와 encrypted mail outbox의 원자적 append를 소유한다.
-  - `verification/challenge/`: active code 조회, 실패 횟수와 consume, code verified와 grant issue transition을 소유한다.
+  - `verification/request/`: 요청 cooldown/backstop, request log, pending code와 encrypted mail outbox의 원자적 append를 소유한다. 사람·목적 lock 안의 Read Committed transaction이라 다른 사람의 동시 요청과 충돌하지 않는다(AU-R93).
+  - `verification/challenge/`: active code 조회, 실패 횟수와 consume, code verified와 grant issue transition을 소유한다. Lock과 격리는 `verification/request/`와 같다.
   - `verification/grant/`: opaque purpose/subject-bound grant 조회·검증과 signup/reset/비밀번호 변경/복구 이메일/이메일 찾기 owning transaction에서 사용하는 consume helper를 소유한다.
 - `recovery-email/`: 선택 복구 이메일의 읽기·code 요청·저장·지우기와 공개 이메일 찾기(AU-R159~AU-R162) controller와 use case. code 확인과 grant 소비는 API 안에서 저장·응답 transaction이 하고 grant를 응답하지 않는다.
 - `credentials/`: `auth-credential-use-cases.service.ts`, login/reset/change password command, credential admission과 credential transition/policy metric recorder를 둔다.

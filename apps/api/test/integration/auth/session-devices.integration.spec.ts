@@ -192,6 +192,27 @@ describe('Session device list and mobile client HTTP boundaries', () => {
     expect(stored).not.toMatch(/127\.0\.0\.1|::1\b/);
   });
 
+  it('ends the device when its logout carries the tokens a renewal has just replaced', async () => {
+    await sessions.createAccount('logout-after-renewal@kangwon.ac.kr');
+    const laptop = await sessions.signIn('logout-after-renewal@kangwon.ac.kr');
+    const phone = await sessions.signIn('logout-after-renewal@kangwon.ac.kr');
+    const renewed = (await sessions.renew(laptop.renewalToken).expect(200)).body as {
+      success: boolean;
+      accessToken: string;
+      renewalToken: string;
+    };
+    expect(renewed.success, JSON.stringify(renewed)).toBe(true);
+
+    await sessions.logout(laptop.accessToken, laptop.renewalToken).expect(200, { success: true });
+
+    expect(await sessions.sessionState(renewed.accessToken)).toBe('SESSION_REVOKED');
+    expect((await sessions.renew(renewed.renewalToken).expect(200)).body).toMatchObject({
+      success: false,
+      code: 'AUTH_SESSION_RENEWAL_REQUIRED',
+    });
+    expect((await devicesOf(phone.accessToken)).map(({ id }) => id)).toEqual([phone.sessionId]);
+  });
+
   it('runs login, renewal, the device list and logout for a mobile client with tokens and no cookies', async () => {
     await sessions.createAccount('mobile@kangwon.ac.kr');
     const responses = [];

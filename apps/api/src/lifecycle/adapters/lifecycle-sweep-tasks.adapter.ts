@@ -15,6 +15,7 @@ import {
 } from '../../matches/application/ports/match-lifecycle-sweep.port.js';
 import { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import { BookmarkLifecycleService } from '../../social-safety/bookmarks/application/bookmark-lifecycle.service.js';
+import { CloseIdleSupportTicketsCommand } from '../../support/commands/close-idle-support-tickets.command.js';
 import type { LifecycleSweepTaskPort } from '../lifecycle-sweep-task.port.js';
 
 @Injectable()
@@ -86,6 +87,18 @@ export class SocialSafetyBookmarkCleanupSweepTask implements LifecycleSweepTaskP
   }
 }
 
+@Injectable()
+export class SupportTicketAutoCloseSweepTask implements LifecycleSweepTaskPort<'supportTicketAutoClose'> {
+  readonly name = 'supportTicketAutoClose' as const;
+  readonly order = 50;
+
+  constructor(private readonly closeIdleTickets: CloseIdleSupportTicketsCommand) {}
+
+  run(now: Date) {
+    return this.closeIdleTickets.execute(now);
+  }
+}
+
 // The revision notice of approved significant legal versions (legal-basis LB-R10): legal finds the due
 // versions and owns each version's transaction, and the auth mail outbox queues the member mails in it.
 @Injectable()
@@ -111,5 +124,6 @@ export const LIFECYCLE_SWEEP_TASK_PROVIDERS = [
   MatchHistoryMaterializationSweepTask,
   SeasonParticipantBackfillSweepTask,
   SocialSafetyBookmarkCleanupSweepTask,
+  SupportTicketAutoCloseSweepTask,
   LegalRevisionNoticeSweepTask,
 ] as const;

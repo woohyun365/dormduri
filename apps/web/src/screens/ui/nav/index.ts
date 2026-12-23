@@ -5,3 +5,4 @@ export { ActivityMenu, type MenuPage } from './ActivityMenu';
 export { ActivityPage, type ActivityViewer } from './ActivityPage';
 export { BarIconLink } from './BarIconLink';
 export { serviceRoute } from './serviceRoute';
+export { UnreadCountContext } from './UnreadCount';

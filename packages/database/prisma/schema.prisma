@@ -224,7 +224,15 @@ enum ReportRiskTier {
 
 enum ReportStatus {
   SUBMITTED
-  EVIDENCE_ONLY
+  IN_REVIEW
+  RESOLVED
+}
+
+/// How the operator closed a report. The reporting member sees DISMISSED and NO_ACTION as the same outcome.
+enum ReportResolution {
+  DISMISSED
+  NO_ACTION
+  ACTION_TAKEN
 }
 
 enum ReportOptionalAction {
@@ -237,14 +245,15 @@ enum ReportCaseEventType {
   REPORT_RECEIPT_NOTIFICATION_QUEUED
   OPTIONAL_BLOCK_RESULT_RECORDED
   RETENTION_REFERENCE_RECORDED
-  HIGH_RISK_ALERT_CANDIDATE_RECORDED
-  PROFILE_MISMATCH_FEEDBACK_CANDIDATE_RECORDED
   UNVERIFIED_ATTACHMENT_POINTERS_RECORDED
+  REVIEW_STARTED
+  RESOLVED
 }
 
 enum ReportActorType {
   USER
   SYSTEM
+  OPERATOR
 }
 
 enum SupportTicketCategory {
@@ -479,6 +488,7 @@ enum ConversationMessageTombstoneReason {
 enum NotificationKind {
   SUPPORT_TICKET_CREATED
   SUPPORT_TICKET_REPLIED
+  SUPPORT_TICKET_RESOLVED
   REPORT_RECEIVED
   CHAT_THREAD_CREATED
 }
@@ -1294,9 +1304,13 @@ model ReportCase {
   falseReportDisclaimerAcceptedAt DateTime          @db.Timestamptz(3)
   targetSnapshot                  Json
   receivedAt                      DateTime          @default(now()) @db.Timestamptz(3)
+  /// When an operator started the review. A report closed without a review start has none.
+  reviewStartedAt                 DateTime?         @db.Timestamptz(3)
   /// When the report was closed. Written by the closing command; a report without it is open and keeps what it
   /// points at out of disposal.
   closedAt                        DateTime?         @db.Timestamptz(3)
+  /// Set with closedAt when the report is RESOLVED (ReportCase_review_state_check).
+  resolution                      ReportResolution?
   createdAt                       DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt                       DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
   events                          ReportCaseEvent[]
@@ -1313,15 +1327,17 @@ model ReportCase {
 }
 
 model ReportCaseEvent {
-  id           String              @id @default(uuid())
-  reportCaseId String
-  actorUserId  String?
-  actorType    ReportActorType     @default(USER)
-  eventType    ReportCaseEventType
-  metadata     Json?
-  occurredAt   DateTime            @default(now()) @db.Timestamptz(3)
-  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
-  reportCase   ReportCase          @relation(fields: [reportCaseId], references: [id], onDelete: Cascade)
+  id                   String              @id @default(uuid())
+  reportCaseId         String
+  actorUserId          String?
+  actorType            ReportActorType     @default(USER)
+  eventType            ReportCaseEventType
+  metadata             Json?
+  // The admin audit event of the operator action that wrote this event. No foreign key: the audit row goes first.
+  operatorAuditEventId String?
+  occurredAt           DateTime            @default(now()) @db.Timestamptz(3)
+  createdAt            DateTime            @default(now()) @db.Timestamptz(3)
+  reportCase           ReportCase          @relation(fields: [reportCaseId], references: [id], onDelete: Cascade)
 
   @@index([reportCaseId, occurredAt, id])
   @@index([actorUserId, occurredAt, id])
@@ -2518,6 +2534,9 @@ enum AdminAuditAction {
   NOTICE_SCHEDULE_CANCEL
   NOTICE_PUBLISHED_UPDATE
   NOTICE_WITHDRAW
+  SUPPORT_TICKET_REPLY
+  SUPPORT_TICKET_RESOLVE
+  SUPPORT_TICKET_CLOSE
 }
 
 enum AdminAuditTargetType {
@@ -2535,6 +2554,7 @@ enum AdminAuditTargetType {
   RETAINED_VAULT_OBJECT
   RETENTION_CASE
   GLOBAL_NOTICE
+  USER_ACCOUNT
 }
 
 enum AdminAuditResult {

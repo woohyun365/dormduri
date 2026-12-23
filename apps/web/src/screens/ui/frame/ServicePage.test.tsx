@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { activityCopy } from '../model/activityCopy';
 import { frameCopy } from '../model/frameCopy';
 import { ActivityPage } from '../nav/ActivityPage';
+import { StandingNotice } from './standingNotice';
 import { ServicePage } from './ServicePage';
 
 const before = (a: Node, b: Node) =>
@@ -30,6 +31,31 @@ describe('ServicePage', () => {
     expect(before(bar, notice)).toBe(true);
     expect(above).toHaveAttribute('data-width', 'max-w-110');
     expect(notice).toHaveAttribute('data-width', 'max-w-110');
+  });
+
+  it('draws the band its layout stands on every page, unless the page gives its own', () => {
+    const standing = (width: string) => <p data-width={width}>모든 화면의 공지</p>;
+    const { rerender } = render(
+      <StandingNotice value={standing}>
+        <ServicePage layout="menu" title="문의" homeHref="/">
+          본문
+        </ServicePage>
+      </StandingNotice>,
+    );
+    const band = screen.getByText('모든 화면의 공지');
+    expect(before(screen.getByRole('banner'), band)).toBe(true);
+    expect(before(band, screen.getByRole('main'))).toBe(true);
+    expect(band.dataset.width).toContain('max-w-reading');
+
+    rerender(
+      <StandingNotice value={standing}>
+        <ServicePage layout="menu" title="문의" homeHref="/" topNotice={bands.topNotice}>
+          본문
+        </ServicePage>
+      </StandingNotice>,
+    );
+    expect(screen.queryByText('모든 화면의 공지')).toBeNull();
+    expect(screen.getByText('점검 예고')).toBeInTheDocument();
   });
 
   it('links the logo to the home the frame names', () => {

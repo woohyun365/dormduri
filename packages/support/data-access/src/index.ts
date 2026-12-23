@@ -1,0 +1,21 @@
+export {
+  resolveSupportTicket,
+  replyToSupportTicket,
+  type OperatorTicketActor,
+  type OperatorTicketChange,
+  type SupportTicketWriteClient,
+} from './operator-actions.js';
+export { SupportTicketStateError, type SupportTicketStateErrorCode } from './ticket-state-error.js';
+export {
+  assertOperatorCanReplySupportTicket,
+  assertOperatorCanResolveSupportTicket,
+  assertUserCanAppendSupportMessage,
+  AUTO_CLOSE_SUPPORT_TICKET_STATUSES,
+  isTerminalSupportTicketStatus,
+  nextStatusChangedAt,
+  OPEN_SUPPORT_TICKET_STATUSES,
+  OPERATOR_WAITING_SUPPORT_TICKET_STATUSES,
+  SUPPORT_TICKET_AUTO_CLOSE_DAYS,
+  type OperatorReplyStatus,
+  type OperatorResolveStatus,
+} from './ticket-status.js';

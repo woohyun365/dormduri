@@ -113,6 +113,14 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   `updatedAt`)만 UPDATE. INSERT는 없다. 감사 FK `Restrict`는 감사가 가리키는 관리자 계정·승인 요청을, 역할 부여의 FK는 승인
   요청을 먼저 지우지 못하게 한다. 감사가 역할 부여를 가리키는 것은 값(`targetType`·`targetId`)이라 DB가 막지 않으므로 정리
   작업이 그 감사 행을 먼저 폐기한 뒤 역할 부여를 지운다([data-retention.md DR-R5](../../docs/policies/data-retention.md)).
+- `backoffice_runtime`의 문의 처리 권한: `SupportTicket`은 문의 처리에 쓰는 열의 SELECT와 상태·시각 열(`status`·`statusChangedAt`·
+  `closedAt`·`lastMessageAt`·`updatedAt`)의 UPDATE, `SupportTicketMessage`는 SELECT·INSERT다. 회원 알림은 `UserNotification`·
+  `NotificationOutboxEvent`의 INSERT와, 알림 writer가 겹친 알림을 가리는 데 쓰는 id·받는 회원·원천 사건 키 열의 SELECT뿐이다. 메일
+  회신 동의, 알림의 내용·읽음 열은 읽지 않는다.
+- `backoffice_runtime`의 회원 조회 권한: 회원 찾기와 상세(`@repo/account-data-access`)가 조건과 응답에 쓰는 열의 SELECT뿐이다. 대상은
+  `UserAccount`·`UserDisplayIdentity`·`LoginAttempt`·`AuthSecurityEvent`·`AccountChangeEvent`와 닉네임·학업 변경 기록이다. 보안
+  기록의 요청 IP·browser hash(`requestIpHash`·`userAgentHash`)·session·metadata와 학업 변경 기록의 단과대·출생 연도 열은 열지 않는다.
+  Prisma는 고르지 않아도 행 `id`를 함께 읽으므로 `id`도 넣는다.
 - 사용자 table은 백오피스 API의 production 호출부가 쓰는 table·열·행동만 `backoffice_runtime`에 더한다. 읽기는 열 단위 SELECT,
   쓰기는 domain 함수가 쓰는 행동과 열 단위 UPDATE이고, 백오피스가 소유하는 콘텐츠 table 밖 DELETE(지우기는 `retention_worker`)와
   append-only 기록 table의 UPDATE·DELETE는 주지 않는다. 행은 `role-grant-matrix.csv`에 더하고 백오피스 정확 목록 test로 고정한다.

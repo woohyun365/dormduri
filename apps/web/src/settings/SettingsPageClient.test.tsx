@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { leaveForLanding, useAuthSession } from '@/auth/hooks';
 import { makeCurrentUser } from '@/test/current-user';
+import { NoticeRecord } from '@/notices/shown/noticeRecord';
 import SettingsPageClient from './SettingsPageClient';
 import { offline, ok, refused, stubBff } from './test-support/memberPage';
 
@@ -113,6 +114,26 @@ describe('SettingsPageClient', () => {
     expect(cancel).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(leaveForLanding).toHaveBeenCalledTimes(1));
     expect(calls.filter(({ call }) => call === LOGOUT)).toHaveLength(1);
+  });
+
+  it("cuts the notices' record read before the logout and lets it go on when the logout failed", async () => {
+    const record = { stopRecord: vi.fn(), allowRecord: vi.fn() };
+    const calls = stubBff({ [ME]: [ok(makeCurrentUser())], [LOGOUT]: [offline] });
+    render(
+      <NoticeRecord value={record}>
+        <SettingsPageClient />
+      </NoticeRecord>,
+    );
+    await screen.findByText('member@example.com');
+    record.stopRecord.mockImplementation(() =>
+      expect(calls.some(({ call }) => call === LOGOUT)).toBe(false),
+    );
+
+    fireEvent.click(logoutButton());
+    expect(record.stopRecord).toHaveBeenCalledOnce();
+    expect(record.allowRecord).not.toHaveBeenCalled();
+    await screen.findByRole('alert');
+    expect(record.allowRecord).toHaveBeenCalledOnce();
   });
 
   it('says so when logging out failed and takes another try', async () => {

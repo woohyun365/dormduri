@@ -11,6 +11,7 @@ import { activityCopy } from '../model/activityCopy';
 import { DocumentBackground } from './DocumentBackground';
 import { PageTitleFocus } from './pageTitle';
 import { ServiceBar } from './ServiceBar';
+import { useStandingNotice } from './standingNotice';
 
 // The service pages' frames (Owner OUX-Q10: frame A).
 // - menu (frame A, frame K grown for lists): from lg the activity menu stands left of the page column, the two as one
@@ -62,7 +63,10 @@ export function ServicePage({
    * function to this client frame.
    */
   aboveBar?: (width: string) => ReactNode;
-  /** A notice band under the bar, given the column's width classes (a service notice, a maintenance); a function too. */
+  /**
+   * A notice band under the bar, given the column's width classes (a service notice, a maintenance); a function too.
+   * Without one the page stands its layout's band (StandingNotice).
+   */
   topNotice?: (width: string) => ReactNode;
   back?: PageBack;
   title: string;
@@ -77,13 +81,15 @@ export function ServicePage({
   const { className, ...root } = authRootProps(palette);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const focusTitle = useCallback(() => titleRef.current?.focus(), []);
+  const standing = useStandingNotice();
   const withMenu = layout === 'menu' && menu !== undefined;
   const width = listPane ? `${widths[layout]} ${withListWidths[layout]}` : widths[layout];
   return (
     <div {...root} className={`${className} flex min-h-svh flex-col`}>
       {aboveBar?.(width)}
       <ServiceBar width={width} actions={barActions} homeHref={homeHref} />
-      {topNotice?.(width)}
+      {/* A band that is closed takes the keyboard to the title, as the page's own parts do. */}
+      <PageTitleFocus value={focusTitle}>{(topNotice ?? standing)?.(width)}</PageTitleFocus>
       <div className="flex-1 px-gutter py-8 lg:px-10 lg:py-12">
         <div className={`mx-auto flex w-full gap-10 ${width}`}>
           {withMenu ? <div className="hidden w-56 shrink-0 lg:block">{menu}</div> : null}

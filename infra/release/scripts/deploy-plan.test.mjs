@@ -327,18 +327,36 @@ test('the retention data-access library is a deploy input of the two APIs', () =
   }
 });
 
-// 알림 contract와 writer library는 사용자 API image에 들어간다. 백오피스 API는 알림을 쓰는 변경이 의존과 함께 더하고, 사용자 Web
-// image는 이 경로로 다시 배포하지 않는다(Web은 build 때 contract를 읽지만 그 배포 입력은 Web CD가 정한다).
-test('the notifications contract and writer libraries are deploy inputs of the user API', () => {
+// 알림 contract는 두 API image와 사용자 Web image에, 알림 writer library와 문의 library는 두 API image에 들어간다(백오피스 API가 문의에 답하며
+// 회원 알림을 쓴다).
+test('the notifications contract is a deploy input of the two APIs and Web, the writer and support libraries of the two APIs', () => {
   const upper = pushPaths(readFileSync(resolve(repoRoot, DEPLOY_WORKFLOW), 'utf8'));
-  for (const path of [
-    'packages/notifications/contract/src/notification.ts',
-    'packages/notifications/data-access/package.json',
-    'packages/notifications/data-access/src/writer.ts',
+  for (const [path, services] of [
+    ['packages/notifications/contract/src/notification.ts', ['api', 'backoffice', 'web']],
+    ['packages/notifications/data-access/package.json', ['api', 'backoffice']],
+    ['packages/notifications/data-access/src/writer.ts', ['api', 'backoffice']],
+    ['packages/support/data-access/package.json', ['api', 'backoffice']],
+    ['packages/support/data-access/src/operator-actions.ts', ['api', 'backoffice']],
   ]) {
     assert.deepEqual(
       ORDER.filter((name) => triggers(path, SERVICES[name].paths)),
-      ['api'],
+      services,
+      path,
+    );
+    assert.ok(triggers(path, upper), path);
+  }
+});
+
+// 계정 data-access library는 그것을 쓰는 백오피스 API image에만 들어간다.
+test('the account data-access library is a deploy input of the backoffice', () => {
+  const upper = pushPaths(readFileSync(resolve(repoRoot, DEPLOY_WORKFLOW), 'utf8'));
+  for (const path of [
+    'packages/account/data-access/package.json',
+    'packages/account/data-access/src/member-detail.ts',
+  ]) {
+    assert.deepEqual(
+      ORDER.filter((name) => triggers(path, SERVICES[name].paths)),
+      ['backoffice'],
       path,
     );
     assert.ok(triggers(path, upper), path);

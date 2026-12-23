@@ -5,6 +5,7 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
   inquiryFormPath,
   InquiryDetailScreen,
@@ -15,12 +16,12 @@ import {
   type ReplySubmit,
 } from '@/screens/support';
 import { inquiryPath } from '@/screens/ui/model/servicePaths';
-import { readAs, useSendAway } from '@/settings/hooks/useMember';
-import { GatedPage } from '@/settings/SignedInGate';
+import { readAs, usePageRead } from '@/hooks/usePageRead';
+import { useSendAway } from '@/hooks/useSendAway';
+import { GatedPage } from '@/components/GatedPage';
 import { supportApi } from './api/supportApi';
 import { carryInquiry } from './carriedInquiry';
-import { useSupportRead } from './hooks/useSupportRead';
-import { useWideWindow } from './hooks/useWideWindow';
+import { useWideWindow } from '@/hooks/useWideWindow';
 
 const closedNow = (read: SupportTicketDetailResponse): SupportTicketDetailResponse => ({
   ...read,
@@ -41,14 +42,15 @@ export default function InquiryDetailPageClient({
   const path = inquiryPath(id);
   const { push } = useRouter();
   const page = useSignedInPage(useAuthSession(), { path });
+  const unreadCount = useUnreadNotifications(page.signedIn);
   const sendAway = useSendAway(path);
   const read = useCallback((signal: AbortSignal) => supportApi.inquiry(id, signal), [id]);
-  const { state, retry, change } = useSupportRead(read, {
+  const { state, retry, change } = usePageRead(read, {
     when: page.signedIn,
     onRefused: sendAway,
   });
   const wide = useWideWindow();
-  const list = useSupportRead(supportApi.inquiries, { when: page.signedIn && wide });
+  const list = usePageRead(supportApi.inquiries, { when: page.signedIn && wide });
   const [reply, setReply] = useState<ReplySubmit>('idle');
   const [unsentReply, setUnsentReply] = useState<string | null>(null);
   const [mail, setMail] = useState<MailChange>('idle');
@@ -112,7 +114,7 @@ export default function InquiryDetailPageClient({
               }))
             : undefined
         }
-        unreadCount={0}
+        unreadCount={unreadCount}
         justSent={justSent}
         reply={reply}
         unsentReply={unsentReply}

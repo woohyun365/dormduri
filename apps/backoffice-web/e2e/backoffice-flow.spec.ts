@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page, type Response } from '@playwright/test';
+import { createMemberInquiry, recordedViews, writeAsMember } from './support/member-inquiries';
 import { totpCode } from './support/totp';
 import {
   addVirtualAuthenticator,
@@ -11,10 +12,11 @@ import {
  * Registration → login → access request → approval → audit against the real backoffice API, with
  * the owner on a platform passkey and the second operator on a security key, then the legal
  * documents (JSON import → edit → publish request → single-approver approval → comparison →
- * withdrawal) and every other BFF route once (rejection, cancellation, invitation revoke,
- * deactivation, monthly review, credential reissue, recovery logins and a recovery passkey, a password
- * change and a password reset code), so each route meets the real API's status and body. Every page is
- * checked for CSP violations; the session cookie and the response headers are checked on the real responses.
+ * withdrawal), member inquiries answered and closed, and every other BFF route once (rejection,
+ * cancellation, invitation revoke, deactivation, monthly review, credential reissue, recovery logins and a
+ * recovery passkey, a password change and a password reset code), so each route meets the real API's status
+ * and body. Every page is checked for CSP violations; the session cookie and the response headers are checked
+ * on the real responses.
  */
 
 const OWNER = {
@@ -574,6 +576,78 @@ test('the owner writes, publishes, changes and withdraws a notice, then schedule
   );
 });
 
+test('the owner answers and closes member inquiries, and reads one again only when it moved', async () => {
+  const { page } = owner;
+  const inquiry = await createMemberInquiry('결과 화면이 비어 있어요', '매칭 결과가 안 보입니다.');
+  const other = await createMemberInquiry('이미 풀렸어요', '다시 하니 됩니다.');
+  const menu = page.getByRole('navigation', { name: '백오피스 메뉴' });
+  const row = (id: string) => page.getByRole('row').filter({ hasText: id.slice(0, 8) });
+  const list = page.getByRole('heading', { level: 1, name: '문의', exact: true });
+  const result = (text: string) => page.getByRole('status').filter({ hasText: text });
+  const thread = page.getByRole('region', { name: '주고받은 글' }).getByRole('listitem');
+  const answer = page.getByRole('textbox', { name: '회원에게 보낼 답변' });
+
+  // The list names no title; opening the inquiry is the one recorded view.
+  await menu.getByRole('link', { name: '문의', exact: true }).click();
+  await expect(row(inquiry.id)).toContainText('1시간');
+  await expect(page.getByText('결과 화면이 비어 있어요')).toHaveCount(0);
+  expect(await recordedViews(inquiry)).toBe(0);
+  await row(inquiry.id).getByRole('link').click();
+  await expect(page.getByRole('heading', { name: '결과 화면이 비어 있어요' })).toBeVisible();
+  await answer.fill('고쳤습니다. 다시 열어 주세요.');
+  await page.getByRole('button', { name: '답변 보내기' }).click();
+  await expect(result('답변을 보냈습니다.')).toBeFocused();
+  await expect(thread).toHaveCount(2);
+  await expect(thread.nth(1)).toContainText(`운영자 ${OWNER.name}`);
+  expect(await recordedViews(inquiry)).toBe(1);
+
+  // The browser's back and forward show what the answer left, not the pages kept from before it.
+  await page.goBack();
+  await expect(list).toBeVisible();
+  await expect(row(other.id)).toBeVisible();
+  await expect(row(inquiry.id)).toHaveCount(0);
+  await page.goForward();
+  await expect(thread).toHaveCount(2);
+  await expect(thread.nth(1)).toContainText('고쳤습니다. 다시 열어 주세요.');
+  await expect.poll(() => recordedViews(inquiry)).toBe(2);
+
+  // The member writes while the operator does: nothing is sent, the new text shows and the answer stays.
+  await answer.fill('더 필요한 것이 있으면 알려 주세요.');
+  await writeAsMember(inquiry, '이제 보여요. 고맙습니다.');
+  await page.getByRole('button', { name: '답변 보내기' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    '문의에 새 내용이 있어 보내지 않았습니다.',
+  );
+  await expect(thread).toHaveCount(3);
+  await expect(thread.nth(2)).toContainText('이제 보여요. 고맙습니다.');
+  await expect(answer).toHaveValue('더 필요한 것이 있으면 알려 주세요.');
+  const accessibility = await new AxeBuilder({ page }).analyze();
+  expect(accessibility.violations).toEqual([]);
+  await page.getByLabel('보낸 뒤 상태', { exact: true }).selectOption({ label: '닫힘' });
+  await page.getByRole('button', { name: '답변 보내기' }).click();
+  await page
+    .getByRole('alertdialog', { name: '문의 닫기' })
+    .getByRole('button', { name: '보내고 닫기' })
+    .click();
+  await expect(result('답변을 보내고 문의를 닫았습니다.')).toBeFocused();
+  await expect(thread).toHaveCount(4);
+  await expect(answer).toHaveCount(0);
+
+  // The other one is closed without an answer.
+  await page.getByRole('link', { name: '답할 문의 보기' }).click();
+  await row(other.id).getByRole('link').click();
+  await page.getByRole('button', { name: '답변 없이 닫기' }).click();
+  await page
+    .getByRole('alertdialog', { name: '문의 닫기' })
+    .getByRole('button', { name: '문의 닫기' })
+    .click();
+  await expect(result('문의를 닫았습니다.')).toBeFocused();
+  await menu.getByRole('link', { name: '문의', exact: true }).click();
+  await expect(page.getByText('답할 문의가 없습니다.')).toBeVisible();
+  const emptyAccessibility = await new AxeBuilder({ page }).analyze();
+  expect(emptyAccessibility.violations).toEqual([]);
+});
+
 test('a second owner rejects a request and the owner cancels one', async () => {
   // The auditor becomes a second owner (still a self-approval: the owner is the only approver).
   await requestRole(owner, 'ROLE_GRANT', 'OWNER');
@@ -889,6 +963,8 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/notices/:id/publish',
       '/api/notices/:id/published',
       '/api/notices/:id/withdraw',
+      '/api/support/tickets/:id/replies',
+      '/api/support/tickets/:id/resolve',
     ].sort(),
   );
 });

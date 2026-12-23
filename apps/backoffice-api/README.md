@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시와 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리와 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
 ## 1. 경계
@@ -16,8 +16,8 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
-  요약은 `SupportTicket`(`status`·`lastMessageAt`)과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회(§11)와 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
+  요약은 `SupportTicket`의 상태·시각·분류 열과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
 - 화면(`apps/backoffice-web`)은 이 API가 준 session token을 `dormduri_bo_session` cookie에 두고 `Authorization: Bearer`로
@@ -27,7 +27,8 @@
 
 의존 방향은 `platform` ← `audit` ← `access-control/roles` ← `admin-identity` ← `access-control` ← `legal`이다. 예외는 다른 module을
 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
-모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator만 쓰고, `notices`는 거기에 `audit`만 더 쓴다.
+모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator, 그리고 다른 module을 import하지 않는 개인정보 요청 기한
+계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`는 `platform`·route 접근 규칙에 `audit`만 더 쓴다.
 
 | 모듈                                       | 책임                                                                                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -38,6 +39,8 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 | `src/access-control`                       | 권한 상수와 역할 묶음, 전역 guard, 승인 요청과 직무 분리                                                                                                                          |
 | `src/legal`                                | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                                                                                       |
 | `src/notices`                              | 공지의 초안·예약·게시·수정·내림(§9)                                                                                                                                               |
+| `src/support`                              | 문의 목록·상세·답변·해결·닫기(§10)                                                                                                                                                |
+| `src/users`                                | 회원 찾기와 상세(§11)                                                                                                                                                             |
 | `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
 | `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
 
@@ -74,15 +77,15 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 - 세부 권한(`admin:<자원>:<행동>`)은 `@repo/shared/backoffice`, 역할 묶음은 `src/access-control/permissions.ts`가 정한다.
   DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는
   `RETENTION_OFFICER` 하나만 갖고 다른 권한은 없다. 그 요청의 승인 권한 `admin:retention:approve`는 owner가 갖는다(`OA-R11`).
-- 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지(§9)·FAQ 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의와
-  운영 요약)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
-  `admin:operations:read`)이 없고 owner는 모든 운영 권한을 갖는다(`OA-R9`, `permissions.spec.ts`). 운영 권한에 route를 붙이는 것은
+- 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지(§9)·FAQ 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의·
+  회원 운영과 운영 요약)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
+  `admin:user:*`·`admin:moderation:*`·`admin:operations:read`)이 없고 owner는 모든 운영 권한을 갖는다(`OA-R9`, `permissions.spec.ts`). 운영 권한에 route를 붙이는 것은
   그 업무 module이다.
-- 회원 개인정보(`column-classes.csv`의 content 열)를 응답에 담는 route는 대상을 읽는 transaction 안에서 응답 전에
-  `TargetViewAudit.record`(`src/audit/target-view-audit.ts`)를 부른다. 감사 행(`TARGET_VIEW`, 대상 종류·id, 업무 목적 code)이
-  실패하면 읽기도 rollback되고 응답하지 않는다. 같은 운영자의 지난 1시간 대상 열람이 30건을 넘으면 그 뒤 열람마다
+- 회원 개인정보(`column-classes.csv`의 content 열과 회원 메일·닉네임)를 응답에 담는 route는 `TargetViewAudit.open`(`src/audit/target-view-audit.ts`) 안에서
+  대상을 읽고, 받은 기록 함수를 응답 전에 부른다. 감사 행(`TARGET_VIEW`, 대상 종류·id, 업무 목적 code)이
+  실패하면 읽기도 rollback되고 응답하지 않는다. 같은 운영자의 열람은 한 번에 하나씩 세고, 지난 1시간 대상 열람이 30건을 넘으면 그 뒤 열람마다 commit이 끝난 다음
   `backoffice_security_events_total{event="bulk_target_view"}`가 늘고 경보 `BackofficeBulkTargetView`가 울린다(`OA-R12`). 대상
-  종류는 `SUPPORT_TICKET`·`REPORT_CASE`이고 다른 종류는 그것을 여는 module이 enum과 함께 더한다.
+  종류는 `SUPPORT_TICKET`·`REPORT_CASE`·`USER_ACCOUNT`이고 다른 종류는 그것을 여는 module이 enum과 함께 더한다.
 - 전역 guard(`AdminAccessGuard`)는 접근 규칙(`@PublicRoute`·`@SessionRoute`·`@RequirePermission`)이 없는 route를 거부한다.
   모든 route와 규칙은 `test/architecture/route-access-table.spec.ts`의 표와 같아야 한다. 새 route는 규칙과 표 행을 함께 더한다.
 - 역할 부여·회수는 승인 요청(`/access/requests`)을 거친다. 이 경로는 역할 요청(`ROLE_GRANT`·`ROLE_REVOKE`)만 내고 결정하며,
@@ -246,3 +249,44 @@ pnpm backoffice-api:test:integration:prepared
   끝만 담고 제목·요약·본문은 담지 않는다(`OA-R7`).
 - DB 권한: `GlobalNotice`의 SELECT·INSERT·UPDATE·DELETE다. 회원의 닫기 기록(`NoticeDismissal`)은 읽지도 쓰지도 못하고, 초안을 지울 때 딸린
   행은 FK cascade가 지운다.
+
+## 10. 문의 처리
+
+문의 규칙의 원본은 [지원 정책](../../docs/policies/support-communication.md)(`SC-R1`·`SC-R2`·`SC-R4`)이고, 회원이 쓰는 문의 API와 자동
+닫힘·파기는 [사용자 API support README](../api/src/support/README.md)가, 상태 규칙과 문의를 쓰는 함수는
+[`@repo/support-data-access`](../../packages/support/data-access/README.md)가 소유한다. 이 API(`src/support`)는 운영자의 목록·상세·답변·
+해결·닫기를 맡는다.
+
+- 권한: 목록과 상세는 `admin:support:read`, 답변·해결·닫기는 `admin:support:reply`다. 계정이나 권한을 바꾸지 않으므로 재인증은 묻지
+  않는다.
+- 목록(`GET /support/tickets`): 분류·상태·시각과 이의 종류, 개인정보 요청의 기한만 준다. 제목·내용·요청한 회원은 담지 않아 열람 감사를 쓰지
+  않는다. 상태를 고르지 않고 오래 기다린 순, 기다린 시간, 기한을 물으면 끝나지 않은 문의만 준다. `awaitingOperator=true`는 운영자가 답할
+  문의(`OPEN`·`WAITING_OPERATOR`)만 주고, 상태나 기한과 함께 물으면 `invalid_request`다. 기한으로 거르면 이미 지난 요청도
+  들어간다. 다음 page는 `pageInfo.nextCursor`로 받고, 읽을 수 없거나 다른 정렬에서 받은 cursor는 `invalid_request`다.
+- 상세(`GET /support/tickets/:ticketId`): 회원의 글을 주므로 `TargetViewAudit.open` 안에서 읽는다(§4). 업무 목적은
+  `SUPPORT_HANDLING`이고 이의 신청이면 `APPEAL_REVIEW`다. 운영자 답변의 이름은 답변이 가리키는 감사 행의 계정에서 읽고, 3년이 지나 감사
+  행이 지워졌으면 비어 있다.
+- 읽은 뒤 바뀐 문의: 상세와 쓰기 응답이 `statusChangedAt`을 주고, 답변·해결·닫기 요청은 그 값을 `expectedStatusChangedAt`으로 돌려보낸다.
+  그 뒤 회원이 글을 썼거나 다른 운영자가 처리했으면 `conflict`다.
+- 쓰기: 한 Read Committed transaction에서 감사 행 → library 함수 → 회원 알림 순서로 쓴다. 읽은 상태가 그사이 바뀌었거나 이미 끝난
+  문의면 `conflict`이고 아무것도 남지 않는다. 직렬화 재시도로 감싸지 않는다: 다시 읽으면 두 번째 답변이 들어간다.
+- 감사: `SUPPORT_TICKET_REPLY`·`SUPPORT_TICKET_RESOLVE`·`SUPPORT_TICKET_CLOSE`이고 대상은 `SUPPORT_TICKET`과 문의 id, metadata는 바꾼
+  상태뿐이다. 답변 글은 담지 않는다(`OA-R7`).
+- 알림: 답변은 `SUPPORT_TICKET_REPLIED`, 답변 없는 해결·닫기는 `SUPPORT_TICKET_RESOLVED`다. 보낸 이는 운영팀이고 운영자 계정과 글은 담지
+  않는다. 같은 transaction이 사용자 API의 알림 dispatcher를 깨운다.
+- 지표: 처리 대기 수집기가 끝나지 않은 개인정보 요청의 가장 이른 기한까지 남은 초를 `backoffice_support_privacy_request_due_seconds`로 낸다.
+  끝나지 않은 요청이 없으면 내지 않는다.
+
+## 11. 회원 조회
+
+운영자가 회원을 여는 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md) `OA-R12`이고, 회원을 찾고 읽는 함수는
+[`@repo/account-data-access`](../../packages/account/data-access/README.md)가 소유한다. 이 API(`src/users`)는 권한·열람 감사·응답 형식을
+맡는다. 두 route 모두 `admin:user:read`이고 같은 응답을 준다.
+
+- 찾기(`POST /users/lookup`): 학교 메일 전체나 닉네임 전체 가운데 하나와 업무 목적을 본문으로 받는다. 찾는 값이 URL과 접속 log에 남지
+  않게 하려고 GET을 쓰지 않는다. 찾은 회원이 없으면 대상 id 없는 열람 행(metadata는 목적·`lookup`·`matches: 0`)을 commit한 뒤
+  `not_found`다. 이 행도 1시간 30건에 들어가므로 메일을 하나씩 맞춰 보는 시도도 경보로 보인다. 찾는 값은 감사에 담지 않는다.
+- 상세(`GET /users/:userId?purpose=`): 없는 id면 연 것이 없으므로 감사 없이 `not_found`다.
+- 응답: 메일 hash는 앞 8자만 준다. 요청 IP·browser hash와 단과대·출생 연도 값은 DB 권한부터 없다. 탈퇴한 회원은 id·종류·상태·시각만
+  준다. `codeMail`은 코드 메일 조회가 생기기 전까지 `null`이다.
+- 회원 읽기와 감사 행은 한 transaction이고, 감사 행이 잡는 열람 lock을 짧게 하려고 회원을 먼저 읽는다. 감사가 실패하면 응답하지 않는다.

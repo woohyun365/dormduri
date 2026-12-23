@@ -4,7 +4,7 @@ import type {
   SupportTicketResponse,
 } from '@repo/shared/support';
 import type { InquiryDetail, InquiryMessage, InquiryRow } from './supportRows';
-import { formatDay, formatDayAndTime, formatSince } from './supportTime';
+import { formatDay, formatDayAndTime, formatSince } from '../../ui/model/seoulTime';
 
 /** GET /api/support/tickets as the list's rows. */
 export function toInquiryRows(

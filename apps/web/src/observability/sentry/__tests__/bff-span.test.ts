@@ -72,12 +72,15 @@ async function login() {
 
 describe('BFF span helper', () => {
   beforeEach(() => {
+    // The cookies say when they expire, so two logins a second apart would differ.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T00:00:00.000Z') });
     sentry.getClient.mockReturnValue({});
     sentry.startInactiveSpan.mockImplementation(workingSpan);
     sentry.withActiveSpan.mockImplementation((_span: unknown, run: () => void) => run());
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.resetAllMocks();
     vi.unstubAllGlobals();
   });

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RetentionDisposalTask } from '../disposal/retention-disposal-task.js';
 import {
   RETENTION_DISPOSAL_BATCH_LIMIT,
+  countRetentionClockNotStarted,
   findRetentionDisposalOldestDueAt,
   runRetentionDisposalTask,
 } from './retention-disposal-runner.js';
@@ -152,6 +153,23 @@ describe('runRetentionDisposalTask', () => {
       }),
     ).rejects.toBe(error);
     expect(findOldestDueAt).not.toHaveBeenCalled();
+  });
+});
+
+describe('countRetentionClockNotStarted', () => {
+  it('세는 작업이면 statement timeout을 건 transaction에서 세고, 세지 않는 작업이면 연결을 쓰지 않는다', async () => {
+    const { worker, events } = makeWorker();
+    const { task } = makeTask([], null);
+    const countClockNotStarted = vi.fn().mockResolvedValue(2);
+
+    await expect(
+      countRetentionClockNotStarted(worker as never, { ...task, countClockNotStarted }, now),
+    ).resolves.toBe(2);
+    expect(countClockNotStarted).toHaveBeenCalledWith(expect.objectContaining({ now }));
+    expect(events).toEqual(['transaction:15000', 'statement-timeout:10000']);
+
+    await expect(countRetentionClockNotStarted(worker as never, task, now)).resolves.toBeNull();
+    expect(worker.$transaction).toHaveBeenCalledOnce();
   });
 });
 

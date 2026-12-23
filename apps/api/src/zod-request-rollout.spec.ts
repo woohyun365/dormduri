@@ -560,6 +560,15 @@ row(
     },
   },
 );
+row(
+  ReportController,
+  'getOwn',
+  'get',
+  '/api/reports/%20report-1%20',
+  ReportIntakeService,
+  [actor, 'report-1'],
+  { invalidPath: '/api/reports/%20' },
+);
 row(EnforcementNoticeController, 'listOwn', 'get', '/api/enforcements', EnforcementNoticeService, [
   actor,
   { limit: 20 },

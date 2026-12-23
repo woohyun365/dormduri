@@ -29,9 +29,12 @@ export class LogoutSessionCommand {
       const session = await this.repository.findLogoutSessionByRenewalId(
         parsedRenewalToken.sessionId,
       );
+      // A renewal that finished just before this logout has replaced the token it carries, and the member may still get
+      // the new one. The replaced token proves the session too, whatever its renewal grace: it can only end it (AU-R106).
+      const ownHashes = [session?.refreshTokenHash, session?.previousRefreshTokenHash];
       if (
-        session?.refreshTokenHash &&
-        safeCompareTokenHash(session.refreshTokenHash, parsedRenewalToken.tokenHash)
+        session &&
+        ownHashes.some((hash) => hash && safeCompareTokenHash(hash, parsedRenewalToken.tokenHash))
       ) {
         userIdBySessionId.set(session.id, session.userId);
       }
