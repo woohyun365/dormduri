@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import {
+  isNotificationMailKind,
+  renderNotificationMail,
+  supportTicketUrl,
+} from './notification-mail-content.js';
+
+const occurredAt = '2026-12-23T01:00:00.000Z';
+const TICKET_ID = '0f8b6a52-3f0e-4c55-9f0a-2f4c1f1f7a10';
+const URL = `https://dormduri.com/support/inquiries/${TICKET_ID}`;
+
+describe('문의 답변·해결 메일', () => {
+  it.each([
+    [
+      '답변',
+      'SUPPORT_TICKET_REPLIED',
+      'WAITING_USER',
+      '[돔두리] 문의에 답변이 왔어요',
+      '남겨 주신 문의에 운영팀이 답변했어요.',
+    ],
+    [
+      '답변과 함께 해결',
+      'SUPPORT_TICKET_REPLIED',
+      'RESOLVED',
+      '[돔두리] 문의에 답변이 왔어요',
+      '남겨 주신 문의에 운영팀이 답변하고 처리를 마쳤어요.',
+    ],
+    [
+      '답변과 함께 닫음',
+      'SUPPORT_TICKET_REPLIED',
+      'CLOSED',
+      '[돔두리] 문의에 답변이 왔어요',
+      '남겨 주신 문의에 운영팀이 답변하고 처리를 마쳤어요.',
+    ],
+    [
+      '답변 없이 해결',
+      'SUPPORT_TICKET_RESOLVED',
+      'RESOLVED',
+      '[돔두리] 문의 처리가 끝났어요',
+      '남겨 주신 문의를 운영팀이 확인하고 처리를 마쳤어요.',
+    ],
+    [
+      '답변 없이 닫음',
+      'SUPPORT_TICKET_RESOLVED',
+      'CLOSED',
+      '[돔두리] 문의 처리가 끝났어요',
+      '남겨 주신 문의를 운영팀이 확인하고 처리를 마쳤어요.',
+    ],
+  ] as const)('%s 메일은 상태 문장과 문의 link를 담는다', (_name, kind, status, subject, line) => {
+    const mail = renderNotificationMail({
+      kind,
+      payload: { status, occurredAt },
+      ticketId: TICKET_ID,
+    });
+
+    expect(mail.subject).toBe(subject);
+    expect(mail.text).toBe(
+      [
+        line,
+        '',
+        `문의 확인하기: ${URL}`,
+        '',
+        '개인정보를 지키려고 문의와 답변 내용은 메일에 담지 않아요.',
+        "'답변을 메일로도 받기'를 켠 문의라서 보냈어요. 문의 화면에서 언제든 끌 수 있어요.",
+        '',
+        '--',
+        'dormduri.com',
+      ].join('\n'),
+    );
+    expect(mail.html).toContain(`href="${URL}"`);
+    expect(mail.html).toContain(line);
+  });
+
+  it('알림 payload의 모양이 다르면 메일을 만들지 않는다', () => {
+    expect(() =>
+      renderNotificationMail({
+        kind: 'SUPPORT_TICKET_REPLIED',
+        payload: { status: 'WAITING_USER', occurredAt, body: '답변 원문' },
+        ticketId: TICKET_ID,
+      }),
+    ).toThrow();
+  });
+
+  it('link는 문의 id를 한 경로 조각으로만 넣는다', () => {
+    expect(supportTicketUrl('../a?b#c')).toBe(
+      'https://dormduri.com/support/inquiries/..%2Fa%3Fb%23c',
+    );
+  });
+
+  it('접수·신고·채팅 알림은 메일 종류가 아니다', () => {
+    expect(isNotificationMailKind('SUPPORT_TICKET_CREATED')).toBe(false);
+    expect(isNotificationMailKind('REPORT_RECEIVED')).toBe(false);
+    expect(isNotificationMailKind('CHAT_THREAD_CREATED')).toBe(false);
+  });
+});

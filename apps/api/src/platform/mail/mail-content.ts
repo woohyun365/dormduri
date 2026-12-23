@@ -22,6 +22,8 @@ export type MailContent = {
 
 export const MAIL_SERVICE_NAME = '돔두리';
 export const MAIL_SITE_LABEL = 'dormduri.com';
+/** The site a mail links to: a constant, not an env value, so development and test mails link there too. */
+export const MAIL_SITE_ORIGIN = `https://${MAIL_SITE_LABEL}`;
 
 // The text part sent with the HTML: the same blocks in order, the revision notice's link when it
 // has one, and the footer.

@@ -205,6 +205,8 @@ const configFactoryBaseline = {
       'src/auth/adapters/email/ses-email-sender.service.ts',
       'src/auth/composition/auth.providers.ts',
       'src/config/composition/api-config.registry.ts',
+      'src/notifications/composition/notifications.providers.ts',
+      'src/notifications/mail/notification-mail-sender.ts',
       'src/platform/mail/email.env.ts',
       'src/platform/mail/mail-provider.ts',
       'src/platform/mail/ses-mail-transport.ts',
@@ -248,6 +250,7 @@ const configFactoryBaseline = {
     consumers: [
       'src/config/composition/api-config.registry.ts',
       'src/notifications/config/notification-dispatcher.env.ts',
+      'src/notifications/mail/notification-mail-dispatcher.service.ts',
       'src/notifications/outbox/notification-dispatcher.service.ts',
     ],
   },

@@ -348,6 +348,19 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'structured logger emits operational log timestamps for observability only.',
   }),
   entry({
+    path: 'src/notifications/mail/notification-mail-dispatcher.service.ts',
+    owner: 'notifications/mail',
+    category: 'date-arithmetic',
+    rationale:
+      'notification mail retry time is derived from the database time or the injected dispatcher now.',
+  }),
+  entry({
+    path: 'src/notifications/mail/notification-mail-outbox.repository.ts',
+    owner: 'notifications/mail',
+    category: 'date-arithmetic',
+    rationale: 'notification mail lease cutoff is derived from explicit dispatcher now input.',
+  }),
+  entry({
     path: 'src/notifications/outbox/notification-dispatcher.service.ts',
     owner: 'notifications/outbox',
     category: 'dispatcher-default',
