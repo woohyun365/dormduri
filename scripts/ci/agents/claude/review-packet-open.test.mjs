@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -375,10 +376,11 @@ test('an unreadable registry task blocks the check because its packet is unknown
 const INDEX = `${TASKS}/review-tasks`;
 // The names of every checkout path's index folder.
 function indexNames(root) {
+  const list = (path) =>
+    statSync(path, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(path) : [];
   const base = join(root, INDEX);
-  if (!existsSync(base)) return [];
-  return readdirSync(base)
-    .flatMap((folder) => readdirSync(join(base, folder)))
+  return list(base)
+    .flatMap((folder) => list(join(base, folder)))
     .sort();
 }
 const reviewName = (taskId, reviewId, issuedAt, expiresAt) =>
@@ -769,12 +771,13 @@ test('a closing record written after its closed name is read again, whatever it 
 
 test('an index that is missing, no folder or holds unknown names leaves the decisions to the records (R11-3)', async (t) => {
   const index = await load();
+  const SETTLED = 'b0000002-00000002';
   const store = () => {
     const r = registry(t);
     r.packet(ID, bound);
     r.task(ID);
-    r.packet('b0000002-00000002', { files: { 'docs/other.md': 'sha256:1' } });
-    settle(r, 'b0000002-00000002', r.task('b0000002-00000002', { completed: true }));
+    r.packet(SETTLED, { files: { 'docs/other.md': 'sha256:1' } });
+    settle(r, SETTLED, r.task(SETTLED, { completed: true }));
     return r;
   };
   const decide = (r, state) => {
@@ -797,10 +800,13 @@ test('an index that is missing, no folder or holds unknown names leaves the deci
     const r = store();
     if (index.noteReviewTasks || !state.includes('folder of this')) change(r);
     decide(r, state);
-    // Filling it fails quietly and changes nothing.
+    // The next settlement or registration puts a folder there and writes its names.
+    index.noteReviewClosed?.(r.root, SETTLED);
+    if (index.noteReviewTasks) assert.equal(indexNames(r.root).length, 1, `${state}: settled`);
+    decide(r, `${state}, then a settlement`);
     index.noteReviewTasks?.(r.root);
-    index.noteReviewClosed?.(r.root, ID);
-    decide(r, `${state}, asked to fill`);
+    if (index.noteReviewTasks) assert.equal(indexNames(r.root).length, 3, `${state}: registered`);
+    decide(r, `${state}, then a registration`);
   }
   assert.equal(typeof index.noteReviewTasks, 'function', 'the review index is written');
   const r = store();
@@ -853,20 +859,30 @@ test('names left by moved records and by another path of the checkout decide not
   assert.equal(readdirSync(join(r.root, INDEX)).length, 2, 'one folder per checkout path');
 });
 
-test('a link in the place of the index is not written through (R11-3)', async (t) => {
-  const { noteReviewTasks, noteReviewClosed } = await load();
+test('a link in the place of the index is replaced, not written through (R11-3)', async (t) => {
+  const { noteReviewTasks } = await load();
   assert.equal(typeof noteReviewTasks, 'function', 'the review index is written');
   const r = registry(t);
   r.packet(ID, bound);
   r.task(ID);
-  settle(r, ID, null);
-  const outside = realpathSync(mkdtempSync(join(tmpdir(), 'review-index-outside-')));
-  t.after(() => rmSync(outside, { recursive: true, force: true }));
-  symlinkSync(outside, join(r.root, INDEX));
   noteReviewTasks(r.root);
-  noteReviewClosed(r.root, ID);
-  assert.deepEqual(readdirSync(outside), []);
-  assert.equal(asks(r.root), ID);
+  const names = indexNames(r.root);
+  const [folder] = readdirSync(join(r.root, INDEX));
+  for (const path of [join(r.root, INDEX), join(r.root, INDEX, folder)]) {
+    // The folder is moved out of the registry and linked back with its names.
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), 'review-index-outside-')));
+    t.after(() => rmSync(outside, { recursive: true, force: true }));
+    renameSync(path, join(outside, 'index'));
+    symlinkSync(join(outside, 'index'), path);
+    const linked = readdirSync(outside, { recursive: true });
+    assert.equal(asks(r.root), ID);
+    r.task(ID, LATER);
+    noteReviewTasks(r.root);
+    assert.ok(lstatSync(path).isDirectory(), 'a folder of this registry');
+    assert.deepEqual(readdirSync(outside, { recursive: true }), linked);
+    assert.ok(indexNames(r.root).length > names.length, 'every task has its name again');
+    assert.equal(asks(r.root), ID);
+  }
 });
 
 test('a task without an issue time and a closing record without a task are listed as null (R11-2)', async (t) => {

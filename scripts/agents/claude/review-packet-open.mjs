@@ -1,6 +1,7 @@
 // Open review packet check: lists the review packets whose inputs manifest binds the given paths and whether each is
 // still open by the same-host review rule, so a `.plans` promote or status correction does not rewrite a file an open
-// review is bound to. Read-only: it reads the packet directory and the native registry and writes nothing.
+// review is bound to. The check reads the packet directory and the native registry and writes nothing. The review index
+// below is written by the registration and the settlement.
 // Rule: docs/development/agent-workflows/adapters/claude-same-host-review.md (정산 결과 파일과 packet 닫힘)
 //
 // A packet binds a path when a `files` key or a `copies[*].original` of `<reviewId>.inputs.json` is that path or lies
@@ -26,7 +27,7 @@
 // Registration writes the names after the task record and fills the ones older records lack (noteReviewTasks), and
 // settlement writes the closed name after the closing record (noteReviewClosed). A name that cannot be written is left
 // out, never an error of the registration or settlement. A task without a name is read as before, so a missing or broken
-// index only costs reads. The folder may be deleted: the next registration fills it again.
+// index only costs reads. The folder may be deleted: the next registration makes and fills it again.
 //
 // Usage: node scripts/agents/claude/review-packet-open.mjs --paths <path>[,<path>...] [--paths ...] [--root <repo>]
 //          [--now <ISO time>] [--json]
@@ -327,16 +328,15 @@ export function openPacketBinding({ root, path, now = Date.now() }) {
   return null;
 }
 
-// The index folder of this checkout, made when missing. A link in its place is not written through.
-function makeIndexDirectory(directory) {
+// The review index to write to, with the names it holds. Its folder is made when missing. Anything else in the place of
+// the folder is removed first, a link and not what it points at: no name can be written there.
+function writableIndex(root, registry) {
+  const directory = indexDirectory(root, registry);
   for (const path of [resolve(directory, '..'), directory]) {
-    try {
-      mkdirSync(path, { mode: 0o700 });
-    } catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-    }
-    if (!lstatSync(path).isDirectory()) throw new Error(`${path} is no directory`);
+    if (lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === false) rmSync(path);
+    mkdirSync(path, { recursive: true, mode: 0o700 });
   }
+  return readIndex(root, registry);
 }
 
 const writeName = (directory, name) => writeFileSync(join(directory, name), '', { mode: 0o600 });
@@ -367,8 +367,7 @@ function taskName(taskId, { reviewIds, issuedAt, expiresAt }) {
 export function noteReviewTasks(root) {
   try {
     const { packets, registry } = stateDirectories(root);
-    const index = readIndex(root, registry);
-    makeIndexDirectory(index.directory);
+    const index = writableIndex(root, registry);
     for (const taskId of taskDirectories(registry)) {
       if (!TASK_ID.test(taskId) || index.tasks.has(taskId)) continue;
       const record = reviewsOf(root, registry, taskId);
@@ -391,9 +390,7 @@ export function noteReviewTasks(root) {
 export function noteReviewClosed(root, reviewId) {
   try {
     const { packets, registry } = stateDirectories(root);
-    const index = readIndex(root, registry);
-    makeIndexDirectory(index.directory);
-    writeClosedName(index, packets, reviewId);
+    writeClosedName(writableIndex(root, registry), packets, reviewId);
   } catch {
     // The packet is closed; the file guard reads its closing record.
   }
