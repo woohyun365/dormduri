@@ -13,7 +13,7 @@
   "minimumLockResolutions": {
     "deepmerge-ts": "8.0.2",
     "esbuild": "0.28.2",
-    "probe-image-size": "7.4.0"
+    "probe-image-size": "7.5.0"
   },
   "forbiddenLockResolutions": ["deepmerge-ts@7.1.5", "esbuild@0.27.3", "image-size@2.0.2"],
   "peerExceptions": [
