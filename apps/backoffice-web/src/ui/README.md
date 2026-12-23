@@ -96,7 +96,8 @@
 - `(console)` route group의 [`ConsoleShell`](../screens/console/ConsoleShell.tsx)(server)이 session의 menu 묶음·사용자·로그아웃·끝난
   접속 안내를 client [`ConsoleFrame`](../screens/console/ConsoleFrame.tsx)에 넘깁니다. 셸 부품은 `src/screens/console/`에 둡니다.
 - menu 묶음은 [`navigation.ts`](../screens/console/navigation.ts)의 `NAVIGATION` 한 곳입니다: 홈 / 운영자 관리(운영자 계정, 권한
-  요청) / 법적 문서(문서 판, 초안, 게시 요청) / 콘텐츠(공지) / 사건 처리(문의) / 감사(감사 기록) / 내 설정(내 보안 설정). 항목마다 보이는 데 필요한 권한(`anyOf`)이
+  요청) / 법적 문서(문서 판, 초안, 게시 요청) / 콘텐츠(공지) / 사건 처리(문의) / 보존 정보(대상 찾기, 열람 요청) / 감사(감사 기록) /
+  내 설정(내 보안 설정). 항목마다 보이는 데 필요한 권한(`anyOf`)이
   있고, 권한이 없는 항목과 비게 된 묶음은 숨깁니다. 숨김은 편의이고 권한은 server와 API가 정합니다. 새 화면은 업무가 맞는 묶음에 항목
   하나를 더하고, 맞는 묶음이 없을 때만 묶음을 더합니다.
 - 지금 항목은 경로가 같은 항목, 없으면 경로가 그 항목 경로 아래(`/legal/drafts/:draftId`는 `초안`)인 가장 긴 항목입니다. 홈(`/`)은
@@ -170,7 +171,8 @@
 | `Icon`                                    | `icons.tsx`           | 장식(`aria-hidden`), 뜻은 옆 글자가 전함                                                                                                                                                                                         |
 | `AuthCard`                                | `AuthCard.tsx`        | 인증·없는 화면·오류의 카드 틀(main)                                                                                                                                                                                              |
 | `DecisionForm`                            | `DecisionForm.tsx`    | 승인 요청의 결정 영역: 사유(자기 승인은 필수, 거절은 필수), 승인·거절 단추, 자기 요청이면 거절 없음. 화면이 확인 표시(`before`)·승인 막음(`approveBlocked`)·취소 단추를 넣음                                                     |
-| `useLeaveGuard`                           | `leave-guard.tsx`     | 폼에 저장하지 않은 변경이 있을 때 앱 안 link에는 확인 창, 새로 고침·창 닫기에는 browser 확인. 확인 창의 글은 `copy`로 업무에 맞춤                                                                                                |
+| `useLeaveGuard`                           | `leave-guard.tsx`     | 폼에 저장하지 않은 변경이 있을 때 앱 안 link와 browser 뒤로·앞으로 가기에는 확인 창(browser가 막게 할 때만), 새로 고침·창 닫기에는 browser 확인. 확인 창의 글은 `words`로 업무에 맞춤                                            |
+| `useLeaveQuestion`                        | `leave-guard.tsx`     | `useLeaveGuard`의 바탕. 떠나면 사라지는 것이 저장하지 않은 변경이 아닐 때(보존 정보 열람 결과) 문구를 정해 쓰고, link가 아닌 이동(목록에서 고르기)은 `ask`로 같은 확인을 띄움                                                    |
 | `noticeStage`                             | `notice-stage.ts`     | 공지의 단계(초안·예약·게시 중·게시 끝·내림). 목록과 공지 화면이 같은 이름표·의미 표를 씀                                                                                                                                         |
 | `accountName`                             | `account-name.ts`     | 계정 id를 이름으로(계정 목록이 있을 때), 없으면 짧은 id                                                                                                                                                                          |
 | `Forbidden`                               | `Forbidden.tsx`       | console page의 403: page 제목은 남기고 본문은 빈 상태 모양 알림. 404와 구별                                                                                                                                                      |
