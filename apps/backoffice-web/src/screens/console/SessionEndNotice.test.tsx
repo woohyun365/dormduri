@@ -82,6 +82,18 @@ describe('IdleNotice (OA-R3, README §4)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('clears the 8 hour notice when the page is read again with a new login', () => {
+    const view = render(
+      <SessionEndNotice idleRemainingMs={IDLE_TIMEOUT_MS} absoluteRemainingMs={60_000} />,
+    );
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    view.rerender(
+      <SessionEndNotice idleRemainingMs={IDLE_TIMEOUT_MS} absoluteRemainingMs={8 * 3_600_000} />,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('counts a navigation as activity (the next page reads the session on the server)', () => {
     const view = render(
       <SessionEndNotice idleRemainingMs={60_000} absoluteRemainingMs={8 * 3_600_000} />,

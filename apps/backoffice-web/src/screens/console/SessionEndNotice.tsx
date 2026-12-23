@@ -10,6 +10,9 @@ import { Notice } from '@/ui/Notice';
 /** Idle limit of OA-R3; the API enforces it, this copy only restarts the on-screen countdown. */
 export const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 
+/** Browser timers stand still while the computer sleeps, so the countdown looks at the clock this often. */
+export const CLOCK_CHECK_MS = 10_000;
+
 // The idle and closed notices are the login page's notice for the same `ended` value without its last sentence, which
 // the link stands for. The 8-hour notice names its own limit; the login page's `expired` notice names both limits.
 const NOTICES = {
@@ -28,7 +31,8 @@ const NOTICES = {
  * because every API request moves the last activity and a poll would keep an idle session open.
  * It counts down from the server's last answer instead, and starts over after a BFF call that
  * reached the API or a navigation (the next page reads the session on the server). Activity also
- * clears a notice shown too early. The absolute limit does not move.
+ * clears a notice shown too early, and so does a page read again on the server while the session
+ * lives. The absolute limit does not move. The clock decides, not the timer (`CLOCK_CHECK_MS`).
  *
  * Closed notice: a BFF call that finds the session gone (`SESSION_CLOSED_EVENT`) shows it and stops
  * both countdowns, and later activity does not clear it. The page and what the operator typed stay.
@@ -48,6 +52,7 @@ export function SessionEndNotice({
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const firstNavigation = useRef(true);
+  const firstRead = useRef(true);
 
   useEffect(() => {
     const start = Date.now();
@@ -57,25 +62,35 @@ export function SessionEndNotice({
     const schedule = () => {
       clearTimeout(timer);
       if (closed.current) return;
-      const idleFirst = idleDeadline <= absoluteDeadline;
-      const wait = Math.max(0, Math.min(idleDeadline, absoluteDeadline) - Date.now());
-      timer = setTimeout(() => setEnded(idleFirst ? 'idle' : 'absolute'), wait);
+      const deadline = Math.min(idleDeadline, absoluteDeadline);
+      const wait = Math.min(Math.max(0, deadline - Date.now()), CLOCK_CHECK_MS);
+      timer = setTimeout(() => {
+        if (Date.now() < deadline) schedule();
+        else setEnded(idleDeadline <= absoluteDeadline ? 'idle' : 'absolute');
+      }, wait);
+    };
+    const showAlive = () => {
+      setEnded(null);
+      // Told here and not after the render: a result that comes with this activity must find the end gone.
+      window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: null }));
+      schedule();
     };
     const onActivity = () => {
       // Activity does not make the 8 hours longer: an answer that comes after them leaves the notice up.
       if (closed.current || Date.now() >= absoluteDeadline) return;
       idleDeadline = Date.now() + IDLE_TIMEOUT_MS;
-      setEnded(null);
-      // Told here and not after the render: a result that comes with this activity must find the end gone.
-      window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: null }));
-      schedule();
+      showAlive();
     };
     const onClosed = () => {
       closed.current = true;
       clearTimeout(timer);
       setEnded('closed');
     };
-    schedule();
+    // The server read the page again: what is left of the session is new.
+    if (firstRead.current || closed.current || Math.min(idleRemainingMs, absoluteRemainingMs) <= 0)
+      schedule();
+    else showAlive();
+    firstRead.current = false;
     window.addEventListener(SESSION_ACTIVITY_EVENT, onActivity);
     window.addEventListener(SESSION_CLOSED_EVENT, onClosed);
     return () => {

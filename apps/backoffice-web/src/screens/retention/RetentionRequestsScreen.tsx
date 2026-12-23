@@ -228,6 +228,8 @@ export function RetentionRequestsScreen({
   const [openFailure, setOpenFailure] = useState<UnsureOpenFailure | null>(null);
   const [held, setAnswer] = useState<OpenAnswer | null>(null);
   const sessionEnd = useSessionEnd();
+  // An opening may still clear the idle notice; the other two ends stay up and would take its result away.
+  const sessionOver = sessionEnd === 'absolute' || sessionEnd === 'closed';
   // Once removed, the values are out of the state: later activity does not bring them back.
   if (held?.disclosure && sessionEnd) {
     const { requestId, openedAt } = held;
@@ -447,6 +449,7 @@ export function RetentionRequestsScreen({
               canApprove={canApprove}
               canRequest={canRequest}
               pending={pending || rereading || actedRead === read(selected)}
+              sessionOver={sessionOver}
               failure={openResult ?? (confirming ? null : actionFailure)}
               onApprove={() =>
                 void act(
@@ -483,6 +486,7 @@ export function RetentionRequestsScreen({
         <OpenDialog
           request={selected}
           pending={pending}
+          sessionOver={sessionOver}
           failure={actionFailure}
           onOpen={() => void open(selected)}
           onClose={() => {

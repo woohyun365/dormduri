@@ -1,7 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_ACTIVITY_HEADER } from '@/bff/session-activity';
-import { IDLE_TIMEOUT_MS, SessionEndNotice } from '@/screens/console/SessionEndNotice';
+import {
+  CLOCK_CHECK_MS,
+  IDLE_TIMEOUT_MS,
+  SessionEndNotice,
+} from '@/screens/console/SessionEndNotice';
 import {
   approvedDisclosureRequest,
   chatDisclosure,
@@ -227,6 +231,61 @@ describe('RetentionRequestsScreen after the session ended', () => {
 
     expect(screen.queryByRole('alert')).toBeNull();
     expect(result()).toHaveTextContent(SECRET);
+  });
+
+  // The API may still open it when the operator logged in again in another window: the approval would be used up and its
+  // result taken away at once.
+  it.each([
+    ['an end the API knows of', 8 * HOURS, ends[2]![2]],
+    ['8 hours after the login', 5 * 60_000, ends[1]![2]],
+  ])('opens nothing after %s and says what to do', async (_, absoluteRemainingMs, end) => {
+    render(view(approvedDisclosureRequest, absoluteRemainingMs));
+    fireEvent.click(screen.getByRole('button', { name: '보존 정보 열기' }));
+    const dialog = screen.getByRole('alertdialog', { name: '보존 정보 열기' });
+    act(end);
+
+    const words = '접속이 끝나 지금은 열 수 없습니다. 다시 로그인한 뒤 여세요.';
+    expect(dialog).toHaveTextContent(words);
+    expect(within(dialog).getByRole('button', { name: '열기' })).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    expect(screen.getByRole('region', { name: /^보존 정보 열람/u })).toHaveTextContent(words);
+    expect(screen.getByRole('button', { name: '보존 정보 열기' })).toBeDisabled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('says it once when the opening itself finds the session gone', async () => {
+    fetchMock.mockImplementation(async () => respond(401, { error: { code: 'session_required' } }));
+    render(view(approvedDisclosureRequest));
+    await openOnce();
+
+    const dialog = screen.getByRole('alertdialog', { name: '보존 정보 열기' });
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      '접속이 끝나 지금은 열 수 없습니다.',
+    );
+    expect(within(dialog).queryByText('다시 로그인하세요.')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: '열기' })).toBeDisabled();
+  });
+
+  it('still opens after 15 minutes without activity: the answer shows that the session lives', async () => {
+    fetchMock.mockResolvedValue(respond(200, chatDisclosure));
+    render(view(approvedDisclosureRequest));
+    act(() => void vi.advanceTimersByTime(IDLE_TIMEOUT_MS));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await openOnce();
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(result()).toHaveTextContent(SECRET);
+  });
+
+  it('takes the result away soon after the computer wakes, when the timers stood still in its sleep', async () => {
+    fetchMock.mockResolvedValue(respond(200, chatDisclosure));
+    render(view(approvedDisclosureRequest));
+    await openOnce();
+    vi.setSystemTime(Date.now() + IDLE_TIMEOUT_MS);
+    act(() => void vi.advanceTimersByTime(CLOCK_CHECK_MS));
+
+    expect(result()).toBeNull();
+    expect(screen.getByRole('region', { name: '열람 결과를 지웠습니다' })).toBeInTheDocument();
   });
 });
 

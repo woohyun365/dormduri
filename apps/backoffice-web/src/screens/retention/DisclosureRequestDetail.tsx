@@ -14,6 +14,7 @@ import {
   DISCLOSURE_STAGE_LABELS,
   DISCLOSURE_STAGE_MEANING,
   itemSummary,
+  OPEN_AFTER_END,
   openDeadline,
   targetSummary,
   type DisclosureRequest,
@@ -119,6 +120,7 @@ export function DisclosureRequestDetail({
   canApprove,
   canRequest,
   pending,
+  sessionOver,
   failure,
   headingRef,
   onApprove,
@@ -134,6 +136,8 @@ export function DisclosureRequestDetail({
   readonly canApprove: boolean;
   readonly canRequest: boolean;
   readonly pending: boolean;
+  /** The session ended and only a new login brings it back: nothing opens. */
+  readonly sessionOver: boolean;
   /** The failure of the last action, shown in the action area. */
   readonly failure: ResultMessage | null;
   readonly headingRef?: Ref<HTMLHeadingElement>;
@@ -213,7 +217,12 @@ export function DisclosureRequestDetail({
           열람 기한 안에 한 번 열 수 있습니다. 연 결과는 이 화면에서만 보입니다.
         </p>
         {notice}
-        <Button className="self-start" disabled={pending} onClick={onOpen}>
+        {sessionOver ? (
+          <Notice tone="warning" role="status">
+            {OPEN_AFTER_END}
+          </Notice>
+        ) : null}
+        <Button className="self-start" disabled={pending || sessionOver} onClick={onOpen}>
           보존 정보 열기
         </Button>
       </>
