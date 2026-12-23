@@ -537,6 +537,17 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'the outbox writer wakes the dispatchers and the end of a session names its member, each in its own transaction: the signal goes out on commit only.',
   }),
   sqlEntry({
+    path: 'prisma/sql/openNicknameReviewItems.sql',
+    owner: 'moderation/data-access',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /INSERT INTO "NicknameReviewItem" \("id", "userId", "detectedAt", "updatedAt"\)/,
+      /FROM unnest\(\$1::text\[\]\)/i,
+    ],
+    rationale:
+      'a nickname check opens every item in one statement, so the items and the audit row fit in one transaction even when a new word finds every member.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/pruneEndedAdminInvitations.sql',
     owner: 'backoffice-api/audit-retention',
     category: 'cleanup-delete',

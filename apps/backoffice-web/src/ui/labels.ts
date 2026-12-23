@@ -117,6 +117,10 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   FAQ_PUBLISH: 'FAQ 게시',
   FAQ_PUBLISHED_UPDATE: '게시한 FAQ 수정',
   FAQ_WITHDRAW: 'FAQ 내림',
+  MODERATION_TERM_CREATE: '금칙어 추가',
+  MODERATION_TERM_UPDATE: '금칙어 수정',
+  NICKNAME_RECHECK: '닉네임 다시 검사',
+  NICKNAME_REVIEW_DISMISS: '닉네임 검토 문제 없음',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
@@ -161,6 +165,7 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   GLOBAL_NOTICE: '공지',
   LEGAL_DOCUMENT_DRAFT: '법적 문서 초안',
   LEGAL_DOCUMENT_VERSION: '법적 문서 판',
+  MODERATION_TERM: '금칙어',
   SUPPORT_TICKET: '문의',
   SUPPORT_FAQ_ARTICLE: 'FAQ',
   REPORT_CASE: '신고',

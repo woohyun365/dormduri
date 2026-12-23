@@ -39,4 +39,10 @@ export {
   type MemberNicknameChange,
   type MemberOverview,
 } from './member-detail.js';
+export {
+  readMemberNicknamePage,
+  readMemberNicknames,
+  type MemberNickname,
+  type MemberNicknameClient,
+} from './member-nicknames.js';
 export type { NewestFirst } from './newest-first.js';

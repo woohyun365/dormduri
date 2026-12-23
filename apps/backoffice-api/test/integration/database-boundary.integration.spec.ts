@@ -11,8 +11,8 @@ import {
  * out of their reach; only the disclosure user reads them, and it reaches nothing else (#236, OA-R11). Outside the admin
  * tables the runtime user reads the queue state and time columns of reports (operations overview, D-BOF4) and works on
  * support tickets: it reads and answers them and adds the member's notification, and changes or deletes nothing else. Its
- * own content, notices and FAQ articles, it writes. Of the member tables it reads only the columns the member lookup shows,
- * and writes none.
+ * own content, notices, FAQ articles and the word list, it writes, and the nickname review items a check opens. Of the member
+ * tables it reads only the columns the member lookup and that check use, and writes none.
  */
 describe('backoffice database boundary', () => {
   let sandbox: IntegrationSandbox;
@@ -250,6 +250,58 @@ describe('backoffice database boundary', () => {
     ).resolves.toBeDefined();
     const left = await sandbox.admin.query('SELECT 1 FROM "NoticeDismissal"');
     expect(left.rowCount).toBe(0);
+  });
+
+  it('lets dormduri_backoffice change how a term applies and close a review item, and nothing else of them', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
+    const [termId, itemId, userId] = [randomUUID(), randomUUID(), randomUUID()];
+    await sandbox.admin.query(
+      `INSERT INTO "UserAccount" ("id", "email", "emailNormalized") VALUES ($1, 'n@example.test', 'n@example.test')`,
+      [userId],
+    );
+    for (const [sql, params] of [
+      [
+        `INSERT INTO "ModerationTerm" ("id", "term", "normalizedTerm", "category", "matchMode", "surface") VALUES ($1, 'w', 'w', 'BLOCKED_TEXT', 'EXACT', 'ALL')`,
+        [termId],
+      ],
+      [
+        `UPDATE "ModerationTerm" SET "matchMode" = 'PREFIX', "surface" = 'NICKNAME', "isActive" = false, "updatedAt" = now() WHERE "id" = $1`,
+        [termId],
+      ],
+      ['SELECT * FROM "ModerationTerm" LIMIT 1', []],
+      ['SELECT "userId", "updatedAt" FROM "UserDisplayIdentity" LIMIT 1', []],
+      [
+        'INSERT INTO "NicknameReviewItem" ("id", "userId", "detectedAt") VALUES ($1, $2, now())',
+        [itemId, userId],
+      ],
+      [
+        `UPDATE "NicknameReviewItem" SET "status" = 'CLEARED', "closedAt" = now(), "updatedAt" = now() WHERE "id" = $1`,
+        [itemId],
+      ],
+      ['SELECT * FROM "NicknameReviewItem" LIMIT 1', []],
+    ] as const) {
+      await expect(sandbox.asUser(runtime, sql, [...params]), sql).resolves.toBeDefined();
+    }
+    for (const sql of [
+      `UPDATE "ModerationTerm" SET "normalizedTerm" = 'x'`,
+      `UPDATE "ModerationTerm" SET "term" = 'x'`,
+      `UPDATE "ModerationTerm" SET "category" = 'RESERVED_NICKNAME'`,
+      `UPDATE "ModerationTerm" SET "source" = 'REFERENCE'`,
+      'DELETE FROM "ModerationTerm"',
+      'UPDATE "NicknameReviewItem" SET "userId" = "userId"',
+      'UPDATE "NicknameReviewItem" SET "detectedAt" = now()',
+      'DELETE FROM "NicknameReviewItem"',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
+    }
+    for (const sql of [
+      'SELECT 1 FROM "ModerationTerm" LIMIT 1',
+      'SELECT 1 FROM "NicknameReviewItem" LIMIT 1',
+    ]) {
+      await expect(sandbox.asUser(BACKOFFICE_LOGIN_USERS.retention, sql), sql).rejects.toThrow(
+        /permission denied/u,
+      );
+    }
   });
 
   it('refuses dormduri_backoffice_retention the same reads and the queue tables', async () => {
