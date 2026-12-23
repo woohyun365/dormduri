@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSesEmailClient } from './ses-email-sender.service.js';
+import { createSesEmailClient } from './ses-mail-transport.js';
 
 describe('createSesEmailClient', () => {
   it('signs with the credential file when one is configured, not the default provider chain', async () => {

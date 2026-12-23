@@ -13,7 +13,7 @@ import {
   formatSesProviderErrorFields,
   mapSesEmailErrorCategory,
 } from './ses-email-error.js';
-import { resolveSesEmailConfig } from './ses-email-sender.service.js';
+import { resolveSesEmailConfig } from './ses-mail-transport.js';
 
 // Mail config check before an API rollout (user host deploy document: a one-off run of the api compose service). It
 // uses the new API image with the same environment and the same SES credential file as the API container and asks SES

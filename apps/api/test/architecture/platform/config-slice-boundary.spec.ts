@@ -198,15 +198,17 @@ const configFactoryBaseline = {
     ],
   },
   'email.config': {
-    owner: 'auth/adapters/email',
-    path: 'src/auth/adapters/email/email.config.ts',
+    owner: 'platform/mail',
+    path: 'src/platform/mail/email.config.ts',
     consumers: [
       'src/auth/adapters/email/email-sender.provider.ts',
-      'src/auth/adapters/email/email.env.ts',
       'src/auth/adapters/email/ses-email-sender.service.ts',
-      'src/auth/adapters/email/ses-preflight.ts',
       'src/auth/composition/auth.providers.ts',
       'src/config/composition/api-config.registry.ts',
+      'src/platform/mail/email.env.ts',
+      'src/platform/mail/mail-provider.ts',
+      'src/platform/mail/ses-mail-transport.ts',
+      'src/platform/mail/ses-preflight.ts',
     ],
   },
   'http.config': {

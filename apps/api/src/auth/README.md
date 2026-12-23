@@ -50,7 +50,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
   - `login-attempts/account-lock/`: normalized email 기준 PostgreSQL 실패 횟수, 5회/5분 잠금, 조회·기록·해제를 소유한다.
   - `login-attempts/network-throttle/`: trusted request IP 기준 30회/1분 burst와 120회/10분 sustained guard/options/decorator를 소유한다.
 - `security-events/`: audit/security event service, repository, sanitizer, event types를 함께 둔다. raw email/IP/UA/token/password/code를 저장하지 않는다. Login 같은 운영 관측 event는 `recordSafely`로 fail-open할 수 있지만 Signup·Reset·Change Password의 필수 credential lifecycle event는 owning transaction 안에서 `recordInTransaction`으로 기록한다. 감사 이벤트를 주기적으로 다시 읽어 운영 metric을 만들지 않는다.
-- `adapters/email/`: `EmailSender` contract, local/test stub sender, SESv2 production sender, provider delegate selection, monitored send wrapper.
+- `adapters/email/`: `EmailSender` contract, local/test stub sender, SES sender of the auth mails, provider delegate selection, monitored send wrapper. The provider layer (config, credentials, client, error categories, preflight) and the mail card are `platform/mail/`.
 - `mappers/`: shared response mapper and user/session presenter.
 - `errors/`: user-facing neutral/fail-closed error contract.
 - `operations/`: 독립 `AuthOperationsModule` runtime owner다. `cleanup/`은 auth table의 파기 작업(보존 목록 contract의 기간과 파기 작업 contract의 모양)을 소유한다. 실행·batch·시간 상한·metric은 retention sweep이 맡는다. 일반 Auth flow의 recorder는 각 owning slice, 공통 definition catalog는 `observability/`가 소유한다.
@@ -129,10 +129,10 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Login trusted-IP burst/sustained admission: `login-attempts/network-throttle/`.
 - Audit/security event sanitize and persistence: `security-events/`.
 - Encrypted auth mail envelope, transactional outbox append, bounded dispatcher, and delivery lifecycle: `mail/`.
-- Auth mail body render (the confirmed code card design as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`.
+- Auth mail body render (the confirmed code card design as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`, drawn by the shared card in `../platform/mail/mail-*.ts`.
 - Rendered auth mails kept as data for the Web mail preview, so the Web needs no renderer of its own (one JSON per mail with the subject, HTML and text; `nest build` does not compile them), kept equal to the renderer's output by `test/operations/auth-mail/auth-mail-render-fixtures.spec.ts`: `mail/__fixtures__/`.
 - Legal revision notice mail (`LEGAL_REVISION_NOTICE`): the outbox writer queues one row per member that has not withdrawn for a version the legal module hands over through the lifecycle sweep, at five mails a second counted over every notice mail not yet due (`availableAt`; a version's mails start the second after the last queued one), expiring at the effective instant. The dispatcher does not send a notice of a withdrawn version or to a member who withdrew before their mail's turn (account deletion ends the member's queued notices in its transaction; the dispatcher checks a mail it already claimed), and the outbox lag counts from `availableAt`. Document names, the public version address and the no-link body for the two documents without a public page: `mail/auth-mail-legal-notice.ts`.
-- Provider selection, SES payload/receipt/tag mapping, bounded provider error category, and monitoring wrapper: `adapters/email/`.
+- Provider selection, auth mail tags and the monitoring wrapper: `adapters/email/`. SES payload/receipt mapping and the bounded provider error category: `../platform/mail/`.
 - Shared response/user/session projection helpers: `mappers/`.
 - Auth table disposal tasks (session, login lock, verification code, code request log, security event): `operations/cleanup/auth-retention-disposal.tasks.ts`.
 - Verification/credential/password-hash/mail flow metrics: 각 owning slice의 `*-metrics.service.ts`(가입 metric은 `account-lifecycle`).

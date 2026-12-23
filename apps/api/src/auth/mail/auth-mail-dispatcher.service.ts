@@ -23,7 +23,7 @@ import {
   SesEmailSenderError,
   formatSesProviderErrorFields,
   isEmailProviderCategorizedError,
-} from '../adapters/email/ses-email-error.js';
+} from '../../platform/mail/ses-email-error.js';
 import { AuthMailEnvelopeReader } from './auth-mail-envelope-reader.service.js';
 import type { AuthMailEnvelope } from './auth-mail-envelope.types.js';
 import {
