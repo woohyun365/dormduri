@@ -1022,6 +1022,11 @@ test('the case handling operator finds a member, sees the code mails and ends ev
   await expect(page.getByRole('heading', { name: '로그인 실패' })).toBeVisible();
   await expect(page.locator('.recharts-surface').first()).toBeVisible();
   await accessible(page);
+  // Another kind changes the list and leaves the charts on the page.
+  await page.getByLabel('종류(목록만)', { exact: true }).selectOption({ label: '가입' });
+  await expect(page).toHaveURL(/days=90&type=ACCOUNT_SIGNUP_SUCCEEDED$/u);
+  await expect(page.getByText('이 조건의 사건이 없습니다.')).toBeVisible();
+  await expect(page.locator('.recharts-surface').first()).toBeVisible();
 });
 
 test('a word the case handling operator adds brings a nickname into review, which closes from the member', async () => {
@@ -1032,7 +1037,12 @@ test('a word the case handling operator adds brings a nickname into review, whic
   const add = page.getByRole('dialog', { name: '금칙어 추가' });
   await add.getByLabel('말', { exact: true }).fill('예시말');
   await add.getByLabel('사유', { exact: true }).selectOption({ label: '신고·검토에서 찾음' });
+  // The first write of the session asks for the passkey again before the word is saved.
+  const reauthenticated = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/auth/reauthentication',
+  );
   await add.getByRole('button', { name: '추가', exact: true }).click();
+  expect((await reauthenticated).status()).toBe(200);
   await expect(page.getByRole('status').filter({ hasText: '새로 걸린 닉네임 1개' })).toBeFocused();
   await accessible(page);
 

@@ -183,7 +183,7 @@ export const OwnSessionEnded: Story = {
   play: async (context) => {
     await find(context);
     window.dispatchEvent(new Event('backoffice:session-closed'));
-    await context.canvas.findByText(/찾은 회원 정보를 지웠습니다/u);
+    await context.canvas.findByText(/찾은 결과를 지웠습니다/u);
   },
 };
 

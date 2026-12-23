@@ -134,7 +134,7 @@ export function MemberDetail({
       {reviewItemId && nickname ? (
         <Card id="member-review" title="닉네임 검토">
           <p className="text-body text-fg-neutral">
-            금칙어 사전에 걸린 닉네임: <strong>{nickname}</strong>
+            지금 닉네임: <strong>{nickname}</strong>
           </p>
           {reviewMessage ? (
             <Notice tone={reviewMessage.tone} role={reviewMessage.role}>
@@ -144,7 +144,8 @@ export function MemberDetail({
           {reviewClosed ? null : (
             <>
               <p className="text-caption text-fg-description">
-                문제가 없으면 닫으세요. 닉네임이 그사이 바뀌었으면 닫히지 않습니다.
+                금칙어 사전에 걸려 검토에 올랐고, 그 뒤 회원이 닉네임을 바꿨을 수 있습니다. 지금
+                닉네임에 문제가 없으면 닫으세요. 이 화면을 연 뒤 바뀌었으면 닫히지 않습니다.
               </p>
               <Button
                 tone="secondary"

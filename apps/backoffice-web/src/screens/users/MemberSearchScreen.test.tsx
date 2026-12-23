@@ -109,7 +109,7 @@ describe('MemberSearchScreen', () => {
     expect(found()).toBeNull();
     expect(document.body).not.toHaveTextContent(MEMBER_EMAIL);
     expect(screen.getByRole('textbox')).toHaveValue('');
-    expect(screen.getByText(/접속이 끝나 찾은 회원 정보를 지웠습니다\./u)).toBeInTheDocument();
+    expect(screen.getByText(/접속이 끝나 찾은 결과를 지웠습니다\./u)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '찾기' })).toBeDisabled();
     // Activity in the window clears the notice, not the removal.
     act(() => showSessionEnd(null));
@@ -126,5 +126,19 @@ describe('MemberSearchScreen', () => {
     await act(async () => answer(respond(200, member)));
     expect(found()).toBeNull();
     expect(document.body).not.toHaveTextContent(MEMBER_EMAIL);
+    // The lookup is in the audit log all the same, so the screen says why nothing shows.
+    expect(screen.getByText(/접속이 끝나 찾은 결과를 지웠습니다\./u)).toBeInTheDocument();
+  });
+
+  it('shows an answer that comes after activity cleared the notice, without saying it was taken away', async () => {
+    let answer = (_: Response) => {};
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    render(<MemberSearchScreen canEndSessions />);
+    await lookUp(MEMBER_EMAIL);
+    act(() => showSessionEnd('idle'));
+    act(() => showSessionEnd(null));
+    await act(async () => answer(respond(200, member)));
+    expect(found()).toBeInTheDocument();
+    expect(screen.queryByText(/찾은 결과를 지웠습니다\./u)).toBeNull();
   });
 });

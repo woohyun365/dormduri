@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { showSessionEnd } from '../../../client/session-end';
+import { expect, waitFor } from 'storybook/test';
 import { answerBff, type BffAnswers } from '../../../ui/__stories__/bff-stub';
 import { consoleFrame } from '../../../ui/__stories__/frames';
 import { reviewDismissed } from '../../../ui/__stories__/moderation-fixtures';
@@ -43,5 +45,15 @@ export const WithoutReview: Story = { args: { reviewItemId: null } };
 
 /** The address had no purpose: nothing is read yet. */
 export const PurposeFirst: Story = { render: () => <MemberPurposeScreen userId={MEMBER_ID} /> };
+
+/** The operator's own session ended before a purpose was chosen: no member opens. */
+export const PurposeSessionEnded: Story = {
+  ...PurposeFirst,
+  beforeEach: () => () => showSessionEnd(null),
+  play: async ({ canvas }) => {
+    window.dispatchEvent(new Event('backoffice:session-closed'));
+    await waitFor(() => expect(canvas.getByRole('button', { name: '회원 열기' })).toBeDisabled());
+  },
+};
 
 export const Narrow: Story = { globals: { viewport: { value: 'mobile390' } } };

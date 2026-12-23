@@ -20,6 +20,7 @@ const meta = {
   decorators: [consoleFrame],
   args: {
     address: { days: 30 },
+    period: '30',
     list: authEventList,
     charts: <AuthEventCharts daily={daily30} />,
   },

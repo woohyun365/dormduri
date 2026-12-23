@@ -28,6 +28,7 @@ export default async function AuthEventsPage({
   const query = flatSearchParams(await searchParams);
   const address = readAuthEventAddress(query);
   const period = authEventPeriod(address.days, new Date());
+  const dates = `${period.from}~${period.to}`;
   const list = await readBackoffice(
     '/users/auth-events',
     authEventListResponseSchema,
@@ -39,10 +40,11 @@ export default async function AuthEventsPage({
   return (
     <AuthEventsScreen
       address={address}
+      period={dates}
       list={list.data}
       charts={
-        // Counting takes longer than the list, so the page does not wait for it.
-        <Suspense key={address.days} fallback={<AuthEventChartsWaiting />}>
+        // Counting takes longer than the list, so the page does not wait for it. Other dates start another wait.
+        <Suspense key={dates} fallback={<AuthEventChartsWaiting />}>
           <DailyCounts period={period} />
         </Suspense>
       }

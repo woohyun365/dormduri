@@ -55,7 +55,7 @@ export function MemberRecords({ detail }: { readonly detail: BackofficeUserDetai
                 event.emailHashPrefix ?? '—',
               ],
             }))}
-            empty="최근 90일 동안 인증 사건이 없습니다."
+            empty="최근 30일 동안 인증 사건이 없습니다."
             truncated={authEvents.truncated}
           />
         </Card>

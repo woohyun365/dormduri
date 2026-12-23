@@ -2,6 +2,7 @@ import type { Route } from 'next';
 import { z } from 'zod';
 import type { PageCursor } from '@repo/shared/backoffice';
 import { formatKstShort } from '@/ui/format';
+import { EVENT_TYPES } from './member-labels';
 
 /** The periods the screen offers, in days up to today. */
 export const EVENT_PERIODS = [7, 30, 90] as const;
@@ -10,10 +11,7 @@ export type AuthEventAddress = { readonly days: EventPeriod; readonly type?: str
 
 const addressSchema = z.object({
   days: z.enum(['7', '30', '90']).default('30'),
-  type: z
-    .string()
-    .regex(/^[A-Z][A-Z0-9_]{0,63}$/u)
-    .optional(),
+  type: z.enum(EVENT_TYPES).optional(),
 });
 
 /** An address the screen does not know opens the last 30 days. */

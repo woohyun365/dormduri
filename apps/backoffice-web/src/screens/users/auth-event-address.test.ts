@@ -16,6 +16,8 @@ describe('the address of 인증 사건', () => {
     expect(readAuthEventAddress({})).toEqual({ days: 30 });
     expect(readAuthEventAddress({ days: '365' })).toEqual({ days: 30 });
     expect(readAuthEventAddress({ type: 'not a type' })).toEqual({ days: 30 });
+    // The API answers a kind nobody records with an empty list, under a field that says every kind.
+    expect(readAuthEventAddress({ days: '90', type: 'NOT_A_KIND' })).toEqual({ days: 30 });
   });
 
   it('counts the days in Korea time, today included', () => {

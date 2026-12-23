@@ -1,17 +1,20 @@
 import type { Route } from 'next';
 import { z } from 'zod';
-import {
-  moderationTermCategorySchema,
-  moderationTermSourceSchema,
-  moderationTermSurfaceSchema,
-  type PageCursor,
-} from '@repo/shared/backoffice';
+import { moderationTermListQuerySchema, type PageCursor } from '@repo/shared/backoffice';
 
+/** What a field of a word takes: the API refuses a word without a letter or a number, which matching would drop. */
+export const TERM_TEXT_INPUT = {
+  maxLength: 100,
+  pattern: String.raw`.*[\p{L}\p{N}].*`,
+  title: '글자나 숫자를 하나 이상 넣으세요.',
+} as const;
+
+const { text, category, surface, source } = moderationTermListQuerySchema.shape;
 const addressSchema = z.object({
-  text: z.string().trim().min(1).max(100).optional().catch(undefined),
-  category: moderationTermCategorySchema.optional().catch(undefined),
-  surface: moderationTermSurfaceSchema.optional().catch(undefined),
-  source: moderationTermSourceSchema.optional().catch(undefined),
+  text: text.catch(undefined),
+  category: category.catch(undefined),
+  surface: surface.catch(undefined),
+  source: source.catch(undefined),
   active: z.enum(['true', 'false']).optional().catch(undefined),
 });
 

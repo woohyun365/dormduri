@@ -15,6 +15,7 @@ import {
   TERM_REASON_LABELS,
   TERM_SURFACE_LABELS,
 } from './moderation-labels';
+import { TERM_TEXT_INPUT } from './term-address';
 
 const options = (labels: Readonly<Record<string, string>>): ReactNode =>
   Object.entries(labels).map(([value, label]) => (
@@ -103,7 +104,7 @@ export function TermDrawer({
               hint="띄어쓰기와 기호는 빼고 비교합니다."
               autoComplete="off"
               required
-              maxLength={100}
+              {...TERM_TEXT_INPUT}
             />
             <SelectField
               id="term-category"

@@ -31,7 +31,7 @@ import {
 } from './moderation-labels';
 import { recheckText } from './recheck-text';
 import { TermDrawer, type TermWrite } from './TermDrawer';
-import { termListHref, type TermAddress } from './term-address';
+import { TERM_TEXT_INPUT, termListHref, type TermAddress } from './term-address';
 
 const FILTERS = [
   { name: 'category', label: '분류', options: TERM_CATEGORY_LABELS },
@@ -146,7 +146,7 @@ export function TermsScreen({
             label="말"
             defaultValue={address.text}
             autoComplete="off"
-            maxLength={100}
+            {...TERM_TEXT_INPUT}
           />
           {FILTERS.map((item) => (
             <SelectField

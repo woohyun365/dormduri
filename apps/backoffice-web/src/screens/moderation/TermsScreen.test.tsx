@@ -156,4 +156,18 @@ describe('TermsScreen', () => {
     await userEvent.click(within(form).getByRole('button', { name: '거르기' }));
     expect(router.push).toHaveBeenCalledWith('/moderation/terms?source=OPERATIONS&active=true');
   });
+
+  it('sends no word without a letter or a number, which the API refuses', async () => {
+    render(<TermsScreen list={terms} address={{}} />);
+    const form = screen.getByRole('form', { name: '금칙어 거르기' });
+    await userEvent.type(within(form).getByLabelText('말'), '!!');
+    await userEvent.click(within(form).getByRole('button', { name: '거르기' }));
+    expect(router.push).not.toHaveBeenCalled();
+    const drawer = await open('금칙어 추가');
+    await userEvent.type(within(drawer).getByLabelText('말', { selector: 'input' }), '♥');
+    const reason = within(drawer).getByLabelText<HTMLSelectElement>('사유');
+    await userEvent.selectOptions(reason, reason.options[1]!);
+    await userEvent.click(within(drawer).getByRole('button', { name: '추가' }));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

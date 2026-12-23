@@ -86,6 +86,9 @@ describe('MemberScreen', () => {
     fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
     show({ reviewItemId: REVIEW_ITEM_ID });
     const review = screen.getByRole('region', { name: '닉네임 검토' });
+    // The review can be older than the nickname, so the screen does not say the word list found this one.
+    expect(review).toHaveTextContent('지금 닉네임: 푸른고래');
+    expect(review).toHaveTextContent('그 뒤 회원이 닉네임을 바꿨을 수 있습니다.');
     await userEvent.click(within(review).getByRole('button', { name: '문제 없음으로 닫기' }));
     expect(await within(review).findByRole('alert')).toBeInTheDocument();
     // Refused because it changed: the list the browser kept is old as well.
@@ -138,7 +141,7 @@ describe('MemberScreen', () => {
     expect(screen.getByRole('region', { name: '로그인' })).toHaveTextContent(
       '최근 90일 기록 없음틀린 횟수0번마지막으로 틀린 때—잠금잠기지 않음',
     );
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('최근 90일 동안 인증 사건이 없습니다.');
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('최근 30일 동안 인증 사건이 없습니다.');
   });
 
   it('shows a withdrawn member without records or actions', () => {

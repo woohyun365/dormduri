@@ -59,7 +59,7 @@ export function MemberSearchScreen({ canEndSessions }: { readonly canEndSessions
   if (wasEnded !== (ended !== null)) {
     setWasEnded(ended !== null);
     if (ended) {
-      setRemoved(found !== null);
+      setRemoved(found !== null || pending);
       setFound(null);
       setLookupFailure(null);
       setFormKey((now) => now + 1);
@@ -91,6 +91,7 @@ export function MemberSearchScreen({ canEndSessions }: { readonly canEndSessions
     setPending(false);
     // An answer that comes after the session ended is not shown.
     if (shownSessionEnd()) return;
+    setRemoved(false);
     if (!result.ok) {
       if (result.code === 'not_found') return setFound({ kind: 'nothing' });
       return setLookupFailure(failure(result.code));
@@ -179,7 +180,7 @@ export function MemberSearchScreen({ canEndSessions }: { readonly canEndSessions
       </div>
       {removed ? (
         <Notice tone="info" role="status">
-          접속이 끝나 찾은 회원 정보를 지웠습니다. 다시 로그인한 뒤 찾으세요.
+          접속이 끝나 찾은 결과를 지웠습니다. 다시 로그인한 뒤 찾으세요.
         </Notice>
       ) : null}
       {found?.kind === 'nothing' ? (

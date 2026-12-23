@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { startTransition, useOptimistic, useState, type ReactNode } from 'react';
 import type { AuthEventListResponse } from '@repo/shared/backoffice';
 import { Card } from '@/ui/Card';
 import { SelectField } from '@/ui/fields';
@@ -17,19 +17,27 @@ import { RecordTable } from './RecordTable';
 
 /**
  * 인증 사건: how many login and mail events each day has and the events themselves, the newest first. Nothing here names a
- * member, so reading it records no view. `charts` arrives apart from the list, which does not wait for the counts.
+ * member, so reading it records no view. `charts` arrives apart from the list, which does not wait for the counts: another
+ * kind or older events bring the same counts again, so the ones on the screen stay until `period` changes.
  */
 export function AuthEventsScreen({
   address,
+  period,
   list,
   charts,
 }: {
   readonly address: AuthEventAddress;
+  /** The dates the charts count. */
+  readonly period: string;
   readonly list: AuthEventListResponse;
   readonly charts: ReactNode;
 }) {
   const router = useRouter();
   const { days, type } = address;
+  const [counted, setCounted] = useState({ period, charts });
+  if (counted.period !== period) setCounted({ period, charts });
+  // The address changes only when its list is there; the field shows what was chosen meanwhile.
+  const [chosen, setChosen] = useOptimistic(type ?? '');
   return (
     <>
       <PageHeader title="인증 사건" meta="로그인과 인증 메일에서 일어난 일을 봅니다." />
@@ -42,7 +50,7 @@ export function AuthEventsScreen({
           current: period === days,
         }))}
       />
-      {charts}
+      {counted.charts}
       <Card
         id="auth-event-list"
         title="사건 목록"
@@ -51,10 +59,14 @@ export function AuthEventsScreen({
           <SelectField
             id="auth-event-type"
             label="종류(목록만)"
-            value={type ?? ''}
-            onChange={(event) =>
-              router.push(authEventHref({ days, type: event.target.value || undefined }))
-            }
+            value={chosen}
+            onChange={(event) => {
+              const { value } = event.target;
+              startTransition(() => {
+                setChosen(value);
+                router.push(authEventHref({ days, type: value || undefined }));
+              });
+            }}
           >
             <option value="">모든 종류</option>
             {EVENT_TYPES.map((option) => (
