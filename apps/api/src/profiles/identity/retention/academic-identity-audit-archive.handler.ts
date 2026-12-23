@@ -66,7 +66,7 @@ export async function archiveAcademicIdentityAuditJob(
             subjectRole: 'USER',
             keyPurpose: 'ACADEMIC_IDENTITY_AUDIT',
             payloadSchemaVersion: 2,
-            // The subject's own change only: who else changed it (operator, report, sanction) stays out (data-retention.md DR-R24).
+            // The change and whether the subject made it; no id of who acted (data-retention.md DR-R24).
             plaintext: {
               schemaVersion: 2,
               eventId: event.id,
