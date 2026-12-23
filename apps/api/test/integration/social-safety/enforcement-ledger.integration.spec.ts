@@ -246,6 +246,23 @@ describe('enforcement ledger integration', () => {
     );
   });
 
+  it('철회한 제재의 끝은 원래 끝과 철회 가운데 이른 시각이고 제한이 없는 조치는 끝 시각이 없다', async () => {
+    const revoked = { revokedAt: at(5), revokeReason: INTERNAL_TEXT };
+    await adminPrisma.sanction.createMany({
+      data: [
+        sanction('over', at(1), { kind: 'SUSPENSION', endsAt: at(3), ...revoked }),
+        sanction('cut-short', at(1), { kind: 'SUSPENSION', endsAt: at(9), ...revoked }),
+        sanction('warning', at(1), revoked),
+        sanction('feedback', at(1), { kind: 'FEEDBACK', ...revoked }),
+      ],
+    });
+
+    expect((await detail('sanction.over')).effectiveUntil).toBe(at(3).toISOString());
+    expect((await detail('sanction.cut-short')).effectiveUntil).toBe(at(5).toISOString());
+    expect((await detail('sanction.warning')).effectiveUntil).toBeNull();
+    expect((await detail('sanction.feedback')).effectiveUntil).toBeNull();
+  });
+
   it('제재와 임시조치를 한 줄로 이어 같은 시각의 행도 쪽 사이에서 빠지거나 겹치지 않는다', async () => {
     await adminPrisma.sanction.createMany({
       data: [

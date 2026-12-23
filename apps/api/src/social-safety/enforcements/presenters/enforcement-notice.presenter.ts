@@ -6,9 +6,11 @@ import type {
   EnforcementNoticeListResponse,
 } from '@repo/safety-contract';
 import {
+  RESTRICTING_SANCTION_KINDS,
   contentMeasureNoticeStatus,
   sanctionNoticeStatus,
   toEnforcementNoticeId,
+  type SanctionKind,
 } from '@repo/safety-util';
 import {
   toMemberAppealTicket,
@@ -150,12 +152,19 @@ function toNotice(
   };
 }
 
+// A restriction stops at its end or when it is revoked, whichever comes first. Feedback and a warning have no end.
+function sanctionEnd({ kind, endsAt, revokedAt }: SanctionRecord): Date | null {
+  if (!(RESTRICTING_SANCTION_KINDS as readonly SanctionKind[]).includes(kind)) return null;
+  if (endsAt && revokedAt) return endsAt < revokedAt ? endsAt : revokedAt;
+  return revokedAt ?? endsAt;
+}
+
 function toPeriod(record: EnforcementNoticeRecord, now: Date) {
   if (record.type === 'sanction') {
     return {
       status: sanctionNoticeStatus(record, now),
       effectiveFrom: record.startsAt.toISOString(),
-      effectiveUntil: (record.revokedAt ?? record.endsAt)?.toISOString() ?? null,
+      effectiveUntil: sanctionEnd(record)?.toISOString() ?? null,
     };
   }
   return {

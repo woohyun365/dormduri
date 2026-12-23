@@ -305,10 +305,10 @@ RRPD retained vault는 application owner guard만으로 보호하지 않고 DB c
 | `migration_owner`      | schema/grant 관리                  | 모든 객체를 소유하고 DDL, grant/revoke만 한다. 접속은 migration LOGIN user가 이 role로 한다                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 `retention_worker`의 파기 권한은 보존 목록의 파기 작업마다 지우기 시작하는 table의 DELETE와 고르는 데 읽는 meta 열의 SELECT이고,
-파기 code가 아직 없는 table도 같은 migration에서 미리 받는다. 본문 열(문의 본문·신고 상세·알림 payload·메모)은 읽지 못하고 딸린 행은
-FK cascade가 table 소유자 권한으로 지운다. 신고·문의는 계정 삭제 보존 판정(`DR-R7`)과 파기 대상 고르기에 쓰는 열(id·신고한 회원·문의한
-회원·대상·분류·상태·닫힌 시각·만든 시각)만, 제재·임시조치 장부는 같은 판정에 쓰는 열(id·대상 회원·종류나 상태·끝·철회·만든 시각)만
-읽는다.
+파기 code가 아직 없는 table도 같은 migration에서 미리 받는다. 다만 제재·임시조치 장부의 DELETE는 파기 code와 함께 받는다. 본문 열(문의
+본문·신고 상세·알림 payload·메모)은 읽지 못하고 딸린 행은 FK cascade가 table 소유자 권한으로 지운다. 신고·문의는 계정 삭제 보존
+판정(`DR-R7`)과 파기 대상 고르기에 쓰는 열(id·신고한 회원·문의한 회원·대상·분류·상태·닫힌 시각·만든 시각)만, 제재·임시조치 장부는 같은 판정에 쓰는
+열(id·대상 회원·종류나 상태·끝·철회·만든 시각)만 읽는다.
 
 role별 table 권한의 원본은 grant 표(`packages/database/prisma/role-grants/role-grant-matrix.csv`)이고, 접속은 서비스·사람마다
 따로 둔 LOGIN user가 group role의 member로 한다([Database operator scripts](../../infra/database/README.md#credential-boundary)).
