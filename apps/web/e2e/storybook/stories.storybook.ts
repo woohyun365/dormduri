@@ -34,6 +34,9 @@ async function openStory(page: Page, id: string): Promise<string[]> {
   });
   await page.goto(`/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
   await expect(page.locator('body')).toHaveClass(/sb-show-main/);
+  // Storybook shows the main area before it renders the story. Until then no text asks for a font and
+  // document.fonts.ready is already resolved, so wait for the story first.
+  await expect(page.locator('#storybook-root > *').first()).toBeAttached();
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
