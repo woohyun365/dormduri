@@ -53,7 +53,7 @@
       "listener": "https",
       "when": "segment-path",
       "paths": { "webRoutes": "comingSoon" },
-      "request": "{paths}와 그 아래",
+      "request": "{paths}과 그 아래",
       "status": 503,
       "form": "page",
       "page": "coming-soon.html",

@@ -176,6 +176,7 @@
       "{workspaceRoot}/apps/web/public/**/*",
       "!{workspaceRoot}/apps/web/public/.gitkeep",
       "{workspaceRoot}/apps/web/src/screens/not-found/model/notFoundCopy.ts",
+      "{workspaceRoot}/apps/web/src/screens/ui/model/serviceNotices.ts",
       "{workspaceRoot}/apps/web/src/screens/ui/brand/BrandLogo.tsx",
       "{workspaceRoot}/apps/web/src/screens/ui/brand/art/logo-mark.png",
       "{workspaceRoot}/apps/web/src/screens/ui/frame/art/move-in-dawn-tall.webp",
