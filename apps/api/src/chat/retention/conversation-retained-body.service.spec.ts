@@ -72,6 +72,8 @@ describe('conversation retained body owner', () => {
           }),
           findMany: vi.fn().mockResolvedValue([]),
         },
+        // The archive reads the holds that were added to the sender's anchor; this anchor has none.
+        retainedIdentityHold: { findMany: vi.fn().mockResolvedValue([]) },
         conversationMessage: {
           findMany: vi.fn().mockResolvedValue([message]),
           findUnique: vi.fn().mockResolvedValue(message),

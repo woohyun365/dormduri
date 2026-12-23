@@ -10,6 +10,7 @@ import {
   sealRetentionEnvelope,
   type RetentionIdentityHmacKey,
 } from '@repo/retention-data-access';
+import { loadAddedIdentityHoldsTx } from '../retained-identities/retained-identity-hold.query.js';
 import {
   readRetentionIdentityHmacKey,
   resolveRetentionVaultSealKey,
@@ -51,7 +52,8 @@ export interface RetainVaultPayloadResult {
 
 /**
  * Seals the payload with the purpose's public key (envelope schema version 2) and holds the object. The user API keeps
- * no private key, so it cannot open what it stored; the backoffice opens it (data-retention.md DR-R24).
+ * no private key, so it cannot open what it stored; the backoffice opens it (data-retention.md DR-R24). An object of a
+ * withdrawn member also takes over the added holds of the identity anchor.
  */
 export async function retainVaultPayloadTx<TPayload>(
   tx: Prisma.TransactionClient,
@@ -68,7 +70,7 @@ export async function retainVaultPayloadTx<TPayload>(
   });
 
   if (existing) {
-    await placeVaultObjectHold(tx, existing.id, input);
+    await holdVaultObject(tx, existing.id, input);
     return { id: existing.id, created: false };
   }
 
@@ -107,19 +109,28 @@ export async function retainVaultPayloadTx<TPayload>(
     select: { id: true },
   });
 
-  await placeVaultObjectHold(tx, created.id, input);
+  await holdVaultObject(tx, created.id, input);
   return { id: created.id, created: true };
 }
 
-function placeVaultObjectHold<TPayload>(
+/**
+ * Places the hold of the archive and every added hold of the anchor, under the case that added it: a release ends the
+ * hold of the anchor and of its objects together, whenever the object was archived.
+ */
+async function holdVaultObject<TPayload>(
   tx: Prisma.TransactionClient,
   retainedVaultObjectId: string,
   input: RetainVaultPayloadInput<TPayload>,
 ) {
-  return placeRetentionHoldTx(tx, {
-    subject: { kind: 'retained-vault-object', id: retainedVaultObjectId },
-    retentionCaseId: input.retentionCaseId,
-    holdReason: input.holdReason,
-    holdUntil: input.holdUntil,
-  });
+  const added = input.subjectRetainedIdentityId
+    ? await loadAddedIdentityHoldsTx(tx, input.subjectRetainedIdentityId)
+    : [];
+  for (const { retentionCaseId, holdReason, holdUntil } of [input, ...added]) {
+    await placeRetentionHoldTx(tx, {
+      subject: { kind: 'retained-vault-object', id: retainedVaultObjectId },
+      retentionCaseId,
+      holdReason,
+      holdUntil,
+    });
+  }
 }

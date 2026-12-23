@@ -1,6 +1,7 @@
 import {
   collectRetentionBacklogSnapshot,
   collectRetentionKeyVersionCounts,
+  countOverdueHoldReviews,
 } from './retention-backlog-snapshot.query.js';
 import { buildRetentionOperationalAlerts } from './retention-alerts.js';
 import type {
@@ -13,9 +14,10 @@ import type {
 export async function buildRetentionSweepEmission(
   input: RetentionObservabilitySweepInput,
 ): Promise<RetentionObservabilitySweepEmission> {
-  const [snapshot, keyVersions] = await Promise.all([
+  const [snapshot, keyVersions, overdueHoldReviews] = await Promise.all([
     collectRetentionBacklogSnapshot(input.prisma, input.now),
     collectRetentionKeyVersionCounts(input.prisma),
+    countOverdueHoldReviews(input.prisma, input.now),
   ]);
   const observedAt = input.now.toISOString();
   const metrics: RetentionMetric[] = [
@@ -27,6 +29,7 @@ export async function buildRetentionSweepEmission(
       observedAt,
     ),
     metric('retention.key.unavailable', snapshot.keyUnavailableCount, observedAt),
+    metric('retention.hold.review.overdue', overdueHoldReviews, observedAt),
   ];
 
   return {

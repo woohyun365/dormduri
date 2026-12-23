@@ -1,6 +1,22 @@
 import type { Prisma } from '@repo/database/client';
-import type { LegalHoldReason, RetentionCaseReason } from '@repo/database/enums';
+import type { RetentionCaseReason } from '@repo/database/enums';
 
+// The withdrawal opens the anchor's own case with the anchor itself as the source; every other case adds a hold later.
+function isSnapshotCase(
+  retentionCase: { sourceTable: string | null; sourceId: string | null },
+  retainedIdentityId: string,
+): boolean {
+  return (
+    retentionCase.sourceTable === 'RetainedIdentity' &&
+    retentionCase.sourceId === retainedIdentityId
+  );
+}
+
+/**
+ * The reason and end an archived copy takes from the anchor: those of the withdrawal, so a hold added later never becomes
+ * the copy's own (see {@link loadAddedIdentityHoldsTx}). Once the withdrawal's hold is released, the release time is the
+ * end, and a copy archived after it does not outlive the anchor.
+ */
 export async function loadRetainedIdentityForCaseTx(
   tx: Prisma.TransactionClient,
   retainedIdentityId: string,
@@ -9,14 +25,16 @@ export async function loadRetainedIdentityForCaseTx(
     where: { id: retainedIdentityId },
     select: {
       holds: {
-        where: { releasedAt: null },
         select: {
           holdReason: true,
           holdUntil: true,
+          releasedAt: true,
           createdAt: true,
           retentionCase: {
             select: {
               legalHoldReason: true,
+              sourceTable: true,
+              sourceId: true,
             },
           },
         },
@@ -27,26 +45,45 @@ export async function loadRetainedIdentityForCaseTx(
     throw new Error('IDENTITY_ANCHOR_NOT_FOUND');
   }
 
-  const activeHold = selectCanonicalIdentityHold(retainedIdentity.holds);
-  if (!activeHold) {
+  const hold =
+    retainedIdentity.holds.find(({ retentionCase }) =>
+      isSnapshotCase(retentionCase, retainedIdentityId),
+    ) ?? selectCanonicalIdentityHold(retainedIdentity.holds.filter((one) => !one.releasedAt));
+  if (!hold) {
     throw new Error('IDENTITY_ANCHOR_HOLD_NOT_FOUND');
   }
 
   return {
-    retentionCaseReason: activeHold.holdReason,
-    retentionHoldUntil: activeHold.holdUntil,
-    legalHoldReason: activeHold.retentionCase.legalHoldReason,
+    retentionCaseReason: hold.holdReason,
+    retentionHoldUntil: hold.releasedAt ?? hold.holdUntil,
+    legalHoldReason: hold.retentionCase.legalHoldReason,
   };
 }
 
-function selectCanonicalIdentityHold(
-  holds: Array<{
-    holdReason: RetentionCaseReason;
-    holdUntil: Date | null;
-    createdAt: Date;
-    retentionCase: { legalHoldReason: LegalHoldReason | null };
-  }>,
+/**
+ * The holds that a report or an approved request added to the anchor and nobody released. Every vault object of the
+ * anchor takes them over under the same case.
+ */
+export async function loadAddedIdentityHoldsTx(
+  tx: Prisma.TransactionClient,
+  retainedIdentityId: string,
 ) {
+  const holds = await tx.retainedIdentityHold.findMany({
+    where: { retainedIdentityId, releasedAt: null },
+    orderBy: { id: 'asc' },
+    select: {
+      retentionCaseId: true,
+      holdReason: true,
+      holdUntil: true,
+      retentionCase: { select: { sourceTable: true, sourceId: true } },
+    },
+  });
+  return holds.filter(({ retentionCase }) => !isSnapshotCase(retentionCase, retainedIdentityId));
+}
+
+function selectCanonicalIdentityHold<
+  Hold extends { holdReason: RetentionCaseReason; createdAt: Date },
+>(holds: Hold[]): Hold | undefined {
   return [...holds].sort((left, right) => {
     const priorityDelta =
       retentionHoldPriority(left.holdReason) - retentionHoldPriority(right.holdReason);
