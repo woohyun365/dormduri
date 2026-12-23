@@ -38,8 +38,12 @@ const RESULT_FIELDS = new Set([
   'handoff',
   // Optional: behavior the reviewer left unjudged, each line with a reason. It does not block PASS.
   'unjudgedBehaviors',
+  // Optional: how many low defects a later review round leaves out of findings.
+  'otherLowCount',
 ]);
-const UNJUDGED_BEHAVIOR_FIELDS = new Set(['behavior', 'reason']);
+// `boundary` (outside-scope or criteria-undecided) and `otherLowCount` are accepted in any shape: the settlement reads an
+// unusable boundary as undecided, and refusing the result would cost another review.
+const UNJUDGED_BEHAVIOR_FIELDS = new Set(['behavior', 'reason', 'boundary']);
 const FORBIDDEN_KEYS = new Set([
   'apikey',
   'accesstoken',

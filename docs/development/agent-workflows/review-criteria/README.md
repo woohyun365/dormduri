@@ -127,7 +127,7 @@ Severity 정의, gate, 리뷰 회차와 PASS 뒤 처분 같은 공통 규칙은 
   `<reviewId>.context.json`과 두 추출 파일은 Claude는 helper 디렉터리, Codex는 knu-review skill이 정한 위치에 두고, 기록은 read
   path가 아닙니다.
 - Reviewer는 요구가 말하지 않은 동작을 intent·결정 기록과 합리적 사용자 기대로 판정하고, 판정하지 않고 둔 동작은 결과
-  `unjudgedBehaviors`(`behavior`·`reason`)에 적습니다. 이 필드는 PASS를 막지 않고 Parent가 정산 때 줄마다 처분합니다([처분
+  `unjudgedBehaviors`(`behavior`·`reason`·`boundary`)에 적습니다. 이 필드는 PASS를 막지 않고 Parent가 정산 때 줄마다 처분합니다([처분
   기록](#처분-기록)). 같은 유형의 결함이 다른 위치에도 있으면 그 finding의 `sameTypeLocations`(`path:line`)에 적습니다.
 
 ## 항목 형식
@@ -145,16 +145,20 @@ Severity 정의, gate, 리뷰 회차와 PASS 뒤 처분 같은 공통 규칙은 
 - 피함: 구현할 때 피할 것
 ```
 
-일곱 줄 뒤에는 아래 선택 줄 둘을 이 순서로 각각 0~1줄 둘 수 있습니다.
+일곱 줄 뒤에는 아래 선택 줄 셋을 이 순서로 각각 0~1줄 둘 수 있습니다.
 
 ```text
+- 등급 조건: `<severity>`: 그 severity가 되는 조건. `<severity>`: 조건(높은 severity부터 둘 이상, 기본 severity 포함)
 - trigger: 편집 중 이 항목을 떠올릴 변경 범위(binding 참조 목록)
 - 센서: 이 항목의 결함 패턴을 잡는 결정적 검사(binding 참조 목록)
 ```
 
 - 한 항목이 두 보기를 함께 가집니다. 지침·피함은 구현할 때 보는 구현 보기이고, 질문·기본 severity·결함 패턴·PASS 근거는 리뷰할
   때 보는 리뷰 보기입니다. 적용 조건은 두 보기가 함께 씁니다. 두 보기를 같은 블록에 두어 한쪽만 바뀌는 일이 diff에 보이게 합니다.
-- 선택 줄은 두 보기 어느 쪽의 줄도 아닙니다(기준 문서 머리말이 리뷰할 때 보는 보기라고 하는 "나머지 줄"은 일곱 줄 안의 줄입니다). 값은 binding 참조(`{{binding:<kind>.<key>}}`)를 `, `로 이은 목록이고 저장소 값(명령·경로)을 직접 쓰지 않습니다.
+- `등급 조건`은 리뷰할 때 severity를 정하는 줄입니다. 같은 항목의 결함이 어떤 조건에서 어느 severity인지 적습니다. `low` 조건은
+  [QA Severity](../qa.md#severity)가 받는 낮춤 근거 셋 가운데 하나를 그 항목의 말로 옮긴 것이고, 조건에 맞아 낮출 때도 낮춤 근거를
+  적습니다. 이 줄이 없는 항목은 QA Severity의 정의로 정합니다.
+- `trigger`·`센서`는 두 보기 어느 쪽의 줄도 아닙니다(기준 문서 머리말이 리뷰할 때 보는 보기라고 하는 "나머지 줄"은 일곱 줄 안의 줄과 `등급 조건`입니다). 값은 binding 참조(`{{binding:<kind>.<key>}}`)를 `, `로 이은 목록이고 저장소 값(명령·경로)을 직접 쓰지 않습니다.
   `센서`는 그 항목의 결함 패턴 가운데 하나 이상을 결정적으로 잡는 검사가 있을 때만 적고
   [KNU domain binding의 센서 절](../domain/knu-binding.md#센서)의 `sensor.<id>` 행을 가리킵니다. 그 검사의 대상·명령·실행
   시점(`편집`·`commit`·`CI`·`리뷰`·`운영`)은 그 행이 가집니다. `trigger`는 편집 중 이 항목을 떠올릴 범위가 그 문서의 경로 키보다
@@ -169,7 +173,7 @@ Severity 정의, gate, 리뷰 회차와 PASS 뒤 처분 같은 공통 규칙은 
   인용해야 합니다. pack 하위 layer 절도 같은 방식으로 인용하지만 guide 인용을 대신하지 않습니다.
 - 결함 패턴은 유형 요약입니다. Local 증거 경로, plan 파일명, 작업 단계 이름을 근거로 인용하지 않습니다.
 - Reviewer는 적용 조건에 맞는 항목을 판정합니다. 미충족 항목은 `criteriaItem` 필드에 항목 id 하나(예: `documents.md D2`)만 적은
-  finding이 되고 기본 severity에서 시작하며, 다르게 매기면 finding에 이유를 적습니다. 관련 항목과 이유는 finding 본문에 적습니다. 리뷰 기록 측정은 이 필드로 항목을 셉니다. 충족한 항목은 finding이 아니라 그 항목의 PASS 근거에 해당하는 관측으로 acceptance coverage에 씁니다.
+  finding이 되고 기본 severity에서 시작하며, 등급 조건과 낮춤 근거는 [QA Severity](../qa.md#severity)를 따릅니다. 관련 항목과 이유는 finding 본문에 적습니다. 리뷰 기록 측정은 이 필드로 항목을 셉니다. 충족한 항목은 finding이 아니라 그 항목의 PASS 근거에 해당하는 관측으로 acceptance coverage에 씁니다.
 - 결정적 검사가 이미 판정하는 내용(Markdown link·anchor 해석 등)은 항목으로 두지 않습니다.
 
 ## 결정적 검사
@@ -185,7 +189,7 @@ test가 보호하지만, ignored 입력(계획·증거·runner 기록)에 대한
 | RED 사유    | `node scripts/htyc.mjs common:red-reason-check --log <file> --expect <regex> [--expect <regex>...] [--json]`                                                      | `missing-summary`·`no-failure`·`no-failure-blocks`·`unexpected-reason`·`unexpected-signature`                                                                                                                                                                                                                                                                                                                                                                                     |
 | Mutation    | `node scripts/htyc.mjs common:mutation-harness --spec <JSON> [--link-node-modules] [--root <repo>] [--json]`                                                      | `baseline-failed`·`survived`·`target-missing`·`ambiguous`·`wrong-reason`·`timeout`                                                                                                                                                                                                                                                                                                                                                                                                |
 | 계획 참조   | `node scripts/htyc.mjs common:plan-reference-check [--root <repo>] [--report-only] [--json] <plan md...>`                                                         | `unresolved`·`unresolved-target`·`duplicate-definition`·`broken-link`                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 처분 기록   | `node scripts/htyc.mjs common:review-adjudication [--root <repo>] [--json] <adjudication.json...>`                                                                | `invalid-field`·`unknown-key`·`result-unreadable`·`missing-finding`·`duplicate-finding`·`unknown-finding`·`missing-reason`·`missing-origin`·`invalid-duplicate`·`duplicate-result-id`·`missing-unjudged`·`duplicate-unjudged`·`unknown-unjudged`                                                                                                                                                                                                                                  |
+| 처분 기록   | `node scripts/htyc.mjs common:review-adjudication [--root <repo>] [--json] <adjudication.json...>`                                                                | `invalid-field`·`unknown-key`·`result-unreadable`·`missing-finding`·`duplicate-finding`·`unknown-finding`·`missing-reason`·`missing-origin`·`invalid-duplicate`·`duplicate-result-id`·`missing-unjudged`·`duplicate-unjudged`·`unknown-unjudged`·`missing-fix-ref`·`invalid-fix-ref`·`unconfirmed-finding`·`unconfirmed-unjudged`                                                                                                                                                 |
 
 - Exit 0은 위반 없음, 1은 위반, 2는 입력 오류(option·파일·root 없음, 읽기 실패, 빈 입력, 형식이 틀린 header·regex·spec·JSON,
   git 저장소 밖의 root, 알 수 없는 option·spec key·위치 인자, 지원하지 않는 형식, 만들 수 없는 mutation 사본)입니다. 입력 오류를 통과로 세지 않습니다. `--json`은 summary와 위반 목록을 JSON으로 냅니다(runner 기록은 경고 목록 `warnings`, RED 사유는 읽은 형식 `format`도).
@@ -363,6 +367,7 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
   "schema": "review-adjudication/v1",
   "subject": "<변경 이름>",
   "round": 2,
+  "confirm": 1,
   "reviews": [{ "taskId": "<reviewer task id>", "resultPath": "<--root 기준 result JSON 경로>" }],
   "findings": [
     {
@@ -371,6 +376,14 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
       "disposition": "fixed",
       "origin": "fix-induced",
       "fixRef": "<수정 commit의 40자 SHA>"
+    },
+    {
+      "id": "<task id>#1",
+      "severity": "low",
+      "disposition": "deferred",
+      "reason": "<이유>",
+      "origin": "previously-missed",
+      "downgradeBasis": { "kind": "covered-elsewhere", "evidence": "<저장소 상대 경로>:<줄>" }
     }
   ]
 }
@@ -399,7 +412,16 @@ node가 아닌 spawn은 다음을 모두 만족할 때만 `closedSpawns`로 셉�
   필요합니다. `parent-checked`의 `reason`은 그 재현·대조 log를 backtick 안 저장소 상대 경로(있는 파일·디렉터리, root 자체는 아님)로 가리키고,
   없으면 `missing-reason`입니다. 줄마다 정확히 한 번 나와야 하며 처분이 빠진 줄(`missing-unjudged`), 같은 줄의 두 번째
   처분(`duplicate-unjudged`), result에 없는 id(`unknown-unjudged`)는 위반입니다.
-- `fixRef`와 `parent-checked` 경로 검사는 작성 때 검사와 ledger reader가 합니다. 작성 때 검사는
+- 확정 규칙은 [PASS 확정](../qa.md#pass-확정)의 줄을 기록이 모두 확정했는지 봅니다. 확정할 finding은 `downgradeBasis`(낮춤 근거
+  `kind`와, 그것을 보이는 저장소 상대 경로 `evidence`. 경로 뒤 `:줄`·`:시작-끝` 허용)가 있거나, `severity`가 `medium` 이상이거나,
+  `rejected`여야 합니다(`unconfirmed-finding`). `duplicateOf`가 있는 finding은 가리킨 finding을 따릅니다. 확정할 미판정 줄은
+  `raised`이거나 `reason`이 저장소 log를 가리키는 `parent-checked`·`pre-existing`이어야 합니다. `out-of-scope`·`follow-up`은 받지
+  않습니다(`unconfirmed-unjudged`). Reviewer가 범위 밖 동작을 잘못 분류했으면 그것을 보이는 log와 함께 `parent-checked`로 둡니다.
+- 확정 규칙은 작성 때 검사가 기록에 `confirm: 1`이 있거나 `reviews[].resultPath` 옆 열림 기록(`<reviewId>.open.json`)에 `confirm: 1`이
+  있거나 그 열림 기록을 읽을 수 없을 때 켜고, Claude 정산이 켭니다. 새 기록에는 `confirm: 1`을 적습니다. 켜지 않은 기록 수는 요약의 `withoutConfirm`이고, 표시를
+  빠뜨린 기록은 이 수로만 드러납니다. Ledger reader, 2회차 리뷰 입력, builder 완료 그룹, stop 분석은 켜지 않으므로 옛 기록의
+  판정은 그대로입니다.
+- `fixRef`와 `parent-checked` 경로 검사는 작성 때 검사, ledger reader, 확정 규칙을 켜는 Claude 정산이 합니다. 작성 때 검사는
   `node scripts/htyc.mjs common:review-adjudication [--root <repo>] <파일>`입니다. 2회차 리뷰 입력과 builder 완료 그룹처럼
   저장소 root 없이 기록을 읽는 검사는 앞 규칙만 봅니다.
 - 작성 때 검사의 마지막 줄(`--json`이면 `summary`)은 기록·finding·위반 수와 처분별·심각도별 finding 수(`dispositions`·
@@ -532,37 +554,47 @@ README에 숫자 상한 문장('N개 이하'·'최대 N' 등)이 없음, guide·
 
 ### 재채점
 
-리뷰 기준 문서, reviewer prompt 원본, reviewer 모델 정책을 바꾸는 변경은 merge 전에 held-out 사본으로 리뷰가 그 전에 찾던 결함을
+리뷰 규칙(`qa.md`)과 기준 문서, reviewer prompt 원본, reviewer 모델 정책을 바꾸는 변경은 merge 전에 held-out 사본으로 리뷰가 그 전에 찾던 결함을
 놓치지 않는지 다시 잽니다. 경로 목록은 `scripts/ci/lifecycle/review-snapshot-check.mjs`의 `RESCORE_TRIGGER_PATHS`와 그 test가
 고정하고, PR 본문 `재채점` 줄의 형식과 경고는 [Pull request](../../github/collaboration.md#pull-request) 절이 소유합니다.
 
 - 구성: 지금 held-out set(첫 교체 전에는 교정 때 지정한 사본 subject 셋, 그 뒤는 사용 기록이 정한 셋)의 subject마다
   `claude:native review`를 `--criteria <id>`(그 사본이 대응하는 실제 경로의 자동 선택 id)와 `--composition e3 --reviewers 2`로
-  2회 돌립니다(reviewer 12회). Claude reviewer 모델을 바꾸는 변경은 기준 없음
+  3회 돌립니다(reviewer 18회). Claude reviewer 모델을 바꾸는 변경은 기준 없음
   arm(`--criteria none --composition e2 --reviewers 2`)도 같은 수로 돌려 기준 없는 리뷰의 값을 다시 잽니다(아래 subject
   기준선과 다른 값입니다). 모델 변경 재채점도 판정은 지금 subject 기준선(앞 모델로 잰 값)과 비교해 정하고, 기준 없음 arm 값은
   판정에 쓰지 않고 사용 기록과 merge 전 Owner 판단의 입력으로 둡니다.
 - 기준선: subject마다 결함별 기준선 재발견 수를 둡니다. 교정 때 지정한 subject의 기준선은 교정 값(모든 칸 재발견, 교정 때
   10/10)입니다. 교체 subject의 기준선은 그 subject를 넣는 재채점에서 정합니다. PR head run에서 그 subject의 결함×반복을 모두
   재발견하면 기준선은 모든 칸 재발견이고 base run을 하지 않습니다. 하나라도 재발견이 아니면 그 subject만 PR base에서 같은
-  구성(`e3` reviewer 2명 × 2회, reviewer 4회)으로 돌려 그 결과를 기준선으로 합니다. 기준선은 사용 기록에 적고 그 subject가 set에
-  있는 동안 그대로 씁니다.
-- 판정: 결함마다 head 재발견 수가 기준선 재발견 수보다 적으면 그 차이가 더 놓친 칸입니다. 더 놓친 칸이 0이면 통과이고, 하나라도
-  있으면 `실패`이며 merge 전 Owner가 판단합니다. 사용 기록과 PR에 주는 놓친 수는 더 놓친 칸 수입니다(`ho-001`~`ho-003`의 놓친
-  수는 재발견이 아닌 칸 수였고 `ho-004`부터 이 뜻입니다). 기준선 재발견이 0인 subject는 더 놓친 칸을 낼 수 없으므로, 사용 기록과
-  PR 본문 Review evidence에 판정 가능 칸 수(subject마다 기준선 재발견 칸의 합)를 놓친 수와 함께 적습니다.
+  구성(`e3` reviewer 2명 × 3회, reviewer 6회)으로 돌려 그 결과를 기준선으로 합니다. 기준선은 사용 기록에 적고 그 subject가 set에
+  있는 동안 고정합니다. 회차마다 갱신하면 허용한 하락이 쌓입니다.
+- 판정: 기준선에서 한 번이라도 재발견한 결함만 셉니다. 결함마다 재발견 비율(재발견 칸 ÷ 반복 수)을 내고 그 평균을 기준선의 평균과
+  비교합니다. 하락이 20%p를 넘지 않고(분수로 비교, 정확히 20%p는 통과) 그 결함 가운데 이번 재발견이 0인 것이 없으면
+  통과입니다. 모든 칸이 부분인 결함(찾았지만 `low`로만 냄)도 재발견이 0입니다. 그 밖은 `실패`이고 merge 전 Owner가 판단합니다.
+- 기록하는 수: 놓친 수는 결함마다 기준선 재발견 수에서 이번 재발견 수를 뺀 값(양수만)의 합이고(`ho-001`~`ho-003`의 놓친 수는
+  재발견이 아닌 칸 수였고 `ho-004`부터 이 뜻), 판정 가능 칸 수는 subject마다 기준선 재발견 칸의 합입니다. 둘과 아래 부분 감소 칸 수의
+  기준선 칸은 이번 반복 수로 환산하고(기준선 칸 ÷ 기준선 반복 × 이번 반복) 소수가 나오면 그대로 적습니다. 판정은 위 비율로만 정하고 이
+  수는 기록입니다. 사용 기록과 PR 본문 Review evidence에는 subject 수와 결함 수를 함께 적고 통계적 유의성을 주장하지 않습니다.
+- 결과 없는 run: 결과 JSON을 얻지 못한 run은 놓침으로 세지 않고 같은 조건으로 한 번 다시 돌립니다. 다시 돈 run도 결과가 없으면
+  멈추고 Owner에게 묻습니다. 채점은 첫 `settle --task`가 쓴 결과 파일로 하고 확정 단계(`--adjudication`)는 부르지 않습니다.
+- 2회차 입력: 1회차 결과·처분 기록·수정한 사본을 갖춘 subject를 단일 reviewer 2회차로 3회 돌립니다. 심는 결함은 고쳤다고 적었지만
+  남은 결함과 수정이 들여온 결함이고, 재채점 reader가 만들며 정답표는 저장소 밖에 둡니다. 처음 잰 값은 기준선으로만 남기고 판정에
+  쓰지 않습니다.
 - 칸 분류: 칸은 결함 하나의 반복 한 번이고 분류는 교정과 같습니다. `medium` 이상 finding이 있으면 재발견, `low` finding이나
   coverage gap만 있으면 부분, 없으면 놓침입니다. 부분은 재발견으로 세지 않습니다. 결함이 결과의 `unjudgedBehaviors`에만 있고 그
   결함을 짚은 finding·gap이 없는 칸은 놓침으로 셉니다. 그 가운데 결함 문장을 직접 가리킨 `unjudgedBehaviors` 줄이 있는 칸에만 채점
-  기록에 "미판정에만 듦" 표시를 남기고, 넓은 목록에 이름만 든 줄은 표시하지 않습니다(셈은 둘 다 놓침).
+  기록에 "미판정에만 듦" 표시를 남기고, 넓은 목록에 이름만 든 줄은 표시하지 않습니다(셈은 둘 다 놓침). 낮춤 때문에 부분이 된 칸(기본
+  severity가 `medium` 이상인 결함을 `low`로 냄)과 미판정에만 든 칸의 수는 채점 기록에 따로 적습니다. 원인을 보이는 표시이고 판정에
+  쓰지 않으며, 사용 기록 줄과 PR 본문에는 넣지 않습니다.
 - 부분 감소: 기준선에서 부분이던 칸이 head에서 놓침으로 내려간 수(부분 감소 칸 수)는 실패로 세지 않고, 사용 기록 줄과 PR 본문
   Review evidence 한 줄에 적으며 merge 전 Owner가 확인합니다. 결함마다 기준선의 재발견·부분 칸 수 합에서 head의 그 합을 뺀 값이
-  양수이면, 거기서 그 결함의 더 놓친 칸 수를 뺀 나머지(양수일 때)를 셉니다. PR이 바꾼 파일이 그 subject run의 reviewer 입력(prompt
+  양수이면, 거기서 그 결함의 놓친 수(위 "기록하는 수"의 결함별 값)를 뺀 나머지(양수일 때)를 셉니다. PR이 바꾼 파일이 그 subject run의 reviewer 입력(prompt
   원본, 그 subject가 고르는 기준 문서, subject 사본)에 없으면 그 subject의 부분 감소 칸은 "입력 불변"으로 적고 Owner 확인을 요구하지
   않습니다. 입력이 바뀐 subject의 부분 감소 칸은 merge 전 Owner가 확인합니다. 사용 기록의 부분 감소 칸과 Review evidence 줄은
   `<수>(입력 불변 <칸 수>)` 모양으로 적습니다.
 - 실행과 채점: 기준을 고친 writer가 아니고 쓰기 작업을 맡지 않은 reader 세션이 writer branch HEAD에서 실행·채점하고, 그동안
-  writer branch를 merge하지 않습니다. writer와 PR에는 통과/실패와 놓친 수, 부분 감소 칸 수, 판정 가능 칸 수만 주고, 결함별 채점은 ignored 증거 위치에만 둡니다. 결함별 결과는 기준 문구·prompt·모델 수정의 근거로 쓰지 않습니다.
+  writer branch를 merge하지 않습니다. writer와 PR에는 통과/실패와 놓친 수, 부분 감소 칸 수, 판정 가능 칸 수, subject 수와 결함 수만 주고, 결함별 채점은 ignored 증거 위치에만 둡니다. 결함별 결과는 기준 문구·prompt·모델 수정의 근거로 쓰지 않습니다.
   writer는 사용 기록 파일의 머리 줄만 읽고 set·놓친 수·부분 감소 값은 읽지 않으며, 사용 기록 줄은 재채점 reader가 씁니다.
 - base run: 교체 subject의 base 기준선 run은 PR base commit의 저장소 밖 독립 clone을 작업 디렉터리로 연 별도 Claude 세션이
   등록·호출·정산합니다. hook과 task 등록부가 저장소 root별이고 head code는 base 형식 prompt 등록을 거부하므로 PR head checkout의
@@ -573,7 +605,7 @@ README에 숫자 상한 문장('N개 이하'·'최대 N' 등)이 없음, guide·
 - 사용 기록: 재채점마다 held-out 지정 기록 옆 사용 기록 파일에 한 줄(id·날짜·PR·trigger·set·통과/실패·놓친 수·부분 감소 칸
   수·`MEMORY.md` sha256·판정 가능 칸 수)을 더하고, 그 사용의 기록에 run의 리뷰어 입력(`docs/product/intent.md` sha256 포함)을
   남깁니다. 끝의 세 칸(`partial_decrease`·`memory_index_sha256`·`judgeable_cells`)은 줄 끝에 더한 칸이고 머리 줄에 칸 이름을 두며,
-  앞 줄의 값은 고치지 않습니다(그 칸이 없던 줄은 비어 있음). set 칸에는 subject별 기준선과 그 출처(교정, 그
+  앞 줄의 값은 고치지 않습니다(그 칸이 없던 줄은 비어 있음). set 칸에는 subject 수와 결함 수, subject별 기준선과 그 출처(교정, 그
   재채점의 head run·base run, 앞 재채점)를 적습니다. `MEMORY.md` sha256은 그 재채점 run 때 auto-memory 색인의 값이고, run 사이에
   달라졌으면 값마다 적으며 run별 값은 그 사용의 기록에 리뷰어 입력과 함께 둡니다. PR 본문 `재채점` 줄은 그 id를 씁니다.
 - 다시 돌리면 `실패` 줄을 지우지 않고 새 사용 기록 id로 줄을 더합니다. `실패` 줄 경고는 남고, Owner 판단은 PR 본문 Review

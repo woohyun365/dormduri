@@ -60,7 +60,8 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
    근거가 아니라 diff와 대조할 주장).
    판정 지시에는 "요구가 말하지 않은 동작은 intent·결정 기록과 합리적 사용자 기대로 판정하고, 판정하지 않은 동작은 결과
    `unjudgedBehaviors`에 이유와 함께 적는다"와 "같은 유형의 결함이 다른 위치에도 있으면 그 finding의 `sameTypeLocations`에
-   `path:line`으로 적는다"를 넣습니다([Portable QA packet](../../../docs/development/agent-workflows/qa.md#portable-qa-packet)). 실행 중이거나 멈춘
+   `path:line`으로 적는다"를 넣습니다. 회차별 보고 범위, 기본 severity·낮춤 근거·severity 순서, 미판정 줄의 `boundary`와 2회차부터의
+   `otherLowCount`도 [Severity](../../../docs/development/agent-workflows/qa.md#severity)와 그 packet 절대로 적으라고 넣습니다([Portable QA packet](../../../docs/development/agent-workflows/qa.md#portable-qa-packet)). 실행 중이거나 멈춘
    reviewer에 대한 `followup_task`·`send_message`는 hook이 `review-child`로 deny하므로 더할 질문은 새 회차로 보냅니다. Spawn 전에 그
    메시지의 요청·acceptance·요구 절 문장을 `{"request": …, "acceptance": […], "requirements": …}` JSON 파일로 출력 디렉터리에 두고
    `node scripts/htyc.mjs common:review-prejudgment-phrases --input <파일> --session <sessionId> --host codex`로 사전 판단 문구를

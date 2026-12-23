@@ -203,9 +203,11 @@ Packet을 만들 때 [QA 리뷰 회차](../qa.md#리뷰-회차)의 입력을 함
 packet `sources.owners`와 read path에 들어가고, 출력 `criteriaSelection`이 문서·항목 수와 경로 키가 맞지 않은 경로를, helper 디렉터리의
 `<reviewId>.criteria.json`(read path 아님)이 선택 이유와 override 때의 자동 선택 결과를 남깁니다. 직전 result도
 read path에 들어가고(ignored 경로면 입력 사본으로) prompt에 경로와 sha256 digest가 남습니다. Reviewer prompt는 회차에 따라 보고 범위를 다르게 지시합니다.
-1회차는 넓게 보고하고 low를 5건까지, 2회차부터는 blocking finding만 보고합니다. 두 경우 모두 finding 0건을 허용하고, low를 포함한
+보고 범위는 [리뷰 회차](../qa.md#리뷰-회차)대로입니다: 1회차는 기본 severity가 low인 결함 5건까지와 low로 낮춘 결함 모두, 2회차부터는
+blocking finding과 low로 낮춘 결함, 나머지 low는 `otherLowCount` 개수입니다. 두 경우 모두 finding 0건을 허용하고, low를 포함한
 모든 finding은 `findings`에 두고 coverage 근거는 finding id로 가리키게 합니다. 기준 문서가 있으면 디렉터리를 한 번 쓰고 문서 id를
-나열한 줄로 알리고, 미충족 항목 id를 finding `criteriaItem`에 하나만 적고 기본 severity를 쓰게 합니다. 직전 입력이 처분 기록이면 그
+나열한 줄로 알리고, 미충족 항목 id를 finding `criteriaItem`에 하나만 적고 낮춤 근거가 없으면 기본 severity를 쓰게 합니다. Finding의 field 순서(severity가
+마지막)와 낮춤 근거 종류의 뜻은 결과 template 파일의 `findings` 칸이 설명합니다. 직전 입력이 처분 기록이면 그
 처분과 이유(미판정 줄의 `parent-checked` 등 포함)를 근거가 아닌 Parent 주장으로 적습니다.
 
 Parent subject의 2회차 이상은 [리뷰 회차](../qa.md#리뷰-회차)의 읽을 범위를 `review-run`이 정합니다. Helper는 Parent subject의
@@ -249,7 +251,7 @@ reviewer마다 `.artifacts/state/claude-review-packets/<reviewId>.binding.md`(�
 빠진 layer·도메인(`absent`)을 남깁니다. Prompt 입력 줄은 경로와 이유만 담고 입력이 없으면 `- Context inputs: none.`입니다. 초안이
 없으면 변경을 feature로 보라는 줄을, 있으면 그 절 추출의 `변경 등급`·`등급 근거`·`정책 영향 없음`·`인용 규칙`이 근거가 아니라 diff와
 대조할 주장이고 diff가 선언보다 높은 등급의 동작·계약 변경을 보이면 등급을 올리는 finding을 내라는 줄을 둡니다. 모든 prompt는 요구가 말하지 않은 동작을 intent·결정 기록과
-합리적 사용자 기대로 판정하고 판정하지 않은 동작을 결과 `unjudgedBehaviors`(줄마다 이유, PASS를 막지 않음)에, 같은 유형 결함의
+합리적 사용자 기대로 판정하고 판정하지 않은 동작을 결과 `unjudgedBehaviors`(줄마다 이유와 `boundary`, PASS를 막지 않음)에, 같은 유형 결함의
 다른 위치를 finding `sameTypeLocations`(`path:line`)에 적게 하며, 결과 template은 빈 `unjudgedBehaviors`를 담습니다.
 
 1회차에는 `--composition e2|e3 --reviewers 2|3`으로 같은 snapshot의 reviewer 그룹을 만들 수 있습니다. 1회차가 아니면
@@ -390,13 +392,47 @@ packet을 처음 정산한 Parent reviewer task의 것입니다. 같은 packet�
 등록한 task)의 `settle --task`는 둘 다 쓰지 않고 `resultPath` null과 `review-packet-settled`를 냅니다. 다시 리뷰할 때는
 `review-run`으로 새 review를 만듭니다.
 
-등록은 packet마다 같은 디렉터리에 열림 기록 `<reviewId>.open.json`(`reviewId`, 닫힘 기록 이름 `closedBy`)을 씁니다. Reviewer
-정산이 끝나면 같은 디렉터리에 닫힘 기록 `<reviewId>.settled.json`(`taskId`·`settledAt`·`valid`·`observationErrors`)을
-씁니다. Parent reviewer는 완료 관측이 있는 `settle --task`, native subject reviewer는 판정을 준 `settle --task --judgment`가
-정산의 끝이고, 같은 reviewer를 다시 정산하면(native subject reviewer를 다시 판정하는 경우) 마지막 정산으로 다시 씁니다. 완료
+등록은 packet마다 같은 디렉터리에 열림 기록 `<reviewId>.open.json`(`reviewId`, 닫힘 기록 이름 `closedBy`, 확정 규칙 표시
+`confirm: 1`, 1회차 그룹 구성원이면 `group`의 그룹 id와 구성원 수)을 씁니다. Reviewer 정산이 끝나면 같은 디렉터리에 닫힘 기록 `<reviewId>.settled.json`(`taskId`·`settledAt`·`valid`·
+`observationErrors`, 확정할 줄이 있던 PASS면 `confirm`)을 씁니다. Parent reviewer는 완료 관측이 있는 `settle --task`(확정할 줄이 있으면
+아래 2단계), native subject reviewer는 판정을 준 `settle --task --judgment`가
+정산의 끝이고, 같은 reviewer를 다시 정산하면(native subject reviewer를 다시 판정하는 경우) 마지막 정산으로 다시 씁니다. 다만
+`confirm.outcome`이 `raised`로 닫힌 packet은 `raised`가 아닌 정산을 `review-confirm-raised`로 거부합니다. 완료
 관측이 없어 거부된 정산이나 native subject reviewer의 관측 정산은 쓰지 않습니다.
 
-열린 리뷰 packet은 `<reviewId>.inputs.json`이 있고 아래 규칙으로 닫히지 않은 것입니다. 기준 task는 그 packet을 가리키는
+열림 기록에 `confirm: 1`이 있는 packet의 PASS에 [확정할 줄](../qa.md#pass-확정)이 있으면 정산은 두 단계입니다. 기본 severity는 정산할
+때의 기준 문서에서 읽습니다. 표시가 없는 packet(이 규칙 전에 등록), PASS가 아닌 결과, 관측 오류가 있는 결과, 확정할 줄이 없는 PASS는
+한 단계로 닫습니다. 열림·대기·닫힘 기록이 있는데 JSON object로 읽히지 않으면 확정 규칙을 끄지 않고
+`review-record-unreadable`로 멈추며, 그 packet은 새 review로 다시 리뷰합니다. Native subject는 그 packet이 계속 막으므로 subject도 새
+task로 등록합니다.
+
+1. `settle --task <taskId>`는 결과 파일을 쓰고, 닫힘 기록 대신 대기 기록 `<reviewId>.confirm.json`(`taskId`, 결과 경로와 digest,
+   관측 결과, 확정할 줄 `lines`)을 씁니다. 출력은 `confirmPending: true`, `confirmPath`, `confirmLines`, 확인할 수 없는 `low` 수
+   `lowWithoutCriterion`입니다. 다시 부르면 관측하지 않고 같은 줄을 냅니다. 대기 기록도 packet을 처음 정산한 task를 정하므로 같은
+   packet의 다른 task는 `review-packet-settled`입니다.
+2. `settle --task <taskId> --adjudication <처분 기록>`은 대기 기록, 결과 파일, 처분 기록만 읽고 지금 source는 보지 않습니다. 처분 기록이
+   이 task와 같은 결과를 가리키고 확정 규칙을 켠 [처분 기록 검사](../review-criteria/README.md#처분-기록)의 위반이 0이면 닫힘 기록에
+   `confirm`(`outcome`, 줄마다의 결과 `lines`, 처분 기록 경로와 digest)을 씁니다. 줄을 하나라도 올렸으면 `outcome`이 `raised`이고 그 PASS는
+   쓰지 않습니다. 거부 사유는 `review-confirm-not-pending`·`review-result-changed`·`review-adjudication-unreadable`·
+   `adjudication-review-missing`·`adjudication-result-mismatch`·`review-adjudication-invalid`·`review-confirm-raised`입니다.
+
+Native subject reviewer는 판정 정산이 한 번뿐이므로 확정할 줄이 있으면 판정에 `reviewAdjudication`이 있어야 하고
+(`review-adjudication-required`) 같은 검사를 지나야 합니다. 결과가 `raised`면 그 reviewer를 연결한 subject 정산은
+`review-confirm-raised`로 거부됩니다. 연결하지 않은 다른 reviewer의 PASS도 같아서, `raised`면 `review-confirm-raised: <task id>`,
+확정할 줄이 남았으면 `review-confirm-required: <task id>`로 subject 정산이 `valid: false`입니다. 확정할 줄은 첫 정산, 판정, 이 대조가
+같은 조건으로 봅니다: 관측 오류가 있거나, prompt가 결속한 추출·직전 결과가 바뀌었거나, release한 reviewer의 PASS는 판정에 쓸 수 없으므로
+확정할 줄이 없습니다. 처분 기록으로 확정한 줄은 그 판정이 다른 이유로 `valid: false`여도 다시 묻지 않습니다. `complete`를 직접
+부르는 경로는 packet을 닫지 않으므로 이 규칙 밖입니다.
+
+`review-snapshot-check.mjs --result`는 결과 파일 옆 열림 기록에 `confirm: 1`이 있으면 그 packet과, 1회차 그룹이면 그룹의 모든 packet이
+`valid: true`로 닫히고 `raised`가 아닐 때만 PASS 줄을 만듭니다. 그룹의 열림 기록이 구성원 수보다 적거나 기록을 읽을 수 없어도 만들지
+않습니다. 그룹 구성원의 FAIL은 이 검사가 보지 않고 Parent가 회차 처분으로 다룹니다. 알 수 없는 것은 둘입니다: 다른 곳에 복사한 결과
+파일, 그리고 확정할 줄이 없어 한 단계로 닫힌 PASS의 줄(기본 `low` finding, `outside-scope` 미판정)을 Parent가 뒤에 처분 기록에서만 올린
+경우입니다. 뒤의 경우 Parent가 [PASS 확정](../qa.md#pass-확정)대로 그 PASS를 쓰지 않습니다.
+
+열린 리뷰 packet은 `<reviewId>.inputs.json`이 있고 아래 규칙으로 닫히지 않은 것입니다. 대기 기록만 있는 packet도 열린
+packet이고 `confirmPending: true`가 붙습니다. 그래서 promote와 이동은 확정할 때까지 막히고, main thread의 파일 쓰기 확인은 이 표시가
+있는 packet을 건너뜁니다(결함을 고치는 편집마다 묻지 않으려는 것). 기준 task는 그 packet을 가리키는
 reviewer task(Parent reviewer는 prompt의 `KNU_REVIEW_PACKET_FILE:` 줄, native subject reviewer는 packet id
 `review-<reviewId>`) 가운데 무효 기록이 없고(task 디렉터리에 `observation-error.json`이 없음. release·대체 등록·관측 오류가
 쓰는 기록) 가장 나중에 등록(`issuedAt`)한 task이고, 기준 task가 없으면 열린 packet이 아닙니다. 열림 기록이 있는 packet은

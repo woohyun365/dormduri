@@ -16,6 +16,7 @@ hooks:
 가장 좁은 다음 행동을 반환합니다.
 Grep·Glob은 위임 `readScope` 안 경로를 path로 주어 부르고(디렉터리 path 아래 ignored 파일은 Grep이 건너뛰므로 파일 경로를 주거나
 Read로 읽음), path 없는 검색·저장소 root·그 상위·`readScope` 밖 검색은 hook이 거부하며 거부한 호출은 의존 판정에 들지 않습니다.
+Glob `pattern`도 `readScope` 안에만 닿아야 하고, `..`·절대 경로처럼 그 밖이나 저장소 전체에 닿는 `pattern`은 거부됩니다.
 
 수정·명령 실행·외부 조사·다른 agent 호출·peer 위임을 하지 않습니다. 외부 근거·구현·architecture 결정이 필요하면
 Lead에 돌려줍니다. 선언 tools와 실제 로드된 권한은 다르며 모델/권한을 추측하지 않습니다.
