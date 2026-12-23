@@ -67,7 +67,7 @@ const STUB_TITLE = 'stub web';
 const LABEL = 'dormduri.local.created-by=user-host-ingress-smoke';
 
 const page = (title, status, retryAfter) => ({ status, title, retryAfter, staticPage: true });
-// 직전 쌍(설정·내 정보·알림함·공지를 열기 전 ingress)이 그 조각 전체를 '준비 중'으로 닫던 경로 조각. 이 ingress는 그 안의 화면만
+// 직전 쌍(설정·내 정보·알림함·공지 또는 고객센터를 열기 전 ingress)이 그 조각 전체를 '준비 중'으로 닫던 경로 조각. 이 ingress는 그 안의 화면만
 // 연다. CD는 API를 Web보다 먼저 배포하고 Web rollback 뒤에도 외부 smoke를 돌아 그 ingress를 만날 수 있으므로, 이 조각 안에서 지금
 // '준비 중'이 아닌 공개 경로는 그 응답(previousExpect)도 받는다(ingress-responses.test.mjs가 빠짐없이 붙었는지 본다). production
 // 기록의 직전 쌍도 이 화면들을 연 판이 되면 이 목록과 previousExpect를 함께 지운다.
@@ -76,6 +76,7 @@ export const PREVIOUS_COMING_SOON_SEGMENTS = Object.freeze([
   'notices',
   'notifications',
   'settings',
+  'support',
 ]);
 const previousComingSoon = () => page(PAGE_TITLES.comingSoon, 503, '3600');
 // BFF `/api/**`: 공개 API 주소가 없으므로 Web·API에 보내지 않고 JSON '준비 중' 503으로 끝낸다.
@@ -97,13 +98,13 @@ export const LOG_PROBE_REFERER = 'https://referer.invalid/from?token=probe';
 // sameAs: Web이 그 경로와 같은 page를 내야 한다(stub Web은 받은 URI를 X-Stub-Uri로 돌려준다).
 const web = (sameAs) => ({ status: 200, web: true, ...(sameAs ? { sameAs } : {}) });
 // Web Proxy가 로그인 cookie 없는 요청을 로그인 화면으로 보내는 보호 화면: 307과 `/login?next=<요청 pathname>`(query는 넘기지
-// 않는다, Next.js는 같은 origin redirect를 상대 경로로 낸다). 고객센터 작성 주소만 정해 둔 query를 더 담지만 ingress가 고객센터를
-// 아직 Web으로 보내지 않아 이 표에 없다. 이 기대값은 손으로 쓰고, ingress-responses.test.mjs가 proxy.ts에서
+// 않는다, Next.js는 같은 origin redirect를 상대 경로로 낸다). 고객센터 작성 주소만 정해 둔 query를 더 담으므로 그 case는 남을
+// query(keptQuery)를 손으로 적는다. 이 기대값은 손으로 쓰고, ingress-responses.test.mjs가 proxy.ts에서
 // 읽은 규칙(web-routes.mjs webProxyRedirect)과 대조한다. 보호 경로가 늘거나 줄면 그 test가 이 표를 고치게 한다.
-export const loginRedirect = (path) => ({
+export const loginRedirect = (path, keptQuery = '') => ({
   status: 307,
   webRedirect: true,
-  location: `/login?next=${encodeURIComponent(new URL(path, 'http://web.invalid').pathname)}`,
+  location: `/login?next=${encodeURIComponent(new URL(path, 'http://web.invalid').pathname + keptQuery)}`,
 });
 
 // 경로별 기대값. mode: serving(Web 응답), rate-limit(한 주소가 렌더 경로 요청 한도를 넘김), web-down(Web 무응답),
@@ -146,6 +147,26 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/reconsent',
     '/account?x=1',
   ].map((path) => ({ mode: 'serving', path, expect: loginRedirect(path) })),
+  // 신고·제재 기록과 차단 관리. 직전 쌍의 ingress에는 없던 경로라 외부 smoke는 그 '찾을 수 없음'도 받는다(previousNotFound). 그래서 이
+  // 넷이 실제로 열렸는지는 이 smoke의 로컬 실행과 Web CD의 push 전 image 실행이 본다. production 기록의 직전 쌍도 이 화면을 연 판이
+  // 되면 표시를 지운다. 신고 하나·조치 하나(접두)는 같은 표시를 늘리지 않으려고 stub에서만 본다.
+  ...[
+    '/account/blocks',
+    '/account/records',
+    '/account/records/measures',
+    '/account/records/reports',
+  ].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: loginRedirect(path),
+    previousNotFound: true,
+  })),
+  ...['/account/records/measures/sanction.1', '/account/records/reports/report-1'].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: loginRedirect(path),
+    stubOnly: true,
+  })),
   // 설정·내 정보·알림함·공지. 직전 쌍의 ingress는 이 경로를 아직 '준비 중'으로 닫았으므로(PREVIOUS_COMING_SOON_SEGMENTS), 직전 쌍이
   // 떠 있을 수 있는 외부 smoke만 그 응답(previousExpect)도 받는다(checkResponse). 공지는 로그인 없이 열리고 나머지는 로그인
   // 화면으로 간다. 공지 상세(접두)는 운영에 있는 공지 id를 알 수 없어 stub에서만 본다.
@@ -179,7 +200,40 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     expect: loginRedirect(path),
     previousExpect: previousComingSoon(),
   })),
-  // 연 화면이 부르는 BFF(정확 경로와 기기 하나 끝내기·알림 하나·공지 하나의 접두). 실제 Web은 API 응답(인증 실패 등)을 넘기므로 stub에서만 본다.
+  // 고객센터. 홈과 FAQ는 로그인 없이 열리고 내 문의·작성·상세는 로그인 화면으로 간다. 작성 주소는 분류·이의·대상 query를 가진 채
+  // 돌아온다. 질문 하나(접두)는 운영에 있는 질문 id를 알 수 없고 query가 남는 규칙은 Web test가 보므로, 둘은 stub에서만 본다.
+  ...['/support', '/support/faq'].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: web(),
+    previousExpect: previousComingSoon(),
+  })),
+  {
+    mode: 'serving',
+    path: '/support/faq/faq-1',
+    expect: web(),
+    previousExpect: previousComingSoon(),
+    stubOnly: true,
+  },
+  ...['/support/inquiries', '/support/inquiries/new', '/support/inquiries/ticket-1'].map(
+    (path) => ({
+      mode: 'serving',
+      path,
+      expect: loginRedirect(path),
+      previousExpect: previousComingSoon(),
+    }),
+  ),
+  {
+    mode: 'serving',
+    path: '/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=sanction.1&x=1',
+    expect: loginRedirect(
+      '/support/inquiries/new',
+      '?category=APPEAL&appeal=SANCTION&related=sanction.1',
+    ),
+    previousExpect: previousComingSoon(),
+    stubOnly: true,
+  },
+  // 연 화면이 부르는 BFF(정확 경로와 기기 하나 끝내기, 알림·공지·신고·조치·차단·문의 하나의 접두). 실제 Web은 API 응답(인증 실패 등)을 넘기므로 stub에서만 본다.
   ...[
     { path: '/api/auth/session/resolve' },
     { path: '/api/auth/sessions' },
@@ -201,6 +255,19 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     { path: '/api/notices/banner' },
     { path: '/api/notices/dismissals' },
     { method: 'POST', path: '/api/notices/dismissals' },
+    { path: '/api/reports?progress=OPEN&limit=50' },
+    { path: '/api/reports/report-1' },
+    { path: '/api/enforcements?status=ACTIVE&limit=50' },
+    { path: '/api/enforcements/sanction.1' },
+    { path: '/api/records/summary' },
+    { path: '/api/blocks' },
+    { method: 'DELETE', path: '/api/blocks/user-1' },
+    { path: '/api/support/faq' },
+    { path: '/api/support/tickets?limit=3' },
+    { method: 'POST', path: '/api/support/tickets' },
+    { path: '/api/support/tickets/ticket-1' },
+    { method: 'POST', path: '/api/support/tickets/ticket-1/messages' },
+    { method: 'PATCH', path: '/api/support/tickets/ticket-1/email-reply-consent' },
   ].map((request) => ({ mode: 'serving', ...request, expect: web(), stubOnly: true })),
   // 연 BFF에 Web으로 보내지 않는 요청(경로 guard, 본문 크기 상한)을 보내면 nginx 기본 화면이 아니라 JSON으로 거절한다. Web에 닿지
   // 않는지를 stub이 보이고, 직전 쌍은 nginx 기본 응답을 내므로 외부 smoke에서는 보지 않는다.
@@ -228,13 +295,13 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     expect: jsonAnswer(413, 'too-large'),
     stubOnly: true,
   },
-  ...['/main', '/main/chat', '/support', '/support/faq', '/support/inquiries/new'].map((path) => ({
+  ...['/main', '/main/chat'].map((path) => ({
     mode: 'serving',
     path,
     expect: page(PAGE_TITLES.comingSoon, 503, '3600'),
   })),
   // API 단계에도 공개 API 주소는 없다(production-api-baseline D-AB1). api-cd 외부 smoke가 API health 경로도 본다(D-AB12).
-  // 연 BFF 밖의 `/api/**`(닫은 Auth BFF 둘, 없는 Auth 경로, 열지 않은 법적 문서·회원 정보·고객센터·실시간 ticket BFF와 끝 slash
+  // 연 BFF 밖의 `/api/**`(닫은 Auth BFF 둘, 없는 Auth 경로, 열지 않은 법적 문서·회원 정보·실시간 ticket BFF와 끝 slash
   // 포함)는 그대로 JSON '준비 중'이다.
   ...[
     '/api',
@@ -247,14 +314,15 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/api/legal/documents/privacy',
     '/api/matches/requests?x=1',
     '/api/realtime/tickets',
-    '/api/support/faq',
+    '/api/records',
+    '/api/support',
     '/api/users/me/onboarding',
   ].map((path) => ({
     mode: 'serving',
     path,
     expect: jsonComingSoon(),
   })),
-  { mode: 'serving', method: 'POST', path: '/api/reports', expect: jsonComingSoon() },
+  { mode: 'serving', method: 'POST', path: '/api/matches/requests', expect: jsonComingSoon() },
   // cron 합성 로그인 점검의 강제 실패 경로(auth-smoke.mjs FORCED_FAILURE_PATH)는 route가 없어 Auth를 연 뒤에도 닫힘 응답이다.
   {
     mode: 'serving',
@@ -277,9 +345,9 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     path: '/main',
     expect: page(PAGE_TITLES.comingSoon, 503, '3600'),
   },
-  // 화면은 정확 경로만 열었으므로(공지 상세 제외) 그 조각 아래 다른 경로는 nginx '찾을 수 없음'이다. 직전 쌍은 이번에 여는 조각
+  // 화면은 정확 경로만 열었으므로(공지·신고·조치·질문·문의 하나 제외) 그 조각 아래 다른 경로는 nginx '찾을 수 없음'이다. 직전 쌍은 이번에 여는 조각
   // 전체를 '준비 중'으로 닫았으므로 외부 smoke는 그 응답도 받는다.
-  ...['/me/x', '/notifications/x', '/settings/x'].map((path) => ({
+  ...['/me/x', '/notifications/x', '/settings/x', '/support/x'].map((path) => ({
     mode: 'serving',
     path,
     expect: page(PAGE_TITLES.notFound, 404, null),
@@ -288,6 +356,8 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
   ...[
     '/signup/x',
     '/account/x',
+    '/account/blocks/x',
+    '/account/records/x',
     '/abc',
     '/loginx',
     '/privacy/x',
@@ -361,7 +431,7 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     expect: jsonAnswer(503, 'unavailable', '60'),
   })),
   { mode: 'web-down', path: '/main', expect: page(PAGE_TITLES.comingSoon, 503, '3600') },
-  { mode: 'web-down', method: 'POST', path: '/api/reports', expect: jsonComingSoon() },
+  { mode: 'web-down', method: 'POST', path: '/api/matches/requests', expect: jsonComingSoon() },
   { mode: 'web-down', path: '/abc', expect: page(PAGE_TITLES.notFound, 404, null) },
   ...['/', '/privacy', '/signup', '/abc', '/apix', '/_next/static/chunks/app.js'].map((path) => ({
     mode: 'maintenance',

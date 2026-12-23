@@ -270,6 +270,7 @@ function makeMatchRequestRecord() {
     receiverParticipantId: 'participant-1',
     status: 'PENDING' as const,
     note: null,
+    noteHiddenAt: null,
     createdAt: new Date('2026-02-10T02:30:00.000Z'),
     expiresAt: new Date('2026-02-12T02:30:00.000Z'),
     terminalAt: null,
@@ -290,6 +291,7 @@ function makeMatchRequestRecord() {
       profile: {
         nicknameSnapshot: '상대방',
         intro: '안녕하세요',
+        introHiddenAt: null,
         bedtime: 'BEFORE_22',
         wakeTime: 'BEFORE_07',
         sleepHabit: 'NONE',

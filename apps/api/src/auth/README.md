@@ -21,7 +21,6 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `AuthAddressRecordEraser`: 계정 탈퇴가 탈퇴 transaction 안에서 그 이메일 주소의 로그인 실패·인증 code·code 요청 기록을 지우고, 보안 기록에 남은 이메일 HMAC을 받아 가는 public application boundary다(`docs/policies/data-retention.md` DR-R11). HMAC secret 설정은 auth 밖으로 내보내지 않는다.
 - `AuthPasswordHasher`: 가입(`account-lifecycle`)이 hash 구현을 알지 않고 가입 비밀번호 hash와 hash 용량 거절 판정만 사용하는 public application boundary다. raw hash(`credentials/password-hashing/`)는 auth 밖에서 import하지 않는다.
 - 가입 지원 provider(`AuthPasswordHasher`, `AuthVerificationService`, `AuthSessionService`, `AuthPasswordPolicyService`, `AuthSecurityEventService`, `AuthCredentialMetricsService`)는 `composition/auth.exports.ts`의 가입 export로 내보내 `account-lifecycle` 가입이 한 transaction으로 조립한다.
-- `RevokeUserSessionsCommand`(`sessions/revoke-user-sessions.command.ts`): 한 회원의 모든 session을 끝내고 계정 상태는 바꾸지 않는 사용자 API command다(AU-R155). 백오피스 사용자 운영이 부르는 port라 `AUTH_EXPORTS`로 내보낸다.
 - `REALTIME_TICKET_CONSUMER_PORT`: auth가 실시간 platform의 ticket 소비 port를 `realtime-tickets/`의 ticket service로 묶어 `AUTH_EXPORTS`로 내보낸다. 실시간 namespace를 등록하는 module은 `AuthModule`을 import해 gateway가 이 port를 주입받는다. platform은 auth를 import하지 않는다.
 - `operations/`는 ops boundary다. `AuthOperationsModule`은 non-global module이며 필요한 module이 명시 import한다. 외부 export는 lifecycle module이 retention sweep에 넘기는 auth 파기 작업(`AuthRetentionDisposalTasks`)으로 제한한다.
 
@@ -50,7 +49,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
   - `login-attempts/account-lock/`: normalized email 기준 PostgreSQL 실패 횟수, 5회/5분 잠금, 조회·기록·해제를 소유한다.
   - `login-attempts/network-throttle/`: trusted request IP 기준 30회/1분 burst와 120회/10분 sustained guard/options/decorator를 소유한다.
 - `security-events/`: audit/security event service, repository, sanitizer, event types를 함께 둔다. raw email/IP/UA/token/password/code를 저장하지 않는다. Login 같은 운영 관측 event는 `recordSafely`로 fail-open할 수 있지만 Signup·Reset·Change Password의 필수 credential lifecycle event는 owning transaction 안에서 `recordInTransaction`으로 기록한다. 감사 이벤트를 주기적으로 다시 읽어 운영 metric을 만들지 않는다.
-- `adapters/email/`: `EmailSender` contract, local/test stub sender, SESv2 production sender, provider delegate selection, monitored send wrapper.
+- `adapters/email/`: `EmailSender` contract, local/test stub sender, SES sender of the auth mails, provider delegate selection, monitored send wrapper. The provider layer (config, credentials, client, error categories, preflight) and the mail card are `platform/mail/`.
 - `mappers/`: shared response mapper and user/session presenter.
 - `errors/`: user-facing neutral/fail-closed error contract.
 - `operations/`: 독립 `AuthOperationsModule` runtime owner다. `cleanup/`은 auth table의 파기 작업(보존 목록 contract의 기간과 파기 작업 contract의 모양)을 소유한다. 실행·batch·시간 상한·metric은 retention sweep이 맡는다. 일반 Auth flow의 recorder는 각 owning slice, 공통 definition catalog는 `observability/`가 소유한다.
@@ -129,10 +128,10 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Login trusted-IP burst/sustained admission: `login-attempts/network-throttle/`.
 - Audit/security event sanitize and persistence: `security-events/`.
 - Encrypted auth mail envelope, transactional outbox append, bounded dispatcher, and delivery lifecycle: `mail/`.
-- Auth mail body render (the confirmed code card design as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`.
+- Auth mail body render (the confirmed code card design as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`, drawn by the shared card in `../platform/mail/mail-*.ts`.
 - Rendered auth mails kept as data for the Web mail preview, so the Web needs no renderer of its own (one JSON per mail with the subject, HTML and text; `nest build` does not compile them), kept equal to the renderer's output by `test/operations/auth-mail/auth-mail-render-fixtures.spec.ts`: `mail/__fixtures__/`.
 - Legal revision notice mail (`LEGAL_REVISION_NOTICE`): the outbox writer queues one row per member that has not withdrawn for a version the legal module hands over through the lifecycle sweep, at five mails a second counted over every notice mail not yet due (`availableAt`; a version's mails start the second after the last queued one), expiring at the effective instant. The dispatcher does not send a notice of a withdrawn version or to a member who withdrew before their mail's turn (account deletion ends the member's queued notices in its transaction; the dispatcher checks a mail it already claimed), and the outbox lag counts from `availableAt`. Document names, the public version address and the no-link body for the two documents without a public page: `mail/auth-mail-legal-notice.ts`.
-- Provider selection, SES payload/receipt/tag mapping, bounded provider error category, and monitoring wrapper: `adapters/email/`.
+- Provider selection, auth mail tags and the monitoring wrapper: `adapters/email/`. SES payload/receipt mapping and the bounded provider error category: `../platform/mail/`.
 - Shared response/user/session projection helpers: `mappers/`.
 - Auth table disposal tasks (session, login lock, verification code, code request log, security event): `operations/cleanup/auth-retention-disposal.tasks.ts`.
 - Verification/credential/password-hash/mail flow metrics: 각 owning slice의 `*-metrics.service.ts`(가입 metric은 `account-lifecycle`).

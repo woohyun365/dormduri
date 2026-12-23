@@ -35,18 +35,27 @@ ReportCase,app_readonly,SELECT,-secret -content
 ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt
 ReportCaseEvent,app_runtime,SELECT INSERT,
 ReportCaseEvent,app_readonly,SELECT,-secret -content
+Sanction,app_runtime,SELECT,
+Sanction,retention_worker,SELECT,id targetUserId kind endsAt revokedAt createdAt
+Sanction,app_readonly,SELECT,-secret -content
+ParticipantVisibilityHold,app_readonly,SELECT,-secret -content
+ContentMeasure,app_runtime,SELECT,
+ContentMeasure,retention_worker,SELECT,id targetUserId status createdAt
+ContentMeasure,app_readonly,SELECT,-secret -content
 SupportTicket,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt
 SupportTicket,retention_worker,DELETE,
 SupportTicket,app_readonly,SELECT,-secret -content
-SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt closedAt createdAt
+SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt sourceFaqArticleId closedAt createdAt
 SupportTicket,backoffice_runtime,UPDATE,status statusChangedAt closedAt lastMessageAt updatedAt
 SupportTicketMessage,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicketMessage,app_readonly,SELECT,-secret -content
 SupportTicketMessage,backoffice_runtime,SELECT INSERT,
 SupportFaqArticle,app_runtime,SELECT,
+SupportFaqArticle,backoffice_runtime,SELECT INSERT UPDATE,
 SupportFaqArticle,app_readonly,SELECT,-secret -content
 SupportFaqPlacement,app_runtime,SELECT,
+SupportFaqPlacement,backoffice_runtime,SELECT INSERT UPDATE DELETE,
 SupportFaqPlacement,app_readonly,SELECT,-secret -content
 LegalDocumentVersion,app_runtime,SELECT,
 LegalDocumentVersion,backoffice_runtime,SELECT INSERT,
@@ -101,10 +110,15 @@ NotificationOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 NotificationOutboxEvent,app_readonly,SELECT,-secret -content
 NotificationOutboxEvent,backoffice_runtime,SELECT,id
 NotificationOutboxEvent,backoffice_runtime,INSERT,
+NotificationMailOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
+NotificationMailOutboxEvent,app_readonly,SELECT,-secret -content
+NotificationMailOutboxEvent,backoffice_runtime,SELECT,id
+NotificationMailOutboxEvent,backoffice_runtime,INSERT,
 AuthMailOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 AuthMailOutboxEvent,retention_worker,SELECT,id targetUserId mailKind status completedAt expiresAt
 AuthMailOutboxEvent,retention_worker,UPDATE,status payloadCiphertext payloadIv payloadAuthTag completedAt updatedAt
 AuthMailOutboxEvent,retention_worker,DELETE,
+AuthMailOutboxEvent,backoffice_runtime,SELECT,id verificationCodeId status attemptCount providerErrorCategory createdAt completedAt
 AuthMailOutboxEvent,app_readonly,SELECT,-secret -content
 UserAccount,app_runtime,SELECT INSERT UPDATE DELETE,
 UserAccount,retention_worker,SELECT UPDATE DELETE,
@@ -121,7 +135,8 @@ UserProfileBasics,retention_worker,SELECT DELETE,
 UserProfileBasics,app_readonly,SELECT,-secret -content
 AccountChangeEvent,app_runtime,SELECT INSERT,
 AccountChangeEvent,retention_worker,SELECT INSERT,
-AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType createdAt
+AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType operatorAuditEventId createdAt
+AccountChangeEvent,backoffice_runtime,INSERT,id userId type actorType operatorAuditEventId createdAt
 AccountChangeEvent,app_readonly,SELECT,-secret -content
 UserDisplayIdentity,app_runtime,SELECT INSERT UPDATE DELETE,
 UserDisplayIdentity,retention_worker,SELECT UPDATE,
@@ -169,12 +184,16 @@ LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUnt
 LoginAttempt,app_readonly,SELECT,-secret -content
 VerificationCode,app_runtime,SELECT INSERT UPDATE DELETE,
 VerificationCode,retention_worker,SELECT DELETE,
+VerificationCode,backoffice_runtime,SELECT,id subjectKey purpose issuedAt
 VerificationCode,app_readonly,SELECT,-secret -content
 VerificationCodeRequestLog,app_runtime,SELECT INSERT UPDATE DELETE,
 VerificationCodeRequestLog,retention_worker,SELECT DELETE,
+VerificationCodeRequestLog,backoffice_runtime,SELECT,id subjectKey purpose createdAt
 VerificationCodeRequestLog,app_readonly,SELECT,-secret -content
 AuthSession,app_runtime,SELECT INSERT UPDATE DELETE,
 AuthSession,retention_worker,SELECT UPDATE DELETE,
+AuthSession,backoffice_runtime,SELECT,id userId revokedAt expiresAt
+AuthSession,backoffice_runtime,UPDATE,revokedAt updatedAt
 AuthSession,app_readonly,SELECT,-secret -content
 AuthRealtimeTicket,app_runtime,SELECT INSERT DELETE,
 AuthRealtimeTicket,retention_worker,SELECT DELETE,
@@ -182,6 +201,7 @@ AuthRealtimeTicket,app_readonly,SELECT,-secret -content
 AuthSecurityEvent,app_runtime,SELECT INSERT,
 AuthSecurityEvent,retention_worker,SELECT DELETE,
 AuthSecurityEvent,backoffice_runtime,SELECT,id type severity targetUserId emailHash createdAt
+AuthSecurityEvent,backoffice_runtime,INSERT,id type severity targetUserId metadata createdAt
 AuthSecurityEvent,app_readonly,SELECT,-secret -content
 SeasonOperationAuditEvent,app_runtime,SELECT INSERT,
 SeasonOperationAuditEvent,app_readonly,SELECT,-secret -content

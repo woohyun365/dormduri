@@ -1,8 +1,10 @@
 import type { PreviousSeasonProfileResponse } from '@repo/shared/season/participation';
+import type { ContentMeasureNotice } from '@repo/shared/social-safety';
 import type { Prisma } from '@repo/database/client';
 import { formatKstDate } from '../../platform/time/kst-date.js';
 import { getVerifiedUserForSeasonAction } from '../application/season-action-user.query.js';
 import type { SeasonParticipantUseCaseDeps } from '../application/season-participant-use-case.deps.js';
+import { findIntroMeasure } from '../participants/intro-measure.query.js';
 import {
   currentSeasonParticipantProfileSelect,
   toAdditionalProfileFromRecord,
@@ -42,6 +44,7 @@ const previousSeasonProfileHistorySelect = {
   seasonId: true,
   ...lifestyleColumnSelect,
   intro: true,
+  introHiddenAt: true,
   collegeCode: true,
   grade: true,
   mbti: true,
@@ -146,11 +149,18 @@ export function createGetPreviousSeasonProfileQuery(deps: SeasonParticipantUseCa
     });
 
     if (history) {
-      return toPreviousSeasonProfileFromHistory(participant, history);
+      return toPreviousSeasonProfileFromHistory(
+        participant,
+        history,
+        await findIntroMeasure(deps.prisma, history),
+      );
     }
 
     if (allowParticipantProfileFallback && participant.profile) {
-      return toPreviousSeasonProfileFromParticipantProfile(participant);
+      return toPreviousSeasonProfileFromParticipantProfile(
+        participant,
+        await findIntroMeasure(deps.prisma, participant.profile),
+      );
     }
 
     return {
@@ -168,6 +178,7 @@ export type GetPreviousSeasonProfileQuery = ReturnType<typeof createGetPreviousS
 function toPreviousSeasonProfileFromHistory(
   participant: PreviousSeasonParticipantRow,
   history: PreviousSeasonProfileHistoryRow,
+  introMeasure: ContentMeasureNotice | undefined,
 ): PreviousSeasonProfileResponse {
   const lifestyle = toLifestyleFromColumns(history);
   if (!lifestyle) {
@@ -188,6 +199,7 @@ function toPreviousSeasonProfileFromHistory(
     state: 'REGISTRATION_FINALIZED',
     lifestyle,
     intro: history.intro,
+    ...(introMeasure ? { introMeasure } : {}),
     additional: toAdditionalProfileFromRecord(history),
     completion: readOnlyCompletedProfileCompletion(),
     draftWritable: false,
@@ -198,6 +210,7 @@ function toPreviousSeasonProfileFromHistory(
 
 function toPreviousSeasonProfileFromParticipantProfile(
   participant: PreviousSeasonParticipantRow,
+  introMeasure: ContentMeasureNotice | undefined,
 ): PreviousSeasonProfileResponse {
   if (!participant.profile) {
     return {
@@ -226,6 +239,7 @@ function toPreviousSeasonProfileFromParticipantProfile(
     state: 'REGISTRATION_FINALIZED',
     lifestyle,
     intro: participant.profile.intro,
+    ...(introMeasure ? { introMeasure } : {}),
     additional: toAdditionalProfileFromRecord(participant.profile),
     completion: readOnlyCompletedProfileCompletion(),
     draftWritable: false,

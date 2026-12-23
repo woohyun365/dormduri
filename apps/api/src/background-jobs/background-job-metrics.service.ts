@@ -11,6 +11,7 @@ export type BackgroundJobName =
   | 'retention_sweep'
   | 'auth_mail_dispatcher'
   | 'notification_dispatcher'
+  | 'notification_mail_dispatcher'
   | 'chat_realtime_dispatcher'
   | 'database_table_stats';
 

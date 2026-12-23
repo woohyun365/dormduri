@@ -394,6 +394,7 @@ describe('retention catalogue', () => {
     expect(added(before, findPrivacyRowViolations(rows, CATALOGUE, OUTSIDE))).toEqual([
       'UserNotification: privacy policy row "알림함" not in the draft',
       'NotificationOutboxEvent: privacy policy row "알림함" not in the draft',
+      'NotificationMailOutboxEvent: privacy policy row "알림함" not in the draft',
       'SocketIoAttachment: privacy policy row "알림함" not in the draft',
     ]);
   });
@@ -421,10 +422,12 @@ describe('retention catalogue', () => {
     expect(noneYetSet(CATALOGUE)).toEqual([
       'ActiveMatch #1220',
       'AuthMailOutboxEvent #1220',
+      'ContentMeasure #1220',
       'ConversationMessage #1219',
       'ConversationThread #1220',
       'MatchRequest #1220',
       'ReportCase #1220',
+      'Sanction #1220',
       'SeasonMatchHistoryEntry #1220',
       'SeasonOperationAuditEvent #1220',
       'SeasonParticipant #1220',

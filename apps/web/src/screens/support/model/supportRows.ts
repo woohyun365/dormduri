@@ -39,6 +39,12 @@ export type InquiryMessage = {
 /** What an appeal is about: a measure on the member, or the result of a report they made (REPORT_RESULT). */
 export type AppealAbout = 'measure' | 'report';
 
+/** The report or the measure an appeal is about, as a link to its page. */
+export type AppealedRecord = {
+  readonly title: string;
+  readonly path: string;
+};
+
 export type InquiryDetail = {
   readonly id: string;
   readonly category: SupportTicketCategory;

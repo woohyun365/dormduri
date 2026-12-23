@@ -213,4 +213,39 @@ describe('account deletion integration', () => {
     });
     expect(seasonHistoryCount).toBe(0);
   });
+
+  it('숨긴 소개를 가진 회원이 탈퇴하면 소개와 함께 숨긴 시각도 지운다', async () => {
+    const userId = 'user-hidden-intro';
+    const email = 'hidden-intro@kangwon.ac.kr';
+    await fixture.seedVerifiedUser({ userId, email, nickname: '숨긴소개' });
+    await fixture.prisma.seasonParticipant.create({
+      data: {
+        id: `${userId}-participant`,
+        seasonId: 'season-integration',
+        userId,
+        campusCodeSnapshot: 'CHUNCHEON',
+        genderSnapshot: 'M',
+        profile: {
+          create: {
+            nicknameSnapshot: '숨긴소개',
+            nicknameNormalizedSnapshot: '숨긴소개',
+            intro: '숨긴 소개 원문',
+            introHiddenAt: await fixture.prisma.getDatabaseNow(),
+          },
+        },
+      },
+    });
+
+    await request(fixture.httpServer)
+      .post('/api/users/me/delete')
+      .set('Authorization', `Bearer ${await fixture.issueAccessToken(userId, email)}`)
+      .send({ password: 'Pass1234' })
+      .expect(201);
+
+    await expect(
+      fixture.prisma.seasonParticipantProfile.findUniqueOrThrow({
+        where: { participantId: `${userId}-participant` },
+      }),
+    ).resolves.toMatchObject({ intro: '', introHiddenAt: null });
+  });
 });

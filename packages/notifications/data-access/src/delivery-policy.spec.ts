@@ -15,8 +15,18 @@ describe('알림 종류마다 끌 수 있는지와 보낼 채널', () => {
     });
   });
 
-  it.each(notificationKindSchema.options)('%s 알림은 알림함으로만 보낸다', (kind) => {
-    expect(notificationChannels(kind)).toEqual(['INBOX']);
+  it('모든 종류를 알림함으로 보내고, 운영팀 답변과 해결·종료만 메일로도 보낸다', () => {
+    expect(
+      Object.fromEntries(
+        notificationKindSchema.options.map((kind) => [kind, notificationChannels(kind)]),
+      ),
+    ).toEqual({
+      SUPPORT_TICKET_CREATED: ['INBOX'],
+      SUPPORT_TICKET_REPLIED: ['INBOX', 'EMAIL'],
+      SUPPORT_TICKET_RESOLVED: ['INBOX', 'EMAIL'],
+      REPORT_RECEIVED: ['INBOX'],
+      CHAT_THREAD_CREATED: ['INBOX'],
+    });
   });
 
   it('알림함으로 보내지 않는 종류는 아무것도 쓰지 않고 거절한다', async () => {

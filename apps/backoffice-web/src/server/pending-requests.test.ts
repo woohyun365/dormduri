@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { activeAuditor, activeOwner } from '@/ui/__stories__/fixtures';
+import {
+  activeRetentionApprover,
+  activeRetentionOfficer,
+} from '@/ui/__stories__/retention-fixtures';
 
 // The home's pending access requests (design guide ④ dashboard) with the page read faked: an approver gets the first
 // page's count, and a read the home cannot use leaves its line saying so instead of failing the whole console.
@@ -12,7 +16,8 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('./backoffice-read', () => ({ readBackoffice: fakes.read }));
 
-const { readPendingLegalRequests, readPendingRequests } = await import('./pending-requests');
+const { readPendingLegalRequests, readPendingRequests, readPendingRetentionRequests } =
+  await import('./pending-requests');
 const { BackofficeUnavailableError } = await import('./session');
 
 afterEach(() => {
@@ -88,5 +93,31 @@ describe('readPendingLegalRequests', () => {
     await expect(readPendingLegalRequests(activeOwner.session)).resolves.toBe('unavailable');
     fakes.read.mockRejectedValueOnce(new BackofficeUnavailableError());
     await expect(readPendingLegalRequests(activeOwner.session)).resolves.toBe('unavailable');
+  });
+});
+
+describe('readPendingRetentionRequests', () => {
+  it('reads nothing without the retention approve permission, the officer included', async () => {
+    await expect(readPendingRetentionRequests(activeOwner.session)).resolves.toBeNull();
+    await expect(readPendingRetentionRequests(activeRetentionOfficer.session)).resolves.toBeNull();
+    expect(fakes.read).not.toHaveBeenCalled();
+  });
+
+  it('counts the first page of pending requests to open retained data', async () => {
+    fakes.read.mockResolvedValueOnce({ kind: 'ok', data: { requests: [{}], nextPage: null } });
+    await expect(readPendingRetentionRequests(activeRetentionApprover.session)).resolves.toEqual({
+      count: 1,
+      overflow: false,
+    });
+    const [path, , query] = fakes.read.mock.calls[0]!;
+    expect(path).toBe('/retention/requests');
+    expect((query as URLSearchParams).get('status')).toBe('PENDING');
+  });
+
+  it('says unavailable for a read the home cannot use', async () => {
+    fakes.read.mockRejectedValueOnce(new BackofficeUnavailableError());
+    await expect(readPendingRetentionRequests(activeRetentionApprover.session)).resolves.toBe(
+      'unavailable',
+    );
   });
 });

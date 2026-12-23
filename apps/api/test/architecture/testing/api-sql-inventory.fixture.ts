@@ -79,6 +79,20 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'chat realtime dispatcher claims bounded publishable events without double-claiming rows.',
   }),
   sqlEntry({
+    path: 'prisma/sql/claimNotificationMailOutboxEvents.sql',
+    owner: 'notifications/mail',
+    category: 'worker-claim',
+    requiredPatterns: [
+      /FROM\s+"NotificationMailOutboxEvent"/i,
+      /ORDER\s+BY\s+"availableAt"\s+ASC,\s*"createdAt"\s+ASC,\s*"id"\s+ASC/i,
+      /LIMIT\s+\$4/i,
+      skipLockedPattern,
+      /"lockedAt"\s+=\s+\$1/i,
+      /"lockedBy"\s+=\s+\$3/i,
+    ],
+    rationale: 'notification mail dispatcher uses a bounded SKIP LOCKED lease claim.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/claimNotificationOutboxEvents.sql',
     owner: 'notifications/outbox',
     category: 'worker-claim',
@@ -303,6 +317,44 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /LIMIT\s+\$6/i,
     ],
     rationale: 'chat realtime replay listing stays ordered, bounded, and generated.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/countAuthEventsByDay.sql',
+    owner: 'backoffice-api/users',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /AT\s+TIME\s+ZONE\s+'Asia\/Seoul'/i,
+      /LEAD\(account\."createdAt"\)\s+OVER\s+\(\s*PARTITION\s+BY\s+proof\."emailHash"/i,
+      /owner\."ownedFrom"\s+<=\s+event\."createdAt"/i,
+      /event\."createdAt"\s+>=\s+\$1\s+AND\s+event\."createdAt"\s+<\s+\$2/i,
+      /GROUP\s+BY\s+1,\s*2,\s*3/i,
+    ],
+    rationale:
+      'the backoffice counts security events by Korea date and account kind in the database; an event that names no member is given its account by the email hash of a login or sign-up.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/findAuthEvents.sql',
+    owner: 'backoffice-api/users',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /\("createdAt",\s*"id"\)\s+<\s+\(\$4::timestamptz,\s*\$5::text\)/i,
+      /ORDER\s+BY\s+"createdAt"\s+DESC,\s*"id"\s+DESC\s+LIMIT\s+\$6::int/i,
+      /account\."createdAt"\s+<=\s+event\."createdAt"\s+ORDER\s+BY\s+account\."createdAt"\s+DESC/i,
+    ],
+    rationale:
+      'one keyset page of security events for the backoffice, with the account of each event decided after the page is cut.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/getSignupFunnel.sql',
+    owner: 'backoffice-api/users',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /member\."kind"\s+=\s+'MEMBER'\s+AND\s+member\."deletedAt"\s+IS\s+NULL/i,
+      /login\."type"\s+=\s+'LOGIN_SUCCESS'/i,
+      /member\."createdAt"\s+>=\s+\$1\s+AND\s+member\."createdAt"\s+<=\s+\$2/i,
+    ],
+    rationale:
+      'the backoffice sign-up funnel counts the members of a period and their steps in one read, without monitoring or withdrawn accounts.',
   }),
   sqlEntry({
     path: 'prisma/sql/findActiveChatThreadSearchMetadata.sql',

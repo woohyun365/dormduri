@@ -94,3 +94,7 @@ export const ROLE_CHANGE_APPROVER_ROLES: readonly AdminRole[] =
 
 /** Roles whose holders may decide a legal publish or withdraw request. */
 export const LEGAL_APPROVER_ROLES: readonly AdminRole[] = rolesHolding('admin:legal:approve');
+
+/** Roles whose holders may decide a retained data request (OA-R11). */
+export const RETENTION_APPROVER_ROLES: readonly AdminRole[] =
+  rolesHolding('admin:retention:approve');

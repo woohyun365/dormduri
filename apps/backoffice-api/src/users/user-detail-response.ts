@@ -1,12 +1,23 @@
-import type { MemberAuthEvent, MemberDetail, NewestFirst } from '@repo/account-data-access';
-import type { BackofficeUserDetailResponse } from '@repo/shared/backoffice';
+import type {
+  CodeMail,
+  MemberAuthEvent,
+  MemberDetail,
+  NewestFirst,
+} from '@repo/account-data-access';
+import type {
+  BackofficeCodeMailLookupResponse,
+  BackofficeUserDetailResponse,
+} from '@repo/shared/backoffice';
 
-/** No route changes a member's account or nickname for an operator yet, so no change names an audit event. */
-const NO_OPERATOR_CHANGE = null;
+/** No route changes a member's nickname for an operator yet, so no nickname change names an audit event. */
+const NO_OPERATOR_NICKNAME_CHANGE = null;
 const EMAIL_HASH = /^[^:]+:([a-f0-9]{8})[a-f0-9]*$/u;
 
 /** The member as the shared contract sends it: times as text, and of an email hash only its first characters. */
-export function toUserDetailResponse(member: MemberDetail): BackofficeUserDetailResponse {
+export function toUserDetailResponse(
+  member: MemberDetail,
+  codeMail: CodeMail | null,
+): BackofficeUserDetailResponse {
   const { user, login } = member;
   return {
     user: {
@@ -30,24 +41,34 @@ export function toUserDetailResponse(member: MemberDetail): BackofficeUserDetail
       occurredAt: createdAt.toISOString(),
       emailHashPrefix: emailHashPrefix(emailHash),
     })),
-    accountChanges: listOf(member.accountChanges, ({ id, type, actorType, createdAt }) => ({
-      id,
-      type,
-      actorType,
-      operatorAuditEventId: NO_OPERATOR_CHANGE,
+    accountChanges: listOf(member.accountChanges, ({ createdAt, ...change }) => ({
+      ...change,
       occurredAt: createdAt.toISOString(),
     })),
     nicknameChanges: listOf(member.nicknameChanges, ({ changedAt, ...change }) => ({
       ...change,
-      operatorAuditEventId: NO_OPERATOR_CHANGE,
+      operatorAuditEventId: NO_OPERATOR_NICKNAME_CHANGE,
       changedAt: changedAt.toISOString(),
     })),
     academicChanges: listOf(member.academicChanges, ({ changedAt, ...change }) => ({
       ...change,
       changedAt: changedAt.toISOString(),
     })),
-    // The code mail lookup is not served yet; the screen shows its own state for null.
-    codeMail: null,
+    codeMail: codeMail && toCodeMailResponse(codeMail),
+  };
+}
+
+export function toCodeMailResponse({
+  requests,
+  limits,
+}: CodeMail): BackofficeCodeMailLookupResponse {
+  return {
+    requests: listOf(requests, ({ purpose, requestedAt, mail }) => ({
+      purpose,
+      requestedAt: requestedAt.toISOString(),
+      mail: mail && { ...mail, completedAt: isoOrNull(mail.completedAt) },
+    })),
+    limits: [...limits],
   };
 }
 

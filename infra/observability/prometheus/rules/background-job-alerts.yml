@@ -1,6 +1,6 @@
 # 정리 작업 경보(db-operations-baseline §7.7, production-api-baseline D-AB16). metric의 job label은 scrape job label과 겹쳐
 # 수집 뒤 exported_job이다(prometheus.production.yml job api, honor_labels 없음). 기준은 작업 주기의 3배다:
-# lifecycle_sweep 5분 → 15분, retention_sweep·database_table_stats 15분 → 45분, notification_dispatcher 안전망 20초 → 60초.
+# lifecycle_sweep 5분 → 15분, retention_sweep·database_table_stats 15분 → 45분, notification_dispatcher 안전망·notification_mail_dispatcher 20초 → 60초.
 # 1초 주기 auth_mail_dispatcher는 scrape 간격(15초)을 넘는 60초로 둔다.
 # chat_realtime_dispatcher는 채팅이 닫힌 동안 API가 등록하지 않아 빠져 있다. 채팅을 여는 판이 60초 기준 두 조건에 다시 넣는다.
 # 반복 실패 창은 셋째 실패가 창 안에 들도록 주기 3배보다 조금 길다(20분, 50분, 2분).
@@ -13,7 +13,7 @@ groups:
           or
           (time() - max by (exported_job) (api_background_job_last_success_timestamp_seconds{exported_job=~"retention_sweep|database_table_stats"}) > 2700)
           or
-          (time() - max by (exported_job) (api_background_job_last_success_timestamp_seconds{exported_job=~"auth_mail_dispatcher|notification_dispatcher"}) > 60)
+          (time() - max by (exported_job) (api_background_job_last_success_timestamp_seconds{exported_job=~"auth_mail_dispatcher|notification_dispatcher|notification_mail_dispatcher"}) > 60)
         for: 1m
         labels:
           severity: warning
@@ -28,7 +28,7 @@ groups:
           or
           (max by (exported_job) (increase(api_background_job_failures_total{exported_job=~"retention_sweep|database_table_stats"}[50m])) >= 3)
           or
-          (max by (exported_job) (increase(api_background_job_failures_total{exported_job=~"auth_mail_dispatcher|notification_dispatcher"}[2m])) >= 3)
+          (max by (exported_job) (increase(api_background_job_failures_total{exported_job=~"auth_mail_dispatcher|notification_dispatcher|notification_mail_dispatcher"}[2m])) >= 3)
         for: 0m
         labels:
           severity: warning

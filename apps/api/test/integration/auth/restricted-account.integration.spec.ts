@@ -6,14 +6,13 @@ import { createAuthHttpBoundary } from './auth-http-boundary.fixture.js';
 import { createSessionHttp, SESSION_PASSWORD, type SignedIn } from './session-http.fixture.js';
 
 type Restriction =
-  | { status: 'SUSPENDED'; until: 'future' | 'none' }
-  | { status: 'BANNED'; until: 'future' | 'none' };
+  { status: 'SUSPENDED'; until: 'future' | 'none' } | { status: 'BANNED'; until: 'none' };
 
 const RESTRICTIONS: readonly { name: string; restriction: Restriction }[] = [
   { name: 'suspended until a later time', restriction: { status: 'SUSPENDED', until: 'future' } },
   { name: 'suspended without an end', restriction: { status: 'SUSPENDED', until: 'none' } },
-  // A ban ends never, even when a stray end time sits on the row.
-  { name: 'banned', restriction: { status: 'BANNED', until: 'future' } },
+  // A ban ends never, and the database refuses an end time on it (enforcement-ledger.integration.spec.ts).
+  { name: 'banned', restriction: { status: 'BANNED', until: 'none' } },
 ];
 
 // Suspended and banned accounts (authentication AU-R40·AU-R46, catalog VL-25): sign-in answers the restriction only to

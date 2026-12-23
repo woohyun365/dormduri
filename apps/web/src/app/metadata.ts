@@ -69,8 +69,10 @@ export function createRootMetadata(rawEnv: PublicMetadataEnv = process.env): Met
     publisher: SITE_NAME,
     // The tab icon is app/icon.png, the service's own mark (the landing's logo), by the Next file
     // convention; the school emblem is not the service's mark (#143, Owner 2026-10-27).
+    // Chrome on iPhone would otherwise turn an address the app shows (settings, sign-up) into a mail link (#1456).
     formatDetection: {
       telephone: false,
+      email: false,
     },
   };
 }

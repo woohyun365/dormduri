@@ -129,6 +129,15 @@
       "action": "artifact-remediation"
     },
     {
+      "name": "http-cache-semantics",
+      "owner": "api-build",
+      "parent": "@swc/cli > @xhmikosr/bin-wrapper > @xhmikosr/downloader > got > cacheable-request",
+      "classification": "build-only",
+      "action": "toolchain-remediation",
+      "mitigation": "cacheable-request declares ^4.2.0, so the lockfile resolves 4.3.0, which fixes GHSA-f27v-pv5m-c5g6, without a repository override. The two APIs hold @swc/cli and the Nest CLI as development dependencies only, so no production image carries it.",
+      "revisit": "Recheck when @swc/cli changes its binary downloader, or if an API lists @swc/cli outside devDependencies."
+    },
+    {
       "name": "joi",
       "owner": "api-config",
       "parent": "apps/api",

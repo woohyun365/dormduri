@@ -1,4 +1,34 @@
 export {
+  countAuthEvents,
+  readAuthEventPage,
+  readSignupFunnel,
+  type AuthEventClient,
+  type AuthEventPage,
+  type AuthEventPeriod,
+} from './auth-events.js';
+export {
+  hashAuthPersistenceDimension,
+  LOCAL_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
+  LOCAL_AUTH_PERSISTENCE_HMAC_SECRET,
+  type AuthPersistenceDimension,
+} from './auth-persistence-dimension.js';
+export {
+  CODE_MAIL_PURPOSES,
+  CODE_MAIL_REQUEST_LIMIT,
+  CODE_MAIL_REQUEST_PERIOD_MS,
+  readCodeMail,
+  type CodeMail,
+  type CodeMailClient,
+  type CodeMailDelivery,
+  type CodeMailLimit,
+  type CodeMailRequest,
+  type CodeRequestLimit,
+} from './code-mail-lookup.js';
+export {
+  CODE_REQUEST_BACKSTOP_WINDOW_SECONDS,
+  defaultCodeRequestBackstopLimit,
+} from './code-request-limits.js';
+export {
   findMemberIdByEmail,
   findMemberIdByNickname,
   type MemberLookupClient,
@@ -16,5 +46,14 @@ export {
   type MemberLoginFailures,
   type MemberNicknameChange,
   type MemberOverview,
-  type NewestFirst,
 } from './member-detail.js';
+export type { NewestFirst } from './newest-first.js';
+export {
+  endMemberSessions,
+  MemberSessionEndError,
+  type MemberSessionEnd,
+  type MemberSessionEndClient,
+  type MemberSessionEndErrorCode,
+  type SessionEndSignal,
+} from './session-end.js';
+export { accountSessionEndChannel, accountSessionEndSignal } from './session-end-signal.js';

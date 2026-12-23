@@ -811,17 +811,26 @@ test('every smoke case expects what its table row says and every row except the 
   );
 });
 
-// previousNotFound: a path the previous ingress did not have and this one closes with a JSON coming-soon. The external
-// smoke runs after an API deploy, before the ingress of the same release, and after a Web rollback, so on that path alone
-// it takes the not-found page of the table too. Everything else about the response, and every other path, stays strict.
-test('only the realtime socket path is marked as absent from the previous ingress, and only the external smoke takes its not-found page', () => {
+// previousNotFound: a path the previous ingress did not have: the realtime socket this one closes with a JSON coming-soon,
+// and the four safety pages it opens (Owner RP8W-Q3). The external smoke runs after an API deploy, before the ingress of
+// the same release, and after a Web rollback, so on those paths alone it takes the not-found page of the table too.
+// Everything else about the response, and every other path, stays strict.
+test('only the realtime socket path and the four safety pages are marked as absent from the previous ingress, and only the external smoke takes their not-found page', () => {
   const marked = INGRESS_SMOKE_CASES.filter((testCase) => testCase.previousNotFound);
   assert.deepEqual(
     marked.map((testCase) => [testCase.mode, normalizeUri(testCase.path), testCase.previousExpect]),
-    [['serving', '/socket.io/', undefined]],
+    [
+      ['serving', '/account/blocks', undefined],
+      ['serving', '/account/records', undefined],
+      ['serving', '/account/records/measures', undefined],
+      ['serving', '/account/records/reports', undefined],
+      ['serving', '/socket.io/', undefined],
+    ],
   );
-  const [socket] = marked;
+  const socket = marked.at(-1);
+  const pages = marked.slice(0, -1);
   assert.equal(classifyPublic(socket), 'socket-coming-soon');
+  for (const testCase of pages) assert.equal(classifyPublic(testCase), 'web-exact', testCase.path);
 
   const common = {
     'x-robots-tag': 'noindex',
@@ -866,6 +875,10 @@ test('only the realtime socket path is marked as absent from the previous ingres
     [],
     'the mark is what lets the not-found page pass',
   );
+  for (const testCase of pages) {
+    assert.deepEqual(checkResponse(testCase, notFound, external), [], testCase.path);
+    assert.notDeepEqual(checkResponse(testCase, notFound), [], testCase.path);
+  }
 });
 
 test('the Web document host smoke paths expect what their table rows say', () => {
@@ -968,7 +981,11 @@ function webProxyCaseProblems(cases, rules) {
   for (const testCase of cases) {
     if (testCase.mode !== 'serving' && testCase.mode !== 'rate-limit') continue;
     if (rowById.get(classifyPublic(testCase))?.form !== 'web') continue;
-    const location = webProxyRedirect(rules, normalizeUri(testCase.path));
+    // The writing page keeps part of its query in `next`, so the query goes with the path nginx decoded.
+    const query = testCase.path.includes('?')
+      ? testCase.path.slice(testCase.path.indexOf('?'))
+      : '';
+    const location = webProxyRedirect(rules, normalizeUri(testCase.path) + query);
     const label = `${testCase.mode} ${testCase.method ?? 'GET'} ${testCase.path}`;
     if (location === null) {
       if (testCase.expect.webRedirect)
@@ -1008,7 +1025,7 @@ test('every smoke case that reaches Web expects what the Web Proxy answers a req
   assert.equal(loginRedirect('/account?x=1').location, webProxyRedirect(rules, '/account?x=1'));
 });
 
-// 고객센터 작성 주소만 정해 둔 query를 `next`에 담는다. ingress는 이 주소를 아직 Web으로 보내지 않으므로 기대값을 여기에 손으로 쓴다.
+// 고객센터 작성 주소만 정해 둔 query를 `next`에 담는다. smoke 표에는 이의 신청 주소 하나만 있으므로 나머지 규칙의 기대값을 여기에 손으로 쓴다.
 test('the Web Proxy keeps the writing page query in next: one plain value for each name, nothing else', () => {
   const rules = readWebProxyRedirect(repoRoot);
   const nextOf = (path) =>

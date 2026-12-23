@@ -1,7 +1,7 @@
 import type { Provider } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import emailConfig from '../adapters/email/email.config.js';
+import emailConfig from '../../platform/mail/email.config.js';
 import { AuthenticatedUserGuard } from '../access/authenticated-user.guard.js';
 import {
   EMAIL_SENDER,
@@ -49,7 +49,6 @@ import { RevokeSessionsCommand } from '../sessions/revoke-sessions.command.js';
 import { ListSessionsQuery } from '../sessions/list-sessions.query.js';
 import { RevokeOtherSessionCommand } from '../sessions/revoke-other-session.command.js';
 import { RevokeOtherDevicesCommand } from '../sessions/revoke-other-devices.command.js';
-import { RevokeUserSessionsCommand } from '../sessions/revoke-user-sessions.command.js';
 import { RealtimeConnectionStandingQuery } from '../sessions/realtime-connection-standing.query.js';
 import { REALTIME_CONNECTION_STANDING_PORT } from '../../realtime/lifetime/realtime-connection-standing.port.js';
 import { AuthVerificationEligibilityQuery } from '../verification/auth-verification-eligibility.query.js';
@@ -102,7 +101,6 @@ export const AUTH_SESSION_PROVIDERS: Provider[] = [
   ListSessionsQuery,
   RevokeOtherSessionCommand,
   RevokeOtherDevicesCommand,
-  RevokeUserSessionsCommand,
 ];
 
 export const AUTH_CREDENTIAL_PROVIDERS: Provider[] = [

@@ -100,6 +100,7 @@ const SEASON_DATA = '시즌 데이터';
 const PAST_SEASON = '지난 시즌 프로필';
 
 const ACCOUNT_ROW_END = '첫 탈퇴 뒤 3년';
+const OPERATOR_RECORDS_SCAN = '운영자 결정만 쌓이는 작은 table이라 순차 조회로 지운다';
 
 export const RETENTION_MODEL_CATALOGUE = {
   // G01 계정 행·기본 정보·표시 identity
@@ -760,7 +761,7 @@ export const RETENTION_MODEL_CATALOGUE = {
     rules: [withParent('UserBlock')],
   },
 
-  // G15 신고
+  // G15 신고·제재
   ReportCase: {
     group: 'G15',
     personalData: true,
@@ -783,6 +784,47 @@ export const RETENTION_MODEL_CATALOGUE = {
     policyRows: ['#6'],
     privacyPolicyRows: [SAFETY_RECORDS],
     rules: [withParent('ReportCase')],
+  },
+  Sanction: {
+    group: 'G15',
+    personalData: true,
+    policyRows: ['DR-R5'],
+    privacyPolicyRows: [SAFETY_RECORDS],
+    rules: [
+      {
+        scope: '만든 지 3년이 지난 제재',
+        basis: { kind: 'column', column: 'createdAt', index: { exception: OPERATOR_RECORDS_SCAN } },
+        period: { kind: 'days', days: THREE_YEARS_DAYS },
+        action: 'delete',
+        execution: noneYet(1220, '첫 제재 뒤 3년', ['SELECT']),
+        exceptions: ['active-sanction'],
+      },
+    ],
+  },
+  ParticipantVisibilityHold: {
+    group: 'G15',
+    personalData: true,
+    policyRows: ['DR-R5', 'DR-R17'],
+    privacyPolicyRows: [SAFETY_RECORDS, PAST_SEASON],
+    rules: [
+      withParent('SeasonParticipant', '지워지는 시즌 참여의 숨김'),
+      withParent('Sanction', '지워지는 제재의 숨김'),
+    ],
+  },
+  ContentMeasure: {
+    group: 'G15',
+    personalData: true,
+    policyRows: ['DR-R5'],
+    privacyPolicyRows: [SAFETY_RECORDS],
+    rules: [
+      {
+        scope: '만든 지 3년이 지난 임시조치',
+        basis: { kind: 'column', column: 'createdAt', index: { exception: OPERATOR_RECORDS_SCAN } },
+        period: { kind: 'days', days: THREE_YEARS_DAYS },
+        action: 'delete',
+        execution: noneYet(1220, '첫 임시조치 뒤 3년', ['SELECT']),
+      },
+    ],
   },
 
   // G16 북마크
@@ -955,6 +997,27 @@ export const RETENTION_MODEL_CATALOGUE = {
         execution: {
           kind: 'dispatcher',
           owner: 'notification outbox dispatcher',
+          role: 'app_runtime',
+          privileges: ['DELETE'],
+        },
+      },
+      withParent('UserNotification'),
+    ],
+  },
+  NotificationMailOutboxEvent: {
+    group: 'G20',
+    personalData: true,
+    policyRows: ['DR-R22'],
+    privacyPolicyRows: [INBOX],
+    rules: [
+      {
+        scope: '보냈거나 보내지 않기로 한 알림 메일의 대기열 행',
+        basis: { kind: 'event', event: 'mail-sent' },
+        period: { kind: 'immediate' },
+        action: 'delete',
+        execution: {
+          kind: 'dispatcher',
+          owner: 'notification mail dispatcher',
           role: 'app_runtime',
           privileges: ['DELETE'],
         },

@@ -1,9 +1,13 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import {
+  backofficeCodeMailLookupRequestSchema,
   backofficeUserDetailQuerySchema,
   backofficeUserLookupRequestSchema,
+  backofficeUserSessionEndRequestSchema,
+  type BackofficeCodeMailLookupRequest,
   type BackofficeUserDetailQuery,
   type BackofficeUserLookupRequest,
+  type BackofficeUserSessionEndRequest,
 } from '@repo/shared/backoffice';
 import { RequirePermission } from '../access-control/route-access.js';
 import type { AdminRequestSession } from '../platform/http/request-context.js';
@@ -27,6 +31,17 @@ export class UsersController {
     return this.users.lookup(session, body, requestId);
   }
 
+  @Post('code-mail-lookup')
+  @RequirePermission('admin:user:read')
+  @HttpCode(200)
+  codeMailLookup(
+    @CurrentSession() session: AdminRequestSession,
+    @Body(new ZodPipe(backofficeCodeMailLookupRequestSchema)) body: BackofficeCodeMailLookupRequest,
+    @RequestId() requestId: string,
+  ) {
+    return this.users.codeMailLookup(session, body, requestId);
+  }
+
   @Get(':userId')
   @RequirePermission('admin:user:read')
   detail(
@@ -36,5 +51,17 @@ export class UsersController {
     @RequestId() requestId: string,
   ) {
     return this.users.detail(session, userId, query.purpose, requestId);
+  }
+
+  @Post(':userId/sessions/end')
+  @RequirePermission('admin:user:session-end')
+  @HttpCode(200)
+  endSessions(
+    @CurrentSession() session: AdminRequestSession,
+    @Param('userId', UuidParamPipe) userId: string,
+    @Body(new ZodPipe(backofficeUserSessionEndRequestSchema)) body: BackofficeUserSessionEndRequest,
+    @RequestId() requestId: string,
+  ) {
+    return this.users.endSessions(session, userId, body.reason, requestId);
   }
 }

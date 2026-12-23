@@ -25,7 +25,7 @@ const none = { category: null, appeal: null, related: null, faq: null };
 describe('the writing page address', () => {
   it('reads the links the service makes and writes the same address back', () => {
     for (const [path, about] of [
-      [appealPath('e3'), 'measure'],
+      [appealPath('e3', 'SANCTION'), 'measure'],
       [reportAppealPath('r3'), 'report'],
       [inquiryFormPath({ category: 'SEASON', faq: 'f1' }), null],
       [inquiryFormPath(), null],
@@ -63,15 +63,27 @@ describe('the writing page address', () => {
 });
 
 describe('the inquiry form', () => {
-  it("starts a report's appeal picked and offers a report's result nowhere else", () => {
-    const report = readInquiryAddress(queryOf(reportAppealPath('r3')));
-    expect(startInquiry(report)).toMatchObject({
-      category: 'APPEAL',
-      appealCategory: 'REPORT_RESULT',
-    });
-    expect(appealChoices('report')).toEqual(['REPORT_RESULT']);
-    for (const about of ['measure', null] as const) {
-      expect(appealChoices(about)).toEqual(['SANCTION', 'TEMPORARY_RESTRICTION', 'CONTENT_ACTION']);
+  it.each([
+    [reportAppealPath('r3'), 'REPORT_RESULT'],
+    [appealPath('e3', 'SANCTION'), 'SANCTION'],
+    [appealPath('e3', 'TEMPORARY_RESTRICTION'), 'TEMPORARY_RESTRICTION'],
+  ])('fixes the kind of an appeal its record names (%s)', (path, kind) => {
+    const address = readInquiryAddress(queryOf(path));
+    expect(startInquiry(address)).toMatchObject({ category: 'APPEAL', appealCategory: kind });
+    expect(appealChoices(address)).toEqual([kind]);
+  });
+
+  it("asks the kind of any other appeal, without a report's result", () => {
+    for (const address of [
+      { appeal: null, related: 'e3' },
+      { appeal: 'SANCTION', related: null },
+      { appeal: null, related: null },
+    ] as const) {
+      expect(appealChoices(address)).toEqual([
+        'SANCTION',
+        'TEMPORARY_RESTRICTION',
+        'CONTENT_ACTION',
+      ]);
     }
     // An address that names a report's result without the report starts without a kind.
     expect(startInquiry({ ...none, category: 'APPEAL', appeal: 'REPORT_RESULT' })).toMatchObject({

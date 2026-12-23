@@ -22,6 +22,7 @@ on:
       - packages/profile/contract/**
       - packages/profile/util/**
       - packages/account/contract/**
+      - packages/account/data-access/**
       - packages/notifications/contract/**
       - packages/notifications/data-access/**
       - packages/retention/data-access/**
@@ -70,7 +71,6 @@ on:
       - .github/actions/cd-verify-provenance/**
       - apps/backoffice-api/**
       - apps/backoffice-web/**
-      - packages/account/data-access/**
       - packages/eslint-config/**
       - apps/api/docker/rds-ca-bundle.sha256
       - infra/backoffice-host/compose.yml

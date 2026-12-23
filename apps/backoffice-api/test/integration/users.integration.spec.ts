@@ -282,7 +282,8 @@ describe('backoffice member lookup', () => {
       expect(body.academicChanges.items).toMatchObject([
         { source: 'USER_SELF', actorType: 'USER' },
       ]);
-      expect(body.codeMail).toBeNull();
+      expect(body.codeMail!.requests).toEqual({ items: [], truncated: false });
+      expect(body.codeMail!.limits).toHaveLength(5);
       expect(response.text).not.toMatch(/secret/iu);
       // The birth years as whole JSON values: a random id or a time can hold the same digits.
       expect(response.text).not.toMatch(/[:[,]"?190[12]"?[,}\]]/u);

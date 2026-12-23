@@ -86,12 +86,12 @@ const ADMIN_RETENTION_DELETE_TABLES = [
   'AdminPasswordReset',
 ];
 const USER_API_ROLES = ['app_runtime', 'retention_worker', 'retention_disclosure'] as const;
-// Backoffice-owned content tables (notices, FAQs) where backoffice_runtime may delete rows. The notice and FAQ
-// features add theirs; every other table outside the admin tables is deleted by retention_worker only.
-const BACKOFFICE_CONTENT_TABLES: readonly string[] = ['GlobalNotice'];
+// Backoffice-owned content tables where backoffice_runtime may delete rows: notices, and where an FAQ article is shown.
+// The article itself stays; every other table outside the admin tables is deleted by retention_worker only.
+const BACKOFFICE_CONTENT_TABLES: readonly string[] = ['GlobalNotice', 'SupportFaqPlacement'];
 // Hashes of a member's request IP and browser; an operator sees neither (operator-access.md OA-R12).
-// "LegalAcceptanceRecord" names the IP hash `ipHash`.
-const REQUEST_HASH_COLUMNS = ['requestIpHash', 'ipHash', 'userAgentHash'];
+// "LegalAcceptanceRecord" names the IP hash `ipHash`, and the code request tables `requestIpKey`.
+const REQUEST_HASH_COLUMNS = ['requestIpHash', 'ipHash', 'requestIpKey', 'userAgentHash'];
 
 /**
  * Grants the backoffice roles must never get outside the admin tables (decision D-BOF4, operator-access.md
@@ -492,6 +492,8 @@ describe('DB role grant table', () => {
       'UserBlock,retention_worker,DELETE,',
       'ReportCase,retention_worker,SELECT,id reporterUserId targetUserId targetThreadId targetMessageId targetMatchRequestId status closedAt createdAt',
       'ReportCase,retention_worker,DELETE,',
+      'Sanction,retention_worker,SELECT,id targetUserId kind endsAt revokedAt createdAt',
+      'ContentMeasure,retention_worker,SELECT,id targetUserId status createdAt',
       'SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt',
       'SupportTicket,retention_worker,DELETE,',
       'MatchRequest,retention_worker,SELECT,id requesterParticipantId receiverParticipantId createdAt',
@@ -537,8 +539,11 @@ describe('DB role grant table', () => {
     // operations overview and queue collector read the queue state and time columns of reports only; the notice feature
     // writes notices and deletes drafts, and never reads who closed one ("NoticeDismissal"); the support feature reads
     // tickets and their messages, moves the state and time columns, and adds messages and member notifications. It reads
-    // no notification payload or read time and no mail consent, and deletes none of them. The member lookup reads only the
-    // columns its answer or its conditions name, and the row id Prisma always reads: no request IP or browser hash, no academic value and no write.
+    // no notification payload or read time and no mail consent, and deletes none of them; the FAQ feature writes articles
+    // and where they are shown, deletes no article, and counts tickets by the article they came from. The member lookup reads only the
+    // columns its answer or its conditions name, and the row id Prisma always reads: no request IP or browser hash and no academic value.
+    // The code mail lookup reads the same way: no code hash, no mail body and no request IP key. The session end of a member
+    // sets the end time of a session and appends the member's two records; it reads no token hash and no device.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
@@ -546,9 +551,11 @@ describe('DB role grant table', () => {
         .map(describeRow),
     ).toEqual([
       'ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt',
-      'SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt closedAt createdAt',
+      'SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt sourceFaqArticleId closedAt createdAt',
       'SupportTicket,backoffice_runtime,UPDATE,status statusChangedAt closedAt lastMessageAt updatedAt',
       'SupportTicketMessage,backoffice_runtime,SELECT INSERT,',
+      'SupportFaqArticle,backoffice_runtime,SELECT INSERT UPDATE,',
+      'SupportFaqPlacement,backoffice_runtime,SELECT INSERT UPDATE DELETE,',
       'LegalDocumentVersion,backoffice_runtime,SELECT INSERT,',
       'LegalDocumentVersion,backoffice_runtime,UPDATE,withdrawnAt updatedAt',
       'LegalDocumentDraft,backoffice_runtime,SELECT INSERT UPDATE,',
@@ -557,13 +564,22 @@ describe('DB role grant table', () => {
       'UserNotification,backoffice_runtime,INSERT,',
       'NotificationOutboxEvent,backoffice_runtime,SELECT,id',
       'NotificationOutboxEvent,backoffice_runtime,INSERT,',
+      'NotificationMailOutboxEvent,backoffice_runtime,SELECT,id',
+      'NotificationMailOutboxEvent,backoffice_runtime,INSERT,',
+      'AuthMailOutboxEvent,backoffice_runtime,SELECT,id verificationCodeId status attemptCount providerErrorCategory createdAt completedAt',
       'UserAccount,backoffice_runtime,SELECT,id email emailNormalized emailVerifiedAt status suspendedUntil kind deletedAt createdAt',
-      'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType createdAt',
+      'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType operatorAuditEventId createdAt',
+      'AccountChangeEvent,backoffice_runtime,INSERT,id userId type actorType operatorAuditEventId createdAt',
       'UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized',
       'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType previousNickname nextNickname changedAt',
       'UserAcademicIdentityChangeEvent,backoffice_runtime,SELECT,id userId source actorType changedAt',
       'LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUntil lastFailedAt',
+      'VerificationCode,backoffice_runtime,SELECT,id subjectKey purpose issuedAt',
+      'VerificationCodeRequestLog,backoffice_runtime,SELECT,id subjectKey purpose createdAt',
+      'AuthSession,backoffice_runtime,SELECT,id userId revokedAt expiresAt',
+      'AuthSession,backoffice_runtime,UPDATE,revokedAt updatedAt',
       'AuthSecurityEvent,backoffice_runtime,SELECT,id type severity targetUserId emailHash createdAt',
+      'AuthSecurityEvent,backoffice_runtime,INSERT,id type severity targetUserId metadata createdAt',
     ]);
     expect(
       matrix
@@ -628,6 +644,15 @@ describe('DB role grant table', () => {
       ],
       [
         forbidden('AuthSecurityEvent', 'backoffice_runtime', ['SELECT'], '-secret -content'),
+        'request hash column',
+      ],
+      [
+        forbidden(
+          'VerificationCodeRequestLog',
+          'backoffice_runtime',
+          ['SELECT'],
+          'id requestIpKey',
+        ),
         'request hash column',
       ],
       [

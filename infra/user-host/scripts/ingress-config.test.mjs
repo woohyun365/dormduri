@@ -215,7 +215,15 @@ test('the opened pages and BFF paths are Web routes, and every page under an ope
 test('every opened BFF prefix ends in a slash after a dynamic segment and its path without the slash is opened exactly', () => {
   const routes = readWebRoutes(repoRoot);
   const bff = openedBffRoutes(routes);
-  assert.deepEqual(bff.prefix, ['/api/auth/sessions/', '/api/notices/', '/api/notifications/']);
+  assert.deepEqual(bff.prefix, [
+    '/api/auth/sessions/',
+    '/api/blocks/',
+    '/api/enforcements/',
+    '/api/notices/',
+    '/api/notifications/',
+    '/api/reports/',
+    '/api/support/tickets/',
+  ]);
   for (const prefix of bff.prefix) {
     assert.ok(prefix.endsWith('/'), prefix);
     assert.ok(bff.exact.includes(prefix.slice(0, -1)), `${prefix.slice(0, -1)} is opened exactly`);
