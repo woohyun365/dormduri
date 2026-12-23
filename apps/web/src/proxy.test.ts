@@ -40,6 +40,20 @@ describe('proxy route/session boundary', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
+  // The proxy runs on its matcher's addresses only, so the email finding needs a place in both lists.
+  it.each(['', 'auth-token=opaque-session'])(
+    '이메일 찾기는 로그인 없이 열린다(cookie %j)',
+    async (cookie) => {
+      const response = await proxy(
+        new NextRequest('http://localhost/find-email', { headers: { Cookie: cookie } }),
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('location')).toBeNull();
+      expect(config.matcher).toContain('/find-email');
+    },
+  );
+
   // The protected screens are on the login screen's `next` allow list, so a member comes back to the screen.
   it.each([...protectedRoots, '/main/roommates', '/account/password', '/support/inquiries/t-1'])(
     'auth transport가 없는 사용자가 %s에 접근하면 돌아올 화면을 next에 담아 /login으로 이동한다',
