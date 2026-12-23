@@ -17,6 +17,7 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
+import http2 from 'node:http2';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -66,16 +67,15 @@ const STUB_TITLE = 'stub web';
 const LABEL = 'dormduri.local.created-by=user-host-ingress-smoke';
 
 const page = (title, status, retryAfter) => ({ status, title, retryAfter, staticPage: true });
-// 직전 쌍(Auth 화면을 열기 전 ingress)이 그 조각 전체를 '준비 중'으로 닫던 경로 조각. 이 ingress는 그 안의 Auth 화면만 정확 경로로
+// 직전 쌍(설정·내 정보·알림함·공지를 열기 전 ingress)이 그 조각 전체를 '준비 중'으로 닫던 경로 조각. 이 ingress는 그 안의 화면만
 // 연다. CD는 API를 Web보다 먼저 배포하고 Web rollback 뒤에도 외부 smoke를 돌아 그 ingress를 만날 수 있으므로, 이 조각 안에서 지금
 // '준비 중'이 아닌 공개 경로는 그 응답(previousExpect)도 받는다(ingress-responses.test.mjs가 빠짐없이 붙었는지 본다). production
-// 기록의 직전 쌍도 Auth 화면을 연 판이 되면 이 목록과 previousExpect를 함께 지운다.
+// 기록의 직전 쌍도 이 화면들을 연 판이 되면 이 목록과 previousExpect를 함께 지운다.
 export const PREVIOUS_COMING_SOON_SEGMENTS = Object.freeze([
-  'account',
-  'login',
-  'password-reset',
-  'reconsent',
-  'signup',
+  'me',
+  'notices',
+  'notifications',
+  'settings',
 ]);
 const previousComingSoon = () => page(PAGE_TITLES.comingSoon, 503, '3600');
 // BFF `/api/**`: 공개 API 주소가 없으므로 Web·API에 보내지 않고 JSON '준비 중' 503으로 끝낸다.
@@ -84,6 +84,14 @@ const jsonComingSoon = () => ({
   json: '{"status":"coming-soon"}',
   retryAfter: '3600',
 });
+// 연 BFF 경로와 점검 mode의 `/api/**`에 nginx가 대신 내는 JSON(proxy-bff.conf·json-answer.conf).
+const jsonAnswer = (status, value, retryAfter = null) => ({
+  status,
+  json: JSON.stringify({ status: value }),
+  retryAfter,
+});
+// client_max_body_size(1m)를 1 byte 넘는 Content-Length. nginx는 본문을 기다리지 않고 거절한다.
+export const OVERSIZED_CONTENT_LENGTH = 1024 * 1024 + 1;
 // 접속 log 판정에 쓰는 referer. log 행에 나오면 안 된다.
 export const LOG_PROBE_REFERER = 'https://referer.invalid/from?token=probe';
 // sameAs: Web이 그 경로와 같은 page를 내야 한다(stub Web은 받은 URI를 X-Stub-Uri로 돌려준다).
@@ -122,13 +130,11 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/_next/static/%252e%252e/%252e%252e/x',
     '/_next/static/a%3Fb',
   ].map((path) => ({ mode: 'serving', path, expect: { status: 400, notWeb: true } })),
-  // Auth 화면. 직전 쌍의 ingress는 이 경로를 아직 '준비 중'으로 닫았으므로(PREVIOUS_COMING_SOON_SEGMENTS), 직전 쌍이 떠 있을 수
-  // 있는 외부 smoke만 그 응답(previousExpect)도 받는다(checkResponse). 로그인 전 화면은 Web page다.
+  // Auth 화면. 로그인 전 화면은 Web page다.
   ...['/login', '/password-reset', '/signup'].map((path) => ({
     mode: 'serving',
     path,
     expect: web(),
-    previousExpect: previousComingSoon(),
   })),
   // 로그인 뒤 화면은 smoke가 로그인 cookie 없이 부르므로 Web Proxy가 로그인 화면으로 보낸다(다섯째 승격 셋째 PR #1284의 Web CD
   // 외부 smoke가 이 다섯을 200으로 기대해 막혔다). query가 붙어도 이 화면들의 `next`에는 pathname만 간다.
@@ -139,13 +145,41 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/account/password',
     '/reconsent',
     '/account?x=1',
+  ].map((path) => ({ mode: 'serving', path, expect: loginRedirect(path) })),
+  // 설정·내 정보·알림함·공지. 직전 쌍의 ingress는 이 경로를 아직 '준비 중'으로 닫았으므로(PREVIOUS_COMING_SOON_SEGMENTS), 직전 쌍이
+  // 떠 있을 수 있는 외부 smoke만 그 응답(previousExpect)도 받는다(checkResponse). 공지는 로그인 없이 열리고 나머지는 로그인
+  // 화면으로 간다. 공지 상세(접두)는 운영에 있는 공지 id를 알 수 없어 stub에서만 본다.
+  {
+    mode: 'serving',
+    path: '/notices',
+    expect: web(),
+    previousExpect: previousComingSoon(),
+  },
+  {
+    mode: 'serving',
+    path: '/notices/notice-1',
+    expect: web(),
+    previousExpect: previousComingSoon(),
+    stubOnly: true,
+  },
+  ...[
+    '/me',
+    '/me/nickname',
+    '/me/profile',
+    '/me/profile/birth-year',
+    '/me/profile/college',
+    '/notifications',
+    '/settings',
+    '/settings/about',
+    '/settings/about/licenses',
+    '/notifications?x=1',
   ].map((path) => ({
     mode: 'serving',
     path,
     expect: loginRedirect(path),
     previousExpect: previousComingSoon(),
   })),
-  // Auth 화면이 부르는 BFF(정확 경로와 기기 하나 끝내기의 접두). 실제 Web은 API 응답(인증 실패 등)을 넘기므로 stub에서만 본다.
+  // 연 화면이 부르는 BFF(정확 경로와 기기 하나 끝내기·알림 하나·공지 하나의 접두). 실제 Web은 API 응답(인증 실패 등)을 넘기므로 stub에서만 본다.
   ...[
     { path: '/api/auth/session/resolve' },
     { path: '/api/auth/sessions' },
@@ -155,14 +189,53 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     { method: 'POST', path: '/api/legal/consents' },
     { path: '/api/legal/consents/pending' },
     { path: '/api/legal/documents/active-bundle?x=1' },
+    { path: '/api/users/me' },
+    { method: 'PATCH', path: '/api/users/me' },
+    { method: 'POST', path: '/api/users/me/nickname/check' },
+    { path: '/api/notifications?filter=ALL' },
+    { path: '/api/notifications/unread-count' },
+    { method: 'POST', path: '/api/notifications/notification-1/read' },
+    { method: 'POST', path: '/api/notifications/read-all' },
+    { path: '/api/notices?limit=20' },
+    { path: '/api/notices/notice-1' },
+    { path: '/api/notices/banner' },
+    { path: '/api/notices/dismissals' },
+    { method: 'POST', path: '/api/notices/dismissals' },
   ].map((request) => ({ mode: 'serving', ...request, expect: web(), stubOnly: true })),
-  ...['/main', '/main/chat', '/notices/1', '/notifications', '/support'].map((path) => ({
+  // 연 BFF에 Web으로 보내지 않는 요청(경로 guard, 본문 크기 상한)을 보내면 nginx 기본 화면이 아니라 JSON으로 거절한다. Web에 닿지
+  // 않는지를 stub이 보이고, 직전 쌍은 nginx 기본 응답을 내므로 외부 smoke에서는 보지 않는다.
+  {
+    mode: 'serving',
+    path: '/api/auth/sessions/a%3Fb',
+    expect: jsonAnswer(400, 'bad-request'),
+    stubOnly: true,
+  },
+  {
+    mode: 'serving',
+    method: 'POST',
+    path: '/api/auth/login',
+    contentLength: OVERSIZED_CONTENT_LENGTH,
+    expect: jsonAnswer(413, 'too-large'),
+    stubOnly: true,
+  },
+  // 브라우저는 HTTP/2로 부른다. 본문 상한의 답은 두 protocol에서 갈릴 수 있어(conf.d/dormduri.conf bff-too-large) 따로 본다.
+  {
+    mode: 'serving',
+    method: 'POST',
+    path: '/api/auth/login',
+    http2: true,
+    contentLength: OVERSIZED_CONTENT_LENGTH,
+    expect: jsonAnswer(413, 'too-large'),
+    stubOnly: true,
+  },
+  ...['/main', '/main/chat', '/support', '/support/faq', '/support/inquiries/new'].map((path) => ({
     mode: 'serving',
     path,
     expect: page(PAGE_TITLES.comingSoon, 503, '3600'),
   })),
   // API 단계에도 공개 API 주소는 없다(production-api-baseline D-AB1). api-cd 외부 smoke가 API health 경로도 본다(D-AB12).
-  // 연 BFF 밖의 `/api/**`(닫은 Auth BFF 둘, 없는 Auth 경로, 열지 않은 법적 문서 BFF와 끝 slash 포함)는 그대로 JSON '준비 중'이다.
+  // 연 BFF 밖의 `/api/**`(닫은 Auth BFF 둘, 없는 Auth 경로, 열지 않은 법적 문서·회원 정보·고객센터·실시간 ticket BFF와 끝 slash
+  // 포함)는 그대로 JSON '준비 중'이다.
   ...[
     '/api',
     '/api/health',
@@ -173,6 +246,9 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/api/legal/consents/',
     '/api/legal/documents/privacy',
     '/api/matches/requests?x=1',
+    '/api/realtime/tickets',
+    '/api/support/faq',
+    '/api/users/me/onboarding',
   ].map((path) => ({
     mode: 'serving',
     path,
@@ -201,15 +277,17 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     path: '/main',
     expect: page(PAGE_TITLES.comingSoon, 503, '3600'),
   },
-  // Auth 화면은 정확 경로만 열었으므로 그 조각 아래 다른 경로는 nginx '찾을 수 없음'이다. 직전 쌍은 그 조각 전체를 '준비 중'으로
-  // 닫았으므로 외부 smoke는 그 응답도 받는다.
-  ...['/signup/x', '/account/x'].map((path) => ({
+  // 화면은 정확 경로만 열었으므로(공지 상세 제외) 그 조각 아래 다른 경로는 nginx '찾을 수 없음'이다. 직전 쌍은 이번에 여는 조각
+  // 전체를 '준비 중'으로 닫았으므로 외부 smoke는 그 응답도 받는다.
+  ...['/me/x', '/notifications/x', '/settings/x'].map((path) => ({
     mode: 'serving',
     path,
     expect: page(PAGE_TITLES.notFound, 404, null),
     previousExpect: previousComingSoon(),
   })),
   ...[
+    '/signup/x',
+    '/account/x',
     '/abc',
     '/loginx',
     '/privacy/x',
@@ -271,25 +349,38 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     headers: { Referer: LOG_PROBE_REFERER },
     expect: page(PAGE_TITLES.unavailable, 503, '60'),
   },
-  ...[{ path: '/signup' }, { method: 'POST', path: '/api/auth/login' }].map((request) => ({
+  { mode: 'web-down', path: '/signup', expect: page(PAGE_TITLES.unavailable, 503, '60') },
+  // BFF를 부르는 것은 화면 code라서 Web 무응답도 JSON이다.
+  ...[
+    { path: '/api/notifications/unread-count' },
+    { method: 'POST', path: '/api/auth/login' },
+    { method: 'PATCH', path: '/api/users/me' },
+  ].map((request) => ({
     mode: 'web-down',
     ...request,
-    expect: page(PAGE_TITLES.unavailable, 503, '60'),
+    expect: jsonAnswer(503, 'unavailable', '60'),
   })),
   { mode: 'web-down', path: '/main', expect: page(PAGE_TITLES.comingSoon, 503, '3600') },
   { mode: 'web-down', method: 'POST', path: '/api/reports', expect: jsonComingSoon() },
   { mode: 'web-down', path: '/abc', expect: page(PAGE_TITLES.notFound, 404, null) },
-  ...['/', '/privacy', '/signup', '/abc', '/_next/static/chunks/app.js'].map((path) => ({
+  ...['/', '/privacy', '/signup', '/abc', '/apix', '/_next/static/chunks/app.js'].map((path) => ({
     mode: 'maintenance',
     path,
     expect: page(PAGE_TITLES.maintenance, 503, '3600'),
   })),
-  {
+  // 점검 mode의 `/api/**`는 연 BFF인지와 상관없이 JSON이다. 직전 쌍의 ingress는 이 경로에도 '점검 중' 화면을 냈으므로 외부 smoke는
+  // 그 응답(previousExpect)도 받는다. production 기록의 직전 쌍도 이 JSON을 내는 판이 되면 previousExpect를 지운다.
+  ...[
+    { path: '/api' },
+    { path: '/api/auth/session/resolve' },
+    { method: 'POST', path: '/api/auth/login' },
+    { path: '/api/health' },
+  ].map((request) => ({
     mode: 'maintenance',
-    method: 'POST',
-    path: '/api/auth/login',
-    expect: page(PAGE_TITLES.maintenance, 503, '3600'),
-  },
+    ...request,
+    expect: jsonAnswer(503, 'maintenance', '3600'),
+    previousExpect: page(PAGE_TITLES.maintenance, 503, '3600'),
+  })),
   {
     mode: 'maintenance',
     scheme: 'http',
@@ -343,7 +434,7 @@ function expectationProblems(testCase, expect, response, previousTitleForm) {
       problems.push(`content-type ${headers['content-type']}`);
     if ((headers['retry-after'] ?? null) !== expect.retryAfter)
       problems.push(`Retry-After ${headers['retry-after']} != ${expect.retryAfter}`);
-    if (headers['cache-control'] !== 'no-store') problems.push('JSON coming-soon is cacheable');
+    if (headers['cache-control'] !== 'no-store') problems.push('JSON answer is cacheable');
     if (headers['x-content-type-options'] !== 'nosniff') problems.push('missing nosniff');
     if (headers['x-stub-uri'] !== undefined) problems.push('request reached Web');
   }
@@ -529,6 +620,58 @@ function prepareHostDirectories(repoRoot) {
   return directories;
 }
 
+// HTTP/2 요청 하나. Content-Length와 보내는 본문 길이가 다르면 nginx가 protocol 오류로 끝내므로 본문을 그 길이로 보낸다. 서버가 본문을
+// 다 받기 전에 답하고 stream을 끝낼 수 있어, 답을 받은 뒤의 stream 오류는 보지 않는다.
+function requestHttp2({ host, path, method, port, address, verify, contentLength }) {
+  return new Promise((resolveResponse) => {
+    const session = http2.connect(`https://${address}:${port}`, {
+      servername: host,
+      rejectUnauthorized: verify,
+    });
+    const finish = (response) => {
+      session.destroy();
+      resolveResponse(response);
+    };
+    const fail = (error) => finish({ closed: true, error: error.code ?? error.message });
+    session.once('error', fail);
+    const sendsBody = method !== 'GET';
+    const stream = session.request(
+      {
+        ':method': method,
+        ':path': path,
+        ':authority': host,
+        ...(sendsBody
+          ? { 'content-type': 'application/json', 'content-length': String(contentLength) }
+          : {}),
+      },
+      { endStream: !sendsBody },
+    );
+    let headers = null;
+    let body = '';
+    const answer = () => {
+      const { ':status': status, ...rest } = headers;
+      finish({
+        closed: false,
+        status,
+        headers: rest,
+        body,
+        title: /<title>([^<]*)<\/title>/u.exec(body)?.[1] ?? null,
+      });
+    };
+    stream.setEncoding('utf8');
+    stream.setTimeout(15000, () => fail(new Error('timeout')));
+    stream.once('response', (received) => {
+      headers = received;
+    });
+    stream.on('data', (chunk) => {
+      body += chunk;
+    });
+    stream.once('end', () => (headers ? answer() : fail(new Error('no response'))));
+    stream.on('error', (error) => (headers ? answer() : fail(error)));
+    if (sendsBody) stream.end(Buffer.alloc(contentLength, ' '));
+  });
+}
+
 // local smoke는 loopback으로 연결하고 인증서를 검증하지 않는다(시험 인증서). CD 외부 smoke는 address를 그 host 이름으로,
 // ports를 80·443으로 주고 verify로 인증서를 검증한다.
 export function request({
@@ -540,7 +683,11 @@ export function request({
   address = '127.0.0.1',
   verify = false,
   headers: extraHeaders = {},
+  contentLength = 2,
+  http2: overHttp2 = false,
 }) {
+  if (overHttp2)
+    return requestHttp2({ host, path, method, port: ports.https, address, verify, contentLength });
   return new Promise((resolveResponse) => {
     if (scheme === 'tls') {
       const socket = tls.connect({
@@ -577,7 +724,7 @@ export function request({
           ...extraHeaders,
           ...(method === 'GET'
             ? {}
-            : { 'Content-Type': 'application/json', 'Content-Length': '2' }),
+            : { 'Content-Type': 'application/json', 'Content-Length': String(contentLength) }),
         },
         timeout: 15000,
       },

@@ -155,6 +155,7 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   RETAINED_IDENTITY: '보존 식별 정보',
   RETAINED_VAULT_OBJECT: '보관 객체',
   RETENTION_CASE: '보존 case',
+  USER_ACCOUNT: '회원',
 };
 
 /** An audit row's target kind in a short Korean name; an unknown kind shows its code. */

@@ -8,13 +8,23 @@ export type MenuPage = Extract<
   'notifications' | 'notices' | 'support' | 'records' | 'blocks'
 >;
 
-const groups: readonly { heading: string; pages: readonly MenuPage[] }[] = [
+// The pages the menu opens today. A page joins in the change that adds it, as the member's hub does with its rows
+// (openMeRows), so no entry opens a page that is not there; a group without a page is not drawn.
+const openPages: readonly MenuPage[] = ['notifications', 'notices', 'support'];
+
+const groups = [
   { heading: activityCopy.heading, pages: ['notifications', 'notices', 'support'] },
   { heading: activityCopy.safetyHeading, pages: ['records', 'blocks'] },
-];
+] satisfies readonly { heading: string; pages: readonly MenuPage[] }[];
+const openGroups = groups
+  .map(({ heading, pages }) => ({
+    heading,
+    pages: pages.filter((page) => openPages.includes(page)),
+  }))
+  .filter(({ pages }) => pages.length > 0);
 
-// Frame A's menu beside the page from lg: the activity pages by their names in two groups, the page the member is on
-// marked, and the unread notifications counted beside their name. Below lg the menu is not drawn and the page has a
+// Frame A's menu beside the page from lg: the open activity pages by their names in their groups, the page the member
+// is on marked, and the unread notifications counted beside their name. Below lg the menu is not drawn and the page has a
 // way back instead (the arrival screen is the hub there).
 export function ActivityMenu({
   current,
@@ -25,7 +35,7 @@ export function ActivityMenu({
 }) {
   return (
     <nav aria-label={activityCopy.menuName} className="flex flex-col">
-      {groups.map((group, index) => (
+      {openGroups.map((group, index) => (
         <div
           key={group.heading}
           className={`flex flex-col gap-1 ${index > 0 ? 'mt-3 border-t border-stroke-subtle pt-4' : ''}`}

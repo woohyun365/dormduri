@@ -506,6 +506,9 @@ importers:
       '@prometheus-io/client':
         specifier: ^0.16.1
         version: 0.16.1
+      '@repo/account-data-access':
+        specifier: workspace:*
+        version: link:../../packages/account/data-access
       '@repo/database':
         specifier: workspace:*
         version: link:../../packages/database
@@ -920,6 +923,25 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0(@noble/hashes@1.8.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  packages/account/data-access:
+    dependencies:
+      '@repo/account-contract':
+        specifier: workspace:*
+        version: link:../contract
+      '@repo/database':
+        specifier: workspace:*
+        version: link:../../database
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

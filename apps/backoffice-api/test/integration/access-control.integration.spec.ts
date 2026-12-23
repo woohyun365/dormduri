@@ -529,11 +529,17 @@ describe('roles, approval requests and separation of duties (OA-R6, OA-R9)', () 
         'SUPPORT_OPERATOR',
         [
           'admin:appeal:decide',
+          'admin:moderation:nickname-review',
+          'admin:moderation:term-write',
           'admin:operations:read',
           'admin:report:decide',
           'admin:report:read',
           'admin:support:read',
           'admin:support:reply',
+          'admin:user:academic-grant',
+          'admin:user:nickname-enforce',
+          'admin:user:read',
+          'admin:user:session-end',
         ],
       ],
     ] as const;
