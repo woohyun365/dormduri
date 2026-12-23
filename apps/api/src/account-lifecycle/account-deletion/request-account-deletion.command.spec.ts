@@ -227,6 +227,9 @@ function makeAcceptedPathTx(
     noticeDismissal: {
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    nicknameReviewItem: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
     seasonParticipantProfile: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -502,6 +505,9 @@ describe('createRequestAccountDeletionCommand', () => {
       where: { userId: 'user-1' },
     });
     expect(tx.noticeDismissal.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+    });
+    expect(tx.nicknameReviewItem.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'user-1' },
     });
 

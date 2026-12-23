@@ -872,6 +872,15 @@ ModerationTerm,referenceKey,operational
 ModerationTerm,isActive,operational
 ModerationTerm,createdAt,operational
 ModerationTerm,updatedAt,operational
+NicknameReviewItem,id,reference
+NicknameReviewItem,userId,reference
+NicknameReviewItem,status,operational
+NicknameReviewItem,detectedAt,operational
+NicknameReviewItem,closedAt,operational
+NicknameReviewItem,operatorAuditEventId,reference
+NicknameReviewItem,dismissedIdentityUpdatedAt,operational
+NicknameReviewItem,dismissedTermIds,operational
+NicknameReviewItem,updatedAt,operational
 AdminAccount,id,reference
 AdminAccount,email,identifier
 AdminAccount,displayName,identifier

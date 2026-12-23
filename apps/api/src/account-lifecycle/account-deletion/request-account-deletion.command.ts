@@ -22,7 +22,7 @@ import {
 import {
   applyDisplayIdentityDeletionTombstoneTx,
   deleteAcademicIdentityForDeletedUserTx,
-  deleteProfileBasicsAndDismissedNoticesForDeletedUserTx,
+  deleteProfileBasicsNoticesAndReviewItemsForDeletedUserTx,
   findAccountDeletionCurrentParticipant,
   findAccountDeletionTransactionUser,
   findAccountDeletionUser,
@@ -286,7 +286,7 @@ async function applyAccountDeletionTx(
     changedAt: now,
   });
   await deleteAcademicIdentityForDeletedUserTx(tx, txUser.id);
-  await deleteProfileBasicsAndDismissedNoticesForDeletedUserTx(tx, txUser.id);
+  await deleteProfileBasicsNoticesAndReviewItemsForDeletedUserTx(tx, txUser.id);
   await minimizeSeasonParticipantProfilesForDeletedUserTx(tx, {
     userId: txUser.id,
     retained,

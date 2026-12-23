@@ -1,7 +1,9 @@
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { PrismaClient } from '@repo/database/client';
 import { toLegalKstDate } from '@repo/legal-util';
 import { normalizeForModeration } from '@repo/moderation-util';
+import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 import { createAuthHttpBoundary, retryAfterHeader } from '../auth/auth-http-boundary.fixture.js';
 import { createSessionHttp } from '../auth/session-http.fixture.js';
@@ -20,9 +22,20 @@ describe('Current user nickname check HTTP boundary', () => {
   const auth = createAuthHttpBoundary(suite);
   const sessions = createSessionHttp(suite);
 
+  // The app role reads the word list and does not write it.
+  let admin: PrismaClient;
+
+  beforeAll(() => {
+    admin = createIntegrationAdminPrisma(suite.databaseSandbox);
+  });
+
+  afterAll(async () => {
+    await admin?.$disconnect();
+  });
+
   beforeEach(async () => {
     auth.resetThrottles();
-    await suite.prisma.moderationTerm.create({
+    await admin.moderationTerm.create({
       data: {
         term: RESERVED_TERM,
         normalizedTerm: normalizeForModeration(RESERVED_TERM),

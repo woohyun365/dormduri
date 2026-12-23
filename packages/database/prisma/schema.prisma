@@ -132,6 +132,13 @@ enum ModerationSurface {
   INTRO
 }
 
+enum NicknameReviewStatus {
+  OPEN
+  DISMISSED
+  ENFORCED
+  CLEARED
+}
+
 enum DormitorySelectionState {
   NOT_SELECTED
   SELECTED
@@ -950,6 +957,7 @@ model UserAccount {
   dismissedNotices        UserDismissedNotice[]
   noticeDismissals        NoticeDismissal[]
   nicknameChangeEvents    UserDisplayIdentityNicknameChangeEvent[]
+  nicknameReviewItems     NicknameReviewItem[]
   seasonParticipants      SeasonParticipant[]
   receivedNotifications   UserNotification[]                       @relation("UserNotificationRecipient")
   actedNotifications      UserNotification[]                       @relation("UserNotificationActor")
@@ -2507,6 +2515,26 @@ model ModerationTerm {
   @@index([surface, category, isActive])
 }
 
+// Members whose nickname the word list finds, for an operator to judge (docs/policies/community-safety.md). A row never
+// holds the nickname. `dismissedIdentityUpdatedAt` and `dismissedTermIds` keep what the operator judged: the version of
+// the member's display identity row and the terms that found it. The migration adds what this DSL cannot state: one OPEN
+// row per member, and which columns each status fills.
+model NicknameReviewItem {
+  id                         String               @id @default(uuid())
+  userId                     String
+  status                     NicknameReviewStatus @default(OPEN)
+  detectedAt                 DateTime             @db.Timestamptz(3)
+  closedAt                   DateTime?            @db.Timestamptz(3)
+  operatorAuditEventId       String?
+  dismissedIdentityUpdatedAt DateTime?            @db.Timestamptz(3)
+  dismissedTermIds           String[]             @default([])
+  updatedAt                  DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+  user                       UserAccount          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, closedAt])
+  @@index([status, detectedAt, id])
+}
+
 // Backoffice admin identity, access control and audit (docs/policies/operator-access.md,
 // decision record db.integrity.audit-tables). apps/backoffice-api owns these tables. The user
 // API credentials have no grant on them (role-grant-matrix.csv); retention cleanup runs as
@@ -2647,6 +2675,10 @@ enum AdminAuditAction {
   FAQ_PUBLISH
   FAQ_PUBLISHED_UPDATE
   FAQ_WITHDRAW
+  MODERATION_TERM_CREATE
+  MODERATION_TERM_UPDATE
+  NICKNAME_RECHECK
+  NICKNAME_REVIEW_DISMISS
 }
 
 enum AdminAuditTargetType {
@@ -2666,6 +2698,7 @@ enum AdminAuditTargetType {
   GLOBAL_NOTICE
   USER_ACCOUNT
   SUPPORT_FAQ_ARTICLE
+  MODERATION_TERM
 }
 
 enum AdminAuditResult {

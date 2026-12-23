@@ -186,10 +186,10 @@ export async function deleteAcademicIdentityForDeletedUserTx(
   });
 }
 
-// The profile basics (gender, campus) and the dismissed notices are deleted at withdrawal, not kept until purge
-// (docs/policies/data-retention.md). Reads that show a withdrawn counterpart decide withdrawal first and take the
+// The profile basics (gender, campus), the dismissed notices and the nickname review items are deleted at withdrawal, not
+// kept until purge (docs/policies/data-retention.md). Reads that show a withdrawn counterpart decide withdrawal first and take the
 // campus and gender from the season participation snapshot.
-export async function deleteProfileBasicsAndDismissedNoticesForDeletedUserTx(
+export async function deleteProfileBasicsNoticesAndReviewItemsForDeletedUserTx(
   tx: Prisma.TransactionClient,
   userId: string,
 ) {
@@ -202,6 +202,10 @@ export async function deleteProfileBasicsAndDismissedNoticesForDeletedUserTx(
   });
 
   await tx.noticeDismissal.deleteMany({
+    where: { userId },
+  });
+
+  await tx.nicknameReviewItem.deleteMany({
     where: { userId },
   });
 }
