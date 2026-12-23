@@ -157,7 +157,7 @@ describe('Signup after a withdrawal', () => {
   ];
 
   it.each(limitedWithdrawals)(
-    '$name이 탈퇴하면 같은 이메일의 가입 code 요청은 처음 보는 이메일과 같은 응답이고 메일이 나가지 않는다',
+    '$name: 탈퇴하면 같은 이메일의 가입 code 요청은 처음 보는 이메일과 같은 응답이고 메일이 나가지 않는다',
     async ({ seed, reason }) => {
       await seedMember();
       const { sanctionId, endsAt } = await seed();
@@ -193,7 +193,7 @@ describe('Signup after a withdrawal', () => {
       name: '다른 회원만 영구정지된 회원',
       seed: () => seedSanction('PERMANENT_BAN', { userId: 'someone-else' }),
     },
-  ])('$name은 탈퇴한 뒤 같은 이메일로 다시 가입한다', async ({ seed }) => {
+  ])('$name: 탈퇴한 뒤 같은 이메일로 다시 가입한다', async ({ seed }) => {
     await seedMember();
     await seed();
 
