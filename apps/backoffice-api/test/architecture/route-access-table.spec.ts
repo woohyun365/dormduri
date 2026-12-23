@@ -80,6 +80,13 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /notices/:noticeId/cancel-schedule': 'admin:notice:publish+reauth',
   'PUT /notices/:noticeId/published': 'admin:notice:publish+reauth',
   'POST /notices/:noticeId/withdraw': 'admin:notice:publish+reauth',
+  'GET /faq/articles': 'admin:faq:edit|admin:faq:publish',
+  'POST /faq/articles': 'admin:faq:edit',
+  'GET /faq/articles/:articleId': 'admin:faq:edit|admin:faq:publish',
+  'PUT /faq/articles/:articleId': 'admin:faq:edit',
+  'PUT /faq/articles/:articleId/published': 'admin:faq:publish+reauth',
+  'POST /faq/articles/:articleId/publication': 'admin:faq:publish+reauth',
+  'GET /faq/inquiry-stats': 'admin:faq:edit',
   'GET /operations/overview': 'admin:operations:read',
 };
 

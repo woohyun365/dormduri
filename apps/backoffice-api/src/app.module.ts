@@ -2,6 +2,7 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import { AccessControlModule } from './access-control/access-control.module.js';
 import { AdminIdentityModule } from './admin-identity/admin-identity.module.js';
 import { AuditModule } from './audit/audit.module.js';
+import { FaqModule } from './faq/faq.module.js';
 import { HealthController } from './health/health.controller.js';
 import { LegalModule } from './legal/legal.module.js';
 import { NoticesModule } from './notices/notices.module.js';
@@ -24,6 +25,7 @@ export class BackofficeAppModule {
         AuditModule,
         AdminIdentityModule,
         AccessControlModule,
+        FaqModule,
         LegalModule,
         NoticesModule,
         OperationsModule,
