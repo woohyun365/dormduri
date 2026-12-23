@@ -544,6 +544,9 @@ test('a hook, a registration and a settlement read as many state files beside te
   // finished work again.
   const bound = 'a save of the path an open review binds';
   assert.equal(one.found[bound], 2);
+  // A child's save and a message to a name no child can have are judged without a record.
+  assert.equal(one.found['a save by a child'], 0);
+  assert.equal(one.found['a message to a session with Korean letters in its name'], 0);
   const unnamed = [one, ten].map(({ w }) => {
     rmSync(join(w.registry, 'review-tasks'), { recursive: true });
     return counted(() => save(w, 'bound.md')).reads.length;

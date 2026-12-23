@@ -688,6 +688,17 @@ test('a registration fills the closed name another code left out, and drops one 
   noteReviewTasks(torn.root);
   assert.deepEqual(closed(torn), []);
   assert.equal(asks(torn.root), ID);
+  // Two closed names of one packet (an earlier one that could not be removed) leave the answer to the closing record.
+  const both = registry(t);
+  both.packet(ID, bound);
+  const basis = both.task(ID, { completed: true });
+  const other = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+  settle(both, ID, other);
+  noteReviewTasks(both.root);
+  const [folder] = readdirSync(join(both.root, INDEX));
+  writeFileSync(join(both.root, INDEX, folder, `${basis}.${ID}.closed`), '');
+  assert.deepEqual(closed(both), [`${basis}.${ID}.closed`, `${other}.${ID}.closed`]);
+  assert.equal(asks(both.root), ID);
 });
 
 test('an index that is missing, no folder or holds unknown names leaves the decisions to the records (R11-3)', async (t) => {
