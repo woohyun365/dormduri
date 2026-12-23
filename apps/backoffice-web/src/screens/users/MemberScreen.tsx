@@ -12,10 +12,12 @@ import { MemberDetail } from './MemberDetail';
 export function MemberScreen({
   detail,
   canEndSessions,
+  canGrantAcademicChange,
   reviewItemId,
 }: {
   readonly detail: BackofficeUserDetailResponse;
   readonly canEndSessions: boolean;
+  readonly canGrantAcademicChange: boolean;
   readonly reviewItemId: string | null;
 }) {
   const ended = useSessionEnd();
@@ -38,7 +40,12 @@ export function MemberScreen({
           접속이 끝나 회원 정보를 지웠습니다. 다시 로그인한 뒤 여세요.
         </Notice>
       ) : (
-        <MemberDetail detail={detail} canEndSessions={canEndSessions} reviewItemId={reviewItemId} />
+        <MemberDetail
+          detail={detail}
+          canEndSessions={canEndSessions}
+          canGrantAcademicChange={canGrantAcademicChange}
+          reviewItemId={reviewItemId}
+        />
       )}
     </>
   );

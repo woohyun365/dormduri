@@ -1,6 +1,8 @@
 import type {
   AuthEventAccount,
   AuthEventChartType,
+  BackofficeAcademicGrantKind,
+  BackofficeAcademicGrantReason,
   BackofficeCodeMailLookupResponse,
   BackofficeUserDetailResponse,
   BackofficeUserSessionEndReason,
@@ -25,6 +27,16 @@ export const SESSION_END_REASON_LABELS: Record<BackofficeUserSessionEndReason, s
   MEMBER_REQUEST: '회원 요청',
   TAKEOVER_SUSPECTED: '계정 도용 의심',
   SECURITY_RESPONSE: '보안 사고 대응',
+};
+
+export const ACADEMIC_GRANT_KIND_LABELS: Record<BackofficeAcademicGrantKind, string> = {
+  COLLEGE: '단과대',
+  BIRTH_YEAR: '출생 연도',
+};
+
+export const ACADEMIC_GRANT_REASON_LABELS: Record<BackofficeAcademicGrantReason, string> = {
+  MEMBER_REQUEST: '회원 요청',
+  REVIEW_FINDING: '신고·불일치 검토',
 };
 
 export const MEMBER_STATUS: Record<Member['status'], { label: string; meaning: Meaning }> = {
@@ -81,6 +93,7 @@ const ACCOUNT_CHANGE_LABELS: Readonly<Record<string, string>> = {
   SYNTHETIC_ACCOUNT_CREATED: '점검 계정 만듦',
   SYNTHETIC_PASSWORD_RESET: '점검 계정 비밀번호 재설정',
   SESSIONS_ENDED_BY_OPERATOR: '운영자가 접속을 모두 끝냄',
+  ACADEMIC_CHANGE_GRANTED: '운영자가 학업 변경 기회를 엶',
 };
 
 const ACTOR_LABELS: Readonly<Record<string, string>> = {

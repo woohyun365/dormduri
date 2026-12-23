@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackofficePermission } from '@repo/shared/backoffice';
 import {
@@ -68,6 +68,16 @@ describe('/users/:id', () => {
     expect(String(query)).toBe('purpose=SUPPORT_HANDLING');
     expect(screen.getByRole('region', { name: '푸른고래' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '닉네임 검토' })).toBeNull();
+  });
+
+  it('offers each action only with its permission', async () => {
+    await open({ purpose: 'SUPPORT_HANDLING' }, { without: ['admin:user:academic-grant'] });
+    expect(screen.getByRole('button', { name: '모든 접속 끝내기' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '학업 변경 기회 열기' })).toBeNull();
+    cleanup();
+    await open({ purpose: 'SUPPORT_HANDLING' }, { without: ['admin:user:session-end'] });
+    expect(screen.queryByRole('button', { name: '모든 접속 끝내기' })).toBeNull();
+    expect(screen.getByRole('button', { name: '학업 변경 기회 열기' })).toBeInTheDocument();
   });
 
   it('offers to close the review only from a review, with its permission', async () => {

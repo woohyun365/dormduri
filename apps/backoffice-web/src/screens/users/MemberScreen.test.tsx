@@ -15,6 +15,9 @@ import {
 } from '@/ui/__stories__/user-fixtures';
 import { MemberScreen } from './MemberScreen';
 
+const passkey = vi.hoisted(() => ({ startAuthentication: vi.fn(), startRegistration: vi.fn() }));
+vi.mock('@simplewebauthn/browser', () => passkey);
+
 // One member (operator-access.md OA-R7, OA-R12): the actions say their result in place, because another read would record
 // another view, and an ended session takes the member off the screen.
 
@@ -35,8 +38,17 @@ const calls = () =>
   ]);
 
 const show = (props: Partial<Parameters<typeof MemberScreen>[0]> = {}) =>
-  render(<MemberScreen detail={member} canEndSessions reviewItemId={null} {...props} />);
+  render(
+    <MemberScreen
+      detail={member}
+      canEndSessions
+      canGrantAcademicChange
+      reviewItemId={null}
+      {...props}
+    />,
+  );
 const END = { name: '모든 접속 끝내기' };
+const GRANT = { name: '학업 변경 기회 열기' };
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
@@ -45,6 +57,7 @@ afterEach(() => {
   act(() => showSessionEnd(null));
   expect(router.refresh).not.toHaveBeenCalled();
   fetchMock.mockReset();
+  passkey.startAuthentication.mockReset();
 });
 
 describe('MemberScreen', () => {
@@ -76,8 +89,58 @@ describe('MemberScreen', () => {
     expect(await screen.findByText(/끝낼 접속이 없었습니다\./u)).toBeInTheDocument();
   });
 
+  it('opens one academic change after the passkey is confirmed, and says nobody tells the member', async () => {
+    passkey.startAuthentication.mockResolvedValue({ id: 'credential' });
+    fetchMock
+      .mockResolvedValueOnce(respond(403, { error: { code: 'reauthentication_required' } }))
+      .mockResolvedValueOnce(respond(200, { challengeId: 'c', options: {} }))
+      .mockResolvedValueOnce(respond(200, {}))
+      .mockResolvedValueOnce(respond(200, { kind: 'BIRTH_YEAR' }));
+    show();
+    expect(screen.getByRole('region', { name: '푸른고래' })).toHaveTextContent(
+      '회원에게 알림이 가지 않으니, 연 뒤 문의 답변으로 알려 주세요.',
+    );
+    await userEvent.click(screen.getByRole('button', GRANT));
+    const dialog = screen.getByRole('alertdialog', GRANT);
+    await userEvent.selectOptions(within(dialog).getByLabelText('무엇을 고치게 할지'), '출생 연도');
+    await userEvent.selectOptions(within(dialog).getByLabelText('사유'), '회원 요청');
+    await userEvent.click(within(dialog).getByRole('button', { name: '기회 열기' }));
+    const result = await screen.findByText(/출생 연도를 한 번 고칠 기회를 열었습니다\./u);
+    expect(result).toHaveFocus();
+    expect(result).toHaveTextContent('문의 답변으로 알려 주세요.');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    const sent = [
+      `/api/users/${MEMBER_ID}/academic-grants`,
+      { kind: 'BIRTH_YEAR', reason: 'MEMBER_REQUEST' },
+    ];
+    expect([calls()[0], calls()[3]]).toEqual([sent, sent]);
+    expect(calls()).toHaveLength(4);
+  });
+
+  it('asks what and why before it opens a change, and says what a refusal means', async () => {
+    fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+    show();
+    await userEvent.click(screen.getByRole('button', GRANT));
+    const dialog = screen.getByRole('alertdialog', GRANT);
+    const open = within(dialog).getByRole('button', { name: '기회 열기' });
+    await userEvent.click(open);
+    await userEvent.selectOptions(within(dialog).getByLabelText('무엇을 고치게 할지'), '단과대');
+    await userEvent.click(open);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await userEvent.selectOptions(within(dialog).getByLabelText('사유'), '신고·불일치 검토');
+    await userEvent.click(open);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '이미 연 기회가 있거나, 기회 없이도 고칠 수 있거나, 탈퇴한 회원입니다.',
+    );
+    expect(calls()).toEqual([
+      [`/api/users/${MEMBER_ID}/academic-grants`, { kind: 'COLLEGE', reason: 'REVIEW_FINDING' }],
+    ]);
+  });
+
   it('offers no action without its permission', () => {
-    show({ canEndSessions: false });
+    show({ canEndSessions: false, canGrantAcademicChange: false });
+    expect(screen.queryByRole('button', GRANT)).toBeNull();
+    expect(screen.queryByText(/문의 답변으로 알려 주세요/u)).toBeNull();
     expect(screen.queryByRole('button', END)).toBeNull();
     expect(screen.queryByRole('button', { name: '문제 없음으로 닫기' })).toBeNull();
   });

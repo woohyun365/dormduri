@@ -22,6 +22,7 @@ export const activeCaseOperator: ActiveSession = {
       ...activeSupportOperator.session.permissions,
       'admin:user:read',
       'admin:user:session-end',
+      'admin:user:academic-grant',
       'admin:moderation:term-write',
       'admin:moderation:nickname-review',
     ],

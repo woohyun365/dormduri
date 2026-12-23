@@ -48,6 +48,7 @@ export default async function MemberPage({
       key={detail.data.user.id}
       detail={detail.data}
       canEndSessions={hasPermission(session, 'admin:user:session-end')}
+      canGrantAcademicChange={hasPermission(session, 'admin:user:academic-grant')}
       reviewItemId={reviewItemId}
     />
   );

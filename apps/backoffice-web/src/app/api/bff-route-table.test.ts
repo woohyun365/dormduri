@@ -563,6 +563,12 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     body: { reason: 'MEMBER_REQUEST' },
     upstreamBody: { endedSessionCount: 2 },
   },
+  'users/[userId]/academic-grants': {
+    access: 'session',
+    upstream: `/users/${ID}/academic-grants`,
+    body: { kind: 'COLLEGE', reason: 'MEMBER_REQUEST' },
+    upstreamBody: { kind: 'COLLEGE' },
+  },
   'moderation/terms': {
     access: 'session',
     upstream: '/moderation/terms',

@@ -45,7 +45,13 @@ type Found =
  * instead of on another page, which would record a second view. The value and the result stay in this component (no URL, no
  * storage) and go away when the session ends.
  */
-export function MemberSearchScreen({ canEndSessions }: { readonly canEndSessions: boolean }) {
+export function MemberSearchScreen({
+  canEndSessions,
+  canGrantAcademicChange,
+}: {
+  readonly canEndSessions: boolean;
+  readonly canGrantAcademicChange: boolean;
+}) {
   const failure = useFailure();
   const ended = useSessionEnd();
   const [kind, setKind] = useState<LookupKind>('email');
@@ -193,6 +199,7 @@ export function MemberSearchScreen({ canEndSessions }: { readonly canEndSessions
           key={found.detail.user.id}
           detail={found.detail}
           canEndSessions={canEndSessions}
+          canGrantAcademicChange={canGrantAcademicChange}
         />
       ) : null}
       {found?.kind === 'code-mail' ? <CodeMailRecords codeMail={found.codeMail} /> : null}

@@ -7,5 +7,10 @@ export default async function MemberSearchPage() {
   if (!hasPermission(session, 'admin:user:read')) {
     return <Forbidden title="회원 찾기" />;
   }
-  return <MemberSearchScreen canEndSessions={hasPermission(session, 'admin:user:session-end')} />;
+  return (
+    <MemberSearchScreen
+      canEndSessions={hasPermission(session, 'admin:user:session-end')}
+      canGrantAcademicChange={hasPermission(session, 'admin:user:academic-grant')}
+    />
+  );
 }

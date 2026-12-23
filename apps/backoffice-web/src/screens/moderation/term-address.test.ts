@@ -16,7 +16,7 @@ describe('the address of 금칙어 사전', () => {
   });
 
   // The API refuses a filter it does not know, which would open the error screen instead of the list.
-  it.each([
+  it.each<Record<string, string>>([
     { text: '!!' },
     { text: ' ♥ ' },
     { text: '가'.repeat(101) },

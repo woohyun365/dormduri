@@ -2,22 +2,26 @@
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
+  BackofficeAcademicGrantRequest,
+  BackofficeAcademicGrantResponse,
   BackofficeUserDetailResponse,
   BackofficeUserSessionEndReason,
   BackofficeUserSessionEndResponse,
   NicknameReviewDismissResponse,
 } from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
+import { withReauthentication } from '@/client/passkeys';
 import { noteReviewClosed } from '@/screens/moderation/closed-reviews';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { formatKstDetail, formatKstShort, formatWait } from '@/ui/format';
 import { Notice } from '@/ui/Notice';
-import { success, useFailure, type ResultMessage } from '@/ui/result-message';
+import { failureText, success, useFailure, type ResultMessage } from '@/ui/result-message';
 import { StatusBadge } from '@/ui/status';
 import { EmailText, TimeText } from '@/ui/text';
+import { AcademicGrantDialog } from './AcademicGrantDialog';
 import { EndSessionsDialog } from './EndSessionsDialog';
-import { MEMBER_STATUS } from './member-labels';
+import { ACADEMIC_GRANT_KIND_LABELS, MEMBER_STATUS } from './member-labels';
 import { MemberRecords } from './MemberRecords';
 
 type Row = readonly [label: string, value: ReactNode];
@@ -45,16 +49,18 @@ const time = (iso: string | null) => <TimeText text={formatKstDetail(iso)} />;
 export function MemberDetail({
   detail,
   canEndSessions,
+  canGrantAcademicChange,
   reviewItemId = null,
 }: {
   readonly detail: BackofficeUserDetailResponse;
   readonly canEndSessions: boolean;
+  readonly canGrantAcademicChange: boolean;
   readonly reviewItemId?: string | null;
 }) {
   const { user, login } = detail;
   const failure = useFailure();
-  const [confirming, setConfirming] = useState(false);
-  const [pending, setPending] = useState<'sessions' | 'review' | null>(null);
+  const [confirming, setConfirming] = useState<'sessions' | 'academic' | null>(null);
+  const [pending, setPending] = useState<'sessions' | 'academic' | 'review' | null>(null);
   const [dialogFailure, setDialogFailure] = useState<ResultMessage | null>(null);
   const [message, setMessage] = useState<ResultMessage | null>(null);
   const [reviewMessage, setReviewMessage] = useState<ResultMessage | null>(null);
@@ -63,6 +69,11 @@ export function MemberDetail({
   useEffect(() => {
     if (message) resultRef.current?.focus();
   }, [message]);
+
+  const confirm = (action: 'sessions' | 'academic') => {
+    setDialogFailure(null);
+    setConfirming(action);
+  };
 
   async function endSessions(reason: BackofficeUserSessionEndReason) {
     setPending('sessions');
@@ -74,13 +85,38 @@ export function MemberDetail({
     );
     setPending(null);
     if (!result.ok) return setDialogFailure(failure(result.code));
-    setConfirming(false);
+    setConfirming(null);
     const { endedSessionCount } = result.data;
     setMessage(
       success(
         endedSessionCount
           ? `접속 ${endedSessionCount}개를 끝냈습니다. 계정 상태는 그대로라 회원은 다시 로그인할 수 있습니다.`
           : '끝낼 접속이 없었습니다. 회원은 지금 어느 기기에도 로그인해 있지 않습니다.',
+      ),
+    );
+  }
+
+  async function grantAcademicChange(grant: BackofficeAcademicGrantRequest) {
+    setPending('academic');
+    setMessage(null);
+    setDialogFailure(null);
+    const result = await withReauthentication(() =>
+      postBff<BackofficeAcademicGrantResponse>(`/api/users/${user.id}/academic-grants`, grant),
+    );
+    setPending(null);
+    if (!result.ok) {
+      return setDialogFailure(
+        result.code === 'conflict'
+          ? failureText(
+              '열지 못했습니다. 이미 연 기회가 있거나, 기회 없이도 고칠 수 있거나, 탈퇴한 회원입니다.',
+            )
+          : failure(result.code),
+      );
+    }
+    setConfirming(null);
+    setMessage(
+      success(
+        `${ACADEMIC_GRANT_KIND_LABELS[result.data.kind]}를 한 번 고칠 기회를 열었습니다. 회원에게 알림이 가지 않으니 문의 답변으로 알려 주세요.`,
       ),
     );
   }
@@ -182,6 +218,21 @@ export function MemberDetail({
                 : []),
             ]}
           />
+          {canGrantAcademicChange ? (
+            <div className="flex flex-col items-start gap-2 border-t border-stroke-subtle pt-4">
+              <Button
+                tone="secondary"
+                disabled={pending !== null}
+                onClick={() => confirm('academic')}
+              >
+                학업 변경 기회 열기
+              </Button>
+              <p className="text-caption text-fg-description">
+                회원이 단과대나 출생 연도를 한 번 고칠 수 있게 합니다. 회원에게 알림이 가지 않으니,
+                연 뒤 문의 답변으로 알려 주세요.
+              </p>
+            </div>
+          ) : null}
         </Card>
         <Card id="member-login" title="로그인">
           <Rows
@@ -223,10 +274,7 @@ export function MemberDetail({
               tone="danger"
               className="self-start"
               disabled={pending !== null}
-              onClick={() => {
-                setDialogFailure(null);
-                setConfirming(true);
-              }}
+              onClick={() => confirm('sessions')}
             >
               모든 접속 끝내기
             </Button>
@@ -234,12 +282,20 @@ export function MemberDetail({
         </Card>
       </div>
       <MemberRecords detail={detail} />
-      {confirming ? (
+      {confirming === 'academic' ? (
+        <AcademicGrantDialog
+          pending={pending === 'academic'}
+          failure={dialogFailure}
+          onGrant={(grant) => void grantAcademicChange(grant)}
+          onClose={() => setConfirming(null)}
+        />
+      ) : null}
+      {confirming === 'sessions' ? (
         <EndSessionsDialog
           pending={pending === 'sessions'}
           failure={dialogFailure}
           onEnd={(reason) => void endSessions(reason)}
-          onClose={() => setConfirming(false)}
+          onClose={() => setConfirming(null)}
         />
       ) : null}
     </>
