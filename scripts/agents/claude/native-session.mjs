@@ -2366,6 +2366,12 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
 // not ignored or a file its read scope names). Every other write is left alone. It never allows. Bash and other tools
 // do not reach it, and a missing or failed hook lets the write through, so the collector still refuses unattributable
 // changes at settlement.
+// What a hook past its time limit does is the host's to decide: an ordinary tool call goes on to the permission checks,
+// a call from code (Code Mode) is refused. This entry alone sets `onFailure: "continue"` (.claude/settings.json), so a
+// save goes on in both, and then the deny and the ask are both missing. The Agent and message hooks do not set it: a
+// call that went on without them would leave no attempt record or resume an ended child. To stay within the limit the
+// ask reads the records of open packets (found by the review index, review-packet-open.mjs) and of running tasks (found
+// by their marker files) only, however many have ended (umbrella D-OSS-42). The deny reads no record.
 export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {}) {
   const input = event?.tool_input ?? {};
   const target = event?.tool_name === 'NotebookEdit' ? input.notebook_path : input.file_path;
