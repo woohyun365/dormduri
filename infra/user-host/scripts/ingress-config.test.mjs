@@ -222,6 +222,7 @@ test('every opened BFF prefix ends in a slash after a dynamic segment and its pa
     '/api/notices/',
     '/api/notifications/',
     '/api/reports/',
+    '/api/support/tickets/',
   ]);
   for (const prefix of bff.prefix) {
     assert.ok(prefix.endsWith('/'), prefix);
