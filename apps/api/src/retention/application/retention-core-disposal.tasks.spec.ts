@@ -18,6 +18,7 @@ function makeTx() {
     retainedIdentity: { findFirst: vi.fn().mockResolvedValue(null) },
     archiveJob: { findFirst: vi.fn().mockResolvedValue(null) },
     retentionAccessLog: { findFirst: vi.fn().mockResolvedValue(null) },
+    registrationBlock: { findFirst: vi.fn().mockResolvedValue(null) },
     dataDisposalRecord: { findFirst: vi.fn().mockResolvedValue(null) },
   };
 }
@@ -36,6 +37,7 @@ describe('RETENTION_CORE_DISPOSAL_TASKS', () => {
       'detached-archive-job',
       'retention-case',
       'retention-access-log',
+      'registration-block',
       'data-disposal-record',
     ]);
   });
@@ -45,6 +47,7 @@ describe('RETENTION_CORE_DISPOSAL_TASKS', () => {
     ['retained-identity-anchor', '"RetainedIdentity"'],
     ['detached-archive-job', '"ArchiveJob"'],
     ['retention-access-log', '"RetentionAccessLog"'],
+    ['registration-block', '"RegistrationBlock"'],
   ] as const)(
     '%s는 지금 시각·한도·작업 이름으로 한 batch를 지우고 지운 행 수를 돌려준다',
     async (name, table) => {

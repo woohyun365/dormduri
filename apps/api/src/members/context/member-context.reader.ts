@@ -32,6 +32,19 @@ export function findActiveMemberContext(
   return findActiveMemberAccountContext(client, userId);
 }
 
+// When the member withdrew; null for a member who has not, and for an id without an account row. A withdrawn account has
+// no profile basics, so `findMemberContext` reads it as null too.
+export async function findMemberWithdrawnAt(
+  client: MemberContextClient,
+  userId: string,
+): Promise<Date | null> {
+  const row = await client.userAccount.findUnique({
+    where: { id: userId },
+    select: { deletedAt: true },
+  });
+  return row?.deletedAt ?? null;
+}
+
 const memberWithIdentitiesSelect = {
   id: true,
   emailVerifiedAt: true,

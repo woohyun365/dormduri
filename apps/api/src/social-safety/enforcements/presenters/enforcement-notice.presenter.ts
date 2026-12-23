@@ -49,7 +49,7 @@ const sanctionTexts: Record<SanctionRecord['kind'], NoticeText> = {
   },
   CONTENT_RESTRICTION: {
     actionType: 'CONTENT_RESTRICTION',
-    scope: '룸메 탐색/매칭',
+    scope: '룸메 찾기·매칭',
     seasonal: true,
     basis: '위반이 확인된 콘텐츠나 프로필을 필요한 범위에서 제한해요.',
   },

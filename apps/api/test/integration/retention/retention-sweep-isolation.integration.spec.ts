@@ -32,11 +32,13 @@ const FAILING_TASK = 'auth-login-attempt';
 const RETENTION_SWEEP_TASKS = [
   'thread-retention-activation',
   'archive-job-retry',
+  'safety-retention-request',
   'retained-vault-object',
   'retained-identity-anchor',
   'detached-archive-job',
   'retention-case',
   'retention-access-log',
+  'registration-block',
   'data-disposal-record',
   'auth-expired-session',
   'auth-verification-code',

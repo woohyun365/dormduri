@@ -66,6 +66,7 @@ describe('RetentionSweepService', () => {
       'detached-archive-job',
       'retention-case',
       'retention-access-log',
+      'registration-block',
       'data-disposal-record',
     ]);
   });

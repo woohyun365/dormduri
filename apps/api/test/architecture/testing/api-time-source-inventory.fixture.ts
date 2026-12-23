@@ -178,6 +178,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'enforcement notice cursor decodes an ISO updatedAt timestamp string for pagination only.',
   }),
   entry({
+    path: 'src/social-safety/enforcements/policies/registration-block.policy.ts',
+    owner: 'social-safety/enforcements',
+    category: 'date-arithmetic',
+    rationale:
+      'registration block ends are derived from the explicit deletion time and sanction ends.',
+  }),
+  entry({
     path: 'src/social-safety/reports/commands/create-report.command.ts',
     owner: 'social-safety/reports',
     category: 'date-arithmetic',
