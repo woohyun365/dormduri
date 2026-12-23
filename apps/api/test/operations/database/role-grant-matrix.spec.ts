@@ -564,6 +564,8 @@ describe('DB role grant table', () => {
       'UserNotification,backoffice_runtime,INSERT,',
       'NotificationOutboxEvent,backoffice_runtime,SELECT,id',
       'NotificationOutboxEvent,backoffice_runtime,INSERT,',
+      'NotificationMailOutboxEvent,backoffice_runtime,SELECT,id',
+      'NotificationMailOutboxEvent,backoffice_runtime,INSERT,',
       'AuthMailOutboxEvent,backoffice_runtime,SELECT,id verificationCodeId status attemptCount providerErrorCategory createdAt completedAt',
       'UserAccount,backoffice_runtime,SELECT,id email emailNormalized emailVerifiedAt status suspendedUntil kind deletedAt createdAt',
       'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType operatorAuditEventId createdAt',

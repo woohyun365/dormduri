@@ -104,7 +104,7 @@
 - 메일은 처리 가능 시각을 늦춰 넣어 아직 처리 가능 시각이 오지 않은 안내 메일 전체로 초당 5통씩 처리 가능해진다. 한 sweep이
   판 둘을 찾거나 앞 판의 메일이 아직 줄 서 있으면 새 판의 메일은 줄 선 마지막 안내 메일의 1초 뒤부터 시작한다. API가 멈춘
   사이 처리 가능 시각이 지난 메일은 다시 뜬 dispatcher가 tick마다 집는 수만큼(production 초당 10통) 보내므로 SES 발송률은
-  그 수와 대조한다([SES release gate](../../infra/aws/ses-setup-checklist.md#release-gate)). 인증 메일
+  그 수에 문의 메일 dispatcher의 수(초당 5통)를 더한 값과 대조한다([SES release gate](../../infra/aws/ses-setup-checklist.md#release-gate)). 인증 메일
   dispatcher가 같은 경로로 보낸다(재시도·`api_auth_mail_dispatch_total`·경보는
   [Auth mail delivery](auth-session.md#auth-mail-delivery)). 이용약관·처리방침 메일은 새 판 주소
   (`https://dormduri.com/terms?version=<시행일>` 같은 것) link 하나를 두고, 공개 화면이 없는 개인정보 수집·이용 동의·만 14세 이상

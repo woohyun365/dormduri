@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AUTH_MAIL_SITE_LABEL,
   formatExpiresIn,
   formatLegalNoticeDate,
   splitChangeSummary,
   subjectParticle,
   type AuthMailInput,
 } from './auth-mail-content.js';
+import { MAIL_SITE_LABEL } from '../../platform/mail/mail-content.js';
 import { renderAuthMail } from './auth-mail-render.js';
 
 const CODE = '482913';
@@ -133,9 +133,9 @@ describe('renderAuthMail', () => {
       expect(mail.html).toContain('<meta name="color-scheme" content="light">');
       expect(mail.html).toContain(':root{color-scheme:light;}');
       expect(mail.html).not.toMatch(/prefers-color-scheme|data-palette/u);
-      expect(mail.html).toContain(`>${AUTH_MAIL_SITE_LABEL}</p>`);
+      expect(mail.html).toContain(`>${MAIL_SITE_LABEL}</p>`);
       expect(mail.html).not.toMatch(/공식 서비스|독립/u);
-      expect(mail.text.endsWith(`--\n${AUTH_MAIL_SITE_LABEL}`)).toBe(true);
+      expect(mail.text.endsWith(`--\n${MAIL_SITE_LABEL}`)).toBe(true);
     },
   );
 
@@ -188,7 +188,7 @@ describe('renderAuthMail', () => {
     expect(linksOf(mail.html)).toEqual([]);
     expect(mail.html).not.toMatch(/<a[\s>]|href=|보기/u);
     expect(mail.text).not.toMatch(/https?:|보기/u);
-    expect(mail.text.endsWith(`--\n${AUTH_MAIL_SITE_LABEL}`)).toBe(true);
+    expect(mail.text.endsWith(`--\n${MAIL_SITE_LABEL}`)).toBe(true);
   });
 
   it('escapes document words and the address in the HTML', () => {

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthMailDispatcherService } from '../../../src/auth/mail/auth-mail-dispatcher.service.js';
 import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
 import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
+import { NotificationMailDispatcherService } from '../../../src/notifications/mail/notification-mail-dispatcher.service.js';
 import { NotificationOutboxDispatcherService } from '../../../src/notifications/outbox/notification-dispatcher.service.js';
 import { DatabaseTableStatsService } from '../../../src/platform/database/database-table-stats.service.js';
 import { ManagedPrismaClient } from '../../../src/platform/database/prisma.service.js';
@@ -18,6 +19,7 @@ import { cleanupIntegrationTestResources } from '../_support/integration-suite.j
 const WORKERS = [
   AuthMailDispatcherService,
   NotificationOutboxDispatcherService,
+  NotificationMailDispatcherService,
   LifecycleSweepService,
   RetentionSweepScheduler,
   DatabaseTableStatsService,

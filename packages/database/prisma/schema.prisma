@@ -2129,7 +2129,7 @@ enum NoticeSeverity {
 // that actorUserId is null unless actorType is USER, and the partial index of unread notifications
 // [recipientUserId, createdAt, id] WHERE readAt IS NULL: Prisma does not model either.
 model UserNotification {
-  id              String                   @id @default(cuid())
+  id              String                       @id @default(cuid())
   recipientUserId String
   kind            NotificationKind
   actorType       NotificationActorType
@@ -2141,11 +2141,12 @@ model UserNotification {
   targetId        String
   // State, category and time only, checked against the payload schema of the kind.
   payload         Json
-  readAt          DateTime?                @db.Timestamptz(3)
-  createdAt       DateTime                 @default(now()) @db.Timestamptz(3)
-  recipient       UserAccount              @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
-  actor           UserAccount?             @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  readAt          DateTime?                    @db.Timestamptz(3)
+  createdAt       DateTime                     @default(now()) @db.Timestamptz(3)
+  recipient       UserAccount                  @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  actor           UserAccount?                 @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
   outboxEvent     NotificationOutboxEvent?
+  mailOutboxEvent NotificationMailOutboxEvent?
 
   @@unique([recipientUserId, sourceEventKey])
   @@index([recipientUserId, createdAt, id])
@@ -2168,6 +2169,22 @@ model NotificationOutboxEvent {
   notification    UserNotification         @relation(fields: [notificationId], references: [id], onDelete: Cascade)
 
   @@index([status, availableAt, createdAt, id])
+}
+
+// A notification whose mail copy waits to be sent (NI-R17, docs/policies/support-communication.md SC-R5). It holds no
+// address and no text: the mail dispatcher reads the member's choice and address when it sends, then deletes this row,
+// also when it sends nothing or gives up.
+model NotificationMailOutboxEvent {
+  id             String           @id @default(cuid())
+  notificationId String           @unique
+  availableAt    DateTime         @default(now()) @db.Timestamptz(3)
+  sendAttempts   Int              @default(0)
+  lockedAt       DateTime?        @db.Timestamptz(3)
+  lockedBy       String?
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  notification   UserNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([availableAt, createdAt, id])
 }
 
 model SeasonMatchHistoryEntryRetentionLink {

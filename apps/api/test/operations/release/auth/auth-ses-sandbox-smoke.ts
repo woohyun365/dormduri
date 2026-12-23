@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import type { EmailSender } from '../../../../src/auth/adapters/email/email-sender.interface.js';
-import { SesEmailSenderError } from '../../../../src/auth/adapters/email/ses-email-error.js';
+import { SesEmailSenderError } from '../../../../src/platform/mail/ses-email-error.js';
 import { SesEmailSenderService } from '../../../../src/auth/adapters/email/ses-email-sender.service.js';
 
 // The SES sandbox smoke sends the auth mails through the production sender: the password change

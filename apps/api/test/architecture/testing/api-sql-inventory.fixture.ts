@@ -79,6 +79,20 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'chat realtime dispatcher claims bounded publishable events without double-claiming rows.',
   }),
   sqlEntry({
+    path: 'prisma/sql/claimNotificationMailOutboxEvents.sql',
+    owner: 'notifications/mail',
+    category: 'worker-claim',
+    requiredPatterns: [
+      /FROM\s+"NotificationMailOutboxEvent"/i,
+      /ORDER\s+BY\s+"availableAt"\s+ASC,\s*"createdAt"\s+ASC,\s*"id"\s+ASC/i,
+      /LIMIT\s+\$4/i,
+      skipLockedPattern,
+      /"lockedAt"\s+=\s+\$1/i,
+      /"lockedBy"\s+=\s+\$3/i,
+    ],
+    rationale: 'notification mail dispatcher uses a bounded SKIP LOCKED lease claim.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/claimNotificationOutboxEvents.sql',
     owner: 'notifications/outbox',
     category: 'worker-claim',

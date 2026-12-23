@@ -2,12 +2,12 @@
 // declared with color-scheme so apps that honor it keep the light colors in dark mode. One style block
 // holds the narrow rules and keep-all line breaking; the same values are inline where a stripped
 // block matters.
-import { escapeHtml, px, type AuthMailTheme } from './auth-mail-theme.js';
+import { escapeHtml, px, type MailTheme } from './mail-theme.js';
 
-export function renderAuthMailDocument(input: {
+export function renderMailDocument(input: {
   subject: string;
   preheader: string;
-  theme: AuthMailTheme;
+  theme: MailTheme;
   /** Extra rules for narrow mail apps (max-width 480px). */
   narrowRules: string;
   body: string;

@@ -1,16 +1,18 @@
 import type { ConfigType } from '@nestjs/config';
 import { SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { describe, expect, it, vi } from 'vitest';
-import emailConfig from './email.config.js';
-import { SesEmailSenderError } from './ses-email-error.js';
+import emailConfig from '../../../platform/mail/email.config.js';
+import { SesEmailSenderError } from '../../../platform/mail/ses-email-error.js';
+import {
+  resolveSesEmailConfig,
+  type SesEmailClient,
+} from '../../../platform/mail/ses-mail-transport.js';
 import {
   SesEmailSenderService,
   buildLegalRevisionNoticeEmailInput,
   buildPasswordChangedEmailInput,
   buildPasswordResetEmailInput,
   buildVerificationCodeEmailInput,
-  resolveSesEmailConfig,
-  type SesEmailClient,
 } from './ses-email-sender.service.js';
 
 const settings = {
