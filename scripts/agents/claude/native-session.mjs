@@ -2009,6 +2009,37 @@ function launchedAgentId(task) {
     return undefined;
   }
 }
+// The tasks a stopped child can be bound to: the one its transcript names, otherwise the running ones. An ended task
+// already has its stop.
+function stoppedTaskIds(base, event) {
+  try {
+    const named = transcriptTaskId(event.agent_transcript_path);
+    if (named !== undefined) return [named];
+  } catch {
+    /* An unreadable transcript names no task. */
+  }
+  return runningTaskIds(base);
+}
+// The tasks that can hold the child a message names. A name that is not a child id (a session name with Korean letters)
+// holds none; a session name in ASCII looks like a child without a transcript. Without a named task only the running
+// ones are read, unless the child is known to have ended (its stop record) or its transcript cannot be read: then every
+// task is read, so an ended registered child still refuses the message.
+function messagedTaskIds(base, event) {
+  const { transcript_path: parent, session_id: sessionId, tool_input: input } = event;
+  const child = input?.to;
+  if (typeof child !== 'string' || !CHILD_ID.test(child)) return [];
+  let named;
+  try {
+    check(typeof parent === 'string' && uuid.test(sessionId ?? ''), 'child transcript path');
+    named = transcriptTaskId(join(dirname(parent), sessionId, 'subagents', `agent-${child}.jsonl`));
+  } catch {
+    return taskIds(base);
+  }
+  if (named !== undefined) return [named];
+  return existsSync(join(base, 'pending-stops', `${sessionId}-${child}.json`))
+    ? taskIds(base)
+    : runningTaskIds(base);
+}
 function stopped(event, root) {
   check(
     uuid.test(event.session_id) &&
@@ -2024,7 +2055,7 @@ function stopped(event, root) {
   const pendingPath = join(pendingDir, `${event.session_id}-${event.agent_id}.json`);
   if (!existsSync(pendingPath))
     writeFileSync(pendingPath, JSON.stringify(event), { flag: 'wx', mode: 0o600 });
-  const matches = readableTasks(root, taskIds(base)).filter(
+  const matches = readableTasks(root, stoppedTaskIds(base, event)).filter(
     (task) =>
       task.record.sessionId === event.session_id &&
       existsSync(join(task.dir, 'launch.json')) &&
@@ -2196,17 +2227,41 @@ function globReach(base, branch) {
   );
 }
 const FIRST_ROW_LIMIT = 4 * 1024 * 1024;
-function firstTranscriptRow(path) {
+function transcriptHead(path) {
   const fd = openSync(path, 'r');
   try {
     const buffer = Buffer.alloc(FIRST_ROW_LIMIT);
     const read = readSync(fd, buffer, 0, FIRST_ROW_LIMIT, 0);
-    const text = buffer.subarray(0, read).toString('utf8');
-    const end = text.indexOf('\n');
-    return JSON.parse(end === -1 ? text : text.slice(0, end));
+    return buffer.subarray(0, read).toString('utf8');
   } finally {
     closeSync(fd);
   }
+}
+const firstTranscriptRow = (path) => JSON.parse(transcriptHead(path).split('\n', 1)[0]);
+function rowPrompt(row) {
+  const content = row?.message?.content;
+  return typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map((part) => (part?.type === 'text' ? part.text : '')).join('')
+      : '';
+}
+// The task a child's own transcript names: a registered prompt ends with the task marker, and it is the first `user`
+// row, which other rows may precede. Undefined without a transcript or without a marker. A transcript that cannot be read
+// as far as that row throws.
+function transcriptTaskId(path) {
+  let head;
+  try {
+    head = transcriptHead(path);
+  } catch (error) {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  }
+  for (const line of head.split('\n')) {
+    const row = JSON.parse(line);
+    if (row?.type === 'user') return marker.exec(rowPrompt(row))?.[1];
+  }
+  throw new Error('child transcript without a user row');
 }
 function reviewReadTask(root, event) {
   try {
@@ -2218,14 +2273,7 @@ function reviewReadTask(root, event) {
     const row = firstTranscriptRow(
       join(dirname(parent), sessionId, 'subagents', `agent-${agentId}.jsonl`),
     );
-    const content = row?.message?.content;
-    const prompt =
-      typeof content === 'string'
-        ? content
-        : Array.isArray(content)
-          ? content.map((part) => (part?.type === 'text' ? part.text : '')).join('')
-          : '';
-    const [, taskId, digest] = marker.exec(prompt) ?? [];
+    const [, taskId, digest] = marker.exec(rowPrompt(row)) ?? [];
     check(taskId !== undefined, 'review read marker');
     const task = loadTask(root, taskId);
     const role = task.record.input.nativeRequest.task.role;
@@ -2428,7 +2476,7 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
   if (event?.hook_event_name === 'PreToolUse' && event.tool_name === 'SendMessage') {
     const base = resolveArtifactPath(root, ['claude-native'], {});
     if (existsSync(base))
-      for (const task of readableTasks(root, taskIds(base))) {
+      for (const task of readableTasks(root, messagedTaskIds(base, event))) {
         if (task.record.sessionId !== event.session_id) continue;
         // A background launch and a foreground completion both bind the child; neither may resume.
         const bound = ['launch.json', 'completion.json']

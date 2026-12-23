@@ -3579,6 +3579,93 @@ test('a damaged task is skipped by the message guard but its completion is refus
   );
 });
 
+// The rows of the first user turn a child transcript can show, and whether they name the child's task.
+const userRow = (content) => `${JSON.stringify({ type: 'user', message: { content } })}\n`;
+const attachment = `${JSON.stringify({ type: 'attachment' })}\n`;
+const CHILD_TRANSCRIPTS = [
+  ['its prompt first', (prompt) => userRow(prompt), 'named'],
+  ['another row before its prompt', (prompt) => attachment + userRow(prompt), 'named'],
+  ['its prompt in text parts', (prompt) => userRow([{ type: 'text', text: prompt }]), 'named'],
+  ['a prompt without a marker', () => userRow('Do this.'), 'unnamed'],
+  ['no file', () => null, 'unnamed'],
+  ['a damaged row', (prompt) => `{\n${userRow(prompt)}`, 'unreadable'],
+  ['no row', () => '', 'unreadable'],
+  ['no user row', () => attachment, 'unreadable'],
+];
+const showTranscript = (path, content) =>
+  content === null ? rmSync(path, { force: true }) : writeFileSync(path, content);
+
+test('a message to a registered child is refused while it runs and after it ended, whatever its transcript shows (R11-2)', (t) => {
+  const f = launchedChild(t);
+  const { prompt } = f.registered.invocation;
+  const { agent_transcript_path: transcript, transcript_path: parent } = f.stop;
+  const readable = readFileSync(transcript);
+  const pending = join(
+    dirname(f.registered.evidenceDirectory),
+    'pending-stops',
+    `${f.event.session_id}-${f.agentId}.json`,
+  );
+  const decision = (event) =>
+    readDecision(handle(f, { ...f.event, tool_name: 'SendMessage', ...event }));
+  const message = { transcript_path: parent, tool_input: { to: f.agentId, message: 'resume' } };
+  for (const [name, content] of CHILD_TRANSCRIPTS) {
+    showTranscript(transcript, content(prompt));
+    assert.equal(decision(message), 'deny', `running, ${name}`);
+  }
+  writeFileSync(transcript, readable);
+  f.notify();
+  handle(f, f.stop);
+  assert.ok(existsSync(join(f.registered.evidenceDirectory, 'completion.json')), 'the child ended');
+  const stop = readFileSync(pending);
+  for (const [name, content, shown] of CHILD_TRANSCRIPTS) {
+    showTranscript(transcript, content(prompt));
+    writeFileSync(pending, stop);
+    assert.equal(decision(message), 'deny', `ended, ${name}`);
+    rmSync(pending);
+    // Without its stop record, only a transcript that is there and names no task leaves nothing that shows a registered
+    // child: the ended records are not read for it (before R11 they were, and the message was refused).
+    const expected = shown === 'unnamed' ? 'pass' : 'deny';
+    assert.equal(decision(message), expected, `ended without a stop record, ${name}`);
+  }
+  showTranscript(transcript, null);
+  assert.equal(
+    decision({ ...message, transcript_path: undefined }),
+    'deny',
+    'no parent transcript',
+  );
+  // Another session, an unknown child and a session name are no child of this session.
+  writeFileSync(transcript, readable);
+  const other = { ...message, session_id: randomUUID() };
+  assert.equal(decision(other), 'pass', 'another session');
+  for (const to of ['unknown-child', 'other-session', '조율-세션', undefined])
+    assert.equal(decision({ ...message, tool_input: { to, message: 'x' } }), 'pass', `${to}`);
+});
+
+test('the stop of a registered child is recorded on its task, whatever its transcript shows (R11-2)', (t) => {
+  const f = launchedChild(t);
+  const { prompt } = f.registered.invocation;
+  const recorded = join(f.registered.evidenceDirectory, 'stop.json');
+  const pending = join(
+    dirname(f.registered.evidenceDirectory),
+    'pending-stops',
+    `${f.event.session_id}-${f.agentId}.json`,
+  );
+  const stopWith = (content) => {
+    rmSync(recorded, { force: true });
+    rmSync(pending, { force: true });
+    showTranscript(f.stop.agent_transcript_path, content(prompt));
+    assert.deepEqual(handle(f, f.stop), {});
+    assert.ok(existsSync(pending), 'the stop itself is kept');
+    return existsSync(recorded);
+  };
+  for (const [name, content] of CHILD_TRANSCRIPTS)
+    assert.equal(stopWith(content), true, `running, ${name}`);
+  // A task that was released has no verdict to protect: its child is found by the marker alone.
+  writeFileSync(join(f.registered.evidenceDirectory, 'observation-error.json'), '{}');
+  for (const [name, content, shown] of CHILD_TRANSCRIPTS)
+    assert.equal(stopWith(content), shown === 'named', `released, ${name}`);
+});
+
 test('PostToolUse hook errors keep exit 2, which shows stderr to Claude without blocking', (t) => {
   const f = setup(t);
   const run = runHook(

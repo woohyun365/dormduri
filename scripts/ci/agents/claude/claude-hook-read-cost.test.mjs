@@ -363,8 +363,75 @@ const CASES = [
     run: (w) => search(w, '.claude', { agent_id: 'stranger' }),
   },
   {
+    name: 'a message to a session with Korean letters in its name',
+    expected: 'pass',
+    run: (w) => message(w, '조율-세션'),
+  },
+  {
+    name: 'a message to a session with an ASCII name',
+    expected: 'pass',
+    run: (w) => message(w, 'other-session'),
+  },
+  {
+    name: 'a message to an ordinary child',
+    expected: 'pass',
+    run: (w) => message(w, 'stranger'),
+  },
+  {
+    name: 'a message to a running registered child',
+    expected: 'deny',
+    run: (w) => message(w, 'live-child'),
+  },
+  {
+    name: 'the stop of a registered child',
+    hooks: [`${SETTINGS} SubagentStop knu_.* --hook`],
+    expected: true,
+    run: (w) => {
+      w.session(w.run.stop);
+      return existsSync(join(w.task.evidenceDirectory, 'completion.json'));
+    },
+  },
+  {
+    name: 'a message to an ended registered child',
+    expected: 'deny',
+    run: (w) => message(w, 'live-child'),
+  },
+  {
+    name: 'the stop of a child without a task marker',
+    expected: true,
+    run: (w) => {
+      const path = w.run.stop.agent_transcript_path.replace('live-child', 'stranger');
+      w.session({ ...w.run.stop, agent_id: 'stranger', agent_transcript_path: path });
+      return existsSync(
+        join(w.registry, 'pending-stops', `${w.run.stop.session_id}-stranger.json`),
+      );
+    },
+  },
+  {
+    name: 'the stop of a child without a transcript',
+    expected: true,
+    run: (w) => {
+      const path = w.run.stop.agent_transcript_path.replace('live-child', 'gone');
+      w.session({ ...w.run.stop, agent_id: 'gone', agent_transcript_path: path });
+      return existsSync(join(w.registry, 'pending-stops', `${w.run.stop.session_id}-gone.json`));
+    },
+  },
+  {
+    name: 'the launch of a child that stopped before it',
+    before: (w) => {
+      w.early = w.register();
+      w.session(w.early.call);
+      w.earlyRun = w.child(w.early, 'early-child');
+      w.session(w.earlyRun.stop);
+    },
+    expected: true,
+    run: (w) => {
+      w.session(w.earlyRun.launch);
+      return existsSync(join(w.early.evidenceDirectory, 'completion.json'));
+    },
+  },
+  {
     name: 'the settlement of an ended task',
-    before: (w) => w.session(w.run.stop),
     expected: [],
     run: (w) =>
       settleClaudeNativeTask(w.task.taskId, undefined, { root: w.root }).observationErrors,
@@ -436,6 +503,18 @@ function search(w, path, extra = {}) {
       },
       { root: w.root },
     ),
+  );
+}
+function message(w, to) {
+  return decision(
+    w.session({
+      hook_event_name: 'PreToolUse',
+      session_id: w.run.stop.session_id,
+      transcript_path: w.run.stop.transcript_path,
+      cwd: w.root,
+      tool_name: 'SendMessage',
+      tool_input: { to, message: 'hello' },
+    }),
   );
 }
 
@@ -532,6 +611,50 @@ const tracked = (...patterns) =>
     .filter((path) => path && existsSync(join(repo, path)));
 const text = (path) => readFileSync(join(repo, path), 'utf8');
 const head = (path) => /^---\n(.*?)\n---\n/su.exec(text(path))?.[1] ?? '';
+const unquoted = (value) => value.trim().replace(/^(['"])(.*)\1$/u, '$2');
+// What the entry point is asked for: the arguments after its name, or the whole command of another program.
+const asked = (command) => /claude:native-session (--hook.*)$/u.exec(command)?.[1] ?? command;
+
+// `<file> <event> <matcher> <arguments>` for each hook command of the settings and of the role and skill heads.
+function hookEntries() {
+  const entries = [];
+  const { hooks } = JSON.parse(text(SETTINGS));
+  for (const [event, groups] of Object.entries(hooks))
+    for (const { matcher = '*', hooks: commands } of groups)
+      for (const { command } of commands)
+        entries.push(`${SETTINGS} ${event} ${matcher} ${asked(command)}`);
+  for (const path of tracked('.claude/*.md')) {
+    const block = /^hooks:(.*(?:\n[ -].*)*)/mu.exec(head(path))?.[1];
+    if (block === undefined) continue;
+    let event;
+    let matcher;
+    const found = [];
+    for (const line of block.split('\n')) {
+      const [, named] = /^ {2}(\w+):\s*$/u.exec(line) ?? [];
+      if (named) event = named;
+      // Each list item two levels in is one matcher group.
+      if (/^ {4}- /u.test(line)) matcher = '*';
+      const [, matched] = /^\s+(?:- )?matcher:(.+)$/u.exec(line) ?? [];
+      if (matched) matcher = unquoted(matched);
+      const [, command] = /^\s+(?:- )?command:(.+)$/u.exec(line) ?? [];
+      if (command) found.push(`${path} ${event} ${matcher} ${asked(unquoted(command))}`);
+    }
+    assert.ok(
+      found.length > 0,
+      `${path}: the hooks of its head are not read; write them as a block`,
+    );
+    entries.push(...found);
+  }
+  return entries.sort();
+}
+
+test('every Claude hook entry has a read cost case, and every case names an entry that is there (R11-1)', () => {
+  assert.deepEqual(
+    [...CASES, ...SENSOR_CASES].flatMap(({ hooks = [] }) => hooks).sort(),
+    hookEntries(),
+    'add a case for a new hook entry: what it reads must not grow with finished work',
+  );
+});
 
 // The ledger sources and the sensor summary read every finished record. A person asks for them; nothing calls them.
 test('nothing that runs by itself calls the statistics over finished records (R11-5)', () => {
