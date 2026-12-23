@@ -141,7 +141,8 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   cascade가 table 소유자 권한으로 지움).
   `backoffice_runtime`이 사용자 table에서 읽는 값은 운영 요약·처리 대기 지표가 쓰는 `ReportCase`의 operational 열(`status`·`riskTier`·
   `receivedAt`), 문의 처리에 쓰는 `SupportTicket` 열·`SupportTicketMessage`, 회원 찾기와 상세가 쓰는 계정·표시 이름·로그인 실패·
-  보안 기록·변경 이력의 열이다(요청 IP·browser hash와 단과대·출생 연도 열은 없음). 쓰는 것은 문의의 상태·시각 열 UPDATE, 메시지와 회원
+  보안 기록·변경 이력의 열, 코드 메일 조회가 쓰는 `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`의 열이다(요청 IP·
+  browser hash, 단과대·출생 연도, 코드 hash·메일 본문 열은 없음). 쓰는 것은 문의의 상태·시각 열 UPDATE, 메시지와 회원
   알림(`UserNotification`·`NotificationOutboxEvent`)의 INSERT뿐이다. 알림의 내용·읽음 열은 읽지 않고, 지우는 권한은 없다
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
   계정 삭제를 나눠 사용자 table 변경을 runtime transaction으로(두 transaction 사이 실패 때 보존 없이 삭제되거나 그 반대),
@@ -166,7 +167,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   바꾼 이유: 공지는 백오피스가 소유하는 콘텐츠이고 사용자 API에는 쓰는 code가 없음(같은 재검토 조건). 출처 #1369, Owner 확인 2026-12-21. 2026-12-14
   `backoffice_runtime`은 사용자 table에서 운영 요약이 세는 열만 읽음. 바꾼 이유: 백오피스가 문의에 답하고 문의를 끝냄(재검토 조건 "백오피스
   기능이 사용자 table 열을 읽어야 할 때", 쓰기도 열 단위로 더함). 출처 #1414, Owner 확인 2026-12-22. 2026-12-22
-  `backoffice_runtime`은 회원 계정·보안 기록 table을 읽지 않음. 바꾼 이유: 백오피스가 회원을 찾고 상세를 봄(같은 재검토 조건, 읽는 열만 더함). 출처 #1412, Owner 확인 2026-12-23
+  `backoffice_runtime`은 회원 계정·보안 기록 table을 읽지 않음. 바꾼 이유: 백오피스가 회원을 찾고 상세를 봄(같은 재검토 조건, 읽는 열만 더함). 출처 #1412, Owner 확인 2026-12-23.
+  2026-12-23 `backoffice_runtime`은 코드 요청과 인증 메일 기록을 읽지 않음. 바꾼 이유: 백오피스가 메일 주소로 코드 요청과 발송 상태를 봄(같은
+  재검토 조건, 읽는 열만 더함). 출처 #1412, Owner 확인 2026-12-23
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).

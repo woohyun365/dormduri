@@ -33,7 +33,10 @@ export interface CodeMailDelivery {
 export interface CodeMailRequest {
   readonly purpose: CodeMailPurpose;
   readonly requestedAt: Date;
-  /** null when no code was made, because the request had no one to mail. */
+  /**
+   * null when the request has no code row: it had no one to mail, or the code was deleted later (removing a recovery
+   * email or withdrawing deletes the recovery codes the member asked for at any address, and keeps this request).
+   */
   readonly mail: CodeMailDelivery | null;
 }
 

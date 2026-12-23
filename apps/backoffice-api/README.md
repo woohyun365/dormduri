@@ -40,7 +40,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 | `src/legal`                                | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                                                                                       |
 | `src/notices`                              | 공지의 초안·예약·게시·수정·내림(§9)                                                                                                                                               |
 | `src/support`                              | 문의 목록·상세·답변·해결·닫기(§10)                                                                                                                                                |
-| `src/users`                                | 회원 찾기와 상세(§11)                                                                                                                                                             |
+| `src/users`                                | 회원 찾기·상세와 코드 메일 조회(§11)                                                                                                                                              |
 | `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
 | `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
 

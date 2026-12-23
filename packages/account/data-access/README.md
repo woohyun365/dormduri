@@ -22,8 +22,9 @@
   - `now`는 부르는 쪽 transaction의 DB 시각입니다.
 - `code-mail-lookup.ts`: `readCodeMail(tx, subjectKey, requestLimit, now)`가 메일 주소 하나의 최근 7일 코드 요청(100건까지)과 그 메일의
   처리 상태, 목적마다 요청 제한까지의 수를 읽습니다.
-  - 요청 기록과 코드 행은 사용자 API가 한 transaction에서 같은 시각으로 쓰므로 목적과 시각으로 잇습니다. 코드 행이 없는 요청은 보낼
-    대상이 없던 요청이라 `mail`이 `null`입니다. 제한에 막힌 요청은 행이 없고 `limits`로만 보입니다.
+  - 요청 기록과 코드 행은 사용자 API가 한 transaction에서 같은 시각으로 쓰므로 목적과 시각으로 잇습니다. 코드 행이 없는 요청은 `mail`이
+    `null`입니다. 대부분 보낼 대상이 없던 요청이고, 복구 메일을 지우거나 탈퇴해 다른 주소로 요청한 복구 메일 코드만 지워진 요청도
+    그렇습니다. 제한에 막힌 요청은 행이 없고 `limits`로만 보입니다.
   - 제한은 사용자 API와 같은 typed SQL(`getVerificationBackstopRetryAfterSeconds`)로 셉니다. 코드 hash·메일 본문·요청 IP는 읽지 않습니다.
 - `auth-persistence-dimension.ts`: 사용자 API가 메일 주소와 요청 IP를 저장할 때 쓰는 HMAC(`hashAuthPersistenceDimension`)과 local 기본값.
   계산을 바꾸면 저장된 값을 더 찾지 못하므로 두 API가 이 함수 하나만 씁니다.

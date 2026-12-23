@@ -347,7 +347,7 @@ test('the notifications contract is a deploy input of the two APIs and Web, the 
   }
 });
 
-// 계정 data-access library는 그것을 쓰는 백오피스 API image에만 들어간다.
+// 계정 data-access library는 그것을 쓰는 두 API image에 들어간다.
 test('the account data-access library is a deploy input of the user API and the backoffice', () => {
   const upper = pushPaths(readFileSync(resolve(repoRoot, DEPLOY_WORKFLOW), 'utf8'));
   for (const path of [
