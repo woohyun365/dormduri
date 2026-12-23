@@ -43,7 +43,6 @@ describe('AuthSessionRepository session end signal', () => {
       () => repository.revokeOtherActiveSessionsOfUser('user-1', 's-1', NOW),
       ['user-1'],
     ],
-    ['every session', () => repository.revokeAllSessionsOfUser('user-1', NOW), ['user-1']],
     [
       'the oldest sessions',
       () => repository.revokeSessionsByIds(['s-1', 's-2'], ['user-1', 'user-2'], NOW),

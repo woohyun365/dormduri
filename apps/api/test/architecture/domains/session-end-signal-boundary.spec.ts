@@ -9,7 +9,10 @@ import { describe, expect, it } from 'vitest';
 
 const apiRoot = process.cwd();
 const sourceRoot = join(apiRoot, 'src');
-const sqlRoot = join(apiRoot, '..', '..', 'packages', 'database', 'prisma', 'sql');
+const repositoryRoot = join(apiRoot, '..', '..');
+/** The account library ends the sessions of a member for an operator (AU-R155). */
+const librarySourceRoot = join(repositoryRoot, 'packages', 'account', 'data-access', 'src');
+const sqlRoot = join(repositoryRoot, 'packages', 'database', 'prisma', 'sql');
 
 const MODEL_WRITES = new Set([
   'create',
@@ -197,11 +200,15 @@ function standingWritesInSql(path: string, sql: string): StandingWrite[] {
 
 function productionWrites(): StandingWrite[] {
   const sources = walk(sourceRoot).map((path) => ({ path, at: posix(relative(apiRoot, path)) }));
+  const library = walk(librarySourceRoot).map((path) => ({
+    path,
+    at: posix(relative(repositoryRoot, path)),
+  }));
   const assets = walk(sqlRoot).map((path) => ({
     path,
     at: `prisma/sql/${posix(relative(sqlRoot, path))}`,
   }));
-  return [...sources, ...assets].flatMap(({ path, at }) => {
+  return [...sources, ...library, ...assets].flatMap(({ path, at }) => {
     if (at.endsWith('.sql')) return standingWritesInSql(at, readFileSync(path, 'utf8'));
     if (!at.endsWith('.ts') || at.endsWith('.spec.ts') || at.includes('/test-support/')) return [];
     return standingWritesIn(at, readFileSync(path, 'utf8'));
@@ -218,6 +225,13 @@ describe('session end signal boundary', () => {
     expect(
       writes.filter(({ at, signalled }) => !signalled && !exempt.has(at)).map(({ at }) => at),
     ).toEqual([]);
+  });
+
+  it('reads the account library too', () => {
+    expect(writes).toContainEqual({
+      at: 'packages/account/data-access/src/session-end.ts#endMemberSessions',
+      signalled: true,
+    });
   });
 
   it('keeps only exemptions that point at a write without the signal', () => {

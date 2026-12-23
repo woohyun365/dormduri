@@ -21,7 +21,6 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - `AuthAddressRecordEraser`: 계정 탈퇴가 탈퇴 transaction 안에서 그 이메일 주소의 로그인 실패·인증 code·code 요청 기록을 지우고, 보안 기록에 남은 이메일 HMAC을 받아 가는 public application boundary다(`docs/policies/data-retention.md` DR-R11). HMAC secret 설정은 auth 밖으로 내보내지 않는다.
 - `AuthPasswordHasher`: 가입(`account-lifecycle`)이 hash 구현을 알지 않고 가입 비밀번호 hash와 hash 용량 거절 판정만 사용하는 public application boundary다. raw hash(`credentials/password-hashing/`)는 auth 밖에서 import하지 않는다.
 - 가입 지원 provider(`AuthPasswordHasher`, `AuthVerificationService`, `AuthSessionService`, `AuthPasswordPolicyService`, `AuthSecurityEventService`, `AuthCredentialMetricsService`)는 `composition/auth.exports.ts`의 가입 export로 내보내 `account-lifecycle` 가입이 한 transaction으로 조립한다.
-- `RevokeUserSessionsCommand`(`sessions/revoke-user-sessions.command.ts`): 한 회원의 모든 session을 끝내고 계정 상태는 바꾸지 않는 사용자 API command다(AU-R155). 백오피스 사용자 운영이 부르는 port라 `AUTH_EXPORTS`로 내보낸다.
 - `REALTIME_TICKET_CONSUMER_PORT`: auth가 실시간 platform의 ticket 소비 port를 `realtime-tickets/`의 ticket service로 묶어 `AUTH_EXPORTS`로 내보낸다. 실시간 namespace를 등록하는 module은 `AuthModule`을 import해 gateway가 이 port를 주입받는다. platform은 auth를 import하지 않는다.
 - `operations/`는 ops boundary다. `AuthOperationsModule`은 non-global module이며 필요한 module이 명시 import한다. 외부 export는 lifecycle module이 retention sweep에 넘기는 auth 파기 작업(`AuthRetentionDisposalTasks`)으로 제한한다.
 

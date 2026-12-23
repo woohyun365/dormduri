@@ -4,7 +4,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@repo/database/client';
 import { realtimeTicketResponseSchema } from '@repo/shared/realtime';
 import { AuthRetentionDisposalTasks } from '../../../src/auth/operations/cleanup/auth-retention-disposal.tasks.js';
-import { RevokeUserSessionsCommand } from '../../../src/auth/sessions/revoke-user-sessions.command.js';
 import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
 import {
   REALTIME_TICKET_CONSUMER_PORT,
@@ -15,6 +14,7 @@ import { createIntegrationApp, type IntegrationAppContext } from '../_support/in
 import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 import { createAuthHttpBoundary } from '../auth/auth-http-boundary.fixture.js';
+import { endMemberSessionsForOperator } from '../auth/end-member-sessions.fixture.js';
 import { createSessionHttp } from '../auth/session-http.fixture.js';
 
 /**
@@ -157,7 +157,7 @@ describe('Auth realtime ticket across two API instances', () => {
     const { account, session } = await signedInMember();
     const issued = await issueOnInstanceA(session.accessToken);
 
-    await suite.app.get(RevokeUserSessionsCommand).execute(account.id);
+    await endMemberSessionsForOperator(suite, account.id);
 
     await expect(otherInstance().consumeTicket(issued.ticket)).resolves.toBeNull();
   });
