@@ -31,7 +31,7 @@ export function splitConnectionUrl(url: string): {
   return { connectionString: parsed.toString(), schema: schema === 'public' ? null : schema };
 }
 
-function isSerializationConflict(error: unknown): boolean {
+function isRetryableConflict(error: unknown): boolean {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === 'P2034') {
       return true;
@@ -41,7 +41,10 @@ function isSerializationConflict(error: unknown): boolean {
       return true;
     }
   }
-  return error instanceof Error && /40001|could not serialize access/u.test(error.message);
+  // A raw query reports a deadlock as P2010 with the SQLSTATE only in the message; a model query as P2034.
+  return (
+    error instanceof Error && /40001|could not serialize access|Code: `40P01`/u.test(error.message)
+  );
 }
 
 /**
@@ -92,7 +95,7 @@ export class BackofficePrismaClient extends PrismaClient {
   }
 
   /**
-   * Serializable transaction with retries on serialization conflicts. Decisions that count
+   * Serializable transaction with retries on serialization conflicts and deadlocks. Decisions that count
    * approvers or change roles use it so two concurrent decisions cannot both see a stale count.
    */
   async serializable<T>(work: (tx: BackofficeTransaction) => Promise<T>, attempts = 3): Promise<T> {
@@ -103,7 +106,7 @@ export class BackofficePrismaClient extends PrismaClient {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
         });
       } catch (error) {
-        if (!isSerializationConflict(error)) {
+        if (!isRetryableConflict(error)) {
           throw error;
         }
         lastError = error;
