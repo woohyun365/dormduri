@@ -811,17 +811,26 @@ test('every smoke case expects what its table row says and every row except the 
   );
 });
 
-// previousNotFound: a path the previous ingress did not have and this one closes with a JSON coming-soon. The external
-// smoke runs after an API deploy, before the ingress of the same release, and after a Web rollback, so on that path alone
-// it takes the not-found page of the table too. Everything else about the response, and every other path, stays strict.
-test('only the realtime socket path is marked as absent from the previous ingress, and only the external smoke takes its not-found page', () => {
+// previousNotFound: a path the previous ingress did not have: the realtime socket this one closes with a JSON coming-soon,
+// and the four safety pages it opens (Owner RP8W-Q3). The external smoke runs after an API deploy, before the ingress of
+// the same release, and after a Web rollback, so on those paths alone it takes the not-found page of the table too.
+// Everything else about the response, and every other path, stays strict.
+test('only the realtime socket path and the four safety pages are marked as absent from the previous ingress, and only the external smoke takes their not-found page', () => {
   const marked = INGRESS_SMOKE_CASES.filter((testCase) => testCase.previousNotFound);
   assert.deepEqual(
     marked.map((testCase) => [testCase.mode, normalizeUri(testCase.path), testCase.previousExpect]),
-    [['serving', '/socket.io/', undefined]],
+    [
+      ['serving', '/account/blocks', undefined],
+      ['serving', '/account/records', undefined],
+      ['serving', '/account/records/measures', undefined],
+      ['serving', '/account/records/reports', undefined],
+      ['serving', '/socket.io/', undefined],
+    ],
   );
-  const [socket] = marked;
+  const socket = marked.at(-1);
+  const pages = marked.slice(0, -1);
   assert.equal(classifyPublic(socket), 'socket-coming-soon');
+  for (const testCase of pages) assert.equal(classifyPublic(testCase), 'web-exact', testCase.path);
 
   const common = {
     'x-robots-tag': 'noindex',
@@ -866,6 +875,10 @@ test('only the realtime socket path is marked as absent from the previous ingres
     [],
     'the mark is what lets the not-found page pass',
   );
+  for (const testCase of pages) {
+    assert.deepEqual(checkResponse(testCase, notFound, external), [], testCase.path);
+    assert.notDeepEqual(checkResponse(testCase, notFound), [], testCase.path);
+  }
 });
 
 test('the Web document host smoke paths expect what their table rows say', () => {

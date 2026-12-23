@@ -1,0 +1,95 @@
+import { MessageSquareText, SearchX } from 'lucide-react';
+import Link from 'next/link';
+import { secondaryButton } from '@/screens/ui/controls/buttons';
+import { EmptyState, StatusBadge } from '@/screens/ui/feedback';
+import { PageSection } from '@/screens/ui/frame';
+import { ItemList, ItemRow } from '@/screens/ui/list';
+import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
+import { serviceRoute } from '@/screens/ui/nav';
+import { inquiryTone, supportStatusLabels } from '@/screens/support';
+import { appealCopy } from '../model/safetyCopy';
+import type { AppealLink } from '../model/safetyRows';
+
+/** One line of a record's facts; a muted line says what is not there. */
+export type Fact = { readonly label: string; readonly value: string; readonly muted?: boolean };
+
+// A record's facts as a list of labels and values in one panel (the block card's look).
+export function Facts({ facts }: { facts: readonly Fact[] }) {
+  return (
+    <dl className="flex flex-col gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4 text-body-sm">
+      {facts.map((fact) => (
+        <div key={fact.label} className="flex flex-col gap-0.5">
+          <dt className="text-label text-fg-muted">{fact.label}</dt>
+          <dd className={`break-keep whitespace-pre-line ${fact.muted ? 'text-fg-muted' : ''}`}>
+            {fact.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// The appeal part of a report's or a measure's page: the appeal written, a row that opens its inquiry with the
+// inquiry's state, or what an appeal does and the way to write one.
+export function AppealPart({
+  appeal,
+  hint,
+  action,
+  href,
+}: {
+  appeal: AppealLink | null;
+  hint: string;
+  action: string;
+  /** The new inquiry of the appeal kind about this record. */
+  href: string;
+}) {
+  return (
+    <PageSection title={appealCopy.title}>
+      {appeal ? (
+        <div className="flex flex-col gap-2">
+          <ItemList label={appealCopy.title}>
+            <ItemRow
+              href={serviceRoute(inquiryPath(appeal.inquiryId))}
+              icon={MessageSquareText}
+              title={appealCopy.written}
+              meta={appealCopy.sent(appeal.sentAt)}
+              trailing={
+                <StatusBadge tone={inquiryTone(appeal.status)}>
+                  {supportStatusLabels[appeal.status]}
+                </StatusBadge>
+              }
+            />
+          </ItemList>
+          <p className="text-label text-fg-muted">{appealCopy.follow}</p>
+        </div>
+      ) : (
+        <div className="flex flex-col items-start gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4">
+          <p className="text-body-sm break-keep text-fg-muted">{hint}</p>
+          <Link href={serviceRoute(href)} className={secondaryButton}>
+            {action}
+          </Link>
+        </div>
+      )}
+    </PageSection>
+  );
+}
+
+// A record that is not the member's own or is gone reads the same: not found, with the way back to the records.
+export function RecordMissing({
+  copy,
+}: {
+  copy: { readonly title: string; readonly detail: string; readonly action: string };
+}) {
+  return (
+    <EmptyState
+      icon={SearchX}
+      title={copy.title}
+      description={copy.detail}
+      action={
+        <Link href={serviceRoute(servicePaths.records)} className={secondaryButton}>
+          {copy.action}
+        </Link>
+      }
+    />
+  );
+}

@@ -45,7 +45,7 @@ export type FilledInquiry = InquiryValues & {
 // Writing an inquiry (/support/inquiries/new), for a member only. The kind first (the FAQ's kinds),
 // then the subject and the body with their limits, and whether an answer is also mailed. An appeal about a record is
 // the same form opened with that record in the address (OUX-Q3, OUX-Q24): what it is about stands on top, the kind is
-// fixed and the appeal's own kind is asked (a report's result starts picked). Both kinds are picked from a list that
+// fixed and the appeal's own kind is the one the address names, or is asked when it names none. Both kinds are picked from a list that
 // opens from the field (OUX-Q18). Sending is never held: a missing field says why under itself and takes the focus. A
 // failed send keeps what was written and its reason takes the focus.
 export function InquiryFormScreen({
@@ -150,7 +150,7 @@ export function InquiryFormScreen({
             placeholder={copy.appealCategoryPlaceholder}
             sheetTitle={copy.pickerTitle(copy.appealCategory)}
             closeLabel={copy.pickerClose}
-            options={appealChoices(about).map((value) => ({
+            options={appealChoices(address).map((value) => ({
               value,
               label: appealCategoryLabels[value],
             }))}
