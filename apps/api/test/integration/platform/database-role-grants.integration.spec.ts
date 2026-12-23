@@ -47,11 +47,15 @@ const ADMIN_TABLES = [
   'AdminAuditEvent',
 ];
 
-/** Member tables the backoffice reads by column only (role-grant-matrix.csv): never whole rows, never a write. */
+/**
+ * Member tables the backoffice reaches by column only (role-grant-matrix.csv): never whole rows, never a delete. It writes
+ * the end time of a session and appends the two records of that action, and no other column.
+ */
 const BACKOFFICE_MEMBER_TABLES = [
   'UserAccount',
   'UserDisplayIdentity',
   'LoginAttempt',
+  'AuthSession',
   'AuthSecurityEvent',
   'AccountChangeEvent',
   'UserDisplayIdentityNicknameChangeEvent',
@@ -481,7 +485,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       }
     });
 
-    it('backoffice LOGIN user는 관리자 table만 쓰고 감사는 append만 하며 회원 table은 정한 열만 읽는다', async () => {
+    it('backoffice LOGIN user는 관리자 table만 쓰고 감사는 append만 하며 회원 table은 정한 열만 읽고 쓴다', async () => {
       const accountId = randomUUID();
       const auditId = randomUUID();
       try {
@@ -519,6 +523,13 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
             `DELETE FROM ${table('AdminRoleAssignment')}`,
             `SELECT 1 FROM ${table('UserPasswordCredential')} LIMIT 1`,
             `UPDATE ${table('UserAccount')} SET "status" = "status"`,
+            `UPDATE ${table('AuthSession')} SET "expiresAt" = now()`,
+            `UPDATE ${table('AuthSession')} SET "userId" = "userId"`,
+            `INSERT INTO ${table('AuthSession')} ("id", "userId", "expiresAt") VALUES ('s', 'u', now())`,
+            `INSERT INTO ${table('AuthSecurityEvent')} ("id", "type", "emailHash") VALUES ('e', 'LOGIN_SUCCESS', 'h')`,
+            `UPDATE ${table('AuthSecurityEvent')} SET "severity" = "severity"`,
+            `INSERT INTO ${table('AccountChangeEvent')} ("id", "userId", "type", "actorType", "reason") VALUES ('c', 'u', 'PASSWORD_CHANGED', 'USER', 'r')`,
+            `UPDATE ${table('AccountChangeEvent')} SET "type" = "type"`,
             ...BACKOFFICE_MEMBER_TABLES.flatMap((name) => [
               `SELECT * FROM ${table(name)} LIMIT 1`,
               `DELETE FROM ${table(name)}`,

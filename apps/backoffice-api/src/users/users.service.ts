@@ -1,18 +1,24 @@
 import {
+  endMemberSessions,
   findMemberIdByEmail,
   findMemberIdByNickname,
   hashAuthPersistenceDimension,
+  MemberSessionEndError,
   readCodeMail,
   readMemberDetail,
   type CodeMail,
+  type SessionEndSignal,
 } from '@repo/account-data-access';
 import type {
   BackofficeCodeMailLookupRequest,
   BackofficeCodeMailLookupResponse,
   BackofficeUserDetailResponse,
   BackofficeUserLookupRequest,
+  BackofficeUserSessionEndReason,
+  BackofficeUserSessionEndResponse,
   BackofficeViewPurpose,
 } from '@repo/shared/backoffice';
+import { adminActor, type AdminAuditWriter } from '../audit/admin-audit-writer.js';
 import type { TargetViewAudit } from '../audit/target-view-audit.js';
 import type { BackofficeSettings } from '../platform/config/backoffice-settings.js';
 import type {
@@ -25,15 +31,18 @@ import type { AdminRequestSession } from '../platform/http/request-context.js';
 import { toCodeMailResponse, toUserDetailResponse } from './user-detail-response.js';
 
 /**
- * Members for operators (README §11). Each answer holds personal data, so the read and its audit row share one
- * transaction (operator-access.md OA-R12). The member is read before the row is written: the row holds the operator's
+ * Members for operators (README §11). An answer with personal data and its audit row share one transaction
+ * (operator-access.md OA-R12). The member is read before the row is written: the row holds the operator's
  * view lock until the commit.
  */
 export class UsersService {
   constructor(
     private readonly prisma: BackofficeRuntimePrisma,
+    private readonly audit: AdminAuditWriter,
     private readonly targetViews: TargetViewAudit,
     private readonly codeMail: BackofficeSettings['codeMail'],
+    /** Reaches the user API instances of this database, which close the member's open realtime connections. */
+    private readonly sessionEndSignal: SessionEndSignal,
   ) {}
 
   /** Finds one member by the whole email or nickname. A search that finds no one is recorded too. */
@@ -113,6 +122,39 @@ export class UsersService {
     );
   }
 
+  /**
+   * Ends every open session of a member. The audit row, the sessions, the member's records and the signal share one Read
+   * Committed transaction, so a member that is missing or withdrawn leaves nothing. It is not retried: the operator sends
+   * it again and reads how many sessions that ended.
+   */
+  async endSessions(
+    session: AdminRequestSession,
+    userId: string,
+    reason: BackofficeUserSessionEndReason,
+    requestId: string,
+  ): Promise<BackofficeUserSessionEndResponse> {
+    return this.prisma
+      .$transaction(async (tx) => {
+        const now = await transactionNow(tx);
+        const operatorAuditEventId = await this.audit.record(tx, {
+          ...adminActor({ ...session, requestId }),
+          action: 'USER_SESSIONS_END',
+          targetType: 'USER_ACCOUNT',
+          targetId: userId,
+          result: 'SUCCEEDED',
+          metadata: { reason },
+        });
+        const { endedSessionCount } = await endMemberSessions(tx, {
+          userId,
+          operatorAuditEventId,
+          now,
+          sessionEndSignal: this.sessionEndSignal,
+        });
+        return { endedSessionCount };
+      })
+      .catch(refuseMemberState);
+  }
+
   private async read(
     tx: BackofficeTransaction,
     userId: string,
@@ -138,4 +180,14 @@ export class UsersService {
     );
     return readCodeMail(tx, subjectKey, requestLimit, now);
   }
+}
+
+function refuseMemberState(error: unknown): never {
+  if (error instanceof MemberSessionEndError) {
+    throw new BackofficeApiError(
+      error.code === 'MEMBER_NOT_FOUND' ? 'not_found' : 'conflict',
+      error.message,
+    );
+  }
+  throw error;
 }

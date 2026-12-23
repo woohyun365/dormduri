@@ -72,6 +72,7 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /users/lookup': 'admin:user:read',
   'POST /users/code-mail-lookup': 'admin:user:read',
   'GET /users/:userId': 'admin:user:read',
+  'POST /users/:userId/sessions/end': 'admin:user:session-end',
   'GET /notices': 'admin:notice:edit|admin:notice:publish',
   'POST /notices': 'admin:notice:edit',
   'GET /notices/:noticeId': 'admin:notice:edit|admin:notice:publish',
