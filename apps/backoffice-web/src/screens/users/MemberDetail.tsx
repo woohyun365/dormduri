@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   BackofficeUserDetailResponse,
   BackofficeUserSessionEndReason,
@@ -195,10 +195,25 @@ export function MemberDetail({
               ],
               ['틀린 횟수', `${login?.failureCount ?? 0}번`],
               [
+                '마지막으로 틀린 때',
+                login?.lastFailedAt ? (
+                  <TimeText key="failed" text={`${formatKstShort(login.lastFailedAt)} KST`} />
+                ) : (
+                  '—'
+                ),
+              ],
+              [
                 '잠금',
-                login && login.lockRemainingSeconds > 0
-                  ? `${formatWait(login.lockRemainingSeconds)} 뒤 풀림`
-                  : '잠기지 않음',
+                login?.lockedUntil && login.lockRemainingSeconds > 0 ? (
+                  <Fragment key="lock">
+                    <TimeText text={`${formatKstShort(login.lockedUntil)} KST까지`} />{' '}
+                    <span className="whitespace-nowrap">
+                      ({formatWait(login.lockRemainingSeconds)} 남음)
+                    </span>
+                  </Fragment>
+                ) : (
+                  '잠기지 않음'
+                ),
               ],
             ]}
           />

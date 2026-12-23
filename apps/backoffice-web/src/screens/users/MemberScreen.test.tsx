@@ -120,6 +120,13 @@ describe('MemberScreen', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it('says when the login last failed and until when it is locked', () => {
+    show({});
+    expect(screen.getByRole('region', { name: '로그인' })).toHaveTextContent(
+      '틀린 횟수4번마지막으로 틀린 때2026-12-23 10:05 KST잠금2026-12-23 10:35 KST까지 (18분 남음)',
+    );
+  });
+
   it('says until when a member is suspended, and what a new member has no record of', async () => {
     const view = show({ detail: suspendedMember });
     const detail = screen.getByRole('region', { name: '푸른고래' });
@@ -129,7 +136,7 @@ describe('MemberScreen', () => {
     show({ detail: newMember });
     expect(screen.queryByText('정지 끝')).toBeNull();
     expect(screen.getByRole('region', { name: '로그인' })).toHaveTextContent(
-      '최근 90일 기록 없음틀린 횟수0번잠금잠기지 않음',
+      '최근 90일 기록 없음틀린 횟수0번마지막으로 틀린 때—잠금잠기지 않음',
     );
     expect(screen.getByRole('tabpanel')).toHaveTextContent('최근 90일 동안 인증 사건이 없습니다.');
   });
