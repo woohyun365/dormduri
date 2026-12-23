@@ -13,7 +13,8 @@ const MENU_ID = 'console-menu';
 /**
  * The console frame (design guide ③): the light sidebar with the logo and the work-group menu, and the top bar with
  * where the page is, the operator and the logout. From 1024px the sidebar can collapse to icons; the state stays while
- * the operator moves between pages (this frame lives in the console layout) and is never saved. Below 1024px the sidebar
+ * the operator moves between pages (this frame lives in the console layout) and is never saved. In a window lower than the
+ * menu only the menu scrolls: the logo and the collapse button keep their places. Below 1024px the sidebar
  * becomes a top bar with a menu button, and the opened menu shows every name and closes on the next page. The ended
  * session notice has its one place above the page, and the screens below read a closed session's failure after it
  * (result-message.ts). Every link has prefetch={false} (a prefetch would read the API and move the session's activity,
@@ -71,14 +72,17 @@ export function ConsoleFrame({
           </button>
         </div>
         <div
-          className={`hidden h-header items-center lg:flex ${narrow ? 'justify-center' : 'px-5'}`}
+          className={`hidden h-header shrink-0 items-center lg:flex ${narrow ? 'justify-center' : 'px-5'}`}
         >
           {narrow ? <BrandMark /> : <BrandLogo />}
         </div>
         <nav
           id={MENU_ID}
           aria-label="백오피스 메뉴"
-          className={`${menuOpen ? 'flex' : 'hidden'} flex-col gap-5 px-3 py-4 lg:flex`}
+          className={`${menuOpen ? 'flex' : 'hidden'} flex-col gap-5 px-3 py-4 lg:relative lg:flex lg:min-h-0 lg:flex-1 lg:scroll-py-4 lg:overflow-y-auto ${
+            // A shown scrollbar would push the icons of the rail aside.
+            narrow ? 'lg:scrollbar-none' : ''
+          }`}
         >
           {groups.map((group, index) => {
             const headingId = `${MENU_ID}-group-${index}`;
@@ -130,7 +134,7 @@ export function ConsoleFrame({
             );
           })}
         </nav>
-        <div className="mt-auto hidden border-t border-shell-stroke p-3 lg:block">
+        <div className="hidden shrink-0 border-t border-shell-stroke p-3 lg:block">
           <button
             type="button"
             aria-expanded={!collapsed}
