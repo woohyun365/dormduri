@@ -32,13 +32,16 @@ export interface EnforcementRecordRef {
   recordId: string;
 }
 
-/** The notice id a member sees: the ledger it comes from and the row in it. */
+/**
+ * The notice id a member sees: the ledger it comes from and the row in it. The two are joined with a dot, because an
+ * appeal carries the id in a page address and the login return address takes no colon.
+ */
 export function toEnforcementNoticeId(ref: EnforcementRecordRef): string {
-  return `${ref.type}:${ref.recordId}`;
+  return `${ref.type}.${ref.recordId}`;
 }
 
 export function parseEnforcementNoticeId(value: string): EnforcementRecordRef | null {
-  const separator = value.indexOf(':');
+  const separator = value.indexOf('.');
   const type = value.slice(0, separator);
   const recordId = value.slice(separator + 1);
   if (separator < 0 || recordId.length === 0 || recordId !== recordId.trim()) return null;

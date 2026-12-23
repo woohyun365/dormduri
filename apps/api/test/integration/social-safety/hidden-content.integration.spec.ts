@@ -30,11 +30,11 @@ const HIDDEN_MATCH_REQUEST_NOTE_TEXT = '운영 정책에 따라 가린 메시지
 
 const INTRO_MEASURE = {
   hiddenAt: HIDDEN_AT.toISOString(),
-  enforcementNoticeId: 'content-measure:intro-measure',
+  enforcementNoticeId: 'content-measure.intro-measure',
 };
 const NOTE_MEASURE = {
   hiddenAt: HIDDEN_AT.toISOString(),
-  enforcementNoticeId: 'content-measure:note-measure',
+  enforcementNoticeId: 'content-measure.note-measure',
 };
 
 describe('hidden content integration', () => {

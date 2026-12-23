@@ -118,17 +118,20 @@ export class EnforcementNoticeRepository {
     return row && asContentMeasure(row);
   }
 
-  /** Notices of one member per season and ledger, counted over the same rows as the list; null has no season. */
-  async countBySeason(userId: string): Promise<Array<{ seasonId: string | null; count: number }>> {
+  /** Ended notices of one member per season and ledger, the rows the list gives for ENDED; null has no season. */
+  async countEndedBySeason(input: {
+    userId: string;
+    now: Date;
+  }): Promise<Array<{ seasonId: string | null; count: number }>> {
     const [sanctions, measures] = await Promise.all([
       this.prisma.sanction.groupBy({
         by: ['seasonId'],
-        where: { targetUserId: userId },
+        where: { targetUserId: input.userId, AND: [sanctionStatusWhere('ENDED', input.now)] },
         _count: { _all: true },
       }),
       this.prisma.contentMeasure.groupBy({
         by: ['seasonId'],
-        where: { targetUserId: userId },
+        where: { targetUserId: input.userId, AND: [contentMeasureStatusWhere('ENDED')] },
         _count: { _all: true },
       }),
     ]);
@@ -138,11 +141,16 @@ export class EnforcementNoticeRepository {
     }));
   }
 
-  /** The records the summary counts outside seasons: no season id, or one whose season row is gone. */
+  /** The records outside seasons, as the summary puts them: no season id, or one whose season row is gone. */
   private async outsideSeasonWhere(userId: string) {
-    const seasonIds = (await this.countBySeason(userId)).flatMap(({ seasonId }) =>
-      seasonId === null ? [] : [seasonId],
-    );
+    const ofMember = { by: ['seasonId' as const], where: { targetUserId: userId } };
+    const groups = await Promise.all([
+      this.prisma.sanction.groupBy(ofMember),
+      this.prisma.contentMeasure.groupBy(ofMember),
+    ]);
+    const seasonIds = groups
+      .flat()
+      .flatMap(({ seasonId }) => (seasonId === null ? [] : [seasonId]));
     const seasons = await this.prisma.season.findMany({
       where: { id: { in: seasonIds } },
       select: { id: true },
@@ -178,7 +186,7 @@ function contentMeasureStatusWhere(
   return { status: status === 'ACTIVE' ? 'HIDDEN' : { not: 'HIDDEN' } };
 }
 
-// Rows of one moment are ordered by notice id, latest first, and "sanction:" sorts after "content-measure:".
+// Rows of one moment are ordered by notice id, latest first, and "sanction." sorts after "content-measure.".
 // So all sanctions of a moment come before its content measures.
 function cursorWhere(ledger: EnforcementRecordType, cursor: EnforcementNoticeListCursor) {
   const earlier = { createdAt: { lt: cursor.createdAt } };

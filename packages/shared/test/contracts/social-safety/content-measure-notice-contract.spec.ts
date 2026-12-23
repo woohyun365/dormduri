@@ -8,7 +8,7 @@ import {
 
 const MEASURE = {
   hiddenAt: '2026-12-22T00:00:00.000Z',
-  enforcementNoticeId: 'content-measure:measure-1',
+  enforcementNoticeId: 'content-measure.measure-1',
 };
 
 const PROFILE_DRAFT = {
@@ -102,10 +102,11 @@ describe.each([
       { hiddenAt: MEASURE.hiddenAt },
       { enforcementNoticeId: MEASURE.enforcementNoticeId },
       { ...MEASURE, hiddenAt: '2026-12-22' },
-      { ...MEASURE, enforcementNoticeId: 'content-measure:' },
-      { ...MEASURE, enforcementNoticeId: 'content-measure: ' },
-      { ...MEASURE, enforcementNoticeId: `content-measure:${'a'.repeat(145)}` },
-      { ...MEASURE, enforcementNoticeId: 'sanction:sanction-1' },
+      { ...MEASURE, enforcementNoticeId: 'content-measure.' },
+      { ...MEASURE, enforcementNoticeId: 'content-measure. ' },
+      { ...MEASURE, enforcementNoticeId: `content-measure.${'a'.repeat(145)}` },
+      { ...MEASURE, enforcementNoticeId: 'content-measure:measure-1' },
+      { ...MEASURE, enforcementNoticeId: 'sanction.sanction-1' },
       { ...MEASURE, enforcementNoticeId: 'report-1' },
       { ...MEASURE, reportId: 'report-1' },
       { ...MEASURE, reporterUserId: 'user-3' },

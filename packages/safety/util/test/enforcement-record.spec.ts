@@ -40,7 +40,7 @@ describe('enforcement record', () => {
   it('고지 id는 장부 종류와 행 id로 만들고 그대로 되읽는다', () => {
     for (const type of ['sanction', 'content-measure'] as const) {
       const id = toEnforcementNoticeId({ type, recordId: 'record-1' });
-      expect(id).toBe(`${type}:record-1`);
+      expect(id).toBe(`${type}.record-1`);
       expect(parseEnforcementNoticeId(id)).toEqual({ type, recordId: 'record-1' });
     }
   });
@@ -48,10 +48,11 @@ describe('enforcement record', () => {
   it.each([
     '',
     'record-1',
-    'sanction:',
-    'sanction: ',
-    'sanction: record-1',
-    ':record-1',
+    'sanction.',
+    'sanction. ',
+    'sanction. record-1',
+    '.record-1',
+    'sanction:record-1',
     'season-participant:record-1',
   ])('장부 고지가 아닌 id %j는 읽지 않는다', (value) => {
     expect(parseEnforcementNoticeId(value)).toBeNull();

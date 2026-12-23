@@ -122,7 +122,7 @@ describe('match request presenter', () => {
     };
     const measure = {
       hiddenAt: '2026-02-10T04:00:00.000Z',
-      enforcementNoticeId: 'content-measure:measure-1',
+      enforcementNoticeId: 'content-measure.measure-1',
     };
     const measures = new Map([['request-1', measure]]);
     const summaryFor = (viewerParticipantId: string) =>

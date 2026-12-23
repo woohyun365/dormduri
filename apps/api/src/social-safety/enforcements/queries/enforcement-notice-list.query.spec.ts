@@ -53,7 +53,7 @@ describe('EnforcementNoticeListQuery', () => {
     expect(response).toMatchObject({
       items: [
         {
-          id: 'sanction:sanction-2',
+          id: 'sanction.sanction-2',
           actionType: 'CONTENT_RESTRICTION',
           reasonCategory: 'OTHER',
           scopeLabel: '2026년 2학기 룸메 탐색/매칭',

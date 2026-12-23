@@ -259,14 +259,21 @@ describe('member safety records integration', () => {
     expect(second).toEqual({ ids: ['no-season'], next: null });
   });
 
-  it('기록 요약은 최신 시즌부터 본인 신고·조치 수를 주고 시즌 밖 수는 시즌 밖 목록의 행 수와 같다', async () => {
+  it('기록 요약은 최신 시즌부터 끝난 본인 신고·조치 수를 주고 시즌 밖 수는 시즌 밖 목록의 끝난 행 수와 같다', async () => {
     await seedNextSeason('  ');
-    await seedReport('season-1', at(1));
-    await seedReport('season-2', at(2));
-    await seedReport('next-1', at(3), { seasonId: NEXT_SEASON_ID });
-    await seedReport('no-season', at(4), { seasonId: null });
-    await seedReport('gone-season', at(5), { seasonId: 'season-that-is-gone' });
-    await seedReport('other-1', at(6), { reporterUserId: 'other-user' });
+    const ended = {
+      status: 'RESOLVED' as const,
+      closedAt: at(9),
+      resolution: 'NO_ACTION' as const,
+    };
+    await seedReport('season-1', at(1), ended);
+    await seedReport('season-2', at(2), ended);
+    await seedReport('season-open', at(3));
+    await seedReport('next-1', at(3), { ...ended, seasonId: NEXT_SEASON_ID });
+    await seedReport('no-season', at(4), { ...ended, seasonId: null });
+    await seedReport('no-season-open', at(4), { seasonId: null });
+    await seedReport('gone-season', at(5), { ...ended, seasonId: 'season-that-is-gone' });
+    await seedReport('other-1', at(6), { ...ended, reporterUserId: 'other-user' });
     await adminPrisma.sanction.createMany({
       data: ['viewer-user', 'other-user'].map((targetUserId) => ({
         targetUserId,
@@ -298,13 +305,15 @@ describe('member safety records integration', () => {
       },
     ]);
     expect(summary.outsideSeason).toEqual({ reportCount: 2, enforcementCount: 0 });
-    expect((await listIds('seasonScope=OUTSIDE_SEASON')).ids).toHaveLength(
+    expect((await listIds('seasonScope=OUTSIDE_SEASON&progress=RESOLVED')).ids).toHaveLength(
       summary.outsideSeason.reportCount,
     );
   });
 
-  it('기록이 없으면 빈 요약이다', async () => {
+  it('끝난 기록이 없으면 빈 요약이고, 진행 중인 기록만 있는 시즌은 시즌 밖 목록에 섞이지 않는다', async () => {
     await seedReport('other-1', at(1), { reporterUserId: 'other-user' });
+    await seedReport('open-1', at(2));
+    expect((await listIds('seasonScope=OUTSIDE_SEASON')).ids).toEqual([]);
     const response = await get('/api/records/summary');
     expect(safetyRecordSummarySchema.parse(response.body)).toEqual({
       seasons: [],

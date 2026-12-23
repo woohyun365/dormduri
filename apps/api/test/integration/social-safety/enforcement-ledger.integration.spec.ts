@@ -145,7 +145,7 @@ describe('enforcement ledger integration', () => {
       data: measure('note', at(2), { targetType: 'MATCH_REQUEST_NOTE' }),
     });
 
-    const restriction = await detail('sanction:restriction');
+    const restriction = await detail('sanction.restriction');
     expect(restriction).toMatchObject({
       actionType: 'CONTENT_RESTRICTION',
       reasonCategory: 'OTHER',
@@ -156,7 +156,7 @@ describe('enforcement ledger integration', () => {
     });
     expect(restriction.scopeLabel).toBe(`${restriction.seasonLabel} 룸메 탐색/매칭`);
 
-    const note = await detail('content-measure:note');
+    const note = await detail('content-measure.note');
     expect(note).toMatchObject({
       actionType: 'CONTENT_HIDDEN',
       status: 'ACTIVE',
@@ -181,12 +181,12 @@ describe('enforcement ledger integration', () => {
 
     const messages = new Set<string>();
     for (const id of [
-      'sanction:others',
-      'content-measure:others',
-      'sanction:missing',
-      'content-measure:missing',
+      'sanction.others',
+      'content-measure.others',
+      'sanction.missing',
+      'content-measure.missing',
       'season-participant:viewer-participant',
-      'sanction:',
+      'sanction.',
     ]) {
       const response = await get(`/api/enforcements/${encodeURIComponent(id)}`);
       expect(response.status, id).toBe(404);
@@ -195,7 +195,7 @@ describe('enforcement ledger integration', () => {
       messages.add(body.message);
     }
     expect(messages.size).toBe(1);
-    expect((await get('/api/enforcements/sanction:others', 'other')).status).toBe(200);
+    expect((await get('/api/enforcements/sanction.others', 'other')).status).toBe(200);
   });
 
   it('철회·끝난 제재와 복원·삭제된 글은 끝난 조치이고 안내와 경고는 진행 중이 아니다', async () => {
@@ -221,14 +221,14 @@ describe('enforcement ledger integration', () => {
       ],
     });
 
-    const active = ['content-measure:hidden', 'sanction:suspended', 'sanction:banned'];
+    const active = ['content-measure.hidden', 'sanction.suspended', 'sanction.banned'];
     const closed = [
-      'content-measure:deleted',
-      'content-measure:restored',
-      'sanction:revoked',
-      'sanction:ended',
-      'sanction:warning',
-      'sanction:feedback',
+      'content-measure.deleted',
+      'content-measure.restored',
+      'sanction.revoked',
+      'sanction.ended',
+      'sanction.warning',
+      'sanction.feedback',
     ];
     expect((await listIds('status=ACTIVE')).ids).toEqual(active);
     expect((await listIds('status=ENDED')).ids).toEqual(closed);
@@ -238,10 +238,10 @@ describe('enforcement ledger integration', () => {
     const { items } = enforcementNoticeListResponseSchema.parse(response.body);
     expect(items.filter(({ status }) => status === 'ACTIVE').map(({ id }) => id)).toEqual(active);
     expect(items).toHaveLength(active.length + closed.length);
-    expect(items.find(({ id }) => id === 'sanction:revoked')?.effectiveUntil).toBe(
+    expect(items.find(({ id }) => id === 'sanction.revoked')?.effectiveUntil).toBe(
       at(5).toISOString(),
     );
-    expect(items.find(({ id }) => id === 'content-measure:restored')?.effectiveUntil).toBe(
+    expect(items.find(({ id }) => id === 'content-measure.restored')?.effectiveUntil).toBe(
       at(8).toISOString(),
     );
   });
@@ -259,13 +259,13 @@ describe('enforcement ledger integration', () => {
       data: [measure('a', at(3)), measure('b', at(3)), measure('z', at(4)), measure('y', at(2))],
     });
     const expected = [
-      'content-measure:z',
-      'sanction:b',
-      'sanction:a',
-      'content-measure:b',
-      'content-measure:a',
-      'content-measure:y',
-      'sanction:c',
+      'content-measure.z',
+      'sanction.b',
+      'sanction.a',
+      'content-measure.b',
+      'content-measure.a',
+      'content-measure.y',
+      'sanction.c',
     ];
 
     expect(await listIds('limit=50')).toEqual({ ids: expected, next: null });
@@ -284,7 +284,7 @@ describe('enforcement ledger integration', () => {
     }
   });
 
-  it('시즌·시즌 밖·진행 상태 거름은 함께 걸리고 요약의 조치 수와 같은 행을 센다', async () => {
+  it('시즌·시즌 밖·진행 상태 거름은 함께 걸리고 요약의 조치 수는 그 가운데 끝난 행을 센다', async () => {
     await adminPrisma.sanction.createMany({
       data: [
         sanction('season', at(1)),
@@ -298,22 +298,22 @@ describe('enforcement ledger integration', () => {
     });
 
     expect((await listIds(`seasonId=${SEASON_ID}`)).ids).toEqual([
-      'content-measure:season',
-      'sanction:season-active',
-      'sanction:season',
+      'content-measure.season',
+      'sanction.season-active',
+      'sanction.season',
     ]);
-    expect((await listIds(`seasonId=${SEASON_ID}&status=ENDED`)).ids).toEqual(['sanction:season']);
+    expect((await listIds(`seasonId=${SEASON_ID}&status=ENDED`)).ids).toEqual(['sanction.season']);
     const first = await listIds('seasonScope=OUTSIDE_SEASON&limit=1');
-    expect(first.ids).toEqual(['content-measure:gone']);
+    expect(first.ids).toEqual(['content-measure.gone']);
     expect(
       await listIds(
         `seasonScope=OUTSIDE_SEASON&limit=1&cursor=${encodeURIComponent(first.next ?? '')}`,
       ),
-    ).toEqual({ ids: ['sanction:no-season'], next: null });
+    ).toEqual({ ids: ['sanction.no-season'], next: null });
 
     const summary = safetyRecordSummarySchema.parse((await get('/api/records/summary')).body);
-    expect(summary.seasons).toMatchObject([{ seasonId: SEASON_ID, enforcementCount: 3 }]);
-    expect(summary.outsideSeason.enforcementCount).toBe(2);
+    expect(summary.seasons).toMatchObject([{ seasonId: SEASON_ID, enforcementCount: 1 }]);
+    expect(summary.outsideSeason.enforcementCount).toBe(1);
   });
 
   it('상세의 이의 문의는 이 조치를 가리키는 본인 문의 가운데 가장 늦은 하나다', async () => {
@@ -324,7 +324,7 @@ describe('enforcement ledger integration', () => {
       category: 'APPEAL' as const,
       appealCategory: 'SANCTION' as const,
       subject: '이의',
-      relatedEntityId: 'sanction:one',
+      relatedEntityId: 'sanction.one',
       createdAt,
       ...data,
     });
@@ -333,12 +333,12 @@ describe('enforcement ledger integration', () => {
         ticket('old', at(4), { status: 'RESOLVED' }),
         ticket('latest', at(5), { appealCategory: 'TEMPORARY_RESTRICTION' }),
         ticket('report-appeal', at(6), { appealCategory: 'REPORT_RESULT' }),
-        ticket('of-other-notice', at(7), { relatedEntityId: 'content-measure:one' }),
+        ticket('of-other-notice', at(7), { relatedEntityId: 'content-measure.one' }),
         ticket('of-other-member', at(8), { requesterUserId: 'other-user' }),
       ],
     });
 
-    expect((await detail('sanction:one')).appeal).toEqual({
+    expect((await detail('sanction.one')).appeal).toEqual({
       id: 'latest',
       status: 'OPEN',
       submittedAt: at(5).toISOString(),
@@ -362,15 +362,15 @@ describe('enforcement ledger integration', () => {
           body: '다시 확인해 주세요.',
         });
 
-    expect((await appeal('sanction:own', 'SANCTION')).status).toBe(201);
-    expect((await appeal('content-measure:own', 'TEMPORARY_RESTRICTION')).status).toBe(201);
-    for (const id of ['sanction:others', 'content-measure:others', 'sanction:missing']) {
+    expect((await appeal('sanction.own', 'SANCTION')).status).toBe(201);
+    expect((await appeal('content-measure.own', 'TEMPORARY_RESTRICTION')).status).toBe(201);
+    for (const id of ['sanction.others', 'content-measure.others', 'sanction.missing']) {
       const response = await appeal(id, 'SANCTION');
       expect(response.body, id).toMatchObject({
         code: 'SUPPORT_RELATED_ENFORCEMENT_NOTICE_NOT_FOUND',
       });
     }
-    expect((await detail('sanction:own')).appeal?.status).toBe('OPEN');
+    expect((await detail('sanction.own')).appeal?.status).toBe('OPEN');
   });
 
   it('사용자 API의 DB 역할은 제재 장부에 쓰지 못하고 참여 숨김 행은 읽지도 못한다', async () => {

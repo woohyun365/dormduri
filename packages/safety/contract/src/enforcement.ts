@@ -74,7 +74,7 @@ export const enforcementNoticeListResponseSchema = z.strictObject({
 
 // One enforcement notice of the member (GET /api/enforcements/:enforcementNoticeId, incident-enforcement.md notice to
 // the reported member) with the member's latest appeal ticket that points at it (a re-inquiry after RESOLVED opens a new
-// ticket, support-communication.md). The id is sanction:<id> or content-measure:<id> once the ledger exists.
+// ticket, support-communication.md). The id is sanction.<id> or content-measure.<id>.
 export const enforcementNoticeDetailSchema = z.strictObject({
   ...enforcementNoticeSchema.shape,
   appeal: memberAppealTicketSchema.nullable(),
