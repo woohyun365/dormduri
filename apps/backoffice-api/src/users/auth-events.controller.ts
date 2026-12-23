@@ -22,7 +22,7 @@ import { emailHashPrefix } from './user-detail-response.js';
 
 /**
  * Auth events and the sign-up funnel (README §11). They name no member, address or full email hash, so reading them
- * writes no view audit. The module registers these fixed paths before `GET /users/:userId`, which would take them.
+ * writes no view audit.
  */
 @Controller('users')
 export class AuthEventsController {

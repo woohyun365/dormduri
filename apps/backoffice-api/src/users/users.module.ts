@@ -18,7 +18,6 @@ import { UsersService } from './users.service.js';
 /** Members for operators: the search, the recorded detail, the code mail lookup, the session end and the auth events (README §11). */
 @Module({
   imports: [AuditModule],
-  // The fixed paths come first: `GET /users/:userId` would take `/users/auth-events` for a member.
   controllers: [AuthEventsController, UsersController],
   providers: [
     {
