@@ -26,7 +26,7 @@ import { validateAdapterReview, validateCrossModelPacket } from '../common/index
 import { PLAN_ROOT } from '../common/plan-store.mjs';
 import { quoteCheckSettlement } from '../common/quote-check.mjs';
 import { resultFindingIds, validateAdjudication } from '../common/review-adjudication.mjs';
-import { checkOpenPackets } from './review-packet-open.mjs';
+import { noteReviewTasks, openPacketBinding } from './review-packet-open.mjs';
 import { prepareClaudeWorkflow, validateClaudeWorkflowResults } from './workflow-entry.mjs';
 import {
   CLAUDE_ENVELOPE_ADMISSION,
@@ -1243,6 +1243,7 @@ export function registerClaudeNativeTask({
     mode: 0o600,
   });
   if (bound !== null) markInvalid(bound.firstDirectory, 'superseded-by-recovery');
+  noteReviewTasks(root);
   return {
     taskId,
     invocation,
@@ -1963,11 +1964,20 @@ function settleIfStopped(task) {
     return [`stopped-task-settlement-failed: ${error.message}`];
   }
 }
+const taskIds = (base) => readdirSync(base).filter((id) => uuid.test(id));
+// The tasks whose marker files say they still run: launched, and neither completed nor invalid.
+function runningTaskIds(base) {
+  const has = (id, name) => existsSync(join(base, id, name));
+  return taskIds(base).filter(
+    (id) =>
+      has(id, 'launch.json') && !has(id, 'completion.json') && !has(id, 'observation-error.json'),
+  );
+}
 // Hook paths that look up this session's children skip a task they cannot trust (copied from another
 // checkout, symlinked, damaged). Completion still loads each task strictly and refuses such records.
-function readableTasks(root, base) {
+function readableTasks(root, ids) {
   const tasks = [];
-  for (const id of readdirSync(base).filter((id) => uuid.test(id))) {
+  for (const id of ids) {
     try {
       tasks.push(loadTask(root, id));
     } catch {
@@ -1999,6 +2009,37 @@ function launchedAgentId(task) {
     return undefined;
   }
 }
+// The tasks a stopped child can be bound to: the one its transcript names, otherwise the running ones. An ended task
+// already has its stop.
+function stoppedTaskIds(base, event) {
+  try {
+    const named = transcriptTaskId(event.agent_transcript_path);
+    if (named !== undefined) return [named];
+  } catch {
+    /* An unreadable transcript names no task. */
+  }
+  return runningTaskIds(base);
+}
+// The tasks that can hold the child a message names. A name that is not a child id (a session name with Korean letters)
+// holds none; a session name in ASCII looks like a child without a transcript. Without a named task only the running
+// ones are read, unless the child is known to have ended (its stop record) or its transcript cannot be read: then every
+// task is read, so an ended registered child still refuses the message.
+function messagedTaskIds(base, event) {
+  const { transcript_path: parent, session_id: sessionId, tool_input: input } = event;
+  const child = input?.to;
+  if (typeof child !== 'string' || !CHILD_ID.test(child)) return [];
+  let named;
+  try {
+    check(uuid.test(sessionId), 'child transcript path');
+    named = transcriptTaskId(join(dirname(parent), sessionId, 'subagents', `agent-${child}.jsonl`));
+  } catch {
+    return taskIds(base);
+  }
+  if (named !== undefined) return [named];
+  return existsSync(join(base, 'pending-stops', `${sessionId}-${child}.json`))
+    ? taskIds(base)
+    : runningTaskIds(base);
+}
 function stopped(event, root) {
   check(
     uuid.test(event.session_id) &&
@@ -2014,7 +2055,7 @@ function stopped(event, root) {
   const pendingPath = join(pendingDir, `${event.session_id}-${event.agent_id}.json`);
   if (!existsSync(pendingPath))
     writeFileSync(pendingPath, JSON.stringify(event), { flag: 'wx', mode: 0o600 });
-  const matches = readableTasks(root, base).filter(
+  const matches = readableTasks(root, stoppedTaskIds(base, event)).filter(
     (task) =>
       task.record.sessionId === event.session_id &&
       existsSync(join(task.dir, 'launch.json')) &&
@@ -2186,17 +2227,41 @@ function globReach(base, branch) {
   );
 }
 const FIRST_ROW_LIMIT = 4 * 1024 * 1024;
-function firstTranscriptRow(path) {
+function transcriptHead(path) {
   const fd = openSync(path, 'r');
   try {
     const buffer = Buffer.alloc(FIRST_ROW_LIMIT);
     const read = readSync(fd, buffer, 0, FIRST_ROW_LIMIT, 0);
-    const text = buffer.subarray(0, read).toString('utf8');
-    const end = text.indexOf('\n');
-    return JSON.parse(end === -1 ? text : text.slice(0, end));
+    return buffer.subarray(0, read).toString('utf8');
   } finally {
     closeSync(fd);
   }
+}
+const firstTranscriptRow = (path) => JSON.parse(transcriptHead(path).split('\n', 1)[0]);
+function rowPrompt(row) {
+  const content = row?.message?.content;
+  return typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map((part) => (part?.type === 'text' ? part.text : '')).join('')
+      : '';
+}
+// The task a child's own transcript names: a registered prompt ends with the task marker, and it is the first `user`
+// row, which other rows may precede. Undefined without a transcript or without a marker. A transcript that cannot be read
+// as far as that row throws.
+function transcriptTaskId(path) {
+  let head;
+  try {
+    head = transcriptHead(path);
+  } catch (error) {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  }
+  for (const line of head.split('\n')) {
+    const row = JSON.parse(line);
+    if (row?.type === 'user') return marker.exec(rowPrompt(row))?.[1];
+  }
+  throw new Error('child transcript without a user row');
 }
 function reviewReadTask(root, event) {
   try {
@@ -2208,14 +2273,7 @@ function reviewReadTask(root, event) {
     const row = firstTranscriptRow(
       join(dirname(parent), sessionId, 'subagents', `agent-${agentId}.jsonl`),
     );
-    const content = row?.message?.content;
-    const prompt =
-      typeof content === 'string'
-        ? content
-        : Array.isArray(content)
-          ? content.map((part) => (part?.type === 'text' ? part.text : '')).join('')
-          : '';
-    const [, taskId, digest] = marker.exec(prompt) ?? [];
+    const [, taskId, digest] = marker.exec(rowPrompt(row)) ?? [];
     check(taskId !== undefined, 'review read marker');
     const task = loadTask(root, taskId);
     const role = task.record.input.nativeRequest.task.role;
@@ -2308,6 +2366,12 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
 // not ignored or a file its read scope names). Every other write is left alone. It never allows. Bash and other tools
 // do not reach it, and a missing or failed hook lets the write through, so the collector still refuses unattributable
 // changes at settlement.
+// What a hook past its time limit does is the host's to decide: an ordinary tool call goes on to the permission checks,
+// a call from code (Code Mode) is refused. This entry alone sets `onFailure: "continue"` (.claude/settings.json), so a
+// save goes on in both, and then the deny and the ask are both missing. The Agent and message hooks do not set it: a
+// call that went on without them would leave no attempt record or resume an ended child. To stay within the limit the
+// ask reads the records of open packets (found by the review index, review-packet-open.mjs) and of running tasks (found
+// by their marker files) only, however many have ended (umbrella D-OSS-42). The deny reads no record.
 export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {}) {
   const input = event?.tool_input ?? {};
   const target = event?.tool_name === 'NotebookEdit' ? input.notebook_path : input.file_path;
@@ -2333,24 +2397,15 @@ export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {})
 }
 // What binds a main-thread write target, or null: an open review packet first, then a running task.
 function writeBinding(root, path) {
-  const packet = checkOpenPackets({ root, paths: [path] }).packets.find(
-    ({ state, confirmPending }) =>
-      ['open', 'open-unreadable-inputs'].includes(state) && !confirmPending,
-  );
+  const packet = openPacketBinding({ root, path });
   if (packet)
-    return `${path} is bound by open review packet ${packet.reviewId} (reviewer task ${packet.basisTask?.taskId ?? 'unknown'}${packet.state === 'open' ? '' : ', inputs manifest unreadable'}); next: settle that review result and then write, or discard that result and write`;
+    return `${path} is bound by open review packet ${packet.reviewId} (reviewer task ${packet.taskId}${packet.readable ? '' : ', inputs manifest unreadable'}); next: settle that review result and then write, or discard that result and write`;
   const base = resolveArtifactPath(root, ['claude-native'], {});
   if (!existsSync(base)) return null;
   let inventoried;
-  for (const { dir, record } of readableTasks(root, base)) {
+  for (const { record } of readableTasks(root, runningTaskIds(base))) {
     // readableTasks keeps only this checkout's tasks (loadTask refuses another root).
-    if (
-      !existsSync(join(dir, 'launch.json')) ||
-      existsSync(join(dir, 'completion.json')) ||
-      existsSync(join(dir, 'observation-error.json')) ||
-      covered(path, record.input.directAssignment.writeOwnership)
-    )
-      continue;
+    if (covered(path, record.input.directAssignment.writeOwnership)) continue;
     inventoried ??= !ignoredUntracked(root, path);
     if (inventoried || (record.input.nativeRequest.task.readScope ?? []).includes(path))
       return `${path} is compared at settlement by launched native task ${record.taskId} (unattributable-change until it completes); next: settle that result and then write, or discard that result and write (a child that has ended without completing: node scripts/htyc.mjs claude:native release --task ${record.taskId} --ended)`;
@@ -2427,7 +2482,7 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
   if (event?.hook_event_name === 'PreToolUse' && event.tool_name === 'SendMessage') {
     const base = resolveArtifactPath(root, ['claude-native'], {});
     if (existsSync(base))
-      for (const task of readableTasks(root, base)) {
+      for (const task of readableTasks(root, messagedTaskIds(base, event))) {
         if (task.record.sessionId !== event.session_id) continue;
         // A background launch and a foreground completion both bind the child; neither may resume.
         const bound = ['launch.json', 'completion.json']
