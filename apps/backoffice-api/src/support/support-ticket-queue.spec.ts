@@ -39,6 +39,16 @@ describe('support ticket queue', () => {
     ).toContainEqual(OPEN_ONLY);
   });
 
+  it('reads only what waits for an operator when asked, and every open ticket when not', () => {
+    const waiting = { status: { in: ['OPEN', 'WAITING_OPERATOR'] } };
+    expect(conditions({ awaitingOperator: 'true' })).toEqual([waiting]);
+    expect(conditions({ awaitingOperator: 'true', sort: 'NEWEST', category: 'BUG' })).toEqual([
+      waiting,
+      { category: 'BUG' },
+    ]);
+    expect(conditions({ awaitingOperator: 'false' })).toEqual([OPEN_ONLY]);
+  });
+
   it('keeps a wait exactly as long as asked, and reads a wait longer than the clock as none', () => {
     expect(conditions({ minWaitSeconds: '3600' })).toContainEqual({
       lastMessageAt: { lte: new Date('2026-12-20T11:00:00.000Z') },

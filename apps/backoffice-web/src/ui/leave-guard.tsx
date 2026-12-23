@@ -6,11 +6,19 @@ import { useEffect, useState } from 'react';
 import { Button } from './Button';
 import { Overlay } from './Overlay';
 
+const UNSAVED = {
+  title: '저장하지 않은 변경',
+  description: '저장하지 않은 변경이 있습니다. 이 화면을 떠나면 그 변경은 사라집니다.',
+  leave: '저장하지 않고 떠나기',
+  stay: '닫기',
+};
+
 /**
  * Asks before leaving with unsaved changes (design guide ⑤ form): the browser's own question on a reload or a closed
  * tab, and a confirmation before an in-app link. A link the operator confirms opens through the router.
+ * A screen that sends instead of saving says so with `copy`.
  */
-export function useLeaveGuard(dirty: boolean) {
+export function useLeaveGuard(dirty: boolean, copy: typeof UNSAVED = UNSAVED) {
   const router = useRouter();
   const [leaving, setLeaving] = useState<string | null>(null);
   useEffect(() => {
@@ -42,12 +50,13 @@ export function useLeaveGuard(dirty: boolean) {
     <Overlay
       id="unsaved-leave"
       variant="confirm"
-      title="저장하지 않은 변경"
-      description="저장하지 않은 변경이 있습니다. 이 화면을 떠나면 그 변경은 사라집니다."
+      title={copy.title}
+      description={copy.description}
+      dismissLabel={copy.stay}
       onClose={() => setLeaving(null)}
       footer={
         <Button tone="danger-solid" onClick={() => router.push(leaving as Route)}>
-          저장하지 않고 떠나기
+          {copy.leave}
         </Button>
       }
     />

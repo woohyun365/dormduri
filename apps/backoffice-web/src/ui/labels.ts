@@ -11,6 +11,12 @@ import {
   type OperationsReportRiskTier,
 } from '@repo/shared/backoffice';
 import type { LegalDocumentKind, LegalNoticeClass } from '@repo/legal-contract';
+import type {
+  SupportAppealCategory,
+  SupportMessageSenderType,
+  SupportTicketCategory,
+  SupportTicketStatus,
+} from '@repo/shared/support';
 import type { NoticeStage } from './notice-stage';
 
 export const ROLE_LABELS: Record<BackofficeRole, string> = {
@@ -171,6 +177,39 @@ export const NOTICE_STAGE_LABELS: Record<NoticeStage, string> = {
   live: '게시 중',
   ended: '게시 끝',
   withdrawn: '내림',
+};
+
+// Member inquiries (support-communication.md SC-R1). The kinds use the words members choose from; a status says who is next.
+export const SUPPORT_CATEGORY_LABELS: Record<SupportTicketCategory, string> = {
+  ACCOUNT: '계정',
+  SEASON: '시즌',
+  MATCHING: '매칭',
+  REPORT_OR_BLOCK: '신고·차단',
+  APPEAL: '이의 신청',
+  PRIVACY_REQUEST: '개인정보 요청',
+  BUG: '오류 신고',
+  OTHER: '기타',
+};
+
+export const SUPPORT_APPEAL_LABELS: Record<SupportAppealCategory, string> = {
+  SANCTION: '이용 제한 조치',
+  TEMPORARY_RESTRICTION: '임시 제한',
+  REPORT_RESULT: '신고 처리 결과',
+  CONTENT_ACTION: '게시물·대화 조치',
+};
+
+export const SUPPORT_STATUS_LABELS: Record<SupportTicketStatus, string> = {
+  OPEN: '새 문의',
+  WAITING_OPERATOR: '답변 필요',
+  WAITING_USER: '회원 답 기다림',
+  RESOLVED: '해결',
+  CLOSED: '닫힘',
+};
+
+export const SUPPORT_SENDER_LABELS: Record<SupportMessageSenderType, string> = {
+  USER: '회원',
+  OPERATOR: '운영자',
+  SYSTEM: 'system',
 };
 
 // Public legal documents (backoffice-api README §8). The words follow the public screens and legal-basis LB-R6·LB-R10.
