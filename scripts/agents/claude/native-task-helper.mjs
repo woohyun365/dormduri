@@ -103,7 +103,6 @@ const SPEC_REQUIRED = [
   'role',
   'profileId',
   'selectionBasisRef',
-  'expectedResolvedModel',
   'kind',
   'impactRisk',
   'complexity',
@@ -117,7 +116,14 @@ const SPEC_REQUIRED = [
   'facts',
   'prompt',
 ];
-const SPEC_OPTIONAL = ['lifetimeMinutes', 'independentReview', 'recovery'];
+// `expectedResolvedModel` is the model version the user asked for, and `exactModel: true` counts that version's result only.
+const SPEC_OPTIONAL = [
+  'expectedResolvedModel',
+  'exactModel',
+  'lifetimeMinutes',
+  'independentReview',
+  'recovery',
+];
 const TASK_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
 const RUNNER_RECORD_FIELDS = [
   'command',
@@ -284,6 +290,7 @@ export function prepareClaudeNativeTask(spec, { root = process.cwd(), now = Date
     sessionId: spec.sessionId,
     prompt: childPrompt,
     expectedResolvedModel: spec.expectedResolvedModel,
+    ...(spec.exactModel === undefined ? {} : { exactModel: spec.exactModel }),
     ...(spec.independentReview === undefined ? {} : { independentReview: spec.independentReview }),
     ...(spec.recovery === undefined ? {} : { recovery: spec.recovery }),
   };
@@ -2393,7 +2400,10 @@ export function buildClaudeNativeReview(
     parentSubject,
     runnerEvidence,
     selectionBasisRef,
+    // The model version the user asked for; without it the reviewer runs on the model its role file names. `exactModel`
+    // (a measurement, a rescore) takes a result of that version only.
     reviewerModel,
+    exactModel,
     reviewerId = 'reviewer',
     sessionId,
     request,
@@ -2482,7 +2492,12 @@ export function buildClaudeNativeReview(
   fail('invalid review request', [
     ...basisIssues,
     ...references.issues,
-    ...(typeof reviewerModel === 'string' ? [] : ['reviewer-model-required']),
+    ...(reviewerModel === undefined || typeof reviewerModel === 'string'
+      ? []
+      : ['reviewer-model-format']),
+    ...(exactModel && reviewerModel === undefined
+      ? ['exact-model-version-required: --exact-model needs --reviewer-model']
+      : []),
     ...(typeof reviewerId === 'string' && ID.test(reviewerId) && reviewerId !== subject.owner
       ? []
       : ['reviewer must be an identifier distinct from the subject owner']),
@@ -2798,7 +2813,8 @@ export function buildClaudeNativeReview(
       role: reviewerRole.role,
       profileId: 'complex-critical',
       selectionBasisRef,
-      expectedResolvedModel: reviewerModel,
+      ...(reviewerModel === undefined ? {} : { expectedResolvedModel: reviewerModel }),
+      ...(exactModel ? { exactModel } : {}),
       kind: 'review',
       impactRisk: impactRisk ?? subject.impactRisk,
       complexity: 'bounded',
@@ -3100,6 +3116,7 @@ const REVIEW_RUN_FIELDS = [
   'runnerEvidence',
   'selectionBasisRef',
   'reviewerModel',
+  'exactModel',
   'sessionId',
   'reviewRound',
   'previousResult',
@@ -4013,12 +4030,13 @@ function packetSettledBy(root, reviewId) {
 }
 
 // Closes a review packet: a finished settlement writes <reviewId>.settled.json (task, settle time, valid, observation
-// errors). A later settlement replaces it, so the record is the latest settlement: the same reviewer settled again, or
-// for a native subject reviewer another task of the same packet (a Parent reviewer packet another task settled is
-// refused before this, review-packet-settled). A target that is not a regular file is refused as for the packet files.
+// errors, the models the reviewer used with their marks). A later settlement replaces it, so the record is the latest
+// settlement: the same reviewer settled again, or for a native subject reviewer another task of the same packet (a
+// Parent reviewer packet another task settled is refused before this, review-packet-settled). A target that is not a
+// regular file is refused as for the packet files.
 // `confirm` is how the Parent settled the lines of a PASS that had some (settledConfirm); a packet it raised is not
 // closed any other way (checkStaysRaised).
-function closeReviewPacket(root, reviewId, taskId, { valid, errors, confirm }) {
+function closeReviewPacket(root, reviewId, taskId, { valid, errors, confirm, modelUse }) {
   const { path } = reviewPacketPath(root, reviewId, SETTLED_SUFFIX);
   const bytes = `${JSON.stringify(
     {
@@ -4027,6 +4045,7 @@ function closeReviewPacket(root, reviewId, taskId, { valid, errors, confirm }) {
       valid,
       observationErrors: errors,
       ...(confirm ? { confirm } : {}),
+      ...(modelUse ? { modelUse } : {}),
     },
     null,
     2,
@@ -4177,12 +4196,23 @@ function settlePendingConfirm(taskId, adjudication, root) {
     sameResult: ({ digest }) => digest === resultDigest,
   });
   checkStaysRaised(root, reviewId, confirm);
+  // A record pending from before the models were kept has none.
+  const { modelUse, modelWarnings } = pending.observation;
   const settledPath = closeReviewPacket(root, reviewId, taskId, {
     valid: true,
     errors: [],
     confirm,
+    modelUse,
   });
-  return { taskId, resultPath, confirm, settledPath, dispatchAuthorized: false };
+  return {
+    taskId,
+    resultPath,
+    confirm,
+    settledPath,
+    ...(modelUse ? { modelUse } : {}),
+    ...(modelWarnings ? { modelWarnings } : {}),
+    dispatchAuthorized: false,
+  };
 }
 // The JSON result a delivered response holds, read as the completion reads it: the whole text or the one fenced block
 // that ends it (#1268). Undefined without one; complete reports the missing result.
@@ -4428,6 +4458,7 @@ function settlementStatus(taskId, root) {
     settledPath = closeReviewPacket(root, parentReviewId, taskId, {
       valid: state.errors.length === 0,
       errors: state.errors,
+      modelUse: state.modelUse,
     });
   const status = {
     taskId,
@@ -4436,6 +4467,8 @@ function settlementStatus(taskId, root) {
     resolvedModel: state.observation.resolvedModel,
     changedPaths: state.changedPaths,
     observedEfforts: state.observedEfforts,
+    modelUse: state.modelUse,
+    ...(state.modelWarnings.length ? { modelWarnings: state.modelWarnings } : {}),
     acceptance: state.record.input.directAssignment.acceptance,
     observationErrors: state.errors,
     dependencyJudgment: judged,
@@ -4619,6 +4652,7 @@ export function settleClaudeNativeTask(
           valid: completed.valid === true,
           errors: completed.errors ?? [],
           confirm,
+          modelUse: completed.modelUse,
         })
       : undefined;
   return { ...completed, submitted, ...(settledPath ? { settledPath } : {}) };

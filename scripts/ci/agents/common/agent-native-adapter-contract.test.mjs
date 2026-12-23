@@ -68,7 +68,15 @@ test('four project Claude agents declare bounded native tools and a fixed effort
         .split('\n')
         .filter((line) => !line.startsWith(' '))
         .map((line) => line.slice(0, line.indexOf(':'))),
-      ['name', 'description', 'tools', 'effort', 'hooks'],
+      // The reviewer alone names its model, so a review does not follow the session's model down (OSS-RL P10).
+      [
+        'name',
+        'description',
+        'tools',
+        ...(role === 'knu_reviewer' ? ['model'] : []),
+        'effort',
+        'hooks',
+      ],
       `KNU-FRICTION RED 5: ${path}: frontmatter keys`,
     );
     assert.equal(
@@ -632,7 +640,9 @@ test('Claude entry documents actual host commands and keeps native/lifecycle evi
   );
   for (const role of Object.keys(ROLE_EFFORT)) {
     const source = roleSource(role);
-    assert.doesNotMatch(source, /^model:/mu, 'no unauthorized permanent model pin');
+    // The reviewer's one pin is checked against the role table (R10-9).
+    if (role !== 'knu_reviewer')
+      assert.doesNotMatch(source, /^model:/mu, 'no unauthorized permanent model pin');
     assert.ok(source.includes('다른 agent'), 'child offload boundary remains explicit');
   }
   assert.ok(
@@ -643,6 +653,91 @@ test('Claude entry documents actual host commands and keeps native/lifecycle evi
         '표시명·예시·다른 식별자에서 유도한 값은 추론으로 표시하고 확인하지 못한 식별자는 gap으로 남깁니다',
       ),
     'researcher states identifiers as fact only with a quoted source',
+  );
+});
+
+// The model a role runs on is written in three places: the routine table of claude-code.md, CLAUDE_ROLE_MODELS and the
+// `model` of the reviewer definition. Returns what differs between them (OSS-RL P10 goal 10, S269).
+function roleModelMismatches({ guide, table, reviewer }) {
+  const routine = guide.split('## Routine operation')[1]?.split('## Recovery')[0] ?? '';
+  const documented = new Set(
+    routine
+      .split('\n')
+      .filter((line) => line.startsWith('| `knu_'))
+      .map((line) => line.split('|').map((cell) => cell.trim().replaceAll('`', '')))
+      .filter((cells) => cells[7] === '관측')
+      .map((cells) => `${cells[1]} ${cells[2]} ${cells[5]}`),
+  );
+  const listed = new Set(
+    Object.entries(table).flatMap(([role, profiles]) =>
+      Object.entries(profiles).map(
+        ([profile, { model, cliVersion }]) => `${role} ${profile} ${model}(${cliVersion})`,
+      ),
+    ),
+  );
+  const pinned = /^---\n[\s\S]*?^model: (\S+)$[\s\S]*?\n---\n/mu.exec(reviewer)?.[1];
+  const expected = table.knu_reviewer?.['complex-critical']?.model;
+  return [
+    ...[...documented].filter((row) => !listed.has(row)).map((row) => `only documented: ${row}`),
+    ...[...listed].filter((row) => !documented.has(row)).map((row) => `only in code: ${row}`),
+    ...(pinned === expected ? [] : [`reviewer definition: ${pinned}, code: ${expected}`]),
+  ];
+}
+
+test('the role table is one across the document, the code and the reviewer definition (R10-9)', () => {
+  const guide = read('docs/development/agent-workflows/adapters/claude-code.md');
+  const reviewer = roleSource('knu_reviewer');
+  const table = policy.CLAUDE_ROLE_MODELS;
+  assert.ok(table, 'R10-9: model-policy exports CLAUDE_ROLE_MODELS');
+  assert.deepEqual(roleModelMismatches({ guide, table, reviewer }), [], 'R10-9: the three agree');
+
+  // One of the three changed alone is a mismatch.
+  const { model, cliVersion } = table.knu_reviewer['complex-critical'];
+  const changed = (text, from, to) => {
+    assert.ok(text.includes(from), `R10-9: ${from}`);
+    return text.replace(from, () => to);
+  };
+  const inTable = (change) => {
+    const copy = structuredClone(table);
+    change(copy);
+    return { table: copy };
+  };
+  const cell = `\`${model}\`(${cliVersion})`;
+  for (const [name, patch] of [
+    ['a documented ID', { guide: changed(guide, cell, `\`claude-opus-9\`(${cliVersion})`) }],
+    ['a documented CLI version', { guide: changed(guide, cell, `\`${model}\`(9.9.999)`) }],
+    [
+      'a documented row gone',
+      {
+        guide: guide
+          .split('\n')
+          .filter((line) => !line.startsWith('| `knu_researcher`'))
+          .join('\n'),
+      },
+    ],
+    ['a code ID', inTable((copy) => (copy.knu_researcher['bounded-standard'].model = 'claude-x'))],
+    [
+      'a code CLI version',
+      inTable((copy) => (copy.knu_explorer['bounded-standard'].cliVersion = '9.9.999')),
+    ],
+    ['a code row gone', inTable((copy) => delete copy.knu_explorer_xhigh)],
+    [
+      'the reviewer model',
+      { reviewer: changed(reviewer, `\nmodel: ${model}\n`, '\nmodel: claude-opus-9\n') },
+    ],
+    ['the reviewer model gone', { reviewer: changed(reviewer, `\nmodel: ${model}\n`, '\n') }],
+  ])
+    assert.notDeepEqual(
+      roleModelMismatches({ guide, table, reviewer, ...patch }),
+      [],
+      `R10-9: ${name} changed alone`,
+    );
+
+  // The field table says which role names its model.
+  assert.match(
+    read('docs/development/agent-workflows/adapters/claude-model-profiles.md'),
+    /^\| `model` +\| 채택 +\| `knu_reviewer`만 /mu,
+    'R10-9: the model disposition',
   );
 });
 

@@ -195,7 +195,9 @@ for (const patch of [
   { content: [] },
 ])
   test(`completion rejects ${JSON.stringify(patch)}`, (t) => {
-    const f = setup(t);
+    // Another model refuses the completion of an exact registration only (umbrella D-OSS-20 ④).
+    const exactModel = 'resolvedModel' in patch || 'modelsUsed' in patch;
+    const f = setup(t, (g) => Object.assign(g.options, { exactModel }));
     handle(f);
     finish(f, patch);
     assert.equal(
@@ -203,21 +205,24 @@ for (const patch of [
       false,
     );
   });
-// A host sentinel in modelsUsed is not a model the child ran on (#1259); a real model must remain.
+// A host sentinel in modelsUsed is not a model the child ran on (#1259); a real model must remain. An exact registration
+// takes its own model only.
 test('completion reads modelsUsed without host sentinels', (t) => {
-  for (const [modelsUsed, valid] of [
+  for (const [modelsUsed, valid, exactModel = false] of [
     [['<synthetic>', 'EXPECTED'], true],
     [['<synthetic>'], false],
-    [['<synthetic>', 'claude-opus-4-6'], false],
+    [['<synthetic>', 'claude-opus-4-6'], true],
+    [['<synthetic>', 'EXPECTED'], true, true],
+    [['<synthetic>', 'claude-opus-4-6'], false, true],
   ]) {
-    const f = setup(t);
+    const f = setup(t, (g) => Object.assign(g.options, { exactModel }));
     handle(f);
     const used = modelsUsed.map((m) => (m === 'EXPECTED' ? f.options.expectedResolvedModel : m));
     finish(f, { modelsUsed: used });
     assert.equal(
       completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root }).observation.valid,
       valid,
-      JSON.stringify(used),
+      `${JSON.stringify(used)} exact ${exactModel}`,
     );
   }
 });
@@ -339,7 +344,7 @@ test('foreign digest, missing criterion, partial result or later source changes 
   assert.equal(completeClaudeNativeTask(f.registered.taskId, input, { root: f.root }).valid, false);
 });
 test('ambient forced model conflict denied without scrubbing the normal environment', (t) => {
-  const f = setup(t);
+  const f = setup(t, (g) => Object.assign(g.options, { exactModel: true }));
   const old = [
     process.env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE,
     process.env.CLAUDE_CODE_SUBAGENT_MODEL,
@@ -428,10 +433,12 @@ test('registration rejects artifact ancestor symlink before writing outside repo
   assert.deepEqual(readdirSync(outside), []);
 });
 // A read-only repository read that requires independent review; its owner is the builder a review names.
-function subjectTask(t) {
+// `adjust(f)` changes the fixture before its files are added and the task is registered.
+function subjectTask(t, adjust) {
   const f = fixture(t);
   writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
   writeRole(f.root, 'knu_reviewer', 'Read, Grep, Glob', 'Review only.');
+  adjust?.(f);
   execFileSync('git', ['add', '.'], { cwd: f.root });
   delete f.input.currentSnapshot;
   f.input.directAssignment.owner = 'builder';
@@ -582,7 +589,10 @@ function reviewer(t, subject, packet, options = {}) {
       'fresh-context',
     ].map((key) => ({ key, sourceRef: 'fixture', confidence: 'high' })),
   });
-  const expectedResolvedModel = 'claude-opus-4-6';
+  // `models` is the version the registration names (`expectedResolvedModel`, `exactModel`).
+  const { expectedResolvedModel, exactModel } = options.models ?? {
+    expectedResolvedModel: 'claude-opus-4-6',
+  };
   const prompt = options.prompt ?? 'Review the frozen subject packet only.';
   const independentReview = {
     subjectTaskId: subject.registered.taskId,
@@ -603,6 +613,7 @@ function reviewer(t, subject, packet, options = {}) {
     sessionId: options.sessionId ?? subject.event.session_id,
     prompt,
     expectedResolvedModel,
+    exactModel,
     independentReview,
   });
   return {
@@ -1143,8 +1154,8 @@ for (const [state, change] of [
       const linked = builderLinkedTo(qa);
       assert.deepEqual([linked.valid, linked.errors], [errors.length === 0, errors]);
     });
-function reviewedSubject(t) {
-  const subject = subjectTask(t);
+function reviewedSubject(t, adjust) {
+  const subject = subjectTask(t, adjust);
   handle(subject);
   finish(subject);
   const observation = JSON.parse(
@@ -1172,8 +1183,16 @@ function completedReview(t, subject, packet, verdict = 'PASS') {
   return qa;
 }
 // Settles a reviewer through SubagentStop + parent notification, as ordinary auto does.
-function asyncReview(t, subject, packet, parentRows = [], effort = 'xhigh', padding = '') {
-  const qa = reviewer(t, subject, packet);
+function asyncReview(
+  t,
+  subject,
+  packet,
+  parentRows = [],
+  effort = 'xhigh',
+  padding = '',
+  models = undefined,
+) {
+  const qa = reviewer(t, subject, packet, { models });
   const result = reviewResult(packet, 'unknown');
   const agentId = `review-${randomUUID().slice(0, 8)}`;
   handle(qa);
@@ -3690,8 +3709,8 @@ for (const [kind, path, change, inside] of [
       );
   });
 
-function asyncStopped(t, notificationRow) {
-  const f = setup(t);
+function asyncStopped(t, notificationRow, adjust) {
+  const f = setup(t, adjust);
   handle(f);
   const agentId = 'resumed-child';
   handle(f, {
@@ -3781,17 +3800,26 @@ test('a notification whose row sessionId or process id is foreign does not settl
 });
 
 test('complete names the stopped-task settlement failure instead of hiding it', (t) => {
-  const f = asyncStopped(t, attachmentRow());
   // The hook settled; a fresh stop with a changed child transcript is refused and reported.
-  rmSync(join(f.registered.evidenceDirectory, 'completion.json'));
-  rmSync(join(f.registered.evidenceDirectory, 'transcript-proof.json'));
-  writeFileSync(
-    f.childPath,
-    readFileSync(f.childPath, 'utf8').replace(/claude-haiku/gu, 'claude-sonnet'),
+  const restopped = (change, exactModel) => {
+    const f = asyncStopped(t, attachmentRow(), (g) => Object.assign(g.options, { exactModel }));
+    rmSync(join(f.registered.evidenceDirectory, 'completion.json'));
+    rmSync(join(f.registered.evidenceDirectory, 'transcript-proof.json'));
+    writeFileSync(f.childPath, change(readFileSync(f.childPath, 'utf8')));
+    const settled = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
+    assert.ok(settled.errors.includes('no-completion-observation'), settled.errors.join());
+    return settled;
+  };
+  const foreign = restopped(
+    (rows) => rows.replaceAll('"agentId":"resumed-child"', '"agentId":"other-child"'),
+    false,
   );
-  const result = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
-  assert.ok(result.errors.includes('no-completion-observation'), result.errors.join());
-  // The refusal names the expected and the unexpected model with row counts (#1259).
+  assert.ok(
+    foreign.errors.includes('stopped-task-settlement-failed: foreign transcript'),
+    foreign.errors.join(),
+  );
+  const result = restopped((rows) => rows.replace(/claude-haiku/gu, 'claude-sonnet'), true);
+  // The refusal of an exact registration names the expected and the unexpected model with row counts (#1259).
   assert.ok(
     result.errors.some((e) =>
       /^stopped-task-settlement-failed: transcript model mismatch: expected claude-haiku[^;]*; model rows [1-9]\d*, unexpected claude-sonnet[^×;]*×[1-9]\d*; harness rows 0$/u.test(
@@ -3803,7 +3831,7 @@ test('complete names the stopped-task settlement failure instead of hiding it', 
 });
 
 test('an async launch mismatch names the expected and observed model', (t) => {
-  const f = setup(t);
+  const f = setup(t, (g) => Object.assign(g.options, { exactModel: true }));
   handle(f);
   const out = handle(f, {
     ...f.event,
@@ -4268,6 +4296,8 @@ const gates = [
           else process.env[key] = value;
       };
     },
+    // Only an exact registration refuses a forced other model.
+    (g) => Object.assign(g.options, { exactModel: true }),
   ],
   [
     'replay',
@@ -4275,10 +4305,10 @@ const gates = [
     (e, f) => handle(f, { ...e, tool_input: f.registered.invocation, tool_use_id: 'first' }),
   ],
 ];
-for (const [name, reason, mutate] of gates)
+for (const [name, reason, mutate, adjust] of gates)
   test(`the short input and the full invocation are both refused for ${name}`, (t) => {
     const reasons = ['full', 'short'].map((mode) => {
-      const f = setup(t);
+      const f = setup(t, adjust);
       const event = structuredClone({
         ...f.event,
         tool_input:
@@ -4613,7 +4643,7 @@ test('foreground effort matches, mismatches or stays unobserved at observation t
     ['xhigh', ['effort-mismatch']],
     [undefined, ['effort-unobserved']],
   ]) {
-    const f = subjectTask(t);
+    const f = subjectTask(t, (g) => Object.assign(g.options, { exactModel: true }));
     handle(f);
     finish(f, {}, { effort });
     const completion = JSON.parse(
@@ -4740,7 +4770,8 @@ test('Haiku is not held to an effort it does not support, but its transcript ide
 
 test('background completion judges effort from the settled child transcript', (t) => {
   const { subject, packet } = reviewedSubject(t);
-  const qa = asyncReview(t, subject, packet);
+  const exact = { expectedResolvedModel: 'claude-opus-4-6', exactModel: true };
+  const qa = asyncReview(t, subject, packet, [], 'xhigh', '', exact);
   assert.deepEqual(effortErrors(qa), []);
   assert.deepEqual(
     observeClaudeNativeTask(qa.registered.taskId, { root: qa.root }).observedEfforts,
@@ -4749,9 +4780,9 @@ test('background completion judges effort from the settled child transcript', (t
   const proof = JSON.parse(
     readFileSync(join(qa.registered.evidenceDirectory, 'transcript-proof.json')),
   );
-  const high = asyncReview(t, subject, packet, [], 'high');
+  const high = asyncReview(t, subject, packet, [], 'high', '', exact);
   assert.deepEqual(effortErrors(high), ['effort-mismatch']);
-  const unmarked = asyncReview(t, subject, packet, [], null);
+  const unmarked = asyncReview(t, subject, packet, [], null, '', exact);
   assert.deepEqual(effortErrors(unmarked), ['effort-unobserved']);
   assert.ok(proof.path.endsWith('.jsonl'));
 });
@@ -4812,11 +4843,19 @@ function ladder(t) {
   writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
   return { ...f, sessionId: randomUUID() };
 }
-function registerAs(f, { profileId, role, recovery, sessionId = f.sessionId, patch = {}, model }) {
+// `models` replaces the version the registration names, as in `reviewer`.
+function registerAs(
+  f,
+  { profileId, role, recovery, sessionId = f.sessionId, patch = {}, model, models = {} },
+) {
   const input = structuredClone(f.input);
   input.nativeRequest.profileId = profileId;
   Object.assign(input.nativeRequest.task, { role, ...patch });
-  const options = { ...f.options, expectedResolvedModel: model ?? LADDER_MODEL[profileId] };
+  const options = {
+    ...f.options,
+    expectedResolvedModel: model ?? LADDER_MODEL[profileId],
+    ...models,
+  };
   const registered = registerClaudeNativeTask({
     ...options,
     workflowInput: input,
@@ -4914,7 +4953,7 @@ const extractionTask = (f) => ({
 
 test('a Haiku ID with effort support is held to the role effort at settlement', (t) => {
   const f = ladder(t);
-  const task = extractionTask(f);
+  const task = { ...extractionTask(f), models: { exactModel: true } };
   const matched = registerAs(f, { ...task, model: EFFORT_HAIKU });
   assert.deepEqual(handle(matched), {});
   finish(matched);
@@ -5091,9 +5130,10 @@ test('a retry refused by another register check consumes nothing and leaves the 
         profileId: 'complex-critical',
         role: 'knu_explorer',
         recovery,
-        model: 'claude-sonnet-5-5',
+        model: 'claude-nova-1',
+        models: { exactModel: true },
       }),
-    /expected model\/profile mismatch/u,
+    /exact-model-alias-missing/u,
   );
   assert.deepEqual(markerFiles(f), []);
   assert.equal(existsSync(join(a.registered.evidenceDirectory, 'recovery.json')), false);
@@ -7031,6 +7071,565 @@ test('file guard leaves writes alone for a closed or expired unlaunched packet a
   const child = { agent_id: 'child-1', agent_type: 'knu_explorer' };
   const evidence = join(f.registered.evidenceDirectory, 'completion.json');
   assert.ok(denied(runGuard(f.root, fileEvent(f, 'Write', evidence, child))));
+});
+
+// ---- The models a task ran on (OSS-RL P10 goals 8 and 9, umbrella D-OSS-20 ④): rows M1-M17, M19 and M20 of the model
+// decision table. A registration names no version (any), names one (named) or takes the result of that one only (exact).
+// Without exact, another model never refuses the result: every record of the run names the models and their marks. ----
+const OPUS = 'claude-opus-5-6'; // the role table's knu_reviewer model
+const SONNET = 'claude-sonnet-5-6'; // the role table's knu_explorer model
+const NOVA = 'claude-nova-1'; // no capability row, and no family in its name
+const MODES = {
+  any: () => ({ expectedResolvedModel: undefined }),
+  named: (model) => ({ expectedResolvedModel: model }),
+  exact: (model) => ({ expectedResolvedModel: model, exactModel: true }),
+};
+// Registers an explorer extraction, or a reviewer of a settled subject; `pin` is the model its role file names.
+function modelTask(t, options = {}) {
+  const { role, mode, version, pin } = {
+    role: 'knu_reviewer',
+    mode: 'any',
+    version: OPUS,
+    ...options,
+  };
+  const models = MODES[mode](version);
+  const pinned = (f) => pin && writeRole(f.root, role, 'Read, Grep, Glob', 'Bounded.', pin);
+  if (role === 'knu_reviewer') {
+    const { subject, packet, builderLinkedTo } = reviewedSubject(t, pinned);
+    return { ...reviewer(t, subject, packet, { models }), packet, builderLinkedTo };
+  }
+  return setup(t, (f) => {
+    if (pin) {
+      pinned(f);
+      delete f.input.currentSnapshot;
+    }
+    f.input.nativeRequest.profileId = 'bounded-standard';
+    f.input.nativeRequest.task.role = role;
+    Object.assign(f.options, models);
+  });
+}
+const evidenceOf = (f, name) => {
+  const path = join(f.registered.evidenceDirectory, name);
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+};
+const reviewText = (f) =>
+  reviewResult(f.packet, f.selfNamed === undefined ? 'unknown' : f.selfNamed);
+// Runs the registered call to its end. The host resolves `launched`, and the child writes a row on each model of
+// `rows` (an ID, or {model, effort}), the last one its answer. `modelsUsed: null` is a foreground response that does not
+// list the models. Returns what the hooks told the Parent.
+function runOn(f, { launched, rows = [launched], background = false, modelsUsed, input } = {}) {
+  const event = { ...f.event, ...(input ? { tool_input: input } : {}) };
+  const written = rows.map((row) => (typeof row === 'object' ? row : { model: row }));
+  const agentId = agentIdOf(f);
+  const { invocation } = f.registered;
+  const text = f.packet ? JSON.stringify(reviewText(f)) : 'oracle';
+  assert.deepEqual(handle(f, event), {}, 'the call is admitted');
+  const last = { effort: ROLE_EFFORT[invocation.subagent_type], ...written.at(-1) };
+  const parentPath = writeChildTranscript(f.root, {
+    sessionId: f.event.session_id,
+    agentId,
+    prompt: invocation.prompt,
+    model: last.model,
+    effort: last.effort ?? undefined,
+    text,
+    tools: written.slice(0, -1).map((row) => ({
+      name: 'Read',
+      input: { file_path: join(realpathSync(f.root), 'sample.txt') },
+      effort: ROLE_EFFORT[invocation.subagent_type],
+      ...row,
+    })),
+  });
+  const post = (response) =>
+    handle(f, {
+      ...event,
+      hook_event_name: 'PostToolUse',
+      transcript_path: parentPath,
+      tool_response: { agentId, resolvedModel: launched, ...response },
+    }).hookSpecificOutput?.additionalContext ?? '';
+  if (!background) {
+    const used = modelsUsed === undefined ? written.map(({ model }) => model) : modelsUsed;
+    return {
+      end: post({
+        status: 'completed',
+        content: [{ type: 'text', text }],
+        ...(used === null ? {} : { modelsUsed: used }),
+      }),
+    };
+  }
+  const start = post({ status: 'async_launched', prompt: invocation.prompt });
+  const notice = `<task-notification>\n<task-id>${agentId}</task-id>\n<tool-use-id>${f.event.tool_use_id}</tool-use-id>\n<status>completed</status>\n</task-notification>`;
+  appendFileSync(
+    parentPath,
+    `${JSON.stringify(attachmentRow()({ sessionId: f.event.session_id, prompt: notice }))}\n`,
+  );
+  handle(f, {
+    hook_event_name: 'SubagentStop',
+    session_id: f.event.session_id,
+    cwd: f.root,
+    agent_id: agentId,
+    agent_type: invocation.subagent_type,
+    agent_transcript_path: childPathOf(f),
+    transcript_path: parentPath,
+  });
+  return { start };
+}
+const observe = (f) => observeClaudeNativeTask(f.registered.taskId, { root: f.root });
+function judge(f) {
+  const semantic = semanticResult(f);
+  if (f.packet) semantic.reviewResult = reviewText(f);
+  return completeClaudeNativeTask(f.registered.taskId, semantic, { root: f.root });
+}
+const MARKS = ['notUpgraded', 'differsFromRequested', 'unknownModel'];
+const assertNotice = (notice, use, what) => {
+  for (const model of use.modelsUsed)
+    assert.ok(notice.includes(model), `${what}: ${model} in ${notice}`);
+  for (const mark of MARKS)
+    assert.equal(notice.includes(mark), Object.hasOwn(use, mark), `${what}: ${mark} in ${notice}`);
+};
+// The accepted run: each record says what was known when it was written (section 6 of the table).
+function assertRecorded(f, run, { launch, completed, settled }) {
+  if (launch) {
+    assert.ok(evidenceOf(f, 'launch.json'), `launch.json is written: ${run.start}`);
+    assert.deepEqual(evidenceOf(f, 'launch.json').modelUse, launch, 'launch.json');
+    assertNotice(run.start, launch, 'the launch notice');
+  }
+  const completion = evidenceOf(f, 'completion.json');
+  assert.ok(completion, `completion.json is written: ${observe(f).errors.join()}`);
+  assert.deepEqual(completion.errors, [], 'the completion takes any model');
+  assert.deepEqual(completion.modelUse, completed ?? settled, 'completion.json');
+  assert.equal(
+    completion.resolvedModel,
+    settled.resolvedModel,
+    'the observed model, not the registered one',
+  );
+  if (run.end) assertNotice(run.end, completed ?? settled, 'the completion notice');
+  const observed = observe(f);
+  assert.deepEqual(observed.errors, [], 'the settlement takes any model');
+  assert.deepEqual(observed.modelUse, settled, 'the settlement observation');
+  const done = judge(f);
+  assert.deepEqual(done.errors, []);
+  assert.deepEqual(done.modelUse, settled, 'the settlement output');
+  assert.deepEqual(evidenceOf(f, 'accepted.json').modelUse, settled, 'accepted.json');
+  return done;
+}
+// What a named registration of OPUS adds to a run that used another model.
+const DIFFERS = { any: {}, named: { requestedModel: OPUS, differsFromRequested: true } };
+
+const refusedRegistration = (t, options, reason) =>
+  assert.throws(() => modelTask(t, options), reason, JSON.stringify(options));
+const inputKeys = (f) =>
+  [f.registered.invocation, f.registered.agentInput].map((input) => input.model);
+
+test('a registration names a version only when it wants one (R10-8 M1·M2)', (t) => {
+  for (const role of ['knu_explorer', 'knu_reviewer']) {
+    const any = modelTask(t, { role });
+    assert.equal(recordOf(any).expectedResolvedModel, null, `M1: ${role} without a version`);
+    const nova = modelTask(t, { role, mode: 'named', version: NOVA });
+    assert.equal(
+      recordOf(nova).expectedResolvedModel,
+      NOVA,
+      `M2: ${role} on a family not seen before`,
+    );
+    refusedRegistration(
+      t,
+      { role, mode: 'exact', version: undefined },
+      /exact-model-version-required/u,
+    );
+    refusedRegistration(t, { role, mode: 'exact', version: NOVA }, /exact-model-alias-missing/u);
+    assert.equal(
+      recordOf(modelTask(t, { role, mode: 'exact', version: NOVA, pin: NOVA })).exactModel,
+      true,
+      `M2: the ${role} role file names the version`,
+    );
+  }
+  for (const version of [
+    'opus',
+    'gpt-6',
+    '',
+    null,
+    'claude-',
+    'claude-a b',
+    `claude-${'a'.repeat(130)}`,
+  ])
+    refusedRegistration(t, { mode: 'named', version }, /exact expected model required/u);
+  assert.throws(
+    () => setup(t, (f) => Object.assign(f.options, { exactModel: 'yes' })),
+    /exact-model-format/u,
+  );
+});
+
+test('the registered call names a model only when the role file does not say it (R10-8 M3-M5b)', (t) => {
+  const explorer = { role: 'knu_explorer' };
+  const pinned = { pin: OPUS };
+  for (const [row, options, model] of [
+    ['M3 another family than the profile', { ...explorer, mode: 'named', version: OPUS }, 'opus'],
+    ['M3 the same, exact', { ...explorer, mode: 'exact', version: OPUS }, 'opus'],
+    ['M4 no version', pinned, undefined],
+    ['M4 the version of the role file', { ...pinned, mode: 'named' }, undefined],
+    ['M4 the same, exact', { ...pinned, mode: 'exact' }, undefined],
+    ['M4 a role file without a model', {}, 'opus'],
+    ['M4 another role', explorer, 'sonnet'],
+    ['M5 another version', { ...pinned, mode: 'named', version: 'claude-opus-5-5' }, 'opus'],
+    ['M5 another family', { ...pinned, mode: 'named', version: SONNET }, 'sonnet'],
+    ['M5 the same, exact', { ...pinned, mode: 'exact', version: SONNET }, 'sonnet'],
+    ['M5b a family without an alias', { ...pinned, mode: 'named', version: NOVA }, undefined],
+    ['M5b another role', { ...explorer, mode: 'named', version: NOVA }, undefined],
+  ]) {
+    const f = modelTask(t, options);
+    assert.deepEqual(inputKeys(f), [model, model], row);
+    assert.equal(Object.hasOwn(f.registered.invocation, 'model'), model !== undefined, row);
+    const short = { ...f.event, tool_input: f.registered.agentInput };
+    assert.deepEqual(
+      handle(f, short).hookSpecificOutput?.updatedInput,
+      f.registered.invocation,
+      row,
+    );
+  }
+  refusedRegistration(t, { ...pinned, mode: 'exact', version: NOVA }, /exact-model-alias-missing/u);
+});
+
+const withoutModel = ({ model: _model, ...input }) => input;
+// Runs with the subagent model forced by the environment, as Claude Code reads it.
+function forcedTo(model, run, force = '1') {
+  const saved = ['CLAUDE_CODE_SUBAGENT_MODEL_FORCE', 'CLAUDE_CODE_SUBAGENT_MODEL'].map((key) => [
+    key,
+    process.env[key],
+  ]);
+  process.env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE = force;
+  process.env.CLAUDE_CODE_SUBAGENT_MODEL = model;
+  try {
+    return run();
+  } finally {
+    for (const [key, value] of saved)
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  }
+}
+for (const mode of ['any', 'named'])
+  test(`a forced subagent model runs and is recorded: ${mode} (R10-8 M6)`, (t) => {
+    const HAIKU = 'claude-haiku-5-5';
+    const settled = {
+      resolvedModel: HAIKU,
+      modelsUsed: [HAIKU],
+      notUpgraded: true,
+      ...DIFFERS[mode],
+    };
+    for (const background of [true, false]) {
+      const f = modelTask(t, { mode });
+      assert.equal(f.registered.invocation.model, 'opus');
+      const input = withoutModel(f.registered.invocation);
+      const run = forcedTo('haiku', () => runOn(f, { launched: HAIKU, background, input }));
+      assertRecorded(f, run, { launch: background && settled, settled });
+    }
+    const g = modelTask(t, { mode });
+    const short = withoutModel(g.registered.agentInput);
+    const injected = forcedTo('haiku', () => handle(g, { ...g.event, tool_input: short }));
+    assert.deepEqual(
+      injected.hookSpecificOutput?.updatedInput,
+      withoutModel(g.registered.invocation),
+      'the short input is completed without the argument the tool does not have',
+    );
+    // Nothing but the missing argument is taken there.
+    for (const patch of [{ description: 'x' }, { model: 'sonnet' }]) {
+      const h = modelTask(t, { mode });
+      const tool_input = { ...withoutModel(h.registered.invocation), ...patch };
+      assert.match(
+        denial(forcedTo('haiku', () => handle(h, { ...h.event, tool_input }))) ?? '',
+        /native input\/model mismatch/u,
+        JSON.stringify(patch),
+      );
+    }
+  });
+test('an exact registration runs only when the forced model can be its version (R10-8 M6)', (t) => {
+  const pre = (model) => {
+    const f = modelTask(t, { mode: 'exact' });
+    const tool_input = withoutModel(f.registered.invocation);
+    return denial(forcedTo(model, () => handle(f, { ...f.event, tool_input })));
+  };
+  assert.match(pre('haiku') ?? '', /conflicting ambient forced model/u);
+  assert.match(pre('claude-opus-5-5') ?? '', /conflicting ambient forced model/u);
+  for (const model of ['opus', OPUS]) assert.equal(pre(model), undefined, model);
+});
+for (const mode of ['any', 'named', 'exact'])
+  test(`without a forced model the call names the registered model: ${mode} (R10-8 M6b)`, (t) => {
+    const mismatch = /native input\/model mismatch/u;
+    for (const change of [withoutModel, (input) => ({ ...input, model: 'sonnet' })])
+      for (const form of ['invocation', 'agentInput']) {
+        const f = modelTask(t, { mode });
+        const event = { ...f.event, tool_input: change(f.registered[form]) };
+        assert.match(denial(handle(f, event)) ?? '', mismatch, form);
+        assert.match(denial(forcedTo('opus', () => handle(f, event), '0')) ?? 'admitted', mismatch);
+      }
+    const f = modelTask(t, { mode });
+    assert.deepEqual(handle(f), {});
+    const after = handle(f, {
+      ...f.event,
+      hook_event_name: 'PostToolUse',
+      tool_input: withoutModel(f.event.tool_input),
+      tool_response: { status: 'completed', agentId: 'child', resolvedModel: OPUS, content: [] },
+    });
+    assert.match(after.hookSpecificOutput.additionalContext, mismatch);
+    assert.equal(evidenceOf(f, 'completion.json'), null);
+  });
+
+for (const mode of ['any', 'named', 'exact'])
+  test(`a response without a model name is refused: ${mode} (R10-8 M8)`, (t) => {
+    for (const launched of [undefined, 42, '', '<synthetic>']) {
+      const f = modelTask(t, { role: 'knu_explorer', mode, version: SONNET });
+      const { start } = runOn(f, { launched, rows: [SONNET], background: true });
+      assert.match(start, /NOT VERIFIED: async launch model mismatch/u, String(launched));
+      assert.equal(evidenceOf(f, 'launch.json'), null, String(launched));
+      const g = modelTask(t, { role: 'knu_explorer', mode, version: SONNET });
+      runOn(g, { launched, rows: [SONNET] });
+      const completion = evidenceOf(g, 'completion.json');
+      assert.deepEqual(completion.errors, ['effective-model-mismatch'], String(launched));
+      assert.equal(completion.modelUse, null, 'nothing to record');
+      assert.equal(judge(g).valid, false, String(launched));
+    }
+  });
+
+// [row, launched, rows, every model used, the exact reason in the background, the exact reason in the foreground]
+const MODEL_RUNS = [
+  [
+    'M7·M9 another model from the start',
+    { launched: SONNET, rows: [SONNET] },
+    [SONNET],
+    /async launch model mismatch: expected claude-opus-5-6, observed claude-sonnet-5-6/u,
+    'effective-model-mismatch',
+  ],
+  [
+    'M10 a model change on the way',
+    { launched: OPUS, rows: [OPUS, SONNET] },
+    [OPUS, SONNET],
+    /stopped-task-settlement-failed: transcript model mismatch: expected claude-opus-5-6; model rows 2, unexpected claude-sonnet-5-6×1/u,
+    'model-changed',
+  ],
+  [
+    'M11 a transcript on another model than the launched one',
+    { launched: OPUS, rows: [SONNET], modelsUsed: null },
+    [OPUS, SONNET],
+    /stopped-task-settlement-failed: transcript model mismatch: expected claude-opus-5-6; model rows 1, unexpected claude-sonnet-5-6×1/u,
+    'effort-transcript-foreign',
+  ],
+];
+for (const [row, how, used, backgroundReason, foregroundReason] of MODEL_RUNS)
+  for (const background of [true, false]) {
+    const where = background ? 'background' : 'foreground';
+    for (const mode of ['any', 'named'])
+      test(`${row} is taken and recorded: ${mode}, ${where} (R10-8)`, (t) => {
+        const f = modelTask(t, { mode });
+        const run = runOn(f, { ...how, background });
+        const [launched] = used;
+        const requested = mode === 'named' ? { requestedModel: OPUS } : {};
+        const alone =
+          launched === OPUS
+            ? { resolvedModel: OPUS, modelsUsed: [OPUS], ...requested }
+            : {
+                resolvedModel: launched,
+                modelsUsed: [launched],
+                notUpgraded: true,
+                ...DIFFERS[mode],
+              };
+        const done = assertRecorded(f, run, {
+          launch: background && alone,
+          completed: !background && how.modelsUsed === null ? alone : undefined,
+          settled: {
+            resolvedModel: launched,
+            modelsUsed: used,
+            notUpgraded: true,
+            ...DIFFERS[mode],
+          },
+        });
+        assert.deepEqual(
+          done.modelWarnings,
+          [
+            'role-model-differs: knu_reviewer complex-critical ran on claude-sonnet-5-6, the role table lists claude-opus-5-6 (Claude Code 2.1.354); check whether the role table needs the new model',
+          ],
+          'M20',
+        );
+        // M16: the receipt keeps the observed model, and the subject finishes on this review.
+        assert.equal(evidenceOf(f, 'review-receipt.json').reviewerResolvedModel, launched);
+        assert.deepEqual(f.builderLinkedTo(f).errors, []);
+      });
+    test(`${row} refuses an exact registration: ${where} (R10-8)`, (t) => {
+      const f = modelTask(t, { mode: 'exact' });
+      const run = runOn(f, { ...how, background });
+      const { errors } = observe(f);
+      if (background) {
+        assert.match([run.start, ...errors].join('\n'), backgroundReason);
+        assert.equal(evidenceOf(f, 'launch.json') === null, how.launched !== OPUS);
+        assert.equal(evidenceOf(f, 'completion.json'), null);
+      } else {
+        assert.ok(errors.includes(foregroundReason), errors.join());
+        assert.equal(judge(f).valid, false);
+      }
+      assert.equal(evidenceOf(f, 'accepted.json'), null);
+    });
+  }
+
+// Section 3 of the table (which reviews are not upgraded), M19 and M20.
+for (const [model, marks, warned] of [
+  [OPUS, {}, []],
+  ['claude-opus-5-5', {}, ['role-model-differs']],
+  [
+    'claude-opus-9-1',
+    { unknownModel: ['claude-opus-9-1'] },
+    ['model-unlisted', 'role-model-differs'],
+  ],
+  [NOVA, { notUpgraded: true, unknownModel: [NOVA] }, ['model-unlisted', 'role-model-differs']],
+])
+  test(`a review on ${model} carries its marks and warnings (R10-8 M19·M20)`, (t) => {
+    const settled = { resolvedModel: model, modelsUsed: [model], ...marks };
+    const reasons = ({ modelWarnings = [] }) => modelWarnings.map((line) => line.split(':')[0]);
+    for (const background of [true, false]) {
+      const f = modelTask(t, {});
+      const run = runOn(f, { launched: model, background });
+      const done = assertRecorded(f, run, { launch: background && settled, settled });
+      assert.deepEqual(reasons(done), warned);
+      assert.deepEqual(reasons(observe(f)), warned);
+    }
+    if (model === NOVA) return; // no call can ask for that version (M2)
+    const exact = modelTask(t, { mode: 'exact', version: model });
+    const run = runOn(exact, { launched: model });
+    const done = assertRecorded(exact, run, { settled: { ...settled, requestedModel: model } });
+    assert.deepEqual(reasons(done), warned, 'exact warns alike');
+  });
+test('only a reviewer can be a review that is not upgraded (R10-8 section 3)', (t) => {
+  const f = modelTask(t, { role: 'knu_explorer' });
+  const run = runOn(f, { launched: OPUS, rows: [OPUS], background: true });
+  const settled = { resolvedModel: OPUS, modelsUsed: [OPUS] };
+  // OPUS is another role's model, so its rows are held to the explorer's effort.
+  assertRecorded(f, run, { launch: settled, settled });
+});
+
+const EFFORT_REFUSED = { xhigh: 'effort-mismatch', null: 'effort-unobserved' };
+const EFFORT_SEEN = { xhigh: ['xhigh'], null: ['not recorded'] };
+for (const effort of ['xhigh', null])
+  for (const [row, model, listed] of [
+    ['M13 the listed model', SONNET, true],
+    ['M13 a model listed for another role', OPUS, true],
+    ['M14 a model outside the role table', 'claude-sonnet-5-5', false],
+  ])
+    test(`${row} at ${effort ?? 'no recorded'} effort (R10-8)`, (t) => {
+      for (const mode of ['any', 'named', 'exact']) {
+        const f = modelTask(t, { role: 'knu_explorer', mode, version: model });
+        const run = runOn(f, { launched: model, rows: [{ model, effort }] });
+        if (listed || mode === 'exact') {
+          const { errors, observedEfforts } = observe(f);
+          assert.deepEqual(errors, [EFFORT_REFUSED[effort]], mode);
+          assert.deepEqual(observedEfforts, effort ? [effort] : [], mode);
+          assert.equal(judge(f).valid, false, mode);
+          assert.equal(evidenceOf(f, 'accepted.json'), null, mode);
+          continue;
+        }
+        const requested = mode === 'named' ? { requestedModel: model } : {};
+        const completed = { resolvedModel: model, modelsUsed: [model], ...requested };
+        const effortDiffers = [{ model, efforts: EFFORT_SEEN[effort] }];
+        assertRecorded(f, run, { completed, settled: { ...completed, effortDiffers } });
+      }
+    });
+test('each model is held to the effort of its own rows (R10-8 M13·M14)', (t) => {
+  const run = (rows) => {
+    const f = modelTask(t, { role: 'knu_explorer' });
+    runOn(f, { launched: rows[0].model, rows });
+    return observe(f);
+  };
+  const other = { model: 'claude-sonnet-5-5', effort: 'xhigh' };
+  const taken = run([{ model: SONNET, effort: 'high' }, other]);
+  assert.deepEqual(taken.errors, []);
+  assert.deepEqual(taken.modelUse.effortDiffers, [{ model: other.model, efforts: ['xhigh'] }]);
+  assert.deepEqual(taken.observedEfforts, ['high', 'xhigh']);
+  assert.deepEqual(
+    run([
+      { model: SONNET, effort: 'xhigh' },
+      { ...other, effort: 'high' },
+    ]).errors,
+    ['effort-mismatch'],
+  );
+  // A model the capability table lists without effort has none to compare.
+  const effortless = run([{ model: 'claude-haiku-4-5-20251001', effort: null }]);
+  assert.deepEqual(effortless.errors, []);
+  assert.equal(Object.hasOwn(effortless.modelUse, 'effortDiffers'), false);
+});
+for (const mode of ['any', 'named', 'exact'])
+  test(`no model excuses a transcript that is not the child's: ${mode} (R10-8 M14b)`, (t) => {
+    const model = 'claude-sonnet-5-5';
+    const rewritten = (from, to) => (path) =>
+      writeFileSync(path, readFileSync(path, 'utf8').replaceAll(from, to));
+    for (const [change, reason] of [
+      [(path) => rmSync(path), 'effort-transcript-pending'],
+      [rewritten('"agentId":"child-', '"agentId":"other-'), 'effort-transcript-foreign'],
+      [rewritten('KNU_NATIVE_TASK', 'KNU_OTHER_TASK'), 'effort-transcript-foreign'],
+      [
+        (path) => truncateSync(path, CHILD_TRANSCRIPT_BYTE_LIMIT + 1),
+        'effort-transcript-too-large',
+      ],
+    ]) {
+      const f = modelTask(t, { role: 'knu_explorer', mode, version: model });
+      runOn(f, { launched: model });
+      change(childPathOf(f));
+      assert.ok(observe(f).errors.includes(reason), `${reason}: ${observe(f).errors.join()}`);
+      if (reason !== 'effort-transcript-pending') continue;
+      t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 10 * 60 * 1000 });
+      assert.ok(observe(f).errors.includes('effort-unobserved'), 'a transcript that never came');
+      t.mock.timers.reset();
+    }
+  });
+
+test('the observed model replaces the one a reviewer names of itself (R10-8 M15)', (t) => {
+  const contradiction = 'review result model contradicts native observation';
+  for (const mode of ['any', 'named']) {
+    const f = { ...modelTask(t, { mode }), selfNamed: SONNET };
+    runOn(f, { launched: OPUS });
+    const done = judge(f);
+    assert.deepEqual(done.errors, [], mode);
+    assert.deepEqual(
+      done.modelWarnings,
+      [
+        'review-result-model: the result names claude-sonnet-5-6; the observed claude-opus-5-6 is recorded',
+      ],
+      mode,
+    );
+    assert.equal(done.modelUse.resolvedModel, OPUS, mode);
+    assert.deepEqual(f.builderLinkedTo(f).errors, [], mode);
+  }
+  for (const [mode, selfNamed] of [
+    ['exact', SONNET],
+    ['any', null],
+  ]) {
+    const f = { ...modelTask(t, { mode }), selfNamed };
+    runOn(f, { launched: OPUS });
+    assert.ok(judge(f).errors.includes(contradiction), `${mode} ${selfNamed}`);
+  }
+  const own = { ...modelTask(t, { mode: 'exact' }), selfNamed: OPUS };
+  runOn(own, { launched: OPUS });
+  assert.deepEqual(judge(own).errors, [], 'its own model');
+});
+
+test('a retry binds to a first task by the models it ran on (R10-8 M17)', (t) => {
+  const EFFORTLESS = 'claude-haiku-4-5-20251001';
+  // The first task asked for `version` and ran on `model` at `effort`; the retry is the same work again.
+  const retry = (version, model, effort) => {
+    const f = ladder(t);
+    const task = extractionTask(f);
+    const models = { expectedResolvedModel: version };
+    const first = registerAs(f, { ...task, models });
+    runOn(first, { launched: model, rows: [{ model, effort }] });
+    const recovery = { of: first.registered.taskId, cause: 'context-missing' };
+    return () => registerAs(f, { ...task, models, recovery });
+  };
+  const own = ROLE_EFFORT.knu_explorer_xhigh;
+  const other = otherEffort('knu_explorer_xhigh');
+  for (const version of [undefined, EFFORTLESS]) {
+    assert.throws(retry(version, EFFORT_HAIKU, other), /recovery-not-ran/u, 'at another effort');
+    assert.throws(retry(version, EFFORT_HAIKU, null), /recovery-not-ran/u, 'without an effort');
+    assert.equal(
+      taskInputOf(retry(version, EFFORT_HAIKU, own)()).recovery.step,
+      0,
+      'at its effort',
+    );
+    assert.equal(taskInputOf(retry(version, EFFORTLESS, null)()).recovery.step, 0, 'no effort');
+  }
 });
 
 // ---- The review index (OSS-RL P11, umbrella D-OSS-42): registration names the tasks it wrote and found. ----

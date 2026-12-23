@@ -9,10 +9,12 @@ export const ROLE_EFFORT = {
   knu_researcher: 'high',
   knu_reviewer: 'xhigh',
 };
-export function writeRole(root, role, tools, body = 'Bounded fixture role.') {
+// `model` is the model ID the role file names, as the tracked knu_reviewer does; without it the role names none.
+export function writeRole(root, role, tools, body = 'Bounded fixture role.', model = undefined) {
+  const pin = model === undefined ? '' : `model: ${model}\n`;
   writeFileSync(
     join(root, '.claude/agents', `${role}.md`),
-    `---\nname: ${role}\ntools: ${tools}\neffort: ${ROLE_EFFORT[role]}\n---\n${body}\n`,
+    `---\nname: ${role}\ntools: ${tools}\n${pin}effort: ${ROLE_EFFORT[role]}\n---\n${body}\n`,
   );
 }
 // Writes a finished child transcript where Claude Code keeps it: beside the parent session
@@ -21,7 +23,8 @@ export function writeRole(root, role, tools, body = 'Bounded fixture role.') {
 // deny reason) makes the result the error Claude Code writes for a PreToolUse deny (`parts: true` writes that error as
 // text parts), and `result: null` leaves it out. A REPL call lists the calls its script made in `inner` (same entry
 // shape), written as the virtual rows Claude Code binds to it with `ranByToolUseId`. `virtual: true` writes a virtual
-// row outside a REPL call (`ranBy` names the call it claims), and `hidden` fills the row's hostHiddenToolUseIds.
+// row outside a REPL call (`ranBy` names the call it claims), and `hidden` fills the row's hostHiddenToolUseIds. An entry
+// with its own `model` or `effort` (null: no effort field) is a row the child wrote on that model.
 export function writeChildTranscript(
   root,
   { sessionId, agentId, prompt, model, effort, text = 'done', tools = [] },
@@ -45,11 +48,15 @@ export function writeChildTranscript(
       row(
         'assistant',
         {
-          model: virtual ? '<synthetic>' : model,
+          model: virtual ? '<synthetic>' : (entry.model ?? model),
           content: [{ type: 'tool_use', id, name, input }],
         },
         {
-          ...(virtual ? {} : efforts),
+          ...(virtual || entry.effort === null
+            ? {}
+            : entry.effort === undefined
+              ? efforts
+              : { effort: entry.effort }),
           ...marks,
           ...(hidden === undefined ? {} : { hostHiddenToolUseIds: hidden }),
         },

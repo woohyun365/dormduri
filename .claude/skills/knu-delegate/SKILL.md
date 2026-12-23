@@ -21,7 +21,6 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
   "role": "knu_explorer",
   "profileId": "bounded-standard",
   "selectionBasisRef": "plan:example/delegate",
-  "expectedResolvedModel": "claude-sonnet-5-6",
   "kind": "extract",
   "impactRisk": "low",
   "complexity": "bounded",
@@ -48,6 +47,8 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 ```
 
 - 역할·profile·모델 조합은 adapter의 routine 표에서 `관측` 행만 고릅니다. Effort는 역할 파일이 정하므로 역할로 고릅니다.
+  모델 판은 적지 않습니다. 특정 판을 요청할 때만 `expectedResolvedModel`에 ID를 적고, 그 판의 결과만 쓸 측정이면 `exactModel: true`를
+  더합니다. 실제로 쓴 모델은 정산 출력 `modelUse`에 남습니다.
 
   | 작업                                        | 역할                 | Profile              | 모델·effort | 상태 | 분류 preset                                                                 |
   | ------------------------------------------- | -------------------- | -------------------- | ----------- | ---- | --------------------------------------------------------------------------- |
@@ -155,12 +156,11 @@ child도 `attempt.json`이 없으므로 child가 실행되지 않았음을 먼�
 
 아래는 1단계 재시도(Sonnet high → Opus high)에서 위 template에 덮어쓸 필드만 보인 예입니다. 1단계 위의 단계는 없습니다.
 `bounded-extraction`(`knu_explorer_xhigh`, Haiku xhigh)의
-1단계는 `profileId`를 `bounded-standard`로, `expectedResolvedModel`을 Sonnet ID로 바꾸고 `role`은 그대로 둡니다(Sonnet xhigh).
+1단계는 `profileId`를 `bounded-standard`로 바꾸고 `role`은 그대로 둡니다(Sonnet xhigh).
 
 ```json
 {
   "profileId": "complex-critical",
-  "expectedResolvedModel": "claude-opus-5-6",
   "recovery": { "of": "<failed first taskId>", "cause": "result-error" }
 }
 ```
