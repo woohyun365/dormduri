@@ -1,0 +1,287 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  backofficeSupportTicketReplyRequestSchema,
+  backofficeSupportTicketResolveRequestSchema,
+} from '@repo/shared/backoffice';
+import {
+  ticketAppeal,
+  ticketClosed,
+  ticketOpen,
+  ticketResolved,
+} from '../../ui/__stories__/support-fixtures';
+import { noteTicketChange, takeListIsOld } from './ticket-changes';
+import type { TicketDetail } from './ticket-view';
+import { TicketScreen } from './TicketScreen';
+
+// One inquiry (backoffice-web README §10): every answer names the state the operator saw, the screen draws the API's
+// response without reading the inquiry again, and a refusal reads it again while the written answer stays.
+
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+const fetchMock = vi.fn<typeof fetch>();
+
+const FIRST = '2026-12-01T01:00:10.000Z';
+const SECOND = '2026-12-01T01:02:00.000Z';
+
+beforeEach(() => vi.stubGlobal('fetch', fetchMock));
+afterEach(() => {
+  fetchMock.mockReset();
+  router.push.mockReset();
+  router.refresh.mockReset();
+  for (const { ticket } of [ticketOpen, ticketAppeal])
+    noteTicketChange(ticket.id, '1970-01-01T00:00:00Z');
+  takeListIsOld();
+});
+
+const failed = (status: number, code: string) => Response.json({ error: { code } }, { status });
+const answered = (status: string, statusChangedAt: string) =>
+  Response.json({
+    ticketId: ticketOpen.ticket.id,
+    status,
+    closedAt: status === 'WAITING_USER' ? null : statusChangedAt,
+    statusChangedAt,
+  });
+const sent = (index: number) => {
+  const [url, init] = fetchMock.mock.calls[index]!;
+  return { url, body: JSON.parse(String(init?.body)) as unknown };
+};
+
+const view = (detail: TicketDetail, canReply = true) => (
+  <TicketScreen detail={detail} canReply={canReply} operatorName="문의 담당" />
+);
+const show = (detail: TicketDetail = ticketOpen, canReply = true) => render(view(detail, canReply));
+
+const button = (name: string) => screen.queryByRole('button', { name });
+const answer = () => screen.getByRole('textbox', { name: '회원에게 보낼 답변' });
+const thread = () =>
+  within(screen.getByRole('region', { name: '주고받은 글' }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent);
+
+describe('what the inquiry shows', () => {
+  it('names the operator of a message, and only the word once the name is erased', () => {
+    show(ticketResolved);
+    expect(thread()).toHaveLength(4);
+    expect(thread()[0]).toMatch(/^회원2026-11-27/u);
+    expect(thread()[1]).toMatch(/^운영자 시험 운영자2026-11-28/u);
+    expect(thread()[3]).toMatch(/^운영자2026-11-30/u);
+    expect(screen.getByRole('heading', { name: ticketResolved.ticket.subject })).toBeVisible();
+    expect(screen.getByText(ticketResolved.ticket.relatedEntityId!)).toBeVisible();
+  });
+
+  it('only reads without the permission to answer', () => {
+    show(ticketOpen, false);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(screen.queryByRole('region', { name: '답변' })).toBeNull();
+    expect(thread()).toHaveLength(1);
+  });
+
+  it('offers nothing to send on a closed inquiry, and no second resolve on a resolved one', () => {
+    const { unmount } = show(ticketClosed);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    unmount();
+    show(ticketResolved);
+    expect(button('답변 없이 해결')).toBeNull();
+    expect(button('답변 없이 닫기')).toBeEnabled();
+    expect(answer()).toBeEnabled();
+  });
+});
+
+describe('an answer', () => {
+  it('is drawn from the response, without reading the inquiry again, and the next one names the new state', async () => {
+    fetchMock.mockResolvedValueOnce(answered('WAITING_USER', FIRST));
+    show();
+    expect(button('답변 보내기')).toBeDisabled();
+    await userEvent.type(answer(), '  확인하고 있습니다. ');
+    await userEvent.click(button('답변 보내기')!);
+    const done = await screen.findByText(/답변을 보냈습니다/u);
+    await waitFor(() => expect(done.closest('[role="status"]')).toHaveFocus());
+    expect(sent(0)).toEqual({
+      url: `/api/support/tickets/${ticketOpen.ticket.id}/replies`,
+      body: {
+        body: '확인하고 있습니다.',
+        status: 'WAITING_USER',
+        expectedStatusChangedAt: ticketOpen.ticket.statusChangedAt,
+      },
+    });
+    expect(
+      backofficeSupportTicketReplyRequestSchema.safeParse(sent(0).body).error?.issues,
+    ).toBeUndefined();
+    expect(thread()).toHaveLength(2);
+    expect(thread()[1]).toBe('운영자 문의 담당2026-12-01 10:00:10 KST확인하고 있습니다.');
+    expect(screen.getByText('회원 답 기다림', { selector: 'span' })).toBeVisible();
+    expect(answer()).toHaveValue('');
+
+    fetchMock.mockResolvedValueOnce(answered('RESOLVED', SECOND));
+    await userEvent.type(answer(), '고쳤습니다.');
+    await userEvent.selectOptions(screen.getByLabelText('보낸 뒤 상태'), '해결');
+    await userEvent.click(button('답변 보내기')!);
+    expect(await screen.findByText(/해결로 바꿨습니다/u)).toBeVisible();
+    expect(sent(1).body).toMatchObject({ status: 'RESOLVED', expectedStatusChangedAt: FIRST });
+    expect(thread()).toHaveLength(3);
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it('keeps what is written and reads the inquiry again when it moved since', async () => {
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
+    const { rerender } = show();
+    await userEvent.type(answer(), '확인하고 있습니다.');
+    await userEvent.click(button('답변 보내기')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '문의에 새 내용이 있어 보내지 않았습니다',
+    );
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(thread()).toHaveLength(1);
+
+    const newer: TicketDetail = {
+      ticket: { ...ticketOpen.ticket, status: 'WAITING_OPERATOR', statusChangedAt: FIRST },
+      messages: [
+        ...ticketOpen.messages,
+        { ...ticketOpen.messages[0]!, id: 'newer', body: '지금은 보입니다.', createdAt: FIRST },
+      ],
+    };
+    rerender(view(newer));
+    expect(thread()[1]).toContain('지금은 보입니다.');
+    expect(answer()).toHaveValue('확인하고 있습니다.');
+
+    fetchMock.mockResolvedValueOnce(answered('WAITING_USER', SECOND));
+    await userEvent.click(button('답변 보내기')!);
+    expect(await screen.findByText(/답변을 보냈습니다/u)).toBeVisible();
+    expect(sent(1).body).toMatchObject({ expectedStatusChangedAt: FIRST });
+    expect(thread()).toHaveLength(3);
+  });
+
+  it('keeps an unsent answer readable when another operator closed the inquiry', async () => {
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
+    const { rerender } = show();
+    await userEvent.type(answer(), '확인하고 있습니다.');
+    await userEvent.click(button('답변 보내기')!);
+    await screen.findByRole('alert');
+    rerender(
+      view({
+        ...ticketOpen,
+        ticket: { ...ticketOpen.ticket, status: 'CLOSED', closedAt: FIRST, statusChangedAt: FIRST },
+      }),
+    );
+    const kept = screen.getByRole('textbox', { name: '보내지 않은 답변' });
+    expect(kept).toHaveValue('확인하고 있습니다.');
+    expect(kept).toHaveAttribute('readonly');
+    expect(button('답변 보내기')).toBeNull();
+  });
+
+  it('shows the inquiry as read once the page is newer than what was sent', async () => {
+    fetchMock.mockResolvedValueOnce(answered('WAITING_USER', FIRST));
+    const { rerender } = show();
+    await userEvent.type(answer(), '확인하고 있습니다.');
+    await userEvent.click(button('답변 보내기')!);
+    await screen.findByText(/답변을 보냈습니다/u);
+    rerender(
+      view({
+        ticket: { ...ticketOpen.ticket, status: 'WAITING_USER', statusChangedAt: FIRST },
+        messages: [
+          ...ticketOpen.messages,
+          {
+            id: 'saved',
+            senderType: 'OPERATOR',
+            operatorDisplayName: '문의 담당',
+            body: '확인하고 있습니다.',
+            createdAt: FIRST,
+          },
+        ],
+      }),
+    );
+    expect(thread()).toHaveLength(2);
+  });
+
+  it('asks before leaving with an unsent answer', async () => {
+    show();
+    await userEvent.type(answer(), '확인');
+    await userEvent.click(screen.getByRole('link', { name: '답할 문의 보기' }));
+    const dialog = screen.getByRole('alertdialog', { name: '보내지 않은 답변' });
+    expect(within(dialog).getByRole('button', { name: '계속 쓰기' })).toBeVisible();
+    expect(within(dialog).queryByRole('button', { name: '닫기' })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: '보내지 않고 떠나기' }));
+    expect(router.push).toHaveBeenCalledWith('/support');
+  });
+});
+
+describe('closing', () => {
+  it('asks first when the answer closes the inquiry, and leaves nothing to send', async () => {
+    fetchMock.mockResolvedValueOnce(answered('CLOSED', FIRST));
+    show();
+    await userEvent.type(answer(), '안내해 드렸습니다.');
+    await userEvent.selectOptions(screen.getByLabelText('보낸 뒤 상태'), '닫힘');
+    await userEvent.click(button('답변 보내기')!);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('alertdialog', { name: '문의 닫기' });
+    await userEvent.click(within(dialog).getByRole('button', { name: '보내고 닫기' }));
+    expect(await screen.findByText(/답변을 보내고 문의를 닫았습니다/u)).toBeVisible();
+    expect(sent(0).body).toMatchObject({ status: 'CLOSED', body: '안내해 드렸습니다.' });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(thread()).toHaveLength(2);
+  });
+
+  it('closes without an answer only while none is written', async () => {
+    fetchMock.mockResolvedValueOnce(answered('CLOSED', FIRST));
+    show();
+    await userEvent.type(answer(), '쓰다 만 답');
+    expect(button('답변 없이 해결')).toBeDisabled();
+    expect(button('답변 없이 닫기')).toBeDisabled();
+    await userEvent.clear(answer());
+    await userEvent.click(button('답변 없이 닫기')!);
+    const dialog = screen.getByRole('alertdialog', { name: '문의 닫기' });
+    await userEvent.click(within(dialog).getByRole('button', { name: '문의 닫기' }));
+    expect(await screen.findByText('문의를 닫았습니다.')).toBeVisible();
+    expect(sent(0)).toEqual({
+      url: `/api/support/tickets/${ticketOpen.ticket.id}/resolve`,
+      body: { status: 'CLOSED', expectedStatusChangedAt: ticketOpen.ticket.statusChangedAt },
+    });
+    expect(
+      backofficeSupportTicketResolveRequestSchema.safeParse(sent(0).body).error?.issues,
+    ).toBeUndefined();
+    expect(thread()).toHaveLength(1);
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it('resolves without an answer and without a confirmation', async () => {
+    fetchMock.mockResolvedValueOnce(answered('RESOLVED', FIRST));
+    show();
+    await userEvent.click(button('답변 없이 해결')!);
+    expect(await screen.findByText('문의를 해결로 바꿨습니다.')).toBeVisible();
+    expect(sent(0).body).toMatchObject({ status: 'RESOLVED' });
+    expect(button('답변 없이 해결')).toBeNull();
+  });
+
+  it('keeps a failure in the confirmation and a refusal out of it', async () => {
+    fetchMock.mockResolvedValueOnce(failed(500, 'internal_error'));
+    show();
+    await userEvent.click(button('답변 없이 닫기')!);
+    const dialog = screen.getByRole('alertdialog', { name: '문의 닫기' });
+    await userEvent.click(within(dialog).getByRole('button', { name: '문의 닫기' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('처리하지 못했습니다');
+    expect(router.refresh).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
+    await userEvent.click(within(dialog).getByRole('button', { name: '문의 닫기' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByRole('alert')).toHaveTextContent('새 내용이 있어 처리하지 않았습니다');
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a page the browser kept', () => {
+  it('is read again when this tab answered the inquiry after it', async () => {
+    const { unmount } = show();
+    expect(router.refresh).not.toHaveBeenCalled();
+    unmount();
+    noteTicketChange(ticketOpen.ticket.id, FIRST);
+    show().unmount();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    show(ticketAppeal);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+});

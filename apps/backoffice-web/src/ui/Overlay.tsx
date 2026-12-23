@@ -17,6 +17,7 @@ export function Overlay({
   footer,
   description,
   variant = 'drawer',
+  dismissLabel = '닫기',
   busy = false,
   children,
 }: {
@@ -26,6 +27,8 @@ export function Overlay({
   readonly footer?: ReactNode;
   readonly description?: ReactNode;
   readonly variant?: 'drawer' | 'confirm';
+  /** The confirmation's way out, when `닫기` would read like its action (closing an inquiry). */
+  readonly dismissLabel?: string;
   readonly busy?: boolean;
   readonly children?: ReactNode;
 }) {
@@ -92,7 +95,7 @@ export function Overlay({
         <div className="sticky bottom-0 flex justify-end gap-2 border-t border-stroke-subtle bg-layer-default px-card py-4">
           {variant === 'confirm' ? (
             <Button tone="secondary" disabled={busy} onClick={close}>
-              닫기
+              {dismissLabel}
             </Button>
           ) : null}
           {footer}

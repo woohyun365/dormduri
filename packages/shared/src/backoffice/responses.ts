@@ -290,6 +290,8 @@ export const backofficeSupportTicketDetailResponseSchema = z.strictObject({
       requesterUserId: supportIdSchema,
       relatedEntityId: z.string().min(1).nullable(),
       closedAt: nullableDateTimeSchema,
+      /** When the ticket last moved; the next request names it as `expectedStatusChangedAt`. */
+      statusChangedAt: isoDateTimeSchema,
     })
     .refine(hasPrivacyDeadline, privacyDeadlineMessage),
   messages: z.array(
@@ -308,11 +310,15 @@ export const backofficeSupportTicketDetailResponseSchema = z.strictObject({
   ),
 });
 
-/** The state after a reply, resolve or close; the screen reads the thread again through the recorded detail. */
+/**
+ * The state after a reply, resolve or close. The screen shows it without reading the thread again, because each read of
+ * the thread is recorded as one more view; `statusChangedAt` goes into its next request.
+ */
 export const backofficeSupportTicketCommandResponseSchema = z.strictObject({
   ticketId: supportIdSchema,
   status: supportTicketStatusSchema,
   closedAt: nullableDateTimeSchema,
+  statusChangedAt: isoDateTimeSchema,
 });
 
 const faqArticleRowSchema = z.strictObject({

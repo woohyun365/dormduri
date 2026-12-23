@@ -17,6 +17,12 @@ export const OPEN_SUPPORT_TICKET_STATUSES = [
   'WAITING_OPERATOR',
 ] as const satisfies readonly SupportTicketStatus[];
 
+/** The statuses in which the ticket waits for an operator; the member is not the one to answer. */
+export const OPERATOR_WAITING_SUPPORT_TICKET_STATUSES = [
+  'OPEN',
+  'WAITING_OPERATOR',
+] as const satisfies readonly SupportTicketStatus[];
+
 /** A ticket whose next step is the member's closes after this many days without one (SC-R2). */
 export const SUPPORT_TICKET_AUTO_CLOSE_DAYS = 14;
 /** The statuses in which the ticket waits for the member. A member message moves it out of them. */

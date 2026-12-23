@@ -12,6 +12,8 @@ import {
   backofficeSupportTicketDetailResponseSchema,
   backofficeSupportTicketQueueQuerySchema,
   backofficeSupportTicketQueueResponseSchema,
+  backofficeSupportTicketReplyRequestSchema,
+  backofficeSupportTicketResolveRequestSchema,
 } from '@repo/shared/backoffice';
 import { supportTicketCategorySchema } from '@repo/shared/support';
 
@@ -80,6 +82,28 @@ describe('backoffice support queue contract', () => {
     }
   });
 
+  it('reads what waits for an operator only without a status or a deadline', () => {
+    expect(
+      backofficeSupportTicketQueueQuerySchema.parse({ awaitingOperator: 'true', category: 'BUG' }),
+    ).toMatchObject({ awaitingOperator: true, category: 'BUG' });
+    expect(
+      backofficeSupportTicketQueueQuerySchema.parse({
+        awaitingOperator: 'false',
+        status: 'WAITING_USER',
+      }),
+    ).toMatchObject({ awaitingOperator: false, status: 'WAITING_USER' });
+    for (const refused of [
+      { awaitingOperator: 'yes' },
+      { awaitingOperator: 'true', status: 'OPEN' },
+      { awaitingOperator: 'true', category: 'PRIVACY_REQUEST', dueWithinDays: '3' },
+      { awaitingOperator: 'true', category: 'PRIVACY_REQUEST', sort: 'PRIVACY_REQUEST_DUE' },
+    ]) {
+      expect([refused, backofficeSupportTicketQueueQuerySchema.safeParse(refused).success]).toEqual(
+        [refused, false],
+      );
+    }
+  });
+
   it('filters by the appeal kind only inside appeals', () => {
     for (const query of [
       { appealCategory: 'SANCTION' },
@@ -118,6 +142,7 @@ describe('backoffice support ticket contract', () => {
     requesterUserId: 'user-1',
     relatedEntityId: null,
     closedAt: null,
+    statusChangedAt: TIME,
   };
   const memberMessage = {
     id: 'message-1',
@@ -161,10 +186,43 @@ describe('backoffice support ticket contract', () => {
   });
 
   it('a reply, resolve or close answers with the state only', () => {
-    const body = { ticketId: 'ticket-1', status: 'CLOSED', closedAt: TIME };
+    const body = {
+      ticketId: 'ticket-1',
+      status: 'CLOSED',
+      closedAt: TIME,
+      statusChangedAt: TIME,
+    };
     expect(backofficeSupportTicketCommandResponseSchema.parse(body)).toEqual(body);
     expect(
       backofficeSupportTicketCommandResponseSchema.safeParse({ ...body, subject: '제목' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('backoffice support ticket requests', () => {
+  it('a reply and a resolve name the state the operator read', () => {
+    expect(
+      backofficeSupportTicketReplyRequestSchema.parse({
+        body: '답변',
+        expectedStatusChangedAt: TIME,
+      }),
+    ).toEqual({ body: '답변', status: 'WAITING_USER', expectedStatusChangedAt: TIME });
+    expect(
+      backofficeSupportTicketResolveRequestSchema.parse({
+        status: 'CLOSED',
+        expectedStatusChangedAt: TIME,
+      }),
+    ).toEqual({ status: 'CLOSED', expectedStatusChangedAt: TIME });
+
+    expect(backofficeSupportTicketReplyRequestSchema.safeParse({ body: '답변' }).success).toBe(
+      false,
+    );
+    expect(backofficeSupportTicketResolveRequestSchema.safeParse({}).success).toBe(false);
+    expect(
+      backofficeSupportTicketResolveRequestSchema.safeParse({
+        expectedStatusChangedAt: TIME,
+        note: '메모',
+      }).success,
     ).toBe(false);
   });
 });
@@ -198,6 +256,7 @@ describe('backoffice FAQ contract', () => {
       { placements: [content.placements[0], content.placements[0]] },
       { placements: [{ surface: 'HOME', sortOrder: 0 }] },
       { placements: [{ surface: 'LANDING', sortOrder: -1 }] },
+      { placements: [{ surface: 'LANDING', sortOrder: 10_000 }] },
       { question: ' ' },
       { answer: '' },
       { question: '가'.repeat(201) },
