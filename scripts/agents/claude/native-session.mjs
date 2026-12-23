@@ -1964,8 +1964,6 @@ function settleIfStopped(task) {
     return [`stopped-task-settlement-failed: ${error.message}`];
   }
 }
-// Hook paths that look up this session's children skip a task they cannot trust (copied from another
-// checkout, symlinked, damaged). Completion still loads each task strictly and refuses such records.
 const taskIds = (base) => readdirSync(base).filter((id) => uuid.test(id));
 // The tasks whose marker files say they still run: launched, and neither completed nor invalid.
 function runningTaskIds(base) {
@@ -1975,6 +1973,8 @@ function runningTaskIds(base) {
       has(id, 'launch.json') && !has(id, 'completion.json') && !has(id, 'observation-error.json'),
   );
 }
+// Hook paths that look up this session's children skip a task they cannot trust (copied from another
+// checkout, symlinked, damaged). Completion still loads each task strictly and refuses such records.
 function readableTasks(root, ids) {
   const tasks = [];
   for (const id of ids) {

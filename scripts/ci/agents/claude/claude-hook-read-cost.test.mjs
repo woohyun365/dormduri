@@ -7,6 +7,8 @@
 // skill heads under .claude/ are compared with the `hooks` of the cases, so an added entry fails until it has one. The git
 // hooks and the Codex hooks are not listed: the commit check and the Codex message hook still read finished work
 // (umbrella registry S246, S248), and the changes that mend them add their cases.
+// Two commands beside the hooks still read finished work and have no case: the completion of a task with a linked reviewer
+// and the open packet check (`claude:review-packet-open`). The change that mends them adds their cases.
 // The first registration of a checkout without an index is no case: it reads the older records once to name them.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';

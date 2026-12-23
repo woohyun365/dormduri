@@ -248,8 +248,8 @@ test('settings connect real project hooks without overriding auto/Home/plugins/t
   assert.deepEqual(settings.hooks.PreToolUse[1].hooks, [
     { type: 'command', command: `${hook} --file-guard`, timeout: 10, onFailure: 'continue' },
   ]);
-  // Only a save goes on when its hook ran out of time or could not start: the settlement compares the inputs of a review
-  // again, while a message or an Agent call without its hook would leave a registered child unwatched.
+  // A call from code (Code Mode) whose hook ran out of time is refused, but a save goes on: the settlement compares the
+  // inputs of a review again, while a message or an Agent call without its hook would leave a registered child unwatched.
   const goesOn = Object.values(settings.hooks)
     .flatMap((entries) => entries.flatMap(({ hooks }) => hooks))
     .filter((entry) => 'onFailure' in entry);
@@ -3594,12 +3594,17 @@ const CHILD_TRANSCRIPTS = [
   ['its prompt in text parts', (prompt) => userRow([{ type: 'text', text: prompt }]), 'named'],
   ['a prompt without a marker', () => userRow('Do this.'), 'unnamed'],
   ['no file', () => null, 'unnamed'],
+  ['a directory in its place', () => 'directory', 'unreadable'],
   ['a damaged row', (prompt) => `{\n${userRow(prompt)}`, 'unreadable'],
   ['no row', () => '', 'unreadable'],
   ['no user row', () => attachment, 'unreadable'],
+  ['no user row and no line end', () => attachment.trimEnd(), 'unreadable'],
 ];
-const showTranscript = (path, content) =>
-  content === null ? rmSync(path, { force: true }) : writeFileSync(path, content);
+function showTranscript(path, content) {
+  rmSync(path, { recursive: true, force: true });
+  if (content === 'directory') mkdirSync(path);
+  else if (content !== null) writeFileSync(path, content);
+}
 
 test('a message to a registered child is refused while it runs and after it ended, whatever its transcript shows (R11-2)', (t) => {
   const f = launchedChild(t);
