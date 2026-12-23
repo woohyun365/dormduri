@@ -4,7 +4,7 @@ import type { ReceivedNotification } from '@repo/notifications-contract';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { AccountRefusal } from '@/auth/api';
 import type { InboxList } from '@/screens/notifications';
-import { useSupportRead } from '@/support/hooks/useSupportRead';
+import { usePageRead } from '@/hooks/usePageRead';
 import { notificationsApi } from '../api/notificationsApi';
 import {
   rereadLimit,
@@ -26,7 +26,7 @@ export function useInboxList(
   filter: keyof typeof reads,
   { when, onRefused }: { when: boolean; onRefused: (refusal: AccountRefusal) => boolean },
 ) {
-  const { state, retry, change } = useSupportRead(reads[filter], { when, onRefused });
+  const { state, retry, change } = usePageRead(reads[filter], { when, onRefused });
   const [more, setMore] = useState<InboxList['more']>('idle');
   const asked = useRef(0);
   const arrivedSince = useRef<ReceivedNotification[]>([]);

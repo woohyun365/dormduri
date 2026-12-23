@@ -3,7 +3,7 @@
 import { parseDisplayIdentityNickname } from '@repo/account-contract';
 import { useRef, useState } from 'react';
 import { useFocusRequests } from '@/auth/hooks';
-import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
   mapNicknameSaveRefusal,
   mePaths,
@@ -16,8 +16,9 @@ import {
   type NicknameSubmit,
 } from '@/screens/settings';
 import { currentUserApi } from './api/currentUserApi';
-import { readAs, useMember } from './hooks/useMember';
-import { GatedPage } from './SignedInGate';
+import { readAs } from '@/hooks/usePageRead';
+import { useMember } from './hooks/useMember';
+import { GatedPage } from '@/components/GatedPage';
 
 // The nickname change's controller (/me/nickname, Owner 2026-12-16). A nickname is asked of the service only in a form the
 // shared rule accepts; an answer that comes back after the member typed again is dropped. '바꾸기' opens the question

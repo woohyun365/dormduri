@@ -6,7 +6,6 @@ import {
 } from '@repo/shared/notices';
 import { NextResponse, type NextRequest } from 'next/server';
 import { forwardBffRequest, forwardValidatedBffRequest } from '@/app/api/_bff/forward';
-import { refuseForeignOrigin } from '@/app/api/_bff/request-origin';
 import { buildSafeBffErrorResponse } from '@/app/api/_bff/security';
 
 const UPSTREAM_NOTICE_DISMISSALS_PATH = '/api/notices/dismissals';
@@ -31,9 +30,6 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const refusal = refuseForeignOrigin(request);
-  if (refusal) return refusal;
-
   let body: unknown;
   try {
     body = await request.json();

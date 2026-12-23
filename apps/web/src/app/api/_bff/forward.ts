@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import { resolveAuthCookieNames } from '@/config/auth-cookie.config';
 import { getWebEnv } from '@/config/env';
 import { withBffSpan } from '@/observability/sentry/bff-span';
+import { refuseForeignOrigin } from './request-origin';
 import {
   buildBffUpstreamUrl,
   buildSafeBffErrorResponse,
@@ -223,6 +224,9 @@ export async function forwardBffRequest<TResponse = unknown>(input: {
   if (invalidInputResponse) {
     return complete(invalidInputResponse, 'client_error');
   }
+  // The member's cookie rides along, so a write another site asked for stops before it reaches the API.
+  const refusal = input.method === 'GET' ? undefined : refuseForeignOrigin(input.request);
+  if (refusal) return complete(refusal, 'client_error');
 
   const body =
     input.bodyMode === 'json' ? (input.body ?? (await readJsonBody(input.request))) : undefined;

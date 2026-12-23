@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import { useAuthSession, useSignedInPage } from '@/auth/hooks';
-import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import { InquiriesScreen, toInquiryRows, type MoreRead } from '@/screens/support';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { readAs, useSendAway } from '@/settings/hooks/useMember';
-import { GatedPage } from '@/settings/SignedInGate';
+import { readAs, usePageRead } from '@/hooks/usePageRead';
+import { useSendAway } from '@/hooks/useSendAway';
+import { GatedPage } from '@/components/GatedPage';
 import { supportApi } from './api/supportApi';
-import { useSupportRead } from './hooks/useSupportRead';
 
 const PATH = servicePaths.inquiries;
 
@@ -17,7 +17,7 @@ export default function InquiriesPageClient() {
   const page = useSignedInPage(useAuthSession(), { path: PATH });
   const unreadCount = useUnreadNotifications(page.signedIn);
   const sendAway = useSendAway(PATH);
-  const { state, retry, change } = useSupportRead(supportApi.inquiries, {
+  const { state, retry, change } = usePageRead(supportApi.inquiries, {
     when: page.signedIn,
     onRefused: sendAway,
   });

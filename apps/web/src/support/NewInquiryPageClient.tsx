@@ -4,7 +4,7 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
-import { useUnreadNotifications } from '@/notifications/hooks/useNotificationFeed';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
   formatWaitEnd,
   inquiryFormPath,
@@ -17,8 +17,8 @@ import {
   type InquirySubmit,
 } from '@/screens/support';
 import { inquiryPath } from '@/screens/ui/model/servicePaths';
-import { useSendAway } from '@/settings/hooks/useMember';
-import { GatedPage } from '@/settings/SignedInGate';
+import { useSendAway } from '@/hooks/useSendAway';
+import { GatedPage } from '@/components/GatedPage';
 import { supportApi } from './api/supportApi';
 import { dropCarriedInquiry, readCarriedInquiry } from './carriedInquiry';
 

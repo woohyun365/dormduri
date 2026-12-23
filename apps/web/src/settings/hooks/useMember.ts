@@ -1,33 +1,12 @@
 'use client';
 
 import type { CurrentUserResponse } from '@repo/shared/current-user';
-import type { Route } from 'next';
-import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
-import type { AccountRefusal } from '@/auth/api';
+import { useEffect, useState } from 'react';
 import { useAuthSession, useSignedInPage } from '@/auth/hooks';
-import { isReconsentRefusal, isSignedOutRefusal } from '@/screens/account';
-import { loginPathFor, reconsentPathFor } from '@/screens/auth';
+import { SLOW_READ_MS } from '@/hooks/usePageRead';
+import { useSendAway } from '@/hooks/useSendAway';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { currentUserApi } from '../api/currentUserApi';
-
-/** How long a read runs before the page says the connection is slow. */
-export const SLOW_READ_MS = 5_000;
-
-/** Sends a refused member away: an ended session to the login, one the reconsent gate stopped to its screen. */
-export function useSendAway(path: string) {
-  const { replace } = useRouter();
-  /** Whether the refusal sent the member to another page. */
-  return useCallback(
-    (refusal: AccountRefusal) => {
-      if (isSignedOutRefusal(refusal)) replace(loginPathFor(path) as Route);
-      else if (isReconsentRefusal(refusal)) replace(reconsentPathFor(path) as Route);
-      else return false;
-      return true;
-    },
-    [replace, path],
-  );
-}
 
 // The signed-in page gate and the member's own values, for the settings and member pages. The values are read once the
 // gate's session check said signed in (that check renews the login cookie) and again on '다시 불러오기'. A read or a save
@@ -75,9 +54,4 @@ export function useMember(path: string) {
   const setValues = (value: CurrentUserResponse) => setMember({ status: 'ready', value });
 
   return { session, page, member, retry, setValues, sendAway };
-}
-
-/** The same phase of a read with the value a screen draws. */
-export function readAs<From, To>(state: LoadState<From>, draw: (value: From) => To): LoadState<To> {
-  return state.status === 'ready' ? { status: 'ready', value: draw(state.value) } : state;
 }
