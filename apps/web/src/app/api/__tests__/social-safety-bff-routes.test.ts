@@ -18,7 +18,6 @@ import { DELETE as deleteBlock, POST as createBlock } from '../blocks/[targetUse
 import { GET as listReports, POST as createReport } from '../reports/route';
 import { GET as listEnforcements } from '../enforcements/route';
 import { GET as listSupportFaq } from '../support/faq/route';
-import { GET as getSupportFaq } from '../support/faq/[articleId]/route';
 import { GET as listSupportTickets, POST as createSupportTicket } from '../support/tickets/route';
 import { GET as getSupportTicket } from '../support/tickets/[ticketId]/route';
 import { POST as appendSupportTicketMessage } from '../support/tickets/[ticketId]/messages/route';
@@ -259,7 +258,7 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
     expect(existsSync(join(process.cwd(), 'src/app/api/enforcements/[enforcementId]'))).toBe(false);
   });
 
-  it('support FAQ list/detail은 public route라 auth cookie가 있어도 Authorization을 전달하지 않는다', async () => {
+  it('support FAQ 목록은 public route라 auth cookie가 있어도 Authorization을 전달하지 않는다', async () => {
     const fetchMock = stubJsonFetch({ items: [] });
     const request = createRequest('/api/support/faq?category=ACCOUNT&surface=LANDING&ignored=1', {
       headers: { Cookie: `auth-token=${AUTH_TOKEN}` },
@@ -291,22 +290,6 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
       success: false,
       code: 'INVALID_SUPPORT_FAQ_QUERY',
     });
-
-    vi.unstubAllGlobals();
-    const detailFetchMock = stubJsonFetch({ item: { id: 'faq-1' } });
-    const detailRequest = createRequest('/api/support/faq/faq-1', {
-      headers: { Cookie: `auth-token=${AUTH_TOKEN}` },
-    });
-
-    await getSupportFaq(detailRequest, { params: Promise.resolve({ articleId: 'faq-1' }) });
-
-    expect(firstFetchInput(detailFetchMock)).toBe('http://localhost:4000/api/support/faq/faq-1');
-    expect(firstFetchInit(detailFetchMock)).toEqual(
-      expect.objectContaining({
-        method: 'GET',
-        headers: expect.not.objectContaining({ Authorization: expect.any(String) }),
-      }),
-    );
   });
 
   it('support ticket routes는 protected forwarding으로 query/body/path를 전달한다', async () => {

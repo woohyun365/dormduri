@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  replySupportTicketRequestSchema,
+  resolveSupportTicketRequestSchema,
   supportAppealCategorySchema,
   supportFaqSurfaceSchema,
   supportTicketCategorySchema,
@@ -220,18 +222,21 @@ export const PRIVACY_REQUEST_DUE_DAYS = 10;
 
 /**
  * Support ticket queue. The wait is the time since the last message. The appeal kind narrows appeals only, and the
- * deadline filter and order narrow privacy requests only, so each names its category. The cursor is the API's own text.
+ * deadline filter and order narrow privacy requests only, so each names its category. `awaitingOperator` reads the
+ * tickets whose next step is an operator's. It names their statuses itself, and a deadline also runs while the member is
+ * asked, so it goes with neither a status nor a deadline. The cursor is the API's own text.
  */
 export const backofficeSupportTicketQueueQuerySchema = z
   .strictObject({
     status: supportTicketStatusSchema.optional(),
+    awaitingOperator: z.stringbool({ truthy: ['true'], falsy: ['false'] }).optional(),
     category: supportTicketCategorySchema.optional(),
     appealCategory: supportAppealCategorySchema.optional(),
     minWaitSeconds: z.coerce.number().int().min(0).optional(),
     dueWithinDays: z.coerce.number().int().min(0).max(PRIVACY_REQUEST_DUE_DAYS).optional(),
     sort: z.enum(['LONGEST_WAIT', 'NEWEST', 'PRIVACY_REQUEST_DUE']).default('LONGEST_WAIT'),
     cursor: z.string().trim().min(1).max(512).optional(),
-    limit: z.coerce.number().int().min(1).max(100).default(50),
+    limit: pageQueryShape.limit,
   })
   .refine((query) => query.appealCategory === undefined || query.category === 'APPEAL', {
     path: ['appealCategory'],
@@ -242,13 +247,37 @@ export const backofficeSupportTicketQueueQuerySchema = z
       (query.dueWithinDays === undefined && query.sort !== 'PRIVACY_REQUEST_DUE') ||
       query.category === 'PRIVACY_REQUEST',
     { path: ['category'], message: 'a deadline belongs to the PRIVACY_REQUEST category' },
+  )
+  .refine(
+    (query) =>
+      query.awaitingOperator !== true ||
+      (query.status === undefined &&
+        query.dueWithinDays === undefined &&
+        query.sort !== 'PRIVACY_REQUEST_DUE'),
+    {
+      path: ['awaitingOperator'],
+      message: 'awaitingOperator goes with neither a status nor a deadline',
+    },
   );
 
-// A reply, resolve or close request is `replySupportTicketRequestSchema` or `resolveSupportTicketRequestSchema`
-// of `@repo/shared/support`; the backoffice adds no second shape for them.
+/**
+ * The operator requests of `@repo/shared/support`, with the `statusChangedAt` the operator read. The API refuses one as a
+ * conflict when the member or another operator moved the ticket since, so an answer never passes a message unread.
+ */
+const seenTicketStateShape = { expectedStatusChangedAt: z.iso.datetime({ offset: true }) };
+export const backofficeSupportTicketReplyRequestSchema =
+  replySupportTicketRequestSchema.extend(seenTicketStateShape);
+/** Resolves or closes the ticket without a message. */
+export const backofficeSupportTicketResolveRequestSchema =
+  resolveSupportTicketRequestSchema.extend(seenTicketStateShape);
 
 const faqPlacementsSchema = z
-  .array(z.strictObject({ surface: supportFaqSurfaceSchema, sortOrder: z.number().int().min(0) }))
+  .array(
+    z.strictObject({
+      surface: supportFaqSurfaceSchema,
+      sortOrder: z.number().int().min(0).max(9_999),
+    }),
+  )
   .refine((rows) => new Set(rows.map((row) => row.surface)).size === rows.length, {
     message: 'one placement per surface',
   });
@@ -284,6 +313,12 @@ export const backofficeSupportInquiryStatsQuerySchema = z.strictObject({
   days: z.coerce.number().pipe(backofficeSupportInquiryStatsDaysSchema).default(30),
 });
 
+export type BackofficeSupportTicketReplyRequest = z.infer<
+  typeof backofficeSupportTicketReplyRequestSchema
+>;
+export type BackofficeSupportTicketResolveRequest = z.infer<
+  typeof backofficeSupportTicketResolveRequestSchema
+>;
 export type BackofficeSupportTicketQueueQuery = z.infer<
   typeof backofficeSupportTicketQueueQuerySchema
 >;

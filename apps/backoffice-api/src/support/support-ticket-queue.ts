@@ -3,7 +3,10 @@ import type {
   BackofficeSupportTicketQueueQuery,
   BackofficeSupportTicketQueueResponse,
 } from '@repo/shared/backoffice';
-import { OPEN_SUPPORT_TICKET_STATUSES } from '@repo/support-data-access';
+import {
+  OPEN_SUPPORT_TICKET_STATUSES,
+  OPERATOR_WAITING_SUPPORT_TICKET_STATUSES,
+} from '@repo/support-data-access';
 import { privacyRequestDueAt, privacyRequestDueWithinBound } from './privacy-request-deadline.js';
 import {
   decodeSupportTicketCursor,
@@ -50,6 +53,8 @@ export function supportTicketQueueWhere(
   const conditions: Prisma.SupportTicketWhereInput[] = [];
   if (query.status) {
     conditions.push({ status: query.status });
+  } else if (query.awaitingOperator) {
+    conditions.push({ status: { in: [...OPERATOR_WAITING_SUPPORT_TICKET_STATUSES] } });
   } else if (asksWhoWaits(query)) {
     conditions.push({ status: { in: [...OPEN_SUPPORT_TICKET_STATUSES] } });
   }

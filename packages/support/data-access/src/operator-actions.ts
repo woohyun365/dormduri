@@ -36,6 +36,11 @@ interface OperatorTicketWrite {
   readonly actor: OperatorTicketActor;
   /** Database time of the caller's transaction. */
   readonly now: Date;
+  /**
+   * The `statusChangedAt` the operator read before acting. Every member message and every operator action moves it, so
+   * another value refuses the write.
+   */
+  readonly expectedStatusChangedAt?: Date;
 }
 
 /**
@@ -46,7 +51,7 @@ export async function replyToSupportTicket(
   tx: SupportTicketWriteClient,
   input: OperatorTicketWrite & { readonly body: string; readonly status: OperatorReplyStatus },
 ): Promise<OperatorTicketChange & { readonly messageId: string }> {
-  const ticket = await readTicket(tx, input.ticketId);
+  const ticket = await readTicket(tx, input);
   assertOperatorCanReplySupportTicket(ticket.status);
 
   const change = await writeStatus(tx, ticket, {
@@ -73,7 +78,7 @@ export async function resolveSupportTicket(
   tx: SupportTicketWriteClient,
   input: OperatorTicketWrite & { readonly status: OperatorResolveStatus },
 ): Promise<OperatorTicketChange> {
-  const ticket = await readTicket(tx, input.ticketId);
+  const ticket = await readTicket(tx, input);
   assertOperatorCanResolveSupportTicket(ticket.status, input.status);
 
   return writeStatus(tx, ticket, { status: input.status, closedAt: input.now, now: input.now });
@@ -88,13 +93,25 @@ const TICKET_STATE_SELECT = {
 
 type TicketState = Prisma.SupportTicketGetPayload<{ select: typeof TICKET_STATE_SELECT }>;
 
-async function readTicket(tx: SupportTicketWriteClient, ticketId: string): Promise<TicketState> {
+async function readTicket(
+  tx: SupportTicketWriteClient,
+  {
+    ticketId,
+    expectedStatusChangedAt,
+  }: Pick<OperatorTicketWrite, 'ticketId' | 'expectedStatusChangedAt'>,
+): Promise<TicketState> {
   const ticket = await tx.supportTicket.findUnique({
     where: { id: ticketId },
     select: TICKET_STATE_SELECT,
   });
   if (!ticket) {
     throw new SupportTicketStateError('TICKET_NOT_FOUND');
+  }
+  if (
+    expectedStatusChangedAt &&
+    expectedStatusChangedAt.getTime() !== ticket.statusChangedAt.getTime()
+  ) {
+    throw new SupportTicketStateError('TICKET_ALREADY_HANDLED');
   }
   return ticket;
 }

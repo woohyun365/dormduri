@@ -6,7 +6,10 @@ import type {
   OperationsOverviewResponse,
   OperationsReportRiskTier,
 } from '@repo/shared/backoffice';
-import { OPEN_SUPPORT_TICKET_STATUSES } from '@repo/support-data-access';
+import {
+  OPEN_SUPPORT_TICKET_STATUSES,
+  OPERATOR_WAITING_SUPPORT_TICKET_STATUSES,
+} from '@repo/support-data-access';
 import type { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
 import { OPERATIONS_THRESHOLDS } from './operations-thresholds.js';
 
@@ -20,8 +23,6 @@ const RISK_TIERS: Readonly<Record<ReportRiskTier, OperationsReportRiskTier>> = {
   HIGH: 'HIGH',
 };
 
-/** Ticket states waiting for an operator; the user is not the one to answer. */
-const WAITING_TICKET_STATES = ['OPEN', 'WAITING_OPERATOR'] as const;
 /** A report is unreviewed until an operator moves it out of SUBMITTED. */
 const UNREVIEWED_REPORT_STATE = 'SUBMITTED';
 
@@ -62,7 +63,7 @@ export async function readOperationsQueues(
       }
       const tickets = await tx.supportTicket.groupBy({
         by: ['status'],
-        where: { status: { in: [...WAITING_TICKET_STATES] } },
+        where: { status: { in: [...OPERATOR_WAITING_SUPPORT_TICKET_STATUSES] } },
         _count: { _all: true },
         _min: { lastMessageAt: true },
       });

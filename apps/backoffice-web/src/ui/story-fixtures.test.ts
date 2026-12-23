@@ -12,6 +12,8 @@ import {
   auditEventListResponseSchema,
   backofficeNoticeDetailResponseSchema,
   backofficeNoticeListResponseSchema,
+  backofficeSupportTicketDetailResponseSchema,
+  backofficeSupportTicketQueueResponseSchema,
   invitationCreatedResponseSchema,
   issuedTotpSchema,
   loginPasswordResponseSchema,
@@ -87,6 +89,20 @@ import {
   noticeScheduled,
   noticeWithdrawn,
 } from './__stories__/notice-fixtures';
+import {
+  activeSupportOperator,
+  manyTickets,
+  privacyTickets,
+  resolvedTickets,
+  TICKET_CURSOR,
+  ticketAppeal,
+  ticketClosed,
+  ticketLong,
+  ticketOpen,
+  ticketPrivacy,
+  ticketResolved,
+  waitingTickets,
+} from './__stories__/support-fixtures';
 
 // Story fixtures stand for backoffice API answers (design guide ⑨). Each one passes the shared schema the BFF parses
 // that answer with, so a story never shows a value the API cannot send.
@@ -194,6 +210,31 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
   }).map(
     ([name, notice]) =>
       [`${name} notice`, backofficeNoticeDetailResponseSchema, { notice }] as const,
+  ),
+  ['support operator session', sessionInfoResponseSchema, activeSupportOperator.session],
+  ...Object.entries({
+    waiting: waitingTickets,
+    privacy: privacyTickets,
+    resolved: resolvedTickets,
+    fifty: manyTickets,
+  }).map(
+    ([name, items]) =>
+      [
+        `${name} inquiries`,
+        backofficeSupportTicketQueueResponseSchema,
+        { items, pageInfo: { hasNextPage: true, nextCursor: TICKET_CURSOR } },
+      ] as const,
+  ),
+  ...Object.entries({
+    open: ticketOpen,
+    appeal: ticketAppeal,
+    privacy: ticketPrivacy,
+    resolved: ticketResolved,
+    closed: ticketClosed,
+    long: ticketLong,
+  }).map(
+    ([name, detail]) =>
+      [`${name} inquiry`, backofficeSupportTicketDetailResponseSchema, detail] as const,
   ),
 ];
 

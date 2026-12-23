@@ -8,7 +8,7 @@ API는 상태 규칙을, 백오피스 API는 상태 규칙과 운영자 처리 �
 ## 공개 surface
 
 - `@repo/support-data-access` 하나(`src/index.ts`)만 export합니다.
-- `ticket-status.ts`: 회원 글·운영자 답변·해결·닫기가 허용되는 상태, 열린 상태 목록, 자동 닫힘 대상 상태와 14일, 상태를 쓴 시각을 앞
+- `ticket-status.ts`: 회원 글·운영자 답변·해결·닫기가 허용되는 상태, 열린 상태 목록과 운영자가 답할 상태 목록, 자동 닫힘 대상 상태와 14일, 상태를 쓴 시각을 앞
   값보다 늘 늦게 정하는 `nextStatusChangedAt`입니다.
 - `operator-actions.ts`: `replyToSupportTicket(tx, …)`과 `resolveSupportTicket(tx, …)`이 부르는 쪽 transaction 안에서 문의와 메시지를
   씁니다.
@@ -17,6 +17,8 @@ API는 상태 규칙을, 백오피스 API는 상태 규칙과 운영자 처리 �
   - 읽은 상태와 `statusChangedAt`이 그대로일 때만 씁니다. 그 사이 다른 처리가 있었으면 메시지를 쓰지 않고
     `TICKET_ALREADY_HANDLED`로 끝납니다. 이 거절이 살아 있으려면 부르는 쪽이 직렬화 재시도로 감싸지 않아야 합니다(재시도는 새 상태를 읽고
     두 번째 처리를 넣음).
+  - 부르는 쪽이 `expectedStatusChangedAt`(운영자가 본 문의의 `statusChangedAt`)을 넘기면 지금 값과 다를 때도 같은 오류로 끝납니다. 운영자가
+    읽지 않은 회원 글 뒤에 답변이 붙지 않게 합니다.
   - 알림과 감사는 쓰지 않습니다. 결과로 받는 회원·상태·바뀐 시각·메시지 id를 돌려주고 부르는 쪽이 이어 씁니다.
 - `ticket-state-error.ts`: 상태 때문에 거절된 쓰기 `SupportTicketStateError`입니다. HTTP 응답으로 바꾸는 일은 각 app이 합니다.
 

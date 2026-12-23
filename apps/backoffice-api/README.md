@@ -260,11 +260,14 @@ pnpm backoffice-api:test:integration:prepared
 - 권한: 목록과 상세는 `admin:support:read`, 답변·해결·닫기는 `admin:support:reply`다. 계정이나 권한을 바꾸지 않으므로 재인증은 묻지
   않는다.
 - 목록(`GET /support/tickets`): 분류·상태·시각과 이의 종류, 개인정보 요청의 기한만 준다. 제목·내용·요청한 회원은 담지 않아 열람 감사를 쓰지
-  않는다. 상태를 고르지 않고 오래 기다린 순, 기다린 시간, 기한을 물으면 끝나지 않은 문의만 준다. 기한으로 거르면 이미 지난 요청도
+  않는다. 상태를 고르지 않고 오래 기다린 순, 기다린 시간, 기한을 물으면 끝나지 않은 문의만 준다. `awaitingOperator=true`는 운영자가 답할
+  문의(`OPEN`·`WAITING_OPERATOR`)만 주고, 상태나 기한과 함께 물으면 `invalid_request`다. 기한으로 거르면 이미 지난 요청도
   들어간다. 다음 page는 `pageInfo.nextCursor`로 받고, 읽을 수 없거나 다른 정렬에서 받은 cursor는 `invalid_request`다.
 - 상세(`GET /support/tickets/:ticketId`): 회원의 글을 주므로 `TargetViewAudit.open` 안에서 읽는다(§4). 업무 목적은
   `SUPPORT_HANDLING`이고 이의 신청이면 `APPEAL_REVIEW`다. 운영자 답변의 이름은 답변이 가리키는 감사 행의 계정에서 읽고, 3년이 지나 감사
   행이 지워졌으면 비어 있다.
+- 읽은 뒤 바뀐 문의: 상세와 쓰기 응답이 `statusChangedAt`을 주고, 답변·해결·닫기 요청은 그 값을 `expectedStatusChangedAt`으로 돌려보낸다.
+  그 뒤 회원이 글을 썼거나 다른 운영자가 처리했으면 `conflict`다.
 - 쓰기: 한 Read Committed transaction에서 감사 행 → library 함수 → 회원 알림 순서로 쓴다. 읽은 상태가 그사이 바뀌었거나 이미 끝난
   문의면 `conflict`이고 아무것도 남지 않는다. 직렬화 재시도로 감싸지 않는다: 다시 읽으면 두 번째 답변이 들어간다.
 - 감사: `SUPPORT_TICKET_REPLY`·`SUPPORT_TICKET_RESOLVE`·`SUPPORT_TICKET_CLOSE`이고 대상은 `SUPPORT_TICKET`과 문의 id, metadata는 바꾼

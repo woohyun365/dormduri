@@ -395,6 +395,18 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
       notice: { ...NOTICE, status: 'WITHDRAWN', revision: 5, publishedAt: NOW, withdrawnAt: NOW },
     },
   },
+  'support/tickets/[ticketId]/replies': {
+    access: 'session',
+    upstream: `/support/tickets/${ID}/replies`,
+    body: { body: '확인했습니다.', status: 'WAITING_USER', expectedStatusChangedAt: NOW },
+    upstreamBody: { ticketId: ID, status: 'WAITING_USER', closedAt: null, statusChangedAt: NOW },
+  },
+  'support/tickets/[ticketId]/resolve': {
+    access: 'session',
+    upstream: `/support/tickets/${ID}/resolve`,
+    body: { status: 'CLOSED', expectedStatusChangedAt: NOW },
+    upstreamBody: { ticketId: ID, status: 'CLOSED', closedAt: NOW, statusChangedAt: NOW },
+  },
 };
 
 const API = 'http://backoffice-api.test:4310';

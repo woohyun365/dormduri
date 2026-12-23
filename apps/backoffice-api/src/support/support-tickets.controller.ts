@@ -12,14 +12,12 @@ import {
 } from '@nestjs/common';
 import {
   backofficeSupportTicketQueueQuerySchema,
+  backofficeSupportTicketReplyRequestSchema,
+  backofficeSupportTicketResolveRequestSchema,
   type BackofficeSupportTicketQueueQuery,
+  type BackofficeSupportTicketReplyRequest,
+  type BackofficeSupportTicketResolveRequest,
 } from '@repo/shared/backoffice';
-import {
-  replySupportTicketRequestSchema,
-  resolveSupportTicketRequestSchema,
-  type ReplySupportTicketRequest,
-  type ResolveSupportTicketRequest,
-} from '@repo/shared/support';
 import { RequirePermission } from '../access-control/route-access.js';
 import { BackofficeApiError } from '../platform/http/api-error.js';
 import type { AdminRequestSession } from '../platform/http/request-context.js';
@@ -70,7 +68,8 @@ export class SupportTicketsController {
   reply(
     @CurrentSession() session: AdminRequestSession,
     @Param('ticketId', SupportTicketIdPipe) ticketId: string,
-    @Body(new ZodPipe(replySupportTicketRequestSchema)) body: ReplySupportTicketRequest,
+    @Body(new ZodPipe(backofficeSupportTicketReplyRequestSchema))
+    body: BackofficeSupportTicketReplyRequest,
     @RequestId() requestId: string,
   ) {
     return this.tickets.reply(session, ticketId, body, requestId);
@@ -82,7 +81,8 @@ export class SupportTicketsController {
   resolve(
     @CurrentSession() session: AdminRequestSession,
     @Param('ticketId', SupportTicketIdPipe) ticketId: string,
-    @Body(new ZodPipe(resolveSupportTicketRequestSchema)) body: ResolveSupportTicketRequest,
+    @Body(new ZodPipe(backofficeSupportTicketResolveRequestSchema))
+    body: BackofficeSupportTicketResolveRequest,
     @RequestId() requestId: string,
   ) {
     return this.tickets.resolve(session, ticketId, body, requestId);
