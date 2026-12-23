@@ -9,7 +9,6 @@
 // (umbrella registry S246, S248), and the changes that mend them add their cases.
 // The first registration of a checkout without an index is no case: it reads the older records once to name them.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import fs, {
   existsSync,
@@ -21,7 +20,7 @@ import fs, {
   writeFileSync,
 } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -608,10 +607,22 @@ test('the sensors read as many state files beside ten finished sessions as besid
 });
 
 // ---- The hook entries and the callers of the statistics. ----
-const tracked = (...patterns) =>
-  execFileSync('git', ['ls-files', '-z', '--', ...patterns], { cwd: repo, encoding: 'utf8' })
-    .split('\0')
-    .filter((path) => path && existsSync(join(repo, path)));
+// The files are listed, not asked of Git: a test of this suite reads only what its project names as inputs
+// (scripts/ci/agents/project.json), which leaves out the package.json of the workspaces.
+const filesUnder = (...directories) =>
+  directories
+    .filter((directory) => existsSync(join(repo, directory)))
+    .flatMap((directory) =>
+      readdirSync(join(repo, directory), { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => relative(repo, join(entry.parentPath, entry.name))),
+    )
+    .sort();
+// The definitions of a host whose heads can hold hooks.
+const definitions = (host) =>
+  filesUnder(`${host}/agents`, `${host}/commands`, `${host}/skills`).filter((path) =>
+    path.endsWith('.md'),
+  );
 const text = (path) => readFileSync(join(repo, path), 'utf8');
 const head = (path) => /^---\n(.*?)\n---\n/su.exec(text(path))?.[1] ?? '';
 const unquoted = (value) => value.trim().replace(/^(['"])(.*)\1$/u, '$2');
@@ -626,7 +637,7 @@ function hookEntries() {
     for (const { matcher = '*', hooks: commands } of groups)
       for (const { command } of commands)
         entries.push(`${SETTINGS} ${event} ${matcher} ${asked(command)}`);
-  for (const path of tracked('.claude/*.md')) {
+  for (const path of definitions('.claude')) {
     const block = /^hooks:(.*(?:\n[ -].*)*)/mu.exec(head(path))?.[1];
     if (block === undefined) continue;
     let event;
@@ -665,29 +676,29 @@ test('nothing that runs by itself calls the statistics over finished records (R1
     /(?:claude|codex):review-ledger-source|review-ledger-source\.mjs|edit-sensors\b[^\n]*--summary/u;
   const callers = {
     ...Object.fromEntries(
-      tracked(
+      [
         SETTINGS,
         '.codex/hooks.json',
-        '.codex/hooks/**',
-        '.husky/**',
-        '.github/workflows/**',
-        '.github/actions/**',
-      ).map((path) => [path, text(path)]),
+        ...filesUnder('.codex/hooks', '.codex/agents', '.github/workflows', '.github/actions'),
+        // Husky keeps its own shell files in `_`.
+        ...filesUnder('.husky').filter((path) => !path.startsWith('.husky/_/')),
+      ].map((path) => [path, text(path)]),
     ),
     ...Object.fromEntries(
-      tracked('.claude/*.md', '.agents/*.md', '.codex/agents/**').map((path) => [
-        path,
-        path.endsWith('.md') ? head(path) : text(path),
-      ]),
+      [...definitions('.claude'), ...definitions('.agents')].map((path) => [path, head(path)]),
     ),
-    ...Object.fromEntries(
-      tracked('package.json', '**/package.json').map((path) => [
-        path,
-        JSON.stringify(JSON.parse(text(path)).scripts ?? {}, null, 1),
-      ]),
-    ),
+    'package.json': JSON.stringify(JSON.parse(text('package.json')).scripts, null, 1),
   };
-  for (const path of [SETTINGS, '.codex/hooks.json', '.husky/pre-commit', 'package.json'])
+  for (const path of [
+    SETTINGS,
+    '.codex/hooks.json',
+    '.codex/hooks/knu-subagent-hooks.mjs',
+    '.husky/pre-commit',
+    '.github/workflows/ci.yml',
+    '.claude/agents/knu_reviewer.md',
+    '.agents/skills/knu-review/SKILL.md',
+    'package.json',
+  ])
     assert.ok(callers[path], `${path} is read`);
   assert.deepEqual(
     Object.keys(callers).filter((path) => statistics.test(callers[path])),
