@@ -58,7 +58,26 @@ describe('console navigation (design guide ③)', () => {
       { label: '감사', items: [['감사 기록', '/audit']] },
       { label: '내 설정', items: [['내 보안 설정', '/security']] },
     ]);
-    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(11);
+    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(13);
+  });
+
+  it('shows the retained data group by its own permissions, the lookup to the officer alone', () => {
+    expect(shape(visibleNavigation(['admin:restricted:retained-vault-read']))).toContainEqual({
+      label: '보존 정보',
+      items: [
+        ['대상 찾기', '/retention'],
+        ['열람 요청', '/retention/requests'],
+      ],
+    });
+    expect(shape(visibleNavigation(['admin:retention:approve']))).toContainEqual({
+      label: '보존 정보',
+      items: [['열람 요청', '/retention/requests']],
+    });
+    expect(visibleNavigation(EVERY).map((group) => group.label)).not.toContain('보존 정보');
+    const officer = visibleNavigation(['admin:restricted:retained-vault-read']);
+    expect(currentItem(officer, '/retention')?.label).toBe('대상 찾기');
+    expect(currentItem(officer, '/retention/requests?request=x')?.label).toBe('열람 요청');
+    expect(locate('/retention/requests')).toEqual({ group: '보존 정보', page: '열람 요청' });
   });
 
   it('shows the content group with either notice permission and hides it without both', () => {

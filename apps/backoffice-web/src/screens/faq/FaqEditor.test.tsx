@@ -11,7 +11,7 @@ import type { FaqArticle } from './faq-form';
 import { FaqEditor } from './FaqEditor';
 import { NewFaqScreen } from './NewFaqScreen';
 
-// One FAQ article (backoffice-web README §11): the actions a state and a permission offer, the version every write
+// One FAQ article (backoffice-web README §12): the actions a state and a permission offer, the version every write
 // names, and the passkey before what members read changes.
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));

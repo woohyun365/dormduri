@@ -41,7 +41,7 @@ interface FaqChange {
 }
 
 /**
- * FAQ articles: drafts, publication and the inquiry counts beside them (README §12). A published article has no separate
+ * FAQ articles: drafts, publication and the inquiry counts beside them (README §13). A published article has no separate
  * draft, so a change to one is what members read. Each write changes the article only in the state and at the
  * `updatedAt` the operator read, and appends its audit row in the same transaction; the loser of two concurrent writes
  * gets `conflict` and leaves no audit row.

@@ -13,7 +13,7 @@ export type InquiryStatsData = BackofficeSupportInquiryStatsResponse;
 
 /**
  * How many inquiries came in a period, for each category and for each article the member opened last before writing.
- * Counts only: nothing here names an inquiry or a member (README §11).
+ * Counts only: nothing here names an inquiry or a member (README §12).
  */
 export function InquiryStats({
   stats,

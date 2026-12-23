@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page, type Response } from '@playwright/test';
 import { createMemberInquiry, recordedViews, writeAsMember } from './support/member-inquiries';
+import { WITHDRAWN_MEMBER } from './support/retained-data';
 import { totpCode } from './support/totp';
 import {
   addVirtualAuthenticator,
@@ -12,7 +13,8 @@ import {
  * Registration → login → access request → approval → audit against the real backoffice API, with
  * the owner on a platform passkey and the second operator on a security key, then the legal
  * documents (JSON import → edit → publish request → single-approver approval → comparison →
- * withdrawal), notices, FAQ articles, member inquiries answered and closed, and every other BFF route once (rejection,
+ * withdrawal), notices, FAQ articles, member inquiries answered and closed, the retained data of a withdrawn member
+ * (lookup → request → approval → one opening → a refused second one) and every other BFF route once (rejection,
  * cancellation, invitation revoke, deactivation, monthly review, credential reissue, recovery logins and a
  * recovery passkey, a password change and a password reset code), so each route meets the real API's status
  * and body. Every page is checked for CSP violations; the session cookie and the response headers are checked
@@ -34,6 +36,12 @@ const LEAVER = {
   email: 'leaver@backoffice.test',
   password: 'leaver e2e password 2026',
   name: '퇴직 운영자',
+};
+
+const OFFICER = {
+  email: 'retention@backoffice.test',
+  password: 'retention e2e password 2026',
+  name: '보존 담당 운영자',
 };
 
 /** Ended access notices (README §4): the login page's, and the console shell's without the last sentence. */
@@ -69,6 +77,7 @@ test.describe.configure({ mode: 'serial' });
 let owner: Operator;
 let operator: Operator;
 let leaver: Operator | undefined;
+let officer: Operator | undefined;
 let operatorCode: string;
 let ownerTotpSecret: string;
 let ownerRecoveryCode: string;
@@ -137,12 +146,14 @@ test.afterEach(() => {
   expect(owner.cspViolations).toEqual([]);
   expect(operator.cspViolations).toEqual([]);
   expect(leaver?.cspViolations ?? []).toEqual([]);
+  expect(officer?.cspViolations ?? []).toEqual([]);
 });
 
 test.afterAll(async () => {
   await owner?.context.close();
   await operator?.context.close();
   await leaver?.context.close();
+  await officer?.context.close();
 });
 
 /**
@@ -176,14 +187,15 @@ async function openNewRequest(page: Page) {
 async function requestRole(
   { page }: Operator,
   kind: 'ROLE_GRANT' | 'ROLE_REVOKE',
-  role: 'OWNER' | 'AUDITOR' | 'LEGAL_EDITOR',
+  role: 'OWNER' | 'AUDITOR' | 'LEGAL_EDITOR' | 'RETENTION_OFFICER',
+  target: { readonly name: string; readonly email: string } = OPERATOR,
 ) {
   await page.goto('/access');
   const { drawer, form } = await openNewRequest(page);
   await form.getByLabel('종류', { exact: true }).selectOption(kind);
   await form
     .getByLabel('대상 운영자', { exact: true })
-    .selectOption({ label: `${OPERATOR.name} (${OPERATOR.email})` });
+    .selectOption({ label: `${target.name} (${target.email})` });
   await form.getByLabel('역할', { exact: true }).selectOption(role);
   await drawer.getByRole('button', { name: '요청 만들기' }).click();
   await expect(
@@ -723,6 +735,170 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   expect(emptyAccessibility.violations).toEqual([]);
 });
 
+/** 대상 찾기 by the member's email, up to the table of what it found. */
+async function findWithdrawnMember(page: Page) {
+  await page.goto('/retention');
+  const lookup = page.getByRole('form', { name: '대상 찾기' });
+  await lookup.getByRole('textbox', { name: '탈퇴 회원 email' }).fill(WITHDRAWN_MEMBER.email);
+  await lookup.getByRole('button', { name: '찾기' }).click();
+  const identities = page.getByRole('region', { name: '식별 정보 표' });
+  await expect(identities.getByRole('row')).toHaveCount(2);
+  return identities;
+}
+
+/** The identifier of the member, asked for with its email field. */
+async function requestIdentity(page: Page) {
+  const identities = await findWithdrawnMember(page);
+  await identities.getByRole('checkbox').check();
+  const form = page.getByRole('form', { name: '열람 요청' });
+  await form.getByLabel('사유', { exact: true }).selectOption('REPORT_REVIEW');
+  await form.getByLabel('근거 문서 번호', { exact: true }).fill('REPORT-20261120-12');
+  await form.getByRole('checkbox', { name: 'email' }).check();
+  await form.getByRole('button', { name: '열람 요청 보내기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '요청을 보냈습니다.' })).toBeVisible();
+}
+
+test('the retention officer requests retained messages, the owner approves, and they open once', async ({
+  browser,
+}) => {
+  const { page: ownerPage } = owner;
+  await ownerPage.goto('/accounts');
+  const drawer = await openInvite(ownerPage);
+  const invite = drawer.getByRole('form', { name: '운영자 초대' });
+  await invite.getByLabel('이메일', { exact: true }).fill(OFFICER.email);
+  await invite.getByLabel('이름', { exact: true }).fill(OFFICER.name);
+  await drawer.getByRole('button', { name: '초대 code 만들기' }).click();
+  const code = (await ownerPage.getByTestId('invitation-code').textContent())!.trim();
+  officer = await openOperator(browser, 'usb');
+  const { page } = officer;
+  await register(officer, code, OFFICER.password, { confirmTotp: false });
+  await expect(page.getByRole('heading', { name: `${OFFICER.name}님, 안녕하세요` })).toBeVisible();
+
+  await requestRole(owner, 'ROLE_GRANT', 'RETENTION_OFFICER', OFFICER);
+  const grant = (
+    await choosePendingRequest(ownerPage, '역할 부여', '보존 정보 담당(retention-officer)')
+  ).getByRole('form', { name: /결정$/u });
+  await grant.getByLabel('자기 승인 사유(필수)', { exact: true }).fill('보존 담당을 둠');
+  await grant.getByRole('button', { name: '승인' }).click();
+  await expect(
+    ownerPage.getByRole('status').filter({ hasText: '요청을 승인했습니다.' }),
+  ).toBeVisible();
+
+  const identities = await findWithdrawnMember(page);
+  expect(page.url()).not.toContain('withdrawn');
+  await identities.getByRole('button', { name: /의 보관 기록 보기$/u }).click();
+  await page.getByRole('button', { name: '보관 기록 찾기' }).click();
+  const objects = page.getByRole('region', { name: '보관 기록 표' });
+  await expect(objects.getByRole('checkbox')).toHaveCount(WITHDRAWN_MEMBER.messages.length);
+  for (const checkbox of await objects.getByRole('checkbox').all()) await checkbox.check();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const form = page.getByRole('form', { name: '열람 요청' });
+  await form.getByLabel('사유', { exact: true }).selectOption('LAW_ENFORCEMENT_REQUEST');
+  await form.getByLabel('근거 문서 번호', { exact: true }).fill('2026-수사협조-0147');
+  await form.getByRole('checkbox', { name: '파일로 내려받기 포함' }).check();
+  await form.getByRole('button', { name: '열람 요청 보내기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '요청을 보냈습니다.' })).toBeVisible();
+
+  // The approver finds it on the home, and judges it by the kinds and counts: they cannot look the targets up.
+  await ownerPage.goto('/');
+  await ownerPage.getByRole('link', { name: '열람 요청 보기' }).click();
+  await expect(ownerPage.getByRole('link', { name: '대상 찾기' })).toHaveCount(0);
+  const request = ownerPage.getByRole('region', { name: /^보존 정보 열람/u });
+  await expect(request).toContainText(`채팅 메시지 ${WITHDRAWN_MEMBER.messages.length}건`);
+  await expect(request).toContainText('2026-수사협조-0147');
+  await request.getByRole('button', { name: '승인', exact: true }).click();
+  await expect(
+    ownerPage.getByRole('status').filter({ hasText: '요청을 승인했습니다.' }),
+  ).toBeVisible();
+
+  // The same request in a second tab, drawn before the opening. The menu link leaves a page of the app to go back to.
+  await page.goto('/retention');
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '열람 요청', exact: true })
+    .click();
+  const second = await officer.context.newPage();
+  const secondCspViolations = watchCspViolations(second);
+  await second.goto('/retention/requests');
+  await expect(second.getByRole('button', { name: '보존 정보 열기' })).toBeEnabled();
+
+  const open = async (target: Page) => {
+    await target.getByRole('button', { name: '보존 정보 열기' }).click();
+    const confirm = target.getByRole('alertdialog', { name: '보존 정보 열기' });
+    await confirm.getByRole('button', { name: '열기', exact: true }).click();
+  };
+  const opened = page.waitForResponse((response) => /\/open$/u.test(response.url()));
+  await open(page);
+  expect((await opened).headers()['cache-control']).toBe('no-store');
+  const result = page.getByRole('region', { name: /^열람 결과/u });
+  for (const message of WITHDRAWN_MEMBER.messages) await expect(result).toContainText(message);
+  await expect(result).toContainText(`열람 ${OFFICER.name} · `);
+  // The request is spent.
+  const detail = page.getByRole('region', { name: /^보존 정보 열람/u });
+  await expect(detail.getByText('열람함', { exact: true })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const downloading = page.waitForEvent('download');
+  await result.getByRole('button', { name: '파일로 내려받기' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^retention-[0-9a-f]{8}-\d{8}-\d{6}\.json$/u);
+  await expect(result).toBeVisible();
+
+  // The other tab still offers the opening; the API refuses the second one and the screen says why.
+  await open(second);
+  await expect(
+    second
+      .getByRole('alert')
+      .filter({ hasText: '이미 연 요청입니다. 다시 보려면 새로 요청하세요.' }),
+  ).toBeVisible();
+  await expect(second.getByRole('region', { name: /^열람 결과/u })).toHaveCount(0);
+  expect(secondCspViolations).toEqual([]);
+  await second.close();
+
+  // The browser's reload and back ask before they take the result away.
+  const question = page.waitForEvent('dialog');
+  const reload = page.evaluate(() => window.location.reload());
+  await (await question).dismiss();
+  await reload;
+  await expect(result).toBeVisible();
+  const leaving = page.getByRole('alertdialog', { name: '열람 결과를 닫습니다' });
+  await page.evaluate(() => window.history.back());
+  await leaving.getByRole('button', { name: '닫기' }).click();
+  // Closed first, and gone once its close event ran.
+  await expect(page.locator('#unsaved-leave')).toHaveCount(0);
+  await expect(result).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/retention/requests');
+
+  // Leaving takes it away for good: the page the browser kept from before the opening reads the request again.
+  await page.evaluate(() => window.history.back());
+  await leaving.getByRole('button', { name: '결과를 버리고 떠나기' }).click();
+  await expect(page.getByRole('heading', { name: '대상 찾기', level: 1 })).toBeVisible();
+  await page.goForward();
+  await expect(detail.getByText('열람함', { exact: true })).toBeVisible();
+  await expect(result).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '보존 정보 열기' })).toHaveCount(0);
+});
+
+test('the owner rejects a request for retained data with a code and the officer cancels the next', async () => {
+  const { page: ownerPage } = owner;
+  const { page } = officer!;
+  await requestIdentity(page);
+  await ownerPage.goto('/retention/requests?status=PENDING');
+  const detail = ownerPage.getByRole('region', { name: /^보존 정보 열람/u });
+  await detail
+    .getByLabel('거절 사유(거절할 때 필수)', { exact: true })
+    .selectOption('EVIDENCE_NOT_CONFIRMED');
+  await detail.getByRole('button', { name: '거절', exact: true }).click();
+  await expect(
+    ownerPage.getByRole('status').filter({ hasText: '요청을 거절했습니다.' }),
+  ).toBeVisible();
+  await expect(detail).toContainText('근거 문서를 확인하지 못함');
+
+  await requestIdentity(page);
+  await page.goto('/retention/requests?status=PENDING');
+  await page.getByRole('button', { name: '요청 취소' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '요청을 취소했습니다.' })).toBeVisible();
+});
+
 test('a second owner rejects a request and the owner cancels one', async () => {
   // The auditor becomes a second owner (still a self-approval: the owner is the only approver).
   await requestRole(owner, 'ROLE_GRANT', 'OWNER');
@@ -1044,6 +1220,13 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/notices/:id/withdraw',
       '/api/support/tickets/:id/replies',
       '/api/support/tickets/:id/resolve',
+      '/api/retention/lookups/identities',
+      '/api/retention/lookups/vault-objects',
+      '/api/retention/requests',
+      '/api/retention/requests/:id/approve',
+      '/api/retention/requests/:id/cancel',
+      '/api/retention/requests/:id/open',
+      '/api/retention/requests/:id/reject',
     ].sort(),
   );
 });

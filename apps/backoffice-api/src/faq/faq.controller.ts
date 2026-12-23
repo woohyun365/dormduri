@@ -46,7 +46,7 @@ class FaqArticleIdPipe implements PipeTransform<unknown, string> {
 }
 
 /**
- * Backoffice FAQ routes (README §12). What members do not read yet needs `admin:faq:edit`; what they read, and
+ * Backoffice FAQ routes (README §13). What members do not read yet needs `admin:faq:edit`; what they read, and
  * publishing it, needs `admin:faq:publish` and a passkey re-authentication (OA-R4).
  */
 @Controller('faq')

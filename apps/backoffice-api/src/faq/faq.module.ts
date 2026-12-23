@@ -5,7 +5,7 @@ import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.
 import { FaqController } from './faq.controller.js';
 import { FaqService } from './faq.service.js';
 
-/** FAQ articles of the landing page and the support center, and the inquiries written from them (README §12). */
+/** FAQ articles of the landing page and the support center, and the inquiries written from them (README §13). */
 @Module({
   imports: [AuditModule],
   controllers: [FaqController],

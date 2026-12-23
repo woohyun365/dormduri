@@ -45,7 +45,7 @@ function places({ placements }: FaqArticle): string {
 }
 
 /**
- * One FAQ article (README §11, design guide ④ form): a draft is written and published; a published one is changed in
+ * One FAQ article (README §12, design guide ④ form): a draft is written and published; a published one is changed in
  * place or taken down, which makes it a draft again. What members read changes only after a passkey (OA-R4). Every write
  * names the version this screen shows, and the API refuses one over a version it has not shown.
  */

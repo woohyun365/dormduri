@@ -28,7 +28,7 @@ const FIRST_COPY_ID = 'support-signup-eligibility';
 const FIRST_COPY_COUNT = 11;
 
 /**
- * Backoffice FAQ articles against real PostgreSQL as `dormduri_backoffice` with the grant table applied (README §12). The
+ * Backoffice FAQ articles against real PostgreSQL as `dormduri_backoffice` with the grant table applied (README §13). The
  * fake app clock only moves sessions and re-authentication.
  */
 describe('backoffice FAQ', () => {

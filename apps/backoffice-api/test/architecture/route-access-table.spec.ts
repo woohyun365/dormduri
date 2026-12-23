@@ -88,7 +88,28 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /faq/articles/:articleId/publication': 'admin:faq:publish+reauth',
   'GET /faq/inquiry-stats': 'admin:faq:edit',
   'GET /operations/overview': 'admin:operations:read',
+  'POST /retention/lookups/identities': 'admin:restricted:retained-vault-read+reauth',
+  'POST /retention/lookups/vault-objects': 'admin:restricted:retained-vault-read+reauth',
+  'GET /retention/requests': 'admin:restricted:retained-vault-read|admin:retention:approve',
+  'POST /retention/requests': 'admin:restricted:retained-vault-read+reauth',
+  'GET /retention/requests/:requestId':
+    'admin:restricted:retained-vault-read|admin:retention:approve',
+  'POST /retention/requests/:requestId/approve': 'admin:retention:approve+reauth',
+  'POST /retention/requests/:requestId/reject': 'admin:retention:approve+reauth',
+  'POST /retention/requests/:requestId/cancel': 'admin:restricted:retained-vault-read+reauth',
+  'POST /retention/requests/:requestId/open': 'admin:restricted:retained-vault-read+reauth',
 };
+
+/** The routes a restricted permission opens: retained personal data only (OA-R11). */
+const RESTRICTED_ROUTES = [
+  'GET /retention/requests',
+  'GET /retention/requests/:requestId',
+  'POST /retention/lookups/identities',
+  'POST /retention/lookups/vault-objects',
+  'POST /retention/requests',
+  'POST /retention/requests/:requestId/cancel',
+  'POST /retention/requests/:requestId/open',
+];
 
 interface RouteEntry {
   readonly key: string;
@@ -180,14 +201,28 @@ describe('backoffice route access table', () => {
     expect(routes).toHaveLength(Object.keys(EXPECTED_ROUTE_ACCESS).length);
   });
 
-  it('accepts only contract permissions, never a restricted one', () => {
+  it('accepts only contract permissions', () => {
     const permissions = routes.flatMap((route) =>
       route.access?.kind === 'permission' ? route.access.anyOf : [],
     );
     for (const permission of permissions) {
       expect(BACKOFFICE_PERMISSIONS).toContain(permission);
-      expect(permission.startsWith('admin:restricted:')).toBe(false);
     }
+  });
+
+  it('opens a restricted permission on the retained data routes alone, each with a re-authentication but the two reads', () => {
+    const restricted = routes.filter(
+      ({ access }) =>
+        access?.kind === 'permission' &&
+        access.anyOf.some((permission) => permission.startsWith('admin:restricted:')),
+    );
+    expect(restricted.map((route) => route.key).sort()).toEqual(RESTRICTED_ROUTES);
+    expect(
+      restricted
+        .filter((route) => !describeRouteAccess(route.access).endsWith('+reauth'))
+        .map((route) => route.key)
+        .sort(),
+    ).toEqual(['GET /retention/requests', 'GET /retention/requests/:requestId']);
   });
 
   it('asks for a passkey re-authentication on a password change and a reset code (OA-R4, OA-R13)', () => {
