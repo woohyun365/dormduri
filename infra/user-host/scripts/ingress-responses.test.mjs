@@ -812,10 +812,10 @@ test('every smoke case expects what its table row says and every row except the 
 });
 
 // previousNotFound: a path the previous ingress did not have: the realtime socket this one closes with a JSON coming-soon,
-// and the four safety pages it opens (Owner RP8W-Q3). The external smoke runs after an API deploy, before the ingress of
+// the four safety pages (Owner RP8W-Q3) and the email finding page (Owner K3-Q9) it opens. The external smoke runs after an API deploy, before the ingress of
 // the same release, and after a Web rollback, so on those paths alone it takes the not-found page of the table too.
 // Everything else about the response, and every other path, stays strict.
-test('only the realtime socket path and the four safety pages are marked as absent from the previous ingress, and only the external smoke takes their not-found page', () => {
+test('only the realtime socket path, the four safety pages and the email finding page are marked as absent from the previous ingress, and only the external smoke takes their not-found page', () => {
   const marked = INGRESS_SMOKE_CASES.filter((testCase) => testCase.previousNotFound);
   assert.deepEqual(
     marked.map((testCase) => [testCase.mode, normalizeUri(testCase.path), testCase.previousExpect]),
@@ -824,6 +824,7 @@ test('only the realtime socket path and the four safety pages are marked as abse
       ['serving', '/account/records', undefined],
       ['serving', '/account/records/measures', undefined],
       ['serving', '/account/records/reports', undefined],
+      ['serving', '/find-email', undefined],
       ['serving', '/socket.io/', undefined],
     ],
   );

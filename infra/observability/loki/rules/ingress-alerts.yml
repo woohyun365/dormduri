@@ -8,7 +8,7 @@ groups:
       # 앞뒤를 고정하지 않아 `/`가 모든 경로에 맞으므로 경로 목록을 `^(...)$`로 고정한다. 접속 log 경로에는 query string이 없다.
       - alert: IngressRenderRateLimited
         expr: |
-          sum(count_over_time({service="ingress"} | regexp `"[A-Z]+ (?P<path>\S+) [^"]*" (?P<status>\d{3}) ` | status="429" | path=~"^(/|/privacy|/terms|/login|/signup|/password-reset|/reconsent|/account|/account/delete|/account/devices|/account/password|/account/blocks|/account/records|/account/records/measures|/account/records/measures/.*|/account/records/reports|/account/records/reports/.*|/me|/me/nickname|/me/profile|/me/profile/birth-year|/me/profile/college|/notices|/notices/.*|/notifications|/settings|/settings/about|/settings/about/licenses|/support|/support/faq|/support/faq/.*|/support/inquiries|/support/inquiries/new|/support/inquiries/.*|/_next/image)$" [5m])) > 0
+          sum(count_over_time({service="ingress"} | regexp `"[A-Z]+ (?P<path>\S+) [^"]*" (?P<status>\d{3}) ` | status="429" | path=~"^(/|/privacy|/terms|/login|/signup|/password-reset|/reconsent|/account|/account/delete|/account/devices|/account/password|/account/blocks|/account/records|/account/records/measures|/account/records/measures/.*|/account/records/reports|/account/records/reports/.*|/find-email|/me|/me/nickname|/me/profile|/me/profile/birth-year|/me/profile/college|/notices|/notices/.*|/notifications|/settings|/settings/about|/settings/about/licenses|/settings/recovery-email|/support|/support/faq|/support/faq/.*|/support/inquiries|/support/inquiries/new|/support/inquiries/.*|/_next/image)$" [5m])) > 0
         for: 10m
         labels:
           severity: warning

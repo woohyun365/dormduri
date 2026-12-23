@@ -1,3 +1,4 @@
+import { EMAIL_CODE_LENGTH } from '../../ui/model/emailCode';
 import { loadCopy } from '../../ui/model/loadCopy';
 
 // The settings hub's words. Each section names what its rows change; a row's line under its
@@ -14,6 +15,7 @@ export const settingsCopy = {
   rows: {
     email: '로그인 이메일',
     password: '비밀번호 변경',
+    recoveryEmail: '복구 이메일',
     devices: '로그인한 기기',
     delete: '탈퇴하기',
     terms: '이용약관',
@@ -21,6 +23,8 @@ export const settingsCopy = {
     about: '서비스 정보',
   },
   values: {
+    recoveryNone: '등록하지 않음',
+    recoveryNote: '로그인 이메일을 잊었을 때 이 주소로 찾을 수 있어요.',
     aboutNote: '버전, 오픈소스 라이선스',
   },
   logout: '로그아웃',
@@ -187,6 +191,62 @@ export const correctionCopy = {
       detail: '잠시 뒤 다시 확인해 주세요.',
     },
   },
+} as const;
+
+// The optional recovery address (Owner 2026-12-16: it only tells the login address on the email finding page).
+// Its own consent is asked here, separate from the signup's required ones, with what is kept, why and how long.
+export const recoveryEmailCopy = {
+  title: '복구 이메일',
+  back: '설정',
+  load: loadCopy('복구 이메일을'),
+  intro:
+    '로그인 이메일(학교 메일)이 생각나지 않을 때 이메일 찾기에서 이 주소로 로그인 이메일을 알려 드려요.',
+  label: '복구 이메일',
+  placeholder: 'name@example.com',
+  hint: '학교 메일이 아닌, 오래 쓸 주소를 적어 주세요.',
+  consent: {
+    title: '[선택] 개인정보 수집·이용 동의',
+    items: [
+      ['항목', '복구 이메일 주소'],
+      ['목적', '이메일 찾기에서 로그인 이메일 안내'],
+      ['보유 기간', '지우거나 탈퇴할 때까지'],
+    ],
+    check: '위 내용에 동의해요(선택)',
+    hint: '동의하지 않아도 서비스는 그대로 쓸 수 있어요. 이메일 찾기만 쓸 수 없어요.',
+  },
+  request: '인증 코드 받기',
+  requesting: '인증 코드를 보내고 있어요.',
+  codeIntro: `받은 ${EMAIL_CODE_LENGTH}자리 코드를 입력하면 복구 이메일로 등록해요.`,
+  codeAddress: '받는 주소',
+  errors: {
+    format: '이메일 주소 형식을 확인해 주세요.',
+    school: '학교 메일은 복구 이메일로 쓸 수 없어요. 다른 주소를 적어 주세요.',
+    consent: '복구 이메일을 쓰려면 위 내용에 동의해 주세요.',
+    inUse: '다른 계정에서 복구 이메일로 쓰고 있는 주소예요. 다른 주소를 적어 주세요.',
+  },
+  registered: {
+    note: '이메일 찾기에서 이 주소로 로그인 이메일을 알려 드려요.',
+    saved: '복구 이메일을 등록했어요.',
+    replaced: '복구 이메일을 바꿨어요. 전 주소는 지웠어요.',
+    change: '다른 주소로 바꾸기',
+    delete: '복구 이메일 지우기',
+  },
+  replace: {
+    current: '지금 복구 이메일',
+    label: '새 복구 이메일',
+    note: '동의한 목적과 기간 그대로 보관해요. 새 주소를 확인하면 지금 주소는 바로 지워요.',
+    codeIntro: `받은 ${EMAIL_CODE_LENGTH}자리 코드를 입력하면 새 주소로 바꿔요.`,
+    cancel: '바꾸지 않기',
+  },
+  deleteConfirm: {
+    title: '복구 이메일을 지울까요?',
+    detail: '지우면 이메일 찾기를 쓸 수 없어요.',
+    confirm: '지우기',
+    cancel: '그대로 두기',
+    deleting: '지우고 있어요.',
+    failed: '지우지 못했어요. 다시 눌러 주세요.',
+  },
+  deleted: '복구 이메일을 지웠어요.',
 } as const;
 
 // The service's own information: the version and the open source licenses the built service carries.

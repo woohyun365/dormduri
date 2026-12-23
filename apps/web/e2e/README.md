@@ -12,7 +12,7 @@ pnpm web:e2e
 - `apps/web/playwright.config.ts`를 사용한다.
 - production-like standalone Web server를 띄우고 `API_URL=http://127.0.0.1:9`로 고정한다.
 - 목적은 public route와 unauthenticated protected-route redirect를 API/DB 없이 확인하는 것이다.
-- auth route smoke는 `/login`, `/signup`, `/password-reset`의 shell 렌더링, 접근성 locator, public handoff link, neutral 안내 copy를 확인한다.
+- auth route smoke는 `/login`, `/find-email`, `/signup`, `/password-reset`의 shell 렌더링, 접근성 locator, public handoff link, neutral 안내 copy를 확인한다.
 - API/DB가 없는 lane이므로 `POST /api/auth/session/resolve`는 Playwright route/fetch smoke seam으로 `{ status: "unauthenticated" }`를 반환하게 고정한다.
 - `/privacy`·`/terms`는 API 대신 Web의 법적 문서 마지막 성공본 파일로 그린다. global setup
   (`e2e/support/legal-last-success-fixture.ts`)이 API legal seed로 만든 시행 중 두 문서를 Web 저장소 형식 그대로

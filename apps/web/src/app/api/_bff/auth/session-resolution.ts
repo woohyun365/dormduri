@@ -138,8 +138,9 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
   const accessToken = getAuthTokenCookie(request);
   const renewalToken = getAuthRenewalTokenCookie(request);
 
+  // There is no login cookie to clear, so the answer clears none and undoes no login made elsewhere.
   if (!accessToken && !renewalToken) {
-    return buildUnauthenticatedResponse();
+    return buildUnauthenticatedResponse(false);
   }
 
   if (accessToken) {

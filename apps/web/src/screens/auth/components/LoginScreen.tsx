@@ -123,6 +123,10 @@ export function LoginScreen({
         secondary={
           <div className="flex flex-col items-center gap-3 text-body-sm">
             <div className="flex items-center gap-3">
+              <Link href="/find-email" className={quietTextLink}>
+                {loginCopy.findEmail}
+              </Link>
+              <span aria-hidden="true" className="h-3 w-px bg-stroke-subtle" />
               <Link href="/password-reset" className={quietTextLink}>
                 {loginCopy.findPassword}
               </Link>

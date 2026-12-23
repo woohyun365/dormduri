@@ -129,6 +129,10 @@ const AUTH_OPERATION_BY_PATH: Readonly<Record<string, string>> = {
   '/auth/send-change-password-code': 'auth.change_password.send_code',
   '/auth/verify-change-password-code': 'auth.change_password.verify_code',
   '/auth/change-password/email-code': 'auth.change_password.email_code',
+  '/auth/recovery-email': 'auth.recovery_email',
+  '/auth/recovery-email/code': 'auth.recovery_email.send_code',
+  '/auth/find-email/code': 'auth.find_email.send_code',
+  '/auth/find-email/verify': 'auth.find_email.verify_code',
   '/auth/dev/users': 'auth.dev_users',
 };
 

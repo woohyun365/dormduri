@@ -335,6 +335,10 @@ describe('LoginScreen', () => {
   it('links to password reset, signup, the home page and the legal documents, in the given palette', () => {
     const { container } = render(<LoginScreen {...props({ palette: 'light' })} />);
 
+    expect(screen.getByRole('link', { name: loginCopy.findEmail })).toHaveAttribute(
+      'href',
+      '/find-email',
+    );
     expect(screen.getByRole('link', { name: loginCopy.findPassword })).toHaveAttribute(
       'href',
       '/password-reset',

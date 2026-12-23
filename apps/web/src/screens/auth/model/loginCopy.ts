@@ -49,6 +49,7 @@ export const loginCopy = {
     title: '비밀번호가 변경됐어요',
     description: '새 비밀번호로 다시 로그인해 주세요.',
   },
+  findEmail: '이메일 찾기',
   findPassword: '비밀번호 찾기',
   // To the help center, which opens without a login and has the address to write to. Named by where it goes, so that it
   // is not read as finding the login email (Owner 2026-12-21).
