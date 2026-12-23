@@ -37,6 +37,7 @@ const meta = {
     onRequestCode: fn(),
     onVerifyCode: fn(),
     onCodeChange: fn(),
+    onReenterEmail: fn(),
     onChangeAddress: fn(),
     onCancelChange: fn(),
     onDelete: fn(),
@@ -103,6 +104,10 @@ export const Unavailable: Story = {
   args: { view: { step: 'load', phase: 'unavailable' } },
 };
 export const Code: Story = { name: '코드 입력', args: { view: { step: 'code', code: codeAsked } } };
+export const CodeChecking: Story = {
+  name: '코드 확인 중',
+  args: { view: { step: 'code', code: { ...codeAsked, code: '123456', verifying: true } } },
+};
 export const Saved: Story = {
   name: '등록함',
   args: { view: { step: 'registered', address: 'roommate@gmail.com', saved: 'added' } },

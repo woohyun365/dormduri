@@ -180,6 +180,37 @@ describe('RecoveryEmailPageClient', () => {
     expect(address).toHaveFocus();
   });
 
+  it('goes back from the code to the typed address, with the consent kept, to ask for another one', async () => {
+    const other = 'dormmate@example.com';
+    const calls = await open({ [READ]: [none], [ASK]: [sent, sent] });
+    await askFirst();
+    press(emailCodeCopy.help.reenter);
+
+    expect(field(copy.label)).toHaveValue(NEW);
+    expect(field(copy.label)).toHaveFocus();
+    expect(consent()).toBeChecked();
+    expect(screen.queryByRole('textbox', { name: emailCodeCopy.codeLabel })).toBeNull();
+    type(copy.label, other);
+    press(copy.request);
+    expect(await screen.findByText(other)).toBeInTheDocument();
+    expect(calls.slice(1)).toEqual([
+      { call: ASK, body: { email: NEW, consent: true } },
+      { call: ASK, body: { email: other, consent: true } },
+    ]);
+  });
+
+  // The check may have kept the address already, so the way back opens again only with its answer.
+  it('stays at the code while the right one is being kept', async () => {
+    await open({ [READ]: [none], [ASK]: [sent], [SAVE]: [saved(false)] });
+    await askFirst();
+    await enterCode();
+    const back = screen.getByRole('button', { name: emailCodeCopy.help.reenter });
+    expect(back).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(back);
+
+    expect(await screen.findByText(copy.registered.saved)).toBeInTheDocument();
+  });
+
   it('says a wrong code at the code field and stays there', async () => {
     await open({
       [READ]: [none],
@@ -228,6 +259,21 @@ describe('RecoveryEmailPageClient', () => {
     expect(screen.getByText(NEW)).toBeInTheDocument();
     expect(screen.queryByText(OLD)).toBeNull();
     expect(calls[1]).toEqual({ call: ASK, body: { email: NEW } });
+  });
+
+  it('goes back from the code of a change to the new address, under the old one', async () => {
+    await open({ [READ]: [kept()], [ASK]: [sent] }, copy.registered.change);
+    press(copy.registered.change);
+    type(copy.replace.label, NEW);
+    press(copy.request);
+    await screen.findByRole('textbox', { name: emailCodeCopy.codeLabel });
+    press(emailCodeCopy.help.reenter);
+
+    expect(field(copy.replace.label)).toHaveValue(NEW);
+    expect(field(copy.replace.label)).toHaveFocus();
+    expect(screen.getByText(OLD)).toBeInTheDocument();
+    press(copy.replace.cancel);
+    expect(screen.getByRole('button', { name: copy.registered.change })).toBeInTheDocument();
   });
 
   it('leaves the change with the address as it was', async () => {

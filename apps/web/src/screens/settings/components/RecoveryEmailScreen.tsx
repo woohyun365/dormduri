@@ -16,6 +16,7 @@ import { WaitLabel } from '@/screens/ui/form/WaitLabel';
 import { formStack, ServicePage } from '@/screens/ui/frame';
 import { useFocusPageTitle } from '@/screens/ui/frame/pageTitle';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import type { LoadPhase } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks } from '@/screens/ui/nav';
 import { QuestionDialog } from '@/screens/ui/overlay';
@@ -67,6 +68,7 @@ export function RecoveryEmailScreen({
   onRequestCode,
   onVerifyCode,
   onCodeChange,
+  onReenterEmail,
   onChangeAddress,
   onCancelChange,
   onDelete,
@@ -79,6 +81,8 @@ export function RecoveryEmailScreen({
   palette?: AuthPalette;
   onEmailChange: (value: string) => void;
   onConsentChange: (checked: boolean) => void;
+  /** Back from the code to the address typed for it. */
+  onReenterEmail: () => void;
   onChangeAddress: () => void;
   /** Leaves the change with the address kept as it was. */
   onCancelChange: () => void;
@@ -89,6 +93,8 @@ export function RecoveryEmailScreen({
   onRetry?: () => void;
 } & EmailCodeFormHandlers) {
   const copy = recoveryEmailCopy;
+  // A code being checked may have kept its address already, so the way back waits for the answer.
+  const codePending = view.step === 'code' && (view.code.requesting || view.code.verifying);
   return (
     <ServicePage
       layout="single"
@@ -118,13 +124,23 @@ export function RecoveryEmailScreen({
         />
       ) : null}
       {view.step === 'code' ? (
-        <EmailCodeForm
-          code={view.code}
-          addressLabel={copy.codeAddress}
-          onRequestCode={onRequestCode}
-          onVerifyCode={onVerifyCode}
-          onCodeChange={onCodeChange}
-        />
+        <div className={formStack}>
+          <EmailCodeForm
+            code={view.code}
+            addressLabel={copy.codeAddress}
+            onRequestCode={onRequestCode}
+            onVerifyCode={onVerifyCode}
+            onCodeChange={onCodeChange}
+          />
+          <button
+            type="button"
+            onClick={codePending ? undefined : onReenterEmail}
+            aria-disabled={codePending ? 'true' : undefined}
+            className={`${quietButton} w-full justify-center aria-disabled:cursor-not-allowed aria-disabled:text-fg-muted`}
+          >
+            {emailCodeCopy.help.reenter}
+          </button>
+        </div>
       ) : null}
       {view.step === 'registered' ? (
         <div className={formStack}>

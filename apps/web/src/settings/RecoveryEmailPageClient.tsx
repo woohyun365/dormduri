@@ -159,6 +159,7 @@ export default function RecoveryEmailPageClient() {
         onRequestCode={handleRequestCode}
         onVerifyCode={code.verifyCode}
         onCodeChange={code.changeCode}
+        onReenterEmail={code.reenterEmail}
         onChangeAddress={() => {
           clearForm();
           setChanging(true);
