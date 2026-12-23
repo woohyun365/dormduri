@@ -11,13 +11,15 @@ import {
   BackofficeRuntimePrisma,
   splitConnectionUrl,
 } from '../platform/database/backoffice-prisma.js';
+import { AuthEventsController } from './auth-events.controller.js';
 import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
 
-/** Members for operators: the exact search, the recorded detail, the code mail lookup and the session end (README §11). */
+/** Members for operators: the search, the recorded detail, the code mail lookup, the session end and the auth events (README §11). */
 @Module({
   imports: [AuditModule],
-  controllers: [UsersController],
+  // The fixed paths come first: `GET /users/:userId` would take `/users/auth-events` for a member.
+  controllers: [AuthEventsController, UsersController],
   providers: [
     {
       provide: UsersService,

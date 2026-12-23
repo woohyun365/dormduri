@@ -1,4 +1,12 @@
 export {
+  countAuthEvents,
+  readAuthEventPage,
+  readSignupFunnel,
+  type AuthEventClient,
+  type AuthEventPage,
+  type AuthEventPeriod,
+} from './auth-events.js';
+export {
   hashAuthPersistenceDimension,
   LOCAL_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
   LOCAL_AUTH_PERSISTENCE_HMAC_SECRET,
