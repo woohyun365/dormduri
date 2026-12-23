@@ -10,8 +10,11 @@ import {
   legalRequestDetailResponseSchema,
   legalRequestListResponseSchema,
   auditEventListResponseSchema,
+  backofficeFaqArticleDetailResponseSchema,
+  backofficeFaqArticleListResponseSchema,
   backofficeNoticeDetailResponseSchema,
   backofficeNoticeListResponseSchema,
+  backofficeSupportInquiryStatsResponseSchema,
   backofficeSupportTicketDetailResponseSchema,
   backofficeSupportTicketQueueResponseSchema,
   invitationCreatedResponseSchema,
@@ -55,6 +58,17 @@ import {
   registrationInvitation,
   roleCatalog,
 } from './__stories__/fixtures';
+import {
+  faqArticles,
+  faqDraft,
+  faqLong,
+  faqPublished,
+  faqSupportOnly,
+  faqUnplacedDraft,
+  inquiryStats,
+  longFaqArticles,
+  quietInquiryStats,
+} from './__stories__/faq-fixtures';
 import {
   decidedLegalRequests,
   legalClosedRequestDetail,
@@ -230,6 +244,20 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
     ([name, notice]) =>
       [`${name} notice`, backofficeNoticeDetailResponseSchema, { notice }] as const,
   ),
+  ['FAQ articles', backofficeFaqArticleListResponseSchema, { articles: faqArticles }],
+  ['long FAQ articles', backofficeFaqArticleListResponseSchema, { articles: longFaqArticles }],
+  ...Object.entries({
+    published: faqPublished,
+    'support center only': faqSupportOnly,
+    draft: faqDraft,
+    unplaced: faqUnplacedDraft,
+    long: faqLong,
+  }).map(
+    ([name, article]) =>
+      [`${name} FAQ article`, backofficeFaqArticleDetailResponseSchema, { article }] as const,
+  ),
+  ['inquiry counts', backofficeSupportInquiryStatsResponseSchema, inquiryStats],
+  ['a period without inquiries', backofficeSupportInquiryStatsResponseSchema, quietInquiryStats],
   ['support operator session', sessionInfoResponseSchema, activeSupportOperator.session],
   ...Object.entries({
     waiting: waitingTickets,

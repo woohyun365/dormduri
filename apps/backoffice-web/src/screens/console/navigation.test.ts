@@ -6,6 +6,8 @@ import { currentItem, locate, NAVIGATION, visibleNavigation } from './navigation
 // shows with either legal permission (the owner role holds both, backoffice-api README §8).
 
 const EVERY: readonly BackofficePermission[] = [
+  'admin:faq:edit',
+  'admin:faq:publish',
   'admin:account:invite',
   'admin:account:deactivate',
   'admin:access:request',
@@ -45,12 +47,18 @@ describe('console navigation (design guide ③)', () => {
           ['게시 요청', '/legal/requests'],
         ],
       },
-      { label: '콘텐츠', items: [['공지', '/notices']] },
+      {
+        label: '콘텐츠',
+        items: [
+          ['공지', '/notices'],
+          ['FAQ', '/faq'],
+        ],
+      },
       { label: '사건 처리', items: [['문의', '/support']] },
       { label: '감사', items: [['감사 기록', '/audit']] },
       { label: '내 설정', items: [['내 보안 설정', '/security']] },
     ]);
-    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(12);
+    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(13);
   });
 
   it('shows the retained data group by its own permissions, the lookup to the officer alone', () => {
@@ -87,6 +95,14 @@ describe('console navigation (design guide ③)', () => {
       group: '콘텐츠',
       page: '공지',
     });
+  });
+
+  it('shows the FAQ with either FAQ permission, beside the notices only with theirs', () => {
+    const faq = { label: '콘텐츠', items: [['FAQ', '/faq']] };
+    expect(shape(visibleNavigation(['admin:faq:edit']))).toContainEqual(faq);
+    expect(shape(visibleNavigation(['admin:faq:publish']))).toContainEqual(faq);
+    // An article keeps the item current, also with the word id of a first article.
+    expect(locate('/faq/support-signup-eligibility')).toEqual({ group: '콘텐츠', page: 'FAQ' });
   });
 
   it('shows the inquiries with the permission to read them, not with the one to answer alone', () => {

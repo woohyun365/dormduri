@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { AccessRequest, LegalDraftStatus, LegalVersionState } from '@repo/shared/backoffice';
 import type { SupportTicketStatus } from '@repo/shared/support';
+import type { FaqState } from './labels';
 import type { NoticeStage } from './notice-stage';
 
 /** The five status meanings of the screens (design guide ⑥): waiting, in progress or neutral news, done, attention, failed. */
@@ -47,6 +48,9 @@ export const NOTICE_STAGE_MEANING: Record<NoticeStage, Meaning> = {
   ended: 'pending',
   withdrawn: 'warning',
 };
+
+/** An FAQ article: still written, or read by members. */
+export const FAQ_STATE_MEANING: Record<FaqState, Meaning> = { draft: 'info', published: 'success' };
 
 /** An inquiry by whose turn it is: an operator's, the member's, or nobody's. */
 export const SUPPORT_STATUS_MEANING: Record<SupportTicketStatus, Meaning> = {

@@ -56,9 +56,10 @@ Slack·Grafana·Alertmanager와 CloudWatch alarm·SNS email은 감지와 알림 
 - 공개 법적 문서의 초안·게시·철회 승인(지금 있음)
 - 공지의 작성·예약·게시·수정·내림(지금 있음, [공지 게시 runbook](../../runbooks/notice-publication.md))
 - 회원 문의의 답변·해결·닫기(지금 있음, [백오피스 Web](../../../apps/backoffice-web/README.md#10-문의))
+- FAQ의 작성·게시·수정·내림(지금 있음, [FAQ 고치기](../../../infra/release/runbooks/backoffice-stage-deploy.md#faq-고치기))
 - 보존 정보(RRPD)의 대상 찾기, 열람 요청·승인, 승인마다 한 번 열기(지금 있음, [백오피스 API README](../../../apps/backoffice-api/README.md#12-보존-정보-열람))
 - 회원 찾기·상세(지금은 API만 있고 화면은 없음)
-- 신고 검토·제재 결정·이의 처리, FAQ 같은 운영 콘텐츠, 사용자 상태 복구(그 기능을 만드는 변경이 더함)
+- 신고 검토·제재 결정·이의 처리, 사용자 상태 복구(그 기능을 만드는 변경이 더함)
 
 모든 조치는 백오피스 API command가 행동과 감사 행을 한 transaction에서 쓴다(감사가 실패하면 행동도 rollback, `OA-R7`). 여러 domain을
 묶는 조치는 그 transaction에서 감사 행을 먼저 쓰고 domain 함수와 다른 domain writer를 부른다. domain 함수는 감사 사건 id를 actor로 받고,
