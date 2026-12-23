@@ -1,0 +1,43 @@
+import type { Prisma } from '@repo/database/client';
+import { describe, expect, it, vi } from 'vitest';
+import { NotificationMailChoices } from './notification-mail-choices.js';
+
+const client = {} as Prisma.TransactionClient;
+const ticketRecord = {
+  recipientUserId: 'member-1',
+  targetType: 'SUPPORT_TICKET',
+  targetId: 'ticket-1',
+} as const;
+
+describe('NotificationMailChoices', () => {
+  it('등록한 읽기 함수에 받는 회원과 문의 id를 넘기고 그 답을 돌려준다', async () => {
+    const choices = new NotificationMailChoices();
+    const reader = vi.fn().mockResolvedValue(true);
+    choices.registerSupportTicketMailChoice(reader);
+
+    await expect(choices.wantsMail(client, ticketRecord)).resolves.toBe(true);
+    expect(reader).toHaveBeenCalledWith(client, {
+      recipientUserId: 'member-1',
+      ticketId: 'ticket-1',
+    });
+  });
+
+  it('문의가 아닌 알림은 읽지 않고 보내지 않는다고 답한다', async () => {
+    const choices = new NotificationMailChoices();
+    const reader = vi.fn().mockResolvedValue(true);
+    choices.registerSupportTicketMailChoice(reader);
+
+    await expect(
+      choices.wantsMail(client, { ...ticketRecord, targetType: 'CHAT_THREAD' }),
+    ).resolves.toBe(false);
+    expect(reader).not.toHaveBeenCalled();
+  });
+
+  it('등록이 없거나 두 번이면 오류다', async () => {
+    const choices = new NotificationMailChoices();
+    await expect(choices.wantsMail(client, ticketRecord)).rejects.toThrow('is registered');
+
+    choices.registerSupportTicketMailChoice(vi.fn());
+    expect(() => choices.registerSupportTicketMailChoice(vi.fn())).toThrow('already registered');
+  });
+});

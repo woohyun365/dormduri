@@ -4,7 +4,7 @@
 // mail uses the light palette only. test/architecture/domains/auth-mail-theme-tokens.spec.ts compares
 // every value with that file and fails when a token changes until this copy follows it.
 
-export type AuthMailColors = {
+export type MailColors = {
   layerBasement: string;
   layerDefault: string;
   fgNeutral: string;
@@ -16,17 +16,17 @@ export type AuthMailColors = {
   strokeSubtle: string;
 };
 
-export type AuthMailTypeStep = { size: number; lineHeight: number; weight: number };
+export type MailTypeStep = { size: number; lineHeight: number; weight: number };
 
-export type AuthMailTheme = {
-  light: AuthMailColors;
+export type MailTheme = {
+  light: MailColors;
   type: {
-    display: AuthMailTypeStep;
-    title: AuthMailTypeStep;
-    titleSmall: AuthMailTypeStep;
-    body: AuthMailTypeStep;
-    bodySmall: AuthMailTypeStep;
-    label: AuthMailTypeStep;
+    display: MailTypeStep;
+    title: MailTypeStep;
+    titleSmall: MailTypeStep;
+    body: MailTypeStep;
+    bodySmall: MailTypeStep;
+    label: MailTypeStep;
   };
   radius: { panel: number; control: number };
   /** The primary action target height (target-primary), px. */
@@ -39,7 +39,7 @@ export type AuthMailTheme = {
 
 // Sizes are the token rem values at 16px; line heights are size × the token ratio. Title steps are
 // bold as on the screens; body steps are regular.
-export const AUTH_MAIL_THEME: AuthMailTheme = {
+export const MAIL_THEME: MailTheme = {
   light: {
     layerBasement: '#f5f6fb',
     layerDefault: '#ffffff',
@@ -69,7 +69,7 @@ export function px(value: number): string {
   return `${Math.round(value * 100) / 100}px`;
 }
 
-export function typeStyle(step: AuthMailTypeStep): string {
+export function typeStyle(step: MailTypeStep): string {
   return `font-size:${px(step.size)};line-height:${px(step.lineHeight)};font-weight:${step.weight};`;
 }
 

@@ -60,6 +60,7 @@ describe('DatabaseTableStatsService', () => {
       'ChatRealtimeOutboxEvent',
       'DataDisposalRecord',
       'LoginAttempt',
+      'NotificationMailOutboxEvent',
       'NotificationOutboxEvent',
       'RetentionAccessLog',
       'VerificationCode',

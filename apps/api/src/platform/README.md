@@ -14,6 +14,7 @@
 - `security/`: opaque HMAC token, stable JSON serialization 같은 reusable crypto/serialization primitive다. 제품별 token lifecycle/state machine은 owning domain이 소유한다.
 - `time/`: KST local-date helper 같은 domain-neutral date primitive를 제공한다.
 - `cache/SharedReadCache`: 공개 답을 process memory에 정한 시간만 다시 쓰고 같은 key의 겹친 읽기를 합치는 저장 class다. 무엇을 얼마나 담는지는 owning domain의 cache class가 정한다.
+- `mail/`: 메일 provider 층이다. SES 설정·자격 증명·client·오류 분류·배포 전 확인(`ses-*.ts`, `email.*.ts`), provider 선택(`mail-provider.ts`), 메일 카드 HTML·글자 모양(`mail-*.ts`)을 두고, auth 메일과 알림 메일이 함께 쓴다. 문구, 대기열, 발송 기록은 각 owning domain이 소유한다.
 - `domain-context/`: route metadata key/setter/narrowing helper만 제공한다. 실제 requirement vocabulary와 guard behavior는 owning domain이 소유한다.
 
 ## Directory responsibilities

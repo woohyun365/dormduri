@@ -1,28 +1,14 @@
 import type { ConfigType } from '@nestjs/config';
-import emailConfig from './email.config.js';
+import type emailConfig from '../../../platform/mail/email.config.js';
+import { selectMailProvider } from '../../../platform/mail/mail-provider.js';
 import type { EmailSender } from './email-sender.interface.js';
 
-export class EmailSenderProviderConfigError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'EmailSenderProviderConfigError';
-  }
-}
+export { EmailSenderProviderConfigError } from '../../../platform/mail/mail-provider.js';
 
 export function selectEmailSenderDelegate(
   settings: Pick<ConfigType<typeof emailConfig>, 'provider'>,
   delegates: { stub: EmailSender; ses: EmailSender },
   nodeEnv = process.env.NODE_ENV,
 ): EmailSender {
-  switch (settings.provider) {
-    case 'stub':
-      if (nodeEnv === 'production') {
-        throw new EmailSenderProviderConfigError('Stub email sender is not allowed in production.');
-      }
-      return delegates.stub;
-    case 'ses':
-      return delegates.ses;
-    default:
-      throw new EmailSenderProviderConfigError('Unsupported email provider.');
-  }
+  return selectMailProvider(settings, delegates, nodeEnv);
 }

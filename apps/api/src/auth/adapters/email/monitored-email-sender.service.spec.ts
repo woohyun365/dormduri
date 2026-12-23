@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MonitoredEmailSenderService } from './monitored-email-sender.service.js';
-import { SesEmailSenderError } from './ses-email-error.js';
+import { SesEmailSenderError } from '../../../platform/mail/ses-email-error.js';
 import type { AuthSecurityEventService } from '../../security-events/auth-security-event.service.js';
 import type { AuthSecurityEventInput } from '../../security-events/auth-security-event.types.js';
 

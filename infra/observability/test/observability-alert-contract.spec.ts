@@ -74,6 +74,7 @@ const trackedPrometheusQueryMetricFamilies = [
   'api_http_request_in_flight',
   'api_http_requests_total',
   'api_legal_document_reads_total',
+  'api_notification_mail_dispatch_total',
   'api_prisma_pool_connections',
   'api_prisma_transaction_retries_total',
   'api_realtime_client_connection_failures_total',
