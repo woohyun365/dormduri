@@ -169,19 +169,24 @@ function fieldsOf(
     .map(([key, value]) => ({ label: labels[key] ?? key, value }));
 }
 
-/** One group of fields, or one per row for a payload that holds a list (sign-ins, security events). */
+/** One group of fields, or one per row for a payload that holds a list (sign-ins, security events), then the rest. */
 export function payloadGroups(
   target: RetainedVaultObjectTarget,
   payload: Record<string, unknown>,
 ): readonly PayloadGroup[] {
-  for (const [key, title] of Object.entries(LISTS)) {
+  const rest = { ...payload };
+  const lists = Object.entries(LISTS).flatMap(([key, title]) => {
     const rows = payload[key];
-    if (Array.isArray(rows)) {
-      return rows.map((row, index) => ({
+    if (!Array.isArray(rows)) return [];
+    delete rest[key];
+    return [
+      rows.map((row: unknown, index) => ({
         title: `${title} ${index + 1}`,
         fields: fieldsOf(target, isRecord(row) ? row : { value: row }),
-      }));
-    }
-  }
-  return [{ title: null, fields: fieldsOf(target, payload) }];
+      })),
+    ];
+  });
+  const fields = fieldsOf(target, rest);
+  if (!lists.length) return [{ title: null, fields }];
+  return [...lists.flat(), ...(fields.length ? [{ title: '그 밖의 값', fields }] : [])];
 }

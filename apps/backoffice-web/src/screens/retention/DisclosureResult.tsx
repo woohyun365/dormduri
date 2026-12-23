@@ -17,6 +17,14 @@ const TARGET_TYPE_LABELS: Record<
 
 /** Marks over a target, one for about every eight lines, so a photo or a printed page of any part carries one. */
 const LINES_PER_MARK = 8;
+/** A line of Korean text at the usual width; a phone fits about half, which still leaves a mark on every screen. */
+const CHARACTERS_PER_LINE = 40;
+
+function lineCount(fields: readonly PayloadField[]): number {
+  return fields
+    .flatMap(({ value }) => value.split('\n'))
+    .reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / CHARACTERS_PER_LINE)), 0);
+}
 
 function Fields({ fields }: { readonly fields: readonly PayloadField[] }) {
   return (
@@ -157,7 +165,7 @@ export function DisclosureResult({
                 title="식별 정보"
                 id={shortId(identity.retainedIdentityId)}
                 mark={mark}
-                lines={fields.length}
+                lines={lineCount(fields)}
               >
                 <Fields fields={fields} />
               </OpenedTarget>
@@ -171,7 +179,7 @@ export function DisclosureResult({
                 title={RETAINED_VAULT_TARGET_LABELS[object.target]}
                 id={shortId(object.retainedVaultObjectId)}
                 mark={mark}
-                lines={groups.reduce((sum, group) => sum + group.fields.length, 0)}
+                lines={lineCount(groups.flatMap((group) => group.fields))}
               >
                 {groups.map((group, index) => (
                   <div key={index} className="flex min-w-0 flex-col gap-1.5">

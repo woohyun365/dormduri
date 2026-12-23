@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BackofficeDisclosurePrisma } from '../../src/platform/database/backoffice-prisma.js';
 import { BackofficeLogger } from '../../src/platform/observability/backoffice-logger.js';
 import { DisclosureDenials } from '../../src/retention/disclosure-denials.js';
+import { OPENABLE_VAULT_TARGETS } from '../../src/retention/retained-payloads.js';
 import {
   bearer,
   bootstrapOwner,
@@ -461,6 +462,17 @@ describe('retained data disclosure', () => {
         ['ADMIN', 'SUCCEEDED', null],
         ['ADMIN', 'DENIED', 'already_opened'],
       ]);
+      // The opening names its reason code in the audit row itself (OA-R12).
+      const audited = await auditRows(
+        `"action" = 'RETENTION_DISCLOSE' AND "approvalRequestId" = $1`,
+        made.id,
+      );
+      expect(audited.find((row) => row.result === 'SUCCEEDED')?.metadata).toEqual({
+        accessReason: 'LAW_ENFORCEMENT_REQUEST',
+        targetType: 'RETAINED_IDENTITY',
+        targetCount: 1,
+        includeExport: false,
+      });
       expect((await accessLog(made.id)).filter((row) => row.result !== 'DENIED')).toMatchObject([
         {
           targetId: identity.id,
@@ -498,6 +510,92 @@ describe('retained data disclosure', () => {
         ].sort(),
       );
       expect(new Set(log.map((row) => row.auditEventId)).size).toBe(1);
+    });
+
+    it('opens every kind that has a parser with its own key, and counts each kind of the request', async () => {
+      const at = '2026-11-22T14:03:20.000Z';
+      const { id } = await retained.identity('kinds@school.test');
+      const kinds = [
+        [
+          'CHAT_MESSAGE_BODY',
+          'CHAT_BODY',
+          {
+            schemaVersion: 1,
+            messageId: 'message',
+            threadId: 'thread',
+            senderParticipantId: null,
+            sentAt: at,
+            body: 'a kept message',
+            bodyVersionAtRetention: 1,
+            retainedAt: at,
+            tombstoneReason: 'ACCOUNT_DELETION_RETENTION',
+            identityLinkReviewedAt: null,
+          },
+        ],
+        [
+          'SEASON_PROFILE_HISTORY',
+          'SEASON_PROFILE_HISTORY',
+          { schemaVersion: 1, history: { id: 'history', participantId: 'participant' } },
+        ],
+        [
+          'MATCH_HISTORY_ENTRY',
+          'MATCH_HISTORY',
+          { schemaVersion: 1, subjectRole: 'VIEWER', entry: { id: 'entry', matchScore: 81 } },
+        ],
+        [
+          'NICKNAME_AUDIT_EVENT',
+          'NICKNAME_AUDIT',
+          {
+            schemaVersion: 2,
+            eventId: 'event',
+            previousNickname: 'before',
+            nextNickname: 'after',
+            changedAt: at,
+            changedBySubject: true,
+          },
+        ],
+        [
+          'ACADEMIC_IDENTITY_AUDIT_EVENT',
+          'ACADEMIC_IDENTITY_AUDIT',
+          {
+            schemaVersion: 2,
+            eventId: 'event',
+            previousCollegeCode: 'IT',
+            nextCollegeCode: 'ART',
+            previousBirthYear: 2004,
+            nextBirthYear: 2005,
+            changedAt: at,
+            changedBySubject: false,
+          },
+        ],
+        [
+          'AUTH_SECURITY_RECORD',
+          'AUTH_SECURITY_RECORD',
+          { schemaVersion: 1, sessions: [{ id: 'session', deviceName: 'browser' }] },
+        ],
+      ] as const;
+      expect(kinds.map(([target]) => target).sort()).toEqual([...OPENABLE_VAULT_TARGETS].sort());
+      const objects: string[] = [];
+      for (const [target, purpose, plaintext] of kinds) {
+        objects.push(await retained.vaultObject(id, target, purpose, plaintext));
+      }
+      objects.push(await retained.chatMessage(id, 'another message'));
+      const made = await request(vaultRequest(objects));
+      expect(new Map(made.vaultObjectCounts.map(({ target, count }) => [target, count]))).toEqual(
+        new Map(kinds.map(([target]) => [target, target === 'CHAT_MESSAGE_BODY' ? 2 : 1])),
+      );
+      await approve(made);
+      const opened = retentionDisclosureResponseSchema.parse(
+        (await post(officer, `requests/${made.id}/open`).expect(200)).body,
+      );
+      expect(opened.unavailable).toEqual([]);
+      expect(opened.vaultObjects).toHaveLength(objects.length);
+      for (const [index, [target, , plaintext]] of kinds.entries()) {
+        const object = opened.vaultObjects.find(
+          (one) => one.retainedVaultObjectId === objects[index],
+        );
+        expect([object?.target, object?.payload]).toEqual([target, plaintext]);
+      }
     });
 
     it('lets one of two openings at the same time through', async () => {

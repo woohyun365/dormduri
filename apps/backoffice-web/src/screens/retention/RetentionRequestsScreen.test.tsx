@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -84,7 +84,23 @@ afterEach(() => {
   router.refresh.mockReset();
   search.params = new URLSearchParams();
   browser.startAuthentication.mockReset();
+  vi.unstubAllGlobals();
 });
+
+/** Stands for the Navigation API, which jsdom lacks. `back` tells whether the browser's back was stopped. */
+function browserHistory() {
+  const navigation = Object.assign(new EventTarget(), { traverseTo: vi.fn() });
+  vi.stubGlobal('navigation', navigation);
+  const back = (key: string, cancelable = true) => {
+    const event = Object.assign(new Event('navigate', { cancelable }), {
+      navigationType: 'traverse',
+      destination: { key, sameDocument: true },
+    });
+    navigation.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  return { navigation, back };
+}
 
 describe('RetentionRequestsScreen decision', () => {
   it('shows the kinds and counts to the approver, who approves the digest shown', async () => {
@@ -172,8 +188,42 @@ describe('RetentionRequestsScreen opening', () => {
     expect(window.location.href).not.toContain('open');
     expect(window.sessionStorage).toHaveLength(0);
     expect(window.localStorage).toHaveLength(0);
-    // The approval is spent as far as this screen knows, so the button waits for the page to read it again.
-    expect(screen.getByRole('button', { name: '보존 정보 열기' })).toBeDisabled();
+    // The screen marks the request opened itself: reading the page again could fail and take the result with it.
+    expect(screen.queryByRole('button', { name: '보존 정보 열기' })).toBeNull();
+    expect(
+      within(screen.getByRole('region', { name: /^보존 정보 열람/u })).getByText('열람함'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: '요청 목록' })).getByText('열람함'),
+    ).toBeInTheDocument();
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('reads the page again when the browser brings back one from before the opening', async () => {
+    fetchMock.mockResolvedValue(respond(200, chatDisclosure));
+    const { unmount } = render(view(approvedDisclosureRequest, 'officer'));
+    await openOnce();
+    await screen.findByRole('region', { name: /^열람 결과/u });
+    unmount();
+    router.refresh.mockReset();
+    const { rerender } = render(view(approvedDisclosureRequest, 'officer'));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    rerender(
+      view({ ...approvedDisclosureRequest, consumedAt: chatDisclosure.openedAt }, 'officer'),
+    );
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks a long message all the way down', async () => {
+    const [message] = chatDisclosure.vaultObjects;
+    const long = { ...message!, payload: { ...message!.payload, body: '가'.repeat(2000) } };
+    fetchMock.mockResolvedValue(respond(200, { ...chatDisclosure, vaultObjects: [long] }));
+    render(view(approvedDisclosureRequest, 'officer'));
+    await openOnce();
+    const result = await screen.findByRole('region', { name: /^열람 결과/u });
+    const mark = result.querySelector('[data-watermark]')!;
+    expect(mark.children.length).toBeGreaterThanOrEqual(6);
   });
 
   it('asks before a reload, a link or another request takes the result away', async () => {
@@ -206,6 +256,62 @@ describe('RetentionRequestsScreen opening', () => {
     expect(unload()).toBe(false);
   });
 
+  it("asks before the browser's back takes the result away, and goes back when told to", async () => {
+    const { navigation, back } = browserHistory();
+    fetchMock.mockResolvedValue(respond(200, chatDisclosure));
+    render(view(approvedDisclosureRequest, 'officer'));
+    expect(back('before')).toBe(false);
+    await openOnce();
+    await screen.findByRole('region', { name: /^열람 결과/u });
+
+    act(() => expect(back('before')).toBe(true));
+    const dialog = screen.getByRole('alertdialog', { name: '열람 결과를 닫습니다' });
+    await userEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    expect(screen.getByRole('region', { name: /^열람 결과/u })).toBeInTheDocument();
+    expect(navigation.traverseTo).not.toHaveBeenCalled();
+
+    act(() => expect(back('before')).toBe(true));
+    await userEvent.click(screen.getByRole('button', { name: '결과를 버리고 떠나기' }));
+    expect(navigation.traverseTo).toHaveBeenCalledWith('before');
+    // The move the operator confirmed goes through.
+    expect(back('before')).toBe(false);
+    // One the browser does not let a page stop raises no question it could not keep.
+    expect(back('elsewhere', false)).toBe(false);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('asks before the browser goes back while the opening is on its way', async () => {
+    const { back } = browserHistory();
+    let answer = (_: Response) => {};
+    fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(view(approvedDisclosureRequest, 'officer'));
+    await openOnce();
+    act(() => expect(back('before')).toBe(true));
+    await userEvent.click(
+      within(screen.getByRole('alertdialog', { name: '열람 결과를 닫습니다' })).getByRole(
+        'button',
+        {
+          name: '닫기',
+        },
+      ),
+    );
+    answer(respond(200, chatDisclosure));
+    expect(await screen.findByRole('region', { name: /^열람 결과/u })).toBeInTheDocument();
+  });
+
+  it('shows no result beside another request that was chosen while it was on its way', async () => {
+    let answer = (_: Response) => {};
+    fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const requests = [approvedDisclosureRequest, identityDisclosureRequest];
+    const { rerender } = render(view(approvedDisclosureRequest, 'officer', requests));
+    await openOnce();
+    rerender(view(identityDisclosureRequest, 'officer', requests));
+    await act(async () => answer(respond(200, chatDisclosure)));
+    // The answer has arrived: the page is read again for the request it opened.
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expect(screen.queryByRole('region', { name: /^열람 결과/u })).toBeNull();
+  });
+
   it.each([
     [
       409,
@@ -229,11 +335,13 @@ describe('RetentionRequestsScreen opening', () => {
   ] as const)(
     'reads the request again after %d %s and says what became of the approval',
     async (status, code, changed, words) => {
-      search.params = new URLSearchParams({ request: approvedDisclosureRequest.id });
+      // Not the request the tests above opened: the tab remembers that one.
+      const request = { ...approvedDisclosureRequest, id: '9a3b2c1d-0000-4000-8000-0000000000da' };
+      search.params = new URLSearchParams({ request: request.id });
       fetchMock.mockResolvedValue(respond(status, { error: { code } }));
-      const { rerender } = render(view(approvedDisclosureRequest, 'officer'));
+      const { rerender } = render(view(request, 'officer'));
       router.refresh.mockImplementation(() =>
-        rerender(view({ ...approvedDisclosureRequest, ...changed }, 'officer')),
+        rerender(view({ ...request, ...changed }, 'officer')),
       );
       await openOnce();
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(words));

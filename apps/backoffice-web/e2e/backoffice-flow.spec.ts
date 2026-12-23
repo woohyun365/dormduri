@@ -735,8 +735,12 @@ test('the retention officer requests retained messages, the owner approves, and 
     ownerPage.getByRole('status').filter({ hasText: '요청을 승인했습니다.' }),
   ).toBeVisible();
 
-  // The same request in a second tab, drawn before the opening.
-  await page.goto('/retention/requests');
+  // The same request in a second tab, drawn before the opening. The menu link leaves a page of the app to go back to.
+  await page.goto('/retention');
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '열람 요청', exact: true })
+    .click();
   const second = await officer.context.newPage();
   const secondCspViolations = watchCspViolations(second);
   await second.goto('/retention/requests');
@@ -753,7 +757,7 @@ test('the retention officer requests retained messages, the owner approves, and 
   const result = page.getByRole('region', { name: /^열람 결과/u });
   for (const message of WITHDRAWN_MEMBER.messages) await expect(result).toContainText(message);
   await expect(result).toContainText(`열람 ${OFFICER.name} · `);
-  // The page read the request again behind the result: it is spent.
+  // The request is spent.
   const detail = page.getByRole('region', { name: /^보존 정보 열람/u });
   await expect(detail.getByText('열람함', { exact: true })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -774,9 +778,25 @@ test('the retention officer requests retained messages, the owner approves, and 
   expect(secondCspViolations).toEqual([]);
   await second.close();
 
-  // Leaving takes the result away for good: a reload finds the request opened and nothing else.
-  page.once('dialog', (dialog) => void dialog.accept());
-  await page.reload();
+  // The browser's reload and back ask before they take the result away.
+  const question = page.waitForEvent('dialog');
+  const reload = page.evaluate(() => window.location.reload());
+  await (await question).dismiss();
+  await reload;
+  await expect(result).toBeVisible();
+  const leaving = page.getByRole('alertdialog', { name: '열람 결과를 닫습니다' });
+  await page.evaluate(() => window.history.back());
+  await leaving.getByRole('button', { name: '닫기' }).click();
+  // Closed first, and gone once its close event ran.
+  await expect(page.locator('#unsaved-leave')).toHaveCount(0);
+  await expect(result).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/retention/requests');
+
+  // Leaving takes it away for good: the page the browser kept from before the opening reads the request again.
+  await page.evaluate(() => window.history.back());
+  await leaving.getByRole('button', { name: '결과를 버리고 떠나기' }).click();
+  await expect(page.getByRole('heading', { name: '대상 찾기', level: 1 })).toBeVisible();
+  await page.goForward();
   await expect(detail.getByText('열람함', { exact: true })).toBeVisible();
   await expect(result).toHaveCount(0);
   await expect(page.getByRole('button', { name: '보존 정보 열기' })).toHaveCount(0);

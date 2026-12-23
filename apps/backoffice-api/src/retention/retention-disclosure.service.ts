@@ -133,11 +133,12 @@ export class RetentionDisclosureService {
           code: cause === 'not_requester' ? 'permission_denied' : 'conflict',
         };
       }
-      const { target } = disclosureContent(request);
+      const { reason, target } = disclosureContent(request);
       const auditEventId = await this.audit.record(tx, {
         ...event,
         result: 'SUCCEEDED',
         metadata: {
+          accessReason: reason,
           targetType: target.type,
           targetCount: target.ids.length,
           includeExport: request.retentionIncludeExport,

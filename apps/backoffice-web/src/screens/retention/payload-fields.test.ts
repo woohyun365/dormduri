@@ -65,4 +65,19 @@ describe('payloadGroups', () => {
       },
     ]);
   });
+
+  it('leaves out nothing beside a list', () => {
+    const groups = payloadGroups('AUTH_SECURITY_RECORD', {
+      schemaVersion: 1,
+      sessions: [{ id: 's' }],
+      events: [{ id: 'e' }],
+      other: 'x',
+    });
+    expect(groups.map((group) => [group.title, lines(group)])).toEqual([
+      ['접속 1', ['기록 id: s']],
+      ['보안 기록 1', ['기록 id: e']],
+      ['그 밖의 값', ['other: x']],
+    ]);
+    expect(payloadGroups('AUTH_SECURITY_RECORD', { schemaVersion: 1, sessions: [] })).toEqual([]);
+  });
 });

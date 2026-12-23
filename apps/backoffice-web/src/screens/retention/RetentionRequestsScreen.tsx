@@ -36,6 +36,7 @@ import {
 import { DisclosureRequestDetail } from './DisclosureRequestDetail';
 import { DisclosureResult } from './DisclosureResult';
 import { OpenDialog } from './OpenDialog';
+import { noteOpened, wasOpened } from './opened-requests';
 
 type Accounts = AccountListResponse['accounts'];
 type Status = DisclosureRequest['status'];
@@ -181,11 +182,12 @@ function RequestList({
  * 열람 요청 (operator-access OA-R11): requests to open retained data as a master-detail like 게시 요청, with the status
  * filter and the chosen request in the URL query. The approver approves or rejects; the requester cancels, or opens an
  * approved request once within 24 hours. What was opened lives in this component's state only: never in the URL, in
- * storage or in a server component's props, so a reload or another choice loses it and the screen asks before that.
+ * storage or in a server component's props, so a reload or another choice loses it and the screen asks before that. For
+ * the same reason the page is not read again after an opening: a failed read would replace the screen and the result.
  */
 export function RetentionRequestsScreen({
-  requests,
-  selected,
+  requests: readRequests,
+  selected: readSelected,
   accounts,
   self,
   canRequest,
@@ -214,10 +216,19 @@ export function RetentionRequestsScreen({
   const [actionFailure, setActionFailure] = useState<ResultMessage | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [openFailure, setOpenFailure] = useState<UnsureOpenFailure | null>(null);
-  const [disclosure, setDisclosure] = useState<RetentionDisclosureResponse | null>(null);
+  const [answer, setAnswer] = useState<RetentionDisclosureResponse | null>(null);
+  // An answer that comes after the operator left for another request is not shown beside that one.
+  const disclosure = answer && answer.requestId === readSelected?.id ? answer : null;
   // After an action the action area stays closed until the page reads the request again.
   const [actedRead, setActedRead] = useState<string | null>(null);
 
+  // An opened request shows as opened from the answer.
+  const opened = (request: DisclosureRequest): DisclosureRequest =>
+    disclosure?.requestId === request.id
+      ? { ...request, consumedAt: disclosure.openedAt }
+      : request;
+  const requests = readRequests.map(opened);
+  const selected = readSelected && opened(readSelected);
   const selectedKey = selected?.id ?? null;
   const [shownKey, setShownKey] = useState(selectedKey);
   if (shownKey !== selectedKey) {
@@ -225,7 +236,7 @@ export function RetentionRequestsScreen({
     setActionFailure(null);
     setOpenFailure(null);
     setConfirming(false);
-    setDisclosure(null);
+    setAnswer(null);
   }
   const [shownStatus, setShownStatus] = useState(status);
   if (shownStatus !== status) {
@@ -233,7 +244,18 @@ export function RetentionRequestsScreen({
     setMessage(null);
   }
 
-  const leave = useLeaveQuestion(disclosure !== null, LEAVING_RESULT);
+  // The browser's back can bring this page back as it was before an opening: it is read again, unless a result is up.
+  const old =
+    !disclosure &&
+    [readSelected, ...readRequests].some(
+      (request) => request && !request.consumedAt && wasOpened(request.id),
+    );
+  useEffect(() => {
+    if (old) router.refresh();
+  }, [old, router]);
+
+  // An opening on its way counts too: its answer comes once.
+  const leave = useLeaveQuestion(disclosure !== null || (confirming && pending), LEAVING_RESULT);
   const resultRef = useRef<HTMLDivElement>(null);
   const focusResult = useRef(false);
   useEffect(() => {
@@ -308,11 +330,11 @@ export function RetentionRequestsScreen({
     }
     setConfirming(false);
     if (result.ok) {
-      setActedRead(read(request));
-      setDisclosure(result.data);
-    } else {
-      setOpenFailure(result.code as UnsureOpenFailure);
+      noteOpened(request.id);
+      setAnswer(result.data);
+      return;
     }
+    setOpenFailure(result.code as UnsureOpenFailure);
     readAgain(request.id);
   }
 

@@ -325,9 +325,9 @@ API는 `src/retention`이 한다. 봉투·식별 HMAC·payload parser는 `@repo/
 - 결정: §4의 승인 규칙을 그대로 쓴다. 1인 예외의 사유는 근거 문서 번호로 갈음하고, 거절 사유는 정한 code다. 요청자는 자기 요청을 거절하지
   못하고 취소한다. 요청한 계정이 활성이 아니면 결정은 `conflict`다.
 - 열기: 승인 뒤 24시간 안에 요청한 운영자가 한 번만 연다. 차례는 ① disclosure 연결을 잡고(2초 안에 못 잡으면 승인을 쓰지 않고 끝남) ②
-  승인을 쓴 것으로 표시하고(`consumedAt`) 감사 `RETENTION_DISCLOSE` 행을 commit한 뒤 ③ 대상을 읽어 풀고 대상마다 `RetentionAccessLog` 행을
-  commit하고 ④ 답한다. 쓴 승인은 뒤가 실패해도 되돌리지 않는다. 풀지 못한 대상(그 사이 지워짐, key 없음)은 `unavailable`로 답하고
-  `DENIED`로 남긴다. 지난 1시간에 연 대상이 30건을 넘으면 `backoffice_security_events_total{event="bulk_target_view"}`가 는다(`OA-R12`).
+  승인을 쓴 것으로 표시하고(`consumedAt`) 사유 code·대상 종류와 수·반출 여부가 든 감사 `RETENTION_DISCLOSE` 행을 commit한 뒤 ③
+  대상을 읽어 풀고 대상마다 `RetentionAccessLog` 행을 commit하고 ④ 답한다. 쓴 승인은 뒤가 실패해도 되돌리지 않는다. 풀지 못한
+  대상(그 사이 지워짐, key 없음)은 `unavailable`로 답하고 `DENIED`로 남긴다. 지난 1시간에 연 대상이 30건을 넘으면 `backoffice_security_events_total{event="bulk_target_view"}`가 는다(`OA-R12`).
 - 거부와 실패: 감사 행의 metadata `cause`는 `not_requester`·`not_approved`·`already_opened`·`approval_expired`·`request_expired`·
   `open_failed`·`interrupted`다. 이런 행과 거절·취소 행마다 대상 하나에 `RetentionAccessLog` `DENIED` 행 하나가 짝이고, 짝은 응답 전에 한 번 써
   본다. 10분마다 도는 timer가 ⓐ 7일 안에 결정하지 않은 요청, 승인 뒤 24시간 동안 열지 않은 요청, 승인만 쓰고 결과가 없는 열기를 system

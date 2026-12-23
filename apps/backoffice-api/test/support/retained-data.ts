@@ -10,6 +10,7 @@ import {
   type RetentionKeyPurpose,
   type RetentionSealKey,
 } from '@repo/retention-data-access';
+import type { RetainedVaultObjectTarget } from '@repo/shared/backoffice';
 import type { IntegrationSandbox } from './integration-database.js';
 
 const KEY_VERSION = 'test-v1';
@@ -131,6 +132,40 @@ export class RetainedDataFixture {
       [JSON.stringify(rows), identityId, KEY_VERSION, retainedAt],
     );
     return rows.map((row) => row.id);
+  }
+
+  /** One retained object of any kind, sealed as the user API seals that kind. */
+  async vaultObject(
+    identityId: string,
+    target: RetainedVaultObjectTarget,
+    keyPurpose: RetentionKeyPurpose,
+    plaintext: { readonly schemaVersion: number },
+  ): Promise<string> {
+    const id = randomUUID();
+    const sourceId = randomUUID();
+    const aad = `${target}:${sourceId}`;
+    await this.sandbox.admin.query(
+      `INSERT INTO ${this.sandbox.table('RetainedVaultObject')}
+         ("id", "target", "sourceTable", "sourceId", "subjectRetainedIdentityId", "subjectRole",
+          "payloadSchemaVersion", "encryptedPayload", "keyPurpose", "keyVersion", "aad")
+       VALUES ($1, $2, 'source', $3, $4, 'USER', $5, $6, $7, $8, $9)`,
+      [
+        id,
+        target,
+        sourceId,
+        identityId,
+        plaintext.schemaVersion,
+        sealRetentionEnvelope({
+          sealKey: this.keys.sealKey(keyPurpose),
+          plaintext,
+          aad: Buffer.from(aad),
+        }),
+        keyPurpose,
+        KEY_VERSION,
+        aad,
+      ],
+    );
+    return id;
   }
 
   async remove(table: 'RetainedVaultObject' | 'RetainedIdentity', id: string): Promise<void> {
