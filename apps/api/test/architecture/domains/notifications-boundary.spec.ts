@@ -45,7 +45,7 @@ describe('notifications architecture boundary', () => {
     );
 
     // The user API writes a notification through the data-access library only (docs/policies/notification-inbox.md
-    // NI-R1); no production file creates a notification or an outbox row itself.
+    // NI-R1); no production file creates a notification, an outbox row or a mail row itself.
     expect(genericWriter).toContain('appendNotification');
     expect(genericWriter).toMatch(
       /import \{ writeNotification \} from '@repo\/notifications-data-access'/,
@@ -54,13 +54,13 @@ describe('notifications architecture boundary', () => {
     expect(
       offendingFiles(
         apiSourceRoot,
-        /userNotification\.(?:create|createMany|createManyAndReturn|upsert)\b|notificationOutboxEvent\.(?:create|createMany|upsert)\b/,
+        /userNotification\.(?:create|createMany|createManyAndReturn|upsert)\b|notification(?:Mail)?OutboxEvent\.(?:create|createMany|createManyAndReturn|upsert)\b/,
       ),
     ).toEqual([]);
   });
 
   it('keeps external domains away from notification internals', () => {
-    const forbidden = /from\s+['"].*notifications\/(?:outbox|policies|mappers|commands)\//;
+    const forbidden = /from\s+['"].*notifications\/(?:outbox|mail|policies|mappers|commands)\//;
 
     expect(offendingFiles(join(apiSourceRoot, 'chat'), forbidden)).toEqual([]);
     expect(offendingFiles(join(apiSourceRoot, 'social-safety'), forbidden)).toEqual([]);

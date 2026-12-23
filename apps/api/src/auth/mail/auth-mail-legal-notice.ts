@@ -1,15 +1,13 @@
 import type { LegalDocumentKind } from '@repo/legal-contract';
+import { MAIL_SITE_ORIGIN } from '../../platform/mail/mail-content.js';
 import type { AuthMailInput } from './auth-mail-content.js';
 
 // The revision notice mail of one approved significant legal version (legal-basis LB-R10). The
 // envelope carries the document kind, the effective date and the change summary; the name and the
 // address follow from the kind when the mail is rendered.
 
-/**
- * The site the revision notice links to: a constant, not an env value, so development and test mails
- * link there too.
- */
-export const LEGAL_NOTICE_SITE_ORIGIN = 'https://dormduri.com';
+/** The site the revision notice links to. */
+export const LEGAL_NOTICE_SITE_ORIGIN = MAIL_SITE_ORIGIN;
 
 /** The names the Web Legal screens and the backoffice labels give the four documents. */
 export const LEGAL_NOTICE_DOCUMENT_NAMES: Readonly<Record<LegalDocumentKind, string>> = {

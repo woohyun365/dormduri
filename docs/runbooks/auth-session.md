@@ -67,6 +67,8 @@ Reset abuse는 `api_auth_verification_operations_total`의 reset request `accept
 
 중대 판의 개정 안내 메일(메일 종류 `LEGAL_REVISION_NOTICE`)도 같은 dispatcher·지표·경보로 나간다. 처리 가능 시각을 줄 선 안내 메일 전체로 초당 5통씩 늦춰 넣으므로 지연은 그 시각부터 잰다. 안내 메일의 대상과 확인 절차는 [개정 안내 메일](legal-publication.md#개정-안내-메일)이 소유한다.
 
+문의 답변·해결 메일은 알림 module의 다른 dispatcher(`notification_mail_dispatcher`)가 같은 SES 설정으로 보낸다. `NotificationMailDeliveryFailing`은 1시간 안에 `api_notification_mail_dispatch_total`의 `failed`·`abandoned`가 세 번 이상 늘면 울린다. `[NotificationMailDispatcher] send failed` log 줄의 항목은 아래 4와 같으므로 SES 계정·credential·발신 주소를 같은 순서로 본다. 실패한 메일은 약 두 시간 동안 8번까지 스스로 다시 시도하고, 그 뒤에는 대기열 행을 지운다(`abandoned`). 회원의 알림함에는 이미 알림이 있어 손으로 다시 보내지 않는다. `skipped`는 회원이 메일을 껐거나 탈퇴한 정상 결과다.
+
 1. `api_auth_mail_dispatch_total`의 `failed`, `unknown`, `superseded`, `accepted`를 비교한다.
 2. `api_auth_mail_outbox_lag_seconds`, dispatcher container health, DB connection waiting을 같은 시간 범위로 확인한다.
 3. SES Configuration Set event publishing에서 delivery, bounce, complaint를 확인한다. API의 `ACCEPTED`는 provider 접수이며 최종 전달 성공과 동일하지 않다.

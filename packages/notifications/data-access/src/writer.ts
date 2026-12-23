@@ -37,7 +37,7 @@ export type NotificationWriteResult = {
 
 export type NotificationWriterClient = Pick<
   Prisma.TransactionClient,
-  'userNotification' | 'notificationOutboxEvent' | '$queryRawTyped'
+  'userNotification' | 'notificationOutboxEvent' | 'notificationMailOutboxEvent' | '$queryRawTyped'
 >;
 
 export type NotificationWriteOptions = {
@@ -46,18 +46,19 @@ export type NotificationWriteOptions = {
 };
 
 /**
- * Writes one notification, its outbox row and the wake signal in the caller's transaction
- * (docs/policies/notification-inbox.md NI-R1, NI-R15). A rolled back caller leaves none of the three. The payload must
- * match the schema of its kind, which allows state, category and time only. When the recipient already has the
- * notification of this event, the insert does nothing and no outbox row or signal follows.
+ * Writes one notification, its outbox row, the mail row of a kind that also goes by mail, and the wake signal in the
+ * caller's transaction (docs/policies/notification-inbox.md NI-R1, NI-R15, NI-R17). A rolled back caller leaves none of
+ * them. The payload must match the schema of its kind, which allows state, category and time only. When the recipient
+ * already has the notification of this event, the insert does nothing and no outbox row, mail row or signal follows.
  */
 export async function writeNotification(
   tx: NotificationWriterClient,
   input: NotificationWriteInput,
   options: NotificationWriteOptions,
 ): Promise<NotificationWriteResult> {
-  // This writer knows only the inbox. A kind sent elsewhere must not be lost without a word (NI-R17).
-  if (!notificationChannels(input.kind).includes('INBOX')) {
+  // Every kind goes to the inbox; a mail is a copy of it. A kind without the inbox must not be lost without a word (NI-R17).
+  const channels = notificationChannels(input.kind);
+  if (!channels.includes('INBOX')) {
     throw new Error(`[notifications-data-access] ${input.kind} has no inbox channel`);
   }
   const payload = notificationPayloadSchemaByKind[input.kind].parse(input.payload);
@@ -104,6 +105,16 @@ export async function writeNotification(
     },
     select: { id: true },
   });
+  if (channels.includes('EMAIL')) {
+    await tx.notificationMailOutboxEvent.create({
+      data: {
+        notificationId: notification.id,
+        availableAt: input.occurredAt,
+        createdAt: input.occurredAt,
+      },
+      select: { id: true },
+    });
+  }
   await tx.$queryRawTyped(notifyChannel(options.outboxChannel, NOTIFICATION_OUTBOX_SIGNAL));
 
   return { notificationId: notification.id, created: true };

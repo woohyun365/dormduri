@@ -9,6 +9,7 @@ vi.mock('@repo/database/sql', () => {
   return {
     acquireTransactionAdvisoryLock: typedSqlFactory,
     claimChatRealtimeOutboxEvents: typedSqlFactory,
+    claimNotificationMailOutboxEvents: typedSqlFactory,
     claimNotificationOutboxEvents: typedSqlFactory,
     claimRetentionArchiveJobs: typedSqlFactory,
     disposeDetachedRetainedIdentityArchiveJobs: typedSqlFactory,

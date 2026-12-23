@@ -1,13 +1,25 @@
 import type { Provider } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
 import { NOTIFICATION_REALTIME_NAMESPACE } from '@repo/notifications-contract';
 import { registerRealtimeNamespace } from '../../realtime/namespaces/register-realtime-namespace.js';
+import emailConfig from '../../platform/mail/email.config.js';
+import { selectMailProvider } from '../../platform/mail/mail-provider.js';
 import { NotificationsService } from '../application/notifications.service.js';
 import { CHAT_THREAD_NOTIFICATION_WRITER } from '../application/ports/chat-thread-notification-writer.port.js';
+import { NOTIFICATION_MAIL_CHOICES } from '../application/ports/notification-mail-choice.port.js';
 import { NOTIFICATION_REALTIME_PUBLISHER } from '../application/ports/notification-realtime-publisher.port.js';
 import { NOTIFICATION_SUBJECT_READERS } from '../application/ports/notification-subject-reader.port.js';
 import { NOTIFICATION_WRITER } from '../application/ports/notification-writer.port.js';
 import { CreateChatThreadNotificationCommand } from '../commands/create-chat-thread-notification.command.js';
 import { CreateNotificationCommand } from '../commands/create-notification.command.js';
+import { NotificationMailChoices } from '../mail/notification-mail-choices.js';
+import { NotificationMailDispatcherService } from '../mail/notification-mail-dispatcher.service.js';
+import {
+  NOTIFICATION_MAIL_SENDER,
+  SesNotificationMailSender,
+  StubNotificationMailSender,
+  type NotificationMailSender,
+} from '../mail/notification-mail-sender.js';
 import { NotificationSubjectReaders } from '../mappers/notification-subject-readers.js';
 import { NotificationOutboxDispatcherService } from '../outbox/notification-dispatcher.service.js';
 import { NotificationQueryService } from '../queries/notification-query.service.js';
@@ -52,8 +64,30 @@ export const NOTIFICATIONS_REALTIME_PROVIDERS: Provider[] = [
   },
 ];
 
+export const NOTIFICATIONS_MAIL_PROVIDERS: Provider[] = [
+  NotificationMailChoices,
+  {
+    provide: NOTIFICATION_MAIL_CHOICES,
+    useExisting: NotificationMailChoices,
+  },
+  StubNotificationMailSender,
+  SesNotificationMailSender,
+  {
+    provide: NOTIFICATION_MAIL_SENDER,
+    inject: [emailConfig.KEY, StubNotificationMailSender, SesNotificationMailSender],
+    useFactory: (
+      settings: ConfigType<typeof emailConfig>,
+      stub: StubNotificationMailSender,
+      ses: SesNotificationMailSender,
+    ): NotificationMailSender =>
+      selectMailProvider<NotificationMailSender>(settings, { stub, ses }),
+  },
+  NotificationMailDispatcherService,
+];
+
 export const NOTIFICATIONS_PROVIDERS: Provider[] = [
   ...NOTIFICATIONS_APPLICATION_PROVIDERS,
   ...NOTIFICATIONS_WRITER_PROVIDERS,
   ...NOTIFICATIONS_REALTIME_PROVIDERS,
+  ...NOTIFICATIONS_MAIL_PROVIDERS,
 ];

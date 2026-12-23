@@ -1,0 +1,205 @@
+import type { Prisma, PrismaClient } from '@repo/database/client';
+import { notificationSourceEventKeys } from '@repo/notifications-data-access';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  NOTIFICATION_WRITER,
+  type NotificationWriterPort,
+} from '../../../src/notifications/application/ports/notification-writer.port.js';
+import { NotificationMailDispatcherService } from '../../../src/notifications/mail/notification-mail-dispatcher.service.js';
+import {
+  NOTIFICATION_MAIL_SENDER,
+  type NotificationMailMessage,
+  type NotificationMailSender,
+} from '../../../src/notifications/mail/notification-mail-sender.js';
+import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
+import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
+import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+
+const TICKET_ID = 'ticket-a';
+const ADDRESS = 'user-a@kangwon.ac.kr';
+
+/**
+ * The mail copy of an operator's answer, resolution and close (support-communication.md SC-R5, notification-inbox.md
+ * NI-R17). The writer of the backoffice and of the user API is the same library call; the dispatcher reads the member's
+ * choice and address when it sends.
+ */
+describe('Support reply mail integration', () => {
+  const suite = useIntegrationTestSuite('support_reply_mail');
+  let admin: PrismaClient;
+  let sent: NotificationMailMessage[];
+
+  beforeAll(() => {
+    admin = createIntegrationAdminPrisma(suite.databaseSandbox);
+  });
+
+  afterAll(async () => {
+    await admin?.$disconnect();
+  });
+
+  beforeEach(async () => {
+    vi.restoreAllMocks();
+    sent = [];
+    vi.spyOn(
+      suite.app.get<NotificationMailSender>(NOTIFICATION_MAIL_SENDER),
+      'send',
+    ).mockImplementation((message) => {
+      sent.push(message);
+      return Promise.resolve({ providerMessageId: 'provider-1' });
+    });
+    await seedBaseSeasonFixtures(suite.prisma);
+    await seedRegisteredAssignedParticipant(suite.prisma, {
+      userId: 'user-a',
+      participantId: 'participant-a',
+      email: ADDRESS,
+      nickname: '유저가',
+    });
+  });
+
+  const dispatcher = () => suite.app.get(NotificationMailDispatcherService);
+  const mailRows = () => admin.notificationMailOutboxEvent.findMany();
+
+  async function seedTicket(emailReplyConsent: boolean) {
+    await admin.supportTicket.create({
+      data: {
+        id: TICKET_ID,
+        requesterUserId: 'user-a',
+        category: 'ACCOUNT',
+        subject: '비밀 제목',
+        status: 'WAITING_USER',
+        emailReplyConsent,
+      },
+    });
+  }
+
+  function append(tx: Prisma.TransactionClient, messageId: string) {
+    const occurredAt = new Date();
+    return suite.app
+      .get<NotificationWriterPort>(NOTIFICATION_WRITER, { strict: false })
+      .appendNotification(tx, {
+        kind: 'SUPPORT_TICKET_REPLIED',
+        recipientUserId: 'user-a',
+        sender: { type: 'OPERATOR' },
+        sourceEventKey: notificationSourceEventKeys.supportTicketReplied(messageId),
+        targetId: TICKET_ID,
+        payload: { status: 'WAITING_USER', occurredAt: occurredAt.toISOString() },
+        occurredAt,
+      });
+  }
+
+  const answer = (messageId = 'message-1') =>
+    suite.prisma.$transaction((tx) => append(tx, messageId));
+
+  it('메일을 켠 문의의 답변은 지금 주소로 한 번만 나가고 대기열 행이 지워진다', async () => {
+    await seedTicket(true);
+    await answer();
+    // The same event again (a retried command) adds neither a notification nor a mail.
+    await expect(answer()).resolves.toMatchObject({ created: false });
+    expect(await mailRows()).toHaveLength(1);
+
+    await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 1, accepted: 1 });
+    await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 0 });
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.toEmail).toBe(ADDRESS);
+    expect(sent[0]!.mail.text).toContain(`/support/inquiries/${TICKET_ID}`);
+    expect(JSON.stringify(sent[0]!.mail)).not.toContain('비밀 제목');
+    expect(await mailRows()).toEqual([]);
+    expect(await admin.userNotification.count()).toBe(1);
+  });
+
+  it('메일을 켜지 않은 문의는 알림만 남기고 메일을 보내지 않는다', async () => {
+    await seedTicket(false);
+    await answer();
+
+    await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ skipped: 1 });
+
+    expect(sent).toEqual([]);
+    expect(await mailRows()).toEqual([]);
+    expect(await admin.userNotification.count()).toBe(1);
+  });
+
+  it('답변 뒤 보내기 전에 메일을 끄면 보내지 않는다', async () => {
+    await seedTicket(true);
+    await answer();
+    await admin.supportTicket.update({
+      where: { id: TICKET_ID },
+      data: { emailReplyConsent: false },
+    });
+
+    await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ skipped: 1 });
+    expect(sent).toEqual([]);
+  });
+
+  it.each([
+    ['탈퇴한 계정', { deletedAt: new Date() }],
+    ['합성 계정', { kind: 'SYNTHETIC_OWNER_CHECK' as const }],
+  ])('%s에는 보내지 않고 행을 지운다', async (_name, data) => {
+    await seedTicket(true);
+    await answer();
+    await admin.userAccount.update({ where: { id: 'user-a' }, data });
+
+    await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ skipped: 1 });
+    expect(sent).toEqual([]);
+    expect(await mailRows()).toEqual([]);
+  });
+
+  it('되돌린 transaction은 알림도 메일 대기 행도 남기지 않는다', async () => {
+    await seedTicket(true);
+    await expect(
+      suite.prisma.$transaction(async (tx) => {
+        await append(tx, 'message-1');
+        throw new Error('rolled back');
+      }),
+    ).rejects.toThrow('rolled back');
+
+    expect(await mailRows()).toEqual([]);
+    expect(await admin.userNotification.count()).toBe(0);
+  });
+
+  it('실패한 메일은 다시 시도할 때 동의를 새로 읽는다', async () => {
+    await seedTicket(true);
+    await answer();
+    const now = await suite.prisma.getDatabaseNow();
+    vi.spyOn(
+      suite.app.get<NotificationMailSender>(NOTIFICATION_MAIL_SENDER),
+      'send',
+    ).mockRejectedValueOnce(new Error('provider down'));
+
+    await expect(dispatcher().dispatchOnce(now)).resolves.toMatchObject({ failed: 1 });
+    // The retry waits: the same moment claims nothing.
+    await expect(dispatcher().dispatchOnce(now)).resolves.toMatchObject({ claimed: 0 });
+    expect(await mailRows()).toMatchObject([{ sendAttempts: 1, lockedAt: null }]);
+
+    await admin.supportTicket.update({
+      where: { id: TICKET_ID },
+      data: { emailReplyConsent: false },
+    });
+    await expect(
+      dispatcher().dispatchOnce(new Date(now.getTime() + 60_000)),
+    ).resolves.toMatchObject({ skipped: 1 });
+    expect(await mailRows()).toEqual([]);
+  });
+
+  it('잡은 행은 lease가 지나기 전에는 다시 잡히지 않고, 지나면 다시 잡힌다', async () => {
+    await seedTicket(true);
+    await answer();
+    const now = await suite.prisma.getDatabaseNow();
+    await admin.notificationMailOutboxEvent.updateMany({
+      data: { lockedAt: now, lockedBy: 'stopped-process', sendAttempts: 1 },
+    });
+
+    await expect(dispatcher().dispatchOnce(now)).resolves.toMatchObject({ claimed: 0 });
+    await expect(
+      dispatcher().dispatchOnce(new Date(now.getTime() + 30_000)),
+    ).resolves.toMatchObject({ accepted: 1 });
+  });
+
+  it('알림이 지워지면 메일 대기 행도 함께 지워진다', async () => {
+    await seedTicket(true);
+    await answer();
+    await admin.userNotification.deleteMany();
+
+    expect(await mailRows()).toEqual([]);
+  });
+});
