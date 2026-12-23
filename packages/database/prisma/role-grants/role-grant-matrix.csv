@@ -35,6 +35,13 @@ ReportCase,app_readonly,SELECT,-secret -content
 ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt
 ReportCaseEvent,app_runtime,SELECT INSERT,
 ReportCaseEvent,app_readonly,SELECT,-secret -content
+Sanction,app_runtime,SELECT,
+Sanction,retention_worker,SELECT,id targetUserId kind endsAt revokedAt createdAt
+Sanction,app_readonly,SELECT,-secret -content
+ParticipantVisibilityHold,app_readonly,SELECT,-secret -content
+ContentMeasure,app_runtime,SELECT,
+ContentMeasure,retention_worker,SELECT,id targetUserId status createdAt
+ContentMeasure,app_readonly,SELECT,-secret -content
 SupportTicket,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt
 SupportTicket,retention_worker,DELETE,

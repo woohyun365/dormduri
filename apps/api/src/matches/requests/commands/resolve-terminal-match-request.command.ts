@@ -9,6 +9,7 @@ import {
 } from '../../../seasons/ports/season-context.port.js';
 import { createMatchContextOwner } from '../../context/match-context.resolver.js';
 import { toMatchRequestSummary } from '../presenters/match-request.presenter.js';
+import { findSentNoteMeasures } from '../queries/sent-note-measures.query.js';
 import { matchesErrors } from '../../errors/matches.errors.js';
 import {
   MatchRequestRepository,
@@ -73,7 +74,13 @@ export class ResolveTerminalMatchRequestCommand {
       );
 
       return {
-        request: toMatchRequestSummary(updatedRequest, actingParticipantId),
+        request: toMatchRequestSummary(
+          updatedRequest,
+          actingParticipantId,
+          undefined,
+          undefined,
+          await findSentNoteMeasures(tx, [updatedRequest], actingParticipantId),
+        ),
         activeMatch: null,
       };
     });

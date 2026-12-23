@@ -6,6 +6,7 @@ const activeMatchParticipantProfileSelect = {
   ...lifestyleColumnSelect,
   nicknameSnapshot: true,
   intro: true,
+  introHiddenAt: true,
 } as const;
 
 export const activeMatchSummarySelect = {

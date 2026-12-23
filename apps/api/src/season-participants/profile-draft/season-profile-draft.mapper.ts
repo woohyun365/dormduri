@@ -3,6 +3,7 @@ import type {
   SeasonProfileDraftResponse,
   SeasonProfileState,
 } from '@repo/shared/season/participation';
+import type { ContentMeasureNotice } from '@repo/shared/social-safety';
 import type { LifestyleData } from '@repo/profile-contract';
 import type { Prisma } from '@repo/database/client';
 import type { CurrentSeasonContext } from '../../seasons/ports/season-context.port.js';
@@ -82,6 +83,7 @@ export function buildSeasonProfileDraftResponse(
   participant: CurrentSeasonParticipantRecord,
   seasonContext: CurrentSeasonContext,
   now: Date,
+  introMeasure?: ContentMeasureNotice,
 ): SeasonProfileDraftResponse {
   const profileState = resolveSeasonProfileState(participant);
   const profileComplete = validateSeasonProfileCompleteness(participant.profile).complete;
@@ -93,6 +95,7 @@ export function buildSeasonProfileDraftResponse(
     state: profileState,
     lifestyle: participant.profile?.lifestyle ?? emptyLifestyle(),
     intro: participant.profile?.intro ?? '',
+    ...(introMeasure ? { introMeasure } : {}),
     additional: toAdditionalProfileFromRecord(participant.profile),
     completion: buildCompletion({
       hasCurrentSeason: true,

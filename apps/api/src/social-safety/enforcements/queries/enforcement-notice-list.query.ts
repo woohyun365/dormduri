@@ -5,6 +5,7 @@ import type {
 } from '@repo/safety-contract';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { RecordSeasonQuery } from '../../queries/record-season.query.js';
 import { EnforcementNoticePresenter } from '../presenters/enforcement-notice.presenter.js';
 import { EnforcementNoticeRepository } from '../repositories/enforcement-notice.repository.js';
 import { decodeEnforcementNoticeListCursor } from './enforcement-notice-list.cursor.js';
@@ -14,6 +15,7 @@ export class EnforcementNoticeListQuery {
   constructor(
     private readonly prisma: PrismaService,
     private readonly repository: EnforcementNoticeRepository,
+    private readonly seasonQuery: RecordSeasonQuery,
     private readonly presenter: EnforcementNoticePresenter,
   ) {}
 
@@ -21,15 +23,20 @@ export class EnforcementNoticeListQuery {
     authUser: AuthenticatedUserContext,
     query: ListEnforcementNoticesQuery,
   ): Promise<EnforcementNoticeListResponse> {
-    const [now, records] = await Promise.all([
-      this.prisma.getDatabaseNow(),
-      this.repository.findForUser({
-        userId: authUser.id,
-        cursor: decodeEnforcementNoticeListCursor(query.cursor),
-        limit: query.limit,
-      }),
+    const now = await this.prisma.getDatabaseNow();
+    const records = await this.repository.findForUser({
+      userId: authUser.id,
+      cursor: decodeEnforcementNoticeListCursor(query.cursor),
+      limit: query.limit,
+      now,
+      status: query.status,
+      seasonId: query.seasonId,
+      seasonScope: query.seasonScope,
+    });
+    const seasons = await this.seasonQuery.findByIds([
+      ...new Set(records.flatMap(({ seasonId }) => (seasonId === null ? [] : [seasonId]))),
     ]);
 
-    return this.presenter.toListResponse({ records, limit: query.limit, now });
+    return this.presenter.toListResponse({ records, seasons, limit: query.limit, now });
   }
 }

@@ -62,6 +62,7 @@ export function buildSeasonParticipantProfileDeidentificationData(
     cleanExpectation: null,
     drinkingTolerance: null,
     intro: '',
+    introHiddenAt: null,
     collegeCode: null,
     grade: null,
     mbti: null,

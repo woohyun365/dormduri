@@ -7,7 +7,7 @@ import { ReportRepository } from '../../reports/repositories/report.repository.j
 
 type SeasonCount = { seasonId: string | null; count: number };
 
-/** The member's report and enforcement counts per season (incident-enforcement.md). */
+/** The member's ended reports and enforcement notices, counted per season (incident-enforcement.md). */
 @Injectable()
 export class SafetyRecordSummaryQuery {
   constructor(
@@ -18,8 +18,8 @@ export class SafetyRecordSummaryQuery {
 
   async getSummary(authUser: AuthenticatedUserContext): Promise<SafetyRecordSummary> {
     const [reports, enforcements] = await Promise.all([
-      this.reports.countBySeason(authUser.id),
-      this.enforcements.countBySeason(authUser.id),
+      this.reports.countEndedBySeason(authUser.id),
+      this.enforcements.countEndedBySeason(authUser.id),
     ]);
     const seasons = await this.seasonQuery.findByIds(distinctSeasonIds(reports, enforcements));
     const known = new Set(seasons.map(({ id }) => id));

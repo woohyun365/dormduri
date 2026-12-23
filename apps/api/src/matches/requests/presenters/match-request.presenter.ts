@@ -1,6 +1,8 @@
 import type { MatchRequestActions, MatchRequestWithActions } from '@repo/shared/match/contract';
 import type { RoommateSearchSummary } from '@repo/shared/roommate-search/contract';
+import type { ContentMeasureNotice } from '@repo/shared/social-safety';
 import type { SeasonState } from '@repo/shared/season/runtime';
+import { introForOthers, matchRequestNoteForOthers } from '@repo/safety-util';
 import { isSeasonProfileComplete } from '@repo/profile-contract';
 import type { ChatThreadSearchMetadata } from '../../../chat/application/ports/chat-thread-search-metadata-reader.port.js';
 import { resolvePublicCounterpartNickname } from '../../../privacy/deidentification/deidentified-display.policy.js';
@@ -28,7 +30,9 @@ export function toMatchRequestSummary(
   viewerParticipantId: string,
   actions: MatchRequestActions = toStaticMatchRequestActions(request, viewerParticipantId),
   profileContext?: MatchRequestSummaryProfileContext,
+  noteMeasures: ReadonlyMap<string, ContentMeasureNotice> = new Map(),
 ): MatchRequestWithActions {
+  const noteMeasure = noteMeasures.get(request.id);
   const sent = request.requesterParticipantId === viewerParticipantId;
   const viewerParticipant = sent ? request.requesterParticipant : request.receiverParticipant;
   const counterpartParticipant = sent ? request.receiverParticipant : request.requesterParticipant;
@@ -45,7 +49,8 @@ export function toMatchRequestSummary(
       : request.requesterParticipant.userId,
     counterpartParticipantId,
     status: request.status,
-    note: request.note,
+    note: sent ? request.note : matchRequestNoteForOthers(request),
+    ...(sent && noteMeasure ? { noteMeasure } : {}),
     createdAt: request.createdAt.toISOString(),
     expiresAt: request.expiresAt.toISOString(),
     terminalAt: request.terminalAt?.toISOString() ?? null,
@@ -129,7 +134,7 @@ function toMatchRequestCounterpartSummary(input: {
     },
     profileSummary: {
       nickname: resolveMatchRequestCounterpartNickname(participant),
-      intro: participant.profile?.intro ?? '',
+      intro: participant.profile ? introForOthers(participant.profile) : '',
       smokingBehavior: participant.profile?.smokingBehavior ?? null,
       sleepHabit: participant.profile?.sleepHabit ?? null,
       relationshipStyle: participant.profile?.relationshipStyle ?? null,

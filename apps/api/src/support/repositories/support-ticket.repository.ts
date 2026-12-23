@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { parseEnforcementNoticeId } from '@repo/safety-util';
 import type { SupportTicketStatus } from '@repo/shared/support';
 import type { Prisma } from '@repo/database/client';
 import type { SupportMessageSenderType, SupportTicketCategory } from '@repo/database/enums';
@@ -45,7 +46,8 @@ export type SupportTicketRepositoryClient = Pick<
   | 'supportTicketMessage'
   | 'supportFaqArticle'
   | 'reportCase'
-  | 'seasonParticipant'
+  | 'sanction'
+  | 'contentMeasure'
 >;
 
 @Injectable()
@@ -100,17 +102,16 @@ export class SupportTicketRepository {
     enforcementNoticeId: string;
     requesterUserId: string;
   }): Promise<{ id: string } | null> {
-    const participantId = parseEnforcementNoticeParticipantId(input.enforcementNoticeId);
-    if (!participantId) return Promise.resolve(null);
+    const record = parseEnforcementNoticeId(input.enforcementNoticeId);
+    if (!record) return Promise.resolve(null);
 
-    return input.client.seasonParticipant.findFirst({
-      where: {
-        id: participantId,
-        userId: input.requesterUserId,
-        OR: [{ hiddenByAdminAt: { not: null } }, { deactivatedAt: { not: null } }],
-      },
+    const args = {
+      where: { id: record.recordId, targetUserId: input.requesterUserId },
       select: { id: true },
-    });
+    } as const;
+    return record.type === 'sanction'
+      ? input.client.sanction.findFirst(args)
+      : input.client.contentMeasure.findFirst(args);
   }
 
   /** Creation times of the member's tickets written after `since`, latest first. */
@@ -263,13 +264,6 @@ export class SupportTicketRepository {
     });
     return ticket ?? null;
   }
-}
-
-function parseEnforcementNoticeParticipantId(value: string): string | null {
-  const prefix = 'season-participant:';
-  if (!value.startsWith(prefix)) return null;
-  const participantId = value.slice(prefix.length).trim();
-  return participantId.length > 0 ? participantId : null;
 }
 
 function cursorWhere(cursor: SupportTicketCursor): Prisma.SupportTicketWhereInput {
