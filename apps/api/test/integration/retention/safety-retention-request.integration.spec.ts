@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import {
@@ -232,11 +233,21 @@ describe('safety retention request integration', () => {
     await fixture.adminPrisma.$executeRawUnsafe(
       `CREATE TRIGGER fail_report_hold BEFORE INSERT ON "RetainedIdentityHold" FOR EACH ROW WHEN (NEW."retainedIdentityId" = '${failing.id}') EXECUTE FUNCTION fail_report_hold()`,
     );
+    const failingRequest = await fixture.adminPrisma.safetyRetentionRequest.findFirstOrThrow({
+      where: { targetUserId: 'failing-target' },
+      select: { id: true },
+    });
+    const loggedError = vi.spyOn(Logger.prototype, 'error');
     try {
       // The withdrawal hold has ended by now, so only the waiting request keeps the rows.
       const sweep = await runSweepAfter(deletedAt, 6);
       expect(sweep.failedTasks).toEqual(['safety-retention-request']);
+      expect(loggedError).toHaveBeenCalledWith(
+        `Retention request failed: safety-retention-request ${failingRequest.id}`,
+        expect.stringContaining('injected hold failure'),
+      );
     } finally {
+      loggedError.mockRestore();
       await fixture.adminPrisma.$executeRawUnsafe(
         'DROP TRIGGER fail_report_hold ON "RetainedIdentityHold"',
       );
