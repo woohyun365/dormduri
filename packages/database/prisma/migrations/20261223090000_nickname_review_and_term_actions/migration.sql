@@ -14,6 +14,10 @@ ALTER TYPE "AdminAuditAction" ADD VALUE 'NICKNAME_REVIEW_DISMISS';
 -- AlterEnum
 ALTER TYPE "AdminAuditTargetType" ADD VALUE 'MODERATION_TERM';
 
+-- The last nickname check is read from its audit row, among three years of audit rows.
+-- CreateIndex
+CREATE INDEX "AdminAuditEvent_action_occurredAt_idx" ON "AdminAuditEvent"("action", "occurredAt");
+
 -- CreateTable
 CREATE TABLE "NicknameReviewItem" (
     "id" TEXT NOT NULL,

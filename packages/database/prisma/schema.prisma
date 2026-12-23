@@ -2968,5 +2968,6 @@ model AdminAuditEvent {
   @@index([occurredAt])
   @@index([actorAccountId, occurredAt])
   @@index([targetType, targetId, occurredAt])
+  @@index([action, occurredAt])
   @@index([approvalRequestId])
 }

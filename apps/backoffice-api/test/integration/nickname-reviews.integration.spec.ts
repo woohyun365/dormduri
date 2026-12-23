@@ -315,7 +315,16 @@ describe('backoffice nickname review', () => {
       let second: Promise<unknown> = Promise.resolve();
       beforeRecheckCommits(async () => {
         second = Promise.resolve(postRecheck().expect(200));
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        // The second check opens the same member, so it waits for the first one to commit.
+        await vi.waitFor(
+          async () => {
+            const { rows } = await sandbox.admin.query(
+              `SELECT 1 FROM pg_stat_activity WHERE "datname" = current_database() AND "wait_event_type" = 'Lock' AND "query" LIKE '%INSERT INTO "NicknameReviewItem"%'`,
+            );
+            expect(rows).toHaveLength(1);
+          },
+          { timeout: 5000 },
+        );
       });
 
       await recheck();

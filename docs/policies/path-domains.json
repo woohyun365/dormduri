@@ -206,7 +206,10 @@
       "domains": ["season-lifecycle", "access-eligibility"]
     },
     {
-      "globs": ["apps/api/prisma/seeds/reference/moderation/**"],
+      "globs": [
+        "apps/api/prisma/seeds/reference/moderation/**",
+        "packages/database/prisma/sql/openNicknameReviewItems.sql"
+      ],
       "domains": ["community-safety"]
     },
     {

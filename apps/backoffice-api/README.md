@@ -399,7 +399,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 재검사가 놓치는 경우: 사용자 API는 사전을 60초 동안 cache하므로(`CS-R7`) 그 사이 옛 사전으로 정해진 닉네임은 다음 재검사가 잡는다. 배포로 기본
   사전이 바뀌면 재검사가 저절로 돌지 않는다([배포 runbook](../../infra/release/runbooks/api-stage-deploy.md#reference-data-확인)).
 - 목록(`GET /moderation/nickname-reviews`): 회원 id·상태·시각과 열린 행의 수, 마지막 재검사 결과를 준다. 마지막 결과는 가장 늦은
-  `NICKNAME_RECHECK` 감사 행이다. 닉네임은 없고, 운영자는 목적 `NICKNAME_REVIEW`로 회원 상세(§11)를 열어 본다(`OA-R12`).
+  `NICKNAME_RECHECK` 감사 행이고 `(action, occurredAt)` index로 찾는다. 닉네임은 없고, 운영자는 목적 `NICKNAME_REVIEW`로 회원 상세(§11)를 열어 본다(`OA-R12`).
 - 닫기(`POST /moderation/nickname-reviews/:itemId/dismiss`): 운영자가 본 닉네임(`expectedNickname`)이 지금과 같을 때만 '문제 없음'으로 닫는다. 달라졌거나 이미
   닫혔으면 `conflict`다. 닫을 때 표시 이름 행의 `updatedAt`과 걸린 금칙어 id를 적어 두고, 재검사가 이 둘로 다시 열지 정한다.
 - 감사: `MODERATION_TERM_CREATE`·`MODERATION_TERM_UPDATE`(대상 `MODERATION_TERM`), `NICKNAME_RECHECK`(대상 없음), `NICKNAME_REVIEW_DISMISS`(대상
