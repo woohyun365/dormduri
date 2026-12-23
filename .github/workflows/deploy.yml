@@ -70,6 +70,7 @@ on:
       - .github/actions/cd-verify-provenance/**
       - apps/backoffice-api/**
       - apps/backoffice-web/**
+      - packages/account/data-access/**
       - packages/eslint-config/**
       - apps/api/docker/rds-ca-bundle.sha256
       - infra/backoffice-host/compose.yml

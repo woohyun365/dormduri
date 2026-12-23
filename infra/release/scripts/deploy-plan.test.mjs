@@ -347,6 +347,22 @@ test('the notifications contract is a deploy input of the two APIs and Web, the 
   }
 });
 
+// 계정 data-access library는 그것을 쓰는 백오피스 API image에만 들어간다.
+test('the account data-access library is a deploy input of the backoffice', () => {
+  const upper = pushPaths(readFileSync(resolve(repoRoot, DEPLOY_WORKFLOW), 'utf8'));
+  for (const path of [
+    'packages/account/data-access/package.json',
+    'packages/account/data-access/src/member-detail.ts',
+  ]) {
+    assert.deepEqual(
+      ORDER.filter((name) => triggers(path, SERVICES[name].paths)),
+      ['backoffice'],
+      path,
+    );
+    assert.ok(triggers(path, upper), path);
+  }
+});
+
 // 구성 요소 안에 함께 두는 test·검사 script·runbook과 Nx project 설정은 배포 입력이 아니다. 배포 입력은 image 입력과 host 설정만이라
 // 구성 요소 디렉터리 전체 glob으로 넓히면 여기서 실패한다.
 test('no component test, script, runbook or project file is a deploy input of any service', () => {

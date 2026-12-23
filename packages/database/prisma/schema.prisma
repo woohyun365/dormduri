@@ -2554,6 +2554,7 @@ enum AdminAuditTargetType {
   RETAINED_VAULT_OBJECT
   RETENTION_CASE
   GLOBAL_NOTICE
+  USER_ACCOUNT
 }
 
 enum AdminAuditResult {

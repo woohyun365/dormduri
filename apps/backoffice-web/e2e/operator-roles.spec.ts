@@ -22,6 +22,12 @@ const SUPPORT = [
   'admin:report:read',
   'admin:report:decide',
   'admin:appeal:decide',
+  'admin:user:read',
+  'admin:user:session-end',
+  'admin:user:nickname-enforce',
+  'admin:user:academic-grant',
+  'admin:moderation:term-write',
+  'admin:moderation:nickname-review',
 ];
 
 let database: E2eDatabase | undefined;

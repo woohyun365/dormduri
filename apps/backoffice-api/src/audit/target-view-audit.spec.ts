@@ -118,6 +118,24 @@ describe('target-view audit (OA-R12)', () => {
     expect(await past.bulkViews()).toBe(0);
   });
 
+  it('writes a member search without a match as a view with no target and counts it', async () => {
+    const past = setup(BULK_TARGET_VIEW_LIMIT + 1);
+    await past.audit.open(past.prisma, (_tx, _recordView, recordEmptyLookup) =>
+      recordEmptyLookup({ actor: VIEW.actor, purpose: 'NICKNAME_REVIEW' }),
+    );
+    expect(past.record).toHaveBeenCalledExactlyOnceWith(
+      past.tx,
+      expect.objectContaining({
+        actorAccountId: 'account-1',
+        action: 'TARGET_VIEW',
+        targetType: 'USER_ACCOUNT',
+        targetId: null,
+        metadata: { purpose: 'NICKNAME_REVIEW', lookup: 'MEMBER', matches: 0 },
+      }),
+    );
+    expect(past.raised).toEqual([true]);
+  });
+
   it('stops at a failed audit write: it neither counts nor raises the event', async () => {
     const failing = setup(BULK_TARGET_VIEW_LIMIT + 1, () =>
       Promise.reject(new Error('audit insert failed')),

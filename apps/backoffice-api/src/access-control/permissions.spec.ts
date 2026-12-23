@@ -49,7 +49,7 @@ describe('backoffice permissions', () => {
   it('computes permissions from roles and nothing else', () => {
     expect([...permissionsForRoles([])]).toEqual([]);
     expect([...permissionsForRoles(['AUDITOR'])]).toEqual(['admin:audit:read']);
-    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(20);
+    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(26);
   });
 
   it('gives the content role notices and FAQs and no permission that opens member personal data (D-BOF2)', () => {
@@ -59,13 +59,13 @@ describe('backoffice permissions', () => {
       'admin:faq:edit',
       'admin:faq:publish',
     ]);
-    const personalData = /^admin:(support|report|appeal):|^admin:operations:read$/u;
+    const personalData = /^admin:(support|report|appeal|user|moderation):|^admin:operations:read$/u;
     expect(
       ROLE_PERMISSIONS.CONTENT_EDITOR.filter((permission) => personalData.test(permission)),
     ).toEqual([]);
   });
 
-  it('gives the support role inquiries, reports, appeals and the operations summary, and no content edit', () => {
+  it('gives the support role inquiries, reports, appeals, member operations and the operations summary, and no content edit', () => {
     expect([...permissionsForRoles(['SUPPORT_OPERATOR'])]).toEqual([
       'admin:operations:read',
       'admin:support:read',
@@ -73,6 +73,12 @@ describe('backoffice permissions', () => {
       'admin:report:read',
       'admin:report:decide',
       'admin:appeal:decide',
+      'admin:user:read',
+      'admin:user:session-end',
+      'admin:user:nickname-enforce',
+      'admin:user:academic-grant',
+      'admin:moderation:term-write',
+      'admin:moderation:nickname-review',
     ]);
     expect(
       ROLE_PERMISSIONS.SUPPORT_OPERATOR.filter((permission) =>
