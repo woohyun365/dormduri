@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 찾기와 상세, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 찾기·상세와 접속 끝내기, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
 열기와 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
@@ -17,7 +17,7 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회(§11), FAQ table 둘(§13)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 접속 끝내기(§11), FAQ table 둘(§13)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
   요약은 `SupportTicket`의 상태·시각·분류 열과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
@@ -42,7 +42,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 | `src/legal`                                | 공개 법적 문서 초안·가져오기·게시와 철회 요청·결정 검사(§8)                                                                                                                       |
 | `src/notices`                              | 공지의 초안·예약·게시·수정·내림(§9)                                                                                                                                               |
 | `src/support`                              | 문의 목록·상세·답변·해결·닫기(§10)                                                                                                                                                |
-| `src/users`                                | 회원 찾기·상세와 코드 메일 조회(§11)                                                                                                                                              |
+| `src/users`                                | 회원 찾기·상세, 코드 메일 조회, 접속 모두 끝내기, 인증 사건 목록·집계(§11)                                                                                                        |
 | `src/retention`                            | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람 요청·결정, 한 번 열기, 거부·실패의 열람 기록 짝(§12)                                                                                   |
 | `src/faq`                                  | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§13)                                                                                                                               |
 | `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
@@ -287,11 +287,11 @@ pnpm backoffice-api:test:integration:prepared
 - 지표: 처리 대기 수집기가 끝나지 않은 개인정보 요청의 가장 이른 기한까지 남은 초를 `backoffice_support_privacy_request_due_seconds`로 낸다.
   끝나지 않은 요청이 없으면 내지 않는다.
 
-## 11. 회원 조회
+## 11. 회원 조회와 접속 끝내기
 
-운영자가 회원을 여는 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md) `OA-R12`이고, 회원을 찾고 읽는 함수는
-[`@repo/account-data-access`](../../packages/account/data-access/README.md)가 소유한다. 이 API(`src/users`)는 권한·열람 감사·응답 형식을
-맡는다. 세 route 모두 `admin:user:read`이고, 찾기와 상세는 같은 응답을 준다.
+운영자가 회원을 여는 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md) `OA-R12`이고, 회원을 읽고 session을 끝내는 함수는
+[`@repo/account-data-access`](../../packages/account/data-access/README.md)가 소유한다. 이 API(`src/users`)는 권한·감사·응답 형식을
+맡는다. 읽는 route는 모두 `admin:user:read`, 접속 끝내기는 `admin:user:session-end`다. 찾기와 상세는 같은 응답을 준다.
 
 - 찾기(`POST /users/lookup`): 학교 메일 전체나 닉네임 전체 가운데 하나와 업무 목적을 본문으로 받는다. 찾는 값이 URL과 접속 log에 남지
   않게 하려고 GET을 쓰지 않는다. 찾은 회원이 없으면 대상 id 없는 열람 행(metadata는 목적·`lookup`·`matches: 0`)을 commit한 뒤
@@ -305,6 +305,16 @@ pnpm backoffice-api:test:integration:prepared
 - 응답: 메일 hash는 앞 8자만 준다. 요청 IP·browser hash와 단과대·출생 연도 값은 DB 권한부터 없다. 탈퇴한 회원은 id·종류·상태·시각만
   준다. `codeMail`은 그 회원의 학교 메일로 읽은 위와 같은 값이고 탈퇴한 회원은 `null`이다. 복구 메일 확인과 이메일 찾기 코드는 회원이
   적은 다른 주소로 기록되므로 여기에 없고, 그 주소로 조회해야 나온다.
+- 접속 모두 끝내기(`POST /users/:userId/sessions/end`): 사유 code를 받아 그 회원의 끝나지 않은 session을 모두 끝내고 끝낸 수를 준다. 규칙은
+  [인증 정책](../../docs/policies/authentication.md) `AU-R155`다. 감사 행(`USER_SESSIONS_END`, metadata는 사유), session 종료, 보안 사건, 계정 변경
+  기록, 열린 실시간 연결을 끊는 신호가 한 Read Committed transaction이다. 끝낼 session이 없어도 0으로 성공하고 기록을 남긴다. 없는 회원은
+  `not_found`, 탈퇴한 회원은 `conflict`이고 아무것도 남기지 않는다. 정지된 회원의 session도 끝낸다. 상태는 바꾸지 않으므로 회원은 다시 로그인할 수 있다.
+- 인증 사건 집계(`GET /users/auth-events/daily`)와 목록(`GET /users/auth-events`): 한국 날짜로 90일까지의 기간을 받는다. 집계는 로그인
+  실패·잠금·코드 요청·메일 실패를 날짜·종류·계정 구분마다 세고, 목록은 모든 종류를 새 것부터 준다. 모르는 종류로 거르면 빈 목록이다. 계정
+  구분을 정하는 규칙과 한계는 library README가 적는다.
+- 가입 흐름(`GET /users/signup-funnel?days=7|30`): 오늘을 넣어 그 날수의 한국 날짜에 가입한 회원과 메일 인증, 첫 로그인까지 간 수다. 가입이
+  메일 인증 뒤에만 되므로 지금은 앞의 두 수가 같다.
+- 인증 사건과 가입 흐름의 응답에는 회원 id·메일 주소·IP가 없어 열람 감사를 쓰지 않는다.
 - 회원 읽기와 감사 행은 한 transaction이고, 감사 행이 잡는 열람 lock을 짧게 하려고 회원을 먼저 읽는다. 감사가 실패하면 응답하지 않는다.
 
 ## 12. 보존 정보 열람

@@ -359,13 +359,6 @@ export class AuthSessionRepository {
     );
   }
 
-  /** Ends every session of the member that is not ended yet. */
-  revokeAllSessionsOfUser(userId: string, revokedAt: Date) {
-    return this.prisma.$transaction((tx) =>
-      this.endSessions(tx, [userId], { userId, revokedAt: null }, revokedAt),
-    );
-  }
-
   revokeSessionsByIds(sessionIds: string[], userIds: string[], revokedAt: Date) {
     return this.prisma.$transaction((tx) =>
       this.endSessions(tx, userIds, { id: { in: sessionIds }, revokedAt: null }, revokedAt),

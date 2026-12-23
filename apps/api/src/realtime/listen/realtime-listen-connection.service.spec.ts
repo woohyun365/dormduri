@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events';
 import type { ConfigType } from '@nestjs/config';
+import { ACCOUNT_SESSION_END_CHANNEL } from '@repo/account-contract';
+import { accountSessionEndChannel } from '@repo/account-data-access';
 import {
   NOTIFICATION_OUTBOX_CHANNEL_BASE,
   notificationOutboxChannel,
@@ -268,6 +270,15 @@ describe('RealtimeListenConnectionService', () => {
     (schema) => {
       expect(notificationOutboxChannel(schema)).toBe(
         realtimeListenChannelName(NOTIFICATION_OUTBOX_CHANNEL_BASE, schema),
+      );
+    },
+  );
+
+  it.each([null, 'public', 'it_suite_0123'])(
+    'listens on the session end channel the backoffice API signals on schema %s',
+    (schema) => {
+      expect(accountSessionEndChannel(schema)).toBe(
+        realtimeListenChannelName(ACCOUNT_SESSION_END_CHANNEL, schema),
       );
     },
   );
