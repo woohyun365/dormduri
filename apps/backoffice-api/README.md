@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리와 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시와 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
 ## 1. 경계
@@ -16,7 +16,7 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회(§11)와 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회(§11), FAQ table 둘(§12)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
   요약은 `SupportTicket`의 상태·시각·분류 열과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
@@ -28,7 +28,7 @@
 의존 방향은 `platform` ← `audit` ← `access-control/roles` ← `admin-identity` ← `access-control` ← `legal`이다. 예외는 다른 module을
 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
 모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator, 그리고 다른 module을 import하지 않는 개인정보 요청 기한
-계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`는 `platform`·route 접근 규칙에 `audit`만 더 쓴다.
+계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`·`faq`는 `platform`·route 접근 규칙에 `audit`만 더 쓴다.
 
 | 모듈                                       | 책임                                                                                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,6 +41,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 | `src/notices`                              | 공지의 초안·예약·게시·수정·내림(§9)                                                                                                                                               |
 | `src/support`                              | 문의 목록·상세·답변·해결·닫기(§10)                                                                                                                                                |
 | `src/users`                                | 회원 찾기와 상세(§11)                                                                                                                                                             |
+| `src/faq`                                  | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§12)                                                                                                                               |
 | `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
 | `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
 
@@ -58,7 +59,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할
   회수와 비밀번호 변경·재설정은 바로 끝낸다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
-  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
+  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
   code 발급, 로그인한(`FULL`) session의 passkey 추가는 재인증을 요구한다(`OA-R4`). passkey 추가는 route 선언이 아니라
   `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고, `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
 - WebAuthn은 `@simplewebauthn/server`로 origin `http://localhost:4300`, RP ID `localhost`를 확인하고 user verification을
@@ -77,7 +78,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 - 세부 권한(`admin:<자원>:<행동>`)은 `@repo/shared/backoffice`, 역할 묶음은 `src/access-control/permissions.ts`가 정한다.
   DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는
   `RETENTION_OFFICER` 하나만 갖고 다른 권한은 없다. 그 요청의 승인 권한 `admin:retention:approve`는 owner가 갖는다(`OA-R11`).
-- 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지(§9)·FAQ 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의·
+- 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지(§9)·FAQ(§12) 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의·
   회원 운영과 운영 요약)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
   `admin:user:*`·`admin:moderation:*`·`admin:operations:read`)이 없고 owner는 모든 운영 권한을 갖는다(`OA-R9`, `permissions.spec.ts`). 운영 권한에 route를 붙이는 것은
   그 업무 module이다.
@@ -290,3 +291,29 @@ pnpm backoffice-api:test:integration:prepared
 - 응답: 메일 hash는 앞 8자만 준다. 요청 IP·browser hash와 단과대·출생 연도 값은 DB 권한부터 없다. 탈퇴한 회원은 id·종류·상태·시각만
   준다. `codeMail`은 코드 메일 조회가 생기기 전까지 `null`이다.
 - 회원 읽기와 감사 행은 한 transaction이고, 감사 행이 잡는 열람 lock을 짧게 하려고 회원을 먼저 읽는다. 감사가 실패하면 응답하지 않는다.
+
+## 12. FAQ
+
+FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communication.md)(`SC-R6`)이고, 회원과 방문자가 읽는 길과 30초 cache는
+[사용자 API support README](../api/src/support/README.md)가 소유한다. 이 API(`src/faq`)는 FAQ를 쓴다. 운영 절차는
+[백오피스 단계 배포 runbook](../../infra/release/runbooks/backoffice-stage-deploy.md#faq-고치기)이다.
+
+- 권한: 목록과 상세는 `admin:faq:edit`나 `admin:faq:publish`, 초안 만들기·저장과 문의 수는 `admin:faq:edit`, 게시·내림·게시 중 수정은
+  `admin:faq:publish`와 재인증이다(`OA-R4`). 두 권한은 `CONTENT_EDITOR`와 `OWNER`가 함께 갖고 승인 요청은 없다.
+- 상태는 `published` 하나다. 게시 중인 FAQ에는 초안이 따로 없어, 고치면 공개된 내용이 바뀐다. 그래서 초안 저장
+  (`PUT /faq/articles/:articleId`)과 게시 중 수정(`PUT /faq/articles/:articleId/published`)이 다른 route이고, 상태가 맞지 않으면
+  `conflict`다. 내린 FAQ는 다시 초안이다. FAQ를 지우는 route는 없다.
+- 쓰기: 모든 요청이 읽은 `updatedAt`을 `expectedUpdatedAt`으로 돌려보낸다. 조치마다 한 transaction에서 그 시각과 상태를 조건으로 한
+  UPDATE, 노출 위치, 감사 행을 함께 쓴다. 그사이 저장됐거나 동시에 온 두 쓰기 가운데 진 쪽은 `conflict`이고 감사 행도 남지 않는다. 시계가
+  나아가지 않아도 `updatedAt`은 쓸 때마다 늦어진다.
+- 노출 위치: 고객센터와 랜딩마다 순서 하나(0~9,999)이고, 없는 위치에는 보이지 않는다. 저장은 보낸 위치 목록으로 바꾼다. 위치가 없는 FAQ의
+  게시는 화면이 막고 API는 받는다. 그런 FAQ는 어디에도 보이지 않는다.
+- 목록: page가 없다. 위치를 고르면 그 위치의 순서, 고르지 않으면 고객센터 순서 → 랜딩에만 있는 것 → 위치가 없는 것이다. 답은 상세만 준다.
+- id: 처음 문안의 id는 글자(`support-signup-eligibility` 같은 모양)이고 새 FAQ는 UUID다. route는 둘 다 받는다.
+- 문의 수(`GET /faq/inquiry-stats`): 최근 7·30·90일에 받은 문의를 분류마다, 그리고 회원이 문의 전에 마지막으로 펼친 FAQ마다 센다. 분류·만든
+  시각·출발 FAQ 열만 읽고 회원과 글은 읽지 않아 열람 감사를 쓰지 않는다.
+- 감사: `FAQ_DRAFT_CREATE`·`FAQ_DRAFT_UPDATE`·`FAQ_PUBLISH`·`FAQ_PUBLISHED_UPDATE`·`FAQ_WITHDRAW`이고 대상은 `SUPPORT_FAQ_ARTICLE`과 FAQ
+  id다. metadata는 분류, 게시 여부, 두 위치의 순서만 담고 질문과 답은 담지 않는다(`OA-R7`).
+- 회원 화면 반영: 길어야 30초 뒤다(사용자 API cache). 이 API는 사용자 API에 알리지 않는다.
+- DB 권한: `SupportFaqArticle`은 SELECT·INSERT·UPDATE, `SupportFaqPlacement`는 SELECT·INSERT·UPDATE·DELETE다. 지우는 요청이 없어 글의
+  DELETE는 없다.
