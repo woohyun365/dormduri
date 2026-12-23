@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { toLegalKstDate } from '@repo/legal-util';
-import { normalizeForModeration } from '../../../src/moderation/text-moderation.policy.js';
+import { normalizeForModeration } from '@repo/moderation-util';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 import { createAuthHttpBoundary, retryAfterHeader } from '../auth/auth-http-boundary.fixture.js';
 import { createSessionHttp } from '../auth/session-http.fixture.js';

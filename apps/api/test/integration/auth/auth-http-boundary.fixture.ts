@@ -10,7 +10,7 @@ import {
 import { AuthMailDispatcherService } from '../../../src/auth/mail/auth-mail-dispatcher.service.js';
 import { AuthMailEnvelopeReader } from '../../../src/auth/mail/auth-mail-envelope-reader.service.js';
 import { hashAuthPersistenceDimension } from '@repo/account-data-access';
-import { normalizeForModeration } from '../../../src/moderation/text-moderation.policy.js';
+import { normalizeForModeration } from '@repo/moderation-util';
 import type { IntegrationTestSuiteHandle } from '../_support/integration-suite.js';
 import { insertSignupLegalDocumentVersions } from '../_support/fixtures/legal-documents.fixture.js';
 

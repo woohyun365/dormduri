@@ -4,10 +4,7 @@ import { parseDisplayIdentityNickname } from '@repo/account-contract';
 import * as moderationReferenceModule from '../../../prisma/seeds/reference/moderation/moderation-reference-data.js';
 // @ts-expect-error -- fixture seed data is plain JS and intentionally imported for regression coverage
 import { AUTH_FIXTURE_USERS } from '../../../prisma/seed-data/fixtures/auth-fixture-users.js';
-import {
-  matchesModerationTerm,
-  normalizeForModeration,
-} from '../../../src/moderation/text-moderation.policy.js';
+import { matchesModerationTerm, normalizeForModeration } from '@repo/moderation-util';
 
 type ModerationReferenceRow = {
   referenceKey: string;

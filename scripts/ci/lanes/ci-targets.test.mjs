@@ -70,6 +70,7 @@ test('the CI targets of the libraries the shared build builds run after that bui
     '@repo/account-contract',
     '@repo/legal-contract',
     '@repo/legal-util',
+    '@repo/moderation-util',
     '@repo/notifications-contract',
     '@repo/profile-contract',
     '@repo/profile-util',

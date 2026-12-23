@@ -1,18 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ModerationRepository } from './moderation.repository.js';
+import { findActiveModerationTerms } from './active-terms.js';
 
-describe('ModerationRepository', () => {
+describe('findActiveModerationTerms', () => {
   const prisma = {
     moderationTerm: {
       findMany: vi.fn(),
     },
   };
 
-  let repository: ModerationRepository;
-
   beforeEach(() => {
     vi.clearAllMocks();
-    repository = new ModerationRepository(prisma as never);
   });
 
   it('active ALL + surface terms를 조회하고 category별 policy entry로 매핑한다', async () => {
@@ -29,7 +26,7 @@ describe('ModerationRepository', () => {
       },
     ]);
 
-    await expect(repository.findActiveTerms('nickname')).resolves.toEqual({
+    await expect(findActiveModerationTerms(prisma as never, 'nickname')).resolves.toEqual({
       blocked: [
         {
           normalizedTerm: '금지어',
