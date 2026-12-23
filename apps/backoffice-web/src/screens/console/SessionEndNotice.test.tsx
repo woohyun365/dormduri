@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SESSION_ACTIVITY_EVENT } from '@/client/bff-client';
+import { SESSION_ACTIVITY_EVENT, SESSION_CLOSED_EVENT } from '@/client/bff-client';
 import { IDLE_TIMEOUT_MS, SessionEndNotice } from './SessionEndNotice';
 
 const navigation = vi.hoisted(() => ({ pathname: '/', search: '' }));
@@ -72,6 +72,17 @@ describe('IdleNotice (OA-R3, README §4)', () => {
     );
   });
 
+  it('leaves the 8 hour notice up when an answer comes after it', () => {
+    render(<SessionEndNotice idleRemainingMs={IDLE_TIMEOUT_MS} absoluteRemainingMs={60_000} />);
+    act(() => vi.advanceTimersByTime(60_000));
+    act(() => {
+      window.dispatchEvent(new Event(SESSION_ACTIVITY_EVENT));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '로그인한 지 8시간이 지나 접속이 끝났습니다.',
+    );
+  });
+
   it('clears a notice shown too early once activity proves the session is alive', () => {
     render(<SessionEndNotice idleRemainingMs={1_000} absoluteRemainingMs={8 * 3_600_000} />);
     act(() => vi.advanceTimersByTime(1_000));
@@ -97,7 +108,9 @@ describe('IdleNotice (OA-R3, README §4)', () => {
   it('starts without the end of the shell before it', () => {
     const shell = <SessionEndNotice idleRemainingMs={60_000} absoluteRemainingMs={8 * 3_600_000} />;
     const first = render(shell);
-    act(() => vi.advanceTimersByTime(60_000));
+    act(() => {
+      window.dispatchEvent(new Event(SESSION_CLOSED_EVENT));
+    });
     expect(screen.getByRole('alert')).toBeInTheDocument();
     first.unmount();
     render(shell);
