@@ -14,8 +14,9 @@ import {
   type MarkAllState,
 } from '@/screens/notifications';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { readAs, useSendAway } from '@/settings/hooks/useMember';
-import { GatedPage } from '@/settings/SignedInGate';
+import { readAs } from '@/hooks/usePageRead';
+import { useSendAway } from '@/hooks/useSendAway';
+import { GatedPage } from '@/components/GatedPage';
 import { notificationsApi } from './api/notificationsApi';
 import { useInboxList } from './hooks/useInboxList';
 import { useFeedCount, useNotificationFeed } from './hooks/useNotificationFeed';

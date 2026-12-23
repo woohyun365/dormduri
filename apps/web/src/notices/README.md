@@ -27,7 +27,8 @@
   열지 않습니다. 앞 화면의 묶음만으로도 창을 열지 않습니다.
 - 닫기: 답과 상관없이 그 방문에서는 숨깁니다. 실패를 알리는 문구는 없습니다. 같은 공지가 목록에 있기 때문입니다.
 - 창: '닫기'는 그 창의 공지 모두, '공지 보기'는 그 공지 하나를 오늘(한국 날짜) 다시 열지 않게 기기에 적습니다. '다시 보지 않기'는 띠
-  닫기와 같은 회원 기록입니다. Esc·뒤로 가기는 적지 않습니다. 열린 창은 회원이 닫을 때까지 둡니다.
+  닫기와 같은 회원 기록이고, 그것으로 창이 끝나면 앞에서 넘긴 공지는 '닫기'와 같이 적습니다. Esc·뒤로 가기는 적지 않습니다. 열린
+  창은 회원이 닫을 때까지 둡니다.
 - 게시 끝: 서버 시각으로 셉니다. 묶음 답의 `Date`와 기기 시각의 차이를 함께 두고, 가장 이른 끝이 지나면 다시 읽습니다. 답에 끝난 공지가
   남아 있으면 2초 뒤 두 번까지 다시 읽고 그래도 있으면 뺍니다. 못 읽으면 끝난 공지를 스스로 뺍니다.
 - 끊기: 닫기 기록 호출은 401 뒤 session 확인으로 로그인 cookie를 바꿀 수 있습니다. 그래서 화면이 사라질 때와 로그아웃을 시작할 때
@@ -38,5 +39,5 @@
 ## 검사
 
 - 규칙: `shown/*.dom.test.ts`(고르기, 창 기억, 읽는 중과 실패, 계정이 바뀜, 끊기, 게시 끝과 기기 시계).
-- 연결: `ServiceNotices.test.tsx`, `noticesPages.test.tsx`, `api/noticesApi.test.ts`, 도착 화면
+- 연결: `ServiceNotices.test.tsx`, `useArrivalNotices.test.tsx`, `noticesPages.test.tsx`, `api/noticesApi.test.ts`, 도착 화면
   `src/auth/flows/account-arrival/AccountArrivalNotices.test.tsx`, 설정 화면 로그아웃 `src/settings/SettingsPageClient.test.tsx`.
