@@ -178,9 +178,10 @@ resource 이름은 "Owner console"로 적습니다. 비용은 [서버 비용](#s
 
 #### 지금 상태
 
-- 단계: API 단계·백오피스 단계·Legal 단계(Landing 공개, API는 공개 주소 없이 ingress private listener로 Web BFF에서만 받음, 공개
-  `/api/**`는 JSON 503. 백오피스는 공개 주소 없이 운영자 SSM 포트 포워딩으로만 열림. 공개 `/privacy`·`/terms`는 백오피스에서 승인한
-  게시 판을 API에서 읽어 보이고, API가 답하지 못하면 Web이 마지막으로 받은 판을 보임). 가입·로그인은 닫혀 있습니다. 상위 배포
+- 단계: API 단계·백오피스 단계·Legal 단계(API는 공개 주소 없이 ingress private listener로 Web BFF에서만 받음. 백오피스는 공개 주소
+  없이 운영자 SSM 포트 포워딩으로만 열림. 공개 `/privacy`·`/terms`는 백오피스에서 승인한 게시 판을 API에서 읽어 보이고, API가
+  답하지 못하면 Web이 마지막으로 받은 판을 보임). 공개 host가 여는 화면과 BFF, 나머지 경로의 '준비 중' 응답은 배포한 판의
+  [경로와 응답](./user-host/README.md#경로와-응답) 표가 정합니다. 상위 배포
   workflow가 부르는 Web CD·API CD·Backoffice CD로 배포하며, 단계마다 마지막 배포 기록은 GitHub Release 목록에서 그 단계 tag
   (`deploy-web-*`·`deploy-api-*`·`deploy-backoffice-*`)의 가장 최근 Release입니다. 절차와 기록 위치는 [Web 단계 배포](./release/runbooks/web-stage-deploy.md),
   [API 단계 배포](./release/runbooks/api-stage-deploy.md),

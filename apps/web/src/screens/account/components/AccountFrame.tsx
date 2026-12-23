@@ -60,15 +60,15 @@ const accountCard = `${cardShapeFromMd} md:max-lg:[@media(min-height:37.5rem)]:p
 
 /**
  * The menu and card group's width from lg (w-56 menu, gap-10, the 440px card). The bar on top of every account
- * screen takes it too, and so does the arrival screen's revision band, so the logo stays where it is from the
+ * screen takes it too, and so do the arrival screen's bar and revision band, so the logo stays where it is from the
  * arrival screen to the account pages (Owner 2026-12-14 visual review); below lg every screen is the 440px
  * column.
  */
 export const accountGroupWidth = 'lg:w-176 lg:max-w-none';
 
 // The bar on top of the account screens with the logo home (the arrival screen for a signed-in member), over the
-// column's width and from lg over the menu and card group's. The arrival screen and the screen after leaving keep the
-// same bar over their picture card, which stays in the middle.
+// column's width and from lg over the menu and card group's. The screen after leaving
+// keeps the same bar over its picture card, which stays in the middle.
 export function AccountBar({
   homeHref = AUTH_ARRIVAL_PATH,
   onHomeClick,

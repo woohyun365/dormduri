@@ -77,21 +77,22 @@ test('the fixture lines hold one render path 429 the rule counts and the lines i
 });
 
 // 경보 식의 경로 목록은 ingress에서 렌더 경로 한도를 include한 location과 같다. 렌더 경로를 새로 열면(ingress-config.test.mjs가
-// 한도 snippet을 요구) 이 test가 경보 식에도 그 경로를 더하게 한다. 정확한 경로가 아닌 location의 한도는 식의 목록으로 나타낼 수 없다.
+// 한도 snippet을 요구) 이 test가 경보 식에도 그 경로를 더하게 한다. 접두 location(`^~ /x/`)은 식에 `/x/.*`로 적는다. 그 밖의 꼴(정규식
+// 등)에 건 한도는 식의 목록으로 나타낼 수 없어 실패한다.
 test('the rule path list is the ingress locations that include the render limit', () => {
   const config = readFileSync(
     resolve(import.meta.dirname, '../../../user-host/ingress/conf.d/dormduri.conf'),
     'utf8',
   );
   const include = 'include /etc/nginx/snippets/limit-rendered.conf;';
-  const limited = [...config.matchAll(/location\s+=\s+(\S+)\s*\{([^{}]*)\}/gu)]
-    .filter(([, , body]) => body.includes(include))
-    .map(([, path]) => path)
+  const limited = [...config.matchAll(/location\s+(=|\^~)\s+(\S+)\s*\{([^{}]*)\}/gu)]
+    .filter(([, , , body]) => body.includes(include))
+    .map(([, modifier, path]) => (modifier === '=' ? path : `${path}.*`))
     .sort();
   assert.equal(
     config.split(include).length - 1,
     limited.length,
-    'every render limit include is in an exact location',
+    'every render limit include is in an exact or prefix location',
   );
   const expression = pipeline.readLokiRuleExpression(
     readFileSync(ruleFile, 'utf8'),

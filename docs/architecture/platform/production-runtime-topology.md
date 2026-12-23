@@ -11,9 +11,10 @@ planning budget)과 release 결과는 infrastructure-target readiness/evidence�
 
 ## 지금 단계
 
-지금은 사용자 Web(Landing)을 공개하고 API를 같은 user host에 올린 API 단계와, 운영자 BackOffice를 따로 둔 2 GB host에 올린
-백오피스 단계다. API는 공개 주소 없이 ingress의 private listener로 Web BFF에서만 받고, 공개 `/api/**`는 JSON 503이다. 가입·로그인은
-닫혀 있다. BackOffice는 공개 주소 없이 운영자 SSM 포트 포워딩(`http://localhost:4300`)으로만 열린다.
+지금은 사용자 Web을 공개하고 API를 같은 user host에 올린 API 단계와, 운영자 BackOffice를 따로 둔 2 GB host에 올린 백오피스
+단계다. Ingress는 Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지 화면과 그 화면이 부르는 BFF만 열고, 그 밖의 제품
+화면은 '준비 중', 그 밖의 `/api/**`는 JSON 503으로 답한다([경로와 응답](../../../infra/user-host/README.md#경로와-응답)). API는
+공개 주소 없이 ingress의 private listener로 Web BFF에서만 받는다. BackOffice는 공개 주소 없이 운영자 SSM 포트 포워딩(`http://localhost:4300`)으로만 열린다.
 Resource 종류·상태와 확인하는 Owner console 위치는 [Production environment](../../../infra/README.md#production-environment)가
 소유하고, 이 절은 배치만 적는다.
 
@@ -67,12 +68,13 @@ GitHub Actions backoffice-cd (main, schema gate, production-backoffice 승인)
   부른다. SSH는 쓰지 않는다. 절차는 [Web 단계 배포](../../../infra/release/runbooks/web-stage-deploy.md),
   [API 단계 배포](../../../infra/release/runbooks/api-stage-deploy.md),
   [백오피스 단계 배포](../../../infra/release/runbooks/backoffice-stage-deploy.md)다.
-- 지금 상태: Landing을 공개하고 API와 BackOffice를 배포했다. 마지막 배포 기록은 [Production environment](../../../infra/README.md#지금-상태)가 적는다.
+- 지금 상태: 사용자 Web과 API, BackOffice를 배포했다. 마지막 배포 기록은 [Production environment](../../../infra/README.md#지금-상태)가 적는다.
 - 관측: 관측 stack 다섯, Slack 경보, RDS 경보, 외부 가용성 경보의 흐름은
   [Observability topology](./observability-topology.md#지금-단계)가 적는다.
-- 메일: SES(서울) domain identity와 구성 세트가 있고 계정은 sandbox다. 가입·비밀번호 재설정이 닫혀 API는 메일을 보내지 않고,
-  API container에는 AWS credential이 없다. 준비·시험 절차는 [SES setup checklist](../../../infra/aws/ses-setup-checklist.md)가
-  소유한다.
+- 메일: API가 가입·비밀번호 재설정 같은 인증 메일을 SES(서울)로 보낸다. API container는 AWS credential을 env로 받지 않고, 발신 전용
+  role의 1시간 credential 파일을 읽기 전용 mount로 받는다([User host](../../../infra/user-host/README.md)). SES 계정 상태는
+  [Production environment](../../../infra/README.md#production-environment)의 메일 행이, 준비·시험 절차는
+  [SES setup checklist](../../../infra/aws/ses-setup-checklist.md)가 소유한다.
 - 이 단계는 아래 이후 목표의 User App host 구성(ingress·Web·API·관측 stack)을 4 GB host 하나에, BackOffice host 구성(admin
   ingress·BackOffice Web·API·collector)을 2 GB host 하나에 올린 단계다. Sentry(Web·API)는 처리방침 둘째 개정 시행 뒤 그 설정을 담은
   승격 배포부터 켜진다([Observability topology](./observability-topology.md#지금-단계)).
@@ -219,8 +221,8 @@ Public edge는 caller forwarded identity를 무시하고 원본 socket IP로 XFF
 검증해 전달하고 private listener는 exact Web peer ACL 통과 후 그 identity를 유지한다. Private 경유
 scheme/authority는 외부 HTTPS와 canonical API authority이며 내부 HTTP나 임의 Host로 바뀌지 않는다.
 
-Public edge는 Web이 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정 화면과 `/_next/image`)에 원본 socket IP별 요청 한도를
-두고 넘으면 429 안내 화면과 `Retry-After`로 답한다. API의 IP 한도는 forwarding trust로 받은 방문자 주소로 세고, 렌더 경로의
+Public edge는 Web이 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지 화면과 `/_next/image`)에 원본 socket IP별
+요청 한도를 두고 넘으면 429 안내 화면과 `Retry-After`로 답한다. API의 IP 한도는 forwarding trust로 받은 방문자 주소로 세고, 렌더 경로의
 한도는 그 앞 ingress에서 센다([렌더 경로 요청 한도](../../../infra/user-host/README.md#렌더-경로-요청-한도)).
 
 API와 Web은 각각 전용 transit만 사용하며 application port를 host에 publish하지 않는다. Nginx만

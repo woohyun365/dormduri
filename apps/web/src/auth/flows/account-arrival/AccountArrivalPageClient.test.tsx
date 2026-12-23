@@ -3,6 +3,8 @@ import type { ImgHTMLAttributes } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authApi } from '@/auth/api';
 import { leaveForLanding, useAuthSession } from '@/auth/hooks';
+import type { NotificationFeed } from '@/notifications/feed/notificationFeed';
+import { NotificationFeedContext } from '@/notifications/NotificationFeedProvider';
 import { arrivalCopy } from '@/screens/account';
 import { sessionRecoveryCopy } from '@/screens/auth/session-recovery';
 import AccountArrivalPageClient from './AccountArrivalPageClient';
@@ -78,6 +80,33 @@ describe('AccountArrivalPageClient', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: arrivalCopy.title })).toBeInTheDocument();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('shows the unread notifications on the bell once the session check said signed in', async () => {
+    const follow = vi.fn(() => () => undefined);
+    const feed = {
+      follow,
+      unreadCount: () => 3,
+      onUnreadCount: () => () => undefined,
+    } as unknown as NotificationFeed;
+    const load = () => Promise.resolve(feed);
+    const page = () => (
+      <NotificationFeedContext value={load}>
+        <AccountArrivalPageClient />
+      </NotificationFeedContext>
+    );
+    sessionIs('loading');
+    const { rerender } = render(page());
+    await act(async () => undefined);
+    expect(follow).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: '알림' })).toBeInTheDocument();
+
+    sessionIs('authenticated');
+    rerender(page());
+    expect(await screen.findByRole('link', { name: '알림, 안 읽은 알림 3개' })).toHaveAttribute(
+      'href',
+      '/notifications',
+    );
   });
 
   it('sends a member who is not signed in to the login screen that comes back here', () => {
