@@ -154,8 +154,8 @@
 - Parent reviewer의 `settle --task` `observationErrors`에 `review-requirements-changed`·`review-binding-changed`·
   `review-lifecycle-changed`·`review-verification-changed`·`review-scope-changed`·`review-runner-file-changed`·
   `review-template-changed`·`review-previous-result-changed` 중 하나가 있습니다.
-  Native subject reviewer는 `observationErrors`에 `review-binding-changed`·`review-runner-file-changed`·`review-template-changed`가
-  있고 `settle --task --judgment`도 그 사유로 거부됩니다. 그 reviewer를 연결한 subject의 `settle --task --judgment`도 같은 사유로
+  Native subject reviewer는 `observationErrors`에 `review-binding-changed`·`review-runner-file-changed`·`review-template-changed`·
+  `review-previous-result-changed`가 있고 `settle --task --judgment`도 그 사유로 거부됩니다. 그 reviewer를 연결한 subject의 `settle --task --judgment`도 같은 사유로
   거부됩니다.
 - Reviewer child의 Grep·Glob이 `KNU review read: a Grep without a path searches the whole repository; …`,
   `KNU review read: Grep path <path> is the repository root or a directory above it; …`,
@@ -163,6 +163,9 @@
   Researcher·explorer child는 `KNU read: a Grep without a path searches the whole repository; give a path inside the task readScope`,
   `KNU read: Grep path <path> is outside the task readScope; give a path inside it` 꼴로 거부되고, child task를 찾으면 끝에
   `(task readScope: <경로>, …)`(정렬한 앞 8개, 나머지는 `and <수> more`)가 붙습니다.
+  Glob은 path가 범위 안이어도 `Glob pattern <pattern> with path <path> reaches <닿는 경로>, outside …; give a pattern that stays inside it`
+  (거부 기록 `pattern-outside-read-paths`)나 `Glob pattern <pattern> with path <path> reaches the repository root or a directory above it; …`
+  (거부 기록 `pattern-whole-repository`)로 거부됩니다. Brace가 너무 많은 pattern은 `is past the brace check limit`입니다.
   또는 reviewer settle 출력 `readOutsidePaths`(read 범위 밖 Read 대상)에 경로가 있습니다.
 - Parent reviewer의 `settle --task` `observationErrors`에 `review-result-unparsed`나 `review-packet-settled`가 있고 출력
   `resultPath`가 null입니다. 응답이 text 한 조각이면 울타리에서 읽었거나 읽지 못했을 때 출력 `resultShape`가 울타리 줄 수·앞뒤
@@ -415,7 +418,9 @@
   `uncertain`과 `complex-critical`입니다. 그 밖의 profile 사유는 안내 줄의 `next:` 행동을 따릅니다.
 - Researcher·explorer의 read 경계 거부는 거부 기록으로 정산 의존 판정에서 빠지므로 결과는 쓸 수 있습니다. 거부 뒤 답에 gap이
   남으면 prompt에 Grep·Glob을 `readScope` 안 path로 부르라고 적거나, 넓은 질문이면 `readScope`에 찾을 top-level 디렉터리를
-  나열해 새로 위임합니다.
+  나열해 새로 위임합니다. Glob `pattern` 거부(reviewer 포함)는 `..`이나 절대 경로로 path 밖에 닿은 것입니다. Child는 찾을 디렉터리를
+  path로 주고 `pattern`은 그 아래 상대 pattern(`**/*.md` 등)으로 다시 부르며, Parent는 필요하면 그 규칙을 prompt에 적습니다. Brace가
+  한도를 넘은 pattern은 나눠 부릅니다.
 - 검증 명령은 Parent(runner)가 실행하고 `node scripts/htyc.mjs claude:native review`로 packet을 만듭니다. `review --subject <taskId>`만 실행하면
   이번 회차의 `snapshotDigest`와 `logHeader`가 나옵니다. Runner는 `logHeader`를 검증 로그 첫 줄에 두고, 각 기록을
   `{command, exit, environment, observedResult, outputPaths, sourceDigest}`로 남깁니다(`sourceDigest`는 그 digest,
@@ -454,6 +459,14 @@
 - `review-packet-settled`는 그 packet을 다른 Parent reviewer task가 이미 정산한 것입니다(같은 reviewerSpec을 다시 등록함). 결과
   파일과 닫힘 기록은 첫 정산의 것이고 이 task는 쓰지 않습니다. 이 task를 `release --task <taskId> --ended`로 해제하고, 다시
   리뷰할 때는 `review-run`으로 새 review를 만듭니다.
+- 첫 `settle --task` 출력이 `confirmPending: true`면 오류가 아니라 PASS에 확정할 줄이 있는 것입니다. 처분 기록을 쓰고
+  `settle --task <taskId> --adjudication <파일>`로 닫습니다. 그 단계의 거부는 사유가 가리키는 것을 고칩니다:
+  `review-adjudication-invalid`는 위반 줄의 처분, `adjudication-review-missing`·`adjudication-result-mismatch`는 처분 기록
+  `reviews[]`의 task id와 결과 경로입니다. `review-result-changed`면 결과 파일을 고치지 말고 `review-run`으로 다시 리뷰합니다.
+  `review-record-unreadable`도 그 packet의 기록이 깨진 것이라 고쳐 쓰지 않고 다시 리뷰합니다(native subject는 새 subject task로). `review-confirm-raised`는 이미 올린
+  PASS이므로 결함을 고친 뒤 다음 회차로 갑니다. Native subject 정산의 `review-confirm-required: <task id>`는 그 reviewer의 PASS에
+  확정할 줄이 남은 것이라, 그 reviewer를 `reviewAdjudication`과 함께 먼저 판정합니다(그 판정이 다른 이유로 `valid: false`여도 확정은 남음). 규칙은
+  [정산 결과 파일과 packet 닫힘](../../agent-workflows/adapters/claude-same-host-review.md#정산-결과-파일과-packet-닫힘)이 소유합니다.
 - `review-prompt-changed`·`review-prompt-unbound`는 prompt나 기록을 고쳐 맞추지 않습니다. `review` 출력의 `reviewerSpec`(그룹이면
   구성원 각자의 spec)을 그대로 `prepare`하고, 바꿀 것이 있으면 `review`를 다시 만듭니다.
 - `local-state-path`는 그 경로를 `paths`에서 빼고 리뷰 대상인 추적 파일만 줍니다. `path-not-repository-relative`는 저장소 root 기준

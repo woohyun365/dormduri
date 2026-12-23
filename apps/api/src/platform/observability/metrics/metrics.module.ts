@@ -37,4 +37,8 @@ import { DomainMetricDefinitionRegistryService } from './domain-metric-definitio
     DOMAIN_METRICS_PORT,
   ],
 })
-export class MetricsModule {}
+export class MetricsModule {
+  constructor(registry: PrometheusRegistryService, prismaPools: PrismaPoolMetricsService) {
+    registry.onScrape(() => prismaPools.recordPoolSnapshot());
+  }
+}

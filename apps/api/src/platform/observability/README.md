@@ -132,7 +132,7 @@ Application bootstrap 때 등록된 definition의 metric을 모두 만들어, �
 - health: readiness result/failure/duration
 - seasons operations: current season query/cache, 운영 schedule/override action outcome
 - retention: 작업별 지운 건수·기한 지남, archive job·key 상태
-- Prisma platform: managed pg pool snapshot, Serializable transaction retry/exhausted
+- Prisma platform: managed pg pool snapshot(scrape할 때마다 그 시점의 연결·쉬는 연결·대기 수), Serializable transaction retry/exhausted
 - roommate-search: request duration/outcome, sort, candidate pipeline count
 
 제품 도메인의 in-memory snapshot을 `/health/realtime`, `/health/auth` 같은 route로 노출하지 않는다.

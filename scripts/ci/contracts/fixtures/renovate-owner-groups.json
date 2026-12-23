@@ -113,7 +113,8 @@
       "@swc/cli>minimatch",
       "esbuild",
       "nx>minimatch",
-      "postcss"
+      "postcss",
+      "prisma>mysql2"
     ],
     "lockfile": "pnpm-lock.yaml"
   },

@@ -583,11 +583,6 @@ export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
     rationale: 'verification cooldown retry-after is calculated against DB CURRENT_TIMESTAMP.',
   }),
   sqlEntry({
-    path: 'prisma/sql/markVerificationCodeVerified.sql',
-    owner: 'auth/verification',
-    rationale: 'verification success stamps verifiedAt with DB CURRENT_TIMESTAMP inside SQL.',
-  }),
-  sqlEntry({
     path: 'prisma/sql/recordLoginFailure.sql',
     owner: 'auth/login-attempts',
     rationale: 'login failure attempts and lockout timestamps are stamped with DB NOW().',

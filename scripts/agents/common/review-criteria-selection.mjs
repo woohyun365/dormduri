@@ -118,6 +118,30 @@ function packSections(text) {
   }
   return sections;
 }
+// The criteria documents' ids: every Markdown file of the directory but its README.
+function criteriaDocumentIds(root) {
+  const directory = join(root, REVIEW_CRITERIA_DIR);
+  if (!existsSync(directory)) return [];
+  return readdirSync(directory)
+    .filter((name) => name.endsWith('.md') && name !== 'README.md')
+    .map((name) => name.slice(0, -3))
+    .filter((id) => ID.test(id))
+    .sort();
+}
+// The default severity of every criteria item by the item id a finding's `criteriaItem` names (`swe.md S1`). An item
+// without a readable severity is absent, so a reader treats it as unknown instead of guessing.
+export function reviewCriteriaSeverities(root = process.cwd()) {
+  const severities = new Map();
+  for (const id of criteriaDocumentIds(root)) {
+    const text = readText(root, `${REVIEW_CRITERIA_DIR}/${id}.md`);
+    for (const block of text.split(/^(?=### )/mu)) {
+      const item = /^### ([A-Z]+[0-9]+)\. /u.exec(block)?.[1];
+      const severity = /^- 기본 severity: `(critical|high|medium|low)`/mu.exec(block)?.[1];
+      if (item && severity) severities.set(`${id}.md ${item}`, severity);
+    }
+  }
+  return severities;
+}
 function criteriaDocument(root, id) {
   const path = `${REVIEW_CRITERIA_DIR}/${id}.md`;
   const text = readText(root, path);
@@ -141,14 +165,7 @@ export function loadReviewCriteriaCatalog(
   { packDir = REVIEW_PACK_DIR } = {},
 ) {
   root = resolve(root);
-  const catalog = { root, keys: {}, documents: {}, criteriaIds: [] };
-  const criteriaDir = join(root, REVIEW_CRITERIA_DIR);
-  if (existsSync(criteriaDir))
-    catalog.criteriaIds = readdirSync(criteriaDir)
-      .filter((name) => name.endsWith('.md') && name !== 'README.md')
-      .map((name) => name.slice(0, -3))
-      .filter((id) => ID.test(id))
-      .sort();
+  const catalog = { root, keys: {}, documents: {}, criteriaIds: criteriaDocumentIds(root) };
   const binding = readText(root, REVIEW_BINDING_PATH);
   if (binding !== null) catalog.keys = bindingKeys(binding);
   const add = (id, layer, keys, source) => {

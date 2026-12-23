@@ -9,8 +9,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import { fileURLToPath } from 'node:url';
+
+// Every test starts Python, several of them more than once, which can pass the default 5 s on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 const repoRoot = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const script = resolve(repoRoot, 'infra/user-host/api/ssm/secret_bundle.py');
