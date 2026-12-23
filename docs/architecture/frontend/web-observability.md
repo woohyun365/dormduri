@@ -54,7 +54,7 @@ Raw pathname, query, hash, path parameter를 span·transaction 이름, span attr
 - App Router route/global error boundary만 복구 metadata를 포함한 explicit capture를 수행한다.
 - 같은 `Error` instance의 explicit capture는 page lifecycle에서 한 번만 허용한다.
 - expected form/domain/BFF response error는 UI feedback owner가 처리하며 Sentry issue로 만들지 않는다.
-- production manual RUM external delivery는 두지 않는다. 여정의 익명 집계 counter와 FE 동작 표본 span만 예외다. 기존 Web Vitals reporter는 local/test 진단 전용이다.
+- production manual RUM external delivery는 두지 않는다. 여정 단계와 실시간 연결 실패의 익명 집계 counter, FE 동작 표본 span만 예외다. 기존 Web Vitals reporter는 local/test 진단 전용이다.
 - BFF structured log(성공 25%·오류 100%)의 expected outcome·latency·request correlation은 Loki가 소유하고, BFF 내부 표본 span과 unexpected Next server exception은 Sentry가 소유한다.
 
 ## Sampling과 release

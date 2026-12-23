@@ -1,12 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { SupportTicketStatus } from '@repo/shared/support';
 import type { Prisma } from '@repo/database/client';
+import { notificationSourceEventKeys } from '@repo/notifications-data-access';
 import {
   NOTIFICATION_WRITER,
   type NotificationWriterPort,
 } from '../../notifications/application/ports/notification-writer.port.js';
 import { assertSupportNotificationPayloadSafe } from '../policies/support-payload.policy.js';
 
+/**
+ * Tells the requester that their ticket was received. The receipt comes from the service
+ * (docs/policies/notification-inbox.md NI-R12), points at the ticket and holds no body. The backoffice API writes the
+ * notifications of an operator's answer, resolution and close.
+ */
 @Injectable()
 export class SupportNotificationService {
   constructor(
@@ -22,47 +27,18 @@ export class SupportNotificationService {
     occurredAt: Date;
   }) {
     const payload = {
-      kind: 'SUPPORT_TICKET_CREATED' as const,
-      supportTicketId: input.supportTicketId,
-      category: input.category,
       status: 'OPEN' as const,
+      category: input.category,
       occurredAt: input.occurredAt.toISOString(),
     };
     assertSupportNotificationPayloadSafe(payload);
 
     return this.notificationWriter.appendNotification(input.tx, {
-      recipientUserId: input.requesterUserId,
-      actorUserId: input.requesterUserId,
       kind: 'SUPPORT_TICKET_CREATED',
-      sourceType: 'SUPPORT_TICKET',
-      sourceId: input.supportTicketId,
-      payload,
-      occurredAt: input.occurredAt,
-    });
-  }
-
-  async appendTicketReplied(input: {
-    tx: Prisma.TransactionClient;
-    requesterUserId: string;
-    operatorUserId: string;
-    supportTicketId: string;
-    status: Extract<SupportTicketStatus, 'WAITING_USER' | 'RESOLVED' | 'CLOSED'>;
-    occurredAt: Date;
-  }) {
-    const payload = {
-      kind: 'SUPPORT_TICKET_REPLIED' as const,
-      supportTicketId: input.supportTicketId,
-      status: input.status,
-      occurredAt: input.occurredAt.toISOString(),
-    };
-    assertSupportNotificationPayloadSafe(payload);
-
-    return this.notificationWriter.appendNotification(input.tx, {
       recipientUserId: input.requesterUserId,
-      actorUserId: input.operatorUserId,
-      kind: 'SUPPORT_TICKET_REPLIED',
-      sourceType: 'SUPPORT_TICKET',
-      sourceId: input.supportTicketId,
+      sender: { type: 'SYSTEM' },
+      sourceEventKey: notificationSourceEventKeys.supportTicketCreated(input.supportTicketId),
+      targetId: input.supportTicketId,
       payload,
       occurredAt: input.occurredAt,
     });

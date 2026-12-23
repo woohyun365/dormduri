@@ -175,8 +175,8 @@
       "parent": "prisma",
       "classification": "shipped-not-called",
       "action": "artifact-remediation",
-      "mitigation": "Prisma 7.10.1 declares mysql2 3.24.4 exactly, so the patched driver resolves in the shipped Prisma CLI graph without a repository override, while application database calls use PostgreSQL through pg and @prisma/adapter-pg.",
-      "revisit": "Recheck when Prisma changes its mysql2 dependency, or when a verified production deploy excludes the Prisma CLI graph."
+      "mitigation": "Prisma 7.10.1 declares mysql2 3.24.4 exactly, inside the GHSA-f763-mv98-7rv9 range (fixed in 3.25.0), so a bounded override (prisma>mysql2) resolves 3.25.0 or newer in the shipped Prisma CLI graph. The CLI imports mysql2 only when Prisma Studio opens a MySQL database, while application database calls use PostgreSQL through pg and @prisma/adapter-pg; Prisma validate, migrate deploy and status, and generate --sql pass on 3.27.0.",
+      "revisit": "Remove the override when a stable prisma declares mysql2 3.25.0 or newer and the same Prisma regressions pass, or when a verified production deploy excludes the Prisma CLI graph."
     },
     {
       "name": "nanoid",
@@ -216,6 +216,15 @@
       "action": "toolchain-remediation",
       "mitigation": "Next still pins PostCSS 8.5.23 exactly, which already carries the newest PostCSS advisory fix (GHSA-fxqj-rqcc-2cmp, <= 8.5.22). The root override keeps every build parent on one PostCSS line at or above the repository floor 8.5.28 (Renovate raises its value); the floor is not an advisory fix.",
       "revisit": "Remove the override when Next, Tailwind, Sentry, Storybook, and Vite all resolve PostCSS 8.5.28 (the repository floor) or newer without it and their closest build regressions pass."
+    },
+    {
+      "name": "probe-image-size",
+      "owner": "web-build",
+      "parent": "@storybook/nextjs-vite > vite-plugin-storybook-nextjs",
+      "classification": "build-only",
+      "action": "toolchain-remediation",
+      "mitigation": "vite-plugin-storybook-nextjs declares ^7.3.0, so the lockfile resolves 7.5.0, which fixes the three advisories in 7.4.0, without a repository override. Only the Storybook dev server and build read image sizes with it, from images in this repository.",
+      "revisit": "Recheck when the Storybook Next.js plugin changes its image size dependency, or if Storybook starts to read images from outside the repository."
     },
     {
       "name": "proxy-addr",

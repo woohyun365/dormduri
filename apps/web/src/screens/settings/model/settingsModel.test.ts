@@ -15,8 +15,9 @@ describe('buildVersion', () => {
 });
 
 describe('the member hub rows', () => {
-  it('opens no row until its page comes', () => {
-    expect(meSections(openMeRows)).toEqual([]);
+  it('opens a row only when its page is there', () => {
+    const open = meSections(openMeRows).map(({ key, rows }) => [key, rows.map((row) => row.key)]);
+    expect(open).toEqual([['activity', ['notifications', 'notices', 'support', 'request']]]);
   });
 
   it('draws the open rows in the fixed order and no section without one', () => {
@@ -25,9 +26,9 @@ describe('the member hub rows', () => {
       section.rows.map((row) => row.key),
     ]);
     expect(keys).toEqual([['activity', ['notices', 'request']]]);
-    // The data request starts an inquiry of the account kind.
+    // The data request starts an inquiry of the personal data kind.
     expect(meSections(['request'])[0]?.rows[0]?.href).toBe(
-      `${servicePaths.newInquiry}?category=ACCOUNT`,
+      `${servicePaths.newInquiry}?category=PRIVACY_REQUEST`,
     );
   });
 });

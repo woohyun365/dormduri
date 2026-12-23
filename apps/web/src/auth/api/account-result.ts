@@ -6,6 +6,8 @@ export type AccountRefusal = {
   readonly code?: string;
   readonly fieldErrors?: Readonly<Record<string, string>>;
   readonly retryAfterSeconds?: number;
+  /** When the service takes the request again, for a limit that names the time (a member's inquiries). */
+  readonly retryAt?: string;
 };
 
 /** A signed-in request's answer. A request that did not reach the BFF throws, as the other auth calls do. */
@@ -16,6 +18,7 @@ type RefusalBody = {
   code?: unknown;
   fieldErrors?: unknown;
   retryAfterSeconds?: number;
+  retryAt?: unknown;
 };
 
 export function refusalOf(
@@ -31,6 +34,7 @@ export function refusalOf(
     ...(typeof body.code === 'string' ? { code: body.code } : {}),
     ...(fieldErrors ? { fieldErrors } : {}),
     ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+    ...(typeof body.retryAt === 'string' ? { retryAt: body.retryAt } : {}),
   };
 }
 

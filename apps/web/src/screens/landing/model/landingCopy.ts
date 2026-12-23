@@ -20,10 +20,12 @@ export const landingCopy = {
   noticesTitle: '알아두세요',
   noticesLead: '가입 전에 꼭 확인해 주세요.',
   faqTitle: '자주 묻는 질문',
+  faqMore: '고객센터에서 더 보기',
   // 학기, the word visitors use, over 시즌.
   closingTitle: '이번 학기 룸메이트, 생활패턴부터 맞춰 봐요',
   footer: {
     serviceLabel: '서비스',
+    supportLabel: '고객센터',
     legalNavLabel: '약관과 정책',
     termsLabel: '이용약관',
     // The name the law gives it, with the space (docs/policies/legal-basis.md LB-R1); the e2e pins it.
@@ -36,8 +38,7 @@ export const landingCopy = {
 } as const;
 
 // The season section: what a season is and, as a lane over a year, that season registration comes in
-// the two season windows, each season anew. No 가입 lane: signing up is open all year (the FAQ says
-// it). From docs/policies/season-lifecycle.md: once a semester and twice a year, preparation from 1/1
+// the two season windows, each season anew. No 가입 lane: signing up is open all year. From docs/policies/season-lifecycle.md: once a semester and twice a year, preparation from 1/1
 // and 7/1 and the season over by 2/28 and 8/31 (설계 근거, prisma seed defaults).
 export const seasonExplain = {
   eyebrow: '시즌',
@@ -52,40 +53,6 @@ export const seasonExplain = {
     ],
   },
 } as const;
-
-// The FAQ, in the order a visitor meets the service. Each answer follows docs/policies: who signs up
-// (access-eligibility.md 가입 자격), what shows before and after season registration
-// (season-lifecycle.md 상태별 기능 허용 범위), how a match forms, 생활패턴 적합도 as the steps and the
-// main page name it, and a new season profile each season (profile-model.md: nothing carries over to
-// the next season). The 적합도 answer says what the score compares (matching-algorithm.md: my
-// conditions against the other's lifestyle) and promises no data analysis, which needs its own
-// purpose and privacy decision first (operational-observability.md). Each sentence starts a line.
-export const faqItems = [
-  {
-    question: '누가 가입할 수 있나요?',
-    answer: '학교 이메일로 인증한 재학생이면 가입할 수 있어요.\n가입은 1년 내내 할 수 있어요.',
-  },
-  {
-    question: '가입하면 바로 후보를 볼 수 있나요?',
-    answer:
-      '같은 기숙사 후보는 시즌 중에 볼 수 있어요.\n시즌 등록하면 자세한 프로필 정보와 대화가 열려요.',
-  },
-  {
-    question: '매칭은 어떻게 정해지나요?',
-    answer:
-      '같은 기숙사 후보에게 매칭을 신청하고 상대가 수락하면 매칭돼요.\n매칭 신청은 시즌 매칭 기간에 열려요.',
-  },
-  {
-    question: '생활패턴 적합도가 높으면 잘 맞는 건가요?',
-    answer:
-      '적합도는 내가 바라는 조건과 상대의 생활패턴을 항목별로 비교한 점수예요.\n서비스를 운영하며 비교 기준을 계속 다듬어 가요.',
-  },
-  {
-    question: '다음 시즌에도 다시 등록해야 하나요?',
-    answer:
-      '네. 시즌 등록은 시즌마다 새로 해요.\n지난 시즌 프로필은 다음 시즌으로 넘어가지 않아요.',
-  },
-] as const;
 
 // The 무엇이 다른가요 section: its label and its heading, whose second line is muted. 적합도 is the
 // page's word for the comparison. The section has no body line: the hero and the steps already say

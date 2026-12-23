@@ -1,0 +1,7 @@
+# 부하 시험 환경의 Alertmanager 설정. 받는 곳이 없는 receiver 하나뿐이라 경보가 밖으로 나가지 않는다.
+route:
+  receiver: none
+  group_by: [alertname]
+
+receivers:
+  - name: none

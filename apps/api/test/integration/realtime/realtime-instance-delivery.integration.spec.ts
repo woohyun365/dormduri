@@ -9,7 +9,8 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../../src/app.module.js';
 import { CHAT_REALTIME_NAMESPACE } from '../../../src/chat/realtime/chat-realtime.constants.js';
-import { ChatRealtimeGateway } from '../../../src/chat/realtime/chat-realtime.gateway.js';
+import { NOTIFICATION_REALTIME_NAMESPACE } from '../../../src/notifications/realtime/notification-realtime.constants.js';
+import { NotificationRealtimePublisher } from '../../../src/notifications/realtime/notification-realtime-publisher.js';
 import { createHttpAdapter } from '../../../src/platform/http/http-adapter.js';
 import {
   REALTIME_LISTEN_PORT,
@@ -80,7 +81,8 @@ async function startInstance(
     );
     await app.listen(0, '127.0.0.1');
     const metrics = app.get(RealtimeMetricsService);
-    const chatServer = app.get(ChatRealtimeGateway, { strict: false })['server'];
+    // The namespace server that NotificationRealtimeGateway binds to the outbox publisher.
+    const namespaceServer = app.get(NotificationRealtimePublisher, { strict: false })['server'];
     await vi.waitFor(() => expect(metrics.snapshot().listenConnected).toBe(true), {
       timeout: 5_000,
     });
@@ -89,7 +91,7 @@ async function startInstance(
       url: await app.getUrl(),
       applicationName,
       publish: (userId, payload, eventName = EVENT) => {
-        chatServer.to(realtimeUserRoom(userId)).emit(eventName, payload);
+        namespaceServer!.to(realtimeUserRoom(userId)).emit(eventName, payload);
       },
       metrics: () => metrics.snapshot(),
     };
@@ -150,8 +152,12 @@ describe('Realtime delivery across two API instances', () => {
     return realtimeTicketResponseSchema.parse(response.body).ticket;
   }
 
-  function open(instance: RealtimeInstance, ticketValue: string) {
-    const socket = io(`${instance.url}${CHAT_REALTIME_NAMESPACE}`, {
+  function open(
+    instance: RealtimeInstance,
+    ticketValue: string,
+    namespace: string = NOTIFICATION_REALTIME_NAMESPACE,
+  ) {
+    const socket = io(`${instance.url}${namespace}`, {
       transports: ['websocket'],
       auth: { ticket: ticketValue },
       extraHeaders: { Origin: ORIGIN },
@@ -164,8 +170,12 @@ describe('Realtime delivery across two API instances', () => {
 
   /** Connects and waits until the server counted the socket, which it does after the user room join. */
   async function connect(instance: RealtimeInstance, user: { accessToken: string }) {
+    return connectWith(instance, await ticket(instance, user.accessToken));
+  }
+
+  async function connectWith(instance: RealtimeInstance, ticketValue: string) {
     const before = instance.metrics().totalConnections;
-    const socket = open(instance, await ticket(instance, user.accessToken));
+    const socket = open(instance, ticketValue);
     await new Promise<void>((resolve, reject) => {
       socket.once('connect', () => resolve());
       socket.once('connect_error', reject);
@@ -179,6 +189,22 @@ describe('Realtime delivery across two API instances', () => {
     socket.on(eventName, (payload: unknown) => payloads.push(payload));
     return payloads;
   }
+
+  it('refuses the /chat namespace while chat is closed and leaves the ticket for a registered namespace', async () => {
+    const alice = await member();
+    const unused = await ticket(a, alice.accessToken);
+    const before = a.metrics().totalConnections;
+    const chat = open(a, unused, CHAT_REALTIME_NAMESPACE);
+    const outcome = await new Promise<string>((resolve) => {
+      chat.once('connect', () => resolve('connected'));
+      chat.once('connect_error', (error) => resolve(error.message));
+    });
+
+    expect(outcome).toBe('Invalid namespace');
+    expect(a.metrics().totalConnections).toBe(before);
+    // A ticket admits one connection, so this one was not consumed by the refused attempt.
+    expect((await connectWith(a, unused)).connected).toBe(true);
+  });
 
   it('a user room event published on one instance reaches every socket of that user on both, and no other user (FN-08, FN-09, FN-15)', async () => {
     const alice = await member();
@@ -230,17 +256,17 @@ describe('Realtime delivery across two API instances', () => {
     const daveOnB = received(await connect(b, dave), 'realtime.forged');
     const listen = b.app.get<RealtimeListenPort>(REALTIME_LISTEN_PORT);
     const otherChannel = listen.channelName('realtime_probe');
-    const adapterChannel = `${listen.channelName(REALTIME_ADAPTER_CHANNEL_BASE)}#${CHAT_REALTIME_NAMESPACE}`;
+    const adapterChannel = `${listen.channelName(REALTIME_ADAPTER_CHANNEL_BASE)}#${NOTIFICATION_REALTIME_NAMESPACE}`;
     const otherSubscriber = vi.fn();
     await listen.subscribe(otherChannel, { onNotification: otherSubscriber });
     const forged = JSON.stringify({
       uid: 'forged-node',
       type: MessageType.BROADCAST,
-      nsp: CHAT_REALTIME_NAMESPACE,
+      nsp: NOTIFICATION_REALTIME_NAMESPACE,
       data: {
         packet: {
           type: 2,
-          nsp: CHAT_REALTIME_NAMESPACE,
+          nsp: NOTIFICATION_REALTIME_NAMESPACE,
           data: ['realtime.forged', { forged: true }],
         },
         opts: { rooms: [realtimeUserRoom(dave.id)], except: [], flags: {} },
@@ -271,7 +297,7 @@ describe('Realtime delivery across two API instances', () => {
     const grace = await member();
     const graceOnB = received(await connect(b, grace));
     const listen = b.app.get<RealtimeListenPort>(REALTIME_LISTEN_PORT);
-    const adapterChannel = `${listen.channelName(REALTIME_ADAPTER_CHANNEL_BASE)}#${CHAT_REALTIME_NAMESPACE}`;
+    const adapterChannel = `${listen.channelName(REALTIME_ADAPTER_CHANNEL_BASE)}#${NOTIFICATION_REALTIME_NAMESPACE}`;
     const raw: string[] = [];
     await listen.subscribe(adapterChannel, { onNotification: (payload) => raw.push(payload) });
 

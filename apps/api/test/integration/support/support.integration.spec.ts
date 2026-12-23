@@ -2,8 +2,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import request from 'supertest';
 import type { PrismaClient } from '@repo/database/client';
 import { supportTicketRateLimitErrorSchema } from '@repo/shared/support';
+import { replyToSupportTicket, resolveSupportTicket } from '@repo/support-data-access';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
-import { SupportService } from '../../../src/support/application/support.service.js';
 import {
   SUPPORT_FAQ_CACHE_TTL_MS,
   SupportFaqCache,
@@ -15,6 +15,8 @@ import { seedRegisteredAssignedParticipant } from '../_support/fixtures/particip
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 
 const HOUR_MS = 60 * 60_000;
+/** The library reads only the id: the backoffice API writes the audit row it names. */
+const OPERATOR = { type: 'OPERATOR', auditEventId: 'audit-support-integration' } as const;
 
 interface SupportTicketResponseBody {
   ticket: {
@@ -66,8 +68,18 @@ describe('Support integration', () => {
     return suite.app.get(AuthSessionService);
   }
 
-  function supportService() {
-    return suite.app.get(SupportService);
+  async function answerAsOperator(ticketId: string, body: string) {
+    const now = await suite.prisma.getDatabaseNow();
+    return suite.prisma.$transaction((tx) =>
+      replyToSupportTicket(tx, { ticketId, actor: OPERATOR, body, status: 'WAITING_USER', now }),
+    );
+  }
+
+  async function resolveAsOperator(ticketId: string, status: 'RESOLVED' | 'CLOSED') {
+    const now = await suite.prisma.getDatabaseNow();
+    return suite.prisma.$transaction((tx) =>
+      resolveSupportTicket(tx, { ticketId, actor: OPERATOR, status, now }),
+    );
   }
 
   beforeEach(async () => {
@@ -114,7 +126,7 @@ describe('Support integration', () => {
     expect(await suite.prisma.supportTicketMessage.count({ where: { ticketId: ticket.id } })).toBe(
       1,
     );
-    expect(await suite.prisma.userNotification.count({ where: { sourceId: ticket.id } })).toBe(1);
+    expect(await suite.prisma.userNotification.count({ where: { targetId: ticket.id } })).toBe(1);
     expect(await suite.prisma.notificationOutboxEvent.count()).toBe(1);
 
     const listResponse = await request(httpServer())
@@ -169,11 +181,7 @@ describe('Support integration', () => {
       .set('Authorization', `Bearer ${userAToken}`)
       .expect(200);
 
-    await supportService().resolveAsOperator(
-      { id: 'user-b', gender: 'F', campus: 'CHUNCHEON' },
-      ticketId,
-      { status: 'CLOSED' },
-    );
+    await resolveAsOperator(ticketId, 'CLOSED');
 
     await request(httpServer())
       .post(`/api/support/tickets/${ticketId}/messages`)
@@ -181,7 +189,10 @@ describe('Support integration', () => {
       .send({ body: 'preflight 이후 stale follow-up입니다.' })
       .expect(409)
       .expect((response) => {
-        expect(response.body).toMatchObject({ code: 'SUPPORT_TICKET_CLOSED' });
+        expect(response.body).toMatchObject({
+          code: 'SUPPORT_TICKET_CLOSED',
+          error: '종료된 문의에는 메시지를 추가할 수 없습니다.',
+        });
       });
 
     await expect(suite.prisma.supportTicketMessage.count({ where: { ticketId } })).resolves.toBe(1);
@@ -191,14 +202,15 @@ describe('Support integration', () => {
     });
     expect(closedTicket.status).toBe('CLOSED');
     expect(closedTicket.closedAt).toBeInstanceOf(Date);
+    // The receipt alone: the backoffice API writes the notification of a close.
     await expect(
-      suite.prisma.userNotification.count({ where: { sourceId: ticketId } }),
-    ).resolves.toBe(2);
+      suite.prisma.userNotification.count({ where: { targetId: ticketId } }),
+    ).resolves.toBe(1);
     await expect(
       suite.prisma.notificationOutboxEvent.count({
-        where: { notification: { sourceId: ticketId } },
+        where: { notification: { targetId: ticketId } },
       }),
-    ).resolves.toBe(2);
+    ).resolves.toBe(1);
   });
 
   function createTicket(accessToken: string, body: Record<string, unknown> = {}) {
@@ -383,31 +395,29 @@ describe('Support integration', () => {
     }
 
     // WAITING_OPERATOR to WAITING_USER, then WAITING_USER again.
-    const operator = { id: 'user-b', gender: 'F', campus: 'CHUNCHEON' } as const;
     for (let write = 0; write < 2; write += 1) {
       await age(id);
-      await supportService().replyAsOperator(operator, id, {
-        body: '운영자 답변',
-        status: 'WAITING_USER',
-      });
+      await answerAsOperator(id, '운영자 답변');
       expect((await statusChangedAt(id)).getTime()).toBeGreaterThan(longAgo.getTime());
     }
 
     await age(id);
-    await supportService().resolveAsOperator(operator, id, { status: 'CLOSED' });
+    await resolveAsOperator(id, 'CLOSED');
     expect((await statusChangedAt(id)).getTime()).toBeGreaterThan(longAgo.getTime());
 
-    // Turning the email copy off is not a status write.
-    await age(id);
-    await request(httpServer())
-      .patch(`/api/support/tickets/${id}/email-reply-consent`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({ emailReplyConsent: false })
-      .expect(200);
-    expect(await statusChangedAt(id)).toEqual(longAgo);
+    // Turning the email copy on or off is not a status write.
+    for (const emailReplyConsent of [true, false]) {
+      await age(id);
+      await request(httpServer())
+        .patch(`/api/support/tickets/${id}/email-reply-consent`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ emailReplyConsent })
+        .expect(200);
+      expect(await statusChangedAt(id)).toEqual(longAgo);
+    }
   });
 
-  it('메일 답변은 본인 문의에서 닫힌 뒤에도 끌 수 있고 다시 켤 수 없다', async () => {
+  it('메일 답변은 본인 문의에서만 끄고 다시 켤 수 있고, 닫힌 문의도 받는다', async () => {
     const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
     const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
     const created = await createTicket(userAToken, { emailReplyConsent: true }).expect(201);
@@ -420,22 +430,28 @@ describe('Support integration', () => {
         .set('Authorization', `Bearer ${token}`)
         .send(body);
 
-    const other = await send(userBToken, { emailReplyConsent: false }).expect(404);
-    expect(other.body).toMatchObject({ code: 'SUPPORT_TICKET_NOT_FOUND' });
-    await send(userAToken, { emailReplyConsent: true }).expect(400);
+    // Each value twice: the same value again is the same answer.
+    const setBothWays = async (status: string) => {
+      for (const emailReplyConsent of [false, false, true, true]) {
+        const response = await send(userAToken, { emailReplyConsent }).expect(200);
+        expect(response.body).toMatchObject({ ticket: { id, status, emailReplyConsent } });
+        expect(await consent()).toBe(emailReplyConsent);
+
+        const other = await send(userBToken, { emailReplyConsent: !emailReplyConsent }).expect(404);
+        expect(other.body).toMatchObject({ code: 'SUPPORT_TICKET_NOT_FOUND' });
+        expect(await consent()).toBe(emailReplyConsent);
+      }
+    };
+    await setBothWays('OPEN');
+    await send(userAToken, {}).expect(400);
+    await send(userAToken, { emailReplyConsent: false, status: 'CLOSED' }).expect(400);
     expect(await consent()).toBe(true);
 
     await admin.supportTicket.update({
       where: { id },
       data: { status: 'CLOSED', closedAt: new Date('2026-12-01T00:00:00.000Z') },
     });
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const response = await send(userAToken, { emailReplyConsent: false }).expect(200);
-      expect(response.body).toMatchObject({
-        ticket: { id, status: 'CLOSED', emailReplyConsent: false },
-      });
-    }
-    expect(await consent()).toBe(false);
+    await setBothWays('CLOSED');
   });
 
   it('FAQ API는 Support Center에 배치된 published article만 반환한다', async () => {

@@ -26,7 +26,10 @@ export function Card({
     >
       {title ? (
         <div className="flex flex-wrap items-center justify-between gap-3 px-card pt-card">
-          <h2 id={`${id}-heading`} className="text-title-2 font-semibold text-fg-neutral">
+          <h2
+            id={`${id}-heading`}
+            className="min-w-0 text-title-2 font-semibold text-fg-neutral wrap-anywhere"
+          >
             {title}
           </h2>
           {action}

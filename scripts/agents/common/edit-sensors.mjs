@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { workspaceRoot } from '../../artifacts/workspace-layout.mjs';
+import { readGit } from './read-git.mjs';
 import {
   REVIEW_BINDING_PATH,
   REVIEW_CRITERIA_DIR,
@@ -45,40 +46,6 @@ const OUTPUT_CHARS = 1200;
 const REMINDERS_PER_POINT = 3;
 const POINTS = ['직후', '끝'];
 
-// Product workspaces: lint runs with the workspace's own config, the end check type-checks the product tsconfig. A
-// prerequisite the repository builds in its own commands (library builds, prisma generate, Next typegen) is never built
-// here; without it the check is skipped. A workspace waits for the dist of every workspace library its package.json
-// depends on (the Legal libraries since #1085).
-const LEGAL_DISTS = ['packages/legal/contract/dist', 'packages/legal/util/dist'];
-export const EDIT_SENSOR_WORKSPACES = [
-  {
-    dir: 'apps/web',
-    tsconfig: 'tsconfig.product.json',
-    prerequisites: ['packages/shared/dist', ...LEGAL_DISTS, 'apps/web/.next/types'],
-  },
-  {
-    dir: 'apps/api',
-    tsconfig: 'tsconfig.json',
-    prerequisites: ['packages/shared/dist', ...LEGAL_DISTS, 'packages/database/dist'],
-  },
-  {
-    dir: 'packages/shared',
-    tsconfig: 'tsconfig.json',
-    prerequisites: ['packages/legal/contract/dist'],
-  },
-  { dir: 'packages/legal/contract', tsconfig: 'tsconfig.json', prerequisites: [] },
-  {
-    dir: 'packages/legal/util',
-    tsconfig: 'tsconfig.json',
-    prerequisites: ['packages/legal/contract/dist'],
-  },
-  {
-    dir: 'packages/database',
-    tsconfig: 'tsconfig.json',
-    prerequisites: ['packages/database/src/generated/prisma'],
-  },
-];
-
 const readOptional = (path) => {
   try {
     return readFileSync(path, 'utf8');
@@ -86,6 +53,66 @@ const readOptional = (path) => {
     return null;
   }
 };
+// Sensor workspaces: every workspace of pnpm-workspace.yaml with a tsconfig. Lint runs with the workspace's own config,
+// the end check type-checks the product tsconfig when there is one. A prerequisite the repository builds in its own
+// commands is never built here; without it the check is skipped: the dist of every workspace library the package.json
+// depends on, directly or through another library, and the generated files (Next typegen, prisma generate).
+const WORKSPACE_TSCONFIGS = ['tsconfig.product.json', 'tsconfig.json'];
+const GENERATED_CLIENTS = { 'packages/database': 'packages/database/src/generated/prisma' };
+// The directories of the `packages:` list, whose entries are a path or `<path>/*`.
+function workspaceDirectories(root) {
+  const text = `${readOptional(join(root, 'pnpm-workspace.yaml')) ?? ''}\n`;
+  const list = /^packages:\n((?:[ \t#-].*\n|\n)*)/mu.exec(text)?.[1] ?? '';
+  return [...list.matchAll(/^[ \t]*-[ \t]+(['"]?)([^'"\s#]+)\1/gmu)].flatMap(([, , entry]) => {
+    if (!entry.endsWith('/*')) return [entry];
+    const parent = entry.slice(0, -2);
+    try {
+      return readdirSync(join(root, parent))
+        .sort()
+        .map((name) => `${parent}/${name}`);
+    } catch {
+      return [];
+    }
+  });
+}
+// A directory without a readable package.json is no workspace, so a broken manifest only takes its own checks away.
+export function editSensorWorkspaces(root) {
+  const manifests = new Map();
+  for (const dir of workspaceDirectories(root))
+    try {
+      const manifest = JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
+      if (manifest) manifests.set(dir, manifest);
+    } catch {
+      continue;
+    }
+  const directoryOf = new Map([...manifests].map(([dir, { name }]) => [name, dir]));
+  const libraries = (dir, found = new Set()) => {
+    const { dependencies, devDependencies } = manifests.get(dir);
+    for (const name of Object.keys({ ...dependencies, ...devDependencies })) {
+      const library = directoryOf.get(name);
+      if (library === undefined || found.has(library)) continue;
+      found.add(library);
+      libraries(library, found);
+    }
+    return found;
+  };
+  const isBuilt = (dir) => JSON.stringify(manifests.get(dir).exports ?? null).includes('"./dist/');
+  return [...manifests].flatMap(([dir, { dependencies }]) => {
+    const tsconfig = WORKSPACE_TSCONFIGS.find((name) => existsSync(join(root, dir, name)));
+    if (!tsconfig) return [];
+    const prerequisites = [...libraries(dir)]
+      .filter((library) => library !== dir && isBuilt(library))
+      .sort()
+      .map((library) => `${library}/dist`);
+    if (dependencies?.next) prerequisites.push(`${dir}/.next/types`);
+    if (GENERATED_CLIENTS[dir]) prerequisites.push(GENERATED_CLIENTS[dir]);
+    return [{ dir, tsconfig, prerequisites }];
+  });
+}
+export const EDIT_SENSOR_WORKSPACES = editSensorWorkspaces(
+  resolve(import.meta.dirname, '../../..'),
+);
+
 const digest = (path) => {
   try {
     return `sha256:${createHash('sha256').update(readFileSync(path)).digest('hex')}`;
@@ -245,21 +272,19 @@ const workspaceOf = (path) =>
 const missingPrerequisite = (root, workspace) =>
   workspace.prerequisites.find((path) => !existsSync(join(root, path))) ?? null;
 
-function git(context, args, timeout) {
-  return spawnSync(
-    'git',
-    ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', context.root, ...args],
-    {
-      env: { ...process.env, ...context.env },
-      encoding: 'utf8',
-      timeout,
-      maxBuffer: 16 * 1024 * 1024,
-    },
-  );
-}
 const inHead = (context, path) =>
-  git(context, ['cat-file', '-e', `HEAD:${path}`], Math.max(context.deadline - Date.now(), 1))
-    .status === 0;
+  spawnSync('git', ['-C', context.root, 'cat-file', '-e', `HEAD:${path}`], {
+    env: { ...process.env, ...context.env },
+    timeout: Math.max(context.deadline - Date.now(), 1),
+  }).status === 0;
+// The tracked files that differ from HEAD with their status, read on a copy of the index.
+const changesSinceHead = (context, timeout) =>
+  readGit(context.root, ['diff', '--name-status', '--no-renames', '-z', 'HEAD'], {
+    env: { ...process.env, ...context.env },
+    encoding: 'utf8',
+    timeout,
+    maxBuffer: 16 * 1024 * 1024,
+  });
 
 function formatCheck(context, row) {
   return context.files
@@ -345,7 +370,7 @@ function testsDeleted(context, row) {
   }
   const left = context.deadline - Date.now();
   if (left <= 0) return [{ result: 'timeout', file: null, detail: 'git' }];
-  const diff = git(context, ['diff', '--name-status', '--no-renames', '-z', 'HEAD'], left);
+  const diff = changesSinceHead(context, left);
   if (diff.error?.code === 'ETIMEDOUT') return [{ result: 'timeout', file: null, detail: 'git' }];
   if (diff.error || diff.status !== 0)
     return [{ result: 'error', file: null, detail: `git diff exit ${diff.status}` }];
@@ -645,11 +670,7 @@ export function recordParentBaseline({
       if (error.code !== 'EEXIST') throw error;
     }
   };
-  const diff = git(
-    context,
-    ['diff', '--name-status', '--no-renames', '-z', 'HEAD'],
-    Math.max(1, Math.min(limitMs, BASELINE_LIMIT_MS)),
-  );
+  const diff = changesSinceHead(context, Math.max(1, Math.min(limitMs, BASELINE_LIMIT_MS)));
   if (diff.error?.code === 'ETIMEDOUT') {
     write({ timedOut: true });
     appendEditSensorActivation(

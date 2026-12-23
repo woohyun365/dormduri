@@ -29,6 +29,7 @@ const TAGS = {
       'infra-rehearsal',
       'infra-release',
       'infra-tooling',
+      'infra-load-test',
     ].map((name) => [name, ['scope:infra', 'type:tooling']]),
   ),
   '@repo/legal-contract': ['scope:legal', 'type:contract'],
@@ -36,9 +37,13 @@ const TAGS = {
   '@repo/profile-contract': ['scope:profile', 'type:contract'],
   '@repo/profile-util': ['scope:profile', 'type:util'],
   '@repo/account-contract': ['scope:account', 'type:contract'],
+  '@repo/account-data-access': ['scope:account', 'type:data-access-api'],
   '@repo/retention-data-access': ['scope:retention', 'type:data-access-api'],
   '@repo/safety-contract': ['scope:safety', 'type:contract'],
+  '@repo/safety-util': ['scope:safety', 'type:util'],
   '@repo/notifications-contract': ['scope:notifications', 'type:contract'],
+  '@repo/notifications-data-access': ['scope:notifications', 'type:data-access-api'],
+  '@repo/support-data-access': ['scope:support', 'type:data-access-api'],
   '@repo/shared': ['scope:shared', 'type:contract'],
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
@@ -81,10 +86,32 @@ const WORKSPACE_EDGES = [
   ['backoffice-api', '@repo/retention-data-access'],
   ['@repo/safety-contract', '@repo/eslint-config'],
   ['@repo/safety-contract', '@repo/tsconfig', 'implicit'],
+  ['@repo/safety-util', '@repo/eslint-config'],
+  ['@repo/safety-util', '@repo/safety-contract'],
+  ['@repo/safety-util', '@repo/tsconfig', 'implicit'],
   ['api', '@repo/safety-contract'],
   ['web', '@repo/safety-contract'],
+  ['api', '@repo/safety-util'],
+  ['web', '@repo/notifications-contract'],
   ['@repo/notifications-contract', '@repo/eslint-config'],
   ['@repo/notifications-contract', '@repo/tsconfig', 'implicit'],
+  ['@repo/notifications-data-access', '@repo/eslint-config'],
+  ['@repo/notifications-data-access', '@repo/database'],
+  ['@repo/notifications-data-access', '@repo/notifications-contract'],
+  ['@repo/notifications-data-access', '@repo/tsconfig', 'implicit'],
+  ['api', '@repo/notifications-contract'],
+  ['api', '@repo/notifications-data-access'],
+  ['backoffice-api', '@repo/notifications-data-access'],
+  ['@repo/support-data-access', '@repo/eslint-config'],
+  ['@repo/support-data-access', '@repo/database'],
+  ['@repo/support-data-access', '@repo/tsconfig', 'implicit'],
+  ['api', '@repo/support-data-access'],
+  ['backoffice-api', '@repo/support-data-access'],
+  ['@repo/account-data-access', '@repo/eslint-config'],
+  ['@repo/account-data-access', '@repo/account-contract'],
+  ['@repo/account-data-access', '@repo/database'],
+  ['@repo/account-data-access', '@repo/tsconfig', 'implicit'],
+  ['backoffice-api', '@repo/account-data-access'],
   ['@repo/shared', '@repo/eslint-config'],
   ['@repo/shared', '@repo/account-contract'],
   ['@repo/shared', '@repo/legal-contract'],
@@ -119,6 +146,7 @@ const WORKSPACE_EDGES = [
   ['infra-tooling', 'infra-user-host'],
   ['infra-tooling', 'infra-backoffice-host'],
   ['infra-tooling', 'infra-observability'],
+  ['infra-tooling', 'infra-load-test'],
   ['infra-user-host', 'infra-tooling'],
   ['infra-user-host', 'infra-tooling', 'dynamic'],
   ['infra-user-host', 'infra-release'],
@@ -135,6 +163,8 @@ const WORKSPACE_EDGES = [
   ['infra-rehearsal', 'repo-artifacts'],
   ['infra-rehearsal', 'infra-tooling'],
   ['infra-release', 'infra-user-host'],
+  ['infra-load-test', 'infra-user-host'],
+  ['infra-load-test', 'infra-rehearsal'],
   ['ops-tooling', 'repo-artifacts'],
   ['ops-tooling', 'ci-tooling'],
   ['ops-tooling', 'repo-contracts'],
@@ -167,7 +197,18 @@ const MANIFESTS = {
     },
   },
   '@repo/safety-contract': { dependencies: { zod: '^4' } },
+  '@repo/safety-util': { dependencies: { '@repo/safety-contract': 'workspace:*' } },
   '@repo/notifications-contract': { dependencies: { zod: '^4' } },
+  '@repo/notifications-data-access': {
+    dependencies: {
+      '@repo/database': 'workspace:*',
+      '@repo/notifications-contract': 'workspace:*',
+    },
+  },
+  '@repo/support-data-access': { dependencies: { '@repo/database': 'workspace:*' } },
+  '@repo/account-data-access': {
+    dependencies: { '@repo/account-contract': 'workspace:*', '@repo/database': 'workspace:*' },
+  },
   '@repo/shared': {
     dependencies: {
       '@repo/account-contract': 'workspace:*',
@@ -358,6 +399,77 @@ test('the retention data-access library may use the account contract and the dat
       '@repo/retention-data-access [scope:retention] may not depend on @repo/profile-contract [scope:profile,type:contract] (static)',
       '@repo/retention-data-access [scope:retention] may not depend on @repo/shared [scope:shared,type:contract] (static)',
       'web [type:app-web] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
+    ],
+  );
+});
+
+// The notifications writer is the one library both API apps share for notifications (docs/architecture/decisions/infra.md
+// infra.arch.code-unit). The user Web reads notifications through the contract only.
+test('the notifications data-access library may use its contract and the database package, and only the API apps may use it', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['backoffice-api', '@repo/notifications-data-access'],
+          ['@repo/notifications-data-access', '@repo/retention-data-access'],
+          ['@repo/notifications-data-access', '@repo/shared'],
+          ['web', '@repo/notifications-data-access'],
+        ],
+      }),
+    ),
+    [
+      '@repo/notifications-data-access [scope:notifications] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
+      '@repo/notifications-data-access [scope:notifications] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+      '@repo/notifications-data-access [type:data-access-api] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
+      'web [type:app-web] may not depend on @repo/notifications-data-access [scope:notifications,type:data-access-api] (static)',
+    ],
+  );
+});
+
+// The support library is the one place of the ticket status rules both API apps apply (docs/architecture/decisions/infra.md
+// infra.arch.code-unit). An app joins it with the notifications writer; the two libraries do not know each other.
+test('the support data-access library may use the database package only, and only the API apps may use it', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['@repo/support-data-access', '@repo/notifications-data-access'],
+          ['@repo/support-data-access', '@repo/shared'],
+          ['web', '@repo/support-data-access'],
+        ],
+      }),
+    ),
+    [
+      '@repo/support-data-access [scope:support] may not depend on @repo/notifications-data-access [scope:notifications,type:data-access-api] (static)',
+      '@repo/support-data-access [scope:support] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+      '@repo/support-data-access [type:data-access-api] may not depend on @repo/notifications-data-access [scope:notifications,type:data-access-api] (static)',
+      'web [type:app-web] may not depend on @repo/support-data-access [scope:support,type:data-access-api] (static)',
+    ],
+  );
+});
+
+// The account library reads members for the backoffice API. The account contract shares its scope, not its type: a contract never
+// reaches the library, so no Web gets the database through it.
+test('the account data-access library may use its contract and the database, and no Web or contract may use it', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['@repo/account-data-access', '@repo/shared'],
+          ['@repo/account-contract', '@repo/account-data-access'],
+          ['web', '@repo/account-data-access'],
+          ['backoffice-web', '@repo/account-data-access'],
+        ],
+      }),
+    ),
+    [
+      '@repo/account-contract [type:contract] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
+      '@repo/account-data-access [scope:account] may not depend on @repo/shared [scope:shared,type:contract] (static)',
+      'backoffice-web [type:app-web] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
+      'web [type:app-web] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
     ],
   );
 });

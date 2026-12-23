@@ -756,6 +756,50 @@ exports[`rollout HTTP contract > legacy exact invalid envelope and no service: N
 }
 `;
 
+exports[`rollout HTTP contract > legacy exact invalid envelope and no service: NotificationsController.listNotificatio… 1`] = `
+{
+  "code": "INVALID_QUERY",
+  "details": [
+    {
+      "code": "unrecognized_keys",
+      "message": "알 수 없는 쿼리 항목가 포함되어 있습니다: extra",
+      "path": "",
+      "sourceMessage": "Unrecognized key: "extra"",
+    },
+  ],
+  "error": "알림 목록 요청이 올바르지 않습니다.",
+  "fieldErrors": {},
+  "formErrors": [
+    "알 수 없는 쿼리 항목가 포함되어 있습니다: extra",
+  ],
+  "path": "/api/notifications?filter=UNREAD&limit=5&extra=true",
+  "statusCode": 400,
+  "success": false,
+}
+`;
+
+exports[`rollout HTTP contract > legacy exact invalid envelope and no service: NotificationsController.markManyRead 1`] = `
+{
+  "code": "INVALID_REQUEST_BODY",
+  "details": [
+    {
+      "code": "unrecognized_keys",
+      "message": "알 수 없는 필드가 포함되어 있습니다: extra",
+      "path": "",
+      "sourceMessage": "Unrecognized key: "extra"",
+    },
+  ],
+  "error": "알림 읽음 요청 본문이 올바르지 않습니다.",
+  "fieldErrors": {},
+  "formErrors": [
+    "알 수 없는 필드가 포함되어 있습니다: extra",
+  ],
+  "path": "/api/notifications/read",
+  "statusCode": 400,
+  "success": false,
+}
+`;
+
 exports[`rollout HTTP contract > legacy exact invalid envelope and no service: RegistrationController.signup 1`] = `
 {
   "code": "INVALID_REQUEST_BODY",
@@ -817,6 +861,30 @@ exports[`rollout HTTP contract > legacy exact invalid envelope and no service: R
     "알 수 없는 필드가 포함되어 있습니다: extra",
   ],
   "path": "/api/reports",
+  "statusCode": 400,
+  "success": false,
+}
+`;
+
+exports[`rollout HTTP contract > legacy exact invalid envelope and no service: ReportController.getOwn 1`] = `
+{
+  "code": "INVALID_REPORT_ID",
+  "details": [
+    {
+      "code": "too_small",
+      "message": "최소 허용 기준보다 작습니다.",
+      "path": "reportId",
+      "sourceMessage": "Too small: expected string to have >=1 characters",
+    },
+  ],
+  "error": "신고 접수 ID가 올바르지 않습니다.",
+  "fieldErrors": {
+    "reportId": [
+      "최소 허용 기준보다 작습니다.",
+    ],
+  },
+  "formErrors": [],
+  "path": "/api/reports/%20",
   "statusCode": 400,
   "success": false,
 }
@@ -958,7 +1026,7 @@ exports[`rollout HTTP contract > legacy exact invalid envelope and no service: S
 }
 `;
 
-exports[`rollout HTTP contract > legacy exact invalid envelope and no service: SupportController.turnOffOwnEmailReplies 1`] = `
+exports[`rollout HTTP contract > legacy exact invalid envelope and no service: SupportController.setOwnEmailReplies 1`] = `
 {
   "code": "INVALID_REQUEST_BODY",
   "details": [
@@ -969,7 +1037,7 @@ exports[`rollout HTTP contract > legacy exact invalid envelope and no service: S
       "sourceMessage": "Unrecognized key: "extra"",
     },
   ],
-  "error": "메일 답변 끄기 요청 본문이 올바르지 않습니다.",
+  "error": "메일 답변 설정 요청 본문이 올바르지 않습니다.",
   "fieldErrors": {},
   "formErrors": [
     "알 수 없는 필드가 포함되어 있습니다: extra",
@@ -1802,6 +1870,34 @@ exports[`rollout HTTP contract > legacy missing body: MatchesController.createRe
 }
 `;
 
+exports[`rollout HTTP contract > legacy missing body: NotificationsController.markManyRead 1`] = `
+{
+  "body": {
+    "code": "INVALID_REQUEST_BODY",
+    "details": [
+      {
+        "code": "invalid_type",
+        "message": "필수 값이 누락되었습니다.",
+        "path": "notificationIds",
+        "sourceMessage": "필수 값이 누락되었습니다.",
+      },
+    ],
+    "error": "알림 읽음 요청 본문이 올바르지 않습니다.",
+    "fieldErrors": {
+      "notificationIds": [
+        "필수 값이 누락되었습니다.",
+      ],
+    },
+    "formErrors": [],
+    "path": "/api/notifications/read",
+    "statusCode": 400,
+    "success": false,
+  },
+  "calls": [],
+  "status": 400,
+}
+`;
+
 exports[`rollout HTTP contract > legacy missing body: RegistrationController.signup 1`] = `
 {
   "body": {
@@ -1909,22 +2005,22 @@ exports[`rollout HTTP contract > legacy missing body: ReportController.create 1`
 }
 `;
 
-exports[`rollout HTTP contract > legacy missing body: SupportController.turnOffOwnEmailReplies 1`] = `
+exports[`rollout HTTP contract > legacy missing body: SupportController.setOwnEmailReplies 1`] = `
 {
   "body": {
     "code": "INVALID_REQUEST_BODY",
     "details": [
       {
-        "code": "invalid_value",
-        "message": "허용되지 않는 값입니다.",
+        "code": "invalid_type",
+        "message": "필수 값이 누락되었습니다.",
         "path": "emailReplyConsent",
-        "sourceMessage": "Invalid input: expected false",
+        "sourceMessage": "필수 값이 누락되었습니다.",
       },
     ],
-    "error": "메일 답변 끄기 요청 본문이 올바르지 않습니다.",
+    "error": "메일 답변 설정 요청 본문이 올바르지 않습니다.",
     "fieldErrors": {
       "emailReplyConsent": [
-        "허용되지 않는 값입니다.",
+        "필수 값이 누락되었습니다.",
       ],
     },
     "formErrors": [],
@@ -2017,7 +2113,7 @@ exports[`rollout HTTP contract > legacy path first for every input combination: 
 }
 `;
 
-exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.turnOffOwnEmailReplies 1`] = `
+exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.setOwnEmailReplies 1`] = `
 {
   "code": "INVALID_SUPPORT_TICKET_ID",
   "details": [
@@ -2041,7 +2137,7 @@ exports[`rollout HTTP contract > legacy path first for every input combination: 
 }
 `;
 
-exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.turnOffOwnEmailReplies 2`] = `
+exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.setOwnEmailReplies 2`] = `
 {
   "code": "INVALID_SUPPORT_TICKET_ID",
   "details": [
@@ -2065,7 +2161,7 @@ exports[`rollout HTTP contract > legacy path first for every input combination: 
 }
 `;
 
-exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.turnOffOwnEmailReplies 3`] = `
+exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.setOwnEmailReplies 3`] = `
 {
   "code": "INVALID_SUPPORT_TICKET_ID",
   "details": [
@@ -2089,7 +2185,7 @@ exports[`rollout HTTP contract > legacy path first for every input combination: 
 }
 `;
 
-exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.turnOffOwnEmailReplies 4`] = `
+exports[`rollout HTTP contract > legacy path first for every input combination: SupportController.setOwnEmailReplies 4`] = `
 {
   "code": "INVALID_SUPPORT_TICKET_ID",
   "details": [

@@ -13,6 +13,7 @@
 - `http/`: controller/filter/error/request parsing 공통 primitive다. 제품별 error code/schema는 owning domain 또는 pure shared vocabulary가 소유한다.
 - `security/`: opaque HMAC token, stable JSON serialization 같은 reusable crypto/serialization primitive다. 제품별 token lifecycle/state machine은 owning domain이 소유한다.
 - `time/`: KST local-date helper 같은 domain-neutral date primitive를 제공한다.
+- `cache/SharedReadCache`: 공개 답을 process memory에 정한 시간만 다시 쓰고 같은 key의 겹친 읽기를 합치는 저장 class다. 무엇을 얼마나 담는지는 owning domain의 cache class가 정한다.
 - `domain-context/`: route metadata key/setter/narrowing helper만 제공한다. 실제 requirement vocabulary와 guard behavior는 owning domain이 소유한다.
 
 ## Directory responsibilities
@@ -54,6 +55,7 @@ Platform boundary는 `apps/api/test/architecture/platform/`의 module, Prisma, m
 - Zod request validation issue formatting: `http/zod-request*.ts`.
 - Opaque HMAC token primitive or stable JSON serialization: `security/opaque-hmac-token.ts`, `security/stable-json.ts`.
 - KST local-date helper: `time/kst-date.ts`.
+- Process memory read cache storage: `cache/shared-read.cache.ts`.
 - Generic route context metadata primitive: `domain-context/domain-context.decorator.ts`.
 - Domain requirement type/guard behavior: owning domain under `chat/context`, `matches/context`, `season-participants/context`; not platform.
 

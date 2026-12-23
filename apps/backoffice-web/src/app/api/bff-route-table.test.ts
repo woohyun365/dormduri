@@ -106,6 +106,27 @@ const LEGAL_VERSION = {
   approvedByAccountId: ID,
   selfApproved: true,
 };
+const NOTICE_CONTENT = {
+  title: '정기 점검 안내',
+  summary: '새벽에 서비스를 멈춥니다.',
+  severity: 'MAINTENANCE',
+  expiresAt: '2026-11-24T19:00:00.000Z',
+  maintenanceStartsAt: '2026-11-24T17:00:00.000Z',
+  maintenanceEndsAt: '2026-11-24T19:00:00.000Z',
+  body: '점검 동안 로그인과 매칭을 쓸 수 없습니다.',
+};
+const NOTICE = {
+  ...NOTICE_CONTENT,
+  id: ID,
+  status: 'DRAFT',
+  revision: 1,
+  publishedAt: null,
+  withdrawnAt: null,
+  createdByName: '콘텐츠 운영자',
+  updatedByName: '콘텐츠 운영자',
+  createdAt: NOW,
+  updatedAt: NOW,
+};
 
 interface RouteSpec {
   readonly access: 'public' | 'session';
@@ -328,6 +349,63 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     access: 'session',
     upstream: `/legal/requests/${ID}/cancel`,
     upstreamBody: { ...LEGAL_REQUEST, status: 'CANCELLED' },
+  },
+  notices: {
+    access: 'session',
+    upstream: '/notices',
+    body: { ...NOTICE_CONTENT, publishedAt: null },
+    upstreamBody: { notice: NOTICE },
+  },
+  'notices/[noticeId]': {
+    access: 'session',
+    upstream: `/notices/${ID}`,
+    upstreamMethod: 'PUT',
+    body: { ...NOTICE_CONTENT, publishedAt: null, revision: 1 },
+    upstreamBody: { notice: { ...NOTICE, revision: 2 } },
+  },
+  'notices/[noticeId]/discard': {
+    access: 'session',
+    upstream: `/notices/${ID}/discard`,
+    body: { revision: 2 },
+  },
+  'notices/[noticeId]/publish': {
+    access: 'session',
+    upstream: `/notices/${ID}/publish`,
+    body: { revision: 2, publishedAt: null },
+    upstreamBody: { notice: { ...NOTICE, status: 'PUBLISHED', revision: 3, publishedAt: NOW } },
+  },
+  'notices/[noticeId]/cancel-schedule': {
+    access: 'session',
+    upstream: `/notices/${ID}/cancel-schedule`,
+    body: { revision: 3 },
+    upstreamBody: { notice: { ...NOTICE, revision: 4, publishedAt: NOW } },
+  },
+  'notices/[noticeId]/published': {
+    access: 'session',
+    upstream: `/notices/${ID}/published`,
+    upstreamMethod: 'PUT',
+    body: { ...NOTICE_CONTENT, revision: 3 },
+    upstreamBody: { notice: { ...NOTICE, status: 'PUBLISHED', revision: 4, publishedAt: NOW } },
+  },
+  'notices/[noticeId]/withdraw': {
+    access: 'session',
+    upstream: `/notices/${ID}/withdraw`,
+    body: { revision: 4 },
+    upstreamBody: {
+      notice: { ...NOTICE, status: 'WITHDRAWN', revision: 5, publishedAt: NOW, withdrawnAt: NOW },
+    },
+  },
+  'support/tickets/[ticketId]/replies': {
+    access: 'session',
+    upstream: `/support/tickets/${ID}/replies`,
+    body: { body: '확인했습니다.', status: 'WAITING_USER', expectedStatusChangedAt: NOW },
+    upstreamBody: { ticketId: ID, status: 'WAITING_USER', closedAt: null, statusChangedAt: NOW },
+  },
+  'support/tickets/[ticketId]/resolve': {
+    access: 'session',
+    upstream: `/support/tickets/${ID}/resolve`,
+    body: { status: 'CLOSED', expectedStatusChangedAt: NOW },
+    upstreamBody: { ticketId: ID, status: 'CLOSED', closedAt: NOW, statusChangedAt: NOW },
   },
 };
 

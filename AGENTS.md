@@ -25,13 +25,17 @@
 - `apps/backoffice-api`: 백오피스 NestJS API
 - `e2e`: 여러 app·DB를 잇는 최상위 흐름 workspace; app 하나의 e2e는 그 app의 `e2e/`
 - `packages/database`: Prisma schema·migration·typed SQL·DB role grant와 generated client
-- `packages/account`: 계정 domain library. `packages/account/contract`는 auth·user contract schema
+- `packages/account`: 계정 domain library. `packages/account/contract`는 auth·user contract schema,
+  `packages/account/data-access`는 백오피스 API가 쓰는 회원 찾기·상세 읽기
 - `packages/legal`: Legal domain library. `packages/legal/contract`는 Legal contract schema, `packages/legal/util`은 판 계산·대조·digest 순수 규칙
-- `packages/notifications`: 알림 domain library. `packages/notifications/contract`는 회원 알림함 contract schema
+- `packages/notifications`: 알림 domain library. `packages/notifications/contract`는 회원 알림함 contract schema,
+  `packages/notifications/data-access`는 두 API가 함께 쓰는 알림 writer
+- `packages/support`: 문의 domain library. `packages/support/data-access`는 두 API가 함께 쓰는 문의 상태 규칙과 답변·해결·닫기 함수
 - `packages/profile`: 프로필 domain library. `packages/profile/contract`는 profile contract와 성별·캠퍼스·단과대·생활 습관 schema,
   `packages/profile/util`은 궁합 점수 순수 규칙
 - `packages/retention`: 보존 domain library. `packages/retention/data-access`는 두 API가 함께 쓰는 RRPD 봉투·key 형식·식별 HMAC·hold·payload parser
-- `packages/safety`: 신고·제재 domain library. `packages/safety/contract`는 회원 신고·조치 고지 contract schema
+- `packages/safety`: 신고·제재 domain library. `packages/safety/contract`는 회원 신고·조치 고지 contract schema,
+  `packages/safety/util`은 신고 상태·전이·회원 결과 순수 규칙
 - `packages/shared`: FE/BE 공유 contract와 schema
 - `packages/eslint-config`·`packages/tsconfig`: 공통 lint·test·build 설정
 - `docs/policies`: 제품·보안·운영 불변 정책
@@ -39,7 +43,7 @@
 - `docs/development`: 개발·CI 기준과 troubleshooting
 - `docs/runbooks`: 제품·서비스 운영 절차
 - `docs/evidence`: 개선의 측정값·설계 근거·문제 해결 기록(사람 대상, 규칙 owner 아님)
-- `infra`: 구성 요소(`user-host`·`backoffice-host`·`observability`·`aws`·`database`·`rehearsal`·`release`·`tooling`)마다 설정·
+- `infra`: 구성 요소(`user-host`·`backoffice-host`·`observability`·`aws`·`database`·`rehearsal`·`load-test`·`release`·`tooling`)마다 설정·
   script·계약 test·기술 절차 runbook과 Nx project; 지금 적용한 운영 환경과 서버·도메인·메일 비용(식별자 없음)은 `infra/README.md`
 - 로컬 infra 환경 선택: `infra/rehearsal/runbooks/local-environments.md`에서 OrbStack·독립 Linux VM의 용도와 증거 경계를 확인한다.
 - `scripts`: CI·검증·artifact·infra 자동화. `agents`를 뺀 하위 디렉터리마다 Nx 도구 project(`project.json`)이고, `ci`는 CI 파이프라인

@@ -29,7 +29,6 @@ export type RetentionGroupId =
   | 'G18'
   | 'G19'
   | 'G20'
-  | 'G21'
   | 'G22'
   | 'G23'
   | 'G24';
@@ -64,7 +63,7 @@ export type RetentionPeriod =
   /** The period is owned by another app's or library's settings (the backoffice API, the Socket.IO adapter). */
   | { readonly kind: 'app-setting'; readonly owner: string };
 
-export type RetentionEvent = 'account-withdrawal' | 'mail-sent';
+export type RetentionEvent = 'account-withdrawal' | 'mail-sent' | 'notification-published';
 
 /**
  * What a disposal query selects by.
@@ -97,7 +96,9 @@ export type RetentionTaskName =
   | 'auth-login-attempt'
   | 'auth-security-event'
   | 'auth-verification-mail'
-  | 'auth-realtime-ticket';
+  | 'auth-realtime-ticket'
+  | 'support-ticket'
+  | 'support-incident-ticket';
 
 /** Work issues of the disposal code that does not exist yet. */
 export type RetentionWorkIssue = 1219 | 1220;

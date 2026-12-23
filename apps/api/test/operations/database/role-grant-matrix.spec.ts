@@ -88,12 +88,15 @@ const ADMIN_RETENTION_DELETE_TABLES = [
 const USER_API_ROLES = ['app_runtime', 'retention_worker', 'retention_disclosure'] as const;
 // Backoffice-owned content tables (notices, FAQs) where backoffice_runtime may delete rows. The notice and FAQ
 // features add theirs; every other table outside the admin tables is deleted by retention_worker only.
-const BACKOFFICE_CONTENT_TABLES: readonly string[] = [];
+const BACKOFFICE_CONTENT_TABLES: readonly string[] = ['GlobalNotice'];
+// Hashes of a member's request IP and browser; an operator sees neither (operator-access.md OA-R12).
+// "LegalAcceptanceRecord" names the IP hash `ipHash`.
+const REQUEST_HASH_COLUMNS = ['requestIpHash', 'ipHash', 'userAgentHash'];
 
 /**
  * Grants the backoffice roles must never get outside the admin tables (decision D-BOF4, operator-access.md
- * OA-R11·OA-R12): RRPD tables, secret class columns, deletes outside the backoffice content tables, updates or
- * deletes of append-only records, and any backoffice_retention grant. Inside the admin tables the cases above
+ * OA-R11·OA-R12): RRPD tables, secret class columns, the request IP and browser hashes, deletes outside the backoffice
+ * content tables, updates or deletes of append-only records, and any backoffice_retention grant. Inside the admin tables the cases above
  * guard credentials and cleanup. Returns one line per broken row.
  */
 function backofficeGrantViolations(
@@ -119,6 +122,15 @@ function backofficeGrantViolations(
         ? secret.length > 0 && !tokens.includes('-secret')
         : tokens.some((column) => secret.includes(column));
     if (reachesSecret) violations.push(`secret column: ${label}`);
+    // A row without columns or with exclusions only covers every column of its table, and no class excludes these.
+    const requestHashes = classes.filter(
+      ({ table, column }) => table === row.table && REQUEST_HASH_COLUMNS.includes(column),
+    );
+    const reachesRequestHash =
+      tokens.length === 0 || tokens.every((token) => token.startsWith('-'))
+        ? requestHashes.some(({ columnClass }) => !tokens.includes(`-${columnClass}`))
+        : tokens.some((column) => REQUEST_HASH_COLUMNS.includes(column));
+    if (reachesRequestHash) violations.push(`request hash column: ${label}`);
     if (row.privileges.includes('DELETE') && !BACKOFFICE_CONTENT_TABLES.includes(row.table)) {
       violations.push(`delete outside content tables: ${label}`);
     }
@@ -439,6 +451,16 @@ describe('DB role grant table', () => {
     }
   });
 
+  it('사용자 API는 공지를 읽기만 하고, 닫기 기록은 읽고 더하기만 한다', () => {
+    // The backoffice owns notice writes. A member closes a notice once; the deletion worker removes the rows.
+    expect(rowsFor('GlobalNotice', 'app_runtime').map(describeRow)).toEqual([
+      'GlobalNotice,app_runtime,SELECT,',
+    ]);
+    expect(rowsFor('NoticeDismissal', 'app_runtime').map(describeRow)).toEqual([
+      'NoticeDismissal,app_runtime,SELECT INSERT,',
+    ]);
+  });
+
   it('worker·disclosure·backoffice는 정한 범위 밖 권한을 받지 않는다', () => {
     // The worker credential reaches AuthMailOutboxEvent to end a deleted member's queued legal revision notice
     // mails in the deletion transaction and to delete verification mail rows after 90 days (data-retention.md,
@@ -462,6 +484,8 @@ describe('DB role grant table', () => {
       'Season,retention_worker,SELECT,id seasonEndDate',
       'UserDismissedNotice,retention_worker,SELECT,userId',
       'UserDismissedNotice,retention_worker,DELETE,',
+      'NoticeDismissal,retention_worker,SELECT,userId',
+      'NoticeDismissal,retention_worker,DELETE,',
       'UserBookmark,retention_worker,SELECT,id seasonId',
       'UserBookmark,retention_worker,DELETE,',
       'UserBlock,retention_worker,SELECT,id blockerUserId blockedUserId unblockedAt',
@@ -476,12 +500,8 @@ describe('DB role grant table', () => {
       'ActiveMatch,retention_worker,DELETE,',
       'UserNotification,retention_worker,SELECT,id readAt createdAt',
       'UserNotification,retention_worker,DELETE,',
-      'NotificationCampaign,retention_worker,SELECT,id createdAt',
-      'NotificationCampaign,retention_worker,DELETE,',
       'ChatRealtimeOutboxEvent,retention_worker,INSERT DELETE,',
       'ChatRealtimeOutboxEvent,retention_worker,SELECT,id eventType aggregateType aggregateId',
-      'OperatorAlert,retention_worker,SELECT,id createdAt',
-      'OperatorAlert,retention_worker,DELETE,',
       'AuthMailOutboxEvent,retention_worker,SELECT,id targetUserId mailKind status completedAt expiresAt',
       'AuthMailOutboxEvent,retention_worker,UPDATE,status payloadCiphertext payloadIv payloadAuthTag completedAt updatedAt',
       'AuthMailOutboxEvent,retention_worker,DELETE,',
@@ -513,8 +533,12 @@ describe('DB role grant table', () => {
     expect(rowsFor('DataDisposalRecord', 'app_runtime')).toEqual([]);
     // Backoffice roles reach the admin tables; other tables arrive per feature, each adding only the tables, columns and
     // actions its production call sites use (infra/database/README.md, new role step; decision D-BOF4). The next case
-    // bounds what any feature may add. The legal feature adds the legal drafts and versions, never "UserAccount"; the
-    // operations overview and queue collector read the queue state and time columns of tickets and reports only.
+    // bounds what any feature may add. The legal feature adds the legal drafts and versions and reads no member; the
+    // operations overview and queue collector read the queue state and time columns of reports only; the notice feature
+    // writes notices and deletes drafts, and never reads who closed one ("NoticeDismissal"); the support feature reads
+    // tickets and their messages, moves the state and time columns, and adds messages and member notifications. It reads
+    // no notification payload or read time and no mail consent, and deletes none of them. The member lookup reads only the
+    // columns its answer or its conditions name, and the row id Prisma always reads: no request IP or browser hash, no academic value and no write.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
@@ -522,10 +546,24 @@ describe('DB role grant table', () => {
         .map(describeRow),
     ).toEqual([
       'ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt',
-      'SupportTicket,backoffice_runtime,SELECT,status lastMessageAt',
+      'SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt closedAt createdAt',
+      'SupportTicket,backoffice_runtime,UPDATE,status statusChangedAt closedAt lastMessageAt updatedAt',
+      'SupportTicketMessage,backoffice_runtime,SELECT INSERT,',
       'LegalDocumentVersion,backoffice_runtime,SELECT INSERT,',
       'LegalDocumentVersion,backoffice_runtime,UPDATE,withdrawnAt updatedAt',
       'LegalDocumentDraft,backoffice_runtime,SELECT INSERT UPDATE,',
+      'GlobalNotice,backoffice_runtime,SELECT INSERT UPDATE DELETE,',
+      'UserNotification,backoffice_runtime,SELECT,id recipientUserId sourceEventKey',
+      'UserNotification,backoffice_runtime,INSERT,',
+      'NotificationOutboxEvent,backoffice_runtime,SELECT,id',
+      'NotificationOutboxEvent,backoffice_runtime,INSERT,',
+      'UserAccount,backoffice_runtime,SELECT,id email emailNormalized emailVerifiedAt status suspendedUntil kind deletedAt createdAt',
+      'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType createdAt',
+      'UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized',
+      'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType previousNickname nextNickname changedAt',
+      'UserAcademicIdentityChangeEvent,backoffice_runtime,SELECT,id userId source actorType changedAt',
+      'LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUntil lastFailedAt',
+      'AuthSecurityEvent,backoffice_runtime,SELECT,id type severity targetUserId emailHash createdAt',
     ]);
     expect(
       matrix
@@ -575,6 +613,23 @@ describe('DB role grant table', () => {
       ],
       [forbidden(secretTable.table, 'backoffice_runtime', ['SELECT']), 'secret column'],
       [forbidden(secretTable.table, 'backoffice_runtime', ['SELECT'], '-content'), 'secret column'],
+      [
+        forbidden('AuthSecurityEvent', 'backoffice_runtime', ['SELECT'], 'id requestIpHash'),
+        'request hash column',
+      ],
+      [
+        forbidden('AuthSecurityEvent', 'backoffice_runtime', ['SELECT'], 'userAgentHash'),
+        'request hash column',
+      ],
+      [forbidden('AuthSecurityEvent', 'backoffice_runtime', ['SELECT']), 'request hash column'],
+      [
+        forbidden('LegalAcceptanceRecord', 'backoffice_runtime', ['SELECT'], 'id ipHash'),
+        'request hash column',
+      ],
+      [
+        forbidden('AuthSecurityEvent', 'backoffice_runtime', ['SELECT'], '-secret -content'),
+        'request hash column',
+      ],
       [
         forbidden('SupportTicket', 'backoffice_runtime', ['DELETE']),
         'delete outside content tables',

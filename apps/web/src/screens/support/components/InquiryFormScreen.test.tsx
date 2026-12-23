@@ -1,0 +1,105 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { InquiryAddress } from '../model/inquiryAddress';
+import { inquiryFormCopy } from '../model/supportCopy';
+import { InquiryFormScreen } from './InquiryFormScreen';
+
+const plain: InquiryAddress = { category: null, appeal: null, related: null, faq: null };
+const reportAppeal: InquiryAddress = {
+  ...plain,
+  category: 'APPEAL',
+  appeal: 'REPORT_RESULT',
+  related: 'r3',
+};
+const copy = inquiryFormCopy;
+const send = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+// An appeal is the same form opened with its record in the address (Owner OUX-Q3): the kind is fixed, and an appeal
+// against a report's result starts with its kind picked (APPEAL with REPORT_RESULT).
+describe('InquiryFormScreen', () => {
+  it("starts an appeal against a report's result with its kind picked and no other kind of inquiry", () => {
+    render(<InquiryFormScreen unreadCount={0} address={reportAppeal} />);
+
+    expect(screen.getByRole('heading', { level: 1, name: copy.appealTitle })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: copy.related.report.label })).toHaveTextContent(
+      copy.related.report.detail,
+    );
+    expect(screen.getByRole('combobox', { name: copy.appealCategory })).toHaveTextContent(
+      '신고 처리 결과',
+    );
+    expect(screen.queryByRole('combobox', { name: copy.category })).toBeNull();
+  });
+
+  it('leaves the kind of an appeal against a measure to the member', () => {
+    render(<InquiryFormScreen unreadCount={0} address={{ ...reportAppeal, appeal: null }} />);
+
+    expect(screen.getByRole('region', { name: copy.related.measure.label })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: copy.appealCategory })).toHaveTextContent(
+      copy.appealCategoryPlaceholder,
+    );
+  });
+
+  it('says each missing field under itself, takes the focus to the first and sends nothing', () => {
+    const onSubmit = vi.fn();
+    render(<InquiryFormScreen unreadCount={0} address={plain} onSubmit={onSubmit} />);
+
+    send(copy.submit);
+
+    for (const words of [copy.categoryMissing, copy.subjectMissing, copy.bodyMissing]) {
+      expect(screen.getByText(words)).toBeVisible();
+    }
+    expect(screen.getByRole('combobox', { name: copy.category })).toHaveFocus();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('sends the filled form, the mailed answer only when the member asked for it', () => {
+    const onSubmit = vi.fn();
+    render(
+      <InquiryFormScreen
+        unreadCount={0}
+        address={{ ...plain, category: 'SEASON' }}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    fireEvent.change(screen.getByRole('textbox', { name: copy.subject }), {
+      target: { value: '제목' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: copy.body }), {
+      target: { value: '본문' },
+    });
+    send(copy.submit);
+    expect(onSubmit).toHaveBeenLastCalledWith({
+      category: 'SEASON',
+      appealCategory: null,
+      subject: '제목',
+      body: '본문',
+      emailReplyConsent: false,
+    });
+
+    fireEvent.click(screen.getByRole('checkbox', { name: copy.emailConsent }));
+    send(copy.submit);
+    expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ emailReplyConsent: true }));
+  });
+
+  it('keeps what was written after a refused send and moves the focus to the reason', () => {
+    const initial = { category: 'BUG', subject: '제목', body: '본문' } as const;
+    const { rerender } = render(
+      <InquiryFormScreen unreadCount={0} address={plain} initial={initial} />,
+    );
+    rerender(
+      <InquiryFormScreen
+        unreadCount={0}
+        address={plain}
+        initial={initial}
+        submit={{ status: 'limited', until: '12월 21일 오후 9:10' }}
+        focus={{ target: 'result', id: 1 }}
+      />,
+    );
+
+    const reason = screen.getByRole('alert');
+    expect(reason).toHaveTextContent('12월 21일 오후 9:10부터 다시 보낼 수 있어요');
+    expect(reason).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: copy.body })).toHaveValue('본문');
+  });
+});

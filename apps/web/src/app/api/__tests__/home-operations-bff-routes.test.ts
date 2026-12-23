@@ -11,9 +11,10 @@ function createNoticePreview(id = 'notice-1') {
     title: '운영 안내',
     summary: '서비스 운영 안내입니다.',
     severity: 'INFO',
-    relatedSeasonId: null,
     publishedAt: iso,
     expiresAt: null,
+    maintenanceStartsAt: null,
+    maintenanceEndsAt: null,
     createdAt: iso,
     updatedAt: iso,
   };

@@ -1,0 +1,75 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { useState } from 'react';
+import '@/styles/authFont';
+import type { LoadState } from '@/screens/ui/model/loadState';
+import { InquiriesScreen, type MoreRead } from '../components/InquiriesScreen';
+import type { InquiryPage } from '../model/supportRows';
+import { inquiries, moreInquiries } from './fixtures';
+
+// The member's inquiries, their read states and loading more.
+const meta = {
+  title: 'Support/Page/Inquiries',
+  component: InquiriesScreen,
+  tags: ['knu-layer', 'autodocs'],
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          '내 문의(`/support/inquiries`). 최신순과 상태, 20개씩 아래 더 보기. 행은 문의 상세로. 다음 쪽을 불러오면 새로 온 첫 행으로 초점이 감.',
+      },
+    },
+  },
+  args: {
+    inquiries: { status: 'ready', value: { rows: inquiries, hasMore: true } },
+    unreadCount: 3,
+    palette: 'dark',
+  },
+  argTypes: {
+    palette: { control: 'radio', options: ['auto', 'dark', 'light'] },
+  },
+} satisfies Meta<typeof InquiriesScreen>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const List: Story = { name: '목록' };
+export const LoadingMore: Story = { name: '더 불러오는 중', args: { more: 'pending' } };
+export const MoreFailed: Story = { name: '더 불러오지 못함', args: { more: 'failed' } };
+export const Empty: Story = {
+  name: '빈 상태',
+  args: { inquiries: { status: 'ready', value: { rows: [], hasMore: false } } },
+};
+export const Loading: Story = { name: '불러오는 중', args: { inquiries: { status: 'loading' } } };
+export const Slow: Story = { name: '느린 연결', args: { inquiries: { status: 'slow' } } };
+export const Unavailable: Story = {
+  name: '못 불러옴',
+  args: { inquiries: { status: 'unavailable' } },
+};
+
+function MoreFlowDemo(args: Parameters<typeof InquiriesScreen>[0]) {
+  const [page, setPage] = useState<LoadState<InquiryPage>>({
+    status: 'ready',
+    value: { rows: inquiries, hasMore: true },
+  });
+  const [more, setMore] = useState<MoreRead>('idle');
+  return (
+    <InquiriesScreen
+      {...args}
+      inquiries={page}
+      more={more}
+      onMore={() => {
+        setMore('pending');
+        setTimeout(() => {
+          setPage({ status: 'ready', value: { rows: moreInquiries, hasMore: false } });
+          setMore('idle');
+        }, 900);
+      }}
+    />
+  );
+}
+
+export const MoreFlow: Story = {
+  name: '흐름 · 더 보기',
+  render: (args) => <MoreFlowDemo {...args} />,
+};

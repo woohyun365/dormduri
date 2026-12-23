@@ -14,6 +14,10 @@ UserDismissedNotice,app_runtime,SELECT INSERT UPDATE DELETE,
 UserDismissedNotice,app_readonly,SELECT,-secret -content
 UserDismissedNotice,retention_worker,SELECT,userId
 UserDismissedNotice,retention_worker,DELETE,
+NoticeDismissal,app_runtime,SELECT INSERT,
+NoticeDismissal,app_readonly,SELECT,-secret -content
+NoticeDismissal,retention_worker,SELECT,userId
+NoticeDismissal,retention_worker,DELETE,
 UserBookmark,app_runtime,SELECT INSERT UPDATE DELETE,
 UserBookmark,app_readonly,SELECT,-secret -content
 UserBookmark,retention_worker,SELECT,id seasonId
@@ -35,9 +39,11 @@ SupportTicket,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt
 SupportTicket,retention_worker,DELETE,
 SupportTicket,app_readonly,SELECT,-secret -content
-SupportTicket,backoffice_runtime,SELECT,status lastMessageAt
+SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt closedAt createdAt
+SupportTicket,backoffice_runtime,UPDATE,status statusChangedAt closedAt lastMessageAt updatedAt
 SupportTicketMessage,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicketMessage,app_readonly,SELECT,-secret -content
+SupportTicketMessage,backoffice_runtime,SELECT INSERT,
 SupportFaqArticle,app_runtime,SELECT,
 SupportFaqArticle,app_readonly,SELECT,-secret -content
 SupportFaqPlacement,app_runtime,SELECT,
@@ -71,16 +77,15 @@ ConversationThreadLifecycleEvent,app_readonly,SELECT,-secret -content
 ConversationThreadMember,app_runtime,SELECT INSERT UPDATE DELETE,
 ConversationThreadMember,app_readonly,SELECT,-secret -content
 ConversationThreadMember,retention_worker,SELECT,
-GlobalNotice,app_runtime,SELECT INSERT UPDATE DELETE,
+GlobalNotice,app_runtime,SELECT,
 GlobalNotice,app_readonly,SELECT,-secret -content
+GlobalNotice,backoffice_runtime,SELECT INSERT UPDATE DELETE,
 UserNotification,app_runtime,SELECT INSERT UPDATE DELETE,
 UserNotification,app_readonly,SELECT,-secret -content
 UserNotification,retention_worker,SELECT,id readAt createdAt
 UserNotification,retention_worker,DELETE,
-NotificationCampaign,app_runtime,SELECT INSERT UPDATE DELETE,
-NotificationCampaign,app_readonly,SELECT,-secret -content
-NotificationCampaign,retention_worker,SELECT,id createdAt
-NotificationCampaign,retention_worker,DELETE,
+UserNotification,backoffice_runtime,SELECT,id recipientUserId sourceEventKey
+UserNotification,backoffice_runtime,INSERT,
 ModerationTerm,app_runtime,SELECT INSERT UPDATE DELETE,
 ModerationTerm,app_readonly,SELECT,-secret -content
 ChatRealtimeOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
@@ -92,12 +97,10 @@ ChatRealtimeEventRecipient,app_readonly,SELECT,-secret -content
 ChatRealtimeEventRecipient,retention_worker,INSERT,
 SocketIoAttachment,app_runtime,SELECT INSERT DELETE,
 SocketIoAttachment,app_readonly,SELECT,-secret -content
-OperatorAlert,app_runtime,SELECT INSERT UPDATE DELETE,
-OperatorAlert,app_readonly,SELECT,-secret -content
-OperatorAlert,retention_worker,SELECT,id createdAt
-OperatorAlert,retention_worker,DELETE,
 NotificationOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 NotificationOutboxEvent,app_readonly,SELECT,-secret -content
+NotificationOutboxEvent,backoffice_runtime,SELECT,id
+NotificationOutboxEvent,backoffice_runtime,INSERT,
 AuthMailOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 AuthMailOutboxEvent,retention_worker,SELECT,id targetUserId mailKind status completedAt expiresAt
 AuthMailOutboxEvent,retention_worker,UPDATE,status payloadCiphertext payloadIv payloadAuthTag completedAt updatedAt
@@ -105,6 +108,7 @@ AuthMailOutboxEvent,retention_worker,DELETE,
 AuthMailOutboxEvent,app_readonly,SELECT,-secret -content
 UserAccount,app_runtime,SELECT INSERT UPDATE DELETE,
 UserAccount,retention_worker,SELECT UPDATE DELETE,
+UserAccount,backoffice_runtime,SELECT,id email emailNormalized emailVerifiedAt status suspendedUntil kind deletedAt createdAt
 UserAccount,app_readonly,SELECT,-secret -content
 UserPasswordCredential,app_runtime,SELECT INSERT UPDATE DELETE,
 UserPasswordCredential,retention_worker,SELECT DELETE,
@@ -117,9 +121,11 @@ UserProfileBasics,retention_worker,SELECT DELETE,
 UserProfileBasics,app_readonly,SELECT,-secret -content
 AccountChangeEvent,app_runtime,SELECT INSERT,
 AccountChangeEvent,retention_worker,SELECT INSERT,
+AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType createdAt
 AccountChangeEvent,app_readonly,SELECT,-secret -content
 UserDisplayIdentity,app_runtime,SELECT INSERT UPDATE DELETE,
 UserDisplayIdentity,retention_worker,SELECT UPDATE,
+UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized
 UserDisplayIdentity,app_readonly,SELECT,-secret -content
 UserAcademicIdentity,app_runtime,SELECT INSERT UPDATE DELETE,
 UserAcademicIdentity,retention_worker,SELECT DELETE,
@@ -129,9 +135,11 @@ UserAcademicIdentityChangeAllowance,retention_worker,SELECT DELETE,
 UserAcademicIdentityChangeAllowance,app_readonly,SELECT,-secret -content
 UserDisplayIdentityNicknameChangeEvent,app_runtime,SELECT INSERT,
 UserDisplayIdentityNicknameChangeEvent,retention_worker,SELECT INSERT UPDATE,
+UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType previousNickname nextNickname changedAt
 UserDisplayIdentityNicknameChangeEvent,app_readonly,SELECT,-secret -content
 UserAcademicIdentityChangeEvent,app_runtime,SELECT INSERT,
 UserAcademicIdentityChangeEvent,retention_worker,SELECT UPDATE,
+UserAcademicIdentityChangeEvent,backoffice_runtime,SELECT,id userId source actorType changedAt
 UserAcademicIdentityChangeEvent,app_readonly,SELECT,-secret -content
 SeasonParticipant,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipant,retention_worker,SELECT DELETE,
@@ -157,6 +165,7 @@ SeasonMatchHistoryEntryRetentionLink,retention_worker,SELECT INSERT UPDATE,
 SeasonMatchHistoryEntryRetentionLink,app_readonly,SELECT,-secret -content
 LoginAttempt,app_runtime,SELECT INSERT UPDATE DELETE,
 LoginAttempt,retention_worker,SELECT DELETE,
+LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUntil lastFailedAt
 LoginAttempt,app_readonly,SELECT,-secret -content
 VerificationCode,app_runtime,SELECT INSERT UPDATE DELETE,
 VerificationCode,retention_worker,SELECT DELETE,
@@ -172,6 +181,7 @@ AuthRealtimeTicket,retention_worker,SELECT DELETE,
 AuthRealtimeTicket,app_readonly,SELECT,-secret -content
 AuthSecurityEvent,app_runtime,SELECT INSERT,
 AuthSecurityEvent,retention_worker,SELECT DELETE,
+AuthSecurityEvent,backoffice_runtime,SELECT,id type severity targetUserId emailHash createdAt
 AuthSecurityEvent,app_readonly,SELECT,-secret -content
 SeasonOperationAuditEvent,app_runtime,SELECT INSERT,
 SeasonOperationAuditEvent,app_readonly,SELECT,-secret -content

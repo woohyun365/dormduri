@@ -9,6 +9,8 @@ import {
   CHAT_REALTIME_REPLAY_WINDOW_DAYS,
   ONE_YEAR_DAYS,
   RETENTION_ACCESS_LOG_RETENTION_DAYS,
+  SUPPORT_INCIDENT_TICKET_RETENTION_DAYS,
+  SUPPORT_TICKET_RETENTION_DAYS,
   THREE_YEARS_DAYS,
 } from './retention-periods.js';
 import type {
@@ -192,6 +194,13 @@ export const RETENTION_MODEL_CATALOGUE = {
     policyRows: ['DR-R21'],
     privacyPolicyRows: [ACCOUNT_ACTIVE],
     rules: [atWithdrawal('delete', ['DELETE'], '탈퇴한 회원이 닫은 안내')],
+  },
+  NoticeDismissal: {
+    group: 'G05',
+    personalData: true,
+    policyRows: ['DR-R21'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    rules: [atWithdrawal('delete', ['DELETE'], '탈퇴한 회원이 닫은 공지')],
   },
 
   // G06 닉네임·학적 변경 기록
@@ -841,7 +850,8 @@ export const RETENTION_MODEL_CATALOGUE = {
     ],
   },
 
-  // G18 채팅 실시간 전달 기록
+  // G18 채팅 실시간 전달 기록. 채팅과 매칭이 닫힌 동안에는 아래 dispatcher를 등록하지 않고 새 행도 생기지 않는다.
+  // 둘 가운데 하나를 여는 변경이 이 기록을 지울 작업을 함께 등록한다(DR-R22).
   ChatRealtimeOutboxEvent: {
     group: 'G18',
     personalData: true,
@@ -882,11 +892,28 @@ export const RETENTION_MODEL_CATALOGUE = {
     privacyPolicyRows: [SUPPORT],
     rules: [
       {
-        scope: '종결 뒤 1년(신고·차단·이의 신청 분류는 3년)이 지난 문의',
+        scope: '종결 뒤 1년이 지난 일반 문의(신고·차단·이의 신청 분류 제외)',
         basis: { kind: 'column', column: 'closedAt', index: 'leading' },
-        period: { kind: 'days', days: ONE_YEAR_DAYS },
+        period: { kind: 'days', days: SUPPORT_TICKET_RETENTION_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 종결 뒤 1년'),
+        execution: {
+          kind: 'sweep-task',
+          task: 'support-ticket',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
+      },
+      {
+        scope: '종결 뒤 3년이 지난 신고·차단·이의 신청 문의',
+        basis: { kind: 'column', column: 'closedAt', index: 'leading' },
+        period: { kind: 'days', days: SUPPORT_INCIDENT_TICKET_RETENTION_DAYS },
+        action: 'delete',
+        execution: {
+          kind: 'sweep-task',
+          task: 'support-incident-ticket',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
       },
     ],
   },
@@ -919,7 +946,21 @@ export const RETENTION_MODEL_CATALOGUE = {
     personalData: true,
     policyRows: ['DR-R22'],
     privacyPolicyRows: [INBOX],
-    rules: [withParent('UserNotification')],
+    rules: [
+      {
+        scope: '발행이 끝난 알림의 발행 대기열 행',
+        basis: { kind: 'event', event: 'notification-published' },
+        period: { kind: 'immediate' },
+        action: 'delete',
+        execution: {
+          kind: 'dispatcher',
+          owner: 'notification outbox dispatcher',
+          role: 'app_runtime',
+          privileges: ['DELETE'],
+        },
+      },
+      withParent('UserNotification'),
+    ],
   },
   SocketIoAttachment: {
     group: 'G20',
@@ -942,38 +983,6 @@ export const RETENTION_MODEL_CATALOGUE = {
           role: 'app_runtime',
           privileges: ['DELETE'],
         },
-      },
-    ],
-  },
-
-  // G21 공지 발송 작업·운영자 경보
-  NotificationCampaign: {
-    group: 'G21',
-    personalData: true,
-    policyRows: ['DR-R20'],
-    privacyPolicyRows: [INBOX],
-    rules: [
-      {
-        scope: '만든 지 1년이 지난 공지 발송 작업',
-        basis: { kind: 'column', column: 'createdAt', index: 'leading' },
-        period: { kind: 'days', days: ONE_YEAR_DAYS },
-        action: 'delete',
-        execution: noneYet(1220, '첫 공지 발송 뒤 1년'),
-      },
-    ],
-  },
-  OperatorAlert: {
-    group: 'G21',
-    personalData: true,
-    policyRows: ['DR-R20'],
-    privacyPolicyRows: [INBOX],
-    rules: [
-      {
-        scope: '만든 지 1년이 지난 운영자 경보',
-        basis: { kind: 'column', column: 'createdAt', index: 'leading' },
-        period: { kind: 'days', days: ONE_YEAR_DAYS },
-        action: 'delete',
-        execution: noneYet(1220, '첫 운영자 경보 뒤 1년'),
       },
     ],
   },

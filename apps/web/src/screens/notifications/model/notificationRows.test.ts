@@ -1,0 +1,148 @@
+import type { ReceivedNotification } from '@repo/notifications-contract';
+import { describe, expect, it } from 'vitest';
+import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
+import { notificationCopy, notificationKindLines, rowMeta } from './notificationCopy';
+import {
+  byDay,
+  notificationDay,
+  toNotificationRow,
+  type NotificationRow,
+} from './notificationRows';
+
+const occurredAt = '2026-12-22T01:00:00.000Z';
+const now = new Date('2026-12-22T01:12:00.000Z');
+const base = { id: 'n1', readAt: null, createdAt: occurredAt };
+const service = { type: 'SYSTEM', displayName: '돔두리' } as const;
+const operators = { type: 'OPERATOR', displayName: '돔두리 운영팀' } as const;
+
+const received: ReceivedNotification[] = [
+  {
+    ...base,
+    kind: 'SUPPORT_TICKET_CREATED',
+    target: { type: 'SUPPORT_TICKET', id: 't/1' },
+    payload: { status: 'OPEN', category: 'ACCOUNT', occurredAt },
+    sender: service,
+    subject: '로그인이 안 돼요',
+  },
+  {
+    ...base,
+    kind: 'SUPPORT_TICKET_REPLIED',
+    target: { type: 'SUPPORT_TICKET', id: 't/1' },
+    payload: { status: 'WAITING_USER', occurredAt },
+    sender: operators,
+    subject: null,
+  },
+  {
+    ...base,
+    kind: 'REPORT_RECEIVED',
+    target: { type: 'REPORT', id: 'r1' },
+    payload: { status: 'RECEIVED', occurredAt },
+    sender: service,
+    subject: null,
+  },
+  {
+    ...base,
+    kind: 'CHAT_THREAD_CREATED',
+    target: { type: 'CHAT_THREAD', id: 'c1' },
+    payload: { occurredAt },
+    sender: { type: 'USER', displayName: '민지' },
+    subject: null,
+  },
+];
+
+describe('a notification as a row', () => {
+  it('opens the inquiry of a support notification and names its subject and sender', () => {
+    const [created, replied] = received.map((item) => toNotificationRow(item, now));
+    expect(created).toEqual({
+      id: 'n1',
+      kind: 'SUPPORT_TICKET_CREATED',
+      subject: '로그인이 안 돼요',
+      sender: '돔두리',
+      at: '12분 전',
+      day: 'today',
+      unread: true,
+      path: '/support/inquiries/t%2F1',
+    });
+    expect(replied).toMatchObject({ sender: '돔두리 운영팀', path: '/support/inquiries/t%2F1' });
+    expect(replied?.subject).toBeUndefined();
+  });
+
+  it('opens the inquiry whose handling the operators ended', () => {
+    const resolved: ReceivedNotification = {
+      ...base,
+      kind: 'SUPPORT_TICKET_RESOLVED',
+      target: { type: 'SUPPORT_TICKET', id: 't/1' },
+      payload: { status: 'RESOLVED', occurredAt },
+      sender: operators,
+      subject: '로그인이 안 돼요',
+    };
+    expect(toNotificationRow(resolved, now)).toMatchObject({
+      kind: 'SUPPORT_TICKET_RESOLVED',
+      subject: '로그인이 안 돼요',
+      sender: '돔두리 운영팀',
+      path: '/support/inquiries/t%2F1',
+    });
+    expect(notificationKindLines.SUPPORT_TICKET_RESOLVED).toBe('문의 처리가 끝났어요');
+  });
+
+  it('opens nothing for a report or a chat, whose pages do not exist yet', () => {
+    const [, , report, chat] = received.map((item) => toNotificationRow(item, now));
+    expect(report?.path).toBeUndefined();
+    expect(chat).toMatchObject({ sender: '민지' });
+    expect(chat?.path).toBeUndefined();
+  });
+
+  it('draws a kind this build does not know as one general line', () => {
+    const row = toNotificationRow({ ...base, kind: 'UNKNOWN', readAt: occurredAt }, now);
+    expect(row).toEqual({
+      id: 'n1',
+      kind: 'UNKNOWN',
+      at: '12분 전',
+      day: 'today',
+      unread: false,
+    });
+    expect(rowMeta(row)).toBe('12분 전');
+    expect(rowMeta({ sender: '돔두리 운영팀', at: '방금' })).toBe('돔두리 운영팀 · 방금');
+  });
+
+  it('says every kind in words for members', () => {
+    const words = JSON.stringify([notificationCopy, Object.values(notificationKindLines)]);
+    expect(words).not.toMatch(INTERNAL_COPY_PATTERN);
+    expect(new Set(Object.values(notificationKindLines)).size).toBe(6);
+  });
+});
+
+describe('the day groups', () => {
+  // 2026-12-24 is a Thursday; 15:00 UTC is midnight in Korea.
+  const thursday = new Date('2026-12-24T03:00:00.000Z');
+  it.each([
+    ['2026-12-23T15:00:00.000Z', 'today'],
+    ['2026-12-23T14:59:59.999Z', 'yesterday'],
+    ['2026-12-22T14:59:59.999Z', 'week'],
+    ['2026-12-20T15:00:00.000Z', 'week'],
+    ['2026-12-20T14:59:59.999Z', 'earlier'],
+    ['2026-12-25T00:00:00.000Z', 'today'],
+  ])('puts %s under %s', (createdAt, day) => {
+    expect(notificationDay(createdAt, thursday)).toBe(day);
+  });
+
+  it('starts the week on Monday, so on a Monday yesterday is the only recent day', () => {
+    const monday = new Date('2026-12-21T03:00:00.000Z');
+    expect(notificationDay('2026-12-20T03:00:00.000Z', monday)).toBe('yesterday');
+    expect(notificationDay('2026-12-19T03:00:00.000Z', monday)).toBe('earlier');
+  });
+
+  it('keeps the order inside a day and leaves the empty days out', () => {
+    const row = (id: string, day: NotificationRow['day']): NotificationRow => ({
+      id,
+      kind: 'REPORT_RECEIVED',
+      at: '',
+      day,
+      unread: false,
+    });
+    expect(byDay([row('a', 'today'), row('b', 'today'), row('c', 'earlier')])).toEqual([
+      { day: 'today', rows: [row('a', 'today'), row('b', 'today')] },
+      { day: 'earlier', rows: [row('c', 'earlier')] },
+    ]);
+  });
+});

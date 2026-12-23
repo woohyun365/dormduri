@@ -20,6 +20,9 @@
         "../apps/web/src/screens/auth/model/reconsentCopy.ts"
       ],
       "@web/screens/auth/model/signupCopy": ["../apps/web/src/screens/auth/model/signupCopy.ts"],
+      "@web/screens/landing/model/landingCopy": [
+        "../apps/web/src/screens/landing/model/landingCopy.ts"
+      ],
       "@web/screens/legal/model/legalScreenCopy": [
         "../apps/web/src/screens/legal/model/legalScreenCopy.ts"
       ],

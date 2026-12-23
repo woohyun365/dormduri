@@ -20,7 +20,7 @@ session timezone에 맡기지 않는다. `getDatabaseNow()`도 adapter의 timest
 ## Directory responsibilities
 
 - `prisma.module.ts`: Prisma provider wiring and exports.
-- `prisma.service.ts`: runtime/worker Prisma services and database utilities. Each service opens its own pool with its own max (`DATABASE_POOL_MAX`, `RETENTION_WORKER_DATABASE_POOL_MAX`) so it stays under its LOGIN user's CONNECTION LIMIT (`infra/database/README.md` Connection budget).
+- `prisma.service.ts`: runtime/worker Prisma services and database utilities. Each service opens its own pool with its own max (`DATABASE_POOL_MAX`, `RETENTION_WORKER_DATABASE_POOL_MAX`) so it stays under its LOGIN user's CONNECTION LIMIT (`infra/database/README.md` Connection budget). A transaction waits for a free connection as long as any other query (`DATABASE_ADAPTER_CONNECT_TIMEOUT_MS`, default 5 s), not Prisma's own 2 s.
 - `serializable-transaction-retry.ts`: 재시도 사이의 대기 시간과 재시도 소진 오류.
 - `prisma-metric.definitions.ts`: PrismaModule이 등록하는 pool/retry와 table 통계 metric definition catalog.
 - `database-table-stats.service.ts`, `database-table-stats.module.ts`: 삭제·갱신이 잦은 table(`DATABASE_MAINTENANCE_TABLES`, `infra/database/README.md` 유지보수 절)의 `pg_stat_user_tables` 값을 15분마다 읽어 `api_db_table_*` gauge로 낸다. Prometheus adapter가 label 값을 소문자로 바꾸므로 exported `table` 값은 `archivejob`처럼 소문자다. Prisma client가 끊기기 전에 멈추도록 PrismaModule 밖의 module이고, 종료 때 진행 중 읽기는 상한 5초까지 기다린다.
@@ -31,7 +31,7 @@ session timezone에 맡기지 않는다. `getDatabaseNow()`도 adapter의 timest
 
 ## Serializable transaction 재시도
 
-`runSerializableTransaction`은 직렬화 충돌(SQLSTATE 40001, Prisma `P2034`)로 취소된 transaction을 처음부터 다시 실행한다. 기본은 모두
+`runSerializableTransaction`은 직렬화 충돌(SQLSTATE 40001)이나 deadlock(40P01)으로 취소된 transaction을 처음부터 다시 실행한다. 기본은 모두
 4번이고, 충돌이 아닌 오류는 다시 시도하지 않고 그대로 던진다.
 
 - 대기: 충돌 뒤 25~50ms 안에서 무작위로 기다리고, 충돌할 때마다 범위가 두 배가 된다(50~100ms, 100~200ms). PostgreSQL은 이긴 transaction이
@@ -43,6 +43,18 @@ session timezone에 맡기지 않는다. `getDatabaseNow()`도 adapter의 timest
   돌려주므로 결과에 이 code를 적는다. 보관 작업과 보관 검토 작업은 오류 message로 만든
   `SERIALIZABLE_TRANSACTION_RETRY_EXHAUSTED_ERROR`를 `lastErrorCode`에 적고, 다른 실패와 같은 재시도·수동 검토 규칙을 따른다.
 - metric: `api_prisma_transaction_retries_total`의 `retry`는 충돌마다, `exhausted`는 소진마다 1씩 는다.
+
+## Lock으로 순서를 지키는 Read Committed transaction
+
+`runReadCommittedTransaction`은 한 대상의 일이 이미 lock으로 한 줄로 서는 transaction에 쓴다. Serializable은 읽은 행이 아니라 읽은 index
+page까지 기억하므로, 서로 다른 사람의 행이 같은 page에 있으면 겹치지 않는 요청끼리도 충돌한다
+([evidence](../../../../../docs/evidence/backend/verification-concurrency-evidence.md)).
+
+- 첫 문장에서 lock을 잡는다. Read Committed는 문장마다 snapshot을 새로 잡으므로 lock을 얻은 뒤의 읽기가 앞 transaction이 commit한 값을 본다.
+- 판단에 쓰는 행은 같은 lock을 잡는 transaction만 바꾸거나, 갱신 조건(`updateMany`의 `where`)이 상태를 다시 확인해야 한다. 둘 다
+  아니면 `runSerializableTransaction`을 쓴다.
+- deadlock은 위 재시도 규칙대로 다시 시도하고, metric과 소진 응답도 같다.
+- 쓰는 파일은 `test/architecture/testing/api-acid-coverage.spec.ts`에 lock과 동시 요청 test를 등록한다.
 
 ## SQL / TypedSQL boundary
 

@@ -9,6 +9,7 @@
 - `stress:http:*`: `test/stress/http/k6/run-k6-scenario.mjs`
 - `stress:realtime:*`: `test/stress/realtime/artillery/run-artillery-scenario.mjs`
 - `stress:docker:*`, `stress:local:*`: `test/stress/docker/`의 bounded runner
+- `stress:reference:*`: `test/stress/reference/`의 참조 환경 단계 실행과 판정([README](./reference/README.md)). 부하 host에서만 돈다
 - `test:stress`: 외부 load 실행이 아니라 parser·fixture·redaction·static contract를 검증하는 Vitest lane
 
 ## 구조
@@ -34,8 +35,9 @@ apps/api/test/stress/
     run-k6-scenario.mjs           # k6 CLI + summary parser runner
   realtime/artillery/
     *.yml                         # Artillery Socket.IO scenario scripts
-    processor.cjs                 # redaction + optional ticket/ack helper hooks
+    processor.cjs                 # redaction + connection hold/ticket/ack helper hooks
     run-artillery-scenario.mjs    # Artillery CLI + summary parser runner
+  reference/                      # 일회용 AWS 참조 환경의 부하 섞음·실행기·판정기(README.md)
   reports/
     parse-k6-summary.ts           # k6 summary-export safe report parser
     parse-auth-password-capacity-summary.ts # operation별 Argon2id capacity 판정
@@ -195,4 +197,4 @@ STRESS_TARGET_URL=https://staging.example.internal STRESS_ALLOWED_HOSTS=staging.
 STRESS_TARGET_URL=http://127.0.0.1:4000 STRESS_ACTOR_TOKENS_PATH=test/stress/reports/.tmp-stress-actor-tokens.json pnpm --dir apps/api stress:realtime:smoke
 ```
 
-`stress:fixture:seed`와 `stress:fixture:reset`은 기본값에서는 DB를 변경하지 않고 guarded dry-run summary만 출력한다. 인증 기반 mix를 실행하려면 local/staging DB에 fixture를 seed하고 `stress:fixture:tokens`로 만든 artifact 경로를 `STRESS_ACTOR_TOKENS_PATH`에 지정한다. `stress:http:*`는 `k6` CLI가 설치되어 있어야 실행되며, summary-export 결과를 safe report로 변환한다. `STRESS_ACTOR_TOKENS_PATH`는 runner가 API root 기준 절대 경로로 정규화하므로 위처럼 상대 경로로 줄 수 있다. `stress:realtime:smoke`는 Artillery CLI와 actor token artifact가 있어야 실행되며, one-time realtime ticket을 runner가 사전 발급해 Socket.IO handshake auth에 주입한다. 대규모 realtime baseline/peak는 ticket-per-VU 발급/분배 전략이 별도로 필요하므로 release gate에서 다룬다.
+`stress:fixture:seed`와 `stress:fixture:reset`은 기본값에서는 DB를 변경하지 않고 guarded dry-run summary만 출력한다. 인증 기반 mix를 실행하려면 local/staging DB에 fixture를 seed하고 `stress:fixture:tokens`로 만든 artifact 경로를 `STRESS_ACTOR_TOKENS_PATH`에 지정한다. `stress:http:*`는 `k6` CLI가 설치되어 있어야 실행되며, summary-export 결과를 safe report로 변환한다. `STRESS_ACTOR_TOKENS_PATH`는 runner가 API root 기준 절대 경로로 정규화하므로 위처럼 상대 경로로 줄 수 있다. `stress:realtime:smoke`는 Artillery CLI와 actor token artifact가 있어야 실행되며, one-time realtime ticket을 runner가 사전 발급해 Socket.IO handshake auth에 주입하고 `/notifications` 연결을 1초 동안 유지한다. 채팅 시나리오는 API가 `/chat`을 등록하지 않는 동안 돌리지 않는다. 대규모 realtime baseline/peak는 ticket-per-VU 발급/분배 전략이 별도로 필요하므로 release gate에서 다룬다.

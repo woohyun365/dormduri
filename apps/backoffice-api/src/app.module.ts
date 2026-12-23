@@ -4,12 +4,15 @@ import { AdminIdentityModule } from './admin-identity/admin-identity.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { HealthController } from './health/health.controller.js';
 import { LegalModule } from './legal/legal.module.js';
+import { NoticesModule } from './notices/notices.module.js';
 import { OperationsModule } from './operations/operations.module.js';
 import {
   MetricsController,
   MetricsTokenGuard,
 } from './platform/observability/metrics.controller.js';
 import { PlatformModule, type PlatformOptions } from './platform/platform.module.js';
+import { SupportModule } from './support/support.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({})
 export class BackofficeAppModule {
@@ -22,7 +25,10 @@ export class BackofficeAppModule {
         AdminIdentityModule,
         AccessControlModule,
         LegalModule,
+        NoticesModule,
         OperationsModule,
+        SupportModule,
+        UsersModule,
       ],
       controllers: [HealthController, MetricsController],
       providers: [MetricsTokenGuard],

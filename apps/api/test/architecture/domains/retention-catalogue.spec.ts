@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AuthRetentionDisposalTasks } from '../../../src/auth/operations/cleanup/auth-retention-disposal.tasks.js';
+import { SUPPORT_TICKET_DISPOSAL_TASKS } from '../../../src/support/retention/support-ticket-disposal.tasks.js';
 import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
 import { RETENTION_MODEL_CATALOGUE } from '../../../src/retention/catalogue/retention-catalogue.models.js';
 import { RETENTION_OUTSIDE_DATABASE_CATALOGUE } from '../../../src/retention/catalogue/retention-catalogue.outside-database.js';
@@ -394,8 +395,6 @@ describe('retention catalogue', () => {
       'UserNotification: privacy policy row "알림함" not in the draft',
       'NotificationOutboxEvent: privacy policy row "알림함" not in the draft',
       'SocketIoAttachment: privacy policy row "알림함" not in the draft',
-      'NotificationCampaign: privacy policy row "알림함" not in the draft',
-      'OperatorAlert: privacy policy row "알림함" not in the draft',
     ]);
   });
 
@@ -406,14 +405,15 @@ describe('retention catalogue', () => {
   });
 
   it('names a changed period (positive control)', () => {
-    const policy = parsePolicy(policyText.replace('만든 뒤 1년', '만든 뒤 2년'));
+    const policy = parsePolicy(
+      policyText.replace('일반 문의: 종결 후 1년', '일반 문의: 종결 후 2년'),
+    );
     const privacyRows = readPrivacyRetentionTable(draft);
     privacyRows.set('차단 기록', '차단을 풀거나 둘 중 한 명이 탈퇴한 때부터 1년 보관 후 삭제');
 
     expect(findPeriodViolations(policy, privacyRows, CATALOGUE)).toEqual([
       'UserBlock: no cited privacy policy row says 3년 (풀었거나 한 명이 탈퇴한 차단)',
-      'NotificationCampaign: no cited policy row says 1년 (만든 지 1년이 지난 공지 발송 작업)',
-      'OperatorAlert: no cited policy row says 1년 (만든 지 1년이 지난 운영자 경보)',
+      'SupportTicket: no cited policy row says 1년 (종결 뒤 1년이 지난 일반 문의(신고·차단·이의 신청 분류 제외))',
     ]);
   });
 
@@ -424,14 +424,11 @@ describe('retention catalogue', () => {
       'ConversationMessage #1219',
       'ConversationThread #1220',
       'MatchRequest #1220',
-      'NotificationCampaign #1220',
-      'OperatorAlert #1220',
       'ReportCase #1220',
       'SeasonMatchHistoryEntry #1220',
       'SeasonOperationAuditEvent #1220',
       'SeasonParticipant #1220',
       'SeasonParticipantProfileHistory #1220',
-      'SupportTicket #1220',
       'UserAccount #1220',
       'UserBlock #1220',
       'UserBookmark #1219',
@@ -454,6 +451,7 @@ describe('retention catalogue', () => {
     const run = [
       ...RETENTION_CORE_DISPOSAL_TASKS,
       ...new AuthRetentionDisposalTasks(AUTH_RETENTION_SETTINGS).all,
+      ...SUPPORT_TICKET_DISPOSAL_TASKS,
     ].map((task) => task.name);
 
     expect(new Set(run).size).toBe(run.length);

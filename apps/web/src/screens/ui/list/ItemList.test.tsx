@@ -1,5 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { StatusBadge } from '../feedback';
 import { ItemList, ItemRow } from './ItemList';
 
@@ -40,5 +40,19 @@ describe('ItemRow', () => {
       <ItemRow href="/notices" title="공지" below={<a href="#appeal">이의 신청</a>} />
     );
     expect(rowWithNestedAction.props).toMatchObject({ href: '/notices' });
+  });
+
+  it('draws a row that acts in place as one button, which stays when nothing is left to do', () => {
+    const onPress = vi.fn();
+    const { rerender } = render(
+      <ItemRow title="신고가 접수됐어요" pressLabel="읽음으로 표시" onPress={onPress} unread />,
+    );
+    const button = screen.getByRole('button', { name: /신고가 접수됐어요.*읽음으로 표시/ });
+    fireEvent.click(button);
+    expect(onPress).toHaveBeenCalledOnce();
+
+    rerender(<ItemRow title="신고가 접수됐어요" pressLabel="읽음으로 표시" />);
+    expect(screen.getByRole('button', { name: '신고가 접수됐어요' })).toBe(button);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
   });
 });

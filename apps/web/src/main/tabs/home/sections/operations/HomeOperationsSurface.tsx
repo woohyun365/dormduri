@@ -1,9 +1,6 @@
-'use client';
-
 import type { ReactNode } from 'react';
-import { useHomeOperations } from '../../hooks/useHomeOperations';
-import { HomeInboxSupportSection } from './HomeInboxSupportSection';
 import { HomeNoticeSurface } from './HomeNoticeSurface';
+import { SupportCenterEntry } from './SupportCenterEntry';
 
 export type HomeOperationsSurfaces = Readonly<{
   notice: ReactNode;
@@ -15,15 +12,8 @@ export function HomeOperationsSurface({
 }: {
   children?: (surfaces: HomeOperationsSurfaces) => ReactNode;
 }) {
-  const operations = useHomeOperations();
-
   const notice = <HomeNoticeSurface />;
-  const assistance = (
-    <HomeInboxSupportSection
-      unreadNotificationCount={operations.unreadNotificationCount}
-      loadingUnreadCount={operations.loading || operations.refreshing}
-    />
-  );
+  const assistance = <SupportCenterEntry />;
 
   return children ? (
     children({ notice, assistance })

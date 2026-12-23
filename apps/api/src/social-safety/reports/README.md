@@ -1,11 +1,14 @@
 # Report intake slice
 
-`reports/`는 사용자 신고 접수 원장을 소유하는 독립 slice다. 이 slice는 intake-only이며, 운영자 review outcome, account sanction, participant visibility projection mutation은 dedicated review/enforcement/projection owners가 담당한다.
+`reports/`는 사용자 신고 접수 원장과 회원이 보는 내 신고 목록·상세를 소유하는 독립 slice다. 검토 시작과 결정, account sanction, participant visibility projection mutation은 dedicated review/enforcement/projection owners가 담당한다.
 
 ## Public boundary
 
 - `POST /api/reports`: target context, canonical report reason, optional block action, false report disclaimer를 받아 신고를 접수한다.
-- Create response는 접수 상태 `RECEIVED`만 반환한다. `UNDER_REVIEW`/`RESOLVED`는 review workflow와 notification status update owner가 소유한다.
+- Create response는 접수 상태 `RECEIVED`만 반환한다. 이미 검토 중인 신고에 합쳐진 재전송도 같다.
+- 새 신고는 회원당 24시간에 10건까지다([신고 정책](../../../../../docs/policies/incident-enforcement.md) 신고 한도). 넘으면 429 `REPORT_RATE_LIMITED`에 `retryAt`과 `Retry-After`를 준다. 합쳐진 재전송은 세지 않는다.
+- `GET /api/reports`: 본인 신고 목록. `progress`(열림·처리 완료), `seasonId` 또는 `seasonScope=OUTSIDE_SEASON`으로 거른다. 시즌 밖은 시즌이 없거나 시즌 행이 없어진 신고다.
+- `GET /api/reports/:reportId`: 본인 신고 하나의 단계·단계 시각·큰 범위 결과, 본인이 보낸 내용, 이 신고를 가리키는 가장 늦은 본인 이의 문의. 남의 신고와 없는 신고는 같은 404다.
 
 ## Target matrix
 
@@ -24,23 +27,22 @@
 - `application/report-intake.service.ts`: HTTP-facing thin facade.
 - `commands/`: report intake write orchestration. Report success와 optional block result를 분리한다.
 - `resolvers/`: report target context resolver. Profile/match request는 social-safety intake가 매핑하고, chat thread/message는 `CHAT_REPORT_TARGET_CONTEXT_PORT`에 위임한다. Chat/message body나 retained payload를 읽지 않고 pointer만 snapshot한다.
-- `policies/`: risk/dedupe/payload/privacy/optional action/attachment/profile feedback pure policy.
-- `repositories/`: `ReportCase`/`ReportCaseEvent` persistence only.
+- `policies/`: risk/열린 상태/신고 한도/attachment pure policy. 상태 목록과 회원 단계·결과 규칙은 `@repo/safety-util`이 소유한다.
+- `queries/`: 본인 신고 목록·상세 read model. 운영자 queue/detail/review read model은 백오피스 API가 소유한다.
+- `repositories/`: `ReportCase`/`ReportCaseEvent` persistence와 본인 이의 문의 읽기(`report-appeal.repository.ts`).
 - `retention/`: retention reference bridge와 계정 삭제가 보존 판정 입력으로 읽는 열린 신고 조회. Retained vault disclosure internals import 금지.
 - `notifications/`: reporter receipt notification handoff. Raw report detail/body는 payload에 넣지 않는다.
-- `presenters/`: receipt response allowlist.
+- `presenters/`: receipt·목록·상세 response allowlist. 위험 등급, 운영 결과 `DISMISSED`, 상대에게 내린 조치를 담지 않는다.
 - report contract regression spec은 `packages/safety/contract/test/contracts`가 소유한다. Root social-safety contract spec에 report assertion을 남기지 않는다.
 - `errors/`: probing-safe user-facing error mapping.
-
-`queries/`는 report intake slice에 두지 않는다. Reporter-facing report history와 운영자 queue/detail/status/review read model은 BackOffice/API operations owner가 `admin/`, `operations/`, 또는 dedicated backoffice prefix에서 소유한다.
 
 ## Hard rules
 
 - Report intake는 participant `hiddenByAdminAt`, `hiddenReasonCode`, `deactivatedAt`를 직접 변경하지 않는다.
 - Report intake는 account sanction/enforcement action을 만들지 않는다.
-- Deleted/deidentified target report는 evidence-only/intake state로만 처리하고 RRPD raw payload를 복원하지 않는다.
+- Report intake는 target의 RRPD raw payload를 복원하지 않는다.
 - Optional block 실패 또는 active match block reject는 report 접수를 rollback하지 않고 `optionalActionResult`와 event로만 기록한다.
-- `FALSE_PROFILE` lifestyle/profile mismatch는 feedback/prompt candidate event만 기록한다. Notification delivery는 notification owner가 수행한다.
+- Report intake는 위험 등급이나 사유에 따른 후보 event를 만들지 않는다. 고위험 신고는 백오피스 API가 `riskTier`와 `status`로 집계한다.
 - Review outcome/enforcement status/event는 dedicated review/enforcement/projection owners가 확장한다.
 
 ## Where to change
@@ -48,5 +50,5 @@
 - API shape/response allowlist: `packages/safety/contract/src/report.ts` + `presenters/`.
 - Report contract regression: `packages/safety/contract/test/contracts/report-contract.spec.ts`.
 - Target pointer resolution: `resolvers/report-target-context.resolver.ts`; chat thread/message target 검증은 chat `reports/` port 구현.
-- Risk/profile-feedback/attachment policy: `policies/`.
+- Risk/신고 한도/attachment policy: `policies/`. 상태·전이·회원 결과: `packages/safety/util/src/report-status.ts`.
 - Reporter receipt notification handoff: `notifications/`.

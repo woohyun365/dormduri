@@ -1,12 +1,27 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createReportResponseSchema } from '@repo/safety-contract';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
+import {
+  markNotificationReadResponseSchema,
+  markNotificationsReadResponseSchema,
+  notificationCreatedEventSchema,
+  notificationListResponseSchema,
+  notificationPayloadSchemaByKind,
+  type NotificationCreatedEvent,
+} from '@repo/notifications-contract';
+import { notificationSourceEventKeys } from '@repo/notifications-data-access';
+import { replyToSupportTicket } from '@repo/support-data-access';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
 import { ChatService } from '../../../src/chat/application/chat.service.js';
-import { CreateNotificationCampaignCommand } from '../../../src/notifications/campaigns/create-notification-campaign.command.js';
-import { NotificationCampaignFanoutService } from '../../../src/notifications/campaigns/notification-campaign-fanout.service.js';
-import { MaterializeProfileMismatchFeedbackCommand } from '../../../src/notifications/commands/materialize-profile-mismatch-feedback.command.js';
-import { MaterializeReportOperatorAlertCommand } from '../../../src/notifications/commands/materialize-report-operator-alert.command.js';
+import {
+  NOTIFICATION_REALTIME_PUBLISHER,
+  type NotificationRealtimePublisherPort,
+} from '../../../src/notifications/application/ports/notification-realtime-publisher.port.js';
+import {
+  NOTIFICATION_WRITER,
+  type NotificationWriterPort,
+} from '../../../src/notifications/application/ports/notification-writer.port.js';
+import { NotificationOutboxDispatcherService } from '../../../src/notifications/outbox/notification-dispatcher.service.js';
+import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../../src/privacy/deidentification/deidentified-display.policy.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import { expectPrismaQueryBudget } from '../_support/integration-query-budget.js';
@@ -24,32 +39,6 @@ type SendConversationMessageRequest = {
   clientMessageId: string;
 };
 
-type NotificationListBody = {
-  items: Array<{
-    id: string;
-    recipientUserId: string;
-    actorUserId: string;
-    kind: string;
-    readAt: string | null;
-  }>;
-  pageInfo: {
-    hasNextPage: boolean;
-    nextCursor: string | null;
-  };
-};
-
-type MarkNotificationReadBody = {
-  notification: {
-    id: string;
-    readAt: string | null;
-  };
-};
-
-type MarkAllNotificationsReadBody = {
-  updatedCount: number;
-  readAt: string;
-};
-
 function makeSendMessageInput(
   body: string,
   clientMessageId: string,
@@ -62,10 +51,9 @@ describe('Notifications integration', () => {
   let prisma: PrismaService;
   let chatService: ChatService;
   let authSessionService: AuthSessionService;
-  let materializeProfileMismatchFeedback: MaterializeProfileMismatchFeedbackCommand;
-  let materializeReportOperatorAlert: MaterializeReportOperatorAlertCommand;
-  let createNotificationCampaign: CreateNotificationCampaignCommand;
-  let notificationCampaignFanout: NotificationCampaignFanoutService;
+  let notificationWriter: NotificationWriterPort;
+  let dispatcher: NotificationOutboxDispatcherService;
+  let publisher: NotificationRealtimePublisherPort;
   let httpServer: Parameters<typeof request>[0];
   let closeApp: (() => Promise<void>) | null = null;
   let cleanupDb: (() => Promise<void>) | null = null;
@@ -80,10 +68,13 @@ describe('Notifications integration', () => {
     prisma = prismaService;
     chatService = app.get(ChatService);
     authSessionService = app.get(AuthSessionService);
-    materializeProfileMismatchFeedback = app.get(MaterializeProfileMismatchFeedbackCommand);
-    materializeReportOperatorAlert = app.get(MaterializeReportOperatorAlertCommand);
-    createNotificationCampaign = app.get(CreateNotificationCampaignCommand);
-    notificationCampaignFanout = app.get(NotificationCampaignFanoutService);
+    notificationWriter = app.get<NotificationWriterPort>(NOTIFICATION_WRITER);
+    dispatcher = app.get(NotificationOutboxDispatcherService);
+    publisher = app.get<NotificationRealtimePublisherPort>(NOTIFICATION_REALTIME_PUBLISHER);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   afterAll(async () => {
@@ -117,11 +108,64 @@ describe('Notifications integration', () => {
     return issued.accessToken;
   }
 
+  /** Stored REPORT_RECEIVED notifications, the oldest first one second apart. */
+  async function seedReportNotifications(
+    rows: ReadonlyArray<{ id: string; recipientUserId: string }>,
+  ) {
+    const now = await prisma.getDatabaseNow();
+    await prisma.userNotification.createMany({
+      data: rows.map(({ id, recipientUserId }, index) => {
+        const createdAt = new Date(now.getTime() - (rows.length - index) * 1_000);
+        return {
+          id,
+          recipientUserId,
+          kind: 'REPORT_RECEIVED' as const,
+          actorType: 'SYSTEM' as const,
+          sourceEventKey: `report:report-${id}:received`,
+          targetType: 'REPORT' as const,
+          targetId: `report-${id}`,
+          payload: { status: 'RECEIVED', occurredAt: createdAt.toISOString() },
+          createdAt,
+        };
+      }),
+    });
+  }
+
+  async function listNotifications(accessToken: string, query: Record<string, string> = {}) {
+    const response = await request(httpServer)
+      .get('/api/notifications')
+      .query(query)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    return notificationListResponseSchema.parse(response.body);
+  }
+
+  function createSupportTicket(accessToken: string, subject: string) {
+    return request(httpServer)
+      .post('/api/support/tickets')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ category: 'BUG', subject, body: '알림에 들어가면 안 되는 문의 본문' })
+      .expect(201)
+      .then((response) => (response.body as { ticket: { id: string } }).ticket.id);
+  }
+
+  /** Publishes the outbox once with a bound publisher and returns what it sent. */
+  async function dispatchOnce() {
+    const sent: Array<{ recipientUserId: string; event: NotificationCreatedEvent }> = [];
+    vi.spyOn(publisher, 'isBound').mockReturnValue(true);
+    vi.spyOn(publisher, 'publishNotificationCreated').mockImplementation((input) => {
+      sent.push(input);
+    });
+    const result = await dispatcher.dispatchOnce();
+    return { result, sent };
+  }
+
   it('첫 direct 메시지는 recipient 알림과 notification outbox를 생성하고 sender에게는 만들지 않는다', async () => {
     await chatService.sendMessage(
       authContext('user-a'),
       makeSendMessageInput('알림에 저장되면 안 되는 원문', 'notification-first-direct'),
     );
+    const thread = await prisma.conversationThread.findFirstOrThrow({ select: { id: true } });
 
     const notifications = await prisma.userNotification.findMany({
       orderBy: { createdAt: 'asc' },
@@ -129,24 +173,25 @@ describe('Notifications integration', () => {
     expect(notifications).toHaveLength(1);
     expect(notifications[0]).toMatchObject({
       recipientUserId: 'user-b',
+      actorType: 'USER',
       actorUserId: 'user-a',
       kind: 'CHAT_THREAD_CREATED',
-      sourceType: 'CONVERSATION_THREAD',
+      sourceEventKey: `chat-thread:${thread.id}:created`,
+      targetType: 'CHAT_THREAD',
+      targetId: thread.id,
     });
 
-    const serializedPayload = JSON.stringify(notifications[0]?.payload);
-    expect(serializedPayload).toContain('threadId');
-    expect(serializedPayload).not.toContain('알림에 저장되면 안 되는 원문');
-    expect(serializedPayload).not.toContain('유저가');
-    expect(serializedPayload).not.toContain('user-a@kangwon.ac.kr');
+    // The payload holds the time only: the thread id sits in the target, and no body, nickname or email is stored.
+    expect(() =>
+      notificationPayloadSchemaByKind.CHAT_THREAD_CREATED.parse(notifications[0]?.payload),
+    ).not.toThrow();
 
     const outbox = await prisma.notificationOutboxEvent.findMany();
     expect(outbox).toHaveLength(1);
     expect(outbox[0]).toMatchObject({
       notificationId: notifications[0]?.id,
-      recipientUserId: 'user-b',
-      eventType: 'notification.created',
       status: 'PENDING',
+      publishAttempts: 0,
     });
   });
 
@@ -196,66 +241,18 @@ describe('Notifications integration', () => {
   });
 
   it('read-all은 authenticated recipient의 unread notification만 일괄 읽음 처리한다', async () => {
-    const occurredAt = await prisma.getDatabaseNow();
-    await prisma.userNotification.createMany({
-      data: [
-        {
-          id: 'notification-read-all-1',
-          recipientUserId: 'user-b',
-          actorUserId: 'user-a',
-          kind: 'REPORT_RECEIVED',
-          sourceType: 'REPORT_CASE',
-          sourceId: 'report-read-all-1',
-          payload: {
-            kind: 'REPORT_RECEIVED',
-            reportId: 'report-read-all-1',
-            status: 'RECEIVED',
-            occurredAt: occurredAt.toISOString(),
-          },
-          createdAt: occurredAt,
-          updatedAt: occurredAt,
-        },
-        {
-          id: 'notification-read-all-2',
-          recipientUserId: 'user-b',
-          actorUserId: 'user-a',
-          kind: 'REPORT_RECEIVED',
-          sourceType: 'REPORT_CASE',
-          sourceId: 'report-read-all-2',
-          payload: {
-            kind: 'REPORT_RECEIVED',
-            reportId: 'report-read-all-2',
-            status: 'RECEIVED',
-            occurredAt: occurredAt.toISOString(),
-          },
-          createdAt: occurredAt,
-          updatedAt: occurredAt,
-        },
-        {
-          id: 'notification-read-all-other',
-          recipientUserId: 'user-a',
-          actorUserId: 'user-b',
-          kind: 'REPORT_RECEIVED',
-          sourceType: 'REPORT_CASE',
-          sourceId: 'report-read-all-other',
-          payload: {
-            kind: 'REPORT_RECEIVED',
-            reportId: 'report-read-all-other',
-            status: 'RECEIVED',
-            occurredAt: occurredAt.toISOString(),
-          },
-          createdAt: occurredAt,
-          updatedAt: occurredAt,
-        },
-      ],
-    });
+    await seedReportNotifications([
+      { id: 'notification-read-all-1', recipientUserId: 'user-b' },
+      { id: 'notification-read-all-2', recipientUserId: 'user-b' },
+      { id: 'notification-read-all-other', recipientUserId: 'user-a' },
+    ]);
     const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
 
     const response = await request(httpServer)
       .post('/api/notifications/read-all')
       .set('Authorization', `Bearer ${userBToken}`)
       .expect(201);
-    const body = response.body as MarkAllNotificationsReadBody;
+    const body = markNotificationsReadResponseSchema.parse(response.body);
 
     expect(body.updatedCount).toBe(2);
     expect(typeof body.readAt).toBe('string');
@@ -268,59 +265,11 @@ describe('Notifications integration', () => {
   });
 
   it('동시 read-all retry는 recipient unread set 안에서 idempotent하게 수렴한다', async () => {
-    const occurredAt = await prisma.getDatabaseNow();
-    await prisma.userNotification.createMany({
-      data: [
-        {
-          id: 'notification-read-all-race-1',
-          recipientUserId: 'user-b',
-          actorUserId: 'user-a',
-          kind: 'REPORT_RECEIVED',
-          sourceType: 'REPORT_CASE',
-          sourceId: 'report-read-all-race-1',
-          payload: {
-            kind: 'REPORT_RECEIVED',
-            reportId: 'report-read-all-race-1',
-            status: 'RECEIVED',
-            occurredAt: occurredAt.toISOString(),
-          },
-          createdAt: occurredAt,
-          updatedAt: occurredAt,
-        },
-        {
-          id: 'notification-read-all-race-2',
-          recipientUserId: 'user-b',
-          actorUserId: 'user-a',
-          kind: 'REPORT_RECEIVED',
-          sourceType: 'REPORT_CASE',
-          sourceId: 'report-read-all-race-2',
-          payload: {
-            kind: 'REPORT_RECEIVED',
-            reportId: 'report-read-all-race-2',
-            status: 'RECEIVED',
-            occurredAt: occurredAt.toISOString(),
-          },
-          createdAt: occurredAt,
-          updatedAt: occurredAt,
-        },
-        {
-          id: 'notification-read-all-race-other',
-          recipientUserId: 'user-a',
-          actorUserId: 'user-b',
-          kind: 'REPORT_RECEIVED',
-          sourceType: 'REPORT_CASE',
-          sourceId: 'report-read-all-race-other',
-          payload: {
-            kind: 'REPORT_RECEIVED',
-            reportId: 'report-read-all-race-other',
-            status: 'RECEIVED',
-            occurredAt: occurredAt.toISOString(),
-          },
-          createdAt: occurredAt,
-          updatedAt: occurredAt,
-        },
-      ],
-    });
+    await seedReportNotifications([
+      { id: 'notification-read-all-race-1', recipientUserId: 'user-b' },
+      { id: 'notification-read-all-race-2', recipientUserId: 'user-b' },
+      { id: 'notification-read-all-race-other', recipientUserId: 'user-a' },
+    ]);
     const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
 
     const responses = await Promise.all([
@@ -331,7 +280,9 @@ describe('Notifications integration', () => {
         .post('/api/notifications/read-all')
         .set('Authorization', `Bearer ${userBToken}`),
     ]);
-    const bodies = responses.map((response) => response.body as MarkAllNotificationsReadBody);
+    const bodies = responses.map((response) =>
+      markNotificationsReadResponseSchema.parse(response.body),
+    );
 
     expect(responses.map((response) => response.status)).toEqual([201, 201]);
     expect(bodies.map((body) => body.updatedCount).sort((a, b) => a - b)).toEqual([0, 2]);
@@ -343,123 +294,6 @@ describe('Notifications integration', () => {
     await expect(
       prisma.userNotification.count({ where: { recipientUserId: 'user-a', readAt: null } }),
     ).resolves.toBe(1);
-  });
-
-  it('FALSE_PROFILE candidate는 target에게 비처벌 profile mismatch feedback 알림으로 materialize된다', async () => {
-    const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
-    const reportResponse = await request(httpServer)
-      .post('/api/reports')
-      .set('Authorization', `Bearer ${userAToken}`)
-      .send({
-        targetType: 'PROFILE',
-        targetId: 'user-b',
-        reason: 'FALSE_PROFILE',
-        detail: 'feedback payload에 들어가면 안 되는 신고 상세',
-        falseReportDisclaimerAccepted: true,
-      })
-      .expect(201);
-    const report = createReportResponseSchema.parse(reportResponse.body).report;
-
-    await expect(materializeProfileMismatchFeedback.execute()).resolves.toEqual({
-      processedCount: 1,
-      createdCount: 1,
-      skippedCount: 0,
-    });
-    await expect(materializeProfileMismatchFeedback.execute()).resolves.toEqual({
-      processedCount: 1,
-      createdCount: 0,
-      skippedCount: 1,
-    });
-
-    const notification = await prisma.userNotification.findFirstOrThrow({
-      where: { recipientUserId: 'user-b', kind: 'PROFILE_MISMATCH_FEEDBACK' },
-    });
-    expect(notification).toMatchObject({
-      actorUserId: 'user-b',
-      sourceType: 'REPORT_CASE',
-      sourceId: report.id,
-    });
-    expect(notification.payload).toMatchObject({
-      kind: 'PROFILE_MISMATCH_FEEDBACK',
-      reportId: report.id,
-      promptCode: 'PROFILE_REVIEW_NEXT_SEASON',
-    });
-    const serializedPayload = JSON.stringify(notification.payload);
-    expect(serializedPayload).not.toContain('feedback payload');
-    expect(serializedPayload).not.toContain('user-a');
-  });
-
-  it('high-risk report candidate는 user notification이 아니라 operator alert record로 materialize된다', async () => {
-    const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
-    const reportResponse = await request(httpServer)
-      .post('/api/reports')
-      .set('Authorization', `Bearer ${userAToken}`)
-      .send({
-        targetType: 'PROFILE',
-        targetId: 'user-b',
-        reason: 'THREAT',
-        detail: 'operator alert payload에 들어가면 안 되는 raw detail',
-        falseReportDisclaimerAccepted: true,
-      })
-      .expect(201);
-    const report = createReportResponseSchema.parse(reportResponse.body).report;
-
-    await expect(materializeReportOperatorAlert.execute()).resolves.toMatchObject({
-      processedCount: 1,
-      createdCount: 1,
-      skippedCount: 0,
-    });
-    await expect(materializeReportOperatorAlert.execute()).resolves.toMatchObject({
-      processedCount: 1,
-      createdCount: 0,
-      skippedCount: 1,
-    });
-
-    const alert = await prisma.operatorAlert.findFirstOrThrow({
-      where: { sourceType: 'REPORT_CASE', sourceId: report.id },
-    });
-    expect(alert).toMatchObject({
-      category: 'HIGH_RISK_REPORT',
-      riskTier: 'HIGH',
-      severity: 'CRITICAL',
-      status: 'SKIPPED',
-    });
-    const serializedPayload = JSON.stringify(alert.payload);
-    expect(serializedPayload).toContain(report.id);
-    expect(serializedPayload).not.toContain('raw detail');
-    await expect(
-      prisma.userNotification.count({ where: { kind: { not: 'REPORT_RECEIVED' } } }),
-    ).resolves.toBe(0);
-  });
-
-  it('notification campaign fanout은 season 대상자를 bounded/idempotent하게 materialize한다', async () => {
-    const campaign = await createNotificationCampaign.execute({
-      sourceType: 'SEASON',
-      sourceId: 'season-integration:notice:phase-6',
-      seasonId: 'season-integration',
-      noticeCode: 'SEASON_REMINDER',
-      chunkSize: 10,
-    });
-
-    await expect(notificationCampaignFanout.fanoutNextChunk(campaign.campaignId)).resolves.toEqual({
-      processedCount: 2,
-      createdCount: 2,
-      completed: true,
-    });
-    await expect(notificationCampaignFanout.fanoutNextChunk(campaign.campaignId)).resolves.toEqual({
-      processedCount: 0,
-      createdCount: 0,
-      completed: true,
-    });
-
-    await expect(
-      prisma.userNotification.count({ where: { kind: 'SEASON_SYSTEM_NOTICE' } }),
-    ).resolves.toBe(2);
-    await expect(
-      prisma.notificationOutboxEvent.count({
-        where: { notification: { kind: 'SEASON_SYSTEM_NOTICE' } },
-      }),
-    ).resolves.toBe(2);
   });
 
   it('notification list와 mark-read는 authenticated recipient scope로 동작한다', async () => {
@@ -483,19 +317,24 @@ describe('Notifications integration', () => {
         request(httpServer).get('/api/notifications').set('Authorization', `Bearer ${userBToken}`),
       { maxQueries: 12 },
     );
-    const recipientListBody = recipientList.body as NotificationListBody;
     expect(recipientList.status).toBe(200);
+    const recipientListBody = notificationListResponseSchema.parse(recipientList.body);
+    const thread = await prisma.conversationThread.findFirstOrThrow({ select: { id: true } });
     expect(recipientListBody).toMatchObject({
       items: [
-        expect.objectContaining({
-          recipientUserId: 'user-b',
-          actorUserId: 'user-a',
+        {
           kind: 'CHAT_THREAD_CREATED',
+          target: { type: 'CHAT_THREAD', id: thread.id },
+          sender: { type: 'USER', displayName: '유저가' },
+          subject: null,
           readAt: null,
-        }),
+        },
       ],
       pageInfo: { hasNextPage: false, nextCursor: null },
     });
+    // The response names the sender by display name only: no member id leaves the API.
+    expect(JSON.stringify(recipientListBody)).not.toContain('user-a');
+    expect(JSON.stringify(recipientListBody)).not.toContain('user-b');
 
     const notificationId = recipientListBody.items[0]?.id;
     expect(notificationId).toEqual(expect.any(String));
@@ -522,10 +361,9 @@ describe('Notifications integration', () => {
     const marked = await request(httpServer)
       .post(`/api/notifications/${notificationId}/read`)
       .set('Authorization', `Bearer ${userBToken}`);
-    const markedBody = marked.body as MarkNotificationReadBody;
     expect(marked.status).toBe(201);
-    expect(markedBody.notification.id).toBe(notificationId);
-    expect(typeof markedBody.notification.readAt).toBe('string');
+    const markedBody = markNotificationReadResponseSchema.parse(marked.body);
+    expect(markedBody.id).toBe(notificationId);
 
     const unreadAfter = await request(httpServer)
       .get('/api/notifications/unread-count')
@@ -552,15 +390,243 @@ describe('Notifications integration', () => {
         .post(`/api/notifications/${notification.id}/read`)
         .set('Authorization', `Bearer ${userBToken}`),
     ]);
-    const bodies = responses.map((response) => response.body as MarkNotificationReadBody);
 
     expect(responses.map((response) => response.status)).toEqual([201, 201]);
+    const bodies = responses.map((response) =>
+      markNotificationReadResponseSchema.parse(response.body),
+    );
     expect(bodies).toHaveLength(2);
-    expect(bodies.every((body) => body.notification.id === notification.id)).toBe(true);
-    expect(bodies.every((body) => typeof body.notification.readAt === 'string')).toBe(true);
+    expect(bodies.every((body) => body.id === notification.id)).toBe(true);
     await expect(prisma.userNotification.count()).resolves.toBe(1);
     await expect(
       prisma.userNotification.count({ where: { recipientUserId: 'user-b', readAt: null } }),
     ).resolves.toBe(0);
+  });
+  it('문의 접수·운영팀 답변·신고 접수는 사건마다 받은 회원에게 알림 하나를 쓰고 보낸 사람을 서비스·운영팀으로 보인다', async () => {
+    const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+    const ticketId = await createSupportTicket(userAToken, '알림 제목 확인 문의');
+    // What the backoffice API writes for an answer: the ticket library and the shared writer in one transaction.
+    const now = await prisma.getDatabaseNow();
+    await prisma.$transaction(async (tx) => {
+      const answer = await replyToSupportTicket(tx, {
+        ticketId,
+        actor: { type: 'OPERATOR', auditEventId: 'audit-notifications-integration' },
+        body: '운영팀 답변 본문',
+        status: 'WAITING_USER',
+        now,
+      });
+      await notificationWriter.appendNotification(tx, {
+        kind: 'SUPPORT_TICKET_REPLIED',
+        recipientUserId: answer.requesterUserId,
+        sender: { type: 'OPERATOR' },
+        sourceEventKey: notificationSourceEventKeys.supportTicketReplied(answer.messageId),
+        targetId: ticketId,
+        payload: { status: 'WAITING_USER', occurredAt: now.toISOString() },
+        occurredAt: now,
+      });
+    });
+    const reportResponse = await request(httpServer)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        targetType: 'PROFILE',
+        targetId: 'user-b',
+        reason: 'OTHER',
+        detail: '알림에 들어가면 안 되는 신고 상세',
+        falseReportDisclaimerAccepted: true,
+      })
+      .expect(201);
+    const reportId = (reportResponse.body as { report: { id: string } }).report.id;
+
+    const stored = await prisma.userNotification.findMany({ orderBy: { createdAt: 'asc' } });
+    expect(
+      stored.map((row) => [row.recipientUserId, row.kind, row.actorType, row.actorUserId]),
+    ).toEqual([
+      ['user-a', 'SUPPORT_TICKET_CREATED', 'SYSTEM', null],
+      ['user-a', 'SUPPORT_TICKET_REPLIED', 'OPERATOR', null],
+      ['user-a', 'REPORT_RECEIVED', 'SYSTEM', null],
+    ]);
+    // The stored row keeps state and time only; the ticket title is read when the notification is sent.
+    const storedText = JSON.stringify(stored);
+    for (const secret of ['알림 제목 확인 문의', '알림에 들어가면 안 되는', '운영팀 답변 본문']) {
+      expect(storedText).not.toContain(secret);
+    }
+    await expect(prisma.notificationOutboxEvent.count()).resolves.toBe(3);
+
+    const body = await listNotifications(userAToken);
+    const byKind = new Map(body.items.map((item) => [item.kind, item]));
+    expect(body.items).toHaveLength(3);
+    expect(byKind.get('SUPPORT_TICKET_CREATED')).toMatchObject({
+      target: { type: 'SUPPORT_TICKET', id: ticketId },
+      sender: { type: 'SYSTEM', displayName: '돔두리' },
+      payload: { status: 'OPEN', category: 'BUG' },
+      subject: '알림 제목 확인 문의',
+    });
+    expect(byKind.get('SUPPORT_TICKET_REPLIED')).toMatchObject({
+      target: { type: 'SUPPORT_TICKET', id: ticketId },
+      sender: { type: 'OPERATOR', displayName: '돔두리 운영팀' },
+      payload: { status: 'WAITING_USER' },
+      subject: '알림 제목 확인 문의',
+    });
+    expect(byKind.get('REPORT_RECEIVED')).toMatchObject({
+      target: { type: 'REPORT', id: reportId },
+      sender: { type: 'SYSTEM', displayName: '돔두리' },
+      payload: { status: 'RECEIVED' },
+      subject: null,
+    });
+    expect(JSON.stringify(body)).not.toContain('user-a');
+    expect(JSON.stringify(body)).not.toContain('user-b');
+  });
+
+  it('보낸 회원이 탈퇴했거나 계정이 지워졌으면 탈퇴 표시를 쓰고 회원 id를 내보내지 않는다', async () => {
+    await chatService.sendMessage(
+      authContext('user-a'),
+      makeSendMessageInput('탈퇴 표시 대상', 'notification-withdrawn-actor'),
+    );
+    const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
+    await prisma.userAccount.update({
+      where: { id: 'user-a' },
+      data: { deletedAt: await prisma.getDatabaseNow() },
+    });
+
+    const withdrawn = await listNotifications(userBToken);
+    expect(withdrawn.items[0]?.sender).toEqual({
+      type: 'USER',
+      displayName: DEIDENTIFIED_USER_DISPLAY_NAME,
+    });
+
+    // What the foreign key leaves when the sender account row is deleted (ON DELETE SET NULL).
+    await prisma.userNotification.updateMany({
+      where: { recipientUserId: 'user-b' },
+      data: { actorUserId: null },
+    });
+    const deleted = await listNotifications(userBToken);
+    expect(deleted.items[0]?.sender).toEqual({
+      type: 'USER',
+      displayName: DEIDENTIFIED_USER_DISPLAY_NAME,
+    });
+    expect(JSON.stringify(deleted)).not.toContain('user-a');
+  });
+
+  it('안 읽은 알림 목록은 안 읽은 알림만 최신순으로 주고 다른 목록의 cursor는 받지 않는다', async () => {
+    await seedReportNotifications([
+      { id: 'notification-unread-1', recipientUserId: 'user-b' },
+      { id: 'notification-unread-read', recipientUserId: 'user-b' },
+      { id: 'notification-unread-2', recipientUserId: 'user-b' },
+      { id: 'notification-unread-other', recipientUserId: 'user-a' },
+    ]);
+    await prisma.userNotification.update({
+      where: { id: 'notification-unread-read' },
+      data: { readAt: await prisma.getDatabaseNow() },
+    });
+    const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
+
+    const first = await listNotifications(userBToken, { filter: 'UNREAD', limit: '1' });
+    expect(first.items.map((item) => item.id)).toEqual(['notification-unread-2']);
+    expect(first.pageInfo.hasNextPage).toBe(true);
+    const cursor = first.pageInfo.nextCursor;
+    if (!cursor) throw new Error('Expected an unread list cursor');
+
+    const second = await listNotifications(userBToken, { filter: 'UNREAD', limit: '1', cursor });
+    expect(second.items.map((item) => item.id)).toEqual(['notification-unread-1']);
+    expect(second.pageInfo).toEqual({ hasNextPage: false, nextCursor: null });
+
+    const all = await listNotifications(userBToken);
+    expect(all.items.map((item) => item.id)).toEqual([
+      'notification-unread-2',
+      'notification-unread-read',
+      'notification-unread-1',
+    ]);
+
+    const mixed = await request(httpServer)
+      .get('/api/notifications')
+      .query({ cursor })
+      .set('Authorization', `Bearer ${userBToken}`);
+    expect(mixed.status).toBe(400);
+    expect(mixed.body).toMatchObject({ code: 'NOTIFICATION_LIST_CURSOR_INVALID' });
+  });
+
+  it('목록 다음 page는 최신순으로 겹침·빠짐 없이 이어지고 그 사이 새 알림이 생겨도 밀리지 않는다', async () => {
+    await seedReportNotifications([
+      { id: 'notification-page-1', recipientUserId: 'user-b' },
+      { id: 'notification-page-2', recipientUserId: 'user-b' },
+      { id: 'notification-page-3', recipientUserId: 'user-b' },
+    ]);
+    const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
+
+    const first = await listNotifications(userBToken, { limit: '2' });
+    expect(first.items.map((item) => item.id)).toEqual([
+      'notification-page-3',
+      'notification-page-2',
+    ]);
+    const cursor = first.pageInfo.nextCursor;
+    if (!cursor) throw new Error('Expected a list cursor');
+
+    // A notification that arrives between the two pages is newer than the cursor and stays on the first page.
+    await seedReportNotifications([{ id: 'notification-page-new', recipientUserId: 'user-b' }]);
+    await prisma.userNotification.update({
+      where: { id: 'notification-page-new' },
+      data: { createdAt: await prisma.getDatabaseNow() },
+    });
+
+    const second = await listNotifications(userBToken, { limit: '2', cursor });
+    expect(second.items.map((item) => item.id)).toEqual(['notification-page-1']);
+    expect(second.pageInfo).toEqual({ hasNextPage: false, nextCursor: null });
+
+    const refreshed = await listNotifications(userBToken, { limit: '2' });
+    expect(refreshed.items.map((item) => item.id)).toEqual([
+      'notification-page-new',
+      'notification-page-3',
+    ]);
+  });
+
+  it('여러 알림 읽음은 본인 알림만 바꾸고 다른 회원의 id와 없는 id를 구분해 알리지 않는다', async () => {
+    await seedReportNotifications([
+      { id: 'notification-many-1', recipientUserId: 'user-b' },
+      { id: 'notification-many-2', recipientUserId: 'user-b' },
+      { id: 'notification-many-other', recipientUserId: 'user-a' },
+    ]);
+    const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
+
+    const response = await request(httpServer)
+      .post('/api/notifications/read')
+      .set('Authorization', `Bearer ${userBToken}`)
+      .send({
+        notificationIds: ['notification-many-1', 'notification-many-other', 'notification-missing'],
+      })
+      .expect(201);
+
+    expect(markNotificationsReadResponseSchema.parse(response.body).updatedCount).toBe(1);
+    const unread = await prisma.userNotification.findMany({
+      where: { readAt: null },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    expect(unread.map((row) => row.id)).toEqual(['notification-many-2', 'notification-many-other']);
+  });
+
+  it('발행은 문의 제목을 붙인 event를 받은 회원에게만 보내고 대기열 행을 지운다', async () => {
+    const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+    const ticketId = await createSupportTicket(userAToken, '발행 제목 확인 문의');
+
+    const { result, sent } = await dispatchOnce();
+
+    expect(result).toMatchObject({ claimedCount: 1, publishedCount: 1, failedCount: 0 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.recipientUserId).toBe('user-a');
+    const event = notificationCreatedEventSchema.parse(sent[0]?.event);
+    expect(event.payload.notification).toMatchObject({
+      kind: 'SUPPORT_TICKET_CREATED',
+      target: { type: 'SUPPORT_TICKET', id: ticketId },
+      sender: { type: 'SYSTEM', displayName: '돔두리' },
+      subject: '발행 제목 확인 문의',
+    });
+    expect(JSON.stringify(event)).not.toContain('user-a');
+
+    await expect(prisma.notificationOutboxEvent.count()).resolves.toBe(0);
+    const stored = await prisma.userNotification.findFirstOrThrow({
+      where: { targetId: ticketId },
+    });
+    expect(JSON.stringify(stored)).not.toContain('발행 제목 확인 문의');
   });
 });

@@ -47,6 +47,17 @@ const ADMIN_TABLES = [
   'AdminAuditEvent',
 ];
 
+/** Member tables the backoffice reads by column only (role-grant-matrix.csv): never whole rows, never a write. */
+const BACKOFFICE_MEMBER_TABLES = [
+  'UserAccount',
+  'UserDisplayIdentity',
+  'LoginAttempt',
+  'AuthSecurityEvent',
+  'AccountChangeEvent',
+  'UserDisplayIdentityNicknameChangeEvent',
+  'UserAcademicIdentityChangeEvent',
+];
+
 /**
  * The production order once on a fresh schema (infra/database/README.md, Release order):
  * master bootstrap → dormduri_migrator `migrate deploy` → database defaults and grant
@@ -337,6 +348,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
     it('worker LOGIN user는 파기를 시작하는 table만 지우고 딸린 행은 cascade로 함께 지워지며 본문 열은 읽지 못한다', async () => {
       const userId = randomUUID();
       const notificationId = `notification-${randomUUID()}`;
+      const noticeId = `notice-${randomUUID()}`;
       await admin.query(
         `INSERT INTO ${table('UserAccount')} ("id", "email", "emailNormalized") VALUES ($1, $2, $2)`,
         [userId, `${userId}@example.test`],
@@ -350,28 +362,36 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         [userId],
       );
       await admin.query(
+        `INSERT INTO ${table('GlobalNotice')} ("id", "title", "summary", "body", "updatedAt") VALUES ($1, '제목', '요약', '본문', CURRENT_TIMESTAMP)`,
+        [noticeId],
+      );
+      await admin.query(
+        `INSERT INTO ${table('NoticeDismissal')} ("userId", "noticeId") VALUES ($1, $2)`,
+        [userId, noticeId],
+      );
+      await admin.query(
         `INSERT INTO ${table('AccountChangeEvent')} ("id", "userId", "type", "actorType") VALUES ($1, $2, 'ACCOUNT_CREATED', 'USER')`,
         [randomUUID(), userId],
       );
       await admin.query(
-        `INSERT INTO ${table('UserNotification')} ("id", "recipientUserId", "actorUserId", "kind", "sourceType", "sourceId", "payload")
-         VALUES ($1, $2, $2, 'SEASON_SYSTEM_NOTICE', 'season', 'season-1', '{}'::jsonb)`,
+        `INSERT INTO ${table('UserNotification')} ("id", "recipientUserId", "kind", "actorType", "sourceEventKey", "targetType", "targetId", "payload")
+         VALUES ($1, $2, 'REPORT_RECEIVED', 'SYSTEM', 'report:report-1:received', 'REPORT', 'report-1', '{}'::jsonb)`,
         [notificationId, userId],
       );
       await admin.query(
-        `INSERT INTO ${table('NotificationOutboxEvent')} ("id", "notificationId", "recipientUserId", "eventType", "payload")
-         VALUES ($1, $2, $3, 'notification.created', '{}'::jsonb)`,
-        [`outbox-${randomUUID()}`, notificationId, userId],
+        `INSERT INTO ${table('NotificationOutboxEvent')} ("id", "notificationId") VALUES ($1, $2)`,
+        [`outbox-${randomUUID()}`, notificationId],
       );
       const remaining = async () => {
         const { rows } = await admin.query<{ name: string; count: number }>(
           `SELECT 'UserNotification' AS name, count(*)::int AS count FROM ${table('UserNotification')} WHERE "recipientUserId" = $1
-           UNION ALL SELECT 'NotificationOutboxEvent', count(*)::int FROM ${table('NotificationOutboxEvent')} WHERE "recipientUserId" = $1
+           UNION ALL SELECT 'NotificationOutboxEvent', count(*)::int FROM ${table('NotificationOutboxEvent')} WHERE "notificationId" = $2
            UNION ALL SELECT 'UserProfileBasics', count(*)::int FROM ${table('UserProfileBasics')} WHERE "userId" = $1
            UNION ALL SELECT 'UserDismissedNotice', count(*)::int FROM ${table('UserDismissedNotice')} WHERE "userId" = $1
+           UNION ALL SELECT 'NoticeDismissal', count(*)::int FROM ${table('NoticeDismissal')} WHERE "userId" = $1
            UNION ALL SELECT 'AccountChangeEvent', count(*)::int FROM ${table('AccountChangeEvent')} WHERE "userId" = $1
            UNION ALL SELECT 'UserAccount', count(*)::int FROM ${table('UserAccount')} WHERE "id" = $1`,
-          [userId],
+          [userId, notificationId],
         );
         return Object.fromEntries(rows.map((row) => [row.name, row.count]));
       };
@@ -379,8 +399,6 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       await withLogin(INTEGRATION_LOGIN_USERS.retentionWorker, async (client) => {
         for (const sql of [
           `SELECT "payload" FROM ${table('UserNotification')} LIMIT 1`,
-          `SELECT "payload" FROM ${table('NotificationCampaign')} LIMIT 1`,
-          `SELECT "payload" FROM ${table('OperatorAlert')} LIMIT 1`,
           `SELECT "note" FROM ${table('UserBlock')} LIMIT 1`,
           `SELECT "note" FROM ${table('MatchRequest')} LIMIT 1`,
           `SELECT "detail" FROM ${table('ReportCase')} LIMIT 1`,
@@ -400,6 +418,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         await client.query(`DELETE FROM ${table('UserDismissedNotice')} WHERE "userId" = $1`, [
           userId,
         ]);
+        await client.query(`DELETE FROM ${table('NoticeDismissal')} WHERE "userId" = $1`, [userId]);
         await client.query(`DELETE FROM ${table('UserProfileBasics')} WHERE "userId" = $1`, [
           userId,
         ]);
@@ -422,6 +441,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         NotificationOutboxEvent: 0,
         UserProfileBasics: 0,
         UserDismissedNotice: 0,
+        NoticeDismissal: 0,
         AccountChangeEvent: 0,
         UserAccount: 0,
       });
@@ -458,7 +478,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       }
     });
 
-    it('backoffice LOGIN user는 관리자 table만 쓰고 감사는 append만 한다', async () => {
+    it('backoffice LOGIN user는 관리자 table만 쓰고 감사는 append만 하며 회원 table은 정한 열만 읽는다', async () => {
       const accountId = randomUUID();
       const auditId = randomUUID();
       try {
@@ -494,7 +514,12 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
             `UPDATE ${table('AdminAccount')} SET "anonymizedAt" = now()`,
             `DELETE FROM ${table('AdminSession')}`,
             `DELETE FROM ${table('AdminRoleAssignment')}`,
-            `SELECT 1 FROM ${table('UserAccount')} LIMIT 1`,
+            `SELECT 1 FROM ${table('UserPasswordCredential')} LIMIT 1`,
+            `UPDATE ${table('UserAccount')} SET "status" = "status"`,
+            ...BACKOFFICE_MEMBER_TABLES.flatMap((name) => [
+              `SELECT * FROM ${table(name)} LIMIT 1`,
+              `DELETE FROM ${table(name)}`,
+            ]),
             `SELECT "encryptedPayload" FROM ${table('RetainedVaultObject')} LIMIT 1`,
             `SELECT 1 FROM ${table('SeasonOperationAuditEvent')} LIMIT 1`,
           ]) {
@@ -854,7 +879,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       });
     });
 
-    it('개정 안내 기록은 runtime만 더하고 아무도 고치거나 지우지 못하며 backoffice는 회원 수 view 없이 사용자 table에 닿지 않는다', async () => {
+    it('개정 안내 기록은 runtime만 더하고 아무도 고치거나 지우지 못하며 backoffice는 회원 수 view 없이 정한 회원 열만 읽는다', async () => {
       const notice = table('LegalRevisionNotice');
       await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
         await expect(client.query(`SELECT 1 FROM ${notice} LIMIT 1`)).resolves.toBeDefined();
@@ -884,9 +909,12 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         await expect(
           client.query(`SELECT * FROM ${table('LegalNoticeRecipientCount')}`),
         ).rejects.toThrow(/does not exist/u);
+        await expect(
+          client.query(`SELECT "id", "deletedAt" FROM ${table('UserAccount')} LIMIT 1`),
+        ).resolves.toBeDefined();
         for (const sql of [
-          `SELECT 1 FROM ${table('UserAccount')} LIMIT 1`,
-          `SELECT "deletedAt" FROM ${table('UserAccount')} LIMIT 1`,
+          `SELECT * FROM ${table('UserAccount')} LIMIT 1`,
+          `SELECT "updatedAt" FROM ${table('UserAccount')} LIMIT 1`,
         ]) {
           await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
         }

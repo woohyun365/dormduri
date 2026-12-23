@@ -32,6 +32,8 @@ import { dirname, isAbsolute, posix, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { readGitOutput } from './read-git.mjs';
+
 class InputError extends Error {}
 
 const SPEC_KEYS = ['command', 'timeoutSeconds', 'mutations'];
@@ -122,7 +124,7 @@ function isolate(root) {
   try {
     git(root, ['worktree', 'add', '--quiet', '--detach', copy, 'HEAD']);
     added = true;
-    const diff = git(root, ['diff', 'HEAD', '--binary']);
+    const diff = readGitOutput(root, ['diff', 'HEAD', '--binary']);
     if (diff.length) git(copy, ['apply', '--binary', '--whitespace=nowarn', '-'], { input: diff });
     const untracked = git(root, ['ls-files', '--others', '--exclude-standard', '-z'], {
       encoding: 'utf8',

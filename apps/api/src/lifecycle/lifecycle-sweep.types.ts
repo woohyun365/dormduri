@@ -3,6 +3,7 @@ import type { LegalRevisionNoticeSweepResult } from '../legal/commands/legal-rev
 import type { MatchHistoryMaterializationResult } from '../matches/application/ports/match-history-materialization.port.js';
 import type { BookmarkExpirationSweepResult } from '../social-safety/bookmarks/application/bookmark-lifecycle.service.js';
 import type { SeasonParticipantBackfillResult } from '../season-participants/participants/season-participant-records.js';
+import type { CloseIdleSupportTicketsResult } from '../support/commands/close-idle-support-tickets.command.js';
 import type { SweepRunResult } from './sweep-task-runner.js';
 
 interface MatchLifecycleTransitionSweepResult {
@@ -18,6 +19,7 @@ export interface LifecycleSweepTaskResults {
   matchHistory: MatchHistoryMaterializationResult;
   participantBackfill: SeasonParticipantBackfillResult[];
   socialSafetyBookmarkCleanupSweep: BookmarkExpirationSweepResult;
+  supportTicketAutoClose: CloseIdleSupportTicketsResult;
   legalRevisionNoticeSweep: LegalRevisionNoticeSweepResult;
 }
 

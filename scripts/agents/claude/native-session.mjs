@@ -2302,10 +2302,11 @@ export function guardClaudeReviewRead(event, { root = process.cwd() } = {}) {
 // Edit, Write and NotebookEdit guard. It denies a subagent writing native evidence (no child writes the repository,
 // D-OSS-35) and asks (`ask`, the permission prompt) before a main-thread write the Parent would have to answer for
 // at settlement: a path an open review packet of this checkout binds (review-packet-open.mjs `open` and
-// `open-unreadable-inputs`), or a path a launched (`launch.json`), uncompleted and unreleased native task of this
-// checkout compares at settlement as `unattributable-change` (outside its write ownership, and tracked, not ignored
-// or a file its read scope names). Every other write is left alone. It never allows. Bash and other tools do not
-// reach it, and a missing or failed hook lets the write through, so the collector still refuses unattributable
+// `open-unreadable-inputs`, without `confirmPending`: that settlement has read the source already, and the Parent may
+// fix its findings before the second step), or a path a launched (`launch.json`), uncompleted and unreleased native
+// task of this checkout compares at settlement as `unattributable-change` (outside its write ownership, and tracked,
+// not ignored or a file its read scope names). Every other write is left alone. It never allows. Bash and other tools
+// do not reach it, and a missing or failed hook lets the write through, so the collector still refuses unattributable
 // changes at settlement.
 export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {}) {
   const input = event?.tool_input ?? {};
@@ -2332,8 +2333,9 @@ export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {})
 }
 // What binds a main-thread write target, or null: an open review packet first, then a running task.
 function writeBinding(root, path) {
-  const packet = checkOpenPackets({ root, paths: [path] }).packets.find(({ state }) =>
-    ['open', 'open-unreadable-inputs'].includes(state),
+  const packet = checkOpenPackets({ root, paths: [path] }).packets.find(
+    ({ state, confirmPending }) =>
+      ['open', 'open-unreadable-inputs'].includes(state) && !confirmPending,
   );
   if (packet)
     return `${path} is bound by open review packet ${packet.reviewId} (reviewer task ${packet.basisTask?.taskId ?? 'unknown'}${packet.state === 'open' ? '' : ', inputs manifest unreadable'}); next: settle that review result and then write, or discard that result and write`;
@@ -2877,7 +2879,7 @@ export function completeClaudeNativeTask(
     acceptance = [],
     quoteCheck,
   } = {},
-  { root = process.cwd() } = {},
+  { root = process.cwd(), passError = () => null } = {},
 ) {
   root = realpathSync(root);
   const task = loadTask(root, id),
@@ -3080,6 +3082,7 @@ export function completeClaudeNativeTask(
         id: otherId,
         group: reviewGroupOf(other.invocation),
         packet: other.record.independentReview.packet,
+        judged: existsSync(receiptPath),
         status: 'undispatched',
         result: null,
       };
@@ -3149,6 +3152,11 @@ export function completeClaudeNativeTask(
         if (verdict !== 'PASS')
           nonPassErrors.push(`subject has a delivered non-PASS review: ${otherId}`);
       }
+    }
+    // A PASS sibling blocks too while the caller says it does not count (`passError`: a line the Parent has to confirm).
+    for (const member of siblings) {
+      const error = member.status === 'pass' ? passError(member) : null;
+      if (error) errors.push(error);
     }
     // A non-PASS sibling blocks unless the linked reviewer's first-round group closes it (V1c).
     if (nonPassErrors.length) {
@@ -3438,10 +3446,11 @@ const REVIEW_RUN_OPTIONS = {
 const REVIEW_RUN_FLAGS = { '--budget-check': 'budgetCheck' };
 // A JSON file the CLI is given for prepare and settle may sit under a symlinked directory, such as macOS /var for
 // /private/var (registry S175 ②): its directory is resolved first, and the file itself may still not be a symlink.
-function cliJsonFile(path) {
+function cliFilePath(path) {
   const absolute = resolve(path);
-  return jsonFile(join(realpathSync(dirname(absolute)), basename(absolute)));
+  return join(realpathSync(dirname(absolute)), basename(absolute));
 }
+const cliJsonFile = (path) => jsonFile(cliFilePath(path));
 async function helperCommand(action, args) {
   // Loaded on demand: the helper consumes this module, and hooks never need it.
   const helper = await import('./native-task-helper.mjs');
@@ -3450,15 +3459,16 @@ async function helperCommand(action, args) {
     return helper.prepareClaudeNativeTask(cliJsonFile(args[1]));
   }
   if (action === 'settle') {
+    const [task, id, option, path] = args;
     check(
-      args[0] === '--task' &&
-        (args.length === 2 || (args.length === 4 && args[2] === '--judgment')),
-      'expected settle --task ID [--judgment FILE]',
+      task === '--task' &&
+        (args.length === 2 ||
+          (args.length === 4 && ['--judgment', '--adjudication'].includes(option))),
+      'expected settle --task ID [--judgment FILE | --adjudication FILE]',
     );
-    return helper.settleClaudeNativeTask(
-      args[1],
-      args.length === 4 ? cliJsonFile(args[3]) : undefined,
-    );
+    return option === '--adjudication'
+      ? helper.settleClaudeNativeTask(id, undefined, { adjudication: cliFilePath(path) })
+      : helper.settleClaudeNativeTask(id, option ? cliJsonFile(path) : undefined);
   }
   const options = {};
   const run = action === 'review-run';

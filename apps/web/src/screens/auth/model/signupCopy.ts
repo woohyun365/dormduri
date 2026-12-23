@@ -35,7 +35,6 @@ export const signupEmailCopy = {
   registered: {
     title: '이미 가입된 이메일이에요',
     detail: '가입한 비밀번호로 로그인해 주세요.',
-    login: '로그인하기',
   },
   proofExpired: {
     title: '학교 이메일 인증이 만료됐어요',

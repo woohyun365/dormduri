@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page, type Response } from '@playwright/test';
+import { createMemberInquiry, recordedViews, writeAsMember } from './support/member-inquiries';
 import { totpCode } from './support/totp';
 import {
   addVirtualAuthenticator,
@@ -11,10 +12,11 @@ import {
  * Registration → login → access request → approval → audit against the real backoffice API, with
  * the owner on a platform passkey and the second operator on a security key, then the legal
  * documents (JSON import → edit → publish request → single-approver approval → comparison →
- * withdrawal) and every other BFF route once (rejection, cancellation, invitation revoke,
- * deactivation, monthly review, credential reissue, recovery logins and a recovery passkey, a password
- * change and a password reset code), so each route meets the real API's status and body. Every page is
- * checked for CSP violations; the session cookie and the response headers are checked on the real responses.
+ * withdrawal), member inquiries answered and closed, and every other BFF route once (rejection,
+ * cancellation, invitation revoke, deactivation, monthly review, credential reissue, recovery logins and a
+ * recovery passkey, a password change and a password reset code), so each route meets the real API's status
+ * and body. Every page is checked for CSP violations; the session cookie and the response headers are checked
+ * on the real responses.
  */
 
 const OWNER = {
@@ -500,6 +502,152 @@ test('the owner imports, edits and publishes a legal document as the only approv
   await expect(page.getByRole('status').filter({ hasText: '초안을 버렸습니다.' })).toBeVisible();
 });
 
+/** The menu's notices page, with the notice's row in the list. */
+async function noticeRow(page: Page, title: string) {
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '공지', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: '공지', exact: true })).toBeVisible();
+  return page.getByRole('row').filter({ hasText: title });
+}
+
+/** A `datetime-local` value of Korean time so many days ahead. */
+function kstDaysAhead(days: number): string {
+  return new Date(Date.now() + (days * 24 + 9) * 60 * 60 * 1000).toISOString().slice(0, 16);
+}
+
+test('the owner writes, publishes, changes and withdraws a notice, then schedules a copy and discards it', async () => {
+  const { page } = owner;
+  const result = (text: string) => page.getByRole('status').filter({ hasText: text });
+  const confirmIn = (dialog: string, name: string) =>
+    page.getByRole('alertdialog', { name: dialog }).getByRole('button', { name }).click();
+  const title = page.getByRole('textbox', { name: '제목', exact: true });
+
+  // A draft, saved again, then published now.
+  await expect(await noticeRow(page, '알림 지연')).toHaveCount(0);
+  await page.getByRole('button', { name: '새 공지 쓰기' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '새 공지' })).toBeVisible();
+  await title.fill('알림 지연 안내');
+  await page.getByLabel('요약', { exact: true }).fill('알림이 늦을 수 있습니다.');
+  await page.getByLabel('본문', { exact: true }).fill('채팅은 정상입니다.\n알림만 늦습니다.');
+  await page.getByLabel('중요도', { exact: true }).selectOption('WARNING');
+  await page.getByRole('button', { name: '초안 저장' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '공지 초안' })).toBeVisible();
+  await page.getByLabel('요약', { exact: true }).fill('알림이 몇 분 늦을 수 있습니다.');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(result('초안을 저장했습니다.')).toBeVisible();
+  await page.getByRole('button', { name: '지금 게시' }).click();
+  await confirmIn('지금 게시', '게시하기');
+  await expect(result('공지를 게시했습니다.')).toBeFocused();
+
+  // Changed in place while live, then withdrawn.
+  await title.fill('알림 지연을 고쳤습니다');
+  await page.getByRole('button', { name: '게시한 공지 고치기' }).click();
+  await expect(result('공지를 고쳤습니다.')).toBeVisible();
+  const accessibility = await new AxeBuilder({ page }).analyze();
+  expect(accessibility.violations).toEqual([]);
+  await expect(await noticeRow(page, '알림 지연을 고쳤습니다')).toContainText('게시 중');
+  await page.getByRole('link', { name: '알림 지연을 고쳤습니다' }).click();
+  await page.getByRole('button', { name: '공지 내리기' }).click();
+  await confirmIn('공지 내리기', '내리기');
+  await expect(result('공지를 내렸습니다.')).toBeFocused();
+  await expect(title).toBeDisabled();
+
+  // Its text starts a new draft, which is scheduled, cancelled and discarded.
+  await page.getByRole('link', { name: '이 내용으로 새 초안 만들기' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '새 공지' })).toBeVisible();
+  await expect(title).toHaveValue('알림 지연을 고쳤습니다');
+  await title.fill('점검 예고');
+  await page.getByLabel('게시 시작(KST)', { exact: true }).fill(kstDaysAhead(2));
+  await page.getByRole('button', { name: '초안 저장' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '공지 초안' })).toBeVisible();
+  await page.getByRole('button', { name: '게시 예약' }).click();
+  await confirmIn('게시 예약', '예약하기');
+  await expect(result('공지를 예약했습니다.')).toBeFocused();
+  await page.getByRole('button', { name: '예약 취소' }).click();
+  await expect(result('예약을 취소했습니다.')).toBeFocused();
+  await page.getByRole('button', { name: '초안 버리기' }).click();
+  await confirmIn('초안 버리기', '버리기');
+  await expect(page.getByRole('heading', { level: 1, name: '공지', exact: true })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: '점검 예고' })).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: '알림 지연을 고쳤습니다' })).toContainText(
+    '내림',
+  );
+});
+
+test('the owner answers and closes member inquiries, and reads one again only when it moved', async () => {
+  const { page } = owner;
+  const inquiry = await createMemberInquiry('결과 화면이 비어 있어요', '매칭 결과가 안 보입니다.');
+  const other = await createMemberInquiry('이미 풀렸어요', '다시 하니 됩니다.');
+  const menu = page.getByRole('navigation', { name: '백오피스 메뉴' });
+  const row = (id: string) => page.getByRole('row').filter({ hasText: id.slice(0, 8) });
+  const list = page.getByRole('heading', { level: 1, name: '문의', exact: true });
+  const result = (text: string) => page.getByRole('status').filter({ hasText: text });
+  const thread = page.getByRole('region', { name: '주고받은 글' }).getByRole('listitem');
+  const answer = page.getByRole('textbox', { name: '회원에게 보낼 답변' });
+
+  // The list names no title; opening the inquiry is the one recorded view.
+  await menu.getByRole('link', { name: '문의', exact: true }).click();
+  await expect(row(inquiry.id)).toContainText('1시간');
+  await expect(page.getByText('결과 화면이 비어 있어요')).toHaveCount(0);
+  expect(await recordedViews(inquiry)).toBe(0);
+  await row(inquiry.id).getByRole('link').click();
+  await expect(page.getByRole('heading', { name: '결과 화면이 비어 있어요' })).toBeVisible();
+  await answer.fill('고쳤습니다. 다시 열어 주세요.');
+  await page.getByRole('button', { name: '답변 보내기' }).click();
+  await expect(result('답변을 보냈습니다.')).toBeFocused();
+  await expect(thread).toHaveCount(2);
+  await expect(thread.nth(1)).toContainText(`운영자 ${OWNER.name}`);
+  expect(await recordedViews(inquiry)).toBe(1);
+
+  // The browser's back and forward show what the answer left, not the pages kept from before it.
+  await page.goBack();
+  await expect(list).toBeVisible();
+  await expect(row(other.id)).toBeVisible();
+  await expect(row(inquiry.id)).toHaveCount(0);
+  await page.goForward();
+  await expect(thread).toHaveCount(2);
+  await expect(thread.nth(1)).toContainText('고쳤습니다. 다시 열어 주세요.');
+  await expect.poll(() => recordedViews(inquiry)).toBe(2);
+
+  // The member writes while the operator does: nothing is sent, the new text shows and the answer stays.
+  await answer.fill('더 필요한 것이 있으면 알려 주세요.');
+  await writeAsMember(inquiry, '이제 보여요. 고맙습니다.');
+  await page.getByRole('button', { name: '답변 보내기' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    '문의에 새 내용이 있어 보내지 않았습니다.',
+  );
+  await expect(thread).toHaveCount(3);
+  await expect(thread.nth(2)).toContainText('이제 보여요. 고맙습니다.');
+  await expect(answer).toHaveValue('더 필요한 것이 있으면 알려 주세요.');
+  const accessibility = await new AxeBuilder({ page }).analyze();
+  expect(accessibility.violations).toEqual([]);
+  await page.getByLabel('보낸 뒤 상태', { exact: true }).selectOption({ label: '닫힘' });
+  await page.getByRole('button', { name: '답변 보내기' }).click();
+  await page
+    .getByRole('alertdialog', { name: '문의 닫기' })
+    .getByRole('button', { name: '보내고 닫기' })
+    .click();
+  await expect(result('답변을 보내고 문의를 닫았습니다.')).toBeFocused();
+  await expect(thread).toHaveCount(4);
+  await expect(answer).toHaveCount(0);
+
+  // The other one is closed without an answer.
+  await page.getByRole('link', { name: '답할 문의 보기' }).click();
+  await row(other.id).getByRole('link').click();
+  await page.getByRole('button', { name: '답변 없이 닫기' }).click();
+  await page
+    .getByRole('alertdialog', { name: '문의 닫기' })
+    .getByRole('button', { name: '문의 닫기' })
+    .click();
+  await expect(result('문의를 닫았습니다.')).toBeFocused();
+  await menu.getByRole('link', { name: '문의', exact: true }).click();
+  await expect(page.getByText('답할 문의가 없습니다.')).toBeVisible();
+  const emptyAccessibility = await new AxeBuilder({ page }).analyze();
+  expect(emptyAccessibility.violations).toEqual([]);
+});
+
 test('a second owner rejects a request and the owner cancels one', async () => {
   // The auditor becomes a second owner (still a self-approval: the owner is the only approver).
   await requestRole(owner, 'ROLE_GRANT', 'OWNER');
@@ -808,6 +956,15 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/legal/requests/:id/cancel',
       '/api/legal/requests/:id/reject',
       '/api/legal/versions/:id/withdraw-requests',
+      '/api/notices',
+      '/api/notices/:id',
+      '/api/notices/:id/cancel-schedule',
+      '/api/notices/:id/discard',
+      '/api/notices/:id/publish',
+      '/api/notices/:id/published',
+      '/api/notices/:id/withdraw',
+      '/api/support/tickets/:id/replies',
+      '/api/support/tickets/:id/resolve',
     ].sort(),
   );
 });

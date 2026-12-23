@@ -123,13 +123,7 @@ test('quality stop keeps only Claude-specific conditions and links the common ru
     '상향은 원인 입증이나 품질 회복 보장이 아닙니다',
   ])
     assert.ok(!stop.includes(restated), `restated common rule: ${restated}`);
-  for (const kept of [
-    '../orchestration.md#quality-stop',
-    '연속 non-PASS',
-    'Opus 5.5 high',
-    'xhigh',
-    'advisory',
-  ])
+  for (const kept of ['../orchestration.md#quality-stop', '연속 non-PASS', 'xhigh', 'advisory'])
     assert.ok(stop.includes(kept), `kept: ${kept}`);
 });
 

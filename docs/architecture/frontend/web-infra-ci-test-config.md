@@ -100,7 +100,7 @@ pnpm --dir apps/web exec playwright install chromium
 
 CI의 Web 행은 DB에 연결하지 않는다(browser profile job이 띄우는 PostgreSQL service는 같은 profile의 백오피스·e2e 행이 쓴다). `pnpm web:e2e`도 Web standalone artifact가 browser에서 정상 동작하는지 확인하는 smoke이며, 실제 로그인 사용자/API-backed journey를 보장하지 않는다.
 
-Web-only smoke는 닿지 않는 local `API_URL`로 standalone server를 실행한다(`apps/web/playwright.config.ts`). Landing은 개정 예고 밖의 API를 부르지 않고 FAQ도 정적 문구라 API 없이 그대로 렌더링된다(개정 예고를 읽지 못하면 띠 없이 그린다). 법적 문서 화면은 global setup이 seed로 쓴 마지막 성공본으로 그린다. 따라서 `pnpm web:e2e`는 공개 Landing·법적 고지·auth route shell과 browser runtime을 검증하지만, API success path나 로그인 사용자 journey를 검증하지 않는다.
+Web-only smoke는 닿지 않는 local `API_URL`로 standalone server를 실행한다(`apps/web/playwright.config.ts`). Landing이 요청마다 읽는 API는 개정 예고와 FAQ 둘이고, 읽지 못하면 띠와 FAQ 절만 빼고 나머지를 그대로 그린다(FAQ가 그려지는 Landing은 최상위 `e2e/`가 본다). 법적 문서 화면은 global setup이 seed로 쓴 마지막 성공본으로 그린다. 따라서 `pnpm web:e2e`는 공개 Landing·법적 고지·auth route shell과 browser runtime을 검증하지만, API success path나 로그인 사용자 journey를 검증하지 않는다.
 
 API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상위 `e2e/` workspace(`pnpm e2e:test`)로 다룬다. CI의 `e2e` 행은 plan이 고른 e2e target만 돈다. e2e workspace나 app 제품 code를 바꾼 PR은 정적 검사와 browser 실행을 함께 돌리고, e2e가 읽는 production input 밖의 project code(test 파일, 도구 script)만 바꾼 PR은 project graph 경계 검사만, project 설정을 바꾼 PR도 project graph 경계 검사를 돌리며, Dockerfile workspace 검사는 app마다 image target이 돈다(`e2e/README.md` CI 실행). Web feature 계획에서 API-backed 흐름이 핵심 acceptance라면 `pnpm web:e2e` 통과만으로 완료 처리하지 말고 API test/e2e 또는 별도 full-stack gate를 명시한다.
 
@@ -117,11 +117,13 @@ API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상
 | Key                   | Runtime               | Required                       | Default                           | Notes                                                                                               |
 | --------------------- | --------------------- | ------------------------------ | --------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `API_URL`             | server only           | production: yes / dev,test: no | dev,test: `http://localhost:4000` | BFF upstream base URL. production runtime에서는 누락되거나 local hostname으로 향하면 fail-fast한다. |
-| `NEXT_PUBLIC_APP_URL` | server/browser public | production: yes / dev,test: no | dev,test: `http://localhost:3000` | absolute URL만 허용하며 production은 canonical origin·auth mutation 검증을 위해 HTTPS가 필수다.     |
+| `NEXT_PUBLIC_APP_URL` | server/browser public | production: yes / dev,test: no | dev,test: `http://localhost:3000` | absolute URL만 허용하며 production은 canonical origin을 위해 HTTPS가 필수다.                        |
+| `WEB_APP_URL`         | server only           | production: yes / dev,test: no | dev,test: `http://localhost:3000` | 회원이 여는 Web 주소. BFF가 쓰기 요청의 출처를 이 origin과 대조하며 production은 HTTPS가 필수다.    |
 | `NEXT_PUBLIC_API_URL` | browser public        | no                             | `/api`                            | browser-facing API base. 기본값은 same-origin BFF path다.                                           |
 
 - Env parsing은 `apps/web/src/config/env.schema.ts`의 pure helper가 담당하고, runtime singleton은 `apps/web/src/config/env.ts`에서만 노출한다.
 - Generic BFF helper는 `/api/*`, auth BFF helper는 `/auth/*` upstream path만 조합한다. Prefix 밖 path나 absolute/open-proxy 형태 path는 upstream fetch 없이 safe error response로 닫는다.
+- Generic BFF helper(`forwardBffRequest`)는 `GET`이 아닌 요청의 출처를 확인하고 다른 출처면 upstream fetch 없이 403으로 거부한다. auth route는 출처를 기록만 한다([인증 정책](../../policies/authentication.md) `AU-R23`).
 - Forwarded request headers는 allowlist 기반이다. Caller-supplied `cookie`, `authorization`, `x-api-key`, `host`, `content-length` 계열 header는 upstream을 덮어쓰지 못한다.
 - Upstream JSON parse 실패 또는 non-JSON body는 token/secret 값을 노출하지 않는 safe BFF error shape로 변환한다.
 - Auth success token rotation은 response body가 아니라 httpOnly cookie transport로 유지한다.

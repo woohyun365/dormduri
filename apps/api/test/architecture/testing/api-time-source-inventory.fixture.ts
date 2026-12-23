@@ -178,6 +178,19 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'enforcement notice cursor decodes an ISO updatedAt timestamp string for pagination only.',
   }),
   entry({
+    path: 'src/social-safety/reports/commands/create-report.command.ts',
+    owner: 'social-safety/reports',
+    category: 'date-arithmetic',
+    rationale: 'the rate limit look-back start derives from the database now of the write.',
+  }),
+  entry({
+    path: 'src/social-safety/reports/policies/report-rate-limit.policy.ts',
+    owner: 'social-safety/reports',
+    category: 'date-arithmetic',
+    rationale:
+      'the time a full window frees a place derives from report receipt times and explicit now input.',
+  }),
+  entry({
     path: 'src/social-safety/reports/queries/report-list.cursor.ts',
     owner: 'social-safety/reports',
     category: 'parser',
@@ -362,6 +375,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'global notice cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
+    path: 'src/notices/cache/global-notice.cache.ts',
+    owner: 'notices/cache',
+    category: 'cache-ttl',
+    rationale:
+      'the end of the scheduled-start search is the database-now plus the reuse time; it never reads the server wall clock.',
+  }),
+  entry({
     path: 'src/platform/database/prisma.service.ts',
     owner: 'platform/database',
     category: 'business-db-now',
@@ -485,10 +505,23 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'bookmark list cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
+    path: 'src/support/commands/close-idle-support-tickets.command.ts',
+    owner: 'support/commands',
+    category: 'date-arithmetic',
+    rationale: 'the 14-day cutoff derives from the database-now the lifecycle sweep passes in.',
+  }),
+  entry({
     path: 'src/support/commands/create-support-ticket.command.ts',
     owner: 'support/commands',
     category: 'date-arithmetic',
     rationale: 'the rate limit look-back start derives from the database now of the write.',
+  }),
+  entry({
+    path: 'src/support/retention/support-ticket-disposal.tasks.ts',
+    owner: 'support/retention',
+    category: 'date-arithmetic',
+    rationale:
+      'disposal cutoffs and deadlines are derived from the database-now the retention sweep passes in.',
   }),
   entry({
     path: 'src/support/policies/support-ticket-rate-limit.policy.ts',
@@ -548,11 +581,6 @@ export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
     path: 'prisma/sql/getVerificationRetryAfterSeconds.sql',
     owner: 'auth/verification',
     rationale: 'verification cooldown retry-after is calculated against DB CURRENT_TIMESTAMP.',
-  }),
-  sqlEntry({
-    path: 'prisma/sql/markVerificationCodeVerified.sql',
-    owner: 'auth/verification',
-    rationale: 'verification success stamps verifiedAt with DB CURRENT_TIMESTAMP inside SQL.',
   }),
   sqlEntry({
     path: 'prisma/sql/recordLoginFailure.sql',

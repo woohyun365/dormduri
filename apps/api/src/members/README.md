@@ -7,13 +7,13 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
 ## Public boundary
 
 - `context/member-context.reader.ts`: caller의 client를 받는 회원 문맥 읽기 함수. 활성 여부·email 인증·성별·캠퍼스(`findMemberContext`),
-  시즌 등록이 snapshot하는 표시·학업 identity(`findMemberWithIdentities`), 탈퇴하지 않은 회원 id(`findActiveMemberId`), 캠퍼스의 인증 회원
-  목록(`listVerifiedMembersOnCampus`), 탈퇴하지 않은 회원 page(`listActiveMembers`, 시즌 참여 조건은 caller가 넘긴다). 다른 회원을 대상으로
-  찾는 읽기(`findActiveMemberContext`·`findActiveMemberId`)와 두 목록은 합성 계정을 빼고, actor 자신을 읽는 `findMemberContext`는 종류와
-  무관하게 그 계정을 읽는다. client를 받으므로 caller transaction에 들어가고 Nest import가 필요 없다.
+  시즌 등록이 snapshot하는 표시·학업 identity(`findMemberWithIdentities`), 캠퍼스의 인증 회원 목록(`listVerifiedMembersOnCampus`). 다른 회원을
+  대상으로 찾는 읽기(`findActiveMemberContext`)와 회원 목록은 합성 계정을 빼고, actor 자신을 읽는 `findMemberContext`는 종류와 무관하게 그
+  계정을 읽는다. client를 받으므로 caller transaction에 들어가고 Nest import가 필요 없다.
 - `relations/member-relation.fragments.ts`: 기능 domain이 자기 row의 계정 relation(`user`·`blockedUser`·`targetUser` 등)에 넘기는 select·where
   조각과 결과 변환 함수. '활성 회원'(`activeMemberWhere`: 탈퇴 시각 없음·종류 `MEMBER`, 성별·캠퍼스 선택), 탈퇴 상태·id·기본 정보
-  select와 `toMemberBasics`·`isWithdrawnMember`·`memberWithdrawnAt`. 탈퇴 transaction이 기본 정보 행을 지우므로 탈퇴한 회원도 찾는
+  select와 `toMemberBasics`·`isWithdrawnMember`·`memberWithdrawnAt`, 누가 했는지 보여 주는 기능(알림의 보낸 사람)이 쓰는 표시 이름 select
+  (`memberDisplayNameRelationSelect`)와 `toMemberDisplayName`(탈퇴했거나 계정이 지워진 회원은 탈퇴 표시). 탈퇴 transaction이 기본 정보 행을 지우므로 탈퇴한 회원도 찾는
   읽기는 성별·캠퍼스를 시즌 참여 snapshot(`campusCodeSnapshot`·`genderSnapshot`)으로 맞추고, `toMemberBasics`는 탈퇴 판정 뒤에 부른다.
 - `profiles/public-profile.presenter.ts`·`profiles/profile-public-target-reader.port.ts`·`profiles/profile-detail-entry-token.codec.ts`:
   profiles 공개 contract 재수출.
@@ -30,8 +30,8 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
   둔다(`docs/policies/account.md` AC-R18).
 - `members`는 쓰기를 두지 않는다.
 - `members`는 `account-lifecycle`과 기능 module을 import하지 않고, profiles는 공개 contract·provider만 쓴다(`details/`·`targets/`·`mappers/`
-  금지, ESLint). 시즌 참여 노출 같은 기능 규칙을 두지 않는다(조건은 caller가 넘김).
-- `members`는 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일, retention의 `disclose*` 함수)를 import하지 않는다(ESLint).
+  금지, [API README 모듈 경계](../../README.md#9-모듈-경계)). 시즌 참여 노출 같은 기능 규칙을 두지 않는다(조건은 caller가 넘김).
+- `members`는 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일, retention의 `disclose*` 함수)를 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 `restrictions`).
 
 ## Where to change members behavior
 

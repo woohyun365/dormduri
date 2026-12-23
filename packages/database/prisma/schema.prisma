@@ -224,7 +224,15 @@ enum ReportRiskTier {
 
 enum ReportStatus {
   SUBMITTED
-  EVIDENCE_ONLY
+  IN_REVIEW
+  RESOLVED
+}
+
+/// How the operator closed a report. The reporting member sees DISMISSED and NO_ACTION as the same outcome.
+enum ReportResolution {
+  DISMISSED
+  NO_ACTION
+  ACTION_TAKEN
 }
 
 enum ReportOptionalAction {
@@ -237,14 +245,15 @@ enum ReportCaseEventType {
   REPORT_RECEIPT_NOTIFICATION_QUEUED
   OPTIONAL_BLOCK_RESULT_RECORDED
   RETENTION_REFERENCE_RECORDED
-  HIGH_RISK_ALERT_CANDIDATE_RECORDED
-  PROFILE_MISMATCH_FEEDBACK_CANDIDATE_RECORDED
   UNVERIFIED_ATTACHMENT_POINTERS_RECORDED
+  REVIEW_STARTED
+  RESOLVED
 }
 
 enum ReportActorType {
   USER
   SYSTEM
+  OPERATOR
 }
 
 enum SupportTicketCategory {
@@ -475,51 +484,32 @@ enum ConversationMessageTombstoneReason {
   RETENTION_DISPOSED
 }
 
+// The kinds a writer exists for (@repo/notifications-contract). A change that adds a kind adds it here and in the contract.
 enum NotificationKind {
-  CHAT_THREAD_CREATED
-  ENFORCEMENT_NOTICE
-  REPORT_RECEIVED
-  REPORT_STATUS_UPDATED
-  PROFILE_MISMATCH_FEEDBACK
-  SEASON_SYSTEM_NOTICE
-  MATCH_REQUEST_RECEIVED
-  MATCH_REQUEST_ACCEPTED
-  MATCH_REQUEST_REJECTED
-  ACTIVE_MATCH_CREATED
   SUPPORT_TICKET_CREATED
   SUPPORT_TICKET_REPLIED
-  SUPPORT_TICKET_ACTION_REQUIRED
-  SUPPORT_APPEAL_RESOLVED
+  SUPPORT_TICKET_RESOLVED
+  REPORT_RECEIVED
+  CHAT_THREAD_CREATED
+}
+
+// Who a notification is from: a member (actorUserId while that account exists), the operators or the service itself.
+enum NotificationActorType {
+  USER
+  OPERATOR
+  SYSTEM
+}
+
+// What a notification opens. The target has no foreign key: a notification stays when its target goes.
+enum NotificationTargetType {
+  SUPPORT_TICKET
+  REPORT
+  CHAT_THREAD
 }
 
 enum NotificationOutboxStatus {
   PENDING
-  PUBLISHED
   FAILED
-}
-
-enum NotificationCampaignStatus {
-  PENDING
-  RUNNING
-  COMPLETED
-  FAILED
-}
-
-enum OperatorAlertStatus {
-  PENDING
-  DISPATCHED
-  FAILED
-  SKIPPED
-}
-
-enum OperatorAlertCategory {
-  HIGH_RISK_REPORT
-}
-
-enum OperatorAlertSeverity {
-  INFO
-  WARNING
-  CRITICAL
 }
 
 enum RetainedVaultObjectTarget {
@@ -905,41 +895,41 @@ model SeasonDormitoryOperation {
 }
 
 model UserAccount {
-  id                       String                                   @id @default(uuid())
-  email                    String
-  emailNormalized          String                                   @unique
-  emailVerifiedAt          DateTime?                                @db.Timestamptz(3)
-  status                   UserAccountStatus                        @default(ACTIVE)
-  suspendedUntil           DateTime?                                @db.Timestamptz(3)
-  kind                     UserAccountKind                          @default(MEMBER)
-  deletedAt                DateTime?                                @db.Timestamptz(3)
-  createdAt                DateTime                                 @default(now()) @db.Timestamptz(3)
-  updatedAt                DateTime                                 @default(now()) @updatedAt @db.Timestamptz(3)
-  profileBasics            UserProfileBasics?
-  passwordCredential       UserPasswordCredential?
-  recoveryEmail            UserRecoveryEmail?
-  accountChangeEvents      AccountChangeEvent[]
-  authSessions             AuthSession[]
-  authRealtimeTickets      AuthRealtimeTicket[]
-  displayIdentity          UserDisplayIdentity?
-  academicIdentity         UserAcademicIdentity?
-  academicChangeAllowance  UserAcademicIdentityChangeAllowance?
-  academicChangeEvents     UserAcademicIdentityChangeEvent[]
-  dismissedNotices         UserDismissedNotice[]
-  nicknameChangeEvents     UserDisplayIdentityNicknameChangeEvent[]
-  seasonParticipants       SeasonParticipant[]
-  receivedNotifications    UserNotification[]                       @relation("UserNotificationRecipient")
-  actedNotifications       UserNotification[]                       @relation("UserNotificationActor")
-  notificationOutboxEvents NotificationOutboxEvent[]
-  bookmarksCreated         UserBookmark[]                           @relation("UserBookmarkViewer")
-  bookmarksReceived        UserBookmark[]                           @relation("UserBookmarkTarget")
-  blocksCreated            UserBlock[]                              @relation("UserBlockBlocker")
-  blocksReceived           UserBlock[]                              @relation("UserBlockBlocked")
-  blockEventsAuthored      UserBlockEvent[]                         @relation("UserBlockEventActor")
-  blockEventsTargeted      UserBlockEvent[]                         @relation("UserBlockEventTarget")
-  supportTicketsRequested  SupportTicket[]                          @relation("SupportTicketRequester")
-  supportMessagesAuthored  SupportTicketMessage[]                   @relation("SupportTicketMessageSender")
-  legalAcceptances         LegalAcceptanceRecord[]
+  id                      String                                   @id @default(uuid())
+  email                   String
+  emailNormalized         String                                   @unique
+  emailVerifiedAt         DateTime?                                @db.Timestamptz(3)
+  status                  UserAccountStatus                        @default(ACTIVE)
+  suspendedUntil          DateTime?                                @db.Timestamptz(3)
+  kind                    UserAccountKind                          @default(MEMBER)
+  deletedAt               DateTime?                                @db.Timestamptz(3)
+  createdAt               DateTime                                 @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                                 @default(now()) @updatedAt @db.Timestamptz(3)
+  profileBasics           UserProfileBasics?
+  passwordCredential      UserPasswordCredential?
+  recoveryEmail           UserRecoveryEmail?
+  accountChangeEvents     AccountChangeEvent[]
+  authSessions            AuthSession[]
+  authRealtimeTickets     AuthRealtimeTicket[]
+  displayIdentity         UserDisplayIdentity?
+  academicIdentity        UserAcademicIdentity?
+  academicChangeAllowance UserAcademicIdentityChangeAllowance?
+  academicChangeEvents    UserAcademicIdentityChangeEvent[]
+  dismissedNotices        UserDismissedNotice[]
+  noticeDismissals        NoticeDismissal[]
+  nicknameChangeEvents    UserDisplayIdentityNicknameChangeEvent[]
+  seasonParticipants      SeasonParticipant[]
+  receivedNotifications   UserNotification[]                       @relation("UserNotificationRecipient")
+  actedNotifications      UserNotification[]                       @relation("UserNotificationActor")
+  bookmarksCreated        UserBookmark[]                           @relation("UserBookmarkViewer")
+  bookmarksReceived       UserBookmark[]                           @relation("UserBookmarkTarget")
+  blocksCreated           UserBlock[]                              @relation("UserBlockBlocker")
+  blocksReceived          UserBlock[]                              @relation("UserBlockBlocked")
+  blockEventsAuthored     UserBlockEvent[]                         @relation("UserBlockEventActor")
+  blockEventsTargeted     UserBlockEvent[]                         @relation("UserBlockEventTarget")
+  supportTicketsRequested SupportTicket[]                          @relation("SupportTicketRequester")
+  supportMessagesAuthored SupportTicketMessage[]                   @relation("SupportTicketMessageSender")
+  legalAcceptances        LegalAcceptanceRecord[]
 
   @@index([deletedAt, id])
 }
@@ -1314,9 +1304,13 @@ model ReportCase {
   falseReportDisclaimerAcceptedAt DateTime          @db.Timestamptz(3)
   targetSnapshot                  Json
   receivedAt                      DateTime          @default(now()) @db.Timestamptz(3)
+  /// When an operator started the review. A report closed without a review start has none.
+  reviewStartedAt                 DateTime?         @db.Timestamptz(3)
   /// When the report was closed. Written by the closing command; a report without it is open and keeps what it
   /// points at out of disposal.
   closedAt                        DateTime?         @db.Timestamptz(3)
+  /// Set with closedAt when the report is RESOLVED (ReportCase_review_state_check).
+  resolution                      ReportResolution?
   createdAt                       DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt                       DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
   events                          ReportCaseEvent[]
@@ -1333,15 +1327,17 @@ model ReportCase {
 }
 
 model ReportCaseEvent {
-  id           String              @id @default(uuid())
-  reportCaseId String
-  actorUserId  String?
-  actorType    ReportActorType     @default(USER)
-  eventType    ReportCaseEventType
-  metadata     Json?
-  occurredAt   DateTime            @default(now()) @db.Timestamptz(3)
-  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
-  reportCase   ReportCase          @relation(fields: [reportCaseId], references: [id], onDelete: Cascade)
+  id                   String              @id @default(uuid())
+  reportCaseId         String
+  actorUserId          String?
+  actorType            ReportActorType     @default(USER)
+  eventType            ReportCaseEventType
+  metadata             Json?
+  // The admin audit event of the operator action that wrote this event. No foreign key: the audit row goes first.
+  operatorAuditEventId String?
+  occurredAt           DateTime            @default(now()) @db.Timestamptz(3)
+  createdAt            DateTime            @default(now()) @db.Timestamptz(3)
+  reportCase           ReportCase          @relation(fields: [reportCaseId], references: [id], onDelete: Cascade)
 
   @@index([reportCaseId, occurredAt, id])
   @@index([actorUserId, occurredAt, id])
@@ -1968,112 +1964,100 @@ model SocketIoAttachment {
 }
 
 model GlobalNotice {
-  id              String    @id @default(cuid())
-  title           String
-  summary         String
-  body            String
-  severity        String    @default("INFO")
-  relatedSeasonId String?
-  publishedAt     DateTime? @db.Timestamptz(3)
-  expiresAt       DateTime? @db.Timestamptz(3)
-  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  id                  String            @id @default(cuid())
+  title               String
+  summary             String
+  body                String
+  severity            NoticeSeverity    @default(INFO)
+  status              NoticeStatus      @default(DRAFT)
+  // Members see a PUBLISHED notice from publishedAt until expiresAt; a start ahead is a schedule.
+  publishedAt         DateTime?         @db.Timestamptz(3)
+  expiresAt           DateTime?         @db.Timestamptz(3)
+  maintenanceStartsAt DateTime?         @db.Timestamptz(3)
+  maintenanceEndsAt   DateTime?         @db.Timestamptz(3)
+  withdrawnAt         DateTime?         @db.Timestamptz(3)
+  revision            Int               @default(1)
+  createdByAdminId    String?
+  updatedByAdminId    String?
+  createdAt           DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  createdByAdmin      AdminAccount?     @relation("GlobalNoticeCreatedBy", fields: [createdByAdminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  updatedByAdmin      AdminAccount?     @relation("GlobalNoticeUpdatedBy", fields: [updatedByAdminId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  dismissals          NoticeDismissal[]
 
-  @@index([publishedAt, expiresAt, id])
-  @@index([severity, publishedAt, id])
-  @@index([relatedSeasonId, publishedAt, id])
+  @@index([status, publishedAt(sort: Desc), id(sort: Desc)])
+  @@index([status, severity(sort: Desc), publishedAt(sort: Desc), id(sort: Desc)])
 }
 
+// A member closed this notice for good: it leaves the band and the window, not the list.
+model NoticeDismissal {
+  userId      String
+  noticeId    String
+  dismissedAt DateTime     @default(now()) @db.Timestamptz(3)
+  user        UserAccount  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notice      GlobalNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, noticeId])
+  @@index([noticeId])
+}
+
+enum NoticeStatus {
+  DRAFT
+  PUBLISHED
+  WITHDRAWN
+}
+
+// Declared from the least to the most urgent, so a descending sort puts the most urgent notice first.
+enum NoticeSeverity {
+  INFO
+  WARNING
+  MAINTENANCE
+  CRITICAL
+}
+
+// One notification one member received (docs/policies/notification-inbox.md NI-R11~NI-R14). The migration adds a CHECK
+// that actorUserId is null unless actorType is USER, and the partial index of unread notifications
+// [recipientUserId, createdAt, id] WHERE readAt IS NULL: Prisma does not model either.
 model UserNotification {
-  id              String                    @id @default(cuid())
+  id              String                   @id @default(cuid())
   recipientUserId String
-  actorUserId     String
   kind            NotificationKind
-  sourceType      String
-  sourceId        String
+  actorType       NotificationActorType
+  // Null for the operators and the service, and once the sending member's account is deleted.
+  actorUserId     String?
+  // The event the notification is about; the writer library builds it, so one event leaves one notification per member.
+  sourceEventKey  String
+  targetType      NotificationTargetType
+  targetId        String
+  // State, category and time only, checked against the payload schema of the kind.
   payload         Json
-  readAt          DateTime?                 @db.Timestamptz(3)
-  createdAt       DateTime                  @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime                  @default(now()) @updatedAt @db.Timestamptz(3)
-  recipient       UserAccount               @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
-  actor           UserAccount               @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: Cascade)
-  outboxEvents    NotificationOutboxEvent[]
+  readAt          DateTime?                @db.Timestamptz(3)
+  createdAt       DateTime                 @default(now()) @db.Timestamptz(3)
+  recipient       UserAccount              @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  actor           UserAccount?             @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  outboxEvent     NotificationOutboxEvent?
 
-  @@unique([recipientUserId, kind, sourceType, sourceId])
-  @@index([recipientUserId, readAt, createdAt, id])
+  @@unique([recipientUserId, sourceEventKey])
   @@index([recipientUserId, createdAt, id])
-  @@index([actorUserId, createdAt, id])
+  @@index([actorUserId])
   @@index([createdAt, id])
 }
 
-model NotificationCampaign {
-  id             String                     @id @default(cuid())
-  kind           NotificationKind
-  sourceType     String
-  sourceId       String
-  payload        Json
-  targetSeasonId String?
-  status         NotificationCampaignStatus @default(PENDING)
-  cursorUserId   String?
-  chunkSize      Int                        @default(100)
-  enqueuedCount  Int                        @default(0)
-  processedCount Int                        @default(0)
-  lastError      String?
-  startedAt      DateTime?                  @db.Timestamptz(3)
-  completedAt    DateTime?                  @db.Timestamptz(3)
-  createdAt      DateTime                   @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime                   @default(now()) @updatedAt @db.Timestamptz(3)
-
-  @@unique([kind, sourceType, sourceId])
-  @@index([status, createdAt, id])
-  @@index([targetSeasonId, status, createdAt, id])
-  @@index([createdAt, id])
-}
-
-model OperatorAlert {
-  id               String                @id @default(cuid())
-  sourceType       String
-  sourceId         String
-  category         OperatorAlertCategory
-  riskTier         ReportRiskTier?
-  severity         OperatorAlertSeverity
-  status           OperatorAlertStatus   @default(PENDING)
-  payload          Json
-  deliveryAttempts Int                   @default(0)
-  deliveredAt      DateTime?             @db.Timestamptz(3)
-  lastError        String?
-  createdAt        DateTime              @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
-
-  @@unique([sourceType, sourceId, category])
-  @@index([status, createdAt, id])
-  @@index([category, riskTier, createdAt, id])
-  @@index([createdAt, id])
-}
-
+// A notification waiting to be published (NI-R15). It holds no content: the dispatcher builds the event from the
+// notification and deletes this row once the event is out.
 model NotificationOutboxEvent {
   id              String                   @id @default(cuid())
-  notificationId  String
-  recipientUserId String
-  eventType       String
-  schemaVersion   Int                      @default(1)
-  payload         Json
+  notificationId  String                   @unique
   status          NotificationOutboxStatus @default(PENDING)
   availableAt     DateTime                 @default(now()) @db.Timestamptz(3)
   publishAttempts Int                      @default(0)
   lockedAt        DateTime?                @db.Timestamptz(3)
   lockedBy        String?
-  publishedAt     DateTime?                @db.Timestamptz(3)
-  failedAt        DateTime?                @db.Timestamptz(3)
   lastError       String?
   createdAt       DateTime                 @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime                 @default(now()) @updatedAt @db.Timestamptz(3)
   notification    UserNotification         @relation(fields: [notificationId], references: [id], onDelete: Cascade)
-  recipient       UserAccount              @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
 
   @@index([status, availableAt, createdAt, id])
-  @@index([notificationId, createdAt, id])
-  @@index([recipientUserId, createdAt, id])
 }
 
 model SeasonMatchHistoryEntryRetentionLink {
@@ -2543,6 +2527,16 @@ enum AdminAuditAction {
   RETENTION_HOLD_PLACE
   RETENTION_HOLD_RELEASE
   RETENTION_LOOKUP
+  NOTICE_DRAFT_CREATE
+  NOTICE_DRAFT_UPDATE
+  NOTICE_DRAFT_DISCARD
+  NOTICE_PUBLISH
+  NOTICE_SCHEDULE_CANCEL
+  NOTICE_PUBLISHED_UPDATE
+  NOTICE_WITHDRAW
+  SUPPORT_TICKET_REPLY
+  SUPPORT_TICKET_RESOLVE
+  SUPPORT_TICKET_CLOSE
 }
 
 enum AdminAuditTargetType {
@@ -2559,6 +2553,8 @@ enum AdminAuditTargetType {
   RETAINED_IDENTITY
   RETAINED_VAULT_OBJECT
   RETENTION_CASE
+  GLOBAL_NOTICE
+  USER_ACCOUNT
 }
 
 enum AdminAuditResult {
@@ -2599,6 +2595,8 @@ model AdminAccount {
   authoredLegalDrafts    LegalDocumentDraft[]     @relation("LegalDocumentDraftAuthor")
   requestedLegalVersions LegalDocumentVersion[]   @relation("LegalDocumentVersionRequester")
   approvedLegalVersions  LegalDocumentVersion[]   @relation("LegalDocumentVersionApprover")
+  createdNotices         GlobalNotice[]           @relation("GlobalNoticeCreatedBy")
+  updatedNotices         GlobalNotice[]           @relation("GlobalNoticeUpdatedBy")
 
   @@index([status, deactivatedAt])
 }

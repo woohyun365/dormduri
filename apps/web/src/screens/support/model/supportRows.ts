@@ -1,0 +1,63 @@
+import type {
+  SupportAppealCategory,
+  SupportMessageSenderType,
+  SupportTicketCategory,
+  SupportTicketStatus,
+} from '@repo/shared/support';
+
+// A FAQ entry and an inquiry as the help center draws them; the controller maps the API answers into these
+// (./supportAnswers.ts).
+export type FaqEntry = {
+  readonly id: string;
+  readonly category: SupportTicketCategory;
+  readonly question: string;
+  readonly answer: string;
+};
+
+export type InquiryRow = {
+  readonly id: string;
+  readonly category: SupportTicketCategory;
+  readonly subject: string;
+  readonly status: SupportTicketStatus;
+  /** The time label of the last message. */
+  readonly lastAt: string;
+};
+
+/** The member's inquiries, a page at a time. */
+export type InquiryPage = {
+  readonly rows: readonly InquiryRow[];
+  readonly hasMore: boolean;
+};
+
+export type InquiryMessage = {
+  readonly id: string;
+  readonly sender: SupportMessageSenderType;
+  readonly at: string;
+  readonly body: string;
+};
+
+/** What an appeal is about: a measure on the member, or the result of a report they made (REPORT_RESULT). */
+export type AppealAbout = 'measure' | 'report';
+
+export type InquiryDetail = {
+  readonly id: string;
+  readonly category: SupportTicketCategory;
+  readonly appealCategory: SupportAppealCategory | null;
+  readonly subject: string;
+  readonly status: SupportTicketStatus;
+  readonly createdAt: string;
+  /** Whether an answer is also mailed to the member; they can turn it off and not on again. */
+  readonly emailReplyConsent: boolean;
+  readonly messages: readonly InquiryMessage[];
+  /** The kind of record an appeal names; null when it names none. */
+  readonly appealOf: AppealAbout | null;
+};
+
+export type StatusTone = 'neutral' | 'caution' | 'positive';
+
+// An inquiry waiting for the member stands out (it needs their answer); an answered one reads as done.
+export function inquiryTone(status: SupportTicketStatus): StatusTone {
+  if (status === 'WAITING_USER') return 'caution';
+  if (status === 'RESOLVED') return 'positive';
+  return 'neutral';
+}

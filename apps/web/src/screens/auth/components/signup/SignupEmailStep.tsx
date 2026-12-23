@@ -134,26 +134,11 @@ function ReturnedNotice({
   reason: SignupReturnReason;
   focusRef: Ref<HTMLDivElement>;
 }) {
-  const registered = reason === 'already-registered';
-  const { title, detail } = registered
-    ? signupEmailCopy.registered
-    : reason === 'not-invited'
-      ? emailCodeCopy.notice['request-not-invited']
-      : signupEmailCopy.proofExpired;
-  return (
-    <Callout
-      tone="caution"
-      role="alert"
-      focusRef={focusRef}
-      title={title}
-      detail={detail}
-      action={
-        registered ? (
-          <Link href="/login" className={inlineLink}>
-            {signupEmailCopy.registered.login}
-          </Link>
-        ) : null
-      }
-    />
-  );
+  const { title, detail } =
+    reason === 'already-registered'
+      ? signupEmailCopy.registered
+      : reason === 'not-invited'
+        ? emailCodeCopy.notice['request-not-invited']
+        : signupEmailCopy.proofExpired;
+  return <Callout tone="caution" role="alert" focusRef={focusRef} title={title} detail={detail} />;
 }

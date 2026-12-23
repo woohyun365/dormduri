@@ -95,17 +95,27 @@
       "id": "web-down",
       "listener": "https",
       "when": "web-no-response",
-      "request": "Web으로 보낸 요청에 Web이 응답하지 못함(502·504)",
+      "request": "Web으로 보낸 화면·정적 파일 요청에 Web이 응답하지 못함(502·504)",
       "status": 503,
       "form": "page",
       "page": "unavailable.html",
       "retryAfter": "60"
     },
     {
+      "id": "bff-web-down",
+      "listener": "https",
+      "when": "web-no-response",
+      "request": "Web으로 보낸 BFF 요청에 Web이 응답하지 못함(502·504)",
+      "status": 503,
+      "form": "json",
+      "body": "{\"status\":\"unavailable\"}",
+      "retryAfter": "60"
+    },
+    {
       "id": "nginx-error",
       "listener": "https",
       "when": "nginx-error",
-      "request": "nginx 자체 오류",
+      "request": "BFF 밖 요청의 nginx 자체 오류",
       "status": 500,
       "form": "page",
       "page": "unavailable.html",
@@ -113,22 +123,64 @@
       "noSmoke": "nginx 설정을 바꾸지 않고는 요청으로 만들 수 없다"
     },
     {
+      "id": "bff-nginx-error",
+      "listener": "https",
+      "when": "nginx-error",
+      "request": "Web으로 보내는 BFF 요청의 nginx 자체 오류",
+      "status": 500,
+      "form": "json",
+      "body": "{\"status\":\"unavailable\"}",
+      "retryAfter": null,
+      "noSmoke": "nginx 설정을 바꾸지 않고는 요청으로 만들 수 없다"
+    },
+    {
       "id": "maintenance",
       "listener": "https",
       "when": "maintenance-flag",
-      "request": "점검 flag(host `/opt/dormduri/mode/maintenance`)가 있을 때 모든 경로",
+      "request": "점검 flag(host `/opt/dormduri/mode/maintenance`)가 있을 때 `/api`와 그 아래를 뺀 모든 경로",
       "status": 503,
       "form": "page",
       "page": "maintenance.html",
       "retryAfter": "3600"
     },
     {
+      "id": "bff-maintenance",
+      "listener": "https",
+      "when": "maintenance-flag",
+      "paths": ["/api"],
+      "request": "점검 flag가 있을 때 {paths}와 그 아래",
+      "status": 503,
+      "form": "json",
+      "body": "{\"status\":\"maintenance\"}",
+      "retryAfter": "3600"
+    },
+    {
       "id": "encoded-path",
       "listener": "https",
       "when": "encoded-path",
-      "request": "Web으로 보낼 경로가 decode 뒤 제어·공백 문자나 `%`·`?`·`#`를 담음",
+      "request": "Web으로 보낼 화면·정적 파일 경로가 decode 뒤 제어·공백 문자나 `%`·`?`·`#`를 담음",
       "status": 400,
       "form": "nginx",
+      "retryAfter": null
+    },
+    {
+      "id": "bff-encoded-path",
+      "listener": "https",
+      "when": "encoded-path",
+      "request": "Web으로 보낼 BFF 경로가 decode 뒤 제어·공백 문자나 `%`·`?`·`#`를 담음",
+      "status": 400,
+      "form": "json",
+      "body": "{\"status\":\"bad-request\"}",
+      "retryAfter": null
+    },
+    {
+      "id": "bff-too-large",
+      "listener": "https",
+      "when": "body-too-large",
+      "request": "Web으로 보낼 BFF 요청의 본문이 크기 상한(`client_max_body_size`)을 넘음",
+      "status": 413,
+      "form": "json",
+      "body": "{\"status\":\"too-large\"}",
       "retryAfter": null
     },
     {

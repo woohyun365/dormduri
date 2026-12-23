@@ -78,19 +78,6 @@ export async function findMemberWithIdentities(
   return { ...rest, gender: profileBasics.gender, campus: profileBasics.campus };
 }
 
-// Id of an active member (not deleted, a member account), or null. The callers look up another member (the
-// profile mismatch feedback target), so a synthetic account is not found (D-ADB10).
-export async function findActiveMemberId(
-  client: MemberContextClient,
-  userId: string,
-): Promise<string | null> {
-  const member = await client.userAccount.findFirst({
-    where: { id: userId, ...activeMemberAccountWhere },
-    select: { id: true },
-  });
-  return member?.id ?? null;
-}
-
 const verifiedMemberSelect = {
   id: true,
   emailVerifiedAt: true,
@@ -130,29 +117,4 @@ export async function listVerifiedMembersOnCampus(
         ]
       : [],
   );
-}
-
-export interface ActiveMemberPageInput {
-  // Exclusive id cursor.
-  afterUserId?: string | null;
-  // Only members with a season participation matching this filter; the caller owns the condition.
-  participantFilter?: Prisma.SeasonParticipantWhereInput | null;
-  take: number;
-}
-
-// One page of active members (not deleted, member accounts; id only) in id order.
-export function listActiveMembers(
-  client: MemberContextClient,
-  input: ActiveMemberPageInput,
-): Promise<{ id: string }[]> {
-  return client.userAccount.findMany({
-    where: {
-      ...activeMemberAccountWhere,
-      ...(input.afterUserId ? { id: { gt: input.afterUserId } } : {}),
-      ...(input.participantFilter ? { seasonParticipants: { some: input.participantFilter } } : {}),
-    },
-    select: { id: true },
-    orderBy: { id: 'asc' },
-    take: input.take,
-  });
 }

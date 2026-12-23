@@ -1,12 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import type {
-  CreateReportResponse,
-  ReportListItem,
-  ReportListResponse,
-  ReportOptionalActionResult,
+import {
+  reportOptionalActionResultSchema,
+  type CreateReportResponse,
+  type ReportDetailResponse,
+  type ReportListItem,
+  type ReportListResponse,
+  type ReportOptionalActionResult,
 } from '@repo/safety-contract';
+import { toReportMemberOutcome, toReportMemberStatus } from '@repo/safety-util';
+import type { RecordSeason } from '../../queries/record-season.query.js';
 import { encodeReportListCursor } from '../queries/report-list.cursor.js';
-import type { ReportCaseRecord } from '../repositories/report.repository.js';
+import type { ReportAppealRecord } from '../repositories/report-appeal.repository.js';
+import type {
+  ReportCaseRecord,
+  ReportDetailRecord,
+  ReportListRecord,
+} from '../repositories/report.repository.js';
 
 const reportTargetFallbackLabels: Record<ReportCaseRecord['targetType'], string> = {
   PROFILE: '신고한 사용자',
@@ -37,7 +46,7 @@ export class ReportPresenter {
   }
 
   toListResponse(input: {
-    records: readonly ReportCaseRecord[];
+    records: readonly ReportListRecord[];
     limit: number;
   }): ReportListResponse {
     const pageRecords = input.records.slice(0, input.limit);
@@ -45,7 +54,7 @@ export class ReportPresenter {
     const lastRecord = pageRecords.at(-1);
 
     return {
-      items: pageRecords.map(toReportListItem),
+      items: pageRecords.map(toReportStage),
       pageInfo: {
         hasNextPage,
         nextCursor:
@@ -55,20 +64,54 @@ export class ReportPresenter {
       },
     };
   }
+
+  toDetailResponse(input: {
+    record: ReportDetailRecord;
+    season: RecordSeason | null;
+    appeal: ReportAppealRecord | null;
+  }): ReportDetailResponse {
+    const { record, season, appeal } = input;
+    return {
+      report: {
+        ...toReportStage(record),
+        submission: {
+          detail: record.detail,
+          evidenceAttachmentCount: Array.isArray(record.evidenceAttachmentIds)
+            ? record.evidenceAttachmentIds.length
+            : 0,
+          optionalActionResult: readOptionalActionResult(record.optionalBlockResult),
+          seasonId: season?.id ?? null,
+          seasonLabel: season?.label ?? null,
+        },
+        appeal: appeal
+          ? { id: appeal.id, status: appeal.status, submittedAt: appeal.createdAt.toISOString() }
+          : null,
+      },
+    };
+  }
 }
 
-function toReportListItem(record: ReportCaseRecord): ReportListItem {
+// What a list row and the detail share: what was reported and how far the review is.
+function toReportStage(record: ReportListRecord) {
   return {
     id: record.id,
     targetType: record.targetType,
     targetLabel: resolveTargetLabel(record),
     reason: record.reason,
     receivedAt: record.receivedAt.toISOString(),
-    status: 'RECEIVED',
-  };
+    status: toReportMemberStatus(record.status),
+    reviewStartedAt: record.reviewStartedAt?.toISOString() ?? null,
+    closedAt: record.closedAt?.toISOString() ?? null,
+    outcome: toReportMemberOutcome(record.resolution),
+  } satisfies ReportListItem;
 }
 
-function resolveTargetLabel(record: ReportCaseRecord): string {
+function readOptionalActionResult(value: unknown): ReportOptionalActionResult | null {
+  const parsed = reportOptionalActionResultSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+function resolveTargetLabel(record: ReportListRecord): string {
   const displayName = readSnapshotDisplayName(record.targetSnapshot);
   if (displayName) return displayName.endsWith('님') ? displayName : `${displayName}님`;
   return reportTargetFallbackLabels[record.targetType];

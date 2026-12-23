@@ -8,13 +8,9 @@ export const globalNoticeIdSchema = z.string().trim().min(1).max(128);
 export const globalNoticeTitleSchema = z.string().trim().min(1).max(120);
 export const globalNoticeSummarySchema = z.string().trim().min(1).max(240);
 export const globalNoticeBodySchema = z.string().trim().min(1).max(10_000);
-const globalNoticeCursorSchema = z.string().trim().min(1).max(512);
+export const globalNoticeCursorSchema = z.string().trim().min(1).max(512);
 
-/**
- * Web reads the season field and the maintenance times as optional, so it accepts the answers of an API that still sends
- * the season and of one that sends the times instead. The API sends the season until notices store maintenance times;
- * the season then leaves this contract and the times become required (null outside a maintenance notice).
- */
+/** The maintenance times are null outside a maintenance notice. */
 export const globalNoticePreviewSchema = z.strictObject({
   id: globalNoticeIdSchema,
   title: globalNoticeTitleSchema,
@@ -22,9 +18,8 @@ export const globalNoticePreviewSchema = z.strictObject({
   severity: noticeSeveritySchema,
   publishedAt: isoDateTimeStringSchema,
   expiresAt: isoDateTimeStringSchema.nullable(),
-  relatedSeasonId: z.string().min(1).nullable().optional(),
-  maintenanceStartsAt: isoDateTimeStringSchema.nullable().optional(),
-  maintenanceEndsAt: isoDateTimeStringSchema.nullable().optional(),
+  maintenanceStartsAt: isoDateTimeStringSchema.nullable(),
+  maintenanceEndsAt: isoDateTimeStringSchema.nullable(),
   createdAt: isoDateTimeStringSchema,
   updatedAt: isoDateTimeStringSchema,
 });
@@ -37,7 +32,6 @@ export const listGlobalNoticesQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(20).optional().default(3),
   cursor: globalNoticeCursorSchema.optional().nullable(),
   severity: noticeSeveritySchema.optional().nullable(),
-  relatedSeasonId: z.string().trim().min(1).max(128).optional().nullable(),
 });
 
 export const globalNoticePageInfoSchema = z.strictObject({

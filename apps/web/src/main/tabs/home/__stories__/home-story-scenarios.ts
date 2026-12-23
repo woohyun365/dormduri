@@ -1,7 +1,7 @@
 import { createHomeDashboardTestResponse } from '@/main/test-support/home-dashboard.builder';
 import type { SeasonState } from '@repo/shared/season/runtime';
 import type { HomeDashboardResponse } from '@repo/shared/home';
-import type { HomeStoryOperationsMode, HomeStoryProfileMode } from './home-story-api-fixtures';
+import type { HomeStoryProfileMode } from './home-story-api-fixtures';
 
 type ActiveMatchSummary = NonNullable<HomeDashboardResponse['matching']['activeMatch']>;
 type MatchRequestSummary = HomeDashboardResponse['matching']['recentReceivedRequests'][number];
@@ -11,7 +11,6 @@ export interface HomeStoryScenario {
   description: string;
   dashboard: HomeDashboardResponse;
   renderedAt?: number;
-  operationsMode?: HomeStoryOperationsMode;
   profileMode?: HomeStoryProfileMode;
 }
 

@@ -4,13 +4,14 @@ import type {
   BackofficeMetrics,
   OperationsQueueReading,
 } from '../platform/observability/backoffice-metrics.js';
+import { privacyRequestDueAt } from '../support/privacy-request-deadline.js';
 import {
   readOperationsQueues,
   waitSeconds,
   type OperationsQueueSnapshot,
 } from './operations-queue.js';
 
-/** Gauge values of one snapshot: an empty queue reads 0 seconds and receipt time 0. */
+/** Gauge values of one snapshot: an empty queue reads 0 seconds and receipt time 0, and no deadline. */
 export function toQueueReading(snapshot: OperationsQueueSnapshot): OperationsQueueReading {
   const tier = (line: OperationsQueueSnapshot['reportCases']['LOW']) => ({
     unreviewed: line.unreviewed,
@@ -18,7 +19,17 @@ export function toQueueReading(snapshot: OperationsQueueSnapshot): OperationsQue
     newestReceivedEpochSeconds:
       line.newestReceivedAt === null ? 0 : Math.floor(line.newestReceivedAt.getTime() / 1_000),
   });
+  const oldestPrivacyRequestAt = snapshot.oldestOpenPrivacyRequestAt;
   return {
+    ...(oldestPrivacyRequestAt
+      ? {
+          privacyRequestDueSeconds: Math.floor(
+            (privacyRequestDueAt(oldestPrivacyRequestAt).getTime() -
+              snapshot.measuredAt.getTime()) /
+              1_000,
+          ),
+        }
+      : {}),
     supportTicketWaitOldestSeconds:
       waitSeconds(snapshot.measuredAt, snapshot.supportTickets.oldestLastMessageAt) ?? 0,
     reportCases: {

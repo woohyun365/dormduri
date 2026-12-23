@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  copyFileSync,
   existsSync,
   lstatSync,
   mkdtempSync,
@@ -14,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readPlan, assessPlanContinuation } from '../common/plan-store.mjs';
+import { copyIndex } from '../common/read-git.mjs';
 
 // Without a deadline every git call has its own 5 second limit (the direct CLI). A hook gives one deadline (epoch
 // milliseconds) for all of them: each call's timeout is the time left, so a call slower than 5 seconds under load still
@@ -183,11 +183,12 @@ export function runClaudePreflight({
       const index = join(tempDirectory, 'index');
       const real = git('index-path', ['rev-parse', '--git-path', 'index']);
       const realPath = real === null ? null : resolve(root, real.toString('utf8').trim());
-      // A copy keeps the cached file stat data, so unchanged files are not hashed again; an index
-      // the copy cannot reset (an extension it depends on) falls back to a fresh one.
+      // A copy keeps the cached file stat data, so unchanged files are not hashed again, and its
+      // modification time, so a file changed in the second it was written is read; an index the
+      // copy cannot reset (an extension it depends on) falls back to a fresh one.
       const readTree = (copy) => {
         rmSync(index, { force: true });
-        if (copy && realPath && existsSync(realPath)) copyFileSync(realPath, index);
+        if (copy && realPath && existsSync(realPath)) copyIndex(realPath, index);
         return git('head-index', ['read-tree', '--reset', 'HEAD'], { index, quiet: true });
       };
       if (readTree(true) !== null || readTree(false) !== null) headIndex = index;

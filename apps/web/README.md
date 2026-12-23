@@ -57,7 +57,7 @@ pnpm --dir apps/web exec playwright install chromium
 
 Landing SEO/share metadata는 `apps/web/src/app/metadata.ts`가 소유합니다. 탭 제목은 서비스 이름이 앞인 `돔두리 | 화면 이름`이고
 root title template이 붙입니다(root segment인 Landing은 같은 형식을 직접 씁니다).
-`NEXT_PUBLIC_APP_URL`은 canonical/robots/sitemap URL과 auth mutation origin 검증의 기준입니다.
+`NEXT_PUBLIC_APP_URL`은 canonical/robots/sitemap URL의 기준이고, `WEB_APP_URL`은 BFF가 쓰기 요청의 출처를 확인하는 기준입니다.
 로컬/CI에서는 `http://localhost:3000`으로 안전하게 degrade하지만, production에는 실제 HTTPS origin을 반드시 주입합니다.
 production auth cookie는 `__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain` 규칙을 따릅니다.
 FAQ는 검색 rich result 목적의 `FAQPage` JSON-LD를 추가하지 않습니다. 공개 도움말 품질과 canonical/Open Graph/Twitter metadata를 우선합니다.
@@ -91,6 +91,7 @@ Playwright는 desktop/mobile Chromium smoke를 제공하고, trace/screenshot/vi
   - `agentUpgrade`를 끄면 Next CLI의 보안 업그레이드 알림도 나오지 않습니다. Next 보안 업데이트는 Renovate의 `[SECURITY]` PR로 받습니다.
 - Runtime env parser: `apps/web/src/config/env.schema.ts`, `apps/web/src/config/env.ts`
 - BFF proxy/security helper: `apps/web/src/app/api/_bff/security.ts`, `apps/web/src/app/api/_bff/forward.ts`
+  - auth 밖의 쓰기는 `forward.ts`가 다른 출처의 요청을 API에 보내지 않고 403으로 거부합니다. 로컬에서 `http://localhost:3000`이 아닌 주소로 열면 그 주소를 `WEB_APP_URL`로 줘야 쓰기가 됩니다.
 - Vitest config/setup: `apps/web/vitest.config.ts`, `apps/web/src/test-setup.ts`
 - Playwright config/spec: `apps/web/playwright.config.ts`, `apps/web/playwright.storybook.config.ts`, `apps/web/e2e/*`, `apps/web/e2e/storybook/*`(여러 app을 잇는 흐름은 `e2e/playwright.config.ts`)
 - Storybook config/spec: `apps/web/.storybook/*`, `apps/web/tsconfig.storybook.json`, `apps/web/src/main/tabs/home/__stories__/*`, `apps/web/src/styles/tokens/__stories__/*`, `apps/web/src/screens/**/*.stories.tsx`

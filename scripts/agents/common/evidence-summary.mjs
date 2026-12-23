@@ -13,6 +13,8 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from '
 import { extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { readGit } from './read-git.mjs';
+
 export const SUMMARY_SCHEMA = 'review-evidence-summary/v1';
 // Who runs a check the runner left out: the CI of the pushed commit, a run after the review (before merge), or nobody.
 export const GAP_RECEIVERS = ['ci', 'post-run', 'none'];
@@ -177,12 +179,9 @@ const PROVIDED = new Set(['.js', '.mjs', '.cjs']);
 const CODE = new Set([...PROVIDED, '.ts', '.tsx', '.mts', '.cts', '.jsx', '.py', '.sh', '.bash']);
 export const COVERAGE_PROVIDER = 'node-v8';
 
+const GIT_OPTIONS = { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 30000 };
 const git = (root, args) =>
-  spawnSync('git', ['-C', root, '-c', 'core.fsmonitor=false', ...args], {
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-    timeout: 30000,
-  });
+  spawnSync('git', ['-C', root, '-c', 'core.fsmonitor=false', ...args], GIT_OPTIONS);
 
 // The basis commit, or null when the basis names none (a plan reference, a missing ref).
 export function basisCommit(root, basis) {
@@ -215,19 +214,23 @@ export function diffPath(field) {
 // files counted whole. Paths are repository-relative; a deleted file has no lines. The prefixes are given, so a
 // configured diff.noprefix, diff.mnemonicPrefix or other prefix does not move the paths.
 export function changedLines(root, commit) {
-  const diff = git(root, [
-    '-c',
-    'core.quotePath=false',
-    'diff',
-    '-U0',
-    '--no-color',
-    '--no-ext-diff',
-    '--no-renames',
-    '--src-prefix=a/',
-    '--dst-prefix=b/',
-    commit,
-    '--',
-  ]);
+  const diff = readGit(
+    root,
+    [
+      '-c',
+      'core.quotePath=false',
+      'diff',
+      '-U0',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-renames',
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
+      commit,
+      '--',
+    ],
+    GIT_OPTIONS,
+  );
   if (diff.status !== 0) throw new TypeError(`git diff failed: ${diff.stderr.trim()}`);
   const files = new Map();
   let current = null;

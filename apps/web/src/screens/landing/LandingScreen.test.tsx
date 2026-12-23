@@ -218,6 +218,29 @@ describe('LandingScreen', () => {
     expect(address!.querySelector('a')).toBeNull();
   });
 
+  it('shows the published questions with the way to the help center, and no section without one', () => {
+    const { unmount } = render(
+      <LandingScreen
+        faqs={[{ id: 'f1', question: '누가 쓸 수 있나요?', answer: '재학생이에요.' }]}
+      />,
+    );
+    const faq = screen.getByRole('region', { name: landingCopy.faqTitle });
+    expect(within(faq).getByText('누가 쓸 수 있나요?')).toBeInTheDocument();
+    expect(within(faq).getByRole('link', { name: landingCopy.faqMore })).toHaveAttribute(
+      'href',
+      '/support',
+    );
+    unmount();
+
+    render(<LandingScreen />);
+    expect(screen.queryByRole('region', { name: landingCopy.faqTitle })).toBeNull();
+    expect(
+      within(pageLandmark('contentinfo')).getByRole('link', {
+        name: landingCopy.footer.supportLabel,
+      }),
+    ).toHaveAttribute('href', '/support');
+  });
+
   it('marks the example community post as an example', () => {
     render(<LandingScreen />);
 

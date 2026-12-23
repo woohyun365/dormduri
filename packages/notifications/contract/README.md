@@ -6,8 +6,8 @@
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 규칙의 원본은
 [알림함 정책](../../../docs/policies/notification-inbox.md)입니다.
 
-아직 이 library를 의존하는 app은 없습니다. 사용자 API와 사용자 Web은 `@repo/shared/notifications`를 쓰고, 그 contract는 두 app이 이 library로
-바뀔 때까지 그대로 둡니다.
+사용자 API(목록·읽음 응답과 실시간 event), 두 API가 함께 쓰는 알림 writer(`@repo/notifications-data-access`), 사용자 Web(알림함과 안
+읽은 수, `apps/web/src/notifications`)이 이 library를 의존합니다.
 
 ## 공개 surface
 
@@ -41,7 +41,7 @@
 
 ## 명령
 
-- build: `pnpm --dir packages/notifications/contract build`(tsc로 `dist`, `exports`가 `dist`를 가리킴). root `pnpm shared:build`와 두 API의
+- build: `pnpm --dir packages/notifications/contract build`(tsc로 `dist`, `exports`가 `dist`를 가리킴). root `pnpm shared:build`, 두 API와 cross-app e2e의
   `ci:prepare`가 build합니다. 그 filter는 정확한 package 이름입니다. `@repo/notifications-*` glob은 database client가 필요한 data-access
   library까지 고릅니다.
 - test: `pnpm --dir packages/notifications/contract test`(build 뒤 Vitest). contract spec은 `test/contracts/`, 경계·export spec은

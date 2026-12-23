@@ -16,8 +16,9 @@ import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 
 const AUTH_ROUTES = ['/login', '/signup', '/password-reset'] as const;
 // The screens a signed-out member is sent to login from, with `next` naming the screen to come back to. The login
-// screen's allow list (LOGIN_RETURN_PATH_ROOTS, src/screens/auth/model/loginRedirect.ts) is the same list, kept by hand:
-// proxy.test.ts checks that every root of that allow list is protected here, not that this list has no other root.
+// screen's allow list (LOGIN_RETURN_PATH_ROOTS, src/screens/auth/model/loginRedirect.ts) holds their first segments and
+// is kept by hand: src/app/protected-paths.test.ts compares the two. The help center home, the FAQ and the notices open
+// without a login, so of the help center only the member's inquiries are here.
 const PROTECTED_PREFIXES = [
   '/account',
   '/main',
@@ -25,8 +26,14 @@ const PROTECTED_PREFIXES = [
   '/notifications',
   '/reconsent',
   '/settings',
-  '/support',
+  '/support/inquiries',
 ] as const;
+// The one address whose query comes back after the login: the writing page opens with the kind, the appeal's record and
+// the question read last. A name given once with a plain value is kept and anything else is left out, the shape the
+// login screen's allow list takes back whole.
+const RETURN_QUERY_PATH = '/support/inquiries/new';
+const RETURN_QUERY_NAMES = ['category', 'appeal', 'related', 'faq'] as const;
+const RETURN_QUERY_VALUE = /^[A-Za-z0-9._~-]+$/;
 const AUTH_COOKIE_NAMES = [
   AUTH_COOKIE_NAME,
   AUTH_RENEWAL_COOKIE_NAME,
@@ -61,6 +68,17 @@ async function legalRoute(request: NextRequest): Promise<NextResponse | null> {
   return NextResponse.next({ request: { headers } });
 }
 
+function returnTarget(pathname: string, query: URLSearchParams): string {
+  if (pathname !== RETURN_QUERY_PATH) return pathname;
+  const kept = RETURN_QUERY_NAMES.flatMap((name) => {
+    const values = query.getAll(name);
+    return values.length === 1 && RETURN_QUERY_VALUE.test(values[0] ?? '')
+      ? [`${name}=${values[0]}`]
+      : [];
+  });
+  return kept.length > 0 ? `${pathname}?${kept.join('&')}` : pathname;
+}
+
 export async function proxy(request: NextRequest) {
   const legal = await legalRoute(request);
   if (legal) return legal;
@@ -72,7 +90,7 @@ export async function proxy(request: NextRequest) {
 
   if (isProtectedRoute && !hasAuthTransport) {
     const loginUrl = new URL('/login', request.url);
-    loginUrl.searchParams.set('next', pathname);
+    loginUrl.searchParams.set('next', returnTarget(pathname, request.nextUrl.searchParams));
     return NextResponse.redirect(loginUrl);
   }
 
@@ -108,6 +126,6 @@ export const config = {
     '/notifications/:path*',
     '/reconsent/:path*',
     '/settings/:path*',
-    '/support/:path*',
+    '/support/inquiries/:path*',
   ],
 };

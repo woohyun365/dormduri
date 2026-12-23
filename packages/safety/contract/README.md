@@ -16,7 +16,7 @@ Safety domain의 contract library(`type:contract`, `scope:safety`)입니다. 회
   쓰기 전에 먼저 받는 모양입니다. 사용자 Web은 목록 응답을 strict schema로 읽고 배포는 API가 먼저이므로, API가 새 값을 내기 전에 그
   값을 받는 Web이 배포되어야 합니다.
 - 두 목록 query의 시즌 거름은 `seasonId`(시즌 하나)와 `seasonScope=OUTSIDE_SEASON`(기록 요약의 시즌 밖 줄) 가운데 하나만 받습니다.
-  함께 보내면 거절합니다. 사용자 API는 아직 두 거름을 받기만 하고 목록을 거르지 않습니다.
+  함께 보내면 거절합니다. 사용자 API의 신고 목록은 두 거름으로 거르고, 조치 고지 목록은 아직 받기만 하고 거르지 않습니다.
 
 ## 의존 규칙
 

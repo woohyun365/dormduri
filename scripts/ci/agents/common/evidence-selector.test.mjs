@@ -2196,6 +2196,18 @@ test('the dev push row names a failed suite test the pull request selection of t
   }
 });
 
+// The summary line of a whole suite run for `reason`, a literal text.
+const fullModeLine = (reason) => new RegExp(`^- mode: full \\(${RegExp.escape(reason)}\\)$`, 'mu');
+test('the whole suite line matches its reason literally, whatever characters it has (R8a-4)', () => {
+  const reason = String.raw`a.b*c+d?e^f$g{1}h(i)j|k[l]m\n/o-p`;
+  const line = (text) => `- mode: select\n- mode: full (${text})\n`;
+  assert.match(line(reason), fullModeLine(reason), 'R8a-4: the reason does not match its own line');
+  for (const character of '.*+?^$|') {
+    const other = reason.replace(character, () => 'X');
+    assert.doesNotMatch(line(other), fullModeLine(reason), `R8a-4: ${character} is no literal`);
+  }
+});
+
 test('the pull request row runs the CI selection from the base index and names the tests it left out (P7③a RED R5)', async (t) => {
   const { ciRun } = await needCi('ciRun', 'R5');
   const r = ciRowRepo(t);
@@ -2276,10 +2288,7 @@ test('the pull request row runs the CI selection from the base index and names t
       [['--test', ...SUITE_FIXTURE]],
       reason,
     );
-    assert.match(
-      result.summary,
-      new RegExp(`^- mode: full \\(${reason.replace(/[.()]/gu, '\\$&')}\\)$`, 'mu'),
-    );
+    assert.match(result.summary, fullModeLine(reason));
     assert.equal(result.asked.length, fetches ? 1 : 0, reason);
   };
   await whole(

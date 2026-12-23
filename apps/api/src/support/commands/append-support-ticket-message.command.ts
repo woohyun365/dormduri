@@ -2,11 +2,15 @@ import { Injectable } from '@nestjs/common';
 import type {
   AppendSupportTicketMessageRequest,
   AppendSupportTicketMessageResponse,
+  SupportTicketStatus,
 } from '@repo/shared/support';
+import {
+  assertUserCanAppendSupportMessage,
+  SupportTicketStateError,
+} from '@repo/support-data-access';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { supportErrors } from '../errors/support.errors.js';
-import { assertUserCanAppendSupportMessage } from '../policies/support-ticket-status.policy.js';
 import {
   toSupportTicketMessageResponse,
   toSupportTicketResponse,
@@ -37,7 +41,7 @@ export class AppendSupportTicketMessageCommand {
         throw supportErrors.ticketNotFound();
       }
 
-      const nextStatus = assertUserCanAppendSupportMessage(existing.status);
+      const nextStatus = nextStatusOfMemberMessage(existing.status);
       const message = await this.repository.createMessage({
         client: tx,
         ticketId: existing.id,
@@ -62,5 +66,16 @@ export class AppendSupportTicketMessageCommand {
       ticket: toSupportTicketResponse(result.ticket),
       message: toSupportTicketMessageResponse(result.message),
     };
+  }
+}
+
+function nextStatusOfMemberMessage(status: SupportTicketStatus): SupportTicketStatus {
+  try {
+    return assertUserCanAppendSupportMessage(status);
+  } catch (error: unknown) {
+    if (error instanceof SupportTicketStateError && error.code === 'TICKET_CLOSED') {
+      throw supportErrors.ticketClosed();
+    }
+    throw error;
   }
 }

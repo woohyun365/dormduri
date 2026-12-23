@@ -9,10 +9,6 @@ const workspaceRoot = join(apiRoot, '../..');
 const sharedSourceRoot = join(workspaceRoot, 'packages/shared/src');
 
 function walkTypeScriptFiles(root: string): string[] {
-  if (!existsSync(root)) {
-    return [];
-  }
-
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
     const path = join(root, entry.name);
     if (entry.isDirectory()) {
@@ -273,7 +269,9 @@ describe('cross-domain chat architecture boundary', () => {
     const chatImport = /(?:from|import)\s*\(?\s*['"](?:[^'"]*\/)?chat\/|@repo\/shared\/chat/;
 
     expect(offendingFiles(join(apiSourceRoot, 'notifications'), chatImport)).toEqual([]);
-    expect(offendingFiles(join(sharedSourceRoot, 'notifications'), chatImport)).toEqual([]);
+    expect(
+      offendingFiles(join(workspaceRoot, 'packages/notifications/contract/src'), chatImport),
+    ).toEqual([]);
     // Chat writes a notification through the writer port and hosts none of its delivery.
     expect(
       offendingFiles(

@@ -543,7 +543,6 @@ test('Claude entry documents actual host commands and keeps native/lifecycle evi
       '결과는 그 조합의 증거로 기록할 뿐 routine 채택으로 보지 않습니다',
       '같은 alias가 현재 CLI 버전에서 관측된 ID',
       '조건을 맞추려고 task 사실을 바꾸지 않으며',
-      'Claude Parent 기본값은 **Opus 5.5 high**입니다',
       'Host는 이 규칙을 강제하지 않습니다(advisory)',
     ],
     'claude-native-registry.md': [
@@ -587,21 +586,36 @@ test('Claude entry documents actual host commands and keeps native/lifecycle evi
   // Every role row keeps the backticked role prefix, so a reformatted row cannot drop out of this check.
   const rows = routine.split('\n').filter((line) => /^\|\s*`?knu_/u.test(line));
   for (const row of rows) assert.match(row, /^\| `knu_[a-z_]+` +\|/u, row);
+  // The observed ID is read apart: a new model of the same alias changes that cell, not the adopted rows.
   assert.deepEqual(
     rows.map((line) => {
       const cells = line.split('|').map((cell) => cell.trim());
-      return cells.slice(1, 8).join(' ');
+      return [...cells.slice(1, 5), ...cells.slice(6, 8)].join(' ');
     }),
     [
-      '`knu_explorer_xhigh` `bounded-extraction` `haiku` xhigh `claude-haiku-5-5`(2.1.306) 고정 입력 추출 관측',
-      '`knu_explorer` `bounded-extraction` `haiku` —(미지원) `claude-haiku-4-5-20251001` 고정 입력 추출 대체됨(등록 거부)',
-      '`knu_explorer` `bounded-standard` `sonnet` high `claude-sonnet-5-5`(2.1.286) 고정 입력 추출 관측',
-      '`knu_researcher` `bounded-standard` `sonnet` high `claude-sonnet-5-5`(2.1.286) 공식 근거 조사(`read`·`extract`, 인용 대조) 관측',
-      '`knu_reviewer` `complex-critical` `opus` xhigh `claude-opus-5-5`(2.1.286) 독립 source review 관측',
-      '`knu_explorer` `bounded-standard` `sonnet` high `claude-sonnet-5-5`(2.1.286) repository 읽기 조사 관측',
+      '`knu_explorer_xhigh` `bounded-extraction` `haiku` xhigh 고정 입력 추출 관측',
+      '`knu_explorer` `bounded-extraction` `haiku` —(미지원) 고정 입력 추출 대체됨(등록 거부)',
+      '`knu_explorer` `bounded-standard` `sonnet` high 고정 입력 추출 관측',
+      '`knu_researcher` `bounded-standard` `sonnet` high 공식 근거 조사(`read`·`extract`, 인용 대조) 관측',
+      '`knu_reviewer` `complex-critical` `opus` xhigh 독립 source review 관측',
+      '`knu_explorer` `bounded-standard` `sonnet` high repository 읽기 조사 관측',
     ],
     'routine table keeps only live-observed rows adopted by the Owner',
   );
+  const observedCells = new Map();
+  for (const row of rows) {
+    const cells = row.split('|').map((cell) => cell.trim());
+    const alias = cells[3].replaceAll('`', '');
+    const observed = /^`(claude-([a-z]+)-[a-z0-9-]+)`(\(\d+\.\d+\.\d+\))?$/u.exec(cells[5]);
+    assert.ok(observed, `${cells[1]}: observed model cell ${cells[5]}`);
+    assert.equal(observed[2], alias, `${cells[1]}: observed model family`);
+    if (cells[7] !== '관측') continue;
+    assert.ok(observed[3], `${cells[1]}: an observed row names its CLI version`);
+    // One alias resolves to one model at a time, so its observed rows move together, ID and CLI version alike.
+    const seen = observedCells.get(alias) ?? cells[5];
+    assert.equal(cells[5], seen, `${alias}: one observed ID and CLI version`);
+    observedCells.set(alias, seen);
+  }
   // The capability table, not the alias, decides which rows have no effort to compare.
   for (const row of rows) {
     const cells = row.split('|').map((cell) => cell.trim());

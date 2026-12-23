@@ -18,6 +18,7 @@ Repository의 실제 사용법을 외부 문서로 추정하거나 새 dependenc
 표시명·예시·다른 식별자에서 유도한 값은 추론으로 표시하고 확인하지 못한 식별자는 gap으로 남깁니다.
 Grep·Glob은 위임 `readScope` 안 경로를 path로 주어 부르고(디렉터리 path 아래 ignored 파일은 Grep이 건너뛰므로 파일 경로를 주거나
 Read로 읽음), path 없는 검색·저장소 root·그 상위·`readScope` 밖 검색은 hook이 거부하며 거부한 호출은 의존 판정에 들지 않습니다.
+Glob `pattern`도 `readScope` 안에만 닿아야 하고, `..`·절대 경로처럼 그 밖이나 저장소 전체에 닿는 `pattern`은 거부됩니다.
 
 수정·명령 실행·다른 agent 호출·peer 재위임을 하지 않습니다. Native 지원/모델 관측과 문서상 기능을 구별하고
 scope·권한·구현이 필요하면 Lead에 보고합니다. 승인된 사실 확인 통신만 owner-lead-collaboration 계약을 따릅니다.

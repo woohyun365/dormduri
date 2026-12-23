@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
+import type {
+  BackofficeRuntimePrisma,
+  BackofficeTransaction,
+} from '../platform/database/backoffice-prisma.js';
 import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
 import type { AdminAuditWriter } from './admin-audit-writer.js';
 import {
@@ -24,7 +27,21 @@ function setup(views: number, write: () => Promise<string> = () => Promise.resol
     $queryRawTyped: vi.fn(() => Promise.resolve([{ epochSeconds: NOW_SECONDS }])),
     adminAuditEvent: { count },
   } as unknown as BackofficeTransaction;
+  let committed = false;
+  const prisma = {
+    $transaction: vi.fn(async (work: (client: BackofficeTransaction) => Promise<unknown>) => {
+      const result = await work(tx);
+      committed = true;
+      return result;
+    }),
+  } as unknown as Pick<BackofficeRuntimePrisma, '$transaction'>;
   const metrics = new BackofficeMetrics('test');
+  const raised: boolean[] = [];
+  const securityEvent = metrics.securityEvent.bind(metrics);
+  vi.spyOn(metrics, 'securityEvent').mockImplementation((event) => {
+    raised.push(committed);
+    securityEvent(event);
+  });
   const audit = new TargetViewAudit({ record } as unknown as AdminAuditWriter, metrics);
   const bulkViews = async () =>
     Number(
@@ -32,7 +49,7 @@ function setup(views: number, write: () => Promise<string> = () => Promise.resol
         await metrics.render(),
       )?.[1],
     );
-  return { tx, record, count, audit, bulkViews };
+  return { tx, prisma, record, count, audit, bulkViews, raised };
 }
 
 describe('target-view audit (OA-R12)', () => {
@@ -68,13 +85,55 @@ describe('target-view audit (OA-R12)', () => {
 
   it('raises the bulk view event only for views past the limit', async () => {
     const atLimit = setup(BULK_TARGET_VIEW_LIMIT);
-    await atLimit.audit.record(atLimit.tx, VIEW);
+    await atLimit.audit.open(atLimit.prisma, (_tx, recordView) => recordView(VIEW));
     expect(await atLimit.bulkViews()).toBe(0);
 
     const past = setup(BULK_TARGET_VIEW_LIMIT + 1);
-    await past.audit.record(past.tx, VIEW);
-    await past.audit.record(past.tx, VIEW);
+    await past.audit.open(past.prisma, (_tx, recordView) => recordView(VIEW));
+    await past.audit.open(past.prisma, (_tx, recordView) => recordView(VIEW));
     expect(await past.bulkViews()).toBe(2);
+  });
+
+  it('raises the event after the read has committed and hands back what the read returned', async () => {
+    const past = setup(BULK_TARGET_VIEW_LIMIT + 1);
+    const read = await past.audit.open(past.prisma, async (tx, recordView) => {
+      expect(tx).toBe(past.tx);
+      await recordView(VIEW);
+      expect(past.raised).toEqual([]);
+      return 'thread';
+    });
+    expect(read).toBe('thread');
+    expect(past.raised).toEqual([true]);
+  });
+
+  it('raises nothing for a read that rolls back after its view was recorded', async () => {
+    const past = setup(BULK_TARGET_VIEW_LIMIT + 1);
+    await expect(
+      past.audit.open(past.prisma, async (_tx, recordView) => {
+        await recordView(VIEW);
+        throw new Error('the read failed after the audit');
+      }),
+    ).rejects.toThrow('the read failed after the audit');
+    expect(past.record).toHaveBeenCalledTimes(1);
+    expect(await past.bulkViews()).toBe(0);
+  });
+
+  it('writes a member search without a match as a view with no target and counts it', async () => {
+    const past = setup(BULK_TARGET_VIEW_LIMIT + 1);
+    await past.audit.open(past.prisma, (_tx, _recordView, recordEmptyLookup) =>
+      recordEmptyLookup({ actor: VIEW.actor, purpose: 'NICKNAME_REVIEW' }),
+    );
+    expect(past.record).toHaveBeenCalledExactlyOnceWith(
+      past.tx,
+      expect.objectContaining({
+        actorAccountId: 'account-1',
+        action: 'TARGET_VIEW',
+        targetType: 'USER_ACCOUNT',
+        targetId: null,
+        metadata: { purpose: 'NICKNAME_REVIEW', lookup: 'MEMBER', matches: 0 },
+      }),
+    );
+    expect(past.raised).toEqual([true]);
   });
 
   it('stops at a failed audit write: it neither counts nor raises the event', async () => {

@@ -10,6 +10,10 @@ import {
   legalRequestDetailResponseSchema,
   legalRequestListResponseSchema,
   auditEventListResponseSchema,
+  backofficeNoticeDetailResponseSchema,
+  backofficeNoticeListResponseSchema,
+  backofficeSupportTicketDetailResponseSchema,
+  backofficeSupportTicketQueueResponseSchema,
   invitationCreatedResponseSchema,
   issuedTotpSchema,
   loginPasswordResponseSchema,
@@ -69,6 +73,36 @@ import {
   legalWithdrawRequestDetail,
   manyLegalDrafts,
 } from './__stories__/legal-fixtures';
+import {
+  activeContentEditor,
+  longNotices,
+  manyNotices,
+  NOTICE_CURSOR,
+  noticeDraft,
+  noticeEnded,
+  noticeLive,
+  noticeLong,
+  noticeMaintenanceDraft,
+  noticeOverMaintenanceDraft,
+  noticePassedDraft,
+  notices,
+  noticeScheduled,
+  noticeWithdrawn,
+} from './__stories__/notice-fixtures';
+import {
+  activeSupportOperator,
+  manyTickets,
+  privacyTickets,
+  resolvedTickets,
+  TICKET_CURSOR,
+  ticketAppeal,
+  ticketClosed,
+  ticketLong,
+  ticketOpen,
+  ticketPrivacy,
+  ticketResolved,
+  waitingTickets,
+} from './__stories__/support-fixtures';
 
 // Story fixtures stand for backoffice API answers (design guide ⑨). Each one passes the shared schema the BFF parses
 // that answer with, so a story never shows a value the API cannot send.
@@ -147,6 +181,61 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
   ['withdraw legal request detail', legalRequestDetailResponseSchema, legalWithdrawRequestDetail],
   ['closed legal request detail', legalRequestDetailResponseSchema, legalClosedRequestDetail],
   ['legal decision', legalDecisionResponseSchema, legalDecision],
+  ['content editor session', sessionInfoResponseSchema, activeContentEditor.session],
+  [
+    'notices of every stage',
+    backofficeNoticeListResponseSchema,
+    { items: notices, pageInfo: { hasNextPage: true, nextCursor: NOTICE_CURSOR } },
+  ],
+  [
+    'notices with long names',
+    backofficeNoticeListResponseSchema,
+    { items: longNotices, pageInfo: { hasNextPage: false, nextCursor: null } },
+  ],
+  [
+    'fifty notices',
+    backofficeNoticeListResponseSchema,
+    { items: manyNotices, pageInfo: { hasNextPage: true, nextCursor: NOTICE_CURSOR } },
+  ],
+  ...Object.entries({
+    draft: noticeDraft,
+    'maintenance draft': noticeMaintenanceDraft,
+    'passed draft': noticePassedDraft,
+    'over maintenance draft': noticeOverMaintenanceDraft,
+    scheduled: noticeScheduled,
+    live: noticeLive,
+    ended: noticeEnded,
+    withdrawn: noticeWithdrawn,
+    long: noticeLong,
+  }).map(
+    ([name, notice]) =>
+      [`${name} notice`, backofficeNoticeDetailResponseSchema, { notice }] as const,
+  ),
+  ['support operator session', sessionInfoResponseSchema, activeSupportOperator.session],
+  ...Object.entries({
+    waiting: waitingTickets,
+    privacy: privacyTickets,
+    resolved: resolvedTickets,
+    fifty: manyTickets,
+  }).map(
+    ([name, items]) =>
+      [
+        `${name} inquiries`,
+        backofficeSupportTicketQueueResponseSchema,
+        { items, pageInfo: { hasNextPage: true, nextCursor: TICKET_CURSOR } },
+      ] as const,
+  ),
+  ...Object.entries({
+    open: ticketOpen,
+    appeal: ticketAppeal,
+    privacy: ticketPrivacy,
+    resolved: ticketResolved,
+    closed: ticketClosed,
+    long: ticketLong,
+  }).map(
+    ([name, detail]) =>
+      [`${name} inquiry`, backofficeSupportTicketDetailResponseSchema, detail] as const,
+  ),
 ];
 
 describe('story fixtures', () => {

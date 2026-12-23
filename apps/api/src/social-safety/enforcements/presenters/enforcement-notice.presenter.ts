@@ -6,6 +6,7 @@ import type {
   EnforcementNoticeStatus,
   EnforcementReasonCategory,
 } from '@repo/safety-contract';
+import { resolveRecordSeasonLabel } from '../../queries/record-season.query.js';
 import { encodeEnforcementNoticeListCursor } from '../queries/enforcement-notice-list.cursor.js';
 import {
   toEnforcementNoticeId,
@@ -44,7 +45,7 @@ function toNotice(record: EnforcementNoticeProjectionRecord, now: Date): Enforce
   const effectiveUntil = record.season.seasonEndDate;
   const status = resolveStatus(effectiveUntil, now);
   const reasonCategory = resolveReasonCategory(record.hiddenReasonCode);
-  const seasonLabel = resolveSeasonLabel(record);
+  const seasonLabel = resolveRecordSeasonLabel(record.season);
 
   return {
     id: toEnforcementNoticeId(record.id),
@@ -83,12 +84,6 @@ function resolveReasonCategory(
 
 function resolveStatus(effectiveUntil: Date, now: Date): EnforcementNoticeStatus {
   return effectiveUntil.getTime() < now.getTime() ? 'ENDED' : 'ACTIVE';
-}
-
-function resolveSeasonLabel(record: EnforcementNoticeProjectionRecord): string {
-  const rawName = record.season.name.trim();
-  if (rawName.length > 0) return rawName.slice(0, 80);
-  return `${record.season.academicYear}년 ${record.season.semester}학기`;
 }
 
 function resolveScopeLabel(record: EnforcementNoticeProjectionRecord, seasonLabel: string): string {

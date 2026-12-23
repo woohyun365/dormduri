@@ -12,7 +12,8 @@
 //                            basis task has `completion.json`
 //   open-expired-unlaunched  the basis task expired without `launch.json`/`attempt.json`: it can no longer be
 //                            dispatched, so it is counted apart and does not block
-//   open                     any other basis task
+//   open                     any other basis task; `confirmPending: true` when the basis task's PASS waits for the
+//                            Parent's confirmation (`<reviewId>.confirm.json` names it), which still blocks
 //   open-unreadable-inputs   an open packet whose manifest cannot be read, listed for every path since it may bind it
 //
 // Usage: node scripts/agents/claude/review-packet-open.mjs --paths <path>[,<path>...] [--paths ...] [--root <repo>]
@@ -129,7 +130,18 @@ function packetState(packets, reviewId, basis) {
     return { state: 'closed', openRecord, settledBy };
   if (!basis.launched && basis.expired)
     return { state: 'open-expired-unlaunched', openRecord, settledBy };
-  return { state: 'open', openRecord, settledBy };
+  let pendingTask = null;
+  try {
+    pendingTask = readJson(join(packets, `${reviewId}.confirm.json`)).taskId;
+  } catch {
+    pendingTask = null;
+  }
+  return {
+    state: 'open',
+    openRecord,
+    settledBy,
+    ...(pendingTask === basis.taskId ? { confirmPending: true } : {}),
+  };
 }
 
 function boundKeys(manifest) {
@@ -182,6 +194,7 @@ export function checkOpenPackets({
       boundPaths,
       openRecord: status.openRecord,
       settledBy: status.settledBy,
+      ...(status.confirmPending ? { confirmPending: true } : {}),
       basisTask: basis && {
         taskId: basis.taskId,
         issuedAt: basis.issuedAt,
@@ -251,8 +264,8 @@ function repositoryPaths(root, values) {
 
 function format(result) {
   const lines = result.packets.map(
-    ({ reviewId, state, boundPaths, basisTask: basis }) =>
-      `${reviewId}\t${state}\t${boundPaths?.join(',') ?? '(unreadable inputs)'}\tbasis ${basis?.taskId ?? 'none'}`,
+    ({ reviewId, state, boundPaths, basisTask: basis, confirmPending }) =>
+      `${reviewId}\t${state}\t${boundPaths?.join(',') ?? '(unreadable inputs)'}\tbasis ${basis?.taskId ?? 'none'}${confirmPending ? '\tconfirm pending' : ''}`,
   );
   lines.push(
     Object.entries(result.summary)

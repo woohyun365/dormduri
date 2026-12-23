@@ -1,6 +1,6 @@
 # API stress release gate runbook
 
-이 문서는 API release 전에 logging, metrics, observability stack, HTTP k6 stress, Realtime Artillery smoke를 **안전하게 검증**하는 운영 절차다. API/nginx compose와 관측 stack을 함께 올리는 전체 rehearsal 순서는 `infra/rehearsal/runbooks/api-observability.md`를 먼저 따른다. Local smoke와 staging/release baseline은 실행 권한과 위험도가 다르므로 같은 명령으로 취급하지 않는다.
+이 문서는 API release 전에 logging, metrics, observability stack, HTTP k6 stress, Realtime Artillery smoke를 **안전하게 검증**하는 운영 절차다. API/nginx compose와 관측 stack을 함께 올리는 전체 rehearsal 순서는 `infra/rehearsal/runbooks/api-observability.md`를 먼저 따른다. Local smoke와 staging/release baseline은 실행 권한과 위험도가 다르므로 같은 명령으로 취급하지 않는다. 운영과 같은 크기의 일회용 AWS 환경에서 용량과 Redis 도입 기준을 재는 시험은 이 gate가 아니라 `infra/load-test/runbooks/reference-environment.md`와 `apps/api/test/stress/reference/README.md`를 따른다.
 
 ## 원칙
 
@@ -82,7 +82,8 @@ Pass 기준:
 - k6 command exit code가 0이다.
 - k6 safe report에서 `status=passed`, `http_req_failed` budget 내, checks pass rate가 threshold를 만족한다.
 - Artillery smoke command exit code가 0이다.
-- Artillery safe report에서 `vusers.failed=0`, subscribe/unsubscribe ack가 기록된다.
+- Artillery safe report에서 `vusers.failed=0`이고 유지한 연결 수(`realtimeConnectionHeld`)가 만든 VU 수와 같다. VU 시간(`vuserTimeMs`)에서
+  유지 시간(`realtimeHoldMs`)을 뺀 값이 연결·인증·끊기에 든 시간이다. VU가 하나이므로 `max`끼리 뺀다. `median`은 근사값이라 쓰지 않는다.
 - reset 이후 marker row가 남지 않는다.
 
 ## 4. Staging baseline / peak sequence
@@ -116,7 +117,7 @@ STRESS_ACTOR_TOKENS_PATH=test/stress/reports/.tmp-stress-actor-tokens.json \
 pnpm --dir apps/api stress:fixture:reset
 ```
 
-Realtime `baseline-250`과 `peak-500`은 현재 runner가 fail-closed한다. Artillery Socket.IO engine이 flow/payload보다 먼저 handshake를 열기 때문에 one-time ticket을 VU별로 발급/분배하는 전략이 확정되기 전까지는 release gate에서 “대규모 realtime baseline 준비 안 됨”으로 기록한다. Local `stress:realtime:smoke`는 계속 실행해야 한다.
+Realtime `baseline-250`과 `peak-500`은 현재 runner가 fail-closed한다. 둘은 채팅 구독 시나리오이고 API가 `/chat`을 등록하지 않는다. 채팅을 다시 열어도 Artillery Socket.IO engine이 flow/payload보다 먼저 handshake를 열기 때문에 one-time ticket을 VU별로 발급/분배하는 전략이 확정되기 전까지는 release gate에서 “대규모 realtime baseline 준비 안 됨”으로 기록한다. Local `stress:realtime:smoke`는 계속 실행해야 한다.
 
 ## 5. Stress window 관측 항목
 

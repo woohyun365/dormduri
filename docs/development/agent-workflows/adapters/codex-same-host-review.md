@@ -49,6 +49,9 @@ Codex Parent가 위임한 lane이나 Parent 자신이 쓴 변경은 같은 host�
 - 회차마다 결과를 `r<N>-result.json`으로 저장하고 처분 기록 `r<N>-adjudication.json`(`review-adjudication/v1`)을 Claude와 같은
   형식으로 씁니다. `reviews[].taskId`는 Codex task 이름, `reviews[].resultPath`는 그 결과 파일입니다. 작성 때
   `node scripts/htyc.mjs common:review-adjudication <파일>`이 exit 0인지 확인합니다(`fixRef`·`parent-checked` 경로 검사 포함).
+- 새 처분 기록에는 `confirm: 1`을 적습니다. 그래야 위 검사가 [PASS 확정](../qa.md#pass-확정) 규칙을 봅니다. Codex 정산에는 이 규칙을
+  강제하는 gate와 열림 기록이 없으므로 PASS는 그 검사가 exit 0이 된 뒤에만 씁니다. 표시를 빠뜨린 기록은 검사 요약의
+  `withoutConfirm` 수로만 드러납니다(한계).
 - Ledger reader: `node scripts/htyc.mjs codex:review-ledger-source [--root <repo>] [--adjudications <dir>]... [--until <ISO 시각>] [--json]`.
   `.artifacts/state/codex-native/*/`의 `kind: review` 등록을 행(`host: 'codex'`)으로 바꾸고, `--adjudications` 아래 처분 기록과
   task 이름으로 연결해 [공통 ledger](../review-criteria/README.md#리뷰-측정)에 넘깁니다.

@@ -76,7 +76,8 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
 4. `review-run.json`의 `reviewers[]`마다 `invocationFile`의 내용 그대로 Agent를 호출합니다. Packet은 prompt에 싣지 않고
    `.artifacts/state/claude-review-packets/<reviewId>.json`에 씁니다. Prompt에는 `KNU_REVIEW_PACKET_FILE:<경로> <digest>` 한 줄만
    남고 reviewer가 그 파일을 먼저 읽습니다. `reviewers[].packetFile`이 같은 경로와 digest입니다.
-5. 정산은 `parent-adjudication`입니다. `/knu-settle`의 reviewer 종류 구분을 따릅니다.
+5. 정산은 `parent-adjudication`입니다. `/knu-settle`의 reviewer 종류 구분을 따릅니다. PASS에 확정할 줄이 있으면 첫 정산 뒤 처분
+   기록으로 한 번 더 정산해야 packet이 닫힙니다.
 
 ## review-run 결과
 

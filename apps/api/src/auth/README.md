@@ -4,10 +4,11 @@
 
 ## Public boundary
 
-auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 ESLint 규칙이 막는다. 계정 module 밖(기능·공용
-module)과 auth 아래·같은 줄 계정 module(`accounts`·`profiles`·`retention`)은 접근 port(`auth.module`·`access/**`·
-`application/auth-actor-context*`)만 import한다. 위 계정 module(`members`·`account-lifecycle`)은 순서상 auth를 import할 수 있고 ESLint는
-이 둘의 auth import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
+auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test가 막는다. user 위 context의
+module과 user 안 `accounts`·`profiles`·`identity`는 접근 port(`auth.module`·`access/**`·`application/auth-actor-context*`)만 import한다. user 아래
+context(platform·compliance·moderation)는 auth를 import하지 않는다. `health`·`legal`·`platform`이 접근 port를 쓰는 지금 import는 기준선에 남은
+위반이고 새로 더하지 않는다. `members`·`account-lifecycle`은 auth 위 module이라 auth를 import할 수 있고, graph test는 비밀번호 hash 말고는 이 둘의 auth
+import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
 mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `AuthPasswordVerifier`와
 `AuthAddressRecordEraser`를 쓴다. 그래서 이 함수들을 바꾸면 `account-lifecycle`
 가입 test도 함께 돌린다.
@@ -38,8 +39,8 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
   - `sessions/account-session-end-signal.ts`: session을 끝내거나 재동의 필요를 쓰는 transaction의 client로 회원 id만 담은 신호를 보내는 provider다. `AuthModule`이 export해 account-lifecycle의 탈퇴·합성 계정·복구 재생도 쓴다.
   - `sessions/realtime-connection-standing.query.ts`: realtime platform이 정의한 판정 port의 구현이다. 열린 연결의 session을 HTTP guard와 같은 규칙과 DB 시각으로 판정하고 access token은 보지 않는다. 재동의를 다시 계산해야 하면 repository의 재평가 함수로 결과를 session 행에 쓴다.
 - `verification/`: controller-facing use case/facade, eligibility와 verification metric recorder는 root에 둔다.
-  - `verification/request/`: 요청 cooldown/backstop, request log, pending code와 encrypted mail outbox의 원자적 append를 소유한다.
-  - `verification/challenge/`: active code 조회, 실패 횟수와 consume, code verified와 grant issue transition을 소유한다.
+  - `verification/request/`: 요청 cooldown/backstop, request log, pending code와 encrypted mail outbox의 원자적 append를 소유한다. 사람·목적 lock 안의 Read Committed transaction이라 다른 사람의 동시 요청과 충돌하지 않는다(AU-R93).
+  - `verification/challenge/`: active code 조회, 실패 횟수와 consume, code verified와 grant issue transition을 소유한다. Lock과 격리는 `verification/request/`와 같다.
   - `verification/grant/`: opaque purpose/subject-bound grant 조회·검증과 signup/reset/비밀번호 변경/복구 이메일/이메일 찾기 owning transaction에서 사용하는 consume helper를 소유한다.
 - `recovery-email/`: 선택 복구 이메일의 읽기·code 요청·저장·지우기와 공개 이메일 찾기(AU-R159~AU-R162) controller와 use case. code 확인과 grant 소비는 API 안에서 저장·응답 transaction이 하고 grant를 응답하지 않는다.
 - `credentials/`: `auth-credential-use-cases.service.ts`, login/reset/change password command, credential admission과 credential transition/policy metric recorder를 둔다.
@@ -88,7 +89,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - Change Password는 actor/session 기준 10회/10분 admission을 expensive password hash/verify 전에 적용한다(이메일 확인 변경 route와 같은 key, 가입 admission은 `account-lifecycle` README). Global trusted-IP throttle은 보조 경계이며 login account lock과 상태를 공유하지 않는다.
 - Auth mail `ACCEPTED`는 provider 접수 상태다. 최종 delivery/bounce/complaint는 SES Configuration Set event publishing owner가 담당한다.
 - 새 `forwardRef()`로 boundary 문제를 봉합하지 않는다.
-- 계정 module 밖 production·spec code는 auth 접근 port만 import한다. raw password hash(`credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth 정책 export는 auth 밖에서 쓰지 않는다(ESLint, [API README 모듈 경계](../../README.md#9-모듈-경계)).
+- user 위 context의 production·spec code는 auth 접근 port만 import한다. raw password hash(`credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth 정책 export는 auth 밖에서 쓰지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test, auth 정책 export는 ESLint).
 - auth API module은 Web rendering/hook/page/component를 소유하지 않는다.
 
 ## Architecture guard
@@ -106,7 +107,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Verification/credentials use case는 각 slice가 소유한다.
 - Auth-local lifestyle parser와 generic `commands/` directory는 두지 않는다.
 - Login-attempt/security-event use case는 각각 `login-attempts/`, `security-events/` slice가 소유한다.
-- 계정 module 밖은 `auth/access/*`, `auth/application/auth-actor-context*`, `auth/auth.module`만 import한다(ESLint). Operations boundary는 조립 root(`lifecycle`)가 쓴다.
+- user 위 context는 `auth/access/*`, `auth/application/auth-actor-context*`, `auth/auth.module`만 import한다(context graph test). Operations boundary는 조립 root(`lifecycle`)가 쓴다.
 - policy/domain helper는 Nest provider와 `PrismaService`를 import하지 않는 pure boundary로 유지한다.
 
 ## Where to change auth behavior
@@ -136,7 +137,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Auth table disposal tasks (session, login lock, verification code, code request log, security event): `operations/cleanup/auth-retention-disposal.tasks.ts`.
 - Verification/credential/password-hash/mail flow metrics: 각 owning slice의 `*-metrics.service.ts`(가입 metric은 `account-lifecycle`).
 - AuthModule metric definition catalog: `observability/auth-metric.definitions.ts`.
-- Auth route access matrix, domain context matrix, root-only/no-JWT architecture guard: `architecture/security/auth-access-route-matrix.spec.ts`, `architecture/domain-context/domain-context-route-matrix.spec.ts`, `architecture/domains/auth-*-boundary.spec.ts`. Import 경계와 `forwardRef` 금지는 `apps/api/eslint.config.mjs`.
+- Auth route access matrix, domain context matrix, root-only/no-JWT architecture guard: `architecture/security/auth-access-route-matrix.spec.ts`, `architecture/domain-context/domain-context-route-matrix.spec.ts`, `architecture/domains/auth-*-boundary.spec.ts`. Import 경계는 `architecture/contexts/context-graph.spec.ts`, `forwardRef` 금지는 `apps/api/eslint.config.mjs`.
 - Password policy source/import boundary: `architecture/domains/auth-password-policy-boundary.spec.ts`.
 - Shared auth request/response/policy/session contracts: `packages/account/contract/src/auth/**`; public imports use the single `@repo/account-contract` entry only.
 

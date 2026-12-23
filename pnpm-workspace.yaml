@@ -7,6 +7,7 @@ packages:
   - packages/profile/*
   - packages/retention/*
   - packages/safety/*
+  - packages/support/*
   - e2e
   - infra
 
@@ -41,6 +42,12 @@ overrides:
   # migrate and generate --sql are the regression. Remove it when a stable
   # @prisma/config declares effect 3.22.1 or newer.
   '@prisma/config>effect': 3.22.6
+  # Prisma 7.10.1 pins mysql2 3.24.4 exactly, inside the GHSA-f763-mv98-7rv9 range that 3.25.0
+  # fixes. The Prisma CLI ships in the API, backoffice API and migrate images but imports mysql2
+  # only when Prisma Studio opens a MySQL database, and this repository uses PostgreSQL. The
+  # regression is Prisma validate, migrate and generate --sql. Remove it when a stable prisma
+  # declares mysql2 3.25.0 or newer.
+  'prisma>mysql2': 3.27.0
   # GHSA-qxr8-q827-836c is fixed only in glob 14.0.6, but the docgen plugin 0.7 (^13.0.1,
   # react-docgen-typescript only) admits only glob 13. Storybook 11 names the plugin as an
   # optional peer of @storybook/react-vite and @storybook/nextjs-vite and pnpm still installs
@@ -56,15 +63,15 @@ overrides:
   # --only; nest build hands ignore to tinyglobby. The regression is the watch ignore
   # verdicts for both API sources under the old and new minimatch. Remove it when
   # @swc/cli declares minimatch 11.0.1 or newer.
-  '@swc/cli>minimatch': 11.0.13
+  '@swc/cli>minimatch': 11.0.19
   # Nx 24.1 and the Nest CLI 12.0.15 pin minimatch exactly (11.0.8 and 11.0.9), inside the
   # GHSA-3924-r96c-gp9w range that 11.0.10 fixes, and their latest releases keep those pins.
   # Both run only in development (Nx task graph and affected, nest build and start), never in
   # a production image. The regression is the Nx project graph and affected set and both API
   # builds under the old and new minimatch. Remove each line when that parent declares
   # minimatch 11.0.10 or newer.
-  '@nestjs/cli>minimatch': 11.0.13
-  'nx>minimatch': 11.0.13
+  '@nestjs/cli>minimatch': 11.0.19
+  'nx>minimatch': 11.0.19
   # The Sentry bundler plugins name rollup and webpack as optional peers and never import
   # them. pnpm fills those peers with the copies that Vite and the Nest CLI bring, which put
   # webpack, Rollup, esbuild and SWC into the API production image through @sentry/node. The
@@ -76,8 +83,8 @@ overrides:
 catalog:
   '@types/node': 26.6.12
   '@eslint/js': 10.0.1
-  '@playwright/test': 1.66.0
-  '@sentry/cli': 4.8.0
+  '@playwright/test': 1.66.1
+  '@sentry/cli': 4.9.0
   '@sentry/nestjs': 11.28.0
   '@sentry/nextjs': 11.28.0
   '@tailwindcss/postcss': 4.3.5

@@ -1,0 +1,55 @@
+import { loadCopy } from '../../ui/model/loadCopy';
+import type { NotificationRow, NotificationRowKind } from './notificationRows';
+
+// The notification inbox's words (/notifications). A notification says what happened in one line; what it is about (an
+// inquiry's subject) is the line under it. The text of a report, an inquiry or a chat never shows here.
+export const notificationCopy = {
+  title: '알림',
+  description: '문의 답변, 신고 접수, 새 대화 소식을 모아 둬요.',
+  markAllRead: '모두 읽음으로 표시',
+  marking: '표시하는 중',
+  marked: '모두 읽음으로 표시했어요.',
+  markFailed: {
+    title: '모두 읽음으로 표시하지 못했어요',
+    detail: '네트워크를 확인한 뒤 다시 시도해 주세요.',
+  },
+  /** What pressing a row that opens no page does. */
+  markRead: '읽음으로 표시',
+  /** Under a row whose mark did not reach the service. */
+  readFailed: {
+    title: '읽음으로 표시하지 못했어요',
+    detail: '네트워크를 확인한 뒤 다시 시도해 주세요.',
+  },
+  load: loadCopy('알림을'),
+  tabsName: '알림 보기',
+  all: '전체',
+  unread: '안 읽음',
+  days: { today: '오늘', yesterday: '어제', week: '이번 주', earlier: '이전' },
+  more: '더 보기',
+  loadingMore: '불러오는 중',
+  moreFailed: {
+    title: '이전 알림을 불러오지 못했어요',
+    detail: '네트워크를 확인한 뒤 다시 시도해 주세요.',
+  },
+  empty: {
+    title: '아직 받은 알림이 없어요',
+    detail: '문의에 답변이 오거나 새 대화가 시작되면 여기에 알려 드려요.',
+  },
+  emptyUnread: { title: '안 읽은 알림이 없어요', detail: '새 알림이 오면 여기에 먼저 보여요.' },
+  /** Read out when a notification comes while the inbox is open. */
+  arrived: (line: string) => `새 알림: ${line}`,
+} as const;
+
+export const notificationKindLines: Record<NotificationRowKind, string> = {
+  SUPPORT_TICKET_CREATED: '문의가 접수됐어요',
+  SUPPORT_TICKET_REPLIED: '문의에 답변이 왔어요',
+  SUPPORT_TICKET_RESOLVED: '문의 처리가 끝났어요',
+  REPORT_RECEIVED: '신고가 접수됐어요',
+  CHAT_THREAD_CREATED: '새 대화가 시작됐어요',
+  UNKNOWN: '새 소식이 있어요',
+};
+
+/** The last line of a row: who sent it and when. */
+export function rowMeta({ sender, at }: Pick<NotificationRow, 'sender' | 'at'>): string {
+  return sender ? `${sender} · ${at}` : at;
+}

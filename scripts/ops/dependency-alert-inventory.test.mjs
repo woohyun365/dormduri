@@ -262,6 +262,7 @@ const ADVISORY_RANGES = [
   ['multer', '>= 2.2.0, < 2.4.0', ['GHSA-3pph-fpjx-jg34']],
   ['mysql2', '< 3.22.0', ['GHSA-3f6p-5ww8-9rcr']],
   ['mysql2', '<= 3.23.0', ['GHSA-rgwj-5xj2-c3m3']],
+  ['mysql2', '<= 3.24.6', ['GHSA-f763-mv98-7rv9']],
   ['nanoid', '< 3.3.16', ['GHSA-28wg-ghj8-5hjv']],
   ['nanoid', '< 3.3.18', ['GHSA-2v37-7h3g-55p8']],
   [
@@ -286,6 +287,11 @@ const ADVISORY_RANGES = [
   ['piscina', '< 4.9.4', ['GHSA-67c8-pqhq-4rmx']],
   ['postcss', '<= 8.5.17', ['GHSA-r28c-9q8g-f849']],
   ['postcss', '<= 8.5.22', ['GHSA-fxqj-rqcc-2cmp']],
+  [
+    'probe-image-size',
+    '<= 7.4.0',
+    ['GHSA-gvwc-5hr5-44p8', 'GHSA-7pqp-3q23-mwr8', 'GHSA-5v8x-rm7w-m4c7'],
+  ],
   ['proxy-addr', '>= 1.1.0, < 2.0.8', ['GHSA-jqcg-44mw-7w3h']],
   ['qs', '>= 2.2.5, < 6.16.0', ['GHSA-4mjr-xmp4-gh2g']],
   ['qs', '>= 6.7.0, <= 6.14.1', ['GHSA-w7fw-mjwx-w883']],
@@ -400,6 +406,8 @@ test('retained security overrides and resolved lock entries keep the known vulne
         '@nestjs/cli>minimatch': '11.0.10',
         '@swc/cli>minimatch': '11.0.10',
         'nx>minimatch': '11.0.10',
+        // prisma 7.10.1 pins mysql2 3.24.4 exactly; 3.25.0 carries the GHSA-f763-mv98-7rv9 fix.
+        'prisma>mysql2': '3.25.0',
         // 8.5.28 is the repository floor, not an advisory fix: the newest PostCSS advisory
         // (GHSA-fxqj-rqcc-2cmp) is fixed in 8.5.23, the version Next pins.
         postcss: '8.5.28',
@@ -482,7 +490,6 @@ test('retained security overrides and resolved lock entries keep the known vulne
     'lodash:',
     "'nanoid@<4.0.0':",
     "'picomatch@<3.0.0':",
-    "'prisma>mysql2':",
     "'socket.io>socket.io-parser':",
     "'socket.io-adapter>ws':",
     'qs:',

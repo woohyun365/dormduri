@@ -107,18 +107,22 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageClass: 'concurrency-race',
     coverageRefs: [
       'src/auth/verification/challenge/auth-verification-challenge.repository.spec.ts',
+      'test/integration/auth/verification/verification-concurrency.integration.spec.ts',
       'test/integration/auth/verification/verification-lifecycle.integration.spec.ts',
     ],
     rationale:
-      'verification challenge의 verified+grant issue와 attempt consume은 repository transaction에서 동시 race를 닫는다.',
+      'verification challenge의 verified+grant issue와 attempt consume은 purpose별 advisory lock 안의 Read Committed 조건부 갱신으로 동시 race를 닫고, 다른 사람의 확인과 충돌하지 않는다.',
   }),
   entry({
     path: 'src/auth/verification/request/auth-verification-request.repository.ts',
     owner: 'auth/verification/request',
     coverageClass: 'concurrency-race',
-    coverageRefs: ['test/integration/auth/verification/verification-lifecycle.integration.spec.ts'],
+    coverageRefs: [
+      'test/integration/auth/verification/verification-concurrency.integration.spec.ts',
+      'test/integration/auth/verification/verification-lifecycle.integration.spec.ts',
+    ],
     rationale:
-      'verification request는 purpose별 advisory lock 안에서 rate limit 확인, request log, security event, code와 mail outbox append를 원자적으로 완료한다.',
+      'verification request는 purpose별 advisory lock 안의 Read Committed transaction에서 rate limit 확인, request log, security event, code와 mail outbox append를 원자적으로 완료하고, 다른 사람의 요청과 충돌하지 않는다.',
   }),
   entry({
     path: 'src/auth/mail/auth-mail-outbox.repository.ts',
@@ -320,28 +324,6 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     rationale: 'terminal request resolution은 duplicate terminal writes와 status race를 닫는다.',
   }),
   entry({
-    path: 'src/notifications/campaigns/notification-campaign-fanout.service.ts',
-    owner: 'notifications/campaigns',
-    coverageClass: 'side-effect-rollback',
-    coverageRefs: [
-      'src/notifications/campaigns/notification-campaign-bounds.spec.ts',
-      'test/integration/notifications/notifications.integration.spec.ts',
-    ],
-    rationale:
-      'campaign fanout은 notification/outbox materialization이 bounded batch 단위로 원자 처리되어야 한다.',
-  }),
-  entry({
-    path: 'src/notifications/commands/materialize-profile-mismatch-feedback.command.ts',
-    owner: 'notifications/commands',
-    coverageClass: 'side-effect-rollback',
-    coverageRefs: [
-      'src/notifications/commands/create-notification.command.spec.ts',
-      'test/integration/notifications/notifications.integration.spec.ts',
-    ],
-    rationale:
-      'profile mismatch feedback notification은 report candidate consumption과 notification write를 함께 처리한다.',
-  }),
-  entry({
     path: 'src/platform/database/prisma.service.ts',
     owner: 'platform/database',
     coverageClass: 'transaction-infrastructure',
@@ -504,27 +486,6 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'support ticket creation은 ticket/message/notification 초기 row를 partial write 없이 생성한다.',
   }),
   entry({
-    path: 'src/support/commands/reply-support-ticket.command.ts',
-    owner: 'support/commands',
-    coverageClass: 'side-effect-rollback',
-    coverageRefs: [
-      'src/support/commands/reply-support-ticket.command.spec.ts',
-      'test/integration/support/support.integration.spec.ts',
-    ],
-    rationale:
-      'operator reply는 ticket transition과 notification write를 동일 transaction에서 처리한다.',
-  }),
-  entry({
-    path: 'src/support/commands/resolve-support-ticket.command.ts',
-    owner: 'support/commands',
-    coverageClass: 'transaction-atomicity',
-    coverageRefs: [
-      'src/support/commands/resolve-support-ticket.command.spec.ts',
-      'test/integration/support/support.integration.spec.ts',
-    ],
-    rationale: 'support resolve는 terminal status와 resolution metadata를 atomic하게 반영한다.',
-  }),
-  entry({
     path: 'src/account-lifecycle/account-deletion/request-account-deletion.command.ts',
     owner: 'account-lifecycle/account-deletion',
     coverageClass: 'side-effect-rollback',
@@ -630,10 +591,14 @@ function isProductionSourceFile(path: string) {
   );
 }
 
+// The transaction helpers of PrismaService. This test asks only for the entry; the concurrency tests in coverageRefs
+// prove the lock that puts the work of a Read Committed owner in order.
+const TRANSACTION_OWNER_CALLS = ['runSerializableTransaction', 'runReadCommittedTransaction'];
+
 function findTransactionOwnerFiles() {
   return walkFiles(sourceRoot)
     .filter(isProductionSourceFile)
-    .filter((path) => readSource(path).includes('runSerializableTransaction'))
+    .filter((path) => TRANSACTION_OWNER_CALLS.some((call) => readSource(path).includes(call)))
     .map(relativeApiPath)
     .sort();
 }
@@ -664,7 +629,7 @@ function stalePaths(actual: readonly string[], expected: readonly string[]) {
 }
 
 describe('API ACID coverage inventory boundary', () => {
-  it('keeps production Serializable transaction owners registered with coverage metadata', () => {
+  it('keeps production Serializable and locked Read Committed transaction owners registered with coverage metadata', () => {
     const actualPaths = findTransactionOwnerFiles();
     const registryPaths = sorted(acidCoverageInventory.map((entry) => entry.path));
 

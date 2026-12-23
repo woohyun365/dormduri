@@ -147,16 +147,21 @@ export function buildConversationMessageRows(plan: StressFixturePlan, now: Date)
 export function buildNotificationRows(plan: StressFixturePlan, now: Date) {
   return plan.actors
     .filter((actor) => actor.index % 25 === 0)
-    .map((actor) => ({
-      id: `${plan.marker}-notification-${actor.index.toString().padStart(4, '0')}`,
-      recipientUserId: actor.userId,
-      actorUserId: actor.userId,
-      kind: 'SEASON_SYSTEM_NOTICE',
-      sourceType: 'stress-fixture',
-      sourceId: `${plan.marker}-notification-source-${actor.index.toString().padStart(4, '0')}`,
-      payload: { noticeKey: 'stress-fixture', seasonId: plan.season.id },
-      createdAt: now,
-    }));
+    .map((actor) => {
+      const reportId = `${plan.marker}-notification-report-${actor.index.toString().padStart(4, '0')}`;
+      return {
+        id: `${plan.marker}-notification-${actor.index.toString().padStart(4, '0')}`,
+        recipientUserId: actor.userId,
+        kind: 'REPORT_RECEIVED',
+        actorType: 'SYSTEM',
+        actorUserId: null,
+        sourceEventKey: `report:${reportId}:received`,
+        targetType: 'REPORT',
+        targetId: reportId,
+        payload: { status: 'RECEIVED', occurredAt: now.toISOString() },
+        createdAt: now,
+      };
+    });
 }
 
 export function buildSupportTicketRows(plan: StressFixturePlan, now: Date) {

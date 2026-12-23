@@ -224,6 +224,9 @@ function makeAcceptedPathTx(
     userDismissedNotice: {
       deleteMany: vi.fn().mockResolvedValue({ count: 2 }),
     },
+    noticeDismissal: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
     seasonParticipantProfile: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -496,6 +499,9 @@ describe('createRequestAccountDeletionCommand', () => {
     expect(tx.userDismissedNotice.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'user-1' },
     });
+    expect(tx.noticeDismissal.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+    });
 
     const [[profileUpdateArgs]] = tx.seasonParticipantProfile.updateMany.mock.calls as [
       [SeasonParticipantProfileUpdateArgs],
@@ -574,7 +580,7 @@ describe('createRequestAccountDeletionCommand', () => {
     });
     expect(queriedWhere(tx.reportCase.findFirst)).toEqual({
       targetUserId: 'user-1',
-      status: { in: ['SUBMITTED', 'EVIDENCE_ONLY'] },
+      status: { in: ['SUBMITTED', 'IN_REVIEW'] },
     });
     expect(queriedWhere(tx.seasonParticipant.findFirst)).toEqual({
       userId: 'user-1',

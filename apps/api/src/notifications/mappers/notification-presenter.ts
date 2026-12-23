@@ -1,36 +1,75 @@
-import type { UserNotification } from '@repo/shared/notifications';
+import type { Prisma } from '@repo/database/client';
 import {
-  notificationKindSchema,
-  notificationPayloadSchema,
-  notificationSourceTypeSchema,
-} from '@repo/shared/notifications';
+  notificationSchema,
+  type NotificationSender,
+  type SentNotification,
+} from '@repo/notifications-contract';
+import {
+  memberDisplayNameRelationSelect,
+  toMemberDisplayName,
+} from '../../members/relations/member-relation.fragments.js';
 
-export type UserNotificationRecord = {
-  id: string;
-  recipientUserId: string;
-  actorUserId: string;
-  kind: unknown;
-  sourceType: unknown;
-  sourceId: string;
-  payload: unknown;
-  readAt: Date | null;
-  createdAt: Date;
-};
+/** The display names of the senders that are not a member (docs/policies/notification-inbox.md NI-R12). */
+export const OPERATOR_SENDER_DISPLAY_NAME = '돔두리 운영팀';
+export const SYSTEM_SENDER_DISPLAY_NAME = '돔두리';
 
-export function toUserNotification(record: UserNotificationRecord): UserNotification {
-  const kind = notificationKindSchema.parse(record.kind);
-  const sourceType = notificationSourceTypeSchema.parse(record.sourceType);
-  const payload = notificationPayloadSchema.parse(record.payload);
+/** What a notification is presented from. The sender's account is read for its display name only. */
+export const notificationRecordSelect = {
+  id: true,
+  recipientUserId: true,
+  kind: true,
+  actorType: true,
+  targetType: true,
+  targetId: true,
+  payload: true,
+  readAt: true,
+  createdAt: true,
+  actor: memberDisplayNameRelationSelect,
+} as const satisfies Prisma.UserNotificationSelect;
 
-  return {
+export type NotificationRecord = Prisma.UserNotificationGetPayload<{
+  select: typeof notificationRecordSelect;
+}>;
+
+export function toNotificationSender(
+  record: Pick<NotificationRecord, 'actorType' | 'actor'>,
+): NotificationSender {
+  switch (record.actorType) {
+    case 'OPERATOR':
+      return { type: 'OPERATOR', displayName: OPERATOR_SENDER_DISPLAY_NAME };
+    case 'SYSTEM':
+      return { type: 'SYSTEM', displayName: SYSTEM_SENDER_DISPLAY_NAME };
+    case 'USER':
+      // A member who withdrew, and an account that is gone, show the withdrawn display.
+      return { type: 'USER', displayName: toMemberDisplayName(record.actor) };
+  }
+}
+
+/**
+ * The notification as the API sends it: target, sender kind and name, and the title of the member's own ticket for a
+ * support notification. The strict contract schema fails here on a member id, a stored column or a payload that does not
+ * match its kind.
+ */
+export function toSentNotification(
+  record: NotificationRecord,
+  subject: string | null,
+): SentNotification {
+  return notificationSchema.parse({
     id: record.id,
-    recipientUserId: record.recipientUserId,
-    actorUserId: record.actorUserId,
-    kind,
-    sourceType,
-    sourceId: record.sourceId,
-    payload,
+    kind: record.kind,
+    target: { type: record.targetType, id: record.targetId },
+    payload: record.payload,
+    sender: toNotificationSender(record),
+    subject: record.targetType === 'SUPPORT_TICKET' ? subject : null,
     readAt: record.readAt?.toISOString() ?? null,
     createdAt: record.createdAt.toISOString(),
-  };
+  });
+}
+
+/** Presents records in their order with the ticket titles read for all of them at once (NotificationSubjectReaders). */
+export function presentNotifications(
+  records: readonly NotificationRecord[],
+  subjects: ReadonlyMap<string, string>,
+): SentNotification[] {
+  return records.map((record) => toSentNotification(record, subjects.get(record.targetId) ?? null));
 }

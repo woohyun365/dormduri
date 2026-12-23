@@ -11,6 +11,10 @@ import {
   checkBackofficeCompose,
   readSecretContract,
 } from '../../../backoffice-host/scripts/compose-contract.mjs';
+import {
+  LOAD_TEST_RENDER_ENVIRONMENT,
+  loadTestDifferenceProblems,
+} from '../../../load-test/scripts/compose-contract.mjs';
 import { buildComposeArgs, loadComposeInventory } from '../compose/profile.mjs';
 import {
   apiEnvironmentFromExamples,
@@ -30,6 +34,7 @@ const failures = [];
 // well-formed placeholders and a local test directory for the rehearsal overlay.
 const userHostEnvironment = {
   ...USER_HOST_RENDER_ENVIRONMENT,
+  ...LOAD_TEST_RENDER_ENVIRONMENT,
   USER_HOST_REHEARSAL_ROOT: resolveArtifactPath(repoRoot, [
     'infra',
     'user-host-rehearsal-validation',
@@ -140,6 +145,17 @@ const userHostBundle = renderUserHost('user-host-bundle', [
   'synthetic-account',
 ]);
 const userHostRehearsal = renderUserHost('user-host-rehearsal');
+// 일회용 부하 시험 환경은 운영 조각을 그대로 읽는다. 같은 profile을 켠 운영 render와 다른 곳은 계약의 목록뿐이어야 한다.
+const loadTest = renderUserHost('user-host-load-test', [
+  'migrate',
+  'observability',
+  'synthetic-account',
+]);
+if (userHostBundle && loadTest) {
+  for (const problem of loadTestDifferenceProblems(userHostBundle, loadTest)) {
+    failures.push(`user-host-load-test: ${problem}`);
+  }
+}
 if (userHost) {
   for (const problem of checkUserHostCompose(userHost)) failures.push(`user-host: ${problem}`);
 }

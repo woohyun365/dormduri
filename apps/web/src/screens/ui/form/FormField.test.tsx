@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { passwordVisibilityCopy } from '../model/formCopy';
 import { FormField } from './FormField';
+import { TextAreaField } from './TextAreaField';
 
 function Controlled(props: Omit<Parameters<typeof FormField>[0], 'value' | 'onChange'>) {
   const [value, setValue] = useState('');
@@ -92,5 +93,15 @@ describe('FormField', () => {
     expect(paste.defaultPrevented).toBe(false);
     fireEvent.change(field, { target: { value: 'pasted-password-123' } });
     expect(field).toHaveValue('pasted-password-123');
+  });
+
+  it('gives the several-line box one min-height, its own', () => {
+    render(<TextAreaField label="내용" value="" onChange={vi.fn()} />);
+
+    const heights = screen
+      .getByRole('textbox', { name: '내용' })
+      .className.split(' ')
+      .filter((name) => name.startsWith('min-h-'));
+    expect(heights).toEqual(['min-h-36']);
   });
 });

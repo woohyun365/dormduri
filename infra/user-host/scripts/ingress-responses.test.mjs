@@ -89,11 +89,17 @@ const errorPage = (node) => {
   return { codes, target, status: assigned && assigned !== '=' ? Number(assigned.slice(1)) : null };
 };
 // `^/(?:a|b)(?:/|$)`·`^/a(?:/|$)` 형식의 조각 목록.
-const segmentsOf = (location) => {
-  const { path } = locationOf(location);
+const segmentsOfPattern = (path) => {
   const match = /^\^\/(?:\(\?:([a-z|-]+)\)|([a-z-]+))\(\?:\/\|\$\)$/u.exec(path);
   assert.ok(match, `unexpected segment location ${path}`);
   return (match[1] ?? match[2]).split('|').sort();
+};
+const segmentsOf = (location) => segmentsOfPattern(locationOf(location).path);
+// nginx 크기 값(`1m`)의 byte 수.
+const bytesOf = (value) => {
+  const match = /^(\d+)([km]?)$/u.exec(value);
+  assert.ok(match, `unexpected size ${value}`);
+  return Number(match[1]) * { '': 1, k: 1024, m: 1024 * 1024 }[match[2]];
 };
 
 // nginx 설정에서 행마다 사실을 읽는다. used는 읽은 문장, owners는 location을 그 location이 고른 요청의 행으로 잇는다.
@@ -142,6 +148,27 @@ function observeConfig() {
     assert.match(target, /^\/__pages\/[a-z-]+\.html$/u);
     return { page: target.slice('/__pages/'.length), retryAfter };
   };
+  // nginx가 BFF 요청에 대신 답하는 JSON location(`/__pages/bff-*`)의 status·본문·Retry-After.
+  const jsonFacts = (target) => {
+    assert.match(target, /^\/__pages\/bff-[a-z-]+$/u);
+    const location = only(
+      locations(apex).filter((item) => {
+        const { modifier, path } = locationOf(item);
+        return modifier === '=' && path === target;
+      }),
+      target,
+    );
+    only(children(location, 'internal'), `${target} internal`);
+    const returns = only(children(location, 'return'), `${target} return`);
+    const headers = children(location, 'add_header', 'Retry-After');
+    use(location, returns, ...headers);
+    return {
+      status: Number(returns.args[0]),
+      form: 'json',
+      body: returns.args[1],
+      retryAfter: headers[0]?.args[1] ?? null,
+    };
+  };
   const facts = new Map();
   const set = (id, value) => {
     assert.ok(!facts.has(id), id);
@@ -164,24 +191,57 @@ function observeConfig() {
       form: 'web',
     });
   }
-  // proxy-web.conf가 허용 목록 location마다 펼치는 Web 무응답·nginx 자체 500 화면과 부호화 경로 guard.
-  const proxiedErrorPages = proxied.flatMap((item) => children(item, 'error_page'));
-  const webDown = proxiedErrorPages.filter((item) => errorPage(item).codes.includes(502));
-  assert.equal(webDown.length, proxied.length, 'every allow-list location maps 502·504');
-  use(...webDown);
-  assert.equal(new Set(webDown.map((item) => item.args.join(' '))).size, 1);
-  const down = errorPage(webDown[0]);
+  // 허용 목록 location은 BFF(`/api/**`)와 그 밖(화면·정적 파일)으로 나뉜다. proxy-web.conf와 proxy-bff.conf가 location마다 펼치는
+  // Web 무응답·nginx 자체 500의 답을 묶음마다 읽으므로, 다른 묶음의 답을 쓰는 location이 하나라도 있으면 실패한다.
+  const bff = proxied.filter((item) => locationOf(item).path.startsWith('/api/'));
+  const pages = proxied.filter((item) => !bff.includes(item));
+  const mapped = (group, code) => {
+    const found = group.map((item) =>
+      only(
+        children(item, 'error_page').filter((node) => errorPage(node).codes.includes(code)),
+        `${locationOf(item).path} error_page ${code}`,
+      ),
+    );
+    use(...found);
+    assert.equal(
+      new Set(found.map((item) => item.args.join(' '))).size,
+      1,
+      `one answer to ${code}`,
+    );
+    return errorPage(found[0]);
+  };
+  const down = mapped(pages, 502);
   assert.deepEqual(down.codes, [502, 504]);
   set('web-down', { status: down.status, form: 'page', ...pageFacts(down.target, down.status) });
+  const bffDown = mapped(bff, 502);
+  assert.deepEqual(bffDown.codes, [502, 504]);
+  set('bff-web-down', jsonFacts(bffDown.target));
+  assert.equal(facts.get('bff-web-down').status, bffDown.status);
+  // `error_page <code> <uri>`는 원래 status로 답하므로 JSON location의 return도 같은 status여야 한다.
+  for (const [id, code] of [
+    ['bff-nginx-error', 500],
+    ['bff-encoded-path', 400],
+    ['bff-too-large', 413],
+  ]) {
+    const answer = mapped(bff, code);
+    assert.deepEqual([answer.codes, answer.status], [[code], null], id);
+    set(id, jsonFacts(answer.target));
+    assert.equal(facts.get(id).status, code, id);
+  }
+  for (const item of pages)
+    for (const node of children(item, 'error_page'))
+      assert.doesNotMatch(errorPage(node).target, /\/bff-/u, `${locationOf(item).path} is no BFF`);
 
   const nginxError = [
     ...children(apex, 'error_page').filter((item) => errorPage(item).codes.includes(500)),
-    ...proxiedErrorPages.filter((item) => errorPage(item).codes.includes(500)),
+    ...pages.flatMap((item) =>
+      children(item, 'error_page').filter((node) => errorPage(node).codes.includes(500)),
+    ),
   ];
   assert.equal(
     nginxError.length,
-    proxied.length + 1,
-    'the server and every allow-list location map 500',
+    pages.length + 1,
+    'the server and every allow-list location outside the BFF map 500',
   );
   use(...nginxError);
   assert.equal(new Set(nginxError.map((item) => errorPage(item).target)).size, 1);
@@ -257,10 +317,14 @@ function observeConfig() {
     }
   }
 
-  // 정확 경로 하나를 JSON '준비 중'으로 닫는 location(실시간 socket). 정확 location 가운데 직접 return하는 것은 이것뿐이다.
+  // 정확 경로 하나를 JSON '준비 중'으로 닫는 location(실시간 socket). 바깥에서 닿는 정확 location 가운데 직접 return하는 것은
+  // 이것뿐이다(BFF JSON location은 internal).
   const closedExact = only(
     locations(apex).filter(
-      (item) => locationOf(item).modifier === '=' && children(item, 'return').length,
+      (item) =>
+        locationOf(item).modifier === '=' &&
+        children(item, 'return').length &&
+        !children(item, 'internal').length,
     ),
     'closed exact location',
   );
@@ -316,11 +380,35 @@ function observeConfig() {
     'maintenance error_page',
   );
   use(maintenanceReturn, maintenancePage);
+  // 점검의 답은 요청 경로로 고른다: `/api/**`는 JSON, 그 밖은 '점검 중' 화면.
+  const maintenanceAnswer = errorPage(maintenancePage).target;
+  const answers = only(
+    config.top.filter((item) => item.name === 'map' && item.args[1] === maintenanceAnswer),
+    'maintenance answer map',
+  );
+  assert.equal(answers.args[0], '$uri');
+  const byPattern = only(
+    answers.children.filter((item) => item.name !== 'default'),
+    'maintenance answer pattern',
+  );
+  assert.match(byPattern.name, /^~\^/u);
   set('maintenance', {
     status: maintenanceStatus,
     form: 'page',
-    ...pageFacts(errorPage(maintenancePage).target, maintenanceStatus),
+    ...pageFacts(
+      only(
+        answers.children.filter((item) => item.name === 'default'),
+        'maintenance default',
+      ).args[0],
+      maintenanceStatus,
+    ),
   });
+  set('bff-maintenance', {
+    paths: segmentsOfPattern(byPattern.name.slice(1)).map((segment) => `/${segment}`),
+    ...jsonFacts(byPattern.args[0]),
+  });
+  assert.equal(facts.get('bff-maintenance').status, maintenanceStatus);
+  const maintenanceJson = new RegExp(byPattern.name.slice(1), 'u');
   const maintenanceSkip = ifRegex(
     only(
       children(apex, 'if').filter((item) => item.args[0] === '($uri'),
@@ -409,7 +497,17 @@ function observeConfig() {
       assert.equal(path, '@api_unavailable', `unexpected private location ${path}`);
     }
   }
-  return { facts, used, owners, encodedGuard, maintenanceSkip, limitedKeys };
+  return {
+    facts,
+    used,
+    owners,
+    encodedGuard,
+    maintenanceSkip,
+    maintenanceJson,
+    limitedKeys,
+    bffKeys: new Set(bff.map((item) => item.key)),
+    bodyLimit: bytesOf(only(children(apex, 'client_max_body_size'), 'body limit').args[0]),
+  };
 }
 
 const observed = observeConfig();
@@ -440,14 +538,18 @@ function classifyPublic(testCase) {
   if (serverNames(www).includes(host)) return 'www-redirect';
   if (!serverNames(apex).includes(host)) return 'https-unknown-host';
   const uri = normalizeUri(testCase.path);
-  if (testCase.mode === 'maintenance' && !observed.maintenanceSkip.test(uri)) return 'maintenance';
+  if (testCase.mode === 'maintenance' && !observed.maintenanceSkip.test(uri))
+    return observed.maintenanceJson.test(uri) ? 'bff-maintenance' : 'maintenance';
   const location = matchLocation(locations(apex), uri);
   const row = observed.owners.get(location.key);
   if (row === 'web-exact' || row === 'web-prefix') {
+    const bff = observed.bffKeys.has(location.key);
+    // 본문 상한은 location을 고르면서 본다. 화면 경로의 상한 초과는 표에 행이 없는 nginx 기본 응답이라 smoke case를 두지 않는다.
+    if ((testCase.contentLength ?? 0) > observed.bodyLimit) return bff ? 'bff-too-large' : null;
     // 부호화 경로 guard(rewrite 단계)가 요청 한도(preaccess 단계)보다 먼저 끝낸다.
-    if (observed.encodedGuard.test(uri)) return 'encoded-path';
+    if (observed.encodedGuard.test(uri)) return bff ? 'bff-encoded-path' : 'encoded-path';
     if (testCase.burst && observed.limitedKeys.has(location.key)) return 'rate-limited';
-    if (testCase.mode === 'web-down') return 'web-down';
+    if (testCase.mode === 'web-down') return bff ? 'bff-web-down' : 'web-down';
   }
   return row;
 }
@@ -531,6 +633,7 @@ test('the table rows are unique and use the known listeners, conditions and form
         'api-no-response',
         'peer-not-allowed',
         'rate-limited',
+        'body-too-large',
       ].includes(row.when),
       row.id,
     );
@@ -654,7 +757,8 @@ test('every smoke case expects what its table row says and every row except the 
   // previousExpect: what the previous ingress pair answered in a segment it closed as coming-soon and this ingress opens
   // (PREVIOUS_COMING_SOON_SEGMENTS), the coming-soon page row. Every public serving case in those segments that this
   // ingress does not answer with that page carries it, so the external smoke passes on either pair (API CD before Web
-  // CD, a Web rollback); no other case does, and each segment holds a screen this ingress opens.
+  // CD, a Web rollback), and each segment holds a screen this ingress opens. In maintenance the previous ingress gave the
+  // BFF the maintenance page this one keeps for the screens, so those cases carry that page. No other case carries one.
   const previousSegment = (testCase) =>
     PREVIOUS_COMING_SOON_SEGMENTS.includes(normalizeUri(testCase.path).split('/')[1]);
   for (const segment of PREVIOUS_COMING_SOON_SEGMENTS) {
@@ -668,31 +772,33 @@ test('every smoke case expects what its table row says and every row except the 
   }
   for (const testCase of INGRESS_SMOKE_CASES) {
     const id = classifyPublic(testCase);
+    const previousRow = id === 'bff-maintenance' ? 'maintenance' : 'coming-soon';
     const wanted =
-      testCase.mode === 'serving' &&
-      (testCase.scheme ?? 'https') === 'https' &&
-      (testCase.host ?? table.host) === table.host &&
-      previousSegment(testCase) &&
-      id !== 'coming-soon';
+      id === 'bff-maintenance' ||
+      (testCase.mode === 'serving' &&
+        (testCase.scheme ?? 'https') === 'https' &&
+        (testCase.host ?? table.host) === table.host &&
+        previousSegment(testCase) &&
+        id !== 'coming-soon');
     if (wanted && !testCase.previousExpect)
       problems.push(
-        `${testCase.path}: no previousExpect in a segment the previous pair closed (${id})`,
+        `${testCase.path}: no previousExpect where the previous pair answered differently (${id})`,
       );
     if (!wanted && testCase.previousExpect)
       problems.push(
-        `${testCase.path}: previousExpect outside a segment the previous pair closed (${id})`,
+        `${testCase.path}: previousExpect where the previous pair answered the same (${id})`,
       );
     if (!testCase.previousExpect) continue;
     for (const problem of publicCaseProblems(
       { ...testCase, expect: testCase.previousExpect },
-      rowById.get('coming-soon'),
+      rowById.get(previousRow),
     ))
-      problems.push(`previous ${testCase.path} → coming-soon: ${problem}`);
+      problems.push(`previous ${testCase.path} → ${previousRow}: ${problem}`);
   }
   assert.deepEqual(problems, []);
   const declared = table.rows.filter((row) => row.noSmoke).map((row) => row.id);
-  // nginx 자체 500만 smoke로 만들 수 없다(Owner S5a-Q2). 다른 행을 예외로 더하면 여기서 멈춘다.
-  assert.deepEqual(declared, ['nginx-error']);
+  // nginx 자체 500만 smoke로 만들 수 없다(Owner S5a-Q2). 화면과 BFF의 답이 달라 행이 둘이다. 다른 행을 예외로 더하면 여기서 멈춘다.
+  assert.deepEqual(declared, ['nginx-error', 'bff-nginx-error']);
   assert.deepEqual(
     table.rows.filter((row) => !row.noSmoke && !covered.has(row.id)).map((row) => row.id),
     [],
@@ -902,6 +1008,26 @@ test('every smoke case that reaches Web expects what the Web Proxy answers a req
   assert.equal(loginRedirect('/account?x=1').location, webProxyRedirect(rules, '/account?x=1'));
 });
 
+// 고객센터 작성 주소만 정해 둔 query를 `next`에 담는다. ingress는 이 주소를 아직 Web으로 보내지 않으므로 기대값을 여기에 손으로 쓴다.
+test('the Web Proxy keeps the writing page query in next: one plain value for each name, nothing else', () => {
+  const rules = readWebProxyRedirect(repoRoot);
+  const nextOf = (path) =>
+    new URL(webProxyRedirect(rules, path), 'http://web.invalid').searchParams.get('next');
+  assert.equal(
+    nextOf('/support/inquiries/new?faq=f1&category=APPEAL&appeal=REPORT_RESULT&related=r-1'),
+    '/support/inquiries/new?category=APPEAL&appeal=REPORT_RESULT&related=r-1&faq=f1',
+  );
+  assert.equal(
+    nextOf('/support/inquiries/new?category=BUG&category=OTHER&related=%2Fmain&x=1&faq=f1'),
+    '/support/inquiries/new?faq=f1',
+  );
+  assert.equal(nextOf('/support/inquiries/new?x=1'), '/support/inquiries/new');
+  assert.equal(nextOf('/support/inquiries?category=BUG'), '/support/inquiries');
+  // the help center home and the FAQ open without a login
+  assert.equal(webProxyRedirect(rules, '/support'), null);
+  assert.equal(webProxyRedirect(rules, '/support/faq?category=BUG'), null);
+});
+
 test('a protected path added to or dropped from the Web Proxy fails the smoke table check', () => {
   const rules = readWebProxyRedirect(repoRoot);
   const dropped = {
@@ -934,7 +1060,7 @@ test('the Web Proxy reader stops when the login redirect changes its form', () =
   // next carrying the query, or another redirect target form, is a change the smoke expectations must follow
   for (const changed of [
     source.replace(
-      "loginUrl.searchParams.set('next', pathname);",
+      "loginUrl.searchParams.set('next', returnTarget(pathname, request.nextUrl.searchParams));",
       "loginUrl.searchParams.set('next', pathname + request.nextUrl.search);",
     ),
     source.replace("new URL('/login', request.url)", 'new URL(LOGIN_PATH, request.url)'),
@@ -951,6 +1077,16 @@ test('the Web Proxy reader stops when the login redirect changes its form', () =
   ]) {
     assert.notEqual(changed, source);
     assert.throws(() => parseWebProxyRedirect(changed), /login redirect is not in the form/u);
+  }
+  // the return address kept another way: a repeated name let through, another value form, another path form
+  for (const changed of [
+    source.replace('values.length === 1 && ', ''),
+    source.replace('[`${name}=${values[0]}`]', '[`${name}=${values.join()}`]'),
+    source.replace(/^const RETURN_QUERY_VALUE = .*$/mu, 'const RETURN_QUERY_VALUE = ANY_VALUE;'),
+    source.replace(/^const RETURN_QUERY_PATH = .*$/mu, 'const RETURN_QUERY_PATH = NEW_INQUIRY;'),
+  ]) {
+    assert.notEqual(changed, source);
+    assert.throws(() => parseWebProxyRedirect(changed), /return address is not in the form/u);
   }
 });
 

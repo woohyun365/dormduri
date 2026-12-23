@@ -31,6 +31,8 @@ import { LegalController } from './legal/legal.controller.js';
 import { LegalService } from './legal/application/legal.service.js';
 import { NoticesController } from './notices/notices.controller.js';
 import { NoticesService } from './notices/application/notices.service.js';
+import { NotificationsController } from './notifications/notifications.controller.js';
+import { NotificationsService } from './notifications/application/notifications.service.js';
 import { RoommateSearchController } from './roommate-search/roommate-search.controller.js';
 import { RoommateSearchService } from './roommate-search/application/roommate-search.service.js';
 import { AccountDeletionController } from './account-lifecycle/account-deletion/account-deletion.controller.js';
@@ -379,13 +381,13 @@ row(
 );
 row(
   SupportController,
-  'turnOffOwnEmailReplies',
+  'setOwnEmailReplies',
   'patch',
   '/api/support/tickets/%20ticket-1%20/email-reply-consent',
   SupportService,
-  [actor, 'ticket-1'],
+  [actor, 'ticket-1', { emailReplyConsent: true }],
   {
-    body: { emailReplyConsent: false },
+    body: { emailReplyConsent: true },
     invalidPath: '/api/support/tickets/%20/email-reply-consent',
     coupled: true,
   },
@@ -408,6 +410,23 @@ row(
   NoticesService,
   ['notice-1'],
   { invalidPath: '/api/notices/%20' },
+);
+row(
+  NotificationsController,
+  'listNotifications',
+  'get',
+  '/api/notifications?filter=UNREAD&limit=5',
+  NotificationsService,
+  [actor, { limit: 5, filter: 'UNREAD' }],
+);
+row(
+  NotificationsController,
+  'markManyRead',
+  'post',
+  '/api/notifications/read',
+  NotificationsService,
+  [actor, ['notification-1']],
+  { body: { notificationIds: [' notification-1 '] } },
 );
 row(
   RoommateSearchController,
@@ -540,6 +559,15 @@ row(
       falseReportDisclaimerAccepted: true,
     },
   },
+);
+row(
+  ReportController,
+  'getOwn',
+  'get',
+  '/api/reports/%20report-1%20',
+  ReportIntakeService,
+  [actor, 'report-1'],
+  { invalidPath: '/api/reports/%20' },
 );
 row(EnforcementNoticeController, 'listOwn', 'get', '/api/enforcements', EnforcementNoticeService, [
   actor,

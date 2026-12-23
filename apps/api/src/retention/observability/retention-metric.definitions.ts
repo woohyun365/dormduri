@@ -4,7 +4,7 @@ export const RETENTION_METRIC_DEFINITIONS = [
   {
     name: 'api_retention_backlog_total',
     kind: 'gauge',
-    help: 'Retention archive job and key gauge by bounded target and state.',
+    help: 'Retention archive job, key and disposal task gauge by bounded target and state.',
     labelNames: ['target', 'state'],
   },
   {

@@ -9,9 +9,7 @@ import {
 } from '../../../src/auth/credentials/password-hashing/password-hash.js';
 import {
   findActiveMemberContext,
-  findActiveMemberId,
   findMemberContext,
-  listActiveMembers,
   listVerifiedMembersOnCampus,
 } from '../../../src/members/context/member-context.reader.js';
 import { buildRoommateSearchCandidateWhere } from '../../../src/roommate-search/candidates/roommate-search-candidate.query.js';
@@ -187,14 +185,15 @@ describe('synthetic account integration', () => {
       '/api/users/me',
       '/api/home/dashboard',
       '/api/support/tickets',
-    ];
-    const deniedReads = [
       '/api/notifications',
       '/api/notifications/unread-count',
+    ];
+    const deniedReads = [
       '/api/matches/overview',
       '/api/roommate-search/manifest',
       '/api/bookmarks',
       '/api/support/tickets/ticket-1',
+      '/api/notices/dismissals',
       '/api/seasons/current/participation/selectable-dormitories',
     ];
 
@@ -218,6 +217,10 @@ describe('synthetic account integration', () => {
       // Writes on member features and account deletion are refused before their checks.
       for (const [path, body] of [
         ['/api/users/me/delete', { password: SYNTHETIC_PASSWORD }],
+        ['/api/notices/dismissals', { noticeId: 'notice-1' }],
+        ['/api/notifications/read', { notificationIds: ['notification-1'] }],
+        ['/api/notifications/read-all', {}],
+        ['/api/notifications/notification-1/read', {}],
       ] as const) {
         const response = await request(fixture.httpServer)
           .post(path)
@@ -239,7 +242,7 @@ describe('synthetic account integration', () => {
       ).toBe(1);
     });
 
-    it('합성 계정은 자기 문의 목록만 읽고, 문의 상세·작성·이어 쓰기·메일 끄기는 거부된다', async () => {
+    it('합성 계정은 자기 문의 목록만 읽고, 문의 상세·작성·이어 쓰기·메일 켜기와 끄기는 거부된다', async () => {
       const { userId } = await createSynthetic();
       await fixture.seedVerifiedUser({
         userId: 'member-a',
@@ -270,6 +273,11 @@ describe('synthetic account integration', () => {
           'patch',
           '/api/support/tickets/ticket-own/email-reply-consent',
           { emailReplyConsent: false },
+        ],
+        [
+          'patch',
+          '/api/support/tickets/ticket-own/email-reply-consent',
+          { emailReplyConsent: true },
         ],
       ] as const) {
         const response = await request(fixture.httpServer)
@@ -388,11 +396,9 @@ describe('synthetic account integration', () => {
         verifiedOnCampus: (await listVerifiedMembersOnCampus(prisma, 'CHUNCHEON')).map(
           (member) => member.id,
         ),
-        activeMembers: (await listActiveMembers(prisma, { take: 10 })).map((member) => member.id),
         registrationComplete: registrationComplete.map((row) => row.userId),
         candidates: candidates.map((row) => row.userId),
         counterpart: (await findActiveMemberContext(prisma, population.syntheticId))?.id ?? null,
-        counterpartId: await findActiveMemberId(prisma, population.syntheticId),
       };
     }
 
@@ -402,11 +408,9 @@ describe('synthetic account integration', () => {
 
       expect(await memberReads(population)).toEqual({
         verifiedOnCampus: ['member-a', 'member-b'],
-        activeMembers: ['member-a', 'member-b'],
         registrationComplete: ['member-a', 'member-b'],
         candidates: ['member-b'],
         counterpart: null,
-        counterpartId: null,
       });
       // The account's own context still reads (the guard and its allowed routes need it).
       await expect(findMemberContext(fixture.prisma, syntheticId)).resolves.toMatchObject({
@@ -423,11 +427,9 @@ describe('synthetic account integration', () => {
       const sorted = (ids: string[]) => [...ids].sort();
       expect(included).toEqual({
         verifiedOnCampus: sorted(['member-a', 'member-b', syntheticId]),
-        activeMembers: sorted(['member-a', 'member-b', syntheticId]),
         registrationComplete: sorted(['member-a', 'member-b', syntheticId]),
         candidates: sorted(['member-b', syntheticId]),
         counterpart: syntheticId,
-        counterpartId: syntheticId,
       });
     });
   });

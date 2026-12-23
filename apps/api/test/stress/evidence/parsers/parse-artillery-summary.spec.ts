@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { redactStressFixtureSecrets } from '../../safety/stress-secret-redaction.js';
 import { parseArtillerySummary, parseArtillerySummaryJson } from './parse-artillery-summary.js';
 
 describe('parseArtillerySummary', () => {
@@ -31,6 +32,28 @@ describe('parseArtillerySummary', () => {
     expect(report.metrics.realtimeTicketIssued.count).toBe(10);
     expect(report.metrics.realtimeSubscribeAckMs.p99).toBe(49);
     expect(report.failedReasons).toEqual([]);
+  });
+
+  it('연결 유지 smoke의 VU 전체 시간과 유지 시간을 함께 남긴다', () => {
+    const report = parseArtillerySummary(
+      {
+        aggregate: {
+          counters: { 'vusers.created': 1, 'stress.realtime.connection_held': 1 },
+          summaries: {
+            'vusers.session_length': { min: 1012, max: 1012, median: 1012, p95: 1012, p99: 1012 },
+            'stress.realtime.hold_ms': { min: 1001, max: 1001, median: 1001, p95: 1001, p99: 1001 },
+          },
+        },
+      },
+      { scenarioName: 'smoke', artilleryExitCode: 0 },
+    );
+
+    expect(report.status).toBe('passed');
+    expect(report.metrics.realtimeConnectionHeld.count).toBe(1);
+    // The CLI prints the redacted report, so neither field may read like a secret name.
+    expect(redactStressFixtureSecrets(report)).toMatchObject({
+      metrics: { vuserTimeMs: { median: 1012 }, realtimeHoldMs: { median: 1001 } },
+    });
   });
 
   it('Artillery exit code와 vusers.failed를 실패 이유로 보존한다', () => {

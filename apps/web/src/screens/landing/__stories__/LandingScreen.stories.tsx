@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { LegalDocumentKind, legalRevisionNoticesResponseSchema } from '@repo/legal-contract';
 import { LandingScreen } from '../LandingScreen';
+import { landingFaqs } from './faqFixtures';
 
 // The whole landing page. Each section and part has its own stories under Landing/Sections and
 // Landing/Components. Not visual-tagged: the landing keeps no screenshot baselines.
@@ -19,9 +20,11 @@ const meta = {
       story: { inline: false, height: '720px' },
     },
   },
+  args: { faqs: landingFaqs },
   argTypes: {
     logo: { control: 'inline-radio', options: ['color', 'white'] },
     revisionNotices: { table: { disable: true } },
+    faqs: { table: { disable: true } },
   },
 } satisfies Meta<typeof LandingScreen>;
 export default meta;
@@ -29,6 +32,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: '기본' };
+export const NoQuestions: Story = { name: '질문 없음', args: { faqs: [] } };
 
 // The public reading API's answer with a scheduled version of both public documents, in the API's
 // order (terms first) to show the page's own order. Display sample dates; the seed has no scheduled

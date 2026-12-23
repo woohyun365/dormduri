@@ -633,7 +633,11 @@ describe('SignupPageClient', () => {
       const notice = screen.getByRole('alert');
       expect(notice).toHaveTextContent(signupEmailCopy.registered.title);
       expect(notice).toHaveFocus();
-      expect(within(notice).getByRole('link')).toHaveAttribute('href', '/login');
+      // The way to log in is the line under the form, not a link in the box (Owner 2026-12-22).
+      expect(within(notice).queryByRole('link')).toBeNull();
+      expect(
+        screen.getByRole('link', { name: signupEmailCopy.existingAccount.login }),
+      ).toHaveAttribute('href', '/login');
       // The proof is used up, so the address is typed and verified again.
       expect(button(emailCodeCopy.request)).toBeInTheDocument();
     });

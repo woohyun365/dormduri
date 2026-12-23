@@ -7,7 +7,7 @@ describe('AuthVerificationChallengeRepository', () => {
   const prisma = {
     getDatabaseNow: vi.fn(),
     $queryRawTyped: vi.fn(),
-    runSerializableTransaction: vi.fn(),
+    runReadCommittedTransaction: vi.fn(),
   };
   const repository = new AuthVerificationChallengeRepository(prisma as never);
 
@@ -16,7 +16,7 @@ describe('AuthVerificationChallengeRepository', () => {
     prisma.getDatabaseNow.mockResolvedValue(new Date('2026-04-23T00:00:00.000Z'));
     txQueryRawTyped.mockResolvedValue([{ lockAcquired: null }]);
     txVerificationCodeUpdateMany.mockResolvedValue({ count: 1 });
-    prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
+    prisma.runReadCommittedTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
         $queryRawTyped: txQueryRawTyped,
         verificationCode: { updateMany: txVerificationCodeUpdateMany },

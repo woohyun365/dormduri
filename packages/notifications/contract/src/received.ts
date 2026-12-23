@@ -43,6 +43,11 @@ const knownNotificationSchema = z.discriminatedUnion('kind', [
     notificationPayloadSchemaByKind.SUPPORT_TICKET_REPLIED,
   ),
   receivedKnownNotificationSchema(
+    'SUPPORT_TICKET_RESOLVED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.SUPPORT_TICKET_RESOLVED,
+    notificationPayloadSchemaByKind.SUPPORT_TICKET_RESOLVED,
+  ),
+  receivedKnownNotificationSchema(
     'REPORT_RECEIVED',
     NOTIFICATION_TARGET_TYPE_BY_KIND.REPORT_RECEIVED,
     notificationPayloadSchemaByKind.REPORT_RECEIVED,

@@ -10,6 +10,8 @@ import { ProfilesModule } from '../profiles/profiles.module.js';
 import { RetentionModule } from '../retention/retention.module.js';
 import { SeasonParticipantsModule } from '../season-participants/season-participants.module.js';
 import { SocialSafetyModule } from '../social-safety/social-safety.module.js';
+import { SUPPORT_TICKET_DISPOSAL_TASKS } from '../support/retention/support-ticket-disposal.tasks.js';
+import { SupportModule } from '../support/support.module.js';
 import {
   LIFECYCLE_SWEEP_TASK_PROVIDERS,
   MatchLifecycleTransitionSweepTask,
@@ -17,6 +19,7 @@ import {
   MatchHistoryMaterializationSweepTask,
   SeasonParticipantBackfillSweepTask,
   SocialSafetyBookmarkCleanupSweepTask,
+  SupportTicketAutoCloseSweepTask,
   LegalRevisionNoticeSweepTask,
 } from './adapters/lifecycle-sweep-tasks.adapter.js';
 import { buildRetentionSweepTasks } from './adapters/retention-sweep-tasks.adapter.js';
@@ -46,6 +49,7 @@ import { RetentionSweepScheduler } from './retention-sweep.scheduler.js';
     MatchesModule,
     SeasonParticipantsModule,
     SocialSafetyModule,
+    SupportModule,
     ProfilesModule,
     RetentionModule,
   ],
@@ -64,6 +68,7 @@ import { RetentionSweepScheduler } from './retention-sweep.scheduler.js';
         matchHistory: MatchHistoryMaterializationSweepTask,
         participantBackfill: SeasonParticipantBackfillSweepTask,
         socialSafetyBookmarkCleanup: SocialSafetyBookmarkCleanupSweepTask,
+        supportTicketAutoClose: SupportTicketAutoCloseSweepTask,
         legalRevisionNotice: LegalRevisionNoticeSweepTask,
       ) => [
         matchTransitions,
@@ -71,6 +76,7 @@ import { RetentionSweepScheduler } from './retention-sweep.scheduler.js';
         matchHistory,
         participantBackfill,
         socialSafetyBookmarkCleanup,
+        supportTicketAutoClose,
         legalRevisionNotice,
       ],
       inject: [
@@ -79,14 +85,18 @@ import { RetentionSweepScheduler } from './retention-sweep.scheduler.js';
         MatchHistoryMaterializationSweepTask,
         SeasonParticipantBackfillSweepTask,
         SocialSafetyBookmarkCleanupSweepTask,
+        SupportTicketAutoCloseSweepTask,
         LegalRevisionNoticeSweepTask,
       ],
     },
     {
-      // Each data owner hands its disposal tasks over here; auth reads only the retention contract.
+      // Each data owner hands its disposal tasks over here; auth and support read only the retention contract.
       provide: RETENTION_SWEEP_TASKS,
       useFactory: (retentionSweep: RetentionSweepPort, authTasks: AuthRetentionDisposalTasks) =>
-        buildRetentionSweepTasks(retentionSweep, authTasks.all),
+        buildRetentionSweepTasks(retentionSweep, [
+          ...authTasks.all,
+          ...SUPPORT_TICKET_DISPOSAL_TASKS,
+        ]),
       inject: [RETENTION_SWEEP_PORT, AuthRetentionDisposalTasks],
     },
     LifecycleSweepService,

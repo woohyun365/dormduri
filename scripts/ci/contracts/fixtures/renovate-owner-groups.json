@@ -93,11 +93,15 @@
       "@repo/eslint-config",
       "@repo/legal-contract",
       "@repo/legal-util",
+      "@repo/notifications-contract",
+      "@repo/notifications-data-access",
       "@repo/profile-contract",
       "@repo/profile-util",
       "@repo/retention-data-access",
       "@repo/safety-contract",
+      "@repo/safety-util",
       "@repo/shared",
+      "@repo/support-data-access",
       "@repo/tsconfig"
     ],
     "overrideSelectors": [
@@ -109,7 +113,8 @@
       "@swc/cli>minimatch",
       "esbuild",
       "nx>minimatch",
-      "postcss"
+      "postcss",
+      "prisma>mysql2"
     ],
     "lockfile": "pnpm-lock.yaml"
   },
@@ -206,11 +211,15 @@
     "@repo/eslint-config",
     "@repo/legal-contract",
     "@repo/legal-util",
+    "@repo/notifications-contract",
+    "@repo/notifications-data-access",
     "@repo/profile-contract",
     "@repo/profile-util",
     "@repo/retention-data-access",
     "@repo/safety-contract",
+    "@repo/safety-util",
     "@repo/shared",
+    "@repo/support-data-access",
     "@repo/tsconfig"
   ]
 }

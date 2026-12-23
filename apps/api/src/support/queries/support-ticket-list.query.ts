@@ -22,14 +22,4 @@ export class SupportTicketListQuery {
     });
     return toSupportTicketListResponse({ records, limit: query.limit });
   }
-
-  async listOperations(query: ListSupportTicketsQuery): Promise<SupportTicketListResponse> {
-    const records = await this.repository.listForOperations({
-      status: query.status,
-      category: query.category,
-      cursor: decodeSupportTicketCursor(query.cursor),
-      limit: query.limit,
-    });
-    return toSupportTicketListResponse({ records, limit: query.limit });
-  }
 }
