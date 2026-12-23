@@ -41,7 +41,7 @@ The product boundary is:
 - `current-user/`: current-user route, facade, read model query/presenter (the account row read is `accounts/records/user-with-display-identity.*`), capability and campus service-state
   composition, and the update-current-user orchestration (`user-update-owner.ts`).
 - `identity/display/`: live display identity, nickname format/moderation/cooldown, registration snapshot lock, display nickname update.
-- `identity/academic/`: account academic identity correction, birth-year registration snapshot guard, college correction allowance.
+- `identity/academic/`: account academic identity correction, birth-year registration snapshot guard, college correction allowance, use of the birth-year correction an operator opened (`docs/policies/profile-model.md` PM-R51).
 - `identity/audit/`: display/academic identity change audit append/query helpers.
 - `identity/retention/`: nickname/academic identity audit archive handlers and their registration, and the policy-enforced nickname
   change read that account deletion uses as a hold source.
