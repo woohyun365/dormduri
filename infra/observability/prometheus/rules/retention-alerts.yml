@@ -69,7 +69,7 @@ groups:
           summary: 정상 탈퇴 anchor가 탈퇴 5일이 지나도 남아 있습니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
-      # 1년이 넘는 보존은 해마다 계속할지 풀지 정한다(data-retention DR-R18). 정리 작업이 기한이 지난 보존을 센다.
+      # 1년이 넘는 보존은 해마다 계속할지 풀지 정한다(docs/policies/data-retention.md, 운영자가 거는 보존). 정리 작업이 기한이 지난 보존을 센다.
       - alert: RetentionHoldReviewOverdue
         expr: max(api_retention_backlog_total{target="hold_review",state="overdue"}) > 0
         for: 0m
