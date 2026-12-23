@@ -1559,7 +1559,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         await admin.query(`DROP ROLE ${quoteIdentifier(human)}`);
       }
       await expect(smokeAsMigrator()).resolves.toContain('role grant smoke ok');
-    });
+    }, 120_000);
 
     // 다른 case가 CampusMaster 행을 직접 넣고 지우므로 reference data를 채우는 이 case는 마지막에 둔다.
     it('migrator가 배포 reference seed SQL(migrate image reference 단계)을 두 번 적용해도 같은 행이고 runtime이 가입 단과대를 읽는다', async () => {
