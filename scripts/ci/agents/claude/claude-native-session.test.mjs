@@ -6374,7 +6374,10 @@ test('a registration names its own task and the older reviewer tasks without a n
     names.some((name) => name.startsWith(`${planted.taskId}.${planted.reviewId}.`)),
     'the older reviewer task',
   );
-  assert.ok(names.includes(`${planted.taskId}.${planted.reviewId}.closed`), 'its closed packet');
+  assert.ok(
+    names.some((name) => name.startsWith(`${planted.taskId}.${planted.reviewId}.closed.`)),
+    'its closed packet',
+  );
 });
 
 test('a registration ends the same when its names cannot be written (R11-3)', (t) => {

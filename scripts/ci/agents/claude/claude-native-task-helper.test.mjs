@@ -12125,12 +12125,14 @@ test('a native judgment names its observation error, not the confirmation, and t
 
 // ---- The review index (OSS-RL P11): the settlement writes the closed name after the closing record. ----
 const REVIEW_INDEX_DIR = '.artifacts/state/claude-native/review-tasks';
+// The closed names without the write time of their closing record.
 const closedNames = (r) => {
   const base = join(r.root, REVIEW_INDEX_DIR);
   if (!existsSync(base)) return [];
   return readdirSync(base)
     .flatMap((folder) => readdirSync(join(base, folder)))
-    .filter((name) => name.endsWith('.closed'));
+    .filter((name) => name.includes('.closed'))
+    .map((name) => name.replace(/\.\d+$/u, ''));
 };
 // Whether the file guard asks before a main-thread write of the review's bound input.
 const inputBound = (c) =>

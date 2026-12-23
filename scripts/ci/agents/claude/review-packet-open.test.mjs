@@ -10,7 +10,9 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -396,8 +398,18 @@ function asks(root, path = TARGET) {
     (/ native task /u.test(reason) ? 'task' : reason)
   );
 }
-const settle = (r, reviewId, taskId) =>
-  writeFileSync(join(r.root, PACKETS, `${reviewId}.settled.json`), JSON.stringify({ taskId }));
+const closingRecord = (r, reviewId) => join(r.root, PACKETS, `${reviewId}.settled.json`);
+// Each closing record is a second later than the one before: two written in a row can share the time the file system
+// keeps, which two settlements cannot.
+let settledAt = Date.parse(at('09:00')) / 1000;
+function settle(r, reviewId, taskId, text = JSON.stringify({ taskId })) {
+  writeFileSync(closingRecord(r, reviewId), text);
+  settledAt += 1;
+  utimesSync(closingRecord(r, reviewId), settledAt, settledAt);
+}
+const closedNames = (root) => indexNames(root).filter((name) => name.includes('.closed'));
+const closedName = (r, reviewId, taskId) =>
+  `${taskId}.${reviewId}.closed.${statSync(closingRecord(r, reviewId), { bigint: true }).mtimeNs}`;
 const ID = 'a0000001-00000001';
 const LATER = { issuedAt: at('11:00'), expiresAt: at('11:15') };
 // Each row builds one packet's records in the order they happen. `note` stands between them where a registration of the
@@ -583,13 +595,13 @@ test('the file guard decides the same without an index, with one filled at the e
     // The new code from the start.
     kept: (r) => ({
       note: () => index.noteReviewTasks?.(r.root),
-      close: (reviewId, taskId) => index.noteReviewClosed?.(r.root, reviewId, taskId),
+      close: (reviewId) => index.noteReviewClosed?.(r.root, reviewId),
       end: () => index.noteReviewTasks?.(r.root),
     }),
     // The new code, whose last registration was before the last records: those have no name yet.
     mixed: (r) => ({
       note: () => index.noteReviewTasks?.(r.root),
-      close: (reviewId, taskId) => index.noteReviewClosed?.(r.root, reviewId, taskId),
+      close: (reviewId) => index.noteReviewClosed?.(r.root, reviewId),
       end: () => {},
     }),
   };
@@ -601,7 +613,7 @@ test('the file guard decides the same without an index, with one filled at the e
         note,
         close: (reviewId, taskId) => {
           settle(r, reviewId, taskId);
-          close(reviewId, taskId);
+          close(reviewId);
         },
       });
       end();
@@ -637,7 +649,7 @@ test('the index names every readable task of the registry and the task a packet 
     reviewName(never, 'b0000002-00000002', at('10:00'), null),
     `${explorer}.none`,
     `${foreign}.none`,
-    `${first}.${ID}.closed`,
+    closedName(r, ID, first),
   ].sort();
   noteReviewTasks(r.root);
   assert.deepEqual(indexNames(r.root), expected);
@@ -645,27 +657,23 @@ test('the index names every readable task of the registry and the task a packet 
   noteReviewTasks(r.root);
   assert.deepEqual(indexNames(r.root), expected);
   settle(r, ID, again);
-  noteReviewClosed(r.root, ID, again);
-  assert.deepEqual(
-    indexNames(r.root).filter((name) => name.endsWith('.closed')),
-    [`${again}.${ID}.closed`],
-  );
+  noteReviewClosed(r.root, ID);
+  assert.deepEqual(closedNames(r.root), [closedName(r, ID, again)]);
 });
 
-test('a registration fills the closed name another code left out, and drops one its record no longer supports (R11-3)', async (t) => {
+test('a registration fills the closed name another code left out, and drops one of an earlier closing record (R11-3)', async (t) => {
   const { noteReviewTasks, noteReviewClosed } = await load();
   assert.equal(typeof noteReviewTasks, 'function', 'the review index is written');
-  const closed = (r) => indexNames(r.root).filter((name) => name.endsWith('.closed'));
   // Named while it was open, then settled by code without the index.
   const late = registry(t);
   late.packet(ID, bound);
   const taskId = late.task(ID, { completed: true });
   noteReviewTasks(late.root);
-  assert.deepEqual(closed(late), []);
+  assert.deepEqual(closedNames(late.root), []);
   settle(late, ID, taskId);
   assert.equal(asks(late.root), null);
   noteReviewTasks(late.root);
-  assert.deepEqual(closed(late), [`${taskId}.${ID}.closed`]);
+  assert.deepEqual(closedNames(late.root), [closedName(late, ID, taskId)]);
   // Closed by the new code, then registered again and settled as invalid by code without the index: the earlier task is
   // the basis again, and the closing record does not name it.
   const moved = registry(t);
@@ -673,32 +681,73 @@ test('a registration fills the closed name another code left out, and drops one 
   const first = moved.task(ID, { completed: true });
   settle(moved, ID, first);
   noteReviewTasks(moved.root);
-  noteReviewClosed(moved.root, ID, first);
+  noteReviewClosed(moved.root, ID);
   const second = moved.task(ID, { ...LATER, completed: true, invalid: true });
   settle(moved, ID, second);
   assert.equal(asks(moved.root), ID);
   noteReviewTasks(moved.root);
-  assert.deepEqual(closed(moved), [`${second}.${ID}.closed`]);
+  assert.deepEqual(closedNames(moved.root), [closedName(moved, ID, second)]);
   assert.equal(asks(moved.root), ID);
   // A closing record that cannot be read closes nothing.
   const torn = registry(t);
   torn.packet(ID, bound);
   torn.task(ID, { completed: true });
-  writeFileSync(join(torn.root, PACKETS, `${ID}.settled.json`), '{');
+  settle(torn, ID, null, '{');
   noteReviewTasks(torn.root);
-  assert.deepEqual(closed(torn), []);
+  assert.deepEqual(closedNames(torn.root), []);
   assert.equal(asks(torn.root), ID);
-  // Two closed names of one packet (an earlier one that could not be removed) leave the answer to the closing record.
-  const both = registry(t);
-  both.packet(ID, bound);
-  const basis = both.task(ID, { completed: true });
-  const other = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
-  settle(both, ID, other);
-  noteReviewTasks(both.root);
-  const [folder] = readdirSync(join(both.root, INDEX));
-  writeFileSync(join(both.root, INDEX, folder, `${basis}.${ID}.closed`), '');
-  assert.deepEqual(closed(both), [`${basis}.${ID}.closed`, `${other}.${ID}.closed`]);
-  assert.equal(asks(both.root), ID);
+});
+
+test('a closing record written after its closed name is read again, whatever it says (R11-3)', async (t) => {
+  const { noteReviewTasks, noteReviewClosed } = await load();
+  assert.equal(typeof noteReviewTasks, 'function', 'the review index is written');
+  // Closed by the new code; code without the index, or a hand, then writes the closing record again.
+  const closedThen = (later) => {
+    const r = registry(t);
+    r.packet(ID, bound);
+    const first = r.task(ID, { completed: true });
+    settle(r, ID, first);
+    noteReviewTasks(r.root);
+    noteReviewClosed(r.root, ID);
+    assert.equal(asks(r.root), null);
+    later(r, first);
+    return asks(r.root);
+  };
+  const record = (r, taskId) => join(r.root, TASKS, taskId, 'task.json');
+  const cases = [
+    ['the same task settled again', null, (r, first) => settle(r, ID, first)],
+    ['a record that cannot be read', ID, (r) => settle(r, ID, null, '{')],
+    ['a record that is gone', ID, (r) => rmSync(closingRecord(r, ID))],
+    [
+      'a later task that is invalid by now',
+      ID,
+      (r) => {
+        const taskId = r.task(ID, { ...LATER, completed: true, invalid: true });
+        noteReviewTasks(r.root);
+        settle(r, ID, taskId);
+      },
+    ],
+    [
+      'a later task whose record cannot be read',
+      ID,
+      (r) => {
+        const taskId = r.task(ID, { ...LATER, completed: true });
+        writeFileSync(record(r, taskId), '{');
+        settle(r, ID, taskId);
+      },
+    ],
+    [
+      'a later task whose record is gone',
+      ID,
+      (r) => {
+        const taskId = r.task(ID, { ...LATER, completed: true });
+        noteReviewTasks(r.root);
+        rmSync(record(r, taskId));
+        settle(r, ID, taskId);
+      },
+    ],
+  ];
+  for (const [name, expected, later] of cases) assert.equal(closedThen(later), expected, name);
 });
 
 test('an index that is missing, no folder or holds unknown names leaves the decisions to the records (R11-3)', async (t) => {
@@ -733,7 +782,7 @@ test('an index that is missing, no folder or holds unknown names leaves the deci
     decide(r, state);
     // Filling it fails quietly and changes nothing.
     index.noteReviewTasks?.(r.root);
-    index.noteReviewClosed?.(r.root, ID, randomUUID());
+    index.noteReviewClosed?.(r.root, ID);
     decide(r, `${state}, asked to fill`);
   }
   assert.equal(typeof index.noteReviewTasks, 'function', 'the review index is written');
@@ -747,7 +796,8 @@ test('an index that is missing, no folder or holds unknown names leaves the deci
     `${taskId}`,
     `${taskId}.none.bak`,
     `${taskId}.${ID}`,
-    `${taskId}.${ID}.closed~`,
+    `${taskId}.${ID}.closed`,
+    `${taskId}.${ID}.closed.yesterday`,
     `${taskId}.${ID}.yesterday.never`,
     `${taskId}.${ID}.999999999999999.never`,
   ])
@@ -791,12 +841,13 @@ test('a link in the place of the index is not written through (R11-3)', async (t
   assert.equal(typeof noteReviewTasks, 'function', 'the review index is written');
   const r = registry(t);
   r.packet(ID, bound);
-  const taskId = r.task(ID);
+  r.task(ID);
+  settle(r, ID, null);
   const outside = realpathSync(mkdtempSync(join(tmpdir(), 'review-index-outside-')));
   t.after(() => rmSync(outside, { recursive: true, force: true }));
   symlinkSync(outside, join(r.root, INDEX));
   noteReviewTasks(r.root);
-  noteReviewClosed(r.root, ID, taskId);
+  noteReviewClosed(r.root, ID);
   assert.deepEqual(readdirSync(outside), []);
   assert.equal(asks(r.root), ID);
 });

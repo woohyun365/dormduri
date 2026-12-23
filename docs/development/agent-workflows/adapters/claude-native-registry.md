@@ -120,7 +120,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    packet은 열려 있어도 이 판정에서 뺍니다. 이 판정은 열린 packet과 실행 중인 task의 기록만 읽으므로 끝난 기록이 쌓여도 읽는 양이
    늘지 않습니다. 실행 중인 task는 task 디렉터리의 표시 파일로, 열린 packet은 registry 안 리뷰 색인
    (`review-tasks/<checkout 경로 digest>/`의 빈 파일 이름)으로 찾습니다. 등록은 task 기록을 쓴 뒤, 정산은 닫힘 기록을 쓴 뒤 이름을
-   남기고, 이름이 없는 기록은 직접 읽습니다. 색인이 없거나 지워지면 다음 등록이 다시 채웁니다(이름 모양은
+   남기고, 이름이 없는 기록과 이름을 남긴 뒤 다시 쓰인 닫힘 기록은 직접 읽습니다. 색인이 없거나 지워지면 다음 등록이 다시 채웁니다(이름 모양은
    `review-packet-open.mjs` 머리 주석). Bash 쓰기는 이 hook에 오지 않으므로 Parent 쓰기는 이 운영 규칙과 정산의
    `unattributable-change` 거부로 다룹니다([Parent 동시 쓰기](../../troubleshooting/tooling/claude-native-parent-concurrent-write.md)).
    같은 guard는 subagent가 native evidence(`.artifacts/state/claude-native/**`)를 쓰는 것을 deny합니다. 완료 알림이 오면 편집 전에 먼저

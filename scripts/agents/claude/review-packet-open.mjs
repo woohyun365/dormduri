@@ -22,7 +22,7 @@
 // because "reviews no packet here" is only true at that path.
 //   <taskId>.<reviewId>.<issued ms>.<expires ms|never>   a reviewer task of this checkout and its packet
 //   <taskId>.none                                        a task that reviews no packet of this checkout
-//   <taskId>.<reviewId>.closed                           the task the packet's closing record names
+//   <taskId>.<reviewId>.closed.<written ns>              the task the packet's closing record of that write time names
 // Registration writes the names after the task record and fills the ones older records lack (noteReviewTasks), and
 // settlement writes the closed name after the closing record (noteReviewClosed). A name that cannot be written is left
 // out, never an error of the registration or settlement. A task without a name is read as before, so a missing or broken
@@ -69,7 +69,7 @@ export const REVIEW_INDEX = 'review-tasks';
 const TASK_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 // Up to fourteen digits of milliseconds are a four-digit year, which sorts as text.
 const INDEX_NAME =
-  /^(?<taskId>[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.(?:none|(?<reviewId>[a-z0-9]{8}-[a-f0-9]{8})\.(?:closed|(?<issued>\d{1,14})\.(?<expires>\d{1,14}|never)))$/u;
+  /^(?<taskId>[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.(?:none|(?<reviewId>[a-z0-9]{8}-[a-f0-9]{8})\.(?:closed\.(?<written>\d{1,20})|(?<issued>\d{1,14})\.(?<expires>\d{1,14}|never)))$/u;
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
@@ -176,6 +176,16 @@ function settledTask(packets, reviewId) {
   }
 }
 
+// When the closing record of a packet was last written, or null without one. A closed name carries it, so the name stands
+// for that record only: one written since, by a settlement that left no name or by hand, is read.
+function closingTime(packets, reviewId) {
+  try {
+    return String(statSync(join(packets, `${reviewId}.settled.json`), { bigint: true }).mtimeNs);
+  } catch {
+    return null;
+  }
+}
+
 function packetState(packets, reviewId, basis) {
   if (!basis) return { state: 'not-open', openRecord: null, settledBy: null };
   const openRecord = existsSync(join(packets, `${reviewId}.open.json`));
@@ -226,8 +236,8 @@ const stateDirectories = (root) => ({
 const indexDirectory = (root, registry) =>
   join(registry, REVIEW_INDEX, createHash('sha256').update(root).digest('hex').slice(0, 16));
 
-// The names of the review index: per task the packets it reviews, and per packet the tasks named as closing it. Without
-// a readable folder there are none.
+// The names of the review index: per task the packets it reviews, and per packet its closed names. Without a readable
+// folder there are none.
 function readIndex(root, registry) {
   const index = { directory: indexDirectory(root, registry), tasks: new Map(), closed: new Map() };
   let names;
@@ -237,10 +247,10 @@ function readIndex(root, registry) {
     return index;
   }
   for (const name of names) {
-    const { taskId, reviewId, issued, expires } = INDEX_NAME.exec(name)?.groups ?? {};
+    const { taskId, reviewId, written, issued, expires } = INDEX_NAME.exec(name)?.groups ?? {};
     if (taskId === undefined) continue;
-    if (reviewId !== undefined && issued === undefined) {
-      collect(index.closed, reviewId, taskId);
+    if (written !== undefined) {
+      collect(index.closed, reviewId, { name, taskId, written });
       continue;
     }
     if (!index.tasks.has(taskId)) index.tasks.set(taskId, []);
@@ -256,14 +266,11 @@ function readIndex(root, registry) {
 
 // The packets the index and the marker files leave open, in name order, each with its reviewer tasks. Only a task without
 // a name has its record read. A packet is passed over when its basis task is gone, closed it, completed it without an open
-// record or can no longer be called. A closed name counts only while it is the packet's one closed name, its closing
-// record is still there (the settlement of a PASS to confirm removes it) and no task of the packet is without a name: code
-// from before the index registers and settles without names.
+// record or can no longer be called.
 function packetsLeftOpen({ root, packets, registry, now }) {
   // The names are listed first: a task registered in between is then read, not missed.
   const index = readIndex(root, registry);
   const byReview = new Map();
-  const unnamed = new Set();
   for (const taskId of taskDirectories(registry)) {
     let reviews = index.tasks.get(taskId);
     const read = reviews === undefined;
@@ -271,19 +278,14 @@ function packetsLeftOpen({ root, packets, registry, now }) {
       const record = reviewsOf(root, registry, taskId);
       reviews = [...(record?.reviewIds ?? [])].map((reviewId) => ({ ...record, reviewId }));
     } else if (reviews.length && !hasRecord(registry, taskId)) continue;
-    for (const review of reviews) {
+    for (const review of reviews)
       collect(byReview, review.reviewId, { ...taskState(registry, taskId, review, now), read });
-      if (read) unnamed.add(review.reviewId);
-    }
   }
   const has = (reviewId, name) => existsSync(join(packets, `${reviewId}.${name}.json`));
   const closedByName = (reviewId, basis) => {
-    const closed = index.closed.get(reviewId) ?? [];
-    return (
-      closed.length === 1 &&
-      closed[0] === basis.taskId &&
-      !unnamed.has(reviewId) &&
-      has(reviewId, 'settled')
+    const written = closingTime(packets, reviewId);
+    return (index.closed.get(reviewId) ?? []).some(
+      (closed) => closed.taskId === basis.taskId && closed.written === written,
     );
   };
   return packetIds(packets)
@@ -339,11 +341,15 @@ function makeIndexDirectory(directory) {
 
 const writeName = (directory, name) => writeFileSync(join(directory, name), '', { mode: 0o600 });
 
-// Leaves the task a packet's closing record names as its one closed name (none for null).
-function writeClosedName({ directory, closed }, reviewId, taskId) {
+// Leaves one closed name of a packet, the one of its closing record now (none without a record that names a task). The
+// time is taken before the read: a record written in between does not match the name.
+function writeClosedName({ directory, closed }, packets, reviewId) {
+  const written = closingTime(packets, reviewId);
+  const taskId = written === null ? null : settledTask(packets, reviewId);
+  const name = TASK_ID.test(taskId ?? '') ? `${taskId}.${reviewId}.closed.${written}` : null;
   for (const other of closed.get(reviewId) ?? [])
-    if (other !== taskId) rmSync(join(directory, `${other}.${reviewId}.closed`), { force: true });
-  if (TASK_ID.test(taskId ?? '')) writeName(directory, `${taskId}.${reviewId}.closed`);
+    if (other.name !== name) rmSync(join(directory, other.name), { force: true });
+  if (name !== null) writeName(directory, name);
 }
 
 // The index name of a task record, or null for one a name cannot stand for: more than one packet, or times that do not
@@ -369,26 +375,25 @@ export function noteReviewTasks(root) {
       const name = record === null || record.unreadable ? null : taskName(taskId, record);
       if (name === null) continue;
       // The closed name of its packet first: the code that registered it may have settled the packet too.
-      for (const reviewId of record.reviewIds)
-        writeClosedName(index, reviewId, settledTask(packets, reviewId));
+      for (const reviewId of record.reviewIds) writeClosedName(index, packets, reviewId);
       writeName(index.directory, name);
     }
     const now = Date.now();
     const { closed, directory } = readIndex(root, registry);
     for (const { reviewId } of packetsLeftOpen({ root, packets, registry, now }))
-      if (existsSync(join(packets, `${reviewId}.settled.json`)))
-        writeClosedName({ directory, closed }, reviewId, settledTask(packets, reviewId));
+      writeClosedName({ directory, closed }, packets, reviewId);
   } catch {
     // The task is registered; the file guard reads the records without a name.
   }
 }
 
-// Names the task whose settlement just wrote the packet's closing record. It never fails, as noteReviewTasks.
-export function noteReviewClosed(root, reviewId, taskId) {
+// Names the task of the closing record a settlement just wrote. It never fails, as noteReviewTasks.
+export function noteReviewClosed(root, reviewId) {
   try {
-    const index = readIndex(root, stateDirectories(root).registry);
+    const { packets, registry } = stateDirectories(root);
+    const index = readIndex(root, registry);
     makeIndexDirectory(index.directory);
-    writeClosedName(index, reviewId, taskId);
+    writeClosedName(index, packets, reviewId);
   } catch {
     // The packet is closed; the file guard reads its closing record.
   }
