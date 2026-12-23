@@ -119,7 +119,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   `closedAt`·`lastMessageAt`·`updatedAt`)의 UPDATE, `SupportTicketMessage`는 SELECT·INSERT다. 회원 알림은 `UserNotification`·
   `NotificationOutboxEvent`의 INSERT와, 알림 writer가 겹친 알림을 가리는 데 쓰는 id·받는 회원·원천 사건 키 열의 SELECT뿐이다. 메일
   회신 동의, 알림의 내용·읽음 열은 읽지 않는다.
-- `backoffice_runtime`의 회원 조회 권한: 회원 찾기·상세, 코드 메일 조회, 인증 사건 집계(`@repo/account-data-access`)가 조건과 응답에 쓰는 열의 SELECT뿐이다. 대상은
+- `backoffice_runtime`의 회원 조회 권한: 회원 찾기·상세, 코드 메일 조회, 인증 사건 목록·집계(`@repo/account-data-access`)가 조건과 응답에 쓰는 열의 SELECT뿐이다. 대상은
   `UserAccount`·`UserDisplayIdentity`·`LoginAttempt`·`AuthSecurityEvent`·`AccountChangeEvent`와 닉네임·학업 변경 기록,
   `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`다. 코드 hash·메일 본문·요청 IP(`requestIpKey`) 열은 열지 않는다. 보안
   기록의 요청 IP·browser hash(`requestIpHash`·`userAgentHash`)·session·metadata와 학업 변경 기록의 단과대·출생 연도 열은 열지 않는다.

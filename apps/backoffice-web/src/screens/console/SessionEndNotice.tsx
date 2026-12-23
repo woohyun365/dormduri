@@ -33,7 +33,8 @@ const NOTICES = {
  * Closed notice: a BFF call that finds the session gone (`SESSION_CLOSED_EVENT`) shows it and stops
  * both countdowns, and later activity does not clear it. The page and what the operator typed stay.
  *
- * Each notice also fires `SESSION_ENDED_EVENT`: a screen that shows opened retained data takes it away (README §11).
+ * Each notice also fires `SESSION_ENDED_EVENT`: a screen that shows opened retained data takes it away (README §11). The
+ * event fires with null when activity clears the notice.
  */
 export function SessionEndNotice({
   idleRemainingMs,
@@ -61,9 +62,12 @@ export function SessionEndNotice({
       timer = setTimeout(() => setEnded(idleFirst ? 'idle' : 'absolute'), wait);
     };
     const onActivity = () => {
-      if (closed.current) return;
+      // Activity does not make the 8 hours longer: an answer that comes after them leaves the notice up.
+      if (closed.current || Date.now() >= absoluteDeadline) return;
       idleDeadline = Date.now() + IDLE_TIMEOUT_MS;
       setEnded(null);
+      // Told here and not after the render: a result that comes with this activity must find the end gone.
+      window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: null }));
       schedule();
     };
     const onClosed = () => {

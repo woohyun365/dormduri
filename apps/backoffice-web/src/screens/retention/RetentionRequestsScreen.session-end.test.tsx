@@ -199,6 +199,35 @@ describe('RetentionRequestsScreen after the session ended', () => {
     expect(document.body).not.toHaveTextContent(SECRET);
     expect(screen.getByRole('region', { name: '열람 결과를 지웠습니다' })).toBeInTheDocument();
   });
+
+  it('shows no result when a late answer and the 8 hour end reach the page in one render', async () => {
+    let answer = (_: Response) => {};
+    fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(view(approvedDisclosureRequest, 60_000));
+    await openOnce();
+    act(() => void vi.advanceTimersByTime(60_000));
+    // The answer counts as activity, and the timers it starts run before the page is drawn again.
+    await act(async () => {
+      answer(respond(200, chatDisclosure));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await settle();
+
+    expect(document.body).not.toHaveTextContent(SECRET);
+    expect(screen.getByRole('region', { name: '열람 결과를 지웠습니다' })).toBeInTheDocument();
+  });
+
+  it('shows a result opened after a new login in another window took the 8 hour end away', async () => {
+    fetchMock.mockResolvedValue(respond(200, chatDisclosure));
+    const { rerender } = render(view(approvedDisclosureRequest, 60_000));
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    rerender(view(approvedDisclosureRequest, 8 * HOURS));
+    await openOnce();
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(result()).toHaveTextContent(SECRET);
+  });
 });
 
 describe('RetentionRequestsScreen opening that fails after another choice', () => {

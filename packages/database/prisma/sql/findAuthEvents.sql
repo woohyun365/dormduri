@@ -5,18 +5,18 @@
 -- @param {String} $5:beforeId?
 -- @param {Int} $6:limit
 -- One page of security events, newest first. An event that names no member belongs to the newest account
--- created by then whose login or sign-up has the same email hash: the rule of countAuthEventsByDay.sql.
+-- created by then whose login or sign-up has the same email hash. This and the names of the account kinds are the
+-- rules of countAuthEventsByDay.sql: change both files together.
 SELECT
   event."id",
   event."type"::text AS "type",
   event."severity"::text AS "severity",
   event."emailHash",
   event."createdAt",
-  CASE COALESCE(target."kind", owner."kind")
-    WHEN 'MEMBER' THEN 'MEMBER'
-    WHEN 'SYNTHETIC_UNATTENDED' THEN 'SYNTHETIC'
-    WHEN 'SYNTHETIC_OWNER_CHECK' THEN 'SYNTHETIC'
-    ELSE 'NONE'
+  CASE
+    WHEN COALESCE(target."kind", owner."kind") IS NULL THEN 'NONE'
+    WHEN COALESCE(target."kind", owner."kind") = 'MEMBER' THEN 'MEMBER'
+    ELSE 'SYNTHETIC'
   END AS "account"
 FROM (
   SELECT "id", "type", "severity", "targetUserId", "emailHash", "createdAt"

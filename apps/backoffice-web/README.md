@@ -70,7 +70,8 @@
   센다. API에 닿은 BFF 호출(BFF가 `x-backoffice-session-activity` header로 알림. API의 권한 거부도 활동이다)이나 page 이동
   뒤에는 15분을 다시 세고 이미 뜬 안내를 지운다. BFF가 스스로 거절했거나 API에 닿지 못한 호출은 세지 않는다. absolute 8시간은
   활동으로 늘지 않는다. 시간이 다 되면 안내와 로그인 링크를 보이고 아무 요청도 보내지 않는다. 안내가 뜨면
-  `SESSION_ENDED_EVENT`(`src/client/session-end.ts`)도 보내, 화면에 남으면 안 되는 값을 가진 화면이 그 값을 지운다(§11).
+  `SESSION_ENDED_EVENT`(`src/client/session-end.ts`)도 보내, 화면에 남으면 안 되는 값을 가진 화면이 그 값을 지운다(§11). 활동이
+  안내를 지우면 같은 event를 null로 보낸다. 끝났는지는 셸만 정한다.
 - 감사·승인 요청·법적 문서 초안·게시 요청·보존 정보 열람 요청 목록은 최신순 keyset page다. 다음 page 링크는 API가 준 `nextPage`(`beforeTime`·`beforeId`)를 query로 넘긴다. 공지와 문의 목록은 `pageInfo.nextCursor`를 query `cursor`로 넘긴다.
 - 운영자 이메일은 owner 역할만 본다. 이름도 owner 역할만 보며 예외는 둘이다: 공지 화면은 그 공지를 만든·마지막으로 고친 운영자의
   이름을 공지 권한이 있는 운영자에게(공지 API 응답, §9), 문의 화면은 답변한 운영자의 이름을 문의 권한이 있는 운영자에게 보인다(문의 API

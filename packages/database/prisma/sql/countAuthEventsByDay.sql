@@ -3,8 +3,9 @@
 -- Daily counts of the four chart types by Korea date and account kind. A failed login, a lockout, a
 -- code request and a mail failure often name no member, only the hash of the address: the logins and
 -- sign-ups of the same hash name its members, and an account owns the hash from its creation until the
--- next account of that hash is created. findAuthEvents.sql decides the account by the same rule. The rows
--- are grouped by date and enum first and turned into text after: sorting them all as text took twice as long.
+-- next account of that hash is created. findAuthEvents.sql decides the account by the same rules: change both
+-- files together. The rows are grouped by date and enum first and turned into text after: sorting them all as text was
+-- slower.
 WITH owner AS (
   SELECT
     proof."emailHash",
