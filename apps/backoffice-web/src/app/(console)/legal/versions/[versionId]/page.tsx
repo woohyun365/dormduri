@@ -5,7 +5,7 @@ import {
 } from '@repo/shared/backoffice';
 import { LegalVersionScreen } from '@/screens/legal/LegalVersionScreen';
 import { readBackoffice, readBackofficeTarget } from '@/server/backoffice-read';
-import { isLegalVersionId } from '@/server/page-query';
+import { isWordId } from '@/server/page-query';
 import { hasPermission, requireFullSession } from '@/server/session';
 import { Forbidden } from '@/ui/Forbidden';
 
@@ -22,7 +22,7 @@ export default async function LegalVersionPage({
     return <Forbidden title="문서 판" />;
   }
   const { versionId } = await params;
-  if (!isLegalVersionId(versionId)) notFound();
+  if (!isWordId(versionId)) notFound();
   // The detail has no state; the overview says it as of the database clock.
   const [version, overview] = await Promise.all([
     readBackofficeTarget(`/legal/versions/${versionId}`, legalBackofficeVersionDetailSchema),

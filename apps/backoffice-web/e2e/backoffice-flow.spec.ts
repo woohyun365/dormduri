@@ -12,7 +12,7 @@ import {
  * Registration → login → access request → approval → audit against the real backoffice API, with
  * the owner on a platform passkey and the second operator on a security key, then the legal
  * documents (JSON import → edit → publish request → single-approver approval → comparison →
- * withdrawal), member inquiries answered and closed, and every other BFF route once (rejection,
+ * withdrawal), notices, FAQ articles, member inquiries answered and closed, and every other BFF route once (rejection,
  * cancellation, invitation revoke, deactivation, monthly review, credential reissue, recovery logins and a
  * recovery passkey, a password change and a password reset code), so each route meets the real API's status
  * and body. Every page is checked for CSP violations; the session cookie and the response headers are checked
@@ -45,11 +45,13 @@ const CLOSED_LOGIN_NOTICE = `${CLOSED_SHELL_NOTICE} 다시 로그인하세요.`;
 const reachedRoutes = new Set<string>();
 // A path id is a segment of its own, inside the path or at its end (a legal draft save posts to the draft's path).
 const UUID_SEGMENT = /\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/gu;
+/** One of the first FAQ articles: its migration gave it a word id. */
+const FIRST_FAQ = { id: 'support-signup-eligibility', question: '누가 가입할 수 있나요?' };
 
 function recordReachedRoute(response: Response) {
   const url = new URL(response.url());
   if (url.pathname.startsWith('/api/') && response.status() < 300) {
-    reachedRoutes.add(url.pathname.replace(UUID_SEGMENT, '/:id'));
+    reachedRoutes.add(url.pathname.replace(FIRST_FAQ.id, ':id').replace(UUID_SEGMENT, '/:id'));
   }
 }
 
@@ -576,6 +578,73 @@ test('the owner writes, publishes, changes and withdraws a notice, then schedule
   );
 });
 
+test('the owner changes a first FAQ article, and writes, publishes and takes down a new one', async () => {
+  const { page } = owner;
+  const menu = page.getByRole('navigation', { name: '백오피스 메뉴' });
+  const list = page.getByRole('heading', { level: 1, name: 'FAQ', exact: true });
+  const articles = page.getByRole('region', { name: 'FAQ 목록' });
+  const result = (text: string) => page.getByRole('status').filter({ hasText: text });
+  const question = page.getByRole('textbox', { name: '질문', exact: true });
+  const confirmIn = (dialog: string, name: string) =>
+    page.getByRole('alertdialog', { name: dialog }).getByRole('button', { name }).click();
+  const axe = async () => expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // A first article is published already: members read its change.
+  await menu.getByRole('link', { name: 'FAQ', exact: true }).click();
+  await expect(articles.getByRole('row')).toHaveCount(12);
+  await axe();
+  await articles.getByRole('link', { name: FIRST_FAQ.question }).click();
+  await expect(question).toHaveValue(FIRST_FAQ.question);
+  await question.fill('재학생이면 누구나 가입할 수 있나요?');
+
+  // The browser's back asks before it drops the change. `page.goBack()` waits for a move the page stopped.
+  const back = () => page.evaluate(() => window.history.back());
+  await question.click();
+  await back();
+  const leaving = page.getByRole('alertdialog', { name: '저장하지 않은 변경' });
+  await leaving.getByRole('button', { name: '닫기' }).click();
+  // The closed dialog leaves the page a moment later; a back within it would find the old one.
+  await expect(page.locator('#unsaved-leave')).toHaveCount(0);
+  await expect(question).toHaveValue('재학생이면 누구나 가입할 수 있나요?');
+  await back();
+  await leaving.getByRole('button', { name: '저장하지 않고 떠나기' }).click();
+  await expect(articles).toBeVisible();
+  await articles.getByRole('link', { name: FIRST_FAQ.question }).click();
+  await question.fill('재학생이면 누구나 가입할 수 있나요?');
+  await page.getByRole('button', { name: '게시한 FAQ 고치기' }).click();
+  await expect(result('FAQ를 고쳤습니다.')).toBeVisible();
+  await axe();
+
+  // A new article: a draft without a place, placed, published and taken down.
+  await menu.getByRole('link', { name: 'FAQ', exact: true }).click();
+  await expect(articles).toContainText('재학생이면 누구나 가입할 수 있나요?');
+  await page.getByRole('button', { name: '새 FAQ 쓰기' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '새 FAQ' })).toBeVisible();
+  await question.fill('매칭을 취소할 수 있나요?');
+  await page.getByLabel('답', { exact: true }).fill('수락하기 전에는 거둘 수 있어요.');
+  await page.getByLabel('분류', { exact: true }).selectOption({ label: '매칭' });
+  await page.getByRole('button', { name: '초안 저장' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'FAQ 초안' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '게시', exact: true })).toBeDisabled();
+  await page.getByLabel('고객센터 순서', { exact: true }).fill('45');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(result('초안을 저장했습니다.')).toBeVisible();
+  await page.getByRole('button', { name: '게시', exact: true }).click();
+  await confirmIn('FAQ 게시', '게시하기');
+  await expect(result('FAQ를 게시했습니다.')).toBeFocused();
+  await expect(list).toBeVisible();
+  await page.getByRole('button', { name: 'FAQ 내리기' }).click();
+  await confirmIn('FAQ 내리기', '내리기');
+  await expect(result('FAQ를 내렸습니다.')).toBeFocused();
+  await menu.getByRole('link', { name: 'FAQ', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'FAQ 상태' })
+    .getByRole('link', { name: '초안', exact: true })
+    .click();
+  await expect(articles.getByRole('row')).toHaveCount(2);
+  await expect(articles).toContainText('매칭을 취소할 수 있나요?');
+});
+
 test('the owner answers and closes member inquiries, and reads one again only when it moved', async () => {
   const { page } = owner;
   const inquiry = await createMemberInquiry('결과 화면이 비어 있어요', '매칭 결과가 안 보입니다.');
@@ -948,6 +1017,10 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/auth/registration/options',
       '/api/auth/totp',
       '/api/auth/totp/confirm',
+      '/api/faq/articles',
+      '/api/faq/articles/:id',
+      '/api/faq/articles/:id/publication',
+      '/api/faq/articles/:id/published',
       '/api/legal/drafts',
       '/api/legal/drafts/:id',
       '/api/legal/drafts/:id/discard',

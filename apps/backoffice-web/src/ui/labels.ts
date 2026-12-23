@@ -13,6 +13,7 @@ import {
 import type { LegalDocumentKind, LegalNoticeClass } from '@repo/legal-contract';
 import type {
   SupportAppealCategory,
+  SupportFaqSurface,
   SupportMessageSenderType,
   SupportTicketCategory,
   SupportTicketStatus,
@@ -106,6 +107,11 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   SUPPORT_TICKET_REPLY: '문의 답변',
   SUPPORT_TICKET_RESOLVE: '문의 해결',
   SUPPORT_TICKET_CLOSE: '문의 닫기',
+  FAQ_DRAFT_CREATE: 'FAQ 초안 만들기',
+  FAQ_DRAFT_UPDATE: 'FAQ 초안 저장',
+  FAQ_PUBLISH: 'FAQ 게시',
+  FAQ_PUBLISHED_UPDATE: '게시한 FAQ 수정',
+  FAQ_WITHDRAW: 'FAQ 내림',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
@@ -151,6 +157,7 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   LEGAL_DOCUMENT_DRAFT: '법적 문서 초안',
   LEGAL_DOCUMENT_VERSION: '법적 문서 판',
   SUPPORT_TICKET: '문의',
+  SUPPORT_FAQ_ARTICLE: 'FAQ',
   REPORT_CASE: '신고',
   RETAINED_IDENTITY: '보존 식별 정보',
   RETAINED_VAULT_OBJECT: '보관 객체',
@@ -205,6 +212,21 @@ export const SUPPORT_STATUS_LABELS: Record<SupportTicketStatus, string> = {
   WAITING_USER: '회원 답 기다림',
   RESOLVED: '해결',
   CLOSED: '닫힘',
+};
+
+/** An FAQ article is read by members or not; one taken down is a draft again. */
+export type FaqState = 'draft' | 'published';
+
+export function faqState({ published }: { readonly published: boolean }): FaqState {
+  return published ? 'published' : 'draft';
+}
+
+export const FAQ_STATE_LABELS: Record<FaqState, string> = { draft: '초안', published: '게시 중' };
+
+/** Where members meet an FAQ article (support-communication.md FAQ policy). */
+export const FAQ_SURFACE_LABELS: Record<SupportFaqSurface, string> = {
+  SUPPORT_CENTER: '고객센터',
+  LANDING: '랜딩',
 };
 
 export const SUPPORT_SENDER_LABELS: Record<SupportMessageSenderType, string> = {

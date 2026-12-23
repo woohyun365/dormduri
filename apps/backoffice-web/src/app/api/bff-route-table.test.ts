@@ -127,6 +127,13 @@ const NOTICE = {
   createdAt: NOW,
   updatedAt: NOW,
 };
+const FAQ_CONTENT = {
+  category: 'ACCOUNT',
+  question: '누가 가입할 수 있나요?',
+  answer: '학교 이메일로 인증한 재학생이면 가입할 수 있어요.',
+  placements: [{ surface: 'SUPPORT_CENTER', sortOrder: 10 }],
+};
+const FAQ_ARTICLE = { ...FAQ_CONTENT, id: ID, published: false, createdAt: NOW, updatedAt: NOW };
 
 interface RouteSpec {
   readonly access: 'public' | 'session';
@@ -394,6 +401,32 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     upstreamBody: {
       notice: { ...NOTICE, status: 'WITHDRAWN', revision: 5, publishedAt: NOW, withdrawnAt: NOW },
     },
+  },
+  'faq/articles': {
+    access: 'session',
+    upstream: '/faq/articles',
+    body: FAQ_CONTENT,
+    upstreamBody: { article: FAQ_ARTICLE },
+  },
+  'faq/articles/[articleId]': {
+    access: 'session',
+    upstream: `/faq/articles/${ID}`,
+    upstreamMethod: 'PUT',
+    body: { ...FAQ_CONTENT, expectedUpdatedAt: NOW },
+    upstreamBody: { article: FAQ_ARTICLE },
+  },
+  'faq/articles/[articleId]/published': {
+    access: 'session',
+    upstream: `/faq/articles/${ID}/published`,
+    upstreamMethod: 'PUT',
+    body: { ...FAQ_CONTENT, expectedUpdatedAt: NOW },
+    upstreamBody: { article: { ...FAQ_ARTICLE, published: true } },
+  },
+  'faq/articles/[articleId]/publication': {
+    access: 'session',
+    upstream: `/faq/articles/${ID}/publication`,
+    body: { published: true, expectedUpdatedAt: NOW },
+    upstreamBody: { article: { ...FAQ_ARTICLE, published: true } },
   },
   'support/tickets/[ticketId]/replies': {
     access: 'session',

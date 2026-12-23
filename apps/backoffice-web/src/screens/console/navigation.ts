@@ -51,7 +51,7 @@ export const NAVIGATION: readonly NavigationGroup[] = [
     ],
   },
   {
-    // What the content role writes for members; either notice permission reads the notices (backoffice-api README §9).
+    // What the content role writes for members; either permission of an item reads it (backoffice-api README §9, §12).
     label: '콘텐츠',
     items: [
       {
@@ -60,6 +60,7 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: 'notice',
         anyOf: ['admin:notice:edit', 'admin:notice:publish'],
       },
+      { href: '/faq', label: 'FAQ', icon: 'faq', anyOf: ['admin:faq:edit', 'admin:faq:publish'] },
     ],
   },
   {
