@@ -10,7 +10,10 @@ import {
   sealRetentionEnvelope,
   type RetentionIdentityHmacKey,
 } from '@repo/retention-data-access';
-import { loadAddedIdentityHoldsTx } from '../retained-identities/retained-identity-hold.query.js';
+import {
+  loadAddedIdentityHoldsTx,
+  type AddedIdentityHold,
+} from '../retained-identities/retained-identity-hold.query.js';
 import {
   readRetentionIdentityHmacKey,
   resolveRetentionVaultSealKey,
@@ -43,6 +46,8 @@ export interface RetainVaultPayloadInput<TPayload> {
   holdReason: RetentionCaseReason;
   /** null: no end until the hold is released. */
   holdUntil: Date | null;
+  /** The added holds of the anchor, when the caller read them in this transaction for many objects. */
+  addedIdentityHolds?: readonly AddedIdentityHold[];
 }
 
 export interface RetainVaultPayloadResult {
@@ -123,7 +128,8 @@ async function holdVaultObject<TPayload>(
   input: RetainVaultPayloadInput<TPayload>,
 ) {
   const added = input.subjectRetainedIdentityId
-    ? await loadAddedIdentityHoldsTx(tx, input.subjectRetainedIdentityId)
+    ? (input.addedIdentityHolds ??
+      (await loadAddedIdentityHoldsTx(tx, input.subjectRetainedIdentityId)))
     : [];
   for (const { retentionCaseId, holdReason, holdUntil } of [input, ...added]) {
     await placeRetentionHoldTx(tx, {

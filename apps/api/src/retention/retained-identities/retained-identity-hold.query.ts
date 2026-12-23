@@ -81,6 +81,8 @@ export async function loadAddedIdentityHoldsTx(
   return holds.filter(({ retentionCase }) => !isSnapshotCase(retentionCase, retainedIdentityId));
 }
 
+export type AddedIdentityHold = Awaited<ReturnType<typeof loadAddedIdentityHoldsTx>>[number];
+
 function selectCanonicalIdentityHold<
   Hold extends { holdReason: RetentionCaseReason; createdAt: Date },
 >(holds: Hold[]): Hold | undefined {
