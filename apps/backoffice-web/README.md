@@ -242,7 +242,7 @@ pnpm backoffice-web:e2e:prepared
 - 메뉴: `콘텐츠` 묶음의 `FAQ`(`/faq`)이고 `admin:faq:edit`나 `admin:faq:publish`가 있으면 보인다. 새 FAQ(`/faq/new`)와 FAQ 하나
   (`/faq/:articleId`)는 그 항목의 아래 경로다. 새 FAQ·초안 저장·문의 수는 `admin:faq:edit`, 게시·게시 중 수정·내림은
   `admin:faq:publish`가 있을 때만 보인다. 고칠 권한이 없으면 칸이 막히고 그 이유를 보인다. 판정은 API가 한다.
-- 목록: 상태·보이는 곳·분류 필터와 문의 수의 기간은 주소의 query다(`screens/faq/faq-list-address.ts`). 모르는 값은 기본으로 읽는다. 문의 수는
+- 목록: 상태·보이는 곳·분류 필터와 문의 수의 기간은 주소의 query다(`screens/faq/faq-list-address.ts`). 주소에 모르는 값이 하나라도 있으면 필터 없는 전체 목록과 30일로 연다. 문의 수는
   필터를 따르지 않고 기간만 따른다.
 - 보이는 곳: `고객센터 순서`와 `랜딩 순서` 칸에 순서를 적으면 그곳에 보이고 비우면 보이지 않는다. 둘 다 비면 게시 단추를 막고, 게시 중인
   FAQ도 둘 다 비운 채 저장하지 못한다(`screens/faq/faq-form.ts`).

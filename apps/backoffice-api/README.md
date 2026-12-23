@@ -311,7 +311,8 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 목록: page가 없다. 위치를 고르면 그 위치의 순서, 고르지 않으면 고객센터 순서 → 랜딩에만 있는 것 → 위치가 없는 것이다. 답은 상세만 준다.
 - id: 처음 문안의 id는 글자(`support-signup-eligibility` 같은 모양)이고 새 FAQ는 UUID다. route는 둘 다 받는다.
 - 문의 수(`GET /faq/inquiry-stats`): 최근 7·30·90일에 받은 문의를 분류마다, 그리고 회원이 문의 전에 마지막으로 펼친 FAQ마다 센다. 분류·만든
-  시각·출발 FAQ 열만 읽고 회원과 글은 읽지 않아 열람 감사를 쓰지 않는다.
+  시각·출발 FAQ 열만 읽고 회원과 글은 읽지 않아 열람 감사를 쓰지 않는다. 만든 시각으로 시작하는 index는 두지 않는다. FAQ 목록을 열 때만
+  도는 조회이고 보유기간이 지난 문의는 지워진다. 문의가 쌓여 이 조회가 느려지면 그때 더한다.
 - 감사: `FAQ_DRAFT_CREATE`·`FAQ_DRAFT_UPDATE`·`FAQ_PUBLISH`·`FAQ_PUBLISHED_UPDATE`·`FAQ_WITHDRAW`이고 대상은 `SUPPORT_FAQ_ARTICLE`과 FAQ
   id다. metadata는 분류, 게시 여부, 두 위치의 순서만 담고 질문과 답은 담지 않는다(`OA-R7`).
 - 회원 화면 반영: 길어야 30초 뒤다(사용자 API cache). 이 API는 사용자 API에 알리지 않는다.
