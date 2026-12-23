@@ -1,5 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Suspense, use, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   backofficeSupportTicketReplyRequestSchema,
@@ -153,6 +154,56 @@ describe('an answer', () => {
     expect(await screen.findByText(/답변을 보냈습니다/u)).toBeVisible();
     expect(sent(1).body).toMatchObject({ expectedStatusChangedAt: FIRST });
     expect(thread()).toHaveLength(3);
+  });
+
+  it('sends nothing over the old inquiry while it is read again', async () => {
+    let answerRead = () => {};
+    const read = new Promise<void>((resolve) => (answerRead = resolve));
+    function Page() {
+      const [reading, setReading] = useState<Promise<void> | null>(null);
+      router.refresh.mockImplementation(() => setReading(read));
+      return (
+        <Suspense>
+          {view(ticketOpen)}
+          <Read reading={reading} />
+        </Suspense>
+      );
+    }
+    function Read({ reading }: { readonly reading: Promise<void> | null }) {
+      if (reading) use(reading);
+      return null;
+    }
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
+    render(<Page />);
+    await userEvent.type(answer(), '확인하고 있습니다.');
+    await userEvent.click(button('답변 보내기')!);
+    await screen.findByRole('alert');
+    expect(button('답변 보내기')).toBeDisabled();
+    await act(async () => answerRead());
+    expect(button('답변 보내기')).toBeEnabled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('brings the unsent answer back, once, after the read failed', async () => {
+    // The error screen takes the inquiry's place in the same update, and its retry draws the inquiry anew.
+    function Page() {
+      const [broken, setBroken] = useState(false);
+      router.refresh.mockImplementation(() => setBroken(true));
+      return broken ? (
+        <button onClick={() => setBroken(false)}>다시 시도</button>
+      ) : (
+        view(ticketOpen)
+      );
+    }
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
+    const { unmount } = render(<Page />);
+    await userEvent.type(answer(), '확인하고 있습니다.');
+    await userEvent.click(button('답변 보내기')!);
+    await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+    expect(answer()).toHaveValue('확인하고 있습니다.');
+    unmount();
+    show();
+    expect(answer()).toHaveValue('');
   });
 
   it('keeps an unsent answer readable when another operator closed the inquiry', async () => {
