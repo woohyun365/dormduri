@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { recoveryEmailCopy as copy } from '@/screens/settings/model/settingsCopy';
@@ -119,7 +119,12 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.request);
 
     expect(screen.getByRole('alert')).toHaveTextContent(copy.errors.consent);
+    expect(consent()).toHaveFocus();
+    expect(consent()).toHaveAccessibleDescription(expect.stringContaining(copy.errors.consent));
     expect(calls).toHaveLength(1);
+    act(() => field(copy.label).focus());
+    press(copy.request);
+    expect(consent()).toHaveFocus();
     fireEvent.click(consent());
     expect(screen.queryByRole('alert')).toBeNull();
     press(copy.request);
@@ -299,6 +304,7 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.request);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.consent);
+    expect(consent()).toHaveFocus();
     expect(screen.queryByText(OLD)).toBeNull();
     expect(field(copy.label)).toHaveValue(NEW);
     fireEvent.click(consent());
@@ -340,6 +346,7 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.registered.delete);
     answerDialog(copy.deleteConfirm.confirm);
     expect(await screen.findByRole('alert')).toHaveTextContent(copy.deleteConfirm.failed);
+    expect(screen.getByRole('alert')).toHaveFocus();
     expect(screen.getByText(OLD)).toBeInTheDocument();
 
     press(copy.registered.delete);

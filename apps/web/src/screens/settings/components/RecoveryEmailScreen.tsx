@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type FormEvent } from 'react';
+import { useId, useRef, type FormEvent } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { dangerButton, primaryButton, quietButton, secondaryButton } from '@/screens/ui/controls';
 import { LoadStatus } from '@/screens/ui/feedback';
@@ -17,6 +17,7 @@ import { formStack, ServicePage } from '@/screens/ui/frame';
 import { useFocusPageTitle } from '@/screens/ui/frame/pageTitle';
 import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
+import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { LoadPhase } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks } from '@/screens/ui/nav';
 import { QuestionDialog } from '@/screens/ui/overlay';
@@ -36,6 +37,8 @@ export type RecoveryEmailView =
       /** The address kept now, when the member is changing it: the consent given stands for the new one. */
       readonly replacing?: string;
       readonly consentMissing?: boolean;
+      /** Asked for each time the missing consent stops the request. */
+      readonly focus?: FocusRequest<'consent'> | null;
       /** The address was just deleted. */
       readonly deleted?: boolean;
     }
@@ -50,6 +53,7 @@ export type RecoveryEmailView =
       readonly confirmDelete?: boolean;
       readonly deleting?: boolean;
       readonly deleteFailed?: boolean;
+      readonly focus?: FocusRequest<'result'> | null;
     };
 
 // The optional recovery address (/settings/recovery-email, Owner 2026-12-16). Its own consent stands under the
@@ -93,6 +97,8 @@ export function RecoveryEmailScreen({
   onRetry?: () => void;
 } & EmailCodeFormHandlers) {
   const copy = recoveryEmailCopy;
+  const resultRef = useRef<HTMLDivElement>(null);
+  useFocusRequest((view.step === 'registered' && view.focus) || null, { result: resultRef });
   // A code being checked may have kept its address already, so the way back waits for the answer.
   const codePending = view.step === 'code' && (view.code.requesting || view.code.verifying);
   return (
@@ -153,7 +159,9 @@ export function RecoveryEmailScreen({
           ) : null}
           <AuthValue label={copy.label} value={view.address} />
           <p className="text-body-sm text-fg-muted">{copy.registered.note}</p>
-          {view.deleteFailed ? <FormMessage>{copy.deleteConfirm.failed}</FormMessage> : null}
+          {view.deleteFailed ? (
+            <FormMessage focusRef={resultRef}>{copy.deleteConfirm.failed}</FormMessage>
+          ) : null}
           <div className="flex flex-col gap-3">
             <button type="button" onClick={onChangeAddress} className={`${secondaryButton} w-full`}>
               {copy.registered.change}
@@ -219,7 +227,10 @@ function RequestStep({
   const focusTitle = useFocusPageTitle();
   const emailRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
+  const consentRef = useRef<HTMLInputElement>(null);
+  const consentErrorId = useId();
   useFocusRequest(view.code.focus, { email: emailRef, code: emailRef, notice: noticeRef });
+  useFocusRequest(view.focus ?? null, { consent: consentRef });
   const { requesting, requestWaitSeconds } = view.code;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -268,8 +279,12 @@ function RequestStep({
             checked={view.consent}
             onChange={onConsentChange}
             disabled={requesting}
+            describedBy={view.consentMissing ? consentErrorId : undefined}
+            inputRef={consentRef}
           />
-          {view.consentMissing ? <FormMessage>{copy.errors.consent}</FormMessage> : null}
+          {view.consentMissing ? (
+            <FormMessage id={consentErrorId}>{copy.errors.consent}</FormMessage>
+          ) : null}
         </div>
       )}
       <CodeNotice notice={view.code.notice} focusRef={noticeRef} />

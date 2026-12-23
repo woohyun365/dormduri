@@ -3,7 +3,7 @@
 import { RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS } from '@repo/account-contract';
 import { useState } from 'react';
 import { accountApi } from '@/auth/api';
-import { useAuthSession, useEmailCode, useSignedInPage } from '@/auth/hooks';
+import { useAuthSession, useEmailCode, useFocusRequests, useSignedInPage } from '@/auth/hooks';
 import { GatedPage } from '@/components/GatedPage';
 import { usePageRead } from '@/hooks/usePageRead';
 import { useSendAway } from '@/hooks/useSendAway';
@@ -24,7 +24,8 @@ type Saved = { email: string; replaced: boolean };
 // being changed was deleted meanwhile (another device) the service asks for it and the page is back at the first form.
 // The shared code hook asks for and checks the code; the right one keeps the address, and an address another account
 // keeps goes back to its field. The code lives as long as the password reset's (AU-R161). The typed address and the code
-// stay in this page's state and the request bodies.
+// stay in this page's state and the request bodies. A request stopped by the missing consent takes the focus to its box,
+// and a delete that failed to the result.
 export default function RecoveryEmailPageClient() {
   const session = useAuthSession();
   const page = useSignedInPage(session, { path: settingsPaths.recoveryEmail });
@@ -43,6 +44,8 @@ export default function RecoveryEmailPageClient() {
   const [deletion, setDeletion] = useState<'idle' | 'asking' | 'deleting' | 'failed' | 'done'>(
     'idle',
   );
+  const consentFocus = useFocusRequests<'consent'>();
+  const deleteFocus = useFocusRequests<'result'>();
 
   const code = useEmailCode<Saved>({
     email,
@@ -54,7 +57,7 @@ export default function RecoveryEmailPageClient() {
       if (asksRecoveryEmailConsent(answer.code)) {
         startOver();
         setEmail(address);
-        setConsentMissing(true);
+        askConsent();
       } else sendAway(answer);
       return {
         success: false,
@@ -98,10 +101,15 @@ export default function RecoveryEmailPageClient() {
     changeKept(() => ({ status: 'NONE' }));
   }
 
+  function askConsent() {
+    setConsentMissing(true);
+    consentFocus.askFocus('consent');
+  }
+
   function handleRequestCode() {
     if (deletion === 'done') setDeletion('idle');
     if (code.state.phase === 'request' && !changing && !consent) {
-      setConsentMissing(true);
+      askConsent();
       return;
     }
     code.requestCode();
@@ -113,7 +121,10 @@ export default function RecoveryEmailPageClient() {
     if (answer?.ok) {
       startOver();
       setDeletion('done');
-    } else if (!answer || !sendAway(answer)) setDeletion('failed');
+    } else if (!answer || !sendAway(answer)) {
+      setDeletion('failed');
+      deleteFocus.askFocus('result');
+    }
   }
 
   function view(): RecoveryEmailView {
@@ -127,6 +138,7 @@ export default function RecoveryEmailPageClient() {
         confirmDelete: deletion === 'asking' || deletion === 'deleting',
         deleting: deletion === 'deleting',
         deleteFailed: deletion === 'failed',
+        focus: deletion === 'failed' ? deleteFocus.focus : null,
       };
     }
     if (code.state.phase === 'code') return { step: 'code', code: code.state, replacing: changing };
@@ -139,6 +151,7 @@ export default function RecoveryEmailPageClient() {
       consent,
       replacing: address,
       consentMissing,
+      focus: consentMissing ? consentFocus.focus : null,
       deleted,
     };
   }
