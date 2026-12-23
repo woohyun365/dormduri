@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, waitFor, within } from 'storybook/test';
+import { SESSION_CLOSED_EVENT } from '../../../client/bff-client';
+import { showSessionEnd } from '../../../client/session-end';
 import { answerBff, bffFailure } from '../../../ui/__stories__/bff-stub';
 import { OWNER_ID, activeAuditor } from '../../../ui/__stories__/fixtures';
 import { consoleFrame } from '../../../ui/__stories__/frames';
@@ -190,6 +193,44 @@ export const LeavingResult: Story = {
   },
 };
 
+/** The session ended while the result was up: the values are gone and the rest of the screen stays. */
+export const RemovedAfterIdle: Story = {
+  ...ResultChat,
+  play: async (context) => {
+    await shown(context);
+    showSessionEnd('idle');
+    await context.canvas.findByRole('region', { name: '열람 결과를 지웠습니다' });
+  },
+};
+
+/** The shell listens from an effect, which may run after play starts: the end is sent until the screen says it. */
+const endSession = (words: () => HTMLElement) =>
+  waitFor(() => {
+    window.dispatchEvent(new Event(SESSION_CLOSED_EVENT));
+    expect(words()).toBeInTheDocument();
+  });
+
+const AFTER_END = /^접속이 끝나 지금은 열 수 없습니다/u;
+
+/** The session ended before the opening: nothing opens until a new login. */
+export const EndedBeforeOpening: Story = {
+  ...Ready,
+  play: ({ canvas }) => endSession(() => canvas.getByText(AFTER_END)),
+};
+
+export const EndedInConfirmation: Story = {
+  ...Ready,
+  play: async (context) => {
+    await confirm(context);
+    await endSession(() => within(context.canvas.getByRole('alertdialog')).getByText(AFTER_END));
+  },
+};
+
+export const EndedBeforeOpeningNarrow: Story = {
+  ...EndedBeforeOpening,
+  globals: { viewport: { value: 'mobile390' } },
+};
+
 /** The opening failed before the approval was spent. */
 export const OpenFailed: Story = {
   ...Ready,
@@ -224,6 +265,11 @@ export const Below1024: Story = {
 };
 
 export const Narrow: Story = { ...ResultChat, globals: { viewport: { value: 'mobile390' } } };
+
+export const RemovedNarrow: Story = {
+  ...RemovedAfterIdle,
+  globals: { viewport: { value: 'mobile390' } },
+};
 
 export const Forbidden: Story = {
   render: () => <ForbiddenPage title="열람 요청" />,

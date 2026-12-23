@@ -554,8 +554,9 @@ describe('DB role grant table', () => {
     // tickets and their messages, moves the state and time columns, and adds messages and member notifications. It reads
     // no notification payload or read time and no mail consent, and deletes none of them; the FAQ feature writes articles
     // and where they are shown, deletes no article, and counts tickets by the article they came from. The member lookup reads only the
-    // columns its answer or its conditions name, and the row id Prisma always reads: no request IP or browser hash, no academic value and no write.
-    // The code mail lookup reads the same way: no code hash, no mail body and no request IP key.
+    // columns its answer or its conditions name, and the row id Prisma always reads: no request IP or browser hash and no academic value.
+    // The code mail lookup reads the same way: no code hash, no mail body and no request IP key. The session end of a member
+    // sets the end time of a session and appends the member's two records; it reads no token hash and no device.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
@@ -580,14 +581,18 @@ describe('DB role grant table', () => {
       'NotificationMailOutboxEvent,backoffice_runtime,INSERT,',
       'AuthMailOutboxEvent,backoffice_runtime,SELECT,id verificationCodeId status attemptCount providerErrorCategory createdAt completedAt',
       'UserAccount,backoffice_runtime,SELECT,id email emailNormalized emailVerifiedAt status suspendedUntil kind deletedAt createdAt',
-      'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType createdAt',
+      'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType operatorAuditEventId createdAt',
+      'AccountChangeEvent,backoffice_runtime,INSERT,id userId type actorType operatorAuditEventId createdAt',
       'UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized',
       'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType previousNickname nextNickname changedAt',
       'UserAcademicIdentityChangeEvent,backoffice_runtime,SELECT,id userId source actorType changedAt',
       'LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUntil lastFailedAt',
       'VerificationCode,backoffice_runtime,SELECT,id subjectKey purpose issuedAt',
       'VerificationCodeRequestLog,backoffice_runtime,SELECT,id subjectKey purpose createdAt',
+      'AuthSession,backoffice_runtime,SELECT,id userId revokedAt expiresAt',
+      'AuthSession,backoffice_runtime,UPDATE,revokedAt updatedAt',
       'AuthSecurityEvent,backoffice_runtime,SELECT,id type severity targetUserId emailHash createdAt',
+      'AuthSecurityEvent,backoffice_runtime,INSERT,id type severity targetUserId metadata createdAt',
     ]);
     expect(
       matrix

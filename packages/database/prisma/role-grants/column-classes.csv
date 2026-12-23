@@ -89,6 +89,7 @@ AccountChangeEvent,actorType,operational
 AccountChangeEvent,actorUserId,reference
 AccountChangeEvent,reason,content
 AccountChangeEvent,metadata,content
+AccountChangeEvent,operatorAuditEventId,reference
 AccountChangeEvent,createdAt,operational
 UserDisplayIdentity,userId,reference
 UserDisplayIdentity,nickname,identifier

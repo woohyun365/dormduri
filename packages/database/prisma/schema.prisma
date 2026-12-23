@@ -38,11 +38,13 @@ enum AccountChangeEventType {
   DELETION_REQUESTED
   SYNTHETIC_ACCOUNT_CREATED
   SYNTHETIC_PASSWORD_RESET
+  SESSIONS_ENDED_BY_OPERATOR
 }
 
 enum AccountChangeActorType {
   USER
   SYSTEM
+  ADMIN
 }
 
 enum VerificationCodePurpose {
@@ -1016,15 +1018,18 @@ model UserProfileBasics {
 }
 
 model AccountChangeEvent {
-  id          String                 @id @default(uuid())
-  userId      String
-  type        AccountChangeEventType
-  actorType   AccountChangeActorType
-  actorUserId String?
-  reason      String?
-  metadata    Json?
-  createdAt   DateTime               @default(now()) @db.Timestamptz(3)
-  user        UserAccount            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                   String                 @id @default(uuid())
+  userId               String
+  type                 AccountChangeEventType
+  actorType            AccountChangeActorType
+  actorUserId          String?
+  reason               String?
+  metadata             Json?
+  // The admin audit event of the operator action that wrote this event, set exactly when the actor is `ADMIN` (a CHECK
+  // in the migration). No foreign key: the audit row goes first.
+  operatorAuditEventId String?
+  createdAt            DateTime               @default(now()) @db.Timestamptz(3)
+  user                 UserAccount            @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([type, createdAt])
@@ -2710,6 +2715,7 @@ enum AdminAuditAction {
   FAQ_PUBLISH
   FAQ_PUBLISHED_UPDATE
   FAQ_WITHDRAW
+  USER_SESSIONS_END
 }
 
 enum AdminAuditTargetType {

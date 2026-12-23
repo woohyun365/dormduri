@@ -11,6 +11,7 @@ import type {
 } from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
+import { useSessionEnd, type SessionEnd } from '@/client/session-end';
 import { accountName } from '@/ui/account-name';
 import { Card } from '@/ui/Card';
 import { EmptyState } from '@/ui/EmptyState';
@@ -34,12 +35,20 @@ import {
   type UnsureOpenFailure,
 } from './disclosure-request';
 import { DisclosureRequestDetail } from './DisclosureRequestDetail';
-import { DisclosureResult } from './DisclosureResult';
+import { DisclosureResult, RemovedDisclosure } from './DisclosureResult';
 import { OpenDialog } from './OpenDialog';
 import { noteOpened, wasOpened } from './opened-requests';
 
 type Accounts = AccountListResponse['accounts'];
 type Status = DisclosureRequest['status'];
+/** The answer of the one opening. After the end of the session only the fact of it is left. */
+type OpenAnswer = {
+  readonly requestId: string;
+  readonly openedAt: string;
+} & (
+  | { readonly disclosure: RetentionDisclosureResponse }
+  | { readonly disclosure: null; readonly removedBy: SessionEnd }
+);
 
 /** Below 1024px the detail sits under the list (design guide ④): a choice moves there. */
 const NARROW = '(width < 64rem)';
@@ -184,6 +193,7 @@ function RequestList({
  * approved request once within 24 hours. What was opened lives in this component's state only: never in the URL, in
  * storage or in a server component's props, so a reload or another choice loses it and the screen asks before that. For
  * the same reason the page is not read again after an opening: a failed read would replace the screen and the result.
+ * The end of the session takes the values away and leaves the rest of the screen.
  */
 export function RetentionRequestsScreen({
   requests: readRequests,
@@ -216,17 +226,22 @@ export function RetentionRequestsScreen({
   const [actionFailure, setActionFailure] = useState<ResultMessage | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [openFailure, setOpenFailure] = useState<UnsureOpenFailure | null>(null);
-  const [answer, setAnswer] = useState<RetentionDisclosureResponse | null>(null);
+  const [held, setAnswer] = useState<OpenAnswer | null>(null);
+  const sessionEnd = useSessionEnd();
+  // Once removed, the values are out of the state: later activity does not bring them back.
+  if (held?.disclosure && sessionEnd) {
+    const { requestId, openedAt } = held;
+    setAnswer({ requestId, openedAt, disclosure: null, removedBy: sessionEnd });
+  }
   // An answer that comes after the operator left for another request is not shown beside that one.
-  const disclosure = answer && answer.requestId === readSelected?.id ? answer : null;
+  const answer = held && held.requestId === readSelected?.id ? held : null;
+  const disclosure = sessionEnd ? null : (answer?.disclosure ?? null);
   // After an action the action area stays closed until the page reads the request again.
   const [actedRead, setActedRead] = useState<string | null>(null);
 
   // An opened request shows as opened from the answer.
   const opened = (request: DisclosureRequest): DisclosureRequest =>
-    disclosure?.requestId === request.id
-      ? { ...request, consumedAt: disclosure.openedAt }
-      : request;
+    answer?.requestId === request.id ? { ...request, consumedAt: answer.openedAt } : request;
   const requests = readRequests.map(opened);
   const selected = readSelected && opened(readSelected);
   const selectedKey = selected?.id ?? null;
@@ -244,9 +259,10 @@ export function RetentionRequestsScreen({
     setMessage(null);
   }
 
-  // The browser's back can bring this page back as it was before an opening: it is read again, unless a result is up.
+  // The browser's back can bring this page back as it was before an opening: it is read again, unless a result is up or
+  // was taken away. An ended session would turn the page read again into the login page.
   const old =
-    !disclosure &&
+    !answer &&
     [readSelected, ...readRequests].some(
       (request) => request && !request.consumedAt && wasOpened(request.id),
     );
@@ -267,6 +283,16 @@ export function RetentionRequestsScreen({
   useEffect(() => {
     if (disclosure) disclosureRef.current?.focus();
   }, [disclosure]);
+  const removedBy = answer && !answer.disclosure ? answer.removedBy : null;
+  const removedRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    // The focus went with the result; one the operator holds elsewhere stays there.
+    if (removedBy && document.activeElement === document.body) removedRef.current?.focus();
+  }, [removedBy]);
+  const shownRequest = useRef(selectedKey);
+  useEffect(() => {
+    shownRequest.current = selectedKey;
+  }, [selectedKey]);
   const toDetail = useRef(false);
   const detailRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -280,10 +306,12 @@ export function RetentionRequestsScreen({
   const pendingCount = requests.filter((request) => request.status === 'PENDING').length;
 
   // The request acted on stays chosen (design guide ④, no auto next), even when the filter no longer lists it.
+  // One left for another request does not pull the operator back.
   function readAgain(requestId: string) {
     startReread(() => {
-      if (searchParams.get('request') === requestId) router.refresh();
-      else {
+      if (shownRequest.current !== requestId || searchParams.get('request') === requestId) {
+        router.refresh();
+      } else {
         router.replace(requestsHref(status, { request: requestId }) as Route, { scroll: false });
       }
     });
@@ -294,6 +322,16 @@ export function RetentionRequestsScreen({
     setMessage(null);
     setActionFailure(null);
     setOpenFailure(null);
+  }
+
+  /** Says a failure beside its request, or over the screen with the request's id when another one was chosen since. */
+  function fail(request: DisclosureRequest, code: Parameters<typeof failure>[0], what: string) {
+    const said = failure(code);
+    if (shownRequest.current === request.id) {
+      setActionFailure(said);
+      return;
+    }
+    setMessage({ ...said, text: `요청 ${shortId(request.id)}을(를) ${what} ${said.text}` });
   }
 
   async function act(
@@ -308,7 +346,7 @@ export function RetentionRequestsScreen({
     );
     setPending(false);
     if (!result.ok) {
-      setActionFailure(failure(result.code));
+      fail(request, result.code, '처리하지 못했습니다.');
       return;
     }
     setActedRead(read(request));
@@ -325,16 +363,25 @@ export function RetentionRequestsScreen({
     setPending(false);
     if (!result.ok && !isUnsureOpenFailure(result.code)) {
       // Nothing was opened and the reason is known (a cancelled passkey): the dialog says so.
-      setActionFailure(failure(result.code));
+      fail(request, result.code, '열지 못했습니다.');
       return;
     }
-    setConfirming(false);
+    const shown = shownRequest.current === request.id;
+    if (shown) setConfirming(false);
     if (result.ok) {
       noteOpened(request.id);
-      setAnswer(result.data);
+      const { requestId, openedAt } = result.data;
+      setAnswer({ requestId, openedAt, disclosure: result.data });
       return;
     }
-    setOpenFailure(result.code as UnsureOpenFailure);
+    if (shown) setOpenFailure(result.code as UnsureOpenFailure);
+    else {
+      setMessage(
+        failureText(
+          `요청 ${shortId(request.id)}을(를) 열지 못했습니다. 그 요청을 골라 상태를 확인하세요.`,
+        ),
+      );
+    }
     readAgain(request.id);
   }
 
@@ -389,6 +436,7 @@ export function RetentionRequestsScreen({
                 headingRef={disclosureRef}
               />
             ) : null}
+            {removedBy ? <RemovedDisclosure end={removedBy} headingRef={removedRef} /> : null}
             <DisclosureRequestDetail
               key={selected.id}
               headingRef={detailRef}
@@ -399,6 +447,7 @@ export function RetentionRequestsScreen({
               canApprove={canApprove}
               canRequest={canRequest}
               pending={pending || rereading || actedRead === read(selected)}
+              sessionOver={sessionEnd !== null}
               failure={openResult ?? (confirming ? null : actionFailure)}
               onApprove={() =>
                 void act(
@@ -435,6 +484,7 @@ export function RetentionRequestsScreen({
         <OpenDialog
           request={selected}
           pending={pending}
+          sessionOver={sessionEnd !== null}
           failure={actionFailure}
           onOpen={() => void open(selected)}
           onClose={() => {
