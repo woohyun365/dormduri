@@ -49,7 +49,8 @@ Moderation boundary는 `apps/api/src/architecture/common-boundary.spec.ts`와 `a
 - Module import/export boundary: `moderation.module.ts` plus caller module imports.
 - Nickname policy integration: users/auth signup validation caller tests.
 - Intro/match request note integration: profiles/matches caller tests.
-- Redis/distributed cache or admin term management: keep outside this module's default path until a dedicated moderation ops/cache owner and contract are defined.
+- 운영 금칙어의 추가·수정과 닉네임 재검사: 백오피스 API `src/moderation`([README §14](../../../backoffice-api/README.md#14-금칙어와-닉네임-검토)). 이 API의 DB 권한은 사전 읽기뿐이다.
+- Redis/distributed cache: keep outside this module's default path until a dedicated cache owner and contract are defined.
 
 ## Useful verification
 

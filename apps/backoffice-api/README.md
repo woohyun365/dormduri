@@ -17,7 +17,7 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회(§11), FAQ table 둘(§13)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
   요약은 `SupportTicket`의 상태·시각·분류 열과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
@@ -29,7 +29,7 @@
 의존 방향은 `platform` ← `audit` ← `access-control/roles` ← `admin-identity` ← `access-control` ← `legal`이다. 예외는 다른 module을
 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
 모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator, 그리고 다른 module을 import하지 않는 개인정보 요청 기한
-계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`·`faq`는 `platform`·route 접근 규칙에 `audit`만 더 쓴다. `retention`은 `legal`처럼
+계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`·`faq`·`moderation`은 `platform`·route 접근 규칙에 `audit`만 더 쓴다. `retention`은 `legal`처럼
 `access-control`의 승인 정책과 역할 store까지 쓰고, 어느 module도 `retention`을 import하지 않는다.
 
 | 모듈                                       | 책임                                                                                                                                                                              |
@@ -45,6 +45,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 | `src/users`                                | 회원 찾기·상세와 코드 메일 조회(§11)                                                                                                                                              |
 | `src/retention`                            | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람 요청·결정, 한 번 열기, 거부·실패의 열람 기록 짝(§12)                                                                                   |
 | `src/faq`                                  | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§13)                                                                                                                               |
+| `src/moderation`                           | 금칙어 사전의 목록·추가·수정, 닉네임 재검사와 검토 목록(§14)                                                                                                                      |
 | `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
 | `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
 
@@ -373,3 +374,34 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 회원 화면 반영: 길어야 30초 뒤다(사용자 API cache). 이 API는 사용자 API에 알리지 않는다.
 - DB 권한: `SupportFaqArticle`은 SELECT·INSERT·UPDATE, `SupportFaqPlacement`는 SELECT·INSERT·UPDATE·DELETE다. 지우는 요청이 없어 글의
   DELETE는 없다.
+
+## 14. 금칙어와 닉네임 검토
+
+규칙의 원본은 [커뮤니티 안전 정책](../../docs/policies/community-safety.md)(`CS-R1`~`CS-R8`)이다. 판정은
+[`@repo/moderation-util`](../../packages/moderation/util/README.md), 사전과 검토 기록의 읽기·쓰기는
+[`@repo/moderation-data-access`](../../packages/moderation/data-access/README.md)가 소유하고, 이 API(`src/moderation`)는 권한·감사·transaction과
+재검사 차례를 맡는다.
+
+- 권한: 사전 route는 `admin:moderation:term-write`이고 추가·수정에는 재인증이 필요하다(`OA-R4`). 검토 목록·다시 검사·닫기는
+  `admin:moderation:nickname-review`이고 재인증이 없다.
+- 사전 쓰기(`POST /moderation/terms`, `PUT /moderation/terms/:termId`): 운영자는 `OPERATIONS` 행만 더하고 고친다. 말과 분류는 고칠 수 없어 다른
+  말은 새 행이다. 지우는 route는 없고 끈다. 기본 사전 행, 이미 있는 말, 읽은 뒤 저장된 행은 `conflict`이고 감사 행도 남지 않는다. 감사는
+  이유 code와 분류·방식·자리·사용 여부만 담고 말은 담지 않는다.
+- 재검사: 사전 쓰기가 commit된 뒤와 '다시 검사'(`POST /moderation/nickname-reviews/recheck`) 때 같은 함수가 탈퇴하지 않은 회원 모두의 닉네임을 본다.
+  1. transaction 밖에서 1,000명씩 읽어 판정한다.
+  2. serializable transaction 하나에서 사전, 걸린 회원, 열린 행이 있는 회원을 다시 읽어 행을 열고 닫으며 감사 한 줄(본 회원·연 행·닫은 행의
+     수)을 쓴다. 사전이 1과 다르면 1부터 다시 하고 세 번째도 다르면 실패한다.
+  - 사전 쓰기도 serializable이라, 옛 사전으로 돌던 재검사가 새 재검사 뒤에 결과를 쓰지 못한다. 겹친 탈퇴도 하나가 되돌려져 탈퇴한 회원의 행이
+    남지 않는다.
+  - 회원 모두가 걸려도 행과 감사는 transaction 하나에 쓴다(`OA-R7`). 나눠 쓰면 앞 묶음이 감사 없이 남을 수 있다. 회원이 늘어 2가 Prisma
+    transaction 상한 5초에 가까워지면 다시 정한다.
+- 사전 쓰기 뒤의 재검사가 실패하면 저장은 그대로 두고 `recheck: null`을 준다. log는 `backoffice_nickname_recheck_failed`다. 운영자가 '다시 검사'를 누른다.
+- 재검사가 놓치는 경우: 사용자 API는 사전을 60초 동안 cache하므로(`CS-R7`) 그 사이 옛 사전으로 정해진 닉네임은 다음 재검사가 잡는다. 배포로 기본
+  사전이 바뀌면 재검사가 저절로 돌지 않는다([배포 runbook](../../infra/release/runbooks/api-stage-deploy.md#reference-data-확인)).
+- 목록(`GET /moderation/nickname-reviews`): 회원 id·상태·시각과 열린 행의 수, 마지막 재검사 결과를 준다. 마지막 결과는 가장 늦은
+  `NICKNAME_RECHECK` 감사 행이다. 닉네임은 없고, 운영자는 목적 `NICKNAME_REVIEW`로 회원 상세(§11)를 열어 본다(`OA-R12`).
+- 닫기(`POST /moderation/nickname-reviews/:itemId/dismiss`): 운영자가 본 닉네임(`expectedNickname`)이 지금과 같을 때만 '문제 없음'으로 닫는다. 달라졌거나 이미
+  닫혔으면 `conflict`다. 닫을 때 표시 이름 행의 `updatedAt`과 걸린 금칙어 id를 적어 두고, 재검사가 이 둘로 다시 열지 정한다.
+- 감사: `MODERATION_TERM_CREATE`·`MODERATION_TERM_UPDATE`(대상 `MODERATION_TERM`), `NICKNAME_RECHECK`(대상 없음), `NICKNAME_REVIEW_DISMISS`(대상
+  `USER_ACCOUNT`)다.
+- DB 권한: `ModerationTerm`과 `NicknameReviewItem`은 SELECT·INSERT와 정한 열의 UPDATE다. DELETE는 없고 검토 기록은 탈퇴 transaction이 지운다.
