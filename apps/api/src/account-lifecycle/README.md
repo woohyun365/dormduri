@@ -12,7 +12,7 @@
 - `SyntheticAccountService`(module export): 합성 계정 만들기와 비밀번호 다시 두기 command(`docs/policies/account.md` AC-R20). route로 열지 않는다.
 - `ports/account-deletion-hold-source.port.ts`: 탈퇴 보존 판정의 hold 원천 interface(`docs/policies/data-retention.md` DR-R7). 계정 module
   밖 원천 domain(신고 social-safety, 이의 신청 support, 제재 기록 season-participants·chat)이 구현하고, 계정 module 안 원천(닉네임 정책
-  집행 기록 profiles)은 탈퇴 조회가 profiles 공개 읽기로 직접 읽는다.
+  집행 기록 profiles)은 탈퇴 조회가 profiles 공개 읽기로 직접 읽는다. 재가입 제한 판단(social-safety)도 이 port로 받는다.
 
 ## Directory responsibilities
 
@@ -24,7 +24,7 @@
   `AuthAddressRecordEraser`만 쓴다. 복원 뒤 다시 적용하는 경로(`replayAccountDeletion`)는 비밀번호를 확인하지 않고 원래 탈퇴 시각과
   system 행위자로 남긴다.
 - `retention/`: 탈퇴한 회원의 세션·보안 기록을 제한 보관소로 옮기고 원래 행을 지우는 archive 처리기(`AUTH_SECURITY_RECORD`,
-  `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 retention을 import하지 않으므로 둘 위의 이 module이 잇는다.
+  `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 보존 참여 port를 import하지 않으므로 둘 위의 이 module이 잇는다.
 - `synthetic-accounts/`: 합성 계정 command와 service. 입력(종류·simulator 메일 주소·`운영자점검` 닉네임·catalog 안 캠퍼스·단과대·
   출생연도·Argon2id hash)을 transaction 전에 검사하고, 계정·자격 증명·프로필 기본 정보·표시·학업 identity와 계정 변경 기록을 한
   serializable transaction으로 쓴다. 비밀번호 다시 두기는 합성 계정만 받고 그 계정의 session을 모두 끝낸다. 운영 진입은 API image의
@@ -44,6 +44,8 @@
 - 합성 계정 만들기만 닉네임 예약어 차단을 건너뛴다(`docs/policies/profile-model.md` PM-R170). parser·중복·금칙어는 가입과 같다.
 - 가입 nickname 확인은 active `SIGNUP` grant를 요구하는 현재 사용 가능 여부 조회이며 예약이 아니다. 최종 소유권은 가입 transaction의
   `nicknameNormalized` unique constraint가 결정한다.
+- 재가입이 제한된 이메일(`docs/policies/incident-enforcement.md` IE-R5)의 가입 제출은 이미 가입된 이메일과 같은 응답으로 끝난다. 제한 행은
+  탈퇴 transaction이 만들고, 가입 transaction이 계정을 만들기 직전에 대조한다.
 - Final signup은 grant 기준 5회/10분 admission을 비밀번호 hash 전에 적용한다.
 - 비밀번호 hash는 auth hash port로만 계산한다. raw hash(`auth/credentials/password-hashing/`)와 auth 정책 export를 import하지 않는다(raw hash는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 `restrictions`, auth 정책 export는 ESLint).
 - 탈퇴는 현재 등록한 참여자면 fail closed한다. 받아들인 탈퇴는 active account identity를 즉시 비식별화하고 user-facing product path로
