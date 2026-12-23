@@ -90,6 +90,7 @@ const appRouterEntrypoints = [
   'app/login/page.tsx',
   'app/signup/page.tsx',
   'app/password-reset/page.tsx',
+  'app/find-email/page.tsx',
   'app/reconsent/page.tsx',
   'app/account/page.tsx',
   'app/account/password/page.tsx',
@@ -109,6 +110,10 @@ const appRouterFlowPageImports = [
   {
     sourcePath: 'app/password-reset/page.tsx',
     importPath: '@/auth/flows/password-reset/PasswordResetPageClient',
+  },
+  {
+    sourcePath: 'app/find-email/page.tsx',
+    importPath: '@/auth/flows/find-email/FindEmailPageClient',
   },
   {
     sourcePath: 'app/reconsent/page.tsx',

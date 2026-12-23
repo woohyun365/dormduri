@@ -10,7 +10,7 @@ const webSrc = join(process.cwd(), 'src');
 const fontModule = 'styles/authFont';
 const fontStylesheet = 'styles/fonts/pretendard/pretendardvariable-dynamic-subset.css';
 const productImporterPattern =
-  /^app\/(?:login|signup|password-reset|reconsent|account|settings|me|support|notices|notifications)(?:\/.+)?\/layout\.tsx$/;
+  /^app\/(?:login|signup|password-reset|find-email|reconsent|account|settings|me|support|notices|notifications)(?:\/.+)?\/layout\.tsx$/;
 const nonProductPattern = /(?:^|\/)__(?:stories|tests)__\/|\.(?:stories|test|spec)\.tsx?$|\.mdx$/;
 const sourceExtensions = /\.(?:ts|tsx|mdx|css)$/;
 
@@ -84,6 +84,7 @@ describe('auth font imports', () => {
         'app/login/layout.tsx',
         'app/signup/layout.tsx',
         'app/password-reset/layout.tsx',
+        'app/find-email/layout.tsx',
         'app/reconsent/layout.tsx',
         'app/account/layout.tsx',
         'app/settings/layout.tsx',

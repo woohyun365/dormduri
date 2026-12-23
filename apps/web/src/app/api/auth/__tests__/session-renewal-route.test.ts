@@ -296,6 +296,41 @@ describe('auth BFF session renewal transport', () => {
     expect(response.cookies.get('auth-renewal-token')?.maxAge).toBe(0);
   });
 
+  // A request without a login cookie has none to clear, so the answer undoes no login made elsewhere.
+  it.each([
+    ['session resolve', resolveSession, '/api/auth/session/resolve', { status: 'unauthenticated' }],
+    [
+      'renew-session',
+      renewSession,
+      '/api/auth/renew-session',
+      { success: false, code: 'AUTH_SESSION_RENEWAL_REQUIRED' },
+    ],
+  ])(
+    '%s는 로그인 cookie가 없는 요청에 cookie를 지우는 답을 보내지 않는다',
+    async (_, post, path, body) => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const response = await post(new NextRequest(`http://localhost${path}`, { method: 'POST' }));
+
+      await expect(response.json()).resolves.toEqual(body);
+      expect(response.headers.get('set-cookie')).toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('renew-session은 renewal cookie 없이 access cookie만 남은 요청의 cookie를 정리한다', async () => {
+    const response = await renewSession(
+      new NextRequest('http://localhost/api/auth/renew-session', {
+        method: 'POST',
+        headers: { Cookie: `auth-token=${EXPIRED_ACCESS_TOKEN}` },
+      }),
+    );
+
+    expect(response.cookies.get('auth-token')?.maxAge).toBe(0);
+    expect(response.cookies.get('auth-renewal-token')?.maxAge).toBe(0);
+  });
+
   it('session schema mismatch는 cookie를 정리하지 않고 unavailable로 반환한다', async () => {
     vi.stubGlobal(
       'fetch',

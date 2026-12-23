@@ -4,6 +4,7 @@ import { servicePaths } from '../../ui/model/servicePaths';
 // 2026-12-16: /account/password, /account/devices, /account/delete stay as they are).
 export const settingsPaths = {
   hub: servicePaths.settings,
+  recoveryEmail: '/settings/recovery-email',
   about: '/settings/about',
   licenses: '/settings/about/licenses',
 } as const;

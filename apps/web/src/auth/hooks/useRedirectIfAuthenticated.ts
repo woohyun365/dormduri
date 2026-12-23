@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { AUTH_ARRIVAL_PATH, RECONSENT_PATH } from '@/screens/auth';
 import { useAuthSession } from './useAuthSession';
 
-// A signed-in member who opens login, signup or password reset goes to the arrival screen, or to the reconsent screen
-// while their session waits for reconsent (AU-R156).
+// A signed-in member who opens login, the email finding, signup or password reset goes to the arrival screen, or to the
+// reconsent screen while their session waits for reconsent (AU-R156).
 export function useRedirectIfAuthenticated() {
   const router = useRouter();
   const session = useAuthSession();
