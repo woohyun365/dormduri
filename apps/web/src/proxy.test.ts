@@ -40,7 +40,7 @@ describe('proxy route/session boundary', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
-  // The proxy runs on its matcher's addresses only, so the email finding needs a place in both lists.
+  // A public page as the other auth pages are: on the matcher, and never sent to the login.
   it.each(['', 'auth-token=opaque-session'])(
     '이메일 찾기는 로그인 없이 열린다(cookie %j)',
     async (cookie) => {
