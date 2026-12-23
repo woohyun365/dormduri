@@ -8,6 +8,7 @@ Dormitory,app_readonly,SELECT,-secret -content
 Season,app_runtime,SELECT INSERT UPDATE DELETE,
 Season,app_readonly,SELECT,-secret -content
 Season,retention_worker,SELECT,id seasonEndDate
+Season,backoffice_runtime,SELECT,id academicYear
 SeasonDormitoryOperation,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonDormitoryOperation,app_readonly,SELECT,-secret -content
 UserDismissedNotice,app_runtime,SELECT INSERT UPDATE DELETE,
@@ -160,6 +161,9 @@ UserAcademicIdentity,retention_worker,SELECT DELETE,
 UserAcademicIdentity,app_readonly,SELECT,-secret -content
 UserAcademicIdentityChangeAllowance,app_runtime,SELECT INSERT UPDATE DELETE,
 UserAcademicIdentityChangeAllowance,retention_worker,SELECT DELETE,
+UserAcademicIdentityChangeAllowance,backoffice_runtime,SELECT,userId collegeChangeRemaining birthYearCorrectionRemaining
+UserAcademicIdentityChangeAllowance,backoffice_runtime,INSERT,userId academicYear collegeChangeRemaining birthYearCorrectionRemaining resetReason createdAt updatedAt
+UserAcademicIdentityChangeAllowance,backoffice_runtime,UPDATE,collegeChangeRemaining birthYearCorrectionRemaining resetReason updatedAt
 UserAcademicIdentityChangeAllowance,app_readonly,SELECT,-secret -content
 UserDisplayIdentityNicknameChangeEvent,app_runtime,SELECT INSERT,
 UserDisplayIdentityNicknameChangeEvent,retention_worker,SELECT INSERT UPDATE,
@@ -171,12 +175,14 @@ UserAcademicIdentityChangeEvent,backoffice_runtime,SELECT,id userId source actor
 UserAcademicIdentityChangeEvent,app_readonly,SELECT,-secret -content
 SeasonParticipant,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipant,retention_worker,SELECT DELETE,
+SeasonParticipant,backoffice_runtime,SELECT,id userId seasonId
 SeasonParticipant,app_readonly,SELECT,-secret -content
 SeasonParticipantProfile,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipantProfile,retention_worker,SELECT UPDATE,
 SeasonParticipantProfile,app_readonly,SELECT,-secret -content
 SeasonParticipantProfileHistory,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipantProfileHistory,retention_worker,SELECT UPDATE DELETE,
+SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId source
 SeasonParticipantProfileHistory,app_readonly,SELECT,-secret -content
 SeasonMatchHistoryEntry,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonMatchHistoryEntry,retention_worker,SELECT UPDATE DELETE,
