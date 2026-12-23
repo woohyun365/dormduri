@@ -96,7 +96,7 @@ export function runClaudePreflight({
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (error) {
-      // Only config's documented empty match is successful; errors/limits stay unknown.
+      // Only a documented empty answer (config without a match, a detached HEAD) is successful; errors/limits stay unknown.
       if (
         noMatch &&
         error.status === 1 &&
@@ -166,9 +166,12 @@ export function runClaudePreflight({
     /* Root failure is a diagnostic, not a clean repository. */
   }
   if (!rootMatches) diagnostics.push('repository-root-required');
+  // A detached HEAD (a slot checkout) has no branch: symbolic-ref then exits 1 without output. The snapshot records null,
+  // and a caller that needs the name (a plan resume) refuses it.
   const branch = rootMatches
-    ? (git('branch', ['symbolic-ref', '--quiet', '--short', 'HEAD'])?.toString('utf8').trim() ??
-      null)
+    ? git('branch', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { noMatch: true })
+        ?.toString('utf8')
+        .trim() || null
     : null;
   const head = rootMatches
     ? (git('head', ['rev-parse', '--verify', 'HEAD'])?.toString('utf8').trim() ?? null)
@@ -220,8 +223,7 @@ export function runClaudePreflight({
   if (tempDirectory !== null) rmSync(tempDirectory, { recursive: true, force: true });
   if (
     rootMatches &&
-    (!branch ||
-      !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(head ?? '') ||
+    (!/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(head ?? '') ||
       (rawStatus !== null && rawStatus !== '' && !rawStatus.endsWith('\0')))
   )
     diagnostics.push('git-baseline-invalid');

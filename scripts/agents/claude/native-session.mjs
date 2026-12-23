@@ -12,6 +12,7 @@ import {
   mkdirSync,
   readdirSync,
   realpathSync,
+  renameSync,
   existsSync,
   lstatSync,
   statSync,
@@ -26,7 +27,7 @@ import { validateAdapterReview, validateCrossModelPacket } from '../common/index
 import { PLAN_ROOT } from '../common/plan-store.mjs';
 import { quoteCheckSettlement } from '../common/quote-check.mjs';
 import { resultFindingIds, validateAdjudication } from '../common/review-adjudication.mjs';
-import { noteReviewTasks, openPacketBinding } from './review-packet-open.mjs';
+import { noteReviewTasks, openPacketBinding, tasksOfOtherSubjects } from './review-packet-open.mjs';
 import { prepareClaudeWorkflow, validateClaudeWorkflowResults } from './workflow-entry.mjs';
 import {
   CLAUDE_ENVELOPE_ADMISSION,
@@ -1243,7 +1244,7 @@ export function registerClaudeNativeTask({
     mode: 0o600,
   });
   if (bound !== null) markInvalid(bound.firstDirectory, 'superseded-by-recovery');
-  noteReviewTasks(root);
+  noteReviewTasks(root, { subjectOf: (id) => reviewedSubject(root, id) });
   return {
     taskId,
     invocation,
@@ -1294,7 +1295,52 @@ function childTranscriptDrifted(dir, observation) {
 // named in its stored case and any other tool fall back to the repository-wide judgment. When the
 // only causes are such searches, the paths the other calls name are still known (`paths` beside the
 // reason): the transcript shows what the task read by path, which judges its input originals below.
+//
+// Claude Code 2.1.347 and later run a child's tools inside REPL scripts. A REPL or Poll call reads nothing itself; each
+// call its script made is a virtual assistant row that names the REPL call (`ranByToolUseId`) and is judged like a
+// direct call. A script whose text names a read without such a row (replReadsUnobserved), a virtual row no REPL call of
+// this transcript made, and a row the host says it hid but did not write (`hostHiddenToolUseIds`) hide what was read.
 const DEPENDENCY_IGNORED_TOOLS = new Set(['SubagentHandback', 'WebSearch', 'WebFetch']);
+const PATH_TOOLS = ['Read', 'Grep', 'Glob'];
+// The script globals that return only the names and descriptions of tools.
+const TOOL_LOOKUPS = ['list', 'describeTool', 'searchTools'];
+// The reads a REPL script's text names, strings and comments included: each needs a row of its tool among the calls the
+// script made, `$` one of a tool that is not judged by its path, a path written out one of that path. A tool picked by
+// `tools[…]` has no name to look for, so no row shows it.
+function replReadsUnobserved(root, code, calls, directory) {
+  if (typeof code !== 'string') return true;
+  const made = new Set(calls.map((call) => call.name));
+  const named = [...code.matchAll(/(?<![\w/-])tools\s*(?:\?\s*)?\.\s*([A-Za-z_]\w*)/gu)]
+    .map((match) => match[1])
+    .filter((name) => !TOOL_LOOKUPS.includes(name) && !DEPENDENCY_IGNORED_TOOLS.has(name));
+  if (/\b(?:Read|file)\s*\(/u.test(code)) named.push('Read');
+  if (/\bGrep\s*\(/u.test(code)) named.push('Grep');
+  if (/\bGlob\s*\(/u.test(code)) named.push('Glob');
+  if (named.some((name) => !made.has(name))) return true;
+  if (/(?<![\w/-])tools\s*(?:\?\s*\.\s*)?\[/u.test(code)) return true;
+  if (
+    /\$\s*[`(]/u.test(code) &&
+    ![...made].some((name) => !PATH_TOOLS.includes(name) && !DEPENDENCY_IGNORED_TOOLS.has(name))
+  )
+    return true;
+  const target = (path) => {
+    const absolute = resolve(directory, path);
+    return dependencyPath(root, absolute) || absolute;
+  };
+  const read = new Set(
+    calls
+      .filter((call) => call.name === 'Read' && typeof call.input?.file_path === 'string')
+      .map((call) => target(call.input.file_path)),
+  );
+  return [
+    ...code.matchAll(/\bRead\(\{\s*(?:"file_path"|file_path)\s*:\s*(['"`])([^'"`$\n]+)\1\s*[,}]/gu),
+    ...code.matchAll(/\bfile\((['"`])([^'"`$\n]+)\1\)/gu),
+  ].some((match) => !read.has(target(match[2])));
+}
+// Of the virtual rows no REPL call made, the empty REPL row that marks a script error and the tool lookups name no read.
+const unboundRowReads = (use) =>
+  !TOOL_LOOKUPS.includes(use.name) &&
+  !(use.name === 'REPL' && Object.keys(use.input ?? {}).length === 0);
 const DEPENDENCY_SOURCE_GAPS = [
   'current-source-head-mismatch',
   'current-source-diff-mismatch',
@@ -1341,19 +1387,52 @@ function transcriptDependencies(root, dir, record, observation) {
   // A Grep or Glob the review-read hook denied did not run, so it names no dependency.
   const denied = reviewReadDenials(dir);
   const results = new Map();
+  const uses = new Set();
+  // The calls each REPL call of this transcript made, by its id.
+  const scripts = new Map();
+  for (const row of rows) {
+    if (!Array.isArray(row?.message?.content)) continue;
+    for (const part of row.message.content) {
+      if (row.type === 'user' && part?.type === 'tool_result') {
+        if (typeof part.tool_use_id === 'string') results.set(part.tool_use_id, part);
+      } else if (row.type === 'assistant' && part?.type === 'tool_use') {
+        uses.add(part.id);
+        if (part.name === 'REPL' && row.isVirtual !== true && typeof part.id === 'string')
+          scripts.set(part.id, []);
+      }
+    }
+  }
   for (const row of rows)
-    if (row?.type === 'user' && Array.isArray(row.message?.content))
+    if (row?.type === 'assistant' && row.isVirtual === true && Array.isArray(row.message?.content))
       for (const part of row.message.content)
-        if (part?.type === 'tool_result' && typeof part.tool_use_id === 'string')
-          results.set(part.tool_use_id, part);
+        if (part?.type === 'tool_use') scripts.get(row.ranByToolUseId)?.push(part);
   // The first cause in transcript order is the reason; `untold` marks a cause that hides the reads.
   let reason = null;
   let untold = false;
   for (const row of rows) {
     if (row?.type !== 'assistant' || !Array.isArray(row.message?.content)) continue;
+    if ([row.hostHiddenToolUseIds ?? []].flat().some((id) => !uses.has(id))) {
+      reason ??= 'host-hidden-row-missing';
+      untold = true;
+    }
     for (const use of row.message.content) {
-      if (use?.type !== 'tool_use' || DEPENDENCY_IGNORED_TOOLS.has(use.name)) continue;
-      if (!['Read', 'Grep', 'Glob'].includes(use.name)) {
+      if (use?.type !== 'tool_use') continue;
+      const direct = row.isVirtual !== true;
+      if (!direct && !scripts.has(row.ranByToolUseId)) {
+        if (!unboundRowReads(use)) continue;
+        reason ??= 'unattributable-row';
+        untold = true;
+        continue;
+      }
+      if (DEPENDENCY_IGNORED_TOOLS.has(use.name) || (direct && use.name === 'Poll')) continue;
+      if (direct && use.name === 'REPL') {
+        const made = scripts.get(use.id) ?? [];
+        if (!replReadsUnobserved(root, use.input?.code, made, row.cwd ?? root)) continue;
+        reason ??= 'repl-reads-unobserved';
+        untold = true;
+        continue;
+      }
+      if (!PATH_TOOLS.includes(use.name)) {
         reason ??= `unattributable-tool:${use.name}`;
         untold = true;
         continue;
@@ -1888,22 +1967,43 @@ function saveCompletion(task, attempt, r, completionSource, childTranscriptPath 
   return observation;
 }
 
-const PARENT_TRANSCRIPT_LIMIT = 128 * 1024 * 1024;
-// A long Lead session's transcript grows well past a few MiB. Only rows mentioning a needle are
-// parsed, so the cap bounds resources and an unrelated malformed row neither hides nor fakes them.
-function parentTranscriptRows(path, sessionId, needles) {
+// A long session's transcript has no size this code can count on (133-197 MiB seen in 2026-12), so it is read line by
+// line and only the lines a caller needs are decoded.
+function* parentTranscriptLines(path, sessionId) {
   check(
     typeof path === 'string' &&
       path.endsWith(`/${sessionId}.jsonl`) &&
       realpathSync(path) === path &&
-      lstatSync(path).size <= PARENT_TRANSCRIPT_LIMIT,
-    'parent transcript unavailable/oversized',
+      lstatSync(path).isFile(),
+    'parent transcript unavailable',
   );
-  return readFileSync(path, 'utf8')
-    .split('\n')
-    .filter((line) => needles.some((needle) => line.includes(needle)))
-    .map((line) => JSON.parse(line));
+  const fd = openSync(path, 'r');
+  try {
+    const chunk = Buffer.allocUnsafe(1024 * 1024);
+    let rest = [];
+    for (let size; (size = readSync(fd, chunk, 0, chunk.length, null)) > 0;) {
+      const read = Buffer.from(chunk.subarray(0, size));
+      let from = 0;
+      for (let end; (end = read.indexOf(0x0a, from)) !== -1; from = end + 1) {
+        yield Buffer.concat([...rest, read.subarray(from, end)]);
+        rest = [];
+      }
+      if (from < size) rest.push(read.subarray(from));
+    }
+    if (rest.length) yield Buffer.concat(rest);
+  } finally {
+    closeSync(fd);
+  }
 }
+// Only rows mentioning a needle are parsed, so an unrelated malformed row neither hides nor fakes them.
+function parentTranscriptRows(path, sessionId, needles) {
+  const rows = [];
+  for (const line of parentTranscriptLines(path, sessionId))
+    if (needles.some((needle) => line.includes(needle)))
+      rows.push(JSON.parse(line.toString('utf8')));
+  return rows;
+}
+
 function settleStoppedTask(task) {
   const { dir, record, invocation } = task;
   if (existsSync(join(dir, 'completion.json'))) return;
@@ -1989,17 +2089,25 @@ function readableTasks(root, ids) {
 // A record copied from another checkout (its task names another absolute root) cannot be a review
 // of a subject here unless it names that subject; only then may it hide a verdict. An empty, damaged
 // or symlinked record (`jsonFile` refuses symlinks), or a copy naming the subject, still refuses.
-function copiedUnrelatedTask(root, base, id, subjectTaskId) {
+function copiedUnrelatedTask(root, id, subjectTaskId) {
   try {
-    const { record } = jsonFile(join(base, id, 'task.json'));
-    return (
-      // `isAbsolute` throws on a missing or non-string root, which refuses below.
-      isAbsolute(record.root) &&
-      record.root !== root &&
-      record.independentReview?.subjectTaskId !== subjectTaskId
-    );
+    return copiedTaskSubject(root, id) !== subjectTaskId;
   } catch {
     return false;
+  }
+}
+function copiedTaskSubject(root, id) {
+  const { record } = jsonFile(join(taskDirectory(root, id), 'task.json'));
+  // `isAbsolute` throws on a missing or non-string root.
+  check(isAbsolute(record.root) && record.root !== root, 'no copy from another checkout');
+  return record.independentReview?.subjectTaskId ?? null;
+}
+// The subject a task record reviews, or null, for the review index. It throws for a record a completion refuses.
+function reviewedSubject(root, id) {
+  try {
+    return loadTask(root, id).record.independentReview?.subjectTaskId ?? null;
+  } catch {
+    return copiedTaskSubject(root, id);
   }
 }
 function launchedAgentId(task) {
@@ -2237,7 +2345,6 @@ function transcriptHead(path) {
     closeSync(fd);
   }
 }
-const firstTranscriptRow = (path) => JSON.parse(transcriptHead(path).split('\n', 1)[0]);
 function rowPrompt(row) {
   const content = row?.message?.content;
   return typeof content === 'string'
@@ -2246,9 +2353,17 @@ function rowPrompt(row) {
       ? content.map((part) => (part?.type === 'text' ? part.text : '')).join('')
       : '';
 }
-// The task a child's own transcript names: a registered prompt ends with the task marker, and it is the first `user`
-// row, which other rows may precede. Undefined without a transcript or without a marker. A transcript that cannot be read
-// as far as that row throws.
+// A child's prompt is the first `user` row of its transcript, which other rows may precede. A transcript that cannot be
+// read as far as that row throws.
+function childPrompt(head) {
+  for (const line of head.split('\n')) {
+    const row = JSON.parse(line);
+    if (row?.type === 'user') return rowPrompt(row);
+  }
+  throw new Error('child transcript without a user row');
+}
+// The task a child's own transcript names: a registered prompt ends with the task marker. Undefined without a transcript
+// or without a marker.
 function transcriptTaskId(path) {
   let head;
   try {
@@ -2257,11 +2372,7 @@ function transcriptTaskId(path) {
     if (error.code === 'ENOENT') return undefined;
     throw error;
   }
-  for (const line of head.split('\n')) {
-    const row = JSON.parse(line);
-    if (row?.type === 'user') return marker.exec(rowPrompt(row))?.[1];
-  }
-  throw new Error('child transcript without a user row');
+  return marker.exec(childPrompt(head))?.[1];
 }
 function reviewReadTask(root, event) {
   try {
@@ -2270,10 +2381,10 @@ function reviewReadTask(root, event) {
       typeof parent === 'string' && uuid.test(sessionId ?? '') && CHILD_ID.test(agentId ?? ''),
       'review read ids',
     );
-    const row = firstTranscriptRow(
+    const head = transcriptHead(
       join(dirname(parent), sessionId, 'subagents', `agent-${agentId}.jsonl`),
     );
-    const [, taskId, digest] = marker.exec(rowPrompt(row)) ?? [];
+    const [, taskId, digest] = marker.exec(childPrompt(head)) ?? [];
     check(taskId !== undefined, 'review read marker');
     const task = loadTask(root, taskId);
     const role = task.record.input.nativeRequest.task.role;
@@ -2449,11 +2560,18 @@ function recordDeniedAttempt(event, root) {
   );
   return {};
 }
-// A call of an attempted task is taken only when the latest attempt has a denial record and the call sends the same
-// input as that attempt (full or short). `associated` has already held the call to the task's session.
-function deniedAttempt(dir, event) {
+// An attempt record that cannot be read still says the task was attempted.
+function attemptRecord(path) {
   try {
-    const attempt = jsonFile(join(dir, 'attempt.json'));
+    return jsonFile(path) ?? {};
+  } catch {
+    return {};
+  }
+}
+// A call of an attempted task is taken in two cases. `associated` has already held it to the task's session and input.
+// The latest attempt has a denial record and the call sends the same input as that attempt (full or short).
+function deniedAttempt(dir, attempt, event) {
+  try {
     return (
       attempt.callDigest === inputHash(event.tool_input) &&
       readFileSync(join(dir, ATTEMPT_DENIALS), 'utf8')
@@ -2469,6 +2587,86 @@ function deniedAttempt(dir, event) {
   } catch {
     return false;
   }
+}
+// Or no record was left (another hook or a rule refused the call) and the parent transcript shows that no child of the
+// attempt began: its result is an error, and none of the session's children carries its tool_use_id. A child file names
+// that id only in its meta file, so the proof needs every child's: each child transcript has a meta file, and so has each
+// child a successful Agent result names. Those children began by the call their result answers; only the meta files no
+// result names are read, so the cost does not grow with the children that ended. A line that cannot be read may hide a
+// result, and nothing here is certain without it.
+function refusedAttempt(dir, attempt, record, event) {
+  if (['launch.json', 'completion.json', 'stop.json'].some((name) => existsSync(join(dir, name))))
+    return false;
+  try {
+    const calls = new Set();
+    const results = new Map();
+    for (const line of parentTranscriptLines(event.transcript_path, record.sessionId)) {
+      if (!line.length) continue;
+      const row = JSON.parse(line.toString('utf8'));
+      if (!Array.isArray(row?.message?.content)) continue;
+      for (const part of row.message.content)
+        if (row.type === 'assistant' && part?.type === 'tool_use' && part.name === 'Agent')
+          calls.add(part.id);
+        else if (row.type === 'user' && part?.type === 'tool_result')
+          results.set(part.tool_use_id, [
+            ...(results.get(part.tool_use_id) ?? []),
+            part.is_error === true ? null : { child: startedChild(row, part) },
+          ]);
+    }
+    const own = results.get(attempt.toolUseId) ?? [];
+    if (!own.length || own.some((result) => result !== null)) return false;
+    const directory = join(dirname(event.transcript_path), record.sessionId, 'subagents');
+    const names = new Set(existsSync(directory) ? readdirSync(directory) : []);
+    const named = new Set();
+    for (const id of calls)
+      for (const result of results.get(id) ?? []) {
+        if (result === null) continue;
+        check(CHILD_ID.test(result.child ?? ''), 'child of an Agent result');
+        named.add(`agent-${result.child}.meta.json`);
+      }
+    for (const name of names)
+      if (/^agent-.*\.jsonl$/u.test(name)) check(names.has(metaName(name)), 'child meta file');
+    for (const name of named) check(names.has(name), 'child of an Agent result');
+    for (const name of names) {
+      if (!/^agent-.*\.meta\.json$/u.test(name) || named.has(name)) continue;
+      const { toolUseId } = jsonFile(join(directory, name));
+      check(typeof toolUseId === 'string' && toolUseId, 'child toolUseId');
+      if (toolUseId === attempt.toolUseId) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+const metaName = (transcript) => transcript.replace(/\.jsonl$/u, '.meta.json');
+// The child a successful Agent result names: in the row's own field, or in the result text when a REPL script made the
+// call.
+function startedChild(row, part) {
+  if (typeof row.toolUseResult?.agentId === 'string') return row.toolUseResult.agentId;
+  const text = Array.isArray(part.content)
+    ? part.content.map((item) => (item?.type === 'text' ? item.text : '')).join('\n')
+    : String(part.content ?? '');
+  return /\bagentId: ([a-zA-Z0-9_-]+)/u.exec(text)?.[1];
+}
+// Two retries may read one refused attempt before either writes. The one that creates the claim of its tool_use_id
+// replaces the attempt, by a rename so that the task always has one; the other is refused (registry S216 F-1). A claim
+// whose replacement was cut short leaves the task attempted.
+function replaceAttempt(dir, refused, attempt) {
+  const path = join(dir, 'attempt.json');
+  const claim = createHash('sha256').update(refused.toolUseId).digest('hex').slice(0, 16);
+  try {
+    writeFileSync(
+      join(dir, `attempt-retry-${claim}.json`),
+      JSON.stringify({ refused: refused.toolUseId, toolUseId: attempt.toolUseId }),
+      { flag: 'wx', mode: 0o600 },
+    );
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error('task already attempted');
+    throw error;
+  }
+  const next = `${path}.${process.pid}.tmp`;
+  writeFileSync(next, JSON.stringify(attempt), { mode: 0o600 });
+  renameSync(next, path);
 }
 export function handleClaudeNativeSessionEvent(event, options) {
   return withClaudeHookDeadline(Date.now() + CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS, () =>
@@ -2568,8 +2766,14 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
         isDeepStrictEqual(inventory(root, b.readScope), record.initialFiles),
         'input file drift',
       );
-      const retry = existsSync(join(dir, 'attempt.json'));
-      check(!retry || deniedAttempt(dir, event), 'task already attempted');
+      const attempted = join(dir, 'attempt.json');
+      const refused = existsSync(attempted) ? attemptRecord(attempted) : null;
+      check(
+        refused === null ||
+          deniedAttempt(dir, refused, event) ||
+          refusedAttempt(dir, refused, record, event),
+        'task already attempted',
+      );
       check(!existsSync(join(dir, 'observation-error.json')), 'task released before dispatch');
       const bound = record.input.nativeRequest.task.recovery;
       if (bound !== undefined) {
@@ -2581,21 +2785,19 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
         }
         check(pointer === record.taskId, 'recovery binding mismatch');
       }
-      writeFileSync(
-        join(dir, 'attempt.json'),
-        JSON.stringify({
-          sessionId: event.session_id,
-          toolUseId: event.tool_use_id,
-          // PostToolUse reports the invocation, whether it was sent in full or injected.
-          inputDigest: inputHash(task.invocation),
-          // The input as sent (full or short): a retry after a denial must send the same.
-          callDigest: inputHash(event.tool_input),
-          // Lets review closure check this session's transcript for calls the hooks missed.
-          transcriptPath: typeof event.transcript_path === 'string' ? event.transcript_path : null,
-        }),
-        // Only a denied attempt is replaced; a retry writes over it.
-        { flag: retry ? 'w' : 'wx', mode: 0o600 },
-      );
+      const attempt = {
+        sessionId: event.session_id,
+        toolUseId: event.tool_use_id,
+        // PostToolUse reports the invocation, whether it was sent in full or injected.
+        inputDigest: inputHash(task.invocation),
+        // The input as sent (full or short): a retry after a denial record must send the same.
+        callDigest: inputHash(event.tool_input),
+        // Lets review closure check this session's transcript for calls the hooks missed.
+        transcriptPath: typeof event.transcript_path === 'string' ? event.transcript_path : null,
+      };
+      // Only a refused attempt is replaced.
+      if (refused) replaceAttempt(dir, refused, attempt);
+      else writeFileSync(attempted, JSON.stringify(attempt), { flag: 'wx', mode: 0o600 });
       // No allow: auto classifier/other permissions still decide.
       return short
         ? { hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput: task.invocation } }
@@ -3111,13 +3313,16 @@ export function completeClaudeNativeTask(
     const siblings = [];
     const siblingTasks = new Map();
     const nonPassErrors = [];
+    // A task the index names as another subject's says nothing here (umbrella D-OSS-42). A same-subject record, one
+    // without a name and one that changed since it was named are read.
+    const unrelated = tasksOfOtherSubjects(root, record.taskId);
     for (const otherId of readdirSync(base).filter((name) => uuid.test(name))) {
-      if (otherId === reviewerTaskId) continue;
+      if (otherId === reviewerTaskId || unrelated.has(otherId)) continue;
       let other;
       try {
         other = loadTask(root, otherId);
       } catch {
-        if (!copiedUnrelatedTask(root, base, otherId, record.taskId))
+        if (!copiedUnrelatedTask(root, otherId, record.taskId))
           errors.push(`unreadable native task: ${otherId}`);
         continue;
       }
@@ -3539,7 +3744,7 @@ async function helperCommand(action, args) {
     check(
       key && args[i + 1] && (key === 'requirementSources' || !Object.hasOwn(options, key)),
       run
-        ? 'expected review-run --subject ID [--requirement-source PATH]... | --parent-subject FILE --runner-evidence FILE --basis REF --reviewer-model ID --round N --out DIR [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID] [--risk-trigger ITEM] [--plan-grade P2|P3 --plan-drafts DIR --plan-view DIR --plan-baseline DIR] [--board-session NAME] [--board-checkout main|product-clone] [--budget-check (before the runner; --runner-evidence only for a round that carries records)]'
+        ? 'expected review-run --subject ID [--requirement-source PATH]... | --parent-subject FILE --runner-evidence FILE --basis REF --reviewer-model ID --round N --out DIR [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID] [--risk-trigger ITEM] [--plan-grade P2|P3 --plan-drafts DIR --plan-view DIR --plan-baseline DIR] [--board-session NAME] [--board-checkout NAME] [--budget-check (before the runner; --runner-evidence only for a round that carries records)]'
         : 'expected review --subject ID [--requirement-source PATH]... | --parent-subject FILE [--runner-evidence FILE --basis REF --reviewer-model ID --round N [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID]]',
     );
     const value = args[i + 1];

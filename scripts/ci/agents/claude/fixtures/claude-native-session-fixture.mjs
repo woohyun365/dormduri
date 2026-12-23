@@ -19,7 +19,9 @@ export function writeRole(root, role, tools, body = 'Bounded fixture role.') {
 // transcript, under <session>/subagents/. Returns the parent transcript path a hook event names.
 // Each `tools` entry ({ name, input }) adds a tool call and its successful result before the answer; `denial` (a hook
 // deny reason) makes the result the error Claude Code writes for a PreToolUse deny (`parts: true` writes that error as
-// text parts), and `result: null` leaves it out.
+// text parts), and `result: null` leaves it out. A REPL call lists the calls its script made in `inner` (same entry
+// shape), written as the virtual rows Claude Code binds to it with `ranByToolUseId`. `virtual: true` writes a virtual
+// row outside a REPL call (`ranBy` names the call it claims), and `hidden` fills the row's hostHiddenToolUseIds.
 export function writeChildTranscript(
   root,
   { sessionId, agentId, prompt, model, effort, text = 'done', tools = [] },
@@ -31,31 +33,53 @@ export function writeChildTranscript(
   const row = (type, message, extra = {}) =>
     JSON.stringify({ type, sessionId, agentId, ...extra, message });
   const efforts = effort === undefined ? {} : { effort };
-  const calls = tools.flatMap(({ name, input, denial, parts, result = 'ok' }, index) => [
-    row(
-      'assistant',
-      { model, content: [{ type: 'tool_use', id: `toolu_${index}`, name, input }] },
-      efforts,
-    ),
-    ...(result === null
-      ? []
-      : [
-          row('user', {
-            content: [
-              denial === undefined
-                ? { type: 'tool_result', tool_use_id: `toolu_${index}`, content: result }
-                : {
-                    type: 'tool_result',
-                    tool_use_id: `toolu_${index}`,
-                    is_error: true,
-                    content: parts
-                      ? [{ type: 'text', text: `PreToolUse:${name} hook error: ${denial}` }]
-                      : `PreToolUse:${name} hook error: ${denial}`,
-                  },
-            ],
-          }),
-        ]),
-  ]);
+  const callRows = (entry, id, ranBy) => {
+    const { name, input, denial, parts, result = 'ok', inner = [], hidden } = entry;
+    const virtual = entry.virtual === true || ranBy !== undefined;
+    const bound = ranBy ?? entry.ranBy;
+    const marks = {
+      ...(virtual ? { isVirtual: true } : {}),
+      ...(bound === undefined ? {} : { ranByToolUseId: bound }),
+    };
+    return [
+      row(
+        'assistant',
+        {
+          model: virtual ? '<synthetic>' : model,
+          content: [{ type: 'tool_use', id, name, input }],
+        },
+        {
+          ...(virtual ? {} : efforts),
+          ...marks,
+          ...(hidden === undefined ? {} : { hostHiddenToolUseIds: hidden }),
+        },
+      ),
+      ...inner.flatMap((call, n) => callRows(call, `repl_${id}_${n}`, id)),
+      ...(result === null
+        ? []
+        : [
+            row(
+              'user',
+              {
+                content: [
+                  denial === undefined
+                    ? { type: 'tool_result', tool_use_id: id, content: result }
+                    : {
+                        type: 'tool_result',
+                        tool_use_id: id,
+                        is_error: true,
+                        content: parts
+                          ? [{ type: 'text', text: `PreToolUse:${name} hook error: ${denial}` }]
+                          : `PreToolUse:${name} hook error: ${denial}`,
+                      },
+                ],
+              },
+              marks,
+            ),
+          ]),
+    ];
+  };
+  const calls = tools.flatMap((entry, index) => callRows(entry, `toolu_${index}`));
   writeFileSync(
     join(base, sessionId, 'subagents', `agent-${agentId}.jsonl`),
     [

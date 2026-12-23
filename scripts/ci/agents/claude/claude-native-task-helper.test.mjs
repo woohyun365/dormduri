@@ -2217,8 +2217,8 @@ test('a requirement extract changed after the review, or a lost record, fails se
   );
 });
 
-// A review round is a review input: round 1 reports broadly, later rounds report only blocking
-// findings against the previous result, and the selected criteria documents become packet owners.
+// A review round is a review input: round 1 reports broadly, later rounds report blocking findings and defects lowered
+// to `low` against the previous result, and the selected criteria documents become packet owners.
 const CRITERIA_DIR = 'docs/development/agent-workflows/review-criteria';
 function writeCriteria(r, ...ids) {
   mkdirSync(join(r.root, CRITERIA_DIR), { recursive: true });
@@ -5214,6 +5214,150 @@ test('review-run binds the promote view and the baseline to the staged drafts an
   assert.equal(bound.record.checks.find(({ name }) => name === 'plan-view-binding').exit, 0);
 });
 
+// OSS-RL 3.11 goals 3, 4, 6 and 7: a review from a slot checkout, a usage limit, and a plan view named by its plan root.
+// Runs a reviewer review-run registered to its PASS and settles it; `registered` is a later registration of its spec file.
+function settledRun(r, reviewer, registered = reviewer) {
+  const invocation =
+    registered.invocation ??
+    JSON.parse(readFileSync(join(r.root, reviewer.invocationFile), 'utf8'));
+  const template = JSON.parse(
+    readFileSync(
+      join(r.root, reviewer.packetFile.path.replace(/\.json$/u, '.template.json')),
+      'utf8',
+    ),
+  );
+  // Long runner records are in a file the reviewer copies the commands from.
+  const runner = reviewer.runnerFile
+    ? JSON.parse(readFileSync(join(r.root, reviewer.runnerFile.path), 'utf8'))
+    : template;
+  dispatch(
+    r,
+    { invocation, registerInput: { expectedResolvedModel: 'claude-opus-4-6' } },
+    'run-1',
+    JSON.stringify({
+      ...template,
+      findings: [],
+      commandsActuallyRun: runner.commandsActuallyRun,
+      verdict: 'PASS',
+    }),
+  );
+  readRows(r, 'run-1-agent', reviewer.packetFile.path);
+  const status = settleClaudeNativeTask(registered.taskId, undefined, { root: r.root });
+  const closed = reviewer.packetFile.path.replace(/\.json$/u, '.settled.json');
+  return {
+    status,
+    closed: existsSync(join(r.root, closed))
+      ? JSON.parse(readFileSync(join(r.root, closed), 'utf8'))
+      : null,
+  };
+}
+test('review-run registers a review from a detached HEAD and settles it (R10-3)', (t) => {
+  const { r, run } = runFixture(t);
+  execFileSync('git', ['checkout', '-q', '--detach'], { cwd: r.root });
+  const { result, record } = run(1);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(nativeTaskCount(r), 1);
+  const { status, closed } = settledRun(r, record.reviewers[0]);
+  assert.deepEqual(status.observationErrors, []);
+  assert.equal(closed.valid, true);
+});
+for (const [name, valid] of [
+  ['oss-a', true],
+  ['product-c', true],
+  ['main', true],
+  ['0', true],
+  ['a'.repeat(64), true],
+  ['', false],
+  ['Oss-a', false],
+  ['oss a', false],
+  ['oss/a', false],
+  ['-oss', false],
+  ['oss_a', false],
+  ['oss-a\n', false],
+  ['a'.repeat(65), false],
+])
+  test(`review-run ${valid ? 'takes' : 'refuses'} the board checkout ${JSON.stringify(name)} (R10-4)`, async (t) => {
+    const { r } = runFixture(t);
+    // --budget-check ends after the request checks, so the name alone decides.
+    const review = () =>
+      helperModule.runClaudeNativeReview(
+        {
+          budgetCheck: true,
+          boardCheckout: name,
+          out: `${RUN_DIR}/board`,
+          parentSubject: SMALL_PARENT_SUBJECT,
+          basis: 'plan:helper-test/review-run',
+          reviewerModel: 'claude-opus-4-6',
+          reviewRound: 1,
+          sessionId: r.sessionId,
+        },
+        { root: r.root },
+      );
+    if (valid) await assert.doesNotReject(review);
+    else await assert.rejects(review, /board-checkout-invalid/u);
+  });
+test('review-run writes the board checkout it was given into the board line (R10-4)', (t) => {
+  const { run } = runFixture(t);
+  const { result, record } = run(1, ['--board-checkout', 'oss-a']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(record.boardLine, / \| oss-a$/u);
+});
+
+// A usage limit (HTTP 429) ends a reviewer without a result. The task is closed and its spec file registered again; the
+// round does not change (goal 6).
+test('a closed reviewer registers again from the same spec file and settles; a changed input does not (R10-6)', (t) => {
+  const { r, run } = runFixture(t);
+  const { result, record } = run(1);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const [reviewer] = record.reviewers;
+  const native = (...args) =>
+    spawnSync(process.execPath, [cliPath, ...args], { cwd: r.root, encoding: 'utf8' });
+  const invocation = JSON.parse(readFileSync(join(r.root, reviewer.invocationFile), 'utf8'));
+  dispatch(r, { invocation }, 'limited-1');
+  const released = native('release', '--task', reviewer.taskId, '--ended');
+  assert.equal(released.status, 0, released.stderr);
+  const again = native('prepare', '--spec', reviewer.specFile);
+  assert.equal(again.status, 0, again.stderr);
+  const second = JSON.parse(again.stdout);
+  assert.notEqual(second.taskId, reviewer.taskId);
+  const { status, closed } = settledRun(r, reviewer, second);
+  assert.deepEqual(status.observationErrors, []);
+  assert.deepEqual([closed.taskId, closed.valid], [second.taskId, true]);
+  writeFileSync(join(r.root, 'sample.txt'), 'edited after the review was built');
+  const changed = native('prepare', '--spec', reviewer.specFile);
+  assert.notEqual(changed.status, 0);
+  assert.match(changed.stderr, /stale|snapshot|changed/u);
+});
+
+test('a plan view or baseline that is the plan root itself is refused with the directory to give (R10-7)', (t) => {
+  for (const option of ['--plan-view', '--plan-baseline']) {
+    const { r, run } = planFixture(t, 'A sentence added to the scope.');
+    const args = PLAN_ARGS.map((arg, index) =>
+      PLAN_ARGS[index - 1] === option ? `${arg}/${PLANS}` : arg,
+    );
+    const { result, record } = run(1, args);
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(
+      result.stderr,
+      new RegExp(
+        `plan-root-missing: ${option} \\S+/\\.plans has no \\.plans directory; give the`,
+        'u',
+      ),
+    );
+    assert.equal(record, null);
+    assert.equal(nativeTaskCount(r), 0);
+  }
+  // A directory that is not there fails the binding check as before, which names the same advice.
+  const { r, run } = planFixture(t, 'A sentence added to the scope.');
+  rmSync(join(r.root, `${PLAN_STAGE}/review/promote-view`), { recursive: true });
+  const { record } = run(1, PLAN_ARGS);
+  const check = record.checks.find(({ name }) => name === 'plan-view-binding');
+  assert.match(
+    readFileSync(join(r.root, check.outputPath), 'utf8'),
+    /plan-root-missing: --plan-view \S+ has no \.plans directory/u,
+  );
+});
+
 test('review-run passes a new unavailable target the checkout has and fails one it lacks', (t) => {
   // The view lacks the ignored evidence file the staged plan links, so the reference check lists it as unavailable.
   const present = planFixture(t, 'See [evidence](../.artifacts/plans/helper-test/present.md).');
@@ -5784,6 +5928,23 @@ test('settle --task writes a Parent reviewer result file or names an unparsed re
   }
 });
 
+// A PASS whose unjudgedBehaviors is there but no list would close the packet with its lines unseen (14e note, u0): the
+// lines the Parent confirms are read from that list. The native subject path refuses such a result as well.
+test('settle --task reads no Parent reviewer result whose unjudgedBehaviors is not a list (14e u0)', (t) => {
+  const line = { behavior: 'b', reason: 'r', boundary: 'outside-scope' };
+  for (const unjudgedBehaviors of [line, { 0: line }, 'one line', null]) {
+    const { status } = settledParentReview(t, {
+      response: (template) => JSON.stringify({ ...template, unjudgedBehaviors }),
+    });
+    const label = JSON.stringify(unjudgedBehaviors);
+    assert.equal(status.resultPath, null, label);
+    assert.deepEqual(status.observationErrors, ['review-result-unparsed'], label);
+  }
+  const { status } = settledParentReview(t, {
+    response: ({ unjudgedBehaviors, ...template }) => JSON.stringify(template),
+  });
+  assert.deepEqual(status.observationErrors, [], 'a result without the field is read');
+});
 // KNU-CFG 14③ goal 19: a Parent reviewer response that is not JSON is review-result-unparsed with where JSON.parse
 // stopped (line, column and offset); a parsed result names no parse error.
 test('settle --task names where an unparsed Parent reviewer response stops being JSON (KNU-CFG 14③ goal 19)', (t) => {
@@ -11742,7 +11903,7 @@ test('a pending packet stays open for promotes and lets the fixes be written (P9
   const c = confirmReview(t, withLines);
   const packetOf = () =>
     openPacketModule
-      .checkOpenPackets({ root: c.r.root, paths: [BOUND_INPUT] })
+      .checkOpenPackets({ root: c.r.root, paths: [BOUND_INPUT], all: true })
       .packets.find(({ reviewId }) => reviewId === reviewIdOf(c.review));
   const edit = () =>
     sessionModule.guardClaudeNativeFileWrite(
@@ -11755,9 +11916,9 @@ test('a pending packet stays open for promotes and lets the fixes be written (P9
     );
   const reviewId = reviewIdOf(c.review);
   // The exit code and the text line of one packet.
-  const listed = (id = reviewId) => {
+  const listed = (id = reviewId, ...options) => {
     const out = [];
-    const code = openPacketModule.main(['--root', c.r.root, '--paths', BOUND_INPUT], {
+    const code = openPacketModule.main(['--root', c.r.root, '--paths', BOUND_INPUT, ...options], {
       log: (text) => out.push(...text.split('\n')),
     });
     return [code, out.find((line) => line.startsWith(`${id}\t`))];
@@ -11776,7 +11937,10 @@ test('a pending packet stays open for promotes and lets the fixes be written (P9
   const inputs = join(c.r.root, PACKET_DIR, `${reviewId}.inputs.json`);
   const written = readFileSync(inputs);
   writeFileSync(join(c.r.root, PACKET_DIR, 'unregistered.inputs.json'), written);
-  assert.equal(listed('unregistered')[1], `unregistered\tnot-open\t${BOUND_INPUT}\tbasis none`);
+  assert.equal(
+    listed('unregistered', '--all')[1],
+    `unregistered\tnot-open\t${BOUND_INPUT}\tbasis none`,
+  );
   writeFileSync(inputs, 'not JSON');
   assert.equal(
     listed()[1],
@@ -12171,11 +12335,19 @@ test('a closed name does not hide a packet whose closing record the next settle 
 });
 
 test('a settlement ends the same when the closed name cannot be written (R11-3)', (t) => {
+  // Root writes into a directory without the write permission, so the case cannot be made there.
+  if (process.getuid?.() === 0) return t.skip('needs a user the directory mode holds back');
   const unnamed = confirmReview(t);
   const index = join(unnamed.r.root, REVIEW_INDEX_DIR);
-  rmSync(index, { recursive: true, force: true });
-  writeFileSync(index, '');
-  const status = unnamed.settle();
+  const [folder] = readdirSync(index);
+  let status;
+  chmodSync(join(index, folder), 0o500);
+  try {
+    status = unnamed.settle();
+  } finally {
+    chmodSync(join(index, folder), 0o700);
+  }
+  assert.deepEqual(closedNames(unnamed.r), [], 'the name could not be written');
   assert.equal(status.settledPath, unnamed.pathOf('.settled.json'));
   assert.equal(unnamed.read('.settled.json').taskId, unnamed.taskId);
   assert.equal(inputBound(unnamed), false);

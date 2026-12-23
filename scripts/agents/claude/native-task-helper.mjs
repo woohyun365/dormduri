@@ -310,7 +310,7 @@ const nativeEvidenceIssues = (root, paths) =>
     ? ['native task evidence is not review input']
     : [];
 // Review round inputs (qa.md review rounds). Round 1 reports broadly; a later round reads the
-// previous round's result and reports only blocking findings, so it cannot start without it.
+// previous round's result and reports blocking findings and defects lowered to `low`, so it cannot start without it.
 // After a first-round group the previous input is the Parent's review-adjudication/v1 record; every
 // result it names is checked like a single previous result and becomes a read path too.
 // Criteria ids name tracked review-criteria documents; they join the packet owners and read paths.
@@ -3025,7 +3025,9 @@ export function buildClaudeNativeReview(
 // another tool prints around it cannot hide the result. The Parent still calls Agent and writes the
 // checkout board line; review and prepare alone work as before.
 const RUN_SCHEMA = 'claude-review-run/v1';
-const BOARD_CHECKOUTS = ['main', 'product-clone'];
+// The last cell of the board line names the checkout the round runs in. Only its shape is read: a clone or slot is
+// named when it is made, so no list here could be complete.
+const BOARD_CHECKOUT = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const checkTool = (name) => resolve(ownDirectory, '../common', name);
 function markdownFilesUnder(directory) {
   const files = [];
@@ -3267,6 +3269,20 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
   const { out, riskTrigger, planGrade, planDrafts, planView, planBaseline } = options;
   const budgetCheck = options.budgetCheck === true;
   const boardCheckout = options.boardCheckout ?? 'main';
+  // The view and the baseline are the directories that hold the plan root. One given as the plan root itself would only
+  // fail the binding check below with every plan missing; one that is not there fails it with this line as well.
+  const planRoots = [
+    ['--plan-view', planView],
+    ['--plan-baseline', planBaseline],
+  ]
+    .filter(
+      ([, directory]) =>
+        typeof directory === 'string' && !existsSync(join(resolve(root, directory), PLAN_ROOT)),
+    )
+    .map(([option, directory]) => ({
+      base: resolve(root, directory),
+      missing: `plan-root-missing: ${option} ${directory} has no ${PLAN_ROOT} directory; give the directory that holds ${PLAN_ROOT}`,
+    }));
   const outPath = typeof out === 'string' && out.trim() ? relative(root, resolve(root, out)) : '';
   // The run's files are no review record and no review input: not beside the packet files, not in
   // a native task record and not under a path the reviewer is given.
@@ -3289,9 +3305,11 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
           'out-directory-required: --out is an ignored directory inside the repository (for example under the plan evidence directory), outside the review packet directory, the native task records and the subject paths, so its files stay out of the review snapshot and the review inputs',
         ]),
     ...(options.runnerEvidence === undefined && !budgetCheck ? ['runner-evidence-required'] : []),
-    ...(BOARD_CHECKOUTS.includes(boardCheckout)
+    ...(typeof boardCheckout === 'string' && BOARD_CHECKOUT.test(boardCheckout)
       ? []
-      : [`board-checkout-invalid: ${BOARD_CHECKOUTS.join(' or ')}`]),
+      : [
+          'board-checkout-invalid: lowercase letters, digits and hyphens, a letter or digit first, at most 64 characters',
+        ]),
     ...((planDrafts === undefined) === (planGrade === undefined) &&
     (planDrafts === undefined) === (planView === undefined) &&
     (planDrafts === undefined) === (planBaseline === undefined)
@@ -3302,6 +3320,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
     ...(planDrafts !== undefined && options.parentSubject === undefined
       ? ['plan-inputs-invalid: a plan subject is a Parent subject']
       : []),
+    ...planRoots.filter(({ base }) => existsSync(base)).map(({ missing }) => missing),
   ]);
   const review = Object.fromEntries(
     REVIEW_RUN_FIELDS.filter((key) => options[key] !== undefined).map((key) => [key, options[key]]),
@@ -3481,6 +3500,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
     );
     const viewFiles = planFilesUnder(viewBase);
     const bindingIssues = [
+      ...planRoots.map(({ missing }) => missing),
       ...plans.staged
         .filter(
           (plan) =>
@@ -3953,8 +3973,9 @@ function confirmRecord(root, reviewId, suffix) {
 }
 // A Parent reviewer's response is its result when it is one text whose result JSON text (the whole text, or the one
 // fenced block that ends it: claudeResultJsonText) is one JSON object of this review's result template (schemaVersion,
-// packet id, verdict, findings); anything else is no result, as on the native subject path. The read names the JSON
-// text and the shape it was read from; a response that is not one text has none.
+// packet id, verdict, findings, and a list where it gives unjudgedBehaviors); anything else is no result, as on the
+// native subject path. The read names the JSON text and the shape it was read from; a response that is not one text has
+// none.
 function parentReviewResult(content, reviewId) {
   if (
     !Array.isArray(content) ||
@@ -3978,7 +3999,8 @@ function parentReviewResult(content, reviewId) {
     result.schemaVersion === 'cross-model-handoff/v1' &&
     result.packetId === `review-${reviewId}` &&
     typeof result.verdict === 'string' &&
-    Array.isArray(result.findings);
+    Array.isArray(result.findings) &&
+    (result.unjudgedBehaviors === undefined || Array.isArray(result.unjudgedBehaviors));
   return { result: valid ? result : null, read };
 }
 // The task that settled the packet first, by its closing record or, while that is missing, its pending record:

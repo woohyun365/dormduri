@@ -7,8 +7,8 @@
 // skill heads under .claude/ are compared with the `hooks` of the cases, so an added entry fails until it has one. The git
 // hooks and the Codex hooks are not listed: the commit check and the Codex message hook still read finished work
 // (umbrella registry S246, S248), and the changes that mend them add their cases.
-// Two commands beside the hooks still read finished work and have no case: the completion of a task with a linked reviewer
-// and the open packet check (`claude:review-packet-open`). The change that mends them adds their cases.
+// Two commands beside the hooks have a case as well: the completion of a task with a linked reviewer and the open packet
+// check (`claude:review-packet-open` without `--all`).
 // The first registration of a checkout without an index is no case: it reads the older records once to name them.
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -22,7 +22,7 @@ import fs, {
   writeFileSync,
 } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -43,7 +43,12 @@ import {
   registerClaudeNativeTask,
   releaseClaudeNativeTask,
 } from '../../../agents/claude/native-session.mjs';
-import { settleClaudeNativeTask } from '../../../agents/claude/native-task-helper.mjs';
+import {
+  buildClaudeNativeReview,
+  prepareClaudeNativeTask,
+  settleClaudeNativeTask,
+} from '../../../agents/claude/native-task-helper.mjs';
+import { checkOpenPackets } from '../../../agents/claude/review-packet-open.mjs';
 import {
   EDIT_SENSOR_WORKSPACES,
   claudeSensorHook,
@@ -184,7 +189,13 @@ function workspace(t, past) {
   );
   assert.ok(files['completion.json'], 'the template task completed');
   let clock = Date.now() - 24 * 60 * 60_000;
-  const record = ({ review, called = true, completed = called, released = false } = {}) => {
+  const record = ({
+    review,
+    subject,
+    called = true,
+    completed = called,
+    released = false,
+  } = {}) => {
     const taskId = randomUUID();
     const sessionId = randomUUID();
     const agentId = `child-${taskId.slice(0, 8)}`;
@@ -193,6 +204,7 @@ function workspace(t, past) {
     clock += 1000;
     stored.input.nativeRequest.issuedAt = new Date(clock).toISOString();
     if (!called) stored.input.nativeRequest.expiresAt = new Date(clock + 60_000).toISOString();
+    if (subject) stored.independentReview = { subjectTaskId: subject };
     if (review) {
       stored.input.nativeRequest.task.role = 'knu_reviewer';
       invocation.subagent_type = 'knu_reviewer';
@@ -237,6 +249,9 @@ function workspace(t, past) {
     // A settled review.
     const settled = packet('bound.md');
     settled.settle(record({ review: settled.review }));
+    // A settled review of another registered task.
+    const linked = packet('bound.md');
+    linked.settle(record({ review: linked.review, subject: randomUUID() }));
     // A released review.
     record({ review: packet('bound.md').review, completed: false, released: true });
     // A released review registered again and settled.
@@ -487,7 +502,135 @@ const CASES = [
       return existsSync(join(w.spare.evidenceDirectory, 'observation-error.json'));
     },
   },
+  {
+    name: 'the open packet check',
+    expected: [1, true, 0],
+    run: (w) => {
+      const { summary } = checkOpenPackets({ root: w.root, paths: ['bound.md'] });
+      return [summary.open, summary.blocking, summary.unreadableTasks];
+    },
+  },
+  {
+    name: 'the completion of a task with a linked reviewer',
+    before: (w) => (w.reviewed = reviewedTask(w)),
+    expected: [],
+    run: (w) => w.reviewed.complete().errors,
+  },
 ];
+// A read task that ended and its reviewer, settled with a PASS. `complete` is the completion that names the reviewer.
+function reviewedTask({ root, session }) {
+  const sessionId = randomUUID();
+  const facts = (...keys) =>
+    keys.map((key) => ({ key, sourceRef: 'plan:fixture', confidence: 'high' }));
+  const run = (prepared, toolUseId, response) => {
+    const { invocation, registerInput } = prepared;
+    const model = registerInput.expectedResolvedModel;
+    const agentId = `${toolUseId}-child`;
+    const call = {
+      hook_event_name: 'PreToolUse',
+      session_id: sessionId,
+      cwd: root,
+      permission_mode: 'auto',
+      tool_name: 'Agent',
+      tool_use_id: toolUseId,
+      tool_input: invocation,
+    };
+    assert.deepEqual(session(call), {});
+    session({
+      ...call,
+      hook_event_name: 'PostToolUse',
+      transcript_path: writeChildTranscript(root, {
+        sessionId,
+        agentId,
+        prompt: invocation.prompt,
+        model,
+        effort: ROLE_EFFORT[invocation.subagent_type],
+      }),
+      tool_response: {
+        status: 'completed',
+        agentId,
+        resolvedModel: model,
+        content: [{ type: 'text', text: response }],
+      },
+    });
+  };
+  const complete = (prepared, criterion, extra = {}) => {
+    const path = join(prepared.evidenceDirectory, 'completion.json');
+    const { responseDigest } = JSON.parse(readFileSync(path, 'utf8'));
+    const judgment = {
+      responseDigest,
+      acceptance: [{ criterion, passed: true, evidenceRef: 'fixture:lead-check' }],
+      checks: ['compared the response with the source'],
+      ...extra,
+    };
+    return settleClaudeNativeTask(prepared.taskId, judgment, { root });
+  };
+  const subject = prepareClaudeNativeTask(
+    {
+      sessionId,
+      request: 'sample.txt 내용을 분석해줘.',
+      role: 'knu_explorer',
+      profileId: 'bounded-standard',
+      selectionBasisRef: 'plan:fixture/read',
+      expectedResolvedModel: 'claude-sonnet-5-5',
+      kind: 'read',
+      impactRisk: 'medium',
+      complexity: 'bounded',
+      uncertainty: 'resolved',
+      childValue: 'independent-read',
+      owner: 'builder',
+      readScope: ['sample.txt'],
+      writeScope: [],
+      acceptance: ['sample.txt analyzed'],
+      reviewDisposition: { required: true, reason: 'a repository read requires independent QA' },
+      facts: facts('source-bound', 'bounded-scope', 'acceptance', 'oracle', 'independent-qa'),
+      prompt: 'Analyze sample.txt only.',
+    },
+    { root },
+  );
+  run(subject, 'read-call', 'sample.txt holds the oracle.');
+  const { snapshotDigest } = buildClaudeNativeReview({ subjectTaskId: subject.taskId }, { root });
+  const review = buildClaudeNativeReview(
+    {
+      subjectTaskId: subject.taskId,
+      runnerEvidence: {
+        runner: 'parent',
+        records: [
+          {
+            command: 'node --test sample.test.mjs',
+            exit: 0,
+            environment: 'repository root',
+            observedResult: '1/1 pass',
+            outputPaths: ['.artifacts/runner.log'],
+            sourceDigest: snapshotDigest,
+          },
+        ],
+      },
+      selectionBasisRef: 'plan:fixture/review',
+      reviewerModel: 'claude-opus-4-6',
+      reviewRound: 1,
+    },
+    { root },
+  );
+  const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root });
+  const result = structuredClone(review.resultTemplate);
+  Object.assign(result, { verdict: 'PASS', confidence: 'high' });
+  for (const entry of result.acceptanceCoverage)
+    Object.assign(entry, {
+      sourceRefs: ['sample.txt'],
+      evidenceRefs: ['runner:node --test'],
+      gap: null,
+    });
+  run(reviewer, 'review-call', JSON.stringify(result));
+  const { acceptance } = JSON.parse(
+    readFileSync(join(reviewer.evidenceDirectory, 'task.json'), 'utf8'),
+  ).record.input.directAssignment;
+  const judged = complete(reviewer, acceptance[0]);
+  assert.deepEqual(judged.errors, [], 'the reviewer is settled');
+  return {
+    complete: () => complete(subject, 'sample.txt analyzed', { reviewerTaskId: reviewer.taskId }),
+  };
+}
 function search(w, path, extra = {}) {
   return decision(
     guardClaudeReviewRead(
@@ -553,6 +696,72 @@ test('a hook, a registration and a settlement read as many state files beside te
     return counted(() => save(w, 'bound.md')).reads.length;
   });
   assert.ok(unnamed[1] > unnamed[0] && unnamed[0] > one.found[bound], unnamed.join());
+});
+
+// The meta files read are those of the children no result names, not of the ones that ended (OSS-RL 3.11 goal 2).
+test('an Agent call taken again after a refusal reads as many state files beside ten ended children as beside one (R10-2)', (t) => {
+  const beside = (ended) => {
+    const w = workspace(t, 0);
+    const { call } = w.register();
+    const transcript = join(w.root, '.artifacts/transcripts', `${call.session_id}.jsonl`);
+    const children = join(transcript.slice(0, -'.jsonl'.length), 'subagents');
+    mkdirSync(children, { recursive: true });
+    const event = { ...call, transcript_path: transcript };
+    assert.deepEqual(w.session(event), {});
+    const rows = (id, prompt, result, extra) => [
+      {
+        type: 'assistant',
+        message: { content: [{ type: 'tool_use', id, name: 'Agent', input: { prompt } }] },
+      },
+      {
+        type: 'user',
+        message: { content: [{ type: 'tool_result', tool_use_id: id, ...result }] },
+        ...extra,
+      },
+    ];
+    const child = (agentId, toolUseId) => {
+      writeFileSync(join(children, `agent-${agentId}.jsonl`), '{}\n');
+      writeFileSync(
+        join(children, `agent-${agentId}.meta.json`),
+        JSON.stringify({ agentType: 'knu_explorer', toolUseId }),
+      );
+    };
+    const all = Array.from({ length: ended }, (_, n) => {
+      child(`ended-${n}`, `call-${n}`);
+      return rows(
+        `call-${n}`,
+        'another prompt',
+        { content: 'done' },
+        { toolUseResult: { status: 'completed', agentId: `ended-${n}` } },
+      );
+    });
+    // One child runs, so no result names it.
+    child('running', 'call-running');
+    all.push(
+      rows(call.tool_use_id, call.tool_input.prompt, {
+        is_error: true,
+        content: 'Permission denied',
+      }),
+    );
+    writeFileSync(
+      transcript,
+      all
+        .flat()
+        .map((row) => `${JSON.stringify(row)}\n`)
+        .join(''),
+    );
+    const { result, reads: opened } = counted(() =>
+      w.session({ ...event, tool_use_id: 'taken-again' }),
+    );
+    assert.deepEqual(result, {}, `the call is taken again beside ${ended} ended children`);
+    return {
+      all: opened.length,
+      metas: opened.filter((path) => path.endsWith('.meta.json')).map((path) => basename(path)),
+    };
+  };
+  const one = beside(1);
+  assert.deepEqual(one.metas, ['agent-running.meta.json']);
+  assert.deepEqual(beside(10), one);
 });
 
 const SENSOR_CASES = [
