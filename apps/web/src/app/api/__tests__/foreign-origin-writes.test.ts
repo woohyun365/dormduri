@@ -7,11 +7,14 @@ import { getWebEnv } from '@/config/env';
 import { createBffRequest, stubJsonFetch } from '@/test/bff-route';
 
 // A write outside the auth routes reaches the API only through forwardBffRequest, which refuses another site's request.
-// The auth routes watch the origin on their own (docs/policies/authentication.md AU-R23).
+// Of the auth routes, the recovery address and the email finding refuse it the same way; the rest watch the origin on
+// their own (docs/policies/authentication.md AU-R23).
 const apiRoutes = path.join(process.cwd(), 'src/app/api');
 const routes = readdirSync(apiRoutes, { recursive: true, encoding: 'utf8' })
-  .filter((file) => path.basename(file) === 'route.ts' && !file.startsWith(`auth${path.sep}`))
   .map((file) => file.split(path.sep).join('/'))
+  .filter(
+    (file) => file.endsWith('/route.ts') && !/^auth\/(?!recovery-email\/|find-email\/)/.test(file),
+  )
   .sort();
 
 type Write = (
@@ -36,6 +39,10 @@ const writes = (
 
 // The routes that read the body before they send it need one their contract takes.
 const bodies: Record<string, unknown> = {
+  'auth/find-email/code/route.ts': { email: 'roommate@example.com' },
+  'auth/find-email/verify/route.ts': { email: 'roommate@example.com', code: '123456' },
+  'auth/recovery-email/code/route.ts': { email: 'roommate@example.com' },
+  'auth/recovery-email/route.ts': { email: 'roommate@example.com', code: '123456' },
   'chat/messages/route.ts': { targetUserId: 'user-1', body: '안녕하세요', clientMessageId: 'm-1' },
   'chat/threads/[id]/read-marker/route.ts': { lastReadMessageId: 'message-1' },
   'legal/consents/route.ts': { documentVersionIds: ['version-1'] },
@@ -54,6 +61,11 @@ describe('writes outside the auth routes', () => {
         'POST notices/dismissals/route.ts',
         'PATCH users/me/route.ts',
         'DELETE blocks/[targetUserId]/route.ts',
+        'POST auth/find-email/code/route.ts',
+        'POST auth/find-email/verify/route.ts',
+        'POST auth/recovery-email/code/route.ts',
+        'POST auth/recovery-email/route.ts',
+        'DELETE auth/recovery-email/route.ts',
       ]),
     );
   });
