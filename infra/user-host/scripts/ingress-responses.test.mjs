@@ -981,7 +981,11 @@ function webProxyCaseProblems(cases, rules) {
   for (const testCase of cases) {
     if (testCase.mode !== 'serving' && testCase.mode !== 'rate-limit') continue;
     if (rowById.get(classifyPublic(testCase))?.form !== 'web') continue;
-    const location = webProxyRedirect(rules, normalizeUri(testCase.path));
+    // The writing page keeps part of its query in `next`, so the query goes with the path nginx decoded.
+    const query = testCase.path.includes('?')
+      ? testCase.path.slice(testCase.path.indexOf('?'))
+      : '';
+    const location = webProxyRedirect(rules, normalizeUri(testCase.path) + query);
     const label = `${testCase.mode} ${testCase.method ?? 'GET'} ${testCase.path}`;
     if (location === null) {
       if (testCase.expect.webRedirect)
@@ -1021,7 +1025,7 @@ test('every smoke case that reaches Web expects what the Web Proxy answers a req
   assert.equal(loginRedirect('/account?x=1').location, webProxyRedirect(rules, '/account?x=1'));
 });
 
-// 고객센터 작성 주소만 정해 둔 query를 `next`에 담는다. ingress는 이 주소를 아직 Web으로 보내지 않으므로 기대값을 여기에 손으로 쓴다.
+// 고객센터 작성 주소만 정해 둔 query를 `next`에 담는다. smoke 표에는 이의 신청 주소 하나만 있으므로 나머지 규칙의 기대값을 여기에 손으로 쓴다.
 test('the Web Proxy keeps the writing page query in next: one plain value for each name, nothing else', () => {
   const rules = readWebProxyRedirect(repoRoot);
   const nextOf = (path) =>

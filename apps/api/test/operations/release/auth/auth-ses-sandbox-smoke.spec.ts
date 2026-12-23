@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { EmailSender } from '../../../../src/auth/adapters/email/email-sender.interface.js';
-import { SesEmailSenderError } from '../../../../src/auth/adapters/email/ses-email-error.js';
+import { SesEmailSenderError } from '../../../../src/platform/mail/ses-email-error.js';
 import {
   parseAuthSesSmokeArgs,
   resolveAuthSesSmokeSettings,

@@ -202,6 +202,7 @@ API rule(`api-alerts.yml`):
 - `PrismaPoolWaitingHigh`
 - `AuthMailFailureSpike`
 - `AuthMailOutboxLagHigh`
+- `NotificationMailDeliveryFailing` — 문의 답변·해결 메일 발송이 1시간 안에 세 번 이상 실패했다
 - `AuthPasswordVerifyInFlightHigh`
 - `AuthSessionRenewalReuseDetected`
 - `AuthCredentialDurabilityFailure`

@@ -12,7 +12,7 @@ planning budget)과 release 결과는 infrastructure-target readiness/evidence�
 ## 지금 단계
 
 지금은 사용자 Web을 공개하고 API를 같은 user host에 올린 API 단계와, 운영자 BackOffice를 따로 둔 2 GB host에 올린 백오피스
-단계다. Ingress는 Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지·신고 기록·차단 관리 화면과 그 화면이 부르는 BFF만 열고, 그 밖의 제품
+단계다. Ingress는 Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지·신고 기록·차단 관리·고객센터 화면과 그 화면이 부르는 BFF만 열고, 그 밖의 제품
 화면은 '준비 중', 그 밖의 `/api/**`는 JSON 503으로 답한다([경로와 응답](../../../infra/user-host/README.md#경로와-응답)). API는
 공개 주소 없이 ingress의 private listener로 Web BFF에서만 받는다. BackOffice는 공개 주소 없이 운영자 SSM 포트 포워딩(`http://localhost:4300`)으로만 열린다.
 Resource 종류·상태와 확인하는 Owner console 위치는 [Production environment](../../../infra/README.md#production-environment)가
@@ -221,7 +221,7 @@ Public edge는 caller forwarded identity를 무시하고 원본 socket IP로 XFF
 검증해 전달하고 private listener는 exact Web peer ACL 통과 후 그 identity를 유지한다. Private 경유
 scheme/authority는 외부 HTTPS와 canonical API authority이며 내부 HTTP나 임의 Host로 바뀌지 않는다.
 
-Public edge는 Web이 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지·신고 기록·차단 관리 화면과 `/_next/image`)에 원본 socket IP별
+Public edge는 Web이 그리는 렌더 경로(Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지·신고 기록·차단 관리·고객센터 화면과 `/_next/image`)에 원본 socket IP별
 요청 한도를 두고 넘으면 429 안내 화면과 `Retry-After`로 답한다. API의 IP 한도는 forwarding trust로 받은 방문자 주소로 세고, 렌더 경로의
 한도는 그 앞 ingress에서 센다([렌더 경로 요청 한도](../../../infra/user-host/README.md#렌더-경로-요청-한도)).
 
@@ -333,7 +333,7 @@ infra/                       # 구성 요소마다 설정과 scripts/·test/·ru
   진입점·설정·route·조립만 두고 기능 code는 domain별 종류 library(`packages/<domain>/<type>`)로 옮긴다. API app의 기능 code는 app 안 업무 context
   폴더에 두고 두 app 이상이 함께 쓰는 code만 library로 옮긴다. 옮기기는 영역을 다시 만들 때 한다(Legal이 첫 영역). Legal은 contract와 순수 규칙 library 둘(`packages/legal/contract`·`packages/legal/util`)이 있고 app 안
   Legal 기능 code는 app에 있다. 계정·프로필은 contract library 둘(`packages/account/contract`·`packages/profile/contract`)과 순수 규칙
-  library 하나(`packages/profile/util`), 백오피스 API가 쓰는 회원 읽기와 두 API가 함께 쓰는 메일 HMAC 함수의 data-access library 하나(`packages/account/data-access`)가 있고, 신고·제재는 contract library 하나(`packages/safety/contract`)와 순수 규칙 library 하나(`packages/safety/util`)가 있고, 알림은 contract library 하나(`packages/notifications/contract`)와 두 API가 함께 쓸 알림 writer data-access library 하나(`packages/notifications/data-access`)가 있고, 보존은 두 API가 함께 쓸 data-access library 하나(`packages/retention/data-access`)가 있고, 문의는 두 API가 함께 쓰는 상태 규칙·운영자 처리 data-access library 하나(`packages/support/data-access`)가 있고, 금칙어는 두 API가 함께 쓰는 판정 규칙 library 하나(`packages/moderation/util`)와 사전 data-access library 하나(`packages/moderation/data-access`)가 있다. 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. 두 domain 이상이 쓰는 것만
+  library 하나(`packages/profile/util`), 백오피스 API가 쓰는 회원 읽기·접속 끝내기와 두 API가 함께 쓰는 메일 HMAC 함수의 data-access library 하나(`packages/account/data-access`)가 있고, 신고·제재는 contract library 하나(`packages/safety/contract`)와 순수 규칙 library 하나(`packages/safety/util`)가 있고, 알림은 contract library 하나(`packages/notifications/contract`)와 두 API가 함께 쓸 알림 writer data-access library 하나(`packages/notifications/data-access`)가 있고, 보존은 두 API가 함께 쓸 data-access library 하나(`packages/retention/data-access`)가 있고, 문의는 두 API가 함께 쓰는 상태 규칙·운영자 처리 data-access library 하나(`packages/support/data-access`)가 있고, 금칙어는 두 API가 함께 쓰는 판정 규칙 library 하나(`packages/moderation/util`)와 사전 data-access library 하나(`packages/moderation/data-access`)가 있다. 그때까지 app 안에는 domain 폴더와 기술 폴더가 섞여 있다. 두 domain 이상이 쓰는 것만
   `packages/shared`에 둔다. 사용자 API와 백오피스 API가 함께 쓰는 server code는 domain data-access library(`packages/<domain>/data-access`)에
   두고 library는 그것을 쓰는 기능이 만든다(첫 library는 보존). library 이름·type·tag 표와 만들지 않은 type의 만들 조건은 [code 단위](../decisions/infra.md#infraarchcode-unit)
   결정 기록이 원본이다.

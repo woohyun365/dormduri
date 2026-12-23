@@ -89,6 +89,7 @@ AccountChangeEvent,actorType,operational
 AccountChangeEvent,actorUserId,reference
 AccountChangeEvent,reason,content
 AccountChangeEvent,metadata,content
+AccountChangeEvent,operatorAuditEventId,reference
 AccountChangeEvent,createdAt,operational
 UserDisplayIdentity,userId,reference
 UserDisplayIdentity,nickname,identifier
@@ -697,6 +698,13 @@ NotificationOutboxEvent,lockedAt,operational
 NotificationOutboxEvent,lockedBy,operational
 NotificationOutboxEvent,lastError,content
 NotificationOutboxEvent,createdAt,operational
+NotificationMailOutboxEvent,id,reference
+NotificationMailOutboxEvent,notificationId,reference
+NotificationMailOutboxEvent,availableAt,operational
+NotificationMailOutboxEvent,sendAttempts,operational
+NotificationMailOutboxEvent,lockedAt,operational
+NotificationMailOutboxEvent,lockedBy,operational
+NotificationMailOutboxEvent,createdAt,operational
 SeasonMatchHistoryEntryRetentionLink,id,reference
 SeasonMatchHistoryEntryRetentionLink,matchHistoryEntryId,reference
 SeasonMatchHistoryEntryRetentionLink,participantId,reference

@@ -67,6 +67,8 @@ export interface MemberAccountChange {
   readonly id: string;
   readonly type: AccountChangeEventType;
   readonly actorType: AccountChangeActorType;
+  /** The admin audit row of a change an operator made; null for every other change. */
+  readonly operatorAuditEventId: string | null;
   readonly createdAt: Date;
 }
 
@@ -210,7 +212,7 @@ async function readChanges(
     where: { userId },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take,
-    select: { id: true, type: true, actorType: true, createdAt: true },
+    select: { id: true, type: true, actorType: true, operatorAuditEventId: true, createdAt: true },
   });
   const nicknameChanges = await tx.userDisplayIdentityNicknameChangeEvent.findMany({
     where: { userId },

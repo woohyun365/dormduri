@@ -188,3 +188,33 @@ tests:
       - eval_time: 66m
         alertname: BackgroundJobTaskRepeatedFailures
         exp_alerts: []
+  # 문의 메일 dispatcher(20초 주기)도 60초 기준이다: 300초에 멈추면 7분 15초에, 30·60·90초 실패 셋이면 90초에 울린다.
+  - interval: 15s
+    input_series:
+      - series: 'api_background_job_last_success_timestamp_seconds{job="api",instance="api:4000",exported_job="notification_mail_dispatcher"}'
+        values: '0+15x20 300x20'
+      - series: 'api_background_job_failures_total{job="api",instance="api:4000",exported_job="notification_mail_dispatcher"}'
+        values: '0 0 1 1 2 2 3x34'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: BackgroundJobStalled
+        exp_alerts: []
+      - eval_time: 7m15s
+        alertname: BackgroundJobStalled
+        exp_alerts:
+          - exp_labels:
+              { severity: warning, service: api, exported_job: notification_mail_dispatcher }
+            exp_annotations:
+              summary: 정리 작업의 마지막 성공이 작업 주기의 3배보다 오래됐습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 75s
+        alertname: BackgroundJobRepeatedFailures
+        exp_alerts: []
+      - eval_time: 90s
+        alertname: BackgroundJobRepeatedFailures
+        exp_alerts:
+          - exp_labels:
+              { severity: warning, service: api, exported_job: notification_mail_dispatcher }
+            exp_annotations:
+              summary: 정리 작업 실행이 작업 주기 3배 안에서 세 번 이상 실패했습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응

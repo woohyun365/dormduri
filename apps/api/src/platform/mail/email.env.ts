@@ -1,11 +1,11 @@
 import Joi from 'joi';
-import { defineEnvKeys } from '../../../config/environment/env-key.definition.js';
+import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
 import { DEFAULT_EMAIL_PROVIDER } from './email.config.js';
 import {
   emailWhenProviderIsSes,
   stringWhenProviderIsSes,
   type EnvSchemaDefinition,
-} from '../../../config/environment/joi-helpers.js';
+} from '../../config/environment/joi-helpers.js';
 
 export const emailEnvSchema = {
   EMAIL_PROVIDER: Joi.when('NODE_ENV', {

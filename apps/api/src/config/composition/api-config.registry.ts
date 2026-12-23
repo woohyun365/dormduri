@@ -1,7 +1,7 @@
 import type { ConfigModuleOptions } from '@nestjs/config';
 import Joi from 'joi';
-import emailConfig from '../../auth/adapters/email/email.config.js';
-import { emailEnvKeys, emailEnvSchema } from '../../auth/adapters/email/email.env.js';
+import emailConfig from '../../platform/mail/email.config.js';
+import { emailEnvKeys, emailEnvSchema } from '../../platform/mail/email.env.js';
 import authConfig from '../../auth/config/auth.config.js';
 import { authEnvKeys, authEnvSchema } from '../../auth/config/auth.env.js';
 import authOperationsConfig from '../../auth/operations/config/auth-operations.config.js';
@@ -85,7 +85,7 @@ export const API_CONFIG_SLICES = [
     envKeys: authOperationsEnvKeys,
   }),
   defineApiConfigSlice({
-    owner: 'auth/adapters/email',
+    owner: 'platform/mail',
     factory: emailConfig,
     schema: emailEnvSchema,
     envKeys: emailEnvKeys,

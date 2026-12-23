@@ -57,16 +57,18 @@
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: 별도 이력·snapshot table([Repo binding의 고른 값](../../development/agent-workflows/domain/knu-binding.md#고른-값)).
-  계정 변경은 append-only 사건 table 하나(`AccountChangeEvent`: 사건 종류·행위자 종류·행위자·사유·metadata·시각)에 남기고, 계정을
-  바꾸는 command가 같은 transaction에서 쓴다. 행위자는 본인(`USER`)이나 system(`SYSTEM`)이고 운영자 행위자 칸은 없다. 운영자 조치
-  행은 운영자 신원·사유·승인 없이 백오피스 감사 사건 참조만 두며 백오피스 재설계가 더한다. 보안 log `AuthSecurityEvent`는 따로
-  둔다. 규칙은 [account.md](../../policies/account.md) `AC-R21`, 보존은 [data-retention.md](../../policies/data-retention.md) `DR-R10`
+  계정 변경은 append-only 사건 table 하나(`AccountChangeEvent`: 사건 종류·행위자 종류·행위자·사유·metadata·관리자 감사 사건 id·시각)에 남기고, 계정을
+  바꾸는 command가 같은 transaction에서 쓴다. 행위자는 본인(`USER`), system(`SYSTEM`), 운영자(`ADMIN`)다. 운영자 조치 행은 운영자
+  신원·사유·승인 없이 백오피스 감사 사건 id(`operatorAuditEventId`)만 두고, 운영자 행에만 그 id가 있는 것을 CHECK가 지킨다. 감사 행이
+  먼저 지워질 수 있어 FK는 두지 않는다. 보안 log `AuthSecurityEvent`는 따로 둔다. 규칙은 [account.md](../../policies/account.md) `AC-R21`, 보존은 [data-retention.md](../../policies/data-retention.md) `DR-R10`
 - 근거: 계정 상태·자격 증명·탈퇴 요청의 변경을 한 table에서 시간순으로 읽고, 보안 log의 보존 기간·hash 모양이 계정 이력에 걸리지
   않는다. 기존 `*ChangeEvent`(닉네임·학업 변경 이력)와 같은 모양이다. 운영자 신원은 백오피스 감사가 소유한다
 - 기각한 대안: `AuthSecurityEvent`만 늘림(보안 log 보존 기간·hash 모양이 계정 이력에 걸림), 측면별 이력 table 여럿(백오피스가 합쳐
   읽음)
-- 재검토 조건: 운영자 조치 행과 감사 사건 참조를 더할 때(백오피스 재설계, #1151), 계정 상태를 바꾸는 제재 쓰기가 생길 때
-- 출처: #1194, Owner 확인 2026-12-06
+- 이전 선택: 2026-12-06 행위자는 본인과 system뿐이고 운영자 행위자 칸이 없음. 바꾼 이유: 백오피스가 회원의 session을 모두 끝냄(재검토
+  조건 "운영자 조치 행과 감사 사건 참조를 더할 때"). 출처 #1454, Owner 확인 2026-12-23
+- 재검토 조건: 계정 상태를 바꾸는 제재 쓰기가 생길 때
+- 출처: #1194, #1454, Owner 확인 2026-12-06·2026-12-23
 - pack 결정: [db.schema.history-model](../../development/agent-workflows/domain/swe-web/db.md#dbschemahistory-model)
 
 ## migration-seed-compatibility
@@ -145,9 +147,12 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   cascade가 table 소유자 권한으로 지움).
   `backoffice_runtime`이 사용자 table에서 읽는 값은 운영 요약·처리 대기 지표가 쓰는 `ReportCase`의 operational 열(`status`·`riskTier`·
   `receivedAt`), 문의 처리와 FAQ별 문의 수 집계에 쓰는 `SupportTicket` 열·`SupportTicketMessage`, 회원 찾기와 상세가 쓰는 계정·표시 이름·로그인 실패·
-  보안 기록·변경 이력의 열, 닉네임 재검사가 쓰는 `UserDisplayIdentity.updatedAt`, 코드 메일 조회가 쓰는 `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`의 열이다(요청 IP·
-  browser hash, 단과대·출생 연도, 코드 hash·메일 본문 열은 없음). 쓰는 것은 문의의 상태·시각 열 UPDATE, 메시지와 회원
-  알림(`UserNotification`·`NotificationOutboxEvent`)의 INSERT뿐이다. 알림의 내용·읽음 열은 읽지 않고, 지우는 권한은 없다
+  보안 기록·변경 이력의 열, 닉네임 재검사가 쓰는 `UserDisplayIdentity.updatedAt`, 코드 메일 조회가 쓰는 `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`의 열, 끝낼
+  session을 고르는 `AuthSession`의 회원·종료 시각·만료 시각 열이다(요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드
+  hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열 UPDATE, 메시지와 회원
+  알림(`UserNotification`과 그 발행·메일 대기열 `NotificationOutboxEvent`·`NotificationMailOutboxEvent`)의 INSERT, 회원의 session을 끝내는
+  `AuthSession` 종료 시각 열 UPDATE와 `AuthSecurityEvent`·`AccountChangeEvent` INSERT뿐이다. 알림의 내용·읽음 열과 문의의 메일 회신
+  동의는 읽지 않고, 지우는 권한은 없다
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
   계정 삭제를 나눠 사용자 table 변경을 runtime transaction으로(두 transaction 사이 실패 때 보존 없이 삭제되거나 그 반대),
   default privilege로 runtime에 새 table DML 자동 부여(RRPD·감사 table이 처음부터 열림), 관리자 기록 폐기·익명화를
@@ -175,15 +180,18 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   `backoffice_runtime`은 FAQ table 권한이 없음. 바꾼 이유: 백오피스가 FAQ를 쓰고 게시하고, 문의가 어느 FAQ에서 왔는지 셈(같은 재검토 조건). 출처 #1445,
   Owner 확인 2026-12-23.
   2026-12-23 `backoffice_runtime`은 코드 요청과 인증 메일 기록을 읽지 않음. 바꾼 이유: 백오피스가 메일 주소로 코드 요청과 발송 상태를 봄(같은
-  재검토 조건, 읽는 열만 더함). 출처 #1412, Owner 확인 2026-12-23. 2026-12-23 `app_runtime`은 금칙어 사전에 일반 DML, `backoffice_runtime`은 권한이
-  없음. 바꾼 이유: 백오피스가 금칙어를 더하고 고치며 걸리는 닉네임을 다시 검사함(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때"와
-  "runtime 권한을 table별로 더 좁힐 때"). 출처 #1435, Owner 확인 2026-12-23
+  재검토 조건, 읽는 열만 더함). 출처 #1412, Owner 확인 2026-12-23.
+  2026-12-23 `backoffice_runtime`은 회원의 session·보안 기록·계정 변경 기록을 쓰지 않음. 바꾼 이유: 백오피스가 회원의 session을 모두
+  끝냄(같은 재검토 조건, 쓰기도 열 단위로 더함). 출처 #1454, Owner 확인 2026-12-23.
+  2026-12-23 `app_runtime`은 금칙어 사전에 일반 DML, `backoffice_runtime`은 권한이 없음. 바꾼 이유: 백오피스가 금칙어를 더하고 고치며
+  걸리는 닉네임을 다시 검사함(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때"와 "runtime 권한을 table별로 더 좁힐 때").
+  출처 #1435, Owner 확인 2026-12-23
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).
   실시간 platform이 runtime role에 instance마다 pool 밖 LISTEN 연결 하나를 더하며 같은 예산을 지키려고 runtime pool을 6으로
   줄였다(#1180)
-- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1435, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
   백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)·2026-12-21
   (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)

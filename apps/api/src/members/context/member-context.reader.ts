@@ -32,6 +32,19 @@ export function findActiveMemberContext(
   return findActiveMemberAccountContext(client, userId);
 }
 
+// The sign-in address of a member a mail goes to: null unless an active member, so a withdrawn or synthetic account gets
+// none. A suspended member still has one.
+export async function findActiveMemberEmail(
+  client: MemberContextClient,
+  userId: string,
+): Promise<string | null> {
+  const account = await client.userAccount.findFirst({
+    where: { id: userId, ...activeMemberAccountWhere },
+    select: { email: true },
+  });
+  return account?.email ?? null;
+}
+
 const memberWithIdentitiesSelect = {
   id: true,
   emailVerifiedAt: true,

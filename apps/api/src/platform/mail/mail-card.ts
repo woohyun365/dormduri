@@ -1,10 +1,10 @@
 // The "코드 카드" mail: the service name above a card, a title, the code in its own weak brand box
 // with the expiry, then the safety line under a rule. The revision notice puts the change summary in
 // the same box and a full brand link button after it. The reader finds the code first.
-import type { AuthMailContent } from './auth-mail-content.js';
-import { AUTH_MAIL_SERVICE_NAME } from './auth-mail-content.js';
-import { renderAuthMailDocument } from './auth-mail-document.js';
-import { escapeHtml, px, typeStyle, type AuthMailTheme } from './auth-mail-theme.js';
+import type { MailContent } from './mail-content.js';
+import { MAIL_SERVICE_NAME } from './mail-content.js';
+import { renderMailDocument } from './mail-document.js';
+import { escapeHtml, px, typeStyle, type MailTheme } from './mail-theme.js';
 
 const CONTENT_WIDTH = 140; // × space = 560px column
 
@@ -12,7 +12,7 @@ function paragraph(text: string, style: string): string {
   return `<p style="margin:0;${style}">${escapeHtml(text)}</p>`;
 }
 
-export function renderAuthMailCard(content: AuthMailContent, theme: AuthMailTheme): string {
+export function renderMailCard(content: MailContent, theme: MailTheme): string {
   const { light, type, space } = theme;
   const gap = (n: number) =>
     `<div style="height:${px(space * n)};line-height:${px(space * n)};">&nbsp;</div>`;
@@ -92,7 +92,7 @@ export function renderAuthMailCard(content: AuthMailContent, theme: AuthMailThem
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${px(space * CONTENT_WIDTH)};">` +
     `<tr><td style="padding:0 ${px(space)} ${px(space * 4)};">` +
     paragraph(
-      AUTH_MAIL_SERVICE_NAME,
+      MAIL_SERVICE_NAME,
       `${typeStyle(type.titleSmall)}font-weight:700;color:${light.fgBrand};`,
     ) +
     '</td></tr>' +
@@ -105,7 +105,7 @@ export function renderAuthMailCard(content: AuthMailContent, theme: AuthMailThem
       .join('') +
     '</td></tr></table>';
 
-  return renderAuthMailDocument({
+  return renderMailDocument({
     subject: content.subject,
     preheader: content.preheader,
     theme,

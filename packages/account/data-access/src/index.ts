@@ -1,4 +1,12 @@
 export {
+  countAuthEvents,
+  readAuthEventPage,
+  readSignupFunnel,
+  type AuthEventClient,
+  type AuthEventPage,
+  type AuthEventPeriod,
+} from './auth-events.js';
+export {
   hashAuthPersistenceDimension,
   LOCAL_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
   LOCAL_AUTH_PERSISTENCE_HMAC_SECRET,
@@ -46,3 +54,12 @@ export {
   type MemberNicknameClient,
 } from './member-nicknames.js';
 export type { NewestFirst } from './newest-first.js';
+export {
+  endMemberSessions,
+  MemberSessionEndError,
+  type MemberSessionEnd,
+  type MemberSessionEndClient,
+  type MemberSessionEndErrorCode,
+  type SessionEndSignal,
+} from './session-end.js';
+export { accountSessionEndChannel, accountSessionEndSignal } from './session-end-signal.js';

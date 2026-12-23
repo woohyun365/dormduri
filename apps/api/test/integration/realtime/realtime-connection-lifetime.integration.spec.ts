@@ -18,7 +18,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { AppModule } from '../../../src/app.module.js';
 import { AuthModule } from '../../../src/auth/auth.module.js';
 import { AuthMailOutboxWriter } from '../../../src/auth/mail/auth-mail-outbox-writer.service.js';
-import { RevokeUserSessionsCommand } from '../../../src/auth/sessions/revoke-user-sessions.command.js';
 import { NOTIFICATION_REALTIME_NAMESPACE } from '../../../src/notifications/realtime/notification-realtime.constants.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import { createHttpAdapter } from '../../../src/platform/http/http-adapter.js';
@@ -43,6 +42,7 @@ import { RealtimeIoAdapter } from '../../../src/realtime/transport/realtime-io.a
 import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 import { createAuthHttpBoundary } from '../auth/auth-http-boundary.fixture.js';
+import { endMemberSessionsForOperator } from '../auth/end-member-sessions.fixture.js';
 import {
   createSessionHttp,
   SESSION_PASSWORD,
@@ -360,7 +360,7 @@ describe('Realtime connection lifetime across two API instances', () => {
         'the end of every session',
         {
           otherStays: false,
-          end: ({ userId }) => suite.app.get(RevokeUserSessionsCommand).execute(userId),
+          end: ({ userId }) => endMemberSessionsForOperator(suite, userId),
         },
       ],
       [

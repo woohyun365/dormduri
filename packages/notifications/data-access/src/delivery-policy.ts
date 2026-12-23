@@ -12,15 +12,21 @@ export const NOTIFICATION_OPT_OUT_BY_KIND = {
   CHAT_THREAD_CREATED: 'optional',
 } as const satisfies Record<NotificationKind, NotificationOptOut>;
 
-export type NotificationChannel = 'INBOX';
+export type NotificationChannel = 'INBOX' | 'EMAIL';
 
-const INBOX_ONLY: readonly NotificationChannel[] = ['INBOX'];
-const CHANNELS_BY_OPT_OUT: Record<NotificationOptOut, readonly NotificationChannel[]> = {
-  mandatory: INBOX_ONLY,
-  optional: INBOX_ONLY,
-};
+const CHANNELS_BY_KIND = {
+  SUPPORT_TICKET_CREATED: ['INBOX'],
+  SUPPORT_TICKET_REPLIED: ['INBOX', 'EMAIL'],
+  SUPPORT_TICKET_RESOLVED: ['INBOX', 'EMAIL'],
+  REPORT_RECEIVED: ['INBOX'],
+  CHAT_THREAD_CREATED: ['INBOX'],
+} as const satisfies Record<NotificationKind, readonly NotificationChannel[]>;
 
-/** The one place that decides where a notification goes (NI-R17). A member's own settings will be read here too. */
+/**
+ * The one place that decides where a notification of a kind goes (NI-R17). A member's own settings will be read here too.
+ * EMAIL means a mail may go: the mail dispatcher of the user API reads the member's choice on the ticket when it sends
+ * (docs/policies/support-communication.md SC-R5).
+ */
 export function notificationChannels(kind: NotificationKind): readonly NotificationChannel[] {
-  return CHANNELS_BY_OPT_OUT[NOTIFICATION_OPT_OUT_BY_KIND[kind]];
+  return CHANNELS_BY_KIND[kind];
 }
