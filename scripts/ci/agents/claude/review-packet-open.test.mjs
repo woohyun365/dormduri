@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -829,6 +830,34 @@ test('an index that is missing, no folder or holds unknown names leaves the deci
   index.noteReviewTasks(r.root);
   assert.ok(readdirSync(folderOf(r)).includes(open), 'the next registration names the task');
   decide(r, 'unknown names beside the filled ones');
+});
+
+test('a settlement and a registration end when their names cannot be written, and the next one writes them (R11-3)', async (t) => {
+  if (process.getuid?.() === 0) return t.skip('needs a user the directory mode holds back');
+  const { noteReviewTasks, noteReviewClosed } = await load();
+  assert.equal(typeof noteReviewTasks, 'function', 'the review index is written');
+  const r = registry(t);
+  r.packet(ID, bound);
+  const first = r.task(ID, { completed: true });
+  noteReviewTasks(r.root);
+  const names = indexNames(r.root);
+  const folder = join(r.root, INDEX, readdirSync(join(r.root, INDEX))[0]);
+  chmodSync(folder, 0o500);
+  try {
+    settle(r, ID, first);
+    noteReviewClosed(r.root, ID);
+    assert.equal(asks(r.root), null, 'the closing record is read');
+    r.task(ID, LATER);
+    noteReviewTasks(r.root);
+    assert.equal(asks(r.root), ID, 'the task registered again is read');
+    assert.deepEqual(indexNames(r.root), names, 'no name could be written');
+  } finally {
+    chmodSync(folder, 0o700);
+  }
+  noteReviewTasks(r.root);
+  assert.equal(indexNames(r.root).length, names.length + 2);
+  assert.deepEqual(closedNames(r.root), [closedName(r, ID, first)]);
+  assert.equal(asks(r.root), ID);
 });
 
 test('names left by moved records and by another path of the checkout decide nothing (R11-3)', async (t) => {
