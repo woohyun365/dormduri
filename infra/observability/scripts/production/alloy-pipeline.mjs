@@ -132,6 +132,19 @@ export const FIXTURES = Object.freeze([
       '192.0.2.0/24 - [11/Nov/2026:10:00:14 +0900] "GET /terms HTTP/1.1" 200 2048 "fixture-agent-17" "fixture-request-0017"',
     renderLimit: 'ignored',
   },
+  // 조치 고지 번호는 장부 종류와 번호를 점으로 잇는다(`sanction.<id>`·`content-measure.<id>`). 종류까지 한 조각을 가린다.
+  {
+    service: 'ingress',
+    input: `192.0.2.0/24 - [11/Nov/2026:10:00:15 +0900] "GET /account/records/measures/sanction.${CUID} HTTP/1.1" 200 2048 "fixture-agent-18" "fixture-request-0018"`,
+    expected:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:15 +0900] "GET /account/records/measures/:id HTTP/1.1" 200 2048 "fixture-agent-18" "fixture-request-0018"',
+  },
+  {
+    service: 'ingress',
+    input: `192.0.2.0/24 - [11/Nov/2026:10:00:16 +0900] "GET /api/enforcements/content-measure.${CUID} HTTP/1.1" 200 512 "fixture-agent-19" "fixture-request-0019"`,
+    expected:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:16 +0900] "GET /api/enforcements/:id HTTP/1.1" 200 512 "fixture-agent-19" "fixture-request-0019"',
+  },
 ]);
 
 // 입력에는 있고 Loki에는 없어야 하는 값(양성 대조: 입력에 실제로 있는지 judge가 먼저 본다).

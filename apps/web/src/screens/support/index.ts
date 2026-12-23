@@ -23,4 +23,6 @@ export {
 } from './model/inquiryAddress';
 export { mapInquiryRefusal, toCreateRequest } from './model/inquiryForm';
 export { toInquiryDetail, toInquiryRows } from './model/supportAnswers';
+export { supportStatusLabels } from './model/supportCopy';
+export { inquiryTone, type AppealedRecord } from './model/supportRows';
 export { formatWaitEnd } from './model/supportTime';

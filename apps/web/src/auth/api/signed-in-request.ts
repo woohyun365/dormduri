@@ -17,7 +17,7 @@ export function signedInRequest<T>(
     method = 'GET',
     body,
     signal,
-  }: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; signal?: AbortSignal } = {},
+  }: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<AccountResult<T>> {
   return withSessionRenewal(async () => {
     const { status, data, retryAfterSeconds } = await requestJson<RefusedBody>(path, {

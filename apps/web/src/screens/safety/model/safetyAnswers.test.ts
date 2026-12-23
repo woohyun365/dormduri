@@ -1,0 +1,120 @@
+import { enforcementActionTypeSchema, type ReportDetail } from '@repo/safety-contract';
+import { describe, expect, it } from 'vitest';
+import { measureAppealKind, toBlockRow, toMeasureDetail, toReportDetail } from './safetyAnswers';
+import { measureLabels } from './safetyCopy';
+
+const now = new Date('2026-12-23T03:00:00.000Z');
+const report: ReportDetail = {
+  id: 'r1',
+  targetType: 'PROFILE',
+  targetLabel: '룸메 후보 프로필',
+  reason: 'FALSE_PROFILE',
+  receivedAt: '2026-12-09T15:30:00.000Z',
+  status: 'RESOLVED',
+  reviewStartedAt: null,
+  closedAt: '2026-12-11T03:00:00.000Z',
+  outcome: 'NO_ACTION',
+  submission: {
+    detail: '',
+    evidenceAttachmentCount: 2,
+    optionalActionResult: null,
+    seasonId: null,
+    seasonLabel: null,
+  },
+  appeal: { id: 'q1', status: 'OPEN', submittedAt: '2026-12-12T03:00:00.000Z' },
+};
+
+describe('the answers as the safety pages draw them', () => {
+  it('draws a report with the Korean day of each stage it went through', () => {
+    expect(toReportDetail(report, now)).toMatchObject({
+      receivedAt: '12월 10일',
+      stage: 'RESOLVED',
+      stages: { RECEIVED: '12월 10일', IN_REVIEW: null, RESOLVED: '12월 11일' },
+      result: 'NO_ACTION',
+      detail: null,
+      attachmentCount: 2,
+      block: 'none',
+      appeal: { inquiryId: 'q1', status: 'OPEN', sentAt: '12월 12일' },
+    });
+  });
+
+  it.each([
+    ['SUCCEEDED', 'done'],
+    ['FAILED', 'failed'],
+    ['SKIPPED', 'failed'],
+  ] as const)('says a block asked with the report that %s as %s', (status, block) => {
+    const optionalActionResult = { action: 'BLOCK_TARGET', status } as const;
+    const submission = { ...report.submission, optionalActionResult };
+    expect(toReportDetail({ ...report, submission }, now).block).toBe(block);
+  });
+
+  it('draws a measure without an end and without an appeal', () => {
+    const notice = {
+      id: 'sanction.e1',
+      actionType: 'PERMANENT_BAN',
+      reasonCategory: 'THREAT',
+      status: 'ACTIVE',
+      seasonLabel: null,
+      scopeLabel: '서비스 전체',
+      policyBasisSummary: '근거',
+      effectiveFrom: '2026-12-10T03:00:00.000Z',
+      effectiveUntil: null,
+      createdAt: '2026-12-10T03:00:00.000Z',
+      appeal: null,
+    } as const;
+    expect(toMeasureDetail(notice, now)).toMatchObject({
+      start: '12월 10일',
+      end: null,
+      active: true,
+      basis: '근거',
+      appeal: null,
+    });
+  });
+
+  it('draws a block of a member who can no longer be seen without a name', () => {
+    const block = {
+      id: 'b1',
+      blockedUserId: 'u1',
+      blockedAt: '2025-11-20T03:00:00.000Z',
+      note: null,
+      visibility: 'NO_LONGER_VISIBLE',
+      displayName: null,
+    } as const;
+    expect(toBlockRow(block)).toEqual({
+      id: 'b1',
+      displayName: null,
+      blockedAt: '2025년 11월 20일',
+      note: null,
+    });
+  });
+});
+
+describe('the measures', () => {
+  // The six names the sanction ledger writes (Owner RP8-Q3).
+  it('names the six kinds the service writes', () => {
+    expect({
+      FEEDBACK: measureLabels.FEEDBACK,
+      WARNING: measureLabels.WARNING,
+      CONTENT_RESTRICTION: measureLabels.CONTENT_RESTRICTION,
+      SUSPENSION: measureLabels.SUSPENSION,
+      PERMANENT_BAN: measureLabels.PERMANENT_BAN,
+      CONTENT_HIDDEN: measureLabels.CONTENT_HIDDEN,
+    }).toEqual({
+      FEEDBACK: '프로필 확인 안내',
+      WARNING: '경고',
+      CONTENT_RESTRICTION: '룸메 찾기·매칭 제한',
+      SUSPENSION: '이용 정지',
+      PERMANENT_BAN: '영구 이용 정지',
+      CONTENT_HIDDEN: '글 가림',
+    });
+  });
+
+  it('appeals hidden content as a temporary restriction and every other kind as a sanction', () => {
+    for (const action of enforcementActionTypeSchema.options) {
+      expect([action, measureAppealKind(action)]).toEqual([
+        action,
+        action === 'CONTENT_HIDDEN' ? 'TEMPORARY_RESTRICTION' : 'SANCTION',
+      ]);
+    }
+  });
+});

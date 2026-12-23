@@ -85,9 +85,9 @@ describe('a notification as a row', () => {
     expect(notificationKindLines.SUPPORT_TICKET_RESOLVED).toBe('문의 처리가 끝났어요');
   });
 
-  it('opens nothing for a report or a chat, whose pages do not exist yet', () => {
+  it('opens the report of a report notification, and nothing for a chat, whose page does not exist yet', () => {
     const [, , report, chat] = received.map((item) => toNotificationRow(item, now));
-    expect(report?.path).toBeUndefined();
+    expect(report?.path).toBe('/account/records/reports/r1');
     expect(chat).toMatchObject({ sender: '민지' });
     expect(chat?.path).toBeUndefined();
   });

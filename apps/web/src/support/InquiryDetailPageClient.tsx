@@ -15,8 +15,9 @@ import {
   type MailChange,
   type ReplySubmit,
 } from '@/screens/support';
+import { useAppealedRecord } from '@/safety/hooks/useAppealedRecord';
 import { inquiryPath } from '@/screens/ui/model/servicePaths';
-import { readAs, usePageRead } from '@/hooks/usePageRead';
+import { readAs, readRecordAs, usePageRead } from '@/hooks/usePageRead';
 import { useSendAway } from '@/hooks/useSendAway';
 import { GatedPage } from '@/components/GatedPage';
 import { supportApi } from './api/supportApi';
@@ -31,7 +32,7 @@ const closedNow = (read: SupportTicketDetailResponse): SupportTicketDetailRespon
 // One inquiry's controller (/support/inquiries/[id]). An answer joins the thread as the service wrote it. An inquiry
 // closed while the page was open refuses the answer, so the page reads it again and shows it closed, with what the
 // member wrote still in the box; from there it goes on in a new inquiry of the same kind and subject. A not-found one
-// (deleted, or another member's) reads as missing.
+// (deleted, or another member's) reads as missing. An appeal's record is read beside it.
 export default function InquiryDetailPageClient({
   id,
   justSent,
@@ -49,6 +50,7 @@ export default function InquiryDetailPageClient({
     when: page.signedIn,
     onRefused: sendAway,
   });
+  const appealed = useAppealedRecord(state.status === 'ready' ? state.value.ticket : null);
   const wide = useWideWindow();
   const list = usePageRead(supportApi.inquiries, { when: page.signedIn && wide });
   const [reply, setReply] = useState<ReplySubmit>('idle');
@@ -101,11 +103,8 @@ export default function InquiryDetailPageClient({
   return (
     <GatedPage page={page}>
       <InquiryDetailScreen
-        inquiry={
-          state.status === 'unavailable' && state.refusal?.status === 404
-            ? { status: 'missing' }
-            : readAs(state, (detail) => toInquiryDetail(detail, new Date()))
-        }
+        inquiry={readRecordAs(state, (detail) => toInquiryDetail(detail, new Date()))}
+        appealed={appealed}
         list={
           wide
             ? readAs(list.state, ({ items, pageInfo }) => ({
