@@ -6257,3 +6257,44 @@ test('file guard leaves writes alone for a closed or expired unlaunched packet a
   const evidence = join(f.registered.evidenceDirectory, 'completion.json');
   assert.ok(denied(runGuard(f.root, fileEvent(f, 'Write', evidence, child))));
 });
+
+// ---- The review index (OSS-RL P11, umbrella D-OSS-42): registration names the tasks it wrote and found. ----
+const registryNames = (root) => {
+  const base = join(realpathSync(root), '.artifacts/state/claude-native/review-tasks');
+  return existsSync(base)
+    ? readdirSync(base)
+        .flatMap((folder) => readdirSync(join(base, folder)))
+        .sort()
+    : [];
+};
+
+test('a registration names its own task and the older reviewer tasks without a name (R11-3)', (t) => {
+  let planted;
+  const f = setup(t, (g) => {
+    planted = plantPacket(g.root, { settled: true });
+  });
+  const names = registryNames(f.root);
+  assert.equal(names.length, 3, names.join());
+  // The names are written after the task record: a name written before it could not say what the record says.
+  assert.ok(names.includes(`${f.registered.taskId}.none`), 'the task just registered');
+  assert.ok(
+    names.some((name) => name.startsWith(`${planted.taskId}.${planted.reviewId}.`)),
+    'the older reviewer task',
+  );
+  assert.ok(names.includes(`${planted.taskId}.${planted.reviewId}.closed`), 'its closed packet');
+});
+
+test('a registration ends the same when its names cannot be written (R11-3)', (t) => {
+  const f = setup(t, (g) => {
+    const registry = join(realpathSync(g.root), '.artifacts/state/claude-native');
+    mkdirSync(registry, { recursive: true });
+    writeFileSync(join(registry, 'review-tasks'), '');
+  });
+  assert.ok(existsSync(join(f.registered.evidenceDirectory, 'task.json')));
+  assert.deepEqual(handle(f), {});
+  const { reviewId } = plantPacket(f.root);
+  assert.ok(
+    asked(runGuard(f.root, fileEvent(f, 'Edit', join(f.root, 'sample.txt')))).includes(reviewId),
+    'the guard reads the records',
+  );
+});

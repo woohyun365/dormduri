@@ -26,7 +26,7 @@ import { validateAdapterReview, validateCrossModelPacket } from '../common/index
 import { PLAN_ROOT } from '../common/plan-store.mjs';
 import { quoteCheckSettlement } from '../common/quote-check.mjs';
 import { resultFindingIds, validateAdjudication } from '../common/review-adjudication.mjs';
-import { checkOpenPackets } from './review-packet-open.mjs';
+import { noteReviewTasks, openPacketBinding } from './review-packet-open.mjs';
 import { prepareClaudeWorkflow, validateClaudeWorkflowResults } from './workflow-entry.mjs';
 import {
   CLAUDE_ENVELOPE_ADMISSION,
@@ -1243,6 +1243,7 @@ export function registerClaudeNativeTask({
     mode: 0o600,
   });
   if (bound !== null) markInvalid(bound.firstDirectory, 'superseded-by-recovery');
+  noteReviewTasks(root);
   return {
     taskId,
     invocation,
@@ -1965,9 +1966,18 @@ function settleIfStopped(task) {
 }
 // Hook paths that look up this session's children skip a task they cannot trust (copied from another
 // checkout, symlinked, damaged). Completion still loads each task strictly and refuses such records.
-function readableTasks(root, base) {
+const taskIds = (base) => readdirSync(base).filter((id) => uuid.test(id));
+// The tasks whose marker files say they still run: launched, and neither completed nor invalid.
+function runningTaskIds(base) {
+  const has = (id, name) => existsSync(join(base, id, name));
+  return taskIds(base).filter(
+    (id) =>
+      has(id, 'launch.json') && !has(id, 'completion.json') && !has(id, 'observation-error.json'),
+  );
+}
+function readableTasks(root, ids) {
   const tasks = [];
-  for (const id of readdirSync(base).filter((id) => uuid.test(id))) {
+  for (const id of ids) {
     try {
       tasks.push(loadTask(root, id));
     } catch {
@@ -2014,7 +2024,7 @@ function stopped(event, root) {
   const pendingPath = join(pendingDir, `${event.session_id}-${event.agent_id}.json`);
   if (!existsSync(pendingPath))
     writeFileSync(pendingPath, JSON.stringify(event), { flag: 'wx', mode: 0o600 });
-  const matches = readableTasks(root, base).filter(
+  const matches = readableTasks(root, taskIds(base)).filter(
     (task) =>
       task.record.sessionId === event.session_id &&
       existsSync(join(task.dir, 'launch.json')) &&
@@ -2333,24 +2343,15 @@ export function guardClaudeNativeFileWrite(event, { root = process.cwd() } = {})
 }
 // What binds a main-thread write target, or null: an open review packet first, then a running task.
 function writeBinding(root, path) {
-  const packet = checkOpenPackets({ root, paths: [path] }).packets.find(
-    ({ state, confirmPending }) =>
-      ['open', 'open-unreadable-inputs'].includes(state) && !confirmPending,
-  );
+  const packet = openPacketBinding({ root, path });
   if (packet)
-    return `${path} is bound by open review packet ${packet.reviewId} (reviewer task ${packet.basisTask?.taskId ?? 'unknown'}${packet.state === 'open' ? '' : ', inputs manifest unreadable'}); next: settle that review result and then write, or discard that result and write`;
+    return `${path} is bound by open review packet ${packet.reviewId} (reviewer task ${packet.taskId}${packet.readable ? '' : ', inputs manifest unreadable'}); next: settle that review result and then write, or discard that result and write`;
   const base = resolveArtifactPath(root, ['claude-native'], {});
   if (!existsSync(base)) return null;
   let inventoried;
-  for (const { dir, record } of readableTasks(root, base)) {
+  for (const { record } of readableTasks(root, runningTaskIds(base))) {
     // readableTasks keeps only this checkout's tasks (loadTask refuses another root).
-    if (
-      !existsSync(join(dir, 'launch.json')) ||
-      existsSync(join(dir, 'completion.json')) ||
-      existsSync(join(dir, 'observation-error.json')) ||
-      covered(path, record.input.directAssignment.writeOwnership)
-    )
-      continue;
+    if (covered(path, record.input.directAssignment.writeOwnership)) continue;
     inventoried ??= !ignoredUntracked(root, path);
     if (inventoried || (record.input.nativeRequest.task.readScope ?? []).includes(path))
       return `${path} is compared at settlement by launched native task ${record.taskId} (unattributable-change until it completes); next: settle that result and then write, or discard that result and write (a child that has ended without completing: node scripts/htyc.mjs claude:native release --task ${record.taskId} --ended)`;
@@ -2427,7 +2428,7 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
   if (event?.hook_event_name === 'PreToolUse' && event.tool_name === 'SendMessage') {
     const base = resolveArtifactPath(root, ['claude-native'], {});
     if (existsSync(base))
-      for (const task of readableTasks(root, base)) {
+      for (const task of readableTasks(root, taskIds(base))) {
         if (task.record.sessionId !== event.session_id) continue;
         // A background launch and a foreground completion both bind the child; neither may resume.
         const bound = ['launch.json', 'completion.json']

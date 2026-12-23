@@ -53,6 +53,7 @@ import { loadWorkspaceLayout } from '../../artifacts/workspace-layout.mjs';
 import { prepareClaudeWorkflow } from './workflow-entry.mjs';
 import { IMPLEMENTATION_RETIRED, claudeRequestRisk, isRetiredClaudeTask } from './model-policy.mjs';
 import { CHILD_TRANSCRIPT_BYTE_LIMIT } from './native-session-evidence.mjs';
+import { noteReviewClosed } from './review-packet-open.mjs';
 import {
   registerClaudeNativeTask,
   completeClaudeNativeTask,
@@ -4011,6 +4012,7 @@ function closeReviewPacket(root, reviewId, taskId, { valid, errors, confirm }) {
   const full = join(root, path);
   if (existsSync(full) && lstatSync(full).isFile()) writeFileSync(full, bytes, { mode: 0o600 });
   else writeClaudeReviewPacket(root, reviewId, bytes, SETTLED_SUFFIX);
+  noteReviewClosed(root, reviewId, taskId);
   return path;
 }
 // The lines of a result the Parent confirms before its PASS stands (review-adjudication.mjs confirmLines), or null when
