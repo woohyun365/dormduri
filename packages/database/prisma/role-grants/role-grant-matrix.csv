@@ -105,6 +105,7 @@ AuthMailOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 AuthMailOutboxEvent,retention_worker,SELECT,id targetUserId mailKind status completedAt expiresAt
 AuthMailOutboxEvent,retention_worker,UPDATE,status payloadCiphertext payloadIv payloadAuthTag completedAt updatedAt
 AuthMailOutboxEvent,retention_worker,DELETE,
+AuthMailOutboxEvent,backoffice_runtime,SELECT,id verificationCodeId status attemptCount providerErrorCategory createdAt completedAt
 AuthMailOutboxEvent,app_readonly,SELECT,-secret -content
 UserAccount,app_runtime,SELECT INSERT UPDATE DELETE,
 UserAccount,retention_worker,SELECT UPDATE DELETE,
@@ -169,9 +170,11 @@ LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUnt
 LoginAttempt,app_readonly,SELECT,-secret -content
 VerificationCode,app_runtime,SELECT INSERT UPDATE DELETE,
 VerificationCode,retention_worker,SELECT DELETE,
+VerificationCode,backoffice_runtime,SELECT,id subjectKey purpose issuedAt
 VerificationCode,app_readonly,SELECT,-secret -content
 VerificationCodeRequestLog,app_runtime,SELECT INSERT UPDATE DELETE,
 VerificationCodeRequestLog,retention_worker,SELECT DELETE,
+VerificationCodeRequestLog,backoffice_runtime,SELECT,id subjectKey purpose createdAt
 VerificationCodeRequestLog,app_readonly,SELECT,-secret -content
 AuthSession,app_runtime,SELECT INSERT UPDATE DELETE,
 AuthSession,retention_worker,SELECT UPDATE DELETE,

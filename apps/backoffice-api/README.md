@@ -32,7 +32,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 
 | 모듈                                       | 책임                                                                                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/platform`                             | 설정·시계·Prisma client 셋·DB 접속 smoke·HTTP 오류 형식·log 가림·metric                                                                                                           |
+| `src/platform`                             | 설정·시계·Prisma client 셋·DB 접속 smoke·조회 비밀 확인·HTTP 오류 형식·log 가림·metric                                                                                            |
 | `src/audit`                                | 감사 기록(`AdminAuditWriter`)·조회·점검 기록과 관리자 기록 정리 작업(`retention/`)                                                                                                |
 | `src/access-control/roles`                 | 역할 부여·회수 행(`RoleAssignmentStore`). 초대 등록의 bootstrap 부여와 승인 결과가 같은 store를 쓴다                                                                              |
 | `src/admin-identity`                       | 비밀번호·passkey·TOTP·복구 code, 로그인·잠금, session·재인증, 비밀번호 변경·재설정 code(`password/`), 초대·등록·비활성화, `bootstrap-owner`와 앱 밖 owner 명령(`owner-recovery/`) |
@@ -143,6 +143,10 @@ node dist/cli/owner-recovery.js --action <revoke-owner|issue-password-reset> --e
 | `RETENTION_OPEN_KEYS_JSON`                | 보존 봉투를 여는 용도별 개인키 목록 JSON(production 필수, [만드는 법](../../infra/aws/secrets-manager-checklist.md)) |
 | `RETENTION_IDENTITY_HMAC_KEY_BASE64`      | 식별 HMAC key, 사용자 API와 같은 값(production 필수)                                                                 |
 | `RETENTION_IDENTITY_HMAC_KEY_VERSION`     | 그 key의 version 이름(production 필수)                                                                               |
+| `AUTH_PERSISTENCE_HMAC_SECRET`            | 메일 주소를 찾는 HMAC 비밀, 사용자 API와 같은 값(production 필수, local 기본값 거부)                                 |
+| `AUTH_PERSISTENCE_HMAC_KEY_VERSION`       | 그 비밀의 version 이름, 사용자 API와 같은 값(production 필수)                                                        |
+| `CODE_REQUEST_BACKSTOP_WINDOW_SECONDS`    | 코드 요청 제한을 세는 창, 기본 600. 사용자 API에 이 env를 두면 여기에도 같은 값을 둔다                               |
+| `CODE_REQUEST_BACKSTOP_LIMIT`             | 그 창의 상한, 기본 production 5·그 밖 20. 사용자 API에 이 env를 두면 여기에도 같은 값을 둔다                         |
 | `BACKOFFICE_TOTP_ENCRYPTION_KEY`          | TOTP 비밀 암호화 key, base64 32 byte(필수)                                                                           |
 | `BACKOFFICE_METRICS_BEARER_TOKEN`         | `/internal/metrics` bearer token, 32자 이상(production 필수)                                                         |
 | `BACKOFFICE_API_PORT`                     | 기본 4310                                                                                                            |
@@ -281,12 +285,18 @@ pnpm backoffice-api:test:integration:prepared
 
 운영자가 회원을 여는 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md) `OA-R12`이고, 회원을 찾고 읽는 함수는
 [`@repo/account-data-access`](../../packages/account/data-access/README.md)가 소유한다. 이 API(`src/users`)는 권한·열람 감사·응답 형식을
-맡는다. 두 route 모두 `admin:user:read`이고 같은 응답을 준다.
+맡는다. 세 route 모두 `admin:user:read`이고, 찾기와 상세는 같은 응답을 준다.
 
 - 찾기(`POST /users/lookup`): 학교 메일 전체나 닉네임 전체 가운데 하나와 업무 목적을 본문으로 받는다. 찾는 값이 URL과 접속 log에 남지
   않게 하려고 GET을 쓰지 않는다. 찾은 회원이 없으면 대상 id 없는 열람 행(metadata는 목적·`lookup`·`matches: 0`)을 commit한 뒤
   `not_found`다. 이 행도 1시간 30건에 들어가므로 메일을 하나씩 맞춰 보는 시도도 경보로 보인다. 찾는 값은 감사에 담지 않는다.
 - 상세(`GET /users/:userId?purpose=`): 없는 id면 연 것이 없으므로 감사 없이 `not_found`다.
+- 코드 메일 조회(`POST /users/code-mail-lookup`): 메일 전체와 업무 목적을 본문으로 받아 그 주소의 최근 7일 코드 요청(100건까지), 메일
+  처리 상태, 목적마다 요청 제한까지 남은 수를 준다. 회원이 아닌 주소도 조회된다. 응답이 회원 여부를 말하지 않으므로 요청이 있어도
+  대상 id 없이 열람 행 하나(metadata는 목적·`lookup: 'CODE_MAIL'`·`matches`는 요청 수)를 남기고, 이 행도 1시간 30건에 들어간다.
+  주소는 사용자 API와 같은 HMAC 값으로 찾는다. 비밀이 다르면 오류 없이 요청이 없는 것처럼 보이므로, 배포가
+  `dist/cli/lookup-key-check.js`로 저장된 값 하나와 견준다([단계 배포](../../infra/release/runbooks/backoffice-stage-deploy.md#조회-비밀-확인)).
 - 응답: 메일 hash는 앞 8자만 준다. 요청 IP·browser hash와 단과대·출생 연도 값은 DB 권한부터 없다. 탈퇴한 회원은 id·종류·상태·시각만
-  준다. `codeMail`은 코드 메일 조회가 생기기 전까지 `null`이다.
+  준다. `codeMail`은 그 회원의 학교 메일로 읽은 위와 같은 값이고 탈퇴한 회원은 `null`이다. 복구 메일 확인과 이메일 찾기 코드는 회원이
+  적은 다른 주소로 기록되므로 여기에 없고, 그 주소로 조회해야 나온다.
 - 회원 읽기와 감사 행은 한 transaction이고, 감사 행이 잡는 열람 lock을 짧게 하려고 회원을 먼저 읽는다. 감사가 실패하면 응답하지 않는다.

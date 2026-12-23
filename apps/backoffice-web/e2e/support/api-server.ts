@@ -75,6 +75,8 @@ export async function startBackofficeApi(
       RETENTION_OPEN_KEYS_JSON: throwawayOpenKeys(),
       RETENTION_IDENTITY_HMAC_KEY_BASE64: randomBytes(32).toString('base64'),
       RETENTION_IDENTITY_HMAC_KEY_VERSION: 'e2e',
+      AUTH_PERSISTENCE_HMAC_SECRET: randomBytes(32).toString('base64'),
+      AUTH_PERSISTENCE_HMAC_KEY_VERSION: 'e2e',
       BACKOFFICE_TOTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
       BACKOFFICE_METRICS_BEARER_TOKEN: randomBytes(24).toString('base64url'),
       BACKOFFICE_RETENTION_JOB_ENABLED: 'false',

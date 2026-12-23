@@ -136,6 +136,24 @@ describe('target-view audit (OA-R12)', () => {
     expect(past.raised).toEqual([true]);
   });
 
+  it('writes a code mail search as a view with no target and its number of requests, and counts it', async () => {
+    const past = setup(BULK_TARGET_VIEW_LIMIT + 1);
+    await past.audit.open(past.prisma, (_tx, _recordView, _recordEmptyLookup, recordCodeMail) =>
+      recordCodeMail({ actor: VIEW.actor, purpose: 'SUPPORT_HANDLING', matches: 3 }),
+    );
+    expect(past.record).toHaveBeenCalledExactlyOnceWith(
+      past.tx,
+      expect.objectContaining({
+        actorAccountId: 'account-1',
+        action: 'TARGET_VIEW',
+        targetType: 'USER_ACCOUNT',
+        targetId: null,
+        metadata: { purpose: 'SUPPORT_HANDLING', lookup: 'CODE_MAIL', matches: 3 },
+      }),
+    );
+    expect(past.raised).toEqual([true]);
+  });
+
   it('stops at a failed audit write: it neither counts nor raises the event', async () => {
     const failing = setup(BULK_TARGET_VIEW_LIMIT + 1, () =>
       Promise.reject(new Error('audit insert failed')),

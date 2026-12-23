@@ -1,4 +1,11 @@
 import {
+  CODE_REQUEST_BACKSTOP_WINDOW_SECONDS,
+  defaultCodeRequestBackstopLimit,
+  LOCAL_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
+  LOCAL_AUTH_PERSISTENCE_HMAC_SECRET,
+  type CodeRequestLimit,
+} from '@repo/account-data-access';
+import {
   createRetentionIdentityHmacKey,
   LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64,
   LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
@@ -59,6 +66,12 @@ const retentionOpenKeys = z
     }
   });
 
+/** The secret and version under which the user API stores an address: production needs both, elsewhere the local ones. */
+const LOOKUP_KEY_FIELDS = [
+  'AUTH_PERSISTENCE_HMAC_SECRET',
+  'AUTH_PERSISTENCE_HMAC_KEY_VERSION',
+] as const;
+
 /** The retained data disclosure settings: production needs all four, elsewhere all or none. */
 const DISCLOSURE_FIELDS = [
   'BACKOFFICE_DISCLOSURE_DATABASE_URL',
@@ -80,6 +93,20 @@ const backofficeEnvSchema = z
     RETENTION_OPEN_KEYS_JSON: retentionOpenKeys.optional(),
     RETENTION_IDENTITY_HMAC_KEY_BASE64: z.string().min(1).optional(),
     RETENTION_IDENTITY_HMAC_KEY_VERSION: z.string().min(1).optional(),
+    AUTH_PERSISTENCE_HMAC_SECRET: z.string().trim().min(1).optional(),
+    AUTH_PERSISTENCE_HMAC_KEY_VERSION: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9][a-z0-9._-]{0,31}$/u, 'must be 1-32 characters of a-z 0-9 . _ -')
+      .optional(),
+    // Set here only when the user host sets them, to the same values.
+    CODE_REQUEST_BACKSTOP_WINDOW_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(CODE_REQUEST_BACKSTOP_WINDOW_SECONDS),
+    CODE_REQUEST_BACKSTOP_LIMIT: z.coerce.number().int().min(1).optional(),
     BACKOFFICE_METRICS_BEARER_TOKEN: z.string().min(32).optional(),
     BACKOFFICE_RETENTION_JOB_ENABLED: booleanFlag.optional(),
     BACKOFFICE_RETENTION_JOB_INTERVAL_MS: z.coerce
@@ -98,6 +125,21 @@ const backofficeEnvSchema = z
         path: ['BACKOFFICE_METRICS_BEARER_TOKEN'],
         message: 'is required in production',
       });
+    }
+    if (env.NODE_ENV === 'production') {
+      for (const field of LOOKUP_KEY_FIELDS) {
+        if (env[field] === undefined) {
+          context.addIssue({ code: 'custom', path: [field], message: 'is required in production' });
+        }
+      }
+      // With the local secret of the repository every code mail lookup would find nothing without an error.
+      if (env.AUTH_PERSISTENCE_HMAC_SECRET === LOCAL_AUTH_PERSISTENCE_HMAC_SECRET) {
+        context.addIssue({
+          code: 'custom',
+          path: ['AUTH_PERSISTENCE_HMAC_SECRET'],
+          message: 'must not be the local default in production',
+        });
+      }
     }
     if (env.BACKOFFICE_DATABASE_URL === env.BACKOFFICE_RETENTION_DATABASE_URL) {
       // The cleanup job must use its own LOGIN user (dormduri_backoffice_retention, README §1).
@@ -171,6 +213,12 @@ export interface BackofficeDisclosureSettings {
   readonly identityHmacKey: RetentionIdentityHmacKey;
 }
 
+/** The HMAC key of the user API for stored addresses (`AUTH_PERSISTENCE_HMAC_*` there, the same values here). */
+export interface AddressLookupKey {
+  readonly secret: string;
+  readonly keyVersion: string;
+}
+
 export interface BackofficeSettings {
   readonly env: 'development' | 'test' | 'production';
   readonly port: number;
@@ -186,6 +234,11 @@ export interface BackofficeSettings {
    */
   readonly disclosure: BackofficeDisclosureSettings | null;
   readonly totpEncryptionKey: Buffer;
+  /** Finds the code requests of an address (OA-R12) and says how close it is to the user API's limit. */
+  readonly codeMail: {
+    readonly lookupKey: AddressLookupKey;
+    readonly requestLimit: CodeRequestLimit;
+  };
   readonly metricsBearerToken: string | null;
   readonly retentionJob: { readonly enabled: boolean; readonly intervalMs: number };
   /** Operations queue collector and admin table statistics (D-BOF6, DA-14). */
@@ -241,6 +294,19 @@ export function loadBackofficeSettings(env: NodeJS.ProcessEnv): BackofficeSettin
     },
     disclosure: disclosureSettings(value),
     totpEncryptionKey: value.BACKOFFICE_TOTP_ENCRYPTION_KEY,
+    codeMail: {
+      lookupKey: {
+        secret: value.AUTH_PERSISTENCE_HMAC_SECRET ?? LOCAL_AUTH_PERSISTENCE_HMAC_SECRET,
+        keyVersion:
+          value.AUTH_PERSISTENCE_HMAC_KEY_VERSION ?? LOCAL_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
+      },
+      requestLimit: {
+        windowSeconds: value.CODE_REQUEST_BACKSTOP_WINDOW_SECONDS,
+        limit:
+          value.CODE_REQUEST_BACKSTOP_LIMIT ??
+          defaultCodeRequestBackstopLimit(value.NODE_ENV === 'production'),
+      },
+    },
     metricsBearerToken: value.BACKOFFICE_METRICS_BEARER_TOKEN ?? null,
     retentionJob: {
       enabled: value.BACKOFFICE_RETENTION_JOB_ENABLED ?? value.NODE_ENV === 'production',
