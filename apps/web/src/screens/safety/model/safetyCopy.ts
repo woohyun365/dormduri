@@ -192,6 +192,7 @@ export const blocksCopy = {
     `${name}님과 다시 서로 목록에 보이고 매칭 요청을 주고받을 수 있어요. 지난 대화와 북마크는 돌아오지 않고, 상대에게는 알리지 않아요.`,
   cancel: '취소',
   unblocking: '해제하는 중',
+  waiting: '다른 회원의 차단을 해제하고 있어요. 끝나면 해제할 수 있어요.',
   unblocked: (name: string) => `${name}님 차단을 해제했어요.`,
   unblockFailed: { title: '차단을 해제하지 못했어요', detail: '잠시 후 다시 시도해 주세요.' },
   unblockNetwork: {

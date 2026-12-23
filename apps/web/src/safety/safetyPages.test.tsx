@@ -284,9 +284,13 @@ describe('the block list', () => {
     await askFor(/^회원 a/);
     await askFor(/^회원 b/);
     expect(calls).toHaveLength(2);
+    expect(button(/차단 해제: 회원 b/)).toHaveAttribute('aria-disabled', 'true');
+    expect(button(/차단 해제: 회원 b/)).toHaveAccessibleDescription(/끝나면 해제할 수 있어요/);
     await act(async () => running.resolve(unblocked()));
     expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
     expect(button(/^회원 b/)).toHaveAttribute('aria-expanded', 'true');
+    expect(button(/차단 해제: 회원 b/)).not.toHaveAttribute('aria-disabled');
+    expect(button(/차단 해제: 회원 b/)).not.toHaveAccessibleDescription();
   });
 
   it('brings the next ones when the last card read was unblocked', async () => {
@@ -299,6 +303,67 @@ describe('the block list', () => {
     await askFor(/^회원 a/);
     expect(await screen.findByRole('button', { name: /^회원 b/ })).toBeVisible();
     expect(screen.queryByText('차단한 회원이 없어요')).toBeNull();
+  });
+
+  it.each([['the unblocking'], ['the next page']])(
+    'reads the next page once when 더 보기 was pressed while the last card unblocks (%s answers first)',
+    async (first) => {
+      const ending = Promise.withResolvers<ReturnType<typeof unblocked>>();
+      const reading = Promise.withResolvers<ReturnType<typeof blocks>>();
+      const calls = stubBff({
+        [LIST]: [blocks([block('a')], 'c1')],
+        [unblockCall('a')]: [ending.promise],
+        [MORE]: [reading.promise, blocks([block('b')])],
+      });
+      render(<BlocksPageClient />);
+      await askFor(/^회원 a/);
+      fireEvent.click(button('더 보기'));
+      const answers = [
+        () => ending.resolve(unblocked()),
+        () => reading.resolve(blocks([block('b')])),
+      ];
+      for (const answer of first === 'the unblocking' ? answers : answers.reverse())
+        await act(async () => answer());
+      expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
+      expect(screen.getAllByRole('button', { name: /^회원 b/ })).toHaveLength(1);
+      expect(calls.filter(({ call }) => call === MORE)).toHaveLength(1);
+    },
+  );
+
+  it('reads no page again when two were read while the last card unblocks', async () => {
+    const ending = Promise.withResolvers<ReturnType<typeof unblocked>>();
+    const calls = stubBff({
+      [LIST]: [blocks([block('a')], 'c1')],
+      [unblockCall('a')]: [ending.promise],
+      [MORE]: [blocks([block('b')], 'c2'), blocks([block('b')], 'c2')],
+      'GET /api/blocks?cursor=c2': [blocks([block('c')])],
+    });
+    render(<BlocksPageClient />);
+    await askFor(/^회원 a/);
+    fireEvent.click(button('더 보기'));
+    await screen.findByRole('button', { name: /^회원 b/ });
+    fireEvent.click(button('더 보기'));
+    await screen.findByRole('button', { name: /^회원 c/ });
+    await act(async () => ending.resolve(unblocked()));
+    expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
+    expect(calls.filter(({ call }) => call === MORE)).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^회원 [bc]/ })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
+  });
+
+  it('moves the focus to the first new card when a card left while the next page was read', async () => {
+    const reading = Promise.withResolvers<ReturnType<typeof blocks>>();
+    stubBff({
+      [LIST]: [blocks([block('a'), block('b')], 'c1')],
+      [unblockCall('a')]: [unblocked()],
+      [MORE]: [reading.promise],
+    });
+    render(<BlocksPageClient />);
+    fireEvent.click(await screen.findByRole('button', { name: '더 보기' }));
+    await askFor(/^회원 a/);
+    expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
+    await act(async () => reading.resolve(blocks([block('c'), block('d')])));
+    await waitFor(() => expect(button(/^회원 c/)).toHaveFocus());
   });
 
   it('adds the next page under the list and moves the focus to its first card', async () => {

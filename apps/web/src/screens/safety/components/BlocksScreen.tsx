@@ -77,13 +77,7 @@ export function BlocksScreen({
               description={blocksCopy.empty.detail}
             />
           ) : (
-            <MoreRows
-              count={blocks.value.rows.length}
-              hasMore={blocks.value.hasMore}
-              more={more}
-              copy={blocksCopy}
-              onMore={onMore}
-            >
+            <MoreRows hasMore={blocks.value.hasMore} more={more} copy={blocksCopy} onMore={onMore}>
               <ul aria-label={blocksCopy.listName} className="flex flex-col gap-3">
                 {blocks.value.rows.map((row) => (
                   <BlockCard
@@ -91,6 +85,7 @@ export function BlocksScreen({
                     row={row}
                     open={opened === row.id}
                     ending={ending === row.id}
+                    waiting={ending !== null && ending !== row.id}
                     onToggle={() => (opened === row.id ? onClose?.() : onOpen?.(row.id))}
                     onCancel={() => onClose?.()}
                     onConfirm={() => onConfirm?.(row.id)}
@@ -125,11 +120,13 @@ function Notice({ notice, focusRef }: { notice: BlocksNotice; focusRef: Ref<HTML
 }
 
 // One block's card. Its top is a disclosure button (the focus stays on it when it opens); closing the card from 취소
-// brings the focus back to it. While the unblocking runs, 취소 and 차단 해제 take no second press but keep the focus.
+// brings the focus back to it. While the unblocking runs, 취소 and 차단 해제 take no second press but keep the focus;
+// while another card's runs, this one's 차단 해제 waits and says why.
 function BlockCard({
   row,
   open,
   ending,
+  waiting,
   onToggle,
   onCancel,
   onConfirm,
@@ -137,6 +134,7 @@ function BlockCard({
   row: BlockRow;
   open: boolean;
   ending: boolean;
+  waiting: boolean;
   onToggle: () => void;
   onCancel: () => void;
   onConfirm: () => void;
@@ -193,6 +191,11 @@ function BlockCard({
                 {blocksCopy.confirmTitle}
               </p>
               <p className="text-fg-muted break-keep">{blocksCopy.confirmBody(name)}</p>
+              {waiting ? (
+                <p id={`${id}-waiting`} className="break-keep">
+                  {blocksCopy.waiting}
+                </p>
+              ) : null}
             </div>
             <div className="flex gap-2">
               <button
@@ -212,8 +215,9 @@ function BlockCard({
               </button>
               <button
                 type="button"
-                onClick={ending ? undefined : onConfirm}
-                aria-disabled={ending ? 'true' : undefined}
+                onClick={ending || waiting ? undefined : onConfirm}
+                aria-disabled={ending || waiting ? 'true' : undefined}
+                aria-describedby={waiting ? `${id}-waiting` : undefined}
                 className={`${dangerButton} flex-1`}
               >
                 {ending ? blocksCopy.unblocking : blocksCopy.unblock}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
 import { GatedPage } from '@/components/GatedPage';
 import { readAs, usePageRead } from '@/hooks/usePageRead';
@@ -34,17 +34,24 @@ export default function BlocksPageClient() {
   const [notice, setNotice] = useState<BlocksNotice | null>(null);
   const { focus, askFocus } = useFocusRequests<'notice'>();
   const list = state.status === 'ready' ? state.value : null;
+  // The pages asked for, so that none is read twice: an unblocking ends with the list it started from, and the member
+  // may have pressed 더 보기 meanwhile. A read that failed can be asked again.
+  const asked = useRef(new Set<string>());
 
   async function readMore() {
     const cursor = list?.pageInfo.nextCursor ?? null;
-    if (cursor === null || more === 'pending') return;
+    if (cursor === null || asked.current.has(cursor)) return;
+    asked.current.add(cursor);
     setMore('pending');
     const answer = await safetyApi.moreBlocks(cursor).catch(() => null);
     if (answer?.ok) {
       const { items, pageInfo } = answer.data;
       change((read) => ({ ...read, items: [...read.items, ...items], pageInfo }));
       setMore('idle');
-    } else if (!answer || !sendAway(answer)) setMore('failed');
+    } else {
+      asked.current.delete(cursor);
+      if (!answer || !sendAway(answer)) setMore('failed');
+    }
   }
 
   async function unblock(id: string) {

@@ -178,7 +178,6 @@ function Season({
           />
         ) : (
           <MoreRows
-            count={records.value.rows.length}
             hasMore={records.value.hasMore}
             more={records.value.more}
             copy={recordsCopy}

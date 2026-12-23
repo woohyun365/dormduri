@@ -43,6 +43,10 @@ export const AskingNoReason: Story = {
   args: { opened: 'b1' },
 };
 export const Ending: Story = { name: '해제하는 중', args: { opened: 'b3', ending: 'b3' } };
+export const Waiting: Story = {
+  name: '다른 차단을 해제하는 중',
+  args: { opened: 'b2', ending: 'b3' },
+};
 export const Unblocked: Story = {
   name: '해제한 뒤',
   args: {

@@ -6,17 +6,15 @@ import { FormMessage } from '@/screens/ui/form';
 import type { MoreRead } from '../model/safetyRows';
 
 // A list read twenty at a time with its more button. The button goes away with the last page, so the first row the
-// asked page brought takes the focus; a list that grew or shrank for another reason moves nothing.
+// asked page brought takes the focus; a list that grew or shrank for another reason moves nothing. Rows are told new by
+// their elements and not by how many there were, since a row can leave while the page is read.
 export function MoreRows({
-  count,
   hasMore,
   more,
   copy,
   onMore,
   children,
 }: {
-  /** How many rows the list holds. */
-  count: number;
   hasMore: boolean;
   more: MoreRead;
   copy: {
@@ -28,13 +26,18 @@ export function MoreRows({
   children: ReactNode;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
-  const askedAt = useRef<number | null>(null);
+  const before = useRef<ReadonlySet<HTMLElement> | null>(null);
+  const rows = () => [
+    ...(listRef.current?.querySelectorAll<HTMLElement>('li > a, li > button') ?? []),
+  ];
   useEffect(() => {
-    const from = askedAt.current;
-    if (from === null || count <= from) return;
-    askedAt.current = null;
-    listRef.current?.querySelectorAll<HTMLElement>('li > a, li > button')[from]?.focus();
-  }, [count]);
+    const seen = before.current;
+    if (seen === null) return;
+    const first = rows().find((row) => !seen.has(row));
+    if (!first) return;
+    before.current = null;
+    first.focus();
+  });
   const pending = more === 'pending';
   return (
     <div className="flex flex-col gap-4">
@@ -47,7 +50,7 @@ export function MoreRows({
           type="button"
           onClick={() => {
             if (pending) return;
-            askedAt.current = count;
+            before.current = new Set(rows());
             onMore?.();
           }}
           aria-disabled={pending ? 'true' : undefined}
