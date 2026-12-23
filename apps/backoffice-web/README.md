@@ -15,8 +15,8 @@
   `upstream_invalid`(502)로 답한다.
 - 화면은 server component가 요청마다 API를 `no-store`로 읽어 그리고 client cache library를 두지 않는다. 상태 변경은 BFF route
   handler만 받고 server action(`'use server'`)은 쓰지 않는다(ESLint가 막는다). 변경 뒤에는 `router.refresh()`로 server에서 다시
-  그린다. 예외는 읽을 때마다 열람이 기록되는 화면이다(지금은 문의 하나): 다시 읽지 않고 변경 응답의 값으로 고친다(§10). 어느 쪽이든 API가
-  답하기 전에 미리 반영하지 않는다.
+  그린다. 예외는 둘이고, 다시 읽지 않고 응답의 값으로 고친다: 읽을 때마다 열람이 기록되는 화면(지금은 문의 하나, §10)과 결과를 한 번만
+  받는 보존 정보 열기의 성공(§11). 어느 쪽이든 API가 답하기 전에 미리 반영하지 않는다.
 - 판정은 API가 한다. 메뉴와 버튼은 session의 권한 목록으로 숨기기만 한다.
 
 ## 2. 구조
