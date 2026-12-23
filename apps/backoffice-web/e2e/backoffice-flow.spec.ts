@@ -45,6 +45,8 @@ const CLOSED_LOGIN_NOTICE = `${CLOSED_SHELL_NOTICE} 다시 로그인하세요.`;
 const reachedRoutes = new Set<string>();
 // A path id is a segment of its own, inside the path or at its end (a legal draft save posts to the draft's path).
 const UUID_SEGMENT = /\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/gu;
+/** Next takes the title away for a moment on every move between pages; an accessibility check waits for it. */
+const PAGE_TITLE = '돔두리 백오피스';
 /** One of the first FAQ articles: its migration gave it a word id. */
 const FIRST_FAQ = { id: 'support-signup-eligibility', question: '누가 가입할 수 있나요?' };
 
@@ -587,7 +589,10 @@ test('the owner changes a first FAQ article, and writes, publishes and takes dow
   const question = page.getByRole('textbox', { name: '질문', exact: true });
   const confirmIn = (dialog: string, name: string) =>
     page.getByRole('alertdialog', { name: dialog }).getByRole('button', { name }).click();
-  const axe = async () => expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const axe = async () => {
+    await expect(page).toHaveTitle(PAGE_TITLE);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  };
 
   // A first article is published already: members read its change.
   await menu.getByRole('link', { name: 'FAQ', exact: true }).click();
@@ -713,6 +718,7 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   await expect(result('문의를 닫았습니다.')).toBeFocused();
   await menu.getByRole('link', { name: '문의', exact: true }).click();
   await expect(page.getByText('답할 문의가 없습니다.')).toBeVisible();
+  await expect(page).toHaveTitle(PAGE_TITLE);
   const emptyAccessibility = await new AxeBuilder({ page }).analyze();
   expect(emptyAccessibility.violations).toEqual([]);
 });
