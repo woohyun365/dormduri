@@ -247,6 +247,7 @@ const ADVISORY_RANGES = [
   ['hono', '>= 4.7.0, < 4.12.34', ['GHSA-79qm-7rj5-m7r9']],
   ['hono', '>= 4.11.8, < 4.12.27', ['GHSA-hvrm-45r6-mjfj']],
   ['hono', '>= 4.12.0, < 4.12.34', ['GHSA-54fx-42gc-7vw4']],
+  ['http-cache-semantics', '< 4.3.0', ['GHSA-f27v-pv5m-c5g6']],
   ['joi', '>= 18.0.0, < 18.2.9', ['GHSA-wr44-6hxh-3jwq']],
   ['js-yaml', '>= 4.0.0, <= 4.1.1', ['GHSA-h67p-54hq-rp68']],
   ['js-yaml', '>= 4.0.0, < 4.3.0', ['GHSA-52cp-r559-cp3m']],
