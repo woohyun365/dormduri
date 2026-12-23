@@ -195,6 +195,28 @@ test('the coming-soon page says the feature opens soon and names no feature', ()
   assert.doesNotMatch(text, /가입|로그인|계정|룸메이트|매칭|채팅|프로필|알림|고객센터|공지|신고/u);
 });
 
+// The help center is closed too while either page shows, so they name the one way to write that still works: the public
+// inquiry address (Owner 2026-12-23, #1437). It is text to copy, as on the help center, and no browser turns it into a link.
+test('only the maintenance and unavailable pages show the public inquiry address, as text', () => {
+  const notices = readFileSync(
+    resolve(import.meta.dirname, '../../../apps/web/src/screens/ui/model/serviceNotices.ts'),
+    'utf8',
+  );
+  const address = /serviceInquiryAddress = '([^']+)'/u.exec(notices)?.[1];
+  assert.ok(address, 'the Web has a public inquiry address');
+  for (const name of Object.keys(pages)) {
+    const html = read(name);
+    const shows = name === 'maintenance.html' || name === 'unavailable.html';
+    assert.equal(visibleText(html).includes('@'), shows, name);
+    if (!shows) continue;
+    assert.ok(visibleText(html).includes(`급한 문의는 메일로 보내 주세요. ${address}`), name);
+    assert.ok(
+      html.includes('<meta name="format-detection" content="telephone=no, email=no" />'),
+      name,
+    );
+  }
+});
+
 // ingress가 허용 목록 밖 주소에 내보내는 404 화면은 Web 404 화면과 한 화면이다(Owner 2026-12-22, #1400): 제목과 안내 글이
 // Web 404 문구와 같다. Web 문구의 줄바꿈은 화면의 <br>이다.
 test('not-found.html says what the Web 404 screen says', () => {
