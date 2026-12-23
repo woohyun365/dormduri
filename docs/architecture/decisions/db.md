@@ -138,13 +138,16 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   `LegalRevisionNotice`(판 id·대상 수·만든 시각, 개인정보 없음)를 `app_runtime`의 SELECT·INSERT로 남긴다. 공개 FAQ
   (`SupportFaqArticle`·`SupportFaqPlacement`)도 백오피스가 소유하는 콘텐츠라 `app_runtime`은 SELECT만 갖는다(처음 문안은 migration이
   넣고 사용자 API에 고치는 code 경로가 없음). FAQ를 쓰는 role도 `backoffice_runtime` 하나이고, 글은 지우는 기능이 없어 DELETE 없이
-  SELECT·INSERT·UPDATE, 노출 위치는 뺄 수 있어 DELETE까지 갖는다. 공지(`GlobalNotice`)도 같은 콘텐츠라 `app_runtime`은 SELECT만, 회원이 닫은 공지 기록
+  SELECT·INSERT·UPDATE, 노출 위치는 뺄 수 있어 DELETE까지 갖는다. 금칙어 사전(`ModerationTerm`)도 `app_runtime`은 SELECT만 갖는다(기본 사전은
+  배포의 reference 단계가 migration credential로 넣고 사용자 API에 고치는 code 경로가 없음). 사전을 쓰는 role은 `backoffice_runtime`이고 말과 분류는
+  고칠 수 없어 INSERT와 방식·자리·사용 여부·시각 열의 UPDATE만 갖는다. 닉네임 검토 기록(`NicknameReviewItem`)은 `backoffice_runtime`이 넣고 닫으며
+  탈퇴 때 `retention_worker`가 지운다. 공지(`GlobalNotice`)도 같은 콘텐츠라 `app_runtime`은 SELECT만, 회원이 닫은 공지 기록
   (`NoticeDismissal`)은 SELECT·INSERT만 갖는다(닫은 기록을 고치는 code 경로가 없고 탈퇴 때 `retention_worker`가 지움). 공지를 쓰는
   role은 `backoffice_runtime` 하나이고 게시 전 초안을 버리므로 DELETE까지 갖는다. 닫기 기록 권한은 없다(초안에 딸린 닫기 기록은 FK
   cascade가 table 소유자 권한으로 지움).
   `backoffice_runtime`이 사용자 table에서 읽는 값은 운영 요약·처리 대기 지표가 쓰는 `ReportCase`의 operational 열(`status`·`riskTier`·
   `receivedAt`), 문의 처리와 FAQ별 문의 수 집계에 쓰는 `SupportTicket` 열·`SupportTicketMessage`, 회원 찾기와 상세가 쓰는 계정·표시 이름·로그인 실패·
-  보안 기록·변경 이력의 열, 코드 메일 조회가 쓰는 `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`의 열, 끝낼
+  보안 기록·변경 이력의 열, 닉네임 재검사가 쓰는 `UserDisplayIdentity.updatedAt`, 코드 메일 조회가 쓰는 `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`의 열, 끝낼
   session을 고르는 `AuthSession`의 회원·종료 시각·만료 시각 열이다(요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드
   hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열 UPDATE, 메시지와 회원
   알림(`UserNotification`과 그 발행·메일 대기열 `NotificationOutboxEvent`·`NotificationMailOutboxEvent`)의 INSERT, 회원의 session을 끝내는
@@ -179,16 +182,19 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   2026-12-23 `backoffice_runtime`은 코드 요청과 인증 메일 기록을 읽지 않음. 바꾼 이유: 백오피스가 메일 주소로 코드 요청과 발송 상태를 봄(같은
   재검토 조건, 읽는 열만 더함). 출처 #1412, Owner 확인 2026-12-23.
   2026-12-23 `backoffice_runtime`은 회원의 session·보안 기록·계정 변경 기록을 쓰지 않음. 바꾼 이유: 백오피스가 회원의 session을 모두
-  끝냄(같은 재검토 조건, 쓰기도 열 단위로 더함). 출처 #1454, Owner 확인 2026-12-23
+  끝냄(같은 재검토 조건, 쓰기도 열 단위로 더함). 출처 #1454, Owner 확인 2026-12-23.
+  2026-12-23 `app_runtime`은 금칙어 사전에 일반 DML, `backoffice_runtime`은 권한이 없음. 바꾼 이유: 백오피스가 금칙어를 더하고 고치며
+  걸리는 닉네임을 다시 검사함(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때"와 "runtime 권한을 table별로 더 좁힐 때").
+  출처 #1435, Owner 확인 2026-12-23
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).
   실시간 platform이 runtime role에 instance마다 pool 밖 LISTEN 연결 하나를 더하며 같은 예산을 지키려고 runtime pool을 6으로
   줄였다(#1180)
-- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
   백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)·2026-12-21
-  (FAQ table과 공지는 `app_runtime` SELECT만)
+  (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)
 - pack 결정: [db.integrity.role-separation](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityrole-separation)
 
 #### db.integrity.retention-execution

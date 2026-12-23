@@ -169,6 +169,13 @@ export const RETENTION_MODEL_CATALOGUE = {
     privacyPolicyRows: [RECOVERY_EMAIL],
     rules: [atWithdrawal('delete', ['DELETE'])],
   },
+  NicknameReviewItem: {
+    group: 'G02',
+    personalData: true,
+    policyRows: ['#5'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    rules: [atWithdrawal('delete', ['DELETE'], '탈퇴한 회원의 닉네임 검토 기록')],
+  },
 
   // G03 계정 변경 기록
   AccountChangeEvent: {

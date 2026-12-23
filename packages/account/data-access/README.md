@@ -1,6 +1,6 @@
 # @repo/account-data-access
 
-회원 찾기·상세, 코드 메일과 인증 사건 읽기, 회원 session 모두 끝내기와 두 API가 함께 쓰는 메일 HMAC 함수를 담은 domain data-access
+회원 찾기·상세, 닉네임, 코드 메일과 인증 사건 읽기, 회원 session 모두 끝내기와 두 API가 함께 쓰는 메일 HMAC 함수를 담은 domain data-access
 library(`type:data-access-api`, `scope:account`)입니다. 읽기 함수, session 끝내기, 코드 요청 제한의 기본값은 백오피스 API가, HMAC 함수는 두
 API가 씁니다. library 이름·type·tag의 기준은 결정 기록
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 운영자가 회원 정보를 여는 규칙의
@@ -21,6 +21,9 @@ API가 씁니다. library 이름·type·tag의 기준은 결정 기록
     사건은 나오지 않습니다. 메일 hash의 key version을 바꾸면, 바꾼 뒤의 실패 사건은 그 회원이 다시 로그인에 성공한 뒤에 나옵니다.
   - 탈퇴한 회원은 id·종류·상태·시각만 주고 이력을 읽지 않습니다.
   - `now`는 부르는 쪽 transaction의 DB 시각입니다.
+- `member-nicknames.ts`: 탈퇴하지 않은 회원의 닉네임을 id 차례로 나눠 읽거나(`readMemberNicknamePage`) 정한 회원만 읽습니다
+  (`readMemberNicknames`). 닉네임 재검사와 검토 닫기가 씁니다. 함께 주는 `identityUpdatedAt`은 닉네임이 바뀔 때마다 바뀌는 값이고,
+  `synthetic`은 점검용 합성 계정인지입니다.
 - `code-mail-lookup.ts`: `readCodeMail(tx, subjectKey, requestLimit, now)`가 메일 주소 하나의 최근 7일 코드 요청(100건까지)과 그 메일의
   처리 상태, 목적마다 요청 제한까지의 수를 읽습니다.
   - 요청 기록과 코드 행은 사용자 API가 한 transaction에서 같은 시각으로 쓰므로 목적과 시각으로 잇습니다. 코드 행이 없는 요청은 `mail`이

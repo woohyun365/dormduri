@@ -30,6 +30,8 @@ on:
       - packages/safety/util/**
       - packages/shared/**
       - packages/support/data-access/**
+      - packages/moderation/data-access/**
+      - packages/moderation/util/**
       - packages/tsconfig/**
       - packages/eslint-config/package.json
       - package.json

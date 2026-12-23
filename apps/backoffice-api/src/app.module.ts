@@ -5,6 +5,7 @@ import { AuditModule } from './audit/audit.module.js';
 import { FaqModule } from './faq/faq.module.js';
 import { HealthController } from './health/health.controller.js';
 import { LegalModule } from './legal/legal.module.js';
+import { ModerationModule } from './moderation/moderation.module.js';
 import { NoticesModule } from './notices/notices.module.js';
 import { OperationsModule } from './operations/operations.module.js';
 import {
@@ -28,6 +29,7 @@ export class BackofficeAppModule {
         AccessControlModule,
         FaqModule,
         LegalModule,
+        ModerationModule,
         NoticesModule,
         OperationsModule,
         RetentionModule,
