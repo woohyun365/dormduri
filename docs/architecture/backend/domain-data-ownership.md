@@ -138,8 +138,7 @@ Owner-public 서비스로 얻는 DTO와 위 direct read를 혼동하지 않는�
 
 - [SQL inventory](../../../apps/api/test/architecture/testing/api-sql-inventory.fixture.ts)는 SQL asset/category를 등록한다.
   Business caller의 권한은 이 문서와 실제 transaction이 정한다. `$queryRawTyped()`도 UPDATE/DELETE일 수 있다.
-- Auth: lockout/failure/verification/mail claim/cleanup SQL은 auth 소유 상태를 변경한다. `markVerificationCodeVerified.sql`은
-  등록되어 있지만 현재 production caller가 없는 asset이며, 등록만으로 새 사용을 승인하지 않는다.
+- Auth: lockout/failure/verification/mail claim/cleanup SQL은 auth 소유 상태를 변경한다.
 - Chat: outbox claim/prune는 write, replay cursor/events/recipients와 thread metadata는 read다. Notification outbox claim도 write다.
   Retention queue claim과 access-log disposal은 write다. Matches metadata는 read, row lock은 transaction control을 포함한 read다.
 - DB time/readiness와 advisory-lock helper는 platform 기능이며 domain write 권한을 주지 않는다. SQL 등록/문자열 검사는

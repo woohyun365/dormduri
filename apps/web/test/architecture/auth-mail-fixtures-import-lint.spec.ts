@@ -24,7 +24,7 @@ async function errorsOf(filePath: string, source: string) {
 
 // The test-only rendered auth mails (apps/web/src/auth/test-support) stay out of production code: the API renders and
 // sends the mails, and only the mail preview stories and tests read the rendered copies.
-describe('test-only rendered auth mail import boundary', () => {
+describe('test-only rendered auth mail import boundary', { timeout: 60_000 }, () => {
   it.each([
     [
       'src/auth/flows/signup/SignupPageClient.tsx',

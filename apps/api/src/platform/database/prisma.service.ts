@@ -183,6 +183,9 @@ export abstract class ManagedPrismaClient
           });
         },
       }),
+      // A transaction waits for a free connection as long as any other query. Prisma's own 2 s limit is shorter than the
+      // pool's, so a short CPU stall failed requests that never started (P2028, #1428).
+      transactionOptions: { maxWait: databaseSettings.adapterConnectionTimeoutMs },
       ...(queryLogEvents ? { log: queryLogEvents } : {}),
     });
 

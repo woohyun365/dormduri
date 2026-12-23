@@ -42,6 +42,12 @@ overrides:
   # migrate and generate --sql are the regression. Remove it when a stable
   # @prisma/config declares effect 3.22.1 or newer.
   '@prisma/config>effect': 3.22.6
+  # Prisma 7.10.1 pins mysql2 3.24.4 exactly, inside the GHSA-f763-mv98-7rv9 range that 3.25.0
+  # fixes. The Prisma CLI ships in the API, backoffice API and migrate images but imports mysql2
+  # only when Prisma Studio opens a MySQL database, and this repository uses PostgreSQL. The
+  # regression is Prisma validate, migrate and generate --sql. Remove it when a stable prisma
+  # declares mysql2 3.25.0 or newer.
+  'prisma>mysql2': 3.27.0
   # GHSA-qxr8-q827-836c is fixed only in glob 14.0.6, but the docgen plugin 0.7 (^13.0.1,
   # react-docgen-typescript only) admits only glob 13. Storybook 11 names the plugin as an
   # optional peer of @storybook/react-vite and @storybook/nextjs-vite and pnpm still installs

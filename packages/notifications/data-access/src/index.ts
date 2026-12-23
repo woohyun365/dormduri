@@ -1,4 +1,10 @@
 export {
+  NOTIFICATION_OPT_OUT_BY_KIND,
+  notificationChannels,
+  type NotificationChannel,
+  type NotificationOptOut,
+} from './delivery-policy.js';
+export {
   NOTIFICATION_OUTBOX_CHANNEL_BASE,
   NOTIFICATION_OUTBOX_SIGNAL,
   notificationOutboxChannel,

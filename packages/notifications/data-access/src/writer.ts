@@ -6,6 +6,7 @@ import {
   type NotificationKind,
   type NotificationPayload,
 } from '@repo/notifications-contract';
+import { notificationChannels } from './delivery-policy.js';
 import { NOTIFICATION_OUTBOX_SIGNAL } from './outbox-signal.js';
 import type { NotificationSourceEventKey } from './source-event-key.js';
 
@@ -55,6 +56,10 @@ export async function writeNotification(
   input: NotificationWriteInput,
   options: NotificationWriteOptions,
 ): Promise<NotificationWriteResult> {
+  // This writer knows only the inbox. A kind sent elsewhere must not be lost without a word (NI-R17).
+  if (!notificationChannels(input.kind).includes('INBOX')) {
+    throw new Error(`[notifications-data-access] ${input.kind} has no inbox channel`);
+  }
   const payload = notificationPayloadSchemaByKind[input.kind].parse(input.payload);
   const inserted = await tx.userNotification.createManyAndReturn({
     data: [

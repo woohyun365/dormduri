@@ -529,17 +529,6 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'a hold is written to an existing retention case under its row lock, so the orphan case lock skips it or the writer opens a new case.',
   }),
   sqlEntry({
-    path: 'prisma/sql/markVerificationCodeVerified.sql',
-    owner: 'auth/verification',
-    category: 'db-time',
-    requiredPatterns: [
-      /SET\s+"verifiedAt"\s+=\s+CURRENT_TIMESTAMP/i,
-      /"codeExpiresAt"\s+>\s+CURRENT_TIMESTAMP/i,
-      /RETURNING\s+id/i,
-    ],
-    rationale: 'verification success timestamp and expiry are DB-time based.',
-  }),
-  sqlEntry({
     path: 'prisma/sql/notifyChannel.sql',
     owner: 'notifications/outbox, auth/sessions',
     category: 'typedsql-query',
