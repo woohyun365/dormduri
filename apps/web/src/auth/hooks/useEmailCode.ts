@@ -45,8 +45,9 @@ type Kept = Omit<
 
 /**
  * The email code step of signup, password reset, the email finding, the recovery address and the account's password
- * change: asks for a code, counts its time and the wait before another one, and checks it. An answer that comes after the member went back to the address, or after the step closed, is dropped: it belongs to an
- * address the screen no longer shows.
+ * change: asks for a code, counts its time and the wait before another one, and checks it. An answer that comes after
+ * the member went back to the address, or after the step closed, is dropped: it belongs to an address the screen no
+ * longer shows.
  */
 export function useEmailCode<Answer = never>({
   email,

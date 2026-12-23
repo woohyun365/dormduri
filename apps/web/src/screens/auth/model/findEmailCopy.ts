@@ -2,7 +2,7 @@ import { EMAIL_CODE_LENGTH } from '../../ui/model/emailCode';
 
 // The words of the email finding (Owner 2026-12-16, 2026-12-21). As at the password reset, the
 // code is asked for the typed address and the step answers the same whether or not it is a member's recovery address
-// (AU-R64), so the screen never says whether an account exists; only a right code shows the login address.
+// (AU-R160), so the screen never says whether an account exists; only a right code shows the login address.
 export const findEmailCopy = {
   title: '이메일 찾기',
   description:

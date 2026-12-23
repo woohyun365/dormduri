@@ -52,7 +52,7 @@ const bodies: Record<string, unknown> = {
   'users/me/onboarding/route.ts': { noticeKey: SERVICE_INTRO_NOTICE_KEY },
 };
 
-describe('writes outside the auth routes', () => {
+describe('writes that refuse another origin', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('finds the write routes', () => {
