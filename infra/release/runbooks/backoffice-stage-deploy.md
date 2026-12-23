@@ -302,6 +302,18 @@ Alertmanager → Slack 고정 형식으로 온다(규칙 `infra/observability/pr
 
 문의에는 요청한 회원의 다른 개인정보나 다른 회원의 정보를 옮겨 적지 않는다.
 
+## FAQ 고치기
+
+고객센터와 랜딩의 FAQ는 백오피스 `콘텐츠`의 `FAQ`에서 고친다([support-communication.md SC-R6](../../../docs/policies/support-communication.md)).
+
+1. 기능·기간·대상을 적은 질문과 답은 그 규칙을 소유한 정책 문서의 줄, 실제 화면의 이름과 맞춰 본다. 다르면 정책 문서를 따른다. 회원
+   개인정보와 개별 신고·문의의 결과는 쓰지 않는다.
+2. 새 FAQ는 초안으로 저장하고 보일 곳의 순서를 정한 뒤 게시한다. 게시 중인 FAQ는 고치면 바로 공개된 내용이 바뀐다. 게시, 게시 중인 FAQ
+   고치기, 내리기는 passkey로 다시 확인한다.
+3. 회원 화면에는 길어야 30초 뒤에 반영된다. 고객센터(`/support/faq`)와, 랜딩에도 보이는 FAQ면 랜딩을 새로 열어 확인한다.
+
+잘못 게시했으면 고치거나 내린다. 내린 FAQ는 초안으로 남고, 내린 뒤에도 30초까지는 앞 내용이 보일 수 있다.
+
 ## 비상 절차
 
 - 백오피스 host는 sshd(`ssh.socket`·`ssh.service`)를 끄고 mask했고 Lightsail 방화벽 규칙이 없다. SSM agent 연결이 끊기면 host 안으로

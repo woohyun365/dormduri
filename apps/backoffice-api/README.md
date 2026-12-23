@@ -1,7 +1,8 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리와 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 찾기와 상세, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
+열기와 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
 ## 1. 경계
@@ -16,7 +17,7 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회(§11)와 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회(§11), FAQ table 둘(§13)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
   요약은 `SupportTicket`의 상태·시각·분류 열과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
@@ -28,7 +29,8 @@
 의존 방향은 `platform` ← `audit` ← `access-control/roles` ← `admin-identity` ← `access-control` ← `legal`이다. 예외는 다른 module을
 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
 모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator, 그리고 다른 module을 import하지 않는 개인정보 요청 기한
-계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`는 `platform`·route 접근 규칙에 `audit`만 더 쓴다.
+계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`·`faq`는 `platform`·route 접근 규칙에 `audit`만 더 쓴다. `retention`은 `legal`처럼
+`access-control`의 승인 정책과 역할 store까지 쓰고, 어느 module도 `retention`을 import하지 않는다.
 
 | 모듈                                       | 책임                                                                                                                                                                              |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,6 +43,8 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 | `src/notices`                              | 공지의 초안·예약·게시·수정·내림(§9)                                                                                                                                               |
 | `src/support`                              | 문의 목록·상세·답변·해결·닫기(§10)                                                                                                                                                |
 | `src/users`                                | 회원 찾기와 상세(§11)                                                                                                                                                             |
+| `src/retention`                            | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람 요청·결정, 한 번 열기, 거부·실패의 열람 기록 짝(§12)                                                                                   |
+| `src/faq`                                  | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§13)                                                                                                                               |
 | `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
 | `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
 
@@ -58,7 +62,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할
   회수와 비밀번호 변경·재설정은 바로 끝낸다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
-  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
+  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 보존 정보의 대상 찾기·열람 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
   code 발급, 로그인한(`FULL`) session의 passkey 추가는 재인증을 요구한다(`OA-R4`). passkey 추가는 route 선언이 아니라
   `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고, `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
 - WebAuthn은 `@simplewebauthn/server`로 origin `http://localhost:4300`, RP ID `localhost`를 확인하고 user verification을
@@ -77,7 +81,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 - 세부 권한(`admin:<자원>:<행동>`)은 `@repo/shared/backoffice`, 역할 묶음은 `src/access-control/permissions.ts`가 정한다.
   DB에는 계정별 역할 부여(`AdminRoleAssignment`)만 둔다. `admin:restricted:*`(RRPD 열람·반출·hold)는
   `RETENTION_OFFICER` 하나만 갖고 다른 권한은 없다. 그 요청의 승인 권한 `admin:retention:approve`는 owner가 갖는다(`OA-R11`).
-- 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지(§9)·FAQ 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의·
+- 역할은 owner·`AUDITOR`·`LEGAL_EDITOR`·`LEGAL_APPROVER`·`CONTENT_EDITOR`(공지(§9)·FAQ(§13) 편집·게시)·`SUPPORT_OPERATOR`(문의·신고·이의·
   회원 운영과 운영 요약)·`RETENTION_OFFICER`(RRPD 열람·반출·보존 요청)다. `CONTENT_EDITOR`에는 회원 개인정보를 여는 권한(`admin:support:*`·`admin:report:*`·`admin:appeal:*`·
   `admin:user:*`·`admin:moderation:*`·`admin:operations:read`)이 없고 owner는 모든 운영 권한을 갖는다(`OA-R9`, `permissions.spec.ts`). 운영 권한에 route를 붙이는 것은
   그 업무 module이다.
@@ -85,15 +89,16 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   대상을 읽고, 받은 기록 함수를 응답 전에 부른다. 감사 행(`TARGET_VIEW`, 대상 종류·id, 업무 목적 code)이
   실패하면 읽기도 rollback되고 응답하지 않는다. 같은 운영자의 열람은 한 번에 하나씩 세고, 지난 1시간 대상 열람이 30건을 넘으면 그 뒤 열람마다 commit이 끝난 다음
   `backoffice_security_events_total{event="bulk_target_view"}`가 늘고 경보 `BackofficeBulkTargetView`가 울린다(`OA-R12`). 대상
-  종류는 `SUPPORT_TICKET`·`REPORT_CASE`·`USER_ACCOUNT`이고 다른 종류는 그것을 여는 module이 enum과 함께 더한다.
+  종류는 `SUPPORT_TICKET`·`REPORT_CASE`·`USER_ACCOUNT`이고 다른 종류는 그것을 여는 module이 enum과 함께 더한다. RRPD 열람은 `TARGET_VIEW` 대신 자기
+  감사 행과 `RetentionAccessLog`로 남고, 같은 1시간 30건 event를 연 대상 수로 센다(§12).
 - 전역 guard(`AdminAccessGuard`)는 접근 규칙(`@PublicRoute`·`@SessionRoute`·`@RequirePermission`)이 없는 route를 거부한다.
   모든 route와 규칙은 `test/architecture/route-access-table.spec.ts`의 표와 같아야 한다. 새 route는 규칙과 표 행을 함께 더한다.
 - 역할 부여·회수는 승인 요청(`/access/requests`)을 거친다. 이 경로는 역할 요청(`ROLE_GRANT`·`ROLE_REVOKE`)만 내고 결정하며,
-  같은 table의 법적 문서 요청은 `/legal/requests`만 다룬다(§8). 결정자는 요청자와 달라야 하고, 승인 권한을 가진 활성 계정이
+  같은 table의 법적 문서 요청은 `/legal/requests`(§8), 보존 정보 열람 요청은 `/retention/requests`(§12)만 다룬다. 결정자는 요청자와 달라야 하고, 승인 권한을 가진 활성 계정이
   요청자 하나뿐일 때만 사유를 적어 자기 요청을 승인할 수 있다(`OA-R9`). 그 수는 결정 때 센다. 승인자는 화면에서 본 내용
   digest를 보내고, 결정은 digest와 대기 상태를 조건으로 한 UPDATE라 한 번만 된다. 요청은 7일 뒤 만료되고, 목록은 기한이
-  지난 대기 요청을 결정 시도 전에도 `EXPIRED`로 보인다. 마지막 승인 계정의 owner 역할 회수와 비활성화는 거부한다. 역할 변경과
-  법적 문서(§8) 가운데 어느 종류든 그 종류의 승인 계정을 요청자 하나만 남기는 비활성화도 거부하고, 그 승인 역할(owner·`LEGAL_APPROVER`)은
+  지난 대기 요청을 결정 시도 전에도 `EXPIRED`로 보인다. 마지막 승인 계정의 owner 역할 회수와 비활성화는 거부한다. 역할 변경,
+  법적 문서(§8), 보존 정보 열람(§12) 가운데 어느 종류든 그 종류의 승인 계정을 요청자 하나만 남기는 비활성화도 거부하고, 그 승인 역할(owner·`LEGAL_APPROVER`)은
   승인 요청으로 먼저 회수한다(owner 역할은 대상 운영자도 결정할 수 있다). DB CHECK가 상태·결정자·자기 승인 표시의 짝을 지킨다.
 - 감사 목록과 승인 요청 목록은 최신순이고 한 번에 `limit`(최대 100)행이다. 다음 page는 응답 `nextPage`의 마지막 행 시각과
   id(`beforeTime`·`beforeId`)로 받는다. 한 transaction의 감사 행은 시각이 같아 id가 순서를 정한다.
@@ -175,7 +180,8 @@ Integration은 global setup이 운영과 같은 `bootstrap-roles.sql`로 group r
 migration과 grant 표를 적용한 뒤 앱을 백오피스 LOGIN user로 띄운다. 그래서 모든 query가 운영 권한 아래에서 돈다. Admin URL은
 `DORMDURI_BACKOFFICE_INTEGRATION_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`이고 loopback이 아니면
 `DORMDURI_BACKOFFICE_INTEGRATION_DISPOSABLE_DATABASE=yes`가 있어야 돈다. Passkey는 `test/support/software-authenticator.ts`의
-software authenticator(ES256, `none` attestation)가 응답한다. CI는 `.github/workflows/ci.yml`의 db profile job이 `backoffice-api` 행으로 이 순서를 돌린다(schema migrate와 준비 뒤 각 target을 Nx task로).
+software authenticator(ES256, `none` attestation)가 응답한다. 보존 정보 suite(`retention-disclosure`)는 `test/support/retained-data.ts`가 그
+실행에서 만든 key로 봉투를 만들어 넣고 disclosure LOGIN user로 연다. CI는 `.github/workflows/ci.yml`의 db profile job이 `backoffice-api` 행으로 이 순서를 돌린다(schema migrate와 준비 뒤 각 target을 Nx task로).
 
 ```sh
 pnpm db:up
@@ -290,3 +296,70 @@ pnpm backoffice-api:test:integration:prepared
 - 응답: 메일 hash는 앞 8자만 준다. 요청 IP·browser hash와 단과대·출생 연도 값은 DB 권한부터 없다. 탈퇴한 회원은 id·종류·상태·시각만
   준다. `codeMail`은 코드 메일 조회가 생기기 전까지 `null`이다.
 - 회원 읽기와 감사 행은 한 transaction이고, 감사 행이 잡는 열람 lock을 짧게 하려고 회원을 먼저 읽는다. 감사가 실패하면 응답하지 않는다.
+
+## 12. 보존 정보 열람
+
+탈퇴한 회원의 제한 보존 개인정보(RRPD)를 찾고, 승인을 받아 한 번 여는 route다. 규칙 원본은
+[운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R11`)과 [보존 정책](../../docs/policies/data-retention.md)(`DR-R5`)이고, 이
+API는 `src/retention`이 한다. 봉투·식별 HMAC·payload parser는 `@repo/retention-data-access`가 소유한다.
+
+- 접속: RRPD는 `retention_disclosure` 연결로만 읽고, 이 연결은 하나뿐이다. 설정(§6)이 없는 환경에서도 route는 있고, 찾기·요청·열기는
+  `internal_error`로 끝나며 아래 timer는 아무 일도 하지 않는다. 승인 요청과 감사는 `backoffice_runtime` 연결로 쓴다. 두 연결은 권한이 다른
+  계정이라 한 transaction으로 묶을 수 없다.
+
+| route                                                          | 권한                                                              | 재인증 |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- | ------ |
+| `POST /retention/lookups/identities`·`…/vault-objects`         | `admin:restricted:retained-vault-read`                            | 필요   |
+| `GET /retention/requests`·`GET /retention/requests/:requestId` | 위 권한이나 `admin:retention:approve`                             | 없음   |
+| `POST /retention/requests`                                     | 위 권한. 반출을 넣으면 `admin:restricted:retained-vault-export`도 | 필요   |
+| `POST /retention/requests/:requestId/approve`·`…/reject`       | `admin:retention:approve`                                         | 필요   |
+| `POST /retention/requests/:requestId/cancel`·`…/open`          | `admin:restricted:retained-vault-read`, 요청한 운영자만           | 필요   |
+
+- 찾기: 탈퇴 회원 email이나 식별 정보 id로 식별 정보를, 식별 정보와 종류나 보관 기록 id로 보관 기록을 찾는다. 암호문 열은 고르지 않고 id·탈퇴나
+  보관 시각·종류·보존 기한·풀리지 않은 hold의 사유만 답한다. 찾은 대상마다 감사 `RETENTION_LOOKUP` 행 하나(없으면 대상 없는 행
+  하나)를 commit한 뒤에 답한다. 입력 email은 감사·log·URL에 남기지 않는다. 열 수 없는 보관 기록(내용이 없거나 사람 확인으로 넘긴 것)은
+  나오지 않고, 식별 정보와 이어지지 않은 보관 기록은 그 id로만 찾는다.
+- 요청: 사유 code·근거 문서 번호·한 종류의 대상 id(1000개까지)와, 식별 정보면 열 항목(`EMAIL`·`ORIGINAL_USER_ID`)을 받는다. 자유 문장은 받지
+  않는다. 대상이 하나라도 없거나 열 수 없으면(parser가 아직 없는 `CHAT_MESSAGE_SEGMENT` 포함) `invalid_request`이고, 같은 내용의 대기 요청이
+  있으면 `conflict`다. 보관 기록의 종류별 수는 요청의 감사 행 metadata(`count_<종류>`)에 남고 목록·상세가 그 값을 보인다. 승인자는
+  찾기를 할 수 없어 이 수로 판단한다. 감사 행이 보존 기간 뒤 지워진 요청은 종류별 수가 비어 있다.
+- 결정: §4의 승인 규칙을 그대로 쓴다. 1인 예외의 사유는 근거 문서 번호로 갈음하고, 거절 사유는 정한 code다. 요청자는 자기 요청을 거절하지
+  못하고 취소한다. 요청한 계정이 활성이 아니면 결정은 `conflict`다.
+- 열기: 승인 뒤 24시간 안에 요청한 운영자가 한 번만 연다. 차례는 ① disclosure 연결을 잡고(2초 안에 못 잡으면 승인을 쓰지 않고 끝남) ②
+  승인을 쓴 것으로 표시하고(`consumedAt`) 사유 code·대상 종류와 수·반출 여부가 든 감사 `RETENTION_DISCLOSE` 행을 commit한 뒤 ③
+  대상을 읽어 풀고 대상마다 `RetentionAccessLog` 행을 commit하고 ④ 답한다. 쓴 승인은 뒤가 실패해도 되돌리지 않는다. 풀지 못한
+  대상(그 사이 지워짐, key 없음)은 `unavailable`로 답하고 `DENIED`로 남긴다. 지난 1시간에 연 대상이 30건을 넘으면 `backoffice_security_events_total{event="bulk_target_view"}`가 는다(`OA-R12`).
+- 거부와 실패: 감사 행의 metadata `cause`는 `not_requester`·`not_approved`·`already_opened`·`approval_expired`·`request_expired`·
+  `open_failed`·`interrupted`다. 이런 행과 거절·취소 행마다 대상 하나에 `RetentionAccessLog` `DENIED` 행 하나가 짝이고, 짝은 응답 전에 한 번 써
+  본다. 10분마다 도는 timer가 ⓐ 7일 안에 결정하지 않은 요청, 승인 뒤 24시간 동안 열지 않은 요청, 승인만 쓰고 결과가 없는 열기를 system
+  행위자의 행으로 남기고 ⓑ 지난 30일의 행 가운데 짝이 없는 대상을 채운다. Gauge `backoffice_disclosure_missing_records`는 채우지 못한
+  대상 수, `backoffice_disclosure_records_last_success_timestamp_seconds`는 남은 것 없이 끝난 마지막 실행 시각이다.
+- 새어 나감 방지: 모든 응답은 `no-store`이고, 풀린 값과 email은 log·감사·오류에 넣지 않는다. 풀기 오류는 원문을 담을 수 있어 이유 없이
+  `unavailable`로만 답한다.
+
+## 13. FAQ
+
+FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communication.md)(`SC-R6`)이고, 회원과 방문자가 읽는 길과 30초 cache는
+[사용자 API support README](../api/src/support/README.md)가 소유한다. 이 API(`src/faq`)는 FAQ를 쓴다. 운영 절차는
+[백오피스 단계 배포 runbook](../../infra/release/runbooks/backoffice-stage-deploy.md#faq-고치기)이다.
+
+- 권한: 목록과 상세는 `admin:faq:edit`나 `admin:faq:publish`, 초안 만들기·저장과 문의 수는 `admin:faq:edit`, 게시·내림·게시 중 수정은
+  `admin:faq:publish`와 재인증이다(`OA-R4`). 두 권한은 `CONTENT_EDITOR`와 `OWNER`가 함께 갖고 승인 요청은 없다.
+- 상태는 `published` 하나다. 게시 중인 FAQ에는 초안이 따로 없어, 고치면 공개된 내용이 바뀐다. 그래서 초안 저장
+  (`PUT /faq/articles/:articleId`)과 게시 중 수정(`PUT /faq/articles/:articleId/published`)이 다른 route이고, 상태가 맞지 않으면
+  `conflict`다. 내린 FAQ는 다시 초안이다. FAQ를 지우는 route는 없다.
+- 쓰기: 모든 요청이 읽은 `updatedAt`을 `expectedUpdatedAt`으로 돌려보낸다. 조치마다 한 transaction에서 그 시각과 상태를 조건으로 한
+  UPDATE, 노출 위치, 감사 행을 함께 쓴다. 그사이 저장됐거나 동시에 온 두 쓰기 가운데 진 쪽은 `conflict`이고 감사 행도 남지 않는다. 시계가
+  나아가지 않아도 `updatedAt`은 쓸 때마다 늦어진다.
+- 노출 위치: 고객센터와 랜딩마다 순서 하나(0~9,999)이고, 없는 위치에는 보이지 않는다. 저장은 보낸 위치 목록으로 바꾼다. 위치가 없는 FAQ의
+  게시는 화면이 막고 API는 받는다. 그런 FAQ는 어디에도 보이지 않는다.
+- 목록: page가 없다. 위치를 고르면 그 위치의 순서, 고르지 않으면 고객센터 순서 → 랜딩에만 있는 것 → 위치가 없는 것이다. 답은 상세만 준다.
+- id: 처음 문안의 id는 글자(`support-signup-eligibility` 같은 모양)이고 새 FAQ는 UUID다. route는 둘 다 받는다.
+- 문의 수(`GET /faq/inquiry-stats`): 최근 7·30·90일에 받은 문의를 분류마다, 그리고 회원이 문의 전에 마지막으로 펼친 FAQ마다 센다. 분류·만든
+  시각·출발 FAQ 열만 읽고 회원과 글은 읽지 않아 열람 감사를 쓰지 않는다. 만든 시각으로 시작하는 index는 두지 않는다. FAQ 목록을 열 때만
+  도는 조회이고 보유기간이 지난 문의는 지워진다. 문의가 쌓여 이 조회가 느려지면 그때 더한다.
+- 감사: `FAQ_DRAFT_CREATE`·`FAQ_DRAFT_UPDATE`·`FAQ_PUBLISH`·`FAQ_PUBLISHED_UPDATE`·`FAQ_WITHDRAW`이고 대상은 `SUPPORT_FAQ_ARTICLE`과 FAQ
+  id다. metadata는 분류, 게시 여부, 두 위치의 순서만 담고 질문과 답은 담지 않는다(`OA-R7`).
+- 회원 화면 반영: 길어야 30초 뒤다(사용자 API cache). 이 API는 사용자 API에 알리지 않는다.
+- DB 권한: `SupportFaqArticle`은 SELECT·INSERT·UPDATE, `SupportFaqPlacement`는 SELECT·INSERT·UPDATE·DELETE다. 지우는 요청이 없어 글의
+  DELETE는 없다.
