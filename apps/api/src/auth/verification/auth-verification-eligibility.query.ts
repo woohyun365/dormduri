@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../platform/database/prisma.service.js';
+import { isRegistrationBlocked } from '../../retention/registration-blocks/registration-block.repository.js';
 
 @Injectable()
 export class AuthVerificationEligibilityQuery {
@@ -12,6 +13,12 @@ export class AuthVerificationEligibilityQuery {
     });
 
     return Boolean(existingUser);
+  }
+
+  /** The email of a withdrawn account that cannot open a new account yet (incident-enforcement.md IE-R5). */
+  async signupBlocked(emailNormalized: string): Promise<boolean> {
+    const now = await this.prisma.getDatabaseNow();
+    return isRegistrationBlocked(this.prisma, { email: emailNormalized, now });
   }
 
   async passwordResetEligible(emailNormalized: string): Promise<boolean> {

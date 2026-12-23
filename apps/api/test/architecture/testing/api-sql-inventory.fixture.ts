@@ -236,6 +236,22 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'retention access-log disposal deletes bounded rows three years after access and records the count in the same statement; a log row is never updated, so it takes no row lock (the worker has no UPDATE grant there).',
   }),
   sqlEntry({
+    path: 'prisma/sql/disposeEndedRegistrationBlocks.sql',
+    owner: 'retention/application',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /FROM\s+"RegistrationBlock"/i,
+      /"blockedUntil"\s+<=\s+\$1/i,
+      /ORDER\s+BY\s+"blockedUntil"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"RegistrationBlock"\s+block\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'registration-block disposal deletes bounded blocks once they end, with the email hash they kept, and records the count in the same statement; a block row is never updated, so it takes no row lock (the worker has no UPDATE grant there).',
+  }),
+  sqlEntry({
     path: 'prisma/sql/disposeOldDataDisposalRecords.sql',
     owner: 'retention/application',
     category: 'worker-claim',

@@ -4,6 +4,7 @@ import {
   disposeDueRetainedIdentities,
   disposeDueRetainedVaultObjects,
   disposeDueRetentionAccessLogs,
+  disposeEndedRegistrationBlocks,
   disposeOldDataDisposalRecords,
   disposeOrphanRetentionCases,
   findOldestOrphanRetentionCase,
@@ -153,6 +154,21 @@ export const RETENTION_CORE_DISPOSAL_TASKS: readonly RetentionDisposalTask[] = [
         select: { logRetentionHoldUntil: true },
       });
       return oldest?.logRetentionHoldUntil ?? null;
+    },
+  ),
+  new RetentionCoreDisposalTask(
+    'registration-block',
+    (tx, { now, limit, task }) =>
+      tx.$queryRawTyped<disposeEndedRegistrationBlocks.Result>(
+        disposeEndedRegistrationBlocks(now, limit, task),
+      ),
+    async ({ tx, now }) => {
+      const oldest = await tx.registrationBlock.findFirst({
+        where: { blockedUntil: { lte: now } },
+        orderBy: [{ blockedUntil: 'asc' }, { id: 'asc' }],
+        select: { blockedUntil: true },
+      });
+      return oldest?.blockedUntil ?? null;
     },
   ),
   new RetentionCoreDisposalTask(

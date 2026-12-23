@@ -38,8 +38,10 @@ import type { AuthPasswordPolicyService } from '../../auth/credentials/password-
 import type { AuthPasswordHasher } from '../../auth/application/auth-password-hasher.service.js';
 import type { AuthRegistrationMetricsService } from './auth-registration-metrics.service.js';
 import { appendAccountChangeEvent } from '../../accounts/events/account-change-event.writer.js';
+import { isRegistrationBlocked } from '../../retention/registration-blocks/registration-block.repository.js';
 
 const SIGNUP_COLLEGE_UNAVAILABLE = 'AUTH_SIGNUP_COLLEGE_UNAVAILABLE';
+const SIGNUP_EMAIL_BLOCKED = 'AUTH_SIGNUP_EMAIL_BLOCKED';
 
 interface AuthSignupOwnerDeps {
   prisma: PrismaService;
@@ -98,7 +100,7 @@ export async function signup(
     deps.registrationMetrics?.recordFinalAdmission('grant_required');
     if (
       !resolvedGrant &&
-      (await isRegisteredWithUsedGrant(deps, verificationGrant, emailNormalized))
+      (await isRegisteredOrBlockedWithUsedGrant(deps, verificationGrant, emailNormalized))
     ) {
       return authFailures.emailAlreadyRegistered();
     }
@@ -193,6 +195,11 @@ export async function signup(
         input.legalAcceptances,
         emailVerifiedAt,
       );
+      // The place where a registered email fails its unique key: a blocked one gets the same answer (IE-R5).
+      if (await isRegistrationBlocked(tx, { email: emailNormalized, now: emailVerifiedAt })) {
+        throw new Error(SIGNUP_EMAIL_BLOCKED);
+      }
+
       // The account, its credential, profile basics and identities commit together with the account change
       // record (D-ADB2·D-ADB3).
       const createdUser = await tx.userAccount.create({
@@ -305,10 +312,13 @@ export async function signup(
         return authFailures.nicknameAlreadyTaken();
       }
     }
+    if (error instanceof Error && error.message === SIGNUP_EMAIL_BLOCKED) {
+      return authFailures.emailAlreadyRegistered();
+    }
     if (error instanceof Error && error.message === SIGNUP_VERIFICATION_GRANT_UNAVAILABLE) {
       deps.credentialMetrics?.recordSensitiveMutation('signup', 'stale');
       // A simultaneous submission with the same grant consumed it first and created the account.
-      if (await isRegisteredWithUsedGrant(deps, verificationGrant, emailNormalized)) {
+      if (await isRegisteredOrBlockedWithUsedGrant(deps, verificationGrant, emailNormalized)) {
         return authFailures.emailAlreadyRegistered();
       }
       return authFailures.signupVerificationRequired();
@@ -328,8 +338,9 @@ export async function signup(
 
 // A resubmission after the signup finished in another tab carries a grant that the signup consumed or that a
 // newer code superseded. Its holder proved control of the address, so an existing account for it is reported
-// as registered rather than asking for verification again.
-async function isRegisteredWithUsedGrant(
+// as registered rather than asking for verification again. An address that may not open a new account yet gets the same
+// answer (incident-enforcement.md IE-R5).
+async function isRegisteredOrBlockedWithUsedGrant(
   deps: Pick<AuthSignupOwnerDeps, 'prisma' | 'verificationService'>,
   verificationGrant: string | null,
   emailNormalized: string,
@@ -348,5 +359,9 @@ async function isRegisteredWithUsedGrant(
     where: { emailNormalized },
     select: { id: true },
   });
-  return user !== null;
+  if (user !== null) {
+    return true;
+  }
+  const now = await deps.prisma.getDatabaseNow();
+  return isRegistrationBlocked(deps.prisma, { email: emailNormalized, now });
 }

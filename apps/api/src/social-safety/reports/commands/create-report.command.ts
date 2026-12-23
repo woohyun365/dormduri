@@ -28,6 +28,7 @@ import {
 } from '../repositories/report.repository.js';
 import { ReportTargetContextResolver } from '../resolvers/report-target-context.resolver.js';
 import { ReportRetentionReferenceService } from '../retention/report-retention-reference.service.js';
+import { requestHoldForWithdrawnTargetTx } from '../../retention/safety-retention-request.repository.js';
 
 interface IntakeResult {
   report: ReportCaseRecord;
@@ -174,6 +175,11 @@ export class CreateReportCommand {
           eventType: 'RETENTION_REFERENCE_RECORDED',
           metadata: retention,
           now,
+        });
+        await requestHoldForWithdrawnTargetTx(tx, {
+          reportCaseId: report.id,
+          targetUserId: report.targetUserId,
+          requestedAt: now,
         });
 
         const receipt = await this.notificationService.appendReporterReceipt(tx, {

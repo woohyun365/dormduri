@@ -9,6 +9,7 @@ import { PrismaModule } from '../platform/database/prisma.module.js';
 import { ProfilesModule } from '../profiles/profiles.module.js';
 import { RetentionModule } from '../retention/retention.module.js';
 import { SeasonParticipantsModule } from '../season-participants/season-participants.module.js';
+import { safetyRetentionRequestTask } from '../social-safety/retention/safety-retention-request.task.js';
 import { SocialSafetyModule } from '../social-safety/social-safety.module.js';
 import { SUPPORT_TICKET_DISPOSAL_TASKS } from '../support/retention/support-ticket-disposal.tasks.js';
 import { SupportModule } from '../support/support.module.js';
@@ -93,10 +94,11 @@ import { RetentionSweepScheduler } from './retention-sweep.scheduler.js';
       // Each data owner hands its disposal tasks over here; auth and support read only the retention contract.
       provide: RETENTION_SWEEP_TASKS,
       useFactory: (retentionSweep: RetentionSweepPort, authTasks: AuthRetentionDisposalTasks) =>
-        buildRetentionSweepTasks(retentionSweep, [
-          ...authTasks.all,
-          ...SUPPORT_TICKET_DISPOSAL_TASKS,
-        ]),
+        buildRetentionSweepTasks(
+          retentionSweep,
+          [safetyRetentionRequestTask],
+          [...authTasks.all, ...SUPPORT_TICKET_DISPOSAL_TASKS],
+        ),
       inject: [RETENTION_SWEEP_PORT, AuthRetentionDisposalTasks],
     },
     LifecycleSweepService,

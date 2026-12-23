@@ -1,9 +1,17 @@
 -- Deletes vault objects whose disposeAfter has passed (holds go with them) and adds the count to today's
--- DataDisposalRecord row in the same statement. $1 now, $2 limit, $3 task name.
+-- DataDisposalRecord row in the same statement. An object of a member a waiting hold request names stays until the
+-- request is done. $1 now, $2 limit, $3 task name.
 WITH target AS (
   SELECT id, "disposeAfter" AS basis
-  FROM "RetainedVaultObject"
+  FROM "RetainedVaultObject" held_object
   WHERE "disposeAfter" <= $1
+    AND NOT EXISTS (
+      SELECT 1
+      FROM "RetainedIdentity" anchor
+      JOIN "SafetyRetentionRequest" request ON request."targetUserId" = anchor."originalUserId"
+      WHERE anchor.id = held_object."subjectRetainedIdentityId"
+        AND request.kind = 'HOLD_PLACE'
+    )
   ORDER BY "disposeAfter" ASC, id ASC
   LIMIT $2::int
   FOR UPDATE SKIP LOCKED

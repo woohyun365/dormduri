@@ -48,6 +48,9 @@ describe('signup command', () => {
     verificationCode: {
       updateMany: vi.fn(),
     },
+    registrationBlock: {
+      findFirst: vi.fn(),
+    },
     $queryRawTyped: vi.fn(),
   };
   const verificationService = {
@@ -127,6 +130,7 @@ describe('signup command', () => {
     prisma.legalAcceptanceRecord.createMany.mockResolvedValue({ count: 4 });
     prisma.$queryRawTyped.mockResolvedValue([{ id: 'code-1' }]);
     prisma.verificationCode.updateMany.mockResolvedValue({ count: 1 });
+    prisma.registrationBlock.findFirst.mockResolvedValue(null);
     prisma.runSerializableTransaction.mockImplementation((callback: (tx: unknown) => unknown) =>
       callback({
         $queryRawTyped: prisma.$queryRawTyped,
@@ -136,6 +140,7 @@ describe('signup command', () => {
         legalDocumentVersion: { findMany: prisma.legalDocumentVersion.findMany },
         legalAcceptanceRecord: { createMany: prisma.legalAcceptanceRecord.createMany },
         verificationCode: { updateMany: prisma.verificationCode.updateMany },
+        registrationBlock: prisma.registrationBlock,
       }),
     );
     verificationService.resolveVerificationGrant.mockResolvedValue(resolvedGrant);
@@ -541,6 +546,7 @@ describe('signup command', () => {
             $queryRawTyped: prisma.$queryRawTyped,
             collegeMaster: { findFirst: prisma.collegeMaster.findFirst },
             userAccount: { create: prisma.userAccount.create },
+            registrationBlock: prisma.registrationBlock,
             accountChangeEvent: prisma.accountChangeEvent,
             legalDocumentVersion: { findMany: prisma.legalDocumentVersion.findMany },
             legalAcceptanceRecord: { createMany: prisma.legalAcceptanceRecord.createMany },
@@ -724,6 +730,18 @@ describe('signup command', () => {
       'SIGNUP',
       'test@kangwon.ac.kr',
     );
+    expect(prisma.userAccount.create).not.toHaveBeenCalled();
+    expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
+  });
+
+  it('재가입이 제한된 이메일은 계정을 만들지 않고 가입됨으로 답한다', async () => {
+    prisma.registrationBlock.findFirst.mockResolvedValue({ id: 'block-1' });
+
+    await expect(signup(deps as never, input, verificationGrant)).resolves.toMatchObject({
+      success: false,
+      code: 'AUTH_EMAIL_ALREADY_REGISTERED',
+    });
+
     expect(prisma.userAccount.create).not.toHaveBeenCalled();
     expect(sessionService.appendPreparedSession).not.toHaveBeenCalled();
   });
