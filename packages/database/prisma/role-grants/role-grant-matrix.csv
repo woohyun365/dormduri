@@ -38,6 +38,12 @@ ReportCaseEvent,app_readonly,SELECT,-secret -content
 Sanction,app_runtime,SELECT,
 Sanction,retention_worker,SELECT,id targetUserId kind endsAt revokedAt createdAt
 Sanction,app_readonly,SELECT,-secret -content
+SafetyRetentionRequest,app_runtime,INSERT,
+SafetyRetentionRequest,retention_worker,SELECT DELETE,
+SafetyRetentionRequest,app_readonly,SELECT,-secret -content
+RegistrationBlock,app_runtime,SELECT,id emailHash blockedUntil
+RegistrationBlock,retention_worker,SELECT INSERT DELETE,
+RegistrationBlock,app_readonly,SELECT,-secret -content
 ParticipantVisibilityHold,app_readonly,SELECT,-secret -content
 ContentMeasure,app_runtime,SELECT,
 ContentMeasure,retention_worker,SELECT,id targetUserId status createdAt
@@ -95,8 +101,15 @@ UserNotification,retention_worker,SELECT,id readAt createdAt
 UserNotification,retention_worker,DELETE,
 UserNotification,backoffice_runtime,SELECT,id recipientUserId sourceEventKey
 UserNotification,backoffice_runtime,INSERT,
-ModerationTerm,app_runtime,SELECT INSERT UPDATE DELETE,
+ModerationTerm,app_runtime,SELECT,
+ModerationTerm,backoffice_runtime,SELECT INSERT,
+ModerationTerm,backoffice_runtime,UPDATE,matchMode surface isActive updatedAt
 ModerationTerm,app_readonly,SELECT,-secret -content
+NicknameReviewItem,backoffice_runtime,SELECT INSERT,
+NicknameReviewItem,backoffice_runtime,UPDATE,status closedAt operatorAuditEventId dismissedIdentityUpdatedAt dismissedTermIds updatedAt
+NicknameReviewItem,retention_worker,SELECT,userId
+NicknameReviewItem,retention_worker,DELETE,
+NicknameReviewItem,app_readonly,SELECT,-secret -content
 ChatRealtimeOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 ChatRealtimeOutboxEvent,app_readonly,SELECT,-secret -content
 ChatRealtimeOutboxEvent,retention_worker,INSERT DELETE,
@@ -140,7 +153,7 @@ AccountChangeEvent,backoffice_runtime,INSERT,id userId type actorType operatorAu
 AccountChangeEvent,app_readonly,SELECT,-secret -content
 UserDisplayIdentity,app_runtime,SELECT INSERT UPDATE DELETE,
 UserDisplayIdentity,retention_worker,SELECT UPDATE,
-UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized
+UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized updatedAt
 UserDisplayIdentity,app_readonly,SELECT,-secret -content
 UserAcademicIdentity,app_runtime,SELECT INSERT UPDATE DELETE,
 UserAcademicIdentity,retention_worker,SELECT DELETE,

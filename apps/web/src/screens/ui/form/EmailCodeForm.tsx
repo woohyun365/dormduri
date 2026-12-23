@@ -27,8 +27,9 @@ export function submitUnlessLocked(action: () => void, locked: boolean) {
   };
 }
 
-// The code step signup, password reset and the account's password change share (D-AS2): the address the code went to
-// is a value and the code is the field, with the time the code has left under it and the resend button beside it.
+// The code step signup, password reset, the email finding, the recovery address and the account's password change share
+// (D-AS2): the address the code went to is a value and the code is the field, with the time the code has left under it
+// and the resend button beside it.
 export function EmailCodeForm({
   code,
   addressLabel,

@@ -30,11 +30,15 @@ export class AuthVerificationUseCases {
       return authFailures.invalidKnuEmail();
     }
 
-    const userExists = await this.verificationEligibilityQuery.signupUserExists(emailNormalized);
+    // A blocked email is handled like a registered one: the same answer, and no code goes out. Both are always read.
+    const [userExists, blocked] = await Promise.all([
+      this.verificationEligibilityQuery.signupUserExists(emailNormalized),
+      this.verificationEligibilityQuery.signupBlocked(emailNormalized),
+    ]);
 
     const result = await this.verificationService.maybeSendSignupCode(
       emailNormalized,
-      userExists,
+      userExists || blocked,
       requestIpOrContext,
     );
     // The success answer is the same whether a code went out (no account enumeration), so the step counts it.

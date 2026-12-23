@@ -45,8 +45,8 @@ groups:
           summary: 만든 지 1년이 넘도록 닫히지 않은 문의가 있습니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
-      # 나이는 파기 조회와 같은 제외 조건으로 잰다: 끝나지 않은 신고·법적 보존으로 남긴 행은 세지 않는다. 꺼진 작업도
-      # retention_sweep이 나이를 계속 낸다.
+      # 나이는 파기 조회와 같은 제외 조건으로 잰다: 끝나지 않은 신고·법적 보존으로 남긴 행은 세지 않는다. 처리하지 못한 보류
+      # 요청 때문에 파기를 건너뛴 anchor·보관 객체는 센다(요청이 밀린 것을 알린다). 꺼진 작업도 retention_sweep이 나이를 계속 낸다.
       - alert: RetentionTaskOverdue
         expr: max by (task) (api_retention_task_overdue_seconds) > 86400
         for: 0m

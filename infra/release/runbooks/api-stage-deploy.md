@@ -34,7 +34,7 @@ host의 one-off container가 한다.
 - API 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 api 목록)는 API Dockerfile이 복사하는 경로(`apps/api/**`, `packages/database/**`,
   `packages/legal/contract/**`, `packages/legal/util/**`, `packages/profile/contract/**`, `packages/profile/util/**`,
   `packages/account/contract/**`, `packages/account/data-access/**`, `packages/notifications/contract/**`, `packages/notifications/data-access/**`, `packages/retention/data-access/**`,
-  `packages/safety/contract/**`, `packages/safety/util/**`, `packages/shared/**`, `packages/support/data-access/**`,
+  `packages/safety/contract/**`, `packages/safety/util/**`, `packages/shared/**`, `packages/support/data-access/**`, `packages/moderation/data-access/**`, `packages/moderation/util/**`,
   `packages/tsconfig/**`,
   `packages/eslint-config/package.json`, root lockfile·workspace 파일,
   `apps/api/docker/**`, `infra/database/*.sh`·`infra/database/README.md`), `.dockerignore`, 관측 설정 image가 복사하는 운영 관측 설정(`infra/observability/Dockerfile`
@@ -199,6 +199,17 @@ ROLLBACK;
 단과대 수와 활성 수는 `colleges`(`packages/profile/contract` catalog의 수), 활성 생활관은 `dormitories`, 활성 `REFERENCE` term은
 `moderationTerms - deactivatedModerationTerms`다(manifest 항목이 모두 활성인 지금 기준. 운영자 `OPERATIONS` term이 같은 항목을 가지면
 그만큼 적다). `rollback`은 이 단계를 돌지 않고 이미 넣은 행을 되돌리지 않는다.
+
+기본 사전의 말·방식·자리가 바뀐 배포는 이미 쓰는 닉네임을 저절로 다시 검사하지 않는다. 배포 뒤 백오피스에서 닉네임 '다시 검사'를 한 번
+돌린다([백오피스 API README §14](../../../apps/backoffice-api/README.md#14-금칙어와-닉네임-검토)).
+
+닉네임 검토 기록을 지우지 않는 묶음(migration `20261223090000_nickname_review_and_term_actions` 전에 build)으로 되돌렸으면, 그동안 탈퇴한 회원의 검토 기록이
+남는다. 다시 새 묶음을 올린 뒤 사람 조회 user로 아래 수를 보고, 0이 아니면 그 행을 지우는 migration을 배포한다([data-retention.md](../../../docs/policies/data-retention.md) #5).
+
+```sql
+SELECT count(*) FROM "NicknameReviewItem" item
+  JOIN "UserAccount" account ON account.id = item."userId" WHERE account."deletedAt" IS NOT NULL;
+```
 
 ## 대기 실행
 

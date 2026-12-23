@@ -10,10 +10,14 @@ import type {
   RetentionWorkerPrismaService,
 } from '../../platform/database/prisma.service.js';
 import { createDeletionArchiveJobsTx } from '../../retention/archive-jobs/create-deletion-archive-jobs.command.js';
+import { createRegistrationBlockTx } from '../../retention/registration-blocks/registration-block.repository.js';
 import { createRetainedIdentitySnapshotTx } from '../../retention/retained-identities/create-retained-identity-snapshot.command.js';
 import type { SeasonContextPort } from '../../seasons/ports/season-context.port.js';
 import { recordDisplayIdentityNicknameChangeAuditTx } from '../../profiles/identity/audit/display-identity-nickname-audit.repository.js';
-import { findAccountDeletionHoldSourcesTx } from './account-deletion-hold-sources.query.js';
+import {
+  findAccountDeletionHoldSourcesTx,
+  findRegistrationBlockTx,
+} from './account-deletion-hold-sources.query.js';
 import {
   buildAccountDeletionDisplayAuditMetadata,
   buildAccountDeletionRetainedIdentityMetadata,
@@ -22,7 +26,7 @@ import {
 import {
   applyDisplayIdentityDeletionTombstoneTx,
   deleteAcademicIdentityForDeletedUserTx,
-  deleteProfileBasicsAndDismissedNoticesForDeletedUserTx,
+  deleteProfileBasicsNoticesAndReviewItemsForDeletedUserTx,
   findAccountDeletionCurrentParticipant,
   findAccountDeletionTransactionUser,
   findAccountDeletionUser,
@@ -218,7 +222,7 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
 }
 
 // The withdrawal itself, in the caller's retention_worker transaction after the caller's checks: one commit
-// de-identifies the account, places its holds and archive jobs, ends its sessions and records the change.
+// de-identifies the account, places its holds, registration block and archive jobs, ends its sessions and records the change.
 async function applyAccountDeletionTx(
   tx: Prisma.TransactionClient,
   deps: Pick<RequestAccountDeletionCommandDeps, 'addressRecordEraser' | 'sessionEndSignal'>,
@@ -242,6 +246,19 @@ async function applyAccountDeletionTx(
     manualRetentionUntil: null,
     metadata: buildAccountDeletionRetainedIdentityMetadata(),
   });
+
+  const registrationBlock = await findRegistrationBlockTx(tx, {
+    userId: txUser.id,
+    deletedAt: now,
+    reportOpen: holdSources.reportOpen,
+  });
+  if (registrationBlock) {
+    await createRegistrationBlockTx(tx, {
+      withdrawnUserId: txUser.id,
+      email: txUser.emailNormalized,
+      block: registrationBlock,
+    });
+  }
 
   const authSubjectKey = await deps.addressRecordEraser.eraseInTransaction(
     tx,
@@ -286,7 +303,7 @@ async function applyAccountDeletionTx(
     changedAt: now,
   });
   await deleteAcademicIdentityForDeletedUserTx(tx, txUser.id);
-  await deleteProfileBasicsAndDismissedNoticesForDeletedUserTx(tx, txUser.id);
+  await deleteProfileBasicsNoticesAndReviewItemsForDeletedUserTx(tx, txUser.id);
   await minimizeSeasonParticipantProfilesForDeletedUserTx(tx, {
     userId: txUser.id,
     retained,

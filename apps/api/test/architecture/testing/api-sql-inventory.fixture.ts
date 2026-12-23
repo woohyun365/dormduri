@@ -236,6 +236,22 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'retention access-log disposal deletes bounded rows three years after access and records the count in the same statement; a log row is never updated, so it takes no row lock (the worker has no UPDATE grant there).',
   }),
   sqlEntry({
+    path: 'prisma/sql/disposeEndedRegistrationBlocks.sql',
+    owner: 'retention/application',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /FROM\s+"RegistrationBlock"/i,
+      /"blockedUntil"\s+<=\s+\$1/i,
+      /ORDER\s+BY\s+"blockedUntil"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"RegistrationBlock"\s+block\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'registration-block disposal deletes bounded blocks once they end, with the email hash they kept, and records the count in the same statement; a block row is never updated, so it takes no row lock (the worker has no UPDATE grant there).',
+  }),
+  sqlEntry({
     path: 'prisma/sql/disposeOldDataDisposalRecords.sql',
     owner: 'retention/application',
     category: 'worker-claim',
@@ -587,6 +603,17 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
     requiredPatterns: [/\bpg_notify\s*\(\s*\$1,\s*\$2\s*\)/i],
     rationale:
       'the outbox writer wakes the dispatchers and the end of a session names its member, each in its own transaction: the signal goes out on commit only.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/openNicknameReviewItems.sql',
+    owner: 'moderation/data-access',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /INSERT INTO "NicknameReviewItem" \("id", "userId", "detectedAt", "updatedAt"\)/,
+      /FROM unnest\(\$1::text\[\]\)/i,
+    ],
+    rationale:
+      'a nickname check opens every item in one statement, so the items and the audit row fit in one transaction even when a new word finds every member.',
   }),
   sqlEntry({
     path: 'prisma/sql/pruneEndedAdminInvitations.sql',

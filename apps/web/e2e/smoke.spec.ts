@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
+import { findEmailCopy } from '@/screens/auth/model/findEmailCopy';
 import { loginCopy } from '@/screens/auth/model/loginCopy';
 import { passwordResetEmailCopy } from '@/screens/auth/model/passwordResetCopy';
 import { signupEmailCopy } from '@/screens/auth/model/signupCopy';
@@ -125,8 +126,22 @@ test.describe('Web smoke', () => {
     );
   });
 
+  test('이메일 찾기 화면을 로그인 없이 렌더링한다', async ({ page }) => {
+    await page.goto('/find-email');
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: findEmailCopy.title, exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('textbox', { name: findEmailCopy.label })).toBeEditable();
+    await expect(page.getByRole('button', { name: emailCodeCopy.request })).toBeVisible();
+    await expect(page.getByRole('link', { name: findEmailCopy.faq })).toHaveAttribute(
+      'href',
+      '/support/faq',
+    );
+  });
+
   // A phone browser paints the html and body background behind its bars and when the page is pulled past its end.
-  for (const path of ['/login', '/signup', '/password-reset']) {
+  for (const path of ['/login', '/signup', '/password-reset', '/find-email']) {
     test(`${path}는 밝게·어둡게를 바꿔도 화면 밖 배경이 화면 배경과 같다`, async ({ page }) => {
       const backgrounds = () =>
         page.evaluate(() =>

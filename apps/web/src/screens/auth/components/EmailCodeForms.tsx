@@ -32,6 +32,7 @@ export function EmailRequestForm({
   preparing = false,
   locked = false,
   notice,
+  field = { label: emailCodeCopy.emailLabel, placeholder: emailCodeCopy.emailPlaceholder },
 }: {
   code: EmailCodeState;
   email: string;
@@ -43,6 +44,8 @@ export function EmailRequestForm({
   locked?: boolean;
   /** A notice above the field that the step brings (the proof expired, the address has an account). */
   notice?: ReactNode;
+  /** The field's words when the address is not the school one (the email finding's recovery address). */
+  field?: { label: string; placeholder: string };
 }) {
   const emailRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -62,12 +65,12 @@ export function EmailRequestForm({
     >
       {notice}
       <FormField
-        label={emailCodeCopy.emailLabel}
+        label={field.label}
         type="email"
         name="email"
         inputMode="email"
         autoComplete="email"
-        placeholder={emailCodeCopy.emailPlaceholder}
+        placeholder={field.placeholder}
         value={email}
         onChange={onEmailChange}
         error={code.emailError || undefined}

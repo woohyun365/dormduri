@@ -44,6 +44,8 @@ const TAGS = {
   '@repo/notifications-contract': ['scope:notifications', 'type:contract'],
   '@repo/notifications-data-access': ['scope:notifications', 'type:data-access-api'],
   '@repo/support-data-access': ['scope:support', 'type:data-access-api'],
+  '@repo/moderation-util': ['scope:moderation', 'type:util'],
+  '@repo/moderation-data-access': ['scope:moderation', 'type:data-access-api'],
   '@repo/shared': ['scope:shared', 'type:contract'],
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
@@ -107,6 +109,16 @@ const WORKSPACE_EDGES = [
   ['@repo/support-data-access', '@repo/tsconfig', 'implicit'],
   ['api', '@repo/support-data-access'],
   ['backoffice-api', '@repo/support-data-access'],
+  ['@repo/moderation-util', '@repo/eslint-config'],
+  ['@repo/moderation-util', '@repo/tsconfig', 'implicit'],
+  ['@repo/moderation-data-access', '@repo/eslint-config'],
+  ['@repo/moderation-data-access', '@repo/database'],
+  ['@repo/moderation-data-access', '@repo/moderation-util'],
+  ['@repo/moderation-data-access', '@repo/tsconfig', 'implicit'],
+  ...['api', 'backoffice-api'].flatMap((app) => [
+    [app, '@repo/moderation-util'],
+    [app, '@repo/moderation-data-access'],
+  ]),
   ['@repo/account-data-access', '@repo/eslint-config'],
   ['@repo/account-data-access', '@repo/account-contract'],
   ['@repo/account-data-access', '@repo/database'],
@@ -207,6 +219,10 @@ const MANIFESTS = {
     },
   },
   '@repo/support-data-access': { dependencies: { '@repo/database': 'workspace:*' } },
+  '@repo/moderation-util': {},
+  '@repo/moderation-data-access': {
+    dependencies: { '@repo/database': 'workspace:*', '@repo/moderation-util': 'workspace:*' },
+  },
   '@repo/account-data-access': {
     dependencies: { '@repo/account-contract': 'workspace:*', '@repo/database': 'workspace:*' },
   },
@@ -424,6 +440,29 @@ test('the notifications data-access library may use its contract and the databas
       '@repo/notifications-data-access [scope:notifications] may not depend on @repo/shared [scope:shared,type:contract] (static)',
       '@repo/notifications-data-access [type:data-access-api] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
       'web [type:app-web] may not depend on @repo/notifications-data-access [scope:notifications,type:data-access-api] (static)',
+    ],
+  );
+});
+
+// The moderation libraries hold the one dictionary judgement both API apps apply (docs/architecture/decisions/infra.md
+// infra.arch.code-unit). The rules stay off the database, and neither library reaches the member's account.
+test('the moderation libraries stay in their domain, and only the API apps may use the data access', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['@repo/moderation-util', '@repo/database'],
+          ['@repo/moderation-data-access', '@repo/account-data-access'],
+          ['web', '@repo/moderation-data-access'],
+        ],
+      }),
+    ),
+    [
+      '@repo/moderation-data-access [scope:moderation] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
+      '@repo/moderation-data-access [type:data-access-api] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
+      '@repo/moderation-util [type:util] may not depend on @repo/database [scope:shared,type:data-access-api] (static)',
+      'web [type:app-web] may not depend on @repo/moderation-data-access [scope:moderation,type:data-access-api] (static)',
     ],
   );
 });

@@ -2,8 +2,16 @@ import { accountPaths } from '../../ui/model/accountPaths';
 import { settingsCopy } from './settingsCopy';
 import { settingsPaths } from './settingsPaths';
 
-/** What the hub reads about the member: the login address of GET /api/users/me. */
-export type SettingsAccount = { readonly email: string };
+/** The optional recovery address (GET /api/auth/recovery-email). */
+export type RecoveryEmailState =
+  { readonly kind: 'none' } | { readonly kind: 'registered'; readonly address: string };
+
+/** What the hub reads about the member: the login address of GET /api/users/me and the recovery address. */
+export type SettingsAccount = {
+  readonly email: string;
+  /** Left out while its own read runs and after it failed: the row still opens its page. */
+  readonly recoveryEmail?: RecoveryEmailState;
+};
 
 export type SettingsRow = {
   readonly key: string;
@@ -31,6 +39,11 @@ export function monthDay(day: string): string {
   return `${month}월 ${date}일`;
 }
 
+function recoveryEmailValue(state: RecoveryEmailState | undefined): string | undefined {
+  if (!state) return undefined;
+  return state.kind === 'registered' ? state.address : settingsCopy.values.recoveryNone;
+}
+
 // The hub's sections in order (Owner 2026-12-16): what the member signs in with, then the legal documents, then the
 // service's own information. `account` is null while the read runs or after it failed: every row still opens its page.
 export function settingsSections(account: SettingsAccount | null): readonly SettingsSection[] {
@@ -42,6 +55,13 @@ export function settingsSections(account: SettingsAccount | null): readonly Sett
       rows: [
         { key: 'email', label: rows.email, value: account?.email },
         { key: 'password', label: rows.password, href: accountPaths.password },
+        {
+          key: 'recoveryEmail',
+          label: rows.recoveryEmail,
+          href: settingsPaths.recoveryEmail,
+          value: recoveryEmailValue(account?.recoveryEmail),
+          note: values.recoveryNote,
+        },
         { key: 'devices', label: rows.devices, href: accountPaths.devices },
         { key: 'delete', label: rows.delete, href: accountPaths.delete, tone: 'danger' },
       ],

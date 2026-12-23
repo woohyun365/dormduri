@@ -43,7 +43,13 @@ describe('the settings hub rows', () => {
         section.rows.map((row) => row.href),
       );
     expect(hrefs(null)).toEqual([
-      [undefined, '/account/password', '/account/devices', '/account/delete'],
+      [
+        undefined,
+        '/account/password',
+        '/settings/recovery-email',
+        '/account/devices',
+        '/account/delete',
+      ],
       ['/terms', '/privacy'],
       ['/settings/about'],
     ]);

@@ -1,7 +1,7 @@
 # Web Auth Boundary
 
-`apps/web/src/auth`는 사용자 Web의 인증·계정 controller 경계다. 로그인·회원가입·비밀번호 찾기·약관 재동의·로그인 뒤 도착
-화면·계정 화면(비밀번호 변경·로그인한 기기·탈퇴)의 page client와 hook, browser auth API client, server render의 session 읽기를
+`apps/web/src/auth`는 사용자 Web의 인증·계정 controller 경계다. 로그인·이메일 찾기·회원가입·비밀번호 찾기·약관 재동의·로그인 뒤
+도착 화면·계정 화면(비밀번호 변경·로그인한 기기·탈퇴)의 page client와 hook, browser auth API client, server render의 session 읽기를
 소유한다. 화면(view)과 문구, 단계와 전환·칸 검사·결과 변환·이동 대상 같은 순수 규칙은
 [`@/screens/auth`](../screens/auth/README.md)·[`@/screens/account`](../screens/account/README.md)가 소유하고, controller는 그 공개
 entry만 import해 상태를 정한 뒤 화면에 props로 넘긴다. auth BFF helper는 BFF 공용 helper와 같은 층인 `apps/web/src/app/api/_bff/auth/`에
@@ -21,6 +21,7 @@ apps/web/src/auth/
   test-support/        # test·story 전용 인증 메일 렌더 결과 (제품 code는 import하지 않음)
   flows/
     login/             # /login controller
+    find-email/        # /find-email controller
     signup/            # /signup controller
     password-reset/    # /password-reset controller
     reconsent/         # /reconsent controller
@@ -32,7 +33,7 @@ apps/web/src/auth/
 
 - 흐름 디렉터리에는 page client(`<이름>PageClient.tsx`)와 그 흐름만 쓰는 hook(`hooks/`)·단계 controller(`steps/`)를 둔다. 단계
   controller는 단계 하나의 상태와 동작을 화면 하나에 잇고, 그리는 일은 화면 계층의 view가 한다.
-- 화면 부품·story·화면 전용 hook은 이 경계에 두지 않는다. 로그인·가입·비밀번호 찾기·약관 재동의·로그인 상태 확인 실패 화면은
+- 화면 부품·story·화면 전용 hook은 이 경계에 두지 않는다. 로그인·이메일 찾기·가입·비밀번호 찾기·약관 재동의·로그인 상태 확인 실패 화면은
   `@/screens/auth`, 도착 화면과 계정 화면은 `@/screens/account`가 그리고 [새 화면 계층](../screens/README.md)의 규칙을 따른다. story는
   controller를 복제하지 않고 production 화면에 상태를 주입해 router·session 확인·API 호출 없이 그린다.
 - 흐름의 단계와 전환도 화면 model에 있다(가입 `signupFlowReducer`, 비밀번호 찾기 `passwordResetFlowReducer`). controller hook은 그
@@ -47,11 +48,12 @@ apps/web/src/auth/
   read·Main bootstrap 어디서 알아도 `/reconsent?next=<돌아올 경로>`로 보낸다. 로그인한 page의 gate(`useSignedInPage`)가 이를 맡고, 그
   session에 열린 길인 탈퇴(`/account/delete`)만 gate를 지난다. 재동의 화면은 남은 동의 목록을 진실로 삼아 목록이 비면 `next`로 돌아간다.
 - session 확인이 지연되거나 실패하면 bounded timeout 후 `unavailable`로 수렴한다. 이 상태는 logout으로 해석하거나 auth cookie를 삭제하지 않는다.
+- session 확인과 갱신의 BFF는 로그인 cookie가 든 요청에만 cookie를 지우는 답을 보낸다. 로그아웃과 비밀번호 재설정은 끝나면 늘 지운다.
 - 15분 access cookie는 session 확인만 갱신한다(AU-R16·AU-R76). 그래서 로그인한 page의 자기 읽기(기기 목록, 재동의 문서)는 session
   확인이 로그인을 말한 뒤에 시작하고(`useSignedInPage`의 `signedIn`), 계정·재동의 호출(`accountApi`·`reconsentApi`)과 다른 기능의 로그인한 호출(`signedInRequest`)이
   401을 받으면 session 확인을 한 번 거쳐 다시 부른다(`api/session-renewal.ts`). 401은 확인이 로그아웃을 말할 때만 남고, 확인이 답하지 못하면 로그인이
   아니라 요청 실패다(AU-R54).
-- Main과 계정 화면은 unavailable recovery를 표시하고, Login/Signup/Password Reset은 nonblocking notice와 기존 flow를 함께 제공한다.
+- Main과 계정 화면은 unavailable recovery를 표시하고, Login/Signup/Password Reset/이메일 찾기는 nonblocking notice와 기존 flow를 함께 제공한다.
 - 이용 정지·영구 정지 계정의 로그인은 로그인 BFF가 넘긴 `restriction`으로 기간과 이의 신청 주소를 보이고, 내용을 읽지 못하면 서버
   실패 문장으로 둔다(`flows/login`, `@/screens/auth` `mapLoginResponseToErrorState`).
 - `auth`는 Display Identity와 Academic Identity를 signup/account setup 입력 및 account/session response 표시 범위로만 다룬다. 생성·검증의 source-of-truth는 API auth/user identity owner다.

@@ -10,7 +10,8 @@ import {
 import { AuthMailDispatcherService } from '../../../src/auth/mail/auth-mail-dispatcher.service.js';
 import { AuthMailEnvelopeReader } from '../../../src/auth/mail/auth-mail-envelope-reader.service.js';
 import { hashAuthPersistenceDimension } from '@repo/account-data-access';
-import { normalizeForModeration } from '../../../src/moderation/text-moderation.policy.js';
+import { normalizeForModeration } from '@repo/moderation-util';
+import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
 import type { IntegrationTestSuiteHandle } from '../_support/integration-suite.js';
 import { insertSignupLegalDocumentVersions } from '../_support/fixtures/legal-documents.fixture.js';
 
@@ -163,15 +164,21 @@ export function createAuthHttpBoundary(suite: IntegrationTestSuiteHandle) {
         'auth-http',
         await suite.prisma.getDatabaseNow(),
       );
-      await suite.prisma.moderationTerm.create({
-        data: {
-          term: RESERVED_NICKNAME,
-          normalizedTerm: normalizeForModeration(RESERVED_NICKNAME),
-          category: 'RESERVED_NICKNAME',
-          matchMode: 'EXACT',
-          surface: 'NICKNAME',
-        },
-      });
+      // The app role reads the word list and does not write it.
+      const admin = createIntegrationAdminPrisma(suite.databaseSandbox);
+      try {
+        await admin.moderationTerm.create({
+          data: {
+            term: RESERVED_NICKNAME,
+            normalizedTerm: normalizeForModeration(RESERVED_NICKNAME),
+            category: 'RESERVED_NICKNAME',
+            matchMode: 'EXACT',
+            surface: 'NICKNAME',
+          },
+        });
+      } finally {
+        await admin.$disconnect();
+      }
     },
 
     sendCode(purpose: VerificationPurpose, email: string) {

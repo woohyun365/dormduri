@@ -3,13 +3,14 @@
   "confirmedBy": {
     "status": "owner-confirmed",
     "date": "2026-12-23",
-    "basis": "#1449"
+    "basis": "#1435"
   },
   "productRoots": [
     "apps/**",
     "packages/database/**",
     "packages/account/**",
     "packages/legal/**",
+    "packages/moderation/**",
     "packages/notifications/**",
     "packages/profile/**",
     "packages/retention/**",
@@ -65,7 +66,11 @@
       "domains": ["chat-lifecycle"]
     },
     {
-      "globs": ["apps/api/src/moderation/**", "apps/api/src/social-safety/**"],
+      "globs": [
+        "apps/api/src/moderation/**",
+        "apps/api/src/social-safety/**",
+        "packages/moderation/**"
+      ],
       "domains": ["community-safety", "incident-enforcement"]
     },
     {
@@ -201,7 +206,10 @@
       "domains": ["season-lifecycle", "access-eligibility"]
     },
     {
-      "globs": ["apps/api/prisma/seeds/reference/moderation/**"],
+      "globs": [
+        "apps/api/prisma/seeds/reference/moderation/**",
+        "packages/database/prisma/sql/openNicknameReviewItems.sql"
+      ],
       "domains": ["community-safety"]
     },
     {
@@ -226,6 +234,7 @@
         "apps/web/src/auth/**",
         "apps/web/src/screens/auth/**",
         "apps/web/src/app/login/**",
+        "apps/web/src/app/find-email/**",
         "apps/web/src/app/signup/**",
         "apps/web/src/app/password-reset/**",
         "apps/web/src/app/reconsent/**",

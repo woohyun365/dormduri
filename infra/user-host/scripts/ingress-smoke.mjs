@@ -167,6 +167,8 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     expect: loginRedirect(path),
     stubOnly: true,
   })),
+  // 이메일 찾기. 로그인 없이 열린다. 직전 쌍의 ingress에는 없던 경로라 위 넷과 같은 표시를 붙인다.
+  { mode: 'serving', path: '/find-email', expect: web(), previousNotFound: true },
   // 설정·내 정보·알림함·공지. 직전 쌍의 ingress는 이 경로를 아직 '준비 중'으로 닫았으므로(PREVIOUS_COMING_SOON_SEGMENTS), 직전 쌍이
   // 떠 있을 수 있는 외부 smoke만 그 응답(previousExpect)도 받는다(checkResponse). 공지는 로그인 없이 열리고 나머지는 로그인
   // 화면으로 간다. 공지 상세(접두)는 운영에 있는 공지 id를 알 수 없어 stub에서만 본다.
@@ -200,6 +202,14 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     expect: loginRedirect(path),
     previousExpect: previousComingSoon(),
   })),
+  // 복구 이메일. 직전 쌍의 ingress는 이 주소에 '준비 중'이나 '찾을 수 없음'을 낼 수 있어, 표시를 늘리지 않으려고 stub에서만 본다.
+  {
+    mode: 'serving',
+    path: '/settings/recovery-email',
+    expect: loginRedirect('/settings/recovery-email'),
+    previousExpect: previousComingSoon(),
+    stubOnly: true,
+  },
   // 고객센터. 홈과 FAQ는 로그인 없이 열리고 내 문의·작성·상세는 로그인 화면으로 간다. 작성 주소는 분류·이의·대상 query를 가진 채
   // 돌아온다. 질문 하나(접두)는 운영에 있는 질문 id를 알 수 없고 query가 남는 규칙은 Web test가 보므로, 둘은 stub에서만 본다.
   ...['/support', '/support/faq'].map((path) => ({
@@ -240,6 +250,12 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     { method: 'POST', path: '/api/auth/sessions/revoke-others' },
     { method: 'POST', path: '/api/auth/login' },
     { method: 'DELETE', path: '/api/auth/sessions/session-1' },
+    { path: '/api/auth/recovery-email' },
+    { method: 'POST', path: '/api/auth/recovery-email' },
+    { method: 'DELETE', path: '/api/auth/recovery-email' },
+    { method: 'POST', path: '/api/auth/recovery-email/code' },
+    { method: 'POST', path: '/api/auth/find-email/code' },
+    { method: 'POST', path: '/api/auth/find-email/verify' },
     { method: 'POST', path: '/api/legal/consents' },
     { path: '/api/legal/consents/pending' },
     { path: '/api/legal/documents/active-bundle?x=1' },

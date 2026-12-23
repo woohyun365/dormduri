@@ -24,7 +24,7 @@ export function resolveRetainedIdentityDecision(
     return {
       retentionCaseReason: 'DISPUTE_RESPONSE',
       legalHoldReason: null,
-      holdUntil: addDays(input.deletedAt, THREE_YEARS_DAYS),
+      holdUntil: safetyRecordHoldUntil(input.deletedAt),
     };
   }
 
@@ -32,7 +32,7 @@ export function resolveRetainedIdentityDecision(
     return {
       retentionCaseReason: 'REPORT_REVIEW',
       legalHoldReason: null,
-      holdUntil: addDays(input.deletedAt, THREE_YEARS_DAYS),
+      holdUntil: safetyRecordHoldUntil(input.deletedAt),
     };
   }
 
@@ -40,7 +40,7 @@ export function resolveRetainedIdentityDecision(
     return {
       retentionCaseReason: 'ENFORCEMENT_RECORD',
       legalHoldReason: null,
-      holdUntil: addDays(input.deletedAt, THREE_YEARS_DAYS),
+      holdUntil: safetyRecordHoldUntil(input.deletedAt),
     };
   }
 
@@ -52,6 +52,11 @@ export function resolveRetainedIdentityDecision(
         WITHDRAWAL_ANCHOR_DISPOSAL_MARGIN_MS,
     ),
   };
+}
+
+// The end of a REPORT_REVIEW·DISPUTE_RESPONSE·ENFORCEMENT_RECORD hold, also for a report that comes after the withdrawal.
+export function safetyRecordHoldUntil(deletedAt: Date) {
+  return addDays(deletedAt, THREE_YEARS_DAYS);
 }
 
 // `enforcementRecord` counts records from this time on: the same 3 years an enforcement record is kept

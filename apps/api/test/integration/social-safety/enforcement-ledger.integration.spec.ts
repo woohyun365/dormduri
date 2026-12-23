@@ -154,7 +154,7 @@ describe('enforcement ledger integration', () => {
       effectiveUntil: FAR_FUTURE.toISOString(),
       appeal: null,
     });
-    expect(restriction.scopeLabel).toBe(`${restriction.seasonLabel} 룸메 탐색/매칭`);
+    expect(restriction.scopeLabel).toBe(`${restriction.seasonLabel} 룸메 찾기·매칭`);
 
     const note = await detail('content-measure.note');
     expect(note).toMatchObject({

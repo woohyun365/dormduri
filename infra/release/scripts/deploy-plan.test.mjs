@@ -337,6 +337,8 @@ test('the notifications contract is a deploy input of the two APIs and Web, the 
     ['packages/notifications/data-access/src/writer.ts', ['api', 'backoffice']],
     ['packages/support/data-access/package.json', ['api', 'backoffice']],
     ['packages/support/data-access/src/operator-actions.ts', ['api', 'backoffice']],
+    ['packages/moderation/data-access/src/active-terms.ts', ['api', 'backoffice']],
+    ['packages/moderation/util/src/text-moderation.ts', ['api', 'backoffice']],
   ]) {
     assert.deepEqual(
       ORDER.filter((name) => triggers(path, SERVICES[name].paths)),

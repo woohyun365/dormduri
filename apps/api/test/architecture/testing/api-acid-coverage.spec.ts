@@ -336,6 +336,14 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'PrismaService가 Serializable isolation과 충돌 재시도·재시도 소진 contract의 source of truth다.',
   }),
   entry({
+    path: 'src/retention/application/retention-disposal-runner.ts',
+    owner: 'retention/application',
+    coverageClass: 'concurrency-race',
+    coverageRefs: ['test/integration/retention/safety-retention-request.integration.spec.ts'],
+    rationale:
+      '보존 요청 처리와 archive job이 같은 anchor에서 겹쳐도 새 보관 객체가 요청한 hold 없이 남지 않아야 한다.',
+  }),
+  entry({
     path: 'src/retention/retained-identities/retained-identity.service.ts',
     owner: 'retention/retained-identities',
     coverageClass: 'wrapper-contract',

@@ -134,6 +134,13 @@ enum ModerationSurface {
   INTRO
 }
 
+enum NicknameReviewStatus {
+  OPEN
+  DISMISSED
+  ENFORCED
+  CLEARED
+}
+
 enum DormitorySelectionState {
   NOT_SELECTED
   SELECTED
@@ -267,6 +274,18 @@ enum ContentMeasureStatus {
   HIDDEN
   DELETED
   RESTORED
+}
+
+/// What a safety record asks the retention_worker role to do. The user API and the backoffice write no retained data.
+enum SafetyRetentionRequestKind {
+  HOLD_PLACE
+}
+
+/// Why the email of a withdrawn account cannot open a new account yet.
+enum RegistrationBlockReason {
+  PENDING_DECISION
+  SUSPENSION
+  PERMANENT_BAN
 }
 
 enum ReportOptionalAction {
@@ -952,6 +971,7 @@ model UserAccount {
   dismissedNotices        UserDismissedNotice[]
   noticeDismissals        NoticeDismissal[]
   nicknameChangeEvents    UserDisplayIdentityNicknameChangeEvent[]
+  nicknameReviewItems     NicknameReviewItem[]
   seasonParticipants      SeasonParticipant[]
   receivedNotifications   UserNotification[]                       @relation("UserNotificationRecipient")
   actedNotifications      UserNotification[]                       @relation("UserNotificationActor")
@@ -1407,6 +1427,40 @@ model Sanction {
 
   @@index([targetUserId, createdAt, id])
   @@index([targetUserId, seasonId, createdAt, id])
+}
+
+/// Work a safety record leaves for the retention sweep, written in the transaction that made the record. The sweep does
+/// the work and deletes the row in one transaction, so a row here is work not done yet: the disposal of a withdrawn
+/// member's retained rows leaves them while a HOLD_PLACE row names that member.
+model SafetyRetentionRequest {
+  id           String                     @id @default(uuid())
+  kind         SafetyRetentionRequestKind
+  targetUserId String
+  reportCaseId String
+  requestedAt  DateTime                   @db.Timestamptz(3)
+
+  @@unique([kind, reportCaseId])
+  @@index([targetUserId, kind])
+  @@index([requestedAt, id])
+}
+
+/// The email of a withdrawn account that cannot open a new account until blockedUntil
+/// (docs/policies/incident-enforcement.md). It keeps the keyed hash of the email only, and the row goes when the block
+/// ends. A withdrawn account has at most one row.
+model RegistrationBlock {
+  id              String                  @id @default(uuid())
+  emailHash       String
+  hmacKeyVersion  String
+  withdrawnUserId String                  @unique
+  reason          RegistrationBlockReason
+  /// The sanction in force at the withdrawal; null while only an open report blocks.
+  sanctionId      String?
+  blockedUntil    DateTime                @db.Timestamptz(3)
+  createdAt       DateTime                @default(now()) @db.Timestamptz(3)
+
+  // Not unique: a person may withdraw, sign up again after a block ended and withdraw again.
+  @@index([emailHash, blockedUntil])
+  @@index([blockedUntil, id])
 }
 
 /// Why a season participation is hidden or deactivated. SeasonParticipant.hiddenByAdminAt and deactivatedAt are the
@@ -2529,6 +2583,26 @@ model ModerationTerm {
   @@index([surface, category, isActive])
 }
 
+// Members whose nickname the word list finds, for an operator to judge (docs/policies/community-safety.md). A row never
+// holds the nickname. `dismissedIdentityUpdatedAt` and `dismissedTermIds` keep what the operator judged: the version of
+// the member's display identity row and the terms that found it. The migration adds what this DSL cannot state: one OPEN
+// row per member, and which columns each status fills.
+model NicknameReviewItem {
+  id                         String               @id @default(uuid())
+  userId                     String
+  status                     NicknameReviewStatus @default(OPEN)
+  detectedAt                 DateTime             @db.Timestamptz(3)
+  closedAt                   DateTime?            @db.Timestamptz(3)
+  operatorAuditEventId       String?
+  dismissedIdentityUpdatedAt DateTime?            @db.Timestamptz(3)
+  dismissedTermIds           String[]             @default([])
+  updatedAt                  DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+  user                       UserAccount          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, closedAt])
+  @@index([status, detectedAt, id])
+}
+
 // Backoffice admin identity, access control and audit (docs/policies/operator-access.md,
 // decision record db.integrity.audit-tables). apps/backoffice-api owns these tables. The user
 // API credentials have no grant on them (role-grant-matrix.csv); retention cleanup runs as
@@ -2670,6 +2744,10 @@ enum AdminAuditAction {
   FAQ_PUBLISHED_UPDATE
   FAQ_WITHDRAW
   USER_SESSIONS_END
+  MODERATION_TERM_CREATE
+  MODERATION_TERM_UPDATE
+  NICKNAME_RECHECK
+  NICKNAME_REVIEW_DISMISS
 }
 
 enum AdminAuditTargetType {
@@ -2689,6 +2767,7 @@ enum AdminAuditTargetType {
   GLOBAL_NOTICE
   USER_ACCOUNT
   SUPPORT_FAQ_ARTICLE
+  MODERATION_TERM
 }
 
 enum AdminAuditResult {
@@ -2958,5 +3037,6 @@ model AdminAuditEvent {
   @@index([occurredAt])
   @@index([actorAccountId, occurredAt])
   @@index([targetType, targetId, occurredAt])
+  @@index([action, occurredAt])
   @@index([approvalRequestId])
 }

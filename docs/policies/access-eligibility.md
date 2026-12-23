@@ -20,7 +20,7 @@
 - **AE-R1** 출시(R) 선언 전 베타 기간에는 운영자가 허용 목록에 넣은 학교 주소만 가입할 수 있다. 목록 밖 재학생 주소는 가입 인증 code를 받지 못하고 가입을 마치지 못한다. 판정 방식과 거절 응답은 [authentication.md AU-R158](./authentication.md)이 소유하고, 출시를 선언하면 위 표대로 재학생이면 가입한다.
 
 서비스는 "재학생 인증", "season profile 작성", "dormitory selection draft 저장/변경", "시즌 registration finalize"를 분리해서 본다.
-가입은 재학생이면 가능하고, 실제 매칭 참여는 **registration 완료(`REGISTERED + ASSIGNED + registeredAt + complete profile + SEASON_REGISTRATION snapshot`)** 이후 가능하다. Signup/auth는 profile orchestration을 하지 않는다.
+가입은 재학생이면 가능하고(탈퇴 뒤 재가입 제한은 [incident-enforcement.md IE-R5](./incident-enforcement.md)), 실제 매칭 참여는 **registration 완료(`REGISTERED + ASSIGNED + registeredAt + complete profile + SEASON_REGISTRATION snapshot`)** 이후 가능하다. Signup/auth는 profile orchestration을 하지 않는다.
 
 ## 시즌 참여자 등록 자격
 
@@ -169,3 +169,4 @@
 | 2026-05-21 | dormitory selection을 registration 전 current `SeasonParticipant` row의 `SELECTED + dormitoryId` draft로 명시하고, 별도 account-level selection row 없이 registration 전 저장/변경 가능하되 finalize에서 complete profile과 함께 재검증한다고 정리했다                                                                                 | #195       |
 | 2026-05-29 | 정책 문서의 날짜 고정/시간 의존 표현을 문서 본문, 날짜, 맥락 기준 표현으로 정리했다                                                                                                                                                                                                                                                    | #195       |
 | 2026-12-16 | 출시 선언 전 베타 기간에는 운영자가 허용 목록에 넣은 학교 주소만 가입한다는 `AE-R1`을 더했다(판정 방식은 authentication.md `AU-R158`, Owner 확인)                                                                                                                                                                                      | #820       |
+| 2026-12-23 | 가입 자격 문장에 탈퇴 뒤 재가입 제한(`IE-R5`) 참조를 더했다(Owner 확인)                                                                                                                                                                                                                                                                | #1461      |

@@ -169,6 +169,13 @@ export const RETENTION_MODEL_CATALOGUE = {
     privacyPolicyRows: [RECOVERY_EMAIL],
     rules: [atWithdrawal('delete', ['DELETE'])],
   },
+  NicknameReviewItem: {
+    group: 'G02',
+    personalData: true,
+    policyRows: ['#5'],
+    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    rules: [atWithdrawal('delete', ['DELETE'], '탈퇴한 회원의 닉네임 검토 기록')],
+  },
 
   // G03 계정 변경 기록
   AccountChangeEvent: {
@@ -798,6 +805,49 @@ export const RETENTION_MODEL_CATALOGUE = {
         action: 'delete',
         execution: noneYet(1220, '첫 제재 뒤 3년', ['SELECT']),
         exceptions: ['active-sanction'],
+      },
+    ],
+  },
+  SafetyRetentionRequest: {
+    group: 'G15',
+    personalData: true,
+    policyRows: ['DR-R7'],
+    privacyPolicyRows: [SAFETY_RECORDS],
+    rules: [
+      {
+        scope: '정리 작업이 처리한 보존 요청',
+        basis: {
+          kind: 'condition',
+          description: '요청한 보존 hold를 걸었거나 걸 식별 anchor가 없음',
+        },
+        period: { kind: 'immediate' },
+        action: 'delete',
+        execution: {
+          kind: 'dispatcher',
+          owner: 'social-safety',
+          role: WORKER,
+          privileges: ['SELECT', 'DELETE'],
+        },
+      },
+    ],
+  },
+  RegistrationBlock: {
+    group: 'G15',
+    personalData: true,
+    policyRows: ['DR-R26'],
+    privacyPolicyRows: [SAFETY_RECORDS],
+    rules: [
+      {
+        scope: '끝난 재가입 제한',
+        basis: { kind: 'column', column: 'blockedUntil', index: 'leading' },
+        period: { kind: 'immediate' },
+        action: 'delete',
+        execution: {
+          kind: 'sweep-task',
+          task: 'registration-block',
+          role: WORKER,
+          privileges: ['SELECT', 'DELETE'],
+        },
       },
     ],
   },

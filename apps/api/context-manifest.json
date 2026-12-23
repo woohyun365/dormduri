@@ -26,6 +26,8 @@
         "retention/retention.module.ts",
         "retention/catalogue/**",
         "retention/disposal/**",
+        "retention/requests/**",
+        "retention/registration-blocks/**",
         "retention/archive-jobs/archive-job.types.ts",
         "retention/archive-jobs/archive-job.payload.ts",
         "retention/archive-jobs/archive-job-transition.policy.ts",
@@ -212,8 +214,13 @@
         "*.ts"
       ],
       "to": ["retention/**"],
-      "allow": ["retention/catalogue/**", "retention/disposal/**"],
-      "message": "보존 archive에 넘기는 module만 보존 참여 port를 import합니다. 다른 module은 보존 contract(catalogue·disposal)만 import합니다."
+      "allow": [
+        "retention/catalogue/**",
+        "retention/disposal/**",
+        "retention/requests/**",
+        "retention/registration-blocks/**"
+      ],
+      "message": "보존 archive에 넘기는 module만 보존 참여 port를 import합니다. 다른 module은 보존 contract(catalogue·disposal·requests·registration-blocks)만 import합니다."
     },
     {
       "id": "account-deletion-hold-source-port",
