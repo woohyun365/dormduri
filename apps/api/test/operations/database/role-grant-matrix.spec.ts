@@ -492,6 +492,8 @@ describe('DB role grant table', () => {
       'UserBlock,retention_worker,DELETE,',
       'ReportCase,retention_worker,SELECT,id reporterUserId targetUserId targetThreadId targetMessageId targetMatchRequestId status closedAt createdAt',
       'ReportCase,retention_worker,DELETE,',
+      'Sanction,retention_worker,SELECT,id targetUserId kind endsAt revokedAt createdAt',
+      'ContentMeasure,retention_worker,SELECT,id targetUserId status createdAt',
       'SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt',
       'SupportTicket,retention_worker,DELETE,',
       'MatchRequest,retention_worker,SELECT,id requesterParticipantId receiverParticipantId createdAt',

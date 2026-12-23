@@ -29,7 +29,7 @@ const listOf = (item: Record<string, unknown>) => ({
 });
 
 const ledgerNotice = {
-  id: 'sanction:sanction-1',
+  id: 'sanction.sanction-1',
   actionType: 'SUSPENSION',
   reasonCategory: 'THREAT',
   status: 'ACTIVE',
@@ -184,12 +184,12 @@ describe('member enforcement notice contract widening', () => {
       enforcementNoticeListResponseSchema.parse(
         listOf({
           ...ledgerNotice,
-          id: 'content-measure:measure-1',
+          id: 'content-measure.measure-1',
           actionType: 'CONTENT_HIDDEN',
           effectiveUntil: null,
         }),
       ).items[0]?.id,
-    ).toBe('content-measure:measure-1');
+    ).toBe('content-measure.measure-1');
   });
 
   it('조치 고지는 모르는 조치 종류와 신고인·운영 판단 칸을 거절한다', () => {

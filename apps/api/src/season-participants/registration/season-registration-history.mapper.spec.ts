@@ -34,6 +34,18 @@ describe('season-registration-history.mapper', () => {
     });
   });
 
+  it('숨긴 소개는 숨긴 시각과 함께 이력에 옮긴다', () => {
+    const introHiddenAt = new Date('2026-04-01T00:00:00.000Z');
+    const data = toSeasonProfileHistoryCreateData(
+      participant({
+        profile: currentProfile({ intro: '숨긴 소개 원문', introHiddenAt }),
+      }) as never,
+      now,
+    );
+
+    expect(data).toMatchObject({ intro: '숨긴 소개 원문', introHiddenAt });
+  });
+
   it('profile 없는 participant는 history mapper에서 incomplete error로 닫는다', () => {
     let thrown: unknown;
 

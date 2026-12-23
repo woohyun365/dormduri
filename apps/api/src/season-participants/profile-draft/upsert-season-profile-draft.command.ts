@@ -9,6 +9,7 @@ import {
   currentSeasonParticipantSelect,
   mapCurrentSeasonParticipantRecord,
 } from '../participants/season-participant-records.js';
+import { findIntroMeasure } from '../participants/intro-measure.query.js';
 import type { SeasonParticipantContainerOwner } from '../participants/season-participant-container.command.js';
 import { assertParticipantAllowsProfileDraftWrite } from './season-profile-completeness.policy.js';
 import {
@@ -86,6 +87,7 @@ export function createUpsertSeasonProfileDraftCommand(
       mapCurrentSeasonParticipantRecord(refreshed),
       seasonContext,
       referenceNow,
+      await findIntroMeasure(deps.prisma, refreshed.profile),
     );
   }
 

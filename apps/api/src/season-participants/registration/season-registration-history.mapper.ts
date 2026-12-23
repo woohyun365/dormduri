@@ -18,6 +18,7 @@ export function toSeasonProfileHistoryCreateData(
     nicknameNormalizedSnapshot: participant.profile.nicknameNormalizedSnapshot,
     ...toCompleteLifestyleColumnData(participant.profile.lifestyle),
     intro: participant.profile.intro,
+    introHiddenAt: participant.profile.introHiddenAt,
     collegeCode: participant.profile.collegeCode,
     grade: participant.profile.grade,
     mbti: participant.profile.mbti,
