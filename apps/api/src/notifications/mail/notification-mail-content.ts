@@ -21,23 +21,24 @@ export type NotificationMailKind = Extract<
   'SUPPORT_TICKET_REPLIED' | 'SUPPORT_TICKET_RESOLVED'
 >;
 
-type TicketMailWords = Pick<MailContent, 'subject' | 'title'> & { line: string };
+type TicketMailWords = Pick<MailContent, 'subject' | 'title'> & { line: string; closed: boolean };
 
 const OPEN_TICKET_LABEL = '문의 확인하기';
 const TEXT_STAYS_IN_APP = '개인정보를 지키려고 문의와 답변 내용은 메일에 담지 않아요.';
-const TURN_OFF_HINT =
-  "'답변을 메일로도 받기'를 켠 문의라서 보냈어요. 문의 화면에서 언제든 끌 수 있어요.";
+const WHY_SENT = "'답변을 메일로도 받기'를 켠 문의라서 보냈어요.";
+/** A closed ticket shows no switch, and no mail follows it. */
+const TURN_OFF_HINT = '문의 화면에서 언제든 끌 수 있어요.';
 
-const ANSWERED: TicketMailWords = {
+const ANSWERED = {
   subject: '[돔두리] 문의에 답변이 왔어요',
   title: '문의에 답변이 왔어요',
   line: '남겨 주신 문의에 운영팀이 답변했어요.',
 };
-const ANSWERED_AND_DONE: TicketMailWords = {
+const ANSWERED_AND_DONE = {
   ...ANSWERED,
   line: '남겨 주신 문의에 운영팀이 답변하고 처리를 마쳤어요.',
 };
-const DONE: TicketMailWords = {
+const DONE = {
   subject: '[돔두리] 문의 처리가 끝났어요',
   title: '문의 처리가 끝났어요',
   line: '남겨 주신 문의를 운영팀이 확인하고 처리를 마쳤어요.',
@@ -66,7 +67,7 @@ export function buildNotificationMailContent(input: {
     code: null,
     summary: null,
     action: { label: OPEN_TICKET_LABEL, url: supportTicketUrl(input.ticketId) },
-    safety: [TEXT_STAYS_IN_APP, TURN_OFF_HINT],
+    safety: [TEXT_STAYS_IN_APP, words.closed ? WHY_SENT : `${WHY_SENT} ${TURN_OFF_HINT}`],
     footer: [MAIL_SITE_LABEL],
   };
 }
@@ -83,9 +84,10 @@ export function renderNotificationMail(
 }
 
 function ticketMailWords(kind: NotificationMailKind, payload: unknown): TicketMailWords {
+  const { status } = notificationPayloadSchemaByKind[kind].parse(payload);
+  const closed = status === 'CLOSED';
   if (kind === 'SUPPORT_TICKET_RESOLVED') {
-    return DONE;
+    return { ...DONE, closed };
   }
-  const { status } = notificationPayloadSchemaByKind.SUPPORT_TICKET_REPLIED.parse(payload);
-  return status === 'WAITING_USER' ? ANSWERED : ANSWERED_AND_DONE;
+  return { ...(status === 'WAITING_USER' ? ANSWERED : ANSWERED_AND_DONE), closed };
 }

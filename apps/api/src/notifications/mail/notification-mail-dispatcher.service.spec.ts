@@ -218,24 +218,26 @@ describe('NotificationMailDispatcherService', () => {
     }
   });
 
-  it('주기마다 묶음이 찰 때까지 비우고 작업 결과를 기록한다', async () => {
+  it('주기마다 묶음 하나만 보내고 작업 결과를 기록한다', async () => {
     vi.useFakeTimers({ now });
     const { dispatcher, prisma, backgroundJobMetrics } = createFixture({ dispatcherEnabled: true });
-    prisma.$queryRawTyped
-      .mockResolvedValueOnce(
-        Array.from({ length: NOTIFICATION_MAIL_BATCH_SIZE }, (_, index) =>
-          claimedRow({ id: `mail-${index}` }),
-        ),
-      )
-      .mockResolvedValueOnce([]);
+    // A full batch leaves more waiting. The rest goes with the next interval, which bounds the send rate.
+    prisma.$queryRawTyped.mockResolvedValue(
+      Array.from({ length: NOTIFICATION_MAIL_BATCH_SIZE }, (_, index) =>
+        claimedRow({ id: `mail-${index}` }),
+      ),
+    );
 
     dispatcher.onApplicationBootstrap();
     await vi.advanceTimersByTimeAsync(20_000);
 
-    expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(2);
+    expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(1);
     expect(backgroundJobMetrics.recordSucceeded).toHaveBeenCalledWith(
       'notification_mail_dispatcher',
     );
+
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(prisma.$queryRawTyped).toHaveBeenCalledTimes(2);
 
     dispatcher.onModuleDestroy();
     await vi.advanceTimersByTimeAsync(60_000);

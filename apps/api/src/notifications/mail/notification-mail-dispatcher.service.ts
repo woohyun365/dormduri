@@ -42,7 +42,10 @@ import {
   type NotificationMailSender,
 } from './notification-mail-sender.js';
 
-/** Mails go one after another, so a batch stays small enough to end inside its claim lease. */
+/**
+ * One batch goes out each interval, one mail after another: small enough to end inside its claim lease, and a bound on the
+ * send rate this dispatcher adds to the SES account it shares with the auth mails (infra/aws/ses-setup-checklist.md).
+ */
 export const NOTIFICATION_MAIL_BATCH_SIZE = 5;
 export const NOTIFICATION_MAIL_SEND_TIMEOUT_MS = 5_000;
 /** Tries before the mail is dropped; with the delays below the last one comes about two hours after the first. */
@@ -67,7 +70,6 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
   private readonly repository = new NotificationMailOutboxRepository();
   private interval: NodeJS.Timeout | null = null;
   private running = false;
-  private stopped = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -91,13 +93,11 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
     if (!this.settings.dispatcherEnabled) {
       return;
     }
-    this.stopped = false;
     this.interval = setInterval(() => this.runDrain(), this.settings.dispatcherIntervalMs);
     this.interval.unref?.();
   }
 
   onModuleDestroy(): void {
-    this.stopped = true;
     if (this.interval) {
       clearInterval(this.interval);
       this.interval = null;
@@ -112,10 +112,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
         if (this.running) {
           return 'skipped';
         }
-        let result: NotificationMailDispatchResult;
-        do {
-          result = await this.dispatchOnce();
-        } while (!this.stopped && result.claimed === NOTIFICATION_MAIL_BATCH_SIZE);
+        await this.dispatchOnce();
         return 'succeeded';
       },
     ).catch((error) => {
