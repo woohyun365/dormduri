@@ -13,8 +13,9 @@ import type { NoticeRow } from '../model/noticeRows';
 // many it is, '다음 공지' to the next and '닫기' on the last, and from the second '이전 공지' back (Owner OUX-Q18).
 // '다시 보지 않기' sets that notice aside for good and takes it out of this window too, so going back does not show it
 // again. The window keeps the notices it opened with. The keyboard lands on '다음 공지'. Each way out is its own answer,
-// as each is remembered in its own way (Notices plan D-NC3): '닫기' for the day, '공지 보기' for that notice only, and Esc
-// or the back gesture for nothing but this visit.
+// as each is remembered in its own way (Notices plan D-NC3): '닫기' for the day, as are the notices passed before a last
+// '다시 보지 않기' (Owner 2026-12-23), '공지 보기' for that notice only, and Esc or the back gesture for nothing but this
+// visit.
 export function NoticeWindow({
   notices,
   onClose,
@@ -24,11 +25,11 @@ export function NoticeWindow({
 }: {
   /** The window's notices when it opens (windowNotices). */
   notices: readonly NoticeRow[];
-  /** '닫기' on the last notice, with every notice still in the window. */
+  /** The last notice was closed or hidden: every notice still in the window, for today. */
   onClose: (ids: readonly string[]) => void;
   /** '공지 보기' opened this notice's page. */
   onOpen: (id: string) => void;
-  /** '다시 보지 않기' on this notice; `onDismiss` follows when it was the last. */
+  /** '다시 보지 않기' on this notice, for good; on the last one `onClose` follows with the notices passed before it. */
   onHide: (id: string) => void;
   /** The window is over without an answer to remember. */
   onDismiss: () => void;
@@ -48,12 +49,11 @@ export function NoticeWindow({
 
   function hide(id: string) {
     onHide(id);
-    if (last) {
-      onDismiss();
-      return;
-    }
+    const kept = shown.filter((row) => row.id !== id);
     // The notices after it move up, so the same place now holds the next one.
-    setShown((current) => current.filter((row) => row.id !== id));
+    if (!last) setShown(kept);
+    else if (kept.length > 0) onClose(kept.map((row) => row.id));
+    else onDismiss();
   }
 
   return (

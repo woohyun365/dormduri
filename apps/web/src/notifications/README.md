@@ -11,7 +11,7 @@
 | `NotificationsPageClient.tsx`  | 알림함(`/notifications`) controller                                   |
 | `NotificationFeedProvider.tsx` | root layout에 서는 자리. 로그인한 page가 처음 따를 때 feed를 내려받음 |
 | `feed/notificationFeed.ts`     | document 하나에 하나인 feed: 안 읽은 수, 새로 온 알림, 다시 읽을 때   |
-| `hooks/useNotificationFeed.ts` | page가 feed를 따르고 안 읽은 수를 읽는 hook                           |
+| `hooks/useNotificationFeed.ts` | page가 feed를 따르고 그 수를 읽는 hook                                |
 | `hooks/useInboxList.ts`        | 목록 하나(전체·안 읽음)의 읽기, 더 보기, 다시 읽기                    |
 | `model/inboxPages.ts`          | 새 알림·다음 쪽·다시 읽은 목록을 화면의 목록에 합치는 순수 규칙       |
 | `api/notificationsApi.ts`      | BFF 호출                                                              |
@@ -24,7 +24,7 @@
   둡니다. 숨긴 탭은 네트워크가 돌아와도 다시 보일 때까지 연결하지 않습니다.
 - websocket이 막혀도 알림함과 안 읽은 수는 그대로 동작하고 화면에 오류를 내지 않습니다. 연결 규칙은 [realtime](../realtime/README.md)입니다.
 - 연결은 page를 옮겨도 이어지고, 따르는 page가 없어진 지 3초 뒤나 탭을 숨긴 지 1분 뒤에 닫습니다(회원 하나가 동시에 여는 연결에 상한이 있음).
-- 막대에 알림 아이콘이 있는 page의 controller는 `useUnreadNotifications(signedIn)`으로 안 읽은 수를 화면에 넘깁니다. server가 그리는
+- 막대에 알림 아이콘이 있는 page의 controller는 [`src/hooks`](../hooks/useUnreadNotifications.ts)의 `useUnreadNotifications(signedIn)`으로 안 읽은 수를 화면에 넘깁니다. server가 그리는
   page는 `SignedInGate`가 `UnreadCountContext`로 넘깁니다. provider가 없는 자리(test·story)에서는 수가 0이고 아무것도 요청하지 않습니다.
 - 로그인이 끝났거나 재동의가 필요하면 알림함은 그 화면으로 보냅니다. 다른 page는 쓰던 글을 잃지 않게 그대로 두고, 그 page의 다음 요청이
   보냅니다.

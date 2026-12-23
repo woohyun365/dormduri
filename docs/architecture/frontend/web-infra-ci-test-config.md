@@ -117,11 +117,13 @@ API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상
 | Key                   | Runtime               | Required                       | Default                           | Notes                                                                                               |
 | --------------------- | --------------------- | ------------------------------ | --------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `API_URL`             | server only           | production: yes / dev,test: no | dev,test: `http://localhost:4000` | BFF upstream base URL. production runtime에서는 누락되거나 local hostname으로 향하면 fail-fast한다. |
-| `NEXT_PUBLIC_APP_URL` | server/browser public | production: yes / dev,test: no | dev,test: `http://localhost:3000` | absolute URL만 허용하며 production은 canonical origin·auth mutation 검증을 위해 HTTPS가 필수다.     |
+| `NEXT_PUBLIC_APP_URL` | server/browser public | production: yes / dev,test: no | dev,test: `http://localhost:3000` | absolute URL만 허용하며 production은 canonical origin을 위해 HTTPS가 필수다.                        |
+| `WEB_APP_URL`         | server only           | production: yes / dev,test: no | dev,test: `http://localhost:3000` | 회원이 여는 Web 주소. BFF가 쓰기 요청의 출처를 이 origin과 대조하며 production은 HTTPS가 필수다.    |
 | `NEXT_PUBLIC_API_URL` | browser public        | no                             | `/api`                            | browser-facing API base. 기본값은 same-origin BFF path다.                                           |
 
 - Env parsing은 `apps/web/src/config/env.schema.ts`의 pure helper가 담당하고, runtime singleton은 `apps/web/src/config/env.ts`에서만 노출한다.
 - Generic BFF helper는 `/api/*`, auth BFF helper는 `/auth/*` upstream path만 조합한다. Prefix 밖 path나 absolute/open-proxy 형태 path는 upstream fetch 없이 safe error response로 닫는다.
+- Generic BFF helper(`forwardBffRequest`)는 `GET`이 아닌 요청의 출처를 확인하고 다른 출처면 upstream fetch 없이 403으로 거부한다. auth route는 출처를 기록만 한다([인증 정책](../../policies/authentication.md) `AU-R23`).
 - Forwarded request headers는 allowlist 기반이다. Caller-supplied `cookie`, `authorization`, `x-api-key`, `host`, `content-length` 계열 header는 upstream을 덮어쓰지 못한다.
 - Upstream JSON parse 실패 또는 non-JSON body는 token/secret 값을 노출하지 않는 safe BFF error shape로 변환한다.
 - Auth success token rotation은 response body가 아니라 httpOnly cookie transport로 유지한다.

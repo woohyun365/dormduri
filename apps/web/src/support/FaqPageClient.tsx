@@ -3,10 +3,9 @@
 import type { SupportTicketCategory } from '@repo/shared/support';
 import { FaqScreen } from '@/screens/support';
 import { faqQuestionPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { readAs } from '@/settings/hooks/useMember';
+import { readAs, usePageRead } from '@/hooks/usePageRead';
 import { supportApi } from './api/supportApi';
-import { useSupportRead } from './hooks/useSupportRead';
-import { useSupportViewer } from './hooks/useSupportViewer';
+import { useOpenPageVisitor } from '@/hooks/useOpenPageVisitor';
 
 /** The FAQ page's controller (/support/faq, and /support/faq/[id] with one question open). */
 export default function FaqPageClient({
@@ -18,11 +17,11 @@ export default function FaqPageClient({
   openId?: string | null;
   mayBeSignedIn: boolean;
 }) {
-  const { viewer } = useSupportViewer(
+  const { viewer } = useOpenPageVisitor(
     openId === null ? servicePaths.faq : faqQuestionPath(openId),
     mayBeSignedIn,
   );
-  const faqs = useSupportRead(supportApi.faqs);
+  const faqs = usePageRead(supportApi.faqs);
   return (
     <FaqScreen
       viewer={viewer}
