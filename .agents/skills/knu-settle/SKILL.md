@@ -25,7 +25,11 @@ description: 이 저장소에서 Codex Parent가 위임한 child나 reviewer가 
    Parent가 재현·대조해 결함이 없으면 `parent-checked`(그 log의 저장소 경로를 `reason`에 backtick으로), 이 변경의 결함이면
    `raised`, 이 변경 전부터 있던 결함이면 `pre-existing`, 이 변경 범위 밖이면 `out-of-scope`·`follow-up`입니다. 미판정 줄을 처분할
    때는 그 줄의 주장과 같은 원천(같은 명령 출력·같은 기록)을 쓰는 주장과 같은 문단의 주장을 한 번에 대조합니다. `raised`가 하나라도
-   있으면 그 문단 전체를 다시 대조한 뒤 다음 회차를 요청합니다. 대조한 주장과 결과는 처분 근거 log에 남깁니다. 작성한 처분 기록은
+   있으면 그 문단 전체를 다시 대조한 뒤 다음 회차를 요청합니다. 대조한 주장과 결과는 처분 근거 log에 남깁니다. 새 처분 기록에는
+   `confirm: 1`을 적고, PASS에 [확정할 줄](../../../docs/development/agent-workflows/qa.md#pass-확정)이 있으면 finding은
+   `downgradeBasis`(낮춤 근거 종류와 저장소 경로)를 적거나 severity를 `medium` 이상으로 올리거나 `rejected`로 두고, 미판정 줄은
+   `raised`나 log 경로가 있는 `parent-checked`·`pre-existing`으로 둡니다. Codex에는 정산 gate가 없으므로 아래 검사가 exit 0이 된 뒤에만
+   그 PASS를 쓰고, 올린 줄이 있으면 고친 뒤 다음 회차로 갑니다. 작성한 처분 기록은
    [작성 때 검사](../../../docs/development/agent-workflows/adapters/codex-same-host-review.md#처분-기록과-ledger)가 exit 0인지
    확인합니다. 그 검사와 ledger reader는 같은 reference가 소유합니다. Quality stop이나 같은 뿌리 previously-missed 2회 뒤에는
    Owner에게 묻기 전에 그 dispatch token의 처분 기록으로 `node scripts/htyc.mjs common:review-stop-analysis build`(`--record`

@@ -86,9 +86,9 @@ const ADMIN_RETENTION_DELETE_TABLES = [
   'AdminPasswordReset',
 ];
 const USER_API_ROLES = ['app_runtime', 'retention_worker', 'retention_disclosure'] as const;
-// Backoffice-owned content tables (notices, FAQs) where backoffice_runtime may delete rows. The notice and FAQ
-// features add theirs; every other table outside the admin tables is deleted by retention_worker only.
-const BACKOFFICE_CONTENT_TABLES: readonly string[] = ['GlobalNotice'];
+// Backoffice-owned content tables where backoffice_runtime may delete rows: notices, and where an FAQ article is shown.
+// The article itself stays; every other table outside the admin tables is deleted by retention_worker only.
+const BACKOFFICE_CONTENT_TABLES: readonly string[] = ['GlobalNotice', 'SupportFaqPlacement'];
 // Hashes of a member's request IP and browser; an operator sees neither (operator-access.md OA-R12).
 // "LegalAcceptanceRecord" names the IP hash `ipHash`, and the code request tables `requestIpKey`.
 const REQUEST_HASH_COLUMNS = ['requestIpHash', 'ipHash', 'requestIpKey', 'userAgentHash'];
@@ -537,7 +537,8 @@ describe('DB role grant table', () => {
     // operations overview and queue collector read the queue state and time columns of reports only; the notice feature
     // writes notices and deletes drafts, and never reads who closed one ("NoticeDismissal"); the support feature reads
     // tickets and their messages, moves the state and time columns, and adds messages and member notifications. It reads
-    // no notification payload or read time and no mail consent, and deletes none of them. The member lookup reads only the
+    // no notification payload or read time and no mail consent, and deletes none of them; the FAQ feature writes articles
+    // and where they are shown, deletes no article, and counts tickets by the article they came from. The member lookup reads only the
     // columns its answer or its conditions name, and the row id Prisma always reads: no request IP or browser hash, no academic value and no write.
     // The code mail lookup reads the same way: no code hash, no mail body and no request IP key.
     expect(
@@ -547,9 +548,11 @@ describe('DB role grant table', () => {
         .map(describeRow),
     ).toEqual([
       'ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt',
-      'SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt closedAt createdAt',
+      'SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt sourceFaqArticleId closedAt createdAt',
       'SupportTicket,backoffice_runtime,UPDATE,status statusChangedAt closedAt lastMessageAt updatedAt',
       'SupportTicketMessage,backoffice_runtime,SELECT INSERT,',
+      'SupportFaqArticle,backoffice_runtime,SELECT INSERT UPDATE,',
+      'SupportFaqPlacement,backoffice_runtime,SELECT INSERT UPDATE DELETE,',
       'LegalDocumentVersion,backoffice_runtime,SELECT INSERT,',
       'LegalDocumentVersion,backoffice_runtime,UPDATE,withdrawnAt updatedAt',
       'LegalDocumentDraft,backoffice_runtime,SELECT INSERT UPDATE,',

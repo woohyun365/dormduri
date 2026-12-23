@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import type {
   BackofficeSupportTicketCommandResponse,
   BackofficeSupportTicketReplyRequest,
@@ -34,6 +34,7 @@ import {
   type TicketDetail,
   type TicketMessage,
 } from './ticket-view';
+import { dropKeptReply, keepReply, keptReply } from './unsent-reply';
 
 type NextStatus = NonNullable<BackofficeSupportTicketReplyRequest['status']>;
 type ResolveStatus = NonNullable<BackofficeSupportTicketResolveRequest['status']>;
@@ -95,9 +96,12 @@ export function TicketScreen({
   const router = useRouter();
   const failure = useFailure();
   const [change, setChange] = useState<TicketChange | null>(null);
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(() => keptReply(detail.ticket.id));
   const [nextStatus, setNextStatus] = useState<NextStatus>('WAITING_USER');
-  const [pending, setPending] = useState(false);
+  const [sending, setSending] = useState(false);
+  // After a refusal the ticket on the screen is the old one until the read answers; nothing goes out over it.
+  const [rereading, startRereading] = useTransition();
+  const pending = sending || rereading;
   const [message, setMessage] = useState<ResultMessage | null>(null);
   const [closing, setClosing] = useState<'replies' | 'resolve' | null>(null);
   const [closingFailure, setClosingFailure] = useState<ResultMessage | null>(null);
@@ -116,6 +120,11 @@ export function TicketScreen({
   useEffect(() => {
     if (ticketIsOld(ticketId, readAt)) router.refresh();
   }, [ticketId, readAt, router]);
+  // This screen holds the reply again: it opened with it, or stayed until the read answered. A read that failed took
+  // the screen away before this, so the reply waits for the next one.
+  useEffect(() => {
+    if (!rereading) dropKeptReply();
+  }, [rereading, ticketId]);
 
   const { ticket, messages } = shownTicket(detail, change);
   const closed = ticket.status === 'CLOSED';
@@ -125,7 +134,7 @@ export function TicketScreen({
 
   async function send(path: 'replies' | 'resolve', status: NextStatus) {
     if (pending) return;
-    setPending(true);
+    setSending(true);
     setMessage(null);
     setClosingFailure(null);
     const seen = { status, expectedStatusChangedAt: ticket.statusChangedAt };
@@ -133,7 +142,7 @@ export function TicketScreen({
       `/api/support/tickets/${ticket.id}/${path}`,
       path === 'replies' ? { ...seen, body: typed } : seen,
     );
-    setPending(false);
+    setSending(false);
     if (!result.ok && result.code !== 'conflict') {
       // A failure stays where the operator can try again: in the confirmation when that is what sent it.
       if (closing) setClosingFailure(failure(result.code));
@@ -144,7 +153,8 @@ export function TicketScreen({
     focusResult.current = true;
     if (!result.ok) {
       setMessage(failureText(CHANGED_SINCE[path]));
-      router.refresh();
+      if (body !== '') keepReply(ticket.id, body);
+      startRereading(() => router.refresh());
       return;
     }
     const { status: moved, closedAt, statusChangedAt } = result.data;

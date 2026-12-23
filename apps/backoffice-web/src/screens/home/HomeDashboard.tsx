@@ -142,7 +142,7 @@ function PendingRows({ line }: { readonly line: PendingLine }) {
 
 /**
  * The home dashboard (design guide ④): what waits for the operator — the session, its recovery means, the first page of
- * pending access and legal requests and, for a session with `admin:operations:read`, the operations summary (waiting
+ * pending access, legal and retained data requests and, for a session with `admin:operations:read`, the operations summary (waiting
  * counts, oldest waits and what is past its threshold; no KPI tiles). A line waits only when there is something to do;
  * otherwise the card says so in one sentence. Without the operations summary (`operations` left out or null) there is
  * no operations card.
@@ -151,11 +151,13 @@ export function HomeDashboard({
   session,
   pending,
   legalPending,
+  retentionPending = null,
   operations = null,
 }: {
   readonly session: SessionInfoResponse;
   readonly pending: PendingRequests;
   readonly legalPending: PendingRequests;
+  readonly retentionPending?: PendingRequests;
   readonly operations?: OperationsOverview;
 }) {
   const recoveryMissing = !session.totpConfirmed || session.recoveryCodesRemaining === 0;
@@ -175,6 +177,14 @@ export function HomeDashboard({
       unreadText: '대기 법적 문서 요청을 지금 읽지 못했습니다.',
       linkText: '게시 요청 보기',
       href: { pathname: '/legal/requests', query: { status: 'PENDING' } },
+    },
+    {
+      key: 'retention',
+      pending: retentionPending,
+      waitingText: '결정을 기다리는 보존 정보 열람 요청',
+      unreadText: '대기 보존 정보 열람 요청을 지금 읽지 못했습니다.',
+      linkText: '열람 요청 보기',
+      href: { pathname: '/retention/requests', query: { status: 'PENDING' } },
     },
   ];
   const shown = lines.filter((line) => line.pending === 'unavailable' || isWaiting(line.pending));

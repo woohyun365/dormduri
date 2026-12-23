@@ -86,6 +86,8 @@ export class BackofficeMetrics {
   private readonly outOfBandOwnerActionRows: Gauge;
   private outOfBandOwnerActionRowsExposed = false;
   private readonly outOfBandOwnerActionJobLastSuccess: Gauge;
+  private readonly disclosureRecordsLastSuccess: Gauge;
+  private readonly disclosureMissingRecords: Gauge;
   private readonly tableDeadTupleRatio: Gauge<'table'>;
   private readonly tableDeadTuples: Gauge<'table'>;
   private readonly tableLastAutovacuum: Gauge<'table'>;
@@ -172,6 +174,16 @@ export class BackofficeMetrics {
       help: 'Unix time of the last successful out-of-band owner action read; process start until the first one.',
       registers: [this.registry],
     });
+    this.disclosureRecordsLastSuccess = new Gauge({
+      name: 'backoffice_disclosure_records_last_success_timestamp_seconds',
+      help: 'Unix time of the last run that left no retained data refusal without its access log rows; process start until the first one.',
+      registers: [this.registry],
+    });
+    this.disclosureMissingRecords = new Gauge({
+      name: 'backoffice_disclosure_missing_records',
+      help: 'Targets of refused or failed retained data requests that still lack their access log row after the last run.',
+      registers: [this.registry],
+    });
     this.tableDeadTupleRatio = new Gauge({
       name: 'backoffice_db_table_dead_tuple_ratio',
       help: 'Dead tuples per live tuple of a delete-heavy admin table (pg_stat_user_tables).',
@@ -193,6 +205,7 @@ export class BackofficeMetrics {
     // A job that never succeeds after a restart goes stale ten minutes after the start.
     this.operationsCollectorLastSuccess.set(Date.now() / 1_000);
     this.outOfBandOwnerActionJobLastSuccess.set(Date.now() / 1_000);
+    this.disclosureRecordsLastSuccess.set(Date.now() / 1_000);
     for (const tier of OPERATIONS_RISK_TIER_LABELS) {
       this.reportCaseUnreviewed.set({ risk_tier: tier }, 0);
       this.reportCaseUnreviewedOldest.set({ risk_tier: tier }, 0);
@@ -259,6 +272,14 @@ export class BackofficeMetrics {
       this.outOfBandOwnerActionRowsExposed = true;
     }
     this.outOfBandOwnerActionJobLastSuccess.set(at.getTime() / 1_000);
+  }
+
+  /** Sets the targets a disclosure records run left without a row; only a run that left none counts as a success. */
+  disclosureRecordsChecked(missing: number, at: Date): void {
+    this.disclosureMissingRecords.set(missing);
+    if (missing === 0) {
+      this.disclosureRecordsLastSuccess.set(at.getTime() / 1_000);
+    }
   }
 
   tableMaintenance(rows: readonly TableMaintenanceReading[]): void {

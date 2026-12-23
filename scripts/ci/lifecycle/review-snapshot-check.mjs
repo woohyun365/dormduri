@@ -9,11 +9,11 @@
 //
 // Usage: node scripts/ci/lifecycle/review-snapshot-check.mjs --result <review result JSON>
 // Prints the `- 리뷰 PASS: …` line of a PASS result. Exit 0 = printed, 2 = input error (unreadable file, not a PASS,
-// malformed snapshot).
+// malformed snapshot, a PASS whose packet or first-round group is not closed yet, closed as invalid or raised).
 
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -23,9 +23,10 @@ import { globToRegExp } from './policy-first-check.mjs';
 const REVIEW_CHECK_ID = 'W-REVIEW';
 const CAUSE_CHECK_ID = 'W-CAUSE';
 const CAUSE_GRADES = ['bugfix', 'hotfix'];
-// Paths whose change asks for a held-out rescore: review criteria, reviewer prompt sources and model policies. Binding
-// and pack documents are left out (a rescore fixes `--criteria`, so it does not measure selection changes).
+// Paths whose change asks for a held-out rescore: review rules, criteria, reviewer prompt sources and model policies.
+// Binding and pack documents are left out (a rescore fixes `--criteria`, so it does not measure selection changes).
 export const RESCORE_TRIGGER_PATHS = [
+  'docs/development/agent-workflows/qa.md',
   'docs/development/agent-workflows/review-criteria/**',
   'scripts/agents/claude/native-task-helper.mjs',
   'scripts/agents/common/review-context-inputs.mjs',
@@ -177,6 +178,56 @@ export function reviewPassLine(result) {
   return `- 리뷰 PASS: ${value}`;
 }
 
+// A JSON object file, or null when it cannot be read as one.
+function jsonObject(path) {
+  try {
+    const value = JSON.parse(readFileSync(path, 'utf8'));
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+// A Claude registration under the confirm rule leaves `<reviewId>.open.json` (`confirm: 1`) beside the result, and the
+// closing record `<reviewId>.settled.json` says how the Parent settled the packet. Only a PASS whose packet, and every
+// packet of its first-round group (`group` in the open record), is closed as valid without a raised line is the PR's
+// PASS. A result with neither that record nor a pending one (`.confirm.json`), so copied elsewhere, and one registered
+// before the rule are not checked.
+function checkConfirmed(resultPath) {
+  const own = resultPath.replace(/\.result\.json$/u, '');
+  if (own === resultPath) return;
+  if (!['.open.json', '.confirm.json'].some((suffix) => existsSync(`${own}${suffix}`))) return;
+  const open = jsonObject(`${own}.open.json`);
+  if (!open) throw new TypeError(`열림 기록을 읽을 수 없음: ${own}.open.json`);
+  if (open.confirm !== 1) return;
+  const { groupId, reviewers } = open.group ?? {};
+  const packets = groupId
+    ? readdirSync(dirname(resultPath))
+        .filter((name) => name.endsWith('.open.json'))
+        .map((name) => join(dirname(resultPath), name))
+        .filter((path) => jsonObject(path)?.group?.groupId === groupId)
+        .map((path) => path.replace(/\.open\.json$/u, ''))
+    : [own];
+  if (groupId && packets.length !== reviewers)
+    throw new TypeError(
+      `그룹 ${groupId} 구성원 ${reviewers}명 가운데 열림 기록을 읽은 packet이 ${packets.length}개임`,
+    );
+  for (const packet of packets) {
+    const id = basename(packet);
+    if (!existsSync(`${packet}.settled.json`))
+      throw new TypeError(
+        `닫히지 않은 packet ${id}: settle --task <id>로 정산하고, 확정 대기면 --adjudication <처분 기록>으로 닫음`,
+      );
+    const settled = jsonObject(`${packet}.settled.json`);
+    if (!settled) throw new TypeError(`닫힘 기록을 읽을 수 없음: ${packet}.settled.json`);
+    if (settled.confirm?.outcome === 'raised')
+      throw new TypeError(
+        `Parent가 확정에서 올린 줄이 있는 PASS(raised) ${id}: 고친 뒤 다음 회차로 감`,
+      );
+    if (settled.valid !== true)
+      throw new TypeError(`관측 오류로 닫힌 packet ${id}: 그 결과를 쓰지 않음`);
+  }
+}
+
 const isDirectExecution =
   process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
 
@@ -187,6 +238,7 @@ if (isDirectExecution) {
       options: { result: { type: 'string' } },
     });
     if (!values.result) throw new TypeError('--result 없음');
+    checkConfirmed(values.result);
     process.stdout.write(`${reviewPassLine(JSON.parse(readFileSync(values.result, 'utf8')))}\n`);
   } catch (error) {
     process.stderr.write(`review-snapshot-check: ${error.message}\n`);

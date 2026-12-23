@@ -88,7 +88,7 @@ PR template의 `Lifecycle` 절은 CI `Lifecycle gate` job이 읽는 입력입니
   뒤 바뀐 파일 가운데 PR이 merge-base부터 바꾼 파일을 summary에 적고, 나머지(Update branch로 들어온 base 쪽 변경, PASS 뒤
   merge-base 판으로 되돌린 파일)는 `base 쪽 n개 제외`로 개수만 적음), PASS head를 저장소에서 찾지 못하면(rebase 등),
   diff·untracked가 `none`이 아니면, 줄이 없거나 형식이 틀리면 경고합니다.
-- 리뷰 기준 문서(`docs/development/agent-workflows/review-criteria/**`), reviewer prompt 원본, reviewer 모델 정책 파일을 바꾸는 PR은
+- 리뷰 규칙(`docs/development/agent-workflows/qa.md`)과 기준 문서(`docs/development/agent-workflows/review-criteria/**`), reviewer prompt 원본, reviewer 모델 정책 파일을 바꾸는 PR은
   held-out 재채점 결과를 `재채점: <통과|실패> <YYYY-MM-DD> <사용 기록 id>` 줄로, 재채점이 그 변경을 재지 않으면
   `재채점: 해당 없음 — <이유>` 줄로 적습니다. 경로 목록은 `review-snapshot-check.mjs`의 `RESCORE_TRIGGER_PATHS`와 그 test가
   고정합니다. 그 경로를 바꾼 PR에 줄이 없거나 형식이 틀리거나 값이 `실패`면 `W-REVIEW`가 경고하고, `실패`는 merge 전에 Owner가

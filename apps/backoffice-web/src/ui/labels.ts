@@ -9,10 +9,16 @@ import {
   type LegalVersionState,
   type LegalWithdrawalRefusal,
   type OperationsReportRiskTier,
+  type RetainedIdentityItem,
+  type RetainedVaultObjectTarget,
+  type RetentionAccessReason,
+  type RetentionCaseReason,
+  type RetentionRequestRejectReason,
 } from '@repo/shared/backoffice';
 import type { LegalDocumentKind, LegalNoticeClass } from '@repo/legal-contract';
 import type {
   SupportAppealCategory,
+  SupportFaqSurface,
   SupportMessageSenderType,
   SupportTicketCategory,
   SupportTicketStatus,
@@ -106,6 +112,11 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   SUPPORT_TICKET_REPLY: '문의 답변',
   SUPPORT_TICKET_RESOLVE: '문의 해결',
   SUPPORT_TICKET_CLOSE: '문의 닫기',
+  FAQ_DRAFT_CREATE: 'FAQ 초안 만들기',
+  FAQ_DRAFT_UPDATE: 'FAQ 초안 저장',
+  FAQ_PUBLISH: 'FAQ 게시',
+  FAQ_PUBLISHED_UPDATE: '게시한 FAQ 수정',
+  FAQ_WITHDRAW: 'FAQ 내림',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
@@ -151,6 +162,7 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   LEGAL_DOCUMENT_DRAFT: '법적 문서 초안',
   LEGAL_DOCUMENT_VERSION: '법적 문서 판',
   SUPPORT_TICKET: '문의',
+  SUPPORT_FAQ_ARTICLE: 'FAQ',
   REPORT_CASE: '신고',
   RETAINED_IDENTITY: '보존 식별 정보',
   RETAINED_VAULT_OBJECT: '보관 객체',
@@ -207,10 +219,79 @@ export const SUPPORT_STATUS_LABELS: Record<SupportTicketStatus, string> = {
   CLOSED: '닫힘',
 };
 
+/** An FAQ article is read by members or not; one taken down is a draft again. */
+export type FaqState = 'draft' | 'published';
+
+export function faqState({ published }: { readonly published: boolean }): FaqState {
+  return published ? 'published' : 'draft';
+}
+
+export const FAQ_STATE_LABELS: Record<FaqState, string> = { draft: '초안', published: '게시 중' };
+
+/** Where members meet an FAQ article (support-communication.md FAQ policy). */
+export const FAQ_SURFACE_LABELS: Record<SupportFaqSurface, string> = {
+  SUPPORT_CENTER: '고객센터',
+  LANDING: '랜딩',
+};
+
 export const SUPPORT_SENDER_LABELS: Record<SupportMessageSenderType, string> = {
   USER: '회원',
   OPERATOR: '운영자',
   SYSTEM: 'system',
+};
+
+// Retained personal data (operator-access OA-R11, backoffice-api README §12).
+export const RETENTION_REASON_LABELS: Record<RetentionAccessReason, string> = {
+  LAW_ENFORCEMENT_REQUEST: '수사기관 요청',
+  REPORT_REVIEW: '신고 검토',
+  DISPUTE_RESPONSE: '분쟁 대응',
+  ENFORCEMENT_REVIEW: '제재 검토',
+  SECURITY_AUDIT: '보안 점검',
+  RETENTION_EXPIRY_REVIEW: '보존 기한 검토',
+};
+
+/** Which document the number of a request names, by its reason. */
+export const RETENTION_EVIDENCE_HINTS: Record<RetentionAccessReason, string> = {
+  LAW_ENFORCEMENT_REQUEST: '영장이나 협조 공문의 문서 번호',
+  REPORT_REVIEW: '검토하는 신고의 번호',
+  DISPUTE_RESPONSE: '분쟁 조정이나 소송의 사건 번호',
+  ENFORCEMENT_REVIEW: '검토하는 제재의 번호',
+  SECURITY_AUDIT: '보안 점검 문서 번호',
+  RETENTION_EXPIRY_REVIEW: '보존 기한 검토 문서 번호',
+};
+
+export const RETAINED_VAULT_TARGET_LABELS: Record<RetainedVaultObjectTarget, string> = {
+  CHAT_MESSAGE_BODY: '채팅 메시지',
+  CHAT_MESSAGE_SEGMENT: '채팅 대화 묶음',
+  SEASON_PROFILE_HISTORY: '시즌 프로필 기록',
+  MATCH_HISTORY_ENTRY: '매칭 기록',
+  NICKNAME_AUDIT_EVENT: '닉네임 변경 기록',
+  ACADEMIC_IDENTITY_AUDIT_EVENT: '단과대·출생 연도 변경 기록',
+  AUTH_SECURITY_RECORD: '로그인·보안 기록',
+};
+
+export const RETAINED_IDENTITY_ITEM_LABELS: Record<RetainedIdentityItem, string> = {
+  EMAIL: 'email',
+  ORIGINAL_USER_ID: '회원 id',
+};
+
+/** Why data is kept (the unreleased holds of a target). */
+export const RETENTION_CASE_REASON_LABELS: Record<RetentionCaseReason, string> = {
+  ACCOUNT_DELETION: '탈퇴',
+  REPORT_REVIEW: '신고 검토',
+  ENFORCEMENT_RECORD: '제재 기록',
+  DISPUTE_RESPONSE: '분쟁 대응',
+  LEGAL_HOLD: '법적 보존',
+  ADMIN_MANUAL: '운영자 지정',
+  CHAT_THREAD_ARCHIVE: '채팅 보관',
+};
+
+export const RETENTION_REJECT_REASON_LABELS: Record<RetentionRequestRejectReason, string> = {
+  EVIDENCE_NOT_CONFIRMED: '근거 문서를 확인하지 못함',
+  REASON_TARGET_MISMATCH: '사유와 대상이 맞지 않음',
+  TARGET_TOO_BROAD: '대상이 너무 넓음',
+  WRONG_TARGET: '대상이 잘못됨',
+  DUPLICATE_REQUEST: '같은 요청이 있음',
 };
 
 // Public legal documents (backoffice-api README §8). The words follow the public screens and legal-basis LB-R6·LB-R10.
