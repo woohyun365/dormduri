@@ -199,7 +199,7 @@
 - 단추는 동사형(`초대 code 만들기`, `점검 완료 기록`, `요청 취소`)이고, 같은 일은 화면마다 같은 낱말입니다.
 - 숫자·시각·id는 `tabular-nums`입니다. id는 앞 8자리(`shortId`), 상세는 전체입니다.
 - 한글 줄바꿈: 문서 전체(root layout `<body>`, Storybook preview)가 `break-keep wrap-break-word text-pretty`입니다. 역할은 이름과 code
-  사이, 이메일은 `@`·`.` 앞, 시각은 날짜와 시각 사이에서만 줄을 바꿉니다(`RoleText`·`EmailText`·`TimeText`). 표 이름 칸은 띄어쓰기에서
+  사이, 이메일은 `@`·`.` 앞(한 부분이 줄보다 길 때만 그 안), 시각은 날짜와 시각 사이에서만 줄을 바꿉니다(`RoleText`·`EmailText`·`TimeText`). 표 이름 칸은 띄어쓰기에서
   줄을 바꾸고 칸보다 긴 한 단어만 칸 안에서 끊습니다(`wrap-anywhere`, 말줄임 없음).
 - 문구 원본: 정책 사실은 [`docs/policies/operator-access.md`](../../../../docs/policies/operator-access.md), 화면 문구는
   [`labels.ts`](./labels.ts)·[`error-messages.ts`](./error-messages.ts)와 component 상수입니다. 새 문구와 바뀐 문구는 Owner가 확인하고

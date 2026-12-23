@@ -986,6 +986,11 @@ test('the case handling operator finds a member, sees the code mails and ends ev
   await lookup.getByLabel('열람 목적', { exact: true }).selectOption({ label: '문의 처리' });
   await lookup.getByRole('button', { name: '찾기' }).click();
   await expect(page.getByRole('region', { name: member.nickname })).toContainText(member.email);
+  // An address longer than a phone's line stays inside the page.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.setViewportSize(size);
   // The found member shows on the same page and in no address, so the lookup is the one view.
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe('/users');
   await page.getByRole('tab', { name: '코드 메일' }).click();

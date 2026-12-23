@@ -41,7 +41,7 @@ export function SignupFunnel({ funnels }: { readonly funnels: Exclude<SignupFunn
   const { week, month } = funnels;
   return (
     <Card id="home-signup" title="가입 흐름">
-      <TableRegion label="가입 흐름">
+      <TableRegion label="단계마다의 수">
         <table className="w-full border-collapse">
           <thead>
             <tr>
