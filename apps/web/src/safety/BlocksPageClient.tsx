@@ -1,0 +1,91 @@
+'use client';
+
+import { useState } from 'react';
+import { useAuthSession, useFocusRequests, useSignedInPage } from '@/auth/hooks';
+import { GatedPage } from '@/components/GatedPage';
+import { readAs, usePageRead } from '@/hooks/usePageRead';
+import { useSendAway } from '@/hooks/useSendAway';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
+import {
+  blocksCopy,
+  BlocksScreen,
+  toBlockRow,
+  type BlocksNotice,
+  type MoreRead,
+} from '@/screens/safety';
+import { servicePaths } from '@/screens/ui/model/servicePaths';
+import { safetyApi } from './api/safetyApi';
+
+const PATH = servicePaths.blocks;
+
+// The block list's controller (/account/blocks): twenty at a time, one card open at a time and one unblocking at a time.
+// An unblocked card leaves the list and the result takes the focus; when it was the last card read, the next ones come.
+export default function BlocksPageClient() {
+  const page = useSignedInPage(useAuthSession(), { path: PATH });
+  const unreadCount = useUnreadNotifications(page.signedIn);
+  const sendAway = useSendAway(PATH);
+  const { state, retry, change } = usePageRead(safetyApi.blocks, {
+    when: page.signedIn,
+    onRefused: sendAway,
+  });
+  const [more, setMore] = useState<MoreRead>('idle');
+  const [opened, setOpened] = useState<string | null>(null);
+  const [ending, setEnding] = useState<string | null>(null);
+  const [notice, setNotice] = useState<BlocksNotice | null>(null);
+  const { focus, askFocus } = useFocusRequests<'notice'>();
+  const list = state.status === 'ready' ? state.value : null;
+
+  async function readMore() {
+    const cursor = list?.pageInfo.nextCursor ?? null;
+    if (cursor === null || more === 'pending') return;
+    setMore('pending');
+    const answer = await safetyApi.moreBlocks(cursor).catch(() => null);
+    if (answer?.ok) {
+      const { items, pageInfo } = answer.data;
+      change((read) => ({ ...read, items: [...read.items, ...items], pageInfo }));
+      setMore('idle');
+    } else if (!answer || !sendAway(answer)) setMore('failed');
+  }
+
+  async function unblock(id: string) {
+    const block = list?.items.find((item) => item.id === id);
+    if (!block || ending !== null) return;
+    setEnding(id);
+    setNotice(null);
+    const answer = await safetyApi.unblock(block.blockedUserId).catch(() => null);
+    if (answer && !answer.ok && sendAway(answer)) return;
+    setEnding(null);
+    if (answer?.ok) {
+      change((read) => ({ ...read, items: read.items.filter((item) => item.id !== id) }));
+      setOpened((current) => (current === id ? null : current));
+      setNotice({ kind: 'unblocked', name: block.displayName ?? blocksCopy.unknown });
+      if (list?.items.length === 1) void readMore();
+    } else setNotice({ kind: answer ? 'failed' : 'network' });
+    askFocus('notice');
+  }
+
+  return (
+    <GatedPage page={page}>
+      <BlocksScreen
+        blocks={readAs(state, ({ items, pageInfo }) => ({
+          rows: items.map(toBlockRow),
+          hasMore: pageInfo.nextCursor !== null,
+        }))}
+        unreadCount={unreadCount}
+        opened={opened}
+        ending={ending}
+        notice={notice}
+        focus={focus}
+        more={more}
+        onOpen={(id) => {
+          setNotice(null);
+          setOpened(id);
+        }}
+        onClose={() => setOpened(null)}
+        onConfirm={(id) => void unblock(id)}
+        onMore={() => void readMore()}
+        onRetry={retry}
+      />
+    </GatedPage>
+  );
+}

@@ -41,9 +41,13 @@ export function measurePath(id: string) {
   return `${servicePaths.records}/measures/${encodeURIComponent(id)}`;
 }
 
-// An appeal starts from a measure's page as an inquiry of the appeal kind about that measure.
-export function appealPath(enforcementId: string) {
-  const query = new URLSearchParams({ category: 'APPEAL', related: enforcementId });
+/** The appeal kinds of a measure: a sanction's, and that of content hidden while it is reviewed. */
+export type MeasureAppealKind = 'SANCTION' | 'TEMPORARY_RESTRICTION';
+
+// An appeal starts from a measure's page as an inquiry of the appeal kind about that measure. The address names the
+// measure's own kind too, as the measure's page finds the appeal by it.
+export function appealPath(enforcementId: string, kind: MeasureAppealKind) {
+  const query = new URLSearchParams({ category: 'APPEAL', appeal: kind, related: enforcementId });
   return `${servicePaths.newInquiry}?${query.toString()}`;
 }
 

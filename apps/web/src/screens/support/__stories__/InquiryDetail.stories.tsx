@@ -28,7 +28,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '문의 상세(`/support/inquiries/[id]`). 위에 상태·분류·접수일, 주고받은 내용(내 글은 브랜드 옅은 색), 열린 문의는 답글 칸, 확인 필요는 답글 칸 위에 안내, 닫힌 문의는 답글 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 주고받은 내용 위에 무엇에 대한 이의인지 서고, 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 닫히지 않은 문의는 맨 아래 스위치로 답변을 메일로도 받을지 켜고 끔. 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 2xl(1536px)부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 보임.',
+          '문의 상세(`/support/inquiries/[id]`). 위에 상태·분류·접수일, 주고받은 내용(내 글은 브랜드 옅은 색), 열린 문의는 답글 칸, 확인 필요는 답글 칸 위에 안내, 닫힌 문의는 답글 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 주고받은 내용 위에 무엇에 대한 이의인지 서고(그 신고나 조치의 제목과 link, 읽지 못하면 이의 종류만), 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 닫히지 않은 문의는 맨 아래 스위치로 답변을 메일로도 받을지 켜고 끔. 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 2xl(1536px)부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 보임.',
       },
     },
   },
@@ -91,11 +91,22 @@ export const Unavailable: Story = {
 };
 export const MeasureAppeal: Story = {
   name: '이의 신청 · 조치',
+  args: {
+    inquiry: { status: 'ready', value: measureAppealInquiry },
+    appealed: { title: '룸메 찾기·매칭 제한', path: '/account/records/measures/e3' },
+  },
+};
+export const AppealedRecordUnread: Story = {
+  name: '이의 신청 · 대상을 읽지 못함',
   args: { inquiry: { status: 'ready', value: measureAppealInquiry } },
 };
 export const ReportAppealSent: Story = {
   name: '이의 신청 · 신고 처리 결과 · 방금 보냄',
-  args: { inquiry: { status: 'ready', value: reportAppealInquiry }, justSent: true },
+  args: {
+    inquiry: { status: 'ready', value: reportAppealInquiry },
+    appealed: { title: '프로필 · 룸메 후보 프로필 신고', path: '/account/records/reports/r3' },
+    justSent: true,
+  },
 };
 
 function AnswerFlowDemo(args: Parameters<typeof InquiryDetailScreen>[0]) {

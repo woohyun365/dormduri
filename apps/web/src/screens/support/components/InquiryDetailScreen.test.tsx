@@ -43,12 +43,19 @@ describe('InquiryDetailScreen', () => {
     expect(screen.queryByText(copy.sent)).toBeNull();
   });
 
-  it('names what an appeal is about, without a link to a page that is not there', () => {
-    const { unmount } = show(appeal);
+  it('names the record an appeal is about with the way to it, and only its kind while it is not read', () => {
+    const appealed = { title: '프로필 · 룸메 후보 신고', path: '/account/records/reports/r3' };
+    const { unmount } = show(appeal, { appealed });
+    const link = within(screen.getByRole('list', { name: copy.appealOf.report })).getByRole('link');
+    expect(link).toHaveAttribute('href', appealed.path);
+    expect(link).toHaveTextContent(/프로필 · 룸메 후보 신고.*신고 처리 결과/);
+    unmount();
+
+    const { unmount: unmountUnread } = show(appeal);
     const report = screen.getByRole('list', { name: copy.appealOf.report });
     expect(report).toHaveTextContent('신고 처리 결과');
     expect(within(report).queryByRole('link')).toBeNull();
-    unmount();
+    unmountUnread();
 
     show({ ...appeal, appealCategory: 'SANCTION', appealOf: 'measure' });
     expect(screen.getByRole('list', { name: copy.appealOf.measure })).toHaveTextContent(

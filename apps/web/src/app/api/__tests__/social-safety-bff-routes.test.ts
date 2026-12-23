@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getWebEnv } from '@/config/env';
 import {
@@ -16,7 +17,10 @@ import {
 import { GET as listBlocks } from '../blocks/route';
 import { DELETE as deleteBlock, POST as createBlock } from '../blocks/[targetUserId]/route';
 import { GET as listReports, POST as createReport } from '../reports/route';
+import * as reportDetailRoute from '../reports/[reportId]/route';
 import { GET as listEnforcements } from '../enforcements/route';
+import * as enforcementDetailRoute from '../enforcements/[enforcementNoticeId]/route';
+import { GET as getRecordSummary } from '../records/summary/route';
 import { GET as listSupportFaq } from '../support/faq/route';
 import { GET as listSupportTickets, POST as createSupportTicket } from '../support/tickets/route';
 import { GET as getSupportTicket } from '../support/tickets/[ticketId]/route';
@@ -231,7 +235,10 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
       }),
     );
     expect(existsSync(join(process.cwd(), 'src/app/api/operations/reports'))).toBe(false);
-    expect(existsSync(join(process.cwd(), 'src/app/api/reports/[reportId]'))).toBe(false);
+    expect(readdirSync(join(process.cwd(), 'src/app/api/reports/[reportId]'))).toEqual([
+      'route.ts',
+    ]);
+    expect(Object.keys(reportDetailRoute)).toEqual(['GET']);
   });
 
   it('enforcement BFF는 피신고인 본인용 제재 내역 query만 protected forwarding한다', async () => {
@@ -255,8 +262,55 @@ describe('social-safety/support/notification BFF forwarding routes', () => {
       }),
     );
     expect(existsSync(join(process.cwd(), 'src/app/api/operations/enforcements'))).toBe(false);
-    expect(existsSync(join(process.cwd(), 'src/app/api/enforcements/[enforcementId]'))).toBe(false);
+    expect(
+      readdirSync(join(process.cwd(), 'src/app/api/enforcements/[enforcementNoticeId]')),
+    ).toEqual(['route.ts']);
+    expect(Object.keys(enforcementDetailRoute)).toEqual(['GET']);
   });
+
+  it.each([
+    [
+      '신고 상세',
+      '/api/reports/r%201%2F2',
+      (request: Request) =>
+        reportDetailRoute.GET(request as NextRequest, {
+          params: Promise.resolve({ reportId: 'r 1/2' }),
+        }),
+    ],
+    [
+      '조치 상세',
+      '/api/enforcements/e%201%2F2',
+      (request: Request) =>
+        enforcementDetailRoute.GET(request as NextRequest, {
+          params: Promise.resolve({ enforcementNoticeId: 'e 1/2' }),
+        }),
+    ],
+    [
+      '시즌별 기록 수',
+      '/api/records/summary',
+      (request: Request) => getRecordSummary(request as NextRequest),
+    ],
+  ])(
+    '%s BFF는 session과 함께 본인 기록만 묻고, 없거나 남의 것이라는 404를 그대로 넘긴다',
+    async (_name, path, read) => {
+      const fetchMock = stubJsonFetch({ code: 'NOT_FOUND' }, 404);
+      const response = await read(
+        createRequest(`${path}?ignored=1`, { headers: { Cookie: `auth-token=${AUTH_TOKEN}` } }),
+      );
+
+      expect(firstFetchInput(fetchMock)).toBe(`http://localhost:4000${path}`);
+      expect(firstFetchInit(fetchMock)).toEqual(
+        expect.objectContaining({
+          method: 'GET',
+          cache: 'no-store',
+          headers: expect.objectContaining({ Authorization: `Bearer ${AUTH_TOKEN}` }),
+        }),
+      );
+      expect(firstFetchInit(fetchMock)).not.toHaveProperty('body');
+      expect(response.status).toBe(404);
+      await expect(response.json()).resolves.toMatchObject({ code: 'NOT_FOUND' });
+    },
+  );
 
   it('support FAQ 목록은 public route라 auth cookie가 있어도 Authorization을 전달하지 않는다', async () => {
     const fetchMock = stubJsonFetch({ items: [] });
