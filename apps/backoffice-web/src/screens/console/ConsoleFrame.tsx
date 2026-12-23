@@ -51,30 +51,35 @@ export function ConsoleFrame({
   const narrow = collapsed;
   return (
     <div className="min-h-screen bg-layer-basement text-fg-neutral lg:flex">
-      <div className="flex items-center justify-between gap-3 border-b border-shell-stroke bg-shell px-4 py-3 lg:hidden">
-        <BrandLogo />
-        <button
-          type="button"
-          aria-expanded={menuOpen}
-          aria-controls={MENU_ID}
-          onClick={() => setMenuOpenAt(menuOpen ? null : pathname)}
-          className="flex items-center gap-2 rounded-control border border-shell-stroke px-3 py-1.5 text-body font-semibold text-shell-fg lg:hidden focus-ring"
-        >
-          <Icon name={menuOpen ? 'close' : 'menu'} className="size-4" />
-          메뉴
-        </button>
-      </div>
+      {/* The narrow top bar is inside the sidebar's landmark, so no part of the frame is outside one. */}
       <aside
-        className={`${menuOpen ? 'flex' : 'hidden'} flex-col border-shell-stroke bg-shell lg:sticky lg:top-0 lg:flex lg:h-screen lg:shrink-0 lg:border-r ${
+        className={`flex flex-col border-shell-stroke bg-shell lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:border-r ${
           narrow ? 'lg:w-16' : 'lg:w-sidebar'
         }`}
       >
+        <div className="flex items-center justify-between gap-3 border-b border-shell-stroke bg-shell px-4 py-3 lg:hidden">
+          <BrandLogo />
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls={MENU_ID}
+            onClick={() => setMenuOpenAt(menuOpen ? null : pathname)}
+            className="flex items-center gap-2 rounded-control border border-shell-stroke px-3 py-1.5 text-body font-semibold text-shell-fg lg:hidden focus-ring"
+          >
+            <Icon name={menuOpen ? 'close' : 'menu'} className="size-4" />
+            메뉴
+          </button>
+        </div>
         <div
           className={`hidden h-header items-center lg:flex ${narrow ? 'justify-center' : 'px-5'}`}
         >
           {narrow ? <BrandMark /> : <BrandLogo />}
         </div>
-        <nav id={MENU_ID} aria-label="백오피스 메뉴" className="flex flex-col gap-5 px-3 py-4">
+        <nav
+          id={MENU_ID}
+          aria-label="백오피스 메뉴"
+          className={`${menuOpen ? 'flex' : 'hidden'} flex-col gap-5 px-3 py-4 lg:flex`}
+        >
           {groups.map((group, index) => {
             const headingId = `${MENU_ID}-group-${index}`;
             return (
