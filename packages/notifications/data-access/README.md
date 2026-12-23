@@ -14,6 +14,9 @@
   - 보낸 사람은 회원(`userId` 있음)·운영팀·서비스 셋입니다(`NI-R12`). 회원이 아니면 보낸 회원 id 칸이 비고, DB CHECK가 이를 지킵니다.
   - 받는 회원이 이 사건의 알림을 이미 가졌으면 아무것도 쓰지 않고 신호도 보내지 않으며 `created: false`와 그 알림 id를 돌려줍니다(`NI-R13`).
   - 대기열 행에는 알림 id와 발행 상태만 들어가고 알림 내용은 들어가지 않습니다. 신호 값은 고정 문자열입니다(`NI-R6`).
+- `delivery-policy.ts`: 종류마다 회원이 끌 수 있는지(`NOTIFICATION_OPT_OUT_BY_KIND`, `NI-R16`)와 어느 채널로 보낼지(`notificationChannels(kind)`, `NI-R17`)를
+  정합니다. 종류를 더하면 map에 행이 없어 typecheck가 실패합니다. 지금 채널은 알림함(`INBOX`) 하나이고, `writeNotification`은 쓰기 전에
+  이 함수를 부릅니다. 알림함이 빠진 종류는 아무것도 쓰지 않고 오류를 냅니다.
 - `source-event-key.ts`: 원천 사건 키를 만드는 함수 묶음 `notificationSourceEventKeys`입니다. 키 type은 이 함수만 만들 수 있어서 부르는
   쪽이 문자열을 짓지 않습니다. 문의 접수(문의 id), 답변(답변 message id), 해결·닫힘(문의 id·새 상태·바뀐 시각), 신고 접수(신고 id),
   대화방 시작(대화방 id)입니다.
