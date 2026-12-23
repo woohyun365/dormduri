@@ -8,7 +8,10 @@ import type { SettingsAccount } from '../model/settingsRows';
 //, with the account rows that left the arrival card. Round 4: the profile, the
 // blocks and the data request moved to the member's hub, so the hub keeps the account, the legal documents and the
 // service's information.
-const account: SettingsAccount = { email: 'student@kangwon.ac.kr' };
+const account: SettingsAccount = {
+  email: 'student@kangwon.ac.kr',
+  recoveryEmail: { kind: 'registered', address: 'roommate@gmail.com' },
+};
 
 const meta = {
   title: 'Settings/Page/Hub',
@@ -42,6 +45,16 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: '기본' };
 export const DefaultLight: Story = { name: '기본 · light', args: { palette: 'light' } };
+export const NoRecoveryEmail: Story = {
+  name: '복구 이메일 없음',
+  args: {
+    account: { status: 'ready', value: { ...account, recoveryEmail: { kind: 'none' } } },
+  },
+};
+export const RecoveryEmailUnread: Story = {
+  name: '복구 이메일을 읽지 못함',
+  args: { account: { status: 'ready', value: { email: account.email } } },
+};
 export const Loading: Story = { name: '불러오는 중', args: { account: { status: 'loading' } } };
 export const Slow: Story = { name: '오래 걸림', args: { account: { status: 'slow' } } };
 export const Unavailable: Story = {

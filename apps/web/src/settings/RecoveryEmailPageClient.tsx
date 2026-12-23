@@ -1,0 +1,175 @@
+'use client';
+
+import { RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS } from '@repo/account-contract';
+import { useState } from 'react';
+import { accountApi } from '@/auth/api';
+import { useAuthSession, useEmailCode, useSignedInPage } from '@/auth/hooks';
+import { GatedPage } from '@/components/GatedPage';
+import { usePageRead } from '@/hooks/usePageRead';
+import { useSendAway } from '@/hooks/useSendAway';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
+import {
+  asksRecoveryEmailConsent,
+  recoveryEmailAddressError,
+  recoveryEmailAddressRefusal,
+  RecoveryEmailScreen,
+  settingsPaths,
+  type RecoveryEmailView,
+} from '@/screens/settings';
+
+type Saved = { email: string; replaced: boolean };
+
+// The recovery address's controller (/settings/recovery-email). The page reads the address kept now first. A first
+// address needs the consent, checked before a code is asked for; a change does not ask it again, and when the address
+// being changed was deleted meanwhile (another device) the service asks for it and the page is back at the first form.
+// The shared code hook asks for and checks the code; the right one keeps the address, and an address another account
+// keeps goes back to its field. The code lives as long as the password reset's (AU-R161). The typed address and the code
+// stay in this page's state and the request bodies.
+export default function RecoveryEmailPageClient() {
+  const session = useAuthSession();
+  const page = useSignedInPage(session, { path: settingsPaths.recoveryEmail });
+  const sendAway = useSendAway(settingsPaths.recoveryEmail);
+  const {
+    state: kept,
+    retry,
+    change: changeKept,
+  } = usePageRead(accountApi.readRecoveryEmail, { when: page.signedIn, onRefused: sendAway });
+  const unreadCount = useUnreadNotifications(page.signedIn);
+  const [email, setEmail] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [consentMissing, setConsentMissing] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [saved, setSaved] = useState<'added' | 'replaced'>();
+  const [deletion, setDeletion] = useState<'idle' | 'asking' | 'deleting' | 'failed' | 'done'>(
+    'idle',
+  );
+
+  const code = useEmailCode<Saved>({
+    email,
+    checkAddress: recoveryEmailAddressError,
+    lifetimeSeconds: RESET_PASSWORD_VERIFICATION_CODE_TTL_SECONDS,
+    request: async (address) => {
+      const answer = await accountApi.sendRecoveryEmailCode(address, !changing);
+      if (answer.ok) return { success: true };
+      if (asksRecoveryEmailConsent(answer.code)) {
+        startOver();
+        setEmail(address);
+        setConsentMissing(true);
+      } else sendAway(answer);
+      return {
+        success: false,
+        retryAfterSeconds: answer.retryAfterSeconds,
+        emailError: recoveryEmailAddressRefusal(answer.code),
+      };
+    },
+    verify: async (address, typed) => {
+      const answer = await accountApi.saveRecoveryEmail(address, typed);
+      if (answer.ok) return { success: true, answer: answer.data };
+      sendAway(answer);
+      return {
+        success: false,
+        code: answer.code,
+        retryAfterSeconds: answer.retryAfterSeconds,
+        emailError: recoveryEmailAddressRefusal(answer.code),
+      };
+    },
+    onVerified: (_address, answer) => {
+      if (!answer) return;
+      clearForm();
+      changeKept(() => ({ status: 'REGISTERED', email: answer.email }));
+      setSaved(answer.replaced ? 'replaced' : 'added');
+    },
+  });
+
+  /** Empties the form and drops the code with any answer still on its way. */
+  function clearForm() {
+    code.reset();
+    setChanging(false);
+    setEmail('');
+    setConsent(false);
+    setConsentMissing(false);
+    setSaved(undefined);
+    setDeletion('idle');
+  }
+
+  /** No address is kept: the form for a first one. */
+  function startOver() {
+    clearForm();
+    changeKept(() => ({ status: 'NONE' }));
+  }
+
+  function handleRequestCode() {
+    if (deletion === 'done') setDeletion('idle');
+    if (code.state.phase === 'request' && !changing && !consent) {
+      setConsentMissing(true);
+      return;
+    }
+    code.requestCode();
+  }
+
+  async function handleDelete() {
+    setDeletion('deleting');
+    const answer = await accountApi.deleteRecoveryEmail().catch(() => null);
+    if (answer?.ok) {
+      startOver();
+      setDeletion('done');
+    } else if (!answer || !sendAway(answer)) setDeletion('failed');
+  }
+
+  function view(): RecoveryEmailView {
+    if (kept.status !== 'ready') return { step: 'load', phase: kept.status };
+    const address = kept.value.status === 'REGISTERED' ? kept.value.email : undefined;
+    if (address !== undefined && !changing) {
+      return {
+        step: 'registered',
+        address,
+        saved,
+        confirmDelete: deletion === 'asking' || deletion === 'deleting',
+        deleting: deletion === 'deleting',
+        deleteFailed: deletion === 'failed',
+      };
+    }
+    if (code.state.phase === 'code') return { step: 'code', code: code.state, replacing: changing };
+    const deleted = deletion === 'done';
+    return {
+      step: 'request',
+      // After a delete the focus stays on the page's title; what the code step asked for last is over.
+      code: deleted ? { ...code.state, focus: null } : code.state,
+      email,
+      consent,
+      replacing: address,
+      consentMissing,
+      deleted,
+    };
+  }
+
+  return (
+    <GatedPage page={page}>
+      <RecoveryEmailScreen
+        view={view()}
+        unreadCount={unreadCount}
+        onEmailChange={(value) => {
+          setEmail(value);
+          code.editEmail();
+        }}
+        onConsentChange={(checked) => {
+          setConsent(checked);
+          setConsentMissing(false);
+        }}
+        onRequestCode={handleRequestCode}
+        onVerifyCode={code.verifyCode}
+        onCodeChange={code.changeCode}
+        onChangeAddress={() => {
+          clearForm();
+          setChanging(true);
+          code.reenterEmail();
+        }}
+        onCancelChange={clearForm}
+        onDelete={() => setDeletion('asking')}
+        onConfirmDelete={() => void handleDelete()}
+        onCancelDelete={() => setDeletion('idle')}
+        onRetry={retry}
+      />
+    </GatedPage>
+  );
+}

@@ -1,0 +1,359 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuthSession } from '@/auth/hooks';
+import { recoveryEmailCopy as copy } from '@/screens/settings/model/settingsCopy';
+import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
+import RecoveryEmailPageClient from './RecoveryEmailPageClient';
+import { offline, ok, refused, stubBff } from './test-support/memberPage';
+
+const mockReplace = vi.fn();
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
+}));
+vi.mock('@/auth/hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/auth/hooks')>();
+  return { ...actual, useAuthSession: vi.fn() };
+});
+
+function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
+  vi.mocked(useAuthSession).mockReturnValue({
+    user: null,
+    status,
+    isLoading: status === 'loading',
+    code: undefined,
+    reconsentRequired: false,
+    retry: vi.fn(),
+    cancel: vi.fn(),
+  });
+}
+
+const READ = 'GET /api/auth/recovery-email';
+const ASK = 'POST /api/auth/recovery-email/code';
+const SAVE = 'POST /api/auth/recovery-email';
+const DELETE = 'DELETE /api/auth/recovery-email';
+const RESOLVE = 'POST /api/auth/session/resolve';
+
+const OLD = 'old@example.com';
+const NEW = 'roommate@example.com';
+const CODE = '123456';
+const none = ok({ status: 'NONE' });
+const kept = (email = OLD) => ok({ status: 'REGISTERED', email });
+const sent = ok({ success: true });
+const saved = (replaced: boolean) => ok({ success: true, email: NEW, replaced });
+const refusedWith = (code: string) => ok({ success: false, code, error: 'x' });
+
+const title = () => screen.getByRole('heading', { level: 1 });
+const field = (label: string) => screen.getByRole('textbox', { name: label });
+const consent = () => screen.getByRole('checkbox', { name: /위 내용에 동의해요/ });
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const type = (label: string, value: string) =>
+  fireEvent.change(field(label), { target: { value } });
+const dialog = () => screen.getByRole('alertdialog', { name: copy.deleteConfirm.title });
+const answerDialog = (name: string) =>
+  fireEvent.click(within(dialog()).getByRole('button', { name }));
+
+/** Opens the page and waits for the button its read leaves. */
+async function open(replies: Parameters<typeof stubBff>[0], button: string = copy.request) {
+  const calls = stubBff(replies);
+  render(<RecoveryEmailPageClient />);
+  await screen.findByRole('button', { name: button });
+  return calls;
+}
+async function askFirst(address = NEW) {
+  type(copy.label, address);
+  fireEvent.click(consent());
+  press(copy.request);
+  await vi.waitFor(() => expect(screen.queryByText(copy.requesting)).toBeNull());
+}
+async function enterCode() {
+  fireEvent.change(await screen.findByRole('textbox', { name: emailCodeCopy.codeLabel }), {
+    target: { value: CODE },
+  });
+  press(emailCodeCopy.verify);
+}
+
+/** Neither an address nor the code is in the page's address, a cookie or the browser's storage. */
+function expectNothingKept() {
+  const places = [
+    window.location.href,
+    document.cookie,
+    JSON.stringify({ ...window.localStorage }),
+    JSON.stringify({ ...window.sessionStorage }),
+    JSON.stringify(window.history.state),
+  ].join('\n');
+  for (const secret of [OLD, NEW, encodeURIComponent(NEW), CODE]) {
+    expect(places).not.toContain(secret);
+  }
+}
+
+// The recovery address (/settings/recovery-email): a first address, a change, a delete and what each refusal leaves.
+describe('RecoveryEmailPageClient', () => {
+  beforeEach(() => {
+    mockReplace.mockClear();
+    sessionIs('authenticated');
+  });
+  afterEach(() => {
+    expectNothingKept();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps a first address with the consent and the code sent to it', async () => {
+    const calls = await open({ [READ]: [none], [ASK]: [sent], [SAVE]: [saved(false)] });
+    await askFirst();
+    expect(await screen.findByText(NEW)).toBeInTheDocument();
+    expect(screen.getByText(copy.codeIntro)).toBeInTheDocument();
+    await enterCode();
+
+    expect(await screen.findByText(copy.registered.saved)).toBeInTheDocument();
+    expect(screen.getByText(NEW)).toBeInTheDocument();
+    expect(title()).toHaveFocus();
+    expect(calls.slice(1)).toEqual([
+      { call: ASK, body: { email: NEW, consent: true } },
+      { call: SAVE, body: { email: NEW, code: CODE } },
+    ]);
+  });
+
+  it('asks for the consent before a first address is sent anywhere', async () => {
+    const calls = await open({ [READ]: [none], [ASK]: [sent] });
+    type(copy.label, NEW);
+    press(copy.request);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(copy.errors.consent);
+    expect(calls).toHaveLength(1);
+    fireEvent.click(consent());
+    expect(screen.queryByRole('alert')).toBeNull();
+    press(copy.request);
+    expect(await screen.findByRole('textbox', { name: emailCodeCopy.codeLabel })).toHaveFocus();
+  });
+
+  // The words the member consents to are the ones the Owner confirmed with the third revision of the privacy policy.
+  it('states the item, the purpose, the period and that refusing costs nothing else', async () => {
+    await open({ [READ]: [none] });
+    expect(screen.getByText('[선택] 개인정보 수집·이용 동의')).toBeInTheDocument();
+    const terms = screen.getAllByRole('term').map((term) => term.textContent);
+    const details = screen.getAllByRole('definition').map((detail) => detail.textContent);
+    expect(terms.map((term, index) => [term, details[index]])).toEqual([
+      ['항목', '복구 이메일 주소'],
+      ['목적', '이메일 찾기에서 로그인 이메일 안내'],
+      ['보유 기간', '지우거나 탈퇴할 때까지'],
+    ]);
+    expect(consent()).not.toBeChecked();
+    expect(
+      screen.getByText('동의하지 않아도 서비스는 그대로 쓸 수 있어요. 이메일 찾기만 쓸 수 없어요.'),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['', copy.errors.format],
+    ['roommate@', copy.errors.format],
+    ['student@kangwon.ac.kr', copy.errors.school],
+  ])('says at the field what is wrong with %j and asks for no code', async (address, words) => {
+    const calls = await open({ [READ]: [none] });
+    await askFirst(address);
+    expect(field(copy.label)).toHaveAccessibleDescription(expect.stringContaining(words));
+    expect(field(copy.label)).toHaveFocus();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("says at the field that the login address or a school address the service refused can't be used", async () => {
+    await open({ [READ]: [none], [ASK]: [refusedWith('AUTH_RECOVERY_EMAIL_SCHOOL_ADDRESS')] });
+    await askFirst();
+    await vi.waitFor(() =>
+      expect(field(copy.label)).toHaveAccessibleDescription(
+        expect.stringContaining(copy.errors.school),
+      ),
+    );
+  });
+
+  it('goes back to the address when the right code is of an address another account keeps', async () => {
+    await open({
+      [READ]: [none],
+      [ASK]: [sent],
+      [SAVE]: [refusedWith('AUTH_RECOVERY_EMAIL_IN_USE')],
+    });
+    await askFirst();
+    await enterCode();
+
+    const address = await screen.findByRole('textbox', { name: copy.label });
+    expect(address).toHaveAccessibleDescription(expect.stringContaining(copy.errors.inUse));
+    expect(address).toHaveValue(NEW);
+    expect(address).toHaveFocus();
+  });
+
+  it('says a wrong code at the code field and stays there', async () => {
+    await open({
+      [READ]: [none],
+      [ASK]: [sent],
+      [SAVE]: [refusedWith('AUTH_VERIFICATION_CODE_INVALID')],
+    });
+    await askFirst();
+    await enterCode();
+    await vi.waitFor(() =>
+      expect(field(emailCodeCopy.codeLabel)).toHaveAccessibleDescription(
+        expect.stringContaining(emailCodeCopy.codeInvalid),
+      ),
+    );
+  });
+
+  it.each([
+    [
+      'a request limit',
+      { status: 429, body: { code: 'TOO_MANY_REQUESTS', retryAfterSeconds: 60 } },
+      'request-wait',
+    ],
+    ['a failed service', refused(500, 'INTERNAL'), 'request-server'],
+    ['no connection', offline, 'request-network'],
+  ] as const)('says that %s kept the code from being sent', async (_what, reply, notice) => {
+    await open({ [READ]: [none], [ASK]: [reply] });
+    await askFirst();
+    expect(await screen.findByRole('alert')).toHaveTextContent(emailCodeCopy.notice[notice].title);
+    expect(field(copy.label)).toHaveValue(NEW);
+  });
+
+  it('changes the address under the old one without asking the consent again', async () => {
+    const calls = await open(
+      { [READ]: [kept()], [ASK]: [sent], [SAVE]: [saved(true)] },
+      copy.registered.change,
+    );
+    press(copy.registered.change);
+    expect(screen.getByText(OLD)).toBeInTheDocument();
+    expect(field(copy.replace.label)).toHaveFocus();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+
+    type(copy.replace.label, NEW);
+    press(copy.request);
+    await enterCode();
+
+    expect(await screen.findByText(copy.registered.replaced)).toBeInTheDocument();
+    expect(screen.getByText(NEW)).toBeInTheDocument();
+    expect(screen.queryByText(OLD)).toBeNull();
+    expect(calls[1]).toEqual({ call: ASK, body: { email: NEW } });
+  });
+
+  it('leaves the change with the address as it was', async () => {
+    const calls = await open({ [READ]: [kept()] }, copy.registered.change);
+    press(copy.registered.change);
+    type(copy.replace.label, NEW);
+    press(copy.replace.cancel);
+
+    expect(title()).toHaveFocus();
+    expect(screen.getByText(OLD)).toBeInTheDocument();
+    press(copy.registered.change);
+    expect(field(copy.replace.label)).toHaveValue('');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('starts over with the consent when the address being changed was deleted meanwhile', async () => {
+    const calls = await open(
+      { [READ]: [kept()], [ASK]: [refusedWith('AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED'), sent] },
+      copy.registered.change,
+    );
+    press(copy.registered.change);
+    type(copy.replace.label, NEW);
+    press(copy.request);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.consent);
+    expect(screen.queryByText(OLD)).toBeNull();
+    expect(field(copy.label)).toHaveValue(NEW);
+    fireEvent.click(consent());
+    press(copy.request);
+    await screen.findByRole('textbox', { name: emailCodeCopy.codeLabel });
+    expect(calls.at(-1)).toEqual({ call: ASK, body: { email: NEW, consent: true } });
+  });
+
+  it('deletes the address after asking once and goes back to the empty form', async () => {
+    const calls = await open({ [READ]: [kept()], [DELETE]: [sent] }, copy.registered.delete);
+    press(copy.registered.delete);
+    answerDialog(copy.deleteConfirm.cancel);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(calls).toHaveLength(1);
+
+    press(copy.registered.delete);
+    answerDialog(copy.deleteConfirm.confirm);
+    expect(await screen.findByText(copy.deleted)).toBeInTheDocument();
+    expect(title()).toHaveFocus();
+    expect(field(copy.label)).toHaveValue('');
+    expect(consent()).not.toBeChecked();
+    expect(screen.queryByText(OLD)).toBeNull();
+  });
+
+  it('keeps the title focused after an address kept a moment ago is deleted', async () => {
+    await open({ [READ]: [none], [ASK]: [sent], [SAVE]: [saved(false)], [DELETE]: [sent] });
+    await askFirst();
+    await enterCode();
+    await screen.findByText(copy.registered.saved);
+    press(copy.registered.delete);
+    answerDialog(copy.deleteConfirm.confirm);
+
+    expect(await screen.findByText(copy.deleted)).toBeInTheDocument();
+    expect(title()).toHaveFocus();
+  });
+
+  it('says so when the delete failed and takes another try', async () => {
+    await open({ [READ]: [kept()], [DELETE]: [offline, sent] }, copy.registered.delete);
+    press(copy.registered.delete);
+    answerDialog(copy.deleteConfirm.confirm);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.deleteConfirm.failed);
+    expect(screen.getByText(OLD)).toBeInTheDocument();
+
+    press(copy.registered.delete);
+    answerDialog(copy.deleteConfirm.confirm);
+    expect(await screen.findByText(copy.deleted)).toBeInTheDocument();
+  });
+
+  it('shows no form until the read answers, and reads again after a failure', async () => {
+    stubBff({ [READ]: [offline, none] });
+    render(<RecoveryEmailPageClient />);
+    expect(screen.getByRole('status')).toHaveTextContent(copy.load.loading.title);
+    expect(screen.queryByRole('textbox')).toBeNull();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.load.failed.title);
+    press(copy.load.failed.retry);
+    expect(await screen.findByRole('textbox', { name: copy.label })).toBeInTheDocument();
+  });
+
+  describe.each([
+    ['AUTH_RECONSENT_REQUIRED', 403, '/reconsent?next=%2Fsettings%2Frecovery-email'],
+    ['AUTH_REQUIRED', 401, '/login?next=%2Fsettings%2Frecovery-email'],
+  ])('refused as %s', (code, status, path) => {
+    const away = refused(status, code);
+    const signedOut = () => ({ [RESOLVE]: [ok({ status: 'unauthenticated' })] });
+    const expectSentAway = () => vi.waitFor(() => expect(mockReplace).toHaveBeenCalledWith(path));
+
+    it('sends the member away from the read, to come back here', async () => {
+      stubBff({ [READ]: [away], ...signedOut() });
+      render(<RecoveryEmailPageClient />);
+      await expectSentAway();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('sends the member away from the code request', async () => {
+      await open({ [READ]: [none], [ASK]: [away], ...signedOut() });
+      await askFirst();
+      await expectSentAway();
+    });
+
+    it('sends the member away from the code check', async () => {
+      await open({ [READ]: [none], [ASK]: [sent], [SAVE]: [away], ...signedOut() });
+      await askFirst();
+      await enterCode();
+      await expectSentAway();
+    });
+
+    it('sends the member away from the delete', async () => {
+      await open({ [READ]: [kept()], [DELETE]: [away], ...signedOut() }, copy.registered.delete);
+      press(copy.registered.delete);
+      answerDialog(copy.deleteConfirm.confirm);
+      await expectSentAway();
+    });
+  });
+
+  it('sends a visitor who is not signed in to the login and reads nothing', () => {
+    sessionIs('unauthenticated');
+    const calls = stubBff({});
+    const { container } = render(<RecoveryEmailPageClient />);
+    expect(mockReplace).toHaveBeenCalledWith('/login?next=%2Fsettings%2Frecovery-email');
+    expect(container).toBeEmptyDOMElement();
+    expect(calls).toEqual([]);
+  });
+});
