@@ -165,10 +165,9 @@ KNU 역할 파일은 `name`·`description`·`tools`·`effort`를 쓰고, 읽기 
 
 모든 오류 시 실행 자체를 막는 native strict admission은 일반 auto에서 보장하지 않습니다. 정상 hook의 deny 성공만으로
 startup failure/crash/malformed output/timeout 때도 차단된다고 주장하지 않습니다. Command hook 실패는 일반 permission
-판정으로 진행될 수 있습니다. 제한 시간을 넘긴 hook은 다릅니다. Code Mode에서 script가 부른 호출이면 hook 항목의 `onFailure`에
-따라 그 호출이 거부됩니다([운영 보장과 제한](./claude-native-registry.md#운영-보장과-제한)). 이것이 모든 default-deny 조합의 허용을
-의미하지는 않습니다. 다만 `ask:Agent`와 `dontAsk`에
-PreToolUse allow를 더하는 조합은 matching ask가 남아 정상 허용 경로도 입증되지 않습니다.
+판정으로 진행될 수 있습니다. 이것이 모든 default-deny 조합의 허용을 의미하지는 않습니다. 다만 `ask:Agent`와 `dontAsk`에
+PreToolUse allow를 더하는 조합은 matching ask가 남아 정상 허용 경로도 입증되지 않습니다. 제한 시간을 넘긴 hook은 다릅니다. Code
+Mode에서 script가 부른 호출이면 hook 항목의 `onFailure`에 따라 그 호출이 거부됩니다([운영 보장과 제한](./claude-native-registry.md#운영-보장과-제한)).
 역할 이름을 지정한 `Agent(<role>)` ask 규칙과 PermissionRequest hook으로 hook 장애를 사람 승인으로 넘기는 구성도 일반 auto의
 gate로 사용하지 않습니다. 공식 문서는 explicit ask 규칙이 auto에서도 prompt를 띄운다고 설명하지만, CLI 2.1.283 새 auto 세션
 (owner Home 설정과 third-party plugin 로드)에서 project `Agent(knu_explorer)` ask 규칙은 승인 prompt와 PermissionRequest 이벤트

@@ -135,8 +135,9 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 
 ## 3. 실패 복구
 
-[Recovery](../../../docs/development/agent-workflows/adapters/claude-code.md#recovery)를 따릅니다. 같은 task는 다시 호출할 수 없고
-재시도는 한 번입니다. 실행·관측된 task는 `release`하지 않고 정산합니다. `release`한 task는 결속 재시도의 1차가 될 수
+[Recovery](../../../docs/development/agent-workflows/adapters/claude-code.md#recovery)를 따릅니다. Child가 시작한 task는 다시 호출할 수 없고
+재시도는 한 번입니다. 거부되어 child 없이 끝난 호출은
+[registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md#일반-interactive-auto-세션)대로 같은 task를 다시 부릅니다. 실행·관측된 task는 `release`하지 않고 정산합니다. `release`한 task는 결속 재시도의 1차가 될 수
 없습니다(`recovery-not-ran`). 관측 없이 끝난 task는 child 종료를 확인한 뒤
 `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --ended)`로 닫고 새로 `prepare`합니다.
 등록했지만 Agent를 호출하지 않은 task(`attempt.json` 없음)는
