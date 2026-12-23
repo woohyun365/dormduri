@@ -37,8 +37,12 @@ script가 부른 호출은 `the hook did not finish`로 거부되고, script를 
 ([공식 문서](https://code.claude.com/docs/en/code-mode#tool-call-refused-by-a-hook)). File guard 항목은
 `onFailure: "continue"`를 두어 두 경우 모두 저장이 진행하고, Agent·SendMessage 항목은 두지 않아 Code Mode에서 거부됩니다. File
 guard와 SendMessage·SubagentStop 처리는 열린 리뷰와 실행 중인 task, 그 child의 task 기록만 읽습니다. 그래서 끝난 기록이 쌓여도
-읽는 양이 늘지 않으며, 시간을 넘기는 원인은 대개 그때의 부하입니다. 색인·표시로 찾지 못하는 기록만 직접 읽습니다
-([registry](../../agent-workflows/adapters/claude-native-registry.md#운영-보장과-제한)).
+읽는 양이 늘지 않으며, 시간을 넘기는 원인은 대개 그때의 부하입니다. 다음 경우에는 기록 수만큼 읽습니다.
+
+- File guard: 리뷰 색인에 이름이 없는 task 기록을 직접 읽습니다. 다음 task 등록이 이름을 채웁니다
+  ([registry](../../agent-workflows/adapters/claude-native-registry.md#운영-보장과-제한)).
+- SendMessage: child의 대화 기록을 읽을 수 없거나, 끝난 child의 대화 기록에 task 표시가 없으면 모든 task 기록을 읽습니다. 끝난
+  child에게 보내는 메시지를 계속 거부하기 위해서입니다.
 
 ## 해결
 

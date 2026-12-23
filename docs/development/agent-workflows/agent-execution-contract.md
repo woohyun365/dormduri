@@ -147,7 +147,7 @@ UI의 시각적 방향·reference·화면 비평을 다루면 Plan 여부와 무
 contract의 그런 규칙은 둘 가운데 어느 쪽인지 적습니다(`plan-shape-check` 경고 `skip-rule-check-missing`).
 
 저절로 도는 경로(hook, 등록·정산, 리뷰 확인, commit 검사)를 만들거나 고칠 때는 그 비용이 지금 열린 일의 수에만 비례하게 하고, 과거 기록
-전부를 읽는 것은 사람이 통계를 요청했을 때와 열린 일을 찾을 다른 수단이 없을 때만 합니다.
+전부를 읽는 것은 사람이 통계를 요청했을 때만 합니다.
 
 #### Codex permission mechanism
 

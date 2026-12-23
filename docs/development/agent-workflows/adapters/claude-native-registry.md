@@ -120,8 +120,8 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    packet은 열려 있어도 이 판정에서 뺍니다. 이 판정은 열린 packet과 실행 중인 task의 기록만 읽으므로 끝난 기록이 쌓여도 읽는 양이
    늘지 않습니다. 실행 중인 task는 task 디렉터리의 표시 파일로, 열린 packet은 registry 안 리뷰 색인
    (`review-tasks/<checkout 경로 digest>/`의 빈 파일 이름)으로 찾습니다. 등록은 task 기록을 쓴 뒤, 정산은 닫힘 기록을 쓴 뒤 이름을
-   남기고, 이름이 없는 기록과 이름을 남긴 뒤 다시 쓰인 닫힘 기록은 직접 읽습니다. 색인이 없거나 지워지면 다음 등록이 다시 채웁니다(이름 모양은
-   `review-packet-open.mjs` 머리 주석). Bash 쓰기는 이 hook에 오지 않으므로 Parent 쓰기는 이 운영 규칙과 정산의
+   남기고, 이름이 없는 기록과 이름을 남긴 뒤 다시 쓰인 닫힘 기록은 직접 읽습니다. 색인이 없거나 그 자리에 폴더가 아닌 것이 있으면 다음 등록이 다시
+   만들어 채웁니다(이름 모양은 `review-packet-open.mjs` 머리 주석). Bash 쓰기는 이 hook에 오지 않으므로 Parent 쓰기는 이 운영 규칙과 정산의
    `unattributable-change` 거부로 다룹니다([Parent 동시 쓰기](../../troubleshooting/tooling/claude-native-parent-concurrent-write.md)).
    같은 guard는 subagent가 native evidence(`.artifacts/state/claude-native/**`)를 쓰는 것을 deny합니다. 완료 알림이 오면 편집 전에 먼저
    정산합니다. `--resume`한 세션의 완료 알림은 행 `sessionId`가 등록 세션이면 새 process `session_id`와 관계없이 대조합니다.
@@ -160,8 +160,8 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
 - Hook이 제한 시간을 넘긴 결과는 hook code가 아니라 host가 정하며 부르는 방법마다 다릅니다. 보통 도구 호출은 결정 없이 permission
   판정으로 진행합니다. Code Mode에서 script가 부른 호출은 PreToolUse hook이 끝나지 않으면 `the hook did not finish`로 거부됩니다
   ([공식 문서](https://code.claude.com/docs/en/code-mode#tool-call-refused-by-a-hook)). File guard 항목에만
-  `onFailure: "continue"`(CLI 2.1.295 이상)를 두어 Code Mode에서도 저장이 permission 판정으로 진행합니다. 묻지 못한 저장은 정산의 대조가 거부로
-  드러내지만, Agent·SendMessage hook이 빠진 호출은 호출 기록 없이 시작하거나 끝난 child를 다시 부르므로 두 hook에는 두지 않습니다.
+  `onFailure: "continue"`(CLI 2.1.295 이상)를 두어 Code Mode에서도 저장이 permission 판정으로 진행합니다. 묻지 못한 저장은 정산의 대조가 거부하거나
+  정산 출력에 남기지만(위 8단계), Agent·SendMessage hook이 빠진 호출은 호출 기록 없이 시작하거나 끝난 child를 다시 부르므로 두 hook에는 두지 않습니다.
   File guard가 시간을 넘기면 결속된 경로를 묻는 확인과 subagent의 native evidence 쓰기 거부가 함께 빠집니다. 뒤의 거부는 기록을
   읽지 않고 판정하므로 기록이 쌓여서 빠지는 일은 없습니다.
 - FORCE 환경변수의 명시적 충돌은 hook에서 거부하지만 Home/managed/provider의 모든 모델 대체를 사전에 인증하는
