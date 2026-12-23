@@ -60,7 +60,19 @@ describe('web metadata baseline', () => {
     // Tab titles read the service name first (Owner 2026-10-28, #706).
     expect(metadata.title).toEqual({ default: SITE_NAME, template: `${SITE_NAME} | %s` });
     expect(metadata.description).toContain('독립 운영');
-    expect(JSON.stringify(metadata)).not.toMatch(/token|session|email|userId/i);
+    // formatDetection names `email` as a setting, not a value; the next test fixes what it holds.
+    expect(JSON.stringify({ ...metadata, formatDetection: undefined })).not.toMatch(
+      /token|session|email|userId/i,
+    );
+  });
+
+  // An address the app shows is plain text (#1456): no browser makes a phone or mail link of its own.
+  // A mail link the app writes itself is a `mailto:` anchor, which this setting does not touch.
+  it('keeps phone browsers from turning a shown phone number or email address into a link', () => {
+    expect(createRootMetadata(productionLikeEnv).formatDetection).toEqual({
+      telephone: false,
+      email: false,
+    });
   });
 
   it('defines landing canonical, Open Graph, and Twitter metadata', () => {
