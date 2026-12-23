@@ -34,6 +34,7 @@ function collectDependencyDeclarations() {
     'packages/profile/util/package.json',
     'packages/safety/contract/package.json',
     'packages/safety/util/package.json',
+    'packages/moderation/util/package.json',
     'packages/notifications/contract/package.json',
     'packages/shared/package.json',
     'packages/eslint-config/package.json',

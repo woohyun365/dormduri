@@ -349,6 +349,12 @@ importers:
       '@repo/legal-util':
         specifier: workspace:*
         version: link:../../packages/legal/util
+      '@repo/moderation-data-access':
+        specifier: workspace:*
+        version: link:../../packages/moderation/data-access
+      '@repo/moderation-util':
+        specifier: workspace:*
+        version: link:../../packages/moderation/util
       '@repo/notifications-contract':
         specifier: workspace:*
         version: link:../../packages/notifications/contract
@@ -521,6 +527,12 @@ importers:
       '@repo/legal-util':
         specifier: workspace:*
         version: link:../../packages/legal/util
+      '@repo/moderation-data-access':
+        specifier: workspace:*
+        version: link:../../packages/moderation/data-access
+      '@repo/moderation-util':
+        specifier: workspace:*
+        version: link:../../packages/moderation/util
       '@repo/notifications-data-access':
         specifier: workspace:*
         version: link:../../packages/notifications/data-access
@@ -998,6 +1010,37 @@ importers:
       '@repo/legal-contract':
         specifier: workspace:*
         version: link:../contract
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0(@noble/hashes@1.8.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  packages/moderation/data-access:
+    dependencies:
+      '@repo/database':
+        specifier: workspace:*
+        version: link:../../database
+      '@repo/moderation-util':
+        specifier: workspace:*
+        version: link:../util
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0(@noble/hashes@1.8.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  packages/moderation/util:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

@@ -472,6 +472,13 @@ describe('DB role grant table', () => {
     ]);
   });
 
+  it('사용자 API는 금칙어 사전을 읽기만 하고 닉네임 검토 목록에는 닿지 않는다', () => {
+    expect(rowsFor('ModerationTerm', 'app_runtime').map(describeRow)).toEqual([
+      'ModerationTerm,app_runtime,SELECT,',
+    ]);
+    expect(rowsFor('NicknameReviewItem', 'app_runtime')).toEqual([]);
+  });
+
   it('worker·disclosure·backoffice는 정한 범위 밖 권한을 받지 않는다', () => {
     // The worker credential reaches AuthMailOutboxEvent to end a deleted member's queued legal revision notice
     // mails in the deletion transaction and to delete verification mail rows after 90 days (data-retention.md,
@@ -515,6 +522,8 @@ describe('DB role grant table', () => {
       'ActiveMatch,retention_worker,DELETE,',
       'UserNotification,retention_worker,SELECT,id readAt createdAt',
       'UserNotification,retention_worker,DELETE,',
+      'NicknameReviewItem,retention_worker,SELECT,userId',
+      'NicknameReviewItem,retention_worker,DELETE,',
       'ChatRealtimeOutboxEvent,retention_worker,INSERT DELETE,',
       'ChatRealtimeOutboxEvent,retention_worker,SELECT,id eventType aggregateType aggregateId',
       'AuthMailOutboxEvent,retention_worker,SELECT,id targetUserId mailKind status completedAt expiresAt',
@@ -575,6 +584,10 @@ describe('DB role grant table', () => {
       'GlobalNotice,backoffice_runtime,SELECT INSERT UPDATE DELETE,',
       'UserNotification,backoffice_runtime,SELECT,id recipientUserId sourceEventKey',
       'UserNotification,backoffice_runtime,INSERT,',
+      'ModerationTerm,backoffice_runtime,SELECT INSERT,',
+      'ModerationTerm,backoffice_runtime,UPDATE,matchMode surface isActive updatedAt',
+      'NicknameReviewItem,backoffice_runtime,SELECT INSERT,',
+      'NicknameReviewItem,backoffice_runtime,UPDATE,status closedAt operatorAuditEventId dismissedIdentityUpdatedAt dismissedTermIds updatedAt',
       'NotificationOutboxEvent,backoffice_runtime,SELECT,id',
       'NotificationOutboxEvent,backoffice_runtime,INSERT,',
       'NotificationMailOutboxEvent,backoffice_runtime,SELECT,id',
@@ -583,7 +596,7 @@ describe('DB role grant table', () => {
       'UserAccount,backoffice_runtime,SELECT,id email emailNormalized emailVerifiedAt status suspendedUntil kind deletedAt createdAt',
       'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType operatorAuditEventId createdAt',
       'AccountChangeEvent,backoffice_runtime,INSERT,id userId type actorType operatorAuditEventId createdAt',
-      'UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized',
+      'UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized updatedAt',
       'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType previousNickname nextNickname changedAt',
       'UserAcademicIdentityChangeEvent,backoffice_runtime,SELECT,id userId source actorType changedAt',
       'LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUntil lastFailedAt',

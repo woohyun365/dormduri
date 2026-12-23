@@ -4,10 +4,8 @@ import { parseDisplayIdentityNickname } from '@repo/account-contract';
 import * as moderationReferenceModule from '../../../prisma/seeds/reference/moderation/moderation-reference-data.js';
 // @ts-expect-error -- fixture seed data is plain JS and intentionally imported for regression coverage
 import { AUTH_FIXTURE_USERS } from '../../../prisma/seed-data/fixtures/auth-fixture-users.js';
-import {
-  matchesModerationTerm,
-  normalizeForModeration,
-} from '../../../src/moderation/text-moderation.policy.js';
+import { matchesModerationTerm, normalizeForModeration } from '@repo/moderation-util';
+import { moderationTermSchema } from '@repo/shared/backoffice';
 
 type ModerationReferenceRow = {
   referenceKey: string;
@@ -44,6 +42,34 @@ describe('moderation reference data', () => {
         rows.map((row) => [row.normalizedTerm, row.category, row.matchMode, row.surface].join(':')),
       ).size,
     ).toBe(rows.length);
+  });
+
+  it('모든 행이 백오피스 사전 목록의 계약을 지키고, key는 정규화한 말로 끝나 같은 행의 말이 바뀌지 않는다', () => {
+    const at = '2026-12-23T00:00:00.000Z';
+    for (const {
+      referenceKey,
+      term,
+      normalizedTerm,
+      category,
+      matchMode,
+      surface,
+      isActive,
+    } of rows) {
+      expect(normalizedTerm, referenceKey).toBe(normalizeForModeration(term));
+      expect(referenceKey.endsWith(`:${normalizedTerm}`), referenceKey).toBe(true);
+      const listed = moderationTermSchema.safeParse({
+        id: '00000000-0000-4000-8000-000000000001',
+        term,
+        category,
+        matchMode,
+        surface,
+        source: 'REFERENCE',
+        isActive,
+        createdAt: at,
+        updatedAt: at,
+      });
+      expect(listed.success, referenceKey).toBe(true);
+    }
   });
 
   it('한국어·영문 고신뢰 범주와 영문 PREFIX 정책을 함께 제공한다', () => {

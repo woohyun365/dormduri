@@ -77,7 +77,7 @@ CI summary         # plan, profile별 행 수와 job 결과, lifecycle-gate 결�
 - Web-only 변경은 API 행을 돌리지 않는다. 최상위 `e2e` project가 app의 production input을 읽으므로 app 제품 code 변경은 e2e 행에서
   cross-app e2e target도 돌리고, app test 파일만 바꾼 변경은 e2e 행에서 project graph 경계 검사만 돌린다(아래 graph 검사 문단).
 - 두 API가 함께 쓰는 `packages/database`·`packages/shared`·`packages/legal/*`·`packages/account/contract`·`packages/profile/contract`·
-  `packages/retention/data-access`·`packages/notifications/*`·`packages/support/data-access`·`packages/account/data-access` 변경은 그
+  `packages/retention/data-access`·`packages/notifications/*`·`packages/support/data-access`·`packages/account/data-access`·`packages/moderation/*` 변경은 그
   production input을 `^production`으로 읽는 app target을 함께 고른다. 사용자 app만 쓰는 `packages/profile/util`·
   `packages/safety/contract`·`packages/safety/util` 변경은 백오피스 행을 고르지 않는다. 알림 contract library(`packages/notifications/contract`)는 사용자
   Web도 의존해 그 변경은 사용자 Web 행도 고른다.
@@ -164,9 +164,9 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
 ## Build와 cache 경계
 
 - API 행은 Shared build와 Prisma generation을 각각 한 번 수행한다(API 준비가 Shared build를 포함하므로 행은 Shared build를 따로 돌리지 않는다).
-- Shared library(`@repo/shared`·`@repo/legal-*`·`@repo/profile-*`·`@repo/account-contract`·`@repo/safety-*`·`@repo/notifications-contract`)의 CI target은 행 준비로 Shared build를 한 번 수행한 뒤 돈다. source와 test가 package 이름으로
+- Shared library(`@repo/shared`·`@repo/legal-*`·`@repo/profile-*`·`@repo/account-contract`·`@repo/safety-*`·`@repo/moderation-util`·`@repo/notifications-contract`)의 CI target은 행 준비로 Shared build를 한 번 수행한 뒤 돈다. source와 test가 package 이름으로
   import하고 그 진입점이 build된 `dist`인데 CI checkout에는 build 산출물이 없다(옛 Shared contract gate도 build를 먼저 했다).
-- data-access library(`@repo/retention-data-access`·`@repo/notifications-data-access`·`@repo/support-data-access`·`@repo/account-data-access`)는 database client를 이름으로 import하므로 그 CI
+- data-access library(`@repo/retention-data-access`·`@repo/notifications-data-access`·`@repo/support-data-access`·`@repo/account-data-access`·`@repo/moderation-data-access`)는 database client를 이름으로 import하므로 그 CI
   target은 Shared 행에서 migrate한 schema로 client를 만든 준비 뒤에 돌고, target의 `dependsOn`이 library와 그것이 import하는 package를
   build한다. API 준비도 Prisma generation 뒤에 그 API가 쓰는 library들을 build한다.
 - API runtime emit은 ESM-configured Nest SWC를 사용하고 TypeScript noEmit typecheck는 `ci:typecheck` target이 별도로 소유한다. API는

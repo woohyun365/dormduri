@@ -126,6 +126,11 @@ export const CI_TARGETS = Object.freeze({
     'ci:typecheck': sharedLibrary,
     'ci:test': sharedLibrary,
   }),
+  '@repo/moderation-util': Object.freeze({
+    'ci:lint': sharedLibrary,
+    'ci:typecheck': sharedLibrary,
+    'ci:test': sharedLibrary,
+  }),
   '@repo/notifications-contract': Object.freeze({
     'ci:lint': sharedLibrary,
     'ci:typecheck': sharedLibrary,
@@ -144,6 +149,11 @@ export const CI_TARGETS = Object.freeze({
     'ci:test': dataAccessLibrary,
   }),
   '@repo/support-data-access': Object.freeze({
+    'ci:lint': dataAccessLibrary,
+    'ci:typecheck': dataAccessLibrary,
+    'ci:test': dataAccessLibrary,
+  }),
+  '@repo/moderation-data-access': Object.freeze({
     'ci:lint': dataAccessLibrary,
     'ci:typecheck': dataAccessLibrary,
     'ci:test': dataAccessLibrary,
