@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -384,7 +384,7 @@ function indexNames(root) {
 const reviewName = (taskId, reviewId, issuedAt, expiresAt) =>
   `${taskId}.${reviewId}.${Date.parse(issuedAt)}.${expiresAt ? Date.parse(expiresAt) : 'never'}`;
 // What the file guard answers for a main-thread write of the path: the review id it asks for, `task` for a running
-// task, or null.
+// task, or null. It names an unreadable inputs manifest, and only that.
 function asks(root, path = TARGET) {
   const { hookSpecificOutput: answer } = guardClaudeNativeFileWrite(
     { tool_name: 'Write', cwd: root, tool_input: { file_path: join(root, path) } },
@@ -393,10 +393,11 @@ function asks(root, path = TARGET) {
   if (answer === undefined) return null;
   assert.equal(answer.permissionDecision, 'ask');
   const reason = answer.permissionDecisionReason;
-  return (
-    / open review packet (\S+) /u.exec(reason)?.[1] ??
-    (/ native task /u.test(reason) ? 'task' : reason)
-  );
+  const reviewId = / open review packet (\S+) /u.exec(reason)?.[1];
+  if (reviewId === undefined) return / native task /u.test(reason) ? 'task' : reason;
+  const manifest = readFileSync(join(root, PACKETS, `${reviewId}.inputs.json`), 'utf8');
+  assert.equal(/ inputs manifest unreadable/u.test(reason), manifest === '{', reason);
+  return reviewId;
 }
 const closingRecord = (r, reviewId) => join(r.root, PACKETS, `${reviewId}.settled.json`);
 // Each closing record is a second later than the one before: two written in a row can share the time the file system
@@ -417,6 +418,11 @@ const LATER = { issuedAt: at('11:00'), expiresAt: at('11:15') };
 const GUARD_ROWS = [
   ['an open review binds the path', ID, (r) => [r.packet(ID, bound), r.task(ID)]],
   ['an open review binds the original of a copy', ID, (r) => [r.packet(ID, copied), r.task(ID)]],
+  [
+    'an open review binds the path and another one',
+    ID,
+    (r) => [r.packet(ID, { files: { 'docs/other.md': 'sha256:1', ...bound.files } }), r.task(ID)],
+  ],
   [
     'an open review binds a file under the path',
     ID,
@@ -556,11 +562,11 @@ const GUARD_ROWS = [
     (r) => [r.packet(ID, bound), r.task(ID, { role: 'knu_explorer' })],
   ],
   [
-    'an unreadable task record and a task directory without one',
+    'an unreadable task record, one without a request and a task directory without one',
     null,
     (r) => {
       r.packet(ID, bound);
-      for (const text of ['{', undefined]) {
+      for (const text of ['{', '{"record":{}}', undefined]) {
         const dir = join(r.root, TASKS, randomUUID());
         mkdirSync(dir);
         if (text) writeFileSync(join(dir, 'task.json'), text);
@@ -653,6 +659,12 @@ test('the index names every readable task of the registry and the task a packet 
   ].sort();
   noteReviewTasks(r.root);
   assert.deepEqual(indexNames(r.root), expected);
+  // One folder, named by the checkout path, that only its user can read.
+  const folder = createHash('sha256').update(r.root).digest('hex').slice(0, 16);
+  assert.deepEqual(readdirSync(join(r.root, INDEX)), [folder]);
+  const modeOf = (...names) => statSync(join(r.root, INDEX, ...names)).mode & 0o777;
+  assert.deepEqual([modeOf(), modeOf(folder)], [0o700, 0o700]);
+  assert.deepEqual([...new Set(expected.map((name) => modeOf(folder, name)))], [0o600]);
   // Asked again it changes nothing, and a later settlement moves the closed name to the task the record names.
   noteReviewTasks(r.root);
   assert.deepEqual(indexNames(r.root), expected);
@@ -674,8 +686,8 @@ test('a registration fills the closed name another code left out, and drops one 
   assert.equal(asks(late.root), null);
   noteReviewTasks(late.root);
   assert.deepEqual(closedNames(late.root), [closedName(late, ID, taskId)]);
-  // Closed by the new code, then registered again and settled as invalid by code without the index: the earlier task is
-  // the basis again, and the closing record does not name it.
+  // Closed by the new code, then registered again twice and settled as invalid by code without the index: the earlier
+  // task is the basis again, and the closing record does not name it.
   const moved = registry(t);
   moved.packet(ID, bound);
   const first = moved.task(ID, { completed: true });
@@ -683,10 +695,15 @@ test('a registration fills the closed name another code left out, and drops one 
   noteReviewTasks(moved.root);
   noteReviewClosed(moved.root, ID);
   const second = moved.task(ID, { ...LATER, completed: true, invalid: true });
+  const third = moved.task(ID, { ...LATER, completed: true, invalid: true });
   settle(moved, ID, second);
   assert.equal(asks(moved.root), ID);
   noteReviewTasks(moved.root);
   assert.deepEqual(closedNames(moved.root), [closedName(moved, ID, second)]);
+  for (const taskId of [second, third])
+    assert.ok(
+      indexNames(moved.root).includes(reviewName(taskId, ID, LATER.issuedAt, LATER.expiresAt)),
+    );
   assert.equal(asks(moved.root), ID);
   // A closing record that cannot be read closes nothing.
   const torn = registry(t);
@@ -850,4 +867,20 @@ test('a link in the place of the index is not written through (R11-3)', async (t
   noteReviewClosed(r.root, ID);
   assert.deepEqual(readdirSync(outside), []);
   assert.equal(asks(r.root), ID);
+});
+
+test('a task without an issue time and a closing record without a task are listed as null (R11-2)', async (t) => {
+  const { checkOpenPackets } = await load();
+  const r = registry(t);
+  r.packet(ID, bound);
+  const taskId = r.task(ID);
+  const path = join(r.root, TASKS, taskId, 'task.json');
+  const stored = JSON.parse(readFileSync(path, 'utf8'));
+  delete stored.record.input.nativeRequest.issuedAt;
+  delete stored.record.input.nativeRequest.expiresAt;
+  writeFileSync(path, JSON.stringify(stored));
+  settle(r, ID, undefined);
+  const [listed] = checkOpenPackets({ root: r.root, paths: [TARGET] }).packets;
+  assert.deepEqual([listed.state, listed.settledBy], ['open', null]);
+  assert.deepEqual([listed.basisTask.taskId, listed.basisTask.issuedAt], [taskId, null]);
 });

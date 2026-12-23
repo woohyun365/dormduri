@@ -2030,7 +2030,7 @@ function messagedTaskIds(base, event) {
   if (typeof child !== 'string' || !CHILD_ID.test(child)) return [];
   let named;
   try {
-    check(typeof parent === 'string' && uuid.test(sessionId ?? ''), 'child transcript path');
+    check(uuid.test(sessionId), 'child transcript path');
     named = transcriptTaskId(join(dirname(parent), sessionId, 'subagents', `agent-${child}.jsonl`));
   } catch {
     return taskIds(base);

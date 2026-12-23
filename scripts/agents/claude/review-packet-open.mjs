@@ -346,7 +346,7 @@ const writeName = (directory, name) => writeFileSync(join(directory, name), '', 
 function writeClosedName({ directory, closed }, packets, reviewId) {
   const written = closingTime(packets, reviewId);
   const taskId = written === null ? null : settledTask(packets, reviewId);
-  const name = TASK_ID.test(taskId ?? '') ? `${taskId}.${reviewId}.closed.${written}` : null;
+  const name = TASK_ID.test(taskId) ? `${taskId}.${reviewId}.closed.${written}` : null;
   for (const other of closed.get(reviewId) ?? [])
     if (other.name !== name) rmSync(join(directory, other.name), { force: true });
   if (name !== null) writeName(directory, name);
