@@ -246,8 +246,14 @@ test('settings connect real project hooks without overriding auto/Home/plugins/t
     { type: 'command', command: hook, timeout: 10 },
   ]);
   assert.deepEqual(settings.hooks.PreToolUse[1].hooks, [
-    { type: 'command', command: `${hook} --file-guard`, timeout: 10 },
+    { type: 'command', command: `${hook} --file-guard`, timeout: 10, onFailure: 'continue' },
   ]);
+  // Only a save goes on when its hook ran out of time or could not start: the settlement compares the inputs of a review
+  // again, while a message or an Agent call without its hook would leave a registered child unwatched.
+  const goesOn = Object.values(settings.hooks)
+    .flatMap((entries) => entries.flatMap(({ hooks }) => hooks))
+    .filter((entry) => 'onFailure' in entry);
+  assert.deepEqual(goesOn, settings.hooks.PreToolUse[1].hooks);
   assert.equal(settings.hooks.PostToolUse[0].matcher, 'Agent');
   // Edit-time sensors (OSS-REVIEW P5 PR ②) are a separate fail-open entry of the same script, limit + 5 seconds.
   assert.deepEqual(
