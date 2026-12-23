@@ -95,18 +95,24 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'GET /operations/overview': 'admin:operations:read',
   'POST /retention/lookups/identities': 'admin:restricted:retained-vault-read+reauth',
   'POST /retention/lookups/vault-objects': 'admin:restricted:retained-vault-read+reauth',
-  'GET /retention/requests': 'admin:restricted:retained-vault-read|admin:retention:approve',
+  'GET /retention/requests':
+    'admin:restricted:retained-vault-read|admin:restricted:retention-hold|admin:retention:approve',
   'POST /retention/requests': 'admin:restricted:retained-vault-read+reauth',
   'GET /retention/requests/:requestId':
-    'admin:restricted:retained-vault-read|admin:retention:approve',
+    'admin:restricted:retained-vault-read|admin:restricted:retention-hold|admin:retention:approve',
   'POST /retention/requests/:requestId/approve': 'admin:retention:approve+reauth',
   'POST /retention/requests/:requestId/reject': 'admin:retention:approve+reauth',
   'POST /retention/requests/:requestId/cancel': 'admin:restricted:retained-vault-read+reauth',
   'POST /retention/requests/:requestId/open': 'admin:restricted:retained-vault-read+reauth',
+  'GET /retention/holds': 'admin:restricted:retention-hold|admin:retention:approve',
+  'GET /retention/holds/:retentionCaseId':
+    'admin:restricted:retention-hold|admin:retention:approve',
 };
 
 /** The routes a restricted permission opens: retained personal data only (OA-R11). */
 const RESTRICTED_ROUTES = [
+  'GET /retention/holds',
+  'GET /retention/holds/:retentionCaseId',
   'GET /retention/requests',
   'GET /retention/requests/:requestId',
   'POST /retention/lookups/identities',
@@ -215,7 +221,7 @@ describe('backoffice route access table', () => {
     }
   });
 
-  it('opens a restricted permission on the retained data routes alone, each with a re-authentication but the two reads', () => {
+  it('opens a restricted permission on the retained data routes alone, each with a re-authentication but the four reads', () => {
     const restricted = routes.filter(
       ({ access }) =>
         access?.kind === 'permission' &&
@@ -227,7 +233,12 @@ describe('backoffice route access table', () => {
         .filter((route) => !describeRouteAccess(route.access).endsWith('+reauth'))
         .map((route) => route.key)
         .sort(),
-    ).toEqual(['GET /retention/requests', 'GET /retention/requests/:requestId']);
+    ).toEqual([
+      'GET /retention/holds',
+      'GET /retention/holds/:retentionCaseId',
+      'GET /retention/requests',
+      'GET /retention/requests/:requestId',
+    ]);
   });
 
   it('asks for a passkey re-authentication on a password change and a reset code (OA-R4, OA-R13)', () => {

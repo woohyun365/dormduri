@@ -20,17 +20,25 @@ import {
   DISCLOSURE_RECORDS_INTERVAL_MS,
   DisclosureDenials,
 } from './disclosure-denials.js';
+import {
+  HOLD_EXECUTIONS_FIRST_RUN_DELAY_MS,
+  HOLD_EXECUTIONS_INTERVAL_MS,
+  HoldExecutions,
+} from './hold-executions.js';
+import { HoldRequestDrafts } from './hold-request-drafts.js';
 import { RETAINED_DATA_ACCESS, type RetainedDataAccess } from './retained-data-access.js';
 import { RetentionController } from './retention.controller.js';
 import { RetentionDisclosureService } from './retention-disclosure.service.js';
+import { RetentionHoldsService } from './retention-holds.service.js';
 import { RetentionLookupService } from './retention-lookup.service.js';
 import { RetentionRequestsService } from './retention-requests.service.js';
 
 class DisclosureRecordsJob extends IntervalJob {}
+class HoldExecutionsJob extends IntervalJob {}
 
 /**
- * Lookups, disclosure requests and the one opening of retained personal data (README §12). The routes always exist; the
- * parts that reach retained data and the records timer work only where the disclosure settings do.
+ * Lookups, requests, the one opening of retained personal data and its holds (README §12). The routes always exist; the
+ * parts that reach retained data and the two timers work only where the disclosure settings do.
  */
 @Module({
   imports: [AuditModule, AccessRolesModule],
@@ -80,6 +88,39 @@ class DisclosureRecordsJob extends IntervalJob {}
       inject: [BackofficeRuntimePrisma, AdminAuditWriter, RETAINED_DATA_ACCESS],
     },
     {
+      provide: HoldRequestDrafts,
+      useFactory: (retained: RetainedDataAccess | null) => new HoldRequestDrafts(retained),
+      inject: [RETAINED_DATA_ACCESS],
+    },
+    {
+      provide: HoldExecutions,
+      useFactory: (
+        prisma: BackofficeRuntimePrisma,
+        audit: AdminAuditWriter,
+        retained: RetainedDataAccess | null,
+        metrics: BackofficeMetrics,
+        logger: BackofficeLogger,
+        clock: Clock,
+      ) => new HoldExecutions(prisma, audit, retained, metrics, logger, clock),
+      inject: [
+        BackofficeRuntimePrisma,
+        AdminAuditWriter,
+        RETAINED_DATA_ACCESS,
+        BackofficeMetrics,
+        BackofficeLogger,
+        Clock,
+      ],
+    },
+    {
+      provide: RetentionHoldsService,
+      useFactory: (
+        prisma: BackofficeRuntimePrisma,
+        retained: RetainedDataAccess | null,
+        clock: Clock,
+      ) => new RetentionHoldsService(prisma, retained, clock),
+      inject: [BackofficeRuntimePrisma, RETAINED_DATA_ACCESS, Clock],
+    },
+    {
       provide: RetentionRequestsService,
       useFactory: (
         prisma: BackofficeRuntimePrisma,
@@ -87,15 +128,30 @@ class DisclosureRecordsJob extends IntervalJob {}
         roles: RoleAssignmentStore,
         retained: RetainedDataAccess | null,
         denials: DisclosureDenials,
+        holdDrafts: HoldRequestDrafts,
+        holdExecutions: HoldExecutions,
         metrics: BackofficeMetrics,
         clock: Clock,
-      ) => new RetentionRequestsService(prisma, audit, roles, retained, denials, metrics, clock),
+      ) =>
+        new RetentionRequestsService(
+          prisma,
+          audit,
+          roles,
+          retained,
+          denials,
+          holdDrafts,
+          holdExecutions,
+          metrics,
+          clock,
+        ),
       inject: [
         BackofficeRuntimePrisma,
         AdminAuditWriter,
         RoleAssignmentStore,
         RETAINED_DATA_ACCESS,
         DisclosureDenials,
+        HoldRequestDrafts,
+        HoldExecutions,
         BackofficeMetrics,
         Clock,
       ],
@@ -130,6 +186,16 @@ class DisclosureRecordsJob extends IntervalJob {}
           firstRunDelayMs: DISCLOSURE_RECORDS_FIRST_RUN_DELAY_MS,
         }),
       inject: [DisclosureDenials, RETAINED_DATA_ACCESS],
+    },
+    {
+      provide: HoldExecutionsJob,
+      useFactory: (executions: HoldExecutions, retained: RetainedDataAccess | null) =>
+        new HoldExecutionsJob(() => executions.collectOnce(), {
+          enabled: retained !== null,
+          intervalMs: HOLD_EXECUTIONS_INTERVAL_MS,
+          firstRunDelayMs: HOLD_EXECUTIONS_FIRST_RUN_DELAY_MS,
+        }),
+      inject: [HoldExecutions, RETAINED_DATA_ACCESS],
     },
   ],
 })

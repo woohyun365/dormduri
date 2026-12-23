@@ -3,6 +3,9 @@ import {
   RETENTION_DISCLOSURE_WINDOW_HOURS,
   RETENTION_REQUEST_MAX_TARGETS,
   retentionDisclosureResponseSchema,
+  retentionHoldDetailResponseSchema,
+  retentionHoldListQuerySchema,
+  retentionHoldListResponseSchema,
   retentionLookupRequestSchema,
   retentionLookupResponseSchema,
   retentionRequestApproveRequestSchema,
@@ -180,6 +183,80 @@ describe('RRPD request contract', () => {
     expect(
       retentionRequestListQuerySchema.safeParse({ beforeTime: '2026-12-20T00:00:00.000Z' }).success,
     ).toBe(false);
+  });
+
+  it('lists the requests about holds and the ones that wait to be carried out', () => {
+    expect(retentionRequestListQuerySchema.parse({ holds: 'true', waiting: 'false' })).toEqual({
+      holds: true,
+      waiting: false,
+      limit: 50,
+    });
+    expect(retentionRequestListQuerySchema.safeParse({ waiting: 'soon' }).success).toBe(false);
+  });
+});
+
+describe('RRPD hold contract', () => {
+  const hold = {
+    retentionCaseId: CASE_ID,
+    reason: 'LEGAL_HOLD',
+    legalHoldReason: 'LAW_ENFORCEMENT_REQUEST',
+    targetType: 'RETAINED_IDENTITY',
+    identityCount: 1,
+    vaultObjectCounts: [{ target: 'CHAT_MESSAGE_BODY', count: 12 }],
+    holdUntil: null,
+    reviewDueAt: '2027-12-20T00:00:00.000Z',
+    reviewDue: false,
+    evidenceDocumentNumber: '2026-수사-0012',
+    placedAt: '2026-12-20T00:00:00.000Z',
+    openRequest: { id: ANCHOR_ID, kind: 'RETENTION_HOLD_RELEASE', status: 'PENDING' },
+  };
+
+  it('shows what a request to hold judges by, and what it reached once it was carried out', () => {
+    const request = {
+      ...listedRequest,
+      kind: 'RETENTION_HOLD',
+      content: disputeHold,
+      vaultObjectCounts: [{ target: 'CHAT_MESSAGE_BODY', count: 1 }],
+      earliestDisposeAfter: '2026-12-25T00:00:00.000Z',
+    };
+    expect(retentionRequestSchema.parse(request)).toEqual(request);
+    const done = {
+      ...request,
+      status: 'APPROVED',
+      earliestDisposeAfter: null,
+      appliedTargetCount: 0,
+    };
+    expect(retentionRequestSchema.parse(done)).toEqual(done);
+    expect(retentionRequestSchema.safeParse({ ...done, appliedTargetCount: -1 }).success).toBe(
+      false,
+    );
+  });
+
+  it('lists holds with counts and codes, what waits over every page, and nothing of the data', () => {
+    expect(retentionHoldListQuerySchema.parse({ reviewDue: 'true', limit: '20' })).toEqual({
+      reviewDue: true,
+      limit: 20,
+    });
+    expect(retentionHoldListQuerySchema.safeParse({ beforeId: CASE_ID }).success).toBe(false);
+    const body = { holds: [hold], attention: { reviewDue: 1, waiting: 2 }, nextPage: null };
+    expect(retentionHoldListResponseSchema.parse(body)).toEqual(body);
+    const [parsed] = retentionHoldListResponseSchema.parse({
+      ...body,
+      holds: [{ ...hold, email: 'member@example.com' }],
+    }).holds;
+    expect(parsed).not.toHaveProperty('email');
+    expect(
+      retentionHoldListResponseSchema.safeParse({
+        ...body,
+        holds: [{ ...hold, reason: 'ACCOUNT_DELETION' }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('gives one hold with the targets a request to continue it names again', () => {
+    const body = { hold, target: { type: 'RETAINED_IDENTITY', ids: [ANCHOR_ID] } };
+    expect(retentionHoldDetailResponseSchema.parse(body)).toEqual(body);
+    expect(retentionHoldDetailResponseSchema.safeParse({ hold }).success).toBe(false);
   });
 });
 

@@ -13,6 +13,13 @@ export interface BackofficeDatabaseConnection {
 
 export type BackofficeTransaction = Prisma.TransactionClient;
 
+export interface TransactionLimits {
+  /** Milliseconds to wait for a free connection. */
+  readonly maxWait?: number;
+  /** Milliseconds one transaction may take. */
+  readonly timeout?: number;
+}
+
 /**
  * Reads the optional `schema` query parameter (integration suites run in their own schema) and
  * returns the pg connection string without the Prisma-only parameters.
@@ -101,14 +108,20 @@ export class BackofficePrismaClient extends PrismaClient {
 
   /**
    * Serializable transaction with retries on serialization conflicts and deadlocks. Decisions that count
-   * approvers or change roles use it so two concurrent decisions cannot both see a stale count.
+   * approvers or change roles use it so two concurrent decisions cannot both see a stale count. `limits` replaces the
+   * wait for a connection and the time of each attempt.
    */
-  async serializable<T>(work: (tx: BackofficeTransaction) => Promise<T>, attempts = 3): Promise<T> {
+  async serializable<T>(
+    work: (tx: BackofficeTransaction) => Promise<T>,
+    attempts = 3,
+    limits: TransactionLimits = {},
+  ): Promise<T> {
     let lastError: unknown;
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       try {
         return await this.$transaction(work, {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          ...limits,
         });
       } catch (error) {
         if (!isRetryableConflict(error)) {
