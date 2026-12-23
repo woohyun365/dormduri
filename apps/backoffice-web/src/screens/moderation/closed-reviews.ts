@@ -1,6 +1,6 @@
 /**
- * The nickname reviews this tab closed. The member's page closes a review and does not read the list, so the browser's
- * back could bring back a list that still offers it. It holds ids only, and a reload empties it.
+ * The nickname reviews this tab closed, or could not close because they had changed. The member's page does that without
+ * reading the list, so the browser's back could bring back a list that still offers them. It holds ids only, and a reload empties it.
  */
 const closedIds = new Set<string>();
 

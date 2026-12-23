@@ -56,7 +56,10 @@ describe('/users/auth-events', () => {
     expect(page.first).toContain('집계하는 중입니다.');
     expect(page.first).not.toContain('종류마다의 합계');
     finish({ kind: 'ok', data: daily30 });
-    expect(await page.rest()).toContain('종류마다의 합계');
+    const counts = await page.rest();
+    expect(counts).toContain('종류마다의 합계');
+    // The browser draws the charts: from the server their inline sizes would break the content security policy.
+    expect(counts).toContain('class="h-44"></div>');
   });
 
   it.each([

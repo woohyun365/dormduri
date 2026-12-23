@@ -15,10 +15,8 @@ import { TermsScreen } from './TermsScreen';
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
-vi.mock('@simplewebauthn/browser', () => ({
-  startAuthentication: vi.fn(),
-  startRegistration: vi.fn(),
-}));
+const passkey = vi.hoisted(() => ({ startAuthentication: vi.fn(), startRegistration: vi.fn() }));
+vi.mock('@simplewebauthn/browser', () => passkey);
 
 const fetchMock = vi.fn<typeof fetch>();
 const respond = (status: number, body: unknown) =>
@@ -38,6 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   fetchMock.mockReset();
+  passkey.startAuthentication.mockReset();
   router.push.mockReset();
   router.refresh.mockReset();
 });
@@ -76,6 +75,24 @@ describe('TermsScreen', () => {
         },
       ],
     ]);
+  });
+
+  it('saves the same word again after the passkey is confirmed', async () => {
+    passkey.startAuthentication.mockResolvedValue({ id: 'credential' });
+    fetchMock
+      .mockResolvedValueOnce(respond(403, { error: { code: 'reauthentication_required' } }))
+      .mockResolvedValueOnce(respond(200, { challengeId: 'c', options: {} }))
+      .mockResolvedValueOnce(respond(200, {}))
+      .mockResolvedValueOnce(respond(200, termSaved));
+    render(<TermsScreen list={terms} address={{}} />);
+    const drawer = await open('예시금칙어 고치기');
+    const reason = within(drawer).getByLabelText<HTMLSelectElement>('사유');
+    await userEvent.selectOptions(reason, reason.options[1]!);
+    await userEvent.click(within(drawer).getByRole('button', { name: '저장' }));
+    await screen.findByText(/^저장했습니다\./u);
+    expect(passkey.startAuthentication).toHaveBeenCalledTimes(1);
+    expect(calls()).toHaveLength(4);
+    expect(calls()[3]).toEqual(calls()[0]);
   });
 
   it('keeps a reserved nickname on nicknames', async () => {
