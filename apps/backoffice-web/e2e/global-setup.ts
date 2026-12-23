@@ -1,5 +1,6 @@
 import { startBackofficeApi } from './support/api-server';
 import { createE2eDatabase } from './support/database';
+import { E2E_SCHEMA_ENV } from './support/member-inquiries';
 
 /**
  * Starts the real backoffice API (its production build) on a disposable schema and issues the first
@@ -20,6 +21,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   }
   // Workers inherit this process's env; the code works once within 15 minutes.
   process.env.BACKOFFICE_E2E_BOOTSTRAP_CODE = api.bootstrapCode;
+  process.env[E2E_SCHEMA_ENV] = database.schema;
   return async () => {
     await api.stop();
     await database.drop();

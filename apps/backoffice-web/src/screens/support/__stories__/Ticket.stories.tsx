@@ -1,0 +1,140 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { answerBff, bffFailure } from '../../../ui/__stories__/bff-stub';
+import { consoleFrame } from '../../../ui/__stories__/frames';
+import {
+  activeSupportOperator,
+  ticketAppeal,
+  ticketClosed,
+  ticketLong,
+  ticketOpen,
+  ticketPrivacy,
+  ticketResolved,
+} from '../../../ui/__stories__/support-fixtures';
+import { TicketScreen } from '../TicketScreen';
+
+// One inquiry inside the console shell: read, answered, resolved, closed, or refused because it moved since.
+
+const repliesPath = `/api/support/tickets/${ticketOpen.ticket.id}/replies` as const;
+const resolvePath = `/api/support/tickets/${ticketOpen.ticket.id}/resolve` as const;
+const ANSWERED_AT = '2026-12-01T01:04:00.000Z';
+const moved = (status: string) => ({
+  ticketId: ticketOpen.ticket.id,
+  status,
+  closedAt: status === 'WAITING_USER' ? null : ANSWERED_AT,
+  statusChangedAt: ANSWERED_AT,
+});
+
+const meta = {
+  title: 'Support/Ticket',
+  component: TicketScreen,
+  decorators: [consoleFrame],
+  args: { detail: ticketOpen, canReply: true, operatorName: '문의 담당' },
+  parameters: {
+    nextjs: { navigation: { pathname: `/support/${ticketOpen.ticket.id}` } },
+    consoleSession: activeSupportOperator,
+  },
+} satisfies Meta<typeof TicketScreen>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+type Play = NonNullable<Story['play']>;
+
+const typeAnswer: Play = async ({ canvas, userEvent }) => {
+  await userEvent.type(
+    canvas.getByRole('textbox', { name: '회원에게 보낼 답변' }),
+    '결과 화면이 비는 문제를 고쳤습니다. 다시 열어 확인해 주세요.',
+  );
+};
+const send: Play = async (context) => {
+  await typeAnswer(context);
+  await context.userEvent.click(context.canvas.getByRole('button', { name: '답변 보내기' }));
+};
+
+export const Open: Story = {};
+
+/** An appeal with its kind and target, in its second round. */
+export const Appeal: Story = { args: { detail: ticketAppeal } };
+
+/** A privacy request with its deadline. */
+export const PrivacyRequest: Story = { args: { detail: ticketPrivacy } };
+
+export const Resolved: Story = { args: { detail: ticketResolved } };
+
+export const Closed: Story = { args: { detail: ticketClosed } };
+
+/** Without the permission to answer, the inquiry is only read. */
+export const ReadOnly: Story = { args: { canReply: false } };
+
+/** The longest subject, text and operator name, without a space to break at. */
+export const LongContent: Story = { args: { detail: ticketLong } };
+
+/** The answer is drawn from the API's response; the inquiry is not read again. */
+export const Answered: Story = {
+  beforeEach: () => answerBff({ [repliesPath]: moved('WAITING_USER') }),
+  play: async (context) => {
+    await send(context);
+    await context.canvas.findByText(/답변을 보냈습니다/u);
+  },
+};
+
+/** The inquiry moved since it was read: nothing was sent and the written answer stays. */
+export const MovedSince: Story = {
+  beforeEach: () => answerBff({ [repliesPath]: bffFailure(409, 'conflict') }),
+  play: async (context) => {
+    await send(context);
+    await context.canvas.findByText(/새 내용이 있어 보내지 않았습니다/u);
+  },
+};
+
+export const SendFailed: Story = {
+  beforeEach: () => answerBff({ [repliesPath]: bffFailure(503, 'upstream_unavailable') }),
+  play: async (context) => {
+    await send(context);
+    await context.canvas.findByText(/백오피스 API에 닿지 못했습니다/u);
+  },
+};
+
+const openClose: Play = async ({ canvas, userEvent }) => {
+  await userEvent.click(canvas.getByRole('button', { name: '답변 없이 닫기' }));
+  await canvas.findByRole('alertdialog', { name: '문의 닫기' });
+};
+
+export const CloseConfirm: Story = { play: openClose };
+
+/** An answer that closes the inquiry asks first too. */
+export const CloseWithAnswerConfirm: Story = {
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    await typeAnswer(context);
+    await userEvent.selectOptions(canvas.getByLabelText('보낸 뒤 상태'), '닫힘');
+    await userEvent.click(canvas.getByRole('button', { name: '답변 보내기' }));
+    await canvas.findByRole('alertdialog', { name: '문의 닫기' });
+  },
+};
+
+export const ClosedNow: Story = {
+  beforeEach: () => answerBff({ [resolvePath]: moved('CLOSED') }),
+  play: async (context) => {
+    await openClose(context);
+    await context.userEvent.click(context.canvas.getByRole('button', { name: '문의 닫기' }));
+    await context.canvas.findByText('문의를 닫았습니다.');
+  },
+};
+
+export const LeaveConfirm: Story = {
+  play: async (context) => {
+    await typeAnswer(context);
+    await context.userEvent.click(context.canvas.getByRole('link', { name: '답할 문의 보기' }));
+    await context.canvas.findByRole('alertdialog', { name: '보내지 않은 답변' });
+  },
+};
+
+export const Narrow: Story = {
+  args: { detail: ticketAppeal },
+  globals: { viewport: { value: 'mobile390' } },
+};
+
+export const NarrowCloseConfirm: Story = {
+  globals: { viewport: { value: 'mobile390' } },
+  play: openClose,
+};
