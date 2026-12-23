@@ -159,7 +159,7 @@ describe('safety retention request integration', () => {
     return fixture.retentionSweepScheduler.runSweep(new Date(deletedAt.getTime() + days * DAY_MS));
   }
 
-  it('탈퇴한 회원을 신고하면 정리 작업 한 번에 보존 hold가 탈퇴 + 3년으로 걸리고 요청 행이 없어진다', async () => {
+  it('탈퇴한 회원을 신고하면 정리 작업 한 번에 보존 hold가 정책 기간까지 걸리고 요청 행이 없어진다', async () => {
     await seedReporter();
     await seedCounterpart('withdrawn-target');
     const deletedAt = await withdraw('withdrawn-target');
@@ -193,7 +193,7 @@ describe('safety retention request integration', () => {
     await expect(waitingRequests()).resolves.toEqual([]);
   });
 
-  it('hold를 건 뒤에 옮긴 보관 객체도 탈퇴 + 3년까지 남는다', async () => {
+  it('hold를 건 뒤에 옮긴 보관 객체도 정책 기간까지 남는다', async () => {
     await seedReporter();
     await seedCounterpart('late-archive');
     const deletedAt = await withdraw('late-archive');

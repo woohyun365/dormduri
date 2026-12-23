@@ -63,7 +63,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 - `RETENTION_RETRY_EXHAUSTED`: archive retry budget이 소진됐다. 같은 target의 반복 실패 원인, worker crash loop, TypedSQL claim lease, source handler idempotency를 확인한다.
 - `RETENTION_KEY_UNAVAILABLE`: 보관할 용도의 공개키를 찾지 못했다. 용도별 공개키·key version env(secret 묶음), key rotation history를 확인한다.
 - 기한이 시작되지 않은 행이 오래 남음(Prometheus `RetentionClockNotStarted`): 만든 지 1년이 넘도록 닫히지 않은 문의가 있다. 파기 작업은 닫힌 문의만 지우므로, 경보의 `target` label(문의 파기 작업)을 보고 백오피스에서 그 문의를 처리해 닫는다.
-- 파기 작업이 기한을 넘김(Prometheus `RetentionTaskOverdue`·`RetentionWithdrawalAnchorOverdue`): `api_retention_task_overdue_seconds`의 `task` label로 작업을 찾고, 같은 작업의 실패 수(`api_background_job_task_failures_total`), 꺼 둔 작업 목록(`LIFECYCLE_SWEEP_DISABLED_TASKS`), batch가 120초 run 상한에서 밀렸는지 확인한다. 작업 실패는 `<sweep> task <작업 이름> failed` error log 한 줄로 남는다. 파기 작업은 retained payload를 읽지 않고 기한·key 열로만 지운다.
+- 파기 작업이 기한을 넘김(Prometheus `RetentionTaskOverdue`·`RetentionWithdrawalAnchorOverdue`): `api_retention_task_overdue_seconds`의 `task` label로 작업을 찾고, 같은 작업의 실패 수(`api_background_job_task_failures_total`), 꺼 둔 작업 목록(`LIFECYCLE_SWEEP_DISABLED_TASKS`), batch가 120초 run 상한에서 밀렸는지 확인한다. 작업 실패는 `<sweep> task <작업 이름> failed` error log 한 줄로 남는다. anchor나 보관 객체가 밀렸는데 파기 작업의 실패가 없으면 보류 요청 작업(`safety-retention-request`)을 본다. 남은 요청이 있는 회원의 anchor와 보관 객체는 파기가 건너뛰며, 실패한 요청은 `Retention request failed: safety-retention-request <요청 id>` error log로 찾는다. 파기 작업은 retained payload를 읽지 않고 기한·key 열로만 지운다.
 
 ### Worker count and RDS signals
 

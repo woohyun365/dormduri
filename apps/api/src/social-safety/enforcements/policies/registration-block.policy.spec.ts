@@ -18,7 +18,7 @@ describe('resolveRegistrationBlock', () => {
     expect(resolveRegistrationBlock({ deletedAt, reportOpen: false, sanctions: [] })).toBeNull();
   });
 
-  it('영구정지는 신고와 정지보다 먼저이고 탈퇴 + 3년까지다', () => {
+  it('영구정지가 있으면 그 제재를 이유로 적고 정책의 상한까지 제한한다', () => {
     expect(
       resolveRegistrationBlock({
         deletedAt,
@@ -28,7 +28,7 @@ describe('resolveRegistrationBlock', () => {
     ).toEqual({ reason: 'PERMANENT_BAN', sanctionId: 'ban', blockedUntil: latest });
   });
 
-  it('열린 신고는 정지보다 먼저이고 제재 id 없이 탈퇴 + 3년까지다', () => {
+  it('끝나지 않은 신고가 있으면 결정 대기로 적고 정책의 상한까지 제한한다', () => {
     expect(
       resolveRegistrationBlock({
         deletedAt,
@@ -38,7 +38,7 @@ describe('resolveRegistrationBlock', () => {
     ).toEqual({ reason: 'PENDING_DECISION', sanctionId: null, blockedUntil: latest });
   });
 
-  it('정지만 있으면 가장 늦게 끝나는 정지의 끝까지다', () => {
+  it('정지만 있으면 그 정지가 끝날 때까지 제한한다', () => {
     expect(
       resolveRegistrationBlock({
         deletedAt,
@@ -50,8 +50,8 @@ describe('resolveRegistrationBlock', () => {
 
   it.each([
     { name: '끝이 없는', endsAt: null },
-    { name: '3년보다 늦게 끝나는', endsAt: afterDays(365 * 4) },
-  ])('$name 정지도 탈퇴 + 3년을 넘지 않는다', ({ endsAt }) => {
+    { name: '상한보다 늦게 끝나는', endsAt: afterDays(365 * 4) },
+  ])('$name 정지도 정책의 상한을 넘지 않는다', ({ endsAt }) => {
     expect(
       resolveRegistrationBlock({
         deletedAt,

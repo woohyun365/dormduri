@@ -461,6 +461,17 @@ describe('DB role grant table', () => {
     ]);
   });
 
+  it('사용자 API는 보존 요청을 더하기만 하고, 재가입 제한은 대조에 필요한 열만 읽는다', () => {
+    // The sweep handles the requests, and the withdrawal writes a block with the worker credential. Why an email is
+    // blocked and whose it was stay closed to the role that answers public requests.
+    expect(rowsFor('SafetyRetentionRequest', 'app_runtime').map(describeRow)).toEqual([
+      'SafetyRetentionRequest,app_runtime,INSERT,',
+    ]);
+    expect(rowsFor('RegistrationBlock', 'app_runtime').map(describeRow)).toEqual([
+      'RegistrationBlock,app_runtime,SELECT,id emailHash blockedUntil',
+    ]);
+  });
+
   it('worker·disclosure·backoffice는 정한 범위 밖 권한을 받지 않는다', () => {
     // The worker credential reaches AuthMailOutboxEvent to end a deleted member's queued legal revision notice
     // mails in the deletion transaction and to delete verification mail rows after 90 days (data-retention.md,

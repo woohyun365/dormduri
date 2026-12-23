@@ -26,7 +26,7 @@ export async function runRetentionRequestTask(
   input: {
     now: Date;
     runDeadlineMs: number;
-    onFailure: (error: unknown) => void;
+    onFailure: (id: string, error: unknown) => void;
     clock?: () => number;
   },
 ): Promise<RetentionRequestTaskRun> {
@@ -47,7 +47,7 @@ export async function runRetentionRequestTask(
       handledCount += 1;
     } catch (error) {
       failedCount += 1;
-      onFailure(error);
+      onFailure(id, error);
     }
   }
 

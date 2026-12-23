@@ -56,7 +56,7 @@ describe('runRetentionRequestTask', () => {
     expect(worker.$transaction).toHaveBeenCalledTimes(1);
   });
 
-  it('하나가 실패해도 나머지를 처리하고, 끝에 실패 수를 알리며 실패한다', async () => {
+  it('하나가 실패해도 나머지를 처리하고, 실패한 요청의 id와 수를 알리며 실패한다', async () => {
     const failure = new Error('injected');
     const onFailure = vi.fn();
     const task = makeTask(['bad', 'good'], ({ id }) =>
@@ -73,7 +73,7 @@ describe('runRetentionRequestTask', () => {
     ).rejects.toThrow('[safety-retention-request] 1 of 2 requests failed');
 
     expect(task.handle).toHaveBeenCalledTimes(2);
-    expect(onFailure).toHaveBeenCalledExactlyOnceWith(failure);
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith('bad', failure);
   });
 
   it('실행 마감이 지나면 남은 요청을 다음 실행에 둔다', async () => {

@@ -51,9 +51,9 @@ export class RetentionSweepService implements RetentionSweepPort {
     return runRetentionRequestTask(this.retentionWorkerPrisma, task, {
       now,
       runDeadlineMs,
-      onFailure: (error) =>
+      onFailure: (id, error) =>
         this.logger.error(
-          `Retention request failed: ${task.name}`,
+          `Retention request failed: ${task.name} ${id}`,
           error instanceof Error ? error.stack : String(error),
         ),
     });
