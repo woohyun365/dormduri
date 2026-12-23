@@ -64,6 +64,9 @@ describe('backoffice database boundary', () => {
     'SELECT "id", "userId", "type", "actorType", "createdAt" FROM "AccountChangeEvent" LIMIT 1',
     'SELECT "id", "userId", "source", "reason", "actorType", "previousNickname", "nextNickname", "changedAt" FROM "UserDisplayIdentityNicknameChangeEvent" LIMIT 1',
     'SELECT "id", "userId", "source", "actorType", "changedAt" FROM "UserAcademicIdentityChangeEvent" LIMIT 1',
+    'SELECT "id", "subjectKey", "purpose", "createdAt" FROM "VerificationCodeRequestLog" LIMIT 1',
+    'SELECT "id", "subjectKey", "purpose", "issuedAt" FROM "VerificationCode" LIMIT 1',
+    'SELECT "id", "verificationCodeId", "status", "attemptCount", "providerErrorCategory", "createdAt", "completedAt" FROM "AuthMailOutboxEvent" LIMIT 1',
   ];
   const MEMBER_TABLES = [
     'UserAccount',
@@ -73,6 +76,9 @@ describe('backoffice database boundary', () => {
     'AccountChangeEvent',
     'UserDisplayIdentityNicknameChangeEvent',
     'UserAcademicIdentityChangeEvent',
+    'VerificationCodeRequestLog',
+    'VerificationCode',
+    'AuthMailOutboxEvent',
   ];
   const MEMBER_COLUMNS_OUTSIDE_GRANT = [
     'SELECT "updatedAt" FROM "UserAccount" LIMIT 1',
@@ -87,6 +93,14 @@ describe('backoffice database boundary', () => {
     'SELECT "actorId" FROM "UserDisplayIdentityNicknameChangeEvent" LIMIT 1',
     'SELECT "previousCollegeCode" FROM "UserAcademicIdentityChangeEvent" LIMIT 1',
     'SELECT "nextBirthYear" FROM "UserAcademicIdentityChangeEvent" LIMIT 1',
+    'SELECT "requestIpKey" FROM "VerificationCodeRequestLog" LIMIT 1',
+    'SELECT "requestIpKey" FROM "VerificationCode" LIMIT 1',
+    'SELECT "codeHash" FROM "VerificationCode" LIMIT 1',
+    'SELECT "grantTokenHash" FROM "VerificationCode" LIMIT 1',
+    'SELECT "eligibleUserId" FROM "VerificationCode" LIMIT 1',
+    'SELECT "payloadCiphertext" FROM "AuthMailOutboxEvent" LIMIT 1',
+    'SELECT "providerMessageId" FROM "AuthMailOutboxEvent" LIMIT 1',
+    'SELECT "targetUserId" FROM "AuthMailOutboxEvent" LIMIT 1',
   ];
   const QUEUE_TABLE_READS = [
     'SELECT 1 FROM "SupportTicket" LIMIT 1',

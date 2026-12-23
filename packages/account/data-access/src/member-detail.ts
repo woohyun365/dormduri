@@ -12,6 +12,7 @@ import type {
   UserAccountKind,
   UserAccountStatus,
 } from '@repo/database/enums';
+import { newestFirst, type NewestFirst } from './newest-first.js';
 
 export const AUTH_EVENT_PERIOD_MS = 30 * 24 * 60 * 60 * 1_000;
 export const AUTH_EVENT_LIMIT = 100;
@@ -32,12 +33,6 @@ export type MemberDetailClient = Pick<
   | 'userDisplayIdentityNicknameChangeEvent'
   | 'userAcademicIdentityChangeEvent'
 >;
-
-/** Newest first; `truncated` says older rows of the period are left out. */
-export interface NewestFirst<Row> {
-  readonly items: readonly Row[];
-  readonly truncated: boolean;
-}
 
 export interface MemberOverview {
   readonly id: string;
@@ -268,11 +263,6 @@ function withdrawnMember(
     nicknameChanges: none,
     academicChanges: none,
   };
-}
-
-/** Rows were read one past the limit, so an extra row says older ones are left out. */
-function newestFirst<Row>(rows: readonly Row[], limit: number): NewestFirst<Row> {
-  return { items: rows.slice(0, limit), truncated: rows.length > limit };
 }
 
 /** Whole seconds left, rounded up so a lock that still holds never reads as 0. */

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ConfigType } from '@nestjs/config';
 import type authConfig from '../config/auth.config.js';
-import { hashAuthPersistenceDimension } from '../persistence/auth-persistence-dimension.js';
+import { hashAuthPersistenceDimension } from '@repo/account-data-access';
 import { AuthAddressRecordEraser } from './auth-address-record-eraser.service.js';
 
 describe('AuthAddressRecordEraser', () => {

@@ -49,7 +49,7 @@ export interface LoginSmokeResult {
 }
 
 export interface LoginSmokeConnection {
-  query(sql: string): Promise<{ rows: Record<string, unknown>[] }>;
+  query(sql: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
   end(): Promise<void>;
 }
 

@@ -17,7 +17,7 @@ import {
 } from '../../../src/auth/credentials/password-hashing/password-hash.js';
 import { normalizeEmail, normalizeDisplayIdentityNickname } from '@repo/account-contract';
 import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
-import { hashAuthPersistenceDimension } from '../../../src/auth/persistence/auth-persistence-dimension.js';
+import { hashAuthPersistenceDimension } from '@repo/account-data-access';
 import {
   DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
   DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET,

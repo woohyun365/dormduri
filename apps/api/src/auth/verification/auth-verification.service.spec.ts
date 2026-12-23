@@ -13,7 +13,7 @@ import authConfig, {
   DEFAULT_VERIFICATION_CODE_HMAC_SECRET,
 } from '../config/auth.config.js';
 import type { AuthSecurityEventInput } from '../security-events/auth-security-event.types.js';
-import { hashAuthPersistenceDimension } from '../persistence/auth-persistence-dimension.js';
+import { hashAuthPersistenceDimension } from '@repo/account-data-access';
 
 describe('AuthVerificationService', () => {
   const subjectKey = hashAuthPersistenceDimension(

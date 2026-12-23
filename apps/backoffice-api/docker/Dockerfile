@@ -79,8 +79,9 @@ RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/shared/tsconfig.js
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/support/data-access/tsconfig.json
 # END workspace compile (backoffice-api)
 RUN pnpm --dir apps/backoffice-api exec nest build
-# 배포 document의 DB 접속 smoke는 이 명령이 없는 image에서 건너뛴다. 이 image에서 빠지면 조용히 건너뛰지 않게 build를 멈춘다.
+# 배포 document의 DB 접속 smoke와 조회 비밀 확인은 그 명령이 없는 image에서 건너뛴다. 이 image에서 빠지면 조용히 건너뛰지 않게 build를 멈춘다.
 RUN test -f apps/backoffice-api/dist/cli/database-login-smoke.js
+RUN test -f apps/backoffice-api/dist/cli/lookup-key-check.js
 RUN pnpm deploy --legacy --filter backoffice-api --prod /workspace/runtime
 
 FROM ${NODE_IMAGE} AS runtime

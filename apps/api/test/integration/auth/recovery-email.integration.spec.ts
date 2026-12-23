@@ -10,7 +10,7 @@ import {
   DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
   DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET,
 } from '../../../src/auth/config/auth.config.js';
-import { hashAuthPersistenceDimension } from '../../../src/auth/persistence/auth-persistence-dimension.js';
+import { hashAuthPersistenceDimension } from '@repo/account-data-access';
 import { AUTH_CODE_REQUEST_MIN_RESPONSE_MILLISECONDS } from '../../../src/auth/verification/request/auth-verification-timing.policy.js';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 import {

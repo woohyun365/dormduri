@@ -70,6 +70,7 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /support/tickets/:ticketId/replies': 'admin:support:reply',
   'POST /support/tickets/:ticketId/resolve': 'admin:support:reply',
   'POST /users/lookup': 'admin:user:read',
+  'POST /users/code-mail-lookup': 'admin:user:read',
   'GET /users/:userId': 'admin:user:read',
   'GET /notices': 'admin:notice:edit|admin:notice:publish',
   'POST /notices': 'admin:notice:edit',

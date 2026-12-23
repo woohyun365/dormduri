@@ -1,7 +1,9 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import {
+  backofficeCodeMailLookupRequestSchema,
   backofficeUserDetailQuerySchema,
   backofficeUserLookupRequestSchema,
+  type BackofficeCodeMailLookupRequest,
   type BackofficeUserDetailQuery,
   type BackofficeUserLookupRequest,
 } from '@repo/shared/backoffice';
@@ -25,6 +27,17 @@ export class UsersController {
     @RequestId() requestId: string,
   ) {
     return this.users.lookup(session, body, requestId);
+  }
+
+  @Post('code-mail-lookup')
+  @RequirePermission('admin:user:read')
+  @HttpCode(200)
+  codeMailLookup(
+    @CurrentSession() session: AdminRequestSession,
+    @Body(new ZodPipe(backofficeCodeMailLookupRequestSchema)) body: BackofficeCodeMailLookupRequest,
+    @RequestId() requestId: string,
+  ) {
+    return this.users.codeMailLookup(session, body, requestId);
   }
 
   @Get(':userId')

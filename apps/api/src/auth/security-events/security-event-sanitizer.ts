@@ -2,7 +2,7 @@ import type { Prisma } from '@repo/database/client';
 import {
   hashAuthPersistenceDimension,
   type AuthPersistenceDimension,
-} from '../persistence/auth-persistence-dimension.js';
+} from '@repo/account-data-access';
 import type {
   AuthSecurityEventInput,
   AuthSecurityEventSeverity,

@@ -90,8 +90,8 @@ const USER_API_ROLES = ['app_runtime', 'retention_worker', 'retention_disclosure
 // The article itself stays; every other table outside the admin tables is deleted by retention_worker only.
 const BACKOFFICE_CONTENT_TABLES: readonly string[] = ['GlobalNotice', 'SupportFaqPlacement'];
 // Hashes of a member's request IP and browser; an operator sees neither (operator-access.md OA-R12).
-// "LegalAcceptanceRecord" names the IP hash `ipHash`.
-const REQUEST_HASH_COLUMNS = ['requestIpHash', 'ipHash', 'userAgentHash'];
+// "LegalAcceptanceRecord" names the IP hash `ipHash`, and the code request tables `requestIpKey`.
+const REQUEST_HASH_COLUMNS = ['requestIpHash', 'ipHash', 'requestIpKey', 'userAgentHash'];
 
 /**
  * Grants the backoffice roles must never get outside the admin tables (decision D-BOF4, operator-access.md
@@ -542,6 +542,7 @@ describe('DB role grant table', () => {
     // no notification payload or read time and no mail consent, and deletes none of them; the FAQ feature writes articles
     // and where they are shown, deletes no article, and counts tickets by the article they came from. The member lookup reads only the
     // columns its answer or its conditions name, and the row id Prisma always reads: no request IP or browser hash, no academic value and no write.
+    // The code mail lookup reads the same way: no code hash, no mail body and no request IP key.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
@@ -562,12 +563,15 @@ describe('DB role grant table', () => {
       'UserNotification,backoffice_runtime,INSERT,',
       'NotificationOutboxEvent,backoffice_runtime,SELECT,id',
       'NotificationOutboxEvent,backoffice_runtime,INSERT,',
+      'AuthMailOutboxEvent,backoffice_runtime,SELECT,id verificationCodeId status attemptCount providerErrorCategory createdAt completedAt',
       'UserAccount,backoffice_runtime,SELECT,id email emailNormalized emailVerifiedAt status suspendedUntil kind deletedAt createdAt',
       'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType createdAt',
       'UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized',
       'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType previousNickname nextNickname changedAt',
       'UserAcademicIdentityChangeEvent,backoffice_runtime,SELECT,id userId source actorType changedAt',
       'LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUntil lastFailedAt',
+      'VerificationCode,backoffice_runtime,SELECT,id subjectKey purpose issuedAt',
+      'VerificationCodeRequestLog,backoffice_runtime,SELECT,id subjectKey purpose createdAt',
       'AuthSecurityEvent,backoffice_runtime,SELECT,id type severity targetUserId emailHash createdAt',
     ]);
     expect(
@@ -633,6 +637,15 @@ describe('DB role grant table', () => {
       ],
       [
         forbidden('AuthSecurityEvent', 'backoffice_runtime', ['SELECT'], '-secret -content'),
+        'request hash column',
+      ],
+      [
+        forbidden(
+          'VerificationCodeRequestLog',
+          'backoffice_runtime',
+          ['SELECT'],
+          'id requestIpKey',
+        ),
         'request hash column',
       ],
       [

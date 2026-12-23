@@ -56,6 +56,9 @@ const BACKOFFICE_MEMBER_TABLES = [
   'AccountChangeEvent',
   'UserDisplayIdentityNicknameChangeEvent',
   'UserAcademicIdentityChangeEvent',
+  'VerificationCodeRequestLog',
+  'VerificationCode',
+  'AuthMailOutboxEvent',
 ];
 
 /**
