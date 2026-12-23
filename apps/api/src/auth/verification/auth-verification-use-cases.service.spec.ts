@@ -12,6 +12,7 @@ describe('AuthVerificationUseCases', () => {
   };
   const verificationEligibilityQuery = {
     signupUserExists: vi.fn(),
+    signupBlocked: vi.fn().mockResolvedValue(false),
     passwordResetEligible: vi.fn(),
     findPasswordResetEligibleUserId: vi.fn(),
     findChangePasswordEmail: vi.fn(),
@@ -56,6 +57,23 @@ describe('AuthVerificationUseCases', () => {
     expect(verificationService.maybeSendResetCode).toHaveBeenCalledWith(
       'reset@kangwon.ac.kr',
       false,
+      '127.0.0.1',
+    );
+  });
+
+  it('재가입이 제한된 이메일의 signup code request는 이미 가입된 이메일처럼 넘긴다', async () => {
+    verificationEligibilityQuery.signupUserExists.mockResolvedValueOnce(false);
+    verificationEligibilityQuery.signupBlocked.mockResolvedValueOnce(true);
+    verificationService.maybeSendSignupCode.mockResolvedValueOnce({ success: true });
+
+    await expect(useCases.sendSignupCode('TEST@kangwon.ac.kr', '127.0.0.1')).resolves.toEqual({
+      success: true,
+    });
+
+    expect(verificationEligibilityQuery.signupBlocked).toHaveBeenCalledWith('test@kangwon.ac.kr');
+    expect(verificationService.maybeSendSignupCode).toHaveBeenCalledWith(
+      'test@kangwon.ac.kr',
+      true,
       '127.0.0.1',
     );
   });

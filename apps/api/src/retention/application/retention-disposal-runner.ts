@@ -19,6 +19,14 @@ export interface RetentionWorkerTransactions {
   ): Promise<T>;
 }
 
+export interface SerializableRetentionTransactions {
+  runSerializableTransaction<T>(
+    work: (tx: Prisma.TransactionClient) => Promise<T>,
+    maxRetries?: number,
+    options?: { timeoutMs?: number },
+  ): Promise<T>;
+}
+
 export async function runRetentionDisposalTask(
   worker: RetentionWorkerTransactions,
   task: RetentionDisposalTask,
@@ -38,7 +46,7 @@ export async function runRetentionDisposalTask(
       stoppedBy = 'time-limit';
       break;
     }
-    const deleted = await inBatchTransaction(worker, (tx) =>
+    const deleted = await inRetentionBatchTransaction(worker, (tx) =>
       task.disposeBatch({ tx, now: input.now, limit: RETENTION_DISPOSAL_BATCH_LIMIT }),
     );
     batchCount += 1;
@@ -62,7 +70,7 @@ export function findRetentionDisposalOldestDueAt(
   task: RetentionDisposalTask,
   now: Date,
 ): Promise<Date | null> {
-  return inBatchTransaction(worker, (tx) => task.findOldestDueAt({ tx, now }));
+  return inRetentionBatchTransaction(worker, (tx) => task.findOldestDueAt({ tx, now }));
 }
 
 /** Null for a task that has no such rows to report. */
@@ -72,22 +80,38 @@ export function countRetentionClockNotStarted(
   now: Date,
 ): Promise<number | null> {
   const count = task.countClockNotStarted?.bind(task);
-  return count ? inBatchTransaction(worker, (tx) => count({ tx, now })) : Promise.resolve(null);
+  return count
+    ? inRetentionBatchTransaction(worker, (tx) => count({ tx, now }))
+    : Promise.resolve(null);
 }
 
 // The statement timeout is set inside the transaction only (is_local), so the pooled connection that the
 // withdrawal and archive work also use goes back without it.
-function inBatchTransaction<T>(
+export function inRetentionBatchTransaction<T>(
   worker: RetentionWorkerTransactions,
   work: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
-  return worker.$transaction(
-    async (tx) => {
-      await tx.$queryRawTyped(
-        setTransactionStatementTimeout(String(RETENTION_DISPOSAL_STATEMENT_TIMEOUT_MS)),
-      );
-      return work(tx);
-    },
-    { timeout: BATCH_TRANSACTION_TIMEOUT_MS },
+  return worker.$transaction((tx) => withStatementTimeout(tx, work), {
+    timeout: BATCH_TRANSACTION_TIMEOUT_MS,
+  });
+}
+
+/** The same limits for work that must not overlap a Serializable transaction unseen; a conflict runs `work` again. */
+export function inSerializableRetentionTransaction<T>(
+  worker: SerializableRetentionTransactions,
+  work: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  return worker.runSerializableTransaction((tx) => withStatementTimeout(tx, work), undefined, {
+    timeoutMs: BATCH_TRANSACTION_TIMEOUT_MS,
+  });
+}
+
+async function withStatementTimeout<T>(
+  tx: Prisma.TransactionClient,
+  work: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  await tx.$queryRawTyped(
+    setTransactionStatementTimeout(String(RETENTION_DISPOSAL_STATEMENT_TIMEOUT_MS)),
   );
+  return work(tx);
 }

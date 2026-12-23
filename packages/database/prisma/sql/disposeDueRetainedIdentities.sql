@@ -1,11 +1,17 @@
 -- Deletes identity anchors whose disposeAfter has passed with their succeeded archive jobs (holds go with the
 -- anchor; unfinished jobs stay and lose the link until disposeDetachedRetainedIdentityArchiveJobs.sql takes them
--- once they succeed) and adds the anchor count to today's DataDisposalRecord row in the same statement. $1 now,
--- $2 limit, $3 task name.
+-- once they succeed) and adds the anchor count to today's DataDisposalRecord row in the same statement. An anchor whose
+-- member a waiting hold request names stays until the request is done. $1 now, $2 limit, $3 task name.
 WITH target AS (
   SELECT id, "disposeAfter" AS basis
-  FROM "RetainedIdentity"
+  FROM "RetainedIdentity" anchor
   WHERE "disposeAfter" <= $1
+    AND NOT EXISTS (
+      SELECT 1
+      FROM "SafetyRetentionRequest" request
+      WHERE request."targetUserId" = anchor."originalUserId"
+        AND request.kind = 'HOLD_PLACE'
+    )
   ORDER BY "disposeAfter" ASC, id ASC
   LIMIT $2::int
   FOR UPDATE SKIP LOCKED

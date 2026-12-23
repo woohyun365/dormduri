@@ -89,6 +89,7 @@ export type RetentionTaskName =
   | 'retained-vault-object'
   | 'retention-case'
   | 'retention-access-log'
+  | 'registration-block'
   | 'data-disposal-record'
   | 'auth-expired-session'
   | 'auth-verification-code'

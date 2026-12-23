@@ -6,6 +6,7 @@ import { participantEnforcementDeletionHoldSource } from '../../season-participa
 import {
   ledgerEnforcementDeletionHoldSource,
   openReportDeletionHoldSource,
+  safetyRegistrationBlockSource,
 } from '../../social-safety/account-deletion-hold-sources.js';
 import { openAppealDeletionHoldSource } from '../../support/queries/open-appeal.query.js';
 import type {
@@ -50,6 +51,14 @@ export async function findAccountDeletionHoldSourcesTx(
   const enforcementRecord = await hasAnyHoldRecordTx(tx, enforcementHoldSources, holdInput);
 
   return { disputeOpen, reportOpen, enforcementRecord };
+}
+
+// Whether the withdrawing email may open a new account, read after the hold sources in the same transaction.
+export function findRegistrationBlockTx(
+  tx: Prisma.TransactionClient,
+  input: { userId: string; deletedAt: Date; reportOpen: boolean },
+) {
+  return safetyRegistrationBlockSource.findBlockTx(tx, input);
 }
 
 async function hasAnyHoldRecordTx(

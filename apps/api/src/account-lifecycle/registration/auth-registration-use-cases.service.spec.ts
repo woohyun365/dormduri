@@ -106,6 +106,7 @@ describe('AuthRegistrationUseCases', () => {
         verificationCode: { updateMany: prisma.verificationCode.updateMany },
         legalDocumentVersion: { findMany: prisma.legalDocumentVersion.findMany },
         legalAcceptanceRecord: { createMany: prisma.legalAcceptanceRecord.createMany },
+        registrationBlock: { findFirst: vi.fn().mockResolvedValue(null) },
       }),
     );
     verificationService.resolveVerificationGrant.mockResolvedValue({
