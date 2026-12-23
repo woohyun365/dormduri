@@ -8,7 +8,9 @@ import {
   member,
   MEMBER_EMAIL,
   MEMBER_ID,
+  newMember,
   REVIEW_ITEM_ID,
+  suspendedMember,
   withdrawnMember,
 } from '@/ui/__stories__/user-fixtures';
 import { MemberScreen } from './MemberScreen';
@@ -62,7 +64,7 @@ describe('MemberScreen', () => {
   });
 
   it('says so when there was no session to end, and keeps the dialog for a failure', async () => {
-    fetchMock.mockResolvedValueOnce(respond(429, { error: { code: 'rate_limited' } }));
+    fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
     show();
     await userEvent.click(screen.getByRole('button', END));
     const dialog = screen.getByRole('alertdialog', END);
@@ -116,6 +118,20 @@ describe('MemberScreen', () => {
     expect(tab('인증 사건')).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('says until when a member is suspended, and what a new member has no record of', async () => {
+    const view = show({ detail: suspendedMember });
+    const detail = screen.getByRole('region', { name: '푸른고래' });
+    expect(detail).toHaveTextContent('이용 정지');
+    expect(detail).toHaveTextContent('정지 끝2026-12-31 00:00:00 KST');
+    view.unmount();
+    show({ detail: newMember });
+    expect(screen.queryByText('정지 끝')).toBeNull();
+    expect(screen.getByRole('region', { name: '로그인' })).toHaveTextContent(
+      '최근 90일 기록 없음틀린 횟수0번잠금잠기지 않음',
+    );
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('최근 90일 동안 인증 사건이 없습니다.');
   });
 
   it('shows a withdrawn member without records or actions', () => {
