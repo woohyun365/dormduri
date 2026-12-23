@@ -65,6 +65,8 @@ async function askFirst(address = NEW) {
   press(copy.request);
   await vi.waitFor(() => expect(screen.queryByText(copy.requesting)).toBeNull());
 }
+/** The focus moves in an effect, so after an answer it can come a moment later than the words. */
+const expectFocus = (find: () => HTMLElement) => vi.waitFor(() => expect(find()).toHaveFocus());
 async function enterCode() {
   fireEvent.change(await screen.findByRole('textbox', { name: emailCodeCopy.codeLabel }), {
     target: { value: CODE },
@@ -106,7 +108,7 @@ describe('RecoveryEmailPageClient', () => {
 
     expect(await screen.findByText(copy.registered.saved)).toBeInTheDocument();
     expect(screen.getByText(NEW)).toBeInTheDocument();
-    expect(title()).toHaveFocus();
+    await expectFocus(title);
     expect(calls.slice(1)).toEqual([
       { call: ASK, body: { email: NEW, consent: true } },
       { call: SAVE, body: { email: NEW, code: CODE } },
@@ -128,7 +130,8 @@ describe('RecoveryEmailPageClient', () => {
     fireEvent.click(consent());
     expect(screen.queryByRole('alert')).toBeNull();
     press(copy.request);
-    expect(await screen.findByRole('textbox', { name: emailCodeCopy.codeLabel })).toHaveFocus();
+    await screen.findByRole('textbox', { name: emailCodeCopy.codeLabel });
+    await expectFocus(() => field(emailCodeCopy.codeLabel));
   });
 
   // The words the member consents to are the ones the Owner confirmed with the third revision of the privacy policy.
@@ -182,7 +185,7 @@ describe('RecoveryEmailPageClient', () => {
     const address = await screen.findByRole('textbox', { name: copy.label });
     expect(address).toHaveAccessibleDescription(expect.stringContaining(copy.errors.inUse));
     expect(address).toHaveValue(NEW);
-    expect(address).toHaveFocus();
+    await expectFocus(() => address);
   });
 
   it('goes back from the code to the typed address, with the consent kept, to ask for another one', async () => {
@@ -304,7 +307,7 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.request);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(copy.errors.consent);
-    expect(consent()).toHaveFocus();
+    await expectFocus(consent);
     expect(screen.queryByText(OLD)).toBeNull();
     expect(field(copy.label)).toHaveValue(NEW);
     fireEvent.click(consent());
@@ -323,7 +326,7 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.registered.delete);
     answerDialog(copy.deleteConfirm.confirm);
     expect(await screen.findByText(copy.deleted)).toBeInTheDocument();
-    expect(title()).toHaveFocus();
+    await expectFocus(title);
     expect(field(copy.label)).toHaveValue('');
     expect(consent()).not.toBeChecked();
     expect(screen.queryByText(OLD)).toBeNull();
@@ -338,7 +341,7 @@ describe('RecoveryEmailPageClient', () => {
     answerDialog(copy.deleteConfirm.confirm);
 
     expect(await screen.findByText(copy.deleted)).toBeInTheDocument();
-    expect(title()).toHaveFocus();
+    await expectFocus(title);
   });
 
   it('says so when the delete failed and takes another try', async () => {
@@ -346,7 +349,7 @@ describe('RecoveryEmailPageClient', () => {
     press(copy.registered.delete);
     answerDialog(copy.deleteConfirm.confirm);
     expect(await screen.findByRole('alert')).toHaveTextContent(copy.deleteConfirm.failed);
-    expect(screen.getByRole('alert')).toHaveFocus();
+    await expectFocus(() => screen.getByRole('alert'));
     expect(screen.getByText(OLD)).toBeInTheDocument();
 
     press(copy.registered.delete);
