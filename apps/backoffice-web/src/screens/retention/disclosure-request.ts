@@ -104,6 +104,10 @@ export function isUnsureOpenFailure(code: string): code is UnsureOpenFailure {
   return (UNSURE_OPEN_FAILURES as readonly string[]).includes(code);
 }
 
+/** An ended session opens nothing here, even after a new login in another window: the result would not stay up. */
+export const OPEN_AFTER_END =
+  '접속이 끝나 지금은 열 수 없습니다. 다시 로그인한 뒤 여세요. 다른 창에서 이미 로그인했으면 이 화면을 새로고침하세요.';
+
 /** What a failed opening means, from the request read again after it: the API's code alone cannot tell the cases apart. */
 export function openFailureWords(code: UnsureOpenFailure, stage: DisclosureStage): string {
   switch (stage) {

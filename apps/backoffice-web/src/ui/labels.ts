@@ -117,6 +117,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   FAQ_PUBLISH: 'FAQ 게시',
   FAQ_PUBLISHED_UPDATE: '게시한 FAQ 수정',
   FAQ_WITHDRAW: 'FAQ 내림',
+  USER_SESSIONS_END: '회원 접속 모두 끝내기',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
