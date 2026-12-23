@@ -6,6 +6,7 @@ import {
   clearAuthCookie,
   forwardAuthRequest,
   getAuthRenewalTokenCookie,
+  getAuthTokenCookie,
   getForwardHeaders,
   recordAuthMutationRequestInspection,
   setAuthTransportCookies,
@@ -19,7 +20,10 @@ export async function POST(request: NextRequest) {
       success: false,
       code: 'AUTH_SESSION_RENEWAL_REQUIRED',
     });
-    clearAuthCookie(nextResponse);
+    // A request without a login cookie has none to clear, so the answer undoes no login made elsewhere.
+    if (getAuthTokenCookie(request)) {
+      clearAuthCookie(nextResponse);
+    }
     return nextResponse;
   }
 

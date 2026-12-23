@@ -14,7 +14,7 @@ import {
 } from '@/legal/api/legal-version-address.server';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 
-const AUTH_ROUTES = ['/login', '/signup', '/password-reset'] as const;
+const AUTH_ROUTES = ['/login', '/signup', '/password-reset', '/find-email'] as const;
 // The screens a signed-out member is sent to login from, with `next` naming the screen to come back to. The login
 // screen's allow list (LOGIN_RETURN_PATH_ROOTS, src/screens/auth/model/loginRedirect.ts) holds their first segments and
 // is kept by hand: src/app/protected-paths.test.ts compares the two. The help center home, the FAQ and the notices open
@@ -120,6 +120,7 @@ export const config = {
     '/login',
     '/signup',
     '/password-reset',
+    '/find-email',
     '/account/:path*',
     '/main/:path*',
     '/me/:path*',

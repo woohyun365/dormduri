@@ -18,6 +18,12 @@ export {
 } from './model/saveRefusal';
 export { buildVersion } from './model/buildVersion';
 export { mePaths, settingsPaths } from './model/settingsPaths';
+export { RecoveryEmailScreen, type RecoveryEmailView } from './components/RecoveryEmailScreen';
+export {
+  asksRecoveryEmailConsent,
+  recoveryEmailAddressError,
+  recoveryEmailAddressRefusal,
+} from './model/recoveryEmailAddress';
 export { ProfileScreen } from './components/ProfileScreen';
 export {
   NicknameScreen,

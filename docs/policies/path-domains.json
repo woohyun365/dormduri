@@ -234,6 +234,7 @@
         "apps/web/src/auth/**",
         "apps/web/src/screens/auth/**",
         "apps/web/src/app/login/**",
+        "apps/web/src/app/find-email/**",
         "apps/web/src/app/signup/**",
         "apps/web/src/app/password-reset/**",
         "apps/web/src/app/reconsent/**",

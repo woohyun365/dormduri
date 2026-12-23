@@ -2,8 +2,12 @@ import {
   accountDeletionRequestAcceptedSchema,
   authSessionListResponseSchema,
   authSessionRevokeOthersResponseSchema,
+  recoveryEmailDeleteResponseSchema,
+  recoveryEmailSaveResponseSchema,
+  recoveryEmailStatusResponseSchema,
   type AccountDeletionRequestAccepted,
   type AuthSessionDevice,
+  type RecoveryEmailStatusResponse,
 } from '@repo/account-contract';
 import {
   acceptedUnreadableAnswer,
@@ -13,12 +17,13 @@ import {
 } from './account-result';
 import { requestJson } from './request-json';
 import { withSessionRenewal } from './session-renewal';
+import { signedInRequest } from './signed-in-request';
 
 type Body = Record<string, unknown> & { retryAfterSeconds?: number };
 
 // The account screens' calls through the BFF (/api/auth/*): the device list, ending another device or every other
-// device, the password change with the current password or with a code mailed to the account's address, leaving the
-// service. Each answers the data or the refusal's status and code; the
+// device, the password change with the current password or with a code mailed to the account's address, the optional
+// recovery address, leaving the service. Each answers the data or the refusal's status and code; the
 // screen's model says what a refusal means there (a session that ended, the reconsent gate, a field to fix). A 401 is
 // asked of the session check once first, as the access cookie may only have expired (./session-renewal.ts).
 export const accountApi = {
@@ -118,6 +123,58 @@ export const accountApi = {
       }
       return { ok: true, data: null };
     }),
+
+  // The optional recovery address (AU-R159): the one kept, a code to the typed address, keeping it once the code is right
+  // (`replaced`: another one was kept before), and deleting it. `consent` goes with a first address only.
+  readRecoveryEmail: (signal?: AbortSignal): Promise<AccountResult<RecoveryEmailStatusResponse>> =>
+    signedInRequest('/api/auth/recovery-email', recoveryEmailStatusResponseSchema, { signal }),
+
+  sendRecoveryEmailCode: (email: string, consent: boolean): Promise<AccountResult<null>> =>
+    withSessionRenewal(async () => {
+      const { status, data, retryAfterSeconds } = await requestJson<Body>(
+        '/api/auth/recovery-email/code',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(consent ? { email, consent } : { email }),
+        },
+      );
+      if (status >= 400 || data.success !== true) {
+        return refusalOf(status, data, retryAfterSeconds);
+      }
+      return { ok: true, data: null };
+    }),
+
+  saveRecoveryEmail: (
+    email: string,
+    code: string,
+  ): Promise<AccountResult<{ email: string; replaced: boolean }>> =>
+    withSessionRenewal(async () => {
+      const { status, data, retryAfterSeconds } = await requestJson<Body>(
+        '/api/auth/recovery-email',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, code }),
+        },
+      );
+      if (status >= 400 || data.success !== true) {
+        return refusalOf(status, data, retryAfterSeconds);
+      }
+      const parsed = recoveryEmailSaveResponseSchema.safeParse(data);
+      return parsed.success && parsed.data.success
+        ? { ok: true, data: { email: parsed.data.email, replaced: parsed.data.replaced } }
+        : invalidAnswer;
+    }),
+
+  deleteRecoveryEmail: async (): Promise<AccountResult<null>> => {
+    const answer = await signedInRequest(
+      '/api/auth/recovery-email',
+      recoveryEmailDeleteResponseSchema,
+      { method: 'DELETE' },
+    );
+    return answer.ok ? { ok: true, data: null } : answer;
+  },
 
   // A success status whose body is not the contract is still an accepted deletion (`acceptedUnreadableAnswer`); a
   // refusal whose body is not JSON stays the refusal it is.
