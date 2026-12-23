@@ -1,13 +1,11 @@
 import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contract';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { useFocusPageTitle } from '@/screens/ui/frame';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
 import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
-import { accountMenuCopy } from '../model/accountCopy';
 import { arrivalCopy } from '../model/arrivalCopy';
 import { ArrivalScreen } from './ArrivalScreen';
 
@@ -96,26 +94,30 @@ describe('ArrivalScreen', () => {
     expect(card).toHaveTextContent(arrivalCopy.title);
   });
 
-  // The arrival screen opens the account pages above the logout; their colors are the Storybook check's.
-  it('opens the three account pages above the logout', () => {
-    render(<ArrivalScreen logout="idle" onLogout={vi.fn()} />);
+  // Owner 2026-12-16: the card holds the notices, and the bar opens the rest; the settings hub holds the account pages.
+  it('opens the notices above the logout and the other service pages from the bar', () => {
+    const { container } = render(
+      <ArrivalScreen logout="idle" onLogout={vi.fn()} unreadCount={3} />,
+    );
 
-    const menu = screen.getByRole('navigation', { name: accountMenuCopy.name });
-    const links = within(menu).getAllByRole('link');
-    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      [accountMenuCopy.password, accountPaths.password],
-      [accountMenuCopy.devices, accountPaths.devices],
-      [accountMenuCopy.delete, accountPaths.delete],
-    ]);
+    const main = screen.getByRole('main');
     expect(
-      menu.compareDocumentPosition(screen.getByRole('button', { name: arrivalCopy.logout })) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      within(main)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/notices']);
+    const notices = within(main).getByRole('link', { name: '공지' });
+    const logout = within(main).getByRole('button', { name: arrivalCopy.logout });
+    expect(notices.compareDocumentPosition(logout)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      [...container.querySelectorAll('header a')].map((link) => link.getAttribute('href')),
+    ).toEqual([AUTH_ARRIVAL_PATH, '/notifications', '/support', '/me', '/settings']);
+    expect(screen.getByRole('link', { name: '알림, 안 읽은 알림 3개' })).toBeInTheDocument();
   });
 
-  // The revision line of the landing above the account bar when a public document has a version announced, none
+  // The revision line of the landing above the bar when a public document has a version announced, none
   // without one.
-  it('draws the revision line over the account bar only when a version is announced', () => {
+  it('draws the revision line over the bar only when a version is announced', () => {
     const notice: LegalRevisionNotice = {
       kind: LegalDocumentKind.PRIVACY_POLICY,
       versionKey: '2027-01-15',
@@ -143,48 +145,24 @@ describe('ArrivalScreen', () => {
     ).toBeNull();
   });
 
-  // Owner 2026-12-21: the route gives no `activity` until /settings and /me open, so this card keeps the account rows.
-  it('puts the notices in place of the account rows and before the logout once the activity pages are open', () => {
-    const { container } = render(
-      <ArrivalScreen logout="idle" onLogout={vi.fn()} activity={{ unreadCount: 3 }} />,
+  it('stands a notice band under the bar and a window over the screen', () => {
+    const topNotice = vi.fn((width: string) => <p data-width={width}>점검 안내</p>);
+    render(
+      <ArrivalScreen
+        logout="idle"
+        onLogout={vi.fn()}
+        topNotice={topNotice}
+        overlay={<div role="dialog" aria-label="공지" />}
+      />,
     );
 
-    const main = screen.getByRole('main');
-    expect(
-      within(main)
-        .getAllByRole('link')
-        .map((link) => link.getAttribute('href')),
-    ).toEqual(['/notices']);
-    const notices = within(main).getByRole('link', { name: '공지' });
-    const logout = within(main).getByRole('button', { name: arrivalCopy.logout });
-    expect(notices.compareDocumentPosition(logout)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(
-      [...container.querySelectorAll('header a')].map((link) => link.getAttribute('href')),
-    ).toEqual([AUTH_ARRIVAL_PATH, '/notifications', '/support', '/me', '/settings']);
+    const band = screen.getByText('점검 안내');
+    expect(band.dataset.width).toContain('max-w-110');
+    expect(band.compareDocumentPosition(screen.getByRole('main'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.getByRole('dialog', { name: '공지' })).toBeInTheDocument();
   });
-
-  it.each([undefined, { unreadCount: 0 }])(
-    'stands a notice band under the bar and a window over the screen with activity %o',
-    (activity) => {
-      const topNotice = vi.fn((width: string) => <p data-width={width}>점검 안내</p>);
-      render(
-        <ArrivalScreen
-          logout="idle"
-          onLogout={vi.fn()}
-          activity={activity}
-          topNotice={topNotice}
-          overlay={<div role="dialog" aria-label="공지" />}
-        />,
-      );
-
-      const band = screen.getByText('점검 안내');
-      expect(band.dataset.width).toContain('max-w-110');
-      expect(band.compareDocumentPosition(screen.getByRole('main'))).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      );
-      expect(screen.getByRole('dialog', { name: '공지' })).toBeInTheDocument();
-    },
-  );
 
   it('takes the keyboard to its title when the band under the bar goes', () => {
     render(<ArrivalScreen logout="idle" onLogout={vi.fn()} topNotice={() => <CloseBand />} />);

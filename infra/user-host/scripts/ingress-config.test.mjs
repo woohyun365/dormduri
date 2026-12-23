@@ -19,8 +19,10 @@ import {
   expectedIngressRoutes,
   OPENED_BFF_PATHS,
   OPENED_BFF_ROOTS,
+  OPENED_DYNAMIC_PAGES,
   OPENED_PAGES,
   openedBffRoutes,
+  openedPagePrefixes,
   readWebRoutes,
 } from './web-routes.mjs';
 
@@ -30,6 +32,10 @@ const read = (path) => readFileSync(resolve(ingressRoot, path), 'utf8');
 const conf = read('conf.d/dormduri.conf');
 const headers = read('snippets/headers.conf');
 const proxyWeb = read('snippets/proxy-web.conf');
+const proxyBff = read('snippets/proxy-bff.conf');
+// What both send to Web with: the decoded-path guard and the proxy settings.
+const proxyWebPass = read('snippets/proxy-web-pass.conf');
+const jsonAnswer = read('snippets/json-answer.conf');
 const proxyApi = read('snippets/proxy-api.conf');
 const staticPage = read('snippets/static-page.conf');
 const dockerfile = read('Dockerfile');
@@ -40,6 +46,14 @@ const PAGE_FILES = [
   'too-many-requests.html',
   'unavailable.html',
 ];
+// The JSON nginx answers a BFF request with instead of Web: status, Retry-After, body.
+const BFF_ANSWERS = {
+  'bff-bad-request': [400, null, '{"status":"bad-request"}'],
+  'bff-error': [500, null, '{"status":"unavailable"}'],
+  'bff-maintenance': [503, '3600', '{"status":"maintenance"}'],
+  'bff-too-large': [413, null, '{"status":"too-large"}'],
+  'bff-unavailable': [503, '60', '{"status":"unavailable"}'],
+};
 
 // `server { ... }` blocks by brace depth. Comments are removed first so braces in comments do not count.
 function serverBlocks(source) {
@@ -109,8 +123,10 @@ function comingSoonSegments(location) {
 
 const apex = serverFor('dormduri.com', { tls: true });
 const apexLocations = locations(apex);
-const proxied = apexLocations.filter((location) =>
-  location.body.includes('include /etc/nginx/snippets/proxy-web.conf;'),
+const PROXY_WEB = 'include /etc/nginx/snippets/proxy-web.conf;';
+const PROXY_BFF = 'include /etc/nginx/snippets/proxy-bff.conf;';
+const proxied = apexLocations.filter(
+  (location) => location.body.includes(PROXY_WEB) || location.body.includes(PROXY_BFF),
 );
 const regexLocations = apexLocations.filter((location) => location.modifier === '~');
 const comingSoon = regexLocations.filter((location) => location.body.includes('coming-soon.html'));
@@ -141,26 +157,42 @@ test('the allow list sends only the opened pages, Next.js assets and the Web met
     expected.prefix,
   );
   assert.equal(proxied.length, expected.exact.length + expected.prefix.length);
+  // A BFF path answers JSON when Web does not, a screen or a file the static page: each location takes one of the two.
+  for (const { path, body } of proxied) {
+    const bff = path.startsWith(`/${BFF_SEGMENT}/`);
+    assert.equal(body.includes(PROXY_BFF), bff, `${path} BFF answers`);
+    assert.equal(body.includes(PROXY_WEB), !bff, `${path} page answers`);
+  }
   // proxy_pass appears only through the shared snippet, so no other location reaches Web.
-  assert.doesNotMatch(conf, /proxy_pass/u);
+  for (const source of [conf, proxyWeb, proxyBff]) assert.doesNotMatch(source, /proxy_pass/u);
+  for (const source of [proxyWeb, proxyBff])
+    assert.equal(source.split('include /etc/nginx/snippets/proxy-web-pass.conf;').length, 2);
+  assert.doesNotMatch(proxyWebPass, /^\s*error_page/mu);
   // Web gets the normalized path nginx matched, so encoded slashes or dot segments cannot reach an unopened page.
-  assert.match(proxyWeb, /^proxy_pass \$web_upstream\$uri\$is_args\$args;$/mu);
+  assert.match(proxyWebPass, /^proxy_pass \$web_upstream\$uri\$is_args\$args;$/mu);
   // $uri is decoded and copied into the upstream request line unescaped, so control characters, spaces, `%`, `?` and `#`
   // must end at nginx before proxy_pass.
   const guard = /^if \(\$uri ~ "\[\\x01-\\x20\\x7F%\?#\]"\) \{\n {2}return 400;\n\}$/mu.exec(
-    proxyWeb,
+    proxyWebPass,
   );
   assert.ok(guard, 'the decoded-path guard is present');
-  assert.ok(guard.index < proxyWeb.indexOf('proxy_pass '), 'the guard runs before proxy_pass');
+  assert.ok(guard.index < proxyWebPass.indexOf('proxy_pass '), 'the guard runs before proxy_pass');
 });
 
-// The Auth opening sends the Auth screens and the BFF they call from the browser to Web (#820 Auth part, D-AST12). An
+// Each opening sends its screens and the BFF they call from the browser to Web (#820 Auth part, D-AST12, #1424). An
 // opened path that is no Web route would reach Web's not-found instead of nginx's, a new page under an opened segment
-// would answer nginx's not-found until the allow list decides it, and a new Auth BFF route opens with the next ingress
-// unless it is listed closed.
+// would answer nginx's not-found until the allow list decides it, and a new route under an opened BFF root opens with the
+// next ingress unless it is listed closed.
 test('the opened pages and BFF paths are Web routes, and every page under an opened segment is opened', () => {
   const routes = readWebRoutes(repoRoot);
-  for (const page of OPENED_PAGES) assert.ok(routes.pages.includes(page), `${page} is a Web page`);
+  const opened = [...OPENED_PAGES, ...OPENED_DYNAMIC_PAGES];
+  for (const page of opened) assert.ok(routes.pages.includes(page), `${page} is a Web page`);
+  for (const page of OPENED_PAGES) assert.ok(!page.includes('['), `${page} is one exact path`);
+  for (const page of OPENED_DYNAMIC_PAGES) {
+    assert.match(page, /^\/[^[\]]+\/\[\w+\]$/u, `${page} ends in its one dynamic segment`);
+    const list = page.slice(0, page.indexOf('/['));
+    assert.ok(OPENED_PAGES.includes(list), `${list} is opened exactly`);
+  }
   for (const path of [...OPENED_BFF_PATHS, ...CLOSED_BFF_PATHS])
     assert.ok(routes.handlers.includes(path), `${path} is a BFF route`);
   for (const root of OPENED_BFF_ROOTS)
@@ -170,11 +202,9 @@ test('the opened pages and BFF paths are Web routes, and every page under an ope
     [],
     'every route handler is a BFF route, opened or answered with JSON coming-soon',
   );
-  const openedSegments = new Set(OPENED_PAGES.map((page) => page.split('/')[1]).filter(Boolean));
+  const openedSegments = new Set(opened.map((page) => page.split('/')[1]).filter(Boolean));
   assert.deepEqual(
-    routes.pages.filter(
-      (page) => openedSegments.has(page.split('/')[1]) && !OPENED_PAGES.includes(page),
-    ),
+    routes.pages.filter((page) => openedSegments.has(page.split('/')[1]) && !opened.includes(page)),
     [],
     'a new page under an opened segment needs an ingress decision',
   );
@@ -185,7 +215,7 @@ test('the opened pages and BFF paths are Web routes, and every page under an ope
 test('every opened BFF prefix ends in a slash after a dynamic segment and its path without the slash is opened exactly', () => {
   const routes = readWebRoutes(repoRoot);
   const bff = openedBffRoutes(routes);
-  assert.deepEqual(bff.prefix, ['/api/auth/sessions/']);
+  assert.deepEqual(bff.prefix, ['/api/auth/sessions/', '/api/notices/', '/api/notifications/']);
   for (const prefix of bff.prefix) {
     assert.ok(prefix.endsWith('/'), prefix);
     assert.ok(bff.exact.includes(prefix.slice(0, -1)), `${prefix.slice(0, -1)} is opened exactly`);
@@ -397,17 +427,57 @@ test('the route reader fails closed on conventions it does not map', () => {
 
 test('static pages are chosen by error_page internal URIs so every method gets the same page and status', () => {
   // A named location keeps the client method, and nginx answers POST to a static file with 405 (Owner 2026-11-03 D3).
-  for (const source of [conf, proxyWeb, staticPage])
+  for (const source of [conf, proxyWeb, proxyBff, staticPage, jsonAnswer])
     assert.doesNotMatch(source, /error_page[^;]*@/u);
   assert.match(apex, /error_page 404 \/__pages\/not-found\.html;/u);
   assert.match(apex, /error_page 500 \/__pages\/unavailable\.html;/u);
-  assert.match(apex, /error_page 503 \/__pages\/maintenance\.html;/u);
+  // Maintenance answers the BFF with JSON and every other path with the page.
+  assert.match(apex, /error_page 503 \$dormduri_maintenance_answer;/u);
+  assert.match(
+    conf,
+    /^map \$uri \$dormduri_maintenance_answer \{\n {2}~\^\/api\(\?:\/\|\$\) \/__pages\/bff-maintenance;\n {2}default \/__pages\/maintenance\.html;\n\}$/mu,
+  );
   assert.match(proxyWeb, /^error_page 500 \/__pages\/unavailable\.html;$/mu);
   assert.match(proxyWeb, /^error_page 502 504 =503 \/__pages\/unavailable\.html;$/mu);
+  assert.doesNotMatch(proxyWeb, /bff-/u);
+  assert.deepEqual(proxyBff.match(/^error_page .*$/gmu), [
+    'error_page 400 /__pages/bff-bad-request;',
+    'error_page 413 /__pages/bff-too-large;',
+    'error_page 500 /__pages/bff-error;',
+    'error_page 502 504 =503 /__pages/bff-unavailable;',
+  ]);
+  // What Web or the API answered itself reaches the browser as it is.
+  for (const source of [conf, proxyWeb, proxyBff, proxyWebPass])
+    assert.doesNotMatch(source, /^\s*proxy_intercept_errors/mu);
   const fallback = apexLocations.find(
     (location) => location.modifier === '' && location.path === '/',
   );
   assert.match(fallback.body, /^\s*return 404;\s*$/u);
+});
+
+test('nginx answers a BFF request Web does not with JSON of one shape, reached only from inside', () => {
+  assert.match(jsonAnswer, /^internal;$/mu);
+  assert.match(jsonAnswer, /^include \/etc\/nginx\/snippets\/headers\.conf;$/mu);
+  assert.match(jsonAnswer, /^add_header Cache-Control "no-store" always;$/mu);
+  assert.match(jsonAnswer, /^default_type application\/json;$/mu);
+  for (const [name, [status, retryAfter, body]] of Object.entries(BFF_ANSWERS)) {
+    const location = apexLocations.find((item) => item.path === `/__pages/${name}`);
+    assert.equal(location?.modifier, '=', name);
+    assert.deepEqual(
+      location.body
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean),
+      [
+        // Over HTTP/2 nginx measures the body again in the location that answers, and its own 413 would replace this one.
+        ...(name === 'bff-too-large' ? ['client_max_body_size 0;'] : []),
+        'include /etc/nginx/snippets/json-answer.conf;',
+        ...(retryAfter ? [`add_header Retry-After "${retryAfter}" always;`] : []),
+        `return ${status} '${body}';`,
+      ],
+      name,
+    );
+  }
 });
 
 test('the page files are served only internally and each is wired to one page location', () => {
@@ -418,9 +488,10 @@ test('the page files are served only internally and each is wired to one page lo
       .filter((location) => location.modifier === '=')
       .map((location) => location.path)
       .sort(),
-    PAGE_FILES.map((file) => `/__pages/${file}`),
+    [...PAGE_FILES, ...Object.keys(BFF_ANSWERS)].map((name) => `/__pages/${name}`).sort(),
   );
-  for (const location of pageLocations.filter((item) => item.modifier === '=')) {
+  for (const file of PAGE_FILES) {
+    const location = pageLocations.find((item) => item.path === `/__pages/${file}`);
     assert.match(location.body, /include \/etc\/nginx\/snippets\/static-page\.conf;/u);
   }
   assert.match(
@@ -453,7 +524,6 @@ test('Retry-After goes with the 503 pages only', () => {
 // Rendered requests cost Web CPU and an API read each, so one address that sends many of them is answered by nginx
 // before Web (D-LC17). Assets, metadata files, health and the private listener stay outside the limit.
 const LIMIT_RENDERED = 'include /etc/nginx/snippets/limit-rendered.conf;';
-const PROXY_WEB = 'include /etc/nginx/snippets/proxy-web.conf;';
 const limitRendered = () => read('snippets/limit-rendered.conf');
 
 function renderLocations() {
@@ -462,15 +532,17 @@ function renderLocations() {
     ...routes.metadata,
     ...routes.publicFiles,
     ...expectedIngressRoutes(routes).bff.exact,
+    ...expectedIngressRoutes(routes).bff.prefix,
+    '/_next/static/',
   ]);
-  return proxied.filter((location) => location.modifier === '=' && !files.has(location.path));
+  return proxied.filter((location) => !files.has(location.path));
 }
 
 test('every rendered Web location includes the render limit before proxy-web, and nothing else does', () => {
   const rendered = renderLocations();
   assert.deepEqual(
     rendered.map((location) => location.path).sort(),
-    [...OPENED_PAGES, '/_next/image'].sort(),
+    [...OPENED_PAGES, ...openedPagePrefixes(), '/_next/image'].sort(),
   );
   for (const location of rendered) {
     const limit = location.body.indexOf(LIMIT_RENDERED);
@@ -482,7 +554,15 @@ test('every rendered Web location includes the render limit before proxy-web, an
   }
   // Only the rendered locations of the public server: not the HTTP, other host or private listener blocks.
   assert.equal(conf.split(LIMIT_RENDERED).length - 1, rendered.length);
-  for (const source of [headers, proxyWeb, proxyApi, staticPage]) {
+  for (const source of [
+    headers,
+    proxyWeb,
+    proxyBff,
+    proxyWebPass,
+    proxyApi,
+    staticPage,
+    jsonAnswer,
+  ]) {
     assert.doesNotMatch(source, /limit_(?:req|conn)/u);
   }
 });
@@ -561,11 +641,11 @@ test('every response carries noindex and the TLS servers carry the security head
     assert.match(block, /include \/etc\/nginx\/snippets\/tls\.conf;/u);
   }
   // Locations with their own add_header do not inherit the server headers, so each of them includes the headers again
-  // (static-page.conf includes headers.conf).
+  // (static-page.conf and json-answer.conf include headers.conf).
   for (const location of apexLocations.filter((item) => /add_header/u.test(item.body))) {
     assert.match(
       location.body,
-      /include \/etc\/nginx\/snippets\/(?:static-page|headers)\.conf;/u,
+      /include \/etc\/nginx\/snippets\/(?:static-page|json-answer|headers)\.conf;/u,
       location.path,
     );
   }
@@ -574,7 +654,7 @@ test('every response carries noindex and the TLS servers carry the security head
     serverFor('dormduri.com', { tls: false }),
     /add_header X-Robots-Tag "noindex" always;/u,
   );
-  assert.match(proxyWeb, /^proxy_hide_header X-Powered-By;$/mu);
+  assert.match(proxyWebPass, /^proxy_hide_header X-Powered-By;$/mu);
 });
 
 test('maintenance mode answers every outside path and skips the internal page requests it redirects to', () => {
