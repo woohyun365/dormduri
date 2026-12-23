@@ -447,3 +447,15 @@ test('a task the closure does not name reads its own response', () => {
     'another task reads its own response',
   );
 });
+
+// OSS-RL P11: the review index is a registry folder that holds names of tasks, not a task.
+test('the review index folder of the registry adds no ledger row (R11-5)', () => {
+  const root = fixture();
+  const ledger = () => run(['--json', '--root', root, '--adjudications', 'evidence'], root);
+  const before = ledger();
+  assert.equal(before.code, 0);
+  const folder = resolve(root, '.artifacts/state/claude-native/review-tasks/0123456789abcdef');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(resolve(folder, '00000000-0000-4000-8000-000000000001.none'), '');
+  assert.deepEqual(ledger(), before);
+});
