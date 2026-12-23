@@ -421,10 +421,12 @@ describe('retention catalogue', () => {
     expect(noneYetSet(CATALOGUE)).toEqual([
       'ActiveMatch #1220',
       'AuthMailOutboxEvent #1220',
+      'ContentMeasure #1220',
       'ConversationMessage #1219',
       'ConversationThread #1220',
       'MatchRequest #1220',
       'ReportCase #1220',
+      'Sanction #1220',
       'SeasonMatchHistoryEntry #1220',
       'SeasonOperationAuditEvent #1220',
       'SeasonParticipant #1220',

@@ -21,6 +21,7 @@ function makeRequest(overrides: Partial<MatchRequestRecord> = {}): MatchRequestR
     receiverParticipantId: 'participant-1',
     status: 'PENDING',
     note: null,
+    noteHiddenAt: null,
     createdAt: now,
     expiresAt: new Date('2026-02-11T03:00:00.000Z'),
     terminalAt: null,

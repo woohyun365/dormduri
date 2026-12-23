@@ -110,13 +110,13 @@ export class ReportRepository {
     });
   }
 
-  /** Reports of one member per season id; null is a report without a season. */
-  async countBySeason(
+  /** Ended reports of one member per season id; null is a report without a season. */
+  async countEndedBySeason(
     reporterUserId: string,
   ): Promise<Array<{ seasonId: string | null; count: number }>> {
     const groups = await this.prisma.reportCase.groupBy({
       by: ['seasonId'],
-      where: { reporterUserId },
+      where: { reporterUserId, ...reportProgressWhere('RESOLVED') },
       _count: { _all: true },
     });
     return groups.map((group) => ({ seasonId: group.seasonId, count: group._count._all }));
@@ -250,11 +250,13 @@ export class ReportRepository {
   }
 
   // Outside seasons is a report without a season or one whose season row is gone: ReportCase.seasonId is no foreign key.
-  // The record summary counts the same two in its line outside seasons.
+  // The record summary puts the same two in its line outside seasons.
   private async outsideSeasonWhere(reporterUserId: string): Promise<Prisma.ReportCaseWhereInput> {
-    const seasonIds = (await this.countBySeason(reporterUserId)).flatMap(({ seasonId }) =>
-      seasonId === null ? [] : [seasonId],
-    );
+    const groups = await this.prisma.reportCase.groupBy({
+      by: ['seasonId'],
+      where: { reporterUserId },
+    });
+    const seasonIds = groups.flatMap(({ seasonId }) => (seasonId === null ? [] : [seasonId]));
     const seasons = await this.prisma.season.findMany({
       where: { id: { in: seasonIds } },
       select: { id: true },

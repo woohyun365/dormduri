@@ -1207,6 +1207,47 @@ export function registerRetentionCases(
     }
 
     if (owners.has('thread-retention')) {
+      it('archive sweep은 숨긴 소개의 이력 사본에서 원문과 함께 숨긴 시각도 지운다', async () => {
+        const deletedAt = new Date('2026-05-12T00:00:00.000Z');
+        await prisma.seasonParticipantProfileHistory.updateMany({
+          where: { participantId: 'participant-a' },
+          data: { introHiddenAt: new Date('2026-05-01T00:00:00.000Z') },
+        });
+        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
+        const retainedIdentity = await owner.createRetainedIdentitySnapshot({
+          userId: 'user-a',
+          deletedAt,
+          metadata: {
+            schemaVersion: 1,
+            request: { requestedBy: 'SYSTEM', note: '숨긴 소개 archive 처리 테스트' },
+          },
+        });
+        await retentionPrisma.runSerializableTransaction((tx) =>
+          createDeletionArchiveJobsTx(tx, {
+            retainedIdentityId: retainedIdentity.id,
+            userId: 'user-a',
+            deletedAt,
+            authSubjectKey: 'v1:integration-subject',
+          }),
+        );
+        await retryDueArchiveJobs(
+          retentionPrisma,
+          new Date('2026-05-13T00:00:00.000Z'),
+          targetHandlers.archiveHandlers(),
+          { keyring: retainedVaultKeyring },
+        );
+
+        await expect(
+          prisma.seasonParticipantProfileHistory.findFirstOrThrow({
+            where: { participantId: 'participant-a' },
+          }),
+        ).resolves.toMatchObject({
+          intro: '',
+          introHiddenAt: null,
+          redactionReason: 'ACCOUNT_DELETION',
+        });
+      });
+
       it('archived THREAD_RETENTION job은 메시지 본문을 retained body vault로 옮기고 tombstone 처리한다', async () => {
         await seedRegisteredAssignedParticipant(prisma, {
           userId: 'user-b',

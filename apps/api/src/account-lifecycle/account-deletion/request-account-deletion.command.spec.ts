@@ -237,6 +237,8 @@ function makeAcceptedPathTx(
     reportCase: {
       findFirst: vi.fn().mockResolvedValue(holdSources.report ?? null),
     },
+    sanction: { findFirst: vi.fn().mockResolvedValue(null) },
+    contentMeasure: { findFirst: vi.fn().mockResolvedValue(null) },
     seasonParticipant: {
       findUnique: vi.fn(),
       findMany: vi.fn().mockResolvedValue([]),

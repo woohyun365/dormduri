@@ -1,7 +1,7 @@
 // 백오피스 SSM document 셋의 본문을 일회용 container(`--network none`)에서 실제로 돌려 본다(user host의
 // infra/user-host/scripts/ssm-document-runtime.mjs와 같은 방식, 같은 harness image). document JSON의 runCommand를 그대로 script로
 // 쓰고, harness 본문·가짜 명령은 document-harness/ 아래 파일이다. 입력·상태 거부(Docker 하한 포함), rollout 전 실패, 배포·자동
-// 되돌림(host 안 smoke 실패·publish 위반·다른 Host 받음·metric 실패·DB 접속 smoke 실패)·rollback·maintenance, Alloy fail-open,
+// 되돌림(host 안 smoke 실패·publish 위반·다른 Host 받음·metric 실패·DB 접속 smoke 실패·조회 비밀 확인 실패)·rollback·maintenance, Alloy fail-open,
 // 첫 owner 등록 code와 앱 밖 owner 명령을 exit code·RESULT 줄·host 상태 파일로 판정하고, 가짜 secret 값과 1회용 code가 허용된
 // 곳 밖에 나오지 않는지 본다.
 import { spawnSync } from 'node:child_process';
@@ -256,6 +256,30 @@ export const BACKOFFICE_DOCUMENT_CASES = Object.freeze([
       previous: 'none',
       running: '5',
       perms: 'yes',
+    }),
+  },
+  // 조회 비밀이 사용자 API와 다르거나 확인하지 못하면 직전 묶음으로 되돌리고, SSM 출력에는 결과 낱말만 낸다. 그 명령이 없던 묶음으로
+  // 되돌릴 때는 건너뛰고(건너뛰지 못하면 entered-maintenance가 된다), 비교할 로그인 기록이 없는 배포는 이어 간다.
+  ...[
+    ['lookup-key-mismatch-rolls-back', 'mismatch,skipped'],
+    ['lookup-key-failed-rolls-back', 'failed,match'],
+    ['lookup-key-crash-rolls-back', 'failed,match'],
+  ].map(([name, lookup]) => ({
+    name,
+    ...fields(1, 'RESULT=failed action=deploy reason=rolled-back-to-current', {
+      current: '5',
+      previous: 'none',
+      running: '5',
+      lookup,
+    }),
+  })),
+  {
+    name: 'lookup-key-unverified-deploys',
+    ...fields(0, 'RESULT=succeeded action=deploy', {
+      current: '7',
+      previous: '5',
+      running: '7',
+      lookup: 'unverified',
     }),
   },
   { name: 'leak', exit: 0, secret: 'no', code: 'no', result: 'none' },

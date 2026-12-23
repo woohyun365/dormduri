@@ -370,6 +370,7 @@ describe('match request command flow', () => {
       receiverParticipantId: 'participant-2',
       status: 'PENDING',
       note: null,
+      noteHiddenAt: null,
       createdAt: new Date('2026-02-05T03:00:00.000Z'),
       expiresAt: new Date('2026-02-10T02:59:00.000Z'),
       terminalAt: null,

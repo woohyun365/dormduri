@@ -105,6 +105,7 @@ export async function archiveSeasonProfileHistoryJob(
             cleanExpectation: null,
             drinkingTolerance: null,
             intro: '',
+            introHiddenAt: null,
             collegeCode: null,
             grade: null,
             mbti: null,

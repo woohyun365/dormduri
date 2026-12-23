@@ -132,7 +132,8 @@ export type RetentionExecution =
     } & RetentionGrantNeed);
 
 /** Rows a disposal query leaves until the reason ends. */
-export type RetentionException = 'open-report' | 'legal-hold' | 'linked-records';
+export type RetentionException =
+  'open-report' | 'active-sanction' | 'legal-hold' | 'linked-records';
 
 export interface RetentionRule {
   /** Which rows of the model the rule covers. */

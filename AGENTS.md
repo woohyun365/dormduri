@@ -26,7 +26,7 @@
 - `e2e`: 여러 app·DB를 잇는 최상위 흐름 workspace; app 하나의 e2e는 그 app의 `e2e/`
 - `packages/database`: Prisma schema·migration·typed SQL·DB role grant와 generated client
 - `packages/account`: 계정 domain library. `packages/account/contract`는 auth·user contract schema,
-  `packages/account/data-access`는 백오피스 API가 쓰는 회원 찾기·상세 읽기
+  `packages/account/data-access`는 백오피스 API가 쓰는 회원·코드 메일 읽기와 두 API가 함께 쓰는 메일 HMAC 함수
 - `packages/legal`: Legal domain library. `packages/legal/contract`는 Legal contract schema, `packages/legal/util`은 판 계산·대조·digest 순수 규칙
 - `packages/notifications`: 알림 domain library. `packages/notifications/contract`는 회원 알림함 contract schema,
   `packages/notifications/data-access`는 두 API가 함께 쓰는 알림 writer

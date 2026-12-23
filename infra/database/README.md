@@ -96,7 +96,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   기한 조건을 다시 적어 스스로 고른다([data-retention.md](../../docs/policies/data-retention.md)).
 - `app_runtime`: 보안 사건·신고 사건·차단 사건·닉네임·학적 변경·시즌 참여·매칭·대화 상태 전이 기록은 SELECT·INSERT만 받는다.
   고치거나 지우는 제품 code는 worker 연결의 탈퇴 archive뿐이다. 공개 FAQ(`SupportFaqArticle`·`SupportFaqPlacement`)는 SELECT만
-  받는다. 처음 문안은 migration이 넣고 사용자 API는 읽기만 한다. 공지(`GlobalNotice`)도 SELECT만, 회원이 닫은 공지 기록
+  받는다. 처음 문안은 migration이 넣고 쓰는 것은 백오피스 API이며 사용자 API는 읽기만 한다. 공지(`GlobalNotice`)도 SELECT만, 회원이 닫은 공지 기록
   (`NoticeDismissal`)은 SELECT·INSERT만 받는다.
 - `retention_disclosure`: 백오피스 API의 disclosure 연결(`dormduri_backoffice_disclosure`)만 쓴다. `ArchiveJob` 밖 RRPD table을 읽고
   열람 기록을 더한다(append-only). 보존을 걸고 풀려고 case와 hold 둘을 INSERT하고 case의 `reviewDueAt`, hold의 `holdReason`·
@@ -107,18 +107,21 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   비밀번호 재설정 code·session·WebAuthn challenge·역할 부여·승인 요청은 SELECT·INSERT와 결정·회수·운영 열만 UPDATE(계정 이메일·이름·익명화 시각은
   없음), 감사 `AdminAuditEvent`는 SELECT와 `occurredAt`을 뺀 열의 INSERT(append-only, 감사 시각은 늘 DB 시계). 백오피스가
   소유하는 콘텐츠인 공지 `GlobalNotice`는 SELECT·INSERT·UPDATE·DELETE(초안을 버릴 때 지움)이고, 회원의 닫기 기록 `NoticeDismissal`
-  권한은 없다. 초안에 딸린 닫기 기록은 FK cascade가 table 소유자 권한으로 지운다.
+  권한은 없다. 초안에 딸린 닫기 기록은 FK cascade가 table 소유자 권한으로 지운다. 역시 백오피스가 소유하는 FAQ는 글
+  `SupportFaqArticle`의 SELECT·INSERT·UPDATE(지우는 기능이 없어 DELETE 없음)와 노출 위치 `SupportFaqPlacement`의
+  SELECT·INSERT·UPDATE·DELETE(위치를 뺄 때 지움)다.
 - `backoffice_retention`: 정리 조건에 쓰는 열만 SELECT(secret·content·identifier 없음), 감사·역할 부여·승인 요청·session·
   challenge·초대·비밀번호 재설정 code DELETE(3년 폐기, 끝난 인증 상태 7일 정리), 비활성 계정 익명화 열(`email`·`displayName`·`anonymizedAt`·
   `updatedAt`)만 UPDATE. INSERT는 없다. 감사 FK `Restrict`는 감사가 가리키는 관리자 계정·승인 요청을, 역할 부여의 FK는 승인
   요청을 먼저 지우지 못하게 한다. 감사가 역할 부여를 가리키는 것은 값(`targetType`·`targetId`)이라 DB가 막지 않으므로 정리
   작업이 그 감사 행을 먼저 폐기한 뒤 역할 부여를 지운다([data-retention.md DR-R5](../../docs/policies/data-retention.md)).
-- `backoffice_runtime`의 문의 처리 권한: `SupportTicket`은 문의 처리에 쓰는 열의 SELECT와 상태·시각 열(`status`·`statusChangedAt`·
+- `backoffice_runtime`의 문의 처리 권한: `SupportTicket`은 문의 처리와 FAQ별 문의 수 집계에 쓰는 열의 SELECT와 상태·시각 열(`status`·`statusChangedAt`·
   `closedAt`·`lastMessageAt`·`updatedAt`)의 UPDATE, `SupportTicketMessage`는 SELECT·INSERT다. 회원 알림은 `UserNotification`·
   `NotificationOutboxEvent`의 INSERT와, 알림 writer가 겹친 알림을 가리는 데 쓰는 id·받는 회원·원천 사건 키 열의 SELECT뿐이다. 메일
   회신 동의, 알림의 내용·읽음 열은 읽지 않는다.
-- `backoffice_runtime`의 회원 조회 권한: 회원 찾기와 상세(`@repo/account-data-access`)가 조건과 응답에 쓰는 열의 SELECT뿐이다. 대상은
-  `UserAccount`·`UserDisplayIdentity`·`LoginAttempt`·`AuthSecurityEvent`·`AccountChangeEvent`와 닉네임·학업 변경 기록이다. 보안
+- `backoffice_runtime`의 회원 조회 권한: 회원 찾기·상세와 코드 메일 조회(`@repo/account-data-access`)가 조건과 응답에 쓰는 열의 SELECT뿐이다. 대상은
+  `UserAccount`·`UserDisplayIdentity`·`LoginAttempt`·`AuthSecurityEvent`·`AccountChangeEvent`와 닉네임·학업 변경 기록,
+  `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`다. 코드 hash·메일 본문·요청 IP(`requestIpKey`) 열은 열지 않는다. 보안
   기록의 요청 IP·browser hash(`requestIpHash`·`userAgentHash`)·session·metadata와 학업 변경 기록의 단과대·출생 연도 열은 열지 않는다.
   Prisma는 고르지 않아도 행 `id`를 함께 읽으므로 `id`도 넣는다.
 - 사용자 table은 백오피스 API의 production 호출부가 쓰는 table·열·행동만 `backoffice_runtime`에 더한다. 읽기는 열 단위 SELECT,

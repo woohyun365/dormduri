@@ -1,14 +1,20 @@
 import {
   findMemberIdByEmail,
   findMemberIdByNickname,
+  hashAuthPersistenceDimension,
+  readCodeMail,
   readMemberDetail,
+  type CodeMail,
 } from '@repo/account-data-access';
 import type {
+  BackofficeCodeMailLookupRequest,
+  BackofficeCodeMailLookupResponse,
   BackofficeUserDetailResponse,
   BackofficeUserLookupRequest,
   BackofficeViewPurpose,
 } from '@repo/shared/backoffice';
 import type { TargetViewAudit } from '../audit/target-view-audit.js';
+import type { BackofficeSettings } from '../platform/config/backoffice-settings.js';
 import type {
   BackofficeRuntimePrisma,
   BackofficeTransaction,
@@ -16,7 +22,7 @@ import type {
 import { transactionNow } from '../platform/database/transaction-now.js';
 import { BackofficeApiError } from '../platform/http/api-error.js';
 import type { AdminRequestSession } from '../platform/http/request-context.js';
-import { toUserDetailResponse } from './user-detail-response.js';
+import { toCodeMailResponse, toUserDetailResponse } from './user-detail-response.js';
 
 /**
  * Members for operators (README §11). Each answer holds personal data, so the read and its audit row share one
@@ -27,6 +33,7 @@ export class UsersService {
   constructor(
     private readonly prisma: BackofficeRuntimePrisma,
     private readonly targetViews: TargetViewAudit,
+    private readonly codeMail: BackofficeSettings['codeMail'],
   ) {}
 
   /** Finds one member by the whole email or nickname. A search that finds no one is recorded too. */
@@ -83,11 +90,52 @@ export class UsersService {
     });
   }
 
+  /**
+   * The code requests of one address, also one of no member: someone who never got the sign-up code writes in too. The
+   * row names no member even when the address has one, because the answer does not say so.
+   */
+  codeMailLookup(
+    session: AdminRequestSession,
+    { email, purpose }: BackofficeCodeMailLookupRequest,
+    requestId: string,
+  ): Promise<BackofficeCodeMailLookupResponse> {
+    return this.targetViews.open(
+      this.prisma,
+      async (tx, _recordView, _recordEmptyLookup, recordCodeMailLookup) => {
+        const found = await this.readCodeMail(tx, email, await transactionNow(tx));
+        await recordCodeMailLookup({
+          actor: { ...session, requestId },
+          purpose,
+          matches: found.requests.items.length,
+        });
+        return toCodeMailResponse(found);
+      },
+    );
+  }
+
   private async read(
     tx: BackofficeTransaction,
     userId: string,
   ): Promise<BackofficeUserDetailResponse | null> {
-    const member = await readMemberDetail(tx, userId, await transactionNow(tx));
-    return member && toUserDetailResponse(member);
+    const now = await transactionNow(tx);
+    const member = await readMemberDetail(tx, userId, now);
+    if (member === null) return null;
+    const { email } = member.user;
+    // A withdrawn member has no email here, so its records stay closed.
+    return toUserDetailResponse(
+      member,
+      email === null ? null : await this.readCodeMail(tx, email, now),
+    );
+  }
+
+  private readCodeMail(tx: BackofficeTransaction, email: string, now: Date): Promise<CodeMail> {
+    const { lookupKey, requestLimit } = this.codeMail;
+    const subjectKey = hashAuthPersistenceDimension(
+      'subject',
+      email,
+      lookupKey.secret,
+      lookupKey.keyVersion,
+    );
+    return readCodeMail(tx, subjectKey, requestLimit, now);
   }
 }

@@ -41,6 +41,7 @@ export interface BackofficeTestApp {
 export async function startBackofficeTestApp(
   sandbox: IntegrationSandbox,
   start = new Date(),
+  options: { readonly env?: Record<string, string>; readonly logger?: BackofficeLogger } = {},
 ): Promise<BackofficeTestApp> {
   const settings = loadBackofficeSettings({
     NODE_ENV: 'test',
@@ -48,11 +49,12 @@ export async function startBackofficeTestApp(
     BACKOFFICE_RETENTION_DATABASE_URL: sandbox.retentionUrl,
     BACKOFFICE_TOTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     BACKOFFICE_RETENTION_JOB_ENABLED: 'false',
+    ...options.env,
   });
   const clock = new FakeClock(start);
   const app = await createBackofficeApplication(settings, {
     clock,
-    logger: new BackofficeLogger('error'),
+    logger: options.logger ?? new BackofficeLogger('error'),
   });
   await app.init();
   return {

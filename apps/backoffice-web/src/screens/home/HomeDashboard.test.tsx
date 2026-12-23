@@ -122,6 +122,33 @@ describe('HomeDashboard', () => {
     );
   });
 
+  it('shows the pending requests to open retained data to their approver, and says when they could not be read', () => {
+    const view = render(
+      <HomeDashboard
+        session={ready}
+        pending={null}
+        legalPending={null}
+        retentionPending={{ count: 1, overflow: false }}
+      />,
+    );
+    expect(todo()).toHaveTextContent('결정을 기다리는 보존 정보 열람 요청 1건');
+    expect(screen.getByRole('link', { name: '열람 요청 보기' })).toHaveAttribute(
+      'href',
+      '/retention/requests?status=PENDING',
+    );
+    view.rerender(
+      <HomeDashboard
+        session={ready}
+        pending={null}
+        legalPending={null}
+        retentionPending="unavailable"
+      />,
+    );
+    expect(within(todo()).getByRole('status')).toHaveTextContent(
+      '대기 보존 정보 열람 요청을 지금 읽지 못했습니다.',
+    );
+  });
+
   it('hides the legal line without the legal approve permission or with nothing waiting', () => {
     const view = render(<HomeDashboard session={ready} pending={null} legalPending={null} />);
     expect(todo()).not.toHaveTextContent('법적 문서 요청');

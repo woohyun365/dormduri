@@ -26,6 +26,7 @@ import {
 } from '../context/match-context.resolver.js';
 import { expireDuePendingRequests } from '../requests/persistence/match-request-locks.js';
 import { toMatchRequestSummary } from '../requests/presenters/match-request.presenter.js';
+import { findSentNoteMeasures } from '../requests/queries/sent-note-measures.query.js';
 import { resolveMatchRequestActions } from '../requests/presenters/match-request-actions.presenter.js';
 import { toCurrentMatchActivity } from './current-match-activity.presenter.js';
 import {
@@ -196,6 +197,7 @@ export class MatchOverviewQuery {
           )
         : null;
 
+      const noteMeasures = await findSentNoteMeasures(tx, requests, context.participant!.id);
       const rows = requests.map((request) =>
         toMatchRequestSummary(
           request,
@@ -221,6 +223,7 @@ export class MatchOverviewQuery {
               now,
             ),
           },
+          noteMeasures,
         ),
       );
 

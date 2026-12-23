@@ -8,6 +8,7 @@ import {
   ownerWithoutRecovery,
 } from '../../../ui/__stories__/fixtures';
 import { consoleFrame } from '../../../ui/__stories__/frames';
+import { activeRetentionApprover } from '../../../ui/__stories__/retention-fixtures';
 import { HomeDashboard } from '../HomeDashboard';
 
 // The home dashboard inside the console shell: what waits for the operator, from the session and the first pages of
@@ -51,6 +52,15 @@ export const LegalPendingUnread: Story = { args: { legalPending: 'unavailable' }
 /** A session with `admin:operations:read`: 운영 현황 lists what is past its threshold, then the waiting counts. */
 export const OperationsExceeded: Story = {
   args: { session: operationsReaderSession, operations: operationsOverviewExceeded },
+};
+
+/** The approver of requests to open retained data: their own line. */
+export const RetentionPending: Story = {
+  args: {
+    session: activeRetentionApprover.session,
+    retentionPending: { count: 1, overflow: false },
+  },
+  parameters: { consoleSession: activeRetentionApprover },
 };
 
 /** Waiting items all within their thresholds. */

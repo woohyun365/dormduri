@@ -12,7 +12,7 @@ export const contentMeasureNoticeSchema = z.strictObject({
   enforcementNoticeId: z
     .string()
     .max(160)
-    .regex(/^content-measure:\S+$/),
+    .regex(/^content-measure\.\S+$/),
 });
 
 export type ContentMeasureNotice = z.infer<typeof contentMeasureNoticeSchema>;

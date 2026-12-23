@@ -127,6 +127,38 @@ const NOTICE = {
   createdAt: NOW,
   updatedAt: NOW,
 };
+const FAQ_CONTENT = {
+  category: 'ACCOUNT',
+  question: '누가 가입할 수 있나요?',
+  answer: '학교 이메일로 인증한 재학생이면 가입할 수 있어요.',
+  placements: [{ surface: 'SUPPORT_CENTER', sortOrder: 10 }],
+};
+const FAQ_ARTICLE = { ...FAQ_CONTENT, id: ID, published: false, createdAt: NOW, updatedAt: NOW };
+
+const RETENTION_DISCLOSURE = {
+  kind: 'RETENTION_DISCLOSURE',
+  reason: 'REPORT_REVIEW',
+  evidenceDocumentNumber: 'REPORT-12',
+  target: { type: 'RETAINED_IDENTITY', ids: [ID] },
+  identityItems: ['EMAIL'],
+  includeExport: false,
+};
+const RETENTION_REQUEST = {
+  id: ID,
+  kind: 'RETENTION_DISCLOSURE',
+  status: 'PENDING',
+  contentDigest: 'c'.repeat(64),
+  content: RETENTION_DISCLOSURE,
+  vaultObjectCounts: [],
+  requestedByAccountId: ID,
+  expiresAt: NOW,
+  decidedByAccountId: null,
+  closedAt: null,
+  decisionReason: null,
+  selfApproved: false,
+  consumedAt: null,
+  createdAt: NOW,
+};
 
 interface RouteSpec {
   readonly access: 'public' | 'session';
@@ -395,6 +427,32 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
       notice: { ...NOTICE, status: 'WITHDRAWN', revision: 5, publishedAt: NOW, withdrawnAt: NOW },
     },
   },
+  'faq/articles': {
+    access: 'session',
+    upstream: '/faq/articles',
+    body: FAQ_CONTENT,
+    upstreamBody: { article: FAQ_ARTICLE },
+  },
+  'faq/articles/[articleId]': {
+    access: 'session',
+    upstream: `/faq/articles/${ID}`,
+    upstreamMethod: 'PUT',
+    body: { ...FAQ_CONTENT, expectedUpdatedAt: NOW },
+    upstreamBody: { article: FAQ_ARTICLE },
+  },
+  'faq/articles/[articleId]/published': {
+    access: 'session',
+    upstream: `/faq/articles/${ID}/published`,
+    upstreamMethod: 'PUT',
+    body: { ...FAQ_CONTENT, expectedUpdatedAt: NOW },
+    upstreamBody: { article: { ...FAQ_ARTICLE, published: true } },
+  },
+  'faq/articles/[articleId]/publication': {
+    access: 'session',
+    upstream: `/faq/articles/${ID}/publication`,
+    body: { published: true, expectedUpdatedAt: NOW },
+    upstreamBody: { article: { ...FAQ_ARTICLE, published: true } },
+  },
   'support/tickets/[ticketId]/replies': {
     access: 'session',
     upstream: `/support/tickets/${ID}/replies`,
@@ -406,6 +464,84 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     upstream: `/support/tickets/${ID}/resolve`,
     body: { status: 'CLOSED', expectedStatusChangedAt: NOW },
     upstreamBody: { ticketId: ID, status: 'CLOSED', closedAt: NOW, statusChangedAt: NOW },
+  },
+  'retention/lookups/identities': {
+    access: 'session',
+    upstream: '/retention/lookups/identities',
+    body: { email: 'withdrawn@example.test' },
+    upstreamBody: {
+      identities: [
+        {
+          retainedIdentityId: ID,
+          deletedAt: NOW,
+          disposeAfter: null,
+          activeHoldReasons: ['LEGAL_HOLD'],
+        },
+      ],
+    },
+  },
+  'retention/lookups/vault-objects': {
+    access: 'session',
+    upstream: '/retention/lookups/vault-objects',
+    body: { retainedIdentityId: ID, target: 'CHAT_MESSAGE_BODY', limit: 50 },
+    upstreamBody: {
+      objects: [
+        {
+          retainedVaultObjectId: ID,
+          target: 'CHAT_MESSAGE_BODY',
+          retainedAt: NOW,
+          disposeAfter: NOW,
+          activeHoldReasons: ['CHAT_THREAD_ARCHIVE'],
+        },
+      ],
+      nextPage: null,
+    },
+  },
+  'retention/requests': {
+    access: 'session',
+    upstream: '/retention/requests',
+    body: RETENTION_DISCLOSURE,
+    upstreamBody: { request: RETENTION_REQUEST },
+  },
+  'retention/requests/[requestId]/approve': {
+    access: 'session',
+    upstream: `/retention/requests/${ID}/approve`,
+    body: { contentDigest: 'c'.repeat(64) },
+    upstreamBody: {
+      request: { ...RETENTION_REQUEST, status: 'APPROVED', decidedByAccountId: ID, closedAt: NOW },
+    },
+  },
+  'retention/requests/[requestId]/reject': {
+    access: 'session',
+    upstream: `/retention/requests/${ID}/reject`,
+    body: { contentDigest: 'c'.repeat(64), reason: 'WRONG_TARGET' },
+    upstreamBody: {
+      request: {
+        ...RETENTION_REQUEST,
+        status: 'REJECTED',
+        decidedByAccountId: ID,
+        closedAt: NOW,
+        decisionReason: 'WRONG_TARGET',
+      },
+    },
+  },
+  'retention/requests/[requestId]/cancel': {
+    access: 'session',
+    upstream: `/retention/requests/${ID}/cancel`,
+    upstreamBody: { request: { ...RETENTION_REQUEST, status: 'CANCELLED', closedAt: NOW } },
+  },
+  'retention/requests/[requestId]/open': {
+    access: 'session',
+    upstream: `/retention/requests/${ID}/open`,
+    upstreamBody: {
+      requestId: ID,
+      openedAt: NOW,
+      openedByAccountId: ID,
+      includeExport: false,
+      identities: [{ retainedIdentityId: ID, email: 'withdrawn@example.test' }],
+      vaultObjects: [],
+      unavailable: [],
+    },
   },
 };
 

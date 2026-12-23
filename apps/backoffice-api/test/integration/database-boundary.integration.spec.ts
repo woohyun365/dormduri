@@ -10,8 +10,9 @@ import {
  * The runtime and cleanup LOGIN users reach only the admin tables (infra/database/README.md grant 표). The RRPD tables stay
  * out of their reach; only the disclosure user reads them, and it reaches nothing else (#236, OA-R11). Outside the admin
  * tables the runtime user reads the queue state and time columns of reports (operations overview, D-BOF4) and works on
- * support tickets: it reads and answers them and adds the member's notification, and changes or deletes nothing else. Of the
- * member tables it reads only the columns the member lookup shows, and writes none.
+ * support tickets: it reads and answers them and adds the member's notification, and changes or deletes nothing else. Its
+ * own content, notices and FAQ articles, it writes. Of the member tables it reads only the columns the member lookup shows,
+ * and writes none.
  */
 describe('backoffice database boundary', () => {
   let sandbox: IntegrationSandbox;
@@ -39,15 +40,16 @@ describe('backoffice database boundary', () => {
   // columns outside the grant: report bodies, reporter and target ids, and the ticket columns no support route shows.
   const QUEUE_COLUMNS_OUTSIDE_GRANT = [
     'SELECT "emailReplyConsent" FROM "SupportTicket" LIMIT 1',
-    'SELECT "sourceFaqArticleId" FROM "SupportTicket" LIMIT 1',
     'SELECT "updatedAt" FROM "SupportTicket" LIMIT 1',
     'SELECT "detail" FROM "ReportCase" LIMIT 1',
     'SELECT "reporterUserId" FROM "ReportCase" LIMIT 1',
     'SELECT "targetId" FROM "ReportCase" LIMIT 1',
     'SELECT "targetSnapshot" FROM "ReportCase" LIMIT 1',
   ];
-  // The runtime user answers tickets; the retention user reaches none of this.
+  // The runtime user answers tickets and counts them by the FAQ article they came from; the retention user reaches none of
+  // this.
   const SUPPORT_READS = [
+    'SELECT "sourceFaqArticleId" FROM "SupportTicket" LIMIT 1',
     'SELECT "id", "requesterUserId", "category", "subject", "relatedEntityId", "appealCategory", "statusChangedAt", "closedAt", "createdAt" FROM "SupportTicket" LIMIT 1',
     'SELECT * FROM "SupportTicketMessage" LIMIT 1',
     'SELECT "id", "recipientUserId", "sourceEventKey" FROM "UserNotification" LIMIT 1',
@@ -62,6 +64,9 @@ describe('backoffice database boundary', () => {
     'SELECT "id", "userId", "type", "actorType", "createdAt" FROM "AccountChangeEvent" LIMIT 1',
     'SELECT "id", "userId", "source", "reason", "actorType", "previousNickname", "nextNickname", "changedAt" FROM "UserDisplayIdentityNicknameChangeEvent" LIMIT 1',
     'SELECT "id", "userId", "source", "actorType", "changedAt" FROM "UserAcademicIdentityChangeEvent" LIMIT 1',
+    'SELECT "id", "subjectKey", "purpose", "createdAt" FROM "VerificationCodeRequestLog" LIMIT 1',
+    'SELECT "id", "subjectKey", "purpose", "issuedAt" FROM "VerificationCode" LIMIT 1',
+    'SELECT "id", "verificationCodeId", "status", "attemptCount", "providerErrorCategory", "createdAt", "completedAt" FROM "AuthMailOutboxEvent" LIMIT 1',
   ];
   const MEMBER_TABLES = [
     'UserAccount',
@@ -71,6 +76,9 @@ describe('backoffice database boundary', () => {
     'AccountChangeEvent',
     'UserDisplayIdentityNicknameChangeEvent',
     'UserAcademicIdentityChangeEvent',
+    'VerificationCodeRequestLog',
+    'VerificationCode',
+    'AuthMailOutboxEvent',
   ];
   const MEMBER_COLUMNS_OUTSIDE_GRANT = [
     'SELECT "updatedAt" FROM "UserAccount" LIMIT 1',
@@ -85,6 +93,14 @@ describe('backoffice database boundary', () => {
     'SELECT "actorId" FROM "UserDisplayIdentityNicknameChangeEvent" LIMIT 1',
     'SELECT "previousCollegeCode" FROM "UserAcademicIdentityChangeEvent" LIMIT 1',
     'SELECT "nextBirthYear" FROM "UserAcademicIdentityChangeEvent" LIMIT 1',
+    'SELECT "requestIpKey" FROM "VerificationCodeRequestLog" LIMIT 1',
+    'SELECT "requestIpKey" FROM "VerificationCode" LIMIT 1',
+    'SELECT "codeHash" FROM "VerificationCode" LIMIT 1',
+    'SELECT "grantTokenHash" FROM "VerificationCode" LIMIT 1',
+    'SELECT "eligibleUserId" FROM "VerificationCode" LIMIT 1',
+    'SELECT "payloadCiphertext" FROM "AuthMailOutboxEvent" LIMIT 1',
+    'SELECT "providerMessageId" FROM "AuthMailOutboxEvent" LIMIT 1',
+    'SELECT "targetUserId" FROM "AuthMailOutboxEvent" LIMIT 1',
   ];
   const QUEUE_TABLE_READS = [
     'SELECT 1 FROM "SupportTicket" LIMIT 1',
@@ -144,6 +160,7 @@ describe('backoffice database boundary', () => {
       'UPDATE "SupportTicket" SET "subject" = \'s\'',
       'UPDATE "SupportTicket" SET "requesterUserId" = \'u\'',
       'UPDATE "SupportTicket" SET "emailReplyConsent" = true',
+      'UPDATE "SupportTicket" SET "sourceFaqArticleId" = NULL',
       'INSERT INTO "SupportTicket" ("id", "requesterUserId", "category", "subject") VALUES (\'t\', \'u\', \'ACCOUNT\', \'s\')',
       'DELETE FROM "SupportTicket"',
       'UPDATE "SupportTicketMessage" SET "body" = \'b\'',
@@ -157,6 +174,43 @@ describe('backoffice database boundary', () => {
       'DELETE FROM "NotificationOutboxEvent"',
     ]) {
       await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
+    }
+  });
+
+  it('lets dormduri_backoffice write FAQ articles and where they are shown, and delete no article', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
+    const [articleId, placementId] = [randomUUID(), randomUUID()];
+    await expect(
+      sandbox.asUser(
+        runtime,
+        `INSERT INTO "SupportFaqArticle" ("id", "category", "question", "answer") VALUES ($1, 'OTHER', 'q', 'a')`,
+        [articleId],
+      ),
+    ).resolves.toBeDefined();
+    await expect(
+      sandbox.asUser(
+        runtime,
+        `INSERT INTO "SupportFaqPlacement" ("id", "articleId", "surface") VALUES ($1, $2, 'LANDING')`,
+        [placementId, articleId],
+      ),
+    ).resolves.toBeDefined();
+    for (const sql of [
+      'SELECT * FROM "SupportFaqArticle" LIMIT 1',
+      'SELECT * FROM "SupportFaqPlacement" LIMIT 1',
+      'UPDATE "SupportFaqArticle" SET "published" = true, "answer" = \'b\'',
+      'UPDATE "SupportFaqPlacement" SET "sortOrder" = 1',
+      'DELETE FROM "SupportFaqPlacement"',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
+    }
+    await expect(sandbox.asUser(runtime, 'DELETE FROM "SupportFaqArticle"')).rejects.toThrow(
+      /permission denied/u,
+    );
+    for (const table of ['SupportFaqArticle', 'SupportFaqPlacement']) {
+      await expect(
+        sandbox.asUser(BACKOFFICE_LOGIN_USERS.retention, `SELECT 1 FROM "${table}" LIMIT 1`),
+        table,
+      ).rejects.toThrow(/permission denied/u);
     }
   });
 

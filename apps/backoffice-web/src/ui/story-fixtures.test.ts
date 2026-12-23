@@ -10,8 +10,11 @@ import {
   legalRequestDetailResponseSchema,
   legalRequestListResponseSchema,
   auditEventListResponseSchema,
+  backofficeFaqArticleDetailResponseSchema,
+  backofficeFaqArticleListResponseSchema,
   backofficeNoticeDetailResponseSchema,
   backofficeNoticeListResponseSchema,
+  backofficeSupportInquiryStatsResponseSchema,
   backofficeSupportTicketDetailResponseSchema,
   backofficeSupportTicketQueueResponseSchema,
   invitationCreatedResponseSchema,
@@ -21,6 +24,11 @@ import {
   passwordResetIssuedResponseSchema,
   recoveryCodesResponseSchema,
   registrationOptionsResponseSchema,
+  retentionDisclosureResponseSchema,
+  retentionLookupResponseSchema,
+  retentionRequestDetailResponseSchema,
+  retentionRequestListResponseSchema,
+  retentionVaultObjectLookupResponseSchema,
   roleCatalogResponseSchema,
   sessionInfoResponseSchema,
   webAuthnChallengeResponseSchema,
@@ -50,6 +58,17 @@ import {
   registrationInvitation,
   roleCatalog,
 } from './__stories__/fixtures';
+import {
+  faqArticles,
+  faqDraft,
+  faqLong,
+  faqPublished,
+  faqSupportOnly,
+  faqUnplacedDraft,
+  inquiryStats,
+  longFaqArticles,
+  quietInquiryStats,
+} from './__stories__/faq-fixtures';
 import {
   decidedLegalRequests,
   legalClosedRequestDetail,
@@ -103,6 +122,20 @@ import {
   ticketResolved,
   waitingTickets,
 } from './__stories__/support-fixtures';
+import {
+  activeRetentionApprover,
+  activeRetentionOfficer,
+  chatDisclosure,
+  everyDisclosureRequest,
+  everyKindDisclosure,
+  identityDisclosure,
+  pendingDisclosureRequests,
+  retainedChatObjects,
+  retainedIdentities,
+  retainedSegmentObject,
+  selfApprovedDisclosureRequest,
+  retentionAccountList,
+} from './__stories__/retention-fixtures';
 
 // Story fixtures stand for backoffice API answers (design guide ⑨). Each one passes the shared schema the BFF parses
 // that answer with, so a story never shows a value the API cannot send.
@@ -211,6 +244,20 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
     ([name, notice]) =>
       [`${name} notice`, backofficeNoticeDetailResponseSchema, { notice }] as const,
   ),
+  ['FAQ articles', backofficeFaqArticleListResponseSchema, { articles: faqArticles }],
+  ['long FAQ articles', backofficeFaqArticleListResponseSchema, { articles: longFaqArticles }],
+  ...Object.entries({
+    published: faqPublished,
+    'support center only': faqSupportOnly,
+    draft: faqDraft,
+    unplaced: faqUnplacedDraft,
+    long: faqLong,
+  }).map(
+    ([name, article]) =>
+      [`${name} FAQ article`, backofficeFaqArticleDetailResponseSchema, { article }] as const,
+  ),
+  ['inquiry counts', backofficeSupportInquiryStatsResponseSchema, inquiryStats],
+  ['a period without inquiries', backofficeSupportInquiryStatsResponseSchema, quietInquiryStats],
   ['support operator session', sessionInfoResponseSchema, activeSupportOperator.session],
   ...Object.entries({
     waiting: waitingTickets,
@@ -236,6 +283,30 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
     ([name, detail]) =>
       [`${name} inquiry`, backofficeSupportTicketDetailResponseSchema, detail] as const,
   ),
+  ['retention officer session', sessionInfoResponseSchema, activeRetentionOfficer.session],
+  ['retention approver session', sessionInfoResponseSchema, activeRetentionApprover.session],
+  ['account list with the retention officer', accountListResponseSchema, retentionAccountList],
+  ['retained identities', retentionLookupResponseSchema, retainedIdentities],
+  ['retained chat messages', retentionVaultObjectLookupResponseSchema, retainedChatObjects],
+  ['a retained segment', retentionVaultObjectLookupResponseSchema, retainedSegmentObject],
+  [
+    'pending disclosure requests',
+    retentionRequestListResponseSchema,
+    { requests: pendingDisclosureRequests, nextPage: null },
+  ],
+  [
+    'disclosure requests of every stage',
+    retentionRequestListResponseSchema,
+    { requests: everyDisclosureRequest, nextPage: null },
+  ],
+  [
+    'own approved disclosure request',
+    retentionRequestDetailResponseSchema,
+    { request: selfApprovedDisclosureRequest },
+  ],
+  ['chat disclosure', retentionDisclosureResponseSchema, chatDisclosure],
+  ['identity disclosure', retentionDisclosureResponseSchema, identityDisclosure],
+  ['disclosure of the other kinds', retentionDisclosureResponseSchema, everyKindDisclosure],
 ];
 
 describe('story fixtures', () => {
