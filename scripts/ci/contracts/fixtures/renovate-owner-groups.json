@@ -89,6 +89,7 @@
     ],
     "workspacePackages": [
       "@repo/account-contract",
+      "@repo/account-data-access",
       "@repo/database",
       "@repo/eslint-config",
       "@repo/legal-contract",
@@ -207,6 +208,7 @@
   "parentPinnedPackages": ["cron"],
   "ignoredPackages": [
     "@repo/account-contract",
+    "@repo/account-data-access",
     "@repo/database",
     "@repo/eslint-config",
     "@repo/legal-contract",
