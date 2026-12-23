@@ -31,6 +31,9 @@ export function splitConnectionUrl(url: string): {
   return { connectionString: parsed.toString(), schema: schema === 'public' ? null : schema };
 }
 
+/** How long a query or a transaction waits for a free connection of its pool. */
+const CONNECTION_WAIT_MS = 5_000;
+
 function isRetryableConflict(error: unknown): boolean {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === 'P2034') {
@@ -66,7 +69,7 @@ export class BackofficePrismaClient extends PrismaClient {
       connectionString,
       max: connection.poolMax,
       application_name: connection.applicationName,
-      connectionTimeoutMillis: 5_000,
+      connectionTimeoutMillis: CONNECTION_WAIT_MS,
       idleTimeoutMillis: 30_000,
       statement_timeout: 15_000,
       options: options.join(' '),
@@ -76,6 +79,8 @@ export class BackofficePrismaClient extends PrismaClient {
         schema: schema ?? undefined,
         disposeExternalPool: false,
       }),
+      // Prisma's own 2 s limit is shorter than the pool's, so a transaction would give up first (P2028, #1428).
+      transactionOptions: { maxWait: CONNECTION_WAIT_MS },
     });
     this.pool = pool;
   }

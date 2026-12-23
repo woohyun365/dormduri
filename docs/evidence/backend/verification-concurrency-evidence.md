@@ -110,7 +110,8 @@ Read Committed로 낮춰도 되는 근거는 셋입니다.
   Prisma transaction의 연결 대기 상한 2초가 pool의 상한 5초보다 짧았기 때문입니다. 80건을 동시에 확인할 때 50ms마다 40~49ms를 붙잡으면
   12~41건이 실패했고, 상한을 5초로 맞춘 뒤에는 같은 조건에서 0건이었습니다(조건마다 한 번, 2026-12-23, #1428). 연결을 5초 넘게 못 얻으면
   여전히 실패합니다.
-- §4의 page 관측과 §5의 IP index 비교는 일회성 probe로 쟀고 저장소에 두지 않아 §2 명령으로는 다시 만들 수 없습니다.
+- §4의 page 관측, §5의 IP index 비교, 위 event loop 측정은 일회성 probe로 쟀고 저장소에 두지 않아 §2 명령으로는 다시 만들 수 없습니다.
+  상한이 2초로 돌아가면 `apps/api/test/integration/platform/prisma-pool.integration.spec.ts`가 실패합니다.
 - 가입 제출, 비밀번호 재설정 제출, 메일 발송 결과 기록은 Serializable로 남아 있습니다. 여러 사람이 이 단계를 동시에 끝낼 때의 충돌은 재지 않았습니다.
 - 격리 수준, 읽는 문장, index, PostgreSQL major 판이 바뀌면 §2 명령으로 다시 잽니다.
 

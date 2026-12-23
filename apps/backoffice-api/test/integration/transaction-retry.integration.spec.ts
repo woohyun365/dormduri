@@ -6,7 +6,7 @@ import {
   type IntegrationSandbox,
 } from '../support/integration-database.js';
 
-describe('backoffice transaction retry', () => {
+describe('backoffice transactions', () => {
   let sandbox: IntegrationSandbox;
   let prisma: BackofficeRuntimePrisma;
 
@@ -52,6 +52,27 @@ describe('backoffice transaction retry', () => {
       }),
     ).rejects.toThrow(/permission denied|denied access/u);
     expect(attempts).toBe(1);
+  });
+
+  it('빈 연결을 2초 넘게 기다린 transaction도 실패하지 않고 끝난다', async () => {
+    const released = signal();
+    const taken = [signal(), signal()] as const;
+    const holders = taken.map((mine) =>
+      prisma.$transaction(async () => {
+        mine.resolve();
+        await released.promise;
+      }),
+    );
+    await Promise.all(taken.map((mine) => mine.promise));
+    const outcome = prisma
+      .serializable(() => Promise.resolve('done'))
+      .catch((error: unknown) => error);
+
+    await new Promise((resolve) => setTimeout(resolve, 2_500));
+    released.resolve();
+    await Promise.all(holders);
+
+    expect(await outcome).toBe('done');
   });
 });
 
