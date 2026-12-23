@@ -1,11 +1,5 @@
 import { registerAs } from '@nestjs/config';
 import {
-  CODE_REQUEST_BACKSTOP_WINDOW_SECONDS,
-  defaultCodeRequestBackstopLimit,
-  LOCAL_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
-  LOCAL_AUTH_PERSISTENCE_HMAC_SECRET,
-} from '@repo/account-data-access';
-import {
   readBooleanEnv,
   readNumberEnv,
   readStringEnv,
@@ -20,8 +14,8 @@ const nodeEnv = process.env.NODE_ENV?.trim() || 'development';
 const isProduction = nodeEnv === 'production';
 
 export const DEFAULT_VERIFICATION_CODE_HMAC_SECRET = 'local-verification-code-hmac-secret';
-export const DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET = LOCAL_AUTH_PERSISTENCE_HMAC_SECRET;
-export const DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION = LOCAL_AUTH_PERSISTENCE_HMAC_KEY_VERSION;
+export const DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET = 'local-auth-persistence-hmac-secret';
+export const DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION = 'v1';
 export const DEFAULT_AUTH_MAIL_ENVELOPE_ENCRYPTION_KEY_BASE64 =
   'bG9jYWwtYXV0aC1tYWlsLWVudmVsb3BlLWtleS0zMmI=';
 export const DEFAULT_AUTH_MAIL_ENVELOPE_KEY_VERSION = 'local-v1';
@@ -31,8 +25,8 @@ export const DEFAULT_AUTH_MAIL_DISPATCHER_BATCH_SIZE = 10;
 export const DEFAULT_AUTH_MAIL_DISPATCHER_CLAIM_LEASE_MS = 30_000;
 export const DEFAULT_AUTH_MAIL_SEND_TIMEOUT_MS = 5_000;
 export const DEFAULT_CODE_REQUEST_COOLDOWN_SECONDS = isProduction ? 30 : 5;
-export const DEFAULT_CODE_REQUEST_BACKSTOP_WINDOW_SECONDS = CODE_REQUEST_BACKSTOP_WINDOW_SECONDS;
-export const DEFAULT_CODE_REQUEST_BACKSTOP_LIMIT = defaultCodeRequestBackstopLimit(isProduction);
+export const DEFAULT_CODE_REQUEST_BACKSTOP_WINDOW_SECONDS = 60 * 10;
+export const DEFAULT_CODE_REQUEST_BACKSTOP_LIMIT = isProduction ? 5 : 20;
 export const DEFAULT_AUTH_THROTTLE_LIMIT = isProduction ? 60 : 300;
 export const DEFAULT_AUTH_LOGIN_BURST_LIMIT = 30;
 export const DEFAULT_AUTH_LOGIN_BURST_WINDOW_SECONDS = 60;

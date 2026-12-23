@@ -1,7 +1,7 @@
 # @repo/account-data-access
 
 회원 찾기, 회원 상세, 코드 메일 읽기와 두 API가 함께 쓰는 메일 HMAC 함수를 담은 domain data-access library(`type:data-access-api`,
-`scope:account`)입니다. 읽기 함수는 백오피스 API가, HMAC 함수와 코드 요청 제한의 기본값은 두 API가 씁니다. library 이름·type·tag의 기준은 결정 기록
+`scope:account`)입니다. 읽기 함수와 코드 요청 제한의 기본값은 백오피스 API가, HMAC 함수는 두 API가 씁니다. library 이름·type·tag의 기준은 결정 기록
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 운영자가 회원 정보를 여는 규칙의
 원본은 [운영자 접근 정책](../../../docs/policies/operator-access.md)(`OA-R12`)입니다.
 
@@ -29,6 +29,8 @@
 - `auth-persistence-dimension.ts`: 사용자 API가 메일 주소와 요청 IP를 저장할 때 쓰는 HMAC(`hashAuthPersistenceDimension`)과 local 기본값.
   계산을 바꾸면 저장된 값을 더 찾지 못하므로 두 API가 이 함수 하나만 씁니다.
 - `code-request-limits.ts`: 코드 요청 제한의 기본값(창 600초, production 5·그 밖 20).
+- 사용자 API의 `auth.config.ts`는 배포 env 목록 검사가 database client 없이 불러오므로 이 library를 import하지 않고, 제한과 HMAC의 기본값을
+  같은 값으로 따로 적습니다. `apps/api/src/auth/config/auth.config.spec.ts`가 두 값이 같은지 봅니다.
 
 열람 감사와 응답 형식은 부르는 app이 소유합니다. 이 library는 감사 없이 회원 정보를 주므로, 부르는 쪽이 같은 transaction에서 열람 감사를
 씁니다.

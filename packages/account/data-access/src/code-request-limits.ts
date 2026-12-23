@@ -1,6 +1,6 @@
 /**
- * How many codes one address may request for one purpose. Both APIs read these defaults: the user API refuses by them
- * and the backoffice shows how close an address is.
+ * How many codes one address may request for one purpose. The backoffice shows how close an address is by these defaults;
+ * the user API refuses by the same values in its auth.config.ts, and auth.config.spec.ts there keeps the two equal.
  */
 export const CODE_REQUEST_BACKSTOP_WINDOW_SECONDS = 60 * 10;
 
