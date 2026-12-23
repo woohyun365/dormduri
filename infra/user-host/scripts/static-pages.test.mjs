@@ -7,7 +7,8 @@ import { test } from 'vitest';
 // The pages nginx serves without the Web: they must render with the Web down, so each is one file that asks the
 // browser for nothing else. infra/user-host/README.md ("정적 안내 화면") owns the rules. A person checks the screens
 // against local nginx screenshots; this test checks only the words other code owns or a rule fixes: the not-found
-// title and description equal the Web 404 copy, and the coming-soon page names no feature.
+// title and description equal the Web 404 copy, the coming-soon page names no feature, and the maintenance and
+// unavailable pages show the Web's public inquiry address.
 const htmlDir = resolve(import.meta.dirname, '../ingress/html');
 // Every page has the Web exception screens' logo bar, whose logo links home; the pages that can pass on a reload
 // add the '다시 시도' pill, a link to the same address.
@@ -195,8 +196,9 @@ test('the coming-soon page says the feature opens soon and names no feature', ()
   assert.doesNotMatch(text, /가입|로그인|계정|룸메이트|매칭|채팅|프로필|알림|고객센터|공지|신고/u);
 });
 
-// The help center is closed too while either page shows, so they name the one way to write that still works: the public
-// inquiry address (Owner 2026-12-23, #1437). It is text to copy, as on the help center, and no browser turns it into a link.
+// The help center may be out of reach too when either page shows, so they name a way to write that does not need it: the
+// public inquiry address (Owner 2026-12-23, #1437). It is text to copy, as on the help center, and no browser turns it
+// into a link.
 test('only the maintenance and unavailable pages show the public inquiry address, as text', () => {
   const notices = readFileSync(
     resolve(import.meta.dirname, '../../../apps/web/src/screens/ui/model/serviceNotices.ts'),
@@ -209,7 +211,7 @@ test('only the maintenance and unavailable pages show the public inquiry address
     const shows = name === 'maintenance.html' || name === 'unavailable.html';
     assert.equal(visibleText(html).includes('@'), shows, name);
     if (!shows) continue;
-    assert.ok(visibleText(html).includes(`급한 문의는 메일로 보내 주세요. ${address}`), name);
+    assert.ok(visibleText(html).includes(address), name);
     assert.ok(
       html.includes('<meta name="format-detection" content="telephone=no, email=no" />'),
       name,
