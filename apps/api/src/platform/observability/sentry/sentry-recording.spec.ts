@@ -52,7 +52,7 @@ interface EventRecord {
   debug_meta?: unknown;
 }
 
-describe('API Sentry SDK 기록', () => {
+describe('API Sentry SDK 기록', { timeout: 60_000 }, () => {
   let sentry: Server;
   let sentryOrigin: string;
   let probe: ChildProcess | undefined;

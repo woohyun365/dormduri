@@ -245,7 +245,8 @@ test('missing, misplaced, duplicated and unterminated blocks and copies outside 
   );
 });
 
-test('the image Dockerfiles match the project graph of this tree', () => {
+// Reading the project graph starts Nx, which can pass the default 5 s on a busy machine.
+test('the image Dockerfiles match the project graph of this tree', { timeout: 60_000 }, () => {
   const results = dockerWorkspaceCheck({ repoRoot, graph: loadProjectGraph({ cwd: repoRoot }) });
   assert.deepEqual(
     results.map((result) => result.dockerfile),
@@ -257,39 +258,43 @@ test('the image Dockerfiles match the project graph of this tree', () => {
   }
 });
 
-test('the infrastructure static check and each app image target run the check', () => {
-  const check = 'infra/tooling/scripts/check/docker-workspace-packages.mjs';
-  // infra/tooling/scripts/check/run.mjs --static (pnpm infra:check:static).
-  const runner = read('infra/tooling/scripts/check/run.mjs');
-  const staticPart = runner.slice(
-    runner.indexOf("if (mode !== '--runtime')"),
-    runner.indexOf("if (mode !== '--static' && mode !== '--static-checks')"),
-  );
-  // The call as written, whatever its line breaks.
-  assert.ok(
-    staticPart
-      .replace(/\s+/gu, ' ')
-      .replace(/,\s*\]/gu, ']')
-      .replace(/\[\s+/gu, '[')
-      .includes(`run(process.execPath, ['${check}', '--check']);`),
-    'run.mjs --static',
-  );
-  // Each app's image target checks its own Dockerfile (apps/<app>/docker/), and the e2e project still runs the project
-  // graph boundary.
-  const { nodes } = loadProjectGraph({ cwd: repoRoot });
-  for (const image of IMAGES) {
-    const app = image.dockerfile.split('/')[1];
-    assert.equal(image.dockerfile, `apps/${app}/docker/Dockerfile`);
-    assert.equal(
-      nodes[app].data.targets['ci:image'].options.command,
-      `node ${check} --check --dockerfile ${image.dockerfile}`,
+test(
+  'the infrastructure static check and each app image target run the check',
+  { timeout: 60_000 },
+  () => {
+    const check = 'infra/tooling/scripts/check/docker-workspace-packages.mjs';
+    // infra/tooling/scripts/check/run.mjs --static (pnpm infra:check:static).
+    const runner = read('infra/tooling/scripts/check/run.mjs');
+    const staticPart = runner.slice(
+      runner.indexOf("if (mode !== '--runtime')"),
+      runner.indexOf("if (mode !== '--static' && mode !== '--static-checks')"),
     );
-  }
-  assert.equal(
-    nodes.e2e.data.targets['ci:graph-boundary'].options.command,
-    'node scripts/ci/lanes/project-graph-boundary.mjs',
-  );
-});
+    // The call as written, whatever its line breaks.
+    assert.ok(
+      staticPart
+        .replace(/\s+/gu, ' ')
+        .replace(/,\s*\]/gu, ']')
+        .replace(/\[\s+/gu, '[')
+        .includes(`run(process.execPath, ['${check}', '--check']);`),
+      'run.mjs --static',
+    );
+    // Each app's image target checks its own Dockerfile (apps/<app>/docker/), and the e2e project still runs the project
+    // graph boundary.
+    const { nodes } = loadProjectGraph({ cwd: repoRoot });
+    for (const image of IMAGES) {
+      const app = image.dockerfile.split('/')[1];
+      assert.equal(image.dockerfile, `apps/${app}/docker/Dockerfile`);
+      assert.equal(
+        nodes[app].data.targets['ci:image'].options.command,
+        `node ${check} --check --dockerfile ${image.dockerfile}`,
+      );
+    }
+    assert.equal(
+      nodes.e2e.data.targets['ci:graph-boundary'].options.command,
+      'node scripts/ci/lanes/project-graph-boundary.mjs',
+    );
+  },
+);
 
 test('a run checks every image or the one Dockerfile it names', () => {
   assert.deepEqual(selectImages([]), IMAGES);

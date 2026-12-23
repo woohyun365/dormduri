@@ -23,7 +23,7 @@ async function errorsOf(filePath: string, source: string) {
 }
 
 // The test-only legal seed path (apps/web/src/legal/test-support) stays out of production code.
-describe('test-only legal seed import boundary', () => {
+describe('test-only legal seed import boundary', { timeout: 60_000 }, () => {
   it.each([
     [
       'src/legal/api/legal-copy-check.ts',

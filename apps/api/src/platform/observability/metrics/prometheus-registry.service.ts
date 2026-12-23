@@ -6,6 +6,7 @@ import observabilityConfig from '../observability.config.js';
 @Injectable()
 export class PrometheusRegistryService {
   private readonly registry = new Registry();
+  private readonly beforeScrape: (() => void)[] = [];
 
   constructor(
     @Inject(observabilityConfig.KEY)
@@ -38,7 +39,15 @@ export class PrometheusRegistryService {
     return this.registry.contentType;
   }
 
+  /** `refresh` runs before every scrape, for a gauge whose value changes without an event to record it. */
+  onScrape(refresh: () => void): void {
+    this.beforeScrape.push(refresh);
+  }
+
   async metrics(): Promise<string> {
+    for (const refresh of this.beforeScrape) {
+      refresh();
+    }
     return this.registry.metrics();
   }
 }

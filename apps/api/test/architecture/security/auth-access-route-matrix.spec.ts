@@ -33,7 +33,6 @@ vi.mock('@repo/database/sql', () => {
     lockRetainedIdentityRow: typedSqlFactory,
     lockRetainedVaultObjectRow: typedSqlFactory,
     lockRetentionCaseRow: typedSqlFactory,
-    markVerificationCodeVerified: typedSqlFactory,
     pruneExpiredAuthSessions: typedSqlFactory,
     pruneExpiredChatRealtimeOutboxEvents: typedSqlFactory,
     pruneExpiredVerificationCodes: typedSqlFactory,
