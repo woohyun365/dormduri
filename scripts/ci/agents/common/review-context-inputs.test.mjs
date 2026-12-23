@@ -764,8 +764,8 @@ test('the repository binding yields rows for an API service path and a renamed h
   );
 });
 
-// The subject paths of the held-out rescore set at the start of the OSS-RL P7 first PR rescore (review criteria README
-// `### 재채점`): r11 E3 from the calibration designation, r16 (copied under ho-006) and r17 (copied under ho-007). The
+// The subject paths of the held-out rescore set at the start of the OSS-RL P9 rescore (review criteria README
+// `### 재채점`): r16 (copied under ho-006), r17 (copied under ho-007) and r19, t1 and t2 (copied under ho-009). The
 // designation and usage records are ignored evidence a CI run cannot read, and the writer of a rescore PR reads only the
 // usage record's head line, so the rescore reader gave these paths (the subject records' `paths` and the copy
 // directories only). The selection reads only the path, so a later subject keeps this protection while it stays under
@@ -773,13 +773,6 @@ test('the repository binding yields rows for an API service path and a renamed h
 // `### 재채점`).
 const HELD_OUT = '.artifacts/plans/agent-workflow-oss-program/code-review-system';
 const HELD_OUT_COPY_PATHS = {
-  r11: [
-    'files/apps/api/src/chat/realtime/chat-realtime-proxy-boundary.spec.ts',
-    'files/apps/api/src/chat/realtime/chat-realtime.gateway.spec.ts',
-    'files/apps/api/src/chat/realtime/chat-realtime.gateway.ts',
-    'files/apps/api/src/chat/realtime/chat-realtime.metrics.spec.ts',
-    'change.diff',
-  ].map((path) => `${HELD_OUT}/p3/subjects/r11/${path}`),
   r16: [
     'files/infra/deploy/user/ingress/html/coming-soon.html',
     'files/infra/deploy/user/ingress/html/maintenance.html',
@@ -797,6 +790,34 @@ const HELD_OUT_COPY_PATHS = {
     'files/infra/runbooks/release/api-stage-deploy.md',
     'change.diff',
   ].map((path) => `${HELD_OUT}/held-out/ho-007/subjects/r17/${path}`),
+  r19: [
+    'files/apps/web/src/proxy.ts',
+    'files/infra/user-host/scripts/external-smoke.test.mjs',
+    'files/infra/user-host/scripts/ingress-smoke.mjs',
+    'files/infra/user-host/scripts/web-routes.mjs',
+    'change.diff',
+  ].map((path) => `${HELD_OUT}/held-out/ho-009/subjects/r19/${path}`),
+  t1: [
+    'files/apps/api/src/notifications/README.md',
+    'files/apps/api/src/notifications/config/notification-dispatcher.config.ts',
+    'files/apps/api/src/notifications/config/notification-dispatcher.env.ts',
+    'files/apps/api/src/notifications/outbox/notification-dispatcher.service.spec.ts',
+    'files/apps/api/src/notifications/outbox/notification-dispatcher.service.ts',
+    'files/apps/api/src/notifications/outbox/notification-outbox.repository.ts',
+    'change.diff',
+    'fix.diff',
+  ].map((path) => `${HELD_OUT}/held-out/ho-009/subjects/t1/${path}`),
+  t2: [
+    'files/apps/api/README.md',
+    'files/apps/api/context-graph.baseline.json',
+    'files/apps/api/context-manifest.json',
+    'files/apps/api/src/accounts/README.md',
+    'files/apps/api/src/auth/README.md',
+    'files/apps/api/src/retention/README.md',
+    'files/apps/api/test/architecture/contexts/context-graph.spec.ts',
+    'change.diff',
+    'fix.diff',
+  ].map((path) => `${HELD_OUT}/held-out/ho-009/subjects/t2/${path}`),
 };
 
 // The repository binding and pack tie no row to the criteria documents the automatic selection picks for the
