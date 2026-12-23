@@ -288,6 +288,27 @@ describe('safety retention request integration', () => {
     await expect(fixture.adminPrisma.retainedVaultObjectHold.count()).resolves.toBe(0);
   });
 
+  it('이 판이 모르는 종류의 요청은 처리하지 않고 남겨 둔다', async () => {
+    await seedReporter();
+    await seedCounterpart('unknown-kind');
+    const deletedAt = await withdraw('unknown-kind');
+    // A later release adds a kind and the API then goes back to this one.
+    await fixture.adminPrisma.$executeRawUnsafe(
+      `ALTER TYPE "SafetyRetentionRequestKind" ADD VALUE IF NOT EXISTS 'LATER_KIND'`,
+    );
+    await fixture.adminPrisma.$executeRawUnsafe(
+      `INSERT INTO "SafetyRetentionRequest" ("id", "kind", "targetUserId", "reportCaseId", "requestedAt") VALUES ('later-request', 'LATER_KIND', 'unknown-kind', 'later-report', now())`,
+    );
+
+    const sweep = await runSweepAfter(deletedAt, 0.5);
+
+    expect(sweep.failedTasks).toEqual([]);
+    expect(sweep.results['safety-retention-request']).toEqual({ handledCount: 0 });
+    await expect(fixture.adminPrisma.safetyRetentionRequest.count()).resolves.toBe(1);
+    const anchor = await anchorOf('unknown-kind');
+    expect(anchor.holds.map((hold) => hold.holdReason)).not.toContain('REPORT_REVIEW');
+  });
+
   describe('요청 처리와 보관 객체 옮기기가 겹칠 때', () => {
     async function seedOverlap(userId: string) {
       await seedReporter();

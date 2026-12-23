@@ -21,7 +21,7 @@
 
 - `catalogue/`: 보존 목록과 기간 상수(보존 목록 contract). Nest provider·Prisma 실행 code를 두지 않는다.
 - `disposal/`: 파기 작업 contract. 작업 구현은 행을 소유한 module에 두고 여기는 type만 둔다.
-- `requests/`: 다른 module이 행으로 남긴 보존 요청의 작업 contract(`retention-request-task.ts`)와, 탈퇴한 회원의 anchor·보관 객체에 신고 보류를 거는 함수. 요청 하나는 Serializable transaction 하나로 처리한다. archive job도 Serializable이고 anchor의 보류를 새 보관 객체에 옮겨 적으므로, 둘이 겹쳐도 보류가 빠진 객체가 남지 않는다.
+- `requests/`: 다른 module이 행으로 남긴 보존 요청의 작업 contract(`retention-request-task.ts`)와, 탈퇴한 회원의 anchor·보관 객체에 신고 보류를 거는 함수. 요청 하나는 Serializable transaction 하나로 처리하고, 이 판이 모르는 종류의 요청은 지우지 않고 남긴다. archive job도 Serializable이고 anchor의 보류를 새 보관 객체에 옮겨 적으므로, 둘이 겹쳐도 보류가 빠진 객체가 남지 않는다.
 - `registration-blocks/`: 재가입 제한 대조 값(`RegistrationBlock`, DR-R26)을 쓰고 대조하는 함수. 이메일은 식별 HMAC으로만 남긴다.
 - `application/`: lifecycle/backoffice/domain composition이 사용하는 public use-case service와 port definition, 파기 작업의 batch 반복·시간 상한·statement timeout을 맡는 `retention-disposal-runner.ts`, 보존 요청을 하나씩 처리하는 `retention-request-runner.ts`, 보존 core 자신의 파기 작업(`retention-core-disposal.tasks.ts`: 보관 객체·anchor·보존 case·열람 기록·끝난 재가입 제한·파기 기록). Product read/write API facade bucket을 두지 않는다.
 - `archive-jobs/`: `ArchiveJob` queue claim, retry, manual-review transition, 등록된 처리기로 넘기는 dispatch. Target별 source row semantics는 handler owner domain에 둔다.

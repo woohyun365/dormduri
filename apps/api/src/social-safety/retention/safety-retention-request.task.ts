@@ -6,7 +6,9 @@ export const safetyRetentionRequestTask: RetentionRequestTask = {
   name: 'safety-retention-request',
 
   async listWaiting({ tx, limit }) {
+    // A kind of a later release waits for that release: an API that went back to this one must not handle or delete it.
     const requests = await tx.safetyRetentionRequest.findMany({
+      where: { kind: 'HOLD_PLACE' },
       orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }],
       take: limit,
       select: { id: true },
