@@ -1,9 +1,8 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import {
   RETENTION_EXPORT_REASONS,
-  RETENTION_REQUEST_MAX_TARGETS,
   type RetainedIdentityItem,
   type RetentionAccessReason,
   type RetentionRequestCreate,
@@ -11,7 +10,6 @@ import {
 import { postBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
 import { Button } from '@/ui/Button';
-import { Card } from '@/ui/Card';
 import { SelectField, TextField } from '@/ui/fields';
 import {
   RETAINED_IDENTITY_ITEM_LABELS,
@@ -20,8 +18,8 @@ import {
 } from '@/ui/labels';
 import { Notice } from '@/ui/Notice';
 import { failureText, useFailure, type ResultMessage } from '@/ui/result-message';
-import { countSummary } from './disclosure-request';
-import { pickedCounts, type PickedTargets } from './picked-targets';
+import { refusal, type PickedTargets } from './picked-targets';
+import { PickedTargetsCard } from './PickedTargetsCard';
 
 const REASONS = Object.keys(RETENTION_REASON_LABELS) as RetentionAccessReason[];
 const ITEMS = Object.keys(RETAINED_IDENTITY_ITEM_LABELS) as RetainedIdentityItem[];
@@ -30,28 +28,20 @@ function allowsExport(reason: RetentionAccessReason): boolean {
   return (RETENTION_EXPORT_REASONS as readonly string[]).includes(reason);
 }
 
-/** Why the marked targets cannot go in one request, or null. */
-function refusal({ identities, vaultObjects }: PickedTargets): string | null {
-  if (identities.length && vaultObjects.length) {
-    return '한 요청에는 식별 정보와 보관 기록 가운데 하나만 담을 수 있습니다.';
-  }
-  if (identities.length + vaultObjects.length > RETENTION_REQUEST_MAX_TARGETS) {
-    return `한 요청에는 대상을 ${RETENTION_REQUEST_MAX_TARGETS}건까지 담을 수 있습니다.`;
-  }
-  return null;
-}
-
 /**
  * The request to open the marked targets: a reason code, the number of the document it rests on and, for retained
  * identities, the fields to open. No free text is asked for (operator-access OA-R7).
  */
 export function DisclosureRequestForm({
   picked,
+  choice,
   canExport,
   onClear,
   onRequested,
 }: {
   readonly picked: PickedTargets;
+  /** The choice between this request and a hold, for an operator who may ask for both. */
+  readonly choice?: ReactNode;
   readonly canExport: boolean;
   readonly onClear: () => void;
   readonly onRequested: () => void;
@@ -62,12 +52,6 @@ export function DisclosureRequestForm({
   const [message, setMessage] = useState<ResultMessage | null>(null);
   const { identities, vaultObjects } = picked;
   const refused = refusal(picked);
-  const summary = [
-    identities.length ? `식별 정보 ${identities.length}건` : null,
-    vaultObjects.length ? `보관 기록 ${vaultObjects.length}건` : null,
-  ]
-    .filter(Boolean)
-    .join(', ');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,27 +85,8 @@ export function DisclosureRequestForm({
   }
 
   return (
-    <Card id="retention-request" title="열람 요청">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <p className="text-body font-semibold text-fg-neutral tabular-nums">
-            고른 대상: {summary}
-          </p>
-          {vaultObjects.length ? (
-            <p className="text-caption text-fg-description tabular-nums">
-              {countSummary(pickedCounts(vaultObjects))}
-            </p>
-          ) : null}
-        </div>
-        <Button tone="secondary" size="sm" disabled={pending} onClick={onClear}>
-          모두 빼기
-        </Button>
-      </div>
-      {refused ? (
-        <Notice tone="warning" role="status">
-          {refused}
-        </Notice>
-      ) : null}
+    <PickedTargetsCard title="열람 요청" picked={picked} pending={pending} onClear={onClear}>
+      {choice}
       <form aria-label="열람 요청" className="flex flex-col gap-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
@@ -177,6 +142,6 @@ export function DisclosureRequestForm({
           {pending ? '요청하는 중' : '열람 요청 보내기'}
         </Button>
       </form>
-    </Card>
+    </PickedTargetsCard>
   );
 }

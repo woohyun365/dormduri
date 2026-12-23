@@ -1,11 +1,14 @@
 import type {
   AccountListResponse,
   RetentionDisclosureResponse,
+  RetentionHold,
+  RetentionHoldDetailResponse,
   RetentionLookupResponse,
   RetentionVaultObjectLookupResponse,
   SessionInfoResponse,
 } from '@repo/shared/backoffice';
 import type { DisclosureRequest } from '../../screens/retention/disclosure-request';
+import type { HoldRequest } from '../../screens/retention/hold-request';
 import type { ActiveSession } from '../../server/session';
 import { OWNER_ID, accountList, activeOwner } from './fixtures';
 
@@ -344,4 +347,119 @@ export const everyKindDisclosure: RetentionDisclosureResponse = {
     },
   ],
   unavailable: [],
+};
+
+// Holds an approved request placed, and the requests about them.
+const HOLD_IDS = [
+  'e1a40b5c-0000-4000-8000-0000000000f1',
+  'e2b51c6d-0000-4000-8000-0000000000f2',
+  'e3c62d7e-0000-4000-8000-0000000000f3',
+] as const;
+
+export const reviewDueHold: RetentionHold = {
+  retentionCaseId: HOLD_IDS[0],
+  reason: 'LEGAL_HOLD',
+  legalHoldReason: 'LAW_ENFORCEMENT_REQUEST',
+  targetType: 'RETAINED_IDENTITY',
+  identityCount: 1,
+  vaultObjectCounts: [
+    { target: 'CHAT_MESSAGE_BODY', count: 12 },
+    { target: 'MATCH_HISTORY_ENTRY', count: 2 },
+    { target: 'AUTH_SECURITY_RECORD', count: 5 },
+  ],
+  holdUntil: null,
+  reviewDueAt: '2026-11-20T10:15:00+09:00',
+  reviewDue: true,
+  evidenceDocumentNumber: '2025-수사협조-0098',
+  placedAt: '2025-11-20T10:15:00+09:00',
+  openRequest: null,
+};
+
+export const disputeHold: RetentionHold = {
+  ...reviewDueHold,
+  retentionCaseId: HOLD_IDS[1],
+  reason: 'DISPUTE_RESPONSE',
+  legalHoldReason: null,
+  targetType: 'RETAINED_VAULT_OBJECT',
+  identityCount: 0,
+  vaultObjectCounts: [{ target: 'CHAT_MESSAGE_BODY', count: 3 }],
+  holdUntil: '2028-06-30T23:59:59+09:00',
+  reviewDueAt: '2027-10-02T14:20:00+09:00',
+  reviewDue: false,
+  evidenceDocumentNumber: '2026-분쟁-0031',
+  placedAt: '2026-10-02T14:20:00+09:00',
+};
+
+export const shortHold: RetentionHold = {
+  ...disputeHold,
+  retentionCaseId: HOLD_IDS[2],
+  reason: 'REPORT_REVIEW',
+  vaultObjectCounts: [{ target: 'NICKNAME_AUDIT_EVENT', count: 1 }],
+  holdUntil: '2027-05-31T23:59:59+09:00',
+  reviewDueAt: null,
+  evidenceDocumentNumber: 'REPORT-20261111-04',
+  placedAt: '2026-11-12T09:05:00+09:00',
+};
+
+export const holdList = [reviewDueHold, disputeHold, shortHold];
+
+export function holdDetail(hold: RetentionHold): RetentionHoldDetailResponse {
+  return {
+    hold,
+    target:
+      hold.targetType === 'RETAINED_IDENTITY'
+        ? { type: 'RETAINED_IDENTITY', ids: [IDENTITY_IDS[1]] }
+        : { type: 'RETAINED_VAULT_OBJECT', ids: [...CHAT_IDS] },
+  };
+}
+
+export const placeHoldRequest: HoldRequest = {
+  ...disclosureRequest,
+  id: 'f1d73e8f-0000-4000-8000-0000000000a1',
+  kind: 'RETENTION_HOLD',
+  content: {
+    kind: 'RETENTION_HOLD',
+    reason: 'LEGAL_HOLD',
+    legalHoldReason: 'LAW_ENFORCEMENT_REQUEST',
+    evidenceDocumentNumber: '2026-수사협조-0147',
+    target: { type: 'RETAINED_IDENTITY', ids: [IDENTITY_IDS[0]] },
+    holdUntil: null,
+  },
+  vaultObjectCounts: [],
+  earliestDisposeAfter: '2026-11-27T14:03:20+09:00',
+};
+
+export const releaseHoldRequest: HoldRequest = {
+  ...disclosureRequest,
+  id: 'f2e84f90-0000-4000-8000-0000000000a2',
+  kind: 'RETENTION_HOLD_RELEASE',
+  content: {
+    kind: 'RETENTION_HOLD_RELEASE',
+    retentionCaseId: HOLD_IDS[0],
+    releaseReason: 'LEGAL_HOLD_LIFTED',
+    evidenceDocumentNumber: '2026-수사종결-0012',
+  },
+  vaultObjectCounts: [],
+  createdAt: '2026-11-24T08:40:00+09:00',
+  expiresAt: '2026-12-01T08:40:00+09:00',
+};
+
+export const waitingHoldRequest: HoldRequest = {
+  ...placeHoldRequest,
+  ...approved,
+  id: 'f3f950a1-0000-4000-8000-0000000000a3',
+  createdAt: '2026-11-24T09:05:00+09:00',
+};
+
+export const doneHoldRequest: HoldRequest = {
+  ...waitingHoldRequest,
+  id: 'f40a61b2-0000-4000-8000-0000000000a4',
+  consumedAt: '2026-11-24T09:45:12+09:00',
+  appliedTargetCount: 20,
+};
+
+export const goneHoldRequest: HoldRequest = {
+  ...doneHoldRequest,
+  id: 'f51b72c3-0000-4000-8000-0000000000a5',
+  appliedTargetCount: 0,
 };

@@ -1,0 +1,320 @@
+'use client';
+
+import type { Route } from 'next';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import type {
+  AccountListResponse,
+  PageCursor,
+  RetentionHold,
+  RetentionHoldDetailResponse,
+} from '@repo/shared/backoffice';
+import { postBff } from '@/client/bff-client';
+import { withReauthentication } from '@/client/passkeys';
+import { accountName } from '@/ui/account-name';
+import { Card } from '@/ui/Card';
+import { EmptyState } from '@/ui/EmptyState';
+import { formatKstShort, shortId } from '@/ui/format';
+import { Notice } from '@/ui/Notice';
+import { PageHeader } from '@/ui/PageHeader';
+import { success, useFailure, type ResultMessage } from '@/ui/result-message';
+import { StatusBadge } from '@/ui/status';
+import { StatusFilter } from '@/ui/StatusFilter';
+import { TextLink } from '@/ui/TextLink';
+import {
+  HOLD_STAGE_LABELS,
+  HOLD_STAGE_MEANING,
+  holdReasonText,
+  holdRequestName,
+  holdRequestStage,
+  holdTargetText,
+  requestTargetText,
+  type HoldRequest,
+} from './hold-request';
+import { HoldDetail } from './HoldDetail';
+import { HoldRequestDetail } from './HoldRequestDetail';
+
+/**
+ * After these the server may have done what was asked, or someone else decided first, so the page is read again. An
+ * approval commits before the hold is carried out, and the answer can be lost in between.
+ */
+const STATE_UNSURE: ReadonlySet<string> = new Set([
+  'conflict',
+  'internal_error',
+  'network_error',
+  'upstream_invalid',
+  'upstream_unavailable',
+]);
+
+export type HoldsView = 'active' | 'review' | 'pending' | 'waiting' | 'requests';
+
+const VIEWS: readonly { view: HoldsView; label: string; empty: string }[] = [
+  { view: 'active', label: '보존 중', empty: '걸려 있는 보존이 없습니다.' },
+  { view: 'review', label: '검토 필요', empty: '검토할 보존이 없습니다.' },
+  { view: 'pending', label: '승인 대기', empty: '승인을 기다리는 보존 요청이 없습니다.' },
+  { view: 'waiting', label: '실행 대기', empty: '실행을 기다리는 보존 요청이 없습니다.' },
+  { view: 'requests', label: '전체 요청', empty: '보존 요청이 없습니다.' },
+];
+
+export function holdsHref(view: HoldsView, extra: Record<string, string> = {}): Route {
+  const query = new URLSearchParams({ ...(view === 'active' ? {} : { view }), ...extra });
+  const text = query.toString();
+  return (text ? `/retention/holds?${text}` : '/retention/holds') as Route;
+}
+
+function Row({
+  selected,
+  label,
+  badge,
+  main,
+  caption,
+  onSelect,
+}: {
+  readonly selected: boolean;
+  readonly label: string;
+  readonly badge: ReactNode;
+  readonly main: string;
+  readonly caption: string;
+  readonly onSelect: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        aria-current={selected ? 'true' : undefined}
+        onClick={onSelect}
+        className={`flex w-full flex-col gap-1.5 rounded-card border px-4 py-3 text-left ${
+          selected
+            ? 'border-stroke-selected bg-layer-selected'
+            : 'border-stroke-subtle bg-layer-default hover:bg-layer-muted'
+        } focus-ring`}
+      >
+        <span className="flex items-baseline justify-between gap-4">
+          <span className="text-label font-semibold text-fg-label">{label}</span>
+          {badge}
+        </span>
+        <span className="text-body font-semibold text-fg-neutral tabular-nums">{main}</span>
+        <span className="text-caption text-fg-muted tabular-nums">{caption}</span>
+      </button>
+    </li>
+  );
+}
+
+function holdCaption(hold: RetentionHold): string {
+  return [
+    `보존 ${shortId(hold.retentionCaseId)}`,
+    hold.holdUntil ? `기한 ${formatKstShort(hold.holdUntil).slice(0, 10)}` : '기한 없음',
+    hold.reviewDueAt ? `검토 ${formatKstShort(hold.reviewDueAt).slice(0, 10)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * 보존 목록 (operator-access OA-R11, data-retention.md): the holds in force, the ones whose yearly review is due, and the
+ * requests to place, continue or release one. The view and the chosen row are the URL query. No retained data shows here.
+ */
+export function RetentionHoldsScreen({
+  view,
+  holds,
+  requests,
+  selected,
+  attention,
+  accounts,
+  self,
+  canHold,
+  canApprove,
+  nextPage,
+  renderedAt,
+}: {
+  readonly view: HoldsView;
+  readonly holds: readonly RetentionHold[];
+  readonly requests: readonly HoldRequest[];
+  readonly selected: RetentionHoldDetailResponse | HoldRequest | null;
+  readonly attention: { readonly reviewDue: number; readonly waiting: number };
+  readonly accounts: AccountListResponse['accounts'] | null;
+  readonly self: { readonly id: string };
+  readonly canHold: boolean;
+  readonly canApprove: boolean;
+  readonly nextPage: PageCursor | null;
+  readonly renderedAt: string;
+}) {
+  const router = useRouter();
+  const failure = useFailure();
+  const [pending, setPending] = useState(false);
+  const [rereading, startReread] = useTransition();
+  const [message, setMessage] = useState<ResultMessage | null>(null);
+  const [actionFailure, setActionFailure] = useState<ResultMessage | null>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (message) resultRef.current?.focus();
+  }, [message]);
+  const selectedId =
+    selected === null ? null : 'hold' in selected ? selected.hold.retentionCaseId : selected.id;
+  const chosen = VIEWS.find((item) => item.view === view)!;
+  const count = holds.length + requests.length;
+  const busy = pending || rereading;
+
+  async function send(path: `/api/${string}`, body: unknown, done: string) {
+    setPending(true);
+    setMessage(null);
+    setActionFailure(null);
+    const result = await withReauthentication(() => postBff(path, body));
+    setPending(false);
+    if (!result.ok) {
+      setActionFailure(failure(result.code));
+      if (STATE_UNSURE.has(result.code)) startReread(() => router.refresh());
+      return;
+    }
+    setMessage(success(done));
+    startReread(() => router.refresh());
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="보존 목록"
+        meta={`검토 필요 ${attention.reviewDue}건 · 실행 대기 ${attention.waiting}건`}
+      />
+      {attention.waiting && view !== 'waiting' ? (
+        <Notice tone="warning" role="status">
+          승인됐지만 아직 반영되지 않은 요청이 {attention.waiting}건 있습니다.{' '}
+          <TextLink href={holdsHref('waiting')}>실행 대기 보기</TextLink>
+        </Notice>
+      ) : null}
+      {message ? (
+        <Notice tone={message.tone} role={message.role} focusRef={resultRef}>
+          {message.text}
+        </Notice>
+      ) : null}
+      <div
+        className={`grid items-start gap-stack ${count || selected ? 'lg:grid-cols-master-detail' : ''}`}
+      >
+        <div className="flex min-w-0 flex-col gap-3">
+          <StatusFilter
+            label="보존 보기"
+            items={VIEWS.map((item) => ({
+              key: item.view,
+              label: item.label,
+              href: holdsHref(item.view),
+              current: item.view === view,
+            }))}
+          />
+          {count === 0 ? (
+            <EmptyState
+              icon="vault"
+              title={chosen.empty}
+              action={
+                canHold && view === 'active' ? (
+                  <TextLink href="/retention" className="text-body">
+                    대상 찾기
+                  </TextLink>
+                ) : undefined
+              }
+            />
+          ) : (
+            <ul aria-label={chosen.label} className="flex flex-col gap-2">
+              {holds.map((hold) => (
+                <Row
+                  key={hold.retentionCaseId}
+                  selected={hold.retentionCaseId === selectedId}
+                  label={holdReasonText(hold)}
+                  badge={
+                    <StatusBadge meaning={hold.reviewDue ? 'warning' : 'info'}>
+                      {hold.reviewDue ? '검토 필요' : '보존 중'}
+                    </StatusBadge>
+                  }
+                  main={holdTargetText(hold)}
+                  caption={holdCaption(hold)}
+                  onSelect={() =>
+                    router.push(holdsHref(view, { hold: hold.retentionCaseId }), { scroll: false })
+                  }
+                />
+              ))}
+              {requests.map((request) => {
+                const stage = holdRequestStage(request);
+                return (
+                  <Row
+                    key={request.id}
+                    selected={request.id === selectedId}
+                    label={holdRequestName(request)}
+                    badge={
+                      <StatusBadge meaning={HOLD_STAGE_MEANING[stage]}>
+                        {HOLD_STAGE_LABELS[stage]}
+                      </StatusBadge>
+                    }
+                    main={requestTargetText(request)}
+                    caption={`요청 ${shortId(request.id)} · 요청자 ${accountName(accounts, request.requestedByAccountId)} · ${formatKstShort(request.createdAt)} KST`}
+                    onSelect={() =>
+                      router.push(holdsHref(view, { request: request.id }), { scroll: false })
+                    }
+                  />
+                );
+              })}
+            </ul>
+          )}
+          {nextPage ? (
+            <TextLink href={holdsHref(view, { ...nextPage })} className="self-start text-body">
+              다음 보기
+            </TextLink>
+          ) : null}
+        </div>
+        {selected === null ? (
+          count ? (
+            <Card id="retention-hold-detail">
+              <p className="text-body text-fg-description">왼쪽 목록에서 하나를 고르세요.</p>
+            </Card>
+          ) : null
+        ) : 'hold' in selected ? (
+          <HoldDetail
+            key={selectedId}
+            detail={selected}
+            canHold={canHold}
+            pending={busy}
+            failure={actionFailure}
+            renderedAt={renderedAt}
+            onRequest={(request) =>
+              void send(
+                '/api/retention/requests',
+                request,
+                '요청을 보냈습니다. 승인되면 바로 반영합니다.',
+              )
+            }
+          />
+        ) : (
+          <HoldRequestDetail
+            key={selectedId}
+            request={selected}
+            accounts={accounts}
+            self={selected.requestedByAccountId === self.id}
+            canApprove={canApprove}
+            canHold={canHold}
+            pending={busy}
+            failure={actionFailure}
+            onApprove={() =>
+              void send(
+                `/api/retention/requests/${selected.id}/approve`,
+                { contentDigest: selected.contentDigest },
+                '요청을 승인했습니다.',
+              )
+            }
+            onReject={(reason) =>
+              void send(
+                `/api/retention/requests/${selected.id}/reject`,
+                { contentDigest: selected.contentDigest, reason },
+                '요청을 거절했습니다.',
+              )
+            }
+            onCancel={() =>
+              void send(
+                `/api/retention/requests/${selected.id}/cancel`,
+                undefined,
+                '요청을 취소했습니다.',
+              )
+            }
+          />
+        )}
+      </div>
+    </>
+  );
+}
