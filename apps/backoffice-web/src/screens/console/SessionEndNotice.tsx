@@ -2,9 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { SESSION_ACTIVITY_EVENT, SESSION_CLOSED_EVENT } from '@/client/bff-client';
-import { SESSION_ENDED_EVENT, type SessionEnd } from '@/client/session-end';
+import {
+  showSessionEnd,
+  shownSessionEnd,
+  useSessionEnd,
+  type SessionEnd,
+} from '@/client/session-end';
 import { Notice } from '@/ui/Notice';
 
 /** Idle limit of OA-R3; the API enforces it, this copy only restarts the on-screen countdown. */
@@ -37,8 +42,8 @@ const NOTICES = {
  * Closed notice: a BFF call that finds the session gone (`SESSION_CLOSED_EVENT`) shows it and stops
  * both countdowns, and later activity does not clear it. The page and what the operator typed stay.
  *
- * Each notice also fires `SESSION_ENDED_EVENT`: a screen that shows opened retained data takes it away (README §11). The
- * event fires with null when activity clears the notice.
+ * The end shown is kept in `session-end.ts`: a screen with opened retained data takes it away and opens nothing while a
+ * notice is up (README §11).
  */
 export function SessionEndNotice({
   idleRemainingMs,
@@ -47,12 +52,10 @@ export function SessionEndNotice({
   readonly idleRemainingMs: number;
   readonly absoluteRemainingMs: number;
 }) {
-  const [ended, setEnded] = useState<SessionEnd | null>(null);
-  const closed = useRef(false);
+  const ended = useSessionEnd();
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const firstNavigation = useRef(true);
-  const firstRead = useRef(true);
 
   useEffect(() => {
     const start = Date.now();
@@ -61,36 +64,29 @@ export function SessionEndNotice({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const schedule = () => {
       clearTimeout(timer);
-      if (closed.current) return;
+      if (shownSessionEnd() === 'closed') return;
       const deadline = Math.min(idleDeadline, absoluteDeadline);
       const wait = Math.min(Math.max(0, deadline - Date.now()), CLOCK_CHECK_MS);
       timer = setTimeout(() => {
         if (Date.now() < deadline) schedule();
-        else setEnded(idleDeadline <= absoluteDeadline ? 'idle' : 'absolute');
+        else showSessionEnd(idleDeadline <= absoluteDeadline ? 'idle' : 'absolute');
       }, wait);
-    };
-    const showAlive = () => {
-      setEnded(null);
-      // Told here and not after the render: a result that comes with this activity must find the end gone.
-      window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: null }));
-      schedule();
     };
     const onActivity = () => {
       // Activity does not make the 8 hours longer: an answer that comes after them leaves the notice up.
-      if (closed.current || Date.now() >= absoluteDeadline) return;
+      if (shownSessionEnd() === 'closed' || Date.now() >= absoluteDeadline) return;
       idleDeadline = Date.now() + IDLE_TIMEOUT_MS;
-      showAlive();
+      showSessionEnd(null);
+      schedule();
     };
     const onClosed = () => {
-      closed.current = true;
       clearTimeout(timer);
-      setEnded('closed');
+      showSessionEnd('closed');
     };
     // The server read the page again: what is left of the session is new.
-    if (firstRead.current || closed.current || Math.min(idleRemainingMs, absoluteRemainingMs) <= 0)
-      schedule();
-    else showAlive();
-    firstRead.current = false;
+    if (shownSessionEnd() !== 'closed' && Math.min(idleRemainingMs, absoluteRemainingMs) > 0)
+      showSessionEnd(null);
+    schedule();
     window.addEventListener(SESSION_ACTIVITY_EVENT, onActivity);
     window.addEventListener(SESSION_CLOSED_EVENT, onClosed);
     return () => {
@@ -100,6 +96,9 @@ export function SessionEndNotice({
     };
   }, [idleRemainingMs, absoluteRemainingMs]);
 
+  // The login page and the next shell start without an end.
+  useEffect(() => () => showSessionEnd(null), []);
+
   useEffect(() => {
     if (firstNavigation.current) {
       firstNavigation.current = false;
@@ -107,10 +106,6 @@ export function SessionEndNotice({
     }
     window.dispatchEvent(new Event(SESSION_ACTIVITY_EVENT));
   }, [pathname, search]);
-
-  useEffect(() => {
-    if (ended) window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: ended }));
-  }, [ended]);
 
   if (!ended) {
     return null;

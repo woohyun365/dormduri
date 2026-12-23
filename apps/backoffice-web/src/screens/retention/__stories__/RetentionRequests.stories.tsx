@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { SESSION_CLOSED_EVENT } from '../../../client/bff-client';
-import { SESSION_ENDED_EVENT } from '../../../client/session-end';
+import { showSessionEnd } from '../../../client/session-end';
 import { answerBff, bffFailure } from '../../../ui/__stories__/bff-stub';
 import { OWNER_ID, activeAuditor } from '../../../ui/__stories__/fixtures';
 import { consoleFrame } from '../../../ui/__stories__/frames';
@@ -198,7 +198,7 @@ export const RemovedAfterIdle: Story = {
   ...ResultChat,
   play: async (context) => {
     await shown(context);
-    window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: 'idle' }));
+    showSessionEnd('idle');
     await context.canvas.findByRole('region', { name: '열람 결과를 지웠습니다' });
   },
 };

@@ -94,6 +94,16 @@ describe('IdleNotice (OA-R3, README §4)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('starts without the end of the shell before it', () => {
+    const shell = <SessionEndNotice idleRemainingMs={60_000} absoluteRemainingMs={8 * 3_600_000} />;
+    const first = render(shell);
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    first.unmount();
+    render(shell);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('counts a navigation as activity (the next page reads the session on the server)', () => {
     const view = render(
       <SessionEndNotice idleRemainingMs={60_000} absoluteRemainingMs={8 * 3_600_000} />,

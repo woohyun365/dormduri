@@ -136,7 +136,7 @@ export function DisclosureRequestDetail({
   readonly canApprove: boolean;
   readonly canRequest: boolean;
   readonly pending: boolean;
-  /** The session ended and only a new login brings it back: nothing opens. */
+  /** The shell says that the session ended: nothing opens until the page is read again. */
   readonly sessionOver: boolean;
   /** The failure of the last action, shown in the action area. */
   readonly failure: ResultMessage | null;

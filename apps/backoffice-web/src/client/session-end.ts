@@ -1,22 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 /** How a session ends: 15 minutes without activity, 8 hours after the login, or an end only the API knows (OA-R3). */
 export type SessionEnd = 'idle' | 'absolute' | 'closed';
 
 /**
- * Fired by the console shell with the `SessionEnd` as detail when its ended notice comes up, so a screen can take away
- * what must not stay on it, and with null when activity takes that notice away. The shell alone decides which it is, and
- * it counts this window's activity only.
+ * The end the console shell shows now, kept once for the shell's notice and for a screen that must take something away or
+ * open nothing. Only the shell writes it. A screen entered while the notice is up reads the same value.
  */
-export const SESSION_ENDED_EVENT = 'backoffice:session-ended';
+let shown: SessionEnd | null = null;
+const listeners = new Set<() => void>();
 
-/** The end the shell shows now, or null. */
-export function useSessionEnd(): SessionEnd | null {
-  const [ended, setEnded] = useState<SessionEnd | null>(null);
-  useEffect(() => {
-    const onEnded = (event: Event) => setEnded((event as CustomEvent<SessionEnd | null>).detail);
-    window.addEventListener(SESSION_ENDED_EVENT, onEnded);
-    return () => window.removeEventListener(SESSION_ENDED_EVENT, onEnded);
-  }, []);
-  return ended;
+export function showSessionEnd(end: SessionEnd | null) {
+  if (shown === end) return;
+  shown = end;
+  for (const listener of listeners) listener();
 }
+
+export const shownSessionEnd = () => shown;
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+export const useSessionEnd = () => useSyncExternalStore(subscribe, shownSessionEnd, () => null);

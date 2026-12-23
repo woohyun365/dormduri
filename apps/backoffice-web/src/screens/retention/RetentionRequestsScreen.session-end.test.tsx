@@ -44,10 +44,11 @@ function respond(status: number, body: unknown) {
   });
 }
 
+/** The shell and the screen of the page; without a request, another page of the console. */
 function view(
-  selected: DisclosureRequest,
+  selected: DisclosureRequest | null,
   absoluteRemainingMs = 8 * HOURS,
-  requests: readonly DisclosureRequest[] = [selected],
+  requests: readonly DisclosureRequest[] = selected ? [selected] : [],
 ) {
   return (
     <>
@@ -55,17 +56,19 @@ function view(
         idleRemainingMs={IDLE_TIMEOUT_MS}
         absoluteRemainingMs={absoluteRemainingMs}
       />
-      <RetentionRequestsScreen
-        requests={requests}
-        selected={selected}
-        accounts={null}
-        self={{ id: OFFICER_ID, displayName: '보존 담당 운영자' }}
-        canRequest
-        canApprove={false}
-        status={null}
-        nextPage={null}
-        renderedAt={RETENTION_NOW}
-      />
+      {selected ? (
+        <RetentionRequestsScreen
+          requests={requests}
+          selected={selected}
+          accounts={null}
+          self={{ id: OFFICER_ID, displayName: '보존 담당 운영자' }}
+          canRequest
+          canApprove={false}
+          status={null}
+          nextPage={null}
+          renderedAt={RETENTION_NOW}
+        />
+      ) : null}
     </>
   );
 }
@@ -235,23 +238,23 @@ describe('RetentionRequestsScreen after the session ended', () => {
 
   // The API may still open it when the operator logged in again in another window: the approval would be used up and its
   // result taken away at once.
-  it.each([
-    ['an end the API knows of', 8 * HOURS, ends[2]![2]],
-    ['8 hours after the login', 5 * 60_000, ends[1]![2]],
-  ])('opens nothing after %s and says what to do', async (_, absoluteRemainingMs, end) => {
-    render(view(approvedDisclosureRequest, absoluteRemainingMs));
-    fireEvent.click(screen.getByRole('button', { name: '보존 정보 열기' }));
-    const dialog = screen.getByRole('alertdialog', { name: '보존 정보 열기' });
-    act(end);
+  it.each(ends)(
+    'opens nothing after %s and says what to do',
+    async (_, absoluteRemainingMs, end) => {
+      render(view(approvedDisclosureRequest, absoluteRemainingMs));
+      fireEvent.click(screen.getByRole('button', { name: '보존 정보 열기' }));
+      const dialog = screen.getByRole('alertdialog', { name: '보존 정보 열기' });
+      act(end);
 
-    const words = '접속이 끝나 지금은 열 수 없습니다. 다시 로그인한 뒤 여세요.';
-    expect(dialog).toHaveTextContent(words);
-    expect(within(dialog).getByRole('button', { name: '열기' })).toBeDisabled();
-    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
-    expect(screen.getByRole('region', { name: /^보존 정보 열람/u })).toHaveTextContent(words);
-    expect(screen.getByRole('button', { name: '보존 정보 열기' })).toBeDisabled();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+      const words = '접속이 끝나 지금은 열 수 없습니다. 다시 로그인한 뒤 여세요.';
+      expect(dialog).toHaveTextContent(words);
+      expect(within(dialog).getByRole('button', { name: '열기' })).toBeDisabled();
+      fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+      expect(screen.getByRole('region', { name: /^보존 정보 열람/u })).toHaveTextContent(words);
+      expect(screen.getByRole('button', { name: '보존 정보 열기' })).toBeDisabled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('says it once when the opening itself finds the session gone', async () => {
     fetchMock.mockImplementation(async () => respond(401, { error: { code: 'session_required' } }));
@@ -266,14 +269,32 @@ describe('RetentionRequestsScreen after the session ended', () => {
     expect(within(dialog).getByRole('button', { name: '열기' })).toBeDisabled();
   });
 
-  it('still opens after 15 minutes without activity: the answer shows that the session lives', async () => {
-    fetchMock.mockResolvedValue(respond(200, chatDisclosure));
-    render(view(approvedDisclosureRequest));
+  it('opens nothing past the 8 hours either when the 15 minutes ran out first', () => {
+    render(view(approvedDisclosureRequest, IDLE_TIMEOUT_MS + 5 * 60_000));
     act(() => void vi.advanceTimersByTime(IDLE_TIMEOUT_MS));
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(5 * 60_000));
+
+    expect(screen.getByRole('button', { name: '보존 정보 열기' })).toBeDisabled();
+  });
+
+  it.each(ends)('opens nothing on a screen entered after %s', (_, absoluteRemainingMs, end) => {
+    const { rerender } = render(view(null, absoluteRemainingMs, []));
+    act(end);
+    // The shell stays over a move to another page, and its notice with it.
+    rerender(view(approvedDisclosureRequest, absoluteRemainingMs));
+
+    expect(screen.getByRole('link', { name: '다시 로그인' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '보존 정보 열기' })).toBeDisabled();
+  });
+
+  it('opens again after the page is read again within the session', async () => {
+    fetchMock.mockResolvedValue(respond(200, chatDisclosure));
+    const { rerender } = render(view(approvedDisclosureRequest));
+    act(() => void vi.advanceTimersByTime(IDLE_TIMEOUT_MS));
+    expect(screen.getByRole('button', { name: '보존 정보 열기' })).toBeDisabled();
+    rerender(view(approvedDisclosureRequest, 7 * HOURS));
     await openOnce();
 
-    expect(screen.queryByRole('alert')).toBeNull();
     expect(result()).toHaveTextContent(SECRET);
   });
 

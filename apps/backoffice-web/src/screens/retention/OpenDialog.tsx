@@ -15,7 +15,7 @@ export function OpenDialog({
 }: {
   readonly request: DisclosureRequest;
   readonly pending: boolean;
-  /** The session ended and only a new login brings it back: nothing opens. */
+  /** The shell says that the session ended: nothing opens until the page is read again. */
   readonly sessionOver: boolean;
   readonly failure: ResultMessage | null;
   readonly onOpen: () => void;
