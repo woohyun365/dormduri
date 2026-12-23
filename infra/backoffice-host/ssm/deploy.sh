@@ -140,8 +140,24 @@ write_record() {
 
 # host 안 smoke(D-BF2·D-BF4): 고정 origin의 Host만 화면을 받고 다른 Host는 421, 상태 변경 BFF는 다른 Origin을 403으로 거부하고
 # 고정 origin의 header는 그대로 넘긴다(port를 포함한 Host가 BFF에 닿는다), API metric은 token이 있을 때만 열린다. DB URL 셋은
-# 각자 LOGIN user의 권한만 갖는다. 그리고 묶음이 host에 publish한 것이 127.0.0.1:4300 하나뿐이다. ingress resolver는 Web 주소를
+# 각자 LOGIN user의 권한만 갖는다. 메일 주소를 찾는 비밀은 사용자 API와 같다. 그리고 묶음이 host에 publish한 것이 127.0.0.1:4300 하나뿐이다. ingress resolver는 Web 주소를
 # 10초 cache하므로 첫 확인은 30초까지 다시 본다.
+# 조회 비밀 확인: 메일 주소의 HMAC 비밀이 사용자 API와 다르면 코드 메일 조회가 오류 없이 늘 비어 보이므로, 저장된 값 하나와 비교한
+# 결과를 `LOOKUP_KEY <결과>` 줄로 낸다. match(같음)·unverified(비교할 로그인 기록이 없음)·skipped(이 명령이 없는 옛 image)는 이어 가고
+# mismatch(다름)·failed(확인하지 못함)는 smoke 실패다. 명령의 표준 출력은 정한 낱말만 옮기고 나머지는 host log에도 쓰지 않는다.
+lookup_key_check() {
+  local result
+  result=$(docker compose -p "${project}" -f "${fragment}" exec -T backoffice-api sh -c '
+if [ ! -f dist/cli/lookup-key-check.js ]; then
+  echo "{\"result\":\"skipped\"}"
+  exit 0
+fi
+exec ./entrypoint.sh node dist/cli/lookup-key-check.js
+' 2>>"${log}" | sed -n 's/.*"result":"\([a-z]*\)".*/\1/p' | tail -n 1) || true
+  case "${result}" in match | unverified | skipped | mismatch) ;; *) result=failed ;; esac
+  say "LOOKUP_KEY ${result}"
+  [ "${result}" != mismatch ] && [ "${result}" != failed ]
+}
 http_code() { curl -sS -o /dev/null -w '%{http_code}' --max-time 5 "$@" 2>>"${log}" || printf '000'; }
 host_smoke() {
   local origin=http://localhost:4300 url=http://127.0.0.1:4300 code attempt container containers published
@@ -181,6 +197,7 @@ if [ ! -f dist/cli/database-login-smoke.js ]; then
 fi
 exec ./entrypoint.sh node dist/cli/database-login-smoke.js
 ' || { say "SMOKE database"; return 1; }
+  lookup_key_check || { say "SMOKE lookup-key"; return 1; }
   # container ID는 공백이 없어 단어로 나눈다(document는 sh -n 검사도 지나야 해 process substitution을 쓰지 않는다).
   containers=$(docker ps -q --filter "label=com.docker.compose.project=${project}" 2>>"${log}")
   for container in ${containers}; do

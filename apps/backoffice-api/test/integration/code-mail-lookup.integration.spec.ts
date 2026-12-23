@@ -5,6 +5,7 @@ import {
   backofficeUserDetailResponseSchema,
 } from '@repo/shared/backoffice';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { runLookupKeyCheck } from '../../src/platform/database/lookup-key-check.js';
 import {
   bearer,
   bootstrapOwner,
@@ -208,6 +209,37 @@ describe('code mail lookup', () => {
     // The lookup itself does not say that the address has a member, so its row does not either.
     await lookup({ email, purpose: PURPOSE }).expect(200);
     expect((await audits())[1]).toEqual(audit(1));
+  });
+
+  it('lets the deploy compare its key with the hash of the newest login, on the same grants', async () => {
+    const check = (secret: string, keyVersion = 'v1') =>
+      runLookupKeyCheck(sandbox.runtimeUrl, { secret, keyVersion });
+    const login = async (secret: string, minutesAgo: number, withdrawn = false) => {
+      const id = randomUUID();
+      const email = address().toLowerCase();
+      await sandbox.admin.query(
+        `INSERT INTO ${sandbox.table('UserAccount')} ("id", "email", "emailNormalized", "deletedAt") VALUES ($1, $2, $2, $3)`,
+        [id, email, withdrawn ? new Date() : null],
+      );
+      await sandbox.admin.query(
+        `INSERT INTO ${sandbox.table('AuthSecurityEvent')} ("id", "type", "targetUserId", "emailHash", "createdAt")
+         VALUES ($1, 'LOGIN_SUCCESS', $2, $3, now() - make_interval(mins => $4))`,
+        [
+          randomUUID(),
+          id,
+          hashAuthPersistenceDimension('subject', email, secret, 'v1'),
+          minutesAgo,
+        ],
+      );
+    };
+    await expect(check('shared')).resolves.toBe('unverified');
+    await login('before', 20);
+    await login('shared', 10);
+    // The address of a withdrawn member is no longer the one that was hashed.
+    await login('withdrawn', 0, true);
+    await expect(check('shared')).resolves.toBe('match');
+    await expect(check('before')).resolves.toBe('mismatch');
+    await expect(check('shared', 'v2')).resolves.toBe('unverified');
   });
 
   it('refuses a role without the member permission and a request without an email or a fixed purpose', async () => {

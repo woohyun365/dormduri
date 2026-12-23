@@ -8,7 +8,7 @@
 #   backoffice-api|backoffice-web|backoffice-ingress=sha256:...   앱 image digest 셋
 #   backoffice-observability-config=sha256:...  관측 설정 image digest(Alloy 설정과 Alloy image 판 조각, 형식 2부터)
 #   fragment=<절대 경로>                       그 release를 띄운 compose 사본
-#   secretRelease=<id>                        secret release(API 파일 넷과 Alloy 파일 셋)
+#   secretRelease=<id>                        secret release(API 파일과 Alloy 파일, 이름은 secret contract)
 #   document=<이름>, documentSource=<sha256>  그 release를 띄운 document와 원본 hash
 # Alloy는 관측 설정 image를 펼친 /opt/dormduri/observability/config/<digest>/alloy를 읽는다. 옛 기록으로 띄운 묶음(앱 image만
 # 되돌린 관측 설정 줄 없는 옛 묶음)은 지금 관측 설정을 그대로 쓴다(그 기록에는 관측 설정 줄이 없다).

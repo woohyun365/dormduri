@@ -46,14 +46,14 @@ Document 원본은 [`infra/backoffice-host/ssm/deploy.sh`](../../backoffice-host
 1. 입력 검사(action·digest 넷: 앱 image 셋과 백오피스 관측 설정 image, exit 2)와 host lock(`/opt/dormduri/state/lock`, 다른 실행이 잡았으면 exit 75). 첫 owner 등록 code
    document도 같은 lock을 쓴다.
 2. [Docker Engine 하한](#docker-engine-하한) 확인. 하한 밖이면 image를 받기 전에 exit 2로 멈춘다.
-3. 세 image를 digest로 받고 Secrets Manager `/dormduri/production/backoffice`를 꺼내 key 열을 UID 10001 소유 0400
+3. 세 image를 digest로 받고 Secrets Manager `/dormduri/production/backoffice`를 꺼내 key 열둘을 UID 10001 소유 0400
    release(디렉터리 0500)로, Alloy가 읽는 셋(metrics token, 수신 주소·token)을 root 소유 0400 사본으로 설치한다. API container는
-   그 가운데 여덟 파일만 파일 단위로 mount한다. 여기까지 실패하면 지금 묶음은 그대로 돈다.
+   그 가운데 열 파일만 파일 단위로 mount한다. 여기까지 실패하면 지금 묶음은 그대로 돈다.
 4. 새 release 디렉터리(compose·기록)로 세 service를 `up --wait`한 뒤 host 안 smoke를 본다: Host `localhost:4300`의
    `/login` 200, 다른 Host(`127.0.0.1:4300`) 421, 다른 Origin의 BFF 상태 변경 403과 고정 origin header의 통과, API metrics가 token이
    있을 때만 열림, 묶음이 host에 publish한 것이 `127.0.0.1:4300` 하나뿐, API container 안에서 DB URL 셋이 각자의 LOGIN user로
    접속해 허용 읽기 하나가 되고 거부 읽기 하나가 막힘(`dist/cli/database-login-smoke.js`, 읽기 전용이고 행을 읽지 않음). 이 명령이
-   없는 옛 image로 되돌릴 때는 DB 접속 확인을 건너뛴다.
+   없는 옛 image로 되돌릴 때는 DB 접속 확인을 건너뛴다. 이어서 [조회 비밀 확인](#조회-비밀-확인)을 한다.
 5. 실패하면 직전 묶음으로 다시 띄우고(`reason=rolled-back-to-current`), 직전이 없으면 세 service를 내린 채 둔다
    (`reason=entered-maintenance`, 운영자 접속 닫힘). 성공하면 기록(`current`·`previous`)을 바꾸고, 관측 설정 image를
    `/opt/dormduri/observability/config/<digest>/`에 펼쳐 그 판 조각(`compose.images.yml`)으로 Alloy를 다시 띄운다(fail-open, 실패는
@@ -103,7 +103,7 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
    배포하기 전에 deploy document를 갱신한다. `secret_bundle.py`를 바꾼 PR은 API document·host 도구 document와 백오피스
    deploy document를 함께 바꾸므로 셋을 함께 갱신하고, host 도구 document는 API 배포 전에 user host에 보낸다
    ([Host 도구 document](./api-stage-deploy.md#host-도구-document)).
-5. Secrets Manager `/dormduri/production/backoffice`의 key 열이 [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와
+5. Secrets Manager `/dormduri/production/backoffice`의 key 열둘이 [Secrets Manager checklist](../../aws/secrets-manager-checklist.md)와
    같다. Key 목록이 바뀐 변경이면 key와 4의 deploy document를 같은 때 바꾼다(한쪽만 바뀌면 `secret-invalid`로 멈춘다). 관측 secret 묶음 `/dormduri/production/observability`에 `BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` 둘을 더했고,
    그 token이 백오피스 묶음의 `OBSERVABILITY_INGEST_TOKEN`과 같다. 둘이 없으면 user host 수신 gateway가 모두 거부한다(백오피스
    경보가 오지 않음).
@@ -193,6 +193,33 @@ Admin ingress는 host `127.0.0.1:4300`에만 publish한다. Lightsail 방화벽�
 시험 실행(document를 만들거나 바꾼 뒤): 이 명령이 든 묶음을 배포한 뒤, 활성 owner가 하나일 때 `revoke-owner`를 그 owner의 email로
 보내 exit 2와 `refused-last-owner`를 확인한다. 거절은 아무것도 바꾸지 않고 감사 행과 경보도 남기지 않는다. Owner가 둘 이상이면 이
 시험이 실제 회수가 되므로 보내지 않고, `issue-password-reset`을 owner 한 명의 email로 보내 `refused-another-owner-active`를 확인한다.
+
+## 조회 비밀 확인
+
+코드 메일 조회는 메일 주소를 사용자 API와 같은 HMAC 비밀로 바꿔 찾는다. 비밀이 다르면 오류 없이 늘 요청이 없는 것처럼 보이므로,
+deploy document가 rollout 뒤 API container에서 `dist/cli/lookup-key-check.js`를 돌린다. 백오피스 key version으로 쓰인 가장 최근 로그인
+성공 기록 하나의 저장된 값을, 그 회원의 메일로 다시 계산한 값과 견준다. 읽기 전용이고 메일·회원 id·값을 내지 않는다. 결과는 SSM 출력의
+`LOOKUP_KEY` 줄이다.
+
+| 결과         | 뜻                                           | 할 일                                                                                                  |
+| ------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `match`      | 두 API의 비밀이 같음                         | 없음                                                                                                   |
+| `unverified` | 그 key version으로 쓰인 로그인 기록이 없음   | 배포는 이어진다. 묶음의 key version이 사용자 API와 같은지 보고, 사용자 Web에 로그인한 뒤 다시 배포한다 |
+| `skipped`    | 이 명령이 없는 옛 image로 되돌림             | 없음                                                                                                   |
+| `mismatch`   | 비밀이 다름. `SMOKE lookup-key`로 되돌아감   | 백오피스 묶음의 두 key를 사용자 API 값과 같게 고치고 다시 배포한다                                     |
+| `failed`     | 확인하지 못함. `SMOKE lookup-key`로 되돌아감 | 설정 오류면 이름이 host log에 있다. 아니면 DB 접속과 읽기 권한을 본다                                  |
+
+`AUTH_PERSISTENCE_HMAC_SECRET`·`AUTH_PERSISTENCE_HMAC_KEY_VERSION`을 백오피스 묶음에 처음 넣거나 바꿀 때:
+
+1. 그 commit의 API 배포를 먼저 승인한다(읽기 권한 행을 적용한다).
+2. 백오피스 deploy 승인 전에 `/dormduri/production/backoffice` 묶음의 두 key를 사용자 API가 쓰는 값과 같게 넣는다. 값은 화면·저장소·기록에
+   내지 않는다.
+3. 같은 때 그 commit의 `dormduri-backoffice-deploy` document를 새 버전으로 만들고 기본으로 둔다. 2와 3 가운데 하나만 한 동안의
+   deploy·rollback은 `secret-invalid`로 멈추고 돌고 있는 백오피스는 그대로다.
+4. 사용자 Web에 자기 계정으로 한 번 로그인해 견줄 기록을 만든 뒤 백오피스 deploy를 승인하고 `LOOKUP_KEY` 줄을 본다.
+
+두 key가 없던 앞 판 document로 되돌릴 때는 두 key를 묶음에서 먼저 뺀다. 비밀을 바꿀 때는 두 묶음을 같은 release에서 함께 바꾸고 key
+version을 올린다. 바꾼 뒤 7일 동안은 앞 비밀로 쓰인 코드 요청이 조회에 나오지 않으므로 바꾼 날을 단계 이슈에 남긴다.
 
 ## 대기 실행
 

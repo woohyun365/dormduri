@@ -10,7 +10,7 @@ P1=$(pair 1)
 required_files=$(python3 -I -c 'import json; print(len(json.load(open("/work/contract.json"))["requiredFiles"]))')
 count() { find "$1" -mindepth 1 -maxdepth 1 "${@:2}" 2>/dev/null | wc -l | tr -d ' '; }
 run() {
-  local name=$1 script=$2 code current previous running up perms obs obsrec pulled published arg
+  local name=$1 script=$2 code current previous running up perms obs obsrec pulled published lookup arg
   local -a argv=()
   shift 2
   # DOCKERD_ARGV=<flag>는 document shell의 명령줄에 붙는다. 가짜 pidof(PIDOF_DOCKERD=parent)가 그 shell을 dockerd처럼 내므로
@@ -51,9 +51,11 @@ run() {
       && [ "$(count "${secrets}/observability/${release}" -type f -user 0 -perm 0400)" = 3 ] && perms=yes
   fi
   published=$(count /opt/dormduri/releases/backoffice -type d)
-  printf 'case=%s exit=%s current=%s previous=%s running=%s up=%s pulled=%s obs=%s obsrec=%s perms=%s releases=%s secretreleases=%s obsdirs=%s out=%s\n' \
+  # 묶음을 올릴 때마다 낸 조회 비밀 확인 결과를 차례로 잇는다(되돌림까지 두 번 올리면 둘).
+  lookup=$(sed -n 's/.* LOOKUP_KEY //p' /tmp/out | paste -sd, -)
+  printf 'case=%s exit=%s current=%s previous=%s running=%s up=%s pulled=%s obs=%s obsrec=%s perms=%s releases=%s secretreleases=%s obsdirs=%s lookup=%s out=%s\n' \
     "${name}" "${code}" "${current}" "${previous}" "${running}" "${up}" "${pulled}" "${obs}" "${obsrec}" "${perms}" \
-    "${published}" "$(count "${secrets}/releases" -type d)" "$(count /opt/dormduri/observability/config -type d)" \
+    "${published}" "$(count "${secrets}/releases" -type d)" "$(count /opt/dormduri/observability/config -type d)" "${lookup:-none}" \
     "$(result_line /tmp/out)"
 }
 # 관측 설정 digest는 기본 c이고, 뒤에 붙인 SSM_backofficeObservabilityConfigDigest가 이긴다(env는 마지막 값을 쓴다).
@@ -135,6 +137,11 @@ deploy database-smoke-failure-rolls-back deploy 7 BAD_DATABASE=7
 deploy database-smoke-skipped-on-legacy-rollback deploy 7 BAD_DATABASE=7 NO_DATABASE_SMOKE=5
 deploy database-smoke-first-deploy deploy 7 NO_DATABASE_SMOKE=5
 deploy database-smoke-skipped-on-legacy-rollback-action rollback 5 NO_DATABASE_SMOKE=5
+# 조회 비밀 확인: 사용자 API와 다르거나 확인하지 못하면 직전 묶음으로 되돌린다. 비교할 기록이 없거나 그 명령이 없던 옛 image면 이어 간다.
+deploy lookup-key-mismatch-rolls-back deploy 7 LOOKUP_KEY=7:mismatch NO_LOOKUP_KEY=5
+deploy lookup-key-failed-rolls-back deploy 7 LOOKUP_KEY=7:failed
+deploy lookup-key-crash-rolls-back deploy 7 LOOKUP_KEY=7:crash
+deploy lookup-key-unverified-deploys deploy 7 LOOKUP_KEY=7:unverified
 # 누설: 가짜 secret 값은 어디에도, 1회용 code는 그것을 낸 document의 SSM 출력 밖(배포 출력·표준 오류·host log·명령 인자)에 없어야 한다.
 leak=no
 grep -q fakesecretvalue /tmp/seen /opt/dormduri/state/*.log 2>/dev/null && leak=yes

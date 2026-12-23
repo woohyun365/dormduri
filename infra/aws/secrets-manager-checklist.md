@@ -36,7 +36,7 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
 | `/dormduri/production/api/runtime`   | `apps/api/docker/secret-mount.contract.json`의 `requiredFiles` 29개, 선택 `optionalFiles`(`SENTRY_DSN`)                                         | host role(API 배포 document, restore drill) |
 | `/dormduri/production/api/migration` | `MIGRATION_DATABASE_URL`                                                                                                                        | host role(migrate one-off, restore drill)   |
 | `/dormduri/production/observability` | `SLACK_ALERT_WEBHOOK_URL`, `GRAFANA_ADMIN_PASSWORD`, 선택 `SLACK_OPERATIONS_WEBHOOK_URL`·`BACKOFFICE_HOST_PRIVATE_IP`·`BACKOFFICE_INGEST_TOKEN` | host role(관측 배포)                        |
-| `/dormduri/production/backoffice`    | `apps/backoffice-api/docker/secret-mount.contract.json`의 `requiredFiles` 10개                                                                  | 백오피스 host role(백오피스 배포 document)  |
+| `/dormduri/production/backoffice`    | `apps/backoffice-api/docker/secret-mount.contract.json`의 `requiredFiles` 12개                                                                  | 백오피스 host role(백오피스 배포 document)  |
 | RDS 관리 master secret(이름은 RDS)   | master user                                                                                                                                     | 사람(break-glass)만                         |
 
 - 각 묶음의 `SecretString`은 key를 이름으로 갖는 JSON object다. 값은 비어 있지 않은 문자열이다.
@@ -79,7 +79,9 @@ credential이고, host 갱신 timer가 읽기 전용 mount 디렉터리에 바�
   `BACKOFFICE_METRICS_BEARER_TOKEN`(32자 이상, 백오피스 Alloy가 같은 값으로 긁는다), `OBSERVABILITY_INGEST_URL`(`http://<user host
 사설 IP>:9480`, 공개 저장소에 두지 않음), `OBSERVABILITY_INGEST_TOKEN`(위 관측 묶음 token과 같음),
   `RETENTION_OPEN_KEYS_JSON`(보존 봉투를 여는 용도별 개인키 목록), `RETENTION_IDENTITY_HMAC_KEY_BASE64`·
-  `RETENTION_IDENTITY_HMAC_KEY_VERSION`(runtime 묶음의 같은 이름 값과 같아야 이메일로 식별 anchor를 찾는다).
+  `RETENTION_IDENTITY_HMAC_KEY_VERSION`(runtime 묶음의 같은 이름 값과 같아야 이메일로 식별 anchor를 찾는다),
+  `AUTH_PERSISTENCE_HMAC_SECRET`·`AUTH_PERSISTENCE_HMAC_KEY_VERSION`(사용자 API가 쓰는 값과 같아야 메일 주소로 코드 요청을 찾는다. 다르면
+  백오피스 배포의 [조회 비밀 확인](../release/runbooks/backoffice-stage-deploy.md#조회-비밀-확인)이 실패한다. 바꿀 때는 두 묶음을 같은 release에서 함께 바꾼다).
 - `RETENTION_OPEN_KEYS_JSON`은 용도 이름을 key로, 그 용도의 오프라인 사본 `offline/<용도>.open-keys.json` 배열을 값으로 갖는 JSON
   object 한 줄이다. 용도 일곱(`IDENTITY`·`CHAT_BODY`·`NICKNAME_AUDIT`·`ACADEMIC_IDENTITY_AUDIT`·`SEASON_PROFILE_HISTORY`·
   `MATCH_HISTORY`·`AUTH_SECURITY_RECORD`)이 모두 있어야 하고 하나라도 빠지거나 비면 백오피스 API가 뜨지 않는다. 옛 대칭 key

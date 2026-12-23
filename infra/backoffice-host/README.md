@@ -30,8 +30,8 @@ infra/backoffice-host/
 - Network는 고정 subnet 넷이다: `backoffice-publish`(10.217.20.0/28, ingress의 publish), `backoffice-front`(10.217.21.0/28,
   internal, ingress↔Web), `backoffice-app`(10.217.22.0/28, internal, Web↔API), `backoffice-egress`(10.217.23.0/28, API·one-off·
   Alloy의 RDS·AWS·user host 수신 경로). User host 대역(10.217.10~12.0/28)·Docker 기본 pool·AWS 기본 VPC와 겹치지 않는다.
-- Secret은 Secrets Manager `/dormduri/production/backoffice` 하나를 host role이 꺼내 release마다 파일로 둔다: key 열
-  (`/opt/dormduri/secrets/backoffice/releases/<release>`, UID 10001 소유 0400, 디렉터리 0500, API container는 그 가운데 여덟만 파일 단위로
+- Secret은 Secrets Manager `/dormduri/production/backoffice` 하나를 host role이 꺼내 release마다 파일로 둔다: key 열둘
+  (`/opt/dormduri/secrets/backoffice/releases/<release>`, UID 10001 소유 0400, 디렉터리 0500, API container는 그 가운데 열만 파일 단위로
   mount)과 Alloy가 읽는 셋의 사본(metrics token, 수신 주소·token, `.../observability/<release>`, root 소유 0400). contract는 `apps/backoffice-api/docker/secret-mount.contract.json`이다.
 - Host 경로: `/opt/dormduri/state`(root 0700, 기록 `current`·`previous`·lock·host log, Alloy가 mount하는 설정 디렉터리 목록
   `observability`), `/opt/dormduri/releases/backoffice/<release>`(compose·기록 사본. `recordFormat=2` 전 release는 옆 `alloy/`에 Alloy 설정),
@@ -44,7 +44,7 @@ infra/backoffice-host/
   `action` 둘 가운데 하나와 email, Owner만 보낸다. [앱 밖 owner 명령](../release/runbooks/backoffice-stage-deploy.md#앱-밖-owner-명령)).
   세 document는 같은 host lock을 쓴다. Deploy document는
   Docker Engine 하한(28, iptables backend, loopback 보호를 끄는 설정 없음)을 먼저 보고, rollout 뒤 host 안 smoke(API 안의 DB 접속
-  확인 포함)가 실패하면 직전 묶음으로 되돌린다.
+  확인과 [조회 비밀 확인](../release/runbooks/backoffice-stage-deploy.md#조회-비밀-확인) 포함)가 실패하면 직전 묶음으로 되돌린다.
 - 검사: compose 계약 `infra/backoffice-host/scripts/compose-contract.mjs`(publish 한 줄·hardening·network·secret mount, validate-compose가
   실제 render에 적용), document 실행 harness `ssm-document-runtime.mjs`, admin ingress runtime smoke `ingress-smoke.mjs`, workflow 계약
   `backoffice-cd-contract.test.mjs`.
