@@ -13,6 +13,7 @@ import {
   bootstrapOwner,
   inviteOperator,
   loginWithPasskey,
+  reauthenticate,
   startBackofficeTestApp,
   type BackofficeTestApp,
   type RegisteredOperator,
@@ -330,23 +331,26 @@ describe('backoffice nickname review', () => {
         `SELECT "updatedAt" FROM ${sandbox.table('ModerationTerm')} WHERE "id" = $1`,
         [termId],
       );
-      // The word list write reads and writes in a serializable transaction, then checks every nickname itself.
-      let turnedOff: Promise<unknown> = Promise.resolve();
-      beforeRecheckCommits(async () => {
-        turnedOff = (async () => {
-          await test.prisma.serializable(async (tx) => {
-            await tx.moderationTerm.updateMany({
-              where: { id: termId, updatedAt: rows[0]!.updatedAt },
-              data: { isActive: false },
-            });
-          });
-          await postRecheck().expect(200);
-        })();
-        await turnedOff;
+      await reauthenticate(test, support);
+      // The operator turns the word off while the check still has to commit. The write runs a check of its own.
+      const turnedOff = vi.fn(async () => {
+        await test.http
+          .put(`/moderation/terms/${termId}`)
+          .set(bearer(support.token))
+          .send({
+            category: 'BLOCKED_TEXT',
+            matchMode: 'INCLUDES',
+            surface: 'ALL',
+            isActive: false,
+            expectedUpdatedAt: rows[0]!.updatedAt.toISOString(),
+            reason: 'FALSE_POSITIVE',
+          })
+          .expect(200);
       });
+      beforeRecheckCommits(turnedOff);
 
       await recheck();
-      await turnedOff;
+      expect(turnedOff).toHaveBeenCalledTimes(1);
       expect(await data.statuses(userId)).not.toContain('OPEN');
     });
 
