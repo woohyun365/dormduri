@@ -83,6 +83,33 @@ describe('code mail lookup', () => {
     );
   });
 
+  it('gives two requests for the same purpose the result of their own mail', async () => {
+    const [later, earlier] = [ago(30), ago(300)];
+    const sent = (verificationCodeId: string, status: string) => ({
+      verificationCodeId,
+      status,
+      attemptCount: 1,
+      providerErrorCategory: null,
+      completedAt: null,
+    });
+    const { tx } = client({
+      requests: [
+        { purpose: 'SIGNUP', createdAt: later },
+        { purpose: 'SIGNUP', createdAt: earlier },
+      ],
+      codes: [
+        { id: 'code-later', purpose: 'SIGNUP', issuedAt: later },
+        { id: 'code-earlier', purpose: 'SIGNUP', issuedAt: earlier },
+      ],
+      mails: [sent('code-earlier', 'SENT'), sent('code-later', 'PENDING')],
+    });
+    const { requests } = await readCodeMail(tx, SUBJECT, LIMITS, NOW);
+    expect(requests.items.map(({ requestedAt, mail }) => [requestedAt, mail?.status])).toEqual([
+      [later, 'PENDING'],
+      [earlier, 'SENT'],
+    ]);
+  });
+
   it('reads the last seven days of one address and says when older requests are left out', async () => {
     const requests = Array.from({ length: CODE_MAIL_REQUEST_LIMIT + 1 }, (_, index) => ({
       purpose: 'SIGNUP',
