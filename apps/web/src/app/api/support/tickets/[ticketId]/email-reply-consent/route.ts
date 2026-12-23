@@ -6,15 +6,10 @@ import {
   resolveBffRouteParams,
   type BffRouteContext,
 } from '@/app/api/_bff/forward';
-import { refuseForeignOrigin } from '@/app/api/_bff/request-origin';
 
 type SupportTicketRouteContext = BffRouteContext<{ ticketId: string }>;
 
-// The member's cookie rides along, so a change asked from another site or origin is refused before it reaches the API.
 export async function PATCH(request: NextRequest, context: SupportTicketRouteContext) {
-  const refusal = refuseForeignOrigin(request);
-  if (refusal) return refusal;
-
   const { ticketId } = await resolveBffRouteParams(context);
   return forwardValidatedBffRequest({
     request,

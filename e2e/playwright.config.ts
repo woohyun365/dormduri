@@ -70,6 +70,8 @@ export default defineConfig({
       cwd: '../apps/web',
       env: {
         API_URL: `http://127.0.0.1:${USER_API_PORT}`,
+        // The BFF refuses a write whose Origin is not the app's own address.
+        WEB_APP_URL: USER_WEB_URL,
         DORMDURI_LEGAL_LAST_SUCCESS_DIR: E2E_LEGAL_LAST_SUCCESS_DIR,
         // The harness has no ingress, so the ticket response sends the browser to the API's own port for the socket.
         DORMDURI_REALTIME_SOCKET_ORIGIN: `http://127.0.0.1:${USER_API_PORT}`,

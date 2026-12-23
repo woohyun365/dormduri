@@ -74,6 +74,25 @@ describe('NoticeWindow', () => {
     expect(said.onClose).not.toHaveBeenCalled();
   });
 
+  it('says the notices passed before the last one was set aside for good, as "닫기" does (Owner 2026-12-23)', () => {
+    const said = open(three);
+    press(copy.next);
+    press(copy.next);
+    press(copy.hide);
+    expect(said.onHide).toHaveBeenCalledExactlyOnceWith('c');
+    expect(said.onClose).toHaveBeenCalledExactlyOnceWith(['a', 'b']);
+    expect(said.onDismiss).not.toHaveBeenCalled();
+  });
+
+  it('says only the notices still in the window when several are set aside for good', () => {
+    const said = open(three);
+    press(copy.hide);
+    press(copy.next);
+    press(copy.hide);
+    expect(said.onHide.mock.calls).toEqual([['a'], ['c']]);
+    expect(said.onClose).toHaveBeenCalledExactlyOnceWith(['b']);
+  });
+
   it('says which notice the link opened', () => {
     const said = open(three);
     press(copy.next);
