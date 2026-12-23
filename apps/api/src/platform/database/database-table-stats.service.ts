@@ -33,6 +33,7 @@ export const DATABASE_MAINTENANCE_TABLES = [
   'AuthMailOutboxEvent',
   'ChatRealtimeOutboxEvent',
   'NotificationOutboxEvent',
+  'NotificationMailOutboxEvent',
   'AuthSecurityEvent',
   'AuthSession',
   'LoginAttempt',

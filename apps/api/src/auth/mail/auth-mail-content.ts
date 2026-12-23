@@ -1,3 +1,9 @@
+import {
+  MAIL_SITE_LABEL,
+  type MailContent,
+  type MailSummary,
+} from '../../platform/mail/mail-content.js';
+
 // The content of the auth mails, shared by the code card HTML and the text part. The
 // verification mails and the password change notice carry no link; the revision notice carries the
 // one link to the new version when the document has a public page, and no link otherwise. The
@@ -26,28 +32,6 @@ export type AuthMailInput =
       /** The new version's public address, or null for a document without a public page. */
       versionUrl: string | null;
     };
-
-export type AuthMailCode = { label: string; value: string; expiry: string };
-
-export type AuthMailAction = { label: string; url: string };
-
-export type AuthMailSummary = { lead: string | null; heading: string | null; items: string[] };
-
-export type AuthMailContent = {
-  subject: string;
-  /** Inbox preview line. It never carries the code. */
-  preheader: string;
-  title: string;
-  lead: string[];
-  code: AuthMailCode | null;
-  summary: AuthMailSummary | null;
-  action: AuthMailAction | null;
-  safety: string[];
-  footer: string[];
-};
-
-export const AUTH_MAIL_SERVICE_NAME = '돔두리';
-export const AUTH_MAIL_SITE_LABEL = 'dormduri.com';
 
 const NOT_REQUESTED = '본인이 요청하지 않았다면 이 메일을 무시해 주세요.';
 // The change code is asked for from a signed-in session, so a request nobody made means someone else is signed in
@@ -92,7 +76,7 @@ const VERIFICATION_MAIL_WORDS = {
   },
 } as const;
 const SUMMARY_MARKER = '주요 변경:';
-const footer = [AUTH_MAIL_SITE_LABEL];
+const footer = [MAIL_SITE_LABEL];
 
 // Whole minutes as 분, otherwise 초.
 export function formatExpiresIn(seconds: number): string {
@@ -120,7 +104,7 @@ export function subjectParticle(name: string): '이' | '가' {
 
 // The Legal screen splits a change summary the same way (text before the marker, then one item per
 // sentence ending in 다.); the words are not changed.
-export function splitChangeSummary(text: string): AuthMailSummary {
+export function splitChangeSummary(text: string): MailSummary {
   const markerAt = text.indexOf(SUMMARY_MARKER);
   if (markerAt < 0) return { lead: text.trim() || null, heading: null, items: [] };
   const lead = text.slice(0, markerAt).trim();
@@ -132,7 +116,7 @@ export function splitChangeSummary(text: string): AuthMailSummary {
   return { lead: lead || null, heading: '주요 변경', items };
 }
 
-export function buildAuthMailContent(input: AuthMailInput): AuthMailContent {
+export function buildAuthMailContent(input: AuthMailInput): MailContent {
   switch (input.kind) {
     case 'SIGNUP_VERIFICATION':
     case 'PASSWORD_RESET_VERIFICATION':
@@ -184,23 +168,4 @@ export function buildAuthMailContent(input: AuthMailInput): AuthMailContent {
       };
     }
   }
-}
-
-// The text part sent with the HTML: the same blocks in order, the revision notice's link when it
-// has one, and the footer.
-export function renderAuthMailText(content: AuthMailContent): string {
-  const blocks: string[][] = [content.lead];
-  if (content.code)
-    blocks.push([`${content.code.label}: ${content.code.value}`, content.code.expiry]);
-  if (content.summary) {
-    const summary: string[] = [];
-    if (content.summary.lead) summary.push(content.summary.lead);
-    if (content.summary.heading) summary.push(`${content.summary.heading}:`);
-    summary.push(...content.summary.items.map((item) => `- ${item}`));
-    blocks.push(summary);
-  }
-  if (content.action) blocks.push([`${content.action.label}: ${content.action.url}`]);
-  if (content.safety.length > 0) blocks.push(content.safety);
-  blocks.push(['--', ...content.footer]);
-  return blocks.map((block) => block.join('\n')).join('\n\n');
 }

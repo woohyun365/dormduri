@@ -116,6 +116,10 @@ NotificationOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 NotificationOutboxEvent,app_readonly,SELECT,-secret -content
 NotificationOutboxEvent,backoffice_runtime,SELECT,id
 NotificationOutboxEvent,backoffice_runtime,INSERT,
+NotificationMailOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
+NotificationMailOutboxEvent,app_readonly,SELECT,-secret -content
+NotificationMailOutboxEvent,backoffice_runtime,SELECT,id
+NotificationMailOutboxEvent,backoffice_runtime,INSERT,
 AuthMailOutboxEvent,app_runtime,SELECT INSERT UPDATE DELETE,
 AuthMailOutboxEvent,retention_worker,SELECT,id targetUserId mailKind status completedAt expiresAt
 AuthMailOutboxEvent,retention_worker,UPDATE,status payloadCiphertext payloadIv payloadAuthTag completedAt updatedAt

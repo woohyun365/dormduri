@@ -70,8 +70,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'the restore replay account file carries each original withdrawal time as a UTC ISO string; the parser only turns that text into a Date and never reads the server wall clock.',
   }),
   entry({
-    path: 'src/auth/adapters/email/ses-credentials-file.ts',
-    owner: 'auth/adapters/email',
+    path: 'src/platform/mail/ses-credentials-file.ts',
+    owner: 'platform/mail',
     category: 'parser',
     rationale:
       'the SES credential file carries its Expiration as an ISO string; the reader parses it into a Date and only compares it to an injectable now whose default is the wall clock.',
@@ -353,6 +353,19 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     owner: 'platform/observability',
     category: 'response-timestamp',
     rationale: 'structured logger emits operational log timestamps for observability only.',
+  }),
+  entry({
+    path: 'src/notifications/mail/notification-mail-dispatcher.service.ts',
+    owner: 'notifications/mail',
+    category: 'date-arithmetic',
+    rationale:
+      'notification mail retry time is derived from the database time or the injected dispatcher now.',
+  }),
+  entry({
+    path: 'src/notifications/mail/notification-mail-outbox.repository.ts',
+    owner: 'notifications/mail',
+    category: 'date-arithmetic',
+    rationale: 'notification mail lease cutoff is derived from explicit dispatcher now input.',
   }),
   entry({
     path: 'src/notifications/outbox/notification-dispatcher.service.ts',

@@ -1047,6 +1047,27 @@ export const RETENTION_MODEL_CATALOGUE = {
       withParent('UserNotification'),
     ],
   },
+  NotificationMailOutboxEvent: {
+    group: 'G20',
+    personalData: true,
+    policyRows: ['DR-R22'],
+    privacyPolicyRows: [INBOX],
+    rules: [
+      {
+        scope: '보냈거나 보내지 않기로 한 알림 메일의 대기열 행',
+        basis: { kind: 'event', event: 'mail-sent' },
+        period: { kind: 'immediate' },
+        action: 'delete',
+        execution: {
+          kind: 'dispatcher',
+          owner: 'notification mail dispatcher',
+          role: 'app_runtime',
+          privileges: ['DELETE'],
+        },
+      },
+      withParent('UserNotification'),
+    ],
+  },
   SocketIoAttachment: {
     group: 'G20',
     personalData: true,
