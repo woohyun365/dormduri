@@ -24,6 +24,7 @@ import {
 } from '../model/supportCopy';
 import {
   inquiryTone,
+  type AppealedRecord,
   type InquiryDetail,
   type InquiryMessage,
   type InquiryPage,
@@ -44,7 +45,7 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its kind, state and day on top,
 // the messages in order (the member's on the brand's weak color), and the way to answer while it is open. An appeal
-// names what it is about, and the sent line says when its result comes. An inquiry the operators asked about says so
+// names what it is about with the way to that record, and the sent line says when its result comes. An inquiry the operators asked about says so
 // above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
 // answer an inquiry refused because it had just been closed stays in its box, and the button carries it into a new
 // inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and off. An inquiry
@@ -52,6 +53,7 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 // with this inquiry's row marked (Owner OUX-Q16).
 export function InquiryDetailScreen({
   inquiry,
+  appealed = null,
   list,
   unreadCount,
   justSent = false,
@@ -66,6 +68,8 @@ export function InquiryDetailScreen({
   palette = 'auto',
 }: {
   inquiry: InquiryRead;
+  /** The record an appeal is about, once it was read; without it the appeal says only its kind. */
+  appealed?: AppealedRecord | null;
   /** The member's inquiries' first page, for the list beside the inquiry from 2xl. */
   list?: LoadState<InquiryPage>;
   unreadCount: number;
@@ -148,7 +152,7 @@ export function InquiryDetailScreen({
               title={inquiry.value.category === 'APPEAL' ? copy.appealSent : copy.sent}
             />
           ) : null}
-          <AppealOfPart inquiry={inquiry.value} />
+          <AppealOfPart inquiry={inquiry.value} record={appealed} />
           <PageSection title={copy.thread}>
             <ol className="flex flex-col gap-3">
               {inquiry.value.messages.map((message, index, all) => (
@@ -182,14 +186,31 @@ export function InquiryDetailScreen({
   );
 }
 
-// What an appeal is about, by its kind. The record itself and the way to it come with the member's safety records.
-function AppealOfPart({ inquiry: { appealOf, appealCategory } }: { inquiry: InquiryDetail }) {
+// What an appeal is about: the record with the way to its page, or only the appeal's kind while the record is not read
+// (and when it cannot be).
+function AppealOfPart({
+  inquiry: { appealOf, appealCategory },
+  record,
+}: {
+  inquiry: InquiryDetail;
+  record: AppealedRecord | null;
+}) {
   if (!appealOf || !appealCategory) return null;
   const label = inquiryDetailCopy.appealOf[appealOf];
+  const kind = appealCategoryLabels[appealCategory];
   return (
     <PageSection title={label}>
       <ItemList label={label}>
-        <ItemRow icon={ShieldAlert} title={appealCategoryLabels[appealCategory]} />
+        {record ? (
+          <ItemRow
+            href={serviceRoute(record.path)}
+            icon={ShieldAlert}
+            title={record.title}
+            description={kind}
+          />
+        ) : (
+          <ItemRow icon={ShieldAlert} title={kind} />
+        )}
       </ItemList>
     </PageSection>
   );

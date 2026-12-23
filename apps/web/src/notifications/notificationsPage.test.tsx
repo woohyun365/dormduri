@@ -47,13 +47,13 @@ function replied(id: string, minute: number, readAt: string | null = null): Rece
     createdAt: at(minute),
   };
 }
-function report(id: string, minute: number): ReceivedNotification {
+function chat(id: string, minute: number): ReceivedNotification {
   return {
     id,
-    kind: 'REPORT_RECEIVED',
-    target: { type: 'REPORT', id: `r-${id}` },
-    payload: { status: 'RECEIVED', occurredAt: at(minute) },
-    sender: { type: 'SYSTEM', displayName: '돔두리' },
+    kind: 'CHAT_THREAD_CREATED',
+    target: { type: 'CHAT_THREAD', id: `c-${id}` },
+    payload: { occurredAt: at(minute) },
+    sender: { type: 'USER', displayName: '민지' },
     subject: null,
     readAt: null,
     createdAt: at(minute),
@@ -188,13 +188,13 @@ describe('the notification inbox', () => {
 
   it('marks a row read from the press, and puts the mark back and says so when it failed', async () => {
     const calls = stubBff({
-      [LIST]: [page([report('a', 2), report('b', 1)])],
+      [LIST]: [page([chat('a', 2), chat('b', 1)])],
       'POST /api/notifications/a/read': [ok({ id: 'a', readAt: at(5) })],
       'POST /api/notifications/b/read': [refused(503, 'X'), ok({ id: 'b', readAt: at(6) })],
     });
     const feed = fakeFeed(2);
     render(<NotificationsPageClient />, { wrapper: feed.wrapper });
-    const [first, second] = await screen.findAllByRole('button', { name: /신고가 접수됐어요/ });
+    const [first, second] = await screen.findAllByRole('button', { name: /새 대화가 시작됐어요/ });
     await waitFor(() => expect(feed.listening()).toBe(2));
     if (!first || !second) throw new Error('two rows expected');
 
@@ -296,13 +296,13 @@ describe('the notification inbox', () => {
   it('sends the member away when marking a row was refused, but not from the page the row opened', async () => {
     const late = Promise.withResolvers<ReturnType<typeof refused>>();
     stubBff({
-      [LIST]: [page([report('a', 2), replied('b', 1)])],
+      [LIST]: [page([chat('a', 2), replied('b', 1)])],
       'POST /api/notifications/a/read': [refused(401, 'AUTH_SESSION_INVALID')],
       'POST /api/notifications/b/read': [late.promise],
       [SESSION]: [ok({ status: 'unauthenticated' }), ok({ status: 'unauthenticated' })],
     });
     const { unmount } = render(<NotificationsPageClient />);
-    fireEvent.click(await screen.findByRole('button', { name: /신고가 접수됐어요/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /새 대화가 시작됐어요/ }));
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/login?next=%2Fnotifications'),
     );

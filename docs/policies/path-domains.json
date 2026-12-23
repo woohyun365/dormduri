@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-22",
-    "basis": "#1414"
+    "date": "2026-12-23",
+    "basis": "#1449"
   },
   "productRoots": [
     "apps/**",
@@ -312,7 +312,13 @@
       "domains": ["notification-inbox"]
     },
     {
-      "globs": ["apps/web/src/social-safety/**"],
+      "globs": [
+        "apps/web/src/social-safety/**",
+        "apps/web/src/safety/**",
+        "apps/web/src/screens/safety/**",
+        "apps/web/src/app/account/records/**",
+        "apps/web/src/app/account/blocks/**"
+      ],
       "domains": ["community-safety", "incident-enforcement"]
     },
     {
@@ -373,7 +379,8 @@
       "globs": [
         "apps/web/src/app/api/blocks/**",
         "apps/web/src/app/api/reports/**",
-        "apps/web/src/app/api/enforcements/**"
+        "apps/web/src/app/api/enforcements/**",
+        "apps/web/src/app/api/records/**"
       ],
       "domains": ["community-safety", "incident-enforcement"]
     },

@@ -1,0 +1,145 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { MeasureDetail, ReportDetail } from '../model/safetyRows';
+import { MeasureDetailScreen } from './MeasureDetailScreen';
+import { ReportDetailScreen } from './ReportDetailScreen';
+
+const report: ReportDetail = {
+  id: 'r3',
+  targetType: 'MATCH_REQUEST',
+  targetLabel: '11월 27일에 받은 요청',
+  reason: 'HATE_OR_DISCRIMINATION',
+  receivedAt: '11월 28일',
+  stage: 'IN_REVIEW',
+  seasonLabel: '2027학년도 1학기 시즌',
+  detail: null,
+  attachmentCount: 0,
+  block: 'none',
+  stages: { RECEIVED: '11월 28일', IN_REVIEW: '11월 29일', RESOLVED: null },
+  result: null,
+  appeal: null,
+};
+
+const resolved: ReportDetail = {
+  ...report,
+  stage: 'RESOLVED',
+  stages: { ...report.stages, RESOLVED: '12월 2일' },
+  result: 'NO_ACTION',
+};
+
+const measure: MeasureDetail = {
+  id: 'e3',
+  action: 'CONTENT_RESTRICTION',
+  reason: 'SPAM_OR_AD',
+  scopeLabel: '2027학년도 1학기 시즌 매칭',
+  start: '12월 10일',
+  end: '12월 24일',
+  active: true,
+  seasonLabel: '2027학년도 1학기 시즌',
+  basis: '광고성 요청을 반복하면 그 시즌 매칭을 2주 제한해요.',
+  appeal: null,
+};
+
+const ready = <T,>(value: T) => ({ status: 'ready', value }) as const;
+
+// A report's page marks its stage and tells a resolved result only in the large, with the appeal against it; a
+// measure's page leads to its appeal or to the appeal written (Owner OUX-Q25, OUX-Q27,
+// docs/policies/incident-enforcement.md).
+describe('ReportDetailScreen', () => {
+  it('marks the stage now and has no result or appeal before the report is resolved', () => {
+    render(<ReportDetailScreen report={ready(report)} unreadCount={0} palette="dark" />);
+
+    const steps = screen.getAllByRole('listitem').filter((item) => item.closest('ol'));
+    expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual([null, 'step', null]);
+    expect(steps[2]).toHaveTextContent('아직이에요');
+    expect(screen.queryByText('처리 결과')).toBeNull();
+    expect(screen.queryByRole('link', { name: '결과에 이의 신청' })).toBeNull();
+    expect(screen.getByText('남긴 설명이 없어요')).toBeVisible();
+  });
+
+  it('leaves out the review of a report resolved without one', () => {
+    const passedOver = { ...resolved, stages: { ...resolved.stages, IN_REVIEW: null } };
+    render(<ReportDetailScreen report={ready(passedOver)} unreadCount={0} />);
+    const steps = screen.getAllByRole('listitem').filter((item) => item.closest('ol'));
+    expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual([null, 'step']);
+    expect(steps[0]).toHaveTextContent('접수됨');
+    expect(steps[1]).toHaveTextContent('처리 완료');
+    expect(screen.queryByText('아직이에요')).toBeNull();
+  });
+
+  it('tells the coarse result of a resolved report and leads to an appeal against it', () => {
+    render(<ReportDetailScreen report={ready(resolved)} unreadCount={0} palette="dark" />);
+
+    expect(screen.getByText('검토했지만 추가 조치는 하지 않았어요')).toBeVisible();
+    expect(screen.getByRole('link', { name: '결과에 이의 신청' })).toHaveAttribute(
+      'href',
+      '/support/inquiries/new?category=APPEAL&appeal=REPORT_RESULT&related=r3',
+    );
+  });
+
+  it('shows the appeal written as its inquiry instead of a new one', () => {
+    render(
+      <ReportDetailScreen
+        report={ready({
+          ...resolved,
+          appeal: { inquiryId: 'q7', status: 'WAITING_OPERATOR', sentAt: '12월 3일' },
+        })}
+        unreadCount={0}
+      />,
+    );
+
+    const written = screen.getByRole('link', { name: /보낸 이의 신청/ });
+    expect(written).toHaveAttribute('href', '/support/inquiries/q7');
+    expect(written).toHaveTextContent('답변 준비 중');
+    expect(screen.queryByRole('link', { name: '결과에 이의 신청' })).toBeNull();
+  });
+
+  it('reads a report it cannot show as not found, with the way back to the records', () => {
+    render(<ReportDetailScreen report={{ status: 'missing' }} unreadCount={0} />);
+
+    expect(screen.getByRole('link', { name: '신고·제재 기록으로' })).toHaveAttribute(
+      'href',
+      '/account/records',
+    );
+  });
+});
+
+describe('MeasureDetailScreen', () => {
+  it.each([
+    ['CONTENT_RESTRICTION', 'SANCTION'],
+    ['CONTENT_HIDDEN', 'TEMPORARY_RESTRICTION'],
+  ] as const)(
+    'shows what a measure (%s) limits and why, and leads to its appeal',
+    (action, kind) => {
+      render(
+        <MeasureDetailScreen
+          measure={ready({ ...measure, action })}
+          unreadCount={0}
+          palette="dark"
+        />,
+      );
+
+      expect(screen.getByText('광고성 요청을 반복하면 그 시즌 매칭을 2주 제한해요.')).toBeVisible();
+      expect(screen.getByRole('link', { name: '이의 신청' })).toHaveAttribute(
+        'href',
+        `/support/inquiries/new?category=APPEAL&appeal=${kind}&related=e3`,
+      );
+    },
+  );
+
+  it('shows the appeal written with its state', () => {
+    render(
+      <MeasureDetailScreen
+        measure={ready({
+          ...measure,
+          appeal: { inquiryId: 'q8', status: 'WAITING_USER', sentAt: '12월 11일' },
+        })}
+        unreadCount={0}
+      />,
+    );
+
+    const written = screen.getByRole('link', { name: /보낸 이의 신청/ });
+    expect(written).toHaveAttribute('href', '/support/inquiries/q8');
+    expect(written).toHaveTextContent('확인 필요');
+  });
+});

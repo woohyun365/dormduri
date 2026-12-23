@@ -71,3 +71,12 @@ export function usePageRead<T>(
 export function readAs<From, To>(state: LoadState<From>, draw: (value: From) => To): LoadState<To> {
   return state.status === 'ready' ? { status: 'ready', value: draw(state.value) } : state;
 }
+
+/** readAs for one record's page: a record the service does not find (gone, or another member's) reads as missing. */
+export function readRecordAs<From, To>(
+  state: PageRead<From>,
+  draw: (value: From) => To,
+): LoadState<To> | { readonly status: 'missing' } {
+  if (state.status === 'unavailable' && state.refusal?.status === 404) return { status: 'missing' };
+  return readAs(state, draw);
+}

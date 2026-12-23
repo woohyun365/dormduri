@@ -5,8 +5,7 @@ import {
   type SupportAppealCategory,
   type SupportTicketCategory,
 } from '@repo/shared/support';
-import { appealAbout, type InquiryAddress } from './inquiryAddress';
-import type { AppealAbout } from './supportRows';
+import type { InquiryAddress } from './inquiryAddress';
 
 // The inquiry form's values and its checks before sending, the same limits as the create contract
 // (packages/shared/src/support/contract.ts: subject 1~120, body 1~4,000 after trimming, an appeal kind for APPEAL).
@@ -22,11 +21,17 @@ export type InquiryField = 'category' | 'appealCategory' | 'subject' | 'body';
 
 export const inquiryLimits = { subject: 120, body: 4_000 } as const;
 
-/** The appeal kinds the form offers: a report's result is appealed only from that report, a measure never as one. */
-export function appealChoices(about: AppealAbout | null): readonly SupportAppealCategory[] {
-  return supportAppealCategorySchema.options.filter(
-    (kind) => (kind === 'REPORT_RESULT') === (about === 'report'),
-  );
+/**
+ * The appeal kinds the form offers. An address that names a record with its kind fixes that kind, as the record's page
+ * finds the appeal by it; any other offers the kinds of a measure, since a report's result is appealed only from that
+ * report.
+ */
+export function appealChoices({
+  appeal,
+  related,
+}: Pick<InquiryAddress, 'appeal' | 'related'>): readonly SupportAppealCategory[] {
+  if (appeal !== null && related !== null) return [appeal];
+  return supportAppealCategorySchema.options.filter((kind) => kind !== 'REPORT_RESULT');
 }
 
 /** The form an address opens. */
@@ -34,8 +39,7 @@ export function startInquiry(address: InquiryAddress): InquiryValues {
   const { appeal, category } = address;
   return {
     category,
-    appealCategory:
-      appeal !== null && appealChoices(appealAbout(address)).includes(appeal) ? appeal : null,
+    appealCategory: appeal !== null && appealChoices(address).includes(appeal) ? appeal : null,
     subject: '',
     body: '',
     emailReplyConsent: false,

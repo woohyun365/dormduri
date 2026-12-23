@@ -93,7 +93,7 @@ test('the external smoke uses the local ingress smoke table for the public host 
     'GET /signup',
     'GET /main',
     'GET /abc',
-    'POST /api/reports',
+    'POST /api/matches/requests',
   ]) {
     assert.ok(serving.includes(expected), expected);
   }
