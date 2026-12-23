@@ -119,19 +119,19 @@ export class EnforcementNoticeRepository {
   }
 
   /** Ended notices of one member per season and ledger, the rows the list gives for ENDED; null has no season. */
-  async countEndedBySeason(input: {
-    userId: string;
-    now: Date;
-  }): Promise<Array<{ seasonId: string | null; count: number }>> {
+  async countEndedBySeason(
+    userId: string,
+  ): Promise<Array<{ seasonId: string | null; count: number }>> {
+    const now = await this.prisma.getDatabaseNow();
     const [sanctions, measures] = await Promise.all([
       this.prisma.sanction.groupBy({
         by: ['seasonId'],
-        where: { targetUserId: input.userId, AND: [sanctionStatusWhere('ENDED', input.now)] },
+        where: { targetUserId: userId, AND: [sanctionStatusWhere('ENDED', now)] },
         _count: { _all: true },
       }),
       this.prisma.contentMeasure.groupBy({
         by: ['seasonId'],
-        where: { targetUserId: input.userId, AND: [contentMeasureStatusWhere('ENDED')] },
+        where: { targetUserId: userId, AND: [contentMeasureStatusWhere('ENDED')] },
         _count: { _all: true },
       }),
     ]);

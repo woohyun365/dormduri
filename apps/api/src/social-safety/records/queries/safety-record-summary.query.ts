@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { SafetyRecordSummary } from '@repo/safety-contract';
 import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { EnforcementNoticeRepository } from '../../enforcements/repositories/enforcement-notice.repository.js';
 import { RecordSeasonQuery } from '../../queries/record-season.query.js';
 import { ReportRepository } from '../../reports/repositories/report.repository.js';
@@ -12,17 +11,15 @@ type SeasonCount = { seasonId: string | null; count: number };
 @Injectable()
 export class SafetyRecordSummaryQuery {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly reports: ReportRepository,
     private readonly enforcements: EnforcementNoticeRepository,
     private readonly seasonQuery: RecordSeasonQuery,
   ) {}
 
   async getSummary(authUser: AuthenticatedUserContext): Promise<SafetyRecordSummary> {
-    const now = await this.prisma.getDatabaseNow();
     const [reports, enforcements] = await Promise.all([
       this.reports.countEndedBySeason(authUser.id),
-      this.enforcements.countEndedBySeason({ userId: authUser.id, now }),
+      this.enforcements.countEndedBySeason(authUser.id),
     ]);
     const seasons = await this.seasonQuery.findByIds(distinctSeasonIds(reports, enforcements));
     const known = new Set(seasons.map(({ id }) => id));
