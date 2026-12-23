@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 import type { RetentionDisclosureResponse } from '@repo/shared/backoffice';
+import type { SessionEnd } from '@/client/session-end';
 import { Button } from '@/ui/Button';
 import { formatKstDetail, shortId } from '@/ui/format';
 import { RETAINED_IDENTITY_ITEM_LABELS, RETAINED_VAULT_TARGET_LABELS } from '@/ui/labels';
@@ -128,7 +129,8 @@ export function DisclosureResult({
       </div>
       <div className="flex flex-col gap-3 px-card pb-4">
         <Notice tone="warning" role="status">
-          새로고침하거나 이 화면을 벗어나면 다시 볼 수 없습니다.
+          새로고침하거나 이 화면을 벗어나면 다시 볼 수 없습니다. 읽기만 해도 이 창에서 15분이 지나면
+          접속이 끝나 결과가 사라집니다.
         </Notice>
         {unavailable.length ? (
           <div className="flex flex-col gap-1">
@@ -194,6 +196,40 @@ export function DisclosureResult({
           })}
         </ul>
       ) : null}
+    </section>
+  );
+}
+
+const REMOVED_BY: Record<SessionEnd, string> = {
+  idle: '15분 동안 활동이 없어 접속이 끝나 열람 결과를 화면에서 지웠습니다.',
+  absolute: '로그인한 지 8시간이 지나 접속이 끝나 열람 결과를 화면에서 지웠습니다.',
+  closed: '접속이 끝나 열람 결과를 화면에서 지웠습니다.',
+};
+
+/** What stands where the result was after the session ended: the values are gone, and why. */
+export function RemovedDisclosure({
+  end,
+  headingRef,
+}: {
+  readonly end: SessionEnd;
+  readonly headingRef?: Ref<HTMLHeadingElement>;
+}) {
+  return (
+    <section
+      aria-labelledby="retention-removed-heading"
+      className="flex min-w-0 flex-col gap-2 rounded-card border border-stroke-warning bg-layer-default px-card py-4"
+    >
+      <h2
+        ref={headingRef}
+        id="retention-removed-heading"
+        tabIndex={-1}
+        className="rounded-control text-title-2 font-semibold text-fg-neutral focus-ring"
+      >
+        열람 결과를 지웠습니다
+      </h2>
+      <p className="text-body text-fg-description">
+        {REMOVED_BY[end]} 이미 연 요청이라 다시 보려면 새로 요청하세요.
+      </p>
     </section>
   );
 }

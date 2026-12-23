@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { SESSION_ENDED_EVENT } from '../../../client/session-end';
 import { answerBff, bffFailure } from '../../../ui/__stories__/bff-stub';
 import { OWNER_ID, activeAuditor } from '../../../ui/__stories__/fixtures';
 import { consoleFrame } from '../../../ui/__stories__/frames';
@@ -190,6 +191,16 @@ export const LeavingResult: Story = {
   },
 };
 
+/** The session ended while the result was up: the values are gone and the rest of the screen stays. */
+export const RemovedAfterIdle: Story = {
+  ...ResultChat,
+  play: async (context) => {
+    await shown(context);
+    window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: 'idle' }));
+    await context.canvas.findByRole('region', { name: '열람 결과를 지웠습니다' });
+  },
+};
+
 /** The opening failed before the approval was spent. */
 export const OpenFailed: Story = {
   ...Ready,
@@ -224,6 +235,11 @@ export const Below1024: Story = {
 };
 
 export const Narrow: Story = { ...ResultChat, globals: { viewport: { value: 'mobile390' } } };
+
+export const RemovedNarrow: Story = {
+  ...RemovedAfterIdle,
+  globals: { viewport: { value: 'mobile390' } },
+};
 
 export const Forbidden: Story = {
   render: () => <ForbiddenPage title="열람 요청" />,

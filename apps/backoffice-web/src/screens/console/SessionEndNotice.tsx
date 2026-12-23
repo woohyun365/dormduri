@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SESSION_ACTIVITY_EVENT, SESSION_CLOSED_EVENT } from '@/client/bff-client';
+import { SESSION_ENDED_EVENT, type SessionEnd } from '@/client/session-end';
 import { Notice } from '@/ui/Notice';
 
 /** Idle limit of OA-R3; the API enforces it, this copy only restarts the on-screen countdown. */
@@ -18,7 +19,7 @@ const NOTICES = {
     text: '이 접속은 끝났습니다. 다른 창에서 로그아웃했거나 역할·계정 상태가 바뀌었을 수 있습니다.',
     ended: 'closed',
   },
-} as const;
+} as const satisfies Record<SessionEnd, { text: string; ended: string }>;
 
 /**
  * The console shell's one place for an ended session (README §4).
@@ -31,6 +32,8 @@ const NOTICES = {
  *
  * Closed notice: a BFF call that finds the session gone (`SESSION_CLOSED_EVENT`) shows it and stops
  * both countdowns, and later activity does not clear it. The page and what the operator typed stay.
+ *
+ * Each notice also fires `SESSION_ENDED_EVENT`: a screen that shows opened retained data takes it away (README §11).
  */
 export function SessionEndNotice({
   idleRemainingMs,
@@ -39,7 +42,7 @@ export function SessionEndNotice({
   readonly idleRemainingMs: number;
   readonly absoluteRemainingMs: number;
 }) {
-  const [ended, setEnded] = useState<keyof typeof NOTICES | null>(null);
+  const [ended, setEnded] = useState<SessionEnd | null>(null);
   const closed = useRef(false);
   const pathname = usePathname();
   const search = useSearchParams().toString();
@@ -85,6 +88,10 @@ export function SessionEndNotice({
     }
     window.dispatchEvent(new Event(SESSION_ACTIVITY_EVENT));
   }, [pathname, search]);
+
+  useEffect(() => {
+    if (ended) window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: ended }));
+  }, [ended]);
 
   if (!ended) {
     return null;
