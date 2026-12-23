@@ -58,7 +58,7 @@ describe('console navigation (design guide ③)', () => {
       { label: '감사', items: [['감사 기록', '/audit']] },
       { label: '내 설정', items: [['내 보안 설정', '/security']] },
     ]);
-    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(13);
+    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(17);
   });
 
   it('shows the retained data group by its own permissions, the lookup to the officer alone', () => {
@@ -116,6 +116,27 @@ describe('console navigation (design guide ③)', () => {
       group: '사건 처리',
       page: '문의',
     });
+  });
+
+  it('shows the member pages and the word list pages each by its own permission', () => {
+    const cases = (permissions: readonly BackofficePermission[]) =>
+      shape(visibleNavigation(permissions)).find((group) => group.label === '사건 처리')?.items;
+    expect(cases(['admin:user:read'])).toEqual([
+      ['회원 찾기', '/users'],
+      ['인증 사건', '/users/auth-events'],
+    ]);
+    expect(cases(['admin:moderation:term-write'])).toEqual([['금칙어 사전', '/moderation/terms']]);
+    expect(cases(['admin:moderation:nickname-review'])).toEqual([
+      ['닉네임 검토', '/moderation/nickname-reviews'],
+    ]);
+    // Ending a member's sessions is a button on the member, not a page.
+    expect(cases(['admin:user:session-end'])).toBeUndefined();
+    // One member keeps the lookup current, and the events are a page of their own.
+    const reader = visibleNavigation(['admin:user:read']);
+    expect(currentItem(reader, '/users/0f8fad5b-d9cb-469f-a165-70867728950e')?.label).toBe(
+      '회원 찾기',
+    );
+    expect(currentItem(reader, '/users/auth-events?days=90')?.label).toBe('인증 사건');
   });
 
   it('shows the legal documents group with either legal permission and hides it without both', () => {

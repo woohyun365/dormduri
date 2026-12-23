@@ -66,7 +66,28 @@ export const NAVIGATION: readonly NavigationGroup[] = [
   {
     // What the support operator role handles for members (operator-access.md OA-R9).
     label: '사건 처리',
-    items: [{ href: '/support', label: '문의', icon: 'inquiry', anyOf: ['admin:support:read'] }],
+    items: [
+      { href: '/support', label: '문의', icon: 'inquiry', anyOf: ['admin:support:read'] },
+      { href: '/users', label: '회원 찾기', icon: 'member', anyOf: ['admin:user:read'] },
+      {
+        href: '/users/auth-events',
+        label: '인증 사건',
+        icon: 'chart',
+        anyOf: ['admin:user:read'],
+      },
+      {
+        href: '/moderation/terms',
+        label: '금칙어 사전',
+        icon: 'words',
+        anyOf: ['admin:moderation:term-write'],
+      },
+      {
+        href: '/moderation/nickname-reviews',
+        label: '닉네임 검토',
+        icon: 'nickname',
+        anyOf: ['admin:moderation:nickname-review'],
+      },
+    ],
   },
   {
     // Retained personal data (backoffice-api README §12): the officer looks targets up, and the approver reads requests.

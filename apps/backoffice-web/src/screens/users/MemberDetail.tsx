@@ -1,0 +1,231 @@
+'use client';
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type {
+  BackofficeUserDetailResponse,
+  BackofficeUserSessionEndReason,
+  BackofficeUserSessionEndResponse,
+  NicknameReviewDismissResponse,
+} from '@repo/shared/backoffice';
+import { postBff } from '@/client/bff-client';
+import { noteReviewClosed } from '@/screens/moderation/closed-reviews';
+import { Button } from '@/ui/Button';
+import { Card } from '@/ui/Card';
+import { formatKstDetail, formatKstShort, formatWait } from '@/ui/format';
+import { Notice } from '@/ui/Notice';
+import { success, useFailure, type ResultMessage } from '@/ui/result-message';
+import { StatusBadge } from '@/ui/status';
+import { EmailText, TimeText } from '@/ui/text';
+import { EndSessionsDialog } from './EndSessionsDialog';
+import { MEMBER_STATUS } from './member-labels';
+import { MemberRecords } from './MemberRecords';
+
+type Row = readonly [label: string, value: ReactNode];
+
+function Rows({ rows }: { readonly rows: readonly Row[] }) {
+  return (
+    <dl className="grid grid-cols-label-value gap-x-6 gap-y-3 text-body">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-fg-muted">{label}</dt>
+          <dd className="min-w-0 text-fg-neutral tabular-nums wrap-anywhere">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const time = (iso: string | null) => <TimeText text={formatKstDetail(iso)} />;
+
+/**
+ * One member: who it is, the login, what the operator can do and the records in tabs. A withdrawn member shows only the id,
+ * kind, status and times. Nothing here reads the member again, because each read is recorded as a view; the result of
+ * an action is said in place. `reviewItemId` is the nickname review the operator came from.
+ */
+export function MemberDetail({
+  detail,
+  canEndSessions,
+  reviewItemId = null,
+}: {
+  readonly detail: BackofficeUserDetailResponse;
+  readonly canEndSessions: boolean;
+  readonly reviewItemId?: string | null;
+}) {
+  const { user, login } = detail;
+  const failure = useFailure();
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState<'sessions' | 'review' | null>(null);
+  const [dialogFailure, setDialogFailure] = useState<ResultMessage | null>(null);
+  const [message, setMessage] = useState<ResultMessage | null>(null);
+  const [reviewMessage, setReviewMessage] = useState<ResultMessage | null>(null);
+  const [reviewClosed, setReviewClosed] = useState(false);
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (message) resultRef.current?.focus();
+  }, [message]);
+
+  async function endSessions(reason: BackofficeUserSessionEndReason) {
+    setPending('sessions');
+    setMessage(null);
+    setDialogFailure(null);
+    const result = await postBff<BackofficeUserSessionEndResponse>(
+      `/api/users/${user.id}/sessions/end`,
+      { reason },
+    );
+    setPending(null);
+    if (!result.ok) return setDialogFailure(failure(result.code));
+    setConfirming(false);
+    const { endedSessionCount } = result.data;
+    setMessage(
+      success(
+        endedSessionCount
+          ? `접속 ${endedSessionCount}개를 끝냈습니다. 계정 상태는 그대로라 회원은 다시 로그인할 수 있습니다.`
+          : '끝낼 접속이 없었습니다. 회원은 지금 어느 기기에도 로그인해 있지 않습니다.',
+      ),
+    );
+  }
+
+  async function dismiss(itemId: string, expectedNickname: string) {
+    setPending('review');
+    setReviewMessage(null);
+    const result = await postBff<NicknameReviewDismissResponse>(
+      `/api/moderation/nickname-reviews/${itemId}/dismiss`,
+      { expectedNickname },
+    );
+    setPending(null);
+    // Closed here, or refused because it changed: either way the list the browser kept is old.
+    if (result.ok || result.code === 'conflict') noteReviewClosed(itemId);
+    if (!result.ok) return setReviewMessage(failure(result.code));
+    setReviewClosed(true);
+    setReviewMessage(success('문제 없음으로 닫았습니다.'));
+  }
+
+  if (user.withdrawnAt !== null) {
+    return (
+      <Card
+        id="member"
+        title="탈퇴한 회원"
+        action={<StatusBadge meaning="pending">탈퇴</StatusBadge>}
+      >
+        <Rows
+          rows={[
+            ['회원 id', user.id],
+            ['탈퇴 전 상태', MEMBER_STATUS[user.status].label],
+            ['가입', time(user.createdAt)],
+            ['탈퇴', time(user.withdrawnAt)],
+          ]}
+        />
+        <p className="text-body text-fg-description">
+          탈퇴한 회원이라 email·닉네임·기록을 보이지 않습니다.
+        </p>
+      </Card>
+    );
+  }
+
+  const status = MEMBER_STATUS[user.status];
+  const { nickname } = user;
+  return (
+    <>
+      {message ? (
+        <Notice tone={message.tone} role={message.role} focusRef={resultRef}>
+          {message.text}
+        </Notice>
+      ) : null}
+      {reviewItemId && nickname ? (
+        <Card id="member-review" title="닉네임 검토">
+          <p className="text-body text-fg-neutral">
+            금칙어 사전에 걸린 닉네임: <strong>{nickname}</strong>
+          </p>
+          {reviewMessage ? (
+            <Notice tone={reviewMessage.tone} role={reviewMessage.role}>
+              {reviewMessage.text}
+            </Notice>
+          ) : null}
+          {reviewClosed ? null : (
+            <>
+              <p className="text-caption text-fg-description">
+                문제가 없으면 닫으세요. 닉네임이 그사이 바뀌었으면 닫히지 않습니다.
+              </p>
+              <Button
+                tone="secondary"
+                className="self-start"
+                disabled={pending !== null}
+                onClick={() => void dismiss(reviewItemId, nickname)}
+              >
+                {pending === 'review' ? '닫는 중' : '문제 없음으로 닫기'}
+              </Button>
+            </>
+          )}
+        </Card>
+      ) : null}
+      <div className="grid items-start gap-stack lg:grid-cols-3">
+        <Card
+          id="member"
+          title={nickname ?? '닉네임 없음'}
+          className="lg:col-span-2"
+          action={<StatusBadge meaning={status.meaning}>{status.label}</StatusBadge>}
+        >
+          {user.kind === 'MEMBER' ? null : (
+            <Notice tone="info" role="status">
+              서비스 점검에 쓰는 계정입니다. 실제 회원이 아닙니다.
+            </Notice>
+          )}
+          <Rows
+            rows={[
+              ['회원 id', user.id],
+              ['학교 email', user.email ? <EmailText key="email" address={user.email} /> : '—'],
+              ['email 인증', time(user.emailVerifiedAt)],
+              ['가입', time(user.createdAt)],
+              ...(user.suspendedUntil
+                ? [['정지 끝', time(user.suspendedUntil)] as const satisfies Row]
+                : []),
+            ]}
+          />
+        </Card>
+        <Card id="member-login" title="로그인">
+          <Rows
+            rows={[
+              [
+                '마지막 로그인',
+                user.lastLoginAt ? (
+                  <TimeText key="last" text={`${formatKstShort(user.lastLoginAt)} KST`} />
+                ) : (
+                  '최근 90일 기록 없음'
+                ),
+              ],
+              ['틀린 횟수', `${login?.failureCount ?? 0}번`],
+              [
+                '잠금',
+                login && login.lockRemainingSeconds > 0
+                  ? `${formatWait(login.lockRemainingSeconds)} 뒤 풀림`
+                  : '잠기지 않음',
+              ],
+            ]}
+          />
+          {canEndSessions ? (
+            <Button
+              tone="danger"
+              className="self-start"
+              disabled={pending !== null}
+              onClick={() => {
+                setDialogFailure(null);
+                setConfirming(true);
+              }}
+            >
+              모든 접속 끝내기
+            </Button>
+          ) : null}
+        </Card>
+      </div>
+      <MemberRecords detail={detail} />
+      {confirming ? (
+        <EndSessionsDialog
+          pending={pending === 'sessions'}
+          failure={dialogFailure}
+          onEnd={(reason) => void endSessions(reason)}
+          onClose={() => setConfirming(false)}
+        />
+      ) : null}
+    </>
+  );
+}

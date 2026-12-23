@@ -1,6 +1,16 @@
 import type { ZodType } from 'zod';
 import {
   accessRequestListResponseSchema,
+  authEventDailyResponseSchema,
+  authEventListResponseSchema,
+  backofficeCodeMailLookupResponseSchema,
+  backofficeUserDetailResponseSchema,
+  moderationTermListResponseSchema,
+  moderationTermWriteResponseSchema,
+  nicknameRecheckResponseSchema,
+  nicknameReviewDismissResponseSchema,
+  nicknameReviewListResponseSchema,
+  signupFunnelResponseSchema,
   accountListResponseSchema,
   legalBackofficeVersionDetailSchema,
   legalDecisionResponseSchema,
@@ -136,6 +146,32 @@ import {
   selfApprovedDisclosureRequest,
   retentionAccountList,
 } from './__stories__/retention-fixtures';
+import {
+  dismissedReviews,
+  noReviews,
+  noTerms,
+  openReviews,
+  recheckAnswer,
+  reviewDismissed,
+  terms,
+  termSaved,
+  termSavedUnchecked,
+} from './__stories__/moderation-fixtures';
+import {
+  activeCaseOperator,
+  authEventList,
+  codeMail,
+  daily30,
+  daily90,
+  dailyQuiet,
+  longMember,
+  member,
+  monitoringMember,
+  newMember,
+  signupFunnels,
+  suspendedMember,
+  withdrawnMember,
+} from './__stories__/user-fixtures';
 
 // Story fixtures stand for backoffice API answers (design guide ⑨). Each one passes the shared schema the BFF parses
 // that answer with, so a story never shows a value the API cannot send.
@@ -307,6 +343,33 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
   ['chat disclosure', retentionDisclosureResponseSchema, chatDisclosure],
   ['identity disclosure', retentionDisclosureResponseSchema, identityDisclosure],
   ['disclosure of the other kinds', retentionDisclosureResponseSchema, everyKindDisclosure],
+  ['case operator session', sessionInfoResponseSchema, activeCaseOperator.session],
+  ...Object.entries({
+    active: member,
+    new: newMember,
+    suspended: suspendedMember,
+    monitoring: monitoringMember,
+    withdrawn: withdrawnMember,
+    long: longMember,
+  }).map(
+    ([name, detail]) => [`${name} member`, backofficeUserDetailResponseSchema, detail] as const,
+  ),
+  ['code mails of an address', backofficeCodeMailLookupResponseSchema, codeMail],
+  ...Object.entries({ '30 days': daily30, '90 days': daily90, 'a quiet week': dailyQuiet }).map(
+    ([name, daily]) => [`auth events of ${name}`, authEventDailyResponseSchema, daily] as const,
+  ),
+  ['auth event list', authEventListResponseSchema, authEventList],
+  ['sign-up steps of a week', signupFunnelResponseSchema, signupFunnels.week],
+  ['sign-up steps of a month', signupFunnelResponseSchema, signupFunnels.month],
+  ['word list', moderationTermListResponseSchema, terms],
+  ['empty word list', moderationTermListResponseSchema, noTerms],
+  ['saved word', moderationTermWriteResponseSchema, termSaved],
+  ['saved word without a check', moderationTermWriteResponseSchema, termSavedUnchecked],
+  ['nickname check', nicknameRecheckResponseSchema, recheckAnswer],
+  ['open nickname reviews', nicknameReviewListResponseSchema, openReviews],
+  ['dismissed nickname reviews', nicknameReviewListResponseSchema, dismissedReviews],
+  ['no nickname reviews', nicknameReviewListResponseSchema, noReviews],
+  ['closed nickname review', nicknameReviewDismissResponseSchema, reviewDismissed],
 ];
 
 describe('story fixtures', () => {

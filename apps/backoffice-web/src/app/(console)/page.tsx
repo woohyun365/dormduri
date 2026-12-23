@@ -6,14 +6,16 @@ import {
   readPendingRetentionRequests,
 } from '@/server/pending-requests';
 import { requireFullSession } from '@/server/session';
+import { readSignupFunnels } from '@/server/signup-funnel';
 
 export default async function HomePage() {
   const { session } = await requireFullSession();
-  const [pending, legalPending, retentionPending, operations] = await Promise.all([
+  const [pending, legalPending, retentionPending, operations, signupFunnels] = await Promise.all([
     readPendingRequests(session),
     readPendingLegalRequests(session),
     readPendingRetentionRequests(session),
     readOperationsOverview(session),
+    readSignupFunnels(session),
   ]);
   return (
     <HomeDashboard
@@ -22,6 +24,7 @@ export default async function HomePage() {
       legalPending={legalPending}
       retentionPending={retentionPending}
       operations={operations}
+      signupFunnels={signupFunnels}
     />
   );
 }

@@ -1,0 +1,137 @@
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { showSessionEnd } from '@/client/session-end';
+import { takeClosedReview } from '@/screens/moderation/closed-reviews';
+import { reviewDismissed } from '@/ui/__stories__/moderation-fixtures';
+import {
+  member,
+  MEMBER_EMAIL,
+  MEMBER_ID,
+  REVIEW_ITEM_ID,
+  withdrawnMember,
+} from '@/ui/__stories__/user-fixtures';
+import { MemberScreen } from './MemberScreen';
+
+// One member (operator-access.md OA-R7, OA-R12): the actions say their result in place, because another read would record
+// another view, and an ended session takes the member off the screen.
+
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+
+const fetchMock = vi.fn<typeof fetch>();
+const respond = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+/** The calls so far as [path, body]. */
+const calls = () =>
+  fetchMock.mock.calls.map(([url, init]) => [
+    url,
+    init?.body === undefined ? undefined : JSON.parse(String(init.body)),
+  ]);
+
+const show = (props: Partial<Parameters<typeof MemberScreen>[0]> = {}) =>
+  render(<MemberScreen detail={member} canEndSessions reviewItemId={null} {...props} />);
+const END = { name: '모든 접속 끝내기' };
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => {
+  act(() => showSessionEnd(null));
+  expect(router.refresh).not.toHaveBeenCalled();
+  fetchMock.mockReset();
+});
+
+describe('MemberScreen', () => {
+  it('ends every session with a reason and says how many ended', async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, { endedSessionCount: 3 }));
+    show();
+    await userEvent.click(screen.getByRole('button', END));
+    const dialog = screen.getByRole('alertdialog', END);
+    await userEvent.selectOptions(within(dialog).getByLabelText('사유'), '회원 요청');
+    await userEvent.click(within(dialog).getByRole('button', END));
+    const result = await screen.findByText(/접속 3개를 끝냈습니다\./u);
+    expect(result).toHaveFocus();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(calls()).toEqual([
+      [`/api/users/${MEMBER_ID}/sessions/end`, { reason: 'MEMBER_REQUEST' }],
+    ]);
+  });
+
+  it('says so when there was no session to end, and keeps the dialog for a failure', async () => {
+    fetchMock.mockResolvedValueOnce(respond(429, { error: { code: 'rate_limited' } }));
+    show();
+    await userEvent.click(screen.getByRole('button', END));
+    const dialog = screen.getByRole('alertdialog', END);
+    await userEvent.selectOptions(within(dialog).getByLabelText('사유'), '보안 사고 대응');
+    await userEvent.click(within(dialog).getByRole('button', END));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    fetchMock.mockResolvedValueOnce(respond(200, { endedSessionCount: 0 }));
+    await userEvent.click(within(dialog).getByRole('button', END));
+    expect(await screen.findByText(/끝낼 접속이 없었습니다\./u)).toBeInTheDocument();
+  });
+
+  it('offers no action without its permission', () => {
+    show({ canEndSessions: false });
+    expect(screen.queryByRole('button', END)).toBeNull();
+    expect(screen.queryByRole('button', { name: '문제 없음으로 닫기' })).toBeNull();
+  });
+
+  it('closes the nickname review for the nickname on the screen', async () => {
+    fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+    show({ reviewItemId: REVIEW_ITEM_ID });
+    const review = screen.getByRole('region', { name: '닉네임 검토' });
+    await userEvent.click(within(review).getByRole('button', { name: '문제 없음으로 닫기' }));
+    expect(await within(review).findByRole('alert')).toBeInTheDocument();
+    // Refused because it changed: the list the browser kept is old as well.
+    expect(takeClosedReview([REVIEW_ITEM_ID])).toBe(true);
+    fetchMock.mockResolvedValueOnce(respond(200, reviewDismissed));
+    await userEvent.click(within(review).getByRole('button', { name: '문제 없음으로 닫기' }));
+    expect(await within(review).findByText('문제 없음으로 닫았습니다.')).toBeInTheDocument();
+    expect(within(review).queryByRole('button')).toBeNull();
+    // The list the browser kept still offers it.
+    expect(takeClosedReview([REVIEW_ITEM_ID])).toBe(true);
+    expect(calls().at(-1)).toEqual([
+      `/api/moderation/nickname-reviews/${REVIEW_ITEM_ID}/dismiss`,
+      { expectedNickname: '푸른고래' },
+    ]);
+  });
+
+  it('moves between the records without reading the member again', async () => {
+    show();
+    const tab = (name: string) => screen.getByRole('tab', { name });
+    expect(tab('인증 사건')).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(tab('인증 사건'));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(tab('코드 메일')).toHaveFocus();
+    expect(screen.getByRole('tabpanel', { name: '코드 메일' })).toHaveTextContent(
+      '학교 email로 보낸 코드만 보입니다.',
+    );
+    await userEvent.keyboard('{End}');
+    expect(screen.getByRole('tabpanel', { name: '변경 이력' })).toHaveTextContent('작은고래');
+    await userEvent.keyboard('{ArrowRight}');
+    expect(tab('인증 사건')).toHaveFocus();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('shows a withdrawn member without records or actions', () => {
+    show({ detail: withdrawnMember, reviewItemId: REVIEW_ITEM_ID });
+    expect(screen.getByRole('region', { name: '탈퇴한 회원' })).toHaveTextContent(MEMBER_ID);
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('takes the member away when the session ends and does not bring it back', () => {
+    show();
+    act(() => showSessionEnd('idle'));
+    expect(document.body).not.toHaveTextContent(MEMBER_EMAIL);
+    expect(document.body).not.toHaveTextContent('푸른고래');
+    act(() => showSessionEnd(null));
+    expect(document.body).not.toHaveTextContent(MEMBER_EMAIL);
+    expect(screen.getByRole('status')).toHaveTextContent('접속이 끝나 회원 정보를 지웠습니다.');
+  });
+});
