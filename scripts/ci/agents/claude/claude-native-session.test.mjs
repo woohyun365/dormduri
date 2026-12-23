@@ -246,8 +246,14 @@ test('settings connect real project hooks without overriding auto/Home/plugins/t
     { type: 'command', command: hook, timeout: 10 },
   ]);
   assert.deepEqual(settings.hooks.PreToolUse[1].hooks, [
-    { type: 'command', command: `${hook} --file-guard`, timeout: 10 },
+    { type: 'command', command: `${hook} --file-guard`, timeout: 10, onFailure: 'continue' },
   ]);
+  // A call from code (Code Mode) whose hook ran out of time is refused, but a save goes on: the settlement compares the
+  // inputs of a review again, while a message or an Agent call without its hook would leave a registered child unwatched.
+  const goesOn = Object.values(settings.hooks)
+    .flatMap((entries) => entries.flatMap(({ hooks }) => hooks))
+    .filter((entry) => 'onFailure' in entry);
+  assert.deepEqual(goesOn, settings.hooks.PreToolUse[1].hooks);
   assert.equal(settings.hooks.PostToolUse[0].matcher, 'Agent');
   // Edit-time sensors (OSS-REVIEW P5 PR ②) are a separate fail-open entry of the same script, limit + 5 seconds.
   assert.deepEqual(
@@ -3579,6 +3585,98 @@ test('a damaged task is skipped by the message guard but its completion is refus
   );
 });
 
+// The rows of the first user turn a child transcript can show, and whether they name the child's task.
+const userRow = (content) => `${JSON.stringify({ type: 'user', message: { content } })}\n`;
+const attachment = `${JSON.stringify({ type: 'attachment' })}\n`;
+const CHILD_TRANSCRIPTS = [
+  ['its prompt first', (prompt) => userRow(prompt), 'named'],
+  ['another row before its prompt', (prompt) => attachment + userRow(prompt), 'named'],
+  ['its prompt in text parts', (prompt) => userRow([{ type: 'text', text: prompt }]), 'named'],
+  ['a prompt without a marker', () => userRow('Do this.'), 'unnamed'],
+  ['no file', () => null, 'unnamed'],
+  ['a directory in its place', () => 'directory', 'unreadable'],
+  ['a damaged row', (prompt) => `{\n${userRow(prompt)}`, 'unreadable'],
+  ['no row', () => '', 'unreadable'],
+  ['no user row', () => attachment, 'unreadable'],
+  ['no user row and no line end', () => attachment.trimEnd(), 'unreadable'],
+];
+function showTranscript(path, content) {
+  rmSync(path, { recursive: true, force: true });
+  if (content === 'directory') mkdirSync(path);
+  else if (content !== null) writeFileSync(path, content);
+}
+
+test('a message to a registered child is refused while it runs and after it ended, whatever its transcript shows (R11-2)', (t) => {
+  const f = launchedChild(t);
+  const { prompt } = f.registered.invocation;
+  const { agent_transcript_path: transcript, transcript_path: parent } = f.stop;
+  const readable = readFileSync(transcript);
+  const pending = join(
+    dirname(f.registered.evidenceDirectory),
+    'pending-stops',
+    `${f.event.session_id}-${f.agentId}.json`,
+  );
+  const decision = (event) =>
+    readDecision(handle(f, { ...f.event, tool_name: 'SendMessage', ...event }));
+  const message = { transcript_path: parent, tool_input: { to: f.agentId, message: 'resume' } };
+  for (const [name, content] of CHILD_TRANSCRIPTS) {
+    showTranscript(transcript, content(prompt));
+    assert.equal(decision(message), 'deny', `running, ${name}`);
+  }
+  writeFileSync(transcript, readable);
+  f.notify();
+  handle(f, f.stop);
+  assert.ok(existsSync(join(f.registered.evidenceDirectory, 'completion.json')), 'the child ended');
+  const stop = readFileSync(pending);
+  for (const [name, content, shown] of CHILD_TRANSCRIPTS) {
+    showTranscript(transcript, content(prompt));
+    writeFileSync(pending, stop);
+    assert.equal(decision(message), 'deny', `ended, ${name}`);
+    rmSync(pending);
+    // Without its stop record, only a transcript that is there and names no task leaves nothing that shows a registered
+    // child: the ended records are not read for it (before R11 they were, and the message was refused).
+    const expected = shown === 'unnamed' ? 'pass' : 'deny';
+    assert.equal(decision(message), expected, `ended without a stop record, ${name}`);
+  }
+  showTranscript(transcript, null);
+  assert.equal(
+    decision({ ...message, transcript_path: undefined }),
+    'deny',
+    'no parent transcript',
+  );
+  // Another session, an unknown child and a session name are no child of this session.
+  writeFileSync(transcript, readable);
+  const other = { ...message, session_id: randomUUID() };
+  assert.equal(decision(other), 'pass', 'another session');
+  for (const to of ['unknown-child', 'other-session', '조율-세션', undefined])
+    assert.equal(decision({ ...message, tool_input: { to, message: 'x' } }), 'pass', `${to}`);
+});
+
+test('the stop of a registered child is recorded on its task, whatever its transcript shows (R11-2)', (t) => {
+  const f = launchedChild(t);
+  const { prompt } = f.registered.invocation;
+  const recorded = join(f.registered.evidenceDirectory, 'stop.json');
+  const pending = join(
+    dirname(f.registered.evidenceDirectory),
+    'pending-stops',
+    `${f.event.session_id}-${f.agentId}.json`,
+  );
+  const stopWith = (content) => {
+    rmSync(recorded, { force: true });
+    rmSync(pending, { force: true });
+    showTranscript(f.stop.agent_transcript_path, content(prompt));
+    assert.deepEqual(handle(f, f.stop), {});
+    assert.ok(existsSync(pending), 'the stop itself is kept');
+    return existsSync(recorded);
+  };
+  for (const [name, content] of CHILD_TRANSCRIPTS)
+    assert.equal(stopWith(content), true, `running, ${name}`);
+  // A task that was released has no verdict to protect: its child is found by the marker alone.
+  writeFileSync(join(f.registered.evidenceDirectory, 'observation-error.json'), '{}');
+  for (const [name, content, shown] of CHILD_TRANSCRIPTS)
+    assert.equal(stopWith(content), shown === 'named', `released, ${name}`);
+});
+
 test('PostToolUse hook errors keep exit 2, which shows stderr to Claude without blocking', (t) => {
   const f = setup(t);
   const run = runHook(
@@ -6256,4 +6354,48 @@ test('file guard leaves writes alone for a closed or expired unlaunched packet a
   const child = { agent_id: 'child-1', agent_type: 'knu_explorer' };
   const evidence = join(f.registered.evidenceDirectory, 'completion.json');
   assert.ok(denied(runGuard(f.root, fileEvent(f, 'Write', evidence, child))));
+});
+
+// ---- The review index (OSS-RL P11, umbrella D-OSS-42): registration names the tasks it wrote and found. ----
+const registryNames = (root) => {
+  const base = join(realpathSync(root), '.artifacts/state/claude-native/review-tasks');
+  return existsSync(base)
+    ? readdirSync(base)
+        .flatMap((folder) => readdirSync(join(base, folder)))
+        .sort()
+    : [];
+};
+
+test('a registration names its own task and the older reviewer tasks without a name (R11-3)', (t) => {
+  let planted;
+  const f = setup(t, (g) => {
+    planted = plantPacket(g.root, { settled: true });
+  });
+  const names = registryNames(f.root);
+  assert.equal(names.length, 3, names.join());
+  // The names are written after the task record: a name written before it could not say what the record says.
+  assert.ok(names.includes(`${f.registered.taskId}.none`), 'the task just registered');
+  assert.ok(
+    names.some((name) => name.startsWith(`${planted.taskId}.${planted.reviewId}.`)),
+    'the older reviewer task',
+  );
+  assert.ok(
+    names.some((name) => name.startsWith(`${planted.taskId}.${planted.reviewId}.closed.`)),
+    'its closed packet',
+  );
+});
+
+test('a registration ends the same when its names cannot be written (R11-3)', (t) => {
+  const f = setup(t, (g) => {
+    const registry = join(realpathSync(g.root), '.artifacts/state/claude-native');
+    mkdirSync(registry, { recursive: true });
+    writeFileSync(join(registry, 'review-tasks'), '');
+  });
+  assert.ok(existsSync(join(f.registered.evidenceDirectory, 'task.json')));
+  assert.deepEqual(handle(f), {});
+  const { reviewId } = plantPacket(f.root);
+  assert.ok(
+    asked(runGuard(f.root, fileEvent(f, 'Edit', join(f.root, 'sample.txt')))).includes(reviewId),
+    'the guard reads the records',
+  );
 });

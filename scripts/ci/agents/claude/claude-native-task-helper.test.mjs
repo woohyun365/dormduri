@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   accessSync,
+  chmodSync,
   constants,
   existsSync,
   mkdirSync,
@@ -4350,9 +4351,13 @@ test('the Parent-subject reviewer spec keeps its request, role, profile, kind an
 // completeness warnings, record labels and the round delta scope (OSS-RL P2). ----
 const promptLine = (prompt, prefix) => prompt.split('\n').find((line) => line.startsWith(prefix));
 const RUNNER_FILE_LINE = 'KNU_REVIEW_RUNNER_FILE:';
+// The registry also holds the review index folder, so only task id names count.
 const nativeTaskCount = (r) => {
   const dir = join(r.root, '.artifacts/state/claude-native');
-  return existsSync(dir) ? readdirSync(dir).length : 0;
+  return existsSync(dir)
+    ? readdirSync(dir).filter((name) => /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(name))
+        .length
+    : 0;
 };
 
 test('reviewer role selection is knu_reviewer with a reason for every input (RL-P2 RED 2)', (t) => {
@@ -12116,4 +12121,78 @@ test('a native judgment names its observation error, not the confirmation, and t
     readFileSync(join(r.root, `${PACKET_DIR}/${reviewIdOf(review)}.settled.json`), 'utf8'),
   );
   assert.deepEqual([closing.valid, closing.confirm], [false, undefined], 'P9 R9-3: closed');
+});
+
+// ---- The review index (OSS-RL P11): the settlement writes the closed name after the closing record. ----
+const REVIEW_INDEX_DIR = '.artifacts/state/claude-native/review-tasks';
+// The closed names without the write time of their closing record.
+const closedNames = (r) => {
+  const base = join(r.root, REVIEW_INDEX_DIR);
+  if (!existsSync(base)) return [];
+  return readdirSync(base)
+    .flatMap((folder) => readdirSync(join(base, folder)))
+    .filter((name) => name.includes('.closed'))
+    .map((name) => name.replace(/\.\d+$/u, ''));
+};
+// Whether the file guard asks before a main-thread write of the review's bound input.
+const inputBound = (c) =>
+  sessionModule.guardClaudeNativeFileWrite(
+    {
+      tool_name: 'Write',
+      cwd: c.r.root,
+      tool_input: { file_path: join(c.r.root, BOUND_INPUT) },
+    },
+    { root: c.r.root },
+  ).hookSpecificOutput?.permissionDecision === 'ask';
+
+test('a settlement names the task that closed the packet once the closing record is written (R11-3)', (t) => {
+  const c = confirmReview(t, withLines);
+  const id = reviewIdOf(c.review);
+  assert.deepEqual([closedNames(c.r), inputBound(c)], [[], true], 'open before the settlement');
+  c.settle();
+  // The PASS waits for the confirmation: no closing record, no name, and the write is not held back.
+  assert.deepEqual([closedNames(c.r), inputBound(c)], [[], false], 'waits for the confirmation');
+  c.settle({ adjudication: c.adjudicate() });
+  assert.deepEqual(closedNames(c.r), [`${c.taskId}.${id}.closed`], 'closed name');
+  assert.equal(inputBound(c), false);
+});
+
+test('a closed name does not hide a packet whose closing record the next settle took away (R11-2)', (t) => {
+  const c = confirmReview(t, withLines, { read: false });
+  c.settle();
+  assert.equal(c.read('.settled.json').valid, false);
+  assert.equal(inputBound(c), false, 'closed by the invalid settle');
+  readRows(c.r, 'review-1-agent', c.review.packetFile.path);
+  assert.equal(c.settle().confirmPending, true);
+  assert.equal(inputBound(c), false, 'waits for the confirmation');
+  // A settle cut off after it removed the closing record and before it wrote the pending one.
+  unlinkSync(join(c.r.root, c.pathOf('.confirm.json')));
+  assert.equal(inputBound(c), true, 'open again');
+});
+
+test('a settlement ends the same when the closed name cannot be written (R11-3)', (t) => {
+  const unnamed = confirmReview(t);
+  const index = join(unnamed.r.root, REVIEW_INDEX_DIR);
+  rmSync(index, { recursive: true, force: true });
+  writeFileSync(index, '');
+  const status = unnamed.settle();
+  assert.equal(status.settledPath, unnamed.pathOf('.settled.json'));
+  assert.equal(unnamed.read('.settled.json').taskId, unnamed.taskId);
+  assert.equal(inputBound(unnamed), false);
+});
+
+test('a settlement whose closing record cannot be written leaves no closed name (R11-3)', (t) => {
+  // Root writes into a directory without the write permission, so the case cannot be made there.
+  if (process.getuid?.() === 0) return t.skip('needs a user the directory mode holds back');
+  const c = confirmReview(t, withLines);
+  c.settle();
+  const adjudication = c.adjudicate();
+  const packets = join(c.r.root, PACKET_DIR);
+  chmodSync(packets, 0o500);
+  try {
+    assert.throws(() => c.settle({ adjudication }), /EACCES/u);
+  } finally {
+    chmodSync(packets, 0o700);
+  }
+  assert.deepEqual(closedNames(c.r), []);
 });

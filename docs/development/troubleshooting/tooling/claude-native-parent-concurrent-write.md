@@ -41,7 +41,8 @@ packet([정산 결과 파일과 packet 닫힘](../../agent-workflows/adapters/cl
 task는 `node scripts/htyc.mjs claude:native release --task <taskId> --ended`로 닫아야 그 확인이 멈춥니다.
 
 Hook은 `allow`를 반환하지 않고, 오류가 나면 exit 1로 끝나 편집을 막지 않습니다. Bash·기타 도구의 쓰기, hook 부재·오류, 1 MB를
-넘는 payload, 대상이 아직 없는 파일을 가리키는 끊어진 link(link 위치로 판정)는 막지 못합니다.
+넘는 payload, 대상이 아직 없는 파일을 가리키는 끊어진 link(link 위치로 판정)는 막지 못합니다. Hook이 제한 시간을 넘긴
+저장도 Code Mode를 포함해 그대로 진행합니다([운영 보장과 제한](../../agent-workflows/adapters/claude-native-registry.md#운영-보장과-제한)).
 
 Parent 쓰기는 정산 때 collector가 `unattributable-change`로 거부합니다(읽기 전용 child는 의존 집합 안 변경만).
 
