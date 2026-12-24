@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatchesService } from '../../../src/matches/application/matches.service.js';
 import { ChatService } from '../../../src/chat/application/chat.service.js';
 import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
@@ -171,6 +171,36 @@ describe('MatchesService unmatch integration', () => {
     for (const lifecycleEvent of lifecycleEvents) {
       expectLifecycleMetadataToExcludeSensitiveKeys(lifecycleEvent.metadata);
     }
+  });
+
+  // 시각을 lock 밖에서 읽으면, 읽은 뒤 기다리는 동안 상대 요청이 먼저 commit해 나중 event가 더 이른 시각을 적는다(#702).
+  it('시각을 읽은 뒤 상대 요청이 먼저 commit해도 해제 event는 상대 요청 event보다 늦은 시각을 남긴다', async () => {
+    const readDatabaseNow = prisma.getDatabaseNow.bind(prisma);
+    const clock = vi.spyOn(prisma, 'getDatabaseNow').mockImplementationOnce(async () => {
+      const now = await readDatabaseNow();
+      await service.requestUnmatch(authContext('user-a'), 'active-match-1');
+      return now;
+    });
+
+    try {
+      await service.requestUnmatch(authContext('user-b'), 'active-match-1');
+    } finally {
+      clock.mockRestore();
+    }
+
+    const requestedByA = await prisma.activeMatchLifecycleEvent.findFirstOrThrow({
+      where: { activeMatchId: 'active-match-1', actorUserId: 'user-a' },
+    });
+    const unmatched = await prisma.activeMatchLifecycleEvent.findFirstOrThrow({
+      where: { activeMatchId: 'active-match-1', eventType: 'UNMATCHED' },
+    });
+    const activeMatch = await prisma.activeMatch.findUniqueOrThrow({
+      where: { id: 'active-match-1' },
+    });
+
+    expect(unmatched.actorUserId).toBe('user-b');
+    expect(unmatched.occurredAt.getTime()).toBeGreaterThan(requestedByA.occurredAt.getTime());
+    expect(activeMatch.endedAt).toEqual(unmatched.occurredAt);
   });
 
   it('pending unmatch cancel 성공은 cancel lifecycle event를 남긴다', async () => {

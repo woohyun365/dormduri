@@ -87,6 +87,12 @@ const PAGE_TITLE = '돔두리 백오피스';
 /** One of the first FAQ articles: its migration gave it a word id. */
 const FIRST_FAQ = { id: 'support-signup-eligibility', question: '누가 가입할 수 있나요?' };
 
+/** No accessibility violation on the page as it is now. */
+async function accessible(page: Page) {
+  await expect(page).toHaveTitle(PAGE_TITLE);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+}
+
 function recordReachedRoute(response: Response) {
   const url = new URL(response.url());
   if (url.pathname.startsWith('/api/') && response.status() < 300) {
@@ -479,8 +485,7 @@ test('the operator, now an auditor, finds the approval in the audit list', async
   // The auditor reads actors by id; names come with the account list, which needs the owner role.
   await expect(table).not.toContainText(OWNER.name);
 
-  const accessibility = await new AxeBuilder({ page }).analyze();
-  expect(accessibility.violations).toEqual([]);
+  await accessible(page);
 });
 
 test('the owner imports, edits and publishes a legal document as the only approver, then withdraws a revision', async () => {
@@ -549,8 +554,7 @@ test('the owner imports, edits and publishes a legal document as the only approv
   const cancelled = await newestLegalRequest(page, '게시 요청');
   await cancelled.getByRole('button', { name: '요청 취소' }).click();
   await expect(page.getByRole('status').filter({ hasText: '요청을 취소했습니다.' })).toBeVisible();
-  const accessibility = await new AxeBuilder({ page }).analyze();
-  expect(accessibility.violations).toEqual([]);
+  await accessible(page);
   await page.goto(draftUrl);
   await page.getByRole('button', { name: '초안 버리기' }).click();
   await page
@@ -603,8 +607,7 @@ test('the owner writes, publishes, changes and withdraws a notice, then schedule
   await title.fill('알림 지연을 고쳤습니다');
   await page.getByRole('button', { name: '게시한 공지 고치기' }).click();
   await expect(result('공지를 고쳤습니다.')).toBeVisible();
-  const accessibility = await new AxeBuilder({ page }).analyze();
-  expect(accessibility.violations).toEqual([]);
+  await accessible(page);
   await expect(await noticeRow(page, '알림 지연을 고쳤습니다')).toContainText('게시 중');
   await page.getByRole('link', { name: '알림 지연을 고쳤습니다' }).click();
   await page.getByRole('button', { name: '공지 내리기' }).click();
@@ -643,15 +646,11 @@ test('the owner changes a first FAQ article, and writes, publishes and takes dow
   const question = page.getByRole('textbox', { name: '질문', exact: true });
   const confirmIn = (dialog: string, name: string) =>
     page.getByRole('alertdialog', { name: dialog }).getByRole('button', { name }).click();
-  const axe = async () => {
-    await expect(page).toHaveTitle(PAGE_TITLE);
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  };
 
   // A first article is published already: members read its change.
   await menu.getByRole('link', { name: 'FAQ', exact: true }).click();
   await expect(articles.getByRole('row')).toHaveCount(12);
-  await axe();
+  await accessible(page);
   await articles.getByRole('link', { name: FIRST_FAQ.question }).click();
   await expect(question).toHaveValue(FIRST_FAQ.question);
   await question.fill('재학생이면 누구나 가입할 수 있나요?');
@@ -672,7 +671,7 @@ test('the owner changes a first FAQ article, and writes, publishes and takes dow
   await question.fill('재학생이면 누구나 가입할 수 있나요?');
   await page.getByRole('button', { name: '게시한 FAQ 고치기' }).click();
   await expect(result('FAQ를 고쳤습니다.')).toBeVisible();
-  await axe();
+  await accessible(page);
 
   // A new article: a draft without a place, placed, published and taken down.
   await menu.getByRole('link', { name: 'FAQ', exact: true }).click();
@@ -749,8 +748,7 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   await expect(thread).toHaveCount(3);
   await expect(thread.nth(2)).toContainText('이제 보여요. 고맙습니다.');
   await expect(answer).toHaveValue('더 필요한 것이 있으면 알려 주세요.');
-  const accessibility = await new AxeBuilder({ page }).analyze();
-  expect(accessibility.violations).toEqual([]);
+  await accessible(page);
   await page.getByLabel('보낸 뒤 상태', { exact: true }).selectOption({ label: '닫힘' });
   await page.getByRole('button', { name: '답변 보내기' }).click();
   await page
@@ -772,9 +770,7 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   await expect(result('문의를 닫았습니다.')).toBeFocused();
   await menu.getByRole('link', { name: '문의', exact: true }).click();
   await expect(page.getByText('답할 문의가 없습니다.')).toBeVisible();
-  await expect(page).toHaveTitle(PAGE_TITLE);
-  const emptyAccessibility = await new AxeBuilder({ page }).analyze();
-  expect(emptyAccessibility.violations).toEqual([]);
+  await accessible(page);
 });
 
 /** 대상 찾기 by the member's email, up to the table of what it found. */
@@ -833,7 +829,7 @@ test('the retention officer requests retained messages, the owner approves, and 
   const objects = page.getByRole('region', { name: '보관 기록 표' });
   await expect(objects.getByRole('checkbox')).toHaveCount(WITHDRAWN_MEMBER.messages.length);
   for (const checkbox of await objects.getByRole('checkbox').all()) await checkbox.check();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await accessible(page);
   const form = page.getByRole('form', { name: '열람 요청' });
   await form.getByLabel('사유', { exact: true }).selectOption('LAW_ENFORCEMENT_REQUEST');
   await form.getByLabel('근거 문서 번호', { exact: true }).fill('2026-수사협조-0147');
@@ -878,7 +874,7 @@ test('the retention officer requests retained messages, the owner approves, and 
   // The request is spent.
   const detail = page.getByRole('region', { name: /^보존 정보 열람/u });
   await expect(detail.getByText('열람함', { exact: true })).toBeVisible();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await accessible(page);
   const downloading = page.waitForEvent('download');
   await result.getByRole('button', { name: '파일로 내려받기' }).click();
   const download = await downloading;
@@ -974,7 +970,7 @@ test('the retention officer keeps a member under a legal hold and releases it, e
   const hold = page.getByRole('region', { name: held });
   await expect(hold).toContainText('법적 보존(수사기관 요청)');
   await expect(hold).toContainText('기한 없음');
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await accessible(page);
 
   await hold.getByRole('button', { name: '보존 풀기 요청' }).click();
   const release = hold.getByRole('form', { name: '보존 풀기 요청' });
@@ -1022,11 +1018,6 @@ async function addOperator(
   await expect(page.getByRole('status').filter({ hasText: '요청을 승인했습니다.' })).toBeVisible();
   return added;
 }
-
-const accessible = async (page: Page) => {
-  await expect(page).toHaveTitle(PAGE_TITLE);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-};
 
 test('the case handling operator finds a member, sees the code mails and ends every session', async ({
   browser,

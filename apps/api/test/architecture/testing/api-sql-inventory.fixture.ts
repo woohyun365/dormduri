@@ -4,7 +4,7 @@ export const forbiddenSessionAdvisoryLockPattern =
   /\bpg_(?:try_)?advisory_lock\s*\(|\bpg_advisory_unlock/i;
 export const transactionAdvisoryLockPattern = /\bpg_advisory_xact_lock\s*\(/i;
 export const skipLockedPattern = /\bFOR\s+UPDATE\s+SKIP\s+LOCKED\b/i;
-export const sqlTimePattern = /\bCURRENT_TIMESTAMP\b|\bNOW\s*\(/i;
+export const sqlTimePattern = /\bCURRENT_TIMESTAMP\b|\bNOW\s*\(|\bclock_timestamp\s*\(/i;
 
 export const allowedSqlAssetCategories = [
   'cleanup-delete',
@@ -635,9 +635,16 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   sqlEntry({
     path: 'prisma/sql/lockActiveMatchRow.sql',
     owner: 'matches/active',
-    category: 'row-lock',
-    requiredPatterns: [/FROM\s+"ActiveMatch"/i, /WHERE\s+id\s+=\s+\$1/i, /FOR\s+UPDATE/i],
-    rationale: 'active match mutation paths explicitly lock the aggregate row.',
+    category: 'db-time',
+    requiredPatterns: [
+      /EXTRACT\s*\(\s*EPOCH\s+FROM\s+clock_timestamp\s*\(\s*\)\s*\)/i,
+      /DOUBLE\s+PRECISION\s+AS\s+"lockedAtEpochSeconds"/i,
+      /FROM\s+"ActiveMatch"/i,
+      /WHERE\s+id\s+=\s+\$1/i,
+      /FOR\s+UPDATE/i,
+    ],
+    rationale:
+      'active match mutation paths explicitly lock the aggregate row and take the time of their writes under that lock.',
   }),
   sqlEntry({
     path: 'prisma/sql/lockAdminAccountRow.sql',

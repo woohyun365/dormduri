@@ -96,7 +96,9 @@ describe('ActiveMatchLifecycleSweepService', () => {
         seasonEnd: '2026-02-28',
       },
     });
-    txQueryRawTyped.mockResolvedValue([{ lockAcquired: null }]);
+    txQueryRawTyped.mockResolvedValue([
+      { lockAcquired: null, lockedAtEpochSeconds: Date.parse('2026-02-10T03:00:00.000Z') / 1_000 },
+    ]);
     txActiveMatchFindUnique.mockResolvedValue(null);
     txActiveMatchUpdate.mockResolvedValue({ id: 'active-1' });
     txActiveMatchUnmatchRequestUpdateManyAndReturn.mockResolvedValue([]);

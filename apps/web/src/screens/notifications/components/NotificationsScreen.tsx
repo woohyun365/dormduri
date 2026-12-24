@@ -8,7 +8,7 @@ import {
   ShieldAlert,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { Tabs } from '@/screens/ui/controls';
 import { quietButton, secondaryButton } from '@/screens/ui/controls/buttons';
@@ -189,7 +189,7 @@ function Pages({
   const listRef = useRef<HTMLDivElement>(null);
   const lastBefore = useRef<string | null>(null);
   const { rows, hasMore } = page;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (lastBefore.current === null || more === 'pending') return;
     const next = rows.findIndex(({ id }) => id === lastBefore.current) + 1;
     lastBefore.current = null;

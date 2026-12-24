@@ -25,6 +25,7 @@ import { StatusBadge } from '@/ui/status';
 import { StatusFilter } from '@/ui/StatusFilter';
 import { TextLink } from '@/ui/TextLink';
 import {
+  decisionFailureWords,
   DISCLOSURE_STAGE_LABELS,
   DISCLOSURE_STAGE_MEANING,
   disclosureStage,
@@ -223,7 +224,7 @@ export function RetentionRequestsScreen({
   const [pending, setPending] = useState(false);
   const [rereading, startReread] = useTransition();
   const [message, setMessage] = useState<ResultMessage | null>(null);
-  const [actionFailure, setActionFailure] = useState<ResultMessage | null>(null);
+  const [failedCode, setFailedCode] = useState<Parameters<typeof failure>[0] | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [openFailure, setOpenFailure] = useState<UnsureOpenFailure | null>(null);
   const [held, setAnswer] = useState<OpenAnswer | null>(null);
@@ -248,7 +249,7 @@ export function RetentionRequestsScreen({
   const [shownKey, setShownKey] = useState(selectedKey);
   if (shownKey !== selectedKey) {
     setShownKey(selectedKey);
-    setActionFailure(null);
+    setFailedCode(null);
     setOpenFailure(null);
     setConfirming(false);
     setAnswer(null);
@@ -321,17 +322,17 @@ export function RetentionRequestsScreen({
   function start() {
     setPending(true);
     setMessage(null);
-    setActionFailure(null);
+    setFailedCode(null);
     setOpenFailure(null);
   }
 
   /** Says a failure beside its request, or over the screen with the request's id when another one was chosen since. */
   function fail(request: DisclosureRequest, code: Parameters<typeof failure>[0], what: string) {
-    const said = failure(code);
     if (shownRequest.current === request.id) {
-      setActionFailure(said);
+      setFailedCode(code);
       return;
     }
+    const said = failure(code);
     setMessage({ ...said, text: `요청 ${shortId(request.id)}을(를) ${what} ${said.text}` });
   }
 
@@ -348,6 +349,7 @@ export function RetentionRequestsScreen({
     setPending(false);
     if (!result.ok) {
       fail(request, result.code, '처리하지 못했습니다.');
+      if (result.code === 'conflict') readAgain(request.id);
       return;
     }
     setActedRead(read(request));
@@ -393,6 +395,12 @@ export function RetentionRequestsScreen({
     if (disclosure) leave.ask(href);
     else router.push(href as Route, { scroll: false });
   }
+
+  // The words follow the request as the page has it now: one read again after a `conflict` can tell why.
+  const actionFailure: ResultMessage | null =
+    failedCode === 'conflict' && selected
+      ? failureText(decisionFailureWords(selected.status))
+      : failedCode && failure(failedCode);
 
   const stage = selected ? disclosureStage(selected, renderedAt) : null;
   const openResult: ResultMessage | null =
@@ -469,7 +477,7 @@ export function RetentionRequestsScreen({
               }
               onCancel={() => void act(selected, 'cancel', undefined, '요청을 취소했습니다.')}
               onOpen={() => {
-                setActionFailure(null);
+                setFailedCode(null);
                 setOpenFailure(null);
                 setConfirming(true);
               }}
@@ -490,7 +498,7 @@ export function RetentionRequestsScreen({
           onOpen={() => void open(selected)}
           onClose={() => {
             setConfirming(false);
-            setActionFailure(null);
+            setFailedCode(null);
           }}
         />
       ) : null}

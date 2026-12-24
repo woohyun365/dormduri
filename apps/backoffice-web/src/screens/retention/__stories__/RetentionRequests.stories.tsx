@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { getRouter } from '@storybook/nextjs-vite/navigation.mock';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { SESSION_CLOSED_EVENT } from '../../../client/bff-client';
 import { showSessionEnd } from '../../../client/session-end';
@@ -110,6 +112,39 @@ export const Approved: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: '승인' }));
     await canvas.findByText('요청을 승인했습니다.');
+  },
+};
+
+/** The page read again: the request the API closed while it was being decided. */
+function ExpiredOnceReadAgain(args: ComponentProps<typeof RetentionRequestsScreen>) {
+  const [readAgain, setReadAgain] = useState(false);
+  useEffect(() => {
+    getRouter().replace.mockImplementation(() => setReadAgain(true));
+  }, []);
+  const expired = { ...disclosureRequest, status: 'EXPIRED', closedAt: RETENTION_NOW } as const;
+  return (
+    <RetentionRequestsScreen
+      {...args}
+      {...(readAgain
+        ? {
+            requests: pendingDisclosureRequests.filter(({ id }) => id !== expired.id),
+            selected: expired,
+          }
+        : {})}
+    />
+  );
+}
+
+/** The decision time passed while the page was open: the refusal says so. */
+export const DecisionTimePassed: Story = {
+  render: (args) => <ExpiredOnceReadAgain {...args} />,
+  beforeEach: () =>
+    answerBff({
+      [`/api/retention/requests/${disclosureRequest.id}/approve`]: bffFailure(409, 'conflict'),
+    }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: '승인' }));
+    await canvas.findByText(/^결정 기한이 지나 만료된 요청입니다/u);
   },
 };
 

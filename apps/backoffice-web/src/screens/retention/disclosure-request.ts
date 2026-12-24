@@ -90,6 +90,16 @@ export function itemSummary(request: DisclosureRequest): string {
   return items.map((item) => RETAINED_IDENTITY_ITEM_LABELS[item]).join(', ');
 }
 
+/**
+ * What a `conflict` on a decision or a cancel means, from the request read again after it: the API closes a request past
+ * its decision time first and then answers with the code it gives for any closed request.
+ */
+export function decisionFailureWords(status: RetentionRequest['status']): string {
+  return status === 'EXPIRED'
+    ? '결정 기한이 지나 만료된 요청입니다. 진행하려면 새로 요청해야 합니다.'
+    : errorMessage('conflict');
+}
+
 /** Failures after which the approval may or may not be spent: the screen reads the request again before it says which. */
 const UNSURE_OPEN_FAILURES = [
   'conflict',

@@ -1,11 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { RealtimePlatformSettings } from '../realtime-platform.config.js';
+import { FixedWindowBuckets } from '../connection/fixed-window-buckets.js';
 import { resolveRealtimeRequestIp } from './realtime-request-ip.js';
-
-type Bucket = {
-  count: number;
-  windowStartMs: number;
-};
 
 /** Pre-auth IP budget for the Engine.IO handshake (before a namespace or ticket exists). */
 export function createRealtimeAllowRequestIpRateLimiter(
@@ -15,7 +11,7 @@ export function createRealtimeAllowRequestIpRateLimiter(
   >,
   clock: () => number = () => Date.now(),
 ) {
-  const buckets = new Map<string, Bucket>();
+  const buckets = new FixedWindowBuckets();
 
   return (request: IncomingMessage) => {
     const nowMs = clock();
@@ -26,20 +22,13 @@ export function createRealtimeAllowRequestIpRateLimiter(
       },
       settings.proxyProfile,
     );
-    const current = buckets.get(ip);
-    const bucket =
-      !current || nowMs - current.windowStartMs >= settings.wsConnectIpWindowMs
-        ? { count: 0, windowStartMs: nowMs }
-        : current;
+    const bucket = buckets.read(ip, settings.wsConnectIpWindowMs, nowMs);
 
     if (bucket.count >= settings.wsConnectIpLimit) {
       return false;
     }
 
-    buckets.set(ip, {
-      count: bucket.count + 1,
-      windowStartMs: bucket.windowStartMs,
-    });
+    buckets.add(ip, settings.wsConnectIpWindowMs, bucket);
     return true;
   };
 }
