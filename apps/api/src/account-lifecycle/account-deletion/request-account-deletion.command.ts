@@ -11,6 +11,7 @@ import type {
 } from '../../platform/database/prisma.service.js';
 import { createDeletionArchiveJobsTx } from '../../retention/archive-jobs/create-deletion-archive-jobs.command.js';
 import { createRegistrationBlockTx } from '../../retention/registration-blocks/registration-block.repository.js';
+import type { AccountIdentifierSourcePort } from '../../retention/retained-identities/account-identifier-source.port.js';
 import { createRetainedIdentitySnapshotTx } from '../../retention/retained-identities/create-retained-identity-snapshot.command.js';
 import type { SeasonContextPort } from '../../seasons/ports/season-context.port.js';
 import { recordDisplayIdentityNicknameChangeAuditTx } from '../../profiles/identity/audit/display-identity-nickname-audit.repository.js';
@@ -59,6 +60,7 @@ interface RequestAccountDeletionCommandDeps {
     'eraseInTransaction' | 'eraseRecoveryEmailInTransaction'
   >;
   sessionEndSignal: Pick<AccountSessionEndSignal, 'send'>;
+  accountIdentifiers: AccountIdentifierSourcePort;
 }
 
 /**
@@ -225,7 +227,10 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
 // de-identifies the account, places its holds, registration block and archive jobs, ends its sessions and records the change.
 async function applyAccountDeletionTx(
   tx: Prisma.TransactionClient,
-  deps: Pick<RequestAccountDeletionCommandDeps, 'addressRecordEraser' | 'sessionEndSignal'>,
+  deps: Pick<
+    RequestAccountDeletionCommandDeps,
+    'addressRecordEraser' | 'sessionEndSignal' | 'accountIdentifiers'
+  >,
   input: { txUser: AccountDeletionTransactionUser; now: Date; actor: AccountDeletionActor },
 ) {
   const { txUser, now, actor } = input;
@@ -237,7 +242,7 @@ async function applyAccountDeletionTx(
     userId: txUser.id,
     deletedAt: now,
   });
-  const retained = await createRetainedIdentitySnapshotTx(tx, {
+  const retained = await createRetainedIdentitySnapshotTx(tx, deps.accountIdentifiers, {
     userId: txUser.id,
     deletedAt: now,
     ...holdSources,

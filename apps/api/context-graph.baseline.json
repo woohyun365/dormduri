@@ -28,7 +28,6 @@
     "platform/domain-context/domain-context-carrier.spec.ts -> season-participants/application/season-participants.service.ts",
     "platform/domain-context/domain-context-carrier.spec.ts -> season-participants/context/current-season-participant-context.decorator.ts",
     "platform/domain-context/domain-context-carrier.spec.ts -> season-participants/context/current-season-participant-context.types.ts",
-    "platform/http/account-identity-invariant.error.ts -> identity/account-identity-invariant.ts",
     "platform/http/chat-query-binding.spec.ts -> auth/access/authenticated-user.guard.ts",
     "platform/http/chat-query-binding.spec.ts -> auth/application/auth-actor-context.resolver.ts",
     "platform/http/chat-query-binding.spec.ts -> chat/application/chat.service.ts",
@@ -72,8 +71,7 @@
     "realtime/realtime-proxy-boundary.spec.ts -> chat/realtime/chat-realtime.constants.ts",
     "realtime/realtime-proxy-boundary.spec.ts -> chat/realtime/chat-realtime.gateway.ts",
     "realtime/realtime-proxy-boundary.spec.ts -> chat/realtime/chat-realtime.metrics.ts",
-    "retention/config/retention-keys.spec.ts -> config/environment/env.validation.ts",
-    "retention/retained-identities/create-retained-identity-snapshot.command.ts -> accounts/records/account-records.reader.ts"
+    "retention/config/retention-keys.spec.ts -> config/environment/env.validation.ts"
   ],
   "nonPublic": [
     "account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> retention/retained-identities/retained-identity-decision.policy.ts",

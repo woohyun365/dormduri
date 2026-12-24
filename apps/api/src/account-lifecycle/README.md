@@ -24,7 +24,9 @@
   `AuthAddressRecordEraser`만 쓴다. 복원 뒤 다시 적용하는 경로(`replayAccountDeletion`)는 비밀번호를 확인하지 않고 원래 탈퇴 시각과
   system 행위자로 남긴다.
 - `retention/`: 탈퇴한 회원의 세션·보안 기록을 제한 보관소로 옮기고 원래 행을 지우는 archive 처리기(`AUTH_SECURITY_RECORD`,
-  `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 보존 참여 port를 import하지 않으므로 둘 위의 이 module이 잇는다. 탈퇴 3년 뒤 계정 행을 지우는
+  `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 보존 참여 port를 import하지 않으므로 둘 위의 이 module이 잇는다. 같은 이유로
+  탈퇴 snapshot이 봉인할 계정 식별자 읽기(`accounts`의 `findAccountIdentifiers`)도 `account-identifier-source.registration.ts`가 retention의 원천
+  port에 등록한다. 탈퇴 3년 뒤 계정 행을 지우는
   파기 작업 `user-account-disposal.task.ts`(DR-R15)도 여기 둔다. 어떤 기록이 계정 행을 남기는지는 `lockEndedUserAccounts.sql` 한 곳만 정하고, 계정
   id를 FK 없이 담는 table을 더하면 그 조건이나 지우는 문장에 더한다. 이 작업은 계정을 고른 뒤 지우기 전에 그 회원을 가리키는 새 신고·제재 기록이 생기지 않는다고
   본다. 백오피스 신고 결정은 그 회원의 끝나지 않은 신고 행이 있을 때만 제재·임시조치·보존 요청 행을 쓰고, 그 신고가 계정 행을 남기므로 이 전제에 맞는다. 신고 없이 탈퇴한 회원의
