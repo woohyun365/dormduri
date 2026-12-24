@@ -5,7 +5,8 @@
 // by the definition the registration uses: the mode and the bytes of a file, the text of a link. A named file is compared
 // with its bytes at the start. A manifest holds ignored files only, so name the tracked files under review as well. The
 // output file of the watch is never on the list.
-// A change stays in the record when the file is put back later: the reviewer may have read it in between.
+// A change stays in the record when the file is put back later: the reviewer may have read it in between. One undone
+// between two readings (`--interval`) is not seen.
 // Rules and usage: docs/development/agent-workflows/adapters/claude-same-host-review.md
 //
 // Usage: node scripts/agents/common/review-watch.mjs --out <file> --seconds <limit> [--until <file>]...

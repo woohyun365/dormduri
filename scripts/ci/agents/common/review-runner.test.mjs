@@ -333,12 +333,17 @@ test('a traced step has the trace beside its log and a coverage step names its d
 
 test('a traced step past its limit still ends its log with an exit line (R8b-1)', async (t) => {
   const root = fixture(t);
-  const command = ['node', '-e', "console.log('up=1'); setInterval(() => {}, 1000)"];
+  // The last line the command printed reads like the end of a log.
+  const print = "console.log('up=1\\nexit=124'); setInterval(() => {}, 1000)";
+  const command = ['node', '-e', print];
   const step = { id: 'slow', command, timeoutSeconds: 5, result: ['up=1'], trace: true };
   const result = await run(root, [step]);
   assert.deepEqual(result.problems, ['timed-out slow']);
   assert.deepEqual(result.evidence.records[0].outputPaths, ['.artifacts/r1/slow.log']);
-  assert.match(result.read('slow.log'), /\nexit=124\n$/u);
+  assert.match(
+    result.read('slow.log'),
+    /\nreview-runner: stopped at the time limit of 5s\nseconds=\d+\nexit=124\n$/u,
+  );
 });
 
 test('listed outputs join the record and a missing one writes no evidence (R8b-1)', async (t) => {
@@ -409,12 +414,27 @@ test('a base step records the base and merge-base commits at the start and the e
   assert.equal(changed.evidence, null);
 });
 
-test('reuse takes a finished log of the same header and command and refuses any other (R8b-1)', async (t) => {
+// A run refuses to take the step from an earlier output directory, and so writes no evidence.
+async function refusesReuse(root, out, step, options = {}) {
+  const refused = await run(root, [step, print('own', 'own')], { out, ...options });
+  assert.deepEqual(refused.problems, [`reuse-refused ${step.id}`], `${out}: ${refused.stdout}`);
+  assert.equal(refused.code, 1);
+  assert.equal(refused.evidence, null);
+}
+
+test('reuse takes a finished step of the same header and command and refuses any other (R8b-1)', async (t) => {
   const root = fixture(t);
-  const first = await run(root, [
-    good({ result: ['absent'] }),
-    print('note', 'a', { trace: true }),
-  ]);
+  // The node of the first run is another one than that of the later runs.
+  mkdirSync(join(root, '.artifacts/bin'));
+  const node = `#!/bin/sh\n[ "$1" = --version ] && exec echo v1.2.3\nexec '${process.execPath}' "$@"\n`;
+  writeFileSync(join(root, '.artifacts/bin/node'), node, { mode: 0o755 });
+  const words = { command: ['node', '-p', 'process.argv.length', 'a b'], timeoutSeconds: 60 };
+  const count = { id: 'count', ...words, result: ['\\d+'] };
+  const first = await run(
+    root,
+    [good({ result: ['absent'] }), print('note', 'a', { trace: true }), count],
+    { env: { ...ENV, PATH: `${join(root, '.artifacts/bin')}:${ENV.PATH}` } },
+  );
   assert.equal(first.evidence, null);
   const before = first.read('good.log');
   const reuse = '.artifacts/r1';
@@ -425,26 +445,26 @@ test('reuse takes a finished log of the same header and command and refuses any 
   assert.deepEqual(second.evidence.records[0].outputPaths, ['.artifacts/r1/good.log']);
   assert.equal(second.read('good.log'), null);
   assert.equal(first.read('good.log'), before);
-  // The record names the node its log names, not the one of this run.
-  const note = first.read('note.log');
-  writeFileSync(join(root, '.artifacts/r1/note.log'), note.replace(/^v.*$/mu, 'v1.2.3'));
-  const older = await run(root, [good({ reuse }), print('note', 'a', { trace: true, reuse })], {
-    out: '.artifacts/r7',
-  });
-  assert.equal(older.code, 0, `${older.stdout}${older.stderr}`);
-  assert.match(older.evidence.records[0].environment, /^node v\d+\.\d+\.\d+, /u);
-  assert.match(older.evidence.records[1].environment, /^node v1\.2\.3, /u);
-  const refusedRun = async (out, step, options = {}) => {
-    const refused = await run(root, [step, print('own', 'a')], { out, ...options });
-    assert.equal(refused.code, 1, refused.stdout);
-    assert.deepEqual(refused.problems, [`reuse-refused ${step.id}`]);
-    assert.equal(refused.evidence, null);
-  };
-  await refusedRun('.artifacts/r3', good({ reuse, command: [...good().command, 'bad.test.mjs'] }));
-  await refusedRun('.artifacts/r4', good({ reuse, id: 'other' }));
-  await refusedRun('.artifacts/r5', good({ reuse }), { header: OTHER_HEADER });
-  writeFileSync(join(root, '.artifacts/r1/good.log'), before.replace(/exit=0\n$/u, ''));
-  await refusedRun('.artifacts/r6', good({ reuse }));
+  // The record names the node that ran the step, not the one of this run.
+  assert.match(second.evidence.records[0].environment, /^node v1\.2\.3, /u);
+  await refusesReuse(
+    root,
+    '.artifacts/r3',
+    good({ reuse, command: [...good().command, 'bad.test.mjs'] }),
+  );
+  await refusesReuse(root, '.artifacts/r4', good({ reuse, id: 'other' }));
+  await refusesReuse(root, '.artifacts/r5', good({ reuse }), { header: OTHER_HEADER });
+  // Another argv with the same text, and coverage the step did not collect.
+  const apart = [...words.command.slice(0, -1), 'a', 'b'];
+  await refusesReuse(root, '.artifacts/r6', { ...count, command: apart, reuse });
+  await refusesReuse(root, '.artifacts/r7', good({ reuse, coverageDir: '{out}/coverage' }));
+  // A log or a trace that is not what the step left, and a finish record cut short.
+  writeFileSync(join(root, '.artifacts/r1/good.log'), before.replace('pass 1', 'pass 2'));
+  await refusesReuse(root, '.artifacts/r8', good({ reuse }));
+  rmSync(join(root, '.artifacts/r1/note.trace.json'));
+  await refusesReuse(root, '.artifacts/r9', print('note', 'a', { trace: true, reuse }));
+  writeFileSync(join(root, '.artifacts/r1/count.step.json'), '{"schema": "review-runner-st');
+  await refusesReuse(root, '.artifacts/r10', { ...count, reuse });
 });
 
 test('a carried record keeps the round that made its log and is left to the registration (R8b-1)', async (t) => {
@@ -553,6 +573,7 @@ test('a signal stops the running step, gives the lock back and writes no evidenc
   assert.equal(result.code, 130, `${result.stdout}${result.stderr}`);
   assert.equal(result.evidence, null);
   assert.equal(result.read('next.log'), null);
+  assert.match(result.read('slow.log'), /\nreview-runner: stopped by a signal\nseconds=/u);
   assert.ok(!existsSync(join(root, '.artifacts/lock')));
 });
 
@@ -656,6 +677,92 @@ test('a stopped step gives the lock back once every process it started has ended
   }
 });
 
+test('a step that did not end by itself is never taken by reuse (R8b-1)', async (t) => {
+  const root = fixture(t);
+  const pidFile = join(root, '.artifacts/pid');
+  const alive =
+    "require('node:fs').writeFileSync('.artifacts/pid', String(process.pid)); setInterval(() => {}, 1000)";
+  const cut = async (out, step, stop) => {
+    rmSync(pidFile, { force: true });
+    const { child, ended } = start(root, { steps: [step] }, { out });
+    await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8') !== '');
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    t.after(() => running(pid) && process.kill(pid, 'SIGKILL'));
+    stop(child, pid);
+    const result = await ended;
+    return result.read(`${step.id}.log`);
+  };
+  // A RED step that ends with its expected exit because a signal stopped the run.
+  const ends = red({
+    id: 'signal',
+    command: ['node', '-e', `process.on('SIGTERM', () => process.exit(1)); ${alive}`],
+    result: [],
+  });
+  assert.match(await cut('.artifacts/r1', ends, (child) => child.kill('SIGTERM')), /\nexit=1\n$/u);
+  await refusesReuse(root, '.artifacts/r2', { ...ends, reuse: '.artifacts/r1' });
+  // A runner that was killed ends no log, and the command's own last line reads like the end of one.
+  const looks = print('killed', '', { command: ['node', '-e', `console.log('exit=0'); ${alive}`] });
+  const kill = (child, pid) => {
+    child.kill('SIGKILL');
+    process.kill(pid, 'SIGKILL');
+  };
+  assert.match(await cut('.artifacts/r3', looks, kill), /\nexit=0\n$/u);
+  await refusesReuse(root, '.artifacts/r4', { ...looks, reuse: '.artifacts/r3' });
+  // The time limit.
+  const slow = print('slow', '', { command: ['node', '-e', alive], timeoutSeconds: 5 });
+  assert.match(await cut('.artifacts/r5', slow, () => {}), /\nexit=124\n$/u);
+  await refusesReuse(root, '.artifacts/r6', { ...slow, reuse: '.artifacts/r5' });
+});
+
+test('a step ends when what its command left running has ended too (R8b-1)', async (t) => {
+  const root = fixture(t);
+  // One ends by itself after the command, the other never does.
+  const late = print('late', '', { command: ['sh', '-c', '(sleep 1; echo late=1) & echo done'] });
+  const endless = 'echo $$ > .artifacts/pid; while :; do sleep 0.1; done';
+  const left = print('left', '', { command: ['sh', '-c', `sh -c '${endless}' & echo done`] });
+  const result = await run(
+    root,
+    [
+      { ...late, result: ['late=\\d'] },
+      { ...left, lock: true },
+    ],
+    { spec: { lock: lockOf(root) } },
+  );
+  assert.equal(result.code, 0, `${result.stdout}${result.stderr}`);
+  assert.match(result.read('late.log'), /\ndone\nlate=1\nseconds=\d+\nexit=0\n$/u);
+  assert.equal(result.evidence.records[0].observedResult, '`late=1`, `exit=0`');
+  assert.match(result.read('left.log'), /\ndone\nseconds=\d+\nexit=0\n$/u);
+  const pid = Number(readFileSync(join(root, '.artifacts/pid'), 'utf8'));
+  t.after(() => running(pid) && process.kill(pid, 'SIGKILL'));
+  assert.equal(running(pid), false, 'it outlived the step');
+});
+
+test('a result is a line the command printed, not one the runner wrote (R8b-1)', async (t) => {
+  const root = fixture(t);
+  const own = await run(root, [
+    print('plain', 'a', { result: ['seconds=\\d+'] }),
+    print('traced', 'b', { result: ['exit=\\d+'], trace: true }),
+    print('version', 'c', { result: ['^v\\d+\\.'], trace: true }),
+  ]);
+  assert.deepEqual(own.problems, [
+    'result-missing plain',
+    'result-missing traced',
+    'result-missing version',
+  ]);
+  // A first line that reads like a command line is output all the same.
+  const steps = [print('plain', '$ one'), print('traced', '$ two', { trace: true })];
+  const printed = await run(
+    root,
+    steps.map((step) => ({ ...step, result: ['^\\$ \\w+$'] })),
+    { out: '.artifacts/r2' },
+  );
+  assert.equal(printed.code, 0, `${printed.stdout}${printed.stderr}`);
+  assert.deepEqual(
+    printed.evidence.records.map((record) => record.observedResult),
+    ['`$ one`, `exit=0`', '`$ two`, `exit=0`'],
+  );
+});
+
 test('a signal while runner-log-check runs leaves no evidence (R8b-1)', async (t) => {
   const root = fixture(t);
   await run(root, [good({ label: 'suite' })]);
@@ -710,6 +817,9 @@ test('a wrong option or spec is an input error before any step runs (exit 2) (R8
     [{ steps: [good({ result: ['('] })] }],
     [{ steps: [good({ result: ['x*'] })] }],
     [{ steps: [good({ command: 'node -v' })] }],
+    // A text of more lines would put lines nothing printed between the command line of the log and the output.
+    [{ steps: [{ ...good(), command: ['sh', '-c', 'true\n# pass 5'] }] }],
+    [{ steps: [good({ label: 'one\ntwo' })] }],
     [{ steps: [good({ id: 'Good' })] }],
     [{ steps: [good({ id: 'runner-log-check' })] }],
     [{ steps: [good(), good({ label: 'again' })] }],

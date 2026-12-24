@@ -10,7 +10,8 @@
 //
 // Usage: node scripts/agents/common/dispatch-stability.mjs --board <file> --checkout <name> --out <file>
 //          [--seconds <n, default 90>] [--root <repo>]
-// Writes the readings and the reasons to --out as JSON and one summary line to stdout. It stops at the first difference.
+// Writes the readings and the reasons to --out as JSON and one summary line to stdout. It stops at the first difference; one
+// undone between two readings is not seen.
 // Exit 0 = stable, 1 = not stable (`writer-active`, `head-changed`, `branch-changed`, `status-changed`), 2 = input error
 // (missing or unknown option, unreadable board, no repository or commit). Input errors never count as stable.
 

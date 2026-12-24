@@ -1,33 +1,39 @@
 // Review runner: runs the steps a spec declares, one after the other, and writes what a review round registers: one new
 // log for each step and the runner evidence JSON (`{ runner, gaps, records }`). The tool holds no value of a repository or
 // of a round: the spec names every command, limit, lock place and log line. A log is the review header, the
-// `node --version` value, the command line, the output, `seconds=<n>` and the exit the command itself gave (`exit=<n>`).
+// `node --version` value, the command line, the output, `seconds=<n>` and the exit the command itself gave (`exit=<n>`;
+// 124 when it was stopped at its time limit, 127 when it could not start).
 // The exit of a step that is a script is that script's own: a failure it hides inside does not show in it.
 // Rules and usage: docs/development/agent-workflows/adapters/claude-same-host-review.md
 //
 // Usage: node scripts/agents/common/review-runner.mjs --spec <JSON> --header "<logHeader>" --out <new directory>
 //          [--root <repo>]
 // --out is a directory that does not exist yet, under .artifacts/ or a plan unit work/ directory. It gets `<step id>.log`
-// for each step, `runner-evidence.json` and `runner-log-check.log` (the output of runner-log-check on that evidence).
+// for each step, `runner-evidence.json` and `runner-log-check.log` (the output of runner-log-check on that evidence), and
+// `<step id>.step.json` once a command has ended by itself: what ran, its exit and the digests of the files it left.
 // Exit 0 = every step ended with its expected exit and the evidence passed runner-log-check, 1 = a problem (each one a
 // `problem <kind> <step>` line), 2 = input error (a wrong option or spec, before any step runs), 130 = stopped by a signal
 // (SIGINT, SIGTERM or SIGHUP, at any point of the run): no step starts after it and no evidence is left. A command that is
-// stopped, by a signal or at its time limit, gets SIGTERM and 5 seconds later SIGKILL, with every process it started, and
-// a lock is given back only when they have ended.
+// stopped, by a signal or at its time limit, gets SIGTERM and 5 seconds later SIGKILL, with every process of its process
+// group (one that made a group of its own is not followed), and its log says so. What a command that ended by itself left
+// running in its group gets 5 seconds to end and is then stopped the same way. Only after that a log is ended and a lock
+// given back.
 // A step that ended with another exit than expected stays in the evidence as it is (`unexpected-exit`, `timed-out`). A
-// problem that leaves a record incomplete writes no evidence: a `result` pattern no log line matches (`result-missing`),
-// a run plan that cannot be read (`run-plan-unreadable`), a listed output that is not there (`output-missing`), a lock
-// not taken in time (`lock-timeout`), a failed `stopOnFailure` step (`stopped`). Fix the spec and take the finished
-// steps with `reuse`.
+// problem that leaves a record incomplete writes no evidence: a `result` pattern no output line matches (`result-missing`),
+// a run plan that cannot be read (`run-plan-unreadable`), a listed output that is not there (`output-missing`), an earlier
+// step that cannot be taken (`reuse-refused`), a lock not taken in time (`lock-timeout`), a failed `stopOnFailure` step
+// (`stopped`), a HEAD that moved (`head-changed`) or a base that is gone (`base-unreadable`) at the end. Fix the spec and
+// take the finished steps with `reuse`.
 //
 // Spec: { "runner": "<ASCII id>", "steps": [...], "environment"?: "<text of every record>", "gaps"?: [{ check, reason,
 //         receiver }], "lock"?: { directory, owner, waitSeconds, pollSeconds?, ready? } }
+// Every text of a step is one line, as a log and a record show it: a script of more lines is a file the command runs.
 // `{out}` in a step's text is the output directory from the repository root and `{header}` is the review header (a record
 // shows it as `<logHeader>`). Steps, each with an `id` that names its log:
 //   command   { id, command: [argv], timeoutSeconds, result: ["<regex>", ...], label?, purpose?: "red", expectedExit?,
 //               trace?, coverageDir?, outputs?, cwd?, lock?, stopOnFailure?, runPlan?, testsFrom?, reuse? }
-//             `result`: for each pattern the text it matches on the last matching log line becomes a fragment of the
-//             record; `exit=<n>` always is one, so a step whose exit is its only result gives [].
+//             `result`: for each pattern the text it matches on the last matching line the command printed becomes a
+//             fragment of the record; `exit=<n>` always is one, so a step whose exit is its only result gives [].
 //             `trace`: true runs the command under runner-read-trace, which writes the log, from the repository root.
 //             `coverageDir`: the NODE_V8_COVERAGE directory, below {out}. `outputs`: more files of the record.
 //             `runPlan`: the run plan file the command writes (evidence-selector plan). Its `gaps` rows go to the
@@ -35,9 +41,11 @@
 //             header line, and the plan names the closed unaffected tests itself).
 //             `testsFrom`: the id of an earlier `runPlan` step, whose `local` tests end the command; an empty list
 //             skips the step.
-//             `reuse`: the output directory of an earlier run. The step does not run: its log there is taken when it has
-//             this header, this command line and an exit line. {out} of the step is that directory. A record without the
-//             `environment` of the spec names the node version of that log.
+//             `reuse`: the output directory of an earlier run. The step does not run: it is taken as it ended there when
+//             its `<step id>.step.json` has this header, argv, cwd, trace and coverage directory and the files it names
+//             are unchanged. A log without that file is never taken, whatever its last line says: the step was stopped,
+//             or its runner was. {out} of the step is that directory. A record without the `environment` of the spec
+//             names the node version of that run.
 //   base      { id, base: "<ref>", label? } records the commit of the base branch and its merge-base with HEAD at the
 //             start and at the end of the run, as the checkout knows them (a fetch is a step of its own).
 //   carry     { id, carry: { evidence, record, reviewId } } takes the named record of an earlier round's evidence with
@@ -47,6 +55,7 @@
 // a command that must exit 0 once the lock is held; else the lock is given back and taken again after the poll time.
 
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   appendFileSync,
   closeSync,
@@ -81,7 +90,7 @@ const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 const RUNNER_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/u;
 const STEP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const REVIEW_ID = /^[a-z0-9]{8}-[a-f0-9]{8}$/u;
-const EXIT_LINE = /^exit=(-?\d+)$/u;
+const STEP_SCHEMA = 'review-runner-step/v1';
 const EVIDENCE = 'runner-evidence.json';
 const OWN_EVIDENCE = 'runner-evidence.own.json';
 const CHECK = 'runner-log-check';
@@ -117,7 +126,8 @@ const CARRY_KEYS = ['id', 'carry'];
 const CARRY_FIELDS = ['evidence', 'record', 'reviewId'];
 const TOOLS = dirname(fileURLToPath(import.meta.url));
 
-const text = (value) => typeof value === 'string' && value.trim() !== '';
+// One line: a log keeps the command on its third line, and a record or a prompt keeps each text on one.
+const text = (value) => typeof value === 'string' && value.trim() !== '' && !value.includes('\n');
 const texts = (value) => Array.isArray(value) && value.length > 0 && value.every(text);
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const positive = (value) => typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -125,6 +135,10 @@ const positive = (value) => typeof value === 'number' && Number.isFinite(value) 
 const ARTIFACTS = `${workspaceRoot('artifacts').path}/`;
 const evidencePath = (path) => path.startsWith(ARTIFACTS) || unitWorkDirectory(path) !== null;
 const NOT_EVIDENCE = `is not under ${ARTIFACTS} or a plan unit work/ directory`;
+const digestOf = (path) =>
+  statSync(path, { throwIfNoEntry: false })?.isFile()
+    ? `sha256:${createHash('sha256').update(readFileSync(path)).digest('hex')}`
+    : null;
 
 function readJson(path) {
   try {
@@ -151,7 +165,10 @@ function patternIssue(pattern) {
 function commandIssues(step, where, earlier, lock) {
   const issues = [];
   const need = (condition, message) => condition || issues.push(`${where}: ${message}`);
-  need(texts(step.command), 'command is a list of texts (argv)');
+  need(
+    texts(step.command),
+    'command is a list of texts of one line (argv); put a script of more lines in a file',
+  );
   need(positive(step.timeoutSeconds), 'timeoutSeconds is a number above 0');
   need(
     Array.isArray(step.result) && step.result.every(text),
@@ -162,7 +179,7 @@ function commandIssues(step, where, earlier, lock) {
     need(!issue, `result ${JSON.stringify(pattern)}: ${issue}`);
   }
   for (const key of ['label', 'cwd', 'coverageDir', 'runPlan', 'testsFrom', 'reuse'])
-    need(step[key] === undefined || text(step[key]), `${key} is a text`);
+    need(step[key] === undefined || text(step[key]), `${key} is a text of one line`);
   for (const key of ['trace', 'lock', 'stopOnFailure'])
     need(step[key] === undefined || typeof step[key] === 'boolean', `${key} is true or false`);
   need(step.outputs === undefined || texts(step.outputs), 'outputs is a list of paths');
@@ -189,14 +206,15 @@ function specIssues(spec) {
   const issues = unknownKeys(spec, SPEC_KEYS, 'spec');
   if (typeof spec.runner !== 'string' || !RUNNER_ID.test(spec.runner))
     issues.push('runner is an ASCII id: letters, digits, _ and - (64 at most)');
-  if (spec.environment !== undefined && !text(spec.environment)) issues.push('environment text');
+  if (spec.environment !== undefined && !text(spec.environment))
+    issues.push('environment is a text of one line');
   issues.push(...runnerGapIssues(spec.gaps));
   if (spec.lock !== undefined) {
     const lock = object(spec.lock) ? spec.lock : {};
     issues.push(...unknownKeys(lock, LOCK_KEYS, 'lock'));
     if (!text(lock.directory) || !isAbsolute(lock.directory))
       issues.push('lock.directory is an absolute path');
-    if (!text(lock.owner) || lock.owner.includes('\n')) issues.push('lock.owner is one line');
+    if (!text(lock.owner)) issues.push('lock.owner is a text of one line');
     if (!positive(lock.waitSeconds)) issues.push('lock.waitSeconds is a number above 0');
     if (lock.pollSeconds !== undefined && !positive(lock.pollSeconds))
       issues.push('lock.pollSeconds is a number above 0');
@@ -222,7 +240,7 @@ function specIssues(spec) {
     } else if (step.carry !== undefined) {
       issues.push(...unknownKeys(step, CARRY_KEYS, where));
       if (!object(step.carry) || !CARRY_FIELDS.every((key) => text(step.carry[key])))
-        issues.push(`${where}.carry is { ${CARRY_FIELDS.join(', ')} }`);
+        issues.push(`${where}.carry is { ${CARRY_FIELDS.join(', ')} }, texts of one line`);
       else if (!REVIEW_ID.test(step.carry.reviewId))
         issues.push(`${where}.carry.reviewId is the review id of the earlier round`);
     } else {
@@ -246,6 +264,7 @@ function prepareStep(step, { root, out, header }) {
     ...step,
     at,
     log: `${at}/${step.id}.log`,
+    finished: `${at}/${step.id}.step.json`,
     traceFile: step.trace ? `${at}/${step.id}.trace.json` : null,
     argv: step.command.map(fill),
     // A trace is matched with its record by the command as it ran.
@@ -287,17 +306,25 @@ function carriedRecord(root, step, digest) {
 }
 
 // --- Processes ----------------------------------------------------------------------------------------------------
-// Waits until a stopped process group has no process left. What ignored SIGTERM gets SIGKILL at `killAt`; one that even
-// SIGKILL does not end (a process stuck in the kernel) is given up after a second grace time.
-async function groupEnded(signalGroup, killAt) {
-  while (signalGroup(0) && Date.now() < killAt + KILL_GRACE_MS) {
-    if (Date.now() >= killAt) signalGroup('SIGKILL');
+// Waits until a process group has no process left, at most to `until`. Returns whether it has none.
+async function groupEnded(signalGroup, until) {
+  while (signalGroup(0)) {
+    if (Date.now() >= until) return false;
     await sleep(GROUP_POLL_MS);
   }
+  return true;
 }
 
-// Runs one command in a process group of its own, so stopping it (at the time limit or by a signal) ends the processes it
-// started too.
+// Waits for a process group that got SIGTERM. What ignored it gets SIGKILL at `killAt`; one that even SIGKILL does not end
+// (a process stuck in the kernel) is given up after a second grace time.
+async function groupKilled(signalGroup, killAt) {
+  if (await groupEnded(signalGroup, killAt)) return;
+  signalGroup('SIGKILL');
+  await groupEnded(signalGroup, killAt + KILL_GRACE_MS);
+}
+
+// Runs one command in a process group of its own, so stopping it (at the time limit or by a signal, both `stopped`) ends
+// the processes it started too.
 function runProcess(argv, { cwd, env = process.env, stdio, seconds, state }) {
   return new Promise((done) => {
     let timedOut = false;
@@ -327,9 +354,16 @@ function runProcess(argv, { cwd, env = process.env, stdio, seconds, state }) {
       clearTimeout(limit);
       clearTimeout(hard);
       state.stopChild = null;
-      if (failure) return done({ exit: NOT_STARTED, timedOut, failure });
-      if (killAt !== null) await groupEnded(signalGroup, killAt);
-      done({ exit: timedOut ? TIMED_OUT : (code ?? 128 + constants.signals[signal]), timedOut });
+      const stopped = killAt !== null;
+      if (failure) return done({ exit: NOT_STARTED, timedOut, stopped, failure });
+      // What a command that ended by itself left running may still write to its log.
+      if (stopped) await groupKilled(signalGroup, killAt);
+      else if (!(await groupEnded(signalGroup, Date.now() + KILL_GRACE_MS))) {
+        signalGroup('SIGTERM');
+        await groupKilled(signalGroup, Date.now() + KILL_GRACE_MS);
+      }
+      const exit = timedOut ? TIMED_OUT : (code ?? 128 + constants.signals[signal]);
+      done({ exit, timedOut, stopped });
     };
     child.on('error', (error) => {
       failure = error;
@@ -339,10 +373,12 @@ function runProcess(argv, { cwd, env = process.env, stdio, seconds, state }) {
   });
 }
 
-// Runs a command into a new log: header, node version, command line, output, time and exit.
+// Runs a command into a new log: header, node version, command line, output, time and exit. `output` is the bytes of the
+// log the command wrote itself, from and to.
 async function runLogged({ root, header, version, log, line, argv, cwd, env, seconds, state }) {
   const path = join(root, log);
-  writeFileSync(path, `${header}\n${version}\n$ ${line}\n`, { flag: 'wx' });
+  const head = `${header}\n${version}\n$ ${line}\n`;
+  writeFileSync(path, head, { flag: 'wx' });
   const fd = openSync(path, 'a');
   const started = Date.now();
   let result;
@@ -351,24 +387,28 @@ async function runLogged({ root, header, version, log, line, argv, cwd, env, sec
   } finally {
     closeSync(fd);
   }
-  endLog(path, result, seconds, started);
-  return result;
+  return { ...result, output: [Buffer.byteLength(head), endLog(path, result, seconds, started)] };
 }
 
-function endLog(path, { exit, timedOut, failure }, seconds, started) {
+// Ends a log with the runner's own lines and returns its size before them.
+function endLog(path, { exit, timedOut, stopped, failure }, seconds, started) {
+  const written = readFileSync(path);
   const ending = [
-    ...(readFileSync(path, 'utf8').endsWith('\n') ? [] : ['']),
+    ...(written.at(-1) === 0x0a ? [] : ['']),
     ...(failure ? [`review-runner: ${failure.message}`] : []),
     ...(timedOut ? [`review-runner: stopped at the time limit of ${seconds}s`] : []),
+    ...(stopped && !timedOut ? ['review-runner: stopped by a signal'] : []),
     `seconds=${Math.round((Date.now() - started) / 1000)}`,
     `exit=${exit}`,
     '',
   ];
   appendFileSync(path, ending.join('\n'));
+  return written.length;
 }
 
-// The log is the trace wrapper's own. Only a wrapper that was stopped leaves a log without its exit line.
-async function runTraced({ root, header, step, argv, env, state }) {
+// The log is the trace wrapper's own: header, node version, output and exit. A wrapper that did not come to its end wrote
+// no exit line, whatever the last line of the command looks like, so the log is ended here.
+async function runTraced({ root, header, version, step, argv, env, state }) {
   const path = join(root, step.log);
   const started = Date.now();
   const result = await runProcess(
@@ -394,16 +434,15 @@ async function runTraced({ root, header, step, argv, env, state }) {
       state,
     },
   );
-  if (!existsSync(path)) writeFileSync(path, `${header}\n`);
-  if (logExit(readFileSync(path, 'utf8').split('\n')) === null)
-    endLog(path, result, step.timeoutSeconds, started);
-  return result;
-}
-
-function logExit(lines) {
-  const last = lines.findLast((line) => line.trim() !== '');
-  const exit = EXIT_LINE.exec(last ?? '');
-  return exit ? Number(exit[1]) : null;
+  if (!existsSync(path)) writeFileSync(path, `${header}\n${version}\n`);
+  const written = readFileSync(path);
+  const from = written.indexOf('\n', written.indexOf('\n') + 1) + 1;
+  const ending = `exit=${result.exit}\n`;
+  const ended = !result.stopped && written.subarray(from).toString('utf8').endsWith(ending);
+  const to = ended
+    ? written.length - ending.length
+    : endLog(path, result, step.timeoutSeconds, started);
+  return { ...result, output: [from, to] };
 }
 
 // --- Lock ---------------------------------------------------------------------------------------------------------
@@ -448,15 +487,14 @@ async function takeLock(lock, step, { root, state }) {
 }
 
 // --- Records ------------------------------------------------------------------------------------------------------
-// The last text each pattern matches on the lines after the header and the command line, and the patterns none match.
-function resultFragments(lines, patterns) {
-  const from = lines.findIndex((line) => line.startsWith('$ ')) === 2 ? 3 : 2;
+// The last text each pattern matches on the lines the command printed, and the patterns none match.
+function resultFragments(path, [from, to], patterns) {
+  const lines = readFileSync(path).subarray(from, to).toString('utf8').split('\n');
   const found = [];
   const missing = [];
   for (const pattern of patterns) {
     const expression = new RegExp(pattern, 'u');
     const match = lines
-      .slice(from)
       .map((line) => expression.exec(line)?.[0])
       .findLast((value) => value?.trim());
     if (match === undefined || match.includes('`')) missing.push(pattern);
@@ -480,22 +518,44 @@ const recordOf = (fields, { environment, digest, version }) => ({
   sourceDigest: digest,
 });
 
-// A log of an earlier run that stands for the step: the same header (the same snapshot), the same command line, an exit.
-function reusedLog(root, header, step, tests) {
-  const refuse = (why) => ({ refused: `reuse: ${step.log} ${why}` });
-  if (!existsSync(join(root, step.log))) return refuse('is not there');
-  const lines = readFileSync(join(root, step.log), 'utf8').split('\n');
-  if (lines[0] !== header) return refuse('has another header, so another snapshot');
-  let line = lines[2];
-  if (step.traceFile) {
-    const trace = join(root, step.traceFile);
-    if (!existsSync(trace)) return refuse('has no trace beside it');
-    line = `$ ${JSON.parse(readFileSync(trace, 'utf8')).argv?.join(' ')}`;
+// What a finished step ran. An earlier run stands for a step only when all of it is the same.
+const ranBy = (header, step, tests) => ({
+  header,
+  argv: [...step.argv, ...tests],
+  cwd: step.cwd ?? null,
+  trace: step.trace === true,
+  coverageDir: step.coverageDir ?? null,
+});
+
+// The finish record of a step whose command ended by itself. A stopped step or a killed runner leaves none, and the text
+// of a log cannot tell: the command may print any line.
+function writeFinished(root, step, ran, { exit, output, version }) {
+  const paths = [step.log, step.traceFile, step.runPlan, ...step.outputs].filter(Boolean);
+  const files = paths.map((path) => [path, digestOf(join(root, path))]);
+  const left = Object.fromEntries(files.filter(([, digest]) => digest !== null));
+  const record = { schema: STEP_SCHEMA, ...ran, node: version, exit, output, files: left };
+  writeFileSync(join(root, step.finished), `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx' });
+}
+
+function reusedStep(root, step, ran) {
+  const refuse = (why) => ({ refused: `reuse: ${step.finished} ${why}` });
+  let record;
+  try {
+    record = JSON.parse(readFileSync(join(root, step.finished), 'utf8'));
+  } catch {
+    return refuse('cannot be read: the step did not end by itself there');
   }
-  if (line !== `$ ${commandText(step, tests)}`) return refuse('is of another command');
-  const exit = logExit(lines);
-  if (exit === null) return refuse('has no exit line');
-  return { exit, timedOut: exit === TIMED_OUT, version: lines[1] };
+  if (record?.schema !== STEP_SCHEMA) return refuse(`is no ${STEP_SCHEMA}`);
+  const other = Object.keys(ran).find(
+    (key) => JSON.stringify(record[key]) !== JSON.stringify(ran[key]),
+  );
+  if (other) return refuse(`has another ${other}`);
+  const files = record.files ?? {};
+  const changed = [step.log, ...Object.keys(files)].find(
+    (path) => digestOf(join(root, path)) !== files[path],
+  );
+  if (changed) return refuse(`is of a ${changed} that changed since`);
+  return { exit: record.exit, output: record.output, version: record.node };
 }
 
 function readRunPlan(root, step) {
@@ -556,7 +616,7 @@ class Run {
       mkdirSync(join(root, step.coverageDir), { recursive: true });
       env.NODE_V8_COVERAGE = join(root, step.coverageDir);
     }
-    if (step.trace) return runTraced({ root, header, step, argv, env, state });
+    if (step.trace) return runTraced({ root, header, version, step, argv, env, state });
     return runLogged({
       root,
       header,
@@ -585,9 +645,10 @@ class Run {
       return true;
     }
     const tests = plan?.local ?? [];
+    const ran = ranBy(this.header, step, tests);
     let result;
     if (step.reuse !== undefined) {
-      result = reusedLog(this.root, this.header, step, tests);
+      result = reusedStep(this.root, step, ran);
       if (result.refused) {
         this.problem('reuse-refused', step.id, result.refused, { incomplete: true });
         return !step.stopOnFailure;
@@ -606,6 +667,8 @@ class Run {
       }
       try {
         result = await this.execute(step, tests);
+        if (!result.stopped && !result.failure)
+          writeFinished(this.root, step, ran, { ...result, version: this.version });
       } finally {
         if (release) {
           this.state.release = null;
@@ -617,17 +680,16 @@ class Run {
     return this.judge(step, tests, result);
   }
 
-  judge(step, tests, { exit, timedOut, version }) {
-    const lines = readFileSync(join(this.root, step.log), 'utf8').split('\n');
+  judge(step, tests, { exit, timedOut, output, version }) {
     const reused = step.reuse === undefined ? '' : ' (reused)';
     this.log(`step ${step.id} exit=${exit}${reused}`);
     const expected = step.expectedExit ?? 0;
     const failed = exit !== expected;
     if (timedOut) this.problem('timed-out', step.id, `limit ${step.timeoutSeconds}s`);
     else if (failed) this.problem('unexpected-exit', step.id, `exit ${exit}, expected ${expected}`);
-    const { found, missing } = resultFragments(lines, step.result);
+    const { found, missing } = resultFragments(join(this.root, step.log), output, step.result);
     for (const pattern of missing)
-      this.problem('result-missing', step.id, `no line of ${step.log} matches ${pattern}`, {
+      this.problem('result-missing', step.id, `no output line of ${step.log} matches ${pattern}`, {
         incomplete: true,
       });
     const outputPaths = [step.log, ...step.outputs];
@@ -782,7 +844,7 @@ function parseOptions(argv) {
 // The repository-relative form of a path given from a directory.
 function repositoryPath(root, from, given) {
   const path = relative(root, resolve(from, given)).split(sep).join('/');
-  if (!path || path.startsWith('..') || isAbsolute(path) || !evidencePath(path))
+  if (!text(path) || path.startsWith('..') || isAbsolute(path) || !evidencePath(path))
     throw new InputError(`${given} ${NOT_EVIDENCE}`);
   return path;
 }
