@@ -8,7 +8,8 @@
 // Authoring rules: docs/development/github/collaboration.md (`Lifecycle` 절).
 //
 // Usage: node scripts/ci/lifecycle/review-snapshot-check.mjs --result <review result JSON>
-// Prints the `- 리뷰 PASS: …` line of a PASS result. Exit 0 = printed, 2 = input error (unreadable file, not a PASS,
+// Prints the `- 리뷰 PASS: …` line of a PASS result, and a `- 리뷰 모델: …` line when its closing record marks the models
+// it ran on. Exit 0 = printed, 2 = input error (unreadable file, not a PASS,
 // malformed snapshot, a PASS whose packet or first-round group is not closed yet, closed as invalid or raised).
 
 import { createHash } from 'node:crypto';
@@ -228,6 +229,30 @@ function checkConfirmed(resultPath) {
   }
 }
 
+// The `리뷰 모델` line of a Claude review, or null: `modelUse` of the closing record beside the result names the models the
+// reviewer used, and a line is due only when one of its marks applies (a review on Opus alone, on the version asked for,
+// has none). The Lifecycle gate does not read the line; it is for the reader of the PR.
+export function reviewModelLine(modelUse) {
+  if (!Array.isArray(modelUse?.modelsUsed)) return null;
+  const marks = [
+    ...(modelUse.notUpgraded ? ['상향 리뷰가 아님'] : []),
+    ...(modelUse.differsFromRequested ? [`적은 판(${modelUse.requestedModel})과 다름`] : []),
+    ...(modelUse.unknownModel ? [`처음 보는 판 ${modelUse.unknownModel.join(', ')}`] : []),
+    ...(modelUse.effortDiffers
+      ? [
+          `작업 강도가 다름 ${modelUse.effortDiffers.map(({ model, efforts }) => `${model} ${efforts.join('·')}`).join(', ')}`,
+        ]
+      : []),
+  ];
+  return marks.length
+    ? `- 리뷰 모델: ${modelUse.modelsUsed.join(', ')} (${marks.join('; ')})`
+    : null;
+}
+const closingModelUse = (resultPath) =>
+  resultPath.endsWith('.result.json')
+    ? jsonObject(resultPath.replace(/\.result\.json$/u, '.settled.json'))?.modelUse
+    : undefined;
+
 const isDirectExecution =
   process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
 
@@ -239,7 +264,11 @@ if (isDirectExecution) {
     });
     if (!values.result) throw new TypeError('--result 없음');
     checkConfirmed(values.result);
-    process.stdout.write(`${reviewPassLine(JSON.parse(readFileSync(values.result, 'utf8')))}\n`);
+    const lines = [
+      reviewPassLine(JSON.parse(readFileSync(values.result, 'utf8'))),
+      reviewModelLine(closingModelUse(values.result)),
+    ];
+    process.stdout.write(`${lines.filter(Boolean).join('\n')}\n`);
   } catch (error) {
     process.stderr.write(`review-snapshot-check: ${error.message}\n`);
     process.exitCode = 2;

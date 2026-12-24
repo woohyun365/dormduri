@@ -12,6 +12,8 @@ import {
 } from '../../../agents/claude/model-policy.mjs';
 import { prepareClaudeNativeTask } from '../../../agents/claude/native-task-helper.mjs';
 import { handleClaudeNativeSessionEvent } from '../../../agents/claude/native-session.mjs';
+// Read through the namespace, so a missing export fails its own test and not the file.
+import * as policy from '../../../agents/claude/model-policy.mjs';
 import {
   ROLE_EFFORT,
   fixture,
@@ -545,7 +547,7 @@ test('the delegate recovery example binds a retry to a ran, unaccepted first tas
     tool_input: first.invocation,
   };
   assert.deepEqual(handleClaudeNativeSessionEvent(event, { root: repo }), {});
-  const model = first.registerInput.expectedResolvedModel;
+  const { model } = policy.CLAUDE_ROLE_MODELS[template.role][template.profileId];
   handleClaudeNativeSessionEvent(
     {
       ...event,
@@ -830,34 +832,30 @@ test('the delegate skill routine table matches the adapter routine rows one to o
   );
 });
 
-// An ID the reader copies into a spec is refused at settlement when the alias resolves to another model.
-test('the delegate skill examples expect the model ID the adapter table observed', () => {
-  const observed = new Map();
-  const routine =
-    read('docs/development/agent-workflows/adapters/claude-code.md')
-      .split('## Routine operation')[1]
-      ?.split('## Recovery')[0] ?? '';
-  for (const line of routine.split('\n').filter((row) => row.startsWith('| `knu_'))) {
-    const cells = line.split('|').map((cell) => cell.trim());
-    if (cells[7] === '관측')
-      observed.set(cells[2].replaceAll('`', ''), /^`([^`]+)`/u.exec(cells[5])?.[1]);
-  }
-  const blocks = read('.claude/skills/knu-delegate/SKILL.md').matchAll(
-    /```json\n([\s\S]*?)\n```/gu,
-  );
-  const examples = [...blocks]
-    .map(([, body]) => ({
-      profile: /"profileId": "([^"]+)"/u.exec(body)?.[1],
-      model: /"expectedResolvedModel": "([^"]+)"/u.exec(body)?.[1],
-    }))
-    .filter(({ model }) => model);
+// A delegation names no model version (umbrella D-OSS-20 ④): an ID copied from an example would only go stale. The model
+// a combination is expected on is the role table's (R10-9 of agent-native-adapter-contract.test.mjs holds its IDs).
+test('the delegate skill examples name no model version and use combinations the role table lists', () => {
+  const blocks = [...skill('knu-delegate').matchAll(/```json\n([\s\S]*?)\n```/gu)].map((m) => m[1]);
+  for (const block of blocks)
+    assert.doesNotMatch(
+      block,
+      /"(?:expectedResolvedModel|exactModel)"/u,
+      'R10-9: example names one',
+    );
+  const [template, ...patches] = blocks.map((block) => JSON.parse(block));
   assert.deepEqual(
-    examples.map(({ profile }) => profile),
-    ['bounded-standard', 'complex-critical'],
-    'both spec examples name an expected model',
+    [template, ...patches].map((patch) => {
+      const { role, profileId } = { ...template, ...patch };
+      return [role, profileId, Boolean(policy.CLAUDE_ROLE_MODELS?.[role]?.[profileId])];
+    }),
+    [
+      ['knu_explorer', 'bounded-standard', true],
+      ['knu_researcher', 'bounded-standard', true],
+      // The step-1 retry: observed only as a retry, so the table has no row for it.
+      ['knu_explorer', 'complex-critical', false],
+    ],
+    'R10-9: role and profile of each example',
   );
-  for (const { profile, model } of examples)
-    assert.equal(model, observed.get(profile), `${profile}: expectedResolvedModel`);
 });
 
 // #776 Acceptance 4 (D-RET-7): the adapter routine, the delegate skill and the Codex delegation guide
