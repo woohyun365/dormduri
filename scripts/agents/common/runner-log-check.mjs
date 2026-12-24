@@ -615,7 +615,7 @@ export function failureLineWarnings(lines) {
       {
         kind: 'failure-line-with-exit-0',
         line: at + 1,
-        detail: `line ${at + 1} \`${line}\` says a tool failed but the record has exit 0: write the exit of the command itself (read \`$?\` right after it), or say in the record why the failure is expected`,
+        detail: `line ${at + 1} \`${line}\` says a tool failed but the record has exit 0: write the exit of the command itself (read \`$?\` right after it), or say in the log why the failure is expected`,
       },
     ];
   });

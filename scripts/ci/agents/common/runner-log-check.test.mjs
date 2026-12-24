@@ -1273,6 +1273,7 @@ test('a tool failure line in the log of an exit 0 record is a warning that keeps
     'S230: each failure line is named',
   );
   assert.match(result.warnings[0].detail, /shasum: WARNING: 1 listed file could not be read/u);
+  assert.match(result.warnings[0].detail, /say in the log why the failure is expected$/u);
   const text = run(['--evidence', 'evidence.json', '--header', HEADER], checked.root);
   assert.match(
     text.out,
