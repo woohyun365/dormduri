@@ -45,6 +45,14 @@ export const notificationSourceEventKeys = {
   reportReceived(reportId: string) {
     return sourceEventKey('report', reportId, 'received');
   },
+  /** The review of the member's report ended. */
+  reportResolved(reportId: string) {
+    return sourceEventKey('report', reportId, 'resolved');
+  },
+  /** A measure on the member: each has the notice id of its own record. */
+  enforcementApplied(enforcementNoticeId: string) {
+    return sourceEventKey('enforcement', enforcementNoticeId, 'applied');
+  },
   /** A conversation thread started. */
   chatThreadCreated(threadId: string) {
     return sourceEventKey('chat-thread', threadId, 'created');

@@ -111,6 +111,28 @@ groups:
           summary: 백오피스 앱 밖 owner 명령 확인이 10분 넘게 성공하지 않았습니다.
           runbook: infra/release/runbooks/backoffice-stage-deploy.md#경보-대응
 
+      # 정지 끝 작업은 5분, 임시조치 삭제 작업은 1시간마다 돈다. 한 건이라도 실패한 실행은 성공으로 세지 않고, 마지막 성공 시각은 process
+      # 시작 시각에서 출발한다.
+      - alert: BackofficeSuspensionEndStale
+        expr: time() - max(backoffice_enforcement_job_last_success_timestamp_seconds{job="backoffice-api",task="suspension_end"}) > 1800
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+        annotations:
+          summary: 끝난 이용 정지를 푸는 작업이 30분 넘게 성공하지 않았습니다.
+          runbook: infra/release/runbooks/backoffice-stage-deploy.md#경보-대응
+
+      - alert: BackofficeContentDeletionStale
+        expr: time() - max(backoffice_enforcement_job_last_success_timestamp_seconds{job="backoffice-api",task="content_deletion"}) > 3 * 3600
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+        annotations:
+          summary: 임시조치 글의 삭제 작업이 3시간 넘게 성공하지 않았습니다.
+          runbook: infra/release/runbooks/backoffice-stage-deploy.md#경보-대응
+
       # 권한 거부 연속(Owner 2026-11-22 Q3): 10분에 5번 이상이면 권한 밖 기능을 거듭 시도한 것이다.
       - alert: BackofficePermissionDeniedBurst
         expr: sum(increase(backoffice_security_events_total{job="backoffice-api",event="permission_denied"}[10m])) >= 5

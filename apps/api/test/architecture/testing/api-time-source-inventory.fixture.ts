@@ -189,7 +189,14 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     owner: 'social-safety/enforcements',
     category: 'date-arithmetic',
     rationale:
-      'registration block ends are derived from the explicit deletion time and sanction ends.',
+      'registration block ends are derived from the explicit deletion time and sanction ends; the start of the rule is a fixed literal.',
+  }),
+  entry({
+    path: 'src/social-safety/retention/safety-record-disposal.tasks.ts',
+    owner: 'social-safety/retention',
+    category: 'date-arithmetic',
+    rationale:
+      'the disposal cutoff and deadline derive from the explicit database now of the sweep.',
   }),
   entry({
     path: 'src/social-safety/reports/commands/create-report.command.ts',

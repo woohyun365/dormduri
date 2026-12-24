@@ -9,12 +9,13 @@ import {
 /**
  * The runtime and cleanup LOGIN users reach only the admin tables (infra/database/README.md grant 표). The RRPD tables stay
  * out of their reach; only the disclosure user reads them, and it reaches nothing else (#236, OA-R11). Outside the admin
- * tables the runtime user reads the queue state and time columns of reports (operations overview, D-BOF4) and works on
- * support tickets: it reads and answers them and adds the member's notification, and changes or deletes nothing else. Its
- * own content, notices, FAQ articles and the word list, it writes, and the nickname review items a check opens. Of the member
- * tables it reads only the columns the member lookup and that check use. It writes the end time of a session and appends the
- * two records of that action (AU-R155). For the academic grant (PM-R51, PM-R52) it reads which seasons a member registered in
- * and writes the member's chances. It writes nothing else there.
+ * tables the runtime user works on support tickets: it reads and answers them and adds the member's notification, and
+ * changes or deletes nothing else. Its own content, notices, FAQ articles and the word list, it writes, and the nickname
+ * review items a check opens. It reads a report with the texts it names, moves its state, appends the records of a decision
+ * and sets the columns they project to: the account state, the participation, the hidden text (OA-R12, IE). Of the other
+ * member columns it reads only those the member lookup and the nickname check use. It writes the end time of a session and
+ * appends the two records of that action (AU-R155). For the academic grant (PM-R51, PM-R52) it reads which seasons a member
+ * registered in and writes the member's chances. It writes nothing else there.
  */
 describe('backoffice database boundary', () => {
   let sandbox: IntegrationSandbox;
@@ -38,23 +39,38 @@ describe('backoffice database boundary', () => {
     'SELECT 1 FROM "ReportCaseEvent" LIMIT 1',
   ];
   // PostgreSQL lets one granted column carry a SELECT that names no column, so the queue tables are refused by the
-  // columns outside the grant: report bodies, reporter and target ids, and the ticket columns no support route shows.
+  // columns outside the grant: the report and ticket columns no route shows.
   const QUEUE_COLUMNS_OUTSIDE_GRANT = [
     'SELECT "emailReplyConsent" FROM "SupportTicket" LIMIT 1',
     'SELECT "updatedAt" FROM "SupportTicket" LIMIT 1',
-    'SELECT "detail" FROM "ReportCase" LIMIT 1',
-    'SELECT "reporterUserId" FROM "ReportCase" LIMIT 1',
-    'SELECT "targetId" FROM "ReportCase" LIMIT 1',
-    'SELECT "targetSnapshot" FROM "ReportCase" LIMIT 1',
+    'SELECT "optionalBlockResult" FROM "ReportCase" LIMIT 1',
+    'SELECT "falseReportDisclaimerAcceptedAt" FROM "ReportCase" LIMIT 1',
+    'SELECT 1 FROM "SafetyRetentionRequest" LIMIT 1',
+    'SELECT 1 FROM "RegistrationBlock" LIMIT 1',
+    'SELECT "clientMessageId" FROM "ConversationMessage" LIMIT 1',
+    'SELECT "status" FROM "MatchRequest" LIMIT 1',
   ];
   // The runtime user answers tickets and counts them by the FAQ article they came from; the retention user reaches none of
   // this.
   const SUPPORT_READS = [
+    'SELECT "status", "lastMessageAt" FROM "SupportTicket" LIMIT 1',
     'SELECT "sourceFaqArticleId" FROM "SupportTicket" LIMIT 1',
     'SELECT "id", "requesterUserId", "category", "subject", "relatedEntityId", "appealCategory", "statusChangedAt", "closedAt", "createdAt" FROM "SupportTicket" LIMIT 1',
     'SELECT * FROM "SupportTicketMessage" LIMIT 1',
     'SELECT "id", "recipientUserId", "sourceEventKey" FROM "UserNotification" LIMIT 1',
     'SELECT "id" FROM "NotificationOutboxEvent" LIMIT 1',
+  ];
+  // The report detail and its decision read these; the retention user reaches none of them.
+  const REPORT_READS = [
+    'SELECT "id", "reporterUserId", "targetId", "targetUserId", "status", "riskTier", "detail", "targetSnapshot", "receivedAt" FROM "ReportCase" LIMIT 1',
+    'SELECT * FROM "Sanction" LIMIT 1',
+    'SELECT * FROM "ContentMeasure" LIMIT 1',
+    'SELECT * FROM "ParticipantVisibilityHold" LIMIT 1',
+    'SELECT "id", "senderParticipantId", "body" FROM "ConversationMessage" LIMIT 1',
+    'SELECT "participantId", "intro", "introHiddenAt" FROM "SeasonParticipantProfile" LIMIT 1',
+    'SELECT "id", "participantId", "intro", "introHiddenAt", "retainedVaultObjectId", "redactedAt" FROM "SeasonParticipantProfileHistory" LIMIT 1',
+    'SELECT "id", "name", "seasonEndDate" FROM "Season" LIMIT 1',
+    'SELECT "id", "note", "noteHiddenAt" FROM "MatchRequest" LIMIT 1',
   ];
   // The member lookup reads these columns (operator-access.md OA-R12); the retention user reaches none of the tables.
   const MEMBER_READS = [
@@ -126,13 +142,14 @@ describe('backoffice database boundary', () => {
     }
   });
 
-  it('lets dormduri_backoffice read the member lookup columns and write no member table but those of a session end and an academic grant', async () => {
+  it('lets dormduri_backoffice read the member lookup columns and write no member table but those of a session end, an academic grant or a sanction', async () => {
     const runtime = BACKOFFICE_LOGIN_USERS.runtime;
     for (const sql of MEMBER_READS) {
       await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
     }
     for (const sql of [
-      'UPDATE "UserAccount" SET "status" = "status"',
+      'UPDATE "UserAccount" SET "email" = "email"',
+      'UPDATE "UserAccount" SET "deletedAt" = "deletedAt"',
       'UPDATE "UserDisplayIdentity" SET "nickname" = "nickname"',
       'UPDATE "LoginAttempt" SET "failureCount" = 0',
       'UPDATE "AuthSession" SET "expiresAt" = now()',
@@ -150,7 +167,7 @@ describe('backoffice database boundary', () => {
     }
   });
 
-  it('lets dormduri_backoffice write the academic chances of a member, and read no academic value or season profile', async () => {
+  it('lets dormduri_backoffice write the academic chances of a member, and read no academic value or lifestyle of a season profile', async () => {
     const runtime = BACKOFFICE_LOGIN_USERS.runtime;
     const userId = randomUUID();
     await sandbox.admin.query(
@@ -186,11 +203,14 @@ describe('backoffice database boundary', () => {
       'SELECT "collegeCode" FROM "SeasonParticipantProfileHistory" LIMIT 1',
       'SELECT "birthYear" FROM "SeasonParticipantProfileHistory" LIMIT 1',
       'SELECT "nicknameSnapshot" FROM "SeasonParticipantProfileHistory" LIMIT 1',
-      'SELECT "intro" FROM "SeasonParticipantProfileHistory" LIMIT 1',
+      'SELECT "bedtime" FROM "SeasonParticipantProfileHistory" LIMIT 1',
+      'SELECT "mbti" FROM "SeasonParticipantProfileHistory" LIMIT 1',
       'UPDATE "SeasonParticipantProfileHistory" SET "source" = "source"',
       'DELETE FROM "SeasonParticipantProfileHistory"',
       'SELECT "campusCode" FROM "Season" LIMIT 1',
-      'SELECT "seasonEndDate" FROM "Season" LIMIT 1',
+      'SELECT "semester" FROM "Season" LIMIT 1',
+      'SELECT "preparationStartDate" FROM "Season" LIMIT 1',
+      'SELECT "matchingStartDate" FROM "Season" LIMIT 1',
       'UPDATE "Season" SET "academicYear" = "academicYear"',
       'DELETE FROM "Season"',
     ]) {
@@ -237,17 +257,60 @@ describe('backoffice database boundary', () => {
     }
   });
 
-  it('lets dormduri_backoffice read only the queue state and time columns, never write them', async () => {
+  it('lets dormduri_backoffice read a report and move its state, and change nothing the reporter wrote', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
     for (const sql of [
-      'SELECT "status", "lastMessageAt" FROM "SupportTicket" LIMIT 1',
-      'SELECT "status", "riskTier", "receivedAt" FROM "ReportCase" LIMIT 1',
+      ...REPORT_READS,
+      'UPDATE "ReportCase" SET "status" = "status", "reviewStartedAt" = "reviewStartedAt", "closedAt" = "closedAt", "resolution" = "resolution", "updatedAt" = now()',
     ]) {
-      await expect(sandbox.asUser(BACKOFFICE_LOGIN_USERS.runtime, sql), sql).resolves.toBeDefined();
+      await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
     }
-    for (const sql of ['UPDATE "ReportCase" SET "status" = "status"', 'DELETE FROM "ReportCase"']) {
-      await expect(sandbox.asUser(BACKOFFICE_LOGIN_USERS.runtime, sql), sql).rejects.toThrow(
-        /permission denied/u,
-      );
+    for (const sql of [
+      'UPDATE "ReportCase" SET "detail" = \'d\'',
+      'UPDATE "ReportCase" SET "reason" = "reason"',
+      'UPDATE "ReportCase" SET "riskTier" = "riskTier"',
+      'UPDATE "ReportCase" SET "targetSnapshot" = NULL',
+      'UPDATE "ReportCase" SET "reporterUserId" = "reporterUserId"',
+      'UPDATE "ReportCase" SET "receivedAt" = now()',
+      'DELETE FROM "ReportCase"',
+      'UPDATE "ReportCaseEvent" SET "occurredAt" = now()',
+      'DELETE FROM "ReportCaseEvent"',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
+    }
+  });
+
+  it('lets dormduri_backoffice append the records of a decision, and never change a sanction or delete a record', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
+    for (const sql of [
+      'UPDATE "ContentMeasure" SET "status" = "status", "closedAt" = "closedAt"',
+      'UPDATE "ParticipantVisibilityHold" SET "releasedAt" = "releasedAt"',
+      'UPDATE "SeasonParticipantProfile" SET "intro" = "intro", "introHiddenAt" = "introHiddenAt"',
+      'UPDATE "MatchRequest" SET "note" = "note", "noteHiddenAt" = "noteHiddenAt"',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
+    }
+    for (const sql of [
+      'UPDATE "Sanction" SET "endsAt" = now()',
+      'UPDATE "Sanction" SET "revokedAt" = now()',
+      'DELETE FROM "Sanction"',
+      'UPDATE "ContentMeasure" SET "deletionDueAt" = now()',
+      'DELETE FROM "ContentMeasure"',
+      'DELETE FROM "ParticipantVisibilityHold"',
+      'DELETE FROM "SafetyRetentionRequest"',
+      'INSERT INTO "RegistrationBlock" ("id") VALUES (\'b\')',
+      'UPDATE "SeasonParticipant" SET "seasonId" = "seasonId"',
+      'UPDATE "SeasonParticipantProfile" SET "participantId" = "participantId"',
+      'UPDATE "MatchRequest" SET "status" = "status"',
+      'UPDATE "ConversationMessage" SET "body" = \'b\'',
+      ...[
+        'SeasonParticipant',
+        'SeasonParticipantProfile',
+        'MatchRequest',
+        'ConversationMessage',
+      ].map((table) => `DELETE FROM "${table}"`),
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
     }
   });
 
@@ -412,6 +475,7 @@ describe('backoffice database boundary', () => {
       ...RRPD_AND_USER_READS,
       ...QUEUE_TABLE_READS,
       ...QUEUE_COLUMNS_OUTSIDE_GRANT,
+      ...REPORT_READS,
       ...SUPPORT_READS,
       ...MEMBER_TABLES.map((table) => `SELECT 1 FROM "${table}" LIMIT 1`),
       'SELECT "subject" FROM "SupportTicket" LIMIT 1',

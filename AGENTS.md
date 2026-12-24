@@ -26,7 +26,7 @@
 - `e2e`: 여러 app·DB를 잇는 최상위 흐름 workspace; app 하나의 e2e는 그 app의 `e2e/`
 - `packages/database`: Prisma schema·migration·typed SQL·DB role grant와 generated client
 - `packages/account`: 계정 domain library. `packages/account/contract`는 auth·user contract schema,
-  `packages/account/data-access`는 백오피스 API가 쓰는 회원·코드 메일·인증 사건 읽기와 회원 접속 끝내기, 두 API가 함께 쓰는 메일 HMAC 함수
+  `packages/account/data-access`는 백오피스 API가 쓰는 회원·코드 메일·인증 사건 읽기와 회원 접속 끝내기·학업 변경 기회 열기·제재에 맞춘 계정 상태 쓰기, 두 API가 함께 쓰는 메일 HMAC 함수·시즌 등록 판정
 - `packages/legal`: Legal domain library. `packages/legal/contract`는 Legal contract schema, `packages/legal/util`은 판 계산·대조·digest 순수 규칙
 - `packages/moderation`: 금칙어 domain library. `packages/moderation/util`은 공개 글·닉네임 판정 순수 규칙,
   `packages/moderation/data-access`는 두 API가 함께 쓰는 금칙어 사전과 닉네임 검토 목록
@@ -37,7 +37,7 @@
   `packages/profile/util`은 궁합 점수 순수 규칙
 - `packages/retention`: 보존 domain library. `packages/retention/data-access`는 두 API가 함께 쓰는 RRPD 봉투·key 형식·식별 HMAC·hold·payload parser
 - `packages/safety`: 신고·제재 domain library. `packages/safety/contract`는 회원 신고·조치 고지 contract schema,
-  `packages/safety/util`은 신고 상태·전이·회원 결과 순수 규칙
+  `packages/safety/util`은 신고 상태·전이·회원 결과·제재 단계 순수 규칙, `packages/safety/data-access`는 백오피스 API가 쓰는 신고 검토·제재·임시조치 함수
 - `packages/shared`: FE/BE 공유 contract와 schema
 - `packages/eslint-config`·`packages/tsconfig`: 공통 lint·test·build 설정
 - `docs/policies`: 제품·보안·운영 불변 정책

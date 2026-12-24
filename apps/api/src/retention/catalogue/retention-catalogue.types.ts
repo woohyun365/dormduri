@@ -100,12 +100,15 @@ export type RetentionTaskName =
   | 'auth-realtime-ticket'
   | 'support-ticket'
   | 'support-incident-ticket'
+  | 'report-case'
+  | 'sanction'
+  | 'content-measure'
   | 'user-block'
   | 'user-notification'
   | 'user-account';
 
 /** Work issues of the disposal code that does not exist yet. */
-export type RetentionWorkIssue = 263 | 1219;
+export type RetentionWorkIssue = 1219;
 
 interface RetentionGrantNeed {
   readonly role: RetentionDatabaseRole;

@@ -39,6 +39,9 @@ function report(id: string, day: number, status: ReportListItem['status'] = 'RES
     reason: 'OTHER',
     receivedAt: at(day),
     status,
+    reviewStartedAt: null,
+    closedAt: null,
+    outcome: null,
   } satisfies ReportListItem;
 }
 function measure(id: string, day: number, status: EnforcementNotice['status'] = 'ENDED') {

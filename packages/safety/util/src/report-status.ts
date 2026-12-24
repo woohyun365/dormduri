@@ -38,6 +38,10 @@ export function toReportMemberStatus(status: ReportStatus): ReportMemberStatus {
 }
 
 /** The outcome the reporting member sees. A dismissed report reads as no action, so the member cannot tell them apart. */
+export function toReportMemberOutcome(resolution: ReportResolution): ReportMemberOutcome;
+export function toReportMemberOutcome(
+  resolution: ReportResolution | null,
+): ReportMemberOutcome | null;
 export function toReportMemberOutcome(
   resolution: ReportResolution | null,
 ): ReportMemberOutcome | null {

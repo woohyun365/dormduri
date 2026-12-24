@@ -39,5 +39,8 @@ export const SUPPORT_TICKET_RETENTION_DAYS = ONE_YEAR_DAYS;
 /** Policy row #8: closed support tickets about a report, a block or an appeal. */
 export const SUPPORT_INCIDENT_TICKET_RETENTION_DAYS = THREE_YEARS_DAYS;
 
+/** Policy row #6 and DR-R5: reports, sanctions and content measures, three years after they were made. */
+export const SAFETY_RECORD_RETENTION_DAYS = THREE_YEARS_DAYS;
+
 /** DR-R22: chat realtime outbox, the replay window. */
 export const CHAT_REALTIME_REPLAY_WINDOW_DAYS = 7;
