@@ -3,7 +3,7 @@
 //   로그인·이메일 찾기·재설정·재동의·계정), 설정·내 정보·알림함·공지·신고 기록·차단 관리·고객센터. 연 조각 아래 page는 모두 OPENED_PAGES나 OPENED_DYNAMIC_PAGES에 있어야
 //   한다. 동적 조각이 있는 page는 그 조각 앞까지의 접두로 연다. 목록에 없는 경로는 nginx가 '찾을 수 없음'으로 답한다.
 // - openedBff: Web으로 보내는 BFF 경로. 연 화면이 브라우저에서 부르는 BFF(D-AST12)이고, 정확 경로로 연다(nginx가 목록 밖에
-//   JSON '준비 중'으로 답한다). Auth·알림·공지·신고·조치·차단·고객센터 BFF는 OPENED_BFF_ROOTS 아래 route 파일에서 닫는 목록을 빼고 유도한다. 동적 조각이
+//   JSON '준비 중'으로 답한다). Auth·알림·공지·신고·조치·차단·고객센터·실시간 BFF는 OPENED_BFF_ROOTS 아래 route 파일에서 닫는 목록을 빼고 유도한다. 동적 조각이
 //   있는 route는 그 조각 앞까지의 접두로 연다. 법적 문서 BFF 셋, 회원 정보 BFF 둘, 알림·공지·신고·조치·차단 목록과 시즌별 기록 수는 목록으로 둔다.
 // - rendered: Web이 그리는 경로. ingress가 방문자별 요청 한도를 건다(BFF는 API 응답이 JSON으로 가므로 한도 밖).
 // - comingSoon: 뒤 단계에서 열 page의 첫 경로 조각. ingress는 이 조각 아래 전부를 '준비 중' 503 화면으로 끝낸다.
@@ -67,6 +67,7 @@ export const OPENED_BFF_ROOTS = Object.freeze([
   '/api/enforcements/',
   '/api/notices/',
   '/api/notifications/',
+  '/api/realtime/',
   '/api/reports/',
   '/api/support/',
 ]);

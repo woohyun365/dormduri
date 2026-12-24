@@ -75,6 +75,21 @@ describe('realtime connection failure BFF route', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('다른 출처에서 온 신호는 403으로 거부하고 API로 보내지 않는다', async () => {
+    const fetchMock = stubJsonFetch({ success: true });
+
+    const response = await POST(
+      failureRequest(
+        { reason: 'WEBSOCKET_ERROR' },
+        { Origin: 'https://foreign.example.net', 'Sec-Fetch-Site': 'cross-site' },
+      ),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ success: false, code: 'FORBIDDEN_ORIGIN' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('API의 429를 그대로 넘기고 BFF log에 주소와 session token을 남기지 않는다', async () => {
     stubJsonFetch({ success: false, code: 'TOO_MANY_REQUESTS' }, 429);
 
