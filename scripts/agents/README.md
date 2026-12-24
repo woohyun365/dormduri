@@ -26,8 +26,8 @@
   Home 설정을 설치·변경하지 않습니다. `auto`는 bypass가 아니고
   Codex와 동일한 sandbox·보안 계약도 아닙니다.
 - Project `SessionStart`, `PreToolUse Agent`, `PostToolUse Agent` hook은 session manifest와 정확한 Agent input/receipt를
-  연결합니다. Healthy PreToolUse는 profile alias와 다른 model 또는 model 누락을 거부하고, 성공 시 allow override를
-  반환하지 않아 일반 auto classifier를 유지합니다. Hook 부재·crash는 fail-closed가 아니므로 receipt만으로 완료하지
+  연결합니다. Healthy PreToolUse는 profile alias와 다른 model 또는 model 누락을 거부하고(하위 agent 모델을 강제한 환경의 누락은
+  받음), 성공 시 allow override를 반환하지 않아 일반 auto classifier를 유지합니다. Hook 부재·crash는 fail-closed가 아니므로 receipt만으로 완료하지
   않고 source·의미·공통 QA를 함께 확인합니다.
 - 이 source entry는 generic native support·live qualification·parent model 설정·task authority를 주장하지 않습니다.
   Cross-CLI bridge는 계속 unsupported입니다.
