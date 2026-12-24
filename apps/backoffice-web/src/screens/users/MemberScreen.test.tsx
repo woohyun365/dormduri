@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { leaveShell, showSessionEnd } from '@/client/session-end';
@@ -70,7 +70,7 @@ describe('MemberScreen', () => {
     await userEvent.selectOptions(within(dialog).getByLabelText('사유'), '회원 요청');
     await userEvent.click(within(dialog).getByRole('button', END));
     const result = await screen.findByText(/접속 3개를 끝냈습니다\./u);
-    expect(result).toHaveFocus();
+    await waitFor(() => expect(result).toHaveFocus());
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(calls()).toEqual([
       [`/api/users/${MEMBER_ID}/sessions/end`, { reason: 'MEMBER_REQUEST' }],
@@ -107,7 +107,7 @@ describe('MemberScreen', () => {
     await userEvent.selectOptions(within(dialog).getByLabelText('사유'), '회원 요청');
     await userEvent.click(within(dialog).getByRole('button', { name: '기회 열기' }));
     const result = await screen.findByText(/출생 연도를 한 번 고칠 기회를 열었습니다\./u);
-    expect(result).toHaveFocus();
+    await waitFor(() => expect(result).toHaveFocus());
     expect(result).toHaveTextContent('문의 답변으로 알려 주세요.');
     expect(screen.queryByRole('alertdialog')).toBeNull();
     const sent = [

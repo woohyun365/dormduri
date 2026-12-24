@@ -224,7 +224,7 @@ describe('RetentionRequestsScreen opening', () => {
     expect(calls()).toEqual([
       [`/api/retention/requests/${approvedDisclosureRequest.id}/open`, undefined],
     ]);
-    expect(within(result).getByRole('heading', { level: 2 })).toHaveFocus();
+    await waitFor(() => expect(within(result).getByRole('heading', { level: 2 })).toHaveFocus());
     expect(result).toHaveTextContent('네, 그럼 내일 다시 이야기해요.');
     expect(result).toHaveTextContent('열지 못한 대상 1건');
     expect(result).toHaveTextContent('열람 보존 담당 운영자 · 2026-11-24 10:00:04 KST');
