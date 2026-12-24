@@ -21,7 +21,7 @@
 - `profile-draft/`: current season profile draft read/write command, mapper, completeness/write-lock policy.
 - `dormitory-selection/`: selectable dormitory query, selection update command, readiness evaluator, mapper, selection write-lock policy.
 - `registration/`: finalize registration command, readiness evaluator, profile history mapper, registration policy.
-- `deregistration/`: deregister command and deregistration fail-closed policy.
+- `deregistration/`: deregister command and deregistration fail-closed policy. 이용이 제한된 회원의 탈퇴 앞에서 운영자 대신 철회하는 진입점(`deregisterRestrictedMember`)도 여기 있다. 회원용 철회와 조건·쓰기를 함께 쓰고, 같은 transaction에서 계정이 아직 제한됐는지 다시 확인하며, lifecycle event의 행위자를 운영자로 남긴다.
 - `participants/`: participant record select/mapper/container command/source policy.
 - `public-targets/`: public target read snapshot query.
 - `public-target-policy/`: public exposure/relation/action/result pure policy. DB query를 넣지 않는다.

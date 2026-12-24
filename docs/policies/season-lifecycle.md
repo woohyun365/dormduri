@@ -248,7 +248,7 @@ seasonEnd < 현재일                                → OFF_SEASON
 
 ## 시즌 중 계정 삭제 요청
 
-계정 삭제는 시즌 참여 철회와 분리된 retention/de-identification 이벤트다. 현재 시즌에 등록 중인 사용자의 삭제 요청은 수락하지 않고, 시즌 참여 철회 가능 여부 또는 시즌 종료 후 재요청을 안내한다. 철회 등으로 계정 삭제 요청이 수락되면 별도 cancel 가능한 유예 상태 없이 즉시 active user/display identity/season profile 식별 정보를 비식별화하고, 정상 탈퇴 identifier anchor만 `RetainedIdentity`에 5일 제한 보존한 뒤 폐기한다. 시즌 종료 이벤트가 계정 삭제/비식별화 이벤트를 자동으로 발생시키지는 않는다.
+계정 삭제는 시즌 참여 철회와 분리된 retention/de-identification 이벤트다. 현재 시즌에 등록 중인 사용자의 삭제 요청은 수락하지 않고, 시즌 참여 철회 가능 여부 또는 시즌 종료 후 재요청을 안내한다. 이용이 제한된 회원의 탈퇴를 운영자가 실행할 때는 [season-participation.md](./season-participation.md#시즌-참여-철회--재등록--계정-삭제와의-분리)를 따른다. 철회 등으로 계정 삭제 요청이 수락되면 별도 cancel 가능한 유예 상태 없이 즉시 active user/display identity/season profile 식별 정보를 비식별화하고, 정상 탈퇴 identifier anchor만 `RetainedIdentity`에 5일 제한 보존한 뒤 폐기한다. 시즌 종료 이벤트가 계정 삭제/비식별화 이벤트를 자동으로 발생시키지는 않는다.
 
 ## 시즌 종료와 보존/삭제 이벤트의 구분
 
@@ -415,3 +415,4 @@ D-7/D-3 안내는 별도 상태(`APPROACHING_END`)가 아닌 `SEASON_MATCHING` �
 | 2026-07-28 | 2026 공식 자료 기준으로 춘천·삼척·도계 생활관 master를 정리하고, 학교 운영 여부(`isActive`), 제품 매칭 지원 여부(`matchingSupported`), 시즌별 운영 여부(`SeasonDormitoryOperation.isOperated`)를 분리했다. 황조관 2·3인 세대와 제한 코호트 생활관의 해석 원칙을 추가했다.                                                                                          | Campus reference data    |
 | 2026-12-11 | 검색 root와 표시·가입 identity 보존 행의 계정 table 이름을 `UserAccount`·`UserProfileBasics`로 고쳤다(계정 row 분할, 규칙 뜻은 같음)                                                                                                                                                                                                                               | #1194                    |
 | 2026-12-13 | 시즌 전환 표의 건물 배정·사용자 차단 목록·season profile final fields에 시즌 종료 또는 차단이 끝난 뒤 3년 삭제(data-retention.md `DR-R16`·`DR-R17`)를 적고 건물 배정 행에 첫 규칙 id `SL-R1`을 붙였다(Owner 확인)                                                                                                                                                  | #1218                    |
+| 2026-12-24 | 시즌 중 계정 삭제 요청에, 이용이 제한된 회원의 탈퇴를 운영자가 실행할 때 따르는 문서를 적었다(Owner 확인)                                                                                                                                                                                                                                                          | #1482                    |
