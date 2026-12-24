@@ -33,7 +33,7 @@ const meta = {
   title: 'Users/Search',
   component: MemberSearchScreen,
   decorators: [consoleFrame],
-  args: { canEndSessions: true, canGrantAcademicChange: true },
+  args: { canEndSessions: true, canGrantAcademicChange: true, canDecideSanctions: true },
   parameters: {
     consoleSession: activeCaseOperator,
     nextjs: { navigation: { pathname: '/users' } },

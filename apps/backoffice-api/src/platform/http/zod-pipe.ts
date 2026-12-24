@@ -19,6 +19,19 @@ export class ZodPipe<TSchema extends z.ZodType> implements PipeTransform<
   }
 }
 
+const MAX_MEMBER_SERVICE_ID_LENGTH = 128;
+
+/** The id of a report or a measure, which the member service gives: not all of them are UUIDs. */
+@Injectable()
+export class MemberServiceIdPipe implements PipeTransform<unknown, string> {
+  transform(value: unknown): string {
+    if (typeof value !== 'string' || value === '' || value.length > MAX_MEMBER_SERVICE_ID_LENGTH) {
+      throw new BackofficeApiError('not_found');
+    }
+    return value;
+  }
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
 /** Route id parameters are UUIDs (admin table ids are `@default(uuid())`). */

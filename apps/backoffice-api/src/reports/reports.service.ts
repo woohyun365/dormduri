@@ -1,5 +1,4 @@
-import type { SessionEndSignal } from '@repo/account-data-access';
-import { SafetyStateError, startReportReview } from '@repo/safety-data-access';
+import { startReportReview } from '@repo/safety-data-access';
 import type {
   BackofficeReportCommandResponse,
   BackofficeReportDecisionRequest,
@@ -22,7 +21,10 @@ import { transactionNow } from '../platform/database/transaction-now.js';
 import { BackofficeApiError } from '../platform/http/api-error.js';
 import type { AdminRequestSession } from '../platform/http/request-context.js';
 import type { Clock } from '../platform/time/clock.js';
-import { applyReportDecision, restrictsAccount } from './report-decision.js';
+import type { MemberSignals } from '../sanctions/member-notices.js';
+import { refuseSafetyState } from '../sanctions/safety-state.js';
+import { restrictsAccount } from '../sanctions/sanction-steps.js';
+import { applyReportDecision } from './report-decision.js';
 import { readReportDetail, REPORT_DETAIL_SELECT } from './report-detail.js';
 import {
   REPORT_QUEUE_ORDER,
@@ -53,11 +55,7 @@ export class ReportsService {
     private readonly audit: AdminAuditWriter,
     private readonly targetViews: TargetViewAudit,
     private readonly clock: Clock,
-    private readonly signals: {
-      readonly sessionEnd: SessionEndSignal;
-      /** Where the user API's notification dispatchers of this database listen. */
-      readonly outboxChannel: string;
-    },
+    private readonly signals: MemberSignals,
   ) {}
 
   async queue(query: BackofficeReportQueueQuery): Promise<BackofficeReportQueueResponse> {
@@ -182,15 +180,4 @@ function decisionMetadata(decision: BackofficeReportDecisionRequest): AuditMetad
     severity: sanction && sanction.kind !== 'FEEDBACK' ? sanction.severity : null,
     hideReportedText,
   };
-}
-
-/** A report another operator handled first and a measure that reaches nothing any more are the same answer: `conflict`. */
-function refuseSafetyState(error: unknown): never {
-  if (error instanceof SafetyStateError) {
-    throw new BackofficeApiError(
-      error.code === 'REPORT_NOT_FOUND' ? 'not_found' : 'conflict',
-      error.message,
-    );
-  }
-  throw error;
 }

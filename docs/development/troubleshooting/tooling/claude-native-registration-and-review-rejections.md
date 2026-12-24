@@ -55,6 +55,14 @@
   independent QA required for this profile
   ```
 
+- 모델 판을 적은 등록이 거부됩니다.
+
+  ```text
+  exact expected model required
+  exact-model-version-required: exactModel needs the model version (expectedResolvedModel, --reviewer-model)
+  exact-model-alias-missing: no Agent model alias (sonnet, opus, haiku, fable) names <모델 ID>, and the <역할> role file does not name it
+  ```
+
 - `settle --task <taskId>`가 exit 1이고 `observationErrors`에 `effort-transcript-pending`, `effort-transcript-foreign`,
   `effort-transcript-too-large`, `effort-unobserved`, `effort-mismatch` 중 하나가 있습니다. `completion.json`의 `valid`는 `true`일 수 있습니다.
 - 공통 workflow가 요청을 `intent: unknown`으로 분류해 등록이 진행되지 않습니다.
@@ -241,12 +249,17 @@
     비동기로 기록하므로 완료 직후에 나올 수 있습니다. Task 수명(`expiresAt`)이 지나도 그대로면 모델 능력표가
     effort 미지원으로 둔 ID를 포함해 `effort-unobserved`가 됩니다. 판정은 기록되지 않고 관측마다 다시 계산되므로, 그 뒤 transcript가 나타나 오류가 사라져도
     한 번 수명 만료 판정을 받은 task의 결과는 쓰지 않습니다.
-  - `effort-transcript-foreign`: 경로·세션·child·prompt·모델이 등록과 맞지 않습니다.
+  - `effort-transcript-foreign`: 경로·세션·child·prompt가 등록과 맞지 않거나, 정확한 판으로 등록했는데 다른 모델이 있습니다.
   - `effort-transcript-too-large`: child transcript가 한도(`CHILD_TRANSCRIPT_BYTE_LIMIT`, 32 MiB)를 넘습니다. 한도는 메모리
     보호이며, 그 아래에서는 크기와 관계없이 모든 행을 검사합니다.
   - `effort-unobserved`: assistant 행에 `effort`가 없습니다. 이미 기록된 행은 바뀌지 않습니다.
-  - `effort-mismatch`: 관측 effort가 역할 파일의 기대값과 다릅니다. 모델 능력표 `CLAUDE_MODEL_CAPABILITIES`가 effort 미지원으로
-    둔 기대 모델(exact ID)만 transcript를 읽은 뒤의 `effort-unobserved`와 이 사유를 판정하지 않고 관측값만 남깁니다.
+  - `effort-mismatch`: 관측 effort가 역할 파일의 기대값과 다릅니다.
+  - 뒤의 두 사유는 역할 표 `CLAUDE_ROLE_MODELS`에 있는 모델의 행과 정확한 판으로 등록한 task에서만 거부입니다. 그 밖의 모델은
+    `effortDiffers`로 남기고 받으며, 능력표가 effort 미지원으로 둔 ID의 행은 보지 않습니다
+    ([역할 effort](../../agent-workflows/adapters/claude-model-profiles.md#역할-effort와-effort-변형)).
+- 모델 판(`expectedResolvedModel`, `--reviewer-model`)은 `claude-`로 시작하는 전체 ID여야 하고, 아니면 `exact expected model required`입니다.
+  `exactModel`(`--exact-model`)은 판과 함께만 적습니다. Agent 도구는 alias 네 개만 받으므로 그 판의 계열에 alias가 없고 역할 정의의
+  ID와도 다르면 그 판을 고를 수 없어 `exact-model-alias-missing`입니다.
 - 공통 intake가 모든 한국어 조사 표현을 읽기 intent로 분류하지는 않습니다. `조사해줘`·문장 끝 `조사`는 `analyze`지만
   `살펴봐줘`·`확인해줘`, `원인` 없이 쓴 `파악해줘`처럼 인식하지 않는 표현은 `unknown`으로 남습니다. 추출 요청의 `나열해줘`·
   `추출해줘`도 `unknown`이라 등록이 `intake-not-child-ready`로 거부됩니다.
@@ -279,7 +292,7 @@
   - `review-input-stale: <path>`(등록)·`review-input-changed:<path>`(정산): 사본이나 원본으로 결속한 파일이 생기거나 사라지거나
     바뀌었습니다. 사본을 만든 뒤 원본만 바뀐 것은 거부가 아니라 settle 결과 `reviewInputOriginalsChanged`의 기록입니다. 다만
     reviewer의 Read·Grep·Glob이 그 원본이나 상위 디렉터리를 path로 지목한 것이 transcript에 보이거나, reviewer의 읽기를 가릴 수
-    없는 정산(transcript를 읽을 수 없음, 그 밖 도구, 대소문자만 다른 대상)이면 `review-input-changed:<원본 경로>`입니다. Path 없는
+    없는 정산(transcript를 읽을 수 없음, 그 밖 도구, `REPL` 안 읽기의 행이 없거나 묶이지 않음, 대소문자만 다른 대상)이면 `review-input-changed:<원본 경로>`입니다. Path 없는
     검색과 저장소 root 검색은 원본을 지목한 것이 아니어서, 그런 검색만으로 저장소 전체 판정이 된 정산은 기록만 남깁니다.
   - `review-input-manifest-changed`: manifest 파일이 prompt의 digest와 다릅니다.
   - `review-input-manifest-missing`: 대상 ignored 입력이 있는데 prompt에 줄이 없습니다. Lead가 줄을 지운 spec, 줄을 쓰기 전 helper로
@@ -411,6 +424,8 @@
   그 결과를 쓰지 않고 새 task로 다시 위임합니다. `effort-transcript-too-large`는 task를 나눠 다시 위임하고 transcript를 손으로
   추출해 정산하지 않습니다. 수명이 지난 뒤의 `effort-unobserved`도 결과를 쓰지 않습니다. `effort-mismatch`는 역할 파일의 effort를 무시하는 설정이 있는지 먼저 확인합니다(`CLAUDE_CODE_EFFORT_LEVEL`
   환경변수, effort 상한 설정, 역할 파일을 바꾼 뒤 재시작하지 않은 세션).
+- 모델 판 거부는 판이 필요 없으면 `expectedResolvedModel`·`exactModel`을 지우고 다시 `prepare`합니다. 한 판의 결과만 써야 하는 측정이면
+  alias가 있는 계열의 전체 ID를 적습니다. `exact-model-alias-missing`이면 그 판은 등록한 호출로 고를 수 없습니다.
 - 요청 문장은 분석·검토처럼 intake가 인식하는 동사로 씁니다. 추출 요청도 `나열해줘`·`추출해줘` 대신 `분석해줘`·`조사해줘`로 씁니다.
   분류를 우회하려고 intent를 직접 조작하지 않습니다.
 - `invalid-value:<field>`와 분류 profile 사유는 [분류 field 값 표](../../agent-workflows/adapters/claude-model-profiles.md#분류-field-값과-profile-입장-조건)의 뜻대로 값을 고르고, 그 값을 고른 profile이 받지
@@ -424,7 +439,7 @@
 - 검증 명령은 Parent(runner)가 실행하고 `node scripts/htyc.mjs claude:native review`로 packet을 만듭니다. `review --subject <taskId>`만 실행하면
   이번 회차의 `snapshotDigest`와 `logHeader`가 나옵니다. Runner는 `logHeader`를 검증 로그 첫 줄에 두고, 각 기록을
   `{command, exit, environment, observedResult, outputPaths, sourceDigest}`로 남깁니다(`sourceDigest`는 그 digest,
-  `outputPaths`는 `.artifacts/` 아래나 계획 단위 `work/` 아래). 이어서 `--runner-evidence <file> --basis <ref> --reviewer-model <model ID>`를 더하면
+  `outputPaths`는 `.artifacts/` 아래나 계획 단위 `work/` 아래). 이어서 `--runner-evidence <file> --basis <ref>`를 더하면
   packet·reviewer prompt·결과 template·reviewer spec이 나옵니다. 결과 template의 `commandsActuallyRun`은 runner 기록에서만
   채워지고 builder의 응답·추론은 packet에 들어가지 않습니다. Reviewer는 자신이 실행했다고 주장하지 않으며, 실행하지 않은 검증을
   PASS로 바꾸지 않습니다. 다른 회차의 digest나 추가 필드가 있는 기록은 거부됩니다. 선택 필드 `carriedFrom`(앞 회차 log를 이어 쓴
@@ -436,8 +451,8 @@
   `review`를 다시 실행하면 정산된 응답으로 다시 씁니다.
 - Parent가 직접 작성한 변경은 native subject task가 없습니다. `review --parent-subject <file> --session <session_id>`는 `settlement:"parent-adjudication"`을
   표시하고 QA가 필요한 일반 review task spec을 만듭니다. 이 reviewer는 `complete`로 PASS 정산되지 않습니다. Parent가
-  reviewer의 `settle --task` 출력에서 `observationErrors`가 비었는지(effort 사유 포함)와 모델·변경 경로, finding 재현으로
-  판정합니다. Source 대조는 settle이 합니다: `review-snapshot-mismatch`·`post-completion-source-drift`가 없으면 logHeader의 source와
+  reviewer의 `settle --task` 출력에서 `observationErrors`가 비었는지(effort 사유 포함)와 변경 경로, finding 재현으로
+  판정합니다. 모델이 요청과 다른 것은 오류가 아니라 `modelUse`의 표시입니다. Source 대조는 settle이 합니다: `review-snapshot-mismatch`·`post-completion-source-drift`가 없으면 logHeader의 source와
   같습니다(저장소 전체 판정은 같은 tree의 fast-forward·squash merge도 같은 source로 보고 `headChanged`만 남기므로 `finalSnapshot`
   digest를 logHeader digest와 손으로 비교하지 않습니다). `completion.json`의 `valid`만으로는 판정하지 않습니다. Review를 만든 뒤 source가 바뀌면 `prepare`가 `review-snapshot-stale`로 거부합니다.
 - Parent review의 settle `observationErrors`에 `review-packet-unread`가 있으면 reviewer가 prompt의 packet 파일을 성공적으로
@@ -449,7 +464,7 @@
   바뀌거나 사라짐)도 같습니다.
 - `review-result-unparsed`는 Parent reviewer 응답이 text 한 조각이 아니거나, 그 결과 JSON text(울타리 줄이 없으면 전체, 있으면
   text를 끝내는 ` ``` `·` ```json ` 울타리 하나의 안)가 이 review 결과 template 모양의 JSON 객체(같은 `packetId`, `verdict` 문자열,
-  `findings` 배열)가 아닌 것입니다(울타리 둘·앞 글 안 울타리·닫는 줄 뒤 글·울타리 없는 앞 글 뒤 JSON·다른 packet id 포함). 모양은
+  `findings` 배열, `unjudgedBehaviors`가 있으면 배열)가 아닌 것입니다(울타리 둘·앞 글 안 울타리·닫는 줄 뒤 글·울타리 없는 앞 글 뒤 JSON·다른 packet id 포함). 모양은
   출력 `resultShape`(응답이 text 한 조각일 때)의 울타리 줄 수·앞뒤 글 길이에서, JSON 문법 오류(잘못된 escape 등)는 `resultParseError`의 자리에서 확인합니다.
   응답에서 JSON을 손으로
   잘라 결과로 쓰지 않고, 처분 기록 `reviews[].resultPath`에 응답 문자열을 저장하지 않습니다. 결과 없는 회차로 기록하고 `review-run`으로

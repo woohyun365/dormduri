@@ -47,6 +47,7 @@ export const notificationKindLines: Record<NotificationRowKind, string> = {
   REPORT_RECEIVED: '신고가 접수됐어요',
   REPORT_RESOLVED: '신고 검토가 끝났어요',
   ENFORCEMENT_APPLIED: '운영 정책에 따른 조치를 확인해 주세요',
+  ENFORCEMENT_LIFTED: '운영팀이 조치를 취소했어요',
   PROFILE_FEEDBACK: '프로필을 한 번 확인해 주세요',
   CHAT_THREAD_CREATED: '새 대화가 시작됐어요',
   UNKNOWN: '새 소식이 있어요',

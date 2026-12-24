@@ -46,6 +46,13 @@ function buildTransitionMetadata(input: {
   });
 }
 
+/**
+ * Who took the member out of the season: the member, or an operator who withdraws the account of a restricted member
+ * (docs/policies/season-participation.md). The operator is named by the admin audit only.
+ */
+export type SeasonDeregistrationActor =
+  { readonly type: 'USER'; readonly userId: string } | { readonly type: 'ADMIN' };
+
 export function buildSeasonParticipantLifecycleMetadataForTest(
   input: Record<string, unknown>,
 ): SeasonParticipantLifecycleMetadata {
@@ -126,7 +133,7 @@ export function createSeasonParticipantLifecycleEventWriter(
     tx: Prisma.TransactionClient,
     input: {
       participant: CurrentSeasonParticipantRecord;
-      actorUserId: string;
+      actor: SeasonDeregistrationActor;
       occurredAt: Date;
       canceledPendingMatchRequests?: number;
       chatThreadsMarkedReadOnly?: number;
@@ -137,9 +144,9 @@ export function createSeasonParticipantLifecycleEventWriter(
       seasonId: input.participant.seasonId,
       userId: input.participant.userId,
       eventType: 'WITHDRAWN',
-      actorUserId: input.actorUserId,
-      actorType: 'USER',
-      reason: 'USER_DEREGISTERED',
+      actorUserId: input.actor.type === 'USER' ? input.actor.userId : null,
+      actorType: input.actor.type,
+      reason: input.actor.type === 'USER' ? 'USER_DEREGISTERED' : 'OPERATOR_ACCOUNT_DELETION',
       occurredAt: input.occurredAt,
       metadata: buildTransitionMetadata({
         transitionOwner: 'deregistration.command',

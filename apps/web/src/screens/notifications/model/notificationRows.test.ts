@@ -126,6 +126,21 @@ describe('a notification as a row', () => {
     ]);
   });
 
+  it('opens the record of a measure an operator took back', () => {
+    const lifted: ReceivedNotification = {
+      ...base,
+      kind: 'ENFORCEMENT_LIFTED',
+      target: { type: 'ENFORCEMENT', id: 'sanction.s1' },
+      payload: { enforcement: 'SUSPENSION', accountReopened: true, occurredAt },
+      sender: operators,
+      subject: null,
+    };
+    expect(toNotificationRow(lifted, now)).toMatchObject({
+      kind: 'ENFORCEMENT_LIFTED',
+      path: '/account/records/measures/sanction.s1',
+    });
+  });
+
   it('draws a kind this build does not know as one general line', () => {
     const row = toNotificationRow({ ...base, kind: 'UNKNOWN', readAt: occurredAt }, now);
     expect(row).toEqual({
@@ -142,7 +157,7 @@ describe('a notification as a row', () => {
   it('says every kind in words for members', () => {
     const words = JSON.stringify([notificationCopy, Object.values(notificationKindLines)]);
     expect(words).not.toMatch(INTERNAL_COPY_PATTERN);
-    expect(new Set(Object.values(notificationKindLines)).size).toBe(9);
+    expect(new Set(Object.values(notificationKindLines)).size).toBe(10);
   });
 });
 

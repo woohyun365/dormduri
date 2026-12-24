@@ -81,6 +81,7 @@ function pathOf(notification: ReceivedNotification): string | undefined {
     case 'REPORT_RESOLVED':
       return reportPath(notification.target.id);
     case 'ENFORCEMENT_APPLIED':
+    case 'ENFORCEMENT_LIFTED':
     case 'PROFILE_FEEDBACK':
       return measurePath(notification.target.id);
     // The chat is not open yet; the change that opens it adds its path here.

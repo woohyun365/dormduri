@@ -70,6 +70,7 @@ export {
   type MemberRestrictionClient,
   type MemberRestrictionWrite,
 } from './member-restriction.js';
+export { readMemberStanding, type MemberStanding } from './member-standing.js';
 export type { NewestFirst } from './newest-first.js';
 export {
   endMemberSessions,

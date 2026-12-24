@@ -9,15 +9,94 @@ const SAFE_REF = /^[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,299}$/u;
 const EXACT_MODEL_ID = /^claude-(?:haiku|sonnet|opus)-[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/u;
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
 
-// Exact model ID to capabilities. An ID listed without effort has no effort to compare with the role
-// effort; any other exact ID supports effort and is held to the role effort.
+// Exact model ID to its family and whether it supports effort. An ID listed without effort has no effort to compare
+// with the role effort; any other ID supports effort.
 export const CLAUDE_MODEL_CAPABILITIES = deepFreeze({
-  'claude-haiku-4-5-20251001': { effort: false },
+  'claude-haiku-4-5-20251001': { family: 'haiku', effort: false },
+  'claude-haiku-5-5': { family: 'haiku', effort: true },
+  'claude-sonnet-5-5': { family: 'sonnet', effort: true },
+  'claude-sonnet-5-6': { family: 'sonnet', effort: true },
+  'claude-opus-5-5': { family: 'opus', effort: true },
+  'claude-opus-5-6': { family: 'opus', effort: true },
 });
 export function claudeModelSupportsEffort(modelId) {
   return (
     !Object.hasOwn(CLAUDE_MODEL_CAPABILITIES, modelId) || CLAUDE_MODEL_CAPABILITIES[modelId].effort
   );
+}
+// The model aliases the Agent tool takes (Claude Code 2.1.355). A family outside them cannot be chosen by a call.
+export const CLAUDE_AGENT_MODEL_ALIASES = deepFreeze(['sonnet', 'opus', 'haiku', 'fable']);
+// The family of a model ID: the table's, else the family its name carries, else null.
+export function claudeModelFamily(modelId) {
+  if (Object.hasOwn(CLAUDE_MODEL_CAPABILITIES, modelId))
+    return CLAUDE_MODEL_CAPABILITIES[modelId].family;
+  return (
+    String(modelId)
+      .split('-')
+      .find((part) => CLAUDE_AGENT_MODEL_ALIASES.includes(part)) ?? null
+  );
+}
+// Role and profile to the model ID it was observed on and the Claude Code version of that observation. The role table of
+// docs/development/agent-workflows/adapters/claude-code.md and the `model` of .claude/agents/knu_reviewer.md are checked
+// against it. A settlement on another model only warns (claudeModelWarnings).
+export const CLAUDE_ROLE_MODELS = deepFreeze({
+  knu_explorer_xhigh: {
+    'bounded-extraction': { model: 'claude-haiku-5-5', cliVersion: '2.1.354' },
+  },
+  knu_explorer: { 'bounded-standard': { model: 'claude-sonnet-5-6', cliVersion: '2.1.354' } },
+  knu_researcher: { 'bounded-standard': { model: 'claude-sonnet-5-6', cliVersion: '2.1.354' } },
+  knu_reviewer: { 'complex-critical': { model: 'claude-opus-5-6', cliVersion: '2.1.354' } },
+});
+// A model any row of the role table names: a child on it is held to the role effort.
+export function claudeRoleTableLists(modelId) {
+  return Object.values(CLAUDE_ROLE_MODELS)
+    .flatMap((profiles) => Object.values(profiles))
+    .some(({ model }) => model === modelId);
+}
+// What a task that ran records of its models (umbrella D-OSS-20 ④): the model the host resolved, every model the child
+// used in the order it first appears, the version the registration named, and only the marks that apply.
+// - notUpgraded: a reviewer that did not run on Opus alone. A family nobody can tell is not Opus.
+// - differsFromRequested: a model other than the named version.
+// - unknownModel: the models the capability table does not list.
+// - effortDiffers: a model outside the role table whose observed effort is not the role effort.
+export function claudeModelUse({
+  role,
+  requestedModel = null,
+  resolvedModel,
+  modelsUsed,
+  effortDiffers = [],
+}) {
+  const unknown = modelsUsed.filter((id) => !Object.hasOwn(CLAUDE_MODEL_CAPABILITIES, id));
+  return {
+    resolvedModel,
+    modelsUsed,
+    ...(requestedModel === null ? {} : { requestedModel }),
+    ...(role === 'knu_reviewer' && modelsUsed.some((id) => claudeModelFamily(id) !== 'opus')
+      ? { notUpgraded: true }
+      : {}),
+    ...(requestedModel !== null && modelsUsed.some((id) => id !== requestedModel)
+      ? { differsFromRequested: true }
+      : {}),
+    ...(unknown.length ? { unknownModel: unknown } : {}),
+    ...(effortDiffers.length ? { effortDiffers } : {}),
+  };
+}
+// The lines a settlement warns with; none of them refuses it. A role and profile the role table does not list has no
+// model to compare.
+export function claudeModelWarnings({ role, profileId, modelUse }) {
+  const listed = CLAUDE_ROLE_MODELS[role]?.[profileId];
+  const other = listed ? modelUse.modelsUsed.filter((id) => id !== listed.model) : [];
+  return [
+    ...(modelUse.unknownModel ?? []).map(
+      (id) =>
+        `model-unlisted: ${id} is not in the capability table (scripts/agents/claude/model-policy.mjs); add it with its family and effort support`,
+    ),
+    ...(other.length
+      ? [
+          `role-model-differs: ${role} ${profileId} ran on ${other.join(', ')}, the role table lists ${listed.model} (Claude Code ${listed.cliVersion}); check whether the role table needs the new model`,
+        ]
+      : []),
+  ];
 }
 
 const ROLE_TOOLS = deepFreeze({
@@ -427,9 +506,12 @@ export function assessClaudeModelObservation({ binding, descriptor, receipt, ...
     );
     checked(receipt.role === descriptor.role, 'role-mismatch');
     checked(receipt.requestedAlias === descriptor.requestedModel.alias, 'model-mismatch');
-    checked(receipt.resolvedModel === descriptor.expectedResolvedModel, 'model-mismatch');
+    // Which model ran does not refuse the result (umbrella D-OSS-20 ④): the receipt keeps the requested, resolved and
+    // observed values, and only a resolved model that was not the observed one is no observation.
     checked(
-      receipt.observedModel === receipt.resolvedModel && receipt.observedModel !== 'unknown',
+      receipt.observedModel === receipt.resolvedModel &&
+        text(receipt.observedModel) &&
+        receipt.observedModel !== 'unknown',
       'unobserved-model',
     );
     reference(receipt.evidenceRef);

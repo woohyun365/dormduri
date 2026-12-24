@@ -5,10 +5,10 @@ import {
   readEnforcementHistory,
   readReportedContent,
 } from '@repo/safety-data-access';
-import { suggestSanctionStep, type SanctionHistory } from '@repo/safety-util';
 import type { BackofficeReportDetailResponse } from '@repo/shared/backoffice';
 import { z } from 'zod';
 import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
+import { suggestedSteps } from '../sanctions/sanction-steps.js';
 import { REPORT_QUEUE_SELECT, serializeReportRow } from './report-queue.js';
 
 export const REPORT_DETAIL_SELECT = {
@@ -73,7 +73,7 @@ async function readReportedMember(tx: BackofficeTransaction, userId: string, now
     userId,
     withdrawn: !(await isActiveMember(tx, userId)),
     sanctions: history.sanctions.map(
-      ({ id, kind, severity, reason, startsAt, endsAt, revokedAt }) => ({
+      ({ id, kind, severity, reason, startsAt, endsAt, revokedAt, replacedBySanctionId }) => ({
         id,
         kind,
         severity,
@@ -81,6 +81,7 @@ async function readReportedMember(tx: BackofficeTransaction, userId: string, now
         startsAt: startsAt.toISOString(),
         endsAt: endsAt?.toISOString() ?? null,
         revokedAt: revokedAt?.toISOString() ?? null,
+        replaced: replacedBySanctionId !== null,
       }),
     ),
     contentMeasures: history.contentMeasures.map(
@@ -94,14 +95,6 @@ async function readReportedMember(tx: BackofficeTransaction, userId: string, now
       }),
     ),
     suggestedSteps: suggestedSteps(history, now),
-  };
-}
-
-function suggestedSteps(history: SanctionHistory, now: Date) {
-  return {
-    MINOR: suggestSanctionStep('MINOR', history, now),
-    MAJOR: suggestSanctionStep('MAJOR', history, now),
-    CRITICAL: suggestSanctionStep('CRITICAL', history, now),
   };
 }
 

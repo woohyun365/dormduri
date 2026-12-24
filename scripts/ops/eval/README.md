@@ -27,8 +27,8 @@ node scripts/ops/eval/eval-runner.mjs run --conditions <conditions.json> \
 
 - 저장소 사본: checkout을 `git clone --no-local`(파일 복사가 아니라 git 전송이라 checkout의 keep pack·alternates를
   가져오지 않음)로 받고 base commit을 checkout한 뒤 remote·다른 ref·reflog를 지우고 `gc --prune=now`로 base 뒤 object를
-  없앱니다. 남은 commit object가 모두 base거나 그 조상인지 확인하고, 아니면 `copy-history`로 멈춥니다. 사본에는 base를 가리키는 branch `eval-base` 하나만 남습니다(이
-  저장소의 Claude native 등록·preflight는 detached HEAD를 거부합니다). 사본 경로는 checkout 밖 임시 디렉터리이고 build 뒤
+  없앱니다. 남은 commit object가 모두 base거나 그 조상인지 확인하고, 아니면 `copy-history`로 멈춥니다. 사본에는 base를 가리키는 branch `eval-base` 하나만 남습니다(실행
+  전 preflight가 branch를 요구합니다). 사본 경로는 checkout 밖 임시 디렉터리이고 build 뒤
   지웁니다.
 - Node pin: 사본에서 `apps/api/docker/Dockerfile`, `infra/deploy/api/Dockerfile` 순으로 처음 있는 일반 파일의
   `ARG NODE_IMAGE=` 줄을 읽어 `--build-arg NODE_IMAGE=<값>`으로 넘깁니다. 파일이 없음(`node-pin-file`), 그 줄이 하나가

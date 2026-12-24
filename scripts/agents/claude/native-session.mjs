@@ -12,6 +12,7 @@ import {
   mkdirSync,
   readdirSync,
   realpathSync,
+  renameSync,
   existsSync,
   lstatSync,
   statSync,
@@ -26,16 +27,21 @@ import { validateAdapterReview, validateCrossModelPacket } from '../common/index
 import { PLAN_ROOT } from '../common/plan-store.mjs';
 import { quoteCheckSettlement } from '../common/quote-check.mjs';
 import { resultFindingIds, validateAdjudication } from '../common/review-adjudication.mjs';
-import { noteReviewTasks, openPacketBinding } from './review-packet-open.mjs';
+import { noteReviewTasks, openPacketBinding, tasksOfOtherSubjects } from './review-packet-open.mjs';
 import { prepareClaudeWorkflow, validateClaudeWorkflowResults } from './workflow-entry.mjs';
 import {
+  CLAUDE_AGENT_MODEL_ALIASES,
   CLAUDE_ENVELOPE_ADMISSION,
   CLAUDE_TASK_CLASSIFICATION,
   IMPLEMENTATION_RETIRED,
+  claudeModelFamily,
   claudeModelSupportsEffort,
+  claudeModelUse,
+  claudeModelWarnings,
   claudeRecoveryStep,
   claudeRequestRisk,
   claudeRequiredFacts,
+  claudeRoleTableLists,
   claudeRolesForKind,
   evaluateClaudeProfileEligibility,
   isRetiredClaudeTask,
@@ -44,10 +50,12 @@ import {
 import {
   CHILD_TRANSCRIPT_BYTE_LIMIT,
   childTranscriptLimitReason,
+  claudeTranscriptEfforts,
   readClaudeStoppedTranscript,
-  readClaudeTranscriptEfforts,
+  readClaudeTranscriptModels,
   isClaudeCompletedNotification,
   isClaudeHarnessModel,
+  isClaudeModelName,
 } from './native-session-evidence.mjs';
 import { runClaudePreflight, withClaudeHookDeadline } from './session-preflight.mjs';
 
@@ -62,12 +70,17 @@ const shortMarker = /^KNU_NATIVE_TASK:([a-f0-9-]{36}):(sha256:[a-f0-9]{64})$/u;
 const ATTEMPT_DENIALS = 'attempt-denials.jsonl';
 const registeredPrompt = ({ prompt, independentReview, taskId }, digest) =>
   `${prompt}${independentReview ? `\n\nKNU_INDEPENDENT_REVIEW_PACKET:${JSON.stringify(independentReview.packet)}` : ''}\n\nKNU_NATIVE_TASK:${taskId}:${digest}`;
+// `model` is a key only when the registration passes one (invocationModel).
 const agentInputOf = ({ description, subagent_type, model, prompt }) => ({
   description,
   subagent_type,
-  model,
+  ...(model === undefined ? {} : { model }),
   prompt: prompt.slice(prompt.lastIndexOf('KNU_NATIVE_TASK:')),
 });
+// With CLAUDE_CODE_SUBAGENT_MODEL_FORCE the Agent tool has no `model` argument, so a call there cannot carry the
+// registered one.
+const subagentModelForced = () => process.env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE === '1';
+const withoutModel = ({ model: _model, ...input }) => input;
 const hash = (value) =>
   `sha256:${createHash('sha256')
     .update(typeof value === 'string' || Buffer.isBuffer(value) ? value : JSON.stringify(value))
@@ -519,25 +532,54 @@ function markInvalid(dir, reason) {
     if (error.code !== 'EEXIST') throw error;
   }
 }
+// The one model a registration for a measurement takes (`exactModel`), else undefined: any model is taken and recorded.
+const exactModelOf = (record) => (record.exactModel ? record.expectedResolvedModel : undefined);
 function responseErrors(record, r) {
   const errors = [];
   if (!r || r.status !== 'completed' || typeof r.agentId !== 'string' || !r.agentId)
     errors.push('incomplete-child');
-  if (r?.resolvedModel !== record.expectedResolvedModel) errors.push('effective-model-mismatch');
+  const exact = exactModelOf(record);
+  const taken = (m) => (exact === undefined ? isClaudeModelName(m) : m === exact);
+  if (!taken(r?.resolvedModel)) errors.push('effective-model-mismatch');
   // A host sentinel such as '<synthetic>' (see isClaudeHarnessModel) is not a model the child ran on;
-  // the models that remain must exist and all be the expected one.
+  // the models that remain must exist and all be taken.
   const modelsUsed = Array.isArray(r?.modelsUsed)
     ? r.modelsUsed.filter((m) => !isClaudeHarnessModel(m))
     : r?.modelsUsed;
   if (
     r?.modelsUsed !== undefined &&
-    (!Array.isArray(modelsUsed) ||
-      !modelsUsed.length ||
-      !modelsUsed.every((m) => m === record.expectedResolvedModel))
+    (!Array.isArray(modelsUsed) || !modelsUsed.length || !modelsUsed.every(taken))
   )
     errors.push('model-changed');
   if (!Array.isArray(r?.content) || !r.content.length) errors.push('missing-child-content');
   return errors;
+}
+// The models of a record and the marks that apply, for a hook message.
+const modelUseText = ({
+  modelsUsed,
+  notUpgraded,
+  differsFromRequested,
+  requestedModel,
+  unknownModel,
+}) =>
+  [
+    `model ${modelsUsed.join(', ')}`,
+    ...(notUpgraded ? ['notUpgraded (this review did not run on Opus alone)'] : []),
+    ...(differsFromRequested ? [`differsFromRequested (registered for ${requestedModel})`] : []),
+    ...(unknownModel ? [`unknownModel ${unknownModel.join(', ')}`] : []),
+  ].join('; ');
+// What a record of this task says of its models: those the host response names, then `observed`, the ones its transcript
+// adds. Null for a response without a model name.
+function modelUseOf({ record }, r, { used = [], effortDiffers } = {}) {
+  if (!isClaudeModelName(r?.resolvedModel)) return null;
+  const named = Array.isArray(r.modelsUsed) ? r.modelsUsed.filter(isClaudeModelName) : [];
+  return claudeModelUse({
+    role: record.input.nativeRequest.task.role,
+    requestedModel: record.expectedResolvedModel,
+    resolvedModel: r.resolvedModel,
+    modelsUsed: [...new Set([r.resolvedModel, ...named, ...used])],
+    effortDiffers,
+  });
 }
 // Adapter identity source. The digest covers the static import closure of this registry and of the
 // task helper it loads on demand, wherever those modules live: the code that registers, observes
@@ -967,12 +1009,13 @@ function bindRecovery(root, sessionId, workflowInput, recovery) {
   check(!superseded, 'recovery-used: this work item already used its one bound retry');
   const state = currentObservation(first, { dependency: false });
   const errors = state.errors;
+  // Without errors every model of the first task ran at the role effort, but one outside the role table: its other effort
+  // is only recorded (effortDiffers), and it binds no retry.
   check(
     existsSync(join(dir, 'attempt.json')) &&
       state.observation.valid === true &&
       errors.length === 0 &&
-      (!claudeModelSupportsEffort(record.expectedResolvedModel) ||
-        isDeepStrictEqual(state.observedEfforts, [record.expectedEffort])),
+      !state.modelUse?.effortDiffers,
     `recovery-not-ran: the first task must have run and be observed valid with its effort (${errors.join(',') || 'invalid observation'})`,
   );
   check(!existsSync(join(dir, 'accepted.json')), 'recovery-accepted: the first task was accepted');
@@ -989,11 +1032,25 @@ function bindRecovery(root, sessionId, workflowInput, recovery) {
     marker,
   };
 }
+const MODEL_ID = /^claude-[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/u;
+// The `model` a registered call passes (umbrella D-OSS-20 ④). A role file that names its model runs on it, so the call
+// passes none unless the registration asks for another version; that version, like the profile's model, is asked for by
+// its family alias, the only names the Agent tool takes. Undefined: no `model` in the call.
+function invocationModel({ declared, profileAlias, requested }) {
+  if (declared !== undefined && (requested === undefined || requested === declared))
+    return undefined;
+  if (requested === undefined) return profileAlias;
+  const family = claudeModelFamily(requested);
+  return CLAUDE_AGENT_MODEL_ALIASES.includes(family) ? family : undefined;
+}
+// `expectedResolvedModel` names the model version the registration asks for, if any; another model that ran is recorded
+// beside the result. `exactModel` (a measurement, a rescore) takes a result of that version only.
 export function registerClaudeNativeTask({
   workflowInput,
   sessionId,
   prompt,
   expectedResolvedModel,
+  exactModel = false,
   independentReview,
   recovery,
 } = {}) {
@@ -1006,8 +1063,14 @@ export function registerClaudeNativeTask({
     'bounded prompt required',
   );
   check(
-    /^claude-(haiku|sonnet|opus)-[a-zA-Z0-9._-]+$/u.test(expectedResolvedModel),
+    expectedResolvedModel === undefined ||
+      (typeof expectedResolvedModel === 'string' && MODEL_ID.test(expectedResolvedModel)),
     'exact expected model required',
+  );
+  check(typeof exactModel === 'boolean', 'exact-model-format: exactModel is true or false');
+  check(
+    !exactModel || expectedResolvedModel !== undefined,
+    'exact-model-version-required: exactModel needs the model version (expectedResolvedModel, --reviewer-model)',
   );
   const root = realpathSync(workflowInput?.root ?? process.cwd());
   const role = workflowInput?.nativeRequest?.task?.role;
@@ -1048,10 +1111,6 @@ export function registerClaudeNativeTask({
   check(
     Date.now() >= Date.parse(binding.issuedAt) && Date.now() <= Date.parse(binding.expiresAt),
     'expired binding',
-  );
-  check(
-    expectedResolvedModel.startsWith(`claude-${binding.requestedModelAlias}-`),
-    'expected model/profile mismatch',
   );
   check(
     isDeepStrictEqual(input.directAssignment.writeOwnership, binding.writeScope),
@@ -1171,6 +1230,16 @@ export function registerClaudeNativeTask({
     ROLE_EFFORTS.includes(expectedEffort),
     `invalid-role-effort: ${role} must declare effort ${ROLE_EFFORTS.join('|')}`,
   );
+  const declaredModel = /^model: (\S+)$/mu.exec(header)?.[1];
+  const model = invocationModel({
+    declared: declaredModel,
+    profileAlias: binding.requestedModelAlias,
+    requested: expectedResolvedModel,
+  });
+  check(
+    !exactModel || model !== undefined || declaredModel === expectedResolvedModel,
+    `exact-model-alias-missing: no Agent model alias (${CLAUDE_AGENT_MODEL_ALIASES.join(', ')}) names ${expectedResolvedModel}, and the ${role} role file does not name it`,
+  );
   // Extraction skips independent QA only in the low-risk, bounded, resolved range, on any profile:
   // its required facts already demand a fixed input, one step and an independent check.
   const boundedExtraction =
@@ -1199,7 +1268,8 @@ export function registerClaudeNativeTask({
     root,
     input,
     prompt,
-    expectedResolvedModel,
+    expectedResolvedModel: expectedResolvedModel ?? null,
+    ...(exactModel ? { exactModel } : {}),
     expectedEffort,
     bindingDigest: binding.bindingDigest,
     requestDigest: workflow.requestDigest,
@@ -1214,7 +1284,7 @@ export function registerClaudeNativeTask({
   const invocation = {
     description: 'Repository bounded task',
     subagent_type: role,
-    model: binding.requestedModelAlias,
+    ...(model === undefined ? {} : { model }),
     prompt: registeredPrompt(record, digest),
   };
   // Every other check has passed: claim the work item's retry, point the first task at this one,
@@ -1243,7 +1313,7 @@ export function registerClaudeNativeTask({
     mode: 0o600,
   });
   if (bound !== null) markInvalid(bound.firstDirectory, 'superseded-by-recovery');
-  noteReviewTasks(root);
+  noteReviewTasks(root, { subjectOf: (id) => reviewedSubject(root, id) });
   return {
     taskId,
     invocation,
@@ -1294,7 +1364,54 @@ function childTranscriptDrifted(dir, observation) {
 // named in its stored case and any other tool fall back to the repository-wide judgment. When the
 // only causes are such searches, the paths the other calls name are still known (`paths` beside the
 // reason): the transcript shows what the task read by path, which judges its input originals below.
+//
+// Claude Code 2.1.347 and later run a child's tools inside REPL scripts. A REPL or Poll call reads nothing itself; each
+// call its script made is a virtual assistant row that names the REPL call (`ranByToolUseId`) and is judged like a
+// direct call. A script whose text names a read without such a row (replReadsUnobserved), a virtual row no REPL call of
+// this transcript made, and a row the host says it hid but did not write (`hostHiddenToolUseIds`) hide what was read.
 const DEPENDENCY_IGNORED_TOOLS = new Set(['SubagentHandback', 'WebSearch', 'WebFetch']);
+const PATH_TOOLS = ['Read', 'Grep', 'Glob'];
+// The script globals that return only the names and descriptions of tools.
+const TOOL_LOOKUPS = ['list', 'describeTool', 'searchTools'];
+// The reads a REPL script's text names, strings and comments included: each needs a row of its tool among the calls the
+// script made, `$` one of a tool that is not judged by its path, a path written out one of that path. A tool picked by
+// `tools[…]` has no name to look for, so no row shows it.
+function replReadsUnobserved(root, code, calls, directory) {
+  if (typeof code !== 'string') return true;
+  const made = new Set(calls.map((call) => call.name));
+  const named = [...code.matchAll(/(?<![\w/-])tools\s*(?:\?\s*)?\.\s*([A-Za-z_]\w*)/gu)]
+    .map((match) => match[1])
+    .filter((name) => !TOOL_LOOKUPS.includes(name) && !DEPENDENCY_IGNORED_TOOLS.has(name));
+  if (/\b(?:Read|file)\s*\(/u.test(code)) named.push('Read');
+  if (/\bGrep\s*\(/u.test(code)) named.push('Grep');
+  if (/\bGlob\s*\(/u.test(code)) named.push('Glob');
+  if (named.some((name) => !made.has(name))) return true;
+  if (/(?<![\w/-])tools\s*(?:\?\s*\.\s*)?\[/u.test(code)) return true;
+  if (
+    /\$\s*[`(]/u.test(code) &&
+    ![...made].some((name) => !PATH_TOOLS.includes(name) && !DEPENDENCY_IGNORED_TOOLS.has(name))
+  )
+    return true;
+  const target = (path) => {
+    const absolute = resolve(directory, path);
+    return dependencyPath(root, absolute) || absolute;
+  };
+  const read = new Set(
+    calls
+      .filter((call) => call.name === 'Read' && typeof call.input?.file_path === 'string')
+      .map((call) => target(call.input.file_path)),
+  );
+  return [
+    ...code.matchAll(
+      /\bRead\s*\(\s*\{(?:[^{}]*?[\s,])?["']?file_path["']?\s*:\s*(['"`])([^'"`$\n]+)\1\s*[,}]/gu,
+    ),
+    ...code.matchAll(/\bfile\s*\(\s*(['"`])([^'"`$\n]+)\1\s*[,)]/gu),
+  ].some((match) => !read.has(target(match[2])));
+}
+// Of the virtual rows no REPL call made, the empty REPL row that marks a script error and the tool lookups name no read.
+const unboundRowReads = (use) =>
+  !TOOL_LOOKUPS.includes(use.name) &&
+  !(use.name === 'REPL' && Object.keys(use.input ?? {}).length === 0);
 const DEPENDENCY_SOURCE_GAPS = [
   'current-source-head-mismatch',
   'current-source-diff-mismatch',
@@ -1341,19 +1458,50 @@ function transcriptDependencies(root, dir, record, observation) {
   // A Grep or Glob the review-read hook denied did not run, so it names no dependency.
   const denied = reviewReadDenials(dir);
   const results = new Map();
-  for (const row of rows)
-    if (row?.type === 'user' && Array.isArray(row.message?.content))
-      for (const part of row.message.content)
-        if (part?.type === 'tool_result' && typeof part.tool_use_id === 'string')
-          results.set(part.tool_use_id, part);
+  const uses = new Set();
+  // The calls each REPL call of this transcript made, by its id.
+  const scripts = new Map();
+  const scriptCalls = [];
+  for (const row of rows) {
+    if (!Array.isArray(row?.message?.content)) continue;
+    for (const part of row.message.content) {
+      if (row.type === 'user' && part?.type === 'tool_result') {
+        if (typeof part.tool_use_id === 'string') results.set(part.tool_use_id, part);
+      } else if (row.type === 'assistant' && part?.type === 'tool_use') {
+        uses.add(part.id);
+        if (row.isVirtual === true) scriptCalls.push([row.ranByToolUseId, part]);
+        else if (part.name === 'REPL' && typeof part.id === 'string') scripts.set(part.id, []);
+      }
+    }
+  }
+  for (const [id, part] of scriptCalls) scripts.get(id)?.push(part);
   // The first cause in transcript order is the reason; `untold` marks a cause that hides the reads.
   let reason = null;
   let untold = false;
   for (const row of rows) {
     if (row?.type !== 'assistant' || !Array.isArray(row.message?.content)) continue;
+    if ([row.hostHiddenToolUseIds ?? []].flat().some((id) => !uses.has(id))) {
+      reason ??= 'host-hidden-row-missing';
+      untold = true;
+    }
     for (const use of row.message.content) {
-      if (use?.type !== 'tool_use' || DEPENDENCY_IGNORED_TOOLS.has(use.name)) continue;
-      if (!['Read', 'Grep', 'Glob'].includes(use.name)) {
+      if (use?.type !== 'tool_use') continue;
+      const direct = row.isVirtual !== true;
+      if (!direct && !scripts.has(row.ranByToolUseId)) {
+        if (!unboundRowReads(use)) continue;
+        reason ??= 'unattributable-row';
+        untold = true;
+        continue;
+      }
+      if (DEPENDENCY_IGNORED_TOOLS.has(use.name) || (direct && use.name === 'Poll')) continue;
+      if (direct && use.name === 'REPL') {
+        const made = scripts.get(use.id) ?? [];
+        if (!replReadsUnobserved(root, use.input?.code, made, row.cwd ?? root)) continue;
+        reason ??= 'repl-reads-unobserved';
+        untold = true;
+        continue;
+      }
+      if (!PATH_TOOLS.includes(use.name)) {
         reason ??= `unattributable-tool:${use.name}`;
         untold = true;
         continue;
@@ -1497,6 +1645,7 @@ function currentObservation(task, { dependency = true } = {}) {
       observation: { valid: false, errors: ['no-completion-observation'] },
       actualPaths: [],
       errors: ['no-completion-observation'],
+      modelUse: null,
       dependencyJudgment: null,
       identityOutsideChanges: [],
       reviewInputOriginalsChanged: [],
@@ -1608,6 +1757,7 @@ function currentObservation(task, { dependency = true } = {}) {
     actualPaths,
     errors: [...new Set(errors)],
     observedEfforts: effort.observedEfforts,
+    modelUse: modelUseOf(task, observation.response, effort),
     dependencyJudgment: judgment,
     // A record made before the outside digests were kept has nothing to compare.
     identityOutsideChanges: record.identityOutside
@@ -1617,6 +1767,14 @@ function currentObservation(task, { dependency = true } = {}) {
     readOutsidePaths,
   };
 }
+const settledModelWarnings = ({ record }, { modelUse }) =>
+  modelUse
+    ? claudeModelWarnings({
+        role: record.input.nativeRequest.task.role,
+        profileId: record.input.nativeRequest.profileId,
+        modelUse,
+      })
+    : [];
 // The settled background transcript, or the location a foreground completion recorded.
 function childTranscriptOf(dir, observation) {
   if (observation.completionSource !== 'SubagentStop+task-notification+transcript')
@@ -1628,8 +1786,10 @@ function childTranscriptOf(dir, observation) {
   }
 }
 // Judged on every observation, so a transcript the host writes after completion is still read.
-// Pending turns into unobserved once the task lifetime ends; an exact ID the capability table lists
-// without effort has no effort to compare.
+// Pending turns into unobserved once the task lifetime ends. Each model the child used is judged on its own rows: one the
+// capability table lists without effort has nothing to compare, one the role table names (any role's) and the model of
+// an exact registration are held to the role effort, and for any other the difference is recorded (`effortDiffers`), as
+// a model without a level runs a lower one.
 function effortObservation({ dir, record, invocation }, observation) {
   if (!observation.valid) return { errors: [], observedEfforts: [] };
   const agentId = observation.agentId;
@@ -1649,17 +1809,17 @@ function effortObservation({ dir, record, invocation }, observation) {
       read =
         stat.size > CHILD_TRANSCRIPT_BYTE_LIMIT
           ? { status: 'too-large' }
-          : readClaudeTranscriptEfforts(readFileSync(path), {
+          : readClaudeTranscriptModels(readFileSync(path), {
               sessionId: record.sessionId,
               agentId,
               prompt: invocation.prompt,
-              expectedModel: record.expectedResolvedModel,
+              expectedModel: exactModelOf(record),
             });
     } catch {
       read = { status: 'foreign' };
     }
   }
-  const observedEfforts = read.efforts ?? [];
+  const observedEfforts = claudeTranscriptEfforts(read).efforts ?? [];
   if (read.status === 'foreign') return { errors: ['effort-transcript-foreign'], observedEfforts };
   if (read.status === 'too-large')
     return { errors: ['effort-transcript-too-large'], observedEfforts };
@@ -1667,12 +1827,16 @@ function effortObservation({ dir, record, invocation }, observation) {
     const ended = Date.now() > Date.parse(record.input.nativeRequest.expiresAt);
     return { errors: [ended ? 'effort-unobserved' : 'effort-transcript-pending'], observedEfforts };
   }
-  if (!claudeModelSupportsEffort(record.expectedResolvedModel))
-    return { errors: [], observedEfforts };
-  if (read.missing) return { errors: ['effort-unobserved'], observedEfforts };
-  if (!isDeepStrictEqual(observedEfforts, [record.expectedEffort]))
-    return { errors: ['effort-mismatch'], observedEfforts };
-  return { errors: [], observedEfforts };
+  const errors = [];
+  const effortDiffers = [];
+  for (const { model, efforts, missing } of read.models) {
+    if (!claudeModelSupportsEffort(model)) continue;
+    if (!missing && isDeepStrictEqual(efforts, [record.expectedEffort])) continue;
+    if (record.exactModel || claudeRoleTableLists(model))
+      errors.push(missing ? 'effort-unobserved' : 'effort-mismatch');
+    else effortDiffers.push({ model, efforts: [...efforts, ...(missing ? ['not recorded'] : [])] });
+  }
+  return { errors, observedEfforts, used: read.used, effortDiffers };
 }
 // The result JSON text of a reviewer's final message (#1268, Owner TSR-Q1): the whole text when it has no fence line,
 // else the one fenced block that ends it: an opening line ``` or ```json, a closing line ```, only white space after it
@@ -1837,7 +2001,11 @@ function associated(event, task, expectedInput = task.invocation) {
   );
   check(event.permission_mode === 'auto', 'expected auto permission mode');
   check(typeof event.tool_use_id === 'string' && event.tool_use_id.length > 0, 'missing tool id');
-  check(isDeepStrictEqual(event.tool_input, expectedInput), 'native input/model mismatch');
+  check(
+    isDeepStrictEqual(event.tool_input, expectedInput) ||
+      (subagentModelForced() && isDeepStrictEqual(event.tool_input, withoutModel(expectedInput))),
+    'native input/model mismatch',
+  );
   check(
     isDeepStrictEqual(
       localIdentity(record.root, invocation.subagent_type),
@@ -1875,6 +2043,7 @@ function saveCompletion(task, attempt, r, completionSource, childTranscriptPath 
     toolUseId: attempt.toolUseId,
     agentId: r?.agentId ?? null,
     resolvedModel: r?.resolvedModel ?? null,
+    modelUse: modelUseOf(task, r),
     responseDigest: hash(r ?? null),
     content: r?.content ?? null,
     childTranscriptPath,
@@ -1888,22 +2057,43 @@ function saveCompletion(task, attempt, r, completionSource, childTranscriptPath 
   return observation;
 }
 
-const PARENT_TRANSCRIPT_LIMIT = 128 * 1024 * 1024;
-// A long Lead session's transcript grows well past a few MiB. Only rows mentioning a needle are
-// parsed, so the cap bounds resources and an unrelated malformed row neither hides nor fakes them.
-function parentTranscriptRows(path, sessionId, needles) {
+// A long session's transcript has no size this code can count on (133-197 MiB seen in 2026-12), so it is read line by
+// line and only the lines a caller needs are decoded. The last line is empty when the file ends with a line break.
+function* parentTranscriptLines(path, sessionId) {
   check(
     typeof path === 'string' &&
       path.endsWith(`/${sessionId}.jsonl`) &&
       realpathSync(path) === path &&
-      lstatSync(path).size <= PARENT_TRANSCRIPT_LIMIT,
-    'parent transcript unavailable/oversized',
+      lstatSync(path).isFile(),
+    'parent transcript unavailable',
   );
-  return readFileSync(path, 'utf8')
-    .split('\n')
-    .filter((line) => needles.some((needle) => line.includes(needle)))
-    .map((line) => JSON.parse(line));
+  const fd = openSync(path, 'r');
+  try {
+    const chunk = Buffer.allocUnsafe(1024 * 1024);
+    let rest = [];
+    for (let size; (size = readSync(fd, chunk, 0, chunk.length, null)) > 0;) {
+      const read = Buffer.from(chunk.subarray(0, size));
+      let from = 0;
+      for (let end; (end = read.indexOf(0x0a, from)) !== -1; from = end + 1) {
+        yield Buffer.concat([...rest, read.subarray(from, end)]);
+        rest = [];
+      }
+      rest.push(read.subarray(from));
+    }
+    yield Buffer.concat(rest);
+  } finally {
+    closeSync(fd);
+  }
 }
+// Only rows mentioning a needle are parsed, so an unrelated malformed row neither hides nor fakes them.
+function parentTranscriptRows(path, sessionId, needles) {
+  const rows = [];
+  for (const line of parentTranscriptLines(path, sessionId))
+    if (needles.some((needle) => line.includes(needle)))
+      rows.push(JSON.parse(line.toString('utf8')));
+  return rows;
+}
+
 function settleStoppedTask(task) {
   const { dir, record, invocation } = task;
   if (existsSync(join(dir, 'completion.json'))) return;
@@ -1944,7 +2134,8 @@ function settleStoppedTask(task) {
     sessionId: record.sessionId,
     agentId: stop.agent_id,
     prompt: invocation.prompt,
-    expectedModel: record.expectedResolvedModel,
+    expectedModel: exactModelOf(record),
+    launchedModel: launch.response.resolvedModel,
   });
   const observation = saveCompletion(task, attempt, r, 'SubagentStop+task-notification+transcript');
   writeFileSync(
@@ -1989,17 +2180,25 @@ function readableTasks(root, ids) {
 // A record copied from another checkout (its task names another absolute root) cannot be a review
 // of a subject here unless it names that subject; only then may it hide a verdict. An empty, damaged
 // or symlinked record (`jsonFile` refuses symlinks), or a copy naming the subject, still refuses.
-function copiedUnrelatedTask(root, base, id, subjectTaskId) {
+function copiedUnrelatedTask(root, id, subjectTaskId) {
   try {
-    const { record } = jsonFile(join(base, id, 'task.json'));
-    return (
-      // `isAbsolute` throws on a missing or non-string root, which refuses below.
-      isAbsolute(record.root) &&
-      record.root !== root &&
-      record.independentReview?.subjectTaskId !== subjectTaskId
-    );
+    return copiedTaskSubject(root, id) !== subjectTaskId;
   } catch {
     return false;
+  }
+}
+function copiedTaskSubject(root, id) {
+  const { record } = jsonFile(join(taskDirectory(root, id), 'task.json'));
+  // `isAbsolute` throws on a missing or non-string root.
+  check(isAbsolute(record.root) && record.root !== root, 'no copy from another checkout');
+  return record.independentReview?.subjectTaskId;
+}
+// The subject a task record reviews, if any, for the review index. It throws for a record a completion refuses.
+function reviewedSubject(root, id) {
+  try {
+    return loadTask(root, id).record.independentReview?.subjectTaskId;
+  } catch {
+    return copiedTaskSubject(root, id);
   }
 }
 function launchedAgentId(task) {
@@ -2237,7 +2436,6 @@ function transcriptHead(path) {
     closeSync(fd);
   }
 }
-const firstTranscriptRow = (path) => JSON.parse(transcriptHead(path).split('\n', 1)[0]);
 function rowPrompt(row) {
   const content = row?.message?.content;
   return typeof content === 'string'
@@ -2246,9 +2444,17 @@ function rowPrompt(row) {
       ? content.map((part) => (part?.type === 'text' ? part.text : '')).join('')
       : '';
 }
-// The task a child's own transcript names: a registered prompt ends with the task marker, and it is the first `user`
-// row, which other rows may precede. Undefined without a transcript or without a marker. A transcript that cannot be read
-// as far as that row throws.
+// A child's prompt is the first `user` row of its transcript, which other rows may precede. A transcript that cannot be
+// read as far as that row throws.
+function childPrompt(head) {
+  for (const line of head.split('\n')) {
+    const row = JSON.parse(line);
+    if (row?.type === 'user') return rowPrompt(row);
+  }
+  throw new Error('child transcript without a user row');
+}
+// The task a child's own transcript names: a registered prompt ends with the task marker. Undefined without a transcript
+// or without a marker.
 function transcriptTaskId(path) {
   let head;
   try {
@@ -2257,11 +2463,7 @@ function transcriptTaskId(path) {
     if (error.code === 'ENOENT') return undefined;
     throw error;
   }
-  for (const line of head.split('\n')) {
-    const row = JSON.parse(line);
-    if (row?.type === 'user') return marker.exec(rowPrompt(row))?.[1];
-  }
-  throw new Error('child transcript without a user row');
+  return marker.exec(childPrompt(head))?.[1];
 }
 function reviewReadTask(root, event) {
   try {
@@ -2270,10 +2472,10 @@ function reviewReadTask(root, event) {
       typeof parent === 'string' && uuid.test(sessionId ?? '') && CHILD_ID.test(agentId ?? ''),
       'review read ids',
     );
-    const row = firstTranscriptRow(
+    const head = transcriptHead(
       join(dirname(parent), sessionId, 'subagents', `agent-${agentId}.jsonl`),
     );
-    const [, taskId, digest] = marker.exec(rowPrompt(row)) ?? [];
+    const [, taskId, digest] = marker.exec(childPrompt(head)) ?? [];
     check(taskId !== undefined, 'review read marker');
     const task = loadTask(root, taskId);
     const role = task.record.input.nativeRequest.task.role;
@@ -2427,7 +2629,7 @@ function ignoredUntracked(root, path) {
 // never ran. The task whose latest attempt is that tool_use_id in this session gets a denial record, and PreToolUse
 // takes the same input once more. The hook returns no `retry`: Claude Code ignores it for a no-verdict denial, and a
 // verdict is the classifier's to give again. Its exit and stderr are ignored, so a failure leaves no record and the
-// task stays `task already attempted`.
+// parent transcript decides a retry (refusedAttempt).
 function recordDeniedAttempt(event, root) {
   if (event.tool_name !== 'Agent' || typeof event.tool_use_id !== 'string') return {};
   const prompt = typeof event.tool_input?.prompt === 'string' ? event.tool_input.prompt : '';
@@ -2449,11 +2651,18 @@ function recordDeniedAttempt(event, root) {
   );
   return {};
 }
-// A call of an attempted task is taken only when the latest attempt has a denial record and the call sends the same
-// input as that attempt (full or short). `associated` has already held the call to the task's session.
-function deniedAttempt(dir, event) {
+// An attempt record that cannot be read still says the task was attempted.
+function attemptRecord(path) {
   try {
-    const attempt = jsonFile(join(dir, 'attempt.json'));
+    return jsonFile(path) ?? {};
+  } catch {
+    return {};
+  }
+}
+// A call of an attempted task is taken in two cases. `associated` has already held it to the task's session and input.
+// The latest attempt has a denial record and the call sends the same input as that attempt (full or short).
+function deniedAttempt(dir, attempt, event) {
+  try {
     return (
       attempt.callDigest === inputHash(event.tool_input) &&
       readFileSync(join(dir, ATTEMPT_DENIALS), 'utf8')
@@ -2469,6 +2678,84 @@ function deniedAttempt(dir, event) {
   } catch {
     return false;
   }
+}
+// Or no record was left (another hook or a rule refused the call) and the parent transcript shows that no child of the
+// attempt began: its result is an error, and none of the session's children carries its tool_use_id. A child file names
+// that id only in its meta file, so the proof needs every child's: each child transcript has a meta file, and so has each
+// child a successful Agent result names. Those children began by the call their result answers; only the meta files no
+// result names are read, so the cost does not grow with the children that ended. A line that cannot be read may hide a
+// result, and nothing here is certain without it.
+function refusedAttempt(dir, attempt, record, event) {
+  if (['launch.json', 'completion.json', 'stop.json'].some((name) => existsSync(join(dir, name))))
+    return false;
+  try {
+    const calls = new Set();
+    const results = new Map();
+    for (const line of parentTranscriptLines(event.transcript_path, record.sessionId)) {
+      if (!line.length) continue;
+      const row = JSON.parse(line.toString('utf8'));
+      if (!Array.isArray(row?.message?.content)) continue;
+      for (const part of row.message.content)
+        if (row.type === 'assistant' && part?.type === 'tool_use' && part.name === 'Agent')
+          calls.add(part.id);
+        else if (row.type === 'user' && part?.type === 'tool_result')
+          results.set(part.tool_use_id, [
+            ...(results.get(part.tool_use_id) ?? []),
+            part.is_error === true ? null : { child: startedChild(row, part) },
+          ]);
+    }
+    const own = results.get(attempt.toolUseId) ?? [];
+    if (!own.length || own.some((result) => result !== null)) return false;
+    const directory = join(dirname(event.transcript_path), record.sessionId, 'subagents');
+    const names = new Set(existsSync(directory) ? readdirSync(directory) : []);
+    const named = new Set();
+    for (const id of calls)
+      for (const result of results.get(id) ?? []) {
+        if (result !== null) named.add(`agent-${result.child}.meta.json`);
+      }
+    for (const name of names)
+      if (/^agent-.*\.jsonl$/u.test(name)) check(names.has(metaName(name)), 'child meta file');
+    for (const name of named) check(names.has(name), 'child of an Agent result');
+    for (const name of names) {
+      if (!/^agent-.*\.meta\.json$/u.test(name) || named.has(name)) continue;
+      const { toolUseId } = jsonFile(join(directory, name));
+      check(typeof toolUseId === 'string' && toolUseId, 'child toolUseId');
+      if (toolUseId === attempt.toolUseId) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+const metaName = (transcript) => transcript.replace(/\.jsonl$/u, '.meta.json');
+// The child a successful Agent result names: in the row's own field, or in the result text when a REPL script made the
+// call.
+function startedChild(row, part) {
+  if (typeof row.toolUseResult?.agentId === 'string') return row.toolUseResult.agentId;
+  const text = Array.isArray(part.content)
+    ? part.content.map((item) => (item?.type === 'text' ? item.text : '')).join('\n')
+    : String(part.content);
+  return /\bagentId: ([a-zA-Z0-9_-]+)/u.exec(text)?.[1];
+}
+// Two retries may read one refused attempt before either writes. The one that creates the claim of its tool_use_id
+// replaces the attempt, by a rename so that the task always has one; the other is refused (registry S216 F-1). A claim
+// whose replacement was cut short leaves the task attempted.
+function replaceAttempt(dir, refused, attempt) {
+  const path = join(dir, 'attempt.json');
+  const claim = createHash('sha256').update(refused.toolUseId).digest('hex');
+  try {
+    writeFileSync(
+      join(dir, `attempt-retry-${claim}.json`),
+      JSON.stringify({ refused: refused.toolUseId, toolUseId: attempt.toolUseId }),
+      { flag: 'wx', mode: 0o600 },
+    );
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error('task already attempted');
+    throw error;
+  }
+  const next = `${path}.${process.pid}.tmp`;
+  writeFileSync(next, JSON.stringify(attempt), { mode: 0o600 });
+  renameSync(next, path);
 }
 export function handleClaudeNativeSessionEvent(event, options) {
   return withClaudeHookDeadline(Date.now() + CLAUDE_HOOK_PREFLIGHT_DEADLINE_MS, () =>
@@ -2505,7 +2792,7 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
     return {
       hookSpecificOutput: {
         hookEventName: 'SessionStart',
-        additionalContext: `KNU native session_id=${event.session_id}. Start with claude --permission-mode auto. For repository knu_* delegation use /knu-delegate, /knu-review and /knu-settle, and read docs/development/agent-workflows/adapters/claude-code.md; the skills register a bounded task with node scripts/htyc.mjs claude:native prepare --spec <JSON file>, then call Agent with the full invocation it returns (subagent_type, model, description, prompt). Registration is not permission approval. Third-party plugins: see docs/development/agent-workflows/adapters/README.md#third-party-plugin-호환; do not substitute them for a required KNU role. Missing/error hook is not fail-closed; verify completion receipts and semantic QA.`,
+        additionalContext: `KNU native session_id=${event.session_id}. Start with claude --permission-mode auto. For repository knu_* delegation use /knu-delegate, /knu-review and /knu-settle, and read docs/development/agent-workflows/adapters/claude-code.md; the skills register a bounded task with node scripts/htyc.mjs claude:native prepare --spec <JSON file>, then call Agent with the full invocation it returns, every field and no other (subagent_type, description, prompt, and model when it has one). Registration is not permission approval. Third-party plugins: see docs/development/agent-workflows/adapters/README.md#third-party-plugin-호환; do not substitute them for a required KNU role. Missing/error hook is not fail-closed; verify completion receipts and semantic QA.`,
       },
     };
   }
@@ -2543,14 +2830,15 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
     associated(event, task, short ? agentInputOf(task.invocation) : task.invocation);
     currentTask = task;
     if (event.hook_event_name === 'PreToolUse') {
+      // Only an exact registration cannot use another model's result, so a forced other model is refused before the call.
+      const exact = exactModelOf(record);
+      const forcedModel = subagentModelForced()
+        ? process.env.CLAUDE_CODE_SUBAGENT_MODEL
+        : undefined;
       check(
-        !(
-          process.env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE === '1' &&
-          process.env.CLAUDE_CODE_SUBAGENT_MODEL &&
-          ![task.invocation.model, record.expectedResolvedModel].includes(
-            process.env.CLAUDE_CODE_SUBAGENT_MODEL,
-          )
-        ),
+        exact === undefined ||
+          !forcedModel ||
+          [exact, claudeModelFamily(exact)].includes(forcedModel),
         'conflicting ambient forced model',
       );
       const workflow = prepareClaudeWorkflow(record.input);
@@ -2568,8 +2856,14 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
         isDeepStrictEqual(inventory(root, b.readScope), record.initialFiles),
         'input file drift',
       );
-      const retry = existsSync(join(dir, 'attempt.json'));
-      check(!retry || deniedAttempt(dir, event), 'task already attempted');
+      const attempted = join(dir, 'attempt.json');
+      const refused = existsSync(attempted) ? attemptRecord(attempted) : null;
+      check(
+        refused === null ||
+          deniedAttempt(dir, refused, event) ||
+          refusedAttempt(dir, refused, record, event),
+        'task already attempted',
+      );
       check(!existsSync(join(dir, 'observation-error.json')), 'task released before dispatch');
       const bound = record.input.nativeRequest.task.recovery;
       if (bound !== undefined) {
@@ -2581,31 +2875,35 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
         }
         check(pointer === record.taskId, 'recovery binding mismatch');
       }
-      writeFileSync(
-        join(dir, 'attempt.json'),
-        JSON.stringify({
-          sessionId: event.session_id,
-          toolUseId: event.tool_use_id,
-          // PostToolUse reports the invocation, whether it was sent in full or injected.
-          inputDigest: inputHash(task.invocation),
-          // The input as sent (full or short): a retry after a denial must send the same.
-          callDigest: inputHash(event.tool_input),
-          // Lets review closure check this session's transcript for calls the hooks missed.
-          transcriptPath: typeof event.transcript_path === 'string' ? event.transcript_path : null,
-        }),
-        // Only a denied attempt is replaced; a retry writes over it.
-        { flag: retry ? 'w' : 'wx', mode: 0o600 },
-      );
+      const attempt = {
+        sessionId: event.session_id,
+        toolUseId: event.tool_use_id,
+        // PostToolUse reports the invocation, whether it was sent in full or injected.
+        inputDigest: inputHash(task.invocation),
+        // The input as sent (full or short): a retry after a denial record must send the same.
+        callDigest: inputHash(event.tool_input),
+        // Lets review closure check this session's transcript for calls the hooks missed.
+        transcriptPath: typeof event.transcript_path === 'string' ? event.transcript_path : null,
+      };
+      // Only a refused attempt is replaced.
+      if (refused) replaceAttempt(dir, refused, attempt);
+      else writeFileSync(attempted, JSON.stringify(attempt), { flag: 'wx', mode: 0o600 });
       // No allow: auto classifier/other permissions still decide.
       return short
-        ? { hookSpecificOutput: { hookEventName: 'PreToolUse', updatedInput: task.invocation } }
+        ? {
+            hookSpecificOutput: {
+              hookEventName: 'PreToolUse',
+              updatedInput: subagentModelForced() ? withoutModel(task.invocation) : task.invocation,
+            },
+          }
         : {};
     }
     const attempt = jsonFile(join(dir, 'attempt.json'));
     check(
       attempt.sessionId === event.session_id &&
         attempt.toolUseId === event.tool_use_id &&
-        attempt.inputDigest === inputHash(event.tool_input),
+        // `associated` has held this event's input to the invocation.
+        attempt.inputDigest === inputHash(task.invocation),
       'missing/foreign pretool observation',
     );
     const r =
@@ -2616,14 +2914,21 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
         typeof r.agentId === 'string' && CHILD_ID.test(r.agentId),
         'missing async child identity',
       );
+      const exact = exactModelOf(record);
       check(
-        r.resolvedModel === record.expectedResolvedModel,
-        `async launch model mismatch: expected ${record.expectedResolvedModel}, observed ${r.resolvedModel}`,
+        exact === undefined ? isClaudeModelName(r.resolvedModel) : r.resolvedModel === exact,
+        `async launch model mismatch: expected ${exact ?? 'a model name'}, observed ${r.resolvedModel}`,
       );
       check(r.prompt === task.invocation.prompt, 'async launch prompt mismatch');
+      const modelUse = modelUseOf(task, r);
       writeFileSync(
         join(dir, 'launch.json'),
-        JSON.stringify({ response: r, sessionId: record.sessionId, toolUseId: attempt.toolUseId }),
+        JSON.stringify({
+          response: r,
+          sessionId: record.sessionId,
+          toolUseId: attempt.toolUseId,
+          modelUse,
+        }),
         { flag: 'wx', mode: 0o600 },
       );
       const pending = resolveArtifactPath(
@@ -2632,7 +2937,13 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
         {},
       );
       if (existsSync(pending)) stopped(jsonFile(pending), root);
-      return {}; // Native auto dispatch is asynchronous; this is not completion.
+      // Native auto dispatch is asynchronous; this is not completion.
+      return {
+        hookSpecificOutput: {
+          hookEventName: event.hook_event_name,
+          additionalContext: `KNU task ${record.taskId} launched: ${modelUseText(modelUse)}. This is not completion.`,
+        },
+      };
     }
     // A foreground child's transcript sits beside the parent's; only its location is recorded here,
     // since the host may still be writing it. Observation reads it at settle/complete.
@@ -2653,7 +2964,7 @@ function handleSessionEvent(event, { root = process.cwd() } = {}) {
     return {
       hookSpecificOutput: {
         hookEventName: event.hook_event_name,
-        additionalContext: `KNU task ${record.taskId}: ${observation.valid ? 'child completed; effort, semantic acceptance and QA are judged at settle' : 'NOT COMPLETE: ' + errors.join(',')}. Evidence ${dir}/completion.json. Complete with node scripts/htyc.mjs claude:native complete --task ${record.taskId} --input <result JSON>.`,
+        additionalContext: `KNU task ${record.taskId}: ${observation.valid ? 'child completed; effort, semantic acceptance and QA are judged at settle' : 'NOT COMPLETE: ' + errors.join(',')}. ${observation.modelUse ? modelUseText(observation.modelUse) + '. ' : ''}Evidence ${dir}/completion.json. Complete with node scripts/htyc.mjs claude:native complete --task ${record.taskId} --input <result JSON>.`,
       },
     };
   } catch (error) {
@@ -2943,6 +3254,7 @@ export function completeClaudeNativeTask(
   const currentState = currentObservation(task);
   const observation = currentState.observation;
   const errors = [...currentState.errors, ...settlement];
+  const modelWarnings = settledModelWarnings(task, currentState);
   // A read-only task with no change among its dependencies is compared with the source it was
   // registered for, not with a final snapshot that another session's edit or commit moved.
   const judgment = currentState.dependencyJudgment;
@@ -3041,9 +3353,18 @@ export function completeClaudeNativeTask(
       errors.push(error.message);
     }
     if (delivered) {
+      // The model a reviewer names is its own statement; the observed one replaces it below and the settlement says so.
+      // An exact registration refuses the contradiction, and a value that is no text is a malformed result.
       const namedModels = [delivered.identity?.resolvedModel, delivered.identity?.observedModel];
-      if (namedModels.some((model) => model !== 'unknown' && model !== observation.resolvedModel))
+      const contradicting = namedModels.filter(
+        (model) => model !== 'unknown' && model !== observation.resolvedModel,
+      );
+      if (contradicting.some((model) => record.exactModel || typeof model !== 'string'))
         errors.push('review result model contradicts native observation');
+      else if (contradicting.length)
+        modelWarnings.push(
+          `review-result-model: the result names ${[...new Set(contradicting)].join(', ')}; the observed ${observation.resolvedModel} is recorded`,
+        );
       const verifiedResult = structuredClone(delivered);
       if (verifiedResult.identity) {
         verifiedResult.identity.resolvedModel = observation.resolvedModel;
@@ -3111,13 +3432,16 @@ export function completeClaudeNativeTask(
     const siblings = [];
     const siblingTasks = new Map();
     const nonPassErrors = [];
+    // A task the index names as another subject's says nothing here (umbrella D-OSS-42). A same-subject record, one
+    // without a name and one that changed since it was named are read.
+    const unrelated = tasksOfOtherSubjects(root, record.taskId);
     for (const otherId of readdirSync(base).filter((name) => uuid.test(name))) {
-      if (otherId === reviewerTaskId) continue;
+      if (otherId === reviewerTaskId || unrelated.has(otherId)) continue;
       let other;
       try {
         other = loadTask(root, otherId);
       } catch {
-        if (!copiedUnrelatedTask(root, base, otherId, record.taskId))
+        if (!copiedUnrelatedTask(root, otherId, record.taskId))
           errors.push(`unreadable native task: ${otherId}`);
         continue;
       }
@@ -3347,6 +3671,7 @@ export function completeClaudeNativeTask(
           responseDigest: observation.responseDigest,
           ...(dependencyRecord ? { dependencyJudgment: dependencyRecord } : {}),
           ...(quoteRecord ? { quoteCheck: quoteRecord } : {}),
+          ...(currentState.modelUse ? { modelUse: currentState.modelUse } : {}),
         }),
         { flag: 'wx', mode: 0o600 },
       );
@@ -3359,6 +3684,8 @@ export function completeClaudeNativeTask(
     errors,
     observation,
     observedEfforts: currentState.observedEfforts,
+    modelUse: currentState.modelUse,
+    ...(modelWarnings.length ? { modelWarnings } : {}),
     dependencyJudgment: dependencyRecord,
     identityOutsideChanges: currentState.identityOutsideChanges,
     reviewInputOriginalsChanged: currentState.reviewInputOriginalsChanged,
@@ -3383,6 +3710,8 @@ export function observeClaudeNativeTask(id, { root = process.cwd() } = {}) {
     observation: state.observation,
     changedPaths: state.actualPaths,
     observedEfforts: state.observedEfforts,
+    modelUse: state.modelUse,
+    modelWarnings: settledModelWarnings(task, state),
     dependencyJudgment: state.dependencyJudgment,
     identityOutsideChanges: state.identityOutsideChanges,
     reviewInputOriginalsChanged: state.reviewInputOriginalsChanged,
@@ -3497,8 +3826,10 @@ const REVIEW_RUN_OPTIONS = {
   '--board-session': 'boardSession',
   '--board-checkout': 'boardCheckout',
 };
-// review-run flags without a value: --budget-check measures the prompt before the runner runs (OSS-RL P7).
-const REVIEW_RUN_FLAGS = { '--budget-check': 'budgetCheck' };
+// Flags without a value. --exact-model: the result counts only on the --reviewer-model version (a measurement, a rescore).
+const REVIEW_FLAGS = { '--exact-model': 'exactModel' };
+// And of review-run: --budget-check measures the prompt before the runner runs (OSS-RL P7).
+const REVIEW_RUN_FLAGS = { ...REVIEW_FLAGS, '--budget-check': 'budgetCheck' };
 // A JSON file the CLI is given for prepare and settle may sit under a symlinked directory, such as macOS /var for
 // /private/var (registry S175 ②): its directory is resolved first, and the file itself may still not be a symlink.
 function cliFilePath(path) {
@@ -3528,10 +3859,11 @@ async function helperCommand(action, args) {
   const options = {};
   const run = action === 'review-run';
   const known = run ? REVIEW_RUN_OPTIONS : REVIEW_OPTIONS;
+  const flags = run ? REVIEW_RUN_FLAGS : REVIEW_FLAGS;
   for (let i = 0; i < args.length; i += 2) {
-    if (run && Object.hasOwn(REVIEW_RUN_FLAGS, args[i])) {
-      check(!Object.hasOwn(options, REVIEW_RUN_FLAGS[args[i]]), `${args[i]} given twice`);
-      options[REVIEW_RUN_FLAGS[args[i]]] = true;
+    if (Object.hasOwn(flags, args[i])) {
+      check(!Object.hasOwn(options, flags[args[i]]), `${args[i]} given twice`);
+      options[flags[args[i]]] = true;
       i -= 1;
       continue;
     }
@@ -3539,8 +3871,8 @@ async function helperCommand(action, args) {
     check(
       key && args[i + 1] && (key === 'requirementSources' || !Object.hasOwn(options, key)),
       run
-        ? 'expected review-run --subject ID [--requirement-source PATH]... | --parent-subject FILE --runner-evidence FILE --basis REF --reviewer-model ID --round N --out DIR [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID] [--risk-trigger ITEM] [--plan-grade P2|P3 --plan-drafts DIR --plan-view DIR --plan-baseline DIR] [--board-session NAME] [--board-checkout main|product-clone] [--budget-check (before the runner; --runner-evidence only for a round that carries records)]'
-        : 'expected review --subject ID [--requirement-source PATH]... | --parent-subject FILE [--runner-evidence FILE --basis REF --reviewer-model ID --round N [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID]]',
+        ? 'expected review-run --subject ID [--requirement-source PATH]... | --parent-subject FILE --runner-evidence FILE --basis REF [--reviewer-model ID [--exact-model]] --round N --out DIR [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID] [--risk-trigger ITEM] [--plan-grade P2|P3 --plan-drafts DIR --plan-view DIR --plan-baseline DIR] [--board-session NAME] [--board-checkout NAME] [--budget-check (before the runner; --runner-evidence only for a round that carries records)]'
+        : 'expected review --subject ID [--requirement-source PATH]... | --parent-subject FILE [--runner-evidence FILE --basis REF [--reviewer-model ID [--exact-model]] --round N [--previous-result FILE] [--stop-analysis FILE] [--criteria ID,ID] [--composition e2|e3 --reviewers N] [--session ID]]',
     );
     const value = args[i + 1];
     options[key] = ['parentSubject', 'runnerEvidence'].includes(key)

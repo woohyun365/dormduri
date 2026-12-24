@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {
   appendFileSync,
+  chmodSync,
+  copyFileSync,
   cpSync,
   readFileSync,
   writeFileSync,
@@ -8,16 +10,18 @@ import {
   mkdtempSync,
   symlinkSync,
   readdirSync,
+  renameSync,
   rmSync,
   realpathSync,
   truncateSync,
   existsSync,
+  statSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import test from 'node:test';
 import {
   ROLE_EFFORT,
@@ -191,7 +195,9 @@ for (const patch of [
   { content: [] },
 ])
   test(`completion rejects ${JSON.stringify(patch)}`, (t) => {
-    const f = setup(t);
+    // Another model refuses the completion of an exact registration only (umbrella D-OSS-20 ④).
+    const exactModel = 'resolvedModel' in patch || 'modelsUsed' in patch;
+    const f = setup(t, (g) => Object.assign(g.options, { exactModel }));
     handle(f);
     finish(f, patch);
     assert.equal(
@@ -199,21 +205,24 @@ for (const patch of [
       false,
     );
   });
-// A host sentinel in modelsUsed is not a model the child ran on (#1259); a real model must remain.
+// A host sentinel in modelsUsed is not a model the child ran on (#1259); a real model must remain. An exact registration
+// takes its own model only.
 test('completion reads modelsUsed without host sentinels', (t) => {
-  for (const [modelsUsed, valid] of [
+  for (const [modelsUsed, valid, exactModel = false] of [
     [['<synthetic>', 'EXPECTED'], true],
     [['<synthetic>'], false],
-    [['<synthetic>', 'claude-opus-4-6'], false],
+    [['<synthetic>', 'claude-opus-4-6'], true],
+    [['<synthetic>', 'EXPECTED'], true, true],
+    [['<synthetic>', 'claude-opus-4-6'], false, true],
   ]) {
-    const f = setup(t);
+    const f = setup(t, (g) => Object.assign(g.options, { exactModel }));
     handle(f);
     const used = modelsUsed.map((m) => (m === 'EXPECTED' ? f.options.expectedResolvedModel : m));
     finish(f, { modelsUsed: used });
     assert.equal(
       completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root }).observation.valid,
       valid,
-      JSON.stringify(used),
+      `${JSON.stringify(used)} exact ${exactModel}`,
     );
   }
 });
@@ -335,7 +344,7 @@ test('foreign digest, missing criterion, partial result or later source changes 
   assert.equal(completeClaudeNativeTask(f.registered.taskId, input, { root: f.root }).valid, false);
 });
 test('ambient forced model conflict denied without scrubbing the normal environment', (t) => {
-  const f = setup(t);
+  const f = setup(t, (g) => Object.assign(g.options, { exactModel: true }));
   const old = [
     process.env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE,
     process.env.CLAUDE_CODE_SUBAGENT_MODEL,
@@ -424,10 +433,12 @@ test('registration rejects artifact ancestor symlink before writing outside repo
   assert.deepEqual(readdirSync(outside), []);
 });
 // A read-only repository read that requires independent review; its owner is the builder a review names.
-function subjectTask(t) {
+// `adjust(f)` changes the fixture before its files are added and the task is registered.
+function subjectTask(t, adjust) {
   const f = fixture(t);
   writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
   writeRole(f.root, 'knu_reviewer', 'Read, Grep, Glob', 'Review only.');
+  adjust?.(f);
   execFileSync('git', ['add', '.'], { cwd: f.root });
   delete f.input.currentSnapshot;
   f.input.directAssignment.owner = 'builder';
@@ -578,7 +589,10 @@ function reviewer(t, subject, packet, options = {}) {
       'fresh-context',
     ].map((key) => ({ key, sourceRef: 'fixture', confidence: 'high' })),
   });
-  const expectedResolvedModel = 'claude-opus-4-6';
+  // `models` is the version the registration names (`expectedResolvedModel`, `exactModel`).
+  const { expectedResolvedModel, exactModel } = options.models ?? {
+    expectedResolvedModel: 'claude-opus-4-6',
+  };
   const prompt = options.prompt ?? 'Review the frozen subject packet only.';
   const independentReview = {
     subjectTaskId: subject.registered.taskId,
@@ -599,6 +613,7 @@ function reviewer(t, subject, packet, options = {}) {
     sessionId: options.sessionId ?? subject.event.session_id,
     prompt,
     expectedResolvedModel,
+    exactModel,
     independentReview,
   });
   return {
@@ -1055,8 +1070,92 @@ test('a task copied from another checkout blocks a linked builder only when it m
     { valid: true, errors: [] },
   );
 });
-function reviewedSubject(t) {
-  const subject = subjectTask(t);
+// What the completion of a reviewed task decides does not change with the review index (OSS-RL 3.11 goal 11): it passes
+// over a record only while the name a registration left stands for it.
+function plantReviewOf(qa, subjectTaskId, taskId = randomUUID()) {
+  const { record, invocation } = JSON.parse(
+    readFileSync(join(qa.registered.evidenceDirectory, 'task.json')),
+  );
+  Object.assign(record, { taskId });
+  record.independentReview.subjectTaskId = subjectTaskId;
+  invocation.prompt = `${record.prompt}\n\nKNU_NATIVE_TASK:${taskId}:${sha256(JSON.stringify(record))}`;
+  const dir = join(dirname(qa.registered.evidenceDirectory), taskId);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'task.json'), JSON.stringify({ record, invocation }));
+  return { taskId, dir, path: join(dir, 'task.json') };
+}
+for (const [state, change] of [
+  ['the names a registration left', () => {}],
+  [
+    'an index without subject names',
+    (directory) =>
+      readdirSync(directory)
+        .filter((name) => name.includes('.subject.'))
+        .forEach((name) => rmSync(join(directory, name))),
+  ],
+  ['no index', (directory) => rmSync(directory, { recursive: true })],
+])
+  for (const [name, damage, refused] of [
+    ['a review of another task', () => {}, () => []],
+    [
+      'a record broken since',
+      ({ path }) => writeFileSync(path, '{'),
+      ({ taskId }) => [`unreadable native task: ${taskId}`],
+    ],
+    [
+      'a record that is a link now',
+      ({ path, dir }) => {
+        renameSync(path, join(dir, 'moved.json'));
+        symlinkSync('moved.json', path);
+      },
+      ({ taskId }) => [`unreadable native task: ${taskId}`],
+    ],
+    [
+      'a task directory that is a link now',
+      ({ dir, taskId }, root) => {
+        renameSync(dir, join(root, '.artifacts', taskId));
+        symlinkSync(join(root, '.artifacts', taskId), dir);
+      },
+      ({ taskId }) => [`unreadable native task: ${taskId}`],
+    ],
+    [
+      'a record that reviews this task now',
+      ({ taskId, dir }, root, qa, subject) => {
+        plantReviewOf(qa, subject.registered.taskId, taskId);
+        copyFileSync(
+          join(qa.registered.evidenceDirectory, 'attempt.json'),
+          join(dir, 'attempt.json'),
+        );
+      },
+      ({ taskId }) => [`subject has an unsettled or released review attempt: ${taskId}`],
+    ],
+  ])
+    test(`a linked builder beside ${name} is judged the same with ${state} (R10-10)`, (t) => {
+      const { subject, packet, builderLinkedTo } = reviewedSubject(t);
+      const qa = completedReview(t, subject, packet);
+      const root = realpathSync(subject.root);
+      const elsewhere = randomUUID();
+      const other = plantReviewOf(qa, elsewhere);
+      registerClaudeNativeTask({
+        ...subject.options,
+        workflowInput: structuredClone(subject.input),
+        sessionId: randomUUID(),
+      });
+      assert.ok(
+        registryNames(root).some((entry) =>
+          entry.startsWith(`${other.taskId}.subject.${elsewhere}.`),
+        ),
+        'the registration named the subject of the other review',
+      );
+      const base = join(root, '.artifacts/state/claude-native/review-tasks');
+      change(join(base, readdirSync(base)[0]));
+      damage(other, root, qa, subject);
+      const errors = refused(other);
+      const linked = builderLinkedTo(qa);
+      assert.deepEqual([linked.valid, linked.errors], [errors.length === 0, errors]);
+    });
+function reviewedSubject(t, adjust) {
+  const subject = subjectTask(t, adjust);
   handle(subject);
   finish(subject);
   const observation = JSON.parse(
@@ -1084,8 +1183,16 @@ function completedReview(t, subject, packet, verdict = 'PASS') {
   return qa;
 }
 // Settles a reviewer through SubagentStop + parent notification, as ordinary auto does.
-function asyncReview(t, subject, packet, parentRows = [], effort = 'xhigh', padding = '') {
-  const qa = reviewer(t, subject, packet);
+function asyncReview(
+  t,
+  subject,
+  packet,
+  parentRows = [],
+  effort = 'xhigh',
+  padding = '',
+  models = undefined,
+) {
+  const qa = reviewer(t, subject, packet, { models });
   const result = reviewResult(packet, 'unknown');
   const agentId = `review-${randomUUID().slice(0, 8)}`;
   handle(qa);
@@ -1488,19 +1595,28 @@ test('each reviewer session transcript is compared for synchronous and cross-ses
   );
 });
 
-test('a parent transcript above the cap is a gap, not a pass', (t) => {
-  const { subject, packet, builderLinkedTo } = reviewedSubject(t);
-  const settled = asyncReview(t, subject, packet);
-  const parentPath = join(
-    realpathSync(subject.root),
-    '.artifacts/transcripts',
-    `${subject.event.session_id}.jsonl`,
-  );
-  truncateSync(parentPath, 128 * 1024 * 1024 + 1); // sparse; refused before it is read
-  const result = builderLinkedTo(settled);
-  assert.equal(result.valid, false);
-  assert.ok(result.errors.some((e) => /review dispatch check unavailable/.test(e)));
-});
+// A parent transcript has no size limit (OSS-RL 3.11 goal 5); one that cannot be read is still a gap, not a pass.
+for (const [name, change, valid] of [
+  ['past 128 MiB is compared', (path) => truncateSync(path, 128 * 1024 * 1024 + 1), true], // sparse
+  ['that is gone is a gap, not a pass', (path) => rmSync(path), false],
+])
+  test(`a parent transcript ${name}`, (t) => {
+    const { subject, packet, builderLinkedTo } = reviewedSubject(t);
+    const settled = asyncReview(t, subject, packet);
+    change(
+      join(
+        realpathSync(subject.root),
+        '.artifacts/transcripts',
+        `${subject.event.session_id}.jsonl`,
+      ),
+    );
+    const result = builderLinkedTo(settled);
+    assert.equal(result.valid, valid, result.errors.join());
+    assert.equal(
+      result.errors.some((e) => /review dispatch check unavailable/.test(e)),
+      !valid,
+    );
+  });
 
 test('reviewer completion requires a delivered JSON object, not a falsy JSON value', (t) => {
   const subject = subjectTask(t);
@@ -1883,7 +1999,7 @@ for (const damage of ['intact', 'oversized', 'malformed'])
         content: `<task-notification>\n<task-id>${agentId}</task-id>\n<tool-use-id>${f.event.tool_use_id}</tool-use-id>\n<status>completed</status>\n</task-notification>`,
       },
     });
-    // A malformed row naming the child must not be skipped; an oversized file is refused before reading.
+    // A malformed row naming the child must not be skipped; a large file is read like any other.
     writeFileSync(
       parentPath,
       (damage === 'malformed' ? `{"agent":"${agentId}"\n` : '') + notification + '\n',
@@ -1905,8 +2021,8 @@ for (const damage of ['intact', 'oversized', 'malformed'])
         root: f.root,
       },
     );
-    // The intact control uses the same fixture and must settle, so a refusal below comes from the damage.
-    if (damage === 'intact') {
+    // The other two use the same fixture and must settle, so the refusal below comes from the damage.
+    if (damage !== 'malformed') {
       assert.ok(existsSync(join(f.registered.evidenceDirectory, 'completion.json')));
       assert.ok(!result.errors.includes('no-completion-observation'), result.errors.join());
       return;
@@ -2703,6 +2819,26 @@ test('a read role Glob whose pattern reaches outside the read scope is denied an
   assert.equal(run.denials().at(-1).reason, 'pattern-whole-repository');
 });
 
+// Registry S247: Claude Code writes rows of its own before a child's prompt, so the task a read hook serves is named by the
+// first `user` row and not by the first row.
+test('a read role search is judged by its task when other rows precede its prompt (S247)', (t) => {
+  const run = globReadRun(t);
+  const base = join(run.root, '.artifacts/transcripts');
+  const [session] = readdirSync(base).filter((name) => !name.endsWith('.jsonl'));
+  const path = join(base, session, 'subagents/agent-glob-agent.jsonl');
+  writeFileSync(
+    path,
+    `${JSON.stringify({ type: 'attachment', attachment: { type: 'hook_context' } })}\n${readFileSync(path, 'utf8')}`,
+  );
+  assert.deepEqual(run.guard({ pattern: 'a', path: 'docs/inside' }, { tool: 'Grep' }), {});
+  const out = run.guard({ pattern: 'c', path: 'docs/other' }, { tool: 'Grep' });
+  assert.equal(readDecision(out), 'deny', 'S247: a search outside the read scope passed');
+  assert.deepEqual(
+    run.denials().map(({ path: at, reason }) => [at, reason]),
+    [['docs/other', 'outside-read-paths']],
+  );
+});
+
 // The brace branches and the braces are counted up to 256 and an expansion scans up to 4194304 characters: a pattern
 // past them cannot be checked branch by branch, so it is denied, with its task as a pattern outside the read scope and without it as a whole-repository search (review
 // round 1 m1-F7·m2-F4: an unchecked branch may reach the root).
@@ -3203,6 +3339,396 @@ for (const [kind, child] of [
     assert.equal(typeof checked.dependencyJudgment.reason, 'string');
   });
 
+// Claude Code runs a child's tools inside REPL scripts: the REPL and Poll calls read nothing themselves, and each call a
+// script made is a virtual row bound to the REPL call (ranByToolUseId), judged like a direct call. A row that cannot
+// be bound, a read the script's text shows without its row, and a row the host says it hid keep the repository-wide
+// judgment. Each case names its row of the decision table (D1-D11).
+const replCall = (code, inner = [], extra = {}) => ({
+  name: 'REPL',
+  input: { code },
+  inner,
+  ...extra,
+});
+const readOf = (root, path, extra = {}) => ({
+  name: 'Read',
+  input: { file_path: join(root, path) },
+  ...extra,
+});
+const REPL_DEPENDENCY_CASES = [
+  // [case, tools, reason, paths the judgment must hold]
+  ['D1 a direct Read', (root) => [readOf(root, 'dir/a.txt')], null, ['dir/a.txt']],
+  [
+    'D2 a REPL and a Poll call without a read',
+    () => [replCall('1 + 1'), { name: 'Poll', input: {} }],
+    null,
+    [],
+  ],
+  [
+    'D3 a bound Read, Grep and Glob',
+    (root) => [
+      replCall(
+        'await Read({file_path: p}); await Grep({pattern, path}); await Glob({pattern, path})',
+        [
+          readOf(root, 'dir/a.txt'),
+          { name: 'Grep', input: { pattern: 'a', path: join(root, 'dir') } },
+          { name: 'Glob', input: { pattern: '*', path: join(root, 'dir') } },
+        ],
+      ),
+    ],
+    null,
+    ['dir', 'dir/a.txt'],
+  ],
+  [
+    'D4 a bound Grep without a path',
+    () => [replCall('await Grep({pattern})', [{ name: 'Grep', input: { pattern: 'a' } }])],
+    'without-path:Grep',
+  ],
+  [
+    'D4 a bound Read without a path',
+    () => [replCall('await Read({file_path: p})', [{ name: 'Read', input: {} }])],
+    'without-path:Read',
+  ],
+  [
+    'D4 a bound Glob of the repository root',
+    (root) => [
+      replCall('await Glob({pattern, path})', [
+        { name: 'Glob', input: { pattern: '*', path: realpathSync(root) } },
+      ]),
+    ],
+    'whole-repository:Glob',
+  ],
+  [
+    'D4 a bound Read of a case variant of a file name',
+    (root) => [replCall('await Read({file_path: p})', [readOf(root, 'OTHER.txt')])],
+    'case-variant:Read',
+  ],
+  [
+    'D6 a bound Bash call',
+    () => [replCall('await $`cat other.txt`', [{ name: 'Bash', input: { command: 'cat' } }])],
+    'unattributable-tool:Bash',
+  ],
+  [
+    'D6 a bound MCP tool',
+    () => [replCall('await tools.mcp__x__y({})', [{ name: 'mcp__x__y', input: {} }])],
+    'unattributable-tool:mcp__x__y',
+  ],
+  [
+    'D6 a bound hand-back and web tools',
+    () => [
+      replCall('await tools.WebFetch({url}); await tools.WebSearch({query})', [
+        { name: 'WebFetch', input: { url: 'https://example.invalid/', prompt: 'read' } },
+        { name: 'WebSearch', input: { query: 'oracle' } },
+        { name: 'SubagentHandback', input: { message: 'oracle' } },
+      ]),
+    ],
+    null,
+    [],
+  ],
+  [
+    'D7 the unbound rows that name no read',
+    () => [
+      replCall('1'),
+      { virtual: true, name: 'REPL', input: {} },
+      { virtual: true, name: 'REPL' },
+      { virtual: true, name: 'describeTool', input: { name: 'Read' } },
+      { virtual: true, name: 'searchTools', input: { query: 'read' } },
+    ],
+    null,
+    [],
+  ],
+  [
+    'D8 an unbound Read',
+    (root) => [replCall('1'), readOf(root, 'dir/a.txt', { virtual: true })],
+    'unattributable-row',
+  ],
+  [
+    'D8 a Read bound to a call of another transcript',
+    (root) => [replCall('1'), readOf(root, 'dir/a.txt', { virtual: true, ranBy: 'toolu_other' })],
+    'unattributable-row',
+  ],
+  [
+    'D8 a Read bound to a call that is no REPL call',
+    (root) => [
+      readOf(root, 'dir/a.txt'),
+      readOf(root, 'dir/a.txt', { virtual: true, ranBy: 'toolu_0' }),
+    ],
+    'unattributable-row',
+  ],
+  [
+    'D8 a Read bound to the row of a script error',
+    (root) => [
+      { virtual: true, name: 'REPL', input: {} },
+      readOf(root, 'dir/a.txt', { virtual: true, ranBy: 'toolu_0' }),
+    ],
+    'unattributable-row',
+  ],
+  [
+    'D8 an unbound REPL row that has input',
+    () => [replCall('1'), { virtual: true, name: 'REPL', input: { code: 'Read(p)' } }],
+    'unattributable-row',
+  ],
+  ...[
+    ['Read(', 'await Read({file_path: p})'],
+    ['file(', 'await file(p).text()'],
+    ['Grep(', 'await Grep({pattern})'],
+    ['Glob(', 'await Glob({pattern})'],
+    ['a $ template', 'await $`ls`'],
+    ['a $ call', 'await $("ls", 1000)'],
+    ['tools.Read', 'const read = tools.Read'],
+    ['tools.mcp__x__y', 'await tools.mcp__x__y({})'],
+    ['tools[', 'await tools[name]({})'],
+    ['tools?.[', 'await tools?.[name]({})'],
+    ['a read in a comment', '// Read(p)'],
+  ].map(([name, code]) => [
+    `D9 a REPL call with ${name} and no row`,
+    () => [replCall(code)],
+    'repl-reads-unobserved',
+  ]),
+  [
+    'D9 a REPL call whose code is not text',
+    () => [{ name: 'REPL', input: {} }],
+    'repl-reads-unobserved',
+  ],
+  [
+    'D9 a REPL call without an id',
+    () => [
+      {
+        row: {
+          type: 'assistant',
+          content: [
+            { type: 'tool_use', name: 'REPL', input: { code: 'await Read({file_path: p})' } },
+          ],
+        },
+      },
+    ],
+    'repl-reads-unobserved',
+  ],
+  ...[
+    ['a Grep without its row', 'await Read({file_path: p}); await tools.Grep({pattern})'],
+    ['a Grep it kept under another name', 'const g = tools.Grep; await Read({file_path: p})'],
+    ['a tool it chose by name', 'await Read({file_path: p}); await tools[name]({})'],
+    ['a $ call without its row', 'await Read({file_path: p}); await $`cat other.txt`'],
+    [
+      'a Read of a literal path without its row',
+      "await Read({file_path: 'other.txt'}); await Read({file_path: p})",
+    ],
+    [
+      'a Read of a literal path after another key without its row',
+      "await Read({offset: 1, file_path: 'other.txt'}); await Read({file_path: p})",
+    ],
+    [
+      'a Read of a literal path with spaces and a quoted key without its row',
+      "await Read ( { 'file_path' : 'other.txt' } ); await Read({file_path: p})",
+    ],
+    [
+      'a file() of a literal path without its row',
+      "await file('other.txt').text(); await Read({file_path: p})",
+    ],
+    [
+      'a file() of a literal path with spaces without its row',
+      "await file ( 'other.txt', ).text(); await Read({file_path: p})",
+    ],
+  ].map(([name, code]) => [
+    `D9b a REPL call with ${name}`,
+    (root) => [replCall(code, [readOf(root, 'dir/a.txt')])],
+    'repl-reads-unobserved',
+  ]),
+  [
+    'D9b a read shown by the row of another REPL call',
+    (root) => [
+      replCall('await Read({file_path: p})', [readOf(root, 'dir/a.txt')]),
+      replCall('await Read({file_path: q})'),
+    ],
+    'repl-reads-unobserved',
+  ],
+  [
+    'D3 literal paths with their rows',
+    (root) => [
+      replCall("await Read({file_path: 'dir/a.txt'}); await file('sample.txt').text()", [
+        readOf(root, 'dir/a.txt'),
+        readOf(root, 'sample.txt'),
+      ]),
+    ],
+    null,
+    ['dir/a.txt'],
+  ],
+  [
+    'D3 literal paths written with other keys and spaces, with their rows',
+    (root) => [
+      replCall(
+        "await Read( { offset: 1, 'file_path': 'dir/a.txt' } ); await file( 'sample.txt' ).text()",
+        [readOf(root, 'dir/a.txt'), readOf(root, 'sample.txt')],
+      ),
+    ],
+    null,
+    ['dir/a.txt'],
+  ],
+  [
+    'D3 a literal path from the directory of the call',
+    (root) => [
+      replCall("await file('a.txt').text()", [readOf(root, 'dir/a.txt')], {
+        cwd: join(realpathSync(root), 'dir'),
+      }),
+    ],
+    null,
+    ['dir/a.txt'],
+  ],
+  ...[
+    ['tools.list()', 'tools.list()'],
+    [
+      'tools.describeTool and tools.searchTools',
+      'tools.describeTool("Read"); tools.searchTools("q")',
+    ],
+    ['tools. in a path', "pick('infra/host-tools.json')"],
+    ['a web tool without its row', 'await tools.WebFetch({url})'],
+  ].map(([name, code]) => [`D10 a REPL call with ${name}`, () => [replCall(code)], null, []]),
+  [
+    'D11 a hidden id whose row is missing',
+    (root) => [
+      replCall('await Read({file_path: p})', [readOf(root, 'dir/a.txt')], {
+        hidden: ['repl_gone'],
+      }),
+    ],
+    'host-hidden-row-missing',
+  ],
+  [
+    'D11 a hidden id only a user row names',
+    () => [
+      replCall('1', [], { hidden: ['repl_gone'] }),
+      {
+        row: {
+          type: 'user',
+          content: [{ type: 'tool_use', id: 'repl_gone', name: 'Read', input: {} }],
+        },
+      },
+    ],
+    'host-hidden-row-missing',
+  ],
+  [
+    'D11 a hidden id whose row is present',
+    (root) => [
+      replCall('await Read({file_path: p})', [readOf(root, 'dir/a.txt')], {
+        hidden: ['repl_toolu_0_0'],
+      }),
+    ],
+    null,
+    ['dir/a.txt'],
+  ],
+];
+for (const [name, tools, reason, paths] of REPL_DEPENDENCY_CASES)
+  test(`the dependency judgment of ${name}`, (t) => {
+    const f = readOnlyWithOtherFile(t);
+    handle(f);
+    writeFileSync(join(f.root, 'other.txt'), 'changed');
+    finish(f, {}, { tools: tools(f.root) });
+    const checked = completeClaudeNativeTask(f.registered.taskId, semanticResult(f), {
+      root: f.root,
+    });
+    const judged = checked.dependencyJudgment;
+    assert.deepEqual([judged.basis, judged.reason], [reason ? 'repository' : 'dependency', reason]);
+    if (reason) {
+      assert.equal(checked.valid, false);
+      assert.ok(checked.errors.includes('unattributable-change:other.txt'), checked.errors.join());
+      return;
+    }
+    assert.equal(checked.valid, true, checked.errors.join());
+    assert.deepEqual(judged.outside, ['other.txt']);
+    assert.deepEqual(
+      judged.scope,
+      [...new Set(['in-scope-new.txt', 'sample.txt', ...paths])].sort(),
+    );
+  });
+for (const when of ['during the run', 'after it stopped'])
+  test(`a read-only task refuses a change to a file its REPL script read ${when} (D3)`, (t) => {
+    const f = readOnlyWithOtherFile(t);
+    handle(f);
+    if (when === 'during the run') writeFileSync(join(f.root, 'other.txt'), 'changed');
+    finish(
+      f,
+      {},
+      { tools: [replCall('await Read({file_path: p})', [readOf(f.root, 'other.txt')])] },
+    );
+    if (when === 'after it stopped') writeFileSync(join(f.root, 'other.txt'), 'changed');
+    const checked = completeClaudeNativeTask(f.registered.taskId, semanticResult(f), {
+      root: f.root,
+    });
+    assert.equal(checked.valid, false);
+    assert.deepEqual(
+      [checked.dependencyJudgment.basis, checked.dependencyJudgment.inside],
+      ['dependency', ['other.txt']],
+    );
+  });
+const deniedSearch = 'KNU read: give the search a path.';
+for (const [name, result, reason, rows = []] of [
+  ['the denial', { denial: deniedSearch }, null],
+  ['another result', {}, 'read-denial-unconfirmed:Grep'],
+  [
+    'the denial in a row of the child itself',
+    { result: null },
+    'read-denial-unconfirmed:Grep',
+    [
+      {
+        row: {
+          type: 'assistant',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'repl_toolu_0_0',
+              is_error: true,
+              content: deniedSearch,
+            },
+          ],
+        },
+      },
+    ],
+  ],
+])
+  test(`a search a REPL script made that the hook recorded as denied, with ${name} as its result (D5)`, (t) => {
+    const f = readOnlyWithOtherFile(t);
+    handle(f);
+    writeFileSync(join(f.root, 'other.txt'), 'changed');
+    writeFileSync(
+      join(f.registered.evidenceDirectory, 'review-read-denials.jsonl'),
+      `${JSON.stringify({ toolUseId: 'repl_toolu_0_0', tool: 'Grep' })}\n`,
+    );
+    finish(
+      f,
+      {},
+      {
+        tools: [
+          replCall('await Grep({pattern})', [{ name: 'Grep', input: { pattern: 'a' }, ...result }]),
+          ...rows,
+        ],
+      },
+    );
+    const checked = completeClaudeNativeTask(f.registered.taskId, semanticResult(f), {
+      root: f.root,
+    });
+    assert.deepEqual(
+      [checked.dependencyJudgment.basis, checked.dependencyJudgment.reason],
+      [reason ? 'repository' : 'dependency', reason],
+    );
+    assert.equal(checked.valid, reason === null, checked.errors.join());
+  });
+for (const [name, child, reason] of [
+  ['is missing', { write: false }, /^child-transcript-/u],
+  ['has a line that is not JSON', { broken: true }, /^child-transcript-unreadable$/u],
+])
+  test(`a child transcript that ${name} keeps the repository-wide judgment (D12)`, (t) => {
+    const f = readOnlyWithOtherFile(t);
+    handle(f);
+    writeFileSync(join(f.root, 'other.txt'), 'changed');
+    const { broken, ...rest } = child;
+    finish(f, {}, rest);
+    if (broken) appendFileSync(childPathOf(f), 'not json\n');
+    const checked = completeClaudeNativeTask(f.registered.taskId, semanticResult(f), {
+      root: f.root,
+    });
+    assert.equal(checked.valid, false);
+    assert.equal(checked.dependencyJudgment.basis, 'repository');
+    assert.match(checked.dependencyJudgment.reason, reason);
+  });
+
 test('a change outside a read-only task before its call still makes the workflow stale', (t) => {
   const f = readOnlyWithOtherFile(t);
   writeFileSync(join(f.root, 'other.txt'), 'another session');
@@ -3279,8 +3805,8 @@ for (const [kind, path, change, inside] of [
       );
   });
 
-function asyncStopped(t, notificationRow) {
-  const f = setup(t);
+function asyncStopped(t, notificationRow, adjust) {
+  const f = setup(t, adjust);
   handle(f);
   const agentId = 'resumed-child';
   handle(f, {
@@ -3370,17 +3896,26 @@ test('a notification whose row sessionId or process id is foreign does not settl
 });
 
 test('complete names the stopped-task settlement failure instead of hiding it', (t) => {
-  const f = asyncStopped(t, attachmentRow());
   // The hook settled; a fresh stop with a changed child transcript is refused and reported.
-  rmSync(join(f.registered.evidenceDirectory, 'completion.json'));
-  rmSync(join(f.registered.evidenceDirectory, 'transcript-proof.json'));
-  writeFileSync(
-    f.childPath,
-    readFileSync(f.childPath, 'utf8').replace(/claude-haiku/gu, 'claude-sonnet'),
+  const restopped = (change, exactModel) => {
+    const f = asyncStopped(t, attachmentRow(), (g) => Object.assign(g.options, { exactModel }));
+    rmSync(join(f.registered.evidenceDirectory, 'completion.json'));
+    rmSync(join(f.registered.evidenceDirectory, 'transcript-proof.json'));
+    writeFileSync(f.childPath, change(readFileSync(f.childPath, 'utf8')));
+    const settled = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
+    assert.ok(settled.errors.includes('no-completion-observation'), settled.errors.join());
+    return settled;
+  };
+  const foreign = restopped(
+    (rows) => rows.replaceAll('"agentId":"resumed-child"', '"agentId":"other-child"'),
+    false,
   );
-  const result = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
-  assert.ok(result.errors.includes('no-completion-observation'), result.errors.join());
-  // The refusal names the expected and the unexpected model with row counts (#1259).
+  assert.ok(
+    foreign.errors.includes('stopped-task-settlement-failed: foreign transcript'),
+    foreign.errors.join(),
+  );
+  const result = restopped((rows) => rows.replace(/claude-haiku/gu, 'claude-sonnet'), true);
+  // The refusal of an exact registration names the expected and the unexpected model with row counts (#1259).
   assert.ok(
     result.errors.some((e) =>
       /^stopped-task-settlement-failed: transcript model mismatch: expected claude-haiku[^;]*; model rows [1-9]\d*, unexpected claude-sonnet[^×;]*×[1-9]\d*; harness rows 0$/u.test(
@@ -3392,7 +3927,7 @@ test('complete names the stopped-task settlement failure instead of hiding it', 
 });
 
 test('an async launch mismatch names the expected and observed model', (t) => {
-  const f = setup(t);
+  const f = setup(t, (g) => Object.assign(g.options, { exactModel: true }));
   handle(f);
   const out = handle(f, {
     ...f.event,
@@ -3499,6 +4034,62 @@ function launchedChild(t, agentId = 'async-child', preInput) {
   return { ...f, agentId, stop, notify };
 }
 const stopRecorded = (f) => existsSync(join(f.registered.evidenceDirectory, 'stop.json'));
+
+// A long session's transcript grows past any fixed size (133-197 MiB in this repository's sessions, 2026-12), so it is
+// read line by line without a limit (OSS-RL 3.11 goal 5). Only the lines that name the child are parsed.
+for (const [name, write, reason] of [
+  [
+    'past 128 MiB',
+    (path) => {
+      const line = Buffer.alloc(1024 * 1024, 'x');
+      line.write('{"type":"user","text":"', 0);
+      line.write('"}\n', line.length - 3);
+      const notification = readFileSync(path);
+      writeFileSync(path, line);
+      for (let index = 0; index < 128; index += 1) appendFileSync(path, line);
+      appendFileSync(path, notification);
+      assert.ok(statSync(path).size > 128 * 1024 * 1024);
+    },
+  ],
+  [
+    'whose last line has no newline',
+    (path) => writeFileSync(path, readFileSync(path, 'utf8').trimEnd()),
+  ],
+  [
+    'with a broken line that does not name the child',
+    (path) => writeFileSync(path, `{"type":\n${readFileSync(path, 'utf8')}`),
+  ],
+  [
+    'with a broken line that names the child',
+    (path, f) => writeFileSync(path, `{"agent":"${f.agentId}"\n${readFileSync(path, 'utf8')}`),
+    /^stopped-task-settlement-failed: /u,
+  ],
+  ['that is gone', (path) => rmSync(path), /^stopped-task-settlement-failed: /u],
+  [
+    'that is a directory',
+    (path) => {
+      rmSync(path);
+      mkdirSync(path);
+    },
+    /^stopped-task-settlement-failed: /u,
+  ],
+])
+  test(`a stopped child settles over a parent transcript ${name}${reason ? ' only as refused' : ''} (R10-5)`, (t) => {
+    const f = launchedChild(t);
+    handle(f, f.stop);
+    f.notify();
+    write(f.stop.transcript_path, f);
+    const status = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
+    if (reason) {
+      assert.ok(
+        status.errors.some((error) => reason.test(error)),
+        status.errors.join(),
+      );
+      assert.equal(existsSync(join(f.registered.evidenceDirectory, 'completion.json')), false);
+      return;
+    }
+    assert.equal(status.observation?.valid, true, status.errors.join());
+  });
 
 test('a foreign task does not block messaging a child the registry never bound', (t) => {
   const f = setup(t);
@@ -3801,6 +4392,8 @@ const gates = [
           else process.env[key] = value;
       };
     },
+    // Only an exact registration refuses a forced other model.
+    (g) => Object.assign(g.options, { exactModel: true }),
   ],
   [
     'replay',
@@ -3808,10 +4401,10 @@ const gates = [
     (e, f) => handle(f, { ...e, tool_input: f.registered.invocation, tool_use_id: 'first' }),
   ],
 ];
-for (const [name, reason, mutate] of gates)
+for (const [name, reason, mutate, adjust] of gates)
   test(`the short input and the full invocation are both refused for ${name}`, (t) => {
     const reasons = ['full', 'short'].map((mode) => {
-      const f = setup(t);
+      const f = setup(t, adjust);
       const event = structuredClone({
         ...f.event,
         tool_input:
@@ -4146,7 +4739,7 @@ test('foreground effort matches, mismatches or stays unobserved at observation t
     ['xhigh', ['effort-mismatch']],
     [undefined, ['effort-unobserved']],
   ]) {
-    const f = subjectTask(t);
+    const f = subjectTask(t, (g) => Object.assign(g.options, { exactModel: true }));
     handle(f);
     finish(f, {}, { effort });
     const completion = JSON.parse(
@@ -4273,7 +4866,8 @@ test('Haiku is not held to an effort it does not support, but its transcript ide
 
 test('background completion judges effort from the settled child transcript', (t) => {
   const { subject, packet } = reviewedSubject(t);
-  const qa = asyncReview(t, subject, packet);
+  const exact = { expectedResolvedModel: 'claude-opus-4-6', exactModel: true };
+  const qa = asyncReview(t, subject, packet, [], 'xhigh', '', exact);
   assert.deepEqual(effortErrors(qa), []);
   assert.deepEqual(
     observeClaudeNativeTask(qa.registered.taskId, { root: qa.root }).observedEfforts,
@@ -4282,9 +4876,9 @@ test('background completion judges effort from the settled child transcript', (t
   const proof = JSON.parse(
     readFileSync(join(qa.registered.evidenceDirectory, 'transcript-proof.json')),
   );
-  const high = asyncReview(t, subject, packet, [], 'high');
+  const high = asyncReview(t, subject, packet, [], 'high', '', exact);
   assert.deepEqual(effortErrors(high), ['effort-mismatch']);
-  const unmarked = asyncReview(t, subject, packet, [], null);
+  const unmarked = asyncReview(t, subject, packet, [], null, '', exact);
   assert.deepEqual(effortErrors(unmarked), ['effort-unobserved']);
   assert.ok(proof.path.endsWith('.jsonl'));
 });
@@ -4345,11 +4939,19 @@ function ladder(t) {
   writeFileSync(join(f.root, '.git/info/exclude'), '.artifacts/\n');
   return { ...f, sessionId: randomUUID() };
 }
-function registerAs(f, { profileId, role, recovery, sessionId = f.sessionId, patch = {}, model }) {
+// `models` replaces the version the registration names, as in `reviewer`.
+function registerAs(
+  f,
+  { profileId, role, recovery, sessionId = f.sessionId, patch = {}, model, models = {} },
+) {
   const input = structuredClone(f.input);
   input.nativeRequest.profileId = profileId;
   Object.assign(input.nativeRequest.task, { role, ...patch });
-  const options = { ...f.options, expectedResolvedModel: model ?? LADDER_MODEL[profileId] };
+  const options = {
+    ...f.options,
+    expectedResolvedModel: model ?? LADDER_MODEL[profileId],
+    ...models,
+  };
   const registered = registerClaudeNativeTask({
     ...options,
     workflowInput: input,
@@ -4447,7 +5049,7 @@ const extractionTask = (f) => ({
 
 test('a Haiku ID with effort support is held to the role effort at settlement', (t) => {
   const f = ladder(t);
-  const task = extractionTask(f);
+  const task = { ...extractionTask(f), models: { exactModel: true } };
   const matched = registerAs(f, { ...task, model: EFFORT_HAIKU });
   assert.deepEqual(handle(matched), {});
   finish(matched);
@@ -4624,9 +5226,10 @@ test('a retry refused by another register check consumes nothing and leaves the 
         profileId: 'complex-critical',
         role: 'knu_explorer',
         recovery,
-        model: 'claude-sonnet-5-5',
+        model: 'claude-nova-1',
+        models: { exactModel: true },
       }),
-    /expected model\/profile mismatch/u,
+    /exact-model-alias-missing/u,
   );
   assert.deepEqual(markerFiles(f), []);
   assert.equal(existsSync(join(a.registered.evidenceDirectory, 'recovery.json')), false);
@@ -6198,6 +6801,291 @@ test('a denied attempt retried with the other input form stays task already atte
   }
 });
 
+// A refused Agent call may leave no denial record: a hook or a rule refused it, or PermissionDenied did not run (OSS-RL
+// 3.11 goal 2). The call is then taken again only when the parent transcript shows an error result for that tool_use_id
+// and no child began with it: every child transcript has its meta file, every child a successful Agent result names is
+// there, and the meta files no result names all carry another toolUseId.
+const agentCall = (id, prompt = 'another prompt') => ({
+  type: 'assistant',
+  message: { content: [{ type: 'tool_use', id, name: 'Agent', input: { prompt } }] },
+});
+const agentResult = (id, { error = false, child, text = 'done' } = {}) => ({
+  type: 'user',
+  message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: error, content: text }] },
+  ...(child === undefined ? {} : { toolUseResult: { status: 'completed', agentId: child } }),
+});
+const refusedRows = (f) => [
+  agentCall('tool-1', f.registered.invocation.prompt),
+  agentResult('tool-1', { error: true, text: 'Permission denied for Agent' }),
+];
+// Attempts the task, writes the parent transcript and the children's files, and returns the retry event.
+function refusedCall(t, { rows = refusedRows, children = {}, tail = '' } = {}) {
+  const f = setup(t);
+  const base = join(realpathSync(f.root), '.artifacts/transcripts');
+  mkdirSync(base, { recursive: true });
+  const transcript = join(base, `${f.event.session_id}.jsonl`);
+  f.event.transcript_path = transcript;
+  assert.deepEqual(handle(f), {});
+  writeFileSync(
+    transcript,
+    rows(f)
+      .map((row) => `${JSON.stringify(row)}\n`)
+      .join('') + tail,
+  );
+  const directory = join(base, f.event.session_id, 'subagents');
+  for (const [name, content] of Object.entries(children)) {
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(
+      join(directory, name),
+      typeof content === 'string' ? content : JSON.stringify(content),
+    );
+  }
+  return { ...f, transcript, directory, retry: { ...f.event, tool_use_id: 'tool-2' } };
+}
+const childFiles = (id, toolUseId) => ({
+  [`agent-${id}.jsonl`]: '{}\n',
+  [`agent-${id}.meta.json`]: { agentType: 'knu_explorer', toolUseId },
+});
+const withOther = (result) => (f) => [
+  agentCall('tool-0'),
+  agentResult('tool-0', result),
+  ...refusedRows(f),
+];
+
+for (const [name, options] of [
+  ['no other call and no child directory', {}],
+  [
+    'a finished child of another call',
+    { rows: withOther({ child: 'other' }), children: childFiles('other', 'tool-0') },
+  ],
+  [
+    'a finished child its result names only in text',
+    {
+      rows: withOther({ text: 'agentId: other (use SendMessage to continue)' }),
+      children: childFiles('other', 'tool-0'),
+    },
+  ],
+  [
+    'a finished child its result names only in a text part',
+    {
+      rows: withOther({ text: [{ type: 'image' }, { type: 'text', text: 'agentId: other' }] }),
+      children: childFiles('other', 'tool-0'),
+    },
+  ],
+  ['a child no result names, begun by another call', { children: childFiles('other', 'tool-9') }],
+  [
+    'another call whose child still runs',
+    {
+      rows: (f) => [agentCall('tool-0'), ...refusedRows(f)],
+      children: childFiles('other', 'tool-0'),
+    },
+  ],
+  [
+    'a finished call of another tool',
+    {
+      rows: (f) => {
+        const other = agentCall('tool-0');
+        other.message.content[0].name = 'Bash';
+        return [other, agentResult('tool-0'), ...refusedRows(f)];
+      },
+    },
+  ],
+])
+  for (const [form, inputOf] of [
+    ['full', (f) => f.registered.invocation],
+    ['short', (f) => shortInput(f.registered.invocation)],
+  ])
+    test(`a call the transcript shows refused is taken again with the ${form} input: ${name} (R10-2)`, (t) => {
+      const f = refusedCall(t, options);
+      const out = handle(f, { ...f.retry, tool_input: inputOf(f) });
+      assert.equal(denial(out), undefined, denial(out));
+      assert.equal(attemptOf(f).toolUseId, 'tool-2');
+      assert.deepEqual(attemptOf(f).callDigest === undefined, false);
+      // The retry is the latest attempt, and nothing shows it refused.
+      assert.match(
+        denial(handle(f, { ...f.event, tool_use_id: 'tool-3' })) ?? '',
+        /task already attempted/u,
+      );
+    });
+
+test('a call retried after the transcript showed it refused settles under its new tool_use_id (R10-2)', (t) => {
+  const f = refusedCall(t);
+  assert.equal(denial(handle(f, f.retry)), undefined);
+  f.event = f.retry;
+  finish(f);
+  const status = completeClaudeNativeTask(f.registered.taskId, {}, { root: f.root });
+  assert.equal(status.observation.valid, true, status.errors.join(','));
+});
+
+for (const [name, options, act] of [
+  ['its result has not arrived', { rows: (f) => refusedRows(f).slice(0, 1) }],
+  [
+    'its result is a success',
+    {
+      rows: (f) => [refusedRows(f)[0], agentResult('tool-1', { child: 'own' })],
+      children: childFiles('own', 'tool-1'),
+    },
+  ],
+  [
+    'its error result stands beside a success',
+    {
+      rows: (f) => [...refusedRows(f), agentResult('tool-1', { child: 'own' })],
+      children: childFiles('own', 'tool-0'),
+    },
+  ],
+  [
+    'a success stands before its error result',
+    {
+      rows: (f) => {
+        const [call, refusal] = refusedRows(f);
+        return [call, agentResult('tool-1', { child: 'own' }), refusal];
+      },
+      children: childFiles('own', 'tool-0'),
+    },
+  ],
+  [
+    'its error result is no user row',
+    {
+      rows: (f) => {
+        const [call, refusal] = refusedRows(f);
+        return [call, { ...refusal, type: 'assistant' }];
+      },
+    },
+  ],
+  ['a child began with its id', { children: childFiles('own', 'tool-1') }],
+  [
+    'only the meta file of its child is left',
+    { children: { 'agent-own.meta.json': { toolUseId: 'tool-1' } } },
+  ],
+  [
+    'only another call was refused',
+    { rows: () => [agentCall('tool-0'), agentResult('tool-0', { error: true })] },
+  ],
+  ['the parent transcript is of another session', {}, (f) => ({ transcript_path: f.foreign })],
+  ['the parent transcript is missing', {}, (f) => rmSync(f.transcript)],
+  ['no parent transcript is named', {}, () => ({ transcript_path: undefined })],
+  ['the parent transcript has a broken line', { tail: '{"type":"assistant"\n' }],
+  ['a child transcript has no meta file', { children: { 'agent-other.jsonl': '{}\n' } }],
+  [
+    'an unnamed child has a broken meta file',
+    { children: { 'agent-other.jsonl': '{}\n', 'agent-other.meta.json': '{' } },
+  ],
+  [
+    'an unnamed child has a meta file without toolUseId',
+    { children: { 'agent-other.jsonl': '{}\n', 'agent-other.meta.json': { agentType: 'x' } } },
+  ],
+  [
+    'an unnamed child has a meta file with an empty toolUseId',
+    { children: childFiles('other', '') },
+  ],
+  ['a successful result names no child', { rows: withOther({}) }],
+  [
+    'the child of a successful result is gone',
+    { rows: withOther({ child: 'other' }), children: childFiles('third', 'tool-9') },
+  ],
+  ['a successful result has no child directory', { rows: withOther({ child: 'other' }) }],
+  [
+    'its child was launched',
+    {},
+    (f) => writeFileSync(join(f.registered.evidenceDirectory, 'launch.json'), '{}'),
+  ],
+  [
+    'its child stopped',
+    {},
+    (f) => writeFileSync(join(f.registered.evidenceDirectory, 'stop.json'), '{}'),
+  ],
+  [
+    'it completed',
+    {},
+    (f) => writeFileSync(join(f.registered.evidenceDirectory, 'completion.json'), '{}'),
+  ],
+])
+  test(`an attempted call stays task already attempted when ${name} (R10-2)`, (t) => {
+    const f = refusedCall(t, options);
+    f.foreign = join(dirname(f.transcript), `${randomUUID()}.jsonl`);
+    cpSync(f.transcript, f.foreign);
+    const patch = act?.(f) ?? {};
+    assert.match(denial(handle(f, { ...f.retry, ...patch })) ?? '', /task already attempted/u);
+    assert.equal(attemptOf(f).toolUseId, 'tool-1');
+  });
+
+test('an attempt record that cannot be read still counts as an attempt (R10-2)', (t) => {
+  for (const text of ['null', '{']) {
+    const f = refusedCall(t);
+    const attempt = join(f.registered.evidenceDirectory, 'attempt.json');
+    writeFileSync(attempt, text);
+    assert.match(denial(handle(f, f.retry)) ?? '', /task already attempted/u, text);
+    assert.equal(readFileSync(attempt, 'utf8'), text);
+  }
+});
+// The transcript is read a mebibyte at a time.
+test('a refused call is found in a transcript whose last byte is alone in its read (R10-2, R10-5)', (t) => {
+  const f = refusedCall(t);
+  const rows = readFileSync(f.transcript, 'utf8').trimEnd();
+  const padding = (size) => `${JSON.stringify({ type: 'system', content: 'x'.repeat(size) })}\n`;
+  const size = 1024 * 1024 + 1 - Buffer.byteLength(padding(0) + rows);
+  writeFileSync(f.transcript, padding(size) + rows);
+  assert.equal(statSync(f.transcript).size, 1024 * 1024 + 1);
+  assert.equal(denial(handle(f, f.retry)), undefined);
+});
+
+// Registry S216 F-1: two retries of one refused call may read its attempt before either writes. The first to claim the
+// refused tool_use_id replaces the attempt; the other is refused although the attempt it read still stands.
+for (const [record, refuse] of [
+  ['the denial record', (f) => handle(f, deniedEvent(f))],
+  ['the parent transcript', () => {}],
+])
+  test(`one retry of a call refused by ${record} is taken when two overlap (S216 F-1)`, (t) => {
+    const f = refusedCall(t);
+    refuse(f);
+    const attempt = join(f.registered.evidenceDirectory, 'attempt.json');
+    const read = readFileSync(attempt);
+    assert.equal(statSync(attempt).mode & 0o777, 0o600, 'the first attempt');
+    assert.equal(JSON.parse(read).transcriptPath, f.event.transcript_path);
+    assert.equal(denial(handle(f, f.retry)), undefined);
+    const taken = readFileSync(attempt);
+    writeFileSync(attempt, read);
+    assert.match(
+      denial(handle(f, { ...f.event, tool_use_id: 'tool-3' })) ?? '',
+      /task already attempted/u,
+    );
+    writeFileSync(attempt, taken);
+    assert.equal(attemptOf(f).toolUseId, 'tool-2');
+    const written = readdirSync(f.registered.evidenceDirectory).filter((name) =>
+      /^attempt(?:-retry-.*)?\.json$/u.test(name),
+    );
+    assert.equal(written.length, 2, written.join());
+    for (const name of written)
+      assert.equal(statSync(join(f.registered.evidenceDirectory, name)).mode & 0o777, 0o600, name);
+    assert.deepEqual(
+      readdirSync(f.registered.evidenceDirectory).filter((name) => name.includes('.tmp')),
+      [],
+    );
+  });
+test('one of eight retries at the same time is taken (S216 F-1)', async (t) => {
+  const f = refusedCall(t);
+  const outputs = await Promise.all(
+    Array.from(
+      { length: 8 },
+      (_, index) =>
+        new Promise((done, fail) => {
+          const child = spawn(process.execPath, [hookScript, '--hook'], {
+            cwd: f.root,
+            env: { ...process.env, CLAUDE_PROJECT_DIR: f.root },
+          });
+          let out = '';
+          child.stdout.on('data', (chunk) => (out += chunk));
+          child.on('error', fail);
+          child.on('close', () => done(JSON.parse(out || '{}')));
+          child.stdin.end(JSON.stringify({ ...f.retry, tool_use_id: `tool-${index + 2}` }));
+        }),
+    ),
+  );
+  const taken = outputs.flatMap((out, index) => (denial(out) === undefined ? [index] : []));
+  assert.equal(taken.length, 1, JSON.stringify(outputs.map(denial)));
+  assert.equal(attemptOf(f).toolUseId, `tool-${taken[0] + 2}`);
+});
+
 // KNU-CFG 14③ goal 6 (S141 K4, D-KC-18): the file guard asks (`ask`, never allow) before a main-thread Edit, Write or
 // NotebookEdit of a path an open review packet of this checkout binds, or a path a launched, uncompleted native task of
 // this checkout compares at settlement (`unattributable-change`). Every other write is left alone.
@@ -6356,6 +7244,575 @@ test('file guard leaves writes alone for a closed or expired unlaunched packet a
   assert.ok(denied(runGuard(f.root, fileEvent(f, 'Write', evidence, child))));
 });
 
+// ---- The models a task ran on (OSS-RL P10 goals 8 and 9, umbrella D-OSS-20 ④): rows M1-M17, M19 and M20 of the model
+// decision table. A registration names no version (any), names one (named) or takes the result of that one only (exact).
+// Without exact, another model never refuses the result: every record of the run names the models and their marks. ----
+const OPUS = 'claude-opus-5-6'; // the role table's knu_reviewer model
+const SONNET = 'claude-sonnet-5-6'; // the role table's knu_explorer model
+const NOVA = 'claude-nova-1'; // no capability row, and no family in its name
+const MODES = {
+  any: () => ({ expectedResolvedModel: undefined }),
+  named: (model) => ({ expectedResolvedModel: model }),
+  exact: (model) => ({ expectedResolvedModel: model, exactModel: true }),
+};
+// Registers an explorer extraction, or a reviewer of a settled subject; `pin` is the model its role file names.
+function modelTask(t, options = {}) {
+  const { role, mode, version, pin } = {
+    role: 'knu_reviewer',
+    mode: 'any',
+    version: OPUS,
+    ...options,
+  };
+  const models = MODES[mode](version);
+  const pinned = (f) => pin && writeRole(f.root, role, 'Read, Grep, Glob', 'Bounded.', pin);
+  if (role === 'knu_reviewer') {
+    const { subject, packet, builderLinkedTo } = reviewedSubject(t, pinned);
+    return { ...reviewer(t, subject, packet, { models }), packet, builderLinkedTo };
+  }
+  return setup(t, (f) => {
+    if (pin) {
+      pinned(f);
+      delete f.input.currentSnapshot;
+    }
+    f.input.nativeRequest.profileId = 'bounded-standard';
+    f.input.nativeRequest.task.role = role;
+    Object.assign(f.options, models);
+  });
+}
+const evidenceOf = (f, name) => {
+  const path = join(f.registered.evidenceDirectory, name);
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+};
+const reviewText = (f) =>
+  reviewResult(f.packet, f.selfNamed === undefined ? 'unknown' : f.selfNamed);
+// Runs the registered call to its end. The host resolves `launched`, and the child writes a row on each model of
+// `rows` (an ID, or {model, effort}), the last one its answer. `modelsUsed: null` is a foreground response that does not
+// list the models. Returns what the hooks told the Parent.
+function runOn(f, { launched, rows = [launched], background = false, modelsUsed, input } = {}) {
+  const event = { ...f.event, ...(input ? { tool_input: input } : {}) };
+  const written = rows.map((row) => (typeof row === 'object' ? row : { model: row }));
+  const agentId = agentIdOf(f);
+  const { invocation } = f.registered;
+  const text = f.packet ? JSON.stringify(reviewText(f)) : 'oracle';
+  assert.deepEqual(handle(f, event), {}, 'the call is admitted');
+  const last = { effort: ROLE_EFFORT[invocation.subagent_type], ...written.at(-1) };
+  const parentPath = writeChildTranscript(f.root, {
+    sessionId: f.event.session_id,
+    agentId,
+    prompt: invocation.prompt,
+    model: last.model,
+    effort: last.effort ?? undefined,
+    text,
+    tools: written.slice(0, -1).map((row) => ({
+      name: 'Read',
+      input: { file_path: join(realpathSync(f.root), 'sample.txt') },
+      effort: ROLE_EFFORT[invocation.subagent_type],
+      ...row,
+    })),
+  });
+  const post = (response) =>
+    handle(f, {
+      ...event,
+      hook_event_name: 'PostToolUse',
+      transcript_path: parentPath,
+      tool_response: { agentId, resolvedModel: launched, ...response },
+    }).hookSpecificOutput?.additionalContext ?? '';
+  if (!background) {
+    const used = modelsUsed === undefined ? written.map(({ model }) => model) : modelsUsed;
+    return {
+      end: post({
+        status: 'completed',
+        content: [{ type: 'text', text }],
+        ...(used === null ? {} : { modelsUsed: used }),
+      }),
+    };
+  }
+  const start = post({ status: 'async_launched', prompt: invocation.prompt });
+  const notice = `<task-notification>\n<task-id>${agentId}</task-id>\n<tool-use-id>${f.event.tool_use_id}</tool-use-id>\n<status>completed</status>\n</task-notification>`;
+  appendFileSync(
+    parentPath,
+    `${JSON.stringify(attachmentRow()({ sessionId: f.event.session_id, prompt: notice }))}\n`,
+  );
+  handle(f, {
+    hook_event_name: 'SubagentStop',
+    session_id: f.event.session_id,
+    cwd: f.root,
+    agent_id: agentId,
+    agent_type: invocation.subagent_type,
+    agent_transcript_path: childPathOf(f),
+    transcript_path: parentPath,
+  });
+  return { start };
+}
+const observe = (f) => observeClaudeNativeTask(f.registered.taskId, { root: f.root });
+function judge(f) {
+  const semantic = semanticResult(f);
+  if (f.packet) semantic.reviewResult = reviewText(f);
+  return completeClaudeNativeTask(f.registered.taskId, semantic, { root: f.root });
+}
+const MARKS = ['notUpgraded', 'differsFromRequested', 'unknownModel'];
+const assertNotice = (notice, use, what) => {
+  for (const model of use.modelsUsed)
+    assert.ok(notice.includes(model), `${what}: ${model} in ${notice}`);
+  for (const mark of MARKS)
+    assert.equal(notice.includes(mark), Object.hasOwn(use, mark), `${what}: ${mark} in ${notice}`);
+};
+// The accepted run: each record says what was known when it was written (section 6 of the table).
+function assertRecorded(f, run, { launch, completed, settled }) {
+  if (launch) {
+    assert.ok(evidenceOf(f, 'launch.json'), `launch.json is written: ${run.start}`);
+    assert.deepEqual(evidenceOf(f, 'launch.json').modelUse, launch, 'launch.json');
+    assertNotice(run.start, launch, 'the launch notice');
+  }
+  const completion = evidenceOf(f, 'completion.json');
+  assert.ok(completion, `completion.json is written: ${observe(f).errors.join()}`);
+  assert.deepEqual(completion.errors, [], 'the completion takes any model');
+  assert.deepEqual(completion.modelUse, completed ?? settled, 'completion.json');
+  assert.equal(
+    completion.resolvedModel,
+    settled.resolvedModel,
+    'the observed model, not the registered one',
+  );
+  if (run.end) {
+    assertNotice(run.end, completed ?? settled, 'the completion notice');
+    assert.match(run.end, /: child completed; effort, semantic acceptance and QA are judged/u);
+  }
+  const observed = observe(f);
+  assert.deepEqual(observed.errors, [], 'the settlement takes any model');
+  assert.deepEqual(observed.modelUse, settled, 'the settlement observation');
+  const done = judge(f);
+  assert.deepEqual(done.errors, []);
+  assert.deepEqual(done.modelUse, settled, 'the settlement output');
+  assert.deepEqual(evidenceOf(f, 'accepted.json').modelUse, settled, 'accepted.json');
+  return done;
+}
+// What a named registration of OPUS adds to a run that used another model.
+const DIFFERS = { any: {}, named: { requestedModel: OPUS, differsFromRequested: true } };
+
+const refusedRegistration = (t, options, reason) =>
+  assert.throws(() => modelTask(t, options), reason, JSON.stringify(options));
+const inputKeys = (f) =>
+  [f.registered.invocation, f.registered.agentInput].map((input) => input.model);
+
+test('a registration names a version only when it wants one (R10-8 M1·M2)', (t) => {
+  for (const role of ['knu_explorer', 'knu_reviewer']) {
+    const any = modelTask(t, { role });
+    assert.equal(recordOf(any).expectedResolvedModel, null, `M1: ${role} without a version`);
+    const nova = modelTask(t, { role, mode: 'named', version: NOVA });
+    assert.equal(
+      recordOf(nova).expectedResolvedModel,
+      NOVA,
+      `M2: ${role} on a family not seen before`,
+    );
+    refusedRegistration(
+      t,
+      { role, mode: 'exact', version: undefined },
+      /exact-model-version-required/u,
+    );
+    refusedRegistration(t, { role, mode: 'exact', version: NOVA }, /exact-model-alias-missing/u);
+    assert.equal(
+      recordOf(modelTask(t, { role, mode: 'exact', version: NOVA, pin: NOVA })).exactModel,
+      true,
+      `M2: the ${role} role file names the version`,
+    );
+  }
+  for (const version of [
+    'opus',
+    'gpt-6',
+    '',
+    null,
+    'claude-',
+    'claude-a b',
+    `claude-${'a'.repeat(130)}`,
+  ])
+    refusedRegistration(t, { mode: 'named', version }, /exact expected model required/u);
+  assert.throws(
+    () => setup(t, (f) => Object.assign(f.options, { exactModel: 'yes' })),
+    /exact-model-format/u,
+  );
+});
+
+test('the registered call names a model only when the role file does not say it (R10-8 M3-M5b)', (t) => {
+  const explorer = { role: 'knu_explorer' };
+  const pinned = { pin: OPUS };
+  for (const [row, options, model] of [
+    ['M3 another family than the profile', { ...explorer, mode: 'named', version: OPUS }, 'opus'],
+    ['M3 the same, exact', { ...explorer, mode: 'exact', version: OPUS }, 'opus'],
+    ['M4 no version', pinned, undefined],
+    ['M4 the version of the role file', { ...pinned, mode: 'named' }, undefined],
+    ['M4 the same, exact', { ...pinned, mode: 'exact' }, undefined],
+    ['M4 a role file without a model', {}, 'opus'],
+    ['M4 another role', explorer, 'sonnet'],
+    ['M5 another version', { ...pinned, mode: 'named', version: 'claude-opus-5-5' }, 'opus'],
+    ['M5 another family', { ...pinned, mode: 'named', version: SONNET }, 'sonnet'],
+    ['M5 the same, exact', { ...pinned, mode: 'exact', version: SONNET }, 'sonnet'],
+    ['M5b a family without an alias', { ...pinned, mode: 'named', version: NOVA }, undefined],
+    ['M5b another role', { ...explorer, mode: 'named', version: NOVA }, undefined],
+  ]) {
+    const f = modelTask(t, options);
+    assert.deepEqual(inputKeys(f), [model, model], row);
+    assert.equal(Object.hasOwn(f.registered.invocation, 'model'), model !== undefined, row);
+    const short = { ...f.event, tool_input: f.registered.agentInput };
+    assert.deepEqual(
+      handle(f, short).hookSpecificOutput?.updatedInput,
+      f.registered.invocation,
+      row,
+    );
+  }
+  refusedRegistration(t, { ...pinned, mode: 'exact', version: NOVA }, /exact-model-alias-missing/u);
+});
+
+const withoutModel = ({ model: _model, ...input }) => input;
+// Runs with the subagent model forced by the environment, as Claude Code reads it.
+function forcedTo(model, run, force = '1') {
+  const saved = ['CLAUDE_CODE_SUBAGENT_MODEL_FORCE', 'CLAUDE_CODE_SUBAGENT_MODEL'].map((key) => [
+    key,
+    process.env[key],
+  ]);
+  process.env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE = force;
+  process.env.CLAUDE_CODE_SUBAGENT_MODEL = model;
+  try {
+    return run();
+  } finally {
+    for (const [key, value] of saved)
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  }
+}
+for (const mode of ['any', 'named'])
+  test(`a forced subagent model runs and is recorded: ${mode} (R10-8 M6)`, (t) => {
+    const HAIKU = 'claude-haiku-5-5';
+    const settled = {
+      resolvedModel: HAIKU,
+      modelsUsed: [HAIKU],
+      notUpgraded: true,
+      ...DIFFERS[mode],
+    };
+    for (const background of [true, false]) {
+      const f = modelTask(t, { mode });
+      assert.equal(f.registered.invocation.model, 'opus');
+      const input = withoutModel(f.registered.invocation);
+      const run = forcedTo('haiku', () => runOn(f, { launched: HAIKU, background, input }));
+      assertRecorded(f, run, { launch: background && settled, settled });
+    }
+    const g = modelTask(t, { mode });
+    const short = withoutModel(g.registered.agentInput);
+    const injected = forcedTo('haiku', () => handle(g, { ...g.event, tool_input: short }));
+    assert.deepEqual(
+      injected.hookSpecificOutput?.updatedInput,
+      withoutModel(g.registered.invocation),
+      'the short input is completed without the argument the tool does not have',
+    );
+    // Nothing but the missing argument is taken there.
+    for (const patch of [{ description: 'x' }, { model: 'sonnet' }]) {
+      const h = modelTask(t, { mode });
+      const tool_input = { ...withoutModel(h.registered.invocation), ...patch };
+      assert.match(
+        denial(forcedTo('haiku', () => handle(h, { ...h.event, tool_input }))) ?? '',
+        /native input\/model mismatch/u,
+        JSON.stringify(patch),
+      );
+    }
+  });
+test('an exact registration runs only when the forced model can be its version (R10-8 M6)', (t) => {
+  const pre = (model) => {
+    const f = modelTask(t, { mode: 'exact' });
+    const tool_input = withoutModel(f.registered.invocation);
+    return denial(forcedTo(model, () => handle(f, { ...f.event, tool_input })));
+  };
+  assert.match(pre('haiku') ?? '', /conflicting ambient forced model/u);
+  assert.match(pre('claude-opus-5-5') ?? '', /conflicting ambient forced model/u);
+  for (const model of ['opus', OPUS]) assert.equal(pre(model), undefined, model);
+});
+for (const mode of ['any', 'named', 'exact'])
+  test(`without a forced model the call names the registered model: ${mode} (R10-8 M6b)`, (t) => {
+    const mismatch = /native input\/model mismatch/u;
+    for (const change of [withoutModel, (input) => ({ ...input, model: 'sonnet' })])
+      for (const form of ['invocation', 'agentInput']) {
+        const f = modelTask(t, { mode });
+        const event = { ...f.event, tool_input: change(f.registered[form]) };
+        assert.match(denial(handle(f, event)) ?? '', mismatch, form);
+        assert.match(denial(forcedTo('opus', () => handle(f, event), '0')) ?? 'admitted', mismatch);
+      }
+    const f = modelTask(t, { mode });
+    assert.deepEqual(handle(f), {});
+    const after = handle(f, {
+      ...f.event,
+      hook_event_name: 'PostToolUse',
+      tool_input: withoutModel(f.event.tool_input),
+      tool_response: { status: 'completed', agentId: 'child', resolvedModel: OPUS, content: [] },
+    });
+    assert.match(after.hookSpecificOutput.additionalContext, mismatch);
+    assert.equal(evidenceOf(f, 'completion.json'), null);
+  });
+
+for (const mode of ['any', 'named', 'exact'])
+  test(`a response without a model name is refused: ${mode} (R10-8 M8)`, (t) => {
+    for (const launched of [undefined, 42, '', '<synthetic>']) {
+      const f = modelTask(t, { role: 'knu_explorer', mode, version: SONNET });
+      const { start } = runOn(f, { launched, rows: [SONNET], background: true });
+      const expected = mode === 'exact' ? SONNET : 'a model name';
+      assert.ok(
+        start.includes(`NOT VERIFIED: async launch model mismatch: expected ${expected}, observed`),
+        `${launched}: ${start}`,
+      );
+      assert.equal(evidenceOf(f, 'launch.json'), null, String(launched));
+      const g = modelTask(t, { role: 'knu_explorer', mode, version: SONNET });
+      runOn(g, { launched, rows: [SONNET] });
+      const completion = evidenceOf(g, 'completion.json');
+      assert.deepEqual(completion.errors, ['effective-model-mismatch'], String(launched));
+      assert.equal(completion.modelUse, null, 'nothing to record');
+      assert.equal(judge(g).valid, false, String(launched));
+    }
+  });
+
+// [row, launched, rows, every model used, the exact reason in the background, the exact reason in the foreground]
+const MODEL_RUNS = [
+  [
+    'M7·M9 another model from the start',
+    { launched: SONNET, rows: [SONNET] },
+    [SONNET],
+    /async launch model mismatch: expected claude-opus-5-6, observed claude-sonnet-5-6/u,
+    'effective-model-mismatch',
+  ],
+  [
+    'M10 a model change on the way',
+    { launched: OPUS, rows: [OPUS, SONNET] },
+    [OPUS, SONNET],
+    /stopped-task-settlement-failed: transcript model mismatch: expected claude-opus-5-6; model rows 2, unexpected claude-sonnet-5-6×1/u,
+    'model-changed',
+  ],
+  [
+    'M11 a transcript on another model than the launched one',
+    { launched: OPUS, rows: [SONNET], modelsUsed: null },
+    [OPUS, SONNET],
+    /stopped-task-settlement-failed: transcript model mismatch: expected claude-opus-5-6; model rows 1, unexpected claude-sonnet-5-6×1/u,
+    'effort-transcript-foreign',
+  ],
+];
+for (const [row, how, used, backgroundReason, foregroundReason] of MODEL_RUNS)
+  for (const background of [true, false]) {
+    const where = background ? 'background' : 'foreground';
+    for (const mode of ['any', 'named'])
+      test(`${row} is taken and recorded: ${mode}, ${where} (R10-8)`, (t) => {
+        const f = modelTask(t, { mode });
+        const run = runOn(f, { ...how, background });
+        const [launched] = used;
+        const requested = mode === 'named' ? { requestedModel: OPUS } : {};
+        const alone =
+          launched === OPUS
+            ? { resolvedModel: OPUS, modelsUsed: [OPUS], ...requested }
+            : {
+                resolvedModel: launched,
+                modelsUsed: [launched],
+                notUpgraded: true,
+                ...DIFFERS[mode],
+              };
+        const done = assertRecorded(f, run, {
+          launch: background && alone,
+          completed: !background && how.modelsUsed === null ? alone : undefined,
+          settled: {
+            resolvedModel: launched,
+            modelsUsed: used,
+            notUpgraded: true,
+            ...DIFFERS[mode],
+          },
+        });
+        assert.deepEqual(
+          done.modelWarnings,
+          [
+            'role-model-differs: knu_reviewer complex-critical ran on claude-sonnet-5-6, the role table lists claude-opus-5-6 (Claude Code 2.1.354); check whether the role table needs the new model',
+          ],
+          'M20',
+        );
+        // M16: the receipt keeps the observed model, and the subject finishes on this review.
+        assert.equal(evidenceOf(f, 'review-receipt.json').reviewerResolvedModel, launched);
+        assert.deepEqual(f.builderLinkedTo(f).errors, []);
+      });
+    test(`${row} refuses an exact registration: ${where} (R10-8)`, (t) => {
+      const f = modelTask(t, { mode: 'exact' });
+      const run = runOn(f, { ...how, background });
+      const { errors, observedEfforts } = observe(f);
+      if (background) {
+        assert.match([run.start, ...errors].join('\n'), backgroundReason);
+        assert.equal(evidenceOf(f, 'launch.json') === null, how.launched !== OPUS);
+        assert.equal(evidenceOf(f, 'completion.json'), null);
+      } else {
+        assert.ok(errors.includes(foregroundReason), errors.join());
+        // An exact registration reads no effort from a transcript it does not take.
+        if (foregroundReason === 'effort-transcript-foreign') assert.deepEqual(observedEfforts, []);
+        else assert.match(run.end, new RegExp(`: NOT COMPLETE: .*${foregroundReason}`, 'u'));
+        assert.equal(judge(f).valid, false);
+      }
+      assert.equal(evidenceOf(f, 'accepted.json'), null);
+    });
+  }
+
+// Section 3 of the table (which reviews are not upgraded), M19 and M20.
+for (const [model, marks, warned] of [
+  [OPUS, {}, []],
+  ['claude-opus-5-5', {}, ['role-model-differs']],
+  [
+    'claude-opus-9-1',
+    { unknownModel: ['claude-opus-9-1'] },
+    ['model-unlisted', 'role-model-differs'],
+  ],
+  [NOVA, { notUpgraded: true, unknownModel: [NOVA] }, ['model-unlisted', 'role-model-differs']],
+])
+  test(`a review on ${model} carries its marks and warnings (R10-8 M19·M20)`, (t) => {
+    const settled = { resolvedModel: model, modelsUsed: [model], ...marks };
+    const reasons = ({ modelWarnings = [] }) => modelWarnings.map((line) => line.split(':')[0]);
+    for (const background of [true, false]) {
+      const f = modelTask(t, {});
+      const run = runOn(f, { launched: model, background });
+      const done = assertRecorded(f, run, { launch: background && settled, settled });
+      assert.deepEqual(reasons(done), warned);
+      assert.deepEqual(reasons(observe(f)), warned);
+    }
+    if (model === NOVA) return; // no call can ask for that version (M2)
+    const exact = modelTask(t, { mode: 'exact', version: model });
+    const run = runOn(exact, { launched: model });
+    const done = assertRecorded(exact, run, { settled: { ...settled, requestedModel: model } });
+    assert.deepEqual(reasons(done), warned, 'exact warns alike');
+  });
+test('only a reviewer can be a review that is not upgraded (R10-8 section 3)', (t) => {
+  const f = modelTask(t, { role: 'knu_explorer' });
+  const run = runOn(f, { launched: OPUS, rows: [OPUS], background: true });
+  const settled = { resolvedModel: OPUS, modelsUsed: [OPUS] };
+  // OPUS is another role's model, so its rows are held to the explorer's effort.
+  assertRecorded(f, run, { launch: settled, settled });
+});
+
+const EFFORT_REFUSED = { xhigh: 'effort-mismatch', null: 'effort-unobserved' };
+const EFFORT_SEEN = { xhigh: ['xhigh'], null: ['not recorded'] };
+for (const effort of ['xhigh', null])
+  for (const [row, model, listed] of [
+    ['M13 the listed model', SONNET, true],
+    ['M13 a model listed for another role', OPUS, true],
+    ['M14 a model outside the role table', 'claude-sonnet-5-5', false],
+  ])
+    test(`${row} at ${effort ?? 'no recorded'} effort (R10-8)`, (t) => {
+      for (const mode of ['any', 'named', 'exact']) {
+        const f = modelTask(t, { role: 'knu_explorer', mode, version: model });
+        const run = runOn(f, { launched: model, rows: [{ model, effort }] });
+        if (listed || mode === 'exact') {
+          const { errors, observedEfforts } = observe(f);
+          assert.deepEqual(errors, [EFFORT_REFUSED[effort]], mode);
+          assert.deepEqual(observedEfforts, effort ? [effort] : [], mode);
+          assert.equal(judge(f).valid, false, mode);
+          assert.equal(evidenceOf(f, 'accepted.json'), null, mode);
+          continue;
+        }
+        const requested = mode === 'named' ? { requestedModel: model } : {};
+        const completed = { resolvedModel: model, modelsUsed: [model], ...requested };
+        const effortDiffers = [{ model, efforts: EFFORT_SEEN[effort] }];
+        assertRecorded(f, run, { completed, settled: { ...completed, effortDiffers } });
+      }
+    });
+test('each model is held to the effort of its own rows (R10-8 M13·M14)', (t) => {
+  const run = (rows) => {
+    const f = modelTask(t, { role: 'knu_explorer' });
+    runOn(f, { launched: rows[0].model, rows });
+    return observe(f);
+  };
+  const other = { model: 'claude-sonnet-5-5', effort: 'xhigh' };
+  const taken = run([{ model: SONNET, effort: 'high' }, other]);
+  assert.deepEqual(taken.errors, []);
+  assert.deepEqual(taken.modelUse.effortDiffers, [{ model: other.model, efforts: ['xhigh'] }]);
+  assert.deepEqual(taken.observedEfforts, ['high', 'xhigh']);
+  assert.deepEqual(
+    run([
+      { model: SONNET, effort: 'xhigh' },
+      { ...other, effort: 'high' },
+    ]).errors,
+    ['effort-mismatch'],
+  );
+  // A model the capability table lists without effort has none to compare.
+  const effortless = run([{ model: 'claude-haiku-4-5-20251001', effort: null }]);
+  assert.deepEqual(effortless.errors, []);
+  assert.equal(Object.hasOwn(effortless.modelUse, 'effortDiffers'), false);
+});
+for (const mode of ['any', 'named', 'exact'])
+  test(`no model excuses a transcript that is not the child's: ${mode} (R10-8 M14b)`, (t) => {
+    const model = 'claude-sonnet-5-5';
+    const rewritten = (from, to) => (path) =>
+      writeFileSync(path, readFileSync(path, 'utf8').replaceAll(from, to));
+    for (const [change, reason] of [
+      [(path) => rmSync(path), 'effort-transcript-pending'],
+      [rewritten('"agentId":"child-', '"agentId":"other-'), 'effort-transcript-foreign'],
+      [rewritten('KNU_NATIVE_TASK', 'KNU_OTHER_TASK'), 'effort-transcript-foreign'],
+      [
+        (path) => truncateSync(path, CHILD_TRANSCRIPT_BYTE_LIMIT + 1),
+        'effort-transcript-too-large',
+      ],
+    ]) {
+      const f = modelTask(t, { role: 'knu_explorer', mode, version: model });
+      runOn(f, { launched: model });
+      change(childPathOf(f));
+      assert.ok(observe(f).errors.includes(reason), `${reason}: ${observe(f).errors.join()}`);
+      if (reason !== 'effort-transcript-pending') continue;
+      t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 10 * 60 * 1000 });
+      assert.ok(observe(f).errors.includes('effort-unobserved'), 'a transcript that never came');
+      t.mock.timers.reset();
+    }
+  });
+
+test('the observed model replaces the one a reviewer names of itself (R10-8 M15)', (t) => {
+  const contradiction = 'review result model contradicts native observation';
+  for (const mode of ['any', 'named']) {
+    const f = { ...modelTask(t, { mode }), selfNamed: SONNET };
+    runOn(f, { launched: OPUS });
+    const done = judge(f);
+    assert.deepEqual(done.errors, [], mode);
+    assert.deepEqual(
+      done.modelWarnings,
+      [
+        'review-result-model: the result names claude-sonnet-5-6; the observed claude-opus-5-6 is recorded',
+      ],
+      mode,
+    );
+    assert.equal(done.modelUse.resolvedModel, OPUS, mode);
+    assert.deepEqual(f.builderLinkedTo(f).errors, [], mode);
+  }
+  for (const [mode, selfNamed] of [
+    ['exact', SONNET],
+    ['any', null],
+  ]) {
+    const f = { ...modelTask(t, { mode }), selfNamed };
+    runOn(f, { launched: OPUS });
+    assert.ok(judge(f).errors.includes(contradiction), `${mode} ${selfNamed}`);
+  }
+  const own = { ...modelTask(t, { mode: 'exact' }), selfNamed: OPUS };
+  runOn(own, { launched: OPUS });
+  assert.deepEqual(judge(own).errors, [], 'its own model');
+});
+
+test('a retry binds to a first task by the models it ran on (R10-8 M17)', (t) => {
+  const EFFORTLESS = 'claude-haiku-4-5-20251001';
+  // The first task asked for `version` and ran on `model` at `effort`; the retry is the same work again.
+  const retry = (version, model, effort) => {
+    const f = ladder(t);
+    const task = extractionTask(f);
+    const models = { expectedResolvedModel: version };
+    const first = registerAs(f, { ...task, models });
+    runOn(first, { launched: model, rows: [{ model, effort }] });
+    const recovery = { of: first.registered.taskId, cause: 'context-missing' };
+    return () => registerAs(f, { ...task, models, recovery });
+  };
+  const own = ROLE_EFFORT.knu_explorer_xhigh;
+  const other = otherEffort('knu_explorer_xhigh');
+  for (const version of [undefined, EFFORTLESS]) {
+    assert.throws(retry(version, EFFORT_HAIKU, other), /recovery-not-ran/u, 'at another effort');
+    assert.throws(retry(version, EFFORT_HAIKU, null), /recovery-not-ran/u, 'without an effort');
+    assert.equal(
+      taskInputOf(retry(version, EFFORT_HAIKU, own)()).recovery.step,
+      0,
+      'at its effort',
+    );
+    assert.equal(taskInputOf(retry(version, EFFORTLESS, null)()).recovery.step, 0, 'no effort');
+  }
+});
+
 // ---- The review index (OSS-RL P11, umbrella D-OSS-42): registration names the tasks it wrote and found. ----
 const registryNames = (root) => {
   const base = join(realpathSync(root), '.artifacts/state/claude-native/review-tasks');
@@ -6371,8 +7828,13 @@ test('a registration names its own task and the older reviewer tasks without a n
   const f = setup(t, (g) => {
     planted = plantPacket(g.root, { settled: true });
   });
+  // A subject name is left only for a record the registry can read, which the planted one is not.
   const names = registryNames(f.root);
-  assert.equal(names.length, 3, names.join());
+  assert.equal(names.length, 4, names.join());
+  assert.ok(
+    names.some((name) => name.startsWith(`${f.registered.taskId}.subject.none.`)),
+    'the subject of the task just registered',
+  );
   // The names are written after the task record: a name written before it could not say what the record says.
   assert.ok(names.includes(`${f.registered.taskId}.none`), 'the task just registered');
   assert.ok(
@@ -6386,11 +7848,16 @@ test('a registration names its own task and the older reviewer tasks without a n
 });
 
 test('a registration ends the same when its names cannot be written (R11-3)', (t) => {
+  // Root writes into a directory without the write permission, so the case cannot be made there.
+  if (process.getuid?.() === 0) return t.skip('needs a user the directory mode holds back');
+  let index;
   const f = setup(t, (g) => {
-    const registry = join(realpathSync(g.root), '.artifacts/state/claude-native');
-    mkdirSync(registry, { recursive: true });
-    writeFileSync(join(registry, 'review-tasks'), '');
+    index = join(realpathSync(g.root), '.artifacts/state/claude-native/review-tasks');
+    mkdirSync(index, { recursive: true });
+    chmodSync(index, 0o500);
   });
+  chmodSync(index, 0o700);
+  assert.deepEqual(registryNames(f.root), [], 'no name could be written');
   assert.ok(existsSync(join(f.registered.evidenceDirectory, 'task.json')));
   assert.deepEqual(handle(f), {});
   const { reviewId } = plantPacket(f.root);

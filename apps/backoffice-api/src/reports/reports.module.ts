@@ -1,10 +1,4 @@
 import { Module } from '@nestjs/common';
-import {
-  accountSessionEndChannel,
-  accountSessionEndSignal,
-  type SessionEndSignal,
-} from '@repo/account-data-access';
-import { notificationOutboxChannel } from '@repo/notifications-data-access';
 import { AdminAuditWriter } from '../audit/admin-audit-writer.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { TargetViewAudit } from '../audit/target-view-audit.js';
@@ -12,14 +6,12 @@ import {
   BACKOFFICE_SETTINGS,
   type BackofficeSettings,
 } from '../platform/config/backoffice-settings.js';
-import {
-  BackofficeRuntimePrisma,
-  splitConnectionUrl,
-} from '../platform/database/backoffice-prisma.js';
+import { BackofficeRuntimePrisma } from '../platform/database/backoffice-prisma.js';
 import { BackofficeLogger } from '../platform/observability/backoffice-logger.js';
 import { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
 import { IntervalJob } from '../platform/observability/interval-job.js';
 import { Clock } from '../platform/time/clock.js';
+import { memberSignals } from '../sanctions/member-notices.js';
 import { DUE_CONTENT_DELETIONS_INTERVAL_MS, DueContentDeletions } from './due-content-deletions.js';
 import { ENDED_SUSPENSIONS_INTERVAL_MS, EndedSuspensions } from './ended-suspensions.js';
 import { EnforcementJobReporter } from './enforcement-job-reporter.js';
@@ -48,13 +40,7 @@ class DueContentDeletionsJob extends IntervalJob {}
         targetViews: TargetViewAudit,
         clock: Clock,
         settings: BackofficeSettings,
-      ) =>
-        new ReportsService(prisma, audit, targetViews, clock, {
-          sessionEnd: sessionEndSignal(settings),
-          outboxChannel: notificationOutboxChannel(
-            splitConnectionUrl(settings.database.runtimeUrl).schema,
-          ),
-        }),
+      ) => new ReportsService(prisma, audit, targetViews, clock, memberSignals(settings)),
       inject: [
         BackofficeRuntimePrisma,
         AdminAuditWriter,
@@ -75,7 +61,7 @@ class DueContentDeletionsJob extends IntervalJob {}
         prisma: BackofficeRuntimePrisma,
         reporter: EnforcementJobReporter,
         settings: BackofficeSettings,
-      ) => new EndedSuspensions(prisma, sessionEndSignal(settings), reporter),
+      ) => new EndedSuspensions(prisma, memberSignals(settings).sessionEnd, reporter),
       inject: [BackofficeRuntimePrisma, EnforcementJobReporter, BACKOFFICE_SETTINGS],
     },
     {
@@ -107,10 +93,3 @@ class DueContentDeletionsJob extends IntervalJob {}
   ],
 })
 export class ReportsModule {}
-
-/** Where the user API that holds the member's open connections listens, by the schema of this database. */
-function sessionEndSignal(settings: BackofficeSettings): SessionEndSignal {
-  return accountSessionEndSignal(
-    accountSessionEndChannel(splitConnectionUrl(settings.database.runtimeUrl).schema),
-  );
-}

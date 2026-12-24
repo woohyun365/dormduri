@@ -150,3 +150,58 @@ export async function deleteHiddenContent(
   }
   return true;
 }
+
+export interface RestoredContent extends MeasuredText {
+  readonly id: string;
+  readonly targetUserId: string;
+}
+
+/**
+ * Shows a hidden text to other members again, with the copies the measure hid. A text the writer changed meanwhile shows
+ * as it is now, and one that another measure hides stays hidden: only the marks of this measure go.
+ */
+export async function restoreContent(
+  tx: ContentMeasureClient,
+  input: {
+    readonly id: string;
+    /** Why, in the operator's words. The member does not see it. */
+    readonly reason: string;
+    readonly operatorAuditEventId: string;
+    readonly now: Date;
+  },
+): Promise<RestoredContent> {
+  const { id, reason, operatorAuditEventId, now } = input;
+  const { count } = await tx.contentMeasure.updateMany({
+    where: { id, status: 'HIDDEN' },
+    data: {
+      status: 'RESTORED',
+      closedAt: now,
+      restoreReason: reason,
+      restoreAuditEventId: operatorAuditEventId,
+    },
+  });
+  const measure = await tx.contentMeasure.findUnique({
+    where: { id },
+    select: { id: true, targetUserId: true, targetType: true, targetId: true, hiddenAt: true },
+  });
+  if (!measure) throw new SafetyStateError('CONTENT_MEASURE_NOT_FOUND');
+  if (count !== 1) throw new SafetyStateError('CONTENT_MEASURE_CLOSED');
+  const { hiddenAt, ...restored } = measure;
+  const { targetType, targetId } = restored;
+  if (targetType === 'SEASON_PROFILE_INTRO') {
+    await tx.seasonParticipantProfile.updateMany({
+      where: { participantId: targetId, introHiddenAt: hiddenAt },
+      data: { introHiddenAt: null, updatedAt: now },
+    });
+    await tx.seasonParticipantProfileHistory.updateMany({
+      where: { participantId: targetId, introHiddenAt: hiddenAt },
+      data: { introHiddenAt: null },
+    });
+  } else {
+    await tx.matchRequest.updateMany({
+      where: { id: targetId, noteHiddenAt: hiddenAt },
+      data: { noteHiddenAt: null },
+    });
+  }
+  return restored;
+}

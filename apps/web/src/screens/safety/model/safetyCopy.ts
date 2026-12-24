@@ -38,6 +38,7 @@ export const recordsCopy = {
   },
   active: '진행 중',
   over: '끝남',
+  closures: { REVOKED: '취소됨', REPLACED: '바뀜', RESTORED: '취소됨' },
   received: (when: string) => `${when} 접수`,
   from: (start: string) => `${start}부터`,
   period: (start: string, end: string) => `${start} ~ ${end}`,
@@ -102,6 +103,12 @@ export const measureDetailCopy = {
   season: '시즌',
   period: '기간',
   basis: '근거',
+  closure: '운영팀 처리',
+  closures: {
+    REVOKED: '운영팀이 이 조치를 취소했어요.',
+    REPLACED: '운영팀이 이 조치를 다른 조치로 바꿨어요. 새 조치는 기록에서 볼 수 있어요.',
+    RESTORED: '운영팀이 조치를 취소하고 가린 글을 다시 보이게 했어요.',
+  },
   appeal: {
     hint: '조치에 동의하지 않으면 이의 신청을 남길 수 있어요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드려요.',
     action: '이의 신청',

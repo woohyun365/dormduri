@@ -5,6 +5,7 @@ import {
   loginPasskeyRequestSchema,
   accessRequestApproveRequestSchema,
   accessRequestSchema,
+  backofficeUserDetailQuerySchema,
   legalDraftDiscardRequestSchema,
 } from '@repo/shared/backoffice';
 import { bffMutation, type BffRouteContext } from './mutation-route';
@@ -110,6 +111,15 @@ const saveDraft = bffMutation({
   response: null,
 });
 
+const readMeasures = bffMutation({
+  upstream: ({ userId }) => `/users/${userId}/sanctions`,
+  upstreamMethod: 'GET',
+  params: ['userId'],
+  access: 'session',
+  body: backofficeUserDetailQuerySchema,
+  response: accessRequestSchema,
+});
+
 const logout = bffMutation({
   upstream: '/auth/logout',
   access: 'session',
@@ -171,6 +181,22 @@ describe('bffMutation', () => {
     expect(String(url)).toBe(`${API}/legal/drafts/${ID}`);
     expect(init?.method).toBe('PUT');
     expect(JSON.parse(String(init?.body))).toEqual({ revision: 3 });
+  });
+
+  it('sends the body of a GET upstream as its query, only as the schema reads it', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, ACCESS_REQUEST));
+    const read = (body: unknown) =>
+      readMeasures(post(`/api/users/${ID}/sanctions`, { cookie: 'session-token', body }), {
+        params: Promise.resolve({ userId: ID }),
+      });
+    expect((await read({ purpose: 'REPORT_REVIEW' })).status).toBe(200);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe(`${API}/users/${ID}/sanctions?purpose=REPORT_REVIEW`);
+    expect(init?.method).toBe('GET');
+    expect(init?.body).toBeUndefined();
+    expect((await read({ purpose: 'CURIOSITY' })).status).toBe(400);
+    expect((await read({ purpose: 'REPORT_REVIEW', userId: 'x' })).status).toBe(400);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('passes an upstream refusal through and clears the cookie when the session ended', async () => {

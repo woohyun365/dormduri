@@ -43,7 +43,15 @@ export async function runRetentionRequestTask(
       break;
     }
     try {
-      await inSerializableRetentionTransaction(worker, (tx) => task.handle({ tx, now, id }));
+      const preparation = task.prepare && {
+        prepared: await task.prepare({
+          id,
+          read: (work) => inRetentionBatchTransaction(worker, work),
+        }),
+      };
+      await inSerializableRetentionTransaction(worker, (tx) =>
+        task.handle({ tx, now, id, ...preparation }),
+      );
       handledCount += 1;
     } catch (error) {
       failedCount += 1;

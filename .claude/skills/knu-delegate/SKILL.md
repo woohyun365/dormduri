@@ -21,7 +21,6 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
   "role": "knu_explorer",
   "profileId": "bounded-standard",
   "selectionBasisRef": "plan:example/delegate",
-  "expectedResolvedModel": "claude-sonnet-5-6",
   "kind": "extract",
   "impactRisk": "low",
   "complexity": "bounded",
@@ -48,6 +47,8 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 ```
 
 - 역할·profile·모델 조합은 adapter의 routine 표에서 `관측` 행만 고릅니다. Effort는 역할 파일이 정하므로 역할로 고릅니다.
+  모델 판은 적지 않습니다. 특정 판을 요청할 때만 `expectedResolvedModel`에 ID를 적고, 그 판의 결과만 쓸 측정이면 `exactModel: true`를
+  더합니다. 실제로 쓴 모델은 정산 출력 `modelUse`에 남습니다.
 
   | 작업                                        | 역할                 | Profile              | 모델·effort | 상태 | 분류 preset                                                                 |
   | ------------------------------------------- | -------------------- | -------------------- | ----------- | ---- | --------------------------------------------------------------------------- |
@@ -124,7 +125,7 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 ## 2. 등록과 호출
 
 - `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native prepare --spec <absolute-spec-path>)`
-- 출력의 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`)을 **그대로** Agent 도구 입력으로 씁니다. 짧은
+- 출력의 전체 `invocation`(`subagent_type`·`description`·`prompt`와, 들어 있으면 `model`)을 **그대로** Agent 도구 입력으로 씁니다. 짧은
   `agentInput`(marker 한 줄, hook이 prompt를 주입)도 출력에 남지만 기본 경로가 아닙니다. 등록은 권한 승인이 아닙니다.
 - `prepare`는 결과 JSON 하나를 stdout에 씁니다. 결과를 만들지 못한 오류(거부한 spec `invalid prepare spec: <사유>`, 읽을 수
   없는 spec, 등록 거부)는 거부 JSON 없이 stdout이 비고 stderr 한 줄과 exit 1입니다.
@@ -134,8 +135,9 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 
 ## 3. 실패 복구
 
-[Recovery](../../../docs/development/agent-workflows/adapters/claude-code.md#recovery)를 따릅니다. 같은 task는 다시 호출할 수 없고
-재시도는 한 번입니다. 실행·관측된 task는 `release`하지 않고 정산합니다. `release`한 task는 결속 재시도의 1차가 될 수
+[Recovery](../../../docs/development/agent-workflows/adapters/claude-code.md#recovery)를 따릅니다. Child가 시작한 task는 다시 호출할 수 없고
+재시도는 한 번입니다. 거부되어 child 없이 끝난 호출은
+[registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md#일반-interactive-auto-세션)대로 같은 task를 다시 부릅니다. 실행·관측된 task는 `release`하지 않고 정산합니다. `release`한 task는 결속 재시도의 1차가 될 수
 없습니다(`recovery-not-ran`). 관측 없이 끝난 task는 child 종료를 확인한 뒤
 `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --ended)`로 닫고 새로 `prepare`합니다.
 등록했지만 Agent를 호출하지 않은 task(`attempt.json` 없음)는
@@ -155,12 +157,11 @@ child도 `attempt.json`이 없으므로 child가 실행되지 않았음을 먼�
 
 아래는 1단계 재시도(Sonnet high → Opus high)에서 위 template에 덮어쓸 필드만 보인 예입니다. 1단계 위의 단계는 없습니다.
 `bounded-extraction`(`knu_explorer_xhigh`, Haiku xhigh)의
-1단계는 `profileId`를 `bounded-standard`로, `expectedResolvedModel`을 Sonnet ID로 바꾸고 `role`은 그대로 둡니다(Sonnet xhigh).
+1단계는 `profileId`를 `bounded-standard`로 바꾸고 `role`은 그대로 둡니다(Sonnet xhigh).
 
 ```json
 {
   "profileId": "complex-critical",
-  "expectedResolvedModel": "claude-opus-5-6",
   "recovery": { "of": "<failed first taskId>", "cause": "result-error" }
 }
 ```

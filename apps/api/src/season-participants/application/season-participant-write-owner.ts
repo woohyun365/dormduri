@@ -70,6 +70,7 @@ export function createSeasonParticipantWriteOwner(deps: SeasonParticipantUseCase
     backfillCurrentSeasonParticipants: backfillOwner.backfillCurrentSeasonParticipants,
     deregisterCurrentSeasonParticipation:
       deregistrationCommand.deregisterCurrentSeasonParticipation,
+    deregisterRestrictedMember: deregistrationCommand.deregisterRestrictedMember,
   };
 }
 
