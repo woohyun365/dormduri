@@ -1,4 +1,12 @@
-import { Controller, Get, Header, HttpStatus, Optional, Res, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  NotFoundException,
+  Optional,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { Public } from '../../../auth/access/auth-access.decorator.js';
 import { DEFAULT_METRICS_ROUTE } from '../observability.config.js';
@@ -21,9 +29,8 @@ export class MetricsController {
   @Header('Cache-Control', 'no-store')
   async scrape(@Res({ passthrough: true }) response: unknown): Promise<string> {
     if (this.scrapeGate?.refuses()) {
-      // An expected answer during a deployment. Thrown, it would reach the error log and Sentry on every deployment.
-      this.adapterHost.httpAdapter.status(response, HttpStatus.SERVICE_UNAVAILABLE);
-      return '';
+      // Every deployment refuses scrapes. A 5xx would count each one as a server error in the logs, Sentry and the 5xx alert.
+      throw new NotFoundException();
     }
     const metrics = await this.registry.metrics();
     this.adapterHost.httpAdapter.setHeader(

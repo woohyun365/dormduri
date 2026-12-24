@@ -32,7 +32,7 @@ const server = http.createServer((request, response) => {
   if (request.url === '/health/ready') return json(response, 200, { status: 'ok' });
   if (request.url === '/internal/metrics') {
     if (request.headers.authorization !== `Bearer ${token}`) return json(response, 401, {});
-    response.writeHead(held ? 200 : 503);
+    response.writeHead(held ? 200 : 404);
     return response.end(held ? 'api_background_job_lock_held 1\n' : '');
   }
   const answer = () =>

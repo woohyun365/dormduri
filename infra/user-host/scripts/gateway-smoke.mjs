@@ -5,7 +5,7 @@
 // - 9480: 허용 /32에서 맞는 Bearer token일 때만 Loki push·remote write가 upstream에 닿고 Authorization은 넘기지 않는다. 다른 주소는
 //   403, token이 틀리면 401, 다른 경로 404, POST 밖 method는 거부, 4 MiB를 넘는 본문 413. key가 없는 include는 모두 403.
 // - 9482: 관측 network에서 온 API scrape만 api에 닿고 Authorization을 그대로 넘긴다. 다른 network에서 오면 403.
-//   API가 둘 뜬 배포 동안에는 작업을 쥐지 않은 API가 503으로 거절하므로, 그 API로 간 scrape도 다른 API의 답을 받는다.
+//   API가 둘 뜬 배포 동안에는 작업을 쥐지 않은 API가 404로 거절하므로, 그 API로 간 scrape도 다른 API의 답을 받는다.
 // - 접속 log에 주소가 없다.
 // 이름에 PID·시각을 붙이고 끝나면 이 실행이 만든 container·network만 지운다.
 import { spawnSync } from 'node:child_process';
@@ -131,7 +131,7 @@ export const GATEWAY_CASES = Object.freeze([
     status: 200,
     upstream: { port: 4000, authorization: 'Bearer scrape-token' },
   },
-  // Docker DNS gives all three `api` containers: the one that answers, one that refuses the scrape (503) and one that does not
+  // Docker DNS gives all three `api` containers: the one that answers, one that refuses the scrape (404) and one that does not
   // listen yet. Without the next upstream about two of three requests fail.
   ...Array.from({ length: 8 }, (_, index) => ({
     name: `api-scrape-past-other-apis-${index + 1}`,
@@ -216,7 +216,7 @@ for (const port of [3100, 9090, 4000]) {
 }
 `;
 const REFUSING_API = `
-require('node:http').createServer((req, res) => { res.writeHead(503); res.end(); }).listen(4000, '0.0.0.0');
+require('node:http').createServer((req, res) => { res.writeHead(404); res.end(); }).listen(4000, '0.0.0.0');
 `;
 // A new API while it starts: the container is up and nothing listens on its port.
 const SILENT_API = 'setInterval(() => {}, 60_000);';

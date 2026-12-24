@@ -36,7 +36,7 @@ metric이다.
 - 넘기기: `SIGUSR2`를 받은 API는 새 실행을 막고, 도는 실행이 모두 끝난 뒤 잠금을 풀고, 90초 동안 다시 묻지 않는다. 시간이 지났다고 먼저
   풀지 않는다. 요청은 계속 받는다. NestJS의 종료 hook은 따로 정하지 않으면 `SIGUSR2`에도 app을 닫으므로 `listenToProcessSignals`가 그
   signal만 뺀다. 이 동작이 image에 있다는 표지가 `apps/api/docker/Dockerfile`의 label이고, 배포가 그 표지를 보고 순서를 고른다.
-- 다른 API가 잠금을 쥔 것을 확인했거나 잠금을 넘긴 API는 인증을 통과한 `/internal/metrics`에 503을 답한다. 관측 gateway가 503이면 다른
+- 다른 API가 잠금을 쥔 것을 확인했거나 잠금을 넘긴 API는 인증을 통과한 `/internal/metrics`에 404를 답한다. 관측 gateway가 404면 다른
   API로 넘기므로 작업 metric이 한 process의 것으로 이어진다. 잠금 상태를 모를 때(DB에 닿지 않음)는 그대로 답한다.
 - 남는 한계: 쥔 연결이 조용히 끊기면 API가 그것을 알 때까지(ping 간격 30초와 제한 10초) 새 실행을 시작할 수 있고, DB는 그보다 먼저(약 31초)
   잠금을 풀 수 있다. 그 사이 다른 API가 쥐면 겹칠 수 있으므로 새 작업도 겹쳐 돌아 결과가 틀리지 않게 만든다(조건부 update, claim).

@@ -1,11 +1,13 @@
-import { HttpAdapterHost } from '@nestjs/core';
+import { HttpAdapterHost, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import { AUTH_ACCESS_METADATA_KEY } from '../../../auth/access/auth-access.decorator.js';
 import { ApiExceptionFilter } from '../../http/api-exception.filter.js';
 import { createHttpAdapter } from '../../http/http-adapter.js';
+import { RequestLoggingInterceptor } from '../logging/request-logging.interceptor.js';
 import { setServerErrorReporter } from '../sentry/server-error-reporter.js';
+import { HttpMetricsInterceptor } from './http-metrics.interceptor.js';
 import { MetricsAuthGuard } from './metrics-auth.guard.js';
 import { MetricsScrapeGate } from './metrics-scrape-gate.service.js';
 import { MetricsController } from './metrics.controller.js';
@@ -83,7 +85,7 @@ describe('MetricsController', () => {
     expect(getContentType).not.toHaveBeenCalled();
   });
 
-  it('answers 503 without collecting or reporting an error while another instance owns the answer', async () => {
+  it('answers 404 without collecting or recording a server error while another instance owns the answer', async () => {
     const metrics = vi.fn(() => Promise.resolve('api_up 1\n'));
     const gate = new MetricsScrapeGate();
     let refuses = true;
@@ -103,15 +105,19 @@ describe('MetricsController', () => {
       .compile();
     const app = module.createNestApplication(createHttpAdapter(false), { logger: false });
     const write = vi.fn();
-    const recordException = vi.fn();
+    const httpMetrics = {
+      recordException: vi.fn(),
+      recordRequest: vi.fn(),
+      startRequest: () => () => undefined,
+    };
     const reportToSentry = vi.fn();
     setServerErrorReporter(reportToSentry);
     app.useGlobalFilters(
-      new ApiExceptionFilter(
-        { write } as never,
-        { recordException } as never,
-        app.get(HttpAdapterHost),
-      ),
+      new ApiExceptionFilter({ write } as never, httpMetrics as never, app.get(HttpAdapterHost)),
+    );
+    app.useGlobalInterceptors(
+      new RequestLoggingInterceptor({ write } as never, new Reflector()),
+      new HttpMetricsInterceptor(httpMetrics as never, new Reflector()),
     );
 
     try {
@@ -120,12 +126,14 @@ describe('MetricsController', () => {
       const scrape = () => fetch(`http://127.0.0.1:${port}/internal/metrics`);
 
       const refused = await scrape();
-      expect(refused.status).toBe(503);
-      await expect(refused.text()).resolves.toBe('');
+      expect(refused.status).toBe(404);
       expect(metrics).not.toHaveBeenCalled();
-      // A deployment refuses scrapes by design, so none of them is an error to look into.
-      expect(write).not.toHaveBeenCalled();
-      expect(recordException).not.toHaveBeenCalled();
+      // A deployment refuses scrapes by design, so none of them may look like a server error.
+      await vi.waitFor(() => expect(httpMetrics.recordRequest).toHaveBeenCalledOnce());
+      expect(httpMetrics.recordRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ statusCode: 404 }),
+      );
+      expect(write.mock.calls.map(([level]) => level as string)).toEqual(['info', 'warn']);
       expect(reportToSentry).not.toHaveBeenCalled();
 
       refuses = false;

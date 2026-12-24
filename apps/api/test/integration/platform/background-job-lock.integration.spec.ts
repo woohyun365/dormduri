@@ -130,7 +130,7 @@ describe('background job lock integration', () => {
     expect((await scrape(first).expect(200)).text).toMatch(
       /^api_background_job_lock_held\{[^}]*\} 1$/mu,
     );
-    await scrape(second).expect(503);
+    await scrape(second).expect(404);
   });
 
   it('keeps one lock per schema of the same database', async () => {
@@ -169,7 +169,7 @@ describe('background job lock integration', () => {
 
     finishSweep();
     await handedOver;
-    await scrape(first).expect(503);
+    await scrape(first).expect(404);
     await vi.waitFor(
       async () =>
         expect(await jobsThatRan(second)).toEqual([
