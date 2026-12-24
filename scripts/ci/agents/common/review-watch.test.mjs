@@ -3,6 +3,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -10,11 +11,14 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+
+import { claudeReviewInputs } from '../../../agents/claude/native-session.mjs';
 
 // OSS-RL P8 8b R8b-3: the watch that runs beside a review. It hashes the files it is given and nothing else, and a
 // listed file that changes is named with its time and makes the exit 1.
@@ -148,23 +152,45 @@ test('the watch does not report its own output file, listed or not (R8b-3)', asy
 
 test('the read paths of a review inputs manifest are compared with the digests it holds (R8b-3)', async (t) => {
   const root = fixture(t);
-  mkdirSync(join(root, 'copies'));
-  writeFileSync(join(root, 'copies/c.md'), 'copy\n');
+  writeFileSync(join(root, '.gitignore'), 'records/\n');
+  for (const directory of ['records/unit', 'records/copies'])
+    mkdirSync(join(root, directory), { recursive: true });
+  writeFileSync(join(root, 'records/unit/plan.md'), 'plan\n');
+  writeFileSync(join(root, 'records/unit/run.sh'), 'run\n', { mode: 0o755 });
+  symlinkSync('plan.md', join(root, 'records/unit/link.md'));
+  writeFileSync(join(root, 'records/copies/c.md'), 'copy\n');
+  // The digests come from the code that registers a review: mode and bytes of a file, the text of a link.
+  const files = claudeReviewInputs(root, ['records/unit']);
+  const copy = claudeReviewInputs(root, ['records/copies'])['records/copies/c.md'];
+  assert.equal(Object.keys(files).length, 3);
+  assert.notEqual(files['records/unit/plan.md'], digest('plan\n'));
   const value = {
     schema: 'claude-review-inputs/v2',
-    files: { 'a.md': digest('a\n') },
-    copies: { 'copies/c.md': { original: 'other.md', digest: digest('copy\n') } },
+    files,
+    copies: { 'records/copies/c.md': { original: 'other.md', digest: copy } },
   };
-  const same = await watch(root, manifest(root, value));
-  assert.equal(same.code, 0, same.stderr);
-  assert.equal(same.record.files, 2);
-  rmSync(join(root, 'out/done'));
+  const again = async (args = []) => {
+    rmSync(join(root, 'out/done'), { force: true });
+    return watch(root, [...manifest(root, value), ...args]);
+  };
+  // A path the manifest holds keeps that digest when it is named too.
+  const same = await again(['records/unit/plan.md', 'a.md']);
+  assert.equal(same.code, 0, `${same.stdout}${same.stderr}`);
+  assert.equal(same.record.files, 5);
   // Changed after the registration and before the watch began.
-  writeFileSync(join(root, 'copies/c.md'), 'edited\n');
-  const late = await watch(root, manifest(root, value));
+  writeFileSync(join(root, 'records/copies/c.md'), 'edited\n');
+  const late = await again();
   assert.equal(late.code, 1, late.stderr);
-  assert.deepEqual(changed(late), ['copies/c.md']);
-  assert.equal(late.record.changes[0].from, digest('copy\n'));
+  assert.deepEqual(changed(late), ['records/copies/c.md']);
+  assert.equal(late.record.changes[0].from, copy);
+  chmodSync(join(root, 'records/unit/run.sh'), 0o644);
+  rmSync(join(root, 'records/unit/link.md'));
+  symlinkSync('run.sh', join(root, 'records/unit/link.md'));
+  assert.deepEqual(changed(await again()), [
+    'records/unit/link.md',
+    'records/unit/run.sh',
+    'records/copies/c.md',
+  ]);
 });
 
 test('the time limit and a signal end the watch with its record (R8b-3)', async (t) => {

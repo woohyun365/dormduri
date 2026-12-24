@@ -91,13 +91,13 @@ const planStep = (value, fields = {}) => ({
   ...fields,
 });
 
-function start(root, spec, { out = '.artifacts/r1', header = HEADER } = {}) {
+function start(root, spec, { out = '.artifacts/r1', header = HEADER, env = ENV } = {}) {
   assert.ok(existsSync(tool), 'R8b-1: scripts/agents/common/review-runner.mjs is not there');
   writeFileSync(join(root, '.artifacts/spec.json'), JSON.stringify({ runner: 'parent', ...spec }));
   const child = spawn(
     process.execPath,
     [tool, '--spec', '.artifacts/spec.json', '--header', header, '--out', out],
-    { cwd: root, env: ENV, stdio: ['ignore', 'pipe', 'pipe'] },
+    { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] },
   );
   const text = { stdout: '', stderr: '' };
   child.stdout.on('data', (data) => (text.stdout += data));
@@ -425,6 +425,15 @@ test('reuse takes a finished log of the same header and command and refuses any 
   assert.deepEqual(second.evidence.records[0].outputPaths, ['.artifacts/r1/good.log']);
   assert.equal(second.read('good.log'), null);
   assert.equal(first.read('good.log'), before);
+  // The record names the node its log names, not the one of this run.
+  const note = first.read('note.log');
+  writeFileSync(join(root, '.artifacts/r1/note.log'), note.replace(/^v.*$/mu, 'v1.2.3'));
+  const older = await run(root, [good({ reuse }), print('note', 'a', { trace: true, reuse })], {
+    out: '.artifacts/r7',
+  });
+  assert.equal(older.code, 0, `${older.stdout}${older.stderr}`);
+  assert.match(older.evidence.records[0].environment, /^node v\d+\.\d+\.\d+, /u);
+  assert.match(older.evidence.records[1].environment, /^node v1\.2\.3, /u);
   const refusedRun = async (out, step, options = {}) => {
     const refused = await run(root, [step, print('own', 'a')], { out, ...options });
     assert.equal(refused.code, 1, refused.stdout);
@@ -545,6 +554,126 @@ test('a signal stops the running step, gives the lock back and writes no evidenc
   assert.equal(result.evidence, null);
   assert.equal(result.read('next.log'), null);
   assert.ok(!existsSync(join(root, '.artifacts/lock')));
+});
+
+const until = async (condition) => {
+  const end = Date.now() + 30_000;
+  while (!condition()) {
+    assert.ok(Date.now() < end, 'the run never came to the awaited point');
+    await new Promise((done) => setTimeout(done, 5));
+  }
+};
+const running = (pid) => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
+const DEAF = "process.on('SIGTERM', () => {});";
+const stopped = (result) => {
+  assert.equal(result.code, 130, `${result.stdout}${result.stderr}`);
+  assert.deepEqual(result.problems, []);
+  assert.equal(result.evidence, null);
+};
+
+test('a signal while a step waits for the lock starts no step and takes no lock (R8b-1)', async (t) => {
+  for (const given of [false, true]) {
+    const root = fixture(t);
+    const lock = join(root, '.artifacts/lock');
+    mkdirSync(lock);
+    const { child, ended } = start(root, {
+      steps: [print('held', 'a', { lock: true }), print('next', 'b')],
+      lock: lockOf(root, { pollSeconds: 15 }),
+    });
+    await until(() => existsSync(join(root, '.artifacts/r1')));
+    // The other session gives the lock back in the same moment.
+    if (given) rmSync(lock, { recursive: true });
+    child.kill('SIGTERM');
+    const result = await ended;
+    stopped(result);
+    assert.equal(result.read('held.log'), null, 'the step that waited');
+    assert.equal(result.read('next.log'), null, 'the step after it');
+    assert.equal(existsSync(lock), !given);
+  }
+});
+
+test('a signal while the ready command runs gives the lock back and starts no step (R8b-1)', async (t) => {
+  const root = fixture(t);
+  const ready = [
+    'node',
+    '-e',
+    `${DEAF} require('node:fs').writeFileSync('.artifacts/ready', ''); setTimeout(() => process.exit(0), 300)`,
+  ];
+  const { child, ended } = start(root, {
+    steps: [print('held', 'a', { lock: true })],
+    lock: lockOf(root, { ready }),
+  });
+  await until(() => existsSync(join(root, '.artifacts/ready')));
+  child.kill('SIGTERM');
+  const result = await ended;
+  stopped(result);
+  assert.equal(result.read('held.log'), null);
+  assert.ok(!existsSync(join(root, '.artifacts/lock')));
+});
+
+test('a stopped step gives the lock back once every process it started has ended (R8b-1)', async (t) => {
+  const root = fixture(t);
+  // The child ignores SIGTERM and outlives the command, which ends on it.
+  const deaf = `${DEAF} require('node:fs').writeFileSync('.artifacts/pid', String(process.pid)); setInterval(() => {}, 1000)`;
+  const parent = `require('node:child_process').spawn('node', ['-e', ${JSON.stringify(deaf)}], { stdio: 'ignore' }); setInterval(() => {}, 1000)`;
+  const pidFile = join(root, '.artifacts/pid');
+  for (const [out, seconds] of [
+    ['.artifacts/r1', 60],
+    ['.artifacts/r2', 2],
+  ]) {
+    rmSync(pidFile, { force: true });
+    const step = { id: 'slow', command: ['node', '-e', parent], timeoutSeconds: seconds };
+    const { child, ended } = start(
+      root,
+      { steps: [{ ...step, result: [], lock: true }], lock: lockOf(root) },
+      { out },
+    );
+    await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8') !== '');
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    t.after(() => running(pid) && process.kill(pid, 'SIGKILL'));
+    if (seconds === 60) child.kill('SIGTERM');
+    await until(() => !existsSync(join(root, '.artifacts/lock')));
+    assert.equal(running(pid), false, `${out}: the child outlived the lock`);
+    const result = await ended;
+    if (seconds === 60) stopped(result);
+    else assert.deepEqual(result.problems, ['timed-out slow']);
+  }
+});
+
+test('a signal while runner-log-check runs leaves no evidence (R8b-1)', async (t) => {
+  const root = fixture(t);
+  await run(root, [good({ label: 'suite' })]);
+  const carry = {
+    evidence: '.artifacts/r1/runner-evidence.json',
+    record: 'node --test --test-reporter=spec good.test.mjs (suite)',
+    reviewId: '48312215-a69789d4',
+  };
+  // A node on PATH that never ends the check.
+  mkdirSync(join(root, '.artifacts/bin'));
+  const node = [
+    '#!/bin/sh',
+    'case "$*" in *runner-log-check.mjs*) exec sleep 60 ;; esac',
+    `exec '${process.execPath}' "$@"`,
+    '',
+  ].join('\n');
+  writeFileSync(join(root, '.artifacts/bin/node'), node, { mode: 0o755 });
+  const { child, ended } = start(
+    root,
+    { steps: [print('own', 'a'), { id: 'carried', carry }] },
+    { out: '.artifacts/r2', env: { ...ENV, PATH: `${join(root, '.artifacts/bin')}:${ENV.PATH}` } },
+  );
+  await until(() => existsSync(join(root, '.artifacts/r2/runner-log-check.log')));
+  child.kill('SIGTERM');
+  const result = await ended;
+  stopped(result);
+  assert.equal(result.read('runner-evidence.own.json'), null);
+  assert.match(result.read('own.log'), /^exit=0$/mu);
 });
 
 test('a violation runner-log-check finds in the evidence fails the run (R8b-1)', async (t) => {

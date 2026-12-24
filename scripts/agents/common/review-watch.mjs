@@ -1,20 +1,31 @@
 // Review input watch: runs beside a review and reports the review's inputs that change while a reviewer reads them. It
 // hashes the files it is given and nothing else: the read paths of a review inputs manifest (`<reviewId>.inputs.json`,
 // its `files` keys and the pinned copies, its `copies` keys) and the files named on the command line. A manifest path is
-// compared with the digest the manifest holds, so a change between the registration and the start of the watch counts; a
-// named file is compared with its content at the start. The output file of the watch is never on the list.
+// compared with the digest the manifest holds, so a change between the registration and the start of the watch counts, and
+// by the definition the registration uses: the mode and the bytes of a file, the text of a link. A named file is compared
+// with its bytes at the start. A manifest holds ignored files only, so name the tracked files under review as well. The
+// output file of the watch is never on the list.
 // A change stays in the record when the file is put back later: the reviewer may have read it in between.
 // Rules and usage: docs/development/agent-workflows/adapters/claude-same-host-review.md
 //
 // Usage: node scripts/agents/common/review-watch.mjs --out <file> --seconds <limit> [--until <file>]...
 //          [--interval <seconds, default 5>] [--inputs <inputs.json>] [--root <repo>] [<file>...]
-// Ends when an --until file exists, at the time limit, or on SIGINT, SIGTERM or SIGHUP. Every change is one stdout line
+// Ends when an --until file exists (after one comparison when it is there at the start, so give each round a new one), at
+// the time limit, or on SIGINT, SIGTERM or SIGHUP. Every change is one stdout line
 // (`changed <time> <path>`) as it is seen, and --out holds the whole record as JSON.
 // Exit 0 = nothing changed, 1 = a listed file changed, 2 = input error (missing or unknown option, empty list, a named
 // file that is not there, a manifest that cannot be read). Input errors never count as unchanged.
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
@@ -31,14 +42,25 @@ const DIGEST = /^sha256:[0-9a-f]{64}$/u;
 const USAGE =
   'usage: review-watch --out <file> --seconds <limit> [--until <file>]... [--interval <seconds>] [--inputs <inputs.json>] [--root <repo>] [<file>...]';
 
-// The digest of a file, or null when there is no file to read.
-function digestOf(path) {
+const sha256 = (data) => `sha256:${createHash('sha256').update(data).digest('hex')}`;
+// Both digests are null when there is no file to read.
+const orNull = (digest) => (path) => {
   try {
-    return `sha256:${createHash('sha256').update(readFileSync(path)).digest('hex')}`;
+    return digest(path);
   } catch {
     return null;
   }
-}
+};
+const bytesDigest = orNull((path) => sha256(readFileSync(path)));
+// The digest a review inputs manifest holds (claude-same-host-review.md): the registration of the host writes it, and a
+// common script imports no host module, so the definition is repeated here and the test compares the two.
+const inputDigest = orNull((path) => {
+  const stat = lstatSync(path);
+  const input = stat.isSymbolicLink()
+    ? { link: readlinkSync(path) }
+    : { mode: stat.mode & 0o777, bytes: sha256(readFileSync(path)) };
+  return sha256(JSON.stringify(input));
+});
 
 // The read paths of a review inputs manifest with the digests it holds.
 function manifestFiles(path) {
@@ -94,12 +116,12 @@ function rootOf(cwd, given) {
   }
 }
 
-// The watched files by absolute path: the name to report and the digest to compare with.
+// The watched files by absolute path: the name to report, the digest to compare with and how to read it again.
 function watchList({ cwd, root, out, inputs, named }) {
   const list = new Map();
   if (inputs)
     for (const [path, digest] of manifestFiles(resolve(cwd, inputs)))
-      list.set(resolve(root, path), { path, digest });
+      list.set(resolve(root, path), { path, digest, digestOf: inputDigest });
   for (const name of named) {
     const file = resolve(cwd, name);
     if (list.has(file) || file === out) continue;
@@ -107,7 +129,7 @@ function watchList({ cwd, root, out, inputs, named }) {
       throw new InputError(`${name}: no such file to watch`);
     const inside = relative(root, file);
     const path = inside.startsWith('..') || isAbsolute(inside) ? file : inside;
-    list.set(file, { path, digest: digestOf(file) });
+    list.set(file, { path, digest: bytesDigest(file), digestOf: bytesDigest });
   }
   list.delete(out);
   if (!list.size) throw new InputError(`no file to watch\n${USAGE}`);
@@ -146,7 +168,7 @@ export async function main(
     const compare = () => {
       const before = record.changes.length;
       for (const [file, entry] of list) {
-        const digest = digestOf(file);
+        const digest = entry.digestOf(file);
         if (digest === entry.digest) continue;
         const at = new Date().toISOString();
         record.changes.push({ path: entry.path, at, from: entry.digest, to: digest });

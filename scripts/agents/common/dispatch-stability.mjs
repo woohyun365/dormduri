@@ -35,18 +35,14 @@ const USAGE =
   'usage: dispatch-stability --board <file> --checkout <name> --out <file> [--seconds <n>] [--root <repo>]';
 
 // The lines of a board that carry a state: the session, the state and the checkout. The work column may hold a `|`, so
-// the checkout is the last column of a line with all of them.
+// the checkout is the last column of a line with all of them, when that column is a checkout name and not the time.
 export function boardLines(text) {
   return text.split('\n').flatMap((line) => {
     const columns = line.split('|').map((column) => column.trim());
     if (!STATES.includes(columns[1])) return [];
-    return [
-      {
-        session: columns[0],
-        state: columns[1],
-        checkout: columns.length < COLUMNS ? NO_CHECKOUT : columns.at(-1),
-      },
-    ];
+    const last = columns.at(-1);
+    const named = columns.length >= COLUMNS && CHECKOUT.test(last);
+    return [{ session: columns[0], state: columns[1], checkout: named ? last : NO_CHECKOUT }];
   });
 }
 

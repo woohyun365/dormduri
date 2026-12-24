@@ -100,6 +100,9 @@ test('a board line without a checkout column is the main checkout (R8b-2)', asyn
   const f = fixture(t, [...BOARD, 'old | writer-active | work | 2026-12-25 00:00']);
   assert.deepEqual(kinds(await check(f, { checkout: 'main' })), ['writer-active']);
   assert.deepEqual(kinds(await check(f, { checkout: 'slot-a' })), []);
+  // A `|` in the work column makes the line as long as one with a checkout: its last column is the time.
+  const longer = fixture(t, [...BOARD, 'old | writer-active | a | b | 2026-12-25 00:00']);
+  assert.deepEqual(kinds(await check(longer, { checkout: 'main' })), ['writer-active']);
 });
 
 for (const [name, kind, change] of [
