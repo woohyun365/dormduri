@@ -8,7 +8,7 @@ API는 상태 규칙을, 백오피스 API는 상태 규칙과 운영자 처리 �
 ## 공개 surface
 
 - `@repo/support-data-access` 하나(`src/index.ts`)만 export합니다.
-- `ticket-status.ts`: 회원 글·운영자 답변·해결·닫기가 허용되는 상태, 열린 상태 목록과 운영자가 답할 상태 목록, 자동 닫힘 대상 상태와 14일, 상태를 쓴 시각을 앞
+- `ticket-status.ts`: 회원 글·운영자 답변·해결·닫기가 허용되는 상태, 열린 상태 목록과 운영자가 답할 상태 목록, 자동 닫힘 대상 상태와 14일(답을 기다리는 이의는 닫지 않음), 상태를 쓴 시각을 앞
   값보다 늘 늦게 정하는 `nextStatusChangedAt`입니다.
 - `operator-actions.ts`: `replyToSupportTicket(tx, …)`과 `resolveSupportTicket(tx, …)`이 부르는 쪽 transaction 안에서 문의와 메시지를
   씁니다.

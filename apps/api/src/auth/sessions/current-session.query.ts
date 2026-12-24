@@ -100,10 +100,11 @@ export class CurrentSessionQuery {
   }
 
   /**
-   * The actor of a session by its id, judged like the HTTP guard (revoked, absolute expiry, deleted account,
-   * suspension or ban, reconsent gate) but without an access token. The realtime ticket consumption reads it on the
-   * instance that opens the socket (realtime platform plan D-RT3). A rejected session returns null; a member who owes
-   * reconsent comes back with `reconsentRequired` and the caller refuses them.
+   * The actor of a session by its id, judged by the session rules of the HTTP guard (revoked, absolute expiry, deleted
+   * account, reconsent gate) but without an access token. The realtime ticket consumption reads it on the instance that
+   * opens the socket (realtime platform plan D-RT3). A rejected session returns null, and so does a suspended or banned
+   * member, whose session the HTTP guard lets through to the routes marked for it (AU-R164). A member who owes reconsent
+   * comes back with `reconsentRequired` and the caller refuses them.
    */
   async resolveSessionActorContext(sessionId: string): Promise<ResolvedAuthActorContext | null> {
     const session = await this.repository.findAuthenticatedSessionById(sessionId);
