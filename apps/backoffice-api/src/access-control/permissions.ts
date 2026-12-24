@@ -39,6 +39,7 @@ const SUPPORT_PERMISSIONS: readonly BackofficePermission[] = [
   'admin:support:reply',
   'admin:report:read',
   'admin:report:decide',
+  'admin:sanction:decide',
   'admin:appeal:decide',
   'admin:user:read',
   'admin:user:session-end',

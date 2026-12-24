@@ -1,0 +1,253 @@
+import type { AdminAuditTargetType } from '@repo/database/enums';
+import { readMemberStanding } from '@repo/account-data-access';
+import { requestMemberWithdrawal } from '@repo/safety-data-access';
+import type {
+  BackofficeUserSanctionsResponse,
+  BackofficeViewPurpose,
+  DirectSanctionRequest,
+  MeasureCloseRequest,
+  MeasureCommandResponse,
+  NewMeasure,
+  RestrictedWithdrawalRequest,
+  RestrictedWithdrawalState,
+  SanctionReplaceRequest,
+} from '@repo/shared/backoffice';
+import { isRecentlyReauthenticated } from '../admin-identity/session/session-policy.js';
+import {
+  adminActor,
+  type AdminAuditWriter,
+  type AuditMetadata,
+} from '../audit/admin-audit-writer.js';
+import type { TargetViewAudit } from '../audit/target-view-audit.js';
+import type {
+  BackofficeRuntimePrisma,
+  BackofficeTransaction,
+} from '../platform/database/backoffice-prisma.js';
+import { transactionNow } from '../platform/database/transaction-now.js';
+import { BackofficeApiError } from '../platform/http/api-error.js';
+import type { AdminRequestSession } from '../platform/http/request-context.js';
+import type { Clock } from '../platform/time/clock.js';
+import { readCommandResult, readMemberMeasures } from './member-measures.js';
+import { notifyMembers, type MemberSignals } from './member-notices.js';
+import { refuseSafetyState } from './safety-state.js';
+import {
+  applyContentRestoration,
+  applyDirectSanction,
+  applySanctionReplacement,
+  applySanctionRevocation,
+  type MeasureContext,
+  type MeasureResult,
+} from './sanction-commands.js';
+import { restrictsAccount } from './sanction-steps.js';
+
+/** Who asks and what the audit row says of it. */
+interface AuditedCommand {
+  readonly session: AdminRequestSession;
+  readonly requestId: string;
+  readonly action:
+    | 'SANCTION_IMPOSE'
+    | 'SANCTION_REVOKE'
+    | 'SANCTION_REPLACE'
+    | 'CONTENT_MEASURE_RESTORE'
+    | 'USER_WITHDRAWAL_REQUEST';
+  readonly targetType: Extract<
+    AdminAuditTargetType,
+    'USER_ACCOUNT' | 'SANCTION' | 'CONTENT_MEASURE'
+  >;
+  readonly targetId: string;
+  readonly metadata?: AuditMetadata;
+  readonly reason?: string;
+}
+
+/**
+ * Measures without a report decision (README §16): one member's record of them, a measure taken, revoked, replaced or a
+ * text restored, and the withdrawal of a member who cannot sign in. A command appends its audit row and does everything
+ * else in one Serializable transaction, so of two operators on the same measure one gets `conflict` and writes nothing.
+ */
+export class SanctionsService {
+  constructor(
+    private readonly prisma: BackofficeRuntimePrisma,
+    private readonly audit: AdminAuditWriter,
+    private readonly targetViews: TargetViewAudit,
+    private readonly clock: Clock,
+    private readonly signals: MemberSignals,
+  ) {}
+
+  /** The member's record; the read is recorded in its transaction (operator-access.md OA-R12). */
+  memberMeasures(
+    session: AdminRequestSession,
+    userId: string,
+    purpose: BackofficeViewPurpose,
+    requestId: string,
+  ): Promise<BackofficeUserSanctionsResponse> {
+    return this.targetViews.open(this.prisma, async (tx, recordView) => {
+      const now = await transactionNow(tx);
+      const member = await readMemberStanding(tx, userId, now);
+      if (!member) throw new BackofficeApiError('not_found');
+      const record = await readMemberMeasures(tx, userId, member, now);
+      await recordView({
+        actor: { ...session, requestId },
+        targetType: 'USER_ACCOUNT',
+        targetId: userId,
+        purpose,
+      });
+      return record;
+    });
+  }
+
+  /** A suspension and a permanent ban ask for a passkey re-authentication; the other measures do not. */
+  async impose(
+    session: AdminRequestSession,
+    request: DirectSanctionRequest,
+    requestId: string,
+  ): Promise<MeasureCommandResponse> {
+    const { userId, measure } = request;
+    if (
+      restrictsAccount(measure) &&
+      !isRecentlyReauthenticated(session.reauthenticatedAt, this.clock.now())
+    ) {
+      throw new BackofficeApiError('reauthentication_required');
+    }
+    return this.runMeasure(
+      {
+        session,
+        requestId,
+        action: 'SANCTION_IMPOSE',
+        targetType: 'USER_ACCOUNT',
+        targetId: userId,
+        metadata: measureMetadata(measure),
+      },
+      (tx, context) => applyDirectSanction(tx, request, context),
+    );
+  }
+
+  revoke(
+    session: AdminRequestSession,
+    sanctionId: string,
+    { reason }: MeasureCloseRequest,
+    requestId: string,
+  ): Promise<MeasureCommandResponse> {
+    return this.runMeasure(
+      {
+        session,
+        requestId,
+        action: 'SANCTION_REVOKE',
+        targetType: 'SANCTION',
+        targetId: sanctionId,
+      },
+      (tx, context) => applySanctionRevocation(tx, { sanctionId, reason }, context),
+    );
+  }
+
+  replace(
+    session: AdminRequestSession,
+    sanctionId: string,
+    { reason, measure }: SanctionReplaceRequest,
+    requestId: string,
+  ): Promise<MeasureCommandResponse> {
+    return this.runMeasure(
+      {
+        session,
+        requestId,
+        action: 'SANCTION_REPLACE',
+        targetType: 'SANCTION',
+        targetId: sanctionId,
+        metadata: measureMetadata(measure),
+      },
+      (tx, context) => applySanctionReplacement(tx, { sanctionId, reason, measure }, context),
+    );
+  }
+
+  restore(
+    session: AdminRequestSession,
+    measureId: string,
+    { reason }: MeasureCloseRequest,
+    requestId: string,
+  ): Promise<MeasureCommandResponse> {
+    return this.runMeasure(
+      {
+        session,
+        requestId,
+        action: 'CONTENT_MEASURE_RESTORE',
+        targetType: 'CONTENT_MEASURE',
+        targetId: measureId,
+      },
+      (tx, context) => applyContentRestoration(tx, { measureId, reason }, context),
+    );
+  }
+
+  /**
+   * Asks the user API to withdraw a member who wrote in because a measure keeps them out (incident-enforcement.md
+   * IE-R8). The address they wrote from must be the account's school email; it is compared and kept nowhere. Why the
+   * operator ran it stays on the audit row only, because the request goes once it is done.
+   */
+  requestWithdrawal(
+    session: AdminRequestSession,
+    userId: string,
+    { email, reason }: RestrictedWithdrawalRequest,
+    requestId: string,
+  ): Promise<RestrictedWithdrawalState> {
+    return this.run(
+      {
+        session,
+        requestId,
+        action: 'USER_WITHDRAWAL_REQUEST',
+        targetType: 'USER_ACCOUNT',
+        targetId: userId,
+        reason,
+      },
+      async (tx, { operatorAuditEventId, now }) => {
+        const member = await readMemberStanding(tx, userId, now);
+        if (!member) throw new BackofficeApiError('not_found');
+        if (!member.restricted || member.synthetic || !member.ownsEmail(email)) {
+          throw new BackofficeApiError(
+            'conflict',
+            'only a restricted member is withdrawn, asked for from the school email of the account',
+          );
+        }
+        await requestMemberWithdrawal(tx, { targetUserId: userId, operatorAuditEventId, now });
+        return { requestedAt: now.toISOString(), skipped: null };
+      },
+    );
+  }
+
+  private runMeasure(
+    command: AuditedCommand,
+    apply: (tx: BackofficeTransaction, context: MeasureContext) => Promise<MeasureResult>,
+  ): Promise<MeasureCommandResponse> {
+    return this.run(command, async (tx, context) => {
+      const { now } = context;
+      const { outboxChannel } = this.signals;
+      const result = await apply(tx, context);
+      await notifyMembers(tx, result.notices, { now, outboxChannel });
+      const member = await readMemberStanding(tx, result.targetUserId, now);
+      return readCommandResult(tx, result, member, now);
+    });
+  }
+
+  private run<Result>(
+    { session, requestId, ...record }: AuditedCommand,
+    write: (tx: BackofficeTransaction, context: MeasureContext) => Promise<Result>,
+  ): Promise<Result> {
+    return this.prisma
+      .serializable(async (tx) => {
+        const now = await transactionNow(tx);
+        const operatorAuditEventId = await this.audit.record(tx, {
+          ...adminActor({ ...session, requestId }),
+          ...record,
+          result: 'SUCCEEDED',
+        });
+        return write(tx, {
+          operatorAuditEventId,
+          now,
+          sessionEndSignal: this.signals.sessionEnd,
+        });
+      })
+      .catch(refuseSafetyState);
+  }
+}
+
+/** Fixed facts only: what the operator wrote stays on the measure (operator-access.md OA-R7). */
+function measureMetadata({ kind, severity, reason }: NewMeasure): AuditMetadata {
+  return { sanction: kind, severity, category: reason };
+}
