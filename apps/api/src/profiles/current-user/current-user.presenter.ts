@@ -5,6 +5,7 @@ import type {
   UserDisplayIdentityRecord,
   UserWithDisplayIdentityRecord,
 } from '../../accounts/records/user-with-display-identity.select.js';
+import type { CurrentUserSeasonStatus } from '../ports/current-user-season-status.port.js';
 
 export type CurrentUserResponseUserRecord = Omit<
   UserWithDisplayIdentityRecord,
@@ -55,39 +56,21 @@ export function buildCurrentUserMatchSegment(
 }
 
 export function buildCurrentUserCapabilitySegment(
-  serviceState: {
-    campusOperated: boolean;
-    seasonState: CurrentUserResponse['serviceState']['seasonState'];
-  },
-  seasonSegment: Pick<CurrentUserResponse, 'seasonProfile'> & {
-    capabilities: Pick<
-      CurrentUserResponse['capabilities'],
-      'canCreateOrUpdateSeasonProfileDraft' | 'canSelectDormitory' | 'canFinalizeSeasonRegistration'
-    >;
-  },
-  publicActionCapabilities: Pick<
-    CurrentUserResponse['capabilities'],
-    'canBookmark' | 'canRequestMatch' | 'canStartChat'
-  >,
+  season: Pick<CurrentUserSeasonStatus, 'capabilities' | 'seasonProfile'>,
   displayIdentityEditUnavailableReasons: CurrentUserResponse['capabilities']['displayIdentityEditUnavailableReasons'],
 ): CurrentUserResponse['capabilities'] {
+  const { canBookmark, canRequestMatch, canStartChat, ...participation } = season.capabilities;
   return {
-    canEnterRoommateSearch:
-      serviceState.campusOperated &&
-      (serviceState.seasonState === 'SEASON_OPEN' ||
-        serviceState.seasonState === 'SEASON_MATCHING' ||
-        serviceState.seasonState === 'SEASON_POST_MATCH'),
-    canCreateOrUpdateSeasonProfileDraft:
-      seasonSegment.capabilities.canCreateOrUpdateSeasonProfileDraft,
-    canSelectDormitory: seasonSegment.capabilities.canSelectDormitory,
-    canFinalizeSeasonRegistration: seasonSegment.capabilities.canFinalizeSeasonRegistration,
+    ...participation,
     canEditDisplayIdentity: displayIdentityEditUnavailableReasons.length === 0,
     displayIdentityEditUnavailableReasons,
-    canEditAcademicIdentity: !seasonSegment.seasonProfile.registered,
-    academicIdentityEditUnavailableReasons: seasonSegment.seasonProfile.registered
+    canEditAcademicIdentity: !season.seasonProfile.registered,
+    academicIdentityEditUnavailableReasons: season.seasonProfile.registered
       ? ['CURRENT_SEASON_REGISTRATION_LOCK']
       : [],
-    ...publicActionCapabilities,
+    canBookmark,
+    canRequestMatch,
+    canStartChat,
   };
 }
 
