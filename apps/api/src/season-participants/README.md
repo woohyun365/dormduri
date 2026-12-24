@@ -13,7 +13,7 @@
   구현으로 등록하므로 profiles의 닉네임·학업 정보 수정 code는 이 module을 import하지 않는다. 받은 transaction client로 참가자를 읽는다.
 - `CurrentSeasonParticipantContextGuard`: route-level current-season participant context를 준비한다.
 - `capabilities/index.ts`, `policies/index.ts`, `public-target-policy/index.ts`: 외부 domain이 사용할 수 있는 pure policy/capability barrel이다.
-- Registration readiness는 `identity/account-identity-invariant.ts` pure vocabulary와 `platform/http/account-identity-invariant.error.ts` HTTP adapter를 소비한다. Users route error namespace를 import하지 않는다.
+- Registration readiness는 `identity/account-identity-invariant.ts` pure vocabulary와 `identity/account-identity-invariant.error.ts` HTTP adapter를 소비한다. Users route error namespace를 import하지 않는다.
 
 ## Directory responsibilities
 
@@ -71,7 +71,7 @@
 - Profile draft behavior: `profile-draft/`.
 - Dormitory selection behavior: `dormitory-selection/` plus `dormitories/selection-catalog/` port implementation.
 - Registration finalize behavior: `registration/`.
-- Registration account identity invariant mapping: `registration/season-registration-readiness.evaluator.ts`, `identity/account-identity-invariant.ts`, `platform/http/account-identity-invariant.error.ts`.
+- Registration account identity invariant mapping: `registration/season-registration-readiness.evaluator.ts`, `identity/account-identity-invariant.ts`, `identity/account-identity-invariant.error.ts`.
 - Deregistration behavior: `deregistration/`; chat thread withdrawal과 pending match request cancellation은 owner ports로 위임하고 같은 transaction 안에서 lifecycle event count만 기록한다.
 - Lifecycle event/backfill behavior: `lifecycle/`.
 - Public exposure/action policy: `public-target-policy/`.

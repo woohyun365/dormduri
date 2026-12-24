@@ -12,6 +12,7 @@ import {
   PrismaService,
   RetentionWorkerPrismaService,
 } from '../../platform/database/prisma.service.js';
+import { AccountIdentifierSourceRegistry } from '../../retention/retained-identities/account-identifier-source.port.js';
 import {
   SEASON_CONTEXT_PORT,
   type SeasonContextPort,
@@ -33,6 +34,7 @@ export class AccountDeletionService {
     passwordVerifier: AuthPasswordVerifier,
     addressRecordEraser: AuthAddressRecordEraser,
     sessionEndSignal: AccountSessionEndSignal,
+    accountIdentifiers: AccountIdentifierSourceRegistry,
   ) {
     this.deletionOwner = createRequestAccountDeletionCommand({
       prisma,
@@ -41,6 +43,7 @@ export class AccountDeletionService {
       passwordVerifier,
       addressRecordEraser,
       sessionEndSignal,
+      accountIdentifiers,
     });
   }
 

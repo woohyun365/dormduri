@@ -33,6 +33,7 @@
         "retention/archive-jobs/archive-job-transition.policy.ts",
         "retention/composition/retention-target-handler.registry.ts",
         "retention/config/retention-keys.ts",
+        "retention/retained-identities/account-identifier-source.port.ts",
         "retention/retained-identities/retained-identity-hold.query.ts",
         "retention/vault/retained-vault.service.ts",
         "retention/vault/retention-case.repository.ts"
