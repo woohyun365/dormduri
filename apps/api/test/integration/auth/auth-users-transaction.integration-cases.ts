@@ -29,7 +29,7 @@ import { createUserUpdateOwner } from '../../../src/profiles/current-user/user-u
 import { DisplayIdentityNicknamePolicyService } from '../../../src/profiles/identity/display/display-identity-nickname-policy.service.js';
 import { DisplayIdentityRepository } from '../../../src/profiles/identity/display/display-identity.repository.js';
 import { CurrentUserService } from '../../../src/profiles/current-user/current-user.service.js';
-import { SeasonsService } from '../../../src/seasons/application/seasons.service.js';
+import { IdentityEditLockRegistry } from '../../../src/profiles/ports/identity-edit-lock.port.js';
 import { SERVICE_INTRO_NOTICE_KEY, type CurrentUserResponse } from '@repo/shared/current-user';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import {
@@ -78,7 +78,7 @@ export function registerAuthUserTransactionCases(
     let authSecurityEventService: AuthSecurityEventService;
     let authMailOutboxWriter: AuthMailOutboxWriter;
     let currentUserService: CurrentUserService;
-    let seasonsService: SeasonsService;
+    let identityEditLock: IdentityEditLockRegistry;
     let closeApp: (() => Promise<void>) | null = null;
     let cleanupDb: (() => Promise<void>) | null = null;
     let sandbox: IntegrationDatabaseSandbox;
@@ -96,7 +96,7 @@ export function registerAuthUserTransactionCases(
       authSecurityEventService = app.get(AuthSecurityEventService);
       authMailOutboxWriter = app.get(AuthMailOutboxWriter);
       currentUserService = app.get(CurrentUserService);
-      seasonsService = app.get(SeasonsService);
+      identityEditLock = app.get(IdentityEditLockRegistry);
     });
 
     afterAll(async () => {
@@ -1599,7 +1599,7 @@ export function registerAuthUserTransactionCases(
 
       return createUserUpdateOwner({
         prisma,
-        seasonsService,
+        identityEditLock,
         nicknamePolicy,
         currentUserViewService: {
           buildCurrentUserResponse(user: Parameters<typeof buildCurrentUserResponse>[0]) {

@@ -28,51 +28,16 @@ const USER = {
   dismissedNotices: [],
 };
 
-function makeRegisteredParticipant() {
-  return {
-    id: 'participant-1',
-    seasonId: 'season-1',
-    userId: 'user-1',
-    participationIntent: 'REGISTERED',
-    registeredAt: new Date('2026-05-20T00:00:00.000Z'),
-    declinedAt: null,
-    dormitoryId: 'dasan',
-    dormitorySelectionState: 'ASSIGNED',
-    participantStatus: 'ACTIVE',
-    campusCodeSnapshot: 'CHUNCHEON',
-    genderSnapshot: 'M',
-    joinedAt: new Date('2026-05-01T00:00:00.000Z'),
-    activatedAt: new Date('2026-05-20T00:00:00.000Z'),
-    matchedAt: null,
-    withdrawnAt: null,
-    expiredAt: null,
-    hiddenByAdminAt: null,
-    hiddenReasonCode: null,
-    hiddenReasonDetail: null,
-    deactivatedAt: null,
-    createdAt: new Date('2026-05-01T00:00:00.000Z'),
-    updatedAt: new Date('2026-05-20T00:00:00.000Z'),
-    profile: null,
-  };
-}
-
 type AcademicAuditCreateArgs = {
   data: Record<string, unknown>;
   select: { id: true };
 };
 
 describe('UpdateAcademicIdentityCommand', () => {
-  const prisma = {};
-  const seasonsService = {
-    getCurrentSeasonContext: vi.fn(),
-  };
-  const command = createUpdateAcademicIdentityCommand({
-    prisma: prisma as never,
-    seasonsService: seasonsService as never,
-  });
+  const identityEditLock = { isLockedBySeason: vi.fn() };
+  const command = createUpdateAcademicIdentityCommand({ identityEditLock });
   const tx = {
     seasonParticipant: {
-      findUnique: vi.fn(),
       findMany: vi.fn(),
     },
     seasonParticipantProfileHistory: {
@@ -99,8 +64,7 @@ describe('UpdateAcademicIdentityCommand', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    seasonsService.getCurrentSeasonContext.mockResolvedValue(null);
-    tx.seasonParticipant.findUnique.mockResolvedValue(null);
+    identityEditLock.isLockedBySeason.mockResolvedValue(false);
     tx.seasonParticipant.findMany.mockResolvedValue([]);
     tx.seasonParticipantProfileHistory.findFirst.mockResolvedValue(null);
     tx.userAcademicIdentity.upsert.mockResolvedValue({ userId: 'user-1' });
@@ -127,17 +91,13 @@ describe('UpdateAcademicIdentityCommand', () => {
       changed: false,
       noOpReason: 'SAME_ACADEMIC_IDENTITY',
     });
-    expect(seasonsService.getCurrentSeasonContext).not.toHaveBeenCalled();
+    expect(identityEditLock.isLockedBySeason).not.toHaveBeenCalled();
     expect(tx.userAcademicIdentityChangeAllowance.updateMany).not.toHaveBeenCalled();
     expect(tx.userAcademicIdentityChangeEvent.create).not.toHaveBeenCalled();
   });
 
   it('current registered participant lock은 기존 academic identity error behavior를 유지한다', async () => {
-    seasonsService.getCurrentSeasonContext.mockResolvedValue({
-      season: { id: 'season-1', academicYear: 2026 },
-      state: 'SEASON_OPEN',
-    });
-    tx.seasonParticipant.findUnique.mockResolvedValue(makeRegisteredParticipant());
+    identityEditLock.isLockedBySeason.mockResolvedValue(true);
 
     await expect(
       command.applyAcademicIdentityChange(
@@ -150,6 +110,7 @@ describe('UpdateAcademicIdentityCommand', () => {
       response: currentUserErrors.academicIdentityLockedByRegistration().getResponse(),
     });
 
+    expect(identityEditLock.isLockedBySeason).toHaveBeenCalledExactlyOnceWith(tx, USER, NOW);
     expect(tx.userAcademicIdentityChangeAllowance.updateMany).not.toHaveBeenCalled();
     expect(tx.userAcademicIdentity.upsert).not.toHaveBeenCalled();
   });

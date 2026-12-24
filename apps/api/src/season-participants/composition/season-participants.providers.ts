@@ -26,6 +26,10 @@ import { createSeasonParticipantWriteOwner } from '../application/season-partici
 import { SeasonParticipantsService } from '../application/season-participants.service.js';
 import { CurrentSeasonParticipantContextGuard } from '../context/current-season-participant-context.guard.js';
 import { CurrentSeasonParticipantContextResolver } from '../context/current-season-participant-context.resolver.js';
+import {
+  SeasonIdentityEditLock,
+  SeasonIdentityEditLockRegistration,
+} from '../identity-lock/season-identity-edit-lock.js';
 import { createSeasonParticipantSourceOwner } from '../participants/season-participant-source.policy.js';
 import { createSeasonParticipantPublicTargetOwner } from '../public-targets/registration-snapshot.query.js';
 import { SeasonProfileIntroModerationAdapter } from '../profile-draft/adapters/season-profile-intro-moderation.adapter.js';
@@ -36,6 +40,8 @@ export const SEASON_PARTICIPANTS_PROVIDERS: Provider[] = [
   CurrentSeasonParticipantContextResolver,
   CurrentSeasonParticipantContextGuard,
   SeasonProfileIntroModerationAdapter,
+  SeasonIdentityEditLock,
+  SeasonIdentityEditLockRegistration,
   {
     provide: SEASON_PARTICIPANT_WRITE_OWNER,
     useFactory: (

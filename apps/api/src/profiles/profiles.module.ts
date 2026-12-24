@@ -13,6 +13,7 @@ import { CurrentUserViewModule } from './current-user/current-user-view.module.j
 import { DisplayIdentityModule } from './identity/display/display-identity.module.js';
 import { IdentityRetentionTargetRegistration } from './identity/retention/identity-retention-targets.js';
 import { RetentionModule } from '../retention/retention.module.js';
+import { ProfileSeasonPortsModule } from './ports/profile-season-ports.module.js';
 import { ProfilesController } from './profiles.controller.js';
 
 @Module({
@@ -25,6 +26,7 @@ import { ProfilesController } from './profiles.controller.js';
     BlockModule,
     CurrentUserViewModule,
     DisplayIdentityModule,
+    ProfileSeasonPortsModule,
     RetentionModule,
   ],
   controllers: [ProfilesController, CurrentUserController, CurrentUserNicknameCheckController],
