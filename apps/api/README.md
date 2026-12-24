@@ -287,6 +287,9 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
 - 거꾸로 필요한 호출은 아래 context가 port(interface)와 registry를 공개 entry에 두고, 위 context module이 구현을 등록한다. 보존 archive
   처리기가 이 모양이다: 각 owner module이 `retention/composition/retention-target-handler.registry.ts`에 등록하고 retention은 그 module을
   import하지 않는다.
+- 구현이 하나 꼭 있어야 하는 port의 registry는 `platform/composition/required-port.ts`의 `RequiredPort`를 상속한다. `app.module.ts`가 import하는
+  `RequiredPortsCheckModule`이 시작할 때 구현이 없는 port를 찾아 이름을 적고 시작을 멈춘다. port를 더해도 이 검사는 고치지 않는다. 예는
+  `profiles/ports/`이고 `season-participants`와 `matches`가 구현한다.
 - module README의 import 설명이 이 절보다 넓게 읽히면 이 절과 manifest를 따른다.
 - app 층은 조립 root(manifest `compositionRoots`: `app.module.ts`, `lifecycle`, 설정 집계, runtime 준비, 복원 재적용 CLI, `src/*.spec.ts`)이고 그 위에
   진입 파일(`entryFiles`)이 있다. 둘은 모든 context를 조립하지만 `restrictions`는 지킨다.
@@ -296,7 +299,7 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
   `AuthPasswordHasher`를 쓴다.
 - `restrictions`는 층과 공개 entry보다 좁은 금지다: user 안 module 순서(`accounts` ← `auth`·`profiles` ← `members`, `account-lifecycle`이 맨 위),
   auth 접근 port, 보존 참여 port와 탈퇴 hold 원천 port를 쓰는 module 목록, profiles 내부, 보존 payload disclosure, 비밀번호 hash, 설정 집계.
-  항목마다 이유가 `message`에 있다. 항목이 가리키는 파일이나 이름이 사라지면 test가 실패한다. 돌아오면 안 되는 대상만 `absent`로 적는다.
+  항목마다 이유가 `message`에 있다. 항목이 가리키는 파일이나 이름, context가 사라지면 test가 실패한다. 돌아오면 안 되는 대상만 `absent`로 적는다.
 - 보존 contract `retention/catalogue/**`(보존 목록과 기간 상수)와 `retention/disposal/**`(파기 작업의 type)는 `src/`의 다른 파일을 import하지 않는
   순수 data·type이라 platform 위 모든 module이 쓴다. 순수성은 `test/architecture/domains/retention-catalogue.spec.ts`가 본다.
 - 지금 남은 위반은 [`context-graph.baseline.json`](./context-graph.baseline.json)에 `<source> -> <target>` 줄로 적혀 있다. `upward`는 위 층 import,

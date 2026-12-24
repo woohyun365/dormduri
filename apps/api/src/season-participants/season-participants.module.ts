@@ -7,6 +7,7 @@ import { DormitoriesModule } from '../dormitories/dormitories.module.js';
 import { MatchLifecycleModule } from '../matches/lifecycle/match-lifecycle.module.js';
 import { ModerationModule } from '../moderation/moderation.module.js';
 import { PrismaModule } from '../platform/database/prisma.module.js';
+import { ProfileSeasonPortsModule } from '../profiles/ports/profile-season-ports.module.js';
 import { SeasonsModule } from '../seasons/seasons.module.js';
 import { SEASON_PARTICIPANTS_EXPORTS } from './composition/season-participants.exports.js';
 import { SEASON_PARTICIPANTS_PROVIDERS } from './composition/season-participants.providers.js';
@@ -26,6 +27,7 @@ import {
     ChatLifecycleModule,
     MatchLifecycleModule,
     ModerationModule,
+    ProfileSeasonPortsModule,
     RetentionModule,
   ],
   controllers: [

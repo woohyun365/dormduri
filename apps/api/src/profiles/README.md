@@ -5,7 +5,7 @@ This document is the server-side boundary map for `apps/api/src/profiles`. It ex
 ## Public boundary
 
 Imports into profiles follow the [API module boundary](../../README.md#9-모듈-경계) checked by the context graph test. Contexts above user import
-nothing from profiles and read its public contracts through `members`. Contexts below user (platform, compliance, moderation) import neither
+only `ports/` from profiles, to implement the season ports, and read its public contracts through `members`. Contexts below user (platform, compliance, moderation) import neither
 profiles nor `members`. In user, `members` and `account-lifecycle` use the public contracts and providers below, not `details/`, `targets/` or
 `mappers/`; `accounts`, `auth` and `identity` import nothing from profiles. The stable surface is:
 
@@ -18,6 +18,10 @@ profiles nor `members`. In user, `members` and `account-lifecycle` use the publi
   save order without the season lock and change cooldown; it saves and reserves nothing.
 - `CurrentUserViewModule` / `CurrentUserViewService`: the current authenticated user read model assembly (no mutation), re-exported to
   feature read models by `members/current-user/current-user-view*.ts`.
+- `ProfileSeasonPortsModule` (`ports/`): the two season answers profiles needs from matching. `IdentityEditLockRegistry` says whether a season
+  registration locks the nickname and academic identity, with the caller's transaction client; `season-participants` implements it.
+  `CurrentUserSeasonStatusRegistry` gives the season and matching part of the current-user screen; `matches` implements it. Both are
+  [required ports](../platform/README.md): the app does not start without an implementation.
 - `DisplayIdentityModule`: the canonical nickname parse/moderation/current availability provider. Signup (`account-lifecycle`) and the
   current-user nickname update use the same provider without sharing workflow orchestration.
 - `IdentityRetentionTargetRegistration`: registers the nickname/academic identity audit archive handlers with the retention handler
@@ -38,13 +42,14 @@ The product boundary is:
 - `targets/`: public profile viewer context, target materialization, and block visibility read seam.
 - `mappers/`: public profile presenter and lifestyle read projection mapper.
 - `errors/`: user-facing profile and current-user error contracts.
-- `current-user/`: current-user route, facade, read model query/presenter (the account row read is `accounts/records/user-with-display-identity.*`), capability and campus service-state
-  composition, and the update-current-user orchestration (`user-update-owner.ts`).
-- `identity/display/`: live display identity, nickname format/moderation/cooldown, registration snapshot lock, display nickname update.
+- `current-user/`: current-user route, facade, read model query/presenter (the account row read is `accounts/records/user-with-display-identity.*`), composition of the
+  season status port's answer with the identity edit reasons, and the update-current-user orchestration (`user-update-owner.ts`).
+- `identity/display/`: live display identity, nickname format/moderation/cooldown, edit-unavailable reasons, display nickname update.
 - `identity/academic/`: account academic identity correction, birth-year registration snapshot guard, college correction allowance, use of the birth-year correction an operator opened (`docs/policies/profile-model.md` PM-R51).
 - `identity/audit/`: display/academic identity change audit append/query helpers.
 - `identity/retention/`: nickname/academic identity audit archive handlers and their registration, and the policy-enforced nickname
   change read that account deletion uses as a hold source.
+- `ports/`: season ports that matching implements. They answer in current-user vocabulary and carry no season row.
 - `contracts/`: stable API-local public surfaces for profile readers, detail-entry token helpers, and presenter helpers. Shared package layout fitness is owned by architecture specs.
 
 `roommate-search` is a separate product boundary. Search summary list, manifest, scope, filters, sorting, cursor pagination, availability notice, bookmark metadata composition, and search response presentation belong in a top-level `roommate-search/` module rather than in `profiles/`.
@@ -56,8 +61,8 @@ The product boundary is:
 - Signup nickname pre-check is not a reservation. `DisplayIdentityRepository` current availability and the final signup
   `nicknameNormalized` unique constraint own the query and the final ownership.
 - `ModerationModule` stays an explicit non-global dependency for public text validation such as nickname checks.
-- Campus service-state resolution is seasons/runtime vocabulary; the current-user projection consumes
-  `seasons/runtime/campus-service-state.query.ts` without owning campus/season runtime state.
+- Campus service state, season registration and the active match belong to matching. The current-user screen and the identity updates read them
+  only through `ports/`. Profile detail imports matching directly.
 - `profiles` does not handle roommate-search summary/search. Search discovery and post-match cohort review belong to `roommate-search`.
 - Profile detail entry token is context proof, not authorization by itself. Detail reads must re-check latest public target policy at request time.
 - Full detail unavailability after a valid summary entry can degrade to a tombstone shell. Direct/probing access without valid context fails closed.
@@ -95,6 +100,8 @@ Architecture specs own cross-cutting fitness rules:
   `identity/display/display-identity-edit.policy.ts`, `identity/display/nickname-cooldown.policy.ts`; shared nickname invariant
   provider: `identity/display/display-identity-nickname-policy.service.ts`, `identity/display/display-identity.module.ts`.
 - Academic identity correction: `identity/academic/`.
+- Season lock on nickname and academic identity: `apps/api/src/season-participants/identity-lock`; season and matching part of the current-user
+  screen: `apps/api/src/matches/application/current-user-season-status.query.ts`.
 - Identity audit and its retained payload archive handlers: `identity/audit/`, `identity/retention/`.
 - Onboarding notice dismissal: `apps/api/src/accounts/onboarding`; account deletion: `apps/api/src/account-lifecycle/account-deletion`.
 - Match score authority is split deliberately: `packages/profile/util/src/compatibility-scoring.ts` (`@repo/profile-util`) owns the pure scoring matrices/normalization used by API and Storybook fixtures, while `apps/api/src/matches/scoring` owns visibility, projection, and ports. Web runtime must render API payloads and must not reimplement scoring matrices.
