@@ -75,13 +75,13 @@
 | 상태 축                                                       | 정책                                                                                                                                 |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | **AU-R39** email verified/unverified                          | verified 전 protected API는 거부한다. signup/reset verification public API는 neutral response와 throttling을 적용한다                |
-| **AU-R40** ACTIVE/SUSPENDED/BANNED, 탈퇴 시각                 | 탈퇴는 없는 계정. SUSPENDED(DB 시각이 끝 시각 전·없음)·BANNED는 맞는 비밀번호에만 제한 code, session은 행 두고 거부(재사용은 AU-R45) |
+| **AU-R40** ACTIVE/SUSPENDED/BANNED, 탈퇴 시각                 | 탈퇴는 없는 계정. SUSPENDED·BANNED는 맞는 비밀번호에 제한된 session만 받고 AU-R164의 route만 씀. 틀린 비밀번호는 다른 계정과 같은 답 |
 | **AU-R41** login allowed/lockout/throttled                    | account lockout은 Postgres 기준이고 IP burst/sustained throttle은 별도 guard다. Hash global guard는 capacity metric gate를 둔다      |
 | **AU-R42** password reset requested/verified/consumed/expired | reset code/proof는 single-use, expiry/consume race-safe, neutral response를 유지한다                                                 |
 | **AU-R43** rememberMe on/off                                  | on은 7일 persistent renewal, off는 24시간 absolute TTL + browser-session renewal cookie를 사용한다. access token은 모두 15분         |
 | **AU-R44** session active/revoked/expired                     | revoked/expired는 DB gate에서 fail-closed. logout current, reset/delete/logout-all은 all-session revoke 정책을 따른다                |
 | **AU-R45** refresh/renew token valid/previous/reused          | current token은 rotate한다. 직전 token은 8초 동안 stale로 분류하고, 그 밖의 old token은 suspected reuse + family revoke 대상이다     |
-| **AU-R46** access token current/expired/legacy JWT            | current opaque token hash만 통과한다. `sessionTokenExpiresAt` 만료, revoked/탈퇴/정지, legacy JWT-like token은 fail-closed한다       |
+| **AU-R46** access token current/expired/legacy JWT            | current opaque token hash만 통과. `sessionTokenExpiresAt` 만료, revoked/탈퇴, legacy JWT-like token은 fail-closed. 정지는 AU-R164    |
 | **AU-R47** public/optional/protected API                      | route metadata로 분류한다. protected는 actor context 필수, optional은 actor context nullable                                         |
 
 ### Public / optional / protected API inventory baseline
@@ -139,7 +139,7 @@
   - `POST /auth/recovery-email/code`(body `{ email, consent? }`)는 학교 메일 domain(`KNU_EMAIL_DOMAIN`) 주소와 그 회원의 로그인 이메일을 code 없이 `AUTH_RECOVERY_EMAIL_SCHOOL_ADDRESS`로 거절한다. 처음 등록이면 선택 동의(`consent: true`)가 있어야 하고 없으면 `AUTH_RECOVERY_EMAIL_CONSENT_REQUIRED`다. 바꾸기는 같은 항목·목적·보유 기간이라 동의를 다시 묻지 않는다. 동의하지 않아도 다른 기능은 그대로다.
   - `POST /auth/recovery-email`(body `{ email, code }`)는 그 주소로 보낸 code가 맞을 때만 저장한다. 다른 계정에 등록된 주소는 code가 맞은 뒤에만 `AUTH_RECOVERY_EMAIL_IN_USE`로 거절해 그 주소를 읽는 사람만 안다. 처음 등록은 동의 시각과 그때 시행 중이던 개인정보 처리방침 판을 남긴다. 바꾸기는 같은 transaction에서 새 주소를 쓰고 전 주소와 그 주소로 찾는 인증 기록(code·요청 행)을 지운다.
   - `DELETE /auth/recovery-email`은 그 transaction에서 행과 그 주소의 인증 기록을 지우고, 등록이 없어도 같은 성공을 응답한다. 탈퇴도 탈퇴 transaction에서 같이 지운다(보존 기간은 [data-retention.md DR-R25](./data-retention.md)).
-- **AU-R160** 이메일 찾기: 공개 `POST /auth/find-email/code`(body `{ email }`)는 등록된 복구 주소든 아니든 같은 성공 응답·같은 최소 응답 시간·같은 요청 제한이고(`AU-R64`와 같은 원칙) 등록된 주소에만 code 메일을 보낸다. 공개 `POST /auth/find-email/verify`(body `{ email, code }`)는 code가 맞으면 그 계정의 로그인 이메일(`loginEmail`)을 응답하고, 틀린 code와 등록 안 된 주소는 같은 `AUTH_VERIFICATION_CODE_INVALID`다. 정지 계정도 찾을 수 있고(로그인 때 제한 화면), 탈퇴 계정은 행이 없어 찾지 못한다.
+- **AU-R160** 이메일 찾기: 공개 `POST /auth/find-email/code`(body `{ email }`)는 등록된 복구 주소든 아니든 같은 성공 응답·같은 최소 응답 시간·같은 요청 제한이고(`AU-R64`와 같은 원칙) 등록된 주소에만 code 메일을 보낸다. 공개 `POST /auth/find-email/verify`(body `{ email, code }`)는 code가 맞으면 그 계정의 로그인 이메일(`loginEmail`)을 응답하고, 틀린 code와 등록 안 된 주소는 같은 `AUTH_VERIFICATION_CODE_INVALID`다. 정지 계정도 찾을 수 있고(로그인하면 정지 안내), 탈퇴 계정은 행이 없어 찾지 못한다.
 - **AU-R161** 두 확인 목적은 `RECOVERY_EMAIL`(`subjectKey`는 새 주소, `eligibleUserId`는 요청 회원)과 `FIND_EMAIL`(`subjectKey`는 복구 주소, `eligibleUserId`는 그 주소의 계정)이다. code는 발급 때 그 회원에 묶여 다른 회원의 확인에 쓰지 못한다. code 길이·10분 만료·5번 틀리면 폐기·재요청 30초와 10분 5번은 재설정 code와 같은 규칙과 값이고 목적마다 따로 센다. 확인은 grant를 응답하지 않고 API가 저장·응답 transaction 안에서 목적 lock 아래 한 번 소비하므로(`AU-R97`) 쓰인 code로 다시 저장하거나 찾지 못한다. 인증 메일(`RECOVERY_EMAIL_VERIFICATION`·`FIND_EMAIL_VERIFICATION`)은 가입·재설정 code 메일처럼 누르는 link 없이 code와 만료 시간만 싣고 제목과 미리보기 줄에 code를 넣지 않는다.
 - **AU-R162** 로그인 회원 route 넷은 재동의 gate(`AU-R156`) 뒤이고 다시 인증을 묻지 않으며 합성 계정 허용 표시가 없다(합성 계정은 거부). 읽기는 capability `user:read:self`, 나머지 셋은 `user:update:self`다. 전역 auth throttle 위에 회원 code 요청(`POST /auth/recovery-email/code`)은 network마다 10분 5번, 저장(`POST /auth/recovery-email`)과 공개 찾기 확인(`POST /auth/find-email/verify`)은 1분 5번이고, 넘으면 429다. 공개 찾기 code 요청(`POST /auth/find-email/code`)은 다른 공개 code 요청처럼 network별 route 제한 없이 주소별 요청 제한(`AU-R161`)과 전역 auth throttle을 받는다.
 
@@ -193,6 +193,17 @@
   - 로그인 성공 응답과 `GET /auth/session`의 인증된 응답은 `reconsentRequired`로 재동의 필요를 알려 BFF·화면이 재동의 화면으로 보낸다.
   - 동의가 그 회원의 대기를 모두 비우면 같은 transaction에서 그 회원의 모든 session 표시를 지운다.
   - 무인 합성 계정(`SYNTHETIC_UNATTENDED`, 배포 smoke·cron)은 gate 판정에서 빠져 재동의 필요 판이 시행돼도 표시되지 않는다. Owner 점검 합성 계정(`SYNTHETIC_OWNER_CHECK`)은 회원처럼 gate에 남아 동의한다.
+  - 이용이 정지된 회원에게는 재동의 gate를 적용하지 않는다. 정지가 끝나거나 풀리면 다음 요청부터 적용한다(`AU-R164`).
+
+### 정지된 회원의 session baseline
+
+- **AU-R164** 이용이 정지된 회원의 session: 일시정지(DB 시각이 끝 시각 전이거나 끝 시각이 없음)와 영구정지 회원의 session은 제한된 session이다.
+  - 로그인과 session 확인은 제한 상태와 끝 시각만 알린다. 이유와 조치 내용은 본인 조치 고지에서 읽는다.
+  - 전역 인증 guard는 허용 표시가 없는 route를 403 `AUTH_ACCOUNT_RESTRICTED`로 거부한다. 허용 목록은 `GET /auth/session`, `POST /auth/logout`, `GET /api/enforcements`, `GET /api/enforcements/:enforcementNoticeId`, `POST /api/support/tickets`, `GET /api/support/tickets`, `GET /api/support/tickets/:ticketId`, `POST /api/support/tickets/:ticketId/messages`, `PATCH /api/support/tickets/:ticketId/email-reply-consent`다. 새 route는 허용 표시가 없으면 거부한다. 새로 쓸 수 있는 문의 분류는 [support-communication.md](./support-communication.md) SC-R7을 따른다.
+  - 판정 차례는 합성 계정, 정지, 재동의, capability다.
+  - session은 정지로 폐기하지 않는다. 갱신과 재사용 감지는 `AU-R45`를 따른다. 정지가 끝나거나 풀리면 다음 요청부터 보통 session이다.
+  - 실시간 연결은 `AU-R163`대로 끊고, 정지된 동안 연결 ticket을 주지 않는다.
+  - 제한된 session은 받을 수 있다고 알린 client(요청 header `X-Auth-Restricted-Session: 1`)에만 준다. 알리지 않은 client의 로그인은 `AUTH_ACCOUNT_RESTRICTED`로, session 확인은 `SESSION_REVOKED`로, 갱신은 `AUTH_SESSION_RENEWAL_REQUIRED`로 거부하고 session 행은 둔다.
 
 ### 열린 실시간 연결 baseline
 
@@ -225,7 +236,7 @@
   - `@OptionalAuth()`는 Bearer token이 없으면 nullable actor context로 통과하고, token이 있으면 opaque session resolve 결과를 `request.authUser`로 고정한다.
   - `@RequireCapability(...capabilities)`는 protected mode를 의미한다. capability 인자가 없으면 authenticated-only protected route이고, 인자가 있으면 actor context의 capability가 모두 있어야 한다.
   - `@CurrentUser()`는 guard가 고정한 actor context만 반환한다. Guard 없이 사용되면 programming error로 본다.
-- **AU-R104** actor context의 canonical source는 opaque access/session token hash lookup 결과다. legacy JWT-like token, revoked session, access-token expiry, absolute session expiry, deleted user, 정지 계정(AU-R40), missing account identity는 actor context resolve 단계에서 fail-closed한다.
+- **AU-R104** actor context의 canonical source는 opaque access/session token hash lookup 결과다. legacy JWT-like token, revoked session, access-token expiry, absolute session expiry, deleted user, missing account identity는 actor context resolve 단계에서 fail-closed한다. 정지 계정은 제한 상태를 담은 actor context로 풀고, `AU-R164`의 허용 표시가 없는 route를 거부한다.
 - **AU-R105** 초기 self-service capability seed는 아래 4개만 구현한다.
   - `user:read:self`
   - `user:update:self`
@@ -255,7 +266,7 @@
 - **AU-R118** Login 같은 운영 관측 event는 기록 실패가 사용자 흐름을 막지 않는 fail-open telemetry가 될 수 있다. 반면 Signup·Reset·Change Password의 credential 상태를 설명하는 필수 lifecycle event는 owning transaction에 포함하며 기록 실패 시 mutation 전체를 rollback한다.
 - **AU-R119** Password reset 성공 transaction은 해당 email의 `LoginAttempt`를 함께 삭제한다. Proof consume이 rollback되면 password, session, login attempt 상태도 변경하지 않는다.
 - **AU-R120** 모든 Argon hash/verify는 process-local admission을 공유한다. Release candidate 기본값은 동시 실행 4, 대기열 32, 최대 대기 2초이며 queue 초과나 timeout은 `AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE` 503과 bounded `Retry-After`로 종료한다. Production-like stress와 release evidence가 production 최종값을 소유한다.
-- **AU-R121** Opaque transport rejection은 legacy JWT-like token, malformed access/renewal token, missing/revoked/expired/deleted/restricted-account/incomplete-account session resolve failure를 운영 triage event로 남긴다. 사용자 응답은 기존 fail-closed/neutral contract를 유지한다.
+- **AU-R121** Opaque transport rejection은 legacy JWT-like token, malformed access/renewal token, missing/revoked/expired/deleted/incomplete-account session resolve failure와 `AU-R164`의 받을 수 있음 표시가 없는 요청의 restricted-account 거부를 운영 triage event로 남긴다. 사용자 응답은 기존 fail-closed/neutral contract를 유지한다.
 - **AU-R122** Mail monitoring은 특정 provider를 고정하지 않는다. `EmailSender` boundary를 monitoring wrapper로 감싸 bounded send outcome과 provider error category만 기록한다. outbox dispatcher는 `accepted`/`failed`/`unknown`/`superseded` counter와 oldest pending lag를 Prometheus에 노출한다.
 - **AU-R123** SES `ACCEPTED`는 provider 접수 상태이며 최종 delivery와 동일하지 않다. Production은 Configuration Set event publishing으로 delivery, bounce, complaint를 CloudWatch/SNS/EventBridge 중 승인된 운영 경계에 전달하고, raw 수신자·provider message body 없이 correlation id와 bounded outcome만 incident evidence에 사용한다.
 - **AU-R124** Reset request, mail dispatch, pending outbox lag 운영 판단은 각 owner가 기록한 bounded counter/gauge와 Prometheus rule을 사용한다. 감사 로그를 주기적으로 재조회해 별도 metric이나 특정 솔루션 도입 결정을 만들지 않는다. Raw email/IP는 metric label로 노출하지 않는다.
@@ -377,3 +388,4 @@
 | 2026-12-23 | `AU-R155` 마지막 줄을 운영자가 회원 한 명의 session을 한 번에 모두 끝내는 규칙(계정 상태는 그대로, 보안 사건·계정 변경 기록·관리자 감사·실시간 연결을 끊는 신호와 한 transaction)으로 바꿨다. `AU-R52`·`AU-R125`에서 백오피스를 뺀다는 옛 문장을 지우고, `AU-R126`·`AU-R135`에 운영자의 보안 사건 목록·집계·화면을 백오피스가 소유한다고 적었다(Owner 확인)                                                                                                                                                                                           | #1454                           |
 | 2026-12-23 | `AU-R23`에 복구 이메일과 이메일 찾기의 변경 요청 BFF는 다른 출처의 요청을 거부한다고 적었다. 다른 인증 경로는 지금처럼 출처를 기록만 한다(Owner 확인)                                                                                                                                                                                                                                                                                                                                                                                                 | #1467                           |
 | 2026-12-24 | `AU-R163`에 계정을 정지하는 백오피스 API transaction도 같은 신호를 보낸다고 적고, `AU-R98`에 재가입이 제한된 이메일의 가입 응답은 `IE-R5`를 따른다고 적었다(Owner 확인)                                                                                                                                                                                                                                                                                                                                                                               | #264                            |
+| 2026-12-24 | 이용이 정지된 회원의 제한된 session `AU-R164`(허용 route 아홉, 판정 차례, 받을 수 있다고 알린 client에만 줌)를 두고, `AU-R40`·`AU-R46`·`AU-R104`·`AU-R121`의 정지 계정 거부와 `AU-R156`의 재동의 gate, `AU-R160`의 안내 화면 이름을 맞췄다(Owner 확인)                                                                                                                                                                                                                                                                                                | #1489                           |

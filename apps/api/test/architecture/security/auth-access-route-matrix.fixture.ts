@@ -9,6 +9,7 @@ import {
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
 } from '../../../src/auth/access/auth-access.decorator.js';
 import { ChatController } from '../../../src/chat/chat.controller.js';
@@ -858,10 +859,28 @@ export const syntheticAccountAllowedRoutes: readonly string[] = [
   'GET api/enforcements',
 ];
 
+/**
+ * The routes a suspended or banned member reaches with a session (authentication AU-R164): reading the session, signing
+ * out, their own enforcement notices and their own support tickets. Every other session route refuses that member,
+ * so a new route stays closed until it is marked and listed here.
+ */
+export const restrictedAccountAllowedRoutes: readonly string[] = [
+  'GET auth/session',
+  'POST auth/logout',
+  'GET api/enforcements',
+  'GET api/enforcements/:enforcementNoticeId',
+  'POST api/support/tickets',
+  'GET api/support/tickets',
+  'GET api/support/tickets/:ticketId',
+  'POST api/support/tickets/:ticketId/messages',
+  'PATCH api/support/tickets/:ticketId/email-reply-consent',
+];
+
 export {
   AuthController,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
 };

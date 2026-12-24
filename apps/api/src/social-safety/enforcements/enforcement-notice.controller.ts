@@ -5,6 +5,7 @@ import {
   type ListEnforcementNoticesQuery,
 } from '@repo/safety-contract';
 import {
+  AllowRestrictedAccount,
   AllowSyntheticAccount,
   RequireCapability,
 } from '../../auth/access/auth-access.decorator.js';
@@ -23,6 +24,7 @@ export class EnforcementNoticeController {
 
   // A synthetic account reads its own empty list to check that this read path is up (account.md AC-R19).
   @Get()
+  @AllowRestrictedAccount()
   @AllowSyntheticAccount()
   listOwn(
     @CurrentUser() authUser: AuthenticatedUserContext,
@@ -40,6 +42,7 @@ export class EnforcementNoticeController {
   }
 
   @Get(':enforcementNoticeId')
+  @AllowRestrictedAccount()
   getOwn(
     @CurrentUser() authUser: AuthenticatedUserContext,
     @Param(

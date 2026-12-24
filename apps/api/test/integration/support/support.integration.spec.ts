@@ -1,7 +1,14 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
+import {
+  AUTH_RESTRICTED_SESSION_ACCEPTED,
+  AUTH_RESTRICTED_SESSION_HEADER,
+} from '@repo/account-contract';
 import type { PrismaClient } from '@repo/database/client';
-import { supportTicketRateLimitErrorSchema } from '@repo/shared/support';
+import {
+  SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+  supportTicketRateLimitErrorSchema,
+} from '@repo/shared/support';
 import { replyToSupportTicket, resolveSupportTicket } from '@repo/support-data-access';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
 import {
@@ -112,8 +119,7 @@ describe('Support integration', () => {
       .post('/api/support/tickets')
       .set('Authorization', `Bearer ${userAToken}`)
       .send({
-        category: 'APPEAL',
-        appealCategory: 'SANCTION',
+        category: 'BUG',
         subject: '신고 처리 결과 문의',
         body: '상세 내용은 ticket detail에만 남아야 합니다.',
         emailReplyConsent: true,
@@ -158,6 +164,122 @@ describe('Support integration', () => {
       .expect(201);
     const replyBody = replyResponse.body as SupportTicketResponseBody;
     expect(replyBody.ticket.status).toBe('WAITING_OPERATOR');
+  });
+
+  describe('조치 이의와 이용이 정지된 회원의 문의', () => {
+    async function warn(id: string, targetUserId: string) {
+      const now = await suite.prisma.getDatabaseNow();
+      await admin.sanction.create({
+        data: {
+          id,
+          targetUserId,
+          kind: 'WARNING',
+          severity: 'MINOR',
+          reason: 'OTHER',
+          reportCaseId: 'internal-report',
+          seasonId: 'season-integration',
+          startsAt: now,
+          stepOverrideReason: '운영자만 보는 사유',
+          operatorAuditEventId: 'internal-audit',
+          createdAt: now,
+        },
+      });
+      return `sanction.${id}`;
+    }
+
+    function createTicket(token: string, body: Record<string, unknown>) {
+      return request(httpServer())
+        .post('/api/support/tickets')
+        .set('Authorization', `Bearer ${token}`)
+        .set(AUTH_RESTRICTED_SESSION_HEADER, AUTH_RESTRICTED_SESSION_ACCEPTED)
+        .send({ subject: '문의 제목', body: '문의 본문', ...body });
+    }
+
+    const appeal = (token: string, relatedEntityId?: string) =>
+      createTicket(token, { category: 'APPEAL', appealCategory: 'SANCTION', relatedEntityId });
+
+    const suspend = (userId: string) =>
+      admin.userAccount.update({ where: { id: userId }, data: { status: 'SUSPENDED' } });
+
+    it('조치 이의는 본인 조치를 가리켜야 하고 조치 하나에 한 번만 받는다', async () => {
+      const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const first = await warn('warning-first', 'user-a');
+      const second = await warn('warning-second', 'user-a');
+      const others = await warn('warning-other', 'user-b');
+
+      expect((await appeal(token).expect(400)).body).toMatchObject({
+        code: 'INVALID_REQUEST_BODY',
+      });
+      expect((await appeal(token, others).expect(404)).body).toMatchObject({
+        code: 'SUPPORT_RELATED_ENFORCEMENT_NOTICE_NOT_FOUND',
+      });
+      const created = (await appeal(token, first).expect(201)).body as SupportTicketResponseBody;
+      expect((await appeal(token, first).expect(409)).body).toMatchObject({
+        code: 'SUPPORT_APPEAL_ALREADY_SUBMITTED',
+      });
+
+      // A closed appeal is still the one appeal of that measure; another measure takes its own.
+      await resolveAsOperator(created.ticket.id, 'CLOSED');
+      await appeal(token, first).expect(409);
+      await appeal(token, second).expect(201);
+      expect(
+        await suite.prisma.supportTicket.findMany({
+          orderBy: { createdAt: 'asc' },
+          select: { requesterUserId: true, relatedEntityId: true },
+        }),
+      ).toEqual([
+        { requesterUserId: 'user-a', relatedEntityId: first },
+        { requesterUserId: 'user-a', relatedEntityId: second },
+      ]);
+    });
+
+    it('같은 조치의 이의 둘이 동시에 오면 하나만 만든다', async () => {
+      const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const notice = await warn('warning-race', 'user-a');
+
+      const responses = await Promise.all([appeal(token, notice), appeal(token, notice)]);
+
+      expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+      expect(await suite.prisma.supportTicket.count()).toBe(1);
+    });
+
+    it('정지된 회원은 이의와 개인정보 요청만 새로 보내고 전에 보낸 문의는 이어 쓴다', async () => {
+      const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const notice = await warn('warning-suspended', 'user-a');
+      const earlier = (await createTicket(token, { category: 'BUG' }).expect(201))
+        .body as SupportTicketResponseBody;
+      await suspend('user-a');
+
+      for (const category of ['BUG', 'ACCOUNT', 'OTHER']) {
+        expect((await createTicket(token, { category }).expect(403)).body, category).toMatchObject({
+          code: 'SUPPORT_TICKET_CATEGORY_RESTRICTED',
+        });
+      }
+      await appeal(token, notice).expect(201);
+      await createTicket(token, {
+        category: 'PRIVACY_REQUEST',
+        relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+      }).expect(201);
+
+      const withSession = (call: request.Test) =>
+        call
+          .set('Authorization', `Bearer ${token}`)
+          .set(AUTH_RESTRICTED_SESSION_HEADER, AUTH_RESTRICTED_SESSION_ACCEPTED);
+      const path = `/api/support/tickets/${earlier.ticket.id}`;
+      await withSession(request(httpServer()).post(`${path}/messages`))
+        .send({ body: '이어 쓰는 글' })
+        .expect(201);
+      await withSession(request(httpServer()).patch(`${path}/email-reply-consent`))
+        .send({ emailReplyConsent: true })
+        .expect(200);
+      const detail = (await withSession(request(httpServer()).get(path)).expect(200))
+        .body as SupportTicketDetailResponseBody;
+      expect(detail.messages.map(({ body }) => body)).toEqual(['문의 본문', '이어 쓰는 글']);
+      const list = (
+        await withSession(request(httpServer()).get('/api/support/tickets')).expect(200)
+      ).body as SupportTicketListResponseBody;
+      expect(list.items).toHaveLength(3);
+    });
   });
 
   it('user preflight 후 operator가 ticket을 close하면 stale append는 최신 status로 fail-closed 한다', async () => {

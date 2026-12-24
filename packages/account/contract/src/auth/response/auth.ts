@@ -21,11 +21,14 @@ export const AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE =
  * sign-up (authentication beta allowlist rule).
  */
 export const AUTH_SIGNUP_NOT_INVITED_CODE = 'AUTH_SIGNUP_NOT_INVITED' as const;
-/** Sign-in with the right password on a suspended or banned account (authentication AU-R40·AU-R46). */
+/**
+ * A suspended or banned account (authentication AU-R40·AU-R164): sign-in with the right password from a client that
+ * does not take a restricted session, and HTTP 403 on every route a restricted session does not reach.
+ */
 export const AUTH_ACCOUNT_RESTRICTED_CODE = 'AUTH_ACCOUNT_RESTRICTED' as const;
 
 /**
- * What a restricted sign-in tells the screen: the state and, for a suspension, its end time (`null` when it has
+ * What a restricted sign-in or session tells the screen: the state and, for a suspension, its end time (`null` when it has
  * none). A ban has no end. How to appeal is the screen's to say, so the response carries no path.
  */
 export const accountRestrictionSchema = z.discriminatedUnion('status', [
@@ -52,7 +55,7 @@ export const loginResponseSchema = genericErrorResponseSchema.extend({
   reconsentRequired: z.literal(true).optional(),
   locked: z.boolean().optional(),
   remainingSeconds: z.number().int().nonnegative().optional(),
-  /** Present only with `AUTH_ACCOUNT_RESTRICTED`. */
+  /** Present with `AUTH_ACCOUNT_RESTRICTED`, and on success when the new session is a restricted one (AU-R164). */
   restriction: accountRestrictionSchema.optional(),
 });
 
