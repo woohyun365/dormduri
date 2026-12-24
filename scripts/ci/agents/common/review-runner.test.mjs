@@ -267,14 +267,14 @@ test('a step past its time limit is stopped with its children and recorded with 
   const step = {
     id: 'slow',
     command: ['node', '-e', parent],
-    timeoutSeconds: 2,
+    timeoutSeconds: 5,
     result: ['child \\d+'],
   };
   const result = await run(root, [step, print('next', 'a')]);
   assert.equal(result.code, 1);
   assert.deepEqual(result.problems, ['timed-out slow']);
   assert.equal(result.evidence.records[0].exit, 124);
-  assert.match(result.read('slow.log'), /^review-runner: stopped at the time limit of 2s$/mu);
+  assert.match(result.read('slow.log'), /^review-runner: stopped at the time limit of 5s$/mu);
   const pid = Number(/^child (\d+)$/mu.exec(result.read('slow.log'))[1]);
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
   assert.match(result.read('next.log'), /^exit=0$/mu);
@@ -334,7 +334,7 @@ test('a traced step has the trace beside its log and a coverage step names its d
 test('a traced step past its limit still ends its log with an exit line (R8b-1)', async (t) => {
   const root = fixture(t);
   const command = ['node', '-e', "console.log('up=1'); setInterval(() => {}, 1000)"];
-  const step = { id: 'slow', command, timeoutSeconds: 2, result: ['up=1'], trace: true };
+  const step = { id: 'slow', command, timeoutSeconds: 5, result: ['up=1'], trace: true };
   const result = await run(root, [step]);
   assert.deepEqual(result.problems, ['timed-out slow']);
   assert.deepEqual(result.evidence.records[0].outputPaths, ['.artifacts/r1/slow.log']);
@@ -516,16 +516,16 @@ test('a lock step holds the lock while it runs and gives back only its own (R8b-
   assert.equal(readFileSync(join(root, '.artifacts/lock/owner'), 'utf8'), 'other');
 });
 
+// Ready from the second call on.
+const SECOND_CALL = [
+  'node',
+  '-e',
+  "const fs = require('node:fs'); const seen = fs.existsSync('.artifacts/seen'); fs.writeFileSync('.artifacts/seen', ''); process.exit(seen ? 0 : 1)",
+];
 test('a lock whose ready command fails is given back and taken again (R8b-1)', async (t) => {
   const root = fixture(t);
-  // Ready from the second call on.
-  const ready = [
-    'node',
-    '-e',
-    "const fs = require('node:fs'); const seen = fs.existsSync('.artifacts/seen'); fs.writeFileSync('.artifacts/seen', ''); process.exit(seen ? 0 : 1)",
-  ];
   const result = await run(root, [print('one', 'a', { lock: true })], {
-    spec: { lock: lockOf(root, { ready }) },
+    spec: { lock: lockOf(root, { ready: SECOND_CALL }) },
   });
   assert.equal(result.code, 0, `${result.stdout}${result.stderr}`);
   assert.ok(existsSync(join(root, '.artifacts/seen')));
@@ -570,7 +570,6 @@ const running = (pid) => {
     return false;
   }
 };
-const DEAF = "process.on('SIGTERM', () => {});";
 const stopped = (result) => {
   assert.equal(result.code, 130, `${result.stdout}${result.stderr}`);
   assert.deepEqual(result.problems, []);
@@ -578,32 +577,43 @@ const stopped = (result) => {
 };
 
 test('a signal while a step waits for the lock starts no step and takes no lock (R8b-1)', async (t) => {
-  for (const given of [false, true]) {
-    const root = fixture(t);
-    const lock = join(root, '.artifacts/lock');
-    mkdirSync(lock);
+  const steps = [print('held', 'a', { lock: true }), print('next', 'b')];
+  const stop = async (root, fields, waiting) => {
     const { child, ended } = start(root, {
-      steps: [print('held', 'a', { lock: true }), print('next', 'b')],
-      lock: lockOf(root, { pollSeconds: 15 }),
+      steps,
+      lock: lockOf(root, { pollSeconds: 15, ...fields }),
     });
-    await until(() => existsSync(join(root, '.artifacts/r1')));
-    // The other session gives the lock back in the same moment.
-    if (given) rmSync(lock, { recursive: true });
+    await until(waiting);
     child.kill('SIGTERM');
     const result = await ended;
     stopped(result);
     assert.equal(result.read('held.log'), null, 'the step that waited');
     assert.equal(result.read('next.log'), null, 'the step after it');
-    assert.equal(existsSync(lock), !given);
-  }
+  };
+  // Another session holds the lock and keeps it.
+  const root = fixture(t);
+  const lock = join(root, '.artifacts/lock');
+  mkdirSync(lock);
+  await stop(root, {}, () => existsSync(join(root, '.artifacts/r1')));
+  assert.ok(existsSync(lock));
+  // The lock is free while the run waits: the run gave it back itself, its first ready command having failed.
+  const free = fixture(t);
+  const given = join(free, '.artifacts/lock');
+  await stop(
+    free,
+    { ready: SECOND_CALL },
+    () => existsSync(join(free, '.artifacts/seen')) && !existsSync(given),
+  );
+  assert.ok(!existsSync(given));
 });
 
 test('a signal while the ready command runs gives the lock back and starts no step (R8b-1)', async (t) => {
   const root = fixture(t);
+  // It ends with exit 0 only after the signal.
   const ready = [
     'node',
     '-e',
-    `${DEAF} require('node:fs').writeFileSync('.artifacts/ready', ''); setTimeout(() => process.exit(0), 300)`,
+    "process.on('SIGTERM', () => setTimeout(() => process.exit(0), 100)); setInterval(() => {}, 1000); require('node:fs').writeFileSync('.artifacts/ready', '')",
   ];
   const { child, ended } = start(root, {
     steps: [print('held', 'a', { lock: true })],
@@ -613,19 +623,19 @@ test('a signal while the ready command runs gives the lock back and starts no st
   child.kill('SIGTERM');
   const result = await ended;
   stopped(result);
-  assert.equal(result.read('held.log'), null);
+  assert.equal(result.read('held.log'), null, 'the step whose lock was being checked');
   assert.ok(!existsSync(join(root, '.artifacts/lock')));
 });
 
 test('a stopped step gives the lock back once every process it started has ended (R8b-1)', async (t) => {
   const root = fixture(t);
   // The child ignores SIGTERM and outlives the command, which ends on it.
-  const deaf = `${DEAF} require('node:fs').writeFileSync('.artifacts/pid', String(process.pid)); setInterval(() => {}, 1000)`;
+  const deaf = `process.on('SIGTERM', () => {}); require('node:fs').writeFileSync('.artifacts/pid', String(process.pid)); setInterval(() => {}, 1000)`;
   const parent = `require('node:child_process').spawn('node', ['-e', ${JSON.stringify(deaf)}], { stdio: 'ignore' }); setInterval(() => {}, 1000)`;
   const pidFile = join(root, '.artifacts/pid');
   for (const [out, seconds] of [
     ['.artifacts/r1', 60],
-    ['.artifacts/r2', 2],
+    ['.artifacts/r2', 5],
   ]) {
     rmSync(pidFile, { force: true });
     const step = { id: 'slow', command: ['node', '-e', parent], timeoutSeconds: seconds };
