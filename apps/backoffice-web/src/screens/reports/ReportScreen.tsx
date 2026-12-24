@@ -35,6 +35,7 @@ import {
 import { ReportDecisionForm } from './ReportDecisionForm';
 
 type Stage = Omit<BackofficeReportCommandResponse, 'reportId'>;
+type ActionTaken = Extract<BackofficeReportDecisionRequest, { resolution: 'ACTION_TAKEN' }>;
 type ReportedMember = NonNullable<BackofficeReportDetailResponse['reportedMember']>;
 
 function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
@@ -127,6 +128,8 @@ function Report({ detail, canDecide, canOpenMember, renderedAt }: ReportProps) {
   const { report, reportedTexts, reportedMember } = detail;
   const failure = useFailure();
   const [stage, setStage] = useState<Stage>(report);
+  /** What this screen decided: the texts and the record below were read before it. */
+  const [taken, setTaken] = useState<ActionTaken | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<ResultMessage | null>(null);
   const [confirming, setConfirming] = useState<BackofficeReportDecisionRequest | null>(null);
@@ -167,6 +170,7 @@ function Report({ detail, canDecide, canOpenMember, renderedAt }: ReportProps) {
     }
     setConfirming(null);
     setStage(result.data);
+    setTaken(decision.resolution === 'ACTION_TAKEN' ? decision : null);
     setMessage(
       success(
         decision.resolution === 'ACTION_TAKEN' && !reportedMember?.withdrawn
@@ -178,6 +182,12 @@ function Report({ detail, canDecide, canOpenMember, renderedAt }: ReportProps) {
 
   const status = REPORT_STATUS[stage.status];
   const open = stage.status !== 'RESOLVED';
+  const texts = reportedTexts.map((item) =>
+    taken?.hideReportedText && item.reported && item.state === 'SHOWN'
+      ? { ...item, state: 'HIDDEN' as const }
+      : item,
+  );
+  const measures = reportedMember ? measuresOf(reportedMember, Date.parse(renderedAt)) : [];
   const confirmed =
     confirming?.resolution === 'ACTION_TAKEN' && confirming.sanction ? confirming.sanction : null;
   return (
@@ -236,7 +246,7 @@ function Report({ detail, canDecide, canOpenMember, renderedAt }: ReportProps) {
       {reportedTexts.length ? (
         <Card id="report-texts" title="신고된 글">
           <ol className="flex flex-col gap-3">
-            {reportedTexts.map((item, index) => (
+            {texts.map((item, index) => (
               <li
                 key={`${item.sentAt ?? ''}-${index}`}
                 className={`flex flex-col gap-1.5 rounded-card border px-4 py-3 ${
@@ -294,11 +304,16 @@ function Report({ detail, canDecide, canOpenMember, renderedAt }: ReportProps) {
               <Fact label="회원 id">{reportedMember.userId}</Fact>
               {reportedMember.withdrawn ? <Fact label="상태">탈퇴한 회원</Fact> : null}
             </dl>
+            {taken ? (
+              <p className="mt-3 text-body text-fg-description">
+                {measures.length ? '아래는 결정하기 전의 기록입니다. ' : ''}이번 조치는 회원의 제재
+                이력에서 볼 수 있습니다.
+              </p>
+            ) : null}
           </div>
-          <MeasureTable
-            measures={measuresOf(reportedMember, Date.parse(renderedAt))}
-            withdrawn={false}
-          />
+          {taken && !measures.length ? null : (
+            <MeasureTable measures={measures} withdrawn={false} />
+          )}
         </Card>
       ) : null}
       {canDecide && open ? (

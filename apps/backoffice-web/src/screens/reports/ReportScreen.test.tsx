@@ -192,6 +192,24 @@ describe('the work on it', () => {
     });
   });
 
+  it('says that the texts and the record were read before the decision', async () => {
+    fetchMock.mockResolvedValueOnce(answered());
+    show({
+      ...profileReport,
+      reportedMember: { ...profileReport.reportedMember!, sanctions: [], contentMeasures: [] },
+    });
+    expect(screen.getByText('제재나 글을 가린 기록이 없습니다.')).toBeVisible();
+    await choose('결과', 'ACTION_TAKEN');
+    await choose('무엇을 할지', 'TEXT_ONLY');
+    await press('결정하기');
+    await screen.findByText(/결정했습니다/u);
+    expect(screen.queryByText('제재나 글을 가린 기록이 없습니다.')).toBeNull();
+    expect(screen.getByRole('region', { name: '신고받은 회원' })).toHaveTextContent(
+      '이번 조치는 회원의 제재 이력에서 볼 수 있습니다.',
+    );
+    expect(screen.getByRole('region', { name: '신고된 글' })).toHaveTextContent('가려 둔 글');
+  });
+
   it('sends the guide for a profile mismatch with its own reason', async () => {
     fetchMock.mockResolvedValueOnce(answered());
     show(profileReport);

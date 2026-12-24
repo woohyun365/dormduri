@@ -214,6 +214,8 @@ export function MemberMeasures({
   const openEnded = measures.some(isOpenEnded);
   const restricted = account.status !== 'ACTIVE';
   const waiting = withdrawal !== null && withdrawal.skipped === null;
+  // A run that was put off is over once the member can sign in: the next cleanup takes the request away.
+  const shown = restricted || waiting || withdrawal?.skipped?.reason === 'RESTRICTION_ENDED';
   const closing = open && (open.kind === 'revoke' || open.kind === 'restore') ? open.measure : null;
   const replaced =
     open?.kind === 'replace' && open.measure.record === 'SANCTION' ? open.measure : null;
@@ -254,7 +256,7 @@ export function MemberMeasures({
           onAct={canDecide ? (kind, measure) => start({ kind, measure }) : undefined}
         />
       </Card>
-      {!withdrawn && (restricted || withdrawal) ? (
+      {!withdrawn && shown ? (
         <Card id="member-withdrawal" title="회원 탈퇴 실행">
           {withdrawal?.skipped ? (
             <Notice tone="warning" role="status">

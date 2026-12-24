@@ -294,6 +294,22 @@ describe('the withdrawal of a member who cannot sign in', () => {
     expect(screen.getByRole('button', { name: '다시 실행하기' })).toBeEnabled();
   });
 
+  it.each([
+    ['SEASON_STAGE', 0],
+    ['ACTIVE_MATCH', 0],
+    ['RESTRICTION_ENDED', 1],
+  ] as const)(
+    'keeps a run put off by %s for a member who can sign in: %d',
+    async (reason, cards) => {
+      const { withdrawal } = skippedWithdrawal;
+      await show({
+        ...memberMeasures,
+        withdrawal: { ...withdrawal!, skipped: { ...withdrawal!.skipped!, reason } },
+      });
+      expect(screen.queryAllByRole('region', { name: '회원 탈퇴 실행' })).toHaveLength(cards);
+    },
+  );
+
   it('says that only the season was left once the restriction ended, with nothing to run again', async () => {
     await show(stoppedWithdrawal);
     expect(screen.getByText(/이제 회원이 직접 탈퇴할 수 있습니다/u)).toBeVisible();
