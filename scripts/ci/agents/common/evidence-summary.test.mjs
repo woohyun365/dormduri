@@ -212,8 +212,14 @@ test('runner evidence gaps need a check, a reason and a receiver (OSS-RL P7 RED 
   };
   assert.deepEqual(runnerGapIssues(undefined), []);
   assert.deepEqual(
-    runnerGapIssues([gap, { ...gap, receiver: 'post-run' }, { ...gap, receiver: 'none' }]),
+    runnerGapIssues([
+      gap,
+      { ...gap, receiver: 'post-run' },
+      { ...gap, receiver: 'post-merge' },
+      { ...gap, receiver: 'none' },
+    ]),
     [],
+    'R8b-4: post-merge is a receiver',
   );
   for (const reason of ['', '  ', undefined])
     assert.ok(
@@ -221,7 +227,7 @@ test('runner evidence gaps need a check, a reason and a receiver (OSS-RL P7 RED 
       `reason ${JSON.stringify(reason)}`,
     );
   assert.deepEqual(runnerGapIssues([{ ...gap, receiver: 'later' }]), [
-    'gaps[0].receiver is one of ci, post-run, none',
+    'gaps[0].receiver is one of ci, post-run, post-merge, none',
   ]);
   assert.deepEqual(runnerGapIssues([{ ...gap, note: 'x' }]), [
     'gaps[0] fields are check, reason, receiver',

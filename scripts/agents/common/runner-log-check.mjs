@@ -12,7 +12,11 @@
 // an `rg` exit 1 whose paths name a directory under `.artifacts`, `.plans` or `.local-docs` without `--no-ignore`,
 // `--no-ignore-vcs` or `-u` is `ignored-root-search` (rg keeps the ignore rules under a directory it is given; it
 // searches a file it is given). A log without command lines, or a command line with a quote left open, gets neither.
+// A line that says a tool failed (a checksum tool's `WARNING: <n> …`, a search exit above 1 such as `rg exit=2`) in a
+// log of a record with exit 0 is the warning `failure-line-with-exit-0`: a runner that read `$?` too late writes 0.
 // Warnings never change the exit.
+// A row of the runner evidence top-level `gaps[]` whose `receiver` is none of the known values (evidence-summary
+// `GAP_RECEIVERS`) is `gap-receiver-unknown`; the registration checks the other rules of a row.
 // A record output that is an evidence-selector run plan (a JSON file whose top-level `schema` is
 // `evidence-selector-run-plan/v1`) has each of its `gaps` rows compared with the runner evidence top-level `gaps[]`: a
 // row without an evidence row of the same `check`, `reason` and `receiver` is `run-plan-gap-missing`. A row only the
@@ -46,6 +50,7 @@ import { isDeepStrictEqual, parseArgs } from 'node:util';
 
 import { loadWorkspaceLayout } from '../../artifacts/workspace-layout.mjs';
 import { RUN_PLAN_SCHEMA } from './evidence-selector.mjs';
+import { GAP_FIELDS, GAP_RECEIVERS } from './evidence-summary.mjs';
 import { splitLines } from './plan-impact-blocks.mjs';
 
 class InputError extends Error {}
@@ -54,8 +59,6 @@ export const HEADER = /^\S.* (?<digest>sha256:[0-9a-f]{64})$/u;
 const EXIT_LINE = /^exit=(?<exit>-?\d+)$/u;
 const TEXT_OUTPUT = /\.(?:log|txt)$/iu;
 const JSON_OUTPUT = /\.json$/iu;
-// The fields a run plan gaps row and its runner evidence row share.
-const GAP_FIELDS = ['check', 'reason', 'receiver'];
 // `shasum -a 256` output lines and any line carrying a `sha256:` digest are not result lines.
 const DIGEST_LINE = [/^[0-9a-f]{64} {2}\S/u, /sha256:[0-9a-f]{64}/u];
 // Fragments must carry a label: digits, hex letters, punctuation and symbols alone (`41`, `208`, `57e3babd`) match
@@ -95,6 +98,8 @@ const SEARCH_EXIT_LINE =
 // The search's own exit through a pipe: bash `${PIPESTATUS[0]}`, zsh `$pipestatus[1]` or `set -o pipefail`.
 const OWN_PIPE_EXIT = /PIPESTATUS|pipestatus|pipefail/u;
 const QUIET = new Set(['-q', '--quiet', '--silent']);
+// The summary line of a checksum tool that could not read or did not match a file of its list.
+const CHECKSUM_WARNING = /^(?:shasum|sha\d+sum|md5sum): WARNING: \d+ /u;
 // The ignored workspace roots whose local records a runner searches: the layout manifest's review input roots (rg keeps
 // the ignore rules under a directory it is given).
 const IGNORED_ROOTS = new Set(
@@ -355,7 +360,11 @@ function checkRecord(root, header, digest, record, index, basis) {
         continue;
       }
       if (expectedHeader !== null && lines[0] !== expectedHeader)
-        add(headerKind, `first line is ${JSON.stringify(lines[0])}`, { path });
+        add(
+          headerKind,
+          `first line is ${JSON.stringify(lines[0])}: the first line of every .log and .txt output is the ${round ? 'header of the round that made it' : '--header line'}; leave a list file without one out of outputPaths`,
+          { path },
+        );
       const exits = lines.flatMap((line, at) => {
         const exit = EXIT_LINE.exec(line.trim())?.groups.exit;
         return exit === undefined ? [] : [{ line: at + 1, exit: Number(exit) }];
@@ -376,7 +385,10 @@ function checkRecord(root, header, digest, record, index, basis) {
         if (at > 0 && !DIGEST_LINE.some((pattern) => pattern.test(line))) resultLines.push(line);
         else otherLines.push(line);
       }
-      for (const found of searchExitWarnings(lines))
+      for (const found of [
+        ...searchExitWarnings(lines),
+        ...(record.exit === 0 ? failureLineWarnings(lines) : []),
+      ])
         warnings.push({ record: index, path, ...found });
     }
 
@@ -594,6 +606,38 @@ export function searchExitWarnings(lines) {
   return warnings;
 }
 
+// The lines of a log that say a tool failed. A search exit of 0 or 1 is a result; above 1 the search itself failed.
+export function failureLineWarnings(lines) {
+  return lines.flatMap((line, at) => {
+    const exit = SEARCH_EXIT_LINE.exec(line)?.groups.exit;
+    if (!CHECKSUM_WARNING.test(line) && !(Number(exit) > 1)) return [];
+    return [
+      {
+        kind: 'failure-line-with-exit-0',
+        line: at + 1,
+        detail: `line ${at + 1} \`${line}\` says a tool failed but the record has exit 0: write the exit of the command itself (read \`$?\` right after it), or say in the record why the failure is expected`,
+      },
+    ];
+  });
+}
+
+// The gaps rows whose receiver is no known value. A row that is no object is left to the registration.
+function gapReceiverChecks(evidence) {
+  const rows = Array.isArray(evidence.gaps) ? evidence.gaps : [];
+  return rows.flatMap((row, gap) =>
+    row === null || typeof row !== 'object' || GAP_RECEIVERS.includes(row.receiver)
+      ? []
+      : [
+          {
+            gap,
+            kind: 'gap-receiver-unknown',
+            check: row.check,
+            detail: `${row.check}: receiver ${JSON.stringify(row.receiver)} is not one of ${GAP_RECEIVERS.join(', ')}`,
+          },
+        ],
+  );
+}
+
 // The run plan gaps rows the runner evidence top-level `gaps[]` lacks, once per run plan file.
 function runPlanGapChecks(root, evidence) {
   const found = [];
@@ -658,7 +702,7 @@ export function checkRunnerLog({ root, header, evidence, basis }) {
         violations.push({ record: index, ...found });
     }
   });
-  violations.push(...runPlanGapChecks(root, evidence));
+  violations.push(...runPlanGapChecks(root, evidence), ...gapReceiverChecks(evidence));
   summary.violations = violations.length;
   return { summary, violations, warnings };
 }
@@ -688,6 +732,9 @@ function resultUnit(root, outputPaths) {
   };
 }
 
+// What a violation is about: a record, or a row of the evidence gaps.
+const place = ({ record, gap }) => (gap === undefined ? `record ${record}` : `gaps[${gap}]`);
+
 // The confirm runs (this round's records) against the carried records of the carry record, at the result unit.
 export function confirmCarry({ root, header, evidence, carry }) {
   const result = checkRunnerLog({ root, header, evidence });
@@ -695,8 +742,8 @@ export function confirmCarry({ root, header, evidence, carry }) {
   const names = evidence.records.map((record) =>
     record && typeof record.command === 'string' ? recordName(record) : undefined,
   );
-  for (const { record } of result.violations)
-    reasons.add(`carry-confirm-mismatch: ${names[record] ?? `record ${record}`}`);
+  for (const violation of result.violations)
+    reasons.add(`carry-confirm-mismatch: ${names[violation.record] ?? place(violation)}`);
   for (const carried of carry.records) {
     const at = names.indexOf(carried.recordName);
     if (at < 0) {
@@ -804,8 +851,8 @@ function readCarry(path) {
 
 function format(result) {
   const lines = result.violations.map(
-    ({ record, kind, path, fragment, detail, suggestion }) =>
-      `record ${record}\t${kind}\t${path ?? (fragment === undefined ? '' : `\`${fragment}\``)}\t${detail}${suggestion === undefined ? '' : `; use \`${suggestion}\``}`,
+    ({ record, gap, kind, path, fragment, detail, suggestion }) =>
+      `${place({ record, gap })}\t${kind}\t${path ?? (fragment === undefined ? '' : `\`${fragment}\``)}\t${detail}${suggestion === undefined ? '' : `; use \`${suggestion}\``}`,
   );
   for (const { record, kind, path, line, fragment, detail } of result.warnings)
     lines.push(
@@ -826,7 +873,7 @@ export function main(argv, { cwd = process.cwd(), log = console.log, error = con
     if (!values.evidence || !values.header) throw new InputError(USAGE);
     if (!HEADER.test(values.header))
       throw new InputError(
-        '--header must be `<text> sha256:<64 lowercase hex>` (the digest is the last token)',
+        '--header must be `<text> sha256:<64 lowercase hex>` (the digest is the last token): give the logHeader value as it is, the line every log of the round starts with',
       );
     let root;
     try {
