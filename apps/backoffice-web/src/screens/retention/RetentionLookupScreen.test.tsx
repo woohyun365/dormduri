@@ -196,7 +196,7 @@ describe('RetentionLookupScreen', () => {
     ]);
     // The chosen targets leave with the request, and focus goes from the gone form to the result.
     expect(screen.queryByRole('form', { name: '열람 요청' })).toBeNull();
-    expect(screen.getByText(/요청을 보냈습니다/u)).toHaveFocus();
+    await waitFor(() => expect(screen.getByText(/요청을 보냈습니다/u)).toHaveFocus());
   });
 
   it('checks the document number in the browser as the contract does', async () => {

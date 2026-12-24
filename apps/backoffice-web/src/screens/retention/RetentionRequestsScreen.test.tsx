@@ -170,6 +170,49 @@ describe('RetentionRequestsScreen decision', () => {
       [`/api/retention/requests/${disclosureRequest.id}/cancel`, undefined],
     ]);
   });
+
+  it.each([
+    ['approver', '승인'],
+    ['officer', '요청 취소'],
+  ] as const)(
+    'reads a refused request again and says when its decision time has passed (%s)',
+    async (as, action) => {
+      const shown = render(view(disclosureRequest, as));
+      fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+      await userEvent.click(screen.getByRole('button', { name: action }));
+      // Someone else may have decided it: only the request read again tells.
+      expect(await screen.findByRole('alert')).toHaveTextContent(/^이미 처리됐거나/u);
+      // The filter may not list it any more, so the page read again is asked for this request.
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith(
+        `/retention/requests?request=${disclosureRequest.id}`,
+        { scroll: false },
+      );
+      shown.rerender(
+        view({ ...disclosureRequest, status: 'EXPIRED', closedAt: RETENTION_NOW }, as),
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent(/^결정 기한이 지나 만료된 요청입니다\./u);
+      expect(screen.queryByRole('button', { name: action })).toBeNull();
+    },
+  );
+
+  it('keeps the common words when someone else decided first, or for another failure', async () => {
+    const shown = render(view(disclosureRequest, 'approver'));
+    fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+    await userEvent.click(screen.getByRole('button', { name: '승인' }));
+    await screen.findByRole('alert');
+    shown.rerender(view({ ...disclosureRequest, status: 'REJECTED' }, 'approver'));
+    expect(screen.getByRole('alert')).toHaveTextContent(/^이미 처리됐거나/u);
+    shown.unmount();
+    router.replace.mockReset();
+
+    const other = render(view(disclosureRequest, 'approver'));
+    fetchMock.mockResolvedValueOnce(respond(500, { error: { code: 'internal_error' } }));
+    await userEvent.click(screen.getByRole('button', { name: '승인' }));
+    await screen.findByRole('alert');
+    expect(router.replace).not.toHaveBeenCalled();
+    other.rerender(view({ ...disclosureRequest, status: 'EXPIRED' }, 'approver'));
+    expect(screen.getByRole('alert')).toHaveTextContent(/^처리하지 못했습니다\./u);
+  });
 });
 
 describe('RetentionRequestsScreen opening', () => {
@@ -181,7 +224,7 @@ describe('RetentionRequestsScreen opening', () => {
     expect(calls()).toEqual([
       [`/api/retention/requests/${approvedDisclosureRequest.id}/open`, undefined],
     ]);
-    expect(within(result).getByRole('heading', { level: 2 })).toHaveFocus();
+    await waitFor(() => expect(within(result).getByRole('heading', { level: 2 })).toHaveFocus());
     expect(result).toHaveTextContent('네, 그럼 내일 다시 이야기해요.');
     expect(result).toHaveTextContent('열지 못한 대상 1건');
     expect(result).toHaveTextContent('열람 보존 담당 운영자 · 2026-11-24 10:00:04 KST');

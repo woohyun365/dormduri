@@ -21,9 +21,10 @@ export type EmailCodeHandlers = EmailCodeFormHandlers & {
   onReenterEmail: () => void;
 };
 
-// The school-email forms signup and password reset share. First the address; once a code was asked for, the address is
-// a value and the code is the field (Owner 2026-12-09), with the time the code has left under it and the resend
-// button beside it. Only `이메일 다시 입력` in the mail help changes the address then.
+// The address form and the mail help that signup, password reset (a school address) and the email finding (a recovery
+// address) share. First the address; once a code was asked for, the address is a value and the code is the field (Owner
+// 2026-12-09), with the time the code has left under it and the resend button beside it. Only `이메일 다시 입력` in the
+// mail help changes the address then.
 export function EmailRequestForm({
   code,
   email,

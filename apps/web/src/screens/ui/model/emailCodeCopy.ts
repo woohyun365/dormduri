@@ -1,10 +1,11 @@
 import { CODE_RESEND_WAIT_SECONDS, EMAIL_CODE_LENGTH, type EmailCodeNotice } from './emailCode';
 import { requestCopy } from './requestCopy';
 
-// The words of the email code step signup, password reset and the account's password change share. Asking for a code answers the same for an
-// address that gets no mail (an address already registered at signup, an unknown one at password reset; AU-R39,
-// AU-R64), so no sentence here says that a mail was sent: the screen says a code was asked for, and the help names
-// the reason a mail may not come without saying anything about the typed address.
+// The words of the email code step signup, password reset, the email finding, the recovery address and the account's
+// password change share. Asking for a code answers the same for an address that gets no mail (an address already
+// registered at signup, an unknown one at password reset or the email finding; AU-R39, AU-R64, AU-R160), so no sentence
+// here says that a mail was sent: the screen says a code was asked for, and the help names the reason a mail may not
+// come without saying anything about the typed address.
 export const emailCodeCopy = {
   emailLabel: '학교 이메일',
   emailPlaceholder: 'example@kangwon.ac.kr',

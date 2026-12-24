@@ -49,12 +49,11 @@ export class CancelUnmatchRequestCommand {
     const seasonContext = currentContext.seasonContext;
 
     return this.prisma.runSerializableTransaction(async (tx) => {
-      const synchronizedActiveMatch =
+      const { activeMatch: synchronizedActiveMatch, lockedAt } =
         await this.activeMatchRepository.loadValidatedActiveMatchForUnmatch(
           tx,
           activeMatchId,
           seasonContext,
-          now,
         );
       const viewerPendingRequest = await this.activeMatchRepository.findViewerPendingUnmatchRequest(
         tx,
@@ -70,14 +69,14 @@ export class CancelUnmatchRequestCommand {
         await this.activeMatchRepository.cancelViewerPendingUnmatchRequest(
           tx,
           viewerPendingRequest.id,
-          now,
+          lockedAt,
         );
 
       await this.lifecycleEventWriter.recordUnmatchRequestCancelled(tx, {
         activeMatchId: synchronizedActiveMatch.id,
         actorUserId: authUser.id,
         sourceUnmatchRequestId: cancelledUnmatchRequest.id,
-        occurredAt: now,
+        occurredAt: lockedAt,
         metadata: {
           transitionOwner: 'match.unmatch.cancel',
           previousStatus: 'ACTIVE',
@@ -96,7 +95,7 @@ export class CancelUnmatchRequestCommand {
           refreshedActiveMatch,
           participantId,
           seasonContext,
-          now,
+          lockedAt,
         ),
       };
     });

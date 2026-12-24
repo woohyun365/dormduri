@@ -282,6 +282,25 @@ describe('the notification inbox', () => {
     expect(rowNames()).toEqual(['a', 'b']);
   });
 
+  it('gives the focus to the next page also when it is asked for again the moment one failed', async () => {
+    stubBff({
+      [LIST]: [page([replied('a', 2)], 'c1')],
+      'GET /api/notifications?filter=ALL&cursor=c1': [refused(503, 'X'), page([replied('b', 1)])],
+    });
+    render(<NotificationsPageClient />);
+    const more = await screen.findByRole('button', { name: '더 보기' });
+    // The observer hears of the words as they are drawn, before React runs the effects of that drawing.
+    const failed = new MutationObserver(() => {
+      if (!screen.queryByText('이전 알림을 불러오지 못했어요')) return;
+      failed.disconnect();
+      screen.getByRole('button', { name: '더 보기' }).click();
+    });
+    failed.observe(document.body, { childList: true, subtree: true });
+    fireEvent.click(more);
+    const added = await row(/질문 b/);
+    await waitFor(() => expect(added).toHaveFocus());
+  });
+
   it('sends a member whose session ended to the login that comes back here', async () => {
     stubBff({
       [LIST]: [refused(401, 'AUTH_SESSION_INVALID')],

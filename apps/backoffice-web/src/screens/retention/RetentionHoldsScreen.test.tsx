@@ -269,6 +269,40 @@ describe('the requests about holds', () => {
     await waitFor(() => expect(router.refresh).toHaveBeenCalledOnce());
   });
 
+  it.each([
+    ['approver', '승인'],
+    ['officer', '요청 취소'],
+  ] as const)(
+    'says the decision time has passed once the page read again shows it (%s)',
+    async (as, action) => {
+      const expired = { ...placeHoldRequest, status: 'EXPIRED', closedAt: RETENTION_NOW } as const;
+      const shown = render(view(placeHoldRequest, as));
+      fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+      await userEvent.click(screen.getByRole('button', { name: action }));
+      // Someone else may have decided it: only the request read again tells.
+      expect(await screen.findByRole('alert')).toHaveTextContent(/^이미 처리됐거나/u);
+      shown.rerender(view(expired, as));
+      expect(screen.getByRole('alert')).toHaveTextContent(/^결정 기한이 지나 만료된 요청입니다\./u);
+    },
+  );
+
+  it('keeps the common words when someone else decided first, or for another failure', async () => {
+    const shown = render(view(placeHoldRequest, 'approver'));
+    fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+    await userEvent.click(screen.getByRole('button', { name: '승인' }));
+    await screen.findByRole('alert');
+    shown.rerender(view({ ...placeHoldRequest, status: 'REJECTED' }, 'approver'));
+    expect(screen.getByRole('alert')).toHaveTextContent(/^이미 처리됐거나/u);
+    shown.unmount();
+
+    const other = render(view(placeHoldRequest, 'approver'));
+    fetchMock.mockResolvedValueOnce(respond(500, { error: { code: 'internal_error' } }));
+    await userEvent.click(screen.getByRole('button', { name: '승인' }));
+    await screen.findByRole('alert');
+    other.rerender(view({ ...placeHoldRequest, status: 'EXPIRED' }, 'approver'));
+    expect(screen.getByRole('alert')).toHaveTextContent(/^처리하지 못했습니다\./u);
+  });
+
   it('keeps the request it decided chosen when the page had chosen the first one itself', async () => {
     render(view(placeHoldRequest, 'approver', { on: 'pending', chosen: false }));
     fetchMock.mockResolvedValueOnce(respond(200, {}));

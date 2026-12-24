@@ -1,5 +1,5 @@
 export const productionDatePattern = /\bnew\s+Date\s*\(|\bDate\.now\s*\(/;
-export const sqlTimePattern = /\bCURRENT_TIMESTAMP\b|\bNOW\s*\(/i;
+export const sqlTimePattern = /\bCURRENT_TIMESTAMP\b|\bNOW\s*\(|\bclock_timestamp\s*\(/i;
 
 export const allowedTimeSourceCategories = [
   'business-db-now',
@@ -317,6 +317,12 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'retention sweep scheduler measures elapsed run duration for observability only; the tasks receive the database-now.',
   }),
   entry({
+    path: 'src/matches/active/persistence/active-match-locks.ts',
+    owner: 'matches/active',
+    category: 'business-db-now',
+    rationale: 'parses the DB time that the active match row lock returns.',
+  }),
+  entry({
     path: 'src/matches/active/presenters/active-match.presenter.ts',
     owner: 'matches/active',
     category: 'date-arithmetic',
@@ -629,6 +635,12 @@ export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
     path: 'prisma/sql/getVerificationRetryAfterSeconds.sql',
     owner: 'auth/verification',
     rationale: 'verification cooldown retry-after is calculated against DB CURRENT_TIMESTAMP.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/lockActiveMatchRow.sql',
+    owner: 'matches/active',
+    rationale:
+      'the time of an unmatch write is read under the active match lock, not at the start.',
   }),
   sqlEntry({
     path: 'prisma/sql/recordLoginFailure.sql',
