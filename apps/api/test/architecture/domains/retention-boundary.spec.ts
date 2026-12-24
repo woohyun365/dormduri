@@ -58,8 +58,8 @@ describe('retention product architecture boundary', () => {
     // The retention core disposal tasks: each takes a bounded ordered batch of unlocked rows, deletes it and adds the
     // count to today's DataDisposalRecord row in the same statement. The retention-case task locks its batch in a
     // statement of its own first and its disposal statement checks the locked cases again under a new snapshot. Access
-    // log rows and registration blocks are never updated, so those batches take no row lock: the worker has no UPDATE
-    // grant there, which a row lock needs.
+    // log rows are never updated and only an earlier step of the same sweep changes a registration block, so those
+    // batches take no row lock.
     const unlockedTasks = new Set(['retention-access-log', 'registration-block']);
     const disposalSql: Record<string, { take: string; dispose: string }> = {
       'retained-vault-object': same('disposeDueRetainedVaultObjects.sql'),

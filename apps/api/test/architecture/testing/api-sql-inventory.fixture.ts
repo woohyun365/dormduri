@@ -249,7 +249,59 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
     ],
     rationale:
-      'registration-block disposal deletes bounded blocks once they end, with the email hash they kept, and records the count in the same statement; a block row is never updated, so it takes no row lock (the worker has no UPDATE grant there).',
+      'registration-block disposal deletes bounded blocks once they end, with the email hash they kept, and records the count in the same statement; only an earlier step of the same sweep changes a block, so it takes no row lock.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeOldContentMeasures.sql',
+    owner: 'social-safety/retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /FROM\s+"ContentMeasure"/i,
+      /"createdAt"\s+<=\s+\$1/i,
+      /ORDER\s+BY\s+"createdAt"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"ContentMeasure"\s+measure\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'content measure disposal deletes bounded rows three years after they were made and records the count in the same statement; it takes no row lock (the worker has no UPDATE grant there).',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeOldReportCases.sql',
+    owner: 'social-safety/retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /FROM\s+"ReportCase"\s+report/i,
+      /report\."createdAt"\s+<=\s+\$1/i,
+      /report\.status::text\s+<>\s+ALL\(\$5::text\[\]\)/i,
+      /ORDER\s+BY\s+report\."createdAt"\s+ASC,\s*report\.id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"RetentionCase"\s+retention_case\s+USING\s+target/i,
+      /DELETE\s+FROM\s+"ReportCase"\s+report\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'report disposal deletes bounded closed reports three years after they came in, with their events and their hold-free retention case, and records the count in the same statement; a closed report never opens again, so it takes no row lock (the worker has no UPDATE grant there).',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeOldSanctions.sql',
+    owner: 'social-safety/retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /FROM\s+"Sanction"\s+sanction/i,
+      /sanction\."createdAt"\s+<=\s+\$1/i,
+      /sanction\.kind\s+NOT\s+IN\s+\('SUSPENSION',\s*'PERMANENT_BAN'\)/i,
+      /NOT\s+EXISTS\s+\(\s*SELECT\s+1\s+FROM\s+"RegistrationBlock"\s+block/i,
+      /ORDER\s+BY\s+sanction\."createdAt"\s+ASC,\s*sanction\.id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"Sanction"\s+sanction\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'sanction disposal deletes bounded ended sanctions three years after they were made, keeps those a running registration block names and records the count in the same statement; it takes no row lock (the worker has no UPDATE grant there).',
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOldDataDisposalRecords.sql',
@@ -295,6 +347,32 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /ORDER\s+BY\s+"userId"\s+ASC/i,
     ],
     rationale: 'chat realtime recipient lookup stays in generated TypedSQL.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/findOldestDueReportCase.sql',
+    owner: 'social-safety/retention',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /FROM\s+"ReportCase"\s+report/i,
+      /report\."createdAt"\s+<=\s+\$1/i,
+      /report\.status::text\s+<>\s+ALL\(\$3::text\[\]\)/i,
+      /GREATEST\(/i,
+    ],
+    rationale:
+      'the report task reads the oldest deadline its disposal statement would delete by, with the same conditions, for the overdue gauge.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/findOldestDueSanction.sql',
+    owner: 'social-safety/retention',
+    category: 'typedsql-query',
+    requiredPatterns: [
+      /FROM\s+"Sanction"\s+sanction/i,
+      /sanction\."createdAt"\s+<=\s+\$1/i,
+      /NOT\s+EXISTS\s+\(\s*SELECT\s+1\s+FROM\s+"RegistrationBlock"\s+block/i,
+      /GREATEST\(/i,
+    ],
+    rationale:
+      'the sanction task reads the oldest deadline its disposal statement would delete by, with the same conditions, for the overdue gauge.',
   }),
   sqlEntry({
     path: 'prisma/sql/findOldestOrphanRetentionCase.sql',

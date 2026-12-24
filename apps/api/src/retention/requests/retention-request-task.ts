@@ -1,7 +1,7 @@
 import type { RetentionDisposalStep } from '../disposal/retention-disposal-task.js';
 
 /** Request steps of the retention sweep. */
-export type RetentionRequestTaskName = 'safety-retention-request';
+export type RetentionRequestTaskName = 'safety-retention-request' | 'safety-hold-release-request';
 
 export interface RetentionRequestTaskRun {
   handledCount: number;

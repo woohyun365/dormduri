@@ -99,7 +99,10 @@ export type RetentionTaskName =
   | 'auth-verification-mail'
   | 'auth-realtime-ticket'
   | 'support-ticket'
-  | 'support-incident-ticket';
+  | 'support-incident-ticket'
+  | 'report-case'
+  | 'sanction'
+  | 'content-measure';
 
 /** Work issues of the disposal code that does not exist yet. */
 export type RetentionWorkIssue = 1219 | 1220;

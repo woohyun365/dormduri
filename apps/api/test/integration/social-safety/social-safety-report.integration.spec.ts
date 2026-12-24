@@ -347,6 +347,33 @@ describe('Social-safety report intake integration', () => {
     await expect(prisma.reportCase.count()).resolves.toBe(2);
   });
 
+  it('합쳐질 열린 신고가 접수 도중에 끝나면 DB 오류 대신 새 신고로 접수한다', async () => {
+    const first = createReportResponseSchema.parse((await submitProfileReport()).body);
+    const findOpenCase = reportRepository.findOpenCase.bind(reportRepository);
+    const spy = vi
+      .spyOn(reportRepository, 'findOpenCase')
+      // The intake does not see the open report yet, so its own row breaks the unique index.
+      .mockResolvedValueOnce(null)
+      .mockImplementationOnce(async (input) => {
+        await prisma.reportCase.update({
+          where: { id: first.report.id },
+          data: { status: 'RESOLVED', resolution: 'NO_ACTION', closedAt: new Date() },
+        });
+        return findOpenCase(input);
+      });
+    try {
+      const response = await submitProfileReport();
+
+      expect(response.status).toBe(201);
+      const second = createReportResponseSchema.parse(response.body);
+      expect(second.report.id).not.toBe(first.report.id);
+      await expect(reportEventTypes(second.report.id)).resolves.toEqual(INTAKE_EVENT_TYPES);
+      expect(spy).toHaveBeenCalledTimes(3);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('고위험 신고 접수만으로 피신고인의 상태·고지·알림이 바뀌지 않고 접수 응답과 알림에 위험 등급이 없다', async () => {
     const targetBefore = await prisma.seasonParticipant.findUniqueOrThrow({
       where: { id: 'target-participant' },

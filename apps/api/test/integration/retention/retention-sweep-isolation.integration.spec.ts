@@ -33,6 +33,7 @@ const RETENTION_SWEEP_TASKS = [
   'thread-retention-activation',
   'archive-job-retry',
   'safety-retention-request',
+  'safety-hold-release-request',
   'retained-vault-object',
   'retained-identity-anchor',
   'detached-archive-job',
@@ -49,6 +50,9 @@ const RETENTION_SWEEP_TASKS = [
   'auth-realtime-ticket',
   'support-ticket',
   'support-incident-ticket',
+  'report-case',
+  'sanction',
+  'content-measure',
 ] as const;
 
 type MetricSample = { labels: Record<string, string | number>; value: number };
@@ -205,6 +209,7 @@ describe('retention sweep task isolation integration', () => {
     console.info(
       `[retention-sweep-empty-run] runtimeQueries=${runtimeQueries} workerQueries=${workerQueries} durationMs=${durationMs}`,
     );
-    expect(runtimeQueries + workerQueries).toBeLessThanOrEqual(120);
+    // The bound grows with the task list, so a task that asks far more than the others still shows.
+    expect(runtimeQueries + workerQueries).toBeLessThanOrEqual(RETENTION_SWEEP_TASKS.length * 7);
   });
 });
