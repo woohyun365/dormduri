@@ -26,6 +26,8 @@ const LOCKED_JOBS = [
 
 /** Repeated work that concerns this process only, so every API runs it. */
 const EVERY_INSTANCE_TIMERS = [
+  // This API's own tries for the lock and its hold-off after a hand-over.
+  'background-jobs/background-job-lock.service.ts',
   // Gauges of the database for whichever API answers the scrape.
   'platform/database/database-table-stats.service.ts',
   // The connections this API holds.
@@ -36,9 +38,12 @@ const EVERY_INSTANCE_TIMERS = [
 
 describe('background job lock boundary', () => {
   it('knows every repeated timer, so a new job says whether two APIs may run it at once', () => {
-    expect(filesWith(/\bsetInterval\(|new CronJob\(|@(?:Cron|Interval)\(/u)).toEqual(
-      [...LOCKED_JOBS, ...EVERY_INSTANCE_TIMERS].sort(),
-    );
+    // A `setTimeout` kept in a field can arm itself again; one kept in a local variable ends with its call.
+    expect(
+      filesWith(
+        /\bsetInterval\(|new CronJob\(|@(?:Cron|Interval)\(|this\.#?\w+ \??\??=\s*setTimeout\(/u,
+      ),
+    ).toEqual([...LOCKED_JOBS, ...EVERY_INSTANCE_TIMERS].sort());
   });
 
   it('takes the process signals in one place, so the hand-over signal never ends the API', () => {

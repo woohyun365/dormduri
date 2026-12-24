@@ -75,8 +75,8 @@ metric으로 만든다.
 
 - 이 module은 제품 module을 import하지 않는다. 작업 owner가 이 module을 import한다(LifecycleModule이 작업 owner를
   import하므로 반대 방향은 순환이 된다).
-- 자료를 바꾸는 새 예약 작업은 공통 실행 자리를 거치고 잠금을 넘긴다. 제 timer를 따로 만들면
-  `test/architecture/platform/background-job-lock-boundary.spec.ts`의 목록이 실패한다.
+- 자료를 바꾸는 새 예약 작업은 공통 실행 자리를 거치고 잠금을 넘긴다. 제 timer를 따로 만들면(`setInterval`, cron, 필드에 두고 다시 거는
+  `setTimeout`) `test/architecture/platform/background-job-lock-boundary.spec.ts`의 목록이 실패한다.
 - label에 user, thread, event id나 오류 문구를 넣지 않는다. 새 작업은 `BackgroundJobName`에 값을 더하고 이 표를 고친다.
 - 수동 실행(`dispatchOnce`, `runSweep` 직접 호출, test)은 기록하지 않는다. 기록은 예약 실행만 한다.
 - metric bridge 오류는 작업 결과에 영향을 주지 않는다(`recordDomainMetricSafely`).
