@@ -49,7 +49,8 @@ const ADMIN_TABLES = [
 
 /**
  * Member tables the backoffice reaches by column only (role-grant-matrix.csv): never whole rows, never a delete. It writes
- * the end time of a session and appends the two records of that action, and no other column.
+ * the end time of a session and appends the two records of that action, and writes the academic chances of a member; no
+ * other column.
  */
 const BACKOFFICE_MEMBER_TABLES = [
   'UserAccount',
@@ -60,6 +61,9 @@ const BACKOFFICE_MEMBER_TABLES = [
   'AccountChangeEvent',
   'UserDisplayIdentityNicknameChangeEvent',
   'UserAcademicIdentityChangeEvent',
+  'UserAcademicIdentityChangeAllowance',
+  'SeasonParticipant',
+  'SeasonParticipantProfileHistory',
   'VerificationCodeRequestLog',
   'VerificationCode',
   'AuthMailOutboxEvent',
@@ -531,6 +535,9 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
             `UPDATE ${table('AuthSecurityEvent')} SET "severity" = "severity"`,
             `INSERT INTO ${table('AccountChangeEvent')} ("id", "userId", "type", "actorType", "reason") VALUES ('c', 'u', 'PASSWORD_CHANGED', 'USER', 'r')`,
             `UPDATE ${table('AccountChangeEvent')} SET "type" = "type"`,
+            `UPDATE ${table('UserAcademicIdentityChangeAllowance')} SET "academicYear" = "academicYear"`,
+            `UPDATE ${table('SeasonParticipant')} SET "seasonId" = "seasonId"`,
+            `UPDATE ${table('SeasonParticipantProfileHistory')} SET "source" = "source"`,
             ...BACKOFFICE_MEMBER_TABLES.flatMap((name) => [
               `SELECT * FROM ${table(name)} LIMIT 1`,
               `DELETE FROM ${table(name)}`,

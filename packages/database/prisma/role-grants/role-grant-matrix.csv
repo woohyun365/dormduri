@@ -8,7 +8,7 @@ Dormitory,app_readonly,SELECT,-secret -content
 Season,app_runtime,SELECT INSERT UPDATE DELETE,
 Season,app_readonly,SELECT,-secret -content
 Season,retention_worker,SELECT,id seasonEndDate
-Season,backoffice_runtime,SELECT,id name seasonEndDate
+Season,backoffice_runtime,SELECT,id academicYear name seasonEndDate
 SeasonDormitoryOperation,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonDormitoryOperation,app_readonly,SELECT,-secret -content
 UserDismissedNotice,app_runtime,SELECT INSERT UPDATE DELETE,
@@ -175,6 +175,9 @@ UserAcademicIdentity,retention_worker,SELECT DELETE,
 UserAcademicIdentity,app_readonly,SELECT,-secret -content
 UserAcademicIdentityChangeAllowance,app_runtime,SELECT INSERT UPDATE DELETE,
 UserAcademicIdentityChangeAllowance,retention_worker,SELECT DELETE,
+UserAcademicIdentityChangeAllowance,backoffice_runtime,SELECT,userId collegeChangeRemaining birthYearCorrectionRemaining
+UserAcademicIdentityChangeAllowance,backoffice_runtime,INSERT,userId academicYear collegeChangeRemaining birthYearCorrectionRemaining resetReason createdAt updatedAt
+UserAcademicIdentityChangeAllowance,backoffice_runtime,UPDATE,collegeChangeRemaining birthYearCorrectionRemaining resetReason updatedAt
 UserAcademicIdentityChangeAllowance,app_readonly,SELECT,-secret -content
 UserDisplayIdentityNicknameChangeEvent,app_runtime,SELECT INSERT,
 UserDisplayIdentityNicknameChangeEvent,retention_worker,SELECT INSERT UPDATE,
@@ -197,7 +200,7 @@ SeasonParticipantProfile,backoffice_runtime,UPDATE,intro introHiddenAt updatedAt
 SeasonParticipantProfileHistory,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipantProfileHistory,retention_worker,SELECT UPDATE DELETE,
 SeasonParticipantProfileHistory,app_readonly,SELECT,-secret -content
-SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId intro introHiddenAt
+SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId intro introHiddenAt source
 SeasonParticipantProfileHistory,backoffice_runtime,UPDATE,intro introHiddenAt
 SeasonMatchHistoryEntry,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonMatchHistoryEntry,retention_worker,SELECT UPDATE DELETE,

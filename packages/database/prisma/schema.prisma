@@ -39,6 +39,7 @@ enum AccountChangeEventType {
   SYNTHETIC_ACCOUNT_CREATED
   SYNTHETIC_PASSWORD_RESET
   SESSIONS_ENDED_BY_OPERATOR
+  ACADEMIC_CHANGE_GRANTED
   ACCOUNT_SUSPENDED
   ACCOUNT_BANNED
   SUSPENSION_ENDED
@@ -818,27 +819,22 @@ enum DisplayIdentityNicknameChangeReason {
 
 enum AcademicIdentityChangeSource {
   USER_SELF
-  SUPPORT_OVERRIDE
-  POLICY_ENFORCEMENT
 }
 
 enum AcademicIdentityChangeActorType {
   USER
-  ADMIN
   SYSTEM
 }
 
 enum AcademicIdentityChangeReason {
   USER_CORRECTION
   ACADEMIC_CYCLE_ALLOWANCE
-  SUPPORT_OVERRIDE
-  POLICY_ENFORCEMENT
 }
 
 enum AcademicIdentityAllowanceResetReason {
   INITIAL_CYCLE_ALLOWANCE
   ACADEMIC_CYCLE_ROLLOVER
-  SUPPORT_OVERRIDE
+  OPERATOR_GRANT
 }
 
 model CampusMaster {
@@ -1078,13 +1074,15 @@ model UserAcademicIdentity {
 }
 
 model UserAcademicIdentityChangeAllowance {
-  userId                 String                               @id
-  academicYear           Int
-  collegeChangeRemaining Int                                  @default(1)
-  resetReason            AcademicIdentityAllowanceResetReason
-  createdAt              DateTime                             @default(now()) @db.Timestamptz(3)
-  updatedAt              DateTime                             @default(now()) @updatedAt @db.Timestamptz(3)
-  user                   UserAccount                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                       String                               @id
+  academicYear                 Int
+  collegeChangeRemaining       Int                                  @default(1)
+  /// One correction of the birth year after the first season registration. An operator opens it, the member uses it.
+  birthYearCorrectionRemaining Int                                  @default(0)
+  resetReason                  AcademicIdentityAllowanceResetReason
+  createdAt                    DateTime                             @default(now()) @db.Timestamptz(3)
+  updatedAt                    DateTime                             @default(now()) @updatedAt @db.Timestamptz(3)
+  user                         UserAccount                          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([academicYear])
 }
@@ -1188,11 +1186,6 @@ model UserAcademicIdentityChangeEvent {
   nextBirthYear         Int
   seasonId              String?
   participantId         String?
-  reportId              String?
-  moderationCaseId      String?
-  sanctionId            String?
-  approvalReference     String?
-  metadata              Json?
   changedAt             DateTime                        @db.Timestamptz(3)
   createdAt             DateTime                        @default(now()) @db.Timestamptz(3)
   retainedIdentity      RetainedIdentity?               @relation(fields: [retainedIdentityId], references: [id], onDelete: SetNull)
@@ -1205,9 +1198,6 @@ model UserAcademicIdentityChangeEvent {
   @@index([retainedIdentityId, changedAt])
   @@index([retainedVaultObjectId])
   @@index([redactedAt])
-  @@index([reportId])
-  @@index([moderationCaseId])
-  @@index([sanctionId])
 }
 
 model ArchiveJob {
@@ -2761,6 +2751,7 @@ enum AdminAuditAction {
   MODERATION_TERM_UPDATE
   NICKNAME_RECHECK
   NICKNAME_REVIEW_DISMISS
+  USER_ACADEMIC_GRANT
   REPORT_REVIEW_START
   REPORT_DECIDE
 }

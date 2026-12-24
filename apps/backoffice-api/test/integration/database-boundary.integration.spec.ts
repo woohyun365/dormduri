@@ -9,11 +9,13 @@ import {
 /**
  * The runtime and cleanup LOGIN users reach only the admin tables (infra/database/README.md grant 표). The RRPD tables stay
  * out of their reach; only the disclosure user reads them, and it reaches nothing else (#236, OA-R11). Outside the admin
- * tables the runtime user reads a report with the texts it names and moves its state, appends the records of a decision and
- * sets the columns they project to, and works on support tickets: it reads and answers them and adds the member's notification, and changes or deletes nothing else. Its
- * own content, notices, FAQ articles and the word list, it writes, and the nickname review items a check opens. Of the member
- * tables it reads only the columns the member lookup and that check use. It writes the end time of a session and appends the
- * two records of that action (AU-R155), and nothing else there.
+ * tables the runtime user works on support tickets: it reads and answers them and adds the member's notification, and
+ * changes or deletes nothing else. Its own content, notices, FAQ articles and the word list, it writes, and the nickname
+ * review items a check opens. It reads a report with the texts it names, moves its state, appends the records of a decision
+ * and sets the columns they project to: the account state, the participation, the hidden text (OA-R12, IE). Of the other
+ * member columns it reads only those the member lookup and the nickname check use. It writes the end time of a session and
+ * appends the two records of that action (AU-R155). For the academic grant (PM-R51, PM-R52) it reads which seasons a member
+ * registered in and writes the member's chances. It writes nothing else there.
  */
 describe('backoffice database boundary', () => {
   let sandbox: IntegrationSandbox;
@@ -66,6 +68,8 @@ describe('backoffice database boundary', () => {
     'SELECT * FROM "ParticipantVisibilityHold" LIMIT 1',
     'SELECT "id", "senderParticipantId", "body" FROM "ConversationMessage" LIMIT 1',
     'SELECT "participantId", "intro", "introHiddenAt" FROM "SeasonParticipantProfile" LIMIT 1',
+    'SELECT "id", "participantId", "intro", "introHiddenAt" FROM "SeasonParticipantProfileHistory" LIMIT 1',
+    'SELECT "id", "name", "seasonEndDate" FROM "Season" LIMIT 1',
     'SELECT "id", "note", "noteHiddenAt" FROM "MatchRequest" LIMIT 1',
   ];
   // The member lookup reads these columns (operator-access.md OA-R12); the retention user reaches none of the tables.
@@ -138,7 +142,7 @@ describe('backoffice database boundary', () => {
     }
   });
 
-  it('lets dormduri_backoffice read the member lookup columns and write no member table but those of a session end or a sanction', async () => {
+  it('lets dormduri_backoffice read the member lookup columns and write no member table but those of a session end, an academic grant or a sanction', async () => {
     const runtime = BACKOFFICE_LOGIN_USERS.runtime;
     for (const sql of MEMBER_READS) {
       await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
@@ -161,6 +165,64 @@ describe('backoffice database boundary', () => {
     ]) {
       await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
     }
+  });
+
+  it('lets dormduri_backoffice write the academic chances of a member, and read no academic value or lifestyle of a season profile', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
+    const userId = randomUUID();
+    await sandbox.admin.query(
+      `INSERT INTO "UserAccount" ("id", "email", "emailNormalized") VALUES ($1, 'grant@example.test', 'grant@example.test')`,
+      [userId],
+    );
+    for (const sql of [
+      `INSERT INTO "UserAcademicIdentityChangeAllowance"
+         ("userId", "academicYear", "collegeChangeRemaining", "birthYearCorrectionRemaining", "resetReason", "createdAt", "updatedAt")
+       VALUES ('${userId}', 2025, 0, 0, 'INITIAL_CYCLE_ALLOWANCE', now(), now())`,
+      `UPDATE "UserAcademicIdentityChangeAllowance"
+       SET "collegeChangeRemaining" = 1, "birthYearCorrectionRemaining" = 1, "resetReason" = 'OPERATOR_GRANT', "updatedAt" = now()
+       WHERE "userId" = '${userId}'`,
+      'SELECT "userId", "collegeChangeRemaining", "birthYearCorrectionRemaining" FROM "UserAcademicIdentityChangeAllowance" LIMIT 1',
+      'SELECT "id", "userId", "seasonId" FROM "SeasonParticipant" LIMIT 1',
+      'SELECT "id", "participantId", "source" FROM "SeasonParticipantProfileHistory" LIMIT 1',
+      'SELECT "id", "academicYear" FROM "Season" LIMIT 1',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
+    }
+    for (const sql of [
+      'SELECT 1 FROM "UserAcademicIdentity" LIMIT 1',
+      'SELECT "academicYear" FROM "UserAcademicIdentityChangeAllowance" LIMIT 1',
+      'SELECT "resetReason" FROM "UserAcademicIdentityChangeAllowance" LIMIT 1',
+      'UPDATE "UserAcademicIdentityChangeAllowance" SET "academicYear" = 2026',
+      'UPDATE "UserAcademicIdentityChangeAllowance" SET "userId" = "userId"',
+      'DELETE FROM "UserAcademicIdentityChangeAllowance"',
+      'SELECT "genderSnapshot" FROM "SeasonParticipant" LIMIT 1',
+      'SELECT "campusCodeSnapshot" FROM "SeasonParticipant" LIMIT 1',
+      'SELECT "dormitoryId" FROM "SeasonParticipant" LIMIT 1',
+      'UPDATE "SeasonParticipant" SET "seasonId" = "seasonId"',
+      'DELETE FROM "SeasonParticipant"',
+      'SELECT "collegeCode" FROM "SeasonParticipantProfileHistory" LIMIT 1',
+      'SELECT "birthYear" FROM "SeasonParticipantProfileHistory" LIMIT 1',
+      'SELECT "nicknameSnapshot" FROM "SeasonParticipantProfileHistory" LIMIT 1',
+      'SELECT "bedtime" FROM "SeasonParticipantProfileHistory" LIMIT 1',
+      'SELECT "mbti" FROM "SeasonParticipantProfileHistory" LIMIT 1',
+      'UPDATE "SeasonParticipantProfileHistory" SET "source" = "source"',
+      'DELETE FROM "SeasonParticipantProfileHistory"',
+      'SELECT "campusCode" FROM "Season" LIMIT 1',
+      'SELECT "semester" FROM "Season" LIMIT 1',
+      'SELECT "preparationStartDate" FROM "Season" LIMIT 1',
+      'SELECT "matchingStartDate" FROM "Season" LIMIT 1',
+      'UPDATE "Season" SET "academicYear" = "academicYear"',
+      'DELETE FROM "Season"',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
+    }
+    await expect(
+      sandbox.asUser(
+        runtime,
+        'UPDATE "UserAcademicIdentityChangeAllowance" SET "birthYearCorrectionRemaining" = 2 WHERE "userId" = $1',
+        [userId],
+      ),
+    ).rejects.toThrow(/birthYearCorrection_check/u);
   });
 
   it('lets dormduri_backoffice end a session and append its records, and refuses a record without its audit event', async () => {

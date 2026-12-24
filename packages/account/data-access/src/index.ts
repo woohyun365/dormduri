@@ -1,4 +1,14 @@
 export {
+  grantAcademicChange,
+  hasSeasonRegistration,
+  MemberAcademicGrantError,
+  type MemberAcademicGrant,
+  type MemberAcademicGrantClient,
+  type MemberAcademicGrantErrorCode,
+  type MemberAcademicGrantKind,
+  type SeasonRegistrationClient,
+} from './academic-grant.js';
+export {
   countAuthEvents,
   readAuthEventPage,
   readSignupFunnel,

@@ -568,6 +568,9 @@ describe('DB role grant table', () => {
     // and where they are shown, deletes no article, and counts tickets by the article they came from. The member lookup reads only the
     // columns its answer or its conditions name, and the row id Prisma always reads: no request IP or browser hash and no academic value.
     // The code mail lookup reads the same way: no code hash, no mail body and no request IP key. The session end of a member
+    // sets the end time of a session and appends the member's two records; it reads no token hash and no device. The
+    // academic grant writes the member's chances, and reads which seasons the member registered in and their academic year:
+    // no profile, college or birth year of a season.
     // sets the end time of a session and appends the member's two records; it reads no token hash and no device.
     // The report feature reads a report with the texts it names, moves its state, appends sanctions, content measures and
     // participation holds, sets the columns they project to (member state, hidden times, a text whose appeal time ran out)
@@ -578,7 +581,7 @@ describe('DB role grant table', () => {
         .filter((row) => !ADMIN_TABLES.includes(row.table))
         .map(describeRow),
     ).toEqual([
-      'Season,backoffice_runtime,SELECT,id name seasonEndDate',
+      'Season,backoffice_runtime,SELECT,id academicYear name seasonEndDate',
       'ReportCase,backoffice_runtime,SELECT,id reporterUserId targetType targetId targetUserId targetParticipantId targetThreadId targetMessageId targetMatchRequestId seasonId reason riskTier status detail evidenceAttachmentIds targetSnapshot receivedAt reviewStartedAt closedAt resolution',
       'ReportCase,backoffice_runtime,UPDATE,status reviewStartedAt closedAt resolution updatedAt',
       'ReportCaseEvent,backoffice_runtime,INSERT,',
@@ -615,13 +618,16 @@ describe('DB role grant table', () => {
       'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType operatorAuditEventId createdAt',
       'AccountChangeEvent,backoffice_runtime,INSERT,id userId type actorType operatorAuditEventId createdAt',
       'UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized updatedAt',
+      'UserAcademicIdentityChangeAllowance,backoffice_runtime,SELECT,userId collegeChangeRemaining birthYearCorrectionRemaining',
+      'UserAcademicIdentityChangeAllowance,backoffice_runtime,INSERT,userId academicYear collegeChangeRemaining birthYearCorrectionRemaining resetReason createdAt updatedAt',
+      'UserAcademicIdentityChangeAllowance,backoffice_runtime,UPDATE,collegeChangeRemaining birthYearCorrectionRemaining resetReason updatedAt',
       'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType previousNickname nextNickname changedAt',
       'UserAcademicIdentityChangeEvent,backoffice_runtime,SELECT,id userId source actorType changedAt',
       'SeasonParticipant,backoffice_runtime,SELECT,id userId seasonId hiddenByAdminAt deactivatedAt',
       'SeasonParticipant,backoffice_runtime,UPDATE,hiddenByAdminAt hiddenReasonCode deactivatedAt updatedAt',
       'SeasonParticipantProfile,backoffice_runtime,SELECT,participantId intro introHiddenAt',
       'SeasonParticipantProfile,backoffice_runtime,UPDATE,intro introHiddenAt updatedAt',
-      'SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId intro introHiddenAt',
+      'SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId intro introHiddenAt source',
       'SeasonParticipantProfileHistory,backoffice_runtime,UPDATE,intro introHiddenAt',
       'ConversationMessage,backoffice_runtime,SELECT,id threadId senderParticipantId body bodyState bodyRetainedAt bodyDisposedAt sentAt deletedAt',
       'LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUntil lastFailedAt',

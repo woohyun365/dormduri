@@ -124,6 +124,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   MODERATION_TERM_UPDATE: '금칙어 수정',
   NICKNAME_RECHECK: '닉네임 다시 검사',
   NICKNAME_REVIEW_DISMISS: '닉네임 검토 문제 없음',
+  USER_ACADEMIC_GRANT: '회원 학업 변경 기회 열기',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
