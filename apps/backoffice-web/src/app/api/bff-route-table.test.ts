@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BffRouteContext } from '@/bff/mutation-route';
 import { recheckAnswer, reviewDismissed, termSaved } from '@/ui/__stories__/moderation-fixtures';
+import { memberMeasures, warned } from '@/ui/__stories__/report-fixtures';
 import { codeMail, member } from '@/ui/__stories__/user-fixtures';
 
 /**
@@ -162,13 +163,29 @@ const RETENTION_REQUEST = {
   createdAt: NOW,
 };
 
+const REPORT_RESOLVED = {
+  reportId: ID,
+  status: 'RESOLVED',
+  reviewStartedAt: NOW,
+  closedAt: NOW,
+  resolution: 'NO_ACTION',
+};
+const WARNING_STEP = {
+  kind: 'WARNING',
+  severity: 'MINOR',
+  reason: 'SPAM_OR_AD',
+  stepOverrideReason: null,
+};
+
 interface RouteSpec {
   readonly access: 'public' | 'session';
   /** Upstream path with every path id set to ID. */
   readonly upstream: string;
   /** The upstream method when it is not POST (a draft save is a PUT); the browser always posts. */
-  readonly upstreamMethod?: 'PUT';
+  readonly upstreamMethod?: 'PUT' | 'GET';
   readonly body?: unknown;
+  /** What the page posts for a GET upstream: it goes on as the query, without a body. */
+  readonly query?: Readonly<Record<string, string>>;
   /** The upstream's success answer: a JSON body (200) or none (204). */
   readonly upstreamBody?: unknown;
   /** What the page gets: the upstream body unless the route projects it; none means 204. */
@@ -569,6 +586,59 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     body: { kind: 'COLLEGE', reason: 'MEMBER_REQUEST' },
     upstreamBody: { kind: 'COLLEGE' },
   },
+  'users/[userId]/sanctions': {
+    access: 'session',
+    upstream: `/users/${ID}/sanctions?purpose=REPORT_REVIEW`,
+    upstreamMethod: 'GET',
+    query: { purpose: 'REPORT_REVIEW' },
+    upstreamBody: memberMeasures,
+  },
+  'users/[userId]/restricted-withdrawal': {
+    access: 'session',
+    upstream: `/users/${ID}/restricted-withdrawal`,
+    body: { email: 'member-one@example.test', reason: '메일로 받은 탈퇴 요청' },
+    upstreamBody: { requestedAt: NOW, skipped: null },
+  },
+  'reports/[reportId]/review-start': {
+    access: 'session',
+    upstream: `/reports/${ID}/review-start`,
+    upstreamBody: {
+      ...REPORT_RESOLVED,
+      status: 'IN_REVIEW',
+      closedAt: null,
+      resolution: null,
+    },
+  },
+  'reports/[reportId]/decision': {
+    access: 'session',
+    upstream: `/reports/${ID}/decision`,
+    body: { resolution: 'NO_ACTION' },
+    upstreamBody: REPORT_RESOLVED,
+  },
+  sanctions: {
+    access: 'session',
+    upstream: '/sanctions',
+    body: { userId: ID, basis: '운영자가 확인한 광고 글', measure: WARNING_STEP },
+    upstreamBody: warned,
+  },
+  'sanctions/[sanctionId]/revoke': {
+    access: 'session',
+    upstream: `/sanctions/${ID}/revoke`,
+    body: { reason: '잘못 본 글' },
+    upstreamBody: warned,
+  },
+  'sanctions/[sanctionId]/replace': {
+    access: 'session',
+    upstream: `/sanctions/${ID}/replace`,
+    body: { reason: '정도를 낮춤', measure: WARNING_STEP },
+    upstreamBody: warned,
+  },
+  'content-measures/[measureId]/restore': {
+    access: 'session',
+    upstream: `/content-measures/${ID}/restore`,
+    body: { reason: '문제없는 글' },
+    upstreamBody: warned,
+  },
   'moderation/terms': {
     access: 'session',
     upstream: '/moderation/terms',
@@ -719,7 +789,11 @@ describe('BFF route table', () => {
       fetchMock.mockResolvedValueOnce(upstreamAnswer(spec.upstreamBody));
       const { POST } = await load(route);
       const response = await POST(
-        request(route, { ...SAME_ORIGIN, cookie: `dormduri_bo_session=session-token` }, spec.body),
+        request(
+          route,
+          { ...SAME_ORIGIN, cookie: `dormduri_bo_session=session-token` },
+          spec.query ?? spec.body,
+        ),
         contextFor(route),
       );
 
@@ -759,7 +833,11 @@ describe('BFF route table', () => {
       );
       const { POST } = await load(route);
       const response = await POST(
-        request(route, { ...SAME_ORIGIN, cookie: `dormduri_bo_session=session-token` }, spec.body),
+        request(
+          route,
+          { ...SAME_ORIGIN, cookie: `dormduri_bo_session=session-token` },
+          spec.query ?? spec.body,
+        ),
         contextFor(route),
       );
       expect(response.status).toBe(502);

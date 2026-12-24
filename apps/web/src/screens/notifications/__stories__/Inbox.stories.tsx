@@ -94,6 +94,15 @@ const resolvedRow: NotificationRow = {
 
 const safetyRows: NotificationRow[] = [
   {
+    id: 'n13',
+    kind: 'ENFORCEMENT_LIFTED',
+    sender: '돔두리 운영팀',
+    at: '방금',
+    day: 'today',
+    unread: true,
+    path: '/account/records/measures/sanction.s-1',
+  },
+  {
     id: 'n10',
     kind: 'ENFORCEMENT_APPLIED',
     sender: '돔두리 운영팀',
@@ -165,7 +174,7 @@ export const InquiryEnded: Story = {
 };
 export const Safety: Story = {
   name: '신고 결과·조치·프로필 안내',
-  args: { all: list(safetyRows), unread: list(unreadOf(safetyRows)), unreadCount: 2 },
+  args: { all: list(safetyRows), unread: list(unreadOf(safetyRows)), unreadCount: 3 },
 };
 export const AllRead: Story = {
   name: '모두 읽음',

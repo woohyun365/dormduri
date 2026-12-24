@@ -7,6 +7,7 @@ import type {
   BackofficeUserDetailResponse,
   BackofficeUserSessionEndReason,
   BackofficeUserSessionEndResponse,
+  BackofficeViewPurpose,
   NicknameReviewDismissResponse,
 } from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
@@ -22,6 +23,7 @@ import { EmailText, TimeText } from '@/ui/text';
 import { AcademicGrantDialog } from './AcademicGrantDialog';
 import { EndSessionsDialog } from './EndSessionsDialog';
 import { ACADEMIC_GRANT_KIND_LABELS, MEMBER_STATUS } from './member-labels';
+import { MemberMeasures, type MemberAccount } from './MemberMeasures';
 import { MemberRecords } from './MemberRecords';
 
 type Row = readonly [label: string, value: ReactNode];
@@ -48,17 +50,26 @@ const time = (iso: string | null) => <TimeText text={formatKstDetail(iso)} />;
  */
 export function MemberDetail({
   detail,
+  purpose,
   canEndSessions,
   canGrantAcademicChange,
+  canDecideSanctions,
   reviewItemId = null,
 }: {
   readonly detail: BackofficeUserDetailResponse;
+  readonly purpose: BackofficeViewPurpose;
   readonly canEndSessions: boolean;
   readonly canGrantAcademicChange: boolean;
+  readonly canDecideSanctions: boolean;
   readonly reviewItemId?: string | null;
 }) {
   const { user, login } = detail;
   const failure = useFailure();
+  const [account, setAccount] = useState<MemberAccount>({
+    status: user.status,
+    suspendedUntil: user.suspendedUntil,
+  });
+  const [measuresOpened, setMeasuresOpened] = useState(false);
   const [confirming, setConfirming] = useState<'sessions' | 'academic' | null>(null);
   const [pending, setPending] = useState<'sessions' | 'academic' | 'review' | null>(null);
   const [dialogFailure, setDialogFailure] = useState<ResultMessage | null>(null);
@@ -138,27 +149,44 @@ export function MemberDetail({
 
   if (user.withdrawnAt !== null) {
     return (
-      <Card
-        id="member"
-        title="탈퇴한 회원"
-        action={<StatusBadge meaning="pending">탈퇴</StatusBadge>}
-      >
-        <Rows
-          rows={[
-            ['회원 id', user.id],
-            ['탈퇴 전 상태', MEMBER_STATUS[user.status].label],
-            ['가입', time(user.createdAt)],
-            ['탈퇴', time(user.withdrawnAt)],
-          ]}
-        />
-        <p className="text-body text-fg-description">
-          탈퇴한 회원이라 email·닉네임·기록을 보이지 않습니다.
-        </p>
-      </Card>
+      <>
+        <Card
+          id="member"
+          title="탈퇴한 회원"
+          action={<StatusBadge meaning="pending">탈퇴</StatusBadge>}
+        >
+          <Rows
+            rows={[
+              ['회원 id', user.id],
+              ['탈퇴 전 상태', MEMBER_STATUS[user.status].label],
+              ['가입', time(user.createdAt)],
+              ['탈퇴', time(user.withdrawnAt)],
+            ]}
+          />
+          <p className="text-body text-fg-description">
+            탈퇴한 회원이라 email·닉네임·기록을 보이지 않습니다. 조치 기록은 종류·상태·시각만 볼 수
+            있습니다.
+          </p>
+          {measuresOpened ? null : (
+            <Button tone="secondary" className="self-start" onClick={() => setMeasuresOpened(true)}>
+              제재 이력 보기
+            </Button>
+          )}
+        </Card>
+        {measuresOpened ? (
+          <MemberMeasures
+            userId={user.id}
+            purpose={purpose}
+            account={account}
+            canDecide={canDecideSanctions}
+            onAccount={setAccount}
+          />
+        ) : null}
+      </>
     );
   }
 
-  const status = MEMBER_STATUS[user.status];
+  const status = MEMBER_STATUS[account.status];
   const { nickname } = user;
   return (
     <>
@@ -213,8 +241,15 @@ export function MemberDetail({
               ['학교 email', user.email ? <EmailText key="email" address={user.email} /> : '—'],
               ['email 인증', time(user.emailVerifiedAt)],
               ['가입', time(user.createdAt)],
-              ...(user.suspendedUntil
-                ? [['정지 끝', time(user.suspendedUntil)] as const satisfies Row]
+              ...(account.status === 'SUSPENDED'
+                ? [
+                    [
+                      '정지 끝',
+                      account.suspendedUntil
+                        ? time(account.suspendedUntil)
+                        : '끝을 정하지 않음, 운영자가 풀 때까지',
+                    ] as const satisfies Row,
+                  ]
                 : []),
             ]}
           />
@@ -281,7 +316,13 @@ export function MemberDetail({
           ) : null}
         </Card>
       </div>
-      <MemberRecords detail={detail} />
+      <MemberRecords
+        detail={detail}
+        purpose={purpose}
+        account={account}
+        canDecideSanctions={canDecideSanctions}
+        onAccount={setAccount}
+      />
       {confirming === 'academic' ? (
         <AcademicGrantDialog
           pending={pending === 'academic'}

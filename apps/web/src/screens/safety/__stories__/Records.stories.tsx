@@ -12,6 +12,7 @@ import {
   pastEnded,
   pastSeason,
   records,
+  recordsWithTakenBack,
 } from './fixtures';
 
 // The record with what is still going on on top and the ended records folded by season
@@ -51,6 +52,10 @@ export const Default: Story = { name: '진행 중 · 지난 기록' };
 export const NothingOpen: Story = {
   name: '진행 중인 것 없음',
   args: { records: ready({ ...records, activeMeasures: [], openReports: [] }) },
+};
+export const TakenBack: Story = {
+  name: '취소·바뀐 조치',
+  args: { records: ready(recordsWithTakenBack) },
 };
 export const OpenOnly: Story = {
   name: '지난 기록 없음',

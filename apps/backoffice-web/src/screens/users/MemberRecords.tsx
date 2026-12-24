@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { BackofficeUserDetailResponse } from '@repo/shared/backoffice';
+import type { BackofficeUserDetailResponse, BackofficeViewPurpose } from '@repo/shared/backoffice';
 import { Card } from '@/ui/Card';
 import { formatKstSeconds, formatKstShort, shortId } from '@/ui/format';
 import { StatusBadge } from '@/ui/status';
@@ -16,12 +16,14 @@ import {
   nicknameReasonLabel,
   SEVERITY,
 } from './member-labels';
+import { MemberMeasures, type MemberAccount } from './MemberMeasures';
 import { RecordTable } from './RecordTable';
 
-type TabKey = 'auth-events' | 'code-mail' | 'changes';
+type TabKey = 'auth-events' | 'code-mail' | 'measures' | 'changes';
 const TABS = [
   { key: 'auth-events', label: '인증 사건' },
   { key: 'code-mail', label: '코드 메일' },
+  { key: 'measures', label: '제재 이력' },
   { key: 'changes', label: '변경 이력' },
 ] as const satisfies readonly { key: TabKey; label: string }[];
 
@@ -34,11 +36,29 @@ function actor(type: string, auditEventId: string | null) {
  * A member's records in tabs. The open tab is screen state, not the address: another address would read the member again,
  * and every read is recorded as a view (operator-access.md OA-R12).
  */
-export function MemberRecords({ detail }: { readonly detail: BackofficeUserDetailResponse }) {
+export function MemberRecords({
+  detail,
+  purpose,
+  account,
+  canDecideSanctions,
+  onAccount,
+}: {
+  readonly detail: BackofficeUserDetailResponse;
+  readonly purpose: BackofficeViewPurpose;
+  readonly account: MemberAccount;
+  readonly canDecideSanctions: boolean;
+  readonly onAccount: (account: MemberAccount) => void;
+}) {
   const [tab, setTab] = useState<TabKey>('auth-events');
+  // Once opened the measures stay, only hidden: opening the tab again must not read, and record, them again.
+  const [measuresOpened, setMeasuresOpened] = useState(false);
+  const select = (key: TabKey) => {
+    setTab(key);
+    if (key === 'measures') setMeasuresOpened(true);
+  };
   const { authEvents, accountChanges, nicknameChanges, academicChanges, codeMail } = detail;
   return (
-    <Tabs id="member" label="회원 기록" tabs={TABS} current={tab} onSelect={setTab}>
+    <Tabs id="member" label="회원 기록" tabs={TABS} current={tab} onSelect={select}>
       {tab === 'auth-events' ? (
         <Card id="member-auth-events" title="인증 사건" flush>
           <RecordTable
@@ -65,6 +85,17 @@ export function MemberRecords({ detail }: { readonly detail: BackofficeUserDetai
           codeMail={codeMail}
           note="학교 email로 보낸 코드만 보입니다. 복구 email 확인과 이메일 찾기 코드는 회원 찾기에서 그 주소로 조회하세요."
         />
+      ) : null}
+      {measuresOpened ? (
+        <div className="contents" hidden={tab !== 'measures'}>
+          <MemberMeasures
+            userId={detail.user.id}
+            purpose={purpose}
+            account={account}
+            canDecide={canDecideSanctions}
+            onAccount={onAccount}
+          />
+        </div>
       ) : null}
       {tab === 'changes' ? (
         <>

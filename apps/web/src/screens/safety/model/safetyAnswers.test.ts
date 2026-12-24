@@ -71,6 +71,27 @@ describe('the answers as the safety pages draw them', () => {
     });
   });
 
+  it.each([['REVOKED'], ['REPLACED'], ['RESTORED'], [undefined]] as const)(
+    'keeps how an operator took a measure back (%s)',
+    (closure) => {
+      const notice = {
+        id: 'sanction.e2',
+        actionType: 'SUSPENSION',
+        reasonCategory: 'THREAT',
+        status: 'ENDED',
+        seasonLabel: null,
+        scopeLabel: '서비스 전체',
+        policyBasisSummary: '근거',
+        effectiveFrom: '2026-12-10T03:00:00.000Z',
+        effectiveUntil: '2026-12-11T03:00:00.000Z',
+        createdAt: '2026-12-10T03:00:00.000Z',
+        appeal: null,
+        closure,
+      } as const;
+      expect(toMeasureDetail(notice, now)).toMatchObject({ active: false, closure });
+    },
+  );
+
   it('draws a block of a member who can no longer be seen without a name', () => {
     const block = {
       id: 'b1',
