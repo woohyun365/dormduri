@@ -222,6 +222,10 @@ const pageCursorSchema = z.object({ beforeTime: isoDateTimeSchema, beforeId: idS
 export const retentionRequestListQuerySchema = z
   .strictObject({
     kind: retentionRequestKindSchema.optional(),
+    /** Only the requests that place, continue or release a hold (two kinds). */
+    holds: z.stringbool().optional(),
+    /** Only approved requests that were not carried out yet. */
+    waiting: z.stringbool().optional(),
     status: accessRequestStatusSchema.optional(),
     ...pageQueryShape,
   })
@@ -239,9 +243,9 @@ export const retentionRequestSchema = z
     contentDigest: digestSchema,
     content: retentionRequestCreateSchema,
     /**
-     * How many vault objects of each kind a disclosure request named when it was made, so an approver who cannot look
-     * them up can judge the request. Empty for retained identities and hold requests, and for an old request whose
-     * audit event, which keeps the counts, is gone.
+     * How many vault objects of each kind the request named when it was made, so an approver who cannot look them up can
+     * judge the request. Empty for retained identities and releases, and for an old request whose audit event, which
+     * keeps the counts, is gone.
      */
     vaultObjectCounts: z.array(
       z.object({ target: retainedVaultObjectTargetSchema, count: z.number().int().min(1) }),
@@ -253,6 +257,16 @@ export const retentionRequestSchema = z
     decisionReason: retentionRequestRejectReasonSchema.nullable(),
     selfApproved: z.boolean(),
     consumedAt: isoDateTimeSchema.nullable(),
+    /**
+     * Requests to place or continue a hold only. The earliest disposal among the targets when the request was made, null
+     * when none has a deadline: a target disposed before the hold is carried out is not kept.
+     */
+    earliestDisposeAfter: isoDateTimeSchema.nullable().optional(),
+    /**
+     * Hold requests that were carried out only: how many retained identities and vault objects the hold or its release
+     * reached. A hold that found every target disposed reached none.
+     */
+    appliedTargetCount: z.number().int().min(0).optional(),
     createdAt: isoDateTimeSchema,
   })
   .refine((request) => request.kind === request.content.kind, {
@@ -266,6 +280,57 @@ export const retentionRequestListResponseSchema = z.object({
 });
 export const retentionRequestDetailResponseSchema = z.object({ request: retentionRequestSchema });
 export const retentionDecisionResponseSchema = z.object({ request: retentionRequestSchema });
+
+export const retentionHoldListQuerySchema = z
+  .strictObject({
+    /** Only the holds whose yearly review is due. */
+    reviewDue: z.stringbool().optional(),
+    ...pageQueryShape,
+  })
+  .refine(cursorComplete, cursorMessage);
+
+/** A hold an approved request placed and nobody released yet: codes, counts and times, never the retained data. */
+export const retentionHoldSchema = z.object({
+  retentionCaseId: idSchema,
+  reason: retentionHoldReasonSchema,
+  legalHoldReason: retentionLegalHoldReasonSchema.nullable(),
+  /** What the hold names. A hold on a retained identity also covers the vault objects of that member. */
+  targetType: z.enum(['RETAINED_IDENTITY', 'RETAINED_VAULT_OBJECT']),
+  identityCount: z.number().int().min(0),
+  vaultObjectCounts: z.array(
+    z.object({ target: retainedVaultObjectTargetSchema, count: z.number().int().min(1) }),
+  ),
+  /** null: no end, a legal hold only. */
+  holdUntil: isoDateTimeSchema.nullable(),
+  /** null: a hold of a year or less is not reviewed. */
+  reviewDueAt: isoDateTimeSchema.nullable(),
+  reviewDue: z.boolean(),
+  /** The document of the last approved request; null once that request was purged. */
+  evidenceDocumentNumber: retentionEvidenceDocumentNumberSchema.nullable(),
+  placedAt: isoDateTimeSchema,
+  /**
+   * A request about this hold that waits for its decision or for its execution, the one that placed it included. No
+   * other request about the hold is taken while there is one.
+   */
+  openRequest: z
+    .object({ id: idSchema, kind: retentionRequestKindSchema, status: accessRequestStatusSchema })
+    .nullable(),
+});
+
+export const retentionHoldListResponseSchema = z.object({
+  holds: z.array(retentionHoldSchema),
+  /** What waits over every page: holds whose review is due, and approved requests that were not carried out yet. */
+  attention: z.object({
+    reviewDue: z.number().int().min(0),
+    waiting: z.number().int().min(0),
+  }),
+  nextPage: pageCursorSchema.nullable(),
+});
+/** One hold with the targets a request to continue it names again. */
+export const retentionHoldDetailResponseSchema = z.object({
+  hold: retentionHoldSchema,
+  target: retentionTargetSchema,
+});
 
 /**
  * Finds the retained identities of an email, or one by its id, to name them in a request. The email and the ids go in the
@@ -352,6 +417,10 @@ export const retentionDisclosureResponseSchema = z.object({
   ),
 });
 
+export type RetentionHoldListQuery = z.infer<typeof retentionHoldListQuerySchema>;
+export type RetentionHold = z.infer<typeof retentionHoldSchema>;
+export type RetentionHoldListResponse = z.infer<typeof retentionHoldListResponseSchema>;
+export type RetentionHoldDetailResponse = z.infer<typeof retentionHoldDetailResponseSchema>;
 export type RetentionRequestKind = z.infer<typeof retentionRequestKindSchema>;
 export type RetentionAccessReason = z.infer<typeof retentionAccessReasonSchema>;
 export type RetentionHoldReason = z.infer<typeof retentionHoldReasonSchema>;

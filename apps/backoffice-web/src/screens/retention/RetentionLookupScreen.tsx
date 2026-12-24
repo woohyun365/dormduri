@@ -1,5 +1,6 @@
 'use client';
 
+import type { Route } from 'next';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type {
   PageCursor,
@@ -23,7 +24,9 @@ import { success, useFailure, type ResultMessage } from '@/ui/result-message';
 import { TextLink } from '@/ui/TextLink';
 import { DisclosureRequestForm } from './DisclosureRequestForm';
 import { IdentityTable, VaultObjectTable } from './LookupTables';
-import type { PickedTargets } from './picked-targets';
+import { HoldRequestForm } from './HoldRequestForm';
+import { NOTHING_PICKED, type PickedTargets } from './picked-targets';
+import { PickedTargetsCard } from './PickedTargetsCard';
 
 type Identity = RetentionLookupResponse['identities'][number];
 type VaultObject = RetentionVaultObjectLookupResponse['objects'][number];
@@ -69,17 +72,25 @@ type VaultResult = {
  * reasons only. What is found is recorded, so nothing is looked up until the officer asks; the input and the results
  * stay in this component (no URL, no storage).
  */
-export function RetentionLookupScreen({ canExport }: { readonly canExport: boolean }) {
+export function RetentionLookupScreen({
+  canExport,
+  canHold = false,
+}: {
+  readonly canExport: boolean;
+  readonly canHold?: boolean;
+}) {
   const failure = useFailure();
   const [kind, setKind] = useState<LookupKind>('email');
   const [identities, setIdentities] = useState<readonly Identity[] | null>(null);
   const [browsed, setBrowsed] = useState<string | null>(null);
   const [vault, setVault] = useState<VaultResult | null>(null);
-  const [picked, setPicked] = useState<PickedTargets>({ identities: [], vaultObjects: [] });
+  const [picked, setPicked] = useState<PickedTargets>(NOTHING_PICKED);
+  const [asking, setAsking] = useState<'open' | 'hold'>('open');
   const [pending, setPending] = useState<'lookup' | 'vault' | 'more' | null>(null);
+  const [requesting, setRequesting] = useState(false);
   const [lookupFailure, setLookupFailure] = useState<ResultMessage | null>(null);
   const [vaultFailure, setVaultFailure] = useState<ResultMessage | null>(null);
-  const [message, setMessage] = useState<ResultMessage | null>(null);
+  const [message, setMessage] = useState<(ResultMessage & { of: 'open' | 'hold' }) | null>(null);
   // A request that went out takes its form away: focus waits on the result (design guide ④).
   const resultRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -152,8 +163,10 @@ export function RetentionLookupScreen({ canExport }: { readonly canExport: boole
   }
 
   function pickIdentity(id: string, on: boolean) {
+    const found = identities?.find((identity) => identity.retainedIdentityId === id);
     setPicked((now) => ({
       ...now,
+      disposeAfter: { ...now.disposeAfter, [id]: found?.disposeAfter ?? null },
       identities: on ? [...now.identities, id] : now.identities.filter((other) => other !== id),
     }));
   }
@@ -162,15 +175,50 @@ export function RetentionLookupScreen({ canExport }: { readonly canExport: boole
     const id = object.retainedVaultObjectId;
     setPicked((now) => ({
       ...now,
+      disposeAfter: { ...now.disposeAfter, [id]: object.disposeAfter },
       vaultObjects: on
         ? [...now.vaultObjects, { id, target: object.target }]
         : now.vaultObjects.filter((other) => other.id !== id),
     }));
   }
 
+  const choice = canHold ? (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-label font-semibold text-fg-label">무엇을 요청할까요?</legend>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 pt-1.5">
+        {(
+          [
+            ['open', '열람'],
+            ['hold', '보존 걸기'],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} className="flex items-center gap-2 text-body text-fg-label">
+            <input
+              type="radio"
+              name="retention-asking"
+              checked={asking === value}
+              disabled={requesting}
+              onChange={() => setAsking(value)}
+              className="size-4 focus-ring"
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  ) : null;
+
+  function requested(of: 'open' | 'hold', text: string) {
+    setPicked(NOTHING_PICKED);
+    setMessage({ ...success(text), of });
+  }
+
   return (
     <>
-      <PageHeader title="대상 찾기" meta="탈퇴 회원의 보존 정보를 찾아 열람을 요청합니다." />
+      <PageHeader
+        title="대상 찾기"
+        meta={`탈퇴 회원의 보존 정보를 찾아 ${canHold ? '열람이나 보존을' : '열람을'} 요청합니다.`}
+      />
       <Card id="retention-lookup" title="찾기">
         <form aria-label="대상 찾기" className="flex flex-col gap-4" onSubmit={lookUp}>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -296,19 +344,43 @@ export function RetentionLookupScreen({ canExport }: { readonly canExport: boole
         </Card>
       ) : null}
       {picked.identities.length || picked.vaultObjects.length ? (
-        <DisclosureRequestForm
+        <PickedTargetsCard
+          title={asking === 'hold' ? '보존 요청' : '열람 요청'}
           picked={picked}
-          canExport={canExport}
-          onClear={() => setPicked({ identities: [], vaultObjects: [] })}
-          onRequested={() => {
-            setPicked({ identities: [], vaultObjects: [] });
-            setMessage(success('요청을 보냈습니다. 승인되면 24시간 안에 한 번 열 수 있습니다.'));
-          }}
-        />
+          pending={requesting}
+          onClear={() => setPicked(NOTHING_PICKED)}
+        >
+          {choice}
+          {asking === 'hold' ? (
+            <HoldRequestForm
+              picked={picked}
+              pending={requesting}
+              onPending={setRequesting}
+              onRequested={() =>
+                requested('hold', '보존 요청을 보냈습니다. 승인되면 바로 반영합니다.')
+              }
+            />
+          ) : (
+            <DisclosureRequestForm
+              picked={picked}
+              canExport={canExport}
+              pending={requesting}
+              onPending={setRequesting}
+              onRequested={() =>
+                requested('open', '요청을 보냈습니다. 승인되면 24시간 안에 한 번 열 수 있습니다.')
+              }
+            />
+          )}
+        </PickedTargetsCard>
       ) : null}
       {message ? (
         <Notice tone={message.tone} role={message.role} focusRef={resultRef}>
-          {message.text} <TextLink href="/retention/requests">열람 요청 보기</TextLink>
+          {message.text}{' '}
+          {message.of === 'hold' ? (
+            <TextLink href={'/retention/holds?view=pending' as Route}>보존 요청 보기</TextLink>
+          ) : (
+            <TextLink href="/retention/requests">열람 요청 보기</TextLink>
+          )}
         </Notice>
       ) : null}
     </>

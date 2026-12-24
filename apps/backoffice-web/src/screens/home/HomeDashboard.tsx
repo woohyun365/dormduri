@@ -152,12 +152,14 @@ export function HomeDashboard({
   pending,
   legalPending,
   retentionPending = null,
+  holdPending = null,
   operations = null,
 }: {
   readonly session: SessionInfoResponse;
   readonly pending: PendingRequests;
   readonly legalPending: PendingRequests;
   readonly retentionPending?: PendingRequests;
+  readonly holdPending?: PendingRequests;
   readonly operations?: OperationsOverview;
 }) {
   const recoveryMissing = !session.totpConfirmed || session.recoveryCodesRemaining === 0;
@@ -185,6 +187,14 @@ export function HomeDashboard({
       unreadText: '대기 보존 정보 열람 요청을 지금 읽지 못했습니다.',
       linkText: '열람 요청 보기',
       href: { pathname: '/retention/requests', query: { status: 'PENDING' } },
+    },
+    {
+      key: 'hold',
+      pending: holdPending,
+      waitingText: '결정을 기다리는 보존 요청',
+      unreadText: '대기 보존 요청을 지금 읽지 못했습니다.',
+      linkText: '보존 요청 보기',
+      href: { pathname: '/retention/holds', query: { view: 'pending' } },
     },
   ];
   const shown = lines.filter((line) => line.pending === 'unavailable' || isWaiting(line.pending));

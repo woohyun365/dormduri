@@ -4,7 +4,8 @@ export type RetentionMetricName =
   | 'retention.archive.jobs.due'
   | 'retention.archive.jobs.manual_review'
   | 'retention.archive.jobs.retry_exhausted'
-  | 'retention.key.unavailable';
+  | 'retention.key.unavailable'
+  | 'retention.hold.review.overdue';
 
 export type RetentionOperationalAlertType =
   'RETENTION_ARCHIVE_MANUAL_REVIEW' | 'RETENTION_RETRY_EXHAUSTED' | 'RETENTION_KEY_UNAVAILABLE';
@@ -42,7 +43,10 @@ export interface RetentionKeyVersionCounts {
 }
 
 export interface RetentionObservabilitySweepInput {
-  prisma: Pick<ManagedPrismaClient, 'archiveJob' | 'retainedIdentity' | 'retainedVaultObject'>;
+  prisma: Pick<
+    ManagedPrismaClient,
+    'archiveJob' | 'retainedIdentity' | 'retainedVaultObject' | 'retentionCase'
+  >;
   now: Date;
   durationMs: number;
 }
