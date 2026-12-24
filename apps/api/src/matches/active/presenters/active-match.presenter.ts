@@ -9,7 +9,7 @@ import type { RoommateSearchSummary } from '@repo/shared/roommate-search/contrac
 import { introForOthers } from '@repo/safety-util';
 import { buildDirectionalMatchScoreProjection } from '../../scoring/match-score-projection.js';
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
-import { parseLifestyleOrNull } from '../../../members/profiles/public-profile.presenter.js';
+import { parseLifestyleOrNull } from '../../../public-profiles/contracts/public-profile.presenter.js';
 import { resolvePublicCounterpartNickname } from '../../../privacy/deidentification/deidentified-display.policy.js';
 import {
   findActiveMatchRoomSelectionDate,

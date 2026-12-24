@@ -139,12 +139,12 @@
 
 ## 북마크
 
-북마크는 `social-safety/bookmarks`가 소유하는 viewer-private saved candidate relation이다. 매칭 상태 머신 자체가 아니며, match request/chat 생성 권한을 열지 않는다.
+북마크는 `bookmarks`가 소유하는 viewer-private saved candidate relation이다. 매칭 상태 머신 자체가 아니며, match request/chat 생성 권한을 열지 않는다.
 
 | 항목               | 정책                                                                                                                                                                                                                                     |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 성격               | 비공개 저장. 상대에게 알리지 않음                                                                                                                                                                                                        |
-| owner              | `social-safety/bookmarks`                                                                                                                                                                                                                |
+| owner              | `bookmarks`                                                                                                                                                                                                                              |
 | 상한               | 무제한. abuse/운영 지표가 필요하면 후속 제한 가능                                                                                                                                                                                        |
 | create/delete 허용 | `SEASON_OPEN` 또는 `SEASON_MATCHING`, viewer/target registration 완료, 같은 dormitory, target detail-viewable, `actions.canBookmark=true`                                                                                                |
 | create/delete 금지 | `OFF_SEASON`, `SEASON_POST_MATCH`, viewer/target 미등록, 다른 dormitory, viewer 이미 매칭 확정, target 이미 매칭 확정, 기숙사별 `roomSelectionDate` 이후 action-closed, hidden/deactivated/withdrawn/expired/deleted/deidentified target |
@@ -589,3 +589,4 @@ withdrawn, deleted, deidentified target과 raw audit/moderation payload는 curre
 | 2026-07-14 | 학교 운영 범위와 PO 결정을 반영해 학생 대상 제품 계약을 pair-only로 확정했다. 3인실 room capacity와 group matching 기능을 분리하고, 현재 FE/BFF/API/BE/Prisma/shared contract에는 group matching이 존재하지 않음을 명시했다. 기존 group 정책 문서는 archive로 이동해 current policy 및 구현 근거에서 제외했다.                                                                          | Web MatchingTab refactor |
 | 2026-07-14 | current matching overview를 sent/received request와 active relation의 single snapshot read로 정의하고, public capability/action-disabled reason, serverNow, stable current-row ordering, history 분리, group projection 부재, mutation 후 refetch 및 internal audit/target raw data 비노출 경계를 추가했다                                                                              | Web MatchingTab refactor |
 | 2026-07-15 | ChatTab이 chat owner BFF/shared contract만 직접 소비하도록 legacy local match compatibility를 제거했다. 채팅은 match lifecycle action과 profile/score fallback을 소유하지 않으며, cursor pagination과 `CHAT_THREAD` 신고는 각 owner contract로 처리한다.                                                                                                                                | #299                     |
+| 2026-12-24 | 북마크 소유 module 이름을 `bookmarks`로 고쳤다(폴더 이동, 규칙 뜻은 같음)                                                                                                                                                                                                                                                                                                               |

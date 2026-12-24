@@ -15,11 +15,9 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
   select와 `toMemberBasics`·`isWithdrawnMember`·`memberWithdrawnAt`, 누가 했는지 보여 주는 기능(알림의 보낸 사람)이 쓰는 표시 이름 select
   (`memberDisplayNameRelationSelect`)와 `toMemberDisplayName`(탈퇴했거나 계정이 지워진 회원은 탈퇴 표시). 탈퇴 transaction이 기본 정보 행을 지우므로 탈퇴한 회원도 찾는
   읽기는 성별·캠퍼스를 시즌 참여 snapshot(`campusCodeSnapshot`·`genderSnapshot`)으로 맞추고, `toMemberBasics`는 탈퇴 판정 뒤에 부른다.
-- `profiles/public-profile.presenter.ts`·`profiles/profile-public-target-reader.port.ts`·`profiles/profile-detail-entry-token.codec.ts`:
-  profiles 공개 contract 재수출.
 - `current-user/current-user-view.ts`(service)·`current-user/current-user-view.module.ts`(Nest module): 현재 사용자 read model(profiles)
   재수출. service만 쓰는 파일이 module graph를 불러오지 않도록 둘로 나눈다.
-- `MembersModule`(root의 유일한 code 파일): profiles provider(공개 프로필 target reader 등)를 주입받는 기능 module이 import한다.
+- 다른 회원의 공개 프로필은 여기 없다. matching의 [public-profiles](../public-profiles/README.md)가 소유한다.
 
 ## Hard rules
 
@@ -29,8 +27,7 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
   않고 `relations/` 조각을 넘기며 결과는 변환 함수로 읽는다. 탈퇴·합성 계정 제외처럼 여러 기능이 함께 쓰는 회원 조건은 where 조각 하나에
   둔다(`docs/policies/account.md` AC-R18).
 - `members`는 쓰기를 두지 않는다.
-- `members`는 `account-lifecycle`과 기능 module을 import하지 않고, profiles는 공개 contract·provider만 쓴다(`details/`·`targets/`·`mappers/`
-  금지, [API README 모듈 경계](../../README.md#9-모듈-경계)). 시즌 참여 노출 같은 기능 규칙을 두지 않는다(조건은 caller가 넘김).
+- `members`는 `account-lifecycle`과 기능 module을 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)). 시즌 참여 노출 같은 기능 규칙을 두지 않는다(조건은 caller가 넘김).
 - `members`는 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일, retention의 `disclose*` 함수)를 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 `restrictions`).
 
 ## Where to change members behavior
@@ -38,7 +35,7 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
 - 기능 domain이 relation으로 고르거나 거르는 회원 열과 '활성 회원' 조건: `relations/member-relation.fragments.ts`.
 - 기능 domain이 읽는 회원 문맥 field나 목록 조건: `context/member-context.reader.ts`. 계정 module 안 읽기(`accounts/records/account-records.reader.ts`)와
   같은 field면 그 port를 재사용한다.
-- 재수출 surface: 해당 profiles 공개 contract 파일.
+- 재수출 surface: `current-user/`의 재수출 파일.
 
 ## Useful verification
 
