@@ -35,13 +35,7 @@ type AuditCreateArgs = {
 };
 
 describe('UpdateDisplayIdentityCommand', () => {
-  const prisma = {
-    getDatabaseNow: vi.fn(),
-    runSerializableTransaction: vi.fn(),
-  };
-  const seasonsService = {
-    getCurrentSeasonContext: vi.fn(),
-  };
+  const identityEditLock = { isLockedBySeason: vi.fn() };
   const moderationService = {
     validateNicknamePolicy: vi.fn(),
   };
@@ -53,12 +47,10 @@ describe('UpdateDisplayIdentityCommand', () => {
     displayIdentityRepository as never,
   );
   const command = createUpdateDisplayIdentityCommand({
-    prisma: prisma as never,
-    seasonsService: seasonsService as never,
+    identityEditLock,
     nicknamePolicy,
   });
   const tx = {
-    seasonParticipant: { findUnique: vi.fn() },
     userDisplayIdentity: {
       findUnique: vi.fn(),
       updateMany: vi.fn(),
@@ -68,7 +60,7 @@ describe('UpdateDisplayIdentityCommand', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    seasonsService.getCurrentSeasonContext.mockResolvedValue(null);
+    identityEditLock.isLockedBySeason.mockResolvedValue(false);
     moderationService.validateNicknamePolicy.mockResolvedValue(null);
     displayIdentityRepository.findNicknameOwner.mockResolvedValue(null);
     tx.userDisplayIdentity.findUnique.mockResolvedValue(null);
@@ -114,10 +106,29 @@ describe('UpdateDisplayIdentityCommand', () => {
     );
 
     expect(result).toEqual({ attempted: true, changed: false, noOpReason: 'SAME_NICKNAME' });
-    expect(seasonsService.getCurrentSeasonContext).not.toHaveBeenCalled();
+    expect(identityEditLock.isLockedBySeason).not.toHaveBeenCalled();
     expect(moderationService.validateNicknamePolicy).not.toHaveBeenCalled();
     expect(tx.userDisplayIdentity.updateMany).not.toHaveBeenCalled();
     expect(tx.userDisplayIdentityNicknameChangeEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('시즌 등록으로 잠긴 nickname은 cooldown·moderation·update보다 먼저 거절한다', async () => {
+    identityEditLock.isLockedBySeason.mockResolvedValue(true);
+
+    await expect(
+      command.applySelfServiceNicknameChange(
+        USER,
+        command.parseDisplayIdentityNickname('새닉네임'),
+        NOW,
+        tx as never,
+      ),
+    ).rejects.toMatchObject({
+      response: currentUserErrors.nicknameLockedBySeason().getResponse(),
+    });
+
+    expect(identityEditLock.isLockedBySeason).toHaveBeenCalledExactlyOnceWith(tx, USER, NOW);
+    expect(moderationService.validateNicknamePolicy).not.toHaveBeenCalled();
+    expect(tx.userDisplayIdentity.updateMany).not.toHaveBeenCalled();
   });
 
   it('moderation에서 거부된 nickname은 update/audit 없이 기존 error를 유지한다', async () => {

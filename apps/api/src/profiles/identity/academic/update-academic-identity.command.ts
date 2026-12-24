@@ -1,9 +1,8 @@
 import type { UpdateCurrentUserAcademicIdentityMutationResult } from '@repo/account-contract';
 import type { Prisma } from '@repo/database/client';
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
-import type { SeasonContextPort } from '../../../seasons/ports/season-context.port.js';
 import type { UserWithDisplayIdentityRecord } from '../../../accounts/records/user-with-display-identity.select.js';
 import { currentUserErrors } from '../../errors/current-user.errors.js';
+import type { IdentityEditLockPort } from '../../ports/identity-edit-lock.port.js';
 import { consumeBirthYearCorrectionTx } from './academic-birth-year-correction.repository.js';
 import { consumeAcademicCollegeChangeAllowanceTx } from './academic-college-change-allowance.repository.js';
 import { recordAcademicIdentityChangeAuditTx } from './academic-identity-audit.repository.js';
@@ -15,11 +14,9 @@ import {
   updateAcademicIdentity,
   type ParsedAcademicIdentity,
 } from './academic-identity.repository.js';
-import { resolveCurrentRegistrationLockPolicy } from './current-registration-lock.policy.js';
 
 export interface UpdateAcademicIdentityCommandDeps {
-  prisma: PrismaService;
-  seasonsService: SeasonContextPort;
+  identityEditLock: IdentityEditLockPort;
 }
 
 export function createUpdateAcademicIdentityCommand(deps: UpdateAcademicIdentityCommandDeps) {
@@ -39,16 +36,7 @@ export function createUpdateAcademicIdentityCommand(deps: UpdateAcademicIdentity
       };
     }
 
-    const registrationLockPolicy = await resolveCurrentRegistrationLockPolicy(
-      {
-        prisma: deps.prisma,
-        seasonsService: deps.seasonsService,
-      },
-      txUser,
-      now,
-      tx,
-    );
-    if (registrationLockPolicy.nicknameLockedBySeason) {
+    if (await deps.identityEditLock.isLockedBySeason(tx, txUser, now)) {
       throw currentUserErrors.academicIdentityLockedByRegistration();
     }
 

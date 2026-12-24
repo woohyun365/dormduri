@@ -35,9 +35,7 @@ describe('CurrentUserService facade boundary', () => {
     userDismissedNotice: { upsert: vi.fn() },
     runSerializableTransaction: vi.fn(),
   };
-  const seasonsService = {
-    getCurrentSeasonContext: vi.fn(),
-  };
+  const identityEditLock = { isLockedBySeason: vi.fn() };
   const nicknamePolicy = {};
   const currentUserViewService = {
     getCurrentUser: vi.fn(),
@@ -45,7 +43,7 @@ describe('CurrentUserService facade boundary', () => {
   };
   const service = new CurrentUserService(
     prisma as never,
-    seasonsService as never,
+    identityEditLock as never,
     nicknamePolicy as never,
     currentUserViewService as never,
   );

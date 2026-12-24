@@ -4,22 +4,12 @@ import { InternalServerErrorException } from '@nestjs/common';
 import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/current-user';
 import { CurrentUserQuery } from './current-user.query.js';
 import { CurrentUserViewService } from './current-user-view.service.js';
+import {
+  CurrentUserSeasonStatusRegistry,
+  type CurrentUserSeasonStatus,
+} from '../ports/current-user-season-status.port.js';
 
 const NOW = new Date('2026-05-21T00:00:00.000Z');
-
-const seasonContext = {
-  season: { id: 'season-1' },
-  state: 'SEASON_OPEN',
-  operatedDormitories: [
-    { dormitoryId: 'dasan', isOperated: true, roomSelectionDate: '2026-06-01' },
-  ],
-  schedule: {
-    preparationStart: '2026-05-01',
-    matchingStart: '2026-05-10',
-    matchingEnd: '2026-06-01',
-    seasonEnd: '2026-06-15',
-  },
-} as const;
 
 function makeUser() {
   return {
@@ -48,9 +38,11 @@ function makeUser() {
   };
 }
 
-function makeSeasonSegment(overrides: Record<string, unknown> = {}) {
+function makeSeasonStatus(
+  overrides: Partial<CurrentUserSeasonStatus> = {},
+): CurrentUserSeasonStatus {
   return {
-    participant: { id: 'participant-1' },
+    serviceState: { campusOperated: true, seasonState: 'SEASON_OPEN' },
     seasonProfile: {
       hasCurrentSeason: true,
       hasParticipantRow: true,
@@ -68,67 +60,66 @@ function makeSeasonSegment(overrides: Record<string, unknown> = {}) {
       canSelectDormitory: true,
       canFinalizeRegistration: false,
     },
-    selection: {
-      state: 'NOT_SELECTED',
-      dormitoryId: null,
-      source: 'SEASON_PARTICIPANT',
-    },
+    selection: { state: 'NOT_SELECTED', dormitoryId: null, source: 'SEASON_PARTICIPANT' },
+    activeMatch: null,
+    identityLockedBySeason: false,
     capabilities: {
+      canEnterRoommateSearch: true,
       canCreateOrUpdateSeasonProfileDraft: true,
       canSelectDormitory: true,
       canFinalizeSeasonRegistration: false,
+      canBookmark: false,
+      canRequestMatch: false,
+      canStartChat: false,
     },
     ...overrides,
   };
+}
+
+function makeRegisteredSeasonStatus() {
+  const status = makeSeasonStatus();
+  return makeSeasonStatus({
+    identityLockedBySeason: true,
+    seasonProfile: {
+      ...status.seasonProfile,
+      registered: true,
+      profileState: 'REGISTRATION_FINALIZED',
+      draftWritable: false,
+      canSelectDormitory: false,
+      canFinalizeRegistration: false,
+    },
+    capabilities: {
+      ...status.capabilities,
+      canCreateOrUpdateSeasonProfileDraft: false,
+      canSelectDormitory: false,
+      canFinalizeSeasonRegistration: false,
+    },
+  });
 }
 
 function createServiceTestKit() {
   const prisma = {
     getDatabaseNow: vi.fn(),
     userAccount: { findUnique: accountRowMethodMock() },
-    campusMaster: { findUnique: vi.fn() },
   };
-  const seasonsService = { getCurrentSeasonContext: vi.fn() };
-  const currentSeasonParticipationViewOwner = {
-    buildCurrentUserSeasonParticipationSegment: vi.fn(),
-  };
-  const seasonParticipantsService = {
-    hasRegistrationSnapshotForParticipant: vi.fn().mockResolvedValue(true),
-    validateSeasonProfileCompleteness: vi.fn().mockReturnValue({ complete: true }),
-  };
-  const matchesService = { getCurrentActiveMatchSummaryForParticipant: vi.fn() };
-  const currentUserQuery = new CurrentUserQuery(prisma as never);
+  const seasonStatusPort = { getCurrentUserSeasonStatus: vi.fn() };
+  const seasonStatus = new CurrentUserSeasonStatusRegistry();
+  seasonStatus.register(seasonStatusPort);
   const service = new CurrentUserViewService(
     prisma as never,
-    currentUserQuery,
-    seasonsService as never,
-    currentSeasonParticipationViewOwner as never,
-    seasonParticipantsService as never,
-    matchesService as never,
+    new CurrentUserQuery(prisma as never),
+    seasonStatus,
   );
 
   prisma.getDatabaseNow.mockResolvedValue(NOW);
-  prisma.campusMaster.findUnique.mockResolvedValue({ isOperated: true });
-  seasonsService.getCurrentSeasonContext.mockResolvedValue(seasonContext);
-  currentSeasonParticipationViewOwner.buildCurrentUserSeasonParticipationSegment.mockResolvedValue(
-    makeSeasonSegment(),
-  );
-  matchesService.getCurrentActiveMatchSummaryForParticipant.mockResolvedValue(null);
+  seasonStatusPort.getCurrentUserSeasonStatus.mockResolvedValue(makeSeasonStatus());
 
-  return {
-    service,
-    prisma,
-    seasonsService,
-    currentSeasonParticipationViewOwner,
-    seasonParticipantsService,
-    matchesService,
-  };
+  return { service, prisma, seasonStatusPort };
 }
 
 describe('CurrentUserViewService identity invariant', () => {
   it('current-user는 display identity 없이 정상 response를 만들지 않고 invariant error를 던진다', async () => {
-    const { service, prisma, currentSeasonParticipationViewOwner, matchesService } =
-      createServiceTestKit();
+    const { service, prisma, seasonStatusPort } = createServiceTestKit();
     prisma.userAccount.findUnique.seed.mockResolvedValue({
       id: 'user-missing-display-identity',
       email: 'missing-display-identity@kangwon.ac.kr',
@@ -163,16 +154,11 @@ describe('CurrentUserViewService identity invariant', () => {
       });
     }
 
-    expect(prisma.campusMaster.findUnique).not.toHaveBeenCalled();
-    expect(
-      currentSeasonParticipationViewOwner.buildCurrentUserSeasonParticipationSegment,
-    ).not.toHaveBeenCalled();
-    expect(matchesService.getCurrentActiveMatchSummaryForParticipant).not.toHaveBeenCalled();
+    expect(seasonStatusPort.getCurrentUserSeasonStatus).not.toHaveBeenCalled();
   });
 
   it('current-user는 academic identity 없이 정상 response를 만들지 않고 invariant error를 던진다', async () => {
-    const { service, prisma, currentSeasonParticipationViewOwner, matchesService } =
-      createServiceTestKit();
+    const { service, prisma, seasonStatusPort } = createServiceTestKit();
     prisma.userAccount.findUnique.seed.mockResolvedValue({
       ...makeUser(),
       id: 'user-missing-academic-identity',
@@ -197,23 +183,17 @@ describe('CurrentUserViewService identity invariant', () => {
       });
     }
 
-    expect(prisma.campusMaster.findUnique).not.toHaveBeenCalled();
-    expect(
-      currentSeasonParticipationViewOwner.buildCurrentUserSeasonParticipationSegment,
-    ).not.toHaveBeenCalled();
-    expect(matchesService.getCurrentActiveMatchSummaryForParticipant).not.toHaveBeenCalled();
+    expect(seasonStatusPort.getCurrentUserSeasonStatus).not.toHaveBeenCalled();
   });
 });
 
 describe('CurrentUserViewService season composition boundary', () => {
-  it('current-user는 season segment owner 결과를 response shape에 조합한다', async () => {
-    const { service, currentSeasonParticipationViewOwner, matchesService } = createServiceTestKit();
+  it('current-user는 season 상태 port 결과를 response shape에 조합한다', async () => {
+    const { service, seasonStatusPort } = createServiceTestKit();
 
     const result = await service.buildCurrentUserResponse(makeUser(), NOW);
 
-    expect(
-      currentSeasonParticipationViewOwner.buildCurrentUserSeasonParticipationSegment,
-    ).toHaveBeenCalledWith({
+    expect(seasonStatusPort.getCurrentUserSeasonStatus).toHaveBeenCalledExactlyOnceWith({
       user: {
         id: 'user-1',
         emailVerifiedAt: new Date('2026-05-01T00:00:00.000Z'),
@@ -221,16 +201,8 @@ describe('CurrentUserViewService season composition boundary', () => {
         campus: 'CHUNCHEON',
         deletedAt: null,
       },
-      campusOperated: true,
-      seasonState: 'SEASON_OPEN',
-      seasonContext,
       now: NOW,
     });
-    expect(matchesService.getCurrentActiveMatchSummaryForParticipant).toHaveBeenCalledWith(
-      seasonContext,
-      'participant-1',
-      NOW,
-    );
     expect(result).toMatchObject({
       user: {
         id: 'user-1',
@@ -278,24 +250,8 @@ describe('CurrentUserViewService season composition boundary', () => {
   });
 
   it('registration 완료 current season 사용자는 display identity edit capability를 닫고 registration snapshot lock reason을 반환한다', async () => {
-    const { service, currentSeasonParticipationViewOwner } = createServiceTestKit();
-    currentSeasonParticipationViewOwner.buildCurrentUserSeasonParticipationSegment.mockResolvedValueOnce(
-      makeSeasonSegment({
-        seasonProfile: {
-          ...makeSeasonSegment().seasonProfile,
-          registered: true,
-          profileState: 'REGISTRATION_FINALIZED',
-          draftWritable: false,
-          canSelectDormitory: false,
-          canFinalizeRegistration: false,
-        },
-        capabilities: {
-          canCreateOrUpdateSeasonProfileDraft: false,
-          canSelectDormitory: false,
-          canFinalizeSeasonRegistration: false,
-        },
-      }),
-    );
+    const { service, seasonStatusPort } = createServiceTestKit();
+    seasonStatusPort.getCurrentUserSeasonStatus.mockResolvedValueOnce(makeRegisteredSeasonStatus());
 
     const result = await service.buildCurrentUserResponse(makeUser(), NOW);
 
@@ -325,16 +281,42 @@ describe('CurrentUserViewService season composition boundary', () => {
     ]);
   });
 
-  it('participant row가 없으면 current-user는 match summary를 조회하지 않고 season segment만 조합한다', async () => {
-    const { service, currentSeasonParticipationViewOwner, matchesService } = createServiceTestKit();
-    currentSeasonParticipationViewOwner.buildCurrentUserSeasonParticipationSegment.mockResolvedValueOnce(
-      makeSeasonSegment({ participant: null }),
+  it('active match가 있으면 match segment에 싣고, 없으면 비운다', async () => {
+    const { service, seasonStatusPort } = createServiceTestKit();
+    const activeMatch = { id: 'match-1' } as unknown as CurrentUserSeasonStatus['activeMatch'];
+
+    const unmatched = await service.buildCurrentUserResponse(makeUser(), NOW);
+    seasonStatusPort.getCurrentUserSeasonStatus.mockResolvedValueOnce(
+      makeSeasonStatus({ activeMatch }),
     );
+    const matched = await service.buildCurrentUserResponse(makeUser(), NOW);
+
+    expect(unmatched.match).toEqual({ hasActiveMatch: false, activeMatch: null });
+    expect(matched.match).toEqual({ hasActiveMatch: true, activeMatch });
+  });
+
+  it('public action capability는 season 상태 port가 준 값을 그대로 싣는다', async () => {
+    const { service, seasonStatusPort } = createServiceTestKit();
+    const status = makeRegisteredSeasonStatus();
+    seasonStatusPort.getCurrentUserSeasonStatus.mockResolvedValueOnce({
+      ...status,
+      capabilities: {
+        ...status.capabilities,
+        canBookmark: true,
+        canRequestMatch: false,
+        canStartChat: true,
+      },
+    });
 
     const result = await service.buildCurrentUserResponse(makeUser(), NOW);
 
-    expect(matchesService.getCurrentActiveMatchSummaryForParticipant).not.toHaveBeenCalled();
-    expect(result.match).toEqual({ hasActiveMatch: false, activeMatch: null });
+    expect(result.capabilities).toMatchObject({
+      canBookmark: true,
+      canRequestMatch: false,
+      canStartChat: true,
+      canEditAcademicIdentity: false,
+      academicIdentityEditUnavailableReasons: ['CURRENT_SEASON_REGISTRATION_LOCK'],
+    });
   });
 
   it('onboarding service-intro row가 없으면 dismissed=false/null을 반환한다', async () => {
@@ -352,24 +334,8 @@ describe('CurrentUserViewService season composition boundary', () => {
   });
 
   it('onboarding service-intro 상태는 season profile/registration segment와 독립이다', async () => {
-    const { service, currentSeasonParticipationViewOwner } = createServiceTestKit();
-    currentSeasonParticipationViewOwner.buildCurrentUserSeasonParticipationSegment.mockResolvedValueOnce(
-      makeSeasonSegment({
-        seasonProfile: {
-          ...makeSeasonSegment().seasonProfile,
-          registered: true,
-          profileState: 'REGISTRATION_FINALIZED',
-          draftWritable: false,
-          canSelectDormitory: false,
-          canFinalizeRegistration: false,
-        },
-        capabilities: {
-          canCreateOrUpdateSeasonProfileDraft: false,
-          canSelectDormitory: false,
-          canFinalizeSeasonRegistration: false,
-        },
-      }),
-    );
+    const { service, seasonStatusPort } = createServiceTestKit();
+    seasonStatusPort.getCurrentUserSeasonStatus.mockResolvedValueOnce(makeRegisteredSeasonStatus());
 
     const result = await service.buildCurrentUserResponse(
       {
@@ -395,18 +361,8 @@ describe('CurrentUserViewService season composition boundary', () => {
   });
 
   it('current-user display identity는 season profile nickname snapshot과 섞지 않는다', async () => {
-    const { service, currentSeasonParticipationViewOwner } = createServiceTestKit();
-    currentSeasonParticipationViewOwner.buildCurrentUserSeasonParticipationSegment.mockResolvedValueOnce(
-      makeSeasonSegment({
-        participant: {
-          id: 'participant-1',
-          profile: {
-            nicknameSnapshot: '시즌스냅샷',
-            nicknameNormalizedSnapshot: '시즌스냅샷',
-          },
-        },
-      }),
-    );
+    const { service, seasonStatusPort } = createServiceTestKit();
+    seasonStatusPort.getCurrentUserSeasonStatus.mockResolvedValueOnce(makeRegisteredSeasonStatus());
 
     const result = await service.buildCurrentUserResponse(
       {

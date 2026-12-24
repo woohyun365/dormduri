@@ -7,6 +7,10 @@ import { ActiveMatchLifecycleEventWriter } from '../active/lifecycle-events/acti
 import { ActiveMatchLifecycleSweepService } from '../active/lifecycle/active-match-lifecycle-sweep.service.js';
 import { ActiveMatchRepository } from '../active/persistence/active-match.repository.js';
 import { ActiveMatchViewQuery } from '../active/queries/active-match-view.query.js';
+import {
+  CurrentUserSeasonStatusQuery,
+  CurrentUserSeasonStatusRegistration,
+} from '../application/current-user-season-status.query.js';
 import { MATCH_ACTIVE_VIEW_PORT } from '../application/ports/match-active-view.port.js';
 import { MATCH_BLOCK_SIDE_EFFECT_PORT } from '../application/ports/match-block-side-effect.port.js';
 import { MATCH_HISTORY_MATERIALIZATION_PORT } from '../application/ports/match-history-materialization.port.js';
@@ -60,6 +64,8 @@ export const MATCHES_PROVIDERS = [
   MatchRequestNoteModerationAdapter,
   MatchBlockSideEffectService,
   MatchScoreProjectionService,
+  CurrentUserSeasonStatusQuery,
+  CurrentUserSeasonStatusRegistration,
   {
     provide: MATCH_ACTIVE_VIEW_PORT,
     useExisting: ActiveMatchViewQuery,

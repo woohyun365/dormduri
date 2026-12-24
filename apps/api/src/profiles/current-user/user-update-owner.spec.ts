@@ -38,9 +38,8 @@ describe('UserUpdateOwner', () => {
     userAccount: { findUnique: accountRowMethodMock() },
     userDisplayIdentity: { findUnique: vi.fn(), updateMany: vi.fn() },
     userDisplayIdentityNicknameChangeEvent: { create: vi.fn() },
-    seasonParticipant: { findUnique: vi.fn() },
   };
-  const seasonsService = { getCurrentSeasonContext: vi.fn() };
+  const identityEditLock = { isLockedBySeason: vi.fn() };
   const moderationService = { validateNicknamePolicy: vi.fn() };
   const displayIdentityRepository = { findNicknameOwner: vi.fn() };
   const nicknamePolicy = new DisplayIdentityNicknamePolicyService(
@@ -57,7 +56,7 @@ describe('UserUpdateOwner', () => {
       Promise.resolve(callback(prisma)),
     );
     currentUserViewService.buildCurrentUserResponse.mockResolvedValue({ current: true });
-    seasonsService.getCurrentSeasonContext.mockResolvedValue(null);
+    identityEditLock.isLockedBySeason.mockResolvedValue(false);
     moderationService.validateNicknamePolicy.mockResolvedValue(null);
     displayIdentityRepository.findNicknameOwner.mockResolvedValue(null);
     prisma.userDisplayIdentity.findUnique.mockResolvedValue(null);
@@ -68,7 +67,7 @@ describe('UserUpdateOwner', () => {
   it('no-op input은 transaction 없이 current-user response만 readback한다', async () => {
     const owner = createUserUpdateOwner({
       prisma: prisma as never,
-      seasonsService: seasonsService as never,
+      identityEditLock,
       nicknamePolicy,
       currentUserViewService: currentUserViewService as never,
     });
@@ -94,7 +93,7 @@ describe('UserUpdateOwner', () => {
       .mockResolvedValueOnce({ ...USER, deletedAt: new Date('2026-05-20T00:00:00.000Z') });
     const owner = createUserUpdateOwner({
       prisma: prisma as never,
-      seasonsService: seasonsService as never,
+      identityEditLock,
       nicknamePolicy,
       currentUserViewService: currentUserViewService as never,
     });
