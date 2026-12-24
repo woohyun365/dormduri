@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { accountRowMethodMock } from '../../accounts/test-support/account-row.mock.js';
+import { accountRowMethodMock } from '../../members/test-support/member-account-row.mock.js';
 import type { LifestyleData } from '@repo/profile-contract';
 import { ProfilesService } from '../application/profiles.service.js';
 import { profilesErrors } from '../errors/profile.errors.js';

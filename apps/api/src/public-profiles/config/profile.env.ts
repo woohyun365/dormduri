@@ -6,7 +6,7 @@ import {
 import {
   DEFAULT_PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET,
   PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET_ENV,
-} from '../../roommate-search/pagination/roommate-search-token.codec.js';
+} from '../contracts/profile-detail-entry-token.codec.js';
 
 export const profileEnvSchema = {
   [PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET_ENV]: productionRequiredString({

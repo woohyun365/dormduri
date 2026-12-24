@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
-import { MatchesModule } from '../../matches/matches.module.js';
-import { PrismaModule } from '../../platform/database/prisma.module.js';
-import { SeasonParticipantsModule } from '../../season-participants/season-participants.module.js';
-import { SeasonsModule } from '../../seasons/seasons.module.js';
+import { MatchesModule } from '../matches/matches.module.js';
+import { PrismaModule } from '../platform/database/prisma.module.js';
+import { SeasonParticipantsModule } from '../season-participants/season-participants.module.js';
+import { SeasonsModule } from '../seasons/seasons.module.js';
 import { BookmarkLifecycleService } from './application/bookmark-lifecycle.service.js';
+import { BOOKMARK_BLOCK_SIDE_EFFECT_PORT } from './application/ports/bookmark-block-side-effect.port.js';
 import { BOOKMARK_SEARCH_METADATA_READER_PORT } from './application/ports/bookmark-search-metadata-reader.port.js';
 import { BookmarkService } from './application/bookmark.service.js';
 import { BookmarkController } from './bookmark.controller.js';
@@ -31,8 +32,16 @@ import { BookmarkRepository } from './repositories/bookmark.repository.js';
     },
     BookmarkTargetPolicyEvaluator,
     BookmarkRepository,
+    {
+      provide: BOOKMARK_BLOCK_SIDE_EFFECT_PORT,
+      useExisting: BookmarkRepository,
+    },
     BookmarkPresenter,
   ],
-  exports: [BookmarkLifecycleService, BOOKMARK_SEARCH_METADATA_READER_PORT],
+  exports: [
+    BookmarkLifecycleService,
+    BOOKMARK_BLOCK_SIDE_EFFECT_PORT,
+    BOOKMARK_SEARCH_METADATA_READER_PORT,
+  ],
 })
 export class BookmarkModule {}

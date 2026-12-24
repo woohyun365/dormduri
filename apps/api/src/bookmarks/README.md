@@ -1,6 +1,6 @@
 # Bookmark slice
 
-`bookmarks/`는 viewer-private saved candidate relation을 소유하는 독립 slice다. 이 slice만 떼어 별도 module로 옮겨도 읽히도록 root production TS에는 `bookmark.module.ts`, `bookmark.controller.ts`만 두고, facade/write/read/policy/persistence/presentation 책임을 하위 디렉토리로 분리한다. `README.md`는 docs 예외다.
+`bookmarks/`는 viewer-private saved candidate relation을 소유하는 matching의 module이다. Import 경계는 [API README 모듈 경계](../../README.md#9-모듈-경계)를 따른다. root production TS에는 `bookmark.module.ts`, `bookmark.controller.ts`만 두고, facade/write/read/policy/persistence/presentation 책임을 하위 디렉토리로 분리한다. `README.md`는 docs 예외다.
 
 ## Public surface
 
@@ -8,10 +8,12 @@
 - `POST /api/bookmarks/:targetUserId`: visible/actionable target을 active bookmark로 생성하거나 deleted row를 restore한다.
 - `DELETE /api/bookmarks/:targetUserId`: active bookmark를 soft-delete한다. missing/already-deleted는 idempotent success다.
 - `BookmarkLifecycleService.expireEndedSeasonBookmarks(now)`: ended season active bookmarks를 bounded batch로 `expiredAt` 처리한다. Scheduler 연결은 `LifecycleModule` task adapter가 담당한다.
+- `application/ports/bookmark-block-side-effect.port.ts`: 차단 transaction이 두 회원 사이의 active bookmark를 지울 때 부르는 port다. 차단은 `social-safety/blocks`가 소유한다.
+- `application/ports/bookmark-search-metadata-reader.port.ts`: roommate-search가 보이는 후보의 북마크 여부를 읽는 port다.
 
 ## Directory map
 
-- `bookmark.module.ts`: slice provider composition만 담당한다. root `social-safety.module.ts`는 이 module만 import한다.
+- `bookmark.module.ts`: provider composition만 담당한다.
 - `bookmark.controller.ts`: route, auth actor, param/query parse만 담당한다.
 - `application/bookmark.service.ts`: HTTP-facing thin facade. command/query를 조합하지 않고 위임만 한다.
 - `application/bookmark-lifecycle.service.ts`: season-end cleanup facade. lifecycle orchestration에서 호출된다.
@@ -20,7 +22,7 @@
 - `policies/`: DB-backed target context evaluation + public target policy 조합. Concrete profile/match/chat service import 금지.
 - `repositories/`: `UserBookmark` persistence only. Target visibility나 presentation 판단 금지.
 - `presenters/`: shared contract response allowlist, empty state, list metadata.
-- `contracts/`: bookmark shared/API contract regression spec. Root social-safety contract spec에 bookmark assertion을 남기지 않는다.
+- `contracts/`: bookmark shared/API contract regression spec.
 - `errors/`: probing-safe user-facing error mapping.
 
 ## Hard rules
@@ -33,7 +35,7 @@
 ## Useful verification
 
 ```bash
-pnpm --dir apps/api test -- src/social-safety/bookmarks/contracts/bookmark-contract.spec.ts src/social-safety/bookmarks/commands/create-bookmark.command.spec.ts src/social-safety/bookmarks/commands/delete-bookmark.command.spec.ts src/social-safety/bookmarks/queries/bookmark-list.query.spec.ts src/social-safety/bookmarks/queries/bookmark-list.cursor.spec.ts src/social-safety/bookmarks/policies/bookmark-target-policy.evaluator.spec.ts src/social-safety/bookmarks/repositories/bookmark.repository.spec.ts src/social-safety/bookmarks/application/bookmark-lifecycle.service.spec.ts src/social-safety/bookmarks/presenters/bookmark.presenter.spec.ts
+pnpm --dir apps/api test -- src/bookmarks/contracts/bookmark-contract.spec.ts src/bookmarks/commands/create-bookmark.command.spec.ts src/bookmarks/commands/delete-bookmark.command.spec.ts src/bookmarks/queries/bookmark-list.query.spec.ts src/bookmarks/queries/bookmark-list.cursor.spec.ts src/bookmarks/policies/bookmark-target-policy.evaluator.spec.ts src/bookmarks/repositories/bookmark.repository.spec.ts src/bookmarks/application/bookmark-lifecycle.service.spec.ts src/bookmarks/presenters/bookmark.presenter.spec.ts
 pnpm api:typecheck
 git diff --check
 ```

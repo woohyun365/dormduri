@@ -5,7 +5,7 @@ import { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   BLOCK_VISIBILITY_READER_PORT,
   type BlockVisibilityReaderPort,
-} from '../../social-safety/blocks/application/ports/block-visibility-reader.port.js';
+} from '../ports/block-visibility-reader.port.js';
 import {
   MATCH_ACTIVE_VIEW_PORT,
   type MatchActiveViewPort,

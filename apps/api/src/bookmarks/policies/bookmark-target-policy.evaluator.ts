@@ -1,46 +1,46 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { findMemberContext } from '../../../members/context/member-context.reader.js';
+import { findMemberContext } from '../../members/context/member-context.reader.js';
 import {
   isSeasonProfileComplete,
   lifestyleSchema,
   type LifestyleData,
 } from '@repo/profile-contract';
 import { introForOthers } from '@repo/safety-util';
-import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender } from '@repo/database/enums';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   MATCH_SCORE_PROJECTION_PORT,
   type MatchScoreProjectionPort,
-} from '../../../matches/application/ports/match-score-projection.port.js';
-import { SeasonParticipantsService } from '../../../season-participants/application/season-participants.service.js';
+} from '../../matches/application/ports/match-score-projection.port.js';
+import { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import {
   currentSeasonParticipantSelect,
   mapCurrentSeasonParticipantRecord,
   type CurrentSeasonParticipantQueryRecord,
   type CurrentSeasonParticipantRecord,
-} from '../../../season-participants/participants/season-participant-records.js';
-import { canCurrentDormitoryMatch } from '../../../season-participants/policies/index.js';
+} from '../../season-participants/participants/season-participant-records.js';
+import { canCurrentDormitoryMatch } from '../../season-participants/policies/index.js';
 import {
   buildPublicTargetPolicyTargetInput,
   buildPublicTargetPolicyViewerInput,
   resolvePublicTargetPolicy,
   type PublicTargetPolicy,
-} from '../../../season-participants/public-target-policy/index.js';
+} from '../../season-participants/public-target-policy/index.js';
 import {
   SEASON_CONTEXT_PORT,
   type CurrentSeasonContext,
   type SeasonContextPort,
-} from '../../../seasons/ports/season-context.port.js';
-import { resolveCampusServiceState } from '../../../seasons/runtime/campus-service-state.query.js';
+} from '../../seasons/ports/season-context.port.js';
+import { resolveCampusServiceState } from '../../seasons/runtime/campus-service-state.query.js';
 import { bookmarkErrors } from '../errors/bookmark.errors.js';
 import type { BookmarkListItem } from '@repo/shared/social-safety/bookmark';
 import type { BookmarkListRecord } from '../repositories/bookmark.repository.js';
 import {
   isWithdrawnMember,
   memberRefRelationSelect,
-} from '../../../members/relations/member-relation.fragments.js';
+} from '../../members/relations/member-relation.fragments.js';
 
 export interface BookmarkViewerContext {
   viewer: {

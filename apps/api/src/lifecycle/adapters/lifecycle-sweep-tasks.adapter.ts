@@ -14,7 +14,7 @@ import {
   type MatchLifecycleSweepPort,
 } from '../../matches/application/ports/match-lifecycle-sweep.port.js';
 import { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
-import { BookmarkLifecycleService } from '../../social-safety/bookmarks/application/bookmark-lifecycle.service.js';
+import { BookmarkLifecycleService } from '../../bookmarks/application/bookmark-lifecycle.service.js';
 import { CloseIdleSupportTicketsCommand } from '../../support/commands/close-idle-support-tickets.command.js';
 import type { LifecycleSweepTaskPort } from '../lifecycle-sweep-task.port.js';
 

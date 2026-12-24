@@ -44,7 +44,7 @@ import {
   secretSourceEnvKeys,
   secretSourceEnvSchema,
 } from '../../platform/runtime/secret-source.env.js';
-import { profileEnvKeys, profileEnvSchema } from '../../profiles/config/profile.env.js';
+import { profileEnvKeys, profileEnvSchema } from '../../public-profiles/config/profile.env.js';
 import { retentionEnvKeys, retentionEnvSchema } from '../../retention/config/retention.env.js';
 import {
   roommateSearchEnvKeys,

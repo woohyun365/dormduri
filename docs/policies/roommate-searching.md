@@ -124,7 +124,7 @@ Public contract는 `LIMITED/FULL` exposure enum을 쓰지 않고 아래 capabili
 
 ### Bookmark action/list contract
 
-`actions.canBookmark`는 target이 bookmark 가능한지를 나타내는 action capability다. 실제 bookmark relation과 list는 `social-safety/bookmarks`가 소유하며, 이 문서는 public target projection이 bookmark owner에게 제공해야 하는 read 기준만 정의한다.
+`actions.canBookmark`는 target이 bookmark 가능한지를 나타내는 action capability다. 실제 bookmark relation과 list는 `bookmarks`가 소유하며, 이 문서는 public target projection이 bookmark owner에게 제공해야 하는 read 기준만 정의한다.
 
 | 항목               | 정책                                                                                                                                                              |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -264,3 +264,4 @@ Roommate-search는 UI가 현재 scope에서 어떤 필터/정렬을 열 수 있�
 | 2026-07-06 | profile detail compatibility payload를 `scoreVisible=true` full detail 전용 allowlist contract로 명시하고, 음주 raw 값과 타인의 roommate condition field는 상세/호환도 payload 어디에도 노출하지 않는다고 보강했다                                                                                                                                         | #195               |
 | 2026-07-09 | `SEASON_OPEN`/`SEASON_MATCHING`의 API 기본 roommate-search scope를 `CAMPUS_MERGED`로 통일하되, frontend 등록 완료 viewer는 `SAME_BUILDING_ONLY`를 먼저 요청할 수 있게 정리했다. 미등록 viewer의 `SAME_BUILDING_ONLY`는 등록 안내 gate/empty list로 열고, live `ActiveMatch` viewer의 same-building list는 summary-only/action-closed로 유지한다고 명시했다 | #195               |
 | 2026-12-11 | 검색 query root 문장의 계정 table 이름을 `UserAccount`로 고쳤다(계정 row 분할, 규칙 뜻은 같음)                                                                                                                                                                                                                                                             | #1194              |
+| 2026-12-24 | 북마크 소유 module 이름을 `bookmarks`로 고쳤다(폴더 이동, 규칙 뜻은 같음)                                                                                                                                                                                                                                                                                  |

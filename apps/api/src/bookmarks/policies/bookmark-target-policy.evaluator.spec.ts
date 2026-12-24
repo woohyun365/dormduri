@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { accountRowMethodMock } from '../../../members/test-support/member-account-row.mock.js';
-import type { SeasonParticipantsService } from '../../../season-participants/application/season-participants.service.js';
+import { accountRowMethodMock } from '../../members/test-support/member-account-row.mock.js';
+import type { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import { bookmarkErrors } from '../errors/bookmark.errors.js';
 import { BookmarkTargetPolicyEvaluator } from './bookmark-target-policy.evaluator.js';
 import {
@@ -9,7 +9,7 @@ import {
   profile,
   seasonContext,
   user,
-} from '../../../season-participants/test-support/season-participants.spec-fixtures.js';
+} from '../../season-participants/test-support/season-participants.spec-fixtures.js';
 
 const now = new Date('2026-02-10T03:00:00.000Z');
 const authUser = { id: 'viewer-user', campus: 'CHUNCHEON', gender: 'M' } as never;

@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
-import { currentSeasonParticipantSelect } from '../../../season-participants/participants/season-participant-records.js';
-import { memberRefRelationSelect } from '../../../members/relations/member-relation.fragments.js';
+import { PrismaService } from '../../platform/database/prisma.service.js';
+import type { BookmarkBlockSideEffectPort } from '../application/ports/bookmark-block-side-effect.port.js';
+import { currentSeasonParticipantSelect } from '../../season-participants/participants/season-participant-records.js';
+import { memberRefRelationSelect } from '../../members/relations/member-relation.fragments.js';
 
 export const bookmarkRecordSelect = {
   id: true,
@@ -36,7 +37,7 @@ export type BookmarkListRecord = Prisma.UserBookmarkGetPayload<{
 export type BookmarkRepositoryClient = Pick<Prisma.TransactionClient, 'userBookmark'>;
 
 @Injectable()
-export class BookmarkRepository {
+export class BookmarkRepository implements BookmarkBlockSideEffectPort {
   constructor(private readonly prisma: PrismaService) {}
 
   findActiveByParticipant(input: {

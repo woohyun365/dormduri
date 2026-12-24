@@ -11,11 +11,11 @@ Matches는 2인실 roommate match request, active match, unmatch, match history,
 - `MatchesModule`: matches HTTP/controller, request/active/history/lifecycle provider wiring을 제공한다.
 - `CurrentUserSeasonStatusQuery`: 현재 사용자 화면의 시즌·매칭 부분이다. profiles가 정한 `profiles/ports/current-user-season-status.port.ts`에
   구현으로 등록하므로 profiles 현재 사용자 code는 matches를 import하지 않는다.
-- `MATCH_ACTIVE_VIEW_PORT`: profiles 공개 상세/search 같은 consumer가 현재 active match snapshot과 participant별 active match map을 읽는 좁은 read surface다.
+- `MATCH_ACTIVE_VIEW_PORT`: public-profiles 공개 상세/search 같은 consumer가 현재 active match snapshot과 participant별 active match map을 읽는 좁은 read surface다.
 - `MATCH_LIFECYCLE_SWEEP_PORT`: top-level lifecycle sweep이 active match cutoff/season-end transition을 요청하는 surface다.
 - `MATCH_HISTORY_MATERIALIZATION_PORT`: lifecycle/retention sweep이 match history materialization을 요청하는 surface다.
 - `MATCH_BLOCK_SIDE_EFFECT_PORT`: social-safety block transaction이 affected pending match request cancel을 요청하는 side-effect surface다.
-- `MATCH_SCORE_PROJECTION_PORT`: profiles/bookmarks 같은 consumer가 score visibility와 query-time score 계산을 요청하는 matches-owned score surface다.
+- `MATCH_SCORE_PROJECTION_PORT`: public-profiles·bookmarks 같은 consumer가 score visibility와 query-time score 계산을 요청하는 matches-owned score surface다.
 - `MatchLifecycleModule` / `MATCH_PARTICIPANT_WITHDRAWAL_PORT`: season-participants deregistration transaction이 withdrawn participant의 pending match request cancellation을 요청하는 side-effect surface다.
 
 외부 consumer는 concrete `MatchesService`에 의존하지 말고 위 port surface를 사용한다. `application/matches.service.ts`의 `MatchesService`는 matches HTTP/controller facade이며, history materialization/read 구현은 `history/` slice의 서비스와 repository가 소유한다.
@@ -108,7 +108,7 @@ Final subdirectory targets:
 
 - `seasons` / `season-participants`: provide current season, dormitory `roomSelectionDate`, registration/visibility/profile-complete inputs. Season-participant deregistration calls `MATCH_PARTICIPANT_WITHDRAWAL_PORT` inside its transaction when pending match requests must be canceled. Matches evaluates matchability for request/active/history flows, but does not own season registration.
 - `chat`: matches calls chat lifecycle ports on accept/unmatch/season transition. Chat owns thread/message/read-marker persistence and realtime outbox payloads.
-- `profiles` / `roommate-search` / `current-user`: consume active match and score/history projections through narrow read surfaces. They do not mutate match tables directly.
+- `public-profiles` / `roommate-search` / `current-user`: consume active match and score/history projections through narrow read surfaces. They do not mutate match tables directly.
 - `social-safety`: owns block/report ledger. Block create may request pending match request cancellation through `MATCH_BLOCK_SIDE_EFFECT_PORT`; active match termination remains explicit match/admin policy work. Request create and accept read the active `UserBlock` relation in either direction inside their own Serializable transaction (accepted direct read in `docs/architecture/backend/domain-data-ownership.md`): create answers `MATCH_REQUEST_NOT_ALLOWED` like any target that cannot be requested now, and accept closes the request as `CANCELLED_BY_SYSTEM` + `MATCH_PRECONDITION_FAILED` without a match.
 - `retention`: owns retained vault and disclosure jobs. Matches owns match-history archive handler input/output and never keeps retained payload in hot user-facing history rows.
 - `shared`: final match DTO/schema contracts live under `packages/shared/src/match/**` and public imports use `@repo/shared/match` / `@repo/shared/match/contract`. Root flat `@repo/shared/{match-contract,match-score,match/score}` compatibility paths are not final architecture.
@@ -159,7 +159,7 @@ Architecture guards should enforce the final product shape as refactor phases la
 - `MatchesModule` exports narrow ports instead of concrete `MatchesService`.
 - ActiveMatch lifecycle event writer/repository remain matches-internal and are not exported or imported by external domains.
 - Pure policies do not import Nest providers, `PrismaService`, or mutable infrastructure.
-- `social-safety`, `profiles`, `accounts`, `account-lifecycle`, `lifecycle`, and `retention` do not mutate `matchRequest`/`activeMatch` tables directly outside match-owned ports.
+- `social-safety`, `public-profiles`, `profiles`, `accounts`, `account-lifecycle`, `lifecycle`, and `retention` do not mutate `matchRequest`/`activeMatch` tables directly outside match-owned ports.
 - `season-participants` does not mutate `matchRequest` directly; deregistration uses `MATCH_PARTICIPANT_WITHDRAWAL_PORT` with the active transaction client.
 - Shared match imports use nested `@repo/shared/match` surfaces, not root flat compatibility exports. Match score matrices come from the profile pure rule library `@repo/profile-util`.
 
