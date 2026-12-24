@@ -1402,8 +1402,10 @@ function replReadsUnobserved(root, code, calls, directory) {
       .map((call) => target(call.input.file_path)),
   );
   return [
-    ...code.matchAll(/\bRead\(\{\s*(?:"file_path"|file_path)\s*:\s*(['"`])([^'"`$\n]+)\1\s*[,}]/gu),
-    ...code.matchAll(/\bfile\((['"`])([^'"`$\n]+)\1\)/gu),
+    ...code.matchAll(
+      /\bRead\s*\(\s*\{(?:[^{}]*?[\s,])?["']?file_path["']?\s*:\s*(['"`])([^'"`$\n]+)\1\s*[,}]/gu,
+    ),
+    ...code.matchAll(/\bfile\s*\(\s*(['"`])([^'"`$\n]+)\1\s*[,)]/gu),
   ].some((match) => !read.has(target(match[2])));
 }
 // Of the virtual rows no REPL call made, the empty REPL row that marks a script error and the tool lookups name no read.
@@ -2627,7 +2629,7 @@ function ignoredUntracked(root, path) {
 // never ran. The task whose latest attempt is that tool_use_id in this session gets a denial record, and PreToolUse
 // takes the same input once more. The hook returns no `retry`: Claude Code ignores it for a no-verdict denial, and a
 // verdict is the classifier's to give again. Its exit and stderr are ignored, so a failure leaves no record and the
-// task stays `task already attempted`.
+// parent transcript decides a retry (refusedAttempt).
 function recordDeniedAttempt(event, root) {
   if (event.tool_name !== 'Agent' || typeof event.tool_use_id !== 'string') return {};
   const prompt = typeof event.tool_input?.prompt === 'string' ? event.tool_input.prompt : '';

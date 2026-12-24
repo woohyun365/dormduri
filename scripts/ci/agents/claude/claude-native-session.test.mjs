@@ -3513,8 +3513,20 @@ const REPL_DEPENDENCY_CASES = [
       "await Read({file_path: 'other.txt'}); await Read({file_path: p})",
     ],
     [
+      'a Read of a literal path after another key without its row',
+      "await Read({offset: 1, file_path: 'other.txt'}); await Read({file_path: p})",
+    ],
+    [
+      'a Read of a literal path with spaces and a quoted key without its row',
+      "await Read ( { 'file_path' : 'other.txt' } ); await Read({file_path: p})",
+    ],
+    [
       'a file() of a literal path without its row',
       "await file('other.txt').text(); await Read({file_path: p})",
+    ],
+    [
+      'a file() of a literal path with spaces without its row',
+      "await file ( 'other.txt', ).text(); await Read({file_path: p})",
     ],
   ].map(([name, code]) => [
     `D9b a REPL call with ${name}`,
@@ -3536,6 +3548,17 @@ const REPL_DEPENDENCY_CASES = [
         readOf(root, 'dir/a.txt'),
         readOf(root, 'sample.txt'),
       ]),
+    ],
+    null,
+    ['dir/a.txt'],
+  ],
+  [
+    'D3 literal paths written with other keys and spaces, with their rows',
+    (root) => [
+      replCall(
+        "await Read( { offset: 1, 'file_path': 'dir/a.txt' } ); await file( 'sample.txt' ).text()",
+        [readOf(root, 'dir/a.txt'), readOf(root, 'sample.txt')],
+      ),
     ],
     null,
     ['dir/a.txt'],
