@@ -136,6 +136,15 @@ export const DirectMeasureDone: Story = {
     await context.canvas.findByText(/조치했습니다/u);
   },
 };
+export const DirectMeasureRefused: Story = {
+  beforeEach: () =>
+    answerBff({ [RECORD]: noMeasures, '/api/sanctions': bffFailure(409, 'conflict') }),
+  play: async (context) => {
+    await direct(context);
+    await click('조치하기')(context);
+    await context.canvas.findByText(/조치하지 못했습니다/u);
+  },
+};
 export const RevokeConfirm: Story = { ...restricted, play: revoke };
 export const Revoked: Story = {
   ...restricted,

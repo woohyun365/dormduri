@@ -46,6 +46,25 @@ type SanctionRow = Prisma.SanctionGetPayload<{ select: typeof SANCTION_SELECT }>
 type ContentMeasureRow = Prisma.ContentMeasureGetPayload<{ select: typeof CONTENT_MEASURE_SELECT }>;
 type Member = Pick<MemberStanding, 'withdrawn' | 'status' | 'suspendedUntil'>;
 
+/** The order of the history an operator sees; `readLastMeasureId` has to agree with it. */
+function newestFirst(
+  left: { readonly id: string; readonly createdAt: Date },
+  right: { readonly id: string; readonly createdAt: Date },
+): number {
+  return right.createdAt.getTime() - left.createdAt.getTime() || (left.id < right.id ? 1 : -1);
+}
+
+/** The newest measure on the member's record, of either kind, or null when there is none. */
+export async function readLastMeasureId(
+  tx: BackofficeTransaction,
+  userId: string,
+): Promise<string | null> {
+  const query = { where: { targetUserId: userId }, select: { id: true, createdAt: true } } as const;
+  const sanctions = await tx.sanction.findMany(query);
+  const contentMeasures = await tx.contentMeasure.findMany(query);
+  return [...sanctions, ...contentMeasures].sort(newestFirst)[0]?.id ?? null;
+}
+
 /** The member's measures still on record, the newest first, and the steps they lead to. */
 async function readMeasures(
   tx: BackofficeTransaction,
@@ -91,11 +110,7 @@ async function readMeasures(
   ];
   return {
     measures: rows
-      .sort(
-        (left, right) =>
-          right.row.createdAt.getTime() - left.row.createdAt.getTime() ||
-          (left.row.id < right.row.id ? 1 : -1),
-      )
+      .sort((left, right) => newestFirst(left.row, right.row))
       .map(({ measure }) => measure),
     suggestedSteps: withdrawn ? null : suggestedSteps(history, now),
   };

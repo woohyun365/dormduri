@@ -114,10 +114,15 @@ const newMeasureSchema = z.discriminatedUnion('kind', [
   contentRestrictionSchema,
 ]);
 
-/** A measure without a report: `basis` is what the operator found and how. */
+/**
+ * A measure without a report: `basis` is what the operator found and how. `lastMeasureId` is the newest measure the
+ * operator saw, null when there was none; the API refuses the request as a `conflict` once the record has a newer one, so
+ * a request that comes twice takes one measure.
+ */
 export const directSanctionRequestSchema = z.strictObject({
   userId: memberServiceIdSchema,
   basis: measureNoteSchema,
+  lastMeasureId: memberServiceIdSchema.nullable(),
   measure: newMeasureSchema,
 });
 export const measureCloseRequestSchema = z.strictObject({ reason: measureNoteSchema });

@@ -136,6 +136,7 @@ describe('a measure without a report', () => {
         {
           userId: MEMBER_ID,
           basis: '같은 광고 글을 확인함',
+          lastMeasureId: null,
           measure: {
             kind: 'WARNING',
             severity: 'MINOR',
@@ -152,6 +153,28 @@ describe('a measure without a report', () => {
     await choose('위반 정도', 'MINOR');
     expect(screen.getByLabelText('조치')).toHaveValue('');
     expect(screen.getByRole('option', { name: '룸메 찾기·매칭 제한(제안)' })).toBeDisabled();
+  });
+
+  it('sends the newest measure it shows, and says what to look at when the record has moved on', async ({
+    onTestFinished,
+  }) => {
+    // jsdom has no scrollIntoView, which the drawer calls to bring the refusal into view.
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    onTestFinished(() => void Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView'));
+    await show(memberMeasures);
+    await press('신고 없이 조치하기');
+    await choose('사유 분류', 'SPAM_OR_AD');
+    await choose('위반 정도', 'CRITICAL');
+    await type('근거(필수)', '확인한 글');
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
+    await press('조치하기');
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+      '조치하지 못했습니다. 회원이 탈퇴했거나 그사이 제재 이력이 바뀌었습니다. 보낸 조치가 이미 걸렸을 수 있으니, 다시 보내기 전에 회원을 다시 열어 이력을 확인하세요.',
+    );
+    expect(calls().at(-1)).toMatchObject([
+      '/api/sanctions',
+      { lastMeasureId: memberMeasures.measures[0]!.id },
+    ]);
   });
 
   it('asks why for another step than the suggested one', async () => {

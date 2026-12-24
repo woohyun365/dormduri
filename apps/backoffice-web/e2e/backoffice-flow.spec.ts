@@ -1430,7 +1430,7 @@ test('the content operator has neither the member pages nor their calls', async 
     [`/api/reports/${report!.id}/review-start`, undefined],
     [`/api/reports/${report!.id}/decision`, { resolution: 'DISMISSED' }],
     [`/api/users/${id}/sanctions`, { purpose: 'REPORT_REVIEW' }],
-    ['/api/sanctions', { userId: id, basis: 'e2e', measure }],
+    ['/api/sanctions', { userId: id, basis: 'e2e', lastMeasureId: null, measure }],
     [`/api/sanctions/${id}/revoke`, { reason: 'e2e' }],
     [`/api/sanctions/${id}/replace`, { reason: 'e2e', measure }],
     [`/api/content-measures/${id}/restore`, { reason: 'e2e' }],

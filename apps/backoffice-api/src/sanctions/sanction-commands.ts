@@ -17,6 +17,7 @@ import {
 import type { NewMeasure } from '@repo/shared/backoffice';
 import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
 import { BackofficeApiError } from '../platform/http/api-error.js';
+import { readLastMeasureId } from './member-measures.js';
 import { enforcementLiftedNotice, enforcementNotice, type MemberNotice } from './member-notices.js';
 import { checkedOverrideReason, restrictsAccount } from './sanction-steps.js';
 
@@ -36,15 +37,30 @@ export interface MeasureResult {
   readonly notices: readonly MemberNotice[];
 }
 
-/** Takes a measure on a member without a report. Neither a withdrawn member nor a synthetic account gets one. */
+/**
+ * Takes a measure on a member without a report. Neither a withdrawn member nor a synthetic account gets one. No report
+ * closes here, so the newest measure the operator saw stops a request that comes twice, and one decided from a record that
+ * has changed since.
+ */
 export async function applyDirectSanction(
   tx: BackofficeTransaction,
-  input: { readonly userId: string; readonly basis: string; readonly measure: NewMeasure },
+  input: {
+    readonly userId: string;
+    readonly basis: string;
+    readonly lastMeasureId: string | null;
+    readonly measure: NewMeasure;
+  },
   context: MeasureContext,
 ): Promise<MeasureResult> {
-  const { userId, basis, measure } = input;
+  const { userId, basis, lastMeasureId, measure } = input;
   const { operatorAuditEventId, now } = context;
   await requireMember(tx, userId, now);
+  if ((await readLastMeasureId(tx, userId)) !== lastMeasureId) {
+    throw new BackofficeApiError(
+      'conflict',
+      'the record has a newer measure than the operator saw',
+    );
+  }
   const stepOverrideReason = await checkedOverrideReason(tx, userId, measure, { now });
   const imposed = await imposeSanction(tx, {
     ...newSanction(measure, stepOverrideReason),

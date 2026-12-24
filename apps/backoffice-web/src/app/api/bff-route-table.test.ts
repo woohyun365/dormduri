@@ -618,7 +618,12 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
   sanctions: {
     access: 'session',
     upstream: '/sanctions',
-    body: { userId: ID, basis: '운영자가 확인한 광고 글', measure: WARNING_STEP },
+    body: {
+      userId: ID,
+      basis: '운영자가 확인한 광고 글',
+      lastMeasureId: null,
+      measure: WARNING_STEP,
+    },
     upstreamBody: warned,
   },
   'sanctions/[sanctionId]/revoke': {

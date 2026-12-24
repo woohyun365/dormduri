@@ -52,8 +52,15 @@ describe('backoffice sanctions', () => {
     expect(response.status, JSON.stringify(response.body)).toBe(200);
     return measureCommandResponseSchema.parse(response.body);
   };
-  const impose = (userId: string, taken: NewMeasure) =>
-    command('/sanctions', { userId, basis: BASIS, measure: taken });
+  const impose = async (userId: string, taken: NewMeasure) => {
+    const where = { targetUserId: userId };
+    const [last] = [
+      ...(await data.db.sanction.findMany({ where })),
+      ...(await data.db.contentMeasure.findMany({ where })),
+    ].sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
+    const request = { userId, basis: BASIS, lastMeasureId: last?.id ?? null, measure: taken };
+    return command('/sanctions', request);
+  };
   const revoke = (sanctionId: string) =>
     command(`/sanctions/${sanctionId}/revoke`, { reason: WHY });
   const replace = (sanctionId: string, taken: NewMeasure) =>
@@ -197,9 +204,9 @@ describe('backoffice sanctions', () => {
         response.status
       );
     };
-    const taken = { userId: target.userId, basis: BASIS };
     const warning = await data.sanction(target.userId);
     const text = await hiddenText(target);
+    const taken = { userId: target.userId, basis: BASIS, lastMeasureId: text };
 
     for (const [path, body] of [
       ['/sanctions', { ...taken, measure: measure('SUSPENSION', 'MINOR') }],
@@ -271,6 +278,7 @@ describe('backoffice sanctions', () => {
     await post('/sanctions', {
       userId: target.userId,
       basis: BASIS,
+      lastMeasureId: null,
       measure: restriction(ended.participantId),
     }).expect(409);
 
@@ -301,6 +309,7 @@ describe('backoffice sanctions', () => {
       await post('/sanctions', {
         userId,
         basis: BASIS,
+        lastMeasureId: null,
         measure: measure('WARNING', 'MINOR'),
       }).expect(status);
       expect(await data.db.sanction.count({ where: { targetUserId: userId } })).toBe(0);
@@ -321,7 +330,12 @@ describe('backoffice sanctions', () => {
         await tx.$executeRawUnsafe(
           `LOCK TABLE ${sandbox.table('Sanction')} IN SHARE ROW EXCLUSIVE MODE`,
         );
-        const request = { userId, basis: BASIS, measure: measure('WARNING', 'MINOR') };
+        const request = {
+          userId,
+          basis: BASIS,
+          lastMeasureId: null,
+          measure: measure('WARNING', 'MINOR'),
+        };
         answer = Promise.resolve(post('/sanctions', request).then(({ status }) => ({ status })));
         await expect
           .poll(
@@ -363,13 +377,59 @@ describe('backoffice sanctions', () => {
     const target = await participant();
     const warn = { ...measure('WARNING', 'MINOR'), stepOverrideReason: null };
     const first = await impose(target.userId, warn);
-    const again = { userId: target.userId, basis: BASIS, measure: warn };
+    const lastMeasureId = first.measures[0]!.id;
+    const again = { userId: target.userId, basis: BASIS, lastMeasureId, measure: warn };
     await post('/sanctions', again).expect(409);
 
     const answer = await revoke(first.measures[0]!.id);
 
     expect(answer.suggestedSteps?.MINOR).toBe('WARNING');
     await post('/sanctions', again).expect(200);
+  });
+
+  it('takes one measure when the same request comes again, one after the other or at once', async () => {
+    const target = await participant();
+    const other = await participant();
+    const request = (userId: string) => ({
+      userId,
+      basis: BASIS,
+      lastMeasureId: null,
+      measure: measure('SUSPENSION', 'MINOR'),
+    });
+
+    await post('/sanctions', request(target.userId)).expect(200);
+    await post('/sanctions', request(target.userId)).expect(409);
+    const atOnce = await Promise.all([
+      post('/sanctions', request(other.userId)),
+      post('/sanctions', request(other.userId)),
+    ]);
+
+    expect(atOnce.map(({ status }) => status).sort()).toEqual([200, 409]);
+    for (const { userId } of [target, other]) {
+      expect(await data.db.sanction.count({ where: { targetUserId: userId } })).toBe(1);
+      expect(await notices(userId)).toHaveLength(1);
+      expect(
+        await data.db.adminAuditEvent.count({
+          where: { targetId: userId, action: 'SANCTION_IMPOSE' },
+        }),
+      ).toBe(1);
+    }
+  });
+
+  it('refuses a measure decided from a record that has changed since, whichever kind came last', async () => {
+    const target = await participant();
+    const warn = measure('WARNING', 'MINOR');
+    const send = (lastMeasureId: string | null) =>
+      post('/sanctions', { userId: target.userId, basis: BASIS, lastMeasureId, measure: warn });
+    const sanction = await data.sanction(target.userId, {
+      createdAt: new Date(Date.now() - DAY_MS),
+    });
+    const text = await hiddenText(target);
+
+    await send(sanction).expect(409);
+    await send(null).expect(409);
+    await send(text).expect(200);
+    await send(text).expect(409);
   });
 
   it('lifts what one sanction holds and leaves what another one holds', async () => {

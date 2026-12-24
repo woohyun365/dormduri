@@ -167,9 +167,9 @@ export function MemberMeasures({
     }
     return run(
       '/api/sanctions',
-      { userId, basis: note, measure },
+      { userId, basis: note, lastMeasureId: measures[0]?.id ?? null, measure },
       '조치했습니다. 회원에게 알림이 갑니다.',
-      '조치하지 못했습니다. 회원이 탈퇴했거나 기록이 바뀌어 제안한 조치가 달라졌습니다. 회원을 다시 여세요.',
+      '조치하지 못했습니다. 회원이 탈퇴했거나 그사이 제재 이력이 바뀌었습니다. 보낸 조치가 이미 걸렸을 수 있으니, 다시 보내기 전에 회원을 다시 열어 이력을 확인하세요.',
     );
   }
 
