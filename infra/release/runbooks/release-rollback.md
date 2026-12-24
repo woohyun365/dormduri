@@ -28,7 +28,7 @@ Evidence에는 secret value, DB URL, Authorization header, bearer token, raw pro
   않는다. 두 document는 같은 host lock을 쓰므로 겹쳐 돌지 않는다(다른 실행 중이면 exit 75로 아무것도 바꾸지 않는다).
 - API `rollback`은 host가 기록한 직전 성공 묶음(`api`·`api-migrate`·`observability-config` digest 셋)으로만 되돌리고 관측
   stack도 그 묶음의 설정으로 다시 만든다(실패해도 API 결과는 그대로). migrate 단계는 다시 돌지 않고 migration도 되돌리지 않는다. secret은 Secrets Manager의 지금 값(`AWSCURRENT`)을 다시 꺼내 새 release로 설치한다.
-- API `maintenance`는 API container를 내린다. ingress private listener는 JSON 503을 내고 Landing(`/`·`/privacy`·`/terms`)은
+- API `maintenance`는 API container를 내린다. ingress private listener와 공개 `/socket.io/`는 JSON 503을 내고 Landing(`/`·`/privacy`·`/terms`)은
   Web이 계속 낸다.
 - Web 기록이 옛 형식인 동안(새 형식 이전 release로 Web을 되돌린 동안)과 Web 점검 mode 동안에는 API `deploy`·`rollback`이
   secret을 꺼내기 전에 멈춘다(`web-record-legacy`·`web-maintenance`, exit 2). API `maintenance`는 된다. Web을 새 document로
@@ -65,7 +65,7 @@ Evidence에는 secret value, DB URL, Authorization header, bearer token, raw pro
 
 App code, readiness, ingress configuration처럼 DB state를 되돌리지 않아도 되는 장애는 previous safe artifact로 복구한다. User host에서는 API document의 `rollback`이다(위 경계).
 
-User host의 API는 공개 host가 없고 ingress private listener 뒤에만 있으므로, document의 host 안 smoke가 private listener를 거친 공개 열람 응답과 `/internal/metrics` 닫힘을 본다. API를 외부 host로 여는 단계부터 아래 smoke를 수행한다.
+User host의 API는 공개 host가 없고 HTTP 요청을 ingress private listener로만 받으므로(공개 host에서 바로 가는 것은 실시간 socket의 `/socket.io/` 하나), document의 host 안 smoke가 private listener를 거친 공개 열람 응답과 `/internal/metrics` 닫힘을 본다. API를 외부 host로 여는 단계부터 아래 smoke를 수행한다.
 
 ```bash
 API_BASE_URL='https://<canonical-api-host>' \

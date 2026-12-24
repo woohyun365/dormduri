@@ -44,7 +44,7 @@ flowchart LR
 - **API 도메인 owner**는 기능 가능 여부, 트랜잭션 전제 조건과 종료 사유를 계산합니다. 같은 DB schema를 써도 다른 도메인의 상태는 그 도메인이 연 service·port로만 바꿉니다([도메인 데이터 소유권](./docs/architecture/backend/domain-data-ownership.md)).
 - **PostgreSQL**은 UNIQUE 제약과 트랜잭션으로 최종 경쟁 상태를 판정합니다.
 
-지금 단계에는 AWS 서울 region의 Lightsail 사용자 앱 host 하나에 nginx ingress·Web·API·관측 스택을 두고, API는 공개 주소 없이 Web BFF에서만 받으며 private 관리형 PostgreSQL에 붙습니다. 운영자 BackOffice는 공개 port·도메인이 없는 2 GB host에 따로 두고 SSM 포트 포워딩으로만 엽니다. 가입·로그인은 아직 닫혀 있습니다([운영 환경](./infra/README.md#production-environment)). 브라우저 Sentry를 더한 이후 목표 구성은 아직 배포하지 않은 계획과 로컬 리허설의 기준입니다. 구성도와 설명은 [운영 runtime 구성](./docs/architecture/platform/production-runtime-topology.md)에 있습니다.
+지금 단계에는 AWS 서울 region의 Lightsail 사용자 앱 host 하나에 nginx ingress·Web·API·관측 스택을 두고, API는 공개 API 주소 없이 HTTP 요청을 Web BFF에서만 받고(실시간 연결만 공개 host의 `/socket.io/` 한 경로로 받음) private 관리형 PostgreSQL에 붙습니다. 운영자 BackOffice는 공개 port·도메인이 없는 2 GB host에 따로 두고 SSM 포트 포워딩으로만 엽니다. 가입·로그인은 아직 닫혀 있습니다([운영 환경](./infra/README.md#production-environment)). 브라우저 Sentry를 더한 이후 목표 구성은 아직 배포하지 않은 계획과 로컬 리허설의 기준입니다. 구성도와 설명은 [운영 runtime 구성](./docs/architecture/platform/production-runtime-topology.md)에 있습니다.
 
 ## 대표 설계 결정
 
