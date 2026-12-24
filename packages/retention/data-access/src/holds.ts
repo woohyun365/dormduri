@@ -2,6 +2,9 @@ import type { Prisma } from '@repo/database/client';
 import type { RetentionCaseReason } from '@repo/database/enums';
 import { lockRetainedIdentityRow, lockRetainedVaultObjectRow } from '@repo/database/sql';
 
+/** The retention policy a case was opened under; both APIs write it on the cases they open. */
+export const RETENTION_POLICY_VERSION = 'rrpd-v1';
+
 export type RetentionHoldSubject =
   | { readonly kind: 'retained-identity'; readonly id: string }
   | { readonly kind: 'retained-vault-object'; readonly id: string };

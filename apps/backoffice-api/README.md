@@ -2,7 +2,7 @@
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
 작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
-열기와 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
+열기·보존 걸기와 풀기, 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
 ## 1. 경계
@@ -43,7 +43,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 | `src/notices`                              | 공지의 초안·예약·게시·수정·내림(§9)                                                                                                                                               |
 | `src/support`                              | 문의 목록·상세·답변·해결·닫기(§10)                                                                                                                                                |
 | `src/users`                                | 회원 찾기·상세, 코드 메일 조회, 접속 모두 끝내기, 학업 변경 기회 열기, 인증 사건 목록·집계(§11)                                                                                   |
-| `src/retention`                            | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람 요청·결정, 한 번 열기, 거부·실패의 열람 기록 짝(§12)                                                                                   |
+| `src/retention`                            | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람·보존 요청과 결정, 한 번 열기, 보존 반영과 목록, 거부·실패의 열람 기록 짝(§12)                                                          |
 | `src/faq`                                  | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§13)                                                                                                                               |
 | `src/moderation`                           | 금칙어 사전의 목록·추가·수정, 닉네임 재검사와 검토 목록(§14)                                                                                                                      |
 | `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
@@ -63,7 +63,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할
   회수와 비밀번호 변경·재설정은 바로 끝낸다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
-  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 보존 정보의 대상 찾기·열람 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
+  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 보존 정보의 대상 찾기·열람과 보존 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
   code 발급, 로그인한(`FULL`) session의 passkey 추가는 재인증을 요구한다(`OA-R4`). passkey 추가는 route 선언이 아니라
   `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고, `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
 - WebAuthn은 `@simplewebauthn/server`로 origin `http://localhost:4300`, RP ID `localhost`를 확인하고 user verification을
@@ -95,11 +95,11 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 - 전역 guard(`AdminAccessGuard`)는 접근 규칙(`@PublicRoute`·`@SessionRoute`·`@RequirePermission`)이 없는 route를 거부한다.
   모든 route와 규칙은 `test/architecture/route-access-table.spec.ts`의 표와 같아야 한다. 새 route는 규칙과 표 행을 함께 더한다.
 - 역할 부여·회수는 승인 요청(`/access/requests`)을 거친다. 이 경로는 역할 요청(`ROLE_GRANT`·`ROLE_REVOKE`)만 내고 결정하며,
-  같은 table의 법적 문서 요청은 `/legal/requests`(§8), 보존 정보 열람 요청은 `/retention/requests`(§12)만 다룬다. 결정자는 요청자와 달라야 하고, 승인 권한을 가진 활성 계정이
+  같은 table의 법적 문서 요청은 `/legal/requests`(§8), 보존 정보 열람·보존 요청은 `/retention/requests`(§12)만 다룬다. 결정자는 요청자와 달라야 하고, 승인 권한을 가진 활성 계정이
   요청자 하나뿐일 때만 사유를 적어 자기 요청을 승인할 수 있다(`OA-R9`). 그 수는 결정 때 센다. 승인자는 화면에서 본 내용
   digest를 보내고, 결정은 digest와 대기 상태를 조건으로 한 UPDATE라 한 번만 된다. 요청은 7일 뒤 만료되고, 목록은 기한이
   지난 대기 요청을 결정 시도 전에도 `EXPIRED`로 보인다. 마지막 승인 계정의 owner 역할 회수와 비활성화는 거부한다. 역할 변경,
-  법적 문서(§8), 보존 정보 열람(§12) 가운데 어느 종류든 그 종류의 승인 계정을 요청자 하나만 남기는 비활성화도 거부하고, 그 승인 역할(owner·`LEGAL_APPROVER`)은
+  법적 문서(§8), 보존 정보 열람·보존(§12) 가운데 어느 종류든 그 종류의 승인 계정을 요청자 하나만 남기는 비활성화도 거부하고, 그 승인 역할(owner·`LEGAL_APPROVER`)은
   승인 요청으로 먼저 회수한다(owner 역할은 대상 운영자도 결정할 수 있다). DB CHECK가 상태·결정자·자기 승인 표시의 짝을 지킨다.
 - 감사 목록과 승인 요청 목록은 최신순이고 한 번에 `limit`(최대 100)행이다. 다음 page는 응답 `nextPage`의 마지막 행 시각과
   id(`beforeTime`·`beforeId`)로 받는다. 한 transaction의 감사 행은 시각이 같아 id가 순서를 정한다.
@@ -185,7 +185,7 @@ Integration은 global setup이 운영과 같은 `bootstrap-roles.sql`로 group r
 migration과 grant 표를 적용한 뒤 앱을 백오피스 LOGIN user로 띄운다. 그래서 모든 query가 운영 권한 아래에서 돈다. Admin URL은
 `DORMDURI_BACKOFFICE_INTEGRATION_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`이고 loopback이 아니면
 `DORMDURI_BACKOFFICE_INTEGRATION_DISPOSABLE_DATABASE=yes`가 있어야 돈다. Passkey는 `test/support/software-authenticator.ts`의
-software authenticator(ES256, `none` attestation)가 응답한다. 보존 정보 suite(`retention-disclosure`)는 `test/support/retained-data.ts`가 그
+software authenticator(ES256, `none` attestation)가 응답한다. 보존 정보 suite(`retention-disclosure`·`retention-holds`)는 `test/support/retained-data.ts`가 그
 실행에서 만든 key로 봉투를 만들어 넣고 disclosure LOGIN user로 연다. CI는 `.github/workflows/ci.yml`의 db profile job이 `backoffice-api` 행으로 이 순서를 돌린다(schema migrate와 준비 뒤 각 target을 Nx task로).
 
 ```sh
@@ -322,23 +322,25 @@ pnpm backoffice-api:test:integration:prepared
 - 인증 사건과 가입 흐름의 응답에는 회원 id·메일 주소·IP가 없어 열람 감사를 쓰지 않는다.
 - 회원 읽기와 감사 행은 한 transaction이고, 감사 행이 잡는 열람 lock을 짧게 하려고 회원을 먼저 읽는다. 감사가 실패하면 응답하지 않는다.
 
-## 12. 보존 정보 열람
+## 12. 보존 정보
 
-탈퇴한 회원의 제한 보존 개인정보(RRPD)를 찾고, 승인을 받아 한 번 여는 route다. 규칙 원본은
+탈퇴한 회원의 제한 보존 개인정보(RRPD)를 찾고, 승인을 받아 한 번 열거나 보존을 걸고 푸는 route다. 규칙 원본은
 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R11`)과 [보존 정책](../../docs/policies/data-retention.md)(`DR-R5`)이고, 이
-API는 `src/retention`이 한다. 봉투·식별 HMAC·payload parser는 `@repo/retention-data-access`가 소유한다.
+API는 `src/retention`이 한다. 봉투·식별 HMAC·payload parser와 보존을 걸고 푸는 함수는 `@repo/retention-data-access`가 소유한다. 운영 절차는
+[열람·보존 runbook](../../docs/runbooks/rrpd-disclosure.md)이다.
 
-- 접속: RRPD는 `retention_disclosure` 연결로만 읽고, 이 연결은 하나뿐이다. 설정(§6)이 없는 환경에서도 route는 있고, 찾기·요청·열기는
-  `internal_error`로 끝나며 아래 timer는 아무 일도 하지 않는다. 승인 요청과 감사는 `backoffice_runtime` 연결로 쓴다. 두 연결은 권한이 다른
+- 접속: RRPD는 `retention_disclosure` 연결로만 읽고, 이 연결은 하나뿐이다. 설정(§6)이 없는 환경에서도 route는 있고, 찾기·요청·열기와
+  보존 목록은 `internal_error`로 끝나며 아래 timer 둘은 아무 일도 하지 않는다. 승인 요청과 감사는 `backoffice_runtime` 연결로 쓴다. 두 연결은 권한이 다른
   계정이라 한 transaction으로 묶을 수 없다.
 
-| route                                                          | 권한                                                              | 재인증 |
-| -------------------------------------------------------------- | ----------------------------------------------------------------- | ------ |
-| `POST /retention/lookups/identities`·`…/vault-objects`         | `admin:restricted:retained-vault-read`                            | 필요   |
-| `GET /retention/requests`·`GET /retention/requests/:requestId` | 위 권한이나 `admin:retention:approve`                             | 없음   |
-| `POST /retention/requests`                                     | 위 권한. 반출을 넣으면 `admin:restricted:retained-vault-export`도 | 필요   |
-| `POST /retention/requests/:requestId/approve`·`…/reject`       | `admin:retention:approve`                                         | 필요   |
-| `POST /retention/requests/:requestId/cancel`·`…/open`          | `admin:restricted:retained-vault-read`, 요청한 운영자만           | 필요   |
+| route                                                          | 권한                                                                                                                 | 재인증 |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------ |
+| `POST /retention/lookups/identities`·`…/vault-objects`         | `admin:restricted:retained-vault-read`                                                                               | 필요   |
+| `GET /retention/requests`·`GET /retention/requests/:requestId` | 위 권한, `admin:restricted:retention-hold`, `admin:retention:approve` 가운데 하나                                    | 없음   |
+| `GET /retention/holds`·`GET /retention/holds/:retentionCaseId` | `admin:restricted:retention-hold`나 `admin:retention:approve`                                                        | 없음   |
+| `POST /retention/requests`                                     | 위 권한. 반출을 넣으면 `admin:restricted:retained-vault-export`도, 보존 요청이면 `admin:restricted:retention-hold`도 | 필요   |
+| `POST /retention/requests/:requestId/approve`·`…/reject`       | `admin:retention:approve`                                                                                            | 필요   |
+| `POST /retention/requests/:requestId/cancel`·`…/open`          | `admin:restricted:retained-vault-read`, 요청한 운영자만. 보존 요청의 취소는 `admin:restricted:retention-hold`도      | 필요   |
 
 - 찾기: 탈퇴 회원 email이나 식별 정보 id로 식별 정보를, 식별 정보와 종류나 보관 기록 id로 보관 기록을 찾는다. 암호문 열은 고르지 않고 id·탈퇴나
   보관 시각·종류·보존 기한·풀리지 않은 hold의 사유만 답한다. 찾은 대상마다 감사 `RETENTION_LOOKUP` 행 하나(없으면 대상 없는 행
@@ -359,6 +361,19 @@ API는 `src/retention`이 한다. 봉투·식별 HMAC·payload parser는 `@repo/
   본다. 10분마다 도는 timer가 ⓐ 7일 안에 결정하지 않은 요청, 승인 뒤 24시간 동안 열지 않은 요청, 승인만 쓰고 결과가 없는 열기를 system
   행위자의 행으로 남기고 ⓑ 지난 30일의 행 가운데 짝이 없는 대상을 채운다. Gauge `backoffice_disclosure_missing_records`는 채우지 못한
   대상 수, `backoffice_disclosure_records_last_success_timestamp_seconds`는 남은 것 없이 끝난 마지막 실행 시각이다.
+- 보존 요청: 걸기(`RETENTION_HOLD`)는 대상·보존 사유·기한을, 풀기(`RETENTION_HOLD_RELEASE`)는 보존 case와 푸는 사유를 근거 문서 번호와 함께 받는다.
+  대상은 모두 있어야 하고, 법적 보존만 기한을 비울 수 있으며 나머지는 3년 안이다. 계속 보존은 case를 가리키는 걸기 요청이고 사유·대상이 같아야 하며
+  기한을 줄이지 못한다. 결정을 기다리는 사이 기한이 지난 요청은 승인하지 못한다(`conflict`). 운영자 승인으로 만든 case만 풀거나 계속할 수 있고, 같은
+  case에 결정이나 반영을 기다리는 요청이 있으면 `conflict`다. 승인자가 보는 가장 빠른 파기 예정은 요청의 감사 행 metadata에 있다.
+- 보존 반영(`HoldExecutions`): 승인을 commit한 뒤 같은 요청 안에서 한 번 해 보고, 남은 것은 10분마다 도는 timer가 잇는다. 승인과 hold는 다른 DB 계정이라 한
+  transaction이 아니므로, case를 승인 요청 id로 하나만 만들고 아직 걸지 않은 대상만 50개씩 거는 방법으로 다시 해도 같은 결과가 되게 한다. 풀린 hold는 다시
+  걸지 않는다. 끝나면 `consumedAt`을 조건부 UPDATE로 한 번 쓰고 그 쪽만 감사 `RETENTION_HOLD_PLACE`·`RETENTION_HOLD_RELEASE` 행에 반영한 수를 남긴다.
+  반영이 실패해도 승인 응답은 성공이고, 실패 감사 행은 요청마다 하나다. 식별 정보에 걸면 그 회원과 이어진 보관 기록까지 건다.
+- 보존 반영의 시간: 승인 요청 안에서는 3초 뒤로 새 transaction을 열지 않고 transaction마다 연결 대기 1초·시간 상한 2초를 둬 BFF의 10초 안에 답한다. Gauge
+  `backoffice_retention_hold_executions_overdue`는 승인 뒤 30분이 지나도 반영되지 않은 요청 수,
+  `backoffice_retention_hold_last_run_timestamp_seconds`는 그 수를 마지막으로 센 시각이다. log·지표에는 대상·case·요청 id를 넣지 않는다.
+- 보존 목록: 운영자 승인으로 만들었고 풀리지 않은 보존만 최신순으로 답하고, 응답의 `attention`에 검토할 보존 수와 반영을 기다리는 요청 수를 함께 담는다. 보존
+  자료는 담지 않아 감사 행을 쓰지 않는다. 결정·만료·반영 결과는 관리자 감사가 원본이고 `RetentionAccessLog`에는 쓰지 않는다.
 - 새어 나감 방지: 모든 응답은 `no-store`이고, 풀린 값과 email은 log·감사·오류에 넣지 않는다. 풀기 오류는 원문을 담을 수 있어 이유 없이
   `unavailable`로만 답한다.
 

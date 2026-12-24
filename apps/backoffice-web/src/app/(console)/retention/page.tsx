@@ -10,6 +10,7 @@ export default async function RetentionLookupPage() {
   return (
     <RetentionLookupScreen
       canExport={hasPermission(session, 'admin:restricted:retained-vault-export')}
+      canHold={hasPermission(session, 'admin:restricted:retention-hold')}
     />
   );
 }

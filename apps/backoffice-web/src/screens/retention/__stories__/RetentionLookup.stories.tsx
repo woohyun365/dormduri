@@ -122,6 +122,32 @@ export const VaultRequestWithExport: Story = {
   },
 };
 
+/** The same targets, to keep them past their deadline: a legal hold without an end. */
+export const HoldRequest: Story = {
+  args: { canHold: true },
+  beforeEach: () => answerBff(answers),
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    await lookUp(context);
+    await userEvent.click(
+      await canvas.findByRole('checkbox', { name: '식별 정보 5b1e0c74 고르기' }),
+    );
+    await userEvent.click(canvas.getByRole('radio', { name: '보존 걸기' }));
+    await userEvent.selectOptions(canvas.getByLabelText('보존 사유'), 'LEGAL_HOLD');
+  },
+};
+
+export const HoldRequestUntil: Story = {
+  args: { canHold: true },
+  beforeEach: () => answerBff(answers),
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    await pickMessages(context);
+    await userEvent.click(canvas.getByRole('radio', { name: '보존 걸기' }));
+    await userEvent.selectOptions(canvas.getByLabelText('보존 사유'), 'DISPUTE_RESPONSE');
+  },
+};
+
 /** One request names one kind of target. */
 export const MixedTargets: Story = {
   beforeEach: () => answerBff(answers),

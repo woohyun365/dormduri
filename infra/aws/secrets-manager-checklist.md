@@ -167,7 +167,9 @@ pnpm --dir apps/api secrets:inventory
   이전 봉투는 그 version 개인키로만 열리므로, 옛 version 행이 남아 있는 동안(정리 작업 지표 `api_retention_backlog_total`의
   `identity_key_version`·`vault_key_version`) 그 개인키 사본을 지우지 않는다. 식별 HMAC key를 바꾸면 이미 저장한 `emailHash`·
   `anonymizedActorKey`와 대조가 끊긴다. 재가입 제한(`RegistrationBlock`, DR-R26)도 이 key의 hash로만 대조하므로, 끝나지 않은 제한이 있는
-  동안 key를 바꾸려면 옛 version key로도 대조하는 code를 먼저 배포한다. 순서는 [API 단계 배포의 보존 key 바꾸기](../release/runbooks/api-stage-deploy.md#보존-key-바꾸기)다.
+  동안 key를 바꾸려면 옛 version key로도 대조하는 code를 먼저 배포한다. 회전·분실·옛 key 지우기의 순서는
+  [열람·보존 runbook의 key 관리](../../docs/runbooks/rrpd-disclosure.md#5-key-관리), 옛 대칭 key에서 바꾸는 배포의 순서는
+  [API 단계 배포의 보존 key 바꾸기](../release/runbooks/api-stage-deploy.md#보존-key-바꾸기)다.
 - Database credential: RDS role 비밀번호 변경, 묶음 갱신, API 배포 document 실행을 같은 change window에 묶는다. 그 사이 옛
   비밀번호로 도는 container는 새 연결을 열지 못한다.
 - Secret value rollback: 직전 version을 `AWSCURRENT`로 되돌린(`update-secret-version-stage`) 뒤 document를 다시 실행한다. Image

@@ -125,6 +125,7 @@
       "{workspaceRoot}/docs/runbooks/legal-publication.md",
       "{workspaceRoot}/docs/runbooks/notice-publication.md",
       "{workspaceRoot}/docs/runbooks/observability/api-stress-release-runbook.md",
+      "{workspaceRoot}/docs/runbooks/rrpd-disclosure.md",
       "{workspaceRoot}/docs/runbooks/season-operation.md",
       "{workspaceRoot}/.github/**/*",
       "{workspaceRoot}/packages/database/prisma/migrations/**/*",

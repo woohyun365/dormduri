@@ -106,6 +106,8 @@ describe('retained-vault.service', () => {
         }),
         findMany: vi.fn().mockResolvedValue([]),
       },
+      // The archive reads the holds that were added to the anchor; this anchor has none.
+      retainedIdentityHold: { findMany: vi.fn().mockResolvedValue([]) },
     } as unknown as Prisma.TransactionClient;
 
     const retentionCase = await ensureRetentionCaseTx(tx, {
@@ -219,5 +221,108 @@ describe('retained-vault.service', () => {
       { disposeAfter: new Date('2026-05-23T00:00:00.000Z') },
       { disposeAfter: new Date('2026-05-23T00:00:00.000Z') },
     ]);
+  });
+
+  describe('식별 정보에 더해진 보존', () => {
+    const archiveHold = {
+      retentionCaseId: 'archive-case',
+      holdReason: 'ACCOUNT_DELETION' as const,
+      holdUntil: new Date('2026-05-23T00:00:00.000Z'),
+    };
+    const addedHold = {
+      retentionCaseId: 'approved-case',
+      holdReason: 'LEGAL_HOLD' as const,
+      holdUntil: null,
+      retentionCase: { sourceTable: 'AdminApprovalRequest', sourceId: 'request-a' },
+    };
+    const snapshotHold = {
+      retentionCaseId: 'withdrawal-case',
+      holdReason: 'ACCOUNT_DELETION' as const,
+      holdUntil: new Date('2026-05-23T00:00:00.000Z'),
+      retentionCase: { sourceTable: 'RetainedIdentity', sourceId: 'identity-a' },
+    };
+
+    function makeArchiveTx(input: { existing: boolean; identityHolds: unknown[] }) {
+      const placed: unknown[] = [];
+      const readIdentityHolds = vi.fn().mockResolvedValue(input.identityHolds);
+      const tx = {
+        $queryRawTyped: vi.fn().mockResolvedValue([{ id: 'vault-1' }]),
+        retainedVaultObject: {
+          findFirst: vi.fn().mockResolvedValue(input.existing ? { id: 'vault-1' } : null),
+          create: vi.fn().mockResolvedValue({ id: 'vault-1' }),
+          update: vi.fn().mockResolvedValue({ id: 'vault-1' }),
+        },
+        retainedVaultObjectHold: {
+          findUnique: vi.fn().mockResolvedValue(null),
+          upsert: vi.fn().mockImplementation(({ create }: { create: unknown }) => {
+            placed.push(create);
+            return Promise.resolve({ id: 'hold' });
+          }),
+          findMany: vi.fn().mockResolvedValue([]),
+        },
+        retainedIdentityHold: { findMany: readIdentityHolds },
+      } as unknown as Prisma.TransactionClient;
+      return { tx, placed, readIdentityHolds };
+    }
+
+    function archive(tx: Prisma.TransactionClient, subjectRetainedIdentityId: string | null) {
+      return retainVaultPayloadTx(
+        tx,
+        {
+          target: 'NICKNAME_AUDIT_EVENT',
+          sourceTable: 'UserDisplayIdentityNicknameChangeEvent',
+          sourceId: 'event-a',
+          subjectUserId: 'user-a',
+          subjectRetainedIdentityId,
+          subjectRole: 'USER',
+          keyPurpose: 'NICKNAME_AUDIT',
+          payloadSchemaVersion: 1,
+          plaintext: { schemaVersion: 1 },
+          aad: 'dormduri:test:event-a',
+          retainedAt: now,
+          ...archiveHold,
+        },
+        { keyring, identityHmacKey },
+      );
+    }
+
+    it.each([
+      ['새로 보관한', false],
+      ['이미 보관된', true],
+    ])('%s 객체는 자기 보존과 더해진 보존을 각각의 case로 갖는다', async (_label, existing) => {
+      const { tx, placed, readIdentityHolds } = makeArchiveTx({
+        existing,
+        identityHolds: [snapshotHold, addedHold],
+      });
+
+      await archive(tx, 'identity-a');
+
+      expect(readIdentityHolds).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          where: { retainedIdentityId: 'identity-a', releasedAt: null },
+        }),
+      );
+      expect(placed).toEqual([
+        expect.objectContaining({ retainedVaultObjectId: 'vault-1', ...archiveHold }),
+        expect.objectContaining({
+          retainedVaultObjectId: 'vault-1',
+          retentionCaseId: 'approved-case',
+          holdReason: 'LEGAL_HOLD',
+          holdUntil: null,
+        }),
+      ]);
+    });
+
+    it('식별 정보와 이어지지 않은 객체는 자기 보존만 갖는다', async () => {
+      const { tx, placed, readIdentityHolds } = makeArchiveTx({
+        existing: false,
+        identityHolds: [addedHold],
+      });
+
+      await archive(tx, null);
+
+      expect(readIdentityHolds).not.toHaveBeenCalled();
+      expect(placed).toEqual([expect.objectContaining(archiveHold)]);
+    });
   });
 });
