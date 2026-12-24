@@ -279,7 +279,8 @@ NODE
    ([QA PASS 뒤 처분](../agent-workflows/qa.md#pass-뒤-처분)). 리뷰 증거 공백에 받는 곳 `post-run` 행이 있으면 그 background
    결과(통과)를 merge 전에 PR Review evidence 칸에 적습니다. Run plan으로 리뷰한 PR에서 run plan이 고르지 않은 대상 test가 그 sha의
    CI에서 실패하면 놓친 회귀로 PR Review evidence와 작업 노트에 한 줄로 적습니다. 새 강제 수단은 두지 않고 이 확인으로 대신합니다.
-8. merge 후 local `dev`를 fast-forward하고 [local branch disposition](#local-branch-cleanup)을 기록합니다.
+8. merge 후 local `dev`를 fast-forward하고 [local branch disposition](#local-branch-cleanup)을 기록합니다. 리뷰 증거 공백에서 받는 곳
+   `post-merge` 행의 확인은 merge한 writer가 합니다([QA Verification strategy](../agent-workflows/qa.md#verification-strategy)).
    다음 dependent work는 그 상태에서 새 branch를 만듭니다.
 
 `dev -> main` 승격은 feature PR과 별도의 integration 경계입니다. External provider 설정은 default branch 반영이 필요할 수
