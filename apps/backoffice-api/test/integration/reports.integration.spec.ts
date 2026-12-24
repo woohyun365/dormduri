@@ -176,7 +176,7 @@ describe('backoffice reports', () => {
       reportedMember: {
         userId: target.userId,
         withdrawn: false,
-        sanctions: [{ id: past, kind: 'WARNING', replaced: false }],
+        sanctions: [{ id: past, kind: 'WARNING' }],
         contentMeasures: [],
         // The member has a warning, so the minor ladder goes on from there.
         suggestedSteps: {
