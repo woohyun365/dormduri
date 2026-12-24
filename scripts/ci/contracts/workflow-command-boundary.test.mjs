@@ -484,6 +484,14 @@ test('the e2e row runs the e2e workspace checks and the browser run on the built
     'path: ${{ matrix.row.browsers[0] }}/test-results',
   ]);
   assert.equal(occurrences(browser, 'if: ${{ failure() && !cancelled() }}'), 2);
+  // The operations journeys keep what a passing run recorded, for the Owner to watch; a green row without it fails.
+  const recordings = stepBlock(browser, 'path: ${{ matrix.row.browsers[0] }}/test-results-ops');
+  assertIncludesAll(recordings, [
+    "if: ${{ always() && !cancelled() && matrix.row.id == 'e2e' }}",
+    'name: ${{ matrix.row.id }}-ops-journey-recordings',
+    "if-no-files-found: ${{ job.status == 'success' && 'error' || 'ignore' }}",
+    'retention-days: 7',
+  ]);
   // The job timeout bounds the preparation; the browser run stops first at the CI globalTimeout of the config.
   const jobMinutes = Number(browser.match(/^ {4}timeout-minutes: (\d+)$/mu)?.[1]);
   const globalMinutes = Number(
