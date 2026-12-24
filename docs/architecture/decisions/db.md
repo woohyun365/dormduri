@@ -148,10 +148,12 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   `backoffice_runtime`이 사용자 table에서 읽는 값은 운영 요약·처리 대기 지표가 쓰는 `ReportCase`의 operational 열(`status`·`riskTier`·
   `receivedAt`), 문의 처리와 FAQ별 문의 수 집계에 쓰는 `SupportTicket` 열·`SupportTicketMessage`, 회원 찾기와 상세가 쓰는 계정·표시 이름·로그인 실패·
   보안 기록·변경 이력의 열, 닉네임 재검사가 쓰는 `UserDisplayIdentity.updatedAt`, 코드 메일 조회가 쓰는 `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`의 열, 끝낼
-  session을 고르는 `AuthSession`의 회원·종료 시각·만료 시각 열이다(요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드
-  hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열 UPDATE, 메시지와 회원
+  session을 고르는 `AuthSession`의 회원·종료 시각·만료 시각 열, 학업 변경 기회를 열 수 있는지 보는
+  `UserAcademicIdentityChangeAllowance`의 남은 기회 수와 `SeasonParticipant`·`SeasonParticipantProfileHistory`·`Season`의
+  id·원천·학년도 열이다(요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열 UPDATE, 메시지와 회원
   알림(`UserNotification`과 그 발행·메일 대기열 `NotificationOutboxEvent`·`NotificationMailOutboxEvent`)의 INSERT, 회원의 session을 끝내는
-  `AuthSession` 종료 시각 열 UPDATE와 `AuthSecurityEvent`·`AccountChangeEvent` INSERT뿐이다. 알림의 내용·읽음 열과 문의의 메일 회신
+  `AuthSession` 종료 시각 열 UPDATE와 `AuthSecurityEvent`·`AccountChangeEvent` INSERT, 학업 변경 기회를 여는
+  `UserAcademicIdentityChangeAllowance` INSERT와 남은 기회 열 UPDATE뿐이다. 알림의 내용·읽음 열과 문의의 메일 회신
   동의는 읽지 않고, 지우는 권한은 없다
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
   계정 삭제를 나눠 사용자 table 변경을 runtime transaction으로(두 transaction 사이 실패 때 보존 없이 삭제되거나 그 반대),

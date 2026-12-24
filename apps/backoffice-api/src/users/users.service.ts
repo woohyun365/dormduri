@@ -2,7 +2,9 @@ import {
   endMemberSessions,
   findMemberIdByEmail,
   findMemberIdByNickname,
+  grantAcademicChange,
   hashAuthPersistenceDimension,
+  MemberAcademicGrantError,
   MemberSessionEndError,
   readCodeMail,
   readMemberDetail,
@@ -10,6 +12,8 @@ import {
   type SessionEndSignal,
 } from '@repo/account-data-access';
 import type {
+  BackofficeAcademicGrantRequest,
+  BackofficeAcademicGrantResponse,
   BackofficeCodeMailLookupRequest,
   BackofficeCodeMailLookupResponse,
   BackofficeUserDetailResponse,
@@ -155,6 +159,34 @@ export class UsersService {
       .catch(refuseMemberState);
   }
 
+  /**
+   * Opens one academic change of a member, who then makes it. The audit row, the chance and the member's account change
+   * share one Serializable transaction: two operators, or a withdrawal under way, cannot leave a chance nobody may use.
+   * Neither the answer nor the audit names a college or a birth year.
+   */
+  async grantAcademicChange(
+    session: AdminRequestSession,
+    userId: string,
+    { kind, reason }: BackofficeAcademicGrantRequest,
+    requestId: string,
+  ): Promise<BackofficeAcademicGrantResponse> {
+    return this.prisma
+      .serializable(async (tx) => {
+        const now = await transactionNow(tx);
+        const operatorAuditEventId = await this.audit.record(tx, {
+          ...adminActor({ ...session, requestId }),
+          action: 'USER_ACADEMIC_GRANT',
+          targetType: 'USER_ACCOUNT',
+          targetId: userId,
+          result: 'SUCCEEDED',
+          metadata: { kind, reason },
+        });
+        await grantAcademicChange(tx, { userId, kind, operatorAuditEventId, now });
+        return { kind };
+      })
+      .catch(refuseMemberState);
+  }
+
   private async read(
     tx: BackofficeTransaction,
     userId: string,
@@ -183,7 +215,7 @@ export class UsersService {
 }
 
 function refuseMemberState(error: unknown): never {
-  if (error instanceof MemberSessionEndError) {
+  if (error instanceof MemberSessionEndError || error instanceof MemberAcademicGrantError) {
     throw new BackofficeApiError(
       error.code === 'MEMBER_NOT_FOUND' ? 'not_found' : 'conflict',
       error.message,
