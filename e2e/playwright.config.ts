@@ -13,6 +13,8 @@ import {
  * One worker: the specs reseed the shared schema between steps.
  */
 const authStatePath = 'playwright/.auth/main-home.json';
+// The whole directory name, so another `ops` in the checkout path does not match.
+const OPS_DIR = /\/e2e\/ops\//;
 
 export default defineConfig({
   testDir: '.',
@@ -45,13 +47,13 @@ export default defineConfig({
     {
       name: 'desktop-chromium',
       dependencies: ['setup'],
-      testIgnore: /legal-publication\.spec\.ts/,
+      testIgnore: [/legal-publication\.spec\.ts/, OPS_DIR],
       use: { ...devices['Desktop Chrome'], storageState: authStatePath },
     },
     {
       name: 'mobile-chromium',
       dependencies: ['setup'],
-      testIgnore: /legal-publication\.spec\.ts/,
+      testIgnore: [/legal-publication\.spec\.ts/, OPS_DIR],
       use: { ...devices['Pixel 5'], storageState: authStatePath },
     },
     {
@@ -61,6 +63,22 @@ export default defineConfig({
       dependencies: ['desktop-chromium', 'mobile-chromium'],
       testMatch: /legal-publication\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // Deactivates the owner the publication journey registered, so it runs after that journey (support/ops-operators.ts).
+      name: 'ops-setup',
+      dependencies: ['cross-app-chromium'],
+      testMatch: /\/e2e\/ops\/operators\.setup\.ts$/,
+      retries: 0,
+    },
+    {
+      // The operations journeys keep their video and trace when they pass too: CI uploads this directory of a passing run
+      // for the Owner to watch.
+      name: 'ops-journey-chromium',
+      dependencies: ['ops-setup'],
+      testMatch: /\/e2e\/ops\/.*\.spec\.ts$/,
+      outputDir: 'test-results-ops',
+      use: { ...devices['Desktop Chrome'], trace: 'on', video: 'on' },
     },
   ],
   webServer: [

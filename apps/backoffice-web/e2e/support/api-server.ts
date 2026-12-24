@@ -2,6 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import type { E2eDatabase } from './database';
+import { assertPortFree } from './port';
 
 /**
  * Starts the real backoffice API (its production build) on a disposable database and issues the first
@@ -88,10 +89,28 @@ async function waitForReady(
   throw new Error('backoffice API did not become ready');
 }
 
+/** The first owner's code from the operations command (OA-R10). It refuses while an active operator account exists. */
+export function issueBootstrapCode(
+  runtimeUrl: string,
+  owner: { email: string; displayName: string },
+): string {
+  const issued = execFileSync(
+    process.execPath,
+    ['dist/cli/bootstrap-owner.js', '--email', owner.email, '--display-name', owner.displayName],
+    {
+      cwd: API_DIR,
+      env: { ...process.env, BACKOFFICE_DATABASE_URL: runtimeUrl },
+      encoding: 'utf8',
+    },
+  );
+  return (JSON.parse(issued.trim().split('\n').at(-1)!) as { code: string }).code;
+}
+
 export async function startBackofficeApi(
   database: E2eDatabase,
   { port, owner }: { port: number; owner: { email: string; displayName: string } },
 ): Promise<BackofficeApi> {
+  await assertPortFree(port);
   const retentionKeys = createRetentionKeys();
   const api = spawn(process.execPath, ['dist/main.js'], {
     cwd: API_DIR,
@@ -112,6 +131,10 @@ export async function startBackofficeApi(
     },
     stdio: ['ignore', 'inherit', 'inherit'],
   });
+  // A hook that runs out of time leaves this call unfinished, so no caller holds `stop`: the API ends with this process.
+  const killWithProcess = () => api.kill('SIGTERM');
+  process.once('exit', killWithProcess);
+  api.once('exit', () => process.off('exit', killWithProcess));
   const stop = async () => {
     if (api.exitCode === null) {
       api.kill('SIGTERM');
@@ -120,17 +143,8 @@ export async function startBackofficeApi(
   };
   try {
     await waitForReady(api, port);
-    const issued = execFileSync(
-      process.execPath,
-      ['dist/cli/bootstrap-owner.js', '--email', owner.email, '--display-name', owner.displayName],
-      {
-        cwd: API_DIR,
-        env: { ...process.env, BACKOFFICE_DATABASE_URL: database.runtimeUrl },
-        encoding: 'utf8',
-      },
-    );
-    const { code } = JSON.parse(issued.trim().split('\n').at(-1)!) as { code: string };
-    return { bootstrapCode: code, retentionKeys: retentionKeys.seal, stop };
+    const bootstrapCode = issueBootstrapCode(database.runtimeUrl, owner);
+    return { bootstrapCode, retentionKeys: retentionKeys.seal, stop };
   } catch (error) {
     await stop();
     throw error;

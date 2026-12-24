@@ -35,6 +35,14 @@ export interface SeededOperator {
   readonly accountId: string;
   /** A FULL session token of the operator, for API calls. */
   readonly token: string;
+  /** What a browser's virtual authenticator needs to log the operator in. */
+  readonly passkey: SeededPasskey;
+}
+
+/** The passkey's id as WebAuthn writes it (base64url) and its private key (PKCS#8, base64). */
+export interface SeededPasskey {
+  readonly credentialId: string;
+  readonly privateKey: string;
 }
 
 const b64url = (bytes: Buffer) => bytes.toString('base64url');
@@ -81,6 +89,13 @@ class SoftwarePasskey {
         [-3, Buffer.from(jwk.y!, 'base64url')],
       ]),
     );
+  }
+
+  exportKey(): SeededPasskey {
+    return {
+      credentialId: b64url(this.credentialId),
+      privateKey: this.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+    };
   }
 
   private clientData(type: 'webauthn.create' | 'webauthn.get', challenge: string): Buffer {
@@ -209,6 +224,7 @@ export async function createOperators(
       email: ownerFixture.email,
       accountId: owner.accountId,
       token: owner.token,
+      passkey: owner.passkey.exportKey(),
     },
   } as Record<OperatorKey, SeededOperator>;
   for (const fixture of others) {
@@ -235,6 +251,7 @@ export async function createOperators(
       email: fixture.email,
       accountId: operator.accountId,
       token: operator.token,
+      passkey: operator.passkey.exportKey(),
     };
   }
   return seeded;
