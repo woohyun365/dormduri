@@ -1,7 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page, type Response } from '@playwright/test';
 import { createMemberInquiry, recordedViews, writeAsMember } from './support/member-inquiries';
-import { createMember, openSessions, recordedMemberViews } from './support/members';
+import {
+  collegeChangesLeft,
+  createMember,
+  openSessions,
+  recordedMemberViews,
+  useUpCollegeChange,
+} from './support/members';
 import { WITHDRAWN_MEMBER } from './support/retained-data';
 import { totpCode } from './support/totp';
 import {
@@ -1080,6 +1086,48 @@ test('a word the case handling operator adds brings a nickname into review, whic
   ).toBeVisible();
 });
 
+test('the case handling operator opens one college change of a member, once', async () => {
+  const { page } = caseOperator!;
+  const member = await createMember('초록고래');
+  await useUpCollegeChange(member);
+  await page.goto('/users');
+  const lookup = page.getByRole('form', { name: '회원 찾기' });
+  const find = async () => {
+    await lookup.getByLabel('찾을 값', { exact: true }).selectOption({ label: '닉네임' });
+    await lookup.getByRole('textbox').fill(member.nickname);
+    await lookup.getByLabel('열람 목적', { exact: true }).selectOption({ label: '문의 처리' });
+    await lookup.getByRole('button', { name: '찾기' }).click();
+    await expect(page.getByRole('region', { name: member.nickname })).toBeVisible();
+  };
+  await find();
+  await page.getByRole('button', { name: '학업 변경 기회 열기' }).click();
+  const grant = page.getByRole('alertdialog', { name: '학업 변경 기회 열기' });
+  await grant.getByLabel('무엇을 고치게 할지', { exact: true }).selectOption({ label: '단과대' });
+  await grant.getByLabel('사유', { exact: true }).selectOption({ label: '회원 요청' });
+  await accessible(page);
+  await grant.getByRole('button', { name: '기회 열기' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: '단과대를 한 번 고칠 기회를 열었습니다.' }),
+  ).toBeFocused();
+  expect(await collegeChangesLeft(member)).toBe(1);
+
+  // The chance is still there, so another one is refused.
+  await page.getByRole('button', { name: '학업 변경 기회 열기' }).click();
+  await grant.getByLabel('무엇을 고치게 할지', { exact: true }).selectOption({ label: '단과대' });
+  await grant.getByLabel('사유', { exact: true }).selectOption({ label: '회원 요청' });
+  await grant.getByRole('button', { name: '기회 열기' }).click();
+  await expect(grant.getByRole('alert')).toContainText('이미 연 기회가 있거나');
+  expect(await collegeChangesLeft(member)).toBe(1);
+  await grant.getByRole('button', { name: '닫기' }).click();
+  expect(await recordedMemberViews(member)).toBe(1);
+
+  await find();
+  await page.getByRole('tab', { name: '변경 이력' }).click();
+  await expect(page.getByRole('region', { name: '계정 변경 이력' })).toContainText(
+    '운영자가 학업 변경 기회를 엶',
+  );
+});
+
 test('the content operator has neither the member pages nor their calls', async ({ browser }) => {
   contentOperator = await addOperator(
     browser,
@@ -1125,6 +1173,7 @@ test('the content operator has neither the member pages nor their calls', async 
     ['/api/users/lookup', { nickname: member.nickname, purpose: 'SUPPORT_HANDLING' }],
     ['/api/users/code-mail-lookup', { email: member.email, purpose: 'SUPPORT_HANDLING' }],
     [`/api/users/${id}/sessions/end`, { reason: 'MEMBER_REQUEST' }],
+    [`/api/users/${id}/academic-grants`, { kind: 'COLLEGE', reason: 'MEMBER_REQUEST' }],
     ['/api/moderation/terms', { ...term, term: '다른예시', reason: 'POLICY_UPDATE' }],
     [
       `/api/moderation/terms/${id}`,
@@ -1476,6 +1525,7 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/retention/requests/:id/cancel',
       '/api/retention/requests/:id/open',
       '/api/retention/requests/:id/reject',
+      '/api/users/:id/academic-grants',
       '/api/users/:id/sessions/end',
       '/api/users/code-mail-lookup',
       '/api/users/lookup',

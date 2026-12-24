@@ -32,6 +32,29 @@ export function createMember(nickname: string): Promise<Member> {
   });
 }
 
+/** The member changed the college this academic year, so no change is left until an operator opens one. */
+export function useUpCollegeChange({ id }: Member): Promise<void> {
+  return withSchema(async (client) => {
+    await client.query(
+      `INSERT INTO "UserAcademicIdentityChangeAllowance"
+         ("userId", "academicYear", "collegeChangeRemaining", "resetReason")
+       VALUES ($1, 2026, 0, 'INITIAL_CYCLE_ALLOWANCE')`,
+      [id],
+    );
+  });
+}
+
+/** How many college changes the member may still make. */
+export function collegeChangesLeft({ id }: Member): Promise<number> {
+  return withSchema(async (client) => {
+    const { rows } = await client.query<{ left: number }>(
+      `SELECT "collegeChangeRemaining" AS left FROM "UserAcademicIdentityChangeAllowance" WHERE "userId" = $1`,
+      [id],
+    );
+    return rows[0]!.left;
+  });
+}
+
 /** How many of the member's sessions are still open. */
 export function openSessions({ id }: Member): Promise<number> {
   return withSchema(async (client) => {
