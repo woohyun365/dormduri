@@ -88,4 +88,14 @@ describe('readBackoffice (README §1)', () => {
     fakes.callBackofficeApi.mockResolvedValue({ kind: 'error', status: 404, code: 'not_found' });
     await expect(read()).rejects.toBeInstanceOf(BackofficeUnavailableError);
   });
+
+  it('sends the query of a detail read apart from its path', async () => {
+    fakes.token = 'session-token';
+    fakes.callBackofficeApi.mockResolvedValue({ kind: 'ok', data: {} });
+    const query = new URLSearchParams({ purpose: 'SUPPORT_HANDLING' });
+    await readBackofficeTarget('/users/5a1f0c2e-0000-4000-8000-0000000000d1', z.object({}), query);
+    expect(fakes.callBackofficeApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: '/users/5a1f0c2e-0000-4000-8000-0000000000d1', query }),
+    );
+  });
 });
