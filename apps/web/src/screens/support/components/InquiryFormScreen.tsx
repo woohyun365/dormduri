@@ -1,6 +1,5 @@
 'use client';
 
-import { supportTicketCategorySchema } from '@repo/shared/support';
 import { ShieldAlert } from 'lucide-react';
 import { useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
@@ -17,10 +16,11 @@ import {
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage } from '@/screens/ui/nav';
+import { ActivityPage, type RestrictedBar } from '@/screens/ui/nav';
 import { appealAbout, type InquiryAddress } from '../model/inquiryAddress';
 import {
   appealChoices,
+  inquiryKinds,
   inquiryLimits,
   missingInquiryFields,
   startInquiry,
@@ -43,7 +43,7 @@ export type FilledInquiry = InquiryValues & {
 };
 
 // Writing an inquiry (/support/inquiries/new), for a member only. The kind first (the FAQ's kinds),
-// then the subject and the body with their limits, and whether an answer is also mailed. An appeal about a record is
+// an appeal not among them, then the subject and the body with their limits, and whether an answer is also mailed. An appeal about a record is
 // the same form opened with that record in the address (OUX-Q3, OUX-Q24): what it is about stands on top, the kind is
 // fixed and the appeal's own kind is the one the address names, or is asked when it names none. Both kinds are picked from a list that
 // opens from the field (OUX-Q18). Sending is never held: a missing field says why under itself and takes the focus. A
@@ -51,6 +51,7 @@ export type FilledInquiry = InquiryValues & {
 export function InquiryFormScreen({
   address,
   unreadCount,
+  restricted,
   submit = { status: 'idle' },
   focus = null,
   onSubmit,
@@ -60,6 +61,8 @@ export function InquiryFormScreen({
   /** What the page's address says: the kind, the appeal's record and the question opened last. */
   address: InquiryAddress;
   unreadCount: number;
+  /** The bar of a suspended or banned member, who writes an appeal or a privacy request only (SC-R7). */
+  restricted?: RestrictedBar;
   submit?: InquirySubmit;
   focus?: FocusRequest<'result'> | null;
   onSubmit?: (values: FilledInquiry) => void;
@@ -67,7 +70,10 @@ export function InquiryFormScreen({
   initial?: Partial<InquiryValues>;
   palette?: AuthPalette;
 }) {
-  const [values, setValues] = useState<InquiryValues>({ ...startInquiry(address), ...initial });
+  const [values, setValues] = useState<InquiryValues>({
+    ...startInquiry(address, restricted !== undefined),
+    ...initial,
+  });
   const [errors, setErrors] = useState<ReadonlySet<InquiryField>>(new Set());
   const categoryRef = useRef<HTMLButtonElement>(null);
   const appealRef = useRef<HTMLButtonElement>(null);
@@ -103,12 +109,20 @@ export function InquiryFormScreen({
   return (
     <ActivityPage
       current="support"
-      viewer={{ signedIn: true, unreadCount }}
+      viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
       back={{ href: servicePaths.support, label: copy.back }}
       palette={palette}
       title={about ? copy.appealTitle : copy.title}
-      description={about ? copy.appealDescription[about] : copy.description}
+      description={
+        about === 'measure'
+          ? `${copy.appealDescription.measure} ${copy.appealOnce}`
+          : about
+            ? copy.appealDescription[about]
+            : restricted
+              ? copy.restrictedDescription
+              : copy.description
+      }
     >
       <form
         noValidate
@@ -134,7 +148,7 @@ export function InquiryFormScreen({
             placeholder={copy.categoryPlaceholder}
             sheetTitle={copy.pickerTitle(copy.category)}
             closeLabel={copy.pickerClose}
-            options={supportTicketCategorySchema.options.map((value) => ({
+            options={inquiryKinds(restricted !== undefined).map((value) => ({
               value,
               label: supportCategoryLabels[value],
             }))}
@@ -181,7 +195,7 @@ export function InquiryFormScreen({
         />
         <Checkbox
           label={copy.emailConsent}
-          hint={copy.emailConsentHint}
+          hint={restricted ? copy.restrictedEmailConsentHint : copy.emailConsentHint}
           checked={values.emailReplyConsent}
           onChange={(checked) => change({ emailReplyConsent: checked })}
         />

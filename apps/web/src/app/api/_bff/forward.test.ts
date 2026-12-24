@@ -281,6 +281,7 @@ describe('generic BFF forward helper hardening', () => {
       Authorization: `Bearer ${AUTH_TOKEN}`,
       'x-forwarded-for': '203.0.113.20',
       'user-agent': 'vitest',
+      'X-Auth-Restricted-Session': '1',
     });
   });
 });

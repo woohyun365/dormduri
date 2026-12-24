@@ -31,7 +31,8 @@ function upstreamAnswers(body: object) {
 }
 
 // The service answers the right password of a suspended or banned account with its restriction (AU-R40); the login
-// screen says how long it lasts, so the BFF passes the restriction on with that code and with no other.
+// screen shows it, so the BFF passes the restriction on with that code and with no other failure. A login that made a
+// restricted session carries it as well (AU-R164), and the browser goes to the restriction's page.
 describe('auth login BFF route restriction', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -80,5 +81,27 @@ describe('auth login BFF route restriction', () => {
       code: 'AUTH_INVALID_CREDENTIALS',
       error: '이메일 또는 비밀번호가 올바르지 않습니다.',
     });
+  });
+
+  it('passes the restriction of a restricted session on beside its cookies', async () => {
+    const accessToken = `v1.restricted-access.${'a'.repeat(43)}`;
+    const renewalToken = `v1.restricted-renewal.${'b'.repeat(43)}`;
+    const restriction = { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' };
+    upstreamAnswers({ success: true, accessToken, renewalToken, rememberMe: false, restriction });
+
+    const response = await postLogin(request());
+
+    await expect(response.json()).resolves.toEqual({ success: true, restriction });
+    expect(response.cookies.get('auth-token')?.value).toBe(accessToken);
+    expect(response.cookies.get('auth-renewal-token')?.value).toBe(renewalToken);
+  });
+
+  it('tells the API that this Web takes a restricted session', async () => {
+    upstreamAnswers({ success: false, code: 'AUTH_INVALID_CREDENTIALS' });
+
+    await postLogin(request());
+
+    const [, init] = vi.mocked(fetch).mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get('X-Auth-Restricted-Session')).toBe('1');
   });
 });

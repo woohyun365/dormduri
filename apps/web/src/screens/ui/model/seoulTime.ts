@@ -30,6 +30,11 @@ export function formatDayAndTime(iso: string, now: Date): string {
   return dayAndClock[yearOf(at, now)].format(at);
 }
 
+/** '2027년 1월 15일 오후 3:00', always with its year: when a restriction begins and ends. */
+export function formatMoment(iso: string): string {
+  return dayAndClock.otherYear.format(new Date(iso));
+}
+
 /** '방금', '12분 전', '3시간 전', and the day once 24 hours have passed. */
 export function formatSince(iso: string, now: Date): string {
   const passed = now.getTime() - new Date(iso).getTime();

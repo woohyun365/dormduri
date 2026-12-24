@@ -10,18 +10,28 @@ import { activityCopy } from '../model/activityCopy';
 import { loginThenPath } from '../model/servicePaths';
 import { ActivityBarLinks } from './ActivityBarLinks';
 import { ActivityMenu, type MenuPage } from './ActivityMenu';
+import { RestrictedPage, type RestrictedBar } from './RestrictedPage';
 import { serviceRoute } from './serviceRoute';
 
-/** Who opens the page: a member with their unread count, or someone not logged in coming back here after a login. */
+/**
+ * Who opens the page: a member with their unread count (and the restricted bar while the account is suspended or banned),
+ * or someone not logged in coming back here after a login.
+ */
 export type ActivityViewer =
-  | { readonly signedIn: true; readonly unreadCount: number }
+  | {
+      readonly signedIn: true;
+      readonly unreadCount: number;
+      readonly restricted?: RestrictedBar;
+    }
   | { readonly signedIn: false; readonly returnTo: string };
 
 // A page of the activity area. A member gets frame A (Owner OUX-Q10): the bar's notification and help center icons,
 // the activity menu from lg and the way back below it. Someone not logged in (the notices, the help center home,
 // Owner OUX-Q13) gets one column and a login link in the bar that asks to come back to this page. The login follows
 // that only for a page whose root is in LOGIN_RETURN_PATH_ROOTS (screens/auth) and goes to the arrival screen
-// otherwise, so the PR that opens such a page without a login adds its root there. The bands are functions, so the
+// otherwise, so the PR that opens such a page without a login adds its root there. A suspended or banned member gets
+// the restricted page's frame, whose way back is the restriction (AU-R164): no menu, no list beside it and no action
+// over it. The bands are functions, so the
 // screen that gives one is a client component as well.
 export function ActivityPage({
   current,
@@ -72,6 +82,19 @@ export function ActivityPage({
       >
         {children}
       </ServicePage>
+    );
+  }
+  if (viewer.restricted) {
+    return (
+      <RestrictedPage
+        bar={viewer.restricted}
+        palette={palette}
+        topNotice={topNotice}
+        title={title}
+        description={description}
+      >
+        {children}
+      </RestrictedPage>
     );
   }
   return (

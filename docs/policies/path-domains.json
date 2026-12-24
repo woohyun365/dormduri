@@ -257,6 +257,7 @@
         "apps/web/src/app/signup/**",
         "apps/web/src/app/password-reset/**",
         "apps/web/src/app/reconsent/**",
+        "apps/web/src/app/restricted/**",
         "apps/web/src/proxy.ts",
         "apps/web/src/config/auth-cookie.config.ts"
       ],
@@ -345,7 +346,8 @@
         "apps/web/src/safety/**",
         "apps/web/src/screens/safety/**",
         "apps/web/src/app/account/records/**",
-        "apps/web/src/app/account/blocks/**"
+        "apps/web/src/app/account/blocks/**",
+        "apps/web/src/app/restricted/**"
       ],
       "domains": ["community-safety", "incident-enforcement"]
     },

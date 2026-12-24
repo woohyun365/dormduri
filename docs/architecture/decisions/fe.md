@@ -139,7 +139,7 @@
   실시간 연결 code를 동적 import로만 받음,
   `apps/web/src/app/notices-routes.test.ts`: `/notices`·`/notices/[noticeId]`는 `src/notices` controller를 그리고 그 route 파일과
   controller는 공개 entry(`@/screens/notices`)와 `@/screens/ui/**`만 import함(계정 화면의 공개 entry는 거절 판단). 로그인은 확인하지 않음,
-  `apps/web/src/app/safety-routes.test.ts`: `/account/records`·`/account/records/reports/[id]`·`/account/records/measures/[id]`·`/account/blocks`는
+  `apps/web/src/app/safety-routes.test.ts`: `/account/records`·`/account/records/reports/[id]`·`/account/records/measures/[id]`·`/account/blocks`·`/restricted`·`/restricted/withdrawal`은
   `src/safety` controller를 그리고 그 route 파일과 controller는 공개 entry(`@/screens/safety`, 문의의 `@/screens/support`)와 `@/screens/ui/**`만
   import함(계정·인증 화면의 공개 entry는 위와 같음),
   `apps/web/src/app/error-routes.test.ts`: `error.tsx`·`global-error.tsx`는 화면 계층에서 `@/screens/error`만 import하고 그
@@ -149,7 +149,7 @@
   `/settings/about/licenses`, `/me`, `/me/nickname`, `/me/profile`, `/me/profile/college`, `/me/profile/birth-year`), 고객센터 여섯(`/support`,
   `/support/faq`, `/support/faq/[id]`, `/support/inquiries`, `/support/inquiries/new`, `/support/inquiries/[id]`), 알림함(`/notifications`), 공지
   둘(`/notices`, `/notices/[noticeId]`), 신고·제재 기록과 차단 관리 넷(`/account/records`, `/account/records/reports/[id]`,
-  `/account/records/measures/[id]`, `/account/blocks`)과 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 서른일곱이다.
+  `/account/records/measures/[id]`, `/account/blocks`), 정지된 회원의 화면 둘(`/restricted`, `/restricted/withdrawal`)과 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 서른아홉이다.
   모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth·계정·설정·고객센터·알림함·공지·신고 기록·차단 관리 route는
   화면 계층 밖 controller(`src/auth`, `src/settings`, `src/support`, `src/notifications`, `src/notices`, `src/safety`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
   글로 본다. 인증 화면의 공개 entry는 흐름마다 나눈다: entry 하나이면 세 화면이 모든 인증 화면의 code를 함께 받아 `/login` 첫 script가

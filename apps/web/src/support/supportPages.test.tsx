@@ -22,10 +22,18 @@ vi.mock('@/auth/hooks', async (importOriginal) => ({
 
 type Session = ReturnType<typeof useAuthSession>;
 const retrySession = vi.fn();
-const sessionIs = (status: Session['status'], reconsentRequired = false) =>
-  vi
-    .mocked(useAuthSession)
-    .mockReturnValue({ status, reconsentRequired, retry: retrySession } as unknown as Session);
+const sessionIs = (
+  status: Session['status'],
+  reconsentRequired = false,
+  restriction?: Session['restriction'],
+) =>
+  vi.mocked(useAuthSession).mockReturnValue({
+    status,
+    reconsentRequired,
+    ...(restriction ? { restriction } : {}),
+    retry: retrySession,
+  } as unknown as Session);
+const suspended = { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' } as const;
 
 const FAQ = 'GET /api/support/faq';
 const LATEST = 'GET /api/support/tickets?limit=3';
@@ -303,12 +311,7 @@ describe('one inquiry', () => {
   });
 
   it('goes on with the refused answer in a new inquiry, once and not in the address', async () => {
-    const closed = {
-      ...ticket('t1', 'CLOSED'),
-      category: 'APPEAL',
-      appealCategory: 'SANCTION',
-      relatedEntityId: 'e3',
-    };
+    const closed = { ...ticket('t1', 'CLOSED'), relatedEntityId: 'e3' };
     const calls = stubBff({
       [DETAIL]: [detail(), ok({ ticket: closed, messages: [message('m1', '처음 글')] })],
       [REPLY]: [refused(409, 'SUPPORT_TICKET_CLOSED')],
@@ -320,23 +323,41 @@ describe('one inquiry', () => {
     await screen.findByText('문의가 닫혀서 보내지 못했어요.');
     fireEvent.change(screen.getByRole('textbox', { name: '답글' }), { target: { value: '더요' } });
     fireEvent.click(button('새 문의로 이어 쓰기'));
-    expect(mockPush).toHaveBeenCalledWith(
-      '/support/inquiries/new?category=APPEAL&appeal=SANCTION&related=e3',
-    );
+    expect(mockPush).toHaveBeenCalledWith('/support/inquiries/new?category=SEASON&related=e3');
     cleanup();
 
-    const query = { category: 'APPEAL', appeal: 'SANCTION', related: 'e3' };
+    const query = { category: 'SEASON', related: 'e3' };
     const { unmount } = render(<NewInquiryPageClient query={query} />);
     expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('문의 t1');
     expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('더요');
-    fireEvent.click(button('이의 신청 보내기'));
+    fireEvent.click(button('문의 보내기'));
     await waitFor(() =>
-      expect(calls.at(-1)?.body).toMatchObject({ body: '더요', relatedEntityId: 'e3' }),
+      expect(calls.at(-1)?.body).toMatchObject({ body: '더요', category: 'SEASON' }),
     );
     unmount();
 
     render(<NewInquiryPageClient query={query} />);
     expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('');
+  });
+
+  // A measure takes one appeal (IE-R9), so a closed appeal against one has no new inquiry to go on in.
+  it('does not go on from a closed appeal against a measure', async () => {
+    const appeal = {
+      ...ticket('t1', 'CLOSED'),
+      category: 'APPEAL',
+      appealCategory: 'SANCTION',
+      relatedEntityId: 'e3',
+    };
+    stubBff({
+      [DETAIL]: [detail(), ok({ ticket: appeal, messages: [message('m1', '처음 글')] })],
+      [REPLY]: [refused(409, 'SUPPORT_TICKET_CLOSED')],
+      'GET /api/enforcements/e3': [offline],
+    });
+    await open();
+    answer();
+    expect(await screen.findByText('문의가 닫혀서 보내지 못했어요.')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('더');
+    expect(screen.queryByRole('button', { name: '새 문의로 이어 쓰기' })).toBeNull();
   });
 
   it('turns the mailed answers off and on again, and goes back and says so when a try failed', async () => {
@@ -405,5 +426,124 @@ describe('one inquiry', () => {
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledWith('/login?next=%2Fsupport%2Finquiries%2Ft1'),
     );
+  });
+});
+
+describe('an appeal from its record only', () => {
+  const appeal = { category: 'APPEAL', appeal: 'SANCTION', related: 'e3' };
+  const writeAppeal = () => {
+    fireEvent.change(screen.getByRole('textbox', { name: '제목' }), { target: { value: '제목' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '내용' }), { target: { value: '본문' } });
+    fireEvent.click(button('이의 신청 보내기'));
+  };
+  const alreadyAppealed = refused(409, 'SUPPORT_APPEAL_ALREADY_SUBMITTED');
+
+  it.each([
+    ["the member's records", undefined, '/account/records'],
+    ["a restricted member's restriction", suspended, '/restricted'],
+  ] as const)('sends an appeal that names no record to %s', async (_name, restriction, target) => {
+    sessionIs('authenticated', false, restriction);
+    render(<NewInquiryPageClient query={{ category: 'APPEAL', appeal: 'SANCTION' }} />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledExactlyOnceWith(target));
+    expect(screen.queryByRole('textbox', { name: '내용' })).toBeNull();
+  });
+
+  it('opens the appeal a measure already has instead of a second one', async () => {
+    stubBff({
+      [CREATE]: [alreadyAppealed],
+      'GET /api/enforcements/e3': [
+        ok({
+          notice: {
+            id: 'e3',
+            actionType: 'SUSPENSION',
+            reasonCategory: 'OTHER',
+            status: 'ACTIVE',
+            seasonLabel: null,
+            scopeLabel: '서비스 이용',
+            policyBasisSummary: '근거',
+            effectiveFrom: '2026-12-20T03:00:00.000Z',
+            effectiveUntil: null,
+            createdAt: '2026-12-20T03:00:00.000Z',
+            appeal: { id: 't9', status: 'OPEN', submittedAt: '2026-12-21T03:00:00.000Z' },
+          },
+        }),
+      ],
+    });
+    render(<NewInquiryPageClient query={appeal} />);
+    writeAppeal();
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/support/inquiries/t9'),
+    );
+  });
+
+  it('says the measure was appealed and keeps the text when the appeal cannot be read', async () => {
+    stubBff({ [CREATE]: [alreadyAppealed], 'GET /api/enforcements/e3': [offline] });
+    render(<NewInquiryPageClient query={appeal} />);
+    writeAppeal();
+    expect(await screen.findByRole('alert')).toHaveTextContent('이미 이의를 신청한 조치예요');
+    expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('본문');
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+});
+
+// AU-R164·SC-R7: a suspended or banned member keeps their inquiries and may write an appeal or a privacy request, in the
+// restricted page's frame, whose only button is the logout.
+describe("a restricted member's inquiries", () => {
+  beforeEach(() => sessionIs('authenticated', true, suspended));
+  const expectRestrictedFrame = () => {
+    expect(button('로그아웃')).toBeVisible();
+    expect(screen.queryByRole('link', { name: /알림/ })).toBeNull();
+  };
+
+  it('opens the help center with their inquiries and no way to write from it', async () => {
+    stubBff({ [FAQ]: [faqs], [LATEST]: [page(['t1'])] });
+    render(<SupportHomePageClient mayBeSignedIn />);
+    expect(await screen.findByRole('link', { name: /문의 t1/ })).toBeVisible();
+    expectRestrictedFrame();
+    expect(screen.getByText('자주 묻는 질문과 내 문의를 볼 수 있어요.')).toBeVisible();
+    expect(screen.queryByRole('link', { name: '문의하기' })).toBeNull();
+  });
+
+  it('lists them without the notification count', async () => {
+    const calls = stubBff({ [LIST]: [page(['t1'])] });
+    render(<InquiriesPageClient />);
+    expect(await screen.findByRole('link', { name: /문의 t1/ })).toBeVisible();
+    expectRestrictedFrame();
+    expect(calls.map(({ call }) => call)).toEqual([LIST]);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('writes a privacy request and nothing else', async () => {
+    const calls = stubBff({ [CREATE]: [ok({ ticket: ticket('t1') })] });
+    render(<NewInquiryPageClient query={{ category: 'SEASON' }} />);
+    expectRestrictedFrame();
+    expect(screen.getByRole('combobox', { name: '문의 분류' })).toHaveTextContent('개인정보');
+    fireEvent.change(screen.getByRole('textbox', { name: '제목' }), { target: { value: '제목' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '내용' }), { target: { value: '본문' } });
+    fireEvent.click(button('문의 보내기'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/support/inquiries/t1?sent=1'));
+    expect(calls[0]?.body).toMatchObject({ category: 'PRIVACY_REQUEST' });
+  });
+
+  it.each(['SUPPORT_TICKET_CATEGORY_RESTRICTED', 'AUTH_ACCOUNT_RESTRICTED'])(
+    'goes to the restriction when the service refuses the inquiry of a member just restricted (%s)',
+    async (code) => {
+      sessionIs('authenticated');
+      stubBff({ [CREATE]: [refused(403, code)] });
+      render(<NewInquiryPageClient query={{ category: 'SEASON' }} />);
+      fireEvent.change(screen.getByRole('textbox', { name: '제목' }), { target: { value: '제' } });
+      fireEvent.change(screen.getByRole('textbox', { name: '내용' }), { target: { value: '본' } });
+      fireEvent.click(button('문의 보내기'));
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/restricted'));
+    },
+  );
+
+  it('shows one inquiry with the answers and the restricted sent line', async () => {
+    stubBff({ [DETAIL]: [detail()] });
+    render(<InquiryDetailPageClient id="t1" justSent />);
+    expect(await screen.findByText('처음 글')).toBeVisible();
+    expectRestrictedFrame();
+    expect(screen.getByText(/답변은 정지 안내의 내 문의에서 볼 수 있어요/)).toBeVisible();
+    expect(screen.getByRole('textbox', { name: '답글' })).toBeEnabled();
   });
 });
