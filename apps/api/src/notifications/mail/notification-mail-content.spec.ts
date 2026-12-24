@@ -99,46 +99,74 @@ describe('문의 답변·해결 메일', () => {
   });
 });
 
-describe('이용 제한 메일', () => {
-  it('이용이 제한됐다는 문장과 고객센터 link만 담고 조치·사유·기간은 담지 않는다', () => {
-    const mail = renderNotificationMail({ kind: 'ENFORCEMENT_APPLIED' });
+describe('이용 정지 메일', () => {
+  const until = new Date('2027-01-15T06:00:00.000Z');
 
-    expect(mail.subject).toBe('[돔두리] 계정 이용이 제한됐어요');
-    expect(mail.text).toBe(
-      [
-        '운영 정책에 따라 계정 이용이 제한됐어요.',
-        '',
-        '고객센터 열기: https://dormduri.com/support',
-        '',
-        '개인정보를 지키려고 자세한 내용은 메일에 담지 않아요.',
-        '',
-        '--',
-        'dormduri.com',
-      ].join('\n'),
-    );
-    expect(mail.html).toContain('href="https://dormduri.com/support"');
-  });
+  it.each([
+    [
+      '끝나는 시각이 있는 정지',
+      { kind: 'SUSPENSION', until },
+      '계정 이용이 정지됐어요',
+      '운영 정책에 따라 계정 이용이 정지됐어요.',
+      '2027년 1월 15일 오후 3:00까지 이용이 정지돼요.',
+    ],
+    [
+      '끝을 정하지 않은 정지',
+      { kind: 'SUSPENSION', until: null },
+      '계정 이용이 정지됐어요',
+      '운영 정책에 따라 계정 이용이 정지됐어요.',
+      '정지 해제 시점은 운영팀 검토 후 안내해 드려요.',
+    ],
+    [
+      '영구정지',
+      { kind: 'PERMANENT_BAN' },
+      '계정이 영구 이용 정지됐어요',
+      '운영 정책에 따라 계정이 영구 이용 정지됐어요.',
+      '이 계정으로는 서비스를 더 이상 이용할 수 없어요.',
+    ],
+  ] as const)(
+    '%s 메일은 종류와 풀리는 때를 말하고 로그인으로 잇는다',
+    (_name, measure, title, line, lasting) => {
+      const mail = renderNotificationMail({ kind: 'ENFORCEMENT_APPLIED', measure });
+
+      expect(mail.subject).toBe(`[돔두리] ${title}`);
+      expect(mail.text).toBe(
+        [
+          line,
+          lasting,
+          '',
+          '로그인하고 이유 보기: https://dormduri.com/login?next=%2Frestricted',
+          '',
+          '로그인하면 이유를 보고 이의를 신청할 수 있어요.',
+          '로그인할 수 없으면 고객센터(dormduri.com/support)에 적힌 이메일로 알려 주세요.',
+          '',
+          '--',
+          'dormduri.com',
+        ].join('\n'),
+      );
+      expect(mail.html).toContain('href="https://dormduri.com/login?next=%2Frestricted"');
+      expect(mail.html).toContain(lasting);
+    },
+  );
 });
 
 describe('계정이 다시 열린 메일', () => {
-  it('다시 로그인할 수 있다는 문장과 고객센터 link만 담고 조치와 이유는 담지 않는다', () => {
+  it('다시 이용할 수 있다는 문장과 서비스 첫 화면만 담고 조치와 이유는 담지 않는다', () => {
     const mail = renderNotificationMail({ kind: 'ENFORCEMENT_LIFTED' });
 
     expect(mail.subject).toBe('[돔두리] 계정을 다시 이용할 수 있어요');
     expect(mail.text).toBe(
       [
-        '계정 이용 제한이 풀려 다시 로그인할 수 있어요.',
+        '계정 이용 제한이 해제되어 서비스를 다시 이용할 수 있어요.',
         '',
-        '고객센터 열기: https://dormduri.com/support',
-        '',
-        '개인정보를 지키려고 자세한 내용은 메일에 담지 않아요.',
+        '돔두리 열기: https://dormduri.com',
         '',
         '--',
         'dormduri.com',
       ].join('\n'),
     );
     expect(mail.html).toContain('계정을 다시 이용할 수 있어요');
-    expect(mail.html).not.toContain('제한됐어요');
+    expect(mail.html).not.toContain('정지');
   });
 });
 

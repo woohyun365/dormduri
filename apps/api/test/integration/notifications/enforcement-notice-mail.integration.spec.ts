@@ -19,8 +19,9 @@ import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 const ADDRESS = 'restricted@kangwon.ac.kr';
 
 /**
- * The mail copy of a suspension or a permanent ban (notification-inbox.md NI-R17). The member cannot sign in, so the
- * mail is the only notice that reaches them: the dispatcher sends it to an account that is already restricted.
+ * The mail copy of a suspension or a permanent ban (notification-inbox.md NI-R17). It says which it is and until
+ * when, and leads to the login, after which the member sees the reason. The dispatcher sends it to an account that is
+ * already restricted, and reads the measure right before.
  */
 describe('Enforcement notice mail integration', () => {
   const suite = useIntegrationTestSuite('enforcement_notice_mail');
@@ -65,6 +66,19 @@ describe('Enforcement notice mail integration', () => {
     const targetId = 'sanction.sanction-1';
     await admin.$transaction(async (tx) => {
       await tx.userAccount.update({ where: { id: 'user-a' }, data: account });
+      await tx.sanction.create({
+        data: {
+          id: 'sanction-1',
+          targetUserId: 'user-a',
+          kind: enforcement,
+          severity: enforcement === 'WARNING' ? 'MINOR' : 'CRITICAL',
+          reason: 'THREAT',
+          startsAt: occurredAt,
+          endsAt: account.suspendedUntil ?? null,
+          createdAt: occurredAt,
+          operatorAuditEventId: 'audit-sanction',
+        },
+      });
       await suite.app
         .get<NotificationWriterPort>(NOTIFICATION_WRITER, { strict: false })
         .appendNotification(tx, {
@@ -79,17 +93,30 @@ describe('Enforcement notice mail integration', () => {
     });
   }
 
+  const until = new Date('2099-03-04T00:00:00.000Z');
+
   it.each([
     [
       '기한이 있는 정지',
       'SUSPENSION',
-      { status: 'SUSPENDED', suspendedUntil: new Date('2099-03-04T00:00:00.000Z') },
+      { status: 'SUSPENDED', suspendedUntil: until },
+      ['계정 이용이 정지됐어요', '2099년 3월 4일 오전 9:00까지 이용이 정지돼요.'],
     ],
-    ['끝이 없는 정지', 'SUSPENSION', { status: 'SUSPENDED' }],
-    ['영구정지', 'PERMANENT_BAN', { status: 'BANNED' }],
+    [
+      '끝이 없는 정지',
+      'SUSPENSION',
+      { status: 'SUSPENDED' },
+      ['계정 이용이 정지됐어요', '정지 해제 시점은 운영팀 검토 후 안내해 드려요.'],
+    ],
+    [
+      '영구정지',
+      'PERMANENT_BAN',
+      { status: 'BANNED' },
+      ['계정이 영구 이용 정지됐어요', '이 계정으로는 서비스를 더 이상 이용할 수 없어요.'],
+    ],
   ] as const)(
-    '%s를 받은 회원의 주소로 한 번 보내고, 조치 종류와 사유와 기간은 싣지 않는다',
-    async (_name, enforcement, account) => {
+    '%s를 받은 회원의 주소로 종류와 끝나는 때를 한 번 보내고, 이유와 조치 id는 싣지 않는다',
+    async (_name, enforcement, account, told) => {
       await impose(enforcement, account);
 
       await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 1, accepted: 1 });
@@ -98,12 +125,35 @@ describe('Enforcement notice mail integration', () => {
       expect(sent).toHaveLength(1);
       expect(sent[0]!.toEmail).toBe(ADDRESS);
       const mail = JSON.stringify(sent[0]!.mail);
-      for (const hidden of ['정지', 'THREAT', '협박', '2099', 'sanction-1']) {
+      for (const words of [...told, 'https://dormduri.com/login?next=%2Frestricted']) {
+        expect(mail).toContain(words);
+      }
+      for (const hidden of ['THREAT', '협박', 'sanction-1', 'audit-sanction']) {
         expect(mail).not.toContain(hidden);
       }
       expect(await admin.notificationMailOutboxEvent.count()).toBe(0);
     },
   );
+
+  it.each([
+    [
+      '취소된',
+      {
+        revokedAt: new Date(),
+        revokeReason: '잘못된 조치',
+        revokeAuditEventId: 'audit-revoke',
+      },
+    ],
+    ['끝난', { startsAt: new Date(Date.now() - 120_000), endsAt: new Date(Date.now() - 60_000) }],
+  ])('보내기 전에 %s 조치는 보내지 않고 대기 행을 지운다', async (_name, change) => {
+    await impose('SUSPENSION', { status: 'SUSPENDED', suspendedUntil: until });
+    await admin.sanction.update({ where: { id: 'sanction-1' }, data: change });
+
+    await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 1, skipped: 1 });
+
+    expect(sent).toEqual([]);
+    expect(await admin.notificationMailOutboxEvent.count()).toBe(0);
+  });
 
   describe('계정이 다시 열린 메일', () => {
     /** The notice a revocation leaves, for an account in the state it has when the mail goes out. */

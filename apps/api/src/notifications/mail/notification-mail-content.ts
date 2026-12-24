@@ -11,11 +11,13 @@ import {
 } from '../../platform/mail/mail-content.js';
 import { MAIL_THEME } from '../../platform/mail/mail-theme.js';
 import type { RenderedMail } from '../../platform/mail/ses-mail-transport.js';
+import type { NotificationEnforcementMailMeasure } from '../application/ports/notification-enforcement-mail.port.js';
 
 // The mail copy of a notification: what happened and where to read on, also because a bounce notice repeats the subject
 // line. For a ticket (docs/policies/support-communication.md SC-R5) neither the answer nor its title or category goes in.
-// For a suspension or a permanent ban and for an account that opens again (docs/policies/notification-inbox.md NI-R17)
-// neither the measure, its reason or period nor the report does.
+// A suspension or a permanent ban says which it is and until when, and leads to the login that shows the rest; the reason,
+// the report and the measure's id do not go in, nor anything of the measure when the account opens again
+// (docs/policies/notification-inbox.md NI-R17).
 
 type TicketMailKind = Extract<
   NotificationKind,
@@ -46,27 +48,65 @@ const DONE = {
   line: '남겨 주신 문의를 운영팀이 확인하고 처리를 마쳤어요.',
 };
 
-const RESTRICTED_LINE = '운영 정책에 따라 계정 이용이 제한됐어요.';
-/** The help center opens without a login, which a restricted member no longer has. */
-const RESTRICTED_MAIL: MailContent = {
-  subject: '[돔두리] 계정 이용이 제한됐어요',
-  preheader: RESTRICTED_LINE,
-  title: '계정 이용이 제한됐어요',
-  lead: [RESTRICTED_LINE],
-  code: null,
-  summary: null,
-  action: { label: '고객센터 열기', url: `${MAIL_SITE_ORIGIN}/support` },
-  safety: ['개인정보를 지키려고 자세한 내용은 메일에 담지 않아요.'],
-  footer: [MAIL_SITE_LABEL],
-};
+const SUSPENDED_LINE = '운영 정책에 따라 계정 이용이 정지됐어요.';
+const BANNED_LINE = '운영 정책에 따라 계정이 영구 이용 정지됐어요.';
+const REOPENED_LINE = '계정 이용 제한이 해제되어 서비스를 다시 이용할 수 있어요.';
 
-const REOPENED_LINE = '계정 이용 제한이 풀려 다시 로그인할 수 있어요.';
+// The end of a suspension in Korean time with its year ('2027년 1월 15일 오후 3:00').
+const seoulMinute = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+/**
+ * The login, which goes on to the restriction's page (/restricted). The mail names the login and not that page, since the
+ * login also opens while an earlier Web that has no such page serves.
+ */
+const RESTRICTION_URL = `${MAIL_SITE_ORIGIN}/login?next=%2Frestricted`;
+
+function restrictedMail(measure: NotificationEnforcementMailMeasure): MailContent {
+  const banned = measure.kind === 'PERMANENT_BAN';
+  const line = banned ? BANNED_LINE : SUSPENDED_LINE;
+  const title = banned ? '계정이 영구 이용 정지됐어요' : '계정 이용이 정지됐어요';
+  return {
+    subject: `[돔두리] ${title}`,
+    preheader: line,
+    title,
+    lead: [line, lastingLine(measure)],
+    code: null,
+    summary: null,
+    action: { label: '로그인하고 이유 보기', url: RESTRICTION_URL },
+    safety: [
+      '로그인하면 이유를 보고 이의를 신청할 수 있어요.',
+      '로그인할 수 없으면 고객센터(dormduri.com/support)에 적힌 이메일로 알려 주세요.',
+    ],
+    footer: [MAIL_SITE_LABEL],
+  };
+}
+
+function lastingLine(measure: NotificationEnforcementMailMeasure): string {
+  if (measure.kind === 'PERMANENT_BAN') {
+    return '이 계정으로는 서비스를 더 이상 이용할 수 없어요.';
+  }
+  return measure.until
+    ? `${seoulMinute.format(measure.until)}까지 이용이 정지돼요.`
+    : '정지 해제 시점은 운영팀 검토 후 안내해 드려요.';
+}
+
 const REOPENED_MAIL: MailContent = {
-  ...RESTRICTED_MAIL,
   subject: '[돔두리] 계정을 다시 이용할 수 있어요',
   preheader: REOPENED_LINE,
   title: '계정을 다시 이용할 수 있어요',
   lead: [REOPENED_LINE],
+  code: null,
+  summary: null,
+  action: { label: '돔두리 열기', url: MAIL_SITE_ORIGIN },
+  safety: [],
+  footer: [MAIL_SITE_LABEL],
 };
 
 export function isNotificationMailKind(kind: NotificationKind): kind is NotificationMailKind {
@@ -85,11 +125,11 @@ export function supportTicketUrl(ticketId: string): string {
 
 export type NotificationMailInput =
   | { kind: TicketMailKind; payload: unknown; ticketId: string }
-  | { kind: 'ENFORCEMENT_APPLIED' }
+  | { kind: 'ENFORCEMENT_APPLIED'; measure: NotificationEnforcementMailMeasure }
   | { kind: 'ENFORCEMENT_LIFTED' };
 
 export function buildNotificationMailContent(input: NotificationMailInput): MailContent {
-  if (input.kind === 'ENFORCEMENT_APPLIED') return RESTRICTED_MAIL;
+  if (input.kind === 'ENFORCEMENT_APPLIED') return restrictedMail(input.measure);
   if (input.kind === 'ENFORCEMENT_LIFTED') return REOPENED_MAIL;
   const words = ticketMailWords(input.kind, input.payload);
   return {
