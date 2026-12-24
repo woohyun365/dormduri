@@ -484,6 +484,8 @@ test('the e2e row runs the e2e workspace checks and the browser run on the built
     'path: ${{ matrix.row.browsers[0] }}/test-results',
   ]);
   assert.equal(occurrences(browser, 'if: ${{ failure() && !cancelled() }}'), 2);
+  // The journey path below starts with the failure path, so the failure path is read to the end of its line.
+  assert.match(browser, /^ +path: \$\{\{ matrix\.row\.browsers\[0\] \}\}\/test-results$/mu);
   // The operations journeys keep what a passing run recorded, for the Owner to watch; a green row without it fails.
   const recordings = stepBlock(browser, 'path: ${{ matrix.row.browsers[0] }}/test-results-ops');
   assertIncludesAll(recordings, [
