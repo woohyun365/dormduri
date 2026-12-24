@@ -649,6 +649,21 @@ describe('retention holds', () => {
     });
   });
 
+  it('refuses the approval once the end asked for has passed, and leaves the request to reject', async () => {
+    const { id } = await member();
+    const made = await request(onIdentities([id], { holdUntil: inDays(1).toISOString() }));
+    await updateRequest(made.id, `"retentionHoldUntil" = "retentionHoldUntil" - interval '2 days'`);
+    const { contentDigest } = made;
+    const refused = await post(owner, `requests/${made.id}/approve`, { contentDigest }).expect(409);
+    expect(refused.body).toMatchObject({ error: { code: 'conflict' } });
+    expect((await detail(made.id)).status).toBe('PENDING');
+    expect(await casesOf(made.id)).toEqual([]);
+    await post(owner, `requests/${made.id}/reject`, {
+      contentDigest,
+      reason: 'TARGET_TOO_BROAD',
+    }).expect(200);
+  });
+
   describe('list', () => {
     it('pages the holds newest first and picks the ones whose review is due', async () => {
       const { id } = await member();

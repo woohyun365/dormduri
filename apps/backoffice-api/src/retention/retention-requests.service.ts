@@ -212,6 +212,10 @@ export class RetentionRequestsService {
       if (!decision.allowed) {
         throw new BackofficeApiError('permission_denied', decision.reason);
       }
+      // The end was ahead when the request was made; one that came while it waited would keep nothing.
+      if (request.retentionHoldUntil !== null && request.retentionHoldUntil <= now) {
+        throw new BackofficeApiError('conflict', 'the hold would end before its approval');
+      }
       await this.decide(tx, request, {
         status: 'APPROVED',
         decidedByAccountId: session.accountId,

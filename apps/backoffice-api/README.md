@@ -363,8 +363,8 @@ API는 `src/retention`이 한다. 봉투·식별 HMAC·payload parser와 보존�
   대상 수, `backoffice_disclosure_records_last_success_timestamp_seconds`는 남은 것 없이 끝난 마지막 실행 시각이다.
 - 보존 요청: 걸기(`RETENTION_HOLD`)는 대상·보존 사유·기한을, 풀기(`RETENTION_HOLD_RELEASE`)는 보존 case와 푸는 사유를 근거 문서 번호와 함께 받는다.
   대상은 모두 있어야 하고, 법적 보존만 기한을 비울 수 있으며 나머지는 3년 안이다. 계속 보존은 case를 가리키는 걸기 요청이고 사유·대상이 같아야 하며
-  기한을 줄이지 못한다. 운영자 승인으로 만든 case만 풀거나 계속할 수 있고, 같은 case에 결정이나 반영을 기다리는 요청이 있으면 `conflict`다. 승인자가
-  보는 가장 빠른 파기 예정은 요청의 감사 행 metadata에 있다.
+  기한을 줄이지 못한다. 결정을 기다리는 사이 기한이 지난 요청은 승인하지 못한다(`conflict`). 운영자 승인으로 만든 case만 풀거나 계속할 수 있고, 같은
+  case에 결정이나 반영을 기다리는 요청이 있으면 `conflict`다. 승인자가 보는 가장 빠른 파기 예정은 요청의 감사 행 metadata에 있다.
 - 보존 반영(`HoldExecutions`): 승인을 commit한 뒤 같은 요청 안에서 한 번 해 보고, 남은 것은 10분마다 도는 timer가 잇는다. 승인과 hold는 다른 DB 계정이라 한
   transaction이 아니므로, case를 승인 요청 id로 하나만 만들고 아직 걸지 않은 대상만 50개씩 거는 방법으로 다시 해도 같은 결과가 되게 한다. 풀린 hold는 다시
   걸지 않는다. 끝나면 `consumedAt`을 조건부 UPDATE로 한 번 쓰고 그 쪽만 감사 `RETENTION_HOLD_PLACE`·`RETENTION_HOLD_RELEASE` 행에 반영한 수를 남긴다.
