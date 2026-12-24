@@ -69,7 +69,7 @@ Final subdirectory targets:
 
 - Create/accept/reject/cancel/unmatch paths keep Serializable transaction semantics where the current behavior relies on atomic state convergence.
 - Participant pair, requester/receiver, and active match mutation paths keep advisory lock boundaries to serialize pair/action races.
-- `packages/database/prisma/sql/lockMatchRequestRow.sql` and `packages/database/prisma/sql/lockActiveMatchRow.sql` remain row-lock source-of-truth for request/active-match updates.
+- `packages/database/prisma/sql/lockMatchRequestRow.sql` and `packages/database/prisma/sql/lockActiveMatchRow.sql` remain row-lock source-of-truth for request/active-match updates. `lockActiveMatchRow.sql` also returns the database time read under the match's advisory lock, and unmatch request/cancel write that time, so a later commit never records an earlier time.
 - Accept never holds a request row lock while waiting for a participant lock: it acquires the sorted participant advisory locks before the season-wide pending-request expiry sweep and the request `FOR UPDATE`. The winning accept and request creation update pending requests (the participants' other requests and any season-wide overdue ones), so holding one of those rows while waiting for a participant lock deadlocks.
 - Create/accept/unmatch commands recheck stale state inside the transaction after locks are acquired.
 - ActiveMatch lifecycle event append must happen inside the same Prisma transaction as the state mutation it explains.

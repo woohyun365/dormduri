@@ -9,9 +9,17 @@ export async function acquireActiveMatchLock(tx: Prisma.TransactionClient, activ
   await tx.$queryRawTyped(acquireTransactionAdvisoryLock('active_match_unmatch', activeMatchId));
 }
 
-export async function lockActiveMatchRow(tx: Prisma.TransactionClient, activeMatchId: string) {
-  const rows = await tx.$queryRawTyped(lockActiveMatchRowSql(activeMatchId));
-  if (rows.length === 0) {
+/** Locks the row and returns the database time read under the match's lock (`acquireActiveMatchLock` comes first). */
+export async function lockActiveMatchRow(
+  tx: Prisma.TransactionClient,
+  activeMatchId: string,
+): Promise<Date> {
+  const [row] = await tx.$queryRawTyped(lockActiveMatchRowSql(activeMatchId));
+  if (!row) {
     throw matchesErrors.activeMatchNotFound();
   }
+  if (typeof row.lockedAtEpochSeconds !== 'number' || !Number.isFinite(row.lockedAtEpochSeconds)) {
+    throw new Error('[ActiveMatchLocks] failed to resolve the database time of the lock');
+  }
+  return new Date(row.lockedAtEpochSeconds * 1_000);
 }
