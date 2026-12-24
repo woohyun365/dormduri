@@ -89,7 +89,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 관리자 table은 백오피스 role 둘만 쓰고 사용자 API role 둘(`app_runtime`·`retention_worker`)과 `retention_disclosure`는 권한이 없다.
 
 - `retention_worker`: 메일 outbox `AuthMailOutboxEvent`는 탈퇴 transaction이 그 회원의 대기 중 개정 안내 메일을 끝내는 열과
-  인증 code 메일 행을 90일 뒤 지우는 열만 받는다(id·대상 회원·메일 종류·상태·완료·만료 시각 SELECT, 상태·암호화 사본·완료
+  인증 code 메일 행을 90일 뒤에, 그 회원의 메일 행을 탈퇴한 계정 행과 함께 지우는 열만 받는다(id·대상 회원·메일 종류·상태·완료·만료 시각 SELECT, 상태·암호화 사본·완료
   시각 UPDATE, DELETE). 암호화 사본은 읽지 못한다. 기한 파기는 작업마다 지우기 시작하는 table의 DELETE와 고르는 데 읽는
   meta 열의 SELECT만 받고 본문 열(문의 본문, 신고 상세, 알림 payload, 메모)은 읽지 못한다. 딸린 table의 행은 FK cascade가
   table 소유자 권한으로 지우므로 권한을 주지 않는다. UPDATE가 없는 table은 `FOR UPDATE`로 잠글 수 없어 DELETE 문장이
