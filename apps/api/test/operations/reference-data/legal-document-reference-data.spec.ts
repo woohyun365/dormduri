@@ -714,15 +714,26 @@ describe('legal document reference seed data', () => {
       [...new Set(texts)].filter((text) => count(texts, text) !== count(others, text));
     expect(only(beforeTexts, afterTexts)).toEqual([
       '차단, 신고 접수와 검토 결과 알림, 제재(탈퇴로 제재를 피하려는 재가입 제한 포함), 이의 신청, 문의 처리와 안전한 커뮤니티 운영',
+      expect.stringMatching(
+        /^다른 회원 정보와 분리하고 암호화해 탈퇴 후 3년 보관 후 폐기\. 검토 중인/,
+      ),
       expect.stringContaining('그 계정과 이어진 대화·문의·신고 기록의 보관이 더 남았으면'),
+      expect.stringContaining('대화와 원문을 함께 삭제. 신고·분쟁 대응이나 법령상 보존이'),
     ]);
     expect(only(afterTexts, beforeTexts)).toEqual([
       expect.stringContaining('문의 처리와 답변 안내, 안전한 커뮤니티 운영'),
       '닉네임 검토 기록',
       '금칙어에 걸린 닉네임을 운영자가 확인한 기록(검토 상태, 걸린 시각과 검토를 마친 시각, 걸린 금칙어). 닉네임은 담지 않음',
       '회원이 탈퇴할 때까지 보관하고, 탈퇴하면 바로 삭제',
+      // An operator can hold these two for a report, a dispute, a sanction or the law (OA-R11, DR-R18).
+      expect.stringContaining(
+        '탈퇴 후 3년 보관 후 폐기. 신고·분쟁·제재 대응이나 법령상 보존이 끝나지 않았으면 끝날 때까지 보관. 검토 중인',
+      ),
       expect.stringContaining(
         '그 계정과 이어진 시즌 참여·대화·문의·신고 기록, 제재 등 운영 조치 기록, 분리 보관한 기록이나 재가입 제한용 값의 보관이 더 남았으면',
+      ),
+      expect.stringContaining(
+        '대화와 원문을 함께 삭제. 신고·분쟁·제재 대응이나 법령상 보존이 끝나지 않았으면 끝날 때까지 보관.',
       ),
     ]);
 
@@ -734,6 +745,7 @@ describe('legal document reference seed data', () => {
       '제재 등 운영 조치 기록',
       '분리 보관한 기록',
       '재가입 제한용 값',
+      '신고·분쟁·제재 대응이나 법령상 보존이 끝나지 않은 탈퇴 계정 기록과 대화',
       '답변 안내',
     ]) {
       expect(changeSummary, item).toContain(item);
