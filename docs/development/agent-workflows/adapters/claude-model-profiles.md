@@ -189,6 +189,13 @@ env default → parent 우선순위 외에도 FORCE override·managed 허용 모
 이유만으로 결과를 거부하지 않고, 정확한 판으로 등록한 task만 거부합니다. 모델 값이 없거나 글자가 아니거나 host 표시(`<synthetic>`)뿐이면
 모두 거부합니다.
 
+모델 판을 적는 `expectedResolvedModel`은 선택입니다. 그 판의 결과만 쓸 수 있는 측정(평가·재채점)은 `exactModel: true`를 더하고, 그때는
+다른 모델이 하나라도 있으면 결과가 무효입니다. 하위 agent 모델을 강제한 환경(`CLAUDE_CODE_SUBAGENT_MODEL_FORCE`)도 같은 규칙이라, 정확한
+판과 다를 때만 호출을 거부합니다. 안전 분류기에 걸린 child 요청은 다른 모델로 다시 돌 수 있습니다
+([Model 설정](https://code.claude.com/docs/en/model-config), 저장소 관측 없음).
+
+`knu_reviewer`를 등록한 호출에는 `model`이 없어 역할 정의의 ID로 돌고, 적은 판이 그 ID와 다를 때만 그 계열의 별칭이 들어갑니다.
+
 기록의 `modelUse`는 해석된 모델 `resolvedModel`, 쓴 모델 모두 `modelsUsed`(처음 나온 차례), 등록 때 판을 적었으면 `requestedModel`과,
 해당할 때만 붙는 표시입니다.
 

@@ -26,7 +26,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    `childValue`, 허용 값·뜻·profile 조건은 [분류 field 값 표](./claude-model-profiles.md#분류-field-값과-profile-입장-조건))·`owner`·
    read/write 범위·`acceptance`·`reviewDisposition`·`facts`(각 `confidence` 포함)·`prompt`만 둡니다.
    선택 필드는 `expectedResolvedModel`·`exactModel`·`lifetimeMinutes`·`independentReview`·`recovery`뿐이며 다른 필드는 `unknown-field`로 거부합니다.
-   `expectedResolvedModel`은 요청하는 모델 판, `exactModel: true`는 그 판의 결과만 받는다는 뜻입니다([모델](./claude-code.md#routine-operation)).
+   `expectedResolvedModel`은 요청하는 모델 판, `exactModel: true`는 그 판의 결과만 받는다는 뜻입니다([결과와 observation 경계](./claude-model-profiles.md#결과와-observation-경계)).
    `recovery`는 [Recovery 결속](#recovery-결속)을 따릅니다. Helper는 수명(기본 15분, 최대 30분)·role 파일의 도구 목록·ID를 채워 같은 register를
    호출하고 거부 사유를 policy 사유와 입력 필드까지 그대로 보여 줍니다. Profile을 추론하거나 dispatch를 승인하지 않으며
    출력은 `dispatchAuthorized:false`입니다. 출력과 task 기록(`task.json`의 `record`)의 `requestRisk`(`intake`·`declared`·`belowIntake`)는
