@@ -114,8 +114,6 @@ const NICKNAME_REASON_LABELS: Readonly<Record<string, string>> = {
 
 const ACADEMIC_SOURCE_LABELS: Readonly<Record<string, string>> = {
   USER_SELF: '회원이 바꿈',
-  SUPPORT_OVERRIDE: '문의 처리',
-  POLICY_ENFORCEMENT: '정책 적용',
 };
 
 export const CODE_MAIL_PURPOSE_LABELS: Record<CodeMailRequest['purpose'], string> = {
