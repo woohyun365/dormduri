@@ -3,6 +3,8 @@ import path from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BffRouteContext } from '@/bff/mutation-route';
+import { recheckAnswer, reviewDismissed, termSaved } from '@/ui/__stories__/moderation-fixtures';
+import { codeMail, member } from '@/ui/__stories__/user-fixtures';
 
 /**
  * Every BFF route, the upstream call it makes and what the page gets back (README §3). A new route
@@ -542,6 +544,67 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
       vaultObjects: [],
       unavailable: [],
     },
+  },
+  'users/lookup': {
+    access: 'session',
+    upstream: '/users/lookup',
+    body: { email: 'member-one@example.test', purpose: 'SUPPORT_HANDLING' },
+    upstreamBody: member,
+  },
+  'users/code-mail-lookup': {
+    access: 'session',
+    upstream: '/users/code-mail-lookup',
+    body: { email: 'member-one@example.test', purpose: 'SUPPORT_HANDLING' },
+    upstreamBody: codeMail,
+  },
+  'users/[userId]/sessions/end': {
+    access: 'session',
+    upstream: `/users/${ID}/sessions/end`,
+    body: { reason: 'MEMBER_REQUEST' },
+    upstreamBody: { endedSessionCount: 2 },
+  },
+  'users/[userId]/academic-grants': {
+    access: 'session',
+    upstream: `/users/${ID}/academic-grants`,
+    body: { kind: 'COLLEGE', reason: 'MEMBER_REQUEST' },
+    upstreamBody: { kind: 'COLLEGE' },
+  },
+  'moderation/terms': {
+    access: 'session',
+    upstream: '/moderation/terms',
+    body: {
+      term: '예시금칙어',
+      category: 'BLOCKED_TEXT',
+      matchMode: 'INCLUDES',
+      surface: 'ALL',
+      reason: 'REVIEW_FINDING',
+    },
+    upstreamBody: termSaved,
+  },
+  'moderation/terms/[termId]': {
+    access: 'session',
+    upstream: `/moderation/terms/${ID}`,
+    upstreamMethod: 'PUT',
+    body: {
+      category: 'BLOCKED_TEXT',
+      matchMode: 'INCLUDES',
+      surface: 'ALL',
+      isActive: false,
+      expectedUpdatedAt: NOW,
+      reason: 'FALSE_POSITIVE',
+    },
+    upstreamBody: termSaved,
+  },
+  'moderation/nickname-reviews/recheck': {
+    access: 'session',
+    upstream: '/moderation/nickname-reviews/recheck',
+    upstreamBody: recheckAnswer,
+  },
+  'moderation/nickname-reviews/[itemId]/dismiss': {
+    access: 'session',
+    upstream: `/moderation/nickname-reviews/${ID}/dismiss`,
+    body: { expectedNickname: '예시닉네임' },
+    upstreamBody: reviewDismissed,
   },
 };
 

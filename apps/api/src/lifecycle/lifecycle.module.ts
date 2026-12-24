@@ -11,6 +11,9 @@ import { PrismaModule } from '../platform/database/prisma.module.js';
 import { ProfilesModule } from '../profiles/profiles.module.js';
 import { RetentionModule } from '../retention/retention.module.js';
 import { SeasonParticipantsModule } from '../season-participants/season-participants.module.js';
+import { findAccountDeletionHoldSourcesTx } from '../account-lifecycle/account-deletion/account-deletion-hold-sources.query.js';
+import { createSafetyHoldReleaseRequestTask } from '../social-safety/retention/safety-hold-release-request.task.js';
+import { SAFETY_RECORD_DISPOSAL_TASKS } from '../social-safety/retention/safety-record-disposal.tasks.js';
 import { userBlockDisposalTask } from '../social-safety/blocks/retention/user-block-disposal.task.js';
 import { safetyRetentionRequestTask } from '../social-safety/retention/safety-retention-request.task.js';
 import { SocialSafetyModule } from '../social-safety/social-safety.module.js';
@@ -94,15 +97,20 @@ import { RetentionSweepScheduler } from './retention-sweep.scheduler.js';
       ],
     },
     {
-      // Each data owner hands its disposal tasks over here; auth and support read only the retention contract.
+      // Each data owner hands its disposal tasks over here; auth, support and social-safety read only the retention
+      // contract. Holds are placed before they are released, so a report closed meanwhile is settled in one run.
       provide: RETENTION_SWEEP_TASKS,
       useFactory: (retentionSweep: RetentionSweepPort, authTasks: AuthRetentionDisposalTasks) =>
         buildRetentionSweepTasks(
           retentionSweep,
-          [safetyRetentionRequestTask],
+          [
+            safetyRetentionRequestTask,
+            createSafetyHoldReleaseRequestTask(findAccountDeletionHoldSourcesTx),
+          ],
           [
             ...authTasks.all,
             ...SUPPORT_TICKET_DISPOSAL_TASKS,
+            ...SAFETY_RECORD_DISPOSAL_TASKS,
             userBlockDisposalTask,
             userNotificationDisposalTask,
             // Last: an account row goes once the records above it that name the member are gone.

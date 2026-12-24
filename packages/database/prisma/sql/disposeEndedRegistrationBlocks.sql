@@ -1,7 +1,6 @@
 -- Deletes registration blocks that have ended, with the email hash they kept, and adds the count to today's
--- DataDisposalRecord row in the same statement. A block row is written once and never updated, so the batch takes no row
--- lock (the worker has no UPDATE grant on the table, which a row lock needs); the sweep gate keeps two runs from
--- overlapping. $1 now, $2 limit, $3 task name.
+-- DataDisposalRecord row in the same statement. Only the sweep changes the end of a block, in an earlier step of
+-- the same run, so the batch takes no row lock; the sweep gate keeps two runs from overlapping. $1 now, $2 limit, $3 task name.
 WITH target AS (
   SELECT id, "blockedUntil" AS basis
   FROM "RegistrationBlock"

@@ -239,9 +239,9 @@ export function RetentionRequestsScreen({
   // After an action the action area stays closed until the page reads the request again.
   const [actedRead, setActedRead] = useState<string | null>(null);
 
-  // An opened request shows as opened from the answer.
+  // An opened request shows as opened from the answer, also when it came after another choice.
   const opened = (request: DisclosureRequest): DisclosureRequest =>
-    answer?.requestId === request.id ? { ...request, consumedAt: answer.openedAt } : request;
+    held?.requestId === request.id ? { ...request, consumedAt: held.openedAt } : request;
   const requests = readRequests.map(opened);
   const selected = readSelected && opened(readSelected);
   const selectedKey = selected?.id ?? null;
@@ -263,7 +263,8 @@ export function RetentionRequestsScreen({
   // was taken away. An ended session would turn the page read again into the login page.
   const old =
     !answer &&
-    [readSelected, ...readRequests].some(
+    !sessionEnd &&
+    [selected, ...requests].some(
       (request) => request && !request.consumedAt && wasOpened(request.id),
     );
   useEffect(() => {

@@ -7,6 +7,7 @@ import { ROLE_LABELS } from '@/ui/labels';
 import { StatusBadge } from '@/ui/status';
 import { TextLink } from '@/ui/TextLink';
 import { type OperationsOverview, OperationsSummary } from './OperationsSummary';
+import { SignupFunnel, type SignupFunnels } from './SignupFunnel';
 
 /**
  * The first page of pending requests the home page read: null without the permission to decide them
@@ -145,7 +146,7 @@ function PendingRows({ line }: { readonly line: PendingLine }) {
  * pending access, legal and retained data requests and, for a session with `admin:operations:read`, the operations summary (waiting
  * counts, oldest waits and what is past its threshold; no KPI tiles). A line waits only when there is something to do;
  * otherwise the card says so in one sentence. Without the operations summary (`operations` left out or null) there is
- * no operations card.
+ * no operations card, and without the sign-up steps (`signupFunnels`) no card for them.
  */
 export function HomeDashboard({
   session,
@@ -154,6 +155,7 @@ export function HomeDashboard({
   retentionPending = null,
   holdPending = null,
   operations = null,
+  signupFunnels = null,
 }: {
   readonly session: SessionInfoResponse;
   readonly pending: PendingRequests;
@@ -161,6 +163,7 @@ export function HomeDashboard({
   readonly retentionPending?: PendingRequests;
   readonly holdPending?: PendingRequests;
   readonly operations?: OperationsOverview;
+  readonly signupFunnels?: SignupFunnels;
 }) {
   const recoveryMissing = !session.totpConfirmed || session.recoveryCodesRemaining === 0;
   const lines: readonly PendingLine[] = [
@@ -234,6 +237,7 @@ export function HomeDashboard({
             )}
           </Card>
           {operations === null ? null : <OperationsSummary overview={operations} />}
+          {signupFunnels === null ? null : <SignupFunnel funnels={signupFunnels} />}
         </div>
         <div className="flex flex-col gap-stack">
           <Card id="home-session" title="내 접속">

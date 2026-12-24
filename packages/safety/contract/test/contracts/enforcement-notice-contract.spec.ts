@@ -14,8 +14,8 @@ describe('enforcement notice shared contract', () => {
       enforcementNoticeListResponseSchema.parse({
         items: [
           {
-            id: 'season-participant:participant-1',
-            actionType: 'MATCHING_RESTRICTION',
+            id: 'sanction.sanction-1',
+            actionType: 'CONTENT_RESTRICTION',
             reasonCategory: 'HATE_OR_DISCRIMINATION',
             status: 'ACTIVE',
             seasonLabel: '2026년 2학기',
@@ -28,14 +28,14 @@ describe('enforcement notice shared contract', () => {
         ],
         pageInfo: { hasNextPage: false, nextCursor: null },
       }),
-    ).toMatchObject({ items: [{ actionType: 'MATCHING_RESTRICTION' }] });
+    ).toMatchObject({ items: [{ actionType: 'CONTENT_RESTRICTION' }] });
 
     expect(() =>
       enforcementNoticeListResponseSchema.parse({
         items: [
           {
-            id: 'season-participant:participant-1',
-            actionType: 'MATCHING_RESTRICTION',
+            id: 'sanction.sanction-1',
+            actionType: 'CONTENT_RESTRICTION',
             reasonCategory: 'POLICY_VIOLATION',
             status: 'ACTIVE',
             seasonLabel: '2026년 2학기',

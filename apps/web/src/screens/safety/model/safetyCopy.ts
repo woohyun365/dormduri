@@ -142,10 +142,7 @@ export const reportReasonLabels: Record<ReportReason, string> = {
   OTHER: '기타',
 };
 
-// The sanction ledger writes six kinds, named by the Owner (RP8-Q3). The contract still takes the four kinds of the
-// notices before it; none is written any more, so they share the general word.
-const formerMeasure = '이용 제한 조치';
-
+// The names are the Owner's (RP8-Q3).
 export const measureLabels: Record<EnforcementActionType, string> = {
   FEEDBACK: '프로필 확인 안내',
   WARNING: '경고',
@@ -153,10 +150,6 @@ export const measureLabels: Record<EnforcementActionType, string> = {
   SUSPENSION: '이용 정지',
   PERMANENT_BAN: '영구 이용 정지',
   CONTENT_HIDDEN: '글 가림',
-  MATCHING_RESTRICTION: formerMeasure,
-  CHAT_RESTRICTION: formerMeasure,
-  ACCOUNT_RESTRICTION: formerMeasure,
-  CONTENT_VISIBILITY_RESTRICTION: formerMeasure,
 };
 
 export const measureReasonLabels: Record<EnforcementReasonCategory, string> = {

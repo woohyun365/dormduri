@@ -4,6 +4,16 @@ import {
   THREE_YEARS_DAYS,
 } from '../../../retention/catalogue/retention-periods.js';
 
+/**
+ * The privacy policy revision that announces the block applies from this time. A member who withdrew before it gets no
+ * block by any path.
+ */
+export const REGISTRATION_BLOCK_EFFECTIVE_AT = new Date('2026-12-24T00:00:00+09:00');
+
+export function mayCreateRegistrationBlock(input: { deletedAt: Date; effectiveAt: Date }): boolean {
+  return input.deletedAt.getTime() >= input.effectiveAt.getTime();
+}
+
 export interface SanctionInForce {
   id: string;
   kind: 'SUSPENSION' | 'PERMANENT_BAN';

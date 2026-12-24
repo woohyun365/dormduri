@@ -1,4 +1,6 @@
 import 'server-only';
+import { z } from 'zod';
+import type { PageCursor } from '@repo/shared/backoffice';
 
 export { isUuid, isWordId } from '@/bff/path-ids';
 
@@ -11,6 +13,17 @@ export function flatSearchParams(
       typeof value === 'string' ? [[key, value]] : [],
     ),
   );
+}
+
+const cursorSchema = z.object({
+  beforeTime: z.iso.datetime({ offset: true }),
+  beforeId: z.uuid(),
+});
+
+/** Where the asked page of a list starts. A cursor the screens did not write, or half of one, opens the first page. */
+export function pageCursorOf(params: Record<string, string>): PageCursor | Record<string, never> {
+  const cursor = cursorSchema.safeParse(params);
+  return cursor.success ? cursor.data : {};
 }
 
 export function toSearchParams(

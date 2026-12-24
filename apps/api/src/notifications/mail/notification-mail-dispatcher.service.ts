@@ -58,8 +58,8 @@ export type NotificationMailDispatchResult = Record<NotificationMailOutcome, num
 };
 
 /**
- * Sends the mail copies of support notifications (docs/policies/support-communication.md SC-R5). The outbox row names the
- * notification only: whether the member still wants the mail and the address are read right before each send, and the row is
+ * Sends the mail copies of notifications (docs/policies/notification-inbox.md NI-R17). The outbox row names the
+ * notification only: whether the member takes the mail and the address are read right before each send, and the row is
  * deleted once nothing is left to send. The inbox already has the notification, so a mail that keeps failing is dropped.
  * Delivery is at least once: a send that timed out after the provider took it, or a process that ended before the delete, is
  * sent again. Logs carry the row id, the outcome and the provider message id, never the address or the text.
@@ -206,11 +206,11 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
     return {
       toEmail,
       kind: record.kind,
-      mail: renderNotificationMail({
-        kind: record.kind,
-        payload: record.payload,
-        ticketId: record.targetId,
-      }),
+      mail: renderNotificationMail(
+        record.kind === 'ENFORCEMENT_APPLIED'
+          ? { kind: record.kind }
+          : { kind: record.kind, payload: record.payload, ticketId: record.targetId },
+      ),
       correlationId: event.id,
     };
   }

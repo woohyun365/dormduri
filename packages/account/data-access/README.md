@@ -1,8 +1,8 @@
 # @repo/account-data-access
 
-회원 찾기·상세, 닉네임, 코드 메일과 인증 사건 읽기, 회원 session 모두 끝내기, 학업 변경 기회 열기와 두 API가 함께 쓰는 메일 HMAC 함수를 담은 domain data-access
-library(`type:data-access-api`, `scope:account`)입니다. 읽기 함수, session 끝내기, 학업 변경 기회 열기, 코드 요청 제한의 기본값은 백오피스 API가, HMAC 함수와
-시즌 등록 판정은 두 API가 씁니다. library 이름·type·tag의 기준은 결정 기록
+회원 찾기·상세, 닉네임, 코드 메일과 인증 사건 읽기, 회원 session 모두 끝내기, 학업 변경 기회 열기, 제재에 맞춘 계정 상태 쓰기와 두 API가 함께 쓰는 메일 HMAC 함수를 담은
+domain data-access library(`type:data-access-api`, `scope:account`)입니다. 읽기 함수, session 끝내기, 학업 변경 기회 열기, 계정 상태 쓰기, 코드 요청 제한의 기본값은
+백오피스 API가, HMAC 함수와 시즌 등록 판정은 두 API가 씁니다. library 이름·type·tag의 기준은 결정 기록
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 운영자가 회원 정보를 여는 규칙의
 원본은 [운영자 접근 정책](../../../docs/policies/operator-access.md)(`OA-R12`)입니다.
 
@@ -39,6 +39,10 @@ library(`type:data-access-api`, `scope:account`)입니다. 읽기 함수, sessio
 - `session-end.ts`: `endMemberSessions(tx, …)`가 회원 하나의 끝나지 않은 session을 모두 끝내고 보안 사건, 계정 변경 기록, 실시간 연결을 끊는
   신호를 부르는 쪽 transaction에 씁니다. 없는 회원과 탈퇴한 회원은 `MemberSessionEndError`입니다. 규칙은
   [인증 정책](../../../docs/policies/authentication.md) `AU-R155`·`AU-R163`입니다.
+- `member-restriction.ts`: `applyMemberRestriction(tx, …)`이 진행 중인 제재가 정한 상태로 계정의 `status`·`suspendedUntil`을 맞추고 계정 변경 기록을 씁니다.
+  정지·영구정지면 실시간 연결을 끊는 신호도 보냅니다. session 행은 끝내지 않습니다. 제재 중에는 요청이 모두 거절되고, 제재가 끝나면 만료되지 않은
+  session이 다시 됩니다. 탈퇴한 회원과 이미 그 상태인 회원에게는 쓰지 않습니다. 어떤 상태여야 하는지는 `@repo/safety-data-access`가 셈합니다.
+  `isActiveMember`는 탈퇴하지 않은 회원인지, `findEndedSuspensionUserIds`는 기한이 지났는데 정지로 남은 회원을 봅니다.
 - `session-end-signal.ts`: 신호의 channel 이름과 보내기입니다. 사용자 API가 듣는 channel과 같은 이름인지는
   `apps/api`의 `realtime-listen-connection.service.spec.ts`가 견줍니다.
 - `academic-grant.ts`: `grantAcademicChange(tx, …)`가 회원 하나의 단과대 변경 기회나 출생 연도 정정 기회를 하나 열고 계정 변경 기록을 부르는 쪽
