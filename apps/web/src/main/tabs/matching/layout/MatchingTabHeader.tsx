@@ -13,6 +13,7 @@ const defaultHero: MatchingShellHeroView = {
 
 export function MatchingTabHeader({
   hero = defaultHero,
+  headingId,
   viewer,
   deadlineLabel = null,
   showSeasonResidence = true,
@@ -20,6 +21,7 @@ export function MatchingTabHeader({
   sticky = true,
 }: {
   readonly hero?: MatchingShellHeroView;
+  readonly headingId?: string;
   readonly viewer?: MatchingViewerHeader;
   readonly deadlineLabel?: string | null;
   readonly showSeasonResidence?: boolean;
@@ -30,6 +32,7 @@ export function MatchingTabHeader({
     <MainTabHeaderFrame tone="primary" width="home" sticky={sticky}>
       <PairMatchingIdentityHeader
         hero={hero}
+        headingId={headingId}
         viewer={viewer}
         deadlineLabel={deadlineLabel}
         showSeasonResidence={showSeasonResidence}

@@ -8,12 +8,14 @@ import type { MatchingViewerHeader } from '../../model/matching-viewer-header';
 
 export function PairMatchingIdentityHeader({
   hero,
+  headingId = 'matching-tab-heading',
   viewer,
   deadlineLabel,
   showSeasonResidence,
   onNavigateProfile,
 }: {
   readonly hero: MatchingShellHeroView;
+  readonly headingId?: string;
   readonly viewer?: MatchingViewerHeader;
   readonly deadlineLabel: string | null;
   readonly showSeasonResidence: boolean;
@@ -26,7 +28,7 @@ export function PairMatchingIdentityHeader({
       <div className="mb-4 flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="mb-1 text-sm opacity-90">매칭 현황</p>
-          <h1 id="matching-tab-heading" tabIndex={-1} className="text-2xl font-bold outline-none">
+          <h1 id={headingId} tabIndex={-1} className="text-2xl font-bold outline-none">
             {viewer ? `${viewer.nickname}님` : hero.title}
           </h1>
         </div>
