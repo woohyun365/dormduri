@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'vitest';
 
 import { WEB_TRANSIT } from './compose-contract.mjs';
+import { API_ROUTE_INCLUDE } from './ingress-responses.mjs';
 import {
   checkBurst,
   checkErrorLog,
@@ -383,7 +384,8 @@ test('the realtime proxy snippet passes one fixed path, the caller address it sa
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
   assert.deepEqual(directives, [
-    'set $api_upstream http://api:4000;',
+    'include /etc/nginx/snippets/api-upstream.conf;',
+    'set $api_upstream http://$api_name:4000;',
     'proxy_pass $api_upstream/socket.io/$is_args$args;',
     'proxy_http_version 1.1;',
     'proxy_set_header Upgrade $http_upgrade;',
@@ -743,7 +745,10 @@ test('the private listener accepts only the Web container and loopback and sends
   );
   assert.equal(internal.modifier, '~*');
   assert.match(internal.body, /return 404 '\{"status":"not-found"\}';/u);
-  assert.match(proxyApi, /^set \$api_upstream http:\/\/api:4000;$/mu);
+  assert.match(
+    proxyApi,
+    /^include \/etc\/nginx\/snippets\/api-upstream\.conf;\nset \$api_upstream http:\/\/\$api_name:4000;$/mu,
+  );
   assert.match(proxyApi, /^proxy_pass \$api_upstream;$/mu);
   assert.equal([...proxyApi.matchAll(/^proxy_pass /gmu)].length, 1);
   // Forwarding trust (#1137): only the Web peer reaches this listener, and the Web BFF sends the single client IP the
@@ -876,4 +881,49 @@ test('the smoke error log check rejects request context and lines below alert', 
     checkErrorLog('2026/11/10 [warn] 7#7: an upstream response is buffered\n').problems[0],
     /below alert/u,
   );
+});
+
+// The API name both proxy snippets use: the service name `api`, or the one name the API deploy document writes while two
+// API containers run. Nothing else sets it, and the confirm listener answers from the same snippet without the API.
+test('the API name is the service name or the one the deploy wrote, and only the container itself can ask for it', () => {
+  const directives = (path) =>
+    read(path)
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
+  assert.deepEqual(directives('snippets/api-upstream.conf'), [
+    'set $api_name api;',
+    `include ${API_ROUTE_INCLUDE};`,
+  ]);
+  const files = [
+    'conf.d/dormduri.conf',
+    ...readdirSync(resolve(ingressRoot, 'snippets')).map((name) => `snippets/${name}`),
+  ];
+  assert.deepEqual(
+    files.filter((path) =>
+      directives(path).some((line) => /\bset \$api_name\b|\/run\/dormduri-mode\/api/u.test(line)),
+    ),
+    ['snippets/api-upstream.conf'],
+  );
+  // The host file is one line of the same form, written next to the maintenance flag the ingress already mounts.
+  const rollout = readFileSync(resolve(repoRoot, 'infra/user-host/api/ssm/rollout.sh'), 'utf8');
+  assert.match(rollout, /^upstream_file=\$\{base\}\/mode\/api-upstream\.conf$/mu);
+  assert.match(rollout, /printf 'set \$api_name %s;\\n' "\$1"/u);
+  const compose = readFileSync(resolve(repoRoot, 'infra/user-host/compose.yml'), 'utf8');
+  assert.match(compose, /^\s*- \/opt\/dormduri\/mode:\/run\/dormduri-mode:ro$/mu);
+
+  const confirm = serverBlocks(conf).find((block) => /listen 127\.0\.0\.1:8082;/u.test(block));
+  assert.deepEqual(
+    [...confirm.matchAll(/^\s*listen ([^;]+);/gmu)].map((match) => match[1]),
+    ['127.0.0.1:8082'],
+  );
+  assert.deepEqual(
+    locations(confirm).map((location) => location.path),
+    ['/__ingress/api-upstream', '/'],
+  );
+  assert.match(
+    locations(confirm)[0].body,
+    /^\s*include \/etc\/nginx\/snippets\/api-upstream\.conf;\s*default_type text\/plain;\s*return 200 "api-upstream=\$api_name";\s*$/u,
+  );
+  assert.doesNotMatch(confirm, /proxy_pass|proxy-/u);
 });

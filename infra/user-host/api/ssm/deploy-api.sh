@@ -7,10 +7,10 @@
 # 표준 출력은 SSM 결과로 deploy role에 보이므로 RESULT·단계 줄과 digest만 쓴다. registry 주소·compose 출력은 root 전용
 # host log(/opt/dormduri/state/deploy-api.log)에만 남긴다. secret 값은 어디에도 쓰지 않는다(Secrets Manager → pipe → 0400 파일).
 # 순서(D-AB12): lock → secret 꺼내기·설치 → 메일 설정 확인(새 API image one-off) → Auth 단계 판정 → migrate·reference data·grant·
-# role smoke·auth mail outbox 확인(one-off) → 옛 API 정지 →
-# 새 API 시작 → readiness → host 안 smoke → current 갱신 → 관측(설정 펼침·관측 secret·판 조각으로 관측 container). rollout 전 실패면
-# rollout하지 않는다. rollout 뒤 실패면 직전 API 묶음으로 되돌리고(migration은 되돌리지 않음), 직전이 없으면 API를 내린 채
-# 둔다(private listener는 JSON 503). 관측 단계 실패는 API 결과를 바꾸지 않는다(fail-open, RESULT의 observability=failed).
+# role smoke·auth mail outbox 확인(one-off) → API 바꾸기(rollout.sh: 새 API를 옆에 띄워 넘기는 무중단 전환, 조건이 안 되면 옛
+# API를 먼저 멈추는 옛 순서) → current 갱신 → 옛 API 정지 → 관측(설정 펼침·관측 secret·판 조각으로 관측 container). rollout 전
+# 실패면 rollout하지 않는다. 무중단 전환의 실패는 옛 API를 그대로 두고, 옛 순서의 실패는 직전 API 묶음을 다시 띄운다(migration은
+# 되돌리지 않음). 직전이 없으면 API를 내린 채 둔다(private listener는 JSON 503). 관측 단계 실패는 API 결과를 바꾸지 않는다(fail-open, RESULT의 observability=failed).
 # 종료 코드: 0 성공, 1 실패(rollout 없음·되돌림·API 내림), 2 입력·상태 거부, 75 다른 배포가 실행 중(host lock).
 set -euo pipefail
 umask 022
@@ -67,7 +67,7 @@ obs_secrets=${base}/secrets/observability
 obs_services='prometheus loki alloy alertmanager grafana obs-gateway'
 install -d -m 0700 "${api_state}" "${tools}" "${base}/secrets" "${obs_secrets}"
 install -d -m 0700 "${secrets_root}" "${secret_releases}"
-install -d -m 0755 "${obs_root}"
+install -d -m 0755 "${obs_root}" "${base}/mode"
 # migrate·관측 임시 디렉터리는 단계가 지운다. 실행이 강제로 끊기면(SSM timeout의 kill 등) 남을 수 있으므로, host lock을 잡은
 # 지금 남아 있는 것은 모두 지난 실행의 것이라 먼저 지운다.
 rm -rf "${base}/secrets"/migrate.* "${base}/secrets"/.obs.* "${obs_root}"/.incoming.*
@@ -147,7 +147,11 @@ cleanup_migrate() {
   if [ -n "${migrate_dir}" ]; then rm -rf "${migrate_dir}"; fi
   migrate_dir=''
 }
-cleanup_hook=cleanup_migrate
+finish_run() {
+  cleanup_migrate
+  finish_route
+}
+cleanup_hook=finish_run
 # rollout 전 실패: 이번 secret release·migrate 임시 파일·release 디렉터리를 지우고 끝낸다(지금 API는 그대로 돈다).
 abort() {
   cleanup_migrate
@@ -245,8 +249,7 @@ const check = async () => {
 '
 }
 
-# 기록 하나의 API를 띄운다: 옛 API container를 멈추고 지운 뒤 새 container를 시작한다(D-DB10, sweep·outbox dispatcher가
-# 옛·새 container에서 겹치지 않는다). readiness는 healthcheck(`/health/ready`) 대기이고, 그 뒤 host 안 smoke를 본다.
+# 옛 순서로 기록 하나의 API를 띄운다: 옛 API container를 멈추고 지운 뒤 새 container를 시작한다. readiness는 healthcheck(`/health/ready`) 대기이고, 그 뒤 host 안 smoke를 본다.
 rollout_record() {
   use_api_record "$1" || return 1
   run_compose stop api || true
@@ -258,6 +261,8 @@ stop_api() {
   run_compose stop api || true
   run_compose rm -f api || true
 }
+
+#__API_ROLLOUT__
 
 # 관측(D-AB14, fail-open). 설정 image(FROM scratch, 설정 파일과 관측 image 판 조각)를 `docker create`·`docker cp`로 digest 경로에
 # 펼치고(Owner 2026-11-11), 관측 secret을 그 파일을 읽는 container UID 소유 0400 파일로 쓰고(D-AB7: Slack webhook·Grafana 비밀번호는
@@ -367,17 +372,11 @@ activate_secret() {
   mv -T "${secrets_root}/.current.tmp" "${secrets_root}/current"
 }
 
-# secret release는 current와 그 직전 성공 release 둘만 남긴다(D-AB7, contract minimumRetainedReleases 2). rollback은 남은
-# secret release를 쓰지 않고 지금 값을 다시 꺼낸다. release 기록 디렉터리와 image는 current·previous가 가리키는 것만 둔다.
+# 남길 secret release와 조각은 prune_api_files가 정한다. rollback은 남은 secret release를 쓰지 않고 지금 값을 다시 꺼낸다. image는
+# current·previous가 가리키는 것만 둔다.
 finish_records() {
-  local keep record digest name dir
-  keep=" $(record_get "${api_state}/current" secretRelease || true) ${1:-} "
-  for dir in "${secret_releases}"/*; do
-    [ -d "${dir}" ] || continue
-    case "${keep}" in *" $(basename "${dir}") "*) ;; *) rm -rf "${dir}" ;; esac
-  done
-  prune_release_dirs api "${api_state}/current" "${api_state}/previous"
-  keep=' '
+  local keep=' ' record digest name dir
+  prune_api_files
   for record in "${api_state}/current" "${api_state}/previous"; do
     for name in api api-migrate observability-config; do
       digest=$(record_get "${record}" "${name}" || true)
@@ -397,6 +396,18 @@ finish_records() {
   done
 }
 
+# 옛 API가 그대로 도는 실패(replace_api 1~3)를 끝낸다. 3은 다음 실행의 settle_api가 이어받게 둘 다 남긴다.
+rolling_failed() {
+  case "${rolled}" in
+    1)
+      prune_api_files
+      fail "$1 ${order_note}"
+      ;;
+    2) abort "ingress-route ${order_note}" ;;
+    *) fail "ingress-route ${order_note}" ;;
+  esac
+}
+
 pull_bundle() {
   registry_login || return 1
   docker pull -q "$(ref api "${api}")" >>"${log}" 2>&1 || return 1
@@ -405,6 +416,7 @@ pull_bundle() {
 
 case "${action}" in
   deploy)
+    settle_api "${new_dir}"
     pull_bundle || abort pull
     install_runtime_secret "${new_release}"
     write_api_record "${new_dir}/record" "${new_release}" "${new_dir}/compose.yml" "${new_release}"
@@ -413,13 +425,13 @@ case "${action}" in
     auth_stage || abort auth-stage
     run_migrate
     had_current=0
-    old_secret=''
     if [ -f "${api_state}/current" ]; then
       had_current=1
       cp "${api_state}/current" "${api_state}/.current-before"
-      old_secret=$(record_get "${api_state}/current" secretRelease || true)
     fi
-    if rollout_record "${new_dir}/record"; then
+    rolled=0
+    replace_api "${new_dir}/record" || rolled=$?
+    if [ "${rolled}" = 0 ]; then
       # 세 digest 가운데 하나라도 다르면 다른 묶음이다(관측 설정만 바뀐 배포 포함, 단계 기록의 직전 묶음 계산과 같다).
       if [ "${had_current}" = 1 ] && { [ "$(record_get "${api_state}/.current-before" api)" != "${api}" ] \
         || [ "$(record_get "${api_state}/.current-before" api-migrate)" != "${api_migrate}" ] \
@@ -429,24 +441,29 @@ case "${action}" in
       record_put "${api_state}/current" "${new_dir}/record"
       rm -f "${api_state}/.current-before"
       activate_secret "${new_release}"
+      retire_old_api
       observability_up "${new_release}"
-      finish_records "${old_secret}"
-      say "RESULT=succeeded action=deploy api=${api} apiMigrate=${api_migrate} observabilityConfig=${obs} observability=${obs_status} migrateStarted=${migrate_started}"
+      finish_records
+      say "RESULT=succeeded action=deploy api=${api} apiMigrate=${api_migrate} observabilityConfig=${obs} observability=${obs_status} migrateStarted=${migrate_started} ${order_note}"
       exit 0
     fi
-    # 새 API가 readiness·host 안 smoke를 통과하지 못했다. migration은 되돌리지 않는다. 새 container를 멈춘 뒤에만 그
+    if [ "${rolled}" != 4 ]; then
+      rm -f "${api_state}/.current-before"
+      rolling_failed rolled-back-to-current
+    fi
+    # 옛 순서에서 새 API가 readiness·host 안 smoke를 통과하지 못했다. migration은 되돌리지 않는다. 새 container를 멈춘 뒤에만 그
     # release의 secret·조각을 지운다(조각이 없으면 compose가 멈추지 못한다).
     if [ "${had_current}" = 1 ] && rollout_record "${api_state}/.current-before"; then
       remove_secret_release "${new_release}"
       rm -f "${api_state}/.current-before"
       rm -rf "${new_dir}"
-      fail rolled-back-to-current
+      fail "rolled-back-to-current ${order_note}"
     fi
     stop_api
     remove_secret_release "${new_release}"
     rm -f "${api_state}/.current-before"
     rm -rf "${new_dir}"
-    fail entered-maintenance
+    fail "entered-maintenance ${order_note}"
     ;;
   rollback)
     # 입력 묶음이 host의 previous와 같을 때만 되돌린다. migrate 단계는 다시 돌지 않는다. secret은 지금 값을 다시 꺼내 새
@@ -464,29 +481,33 @@ case "${action}" in
       && ! grep -qs 'AUTH_SIGNUP_MODE:' "$(record_get "${api_state}/previous" fragment)"; then
       fail signup-gate-missing 2
     fi
+    settle_api ''
     pull_bundle || abort pull
     install_runtime_secret "${new_release}"
     rollback_record=${api_state}/.rollback-record
     write_api_record "${rollback_record}" "$(record_get "${api_state}/previous" release)" \
       "$(record_get "${api_state}/previous" fragment)" "${new_release}"
-    old_secret=$(record_get "${api_state}/current" secretRelease || true)
-    if rollout_record "${rollback_record}"; then
+    rolled=0
+    replace_api "${rollback_record}" || rolled=$?
+    if [ "${rolled}" = 0 ]; then
       record_put "${api_state}/current" "${rollback_record}"
       rm -f "${rollback_record}" "${api_state}/previous"
       activate_secret "${new_release}"
+      retire_old_api
       observability_up "${new_release}"
-      finish_records "${old_secret}"
-      say "RESULT=succeeded action=rollback api=${api} apiMigrate=${api_migrate} observabilityConfig=${obs} observability=${obs_status}"
+      finish_records
+      say "RESULT=succeeded action=rollback api=${api} apiMigrate=${api_migrate} observabilityConfig=${obs} observability=${obs_status} ${order_note}"
       exit 0
     fi
     rm -f "${rollback_record}"
+    [ "${rolled}" = 4 ] || rolling_failed rollback-failed-kept-current
     if rollout_record "${api_state}/current"; then
       remove_secret_release "${new_release}"
-      fail rollback-failed-kept-current
+      fail "rollback-failed-kept-current ${order_note}"
     fi
     stop_api
     remove_secret_release "${new_release}"
-    fail entered-maintenance
+    fail "entered-maintenance ${order_note}"
     ;;
   maintenance)
     # API를 내린다. private listener는 JSON 503을 내고 web 묶음과 관측은 건드리지 않는다.
@@ -496,6 +517,7 @@ case "${action}" in
       write_api_record "${new_dir}/record" "${new_release}" "${new_dir}/compose.yml" none
       use_api_record "${new_dir}/record" || fail api-record 2
     fi
+    route_api api || say "WARN ingress-route"
     stop_api
     rm -rf "${new_dir}"
     say "RESULT=succeeded action=maintenance api=${api}"

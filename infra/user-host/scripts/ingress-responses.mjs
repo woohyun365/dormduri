@@ -8,6 +8,9 @@ import { expectedIngressRoutes } from './web-routes.mjs';
 export const INGRESS_RESPONSES_PATH = 'infra/user-host/scripts/ingress-responses.json';
 export const INGRESS_DIRECTORY = 'infra/user-host/ingress';
 const SNIPPET_PREFIX = '/etc/nginx/snippets/';
+// API 배포 document가 container 둘인 동안에만 두는 파일의 glob. `set $api_name <이름>;` 한 줄이라 응답을 만들지 않으므로 펼치지 않는다
+// (쓰는 쪽은 infra/user-host/api/ssm/rollout.sh write_route, ingress-config.test.mjs가 이 줄의 자리를 고정한다).
+export const API_ROUTE_INCLUDE = '/run/dormduri-mode/api-upstream*.conf';
 
 export function loadIngressResponses(repoRoot) {
   return JSON.parse(readFileSync(resolve(repoRoot, INGRESS_RESPONSES_PATH), 'utf8'));
@@ -23,7 +26,7 @@ export function rowPaths(row, routes) {
 }
 
 // nginx 설정 문장을 tree로 읽는다. image의 nginx.conf가 include하는 `conf.d/*.conf`를 이름 순서로 모두 읽고, 주석은 지우고
-// 따옴표 안 문자는 그대로 둔다. `include /etc/nginx/snippets/*.conf`는 그 자리에 snippet 문장을 펼치고, 그 밖의 include는
+// 따옴표 안 문자는 그대로 둔다. `include /etc/nginx/snippets/*.conf`는 그 자리에 snippet 문장을 펼치고, 배포가 쓰는 API 이름 파일(API_ROUTE_INCLUDE) 말고 그 밖의 include는
 // 대조 밖 문장이 생기므로 거부한다. 노드마다 `key`(server·location 경로와 문장)를 두어 어느 행이 그 문장을 읽었는지 셀 수 있게 한다.
 export function readIngressConfig(repoRoot) {
   const directory = resolve(repoRoot, INGRESS_DIRECTORY);
@@ -31,6 +34,7 @@ export function readIngressConfig(repoRoot) {
   const expand = (items, file) =>
     items.flatMap((item) => {
       if (item.name === 'include') {
+        if (item.args.length === 1 && item.args[0] === API_ROUTE_INCLUDE) return [];
         if (!item.args[0]?.startsWith(SNIPPET_PREFIX))
           throw new Error(`${file}: include outside ${SNIPPET_PREFIX}: ${item.args.join(' ')}`);
         const snippet = `snippets/${item.args[0].slice(SNIPPET_PREFIX.length)}`;

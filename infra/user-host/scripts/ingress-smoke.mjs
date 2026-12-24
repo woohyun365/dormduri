@@ -1087,6 +1087,78 @@ function startApiStub({ names, directories, nginxImage }) {
   ]);
 }
 
+// API 배포 document가 보낼 곳을 바꾸는 방법(infra/user-host/api/ssm/rollout.sh route_api)을 실제 nginx에서 본다: 이름 파일 한 줄은
+// reload 때만 읽히고, 확인 listener가 답한 이름의 container로 private listener의 요청이 간다. 확인 listener는 ingress container
+// 밖에서 닿지 않는다.
+async function apiRouteChecks({ names, directories }) {
+  const file = join(directories.mode, 'api-upstream.conf');
+  const confirm = () =>
+    docker(
+      [
+        'exec',
+        names.ingress,
+        'curl',
+        '-s',
+        '-m',
+        '1',
+        'http://127.0.0.1:8082/__ingress/api-upstream',
+      ],
+      { allowFailure: true },
+    ).stdout.trim();
+  const reload = async (expected) => {
+    docker(['exec', names.ingress, 'nginx', '-t']);
+    docker(['exec', names.ingress, 'nginx', '-s', 'reload']);
+    for (let attempt = 0; attempt < 10 && confirm() !== `api-upstream=${expected}`; attempt += 1)
+      await sleep(1000);
+  };
+  const point = (name) => {
+    writeFileSync(file, `set $api_name ${name};\n`);
+    chmodSync(file, 0o644);
+  };
+  const rows = [];
+  const check = (label, actual, expected) =>
+    rows.push({
+      mode: 'serving',
+      scheme: 'loopback',
+      method: '—',
+      path: `API route: ${label}`,
+      status: actual,
+      pass: actual === expected,
+      problems: actual === expected ? [] : [`${actual} != ${expected}`],
+    });
+  const answer = () => {
+    const response = probePrivate(names.web, 'ingress', PRIVATE_LEGAL_PATH);
+    return `${response.status} ${response.body}`;
+  };
+  const reached = '200 {"stub":"api"}';
+  const missing = `${names.api}-missing`;
+  check('default name', confirm(), 'api-upstream=api');
+  point(missing);
+  check('a file alone changes nothing', `${confirm()} ${answer()}`, `api-upstream=api ${reached}`);
+  await reload(missing);
+  check('the written name after a reload', confirm(), `api-upstream=${missing}`);
+  check('requests follow the name', answer(), `503 ${API_UNAVAILABLE.json}`);
+  point(names.api);
+  await reload(names.api);
+  check('a container name', `${confirm()} ${answer()}`, `api-upstream=${names.api} ${reached}`);
+  rmSync(file);
+  check('removing the file keeps the name', confirm(), `api-upstream=${names.api}`);
+  await reload('api');
+  check('the default name again', `${confirm()} ${answer()}`, `api-upstream=api ${reached}`);
+  const outside = docker(
+    [
+      'exec',
+      names.web,
+      'node',
+      '-e',
+      'fetch("http://ingress:8082/__ingress/api-upstream", { signal: AbortSignal.timeout(3000) }).then((response) => console.log(response.status), () => console.log("closed"))',
+    ],
+    { allowFailure: true },
+  ).stdout.trim();
+  check('the confirm listener from another container', outside, 'closed');
+  return rows;
+}
+
 async function privateListenerChecks({ names, directories, nginxImage, ports }) {
   const rows = [];
   const containers = { web: names.web, webPeer: names.webPeer, apiPeer: names.apiPeer };
@@ -1100,6 +1172,7 @@ async function privateListenerChecks({ names, directories, nginxImage, ports }) 
     // API stub을 내리기 직전: ingress resolver가 stub 주소를 이미 알고 있으므로 공개 경로도 바로 닿는다.
     if (changed && testCase.api === 'stopped') {
       rows.push(...(await publicApiChecks(ports)));
+      rows.push(...(await apiRouteChecks({ names, directories })));
       docker(['rm', '-f', names.api], { allowFailure: true });
     }
     api = testCase.api;

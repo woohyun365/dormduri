@@ -2,8 +2,8 @@
 // user host SSM Command document 다섯(schema 2.2)을 만든다: 배포 둘(D-AB11)과 Owner만 보내는 셋(합성 계정 one-off(auth e2e
 // verification D-AEV5), API secret 설치 도구, SES 발신 credential 갱신).
 // - `dormduri-web-deploy`: infra/user-host/ssm/deploy.sh + lib.sh + infra/user-host/compose.yml(web 묶음 조각)
-// - `dormduri-api-deploy`: infra/user-host/api/ssm/deploy-api.sh + 같은 lib.sh + infra/user-host/api/compose.yml(API 묶음
-//   조각). host에 깔린 secret 설치 도구 둘의 sha256을 담아 다르면 멈춘다
+// - `dormduri-api-deploy`: infra/user-host/api/ssm/deploy-api.sh + rollout.sh(API container 바꾸기) + 같은 lib.sh +
+//   infra/user-host/api/compose.yml(API 묶음 조각). host에 깔린 secret 설치 도구 둘의 sha256을 담아 다르면 멈춘다
 // - `dormduri-api-host-tools`: infra/user-host/api/host-tools/host-tools.sh + secret_bundle.py +
 //   apps/api/docker/secret-mount.contract.json(두 파일을 원본 바이트 그대로 host에 설치한다, Owner만 보낸다)
 // - `dormduri-api-synthetic-account`: infra/user-host/api/ssm/synthetic-account.sh + 같은 lib.sh(지금 API 기록의 조각으로
@@ -32,6 +32,7 @@ export const COMPOSE_PATH = 'infra/user-host/compose.yml';
 export const API_DOCUMENT_NAME = 'dormduri-api-deploy';
 export const API_DOCUMENT_PATH = 'infra/user-host/api/ssm/dormduri-api-deploy.json';
 export const API_SCRIPT_PATH = 'infra/user-host/api/ssm/deploy-api.sh';
+export const API_ROLLOUT_PATH = 'infra/user-host/api/ssm/rollout.sh';
 export const API_COMPOSE_PATH = 'infra/user-host/api/compose.yml';
 export const SECRET_BUNDLE_PATH = 'infra/user-host/api/ssm/secret_bundle.py';
 export const SECRET_CONTRACT_PATH = 'apps/api/docker/secret-mount.contract.json';
@@ -113,7 +114,8 @@ export function finish(body, sources) {
   return text;
 }
 
-function documentJson({ description, digests, body }) {
+// `indent`는 생성본 JSON의 들여쓰기다. 본문 줄마다 그 다섯 배의 공백이 크기 한도에 들어가므로 큰 API document는 1을 쓴다.
+function documentJson({ description, digests, body, indent = 2 }) {
   const digest = {
     type: 'String',
     interpolationType: 'ENV_VAR',
@@ -142,7 +144,7 @@ function documentJson({ description, digests, body }) {
       },
     ],
   };
-  const json = `${JSON.stringify(document, null, 2)}\n`;
+  const json = `${JSON.stringify(document, null, indent)}\n`;
   if (Buffer.byteLength(json) > DOCUMENT_SIZE_LIMIT)
     throw new Error(`document is larger than ${DOCUMENT_SIZE_LIMIT} bytes`);
   return json;
@@ -168,8 +170,10 @@ function withToolDigests(body, { secretBundle, contract }) {
   return embed(filled, '__SECRET_CONTRACT_SHA256__', sha256(contract));
 }
 
-export function buildApiDocument({ script, lib, compose, secretBundle, contract }) {
+export function buildApiDocument({ script, lib, rollout = '', compose, secretBundle, contract }) {
   let body = embed(stripCommentLines(script), '#__USER_HOST_LIB__', stripCommentLines(lib));
+  if (rollout) body = embed(body, '#__API_ROLLOUT__', stripCommentLines(rollout));
+  if (body.includes('#__API_ROLLOUT__')) throw new Error('#__API_ROLLOUT__ source is missing');
   body = embed(body, '#__COMPOSE_YML__', stripCommentLines(compose), 'COMPOSE');
   body = withToolDigests(body, { secretBundle, contract });
   return documentJson({
@@ -180,7 +184,8 @@ export function buildApiDocument({ script, lib, compose, secretBundle, contract 
       apiMigrateDigest: 'dormduri/api-migrate image digest (sha256:...)',
       observabilityConfigDigest: 'dormduri/observability-config image digest (sha256:...)',
     },
-    body: finish(body, { script, lib, compose, secretBundle, contract }),
+    body: finish(body, { script, lib, rollout, compose, secretBundle, contract }),
+    indent: 1,
   });
 }
 
@@ -300,6 +305,7 @@ export function readApiSources(repoRoot = defaultRepoRoot) {
   return {
     script: read(repoRoot, API_SCRIPT_PATH),
     lib: read(repoRoot, LIB_PATH),
+    rollout: read(repoRoot, API_ROLLOUT_PATH),
     compose: read(repoRoot, API_COMPOSE_PATH),
     secretBundle: read(repoRoot, SECRET_BUNDLE_PATH),
     contract: read(repoRoot, SECRET_CONTRACT_PATH),
