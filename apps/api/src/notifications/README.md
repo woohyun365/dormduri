@@ -26,6 +26,7 @@
 - `mappers/`: 저장된 알림을 `@repo/notifications-contract`의 `notificationSchema`로 내보내는 projection. 보낸 사람 표시 이름은 members의 표시 이름 relation select(`memberDisplayNameRelationSelect`·`toMemberDisplayName`)로, 문의 제목은 support가 등록한 reader를 `NotificationSubjectReaders`(`NOTIFICATION_SUBJECT_READERS`)로 목록 한 번에 읽는다. 알림 module은 문의 table과 계정 열을 직접 읽지 않고 support를 import하지 않는다.
 - `outbox/`: notification outbox claim/publish/retry persistence and dispatcher orchestration. External domain import 금지. Writer는 대기열 행을 쓴 transaction에서 NOTIFY를 보내고(고정 값, 내용 없음, channel 이름은 `notification-outbox-signal.ts`), dispatcher는 그 신호·LISTEN 연결이 다시 붙은 때·안전망 timer에서 claim한다. 진행 중에 온 신호는 끝난 뒤 한 번 더 claim하고, 한 묶음이 가득 차면 이어서 claim한다. 대기열 행에는 알림 내용이 없어 dispatcher는 claim한 행의 알림을 한 번에 읽어 event를 만들고, 발행이 끝난 행은 지운다(NI-R15). 실패한 행은 재시도 시각이 지난 뒤 다음 claim 때 다시 발행한다. 묶음의 알림을 읽지 못하면 claim한 행마다 실패로 표시하고, 실패 표시 전에 알림과 함께 사라진 행은 건너뛰고 남은 행을 이어 처리한다.
 - `queries/`: notification list/unread/read state query owner and cursor policy.
+- `retention/`: 만들거나 읽은 지 1년이 지난 알림을 지우는 파기 작업(`user-notification-disposal.task.ts`, `docs/policies/data-retention.md` #9). provider가 아닌 상수라 lifecycle이 import한다. 남아 있던 발행·메일 대기열 행은 FK cascade로 함께 지워진다.
 - `realtime/`: `/notifications` namespace gateway와 user room publisher. 연결 인증·한도·user room은 `src/realtime`(realtime platform)이 소유한다.
 
 ## Hard rules
