@@ -5,7 +5,8 @@ import { ensureRetentionCaseTx } from '../../../src/retention/vault/retention-ca
 import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
 
 // A hold that was added to a withdrawn member's anchor covers the rows archived after it, under the same case, so one
-// release ends all of them (data-retention.md DR-R18). The withdrawal's own hold never takes the added one's place.
+// release ends all of them (data-retention.md, the section on legal holds, reports and disputes). The withdrawal's own
+// hold never takes the added one's place.
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
 describe('added hold carry integration', () => {

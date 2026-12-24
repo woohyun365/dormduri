@@ -43,7 +43,8 @@ function hasKeyUnavailableError(row: { lastErrorCode: string | null }) {
 }
 
 /**
- * Cases whose yearly review is due (data-retention.md DR-R18). A release clears the review time, so this reads no hold.
+ * Cases whose yearly review is due (data-retention.md, the section on legal holds, reports and disputes). A release
+ * clears the review time, so this reads no hold.
  */
 export async function countOverdueHoldReviews(
   prisma: RetentionObservabilitySweepInput['prisma'],
