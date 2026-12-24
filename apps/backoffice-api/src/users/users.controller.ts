@@ -1,9 +1,11 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import {
+  backofficeAcademicGrantRequestSchema,
   backofficeCodeMailLookupRequestSchema,
   backofficeUserDetailQuerySchema,
   backofficeUserLookupRequestSchema,
   backofficeUserSessionEndRequestSchema,
+  type BackofficeAcademicGrantRequest,
   type BackofficeCodeMailLookupRequest,
   type BackofficeUserDetailQuery,
   type BackofficeUserLookupRequest,
@@ -63,5 +65,17 @@ export class UsersController {
     @RequestId() requestId: string,
   ) {
     return this.users.endSessions(session, userId, body.reason, requestId);
+  }
+
+  @Post(':userId/academic-grants')
+  @RequirePermission('admin:user:academic-grant', { reauthentication: true })
+  @HttpCode(200)
+  grantAcademicChange(
+    @CurrentSession() session: AdminRequestSession,
+    @Param('userId', UuidParamPipe) userId: string,
+    @Body(new ZodPipe(backofficeAcademicGrantRequestSchema)) body: BackofficeAcademicGrantRequest,
+    @RequestId() requestId: string,
+  ) {
+    return this.users.grantAcademicChange(session, userId, body, requestId);
   }
 }

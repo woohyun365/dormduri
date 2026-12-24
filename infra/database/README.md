@@ -89,15 +89,17 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 관리자 table은 백오피스 role 둘만 쓰고 사용자 API role 둘(`app_runtime`·`retention_worker`)과 `retention_disclosure`는 권한이 없다.
 
 - `retention_worker`: 메일 outbox `AuthMailOutboxEvent`는 탈퇴 transaction이 그 회원의 대기 중 개정 안내 메일을 끝내는 열과
-  인증 code 메일 행을 90일 뒤 지우는 열만 받는다(id·대상 회원·메일 종류·상태·완료·만료 시각 SELECT, 상태·암호화 사본·완료
+  인증 code 메일 행을 90일 뒤에, 그 회원의 메일 행을 탈퇴한 계정 행과 함께 지우는 열만 받는다(id·대상 회원·메일 종류·상태·완료·만료 시각 SELECT, 상태·암호화 사본·완료
   시각 UPDATE, DELETE). 암호화 사본은 읽지 못한다. 기한 파기는 작업마다 지우기 시작하는 table의 DELETE와 고르는 데 읽는
   meta 열의 SELECT만 받고 본문 열(문의 본문, 신고 상세, 알림 payload, 메모)은 읽지 못한다. 딸린 table의 행은 FK cascade가
   table 소유자 권한으로 지우므로 권한을 주지 않는다. UPDATE가 없는 table은 `FOR UPDATE`로 잠글 수 없어 DELETE 문장이
-  기한 조건을 다시 적어 스스로 고른다([data-retention.md](../../docs/policies/data-retention.md)).
+  기한 조건을 다시 적어 스스로 고른다([data-retention.md](../../docs/policies/data-retention.md)). 제재·임시조치 장부(`Sanction`·`ContentMeasure`)도
+  3년 뒤 이 role이 지우고, 재가입 제한 `RegistrationBlock`은 신고가 끝난 뒤 다시 맞추는 열(`reason`·`sanctionId`·`blockedUntil`)만 UPDATE한다.
 - `app_runtime`: 보안 사건·신고 사건·차단 사건·닉네임·학적 변경·시즌 참여·매칭·대화 상태 전이 기록은 SELECT·INSERT만 받는다.
   고치거나 지우는 제품 code는 worker 연결의 탈퇴 archive뿐이다. 공개 FAQ(`SupportFaqArticle`·`SupportFaqPlacement`)는 SELECT만
   받는다. 처음 문안은 migration이 넣고 쓰는 것은 백오피스 API이며 사용자 API는 읽기만 한다. 공지(`GlobalNotice`)도 SELECT만, 회원이 닫은 공지 기록
-  (`NoticeDismissal`)은 SELECT·INSERT만 받는다.
+  (`NoticeDismissal`)은 SELECT·INSERT만 받는다. 금칙어 사전(`ModerationTerm`)도 SELECT만 받는다. 기본 사전은 배포의 reference 단계가 넣고 운영 금칙어는
+  백오피스 API가 쓴다. 닉네임 검토 기록(`NicknameReviewItem`) 권한은 없다. 탈퇴할 때 `retention_worker`가 지운다.
 - `retention_disclosure`: 백오피스 API의 disclosure 연결(`dormduri_backoffice_disclosure`)만 쓴다. `ArchiveJob` 밖 RRPD table을 읽고
   열람 기록을 더한다(append-only). 보존을 걸고 풀려고 case와 hold 둘을 INSERT하고 case의 `reviewDueAt`, hold의 `holdReason`·
   `holdUntil`·`releasedAt`·`releaseReason`, 식별 anchor·보관 객체의 `disposeAfter`(그리고 `updatedAt`)만 UPDATE한다. DELETE와 RRPD 밖
@@ -109,7 +111,8 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   소유하는 콘텐츠인 공지 `GlobalNotice`는 SELECT·INSERT·UPDATE·DELETE(초안을 버릴 때 지움)이고, 회원의 닫기 기록 `NoticeDismissal`
   권한은 없다. 초안에 딸린 닫기 기록은 FK cascade가 table 소유자 권한으로 지운다. 역시 백오피스가 소유하는 FAQ는 글
   `SupportFaqArticle`의 SELECT·INSERT·UPDATE(지우는 기능이 없어 DELETE 없음)와 노출 위치 `SupportFaqPlacement`의
-  SELECT·INSERT·UPDATE·DELETE(위치를 뺄 때 지움)다.
+  SELECT·INSERT·UPDATE·DELETE(위치를 뺄 때 지움)다. 금칙어 사전 `ModerationTerm`은 SELECT·INSERT와 방식·자리·사용 여부·`updatedAt` 열의 UPDATE,
+  닉네임 검토 기록 `NicknameReviewItem`은 SELECT·INSERT와 상태·닫을 때 적는 열의 UPDATE다. 둘 다 DELETE는 없다.
 - `backoffice_retention`: 정리 조건에 쓰는 열만 SELECT(secret·content·identifier 없음), 감사·역할 부여·승인 요청·session·
   challenge·초대·비밀번호 재설정 code DELETE(3년 폐기, 끝난 인증 상태 7일 정리), 비활성 계정 익명화 열(`email`·`displayName`·`anonymizedAt`·
   `updatedAt`)만 UPDATE. INSERT는 없다. 감사 FK `Restrict`는 감사가 가리키는 관리자 계정·승인 요청을, 역할 부여의 FK는 승인
@@ -123,10 +126,24 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   `UserAccount`·`UserDisplayIdentity`·`LoginAttempt`·`AuthSecurityEvent`·`AccountChangeEvent`와 닉네임·학업 변경 기록,
   `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`다. 코드 hash·메일 본문·요청 IP(`requestIpKey`) 열은 열지 않는다. 보안
   기록의 요청 IP·browser hash(`requestIpHash`·`userAgentHash`)·session·metadata와 학업 변경 기록의 단과대·출생 연도 열은 열지 않는다.
-  Prisma는 고르지 않아도 행 `id`를 함께 읽으므로 `id`도 넣는다.
+  Prisma는 고르지 않아도 행 `id`를 함께 읽으므로 `id`도 넣는다. `UserDisplayIdentity.updatedAt`은 닉네임 재검사가 닉네임이 바뀌었는지 볼 때 쓴다.
 - `backoffice_runtime`의 회원 접속 끝내기 권한: `AuthSession`은 끝나지 않은 session을 고르는 열(`id`·`userId`·`revokedAt`·`expiresAt`)의 SELECT와
   종료 시각 열(`revokedAt`·`updatedAt`)의 UPDATE, `AuthSecurityEvent`·`AccountChangeEvent`는 쓰는 열의 INSERT다. token hash와 기기 이름 열은 열지
   않는다.
+- `backoffice_runtime`의 학업 변경 기회 열기 권한: `UserAcademicIdentityChangeAllowance`는 남은 기회 두 열과 `userId`의 SELECT, 새 행의 INSERT, 남은 기회
+  두 열과 `resetReason`·`updatedAt`의 UPDATE이고, 계정 변경 기록은 위의 INSERT를 함께 쓴다. 회원이 시즌에 등록한 적이 있는지와 그 학년도를 보려고
+  `SeasonParticipant`(`id`·`userId`·`seasonId`)·`SeasonParticipantProfileHistory`(`id`·`participantId`·`source`)·`Season`(`id`·`academicYear`)을
+  읽는다. 이 기능은 시즌 프로필 내용을 읽지 않고, 단과대·출생 연도·캠퍼스·성별 열은 열지 않는다.
+- `backoffice_runtime`의 신고 처리 권한(`@repo/safety-data-access`와 백오피스 API `src/reports`가 쓰는 것뿐):
+  - 신고: `ReportCase`는 목록·상세에 쓰는 열의 SELECT와 상태 열(`status`·`reviewStartedAt`·`closedAt`·`resolution`·`updatedAt`)의 UPDATE,
+    `ReportCaseEvent`는 INSERT, 시즌 이름과 종료일은 `Season`의 열 SELECT다.
+  - 제재 장부: `Sanction`은 SELECT·INSERT, `ParticipantVisibilityHold`와 `ContentMeasure`는 SELECT·INSERT와 끝낼 때 쓰는 열의
+    UPDATE(`releasedAt`, `status`·`closedAt`)다. 제재 행은 고치지 않는다.
+  - 신고된 글: `SeasonParticipantProfile`·`SeasonParticipantProfileHistory`의 소개와 `MatchRequest`의 메모는 본문·숨긴 시각 열의 SELECT·UPDATE,
+    소개 사본이 보관소로 옮겨졌는지 보는 `retainedVaultObjectId`·`redactedAt`은 SELECT만,
+    `ConversationMessage`는 본문·상태·시각 열의 SELECT다. 프로필의 다른 내용 열은 열지 않는다.
+  - 회원: `SeasonParticipant`는 숨김·비활성 시각 열, `UserAccount`는 `status`·`suspendedUntil`·`updatedAt`의 UPDATE다. 탈퇴한 피신고인의 보존은 풀지
+    않고 요청 행 `SafetyRetentionRequest`만 INSERT한다. 처리는 `retention_worker`가 한다.
 - 사용자 table은 백오피스 API의 production 호출부가 쓰는 table·열·행동만 `backoffice_runtime`에 더한다. 읽기는 열 단위 SELECT,
   쓰기는 domain 함수가 쓰는 행동과 열 단위 UPDATE이고, 백오피스가 소유하는 콘텐츠 table 밖 DELETE(지우기는 `retention_worker`)와
   append-only 기록 table의 UPDATE·DELETE는 주지 않는다. 행은 `role-grant-matrix.csv`에 더하고 백오피스 정확 목록 test로 고정한다.

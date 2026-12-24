@@ -1,4 +1,14 @@
 export {
+  grantAcademicChange,
+  hasSeasonRegistration,
+  MemberAcademicGrantError,
+  type MemberAcademicGrant,
+  type MemberAcademicGrantClient,
+  type MemberAcademicGrantErrorCode,
+  type MemberAcademicGrantKind,
+  type SeasonRegistrationClient,
+} from './academic-grant.js';
+export {
   countAuthEvents,
   readAuthEventPage,
   readSignupFunnel,
@@ -47,6 +57,19 @@ export {
   type MemberNicknameChange,
   type MemberOverview,
 } from './member-detail.js';
+export {
+  readMemberNicknamePage,
+  readMemberNicknames,
+  type MemberNickname,
+  type MemberNicknameClient,
+} from './member-nicknames.js';
+export {
+  applyMemberRestriction,
+  findEndedSuspensionUserIds,
+  isActiveMember,
+  type MemberRestrictionClient,
+  type MemberRestrictionWrite,
+} from './member-restriction.js';
 export type { NewestFirst } from './newest-first.js';
 export {
   endMemberSessions,

@@ -54,15 +54,16 @@ blacklist는 외부 목록 전체를 그대로 가져오지 않고 서비스 맥
 
 ### term source와 matching
 
-| 항목                 | 정책                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------ |
-| authoritative source | PostgreSQL active `ModerationTerm`                                                         |
-| `REFERENCE`          | 배포용 manifest가 `referenceKey`로 upsert하며 manifest에서 제거된 reference row만 비활성화 |
-| `OPERATIONS`         | 운영자가 추가·관리하는 row. reference seed가 수정하거나 비활성화하지 않음                  |
-| 짧은 영문            | 정상 단어 내부 false positive를 줄이기 위해 `PREFIX` 또는 `EXACT`를 우선                   |
-| 한국어 고신뢰 표현   | 명확한 어근에 한해 `INCLUDES` 사용                                                         |
-| 사용자-facing 오류   | 탐지 term이나 rule을 노출하지 않고 다른 닉네임·문구 입력을 안내                            |
-| cache consistency    | active term은 API 인스턴스의 60초 local cache를 사용하며 DB가 최종 source of truth         |
+| 항목                                 | 정책                                                                                                                                                                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **CS-R1** authoritative source       | PostgreSQL active `ModerationTerm`                                                                                                                                                                                                                |
+| **CS-R2** `REFERENCE`                | 배포용 manifest가 `referenceKey`로 upsert하며 manifest에서 제거된 reference row만 비활성화                                                                                                                                                        |
+| **CS-R3** `OPERATIONS`               | 운영자가 추가·관리하는 row. reference seed가 수정하거나 비활성화하지 않음                                                                                                                                                                         |
+| **CS-R4** 짧은 영문                  | 정상 단어 내부 false positive를 줄이기 위해 `PREFIX` 또는 `EXACT`를 우선                                                                                                                                                                          |
+| **CS-R5** 한국어 고신뢰 표현         | 명확한 어근에 한해 `INCLUDES` 사용                                                                                                                                                                                                                |
+| **CS-R6** 사용자-facing 오류         | 탐지 term이나 rule을 노출하지 않고 다른 닉네임·문구 입력을 안내                                                                                                                                                                                   |
+| **CS-R7** cache consistency          | active term은 API 인스턴스의 60초 local cache를 사용하며 DB가 최종 source of truth                                                                                                                                                                |
+| **CS-R8** 사전 변경 뒤 닉네임 재검사 | 사전을 바꾸면 이미 쓰는 닉네임을 다시 검사해 걸린 회원을 운영자 검토 목록에 올린다. 닉네임을 자동으로 바꾸지 않는다. 운영자가 '문제 없음'으로 닫은 회원은 그 뒤 닉네임을 바꿨거나, 닫을 때 걸리지 않았던 다른 금칙어에 새로 걸릴 때만 다시 올린다 |
 
 ### 맥락 중심 판단 원칙
 
@@ -220,3 +221,4 @@ helper 안내 예시: "건강, 장애, 성적 지향 등 민감한 개인정보�
 | 2026-05-20 | #195 profile field 정리에 맞춰 legacy roommate message field 표현을 제거하고, 공개 텍스트 moderation 대상을 season profile `intro`와 매칭 요청 note 중심으로 정리                | #195              |
 | 2026-06-08 | UGC/social interaction 안전 baseline으로 신고/차단/문의/알림 owner 문서를 연결했다                                                                                               | #196 / #79 / #220 |
 | 2026-07-28 | moderation term을 `REFERENCE`/`OPERATIONS` lifecycle로 분리하고 한국어·영어 고신뢰 금칙어 범주, `PREFIX` matching, mixed-script 구조 선차단과 사용자 오류 비노출 원칙을 명시했다 | #299              |
+| 2026-12-23 | 금칙어 사전 표의 행에 `CS-R1`~`CS-R7`을 붙이고(뜻은 같음), 사전을 바꾼 뒤 닉네임을 다시 검사하는 규칙 `CS-R8`을 더했다(Owner 확인)                                               | #1435             |

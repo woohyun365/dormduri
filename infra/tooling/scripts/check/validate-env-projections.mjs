@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { API_TRANSIT } from '../../../user-host/scripts/compose-contract.mjs';
+import { API_TRANSIT, REALTIME_SITE_ORIGIN } from '../../../user-host/scripts/compose-contract.mjs';
 
 const repoRoot = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const readRepoFile = (path) => readFileSync(resolve(repoRoot, path), 'utf8');
@@ -43,11 +43,14 @@ for (const path of [
   if (
     !/^HTTP_TRUST_PROXY_HOPS=0$/mu.test(example) ||
     !example.split(/\r?\n/u).includes(`HTTP_TRUST_PROXY_CIDRS=${API_TRANSIT.ipRange}`) ||
-    !/^REALTIME_TRUST_PROXY=false$/mu.test(example)
+    !/^REALTIME_TRUST_PROXY=true$/mu.test(example)
   ) {
     failures.push(
-      `${path} must trust only the ingress range of the API transit, never a hop count or Socket.IO proxy`,
+      `${path} must trust only the ingress range of the API transit, for HTTP and the realtime socket, never a hop count`,
     );
+  }
+  if (!example.split(/\r?\n/u).includes(`REALTIME_ALLOWED_ORIGINS=${REALTIME_SITE_ORIGIN}`)) {
+    failures.push(`${path} must accept realtime sockets only from ${REALTIME_SITE_ORIGIN}`);
   }
 }
 const entries = Array.isArray(manifest.entries) ? manifest.entries : [];

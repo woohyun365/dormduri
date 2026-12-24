@@ -59,12 +59,11 @@ export class RequestUnmatchCommand {
     const seasonContext = currentContext.seasonContext;
 
     return this.prisma.runSerializableTransaction(async (tx) => {
-      const synchronizedActiveMatch =
+      const { activeMatch: synchronizedActiveMatch, lockedAt } =
         await this.activeMatchRepository.loadValidatedActiveMatchForUnmatch(
           tx,
           activeMatchId,
           seasonContext,
-          now,
         );
 
       assertUnmatchActorAllowed(synchronizedActiveMatch, participantId, () =>
@@ -79,14 +78,14 @@ export class RequestUnmatchCommand {
         tx,
         synchronizedActiveMatch.id,
         participantId,
-        now,
+        lockedAt,
       );
 
       await this.lifecycleEventWriter.recordUnmatchRequested(tx, {
         activeMatchId: synchronizedActiveMatch.id,
         actorUserId: authUser.id,
         sourceUnmatchRequestId: createdUnmatchRequest.id,
-        occurredAt: now,
+        occurredAt: lockedAt,
         metadata: {
           transitionOwner: 'match.unmatch.request',
           previousStatus: 'ACTIVE',
@@ -111,7 +110,7 @@ export class RequestUnmatchCommand {
             refreshedActiveMatch,
             participantId,
             seasonContext,
-            now,
+            lockedAt,
           ),
         };
       }
@@ -119,20 +118,20 @@ export class RequestUnmatchCommand {
       const endedActiveMatch = await this.activeMatchRepository.fulfillMutualUnmatch(
         tx,
         synchronizedActiveMatch,
-        now,
+        lockedAt,
       );
 
       await this.chatMatchThreadLifecycle.handleActiveMatchUnmatched(
         tx,
         { activeMatchId: synchronizedActiveMatch.id },
-        now,
+        lockedAt,
       );
 
       await this.lifecycleEventWriter.recordUnmatched(tx, {
         activeMatchId: synchronizedActiveMatch.id,
         actorUserId: authUser.id,
         sourceUnmatchRequestId: createdUnmatchRequest.id,
-        occurredAt: now,
+        occurredAt: lockedAt,
         metadata: {
           transitionOwner: 'match.unmatch.mutual',
           previousStatus: 'ACTIVE',
@@ -150,7 +149,7 @@ export class RequestUnmatchCommand {
           endedActiveMatch,
           participantId,
           seasonContext,
-          now,
+          lockedAt,
         ),
       };
     });

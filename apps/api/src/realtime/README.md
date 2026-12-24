@@ -77,7 +77,7 @@
 - 열린 연결을 끊는 때와 재검증 간격: `lifetime/`. 무엇이 session의 끝인지는 auth의 판정 port 구현이 정한다.
 - 새 namespace: 제품 module provider에 `registerRealtimeNamespace(...)`.
 - Realtime ticket 발급·소비(route, DB 행, 판정)와 브라우저 연결 실패 신호 route: auth `realtime-tickets/` owner.
-- 공개 ingress의 socket 경로와 upgrade 전달 설정: [user host README](../../../../infra/user-host/README.md). 공개 경로는 아직 닫혀 있다.
+- 공개 ingress의 socket 경로(`/socket.io/` 하나)와 upgrade 전달 설정: [user host README](../../../../infra/user-host/README.md). 여는·닫는 차례와 운영에서 잴 것: [API 단계 배포](../../../../infra/release/runbooks/api-stage-deploy.md#실시간-socket-경로).
 - Chat realtime thread subscription and message flow: chat realtime owner.
 - Notification realtime delivery and outbox: notifications realtime/outbox owner.
 - Auth session transport and ticket validation: auth sessions/access owner.

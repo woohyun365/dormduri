@@ -10,7 +10,10 @@ import {
   type MatchBlockSideEffectPort,
   type MatchBlockSideEffectResult,
 } from '../../../matches/application/ports/match-block-side-effect.port.js';
-import { BookmarkRepository } from '../../bookmarks/repositories/bookmark.repository.js';
+import {
+  BOOKMARK_BLOCK_SIDE_EFFECT_PORT,
+  type BookmarkBlockSideEffectPort,
+} from '../../../bookmarks/application/ports/bookmark-block-side-effect.port.js';
 
 export interface BlockSideEffectResult {
   removedBookmarkCount: number;
@@ -21,7 +24,8 @@ export interface BlockSideEffectResult {
 @Injectable()
 export class BlockSideEffectService {
   constructor(
-    private readonly bookmarkRepository: BookmarkRepository,
+    @Inject(BOOKMARK_BLOCK_SIDE_EFFECT_PORT)
+    private readonly bookmarkBlockSideEffectPort: BookmarkBlockSideEffectPort,
     @Inject(MATCH_BLOCK_SIDE_EFFECT_PORT)
     private readonly matchBlockSideEffectPort: MatchBlockSideEffectPort,
     @Inject(CHAT_BLOCK_SIDE_EFFECT_PORT)
@@ -36,12 +40,13 @@ export class BlockSideEffectService {
     sourceBlockId: string;
     now: Date;
   }): Promise<BlockSideEffectResult> {
-    const removedBookmarkCount = await this.bookmarkRepository.softDeleteActiveBetweenUsers({
-      client: input.tx,
-      firstUserId: input.blockerUserId,
-      secondUserId: input.blockedUserId,
-      now: input.now,
-    });
+    const removedBookmarkCount =
+      await this.bookmarkBlockSideEffectPort.softDeleteActiveBetweenUsers({
+        client: input.tx,
+        firstUserId: input.blockerUserId,
+        secondUserId: input.blockedUserId,
+        now: input.now,
+      });
     const match = await this.matchBlockSideEffectPort.cancelPendingRequestsForBlock(input.tx, {
       seasonId: input.seasonId,
       blockerUserId: input.blockerUserId,

@@ -118,16 +118,22 @@ describe('identity audit archive payload', () => {
     ]);
   });
 
-  it('학업 신원 보관 payload는 본인 변경 사건만 담고 운영자·승인·신고·조치 id를 담지 않는다', async () => {
+  it('학업 신원 보관 payload는 운영자가 연 기회로 고친 본인 변경 사건만 담고 행위자 id를 담지 않는다', async () => {
     const { prisma } = makePrisma('userAcademicIdentityChangeEvent', [
       {
-        id: 'academic-operator',
+        id: 'academic-granted',
         userId: 'user-a',
         previousCollegeCode: 'CHUNCHEON_ARTS_ENGINEERING',
         nextCollegeCode: 'CHUNCHEON_NURSING',
         previousBirthYear: 2002,
         nextBirthYear: 2003,
-        ...operatorChange,
+        source: 'USER_SELF',
+        reason: 'USER_CORRECTION',
+        actorType: 'USER',
+        actorId: 'user-a',
+        seasonId: null,
+        participantId: null,
+        changedAt: new Date('2026-05-02T00:00:00.000Z'),
       },
     ]);
 
@@ -138,13 +144,13 @@ describe('identity audit archive payload', () => {
     expect(storedPlaintexts()).toEqual([
       {
         schemaVersion: 2,
-        eventId: 'academic-operator',
+        eventId: 'academic-granted',
         previousCollegeCode: 'CHUNCHEON_ARTS_ENGINEERING',
         nextCollegeCode: 'CHUNCHEON_NURSING',
         previousBirthYear: 2002,
         nextBirthYear: 2003,
         changedAt: '2026-05-02T00:00:00.000Z',
-        changedBySubject: false,
+        changedBySubject: true,
       },
     ]);
   });

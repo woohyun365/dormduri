@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { notificationKindSchema } from '@repo/notifications-contract';
+import { notificationKindSchema, notifiedEnforcementSchema } from '@repo/notifications-contract';
 import { NOTIFICATION_OPT_OUT_BY_KIND, notificationChannels } from './delivery-policy.js';
 import { notificationSourceEventKeys } from './source-event-key.js';
 import type { NotificationWriterClient } from './writer.js';
@@ -11,6 +11,9 @@ describe('알림 종류마다 끌 수 있는지와 보낼 채널', () => {
       SUPPORT_TICKET_REPLIED: 'mandatory',
       SUPPORT_TICKET_RESOLVED: 'mandatory',
       REPORT_RECEIVED: 'mandatory',
+      REPORT_RESOLVED: 'mandatory',
+      ENFORCEMENT_APPLIED: 'mandatory',
+      PROFILE_FEEDBACK: 'mandatory',
       CHAT_THREAD_CREATED: 'optional',
     });
   });
@@ -25,7 +28,27 @@ describe('알림 종류마다 끌 수 있는지와 보낼 채널', () => {
       SUPPORT_TICKET_REPLIED: ['INBOX', 'EMAIL'],
       SUPPORT_TICKET_RESOLVED: ['INBOX', 'EMAIL'],
       REPORT_RECEIVED: ['INBOX'],
+      REPORT_RESOLVED: ['INBOX'],
+      ENFORCEMENT_APPLIED: ['INBOX'],
+      PROFILE_FEEDBACK: ['INBOX'],
       CHAT_THREAD_CREATED: ['INBOX'],
+    });
+  });
+
+  it('조치 고지는 로그인할 수 없게 되는 이용 정지와 영구정지만 메일로도 보낸다', () => {
+    expect(
+      Object.fromEntries(
+        notifiedEnforcementSchema.options.map((enforcement) => [
+          enforcement,
+          notificationChannels('ENFORCEMENT_APPLIED', enforcement),
+        ]),
+      ),
+    ).toEqual({
+      WARNING: ['INBOX'],
+      CONTENT_RESTRICTION: ['INBOX'],
+      SUSPENSION: ['INBOX', 'EMAIL'],
+      PERMANENT_BAN: ['INBOX', 'EMAIL'],
+      CONTENT_HIDDEN: ['INBOX'],
     });
   });
 

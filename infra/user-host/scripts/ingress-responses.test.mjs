@@ -1,5 +1,5 @@
 // User host ingress 직접 응답 원본 표(ingress-responses.json)와 그 사본·사실의 대조. nginx 설정, infra/user-host/README.md
-// '경로와 응답' 표, ingress smoke case(INGRESS_SMOKE_CASES·PRIVATE_LISTENER_SMOKE_CASES), Web document host smoke 경로
+// '경로와 응답' 표, ingress smoke case(INGRESS_SMOKE_CASES·PUBLIC_API_SMOKE_CASES·PRIVATE_LISTENER_SMOKE_CASES), Web document host smoke 경로
 // (infra/user-host/ssm/deploy.sh)가 표 행과 다르면 실패한다. nginx 설정의 location·return·error_page·Retry-After 가운데
 // 어느 행도 읽지 않은 것이 있어도 실패한다(표에 없는 직접 응답).
 import assert from 'node:assert/strict';
@@ -16,6 +16,7 @@ import {
   loginRedirect,
   PREVIOUS_COMING_SOON_SEGMENTS,
   PRIVATE_LISTENER_SMOKE_CASES,
+  PUBLIC_API_SMOKE_CASES,
 } from './ingress-smoke.mjs';
 import {
   INGRESS_DIRECTORY,
@@ -175,7 +176,40 @@ function observeConfig() {
     facts.set(id, { retryAfter: null, ...value });
   };
 
-  const proxied = locations(apex).filter((item) => children(item, 'proxy_pass').length);
+  // 공개 host의 전달 location은 가는 곳으로 나눈다: Web(허용 목록)과 API(실시간 socket 하나). 모르는 upstream은 실패다.
+  const passing = locations(apex).filter((item) => children(item, 'proxy_pass').length);
+  const upstreamOf = (item) => {
+    const target = only(children(item, 'proxy_pass'), `${locationOf(item).path} proxy_pass`)
+      .args[0];
+    const match = /^\$(web|api)_upstream(?=[/$])/u.exec(target);
+    assert.ok(match, `${locationOf(item).path}: unknown upstream ${target}`);
+    return match[1];
+  };
+  const proxied = passing.filter((item) => upstreamOf(item) === 'web');
+  const socket = only(
+    passing.filter((item) => upstreamOf(item) === 'api'),
+    'public location that reaches the API',
+  );
+  assert.equal(locationOf(socket).modifier, '=');
+  own(socket, 'socket-api');
+  use(...children(socket, 'proxy_pass'));
+  set('socket-api', { paths: [locationOf(socket).path], status: null, form: 'api' });
+  const socketError = only(children(socket, 'error_page'), 'socket error_page');
+  const socketDown = errorPage(socketError);
+  assert.deepEqual(socketDown.codes, [502, 504]);
+  const socketAnswer = only(
+    locations(apex).filter((item) => locationOf(item).path === socketDown.target),
+    socketDown.target,
+  );
+  const socketReturn = only(children(socketAnswer, 'return'), 'socket unavailable return');
+  use(socketError, socketReturn);
+  own(socketAnswer, 'socket-api-down');
+  set('socket-api-down', {
+    status: Number(socketReturn.args[0]),
+    form: 'json',
+    body: socketReturn.args[1],
+    retryAfter: children(socketAnswer, 'add_header', 'Retry-After')[0]?.args[1] ?? null,
+  });
   for (const [id, modifier] of [
     ['web-exact', '='],
     ['web-prefix', '^~'],
@@ -317,31 +351,21 @@ function observeConfig() {
     }
   }
 
-  // 정확 경로 하나를 JSON '준비 중'으로 닫는 location(실시간 socket). 바깥에서 닿는 정확 location 가운데 직접 return하는 것은
-  // 이것뿐이다(BFF JSON location은 internal).
-  const closedExact = only(
+  // 바깥에서 닿으면서 직접 return하는 정확 location은 끝 slash 없는 socket 경로뿐이고, 답은 없는 경로와 같다(없으면 nginx가 301을 낸다).
+  // 다른 정확 location은 Web이나 API로 가거나 internal(BFF JSON 답)이다.
+  const slashless = only(
     locations(apex).filter(
       (item) =>
         locationOf(item).modifier === '=' &&
         children(item, 'return').length &&
         !children(item, 'internal').length,
     ),
-    'closed exact location',
+    'exact location that answers itself',
   );
-  own(closedExact, 'socket-coming-soon');
-  const closedReturn = only(children(closedExact, 'return'), 'closed exact return');
-  const closedRetryAfter = only(
-    children(closedExact, 'add_header', 'Retry-After'),
-    'closed exact Retry-After',
-  );
-  use(closedReturn, closedRetryAfter);
-  set('socket-coming-soon', {
-    paths: [locationOf(closedExact).path],
-    status: Number(closedReturn.args[0]),
-    form: 'json',
-    body: closedReturn.args[1],
-    retryAfter: closedRetryAfter.args[1],
-  });
+  assert.equal(`${locationOf(slashless).path}/`, locationOf(socket).path);
+  const slashlessReturn = only(children(slashless, 'return'), 'slashless socket return');
+  own(slashless, 'not-found');
+  use(slashlessReturn);
 
   const fallback = only(
     locations(apex).filter((item) => {
@@ -353,6 +377,8 @@ function observeConfig() {
   own(fallback, 'not-found');
   const notFoundReturn = only(children(fallback, 'return'), 'fallback return');
   const notFoundStatus = Number(notFoundReturn.args[0]);
+  assert.deepEqual(slashlessReturn.args, notFoundReturn.args);
+  assert.deepEqual(children(slashless, 'error_page'), []);
   const notFoundPage = only(
     children(apex, 'error_page').filter((item) => errorPage(item).codes.includes(notFoundStatus)),
     'not-found error_page',
@@ -551,6 +577,8 @@ function classifyPublic(testCase) {
     if (testCase.burst && observed.limitedKeys.has(location.key)) return 'rate-limited';
     if (testCase.mode === 'web-down') return bff ? 'bff-web-down' : 'web-down';
   }
+  // 실시간 socket: API stub이 떠 있을 때(PUBLIC_API_SMOKE_CASES) 말고는 smoke에 API가 없다.
+  if (row === 'socket-api' && testCase.api !== 'stub') return 'socket-api-down';
   return row;
 }
 
@@ -568,6 +596,7 @@ function publicCaseProblems(testCase, row) {
     actual === wanted ? [] : [`${label} ${JSON.stringify(actual)} != ${JSON.stringify(wanted)}`];
   if (expect.closed) return same('form', row.form, 'close');
   if (expect.web) return same('form', row.form, 'web');
+  if (expect.api) return same('form', row.form, 'api');
   // Web Proxy의 로그인 redirect: ingress는 Web으로 보내고(행 form web) 307은 Web이 낸다. 그 값은 아래 Web Proxy test가 본다.
   if (expect.webRedirect) return same('form', row.form, 'web');
   if (expect.staticPage)
@@ -728,7 +757,7 @@ test('the common headers rule is what the public servers add and the private lis
 test('every smoke case expects what its table row says and every row except the declared ones has a case', () => {
   const covered = new Set();
   const problems = [];
-  for (const testCase of INGRESS_SMOKE_CASES) {
+  for (const testCase of [...INGRESS_SMOKE_CASES, ...PUBLIC_API_SMOKE_CASES]) {
     const id = classifyPublic(testCase);
     const row = rowById.get(id);
     if (!row) {
@@ -811,11 +840,11 @@ test('every smoke case expects what its table row says and every row except the 
   );
 });
 
-// previousNotFound: a path the previous ingress did not have: the realtime socket this one closes with a JSON coming-soon,
-// and the four safety pages it opens (Owner RP8W-Q3). The external smoke runs after an API deploy, before the ingress of
+// previousNotFound: a path the previous ingress did not have: the four safety pages (Owner RP8W-Q3) and the email finding
+// page (Owner K3-Q9) this one opens. The external smoke runs after an API deploy, before the ingress of
 // the same release, and after a Web rollback, so on those paths alone it takes the not-found page of the table too.
 // Everything else about the response, and every other path, stays strict.
-test('only the realtime socket path and the four safety pages are marked as absent from the previous ingress, and only the external smoke takes their not-found page', () => {
+test('only the four safety pages and the email finding page are marked as absent from the previous ingress, and only the external smoke takes their not-found page', () => {
   const marked = INGRESS_SMOKE_CASES.filter((testCase) => testCase.previousNotFound);
   assert.deepEqual(
     marked.map((testCase) => [testCase.mode, normalizeUri(testCase.path), testCase.previousExpect]),
@@ -824,13 +853,10 @@ test('only the realtime socket path and the four safety pages are marked as abse
       ['serving', '/account/records', undefined],
       ['serving', '/account/records/measures', undefined],
       ['serving', '/account/records/reports', undefined],
-      ['serving', '/socket.io/', undefined],
+      ['serving', '/find-email', undefined],
     ],
   );
-  const socket = marked.at(-1);
-  const pages = marked.slice(0, -1);
-  assert.equal(classifyPublic(socket), 'socket-coming-soon');
-  for (const testCase of pages) assert.equal(classifyPublic(testCase), 'web-exact', testCase.path);
+  for (const testCase of marked) assert.equal(classifyPublic(testCase), 'web-exact', testCase.path);
 
   const common = {
     'x-robots-tag': 'noindex',
@@ -849,35 +875,21 @@ test('only the realtime socket path and the four safety pages are marked as abse
       'content-type': 'text/html; charset=utf-8',
     },
   };
-  const closedRow = rowById.get('socket-coming-soon');
-  const closed = {
-    status: closedRow.status,
-    title: null,
-    body: closedRow.body,
-    headers: {
-      ...common,
-      'content-type': 'application/json',
-      'retry-after': closedRow.retryAfter,
-    },
-  };
   const external = { previousTitleForm: true };
-  assert.deepEqual(checkResponse(socket, closed), []);
-  assert.deepEqual(checkResponse(socket, closed, external), []);
-  assert.deepEqual(checkResponse(socket, notFound, external), []);
-  assert.notDeepEqual(checkResponse(socket, notFound), [], 'the local smoke runs this ingress');
-  assert.notDeepEqual(
-    checkResponse(socket, { ...notFound, status: 200 }, external),
-    [],
-    'the not-found page has to be the not-found answer',
-  );
-  assert.notDeepEqual(
-    checkResponse({ ...socket, previousNotFound: undefined }, notFound, external),
-    [],
-    'the mark is what lets the not-found page pass',
-  );
-  for (const testCase of pages) {
+  for (const testCase of marked) {
     assert.deepEqual(checkResponse(testCase, notFound, external), [], testCase.path);
+    // The local smoke runs this ingress, so it never takes the page.
     assert.notDeepEqual(checkResponse(testCase, notFound), [], testCase.path);
+    assert.notDeepEqual(
+      checkResponse(testCase, { ...notFound, status: 200 }, external),
+      [],
+      `${testCase.path}: the not-found page has to be the not-found answer`,
+    );
+    assert.notDeepEqual(
+      checkResponse({ ...testCase, previousNotFound: undefined }, notFound, external),
+      [],
+      `${testCase.path}: the mark is what lets the not-found page pass`,
+    );
   }
 });
 

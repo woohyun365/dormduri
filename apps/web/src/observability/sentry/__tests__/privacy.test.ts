@@ -53,6 +53,35 @@ describe('Sentry privacy scrub', () => {
     expect(event.contexts).not.toHaveProperty('browser');
   });
 
+  it.each([
+    '/api/auth/recovery-email',
+    '/api/auth/recovery-email/code',
+    '/api/auth/find-email/code',
+    '/api/auth/find-email/verify',
+  ])('%s 요청이 실패한 사건에 주소와 인증 코드를 남기지 않는다', (path) => {
+    const typed = {
+      email: 'roommate@example.com',
+      code: '735190',
+      loginEmail: 'member@kangwon.ac.kr',
+    };
+    const words = JSON.stringify(typed);
+    const event = scrubSentryErrorEvent(
+      {
+        type: undefined,
+        message: words,
+        transaction: `POST ${path}?${words}`,
+        request: { url: `https://app.example.com${path}`, data: words },
+        extra: typed,
+        breadcrumbs: [{ category: 'fetch', data: { url: path, body: words } }],
+        exception: { values: [{ type: 'TypeError', value: words }] },
+      },
+      { originalException: new TypeError(words) },
+    );
+
+    expect(event.exception?.values?.[0]?.type).toBe('TypeError');
+    expect(JSON.stringify(event)).not.toMatch(/roommate|735190|kangwon/);
+  });
+
   it('console과 http breadcrumb는 수집하지 않는다', () => {
     expect(scrubSentryBreadcrumb({ category: 'console', message: 'private' })).toBeNull();
     expect(scrubSentryBreadcrumb({ type: 'http', data: { url: '/private' } })).toBeNull();

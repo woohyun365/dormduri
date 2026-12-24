@@ -69,7 +69,8 @@ describe('the notice list (/notices)', () => {
     fireEvent.click(button('더 보기'));
     expect(await screen.findByRole('alert')).toBeVisible();
     fireEvent.click(button('더 보기'));
-    expect(await link(/공지 b/)).toHaveFocus();
+    const added = await link(/공지 b/);
+    await waitFor(() => expect(added).toHaveFocus());
     expect(screen.getAllByRole('link', { name: /공지 a/ })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
   });
@@ -82,7 +83,8 @@ describe('the notice list (/notices)', () => {
     button('더 보기').focus();
     fireEvent.click(button('더 보기'));
     await waitFor(() => expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull());
-    expect(await link(/공지 b/)).toHaveFocus();
+    const added = await link(/공지 b/);
+    await waitFor(() => expect(added).toHaveFocus());
   });
 
   it('says a list that cannot be read and reads it again', async () => {

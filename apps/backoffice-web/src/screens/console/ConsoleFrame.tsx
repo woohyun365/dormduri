@@ -13,7 +13,8 @@ const MENU_ID = 'console-menu';
 /**
  * The console frame (design guide ③): the light sidebar with the logo and the work-group menu, and the top bar with
  * where the page is, the operator and the logout. From 1024px the sidebar can collapse to icons; the state stays while
- * the operator moves between pages (this frame lives in the console layout) and is never saved. Below 1024px the sidebar
+ * the operator moves between pages (this frame lives in the console layout) and is never saved. In a window lower than the
+ * menu only the menu scrolls: the logo and the collapse button keep their places. Below 1024px the sidebar
  * becomes a top bar with a menu button, and the opened menu shows every name and closes on the next page. The ended
  * session notice has its one place above the page, and the screens below read a closed session's failure after it
  * (result-message.ts). Every link has prefetch={false} (a prefetch would read the API and move the session's activity,
@@ -51,30 +52,38 @@ export function ConsoleFrame({
   const narrow = collapsed;
   return (
     <div className="min-h-screen bg-layer-basement text-fg-neutral lg:flex">
-      <div className="flex items-center justify-between gap-3 border-b border-shell-stroke bg-shell px-4 py-3 lg:hidden">
-        <BrandLogo />
-        <button
-          type="button"
-          aria-expanded={menuOpen}
-          aria-controls={MENU_ID}
-          onClick={() => setMenuOpenAt(menuOpen ? null : pathname)}
-          className="flex items-center gap-2 rounded-control border border-shell-stroke px-3 py-1.5 text-body font-semibold text-shell-fg lg:hidden focus-ring"
-        >
-          <Icon name={menuOpen ? 'close' : 'menu'} className="size-4" />
-          메뉴
-        </button>
-      </div>
+      {/* The narrow top bar is inside the sidebar's landmark, so no part of the frame is outside one. */}
       <aside
-        className={`${menuOpen ? 'flex' : 'hidden'} flex-col border-shell-stroke bg-shell lg:sticky lg:top-0 lg:flex lg:h-screen lg:shrink-0 lg:border-r ${
+        className={`flex flex-col border-shell-stroke bg-shell lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:border-r ${
           narrow ? 'lg:w-16' : 'lg:w-sidebar'
         }`}
       >
+        <div className="flex items-center justify-between gap-3 border-b border-shell-stroke bg-shell px-4 py-3 lg:hidden">
+          <BrandLogo />
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls={MENU_ID}
+            onClick={() => setMenuOpenAt(menuOpen ? null : pathname)}
+            className="flex items-center gap-2 rounded-control border border-shell-stroke px-3 py-1.5 text-body font-semibold text-shell-fg lg:hidden focus-ring"
+          >
+            <Icon name={menuOpen ? 'close' : 'menu'} className="size-4" />
+            메뉴
+          </button>
+        </div>
         <div
-          className={`hidden h-header items-center lg:flex ${narrow ? 'justify-center' : 'px-5'}`}
+          className={`hidden h-header shrink-0 items-center lg:flex ${narrow ? 'justify-center' : 'px-5'}`}
         >
           {narrow ? <BrandMark /> : <BrandLogo />}
         </div>
-        <nav id={MENU_ID} aria-label="백오피스 메뉴" className="flex flex-col gap-5 px-3 py-4">
+        <nav
+          id={MENU_ID}
+          aria-label="백오피스 메뉴"
+          className={`${menuOpen ? 'flex' : 'hidden'} flex-col gap-5 px-3 py-4 lg:relative lg:flex lg:min-h-0 lg:flex-1 lg:scroll-py-4 lg:overflow-y-auto ${
+            // A shown scrollbar would push the icons of the rail aside.
+            narrow ? 'lg:scrollbar-none' : ''
+          }`}
+        >
           {groups.map((group, index) => {
             const headingId = `${MENU_ID}-group-${index}`;
             return (
@@ -125,7 +134,7 @@ export function ConsoleFrame({
             );
           })}
         </nav>
-        <div className="mt-auto hidden border-t border-shell-stroke p-3 lg:block">
+        <div className="hidden shrink-0 border-t border-shell-stroke p-3 lg:block">
           <button
             type="button"
             aria-expanded={!collapsed}

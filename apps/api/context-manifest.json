@@ -26,6 +26,8 @@
         "retention/retention.module.ts",
         "retention/catalogue/**",
         "retention/disposal/**",
+        "retention/requests/**",
+        "retention/registration-blocks/**",
         "retention/archive-jobs/archive-job.types.ts",
         "retention/archive-jobs/archive-job.payload.ts",
         "retention/archive-jobs/archive-job-transition.policy.ts",
@@ -59,6 +61,7 @@
         "auth/auth.module.ts",
         "auth/access/**",
         "auth/application/auth-actor-context*",
+        "profiles/ports/**",
         "account-lifecycle/ports/account-deletion-hold-source.port.ts"
       ]
     },
@@ -80,7 +83,9 @@
         "matches": "matches",
         "chat": "chat",
         "dormitories": "dormitories",
-        "home-dashboard": "home-dashboard"
+        "home-dashboard": "home-dashboard",
+        "public-profiles": "public-profiles",
+        "bookmarks": "bookmarks"
       },
       "public": [
         "chat/chat.module.ts",
@@ -91,7 +96,12 @@
         "season-participants/policies/index.ts",
         "season-participants/public-target-policy/index.ts",
         "seasons/seasons.module.ts",
-        "seasons/ports/**"
+        "seasons/ports/**",
+        "public-profiles/public-profiles.module.ts",
+        "public-profiles/ports/**",
+        "public-profiles/contracts/**",
+        "bookmarks/bookmark.module.ts",
+        "bookmarks/application/ports/**"
       ]
     },
     {
@@ -181,12 +191,6 @@
       "message": "auth 접근 port(auth.module·access·auth-actor-context)만 import합니다."
     },
     {
-      "id": "profile-internals",
-      "from": ["members/**", "account-lifecycle/**"],
-      "to": ["profiles/details/**", "profiles/targets/**", "profiles/mappers/**"],
-      "message": "profiles 밖에서는 profiles 공개 contract만 읽습니다."
-    },
-    {
       "id": "nickname-moderation-owner",
       "from": ["accounts/**", "auth/**", "profiles/**", "members/**"],
       "except": [
@@ -212,8 +216,13 @@
         "*.ts"
       ],
       "to": ["retention/**"],
-      "allow": ["retention/catalogue/**", "retention/disposal/**"],
-      "message": "보존 archive에 넘기는 module만 보존 참여 port를 import합니다. 다른 module은 보존 contract(catalogue·disposal)만 import합니다."
+      "allow": [
+        "retention/catalogue/**",
+        "retention/disposal/**",
+        "retention/requests/**",
+        "retention/registration-blocks/**"
+      ],
+      "message": "보존 archive에 넘기는 module만 보존 참여 port를 import합니다. 다른 module은 보존 contract(catalogue·disposal·requests·registration-blocks)만 import합니다."
     },
     {
       "id": "account-deletion-hold-source-port",

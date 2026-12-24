@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { resolveIntegrationCaseOwners } from '../_support/integration-case-owners.js';
 import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { ProfilesService } from '../../../src/profiles/application/profiles.service.js';
+import { ProfilesService } from '../../../src/public-profiles/application/profiles.service.js';
 import { RoommateSearchService } from '../../../src/roommate-search/application/roommate-search.service.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import { expectPrismaQueryBudget } from '../_support/integration-query-budget.js';

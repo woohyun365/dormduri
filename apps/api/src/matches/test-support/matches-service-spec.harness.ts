@@ -335,7 +335,9 @@ function createMatchesServiceSpecHarnessImpl() {
     prisma.matchRequest.findMany.mockResolvedValue([]);
     prisma.matchRequest.updateMany.mockResolvedValue({ count: 0 });
     txQueryRaw.mockResolvedValue([{ id: 'lock-row' }]);
-    txQueryRawTyped.mockResolvedValue([{ lockAcquired: null }]);
+    txQueryRawTyped.mockResolvedValue([
+      { lockAcquired: null, lockedAtEpochSeconds: Date.parse('2026-02-10T03:00:00.000Z') / 1_000 },
+    ]);
     txMatchRequestFindFirst.mockResolvedValue(null);
     txMatchRequestCount.mockResolvedValue(0);
     txMatchRequestCreate.mockResolvedValue({

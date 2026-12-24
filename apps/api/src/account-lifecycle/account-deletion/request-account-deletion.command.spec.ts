@@ -188,6 +188,9 @@ function makeAcceptedPathTx(
       upsert: vi.fn().mockResolvedValue({ id: 'hold-1' }),
       findMany: vi.fn().mockResolvedValue([]),
     },
+    registrationBlock: {
+      create: vi.fn().mockResolvedValue({ id: 'block-1' }),
+    },
     seasonParticipantProfileHistory: {
       findMany: vi.fn().mockResolvedValue([]),
     },
@@ -227,6 +230,9 @@ function makeAcceptedPathTx(
     noticeDismissal: {
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    nicknameReviewItem: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
     seasonParticipantProfile: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -237,7 +243,10 @@ function makeAcceptedPathTx(
     reportCase: {
       findFirst: vi.fn().mockResolvedValue(holdSources.report ?? null),
     },
-    sanction: { findFirst: vi.fn().mockResolvedValue(null) },
+    sanction: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     contentMeasure: { findFirst: vi.fn().mockResolvedValue(null) },
     seasonParticipant: {
       findUnique: vi.fn(),
@@ -504,6 +513,9 @@ describe('createRequestAccountDeletionCommand', () => {
     expect(tx.noticeDismissal.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'user-1' },
     });
+    expect(tx.nicknameReviewItem.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+    });
 
     const [[profileUpdateArgs]] = tx.seasonParticipantProfile.updateMany.mock.calls as [
       [SeasonParticipantProfileUpdateArgs],
@@ -616,6 +628,29 @@ describe('createRequestAccountDeletionCommand', () => {
       [{ data: { reason: string } }],
     ];
     expect(disputeCaseArgs.data.reason).toBe('DISPUTE_RESPONSE');
+  });
+
+  it('열린 신고가 있으면 재가입 제한 행을 이메일 hash로 쓰고, 없으면 쓰지 않는다', async () => {
+    const reported = makeAcceptedPathTx({ report: { id: 'report-1' } });
+    await makeDeps({ tx: reported }).command.requestAccountDeletion('user-1', {
+      password: 'Pass1234',
+    });
+    const [[blockArgs]] = reported.registrationBlock.create.mock.calls as [
+      [{ data: Record<string, unknown> }],
+    ];
+    expect(blockArgs.data).toMatchObject({
+      withdrawnUserId: 'user-1',
+      reason: 'PENDING_DECISION',
+      sanctionId: null,
+      blockedUntil: new Date(NOW.getTime() + 365 * 3 * 24 * 60 * 60 * 1_000),
+    });
+    expect(JSON.stringify(blockArgs.data)).not.toContain('@');
+
+    const plain = makeAcceptedPathTx();
+    await makeDeps({ tx: plain }).command.requestAccountDeletion('user-1', {
+      password: 'Pass1234',
+    });
+    expect(plain.registrationBlock.create).not.toHaveBeenCalled();
   });
 });
 

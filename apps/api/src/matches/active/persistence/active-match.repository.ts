@@ -31,8 +31,8 @@ export class ActiveMatchRepository {
     await acquireActiveMatchLock(tx, activeMatchId);
   }
 
-  async lockActiveMatchRow(tx: Prisma.TransactionClient, activeMatchId: string) {
-    await lockActiveMatchRow(tx, activeMatchId);
+  async lockActiveMatchRow(tx: Prisma.TransactionClient, activeMatchId: string): Promise<Date> {
+    return lockActiveMatchRow(tx, activeMatchId);
   }
 
   async lockAndFindActiveMatch(
@@ -96,35 +96,37 @@ export class ActiveMatchRepository {
     return refreshed;
   }
 
+  /**
+   * Locks the match and checks that its unmatch window is open. The command writes `lockedAt`, the time read under the
+   * lock, as the time of its rows and events: a time read before the lock can be earlier than what the other
+   * participant's request, committed during the wait, wrote (#702).
+   */
   async loadValidatedActiveMatchForUnmatch(
     tx: Prisma.TransactionClient,
     activeMatchId: string,
     seasonContext: CurrentSeasonContext,
-    now: Date,
-  ): Promise<ActiveMatchCommandRecord> {
-    const activeMatch = await this.lockAndFindActiveMatch(tx, activeMatchId);
-
-    if (!activeMatch) {
-      throw matchesErrors.activeMatchNotFound();
-    }
+  ): Promise<{ activeMatch: ActiveMatchCommandRecord; lockedAt: Date }> {
+    await this.acquireActiveMatchLock(tx, activeMatchId);
+    const lockedAt = await this.lockActiveMatchRow(tx, activeMatchId);
+    const activeMatch = await this.reloadActiveMatchOrThrow(tx, activeMatchId);
 
     const synchronizedActiveMatch = await this.synchronizePendingUnmatchRequests(
       tx,
       activeMatch,
       seasonContext,
-      now,
+      lockedAt,
     );
 
     assertCurrentSeasonActiveMatch(synchronizedActiveMatch, seasonContext.season.id, () =>
       matchesErrors.unmatchRequestNotAllowed(),
     );
-    assertUnmatchWindowOpen(synchronizedActiveMatch, seasonContext, now, () =>
+    assertUnmatchWindowOpen(synchronizedActiveMatch, seasonContext, lockedAt, () =>
       matchesErrors.unmatchRequestNotAllowed(
         '매칭 취소는 같은 기숙사의 roomSelectionDate 전까지만 요청할 수 있습니다.',
       ),
     );
 
-    return synchronizedActiveMatch;
+    return { activeMatch: synchronizedActiveMatch, lockedAt };
   }
 
   async createPendingUnmatchRequest(

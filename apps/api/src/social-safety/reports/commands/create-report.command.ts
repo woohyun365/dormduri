@@ -28,6 +28,10 @@ import {
 } from '../repositories/report.repository.js';
 import { ReportTargetContextResolver } from '../resolvers/report-target-context.resolver.js';
 import { ReportRetentionReferenceService } from '../retention/report-retention-reference.service.js';
+import { requestHoldForWithdrawnTargetTx } from '../../retention/safety-retention-request.repository.js';
+
+/** One more try for a report that lost to an open one which then closed before it could be read. */
+const INTAKE_ATTEMPTS = 2;
 
 interface IntakeResult {
   report: ReportCaseRecord;
@@ -79,139 +83,155 @@ export class CreateReportCommand {
     request: CreateReportRequest,
     now: Date,
   ): Promise<IntakeResult> {
-    try {
-      return await this.prisma.runSerializableTransaction(async (tx) => {
-        const target = await this.targetResolver.resolve({
-          authUser,
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.receiveReport(authUser, request, now);
+      } catch (error) {
+        if (!isUniqueConstraintError(error)) {
+          throw error;
+        }
+        const existing = await this.repository.findOpenCase({
+          reporterUserId: authUser.id,
           targetType: request.targetType,
           targetId: request.targetId,
-          client: tx,
-        });
-        const existing = await this.repository.findOpenCase({
-          client: tx,
-          reporterUserId: authUser.id,
-          targetType: target.targetType,
-          targetId: target.targetId,
           reason: request.reason,
         });
         if (existing) {
-          await this.repository.appendEvent({
-            client: tx,
-            reportCaseId: existing.id,
-            actorUserId: authUser.id,
-            eventType: 'REPORT_REPLAYED',
-            metadata: {
-              targetType: request.targetType,
-              targetId: request.targetId,
-              reason: request.reason,
-            },
-            now,
-          });
           return { report: existing, received: false };
         }
-        await this.assertWithinRateLimit({ client: tx, reporterUserId: authUser.id, now });
+        if (attempt === INTAKE_ATTEMPTS) {
+          throw error;
+        }
+      }
+    }
+  }
 
-        const evidenceAttachmentIds = request.evidenceAttachmentIds ?? [];
-        const evidenceAttachmentPolicy = resolveReportAttachmentPolicy(evidenceAttachmentIds);
-        const report = await this.repository.create({
+  private receiveReport(
+    authUser: AuthenticatedUserContext,
+    request: CreateReportRequest,
+    now: Date,
+  ): Promise<IntakeResult> {
+    return this.prisma.runSerializableTransaction(async (tx) => {
+      const target = await this.targetResolver.resolve({
+        authUser,
+        targetType: request.targetType,
+        targetId: request.targetId,
+        client: tx,
+      });
+      const existing = await this.repository.findOpenCase({
+        client: tx,
+        reporterUserId: authUser.id,
+        targetType: target.targetType,
+        targetId: target.targetId,
+        reason: request.reason,
+      });
+      if (existing) {
+        await this.repository.appendEvent({
           client: tx,
-          reporterUserId: authUser.id,
-          targetType: target.targetType,
-          targetId: target.targetId,
-          targetUserId: target.targetUserId,
-          targetParticipantId: target.targetParticipantId,
-          targetThreadId: target.targetThreadId,
-          targetMessageId: target.targetMessageId,
-          targetMatchRequestId: target.targetMatchRequestId,
-          seasonId: target.seasonId,
-          reason: request.reason,
-          riskTier: resolveReportRiskTier(request.reason),
-          status: target.status,
-          detail: request.detail ?? null,
-          evidenceAttachmentIds,
-          evidenceAttachmentPolicy,
-          optionalBlockRequested: request.optionalAction === 'BLOCK_TARGET',
-          falseReportDisclaimerAcceptedAt: now,
-          targetSnapshot: target.snapshot,
+          reportCaseId: existing.id,
+          actorUserId: authUser.id,
+          eventType: 'REPORT_REPLAYED',
+          metadata: {
+            targetType: request.targetType,
+            targetId: request.targetId,
+            reason: request.reason,
+          },
           now,
         });
+        return { report: existing, received: false };
+      }
+      await this.assertWithinRateLimit({ client: tx, reporterUserId: authUser.id, now });
 
+      const evidenceAttachmentIds = request.evidenceAttachmentIds ?? [];
+      const evidenceAttachmentPolicy = resolveReportAttachmentPolicy(evidenceAttachmentIds);
+      const report = await this.repository.create({
+        client: tx,
+        reporterUserId: authUser.id,
+        targetType: target.targetType,
+        targetId: target.targetId,
+        targetUserId: target.targetUserId,
+        targetParticipantId: target.targetParticipantId,
+        targetThreadId: target.targetThreadId,
+        targetMessageId: target.targetMessageId,
+        targetMatchRequestId: target.targetMatchRequestId,
+        seasonId: target.seasonId,
+        reason: request.reason,
+        riskTier: resolveReportRiskTier(request.reason),
+        status: target.status,
+        detail: request.detail ?? null,
+        evidenceAttachmentIds,
+        evidenceAttachmentPolicy,
+        optionalBlockRequested: request.optionalAction === 'BLOCK_TARGET',
+        falseReportDisclaimerAcceptedAt: now,
+        targetSnapshot: target.snapshot,
+        now,
+      });
+
+      await this.repository.appendEvent({
+        client: tx,
+        reportCaseId: report.id,
+        actorUserId: authUser.id,
+        eventType: 'REPORT_SUBMITTED',
+        metadata: {
+          targetType: report.targetType,
+          targetId: report.targetId,
+          reason: report.reason,
+          riskTier: report.riskTier,
+        },
+        now,
+      });
+
+      if (evidenceAttachmentPolicy === REPORT_ATTACHMENT_POLICY_UNVERIFIED_POINTERS) {
         await this.repository.appendEvent({
           client: tx,
           reportCaseId: report.id,
           actorUserId: authUser.id,
-          eventType: 'REPORT_SUBMITTED',
-          metadata: {
-            targetType: report.targetType,
-            targetId: report.targetId,
-            reason: report.reason,
-            riskTier: report.riskTier,
-          },
+          eventType: 'UNVERIFIED_ATTACHMENT_POINTERS_RECORDED',
+          metadata: { evidenceAttachmentIds },
           now,
         });
-
-        if (evidenceAttachmentPolicy === REPORT_ATTACHMENT_POLICY_UNVERIFIED_POINTERS) {
-          await this.repository.appendEvent({
-            client: tx,
-            reportCaseId: report.id,
-            actorUserId: authUser.id,
-            eventType: 'UNVERIFIED_ATTACHMENT_POINTERS_RECORDED',
-            metadata: { evidenceAttachmentIds },
-            now,
-          });
-        }
-
-        const retention = await this.retentionReferenceService.appendReportReference(tx, {
-          reportCaseId: report.id,
-          reporterUserId: authUser.id,
-          occurredAt: now,
-        });
-        await this.repository.appendEvent({
-          client: tx,
-          reportCaseId: report.id,
-          actorUserId: null,
-          actorType: 'SYSTEM',
-          eventType: 'RETENTION_REFERENCE_RECORDED',
-          metadata: retention,
-          now,
-        });
-
-        const receipt = await this.notificationService.appendReporterReceipt(tx, {
-          reportCaseId: report.id,
-          reporterUserId: authUser.id,
-          occurredAt: now,
-        });
-        await this.repository.appendEvent({
-          client: tx,
-          reportCaseId: report.id,
-          actorUserId: null,
-          actorType: 'SYSTEM',
-          eventType: 'REPORT_RECEIPT_NOTIFICATION_QUEUED',
-          metadata: {
-            notificationId: receipt.notificationId,
-            created: receipt.created,
-          },
-          now,
-        });
-
-        return { report, received: true };
-      });
-    } catch (error) {
-      if (!isUniqueConstraintError(error)) {
-        throw error;
       }
 
-      const existing = await this.repository.findOpenCase({
+      const retention = await this.retentionReferenceService.appendReportReference(tx, {
+        reportCaseId: report.id,
         reporterUserId: authUser.id,
-        targetType: request.targetType,
-        targetId: request.targetId,
-        reason: request.reason,
+        occurredAt: now,
       });
-      if (!existing) {
-        throw error;
-      }
-      return { report: existing, received: false };
-    }
+      await this.repository.appendEvent({
+        client: tx,
+        reportCaseId: report.id,
+        actorUserId: null,
+        actorType: 'SYSTEM',
+        eventType: 'RETENTION_REFERENCE_RECORDED',
+        metadata: retention,
+        now,
+      });
+      await requestHoldForWithdrawnTargetTx(tx, {
+        reportCaseId: report.id,
+        targetUserId: report.targetUserId,
+        requestedAt: now,
+      });
+
+      const receipt = await this.notificationService.appendReporterReceipt(tx, {
+        reportCaseId: report.id,
+        reporterUserId: authUser.id,
+        occurredAt: now,
+      });
+      await this.repository.appendEvent({
+        client: tx,
+        reportCaseId: report.id,
+        actorUserId: null,
+        actorType: 'SYSTEM',
+        eventType: 'REPORT_RECEIPT_NOTIFICATION_QUEUED',
+        metadata: {
+          notificationId: receipt.notificationId,
+          created: receipt.created,
+        },
+        now,
+      });
+
+      return { report, received: true };
+    });
   }
 
   // The count and the INSERT meet in one Serializable transaction: of two reports the same member sends at once, one

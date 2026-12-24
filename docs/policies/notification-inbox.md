@@ -26,7 +26,7 @@
 | -------------------------------------------- | ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | chat thread created                          | chat                                 | 알림 writer(`packages/notifications/data-access`) | 대화방 / 시각                                                                                    |
 | match request / active match notice          | matching                             | 알림 writer(`packages/notifications/data-access`) | 매칭 요청 또는 확정 매칭 / season id, occurredAt                                                 |
-| report receipt / status / enforcement notice | social-safety / incident-enforcement | 알림 writer(`packages/notifications/data-access`) | 신고·문의·제재 고지 / 접수는 상태·시각, status category, coarse result code, generic reason code |
+| report receipt / status / enforcement notice | social-safety / incident-enforcement | 알림 writer(`packages/notifications/data-access`) | 신고·조치 상세 / 신고는 상태·결과·시각, 조치는 종류·사유 분류·시각, 프로필 안내는 사유 분류·시각 |
 | support ticket update                        | support                              | 알림 writer(`packages/notifications/data-access`) | 문의 / 상태·분류·시각, action code                                                               |
 | season lifecycle notice                      | seasons/lifecycle                    | 알림 writer(`packages/notifications/data-access`) | 시즌 / campus/dormitory id, notice kind, deadline                                                |
 | system notice                                | operations/system                    | 알림 writer(`packages/notifications/data-access`) | 공지 / title key, severity                                                                       |
@@ -36,9 +36,9 @@ Notification writer는 durable `UserNotification` row와 outbox append를 같은
 ## 알림 한 건의 모양
 
 - **NI-R11** 알림 한 건은 한 회원이 받은 알림 하나다. 받은 회원의 계정이 지워지면 그 알림도 지운다. 보낸 회원의 계정이 지워져도 받은 회원의 알림은 남는다.
-- **NI-R12** 보낸 사람은 회원·운영팀·서비스 중 하나다. 문의·신고 접수 안내는 서비스(`돔두리`), 문의 답변·해결은 운영팀(`돔두리 운영팀`), 채팅 시작은 상대 회원이 보낸다. 화면에는 보낸 사람의 종류와 표시 이름만 주고 회원 id는 주지 않는다. 보낸 회원이 탈퇴했거나 계정이 지워졌으면 탈퇴 표시를 쓴다.
-- **NI-R13** 한 사건은 한 회원에게 알림 하나만 남긴다. 사건은 문의 접수, 답변 하나, 문의가 해결되거나 닫힌 한 번, 신고 접수, 대화방 시작이다. 해결된 문의가 다시 열렸다가 또 해결되면 새 알림이 생기고, 이미 해결된 문의를 다시 해결해도 알림은 늘지 않는다. 해결되거나 추가 정보를 요청한 뒤 14일 동안 회원 글이 없어 저절로 닫힌 문의는 알림을 남기지 않고, 닫힌 상태는 내 문의에서 보인다.
-- **NI-R14** 알림을 누르면 가는 곳은 종류마다 하나(문의·신고·대화방)로 정해져 있고 그 id는 이동 대상에만 둔다. 가는 곳이 지워져도 알림은 남는다. payload에는 상태·분류·시각만 두고 회원 id, 대상 id, 제목, 본문을 넣지 않는다. 문의 알림은 읽을 때 본인 문의의 제목을 붙인다.
+- **NI-R12** 보낸 사람은 회원·운영팀·서비스 중 하나다. 문의·신고 접수 안내는 서비스(`돔두리`), 문의 답변·해결, 신고 결과, 조치 고지, 프로필 안내는 운영팀(`돔두리 운영팀`), 채팅 시작은 상대 회원이 보낸다. 화면에는 보낸 사람의 종류와 표시 이름만 주고 회원 id는 주지 않는다. 보낸 회원이 탈퇴했거나 계정이 지워졌으면 탈퇴 표시를 쓴다.
+- **NI-R13** 한 사건은 한 회원에게 알림 하나만 남긴다. 사건은 문의 접수, 답변 하나, 문의가 해결되거나 닫힌 한 번, 신고 접수, 신고가 끝난 한 번, 조치 하나, 대화방 시작이다. 프로필 안내도 조치 하나로 센다. 해결된 문의가 다시 열렸다가 또 해결되면 새 알림이 생기고, 이미 해결된 문의를 다시 해결해도 알림은 늘지 않는다. 해결되거나 추가 정보를 요청한 뒤 14일 동안 회원 글이 없어 저절로 닫힌 문의는 알림을 남기지 않고, 닫힌 상태는 내 문의에서 보인다.
+- **NI-R14** 알림을 누르면 가는 곳은 종류마다 하나(문의·신고·조치 상세·대화방)로 정해져 있고 그 id는 이동 대상에만 둔다. 가는 곳이 지워져도 알림은 남는다. payload에는 상태·분류·시각만 두고 회원 id, 대상 id, 제목, 본문을 넣지 않는다. 문의 알림은 읽을 때 본인 문의의 제목을 붙인다.
 - **NI-R15** 발행 대기열 행에는 알림 id와 발행 상태·시도 횟수·오류만 두고 알림 내용을 복사하지 않는다. 발행할 때 알림 행에서 event를 만들고, 발행이 끝나면 대기열 행을 지운다.
 
 ## 끌 수 있는 알림과 보낼 채널
@@ -49,10 +49,13 @@ Notification writer는 durable `UserNotification` row와 outbox append를 같은
 | `SUPPORT_TICKET_REPLIED`  | 끌 수 없음   | 알림함, 메일(그 문의의 메일 회신을 켰을 때) |
 | `SUPPORT_TICKET_RESOLVED` | 끌 수 없음   | 알림함, 메일(그 문의의 메일 회신을 켰을 때) |
 | `REPORT_RECEIVED`         | 끌 수 없음   | 알림함                                      |
+| `REPORT_RESOLVED`         | 끌 수 없음   | 알림함                                      |
+| `ENFORCEMENT_APPLIED`     | 끌 수 없음   | 알림함, 메일(이용 정지·영구정지일 때)       |
+| `PROFILE_FEEDBACK`        | 끌 수 없음   | 알림함                                      |
 | `CHAT_THREAD_CREATED`     | 끌 수 있음   | 알림함                                      |
 
 - **NI-R16** 알림 종류마다 회원이 끌 수 있는지를 위 표로 정한다. 문의·신고·제재처럼 서비스가 꼭 알려야 하는 알림은 끌 수 없고, 회원 사이 상호작용 알림만 끌 수 있는 종류로 둔다. 끄는 설정은 앱이 나올 때 만들고, 그 전에는 모든 종류를 알림함에 남긴다. 종류를 더하는 변경은 이 표의 행을 함께 더한다.
-- **NI-R17** 알림을 어느 채널로 보낼지는 알림 writer 안의 한 자리에서만 정한다. 모든 종류를 알림함에 남기고, 메일은 위 표의 종류만 [SC-R5](./support-communication.md)에 따라 함께 보낸다. 메일 대기열 행에는 알림 id와 시도 상태만 두고 주소와 내용을 두지 않는다. push를 더할 때도 그 자리에 더한다.
+- **NI-R17** 알림을 어느 채널로 보낼지는 알림 writer 안의 한 자리에서만 정한다. 모든 종류를 알림함에 남기고, 메일은 위 표의 종류만 함께 보낸다. 문의 메일은 [SC-R5](./support-communication.md)를 따르고, 이용 정지·영구정지 고지 메일은 회신 동의와 관계없이 보낸다. 이 고지 메일에는 상태 문장과 고객센터 link만 담는다. 메일 대기열 행에는 알림 id와 시도 상태만 두고 주소와 내용을 두지 않는다. push를 더할 때도 그 자리에 더한다.
 - 기기별 push 등록 table은 `UserPushDevice`라는 이름만 예약하고 아직 만들지 않는다.
 
 ## Payload privacy baseline
@@ -118,14 +121,15 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 ### Report notification payload
 
 - `REPORT_RECEIVED`는 신고 접수 직후 receipt pointer다. 신고 id는 이동 대상에 두고 payload는 `status=RECEIVED`, `occurredAt`만 포함하며 신고 상세 원문, 증거 본문, 내부 risk tier, 운영자 메모를 넣지 않는다.
-- `REPORT_STATUS_UPDATED`는 review/decision owner가 검토 상태 또는 완료 결과를 확정한 뒤 발행한다. 검토 완료 알림은 신고자에게 검토 완료, 정책 위반 확인, 추가 조치 없음, 서비스 이용 제한 또는 경고 조치 같은 coarse result까지만 전달할 수 있다.
+- `REPORT_RESOLVED`는 운영자가 신고 검토를 끝냈을 때 신고인에게 발행한다. 신고 id는 이동 대상에 두고 payload는 `status=RESOLVED`, `outcome`(조치함·조치 없음 두 가지), `occurredAt`만 포함한다. 상대에게 내린 조치의 종류·사유·기간은 넣지 않는다.
 - 피신고인 개인정보, 세부 제재 기간, 내부 risk tier, 운영자 메모, RRPD/vault payload는 report notification payload에 넣지 않는다.
 - 신고 처리 결과에 대한 이의 신청 CTA가 필요한 경우 notification payload에는 report/support pointer만 두고, support owner가 `APPEAL` + `REPORT_RESULT` ticket 생성 시 `relatedEntityId`로 연결한다.
 
 ### Enforcement notification payload
 
-- `ENFORCEMENT_NOTICE`는 피신고인에게 제재/임시 제한 decision이 적용됐음을 알리는 pointer다.
-- 제재 고지 id는 이동 대상에 두고, payload는 `actionType`, `reasonCategory`, `occurredAt`만 포함한다.
+- `ENFORCEMENT_APPLIED`는 피신고인에게 제재/임시 제한 decision이 적용됐음을 알리는 pointer다.
+- 조치 고지 id는 이동 대상에 두고, payload는 `enforcement`(조치 종류), `reason`(위반 사유 분류), `occurredAt`만 포함한다.
+- `PROFILE_FEEDBACK`은 프로필 정보를 다시 확인해 달라는 안내다. 같은 조치 고지 id를 이동 대상에 두고, payload는 `reason`, `occurredAt`만 포함한다.
 - 알림 copy는 “서비스 이용 제한이 적용됐어요”, “위반 사유: {category}”, “이의가 있으면 고객센터에서 재검토를 요청할 수 있어요” 수준으로 제한한다.
 - 적용 범위/기간과 정책 기준 요약은 social-safety owner의 self-read API와 Support 화면에서 다시 권한 확인 후 제공한다.
 - 신고인 정보, 신고 원문, 증거 원문, 내부 risk tier, 운영자 메모, 세부 제재 산정 기준은 notification payload에 넣지 않는다.
@@ -142,28 +146,29 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 
 ## 후행 구현
 
-| 구현 항목                             | 관련 이슈                      |
-| ------------------------------------- | ------------------------------ |
-| report/support notification kind 추가 | #196 / #220                    |
-| native push/device token              | follow-up                      |
-| notification retention cleanup        | operations/retention follow-up |
+| 구현 항목                             | 관련 이슈   |
+| ------------------------------------- | ----------- |
+| report/support notification kind 추가 | #196 / #220 |
+| native push/device token              | follow-up   |
 
 ## 변경 이력
 
-| 날짜       | 변경 내용                                                                                                                                                                      | 관련 이슈                 |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| 2026-06-08 | in-app notification primary, Push 제외, generic writer/outbox, payload privacy baseline을 추가했다                                                                             | #196 / #220               |
-| 2026-06-08 | `PROFILE_MISMATCH_FEEDBACK`, read-all, bounded campaign, operator alert 분리/disabled sink baseline을 추가했다                                                                 | #220 / #196               |
-| 2026-06-08 | support ticket created/replied pointer-only notification payload 구현 기준을 반영했다                                                                                          | #79 / #220                |
-| 2026-07-03 | global notice와 개인 notification inbox의 API/preview/body 경계를 분리했다                                                                                                     | Home notification surface |
-| 2026-07-05 | matching request/status notification kind와 pointer-only payload 기준, Storybook 시나리오를 추가했다                                                                           | Home matching surface     |
-| 2026-07-08 | 신고 접수 receipt와 검토 완료 coarse result 알림의 payload privacy, support appeal pointer 경계를 추가했다                                                                     | #263 / #264               |
-| 2026-12-21 | 실시간·대기열 절에 규칙 id `NI-R1`~`NI-R6`을 붙이고, 알림 전용 연결, DB 신호로 바로 발행과 20초 안전망, 신호에 내용을 싣지 않음을 적었다                                       | #1345                     |
-| 2026-12-21 | 전역 공지에 표시 자리(`NI-R7`), 닫기 기억(`NI-R8`), 반영 지연(`NI-R9`) 규칙을 더했다                                                                                           | #1369                     |
-| 2026-12-22 | 쓰는 곳이 없던 프로필 불일치 안내, 회원 전체 발송(campaign), 운영자 경보 기록·sink의 절과 표 행을 지웠다                                                                       | #1371                     |
-| 2026-12-22 | 전역 공지에 누가 쓰고 게시하는지와 재인증·감사·금지 내용(`NI-R10`) 규칙을 더했다(Owner 확인)                                                                                   | #1393                     |
-| 2026-12-22 | 알림 한 건의 모양(`NI-R11`~`NI-R15`)을 더하고, payload의 id를 이동 대상으로 옮기고, 문의 알림의 제목은 읽을 때 붙이며, 안 읽은 알림 목록과 여러 알림 읽음을 적었다(Owner 확인) | #1372                     |
-| 2026-12-22 | 답변 없이 해결하거나 닫은 문의의 알림(`SUPPORT_TICKET_RESOLVED`)을 더하고, 저절로 닫힌 문의는 알림을 남기지 않는다는 예외를 `NI-R13`에 적었다(Owner 확인)                      | #1414                     |
-| 2026-12-23 | 공지 창이 마지막 공지의 '다시 보지 않기'로 끝날 때 앞에서 넘긴 공지의 기억(`NI-R8`)을 더했다(Owner 확인)                                                                       | #1439                     |
-| 2026-12-23 | 알림 종류마다 끌 수 있는지(`NI-R16`)와 보낼 채널을 정하는 한 자리(`NI-R17`)를 더하고, 기기별 push 등록 table 이름을 예약했다(Owner 확인)                                       | #1432                     |
-| 2026-12-23 | 종류마다 보낼 채널을 `NI-R16` 표에 더하고, 문의 답변·해결 알림을 메일로도 보내며 메일 대기열에 주소와 내용을 두지 않는다고 `NI-R17`에 적었다(Owner 확인)                       | #1457                     |
+| 날짜       | 변경 내용                                                                                                                                                                                                                                                                             | 관련 이슈                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 2026-06-08 | in-app notification primary, Push 제외, generic writer/outbox, payload privacy baseline을 추가했다                                                                                                                                                                                    | #196 / #220               |
+| 2026-06-08 | `PROFILE_MISMATCH_FEEDBACK`, read-all, bounded campaign, operator alert 분리/disabled sink baseline을 추가했다                                                                                                                                                                        | #220 / #196               |
+| 2026-06-08 | support ticket created/replied pointer-only notification payload 구현 기준을 반영했다                                                                                                                                                                                                 | #79 / #220                |
+| 2026-07-03 | global notice와 개인 notification inbox의 API/preview/body 경계를 분리했다                                                                                                                                                                                                            | Home notification surface |
+| 2026-07-05 | matching request/status notification kind와 pointer-only payload 기준, Storybook 시나리오를 추가했다                                                                                                                                                                                  | Home matching surface     |
+| 2026-07-08 | 신고 접수 receipt와 검토 완료 coarse result 알림의 payload privacy, support appeal pointer 경계를 추가했다                                                                                                                                                                            | #263 / #264               |
+| 2026-12-21 | 실시간·대기열 절에 규칙 id `NI-R1`~`NI-R6`을 붙이고, 알림 전용 연결, DB 신호로 바로 발행과 20초 안전망, 신호에 내용을 싣지 않음을 적었다                                                                                                                                              | #1345                     |
+| 2026-12-21 | 전역 공지에 표시 자리(`NI-R7`), 닫기 기억(`NI-R8`), 반영 지연(`NI-R9`) 규칙을 더했다                                                                                                                                                                                                  | #1369                     |
+| 2026-12-22 | 쓰는 곳이 없던 프로필 불일치 안내, 회원 전체 발송(campaign), 운영자 경보 기록·sink의 절과 표 행을 지웠다                                                                                                                                                                              | #1371                     |
+| 2026-12-22 | 전역 공지에 누가 쓰고 게시하는지와 재인증·감사·금지 내용(`NI-R10`) 규칙을 더했다(Owner 확인)                                                                                                                                                                                          | #1393                     |
+| 2026-12-22 | 알림 한 건의 모양(`NI-R11`~`NI-R15`)을 더하고, payload의 id를 이동 대상으로 옮기고, 문의 알림의 제목은 읽을 때 붙이며, 안 읽은 알림 목록과 여러 알림 읽음을 적었다(Owner 확인)                                                                                                        | #1372                     |
+| 2026-12-22 | 답변 없이 해결하거나 닫은 문의의 알림(`SUPPORT_TICKET_RESOLVED`)을 더하고, 저절로 닫힌 문의는 알림을 남기지 않는다는 예외를 `NI-R13`에 적었다(Owner 확인)                                                                                                                             | #1414                     |
+| 2026-12-23 | 공지 창이 마지막 공지의 '다시 보지 않기'로 끝날 때 앞에서 넘긴 공지의 기억(`NI-R8`)을 더했다(Owner 확인)                                                                                                                                                                              | #1439                     |
+| 2026-12-23 | 알림 종류마다 끌 수 있는지(`NI-R16`)와 보낼 채널을 정하는 한 자리(`NI-R17`)를 더하고, 기기별 push 등록 table 이름을 예약했다(Owner 확인)                                                                                                                                              | #1432                     |
+| 2026-12-23 | 종류마다 보낼 채널을 `NI-R16` 표에 더하고, 문의 답변·해결 알림을 메일로도 보내며 메일 대기열에 주소와 내용을 두지 않는다고 `NI-R17`에 적었다(Owner 확인)                                                                                                                              | #1457                     |
+| 2026-12-24 | 신고 결과(`REPORT_RESOLVED`)·조치 고지(`ENFORCEMENT_APPLIED`)·프로필 안내(`PROFILE_FEEDBACK`)를 `NI-R12`~`NI-R14`와 `NI-R16` 표에 더하고, payload 절의 옛 이름을 맞췄다. 이용 정지·영구정지 고지는 메일로도 보내며 상태 문장과 고객센터 link만 담는다고 `NI-R17`에 적었다(Owner 확인) | #263 / #264               |
+| 2026-12-24 | 만들거나 읽은 지 1년이 지난 알림을 지우는 정리 작업이 생겨 후행 구현에서 뺐다(보유기간은 [data-retention.md](./data-retention.md) #9로 같음, Owner 확인)                                                                                                                              | #1220                     |

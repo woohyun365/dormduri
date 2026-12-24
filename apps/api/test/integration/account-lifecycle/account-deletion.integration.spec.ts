@@ -125,6 +125,44 @@ describe('account deletion integration', () => {
     });
   });
 
+  it('탈퇴 수락은 그 회원의 닉네임 검토 기록을 상태와 관계없이 지우고 다른 회원 기록은 둔다', async () => {
+    for (const userId of ['user-leaving', 'user-staying']) {
+      await fixture.seedVerifiedUser({
+        userId,
+        email: `${userId}@kangwon.ac.kr`,
+        nickname: userId === 'user-leaving' ? '떠나는유저' : '남는유저',
+      });
+      await fixture.adminPrisma.nicknameReviewItem.createMany({
+        data: [
+          { userId, detectedAt: new Date('2026-12-01T00:00:00.000Z') },
+          {
+            userId,
+            status: 'DISMISSED',
+            detectedAt: new Date('2026-11-01T00:00:00.000Z'),
+            closedAt: new Date('2026-11-02T00:00:00.000Z'),
+            operatorAuditEventId: `audit-${userId}`,
+            dismissedIdentityUpdatedAt: new Date('2026-10-01T00:00:00.000Z'),
+            dismissedTermIds: ['term-1'],
+          },
+        ],
+      });
+    }
+    const accessToken = await fixture.issueAccessToken(
+      'user-leaving',
+      'user-leaving@kangwon.ac.kr',
+    );
+
+    await request(fixture.httpServer)
+      .post('/api/users/me/delete')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ password: 'Pass1234' })
+      .expect(201);
+
+    await expect(
+      fixture.adminPrisma.nicknameReviewItem.groupBy({ by: ['userId'], _count: { _all: true } }),
+    ).resolves.toEqual([{ userId: 'user-staying', _count: { _all: 2 } }]);
+  });
+
   it('계정 삭제 요청은 현재 비밀번호가 틀리면 계정을 비식별화하지 않는다', async () => {
     await fixture.seedVerifiedUser({
       userId: 'user-password-mismatch',

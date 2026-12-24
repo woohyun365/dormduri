@@ -1,21 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
-import { createConnection } from 'node:net';
 import { API_DIR } from './database';
 import { USER_WEB_URL } from './ports';
-
-/** Fails when something already listens on the port: a server left from another run would answer for this one. */
-export async function assertPortFree(port: number): Promise<void> {
-  const inUse = await new Promise<boolean>((resolve) => {
-    const socket = createConnection({ host: '127.0.0.1', port });
-    socket.once('connect', () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once('error', () => resolve(false));
-  });
-  if (inUse) throw new Error(`port ${port} is in use; stop that server before the cross-app e2e`);
-}
 
 export interface UserApi {
   /** Stops the dev server and its children (one process group, led by its PID). */
@@ -63,16 +49,24 @@ export async function startUserApi(
     process.stderr.write(chunk);
     log.write(chunk);
   });
-  api.once('exit', () => log.end());
-  const stop = async () => {
-    if (api.exitCode !== null || api.signalCode !== null || api.pid === undefined) return;
-    const exited = new Promise((resolve) => api.once('exit', resolve));
+  const endGroup = () => {
+    if (api.pid === undefined) return false;
     try {
-      process.kill(-api.pid, 'SIGTERM');
+      return process.kill(-api.pid, 'SIGTERM');
     } catch {
-      return; // the group has already gone
+      return false; // the group has already gone
     }
-    await exited;
+  };
+  // An interrupted global setup leaves this call unfinished, so no caller holds `stop`: the group ends with this process.
+  process.once('exit', endGroup);
+  api.once('exit', () => {
+    process.off('exit', endGroup);
+    log.end();
+  });
+  const stop = async () => {
+    if (api.exitCode !== null || api.signalCode !== null) return;
+    const exited = new Promise((resolve) => api.once('exit', resolve));
+    if (endGroup()) await exited;
   };
   try {
     while (Date.now() < deadline) {

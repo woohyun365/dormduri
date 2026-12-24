@@ -1,8 +1,8 @@
 # Auth
 
-`apps/web/src/screens/auth`는 인증 화면(로그인·가입·비밀번호 찾기·재동의·로그인 상태 확인 실패)의 view와 renderer 중립 model을
-소유합니다. route 파일(`src/app/{login,signup,password-reset,reconsent}/**`)과 인증 controller(`src/auth/`의 hook·page client·BFF client)는
-공개 entry만 import합니다: 흐름마다 하나(`login.ts`·`signup.ts`·`password-reset.ts`·`reconsent.ts`·`session-recovery.ts`, 화면과 그 흐름의 model)와 함께
+`apps/web/src/screens/auth`는 인증 화면(로그인·이메일 찾기·가입·비밀번호 찾기·재동의·로그인 상태 확인 실패)의 view와 renderer 중립 model을
+소유합니다. route 파일(`src/app/{login,find-email,signup,password-reset,reconsent}/**`)과 인증 controller(`src/auth/`의 hook·page client·BFF client)는
+공개 entry만 import합니다: 흐름마다 하나(`login.ts`·`find-email.ts`·`signup.ts`·`password-reset.ts`·`reconsent.ts`·`session-recovery.ts`, 화면과 그 흐름의 model)와 함께
 쓰는 값만 둔 `index.ts`. 화면 하나를 여는 사람이 다른 흐름의 code를 먼저 받지 않게 나눈 것이라 `index.ts`에는 화면을 두지 않고, 한 흐름은
 다른 흐름의 entry를 import하지 않습니다(`src/app/auth-routes.test.ts`). data 읽기·BFF 호출·session 판단은 [Web auth](../../auth/README.md)가 소유하고, 이 디렉터리는
 props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니다. 화면 계층 공통 규칙(구조, import, lint, token)은
@@ -11,11 +11,11 @@ props로 받은 상태를 그리고 그 판단에 쓰는 순수 규칙을 둡니
 ## 제품 책임
 
 - 로그인한 사람이 도착하는 곳은 model 상수 `AUTH_ARRIVAL_PATH` 하나입니다(`model/arrival.ts`). Main 화면이 열릴 때까지 계정 영역의
-  준비 중 화면 `/account`이고, Main을 여는 작업이 이 상수를 `/main`으로 바꿉니다. 로그인 성공, 로그인한 사람이 로그인·가입·비밀번호
+  준비 중 화면 `/account`이고, Main을 여는 작업이 이 상수를 `/main`으로 바꿉니다. 로그인 성공, 로그인한 사람이 로그인·이메일 찾기·가입·비밀번호
   찾기를 열었을 때, 로그인 cookie가 있는 요청이 랜딩(`/`)을 열었을 때([`src/proxy.ts`](../../proxy.ts)) 모두 이 상수로 갑니다.
-- 화면 위 로고는 로그인 전 화면(로그인·가입·비밀번호 찾기)과 로그인 상태 확인 실패 화면에서 랜딩(`/`), 로그인한 사람의 재동의 화면에서
+- 화면 위 로고는 로그인 전 화면(로그인·이메일 찾기·가입·비밀번호 찾기)과 로그인 상태 확인 실패 화면에서 랜딩(`/`), 로그인한 사람의 재동의 화면에서
   `AUTH_ARRIVAL_PATH`로 갑니다. 재동의를 마치지 않은 사람은 도착 화면의 gate가 재동의 화면으로 되돌립니다.
-- 로그인 칸은 메일 형식만 봅니다(API 로그인과 같은 `emailSchema`). 학교 메일 제한은 가입과 인증 코드 요청의 규칙이고, 학교 메일이 아닌
+- 로그인 칸은 메일 형식만 봅니다(API 로그인과 같은 `emailSchema`). 학교 메일 제한은 가입과 비밀번호 찾기의 규칙이고, 학교 메일이 아닌
   운영 점검 계정(`account.md` AC-R20)도 이 화면으로 로그인합니다. 없는 주소는 틀린 비밀번호와 같은 답을 받습니다(AU-R28).
 - 로그인 뒤 `next`는 보호 화면(`LOGIN_RETURN_PATH_ROOTS`, [`src/proxy.ts`](../../proxy.ts)의 보호 경로와 같음)과 그 아래 경로만
   따릅니다. 다른 사이트·API·인증 경로, 빈·점 조각, encode 글자, query, backslash는 도착 화면으로 갑니다(`model/loginRedirect.ts`).
@@ -39,14 +39,14 @@ Owner가 확정한 디자인(2026-12-09, #1198)의 골격을 제품 component로
 `authRootProps`로 OS 색 설정(`data-palette='auto'`)과 인증 글꼴을 쓰고, 화면 열은 `@/screens/ui/frame`의 `FormColumn`(단계,
 제목, form, 보조 link, 다른 흐름 안내 순서)입니다.
 
-| 파일                                   | 책임                                                                                                      |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `components/AuthSplitFrame.tsx`        | 골격 H(로그인·가입·비밀번호 찾기·로그인 상태 확인 실패): 1024 이상 form 열과 그림 면, 768~1023 한 열 카드 |
-| `components/AuthCardFrame.tsx`         | 골격 A(재동의): 모든 폭 한 열 카드                                                                        |
-| `components/ArtPanel.tsx`              | 골격 H의 그림 면(그림 N2 `art/rug-notebook-tall.webp`, 두 색 판 모두 dark 면)                             |
-| `components/StepBar.tsx`               | 흐름의 단계 막대                                                                                          |
-| `components/AuthServiceFooter.tsx`     | 독립 운영 고지와 이용약관·개인정보 처리방침 link(로그인·가입)                                             |
-| `components/SessionRecoveryScreen.tsx` | 서비스·계정 화면의 로그인 상태 확인 실패: '다시 확인'과 그 진행·재실패 안내만 두고 로그아웃은 두지 않음   |
+| 파일                                   | 책임                                                                                                                  |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `components/AuthSplitFrame.tsx`        | 골격 H(로그인·이메일 찾기·가입·비밀번호 찾기·로그인 상태 확인 실패): 1024 이상 form 열과 그림 면, 768~1023 한 열 카드 |
+| `components/AuthCardFrame.tsx`         | 골격 A(재동의): 모든 폭 한 열 카드                                                                                    |
+| `components/ArtPanel.tsx`              | 골격 H의 그림 면(그림 N2 `art/rug-notebook-tall.webp`, 두 색 판 모두 dark 면)                                         |
+| `components/StepBar.tsx`               | 흐름의 단계 막대                                                                                                      |
+| `components/AuthServiceFooter.tsx`     | 독립 운영 고지와 이용약관·개인정보 처리방침 link(로그인·가입)                                                         |
+| `components/SessionRecoveryScreen.tsx` | 서비스·계정 화면의 로그인 상태 확인 실패: '다시 확인'과 그 진행·재실패 안내만 두고 로그아웃은 두지 않음               |
 
 - 높이도 폭과 함께 정합니다. 카드는 md 이상이면서 화면 높이 600px 이상일 때만 그리고(휴대폰 가로는 카드 없는 한 열), 골격 H는
   1024 이상에서 높이 800px 미만이면 위아래 여백을 한 단계 줄여 로그인 실패·잠금의 약관 줄이 첫 화면에 듭니다. 높이 기준점 token이
@@ -79,8 +79,8 @@ props로 넘깁니다.
 - 로그인 상태를 확인하지 못하면 form 위 주의 상자 한 줄이고 재시도 단추는 없습니다(Owner 2026-12-09). 비밀번호 변경 뒤
   안내는 같은 자리의 성공 상자입니다. 주의·성공 상자는 한눈에 읽히도록 선명한 외곽선이 있습니다(`@/screens/ui/form` `Callout`,
   Owner 2026-12-12). 로그인 중과 이동 중은 form을 잠그고 화면 낭독기에 알립니다.
-- 로그인 단추 아래에는 글자 link만 둡니다. 비밀번호 찾기와 고객센터가 먼저이고 가입이 그다음이라, 단추를 빗나간 손가락이 가입을
-  열지 않습니다(Owner 2026-12-21).
+- 로그인 단추 아래에는 글자 link만 둡니다. 이메일 찾기·비밀번호 찾기·고객센터가 한 줄로 먼저이고 가입이 그다음이라, 단추를
+  빗나간 손가락이 가입을 열지 않습니다(Owner 2026-12-21, 2026-12-23).
 - `components/textLink.ts`(글자 link 모양)는 인증 화면만 씁니다. 네모 checkbox(`Checkbox`), 선택지 묶음(`ChoiceGroup`)과 직접
   그린 선택 창(`Select`)은 운영 화면 form도 쓰므로 `@/screens/ui/form`에 있습니다. 알림 상자에는 문장 속 link 말고 단추나
   link를 두지 않고, 누를 것은 상자 밖에 둡니다(Owner 2026-12-22).
@@ -91,13 +91,13 @@ props로 넘깁니다.
 ([가입](../../auth/flows/signup/README.md)·[비밀번호 찾기](../../auth/flows/password-reset/README.md))가 props로 넘기고, 단계가 바뀌면
 제목이 초점을 받습니다(`@/screens/ui/form`의 `focus.ts` `useArrivalTitle`).
 
-| 파일                                 | 책임                                                                                                                              |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `components/signup/*.tsx`            | 가입의 골격과 다섯 단계(학교 이메일, 필수 동의, 로그인 정보, 학교·기본 정보, 완료), 나가기 확인 창                                |
-| `components/LegalDocumentWindow.tsx` | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창                                                                                  |
-| `components/passwordReset/*.tsx`     | 비밀번호 찾기의 골격과 두 단계(학교 이메일, 새 비밀번호), 완료                                                                    |
-| `components/EmailCodeForms.tsx`      | 두 흐름이 함께 쓰는 학교 이메일 form과 메일 도움말. 인증 코드 form·결과 상자는 계정 화면도 써서 `@/screens/ui/form/EmailCodeForm` |
-| `components/SessionNotice.tsx`       | 로그인 상태 주의 한 줄. 칸이 아닌 값(요청한 주소, 인증한 이메일)은 계정 화면도 써서 `@/screens/ui/form/AuthValue`                 |
+| 파일                                 | 책임                                                                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `components/signup/*.tsx`            | 가입의 골격과 다섯 단계(학교 이메일, 필수 동의, 로그인 정보, 학교·기본 정보, 완료), 나가기 확인 창                                         |
+| `components/LegalDocumentWindow.tsx` | 가입 동의와 재동의가 함께 쓰는 문서 내용 보기 창                                                                                           |
+| `components/passwordReset/*.tsx`     | 비밀번호 찾기의 골격과 두 단계(학교 이메일, 새 비밀번호), 완료                                                                             |
+| `components/EmailCodeForms.tsx`      | 두 흐름과 이메일 찾기가 함께 쓰는 이메일 form과 메일 도움말. 인증 코드 form·결과 상자는 계정 화면도 써서 `@/screens/ui/form/EmailCodeForm` |
+| `components/SessionNotice.tsx`       | 로그인 상태 주의 한 줄. 칸이 아닌 값(요청한 주소, 인증한 이메일)은 계정 화면도 써서 `@/screens/ui/form/AuthValue`                          |
 
 - 코드를 요청하면 이메일은 고칠 수 없는 값이 되고, 바꾸려면 메일 도움말의 '이메일 다시 입력'을 씁니다. 코드를 요청했다는 말만 하고 메일이
   갔다거나 그 이메일로 가입한 계정이 있는지는 말하지 않습니다(AU-R39·AU-R64). 재전송은 30초와 서비스가 준 시간을 단추에 둡니다.
@@ -118,6 +118,17 @@ props로 넘깁니다.
 - 새 비밀번호 두 칸과 조건 목록(`NewPasswordFields`), 제출 실패 안내 상자(`SubmitResultMessage`), 쉬는 단추의 남은 시간(`WaitLabel`)과
   단계 제목 초점은 계정 화면도 함께 써서 `@/screens/ui/form`에 있습니다. 제출 실패의 종류·기다릴 시간·같은 실패 문장·초점 부탁 값도
   `@/screens/ui/model`(`submitResult.ts`·`requestCopy.ts`·`focusRequest.ts`)입니다.
+
+## 이메일 찾기 화면
+
+`components/FindEmailScreen.tsx`는 골격 H의 이메일 찾기 화면이고, 상태는 controller
+([`src/auth/flows/find-email`](../../auth/flows/find-email/README.md))가 props로 넘깁니다.
+
+- 복구 이메일 → 인증 코드 → 로그인 이메일의 차례입니다. 코드 단계는 가입·비밀번호 찾기와 같은 부품이고, 로그인 이메일은 맞는 코드
+  뒤에만 보입니다.
+- 어느 단계도 그 주소가 등록된 복구 이메일인지 말하지 않습니다(AU-R160). 메일 도움말은 등록하지 않은 주소면 코드가 오지 않는다는
+  일반 안내만 합니다.
+- 복구 이메일이 없는 사람에게는 로그인 없이 여는 '자주 묻는 질문 보기'(`/support/faq`)를 둡니다.
 
 ## 재동의 화면
 
@@ -155,6 +166,7 @@ props로 넘깁니다.
 | `@/screens/ui/model/emailCode.ts`·`emailCodeCopy.ts`   | 이메일 코드 단계의 상태와 문구(계정 화면의 비밀번호 변경도 씀)                     |
 | `model/signup*.ts`                                     | 가입 단계와 전환, 입력 값 검사, 동의, 가입 요청 변환, 실패 변환, 문구              |
 | `model/campusOptions.ts`                               | 가입의 캠퍼스 선택지                                                               |
+| `model/findEmailCopy.ts`·`findEmailAddress.ts`         | 이메일 찾기의 문구와 복구 이메일 칸 검사                                           |
 | `model/passwordResetCopy.ts`·`passwordResetFailure.ts` | 비밀번호 찾기의 문구와 실패 변환                                                   |
 | `model/passwordResetFlow.ts`                           | 비밀번호 찾기의 단계와 전환                                                        |
 | `model/reconsent.ts`·`reconsentCopy.ts`                | 재동의 목록의 확인 상태·실패 변환·돌아갈 경로와 문구                               |
@@ -169,7 +181,7 @@ props로 넘깁니다.
   단추 시간·처리 용량의 잠시 후·입력 유지·이용 제한의 기간과 이의 주소, 독립 운영 고지의 `/terms`·`/privacy` link와 내부 낱말 없음, 로그인 상태
   확인 실패의 '다시 확인'과 로그아웃 없음, 단계 막대, 가입 단계와 동의, 선택 창의 키보드·닫기, 창의 Esc와 멈춘 뒤 화면, 재동의의 문서
   확인·바뀐 판·로그아웃과 탈퇴 link).
-  가입과 비밀번호 찾기의 흐름은 controller의 page test가 실제 단계 화면으로 봅니다.
+  가입·비밀번호 찾기·이메일 찾기의 흐름은 controller의 page test가 실제 단계 화면으로 봅니다.
 - route: [`src/app/auth-routes.test.ts`](../../app/auth-routes.test.ts)(route 파일과 인증 controller는 공개 entry만 import,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
 - browser: [`e2e/storybook/auth-reading-window.storybook.ts`](../../../e2e/storybook/auth-reading-window.storybook.ts)(가입 동의와 재동의의

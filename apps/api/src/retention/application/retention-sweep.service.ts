@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { RetentionWorkerPrismaService } from '../../platform/database/prisma.service.js';
 import {
   activateThreadRetentionJobsForArchivedThreads,
@@ -10,6 +10,7 @@ import {
   RetentionObservabilityService,
   retentionOverdueSeconds,
 } from '../observability/retention-observability.service.js';
+import type { RetentionRequestTask } from '../requests/retention-request-task.js';
 import type { RetentionDisposalTaskRun, RetentionSweepPort } from './ports/retention-sweep.port.js';
 import { RETENTION_CORE_DISPOSAL_TASKS } from './retention-core-disposal.tasks.js';
 import {
@@ -17,6 +18,7 @@ import {
   findRetentionDisposalOldestDueAt,
   runRetentionDisposalTask,
 } from './retention-disposal-runner.js';
+import { runRetentionRequestTask } from './retention-request-runner.js';
 
 /**
  * Retention core side of the retention sweep. It is the one place outside the withdrawal transaction that holds
@@ -25,6 +27,7 @@ import {
 @Injectable()
 export class RetentionSweepService implements RetentionSweepPort {
   readonly disposalTasks = RETENTION_CORE_DISPOSAL_TASKS;
+  private readonly logger = new Logger(RetentionSweepService.name);
 
   constructor(
     private readonly retentionWorkerPrisma: RetentionWorkerPrismaService,
@@ -42,6 +45,18 @@ export class RetentionSweepService implements RetentionSweepPort {
       now,
       this.targetHandlers.archiveHandlers(),
     );
+  }
+
+  runRequestTask(task: RetentionRequestTask, now: Date, runDeadlineMs: number) {
+    return runRetentionRequestTask(this.retentionWorkerPrisma, task, {
+      now,
+      runDeadlineMs,
+      onFailure: (id, error) =>
+        this.logger.error(
+          `Retention request failed: ${task.name} ${id}`,
+          error instanceof Error ? error.stack : String(error),
+        ),
+    });
   }
 
   async runDisposalTask(

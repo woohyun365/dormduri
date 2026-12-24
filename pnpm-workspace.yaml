@@ -8,6 +8,7 @@ packages:
   - packages/retention/*
   - packages/safety/*
   - packages/support/*
+  - packages/moderation/*
   - e2e
   - infra
 

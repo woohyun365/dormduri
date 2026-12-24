@@ -1,8 +1,8 @@
 # apps/backoffice-web
 
 운영자가 SSM 포트 포워딩의 `http://localhost:4300`으로 여는 백오피스 화면과 BFF다. 로그인·초대 등록·복구 로그인·비밀번호 재설정, 운영자 계정·초대,
-권한 요청·승인, 법적 문서의 초안·게시·철회(§8), 공지 작성·게시(§9), 회원 문의의 답변·해결·닫기(§10), FAQ 편집·게시(§12), 보존 정보의 대상 찾기·열람 요청·
-열기(§11), 감사 목록과 월 점검 기록, 내 보안 설정을 보인다. 운영자 접근 규칙의 원본은
+권한 요청·승인, 법적 문서의 초안·게시·철회(§8), 공지 작성·게시(§9), 회원 문의의 답변·해결·닫기(§10), FAQ 편집·게시(§12), 회원 찾기·상세·접속 끝내기·학업 변경 기회 열기와
+인증 사건(§13), 금칙어 사전과 닉네임 검토(§14), 보존 정보의 대상 찾기·열람 요청·열기와 보존 목록(§11), 감사 목록과 월 점검 기록, 내 보안 설정을 보인다. 운영자 접근 규칙의 원본은
 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 업무 판정은 [백오피스 API](../backoffice-api/README.md)가 한다.
 이 문서는 화면과 BFF가 그 규칙을 어디서 지키는지와 실행·test 방법을 설명한다.
 
@@ -15,26 +15,26 @@
   `upstream_invalid`(502)로 답한다.
 - 화면은 server component가 요청마다 API를 `no-store`로 읽어 그리고 client cache library를 두지 않는다. 상태 변경은 BFF route
   handler만 받고 server action(`'use server'`)은 쓰지 않는다(ESLint가 막는다). 변경 뒤에는 `router.refresh()`로 server에서 다시
-  그린다. 예외는 둘이고, 다시 읽지 않고 응답의 값으로 고친다: 읽을 때마다 열람이 기록되는 화면(지금은 문의 하나, §10)과 결과를 한 번만
-  받는 보존 정보 열기의 성공(§11). 어느 쪽이든 API가 답하기 전에 미리 반영하지 않는다.
+  그린다. 예외는 둘이고, 다시 읽지 않고 응답의 값으로 고친다: 읽을 때마다 열람이 기록되는 화면(문의 하나 §10, 회원 찾기와 회원 하나 §13)과 결과를
+  한 번만 받는 보존 정보 열기의 성공(§11). 어느 쪽이든 API가 답하기 전에 미리 반영하지 않는다.
 - 판정은 API가 한다. 메뉴와 버튼은 session의 권한 목록으로 숨기기만 한다.
 
 ## 2. 구조
 
-| 위치                                 | 책임                                                                                                                                                                                                                                                           |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/proxy.ts`                       | 모든 page 요청의 nonce CSP(§5)                                                                                                                                                                                                                                 |
-| `src/bff/`                           | 출처 대조(`request-guard.ts`), session cookie, 활동 header, upstream client, BFF route wrapper                                                                                                                                                                 |
-| `src/app/api/**`                     | BFF route 53개. 모두 `bffMutation`으로 만든 POST(upstream `PUT` 다섯은 §3)                                                                                                                                                                                     |
-| `src/server/`                        | server render read: session gate(`requireFullSession`·`requireRecoverySession`), 화면 read                                                                                                                                                                     |
-| `src/app/(auth)/**`                  | 로그인·초대 등록·복구 로그인·비밀번호 재설정 page. layout은 인증 카드(`AuthCard`)                                                                                                                                                                              |
-| `src/app/(console)/**`               | 로그인 뒤 page: 홈, 운영자 계정, 권한 요청, 법적 문서(문서 판·판 상세, 초안 목록·편집, 게시 요청), 공지(목록·새 공지·공지 하나), FAQ(목록·새 FAQ·FAQ 하나), 문의(목록·문의 하나), 보존 정보(대상 찾기·열람 요청), 감사 기록, 내 보안 설정. layout은 console 셸 |
-| `src/screens/<기능>/`                | 화면 component. `console/`은 셸(menu 묶음 `navigation.ts`, `ConsoleFrame`), `credentials/`는 한 번만 보이는 값(TOTP·복구 code·재설정 code)과 새 비밀번호 입력을 여러 화면이 같이 씀, `feedback/`은 없는 화면·오류                                              |
-| `src/client/`                        | browser의 BFF 호출과 passkey 의식(`@simplewebauthn/browser`)·재인증                                                                                                                                                                                            |
-| `src/ui/`                            | 공통 부품(단추·입력·카드·상태 표시·안내 문단·표·drawer·확인 창 등), 로고 사본, 오류 문구, 한국어 이름표, KST 시각 표시. 디자인 지침은 [`src/ui/README.md`](./src/ui/README.md)                                                                                 |
-| `src/app/globals.css`                | 시각 값 token 원본(`@theme`, 폭별 값은 `@media`). 화면은 token 이름만 쓰고 ESLint가 그 밖의 값을 막는다                                                                                                                                                        |
-| `src/security/`                      | CSP와 공통 보안 header 값                                                                                                                                                                                                                                      |
-| `.storybook/`, `src/**/__stories__/` | Storybook 설정과 story(가짜 fixture, 디자인 지침 ⑨)                                                                                                                                                                                                            |
+| 위치                                 | 책임                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/proxy.ts`                       | 모든 page 요청의 nonce CSP(§5)                                                                                                                                                                                                                                                                                                     |
+| `src/bff/`                           | 출처 대조(`request-guard.ts`), session cookie, 활동 header, upstream client, BFF route wrapper                                                                                                                                                                                                                                     |
+| `src/app/api/**`                     | BFF route 61개. 모두 `bffMutation`으로 만든 POST(upstream `PUT` 여섯은 §3)                                                                                                                                                                                                                                                         |
+| `src/server/`                        | server render read: session gate(`requireFullSession`·`requireRecoverySession`), 화면 read                                                                                                                                                                                                                                         |
+| `src/app/(auth)/**`                  | 로그인·초대 등록·복구 로그인·비밀번호 재설정 page. layout은 인증 카드(`AuthCard`)                                                                                                                                                                                                                                                  |
+| `src/app/(console)/**`               | 로그인 뒤 page: 홈, 운영자 계정, 권한 요청, 법적 문서(문서 판·판 상세, 초안 목록·편집, 게시 요청), 공지(목록·새 공지·공지 하나), FAQ(목록·새 FAQ·FAQ 하나), 문의(목록·문의 하나), 회원(찾기·회원 하나·인증 사건), 금칙어 사전, 닉네임 검토, 보존 정보(대상 찾기·열람 요청·보존 목록), 감사 기록, 내 보안 설정. layout은 console 셸 |
+| `src/screens/<기능>/`                | 화면 component. `console/`은 셸(menu 묶음 `navigation.ts`, `ConsoleFrame`), `credentials/`는 한 번만 보이는 값(TOTP·복구 code·재설정 code)과 새 비밀번호 입력을 여러 화면이 같이 씀, `feedback/`은 없는 화면·오류                                                                                                                  |
+| `src/client/`                        | browser의 BFF 호출과 passkey 의식(`@simplewebauthn/browser`)·재인증                                                                                                                                                                                                                                                                |
+| `src/ui/`                            | 공통 부품(단추·입력·카드·상태 표시·안내 문단·표·drawer·확인 창 등), 로고 사본, 오류 문구, 한국어 이름표, KST 시각 표시. 디자인 지침은 [`src/ui/README.md`](./src/ui/README.md)                                                                                                                                                     |
+| `src/app/globals.css`                | 시각 값 token 원본(`@theme`, 폭별 값은 `@media`). 화면은 token 이름만 쓰고 ESLint가 그 밖의 값을 막는다                                                                                                                                                                                                                            |
+| `src/security/`                      | CSP와 공통 보안 header 값                                                                                                                                                                                                                                                                                                          |
+| `.storybook/`, `src/**/__stories__/` | Storybook 설정과 story(가짜 fixture, 디자인 지침 ⑨)                                                                                                                                                                                                                                                                                |
 
 ## 3. BFF와 session
 
@@ -42,7 +42,7 @@
   `SameSite=Strict`·`Path=/`이고 Domain과 만료가 없다(browser를 닫으면 사라진다). page에는 token을 주지 않는다. API가
   `session_required`·`session_expired`로 답한 BFF 응답은 cookie를 지운다. 로그아웃은 API 결과와 관계없이 cookie를 지우고,
   API가 끝냈음을 확인하지 못했으면(닿지 못함·오류) 그 오류로 답해 로그인 화면이 그 사실을 알린다.
-- 모든 BFF route는 POST다. API 쪽 method는 route가 정하고(`upstreamMethod`, 기본 POST) 법적 문서 초안 저장(`PUT /legal/drafts/:draftId`), 공지 초안 저장(`PUT /notices/:noticeId`), 게시 중 공지 수정(`PUT /notices/:noticeId/published`), FAQ 초안 저장(`PUT /faq/articles/:articleId`), 게시 중 FAQ 수정(`PUT /faq/articles/:articleId/published`)만 PUT이다. route wrapper(`src/bff/mutation-route.ts`)는 차례로 ① `Origin`이 `http://localhost:4300`이고
+- 모든 BFF route는 POST다. API 쪽 method는 route가 정하고(`upstreamMethod`, 기본 POST) 법적 문서 초안 저장(`PUT /legal/drafts/:draftId`), 공지 초안 저장(`PUT /notices/:noticeId`), 게시 중 공지 수정(`PUT /notices/:noticeId/published`), FAQ 초안 저장(`PUT /faq/articles/:articleId`), 게시 중 FAQ 수정(`PUT /faq/articles/:articleId/published`), 금칙어 수정(`PUT /moderation/terms/:termId`)만 PUT이다. route wrapper(`src/bff/mutation-route.ts`)는 차례로 ① `Origin`이 `http://localhost:4300`이고
   `Sec-Fetch-Site`가 `same-origin`이며 `Host`가 `localhost:4300`인지(하나라도 없거나 다르면 403 `forbidden_origin`), ② path id가
   UUID인지(FAQ는 처음 문안의 글자 id도 받는다. `src/bff/path-ids.ts`. 아니면 404), ③ session이 필요한 route에 cookie가 있는지(없으면 401), ④ 본문이 `application/json`이고(아니면 415)
   64 KiB 이하이며(넘으면 그 자리에서 읽기를 멈춤) shared 요청 schema에 맞는지(아니면 400)를 본 뒤에만 API를 한 번 부른다. 앞 단계에서 거절한 요청은 API에 닿지
@@ -51,7 +51,7 @@
 - `SameSite=Strict`는 같은 site인 다른 localhost port(사용자 Web 개발 server 3000, Grafana 터널 3001)의 요청을 막지 못한다. 위
   출처 대조가 browser가 보내는 위조 요청을 막고, 운영자 컴퓨터 안 process가 cookie를 재사용하는 것은 막지 못한다(전용 browser
   profile 안내는 배포 runbook).
-- 재인증이 필요한 작업(권한 요청·승인·거절, 법적 문서 게시·철회 요청과 그 승인·거절, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 보존 정보의 대상 찾기·열람 요청·승인·거절·취소·열기, 계정 비활성화, TOTP·복구 code 재발급,
+- 재인증이 필요한 작업(권한 요청·승인·거절, 법적 문서 게시·철회 요청과 그 승인·거절, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 금칙어 추가·수정, 회원의 학업 변경 기회 열기, 보존 정보의 대상 찾기·열람과 보존 요청·승인·거절·취소·열기, 계정 비활성화, TOTP·복구 code 재발급,
   비밀번호 변경, 비밀번호 재설정 code 발급, passkey 추가. 백오피스 API README의 목록과 같다)은 API가 `reauthentication_required`로 답하면 화면이 passkey 재인증을 한 번
   하고 같은 작업을 다시 보낸다(`withReauthentication`). passkey 추가는 등록 선택지 요청만 이 wrapper로 보내고, 기기 확인 뒤의
   등록 요청이 5분을 넘겨 거절되면 실패 문구를 보인다.
@@ -72,9 +72,9 @@
   활동으로 늘지 않는다. 컴퓨터가 잠들면 browser timer가 멈추므로 10초마다 실제 시각을 다시 본다. server가 page를 다시 읽어 남은
   시간이 있으면 15분·8시간 안내를 지운다. 시간이 다 되면 안내와 로그인 링크를 보이고 아무 요청도 보내지 않는다. 지금 뜬 안내는
   `src/client/session-end.ts` 한 곳에 두고 셸만 쓴다. 화면에 남으면 안 되는 값을 가진 화면은 같은 값을 읽어 그 값을 지우고 새로 열지
-  않는다(§11). 안내가 뜬 뒤에 들어온 화면도 같다. 8시간은 이 창이 마지막으로 읽은 page의 로그인부터 센다. 다른 창에서 다시 로그인했으면
+  않는다(§11). 안내가 뜬 뒤에 들어온 화면도 같다. 셸이 내려가는 것도 이 파일이 센다(§13 회원). 8시간은 이 창이 마지막으로 읽은 page의 로그인부터 센다. 다른 창에서 다시 로그인했으면
   새로고침해야 새 로그인의 시간을 센다.
-- 감사·승인 요청·법적 문서 초안·게시 요청·보존 정보 열람 요청 목록은 최신순 keyset page다. 다음 page 링크는 API가 준 `nextPage`(`beforeTime`·`beforeId`)를 query로 넘긴다. 공지와 문의 목록은 `pageInfo.nextCursor`를 query `cursor`로 넘긴다.
+- 감사·승인 요청·법적 문서 초안·게시 요청·보존 정보 열람 요청·보존 목록·인증 사건·금칙어·닉네임 검토 목록은 최신순 keyset page다. 다음 page 링크는 API가 준 `nextPage`(`beforeTime`·`beforeId`)를 query로 넘긴다. 공지와 문의 목록은 `pageInfo.nextCursor`를 query `cursor`로 넘긴다.
 - 운영자 이메일은 owner 역할만 본다. 이름도 owner 역할만 보며 예외는 둘이다: 공지 화면은 그 공지를 만든·마지막으로 고친 운영자의
   이름을 공지 권한이 있는 운영자에게(공지 API 응답, §9), 문의 화면은 답변한 운영자의 이름을 문의 권한이 있는 운영자에게 보인다(문의 API
   응답, §10). 그 밖의 화면은 이름을 계정 목록 API에서 얻고, 그 API가
@@ -82,6 +82,9 @@
 - 홈의 운영 현황 카드는 `admin:operations:read`가 있는 session만 `GET /operations/overview`로 읽는다(없으면 카드가 없음). 기준을
   넘은 항목(고위험 신고 먼저)과 대기 문의·위험도별 미검토 신고의 수·가장 오래 기다린 시간만 보이고 행·본문·연락처·id는 없다. 기준
   숫자는 API 응답의 `thresholds`를 쓰고, 읽기 거부·실패는 그 카드 한 줄로 알린다(나머지 홈은 그대로).
+- 홈의 가입 흐름 카드는 `admin:user:read`가 있는 session만 `GET /users/signup-funnel`을 7일과 30일로 읽는다(없으면 카드가 없음).
+  가입·email 인증·첫 로그인 수와 가입에 대한 비율만 있고, 읽기 거부·실패는 운영 현황과 같이 그 카드 한 줄이다. 지금은 메일 인증을 마쳐야
+  가입되므로 앞의 두 수가 늘 같고, 카드가 그것을 적는다.
 - 감사 목록 행동 칸은 `LOGIN` 행의 metadata가 `{ scope: 'RECOVERY', method: 'totp' | 'recovery_code' }`이면 `복구 로그인(TOTP)`·
   `복구 로그인(복구 code)`으로 보이고 모르는 모양은 `로그인`이다(shared 응답의 metadata는 `unknown`).
 
@@ -89,13 +92,13 @@
 답하므로 안내도 끝난 이유를 말하지 않는다. 로그인 화면은 `ended`의 아는 값(`idle`·`expired`·`unconfirmed`·`closed`·
 `self-revoked`)만 안내로 읽는다.
 
-| 경로                                                                                                                                             | 화면                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| server render, cookie 있음, API `session_required`(다른 운영자의 역할 회수 승인·계정 비활성화)                                                   | `/login?ended=closed` 안내                                                                                                                                                                                                                                                                                                                                                   |
-| console 화면의 BFF 호출이 401 `session_required`(API가 session을 모르거나, 같은 browser 다른 창 로그아웃으로 cookie가 없음. BFF가 cookie를 지움) | 셸의 `SessionEndNotice`가 idle 안내 자리·모양(`role=alert`)에 끝난 접속 문구와 `다시 로그인`(`/login?ended=closed`)을 보인다. 화면·입력은 그대로이고(보존 정보 열람 결과만 지움, §11) 그 뒤 활동이 안내를 지우지 않는다. 작업 결과 문단("다시 로그인하세요.")은 자리·문구가 그대로이고 `role=status`라 셸 안내 뒤에 읽힌다. 인증 화면(로그인·등록·복구)은 결과 문단만 보인다 |
-| 내 역할 회수(`ROLE_REVOKE`, 대상이 나) 승인 성공                                                                                                 | `/login?ended=self-revoked`로 바로 옮긴다                                                                                                                                                                                                                                                                                                                                    |
-| 만료·idle(`session_expired`, idle 안내)                                                                                                          | `/login?ended=expired`·`/login?ended=idle` 안내                                                                                                                                                                                                                                                                                                                              |
-| 다른 창 로그아웃 뒤 이 창의 page 이동(cookie 없음)                                                                                               | 안내 없는 `/login`(처음 방문과 구별할 수 없음)                                                                                                                                                                                                                                                                                                                               |
+| 경로                                                                                                                                             | 화면                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| server render, cookie 있음, API `session_required`(다른 운영자의 역할 회수 승인·계정 비활성화)                                                   | `/login?ended=closed` 안내                                                                                                                                                                                                                                                                                                                                                                   |
+| console 화면의 BFF 호출이 401 `session_required`(API가 session을 모르거나, 같은 browser 다른 창 로그아웃으로 cookie가 없음. BFF가 cookie를 지움) | 셸의 `SessionEndNotice`가 idle 안내 자리·모양(`role=alert`)에 끝난 접속 문구와 `다시 로그인`(`/login?ended=closed`)을 보인다. 화면·입력은 그대로이고(보존 정보 열람 결과와 회원 정보만 지움, §11·§13) 그 뒤 활동이 안내를 지우지 않는다. 작업 결과 문단("다시 로그인하세요.")은 자리·문구가 그대로이고 `role=status`라 셸 안내 뒤에 읽힌다. 인증 화면(로그인·등록·복구)은 결과 문단만 보인다 |
+| 내 역할 회수(`ROLE_REVOKE`, 대상이 나) 승인 성공                                                                                                 | `/login?ended=self-revoked`로 바로 옮긴다                                                                                                                                                                                                                                                                                                                                                    |
+| 만료·idle(`session_expired`, idle 안내)                                                                                                          | `/login?ended=expired`·`/login?ended=idle` 안내                                                                                                                                                                                                                                                                                                                                              |
+| 다른 창 로그아웃 뒤 이 창의 page 이동(cookie 없음)                                                                                               | 안내 없는 `/login`(처음 방문과 구별할 수 없음)                                                                                                                                                                                                                                                                                                                                               |
 
 ## 5. 보안 header
 
@@ -121,14 +124,14 @@ Origin(`http://localhost:4300`)과 Host는 code 상수다. 바꾸면 WebAuthn RP
 
 ## 7. Test
 
-| 명령(root)                                     | 범위                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm backoffice-web:check`                    | 준비(shared build) 뒤 lint·typecheck·unit                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `pnpm backoffice-web:test:prepared`            | BFF(출처 대조, cookie 속성, route wrapper와 upstream fake·method, route 전수 표), CSP, server session gate(끝난 접속의 이동)·없는 대상 404, 감사 복구 로그인 parse, component(role·label query: menu 묶음·셸 접기·홈 처리할 일·운영 현황·console 결과 문단 role, 법적 문서 편집기·가져오기·승인·철회, 공지 단계별 조치·저장·게시, 문의 목록 주소와 답변·해결·닫기, FAQ 목록과 저장·게시·내림, 보존 정보 찾기·요청·결정·열기와 떠나기 확인), token·server action lint 실효 설정, story fixture의 공유 schema |
-| `pnpm backoffice-web:build:prepared`           | `next build`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `pnpm backoffice-web:e2e:prepared`             | Playwright Chromium e2e(아래)                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `pnpm backoffice-web:storybook:build:prepared` | Storybook static build(`storybook-static/`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `pnpm backoffice-web:storybook:check:prepared` | story 검사: 모든 story의 render 오류 0·axe 위반 0, `play` 단언(drawer·확인 창 focus 복귀 등) 실패 0(디자인 지침 ⑨)                                                                                                                                                                                                                                                                                                                                                                                          |
+| 명령(root)                                     | 범위                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm backoffice-web:check`                    | 준비(shared build) 뒤 lint·typecheck·unit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `pnpm backoffice-web:test:prepared`            | BFF(출처 대조, cookie 속성, route wrapper와 upstream fake·method, route 전수 표), CSP, server session gate(끝난 접속의 이동)·없는 대상 404, 감사 복구 로그인 parse, component(role·label query: menu 묶음·셸 접기·홈 처리할 일·운영 현황·console 결과 문단 role, 법적 문서 편집기·가져오기·승인·철회, 공지 단계별 조치·저장·게시, 문의 목록 주소와 답변·해결·닫기, FAQ 목록과 저장·게시·내림, 보존 정보 찾기·요청·결정·열기와 떠나기 확인, 보존 걸기·계속·풀기 요청과 결정, 회원 찾기·상세·접속 끝내기·학업 변경 기회, 인증 사건 chart와 주소, 가입 흐름, 금칙어 추가·수정, 닉네임 다시 검사·닫기), token·server action lint 실효 설정, story fixture의 공유 schema |
+| `pnpm backoffice-web:build:prepared`           | `next build`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `pnpm backoffice-web:e2e:prepared`             | Playwright Chromium e2e(아래)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `pnpm backoffice-web:storybook:build:prepared` | Storybook static build(`storybook-static/`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `pnpm backoffice-web:storybook:check:prepared` | story 검사: 모든 story의 render 오류 0·axe 위반 0, `play` 단언(drawer·확인 창 focus 복귀 등) 실패 0(디자인 지침 ⑨)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 E2e(`e2e/backoffice-flow.spec.ts`)는 production build를 고정 origin `http://localhost:4300`에 띄우고, global setup이 일회용
 schema에 운영과 같은 role bootstrap·migration·grant 표를 적용한 뒤 실제 백오피스 API build를 `dormduri_backoffice`로 띄워
@@ -143,16 +146,21 @@ JSON 가져오기 → 편집 → 게시 요청 → 첫 게시의 1인 자기 승
 FAQ는 처음 문안 하나를 고치다 browser 뒤로 가기의 확인 창에서 머물고, 떠났다가 다시 열어 고친 뒤 → 보일 곳 없는 새 초안 → 순서를 정해
 게시 → 내림을 지난다.
 보존 정보는 global setup이 넣은 탈퇴 회원을 담당 운영자가 email로 찾아 채팅 메시지 열람을 요청하고, owner가 홈에서 들어가 승인하고, 담당자가 한 번
-열어 파일로 내려받고, 둘째 탭의 열기가 거절되고, 새로고침 뒤 결과가 사라지는 것을 지난다. 이어 다른 요청의 거절과 취소를 지난다.
+열어 파일로 내려받고, 둘째 탭의 열기가 거절되고, 새로고침 뒤 결과가 사라지는 것을 지난다. 이어 다른 요청의 거절과 취소, 회원에게 법적 보존을 걸고 푸는 요청과 승인을 지난다.
+회원은 새로 만든 사건 처리 운영자가 닉네임으로 찾아 접속을 모두 끝내고(탭을 옮겨도 열람은 한 건), 주소의 코드 메일과 인증 사건·가입 흐름을 본다. 이어
+금칙어를 더해 걸린 닉네임을 검토 목록에서 열어 닫고, 뒤로 가기로 돌아온 목록에서 빠진 것을 본 뒤 그 금칙어를 끈다. 다른 회원에게는 단과대 변경 기회를 열고, 두 번째가 거절되는 것과 변경 이력에 남은 줄을 본다.
+가짜 시계로 접속이 끝나 지운 회원은 다른 화면에 갔다가 뒤로 와도 다시 보이지 않고, 다른 창에서 접속이 끝나 로그인 화면으로 옮겨진 뒤에 뒤로 가도 그렇다. 새 콘텐츠 운영자에게는 이 화면들의
+메뉴·page·BFF가 모두 막힌 것을 본다.
 이어 둘째 owner의 역할 요청·법적 문서 게시 요청 거절, 요청 취소, 초대 취소, 계정 비활성화, 월 점검 기록, TOTP·복구 code 재발급, 다른 기기 passkey 추가, TOTP·복구 code 복구
 로그인과 복구 session의 passkey 등록, 비밀번호 변경과 재설정 code로 모든 BFF route를 실제 API로 한 번씩 지난다.
 모든 page의 CSP 위반 0, cookie 속성, 보안
 header, 가짜 시계로 16분을 보낸 page의 요청 0과 idle 안내, 비활성화된 운영자의 끝난 접속 안내(새 page의 `/login?ended=closed`, 열려
-있던 page의 셸 안내), 감사 표의 복구 로그인 이름, 위조 출처 403, 법적 문서·공지·문의·FAQ·보존 정보 화면의 axe 검사를 본다.
+있던 page의 셸 안내), 감사 표의 복구 로그인 이름, 위조 출처 403, 법적 문서·공지·문의·FAQ·보존 정보·회원·금칙어·닉네임 검토 화면의 axe 검사를 본다.
 `e2e/cross-port-request.spec.ts`는 다른 localhost port에 띄운 page의 이미지·prefetch를 실제 Chromium이 `Sec-Fetch-Site: same-site`로
 보내고 403을 받는지 본다(§5). Admin DB URL은
 `DORMDURI_BACKOFFICE_E2E_ADMIN_DATABASE_URL`, 없으면 `DATABASE_URL`이고 loopback이 아니면
-`DORMDURI_BACKOFFICE_E2E_DISPOSABLE_DATABASE=yes`가 있어야 돈다. API port는 `BACKOFFICE_E2E_API_PORT`(기본 4311)다. CI는
+`DORMDURI_BACKOFFICE_E2E_DISPOSABLE_DATABASE=yes`가 있어야 돈다. API port는 `BACKOFFICE_E2E_API_PORT`(기본 4311)와 seed 운영자 검사의
+`BACKOFFICE_E2E_OPERATOR_API_PORT`(기본 4312)다. 다른 server가 쓰는 port면 API를 띄우지 않고 실패하고, 띄운 API는 test process와 함께 끝난다. CI는
 `.github/workflows/ci.yml`의 browser profile job이 `backoffice-web` 행으로 이 순서를 돌린다.
 
 ```sh
@@ -245,12 +253,19 @@ pnpm backoffice-web:e2e:prepared
 [백오피스 API](../backoffice-api/README.md) §12가 한다.
 
 - 메뉴: `보존 정보` 묶음의 `대상 찾기`(`/retention`, `admin:restricted:retained-vault-read`)와 `열람 요청`(`/retention/requests`, 그 권한이나
-  `admin:retention:approve`)이다. 홈 처리할 일은 `admin:retention:approve`가 있으면 대기 열람 요청 수 한 줄과 link를 더한다.
+  `admin:retention:approve`), `보존 목록`(`/retention/holds`, `admin:restricted:retention-hold`나 `admin:retention:approve`)이다. 홈 처리할 일은
+  `admin:retention:approve`가 있으면 대기 열람 요청과 대기 보존 요청을 한 줄씩 수와 link로 보인다.
 - 대상 찾기: 찾기마다 감사에 남으므로 화면이 스스로 찾지 않는다. 입력과 결과는 component state에만 있고 URL·storage에 없다. 한 요청에는
   식별 정보와 보관 기록 가운데 한 종류만 담고, 아직 열 수 없는 종류(대화 묶음)는 고를 수 없다.
+- 보존 걸기: 대상 찾기에서 고른 뒤 열람과 보존 걸기 가운데 하나를 고른다(`admin:restricted:retention-hold`가 있을 때만 고르는 자리가 보인다). 고른 대상 가운데
+  가장 빠른 파기 예정을 보이고, 법적 보존에만 기한 없음을 준다.
+- 보존 목록: 보기(`view`)와 고른 줄(`hold`·`request`)이 URL query다. 보존 중·검토 필요는 보존을, 승인 대기·실행 대기·전체 요청은 보존 요청을 보인다. 계속 보존과 풀기는
+  보존 상세에서 요청하고, 결정이나 실행을 기다리는 요청이 있으면 그 요청으로 가는 link만 있다. 승인됐지만 반영되지 않은 요청이 있으면 어느 보기에서든 위에
+  알린다. 요청이나 결정의 답을 받지 못했거나 `conflict`면 API가 이미 처리했을 수 있어 page를 다시 읽는다.
 - 열람 요청: 상태 이름은 API의 상태에 열람 여부와 기한을 더한 것이다(대기·승인(열기 전)·열람함·열람 기한 지남·거절·취소·만료). 기한은 page를
   그린 때의 server 시각과 공유 상수 `RETENTION_DISCLOSURE_WINDOW_HOURS`로 정하고 최종 판정은 API가 한다. 승인은 화면에 보인 요청의
-  digest를 보낸다. 열기가 실패하면 응답 code로 이유를 가릴 수 없어 요청을 다시 읽어 문구를 고른다.
+  digest를 보낸다. 열기가 실패하면 응답 code로 이유를 가릴 수 없어 요청을 다시 읽어 문구를 고른다. 결정이나 취소가 `conflict`로
+  거부돼도 다시 읽는다. 읽은 요청이 만료면 결정 기한이 지났다고 알리고, 보존 요청의 결정도 같은 문구를 쓴다.
 - 결과: 한 번 연 값은 그 화면의 state에만 있다. 대상마다 운영자 이름과 연 시각을 옅은 글자로 겹쳐 화면과 인쇄에 보인다. 승인에 반출이 있으면 browser가 그
   state로 JSON 파일을 만들고, 파일 이름에는 요청 id 앞 8자와 시각만 있다. 결과가 있거나 열고 있는 동안 앱 안 link·다른 요청
   고르기·browser의 뒤로·앞으로 가기·새로고침·창 닫기는 확인을 묻는다(`useLeaveQuestion`). 뒤로·앞으로 가기는 Navigation API로 막으므로 그 API가
@@ -281,3 +296,47 @@ pnpm backoffice-web:e2e:prepared
   확인한다. 내린 FAQ는 다시 초안이 된다. 게시와 내림은 확인 창을 지나고, 결과 문단이 회원 화면 반영이 30초 안임을 알린다. 저장하지
   않은 변경이 있으면 게시와 내림이 닫히고, 떠날 때 확인을 묻는다(`useLeaveGuard`).
 - 충돌: 읽은 `updatedAt`을 보내고 다른 운영자가 먼저 저장했으면 충돌 결과를 보이며 쓴 글은 남긴다.
+
+## 13. 회원
+
+규칙 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R9`·`OA-R12`)이고, 권한·열람 감사·경보는
+[백오피스 API](../backoffice-api/README.md)가 한다.
+
+- 메뉴: `사건 처리` 묶음의 `회원 찾기`(`/users`)와 `인증 사건`(`/users/auth-events`)이고 `admin:user:read`가 있으면 보인다. 회원 하나
+  (`/users/:userId`)는 `회원 찾기`의 아래 경로다. `모든 접속 끝내기`는 `admin:user:session-end`가,
+  `학업 변경 기회 열기`는 `admin:user:academic-grant`가 있을 때만 보인다.
+- 열람: 찾기·회원 하나·코드 메일 조회는 부를 때마다 감사에 남는다. 그래서 화면이 스스로 찾지 않고, 찾은 회원을 `/users/:userId`로 옮기지 않고
+  찾기 화면에서 보이며, 조치 뒤에도 다시 읽지 않는다. 탭은 화면 상태다. query에 두면 server가 회원을 다시 읽어 열람이 한 건 더 남는다.
+- 찾기: 학교 email·닉네임·코드 메일 받은 주소 가운데 하나를 전체 값으로 찾는다. 목적을 골라야 하고, 입력과 결과는 component state에만
+  있으며 URL·storage에 없다. 없는 회원도 찾은 기록은 감사에 남고, 화면이 그것을 적는다.
+- 회원 하나: 주소에 목적(`purpose`)이 없거나 모르는 값이면 API를 부르지 않고 목적부터 묻는다. 탈퇴한 회원은 id·상태·시각만 보인다.
+- 학업 변경 기회 열기: 단과대와 출생 연도 가운데 하나와 사유를 골라 회원이 한 번 고칠 기회를 연다([프로필 정책](../../docs/policies/profile-model.md)
+  `PM-R51`·`PM-R52`, 재인증). 값은 화면에 없다. 거절(`conflict`)은 이미 연 기회가 있거나, 기회 없이도 고칠 수 있거나, 탈퇴한 회원이라는 뜻이고
+  확인 창이 그렇게 적는다. 회원에게 알림이 가지 않아 문의 답변으로 알리라는 안내를 단추 옆과 결과에 둔다.
+- 코드 메일 탭은 학교 email 기준이다. 복구 email 확인과 이메일 찾기 코드는 그 주소를 찾기 화면에서 따로 조회해야 보이고, 탭이 그것을 적는다.
+- 접속이 끝나면 찾은 값·회원 정보·입력을 화면에서 지우고 까닭을 적는다. 지운 값은 그 뒤 활동으로 돌아오지 않고, 접속이 끝난 뒤 온 찾기
+  응답은 버린다(`useSessionEnd`, §4). 회원 하나는 server가 읽어 page에 담은 값이라 browser 뒤로 가기가 그 page를 되살린다. 그래서 읽을
+  때마다 id를 붙이고, 끝난 안내가 뜨거나 셸이 내려가면(로그인 화면으로 가는 모든 길: 로그아웃, 다른 창에서 끝난 접속, 역할 회수) 그 전에
+  읽은 것은 다시 보이지 않는다(`useRemovedBySessionEnd`). 새로 읽은 회원은 보인다. 다른 창에서 끝난 접속은 이 창이 다음 요청의 답이나
+  15분 안내로 알 때까지 모르고, 그동안 열린 화면은 그대로다. 끝난 안내가 떠 있는 동안에는 새로 찾거나 회원을 열 수 없다.
+- 인증 사건: 응답에 회원을 가리키는 값이 없어 열람을 남기지 않는다. 기간(7·30·90일)과 종류는 주소의 query이고(`auth-event-address.ts`),
+  모르는 값이 있으면 최근 30일이다. 종류는 목록만 거른다. 날짜별 수는 목록보다 오래 걸려 `Suspense`로 따로 받고, 읽지 못하면 그 카드 한 줄이다.
+  종류를 고르거나 다음 page로 가면 server는 수도 다시 읽지만, 화면은 기간이 같은 동안 이미 보인 수를 그대로 두어 목록이 그것을 기다리지 않는다.
+- chart는 browser에서만 그린다. server HTML에 넣으면 recharts의 inline `style`을 CSP(§5)가 막는다. chart는 화면 읽기에서 빼고 같은 수를
+  표로 함께 둔다. 가입 전에 요청한 code와 최근 90일에 로그인·가입 기록이 없는 회원의 사건은 `계정 없음`으로 센다.
+
+## 14. 금칙어 사전과 닉네임 검토
+
+판정·재검사·감사는 [백오피스 API](../backoffice-api/README.md)가 하고, 규칙 원본은
+[운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R9`·`OA-R12`)이다.
+
+- 메뉴: `사건 처리` 묶음의 `금칙어 사전`(`/moderation/terms`, `admin:moderation:term-write`)과 `닉네임 검토`
+  (`/moderation/nickname-reviews`, `admin:moderation:nickname-review`)다.
+- 사전: 필터는 주소의 query이고 API가 거절할 값은 빼고 읽는다(`term-address.ts`). 글자나 숫자가 없는 말은 칸이 보내기 전에 막는다. 기본 사전의 말은 읽기만 하고 운영자가 더한 말만 고친다. 추가와 수정은 passkey 재인증을
+  지나고, 수정은 읽은 `updatedAt`을 보내 다른 운영자가 먼저 고쳤으면 충돌 결과다. 저장한 뒤 모든 닉네임을 다시 검사한 결과를 한 문장으로
+  보인다. 저장은 됐는데 검사가 실패했으면 그렇게 알리고 `다시 검사`를 둔다.
+- 검토 목록: 열람을 남기지 않으므로 닉네임을 보이지 않고 회원 id 앞 8자만 보인다. `열기`가 목적 `NICKNAME_REVIEW`로 회원 하나(§13)를 열고, 거기서
+  닉네임을 보고 `문제 없음으로 닫기`를 누른다. 그사이 닉네임이 바뀌었거나 이미 닫혔으면 충돌 결과다.
+- browser 뒤로 가기는 닫기 전의 목록을 되살린다. 이 tab에서 닫았거나 거절된 검토의 id를 memory에 기억해(`closed-reviews.ts`) 그 id가 열린 채
+  보이면 목록만 한 번 다시 읽는다.
+- 배포로 기본 사전이 바뀐 뒤에는 운영자가 `다시 검사`를 누른다. 화면이 그것을 적는다.

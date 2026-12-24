@@ -34,7 +34,7 @@ host의 one-off container가 한다.
 - API 배포 입력 경로(배포 계획 `infra/release/scripts/deploy-plan.mjs`의 api 목록)는 API Dockerfile이 복사하는 경로(`apps/api/**`, `packages/database/**`,
   `packages/legal/contract/**`, `packages/legal/util/**`, `packages/profile/contract/**`, `packages/profile/util/**`,
   `packages/account/contract/**`, `packages/account/data-access/**`, `packages/notifications/contract/**`, `packages/notifications/data-access/**`, `packages/retention/data-access/**`,
-  `packages/safety/contract/**`, `packages/safety/util/**`, `packages/shared/**`, `packages/support/data-access/**`,
+  `packages/safety/contract/**`, `packages/safety/util/**`, `packages/shared/**`, `packages/support/data-access/**`, `packages/moderation/data-access/**`, `packages/moderation/util/**`,
   `packages/tsconfig/**`,
   `packages/eslint-config/package.json`, root lockfile·workspace 파일,
   `apps/api/docker/**`, `infra/database/*.sh`·`infra/database/README.md`), `.dockerignore`, 관측 설정 image가 복사하는 운영 관측 설정(`infra/observability/Dockerfile`
@@ -116,7 +116,8 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
    - document 해시가 저장소 생성본과 같은가
 4. SendCommand는 command 단위 상태만 기다린다(node별 결과는 조회하지 않는다). Host가 위 [Host가 하는 일](#host가-하는-일)을
    끝까지 통과하면 Success다.
-5. 밖에서 외부 smoke(`infra/user-host/scripts/external-smoke.mjs --mode=serving`)를 돌린다. 공개 API 주소가 없으므로 공개 경로의
+5. 밖에서 외부 smoke(`infra/user-host/scripts/external-smoke.mjs --mode=serving`)를 돌린다. 공개 API host가 없고
+   API로 바로 가는 공개 경로는 실시간 socket의 `/socket.io/` 하나다. 외부 smoke는 그 경로를 부르지 않으며, 나머지 공개 경로의
    응답은 API가 있든 없든 같다([경로와 응답](../../user-host/README.md#경로와-응답) 원본 표의 HTTPS 행). API를 Web보다 먼저
    배포하므로 이때 떠 있는 ingress는 직전 Web 쌍일 수 있다. 외부 smoke는 그 ingress가 '준비 중'으로 닫던 조각
    (`ingress-smoke.mjs` `PREVIOUS_COMING_SOON_SEGMENTS`) 안 경로의 '준비 중'도 받고, 그 ingress에 아직 없던 경로(같은 파일의
@@ -200,6 +201,17 @@ ROLLBACK;
 `moderationTerms - deactivatedModerationTerms`다(manifest 항목이 모두 활성인 지금 기준. 운영자 `OPERATIONS` term이 같은 항목을 가지면
 그만큼 적다). `rollback`은 이 단계를 돌지 않고 이미 넣은 행을 되돌리지 않는다.
 
+기본 사전의 말·방식·자리가 바뀐 배포는 이미 쓰는 닉네임을 저절로 다시 검사하지 않는다. 배포 뒤 백오피스에서 닉네임 '다시 검사'를 한 번
+돌린다([백오피스 API README §14](../../../apps/backoffice-api/README.md#14-금칙어와-닉네임-검토)).
+
+닉네임 검토 기록을 지우지 않는 묶음(migration `20261223090000_nickname_review_and_term_actions` 전에 build)으로 되돌렸으면, 그동안 탈퇴한 회원의 검토 기록이
+남는다. 다시 새 묶음을 올린 뒤 사람 조회 user로 아래 수를 보고, 0이 아니면 그 행을 지우는 migration을 배포한다([data-retention.md](../../../docs/policies/data-retention.md) #5).
+
+```sql
+SELECT count(*) FROM "NicknameReviewItem" item
+  JOIN "UserAccount" account ON account.id = item."userId" WHERE account."deletedAt" IS NOT NULL;
+```
+
 ## 대기 실행
 
 - `api-cd`와 `web-cd`의 직접 dispatch 실행은 concurrency group `user-host-production` 하나를 workflow 단위로 같이 쓰고, 상위 배포
@@ -226,6 +238,88 @@ ROLLBACK;
 - Job이나 run을 취소했으면 다음 run 전에 Systems Manager > Run Command > Command history에서 마지막 command가 끝났는지
   본다. 취소해도 host의 command는 끝까지 돌 수 있고, 그동안 다음 command(Web 포함)는 host lock으로 exit 75가 된다.
 
+## 실시간 socket 경로
+
+브라우저의 실시간 연결은 세 가지가 함께 맞아야 열린다. 하나라도 없으면 연결만 안 되고 알림함과 안 읽은 수는 HTTP로 그대로 읽힌다
+([Web realtime](../../../apps/web/src/realtime/README.md)).
+
+| 맞아야 하는 것                                                                                         | 자리                                                                             | 나가는 배포 |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | ----------- |
+| API의 허용 Origin `REALTIME_ALLOWED_ORIGINS`(공개 사이트 하나)과 접속 주소 신뢰 `REALTIME_TRUST_PROXY` | `infra/user-host/api/compose.yml`과 그것을 담은 API document                     | API         |
+| 공개 ingress의 `/socket.io/` 전달과 ticket·실패 신호 BFF 경로                                          | `infra/user-host/ingress/`([경로와 응답](../../user-host/README.md#경로와-응답)) | Web         |
+| ticket을 주는 BFF route                                                                                | `apps/web/src/app/api/realtime/`                                                 | Web         |
+
+두 key의 값은 저장소가 정하고 compose 계약 검사가 다른 값을 거부한다. Deploy job의 해시 대조 때문에 AWS console에서 document의 값만
+고치면 그 뒤의 API 배포가 멈춘다. 값을 바꿀 때는 저장소를 고쳐 승격한다.
+
+### 값을 넣고 여는 차례
+
+1. 값을 바꾼 PR이 `main`에 들어간 뒤 API 배포를 승인하기 전에 [첫 실행 전 Owner 확인](#첫-실행-전-owner-확인) 4의 방법으로
+   `dormduri-api-deploy` 새 버전을 만들고 기본 버전으로 둔다. 이 기본 버전이 두 key를 담는다. 승인 뒤 해시 대조가 통과하면 AWS의
+   document와 저장소 생성본이 같은 것이다.
+2. API를 배포한다. 새 값은 이때 container에 들어간다. 떠 있는 ingress가 socket을 아직 닫고 있으면 브라우저는 ticket을 받지 못한다.
+   몇 번 다시 해 보고(모두 합쳐 1분 30초 안팎) 쉬며, 실패 신호는 보내지 않는다.
+3. Web을 배포한다. ingress가 socket과 ticket 경로를 연다. 아래 [운영에서 잴 것](#운영에서-잴-것)을 바로 잰다. 배포 전부터 켜 둔 탭은
+   화면을 옮기거나 탭으로 돌아올 때 새로 연결한다. 마지막 시도 뒤 5분은 쉬므로, 바로 잴 때는 화면을 새로 불러온다.
+
+Web이 먼저 나가면 API가 앞 값으로 모든 Origin을 400으로 거부한다. 연결 실패 신호가 쌓여 `RealtimeBrowserConnectionFailuresHigh`가 울릴 수
+있으므로 위 차례를 지킨다.
+
+### 닫는 차례
+
+1. Web을 socket을 열기 전 쌍으로 `rollback`한다([Web 단계 배포](./web-stage-deploy.md#재배포-rollback-점검-mode)). ingress가 socket과
+   ticket 경로를 함께 닫는다. 이미 열린 연결도 ingress container가 바뀌며 끊긴다.
+2. API까지 되돌려야 하면 그다음 API를 `rollback`한다. 직전 묶음의 compose 조각이 앞 값을 가지므로 API도 연결을 받지 않는다.
+3. 직전 쌍이 이미 socket을 연 판이면 `rollback`으로 닫히지 않는다. socket을 열기 전 쌍의 배포 기록이 남아 있으면 그 쌍을 `deploy`로 올린다.
+   그 쌍으로 돌아갈 수 없으면 ingress의 `location = /socket.io/`와 ticket BFF 경로(`/api/realtime/tickets`)를 함께 닫는 변경을 승격한다.
+   socket만 닫으면 화면이 ticket을 받은 뒤 연결에 실패해 실패 신호가 쌓이고 위 경보가 울릴 수 있다.
+
+되돌린 뒤 `/socket.io/`가 API에 닿지 않고('준비 중' 503이나 404), 알림함 목록이 그대로 읽히는지 본다.
+
+### 운영에서 잴 것
+
+여는 배포 바로 뒤에 실제 host에서 잰다. 하나라도 어긋나거나 잴 수 없으면 [닫는 차례](#닫는-차례)로 닫는다. 기록에는 판정과 분류만 적고
+주소·ticket·cookie·Origin 밖 header 값을 적지 않는다.
+
+| 잴 것                                                 | 통과                                                                                                            |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 회원 화면의 연결(Owner 실기기, 휴대폰과 PC)           | 로그인한 화면에서 ticket 요청 뒤 `wss` 연결이 101이고 끊기지 않음. 브라우저가 이 경로 전체를 지나는 첫 확인이다 |
+| 허용 Origin의 연결                                    | `wss` 101, ticket으로 `/notifications` 입장(`infra/user-host/scripts/realtime-smoke.mjs` `allowed-origin`)      |
+| 허용 밖 Origin                                        | 400 `Forbidden`(`foreign-origin`)                                                                               |
+| polling transport 요청                                | 400                                                                                                             |
+| 한 client가 `X-Forwarded-For` 앞부분을 바꿔 가며 보냄 | IP 빈도 한도가 늘지 않음(바꾸지 않은 때와 같은 횟수에서 400)                                                    |
+| 서로 다른 두 네트워크의 정상 client                   | 한쪽이 한도에 걸려도 다른 쪽은 연결됨                                                                           |
+| 꼴이 틀린 forwarding header(여러 값, 주소 아님)       | API가 보는 주소가 바뀌지 않음(위와 같은 한도에서 400)                                                           |
+| IPv4와 IPv6 client                                    | 둘 다 연결되고 한도를 따로 셈. host가 IPv6를 받지 않으면 '해당 없음'으로 적음                                   |
+| `http`와 `www` 주소의 `/socket.io/`                   | 공개 host의 https로 301. API에 닿지 않음                                                                        |
+| 60초 넘게 가만히 둔 연결                              | 끊기지 않음                                                                                                     |
+| 새 알림 하나                                          | 새로고침 없이 안 읽은 수가 바뀜                                                                                 |
+| `api_realtime_*` metric                               | 연결 수가 늘고 `RealtimeListenDisconnected`·`RealtimeBrowserConnectionFailuresHigh`가 울리지 않음               |
+| 되돌림                                                | Web 기록의 직전 쌍과 API 기록의 직전 묶음이 있고, 직전 쌍이 socket을 닫은 판인지 확인함                         |
+
+연결과 허용 밖 Origin은 checkout에서 아래로 잰다. Ticket은 60초 안에 한 번만 쓸 수 있다. 로그인한 브라우저의 개발자 도구에서
+`copy((await (await fetch('/api/realtime/tickets', { method: 'POST' })).json()).ticket)`로 clipboard에만 복사하고 화면이나 기록에 남기지
+않는다. 두 단계의 `problem`이 모두 `null`이면 통과다.
+
+```bash
+REALTIME_SMOKE_TICKET="$(pbpaste)" node --input-type=module -e "
+import { checkRealtimeConnection } from './infra/user-host/scripts/realtime-smoke.mjs';
+const site = 'https://dormduri.com';
+const ticket = process.env.REALTIME_SMOKE_TICKET;
+console.log(await checkRealtimeConnection({ socketOrigin: site, webOrigin: site, namespace: '/notifications', ticket }));"
+```
+
+빈도 한도는 아래 45회로 잰다(1분에 30회까지). 통과는 `101` 30회와 `400` 15회다. 위조 header를 뺀 판, 그대로 둔 판, 값을
+`203.0.113.{}, 198.51.100.7`이나 `not-an-address`로 바꾼 판을 1분 넘게 띄워 한 번씩 돌려 네 판의 수가 같은지 본다. 같은 network의 회원과
+한도를 나눠 쓰므로 Owner의 휴대폰 network처럼 회원이 없는 곳에서 돌리고, 도는 동안 다른 network에서 연결이 되는지 함께 본다.
+
+```bash
+seq 45 | xargs -P 15 -I{} curl -s -o /dev/null --http1.1 --max-time 2 -w '%{http_code}\n' \
+  -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+  -H 'Sec-WebSocket-Key: ZG9ybWR1cmktc21va2UtMQ==' -H 'Origin: https://dormduri.com' \
+  -H 'X-Forwarded-For: 203.0.113.{}' 'https://dormduri.com/socket.io/?EIO=4&transport=websocket' | sort | uniq -c
+```
+
 ## 재배포, rollback, API 내림
 
 Actions > API CD > Run workflow에서 branch `main`을 고르고 `action`과 digest 묶음(`api_digest`·`api_migrate_digest`·
@@ -238,7 +332,7 @@ Dispatch는 build와 attestation 생성을 하지 않고, 세 digest의 attestat
 | ------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `rollback`    | 가장 최근 `deploy-api-*` deploy·rollback Release의 `previous_safe` | migrate 단계 없이 그 묶음으로 되돌린다. secret은 지금 값을 다시 꺼내 새 release로 설치한다. host와 기록 모두 직전 묶음을 비운다                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `deploy`      | 기록이 있는 아무 묶음                                              | 그 묶음을 다시 올린다. migrate one-off도 다시 돈다(적용할 migration이 없으면 그대로 통과). `reference`는 그 묶음 image의 reference data를 다시 적용하고(그 묶음 catalog에 없는 행은 비활성), 뒤 단계에서 멈춰도 이미 적용한 행은 남으므로 지금 묶음을 다시 `deploy`해 맞춘다. `reference` 단계 전에 build한 묶음은 이 단계를 건너뛴다. 지금 묶음과 다르면 지금 묶음이 새 `previous_safe`가 된다. 그 묶음 뒤에 schema를 바꾼 migration이 있으면 옛 grant 표가 새 relation·column을 덮지 못해 `grant`에서 멈춘다(한 transaction이라 권한은 그대로, 이전 API가 계속 돈다). 그때는 forward-fix한다 |
-| `maintenance` | 기록이 있는 묶음(보통 지금 묶음)                                   | API container를 내린다. Ingress private listener는 JSON 503이고 `/privacy`·`/terms`는 Web의 마지막 성공본을 낸다(없으면 '<문서 이름>을 지금 표시할 수 없습니다'). 끝내려면 지금 묶음을 `deploy`로 다시 올린다                                                                                                                                                                                                                                                                                                                                                                                  |
+| `maintenance` | 기록이 있는 묶음(보통 지금 묶음)                                   | API container를 내린다. Ingress private listener와 공개 `/socket.io/`는 JSON 503이고 `/privacy`·`/terms`는 Web의 마지막 성공본을 낸다(없으면 '<문서 이름>을 지금 표시할 수 없습니다'). 끝내려면 지금 묶음을 `deploy`로 다시 올린다                                                                                                                                                                                                                                                                                                                                                             |
 
 Web이 점검 mode인 동안 `maintenance`를 보내면 host는 API를 내리지만, 외부 smoke(serving)가 Web 점검 화면(503)에서 실패해 run이
 실패로 끝나고 단계 기록이 남지 않는다. 그때는 host `RESULT=succeeded action=maintenance` 줄을 단계 이슈 댓글로 옮기고, Web 점검을

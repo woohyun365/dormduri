@@ -18,11 +18,17 @@ export class NotificationMailChoices implements NotificationMailChoiceRegistry {
     this.supportTicketMailChoice = reader;
   }
 
-  /** Whether the recipient takes the mail copy of this notification now. Only a support ticket has the choice. */
+  /**
+   * Whether the recipient takes the mail copy of this notification now. Only a support ticket has the choice: the notice of
+   * a restriction always goes (docs/policies/notification-inbox.md NI-R17).
+   */
   async wantsMail(
     client: Prisma.TransactionClient,
     record: Pick<NotificationRecord, 'recipientUserId' | 'targetType' | 'targetId'>,
   ): Promise<boolean> {
+    if (record.targetType === 'ENFORCEMENT') {
+      return true;
+    }
     if (record.targetType !== 'SUPPORT_TICKET') {
       return false;
     }

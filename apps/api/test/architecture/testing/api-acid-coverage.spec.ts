@@ -336,6 +336,14 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'PrismaService가 Serializable isolation과 충돌 재시도·재시도 소진 contract의 source of truth다.',
   }),
   entry({
+    path: 'src/retention/application/retention-disposal-runner.ts',
+    owner: 'retention/application',
+    coverageClass: 'concurrency-race',
+    coverageRefs: ['test/integration/retention/safety-retention-request.integration.spec.ts'],
+    rationale:
+      '보존 요청 처리와 archive job이 같은 anchor에서 겹쳐도 새 보관 객체가 요청한 hold 없이 남지 않아야 한다.',
+  }),
+  entry({
     path: 'src/retention/retained-identities/retained-identity.service.ts',
     owner: 'retention/retained-identities',
     coverageClass: 'wrapper-contract',
@@ -431,23 +439,23 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     rationale: 'block delete는 active block 상태와 event append를 동일 transaction에서 해소한다.',
   }),
   entry({
-    path: 'src/social-safety/bookmarks/commands/create-bookmark.command.ts',
-    owner: 'social-safety/bookmarks',
+    path: 'src/bookmarks/commands/create-bookmark.command.ts',
+    owner: 'bookmarks',
     coverageClass: 'stale-state-recheck',
     coverageRefs: [
-      'src/social-safety/bookmarks/commands/create-bookmark.command.spec.ts',
-      'test/integration/social-safety/social-safety-bookmark.integration.spec.ts',
+      'src/bookmarks/commands/create-bookmark.command.spec.ts',
+      'test/integration/bookmarks/social-safety-bookmark.integration.spec.ts',
     ],
     rationale:
       'bookmark create는 target visibility/season eligibility를 mutation 직전에 fail-closed로 확인한다.',
   }),
   entry({
-    path: 'src/social-safety/bookmarks/commands/delete-bookmark.command.ts',
-    owner: 'social-safety/bookmarks',
+    path: 'src/bookmarks/commands/delete-bookmark.command.ts',
+    owner: 'bookmarks',
     coverageClass: 'transaction-atomicity',
     coverageRefs: [
-      'src/social-safety/bookmarks/commands/delete-bookmark.command.spec.ts',
-      'test/integration/social-safety/social-safety-bookmark.integration.spec.ts',
+      'src/bookmarks/commands/delete-bookmark.command.spec.ts',
+      'test/integration/bookmarks/social-safety-bookmark.integration.spec.ts',
     ],
     rationale:
       'bookmark delete는 active bookmark 상태와 deletedAt transition을 atomic하게 처리한다.',

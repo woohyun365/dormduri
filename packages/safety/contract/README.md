@@ -12,9 +12,10 @@ Safety domain의 contract library(`type:contract`, `scope:safety`)입니다. 회
   (`src/season.ts`)은 package 안에서만 씁니다.
 - 회원 응답은 상대에게 내린 조치의 종류·기간, 위험 등급, 운영자 메모, 운영 결과 `DISMISSED`를 담지 않습니다. 처리 결과는
   `ACTION_TAKEN`·`NO_ACTION` 둘로만 보입니다.
-- 신고 목록 단계(`RECEIVED`·`IN_REVIEW`·`RESOLVED`)·단계 시각·처리 결과와 조치 종류 값은 다음 단계(신고 검토 상태·제재 장부)가
-  쓰기 전에 먼저 받는 모양입니다. 사용자 Web은 목록 응답을 strict schema로 읽고 배포는 API가 먼저이므로, API가 새 값을 내기 전에 그
-  값을 받는 Web이 배포되어야 합니다.
+- 신고 목록과 상세의 단계 시각·처리 결과 칸은 값이 없으면 `null`이고 빠지지 않습니다. 조치 종류는 제재 장부 다섯과 임시조치
+  하나(`CONTENT_HIDDEN`)뿐입니다.
+- 사용자 Web은 응답을 strict schema로 읽고 배포는 API가 먼저입니다. 칸이나 값을 더할 때는 그 값을 받는 Web을 먼저 배포한 뒤 API가
+  냅니다. 줄일 때는 API가 이미 내지 않는 값만 지웁니다.
 - 두 목록 query의 시즌 거름은 `seasonId`(시즌 하나)와 `seasonScope=OUTSIDE_SEASON`(기록 요약의 시즌 밖 줄) 가운데 하나만 받습니다.
   함께 보내면 거절합니다. 기록 요약의 수는 끝난 신고와 끝난 조치만 셉니다.
 

@@ -13,8 +13,9 @@
 - `LIFECYCLE_BOUNDARY_SCHEDULE`: season boundary schedule provider token이다.
 - `LifecycleSweepTaskPort`: 상태 전이 task adapter가 구현하는 port다. task별 DB transaction/ACID 책임은 owning domain service에 남는다.
 - Retention archive job 단계와 파기 작업 실행은 `RetentionModule`이 export하는 `RETENTION_SWEEP_PORT` narrow surface를 통해 연결한다. 끝에 같은 port로 archive job·key gauge를 낸다.
-- 데이터 owner의 파기 작업(지금은 `AuthOperationsModule`의 `AuthRetentionDisposalTasks`와 support의 상수 `SUPPORT_TICKET_DISPOSAL_TASKS`)은 보존 contract `retention/disposal`의 `RetentionDisposalTask`를 구현하고, 이 module이 `RETENTION_SWEEP_TASKS`에 넘긴다.
-- Social-safety bookmark expiration cleanup은 owning service를 lifecycle task adapter로 감싼다.
+- 데이터 owner의 파기 작업(지금은 `AuthOperationsModule`의 `AuthRetentionDisposalTasks`와 support의 상수 `SUPPORT_TICKET_DISPOSAL_TASKS`, social-safety의 상수 `SAFETY_RECORD_DISPOSAL_TASKS`와 `userBlockDisposalTask`, notifications의 `userNotificationDisposalTask`, account-lifecycle의 `userAccountDisposalTask`)은 보존 contract `retention/disposal`의 `RetentionDisposalTask`를 구현하고, 이 module이 `RETENTION_SWEEP_TASKS`에 넘긴다. 계정 행 작업은 맨 끝에 둔다. 계정을 붙잡는 기록을 앞 작업이 먼저 지우면 같은 실행에서 계정 행도 지울 수 있어서다.
+- 다른 module이 남긴 보존 요청의 작업(지금은 social-safety의 보류 걸기 `safetyRetentionRequestTask`와 그다음의 보류 풀기 `createSafetyHoldReleaseRequestTask`)도 이 module이 넘긴다. 요청이 기한 지난 행을 붙잡을 수 있어 archive job 다음, 파기 작업 앞에 둔다.
+- Bookmark expiration cleanup은 owning service를 lifecycle task adapter로 감싼다.
 - 14일 동안 회원 글이 없는 문의의 자동 닫힘(`supportTicketAutoClose`)은 `SupportModule`이 export하는 `CloseIdleSupportTicketsCommand`를 lifecycle task adapter로 감싼다. 한 번에 100건까지 닫는다.
 - 법적 문서 개정 안내(`legalRevisionNoticeSweep`, 마지막 순서)는 `LegalModule`의 `LegalRevisionNoticeCommand`에 `AuthModule`이 export하는 `AuthMailOutboxWriter`의 개정 안내 appender를 넘긴다. legal은 auth mail을 import하지 않는다. 반대 방향으로 auth 메일 dispatcher는 발송 직전 판 철회 확인에 legal의 plain 함수 `isLegalRevisionNoticeLive` 하나만 부른다.
 
@@ -33,7 +34,7 @@
 - `lifecycle-sweep.tokens.ts`: DI token owner.
 - `lifecycle-sweep.types.ts`·`retention-sweep.types.ts`: 두 sweep의 result/task result type owner.
 - `adapters/lifecycle-sweep-tasks.adapter.ts`: matches/chat/season-participants/social-safety/support/legal domain service·port를 ordered task port로 감싸는 composition adapter.
-- `adapters/retention-sweep-tasks.adapter.ts`: retention archive job 단계와 넘겨받은 파기 작업을 retention sweep 순서로 놓는 adapter.
+- `adapters/retention-sweep-tasks.adapter.ts`: retention archive job 단계, 넘겨받은 보존 요청 작업과 파기 작업을 retention sweep 순서로 놓는 adapter.
 - `adapters/season-boundary-schedule.adapter.ts`: season boundary schedule을 lifecycle port로 감싸는 adapter.
 
 ## Hard rules
@@ -100,8 +101,8 @@ concurrency/shutdown 동작의 증거가 아니다.
 - Season boundary job calculation: `adapters/season-boundary-schedule.adapter.ts`.
 - Individual product convergence behavior: owning domain service/adapter, not lifecycle runner. Match active lifecycle convergence lives in `matches/active/lifecycle` behind `MATCH_LIFECYCLE_SWEEP_PORT`.
 - Retention sweep contract: `retention/application/ports/retention-sweep.port.ts` and `retention/application/retention-sweep.service.ts`.
-- Bookmark expiration cleanup contract: `social-safety/bookmarks/application/bookmark-lifecycle.service.ts`.
-- Auth 기록 파기 작업: `auth/operations/cleanup/auth-retention-disposal.tasks.ts`.
+- Bookmark expiration cleanup contract: `bookmarks/application/bookmark-lifecycle.service.ts`.
+- Auth 기록 파기 작업: `auth/operations/cleanup/auth-retention-disposal.tasks.ts`. 차단: `social-safety/blocks/retention/`, 알림: `notifications/retention/`, 탈퇴한 계정 행: `account-lifecycle/retention/user-account-disposal.task.ts`.
 - 파기 batch 상한과 문장 시간 제한: `retention/application/retention-disposal-runner.ts`.
 - Sweep result type shape: `lifecycle-sweep.types.ts`, `retention-sweep.types.ts`.
 

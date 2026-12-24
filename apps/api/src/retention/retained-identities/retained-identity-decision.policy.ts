@@ -24,7 +24,7 @@ export function resolveRetainedIdentityDecision(
     return {
       retentionCaseReason: 'DISPUTE_RESPONSE',
       legalHoldReason: null,
-      holdUntil: addDays(input.deletedAt, THREE_YEARS_DAYS),
+      holdUntil: safetyRecordHoldUntil(input.deletedAt),
     };
   }
 
@@ -32,7 +32,7 @@ export function resolveRetainedIdentityDecision(
     return {
       retentionCaseReason: 'REPORT_REVIEW',
       legalHoldReason: null,
-      holdUntil: addDays(input.deletedAt, THREE_YEARS_DAYS),
+      holdUntil: safetyRecordHoldUntil(input.deletedAt),
     };
   }
 
@@ -40,18 +40,28 @@ export function resolveRetainedIdentityDecision(
     return {
       retentionCaseReason: 'ENFORCEMENT_RECORD',
       legalHoldReason: null,
-      holdUntil: addDays(input.deletedAt, THREE_YEARS_DAYS),
+      holdUntil: safetyRecordHoldUntil(input.deletedAt),
     };
   }
 
   return {
     retentionCaseReason: 'ACCOUNT_DELETION',
     legalHoldReason: null,
-    holdUntil: new Date(
-      addDays(input.deletedAt, WITHDRAWAL_ANCHOR_HOLD_DAYS).getTime() -
-        WITHDRAWAL_ANCHOR_DISPOSAL_MARGIN_MS,
-    ),
+    holdUntil: withdrawalAnchorHoldUntil(input.deletedAt),
   };
+}
+
+// The end of the hold of a withdrawal without another reason to keep the anchor.
+export function withdrawalAnchorHoldUntil(deletedAt: Date) {
+  return new Date(
+    addDays(deletedAt, WITHDRAWAL_ANCHOR_HOLD_DAYS).getTime() -
+      WITHDRAWAL_ANCHOR_DISPOSAL_MARGIN_MS,
+  );
+}
+
+// The end of a REPORT_REVIEW·DISPUTE_RESPONSE·ENFORCEMENT_RECORD hold, also for a report that comes after the withdrawal.
+export function safetyRecordHoldUntil(deletedAt: Date) {
+  return addDays(deletedAt, THREE_YEARS_DAYS);
 }
 
 // `enforcementRecord` counts records from this time on: the same 3 years an enforcement record is kept

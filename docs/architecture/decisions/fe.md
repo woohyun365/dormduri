@@ -1,8 +1,8 @@
 # FE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-22
-**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06), [#1198](https://github.com/woohyun365/dormduri/issues/1198)(Auth 로그인·도착 화면을 새 계층으로 만들 때의 재검토: `fe.ds.token-layer`·`fe.comp.route-entry-import-guard`·`fe.ds.motion-usage`·`fe.ds.copy-authority`·`fe.ds.anti-slop-review`, 2026-12-12), [#1203](https://github.com/woohyun365/dormduri/issues/1203)(가입·비밀번호 찾기 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-12), [#1217](https://github.com/woohyun365/dormduri/issues/1217)(재동의·계정 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-13), [#1346](https://github.com/woohyun365/dormduri/issues/1346)(설정·내 정보 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-21), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(고객센터 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-21), [#1413](https://github.com/woohyun365/dormduri/issues/1413)(공지 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-22)
+**확인일**: 2026-12-23
+**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06), [#1198](https://github.com/woohyun365/dormduri/issues/1198)(Auth 로그인·도착 화면을 새 계층으로 만들 때의 재검토: `fe.ds.token-layer`·`fe.comp.route-entry-import-guard`·`fe.ds.motion-usage`·`fe.ds.copy-authority`·`fe.ds.anti-slop-review`, 2026-12-12), [#1203](https://github.com/woohyun365/dormduri/issues/1203)(가입·비밀번호 찾기 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-12), [#1217](https://github.com/woohyun365/dormduri/issues/1217)(재동의·계정 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-13), [#1346](https://github.com/woohyun365/dormduri/issues/1346)(설정·내 정보 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-21), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(고객센터 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-21), [#1413](https://github.com/woohyun365/dormduri/issues/1413)(공지 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-22), [#1467](https://github.com/woohyun365/dormduri/issues/1467)(이메일 찾기·복구 이메일 화면을 더할 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-23)
 **근거**: [새 화면 계층](../../../apps/web/src/screens/README.md), [시각 값 token](../../../apps/web/src/styles/tokens/README.md), [Landing 화면](../../../apps/web/src/screens/landing/README.md), [Legal 화면](../../../apps/web/src/screens/legal/README.md), [백오피스 디자인 지침](../../../apps/backoffice-web/src/ui/README.md), [Domain/SWE/Web/FE pack](../../development/agent-workflows/domain/swe-web/fe.md)
 
 `Domain/SWE/Web/FE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -19,14 +19,14 @@
 - 상태: validated
 - 고른 선택지: `packages/shared/src/**/*.ts`, renderer 중립 type domain library의 `packages/*/contract/src/**/*.ts`·
   `packages/*/util/src/**/*.ts`(지금 `packages/legal/contract`·`packages/legal/util`·`packages/account/contract`·`packages/profile/contract`·
-  `packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/notifications/contract`), `apps/web/src/screens/*/model/**`를 검사하고
+  `packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`), `apps/web/src/screens/*/model/**`를 검사하고
   `**/__tests__/**`·`*.{test,spec}.{ts,tsx}`는 뺀다. 새 model 파일은 목록 수정 없이 glob으로 들어오고, 새 contract·util domain
   library는 그 package의 ESLint config에 같은 블록을 둔다(이름의 type tag와 외부 runtime 의존은 project graph 검사가 막는다,
   `infra.arch.code-unit`). 경로 소속은 `portable-now` = 세 범위, `web-only` = `src/screens`의 `model/`
   밖 파일과 그 밖 `apps/web/src/**`(BFF·navigation·storage·route 포함), `second-consumer-candidate` = 지금 없음,
   `not-worth-sharing` = 기존 화면 계층 model(`apps/web/src/main/model/**`)이다. 설정은 `apps/web/eslint.config.mjs`와
   renderer 중립 package마다의 `eslint.config.mjs`(`packages/shared`·`packages/legal/contract`·`packages/legal/util`·
-  `packages/account/contract`·`packages/profile/contract`·`packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/notifications/contract`) renderer 중립 블록이다
+  `packages/account/contract`·`packages/profile/contract`·`packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`) renderer 중립 블록이다
 - 근거: 영향은 lint·test 범위이고 제품 동작·contract·data는 바뀌지 않는다. 기존 `apps/web/src/main/model/**`은 새 화면 계층으로 바뀌면
   지울 화면이라 검사를 보강하지 않고, 그 안의 `mainRoutes.ts`가 `next`의 `Route` type을 import해 범위에 넣으면 기존 화면 수정이나 예외가
   필요하다. 비가역이 아니고 설정 revert로 되돌린다
@@ -46,7 +46,7 @@
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: Web과 renderer 중립 package마다(`packages/shared`·`packages/legal/contract`·`packages/legal/util`·`packages/account/contract`·
-  `packages/profile/contract`·`packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/notifications/contract`) ESLint config에 블록을
+  `packages/profile/contract`·`packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`) ESLint config에 블록을
   하나씩 두고 ESLint core 규칙만 쓴다. `no-restricted-imports`(import 허용 목록),
   `no-restricted-globals`(`window`·`document`·`navigator`·`location`·`history`·`localStorage`·`sessionStorage`·`indexedDB`·
   `globalThis`·`self`·`process`), `no-restricted-syntax`(동적 `import()`, `import('…')` type 표현, `require()`, Web은 JSX도). Web model
@@ -54,10 +54,10 @@
   상대 경로를 막는다. 규칙 test는 ESLint Node API로 금지·허용·범위 밖 fixture와 effective config를 단언한다
   (`apps/web/test/architecture/presentation-lint.spec.ts`, renderer 중립 package마다 `test/architecture/renderer-neutral-boundary.spec.ts`:
   `packages/shared`·`packages/legal/contract`·`packages/legal/util`·`packages/account/contract`·`packages/profile/contract`·
-  `packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/notifications/contract`)
+  `packages/profile/util`·`packages/safety/contract`·`packages/safety/util`·`packages/moderation/util`·`packages/notifications/contract`)
 - 근거: 새 화면 계층 lint와 같은 방식이라 editor와 기존 lint·test 명령이 돌고 새 dependency가 없다. Web model은 `pnpm lint`·
   `pnpm check`·CI Web lint가 막고, renderer 중립 package의 src 전체는 package마다 spec의 실제 src lint가 `pnpm shared:test`·CI Shared
-  contract gate에서 막는다(`pnpm shared:lint`도 아홉 package의 src·test 전체를 lint한다). 전역 판정이 scope를 봐서 같은 이름의 지역
+  contract gate에서 막는다(`pnpm shared:lint`도 열 package의 src·test 전체를 lint한다). 전역 판정이 scope를 봐서 같은 이름의 지역
   변수(Legal contract `contract.ts`의 `document` 매개변수)를 통과시킨다. flat config는 같은 규칙을 다시 정한 뒤 블록의 option으로
   앞 option을 바꾸므로 model 블록이 앞 규칙을 다시 담고 test가 effective config로 확인한다. 새 JSX transform은 `react/jsx-runtime`
   import를 source에 쓰지 않아 import 규칙만으로는 JSX를 못 잡으므로 JSX 문법을 막는다. `process`는 `process.env`를 포함해 전역 전체를
@@ -124,11 +124,11 @@
   route test(`apps/web/src/app/page.test.ts`: `/`는 `@/screens/landing`의 `LandingScreen`만 렌더링,
   `apps/web/src/app/not-found.test.ts`: 없는 주소는 `@/screens/not-found`의 `NotFoundScreen`만 렌더링,
   `apps/web/src/app/legal-routes.test.tsx`: `/privacy`·`/terms`와 그 `not-found.tsx`는 `@/screens/legal`만 import,
-  `apps/web/src/app/auth-routes.test.ts`: `/login`·`/signup`·`/password-reset`·`/reconsent`·`/account`·`/account/{password,devices,delete}`는
+  `apps/web/src/app/auth-routes.test.ts`: `/login`·`/find-email`·`/signup`·`/password-reset`·`/reconsent`·`/account`·`/account/{password,devices,delete}`는
   `src/auth` controller에 page를 넘기고 그 route 파일과 auth controller는 공개 entry(`@/screens/auth`와 흐름마다 하나인
-  `@/screens/auth/{login,signup,password-reset,reconsent,session-recovery}`, `@/screens/account`와 화면마다 하나인
+  `@/screens/auth/{login,find-email,signup,password-reset,reconsent,session-recovery}`, `@/screens/account`와 화면마다 하나인
   `@/screens/account/{password,devices,delete}`)와 `@/screens/ui/**`만 import하고 한 흐름·화면은 다른 흐름·화면의 entry를 import하지 않음,
-  `apps/web/src/app/settings-routes.test.ts`: `/settings`·`/settings/about`·`/settings/about/licenses`·`/me`·`/me/nickname`·
+  `apps/web/src/app/settings-routes.test.ts`: `/settings`·`/settings/recovery-email`·`/settings/about`·`/settings/about/licenses`·`/me`·`/me/nickname`·
   `/me/profile`·`/me/profile/{college,birth-year}`는 `src/settings` controller로 로그인을 확인하고 그 route 파일과 controller는
   공개 entry(`@/screens/settings`)와 `@/screens/ui/**`만 import함(계정·인증 화면의 공개 entry는 이동 경로와 거절 판단),
   `apps/web/src/app/support-routes.test.ts`: `/support`·`/support/faq`·`/support/faq/[id]`·`/support/inquiries`·`/support/inquiries/new`·
@@ -144,12 +144,12 @@
   import함(계정·인증 화면의 공개 entry는 위와 같음),
   `apps/web/src/app/error-routes.test.ts`: `error.tsx`·`global-error.tsx`는 화면 계층에서 `@/screens/error`만 import하고 그
   `ErrorScreen`을 렌더링)와 리뷰가 확인한다([새 화면 계층 import 규칙](../../../apps/web/src/screens/README.md#import-규칙))
-- 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, `/login`, `/signup`, `/password-reset`,
-  `/reconsent`, `/account`, `/account/password`, `/account/devices`, `/account/delete`, 설정·내 정보 여덟(`/settings`, `/settings/about`,
+- 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, `/login`, `/find-email`, `/signup`, `/password-reset`,
+  `/reconsent`, `/account`, `/account/password`, `/account/devices`, `/account/delete`, 설정·내 정보 아홉(`/settings`, `/settings/recovery-email`, `/settings/about`,
   `/settings/about/licenses`, `/me`, `/me/nickname`, `/me/profile`, `/me/profile/college`, `/me/profile/birth-year`), 고객센터 여섯(`/support`,
   `/support/faq`, `/support/faq/[id]`, `/support/inquiries`, `/support/inquiries/new`, `/support/inquiries/[id]`), 알림함(`/notifications`), 공지
   둘(`/notices`, `/notices/[noticeId]`), 신고·제재 기록과 차단 관리 넷(`/account/records`, `/account/records/reports/[id]`,
-  `/account/records/measures/[id]`, `/account/blocks`)과 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 서른다섯이다.
+  `/account/records/measures/[id]`, `/account/blocks`)과 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 서른일곱이다.
   모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth·계정·설정·고객센터·알림함·공지·신고 기록·차단 관리 route는
   화면 계층 밖 controller(`src/auth`, `src/settings`, `src/support`, `src/notifications`, `src/notices`, `src/safety`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
   글로 본다. 인증 화면의 공개 entry는 흐름마다 나눈다: entry 하나이면 세 화면이 모든 인증 화면의 code를 함께 받아 `/login` 첫 script가
@@ -166,7 +166,8 @@
   route(`error.tsx`·`global-error.tsx`)에서 결정 유지는 #1198, Owner 확인 2026-12-12. 가입·비밀번호 찾기 route와 흐름마다 나눈 공개
   entry는 #1203, Owner 확인 2026-12-12. 재동의·계정 화면 route와 화면마다 나눈 계정 공개 entry는 #1217, Owner 확인 2026-12-13. 설정·내 정보 route(스물둘)에서
   결정 유지는 #1346, Owner 확인 2026-12-21. 고객센터 route(스물여덟)에서 결정 유지는 #1368, Owner 확인 2026-12-21.
-  공지 route(서른하나)에서 결정 유지는 #1413, Owner 확인 2026-12-22
+  공지 route(서른하나)에서 결정 유지는 #1413, Owner 확인 2026-12-22. 이메일 찾기·복구 이메일 route(서른일곱)에서 결정 유지는 #1467,
+  Owner 확인 2026-12-23
 - pack 결정: 없음
 
 ## rendering-boundary

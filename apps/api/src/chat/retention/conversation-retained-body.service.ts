@@ -8,6 +8,10 @@ import {
   createStaticRetentionVaultSealKeyring,
   type RetentionVaultSealKeyring,
 } from '../../retention/config/retention-keys.js';
+import {
+  loadAddedIdentityHoldsTx,
+  type AddedIdentityHold,
+} from '../../retention/retained-identities/retained-identity-hold.query.js';
 import { ensureRetentionCaseTx } from '../../retention/vault/retention-case.repository.js';
 import { retainVaultPayloadTx } from '../../retention/vault/retained-vault.service.js';
 
@@ -73,6 +77,8 @@ export interface TombstoneConversationMessageInput {
   triggerUserId?: string | null;
   triggerRetainedIdentityId?: string | null;
   retentionCaseId?: string | null;
+  /** The added holds of the trigger anchor, read once for a whole thread. */
+  addedIdentityHolds?: readonly AddedIdentityHold[];
   metadata?: Record<string, unknown>;
 }
 
@@ -154,12 +160,13 @@ export async function retainAndTombstoneThreadMessagesTx(
     sourceId: input.threadId,
     metadata: input.metadata ?? null,
   });
+  const plainMessages = messages.filter((message) => message.bodyState === 'PLAIN');
+  const addedIdentityHolds =
+    input.triggerRetainedIdentityId && plainMessages.length > 0
+      ? await loadAddedIdentityHoldsTx(tx, input.triggerRetainedIdentityId)
+      : [];
 
-  for (const message of messages) {
-    if (message.bodyState !== 'PLAIN') {
-      continue;
-    }
-
+  for (const message of plainMessages) {
     const event = await tombstoneConversationMessageTx(
       tx,
       {
@@ -171,6 +178,7 @@ export async function retainAndTombstoneThreadMessagesTx(
         triggerUserId: input.triggerUserId,
         triggerRetainedIdentityId: input.triggerRetainedIdentityId,
         retentionCaseId: retentionCase.id,
+        addedIdentityHolds,
         metadata: input.metadata,
       },
       options,
@@ -274,6 +282,7 @@ export async function tombstoneConversationMessageTx(
         retentionCaseId,
         holdReason: 'CHAT_THREAD_ARCHIVE',
         holdUntil: null,
+        addedIdentityHolds: input.addedIdentityHolds,
       },
       { keyring: resolveConversationKeyring(options) },
     );

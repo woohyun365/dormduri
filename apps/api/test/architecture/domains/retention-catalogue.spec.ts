@@ -1,7 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { userAccountDisposalTask } from '../../../src/account-lifecycle/retention/user-account-disposal.task.js';
 import { AuthRetentionDisposalTasks } from '../../../src/auth/operations/cleanup/auth-retention-disposal.tasks.js';
+import { SAFETY_RECORD_DISPOSAL_TASKS } from '../../../src/social-safety/retention/safety-record-disposal.tasks.js';
+import { userNotificationDisposalTask } from '../../../src/notifications/retention/user-notification-disposal.task.js';
+import { userBlockDisposalTask } from '../../../src/social-safety/blocks/retention/user-block-disposal.task.js';
 import { SUPPORT_TICKET_DISPOSAL_TASKS } from '../../../src/support/retention/support-ticket-disposal.tasks.js';
 import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
 import { RETENTION_MODEL_CATALOGUE } from '../../../src/retention/catalogue/retention-catalogue.models.js';
@@ -307,7 +311,7 @@ const schemaText = readFileSync(PRISMA_SCHEMA_PATH, 'utf8');
 const schema = parseSchema(schemaText);
 const policyText = readFileSync(join(officialPolicyRoot, 'data-retention.md'), 'utf8');
 const draft: unknown = JSON.parse(
-  readFileSync(join(legalSeedDirectory, 'privacy-policy-third-revision.draft.json'), 'utf8'),
+  readFileSync(join(legalSeedDirectory, 'privacy-policy-fourth-revision.draft.json'), 'utf8'),
 );
 
 function withoutLine(text: string, pattern: RegExp): string {
@@ -420,22 +424,15 @@ describe('retention catalogue', () => {
 
   it('fixes the rules that have no disposal code yet to their work issues', () => {
     expect(noneYetSet(CATALOGUE)).toEqual([
-      'ActiveMatch #1220',
-      'AuthMailOutboxEvent #1220',
-      'ContentMeasure #1220',
+      'ActiveMatch #1219',
       'ConversationMessage #1219',
-      'ConversationThread #1220',
-      'MatchRequest #1220',
-      'ReportCase #1220',
-      'Sanction #1220',
-      'SeasonMatchHistoryEntry #1220',
-      'SeasonOperationAuditEvent #1220',
-      'SeasonParticipant #1220',
-      'SeasonParticipantProfileHistory #1220',
-      'UserAccount #1220',
-      'UserBlock #1220',
+      'ConversationThread #1219',
+      'MatchRequest #1219',
+      'SeasonMatchHistoryEntry #1219',
+      'SeasonOperationAuditEvent #1219',
+      'SeasonParticipant #1219',
+      'SeasonParticipantProfileHistory #1219',
       'UserBookmark #1219',
-      'UserNotification #1220',
     ]);
     for (const { rule } of allRules(CATALOGUE)) {
       if (rule.execution.kind === 'none-yet')
@@ -455,6 +452,10 @@ describe('retention catalogue', () => {
       ...RETENTION_CORE_DISPOSAL_TASKS,
       ...new AuthRetentionDisposalTasks(AUTH_RETENTION_SETTINGS).all,
       ...SUPPORT_TICKET_DISPOSAL_TASKS,
+      ...SAFETY_RECORD_DISPOSAL_TASKS,
+      userBlockDisposalTask,
+      userNotificationDisposalTask,
+      userAccountDisposalTask,
     ].map((task) => task.name);
 
     expect(new Set(run).size).toBe(run.length);

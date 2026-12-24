@@ -43,6 +43,17 @@ function hasKeyUnavailableError(row: { lastErrorCode: string | null }) {
 }
 
 /**
+ * Cases whose yearly review is due (data-retention.md, the section on legal holds, reports and disputes). A release
+ * clears the review time, so this reads no hold.
+ */
+export async function countOverdueHoldReviews(
+  prisma: RetentionObservabilitySweepInput['prisma'],
+  now: Date,
+): Promise<number> {
+  return prisma.retentionCase.count({ where: { reviewDueAt: { lte: now } } });
+}
+
+/**
  * Rows with a sealed payload per key version: identity anchors by identifierKeyVersion, vault objects by keyVersion.
  * A version whose count reaches 0 has nothing left for its private key to open (data-retention.md DR-R24).
  */

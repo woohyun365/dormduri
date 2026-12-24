@@ -4,9 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AUTH_VERIFICATION_CODE_MAX_ATTEMPTS,
   validateKnuEmailFormat,
-  type VerifyCodeResponse,
 } from '@repo/account-contract';
-import type { AuthCodeRequestResult } from '@/auth/api/auth-api.types';
+import type { AuthCodeRequestResult, EmailCodeCheckResult } from '@/auth/api/auth-api.types';
 import {
   CODE_RESEND_WAIT_SECONDS,
   EMAIL_CODE_LENGTH,
@@ -19,7 +18,7 @@ import {
 import { useAuthCountdown } from './useAuthCountdown';
 import { useFocusRequests } from './useFocusRequests';
 
-export interface UseEmailCodeInput {
+export interface UseEmailCodeInput<Answer = never> {
   /** The address typed in the first field, or the shown form of the account's own address; the caller keeps it. */
   email: string;
   /**
@@ -33,8 +32,9 @@ export interface UseEmailCodeInput {
   /** How long a code can be used (the account contract's lifetime for this purpose). */
   lifetimeSeconds: number;
   request: (email: string) => Promise<AuthCodeRequestResult>;
-  verify: (email: string, code: string) => Promise<VerifyCodeResponse>;
-  onVerified: (email: string) => void;
+  verify: (email: string, code: string) => Promise<EmailCodeCheckResult<Answer>>;
+  /** The code was right: the address, and what the check answered when it gives more than the proof. */
+  onVerified: (email: string, answer?: Answer) => void;
 }
 
 // What the hook keeps itself; the rest of EmailCodeState is read from the clocks.
@@ -44,11 +44,12 @@ type Kept = Omit<
 >;
 
 /**
- * The email code step of signup, password reset and the account's password change: asks for a code, counts its time and
- * the wait before another one, and checks it. An answer that comes after the member went back to the address, or after the step
- * closed, is dropped: it belongs to an address the screen no longer shows.
+ * The email code step of signup, password reset, the email finding, the recovery address and the account's password
+ * change: asks for a code, counts its time and the wait before another one, and checks it. An answer that comes after
+ * the member went back to the address, or after the step closed, is dropped: it belongs to an address the screen no
+ * longer shows.
  */
-export function useEmailCode({
+export function useEmailCode<Answer = never>({
   email,
   refusedEmail = '',
   checkAddress = validateKnuEmailFormat,
@@ -56,7 +57,7 @@ export function useEmailCode({
   request,
   verify,
   onVerified,
-}: UseEmailCodeInput) {
+}: UseEmailCodeInput<Answer>) {
   const [kept, setKept] = useState<Kept>(() => ({
     ...initialEmailCodeState,
     emailError: refusedEmail,
@@ -99,6 +100,21 @@ export function useEmailCode({
     if (target) askFocus(target);
   };
 
+  /** Back to the start, dropping the code and any answer still on its way; the resend wait of the address stays. */
+  const reset = () => {
+    nextTurn();
+    wrongTriesRef.current = 0;
+    codeLife.stop();
+    verifyWait.stop();
+    setKept(initialEmailCodeState);
+  };
+
+  /** The service refused the address itself: back to typing it, with the reason at the field. */
+  const refuseAddress = (emailError: string) => {
+    reset();
+    change({ emailError }, 'email');
+  };
+
   const requestCode = async () => {
     if (kept.requesting || kept.verifying || requestWaitSeconds > 0) return;
     const formatError = checkAddress(address);
@@ -130,6 +146,8 @@ export function useEmailCode({
           },
           'code',
         );
+      } else if (result.emailError) {
+        refuseAddress(result.emailError);
       } else if (result.notInvited) {
         change({ requesting: false, notice: 'request-not-invited' }, 'notice');
       } else if (result.retryAfterSeconds) {
@@ -165,7 +183,12 @@ export function useEmailCode({
       if (turn !== turnRef.current) return;
       if (result.success) {
         codeLife.stop();
-        onVerified(address);
+        if (result.answer === undefined) onVerified(address);
+        else onVerified(address, result.answer);
+        return;
+      }
+      if (result.emailError) {
+        refuseAddress(result.emailError);
         return;
       }
       const wrongCode = result.code === 'AUTH_VERIFICATION_CODE_INVALID';
@@ -185,15 +208,6 @@ export function useEmailCode({
       if (turn !== turnRef.current) return;
       change({ verifying: false, notice: 'verify-network' }, 'notice');
     }
-  };
-
-  /** Back to the start, dropping the code and any answer still on its way; the resend wait of the address stays. */
-  const reset = () => {
-    nextTurn();
-    wrongTriesRef.current = 0;
-    codeLife.stop();
-    verifyWait.stop();
-    setKept(initialEmailCodeState);
   };
 
   /** Back to typing an address. */

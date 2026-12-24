@@ -328,21 +328,23 @@ describe('retained data disclosure', () => {
       expect((await request(identityRequest([id]))).vaultObjectCounts).toEqual([]);
     });
 
-    it('refuses hold requests, a missing or unopenable target and an export without its reason', async () => {
+    it('refuses a hold that is too long or has no target, a missing or unopenable target and an export without its reason', async () => {
       const { id } = await retained.identity('refused@school.test');
       const unopenable = await retained.chatMessage(id, 'failed');
       await sandbox.admin.query(
         `UPDATE ${sandbox.table('RetainedVaultObject')} SET "state" = 'FAILED_MANUAL_REVIEW' WHERE "id" = $1`,
         [unopenable],
       );
+      const hold = (holdId: string, days: number) => ({
+        kind: 'RETENTION_HOLD',
+        reason: 'DISPUTE_RESPONSE',
+        evidenceDocumentNumber: 'HOLD-1',
+        target: { type: 'RETAINED_IDENTITY', ids: [holdId] },
+        holdUntil: new Date(test.clock.now().getTime() + days * 86_400_000).toISOString(),
+      });
       for (const body of [
-        {
-          kind: 'RETENTION_HOLD',
-          reason: 'DISPUTE_RESPONSE',
-          evidenceDocumentNumber: 'HOLD-1',
-          target: { type: 'RETAINED_IDENTITY', ids: [id] },
-          holdUntil: '2027-01-01T00:00:00.000Z',
-        },
+        hold(id, 3 * 366 + 1),
+        hold(randomUUID(), 30),
         identityRequest([id, randomUUID()]),
         vaultRequest([unopenable]),
         vaultRequest([await retained.chatMessage(id, 'export')], { includeExport: true }),

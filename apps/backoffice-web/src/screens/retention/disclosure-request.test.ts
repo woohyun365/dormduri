@@ -9,6 +9,7 @@ import {
   rejectedDisclosureRequest,
 } from '@/ui/__stories__/retention-fixtures';
 import {
+  decisionFailureWords,
   disclosureStage,
   itemSummary,
   openDeadline,
@@ -48,6 +49,17 @@ describe('what a request names', () => {
   it('names the identity fields, or the whole vault object', () => {
     expect(itemSummary(identityDisclosureRequest)).toBe('email, 회원 id');
     expect(itemSummary(disclosureRequest)).toBe('보관 기록 전체');
+  });
+});
+
+describe('decisionFailureWords', () => {
+  it('names a passed decision time, and nothing the status does not tell', () => {
+    expect(decisionFailureWords('EXPIRED')).toBe(
+      '결정 기한이 지나 만료된 요청입니다. 진행하려면 새로 요청해야 합니다.',
+    );
+    for (const status of ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const) {
+      expect(decisionFailureWords(status)).toMatch(/^이미 처리됐거나/u);
+    }
   });
 });
 

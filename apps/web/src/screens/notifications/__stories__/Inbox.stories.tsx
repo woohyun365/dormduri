@@ -92,6 +92,36 @@ const resolvedRow: NotificationRow = {
   path: '/support/inquiries/t-88',
 };
 
+const safetyRows: NotificationRow[] = [
+  {
+    id: 'n10',
+    kind: 'ENFORCEMENT_APPLIED',
+    sender: '돔두리 운영팀',
+    at: '방금',
+    day: 'today',
+    unread: true,
+    path: '/account/records/measures/sanction.s-1',
+  },
+  {
+    id: 'n11',
+    kind: 'PROFILE_FEEDBACK',
+    sender: '돔두리 운영팀',
+    at: '1시간 전',
+    day: 'today',
+    unread: true,
+    path: '/account/records/measures/sanction.s-2',
+  },
+  {
+    id: 'n12',
+    kind: 'REPORT_RESOLVED',
+    sender: '돔두리 운영팀',
+    at: '12월 23일',
+    day: 'yesterday',
+    unread: false,
+    path: '/account/records/reports/r-1',
+  },
+];
+
 const list = (value: readonly NotificationRow[], changes: Partial<InboxList> = {}): InboxList => ({
   read: { status: 'ready', value: { rows: value, hasMore: false } },
   more: 'idle',
@@ -113,7 +143,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '알림함(`/notifications`). 날짜 묶음(오늘·어제·이번 주·이전) 아래 최신순, 전체·안 읽음 tab(안 읽음 수는 종의 수와 같은 서비스 값), 모두 읽음, 20개씩 더 보기. 문의 알림은 그 문의를, 신고 알림은 그 신고를 열고, 여는 화면이 아직 없는 대화 알림은 누르면 읽음 표시만 함. 보는 동안 온 알림은 맨 위에 더해지고 초점은 옮기지 않음.',
+          '알림함(`/notifications`). 날짜 묶음(오늘·어제·이번 주·이전) 아래 최신순, 전체·안 읽음 tab(안 읽음 수는 종의 수와 같은 서비스 값), 모두 읽음, 20개씩 더 보기. 문의 알림은 그 문의를, 신고 알림은 그 신고를, 조치·프로필 안내 알림은 그 조치 기록을 열고, 여는 화면이 아직 없는 대화 알림은 누르면 읽음 표시만 함. 보는 동안 온 알림은 맨 위에 더해지고 초점은 옮기지 않음.',
       },
     },
   },
@@ -132,6 +162,10 @@ export const InquiryEnded: Story = {
     unread: list([resolvedRow]),
     unreadCount: 1,
   },
+};
+export const Safety: Story = {
+  name: '신고 결과·조치·프로필 안내',
+  args: { all: list(safetyRows), unread: list(unreadOf(safetyRows)), unreadCount: 2 },
 };
 export const AllRead: Story = {
   name: '모두 읽음',

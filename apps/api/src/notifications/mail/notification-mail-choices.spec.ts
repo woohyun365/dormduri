@@ -33,6 +33,17 @@ describe('NotificationMailChoices', () => {
     expect(reader).not.toHaveBeenCalled();
   });
 
+  it('이용 제한 고지는 회신 동의를 읽지 않고 보낸다고 답한다', async () => {
+    const choices = new NotificationMailChoices();
+    const reader = vi.fn().mockResolvedValue(false);
+    choices.registerSupportTicketMailChoice(reader);
+
+    await expect(
+      choices.wantsMail(client, { ...ticketRecord, targetType: 'ENFORCEMENT' }),
+    ).resolves.toBe(true);
+    expect(reader).not.toHaveBeenCalled();
+  });
+
   it('등록이 없거나 두 번이면 오류다', async () => {
     const choices = new NotificationMailChoices();
     await expect(choices.wantsMail(client, ticketRecord)).rejects.toThrow('is registered');

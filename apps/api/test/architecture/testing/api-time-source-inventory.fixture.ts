@@ -1,5 +1,5 @@
 export const productionDatePattern = /\bnew\s+Date\s*\(|\bDate\.now\s*\(/;
-export const sqlTimePattern = /\bCURRENT_TIMESTAMP\b|\bNOW\s*\(/i;
+export const sqlTimePattern = /\bCURRENT_TIMESTAMP\b|\bNOW\s*\(|\bclock_timestamp\s*\(/i;
 
 export const allowedTimeSourceCategories = [
   'business-db-now',
@@ -61,6 +61,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     category: 'parser',
     rationale:
       'revision notice query parses the KST calendar date of the database-now it receives into the @db.Date comparison value; it never reads the server wall clock.',
+  }),
+  entry({
+    path: 'src/account-lifecycle/retention/user-account-disposal.task.ts',
+    owner: 'account-lifecycle/retention',
+    category: 'date-arithmetic',
+    rationale:
+      'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
   }),
   entry({
     path: 'src/account-lifecycle/restore-replay/restore-replay-accounts.ts',
@@ -176,6 +183,20 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     category: 'parser',
     rationale:
       'enforcement notice cursor decodes an ISO updatedAt timestamp string for pagination only.',
+  }),
+  entry({
+    path: 'src/social-safety/enforcements/policies/registration-block.policy.ts',
+    owner: 'social-safety/enforcements',
+    category: 'date-arithmetic',
+    rationale:
+      'registration block ends are derived from the explicit deletion time and sanction ends; the start of the rule is a fixed literal.',
+  }),
+  entry({
+    path: 'src/social-safety/retention/safety-record-disposal.tasks.ts',
+    owner: 'social-safety/retention',
+    category: 'date-arithmetic',
+    rationale:
+      'the disposal cutoff and deadline derive from the explicit database now of the sweep.',
   }),
   entry({
     path: 'src/social-safety/reports/commands/create-report.command.ts',
@@ -296,6 +317,12 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'retention sweep scheduler measures elapsed run duration for observability only; the tasks receive the database-now.',
   }),
   entry({
+    path: 'src/matches/active/persistence/active-match-locks.ts',
+    owner: 'matches/active',
+    category: 'business-db-now',
+    rationale: 'parses the DB time that the active match row lock returns.',
+  }),
+  entry({
     path: 'src/matches/active/presenters/active-match.presenter.ts',
     owner: 'matches/active',
     category: 'date-arithmetic',
@@ -379,6 +406,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     category: 'parser',
     rationale:
       'notification cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
+  }),
+  entry({
+    path: 'src/notifications/retention/user-notification-disposal.task.ts',
+    owner: 'notifications/retention',
+    category: 'date-arithmetic',
+    rationale:
+      'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
   }),
   entry({
     path: 'src/notices/queries/global-notice-list.cursor.ts',
@@ -511,8 +545,15 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'block list cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/social-safety/bookmarks/queries/bookmark-list.query.ts',
-    owner: 'social-safety/bookmarks',
+    path: 'src/social-safety/blocks/retention/user-block-disposal.task.ts',
+    owner: 'social-safety/blocks',
+    category: 'date-arithmetic',
+    rationale:
+      'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
+  }),
+  entry({
+    path: 'src/bookmarks/queries/bookmark-list.query.ts',
+    owner: 'bookmarks',
     category: 'parser',
     rationale:
       'bookmark list cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
@@ -594,6 +635,12 @@ export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
     path: 'prisma/sql/getVerificationRetryAfterSeconds.sql',
     owner: 'auth/verification',
     rationale: 'verification cooldown retry-after is calculated against DB CURRENT_TIMESTAMP.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/lockActiveMatchRow.sql',
+    owner: 'matches/active',
+    rationale:
+      'the time of an unmatch write is read under the active match lock, not at the start.',
   }),
   sqlEntry({
     path: 'prisma/sql/recordLoginFailure.sql',

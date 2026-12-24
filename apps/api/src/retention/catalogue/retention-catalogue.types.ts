@@ -89,6 +89,7 @@ export type RetentionTaskName =
   | 'retained-vault-object'
   | 'retention-case'
   | 'retention-access-log'
+  | 'registration-block'
   | 'data-disposal-record'
   | 'auth-expired-session'
   | 'auth-verification-code'
@@ -98,10 +99,16 @@ export type RetentionTaskName =
   | 'auth-verification-mail'
   | 'auth-realtime-ticket'
   | 'support-ticket'
-  | 'support-incident-ticket';
+  | 'support-incident-ticket'
+  | 'report-case'
+  | 'sanction'
+  | 'content-measure'
+  | 'user-block'
+  | 'user-notification'
+  | 'user-account';
 
 /** Work issues of the disposal code that does not exist yet. */
-export type RetentionWorkIssue = 1219 | 1220;
+export type RetentionWorkIssue = 1219;
 
 interface RetentionGrantNeed {
   readonly role: RetentionDatabaseRole;
