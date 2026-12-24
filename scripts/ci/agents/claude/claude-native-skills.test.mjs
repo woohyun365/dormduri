@@ -1509,7 +1509,8 @@ test('the Claude review documents call the runner, stability and watch commands 
   for (const phrase of [
     '`node scripts/htyc.mjs common:review-runner --spec <JSON> --header "<logHeader>" --out <회차 새 디렉터리>`',
     '`node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`',
-    '`node scripts/htyc.mjs common:review-watch --inputs <inputsFile> --out <새 파일> --seconds <상한>`',
+    '`node scripts/htyc.mjs common:review-watch --inputs <inputsFile> --out <새 파일> --seconds <상한> <tracked 리뷰 대상 파일...>`',
+    '`inputsFile`은 ignored 입력이 있는 회차에만 있으니 없으면 `--inputs`를 뺍니다',
   ])
     assert.ok(environment.includes(phrase), `R8b-5: Runner 환경: ${phrase}`);
   const check = section.steps

@@ -556,6 +556,21 @@ test('the Codex review skill names the receivers and calls the runner, stability
     .text.replace(/\s+/gu, ' ');
   for (const kind of ['`failure-line-with-exit-0`', '`gap-receiver-unknown`'])
     assert.ok(check.includes(kind), `R8b-5: Codex Runner 기록 검사: ${kind}`);
+  // The codex.md call rule holds the new commands beside the CLIs the skill also runs apart from `review-run`.
+  const rule = read('docs/development/agent-workflows/adapters/codex.md')
+    .replace(/\s+/gu, ' ')
+    .match(/Skill은 이 문서가 안내하는 .*?만 호출하고/u)?.[0];
+  for (const module of [
+    'review-criteria-selection',
+    'review-context-inputs',
+    'review-runner',
+    'dispatch-stability',
+    'review-watch',
+  ])
+    assert.ok(
+      rule?.includes(`\`scripts/agents/common/${module}.mjs\``),
+      `R8b-5: codex.md call rule: ${module}`,
+    );
 });
 
 // OSS-RL P7 ③a RED R7 (plan 3.8 "③a agent harness CI 하위 선택 PR contract" goals 3·4): the Codex runner takes the base

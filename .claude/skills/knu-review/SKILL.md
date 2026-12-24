@@ -194,9 +194,10 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   runner 뒤 등록(`review-run`) 앞에
   `node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`로 같은 checkout의
   `writer-active` 줄이 없고 HEAD·branch·status가 90초 동안 그대로인지 봅니다. Exit 1이면 등록하지 않고 출력의 이유부터 풉니다. Agent를
-  부를 때 `node scripts/htyc.mjs common:review-watch --inputs <inputsFile> --out <새 파일> --seconds <상한>`을 background로 함께
-  시작하면 리뷰 중 바뀐 packet 입력을 바로 알립니다(`--until <파일>`이 생기면 끝나고, 바뀐 것이 있으면 exit 1. 유효 여부는 정산이
-  판정).
+  부를 때
+  `node scripts/htyc.mjs common:review-watch --inputs <inputsFile> --out <새 파일> --seconds <상한> <tracked 리뷰 대상 파일...>`을
+  background로 함께 시작하면 리뷰 중 바뀐 packet 입력과 대상 파일을 바로 알립니다(`--until <파일>`이 생기면 끝나고, 바뀐 것이 있으면
+  exit 1. 유효 여부는 정산이 판정). `inputsFile`은 ignored 입력이 있는 회차에만 있으니 없으면 `--inputs`를 뺍니다.
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지
   않습니다.
 

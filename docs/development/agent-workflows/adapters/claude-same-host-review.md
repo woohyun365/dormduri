@@ -114,16 +114,19 @@ review의 prompt에는 그 줄이 없습니다. Stdout은 `review-run ok …` �
 호출합니다. 검사 도구는 child process로 실행하므로 아래 adapter identity 닫힘에 들지 않습니다. `review`와 `prepare`를 따로 실행하는
 경로는 그대로이고, Parent subject의 2회차 이상만 `review-run`이 필요합니다.
 
-회차의 runner evidence는 [`review-runner.mjs`](../../../../scripts/agents/common/review-runner.mjs)로 만듭니다. Spec JSON의 step을 차례로
-돌려 step마다 새 log 하나와 runner evidence(record와 `gaps[]`)를 새 `--out` 디렉터리에 쓰고, 끝에 같은 header로 `runner-log-check`를
-돌려 그 출력을 남깁니다. Log 끝의 `exit=`는 명령 자신의 exit라서 script가 실패를 0으로 바꿔 적을 수 없습니다. 뜻밖의 exit는 evidence에
-그대로 남고 도구가 exit 1을 냅니다. 결과 조각을 뽑지 못했거나 기록이 모자란 step이 있으면 evidence를 쓰지 않습니다. 저장소나 회차의
-값(명령, 시간 상한, 잠금 자리)은 도구에 없고 spec이 줍니다. Spec 형식은 그 파일 상단 주석이 소유합니다. Reviewer를 보내기 전에는
-[`dispatch-stability.mjs`](../../../../scripts/agents/common/dispatch-stability.mjs)가 조율 기록에 같은 checkout의 `writer-active` 줄이 없고
-HEAD·branch·status(index만 바뀐 것 포함)가 정한 시간 동안 그대로인지 보고, 리뷰 중에는
-[`review-watch.mjs`](../../../../scripts/agents/common/review-watch.mjs)가 packet 입력 manifest의 파일과 고정 사본이 바뀌면 시각과 함께
-알립니다. 셋 모두 `--out`을 꼭 받고 기본 출력 자리를 두지 않습니다. 앞의 확인과 감시는 미리 알리는 도구이고 등록·정산 판정은 바꾸지
-않습니다. 입력 결속은 지금처럼 정산이 판정합니다.
+회차의 runner evidence는 [`review-runner.mjs`](../../../../scripts/agents/common/review-runner.mjs)로 만듭니다. Spec JSON의
+step을 차례로 돌려 step마다 새 log 하나와 runner evidence(record와 `gaps[]`)를 새 `--out` 디렉터리에 쓰고, 끝에 같은 header로
+`runner-log-check`를 돌려 그 출력을 남깁니다. Log 끝의 `exit=`는 step 명령 자신의 exit입니다. Step이 script면 그 script의
+exit라서 안에서 가린 실패는 거기 드러나지 않습니다(log의 도구 실패 줄은 `runner-log-check` 경고 `failure-line-with-exit-0`이
+봅니다). 뜻밖의 exit는 evidence에 그대로 남고 도구가 exit 1을 냅니다. 결과 조각을 뽑지 못했거나 기록이 모자란 step이 있으면
+evidence를 쓰지 않습니다. 저장소나 회차의 값(명령, 시간 상한, 잠금 자리)은 도구에 없고 spec이 줍니다. Spec 형식은 그 파일 상단
+주석이 소유합니다. Reviewer를 보내기 전에는
+[`dispatch-stability.mjs`](../../../../scripts/agents/common/dispatch-stability.mjs)가 조율 기록에 같은 checkout의
+`writer-active` 줄이 없고 HEAD·branch·status(index만 바뀐 것 포함)가 정한 시간 동안 그대로인지 보고, 리뷰 중에는
+[`review-watch.mjs`](../../../../scripts/agents/common/review-watch.mjs)가 packet 입력 manifest의 파일과 고정 사본, 인자로 준
+파일이 바뀌면 시각과 함께 알립니다. Manifest에는 ignored 입력만 있고 그런 입력이 없는 회차에는 manifest도 없으므로, tracked 리뷰
+대상은 인자로 줍니다. 셋 모두 `--out`을 꼭 받고 기본 출력 자리를 두지 않습니다. 앞의 확인과 감시는 미리 알리는 도구이고
+등록·정산 판정은 바꾸지 않습니다. 입력 결속은 지금처럼 정산이 판정합니다.
 
 Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 runner는 선택기 대상 test(KNU는
 `pnpm test:repo-policy` 두 suite)를 전체로 돌리지 않고 run plan을 따릅니다. 두 행이 모두 꺼진 PR은 대상 test도 run plan도 돌지
