@@ -41,10 +41,11 @@ mail dispatcher가 새 code를 활성화하고 앞 code를 끝내는 수락 기�
 (`ops/operators.setup.ts`)이 백오피스 역할마다 운영자를 하나씩 만들고, `ops-journey-chromium`이 `ops/*.spec.ts`를 desktop에서 돌리며 통과한
 여정의 영상과 trace도 남긴다.
 
-| spec                              | 흐름                                                                                                                                               |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ops/realtime-connection.spec.ts` | 로그인한 회원의 탭이 Web에서 받은 ticket으로 사용자 API의 알림 연결에 붙고, 다른 탭에서 로그아웃하면 server가 `SESSION_ENDED`를 알리고 끊음(FW-11) |
-| `ops/operator-login.spec.ts`      | 역할이 다른 seed 운영자 둘이 비밀번호와 passkey로 백오피스에 로그인하고, 하나는 새 browser에서 다시 로그인                                         |
+| spec                              | 흐름                                                                                                                                                                                                                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ops/realtime-connection.spec.ts` | 로그인한 회원의 탭이 Web에서 받은 ticket으로 사용자 API의 알림 연결에 붙고, 다른 탭에서 로그아웃하면 server가 `SESSION_ENDED`를 알리고 끊음(FW-11)                                                                                                                                    |
+| `ops/operator-login.spec.ts`      | 역할이 다른 seed 운영자 둘이 비밀번호와 passkey로 백오피스에 로그인하고, 하나는 새 browser에서 다시 로그인                                                                                                                                                                            |
+| `ops/member-support.spec.ts`      | 회원이 사용자 Web에서 겪은 일을 문의 담당 운영자가 백오피스에서 보고 조치함: 학교 메일·닉네임으로 찾기와 조회 감사, 재설정 code의 요청·메일 결과·제한(code와 주소는 안 보임), 틀린 비밀번호로 잠긴 로그인과 남은 시간, 모든 접속 끝내기 뒤 두 기기가 로그인 화면으로 가고 다시 로그인 |
 
 - 운영자: 게시 journey의 자기 승인은 승인자가 한 명일 때만 되므로 운영자는 그 뒤에 만든다. `ops-setup`은 run schema의 활성 운영자를
   비활성으로 바꾸고, 운영 명령 `bootstrap-owner`로 새 등록 code를 받아 백오피스 e2e의 `createOperators`를 부른다. 이메일이 유일해야 해서
@@ -72,6 +73,7 @@ mail dispatcher가 새 code를 활성화하고 앞 code를 끝내는 수락 기�
   만듦)과 그 local login 비밀번호, `public` schema·database의 기본 권한을 운영 bootstrap과 같게 맞춘다. 백오피스 API는 운영
   grant가 적용된 DB만 보고, 게시 journey가 남긴 판은 다음 run의 판 목록을 바꾸므로 run마다 schema를 새로 만든다(옮기기 전 Web
   full-stack config는 개발 DB에 `db:push`·`db:seed`했다).
+- 두 API는 저장된 주소의 HMAC key(`AUTH_PERSISTENCE_HMAC_*`)를 운영처럼 함께 쓴다. Global setup이 run마다 만들어 두 API의 env로만 넘긴다.
 - 사용자 API의 출력은 terminal과 함께 run마다 만드는 임시 디렉터리의 log 파일에도 쓴다. Global setup이 그 경로를
   `AUTH_E2E_STUB_MAIL_LOG`로 test worker에 넘기고 끝나면 지운다. 사용자 API는 Auth spec이 한 IP에서 여러 번 로그인하므로
   `AUTH_LOGIN_BURST_LIMIT`를 넓혀 띄운다.

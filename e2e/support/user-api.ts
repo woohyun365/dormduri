@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
+import type { AddressHmacKey } from '@backoffice-web/e2e/support/api-server';
 import { API_DIR } from './database';
 import { USER_WEB_URL } from './ports';
 
@@ -17,8 +18,9 @@ export async function startUserApi(
   {
     port,
     logPath,
+    addressHmacKey,
     deadline = Date.now() + 180_000,
-  }: { port: number; logPath: string; deadline?: number },
+  }: { port: number; logPath: string; addressHmacKey: AddressHmacKey; deadline?: number },
 ): Promise<UserApi> {
   const api = spawn('pnpm', ['run', 'dev'], {
     cwd: API_DIR,
@@ -36,6 +38,9 @@ export async function startUserApi(
       // The realtime socket takes the harness Web origin alone, through the same Origin check production runs
       // (apps/api/src/realtime/realtime-platform.config.ts).
       REALTIME_ALLOWED_ORIGINS: USER_WEB_URL,
+      // The backoffice API of the run has the same key, so an operator finds a member's code requests by address.
+      AUTH_PERSISTENCE_HMAC_SECRET: addressHmacKey.secret,
+      AUTH_PERSISTENCE_HMAC_KEY_VERSION: addressHmacKey.keyVersion,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: true,
