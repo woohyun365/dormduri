@@ -17,10 +17,11 @@ import { EmptyState } from '@/ui/EmptyState';
 import { formatKstShort, shortId } from '@/ui/format';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
-import { success, useFailure, type ResultMessage } from '@/ui/result-message';
+import { failureText, success, useFailure, type ResultMessage } from '@/ui/result-message';
 import { StatusBadge } from '@/ui/status';
 import { StatusFilter } from '@/ui/StatusFilter';
 import { TextLink } from '@/ui/TextLink';
+import { decisionFailureWords } from './disclosure-request';
 import {
   HOLD_STAGE_LABELS,
   HOLD_STAGE_MEANING,
@@ -148,7 +149,7 @@ export function RetentionHoldsScreen({
   const [pending, setPending] = useState(false);
   const [rereading, startReread] = useTransition();
   const [message, setMessage] = useState<ResultMessage | null>(null);
-  const [actionFailure, setActionFailure] = useState<ResultMessage | null>(null);
+  const [failedCode, setFailedCode] = useState<Parameters<typeof failure>[0] | null>(null);
   const selectedId =
     selected === null ? null : 'hold' in selected ? selected.hold.retentionCaseId : selected.id;
   // What an action came to is said beside the row it was about, never beside another one.
@@ -157,7 +158,7 @@ export function RetentionHoldsScreen({
   if (readKey !== shownKey) {
     setReadKey(shownKey);
     setMessage(null);
-    setActionFailure(null);
+    setFailedCode(null);
   }
   const shownId = useRef(selectedId);
   useEffect(() => {
@@ -205,16 +206,16 @@ export function RetentionHoldsScreen({
   async function send(about: string, path: `/api/${string}`, body: unknown, done: string) {
     setPending(true);
     setMessage(null);
-    setActionFailure(null);
+    setFailedCode(null);
     const result = await withReauthentication(() => postBff(path, body));
     setPending(false);
     const left = shownId.current !== selectedId;
     if (!result.ok) {
-      const said = failure(result.code);
       if (left) {
+        const said = failure(result.code);
         setMessage({ ...said, text: `${about}을(를) 처리하지 못했습니다. ${said.text}` });
       } else {
-        setActionFailure(said);
+        setFailedCode(result.code);
       }
       if (STATE_UNSURE.has(result.code)) readAgain();
       return;
@@ -223,6 +224,12 @@ export function RetentionHoldsScreen({
     setMessage(success(left ? `${about}: ${done}` : done));
     readAgain();
   }
+
+  // The words follow the request as the page has it now: one read again after a `conflict` can tell why.
+  const actionFailure: ResultMessage | null =
+    failedCode === 'conflict' && selected && 'status' in selected
+      ? failureText(decisionFailureWords(selected.status))
+      : failedCode && failure(failedCode);
 
   return (
     <>
