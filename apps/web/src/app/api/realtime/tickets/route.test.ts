@@ -76,6 +76,25 @@ describe('realtime ticket BFF route', () => {
     await expect(response.json()).resolves.toEqual(body);
   });
 
+  it('다른 출처에서 온 요청은 403으로 거부하고 API로 보내지 않는다', async () => {
+    const fetchMock = stubJsonFetch(ISSUED, 201);
+
+    const response = await POST(
+      createBffRequest('/api/realtime/tickets', {
+        method: 'POST',
+        headers: {
+          Cookie: `auth-token=${AUTH_TOKEN}`,
+          Origin: 'https://foreign.example.net',
+          'Sec-Fetch-Site': 'cross-site',
+        },
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ success: false, code: 'FORBIDDEN_ORIGIN' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('계약과 다른 API 응답은 502로 막는다', async () => {
     stubJsonFetch({ ...ISSUED, ticket: 'short' }, 201);
 

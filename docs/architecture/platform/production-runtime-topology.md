@@ -13,8 +13,8 @@ planning budget)과 release 결과는 infrastructure-target readiness/evidence�
 
 지금은 사용자 Web을 공개하고 API를 같은 user host에 올린 API 단계와, 운영자 BackOffice를 따로 둔 2 GB host에 올린 백오피스
 단계다. Ingress는 Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지·신고 기록·차단 관리·고객센터 화면과 그 화면이 부르는 BFF만 열고, 그 밖의 제품
-화면은 '준비 중', 그 밖의 `/api/**`는 JSON 503으로 답한다([경로와 응답](../../../infra/user-host/README.md#경로와-응답)). API는
-공개 주소 없이 ingress의 private listener로 Web BFF에서만 받는다. BackOffice는 공개 주소 없이 운영자 SSM 포트 포워딩(`http://localhost:4300`)으로만 열린다.
+화면은 '준비 중', 그 밖의 `/api/**`는 JSON 503으로 답한다([경로와 응답](../../../infra/user-host/README.md#경로와-응답)). 공개 API
+host는 없다. API는 HTTP 요청을 ingress의 private listener로 Web BFF에서만 받고, 실시간 socket만 공개 host의 `/socket.io/` 한 경로로 ingress에서 바로 받는다. BackOffice는 공개 주소 없이 운영자 SSM 포트 포워딩(`http://localhost:4300`)으로만 열린다.
 Resource 종류·상태와 확인하는 Owner console 위치는 [Production environment](../../../infra/README.md#production-environment)가
 소유하고, 이 절은 배치만 적는다.
 
@@ -23,7 +23,7 @@ Route 53 dormduri.com (apex, www → apex redirect)
 └── Lightsail host 4 GB (서울, static IP, firewall 80·443만)
     ├── containerized nginx ingress (HTTPS 종료, Let's Encrypt, private listener)
     │   ├── Web (Next.js standalone, UI + BFF)
-    │   └── API (NestJS, private listener로 Web BFF에서만)
+    │   └── API (NestJS, HTTP는 private listener로 Web BFF에서만, 실시간 socket은 공개 `/socket.io/` 한 경로)
     ├── migrate one-off (API 배포 때만, rollout 전)
     ├── 관측 stack 다섯 (Prometheus·Loki·Alloy·Alertmanager·Grafana, host loopback bind)
     └── 수신 gateway obs-gateway (백오피스 host 사설 /32 + token만, API scrape 대행)
@@ -211,8 +211,8 @@ flowchart TB
 
 초기 User App ingress는 upstream CDN/LB 없이 **containerized Nginx 하나에서 HTTPS/WSS를 종료**한다.
 공개 host는 Web 하나이고 공개 API host는 없다. Browser의 HTTP 요청은 모두 Web/BFF로 들어가고, Socket.IO만 같은 host의 정확 경로
-`/socket.io/` 하나로 BFF를 거치지 않고 API로 간다([BFF 결정 기록](../decisions/bff.md)). 이 경로는 아직 닫혀 있어 ingress가
-'준비 중' 503으로 답한다. 실제 host에서 forwarding trust를 확인한 뒤 따로 연다.
+`/socket.io/` 하나로 BFF를 거치지 않고 API로 간다([BFF 결정 기록](../decisions/bff.md)). API가 없으면 ingress가 JSON
+503으로 답한다. 여는 배포에서는 실제 host의 forwarding trust를 재고, 어긋나면 경로를 닫는다([실시간 socket 경로](../../../infra/release/runbooks/api-stage-deploy.md#실시간-socket-경로)).
 
 Web/BFF는 Web transit의 Web 주소만 허용하는 Nginx private listener를 거쳐 API로 간다(listener 주소를 transit에 bind하면
 network가 container 시작 뒤 붙을 때 nginx가 뜨지 못해, 모든 주소에서 듣고 `allow`·`deny`로 거른다).
