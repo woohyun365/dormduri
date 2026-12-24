@@ -146,11 +146,10 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 
 ## 후행 구현
 
-| 구현 항목                             | 관련 이슈                      |
-| ------------------------------------- | ------------------------------ |
-| report/support notification kind 추가 | #196 / #220                    |
-| native push/device token              | follow-up                      |
-| notification retention cleanup        | operations/retention follow-up |
+| 구현 항목                             | 관련 이슈   |
+| ------------------------------------- | ----------- |
+| report/support notification kind 추가 | #196 / #220 |
+| native push/device token              | follow-up   |
 
 ## 변경 이력
 
@@ -172,3 +171,4 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 | 2026-12-23 | 알림 종류마다 끌 수 있는지(`NI-R16`)와 보낼 채널을 정하는 한 자리(`NI-R17`)를 더하고, 기기별 push 등록 table 이름을 예약했다(Owner 확인)                                                                                                                                              | #1432                     |
 | 2026-12-23 | 종류마다 보낼 채널을 `NI-R16` 표에 더하고, 문의 답변·해결 알림을 메일로도 보내며 메일 대기열에 주소와 내용을 두지 않는다고 `NI-R17`에 적었다(Owner 확인)                                                                                                                              | #1457                     |
 | 2026-12-24 | 신고 결과(`REPORT_RESOLVED`)·조치 고지(`ENFORCEMENT_APPLIED`)·프로필 안내(`PROFILE_FEEDBACK`)를 `NI-R12`~`NI-R14`와 `NI-R16` 표에 더하고, payload 절의 옛 이름을 맞췄다. 이용 정지·영구정지 고지는 메일로도 보내며 상태 문장과 고객센터 link만 담는다고 `NI-R17`에 적었다(Owner 확인) | #263 / #264               |
+| 2026-12-24 | 만들거나 읽은 지 1년이 지난 알림을 지우는 정리 작업이 생겨 후행 구현에서 뺐다(보유기간은 [data-retention.md](./data-retention.md) #9로 같음, Owner 확인)                                                                                                                              | #1220                     |

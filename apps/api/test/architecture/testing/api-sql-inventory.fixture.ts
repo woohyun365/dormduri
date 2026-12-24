@@ -304,6 +304,52 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       'sanction disposal deletes bounded ended sanctions three years after they were made, keeps those a running registration block names and records the count in the same statement; it takes no row lock (the worker has no UPDATE grant there).',
   }),
   sqlEntry({
+    path: 'prisma/sql/disposeEndedUserAccounts.sql',
+    owner: 'account-lifecycle/retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /DELETE\s+FROM\s+"AuthMailOutboxEvent"\s+mail\s+WHERE\s+mail\."targetUserId"\s+=\s+ANY\(\$1::text\[\]\)/i,
+      /DELETE\s+FROM\s+"UserAccount"\s+account\s+WHERE\s+account\.id\s+=\s+ANY\(\$1::text\[\]\)\s+AND\s+account\."deletedAt"\s+IS\s+NOT\s+NULL/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'the withdrawn accounts locked by lockEndedUserAccounts are deleted with their notice mails, which name them without a foreign key, and counted in the same statement.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeEndedUserBlocks.sql',
+    owner: 'social-safety/blocks',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /"unblockedAt"\s+<=\s+\$1/i,
+      /blocker\."deletedAt"\s+<=\s+\$1/i,
+      /blocked\."deletedAt"\s+<=\s+\$1/i,
+      /ORDER\s+BY\s+MIN\(basis\)\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"UserBlock"\s+block\s+USING\s+target/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'block disposal deletes bounded blocks three years after the earliest of their three ends and records the count in the same statement; an end time is never cleared, so it takes no row lock (the worker has no UPDATE grant there).',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/disposeExpiredUserNotifications.sql',
+    owner: 'notifications/retention',
+    category: 'cleanup-delete',
+    requiredPatterns: [
+      /"createdAt"\s+<=\s+\$1/i,
+      /ORDER\s+BY\s+"createdAt"\s+ASC,\s*id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      /DELETE\s+FROM\s+"UserNotification"\s+notification\s+USING\s+target/i,
+      /AND\s+\(notification\."readAt"\s+IS\s+NULL\s+OR\s+notification\."readAt"\s+<=\s+\$1\)/i,
+      /INSERT\s+INTO\s+"DataDisposalRecord"/i,
+      /ON\s+CONFLICT\s+\(task,\s*"disposalDate"\)\s+DO\s+UPDATE/i,
+    ],
+    rationale:
+      'notification disposal deletes bounded rows a year after they were read or made and records the count in the same statement; it takes no row lock (the worker has no UPDATE grant there), so the delete checks the read time again.',
+  }),
+  sqlEntry({
     path: 'prisma/sql/disposeOldDataDisposalRecords.sql',
     owner: 'retention/application',
     category: 'worker-claim',
@@ -614,6 +660,21 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
       /FOR\s+NO\s+KEY\s+UPDATE/i,
     ],
     rationale: 'the expiry audit of one backoffice session is written once under its row lock.',
+  }),
+  sqlEntry({
+    path: 'prisma/sql/lockEndedUserAccounts.sql',
+    owner: 'account-lifecycle/retention',
+    category: 'worker-claim',
+    requiredPatterns: [
+      /account\."deletedAt"\s+<=\s+\$1/i,
+      /NOT\s+EXISTS\s+\(\s*SELECT\s+1\s+FROM\s+"SeasonParticipant"/i,
+      /NOT\s+EXISTS\s+\(\s*SELECT\s+1\s+FROM\s+"RetentionCase"/i,
+      /ORDER\s+BY\s+account\."deletedAt"\s+ASC,\s*account\.id\s+ASC/i,
+      /LIMIT\s+\$2::int/i,
+      skipLockedPattern,
+    ],
+    rationale:
+      'the account task locks a bounded batch of accounts withdrawn three years ago that no kept record names, skipping an account another writer has locked, before its disposal statement deletes them.',
   }),
   sqlEntry({
     path: 'prisma/sql/lockMatchRequestRow.sql',

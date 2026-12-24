@@ -53,6 +53,9 @@ const RETENTION_SWEEP_TASKS = [
   'report-case',
   'sanction',
   'content-measure',
+  'user-block',
+  'user-notification',
+  'user-account',
 ] as const;
 
 type MetricSample = { labels: Record<string, string | number>; value: number };
