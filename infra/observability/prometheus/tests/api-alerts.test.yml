@@ -454,7 +454,7 @@ tests:
       - eval_time: 20m
         alertname: AuthSignupFinalizationAbuse
         exp_alerts: []
-  # 문의 답변 메일: 메일 한 통이 0·1·3·7·15분에 계속 실패하면 series가 생긴 뒤 셋째로 느는 7분부터 울린다.
+  # 알림 메일: 메일 한 통이 0·1·3·7·15분에 계속 실패하면 series가 생긴 뒤 셋째로 느는 7분부터 울린다.
   - interval: 1m
     input_series:
       - series: 'api_notification_mail_dispatch_total{outcome="failed"}'
@@ -470,7 +470,7 @@ tests:
         exp_alerts:
           - exp_labels: { severity: warning, service: api }
             exp_annotations:
-              summary: 문의 답변 메일 발송이 1시간 안에 세 번 이상 실패했습니다.
+              summary: 알림 메일 발송이 1시간 안에 세 번 이상 실패했습니다.
               runbook: docs/runbooks/auth-session.md#auth-mail-delivery
   # 보낸 메일과 회원이 끈 메일은 아무리 많아도 울리지 않고, 실패 두 번도 울리지 않는다.
   - interval: 1m

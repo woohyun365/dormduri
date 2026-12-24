@@ -112,6 +112,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   SUPPORT_TICKET_REPLY: '문의 답변',
   SUPPORT_TICKET_RESOLVE: '문의 해결',
   SUPPORT_TICKET_CLOSE: '문의 닫기',
+  REPORT_REVIEW_START: '신고 검토 시작',
+  REPORT_DECIDE: '신고 결정',
   FAQ_DRAFT_CREATE: 'FAQ 초안 만들기',
   FAQ_DRAFT_UPDATE: 'FAQ 초안 저장',
   FAQ_PUBLISH: 'FAQ 게시',

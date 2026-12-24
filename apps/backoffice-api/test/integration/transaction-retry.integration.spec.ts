@@ -48,7 +48,7 @@ describe('backoffice transactions', () => {
     await expect(
       prisma.serializable(async (tx) => {
         attempts += 1;
-        return tx.reportCase.findFirst({ select: { detail: true } });
+        return tx.userPasswordCredential.findFirst({ select: { userId: true } });
       }),
     ).rejects.toThrow(/permission denied|denied access/u);
     expect(attempts).toBe(1);

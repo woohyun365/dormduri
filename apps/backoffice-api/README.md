@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 찾기·상세와 접속 끝내기, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 찾기·상세와 접속 끝내기, 신고 검토와 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
 열기와 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
@@ -17,7 +17,7 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 접속 끝내기(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 접속 끝내기(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14), 신고 검토와 결정(§15)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
   요약은 `SupportTicket`의 상태·시각·분류 열과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
@@ -29,7 +29,8 @@
 의존 방향은 `platform` ← `audit` ← `access-control/roles` ← `admin-identity` ← `access-control` ← `legal`이다. 예외는 다른 module을
 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
 모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator, 그리고 다른 module을 import하지 않는 개인정보 요청 기한
-계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`·`faq`·`moderation`은 `platform`·route 접근 규칙에 `audit`만 더 쓴다. `retention`은 `legal`처럼
+계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`·`faq`·`moderation`·`reports`는 `platform`·route 접근 규칙에 `audit`만 더 쓴다. `reports`는 재인증이 유효한지 보는
+순수 함수(`admin-identity/session/session-policy.ts`) 하나를 더 쓴다. `retention`은 `legal`처럼
 `access-control`의 승인 정책과 역할 store까지 쓰고, 어느 module도 `retention`을 import하지 않는다.
 
 | 모듈                                       | 책임                                                                                                                                                                              |
@@ -46,6 +47,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 | `src/retention`                            | 제한 보존 개인정보(RRPD)의 대상 찾기, 열람 요청·결정, 한 번 열기, 거부·실패의 열람 기록 짝(§12)                                                                                   |
 | `src/faq`                                  | FAQ 목록·초안·게시·게시 중 수정·내림과 문의 수(§13)                                                                                                                               |
 | `src/moderation`                           | 금칙어 사전의 목록·추가·수정, 닉네임 재검사와 검토 목록(§14)                                                                                                                      |
+| `src/reports`                              | 신고 목록·상세·검토 시작·결정, 끝난 정지 풀기와 임시조치 글 삭제 주기 작업(§15)                                                                                                   |
 | `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
 | `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
 
@@ -64,7 +66,8 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   회수와 비밀번호 변경·재설정은 바로 끝낸다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
   승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 보존 정보의 대상 찾기·열람 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
-  code 발급, 로그인한(`FULL`) session의 passkey 추가는 재인증을 요구한다(`OA-R4`). passkey 추가는 route 선언이 아니라
+  code 발급, 로그인한(`FULL`) session의 passkey 추가, 신고 결정 가운데 이용 정지·영구정지는 재인증을 요구한다(`OA-R4`). 신고 결정은 본문의 조치에 따라 갈리므로 route
+  선언이 아니라 `ReportsService`가 확인한다. passkey 추가는 route 선언이 아니라
   `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고, `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
 - WebAuthn은 `@simplewebauthn/server`로 origin `http://localhost:4300`, RP ID `localhost`를 확인하고 user verification을
   요구한다. TOTP(RFC 6238, SHA-1, 30초, 6자리, 앞뒤 1단계)는 직접 구현하며 비밀은 AES-256-GCM(계정 id를 AAD로)으로 저장한다.
@@ -415,3 +418,42 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 감사: `MODERATION_TERM_CREATE`·`MODERATION_TERM_UPDATE`(대상 `MODERATION_TERM`), `NICKNAME_RECHECK`(대상 없음), `NICKNAME_REVIEW_DISMISS`(대상
   `USER_ACCOUNT`)다.
 - DB 권한: `ModerationTerm`과 `NicknameReviewItem`은 SELECT·INSERT와 정한 열의 UPDATE다. DELETE는 없고 검토 기록은 탈퇴 transaction이 지운다.
+
+## 15. 신고 검토와 결정
+
+규칙의 원본은 [신고·제재 정책](../../docs/policies/incident-enforcement.md)이다. 신고·제재·글 가림의 읽기와 쓰기는
+[`@repo/safety-data-access`](../../packages/safety/data-access/README.md), 단계 제안은 [`@repo/safety-util`](../../packages/safety/util/README.md)이
+소유하고, 이 API(`src/reports`)는 권한·감사·transaction·알림과 두 주기 작업을 맡는다. 화면은 아직 없다.
+
+- 권한: 목록(`GET /reports`)과 상세(`GET /reports/:reportId`)는 `admin:report:read`, 검토 시작(`POST /reports/:reportId/review-start`)과
+  결정(`POST /reports/:reportId/decision`)은 `admin:report:decide`다. 이용 정지와 영구정지 결정만 재인증이 필요하고 승인 요청은 없다.
+- 목록: 위험도가 높은 것부터, 같으면 오래 기다린 것부터다. 고르지 않으면 열린 신고만 준다. 회원·신고 내용·snapshot을 주지 않아 열람 감사가 없다.
+  읽을 수 없는 cursor는 첫 page가 아니라 `invalid_request`다.
+- 상세: `TargetViewAudit.open` 안에서 읽고 목적은 `REPORT_REVIEW`다(`OA-R12`). 신고 내용, 신고된 글, 피신고인의 지난 3년 제재와 임시조치, 경중마다 제안하는
+  단계, 지금 쓸 수 있는 조치(글 가림, 콘텐츠 제한)를 준다.
+  - 신고된 글은 소개나 메모 하나, 메시지는 앞뒤 10개씩, 대화는 신고 전 마지막 20개다. 상태는 `SHOWN`·`HIDDEN`·`RETAINED`(원문은 §12로만 엶)·
+    `DELETED`다. 첨부는 수만 준다.
+- 쓰기: 감사 행 → 신고 전이 → 제재와 글 가림·참여 숨김 → 계정 상태와 연결을 끊는 신호 → 탈퇴한 피신고인의 보존 요청 → 회원 알림을 serializable
+  transaction 하나에 쓴다. 재시도는 신고를 다시 읽으므로 두 운영자 가운데 늦은 쪽은 `conflict`이고 아무것도 남지 않는다.
+- 결정:
+  - 결과는 `ACTION_TAKEN`·`NO_ACTION`·`DISMISSED` 가운데 하나이고, `ACTION_TAKEN`이면 제재 하나, 신고된 글 가림, 또는 둘 다를 고른다. 제재에
+    적는 사유 분류는 운영자가 고른다.
+  - 제안과 다른 단계를 고르면 사유가 있어야 하고, 없으면 `conflict`다. 사유 글은 제재 행에만 남고 감사 metadata에는 결과·사유 분류·제재·경중·글 가림
+    여부만 남는다(`OA-R7`).
+  - 프로필 피드백은 위반이 아니라 알림뿐인 조치다. 사유가 `FALSE_PROFILE`일 때만 쓰고, 경중은 가장 가벼운 `MINOR`로 저장하며 단계 제안에 세지 않는다.
+  - 글 가림은 신고된 글 하나만 다룬다. 이의 기간 30일 동안 원문을 두고, 그 뒤 주기 작업이 지운다.
+  - 콘텐츠 제한은 신고된 참여를 그 시즌이 끝날 때까지 묶는다. 끝난 시즌이면 `conflict`다.
+  - 이용 정지와 영구정지는 끝나지 않은 시즌의 참여를 모두 숨기고 계정 상태를 바꾼다. 상태는 진행 중인 제재 전체로 정하므로 짧은 정지가 무거운 제재를 풀지
+    않는다. session 행은 그대로 두고 열린 실시간 연결만 끊는다.
+- 회원 알림: 신고인은 결과를 큰 범위로만, 피신고인은 조치와 사유 분류만 받는다. 어느 알림도 신고나 신고인을 가리키지 않는다(`NI-R14`). 탈퇴한 회원에게는 보내지
+  않는다. 이용 정지·영구정지 고지는 메일로도 간다(`NI-R17`).
+- 탈퇴한 피신고인: 보존과 재가입 제한은 이 API가 바꾸지 않고 `SafetyRetentionRequest` 행 둘만 남긴다. 사용자 API의 정리 작업이 남은 근거를 다시 보고
+  정한다([retention README](../api/src/retention/README.md)).
+- 주기 작업: 켠 지 30초 뒤 처음 돌고 test 환경에서는 돌지 않는다. 한 건이 transaction 하나라 실패한 건이 다른 건을 막지 않는다. 회원에게 알리지 않는다.
+  - `ended-suspensions`(5분마다): 기한이 지난 정지의 참여 숨김을 풀고 계정 상태를 다시 맞춘다. 요청을 받는 사용자 API는 정지 기한을 스스로 보므로 이 작업이 늦어도
+    로그인은 기한에 열린다.
+  - `due-content-deletions`(1시간마다): 이의 기간이 지난 숨긴 글을 지운다. 열린 이의 문의가 있으면 답이 날 때까지 건너뛴다.
+  - 모든 건이 끝난 실행만 `backoffice_enforcement_job_last_success_timestamp_seconds{task}`를 올린다. 실패는 log `backoffice_enforcement_job_failed`에 건수와
+    오류 종류로만 남고, 30분·3시간 동안 성공이 없으면 `BackofficeSuspensionEndStale`·`BackofficeContentDeletionStale`이 울린다.
+- 감사: `REPORT_REVIEW_START`·`REPORT_DECIDE`이고 대상은 `REPORT_CASE`다.
+- DB 권한: [grant 표](../../infra/database/README.md#grant-표)의 신고 처리 항목이다. DELETE는 없다.
