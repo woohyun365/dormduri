@@ -87,6 +87,17 @@
       "domains": ["support-communication", "data-retention"]
     },
     {
+      "globs": ["packages/database/prisma/sql/disposeEndedUserBlocks.sql"],
+      "domains": ["community-safety", "data-retention"]
+    },
+    {
+      "globs": [
+        "packages/database/prisma/sql/lockEndedUserAccounts.sql",
+        "packages/database/prisma/sql/disposeEndedUserAccounts.sql"
+      ],
+      "domains": ["account", "data-retention"]
+    },
+    {
       "globs": ["apps/api/src/notifications/**", "apps/api/src/notices/**"],
       "domains": ["notification-inbox"]
     },
