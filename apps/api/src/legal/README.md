@@ -51,6 +51,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 - `queries/`: 공개 열람 query(`legal-document.query.ts`), 마지막 성공 묶음 reader(`legal-published-version.reader.ts`), 개정 안내 대상·철회 확인(`legal-revision-notice.query.ts`).
 - `domain/`: DB 행을 판 값으로 바꾸고 timeline·시행 중 판을 고르는 함수.
 - `commands/`: signup legal acceptance 검증·저장 helper, 재동의 command, 개정 안내 command. 판 id가 stale이면 쓰기 전에 fail-closed 한다.
+- `ports/`: 재동의를 마친 회원의 session 표시를 지우는 port(`reconsent-completion.port.ts`)와 그 registry만 내는 module. auth가 구현해 등록한다.
 - `repositories/`: `LegalDocumentVersion` 읽기 owner. 공개 열람 조건(철회 제외, 공지 시작 지남)과 ordering을 고정한다.
 - `presenters/`: public response allowlist projection. 고지 종류, digest, 형식 version, 게시 요청자·승인자, 철회·승인 시각을 외부에 노출하지 않는다.
 - `observability/`: 읽기 출처 metric 정의.
@@ -85,7 +86,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 - 판 계산·대조·digest 입력: `packages/legal/util/`(`@repo/legal-util`). 공유 schema: `packages/legal/contract/`(`@repo/legal-contract`).
 - `LegalDocumentVersion` 읽기 shape: `repositories/legal-document.repository.ts`.
 - Public response allowlist: `presenters/legal-document.presenter.ts`.
-- 재동의: `commands/legal-reconsent.command.ts`, 대기 계산·gate 판정·시행 시각 `queries/legal-reconsent-pending.query.ts`.
+- 재동의: `commands/legal-reconsent.command.ts`, 완료 port `ports/reconsent-completion.port.ts`, 대기 계산·gate 판정·시행 시각 `queries/legal-reconsent-pending.query.ts`.
 - User-facing error contract: `errors/legal.errors.ts` and auth stale acceptance failure in `auth/errors/auth-failures.ts`.
 - Legal document seed: 네 문서 배열 `apps/api/prisma/seed-data/reference/legal-document-seed-data.js`, 판 seed 목록·이전 판 본문·첫 개정 초안 JSON `apps/api/prisma/seed-data/reference/legal/`, 읽고 쓰는 code `seed-legal-documents.js`.
 - Persistence schema/migration SQL과 grant: `packages/database/prisma/schema.prisma`, `packages/database/prisma/migrations/`, `packages/database/prisma/role-grants/`.
