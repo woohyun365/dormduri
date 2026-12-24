@@ -61,7 +61,8 @@
         "auth/auth.module.ts",
         "auth/access/**",
         "auth/application/auth-actor-context*",
-        "account-lifecycle/ports/account-deletion-hold-source.port.ts"
+        "account-lifecycle/ports/account-deletion-hold-source.port.ts",
+        "account-lifecycle/ports/restricted-member-deregistration.port.ts"
       ]
     },
     {

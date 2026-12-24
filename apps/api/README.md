@@ -292,7 +292,8 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
   진입 파일(`entryFiles`)이 있다. 둘은 모든 context를 조립하지만 `restrictions`는 지킨다.
 - 여러 context가 쓰는 공개 port는 넷이다. 회원 문맥 읽기 `members/**`, auth 접근 port(`auth/auth.module.ts`·`auth/access/**`·
   `auth/application/auth-actor-context*`), 보존 참여 port(manifest compliance `public`의 `retention/` 줄 가운데 `catalogue`·`disposal` 밖),
-  탈퇴 hold 원천 port(`account-lifecycle/ports/account-deletion-hold-source.port.ts`)다. 비밀번호 hash는 auth 안에서만 계산하고 가입은 hash port
+  탈퇴 hold 원천 port(`account-lifecycle/ports/account-deletion-hold-source.port.ts`)다. 이용이 제한된 회원의 시즌 참여를 끝내는 port
+  (`account-lifecycle/ports/restricted-member-deregistration.port.ts`)는 `season-participants`만 구현한다. 비밀번호 hash는 auth 안에서만 계산하고 가입은 hash port
   `AuthPasswordHasher`를 쓴다.
 - `restrictions`는 층과 공개 entry보다 좁은 금지다: user 안 module 순서(`accounts` ← `auth`·`profiles` ← `members`, `account-lifecycle`이 맨 위),
   auth 접근 port, 보존 참여 port와 탈퇴 hold 원천 port를 쓰는 module 목록, profiles 내부, 보존 payload disclosure, 비밀번호 hash, 설정 집계.

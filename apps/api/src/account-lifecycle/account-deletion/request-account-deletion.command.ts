@@ -70,7 +70,10 @@ export type AccountDeletionReplayOutcome =
   'deleted' | 'already-deleted' | 'not-found' | 'season-blocked';
 
 interface AccountDeletionActor {
-  event: Pick<AccountChangeEventInput, 'actorType' | 'actorUserId' | 'reason'>;
+  event: Pick<
+    AccountChangeEventInput,
+    'actorType' | 'actorUserId' | 'operatorAuditEventId' | 'reason'
+  >;
   auditActorId: string;
 }
 
@@ -86,6 +89,14 @@ const RESTORE_REPLAY_DELETION_ACTOR: AccountDeletionActor = {
   event: { actorType: 'SYSTEM', actorUserId: null, reason: 'RESTORE_REPLAY' },
   auditActorId: 'account-deletion-restore-replay',
 };
+
+// An operator withdraws a restricted account. Who did it and why stays on the admin audit row this id names.
+function operatorDeletionActor(operatorAuditEventId: string): AccountDeletionActor {
+  return {
+    event: { actorType: 'ADMIN', actorUserId: null, operatorAuditEventId, reason: null },
+    auditActorId: 'account-deletion-operator',
+  };
+}
 
 export function createRequestAccountDeletionCommand(deps: RequestAccountDeletionCommandDeps) {
   return {
@@ -216,6 +227,25 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
           actor: RESTORE_REPLAY_DELETION_ACTOR,
         });
         return 'deleted';
+      });
+    },
+
+    /**
+     * Withdraws the account of a restricted member that an operator asked for (incident-enforcement.md IE-R8), in the
+     * caller's retention_worker transaction after its checks. What is kept and blocked is the same as for a member's own
+     * request.
+     */
+    async withdrawByOperatorTx(
+      tx: Prisma.TransactionClient,
+      input: { userId: string; withdrawnAt: Date; operatorAuditEventId: string },
+    ): Promise<void> {
+      const txUser = await findAccountDeletionTransactionUser(tx, input.userId);
+      assertAccountDeletionUserExists(txUser);
+      assertAccountIsNotDeleted(txUser);
+      await applyAccountDeletionTx(tx, deps, {
+        txUser,
+        now: input.withdrawnAt,
+        actor: operatorDeletionActor(input.operatorAuditEventId),
       });
     },
   };

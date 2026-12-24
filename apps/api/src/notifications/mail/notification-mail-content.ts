@@ -14,14 +14,14 @@ import type { RenderedMail } from '../../platform/mail/ses-mail-transport.js';
 
 // The mail copy of a notification: what happened and where to read on, also because a bounce notice repeats the subject
 // line. For a ticket (docs/policies/support-communication.md SC-R5) neither the answer nor its title or category goes in.
-// For a suspension or a permanent ban (docs/policies/notification-inbox.md NI-R17) neither the measure, its reason or
-// period nor the report does.
+// For a suspension or a permanent ban and for an account that opens again (docs/policies/notification-inbox.md NI-R17)
+// neither the measure, its reason or period nor the report does.
 
 type TicketMailKind = Extract<
   NotificationKind,
   'SUPPORT_TICKET_REPLIED' | 'SUPPORT_TICKET_RESOLVED'
 >;
-export type NotificationMailKind = TicketMailKind | 'ENFORCEMENT_APPLIED';
+export type NotificationMailKind = TicketMailKind | 'ENFORCEMENT_APPLIED' | 'ENFORCEMENT_LIFTED';
 
 type TicketMailWords = Pick<MailContent, 'subject' | 'title'> & { line: string; closed: boolean };
 
@@ -60,11 +60,21 @@ const RESTRICTED_MAIL: MailContent = {
   footer: [MAIL_SITE_LABEL],
 };
 
+const REOPENED_LINE = '계정 이용 제한이 풀려 다시 로그인할 수 있어요.';
+const REOPENED_MAIL: MailContent = {
+  ...RESTRICTED_MAIL,
+  subject: '[돔두리] 계정을 다시 이용할 수 있어요',
+  preheader: REOPENED_LINE,
+  title: '계정을 다시 이용할 수 있어요',
+  lead: [REOPENED_LINE],
+};
+
 export function isNotificationMailKind(kind: NotificationKind): kind is NotificationMailKind {
   return (
     kind === 'SUPPORT_TICKET_REPLIED' ||
     kind === 'SUPPORT_TICKET_RESOLVED' ||
-    kind === 'ENFORCEMENT_APPLIED'
+    kind === 'ENFORCEMENT_APPLIED' ||
+    kind === 'ENFORCEMENT_LIFTED'
   );
 }
 
@@ -75,10 +85,12 @@ export function supportTicketUrl(ticketId: string): string {
 
 export type NotificationMailInput =
   | { kind: TicketMailKind; payload: unknown; ticketId: string }
-  | { kind: Exclude<NotificationMailKind, TicketMailKind> };
+  | { kind: 'ENFORCEMENT_APPLIED' }
+  | { kind: 'ENFORCEMENT_LIFTED' };
 
 export function buildNotificationMailContent(input: NotificationMailInput): MailContent {
   if (input.kind === 'ENFORCEMENT_APPLIED') return RESTRICTED_MAIL;
+  if (input.kind === 'ENFORCEMENT_LIFTED') return REOPENED_MAIL;
   const words = ticketMailWords(input.kind, input.payload);
   return {
     subject: words.subject,
