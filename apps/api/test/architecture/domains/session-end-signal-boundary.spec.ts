@@ -52,6 +52,10 @@ const EXEMPT: ReadonlyArray<{ readonly at: string; readonly reason: string }> = 
     at: 'prisma/sql/pruneExpiredAuthSessions.sql',
     reason: 'an expired session closed its connections at its expiry',
   },
+  {
+    at: 'prisma/sql/disposeEndedUserAccounts.sql',
+    reason: 'the withdrawal three years earlier ended every session of the account',
+  },
 ];
 
 interface StandingWrite {

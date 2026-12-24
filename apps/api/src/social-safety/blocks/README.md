@@ -15,6 +15,7 @@
 - `policies/`: target resolve, self/missing/deleted/current active match fail-closed 판단.
 - `repositories/`: `UserBlock` / `UserBlockEvent` persistence only.
 - `side-effects/`: bookmark cleanup, match pending cancel, chat direct-thread close port orchestration.
+- `retention/`: 풀렸거나 둘 중 한 명이 탈퇴한 지 3년이 지난 차단을 지우는 파기 작업(`user-block-disposal.task.ts`, `docs/policies/data-retention.md` DR-R16). provider가 아닌 상수라 lifecycle이 import한다.
 - `presenters/`: shared contract allowlist response mapping.
 - `contracts/`: block shared/API contract regression spec. Root social-safety contract spec에 block assertion을 남기지 않는다.
 - `errors/`: probing-safe user-facing errors.
