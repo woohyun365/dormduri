@@ -34,10 +34,10 @@ describe('withdrawal that an operator runs for a restricted member', () => {
       withParticipant,
     });
 
-  /** A suspension without an end, as the backoffice leaves it. */
+  /** A suspension without an end, as the backoffice leaves it: it also takes the member off the season's list. */
   async function suspend(until: Date | null = null) {
     const startsAt = new Date(Date.now() - 10 * DAY_MS);
-    await fixture.adminPrisma.sanction.create({
+    const { id: sanctionId } = await fixture.adminPrisma.sanction.create({
       data: {
         targetUserId: MEMBER,
         kind: 'SUSPENSION',
@@ -53,13 +53,35 @@ describe('withdrawal that an operator runs for a restricted member', () => {
       where: { id: MEMBER },
       data: { status: 'SUSPENDED', suspendedUntil: until },
     });
+    await fixture.adminPrisma.participantVisibilityHold.create({
+      data: { participantId: PARTICIPANT, kind: 'HIDE', sanctionId, placedAt: startsAt },
+    });
+    await fixture.adminPrisma.seasonParticipant.update({
+      where: { id: PARTICIPANT },
+      data: { hiddenByAdminAt: startsAt, hiddenReasonCode: 'POLICY_VIOLATION' },
+    });
   }
 
-  const lift = () =>
-    fixture.adminPrisma.userAccount.update({
+  /** The operator takes the suspension back. */
+  async function lift() {
+    const now = new Date();
+    await fixture.adminPrisma.sanction.updateMany({
+      where: { targetUserId: MEMBER },
+      data: { revokedAt: now, revokeReason: 'taken back', revokeAuditEventId: 'audit-revoke' },
+    });
+    await fixture.adminPrisma.participantVisibilityHold.updateMany({
+      where: { participantId: PARTICIPANT },
+      data: { releasedAt: now },
+    });
+    await fixture.adminPrisma.seasonParticipant.update({
+      where: { id: PARTICIPANT },
+      data: { hiddenByAdminAt: null, hiddenReasonCode: null },
+    });
+    await fixture.adminPrisma.userAccount.update({
       where: { id: MEMBER },
       data: { status: 'ACTIVE', suspendedUntil: null },
     });
+  }
 
   async function ask(more: { requestedAt?: Date } = {}) {
     const { id } = await fixture.adminPrisma.safetyRetentionRequest.create({

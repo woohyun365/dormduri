@@ -1,8 +1,8 @@
 import type { Route } from 'next';
 import type { MemberMeasure } from '@repo/shared/backoffice';
-import { RecordTable } from '@/screens/users/RecordTable';
 import { Button } from '@/ui/Button';
 import { formatKstShort, shortId } from '@/ui/format';
+import { RecordTable } from '@/ui/RecordTable';
 import { StatusBadge } from '@/ui/status';
 import { TimeText } from '@/ui/text';
 import { TextLink } from '@/ui/TextLink';

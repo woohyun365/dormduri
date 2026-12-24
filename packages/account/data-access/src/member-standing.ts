@@ -7,7 +7,7 @@ export interface MemberStanding {
   /** Null for a withdrawn member, as in the member detail. */
   readonly suspendedUntil: Date | null;
   readonly withdrawn: boolean;
-  /** An account we made ourselves for monitoring (docs/policies/account-core.md AC-R18). */
+  /** An account we made ourselves for monitoring (docs/policies/account.md AC-R18). */
   readonly synthetic: boolean;
   /** Cannot sign in now because of a suspension or a ban. A suspension that ran out no longer counts, as at the login. */
   readonly restricted: boolean;

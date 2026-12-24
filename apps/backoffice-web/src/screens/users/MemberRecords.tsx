@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { BackofficeUserDetailResponse, BackofficeViewPurpose } from '@repo/shared/backoffice';
 import { Card } from '@/ui/Card';
 import { formatKstSeconds, formatKstShort, shortId } from '@/ui/format';
+import { RecordTable } from '@/ui/RecordTable';
 import { StatusBadge } from '@/ui/status';
 import { Tabs } from '@/ui/Tabs';
 import { TimeText } from '@/ui/text';
@@ -17,7 +18,6 @@ import {
   SEVERITY,
 } from './member-labels';
 import { MemberMeasures, type MemberAccount } from './MemberMeasures';
-import { RecordTable } from './RecordTable';
 
 type TabKey = 'auth-events' | 'code-mail' | 'measures' | 'changes';
 const TABS = [
