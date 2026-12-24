@@ -49,6 +49,7 @@ describe('identity retention target handlers', () => {
           ],
         }),
       },
+      retainedIdentityHold: { findMany: vi.fn().mockResolvedValue([]) },
       retentionCase: {
         findFirst: vi.fn().mockResolvedValue(null),
         create: vi.fn().mockResolvedValue({ id: 'case-academic' }),
