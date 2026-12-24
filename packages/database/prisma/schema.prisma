@@ -39,6 +39,9 @@ enum AccountChangeEventType {
   SYNTHETIC_ACCOUNT_CREATED
   SYNTHETIC_PASSWORD_RESET
   SESSIONS_ENDED_BY_OPERATOR
+  ACCOUNT_SUSPENDED
+  ACCOUNT_BANNED
+  SUSPENSION_ENDED
 }
 
 enum AccountChangeActorType {
@@ -279,6 +282,8 @@ enum ContentMeasureStatus {
 /// What a safety record asks the retention_worker role to do. The user API and the backoffice write no retained data.
 enum SafetyRetentionRequestKind {
   HOLD_PLACE
+  HOLD_RELEASE
+  BLOCK_SETTLE
 }
 
 /// Why the email of a withdrawn account cannot open a new account yet.
@@ -544,6 +549,9 @@ enum NotificationKind {
   SUPPORT_TICKET_RESOLVED
   REPORT_RECEIVED
   CHAT_THREAD_CREATED
+  REPORT_RESOLVED
+  ENFORCEMENT_APPLIED
+  PROFILE_FEEDBACK
 }
 
 // Who a notification is from: a member (actorUserId while that account exists), the operators or the service itself.
@@ -558,6 +566,7 @@ enum NotificationTargetType {
   SUPPORT_TICKET
   REPORT
   CHAT_THREAD
+  ENFORCEMENT
 }
 
 enum NotificationOutboxStatus {
@@ -1427,6 +1436,8 @@ model Sanction {
 
   @@index([targetUserId, createdAt, id])
   @@index([targetUserId, seasonId, createdAt, id])
+  @@index([endsAt, id])
+  @@index([createdAt, id])
 }
 
 /// Work a safety record leaves for the retention sweep, written in the transaction that made the record. The sweep does
@@ -1500,6 +1511,8 @@ model ContentMeasure {
 
   @@index([targetUserId, createdAt, id])
   @@index([targetUserId, seasonId, createdAt, id])
+  @@index([status, deletionDueAt, id])
+  @@index([createdAt, id])
 }
 
 model SupportTicket {
@@ -2748,6 +2761,8 @@ enum AdminAuditAction {
   MODERATION_TERM_UPDATE
   NICKNAME_RECHECK
   NICKNAME_REVIEW_DISMISS
+  REPORT_REVIEW_START
+  REPORT_DECIDE
 }
 
 enum AdminAuditTargetType {
