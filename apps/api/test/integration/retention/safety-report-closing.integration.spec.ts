@@ -1,6 +1,10 @@
 import type { Prisma } from '@repo/database/client';
 import type { ReportReason, ReportResolution, SanctionKind } from '@repo/database/enums';
-import { retainedEmailHash } from '@repo/retention-data-access';
+import {
+  placeRetentionHoldTx,
+  RETENTION_POLICY_VERSION,
+  retainedEmailHash,
+} from '@repo/retention-data-access';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
@@ -315,6 +319,76 @@ describe('closed report about a withdrawn member integration', () => {
       await sweep(deletedAt, 3);
 
       await expectDefaultPeriod(deletedAt);
+    });
+
+    it('탈퇴 뒤 접수된 신고의 hold를 이어받은 보관 객체도 신고가 끝나면 기본 기한으로 돌아간다', async () => {
+      await seedPair();
+      const deletedAt = await withdraw();
+      const reportCaseId = await report();
+      await fixture.adminPrisma.archiveJob.updateMany({
+        where: { status: { not: 'SUCCEEDED' } },
+        data: { nextRunAt: new Date(deletedAt.getTime() + DAY_MS) },
+      });
+      await sweep(deletedAt, 0.1);
+      expect((await heldRows()).objects).toEqual([]);
+      await sweep(deletedAt, 2);
+      await expectHeldByReport(deletedAt);
+
+      await closeReport(reportCaseId);
+      await sweep(deletedAt, 2.1);
+
+      await expectDefaultPeriod(deletedAt);
+    });
+
+    it('운영자가 승인을 받아 건 보존은 이유가 신고여도 풀지 않는다', async () => {
+      await seedPair();
+      const deletedAt = await withdraw();
+      const reportCaseId = await report();
+      await sweep(deletedAt, 0.1);
+      const anchor = await fixture.adminPrisma.retainedIdentity.findUniqueOrThrow({
+        where: { originalUserId: TARGET },
+        select: { id: true, subjectVaultObjects: { select: { id: true } } },
+      });
+      await fixture.adminPrisma.$transaction(async (tx) => {
+        const { id: retentionCaseId } = await tx.retentionCase.create({
+          data: {
+            reason: 'REPORT_REVIEW',
+            adminApprovalRequestId: 'approved-request',
+            policyVersion: RETENTION_POLICY_VERSION,
+          },
+          select: { id: true },
+        });
+        for (const subject of [
+          { kind: 'retained-identity' as const, id: anchor.id },
+          ...anchor.subjectVaultObjects.map(({ id }) => ({
+            kind: 'retained-vault-object' as const,
+            id,
+          })),
+        ]) {
+          await placeRetentionHoldTx(tx, {
+            subject,
+            retentionCaseId,
+            holdReason: 'REPORT_REVIEW',
+            holdUntil: null,
+          });
+        }
+      });
+
+      await closeReport(reportCaseId);
+      await sweep(deletedAt, 6);
+
+      await expect(waitingKinds()).resolves.toEqual([]);
+      const held = await heldRows();
+      const row = {
+        disposeAfter: null,
+        holds: [
+          { holdReason: 'ACCOUNT_DELETION', holdUntil: defaultEnd(deletedAt) },
+          { holdReason: 'REPORT_REVIEW', holdUntil: null },
+        ],
+      };
+      expect(held.anchor).toMatchObject(row);
+      expect(held.objects.length).toBeGreaterThan(0);
+      expect(held.objects).toEqual(held.objects.map(() => row));
     });
 
     it('hold가 아직 걸리지 않은 채 신고가 제재 없이 끝나면 건 뒤에 푼다', async () => {

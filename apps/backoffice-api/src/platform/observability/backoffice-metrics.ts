@@ -93,6 +93,8 @@ export class BackofficeMetrics {
   private readonly disclosureRecordsLastSuccess: Gauge;
   private readonly disclosureMissingRecords: Gauge;
   private readonly enforcementJobLastSuccess: Gauge<'task'>;
+  private readonly retentionHoldExecutionsOverdue: Gauge;
+  private readonly retentionHoldLastRun: Gauge;
   private readonly tableDeadTupleRatio: Gauge<'table'>;
   private readonly tableDeadTuples: Gauge<'table'>;
   private readonly tableLastAutovacuum: Gauge<'table'>;
@@ -195,6 +197,16 @@ export class BackofficeMetrics {
       labelNames: ['task'],
       registers: [this.registry],
     });
+    this.retentionHoldExecutionsOverdue = new Gauge({
+      name: 'backoffice_retention_hold_executions_overdue',
+      help: 'Approved retention hold requests not carried out 30 minutes after their approval, as of the last run.',
+      registers: [this.registry],
+    });
+    this.retentionHoldLastRun = new Gauge({
+      name: 'backoffice_retention_hold_last_run_timestamp_seconds',
+      help: 'Unix time of the last run that counted the waiting retention hold requests; process start until the first one.',
+      registers: [this.registry],
+    });
     this.tableDeadTupleRatio = new Gauge({
       name: 'backoffice_db_table_dead_tuple_ratio',
       help: 'Dead tuples per live tuple of a delete-heavy admin table (pg_stat_user_tables).',
@@ -220,6 +232,7 @@ export class BackofficeMetrics {
     for (const task of ENFORCEMENT_JOBS) {
       this.enforcementJobLastSuccess.set({ task }, Date.now() / 1_000);
     }
+    this.retentionHoldLastRun.set(Date.now() / 1_000);
     for (const tier of OPERATIONS_RISK_TIER_LABELS) {
       this.reportCaseUnreviewed.set({ risk_tier: tier }, 0);
       this.reportCaseUnreviewedOldest.set({ risk_tier: tier }, 0);
@@ -299,6 +312,12 @@ export class BackofficeMetrics {
   /** `at` is the database time the run started from. */
   enforcementJobSucceeded(task: EnforcementJobName, at: Date): void {
     this.enforcementJobLastSuccess.set({ task }, at.getTime() / 1_000);
+  }
+
+  /** Sets how many approved hold requests wait too long, then the time of the count (`at` is the database time). */
+  retentionHoldsChecked(overdue: number, at: Date): void {
+    this.retentionHoldExecutionsOverdue.set(overdue);
+    this.retentionHoldLastRun.set(at.getTime() / 1_000);
   }
 
   tableMaintenance(rows: readonly TableMaintenanceReading[]): void {

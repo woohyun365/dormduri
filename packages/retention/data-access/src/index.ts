@@ -38,6 +38,7 @@ export {
   placeRetentionHoldTx,
   releaseRetentionHoldTx,
   resolveDisposeAfter,
+  RETENTION_POLICY_VERSION,
   type PlaceRetentionHoldInput,
   type ReleaseRetentionHoldInput,
   type ReleaseRetentionHoldResult,

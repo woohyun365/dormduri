@@ -72,6 +72,8 @@ describe('conversation retained body owner', () => {
           }),
           findMany: vi.fn().mockResolvedValue([]),
         },
+        // The archive reads the holds that were added to the sender's anchor; this anchor has none.
+        retainedIdentityHold: { findMany: vi.fn().mockResolvedValue([]) },
         conversationMessage: {
           findMany: vi.fn().mockResolvedValue([message]),
           findUnique: vi.fn().mockResolvedValue(message),
@@ -159,6 +161,51 @@ describe('conversation retained body owner', () => {
     });
     expect(result.events[0]).not.toHaveProperty('retainedOriginalBody');
     expect(JSON.stringify(result.events[0])).not.toContain('신고 대응에 필요할 수 있는 원문');
+  });
+
+  it('식별 정보에 더해진 보존은 대화마다 한 번 읽어 그 회원의 메시지에만 잇는다', async () => {
+    const store = createMessageTx();
+    const messages = ['user-1', 'peer-1', 'user-1'].map((userId, index) => ({
+      ...store.message,
+      id: `message-${index}`,
+      senderParticipant: { userId },
+    }));
+    store.tx.conversationMessage.findMany.mockResolvedValue(messages);
+    store.tx.conversationMessage.findUnique.mockImplementation(
+      ({ where }: { where: { id: string } }) =>
+        Promise.resolve(messages.find((message) => message.id === where.id)),
+    );
+    store.tx.retainedIdentityHold.findMany.mockResolvedValue([
+      {
+        retentionCaseId: 'approved-case',
+        holdReason: 'LEGAL_HOLD',
+        holdUntil: null,
+        retentionCase: { sourceTable: null, sourceId: null },
+      },
+    ]);
+
+    await retainAndTombstoneThreadMessagesTx(
+      store.tx as never,
+      {
+        threadId: 'thread-1',
+        triggerUserId: 'user-1',
+        triggerRetainedIdentityId: 'retained-identity-1',
+        now: new Date('2026-05-14T00:00:00.000Z'),
+      },
+      { bodySealKey },
+    );
+
+    expect(store.tx.retainedIdentityHold.findMany).toHaveBeenCalledOnce();
+    const cases = store.vaultHolds.map(
+      (hold) => (hold as { create: { retentionCaseId: string } }).create.retentionCaseId,
+    );
+    expect(cases).toEqual([
+      'retention-case-1',
+      'approved-case',
+      'retention-case-1',
+      'retention-case-1',
+      'approved-case',
+    ]);
   });
 
   it('사용자 메시지 삭제 tombstone은 원문 보존 없이 처리할 수 있다', async () => {

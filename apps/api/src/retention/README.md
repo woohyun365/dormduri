@@ -26,7 +26,7 @@
 - `application/`: lifecycle/backoffice/domain composition이 사용하는 public use-case service와 port definition, 파기 작업의 batch 반복·시간 상한·statement timeout을 맡는 `retention-disposal-runner.ts`, 보존 요청을 하나씩 처리하는 `retention-request-runner.ts`, 보존 core 자신의 파기 작업(`retention-core-disposal.tasks.ts`: 보관 객체·anchor·보존 case·열람 기록·끝난 재가입 제한·파기 기록). Product read/write API facade bucket을 두지 않는다.
 - `archive-jobs/`: `ArchiveJob` queue claim, retry, manual-review transition, 등록된 처리기로 넘기는 dispatch. Target별 source row semantics는 handler owner domain에 둔다.
 - `retained-identities/`: 삭제 계정 identifier anchor decision, snapshot(식별자 HMAC·봉인), metadata validation. User-facing display identity owner가 아니다.
-- `vault/`: `RetentionCase`, `RetainedVaultObject` 봉인 보관(payload retain). hold와 `disposeAfter` 계산·봉투·payload 형식은 `@repo/retention-data-access`가 소유한다.
+- `vault/`: `RetentionCase`, `RetainedVaultObject` 봉인 보관(payload retain). 보관 객체를 저장하는 함수(`retainVaultPayloadTx`)는 이어진 anchor에 탈퇴 판정 말고 더해진 보존(신고·운영자 승인)이 있으면 같은 case·사유·기한으로 그 객체에도 건다. hold와 `disposeAfter` 계산·봉투·payload 형식은 `@repo/retention-data-access`가 소유한다.
 - `config/`: 보존 env schema(`retention.env.ts`), key env 이름·local 기본값·key version 형식(`retention-key-names.ts`), 공개키·key version·식별 HMAC key 읽기(`retention-keys.ts`). 개인키 env는 없다. env schema와 key 이름 module은 보존 library를 import하지 않는다. env manifest 검사가 library build(생성한 DB client가 필요) 없이 이 schema를 읽기 때문이다.
 - `observability/`: Prometheus definition, archive job backlog snapshot, sweep emission mapping, 파기 작업별 metric recorder와 alert candidate signal을 함께 소유한다. Retained payload 원문을 로그/metric에 넣지 않는다.
 - `composition/`: RetentionModule provider/export/token과 처리기 registry의 source of truth. Module decorator에서 긴 provider list를 직접 소유하지 않는다.
@@ -46,7 +46,7 @@ Retention core는 queue/case/vault boundary를 소유한다. Source row의 의�
 
 ## Observability and operations runbook
 
-Retention observability는 파기 작업의 실행 결과와 archive job backlog를 count/status/error-code 중심의 metric과 alert candidate signal로 변환한다. 작업별 성공 시각과 실패 수는 lifecycle의 background job metric(`retention_sweep` job)이 맡는다. 이 layer는 retained payload 원문, identifier payload, key 값을 로그나 metric에 포함하지 않는다. Backlog gauge(`api_retention_backlog_total`)는 `target` `identity_key_version`·`vault_key_version`에 key version 이름(`state`)별로 payload가 남은 행 수를 내고, 앞 sweep에 있다가 사라진 version은 0으로 쓴다. API를 다시 시작하면 그 기억이 없어 0이 된 version의 series가 다시 나오지 않는다. 기한이 시작되지 않은 행을 세는 파기 작업(문의 둘과 신고)은 그 작업 이름을 `target`, `clock_not_started`를 `state`로 그 수를 낸다.
+Retention observability는 파기 작업의 실행 결과와 archive job backlog를 count/status/error-code 중심의 metric과 alert candidate signal로 변환한다. 작업별 성공 시각과 실패 수는 lifecycle의 background job metric(`retention_sweep` job)이 맡는다. 이 layer는 retained payload 원문, identifier payload, key 값을 로그나 metric에 포함하지 않는다. Backlog gauge(`api_retention_backlog_total`)는 `target` `identity_key_version`·`vault_key_version`에 key version 이름(`state`)별로 payload가 남은 행 수를 내고, 앞 sweep에 있다가 사라진 version은 0으로 쓴다. API를 다시 시작하면 그 기억이 없어 0이 된 version의 series가 다시 나오지 않는다. 1년 검토 기한이 지난 보존 case 수는 `target` `hold_review`, `state` `overdue`로 낸다(Prometheus `RetentionHoldReviewOverdue`). 기한이 시작되지 않은 행을 세는 파기 작업(문의 둘과 신고)은 그 작업 이름을 `target`, `clock_not_started`를 `state`로 그 수를 낸다.
 
 ### Metric/alert ownership
 
@@ -59,7 +59,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 
 ### Alert triage
 
-- `RETENTION_ARCHIVE_MANUAL_REVIEW`: `ArchiveJob`이 manual-review 상태로 이동했다. target handler owner domain의 source row transformation, retry history, last error code를 확인한다.
+- `RETENTION_ARCHIVE_MANUAL_REVIEW`: `ArchiveJob`이 manual-review 상태로 이동했다. target handler owner domain의 source row transformation, retry history, last error code를 확인한다. 멈춘 작업을 다시 돌리는 순서는 [열람·보존 runbook](../../../../docs/runbooks/rrpd-disclosure.md#6-실패한-보관-확인manual-review)에 있다.
 - `RETENTION_RETRY_EXHAUSTED`: archive retry budget이 소진됐다. 같은 target의 반복 실패 원인, worker crash loop, TypedSQL claim lease, source handler idempotency를 확인한다.
 - `RETENTION_KEY_UNAVAILABLE`: 보관할 용도의 공개키를 찾지 못했다. 용도별 공개키·key version env(secret 묶음), key rotation history를 확인한다.
 - 기한이 시작되지 않은 행이 오래 남음(Prometheus `RetentionClockNotStarted`): 만든 지 1년이 넘도록 닫히지 않은 문의가 있다. 파기 작업은 닫힌 문의만 지우므로, 경보의 `target` label(문의 파기 작업)을 보고 백오피스에서 그 문의를 처리해 닫는다. 신고는 `RetentionReportNeverClosed`가 본다: 만든 지 3년이 넘도록 끝나지 않은 신고가 있으니 백오피스에서 결정해 끝낸다.
@@ -77,7 +77,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 ### Follow-up boundaries
 
 - External alert delivery adapter는 #240 범위다. 현재 layer는 alert candidate를 생성하고 structured log로 남긴다.
-- Production KMS/secret adapter와 vault key 회전은 #950 범위다.
+- 용도별 공개키와 key version은 배포 secret 묶음에서 읽고 key를 바꾸는 code는 여기에 없다. 회전·분실·옛 key 지우기 절차는 [열람·보존 runbook](../../../../docs/runbooks/rrpd-disclosure.md#5-key-관리)이 소유한다.
 - Production EXPLAIN/IOPS/load-test baseline은 운영 관측 issue에서 다룬다.
 
 ## Queue claim and disposal hardening

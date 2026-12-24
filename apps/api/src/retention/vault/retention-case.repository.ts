@@ -1,8 +1,7 @@
 import type { Prisma } from '@repo/database/client';
 import type { RetentionCaseReason } from '@repo/database/enums';
 import { lockRetentionCaseRow } from '@repo/database/sql';
-
-const POLICY_VERSION = 'rrpd-v1';
+import { RETENTION_POLICY_VERSION } from '@repo/retention-data-access';
 
 export interface EnsureRetentionCaseInput {
   reason: RetentionCaseReason;
@@ -54,7 +53,7 @@ export async function ensureRetentionCaseTx(
       sourceId: input.sourceId ?? undefined,
       retentionHoldUntil: input.retentionHoldUntil ?? undefined,
       legalHoldReason: input.legalHoldReason ?? undefined,
-      policyVersion: POLICY_VERSION,
+      policyVersion: RETENTION_POLICY_VERSION,
       metadata: input.metadata ? (input.metadata as Prisma.InputJsonValue) : undefined,
     },
     select: { id: true },

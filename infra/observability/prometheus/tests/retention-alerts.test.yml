@@ -135,3 +135,126 @@ tests:
       - eval_time: 4m
         alertname: RetentionWithdrawalAnchorOverdue
         exp_alerts: []
+
+  # 검토 기한이 지난 보존이 생기면 첫 평가에 울리고, 계속하거나 풀어 0이 되면 그친다. 다른 상태의 값은 세지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'api_retention_backlog_total{job="api",instance="api:4000",target="hold_review",state="overdue"}'
+        values: '0 0 2 2 0'
+      - series: 'api_retention_backlog_total{job="api",instance="api:4000",target="archive_jobs",state="due"}'
+        values: '5x4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: RetentionHoldReviewOverdue
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: RetentionHoldReviewOverdue
+        exp_alerts:
+          - exp_labels: { severity: warning, service: api }
+            exp_annotations:
+              summary: 1년 검토 기한이 지난 보존이 있습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 4m
+        alertname: RetentionHoldReviewOverdue
+        exp_alerts: []
+
+  # 실행 작업이 돌고 있으면(10분마다 시각이 앞으로 감) 밀린 요청이 있을 때만 울린다.
+  - interval: 10m
+    input_series:
+      - series: 'backoffice_retention_hold_executions_overdue{job="backoffice-api",service="backoffice-api"}'
+        values: '0 0 1 1 0 0 0 0 0 0'
+      - series: 'backoffice_retention_hold_last_run_timestamp_seconds{job="backoffice-api",service="backoffice-api"}'
+        values: '0+600x9'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RetentionHoldExecutionPending
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: RetentionHoldExecutionPending
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice }
+            exp_annotations:
+              summary: 승인된 보존 요청이 30분 넘게 실행되지 않았거나 실행 확인이 멈췄습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 40m
+        alertname: RetentionHoldExecutionPending
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: RetentionHoldExecutionPending
+        exp_alerts: []
+
+  # 밀린 요청 수가 0이어도 실행 작업이 1시간 넘게 멈추면 울린다. 둘 다면 경보는 하나다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_retention_hold_executions_overdue{job="backoffice-api",service="backoffice-api"}'
+        values: '0x69 1x10'
+      - series: 'backoffice_retention_hold_last_run_timestamp_seconds{job="backoffice-api",service="backoffice-api"}'
+        values: '0x80'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: RetentionHoldExecutionPending
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: RetentionHoldExecutionPending
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice }
+            exp_annotations:
+              summary: 승인된 보존 요청이 30분 넘게 실행되지 않았거나 실행 확인이 멈췄습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 75m
+        alertname: RetentionHoldExecutionPending
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice }
+            exp_annotations:
+              summary: 승인된 보존 요청이 30분 넘게 실행되지 않았거나 실행 확인이 멈췄습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+
+  # 빠진 거부 기록은 30분 이어지면 울리고 다 채우면 그친다. 그동안 마지막 성공이 1시간을 넘겨도 멈춤 경보는 함께 울리지 않는다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_disclosure_missing_records{job="backoffice-api",service="backoffice-api"}'
+        values: '0 3x69 0x10'
+      - series: 'backoffice_disclosure_records_last_success_timestamp_seconds{job="backoffice-api",service="backoffice-api"}'
+        values: '0x70 4260x10'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: RetentionDisclosureRecordsMissing
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: RetentionDisclosureRecordsMissing
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice }
+            exp_annotations:
+              summary: 보존 정보 열람의 거부 기록이 30분 넘게 빠져 있습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 65m
+        alertname: RetentionDisclosureRecordsStalled
+        exp_alerts: []
+      - eval_time: 72m
+        alertname: RetentionDisclosureRecordsMissing
+        exp_alerts: []
+      - eval_time: 72m
+        alertname: RetentionDisclosureRecordsStalled
+        exp_alerts: []
+
+  # 빠진 기록이 없는데 확인이 1시간 넘게 성공하지 못하면 멈춤 경보만 울린다.
+  - interval: 1m
+    input_series:
+      - series: 'backoffice_disclosure_missing_records{job="backoffice-api",service="backoffice-api"}'
+        values: '0x70'
+      - series: 'backoffice_disclosure_records_last_success_timestamp_seconds{job="backoffice-api",service="backoffice-api"}'
+        values: '0x70'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: RetentionDisclosureRecordsStalled
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: RetentionDisclosureRecordsStalled
+        exp_alerts:
+          - exp_labels: { severity: warning, service: backoffice }
+            exp_annotations:
+              summary: 보존 정보 열람의 거부 기록 확인이 1시간 넘게 성공하지 않았습니다.
+              runbook: infra/observability/runbooks/production-stack.md#경보-대응
+      - eval_time: 61m
+        alertname: RetentionDisclosureRecordsMissing
+        exp_alerts: []

@@ -26,7 +26,7 @@ async function readPending(
   permission: BackofficePermission,
   path: string,
   schema: z.ZodType<{ requests: readonly unknown[]; nextPage: unknown }>,
-  query: Record<string, string | number | undefined>,
+  query: Record<string, string | number | boolean | undefined>,
 ): Promise<PendingRequests> {
   if (!hasPermission(session, permission)) return null;
   try {
@@ -70,6 +70,17 @@ export function readPendingRetentionRequests(
     'admin:retention:approve',
     '/retention/requests',
     retentionRequestListResponseSchema,
-    retentionRequestListQuerySchema.parse({ status: 'PENDING' }),
+    retentionRequestListQuerySchema.parse({ kind: 'RETENTION_DISCLOSURE', status: 'PENDING' }),
+  );
+}
+
+/** The home's pending requests to place, continue or release a hold (operator-access OA-R11). */
+export function readPendingHoldRequests(session: SessionInfoResponse): Promise<PendingRequests> {
+  return readPending(
+    session,
+    'admin:retention:approve',
+    '/retention/requests',
+    retentionRequestListResponseSchema,
+    retentionRequestListQuerySchema.parse({ holds: 'true', status: 'PENDING' }),
   );
 }
