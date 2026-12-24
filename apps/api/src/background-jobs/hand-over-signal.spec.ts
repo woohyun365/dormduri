@@ -15,7 +15,7 @@ class SignalModule implements OnApplicationShutdown {
 describe('listenToProcessSignals', () => {
   let app: INestApplicationContext;
   const handOver = vi.fn(() => Promise.resolve());
-  const kill = vi.fn(() => true);
+  const kill = vi.fn<typeof process.kill>(() => true);
   const listenersBefore = new Map<string, unknown[]>();
   const signals = ['SIGUSR2', 'SIGTERM', 'SIGINT'] as const;
 
