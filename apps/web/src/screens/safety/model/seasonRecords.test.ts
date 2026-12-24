@@ -17,6 +17,9 @@ const report = (id: string, day: number): ReportListItem => ({
   reason: 'OTHER',
   receivedAt: at(day),
   status: 'RESOLVED',
+  reviewStartedAt: null,
+  closedAt: null,
+  outcome: null,
 });
 const measure = (id: string, day: number): EnforcementNotice => ({
   id,

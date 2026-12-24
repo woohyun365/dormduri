@@ -92,6 +92,40 @@ describe('a notification as a row', () => {
     expect(chat?.path).toBeUndefined();
   });
 
+  it('opens the report whose review ended and the record of a measure or a profile guide', () => {
+    const opened: ReceivedNotification[] = [
+      {
+        ...base,
+        kind: 'REPORT_RESOLVED',
+        target: { type: 'REPORT', id: 'r1' },
+        payload: { status: 'RESOLVED', outcome: 'NO_ACTION', occurredAt },
+        sender: operators,
+        subject: null,
+      },
+      {
+        ...base,
+        kind: 'ENFORCEMENT_APPLIED',
+        target: { type: 'ENFORCEMENT', id: 'content-measure.m1' },
+        payload: { enforcement: 'CONTENT_HIDDEN', reason: 'FALSE_PROFILE', occurredAt },
+        sender: operators,
+        subject: null,
+      },
+      {
+        ...base,
+        kind: 'PROFILE_FEEDBACK',
+        target: { type: 'ENFORCEMENT', id: 'sanction.s1' },
+        payload: { reason: 'FALSE_PROFILE', occurredAt },
+        sender: operators,
+        subject: null,
+      },
+    ];
+    expect(opened.map((item) => toNotificationRow(item, now).path)).toEqual([
+      '/account/records/reports/r1',
+      '/account/records/measures/content-measure.m1',
+      '/account/records/measures/sanction.s1',
+    ]);
+  });
+
   it('draws a kind this build does not know as one general line', () => {
     const row = toNotificationRow({ ...base, kind: 'UNKNOWN', readAt: occurredAt }, now);
     expect(row).toEqual({
@@ -108,7 +142,7 @@ describe('a notification as a row', () => {
   it('says every kind in words for members', () => {
     const words = JSON.stringify([notificationCopy, Object.values(notificationKindLines)]);
     expect(words).not.toMatch(INTERNAL_COPY_PATTERN);
-    expect(new Set(Object.values(notificationKindLines)).size).toBe(6);
+    expect(new Set(Object.values(notificationKindLines)).size).toBe(9);
   });
 });
 

@@ -3,17 +3,10 @@ import { memberAppealTicketSchema } from './appeal.js';
 import { isoDateTimeStringSchema } from './date.js';
 import { recordSeasonScopeSchema, refuseSeasonIdWithSeasonScope } from './season.js';
 
-// The first five values are the notice values of the season participation hide rows. The sanction ledger and the
-// content measure add the rest: sanction kinds FEEDBACK, WARNING (the same value),
-// CONTENT_RESTRICTION, SUSPENSION and PERMANENT_BAN map to the value of the same name, and a content measure maps to
-// CONTENT_HIDDEN. The values the ledger does not write leave when the member contract is narrowed to the ledger values.
+// The five sanction kinds map to the value of the same name, and a content measure maps to CONTENT_HIDDEN.
 export const enforcementActionTypeSchema = z.enum([
-  'WARNING',
-  'MATCHING_RESTRICTION',
-  'CHAT_RESTRICTION',
-  'ACCOUNT_RESTRICTION',
-  'CONTENT_VISIBILITY_RESTRICTION',
   'FEEDBACK',
+  'WARNING',
   'CONTENT_RESTRICTION',
   'SUSPENSION',
   'PERMANENT_BAN',
