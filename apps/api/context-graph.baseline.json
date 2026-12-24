@@ -28,7 +28,6 @@
     "platform/domain-context/domain-context-carrier.spec.ts -> season-participants/application/season-participants.service.ts",
     "platform/domain-context/domain-context-carrier.spec.ts -> season-participants/context/current-season-participant-context.decorator.ts",
     "platform/domain-context/domain-context-carrier.spec.ts -> season-participants/context/current-season-participant-context.types.ts",
-    "platform/http/account-identity-invariant.error.ts -> identity/account-identity-invariant.ts",
     "platform/http/chat-query-binding.spec.ts -> auth/access/authenticated-user.guard.ts",
     "platform/http/chat-query-binding.spec.ts -> auth/application/auth-actor-context.resolver.ts",
     "platform/http/chat-query-binding.spec.ts -> chat/application/chat.service.ts",

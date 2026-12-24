@@ -1,9 +1,9 @@
 import { InternalServerErrorException } from '@nestjs/common';
+import { createApiErrorBody } from '../platform/http/api-error.js';
 import type {
   AccountIdentityInvariantCode,
   AccountIdentityInvariantSurface,
-} from '../../identity/account-identity-invariant.js';
-import { createApiErrorBody } from './api-error.js';
+} from './account-identity-invariant.js';
 
 export function accountIdentityIncompleteError(
   surface: AccountIdentityInvariantSurface,

@@ -6,7 +6,7 @@ import { hasNicknameCooldown } from '../identity/display/nickname-cooldown.polic
 import { buildDisplayIdentityEditUnavailableReasons } from '../identity/display/display-identity-edit.policy.js';
 import { CurrentUserSeasonStatusRegistry } from '../ports/current-user-season-status.port.js';
 import { assertUserAccountIdentity } from '../../identity/account-identity-invariant.js';
-import { accountIdentityIncompleteError } from '../../platform/http/account-identity-invariant.error.js';
+import { accountIdentityIncompleteError } from '../../identity/account-identity-invariant.error.js';
 import { CurrentUserQuery } from './current-user.query.js';
 import {
   buildCurrentUserCapabilitySegment,
