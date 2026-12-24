@@ -35,7 +35,8 @@
     "global-setup.ts",
     "*.spec.ts",
     "setup/**/*.ts",
+    "ops/**/*.ts",
     "support/**/*.ts"
   ],
-  "exclude": ["node_modules", "playwright-report", "test-results"]
+  "exclude": ["node_modules", "playwright-report", "test-results", "test-results-ops"]
 }

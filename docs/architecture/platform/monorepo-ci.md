@@ -224,8 +224,9 @@ worker 1을 유지한다. K6/Artillery/Docker real load는 일반 CI가 아니�
   TypeScript)마다 entry 하나이고 PR ref entry가 0이다. Family를 별도로 측정하며, 80%부터 eviction churn 검토 신호로
   사용한다.
 - Routine 성공 artifact는 downstream consumer가 없으면 업로드하지 않는다. Playwright report와 failure evidence는
-  browser failure에서만 업로드하고 7일 안에 만료한다. Cache와 달리 Actions artifact/Packages shared allowance에
-  포함된다.
+  browser failure에서만 업로드하고 7일 안에 만료한다. 예외는 사람이 열어 보는 운영 기초 여정의 녹화로, `e2e` 행이 통과해도
+  업로드하고 7일 안에 만료한다([최상위 e2e](../../../e2e/README.md#ci-실행)). Cache와 달리 Actions artifact/Packages shared
+  allowance에 포함된다.
 
 Web standalone output은 약 54MiB uncompressed이고 browser consumer가 하나뿐이다. Build와 browser를 별도 runner로 나누면
 artifact upload/download와 두 번째 install이 생기지만 production build 11초를 제거하지 못한다. 따라서 build artifact를

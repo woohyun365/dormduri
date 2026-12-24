@@ -35,6 +35,27 @@ mail dispatcher가 새 code를 활성화하고 앞 code를 끝내는 수락 기�
 수를 세어 한도(5)에 닿으면 창이 빌 때까지 기다리고 그만큼 test 시간을 늘린다. 전체 실행은 desktop·mobile 확인이 1분 넘게 떨어져 기다리지
 않고, 가입 spec 하나만 두 project로 돌리면 1분 안에 여섯 번 확인해 기다린다.
 
+### 운영 기초 여정(`ops/`)
+
+회원과 운영자가 함께 나오는 운영 기능의 여정은 `ops/`에 둔다. 게시 journey 뒤에 두 project로 돈다. `ops-setup`
+(`ops/operators.setup.ts`)이 백오피스 역할마다 운영자를 하나씩 만들고, `ops-journey-chromium`이 `ops/*.spec.ts`를 desktop에서 돌리며 통과한
+여정의 영상과 trace도 남긴다.
+
+| spec                              | 흐름                                                                                                                                               |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ops/realtime-connection.spec.ts` | 로그인한 회원의 탭이 Web에서 받은 ticket으로 사용자 API의 알림 연결에 붙고, 다른 탭에서 로그아웃하면 server가 `SESSION_ENDED`를 알리고 끊음(FW-11) |
+| `ops/operator-login.spec.ts`      | 역할이 다른 seed 운영자 둘이 비밀번호와 passkey로 백오피스에 로그인하고, 하나는 새 browser에서 다시 로그인                                         |
+
+- 운영자: 게시 journey의 자기 승인은 승인자가 한 명일 때만 되므로 운영자는 그 뒤에 만든다. `ops-setup`은 run schema의 활성 운영자를
+  비활성으로 바꾸고, 운영 명령 `bootstrap-owner`로 새 등록 code를 받아 백오피스 e2e의 `createOperators`를 부른다. 이메일이 유일해야 해서
+  retry하지 않는다. 만든 운영자는 run의 임시 디렉터리에 파일(0600)로 넘기고 global setup의 teardown이 지운다.
+- 로그인: `loginOperator`(`support/ops-operators.ts`)가 page마다 새 virtual authenticator에 그 운영자의 passkey를 넣는다. counter는 DB에 저장된
+  값으로 시작한다(더 낮으면 복제된 passkey로 보고 거절된다).
+- 회원: `createOpsMember`(`support/ops-members.ts`)가 지금 재동의를 묻는 판에 동의한 회원을 만든다. 게시 journey가 남긴 이용약관 판 때문에
+  동의 기록이 없는 회원은 로그인하면 재동의 화면으로 가고 ticket도 받지 못한다. Seed 사용자에게는 `agreeToReconsentVersions`만 부른다.
+- 녹화: `support/ops-recording.ts`의 `test`를 쓰고 사람마다 `openRecordedContext(이름)`으로 context를 연다. Playwright의 `video` 설정은 `page`
+  fixture의 context만 녹화한다. 영상은 `<이름>-<page 순서>.webm`이다.
+
 ## 한 번의 실행이 띄우는 것
 
 | 무엇         | port             | 띄우는 곳                                                                   |
@@ -73,6 +94,10 @@ pnpm e2e:test
 - 한 spec만: `pnpm --dir e2e exec playwright test main-home.spec.ts --project=desktop-chromium`.
 - 게시 journey만: `pnpm --dir e2e exec playwright test --project=cross-app-chromium --no-deps`. Run마다 schema를 새로 seed하므로
   앞 spec 없이 돈다. 전체 실행에서는 앞 project의 test 하나가 실패하면 journey가 돌지 않는다(`dependencies`).
+- 운영 기초 여정만: `pnpm --dir e2e exec playwright test --project=ops-setup --project=ops-journey-chromium --no-deps`. `ops-setup`이
+  먼저 돈다. 영상과 trace는 `e2e/test-results-ops/<여정>/`에 남고, trace는
+  `pnpm --dir e2e exec playwright show-trace <trace.zip>`으로 연다. Sentry 전송을 켜는 `NEXT_PUBLIC_SENTRY_*` 값이 local env에 있으면
+  Web이 연결을 자기 origin과 Sentry로 좁혀 4000 port의 실시간 연결이 막히므로, 그 값 없이 돌린다.
 - 정적 검사 `pnpm e2e:lint`·`pnpm e2e:typecheck`는 Legal·profile·account library(`@repo/legal-*`·`@repo/profile-*`·
   `@repo/account-contract`)와 `@repo/shared` build를 먼저 하고(type이 build 결과에서 옴), root `pnpm lint`·
   `pnpm typecheck`·`pnpm check`에도 든다.
@@ -93,6 +118,9 @@ pnpm e2e:test
   local과 같이 dev server로 뜬다.
 - CI에서는 config의 `globalTimeout`이 run 전체 상한이다. 상한에 걸린 run도 실패로 끝나 job이 `playwright-report`와
   `test-results`를 artifact로 올린다(실패 때만, 7일). Job `timeout-minutes`는 준비 단계를 더한 바깥 상한으로 그보다 크다.
+- 운영 기초 여정의 `test-results-ops`는 통과한 run에서도 `e2e-ops-journey-recordings` artifact로 올린다(7일). Job이 성공했는데 그
+  디렉터리가 비었으면 업로드 단계가 실패한다. 여기에는 run마다 새로 만들고 버리는 계정의 메일 주소·비밀번호·session·ticket·passkey 개인
+  키가 그대로 남는다. DB schema와 함께 지워져 밖에서 쓸 수 없는 값뿐이므로, 이 여정에는 실제 계정과 운영 값을 넣지 않는다.
 - 어떤 project도 이 workspace에 의존하지 않는다는 방향은 `scripts/ci/lanes/project-graph-boundary.mjs`가 Nx graph로 검사한다.
 
 ## Seed 사용자와 Home mode
