@@ -61,7 +61,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    KNU role 또는 KNU marker를 가진 호출만 적용하고, 다른 역할의 모델 통제를 대신하지 않습니다.
    필수 KNU 작업을 다른 역할로 바꿔 이 계약을 피하지 않습니다([Workflow 단계와 native owner](./claude-code.md#workflow-단계와-native-owner)).
 6. Auto의 Agent는 background로 시작될 수 있고 현재 schema에는 `run_in_background` 입력이 없습니다. PostToolUse의
-   `async_launched`는 같은 session/tool/input의 child ID·요청 모델 관측만 저장하며 완료가 아닙니다. SubagentStop도
+   `async_launched`는 같은 session/tool/input의 child ID와 시작 때 해석된 모델의 관측만 저장하며 완료가 아닙니다. SubagentStop도
    다시 실행될 수 있으므로 종료 보장으로 취급하지 않습니다. 같은 child/tool의 부모 `task-notification completed`와
    Stop, 한정된 child transcript의 최초 prompt·실제 assistant 모델·handback/마지막 응답을 함께 대조합니다.
    transcript는 CLI 2.1.283 실측 schema이며 지연 flush는 complete에서 같은 Stop에 한해서 재검사합니다.
@@ -146,7 +146,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
   강제 모드가 아닙니다. 구현은 Parent가 하며 child에 위임하지 않습니다.
 - 정적 entry의 `interactive-auto` eligibility와 실제 현재 session의 모델/권한 입증은 별개입니다. 전역
   `runtimeQualified:true`를 저장하거나 다른 session에 과거 PASS를 재사용하지 않습니다.
-- Hook이 정상 실행될 때 요청 모델을 검사합니다. 실행 파일 부재·crash·malformed·timeout 또는 경쟁 설정으로
+- Hook이 정상 실행될 때 호출의 모델이 등록과 같은지 검사합니다. 실행 파일 부재·crash·malformed·timeout 또는 경쟁 설정으로
   hook이 작동하지 않으면 **실행 자체의 fail-closed를 보장하지 않습니다**. 누락된 pre/post 증거는 작업 완료를 막는
   기준이지 이미 일어난 실행을 취소하는 장치가 아닙니다. 이를 해결하려고 auto를 몰래 manual/bypass로 바꾸지 않습니다.
   진단과 복구는 [hook 장애와 완료 거부](../../troubleshooting/tooling/claude-native-hook-failure-and-completion-refusal.md)를 따릅니다.
@@ -195,7 +195,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
 | `knu_researcher`     | Read, Grep, Glob, WebSearch, WebFetch | `high`  | 이미 선택한 기술의 공식 근거 조사                    |
 | `knu_reviewer`       | Read, Grep, Glob                      | `xhigh` | builder reasoning을 받지 않는 독립 source 검토       |
 
-네 `.claude/agents/knu_*.md`는 effort를 고정하지만 영구 model pin은 없습니다([Model profiles](./claude-model-profiles.md)). 그렇다고 parent 자동 상속을 task별 승인된 모델 선택으로
+네 `.claude/agents/knu_*.md`는 모두 effort를 고정합니다. 모델은 `knu_reviewer`만 `model`에 전체 ID를 적고, 나머지 셋은 적지 않습니다([Model profiles](./claude-model-profiles.md)). 그렇다고 parent 자동 상속을 task별 승인된 모델 선택으로
 간주하지 않습니다. Lead가 bounded responsibility·source·acceptance·read scope를 정합니다.
 Child는 다른 child/외부 CLI로 재위임하지 않고 blocker를 Lead에 반환합니다. Reviewer의 테스트 제안은 실행 승인이 아니며
 write-producing 테스트는 별도 runner가 소유합니다.

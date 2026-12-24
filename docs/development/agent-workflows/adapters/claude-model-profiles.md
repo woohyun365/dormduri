@@ -15,8 +15,8 @@ Lead가 현재 facts를 근거로 선택하며 role 이름·토큰 잔량만으�
 
 이는 finite 후보이지 가용성·동등 품질·routine admission 보장이 아닙니다. `selectedBy/approvedBy` 문자열과 caller가
 공급한 runtime report는 인증된 host grant가 아닙니다. 현재 static descriptor는 `dispatchAllowed:false`, `applied:false`,
-`runtimeQualification:not-run`입니다. Source/config/scope/expiry·writer 충돌·missing/child-chosen/free-form 모델·unknown
-runtime·unapproved fallback은 거부합니다. Source가 바뀌면 이전 binding을 재사용하지 않습니다.
+`runtimeQualification:not-run`입니다. Source/config/scope/expiry·writer 충돌·missing/child-chosen/free-form 모델 요청·
+unknown runtime은 거부합니다. 실제로 쓴 모델이 요청과 다른 것은 거부하지 않고 [남깁니다](#결과와-observation-경계). Source가 바뀌면 이전 binding을 재사용하지 않습니다.
 
 ### 분류 field 값과 profile 입장 조건
 
@@ -95,7 +95,7 @@ Effort 대조는 child가 실제로 쓴 모델마다 합니다. [Model policy](.
   결속 재시도가 그 조합의 첫 관측입니다.
 - Foreground 완료의 child transcript 위치(부모 transcript 옆 `<session>/subagents/`)는 background child에서만 관측했습니다.
   위치가 다르면 foreground task는 수명이 끝난 뒤 `effort-unobserved`로 거부되며, 통과로 남지 않습니다.
-- 역할 effort를 덮어쓰는 설정(effort 환경변수·상한)이 있으면 관측이 `effort-mismatch`로 드러납니다.
+- 역할 effort를 덮어쓰는 설정(effort 환경변수·상한)이 있으면 관측이 `effort-mismatch`(역할 표에 없는 모델이면 표시 `effortDiffers`)로 드러납니다.
 
 ### Recovery 상향 사다리
 
@@ -160,7 +160,7 @@ KNU 역할 파일은 `name`·`description`·`tools`·`effort`를 쓰고, 읽기 
 ### 요청·차단·관측의 세 경계
 
 1. **요청 선택:** 명시 task profile/binding으로 어떤 모델을 요청했는지 결정합니다.
-2. **호출 전 차단:** 실제 host가 잘못되거나 누락된 모델 요청을 막았는지 별도로 입증합니다.
+2. **호출 전 차단:** 실제 host가 등록과 다른 모델 요청(등록에 있는 모델의 누락 포함)을 막았는지 별도로 입증합니다.
 3. **호출 후 관측:** 해석된 시작 모델·실행 중 변경·완료와 같은 run의 결과를 연결합니다.
 
 모든 오류 시 실행 자체를 막는 native strict admission은 일반 auto에서 보장하지 않습니다. 정상 hook의 deny 성공만으로

@@ -125,7 +125,7 @@ session ID입니다. 새 세션이나 `--resume` 뒤에는 이 skill을 다시 �
 ## 2. 등록과 호출
 
 - `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native prepare --spec <absolute-spec-path>)`
-- 출력의 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`)을 **그대로** Agent 도구 입력으로 씁니다. 짧은
+- 출력의 전체 `invocation`(`subagent_type`·`description`·`prompt`와, 들어 있으면 `model`)을 **그대로** Agent 도구 입력으로 씁니다. 짧은
   `agentInput`(marker 한 줄, hook이 prompt를 주입)도 출력에 남지만 기본 경로가 아닙니다. 등록은 권한 승인이 아닙니다.
 - `prepare`는 결과 JSON 하나를 stdout에 씁니다. 결과를 만들지 못한 오류(거부한 spec `invalid prepare spec: <사유>`, 읽을 수
   없는 spec, 등록 거부)는 거부 JSON 없이 stdout이 비고 stderr 한 줄과 exit 1입니다.

@@ -330,7 +330,7 @@ PASS할 수 없습니다. 같은 subject를 실제로 dispatch한 다른 reviewe
 (PASS가 아닌 결과를 처분 기록으로 마감하는 1회차 그룹 예외만 아래에 둡니다).
 읽을 수 없는 native task·receipt·완료 기록도 완료를 막습니다. 예외는 다른 checkout에서 복사된 task 기록(task.json의 `root`가 이 checkout과
 다른 절대 경로)이 이 subject를 가리키지 않을 때뿐이며 그 기록은 건너뜁니다. Agent 호출 자체가 실패해 결과 없이 오류만 돌아온 시도와 등록만 하고
-dispatch하지 않은 reviewer는 막지 않습니다. Hook은 reviewer task마다 한 번의 Agent 호출과 그 세션 transcript 경로만 기록합니다.
+dispatch하지 않은 reviewer는 막지 않습니다. Hook은 reviewer task마다 마지막으로 받은 Agent 호출 하나와 그 세션 transcript 경로만 기록합니다.
 그래서 builder를 완료할 때 연결한 reviewer를 포함한 같은 subject의 모든 reviewer에 대해, 기록된 세션 transcript(연결한 reviewer가
 비동기로 정산됐다면 그 정산 transcript)에서 reviewer marker를 가진 Agent 호출과 결과를 대조합니다. Hook이 기록한 호출이 아니면서
 오류로 끝나지 않은(진행 중 포함) 호출이 있으면 hook이 놓친 dispatch로 거부합니다. Hook이 기록했지만 이후 다른 hook·규칙·classifier가
@@ -372,7 +372,8 @@ transcript의 Read 대상 가운데 read 범위(등록 read scope와 native subj
 ### 정산 결과 파일과 packet 닫힘
 
 Parent reviewer의 `settle --task`는 응답을 결과 JSON으로 읽습니다. 응답이 text 한 조각이고 그 결과 JSON text가 이 review 결과
-template 모양의 JSON 객체(`schemaVersion` `cross-model-handoff/v1`, 같은 `packetId`, `verdict` 문자열, `findings` 배열)이면
+template 모양의 JSON 객체(`schemaVersion` `cross-model-handoff/v1`, 같은 `packetId`, `verdict` 문자열, `findings` 배열,
+`unjudgedBehaviors`가 있으면 배열)이면
 `.artifacts/state/claude-review-packets/<reviewId>.result.json`에 한 번 쓰고 출력 `resultPath`에 그 경로를 둡니다. 읽지 못하면
 `resultPath`는 null이고 `observationErrors`에 `review-result-unparsed`(native subject 경로의 결과 없음과 같은 뜻)를 넣습니다.
 
@@ -476,7 +477,7 @@ review를 만들지 않습니다. 1회차 그룹은 구성원마다 자기 manif
 `reviewInputOriginalsChanged`에 원본 경로를 기록합니다. 다만 reviewer의 Read·Grep·Glob이 그 원본이나 그 상위 디렉터리를 path로
 지목한 것이 transcript에 보이면 `review-input-changed:<원본 경로>`로 거부합니다. Path 없는 검색과 저장소 root 검색은 원본을 지목한
 것으로 보지 않습니다. 그런 검색 때문에 저장소 전체로 판정한 정산도 나머지 호출의 경로로 원본을 판정합니다. Transcript를 읽을 수
-없거나 Read·Grep·Glob 밖 도구가 보이거나 대상 이름이 저장된 이름과 대소문자만 달라 reviewer의 읽기를 가릴 수 없으면 바뀐 원본을 모두
+없거나 Read·Grep·Glob 밖 도구가 보이거나(`REPL`은 그 안 읽기의 행이 없거나 그 호출에 묶이지 않을 때만) 대상 이름이 저장된 이름과 대소문자만 달라 reviewer의 읽기를 가릴 수 없으면 바뀐 원본을 모두
 거부합니다. Read path가 저장된 이름과 대소문자만
 다르면 Git이 아무 파일도 내지 않으므로 `review-input-path-case`로 거부합니다. Builder 완료는 연결 reviewer를 대조하고, 1회차 그룹의
 non-PASS 구성원을 처분 기록으로 마감할 때는 결과를 전달한 구성원마다 이 대조를 해 구성원 task id를 괄호로 붙입니다. 그래서 `review`
@@ -515,6 +516,7 @@ non-PASS 구성원을 처분 기록으로 마감할 때는 결과를 전달한 �
 회차 번호와 "같은 변경"의 판단은 Parent가 선언하며, 내용이 같은 새 builder task로 새 1회차 그룹을 만드는 경로는 runtime이 구별하지
 못합니다.
 
-세션 종료·취소·권한 거부로 Post 이벤트가 없으면 실제 child 종료를 먼저 확인한 뒤
+거부되어 child 없이 끝난 호출은 [registry 4단계](./claude-native-registry.md#일반-interactive-auto-세션)대로 같은 task를 다시 부릅니다.
+다시 부를 수 없거나 세션 종료·취소로 Post 이벤트가 없으면 실제 child 종료를 먼저 확인한 뒤
 `node scripts/htyc.mjs claude:native release --task <taskId> --ended`로 그 task만 닫습니다. Timeout/만료를 종료 증거로 추측하지
 않습니다. Release는 작업 완료가 아닙니다.

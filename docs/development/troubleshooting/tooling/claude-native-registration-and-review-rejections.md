@@ -292,7 +292,7 @@
   - `review-input-stale: <path>`(등록)·`review-input-changed:<path>`(정산): 사본이나 원본으로 결속한 파일이 생기거나 사라지거나
     바뀌었습니다. 사본을 만든 뒤 원본만 바뀐 것은 거부가 아니라 settle 결과 `reviewInputOriginalsChanged`의 기록입니다. 다만
     reviewer의 Read·Grep·Glob이 그 원본이나 상위 디렉터리를 path로 지목한 것이 transcript에 보이거나, reviewer의 읽기를 가릴 수
-    없는 정산(transcript를 읽을 수 없음, 그 밖 도구, 대소문자만 다른 대상)이면 `review-input-changed:<원본 경로>`입니다. Path 없는
+    없는 정산(transcript를 읽을 수 없음, 그 밖 도구, `REPL` 안 읽기의 행이 없거나 묶이지 않음, 대소문자만 다른 대상)이면 `review-input-changed:<원본 경로>`입니다. Path 없는
     검색과 저장소 root 검색은 원본을 지목한 것이 아니어서, 그런 검색만으로 저장소 전체 판정이 된 정산은 기록만 남깁니다.
   - `review-input-manifest-changed`: manifest 파일이 prompt의 digest와 다릅니다.
   - `review-input-manifest-missing`: 대상 ignored 입력이 있는데 prompt에 줄이 없습니다. Lead가 줄을 지운 spec, 줄을 쓰기 전 helper로
@@ -464,7 +464,7 @@
   바뀌거나 사라짐)도 같습니다.
 - `review-result-unparsed`는 Parent reviewer 응답이 text 한 조각이 아니거나, 그 결과 JSON text(울타리 줄이 없으면 전체, 있으면
   text를 끝내는 ` ``` `·` ```json ` 울타리 하나의 안)가 이 review 결과 template 모양의 JSON 객체(같은 `packetId`, `verdict` 문자열,
-  `findings` 배열)가 아닌 것입니다(울타리 둘·앞 글 안 울타리·닫는 줄 뒤 글·울타리 없는 앞 글 뒤 JSON·다른 packet id 포함). 모양은
+  `findings` 배열, `unjudgedBehaviors`가 있으면 배열)가 아닌 것입니다(울타리 둘·앞 글 안 울타리·닫는 줄 뒤 글·울타리 없는 앞 글 뒤 JSON·다른 packet id 포함). 모양은
   출력 `resultShape`(응답이 text 한 조각일 때)의 울타리 줄 수·앞뒤 글 길이에서, JSON 문법 오류(잘못된 escape 등)는 `resultParseError`의 자리에서 확인합니다.
   응답에서 JSON을 손으로
   잘라 결과로 쓰지 않고, 처분 기록 `reviews[].resultPath`에 응답 문자열을 저장하지 않습니다. 결과 없는 회차로 기록하고 `review-run`으로
