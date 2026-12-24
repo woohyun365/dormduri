@@ -66,6 +66,13 @@
   --color-danger-solid: #c4261a;
   --color-danger-solid-hover: #a51f15;
 
+  /* Chart series by whose event it is (member, monitoring account, no account) and the chart's lines. The three series
+     colors stay apart for color-blind readers and keep 3:1 on the card; each chart has the same counts as a table. */
+  --color-chart-member: #4353ff;
+  --color-chart-synthetic: #e0701a;
+  --color-chart-none: #0b9e80;
+  --color-chart-grid: #e2e5f0;
+
   /* Filled quiet buttons (secondary, danger) without a border. */
   --color-tint-neutral: #edeff6;
   --color-tint-neutral-hover: #e1e4ef;

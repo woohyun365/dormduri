@@ -8,7 +8,7 @@ import { adminDatabaseUrl } from './database';
  */
 export const E2E_SCHEMA_ENV = 'BACKOFFICE_E2E_SCHEMA';
 
-async function withSchema<T>(run: (client: Client) => Promise<T>): Promise<T> {
+export async function withSchema<T>(run: (client: Client) => Promise<T>): Promise<T> {
   const schema = process.env[E2E_SCHEMA_ENV];
   if (!schema || !/^bo_web_e2e_[0-9a-f]{32}$/u.test(schema)) {
     throw new Error(`${E2E_SCHEMA_ENV} does not name a schema of the global setup`);

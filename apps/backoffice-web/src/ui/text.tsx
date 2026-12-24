@@ -21,14 +21,17 @@ export function TimeText({ text }: { readonly text: string }) {
   );
 }
 
-/** An address that may wrap only before `@` and `.`, never inside a part; the text stays the same. */
+/**
+ * An address that wraps before `@` and `.`, and inside a part only when the part alone is longer than the line; the text
+ * stays the same.
+ */
 export function EmailText({ address }: { readonly address: string }) {
   return (
     <>
       {address.split(/(?=[@.])/u).map((part, index) => (
         <Fragment key={index}>
           {index > 0 ? <wbr /> : null}
-          <span className="whitespace-nowrap">{part}</span>
+          <span className="inline-block max-w-full wrap-break-word">{part}</span>
         </Fragment>
       ))}
     </>
