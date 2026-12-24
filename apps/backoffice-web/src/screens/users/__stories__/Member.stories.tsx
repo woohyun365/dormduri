@@ -23,6 +23,7 @@ const meta = {
   component: MemberScreen,
   decorators: [consoleFrame],
   args: {
+    readId: 'story-read',
     detail: member,
     canEndSessions: true,
     canGrantAcademicChange: true,

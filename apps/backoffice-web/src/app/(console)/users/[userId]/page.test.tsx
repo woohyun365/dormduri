@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackofficePermission } from '@repo/shared/backoffice';
+import { showSessionEnd } from '@/client/session-end';
 import {
   activeCaseOperator,
   member,
@@ -68,6 +69,16 @@ describe('/users/:id', () => {
     expect(String(query)).toBe('purpose=SUPPORT_HANDLING');
     expect(screen.getByRole('region', { name: '푸른고래' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '닉네임 검토' })).toBeNull();
+  });
+
+  it('shows a member read again after an end took the last read away', async () => {
+    await open({ purpose: 'SUPPORT_HANDLING' });
+    act(() => showSessionEnd('idle'));
+    act(() => showSessionEnd(null));
+    expect(screen.queryByRole('region', { name: '푸른고래' })).toBeNull();
+    cleanup();
+    await open({ purpose: 'SUPPORT_HANDLING' });
+    expect(screen.getByRole('region', { name: '푸른고래' })).toBeInTheDocument();
   });
 
   it('offers each action only with its permission', async () => {

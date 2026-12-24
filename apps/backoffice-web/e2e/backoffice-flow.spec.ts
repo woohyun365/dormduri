@@ -1128,6 +1128,29 @@ test('the case handling operator opens one college change of a member, once', as
   );
 });
 
+test("a member taken away by an ended session does not come back with the browser's back", async () => {
+  const member = await createMember('보라고래');
+  // The clock of this page passes the 15 minutes while the session itself lives on, as with another window in use.
+  const page = await caseOperator!.context.newPage();
+  await page.clock.install();
+  await page.goto(`/users/${member.id}?purpose=SUPPORT_HANDLING`);
+  const main = page.getByRole('main');
+  await expect(main).toContainText(member.email);
+  await page.clock.runFor(16 * 60 * 1000);
+  const removed = main.getByText('접속이 끝나 회원 정보를 지웠습니다.');
+  await expect(removed).toBeVisible();
+  await expect(main).not.toContainText(member.email);
+
+  await main.getByRole('link', { name: '회원 찾기' }).click();
+  await expect(page.getByRole('form', { name: '회원 찾기' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: '회원', exact: true })).toBeVisible();
+  await expect(removed).toBeVisible();
+  await expect(main).not.toContainText(member.email);
+  expect(await recordedMemberViews(member)).toBe(1);
+  await page.close();
+});
+
 test('the content operator has neither the member pages nor their calls', async ({ browser }) => {
   contentOperator = await addOperator(
     browser,

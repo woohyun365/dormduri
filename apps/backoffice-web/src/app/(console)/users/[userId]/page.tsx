@@ -43,9 +43,11 @@ export default async function MemberPage({
     hasPermission(session, 'admin:moderation:nickname-review')
       ? query.review
       : null;
+  const readId = crypto.randomUUID();
   return (
     <MemberScreen
-      key={detail.data.user.id}
+      key={readId}
+      readId={readId}
       detail={detail.data}
       canEndSessions={hasPermission(session, 'admin:user:session-end')}
       canGrantAcademicChange={hasPermission(session, 'admin:user:academic-grant')}

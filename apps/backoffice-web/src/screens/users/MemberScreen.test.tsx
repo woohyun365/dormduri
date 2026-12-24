@@ -40,6 +40,7 @@ const calls = () =>
 const show = (props: Partial<Parameters<typeof MemberScreen>[0]> = {}) =>
   render(
     <MemberScreen
+      readId={crypto.randomUUID()}
       detail={member}
       canEndSessions
       canGrantAcademicChange
@@ -222,5 +223,43 @@ describe('MemberScreen', () => {
     act(() => showSessionEnd(null));
     expect(document.body).not.toHaveTextContent(MEMBER_EMAIL);
     expect(screen.getByRole('status')).toHaveTextContent('접속이 끝나 회원 정보를 지웠습니다.');
+  });
+
+  // The browser's back mounts the page again from the read it kept.
+  it.each([
+    ['while the member was open', false],
+    ['after the operator went to another page', true],
+  ])('shows a read from before an end %s no more, and a new read again', (_when, left) => {
+    const readId = crypto.randomUUID();
+    const first = show({ readId });
+    expect(document.body).toHaveTextContent(MEMBER_EMAIL);
+    if (left) first.unmount();
+    act(() => showSessionEnd('idle'));
+    act(() => showSessionEnd(null));
+    first.unmount();
+
+    const back = show({ readId });
+    expect(document.body).not.toHaveTextContent(MEMBER_EMAIL);
+    expect(screen.getByRole('status')).toHaveTextContent('접속이 끝나 회원 정보를 지웠습니다.');
+    back.unmount();
+    show();
+    expect(document.body).toHaveTextContent(MEMBER_EMAIL);
+  });
+
+  it('brings a member back when no end came between', () => {
+    const readId = crypto.randomUUID();
+    show({ readId }).unmount();
+    show({ readId });
+    expect(document.body).toHaveTextContent(MEMBER_EMAIL);
+  });
+
+  it('keeps a read first shown under the notice away after the notice is gone', () => {
+    const readId = crypto.randomUUID();
+    act(() => showSessionEnd('idle'));
+    const first = show({ readId });
+    act(() => showSessionEnd(null));
+    first.unmount();
+    show({ readId });
+    expect(document.body).not.toHaveTextContent(MEMBER_EMAIL);
   });
 });
