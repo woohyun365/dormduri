@@ -37,12 +37,12 @@ API 실패는 문구가 아니라 error code로 나눕니다(`@/screens/auth` `m
 
 ## 파일
 
-| 파일                                                          | 책임                                                                                   |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `PasswordResetPageClient.tsx`                                 | 로그인한 사람의 redirect, 지금 단계 고르기                                             |
-| `steps/EmailStep.tsx`, `steps/PasswordStep.tsx`               | 단계마다 화면 하나에 상태와 동작을 잇는 component. 새 비밀번호는 `PasswordStep`만 가짐 |
-| `hooks/usePasswordResetFlow.ts`                               | 단계 reducer(`@/screens/auth` `passwordResetFlowReducer`)를 돌리고 인증 시각을 넘김    |
-| `../../hooks/useEmailCode.ts`, `../../hooks/useSubmitWait.ts` | 코드의 요청·재전송 대기·확인, 제출 실패의 대기 시간. 가입·비밀번호 변경과 함께 씀      |
+| 파일                                                          | 책임                                                                                                                                                           |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PasswordResetPageClient.tsx`                                 | 로그인한 사람의 redirect, 지금 단계 고르기                                                                                                                     |
+| `steps/EmailStep.tsx`, `steps/PasswordStep.tsx`               | 단계마다 화면 하나에 상태와 동작을 잇는 component. 새 비밀번호는 `PasswordStep`만 가짐                                                                         |
+| `hooks/usePasswordResetFlow.ts`                               | 단계 reducer(`@/screens/auth` `passwordResetFlowReducer`)를 돌리고 인증 시각을 넘김                                                                            |
+| `../../hooks/useEmailCode.ts`, `../../hooks/useSubmitWait.ts` | 코드의 요청·재전송 대기·확인, 제출 실패의 대기 시간. 코드는 가입·이메일 찾기·비밀번호 변경·복구 이메일과, 대기 시간은 가입·비밀번호 변경·탈퇴·재동의와 함께 씀 |
 
 ## BFF
 
