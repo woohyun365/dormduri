@@ -555,7 +555,8 @@ describe('backoffice sanctions', () => {
     await revoke(ended);
     await replace(ended, measure('WARNING', 'MINOR')).expect(409);
 
-    const warning = await data.sanction(target.userId, { severity: 'MAJOR' });
+    // Only measures of the same severity count for the next step: left in, this warning would ask for a suspension.
+    const warning = await data.sanction(target.userId, { kind: 'WARNING', severity: 'MINOR' });
     const suggested = { ...measure('WARNING', 'MINOR'), stepOverrideReason: null };
     await replace(warning, suggested).expect(200);
   });
