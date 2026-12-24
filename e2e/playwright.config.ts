@@ -15,6 +15,7 @@ import {
 const authStatePath = 'playwright/.auth/main-home.json';
 // The whole directory name, so another `ops` in the checkout path does not match.
 const OPS_DIR = /\/e2e\/ops\//;
+const OPS_NOTICES = /\/e2e\/ops\/notices\.spec\.ts$/;
 
 export default defineConfig({
   testDir: '.',
@@ -77,6 +78,15 @@ export default defineConfig({
       name: 'ops-journey-chromium',
       dependencies: ['ops-setup'],
       testMatch: /\/e2e\/ops\/.*\.spec\.ts$/,
+      testIgnore: OPS_NOTICES,
+      outputDir: 'test-results-ops',
+      use: { ...devices['Desktop Chrome'], trace: 'on', video: 'on' },
+    },
+    {
+      // A critical notice opens a window over every member's arrival screen, so its journey runs after the others.
+      name: 'ops-notices-chromium',
+      dependencies: ['ops-journey-chromium'],
+      testMatch: OPS_NOTICES,
       outputDir: 'test-results-ops',
       use: { ...devices['Desktop Chrome'], trace: 'on', video: 'on' },
     },
