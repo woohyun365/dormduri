@@ -18,6 +18,8 @@ async function bootstrap() {
     { RealtimeIoAdapter },
     { RealtimeMetricsService },
     { RealtimeClusterAdapterService },
+    { BackgroundJobLockService },
+    { listenToProcessSignals },
   ] = await Promise.all([
     import('@nestjs/core'),
     import('./app.module.js'),
@@ -30,6 +32,8 @@ async function bootstrap() {
     import('./realtime/transport/realtime-io.adapter.js'),
     import('./realtime/observability/realtime.metrics.js'),
     import('./realtime/transport/realtime-cluster-adapter.service.js'),
+    import('./background-jobs/background-job-lock.service.js'),
+    import('./background-jobs/hand-over-signal.js'),
   ]);
   // The adapter reads the trust-proxy env with the HTTP config reader, after the environment is prepared.
   const httpAdapter = createHttpAdapter(readHttpTrustProxy(process.env));
@@ -47,7 +51,7 @@ async function bootstrap() {
       new RealtimeIoAdapter(app, realtimeSettings, realtimeMetrics, clusterAdapter),
     );
     configureHttpRuntime(app, httpSettings);
-    app.enableShutdownHooks();
+    listenToProcessSignals(app, app.get(BackgroundJobLockService));
     await app.listen(appSettings.port);
   } catch (error) {
     await app.close();

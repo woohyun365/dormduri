@@ -21,7 +21,7 @@
 
 - `realtime-platform.config.ts`·`realtime-platform.env.ts`: `REALTIME_*` 설정 slice(허용 Origin, forwarding profile, 연결 빈도·동시 연결 한도, ticket 발급 사용자·IP 빈도 `REALTIME_TICKET_*`).
 - `transport/`: `RealtimeIoAdapter`(websocket 전용, CORS 없음, `allowRequest`로 Origin과 접속 전 IP 빈도 검사, root server에 cluster adapter를 붙임), 요청 IP 해석, cluster adapter(`@socket.io/postgres-adapter` 0.5.0)와 그 facade pool.
-- `listen/`: platform LISTEN 연결(`RealtimeListenConnectionService`). runtime role의 `pg.Client` 하나를 runtime pool 밖에 열고(application name `<DATABASE_APPLICATION_NAME>-listen`), `error`·`end`나 30초마다 보내는 ping이 10초 안에 답하지 않을 때(peer가 FIN·RST 없이 사라진 연결) backoff로 다시 붙어 모든 channel을 다시 LISTEN한다. 끊긴 동안 `api_realtime_listen_connected`는 0이고 끊길 때마다 `api_realtime_listen_connection_losses_total`이 는다. Prisma client가 연결된 뒤 시작하고 끊기기 전에 멈춘다.
+- `listen/`: platform LISTEN 연결(`RealtimeListenConnectionService`). runtime role의 `pg.Client` 하나를 runtime pool 밖에 열고(application name `<DATABASE_APPLICATION_NAME>-listen`), `error`·`end`나 30초마다 보내는 ping이 10초 안에 답하지 않을 때(peer가 FIN·RST 없이 사라진 연결) backoff로 다시 붙어 모든 channel을 다시 LISTEN한다. 이 연결은 [작업 잠금](../background-jobs/README.md#작업-잠금)도 쥐므로, 조용히 끊긴 연결을 DB가 30초 남짓에 알아채도록 TCP keepalive와 `tcp_user_timeout`을 둔다. 끊긴 동안 `api_realtime_listen_connected`는 0이고 끊길 때마다 `api_realtime_listen_connection_losses_total`이 는다. Prisma client가 연결된 뒤 시작하고 끊기기 전에 멈춘다.
 - `connection/`: 연결 limiter(`realtime:connect:ip|user|concurrent-user`와 ticket 발급의 `realtime:ticket:user|ip`), gateway base, ticket 소비 port.
 - `lifetime/`: 열린 연결 registry, 판정 port, session이 끝난 연결을 끊는 수명 service와 그 module.
 - `namespaces/`: namespace 등록 API와 gateway class별 namespace 기록.

@@ -83,7 +83,28 @@ function createPrismaMock(notificationPayload?: unknown) {
   };
 }
 
+function createJobLock() {
+  const listeners: (() => void)[] = [];
+  const lock = {
+    held: true,
+    canStart: () => lock.held,
+    track: () => undefined,
+    join: (onAcquired: () => void) => void listeners.push(onAcquired),
+    acquire: () => {
+      lock.held = true;
+      for (const listener of listeners) listener();
+    },
+  };
+  return lock;
+}
+
 describe('NotificationOutboxDispatcherService', () => {
+  let jobLock = createJobLock();
+
+  beforeEach(() => {
+    jobLock = createJobLock();
+  });
+
   function createFixture(
     dispatcherEnabled = false,
     backgroundJobMetrics?: {
@@ -104,6 +125,7 @@ describe('NotificationOutboxDispatcherService', () => {
       createSettings({ dispatcherEnabled, ...settings }),
       listen,
       new NotificationSubjectReaders(),
+      jobLock as never,
       new RealtimeMetricsService(),
       backgroundJobMetrics as never,
     );
@@ -250,6 +272,7 @@ describe('NotificationOutboxDispatcherService', () => {
       createSettings(),
       createListenMock(),
       new NotificationSubjectReaders(),
+      jobLock as never,
       metrics,
     );
 
@@ -281,6 +304,7 @@ describe('NotificationOutboxDispatcherService', () => {
       createSettings(),
       createListenMock(),
       new NotificationSubjectReaders(),
+      jobLock as never,
       metrics,
     );
 
@@ -332,6 +356,7 @@ describe('NotificationOutboxDispatcherService', () => {
       createSettings(),
       createListenMock(),
       new NotificationSubjectReaders(),
+      jobLock as never,
       metrics,
     );
 
@@ -365,6 +390,7 @@ describe('NotificationOutboxDispatcherService', () => {
       createSettings(),
       createListenMock(),
       new NotificationSubjectReaders(),
+      jobLock as never,
       metrics,
     );
 
@@ -433,6 +459,7 @@ describe('NotificationOutboxDispatcherService', () => {
       createSettings(),
       createListenMock(),
       new NotificationSubjectReaders(),
+      jobLock as never,
       metrics,
     );
 

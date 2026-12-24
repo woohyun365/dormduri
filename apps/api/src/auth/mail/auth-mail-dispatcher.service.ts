@@ -7,6 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
+import { BackgroundJobLockService } from '../../background-jobs/background-job-lock.service.js';
 import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
@@ -54,6 +55,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     @Inject(EMAIL_SENDER) private readonly emailSender: EmailSender,
     @Inject(authConfig.KEY)
     private readonly settings: ConfigType<typeof authConfig>,
+    private readonly jobLock: BackgroundJobLockService,
     private readonly metrics?: AuthMailMetricsService,
     @Optional()
     private readonly backgroundJobMetrics?: BackgroundJobMetricsService,
@@ -64,19 +66,25 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
       return;
     }
     this.interval = setInterval(() => {
-      void runBackgroundJobTick(this.backgroundJobMetrics, 'auth_mail_dispatcher', async () => {
-        if (this.running) {
-          return 'skipped';
-        }
-        await this.dispatchOnce();
-        return 'succeeded';
-      }).catch((error) => {
+      void runBackgroundJobTick(
+        this.backgroundJobMetrics,
+        this.jobLock,
+        'auth_mail_dispatcher',
+        async () => {
+          if (this.running) {
+            return 'skipped';
+          }
+          await this.dispatchOnce();
+          return 'succeeded';
+        },
+      ).catch((error) => {
         this.logger.warn(
           `[AuthMailDispatcher] dispatch tick failed errorType=${toErrorType(error)}`,
         );
       });
     }, this.settings.mailDispatcherIntervalMs);
     this.interval.unref?.();
+    this.jobLock.join();
   }
 
   onModuleDestroy(): void {

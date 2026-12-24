@@ -209,8 +209,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: 주기 작업. 정리 sweep과 outbox dispatcher는 사용자 API instance 하나 안에서 돌고, 작업마다 마지막 성공 시각과
-  실패 수를 공통 metric으로 낸다([Background job metrics](../../../apps/api/src/background-jobs/README.md)). Rollout은 옛
-  container를 멈춘 뒤 새 container를 시작해 두 container의 작업이 겹치지 않게 한다. 관리자 기록 정리(감사 3년 폐기, 끝난 승인 요청·
+  실패 수를 공통 metric으로 낸다([Background job metrics](../../../apps/api/src/background-jobs/README.md)). 배포는 옛·새 container를
+  잠깐 함께 띄우므로, 자료를 바꾸는 예약 작업은 PostgreSQL session advisory lock을 쥔 container만 시작한다. 잠금은 instance의
+  LISTEN 연결이 쥐고, 배포는 보낼 곳을 바꾸기 전에 옛 container가 도는 작업을 끝내고 잠금을 넘기게 한다. 관리자 기록 정리(감사 3년 폐기, 끝난 승인 요청·
   회수된 역할 부여 3년 폐기, 비활성 관리자 계정 익명화, 끝난 session·WebAuthn challenge·초대·비밀번호 재설정 code 7일 정리)는 사용자 API sweep이 아니라
   백오피스 API instance 하나의 예약 작업이 `backoffice_retention`으로 돈다([data-retention.md DR-R5](../../policies/data-retention.md),
   [data-retention.md DR-R6](../../policies/data-retention.md)). 작업마다 실행 위치는 하나다. 사용자 API의 예약 실행은 상태 전이
@@ -218,16 +219,17 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   시간 상한(batch 500행·문장 10초, 작업 10초, 실행 120초)을 두며 작업별 마지막 성공 시각·실패 수·지운 건수·기한 지난 가장 오래된
   행의 나이를 낸다([Lifecycle README](../../../apps/api/src/lifecycle/README.md)). 지운 건수는 같은 삭제 문장이 작업·날짜(KST)별
   `DataDisposalRecord` 행에 더한다
-- 근거: 기한이 사람 기억에 기대지 않고, 공통 metric 두 개로 경보 규칙 하나가 모든 작업의 멈춤·실패를 본다. Instance가 하나라
-  분산 lease가 필요 없다. 관리자 table의 domain owner는 백오피스이고, 사용자 API가 관리자 schema를 알거나 user host에 관리자 기록
+- 근거: 기한이 사람 기억에 기대지 않고, 공통 metric 두 개로 경보 규칙 하나가 모든 작업의 멈춤·실패를 본다. Session
+  잠금은 새 table 없이 두 container의 작업을 한쪽으로 모으고, 쥔 process가 죽으면 연결과 함께 풀려 기한을 기다리지 않는다. 관리자 table의 domain owner는 백오피스이고, 사용자 API가 관리자 schema를 알거나 user host에 관리자 기록
   삭제 권한을 두지 않는다
-- 기각한 대안: lifecycle sweep DB lease를 지금 더함(instance 하나에서 쓰이지 않는 code), 별도 worker container(chat·notification
+- 기각한 대안: lease table(기한 갱신·만료 처리가 더 들고 죽은 process의 작업이 만료까지 멈춤), 옛 container를 먼저 멈추는 배포(배포마다
+  몇 초씩 요청이 끊김), 작업마다 겹쳐 돌아도 되게 고침(작업이 늘 때마다 다시 증명해야 함), 별도 worker container(chat·notification
   dispatcher를 옮길 수 없고 재검토 조건이 아직 없음), 관리자 기록 정리를 사용자 API lifecycle sweep에 둠(lifecycle은 정책 code를 두지
   않고, user host process 침해 때 관리자 기록에 닿음)
-- 재검토 조건: 사용자 API instance가 2개 이상이 되거나 sweep이 응답 지연을 만들 때, 백오피스 API instance가 2개 이상이 될 때,
+- 재검토 조건: 사용자 API instance가 배포 중이 아닌 때에도 2개 이상이 되거나 sweep이 응답 지연을 만들 때, 백오피스 API instance가 2개 이상이 될 때,
   7일 안에 두 번 작업 실패 없이 기한 지남 경보가 오거나 파기 실행이 120초 상한에 걸리거나 그 실행 중 DB CPU credit·API 응답 지연
   경보가 올 때(파기 실행을 별도 process로)
-- 출처: #862, #949, #1218, Owner 확인 2026-11-04·2026-11-21(관리자 기록 정리 위치)
+- 출처: #862, #949, #1218, #1483, Owner 확인 2026-11-04·2026-11-21(관리자 기록 정리 위치)·2026-12-24(배포 중 작업 잠금)
 - pack 결정: [db.integrity.retention-execution](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityretention-execution)
 
 #### db.integrity.audit-tables

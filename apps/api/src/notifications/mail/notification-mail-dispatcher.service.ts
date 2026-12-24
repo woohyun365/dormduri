@@ -7,6 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
+import { BackgroundJobLockService } from '../../background-jobs/background-job-lock.service.js';
 import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
@@ -94,6 +95,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
       ConfigType<typeof notificationDispatcherConfig>,
       'dispatcherEnabled' | 'dispatcherIntervalMs' | 'dispatcherClaimLeaseMs'
     >,
+    private readonly jobLock: BackgroundJobLockService,
     @Optional()
     @Inject(DOMAIN_METRICS_PORT)
     private readonly domainMetrics?: DomainMetricsPort,
@@ -107,6 +109,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
     }
     this.interval = setInterval(() => this.runDrain(), this.settings.dispatcherIntervalMs);
     this.interval.unref?.();
+    this.jobLock.join();
   }
 
   onModuleDestroy(): void {
@@ -119,6 +122,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
   private runDrain(): void {
     void runBackgroundJobTick(
       this.backgroundJobMetrics,
+      this.jobLock,
       'notification_mail_dispatcher',
       async () => {
         if (this.running) {

@@ -48,10 +48,9 @@ host의 one-off container가 한다.
 
 ## Host가 하는 일
 
-`deploy`는 lock → Web 기록 확인 → 설치 도구 대조 → secret 꺼내기·설치(0400 파일) → 메일 설정 확인(새 API image의 one-off, 아래) → Auth 단계 판정 →
-migrate image one-off `migrate`·`reference`·`grant`·`smoke`·`outbox` → 옛
-API 정지 → 새 API 시작 → readiness(`/health/ready`) → host 안 smoke(ingress private listener를 거친 공개 열람 응답,
-`/internal/metrics` 닫힘) → `current` 갱신 → 관측 단계(설정 image 펼치기, 관측 secret 파일 쓰기, upstream 관측 image 받기,
+`deploy`는 lock → Web 기록 확인 → 설치 도구 대조 → [끊긴 배포 정리](#api를-바꾸는-순서) → image 받기 → secret 꺼내기·설치(0400 파일) →
+메일 설정 확인(새 API image의 one-off, 아래) → Auth 단계 판정 → migrate image one-off `migrate`·`reference`·`grant`·`smoke`·`outbox` → [API 바꾸기](#api를-바꾸는-순서) →
+`current` 갱신 → 옛 API 정지 → 관측 단계(설정 image 펼치기, 관측 secret 파일 쓰기, upstream 관측 image 받기,
 관측 다섯 다시 만들기)다. 관측 단계의 network 호출은 step 상한(900초)보다 60초 이른 840초 안에 끝나게 끊는다.
 결과는 command 출력의 `RESULT=` 줄이고 성공한 `deploy`는 migrate 시작 시각 `migrateStarted=<UTC>`를 함께 쓴다. 관측 단계는
 fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대신 성공한 `deploy`·`rollback`의 `RESULT` 줄에 있는
@@ -69,10 +68,87 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
 | exit 75 `RESULT=locked`                                                                                                             | 다른 배포(Web 포함)가 host lock을 잡음                                                                                               | 바뀌지 않음                                                                                                                            |
 | exit 1 `reason=migrate`·`reference`·`grant`·`smoke`·`outbox`·`secret-fetch`·`secret-invalid`·`migration-secret`·`pull`·`api-record` | rollout 전 실패                                                                                                                      | 이전 API가 계속 돈다. migrate 실패면 부분 적용을 가정한다                                                                              |
 | exit 1 `reason=mail-config`·`auth-stage`                                                                                            | rollout 전 실패(메일 설정 확인 실패, 또는 host ingress가 Auth 경로에 응답하지 않음). migrate 전이라 DB는 바뀌지 않음                 | 이전 API가 계속 돈다                                                                                                                   |
-| exit 1 `reason=rolled-back-to-current`(`deploy`)                                                                                    | 새 API가 readiness·host 안 smoke에서 실패                                                                                            | 지금 묶음을 다시 띄움                                                                                                                  |
-| exit 1 `reason=rollback-failed-kept-current`(`rollback`)                                                                            | 직전 묶음이 readiness·host 안 smoke에서 실패                                                                                         | 지금 묶음을 다시 띄움. 기록은 그대로                                                                                                   |
-| exit 1 `reason=entered-maintenance`                                                                                                 | 새 묶음(또는 rollback 대상)이 실패했고 지금 묶음이 없거나 다시 띄우지 못함                                                           | API를 내림(공개 법적 문서는 Web의 마지막 성공본)                                                                                       |
+| exit 1 `reason=rolled-back-to-current`(`deploy`)                                                                                    | 새 API가 readiness·확인·작업 넘기기·host 안 smoke에서 실패                                                                           | `order=rolling`: 옛 API가 끊김 없이 계속 돎. `order=stop-first`: 지금 묶음을 다시 띄움                                                 |
+| exit 1 `reason=rollback-failed-kept-current`(`rollback`)                                                                            | 직전 묶음이 위와 같은 자리에서 실패                                                                                                  | 위와 같음. 기록은 그대로                                                                                                               |
+| exit 1 `reason=ingress-route`                                                                                                       | ingress가 보낼 곳을 확인하지 못함. 실패한 `ROLLOUT step` 줄이 자리이고, `ROLLOUT` 줄이 없으면 맨 앞의 끊긴 배포 정리에서 멈춘 것     | 떠 있던 API를 지우지 않음. `switch-back`에서 실패하면 API 둘이 남고 새 API가 요청을 받고 있을 수 있음([실패 대응](#실패-대응))         |
+| exit 1 `reason=entered-maintenance`                                                                                                 | 옛 순서(`order=stop-first`)에서 새 묶음(또는 rollback 대상)이 실패했고 지금 묶음이 없거나 다시 띄우지 못함                           | API를 내림(공개 법적 문서는 Web의 마지막 성공본)                                                                                       |
 | `RESULT` 줄 없음(command `TimedOut`·`Cancelled` 등)                                                                                 | document가 step 상한 안에 끝나지 못하고 끊김                                                                                         | 알 수 없음. [실패 대응](#실패-대응)의 결과 줄 없는 command                                                                             |
+
+### API를 바꾸는 순서
+
+`deploy`와 `rollback`은 요청을 끊지 않고 API를 바꾼다(`order=rolling`). 새 API를 옛 API 옆에 띄우고, 받을 준비를 확인한 뒤
+ingress가 보낼 곳만 바꾼다. SSM 출력에 단계마다 `ROLLOUT step=<이름> ok|failed` 줄이 나온다.
+
+| 차례 | `step`                     | 하는 일                                                                                                                                                                                                |
+| ---- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | `pin-current`              | ingress가 보낼 곳을 지금 API container 이름으로 고정하고 확인 listener의 답으로 확인한다                                                                                                               |
+| 2    | `start`                    | 새 API container를 옆에 띄우고 readiness(`/health/ready`)를 기다린다                                                                                                                                   |
+| 3    | `direct-smoke`             | ingress container에서 새 API로 직접 공개 열람 응답을 본다                                                                                                                                              |
+| 4    | `hand-over`                | 옛 API가 도는 정리 작업·메일·알림 발송을 끝내고 [작업 잠금](../../../apps/api/src/background-jobs/README.md#작업-잠금)을 넘긴다. 옛 API는 요청을 계속 받는다                                           |
+| 5    | `switch`                   | 보낼 곳을 새 API 이름으로 바꾼다. 새 요청은 이때부터 새 API가 받고, 열린 실시간 연결은 옛 API에 남는다                                                                                                 |
+| 6    | `host-smoke`               | private listener를 거친 공개 열람 응답과 `/internal/metrics` 닫힘을 본다. 통과하면 `current`를 바꾼다                                                                                                  |
+| 7    | `retire-old`               | 35초(private listener 요청 상한 30초를 덮음) 뒤 옛 API를 멈추고 지운다. 열린 실시간 연결은 이때 한 번 끊기고 브라우저가 새 API로 다시 붙는다. 실패해도 배포는 성공이고 `warning=old-api-left`가 붙는다 |
+| 실패 | `switch-back`·`remove-new` | 5·6이 실패하면 보낼 곳을 옛 API로 되돌린다. 2~4가 실패했거나 되돌아간 것이 확인되면 새 API를 지운다. 확인되지 않으면 둘 다 남기고 `ingress-route`로 끝난다                                             |
+
+2~7 동안 API가 둘 떠 있다. DB 연결은 API 하나 몫의 두 배까지 는다([Connection budget](../../database/README.md#connection-budget)).
+
+migration이 있는 배포도 같은 순서다. migration이 끝난 때부터 옛 API가 멈출 때까지(전환이 없던 때보다 1분쯤 길다) 옛 code가 새 schema
+위에서 돈다. 열·table을 지우거나 이름을 바꾸거나 새 제약이 옛 code의 쓰기를 막는 migration이면 그동안 요청이 실패할 수 있다. 미리
+알면 지금 묶음으로 `maintenance`를 보내 API를 내린 뒤 새 묶음을 `deploy`한다(그동안 private listener는 JSON 503이고 순서는
+`stop-first`, `orderReason=no-recorded-api`다). 사용자 release 선언 뒤에는 그런 변경을 쓰는 code를 먼저 빼는 배포와 지우는 배포로 나눈다.
+
+아래에 하나라도 걸리면 지금 API를 먼저 멈추고 새 API를 띄우는 옛 순서로 간다(`order=stop-first`). 그동안(지금까지 몇 초) private
+listener는 JSON 503을 낸다. 까닭은 `ROLLOUT`·`RESULT` 줄의 `orderReason`이다.
+
+| `orderReason`                                     | 뜻                                                                    |
+| ------------------------------------------------- | --------------------------------------------------------------------- |
+| `no-recorded-api`                                 | 기록(`current`)의 API가 떠 있지 않음(첫 배포, `maintenance` 뒤)       |
+| `current-not-healthy`                             | 지금 API가 healthy가 아님                                             |
+| `current-without-job-lock`·`new-without-job-lock` | 지금 API나 띄울 API image에 작업 잠금 표지가 없음(그 전에 만든 image) |
+| `ingress-without-route`                           | 떠 있는 ingress가 보낼 곳 파일을 읽지 않는 옛 판(Web을 되돌린 동안)   |
+| `low-memory`                                      | host의 `MemAvailable`이 768MiB보다 적음                               |
+| `containers-unknown`                              | API container 상태를 읽지 못함                                        |
+
+배포가 중간에 끊겨 API가 둘 남으면 다음 `deploy`나 `rollback`이 기록의 API로 보낼 곳을 확인한 뒤 나머지를 지운다(`SETTLE` 줄).
+이 정리는 image 받기보다 앞이라, 그 배포가 뒤의 단계(`pull`·`secret-fetch`·`mail-config` 등)에서 멈춰도 정리는 끝나 있다.
+그래서 복구는 원하는 묶음을 다시 보내는 것이다. 다음 배포도 `ingress-route`로 멈추면 [실패 대응](#실패-대응)을 따르고, 손으로
+container를 지우지 않는다(요청을 받는 쪽을 지울 수 있다).
+
+이 순서를 처음 쓰는 배포는 ingress가 보낼 곳 파일을 읽는 Web 묶음과 표지 있는 API 묶음이 둘 다 뜬 **다음** 배포다. 두 묶음을 처음
+올리는 승격의 API 배포는 `order=stop-first`이고 `orderReason`은 `current-without-job-lock`이다.
+
+### 무중단 전환의 운영 첫 확인
+
+두 묶음을 처음 올린 승격의 API·Web 배포가 모두 끝난 뒤, Owner가 따로 승인해 API CD를 같은 묶음의 `deploy`로 한 번 더 보낸다
+([재배포, rollback, API 내림](#재배포-rollback-api-내림)). 보내기 전에 로그인한 화면 하나를 열어 두고, host 밖에서 2초마다 아래 요청을 보내기
+시작한다. 값과 `RESULT`·`ROLLOUT` 줄은 단계 이슈 댓글에 남긴다.
+
+| 볼 값                                                                                     | 통과                                                                                                             |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `RESULT` 줄과 `ROLLOUT` 단계마다의 시각                                                   | `succeeded`, `order=rolling orderReason=none`, `warning` 없음                                                    |
+| 2초마다 보낸 `GET /api/legal/documents/active-bundle`                                     | 모두 200(API가 멈추면 저장본 없이 503이 되는 경로다. `/`·`/privacy`·`/terms`는 API가 멈춰도 200이라 쓰지 않는다) |
+| host 명령 시작부터 `RESULT` 줄까지 ingress 접속 log에서 연 BFF 경로와 `/socket.io/`의 5xx | 0건(열지 않은 `/api/**`의 '준비 중' 503은 세지 않는다)                                                           |
+| 열어 둔 화면의 실시간 연결                                                                | 한 번 끊긴 뒤 다시 붙음                                                                                          |
+| `api_background_job_lock_held`, `api_background_job_last_success_timestamp_seconds`       | 1, 작업마다 시각이 이어짐                                                                                        |
+| host `MemAvailable`의 최솟값                                                              | 적어 둔다(다음 전환이 `low-memory`로 가지 않을 만큼 남는지 본다)                                                 |
+
+- `order=stop-first`면 확인으로 치지 않는다. `orderReason`을 보고 다시 정한다.
+- 전환이 `rolled-back-to-current`로 실패하면 옛 API가 요청을 받고 있으므로 되돌릴 일은 없다. `ingress-route`면
+  [실패 대응](#실패-대응)대로 지금 요청을 받는 API부터 본다. 어느 쪽이든 원인을 고친 다음 배포에서 다시 본다.
+- 5xx가 있으면 원인을 본 뒤 처음부터 다시 한다. CD의 외부 smoke가 실패해 직전 묶음으로 되돌아갔을 때도 같다.
+
+### 앞 판 document로 되돌리기
+
+전환 방식 자체를 물릴 때만 쓴다(앱 문제는 `rollback`이 같은 순서로 끊지 않고 되돌린다). 앞 판 document는 보낼 곳 파일을 모르고 늘 옛
+순서로 배포한다. 무중단 전환을 한 번이라도 한 host의 ingress는 둘째 container 이름을 읽어 두었으므로, 그대로 앞 판으로 배포하면 없는
+이름으로 요청을 보낸다. 모두 Owner가 Session Manager로 한다.
+
+1. API container가 하나인지 본다. 둘이면 먼저 지금 판 document로 지금 묶음을 `deploy`해 정리한다.
+2. `/opt/dormduri/mode/api-upstream.conf`가 없는지 본다.
+3. ingress container에서 `nginx -t`와 `nginx -s reload`를 하고, 그 안에서
+   `curl -s http://127.0.0.1:8082/__ingress/api-upstream`이 `api-upstream=api`를 답하는지 본다. 답하지 않으면 배포하지 않는다.
+4. document `dormduri-api-deploy`의 기본 버전을 앞 버전으로 돌리고, 저장소 생성본을 앞 판으로 되돌린 commit에서 배포한다(CD가 둘의 해시를
+   대조한다).
 
 ## 첫 실행 전 Owner 확인
 
@@ -365,6 +441,11 @@ Host는 지금 묶음 조각에 가입 허용 목록 판정(`AUTH_SIGNUP_MODE`)�
   남는다. 닫힌 채로 Web을 다시 배포해도 닫힌 시각은 옮겨지지 않는다. Auth가 열린 단계에서는 이 단계가 행 수만 남기고 막지 않는다.
   행이 모두 닫힌 동안 일부러 보낸 개정 안내 메일이면 [닫힌 단계에 의도한 메일 행](#닫힌-단계에-의도한-메일-행)을 따르고, 아니면
   원인을 고친 뒤 같은 묶음을 `deploy`로 다시 보낸다([DB operator scripts](../../database/README.md#release-order) 5).
+- ingress 보낼 곳 실패(`reason=ingress-route`): 지금 요청을 받는 API부터 본다. Ingress container 안에서
+  `curl -s http://127.0.0.1:8082/__ingress/api-upstream`이 답하는 이름이 그 container다. `ROLLOUT step=switch-back failed`로 끝났으면
+  확인을 통과하지 못한 새 API가 운영 요청을 받고 있을 수 있으므로 바로 다룬다. 다른 자리에서 멈췄으면 배포 전에 받던 API가 계속 받는다.
+  host log의 `nginx -t` 출력과 ingress container가 떠 있는지를 보고, 고친 뒤 같은 묶음을 `deploy`로 다시 보내면 기록의 API로 보낼 곳을
+  되돌리고 남은 API를 정리한 다음 전환한다. 급히 API를 내려야 하면 `maintenance`는 이 확인이 실패해도 된다(`WARN ingress-route`만 남김).
 - 메일 설정 확인 실패(`reason=mail-config`): SSM 출력의 `MAIL_CONFIG check=<항목> result=failed` 줄(`category`·`providerError`·
   `httpStatus`·`hint`, provider 원문 없음)로 무엇이 어긋났는지 본다. SES 호출마다 10초, 확인 CLI 전체는 60초 상한이라 SES가
   답하지 않으면 `hint=timeout` 줄이나 `check=setup result=failed reason=timeout` 줄로 멈춘다. `MAIL_CONFIG` 줄이 하나도 없으면 API
