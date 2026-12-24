@@ -334,30 +334,47 @@ test('the BFF prefix answers a JSON coming-soon 503 before reading a body and ne
   assert.doesNotMatch(body, /proxy|snippets\/proxy-/u);
 });
 
-// The realtime socket path is one exact path, closed with the same JSON answer as the BFF prefix: a query is not part of
-// the match, and `/socket.io` or a path under it is no route.
-test('the realtime socket path is closed exactly and reaches neither Web nor API', () => {
-  const closed = apexLocations.filter((location) => location.path.includes('socket.io'));
+// The realtime socket is the one public path that reaches the API, and it is one exact path: a query is not part of the
+// match, and `/socket.io` or a path under it is no route.
+test('the realtime socket path is one exact path and the only public one that reaches the API', () => {
+  const socket = apexLocations.filter((location) => location.path.includes('socket.io'));
   assert.deepEqual(
-    closed.map(({ modifier, path }) => ({ modifier, path })),
-    [{ modifier: '=', path: '/socket.io/' }],
+    socket.map(({ modifier, path }) => ({ modifier, path })),
+    [
+      { modifier: '=', path: '/socket.io/' },
+      { modifier: '=', path: '/socket.io' },
+    ],
   );
   const lines = (body) =>
     body
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean);
-  assert.deepEqual(lines(closed[0].body), lines(jsonComingSoon[0].body));
-  // Opening the path is its own change: until then no ingress file uses the realtime proxy snippet.
+  assert.deepEqual(lines(socket[0].body), ['include /etc/nginx/snippets/proxy-realtime.conf;']);
+  // Without its own answer nginx redirects the slashless path to the proxied one.
+  assert.deepEqual(lines(socket[1].body), ['return 404;']);
+  // Only this location uses the realtime proxy snippet, and no other public location names the API.
   const users = ['conf.d', 'snippets'].flatMap((directory) =>
-    readdirSync(resolve(ingressRoot, directory))
-      .map((name) => `${directory}/${name}`)
-      .filter((path) => /^[^#\n]*proxy-realtime\.conf/mu.test(read(path))),
+    readdirSync(resolve(ingressRoot, directory)).flatMap((name) =>
+      [...read(`${directory}/${name}`).matchAll(/^[^#\n]*proxy-realtime\.conf/gmu)].map(
+        () => `${directory}/${name}`,
+      ),
+    ),
   );
-  assert.deepEqual(users, []);
+  assert.deepEqual(users, ['conf.d/dormduri.conf']);
+  assert.doesNotMatch(apex, /api_upstream|proxy-api/u);
+  // The API being away is a JSON answer of this ingress, not nginx's own error page.
+  const down = apexLocations.filter(({ path }) => path === '@realtime_unavailable');
+  assert.equal(down.length, 1);
+  assert.deepEqual(lines(down[0].body), [
+    'include /etc/nginx/snippets/headers.conf;',
+    'add_header Cache-Control "no-store" always;',
+    'default_type application/json;',
+    `return 503 '{"status":"unavailable"}';`,
+  ]);
 });
 
-// What the socket proxy sends once the path opens. The API reads the client address from the one address this listener
+// What the socket proxy sends. The API reads the client address from the one address this listener
 // saw, so a value the caller wrote never reaches it; the login cookie stays out because the ticket is the credential; the
 // browser's Origin goes on as it came, because the API checks it (D-RT14).
 test('the realtime proxy snippet passes one fixed path, the caller address it saw and the Origin untouched', () => {
