@@ -18,6 +18,7 @@ node_modules
 **/storybook-static
 **/playwright-report
 **/test-results
+**/test-results-ops
 .env
 .env.*
 !.env.example
