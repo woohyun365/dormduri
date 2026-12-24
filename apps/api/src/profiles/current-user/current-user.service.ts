@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type {
   CurrentUserResponse,
   DismissCurrentUserOnboardingNoticeRequest,
@@ -7,11 +7,8 @@ import type {
 import { createDismissOnboardingNoticeCommand } from '../../accounts/onboarding/dismiss-onboarding-notice.command.js';
 import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
-import {
-  SEASON_CONTEXT_PORT,
-  type SeasonContextPort,
-} from '../../seasons/ports/season-context.port.js';
 import { DisplayIdentityNicknamePolicyService } from '../identity/display/display-identity-nickname-policy.service.js';
+import { IdentityEditLockRegistry } from '../ports/identity-edit-lock.port.js';
 import { CurrentUserViewService } from './current-user-view.service.js';
 import { createUserUpdateOwner, type UpdateCurrentUserInput } from './user-update-owner.js';
 
@@ -25,14 +22,13 @@ export class CurrentUserService {
 
   constructor(
     private readonly prisma: PrismaService,
-    @Inject(SEASON_CONTEXT_PORT)
-    private readonly seasonsService: SeasonContextPort,
+    private readonly identityEditLock: IdentityEditLockRegistry,
     private readonly nicknamePolicy: DisplayIdentityNicknamePolicyService,
     private readonly currentUserViewService: CurrentUserViewService,
   ) {
     this.updateOwner = createUserUpdateOwner({
       prisma: this.prisma,
-      seasonsService: this.seasonsService,
+      identityEditLock: this.identityEditLock,
       nicknamePolicy: this.nicknamePolicy,
       currentUserViewService: this.currentUserViewService,
     });

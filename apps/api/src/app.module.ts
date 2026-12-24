@@ -19,6 +19,7 @@ import { SeasonParticipantsModule } from './season-participants/season-participa
 import { SocialSafetyModule } from './social-safety/social-safety.module.js';
 import { SupportModule } from './support/support.module.js';
 import { API_CONFIG_MODULE_OPTIONS } from './config/composition/api-config.registry.js';
+import { RequiredPortsCheckModule } from './platform/composition/required-ports-check.module.js';
 import { DatabaseTableStatsModule } from './platform/database/database-table-stats.module.js';
 import { ObservabilityModule } from './platform/observability/observability.module.js';
 import { NoticesModule } from './notices/notices.module.js';
@@ -31,6 +32,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
     ConfigModule.forRoot(API_CONFIG_MODULE_OPTIONS),
     ScheduleModule.forRoot(),
     ObservabilityModule,
+    RequiredPortsCheckModule,
     DatabaseTableStatsModule,
     RealtimeModule,
     RealtimeClusterModule,
