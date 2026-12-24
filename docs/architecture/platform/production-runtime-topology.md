@@ -233,8 +233,9 @@ Public IPv6는 explicit dual-stack IPAM/listener로 지원하고 내부 transit�
 API 단계 첫 구성은 user host ingress(`infra/user-host/ingress/`)에 private listener와 Web·API transit만 둔다. 가입·로그인을 여는
 변경이 API의 forwarding trust를 그 private listener의 API transit 주소 범위 하나로 켠다(`HTTP_TRUST_PROXY_CIDRS`, #1137).
 이용자 API를 여는 단계도 공개 API host를 더하지 않고 ingress가 Web으로 보내는 BFF 경로를 더한다.
-실제 hostname/TLS/peer 관찰·network isolation·distinct-client/transport 검증 및 rollout/rollback
-증거가 없으면 forwarding trust 활성화는 승인되지 않는다. Source/정적 검증은 release evidence를 대신하지 않는다.
+Forwarding trust는 여는 배포 바로 뒤에 실제 host에서 hostname/TLS/peer 관찰·network isolation·distinct-client/transport와 되돌림을
+잰다. 하나라도 어긋나거나 잴 수 없으면 연 경로를 닫는다. 실시간 socket의 항목은
+[운영에서 잴 것](../../../infra/release/runbooks/api-stage-deploy.md#운영에서-잴-것)이 정한다. Source/정적 검증은 이 측정을 대신하지 않는다.
 
 #### BackOffice host
 
