@@ -210,7 +210,7 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     owner: 'legal',
     coverageClass: 'concurrency-race',
     coverageRefs: [
-      'src/legal/contracts/legal-public-reading.spec.ts',
+      'src/legal-public-reading.spec.ts',
       'test/integration/legal/legal-reconsent.integration.spec.ts',
     ],
     rationale:

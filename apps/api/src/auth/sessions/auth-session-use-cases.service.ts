@@ -6,8 +6,11 @@ import type {
   RenewSessionResponse,
   ApiSessionResponse,
 } from '@repo/account-contract';
-import { hasAuthRequestContext, type AuthRequestContext } from '../domain/auth-request-context.js';
-import type { AuthenticatedUserContext } from '../application/auth-actor-context.types.js';
+import {
+  hasAuthRequestContext,
+  type AuthRequestContext,
+} from '../../platform/security/access/auth-request-context.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { AuthSessionService } from './auth-session.service.js';
 
 @Injectable()

@@ -11,7 +11,7 @@ import {
 } from '../verification/grant/verification-grant-consumption.js';
 import type { AuthSessionService } from '../sessions/auth-session.service.js';
 import type { AuthSecurityEventService } from '../security-events/auth-security-event.service.js';
-import type { AuthRequestContext } from '../domain/auth-request-context.js';
+import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
 import type { AuthLoginAttemptService } from '../login-attempts/account-lock/auth-login-attempt.service.js';
 import type { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.service.js';
 import type { AuthCredentialMetricsService } from './auth-credential-metrics.service.js';

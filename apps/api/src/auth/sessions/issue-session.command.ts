@@ -5,7 +5,7 @@ import {
   AUTH_SESSION_REMEMBER_ME_TTL_SECONDS,
   AUTH_SESSION_TTL_SECONDS,
 } from './auth-session.policy.js';
-import type { AuthRequestContext } from '../domain/auth-request-context.js';
+import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
 import { createOpaqueToken, hashOpaqueToken } from './opaque-token.js';
 import { resolveSessionDevice } from './session-device.policy.js';
 import {

@@ -4,10 +4,10 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AuthActorContextResolver } from '../../auth/application/auth-actor-context.resolver.js';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../security/access/auth-actor-context.types.js';
 import { AuthenticatedUserGuard } from '../../auth/access/authenticated-user.guard.js';
-import { CurrentUser } from '../../auth/access/authenticated-user.decorator.js';
-import { RequireCapability } from '../../auth/access/auth-access.decorator.js';
+import { CurrentUser } from '../security/access/authenticated-user.decorator.js';
+import { RequireCapability } from '../security/access/auth-access.decorator.js';
 import { MatchesController } from '../../matches/matches.controller.js';
 import { MatchesService } from '../../matches/application/matches.service.js';
 import {

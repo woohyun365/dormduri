@@ -2,7 +2,7 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "basis": "#1375"
   },
   "productRoots": [
@@ -27,6 +27,7 @@
     {
       "globs": [
         "apps/api/src/auth/**",
+        "apps/api/src/platform/security/access/**",
         "apps/api/src/ses-preflight-cli.ts",
         "apps/api/src/identity/**",
         "apps/api/src/accounts/**",
@@ -132,7 +133,10 @@
         "apps/api/src/health/**",
         "packages/database/prisma/migrations/**"
       ],
-      "except": ["apps/api/src/platform/observability/**"],
+      "except": [
+        "apps/api/src/platform/observability/**",
+        "apps/api/src/platform/security/access/**"
+      ],
       "domains": ["production-runtime-safety"]
     },
     {

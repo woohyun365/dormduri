@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CurrentUserResponse } from '@repo/shared/current-user';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { hasNicknameCooldown } from '../identity/display/nickname-cooldown.policy.js';
 import { buildDisplayIdentityEditUnavailableReasons } from '../identity/display/display-identity-edit.policy.js';

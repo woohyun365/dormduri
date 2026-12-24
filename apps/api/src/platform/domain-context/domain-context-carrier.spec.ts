@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ExecutionContext } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
-import { CurrentAuthToken, CurrentUser } from '../../auth/access/authenticated-user.decorator.js';
-import type { AuthenticatedRequest } from '../../auth/application/auth-actor-context.types.js';
+import { CurrentAuthToken, CurrentUser } from '../security/access/authenticated-user.decorator.js';
+import type { AuthenticatedRequest } from '../security/access/auth-actor-context.types.js';
 import { ChatThread } from '../../chat/context/chat-thread-context.decorator.js';
 import {
   getChatThreadContext,
