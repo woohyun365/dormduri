@@ -22,7 +22,7 @@
 ## Directory responsibilities
 
 - `database/`: Prisma module/service, Prisma error helper, DB role grant guard, migration guard, updated-at ownership guard, connection pool budget logic. Domain SQL/query business owner는 이 디렉토리에 두지 않는다.
-- `http/`: API exception filter, normalized API error factory, Zod request issue/extras/types/helper, pure invariant vocabulary를 HTTP exception으로 매핑하는 adapter. Controller-facing request/response contract는 owning domain 또는 shared contract package가 소유한다.
+- `http/`: API exception filter, normalized API error factory, Zod request issue/extras/types/helper. Controller-facing request/response contract는 owning domain 또는 shared contract package가 소유한다.
 - `security/`: domain-neutral security primitive. Raw secret/logging 정책이나 auth session semantics를 소유하지 않는다.
 - `time/`: KST date helper. Product lifecycle/schedule/TTL policy를 소유하지 않는다.
 - `domain-context/`: generic metadata primitive. `current-season-participant`, `chat-thread-member`, `active-match-participant` 같은 product vocabulary를 소유하지 않는다.
@@ -36,7 +36,6 @@
 - Platform helper는 product behavior, user-facing response/error code, route policy를 바꾸지 않는다.
 - Domain-specific TypedSQL/raw query는 해당 domain repository/query owner에 둔다. DB infra guard나 role/migration guard만 `platform/database`에 둔다.
 - Crypto primitive는 raw token/password/code/IP/UA를 로그에 남기지 않는 상위 domain 정책을 전제로 제공한다. 민감값 저장/마스킹 정책은 owning domain에서 고정한다.
-- `identity/` pure invariant를 HTTP response로 매핑하는 adapter는 `platform/http`에 둘 수 있다. 이 adapter는 identity policy owner가 아니라 transport mapping owner다.
 
 ## Architecture guard
 
@@ -54,7 +53,6 @@ Platform boundary는 `apps/api/test/architecture/platform/`의 module, Prisma, m
 - Prisma provider/export와 explicit import surface: `database/prisma.module.ts` 및 각 consumer module.
 - DB role grant and migration/updated-at architecture guards: `database/*.spec.ts`.
 - API error shape and exception filter mapping: `http/api-error.ts`, `http/api-exception.filter.ts`.
-- Account identity invariant HTTP mapping: `http/account-identity-invariant.error.ts`.
 - Zod request validation issue formatting: `http/zod-request*.ts`.
 - Opaque HMAC token primitive or stable JSON serialization: `security/opaque-hmac-token.ts`, `security/stable-json.ts`.
 - KST local-date helper: `time/kst-date.ts`.

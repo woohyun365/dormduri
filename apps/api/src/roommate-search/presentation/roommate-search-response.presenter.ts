@@ -7,7 +7,7 @@ import type {
 import type {
   ResolvedVisibleProfileEntry,
   VisibleProfileViewerContext,
-} from '../../members/profiles/profile-public-target-reader.port.js';
+} from '../../public-profiles/contracts/profile-public-target-reader.port.js';
 import type {
   RoommateSearchCursorBoundary,
   RoommateSearchTokenCodec,

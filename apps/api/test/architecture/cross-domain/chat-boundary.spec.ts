@@ -306,9 +306,11 @@ describe('cross-domain chat architecture boundary', () => {
       existsSync(join(apiSourceRoot, 'chat/application/ports/chat-block-side-effect.port.ts')),
     ).toBe(true);
     expect(
-      offendingFiles(
-        join(apiSourceRoot, 'social-safety'),
-        /from\s+['"].*chat\/application\/chat\.service(?:\.js)?['"]|\bChatService\b|conversationThread\.(?:create|update|updateMany|delete|deleteMany|upsert)|conversationMessage\./,
+      ['social-safety', 'bookmarks'].flatMap((module) =>
+        offendingFiles(
+          join(apiSourceRoot, module),
+          /from\s+['"].*chat\/application\/chat\.service(?:\.js)?['"]|\bChatService\b|conversationThread\.(?:create|update|updateMany|delete|deleteMany|upsert)|conversationMessage\./,
+        ),
       ),
     ).toEqual([]);
     expect(

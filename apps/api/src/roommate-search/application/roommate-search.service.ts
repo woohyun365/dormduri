@@ -18,7 +18,7 @@ import { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   BLOCK_VISIBILITY_READER_PORT,
   type BlockVisibilityReaderPort,
-} from '../../social-safety/blocks/application/ports/block-visibility-reader.port.js';
+} from '../../public-profiles/ports/block-visibility-reader.port.js';
 import {
   DOMAIN_METRICS_PORT,
   type DomainMetricsPort,
@@ -26,11 +26,11 @@ import {
 import {
   BOOKMARK_SEARCH_METADATA_READER_PORT,
   type BookmarkSearchMetadataReaderPort,
-} from '../../social-safety/bookmarks/application/ports/bookmark-search-metadata-reader.port.js';
+} from '../../bookmarks/application/ports/bookmark-search-metadata-reader.port.js';
 import {
   PROFILE_PUBLIC_TARGET_READER_PORT,
   type ProfilePublicTargetReaderPort,
-} from '../../members/profiles/profile-public-target-reader.port.js';
+} from '../../public-profiles/contracts/profile-public-target-reader.port.js';
 import { createRoommateSearchReader } from '../integration/roommate-search.reader.js';
 
 @Injectable()
