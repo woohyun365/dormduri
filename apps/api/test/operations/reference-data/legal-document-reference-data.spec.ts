@@ -65,6 +65,7 @@ const FIRST_REVISION_DRAFT_FILES = {
 // re-processors and transfer countries of every processor (#289).
 const PRIVACY_SECOND_REVISION_DRAFT_FILE = 'privacy-policy-second-revision.draft.json';
 const PRIVACY_THIRD_REVISION_DRAFT_FILE = 'privacy-policy-third-revision.draft.json';
+const PRIVACY_FOURTH_REVISION_DRAFT_FILE = 'privacy-policy-fourth-revision.draft.json';
 
 function readDraftFile(file: string): Record<string, unknown> {
   // The backoffice import file itself: plain JSON, not a module export.
@@ -209,6 +210,7 @@ describe('legal document reference seed data', () => {
     const files = readdirSync(legalSeedDirectory).sort();
     expect(files).toEqual([
       'privacy-policy-first-revision.draft.json',
+      'privacy-policy-fourth-revision.draft.json',
       'privacy-policy-historical-2026-06-22.json',
       'privacy-policy-second-revision.draft.json',
       'privacy-policy-third-revision.draft.json',
@@ -228,6 +230,7 @@ describe('legal document reference seed data', () => {
         ...Object.values(FIRST_REVISION_DRAFT_FILES),
         PRIVACY_SECOND_REVISION_DRAFT_FILE,
         PRIVACY_THIRD_REVISION_DRAFT_FILE,
+        PRIVACY_FOURTH_REVISION_DRAFT_FILE,
         'version-seed-rows.json',
       ].sort(),
     ).toEqual(files);
@@ -678,6 +681,63 @@ describe('legal document reference seed data', () => {
     expect(changeSummary).toContain(
       '알림함 보유 기준에서 회원 전체 공지의 발송 작업 기록과 신고 접수 때 운영자에게 보낸 알림 기록의 보관 기간을 뺐습니다',
     );
+  });
+
+  it('처리방침 넷째 개정 초안은 셋째 개정 초안에서 정한 줄만 다르고 변경 요약이 그 줄을 모두 말한다', () => {
+    const third = readDraftFile(PRIVACY_THIRD_REVISION_DRAFT_FILE);
+    const fourth = readDraftFile(PRIVACY_FOURTH_REVISION_DRAFT_FILE);
+    const importSchema = requireSharedSchema('legalDocumentDraftImportSchema');
+
+    expect(importSchema.safeParse(fourth).success).toBe(true);
+    // A new item of processing is a material change (LB-R10).
+    expect(fourth).toMatchObject({
+      kind: LegalDocumentKind.PRIVACY_POLICY,
+      noticeClass: 'SIGNIFICANT',
+      consentRequired: false,
+    });
+    const {
+      changeSummary: thirdSummary,
+      proposedEffectiveDate: thirdDate,
+      sections: thirdSections,
+      ...thirdRest
+    } = third;
+    const { changeSummary, proposedEffectiveDate, sections, ...fourthRest } = fourth;
+    expect(fourthRest).toEqual(thirdRest);
+    expect(changeSummary).not.toBe(thirdSummary);
+    expect(String(proposedEffectiveDate) > String(thirdDate)).toBe(true);
+
+    // Every text of the body, table cells included, in document order.
+    const beforeTexts = flattenText(thirdSections);
+    const afterTexts = flattenText(sections);
+    const count = (texts: string[], text: string) => texts.filter((other) => other === text).length;
+    const only = (texts: string[], others: string[]) =>
+      [...new Set(texts)].filter((text) => count(texts, text) !== count(others, text));
+    expect(only(beforeTexts, afterTexts)).toEqual([
+      '차단, 신고 접수와 검토 결과 알림, 제재(탈퇴로 제재를 피하려는 재가입 제한 포함), 이의 신청, 문의 처리와 안전한 커뮤니티 운영',
+      expect.stringContaining('그 계정과 이어진 대화·문의·신고 기록의 보관이 더 남았으면'),
+    ]);
+    expect(only(afterTexts, beforeTexts)).toEqual([
+      expect.stringContaining('문의 처리와 답변 안내, 안전한 커뮤니티 운영'),
+      '닉네임 검토 기록',
+      '금칙어에 걸린 닉네임을 운영자가 확인한 기록(검토 상태, 걸린 시각과 검토를 마친 시각, 걸린 금칙어). 닉네임은 담지 않음',
+      '회원이 탈퇴할 때까지 보관하고, 탈퇴하면 바로 삭제',
+      expect.stringContaining(
+        '그 계정과 이어진 시즌 참여·대화·문의·신고 기록, 제재 등 운영 조치 기록, 분리 보관한 기록이나 재가입 제한용 값의 보관이 더 남았으면',
+      ),
+    ]);
+
+    // A published summary is final (LB-R6), so it names every changed line.
+    for (const item of [
+      '닉네임 검토 기록',
+      '탈퇴한 계정의 비식별 기록',
+      '시즌 참여 기록',
+      '제재 등 운영 조치 기록',
+      '분리 보관한 기록',
+      '재가입 제한용 값',
+      '답변 안내',
+    ]) {
+      expect(changeSummary, item).toContain(item);
+    }
   });
 
   it('약관 첫 개정 초안은 시행 중 약관에서 제11조만 LB-R10·LB-R11 기준으로 바꾼 일반 고지 초안이다', () => {

@@ -24,7 +24,9 @@
   `AuthAddressRecordEraser`만 쓴다. 복원 뒤 다시 적용하는 경로(`replayAccountDeletion`)는 비밀번호를 확인하지 않고 원래 탈퇴 시각과
   system 행위자로 남긴다.
 - `retention/`: 탈퇴한 회원의 세션·보안 기록을 제한 보관소로 옮기고 원래 행을 지우는 archive 처리기(`AUTH_SECURITY_RECORD`,
-  `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 보존 참여 port를 import하지 않으므로 둘 위의 이 module이 잇는다.
+  `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 보존 참여 port를 import하지 않으므로 둘 위의 이 module이 잇는다. 탈퇴 3년 뒤 계정 행을 지우는
+  파기 작업 `user-account-disposal.task.ts`(DR-R15)도 여기 둔다. 어떤 기록이 계정 행을 남기는지는 `lockEndedUserAccounts.sql` 한 곳만 정하고, 계정
+  id를 FK 없이 담는 table을 더하면 그 조건이나 지우는 문장에 더한다.
 - `synthetic-accounts/`: 합성 계정 command와 service. 입력(종류·simulator 메일 주소·`운영자점검` 닉네임·catalog 안 캠퍼스·단과대·
   출생연도·Argon2id hash)을 transaction 전에 검사하고, 계정·자격 증명·프로필 기본 정보·표시·학업 identity와 계정 변경 기록을 한
   serializable transaction으로 쓴다. 비밀번호 다시 두기는 합성 계정만 받고 그 계정의 session을 모두 끝낸다. 운영 진입은 API image의
