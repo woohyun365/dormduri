@@ -13,8 +13,8 @@ planning budget)과 release 결과는 infrastructure-target readiness/evidence�
 
 지금은 사용자 Web을 공개하고 API를 같은 user host에 올린 API 단계와, 운영자 BackOffice를 따로 둔 2 GB host에 올린 백오피스
 단계다. Ingress는 Landing·법적 문서·가입·로그인·계정·설정·내 정보·알림함·공지·신고 기록·차단 관리·고객센터 화면과 그 화면이 부르는 BFF만 열고, 그 밖의 제품
-화면은 '준비 중', 그 밖의 `/api/**`는 JSON 503으로 답한다([경로와 응답](../../../infra/user-host/README.md#경로와-응답)). API는
-공개 주소 없이 ingress의 private listener로 Web BFF에서만 받는다. BackOffice는 공개 주소 없이 운영자 SSM 포트 포워딩(`http://localhost:4300`)으로만 열린다.
+화면은 '준비 중', 그 밖의 `/api/**`는 JSON 503으로 답한다([경로와 응답](../../../infra/user-host/README.md#경로와-응답)). 공개 API
+host는 없다. API는 HTTP 요청을 ingress의 private listener로 Web BFF에서만 받고, 실시간 socket만 공개 host의 `/socket.io/` 한 경로로 ingress에서 바로 받는다. BackOffice는 공개 주소 없이 운영자 SSM 포트 포워딩(`http://localhost:4300`)으로만 열린다.
 Resource 종류·상태와 확인하는 Owner console 위치는 [Production environment](../../../infra/README.md#production-environment)가
 소유하고, 이 절은 배치만 적는다.
 
@@ -23,7 +23,7 @@ Route 53 dormduri.com (apex, www → apex redirect)
 └── Lightsail host 4 GB (서울, static IP, firewall 80·443만)
     ├── containerized nginx ingress (HTTPS 종료, Let's Encrypt, private listener)
     │   ├── Web (Next.js standalone, UI + BFF)
-    │   └── API (NestJS, private listener로 Web BFF에서만)
+    │   └── API (NestJS, HTTP는 private listener로 Web BFF에서만, 실시간 socket은 공개 `/socket.io/` 한 경로)
     ├── migrate one-off (API 배포 때만, rollout 전)
     ├── 관측 stack 다섯 (Prometheus·Loki·Alloy·Alertmanager·Grafana, host loopback bind)
     └── 수신 gateway obs-gateway (백오피스 host 사설 /32 + token만, API scrape 대행)

@@ -116,7 +116,8 @@ fail-open이라 그 실패가 exit code와 `RESULT`를 바꾸지 않는다. 대�
    - document 해시가 저장소 생성본과 같은가
 4. SendCommand는 command 단위 상태만 기다린다(node별 결과는 조회하지 않는다). Host가 위 [Host가 하는 일](#host가-하는-일)을
    끝까지 통과하면 Success다.
-5. 밖에서 외부 smoke(`infra/user-host/scripts/external-smoke.mjs --mode=serving`)를 돌린다. 공개 API 주소가 없으므로 공개 경로의
+5. 밖에서 외부 smoke(`infra/user-host/scripts/external-smoke.mjs --mode=serving`)를 돌린다. 공개 API host가 없고
+   API로 바로 가는 공개 경로는 실시간 socket의 `/socket.io/` 하나다. 외부 smoke는 그 경로를 부르지 않으며, 나머지 공개 경로의
    응답은 API가 있든 없든 같다([경로와 응답](../../user-host/README.md#경로와-응답) 원본 표의 HTTPS 행). API를 Web보다 먼저
    배포하므로 이때 떠 있는 ingress는 직전 Web 쌍일 수 있다. 외부 smoke는 그 ingress가 '준비 중'으로 닫던 조각
    (`ingress-smoke.mjs` `PREVIOUS_COMING_SOON_SEGMENTS`) 안 경로의 '준비 중'도 받고, 그 ingress에 아직 없던 경로(같은 파일의
@@ -269,7 +270,9 @@ Web이 먼저 나가면 API가 앞 값으로 모든 Origin을 400으로 거부�
 1. Web을 socket을 열기 전 쌍으로 `rollback`한다([Web 단계 배포](./web-stage-deploy.md#재배포-rollback-점검-mode)). ingress가 socket과
    ticket 경로를 함께 닫는다. 이미 열린 연결도 ingress container가 바뀌며 끊긴다.
 2. API까지 되돌려야 하면 그다음 API를 `rollback`한다. 직전 묶음의 compose 조각이 앞 값을 가지므로 API도 연결을 받지 않는다.
-3. 직전 쌍이 이미 socket을 연 판이면 `rollback`으로 닫히지 않는다. ingress의 `location = /socket.io/`를 닫는 변경을 승격한다.
+3. 직전 쌍이 이미 socket을 연 판이면 `rollback`으로 닫히지 않는다. socket을 열기 전 쌍의 배포 기록이 남아 있으면 그 쌍을 `deploy`로 올린다.
+   그 쌍으로 돌아갈 수 없으면 ingress의 `location = /socket.io/`와 ticket BFF 경로(`/api/realtime/tickets`)를 함께 닫는 변경을 승격한다.
+   socket만 닫으면 화면이 ticket을 받은 뒤 연결에 실패해 실패 신호가 쌓이고 위 경보가 울릴 수 있다.
 
 되돌린 뒤 `/socket.io/`가 API에 닿지 않고('준비 중' 503이나 404), 알림함 목록이 그대로 읽히는지 본다.
 
@@ -329,7 +332,7 @@ Dispatch는 build와 attestation 생성을 하지 않고, 세 digest의 attestat
 | ------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `rollback`    | 가장 최근 `deploy-api-*` deploy·rollback Release의 `previous_safe` | migrate 단계 없이 그 묶음으로 되돌린다. secret은 지금 값을 다시 꺼내 새 release로 설치한다. host와 기록 모두 직전 묶음을 비운다                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `deploy`      | 기록이 있는 아무 묶음                                              | 그 묶음을 다시 올린다. migrate one-off도 다시 돈다(적용할 migration이 없으면 그대로 통과). `reference`는 그 묶음 image의 reference data를 다시 적용하고(그 묶음 catalog에 없는 행은 비활성), 뒤 단계에서 멈춰도 이미 적용한 행은 남으므로 지금 묶음을 다시 `deploy`해 맞춘다. `reference` 단계 전에 build한 묶음은 이 단계를 건너뛴다. 지금 묶음과 다르면 지금 묶음이 새 `previous_safe`가 된다. 그 묶음 뒤에 schema를 바꾼 migration이 있으면 옛 grant 표가 새 relation·column을 덮지 못해 `grant`에서 멈춘다(한 transaction이라 권한은 그대로, 이전 API가 계속 돈다). 그때는 forward-fix한다 |
-| `maintenance` | 기록이 있는 묶음(보통 지금 묶음)                                   | API container를 내린다. Ingress private listener는 JSON 503이고 `/privacy`·`/terms`는 Web의 마지막 성공본을 낸다(없으면 '<문서 이름>을 지금 표시할 수 없습니다'). 끝내려면 지금 묶음을 `deploy`로 다시 올린다                                                                                                                                                                                                                                                                                                                                                                                  |
+| `maintenance` | 기록이 있는 묶음(보통 지금 묶음)                                   | API container를 내린다. Ingress private listener와 공개 `/socket.io/`는 JSON 503이고 `/privacy`·`/terms`는 Web의 마지막 성공본을 낸다(없으면 '<문서 이름>을 지금 표시할 수 없습니다'). 끝내려면 지금 묶음을 `deploy`로 다시 올린다                                                                                                                                                                                                                                                                                                                                                             |
 
 Web이 점검 mode인 동안 `maintenance`를 보내면 host는 API를 내리지만, 외부 smoke(serving)가 Web 점검 화면(503)에서 실패해 run이
 실패로 끝나고 단계 기록이 남지 않는다. 그때는 host `RESULT=succeeded action=maintenance` 줄을 단계 이슈 댓글로 옮기고, Web 점검을
