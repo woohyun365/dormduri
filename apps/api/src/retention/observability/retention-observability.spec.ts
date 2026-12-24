@@ -154,6 +154,32 @@ describe('retention-observability', () => {
     }
   });
 
+  it('1년 검토 기한이 지난 보존 건수를 대상 id 없이 gauge로 낸다', async () => {
+    const logSpy = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const domainMetrics = makeDomainMetrics();
+    const service = new RetentionObservabilityService(domainMetrics);
+    const prisma = makeBacklogPrisma({ archiveDueCount: 0, keyUnavailableCount: 0 });
+    prisma.retentionCase.count.mockResolvedValue(3);
+    const now = new Date('2026-05-26T00:00:00.000Z');
+
+    await service.emitSweep({ prisma: prisma as never, now, durationMs: 1 });
+
+    expect(prisma.retentionCase.count).toHaveBeenCalledExactlyOnceWith({
+      where: { reviewDueAt: { lte: now } },
+    });
+    expect(domainMetrics.setGauge).toHaveBeenCalledWith({
+      name: 'api_retention_backlog_total',
+      labels: { target: 'hold_review', state: 'overdue' },
+      value: 3,
+    });
+    expect(logSpy).toHaveBeenCalledWith({
+      event: 'retention.metric',
+      name: 'retention.hold.review.overdue',
+      value: 3,
+      observedAt: now.toISOString(),
+    });
+  });
+
   it('식별·보관 key version마다 남은 행 수를 target별 gauge로 내고 앞 sweep에 있다가 사라진 version은 0으로 쓴다', async () => {
     vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
@@ -319,6 +345,7 @@ function makeBacklogPrisma(input: { archiveDueCount: number; keyUnavailableCount
     },
     retainedIdentity: { groupBy: vi.fn().mockResolvedValue([]) },
     retainedVaultObject: { groupBy: vi.fn().mockResolvedValue([]) },
+    retentionCase: { count: vi.fn().mockResolvedValue(0) },
   };
 }
 

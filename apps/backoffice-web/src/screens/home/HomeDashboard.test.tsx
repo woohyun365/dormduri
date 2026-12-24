@@ -149,6 +149,34 @@ describe('HomeDashboard', () => {
     );
   });
 
+  it('keeps the requests about holds apart from the ones to open data', () => {
+    const view = render(
+      <HomeDashboard
+        session={ready}
+        pending={null}
+        legalPending={null}
+        holdPending={{ count: 2, overflow: false }}
+      />,
+    );
+    expect(todo()).toHaveTextContent('결정을 기다리는 보존 요청 2건');
+    expect(todo()).not.toHaveTextContent('보존 정보 열람 요청');
+    expect(screen.getByRole('link', { name: '보존 요청 보기' })).toHaveAttribute(
+      'href',
+      '/retention/holds?view=pending',
+    );
+    view.rerender(
+      <HomeDashboard
+        session={ready}
+        pending={null}
+        legalPending={null}
+        holdPending="unavailable"
+      />,
+    );
+    expect(within(todo()).getByRole('status')).toHaveTextContent(
+      '대기 보존 요청을 지금 읽지 못했습니다.',
+    );
+  });
+
   it('hides the legal line without the legal approve permission or with nothing waiting', () => {
     const view = render(<HomeDashboard session={ready} pending={null} legalPending={null} />);
     expect(todo()).not.toHaveTextContent('법적 문서 요청');

@@ -1,3 +1,4 @@
+import type { Prisma } from '@repo/database/client';
 import type {
   RetentionRequest,
   RetentionRequestApproveRequest,
@@ -23,26 +24,37 @@ import type { AdminRequestSession } from '../platform/http/request-context.js';
 import type { BackofficeMetrics } from '../platform/observability/backoffice-metrics.js';
 import { addMs, type Clock } from '../platform/time/clock.js';
 import type { DisclosureDenials } from './disclosure-denials.js';
+import type { HoldExecutions } from './hold-executions.js';
+import type { HoldRequestDrafts, RequestDraft } from './hold-request-drafts.js';
 import { requireRetainedData, type RetainedDataAccess } from './retained-data-access.js';
 import { OPENABLE_VAULT_TARGETS } from './retained-payloads.js';
 import { OPENABLE_VAULT_OBJECT } from './retention-lookup.service.js';
 import {
   countMetadata,
-  countsFromMetadata,
   databaseTargetType,
   DISCLOSURE_KIND,
-  DISCLOSURE_REQUEST_SELECT,
-  disclosureContent,
   disclosureDigest,
-  serializeDisclosureRequest,
-  type DisclosureRequestRow,
+  FACT_ACTIONS,
+  HOLD_KINDS,
+  isHoldKind,
+  NO_FACTS,
+  requestContent,
+  requestFacts,
+  RETENTION_KINDS,
+  RETENTION_REQUEST_SELECT,
+  serializeRetentionRequest,
+  WAITING_HOLD_REQUEST,
+  type DisclosureRequestCreate,
+  type RequestFacts,
+  type RetentionRequestRow,
   type VaultObjectCounts,
 } from './retention-request-records.js';
 
 /**
- * Disclosure requests of retained data and their decisions (OA-R9, OA-R11). A request carries codes, ids and an evidence
- * document number only. Deciding follows the role requests: a digest of what the approver saw, one conditional UPDATE, and
- * the single-approver exception, which takes the evidence document number in place of a written reason.
+ * Requests to open retained data or to place, continue or release a hold, and their decisions (OA-R9, OA-R11). A request
+ * carries codes, ids and an evidence document number only. Deciding follows the role requests: a digest of what the
+ * approver saw, one conditional UPDATE, and the single-approver exception, which takes the evidence document number in
+ * place of a written reason. An approved hold request is carried out after the decision has committed.
  */
 export class RetentionRequestsService {
   constructor(
@@ -51,6 +63,8 @@ export class RetentionRequestsService {
     private readonly roles: RoleAssignmentStore,
     private readonly retained: RetainedDataAccess | null,
     private readonly denials: DisclosureDenials,
+    private readonly holdDrafts: HoldRequestDrafts,
+    private readonly holdExecutions: HoldExecutions,
     private readonly metrics: BackofficeMetrics,
     private readonly clock: Clock,
   ) {}
@@ -60,9 +74,11 @@ export class RetentionRequestsService {
     const cursor = pageCursor(query);
     const rows = await this.prisma.adminApprovalRequest.findMany({
       where: {
-        kind: DISCLOSURE_KIND,
+        kind: { in: [...RETENTION_KINDS] },
         AND: [
           query.kind ? { kind: query.kind } : {},
+          query.holds ? { kind: { in: [...HOLD_KINDS] } } : {},
+          query.waiting ? WAITING_HOLD_REQUEST : {},
           effectiveStatusFilter(query.status, now),
           cursor
             ? {
@@ -77,76 +93,103 @@ export class RetentionRequestsService {
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: query.limit,
-      select: DISCLOSURE_REQUEST_SELECT,
+      select: RETENTION_REQUEST_SELECT,
     });
-    const counts = await this.requestCounts(rows.map((row) => row.id));
+    const facts = await this.facts(rows.map((row) => row.id));
     return {
-      requests: rows.map((row) => serializeDisclosureRequest(row, counts.get(row.id) ?? [], now)),
+      requests: rows.map((row) =>
+        serializeRetentionRequest(row, facts.get(row.id) ?? NO_FACTS, now),
+      ),
       nextPage: nextPageAfter(rows, query.limit, (row) => row.createdAt),
     };
   }
 
   async detail(approvalRequestId: string): Promise<{ request: RetentionRequest }> {
     const row = await this.find(this.prisma, approvalRequestId);
-    const counts = await this.requestCounts([row.id]);
+    const facts = await this.facts([row.id]);
     return {
-      request: serializeDisclosureRequest(row, counts.get(row.id) ?? [], this.clock.now()),
+      request: serializeRetentionRequest(row, facts.get(row.id) ?? NO_FACTS, this.clock.now()),
     };
   }
 
   async create(session: AdminRequestSession, input: RetentionRequestCreate, requestId: string) {
-    if (input.kind !== DISCLOSURE_KIND) {
-      throw new BackofficeApiError('invalid_request', 'only disclosure requests are accepted');
-    }
-    if (input.includeExport && !session.permissions.has('admin:restricted:retained-vault-export')) {
-      throw new BackofficeApiError('permission_denied', 'an export needs its own permission');
-    }
     const now = this.clock.now();
-    const targetIds = [...input.target.ids].sort();
-    const counts = await this.openableTargets(input.target.type, targetIds);
-    const contentDigest = disclosureDigest(input, counts);
+    let draft: RequestDraft;
+    if (input.kind === DISCLOSURE_KIND) {
+      draft = await this.disclosureDraft(session, input);
+    } else {
+      requireHoldPermission(session);
+      draft = await this.holdDrafts.draft(input, now);
+    }
     const row = await this.prisma.serializable(async (tx) => {
-      const duplicate = await tx.adminApprovalRequest.findFirst({
-        where: { kind: DISCLOSURE_KIND, status: 'PENDING', expiresAt: { gt: now }, contentDigest },
+      const same = {
+        status: 'PENDING',
+        expiresAt: { gt: now },
+        contentDigest: draft.contentDigest,
+      } satisfies Prisma.AdminApprovalRequestWhereInput;
+      const waiting = await tx.adminApprovalRequest.findFirst({
+        where: {
+          kind: { in: [...RETENTION_KINDS] },
+          OR: [same, ...(draft.conflict ? [draft.conflict] : [])],
+        },
         select: { id: true },
       });
-      if (duplicate) {
-        throw new BackofficeApiError('conflict', 'the same request is already pending');
+      if (waiting) {
+        throw new BackofficeApiError('conflict', 'a request like this one is already open');
       }
       const created = await tx.adminApprovalRequest.create({
         data: {
-          kind: DISCLOSURE_KIND,
-          contentDigest,
+          kind: input.kind,
+          contentDigest: draft.contentDigest,
           evidenceDocumentNumber: input.evidenceDocumentNumber,
-          retentionTargetType: databaseTargetType(input.target.type),
-          retentionTargetIds: targetIds,
-          retentionAccessReason: input.reason,
-          retentionIdentityItems: [...(input.identityItems ?? [])].sort(),
-          retentionIncludeExport: input.includeExport,
+          ...draft.columns,
           requestedByAccountId: session.accountId,
           expiresAt: addMs(now, APPROVAL_REQUEST_TTL_MS),
         },
-        select: DISCLOSURE_REQUEST_SELECT,
+        select: RETENTION_REQUEST_SELECT,
       });
       await this.audit.record(tx, {
         ...adminActor({ ...session, requestId }),
-        action: 'RETENTION_DISCLOSURE_REQUEST',
+        action: draft.action,
         targetType: 'ADMIN_APPROVAL_REQUEST',
         targetId: created.id,
         approvalRequestId: created.id,
         result: 'SUCCEEDED',
-        metadata: {
-          accessReason: input.reason,
-          evidenceDocumentNumber: input.evidenceDocumentNumber,
-          targetType: input.target.type,
-          targetCount: targetIds.length,
-          includeExport: input.includeExport,
-          ...countMetadata(counts),
-        },
+        metadata: draft.metadata,
       });
       return created;
     });
-    return { request: serializeDisclosureRequest(row, counts, now) };
+    return { request: serializeRetentionRequest(row, requestFacts(NO_FACTS, draft.metadata), now) };
+  }
+
+  private async disclosureDraft(
+    session: AdminRequestSession,
+    input: DisclosureRequestCreate,
+  ): Promise<RequestDraft> {
+    if (input.includeExport && !session.permissions.has('admin:restricted:retained-vault-export')) {
+      throw new BackofficeApiError('permission_denied', 'an export needs its own permission');
+    }
+    const targetIds = [...input.target.ids].sort();
+    const counts = await this.openableTargets(input.target.type, targetIds);
+    return {
+      contentDigest: disclosureDigest(input, counts),
+      columns: {
+        retentionTargetType: databaseTargetType(input.target.type),
+        retentionTargetIds: targetIds,
+        retentionAccessReason: input.reason,
+        retentionIdentityItems: [...(input.identityItems ?? [])].sort(),
+        retentionIncludeExport: input.includeExport,
+      },
+      action: 'RETENTION_DISCLOSURE_REQUEST',
+      metadata: {
+        accessReason: input.reason,
+        evidenceDocumentNumber: input.evidenceDocumentNumber,
+        targetType: input.target.type,
+        targetCount: targetIds.length,
+        includeExport: input.includeExport,
+        ...countMetadata(counts),
+      },
+    };
   }
 
   async approve(
@@ -156,18 +199,22 @@ export class RetentionRequestsService {
     input: RetentionRequestApproveRequest,
   ) {
     const now = this.clock.now();
-    await this.denials.closeExpired(approvalRequestId);
-    const selfApproved = await this.prisma.serializable(async (tx) => {
+    await this.closeExpired(approvalRequestId);
+    const { hold, selfApproved } = await this.prisma.serializable(async (tx) => {
       const request = await this.loadPending(tx, approvalRequestId, input.contentDigest);
       const decision = decideApproval({
         decision: 'approve',
         requesterId: request.requestedByAccountId,
         deciderId: session.accountId,
         activeApproverIds: await this.roles.activeApprovers(tx, RETENTION_APPROVER_ROLES),
-        reason: disclosureContent(request).evidenceDocumentNumber,
+        reason: requestContent(request).evidenceDocumentNumber,
       });
       if (!decision.allowed) {
         throw new BackofficeApiError('permission_denied', decision.reason);
+      }
+      // The end was ahead when the request was made; one that came while it waited would keep nothing.
+      if (request.retentionHoldUntil !== null && request.retentionHoldUntil <= now) {
+        throw new BackofficeApiError('conflict', 'the hold would end before its approval');
       }
       await this.decide(tx, request, {
         status: 'APPROVED',
@@ -185,10 +232,13 @@ export class RetentionRequestsService {
         selfApproved: decision.selfApproved,
         metadata: { evidenceDocumentNumber: request.evidenceDocumentNumber },
       });
-      return decision.selfApproved;
+      return { hold: isHoldKind(request.kind), selfApproved: decision.selfApproved };
     });
     if (selfApproved) {
       this.metrics.securityEvent('self_approval');
+    }
+    if (hold) {
+      await this.holdExecutions.afterApproval(approvalRequestId, { ...session, requestId });
     }
     return this.detail(approvalRequestId);
   }
@@ -200,7 +250,7 @@ export class RetentionRequestsService {
     input: RetentionRequestRejectRequest,
   ) {
     const now = this.clock.now();
-    await this.denials.closeExpired(approvalRequestId);
+    await this.closeExpired(approvalRequestId);
     const auditEventId = await this.prisma.serializable(async (tx) => {
       const request = await this.loadPending(tx, approvalRequestId, input.contentDigest);
       const decision = decideApproval({
@@ -236,11 +286,14 @@ export class RetentionRequestsService {
   /** The requester withdraws a request that waits for its decision; nobody else can. */
   async cancel(session: AdminRequestSession, requestId: string, approvalRequestId: string) {
     const now = this.clock.now();
-    await this.denials.closeExpired(approvalRequestId);
+    await this.closeExpired(approvalRequestId);
     const auditEventId = await this.prisma.$transaction(async (tx) => {
       const request = await this.find(tx, approvalRequestId);
       if (request.requestedByAccountId !== session.accountId) {
         throw new BackofficeApiError('permission_denied', 'only the requester cancels a request');
+      }
+      if (isHoldKind(request.kind)) {
+        requireHoldPermission(session);
       }
       await this.decide(tx, request, { status: 'CANCELLED', closedAt: now });
       return this.audit.record(tx, {
@@ -292,29 +345,31 @@ export class RetentionRequestsService {
     return counts;
   }
 
-  /** The counts each request was made with, from its audit row; a request whose audit row was purged has none. */
-  private async requestCounts(
-    approvalRequestIds: string[],
-  ): Promise<ReadonlyMap<string, VaultObjectCounts>> {
+  /** What each request was made with and what it reached, from its audit rows; a purged audit row says nothing. */
+  private async facts(approvalRequestIds: string[]): Promise<ReadonlyMap<string, RequestFacts>> {
     const rows = await this.prisma.adminAuditEvent.findMany({
       where: {
         approvalRequestId: { in: approvalRequestIds },
-        action: 'RETENTION_DISCLOSURE_REQUEST',
+        action: { in: [...FACT_ACTIONS] },
+        result: 'SUCCEEDED',
       },
       select: { approvalRequestId: true, metadata: true },
     });
-    return new Map(
-      rows.map((row) => [row.approvalRequestId ?? '', countsFromMetadata(row.metadata)]),
-    );
+    const facts = new Map<string, RequestFacts>();
+    for (const { approvalRequestId, metadata } of rows) {
+      const id = approvalRequestId ?? '';
+      facts.set(id, requestFacts(facts.get(id) ?? NO_FACTS, metadata));
+    }
+    return facts;
   }
 
   private async find(
     client: Pick<BackofficeTransaction, 'adminApprovalRequest'>,
     approvalRequestId: string,
-  ): Promise<DisclosureRequestRow> {
+  ): Promise<RetentionRequestRow> {
     const request = await client.adminApprovalRequest.findFirst({
-      where: { id: approvalRequestId, kind: DISCLOSURE_KIND },
-      select: DISCLOSURE_REQUEST_SELECT,
+      where: { id: approvalRequestId, kind: { in: [...RETENTION_KINDS] } },
+      select: RETENTION_REQUEST_SELECT,
     });
     if (!request) {
       throw new BackofficeApiError('not_found');
@@ -326,7 +381,7 @@ export class RetentionRequestsService {
     tx: BackofficeTransaction,
     approvalRequestId: string,
     contentDigest: string,
-  ): Promise<DisclosureRequestRow> {
+  ): Promise<RetentionRequestRow> {
     const request = await this.find(tx, approvalRequestId);
     if (request.status !== 'PENDING') {
       throw new BackofficeApiError('conflict', 'the request is closed');
@@ -344,10 +399,16 @@ export class RetentionRequestsService {
     return request;
   }
 
+  /** A request past its seven days is closed before anyone decides it, with the record of its kind. */
+  private async closeExpired(approvalRequestId: string): Promise<void> {
+    await this.denials.closeExpired(approvalRequestId);
+    await this.holdExecutions.closeExpired(approvalRequestId);
+  }
+
   /** Leaves PENDING once: the UPDATE names the status and the digest the decision was made on. */
   private async decide(
     tx: BackofficeTransaction,
-    request: DisclosureRequestRow,
+    request: RetentionRequestRow,
     data: {
       status: 'APPROVED' | 'REJECTED' | 'CANCELLED';
       closedAt: Date;
@@ -363,5 +424,12 @@ export class RetentionRequestsService {
     if (decided.count !== 1) {
       throw new BackofficeApiError('conflict', 'the request was already decided');
     }
+  }
+}
+
+/** The route takes both kinds of request; a hold needs its own permission (OA-R11). */
+function requireHoldPermission(session: AdminRequestSession): void {
+  if (!session.permissions.has('admin:restricted:retention-hold')) {
+    throw new BackofficeApiError('permission_denied', 'a hold needs its own permission');
   }
 }
