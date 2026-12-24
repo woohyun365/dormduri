@@ -26,6 +26,7 @@ import { DisclosureRequestForm } from './DisclosureRequestForm';
 import { IdentityTable, VaultObjectTable } from './LookupTables';
 import { HoldRequestForm } from './HoldRequestForm';
 import { NOTHING_PICKED, type PickedTargets } from './picked-targets';
+import { PickedTargetsCard } from './PickedTargetsCard';
 
 type Identity = RetentionLookupResponse['identities'][number];
 type VaultObject = RetentionVaultObjectLookupResponse['objects'][number];
@@ -86,6 +87,7 @@ export function RetentionLookupScreen({
   const [picked, setPicked] = useState<PickedTargets>(NOTHING_PICKED);
   const [asking, setAsking] = useState<'open' | 'hold'>('open');
   const [pending, setPending] = useState<'lookup' | 'vault' | 'more' | null>(null);
+  const [requesting, setRequesting] = useState(false);
   const [lookupFailure, setLookupFailure] = useState<ResultMessage | null>(null);
   const [vaultFailure, setVaultFailure] = useState<ResultMessage | null>(null);
   const [message, setMessage] = useState<(ResultMessage & { of: 'open' | 'hold' }) | null>(null);
@@ -195,6 +197,7 @@ export function RetentionLookupScreen({
               type="radio"
               name="retention-asking"
               checked={asking === value}
+              disabled={requesting}
               onChange={() => setAsking(value)}
               className="size-4 focus-ring"
             />
@@ -341,26 +344,34 @@ export function RetentionLookupScreen({
         </Card>
       ) : null}
       {picked.identities.length || picked.vaultObjects.length ? (
-        asking === 'hold' ? (
-          <HoldRequestForm
-            picked={picked}
-            choice={choice}
-            onClear={() => setPicked(NOTHING_PICKED)}
-            onRequested={() =>
-              requested('hold', '보존 요청을 보냈습니다. 승인되면 바로 반영합니다.')
-            }
-          />
-        ) : (
-          <DisclosureRequestForm
-            picked={picked}
-            choice={choice}
-            canExport={canExport}
-            onClear={() => setPicked(NOTHING_PICKED)}
-            onRequested={() =>
-              requested('open', '요청을 보냈습니다. 승인되면 24시간 안에 한 번 열 수 있습니다.')
-            }
-          />
-        )
+        <PickedTargetsCard
+          title={asking === 'hold' ? '보존 요청' : '열람 요청'}
+          picked={picked}
+          pending={requesting}
+          onClear={() => setPicked(NOTHING_PICKED)}
+        >
+          {choice}
+          {asking === 'hold' ? (
+            <HoldRequestForm
+              picked={picked}
+              pending={requesting}
+              onPending={setRequesting}
+              onRequested={() =>
+                requested('hold', '보존 요청을 보냈습니다. 승인되면 바로 반영합니다.')
+              }
+            />
+          ) : (
+            <DisclosureRequestForm
+              picked={picked}
+              canExport={canExport}
+              pending={requesting}
+              onPending={setRequesting}
+              onRequested={() =>
+                requested('open', '요청을 보냈습니다. 승인되면 24시간 안에 한 번 열 수 있습니다.')
+              }
+            />
+          )}
+        </PickedTargetsCard>
       ) : null}
       {message ? (
         <Notice tone={message.tone} role={message.role} focusRef={resultRef}>

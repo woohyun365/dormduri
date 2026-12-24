@@ -16,14 +16,18 @@ import {
   reviewDueHold,
   waitingHoldRequest,
 } from '@/ui/__stories__/retention-fixtures';
-import type { HoldRequest } from './hold-request';
+import { holdUntilDays, type HoldRequest } from './hold-request';
 import { RetentionHoldsScreen, type HoldsView } from './RetentionHoldsScreen';
 
 // 보존 목록 (operator-access OA-R11): the officer asks to continue or release a hold, the approver decides, and an
 // approval whose answer was lost is read again, since the hold may have been carried out.
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+const url = vi.hoisted(() => ({ query: '' }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(url.query),
+}));
 const browser = vi.hoisted(() => ({ startAuthentication: vi.fn(), startRegistration: vi.fn() }));
 vi.mock('@simplewebauthn/browser', () => browser);
 
@@ -49,8 +53,19 @@ function view(
   {
     on = selected && 'hold' in selected ? 'active' : 'requests',
     waiting = 0,
-  }: { on?: HoldsView; waiting?: number } = {},
+    chosen = true,
+  }: { on?: HoldsView; waiting?: number; chosen?: boolean } = {},
 ) {
+  // A page opened without a chosen row shows the first one.
+  url.query =
+    !selected || !chosen
+      ? `view=${on}`
+      : new URLSearchParams({
+          view: on,
+          ...('hold' in selected
+            ? { hold: selected.hold.retentionCaseId }
+            : { request: selected.id }),
+        }).toString();
   return (
     <RetentionHoldsScreen
       view={on}
@@ -75,6 +90,7 @@ beforeEach(() => {
 afterEach(() => {
   fetchMock.mockReset();
   router.push.mockReset();
+  router.replace.mockReset();
   router.refresh.mockReset();
   browser.startAuthentication.mockReset();
   vi.unstubAllGlobals();
@@ -145,6 +161,27 @@ describe('the holds in force', () => {
     expect(until).toHaveAttribute('max', '2029-11-23');
   });
 
+  it('offers no day already gone to continue a hold whose end has passed', async () => {
+    render(view(holdDetail({ ...disputeHold, holdUntil: '2026-01-31T14:59:59.000Z' }), 'officer'));
+    await userEvent.click(screen.getByRole('button', { name: '계속 보존 요청' }));
+    expect(screen.getByLabelText(/^보존할 마지막 날/u)).toHaveAttribute(
+      'min',
+      holdUntilDays(RETENTION_NOW).min,
+    );
+  });
+
+  it.each(['계속 보존 요청', '보존 풀기 요청'])(
+    'moves the focus into the form of %s and back to the head when it closes',
+    async (name) => {
+      render(view(holdDetail(reviewDueHold), 'officer'));
+      screen.getByRole('button', { name }).focus();
+      await userEvent.keyboard('{Enter}');
+      expect(screen.getByRole('form', { name })).toHaveFocus();
+      await userEvent.click(screen.getByRole('button', { name: '닫기' }));
+      expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
+    },
+  );
+
   it('asks to release a hold with a reason code', async () => {
     render(view(holdDetail(reviewDueHold), 'officer'));
     await userEvent.click(screen.getByRole('button', { name: '보존 풀기 요청' }));
@@ -185,12 +222,21 @@ describe('the holds in force', () => {
         'officer',
       ),
     );
-    expect(screen.getByText(/실행을 기다리는/u)).toHaveTextContent('계속 요청이 있습니다.');
+    // It can be the request that placed the hold, still on its way to the last targets.
+    expect(screen.getByText(/실행을 기다리는/u)).toHaveTextContent('보존 요청이 있습니다.');
     expect(screen.getByRole('link', { name: /^요청 f3f950a1 보기$/u })).toHaveAttribute(
       'href',
       `/retention/holds?view=waiting&request=${waitingHoldRequest.id}`,
     );
     expect(screen.queryByRole('button', { name: '보존 풀기 요청' })).toBeNull();
+    for (const [kind, asked] of [
+      ['RETENTION_HOLD', '계속 요청이 있습니다.'],
+      ['RETENTION_HOLD_RELEASE', '풀기 요청이 있습니다.'],
+    ] as const) {
+      const openRequest = { id: placeHoldRequest.id, kind, status: 'PENDING' } as const;
+      shown.rerender(view(holdDetail({ ...reviewDueHold, openRequest }), 'officer'));
+      expect(screen.getByText(/승인을 기다리는/u)).toHaveTextContent(asked);
+    }
     shown.rerender(view(holdDetail(reviewDueHold), 'approver'));
     expect(screen.queryByRole('button', { name: '계속 보존 요청' })).toBeNull();
     expect(screen.queryByRole('button', { name: '보존 풀기 요청' })).toBeNull();
@@ -221,6 +267,72 @@ describe('the requests about holds', () => {
     await userEvent.click(screen.getByRole('button', { name: '승인' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     await waitFor(() => expect(router.refresh).toHaveBeenCalledOnce());
+  });
+
+  it('keeps the request it decided chosen when the page had chosen the first one itself', async () => {
+    render(view(placeHoldRequest, 'approver', { on: 'pending', chosen: false }));
+    fetchMock.mockResolvedValueOnce(respond(200, {}));
+    await userEvent.click(screen.getByRole('button', { name: '승인' }));
+    await screen.findByText('요청을 승인했습니다.');
+    expect(router.replace).toHaveBeenCalledWith(
+      `/retention/holds?view=pending&request=${placeHoldRequest.id}`,
+      { scroll: false },
+    );
+  });
+
+  it('takes a result away with the row it was about', async () => {
+    const shown = render(view(placeHoldRequest, 'approver'));
+    fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+    await userEvent.click(screen.getByRole('button', { name: '승인' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    shown.rerender(view(releaseHoldRequest, 'approver'));
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fetchMock.mockResolvedValueOnce(respond(200, {}));
+    await userEvent.click(screen.getByRole('button', { name: '승인' }));
+    expect(await screen.findByText('요청을 승인했습니다.')).toBeInTheDocument();
+    shown.rerender(view(placeHoldRequest, 'approver'));
+    expect(screen.queryByText('요청을 승인했습니다.')).toBeNull();
+  });
+
+  it.each([
+    [200, {}, /^요청 [0-9a-f]{8}: 요청을 승인했습니다\.$/u],
+    [409, { error: { code: 'conflict' } }, /^요청 [0-9a-f]{8}을\(를\) 처리하지 못했습니다\./u],
+  ])(
+    'names the request whose answer (%i) comes after another one was chosen',
+    async (status, body, said) => {
+      let answer = (_: Response) => {};
+      const shown = render(view(placeHoldRequest, 'approver'));
+      fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      await userEvent.click(screen.getByRole('button', { name: '승인' }));
+      shown.rerender(view(releaseHoldRequest, 'approver'));
+      answer(respond(status, body));
+      const notice = await screen.findByText(said);
+      expect(notice).toHaveTextContent(placeHoldRequest.id.slice(0, 8));
+      expect(notice).not.toHaveFocus();
+      expect(router.refresh).toHaveBeenCalledOnce();
+      expect(router.replace).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [true, 'moves to'],
+    [false, 'does not move to'],
+  ])('a chosen row (narrow: %s) %s its detail', async (narrow) => {
+    vi.stubGlobal('matchMedia', () => ({ matches: narrow }));
+    const shown = render(view(holdDetail(reviewDueHold), 'officer'));
+    await userEvent.click(screen.getByRole('button', { name: /분쟁 대응/u }));
+    shown.rerender(view(holdDetail(disputeHold), 'officer'));
+    const heading = screen.getByRole('heading', { level: 2 });
+    if (narrow) expect(heading).toHaveFocus();
+    else expect(heading).not.toHaveFocus();
+  });
+
+  it('links to the hold only while the request is open: a closed one can outlive it', () => {
+    const shown = render(view(releaseHoldRequest, 'officer'));
+    expect(screen.getByRole('link', { name: /^보존 [0-9a-f]{8} 보기$/u })).toBeInTheDocument();
+    shown.rerender(view({ ...releaseHoldRequest, status: 'REJECTED' }, 'officer'));
+    expect(screen.queryByRole('link', { name: /^보존 [0-9a-f]{8} 보기$/u })).toBeNull();
   });
 
   it('does not read again when nothing can have changed', async () => {

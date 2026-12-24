@@ -14,7 +14,7 @@ export function HoldDetailFrame({
   readonly badges: ReactNode;
   readonly rows: readonly (readonly [string, ReactNode])[];
   readonly actions: ReactNode;
-  readonly headingRef?: Ref<HTMLHeadingElement>;
+  readonly headingRef: Ref<HTMLHeadingElement>;
 }) {
   return (
     <section

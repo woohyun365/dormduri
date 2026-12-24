@@ -1,7 +1,7 @@
 'use client';
 
 import type { Route } from 'next';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import type {
   AccountListResponse,
@@ -45,6 +45,9 @@ const STATE_UNSURE: ReadonlySet<string> = new Set([
   'upstream_invalid',
   'upstream_unavailable',
 ]);
+
+/** Below this width the detail sits under the list instead of beside it. */
+const NARROW = '(width < 64rem)';
 
 export type HoldsView = 'active' | 'review' | 'pending' | 'waiting' | 'requests';
 
@@ -140,34 +143,85 @@ export function RetentionHoldsScreen({
   readonly renderedAt: string;
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const failure = useFailure();
   const [pending, setPending] = useState(false);
   const [rereading, startReread] = useTransition();
   const [message, setMessage] = useState<ResultMessage | null>(null);
   const [actionFailure, setActionFailure] = useState<ResultMessage | null>(null);
-  const resultRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (message) resultRef.current?.focus();
-  }, [message]);
   const selectedId =
     selected === null ? null : 'hold' in selected ? selected.hold.retentionCaseId : selected.id;
+  // What an action came to is said beside the row it was about, never beside another one.
+  const shownKey = `${view}:${selectedId ?? ''}`;
+  const [readKey, setReadKey] = useState(shownKey);
+  if (readKey !== shownKey) {
+    setReadKey(shownKey);
+    setMessage(null);
+    setActionFailure(null);
+  }
+  const shownId = useRef(selectedId);
+  useEffect(() => {
+    shownId.current = selectedId;
+  }, [selectedId]);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const focusResult = useRef(false);
+  useEffect(() => {
+    if (!message || !focusResult.current) return;
+    focusResult.current = false;
+    resultRef.current?.focus();
+  }, [message]);
+  const toDetail = useRef(false);
+  const detailRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!toDetail.current) return;
+    toDetail.current = false;
+    if (window.matchMedia?.(NARROW).matches) detailRef.current?.focus();
+  }, [selectedId]);
   const chosen = VIEWS.find((item) => item.view === view)!;
   const count = holds.length + requests.length;
   const busy = pending || rereading;
 
-  async function send(path: `/api/${string}`, body: unknown, done: string) {
+  function choose(chosenRow: Record<string, string>) {
+    toDetail.current = true;
+    router.push(holdsHref(view, chosenRow), { scroll: false });
+  }
+
+  // The row acted on stays chosen (design guide ④, no auto next), even when the view no longer lists it. One left for
+  // another row does not pull the operator back.
+  function readAgain() {
+    const key = selected && 'hold' in selected ? 'hold' : 'request';
+    startReread(() => {
+      if (!selectedId || shownId.current !== selectedId || searchParams.get(key) === selectedId) {
+        router.refresh();
+        return;
+      }
+      const query = new URLSearchParams(searchParams);
+      query.set(key, selectedId);
+      router.replace(`/retention/holds?${query.toString()}` as Route, { scroll: false });
+    });
+  }
+
+  /** `about` names the row the action is on: the answer says so when the operator chose another row meanwhile. */
+  async function send(about: string, path: `/api/${string}`, body: unknown, done: string) {
     setPending(true);
     setMessage(null);
     setActionFailure(null);
     const result = await withReauthentication(() => postBff(path, body));
     setPending(false);
+    const left = shownId.current !== selectedId;
     if (!result.ok) {
-      setActionFailure(failure(result.code));
-      if (STATE_UNSURE.has(result.code)) startReread(() => router.refresh());
+      const said = failure(result.code);
+      if (left) {
+        setMessage({ ...said, text: `${about}을(를) 처리하지 못했습니다. ${said.text}` });
+      } else {
+        setActionFailure(said);
+      }
+      if (STATE_UNSURE.has(result.code)) readAgain();
       return;
     }
-    setMessage(success(done));
-    startReread(() => router.refresh());
+    focusResult.current = !left;
+    setMessage(success(left ? `${about}: ${done}` : done));
+    readAgain();
   }
 
   return (
@@ -226,9 +280,7 @@ export function RetentionHoldsScreen({
                   }
                   main={holdTargetText(hold)}
                   caption={holdCaption(hold)}
-                  onSelect={() =>
-                    router.push(holdsHref(view, { hold: hold.retentionCaseId }), { scroll: false })
-                  }
+                  onSelect={() => choose({ hold: hold.retentionCaseId })}
                 />
               ))}
               {requests.map((request) => {
@@ -245,9 +297,7 @@ export function RetentionHoldsScreen({
                     }
                     main={requestTargetText(request)}
                     caption={`요청 ${shortId(request.id)} · 요청자 ${accountName(accounts, request.requestedByAccountId)} · ${formatKstShort(request.createdAt)} KST`}
-                    onSelect={() =>
-                      router.push(holdsHref(view, { request: request.id }), { scroll: false })
-                    }
+                    onSelect={() => choose({ request: request.id })}
                   />
                 );
               })}
@@ -273,8 +323,10 @@ export function RetentionHoldsScreen({
             pending={busy}
             failure={actionFailure}
             renderedAt={renderedAt}
+            headingRef={detailRef}
             onRequest={(request) =>
               void send(
+                `보존 ${shortId(selected.hold.retentionCaseId)}`,
                 '/api/retention/requests',
                 request,
                 '요청을 보냈습니다. 승인되면 바로 반영합니다.',
@@ -291,8 +343,10 @@ export function RetentionHoldsScreen({
             canHold={canHold}
             pending={busy}
             failure={actionFailure}
+            headingRef={detailRef}
             onApprove={() =>
               void send(
+                `요청 ${shortId(selected.id)}`,
                 `/api/retention/requests/${selected.id}/approve`,
                 { contentDigest: selected.contentDigest },
                 '요청을 승인했습니다.',
@@ -300,6 +354,7 @@ export function RetentionHoldsScreen({
             }
             onReject={(reason) =>
               void send(
+                `요청 ${shortId(selected.id)}`,
                 `/api/retention/requests/${selected.id}/reject`,
                 { contentDigest: selected.contentDigest, reason },
                 '요청을 거절했습니다.',
@@ -307,6 +362,7 @@ export function RetentionHoldsScreen({
             }
             onCancel={() =>
               void send(
+                `요청 ${shortId(selected.id)}`,
                 `/api/retention/requests/${selected.id}/cancel`,
                 undefined,
                 '요청을 취소했습니다.',

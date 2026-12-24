@@ -300,6 +300,34 @@ describe('RetentionLookupScreen', () => {
     ]);
   });
 
+  it('keeps the focus on the choice when it changes the form under it', async () => {
+    render(<RetentionLookupScreen canExport canHold />);
+    await browse();
+    await userEvent.click(screen.getByRole('checkbox', { name: '보관 기록 c1a0f3b6 고르기' }));
+    const hold = screen.getByRole('radio', { name: '보존 걸기' });
+    await userEvent.click(hold);
+    expect(screen.getByRole('form', { name: '보존 걸기 요청' })).toBeInTheDocument();
+    expect(hold).toBeInTheDocument();
+    expect(hold).toHaveFocus();
+  });
+
+  it('keeps the form until its request is answered', async () => {
+    let answer = (_: Response) => {};
+    render(<RetentionLookupScreen canExport canHold />);
+    await browse();
+    await userEvent.click(screen.getByRole('checkbox', { name: '보관 기록 c1a0f3b6 고르기' }));
+    const form = screen.getByRole('form', { name: '열람 요청' });
+    await userEvent.selectOptions(within(form).getByLabelText('사유'), '분쟁 대응');
+    await userEvent.type(within(form).getByLabelText('근거 문서 번호'), '2026-DISPUTE-4');
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await userEvent.click(within(form).getByRole('button', { name: '열람 요청 보내기' }));
+    expect(screen.getByRole('radio', { name: '보존 걸기' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '모두 빼기' })).toBeDisabled();
+    answer(respond(409, { error: { code: 'conflict' } }));
+    expect(await within(form).findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '보존 걸기' })).toBeEnabled();
+  });
+
   it('takes a last day for every other reason', async () => {
     render(<RetentionLookupScreen canExport canHold />);
     await browse();

@@ -44,7 +44,7 @@ export function HoldRequestDetail({
   readonly canHold: boolean;
   readonly pending: boolean;
   readonly failure: ResultMessage | null;
-  readonly headingRef?: Ref<HTMLHeadingElement>;
+  readonly headingRef: Ref<HTMLHeadingElement>;
   readonly onApprove: () => void;
   readonly onReject: (reason: RetentionRequestRejectReason) => void;
   readonly onCancel: () => void;
@@ -62,7 +62,8 @@ export function HoldRequestDetail({
   if (content.kind === 'RETENTION_HOLD') {
     rows.push(['보존 기한', content.holdUntil ? formatKstDetail(content.holdUntil) : '기한 없음']);
   }
-  if (caseId && stage !== 'done') {
+  // A closed request can outlive its hold, whose page is gone with it.
+  if (caseId && (stage === 'pending' || stage === 'waiting')) {
     rows.push([
       '보존',
       <TextLink key="case" href={`/retention/holds?hold=${caseId}` as Route}>

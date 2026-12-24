@@ -1,7 +1,7 @@
 'use client';
 
 import type { Route } from 'next';
-import { useState, type FormEvent, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import type {
   RetentionHoldDetailResponse,
   RetentionHoldReleaseReason,
@@ -40,12 +40,22 @@ export function HoldDetail({
   readonly pending: boolean;
   readonly failure: ResultMessage | null;
   readonly renderedAt: string;
-  readonly headingRef?: Ref<HTMLHeadingElement>;
+  readonly headingRef: RefObject<HTMLHeadingElement | null>;
   readonly onRequest: (request: RetentionRequestCreate) => void;
 }) {
   const { hold, target } = detail;
   const [asking, setAsking] = useState<'continue' | 'release' | null>(null);
+  // The pressed button leaves with each switch: focus goes to the form that opened, or back to the head once it closed.
+  const formRef = useRef<HTMLFormElement>(null);
+  const wasAsking = useRef(false);
+  useEffect(() => {
+    if (asking) formRef.current?.focus();
+    else if (wasAsking.current) headingRef.current?.focus();
+    wasAsking.current = asking !== null;
+  }, [asking, headingRef]);
   const days = holdUntilDays(renderedAt);
+  // Later than the end now, and never a day already gone.
+  const continueDays = hold.holdUntil ? [days.min, holdUntilDays(hold.holdUntil).min].sort() : [];
   const rows: [string, ReactNode][] = [
     ['보존 사유', holdReasonText(hold)],
     ['근거 문서 번호', hold.evidenceDocumentNumber ?? '요청 기록이 정리됨'],
@@ -88,10 +98,14 @@ export function HoldDetail({
   let actions: ReactNode = notice;
   if (hold.openRequest) {
     const { id, kind, status } = hold.openRequest;
+    // The approval that placed the hold can still wait to reach its last targets, so only an undecided one is surely a
+    // request to continue.
+    const asked =
+      kind === 'RETENTION_HOLD_RELEASE' ? '풀기' : status === 'PENDING' ? '계속' : '보존';
     actions = (
       <p className="text-body text-fg-description">
-        이 보존에는 {status === 'PENDING' ? '승인을 기다리는' : '실행을 기다리는'}{' '}
-        {kind === 'RETENTION_HOLD_RELEASE' ? '풀기' : '계속'} 요청이 있습니다.{' '}
+        이 보존에는 {status === 'PENDING' ? '승인을 기다리는' : '실행을 기다리는'} {asked} 요청이
+        있습니다.{' '}
         <TextLink
           href={
             `/retention/holds?view=${status === 'PENDING' ? 'pending' : 'waiting'}&request=${id}` as Route
@@ -117,8 +131,10 @@ export function HoldDetail({
     const releasing = asking === 'release';
     actions = (
       <form
+        ref={formRef}
+        tabIndex={-1}
         aria-label={releasing ? '보존 풀기 요청' : '계속 보존 요청'}
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-4 rounded-control focus-ring"
         onSubmit={submit}
       >
         <p className="text-body text-fg-description">
@@ -153,7 +169,7 @@ export function HoldDetail({
               type="date"
               label="보존할 마지막 날"
               required
-              min={holdUntilDays(hold.holdUntil).min}
+              min={continueDays.at(-1)}
               max={hold.reason === 'LEGAL_HOLD' ? undefined : days.max}
             />
           ) : null}
