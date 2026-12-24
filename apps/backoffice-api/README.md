@@ -65,7 +65,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   끝나고, 끝난 session은 감사에 한 번 `SESSION_EXPIRED`로 남는다(`OA-R3`). 로그아웃·잠금·비활성화·역할
   회수와 비밀번호 변경·재설정은 바로 끝낸다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
-  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 보존 정보의 대상 찾기·열람과 보존 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
+  승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 금칙어의 추가·수정, 회원의 학업 변경 기회 열기, 보존 정보의 대상 찾기·열람과 보존 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
   code 발급, 로그인한(`FULL`) session의 passkey 추가, 신고 결정 가운데 이용 정지·영구정지는 재인증을 요구한다(`OA-R4`). 신고 결정은 본문의 조치에 따라 갈리므로 route
   선언이 아니라 `ReportsService`가 확인한다. passkey 추가는 route 선언이 아니라
   `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고, `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
