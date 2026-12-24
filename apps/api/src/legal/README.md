@@ -16,7 +16,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
   - 요청 한도: Web SSR이 부르는 문서 화면·판 대조표·개정 예고 handler 셋(`getDocumentPage`·`getVersionComparison`·`getRevisionNotices`)은 `@SkipThrottle()`로 IP 기본 한도(분당 60)에서 빠진다. Web SSR은 방문자 주소(`X-Forwarded-For`)를 싣지 않고 모든 방문자의 화면을 Web 주소 하나로 부르므로(forwarding trust는 BFF가 실은 값만 믿음), 한도 안이면 bot 하나가 모든 방문자를 마지막 성공본으로 떨어뜨린다. 방문자별 한도는 ingress 렌더 경로가 맡는다([user-host README](../../../../infra/user-host/README.md#렌더-경로-요청-한도)). 가입 화면이 BFF로 부르는 `active-bundle`, 옛 `active`, 재동의 API는 한도 그대로다.
 - 재동의(`LegalConsentController`, class 단위 `@RequireCapability()`·`@AllowPendingReconsent()`, 로그인 필요, 재동의를 빚진 회원도 들어옴):
   - `GET /api/legal/consents/pending`: 다시 동의해야 하는 kind와 그 시행 중 판.
-  - `POST /api/legal/consents`: 판 id 목록에 `AGREE` 기록(`source` `RECONSENT`)을 쓴다. 각 id가 그 회원이 빚진 kind의 시행 중 판이 아니면 아무것도 쓰지 않고 409 `LEGAL_CONSENT_STALE`이다. 남은 대기가 없으면 같은 transaction에서 그 회원의 모든 session 재동의 표시를 지운다(auth 접근 port `session-reconsent.port.ts`).
+  - `POST /api/legal/consents`: 판 id 목록에 `AGREE` 기록(`source` `RECONSENT`)을 쓴다. 각 id가 그 회원이 빚진 kind의 시행 중 판이 아니면 아무것도 쓰지 않고 409 `LEGAL_CONSENT_STALE`이다. 남은 대기가 없으면 같은 transaction에서 그 회원의 모든 session 재동의 표시를 지운다(`ports/reconsent-completion.port.ts`를 auth가 구현해 등록한다. 등록이 없으면 API가 시작하지 않는다).
 - signup legal acceptance persistence: auth signup transaction 안에서 kind별 시행 중 판 id를 검증하고 `LegalAcceptanceRecord` 4건을 저장한다.
 - 개정 안내(`LegalRevisionNoticeCommand`, `LegalModule`이 export): lifecycle sweep task `legalRevisionNoticeSweep`이 주기마다 부른다. 아래 [개정 안내](#개정-안내).
 - 개정 안내 판이 아직 살아 있는지(`queries/legal-revision-notice.query.ts`의 `isLegalRevisionNoticeLive`): auth 메일 dispatcher가 개정 안내 메일마다 발송 직전에 부르는 plain 함수다. 판이 있고 철회되지 않았는지만 낸다.

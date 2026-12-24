@@ -1,8 +1,9 @@
 import { ConflictException } from '@nestjs/common';
 import { Client } from 'pg';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toLegalKstDate } from '@repo/legal-util';
 import { LegalReconsentCommand } from '../../../src/legal/commands/legal-reconsent.command.js';
+import { ReconsentCompletionRegistry } from '../../../src/legal/ports/reconsent-completion.port.js';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
@@ -221,5 +222,49 @@ describe('legal reconsent integration', () => {
     ).rejects.toSatisfy(isConsentStale);
     expect((await storedRecords()).filter((record) => record.source === 'RECONSENT')).toEqual([]);
     expect((await command.getPending(memberA)).pending).toHaveLength(1);
+  });
+
+  it('동의 기록과 session 재동의 표시 지우기는 함께 남거나 함께 되돌아간다', async () => {
+    const [memberA, memberB] = MEMBERS;
+    const databaseNow = await suite.prisma.getDatabaseNow();
+    await suite.prisma.authSession.createMany({
+      data: [
+        { id: 'session-a-1', userId: memberA },
+        { id: 'session-a-2', userId: memberA },
+        { id: 'session-b-1', userId: memberB },
+      ].map((session) => ({
+        ...session,
+        expiresAt: new Date(databaseNow.getTime() + DAY_MS),
+        reconsentRequired: true,
+      })),
+    });
+    const heldSessions = async () =>
+      (
+        await suite.prisma.authSession.findMany({
+          where: { reconsentRequired: true },
+          orderBy: { id: 'asc' },
+        })
+      ).map((session) => session.id);
+    const registry = suite.app.get(ReconsentCompletionRegistry);
+    const complete = registry.completeReconsent.bind(registry);
+    const failAfterClearing = vi
+      .spyOn(registry, 'completeReconsent')
+      .mockImplementationOnce(async (tx, userId) => {
+        await complete(tx, userId);
+        throw new Error('failed after clearing');
+      });
+
+    try {
+      await expect(command.record(memberA, ['reconsent-terms-revision'])).rejects.toThrow(
+        'failed after clearing',
+      );
+      expect((await storedRecords()).filter((record) => record.source === 'RECONSENT')).toEqual([]);
+      expect(await heldSessions()).toEqual(['session-a-1', 'session-a-2', 'session-b-1']);
+
+      await command.record(memberA, ['reconsent-terms-revision']);
+      expect(await heldSessions()).toEqual(['session-b-1']);
+    } finally {
+      failAfterClearing.mockRestore();
+    }
   });
 });

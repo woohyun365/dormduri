@@ -1,5 +1,5 @@
 import type { HomeDashboardResponse } from '@repo/shared/home';
-import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
 
 export interface HomeDashboardQueryPort {
   execute(authUser: AuthenticatedUserContext): Promise<HomeDashboardResponse>;

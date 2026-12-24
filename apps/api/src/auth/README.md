@@ -5,17 +5,17 @@
 ## Public boundary
 
 auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test가 막는다. user 위 context의
-module과 user 안 `accounts`·`profiles`·`identity`는 접근 port(`auth.module`·`access/**`·`application/auth-actor-context*`)만 import한다. user 아래
-context(platform·compliance·moderation)는 auth를 import하지 않는다. `health`·`legal`·`platform`이 접근 port를 쓰는 지금 import는 기준선에 남은
-위반이고 새로 더하지 않는다. `members`·`account-lifecycle`은 auth 위 module이라 auth를 import할 수 있고, graph test는 비밀번호 hash 말고는 이 둘의 auth
+module과 user 안 `accounts`·`profiles`·`identity`는 접근 port(`auth.module`·`access/authenticated-user.guard`·`application/auth-actor-context.resolver`)만 import한다. user 아래
+context(platform·compliance·moderation)는 auth를 import하지 않는다. 기준선에 남은 위반은 `platform`과 `realtime`의 spec이 guard와 resolver를 조립하는
+import뿐이고 새로 더하지 않는다. `members`·`account-lifecycle`은 auth 위 module이라 auth를 import할 수 있고, graph test는 비밀번호 hash 말고는 이 둘의 auth
 import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
 mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `AuthPasswordVerifier`와
 `AuthAddressRecordEraser`를 쓴다. 그래서 이 함수들을 바꾸면 `account-lifecycle`
 가입 test도 함께 돌린다.
 
 - `AuthModule`: auth guard/session/access provider wiring을 제공한다.
-- `access/` public surface: `@Public()`, `@OptionalAuth()`, `@RequireCapability()`, `@CurrentUser()`.
-- actor context public type/resolver surface: 외부 domain은 `AuthenticatedUserContext`와 `AuthActorContextResolver`만 사용한다. `AuthSessionService`는 auth의 session facade이고 auth
+- 접근 선언(`@Public()`, `@OptionalAuth()`, `@RequireCapability()`, `@CurrentUser()` 등)과 actor type은 [`platform/security/access`](../platform/security/README.md)가 갖는다. auth는 그 선언을 읽는 guard를 갖는다.
+- actor context public type/resolver surface: 외부 domain은 `platform/security/access`의 `AuthenticatedUserContext`와 auth의 `AuthActorContextResolver`만 사용한다. `AuthSessionService`는 auth의 session facade이고 auth
   밖에서는 가입 export로 `account-lifecycle`만 쓴다.
 - `AuthPasswordVerifier`: 계정 탈퇴(`account-lifecycle`)가 credential/hash 구현을 알지 않고 account password 확인 capability만 사용하는 public application boundary다.
 - `AuthAddressRecordEraser`: 계정 탈퇴가 탈퇴 transaction 안에서 그 이메일 주소의 로그인 실패·인증 code·code 요청 기록을 지우고, 보안 기록에 남은 이메일 HMAC을 받아 가는 public application boundary다(`docs/policies/data-retention.md` DR-R11). HMAC secret 설정은 auth 밖으로 내보내지 않는다.
@@ -26,8 +26,8 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 
 ## Directory responsibilities
 
-- `access/`: route-level auth access metadata, capability, current user decorator, authenticated user guard. Domain context guard와 합치지 않는다.
-- `access/auth-request-context.decorator.ts`: HTTP IP/UA 추출과 `@AuthRequestMetadata()`를 소유한다. Controller와 guard는 같은 추출 함수를 사용하며, application/domain에는 순수 `AuthRequestContext` 값만 전달한다. `AuthenticatedRequest`는 authorization/actor만 담는 구조적 carrier이며 native request를 상속하지 않는다.
+- `access/`: 전역 authenticated user guard. Domain context guard와 합치지 않는다. Guard가 읽는 접근 metadata, capability, current user decorator는 `platform/security/access`에 있다.
+- `platform/security/access/auth-request-context.decorator.ts`: HTTP IP/UA 추출과 `@AuthRequestMetadata()`를 소유한다. Controller와 guard는 같은 추출 함수를 사용하며, application/domain에는 순수 `AuthRequestContext` 값만 전달한다. `AuthenticatedRequest`는 authorization/actor만 담는 구조적 carrier이며 native request를 상속하지 않는다.
 - `application/`: controller-facing facade, public actor context resolver/type boundary와 password verifier·가입 hash·탈퇴 주소 기록 삭제 port(복구 이메일 행과 그 주소의 인증 기록 포함, DR-R25). Workflow orchestration bucket을 두지 않는다.
 - `composition/`: `AuthModule` provider/export grouping. Slice provider 목록과 public module export surface를 모듈 decorator에서 분리해 읽기 쉽게 유지한다.
 - `contracts/`: shared auth contract behavior regression spec. Shared package layout fitness는 architecture가 소유한다.
@@ -106,15 +106,15 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Verification/credentials use case는 각 slice가 소유한다.
 - Auth-local lifestyle parser와 generic `commands/` directory는 두지 않는다.
 - Login-attempt/security-event use case는 각각 `login-attempts/`, `security-events/` slice가 소유한다.
-- user 위 context는 `auth/access/*`, `auth/application/auth-actor-context*`, `auth/auth.module`만 import한다(context graph test). Operations boundary는 조립 root(`lifecycle`)가 쓴다.
+- user 위 context는 `auth/access/authenticated-user.guard`, `auth/application/auth-actor-context.resolver`, `auth/auth.module`만 import한다(context graph test). Operations boundary는 조립 root(`lifecycle`)가 쓴다.
 - policy/domain helper는 Nest provider와 `PrismaService`를 import하지 않는 pure boundary로 유지한다.
 
 ## Where to change auth behavior
 
 - HTTP request/response parsing, cookie/header transport, and controller delegation: `auth.controller.ts`.
-- Public route access mode, capability metadata, and current-user decorator behavior: `access/`.
+- Public route access mode, capability metadata, and current-user decorator behavior: `platform/security/access/`. How the guard applies them: `access/authenticated-user.guard.ts`.
 - Controller-facing use-case delegation only: `application/auth.service.ts`.
-- External-domain actor lookup/type surface: `application/auth-actor-context.*`.
+- External-domain actor lookup: `application/auth-actor-context.resolver.ts`. Actor types: `platform/security/access/auth-actor-context.types.ts`.
 - Account deletion password verification(`account-lifecycle`): `application/auth-password-verifier.service.ts`.
 - Signup password hash port(`account-lifecycle`): `application/auth-password-hasher.service.ts`.
 - Opaque session issue/renew/logout/revoke/current actor projection, 기기 목록·다른 기기 종료·다른 기기 모두 로그아웃·전체 종료: `sessions/`.

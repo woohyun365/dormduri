@@ -12,12 +12,12 @@ import {
 } from '@repo/account-contract';
 import { parseRequestBody } from '../../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../../platform/http/zod-request.pipe.js';
-import { Public, RequireCapability } from '../access/auth-access.decorator.js';
-import { AUTH_CAPABILITIES } from '../access/auth-capability.js';
-import { AuthRequestMetadata } from '../access/auth-request-context.decorator.js';
-import { CurrentUser } from '../access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../application/auth-actor-context.types.js';
-import type { AuthRequestContext } from '../domain/auth-request-context.js';
+import { Public, RequireCapability } from '../../platform/security/access/auth-access.decorator.js';
+import { AUTH_CAPABILITIES } from '../../platform/security/access/auth-capability.js';
+import { AuthRequestMetadata } from '../../platform/security/access/auth-request-context.decorator.js';
+import { CurrentUser } from '../../platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
 import { AuthRecoveryEmailUseCases } from './recovery-email.use-cases.js';
 
 /**
