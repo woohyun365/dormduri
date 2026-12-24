@@ -1,4 +1,5 @@
 import type { UpdateCurrentUserAcademicIdentityRequest } from '@repo/account-contract';
+import { hasSeasonRegistration } from '@repo/account-data-access';
 import type { Prisma } from '@repo/database/client';
 import type { PrismaService } from '../../../platform/database/prisma.service.js';
 import type {
@@ -54,23 +55,7 @@ export async function assertBirthYearEditableBeforeRegistration(
   client: AcademicIdentityClient,
   userId: string,
 ) {
-  const participantRows = await client.seasonParticipant.findMany({
-    where: { userId },
-    select: { id: true },
-  });
-  if (participantRows.length === 0) {
-    return;
-  }
-
-  const registrationSnapshot = await client.seasonParticipantProfileHistory.findFirst({
-    where: {
-      source: 'SEASON_REGISTRATION',
-      participantId: { in: participantRows.map((participant) => participant.id) },
-    },
-    select: { id: true },
-  });
-
-  if (registrationSnapshot) {
+  if (await hasSeasonRegistration(client, userId)) {
     throw currentUserErrors.academicBirthYearLockedAfterRegistration();
   }
 }

@@ -10,7 +10,7 @@ export type AcademicIdentityAuditClient =
 export interface AcademicIdentityChangeAuditInput {
   userId: string;
   reason: AcademicIdentityChangeReason;
-  actorType?: 'USER' | 'ADMIN' | 'SYSTEM';
+  actorType?: 'USER' | 'SYSTEM';
   actorId: string;
   previousCollegeCode: string;
   nextCollegeCode: string;
@@ -20,10 +20,6 @@ export interface AcademicIdentityChangeAuditInput {
   retainedIdentityId?: string | null;
   seasonId?: string | null;
   participantId?: string | null;
-  reportId?: string | null;
-  moderationCaseId?: string | null;
-  sanctionId?: string | null;
-  approvalReference?: string | null;
 }
 
 export async function recordAcademicIdentityChangeAuditTx(
@@ -44,10 +40,6 @@ export async function recordAcademicIdentityChangeAuditTx(
       nextBirthYear: input.nextBirthYear,
       seasonId: input.seasonId ?? null,
       participantId: input.participantId ?? null,
-      reportId: input.reportId ?? null,
-      moderationCaseId: input.moderationCaseId ?? null,
-      sanctionId: input.sanctionId ?? null,
-      approvalReference: input.approvalReference ?? null,
       changedAt: input.changedAt,
     },
     select: { id: true },
