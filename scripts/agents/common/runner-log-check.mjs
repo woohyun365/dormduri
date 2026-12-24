@@ -50,7 +50,7 @@ import { splitLines } from './plan-impact-blocks.mjs';
 
 class InputError extends Error {}
 
-const HEADER = /^\S.* (?<digest>sha256:[0-9a-f]{64})$/u;
+export const HEADER = /^\S.* (?<digest>sha256:[0-9a-f]{64})$/u;
 const EXIT_LINE = /^exit=(?<exit>-?\d+)$/u;
 const TEXT_OUTPUT = /\.(?:log|txt)$/iu;
 const JSON_OUTPUT = /\.json$/iu;
@@ -67,7 +67,7 @@ const USAGE =
 const CARRY_BASIS_SCHEMA = 'claude-review-carry-basis/v1';
 const CARRY_SCHEMA = 'claude-review-carry/v1';
 const REVIEW_ID = /^[a-z0-9]{8}-[a-f0-9]{8}$/u;
-const recordName = (record) =>
+export const recordName = (record) =>
   record.label === undefined ? record.command : `${record.command} (${record.label})`;
 // The runner file fields (commandsActuallyRun) a carried record keeps from the round that made it.
 const CARRIED_FIELDS = [

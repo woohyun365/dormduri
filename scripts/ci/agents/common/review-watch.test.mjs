@@ -1,0 +1,206 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+
+// OSS-RL P8 8b R8b-3: the watch that runs beside a review. It hashes the files it is given and nothing else, and a
+// listed file that changes is named with its time and makes the exit 1.
+const tool = resolve(import.meta.dirname, '../../../agents/common/review-watch.mjs');
+const digest = (text) => `sha256:${createHash('sha256').update(text).digest('hex')}`;
+
+function fixture(t) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'review-watch-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  mkdirSync(join(root, 'out'));
+  writeFileSync(join(root, 'a.md'), 'a\n');
+  writeFileSync(join(root, 'b.md'), 'b\n');
+  writeFileSync(join(root, 'other.md'), 'other\n');
+  return root;
+}
+// A write in one step: a plain write empties the file first, and the watch may see that as a change of its own.
+const replace = (root, path, text) => {
+  writeFileSync(join(root, 'out/next'), text);
+  renameSync(join(root, 'out/next'), join(root, path));
+};
+const manifest = (root, value) => {
+  writeFileSync(join(root, 'inputs.json'), JSON.stringify(value));
+  return ['--inputs', 'inputs.json'];
+};
+
+// `steps` run one by one: the first when the watch has started, the next after each change it reports. After the last one
+// the watch ends on the done file (or the signal); without steps it ends once it has started.
+async function watch(root, args, { steps = [], signal, seconds = '20', until = true } = {}) {
+  assert.ok(existsSync(tool), 'R8b-3: scripts/agents/common/review-watch.mjs is not there');
+  const child = spawn(
+    process.execPath,
+    [
+      tool,
+      '--out',
+      'out/watch.json',
+      '--seconds',
+      seconds,
+      '--interval',
+      '0.05',
+      ...(until ? ['--until', 'out/done'] : []),
+      ...args,
+    ],
+    { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  let stdout = '';
+  let stderr = '';
+  let taken = 0;
+  child.stdout.on('data', (data) => {
+    stdout += data;
+    const reached = stdout.match(/^(?:watching|changed) /gmu)?.length ?? 0;
+    while (taken < reached && taken <= steps.length) {
+      if (taken < steps.length) steps[taken]();
+      else if (signal) child.kill(signal);
+      else if (until) writeFileSync(join(root, 'out/done'), '');
+      taken += 1;
+    }
+  });
+  child.stderr.on('data', (data) => (stderr += data));
+  const [code] = await once(child, 'close');
+  const path = join(root, 'out/watch.json');
+  return {
+    code,
+    stdout,
+    stderr,
+    record: existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null,
+  };
+}
+const changed = ({ record }) => record?.changes.map(({ path }) => path);
+
+test('listed files that stay the same end with exit 0 (R8b-3)', async (t) => {
+  const run = await watch(fixture(t), ['a.md', 'b.md']);
+  assert.equal(run.code, 0, run.stderr);
+  assert.deepEqual(changed(run), []);
+  assert.equal(run.record.files, 2);
+  assert.equal(run.record.endedBy, 'until');
+});
+
+test('a listed file that changes is named with its time and digests and exits 1 (R8b-3)', async (t) => {
+  const root = fixture(t);
+  const run = await watch(root, ['a.md', 'b.md'], {
+    steps: [() => replace(root, 'b.md', 'changed\n')],
+  });
+  assert.equal(run.code, 1, run.stderr);
+  assert.deepEqual(changed(run), ['b.md']);
+  assert.equal(run.record.changes[0].from, digest('b\n'));
+  assert.equal(run.record.changes[0].to, digest('changed\n'));
+  assert.match(run.record.changes[0].at, /^\d{4}-\d\d-\d\dT/u);
+  assert.match(run.stdout, /^changed \S+ b\.md$/mu);
+});
+
+test('a removed listed file is a change and a file put back stays one (R8b-3)', async (t) => {
+  const root = fixture(t);
+  const run = await watch(root, ['a.md'], {
+    steps: [() => rmSync(join(root, 'a.md')), () => replace(root, 'a.md', 'a\n')],
+  });
+  assert.equal(run.code, 1, run.stderr);
+  assert.deepEqual(
+    run.record.changes.map(({ from, to }) => [from, to]),
+    [
+      [digest('a\n'), null],
+      [null, digest('a\n')],
+    ],
+  );
+});
+
+test('a file that is not listed is not hashed or reported (R8b-3)', async (t) => {
+  const root = fixture(t);
+  const run = await watch(root, ['a.md'], {
+    steps: [
+      () => {
+        replace(root, 'other.md', 'changed\n');
+        replace(root, 'a.md', 'changed\n');
+      },
+    ],
+  });
+  assert.equal(run.code, 1, run.stderr);
+  assert.deepEqual(changed(run), ['a.md']);
+});
+
+test('the watch does not report its own output file, listed or not (R8b-3)', async (t) => {
+  const root = fixture(t);
+  writeFileSync(join(root, 'out/watch.json'), 'earlier\n');
+  const run = await watch(root, ['a.md', 'out/watch.json'], {
+    steps: [() => replace(root, 'a.md', 'changed\n')],
+  });
+  assert.equal(run.code, 1, run.stderr);
+  assert.deepEqual(changed(run), ['a.md']);
+  assert.equal(run.record.files, 1);
+});
+
+test('the read paths of a review inputs manifest are compared with the digests it holds (R8b-3)', async (t) => {
+  const root = fixture(t);
+  mkdirSync(join(root, 'copies'));
+  writeFileSync(join(root, 'copies/c.md'), 'copy\n');
+  const value = {
+    schema: 'claude-review-inputs/v2',
+    files: { 'a.md': digest('a\n') },
+    copies: { 'copies/c.md': { original: 'other.md', digest: digest('copy\n') } },
+  };
+  const same = await watch(root, manifest(root, value));
+  assert.equal(same.code, 0, same.stderr);
+  assert.equal(same.record.files, 2);
+  rmSync(join(root, 'out/done'));
+  // Changed after the registration and before the watch began.
+  writeFileSync(join(root, 'copies/c.md'), 'edited\n');
+  const late = await watch(root, manifest(root, value));
+  assert.equal(late.code, 1, late.stderr);
+  assert.deepEqual(changed(late), ['copies/c.md']);
+  assert.equal(late.record.changes[0].from, digest('copy\n'));
+});
+
+test('the time limit and a signal end the watch with its record (R8b-3)', async (t) => {
+  const limit = await watch(fixture(t), ['a.md'], { seconds: '0.3', until: false });
+  assert.equal(limit.code, 0, limit.stderr);
+  assert.equal(limit.record.endedBy, 'limit');
+  const root = fixture(t);
+  const signal = await watch(root, ['a.md'], {
+    signal: 'SIGTERM',
+    until: false,
+    steps: [() => replace(root, 'a.md', 'changed\n')],
+  });
+  assert.equal(signal.code, 1, signal.stderr);
+  assert.equal(signal.record.endedBy, 'signal');
+});
+
+test('a missing option or list, a directory or an unreadable manifest is an input error (exit 2) (R8b-3)', async (t) => {
+  assert.ok(existsSync(tool), 'R8b-3: scripts/agents/common/review-watch.mjs is not there');
+  const root = fixture(t);
+  writeFileSync(join(root, 'bad.json'), '{}');
+  const good = ['--out', 'out/w.json', '--seconds', '1'];
+  for (const args of [
+    [...good],
+    ['--seconds', '1', 'a.md'],
+    ['--out', 'out/w.json', 'a.md'],
+    ['--out', 'out/w.json', '--seconds', '0', 'a.md'],
+    [...good, '--interval', '0', 'a.md'],
+    [...good, 'absent.md'],
+    [...good, 'out'],
+    [...good, 'out/w.json'],
+    [...good, '--inputs', 'bad.json'],
+    [...good, '--inputs', 'absent.json'],
+    [...good, '--other', 'a.md'],
+  ]) {
+    const child = spawn(process.execPath, [tool, ...args], { cwd: root, stdio: 'ignore' });
+    const [code] = await once(child, 'close');
+    assert.equal(code, 2, JSON.stringify(args));
+  }
+});
