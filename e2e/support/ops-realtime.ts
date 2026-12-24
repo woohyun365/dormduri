@@ -87,3 +87,42 @@ export async function waitForTicketsUsed(email: string): Promise<void> {
     )
     .toEqual([]);
 }
+
+/** The Socket.IO packet of a new notification (packages/notifications/contract/src). */
+const NOTIFICATION_EVENT = '42/notifications,["notification.event"';
+
+/** Counts the notification events the page's own connection receives, and the connections it opens. */
+function followConnection(page: Page) {
+  const seen = { opened: 0, events: 0 };
+  page.on('websocket', (socket) => {
+    if (!new URL(socket.url()).pathname.startsWith('/socket.io/')) return;
+    seen.opened += 1;
+    socket.on('framereceived', ({ payload }) => {
+      if (payload.toString().startsWith(NOTIFICATION_EVENT)) seen.events += 1;
+    });
+  });
+  return seen;
+}
+
+/**
+ * Opens a signed-in screen and waits until the API has taken the ticket of the connection the screen opens. Only that
+ * ticket counts: a screen left before its socket opened leaves its own ticket behind until it expires. The old screen is
+ * gone once the navigation commits, so what is followed from there is the new screen's.
+ */
+export async function openConnectedScreen(page: Page, path: string) {
+  await page.goto(path, { waitUntil: 'commit' });
+  const connection = followConnection(page);
+  const answer = await page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/realtime/tickets',
+  );
+  const { expiresAt } = realtimeBrowserTicketResponseSchema.parse(await answer.json());
+  await expect.poll(() => connection.opened).toBe(1);
+  await expect
+    .poll(
+      () =>
+        queryRunSchema('SELECT 1 FROM "AuthRealtimeTicket" WHERE "expiresAt" = $1', [expiresAt]),
+      { message: "the API used the screen's realtime ticket" },
+    )
+    .toEqual([]);
+  return connection;
+}
