@@ -94,9 +94,9 @@ export const reportListItemSchema = z.strictObject({
   reason: reportReasonSchema,
   receivedAt: isoDateTimeStringSchema,
   status: reportMemberStatusSchema,
-  reviewStartedAt: isoDateTimeStringSchema.nullable().optional(),
-  closedAt: isoDateTimeStringSchema.nullable().optional(),
-  outcome: reportMemberOutcomeSchema.nullable().optional(),
+  reviewStartedAt: isoDateTimeStringSchema.nullable(),
+  closedAt: isoDateTimeStringSchema.nullable(),
+  outcome: reportMemberOutcomeSchema.nullable(),
 });
 
 export const reportListResponseSchema = z.strictObject({

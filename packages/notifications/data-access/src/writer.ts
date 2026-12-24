@@ -46,7 +46,7 @@ export type NotificationWriteOptions = {
 };
 
 /**
- * Writes one notification, its outbox row, the mail row of a kind that also goes by mail, and the wake signal in the
+ * Writes one notification, its outbox row, the mail row of one that also goes by mail, and the wake signal in the
  * caller's transaction (docs/policies/notification-inbox.md NI-R1, NI-R15, NI-R17). A rolled back caller leaves none of
  * them. The payload must match the schema of its kind, which allows state, category and time only. When the recipient
  * already has the notification of this event, the insert does nothing and no outbox row, mail row or signal follows.
@@ -57,7 +57,10 @@ export async function writeNotification(
   options: NotificationWriteOptions,
 ): Promise<NotificationWriteResult> {
   // Every kind goes to the inbox; a mail is a copy of it. A kind without the inbox must not be lost without a word (NI-R17).
-  const channels = notificationChannels(input.kind);
+  const channels = notificationChannels(
+    input.kind,
+    input.kind === 'ENFORCEMENT_APPLIED' ? input.payload.enforcement : undefined,
+  );
   if (!channels.includes('INBOX')) {
     throw new Error(`[notifications-data-access] ${input.kind} has no inbox channel`);
   }

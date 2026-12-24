@@ -27,6 +27,46 @@ export async function createRegistrationBlockTx(
   });
 }
 
+/**
+ * Makes the block of a withdrawn member equal to `block`, in the retention_worker role: a changed end or reason is
+ * rewritten and a block that no longer applies is deleted with its hash. A new row takes the hash from the identity
+ * anchor, because the email itself is gone, so it is not made once the anchor is disposed or when `mayCreate` is false.
+ */
+export async function settleRegistrationBlockTx(
+  tx: Pick<Prisma.TransactionClient, 'registrationBlock' | 'retainedIdentity'>,
+  input: { withdrawnUserId: string; block: RegistrationBlock | null; mayCreate: boolean },
+): Promise<void> {
+  const { withdrawnUserId, block } = input;
+  if (!block) {
+    await tx.registrationBlock.deleteMany({ where: { withdrawnUserId } });
+    return;
+  }
+  const { count } = await tx.registrationBlock.updateMany({
+    where: { withdrawnUserId },
+    data: block,
+  });
+  if (count > 0 || !input.mayCreate) {
+    return;
+  }
+  const anchor = await tx.retainedIdentity.findUnique({
+    where: { originalUserId: withdrawnUserId },
+    select: { emailHash: true },
+  });
+  if (!anchor?.emailHash) {
+    return;
+  }
+  // The anchor keeps no key version; its hash was made with the one key in use.
+  await tx.registrationBlock.create({
+    data: {
+      emailHash: anchor.emailHash,
+      hmacKeyVersion: readRetentionIdentityHmacKey().keyVersion,
+      withdrawnUserId,
+      ...block,
+    },
+    select: { id: true },
+  });
+}
+
 /** Whether a block that has not ended names this email. */
 export async function isRegistrationBlocked(
   client: Pick<Prisma.TransactionClient, 'registrationBlock'>,

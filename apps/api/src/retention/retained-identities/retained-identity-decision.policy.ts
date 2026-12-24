@@ -47,11 +47,16 @@ export function resolveRetainedIdentityDecision(
   return {
     retentionCaseReason: 'ACCOUNT_DELETION',
     legalHoldReason: null,
-    holdUntil: new Date(
-      addDays(input.deletedAt, WITHDRAWAL_ANCHOR_HOLD_DAYS).getTime() -
-        WITHDRAWAL_ANCHOR_DISPOSAL_MARGIN_MS,
-    ),
+    holdUntil: withdrawalAnchorHoldUntil(input.deletedAt),
   };
+}
+
+// The end of the hold of a withdrawal without another reason to keep the anchor.
+export function withdrawalAnchorHoldUntil(deletedAt: Date) {
+  return new Date(
+    addDays(deletedAt, WITHDRAWAL_ANCHOR_HOLD_DAYS).getTime() -
+      WITHDRAWAL_ANCHOR_DISPOSAL_MARGIN_MS,
+  );
 }
 
 // The end of a REPORT_REVIEW·DISPUTE_RESPONSE·ENFORCEMENT_RECORD hold, also for a report that comes after the withdrawal.

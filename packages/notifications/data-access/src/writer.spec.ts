@@ -109,6 +109,29 @@ describe('writeNotification', () => {
     expect(fake.createMail).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['SUSPENSION', ['notification', 'outbox', 'mail', 'signal']],
+    ['WARNING', ['notification', 'outbox', 'signal']],
+  ] as const)('조치 고지는 조치 종류로 메일 대기 행을 가른다: %s', async (enforcement, calls) => {
+    const fake = fakeClient();
+
+    await writeNotification(
+      fake.client,
+      {
+        kind: 'ENFORCEMENT_APPLIED',
+        recipientUserId: 'member-1',
+        sender: { type: 'OPERATOR' },
+        sourceEventKey: notificationSourceEventKeys.enforcementApplied('sanction.sanction-1'),
+        targetId: 'sanction.sanction-1',
+        payload: { enforcement, reason: 'THREAT', occurredAt: occurredAt.toISOString() },
+        occurredAt,
+      },
+      { outboxChannel: 'channel-1' },
+    );
+
+    expect(fake.calls).toEqual(calls);
+  });
+
   it('회원이 보낸 알림만 보낸 회원 id를 적는다', async () => {
     const fake = fakeClient();
 

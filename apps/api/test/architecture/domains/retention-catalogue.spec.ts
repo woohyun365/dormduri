@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { userAccountDisposalTask } from '../../../src/account-lifecycle/retention/user-account-disposal.task.js';
 import { AuthRetentionDisposalTasks } from '../../../src/auth/operations/cleanup/auth-retention-disposal.tasks.js';
+import { SAFETY_RECORD_DISPOSAL_TASKS } from '../../../src/social-safety/retention/safety-record-disposal.tasks.js';
 import { userNotificationDisposalTask } from '../../../src/notifications/retention/user-notification-disposal.task.js';
 import { userBlockDisposalTask } from '../../../src/social-safety/blocks/retention/user-block-disposal.task.js';
 import { SUPPORT_TICKET_DISPOSAL_TASKS } from '../../../src/support/retention/support-ticket-disposal.tasks.js';
@@ -424,12 +425,9 @@ describe('retention catalogue', () => {
   it('fixes the rules that have no disposal code yet to their work issues', () => {
     expect(noneYetSet(CATALOGUE)).toEqual([
       'ActiveMatch #1219',
-      'ContentMeasure #263',
       'ConversationMessage #1219',
       'ConversationThread #1219',
       'MatchRequest #1219',
-      'ReportCase #263',
-      'Sanction #263',
       'SeasonMatchHistoryEntry #1219',
       'SeasonOperationAuditEvent #1219',
       'SeasonParticipant #1219',
@@ -454,6 +452,7 @@ describe('retention catalogue', () => {
       ...RETENTION_CORE_DISPOSAL_TASKS,
       ...new AuthRetentionDisposalTasks(AUTH_RETENTION_SETTINGS).all,
       ...SUPPORT_TICKET_DISPOSAL_TASKS,
+      ...SAFETY_RECORD_DISPOSAL_TASKS,
       userBlockDisposalTask,
       userNotificationDisposalTask,
       userAccountDisposalTask,

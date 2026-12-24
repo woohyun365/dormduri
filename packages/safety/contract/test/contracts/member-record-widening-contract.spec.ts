@@ -9,8 +9,8 @@ import {
   safetyRecordSummarySchema,
 } from '@repo/safety-contract';
 
-// The member report and enforcement notice contracts take the current API responses and the responses of the report
-// state and sanction ledger changes: both shapes parse until the member contract is narrowed.
+// The member report and enforcement notice contracts take the shapes the report states, the sanction ledger and the
+// content measures give, and refuse the shapes before them.
 const serverTime = '2026-12-20T00:00:00.000Z';
 const closedTime = '2026-12-21T00:00:00.000Z';
 
@@ -21,6 +21,9 @@ const receivedItem = {
   reason: 'FALSE_PROFILE',
   receivedAt: serverTime,
   status: 'RECEIVED',
+  reviewStartedAt: null,
+  closedAt: null,
+  outcome: null,
 } as const;
 
 const listOf = (item: Record<string, unknown>) => ({
@@ -41,8 +44,8 @@ const ledgerNotice = {
   createdAt: serverTime,
 } as const;
 
-describe('member report contract widening', () => {
-  it('신고 목록 항목은 단계 셋과 단계 시각·처리 결과 칸을 받고 지금 응답 모양도 그대로 받는다', () => {
+describe('member report contract', () => {
+  it('신고 목록 항목은 단계 셋과 단계 시각·처리 결과 칸을 받는다', () => {
     expect(reportListResponseSchema.parse(listOf(receivedItem)).items[0]).toEqual(receivedItem);
 
     for (const status of ['RECEIVED', 'IN_REVIEW', 'RESOLVED'] as const) {
@@ -62,13 +65,18 @@ describe('member report contract widening', () => {
         }),
       ).items[0],
     ).toMatchObject({ closedAt: closedTime, outcome: 'ACTION_TAKEN' });
-
-    expect(
-      reportListResponseSchema.parse(
-        listOf({ ...receivedItem, reviewStartedAt: null, closedAt: null, outcome: null }),
-      ).items[0],
-    ).toMatchObject({ outcome: null });
   });
+
+  it.each(['reviewStartedAt', 'closedAt', 'outcome'] as const)(
+    '신고 목록 항목은 %s 칸이 빠지면 거절한다',
+    (missing) => {
+      const item = Object.fromEntries(
+        Object.entries(receivedItem).filter(([name]) => name !== missing),
+      );
+
+      expect(reportListResponseSchema.safeParse(listOf(item)).success).toBe(false);
+    },
+  );
 
   it('신고 목록 항목은 모르는 단계, 운영 결과 DISMISSED, 운영 판단 칸을 거절한다', () => {
     for (const item of [
@@ -160,15 +168,11 @@ describe('member report contract widening', () => {
   });
 });
 
-describe('member enforcement notice contract widening', () => {
-  it('조치 고지는 지금 다섯 값과 장부·임시조치 값을 함께 받고 장부 id 모양을 받는다', () => {
+describe('member enforcement notice contract', () => {
+  it('조치 고지는 장부·임시조치 값과 장부 id 모양을 받는다', () => {
     for (const actionType of [
-      'WARNING',
-      'MATCHING_RESTRICTION',
-      'CHAT_RESTRICTION',
-      'ACCOUNT_RESTRICTION',
-      'CONTENT_VISIBILITY_RESTRICTION',
       'FEEDBACK',
+      'WARNING',
       'CONTENT_RESTRICTION',
       'SUSPENSION',
       'PERMANENT_BAN',
@@ -190,6 +194,18 @@ describe('member enforcement notice contract widening', () => {
         }),
       ).items[0]?.id,
     ).toBe('content-measure.measure-1');
+  });
+
+  it.each([
+    'MATCHING_RESTRICTION',
+    'CHAT_RESTRICTION',
+    'ACCOUNT_RESTRICTION',
+    'CONTENT_VISIBILITY_RESTRICTION',
+  ])('조치 고지는 장부가 쓰지 않는 옛 조치 이름 %s를 거절한다', (actionType) => {
+    expect(
+      enforcementNoticeListResponseSchema.safeParse(listOf({ ...ledgerNotice, actionType }))
+        .success,
+    ).toBe(false);
   });
 
   it('조치 고지는 모르는 조치 종류와 신고인·운영 판단 칸을 거절한다', () => {
