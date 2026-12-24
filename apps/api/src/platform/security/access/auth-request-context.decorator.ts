@@ -1,6 +1,6 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import { AUTH_RESTRICTED_SESSION_ACCEPTED } from '@repo/account-contract';
-import type { AuthRequestContext } from '../domain/auth-request-context.js';
+import type { AuthRequestContext } from './auth-request-context.js';
 
 /** Node lower-cases incoming header names; this is `AUTH_CLIENT_KIND_HEADER` as it arrives. */
 export const AUTH_CLIENT_KIND_REQUEST_HEADER = 'x-auth-client-kind';

@@ -26,9 +26,9 @@ import {
   AllowSyntheticAccount,
   Public,
   RequireCapability,
-} from '../auth/access/auth-access.decorator.js';
-import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
+} from '../platform/security/access/auth-access.decorator.js';
+import { CurrentUser } from '../platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
 import {
   parsePathParam,
   parseQueryObject,

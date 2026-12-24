@@ -13,16 +13,16 @@ import {
   AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
   type AuthAccessMode,
-} from './auth-access.decorator.js';
-import type { AuthCapability } from './auth-capability.js';
-import { resolveBearerAuthToken } from './auth-token.js';
+} from '../../platform/security/access/auth-access.decorator.js';
+import type { AuthCapability } from '../../platform/security/access/auth-capability.js';
+import { resolveBearerAuthToken } from '../../platform/security/access/auth-token.js';
 import { AuthActorContextResolver } from '../application/auth-actor-context.resolver.js';
-import type { AuthenticatedRequest } from '../application/auth-actor-context.types.js';
-import { hasAuthRequestContext } from '../domain/auth-request-context.js';
+import type { AuthenticatedRequest } from '../../platform/security/access/auth-actor-context.types.js';
+import { hasAuthRequestContext } from '../../platform/security/access/auth-request-context.js';
 import {
   resolveAuthRequestContext,
   type AuthHttpRequestMetadata,
-} from './auth-request-context.decorator.js';
+} from '../../platform/security/access/auth-request-context.decorator.js';
 
 @Injectable()
 export class AuthenticatedUserGuard implements CanActivate {

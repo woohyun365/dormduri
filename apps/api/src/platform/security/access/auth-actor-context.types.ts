@@ -1,5 +1,5 @@
 import type { Campus, Gender, UserAccountKind, UserAccountStatus } from '@repo/database/enums';
-import type { AuthCapability } from '../access/auth-capability.js';
+import type { AuthCapability } from './auth-capability.js';
 
 export interface AuthenticatedUserContext {
   id: string;

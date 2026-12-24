@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { findMemberContext } from '../../../members/context/member-context.reader.js';
 import type { BlockListResponse, ListBlocksQuery } from '@repo/shared/social-safety/block';
-import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { currentSeasonParticipantSelect } from '../../../season-participants/participants/season-participant-records.js';
 import { BlockPresenter, type BlockListItemView } from '../presenters/block.presenter.js';

@@ -1,8 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import type {
-  AuthenticatedRequest,
-  AuthenticatedUserContext,
-} from '../application/auth-actor-context.types.js';
+import type { AuthenticatedRequest, AuthenticatedUserContext } from './auth-actor-context.types.js';
 import { resolveBearerAuthToken } from './auth-token.js';
 
 interface CurrentUserOptions {

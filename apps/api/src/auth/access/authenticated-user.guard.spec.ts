@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, UnauthorizedException, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { AUTH_CAPABILITIES } from './auth-capability.js';
+import { AUTH_CAPABILITIES } from '../../platform/security/access/auth-capability.js';
 import {
   AllowPendingReconsent,
   AllowRestrictedAccount,
@@ -9,9 +9,9 @@ import {
   OptionalAuth,
   Public,
   RequireCapability,
-} from './auth-access.decorator.js';
-import { CurrentUser } from './authenticated-user.decorator.js';
-import type { AuthenticatedRequest } from '../application/auth-actor-context.types.js';
+} from '../../platform/security/access/auth-access.decorator.js';
+import { CurrentUser } from '../../platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedRequest } from '../../platform/security/access/auth-actor-context.types.js';
 import { AuthenticatedUserGuard } from './authenticated-user.guard.js';
 
 class GuardFixtureController {

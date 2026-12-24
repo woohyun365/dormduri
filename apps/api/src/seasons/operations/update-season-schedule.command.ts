@@ -1,6 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import type { UpdateSeasonScheduleRequest } from '@repo/shared/season/operations';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import type { Campus } from '@repo/database/enums';
 import { SeasonOperationAuditAction } from '@repo/database/enums';
 import { seasonsErrors } from '../errors/seasons.errors.js';

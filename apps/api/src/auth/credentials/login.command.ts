@@ -13,7 +13,10 @@ import {
   AuthSecurityEventService,
   recordAuthSecurityEventSafely,
 } from '../security-events/auth-security-event.service.js';
-import { hasAuthRequestContext, type AuthRequestContext } from '../domain/auth-request-context.js';
+import {
+  hasAuthRequestContext,
+  type AuthRequestContext,
+} from '../../platform/security/access/auth-request-context.js';
 import { parseLoginPasswordInput } from '@repo/account-contract';
 import { isPasswordHashCapacityUnavailableError } from './password-hashing/password-hash-admission.service.js';
 import { authFailures } from '../errors/auth-failures.js';
