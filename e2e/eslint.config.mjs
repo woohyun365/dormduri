@@ -22,7 +22,12 @@ const appDynamicImportSyntax = {
 };
 
 export default defineConfig([
-  globalIgnores(['playwright-report/**', 'test-results/**', 'playwright/**']),
+  globalIgnores([
+    'playwright-report/**',
+    'test-results/**',
+    'test-results-ops/**',
+    'playwright/**',
+  ]),
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   ...base,

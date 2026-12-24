@@ -39,6 +39,7 @@ apps/backoffice-web/playwright-report/
 apps/backoffice-web/test-results/
 e2e/playwright-report/
 e2e/test-results/
+e2e/test-results-ops/
 e2e/playwright/.auth/
 apps/web/storybook-static/
 apps/backoffice-web/storybook-static/
