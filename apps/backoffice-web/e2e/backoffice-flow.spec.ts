@@ -1203,6 +1203,30 @@ test("a member taken away by an ended session does not come back with the browse
   await page.close();
 });
 
+test("a member read before the login page does not come back with the browser's back", async () => {
+  const member = await createMember('하늘고래');
+  const { context } = caseOperator!;
+  const cookies = await context.cookies();
+  const page = await context.newPage();
+  await page.goto(`/users/${member.id}?purpose=SUPPORT_HANDLING`);
+  const main = page.getByRole('main');
+  await expect(main).toContainText(member.email);
+  // A logout in another window: this one learns it from the next page, which is the login.
+  await context.clearCookies();
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '인증 사건', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/login$/u);
+  await expect(page.getByRole('heading', { name: '백오피스 로그인' })).toBeVisible();
+  await page.goBack();
+  await expect(main.getByText('접속이 끝나 회원 정보를 지웠습니다.')).toBeVisible();
+  await expect(main).not.toContainText(member.email);
+  expect(await recordedMemberViews(member)).toBe(1);
+  await page.close();
+  await context.addCookies(cookies);
+});
+
 test('the content operator has neither the member pages nor their calls', async ({ browser }) => {
   contentOperator = await addOperator(
     browser,

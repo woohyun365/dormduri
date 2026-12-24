@@ -97,7 +97,7 @@
 - `(console)` route group의 [`ConsoleShell`](../screens/console/ConsoleShell.tsx)(server)이 session의 menu 묶음·사용자·로그아웃·끝난
   접속 안내를 client [`ConsoleFrame`](../screens/console/ConsoleFrame.tsx)에 넘깁니다. 셸 부품은 `src/screens/console/`에 둡니다.
 - menu 묶음은 [`navigation.ts`](../screens/console/navigation.ts)의 `NAVIGATION` 한 곳입니다: 홈 / 운영자 관리(운영자 계정, 권한
-  요청) / 법적 문서(문서 판, 초안, 게시 요청) / 콘텐츠(공지, FAQ) / 사건 처리(문의, 회원 찾기, 인증 사건, 금칙어 사전, 닉네임 검토) / 보존 정보(대상 찾기, 열람 요청) / 감사(감사 기록) /
+  요청) / 법적 문서(문서 판, 초안, 게시 요청) / 콘텐츠(공지, FAQ) / 사건 처리(문의, 회원 찾기, 인증 사건, 금칙어 사전, 닉네임 검토) / 보존 정보(대상 찾기, 열람 요청, 보존 목록) / 감사(감사 기록) /
   내 설정(내 보안 설정). 항목마다 보이는 데 필요한 권한(`anyOf`)이
   있고, 권한이 없는 항목과 비게 된 묶음은 숨깁니다. 숨김은 편의이고 권한은 server와 API가 정합니다. 새 화면은 업무가 맞는 묶음에 항목
   하나를 더하고, 맞는 묶음이 없을 때만 묶음을 더합니다.

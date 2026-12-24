@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { SESSION_ACTIVITY_EVENT, SESSION_CLOSED_EVENT } from '@/client/bff-client';
 import {
+  leaveShell,
   showSessionEnd,
   shownSessionEnd,
   useSessionEnd,
@@ -96,8 +97,8 @@ export function SessionEndNotice({
     };
   }, [idleRemainingMs, absoluteRemainingMs]);
 
-  // The login page and the next shell start without an end.
-  useEffect(() => () => showSessionEnd(null), []);
+  // Every way out of the console takes the shell away, so what must not come back ends here too.
+  useEffect(() => leaveShell, []);
 
   useEffect(() => {
     if (firstNavigation.current) {

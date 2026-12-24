@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { showSessionEnd } from '@/client/session-end';
+import { leaveShell, showSessionEnd } from '@/client/session-end';
 import { takeClosedReview } from '@/screens/moderation/closed-reviews';
 import { reviewDismissed } from '@/ui/__stories__/moderation-fixtures';
 import {
@@ -238,6 +238,18 @@ describe('MemberScreen', () => {
     act(() => showSessionEnd(null));
     first.unmount();
 
+    const back = show({ readId });
+    expect(document.body).not.toHaveTextContent(MEMBER_EMAIL);
+    expect(screen.getByRole('status')).toHaveTextContent('접속이 끝나 회원 정보를 지웠습니다.');
+    back.unmount();
+    show();
+    expect(document.body).toHaveTextContent(MEMBER_EMAIL);
+  });
+
+  it('shows a read from before the login page no more, whatever ended the session', () => {
+    const readId = crypto.randomUUID();
+    show({ readId }).unmount();
+    leaveShell();
     const back = show({ readId });
     expect(document.body).not.toHaveTextContent(MEMBER_EMAIL);
     expect(screen.getByRole('status')).toHaveTextContent('접속이 끝나 회원 정보를 지웠습니다.');
