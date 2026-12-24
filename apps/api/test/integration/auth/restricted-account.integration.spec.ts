@@ -1,6 +1,16 @@
+import { RequestMethod } from '@nestjs/common';
+import {
+  AUTH_RESTRICTED_SESSION_ACCEPTED,
+  AUTH_RESTRICTED_SESSION_HEADER,
+} from '@repo/account-contract';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { CurrentSessionQuery } from '../../../src/auth/sessions/current-session.query.js';
 import { PrometheusRegistryService } from '../../../src/platform/observability/metrics/prometheus-registry.service.js';
+import {
+  expectedRoutes,
+  restrictedAccountAllowedRoutes,
+} from '../../architecture/security/auth-access-route-matrix.fixture.js';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 import { createAuthHttpBoundary } from './auth-http-boundary.fixture.js';
 import { createSessionHttp, SESSION_PASSWORD, type SignedIn } from './session-http.fixture.js';
@@ -15,8 +25,9 @@ const RESTRICTIONS: readonly { name: string; restriction: Restriction }[] = [
   { name: 'banned', restriction: { status: 'BANNED', until: 'none' } },
 ];
 
-// Suspended and banned accounts (authentication AU-R40·AU-R46, catalog VL-25): sign-in answers the restriction only to
-// the right password, and the account's sessions stop at session check, renewal and protected routes while the
+// Suspended and banned accounts (authentication AU-R40·AU-R46, catalog VL-25) for a client that does not say it takes a
+// restricted session; the last group is the client that does (AU-R164). Sign-in answers the restriction only to the
+// right password, and the account's sessions stop at session check, renewal and protected routes while the
 // suspension lasts by the database clock. The sessions are refused as they are read, not revoked; only an old renewal
 // token presented meanwhile is reuse and revokes its session (AU-R45).
 describe('Restricted account HTTP boundaries', () => {
@@ -236,4 +247,238 @@ describe('Restricted account HTTP boundaries', () => {
       ).toBe(1);
     },
   );
+
+  // A client that names the restricted session header gets a session that reaches the allowed routes alone (AU-R164).
+  describe('with a client that takes a restricted session', () => {
+    const accepting = (call: request.Test) =>
+      call.set(AUTH_RESTRICTED_SESSION_HEADER, AUTH_RESTRICTED_SESSION_ACCEPTED);
+
+    async function signInRestricted(email: string): Promise<SignedIn> {
+      const response = await accepting(login(email, SESSION_PASSWORD)).expect(200);
+      const body = response.body as { success: boolean; accessToken: string; renewalToken: string };
+      expect(body.success, JSON.stringify(body)).toBe(true);
+      return {
+        accessToken: body.accessToken,
+        renewalToken: body.renewalToken,
+        sessionId: body.accessToken.split('.')[1]!,
+      };
+    }
+
+    function restrictionBody(status: Restriction['status'], suspendedUntil: Date | null) {
+      return status === 'BANNED'
+        ? { status: 'BANNED' }
+        : { status: 'SUSPENDED', suspendedUntil: suspendedUntil?.toISOString() ?? null };
+    }
+
+    const sessionView = async (accessToken: string) =>
+      (await accepting(sessions.currentSession(accessToken)).expect(200)).body as Record<
+        string,
+        unknown
+      >;
+
+    const revokedSessions = (userId: string) =>
+      suite.prisma.authSession.count({ where: { userId, revokedAt: { not: null } } });
+
+    it.each(RESTRICTIONS)(
+      'signs in an account $name with the restriction, and another client cannot use that session',
+      async ({ restriction }) => {
+        const email = `taking-${restriction.status.toLowerCase()}-${restriction.until}@kangwon.ac.kr`;
+        await sessions.createAccount(email);
+        const account = await restrict(email, restriction.status, restriction.until);
+        const expected = restrictionBody(restriction.status, account.suspendedUntil);
+        const before = await restrictedLogins();
+
+        const { body } = (await accepting(login(email, SESSION_PASSWORD)).expect(200)) as {
+          body: SignedIn & { success: boolean };
+        };
+
+        expect(body).toMatchObject({ success: true, user: { id: account.id } });
+        expect(body).toHaveProperty('restriction', expected);
+        expect(body).not.toHaveProperty('reconsentRequired');
+        expect(await sessionView(body.accessToken)).toMatchObject({
+          authenticated: true,
+          user: { id: account.id },
+          restriction: expected,
+        });
+        expect(await restrictedLogins()).toBe(before + 1);
+        expect(
+          await suite.prisma.authSecurityEvent.findMany({
+            where: { targetUserId: account.id, type: { in: ['LOGIN_SUCCESS', 'LOGIN_FAILURE'] } },
+            select: { type: true, metadata: true },
+          }),
+        ).toEqual([
+          {
+            type: 'LOGIN_SUCCESS',
+            metadata: { rememberMe: false, accountStatus: restriction.status },
+          },
+        ]);
+
+        // The session is not a way around the refusal: without the header it reads as signed out and stays.
+        await expectSessionRefused({ ...body, sessionId: body.accessToken.split('.')[1]! });
+        expect(await revokedSessions(account.id)).toBe(0);
+      },
+    );
+
+    it('takes no other value of the header, and a wrong password says nothing of the restriction', async () => {
+      const email = 'taking-value@kangwon.ac.kr';
+      await sessions.createAccount(email);
+      await restrict(email, 'SUSPENDED', 'future');
+
+      for (const value of ['true', '0']) {
+        const refused = await login(email, SESSION_PASSWORD)
+          .set(AUTH_RESTRICTED_SESSION_HEADER, value)
+          .expect(200);
+        expect(refused.body, value).toMatchObject({
+          success: false,
+          code: 'AUTH_ACCOUNT_RESTRICTED',
+        });
+      }
+      const wrong = await accepting(login(email, 'Wrong2468pass')).expect(200);
+      expect(wrong.body).toMatchObject({ success: false, code: 'AUTH_INVALID_CREDENTIALS' });
+      expect(wrong.body).not.toHaveProperty('restriction');
+    });
+
+    it.each(RESTRICTIONS)(
+      'reaches the allowed routes and no other on an account $name',
+      async ({ restriction }) => {
+        const email = `taking-routes-${restriction.status.toLowerCase()}-${restriction.until}@kangwon.ac.kr`;
+        await sessions.createAccount(email);
+        await restrict(email, restriction.status, restriction.until);
+        const { accessToken } = await signInRestricted(email);
+        const routes = expectedRoutes
+          .filter((route) => route.access !== 'public')
+          .map((route) => ({
+            name: `${RequestMethod[route.method]} ${route.path}`,
+            method: RequestMethod[route.method].toLowerCase() as 'get' | 'post' | 'patch',
+            url: `/${route.path.replace(/:\w+/gu, 'unknown-id')}`,
+          }))
+          // Signing out ends the session, so it is asked last.
+          .sort((a, b) => Number(a.url === '/auth/logout') - Number(b.url === '/auth/logout'));
+        const reached: string[] = [];
+
+        for (const { name, method, url } of routes) {
+          auth.resetThrottles();
+          const call = accepting(request(sessions.server())[method](url)).set(
+            'Authorization',
+            `Bearer ${accessToken}`,
+          );
+          const response = await (method === 'get' ? call : call.send({}));
+          if (response.status === 403) {
+            expect(response.body, name).toMatchObject({ code: 'AUTH_ACCOUNT_RESTRICTED' });
+          } else {
+            expect([200, 201, 204, 400, 404], `${name} ${response.status}`).toContain(
+              response.status,
+            );
+            reached.push(name);
+          }
+        }
+
+        expect(reached.sort()).toEqual([...restrictedAccountAllowedRoutes].sort());
+        expect(await sessions.sessionState(accessToken)).not.toBe('authenticated');
+      },
+    );
+
+    it.each(RESTRICTIONS)(
+      'renews on an account $name, answers the token before as stale and reuse as reuse',
+      async ({ restriction }) => {
+        const email = `taking-renew-${restriction.status.toLowerCase()}-${restriction.until}@kangwon.ac.kr`;
+        await sessions.createAccount(email);
+        const account = await restrict(email, restriction.status, restriction.until);
+        const signedIn = await signInRestricted(email);
+        const renew = async (token: string) =>
+          (await accepting(sessions.renew(token)).expect(200)).body as Record<string, unknown>;
+        const setPreviousTokenValidUntil = (validUntil: string) =>
+          auth.adminQuery(
+            `UPDATE "AuthSession" SET "previousRefreshTokenValidUntil" = ${validUntil} WHERE "id" = $1`,
+            [signedIn.sessionId],
+          );
+
+        const renewed = await renew(signedIn.renewalToken);
+        expect(renewed).toMatchObject({ success: true });
+        expect(await sessionView(renewed.accessToken as string)).toHaveProperty(
+          'restriction',
+          restrictionBody(restriction.status, account.suspendedUntil),
+        );
+
+        await setPreviousTokenValidUntil(`now() + interval '1 hour'`);
+        expect(await renew(signedIn.renewalToken)).toMatchObject({
+          success: false,
+          code: 'AUTH_SESSION_RENEWAL_STALE',
+        });
+        expect(await revokedSessions(account.id)).toBe(0);
+
+        await setPreviousTokenValidUntil(`now() - interval '1 second'`);
+        expect(await renew(signedIn.renewalToken)).toMatchObject({
+          success: false,
+          code: 'AUTH_SESSION_RENEWAL_REUSED',
+        });
+        expect(await revokedSessions(account.id)).toBe(1);
+      },
+    );
+
+    it('narrows a session opened before the restriction and widens it again once the restriction ends', async () => {
+      const email = 'taking-before@kangwon.ac.kr';
+      await sessions.createAccount(email);
+      const { accessToken, sessionId } = await sessions.signIn(email);
+      const listSessions = () => accepting(sessions.listSessions(accessToken));
+      const realtimeActor = () =>
+        suite.app.get(CurrentSessionQuery, { strict: false }).resolveSessionActorContext(sessionId);
+      await listSessions().expect(200);
+      expect(await realtimeActor()).not.toBeNull();
+
+      const account = await restrict(email, 'SUSPENDED', 'future');
+
+      expect(await sessionView(accessToken)).toHaveProperty(
+        'restriction',
+        restrictionBody('SUSPENDED', account.suspendedUntil),
+      );
+      expect((await listSessions().expect(403)).body).toMatchObject({
+        code: 'AUTH_ACCOUNT_RESTRICTED',
+      });
+      // A realtime ticket issued before the restriction opens no connection.
+      expect(await realtimeActor()).toBeNull();
+
+      // The end time passes by the database clock while the row still says suspended.
+      await restrict(email, 'SUSPENDED', 'past');
+      const open = await sessionView(accessToken);
+      expect(open).toMatchObject({ authenticated: true });
+      expect(open).not.toHaveProperty('restriction');
+      await listSessions().expect(200);
+      expect(await realtimeActor()).not.toBeNull();
+    });
+
+    it('does not ask a restricted member for reconsent, and reads the gate again after the restriction', async () => {
+      const email = 'taking-reconsent@kangwon.ac.kr';
+      await sessions.createAccount(email);
+      const { accessToken, sessionId } = await sessions.signIn(email);
+      // The gate stands on the session and is due to be read again; no version asks here, so a read clears it.
+      const owe = () =>
+        auth.adminQuery(
+          `UPDATE "AuthSession" SET "reconsentRequired" = true, "reconsentCheckAt" = now() - interval '1 minute'
+           WHERE "id" = $1`,
+          [sessionId],
+        );
+      const stored = () =>
+        suite.prisma.authSession.findUniqueOrThrow({
+          where: { id: sessionId },
+          select: { reconsentRequired: true },
+        });
+      expect(await owe()).toBe(1);
+      await restrict(email, 'BANNED', 'none');
+
+      const restricted = await sessionView(accessToken);
+      expect(restricted).toHaveProperty('restriction', { status: 'BANNED' });
+      expect(restricted).not.toHaveProperty('reconsentRequired');
+      await accepting(
+        request(sessions.server())
+          .get('/api/support/tickets')
+          .set('Authorization', `Bearer ${accessToken}`),
+      ).expect(200);
+      expect(await stored()).toEqual({ reconsentRequired: true });
+
+      await restrict(email, 'ACTIVE', 'none');
+      expect(await sessionView(accessToken)).not.toHaveProperty('reconsentRequired');
+      expect(await stored()).toEqual({ reconsentRequired: false });
+    });
+  });
 });

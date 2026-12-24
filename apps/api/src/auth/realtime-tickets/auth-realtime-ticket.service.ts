@@ -16,9 +16,9 @@ const AUTH_REALTIME_TICKET_BYTES = 32;
 /**
  * One-time realtime connection tickets (realtime platform plan D-RT3). Issue binds a random ticket to the signed-in
  * session in the database, so any API instance can consume it. Only its sha256 hash is stored; the access token is
- * not. Consumption deletes the row once before it expires and judges the session like the HTTP guard without the
- * access token: a revoked or expired session, a deleted, suspended or banned account and a member who owes reconsent
- * are refused. It is the platform ticket consumer port AuthModule binds for every namespace.
+ * not. Consumption deletes the row once before it expires and judges the session by the session rules of the HTTP
+ * guard without the access token: a revoked or expired session, a deleted, suspended or banned account and a member who
+ * owes reconsent are refused. It is the platform ticket consumer port AuthModule binds for every namespace.
  */
 @Injectable()
 export class AuthRealtimeTicketService implements RealtimeTicketConsumerPort {

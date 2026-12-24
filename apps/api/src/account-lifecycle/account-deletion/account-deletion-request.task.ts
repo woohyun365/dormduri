@@ -50,7 +50,7 @@ const accountSelect = {
 type AccountState = AccountRestrictionState & { readonly deletedAt: Date | null };
 
 /**
- * Withdraws the accounts of restricted members who asked by mail, from the requests the backoffice left
+ * Withdraws the accounts of restricted members who asked in a ticket or by mail, from the requests the backoffice left
  * (docs/policies/incident-enforcement.md IE-R8). A member registered in the current season is taken out of it first, in
  * the user API's own role; the withdrawal follows in the retention_worker transaction. A request that cannot be done
  * keeps the reason for the operator and is not tried again: another request makes another row, and this task only

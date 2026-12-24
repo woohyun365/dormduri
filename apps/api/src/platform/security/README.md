@@ -8,7 +8,7 @@ Product domains may import these helpers when they need stable serialization or 
 
 - `opaque-hmac-token.ts`: HMAC-backed opaque token creation/verification primitive.
 - `stable-json.ts`: stable JSON serialization helper for signed payloads.
-- `access/`: route auth access declarations. `@Public()`, `@OptionalAuth()`, `@RequireCapability()`, `@AllowPendingReconsent()`, `@AllowSyntheticAccount()`, `@CurrentUser()`, `@AuthRequestMetadata()`, the capability list, bearer token parsing and the actor types.
+- `access/`: route auth access declarations. `@Public()`, `@OptionalAuth()`, `@RequireCapability()`, `@AllowPendingReconsent()`, `@AllowRestrictedAccount()`, `@AllowSyntheticAccount()`, `@CurrentUser()`, `@AuthRequestMetadata()`, the capability list, bearer token parsing and the actor types.
 
 ## Directory responsibilities
 

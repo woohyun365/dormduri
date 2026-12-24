@@ -369,6 +369,32 @@ describe('login command', () => {
       });
     });
 
+    it('opens a session that carries the restriction for a client that takes one (AU-R164)', async () => {
+      const suspendedUntil = new Date('2026-12-15T03:00:00.000Z');
+      userSeed.mockResolvedValue(await restrictedSeed('SUSPENDED', suspendedUntil));
+
+      await expect(
+        login(deps as never, 'restricted@kangwon.ac.kr', 'Pass1234', false, {
+          requestIp: '127.0.0.1',
+          userAgent: 'vitest',
+          acceptsRestrictedSession: true,
+        }),
+      ).resolves.toMatchObject({
+        success: true,
+        accessToken: 'token',
+        restriction: { status: 'SUSPENDED', suspendedUntil: '2026-12-15T03:00:00.000Z' },
+      });
+
+      expect(sessionService.issueAuthResult).toHaveBeenCalledTimes(1);
+      expect(loginMetrics.recordAttempt).toHaveBeenCalledExactlyOnceWith('restricted');
+      expect(securityEvents.recordSafely).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          type: 'LOGIN_SUCCESS',
+          metadata: { rememberMe: false, accountStatus: 'SUSPENDED' },
+        }),
+      );
+    });
+
     it('answers a ban without an end time whatever end time the row carries', async () => {
       userSeed.mockResolvedValue(
         await restrictedSeed('BANNED', new Date('2026-12-15T03:00:00.000Z')),

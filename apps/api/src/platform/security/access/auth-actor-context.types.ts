@@ -1,4 +1,4 @@
-import type { Campus, Gender, UserAccountKind } from '@repo/database/enums';
+import type { Campus, Gender, UserAccountKind, UserAccountStatus } from '@repo/database/enums';
 import type { AuthCapability } from './auth-capability.js';
 
 export interface AuthenticatedUserContext {
@@ -10,6 +10,8 @@ export interface AuthenticatedUserContext {
   actorId?: string;
   capabilities?: readonly AuthCapability[];
   accountKind?: UserAccountKind;
+  /** Set while the account is suspended or banned: the guard keeps the actor to the routes marked for it (AU-R164). */
+  restriction?: Exclude<UserAccountStatus, 'ACTIVE'>;
 }
 
 export interface ResolvedAuthActorContext extends AuthenticatedUserContext {

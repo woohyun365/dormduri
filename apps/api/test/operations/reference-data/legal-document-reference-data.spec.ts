@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import {
   LegalDocumentKind,
@@ -66,6 +67,8 @@ const FIRST_REVISION_DRAFT_FILES = {
 const PRIVACY_SECOND_REVISION_DRAFT_FILE = 'privacy-policy-second-revision.draft.json';
 const PRIVACY_THIRD_REVISION_DRAFT_FILE = 'privacy-policy-third-revision.draft.json';
 const PRIVACY_FOURTH_REVISION_DRAFT_FILE = 'privacy-policy-fourth-revision.draft.json';
+// The terms of service revision that adds the steps of a restriction and the appeal procedure (Article 8-2, #1489).
+const TERMS_SECOND_REVISION_DRAFT_FILE = 'terms-of-service-second-revision.draft.json';
 
 function readDraftFile(file: string): Record<string, unknown> {
   // The backoffice import file itself: plain JSON, not a module export.
@@ -215,6 +218,7 @@ describe('legal document reference seed data', () => {
       'privacy-policy-second-revision.draft.json',
       'privacy-policy-third-revision.draft.json',
       'terms-of-service-first-revision.draft.json',
+      'terms-of-service-second-revision.draft.json',
       'version-seed-rows.json',
     ]);
     const list = JSON.parse(
@@ -231,6 +235,7 @@ describe('legal document reference seed data', () => {
         PRIVACY_SECOND_REVISION_DRAFT_FILE,
         PRIVACY_THIRD_REVISION_DRAFT_FILE,
         PRIVACY_FOURTH_REVISION_DRAFT_FILE,
+        TERMS_SECOND_REVISION_DRAFT_FILE,
         'version-seed-rows.json',
       ].sort(),
     ).toEqual(files);
@@ -793,6 +798,53 @@ describe('legal document reference seed data', () => {
     expect(articleText).toContain('다시 동의를 받고');
     expect(articleText).toContain('동의한 것으로 보지 않습니다');
     expect(articleText).not.toContain('요청할 수 있습니다');
+  });
+
+  it('약관 둘째 개정 초안은 첫 개정에서 제8조의 이의 항목을 고치고 제8조의2를 더한 중대 고지·재동의 초안이다', () => {
+    type Section = { type: string; text?: string; items?: string[] };
+    const first = readFirstRevisionDraft('TERMS_OF_SERVICE');
+    const second = readDraftFile(TERMS_SECOND_REVISION_DRAFT_FILE);
+
+    expect(requireSharedSchema('legalDocumentDraftImportSchema').safeParse(second).success).toBe(
+      true,
+    );
+    // A change against the member's interest is a significant one and asks again (LB-R10, LB-R11).
+    expect(second).toMatchObject({
+      kind: LegalDocumentKind.TERMS_OF_SERVICE,
+      noticeClass: 'SIGNIFICANT',
+      consentRequired: true,
+    });
+    expect('id' in second).toBe(false);
+    expect(
+      String(second.proposedEffectiveDate) >= addDaysToKey(String(first.proposedEffectiveDate), 30),
+    ).toBe(true);
+    expect([second.title, second.summaryItems]).toEqual([first.title, first.summaryItems]);
+
+    const firstSections = first.sections as Section[];
+    const secondSections = second.sections as Section[];
+    const added = secondSections.findIndex(
+      ({ text }) => text === '제8조의2(이용 제한과 이의 신청)',
+    );
+    expect(secondSections[added - 2]?.text).toBe('제8조(신고, 차단 및 운영 조치)');
+    const kept = secondSections.filter((_, index) => index !== added && index !== added + 1);
+    expect(kept).toHaveLength(firstSections.length);
+    const changed = kept.flatMap((section, index) =>
+      isDeepStrictEqual(section, firstSections[index]) ? [] : [index],
+    );
+    expect(changed).toEqual([added - 1]);
+    const [before, after] = [firstSections[added - 1]?.items, kept[added - 1]?.items];
+    expect(after).toHaveLength(before?.length ?? 0);
+    expect(after?.filter((item, index) => item !== before?.[index])).toEqual([
+      '신고 처리 결과에 이의가 있는 회원은 서비스 내 문의 경로에서 이의를 신청할 수 있습니다. 제재와 임시 제한에 대한 이의는 제8조의2를 따릅니다.',
+    ]);
+
+    const article = secondSections[added + 1]?.items ?? [];
+    expect(article).toHaveLength(6);
+    expect(article.join('\n')).toContain('조치마다 한 번 이의를 신청할 수 있습니다');
+    expect(article.join('\n')).toContain('7일 안에 다시 검토한 결과를 알리며');
+    expect(flattenText(second).join('\n')).not.toMatch(
+      /<\/?[a-z]|Phase|plan|issue|#\d+|session|ticket/iu,
+    );
   });
 
   it('seed copy는 raw HTML/script와 plan-dependent 표현을 포함하지 않는다', () => {

@@ -4,6 +4,7 @@ import { Reflector } from '@nestjs/core';
 import { AUTH_CAPABILITIES } from '../../platform/security/access/auth-capability.js';
 import {
   AllowPendingReconsent,
+  AllowRestrictedAccount,
   AllowSyntheticAccount,
   OptionalAuth,
   Public,
@@ -46,6 +47,17 @@ class GuardFixtureController {
   @AllowPendingReconsent()
   optionalReconsentAllowedRoute(this: void) {
     return 'optional-reconsent-allowed';
+  }
+
+  @AllowRestrictedAccount()
+  restrictedAllowedRoute(this: void) {
+    return 'restricted-allowed';
+  }
+
+  @OptionalAuth()
+  @AllowRestrictedAccount()
+  optionalRestrictedAllowedRoute(this: void) {
+    return 'optional-restricted-allowed';
   }
 
   @AllowSyntheticAccount()
@@ -308,6 +320,73 @@ describe('AuthenticatedUserGuard access metadata', () => {
         guard.canActivate(makeExecutionContext('publicRoute', withToken())),
       ).resolves.toBe(true);
       expect(authSessionService.resolveCurrentUserContext).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('restricted account gate', () => {
+    const restricted = { ...actorContext, reconsentRequired: false, restriction: 'SUSPENDED' };
+    const withToken = () => ({ headers: { authorization: 'Bearer opaque-token' } });
+
+    async function refusalCode(handler: keyof GuardFixtureController, request = withToken()) {
+      const error: unknown = await guard.canActivate(makeExecutionContext(handler, request)).then(
+        () => null,
+        (rejected: unknown) => rejected,
+      );
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect(request).not.toHaveProperty('authUser');
+      return ((error as ForbiddenException).getResponse() as { code: string }).code;
+    }
+
+    it.each(['SUSPENDED', 'BANNED'])(
+      'refuses a %s member on every session route without the mark, optional ones included',
+      async (restriction) => {
+        authSessionService.resolveCurrentUserContext.mockResolvedValue({
+          ...restricted,
+          restriction,
+        });
+
+        for (const handler of [
+          'protectedRoute',
+          'updateSelfRoute',
+          'optionalRoute',
+          'reconsentAllowedRoute',
+        ] as const) {
+          await expect(refusalCode(handler), handler).resolves.toBe('AUTH_ACCOUNT_RESTRICTED');
+        }
+      },
+    );
+
+    it('lets that member through the marked routes, before the reconsent gate is asked', async () => {
+      const owing = { ...restricted, reconsentRequired: true };
+      authSessionService.resolveCurrentUserContext.mockResolvedValue(owing);
+
+      for (const handler of ['restrictedAllowedRoute', 'optionalRestrictedAllowedRoute'] as const) {
+        const request = withToken();
+        await expect(guard.canActivate(makeExecutionContext(handler, request))).resolves.toBe(true);
+        expect(request).toHaveProperty('authUser', owing);
+      }
+      await expect(refusalCode('protectedRoute')).resolves.toBe('AUTH_ACCOUNT_RESTRICTED');
+
+      // The mark opens nothing for a member who only owes reconsent.
+      authSessionService.resolveCurrentUserContext.mockResolvedValue({
+        ...actorContext,
+        reconsentRequired: true,
+      });
+      await expect(refusalCode('restrictedAllowedRoute')).resolves.toBe('AUTH_RECONSENT_REQUIRED');
+    });
+
+    it('refuses a synthetic account as synthetic first, whatever its state', async () => {
+      authSessionService.resolveCurrentUserContext.mockResolvedValue({
+        ...restricted,
+        accountKind: 'SYNTHETIC_UNATTENDED',
+      });
+
+      for (const handler of ['restrictedAllowedRoute', 'protectedRoute'] as const) {
+        await expect(refusalCode(handler), handler).resolves.toBe(
+          'AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED',
+        );
+      }
+      await expect(refusalCode('syntheticAllowedRoute')).resolves.toBe('AUTH_ACCOUNT_RESTRICTED');
     });
   });
 

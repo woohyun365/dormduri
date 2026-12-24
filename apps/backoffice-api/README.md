@@ -497,7 +497,8 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
   - 탈퇴한 회원의 조치는 취소와 복원만 된다. 계정과 알림은 건드리지 않고 `SafetyRetentionRequest` 행으로 보존과 재가입 제한을 다시 정하게 한다.
 - 회원 알림: 취소와 복원은 `ENFORCEMENT_LIFTED`를 남긴다. 변경은 새 조치의 고지를 남기고, 그 변경으로 계정을 다시 쓸 수 있게 됐으면 `ENFORCEMENT_LIFTED`도 남긴다.
   메일은 계정을 다시 쓸 수 있게 됐을 때만 간다(`NI-R17`).
-- 탈퇴 실행: 회원이 메일을 보낸 주소가 그 계정의 학교 메일일 때만 받고, 주소는 저장·감사·log에 남기지 않는다. 이 API는 요청 행만 쓰고, 사용자 API의 정리 작업이
+- 탈퇴 실행: 근거는 `ticketId`와 `email` 가운데 하나다. `ticketId`는 그 회원이 로그인해 보낸 탈퇴 요청 문의이고 해결되거나 닫히지 않았을 때만 받는다(`@repo/support-data-access`의
+  `isOpenSupportTicket`). `email`은 회원이 메일을 보낸 주소이고 그 계정의 학교 메일일 때만 받으며, 저장·감사·log에 남기지 않는다. 이 API는 요청 행만 쓰고, 사용자 API의 정리 작업이
   시즌 참여를 철회한 뒤 탈퇴시킨다([account-lifecycle README](../api/src/account-lifecycle/README.md)). 처리하지 못한 이유와 시각은 이력에 보인다. 기다리는 요청이 있으면 `conflict`다.
 - 함께 쓰는 함수: `applySanctionRevocation`·`applySanctionReplacement`·`applyContentRestoration`(`sanction-commands.ts`)은 감사 행을 쓴 transaction 안에서 불리고 알림을 쓰지 않고
   돌려준다. 다른 결정이 자기 transaction에서 부르고 자기 알림과 함께 쓴다.

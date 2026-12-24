@@ -65,9 +65,9 @@
   닫힌 문의의 답변·해결·닫기와 이미 해결된 문의의 해결도 같은 거절이다. 해결된 문의에 더 답하거나 그 문의를 닫는 것은 된다.
 - 운영자가 문의를 연 뒤 회원이 글을 썼거나 다른 운영자가 처리했으면 답변·해결·닫기를 거절하고, 바뀐 내용을 보인 뒤 다시 보내게 한다.
   운영자가 읽지 않은 글 뒤에 답변이 붙거나 문의가 닫히지 않게 한다.
-- 해결되거나 추가 정보를 요청한 뒤 14일 동안 회원 글이 없는 문의는 저절로 닫힌다. 다시 답하면 14일을 새로 센다. 운영자의 답을 기다리는
-  문의(`OPEN`·`WAITING_OPERATOR`)는 저절로 닫히지 않는다. 저절로 닫힐 때는 알림을 보내지 않는다([notification-inbox.md](./notification-inbox.md)
-  NI-R13).
+- 해결되거나 추가 정보를 요청한 뒤 14일 동안 회원 글이 없는 문의는 저절로 닫힌다. 다만 추가 정보를 요청한 이의는 저절로 닫지 않고,
+  운영자가 있는 자료로 결정해 끝낸다. 다시 답하면 14일을 새로 센다. 운영자의 답을 기다리는 문의(`OPEN`·`WAITING_OPERATOR`)는 저절로
+  닫히지 않는다. 저절로 닫힐 때는 알림을 보내지 않는다([notification-inbox.md](./notification-inbox.md) NI-R13).
 - 닫힌 문의는 다시 열 수 없다. 보관 기간은 닫힌 때부터 세고, 해결된 뒤 저절로 닫힌 문의는 해결된 때부터 센다
   ([data-retention.md](./data-retention.md) #8).
 
@@ -81,14 +81,19 @@
 시각으로 받은 날의 10일 뒤 날이 끝날 때다. 백오피스 문의 목록이 요청마다 기한을 보이고, 끝나지 않은 요청의 가장 이른 기한이 3일 안으로
 남으면(지난 것도 같음) 운영 경보가 울린다. 10일 안에 열람하게 할 수 없으면 그 이유를, 요구를 받지 않으면 이유와 이의를 제기하는 방법을
 답변 메시지로 알린다(개인정보 보호법 제35조 제3항, 시행령 제41조 제4항·제43조 제3항·제44조 제2항). 운영 절차는
-[백오피스 runbook](../../infra/release/runbooks/backoffice-stage-deploy.md#개인정보-요청-처리)이다.
+[백오피스 runbook](../../infra/release/runbooks/backoffice-stage-deploy.md#개인정보-요청-처리)이다. 이용이 정지된 회원의 탈퇴 요청도 이
+분류로 받는다. 운영자는 실행하기 전에 처리를 시작한다고 답하고, 실행하지 못하면 이유를 답하며, 끝나면 해결로 끝낸다. 처리는
+[incident-enforcement.md](./incident-enforcement.md) IE-R8을 따른다.
+
+**SC-R7** 이용이 정지된 회원은 이의 신청과 개인정보 요청만 새로 쓴다. 이미 있는 문의는 읽고, 닫히지 않았으면 글을 더할 수 있다.
+다른 분류의 새 문의는 `SUPPORT_TICKET_CATEGORY_RESTRICTED`(403)로 거절한다. 작성 한도는 SC-R3과 같다.
 
 ## Appeal policy
 
 - 이의 신청은 support ticket의 category로 접수하되, 판단 owner는 incident-enforcement review다.
 - 신고자가 신고 처리 결과에 이의가 있는 경우 `category=APPEAL`, `appealCategory=REPORT_RESULT`, `relatedEntityId=reportCaseId`로 접수한다.
-- 피신고자가 제재나 임시 제한에 이의가 있는 경우 `category=APPEAL`, `appealCategory=SANCTION` 또는 `TEMPORARY_RESTRICTION`로 접수한다.
-- Support 화면에서 social-safety owner의 self-read 제재 내역을 제공할 수 있는 경우 `relatedEntityId=enforcementNoticeId`로 ticket을 연결한다. 연결 ID는 본인에게 노출 가능한 제재/제한 pointer이며 신고 원장, 신고인 정보, 내부 심사 메모를 대체하지 않는다.
+- 피신고자가 제재나 임시 제한에 이의가 있는 경우 `category=APPEAL`, `appealCategory=SANCTION` 또는 `TEMPORARY_RESTRICTION`, 본인 고지의 `relatedEntityId=enforcementNoticeId`로 접수한다. 횟수는 [incident-enforcement.md](./incident-enforcement.md) IE-R9를 따르고, 이미 이의를 낸 조치면 `SUPPORT_APPEAL_ALREADY_SUBMITTED`(409)로 거절한다.
+- 연결 ID는 본인에게 노출 가능한 제재/제한 pointer이며 신고 원장, 신고인 정보, 내부 심사 메모를 대체하지 않는다.
 - 현재 사용자-facing 이의 신청은 텍스트 설명만 받는다. 이미지 파일이나 추가 자료 제출은 별도 attachment owner와 검토/보관 정책이 확정될 때까지 제외한다.
 - user-facing reply에는 신고인 정보, 내부 심사 메모, RRPD payload, 운영자 개인 식별 정보를 포함하지 않는다.
 - 이의 결과 알림은 in-app notification이 primary이며, 사용자가 이메일 회신에 동의한 경우 이메일 사본을 보낼 수 있다.
@@ -176,3 +181,4 @@ MVP의 사용자 통지는 in-app notification이 primary다. Push와 native ema
 | 2026-12-23 | SC-R2에 문의를 연 뒤 회원이 글을 썼거나 다른 운영자가 처리했으면 답변·해결·닫기를 거절한다는 규칙을 더했다                                                                                            | #1425             |
 | 2026-12-23 | SC-R6(FAQ의 원본, 백오피스 편집·게시·내리기, 게시 전 정책 대조, 문의 수)을 두고 FAQ policy의 원본·30초 줄을 옮겼다                                                                                    | #1445             |
 | 2026-12-23 | SC-R5(답변·해결·종료 메일을 보내는 조건, 보내기 직전에 읽는 동의와 주소, 다시 시도)를 두고, 메일에는 답변 요약 대신 상태 문장과 문의 상세 link만 담는다고 고쳤다(Owner 확인)                          | #1457             |
+| 2026-12-24 | SC-R7(정지된 회원의 새 문의)을 두고, SC-R2의 닫지 않는 이의, SC-R4의 정지된 회원 탈퇴 요청, 조치 이의의 본인 고지 연결과 IE-R9 횟수를 적었다(Owner 확인)                                              | #1489             |

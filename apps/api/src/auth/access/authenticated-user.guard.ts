@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { forbiddenError, unauthorizedError } from '../../platform/http/api-error.js';
 import {
+  AUTH_ACCOUNT_RESTRICTED_CODE,
   AUTH_RECONSENT_REQUIRED_CODE,
   AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE,
 } from '@repo/account-contract';
@@ -9,6 +10,7 @@ import {
   AUTH_ACCESS_METADATA_KEY,
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
   type AuthAccessMode,
 } from '../../platform/security/access/auth-access.decorator.js';
@@ -65,8 +67,17 @@ export class AuthenticatedUserGuard implements CanActivate {
       );
     }
 
-    // Until the member consents again, a resolved session reaches only the reconsent-allowed routes (AU-R156).
-    if (authUser.reconsentRequired && !this.allowsPendingReconsent(context)) {
+    // A suspended or banned member reaches only the routes marked for them (AU-R164). They are not asked to consent
+    // again meanwhile: an appeal must not wait for a consent, and the gate below meets them once the restriction ends.
+    if (authUser.restriction) {
+      if (!this.allowsRestrictedAccount(context)) {
+        throw forbiddenError(
+          AUTH_ACCOUNT_RESTRICTED_CODE,
+          '이용이 정지된 계정은 이 기능을 쓸 수 없어요.',
+        );
+      }
+    } else if (authUser.reconsentRequired && !this.allowsPendingReconsent(context)) {
+      // Until the member consents again, a resolved session reaches only the reconsent-allowed routes (AU-R156).
       throw forbiddenError(
         AUTH_RECONSENT_REQUIRED_CODE,
         '바뀐 약관에 다시 동의해야 이용할 수 있어요.',
@@ -96,6 +107,15 @@ export class AuthenticatedUserGuard implements CanActivate {
   private allowsPendingReconsent(context: ExecutionContext): boolean {
     return (
       this.reflector.getAllAndOverride<boolean>(AUTH_RECONSENT_ALLOWED_METADATA_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) === true
+    );
+  }
+
+  private allowsRestrictedAccount(context: ExecutionContext): boolean {
+    return (
+      this.reflector.getAllAndOverride<boolean>(AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY, [
         context.getHandler(),
         context.getClass(),
       ]) === true
