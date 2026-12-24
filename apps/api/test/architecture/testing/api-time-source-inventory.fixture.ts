@@ -63,6 +63,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'revision notice query parses the KST calendar date of the database-now it receives into the @db.Date comparison value; it never reads the server wall clock.',
   }),
   entry({
+    path: 'src/account-lifecycle/retention/user-account-disposal.task.ts',
+    owner: 'account-lifecycle/retention',
+    category: 'date-arithmetic',
+    rationale:
+      'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
+  }),
+  entry({
     path: 'src/account-lifecycle/restore-replay/restore-replay-accounts.ts',
     owner: 'account-lifecycle',
     category: 'parser',
@@ -394,6 +401,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'notification cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
+    path: 'src/notifications/retention/user-notification-disposal.task.ts',
+    owner: 'notifications/retention',
+    category: 'date-arithmetic',
+    rationale:
+      'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
+  }),
+  entry({
     path: 'src/notices/queries/global-notice-list.cursor.ts',
     owner: 'notices/queries',
     category: 'parser',
@@ -522,6 +536,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     category: 'parser',
     rationale:
       'block list cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
+  }),
+  entry({
+    path: 'src/social-safety/blocks/retention/user-block-disposal.task.ts',
+    owner: 'social-safety/blocks',
+    category: 'date-arithmetic',
+    rationale:
+      'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
   }),
   entry({
     path: 'src/social-safety/bookmarks/queries/bookmark-list.query.ts',
