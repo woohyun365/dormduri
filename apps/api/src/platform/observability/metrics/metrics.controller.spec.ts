@@ -1,9 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
 import { HttpAdapterHost } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import type { AddressInfo } from 'node:net';
+import { describe, expect, it, vi } from 'vitest';
 import { AUTH_ACCESS_METADATA_KEY } from '../../../auth/access/auth-access.decorator.js';
+import { ApiExceptionFilter } from '../../http/api-exception.filter.js';
+import { createHttpAdapter } from '../../http/http-adapter.js';
+import { setServerErrorReporter } from '../sentry/server-error-reporter.js';
+import { MetricsAuthGuard } from './metrics-auth.guard.js';
 import { MetricsScrapeGate } from './metrics-scrape-gate.service.js';
 import { MetricsController } from './metrics.controller.js';
-import type { PrometheusRegistryService } from './prometheus-registry.service.js';
+import { PrometheusRegistryService } from './prometheus-registry.service.js';
 
 describe('MetricsController', () => {
   it('bypasses the global authenticated-user guard so the metrics bearer guard owns access', () => {
@@ -77,23 +83,58 @@ describe('MetricsController', () => {
     expect(getContentType).not.toHaveBeenCalled();
   });
 
-  it('answers 503 without collecting while another instance owns the answer', async () => {
-    const metrics = vi.fn(() => Promise.resolve(''));
-    const host = new HttpAdapterHost();
-    host.httpAdapter = { setHeader: vi.fn() } as never;
+  it('answers 503 without collecting or reporting an error while another instance owns the answer', async () => {
+    const metrics = vi.fn(() => Promise.resolve('api_up 1\n'));
     const gate = new MetricsScrapeGate();
     let refuses = true;
     gate.refuseWhile(() => refuses);
-    const controller = new MetricsController(
-      { getContentType: () => 'text/plain', metrics } as unknown as PrometheusRegistryService,
-      host,
-      gate,
+    const module = await Test.createTestingModule({
+      controllers: [MetricsController],
+      providers: [
+        {
+          provide: PrometheusRegistryService,
+          useValue: { getContentType: () => 'text/plain', metrics },
+        },
+        { provide: MetricsScrapeGate, useValue: gate },
+      ],
+    })
+      .overrideGuard(MetricsAuthGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
+    const app = module.createNestApplication(createHttpAdapter(false), { logger: false });
+    const write = vi.fn();
+    const recordException = vi.fn();
+    const reportToSentry = vi.fn();
+    setServerErrorReporter(reportToSentry);
+    app.useGlobalFilters(
+      new ApiExceptionFilter(
+        { write } as never,
+        { recordException } as never,
+        app.get(HttpAdapterHost),
+      ),
     );
 
-    await expect(controller.scrape({})).rejects.toMatchObject({ status: 503 });
-    expect(metrics).not.toHaveBeenCalled();
+    try {
+      await app.listen(0, '127.0.0.1');
+      const { port } = app.getHttpServer().address() as AddressInfo;
+      const scrape = () => fetch(`http://127.0.0.1:${port}/internal/metrics`);
 
-    refuses = false;
-    await expect(controller.scrape({})).resolves.toBe('');
+      const refused = await scrape();
+      expect(refused.status).toBe(503);
+      await expect(refused.text()).resolves.toBe('');
+      expect(metrics).not.toHaveBeenCalled();
+      // A deployment refuses scrapes by design, so none of them is an error to look into.
+      expect(write).not.toHaveBeenCalled();
+      expect(recordException).not.toHaveBeenCalled();
+      expect(reportToSentry).not.toHaveBeenCalled();
+
+      refuses = false;
+      const answered = await scrape();
+      expect(answered.status).toBe(200);
+      await expect(answered.text()).resolves.toBe('api_up 1\n');
+    } finally {
+      setServerErrorReporter(undefined);
+      await app.close();
+    }
   });
 });
