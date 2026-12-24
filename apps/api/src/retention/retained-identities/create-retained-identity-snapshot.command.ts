@@ -1,4 +1,3 @@
-import { findAccountIdentifiers } from '../../accounts/records/account-records.reader.js';
 import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../privacy/deidentification/deidentified-display.policy.js';
 import { Prisma } from '@repo/database/client';
 import {
@@ -15,6 +14,7 @@ import {
   readRetentionIdentityHmacKey,
 } from '../config/retention-keys.js';
 import { ensureRetentionCaseTx } from '../vault/retention-case.repository.js';
+import type { AccountIdentifierSourcePort } from './account-identifier-source.port.js';
 import { validateRetainedIdentityMetadata } from './retained-identity-metadata.validator.js';
 import { resolveRetainedIdentityDecision } from './retained-identity-decision.policy.js';
 import type {
@@ -24,12 +24,13 @@ import type {
 
 export async function createRetainedIdentitySnapshotTx(
   tx: Prisma.TransactionClient,
+  accountIdentifiers: AccountIdentifierSourcePort,
   input: RetainedIdentitySnapshotInput,
   options: RetainedIdentityOwnerOptions = {},
 ) {
   const metadata = validateRetainedIdentityMetadata(input.metadata);
   const decision = resolveRetainedIdentityDecision(input);
-  const user = await findAccountIdentifiers(tx, input.userId);
+  const user = await accountIdentifiers.findAccountIdentifiers(tx, input.userId);
   const hmacKey = options.identityHmacKey ?? readRetentionIdentityHmacKey();
 
   if (!user) {

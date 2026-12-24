@@ -14,7 +14,7 @@ import { ChatThreadContextGuard } from '../../../src/chat/context/chat-thread-co
 import { MatchesController } from '../../../src/matches/matches.controller.js';
 import { ActiveMatchContextGuard } from '../../../src/matches/active/context/active-match-context.guard.js';
 import { RoommateSearchController } from '../../../src/roommate-search/roommate-search.controller.js';
-import { ProfilesController } from '../../../src/profiles/profiles.controller.js';
+import { ProfilesController } from '../../../src/public-profiles/profiles.controller.js';
 
 const NEST_GUARDS_METADATA = '__guards__';
 

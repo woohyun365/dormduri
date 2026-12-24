@@ -552,8 +552,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
   }),
   entry({
-    path: 'src/social-safety/bookmarks/queries/bookmark-list.query.ts',
-    owner: 'social-safety/bookmarks',
+    path: 'src/bookmarks/queries/bookmark-list.query.ts',
+    owner: 'bookmarks',
     category: 'parser',
     rationale:
       'bookmark list cursor decodes an ISO timestamp string; it does not create source-of-truth time.',

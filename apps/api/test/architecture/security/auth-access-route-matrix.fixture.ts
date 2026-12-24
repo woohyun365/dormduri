@@ -15,7 +15,7 @@ import { ChatController } from '../../../src/chat/chat.controller.js';
 import { BlockController } from '../../../src/social-safety/blocks/block.controller.js';
 import { SafetyRecordController } from '../../../src/social-safety/records/safety-record.controller.js';
 import { ReportController } from '../../../src/social-safety/reports/report.controller.js';
-import { BookmarkController } from '../../../src/social-safety/bookmarks/bookmark.controller.js';
+import { BookmarkController } from '../../../src/bookmarks/bookmark.controller.js';
 import { EnforcementNoticeController } from '../../../src/social-safety/enforcements/enforcement-notice.controller.js';
 import { DormitoriesController } from '../../../src/dormitories/dormitories.controller.js';
 import { HealthController } from '../../../src/health/health.controller.js';
@@ -27,7 +27,7 @@ import { MatchesController } from '../../../src/matches/matches.controller.js';
 import { NotificationsController } from '../../../src/notifications/notifications.controller.js';
 import { NoticesController } from '../../../src/notices/notices.controller.js';
 import { SupportController } from '../../../src/support/support.controller.js';
-import { ProfilesController } from '../../../src/profiles/profiles.controller.js';
+import { ProfilesController } from '../../../src/public-profiles/profiles.controller.js';
 import { RoommateSearchController } from '../../../src/roommate-search/roommate-search.controller.js';
 import { SeasonsController } from '../../../src/seasons/seasons.controller.js';
 import {

@@ -6,10 +6,10 @@ port, '활성 회원' 계정 조건, 계정 변경 기록 쓰기와 계정이 �
 
 ## Public boundary
 
-- `records/account-records.reader.ts`: `profiles`·`members`와 `retention`(아래 층이라 기준선에 남은 import)이 쓰는 계정 읽기 port. caller의
+- `records/account-records.reader.ts`: `profiles`·`members`가 쓰는 계정 읽기 port. caller의
   client(`PrismaService` 또는 transaction client)를 받아 caller transaction에 들어간다. 활성 여부·email 인증·상태·정지 끝 시각·종류와 프로필 기본 정보의 성별·캠퍼스
   (`findAccountContext`, 활성 회원만이면 `findActiveMemberAccountContext`)와 보존 snapshot이 암호화하는 식별자(`findAccountIdentifiers`)를
-  읽는다. '활성 회원' 계정 조건 `activeMemberAccountWhere`(탈퇴 시각 없음·종류 `MEMBER`, `docs/policies/account.md` AC-R18)는 members
+  읽는다. 뒤의 것은 `retention`이 정한 원천 port의 구현이고 `account-lifecycle`이 등록한다. '활성 회원' 계정 조건 `activeMemberAccountWhere`(탈퇴 시각 없음·종류 `MEMBER`, `docs/policies/account.md` AC-R18)는 members
   where 조각과 auth 개정 안내 대상 찾기가 함께 쓴다. 기능 domain은 같은 문맥을 `members`로 읽는다.
 - `events/account-change-event.writer.ts`: append-only `AccountChangeEvent` 쓰기(AC-R21). caller transaction client를 받고, 행위자는
   사용자나 system이다. 가입·탈퇴(account-lifecycle), 비밀번호 변경·재설정(auth), 합성 계정 command가 부른다. 운영자(`ADMIN`) 행은 백오피스가
