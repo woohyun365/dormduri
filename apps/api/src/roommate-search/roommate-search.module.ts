@@ -1,12 +1,11 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
+import { BookmarkModule } from '../bookmarks/bookmark.module.js';
 import { ChatModule } from '../chat/chat.module.js';
 import { MatchesModule } from '../matches/matches.module.js';
 import { PrismaModule } from '../platform/database/prisma.module.js';
 import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
-import { MembersModule } from '../members/members.module.js';
-import { BlockModule } from '../social-safety/blocks/block.module.js';
-import { BookmarkModule } from '../social-safety/bookmarks/bookmark.module.js';
+import { PublicProfilesModule } from '../public-profiles/public-profiles.module.js';
 import { ROOMMATE_SEARCH_EXPORTS } from './composition/roommate-search.exports.js';
 import { ROOMMATE_SEARCH_PROVIDERS } from './composition/roommate-search.providers.js';
 import { RoommateSearchController } from './roommate-search.controller.js';
@@ -17,9 +16,8 @@ import { ROOMMATE_SEARCH_METRIC_DEFINITIONS } from './observability/roommate-sea
     PrismaModule,
     DomainMetricDefinitionsModule.register('roommate-search', ROOMMATE_SEARCH_METRIC_DEFINITIONS),
     AuthModule,
-    MembersModule,
+    PublicProfilesModule,
     BookmarkModule,
-    BlockModule,
     MatchesModule,
     ChatModule,
   ],

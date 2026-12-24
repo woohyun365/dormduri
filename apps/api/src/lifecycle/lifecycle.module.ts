@@ -6,6 +6,7 @@ import { userAccountDisposalTask } from '../account-lifecycle/retention/user-acc
 import { AuthModule } from '../auth/auth.module.js';
 import { AuthOperationsModule } from '../auth/operations/auth-operations.module.js';
 import { BackgroundJobsModule } from '../background-jobs/background-jobs.module.js';
+import { BookmarkModule } from '../bookmarks/bookmark.module.js';
 import { ChatModule } from '../chat/chat.module.js';
 import { LegalModule } from '../legal/legal.module.js';
 import { MatchesModule } from '../matches/matches.module.js';
@@ -60,6 +61,7 @@ const ACCOUNT_DELETION_REQUEST_TASK = Symbol('ACCOUNT_DELETION_REQUEST_TASK');
     BackgroundJobsModule,
     AuthModule,
     AuthOperationsModule,
+    BookmarkModule,
     ChatModule,
     LegalModule,
     MatchesModule,

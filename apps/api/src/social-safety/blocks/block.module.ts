@@ -4,16 +4,16 @@ import { MatchesModule } from '../../matches/matches.module.js';
 import { PrismaModule } from '../../platform/database/prisma.module.js';
 import { SeasonParticipantsModule } from '../../season-participants/season-participants.module.js';
 import { SeasonsModule } from '../../seasons/seasons.module.js';
-import { BookmarkModule } from '../bookmarks/bookmark.module.js';
-import { BookmarkRepository } from '../bookmarks/repositories/bookmark.repository.js';
+import { BookmarkModule } from '../../bookmarks/bookmark.module.js';
 import { BlockService } from './application/block.service.js';
-import { BLOCK_VISIBILITY_READER_PORT } from './application/ports/block-visibility-reader.port.js';
+import { PublicProfilesModule } from '../../public-profiles/public-profiles.module.js';
 import { BlockController } from './block.controller.js';
 import { CreateBlockCommand } from './commands/create-block.command.js';
 import { DeleteBlockCommand } from './commands/delete-block.command.js';
 import { BlockTargetPolicyEvaluator } from './policies/block-target-policy.evaluator.js';
 import { BlockPresenter } from './presenters/block.presenter.js';
 import { BlockListQuery } from './queries/block-list.query.js';
+import { BlockVisibilityRegistration } from './queries/block-visibility.registration.js';
 import { BlockVisibilityQuery } from './queries/block-visibility.query.js';
 import { BlockRepository } from './repositories/block.repository.js';
 import { BlockSideEffectService } from './side-effects/block-side-effect.service.js';
@@ -26,6 +26,7 @@ import { BlockSideEffectService } from './side-effects/block-side-effect.service
     BookmarkModule,
     MatchesModule,
     ChatModule,
+    PublicProfilesModule,
   ],
   controllers: [BlockController],
   providers: [
@@ -34,16 +35,12 @@ import { BlockSideEffectService } from './side-effects/block-side-effect.service
     DeleteBlockCommand,
     BlockListQuery,
     BlockVisibilityQuery,
-    {
-      provide: BLOCK_VISIBILITY_READER_PORT,
-      useExisting: BlockVisibilityQuery,
-    },
+    BlockVisibilityRegistration,
     BlockTargetPolicyEvaluator,
     BlockRepository,
-    BookmarkRepository,
     BlockPresenter,
     BlockSideEffectService,
   ],
-  exports: [BlockService, BLOCK_VISIBILITY_READER_PORT],
+  exports: [BlockService],
 })
 export class BlockModule {}

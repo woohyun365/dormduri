@@ -64,6 +64,7 @@ describe('notifications architecture boundary', () => {
 
     expect(offendingFiles(join(apiSourceRoot, 'chat'), forbidden)).toEqual([]);
     expect(offendingFiles(join(apiSourceRoot, 'social-safety'), forbidden)).toEqual([]);
+    expect(offendingFiles(join(apiSourceRoot, 'bookmarks'), forbidden)).toEqual([]);
     expect(offendingFiles(join(apiSourceRoot, 'support'), forbidden)).toEqual([]);
   });
 });
