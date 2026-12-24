@@ -78,8 +78,8 @@ export const backofficeReportQueueResponseSchema = z.strictObject({
 
 /**
  * A text the report is about, or a message shown for its context. `RETAINED`: the original is in the restricted store
- * and is read through a retention request only (operator-access.md OA-R11). `DELETED`: the text was deleted. `EMPTY`: the
- * member wrote nothing there.
+ * and is read through a retention request only (operator-access.md OA-R11). `DELETED`: the text was deleted, or
+ * the kept original was disposed. `EMPTY`: the member wrote nothing there.
  */
 export const reportedTextSchema = z
   .strictObject({

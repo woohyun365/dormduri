@@ -32,8 +32,8 @@ export interface ReportedText {
   readonly author: 'REPORTED_MEMBER' | 'REPORTER';
   /**
    * `RETAINED`: the original is kept for the restricted store and is read through a retention request only
-   * (operator-access.md OA-R11). `DELETED`: the text was deleted and no original is left. `EMPTY`: nothing is written
-   * there and nothing was deleted by an operator.
+   * (operator-access.md OA-R11). `DELETED`: the text was deleted, or the original kept for a withdrawn member was
+   * disposed. `EMPTY`: nothing was written there.
    */
   readonly state: 'SHOWN' | 'HIDDEN' | 'RETAINED' | 'DELETED' | 'EMPTY';
   /** null when the original is not here. */
@@ -82,19 +82,37 @@ async function readIntro(
   const { intro, introHiddenAt } = profile;
   if (intro !== '') return [oneText(target, intro, introHiddenAt, 'REPORTED_MEMBER')];
   const deletedAt = await measureDeletionTime(client, target, report.targetUserId);
-  // A withdrawal empties the intro at once. The copy made at the registration keeps it until the sweep moves it to the
-  // restricted store, so a deletion after that move left the original there.
-  const kept = await client.seasonParticipantProfileHistory.findFirst({
-    where: {
-      participantId: targetParticipantId,
-      ...(deletedAt === null
-        ? { OR: [{ intro: { not: '' } }, { retainedVaultObjectId: { not: null } }] }
-        : { retainedVaultObjectId: { not: null }, redactedAt: { lte: deletedAt } }),
-    },
-    select: { id: true },
+  const copies = await client.seasonParticipantProfileHistory.findMany({
+    where: { participantId: targetParticipantId },
+    select: { intro: true, retainedVaultObjectId: true, redactedAt: true },
   });
-  const state = kept !== null ? 'RETAINED' : deletedAt !== null ? 'DELETED' : 'EMPTY';
-  return [noText(target, state, 'REPORTED_MEMBER')];
+  return [noText(target, emptyIntroState(copies, deletedAt), 'REPORTED_MEMBER')];
+}
+
+interface IntroCopy {
+  readonly intro: string;
+  readonly retainedVaultObjectId: string | null;
+  readonly redactedAt: Date | null;
+}
+
+/**
+ * Why no intro is left on the profile. A withdrawal empties it at once, but the copy made at the registration keeps the
+ * text until the sweep moves that copy to the restricted store, and the row stays after the stored original is disposed.
+ * A deletion by a content measure empties the copies too, except those that had moved by then. A moved copy does not say
+ * whether its intro was blank, so it never reads as `EMPTY`.
+ */
+function emptyIntroState(
+  copies: readonly IntroCopy[],
+  deletedAt: Date | null,
+): 'RETAINED' | 'DELETED' | 'EMPTY' {
+  const left =
+    deletedAt === null
+      ? copies
+      : copies.filter(({ redactedAt }) => redactedAt !== null && redactedAt <= deletedAt);
+  if (left.some((copy) => copy.intro !== '' || copy.retainedVaultObjectId !== null))
+    return 'RETAINED';
+  const disposed = left.some(({ redactedAt }) => redactedAt !== null);
+  return disposed || deletedAt !== null ? 'DELETED' : 'EMPTY';
 }
 
 async function readNote(

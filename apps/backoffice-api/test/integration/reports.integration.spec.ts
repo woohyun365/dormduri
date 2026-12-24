@@ -363,6 +363,14 @@ describe('backoffice reports', () => {
     await deletedByMeasure(withdrawn, data.hoursAgo(10));
     expect(await stateOf(withdrawn)).toBe('RETAINED');
 
+    const { target: disposed, copyId: disposedCopy } = await emptied('a text disposed later');
+    await moveToStore(disposedCopy, data.hoursAgo(50));
+    // The disposal of the vault object leaves the emptied copy without one.
+    await data.db.retainedVaultObject.deleteMany({
+      where: { profileHistory: { id: disposedCopy } },
+    });
+    expect(await stateOf(disposed)).toBe('DELETED');
+
     const { target: deleted, copyId: emptyCopy } = await emptied('');
     await deletedByMeasure(deleted, data.hoursAgo(60));
     expect(await stateOf(deleted)).toBe('DELETED');

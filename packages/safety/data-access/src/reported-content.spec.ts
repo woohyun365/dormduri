@@ -31,12 +31,23 @@ const message = (change: Record<string, unknown> = {}) => ({
   ...change,
 });
 
+/** A copy of the profile made at the registration, with nothing written in the intro. */
+const copy = (change: Record<string, unknown> = {}) => ({
+  intro: '',
+  retainedVaultObjectId: null,
+  redactedAt: null,
+  ...change,
+});
+const moved = { redactedAt: new Date(RECEIVED.getTime() - 1) };
+
 function fakeClient(rows: Record<string, unknown>) {
   const answer = (name: string) => vi.fn((_input: unknown) => Promise.resolve(rows[name] ?? null));
   const findMany = vi.fn((_input: unknown) => Promise.resolve(rows.messages ?? []));
   const client = {
     seasonParticipantProfile: { findUnique: answer('profile') },
-    seasonParticipantProfileHistory: { findFirst: answer('kept') },
+    seasonParticipantProfileHistory: {
+      findMany: vi.fn(() => Promise.resolve(rows.copies ?? [])),
+    },
     contentMeasure: { findFirst: answer('measure') },
     matchRequest: { findUnique: answer('request') },
     conversationMessage: { findFirst: answer('message'), findMany },
@@ -59,12 +70,36 @@ describe('readReportedContent', () => {
   });
 
   it.each([
-    ['쓴 적 없는 소개', {}, 'EMPTY'],
-    ['탈퇴해 보관하는 소개', { kept: { id: 'copy' } }, 'RETAINED'],
-    ['임시조치로 지운 소개', { measure: { closedAt: RECEIVED } }, 'DELETED'],
+    ['쓴 적 없는 소개', { copies: [copy()] }, 'EMPTY'],
+    ['탈퇴해 보관하는 소개', { copies: [copy({ intro: '소개' })] }, 'RETAINED'],
+    [
+      '보관소로 옮긴 소개',
+      { copies: [copy({ ...moved, retainedVaultObjectId: 'object' })] },
+      'RETAINED',
+    ],
+    [
+      '임시조치로 지운 뒤 옮긴 빈 소개',
+      {
+        copies: [
+          copy({ retainedVaultObjectId: 'object', redactedAt: new Date(RECEIVED.getTime() + 1) }),
+        ],
+        measure: { closedAt: RECEIVED },
+      },
+      'DELETED',
+    ],
+    ['보관하다 파기한 소개', { copies: [copy(moved)] }, 'DELETED'],
+    [
+      '사본 하나만 파기한 소개',
+      { copies: [copy(moved), copy({ ...moved, retainedVaultObjectId: 'object' })] },
+      'RETAINED',
+    ],
+    ['임시조치로 지운 소개', { measure: { closedAt: RECEIVED }, copies: [copy()] }, 'DELETED'],
     [
       '보관소로 옮긴 뒤 임시조치가 끝난 소개',
-      { kept: { id: 'copy' }, measure: { closedAt: RECEIVED } },
+      {
+        copies: [copy({ ...moved, retainedVaultObjectId: 'object' })],
+        measure: { closedAt: RECEIVED },
+      },
       'RETAINED',
     ],
   ])('%s는 빈 글 대신 까닭을 알린다', async (_name, rows, state) => {
