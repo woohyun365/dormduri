@@ -931,6 +931,58 @@ test('the owner rejects a request for retained data with a code and the officer 
   await expect(page.getByRole('status').filter({ hasText: '요청을 취소했습니다.' })).toBeVisible();
 });
 
+test('the retention officer keeps a member under a legal hold and releases it, each after an approval', async () => {
+  const { page: ownerPage } = owner;
+  const { page } = officer!;
+  const identities = await findWithdrawnMember(page);
+  await identities.getByRole('checkbox').check();
+  await page.getByRole('radio', { name: '보존 걸기' }).check();
+  const place = page.getByRole('form', { name: '보존 걸기 요청' });
+  await place.getByLabel('보존 사유', { exact: true }).selectOption('LEGAL_HOLD');
+  await place.getByLabel('법적 보존 종류', { exact: true }).selectOption('LAW_ENFORCEMENT_REQUEST');
+  await place.getByLabel('근거 문서 번호', { exact: true }).fill('2026-수사협조-0201');
+  await place.getByRole('button', { name: '보존 요청 보내기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '요청을 보냈습니다.' })).toBeVisible();
+
+  const approve = async (name: string) => {
+    await ownerPage.goto('/');
+    await ownerPage.getByRole('link', { name: '보존 요청 보기' }).click();
+    const request = ownerPage.getByRole('region', { name });
+    await request.getByRole('button', { name: '승인', exact: true }).click();
+    await expect(
+      ownerPage.getByRole('status').filter({ hasText: '요청을 승인했습니다.' }),
+    ).toBeVisible();
+  };
+  await approve('보존 걸기 요청');
+
+  // The hold is in force with the approval, over everything retained for the member.
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '보존 목록', exact: true })
+    .click();
+  const held = `식별 정보 1건, 보관 기록 ${WITHDRAWN_MEMBER.messages.length}건`;
+  const hold = page.getByRole('region', { name: held });
+  await expect(hold).toContainText('법적 보존(수사기관 요청)');
+  await expect(hold).toContainText('기한 없음');
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await hold.getByRole('button', { name: '보존 풀기 요청' }).click();
+  const release = hold.getByRole('form', { name: '보존 풀기 요청' });
+  await release.getByLabel('푸는 사유', { exact: true }).selectOption('LEGAL_HOLD_LIFTED');
+  await release.getByLabel('근거 문서 번호', { exact: true }).fill('2026-수사종결-0012');
+  await release.getByRole('button', { name: '요청 보내기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '요청을 보냈습니다.' })).toBeVisible();
+  // One request at a time: the hold points at the open one instead of offering another.
+  await expect(hold.getByText('이 보존에는 승인을 기다리는 풀기 요청이 있습니다.')).toBeVisible();
+  await expect(hold.getByRole('button', { name: '계속 보존 요청' })).toHaveCount(0);
+
+  await approve('보존 풀기 요청');
+  await page.goto('/retention/holds');
+  await expect(page.getByText('걸려 있는 보존이 없습니다.')).toBeVisible();
+  await page.goto('/retention/holds?view=requests');
+  await expect(page.getByRole('list', { name: '전체 요청' }).getByText('반영됨')).toHaveCount(2);
+});
+
 /** The owner invites `who`, who registers with a security key, and gives the role as the only approver. */
 async function addOperator(
   browser: import('@playwright/test').Browser,

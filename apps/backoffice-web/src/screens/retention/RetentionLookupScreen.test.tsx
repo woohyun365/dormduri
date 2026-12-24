@@ -268,4 +268,102 @@ describe('RetentionLookupScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: '모두 빼기' }));
     expect(screen.queryByRole('form', { name: '열람 요청' })).toBeNull();
   });
+
+  it('requests a hold on the marked identity, a legal one without an end unless a day is chosen', async () => {
+    fetchMock.mockResolvedValueOnce(respond(200, retainedIdentities));
+    render(<RetentionLookupScreen canExport canHold />);
+    await lookUpEmail();
+    await userEvent.click(
+      await screen.findByRole('checkbox', { name: '식별 정보 5b1e0c74 고르기' }),
+    );
+    await userEvent.click(screen.getByRole('radio', { name: '보존 걸기' }));
+    const form = screen.getByRole('form', { name: '보존 걸기 요청' });
+    expect(form).toHaveTextContent('그 회원의 보관 기록도 모두 함께 보존합니다.');
+    expect(within(form).getByRole('status')).toHaveTextContent('가장 빠른 파기 예정은');
+    await userEvent.selectOptions(within(form).getByLabelText('보존 사유'), '법적 보존');
+    await userEvent.selectOptions(within(form).getByLabelText('법적 보존 종류'), '수사기관 요청');
+    await userEvent.type(within(form).getByLabelText('근거 문서 번호'), '2026-수사협조-0147');
+    expect(within(form).queryByLabelText(/^보존할 마지막 날/u)).toBeNull();
+    fetchMock.mockResolvedValueOnce(respond(200, {}));
+    await userEvent.click(within(form).getByRole('button', { name: '보존 요청 보내기' }));
+    await waitFor(() => expect(screen.queryByRole('form', { name: '보존 걸기 요청' })).toBeNull());
+    expect(calls().at(-1)).toEqual([
+      REQUESTS_URL,
+      {
+        kind: 'RETENTION_HOLD',
+        reason: 'LEGAL_HOLD',
+        legalHoldReason: 'LAW_ENFORCEMENT_REQUEST',
+        evidenceDocumentNumber: '2026-수사협조-0147',
+        target: { type: 'RETAINED_IDENTITY', ids: [FIRST_IDENTITY!.retainedIdentityId] },
+        holdUntil: null,
+      },
+    ]);
+  });
+
+  it('keeps the focus on the choice when it changes the form under it', async () => {
+    render(<RetentionLookupScreen canExport canHold />);
+    await browse();
+    await userEvent.click(screen.getByRole('checkbox', { name: '보관 기록 c1a0f3b6 고르기' }));
+    const hold = screen.getByRole('radio', { name: '보존 걸기' });
+    await userEvent.click(hold);
+    expect(screen.getByRole('form', { name: '보존 걸기 요청' })).toBeInTheDocument();
+    expect(hold).toBeInTheDocument();
+    expect(hold).toHaveFocus();
+  });
+
+  it('keeps the form until its request is answered', async () => {
+    let answer = (_: Response) => {};
+    render(<RetentionLookupScreen canExport canHold />);
+    await browse();
+    await userEvent.click(screen.getByRole('checkbox', { name: '보관 기록 c1a0f3b6 고르기' }));
+    const form = screen.getByRole('form', { name: '열람 요청' });
+    await userEvent.selectOptions(within(form).getByLabelText('사유'), '분쟁 대응');
+    await userEvent.type(within(form).getByLabelText('근거 문서 번호'), '2026-DISPUTE-4');
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await userEvent.click(within(form).getByRole('button', { name: '열람 요청 보내기' }));
+    expect(screen.getByRole('radio', { name: '보존 걸기' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '모두 빼기' })).toBeDisabled();
+    answer(respond(409, { error: { code: 'conflict' } }));
+    expect(await within(form).findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '보존 걸기' })).toBeEnabled();
+  });
+
+  it('takes a last day for every other reason', async () => {
+    render(<RetentionLookupScreen canExport canHold />);
+    await browse();
+    await userEvent.click(screen.getByRole('checkbox', { name: '보관 기록 c1a0f3b6 고르기' }));
+    await userEvent.click(screen.getByRole('radio', { name: '보존 걸기' }));
+    const form = screen.getByRole('form', { name: '보존 걸기 요청' });
+    await userEvent.selectOptions(within(form).getByLabelText('보존 사유'), '분쟁 대응');
+    expect(within(form).queryByRole('radio')).toBeNull();
+    await userEvent.type(within(form).getByLabelText('근거 문서 번호'), '2026-분쟁-0040');
+    const until = within(form).getByLabelText<HTMLInputElement>(/^보존할 마지막 날/u);
+    const day = until.min;
+    await userEvent.type(until, day);
+    fetchMock.mockResolvedValueOnce(respond(200, {}));
+    await userEvent.click(within(form).getByRole('button', { name: '보존 요청 보내기' }));
+    await waitFor(() =>
+      expect(calls().at(-1)).toEqual([
+        REQUESTS_URL,
+        {
+          kind: 'RETENTION_HOLD',
+          reason: 'DISPUTE_RESPONSE',
+          evidenceDocumentNumber: '2026-분쟁-0040',
+          target: {
+            type: 'RETAINED_VAULT_OBJECT',
+            ids: [retainedChatObjects.objects[0]!.retainedVaultObjectId],
+          },
+          holdUntil: `${day}T23:59:59+09:00`,
+        },
+      ]),
+    );
+  });
+
+  it('offers no hold without its permission', async () => {
+    render(<RetentionLookupScreen canExport />);
+    await browse();
+    await userEvent.click(screen.getByRole('checkbox', { name: '보관 기록 c1a0f3b6 고르기' }));
+    expect(screen.queryByRole('radio', { name: '보존 걸기' })).toBeNull();
+    expect(screen.getByRole('form', { name: '열람 요청' })).toBeInTheDocument();
+  });
 });

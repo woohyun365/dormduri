@@ -131,6 +131,7 @@ const BACKLOG_GAUGE_LABELS: Record<RetentionMetricName, { target: string; state:
   'retention.archive.jobs.manual_review': { target: 'archive_jobs', state: 'manual_review' },
   'retention.archive.jobs.retry_exhausted': { target: 'archive_jobs', state: 'retry_exhausted' },
   'retention.key.unavailable': { target: 'key', state: 'unavailable' },
+  'retention.hold.review.overdue': { target: 'hold_review', state: 'overdue' },
 };
 
 /** Seconds from `oldestDueAt` to `now`; 0 when nothing is due. */

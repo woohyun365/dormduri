@@ -16,8 +16,12 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('./backoffice-read', () => ({ readBackoffice: fakes.read }));
 
-const { readPendingLegalRequests, readPendingRequests, readPendingRetentionRequests } =
-  await import('./pending-requests');
+const {
+  readPendingHoldRequests,
+  readPendingLegalRequests,
+  readPendingRequests,
+  readPendingRetentionRequests,
+} = await import('./pending-requests');
 const { BackofficeUnavailableError } = await import('./session');
 
 afterEach(() => {
@@ -117,6 +121,41 @@ describe('readPendingRetentionRequests', () => {
   it('says unavailable for a read the home cannot use', async () => {
     fakes.read.mockRejectedValueOnce(new BackofficeUnavailableError());
     await expect(readPendingRetentionRequests(activeRetentionApprover.session)).resolves.toBe(
+      'unavailable',
+    );
+  });
+});
+
+describe('readPendingHoldRequests', () => {
+  it('reads nothing without the retention approve permission, the officer included', async () => {
+    await expect(readPendingHoldRequests(activeRetentionOfficer.session)).resolves.toBeNull();
+    expect(fakes.read).not.toHaveBeenCalled();
+  });
+
+  it('counts the requests about holds apart from the ones to open data', async () => {
+    fakes.read.mockResolvedValue({ kind: 'ok', data: { requests: [{}, {}], nextPage: null } });
+    await expect(readPendingHoldRequests(activeRetentionApprover.session)).resolves.toEqual({
+      count: 2,
+      overflow: false,
+    });
+    await readPendingRetentionRequests(activeRetentionApprover.session);
+    const [holds, openings] = fakes.read.mock.calls.map(([path, , query]) => ({
+      path,
+      query: Object.fromEntries(query as URLSearchParams),
+    }));
+    expect(holds).toEqual({
+      path: '/retention/requests',
+      query: expect.objectContaining({ holds: 'true', status: 'PENDING' }),
+    });
+    expect(openings!.query).toEqual(
+      expect.objectContaining({ kind: 'RETENTION_DISCLOSURE', status: 'PENDING' }),
+    );
+    expect(openings!.query).not.toHaveProperty('holds');
+  });
+
+  it('says unavailable for a read the home cannot use', async () => {
+    fakes.read.mockRejectedValueOnce(new BackofficeUnavailableError());
+    await expect(readPendingHoldRequests(activeRetentionApprover.session)).resolves.toBe(
       'unavailable',
     );
   });

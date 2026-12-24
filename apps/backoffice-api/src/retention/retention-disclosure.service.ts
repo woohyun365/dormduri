@@ -21,10 +21,10 @@ import { accessLogRows } from './retention-access-log.js';
 import {
   databaseTargetType,
   DISCLOSURE_KIND,
-  DISCLOSURE_REQUEST_SELECT,
+  RETENTION_REQUEST_SELECT,
   disclosureContent,
   disclosureRefusal,
-  type DisclosureRequestRow,
+  type RetentionRequestRow,
 } from './retention-request-records.js';
 
 /**
@@ -34,7 +34,7 @@ import {
 export const DISCLOSURE_TRANSACTION = { maxWait: 2_000, timeout: 7_000 } as const;
 
 interface Opening {
-  readonly request: DisclosureRequestRow;
+  readonly request: RetentionRequestRow;
   readonly auditEventId: string;
   readonly openedAt: Date;
   readonly bulk: boolean;
@@ -102,7 +102,7 @@ export class RetentionDisclosureService {
     const verdict = await this.prisma.serializable<Verdict>(async (tx) => {
       const request = await tx.adminApprovalRequest.findFirst({
         where: { id: approvalRequestId, kind: DISCLOSURE_KIND },
-        select: DISCLOSURE_REQUEST_SELECT,
+        select: RETENTION_REQUEST_SELECT,
       });
       if (!request) {
         throw new BackofficeApiError('not_found');

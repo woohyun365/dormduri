@@ -105,6 +105,12 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: 'vault',
         anyOf: ['admin:restricted:retained-vault-read', 'admin:retention:approve'],
       },
+      {
+        href: '/retention/holds',
+        label: '보존 목록',
+        icon: 'hold',
+        anyOf: ['admin:restricted:retention-hold', 'admin:retention:approve'],
+      },
     ],
   },
   {

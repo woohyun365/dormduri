@@ -13,6 +13,9 @@ import {
   type RetainedVaultObjectTarget,
   type RetentionAccessReason,
   type RetentionCaseReason,
+  type RetentionHoldReason,
+  type RetentionHoldReleaseReason,
+  type RetentionLegalHoldReason,
   type RetentionRequestRejectReason,
 } from '@repo/shared/backoffice';
 import type { LegalDocumentKind, LegalNoticeClass } from '@repo/legal-contract';
@@ -291,6 +294,27 @@ export const RETENTION_CASE_REASON_LABELS: Record<RetentionCaseReason, string> =
   LEGAL_HOLD: '법적 보존',
   ADMIN_MANUAL: '운영자 지정',
   CHAT_THREAD_ARCHIVE: '채팅 보관',
+};
+
+export const RETENTION_HOLD_REASON_LABELS: Record<RetentionHoldReason, string> = {
+  LEGAL_HOLD: '법적 보존',
+  DISPUTE_RESPONSE: '분쟁 대응',
+  REPORT_REVIEW: '신고 검토',
+  ENFORCEMENT_RECORD: '제재 기록',
+};
+
+export const RETENTION_LEGAL_HOLD_LABELS: Record<RetentionLegalHoldReason, string> = {
+  LAW_ENFORCEMENT_REQUEST: '수사기관 요청',
+  INTERNAL_DISPUTE_REVIEW: '내부 분쟁 검토',
+  SAFETY_INCIDENT: '안전 사고',
+  ADMIN_LEGAL_REVIEW: '법무 검토',
+};
+
+export const RETENTION_RELEASE_REASON_LABELS: Record<RetentionHoldReleaseReason, string> = {
+  LEGAL_HOLD_LIFTED: '법적 보존이 끝남',
+  DISPUTE_RESOLVED: '분쟁이 끝남',
+  REPORT_CLOSED: '신고 처리가 끝남',
+  REVIEW_ENDED: '검토 결과 더 보존하지 않음',
 };
 
 export const RETENTION_REJECT_REASON_LABELS: Record<RetentionRequestRejectReason, string> = {
