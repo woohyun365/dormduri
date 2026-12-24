@@ -1,15 +1,5 @@
 {
   "upward": [
-    "account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> chat/retention/message-enforcement-record.query.ts",
-    "account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> season-participants/retention/participant-enforcement-record.query.ts",
-    "account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> social-safety/account-deletion-hold-sources.ts",
-    "account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> support/queries/open-appeal.query.ts",
-    "account-lifecycle/account-deletion/account-deletion-precondition.policy.ts -> season-participants/policies/index.ts",
-    "account-lifecycle/account-deletion/account-deletion-precondition.policy.ts -> seasons/ports/season-context.port.ts",
-    "account-lifecycle/account-deletion/account-deletion.service.ts -> seasons/ports/season-context.port.ts",
-    "account-lifecycle/account-deletion/request-account-deletion.command.spec.ts -> seasons/ports/season-context.port.ts",
-    "account-lifecycle/account-deletion/request-account-deletion.command.ts -> seasons/ports/season-context.port.ts",
-    "account-lifecycle/account-lifecycle.module.ts -> seasons/seasons.module.ts",
     "health/health.controller.ts -> auth/access/auth-access.decorator.ts",
     "legal/commands/legal-reconsent.command.ts -> auth/access/session-reconsent.port.ts",
     "legal/contracts/legal-public-reading.spec.ts -> auth/access/authenticated-user.guard.ts",

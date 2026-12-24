@@ -7,17 +7,17 @@ import {
 import type { PrismaService } from '../../platform/database/prisma.service.js';
 import { formatKstDate, toDateColumn } from '../../platform/time/kst-date.js';
 import type { RetentionRequestTask } from '../../retention/requests/retention-request-task.js';
+import type { AccountDeletionSeasonPort } from '../ports/account-deletion-season.port.js';
 import type {
   RestrictedMemberDeregistration,
   RestrictedMemberDeregistrationPort,
 } from '../ports/restricted-member-deregistration.port.js';
-import { isAccountDeletionBlockedBySeasonParticipation } from './account-deletion-precondition.policy.js';
 import type { AccountDeletionService } from './account-deletion.service.js';
-import { accountDeletionParticipantSelect } from './account-deletion.repository.js';
 
 interface AccountDeletionRequestTaskDeps {
   prisma: Pick<PrismaService, 'getDatabaseNow'>;
   seasonParticipants: RestrictedMemberDeregistrationPort;
+  season: Pick<AccountDeletionSeasonPort, 'findParticipation'>;
   accountDeletion: Pick<AccountDeletionService, 'withdrawByOperatorTx'>;
 }
 
@@ -137,11 +137,7 @@ export function createAccountDeletionRequestTask(
       const { participation, now } = prepared;
       const { season, outcome } = participation;
       const participant =
-        season &&
-        (await tx.seasonParticipant.findUnique({
-          where: { seasonId_userId: { seasonId: season.id, userId } },
-          select: { ...accountDeletionParticipantSelect, withdrawnAt: true },
-        }));
+        season && (await deps.season.findParticipation(tx, { seasonId: season.id, userId }));
       const skip = (skipReason: AccountDeletionSkipReason, endDate: string) =>
         tx.safetyRetentionRequest.updateMany({
           where: { id },
@@ -154,7 +150,7 @@ export function createAccountDeletionRequestTask(
         await (season && takenOut ? skip('RESTRICTION_ENDED', season.endDate) : deleteThis());
         return;
       }
-      if (season && isAccountDeletionBlockedBySeasonParticipation(participant)) {
+      if (season && participant?.registered) {
         // Without a reason the season changed since the preparation, and the next run looks again.
         if (outcome === 'ACTIVE_MATCH' || outcome === 'SEASON_STAGE') {
           await skip(outcome, season.endDate);

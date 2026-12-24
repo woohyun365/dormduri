@@ -6,7 +6,12 @@ import type {
   RetentionWorkerPrismaService,
 } from '../../platform/database/prisma.service.js';
 import { resolveRetainedIdentityDecision } from '../../retention/retained-identities/retained-identity-decision.policy.js';
-import type { SeasonContextPort } from '../../seasons/ports/season-context.port.js';
+import type { RegistrationBlock } from '../../retention/registration-blocks/registration-block.repository.js';
+import type {
+  AccountDeletionParticipation,
+  AccountDeletionSeason,
+} from '../ports/account-deletion-season.port.js';
+import type { AccountDeletionHoldSources } from './account-deletion-hold-sources.query.js';
 import { createRequestAccountDeletionCommand } from './request-account-deletion.command.js';
 
 // Spy on the real decision policy to see the whole input the deletion passes to it.
@@ -27,38 +32,28 @@ vi.mock(
 const NOW = new Date('2026-05-24T00:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const AUTH_SUBJECT_KEY = 'v1:address-hmac';
-const ENFORCEMENT_WINDOW_START = new Date(NOW.getTime() - 365 * 3 * DAY_MS);
-
-function makeSeasonContext() {
-  return {
-    state: 'SEASON_MATCHING',
-    season: { id: 'season-1' },
-    schedule: { seasonEnd: '2026-06-30' },
-  };
-}
-
-function makeDraftParticipant(overrides: Record<string, unknown> = {}) {
-  return {
-    id: 'participant-1',
-    participationIntent: 'UNDECIDED',
-    registeredAt: null,
-    declinedAt: null,
-    dormitoryId: 'dasan',
-    dormitorySelectionState: 'SELECTED',
-    participantStatus: 'DRAFT',
-    hiddenByAdminAt: null,
-    deactivatedAt: null,
-    profile: { participantId: 'participant-1' },
-    ...overrides,
-  };
-}
+const SEASON: AccountDeletionSeason = {
+  id: 'season-1',
+  state: 'SEASON_MATCHING',
+  endDate: '2026-06-30',
+};
+const REGISTERED: AccountDeletionParticipation = { registered: true, withdrawnAt: null };
+const NOT_REGISTERED: AccountDeletionParticipation = { registered: false, withdrawnAt: null };
+const PENDING_REPORT_BLOCK: RegistrationBlock = {
+  reason: 'PENDING_DECISION',
+  sanctionId: null,
+  blockedUntil: new Date(NOW.getTime() + 365 * 3 * DAY_MS),
+};
 
 function makeDeps(
   options: {
     password?: string;
     deletedAt?: Date | null;
-    seasonContext?: ReturnType<typeof makeSeasonContext> | null;
-    precheckParticipant?: ReturnType<typeof makeDraftParticipant> | null;
+    season?: AccountDeletionSeason | null;
+    precheckParticipation?: AccountDeletionParticipation | null;
+    txParticipation?: AccountDeletionParticipation | null;
+    holdSources?: Partial<AccountDeletionHoldSources>;
+    registrationBlock?: RegistrationBlock | null;
     credentialMissing?: boolean;
     profileBasicsMissing?: boolean;
     tx?: unknown;
@@ -69,7 +64,6 @@ function makeDeps(
     options.tx ??
     ({
       userAccount: { findUnique: vi.fn() },
-      seasonParticipant: { findUnique: vi.fn() },
     } satisfies Record<string, unknown>);
   const prisma = {
     getDatabaseNow: vi.fn().mockResolvedValue(NOW),
@@ -87,17 +81,30 @@ function makeDeps(
     userPasswordCredential: {
       findUnique: vi.fn().mockResolvedValue(options.credentialMissing ? null : { passwordHash }),
     },
-    seasonParticipant: {
-      findUnique: vi.fn().mockResolvedValue(options.precheckParticipant ?? null),
-    },
   };
   const retentionWorkerPrisma = {
     runSerializableTransaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) =>
       callback(tx),
     ),
   };
-  const seasonsService = {
-    getCurrentSeasonContext: vi.fn().mockResolvedValue(options.seasonContext ?? null),
+  const season = {
+    findCurrentSeason: vi.fn().mockResolvedValue(options.season ?? null),
+    findParticipation: vi.fn((client: unknown) =>
+      Promise.resolve(
+        (client === tx ? options.txParticipation : options.precheckParticipation) ?? null,
+      ),
+    ),
+  };
+  const holdSources = {
+    findHoldSourcesTx: vi.fn().mockResolvedValue({
+      disputeOpen: false,
+      reportOpen: false,
+      enforcementRecord: false,
+      ...options.holdSources,
+    }),
+  };
+  const registrationBlockSource = {
+    findBlockTx: vi.fn().mockResolvedValue(options.registrationBlock ?? null),
   };
   const passwordVerifier = {
     verifyAccountPassword: vi
@@ -117,31 +124,27 @@ function makeDeps(
     command: createRequestAccountDeletionCommand({
       prisma: prisma as unknown as PrismaService,
       retentionWorkerPrisma: retentionWorkerPrisma as unknown as RetentionWorkerPrismaService,
-      seasonsService: seasonsService as unknown as SeasonContextPort,
+      season,
       passwordVerifier,
       addressRecordEraser,
       sessionEndSignal,
       accountIdentifiers: { findAccountIdentifiers },
+      holdSources,
+      registrationBlockSource,
     }),
     addressRecordEraser,
     sessionEndSignal,
     prisma,
     retentionWorkerPrisma,
-    seasonsService,
+    season,
+    holdSources,
+    registrationBlockSource,
     passwordVerifier,
     tx,
   };
 }
 
-function makeAcceptedPathTx(
-  holdSources: {
-    appeal?: { id: string };
-    report?: { id: string };
-    participant?: { id: string };
-    nicknameEvent?: { id: string };
-    message?: { id: string };
-  } = {},
-) {
+function makeAcceptedPathTx() {
   const tx = {
     userAccount: {
       findUnique: vi
@@ -238,30 +241,12 @@ function makeAcceptedPathTx(
     seasonParticipantProfile: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    // Account deletion hold sources (data-retention.md DR-R7) find nothing unless a test passes a row.
-    supportTicket: {
-      findFirst: vi.fn().mockResolvedValue(holdSources.appeal ?? null),
-    },
-    reportCase: {
-      findFirst: vi.fn().mockResolvedValue(holdSources.report ?? null),
-    },
-    sanction: {
-      findFirst: vi.fn().mockResolvedValue(null),
-      findMany: vi.fn().mockResolvedValue([]),
-    },
-    contentMeasure: { findFirst: vi.fn().mockResolvedValue(null) },
     seasonParticipant: {
-      findUnique: vi.fn(),
       findMany: vi.fn().mockResolvedValue([]),
-      findFirst: vi.fn().mockResolvedValue(holdSources.participant ?? null),
     },
     userDisplayIdentityNicknameChangeEvent: {
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       create: vi.fn().mockResolvedValue({ id: 'audit-1' }),
-      findFirst: vi.fn().mockResolvedValue(holdSources.nicknameEvent ?? null),
-    },
-    conversationMessage: {
-      findFirst: vi.fn().mockResolvedValue(holdSources.message ?? null),
     },
   };
   return tx;
@@ -317,15 +302,9 @@ describe('createRequestAccountDeletionCommand', () => {
   });
 
   it('current season registered participant precheck는 transaction/write 없이 fail-closed 한다', async () => {
-    const registeredParticipant = makeDraftParticipant({
-      participationIntent: 'REGISTERED',
-      registeredAt: NOW,
-      dormitorySelectionState: 'ASSIGNED',
-      participantStatus: 'ACTIVE',
-    });
     const { command, retentionWorkerPrisma } = makeDeps({
-      seasonContext: makeSeasonContext(),
-      precheckParticipant: registeredParticipant,
+      season: SEASON,
+      precheckParticipation: REGISTERED,
     });
 
     await expect(
@@ -341,13 +320,6 @@ describe('createRequestAccountDeletionCommand', () => {
   });
 
   it('transaction 내부에서 current season registration 상태를 다시 확인해 deletion/finalize race를 fail-closed 한다', async () => {
-    const txRegisteredParticipant = makeDraftParticipant({
-      participationIntent: 'REGISTERED',
-      registeredAt: NOW,
-      dormitorySelectionState: 'ASSIGNED',
-      participantStatus: 'ACTIVE',
-    });
-    const txParticipantFindUnique = vi.fn().mockResolvedValue(txRegisteredParticipant);
     const retainedIdentityUpsert = vi.fn();
     const tx = {
       userAccount: {
@@ -360,16 +332,14 @@ describe('createRequestAccountDeletionCommand', () => {
           },
         }),
       },
-      seasonParticipant: {
-        findUnique: txParticipantFindUnique,
-      },
       retainedIdentity: {
         upsert: retainedIdentityUpsert,
       },
     };
-    const { command, prisma } = makeDeps({
-      seasonContext: makeSeasonContext(),
-      precheckParticipant: makeDraftParticipant(),
+    const { command, prisma, season } = makeDeps({
+      season: SEASON,
+      precheckParticipation: NOT_REGISTERED,
+      txParticipation: REGISTERED,
       tx,
     });
 
@@ -380,8 +350,11 @@ describe('createRequestAccountDeletionCommand', () => {
         code: 'ACCOUNT_DELETION_BLOCKED_BY_SEASON_PARTICIPATION',
       },
     });
-    expect(prisma.seasonParticipant.findUnique).toHaveBeenCalledTimes(1);
-    expect(txParticipantFindUnique).toHaveBeenCalledTimes(1);
+    const asked = { seasonId: 'season-1', userId: 'user-1' };
+    expect(season.findParticipation.mock.calls).toEqual([
+      [prisma, asked],
+      [tx, asked],
+    ]);
     expect(retainedIdentityUpsert).not.toHaveBeenCalled();
   });
 
@@ -393,9 +366,6 @@ describe('createRequestAccountDeletionCommand', () => {
           deletedAt: null,
           displayIdentity: null,
         }),
-      },
-      seasonParticipant: {
-        findUnique: vi.fn(),
       },
     };
     const { command } = makeDeps({ tx });
@@ -571,12 +541,11 @@ describe('createRequestAccountDeletionCommand', () => {
   });
 
   it('열린 이의 신청·열린 신고·3년 안 제재 기록을 같은 tx에서 읽어 판정 함수에 입력 전체로 넘긴다', async () => {
-    const tx = makeAcceptedPathTx({
-      appeal: { id: 'ticket-1' },
-      report: { id: 'report-1' },
-      message: { id: 'message-1' },
+    const tx = makeAcceptedPathTx();
+    const { command, holdSources } = makeDeps({
+      tx,
+      holdSources: { disputeOpen: true, reportOpen: true, enforcementRecord: true },
     });
-    const { command } = makeDeps({ tx });
 
     await expect(
       command.requestAccountDeletion('user-1', { password: 'Pass1234' }),
@@ -584,33 +553,9 @@ describe('createRequestAccountDeletionCommand', () => {
       state: 'DEIDENTIFIED_RETAINED',
       deletedAt: NOW.toISOString(),
     });
-    // The queries follow data-retention.md DR-R7; enforcement sources share one window that
-    // starts 3 years before deletion.
-    const since = { gte: ENFORCEMENT_WINDOW_START };
-    const queriedWhere = (source: { mock: { calls: unknown[][] } }) =>
-      (source.mock.calls[0]?.[0] as { where: unknown } | undefined)?.where;
-    expect(queriedWhere(tx.supportTicket.findFirst)).toEqual({
-      requesterUserId: 'user-1',
-      category: 'APPEAL',
-      status: { in: ['OPEN', 'WAITING_USER', 'WAITING_OPERATOR'] },
-    });
-    expect(queriedWhere(tx.reportCase.findFirst)).toEqual({
-      targetUserId: 'user-1',
-      status: { in: ['SUBMITTED', 'IN_REVIEW'] },
-    });
-    expect(queriedWhere(tx.seasonParticipant.findFirst)).toEqual({
+    expect(holdSources.findHoldSourcesTx).toHaveBeenCalledExactlyOnceWith(tx, {
       userId: 'user-1',
-      OR: [{ hiddenByAdminAt: since }, { deactivatedAt: since }],
-    });
-    expect(queriedWhere(tx.userDisplayIdentityNicknameChangeEvent.findFirst)).toEqual({
-      userId: 'user-1',
-      source: 'POLICY_ENFORCEMENT',
-      changedAt: since,
-    });
-    expect(queriedWhere(tx.conversationMessage.findFirst)).toEqual({
-      senderParticipant: { userId: 'user-1' },
-      tombstoneReason: { in: ['MODERATION_POLICY_VIOLATION', 'ADMIN_ACTION'] },
-      tombstonedAt: since,
+      deletedAt: NOW,
     });
     const [[retainedUpsertArgs]] = tx.retainedIdentity.upsert.mock.calls as [
       [{ create: { metadata?: unknown } }],
@@ -632,10 +577,18 @@ describe('createRequestAccountDeletionCommand', () => {
     expect(disputeCaseArgs.data.reason).toBe('DISPUTE_RESPONSE');
   });
 
-  it('열린 신고가 있으면 재가입 제한 행을 이메일 hash로 쓰고, 없으면 쓰지 않는다', async () => {
-    const reported = makeAcceptedPathTx({ report: { id: 'report-1' } });
-    await makeDeps({ tx: reported }).command.requestAccountDeletion('user-1', {
-      password: 'Pass1234',
+  it('재가입 제한 원천이 답한 제한을 이메일 hash로 쓰고, 제한이 없으면 쓰지 않는다', async () => {
+    const reported = makeAcceptedPathTx();
+    const blocked = makeDeps({
+      tx: reported,
+      holdSources: { reportOpen: true },
+      registrationBlock: PENDING_REPORT_BLOCK,
+    });
+    await blocked.command.requestAccountDeletion('user-1', { password: 'Pass1234' });
+    expect(blocked.registrationBlockSource.findBlockTx).toHaveBeenCalledExactlyOnceWith(reported, {
+      userId: 'user-1',
+      deletedAt: NOW,
+      reportOpen: true,
     });
     const [[blockArgs]] = reported.registrationBlock.create.mock.calls as [
       [{ data: Record<string, unknown> }],
@@ -653,6 +606,33 @@ describe('createRequestAccountDeletionCommand', () => {
       password: 'Pass1234',
     });
     expect(plain.registrationBlock.create).not.toHaveBeenCalled();
+  });
+
+  it('운영자가 실행하는 탈퇴도 회원 탈퇴와 같은 원천을 받은 transaction에서 읽어 판정한다', async () => {
+    const tx = makeAcceptedPathTx();
+    const { command, holdSources, registrationBlockSource } = makeDeps({
+      tx,
+      holdSources: { enforcementRecord: true },
+    });
+
+    await command.withdrawByOperatorTx(tx as never, {
+      userId: 'user-1',
+      withdrawnAt: NOW,
+      operatorAuditEventId: 'audit-event-1',
+    });
+
+    expect(holdSources.findHoldSourcesTx).toHaveBeenCalledExactlyOnceWith(tx, {
+      userId: 'user-1',
+      deletedAt: NOW,
+    });
+    expect(registrationBlockSource.findBlockTx).toHaveBeenCalledExactlyOnceWith(tx, {
+      userId: 'user-1',
+      deletedAt: NOW,
+      reportOpen: false,
+    });
+    expect(vi.mocked(resolveRetainedIdentityDecision)).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ disputeOpen: false, reportOpen: false, enforcementRecord: true }),
+    );
   });
 });
 
@@ -697,20 +677,15 @@ describe('replayAccountDeletion (backup restore replay)', () => {
   });
 
   it('원래 탈퇴 시각에 이번 시즌 등록 참여자면 탈퇴하지 않고 season-blocked로 센다', async () => {
-    const { command, seasonsService, retentionWorkerPrisma, passwordVerifier } = makeDeps({
-      seasonContext: makeSeasonContext(),
-      precheckParticipant: makeDraftParticipant({
-        participationIntent: 'REGISTERED',
-        registeredAt: ORIGINAL,
-        dormitorySelectionState: 'ASSIGNED',
-        participantStatus: 'ACTIVE',
-      }),
+    const { command, season, retentionWorkerPrisma, passwordVerifier } = makeDeps({
+      season: SEASON,
+      precheckParticipation: REGISTERED,
     });
 
     await expect(command.replayAccountDeletion('user-1', { deletedAt: ORIGINAL })).resolves.toBe(
       'season-blocked',
     );
-    expect(seasonsService.getCurrentSeasonContext).toHaveBeenCalledWith('CHUNCHEON', ORIGINAL);
+    expect(season.findCurrentSeason).toHaveBeenCalledWith('CHUNCHEON', ORIGINAL);
     expect(retentionWorkerPrisma.runSerializableTransaction).not.toHaveBeenCalled();
     expect(passwordVerifier.verifyAccountPassword).not.toHaveBeenCalled();
   });
@@ -721,7 +696,6 @@ describe('replayAccountDeletion (backup restore replay)', () => {
       userAccount: {
         findUnique: vi.fn().mockResolvedValue({ id: 'user-1', deletedAt: ORIGINAL }),
       },
-      seasonParticipant: { findUnique: vi.fn() },
       retainedIdentity: { upsert: retainedIdentityUpsert },
     };
     const withdrawn = makeDeps({ tx: withdrawnTx });
@@ -737,21 +711,12 @@ describe('replayAccountDeletion (backup restore replay)', () => {
           displayIdentity: { nickname: '기존닉네임', nicknameNormalized: '기존닉네임' },
         }),
       },
-      seasonParticipant: {
-        findUnique: vi.fn().mockResolvedValue(
-          makeDraftParticipant({
-            participationIntent: 'REGISTERED',
-            registeredAt: ORIGINAL,
-            dormitorySelectionState: 'ASSIGNED',
-            participantStatus: 'ACTIVE',
-          }),
-        ),
-      },
       retainedIdentity: { upsert: retainedIdentityUpsert },
     };
     const registered = makeDeps({
-      seasonContext: makeSeasonContext(),
-      precheckParticipant: makeDraftParticipant(),
+      season: SEASON,
+      precheckParticipation: NOT_REGISTERED,
+      txParticipation: REGISTERED,
       tx: registeredTx,
     });
     await expect(
