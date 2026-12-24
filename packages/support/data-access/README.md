@@ -20,6 +20,8 @@ API는 상태 규칙을, 백오피스 API는 상태 규칙과 운영자 처리 �
   - 부르는 쪽이 `expectedStatusChangedAt`(운영자가 본 문의의 `statusChangedAt`)을 넘기면 지금 값과 다를 때도 같은 오류로 끝납니다. 운영자가
     읽지 않은 회원 글 뒤에 답변이 붙지 않게 합니다.
   - 알림과 감사는 쓰지 않습니다. 결과로 받는 회원·상태·바뀐 시각·메시지 id를 돌려주고 부르는 쪽이 이어 씁니다.
+- `open-ticket.ts`: 운영자가 적은 문의 번호가 그 회원의 그 분류·대상 문의이고 아직 해결되거나 닫히지 않았는지 부르는 쪽 transaction 안에서 답하는
+  `isOpenSupportTicket(tx, …)`입니다. 백오피스 API가 탈퇴 실행의 근거를 확인할 때 씁니다.
 - `ticket-state-error.ts`: 상태 때문에 거절된 쓰기 `SupportTicketStateError`입니다. HTTP 응답으로 바꾸는 일은 각 app이 합니다.
 
 ## 의존 규칙

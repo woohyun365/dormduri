@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import type { Prisma } from '@repo/database/client';
 import {
   backofficeUserSanctionsResponseSchema,
   measureCommandResponseSchema,
   restrictedWithdrawalStateSchema,
   type NewMeasure,
 } from '@repo/shared/backoffice';
+import { SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID } from '@repo/shared/support';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   bearer,
@@ -817,6 +819,52 @@ describe('backoffice sanctions', () => {
     expect(audit).toMatchObject({ targetType: 'USER_ACCOUNT', reason: WHY, metadata: null });
     expect(JSON.stringify([audit, requests]).toLowerCase()).not.toContain('school.test');
     expect((await history(target.userId)).withdrawal).toEqual(state);
+  });
+
+  it('asks for the withdrawal of a restricted member in their own open withdrawal request', async () => {
+    const target = await participant();
+    const ticket = async (more: Partial<Prisma.SupportTicketUncheckedCreateInput> = {}) =>
+      (
+        await data.db.supportTicket.create({
+          data: {
+            requesterUserId: target.userId,
+            category: 'PRIVACY_REQUEST',
+            subject: 'a request',
+            relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+            ...more,
+          },
+        })
+      ).id;
+    const send = (ticketId: string) =>
+      post(`/users/${target.userId}/restricted-withdrawal`, { ticketId, reason: WHY });
+    const own = await ticket({ status: 'WAITING_OPERATOR' });
+    await send(own).expect(409);
+    await suspendedSince(target, 1, null);
+
+    for (const [what, id] of [
+      ['another member', await ticket({ requesterUserId: await data.member() })],
+      ['resolved', await ticket({ status: 'RESOLVED' })],
+      ['closed', await ticket({ status: 'CLOSED' })],
+      ['another category', await ticket({ category: 'ACCOUNT' })],
+      ['another privacy request', await ticket({ relatedEntityId: null })],
+      ['missing', randomUUID()],
+    ] as const) {
+      expect((await send(id)).status, what).toBe(409);
+    }
+    const asked = { where: { targetUserId: target.userId } };
+    expect(await data.db.safetyRetentionRequest.count(asked)).toBe(0);
+    expect(await data.db.adminAuditEvent.count({ where: { targetId: target.userId } })).toBe(0);
+
+    await send(own).expect(200);
+
+    expect(await data.db.safetyRetentionRequest.findMany(asked)).toMatchObject([
+      { kind: 'ACCOUNT_DELETION', skippedAt: null },
+    ]);
+    // The operator answers the ticket; asking for the withdrawal does not end it.
+    expect(await data.db.supportTicket.findUniqueOrThrow({ where: { id: own } })).toMatchObject({
+      status: 'WAITING_OPERATOR',
+      closedAt: null,
+    });
   });
 
   it('shows why a withdrawal was skipped, and lets the operator ask again', async () => {
