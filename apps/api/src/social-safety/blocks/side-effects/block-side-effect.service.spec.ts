@@ -17,7 +17,7 @@ describe('BlockSideEffectService', () => {
 
   function service() {
     return new BlockSideEffectService(
-      bookmarkRepository as never,
+      bookmarkRepository,
       matchBlockSideEffectPort,
       chatBlockSideEffectPort,
     );
