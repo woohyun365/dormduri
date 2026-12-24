@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
+import { NotificationFeedContext } from '@/notifications/NotificationFeedProvider';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
 import MeasureDetailPageClient from './MeasureDetailPageClient';
 import RestrictedPageClient from './RestrictedPageClient';
@@ -299,8 +300,14 @@ describe('one measure on a restricted member', () => {
   it('stands in the restricted frame, leading back to the restriction', async () => {
     sessionIs('authenticated', suspended);
     const calls = stubBff({ [MEASURE]: [read()] });
-    render(<MeasureDetailPageClient id="sanction.e1" />);
+    const followNotices = vi.fn(() => new Promise<never>(() => undefined));
+    render(
+      <NotificationFeedContext value={followNotices}>
+        <MeasureDetailPageClient id="sanction.e1" />
+      </NotificationFeedContext>,
+    );
     expect(await screen.findByRole('link', { name: '이의 신청' })).toBeVisible();
+    expect(followNotices).not.toHaveBeenCalled();
     expect(hrefOf(/정지 안내/)).toBe('/restricted');
     expect(button('로그아웃')).toBeVisible();
     expect(calls.map(({ call }) => call)).toEqual([MEASURE]);

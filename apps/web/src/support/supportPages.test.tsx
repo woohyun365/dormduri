@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
+import { NotificationFeedContext } from '@/notifications/NotificationFeedProvider';
 import FaqPageClient from './FaqPageClient';
 import InquiriesPageClient from './InquiriesPageClient';
 import InquiryDetailPageClient from './InquiryDetailPageClient';
@@ -496,12 +497,38 @@ describe("a restricted member's inquiries", () => {
   };
 
   it('opens the help center with their inquiries and no way to write from it', async () => {
-    stubBff({ [FAQ]: [faqs], [LATEST]: [page(['t1'])] });
+    const calls = stubBff({ [FAQ]: [faqs], [LATEST]: [page(['t1'])] });
     render(<SupportHomePageClient mayBeSignedIn />);
     expect(await screen.findByRole('link', { name: /문의 t1/ })).toBeVisible();
     expectRestrictedFrame();
+    expect(calls.map(({ call }) => call).sort()).toEqual([FAQ, LATEST]);
     expect(screen.getByText('자주 묻는 질문과 내 문의를 볼 수 있어요.')).toBeVisible();
     expect(screen.queryByRole('link', { name: '문의하기' })).toBeNull();
+  });
+
+  // The service refuses the notifications of a restricted member, so no page of theirs starts to follow them.
+  it.each([
+    ['the help center', <SupportHomePageClient key="home" mayBeSignedIn />],
+    ['the FAQ', <FaqPageClient key="faq" category={null} openId={null} mayBeSignedIn />],
+    ['the inquiries', <InquiriesPageClient key="list" />],
+    ['the form', <NewInquiryPageClient key="form" query={{ category: 'PRIVACY_REQUEST' }} />],
+    ['one inquiry', <InquiryDetailPageClient key="one" id="t1" justSent={false} />],
+  ])('does not follow the notifications on %s', async (_name, shown) => {
+    const load = vi.fn(() => new Promise<never>(() => undefined));
+    const follow = () => <NotificationFeedContext value={load}>{shown}</NotificationFeedContext>;
+    const stub = () =>
+      stubBff({ [FAQ]: [faqs], [LATEST]: [page([])], [LIST]: [page([])], [DETAIL]: [detail()] });
+    stub();
+    const { unmount } = render(follow());
+    expectRestrictedFrame();
+    expect(load).not.toHaveBeenCalled();
+    unmount();
+
+    // The same page of a member who is not restricted does.
+    stub();
+    sessionIs('authenticated');
+    render(follow());
+    await waitFor(() => expect(load).toHaveBeenCalled());
   });
 
   it('lists them without the notification count', async () => {
@@ -535,6 +562,28 @@ describe("a restricted member's inquiries", () => {
       fireEvent.change(screen.getByRole('textbox', { name: '내용' }), { target: { value: '본' } });
       fireEvent.click(button('문의 보내기'));
       await waitFor(() => expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/restricted'));
+    },
+  );
+
+  it.each([
+    ['SEASON', false],
+    ['PRIVACY_REQUEST', true],
+  ] as const)(
+    'goes on from a closed inquiry only when they may write its kind (%s)',
+    async (category, goesOn) => {
+      const closed = { ...ticket('t1', 'CLOSED'), category };
+      stubBff({
+        [DETAIL]: [detail(), ok({ ticket: closed, messages: [message('m1', '처음 글')] })],
+        [REPLY]: [refused(409, 'SUPPORT_TICKET_CLOSED')],
+      });
+      render(<InquiryDetailPageClient id="t1" justSent={false} />);
+      await screen.findByText('처음 글');
+      fireEvent.change(screen.getByRole('textbox', { name: '답글' }), { target: { value: '더' } });
+      fireEvent.click(button('답글 보내기'));
+      expect(await screen.findByText('문의가 닫혀서 보내지 못했어요.')).toBeVisible();
+      expect(screen.queryAllByRole('button', { name: '새 문의로 이어 쓰기' })).toHaveLength(
+        goesOn ? 1 : 0,
+      );
     },
   );
 
