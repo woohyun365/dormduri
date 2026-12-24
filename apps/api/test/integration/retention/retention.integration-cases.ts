@@ -17,6 +17,7 @@ import {
 } from '../../../src/retention/archive-jobs/archive-job-runner.service.js';
 import { claimDueDeletionArchiveJobs } from '../../../src/retention/archive-jobs/archive-job.repository.js';
 import { createDeletionArchiveJobsTx } from '../../../src/retention/archive-jobs/create-deletion-archive-jobs.command.js';
+import { AccountIdentifierSourceRegistry } from '../../../src/retention/retained-identities/account-identifier-source.port.js';
 import { createRetainedIdentityOwner } from '../../../src/retention/retained-identities/retained-identity.service.js';
 import { runRetentionDisposalTask } from '../../../src/retention/application/retention-disposal-runner.js';
 import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
@@ -56,6 +57,8 @@ export function registerRetentionCases(
     let retentionPrisma: RetentionWorkerPrismaService;
     // Archive handlers that the owner modules registered in the app graph (production wiring).
     let targetHandlers: RetentionTargetHandlerRegistry;
+    // The account identifier source that the app registered (production wiring).
+    let accountIdentifiers: AccountIdentifierSourceRegistry;
     let adminPrisma: PrismaClient;
     let closeApp: (() => Promise<void>) | null = null;
     let cleanupDb: (() => Promise<void>) | null = null;
@@ -92,6 +95,7 @@ export function registerRetentionCases(
       prisma = prismaService;
       retentionPrisma = app.get(RetentionWorkerPrismaService);
       targetHandlers = app.get(RetentionTargetHandlerRegistry);
+      accountIdentifiers = app.get(AccountIdentifierSourceRegistry);
     });
 
     afterAll(async () => {
@@ -131,7 +135,9 @@ export function registerRetentionCases(
 
     if (owners.has('retained-identities')) {
       it('일반 탈퇴 retained identity는 identifier anchor만 만들고 profile history는 자동 생성하지 않는다', async () => {
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
+        const owner = createRetainedIdentityOwner(retentionPrisma, accountIdentifiers, {
+          identifierSealKey,
+        });
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
         const historyCountBeforeRetention = await prisma.seasonParticipantProfileHistory.count({
           where: { participantId: 'participant-a' },
@@ -244,7 +250,9 @@ export function registerRetentionCases(
 
     if (owners.has('retained-identities')) {
       it('legal hold가 있으면 일반 삭제 대신 LEGAL_HOLD retained identity로 분류한다', async () => {
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
+        const owner = createRetainedIdentityOwner(retentionPrisma, accountIdentifiers, {
+          identifierSealKey,
+        });
 
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
@@ -275,7 +283,9 @@ export function registerRetentionCases(
 
     if (owners.has('retained-identities')) {
       it('5일 anchor 폐기 전 신고 신호가 생기면 REPORT_REVIEW 보존으로 승격하고 열린 hold가 anchor를 남긴다', async () => {
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
+        const owner = createRetainedIdentityOwner(retentionPrisma, accountIdentifiers, {
+          identifierSealKey,
+        });
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
 
         const initial = await owner.createRetainedIdentitySnapshot({
@@ -336,7 +346,9 @@ export function registerRetentionCases(
 
     if (owners.has('vault')) {
       it('정상 탈퇴 anchor는 5일 경계에서 행째 지워지고 같은 문장이 파기 기록을 1 늘리며 주인 없는 case도 지워진다', async () => {
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
+        const owner = createRetainedIdentityOwner(retentionPrisma, accountIdentifiers, {
+          identifierSealKey,
+        });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
           deletedAt: new Date('2026-05-12T00:00:00.000Z'),
@@ -429,7 +441,9 @@ export function registerRetentionCases(
 
     if (owners.has('vault')) {
       it('기한이 지난 vault 객체는 행째 지워지고 작업마다 파기 기록을 남기며 끝없는 hold의 객체는 남는다', async () => {
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
+        const owner = createRetainedIdentityOwner(retentionPrisma, accountIdentifiers, {
+          identifierSealKey,
+        });
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
@@ -606,7 +620,9 @@ export function registerRetentionCases(
         });
 
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
+        const owner = createRetainedIdentityOwner(retentionPrisma, accountIdentifiers, {
+          identifierSealKey,
+        });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
           deletedAt,
@@ -733,7 +749,9 @@ export function registerRetentionCases(
 
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
         const archiveNow = new Date('2026-05-13T00:00:00.000Z');
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
+        const owner = createRetainedIdentityOwner(retentionPrisma, accountIdentifiers, {
+          identifierSealKey,
+        });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
           deletedAt,
@@ -1213,7 +1231,9 @@ export function registerRetentionCases(
           where: { participantId: 'participant-a' },
           data: { introHiddenAt: new Date('2026-05-01T00:00:00.000Z') },
         });
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
+        const owner = createRetainedIdentityOwner(retentionPrisma, accountIdentifiers, {
+          identifierSealKey,
+        });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
           deletedAt,
@@ -1257,7 +1277,9 @@ export function registerRetentionCases(
         });
 
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
+        const owner = createRetainedIdentityOwner(retentionPrisma, accountIdentifiers, {
+          identifierSealKey,
+        });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
           deletedAt,
@@ -1511,7 +1533,9 @@ export function registerRetentionCases(
         });
 
         const deletedAt = new Date('2026-05-12T00:00:00.000Z');
-        const owner = createRetainedIdentityOwner(retentionPrisma, { identifierSealKey });
+        const owner = createRetainedIdentityOwner(retentionPrisma, accountIdentifiers, {
+          identifierSealKey,
+        });
         const retainedIdentity = await owner.createRetainedIdentitySnapshot({
           userId: 'user-a',
           deletedAt,

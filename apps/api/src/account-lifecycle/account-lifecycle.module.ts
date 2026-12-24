@@ -14,6 +14,7 @@ import { RegistrationController } from './registration/registration.controller.j
 import { SignupNicknameValidationAdmissionService } from './registration/signup-nickname-validation-admission.service.js';
 import { SignupNicknameValidationQuery } from './registration/signup-nickname-validation.query.js';
 import { SignupSubmissionAdmissionService } from './registration/signup-submission-admission.service.js';
+import { AccountIdentifierSourceRegistration } from './retention/account-identifier-source.registration.js';
 import { AccountLifecycleRetentionTargetRegistration } from './retention/account-lifecycle-retention-targets.js';
 import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.service.js';
 
@@ -34,6 +35,7 @@ import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.
   controllers: [RegistrationController, AccountDeletionController],
   providers: [
     AccountDeletionService,
+    AccountIdentifierSourceRegistration,
     AccountLifecycleRetentionTargetRegistration,
     AuthRegistrationUseCases,
     AuthRegistrationMetricsService,

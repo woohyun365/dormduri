@@ -55,7 +55,7 @@ export type AccountIdentifiers = Prisma.UserAccountGetPayload<{
   select: typeof accountIdentifiersSelect;
 }>;
 
-// Account read port for account modules below members (profiles, retention): active state, email verification,
+// Account read port for account modules below members (profiles): active state, email verification,
 // status and kind, and the profile basics. Feature domains read the same context through members. An account
 // without profile basics reads as null: either it is not a complete account, or it withdrew (the account deletion
 // transaction removes the row).
@@ -98,7 +98,8 @@ function toAccountContext(row: AccountContextRow): AccountContext | null {
   };
 }
 
-// Account identifiers that the retained identity snapshot encrypts before de-identification.
+// Account identifiers that the retained identity snapshot encrypts before de-identification. account-lifecycle registers
+// this read as the source port of retention (account-identifier-source.port.ts).
 export function findAccountIdentifiers(
   client: AccountRecordClient,
   userId: string,

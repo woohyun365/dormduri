@@ -112,7 +112,6 @@
     "realtime/realtime-proxy-boundary.spec.ts -> chat/realtime/chat-realtime.gateway.ts",
     "realtime/realtime-proxy-boundary.spec.ts -> chat/realtime/chat-realtime.metrics.ts",
     "retention/config/retention-keys.spec.ts -> config/environment/env.validation.ts",
-    "retention/retained-identities/create-retained-identity-snapshot.command.ts -> accounts/records/account-records.reader.ts",
     "roommate-search/application/roommate-search.service.ts -> social-safety/blocks/application/ports/block-visibility-reader.port.ts",
     "roommate-search/application/roommate-search.service.ts -> social-safety/bookmarks/application/ports/bookmark-search-metadata-reader.port.ts",
     "roommate-search/integration/roommate-search.reader.ts -> social-safety/blocks/application/ports/block-visibility-reader.port.ts",
