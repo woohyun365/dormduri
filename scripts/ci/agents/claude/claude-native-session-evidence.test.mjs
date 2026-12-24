@@ -387,6 +387,11 @@ test('the transcript models carry the efforts of their own rows (R10-8 M13·M14)
     { model: OPUS, efforts: [], missing: true },
     { model: SONNET, efforts: ['high'], missing: false },
   ]);
+  // One row without an effort is enough, beside a row of the same model with one.
+  const twice = twoModels(['xhigh', null]).map((r) =>
+    r.message?.model === SONNET ? { ...r, message: { ...r.message, model: OPUS } } : r,
+  );
+  assert.deepEqual(read(twice).models, [{ model: OPUS, efforts: ['xhigh'], missing: true }]);
   // The efforts over all rows keep the shape the settlement output shows.
   assert.deepEqual(readClaudeTranscriptEfforts(encode(twoModels([null, 'high'])), anyModel), {
     status: 'observed',

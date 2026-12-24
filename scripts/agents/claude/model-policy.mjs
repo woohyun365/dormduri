@@ -49,9 +49,9 @@ export const CLAUDE_ROLE_MODELS = deepFreeze({
 });
 // A model any row of the role table names: a child on it is held to the role effort.
 export function claudeRoleTableLists(modelId) {
-  return Object.values(CLAUDE_ROLE_MODELS).some((profiles) =>
-    Object.values(profiles).some(({ model }) => model === modelId),
-  );
+  return Object.values(CLAUDE_ROLE_MODELS)
+    .flatMap((profiles) => Object.values(profiles))
+    .some(({ model }) => model === modelId);
 }
 // What a task that ran records of its models (umbrella D-OSS-20 ④): the model the host resolved, every model the child
 // used in the order it first appears, the version the registration named, and only the marks that apply.

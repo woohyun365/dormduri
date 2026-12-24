@@ -698,6 +698,23 @@ test('a hook, a registration and a settlement read as many state files beside te
   assert.ok(unnamed[1] > unnamed[0] && unnamed[0] > one.found[bound], unnamed.join());
 });
 
+// The names an earlier version of the index left say nothing of the subject of a task: a save does not need it.
+test('a save reads as many state files beside ten sets of finished work without a subject name as beside one (R10-10)', (t) => {
+  const beside = (past) => {
+    const w = workspace(t, past);
+    const index = join(w.registry, 'review-tasks');
+    const subjects = readdirSync(index, { recursive: true }).filter((name) =>
+      name.includes('.subject.'),
+    );
+    assert.ok(subjects.length > past, 'the registration left subject names');
+    for (const name of subjects) rmSync(join(index, name));
+    const { result, reads: opened } = counted(() => save(w, 'bound.md'));
+    assert.equal(result, 'ask');
+    return opened.length;
+  };
+  assert.deepEqual([beside(1), beside(10)], [2, 2]);
+});
+
 // The meta files read are those of the children no result names, not of the ones that ended (OSS-RL 3.11 goal 2).
 test('an Agent call taken again after a refusal reads as many state files beside ten ended children as beside one (R10-2)', (t) => {
   const beside = (ended) => {

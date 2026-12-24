@@ -3631,8 +3631,9 @@ function useRows(r, agentId, uses) {
   );
 }
 // Dispatches a prepared reviewer, runs `during` while it works, then records its PASS result. `reads`
-// are files the reviewer is seen reading and `uses` any other tool calls of its transcript.
-function reviewedWhile(r, review, during = () => {}, reads = [], uses = []) {
+// are files the reviewer is seen reading and `uses` any other tool calls of its transcript. `tools` are entries of the
+// transcript writer, for the rows a REPL script leaves.
+function reviewedWhile(r, review, during = () => {}, reads = [], uses = [], tools = []) {
   const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
   const event = {
     hook_event_name: 'PreToolUse',
@@ -3657,6 +3658,7 @@ function reviewedWhile(r, review, during = () => {}, reads = [], uses = []) {
         prompt: reviewer.invocation.prompt,
         model: reviewer.registerInput.expectedResolvedModel,
         effort: ROLE_EFFORT.knu_reviewer,
+        tools,
       }),
       tool_response: {
         status: 'completed',
@@ -4495,6 +4497,56 @@ test('a changed original is refused only when a call names it or a directory abo
     untold.observationErrors.join(','),
   );
 });
+
+// A search without a path names no original, so the change is recorded; rows that hide a read leave the reads untold.
+for (const [name, tool, reason, told = false] of [
+  [
+    'a search without a path in a REPL script',
+    {
+      name: 'REPL',
+      input: { code: 'await Grep({pattern})' },
+      inner: [{ name: 'Grep', input: { pattern: 'rev' } }],
+    },
+    'without-path:Grep',
+    true,
+  ],
+  [
+    'a call whose row is missing',
+    { name: 'Read', input: { file_path: 'sample.txt' }, hidden: ['toolu_missing'] },
+    'host-hidden-row-missing',
+  ],
+  [
+    'a read no REPL call made',
+    { name: 'Read', input: { file_path: 'sample.txt' }, virtual: true },
+    'unattributable-row',
+  ],
+  [
+    'a REPL script whose read left no row',
+    { name: 'REPL', input: { code: 'await Grep({pattern})' } },
+    'repl-reads-unobserved',
+  ],
+])
+  test(`a changed original beside ${name} is ${told ? 'recorded only' : 'refused'} (R10-1)`, (t) => {
+    const { r, review } = ignoredInputReview(t);
+    const status = reviewedWhile(
+      r,
+      review,
+      () => writeFileSync(join(r.root, INPUT_FILE), 'rev 2\n'),
+      [],
+      [],
+      [tool],
+    );
+    assert.deepEqual(
+      [status.dependencyJudgment.basis, status.dependencyJudgment.reason],
+      ['repository', reason],
+    );
+    assert.equal(
+      status.observationErrors.includes(`review-input-changed:${INPUT_FILE}`),
+      !told,
+      status.observationErrors.join(','),
+    );
+    assert.deepEqual(status.reviewInputOriginalsChanged, told ? [INPUT_FILE] : []);
+  });
 
 test('an ignored input with a name registration refuses is read through its copy (RL-P2 RED 3)', (t) => {
   const r = repo(t);

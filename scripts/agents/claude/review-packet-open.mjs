@@ -471,7 +471,7 @@ function writeSubjectName(index, registry, taskId, subjectOf) {
 
 // Names the tasks of the registry the index does not name yet (the task just registered, and records from before the
 // index or of code without it), then the closed packets it still counts as open. Named records are not read again. The
-// registry gives `subjectOf`, which reads a task as its completion does: the subject task id or null, and it throws for a
+// registry gives `subjectOf`, which reads a task as its completion does: the subject task id, if any, and it throws for a
 // record the completion refuses. It never fails: without a name the file guard, the check and the completion read the
 // record.
 export function noteReviewTasks(root, { subjectOf } = {}) {

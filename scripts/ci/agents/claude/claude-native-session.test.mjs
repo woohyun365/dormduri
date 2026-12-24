@@ -3384,6 +3384,11 @@ const REPL_DEPENDENCY_CASES = [
     'without-path:Grep',
   ],
   [
+    'D4 a bound Read without a path',
+    () => [replCall('await Read({file_path: p})', [{ name: 'Read', input: {} }])],
+    'without-path:Read',
+  ],
+  [
     'D4 a bound Glob of the repository root',
     (root) => [
       replCall('await Glob({pattern, path})', [
@@ -3424,6 +3429,7 @@ const REPL_DEPENDENCY_CASES = [
     () => [
       replCall('1'),
       { virtual: true, name: 'REPL', input: {} },
+      { virtual: true, name: 'REPL' },
       { virtual: true, name: 'describeTool', input: { name: 'Read' } },
       { virtual: true, name: 'searchTools', input: { query: 'read' } },
     ],
@@ -3444,6 +3450,14 @@ const REPL_DEPENDENCY_CASES = [
     'D8 a Read bound to a call that is no REPL call',
     (root) => [
       readOf(root, 'dir/a.txt'),
+      readOf(root, 'dir/a.txt', { virtual: true, ranBy: 'toolu_0' }),
+    ],
+    'unattributable-row',
+  ],
+  [
+    'D8 a Read bound to the row of a script error',
+    (root) => [
+      { virtual: true, name: 'REPL', input: {} },
       readOf(root, 'dir/a.txt', { virtual: true, ranBy: 'toolu_0' }),
     ],
     'unattributable-row',
@@ -3473,6 +3487,20 @@ const REPL_DEPENDENCY_CASES = [
   [
     'D9 a REPL call whose code is not text',
     () => [{ name: 'REPL', input: {} }],
+    'repl-reads-unobserved',
+  ],
+  [
+    'D9 a REPL call without an id',
+    () => [
+      {
+        row: {
+          type: 'assistant',
+          content: [
+            { type: 'tool_use', name: 'REPL', input: { code: 'await Read({file_path: p})' } },
+          ],
+        },
+      },
+    ],
     'repl-reads-unobserved',
   ],
   ...[
@@ -3512,6 +3540,16 @@ const REPL_DEPENDENCY_CASES = [
     null,
     ['dir/a.txt'],
   ],
+  [
+    'D3 a literal path from the directory of the call',
+    (root) => [
+      replCall("await file('a.txt').text()", [readOf(root, 'dir/a.txt')], {
+        cwd: join(realpathSync(root), 'dir'),
+      }),
+    ],
+    null,
+    ['dir/a.txt'],
+  ],
   ...[
     ['tools.list()', 'tools.list()'],
     [
@@ -3527,6 +3565,19 @@ const REPL_DEPENDENCY_CASES = [
       replCall('await Read({file_path: p})', [readOf(root, 'dir/a.txt')], {
         hidden: ['repl_gone'],
       }),
+    ],
+    'host-hidden-row-missing',
+  ],
+  [
+    'D11 a hidden id only a user row names',
+    () => [
+      replCall('1', [], { hidden: ['repl_gone'] }),
+      {
+        row: {
+          type: 'user',
+          content: [{ type: 'tool_use', id: 'repl_gone', name: 'Read', input: {} }],
+        },
+      },
     ],
     'host-hidden-row-missing',
   ],
@@ -3584,9 +3635,30 @@ for (const when of ['during the run', 'after it stopped'])
       ['dependency', ['other.txt']],
     );
   });
-for (const [name, result, reason] of [
-  ['the denial', { denial: 'KNU read: give the search a path.' }, null],
+const deniedSearch = 'KNU read: give the search a path.';
+for (const [name, result, reason, rows = []] of [
+  ['the denial', { denial: deniedSearch }, null],
   ['another result', {}, 'read-denial-unconfirmed:Grep'],
+  [
+    'the denial in a row of the child itself',
+    { result: null },
+    'read-denial-unconfirmed:Grep',
+    [
+      {
+        row: {
+          type: 'assistant',
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 'repl_toolu_0_0',
+              is_error: true,
+              content: deniedSearch,
+            },
+          ],
+        },
+      },
+    ],
+  ],
 ])
   test(`a search a REPL script made that the hook recorded as denied, with ${name} as its result (D5)`, (t) => {
     const f = readOnlyWithOtherFile(t);
@@ -3602,6 +3674,7 @@ for (const [name, result, reason] of [
       {
         tools: [
           replCall('await Grep({pattern})', [{ name: 'Grep', input: { pattern: 'a' }, ...result }]),
+          ...rows,
         ],
       },
     );
@@ -6769,7 +6842,31 @@ for (const [name, options] of [
       children: childFiles('other', 'tool-0'),
     },
   ],
+  [
+    'a finished child its result names only in a text part',
+    {
+      rows: withOther({ text: [{ type: 'image' }, { type: 'text', text: 'agentId: other' }] }),
+      children: childFiles('other', 'tool-0'),
+    },
+  ],
   ['a child no result names, begun by another call', { children: childFiles('other', 'tool-9') }],
+  [
+    'another call whose child still runs',
+    {
+      rows: (f) => [agentCall('tool-0'), ...refusedRows(f)],
+      children: childFiles('other', 'tool-0'),
+    },
+  ],
+  [
+    'a finished call of another tool',
+    {
+      rows: (f) => {
+        const other = agentCall('tool-0');
+        other.message.content[0].name = 'Bash';
+        return [other, agentResult('tool-0'), ...refusedRows(f)];
+      },
+    },
+  ],
 ])
   for (const [form, inputOf] of [
     ['full', (f) => f.registered.invocation],
@@ -6813,6 +6910,25 @@ for (const [name, options, act] of [
       children: childFiles('own', 'tool-0'),
     },
   ],
+  [
+    'a success stands before its error result',
+    {
+      rows: (f) => {
+        const [call, refusal] = refusedRows(f);
+        return [call, agentResult('tool-1', { child: 'own' }), refusal];
+      },
+      children: childFiles('own', 'tool-0'),
+    },
+  ],
+  [
+    'its error result is no user row',
+    {
+      rows: (f) => {
+        const [call, refusal] = refusedRows(f);
+        return [call, { ...refusal, type: 'assistant' }];
+      },
+    },
+  ],
   ['a child began with its id', { children: childFiles('own', 'tool-1') }],
   [
     'only the meta file of its child is left',
@@ -6834,6 +6950,10 @@ for (const [name, options, act] of [
   [
     'an unnamed child has a meta file without toolUseId',
     { children: { 'agent-other.jsonl': '{}\n', 'agent-other.meta.json': { agentType: 'x' } } },
+  ],
+  [
+    'an unnamed child has a meta file with an empty toolUseId',
+    { children: childFiles('other', '') },
   ],
   ['a successful result names no child', { rows: withOther({}) }],
   [
@@ -6866,6 +6986,26 @@ for (const [name, options, act] of [
     assert.equal(attemptOf(f).toolUseId, 'tool-1');
   });
 
+test('an attempt record that cannot be read still counts as an attempt (R10-2)', (t) => {
+  for (const text of ['null', '{']) {
+    const f = refusedCall(t);
+    const attempt = join(f.registered.evidenceDirectory, 'attempt.json');
+    writeFileSync(attempt, text);
+    assert.match(denial(handle(f, f.retry)) ?? '', /task already attempted/u, text);
+    assert.equal(readFileSync(attempt, 'utf8'), text);
+  }
+});
+// The transcript is read a mebibyte at a time.
+test('a refused call is found in a transcript whose last byte is alone in its read (R10-2, R10-5)', (t) => {
+  const f = refusedCall(t);
+  const rows = readFileSync(f.transcript, 'utf8').trimEnd();
+  const padding = (size) => `${JSON.stringify({ type: 'system', content: 'x'.repeat(size) })}\n`;
+  const size = 1024 * 1024 + 1 - Buffer.byteLength(padding(0) + rows);
+  writeFileSync(f.transcript, padding(size) + rows);
+  assert.equal(statSync(f.transcript).size, 1024 * 1024 + 1);
+  assert.equal(denial(handle(f, f.retry)), undefined);
+});
+
 // Registry S216 F-1: two retries of one refused call may read its attempt before either writes. The first to claim the
 // refused tool_use_id replaces the attempt; the other is refused although the attempt it read still stands.
 for (const [record, refuse] of [
@@ -6877,6 +7017,8 @@ for (const [record, refuse] of [
     refuse(f);
     const attempt = join(f.registered.evidenceDirectory, 'attempt.json');
     const read = readFileSync(attempt);
+    assert.equal(statSync(attempt).mode & 0o777, 0o600, 'the first attempt');
+    assert.equal(JSON.parse(read).transcriptPath, f.event.transcript_path);
     assert.equal(denial(handle(f, f.retry)), undefined);
     const taken = readFileSync(attempt);
     writeFileSync(attempt, read);
@@ -6886,6 +7028,12 @@ for (const [record, refuse] of [
     );
     writeFileSync(attempt, taken);
     assert.equal(attemptOf(f).toolUseId, 'tool-2');
+    const written = readdirSync(f.registered.evidenceDirectory).filter((name) =>
+      /^attempt(?:-retry-.*)?\.json$/u.test(name),
+    );
+    assert.equal(written.length, 2, written.join());
+    for (const name of written)
+      assert.equal(statSync(join(f.registered.evidenceDirectory, name)).mode & 0o777, 0o600, name);
     assert.deepEqual(
       readdirSync(f.registered.evidenceDirectory).filter((name) => name.includes('.tmp')),
       [],
@@ -7202,7 +7350,10 @@ function assertRecorded(f, run, { launch, completed, settled }) {
     settled.resolvedModel,
     'the observed model, not the registered one',
   );
-  if (run.end) assertNotice(run.end, completed ?? settled, 'the completion notice');
+  if (run.end) {
+    assertNotice(run.end, completed ?? settled, 'the completion notice');
+    assert.match(run.end, /: child completed; effort, semantic acceptance and QA are judged/u);
+  }
   const observed = observe(f);
   assert.deepEqual(observed.errors, [], 'the settlement takes any model');
   assert.deepEqual(observed.modelUse, settled, 'the settlement observation');
@@ -7377,7 +7528,11 @@ for (const mode of ['any', 'named', 'exact'])
     for (const launched of [undefined, 42, '', '<synthetic>']) {
       const f = modelTask(t, { role: 'knu_explorer', mode, version: SONNET });
       const { start } = runOn(f, { launched, rows: [SONNET], background: true });
-      assert.match(start, /NOT VERIFIED: async launch model mismatch/u, String(launched));
+      const expected = mode === 'exact' ? SONNET : 'a model name';
+      assert.ok(
+        start.includes(`NOT VERIFIED: async launch model mismatch: expected ${expected}, observed`),
+        `${launched}: ${start}`,
+      );
       assert.equal(evidenceOf(f, 'launch.json'), null, String(launched));
       const g = modelTask(t, { role: 'knu_explorer', mode, version: SONNET });
       runOn(g, { launched, rows: [SONNET] });
@@ -7454,13 +7609,16 @@ for (const [row, how, used, backgroundReason, foregroundReason] of MODEL_RUNS)
     test(`${row} refuses an exact registration: ${where} (R10-8)`, (t) => {
       const f = modelTask(t, { mode: 'exact' });
       const run = runOn(f, { ...how, background });
-      const { errors } = observe(f);
+      const { errors, observedEfforts } = observe(f);
       if (background) {
         assert.match([run.start, ...errors].join('\n'), backgroundReason);
         assert.equal(evidenceOf(f, 'launch.json') === null, how.launched !== OPUS);
         assert.equal(evidenceOf(f, 'completion.json'), null);
       } else {
         assert.ok(errors.includes(foregroundReason), errors.join());
+        // An exact registration reads no effort from a transcript it does not take.
+        if (foregroundReason === 'effort-transcript-foreign') assert.deepEqual(observedEfforts, []);
+        else assert.match(run.end, new RegExp(`: NOT COMPLETE: .*${foregroundReason}`, 'u'));
         assert.equal(judge(f).valid, false);
       }
       assert.equal(evidenceOf(f, 'accepted.json'), null);

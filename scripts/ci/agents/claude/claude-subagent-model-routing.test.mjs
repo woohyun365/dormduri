@@ -701,6 +701,13 @@ test('the role table names known models of the profile family (R10-8, R10-9)', (
     }
   for (const model of ['claude-opus-5-5', 'claude-opus-9', 'claude-haiku-4-5-20251001'])
     assert.equal(policy.claudeRoleTableLists(model), false, model);
+  // The IDs the role table no longer names keep their effort support: records of them are still settled.
+  assert.deepEqual(
+    Object.keys(policy.CLAUDE_MODEL_CAPABILITIES).filter(
+      (id) => !policy.claudeModelSupportsEffort(id),
+    ),
+    ['claude-haiku-4-5-20251001'],
+  );
 });
 
 test('a model family is the table value, else the one its name carries (R10-8 section 3)', () => {

@@ -24,7 +24,8 @@ export function writeRole(root, role, tools, body = 'Bounded fixture role.', mod
 // text parts), and `result: null` leaves it out. A REPL call lists the calls its script made in `inner` (same entry
 // shape), written as the virtual rows Claude Code binds to it with `ranByToolUseId`. `virtual: true` writes a virtual
 // row outside a REPL call (`ranBy` names the call it claims), and `hidden` fills the row's hostHiddenToolUseIds. An entry
-// with its own `model` or `effort` (null: no effort field) is a row the child wrote on that model.
+// with its own `model` or `effort` (null: no effort field) is a row the child wrote on that model, and `cwd` is the
+// directory the row names. `row` ({ type, content }) is written as it is.
 export function writeChildTranscript(
   root,
   { sessionId, agentId, prompt, model, effort, text = 'done', tools = [] },
@@ -37,6 +38,7 @@ export function writeChildTranscript(
     JSON.stringify({ type, sessionId, agentId, ...extra, message });
   const efforts = effort === undefined ? {} : { effort };
   const callRows = (entry, id, ranBy) => {
+    if (entry.row) return [row(entry.row.type, { model, content: entry.row.content })];
     const { name, input, denial, parts, result = 'ok', inner = [], hidden } = entry;
     const virtual = entry.virtual === true || ranBy !== undefined;
     const bound = ranBy ?? entry.ranBy;
@@ -58,6 +60,7 @@ export function writeChildTranscript(
               ? efforts
               : { effort: entry.effort }),
           ...marks,
+          ...(entry.cwd === undefined ? {} : { cwd: entry.cwd }),
           ...(hidden === undefined ? {} : { hostHiddenToolUseIds: hidden }),
         },
       ),

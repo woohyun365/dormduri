@@ -731,6 +731,10 @@ test('a task record that changed since its name was written is read again (R10-1
   Object.assign(review.record, { taskId: replaced.taskId, root: replaced.r.root });
   writeFileSync(replaced.record, JSON.stringify(review));
   assert.equal(sameOpen(checkOpenPackets, replaced.r, 'replaced since').open, 1);
+  // A record that is gone leaves its names behind.
+  const gone = named((r) => r.task(ID));
+  rmSync(gone.record);
+  sameOpen(checkOpenPackets, gone.r, 'gone since');
 });
 test('the command line lists the closed packets with --all only (R10-10)', async (t) => {
   await load();
@@ -815,12 +819,26 @@ test('the index names the subject of every record a registration can read, and o
       subjectName(r, others, subject),
     ].sort(),
   );
+  // Another registration may drop the old name first: this one still writes its own.
+  utimesSync(path, settledAt + 1, settledAt + 1);
+  const old = subjectNames(r.root).find((name) => name.startsWith(others));
+  noteReviewTasks(r.root, {
+    subjectOf: (taskId) => {
+      for (const folder of readdirSync(join(r.root, INDEX)))
+        rmSync(join(r.root, INDEX, folder, old), { force: true });
+      return subjectOf(r)(taskId);
+    },
+  });
+  assert.ok(subjectNames(r.root).includes(subjectName(r, others, subject)));
   // So is a record that is a link now, or whose directory is one.
   renameSync(path, join(r.root, 'moved-task.json'));
   symlinkSync(join(r.root, 'moved-task.json'), path);
   assert.deepEqual([...tasksOfOtherSubjects(r.root, other)].sort(), [plain, own].sort());
   renameSync(join(r.root, TASKS, plain), join(r.root, 'moved-task'));
   symlinkSync(join(r.root, 'moved-task'), join(r.root, TASKS, plain));
+  assert.deepEqual([...tasksOfOtherSubjects(r.root, other)], [own]);
+  // And a record that is gone.
+  rmSync(path);
   assert.deepEqual([...tasksOfOtherSubjects(r.root, other)], [own]);
   // Without the index every record is read.
   rmSync(join(r.root, INDEX), { recursive: true });

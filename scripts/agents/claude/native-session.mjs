@@ -1459,6 +1459,7 @@ function transcriptDependencies(root, dir, record, observation) {
   const uses = new Set();
   // The calls each REPL call of this transcript made, by its id.
   const scripts = new Map();
+  const scriptCalls = [];
   for (const row of rows) {
     if (!Array.isArray(row?.message?.content)) continue;
     for (const part of row.message.content) {
@@ -1466,15 +1467,12 @@ function transcriptDependencies(root, dir, record, observation) {
         if (typeof part.tool_use_id === 'string') results.set(part.tool_use_id, part);
       } else if (row.type === 'assistant' && part?.type === 'tool_use') {
         uses.add(part.id);
-        if (part.name === 'REPL' && row.isVirtual !== true && typeof part.id === 'string')
-          scripts.set(part.id, []);
+        if (row.isVirtual === true) scriptCalls.push([row.ranByToolUseId, part]);
+        else if (part.name === 'REPL' && typeof part.id === 'string') scripts.set(part.id, []);
       }
     }
   }
-  for (const row of rows)
-    if (row?.type === 'assistant' && row.isVirtual === true && Array.isArray(row.message?.content))
-      for (const part of row.message.content)
-        if (part?.type === 'tool_use') scripts.get(row.ranByToolUseId)?.push(part);
+  for (const [id, part] of scriptCalls) scripts.get(id)?.push(part);
   // The first cause in transcript order is the reason; `untold` marks a cause that hides the reads.
   let reason = null;
   let untold = false;
@@ -2058,7 +2056,7 @@ function saveCompletion(task, attempt, r, completionSource, childTranscriptPath 
 }
 
 // A long session's transcript has no size this code can count on (133-197 MiB seen in 2026-12), so it is read line by
-// line and only the lines a caller needs are decoded.
+// line and only the lines a caller needs are decoded. The last line is empty when the file ends with a line break.
 function* parentTranscriptLines(path, sessionId) {
   check(
     typeof path === 'string' &&
@@ -2078,9 +2076,9 @@ function* parentTranscriptLines(path, sessionId) {
         yield Buffer.concat([...rest, read.subarray(from, end)]);
         rest = [];
       }
-      if (from < size) rest.push(read.subarray(from));
+      rest.push(read.subarray(from));
     }
-    if (rest.length) yield Buffer.concat(rest);
+    yield Buffer.concat(rest);
   } finally {
     closeSync(fd);
   }
@@ -2191,12 +2189,12 @@ function copiedTaskSubject(root, id) {
   const { record } = jsonFile(join(taskDirectory(root, id), 'task.json'));
   // `isAbsolute` throws on a missing or non-string root.
   check(isAbsolute(record.root) && record.root !== root, 'no copy from another checkout');
-  return record.independentReview?.subjectTaskId ?? null;
+  return record.independentReview?.subjectTaskId;
 }
-// The subject a task record reviews, or null, for the review index. It throws for a record a completion refuses.
+// The subject a task record reviews, if any, for the review index. It throws for a record a completion refuses.
 function reviewedSubject(root, id) {
   try {
-    return loadTask(root, id).record.independentReview?.subjectTaskId ?? null;
+    return loadTask(root, id).record.independentReview?.subjectTaskId;
   } catch {
     return copiedTaskSubject(root, id);
   }
@@ -2711,9 +2709,7 @@ function refusedAttempt(dir, attempt, record, event) {
     const named = new Set();
     for (const id of calls)
       for (const result of results.get(id) ?? []) {
-        if (result === null) continue;
-        check(CHILD_ID.test(result.child ?? ''), 'child of an Agent result');
-        named.add(`agent-${result.child}.meta.json`);
+        if (result !== null) named.add(`agent-${result.child}.meta.json`);
       }
     for (const name of names)
       if (/^agent-.*\.jsonl$/u.test(name)) check(names.has(metaName(name)), 'child meta file');
@@ -2736,7 +2732,7 @@ function startedChild(row, part) {
   if (typeof row.toolUseResult?.agentId === 'string') return row.toolUseResult.agentId;
   const text = Array.isArray(part.content)
     ? part.content.map((item) => (item?.type === 'text' ? item.text : '')).join('\n')
-    : String(part.content ?? '');
+    : String(part.content);
   return /\bagentId: ([a-zA-Z0-9_-]+)/u.exec(text)?.[1];
 }
 // Two retries may read one refused attempt before either writes. The one that creates the claim of its tool_use_id
@@ -2744,7 +2740,7 @@ function startedChild(row, part) {
 // whose replacement was cut short leaves the task attempted.
 function replaceAttempt(dir, refused, attempt) {
   const path = join(dir, 'attempt.json');
-  const claim = createHash('sha256').update(refused.toolUseId).digest('hex').slice(0, 16);
+  const claim = createHash('sha256').update(refused.toolUseId).digest('hex');
   try {
     writeFileSync(
       join(dir, `attempt-retry-${claim}.json`),
