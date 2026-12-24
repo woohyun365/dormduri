@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { findAccountIdentifiers } from '../../accounts/records/account-records.reader.js';
 import { toAccountRow } from '../../accounts/test-support/account-row.mock.js';
 import type {
   PrismaService,
@@ -120,6 +121,7 @@ function makeDeps(
       passwordVerifier,
       addressRecordEraser,
       sessionEndSignal,
+      accountIdentifiers: { findAccountIdentifiers },
     }),
     addressRecordEraser,
     sessionEndSignal,
