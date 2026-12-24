@@ -211,8 +211,8 @@ flowchart TB
 
 초기 User App ingress는 upstream CDN/LB 없이 **containerized Nginx 하나에서 HTTPS/WSS를 종료**한다.
 공개 host는 Web 하나이고 공개 API host는 없다. Browser의 HTTP 요청은 모두 Web/BFF로 들어가고, Socket.IO만 같은 host의 정확 경로
-`/socket.io/` 하나로 BFF를 거치지 않고 API로 간다([BFF 결정 기록](../decisions/bff.md)). 이 경로는 아직 닫혀 있어 ingress가
-'준비 중' 503으로 답한다. 실제 host에서 forwarding trust를 확인한 뒤 따로 연다.
+`/socket.io/` 하나로 BFF를 거치지 않고 API로 간다([BFF 결정 기록](../decisions/bff.md)). API가 없으면 ingress가 JSON
+503으로 답한다. 여는 배포에서는 실제 host의 forwarding trust를 재고, 어긋나면 경로를 닫는다([실시간 socket 경로](../../../infra/release/runbooks/api-stage-deploy.md#실시간-socket-경로)).
 
 Web/BFF는 Web transit의 Web 주소만 허용하는 Nginx private listener를 거쳐 API로 간다(listener 주소를 transit에 bind하면
 network가 container 시작 뒤 붙을 때 nginx가 뜨지 못해, 모든 주소에서 듣고 `allow`·`deny`로 거른다).

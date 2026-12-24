@@ -237,6 +237,86 @@ SELECT count(*) FROM "NicknameReviewItem" item
 - Job이나 run을 취소했으면 다음 run 전에 Systems Manager > Run Command > Command history에서 마지막 command가 끝났는지
   본다. 취소해도 host의 command는 끝까지 돌 수 있고, 그동안 다음 command(Web 포함)는 host lock으로 exit 75가 된다.
 
+## 실시간 socket 경로
+
+브라우저의 실시간 연결은 세 가지가 함께 맞아야 열린다. 하나라도 없으면 연결만 안 되고 알림함과 안 읽은 수는 HTTP로 그대로 읽힌다
+([Web realtime](../../../apps/web/src/realtime/README.md)).
+
+| 맞아야 하는 것                                                                                         | 자리                                                                             | 나가는 배포 |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | ----------- |
+| API의 허용 Origin `REALTIME_ALLOWED_ORIGINS`(공개 사이트 하나)과 접속 주소 신뢰 `REALTIME_TRUST_PROXY` | `infra/user-host/api/compose.yml`과 그것을 담은 API document                     | API         |
+| 공개 ingress의 `/socket.io/` 전달과 ticket·실패 신호 BFF 경로                                          | `infra/user-host/ingress/`([경로와 응답](../../user-host/README.md#경로와-응답)) | Web         |
+| ticket을 주는 BFF route                                                                                | `apps/web/src/app/api/realtime/`                                                 | Web         |
+
+두 key의 값은 저장소가 정하고 compose 계약 검사가 다른 값을 거부한다. Deploy job의 해시 대조 때문에 AWS console에서 document의 값만
+고치면 그 뒤의 API 배포가 멈춘다. 값을 바꿀 때는 저장소를 고쳐 승격한다.
+
+### 값을 넣고 여는 차례
+
+1. 값을 바꾼 PR이 `main`에 들어간 뒤 API 배포를 승인하기 전에 [첫 실행 전 Owner 확인](#첫-실행-전-owner-확인) 4의 방법으로
+   `dormduri-api-deploy` 새 버전을 만들고 기본 버전으로 둔다. 이 기본 버전이 두 key를 담는다. 승인 뒤 해시 대조가 통과하면 AWS의
+   document와 저장소 생성본이 같은 것이다.
+2. API를 배포한다. 새 값은 이때 container에 들어간다. 떠 있는 ingress가 socket을 아직 닫고 있으면 브라우저는 ticket을 받지 못한다.
+   몇 번 다시 해 보고(모두 합쳐 1분 30초 안팎) 쉬며, 실패 신호는 보내지 않는다.
+3. Web을 배포한다. ingress가 socket과 ticket 경로를 연다. 아래 [운영에서 잴 것](#운영에서-잴-것)을 바로 잰다. 배포 전부터 켜 둔 탭은
+   화면을 옮기거나 탭으로 돌아올 때 새로 연결한다. 마지막 시도 뒤 5분은 쉬므로, 바로 잴 때는 화면을 새로 불러온다.
+
+Web이 먼저 나가면 API가 앞 값으로 모든 Origin을 400으로 거부한다. 연결 실패 신호가 쌓여 `RealtimeBrowserConnectionFailuresHigh`가 울릴 수
+있으므로 위 차례를 지킨다.
+
+### 닫는 차례
+
+1. Web을 socket을 열기 전 쌍으로 `rollback`한다([Web 단계 배포](./web-stage-deploy.md#재배포-rollback-점검-mode)). ingress가 socket과
+   ticket 경로를 함께 닫는다. 이미 열린 연결도 ingress container가 바뀌며 끊긴다.
+2. API까지 되돌려야 하면 그다음 API를 `rollback`한다. 직전 묶음의 compose 조각이 앞 값을 가지므로 API도 연결을 받지 않는다.
+3. 직전 쌍이 이미 socket을 연 판이면 `rollback`으로 닫히지 않는다. ingress의 `location = /socket.io/`를 닫는 변경을 승격한다.
+
+되돌린 뒤 `/socket.io/`가 API에 닿지 않고('준비 중' 503이나 404), 알림함 목록이 그대로 읽히는지 본다.
+
+### 운영에서 잴 것
+
+여는 배포 바로 뒤에 실제 host에서 잰다. 하나라도 어긋나거나 잴 수 없으면 [닫는 차례](#닫는-차례)로 닫는다. 기록에는 판정과 분류만 적고
+주소·ticket·cookie·Origin 밖 header 값을 적지 않는다.
+
+| 잴 것                                                 | 통과                                                                                                            |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 회원 화면의 연결(Owner 실기기, 휴대폰과 PC)           | 로그인한 화면에서 ticket 요청 뒤 `wss` 연결이 101이고 끊기지 않음. 브라우저가 이 경로 전체를 지나는 첫 확인이다 |
+| 허용 Origin의 연결                                    | `wss` 101, ticket으로 `/notifications` 입장(`infra/user-host/scripts/realtime-smoke.mjs` `allowed-origin`)      |
+| 허용 밖 Origin                                        | 400 `Forbidden`(`foreign-origin`)                                                                               |
+| polling transport 요청                                | 400                                                                                                             |
+| 한 client가 `X-Forwarded-For` 앞부분을 바꿔 가며 보냄 | IP 빈도 한도가 늘지 않음(바꾸지 않은 때와 같은 횟수에서 400)                                                    |
+| 서로 다른 두 네트워크의 정상 client                   | 한쪽이 한도에 걸려도 다른 쪽은 연결됨                                                                           |
+| 꼴이 틀린 forwarding header(여러 값, 주소 아님)       | API가 보는 주소가 바뀌지 않음(위와 같은 한도에서 400)                                                           |
+| IPv4와 IPv6 client                                    | 둘 다 연결되고 한도를 따로 셈. host가 IPv6를 받지 않으면 '해당 없음'으로 적음                                   |
+| `http`와 `www` 주소의 `/socket.io/`                   | 공개 host의 https로 301. API에 닿지 않음                                                                        |
+| 60초 넘게 가만히 둔 연결                              | 끊기지 않음                                                                                                     |
+| 새 알림 하나                                          | 새로고침 없이 안 읽은 수가 바뀜                                                                                 |
+| `api_realtime_*` metric                               | 연결 수가 늘고 `RealtimeListenDisconnected`·`RealtimeBrowserConnectionFailuresHigh`가 울리지 않음               |
+| 되돌림                                                | Web 기록의 직전 쌍과 API 기록의 직전 묶음이 있고, 직전 쌍이 socket을 닫은 판인지 확인함                         |
+
+연결과 허용 밖 Origin은 checkout에서 아래로 잰다. Ticket은 60초 안에 한 번만 쓸 수 있다. 로그인한 브라우저의 개발자 도구에서
+`copy((await (await fetch('/api/realtime/tickets', { method: 'POST' })).json()).ticket)`로 clipboard에만 복사하고 화면이나 기록에 남기지
+않는다. 두 단계의 `problem`이 모두 `null`이면 통과다.
+
+```bash
+REALTIME_SMOKE_TICKET="$(pbpaste)" node --input-type=module -e "
+import { checkRealtimeConnection } from './infra/user-host/scripts/realtime-smoke.mjs';
+const site = 'https://dormduri.com';
+const ticket = process.env.REALTIME_SMOKE_TICKET;
+console.log(await checkRealtimeConnection({ socketOrigin: site, webOrigin: site, namespace: '/notifications', ticket }));"
+```
+
+빈도 한도는 아래 45회로 잰다(1분에 30회까지). 통과는 `101` 30회와 `400` 15회다. 위조 header를 뺀 판, 그대로 둔 판, 값을
+`203.0.113.{}, 198.51.100.7`이나 `not-an-address`로 바꾼 판을 1분 넘게 띄워 한 번씩 돌려 네 판의 수가 같은지 본다. 같은 network의 회원과
+한도를 나눠 쓰므로 Owner의 휴대폰 network처럼 회원이 없는 곳에서 돌리고, 도는 동안 다른 network에서 연결이 되는지 함께 본다.
+
+```bash
+seq 45 | xargs -P 15 -I{} curl -s -o /dev/null --http1.1 --max-time 2 -w '%{http_code}\n' \
+  -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+  -H 'Sec-WebSocket-Key: ZG9ybWR1cmktc21va2UtMQ==' -H 'Origin: https://dormduri.com' \
+  -H 'X-Forwarded-For: 203.0.113.{}' 'https://dormduri.com/socket.io/?EIO=4&transport=websocket' | sort | uniq -c
+```
+
 ## 재배포, rollback, API 내림
 
 Actions > API CD > Run workflow에서 branch `main`을 고르고 `action`과 digest 묶음(`api_digest`·`api_migrate_digest`·
