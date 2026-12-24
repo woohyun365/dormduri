@@ -25,8 +25,12 @@ export function readBackoffice<T>(
  * A detail read of one id a page put in the path: the same as `readBackoffice`, and a target the API does not have
  * renders the not-found page (README §4). A list read never takes this, so a missing route stays an unusable read.
  */
-export function readBackofficeTarget<T>(path: string, schema: z.ZodType<T>): Promise<PageRead<T>> {
-  return read(path, schema, undefined, true);
+export function readBackofficeTarget<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  query?: URLSearchParams,
+): Promise<PageRead<T>> {
+  return read(path, schema, query, true);
 }
 
 async function read<T>(

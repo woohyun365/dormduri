@@ -1,6 +1,8 @@
 import { act, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_ACTIVITY_EVENT, SESSION_CLOSED_EVENT } from '@/client/bff-client';
+import { useRemovedBySessionEnd } from '@/client/session-end';
 import { IDLE_TIMEOUT_MS, SessionEndNotice } from './SessionEndNotice';
 
 const navigation = vi.hoisted(() => ({ pathname: '/', search: '' }));
@@ -115,6 +117,28 @@ describe('IdleNotice (OA-R3, README §4)', () => {
     first.unmount();
     render(shell);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('takes what it showed along when it goes away, not when only the page changes', () => {
+    const Read = ({ id }: { readonly id: string }) => (
+      <p>{useRemovedBySessionEnd(id) ? 'gone' : 'here'}</p>
+    );
+    const shell = (id: string | null) => (
+      <StrictMode>
+        <SessionEndNotice idleRemainingMs={60_000} absoluteRemainingMs={8 * 3_600_000} />
+        {id ? <Read key={id} id={id} /> : null}
+      </StrictMode>
+    );
+    const first = render(shell('one'));
+    first.rerender(shell(null));
+    first.rerender(shell('one'));
+    expect(screen.getByText('here')).toBeInTheDocument();
+    // The login page: no notice was shown, and the browser's back mounts a new shell with the old page.
+    first.unmount();
+    const second = render(shell('one'));
+    expect(screen.getByText('gone')).toBeInTheDocument();
+    second.rerender(shell('two'));
+    expect(screen.getByText('here')).toBeInTheDocument();
   });
 
   it('counts a navigation as activity (the next page reads the session on the server)', () => {
