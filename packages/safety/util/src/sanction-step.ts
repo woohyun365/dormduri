@@ -43,6 +43,7 @@ export function suspensionEnd(severity: SanctionSeverity, startsAt: Date): Date 
 export interface SanctionHistory {
   readonly sanctions: readonly {
     readonly kind: SanctionKind;
+    readonly severity: SanctionSeverity;
     readonly createdAt: Date;
     readonly revokedAt: Date | null;
   }[];
@@ -53,9 +54,11 @@ export interface SanctionHistory {
 }
 
 /**
- * The next step for a violation: the first step of its ladder that is heavier than anything the member got in the last
- * three years, or the last step when nothing is. A revoked sanction, feedback and a restored text count for nothing. A
- * text that was hidden or deleted counts as a warning. The operator decides; another step needs a reason.
+ * The next step for a violation: the first step of its ladder that is heavier than anything the member got for the same
+ * severity in the last three years, or the last step when nothing is. A sanction of another severity does not count,
+ * except a permanent ban: nothing is lighter than what already holds. A revoked sanction, feedback and a restored text
+ * count for nothing. A text that was hidden or deleted counts as a warning, a step of the minor ladder only. The operator
+ * decides; another step needs a reason.
  */
 export function suggestSanctionStep(
   severity: SanctionSeverity,
@@ -64,8 +67,12 @@ export function suggestSanctionStep(
 ): SanctionStepKind {
   const since = sanctionHistoryStart(now).getTime();
   const past = [
-    ...history.sanctions.flatMap(({ kind, createdAt, revokedAt }) =>
-      revokedAt === null && createdAt.getTime() >= since ? [weightOf(kind)] : [],
+    ...history.sanctions.flatMap((sanction) =>
+      sanction.revokedAt === null &&
+      sanction.createdAt.getTime() >= since &&
+      (sanction.severity === severity || sanction.kind === 'PERMANENT_BAN')
+        ? [weightOf(sanction.kind)]
+        : [],
     ),
     ...history.contentMeasures.flatMap(({ status, createdAt }) =>
       status !== 'RESTORED' && createdAt.getTime() >= since ? [weightOf('WARNING')] : [],

@@ -140,6 +140,7 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   - 제재 장부: `Sanction`은 SELECT·INSERT, `ParticipantVisibilityHold`와 `ContentMeasure`는 SELECT·INSERT와 끝낼 때 쓰는 열의
     UPDATE(`releasedAt`, `status`·`closedAt`)다. 제재 행은 고치지 않는다.
   - 신고된 글: `SeasonParticipantProfile`·`SeasonParticipantProfileHistory`의 소개와 `MatchRequest`의 메모는 본문·숨긴 시각 열의 SELECT·UPDATE,
+    소개 사본이 보관소로 옮겨졌는지 보는 `retainedVaultObjectId`·`redactedAt`은 SELECT만,
     `ConversationMessage`는 본문·상태·시각 열의 SELECT다. 프로필의 다른 내용 열은 열지 않는다.
   - 회원: `SeasonParticipant`는 숨김·비활성 시각 열, `UserAccount`는 `status`·`suspendedUntil`·`updatedAt`의 UPDATE다. 탈퇴한 피신고인의 보존은 풀지
     않고 요청 행 `SafetyRetentionRequest`만 INSERT한다. 처리는 `retention_worker`가 한다.

@@ -78,13 +78,14 @@ export const backofficeReportQueueResponseSchema = z.strictObject({
 
 /**
  * A text the report is about, or a message shown for its context. `RETAINED`: the original is in the restricted store
- * and is read through a retention request only (operator-access.md OA-R11).
+ * and is read through a retention request only (operator-access.md OA-R11). `DELETED`: the text was deleted. `EMPTY`: the
+ * member wrote nothing there.
  */
 export const reportedTextSchema = z
   .strictObject({
     kind: z.enum(['SEASON_PROFILE_INTRO', 'MATCH_REQUEST_NOTE', 'CHAT_MESSAGE']),
     author: z.enum(['REPORTED_MEMBER', 'REPORTER']),
-    state: z.enum(['SHOWN', 'HIDDEN', 'RETAINED', 'DELETED']),
+    state: z.enum(['SHOWN', 'HIDDEN', 'RETAINED', 'DELETED', 'EMPTY']),
     text: z.string().min(1).nullable(),
     sentAt: nullableDateTimeSchema,
     /** The text the report names, not one shown for its context. */

@@ -68,7 +68,7 @@ describe('backoffice database boundary', () => {
     'SELECT * FROM "ParticipantVisibilityHold" LIMIT 1',
     'SELECT "id", "senderParticipantId", "body" FROM "ConversationMessage" LIMIT 1',
     'SELECT "participantId", "intro", "introHiddenAt" FROM "SeasonParticipantProfile" LIMIT 1',
-    'SELECT "id", "participantId", "intro", "introHiddenAt" FROM "SeasonParticipantProfileHistory" LIMIT 1',
+    'SELECT "id", "participantId", "intro", "introHiddenAt", "retainedVaultObjectId", "redactedAt" FROM "SeasonParticipantProfileHistory" LIMIT 1',
     'SELECT "id", "name", "seasonEndDate" FROM "Season" LIMIT 1',
     'SELECT "id", "note", "noteHiddenAt" FROM "MatchRequest" LIMIT 1',
   ];

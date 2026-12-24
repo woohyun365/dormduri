@@ -3,7 +3,11 @@ import type { MeasuredText } from './content-measures.js';
 
 export type ReportedContentClient = Pick<
   Prisma.TransactionClient,
-  'seasonParticipant' | 'seasonParticipantProfile' | 'matchRequest' | 'conversationMessage'
+  | 'seasonParticipantProfile'
+  | 'seasonParticipantProfileHistory'
+  | 'matchRequest'
+  | 'conversationMessage'
+  | 'contentMeasure'
 >;
 
 /** How many messages an operator sees around a reported one, on each side, and of a reported conversation. */
@@ -27,10 +31,11 @@ export interface ReportedText {
   readonly kind: 'SEASON_PROFILE_INTRO' | 'MATCH_REQUEST_NOTE' | 'CHAT_MESSAGE';
   readonly author: 'REPORTED_MEMBER' | 'REPORTER';
   /**
-   * `RETAINED`: the original is in the restricted store and is read through a retention request only
-   * (operator-access.md OA-R11). `DELETED`: no original is left.
+   * `RETAINED`: the original is kept for the restricted store and is read through a retention request only
+   * (operator-access.md OA-R11). `DELETED`: the text was deleted and no original is left. `EMPTY`: nothing is written
+   * there and nothing was deleted by an operator.
    */
-  readonly state: 'SHOWN' | 'HIDDEN' | 'RETAINED' | 'DELETED';
+  readonly state: 'SHOWN' | 'HIDDEN' | 'RETAINED' | 'DELETED' | 'EMPTY';
   /** null when the original is not here. */
   readonly text: string | null;
   readonly sentAt: Date | null;
@@ -64,8 +69,9 @@ export async function readReportedContent(
 
 async function readIntro(
   client: ReportedContentClient,
-  { targetParticipantId }: ReportPointer,
+  report: ReportPointer,
 ): Promise<ReportedText[]> {
+  const { targetParticipantId } = report;
   if (targetParticipantId === null) return [];
   const profile = await client.seasonParticipantProfile.findUnique({
     where: { participantId: targetParticipantId },
@@ -73,13 +79,29 @@ async function readIntro(
   });
   if (!profile) return [];
   const target = { targetType: 'SEASON_PROFILE_INTRO', targetId: targetParticipantId } as const;
-  return [oneText(target, profile.intro, profile.introHiddenAt, 'REPORTED_MEMBER')];
+  const { intro, introHiddenAt } = profile;
+  if (intro !== '') return [oneText(target, intro, introHiddenAt, 'REPORTED_MEMBER')];
+  const deletedAt = await measureDeletionTime(client, target, report.targetUserId);
+  // A withdrawal empties the intro at once. The copy made at the registration keeps it until the sweep moves it to the
+  // restricted store, so a deletion after that move left the original there.
+  const kept = await client.seasonParticipantProfileHistory.findFirst({
+    where: {
+      participantId: targetParticipantId,
+      ...(deletedAt === null
+        ? { OR: [{ intro: { not: '' } }, { retainedVaultObjectId: { not: null } }] }
+        : { retainedVaultObjectId: { not: null }, redactedAt: { lte: deletedAt } }),
+    },
+    select: { id: true },
+  });
+  const state = kept !== null ? 'RETAINED' : deletedAt !== null ? 'DELETED' : 'EMPTY';
+  return [noText(target, state, 'REPORTED_MEMBER')];
 }
 
 async function readNote(
   client: ReportedContentClient,
-  { targetMatchRequestId, targetParticipantId }: ReportPointer,
+  report: ReportPointer,
 ): Promise<ReportedText[]> {
+  const { targetMatchRequestId, targetParticipantId } = report;
   if (targetMatchRequestId === null) return [];
   const request = await client.matchRequest.findUnique({
     where: { id: targetMatchRequestId },
@@ -90,7 +112,25 @@ async function readNote(
   // The sender may report the request too; the note is then the reporter's own.
   const author =
     request.requesterParticipantId === targetParticipantId ? 'REPORTED_MEMBER' : 'REPORTER';
-  return [oneText(target, request.note ?? '', request.noteHiddenAt, author)];
+  if (request.note) return [oneText(target, request.note, request.noteHiddenAt, author)];
+  const writerId = author === 'REPORTED_MEMBER' ? report.targetUserId : report.reporterUserId;
+  const deletedAt = await measureDeletionTime(client, target, writerId);
+  return [noText(target, deletedAt !== null ? 'DELETED' : 'EMPTY', author)];
+}
+
+/** When the time to appeal a hidden text ran out, which deleted it; null when that did not happen. */
+async function measureDeletionTime(
+  client: ReportedContentClient,
+  { targetType, targetId }: MeasuredText,
+  writerId: string | null,
+): Promise<Date | null> {
+  if (writerId === null) return null;
+  const measure = await client.contentMeasure.findFirst({
+    where: { targetUserId: writerId, targetType, targetId, status: 'DELETED' },
+    orderBy: { closedAt: 'desc' },
+    select: { closedAt: true },
+  });
+  return measure?.closedAt ?? null;
 }
 
 function oneText(
@@ -99,15 +139,31 @@ function oneText(
   hiddenAt: Date | null,
   author: ReportedText['author'],
 ): ReportedText {
-  const shown = text !== '' && hiddenAt === null;
+  const shown = hiddenAt === null;
   return {
     kind: target.targetType,
     author,
-    state: text === '' ? 'DELETED' : shown ? 'SHOWN' : 'HIDDEN',
-    text: text === '' ? null : text,
+    state: shown ? 'SHOWN' : 'HIDDEN',
+    text,
     sentAt: null,
     reported: true,
     measurable: shown && author === 'REPORTED_MEMBER' ? target : null,
+  };
+}
+
+function noText(
+  target: MeasuredText,
+  state: 'RETAINED' | 'DELETED' | 'EMPTY',
+  author: ReportedText['author'],
+): ReportedText {
+  return {
+    kind: target.targetType,
+    author,
+    state,
+    text: null,
+    sentAt: null,
+    reported: true,
+    measurable: null,
   };
 }
 

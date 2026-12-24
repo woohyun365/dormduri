@@ -146,7 +146,7 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   role은 `backoffice_runtime` 하나이고 게시 전 초안을 버리므로 DELETE까지 갖는다. 닫기 기록 권한은 없다(초안에 딸린 닫기 기록은 FK
   cascade가 table 소유자 권한으로 지움).
   `backoffice_runtime`이 사용자 table에서 읽는 값은 운영 요약·처리 대기 지표와 신고 처리가 쓰는 `ReportCase`의 열(신고 내용 포함), 신고된 글과 그 앞뒤 맥락의
-  소개·매칭 메모·메시지 열, 시즌 참여와 시즌 이름의 열, 제재·참여 숨김·임시조치 장부, 문의 처리와 FAQ별 문의 수 집계에 쓰는 `SupportTicket` 열·`SupportTicketMessage`, 회원 찾기와 상세가 쓰는 계정·표시 이름·로그인 실패·
+  소개·매칭 메모·메시지 열(소개 사본을 보관소로 옮겼는지 보는 열 포함), 시즌 참여와 시즌 이름의 열, 제재·참여 숨김·임시조치 장부, 문의 처리와 FAQ별 문의 수 집계에 쓰는 `SupportTicket` 열·`SupportTicketMessage`, 회원 찾기와 상세가 쓰는 계정·표시 이름·로그인 실패·
   보안 기록·변경 이력의 열, 닉네임 재검사가 쓰는 `UserDisplayIdentity.updatedAt`, 코드 메일 조회가 쓰는 `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`의 열, 끝낼
   session을 고르는 `AuthSession`의 회원·종료 시각·만료 시각 열, 학업 변경 기회를 열 수 있는지 보는
   `UserAcademicIdentityChangeAllowance`의 남은 기회 수와 `SeasonParticipant`·`SeasonParticipantProfileHistory`·`Season`의

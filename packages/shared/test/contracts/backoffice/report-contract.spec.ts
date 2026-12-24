@@ -100,10 +100,12 @@ describe('backoffice report detail contract', () => {
     ['HIDDEN', '글', true],
     ['RETAINED', null, true],
     ['DELETED', null, true],
+    ['EMPTY', null, true],
     ['SHOWN', null, false],
     ['HIDDEN', null, false],
     ['RETAINED', '글', false],
     ['DELETED', '글', false],
+    ['EMPTY', '글', false],
   ])('a %s text with the original %s: %s', (state, text, expected) => {
     expect(
       accepts(backofficeReportDetailResponseSchema, {

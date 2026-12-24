@@ -45,7 +45,7 @@ groups:
           summary: 만든 지 1년이 넘도록 닫히지 않은 문의가 있습니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
-      # 신고도 종결 시각부터 3년을 센다. 끝내지 않은 신고는 기한이 오지 않아 기한 지남 경보가 보지 못한다.
+      # 신고는 만든 뒤 3년이 기한이지만 끝내지 않은 신고는 파기에서 빠져 기한 지남 경보가 보지 못한다.
       - alert: RetentionReportNeverClosed
         expr: max(api_retention_backlog_total{target="report-case",state="clock_not_started"}) > 0
         for: 30m

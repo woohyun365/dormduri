@@ -11,14 +11,16 @@
 - `report-review.ts`: 검토 시작(`startReportReview`)과 종결(`resolveReport`). 떠나는 상태를 UPDATE 조건에 넣어 두 운영자 가운데 하나만 옮기고, 신고
   사건 행을 함께 더합니다. 검토를 시작하지 않은 신고도 끝낼 수 있습니다.
 - `reported-content.ts`: `readReportedContent`가 신고된 글을 원래 행에서 읽고 어디에도 복사하지 않습니다. 소개나 메모는 그 글 하나, 메시지는 앞뒤
-  10개씩, 대화는 신고 전 마지막 20개입니다. 원문이 제한 보관소로 옮겨 간 글은 `RETAINED`이고 원문을 주지 않습니다.
+  10개씩, 대화는 신고 전 마지막 20개입니다. 글이 비었으면 까닭을 상태로 알립니다. 작성자가 탈퇴해 원문을 보관하는 글은 `RETAINED`, 지운 글은 `DELETED`, 쓴 적 없는
+  소개나 메모는 `EMPTY`입니다.
 - `sanctions.ts`: `imposeSanction`이 제재 행과 참여 숨김을 씁니다. 이용 정지와 영구정지는 끝나지 않은 시즌의 참여를 모두 숨기고, 콘텐츠 제한은 신고된
   참여만 그 시즌 끝까지 묶습니다. `readMemberRestriction`은 진행 중인 제재 전체에서 계정 상태를 셈하므로 짧은 정지가 무거운 제재를 줄이거나 풀지
   않습니다.
 - `participant-visibility.ts`: 끝난 정지의 숨김을 찾고 풉니다. `SeasonParticipant`의 숨김·비활성 열은 풀리지 않은 숨김 행에서 다시 셈합니다.
 - `content-measures.ts`: `hideContent`가 소개(같은 글이 담긴 기록 사본 포함)나 매칭 메모를 숨기고 30일 이의 기간을 적습니다.
   `findDueContentMeasures`와 `deleteHiddenContent`가 기간이 지난 글을 찾아 지웁니다. 지우는 것은 그 조치가 숨긴 글뿐이라 그 뒤에 쓴 글은 남습니다.
-- `enforcement-history.ts`: 지난 3년의 제재와 임시조치. 다음 단계 제안은 `@repo/safety-util`의 `suggestSanctionStep`이 이 값으로 셈합니다.
+- `enforcement-history.ts`: 지난 3년의 제재와 임시조치. 다음 단계 제안은 `@repo/safety-util`의 `suggestSanctionStep`이 이 값에서 같은 경중의
+  제재만 셈합니다.
 - `retention-requests.ts`: 탈퇴한 피신고인의 보존과 재가입 제한을 다시 정해 달라는 요청 행을 남깁니다. 처리는 사용자 API의 정리 작업이 합니다.
 - `safety-state-error.ts`: 상태 때문에 거절된 쓰기 `SafetyStateError`입니다. HTTP 응답으로 바꾸는 일은 app이 합니다.
 

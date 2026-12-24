@@ -436,12 +436,13 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 상세: `TargetViewAudit.open` 안에서 읽고 목적은 `REPORT_REVIEW`다(`OA-R12`). 신고 내용, 신고된 글, 피신고인의 지난 3년 제재와 임시조치, 경중마다 제안하는
   단계, 지금 쓸 수 있는 조치(글 가림, 콘텐츠 제한)를 준다.
   - 신고된 글은 소개나 메모 하나, 메시지는 앞뒤 10개씩, 대화는 신고 전 마지막 20개다. 상태는 `SHOWN`·`HIDDEN`·`RETAINED`(원문은 §12로만 엶)·
-    `DELETED`다. 첨부는 수만 준다.
+    `DELETED`·`EMPTY`(쓴 적 없는 소개나 메모)다. 첨부는 수만 준다.
 - 쓰기: 감사 행 → 신고 전이 → 제재와 글 가림·참여 숨김 → 계정 상태와 연결을 끊는 신호 → 탈퇴한 피신고인의 보존 요청 → 회원 알림을 serializable
   transaction 하나에 쓴다. 재시도는 신고를 다시 읽으므로 두 운영자 가운데 늦은 쪽은 `conflict`이고 아무것도 남지 않는다.
 - 결정:
   - 결과는 `ACTION_TAKEN`·`NO_ACTION`·`DISMISSED` 가운데 하나이고, `ACTION_TAKEN`이면 제재 하나, 신고된 글 가림, 또는 둘 다를 고른다. 제재에
     적는 사유 분류는 운영자가 고른다.
+  - 단계 제안은 지난 3년에 같은 경중으로 받은 제재만 센다. 이미 영구정지인 회원에게는 경중과 상관없이 영구정지를 제안한다.
   - 제안과 다른 단계를 고르면 사유가 있어야 하고, 없으면 `conflict`다. 사유 글은 제재 행에만 남고 감사 metadata에는 결과·사유 분류·제재·경중·글 가림
     여부만 남는다(`OA-R7`).
   - 프로필 피드백은 위반이 아니라 알림뿐인 조치다. 사유가 `FALSE_PROFILE`일 때만 쓰고, 경중은 가장 가벼운 `MINOR`로 저장하며 단계 제안에 세지 않는다.
@@ -455,7 +456,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
   정한다([retention README](../api/src/retention/README.md)).
 - 주기 작업: 켠 지 30초 뒤 처음 돌고 test 환경에서는 돌지 않는다. 한 건이 transaction 하나라 실패한 건이 다른 건을 막지 않는다. 회원에게 알리지 않는다.
   - `ended-suspensions`(5분마다): 기한이 지난 정지의 참여 숨김을 풀고 계정 상태를 다시 맞춘다. 요청을 받는 사용자 API는 정지 기한을 스스로 보므로 이 작업이 늦어도
-    로그인은 기한에 열린다.
+    로그인은 기한에 열린다. 두 대상 조회는 계정과 참여 숨김 table을 훑는다. table마다 10만 행을 넣고 재도 10ms 안쪽이라 색인을 두지 않는다.
   - `due-content-deletions`(1시간마다): 이의 기간이 지난 숨긴 글을 지운다. 열린 이의 문의가 있으면 답이 날 때까지 건너뛴다.
   - 모든 건이 끝난 실행만 `backoffice_enforcement_job_last_success_timestamp_seconds{task}`를 올린다. 실패는 log `backoffice_enforcement_job_failed`에 건수와
     오류 종류로만 남고, 30분·3시간 동안 성공이 없으면 `BackofficeSuspensionEndStale`·`BackofficeContentDeletionStale`이 울린다.

@@ -36,6 +36,8 @@ function fakeClient(rows: Record<string, unknown>) {
   const findMany = vi.fn((_input: unknown) => Promise.resolve(rows.messages ?? []));
   const client = {
     seasonParticipantProfile: { findUnique: answer('profile') },
+    seasonParticipantProfileHistory: { findFirst: answer('kept') },
+    contentMeasure: { findFirst: answer('measure') },
     matchRequest: { findUnique: answer('request') },
     conversationMessage: { findFirst: answer('message'), findMany },
   } as unknown as ReportedContentClient;
@@ -46,7 +48,6 @@ describe('readReportedContent', () => {
   it.each([
     ['보이는 소개는 임시조치할 수 있다', '소개', null, 'SHOWN', true],
     ['숨긴 소개는 원문을 보이되 다시 조치하지 않는다', '소개', RECEIVED, 'HIDDEN', false],
-    ['빈 소개는 남은 글이 없다', '', null, 'DELETED', false],
   ])('%s', async (_name, intro, introHiddenAt, state, measurable) => {
     const { client } = fakeClient({ profile: { intro, introHiddenAt } });
     const [text] = await readReportedContent(client, pointer({}));
@@ -55,6 +56,36 @@ describe('readReportedContent', () => {
     expect(text?.measurable).toEqual(
       measurable ? { targetType: 'SEASON_PROFILE_INTRO', targetId: 'reported-participant' } : null,
     );
+  });
+
+  it.each([
+    ['쓴 적 없는 소개', {}, 'EMPTY'],
+    ['탈퇴해 보관하는 소개', { kept: { id: 'copy' } }, 'RETAINED'],
+    ['임시조치로 지운 소개', { measure: { closedAt: RECEIVED } }, 'DELETED'],
+    [
+      '보관소로 옮긴 뒤 임시조치가 끝난 소개',
+      { kept: { id: 'copy' }, measure: { closedAt: RECEIVED } },
+      'RETAINED',
+    ],
+  ])('%s는 빈 글 대신 까닭을 알린다', async (_name, rows, state) => {
+    const { client } = fakeClient({ profile: { intro: '', introHiddenAt: null }, ...rows });
+
+    await expect(readReportedContent(client, pointer({}))).resolves.toEqual([
+      expect.objectContaining({ state, text: null, measurable: null }),
+    ]);
+  });
+
+  it.each([
+    ['쓰지 않은 메모', {}, 'EMPTY'],
+    ['임시조치로 지운 메모', { measure: { closedAt: RECEIVED } }, 'DELETED'],
+  ])('%s는 빈 글 대신 까닭을 알린다', async (_name, rows, state) => {
+    const request = { requesterParticipantId: 'reported-participant', note: null };
+    const { client } = fakeClient({ request, ...rows });
+    const report = pointer({ targetType: 'MATCH_REQUEST', targetMatchRequestId: 'request-1' });
+
+    await expect(readReportedContent(client, report)).resolves.toEqual([
+      expect.objectContaining({ state, text: null, measurable: null }),
+    ]);
   });
 
   it('신고인이 쓴 메모는 신고인의 글로 보이고 임시조치 대상이 아니다', async () => {

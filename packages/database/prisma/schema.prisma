@@ -1432,7 +1432,8 @@ model Sanction {
 
 /// Work a safety record leaves for the retention sweep, written in the transaction that made the record. The sweep does
 /// the work and deletes the row in one transaction, so a row here is work not done yet: the disposal of a withdrawn
-/// member's retained rows leaves them while a HOLD_PLACE row names that member.
+/// member's retained rows leaves them while a HOLD_PLACE row names that member, and the disposal of the retained identity
+/// also while a BLOCK_SETTLE row does.
 model SafetyRetentionRequest {
   id           String                     @id @default(uuid())
   kind         SafetyRetentionRequestKind
@@ -1454,7 +1455,8 @@ model RegistrationBlock {
   hmacKeyVersion  String
   withdrawnUserId String                  @unique
   reason          RegistrationBlockReason
-  /// The sanction in force at the withdrawal; null while only an open report blocks.
+  /// The sanction in force at the withdrawal or, once a report on the withdrawn member is closed, the one in force then;
+  /// null while only an open report blocks.
   sanctionId      String?
   blockedUntil    DateTime                @db.Timestamptz(3)
   createdAt       DateTime                @default(now()) @db.Timestamptz(3)

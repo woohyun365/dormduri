@@ -92,6 +92,21 @@ export function reportData(sandbox: IntegrationSandbox) {
       });
       return id;
     },
+    /** The restricted store's copy of a registration snapshot, without its content. */
+    vaultObject(historyId: string) {
+      return db.retainedVaultObject.create({
+        data: {
+          target: 'SEASON_PROFILE_HISTORY',
+          sourceTable: 'SeasonParticipantProfileHistory',
+          sourceId: historyId,
+          subjectRole: 'PARTICIPANT',
+          payloadSchemaVersion: 1,
+          keyPurpose: 'SEASON_PROFILE_HISTORY',
+          aad: historyId,
+        },
+        select: { id: true },
+      });
+    },
     async matchRequest(
       seasonId: string,
       requester: Participation,

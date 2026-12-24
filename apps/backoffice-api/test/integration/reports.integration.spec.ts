@@ -319,6 +319,57 @@ describe('backoffice reports', () => {
     ]);
   });
 
+  it('says why an intro is empty: never written, kept for the restricted store, or deleted', async () => {
+    const stateOf = async (target: Participation) => {
+      const reportId = await data.profileReport(await data.member(), target, seasonId);
+      const [text] = (await detail(reportId)).reportedTexts;
+      expect(text?.text).toBeNull();
+      return text?.state;
+    };
+    const emptied = async (intro: string) => {
+      const target = await data.participant(await data.member(), seasonId);
+      return { target, copyId: await data.introCopy(target.participantId, seasonId, intro) };
+    };
+    const deletedByMeasure = (target: Participation, closedAt: Date) =>
+      data.db.contentMeasure.create({
+        data: {
+          targetUserId: target.userId,
+          targetType: 'SEASON_PROFILE_INTRO',
+          targetId: target.participantId,
+          status: 'DELETED',
+          reason: 'OTHER',
+          hiddenAt: data.hoursAgo(800),
+          deletionDueAt: data.hoursAgo(80),
+          closedAt,
+          operatorAuditEventId: randomUUID(),
+        },
+      });
+    const moveToStore = async (copyId: string, redactedAt: Date) => {
+      const { id } = await data.vaultObject(copyId);
+      await data.db.seasonParticipantProfileHistory.update({
+        where: { id: copyId },
+        data: { intro: '', retainedVaultObjectId: id, redactedAt },
+      });
+    };
+
+    const { target: neverWritten } = await emptied('');
+    expect(await stateOf(neverWritten)).toBe('EMPTY');
+
+    const { target: withdrawn, copyId } = await emptied('the text of a withdrawn member');
+    expect(await stateOf(withdrawn)).toBe('RETAINED');
+    await moveToStore(copyId, data.hoursAgo(50));
+    expect(await stateOf(withdrawn)).toBe('RETAINED');
+    // The measure ended after the original had moved, so it deleted nothing there.
+    await deletedByMeasure(withdrawn, data.hoursAgo(10));
+    expect(await stateOf(withdrawn)).toBe('RETAINED');
+
+    const { target: deleted, copyId: emptyCopy } = await emptied('');
+    await deletedByMeasure(deleted, data.hoursAgo(60));
+    expect(await stateOf(deleted)).toBe('DELETED');
+    await moveToStore(emptyCopy, data.hoursAgo(50));
+    expect(await stateOf(deleted)).toBe('DELETED');
+  });
+
   it('starts a review once and records it', async () => {
     const reportId = await data.profileReport(await data.member(), reported, seasonId);
 

@@ -200,7 +200,7 @@ SeasonParticipantProfile,backoffice_runtime,UPDATE,intro introHiddenAt updatedAt
 SeasonParticipantProfileHistory,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipantProfileHistory,retention_worker,SELECT UPDATE DELETE,
 SeasonParticipantProfileHistory,app_readonly,SELECT,-secret -content
-SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId intro introHiddenAt source
+SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId intro introHiddenAt retainedVaultObjectId redactedAt source
 SeasonParticipantProfileHistory,backoffice_runtime,UPDATE,intro introHiddenAt
 SeasonMatchHistoryEntry,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonMatchHistoryEntry,retention_worker,SELECT UPDATE DELETE,

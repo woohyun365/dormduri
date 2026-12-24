@@ -571,7 +571,6 @@ describe('DB role grant table', () => {
     // sets the end time of a session and appends the member's two records; it reads no token hash and no device. The
     // academic grant writes the member's chances, and reads which seasons the member registered in and their academic year:
     // no profile, college or birth year of a season.
-    // sets the end time of a session and appends the member's two records; it reads no token hash and no device.
     // The report feature reads a report with the texts it names, moves its state, appends sanctions, content measures and
     // participation holds, sets the columns they project to (member state, hidden times, a text whose appeal time ran out)
     // and asks the user API for the retained rows; it never deletes a record or changes a sanction.
@@ -627,7 +626,7 @@ describe('DB role grant table', () => {
       'SeasonParticipant,backoffice_runtime,UPDATE,hiddenByAdminAt hiddenReasonCode deactivatedAt updatedAt',
       'SeasonParticipantProfile,backoffice_runtime,SELECT,participantId intro introHiddenAt',
       'SeasonParticipantProfile,backoffice_runtime,UPDATE,intro introHiddenAt updatedAt',
-      'SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId intro introHiddenAt source',
+      'SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId intro introHiddenAt retainedVaultObjectId redactedAt source',
       'SeasonParticipantProfileHistory,backoffice_runtime,UPDATE,intro introHiddenAt',
       'ConversationMessage,backoffice_runtime,SELECT,id threadId senderParticipantId body bodyState bodyRetainedAt bodyDisposedAt sentAt deletedAt',
       'LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUntil lastFailedAt',
