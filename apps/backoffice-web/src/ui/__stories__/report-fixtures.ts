@@ -141,6 +141,7 @@ export const messageReport: BackofficeReportDetailResponse = {
         startsAt: '2026-10-11T02:00:00.000Z',
         endsAt: null,
         revokedAt: null,
+        replaced: false,
       },
     ],
     contentMeasures: [],
@@ -151,6 +152,27 @@ export const messageReport: BackofficeReportDetailResponse = {
     },
   },
   available: { hideReportedText: false, contentRestriction: true },
+};
+
+/** The operator put a warning in the place of a suspension. */
+export const replacedMeasureReport: BackofficeReportDetailResponse = {
+  ...messageReport,
+  reportedMember: {
+    ...messageReport.reportedMember!,
+    sanctions: [
+      ...messageReport.reportedMember!.sanctions,
+      {
+        id: id('e1000004', 'f201'),
+        kind: 'SUSPENSION',
+        severity: 'MINOR',
+        reason: 'SPAM_OR_AD',
+        startsAt: '2026-10-11T01:00:00.000Z',
+        endsAt: '2026-10-18T01:00:00.000Z',
+        revokedAt: '2026-10-11T02:00:00.000Z',
+        replaced: true,
+      },
+    ],
+  },
 };
 
 export const profileReport: BackofficeReportDetailResponse = {

@@ -145,6 +145,7 @@ export function ReportDecisionForm({
               draft={step}
               suggested={reportedMember.suggestedSteps}
               canRestrictContent={available.contentRestriction}
+              withdrawn={reportedMember.withdrawn}
               disabled={pending}
               onChange={setStep}
             />

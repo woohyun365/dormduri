@@ -47,6 +47,15 @@ function Fact({ label, children }: { readonly label: string; readonly children: 
   );
 }
 
+function sanctionStateOf(
+  { revokedAt, replaced, endsAt }: ReportedMember['sanctions'][number],
+  now: number,
+) {
+  if (replaced) return 'REPLACED';
+  if (revokedAt) return 'REVOKED';
+  return endsAt && Date.parse(endsAt) <= now ? 'ENDED' : 'ACTIVE';
+}
+
 /** The member's measures in the last three years as the report detail carries them, without the notes of the record. */
 function measuresOf({ sanctions, contentMeasures }: ReportedMember, now: number): MemberMeasure[] {
   return [
@@ -54,11 +63,7 @@ function measuresOf({ sanctions, contentMeasures }: ReportedMember, now: number)
       record: 'SANCTION',
       id: sanction.id,
       kind: sanction.kind,
-      state: sanction.revokedAt
-        ? 'REVOKED'
-        : sanction.endsAt && Date.parse(sanction.endsAt) <= now
-          ? 'ENDED'
-          : 'ACTIVE',
+      state: sanctionStateOf(sanction, now),
       severity: sanction.severity,
       reason: sanction.reason,
       reportId: null,
@@ -334,7 +339,11 @@ function Report({ detail, canDecide, canOpenMember, renderedAt }: ReportProps) {
           id="report-decision-confirm"
           variant="confirm"
           title={`${STEP_LABELS[confirmed.kind]} 확인`}
-          description={`이 회원을 ${STEP_LABELS[confirmed.kind]}하고 신고를 끝냅니다. 지금 접속이 끝나고 로그인할 수 없게 됩니다. 회원에게 알림과 메일이 갑니다.`}
+          description={
+            reportedMember?.withdrawn
+              ? `탈퇴한 회원입니다. ${STEP_LABELS[confirmed.kind]} 기록만 남기고 신고를 끝냅니다. 회원에게 알림과 메일은 가지 않습니다.`
+              : `이 회원을 ${STEP_LABELS[confirmed.kind]}하고 신고를 끝냅니다. 지금 접속이 끝나고 로그인할 수 없게 됩니다. 회원에게 알림과 메일이 갑니다.`
+          }
           busy={pending}
           onClose={() => setConfirming(null)}
           footer={

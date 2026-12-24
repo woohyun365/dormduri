@@ -7,6 +7,7 @@ import {
   messageReport,
   profileReport,
   RENDERED_AT,
+  replacedMeasureReport,
   resolvedReport,
   withdrawnReport,
 } from '@/ui/__stories__/report-fixtures';
@@ -94,6 +95,12 @@ describe('what the report shows', () => {
     expect(screen.getByRole('region', { name: '신고받은 회원' })).toHaveTextContent('탈퇴한 회원');
   });
 
+  it('tells a measure another one took the place of from one taken back', () => {
+    show(replacedMeasureReport);
+    expect(screen.getByRole('row', { name: /이용 정지/u })).toHaveTextContent('변경됨');
+    expect(screen.queryByText('취소됨')).toBeNull();
+  });
+
   it('offers nothing to do without the permissions, or once it is decided', () => {
     show(messageReport, { canDecide: false, canOpenMember: false }).unmount();
     show(resolvedReport);
@@ -162,6 +169,19 @@ describe('the work on it', () => {
       [DECIDE, decision],
     ]);
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('says that a measure on a withdrawn member is a record only', async () => {
+    show(withdrawnReport);
+    await choose('결과', 'ACTION_TAKEN');
+    await choose('위반 정도', 'CRITICAL');
+    expect(screen.getByLabelText('조치')).toHaveAccessibleDescription(
+      '탈퇴한 회원이라 이용 제한은 걸리지 않습니다.',
+    );
+    await press('결정하기');
+    expect(screen.getByRole('alertdialog', { name: '이용 정지 확인' })).toHaveAccessibleDescription(
+      '탈퇴한 회원입니다. 이용 정지 기록만 남기고 신고를 끝냅니다. 회원에게 알림과 메일은 가지 않습니다.',
+    );
   });
 
   it('keeps the confirmation open when the decision is refused', async () => {

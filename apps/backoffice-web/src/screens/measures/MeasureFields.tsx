@@ -58,6 +58,7 @@ export function MeasureFields({
   draft,
   suggested,
   canRestrictContent,
+  withdrawn = false,
   disabled,
   onChange,
 }: {
@@ -66,6 +67,8 @@ export function MeasureFields({
   readonly suggested: SuggestedSteps;
   /** The member is in a season that has not ended. */
   readonly canRestrictContent: boolean;
+  /** A measure on such a member is a record only. */
+  readonly withdrawn?: boolean;
   readonly disabled: boolean;
   readonly onChange: (draft: StepDraft) => void;
 }) {
@@ -124,7 +127,9 @@ export function MeasureFields({
           <p id={`${id}-kind-effect`} className="text-caption text-fg-muted">
             {kind === ''
               ? `제안하는 조치는 ${STEP_LABELS[suggested[severity]]}이지만, 진행 중인 시즌 참여가 없어 고를 수 없습니다.`
-              : stepEffect(kind, severity)}
+              : withdrawn
+                ? '탈퇴한 회원이라 이용 제한은 걸리지 않습니다.'
+                : stepEffect(kind, severity)}
           </p>
         </div>
       )}

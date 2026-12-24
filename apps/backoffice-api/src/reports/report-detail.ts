@@ -73,7 +73,7 @@ async function readReportedMember(tx: BackofficeTransaction, userId: string, now
     userId,
     withdrawn: !(await isActiveMember(tx, userId)),
     sanctions: history.sanctions.map(
-      ({ id, kind, severity, reason, startsAt, endsAt, revokedAt }) => ({
+      ({ id, kind, severity, reason, startsAt, endsAt, revokedAt, replacedBySanctionId }) => ({
         id,
         kind,
         severity,
@@ -81,6 +81,7 @@ async function readReportedMember(tx: BackofficeTransaction, userId: string, now
         startsAt: startsAt.toISOString(),
         endsAt: endsAt?.toISOString() ?? null,
         revokedAt: revokedAt?.toISOString() ?? null,
+        replaced: replacedBySanctionId !== null,
       }),
     ),
     contentMeasures: history.contentMeasures.map(

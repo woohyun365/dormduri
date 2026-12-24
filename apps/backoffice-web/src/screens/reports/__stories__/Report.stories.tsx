@@ -6,6 +6,7 @@ import {
   messageReport,
   profileReport,
   RENDERED_AT,
+  replacedMeasureReport,
   resolvedReport,
   withdrawnReport,
 } from '../../../ui/__stories__/report-fixtures';
@@ -82,7 +83,13 @@ export const DecisionRefused: Story = {
     await context.canvas.findByText(/결정하지 못했습니다/u);
   },
 };
+export const ReplacedMeasure: Story = { args: { detail: replacedMeasureReport } };
 export const WithdrawnMember: Story = { args: { detail: withdrawnReport } };
+export const WithdrawnMemberStep: Story = {
+  args: { detail: withdrawnReport },
+  play: act('CRITICAL'),
+};
+export const WithdrawnMemberConfirm: Story = { args: { detail: withdrawnReport }, play: suspend };
 export const Resolved: Story = { args: { detail: resolvedReport } };
 export const ReadOnly: Story = { args: { canDecide: false } };
 export const Narrow: Story = { globals: { viewport: { value: 'mobile390' } } };
