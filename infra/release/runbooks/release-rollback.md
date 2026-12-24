@@ -43,7 +43,8 @@ Evidence에는 secret value, DB URL, Authorization header, bearer token, raw pro
   않았으면(실패·거절·건너뜀) 상위 배포 workflow가 그 뒤에 부르는 Web CD의 `production` 승인을 거절한다.
 - migrate·reference data·grant·role smoke·auth mail outbox 확인 가운데 하나라도 실패하면 rollout하지 않고 이전 API container가 계속 돈다
   (exit 1). `deploy`와 `rollback`은 새 API를 옆에 띄워 넘기므로, 새 API container가 확인을 통과하지 못하면 지금 API가 끊김 없이
-  계속 돈다(`rolled-back-to-current`, `rollback`이면 `rollback-failed-kept-current`). 옆에 띄울 수 없는 조건에서는 지금 API를 먼저
+  계속 돈다(`rolled-back-to-current`, `rollback`이면 `rollback-failed-kept-current`). 요청이 지금 API로 되돌아간 것을 확인하지 못하면
+  둘 다 남기고 멈춘다(`ingress-route`). 옆에 띄울 수 없는 조건에서는 지금 API를 먼저
   멈추는 옛 순서로 가고, 그때 새 API가 실패하면 지금 release를 다시 띄우며 그것도 실패하면 API를 내린다(`entered-maintenance`).
   순서와 조건, 결과 줄 전체는 [API 단계 배포](./api-stage-deploy.md#api를-바꾸는-순서)가 소유한다.
 - migrate 시작 시각(UTC)은 root 전용 host log(`/opt/dormduri/state/deploy-api.log`)에 남는다. 데이터가 망가졌을 때만 그 시각으로

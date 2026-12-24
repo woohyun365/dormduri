@@ -6,7 +6,7 @@
 # SSM_observabilityConfigDigest 환경 변수로만 받는다. 임의 명령을 받지 않는다.
 # 표준 출력은 SSM 결과로 deploy role에 보이므로 RESULT·단계 줄과 digest만 쓴다. registry 주소·compose 출력은 root 전용
 # host log(/opt/dormduri/state/deploy-api.log)에만 남긴다. secret 값은 어디에도 쓰지 않는다(Secrets Manager → pipe → 0400 파일).
-# 순서(D-AB12): lock → secret 꺼내기·설치 → 메일 설정 확인(새 API image one-off) → Auth 단계 판정 → migrate·reference data·grant·
+# 순서(D-AB12): lock → 끊긴 배포 정리 → image 받기 → secret 꺼내기·설치 → 메일 설정 확인(새 API image one-off) → Auth 단계 판정 → migrate·reference data·grant·
 # role smoke·auth mail outbox 확인(one-off) → API 바꾸기(rollout.sh: 새 API를 옆에 띄워 넘기는 무중단 전환, 조건이 안 되면 옛
 # API를 먼저 멈추는 옛 순서) → current 갱신 → 옛 API 정지 → 관측(설정 펼침·관측 secret·판 조각으로 관측 container). rollout 전
 # 실패면 rollout하지 않는다. 무중단 전환의 실패는 옛 API를 그대로 두고, 옛 순서의 실패는 직전 API 묶음을 다시 띄운다(migration은

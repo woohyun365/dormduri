@@ -15,7 +15,7 @@
 // `--web-image=<로컬 image>`를 주면 그 Web image를 운영 compose(infra/user-host/compose.yml)를 render한 Web environment 그대로
 // 띄운다. Web은 바깥 경로가 없는 network에만 있다(운영 Sentry로 보내지 못함). `--ingress-image=<로컬 image>`를 주면 ingress image를
 // build하지 않고 그 image를 쓴다(Web CD가 push 전에 방금 build한 쌍으로 돌린다). node 내장 module만 쓴다(runtime gate에는 package 설치가 없다).
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import http2 from 'node:http2';
@@ -1090,6 +1090,28 @@ function startApiStub({ names, directories, nginxImage }) {
 // API 배포 document가 보낼 곳을 바꾸는 방법(infra/user-host/api/ssm/rollout.sh route_api)을 실제 nginx에서 본다: 이름 파일 한 줄은
 // reload 때만 읽히고, 확인 listener가 답한 이름의 container로 private listener의 요청이 간다. 확인 listener는 ingress container
 // 밖에서 닿지 않는다.
+// Web의 fetch처럼 연결 하나를 유지한 채 쉬다가 다시 쓴다. 그사이 reload가 있어도 둘째 요청의 답을 받고, 그 답이 연결을 닫아야 한다.
+const KEPT_CONNECTION_SCRIPT = `
+const socket = require('node:net').connect(8081, 'ingress');
+const ask = () => socket.write('GET ${PRIVATE_LEGAL_PATH} HTTP/1.1\\r\\nHost: ingress\\r\\n\\r\\n');
+let text = '';
+let asked = 1;
+const end = (value) => { console.log(value); process.exit(0); };
+socket.on('data', (chunk) => {
+  text += chunk;
+  if (asked === 1 && text.includes('{"stub":"api"}')) {
+    text = '';
+    asked = 0;
+    setTimeout(() => { asked = 2; ask(); }, 3000);
+  } else if (asked === 2 && text.includes('{"stub":"api"}'))
+    end(text.slice(9, 12) + ' ' + (/^connection: (.*)$/im.exec(text)?.[1].trim() ?? 'none'));
+});
+socket.on('error', (error) => end(error.code));
+socket.on('close', () => end('closed before the answer'));
+setTimeout(() => end('timeout'), 15000);
+ask();
+`;
+
 async function apiRouteChecks({ names, directories }) {
   const file = join(directories.mode, 'api-upstream.conf');
   const confirm = () =>
@@ -1145,6 +1167,14 @@ async function apiRouteChecks({ names, directories }) {
   check('removing the file keeps the name', confirm(), `api-upstream=${names.api}`);
   await reload('api');
   check('the default name again', `${confirm()} ${answer()}`, `api-upstream=api ${reached}`);
+  const kept = spawn('docker', ['exec', names.web, 'node', '-e', KEPT_CONNECTION_SCRIPT]);
+  let keptAnswer = '';
+  kept.stdout.on('data', (chunk) => (keptAnswer += chunk));
+  const keptClosed = new Promise((done) => kept.on('close', done));
+  await sleep(1000);
+  docker(['exec', names.ingress, 'nginx', '-s', 'reload']);
+  await keptClosed;
+  check('a kept connection answers once more after a reload', keptAnswer.trim(), '200 close');
   const outside = docker(
     [
       'exec',

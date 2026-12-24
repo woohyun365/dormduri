@@ -144,6 +144,8 @@ Ingress는 private listener와 실시간 socket의 요청을 이름 하나로 �
   이름으로 계속 보내고, 뒤에 ingress가 다시 뜨면 기본값이 남은 하나를 가리킨다.
 - 지금 읽어 둔 이름은 ingress container 안에서만 열리는 확인 listener가 답한다(`127.0.0.1:8082`의 `/__ingress/api-upstream`, 한 줄
   `api-upstream=<이름>`). 배포 document는 reload 뒤 이 답이 기대한 이름일 때만 다음 단계로 간다.
+- Reload는 Web이 유지하던 연결을 바로 끊지 않는다(`ingress/nginx.conf`의 `keepalive_min_timeout`). 끊으면 그 순간 Web이 그 연결로 보낸 요청이
+  실패한다. 유지 연결로 온 다음 요청 하나는 앞 설정이 답하고 그 응답이 연결을 닫는다(`ingress-smoke.mjs`가 본다).
 - 전환 순서, 결과 줄, 손으로 되돌리는 절차는 [API를 바꾸는 순서](../release/runbooks/api-stage-deploy.md#api를-바꾸는-순서)가 소유한다.
 
 ### 렌더 경로 요청 한도
@@ -232,7 +234,7 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   그 밖의 key는 거부한다. 백오피스 contract처럼 `optionalFiles`가 없으면 빈 목록이다.
 - 입력은 `action`(`deploy`·`rollback`·`maintenance`)과 digest 셋 `apiDigest`·`apiMigrateDigest`·`observabilityConfigDigest`다.
   셋 중 하나라도 없거나 형식이 틀리면 `RESULT=rejected reason=digest`(exit 2)다. Web document와 같은 host lock을 쓴다.
-- `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → 설치 도구 sha256 대조(`host-tools`) → secret 꺼내기·설치 → 메일 설정 확인(compose의 `api` service
+- `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → 설치 도구 sha256 대조(`host-tools`) → 끊긴 배포가 남긴 API 정리 → image 받기 → secret 꺼내기·설치 → 메일 설정 확인(compose의 `api` service
   그대로 새 image의 `ses-preflight-cli`를 one-off로 실행: SES credential·계정 발송·구성 세트·발신 domain, 실패면 `mail-config`) →
   Auth 단계 판정(host ingress가 `/api/auth/session/resolve`에 '준비 중' JSON 503을 내면 닫힘이고 닫힌 시각은 `auth-closed-since`
   기록, 기록이 없거나 형식이 틀리면 Web 기록이 마지막으로 바뀐 시각, 응답이 없으면 `auth-stage`) → migrate image one-off

@@ -32,6 +32,7 @@ const ADDRESSES = Object.freeze({
   refusingApi: '10.217.30.4',
   backoffice: '10.217.30.5',
   other: '10.217.30.6',
+  silentApi: '10.217.30.7',
 });
 const TOKEN = 'gatewaysmoketoken_0123456789abcdefghijklmnop';
 
@@ -130,9 +131,10 @@ export const GATEWAY_CASES = Object.freeze([
     status: 200,
     upstream: { port: 4000, authorization: 'Bearer scrape-token' },
   },
-  // Docker DNS gives both `api` containers, so without a next upstream about half of these answer 503.
+  // Docker DNS gives all three `api` containers: the one that answers, one that refuses the scrape (503) and one that does not
+  // listen yet. Without the next upstream about two of three requests fail.
   ...Array.from({ length: 8 }, (_, index) => ({
-    name: `api-scrape-of-two-apis-${index + 1}`,
+    name: `api-scrape-past-other-apis-${index + 1}`,
     from: 'probeObs',
     port: 9482,
     method: 'GET',
@@ -216,6 +218,8 @@ for (const port of [3100, 9090, 4000]) {
 const REFUSING_API = `
 require('node:http').createServer((req, res) => { res.writeHead(503); res.end(); }).listen(4000, '0.0.0.0');
 `;
+// A new API while it starts: the container is up and nothing listens on its port.
+const SILENT_API = 'setInterval(() => {}, 60_000);';
 const PROBE = `
 const http = require('node:http');
 const cases = JSON.parse(process.env.CASES);
@@ -284,6 +288,7 @@ export function runGatewaySmoke({ repoRoot = defaultRepoRoot } = {}) {
     peer: `dormduri-gateway-smoke-peer-${suffix}`,
     stub: `dormduri-gateway-smoke-stub-${suffix}`,
     refusing: `dormduri-gateway-smoke-refusing-${suffix}`,
+    silent: `dormduri-gateway-smoke-silent-${suffix}`,
     gateway: `dormduri-gateway-smoke-gateway-${suffix}`,
   };
   const workDirectory = mkdtempSync(join(tmpdir(), 'dormduri-gateway-smoke-'));
@@ -416,26 +421,30 @@ export function runGatewaySmoke({ repoRoot = defaultRepoRoot } = {}) {
       names.stub,
     ]);
     docker(['start', names.stub]);
-    docker([
-      'run',
-      '-d',
-      '--label',
-      LABEL,
-      '--name',
-      names.refusing,
-      '--network',
-      names.peer,
-      '--ip',
-      ADDRESSES.refusingApi,
-      '--network-alias',
-      'api',
-      ...hardening,
-      '--entrypoint',
-      'node',
-      nodeImage,
-      '-e',
-      REFUSING_API,
-    ]);
+    for (const [name, address, script] of [
+      [names.refusing, ADDRESSES.refusingApi, REFUSING_API],
+      [names.silent, ADDRESSES.silentApi, SILENT_API],
+    ])
+      docker([
+        'run',
+        '-d',
+        '--label',
+        LABEL,
+        '--name',
+        name,
+        '--network',
+        names.peer,
+        '--ip',
+        address,
+        '--network-alias',
+        'api',
+        ...hardening,
+        '--entrypoint',
+        'node',
+        nodeImage,
+        '-e',
+        script,
+      ]);
     const allowed = renderAccess(repoRoot, mkdtempSync(join(workDirectory, 'allowed-')), {
       ...base,
       BACKOFFICE_HOST_PRIVATE_IP: ADDRESSES.backoffice,
@@ -470,7 +479,7 @@ export function runGatewaySmoke({ repoRoot = defaultRepoRoot } = {}) {
       include: readFileSync(denied, 'utf8'),
     };
   } finally {
-    docker(['container', 'rm', '-f', names.gateway, names.stub, names.refusing], {
+    docker(['container', 'rm', '-f', names.gateway, names.stub, names.refusing, names.silent], {
       allowFailure: true,
     });
     docker(['network', 'rm', names.obs, names.peer], { allowFailure: true });

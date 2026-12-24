@@ -927,3 +927,20 @@ test('the API name is the service name or the one the deploy wrote, and only the
   );
   assert.doesNotMatch(confirm, /proxy_pass|proxy-/u);
 });
+
+// Node.js fetch (undici) uses an idle connection again for up to 4 seconds. A reload must keep it open longer than that,
+// and a last request on it still has the 30 seconds the private listener allows before the old API stops.
+test('a reload keeps the idle connections of the Web long enough, and the old API outlives a request on them', () => {
+  const kept = Number(/^\s*keepalive_min_timeout (\d+)s;$/mu.exec(read('nginx.conf'))?.[1]);
+  const wait = Number(
+    /^ {2}sleep (\d+)$/mu.exec(
+      readFileSync(resolve(repoRoot, 'infra/user-host/api/ssm/rollout.sh'), 'utf8').split(
+        'retire_old_api() {',
+      )[1],
+    )?.[1],
+  );
+  const limit = Number(/^proxy_read_timeout (\d+)s;$/mu.exec(read('snippets/proxy-api.conf'))?.[1]);
+  assert.equal(limit, 30);
+  assert.ok(kept > 4, `${kept}`);
+  assert.ok(kept + limit <= wait, `${kept} + ${limit} > ${wait}`);
+});
