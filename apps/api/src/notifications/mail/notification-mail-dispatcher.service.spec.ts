@@ -77,6 +77,7 @@ function createFixture(
       dispatcherIntervalMs: 20_000,
       dispatcherClaimLeaseMs: options.claimLeaseMs ?? 30_000,
     },
+    { canStart: () => true, track: () => undefined, join: () => undefined } as never,
     domainMetrics,
     backgroundJobMetrics as never,
   );

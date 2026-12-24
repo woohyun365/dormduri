@@ -52,6 +52,17 @@ function createFixture(
     recordTaskSucceeded: vi.fn(),
     recordTaskFailed: vi.fn(),
   };
+  const acquiredListeners: (() => void)[] = [];
+  const jobLock = {
+    held: true,
+    canStart: () => jobLock.held,
+    track: vi.fn(),
+    join: (onAcquired: () => void) => void acquiredListeners.push(onAcquired),
+    acquire: () => {
+      jobLock.held = true;
+      for (const listener of acquiredListeners) listener();
+    },
+  };
   const scheduler = new RetentionSweepScheduler(
     prisma as never,
     tasks as never,
@@ -62,6 +73,7 @@ function createFixture(
       sweepIntervalMs: 60_000,
       disabledTasks: new Set(options.disabledTasks ?? []),
     },
+    jobLock as never,
     backgroundJobMetrics as never,
   );
   return {
@@ -72,6 +84,7 @@ function createFixture(
     intervals,
     registry,
     backgroundJobMetrics,
+    jobLock,
   };
 }
 
@@ -299,5 +312,49 @@ describe('RetentionSweepScheduler', () => {
 
     f.scheduler.onApplicationBootstrap();
     expect(f.registry.addInterval).toHaveBeenCalledOnce();
+  });
+
+  it('잠금이 없으면 돌지 않고, 잠금을 쥐는 때 바로 한 번 돈다', async () => {
+    const f = createFixture();
+    f.jobLock.held = false;
+
+    f.scheduler.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(RETENTION_SWEEP_INTERVAL_MS);
+    expect(f.calls).toEqual([]);
+
+    f.jobLock.acquire();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.calls).toEqual(['archive-job-retry', 'auth-security-event']);
+  });
+
+  it('도는 동안 잠금을 넘기거나 잃으면 지금 작업까지만 끝내고, 다시 쥐면 남은 작업부터 돈다', async () => {
+    const calls: string[] = [];
+    const f: ReturnType<typeof createFixture> = createFixture({
+      tasks: [
+        {
+          name: 'archive-job-retry',
+          run: () => {
+            calls.push('archive-job-retry');
+            f.jobLock.held = false;
+            return Promise.resolve({});
+          },
+        },
+        {
+          name: 'auth-security-event',
+          run: () => {
+            calls.push('auth-security-event');
+            return Promise.resolve({});
+          },
+        },
+      ],
+    });
+
+    f.scheduler.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toEqual(['archive-job-retry']);
+
+    f.jobLock.acquire();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toEqual(['archive-job-retry', 'auth-security-event', 'archive-job-retry']);
   });
 });

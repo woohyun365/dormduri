@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AuthModule } from './auth/auth.module.js';
+import { BackgroundJobLockSessionModule } from './background-jobs/background-job-lock-session.module.js';
 import { ChatModule } from './chat/chat.module.js';
 import { DormitoriesModule } from './dormitories/dormitories.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -34,6 +35,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
     DatabaseTableStatsModule,
     RealtimeModule,
     RealtimeClusterModule,
+    BackgroundJobLockSessionModule,
     AuthModule,
     ChatModule,
     DormitoriesModule,

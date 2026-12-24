@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HttpAdapterHost } from '@nestjs/core';
 import { AUTH_ACCESS_METADATA_KEY } from '../../../auth/access/auth-access.decorator.js';
+import { MetricsScrapeGate } from './metrics-scrape-gate.service.js';
 import { MetricsController } from './metrics.controller.js';
 import type { PrometheusRegistryService } from './prometheus-registry.service.js';
 
@@ -74,5 +75,25 @@ describe('MetricsController', () => {
     await expect(controller.scrape({})).rejects.toBe(failure);
     expect(setHeader).not.toHaveBeenCalled();
     expect(getContentType).not.toHaveBeenCalled();
+  });
+
+  it('answers 503 without collecting while another instance owns the answer', async () => {
+    const metrics = vi.fn(() => Promise.resolve(''));
+    const host = new HttpAdapterHost();
+    host.httpAdapter = { setHeader: vi.fn() } as never;
+    const gate = new MetricsScrapeGate();
+    let refuses = true;
+    gate.refuseWhile(() => refuses);
+    const controller = new MetricsController(
+      { getContentType: () => 'text/plain', metrics } as unknown as PrometheusRegistryService,
+      host,
+      gate,
+    );
+
+    await expect(controller.scrape({})).rejects.toMatchObject({ status: 503 });
+    expect(metrics).not.toHaveBeenCalled();
+
+    refuses = false;
+    await expect(controller.scrape({})).resolves.toBe('');
   });
 });

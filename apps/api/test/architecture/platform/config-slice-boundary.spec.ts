@@ -190,6 +190,7 @@ const configFactoryBaseline = {
     owner: 'platform/database',
     path: 'src/platform/database/database.config.ts',
     consumers: [
+      'src/background-jobs/background-job-lock.service.ts',
       'src/config/composition/api-config.registry.ts',
       'src/platform/database/database.env.ts',
       'src/platform/database/prisma.service.ts',

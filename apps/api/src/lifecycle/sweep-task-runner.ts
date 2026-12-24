@@ -13,7 +13,8 @@ export interface SweepTask<TName extends string = string, TResult = unknown> {
 
 /**
  * `results` holds the tasks that finished. A failed task is in `failedTasks` and the run counts as failed; a
- * turned-off task is in `disabledTasks`; a task the run time limit left for the next run is in `deferredTasks`.
+ * turned-off task is in `disabledTasks`; a task the run time limit or a lost job lock left for the next run is in
+ * `deferredTasks`.
  */
 export interface SweepRunResult<TResults extends object> {
   ranAt: string;
@@ -21,6 +22,11 @@ export interface SweepRunResult<TResults extends object> {
   failedTasks: Array<keyof TResults & string>;
   disabledTasks: Array<keyof TResults & string>;
   deferredTasks: Array<keyof TResults & string>;
+}
+
+export interface SweepRunOptions {
+  /** Asked before each task; false leaves that task and the rest for the next run. A manual run does not pass it. */
+  shouldContinue?: () => boolean;
 }
 
 interface SweepTaskRunnerOptions<TResults extends object> {
@@ -37,8 +43,8 @@ interface SweepTaskRunnerOptions<TResults extends object> {
 
 /**
  * Runs the tasks one by one and catches each task's error, so one failure or backlog does not stop the others.
- * When the run time limit passes, the next run starts at the first task that did not run; the position lives in
- * this process only and a restart begins from the first task.
+ * When the run stops early, the next run starts at the first task that did not run; the position lives in this
+ * process only and a restart begins from the first task.
  */
 export function createSweepTaskRunner<TResults extends object>(
   options: SweepTaskRunnerOptions<TResults>,
@@ -47,7 +53,10 @@ export function createSweepTaskRunner<TResults extends object>(
   const clock = options.clock ?? Date.now;
   let resumeAt: TaskName | null = null;
 
-  async function run(now: Date): Promise<SweepRunResult<TResults>> {
+  async function run(
+    now: Date,
+    { shouldContinue }: SweepRunOptions = {},
+  ): Promise<SweepRunResult<TResults>> {
     const runDeadlineMs =
       options.runTimeLimitMs === undefined
         ? Number.POSITIVE_INFINITY
@@ -63,7 +72,7 @@ export function createSweepTaskRunner<TResults extends object>(
     };
 
     for (const [index, task] of ordered.entries()) {
-      if (clock() >= runDeadlineMs) {
+      if (clock() >= runDeadlineMs || shouldContinue?.() === false) {
         result.deferredTasks = ordered.slice(index).map((deferred) => deferred.name);
         resumeAt = task.name;
         break;
