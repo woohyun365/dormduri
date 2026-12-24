@@ -2,7 +2,7 @@
   "$comment": [
     "User host ingress(infra/user-host/ingress/)가 Web·API를 거치지 않고 내는 응답과 Web·API로 넘기는 조건의 원본 표다(#820 구조 부분).",
     "nginx 설정은 손으로 쓰고 이 표를 읽지 않는다. ingress-responses.test.mjs가 nginx 설정, infra/user-host/README.md '경로와 응답' 표,",
-    "ingress-smoke.mjs의 smoke case(INGRESS_SMOKE_CASES·PRIVATE_LISTENER_SMOKE_CASES), Web document host smoke 경로(infra/user-host/ssm/deploy.sh)를",
+    "ingress-smoke.mjs의 smoke case(INGRESS_SMOKE_CASES·PUBLIC_API_SMOKE_CASES·PRIVATE_LISTENER_SMOKE_CASES), Web document host smoke 경로(infra/user-host/ssm/deploy.sh)를",
     "이 표와 대조한다. paths의 webRoutes는 web-routes.mjs expectedIngressRoutes()의 목록 이름이다(준비 중 경로의 원본은 Web route 파일).",
     "이 파일은 ingress image 입력과 CD trigger 경로 밖에 둔다."
   ],
@@ -71,15 +71,24 @@
       "retryAfter": "3600"
     },
     {
-      "id": "socket-coming-soon",
+      "id": "socket-api",
       "listener": "https",
       "when": "exact-path",
       "paths": ["/socket.io/"],
-      "request": "{paths}(실시간 socket, 아직 열지 않음)",
+      "request": "{paths}(실시간 socket, Web을 거치지 않음)",
+      "status": null,
+      "form": "api",
+      "retryAfter": null
+    },
+    {
+      "id": "socket-api-down",
+      "listener": "https",
+      "when": "api-no-response",
+      "request": "API로 보낸 실시간 socket 요청에 API가 없거나 응답하지 못함(502·504)",
       "status": 503,
       "form": "json",
-      "body": "{\"status\":\"coming-soon\"}",
-      "retryAfter": "3600"
+      "body": "{\"status\":\"unavailable\"}",
+      "retryAfter": null
     },
     {
       "id": "not-found",
