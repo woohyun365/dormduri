@@ -103,7 +103,6 @@ const SPEC_REQUIRED = [
   'role',
   'profileId',
   'selectionBasisRef',
-  'expectedResolvedModel',
   'kind',
   'impactRisk',
   'complexity',
@@ -117,7 +116,14 @@ const SPEC_REQUIRED = [
   'facts',
   'prompt',
 ];
-const SPEC_OPTIONAL = ['lifetimeMinutes', 'independentReview', 'recovery'];
+// `expectedResolvedModel` is the model version the user asked for, and `exactModel: true` counts that version's result only.
+const SPEC_OPTIONAL = [
+  'expectedResolvedModel',
+  'exactModel',
+  'lifetimeMinutes',
+  'independentReview',
+  'recovery',
+];
 const TASK_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
 const RUNNER_RECORD_FIELDS = [
   'command',
@@ -284,6 +290,7 @@ export function prepareClaudeNativeTask(spec, { root = process.cwd(), now = Date
     sessionId: spec.sessionId,
     prompt: childPrompt,
     expectedResolvedModel: spec.expectedResolvedModel,
+    ...(spec.exactModel === undefined ? {} : { exactModel: spec.exactModel }),
     ...(spec.independentReview === undefined ? {} : { independentReview: spec.independentReview }),
     ...(spec.recovery === undefined ? {} : { recovery: spec.recovery }),
   };
@@ -310,7 +317,7 @@ const nativeEvidenceIssues = (root, paths) =>
     ? ['native task evidence is not review input']
     : [];
 // Review round inputs (qa.md review rounds). Round 1 reports broadly; a later round reads the
-// previous round's result and reports only blocking findings, so it cannot start without it.
+// previous round's result and reports blocking findings and defects lowered to `low`, so it cannot start without it.
 // After a first-round group the previous input is the Parent's review-adjudication/v1 record; every
 // result it names is checked like a single previous result and becomes a read path too.
 // Criteria ids name tracked review-criteria documents; they join the packet owners and read paths.
@@ -2393,7 +2400,10 @@ export function buildClaudeNativeReview(
     parentSubject,
     runnerEvidence,
     selectionBasisRef,
+    // The model version the user asked for; without it the reviewer runs on the model its role file names. `exactModel`
+    // (a measurement, a rescore) takes a result of that version only.
     reviewerModel,
+    exactModel,
     reviewerId = 'reviewer',
     sessionId,
     request,
@@ -2482,7 +2492,12 @@ export function buildClaudeNativeReview(
   fail('invalid review request', [
     ...basisIssues,
     ...references.issues,
-    ...(typeof reviewerModel === 'string' ? [] : ['reviewer-model-required']),
+    ...(reviewerModel === undefined || typeof reviewerModel === 'string'
+      ? []
+      : ['reviewer-model-format']),
+    ...(exactModel && reviewerModel === undefined
+      ? ['exact-model-version-required: --exact-model needs --reviewer-model']
+      : []),
     ...(typeof reviewerId === 'string' && ID.test(reviewerId) && reviewerId !== subject.owner
       ? []
       : ['reviewer must be an identifier distinct from the subject owner']),
@@ -2798,7 +2813,8 @@ export function buildClaudeNativeReview(
       role: reviewerRole.role,
       profileId: 'complex-critical',
       selectionBasisRef,
-      expectedResolvedModel: reviewerModel,
+      ...(reviewerModel === undefined ? {} : { expectedResolvedModel: reviewerModel }),
+      ...(exactModel ? { exactModel } : {}),
       kind: 'review',
       impactRisk: impactRisk ?? subject.impactRisk,
       complexity: 'bounded',
@@ -3025,7 +3041,9 @@ export function buildClaudeNativeReview(
 // another tool prints around it cannot hide the result. The Parent still calls Agent and writes the
 // checkout board line; review and prepare alone work as before.
 const RUN_SCHEMA = 'claude-review-run/v1';
-const BOARD_CHECKOUTS = ['main', 'product-clone'];
+// The last cell of the board line names the checkout the round runs in. Only its shape is read: a clone or slot is
+// named when it is made, so no list here could be complete.
+const BOARD_CHECKOUT = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const checkTool = (name) => resolve(ownDirectory, '../common', name);
 function markdownFilesUnder(directory) {
   const files = [];
@@ -3098,6 +3116,7 @@ const REVIEW_RUN_FIELDS = [
   'runnerEvidence',
   'selectionBasisRef',
   'reviewerModel',
+  'exactModel',
   'sessionId',
   'reviewRound',
   'previousResult',
@@ -3267,6 +3286,20 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
   const { out, riskTrigger, planGrade, planDrafts, planView, planBaseline } = options;
   const budgetCheck = options.budgetCheck === true;
   const boardCheckout = options.boardCheckout ?? 'main';
+  // The view and the baseline are the directories that hold the plan root. One given as the plan root itself would only
+  // fail the binding check below with every plan missing; one that is not there fails it with this line as well.
+  const planRoots = [
+    ['--plan-view', planView],
+    ['--plan-baseline', planBaseline],
+  ]
+    .filter(
+      ([, directory]) =>
+        typeof directory === 'string' && !existsSync(join(resolve(root, directory), PLAN_ROOT)),
+    )
+    .map(([option, directory]) => ({
+      base: resolve(root, directory),
+      missing: `plan-root-missing: ${option} ${directory} has no ${PLAN_ROOT} directory; give the directory that holds ${PLAN_ROOT}`,
+    }));
   const outPath = typeof out === 'string' && out.trim() ? relative(root, resolve(root, out)) : '';
   // The run's files are no review record and no review input: not beside the packet files, not in
   // a native task record and not under a path the reviewer is given.
@@ -3289,9 +3322,11 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
           'out-directory-required: --out is an ignored directory inside the repository (for example under the plan evidence directory), outside the review packet directory, the native task records and the subject paths, so its files stay out of the review snapshot and the review inputs',
         ]),
     ...(options.runnerEvidence === undefined && !budgetCheck ? ['runner-evidence-required'] : []),
-    ...(BOARD_CHECKOUTS.includes(boardCheckout)
+    ...(typeof boardCheckout === 'string' && BOARD_CHECKOUT.test(boardCheckout)
       ? []
-      : [`board-checkout-invalid: ${BOARD_CHECKOUTS.join(' or ')}`]),
+      : [
+          'board-checkout-invalid: lowercase letters, digits and hyphens, a letter or digit first, at most 64 characters',
+        ]),
     ...((planDrafts === undefined) === (planGrade === undefined) &&
     (planDrafts === undefined) === (planView === undefined) &&
     (planDrafts === undefined) === (planBaseline === undefined)
@@ -3302,6 +3337,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
     ...(planDrafts !== undefined && options.parentSubject === undefined
       ? ['plan-inputs-invalid: a plan subject is a Parent subject']
       : []),
+    ...planRoots.filter(({ base }) => existsSync(base)).map(({ missing }) => missing),
   ]);
   const review = Object.fromEntries(
     REVIEW_RUN_FIELDS.filter((key) => options[key] !== undefined).map((key) => [key, options[key]]),
@@ -3481,6 +3517,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
     );
     const viewFiles = planFilesUnder(viewBase);
     const bindingIssues = [
+      ...planRoots.map(({ missing }) => missing),
       ...plans.staged
         .filter(
           (plan) =>
@@ -3953,8 +3990,9 @@ function confirmRecord(root, reviewId, suffix) {
 }
 // A Parent reviewer's response is its result when it is one text whose result JSON text (the whole text, or the one
 // fenced block that ends it: claudeResultJsonText) is one JSON object of this review's result template (schemaVersion,
-// packet id, verdict, findings); anything else is no result, as on the native subject path. The read names the JSON
-// text and the shape it was read from; a response that is not one text has none.
+// packet id, verdict, findings, and a list where it gives unjudgedBehaviors); anything else is no result, as on the
+// native subject path. The read names the JSON text and the shape it was read from; a response that is not one text has
+// none.
 function parentReviewResult(content, reviewId) {
   if (
     !Array.isArray(content) ||
@@ -3978,7 +4016,8 @@ function parentReviewResult(content, reviewId) {
     result.schemaVersion === 'cross-model-handoff/v1' &&
     result.packetId === `review-${reviewId}` &&
     typeof result.verdict === 'string' &&
-    Array.isArray(result.findings);
+    Array.isArray(result.findings) &&
+    (result.unjudgedBehaviors === undefined || Array.isArray(result.unjudgedBehaviors));
   return { result: valid ? result : null, read };
 }
 // The task that settled the packet first, by its closing record or, while that is missing, its pending record:
@@ -3991,12 +4030,13 @@ function packetSettledBy(root, reviewId) {
 }
 
 // Closes a review packet: a finished settlement writes <reviewId>.settled.json (task, settle time, valid, observation
-// errors). A later settlement replaces it, so the record is the latest settlement: the same reviewer settled again, or
-// for a native subject reviewer another task of the same packet (a Parent reviewer packet another task settled is
-// refused before this, review-packet-settled). A target that is not a regular file is refused as for the packet files.
+// errors, the models the reviewer used with their marks). A later settlement replaces it, so the record is the latest
+// settlement: the same reviewer settled again, or for a native subject reviewer another task of the same packet (a
+// Parent reviewer packet another task settled is refused before this, review-packet-settled). A target that is not a
+// regular file is refused as for the packet files.
 // `confirm` is how the Parent settled the lines of a PASS that had some (settledConfirm); a packet it raised is not
 // closed any other way (checkStaysRaised).
-function closeReviewPacket(root, reviewId, taskId, { valid, errors, confirm }) {
+function closeReviewPacket(root, reviewId, taskId, { valid, errors, confirm, modelUse }) {
   const { path } = reviewPacketPath(root, reviewId, SETTLED_SUFFIX);
   const bytes = `${JSON.stringify(
     {
@@ -4005,6 +4045,7 @@ function closeReviewPacket(root, reviewId, taskId, { valid, errors, confirm }) {
       valid,
       observationErrors: errors,
       ...(confirm ? { confirm } : {}),
+      ...(modelUse ? { modelUse } : {}),
     },
     null,
     2,
@@ -4155,12 +4196,23 @@ function settlePendingConfirm(taskId, adjudication, root) {
     sameResult: ({ digest }) => digest === resultDigest,
   });
   checkStaysRaised(root, reviewId, confirm);
+  // A record pending from before the models were kept has none.
+  const { modelUse, modelWarnings } = pending.observation;
   const settledPath = closeReviewPacket(root, reviewId, taskId, {
     valid: true,
     errors: [],
     confirm,
+    modelUse,
   });
-  return { taskId, resultPath, confirm, settledPath, dispatchAuthorized: false };
+  return {
+    taskId,
+    resultPath,
+    confirm,
+    settledPath,
+    ...(modelUse ? { modelUse } : {}),
+    ...(modelWarnings ? { modelWarnings } : {}),
+    dispatchAuthorized: false,
+  };
 }
 // The JSON result a delivered response holds, read as the completion reads it: the whole text or the one fenced block
 // that ends it (#1268). Undefined without one; complete reports the missing result.
@@ -4406,6 +4458,7 @@ function settlementStatus(taskId, root) {
     settledPath = closeReviewPacket(root, parentReviewId, taskId, {
       valid: state.errors.length === 0,
       errors: state.errors,
+      modelUse: state.modelUse,
     });
   const status = {
     taskId,
@@ -4414,6 +4467,8 @@ function settlementStatus(taskId, root) {
     resolvedModel: state.observation.resolvedModel,
     changedPaths: state.changedPaths,
     observedEfforts: state.observedEfforts,
+    modelUse: state.modelUse,
+    ...(state.modelWarnings.length ? { modelWarnings: state.modelWarnings } : {}),
     acceptance: state.record.input.directAssignment.acceptance,
     observationErrors: state.errors,
     dependencyJudgment: judged,
@@ -4597,6 +4652,7 @@ export function settleClaudeNativeTask(
           valid: completed.valid === true,
           errors: completed.errors ?? [],
           confirm,
+          modelUse: completed.modelUse,
         })
       : undefined;
   return { ...completed, submitted, ...(settledPath ? { settledPath } : {}) };

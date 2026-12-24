@@ -1465,6 +1465,7 @@ test('a Parent-judged reviewer whose effort differs fails settle although comple
       runnerEvidence: { ...runnerEvidence(snapshotDigest), runner: 'lead-runner' },
       selectionBasisRef: 'plan:helper-test/parent-review',
       reviewerModel: 'claude-opus-4-6',
+      exactModel: true,
       reviewRound: 1,
       sessionId: r.sessionId,
     },
@@ -1521,8 +1522,9 @@ test('prepare passes a recovery spec to the registry and refuses a malformed one
 });
 
 // A Parent-authored review hands its packet over as a digest-bound file, so the prompt keeps room
-// for the result template; the native subject prompt is left exactly as it was.
-function parentReview(r, parentSubject, records) {
+// for the result template; the native subject prompt is left exactly as it was. `models` holds the model version the
+// review registers and whether only that version counts ({}: none, as a routine review).
+function parentReview(r, parentSubject, records, models = { reviewerModel: 'claude-opus-4-6' }) {
   const { snapshotDigest } = buildClaudeNativeReview({ parentSubject }, { root: r.root });
   return buildClaudeNativeReview(
     {
@@ -1534,7 +1536,7 @@ function parentReview(r, parentSubject, records) {
           }
         : { ...runnerEvidence(snapshotDigest), runner: 'lead-runner' },
       selectionBasisRef: 'plan:helper-test/parent-review',
-      reviewerModel: 'claude-opus-4-6',
+      ...models,
       reviewRound: 1,
       sessionId: r.sessionId,
     },
@@ -1713,7 +1715,12 @@ test('writeClaudeReviewPacket writes the same bytes once and refuses other bytes
   );
 });
 
-function readRows(r, agentId, packetPath, { error = false, root = r.root } = {}) {
+function readRows(
+  r,
+  agentId,
+  packetPath,
+  { error = false, root = r.root, model = 'claude-opus-4-6' } = {},
+) {
   const child = join(
     r.root,
     '.artifacts/transcripts',
@@ -1729,7 +1736,7 @@ function readRows(r, agentId, packetPath, { error = false, root = r.root } = {})
       `${row(
         'assistant',
         {
-          model: 'claude-opus-4-6',
+          model,
           content: [
             {
               type: 'tool_use',
@@ -2217,8 +2224,8 @@ test('a requirement extract changed after the review, or a lost record, fails se
   );
 });
 
-// A review round is a review input: round 1 reports broadly, later rounds report only blocking
-// findings against the previous result, and the selected criteria documents become packet owners.
+// A review round is a review input: round 1 reports broadly, later rounds report blocking findings and defects lowered
+// to `low` against the previous result, and the selected criteria documents become packet owners.
 const CRITERIA_DIR = 'docs/development/agent-workflows/review-criteria';
 function writeCriteria(r, ...ids) {
   mkdirSync(join(r.root, CRITERIA_DIR), { recursive: true });
@@ -3624,8 +3631,9 @@ function useRows(r, agentId, uses) {
   );
 }
 // Dispatches a prepared reviewer, runs `during` while it works, then records its PASS result. `reads`
-// are files the reviewer is seen reading and `uses` any other tool calls of its transcript.
-function reviewedWhile(r, review, during = () => {}, reads = [], uses = []) {
+// are files the reviewer is seen reading and `uses` any other tool calls of its transcript. `tools` are entries of the
+// transcript writer, for the rows a REPL script leaves.
+function reviewedWhile(r, review, during = () => {}, reads = [], uses = [], tools = []) {
   const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
   const event = {
     hook_event_name: 'PreToolUse',
@@ -3650,6 +3658,7 @@ function reviewedWhile(r, review, during = () => {}, reads = [], uses = []) {
         prompt: reviewer.invocation.prompt,
         model: reviewer.registerInput.expectedResolvedModel,
         effort: ROLE_EFFORT.knu_reviewer,
+        tools,
       }),
       tool_response: {
         status: 'completed',
@@ -4489,6 +4498,56 @@ test('a changed original is refused only when a call names it or a directory abo
   );
 });
 
+// A search without a path names no original, so the change is recorded; rows that hide a read leave the reads untold.
+for (const [name, tool, reason, told = false] of [
+  [
+    'a search without a path in a REPL script',
+    {
+      name: 'REPL',
+      input: { code: 'await Grep({pattern})' },
+      inner: [{ name: 'Grep', input: { pattern: 'rev' } }],
+    },
+    'without-path:Grep',
+    true,
+  ],
+  [
+    'a call whose row is missing',
+    { name: 'Read', input: { file_path: 'sample.txt' }, hidden: ['toolu_missing'] },
+    'host-hidden-row-missing',
+  ],
+  [
+    'a read no REPL call made',
+    { name: 'Read', input: { file_path: 'sample.txt' }, virtual: true },
+    'unattributable-row',
+  ],
+  [
+    'a REPL script whose read left no row',
+    { name: 'REPL', input: { code: 'await Grep({pattern})' } },
+    'repl-reads-unobserved',
+  ],
+])
+  test(`a changed original beside ${name} is ${told ? 'recorded only' : 'refused'} (R10-1)`, (t) => {
+    const { r, review } = ignoredInputReview(t);
+    const status = reviewedWhile(
+      r,
+      review,
+      () => writeFileSync(join(r.root, INPUT_FILE), 'rev 2\n'),
+      [],
+      [],
+      [tool],
+    );
+    assert.deepEqual(
+      [status.dependencyJudgment.basis, status.dependencyJudgment.reason],
+      ['repository', reason],
+    );
+    assert.equal(
+      status.observationErrors.includes(`review-input-changed:${INPUT_FILE}`),
+      !told,
+      status.observationErrors.join(','),
+    );
+    assert.deepEqual(status.reviewInputOriginalsChanged, told ? [INPUT_FILE] : []);
+  });
+
 test('an ignored input with a name registration refuses is read through its copy (RL-P2 RED 3)', (t) => {
   const r = repo(t);
   writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
@@ -4871,7 +4930,14 @@ test('review refuses a read path registration would refuse before it writes any 
 
 // review-run: the deterministic checks, review, role selection and registration in one command.
 const RUN_DIR = '.artifacts/plans/helper-test/run';
-function runFixture(t, { exitLine = 'exit=0', prepare = () => {} } = {}) {
+function runFixture(
+  t,
+  {
+    exitLine = 'exit=0',
+    prepare = () => {},
+    models = ['--reviewer-model', 'claude-opus-4-6'],
+  } = {},
+) {
   const r = repo(t);
   writeFileSync(join(r.root, 'other.txt'), 'outside the subject paths\n');
   execFileSync('git', ['add', 'other.txt'], { cwd: r.root });
@@ -4926,8 +4992,7 @@ function runFixture(t, { exitLine = 'exit=0', prepare = () => {} } = {}) {
         evidence(round, subject),
         '--basis',
         'plan:helper-test/review-run',
-        '--reviewer-model',
-        'claude-opus-4-6',
+        ...models,
         '--session',
         r.sessionId,
         '--round',
@@ -5212,6 +5277,150 @@ test('review-run binds the promote view and the baseline to the staged drafts an
   const bound = planFixture(t, 'A sentence added to the scope.').run(1, PLAN_ARGS);
   assert.equal(bound.result.status, 0, bound.result.stdout);
   assert.equal(bound.record.checks.find(({ name }) => name === 'plan-view-binding').exit, 0);
+});
+
+// OSS-RL 3.11 goals 3, 4, 6 and 7: a review from a slot checkout, a usage limit, and a plan view named by its plan root.
+// Runs a reviewer review-run registered to its PASS and settles it; `registered` is a later registration of its spec file.
+function settledRun(r, reviewer, registered = reviewer) {
+  const invocation =
+    registered.invocation ??
+    JSON.parse(readFileSync(join(r.root, reviewer.invocationFile), 'utf8'));
+  const template = JSON.parse(
+    readFileSync(
+      join(r.root, reviewer.packetFile.path.replace(/\.json$/u, '.template.json')),
+      'utf8',
+    ),
+  );
+  // Long runner records are in a file the reviewer copies the commands from.
+  const runner = reviewer.runnerFile
+    ? JSON.parse(readFileSync(join(r.root, reviewer.runnerFile.path), 'utf8'))
+    : template;
+  dispatch(
+    r,
+    { invocation, registerInput: { expectedResolvedModel: 'claude-opus-4-6' } },
+    'run-1',
+    JSON.stringify({
+      ...template,
+      findings: [],
+      commandsActuallyRun: runner.commandsActuallyRun,
+      verdict: 'PASS',
+    }),
+  );
+  readRows(r, 'run-1-agent', reviewer.packetFile.path);
+  const status = settleClaudeNativeTask(registered.taskId, undefined, { root: r.root });
+  const closed = reviewer.packetFile.path.replace(/\.json$/u, '.settled.json');
+  return {
+    status,
+    closed: existsSync(join(r.root, closed))
+      ? JSON.parse(readFileSync(join(r.root, closed), 'utf8'))
+      : null,
+  };
+}
+test('review-run registers a review from a detached HEAD and settles it (R10-3)', (t) => {
+  const { r, run } = runFixture(t);
+  execFileSync('git', ['checkout', '-q', '--detach'], { cwd: r.root });
+  const { result, record } = run(1);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(nativeTaskCount(r), 1);
+  const { status, closed } = settledRun(r, record.reviewers[0]);
+  assert.deepEqual(status.observationErrors, []);
+  assert.equal(closed.valid, true);
+});
+for (const [name, valid] of [
+  ['oss-a', true],
+  ['product-c', true],
+  ['main', true],
+  ['0', true],
+  ['a'.repeat(64), true],
+  ['', false],
+  ['Oss-a', false],
+  ['oss a', false],
+  ['oss/a', false],
+  ['-oss', false],
+  ['oss_a', false],
+  ['oss-a\n', false],
+  ['a'.repeat(65), false],
+])
+  test(`review-run ${valid ? 'takes' : 'refuses'} the board checkout ${JSON.stringify(name)} (R10-4)`, async (t) => {
+    const { r } = runFixture(t);
+    // --budget-check ends after the request checks, so the name alone decides.
+    const review = () =>
+      helperModule.runClaudeNativeReview(
+        {
+          budgetCheck: true,
+          boardCheckout: name,
+          out: `${RUN_DIR}/board`,
+          parentSubject: SMALL_PARENT_SUBJECT,
+          basis: 'plan:helper-test/review-run',
+          reviewerModel: 'claude-opus-4-6',
+          reviewRound: 1,
+          sessionId: r.sessionId,
+        },
+        { root: r.root },
+      );
+    if (valid) await assert.doesNotReject(review);
+    else await assert.rejects(review, /board-checkout-invalid/u);
+  });
+test('review-run writes the board checkout it was given into the board line (R10-4)', (t) => {
+  const { run } = runFixture(t);
+  const { result, record } = run(1, ['--board-checkout', 'oss-a']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(record.boardLine, / \| oss-a$/u);
+});
+
+// A usage limit (HTTP 429) ends a reviewer without a result. The task is closed and its spec file registered again; the
+// round does not change (goal 6).
+test('a closed reviewer registers again from the same spec file and settles; a changed input does not (R10-6)', (t) => {
+  const { r, run } = runFixture(t);
+  const { result, record } = run(1);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const [reviewer] = record.reviewers;
+  const native = (...args) =>
+    spawnSync(process.execPath, [cliPath, ...args], { cwd: r.root, encoding: 'utf8' });
+  const invocation = JSON.parse(readFileSync(join(r.root, reviewer.invocationFile), 'utf8'));
+  dispatch(r, { invocation }, 'limited-1');
+  const released = native('release', '--task', reviewer.taskId, '--ended');
+  assert.equal(released.status, 0, released.stderr);
+  const again = native('prepare', '--spec', reviewer.specFile);
+  assert.equal(again.status, 0, again.stderr);
+  const second = JSON.parse(again.stdout);
+  assert.notEqual(second.taskId, reviewer.taskId);
+  const { status, closed } = settledRun(r, reviewer, second);
+  assert.deepEqual(status.observationErrors, []);
+  assert.deepEqual([closed.taskId, closed.valid], [second.taskId, true]);
+  writeFileSync(join(r.root, 'sample.txt'), 'edited after the review was built');
+  const changed = native('prepare', '--spec', reviewer.specFile);
+  assert.notEqual(changed.status, 0);
+  assert.match(changed.stderr, /stale|snapshot|changed/u);
+});
+
+test('a plan view or baseline that is the plan root itself is refused with the directory to give (R10-7)', (t) => {
+  for (const option of ['--plan-view', '--plan-baseline']) {
+    const { r, run } = planFixture(t, 'A sentence added to the scope.');
+    const args = PLAN_ARGS.map((arg, index) =>
+      PLAN_ARGS[index - 1] === option ? `${arg}/${PLANS}` : arg,
+    );
+    const { result, record } = run(1, args);
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(
+      result.stderr,
+      new RegExp(
+        `plan-root-missing: ${option} \\S+/\\.plans has no \\.plans directory; give the`,
+        'u',
+      ),
+    );
+    assert.equal(record, null);
+    assert.equal(nativeTaskCount(r), 0);
+  }
+  // A directory that is not there fails the binding check as before, which names the same advice.
+  const { r, run } = planFixture(t, 'A sentence added to the scope.');
+  rmSync(join(r.root, `${PLAN_STAGE}/review/promote-view`), { recursive: true });
+  const { record } = run(1, PLAN_ARGS);
+  const check = record.checks.find(({ name }) => name === 'plan-view-binding');
+  assert.match(
+    readFileSync(join(r.root, check.outputPath), 'utf8'),
+    /plan-root-missing: --plan-view \S+ has no \.plans directory/u,
+  );
 });
 
 test('review-run passes a new unavailable target the checkout has and fails one it lacks', (t) => {
@@ -5784,6 +5993,23 @@ test('settle --task writes a Parent reviewer result file or names an unparsed re
   }
 });
 
+// A PASS whose unjudgedBehaviors is there but no list would close the packet with its lines unseen (14e note, u0): the
+// lines the Parent confirms are read from that list. The native subject path refuses such a result as well.
+test('settle --task reads no Parent reviewer result whose unjudgedBehaviors is not a list (14e u0)', (t) => {
+  const line = { behavior: 'b', reason: 'r', boundary: 'outside-scope' };
+  for (const unjudgedBehaviors of [line, { 0: line }, 'one line', null]) {
+    const { status } = settledParentReview(t, {
+      response: (template) => JSON.stringify({ ...template, unjudgedBehaviors }),
+    });
+    const label = JSON.stringify(unjudgedBehaviors);
+    assert.equal(status.resultPath, null, label);
+    assert.deepEqual(status.observationErrors, ['review-result-unparsed'], label);
+  }
+  const { status } = settledParentReview(t, {
+    response: ({ unjudgedBehaviors, ...template }) => JSON.stringify(template),
+  });
+  assert.deepEqual(status.observationErrors, [], 'a result without the field is read');
+});
 // KNU-CFG 14③ goal 19: a Parent reviewer response that is not JSON is review-result-unparsed with where JSON.parse
 // stopped (line, column and offset); a parsed result names no parse error.
 test('settle --task names where an unparsed Parent reviewer response stops being JSON (KNU-CFG 14③ goal 19)', (t) => {
@@ -5932,6 +6158,13 @@ test('settle reads a native subject reviewer result from its closing fenced bloc
 // P6 ② RED 4: a finished reviewer settlement closes its packet: settle --task of a Parent reviewer and the judgment
 // settle of a native subject reviewer write <reviewId>.settled.json (task id, settle time, valid, observation errors)
 // once. Before the settlement, including a settle refused for a missing completion, there is no such file.
+// The models a closing record keeps for a reviewer registered and run on claude-opus-4-6, a version no table names.
+const OLD_OPUS_USE = {
+  resolvedModel: 'claude-opus-4-6',
+  modelsUsed: ['claude-opus-4-6'],
+  requestedModel: 'claude-opus-4-6',
+  unknownModel: ['claude-opus-4-6'],
+};
 test('a reviewer settlement writes the settled record of its packet, and nothing before (P6 ② RED 4)', (t) => {
   const settledOf = (r, review) => join(r.root, `${PACKET_DIR}/${reviewIdOf(review)}.settled.json`);
   // A Parent reviewer that has not completed: settle is refused and the packet stays open.
@@ -5955,7 +6188,13 @@ test('a reviewer settlement writes the settled record of its packet, and nothing
     assert.ok(!Number.isNaN(Date.parse(record.settledAt)), record.settledAt);
     assert.deepEqual(
       { ...record, settledAt: null },
-      { taskId: reviewer.taskId, settledAt: null, valid: true, observationErrors: [] },
+      {
+        taskId: reviewer.taskId,
+        settledAt: null,
+        valid: true,
+        observationErrors: [],
+        modelUse: OLD_OPUS_USE,
+      },
     );
   }
   {
@@ -6006,7 +6245,13 @@ test('a reviewer settlement writes the settled record of its packet, and nothing
     const record = JSON.parse(readFileSync(settledOf(r, review), 'utf8'));
     assert.deepEqual(
       { ...record, settledAt: null },
-      { taskId: reviewer.taskId, settledAt: null, valid: true, observationErrors: [] },
+      {
+        taskId: reviewer.taskId,
+        settledAt: null,
+        valid: true,
+        observationErrors: [],
+        modelUse: OLD_OPUS_USE,
+      },
     );
   }
 });
@@ -6260,7 +6505,13 @@ test('a native reviewer judged again rewrites the settled record with the latest
   assert.equal(passed.valid, true, passed.errors.join('; '));
   assert.deepEqual(
     { ...JSON.parse(readFileSync(settled, 'utf8')), settledAt: null },
-    { taskId: reviewer.taskId, settledAt: null, valid: true, observationErrors: [] },
+    {
+      taskId: reviewer.taskId,
+      settledAt: null,
+      valid: true,
+      observationErrors: [],
+      modelUse: OLD_OPUS_USE,
+    },
     'latest judgment recorded',
   );
 });
@@ -11192,7 +11443,8 @@ function fixReviewed(r) {
   writeFileSync(join(r.root, 'sample.txt'), 'fixed after the review');
   writeFileSync(join(r.root, BOUND_INPUT), '4/4 pass\n');
 }
-function confirmReview(t, change = () => {}, { read = true, open } = {}) {
+// `models` is what the review registers (parentReview) and `ranOn` the model the child runs on, else the registered one.
+function confirmReview(t, change = () => {}, { read = true, open, models, ranOn } = {}) {
   const r = repo(t);
   mkdirSync(join(r.root, CRITERIA_DIR), { recursive: true });
   writeFileSync(
@@ -11205,7 +11457,7 @@ function confirmReview(t, change = () => {}, { read = true, open } = {}) {
   writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
   mkdirSync(join(r.root, dirname(BOUND_INPUT)), { recursive: true });
   writeFileSync(join(r.root, BOUND_INPUT), '3/3 pass\n');
-  const review = parentReview(r, SMALL_PARENT_SUBJECT);
+  const review = parentReview(r, SMALL_PARENT_SUBJECT, undefined, models);
   const id = reviewIdOf(review);
   const pathOf = (suffix) => `${PACKET_DIR}/${id}${suffix}`;
   const has = (suffix) => existsSync(join(r.root, pathOf(suffix)));
@@ -11216,8 +11468,11 @@ function confirmReview(t, change = () => {}, { read = true, open } = {}) {
     const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
     const result = { ...structuredClone(review.resultTemplate), verdict: 'PASS' };
     change(result);
-    dispatch(r, reviewer, toolUseId, JSON.stringify(result));
-    if (read) readRows(r, `${toolUseId}-agent`, review.packetFile.path);
+    const observed = ranOn
+      ? { ...reviewer, registerInput: { ...reviewer.registerInput, expectedResolvedModel: ranOn } }
+      : reviewer;
+    dispatch(r, observed, toolUseId, JSON.stringify(result));
+    if (read) readRows(r, `${toolUseId}-agent`, review.packetFile.path, { model: ranOn });
     return reviewer.taskId;
   };
   const taskId = deliver('review-1');
@@ -11446,6 +11701,7 @@ test('settle --adjudication closes the packet only when every line is settled (P
           digest: sha256(readFileSync(join(c.r.root, adjudication))),
         },
       },
+      modelUse: OLD_OPUS_USE,
     },
   );
 });
@@ -11742,7 +11998,7 @@ test('a pending packet stays open for promotes and lets the fixes be written (P9
   const c = confirmReview(t, withLines);
   const packetOf = () =>
     openPacketModule
-      .checkOpenPackets({ root: c.r.root, paths: [BOUND_INPUT] })
+      .checkOpenPackets({ root: c.r.root, paths: [BOUND_INPUT], all: true })
       .packets.find(({ reviewId }) => reviewId === reviewIdOf(c.review));
   const edit = () =>
     sessionModule.guardClaudeNativeFileWrite(
@@ -11755,9 +12011,9 @@ test('a pending packet stays open for promotes and lets the fixes be written (P9
     );
   const reviewId = reviewIdOf(c.review);
   // The exit code and the text line of one packet.
-  const listed = (id = reviewId) => {
+  const listed = (id = reviewId, ...options) => {
     const out = [];
-    const code = openPacketModule.main(['--root', c.r.root, '--paths', BOUND_INPUT], {
+    const code = openPacketModule.main(['--root', c.r.root, '--paths', BOUND_INPUT, ...options], {
       log: (text) => out.push(...text.split('\n')),
     });
     return [code, out.find((line) => line.startsWith(`${id}\t`))];
@@ -11776,7 +12032,10 @@ test('a pending packet stays open for promotes and lets the fixes be written (P9
   const inputs = join(c.r.root, PACKET_DIR, `${reviewId}.inputs.json`);
   const written = readFileSync(inputs);
   writeFileSync(join(c.r.root, PACKET_DIR, 'unregistered.inputs.json'), written);
-  assert.equal(listed('unregistered')[1], `unregistered\tnot-open\t${BOUND_INPUT}\tbasis none`);
+  assert.equal(
+    listed('unregistered', '--all')[1],
+    `unregistered\tnot-open\t${BOUND_INPUT}\tbasis none`,
+  );
   writeFileSync(inputs, 'not JSON');
   assert.equal(
     listed()[1],
@@ -11892,7 +12151,7 @@ test('a native subject PASS with lines to confirm needs an adjudication record i
 
 // Every PASS of a native subject counts, not only the linked one. A subject with two reviewers: clean is linked and
 // judged, lined delivers a PASS with a line to confirm.
-function siblingReviews(t, { change = () => {}, resolvedModel } = {}) {
+function siblingReviews(t, { change = () => {}, resolvedModel, exactModel } = {}) {
   const r = settledSubject(t);
   const { snapshotDigest } = buildClaudeNativeReview(
     { subjectTaskId: r.subject.taskId },
@@ -11904,6 +12163,7 @@ function siblingReviews(t, { change = () => {}, resolvedModel } = {}) {
       runnerEvidence: runnerEvidence(snapshotDigest),
       selectionBasisRef: 'plan:helper-test/review',
       reviewerModel: 'claude-opus-4-6',
+      exactModel,
       reviewRound: 1,
       composition: 'e2',
       reviewers: 2,
@@ -12019,7 +12279,7 @@ test('a native subject is not finished by one PASS while another waits or was ra
 
 // A PASS that no judgment can use owes no confirmation: asking for one could never be answered.
 test('another PASS that does not stand never holds a native subject (P9 R9-4)', (t) => {
-  const invalid = siblingReviews(t, { resolvedModel: 'claude-sonnet-4-6' });
+  const invalid = siblingReviews(t, { resolvedModel: 'claude-sonnet-4-6', exactModel: true });
   assert.deepEqual(invalid.link(), [], 'P9 R9-4: an observation error');
   withFile(invalid.path('.open.json'), 'not JSON', () =>
     assert.deepEqual(invalid.link(), [], 'P9 R9-4: an observation error and no readable record'),
@@ -12171,11 +12431,19 @@ test('a closed name does not hide a packet whose closing record the next settle 
 });
 
 test('a settlement ends the same when the closed name cannot be written (R11-3)', (t) => {
+  // Root writes into a directory without the write permission, so the case cannot be made there.
+  if (process.getuid?.() === 0) return t.skip('needs a user the directory mode holds back');
   const unnamed = confirmReview(t);
   const index = join(unnamed.r.root, REVIEW_INDEX_DIR);
-  rmSync(index, { recursive: true, force: true });
-  writeFileSync(index, '');
-  const status = unnamed.settle();
+  const [folder] = readdirSync(index);
+  let status;
+  chmodSync(join(index, folder), 0o500);
+  try {
+    status = unnamed.settle();
+  } finally {
+    chmodSync(join(index, folder), 0o700);
+  }
+  assert.deepEqual(closedNames(unnamed.r), [], 'the name could not be written');
   assert.equal(status.settledPath, unnamed.pathOf('.settled.json'));
   assert.equal(unnamed.read('.settled.json').taskId, unnamed.taskId);
   assert.equal(inputBound(unnamed), false);
@@ -12195,4 +12463,179 @@ test('a settlement whose closing record cannot be written leaves no closed name 
     chmodSync(packets, 0o700);
   }
   assert.deepEqual(closedNames(c.r), []);
+});
+
+// ---- The models of a review (OSS-RL P10 goals 8 and 10, umbrella D-OSS-20 ④). A routine review names no version, so the
+// reviewer runs on the model its role file names; the settlement and the closing record say which models it used.
+const REVIEWER_ROW = { model: 'claude-opus-5-6', cliVersion: '2.1.354' };
+const roleModelWarning = (ran) =>
+  `role-model-differs: knu_reviewer complex-critical ran on ${ran}, the role table lists ${REVIEWER_ROW.model} (Claude Code ${REVIEWER_ROW.cliVersion}); check whether the role table needs the new model`;
+// The model fields a spec names, none left out.
+const namedModels = (spec) =>
+  Object.fromEntries(
+    ['expectedResolvedModel', 'exactModel']
+      .filter((field) => field in spec)
+      .map((field) => [field, spec[field]]),
+  );
+
+test('a review registers a model version only when it is given one (R10-8 M1·M2·M5)', (t) => {
+  const r = repo(t);
+  writeRole(r.root, 'knu_reviewer', 'Read, Grep, Glob', 'Review only.', REVIEWER_ROW.model);
+  execFileSync('git', ['add', '.'], { cwd: r.root });
+  writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
+  for (const [name, models, spec, model] of [
+    ['a routine review', {}, {}, undefined],
+    [
+      'a version the user asked for',
+      { reviewerModel: 'claude-opus-4-6' },
+      { expectedResolvedModel: 'claude-opus-4-6' },
+      'opus',
+    ],
+    [
+      'a measurement on one version',
+      { reviewerModel: 'claude-opus-4-6', exactModel: true },
+      { expectedResolvedModel: 'claude-opus-4-6', exactModel: true },
+      'opus',
+    ],
+  ]) {
+    const { reviewerSpec } = parentReview(r, SMALL_PARENT_SUBJECT, undefined, models);
+    assert.deepEqual(namedModels(reviewerSpec), spec, `R10-8: ${name}`);
+    const prepared = prepareClaudeNativeTask(reviewerSpec, { root: r.root });
+    const { invocation } = prepared;
+    const { expectedResolvedModel, exactModel } = taskRecordOf(prepared);
+    assert.deepEqual(
+      [expectedResolvedModel, exactModel],
+      [spec.expectedResolvedModel ?? null, spec.exactModel],
+      `R10-8: ${name}: the task record`,
+    );
+    assert.equal(invocation.model, model, `R10-8: ${name}: the call`);
+    assert.equal('model' in invocation, model !== undefined, `R10-8: ${name}: no empty field`);
+  }
+  for (const [models, reason] of [
+    [{ reviewerModel: 5 }, /reviewer-model-format/u],
+    [{ exactModel: true }, /exact-model-version-required: --exact-model needs --reviewer-model/u],
+  ])
+    assert.throws(() => parentReview(r, SMALL_PARENT_SUBJECT, undefined, models), reason);
+});
+
+test('CLI review and review-run take --exact-model with a version only (R10-8 M2)', (t) => {
+  const version = ['--reviewer-model', 'claude-opus-4-6'];
+  const cases = [
+    ['no version', [], {}],
+    ['a version', version, { expectedResolvedModel: 'claude-opus-4-6' }],
+    [
+      'an exact version',
+      [...version, '--exact-model'],
+      { expectedResolvedModel: 'claude-opus-4-6', exactModel: true },
+    ],
+    ['--exact-model alone', ['--exact-model'], null],
+  ];
+  for (const [name, models, expected] of cases) {
+    const { r, run, write } = runFixture(t, { models });
+    const { result, record } = run(1, ['--criteria', 'none']);
+    const said = `R10-8: review-run ${name}: ${result.stdout}${result.stderr}`.slice(0, 400);
+    assert.equal(result.status, expected ? 0 : 1, said);
+    if (expected) {
+      const [{ specFile }] = record.reviewers;
+      const spec = JSON.parse(readFileSync(join(r.root, specFile), 'utf8'));
+      assert.deepEqual(namedModels(spec), expected, said);
+    } else assert.match(result.stdout, /exact-model-version-required/u, said);
+
+    // The same request through review alone, on the evidence review-run was given.
+    const review = spawnSync(
+      process.execPath,
+      [
+        cliPath,
+        'review',
+        ...['--parent-subject', write('subject.json', SMALL_PARENT_SUBJECT)],
+        ...['--runner-evidence', `${RUN_DIR}/r1-evidence.json`],
+        ...['--basis', 'plan:helper-test/cli-models', '--session', r.sessionId],
+        ...['--round', '1', '--criteria', 'none'],
+        ...models,
+      ],
+      { cwd: r.root, encoding: 'utf8' },
+    );
+    assert.equal(review.status, expected ? 0 : 1, `R10-8: review ${name}: ${review.stderr}`);
+    if (expected)
+      assert.deepEqual(namedModels(JSON.parse(review.stdout).reviewerSpec), expected, name);
+    else assert.match(review.stderr, /exact-model-version-required/u, name);
+  }
+});
+
+// What the settlement prints and the closing record keeps, on one step and on two.
+for (const [name, ranOn, models, modelUse, modelWarnings, line] of [
+  [
+    'the model of the role table',
+    REVIEWER_ROW.model,
+    {},
+    { resolvedModel: REVIEWER_ROW.model, modelsUsed: [REVIEWER_ROW.model] },
+    undefined,
+    [],
+  ],
+  [
+    'a model below Opus',
+    'claude-sonnet-5-6',
+    {},
+    {
+      resolvedModel: 'claude-sonnet-5-6',
+      modelsUsed: ['claude-sonnet-5-6'],
+      notUpgraded: true,
+    },
+    [roleModelWarning('claude-sonnet-5-6')],
+    ['- 리뷰 모델: claude-sonnet-5-6 (상향 리뷰가 아님)'],
+  ],
+  [
+    'another version than the one asked for',
+    'claude-opus-5-5',
+    { reviewerModel: REVIEWER_ROW.model },
+    {
+      resolvedModel: 'claude-opus-5-5',
+      modelsUsed: ['claude-opus-5-5'],
+      requestedModel: REVIEWER_ROW.model,
+      differsFromRequested: true,
+    },
+    [roleModelWarning('claude-opus-5-5')],
+    [`- 리뷰 모델: claude-opus-5-5 (적은 판(${REVIEWER_ROW.model})과 다름)`],
+  ],
+])
+  for (const steps of [1, 2])
+    test(`a review on ${name} closes with its models in ${steps} step(s) (R10-8, R10-9)`, (t) => {
+      const c = confirmReview(t, steps === 2 ? withLines : undefined, { models, ranOn });
+      const first = c.settle();
+      assert.deepEqual(first.observationErrors, [], `R10-8: a model never refuses a review`);
+      assert.deepEqual([first.modelUse, first.modelWarnings], [modelUse, modelWarnings], 'R10-8');
+      if (steps === 2) {
+        assert.equal(c.has('.settled.json'), false);
+        const closed = c.settle({ adjudication: c.adjudicate() });
+        assert.deepEqual(
+          [closed.modelUse, closed.modelWarnings],
+          [modelUse, modelWarnings],
+          'R10-8: the second step prints them again',
+        );
+      }
+      assert.deepEqual(c.read('.settled.json').modelUse, modelUse, 'R10-8: the closing record');
+      const printed = spawnSync(
+        process.execPath,
+        [
+          resolve(import.meta.dirname, '../../lifecycle/review-snapshot-check.mjs'),
+          '--result',
+          join(c.r.root, c.pathOf('.result.json')),
+        ],
+        { cwd: c.r.root, encoding: 'utf8' },
+      );
+      assert.deepEqual(
+        printed.stdout.trimEnd().split('\n').slice(1),
+        line,
+        `R10-8: the line of the PR body ${printed.stderr}`,
+      );
+    });
+
+test('a review that must run on one version is not closed as valid on another (R10-8 M7)', (t) => {
+  const c = confirmReview(t, undefined, {
+    models: { reviewerModel: 'claude-opus-4-6', exactModel: true },
+    ranOn: REVIEWER_ROW.model,
+  });
+  const status = c.settle();
+  assert.ok(status.observationErrors.includes('effective-model-mismatch'), 'R10-8 M7');
+  assert.equal(c.read('.settled.json').valid, false);
 });

@@ -560,7 +560,7 @@ README에 숫자 상한 문장('N개 이하'·'최대 N' 등)이 없음, guide·
 
 - 구성: 지금 held-out set(첫 교체 전에는 교정 때 지정한 사본 subject 셋, 그 뒤는 사용 기록이 정한 셋)의 subject마다
   `claude:native review`를 `--criteria <id>`(그 사본이 대응하는 실제 경로의 자동 선택 id)와 `--composition e3 --reviewers 2`로
-  3회 돌립니다(reviewer 18회). Claude reviewer 모델을 바꾸는 변경은 기준 없음
+  3회 돌립니다(reviewer 18회). `review`에는 재는 판을 `--reviewer-model <ID> --exact-model`로 주어 다른 모델이 든 run을 무효로 합니다. Claude reviewer 모델을 바꾸는 변경은 기준 없음
   arm(`--criteria none --composition e2 --reviewers 2`)도 같은 수로 돌려 기준 없는 리뷰의 값을 다시 잽니다(아래 subject
   기준선과 다른 값입니다). 모델 변경 재채점도 판정은 지금 subject 기준선(앞 모델로 잰 값)과 비교해 정하고, 기준 없음 arm 값은
   판정에 쓰지 않고 사용 기록과 merge 전 Owner 판단의 입력으로 둡니다.

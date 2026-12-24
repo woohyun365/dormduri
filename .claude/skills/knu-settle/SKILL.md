@@ -25,12 +25,18 @@ description: 이 저장소에서 KNU native task가 끝난 뒤(background는 완
 (`observationErrors`)는 그 JSON과 exit 1입니다. Judgment 입력 검사 거부(`invalid settle judgment: <사유>`)와 결과를 만들지 못한
 오류(읽을 수 없는 task·입력)는 결과 JSON 없이 stdout이 비고 stderr 한 줄과 exit 1입니다.
 
+정산 출력의 `modelUse`는 child가 실제로 쓴 모델과 표시입니다([결과와 observation
+경계](../../../docs/development/agent-workflows/adapters/claude-model-profiles.md#결과와-observation-경계)). 모델이 요청과 다른 것은 거부
+사유가 아닙니다(`exactModel` 등록만 거부). 리뷰에 표시가 있으면 보고에 어떤 모델로 돌았고 무엇이 다른지 쓰고, PR 본문에는
+`review-snapshot-check.mjs --result`가 `리뷰 PASS` 줄 아래에 내는 `리뷰 모델` 줄을 그대로 옮깁니다. `modelWarnings`도 정산을 막지
+않습니다. `role-model-differs`는 역할 표를, `model-unlisted`는 능력표를 고칠지 확인합니다.
+
 ## Reviewer 종류
 
 - Native subject reviewer: 위와 같이 template을 채워 `--judgment`로 정산합니다. 결과 JSON은
   `.artifacts/state/claude-native/<taskId>/completion.json`의 응답에서 읽습니다.
 - `parent-adjudication` reviewer: template이 없고 `--judgment`는 거부됩니다. Parent가 settle 결과의 `observationErrors`가
-  비었는지(모델·변경 경로 포함)와 finding 재현으로 판정합니다. Helper가 reviewer prompt 첫 줄 `logHeader`의 snapshot을 대조해
+  비었는지(변경 경로 포함)와 finding 재현으로 판정합니다. Helper가 reviewer prompt 첫 줄 `logHeader`의 snapshot을 대조해
   다르면 `review-snapshot-mismatch`를 넣습니다. 읽기 전용 reviewer는 의존 집합(read path·결속 입력·transcript가 보인 읽기)
   안 변경이 없으면 등록 snapshot과, 있으면 `finalSnapshot`과 대조하므로 다른 세션의 집합 밖 편집·commit은 settle 결과
   `dependencyJudgment`에 기록만 남습니다. 저장소 전체 판정(`basis: repository`)이면 HEAD tree·dirty diff·untracked 입력 digest로

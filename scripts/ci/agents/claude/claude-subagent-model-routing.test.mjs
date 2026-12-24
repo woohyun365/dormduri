@@ -659,6 +659,143 @@ test('observation separates requested/resolved/observed and cannot grant live PA
   );
 });
 
+// M18 of the model decision table: the exchange does not know how a task was registered, so another version than the
+// expected one is no refusal here; the start and the settlement of an exact registration refuse it.
+test('an observation on another version than the expected one is compatible (R10-8 M18)', () => {
+  const { binding, result } = candidate();
+  const { descriptor } = result;
+  const receiptOn = (resolvedModel, observedModel) => ({
+    bindingDigest: descriptor.bindingDigest,
+    status: 'complete',
+    role: descriptor.role,
+    requestedAlias: descriptor.requestedModel.alias,
+    resolvedModel,
+    observedModel,
+    evidenceRef: 'fixture:post-tool-use',
+    oracle: 'pass',
+  });
+  const decide = (...models) =>
+    assessClaudeModelObservation({ binding, descriptor, receipt: receiptOn(...models) }).decision;
+  const other = 'claude-opus-synthetic';
+  assert.notEqual(other, descriptor.expectedResolvedModel);
+  assert.equal(decide(other, other), 'compatible-static', 'R10-8 M18: resolved = observed');
+  // A host that resolved one model and ran another still contradicts itself.
+  assert.equal(decide(descriptor.expectedResolvedModel, other), 'blocked');
+  assert.equal(decide('unknown', 'unknown'), 'blocked');
+});
+
+// The role table and the capability table are one policy: a role's model is a known ID of the family its profile asks for.
+test('the role table names known models of the profile family (R10-8, R10-9)', () => {
+  const table = policy.CLAUDE_ROLE_MODELS;
+  assert.ok(table, 'R10-9: model-policy exports CLAUDE_ROLE_MODELS');
+  assert.equal(Object.isFrozen(table), true);
+  const profiles = new Map(listClaudeSubagentProfiles().map((profile) => [profile.id, profile]));
+  for (const [role, rows] of Object.entries(table))
+    for (const [profileId, { model }] of Object.entries(rows)) {
+      const name = `${role} ${profileId}`;
+      const profile = profiles.get(profileId);
+      assert.ok(profile?.roles.includes(role), `${name}: a combination the policy admits`);
+      assert.ok(Object.hasOwn(policy.CLAUDE_MODEL_CAPABILITIES, model), `${name}: ${model}`);
+      assert.equal(policy.claudeModelFamily(model), profile.modelAlias, `${name}: family`);
+      assert.equal(policy.claudeRoleTableLists(model), true, name);
+    }
+  for (const model of ['claude-opus-5-5', 'claude-opus-9', 'claude-haiku-4-5-20251001'])
+    assert.equal(policy.claudeRoleTableLists(model), false, model);
+  // The IDs the role table no longer names keep their effort support: records of them are still settled.
+  assert.deepEqual(
+    Object.keys(policy.CLAUDE_MODEL_CAPABILITIES).filter(
+      (id) => !policy.claudeModelSupportsEffort(id),
+    ),
+    ['claude-haiku-4-5-20251001'],
+  );
+});
+
+test('a model family is the table value, else the one its name carries (R10-8 section 3)', () => {
+  assert.equal(typeof policy.claudeModelFamily, 'function', 'R10-8: claudeModelFamily');
+  for (const [model, family] of [
+    ['claude-opus-5-6', 'opus'],
+    ['claude-haiku-4-5-20251001', 'haiku'],
+    ['claude-opus-9', 'opus'],
+    ['claude-3-5-sonnet-20241022', 'sonnet'],
+    ['claude-fable-5-2', 'fable'],
+    ['claude-nova-1', null],
+    ['claude-opusx-1', null],
+    ['toString', null],
+  ])
+    assert.equal(policy.claudeModelFamily(model), family, model);
+});
+
+test('the model use carries only the marks that apply (R10-8)', () => {
+  const { claudeModelUse } = policy;
+  assert.equal(typeof claudeModelUse, 'function', 'R10-8: claudeModelUse');
+  const ran = (role, modelsUsed, extra) =>
+    claudeModelUse({ role, resolvedModel: modelsUsed[0], modelsUsed, ...extra });
+  const use = (modelsUsed, marks = {}) => ({ resolvedModel: modelsUsed[0], modelsUsed, ...marks });
+  const [opus, sonnet] = ['claude-opus-5-6', 'claude-sonnet-5-6'];
+  const effortDiffers = [{ model: 'claude-opus-9', efforts: ['high'] }];
+  for (const [actual, expected, name] of [
+    [ran('knu_reviewer', [opus]), use([opus]), 'a review on Opus'],
+    [
+      ran('knu_reviewer', [opus], { requestedModel: opus }),
+      use([opus], { requestedModel: opus }),
+      'the version asked for',
+    ],
+    [ran('knu_reviewer', [sonnet]), use([sonnet], { notUpgraded: true }), 'a review on Sonnet'],
+    [
+      ran('knu_reviewer', [opus, sonnet]),
+      use([opus, sonnet], { notUpgraded: true }),
+      'a review that left Opus',
+    ],
+    [ran('knu_explorer', [sonnet]), use([sonnet]), 'only a reviewer is an upgrade'],
+    [
+      ran('knu_reviewer', [opus, 'claude-opus-5-5'], { requestedModel: opus }),
+      use([opus, 'claude-opus-5-5'], { requestedModel: opus, differsFromRequested: true }),
+      'another version on the way',
+    ],
+    [
+      ran('knu_reviewer', ['claude-nova-1']),
+      use(['claude-nova-1'], { notUpgraded: true, unknownModel: ['claude-nova-1'] }),
+      'a family nobody can tell',
+    ],
+    [
+      ran('knu_reviewer', ['claude-opus-9'], { effortDiffers }),
+      use(['claude-opus-9'], { unknownModel: ['claude-opus-9'], effortDiffers }),
+      'another effort',
+    ],
+  ])
+    assert.deepEqual(actual, expected, `R10-8: ${name}`);
+});
+
+test('a settlement warns of a model no table lists and of one the role table does not name (R10-8 M19·M20, R10-9)', () => {
+  const { claudeModelUse, claudeModelWarnings, CLAUDE_ROLE_MODELS } = policy;
+  assert.equal(typeof claudeModelWarnings, 'function', 'R10-9: claudeModelWarnings');
+  const warnings = (role, profileId, ...modelsUsed) =>
+    claudeModelWarnings({
+      role,
+      profileId,
+      modelUse: claudeModelUse({ role, resolvedModel: modelsUsed[0], modelsUsed }),
+    });
+  const { model, cliVersion } = CLAUDE_ROLE_MODELS.knu_reviewer['complex-critical'];
+  assert.deepEqual(warnings('knu_reviewer', 'complex-critical', model), []);
+  const differs = (ran) =>
+    `role-model-differs: knu_reviewer complex-critical ran on ${ran}, the role table lists ${model} (Claude Code ${cliVersion}); check whether the role table needs the new model`;
+  assert.deepEqual(
+    warnings('knu_reviewer', 'complex-critical', model, 'claude-sonnet-5-6', 'claude-haiku-5-5'),
+    [differs('claude-sonnet-5-6, claude-haiku-5-5')],
+    'R10-9: a known model the role table does not name',
+  );
+  assert.deepEqual(
+    warnings('knu_reviewer', 'complex-critical', 'claude-opus-9'),
+    [
+      'model-unlisted: claude-opus-9 is not in the capability table (scripts/agents/claude/model-policy.mjs); add it with its family and effort support',
+      differs('claude-opus-9'),
+    ],
+    'R10-8 M19: a model the capability table does not list',
+  );
+  // A combination without a row has no model to compare.
+  assert.deepEqual(warnings('knu_explorer', 'complex-critical', 'claude-opus-5-5'), []);
+});
+
 test('neutral intake to Claude proposal and H3 blocked QA is deterministic but never a host run', () => {
   const { basePacket, baseResult } = JSON.parse(
     readFileSync(

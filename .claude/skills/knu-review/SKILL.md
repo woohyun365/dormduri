@@ -25,7 +25,7 @@ Builder 판정에 reviewer를 연결하는 규칙은 [`/knu-settle`](../knu-sett
    `label`(두 실행의 차이)을 더합니다. `label` 없이 `command`가 같은 기록은 거부됩니다. 선택 필드
    `carriedFrom`(그 log를 만든 회차 reviewId)은 Parent subject `review-run` 2회차부터 앞 회차 record를 이어 쓸 때만 둡니다(아래
    Runner 환경). 그 밖의 경로는 `carry-path-unsupported`로 거부합니다.
-3. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review-run --subject <taskId> --runner-evidence <absolute-evidence-path> --basis <ref> --reviewer-model <model-id> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID})`
+3. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review-run --subject <taskId> --runner-evidence <absolute-evidence-path> --basis <ref> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID})`
    이 명령이 결정적 검사, `review`, `prepare`를 이어 실행합니다. 출력과 실패 처리는 아래 [review-run 결과](#review-run-결과)를
    따릅니다. 사용자 요구 원본 파일(세션 요청을 옮긴 파일 등)이 있으면 `--requirement-source <저장소 안 경로>`(반복)로 packet 요구
    원천과 read path에 넣습니다(subject read path와 겹치면 `requirement-source-in-paths`).
@@ -70,7 +70,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
      `evidence-source-outside-read-paths`(그 수치를 출력에 가진 record의 읽기 trace가 read path 밖 ignored 파일을 읽었거나, trace가
      없거나, node가 아닌 process·worker 읽기를 보지 못함)는 그 원천을 `paths`에 더하거나 record를 읽기 trace로 감쌉니다.
 2. 그 digest로 runner evidence를 만듭니다(기록 형식은 native subject 경로 2단계와 같습니다).
-3. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review-run --parent-subject <absolute-subject-path> --runner-evidence <absolute-evidence-path> --basis <ref> --reviewer-model <model-id> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID})`
+3. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review-run --parent-subject <absolute-subject-path> --runner-evidence <absolute-evidence-path> --basis <ref> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID})`
    이 명령이 결정적 검사, `review`, `prepare`를 이어 실행합니다. 출력과 실패 처리는 아래 [review-run 결과](#review-run-결과)를
    따릅니다. 2회차부터는 이 명령만 Parent subject를 받습니다(공통 절의 회차 입력).
 4. `review-run.json`의 `reviewers[]`마다 `invocationFile`의 내용 그대로 Agent를 호출합니다. Packet은 prompt에 싣지 않고
@@ -90,26 +90,31 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   남고 stdout은 `error=`입니다. 구성원 일부만 등록된 뒤 실패했으면 `registered`의 task를
   `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --not-dispatched)`로 닫습니다.
 - 통과하면 `reviewers[]`에 구성원마다 `taskId`, 등록한 호출 전체인 `invocationFile`, `specFile`, `packetFile`·`promptFile`·
-  `runnerFile`·`evidenceSummaryFile`·`inputsFile`이 있습니다. Agent는 `invocationFile`의 JSON(`subagent_type`·`model`·`description`·`prompt`)을 그대로
+  `runnerFile`·`evidenceSummaryFile`·`inputsFile`이 있습니다. Agent는 `invocationFile`의 JSON(`subagent_type`·`description`·`prompt`와, 들어 있으면 `model`)을 그대로
   입력으로 호출합니다. 짧은 `agentInput`(marker 한 줄, hook이 prompt를 주입)도 결과에 남지만 기본 경로가 아닙니다. Hook 뒤에
-  auto classifier가 거부한 호출(판정 없는 거부 포함)은 `PermissionDenied` hook이 그 attempt에 거부 기록을 남기므로 같은 task를
-  같은 `invocationFile` 입력으로 한 번 더 보냅니다. 그 재호출이 `task already attempted`인 task(거부 기록이 없는 hook 뒤 거부)는
+  auto classifier(판정 없는 거부 포함)·다른 hook·permission rule이 거부해 child 없이 오류만 돌아온 호출은 같은 task를
+  같은 `invocationFile` 입력으로 한 번 더 보냅니다. 그 재호출도 `task already attempted`면(child가 없다고 확인되지 않음)
   같은 호출을 다시 보내지 않고 [registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)대로
   그 `specFile`을 새로 `prepare`해 전체 `invocation`으로 한 번 보냅니다(native subject 경로는 새 review).
 - 등록한 reviewer를 부르기 전에 결속이 만료되면(PreToolUse `expired binding`) 그 task를
   `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --not-dispatched)`로 닫고, 같은
-  snapshot·runner evidence로 새 `--out`의 `review-run`을 합니다. Agent 호출이 API 연결 오류로 결과 없이 끝나면 그 task를
-  release한 뒤(`attempt.json`이 없으면 `--not-dispatched`, 있으면 child 종료를 확인한 뒤 `--ended`,
-  [registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)) 같은 방법으로 다시 등록합니다. 같은
-  packet을 다시 보내는 기능은 없습니다.
+  snapshot·runner evidence로 새 `--out`의 `review-run`을 합니다.
+- Reviewer가 사용량 제한(429)으로 결과 없이 끝나면 스스로 재시도하거나 다른 모델로 바꾸지 않고 사용자에게 알립니다. 한도가 풀리면
+  child 종료를 확인하고 그 task를
+  `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --ended)`로 닫은 뒤, 같은 `specFile`을 다시
+  `prepare`해 나온 `invocation`으로 부릅니다. API 연결 오류로 결과 없이 끝난 호출도 같은 순서로 다시 부릅니다(`attempt.json`이
+  없으면 `--not-dispatched`). 결과가 없으므로 리뷰 회차로 세지 않습니다. 그사이 입력이 바뀌었으면 `prepare`가 거부하니 새 `review-run`을
+  합니다. Native subject 경로는 새 review입니다.
 - `evidenceSummaryFile`(`.artifacts/state/claude-review-packets/<reviewId>.evidence.json`)은 reviewer가 record 원출력보다 먼저
   읽는 증거 요약입니다. Record마다 이름·`command`·exit·log 결과 조각(test·통과·실패 수, 실패 test 이름과 첫 실패 줄, 형식 모름),
   runner evidence `gaps[]`의 증거 공백표, `--basis` 대비 바뀐 code 줄 coverage가 듭니다. 결과의 `shadowRecord`는 선택기 그림자
   기록(`.artifacts/tools/evidence-selector/shadow/<reviewId>.json`)이고 reviewer 입력이 아닙니다. 쓰지 못하면 `shadowError`만
   남고 등록은 그대로입니다.
 - `reviewerRole`(역할과 선택 이유), `warnings`, `criteriaSelection`, 2회차부터 `deltaScope`가 함께 남습니다. Checkout을 여러
-  세션이 함께 쓰는 운영이면 Agent 호출 전에 `boardLine`을 그 조율 기록에 적습니다(`--board-session <세션 이름>`,
-  `--board-checkout main|product-clone`으로 채움).
+  세션이 함께 쓰는 운영이면 Agent 호출 전에 `boardLine`을 그 조율 기록에 적습니다(`--board-session <세션 이름>`과
+  `--board-checkout <checkout 이름>`으로 채움. 이름은 소문자·숫자·붙임표 64자 이하이고, 안 적으면 `main`).
+- 모델 판은 적지 않습니다. Reviewer는 역할 정의에 적힌 ID로 돕니다. 특정 판을 요청할 때만 `--reviewer-model <ID>`를, 재채점처럼 그
+  판의 결과만 쓸 때는 `--exact-model`까지 더합니다.
 - `review`와 `prepare`를 따로 실행하는 경로도 그대로 동작합니다(1회차와 native subject). 그때는 dispatch 전 7단계 검사를 직접
   실행합니다.
 
@@ -241,12 +246,13 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   trigger를 충족한 구현 변경의 1회차에만 `--composition e2|e3 --reviewers 2|3`을 더합니다. 계획 리뷰(P2·P3)는 단일입니다. `e3`는
   기준 문서(자동 선택이나 `--criteria`)가 필요하고 기준 항목을 구성원에게 연속 구간으로 나눕니다. 2회차부터는 단일 reviewer입니다.
 - `review-run`이 구성원을 모두 등록하고 `review-run.json`의 `reviewers[]`(구성원마다 `taskId`·`invocationFile`·`specFile`)와
-  `group`을 냅니다. Agent 호출 N개를 한 메시지에서 background로 보냅니다. 같은 구성원 spec을 다시 `prepare`해 보내지 않습니다.
-  Auto classifier가 hook 뒤에 거부한 구성원은 같은 task를 같은 `invocationFile` 입력으로 한 번 더 보냅니다(`PermissionDenied` 거부
-  기록). 예외는 Parent 작성 diff 경로에서 hook 뒤 거부로 결과 없이 실행되지 못하고 같은 task 재호출도 `task already attempted`가 된
-  구성원입니다. 그 `specFile`을 새로 `prepare`해 전체 `invocation`으로 한 번 보내고
+  `group`을 냅니다. Agent 호출 N개를 한 메시지에서 background로 보냅니다. 사용량 제한(429)이나 API 연결 오류로 결과 없이 끝난 구성원은
+  위 `review-run` 결과의 429 순서대로 그 구성원만 task를 닫고 같은 `specFile`로 다시 등록해 부릅니다. Hook 뒤에 거부되어 child 없이
+  오류만 돌아온 구성원은 같은 task를 같은 `invocationFile` 입력으로 한 번 더 보냅니다. Parent 작성 diff 경로에서 그 재호출도
+  `task already attempted`면 그 `specFile`을 새로 `prepare`해 전체 `invocation`으로 한 번 보내고
   ([registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)), 다시 실행되지 못하면 더 보내지 않고
-  Owner와 다음 행동을 정합니다. Native subject 경로는 재등록하지 않고 새 review를 만듭니다. 거부된 호출은 completion이 없어 builder
+  Owner와 다음 행동을 정합니다. 그 밖에는 같은 구성원 spec을 다시 `prepare`해 보내지 않습니다. Native subject 경로는 재등록하지 않고 새
+  review를 만듭니다. 거부된 호출은 completion이 없어 builder
   완료의 구성원 번호 검사에서 빠지지 않습니다(`review-group-duplicate-member`).
 - 집계·처분은 `/knu-settle`의 그룹 처분 기록을 따릅니다.
 
@@ -309,7 +315,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   `KNU_REVIEW_INPUTS_FILE:` manifest가 사본마다 원본 경로와 digest를 결속합니다. `review` 생성부터 그 reviewer 정산과 연결
   builder 완료까지 사본이 바뀌면 `review-input-stale`·`review-input-changed`로 거부됩니다. 원본을 고친 것은 거부하지 않고 정산
   출력 `reviewInputOriginalsChanged`에 기록만 남습니다. 다만 reviewer의 Read·Grep·Glob이 바뀐 원본이나 그 상위 디렉터리를
-  path로 지목한 것이 관측되거나 reviewer의 읽기를 가릴 수 없으면(transcript를 읽을 수 없음, 그 밖 도구)
+  path로 지목한 것이 관측되거나 reviewer의 읽기를 가릴 수 없으면(transcript를 읽을 수 없음, 그 밖 도구, `REPL` 안 읽기의 행이 없거나 묶이지 않음)
   `review-input-changed:<원본 경로>`로 거부됩니다. Path 없는 검색과 저장소 root 검색은 원본을 지목한 것이 아닙니다. Ignored가 아닌 read path 아래 `.plans/`·`.artifacts/`·`.local-docs/`의 ignored
   파일은 사본 없이 지금처럼 원본이 결속되므로 리뷰 중 바꾸지 않습니다. Tracked·비ignored 리뷰 대상은 snapshot이 결속하므로
   reviewer가 실행 중일 때 수정하지 않습니다.
