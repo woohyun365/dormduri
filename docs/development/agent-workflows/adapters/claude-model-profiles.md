@@ -208,7 +208,10 @@ env default → parent 우선순위 외에도 FORCE override·managed 허용 모
 
 기록마다 그것을 쓰는 때에 아는 값을 적습니다. `launch.json`과 시작 안내는 시작 때 해석된 모델과 앞의 표시 셋, `completion.json`은 완료
 때 아는 모델과 앞의 표시 셋입니다. 정산 출력과 마지막 기록(리뷰는 닫힘 기록, packet이 없는 task는 `accepted.json`)은 child 기록에서 읽은
-모델 모두와 표시 넷입니다. Reviewer가 결과에 스스로 적은 모델이 관측과 다르면 관측값을 쓰고 경고를 냅니다(정확한 판이면 거부).
+모델 모두와 표시 넷입니다.
+
+Reviewer가 결과에 스스로 적은 모델은 native subject reviewer의 완료에서만 관측과 대조합니다. 다르면 관측값을 쓰고 경고를 냅니다(정확한
+판이면 거부). Parent reviewer의 결과 파일은 reviewer가 적은 그대로 두므로, 실제 모델은 정산 출력과 닫힘 기록의 `modelUse`에서 읽습니다.
 
 Agent PostToolUse의 `resolvedModel`은 시작 또는 background 전환 시점 모델이고 `modelsUsed`는 변경 관측입니다.
 Parent modelUsage나 응답 문장을 child model 입증으로 사용하지 않습니다.

@@ -152,8 +152,8 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
   진단과 복구는 [hook 장애와 완료 거부](../../troubleshooting/tooling/claude-native-hook-failure-and-completion-refusal.md)를 따릅니다.
 - KNU hook이 실행된 뒤 오류로 끝나면 결과는 이벤트마다 다릅니다. PreToolUse는 exit 2로 그 호출을 막고, PostToolUse 계열은
   exit 2로 stderr를 Claude에게 보여 주되 막지 않습니다. SubagentStop·SessionStart는 exit 1(transcript의 non-blocking hook 오류)로
-  끝나 child 정지를 막지 않습니다. PermissionDenied는 host가 exit와 stderr를 무시하므로 오류로 끝나면 거부 기록이 남지 않고 그 task는
-  `task already attempted`로 남습니다(4단계). 이 hook들은 다른 checkout에서 복사됐거나 손상된 task 기록을 건너뛰고, 그런 task는 완료
+  끝나 child 정지를 막지 않습니다. PermissionDenied는 host가 exit와 stderr를 무시하므로 오류로 끝나면 거부 기록이 남지 않고, 그 task를
+  다시 부를 수 있는지는 부모 transcript로 판정합니다(4단계). 이 hook들은 다른 checkout에서 복사됐거나 손상된 task 기록을 건너뛰고, 그런 task는 완료
   판정에서 거부됩니다. 남는 한계: payload를 해석할 수 없거나(1 MB 초과·JSON 오류) 관리 대상 확인 전에 오류가 나면 exit 2가
   남아 비KNU 호출이나 정지를 막을 수 있습니다. 보장은 여전히 완료 판정 거부뿐입니다. File guard(`--hook --file-guard`)는
   별도 hook 항목이라 payload 오류를 포함한 모든 오류가 exit 1로 끝나며 편집을 막지 않습니다. 편집 시점 센서
@@ -170,8 +170,9 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
   정산 출력에 남기지만(위 8단계), Agent·SendMessage hook이 빠진 호출은 호출 기록 없이 시작하거나 끝난 child를 다시 부르므로 두 hook에는 두지 않습니다.
   File guard가 시간을 넘기면 결속된 경로를 묻는 확인과 subagent의 native evidence 쓰기 거부가 함께 빠집니다. 뒤의 거부는 기록을
   읽지 않고 판정하므로 기록이 쌓여서 빠지는 일은 없습니다.
-- FORCE 환경변수의 명시적 충돌은 hook에서 거부하지만 Home/managed/provider의 모든 모델 대체를 사전에 인증하는
-  것은 아닙니다. 정상 환경을 scrub하지 않고 실행 후 모델을 확인합니다. 정상 설정 출처/role precedence와 충돌을
+- 하위 agent 모델을 강제하는 환경 변수가 등록과 다른 모델을 가리키면 정확한 판으로 등록한 호출만 hook이 거부합니다. 다른 등록은 그
+  모델로 돌고 실제 모델과 표시가 남습니다([결과와 observation 경계](./claude-model-profiles.md#결과와-observation-경계)).
+  Home/managed/provider의 모든 모델 대체를 사전에 인증하는 것은 아닙니다. 정상 환경을 scrub하지 않고 실행 후 모델을 확인합니다. 정상 설정 출처/role precedence와 충돌을
   관측하고 owner와 수정하며 Home/managed 설정을 자동으로 삭제·덮어쓰지 않습니다.
 - Project hook/role/settings와 task source의 변경은 재등록이 필요합니다. 등록·정산 code의 변경(`adapter/role/settings drift`)은
   `native-session.mjs`·`native-task-helper.mjs`·hook 진입 dispatcher `scripts/htyc.mjs`에서 시작하는 정적 import 닫힘의 파일, 역할

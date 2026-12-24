@@ -246,12 +246,14 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   trigger를 충족한 구현 변경의 1회차에만 `--composition e2|e3 --reviewers 2|3`을 더합니다. 계획 리뷰(P2·P3)는 단일입니다. `e3`는
   기준 문서(자동 선택이나 `--criteria`)가 필요하고 기준 항목을 구성원에게 연속 구간으로 나눕니다. 2회차부터는 단일 reviewer입니다.
 - `review-run`이 구성원을 모두 등록하고 `review-run.json`의 `reviewers[]`(구성원마다 `taskId`·`invocationFile`·`specFile`)와
-  `group`을 냅니다. Agent 호출 N개를 한 메시지에서 background로 보냅니다. 같은 구성원 spec을 다시 `prepare`해 보내지 않습니다.
-  Auto classifier가 hook 뒤에 거부한 구성원은 같은 task를 같은 `invocationFile` 입력으로 한 번 더 보냅니다(`PermissionDenied` 거부
-  기록). 예외는 Parent 작성 diff 경로에서 hook 뒤 거부로 결과 없이 실행되지 못하고 같은 task 재호출도 `task already attempted`가 된
-  구성원입니다. 그 `specFile`을 새로 `prepare`해 전체 `invocation`으로 한 번 보내고
+  `group`을 냅니다. Agent 호출 N개를 한 메시지에서 background로 보냅니다. 사용량 제한(429)이나 API 연결 오류로 결과 없이 끝난 구성원은
+  위 `review-run` 결과의 429 순서대로 그 구성원만 task를 닫고 같은 `specFile`로 다시 등록해 부릅니다. Auto classifier가 hook 뒤에 거부한
+  구성원은 같은 task를 같은 `invocationFile` 입력으로 한 번 더 보냅니다(`PermissionDenied` 거부 기록). Parent 작성 diff 경로에서 hook 뒤
+  거부로 결과 없이 실행되지 못하고 같은 task 재호출도 `task already attempted`가 된 구성원은 그 `specFile`을 새로 `prepare`해 전체
+  `invocation`으로 한 번 보내고
   ([registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)), 다시 실행되지 못하면 더 보내지 않고
-  Owner와 다음 행동을 정합니다. Native subject 경로는 재등록하지 않고 새 review를 만듭니다. 거부된 호출은 completion이 없어 builder
+  Owner와 다음 행동을 정합니다. 그 밖에는 같은 구성원 spec을 다시 `prepare`해 보내지 않습니다. Native subject 경로는 재등록하지 않고 새
+  review를 만듭니다. 거부된 호출은 completion이 없어 builder
   완료의 구성원 번호 검사에서 빠지지 않습니다(`review-group-duplicate-member`).
 - 집계·처분은 `/knu-settle`의 그룹 처분 기록을 따릅니다.
 
