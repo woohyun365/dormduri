@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PublicProfile } from '@repo/profile-contract';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   BLOCK_VISIBILITY_READER_PORT,

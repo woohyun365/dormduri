@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpException, RequestMethod } from '@nestjs/common';
-import type { AuthenticatedUserContext } from './application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
 import { AuthController } from './auth.controller.js';
 import { AUTH_LOGIN_THROTTLE_ENABLED_METADATA } from './login-attempts/network-throttle/auth-login-throttle.decorator.js';
 import {
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
-} from './access/auth-access.decorator.js';
+} from '../platform/security/access/auth-access.decorator.js';
 
 const NEST_ROUTE_PATH_METADATA = 'path';
 const NEST_ROUTE_METHOD_METADATA = 'method';

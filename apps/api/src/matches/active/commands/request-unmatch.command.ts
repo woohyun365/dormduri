@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ActiveMatchActionResponse } from '@repo/shared/match/contract';
-import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
 import {
   CHAT_MATCH_THREAD_LIFECYCLE_PORT,
   type ChatMatchThreadLifecyclePort,

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ReportDetailResponse } from '@repo/safety-contract';
-import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
 import { MemberAppealQuery } from '../../queries/member-appeal.query.js';
 import { RecordSeasonQuery } from '../../queries/record-season.query.js';
 import { reportErrors } from '../errors/report.errors.js';

@@ -5,7 +5,7 @@ import type {
   UpdateChatReadMarkerRequest,
 } from '@repo/shared/chat';
 import type { Prisma } from '@repo/database/client';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import type { ChatUserContext } from '../application/chat-user-context.service.js';
 import type {
   ChatParticipantUserProjection,

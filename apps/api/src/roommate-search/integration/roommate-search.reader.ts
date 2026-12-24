@@ -4,7 +4,7 @@ import type {
   RoommateSearchResponse,
   RoommateSearchScope,
 } from '@repo/shared/roommate-search/contract';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import type {
   ChatThreadSearchMetadata,
   ChatThreadSearchMetadataReaderPort,

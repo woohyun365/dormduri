@@ -3,7 +3,7 @@ import type {
   CreateMatchRequestRequest,
   MatchRequestActionResponse,
 } from '@repo/shared/match/contract';
-import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { toMatchRequestSummary } from '../presenters/match-request.presenter.js';
 import { MatchRequestCreationEvaluator } from '../eligibility/match-request-creation.evaluator.js';

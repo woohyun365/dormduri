@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { RequireCapability } from '../auth/access/auth-access.decorator.js';
-import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
+import { RequireCapability } from '../platform/security/access/auth-access.decorator.js';
+import { CurrentUser } from '../platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
 import { profilesErrors } from './errors/profile.errors.js';
 import { ProfilesService } from './application/profiles.service.js';
 

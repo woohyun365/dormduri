@@ -8,9 +8,9 @@ import type {
 import { hasUserDisplayIdentity } from '../../identity/account-identity-invariant.js';
 import { toAuthenticatedSessionResult } from '../mappers/auth-response.builder.js';
 import { toAuthenticatedSessionUser } from '../mappers/auth-user-view.js';
-import type { AuthRequestContext } from '../domain/auth-request-context.js';
-import { SELF_SERVICE_AUTH_CAPABILITIES } from '../access/auth-capability.js';
-import type { ResolvedAuthActorContext } from '../application/auth-actor-context.types.js';
+import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
+import { SELF_SERVICE_AUTH_CAPABILITIES } from '../../platform/security/access/auth-capability.js';
+import type { ResolvedAuthActorContext } from '../../platform/security/access/auth-actor-context.types.js';
 import {
   AuthSecurityEventService,
   recordAuthSecurityEventSafely,
