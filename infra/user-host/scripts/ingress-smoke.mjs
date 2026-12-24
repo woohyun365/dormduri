@@ -1091,24 +1091,27 @@ function startApiStub({ names, directories, nginxImage }) {
 // reload 때만 읽히고, 확인 listener가 답한 이름의 container로 private listener의 요청이 간다. 확인 listener는 ingress container
 // 밖에서 닿지 않는다.
 // Web의 fetch처럼 연결 하나를 유지한 채 쉬다가 다시 쓴다. 그사이 reload가 있어도 둘째 요청의 답을 받고, 그 답이 연결을 닫아야 한다.
+// 첫 답을 받으면 'ready'를 적고, stdin으로 신호를 받으면 둘째 요청을 보낸다.
 const KEPT_CONNECTION_SCRIPT = `
 const socket = require('node:net').connect(8081, 'ingress');
 const ask = () => socket.write('GET ${PRIVATE_LEGAL_PATH} HTTP/1.1\\r\\nHost: ingress\\r\\n\\r\\n');
 let text = '';
-let asked = 1;
+let ready = false;
 const end = (value) => { console.log(value); process.exit(0); };
 socket.on('data', (chunk) => {
   text += chunk;
-  if (asked === 1 && text.includes('{"stub":"api"}')) {
+  if (!text.includes('{"stub":"api"}')) return;
+  if (!ready) {
     text = '';
-    asked = 0;
-    setTimeout(() => { asked = 2; ask(); }, 3000);
-  } else if (asked === 2 && text.includes('{"stub":"api"}'))
+    ready = true;
+    console.log('ready');
+    process.stdin.once('data', ask);
+  } else
     end(text.slice(9, 12) + ' ' + (/^connection: (.*)$/im.exec(text)?.[1].trim() ?? 'none'));
 });
 socket.on('error', (error) => end(error.code));
 socket.on('close', () => end('closed before the answer'));
-setTimeout(() => end('timeout'), 15000);
+setTimeout(() => end('timeout'), 30000);
 ask();
 `;
 
@@ -1167,14 +1170,27 @@ async function apiRouteChecks({ names, directories }) {
   check('removing the file keeps the name', confirm(), `api-upstream=${names.api}`);
   await reload('api');
   check('the default name again', `${confirm()} ${answer()}`, `api-upstream=api ${reached}`);
-  const kept = spawn('docker', ['exec', names.web, 'node', '-e', KEPT_CONNECTION_SCRIPT]);
+  const kept = spawn('docker', ['exec', '-i', names.web, 'node', '-e', KEPT_CONNECTION_SCRIPT]);
   let keptAnswer = '';
-  kept.stdout.on('data', (chunk) => (keptAnswer += chunk));
   const keptClosed = new Promise((done) => kept.on('close', done));
-  await sleep(1000);
+  const firstAnswer = new Promise((done) =>
+    kept.stdout.on('data', (chunk) => {
+      keptAnswer += chunk;
+      done();
+    }),
+  );
+  await Promise.race([firstAnswer, keptClosed]);
   docker(['exec', names.ingress, 'nginx', '-s', 'reload']);
+  // nginx keeps the idle connection for 5 seconds after the reload (keepalive_min_timeout).
+  await sleep(2000);
+  kept.stdin.on('error', () => undefined);
+  kept.stdin.end('ask\n');
   await keptClosed;
-  check('a kept connection answers once more after a reload', keptAnswer.trim(), '200 close');
+  check(
+    'a kept connection answers once more after a reload',
+    keptAnswer.trim(),
+    'ready\n200 close',
+  );
   const outside = docker(
     [
       'exec',
