@@ -129,6 +129,10 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
 - `backoffice_runtime`의 회원 접속 끝내기 권한: `AuthSession`은 끝나지 않은 session을 고르는 열(`id`·`userId`·`revokedAt`·`expiresAt`)의 SELECT와
   종료 시각 열(`revokedAt`·`updatedAt`)의 UPDATE, `AuthSecurityEvent`·`AccountChangeEvent`는 쓰는 열의 INSERT다. token hash와 기기 이름 열은 열지
   않는다.
+- `backoffice_runtime`의 학업 변경 기회 열기 권한: `UserAcademicIdentityChangeAllowance`는 남은 기회 두 열과 `userId`의 SELECT, 새 행의 INSERT, 남은 기회
+  두 열과 `resetReason`·`updatedAt`의 UPDATE이고, 계정 변경 기록은 위의 INSERT를 함께 쓴다. 회원이 시즌에 등록한 적이 있는지와 그 학년도를 보려고
+  `SeasonParticipant`(`id`·`userId`·`seasonId`)·`SeasonParticipantProfileHistory`(`id`·`participantId`·`source`)·`Season`(`id`·`academicYear`)을
+  읽는다. 시즌 프로필 내용, 단과대·출생 연도·캠퍼스·성별 열은 열지 않는다.
 - 사용자 table은 백오피스 API의 production 호출부가 쓰는 table·열·행동만 `backoffice_runtime`에 더한다. 읽기는 열 단위 SELECT,
   쓰기는 domain 함수가 쓰는 행동과 열 단위 UPDATE이고, 백오피스가 소유하는 콘텐츠 table 밖 DELETE(지우기는 `retention_worker`)와
   append-only 기록 table의 UPDATE·DELETE는 주지 않는다. 행은 `role-grant-matrix.csv`에 더하고 백오피스 정확 목록 test로 고정한다.

@@ -26,11 +26,6 @@ describe('identity retention target handlers', () => {
       nextBirthYear: 2002,
       seasonId: null,
       participantId: null,
-      reportId: null,
-      moderationCaseId: null,
-      sanctionId: null,
-      approvalReference: null,
-      metadata: null,
       changedAt: new Date('2026-05-12T00:00:00.000Z'),
       createdAt: new Date('2026-05-12T00:00:00.000Z'),
     };

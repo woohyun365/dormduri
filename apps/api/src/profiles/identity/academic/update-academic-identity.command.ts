@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/database/prisma.service.js
 import type { SeasonContextPort } from '../../../seasons/ports/season-context.port.js';
 import type { UserWithDisplayIdentityRecord } from '../../../accounts/records/user-with-display-identity.select.js';
 import { currentUserErrors } from '../../errors/current-user.errors.js';
+import { consumeBirthYearCorrectionTx } from './academic-birth-year-correction.repository.js';
 import { consumeAcademicCollegeChangeAllowanceTx } from './academic-college-change-allowance.repository.js';
 import { recordAcademicIdentityChangeAuditTx } from './academic-identity-audit.repository.js';
 import {
@@ -54,7 +55,7 @@ export function createUpdateAcademicIdentityCommand(deps: UpdateAcademicIdentity
     const collegeChanged = academicIdentity.collegeCode !== parsedAcademicIdentity.collegeCode;
     const birthYearChanged = academicIdentity.birthYear !== parsedAcademicIdentity.birthYear;
 
-    if (birthYearChanged) {
+    if (birthYearChanged && !(await consumeBirthYearCorrectionTx(tx, txUser.id))) {
       await assertBirthYearEditableBeforeRegistration(tx, txUser.id);
     }
     if (collegeChanged) {
