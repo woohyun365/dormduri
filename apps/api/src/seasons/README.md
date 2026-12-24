@@ -4,7 +4,7 @@
 
 ## Public boundary
 
-외부 domain production code는 seasons 내부 runtime/operations 구현을 직접 import하지 않는다. 현재 시즌 문맥이 필요한 도메인은 기본적으로 `SEASON_CONTEXT_PORT` / `SeasonContextPort`를 사용한다. 단, campus 운영 여부와 current season context를 함께 projection해야 하는 read-model/policy path는 stable helper `runtime/campus-service-state.query.ts`만 직접 사용할 수 있다. 이 helper를 새로 쓸 수 있는 곳은 matching 안 module이다. matching 위 context는 port만 쓰고, 아래 context(user 등)는 port도 새로 import하지 않는다. `profiles`·`account-lifecycle`과 `social-safety`의 지금 import는 context graph 기준선에 남은 위반이다([API README 모듈 경계](../../README.md#9-모듈-경계)).
+외부 domain production code는 seasons 내부 runtime/operations 구현을 직접 import하지 않는다. 현재 시즌 문맥이 필요한 도메인은 기본적으로 `SEASON_CONTEXT_PORT` / `SeasonContextPort`를 사용한다. 단, campus 운영 여부와 current season context를 함께 projection해야 하는 read-model/policy path는 stable helper `runtime/campus-service-state.query.ts`만 직접 사용할 수 있다. 이 helper를 새로 쓸 수 있는 곳은 matching 안 module이다. matching 위 context는 port만 쓰고, 아래 context(user 등)는 port도 새로 import하지 않는다. `account-lifecycle`은 자기 port로 시즌 문맥을 받고 `season-participants`가 이 port를 써서 답한다. `social-safety`의 차단 판정이 이 helper를 직접 import하는 한 줄은 context graph 기준선에 남은 위반이다([API README 모듈 경계](../../README.md#9-모듈-경계)).
 
 - `SeasonsModule`: public current season route와 runtime/cache/operations provider wiring을 제공한다. 사용자 API에는 시즌 운영 route가 없다.
 - `GET /api/seasons/current?campus=...`: 운영 캠퍼스의 사용자용 current season snapshot을 반환한다.
