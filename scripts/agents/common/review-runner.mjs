@@ -22,8 +22,8 @@
 // problem that leaves a record incomplete writes no evidence: a `result` pattern no output line matches (`result-missing`),
 // a run plan that cannot be read (`run-plan-unreadable`), a listed output that is not there (`output-missing`), an earlier
 // step that cannot be taken (`reuse-refused`), a lock not taken in time (`lock-timeout`), a failed `stopOnFailure` step
-// (`stopped`), a HEAD that moved (`head-changed`) or a base that is gone (`base-unreadable`) at the end. Fix the spec and
-// take the finished steps with `reuse`.
+// (`stopped`), a HEAD that moved (`head-changed`) or a base that is gone (`base-unreadable`) at the end. Fix the spec, run
+// the step it was about again and take the other finished steps with `reuse`.
 //
 // Spec: { "runner": "<ASCII id>", "steps": [...], "environment"?: "<text of every record>", "gaps"?: [{ check, reason,
 //         receiver }], "lock"?: { directory, owner, waitSeconds, pollSeconds?, ready? } }
@@ -35,17 +35,19 @@
 //             `result`: for each pattern the text it matches on the last matching line the command printed becomes a
 //             fragment of the record; `exit=<n>` always is one, so a step whose exit is its only result gives [].
 //             `trace`: true runs the command under runner-read-trace, which writes the log, from the repository root.
-//             `coverageDir`: the NODE_V8_COVERAGE directory, below {out}. `outputs`: more files of the record.
+//             `coverageDir`: the NODE_V8_COVERAGE directory. `outputs`: more files the command writes, for the record.
 //             `runPlan`: the run plan file the command writes (evidence-selector plan). Its `gaps` rows go to the
 //             evidence `gaps` and the file is an output of the record; the test lists beside it are not (they have no
-//             header line, and the plan names the closed unaffected tests itself).
+//             header line, and the plan names the closed unaffected tests itself). All three are below {out}, where no
+//             file is from before the run.
 //             `testsFrom`: the id of an earlier `runPlan` step, whose `local` tests end the command; an empty list
 //             skips the step.
 //             `reuse`: the output directory of an earlier run. The step does not run: it is taken as it ended there when
-//             its `<step id>.step.json` has this header, argv, cwd, trace and coverage directory and the files it names
-//             are unchanged. A log without that file is never taken, whatever its last line says: the step was stopped,
-//             or its runner was. {out} of the step is that directory. A record without the `environment` of the spec
-//             names the node version of that run.
+//             its `<step id>.step.json` has this header, node version, argv, cwd, trace and coverage directory, and every
+//             file the step names (log, trace, run plan, coverage, `outputs`) is as the step left it. So a `result`
+//             pattern can be another one now, but a file that was missing or not named then takes a new run of the step.
+//             A log without that `.step.json` is never taken, whatever its last line says: the step was stopped, or its
+//             runner was. {out} of the step is that directory.
 //   base      { id, base: "<ref>", label? } records the commit of the base branch and its merge-base with HEAD at the
 //             start and at the end of the run, as the checkout knows them (a fetch is a step of its own).
 //   carry     { id, carry: { evidence, record, reviewId } } takes the named record of an earlier round's evidence with
@@ -62,6 +64,7 @@ import {
   existsSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmdirSync,
@@ -135,10 +138,16 @@ const positive = (value) => typeof value === 'number' && Number.isFinite(value) 
 const ARTIFACTS = `${workspaceRoot('artifacts').path}/`;
 const evidencePath = (path) => path.startsWith(ARTIFACTS) || unitWorkDirectory(path) !== null;
 const NOT_EVIDENCE = `is not under ${ARTIFACTS} or a plan unit work/ directory`;
-const digestOf = (path) =>
-  statSync(path, { throwIfNoEntry: false })?.isFile()
-    ? `sha256:${createHash('sha256').update(readFileSync(path)).digest('hex')}`
-    : null;
+// The digest of a file, or of the names in a directory with the digest of each. Null when neither is there.
+function digestOf(path) {
+  const stat = statSync(path, { throwIfNoEntry: false });
+  if (!stat?.isFile() && !stat?.isDirectory()) return null;
+  const inside = (name) => `${name} ${digestOf(join(path, name))}\n`;
+  const data = stat.isDirectory()
+    ? readdirSync(path).sort().map(inside).join('')
+    : readFileSync(path);
+  return `sha256:${createHash('sha256').update(data).digest('hex')}`;
+}
 
 function readJson(path) {
   try {
@@ -275,10 +284,9 @@ function prepareStep(step, { root, out, header }) {
     cwd: step.cwd === undefined ? undefined : fill(step.cwd),
   };
   const issues = [];
-  for (const path of [...prepared.outputs, ...(prepared.runPlan ? [prepared.runPlan] : [])])
-    if (isAbsolute(path) || !evidencePath(path)) issues.push(`${path} ${NOT_EVIDENCE}`);
-  if (prepared.coverageDir !== undefined && !inside(`${at}/`, prepared.coverageDir))
-    issues.push(`coverageDir ${prepared.coverageDir} is not below {out}`);
+  // The directory of a run is new, so nothing below it is from before the run.
+  for (const path of [...prepared.outputs, prepared.coverageDir, prepared.runPlan])
+    if (path !== undefined && !inside(`${at}/`, path)) issues.push(`${path} is not below {out}`);
   if (issues.length) throw new InputError(issues.map((issue) => `${step.id}: ${issue}`).join('\n'));
   return prepared;
 }
@@ -510,8 +518,7 @@ const recordOf = (fields, { environment, digest, version }) => ({
     ? {}
     : { purpose: fields.purpose, expectedExit: fields.expectedExit }),
   exit: fields.exit,
-  environment:
-    environment ?? `node ${fields.version ?? version}, ${process.platform} ${process.arch}`,
+  environment: environment ?? `node ${version}, ${process.platform} ${process.arch}`,
   observedResult: [...fields.found, `exit=${fields.exit}`].map((part) => `\`${part}\``).join(', '),
   outputPaths: fields.outputPaths,
   ...(fields.coverageDir === undefined ? {} : { coverageDir: fields.coverageDir }),
@@ -519,21 +526,25 @@ const recordOf = (fields, { environment, digest, version }) => ({
 });
 
 // What a finished step ran. An earlier run stands for a step only when all of it is the same.
-const ranBy = (header, step, tests) => ({
+const ranBy = ({ header, version }, step, tests) => ({
   header,
+  node: version,
   argv: [...step.argv, ...tests],
   cwd: step.cwd ?? null,
   trace: step.trace === true,
   coverageDir: step.coverageDir ?? null,
 });
 
+// What a step names of its own: the paths its record rests on.
+const pathsOf = (step) =>
+  [step.log, step.traceFile, step.runPlan, step.coverageDir, ...step.outputs].filter(Boolean);
+
 // The finish record of a step whose command ended by itself. A stopped step or a killed runner leaves none, and the text
-// of a log cannot tell: the command may print any line.
-function writeFinished(root, step, ran, { exit, output, version }) {
-  const paths = [step.log, step.traceFile, step.runPlan, ...step.outputs].filter(Boolean);
-  const files = paths.map((path) => [path, digestOf(join(root, path))]);
+// of a log cannot tell: the command may print any line. A path with nothing there keeps no digest.
+function writeFinished(root, step, ran, { exit, output }) {
+  const files = pathsOf(step).map((path) => [path, digestOf(join(root, path))]);
   const left = Object.fromEntries(files.filter(([, digest]) => digest !== null));
-  const record = { schema: STEP_SCHEMA, ...ran, node: version, exit, output, files: left };
+  const record = { schema: STEP_SCHEMA, ...ran, exit, output, files: left };
   writeFileSync(join(root, step.finished), `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx' });
 }
 
@@ -550,12 +561,9 @@ function reusedStep(root, step, ran) {
     (key) => JSON.stringify(record[key]) !== JSON.stringify(ran[key]),
   );
   if (other) return refuse(`has another ${other}`);
-  const files = record.files ?? {};
-  const changed = [step.log, ...Object.keys(files)].find(
-    (path) => digestOf(join(root, path)) !== files[path],
-  );
-  if (changed) return refuse(`is of a ${changed} that changed since`);
-  return { exit: record.exit, output: record.output, version: record.node };
+  const changed = pathsOf(step).find((path) => digestOf(join(root, path)) !== record.files?.[path]);
+  if (changed) return refuse(`is of a step that did not leave ${changed} as it is`);
+  return { exit: record.exit, output: record.output };
 }
 
 function readRunPlan(root, step) {
@@ -645,7 +653,7 @@ class Run {
       return true;
     }
     const tests = plan?.local ?? [];
-    const ran = ranBy(this.header, step, tests);
+    const ran = ranBy(this, step, tests);
     let result;
     if (step.reuse !== undefined) {
       result = reusedStep(this.root, step, ran);
@@ -667,8 +675,7 @@ class Run {
       }
       try {
         result = await this.execute(step, tests);
-        if (!result.stopped && !result.failure)
-          writeFinished(this.root, step, ran, { ...result, version: this.version });
+        if (!result.stopped && !result.failure) writeFinished(this.root, step, ran, result);
       } finally {
         if (release) {
           this.state.release = null;
@@ -680,7 +687,7 @@ class Run {
     return this.judge(step, tests, result);
   }
 
-  judge(step, tests, { exit, timedOut, output, version }) {
+  judge(step, tests, { exit, timedOut, output }) {
     const reused = step.reuse === undefined ? '' : ' (reused)';
     this.log(`step ${step.id} exit=${exit}${reused}`);
     const expected = step.expectedExit ?? 0;
@@ -714,7 +721,6 @@ class Run {
       purpose: step.purpose,
       expectedExit: step.expectedExit,
       exit,
-      version,
       found,
       outputPaths,
       coverageDir: step.coverageDir,

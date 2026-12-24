@@ -348,10 +348,12 @@ test('a traced step past its limit still ends its log with an exit line (R8b-1)'
 
 test('listed outputs join the record and a missing one writes no evidence (R8b-1)', async (t) => {
   const root = fixture(t);
-  writeFileSync(join(root, '.artifacts/notes.json'), '{}');
-  const outputs = ['.artifacts/notes.json'];
-  const result = await run(root, [print('one', 'a', { outputs })]);
-  assert.deepEqual(result.evidence.records[0].outputPaths, ['.artifacts/r1/one.log', ...outputs]);
+  const write = "require('node:fs').writeFileSync(process.argv[1], '{}')";
+  const outputs = ['{out}/made.json'];
+  const step = { id: 'one', command: ['node', '-e', write, ...outputs], timeoutSeconds: 60 };
+  const result = await run(root, [{ ...step, result: [], outputs }]);
+  const paths = ['.artifacts/r1/one.log', '.artifacts/r1/made.json'];
+  assert.deepEqual(result.evidence.records[0].outputPaths, paths);
   const missing = await run(root, [print('one', 'a', { outputs: ['{out}/absent.json'] })], {
     out: '.artifacts/r2',
   });
@@ -424,29 +426,20 @@ async function refusesReuse(root, out, step, options = {}) {
 
 test('reuse takes a finished step of the same header and command and refuses any other (R8b-1)', async (t) => {
   const root = fixture(t);
-  // The node of the first run is another one than that of the later runs.
-  mkdirSync(join(root, '.artifacts/bin'));
-  const node = `#!/bin/sh\n[ "$1" = --version ] && exec echo v1.2.3\nexec '${process.execPath}' "$@"\n`;
-  writeFileSync(join(root, '.artifacts/bin/node'), node, { mode: 0o755 });
   const words = { command: ['node', '-p', 'process.argv.length', 'a b'], timeoutSeconds: 60 };
   const count = { id: 'count', ...words, result: ['\\d+'] };
-  const first = await run(
-    root,
-    [good({ result: ['absent'] }), print('note', 'a', { trace: true }), count],
-    { env: { ...ENV, PATH: `${join(root, '.artifacts/bin')}:${ENV.PATH}` } },
-  );
+  const note = print('note', 'a', { trace: true });
+  const first = await run(root, [good({ result: ['absent'] }), note, count]);
   assert.equal(first.evidence, null);
   const before = first.read('good.log');
   const reuse = '.artifacts/r1';
-  const second = await run(root, [good({ reuse }), print('note', 'a', { trace: true, reuse })], {
+  const second = await run(root, [good({ reuse }), { ...note, reuse }], {
     out: '.artifacts/r2',
   });
   assert.equal(second.code, 0, `${second.stdout}${second.stderr}`);
   assert.deepEqual(second.evidence.records[0].outputPaths, ['.artifacts/r1/good.log']);
   assert.equal(second.read('good.log'), null);
   assert.equal(first.read('good.log'), before);
-  // The record names the node that ran the step, not the one of this run.
-  assert.match(second.evidence.records[0].environment, /^node v1\.2\.3, /u);
   await refusesReuse(
     root,
     '.artifacts/r3',
@@ -454,6 +447,12 @@ test('reuse takes a finished step of the same header and command and refuses any
   );
   await refusesReuse(root, '.artifacts/r4', good({ reuse, id: 'other' }));
   await refusesReuse(root, '.artifacts/r5', good({ reuse }), { header: OTHER_HEADER });
+  // A node of another version, which the environment of this run would not name.
+  mkdirSync(join(root, '.artifacts/bin'));
+  const node = `#!/bin/sh\n[ "$1" = --version ] && exec echo v1.2.3\nexec '${process.execPath}' "$@"\n`;
+  writeFileSync(join(root, '.artifacts/bin/node'), node, { mode: 0o755 });
+  const env = { ...ENV, PATH: `${join(root, '.artifacts/bin')}:${ENV.PATH}` };
+  await refusesReuse(root, '.artifacts/r11', good({ reuse }), { env });
   // Another argv with the same text, and coverage the step did not collect.
   const apart = [...words.command.slice(0, -1), 'a', 'b'];
   await refusesReuse(root, '.artifacts/r6', { ...count, command: apart, reuse });
@@ -462,9 +461,37 @@ test('reuse takes a finished step of the same header and command and refuses any
   writeFileSync(join(root, '.artifacts/r1/good.log'), before.replace('pass 1', 'pass 2'));
   await refusesReuse(root, '.artifacts/r8', good({ reuse }));
   rmSync(join(root, '.artifacts/r1/note.trace.json'));
-  await refusesReuse(root, '.artifacts/r9', print('note', 'a', { trace: true, reuse }));
+  await refusesReuse(root, '.artifacts/r9', { ...note, reuse });
   writeFileSync(join(root, '.artifacts/r1/count.step.json'), '{"schema": "review-runner-st');
   await refusesReuse(root, '.artifacts/r10', { ...count, reuse });
+});
+
+test('reuse takes the files a step left when it ended and no other (R8b-1)', async (t) => {
+  const root = fixture(t);
+  const made = { outputs: ['{out}/made.json'] };
+  const steps = [
+    print('typo', 'a', made),
+    print('plain', 'b'),
+    good({ coverageDir: '{out}/coverage' }),
+    planStep({ schema: PLAN_SCHEMA, local: [], gaps: [] }),
+  ];
+  const first = await run(root, steps);
+  assert.deepEqual(first.problems, ['output-missing typo']);
+  const at = (path) => join(root, '.artifacts/r1', path);
+  const reuse = '.artifacts/r1';
+  const [typo, plain, covered, plan] = steps.map((step) => ({ ...step, reuse }));
+  const whole = await run(root, [plain, covered, plan], { out: '.artifacts/r2' });
+  assert.equal(whole.code, 0, `${whole.stdout}${whole.stderr}`);
+  // An output that was missing when the step ended, made by hand later, and one named only now.
+  writeFileSync(at('made.json'), '{}');
+  await refusesReuse(root, '.artifacts/r3', typo);
+  await refusesReuse(root, '.artifacts/r4', { ...plain, ...made });
+  await refusesReuse(root, '.artifacts/r5', { ...plain, runPlan: '{out}/run-plan.json' });
+  // A run plan and a coverage directory that are not what the step left.
+  writeFileSync(at('run-plan.json'), first.read('run-plan.json').replace('[]', '[ ]'));
+  await refusesReuse(root, '.artifacts/r6', plan);
+  rmSync(at(`coverage/${readdirSync(at('coverage'))[0]}`));
+  await refusesReuse(root, '.artifacts/r7', covered);
 });
 
 test('a carried record keeps the round that made its log and is left to the registration (R8b-1)', async (t) => {
@@ -836,6 +863,9 @@ test('a wrong option or spec is an input error before any step runs (exit 2) (R8
     [{ steps: [good({ testsFrom: 'plan' })] }],
     [{ steps: [good({ coverageDir: '.artifacts/elsewhere' })] }],
     [{ steps: [good({ coverageDir: '{out}/../x' })] }],
+    // A file from before the run would stand for the one the command did not write.
+    [{ steps: [planStep({}, { runPlan: '.artifacts/run-plan.json' })] }],
+    [{ steps: [good({ outputs: ['.artifacts/notes.json'] })] }],
     [{ steps: [good({ outputs: ['good.test.mjs'] })] }],
     [{ steps: [good({ reuse: '.artifacts/none' })] }],
     [{ steps: [good({ reuse: 'docs' })] }],
