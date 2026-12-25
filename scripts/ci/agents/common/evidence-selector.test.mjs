@@ -1169,6 +1169,16 @@ test('ci-targets lists every target when the CI plan cannot place a path and ref
   assert.equal(open.list.failOpen, 'uncovered-paths');
   assert.equal(open.list.targets.length, 3);
   assert.match(open.list.notices.join('\n'), /^uncovered-paths: .*lib\/a\.mjs/u);
+  // The notice names five paths at most.
+  for (const [count, says] of [
+    [5, /cannot place p1, p2, p3, p4, p5, so it/u],
+    [6, /cannot place p1, p2, p3, p4, p5 and 1 more, so it/u],
+  ]) {
+    const uncovered = Array.from({ length: count }, (_, index) => `p${index + 1}`);
+    const answer = { failOpen: 'uncovered-paths', uncovered };
+    const many = await ciTargets(r, r.base, { answer, out: `.artifacts/ci/open-${count}.json` });
+    assert.match(many.list.notices.join('\n'), says, `R12-2: ${count} paths`);
+  }
   for (const failOpen of ['nx-failed: spawnSync nx ENOENT', 'another-reason']) {
     const failed = await ciTargets(r, r.base, {
       answer: { failOpen },

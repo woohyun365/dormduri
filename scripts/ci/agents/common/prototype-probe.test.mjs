@@ -813,4 +813,12 @@ test('-h and --help print the usage and end with exit 0 (OSS-RL P12 R12-4)', () 
   const unknown = run('--helq');
   assert.equal(unknown.status, 2, unknown.stdout);
   assert.equal(unknown.stdout, '');
+  for (const one of [
+    ['--spec', 'probe.json'],
+    ['--out', 'out'],
+  ]) {
+    const { status, stderr } = run(...one);
+    assert.equal(status, 2, `R12-4: ${one[0]} alone`);
+    assert.match(stderr, /^usage: prototype-probe --/u, `R12-4: ${one[0]} alone`);
+  }
 });

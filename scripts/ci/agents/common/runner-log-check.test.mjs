@@ -1312,6 +1312,9 @@ test('the violation of a ci gaps row shows the names to choose from (OSS-RL P12 
   const cut = detail({ gaps: [{ ...CI_GAP, targets: ['p59:none'] }], lists: [many] });
   assert.match(cut, /p59:t, p00:t/u, 'R12-2: the project of the wrong name is not cut');
   assert.match(cut, /20 more in ci\/0\.json/u, 'R12-2: a long list is cut and names its file');
+  const listed = (count) => detail({ gaps: [CI_GAP], lists: [many.slice(0, count)] });
+  assert.match(listed(40), /p39:t; a check/u, 'R12-2: a list of the limit is whole');
+  assert.match(listed(41), /p39:t and 1 more in ci\/0\.json; /u, 'R12-2: one name over the limit');
   assert.match(
     ciCheck({ gaps: [CI_GAP], argv: [] }).out,
     /^gaps\[0\]\tci-targets-missing\t\tweb unit: /mu,
@@ -1368,8 +1371,13 @@ test('a ci gaps row of the run plan needs no targets, any other ci row does (OSS
     [[2, 'ci-targets-missing', PLAN_GAPS[1].check]],
     'R12-2: a post-run check of the plan',
   );
-  // Rows that are no objects are left to the registration.
+  // Rows that are no objects are left to the registration, and those of a run plan are no rows.
   assert.deepEqual(ciKinds({ gaps: [null, 'ci'] }), []);
+  assert.deepEqual(
+    ciKinds({ gaps: [CI_GAP], plan: [null, 'web unit'] }),
+    [[0, 'ci-targets-missing', 'web unit']],
+    'R12-2: run plan rows that are no objects',
+  );
 });
 
 test('the confirm comparison names a gaps row with an unknown receiver (R8b-4)', () => {
