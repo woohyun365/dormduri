@@ -1083,3 +1083,134 @@ test('the root package script runs the impact tool', async () => {
     args: [],
   });
 });
+
+// OSS-RL P12 R12-5: a value that selects no file looked like one without a hit. A file the change deletes was in the
+// history of HEAD, so a spec that looks for what still names it stays valid.
+const SELECTION = {
+  universe: ['docs/**', 'scripts/**'],
+  importTargets: ['scripts/lib.mjs'],
+  linkTargets: ['guide.md'],
+  blockFiles: { extensions: ['mjs', 'md'], names: ['Makefile'] },
+};
+// The selection above with one more value in one field.
+const selectionWith = (field, value) => {
+  const config = structuredClone(SELECTION);
+  if (field.startsWith('blockFiles.')) config.blockFiles[field.split('.')[1]].push(value);
+  else config[field].push(value);
+  return withConfig(config);
+};
+function historyFixture() {
+  const f = fixture({
+    files: {
+      Makefile: 'all:\n',
+      'scripts/typed.ts': 'export const typed = 1;\n',
+      'scripts/dir/index.mts': 'export const dir = 1;\n',
+      'old/gone.md': '# Gone\n',
+      'scripts/old.mjs': 'export const old = 1;\n',
+      'scripts/typed-old.ts': 'export const typedOld = 1;\n',
+      'old.cfg': 'x\n',
+      Justfile: 'x\n',
+    },
+    spec: { 'impact.json': withConfig(SELECTION) },
+  });
+  const commit = (message) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', 'commit', '-qam', message],
+      { cwd: f.repo },
+    );
+  commit('base');
+  execFileSync(
+    'git',
+    ['rm', '-q', '-r', 'old', 'scripts/old.mjs', 'scripts/typed-old.ts', 'old.cfg', 'Justfile'],
+    { cwd: f.repo },
+  );
+  commit('delete');
+  return f;
+}
+const withSelection = (f, config, out) => {
+  writeFileSync(resolve(f.specDirectory, 'impact.json'), config);
+  return cli(f, [], out);
+};
+
+test('a selection value that takes no file is an input error that names the field and the value (OSS-RL P12 R12-5)', () => {
+  const f = historyFixture();
+  const plain = withSelection(f, withConfig(SELECTION), 'plain');
+  assert.equal(plain.status, 0, plain.errors.join('\n'));
+  assert.equal('notices' in JSON.parse(plain.lines[0]), false);
+  for (const [field, wrong, deleted] of [
+    ['universe', 'doc/**', 'old/**'],
+    ['importTargets', 'scripts/libs.mjs', 'scripts/old.mjs'],
+    ['linkTargets', 'guides.md', 'gone.md'],
+    ['blockFiles.extensions', 'mjss', 'cfg'],
+    ['blockFiles.names', 'scripts/Makefile', 'Justfile'],
+  ]) {
+    const refused = withSelection(f, selectionWith(field, wrong), 'refused');
+    assert.equal(refused.status, 2, `R12-5: ${field} ${wrong}: ${refused.lines.join(' ')}`);
+    assert.equal(refused.errors.length, 1, refused.errors.join('\n'));
+    assert.ok(refused.errors[0].startsWith(`impact.json: ${field} ${wrong} `), refused.errors[0]);
+    assert.equal(existsSync(refused.out), false, 'no output of a refused spec');
+    const past = withSelection(f, selectionWith(field, deleted), `past-${field}`);
+    assert.equal(past.status, 0, `R12-5: ${field} ${deleted}: ${past.errors.join('\n')}`);
+    const notices = past.lines.filter((line) => line.startsWith('notice '));
+    assert.equal(notices.length, 1, `R12-5: ${field} ${deleted}: ${past.lines.join('\n')}`);
+    assert.ok(notices[0].startsWith(`notice ${field} ${deleted} `), notices[0]);
+    const summary = JSON.parse(readFileSync(resolve(past.out, 'summary.json'), 'utf8'));
+    assert.deepEqual(
+      summary.notices.map((notice) => `notice ${notice}`),
+      notices,
+    );
+  }
+  // Every wrong value is named, not the first one alone.
+  const config = JSON.parse(selectionWith('universe', 'doc/**'));
+  config.linkTargets.push('guides.md');
+  const both = withSelection(f, JSON.stringify(config), 'both');
+  assert.equal(both.status, 2);
+  assert.deepEqual(
+    both.errors.map((line) => line.split(' ').slice(1, 3).join(' ')),
+    ['universe doc/**', 'linkTargets guides.md'],
+    'R12-5: both wrong values',
+  );
+});
+
+test('an import target is the path an import writes, and a file git does not track is a file too (OSS-RL P12 R12-5)', () => {
+  const f = historyFixture();
+  // The scan compares the target with the written path: a TypeScript source is imported as .js or without an extension.
+  for (const target of [
+    'scripts/typed.js',
+    'scripts/typed',
+    'scripts/dir',
+    'scripts/dir/index.mjs',
+  ]) {
+    const run = withSelection(f, selectionWith('importTargets', target), 'typed');
+    assert.equal(run.status, 0, `R12-5: ${target}: ${run.errors.join('\n')}`);
+    assert.deepEqual(
+      run.lines.filter((line) => line.startsWith('notice ')),
+      [],
+      target,
+    );
+  }
+  const old = withSelection(f, selectionWith('importTargets', 'scripts/typed-old.js'), 'typed-old');
+  assert.equal(old.status, 0, old.errors.join('\n'));
+  assert.equal(
+    old.lines.filter((line) => line.startsWith('notice importTargets ')).length,
+    1,
+    'R12-5: a deleted TypeScript source',
+  );
+  assert.equal(
+    withSelection(f, selectionWith('importTargets', 'scripts/typed.mjs'), 'typed-mjs').status,
+    2,
+    'R12-5: no .mts beside it',
+  );
+  // A repository without a commit has no history to look in.
+  const bare = fixture({ files: PLAN_FILES, spec: { 'rows/L1.tsv': PLAN_ROWS } });
+  const notes = (glob) =>
+    JSON.stringify({
+      ...JSON.parse(PLAN_CONFIG),
+      universe: ['docs/**', 'scripts/**', glob],
+    });
+  assert.equal(withSelection(bare, notes('.notes/a/**'), 'ignored').status, 0);
+  const none = withSelection(bare, notes('.notes/b/**'), 'none');
+  assert.equal(none.status, 2, 'R12-5: no commit');
+  assert.match(none.errors.join('\n'), /^impact\.json: universe \.notes\/b\/\*\* /u);
+});

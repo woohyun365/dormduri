@@ -63,7 +63,9 @@ suite의 test를 돌리는 CI task를 모두 고를 때만 켜집니다. `repo-p
 CI가 그 suite의 test 일부를 돌지 않아 꺼집니다. Nx가 어느 CI task의 input으로도 보지 않는 경로(새 경로)는 task를 고르지 않아 꺼집니다.
 Nx가 답하므로 설치된 workspace가 필요하고, 설치 없는 checkout(agent workflow 행 등)에서는 거부합니다. 선택기는 거부를 읽을 수 없는
 adapter로 받아 고르지 않은 test를 모두 리뷰 중 local로 돌립니다. `classify-changes.test.mjs`가 task마다 대조하고(설치된 `ci-tooling`
-행), `agent-imported-product-modules` test가 이 export를 고정합니다. 선택기의 실물 대조 test(`evidence-selector` test의 R2b)는 Nx가
+행), `agent-imported-product-modules` test가 이 export를 고정합니다. 선택기의 `ci-targets` 명령은 `scripts/ci/lanes/ci-plan.mjs`의
+`planComparison`을 같은 방식으로 읽어, 리뷰 증거의 `ci` 공백 행이 적은 target이 그 PR의 CI 계획에 있는지 대조할 목록을 만듭니다. Nx가
+답하지 못한 계획(`nx-failed`)이면 목록을 쓰지 않고 거부합니다. 선택기의 실물 대조 test(`evidence-selector` test의 R2b)는 Nx가
 설치된 checkout에서 실제 flag를, 설치 없는 agent workflow 행에서는 거부를 대조합니다(Owner S6PR-Q18).
 
 Agent workflow test는 agent 표면과 문서·repository 지원 파일을 읽으므로 `agent-workflow:ci:test`의 inputs는 repository policy

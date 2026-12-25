@@ -33,12 +33,22 @@
 // the clone. Exit 0 = index written, 1 = install or test discovery failed, 2 = input error.
 //        node scripts/agents/common/evidence-selector.mjs fetch --base <commit-ish> [--root <repo>]
 // Downloads the index the dev push CI run built for the merge-base of --base and HEAD into the same place (`gh`). Exit 0
-// = index written, 1 = no index (the reason is named: gh-failed, run-not-found, artifact-missing, index-unreadable,
-// index-schema-mismatch, index-commit-mismatch), 2 = input error.
+// = index written, 1 = no index (the reason is named: gh-failed, run-not-found, run-in-progress, artifact-missing,
+// index-unreadable, index-schema-mismatch, index-commit-mismatch; with the first line `gh` gave when it failed), 2 =
+// input error. run-in-progress: the run has not ended, so fetch again when it has.
 //        node scripts/agents/common/evidence-selector.mjs plan --base <commit-ish> --out <file> [--limit <seconds>]
 //          [--ci-source after-push|draft-before-review|none] [--add <test>]... [--root <repo>]
 // Writes the run plan to --out, each unselected list beside it (`<out stem>.unselected-<receiver>.txt`) and the closed
-// unaffected list (`<out stem>.closed.txt`). Exit 0 = plan written, 1 = the plan could not be made, 2 = input error.
+// unaffected list (`<out stem>.closed.txt`). The summary line of a full plan names its reason, with `estimate=unknown`
+// without the base index. Exit 0 = plan written, 1 = the plan could not be made, 2 = input error.
+//        node scripts/agents/common/evidence-selector.mjs ci-targets --base <commit-ish> --out <new .json file>
+//          [--root <repo>]
+// Writes the targets the CI plan runs for the committed change, from the merge-base of --base and HEAD to HEAD: the names
+// the `targets` of a `ci` gaps row are checked against (runner-log-check). They come from the plan function of the CI
+// itself (scripts/ci/lanes/ci-plan.mjs). `notices` says when HEAD is in the base already (the CI's empty comparison), when
+// the CI runs every target because it cannot place a path, and when uncommitted changes are left out. Exit 0 = list
+// written, 1 = the plan could not be made (Nx did not answer: what the CI runs is not known, so no list is written), 2 =
+// input error (a base that names no commit or shares none with HEAD, an --out that is there).
 // The CI row runs `ciRun` through scripts/ci/lanes/run-repo-policy.mjs when the CI plan hands it a comparison
 // (KNU_AGENT_CI).
 
@@ -66,6 +76,7 @@ import { readGit } from './read-git.mjs';
 export const INDEX_SCHEMA = 'evidence-selector-index/v1';
 export const SHADOW_SCHEMA = 'evidence-selector-shadow/v1';
 export const RUN_PLAN_SCHEMA = 'evidence-selector-run-plan/v1';
+export const CI_TARGETS_SCHEMA = 'evidence-selector-ci-targets/v1';
 // The local runner limit of the run plan and the shadow record (plugin default and KNU value, 8 minutes).
 export const LOCAL_LIMIT_SECONDS = 480;
 export const PARALLEL = 4;
@@ -93,6 +104,8 @@ const TRACE_TOOL = join(dirname(fileURLToPath(import.meta.url)), 'runner-read-tr
 const KNU_TEST_LIST = 'scripts/ci/lanes/repo-policy-test-files.mjs';
 // The KNU binding's CI lane classifier: the run plan reads which policy suite lanes a PR's changed paths turn on.
 const KNU_CI_CLASSIFIER = 'scripts/ci/lanes/classify-changes.mjs';
+// The KNU binding's CI plan: ci-targets reads which targets a pull request's CI runs for a change.
+const KNU_CI_PLAN = 'scripts/ci/lanes/ci-plan.mjs';
 const KNU_SUITE_LANES = { 'repo-policy': 'repoPolicy', 'agent-workflow': 'agentWorkflow' };
 // The suite the CI sub-selects (KNU: the agent workflow suite, the agent harness's own CI row).
 export const KNU_CI_SUITE = 'agent-workflow';
@@ -117,7 +130,7 @@ const CI_DEVICE_ENTRIES = [
   KNU_TEST_LIST,
   KNU_CI_CLASSIFIER,
   'scripts/ci/lanes/run-repo-policy.mjs',
-  'scripts/ci/lanes/ci-plan.mjs',
+  KNU_CI_PLAN,
   'scripts/ci/lanes/run-ci-row.mjs',
 ];
 const CI_DEVICE_FILES = [
@@ -127,6 +140,8 @@ const CI_DEVICE_FILES = [
   'package.json',
 ];
 const CI_DEVICE_PREFIXES = ['.github/actions/'];
+// The CI plan's reason for running everything because no target reads a changed path.
+const UNCOVERED = 'uncovered-paths';
 const isDependencyFile = (path) =>
   path === 'pnpm-lock.yaml' ||
   path === 'pnpm-workspace.yaml' ||
@@ -223,13 +238,15 @@ export function nameStatus(output) {
   return changes;
 }
 
-// The merge-base of a commit and HEAD, the base the CI plan compares a pull request from; the commit itself when it is
-// an ancestor of HEAD or when Git names none.
-export function mergeBase(root, sha) {
+// The merge-base of a commit and HEAD, or null when Git names none.
+function sharedCommit(root, sha) {
   const found = git(root, ['merge-base', sha, 'HEAD']);
   const value = found.stdout.trim();
-  return found.status === 0 && /^[0-9a-f]{40}$/u.test(value) ? value : sha;
+  return found.status === 0 && /^[0-9a-f]{40}$/u.test(value) ? value : null;
 }
+// The merge-base of a commit and HEAD, the base the CI plan compares a pull request from; the commit itself when it is
+// an ancestor of HEAD or when Git names none.
+export const mergeBase = (root, sha) => sharedCommit(root, sha) ?? sha;
 
 // The repository modules a set of entry modules loads by relative static imports, re-exports and literal dynamic
 // imports. Missing files end the walk.
@@ -334,7 +351,9 @@ export function ciSelection({
 }
 
 // The index the dev push CI run of a commit built (artifact `evidence-selector-index-<sha>`), through `gh`. Returns
-// { state: 'fetched', runId, value } or { state: <reason> } with a named reason; it never throws on a missing index.
+// { state: 'fetched', runId, value } or { state: <reason>, detail?, runId? } with a named reason and the first line of
+// what `gh` said when it failed; it never throws on a missing index. A run that is still going (`runId`) has not uploaded
+// its index yet, so it is told apart from an ended run without one, also when another run of the commit ended.
 export function fetchIndex(
   root,
   { sha, repository = process.env.GITHUB_REPOSITORY, run = spawnSync } = {},
@@ -361,7 +380,12 @@ export function fetchIndex(
     '--limit',
     '20',
   ]);
-  if (listed.error || listed.status !== 0) return { state: 'gh-failed' };
+  const failed = (answer) => Boolean(answer.error) || answer.status !== 0;
+  const detailOf = (answer) => {
+    const said = String(answer.error?.message || answer.stderr || '').trim();
+    return said ? { detail: said.split('\n')[0].trim() } : {};
+  };
+  if (failed(listed)) return { state: 'gh-failed', ...detailOf(listed) };
   let ids;
   try {
     ids = JSON.parse(listed.stdout).map((entry) => entry.databaseId);
@@ -369,7 +393,19 @@ export function fetchIndex(
     return { state: 'gh-failed' };
   }
   if (!ids.length) return { state: 'run-not-found' };
-  let state = 'artifact-missing';
+  // Asked for a failed download only. An answer that cannot be read leaves the run an ended one.
+  const inProgress = (id) => {
+    const answer = gh(['run', 'view', String(id), '--json', 'status']);
+    if (failed(answer)) return false;
+    try {
+      const { status } = JSON.parse(answer.stdout);
+      return typeof status === 'string' && status !== 'completed';
+    } catch {
+      return false;
+    }
+  };
+  let missing = { state: 'artifact-missing' };
+  let going = null;
   for (const id of ids) {
     const dir = mkdtempSync(join(tmpdir(), 'evidence-selector-fetch-'));
     try {
@@ -382,15 +418,16 @@ export function fetchIndex(
         '--dir',
         dir,
       ]);
-      if (got.error || got.status !== 0) {
-        state = 'artifact-missing';
+      if (failed(got)) {
+        if (inProgress(id)) going = { state: 'run-in-progress', runId: id, ...detailOf(got) };
+        else missing = { state: 'artifact-missing', ...detailOf(got) };
         continue;
       }
       let value;
       try {
         value = JSON.parse(readFileSync(join(dir, `${sha}.json`), 'utf8'));
       } catch {
-        state = 'index-unreadable';
+        missing = { state: 'index-unreadable' };
         continue;
       }
       if (
@@ -398,11 +435,11 @@ export function fetchIndex(
         typeof value.index !== 'object' ||
         value.index === null
       ) {
-        state = 'index-schema-mismatch';
+        missing = { state: 'index-schema-mismatch' };
         continue;
       }
       if (value.commit !== sha) {
-        state = 'index-commit-mismatch';
+        missing = { state: 'index-commit-mismatch' };
         continue;
       }
       return { state: 'fetched', runId: id, value };
@@ -410,7 +447,68 @@ export function fetchIndex(
       rmSync(dir, { recursive: true, force: true });
     }
   }
-  return { state };
+  return going ?? missing;
+}
+
+// The plan of the CI for a comparison (KNU binding), from the module of the checkout.
+export async function knuCiPlan(root, { comparison, changedPaths }) {
+  const module = await import(pathToFileURL(join(root, KNU_CI_PLAN)).href);
+  if (typeof module.planComparison !== 'function')
+    throw new TypeError(`${KNU_CI_PLAN}: planComparison is not a function`);
+  return module.planComparison({ comparison, changedPaths, cwd: root });
+}
+
+// The names of the targets a CI plan runs. A plan that runs everything because it cannot place a changed path is what the
+// CI does too; one that runs everything for another reason (Nx did not answer) does not say what the CI runs.
+export function ciTargetNames({ rows, failOpen }) {
+  if (failOpen && failOpen !== UNCOVERED)
+    throw new TypeError(
+      `the CI plan could not tell what it runs (${failOpen}), so no target list is written: install the workspace (pnpm install) and run it again`,
+    );
+  return [...new Set(rows.flatMap((row) => row.tasks))].sort();
+}
+
+// The CI target list of the committed change since a base: what `ci-targets` writes.
+export async function ciTargets(root, { base, plan = knuCiPlan }) {
+  root = realpathSync(root);
+  const requested = basisCommit(root, base);
+  if (requested === null) throw new InputError(`--base ${base} names no commit`);
+  const start = sharedCommit(root, requested);
+  if (start === null)
+    throw new InputError(
+      `--base ${base} shares no commit with HEAD: name the base branch of the pull request, with its history fetched`,
+    );
+  const head = git(root, ['rev-parse', 'HEAD']).stdout.trim();
+  const changedPaths = committedChanges(root, start).map(({ path }) => path);
+  const answer = await plan(root, { comparison: { base: start, head }, changedPaths });
+  const targets = ciTargetNames(answer);
+  const uncommitted = changesSince(root, head).length;
+  const notices = [
+    ...(start === head
+      ? [
+          'no-change: the base holds HEAD already, so the list is what the CI runs for an empty comparison',
+        ]
+      : []),
+    ...(answer.failOpen
+      ? [
+          `${answer.failOpen}: the CI cannot place ${answer.uncovered.slice(0, 5).join(', ')}${answer.uncovered.length > 5 ? ` and ${answer.uncovered.length - 5} more` : ''}, so it runs every target`,
+        ]
+      : []),
+    ...(uncommitted
+      ? [
+          `uncommitted-changes: ${uncommitted} paths are not in the list: commit them and run it again`,
+        ]
+      : []),
+  ];
+  return {
+    schema: CI_TARGETS_SCHEMA,
+    base: start,
+    requestedBase: requested,
+    head,
+    failOpen: answer.failOpen,
+    notices,
+    targets,
+  };
 }
 
 // The policy test files of a checkout (KNU binding: REPO_POLICY_SCRIPT_DIRECTORIES).
@@ -1365,7 +1463,11 @@ async function fetchCommand(argv, { cwd, out, error, fetch = fetchIndex }) {
   const sha = mergeBase(root, requested);
   const fetched = fetch(root, { sha });
   if (fetched.state !== 'fetched') {
-    error(`evidence-selector fetch ${sha} failed: ${fetched.state}`);
+    error(
+      `evidence-selector fetch ${sha} failed: ${fetched.state}${fetched.detail ? `: ${fetched.detail}` : ''}`,
+    );
+    if (fetched.state === 'run-in-progress')
+      error(`run ${fetched.runId} has not ended: fetch again when it has`);
     return 1;
   }
   const path = indexPath(root, sha);
@@ -1379,7 +1481,40 @@ const USAGE = [
   'usage: evidence-selector.mjs index --base <commit-ish> [--root <repo>] [--concurrency <n>]',
   '       evidence-selector.mjs fetch --base <commit-ish> [--root <repo>]',
   '       evidence-selector.mjs plan --base <commit-ish> --out <file> [--limit <seconds>] [--ci-source after-push|draft-before-review|none] [--add <test>]... [--root <repo>]',
+  '       evidence-selector.mjs ci-targets --base <commit-ish> --out <new .json file> [--root <repo>]',
 ].join('\n');
+
+async function ciTargetsCommand(argv, { cwd, out, error, ciPlan }) {
+  try {
+    let values;
+    try {
+      ({ values } = parseArgs({
+        args: argv,
+        options: { base: { type: 'string' }, out: { type: 'string' }, root: { type: 'string' } },
+      }));
+    } catch (caught) {
+      throw new InputError(caught.message);
+    }
+    if (!values.base) throw new InputError('--base is required');
+    if (!values.out) throw new InputError('--out is required');
+    const path = resolve(cwd, values.out);
+    // A list from before would stand for the one a refused plan does not write.
+    if (existsSync(path))
+      throw new InputError(`--out ${values.out} is there already: name a new file`);
+    const root = resolve(cwd, values.root ?? '.');
+    const list = await ciTargets(root, { base: values.base, plan: ciPlan });
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `${JSON.stringify(list, null, 2)}\n`, { flag: 'wx' });
+    for (const notice of list.notices) out(`notice ${notice}`);
+    out(
+      `evidence-selector ci-targets targets=${list.targets.length} base=${list.base} head=${list.head} out=${planPath([root, realpathSync(root)], path)}`,
+    );
+    return 0;
+  } catch (caught) {
+    error(caught.message);
+    return caught instanceof InputError ? 2 : 1;
+  }
+}
 
 async function planCommand(argv, { cwd, out, error }) {
   let values;
@@ -1413,8 +1548,10 @@ async function planCommand(argv, { cwd, out, error }) {
       add: values.add ?? [],
     });
     const { plan } = written;
+    const why = plan.mode === 'full' ? ` reason=${plan.reason}` : '';
+    const time = plan.estimate.known ? `${plan.estimate.parallelSeconds}s` : 'unknown';
     out(
-      `evidence-selector plan mode=${plan.mode} local=${plan.local.length} gaps=${plan.gaps.length} estimate=${plan.estimate.parallelSeconds}s limit=${plan.limitSeconds}s out=${written.path}`,
+      `evidence-selector plan mode=${plan.mode}${why} local=${plan.local.length} gaps=${plan.gaps.length} estimate=${time} limit=${plan.limitSeconds}s out=${written.path}`,
     );
     return 0;
   } catch (caught) {
@@ -1425,8 +1562,15 @@ async function planCommand(argv, { cwd, out, error }) {
 
 export async function main(
   argv,
-  { cwd = process.cwd(), out = console.log, error = console.error, fetch = fetchIndex } = {},
+  {
+    cwd = process.cwd(),
+    out = console.log,
+    error = console.error,
+    fetch = fetchIndex,
+    ciPlan = knuCiPlan,
+  } = {},
 ) {
+  if (argv[0] === 'ci-targets') return ciTargetsCommand(argv.slice(1), { cwd, out, error, ciPlan });
   if (argv[0] === 'plan') return planCommand(argv.slice(1), { cwd, out, error });
   if (argv[0] === 'fetch') return fetchCommand(argv.slice(1), { cwd, out, error, fetch });
   let values;
