@@ -114,6 +114,7 @@ export const ROWS = Object.freeze([
       '@repo/moderation-util',
       '@repo/moderation-data-access',
       '@repo/safety-data-access',
+      '@repo/matching-data-access',
       '@repo/account-data-access',
       '@repo/database',
     ],

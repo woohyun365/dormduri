@@ -29,6 +29,7 @@ import { createUserUpdateOwner } from '../../../src/profiles/current-user/user-u
 import { DisplayIdentityNicknamePolicyService } from '../../../src/profiles/identity/display/display-identity-nickname-policy.service.js';
 import { DisplayIdentityRepository } from '../../../src/profiles/identity/display/display-identity.repository.js';
 import { CurrentUserService } from '../../../src/profiles/current-user/current-user.service.js';
+import { ReplacedNicknamePolicy } from '../../../src/profiles/identity/display/replaced-nickname.policy.js';
 import { IdentityEditLockRegistry } from '../../../src/profiles/ports/identity-edit-lock.port.js';
 import { SERVICE_INTRO_NOTICE_KEY, type CurrentUserResponse } from '@repo/shared/current-user';
 import { createIntegrationApp } from '../_support/integration-app.js';
@@ -79,6 +80,7 @@ export function registerAuthUserTransactionCases(
     let authMailOutboxWriter: AuthMailOutboxWriter;
     let currentUserService: CurrentUserService;
     let identityEditLock: IdentityEditLockRegistry;
+    let replacedNickname: ReplacedNicknamePolicy;
     let closeApp: (() => Promise<void>) | null = null;
     let cleanupDb: (() => Promise<void>) | null = null;
     let sandbox: IntegrationDatabaseSandbox;
@@ -97,6 +99,7 @@ export function registerAuthUserTransactionCases(
       authMailOutboxWriter = app.get(AuthMailOutboxWriter);
       currentUserService = app.get(CurrentUserService);
       identityEditLock = app.get(IdentityEditLockRegistry);
+      replacedNickname = app.get(ReplacedNicknamePolicy);
     });
 
     afterAll(async () => {
@@ -1601,6 +1604,7 @@ export function registerAuthUserTransactionCases(
         prisma,
         identityEditLock,
         nicknamePolicy,
+        replacedNickname,
         currentUserViewService: {
           buildCurrentUserResponse(user: Parameters<typeof buildCurrentUserResponse>[0]) {
             return buildCurrentUserResponse(user);

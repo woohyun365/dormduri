@@ -10,15 +10,7 @@ type DisplayIdentityNicknameAuditClient =
   | Pick<PrismaService, 'userDisplayIdentityNicknameChangeEvent'>
   | Pick<Prisma.TransactionClient, 'userDisplayIdentityNicknameChangeEvent'>;
 
-export interface DisplayIdentityNicknameAuditReference {
-  reportId?: string | null;
-  moderationCaseId?: string | null;
-  sanctionId?: string | null;
-  approvalReference?: string | null;
-  metadata?: unknown;
-}
-
-export interface RecordDisplayIdentityNicknameChangeAuditInput extends DisplayIdentityNicknameAuditReference {
+export interface RecordDisplayIdentityNicknameChangeAuditInput {
   userId: string;
   retainedIdentityId?: string | null;
   source: DisplayIdentityNicknameChangeSource;
@@ -54,15 +46,24 @@ export async function recordDisplayIdentityNicknameChangeAuditTx(
       seasonId: input.seasonId ?? null,
       participantId: input.participantId ?? null,
       seasonProfileSnapshotUpdated: input.seasonProfileSnapshotUpdated ?? false,
-      reportId: input.reportId ?? null,
-      moderationCaseId: input.moderationCaseId ?? null,
-      sanctionId: input.sanctionId ?? null,
-      approvalReference: input.approvalReference ?? null,
-      ...(input.metadata === undefined
-        ? {}
-        : { metadata: input.metadata as Prisma.InputJsonValue }),
       changedAt: input.changedAt,
     },
     select: { id: true },
   });
+}
+
+/** The measures under which an operator replaced this nickname of the member. */
+export async function findNicknameReplacementMeasureIds(
+  client: DisplayIdentityNicknameAuditClient,
+  { userId, normalized }: { readonly userId: string; readonly normalized: string },
+): Promise<string[]> {
+  const changes = await client.userDisplayIdentityNicknameChangeEvent.findMany({
+    where: {
+      userId,
+      previousNicknameNormalized: normalized,
+      contentMeasureId: { not: null },
+    },
+    select: { contentMeasureId: true },
+  });
+  return changes.flatMap(({ contentMeasureId }) => contentMeasureId ?? []);
 }

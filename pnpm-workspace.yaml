@@ -9,6 +9,7 @@ packages:
   - packages/safety/*
   - packages/support/*
   - packages/moderation/*
+  - packages/matching/*
   - e2e
   - infra
 

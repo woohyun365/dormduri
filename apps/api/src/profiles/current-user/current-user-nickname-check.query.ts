@@ -10,6 +10,7 @@ import {
   assertDisplayIdentity,
   isSameNickname,
 } from '../identity/display/display-identity.repository.js';
+import { ReplacedNicknamePolicy } from '../identity/display/replaced-nickname.policy.js';
 import { CurrentUserNicknameCheckAdmissionService } from './current-user-nickname-check-admission.service.js';
 
 /**
@@ -23,6 +24,7 @@ export class CurrentUserNicknameCheckQuery {
     private readonly prisma: PrismaService,
     private readonly nicknamePolicy: DisplayIdentityNicknamePolicyService,
     private readonly admission: CurrentUserNicknameCheckAdmissionService,
+    private readonly replacedNickname: ReplacedNicknamePolicy,
   ) {}
 
   async execute(userId: string, nickname: string): Promise<CurrentUserNicknameCheckResponse> {
@@ -42,6 +44,7 @@ export class CurrentUserNicknameCheckQuery {
         return { result: 'REJECTED', reason: 'SAME_AS_CURRENT' };
       }
       await this.nicknamePolicy.assertModerationAccepted(parsed);
+      await this.replacedNickname.assertNotReplaced(this.prisma, userId, parsed);
       await this.nicknamePolicy.assertAvailable(parsed, { excludeUserId: userId });
       return { result: 'AVAILABLE' };
     } catch (error) {

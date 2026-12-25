@@ -7,12 +7,12 @@ import { StatusBadge } from '@/ui/status';
 import { TimeText } from '@/ui/text';
 import { TextLink } from '@/ui/TextLink';
 import {
-  CONTENT_STATE,
+  contentMeasureLabel,
+  contentState,
   REASON_LABELS,
   SANCTION_LABELS,
   sanctionState,
   SEVERITY_LABELS,
-  TEXT_LABELS,
 } from './measure-labels';
 
 export type MeasureAction = 'revoke' | 'replace' | 'restore';
@@ -20,7 +20,7 @@ export type MeasureAction = 'revoke' | 'replace' | 'restore';
 function name(measure: MemberMeasure): string {
   return measure.record === 'SANCTION'
     ? SANCTION_LABELS[measure.kind]
-    : `${TEXT_LABELS[measure.targetType]} 가림`;
+    : contentMeasureLabel(measure);
 }
 
 /** A suspension nobody gave an end: it lasts until an operator lifts it. */
@@ -105,7 +105,8 @@ export function MeasureTable({
 }) {
   const actions = (measure: MemberMeasure): readonly (readonly [MeasureAction, string])[] => {
     if (measure.record === 'CONTENT_MEASURE') {
-      return measure.state === 'HIDDEN' ? [['restore', '글 되돌리기']] : [];
+      if (measure.state !== 'HIDDEN') return [];
+      return [['restore', measure.targetType === 'NICKNAME' ? '되돌리기' : '글 되돌리기']];
     }
     if (measure.state === 'REVOKED' || measure.state === 'REPLACED') return [];
     const revoke = ['revoke', '취소'] as const;
@@ -123,7 +124,7 @@ export function MeasureTable({
       ]}
       rows={measures.map((measure) => {
         const state =
-          measure.record === 'SANCTION' ? sanctionState(measure) : CONTENT_STATE[measure.state];
+          measure.record === 'SANCTION' ? sanctionState(measure) : contentState(measure);
         return {
           key: measure.id,
           cells: [

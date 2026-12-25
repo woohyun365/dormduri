@@ -46,6 +46,7 @@ describe('CurrentUserService facade boundary', () => {
     identityEditLock as never,
     nicknamePolicy as never,
     currentUserViewService as never,
+    {} as never,
   );
 
   beforeEach(() => {

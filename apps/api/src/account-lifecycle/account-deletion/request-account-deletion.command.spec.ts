@@ -397,7 +397,6 @@ describe('createRequestAccountDeletionCommand', () => {
         source?: string;
         nextNickname?: string;
         nextNicknameNormalized?: string;
-        metadata?: { priority?: string };
       };
     };
     type SeasonParticipantProfileUpdateArgs = {
@@ -459,9 +458,6 @@ describe('createRequestAccountDeletionCommand', () => {
     expect(auditCreateArgs.data.source).toBe('ACCOUNT_DELETION_DEIDENTIFICATION');
     expect(auditCreateArgs.data.nextNickname).toBe('탈퇴한 사용자');
     expect(auditCreateArgs.data.nextNicknameNormalized).toBe('deleted-anon-key');
-    expect(auditCreateArgs.data.metadata?.priority).toBe(
-      'ACCOUNT_DELETION_TOMBSTONE_OVERRIDES_DISPLAY_IDENTITY',
-    );
     expect(tx.userDisplayIdentity.updateMany).toHaveBeenCalledWith({
       where: { userId: 'user-1' },
       data: {

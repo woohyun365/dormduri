@@ -8,6 +8,8 @@ import type {
   MeasureCloseRequest,
   MeasureCommandResponse,
   NewMeasure,
+  NicknameEnforceRequest,
+  NicknameEnforceResponse,
   RestrictedWithdrawalRequest,
   RestrictedWithdrawalState,
   SanctionReplaceRequest,
@@ -31,10 +33,11 @@ import type { AdminRequestSession } from '../platform/http/request-context.js';
 import type { Clock } from '../platform/time/clock.js';
 import { readCommandResult, readMemberMeasures } from './member-measures.js';
 import { notifyMembers, type MemberSignals } from './member-notices.js';
-import { refuseSafetyState } from './safety-state.js';
+import { refuseMeasure } from './measure-refusal.js';
 import {
   applyContentRestoration,
   applyDirectSanction,
+  applyNicknameEnforcement,
   applySanctionReplacement,
   applySanctionRevocation,
   type MeasureContext,
@@ -51,7 +54,8 @@ interface AuditedCommand {
     | 'SANCTION_REVOKE'
     | 'SANCTION_REPLACE'
     | 'CONTENT_MEASURE_RESTORE'
-    | 'USER_WITHDRAWAL_REQUEST';
+    | 'USER_WITHDRAWAL_REQUEST'
+    | 'USER_NICKNAME_ENFORCE';
   readonly targetType: Extract<
     AdminAuditTargetType,
     'USER_ACCOUNT' | 'SANCTION' | 'CONTENT_MEASURE'
@@ -63,8 +67,9 @@ interface AuditedCommand {
 
 /**
  * Measures without a report decision (README §16): one member's record of them, a measure taken, revoked, replaced or a
- * text restored, and the withdrawal a restricted member asked for. A command appends its audit row and does everything
- * else in one Serializable transaction, so of two operators on the same measure one gets `conflict` and writes nothing.
+ * text restored, a nickname replaced or put back, and the withdrawal a restricted member asked for. A command appends its
+ * audit row and does everything else in one Serializable transaction, so of two operators on the same measure one gets
+ * `conflict` and writes nothing.
  */
 export class SanctionsService {
   constructor(
@@ -178,6 +183,37 @@ export class SanctionsService {
     );
   }
 
+  /** Replaces the nickname the operator judged with a temporary one (docs/policies/community-safety.md). */
+  enforceNickname(
+    session: AdminRequestSession,
+    userId: string,
+    request: NicknameEnforceRequest,
+    requestId: string,
+  ): Promise<NicknameEnforceResponse> {
+    const { reason, category } = request;
+    return this.run(
+      {
+        session,
+        requestId,
+        action: 'USER_NICKNAME_ENFORCE',
+        targetType: 'USER_ACCOUNT',
+        targetId: userId,
+        metadata: { reason, category },
+      },
+      async (tx, context) => {
+        const { now } = context;
+        const { outboxChannel } = this.signals;
+        const enforced = await applyNicknameEnforcement(tx, { ...request, userId }, context);
+        await notifyMembers(tx, enforced.notices, { now, outboxChannel });
+        return {
+          temporaryNickname: enforced.temporaryNickname,
+          contentMeasureId: enforced.measureId,
+          enforcedAt: now.toISOString(),
+        };
+      },
+    );
+  }
+
   /**
    * Asks the user API to withdraw a restricted member who asked for it (incident-enforcement.md IE-R8): in a ticket sent
    * signed in, which must be the member's open withdrawal request, or by mail, whose address must be the account's
@@ -255,7 +291,7 @@ export class SanctionsService {
           sessionEndSignal: this.signals.sessionEnd,
         });
       })
-      .catch(refuseSafetyState);
+      .catch(refuseMeasure);
   }
 }
 

@@ -355,6 +355,8 @@ test('the safety data-access library is a deploy input of the backoffice alone, 
   for (const [path, services] of [
     ['packages/safety/data-access/package.json', ['backoffice']],
     ['packages/safety/data-access/src/sanctions.ts', ['backoffice']],
+    ['packages/matching/data-access/package.json', ['backoffice']],
+    ['packages/matching/data-access/src/nickname-snapshots.ts', ['backoffice']],
     ['packages/safety/util/src/report-status.ts', ['api', 'backoffice']],
   ]) {
     assert.deepEqual(

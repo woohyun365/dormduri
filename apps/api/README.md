@@ -289,7 +289,7 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
   import하지 않는다.
 - 구현이 하나 꼭 있어야 하는 port의 registry는 `platform/composition/required-port.ts`의 `RequiredPort`를 상속한다. `app.module.ts`가 import하는
   `RequiredPortsCheckModule`이 시작할 때 구현이 없는 port를 찾아 이름을 적고 시작을 멈춘다. port를 더해도 이 검사는 고치지 않는다. 예는
-  `legal/ports/`(`auth`가 구현), `profiles/ports/`(`season-participants`와 `matches`가 구현), `public-profiles/ports/`(`social-safety/blocks`가 구현)다.
+  `legal/ports/`(`auth`가 구현), `profiles/ports/`(`season-participants`·`matches`·`social-safety`가 구현), `public-profiles/ports/`(`social-safety/blocks`가 구현)다.
   구현 여럿을 모두 읽어야 하면 구현마다 registry를 하나씩 둔다. 그래야 빠진 하나의 이름이 시작 실패에 남는다. 예는 탈퇴 hold 원천 목록
   `ACCOUNT_DELETION_HOLD_SOURCES`(`account-lifecycle/ports/account-deletion-hold-source.port.ts`)다.
 - route의 인증 접근 선언(`@Public()`·`@RequireCapability()`·`@CurrentUser()` 등)과 actor type은 `platform/security/access/**`에 있어 모든 context가 쓴다.
@@ -299,8 +299,8 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
   진입 파일(`entryFiles`)이 있다. 둘은 모든 context를 조립하지만 `restrictions`는 지킨다.
 - 여러 context가 쓰는 공개 port는 넷이다. 회원 문맥 읽기 `members/**`, auth 접근 port(`auth/auth.module.ts`·
   `auth/access/authenticated-user.guard.ts`·`auth/application/auth-actor-context.resolver.ts`), 보존 참여 port(manifest compliance `public`의 `retention/` 줄 가운데 `catalogue`·`disposal` 밖),
-  탈퇴 port `account-lifecycle/ports/**`다. 탈퇴 port에서 hold 원천 여섯과 재가입 제한 판정은 `chat`·`season-participants`·`social-safety`·`support`가
-  (닉네임 원천은 `account-lifecycle`이) 등록하고, 지금 시즌과 참여를 답하는 port와 이용이 제한된 회원의 시즌 참여를 끝내는 port는
+  탈퇴 port `account-lifecycle/ports/**`다. 탈퇴 port에서 hold 원천 다섯과 재가입 제한 판정은 `chat`·`season-participants`·`social-safety`·`support`가
+  등록하고, 지금 시즌과 참여를 답하는 port와 이용이 제한된 회원의 시즌 참여를 끝내는 port는
   `season-participants`만 구현한다. 비밀번호 hash는 auth 안에서만 계산하고 가입은 hash port
   `AuthPasswordHasher`를 쓴다.
 - `restrictions`는 층과 공개 entry보다 좁은 금지다: user 안 module 순서(`accounts` ← `auth`·`profiles` ← `members`, `account-lifecycle`이 맨 위),
