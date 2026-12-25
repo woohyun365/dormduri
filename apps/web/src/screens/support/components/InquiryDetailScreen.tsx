@@ -5,15 +5,16 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadStatus, StatusBadge } from '@/screens/ui/feedback';
+import { UpLink } from '@/screens/ui/controls/UpLink';
+import { Bar, EmptyState, LoadStatus, Skeleton, StatusBadge } from '@/screens/ui/feedback';
 import { Callout, FormMessage, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow, ListPane } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { isReading, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
+import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiryLimits } from '../model/inquiryForm';
 import {
   appealCategoryLabels,
@@ -115,7 +116,7 @@ export function InquiryDetailScreen({
       current="support"
       viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={{ href: serviceRoute(servicePaths.inquiries), label: copy.back }}
+      back={[crumbs.support, { href: serviceRoute(servicePaths.inquiries), label: copy.back }]}
       palette={palette}
       listPane={
         list ? (
@@ -131,6 +132,7 @@ export function InquiryDetailScreen({
         ) : undefined
       }
       title={title}
+      reading={isReading(inquiry.status)}
       description={
         detail ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -152,13 +154,17 @@ export function InquiryDetailScreen({
           title={copy.missing.title}
           description={copy.missing.detail}
           action={
-            <Link href={serviceRoute(servicePaths.inquiries)} className={secondaryButton}>
+            <UpLink href={serviceRoute(servicePaths.inquiries)} className={secondaryButton}>
               {copy.missing.action}
-            </Link>
+            </UpLink>
           }
         />
       ) : inquiry.status !== 'ready' ? (
-        <LoadStatus phase={inquiry.status} copy={copy.load} onRetry={onRetry} />
+        <LoadStatus status={inquiry.status} copy={copy.load} onRetry={onRetry}>
+          <PageSection title={copy.thread}>
+            <ThreadSkeleton />
+          </PageSection>
+        </LoadStatus>
       ) : (
         <>
           {justSent && inquiry.value.status === 'OPEN' ? (
@@ -244,6 +250,28 @@ function AppealOfPart({
         )}
       </ItemList>
     </PageSection>
+  );
+}
+
+/** The inquiry and one answer, while they are read. */
+function ThreadSkeleton() {
+  return (
+    <Skeleton className="flex flex-col gap-3">
+      {['sm:ml-10', 'sm:mr-10'].map((side) => (
+        <div
+          key={side}
+          className={`flex flex-col gap-1.5 rounded-panel border border-stroke-subtle bg-layer-default p-4 ${side}`}
+        >
+          <span className="text-label">
+            <Bar className="w-20" />
+          </span>
+          <span className="text-body-sm">
+            <Bar className="w-full" />
+            <Bar className="w-48" />
+          </span>
+        </div>
+      ))}
+    </Skeleton>
   );
 }
 

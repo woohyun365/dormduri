@@ -2,11 +2,12 @@
 
 import { Check } from 'lucide-react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { LoadStatus, StatusBadge } from '@/screens/ui/feedback';
+import { Bar, LoadStatus, Skeleton, StatusBadge } from '@/screens/ui/feedback';
 import { Callout, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
+import { isReading } from '@/screens/ui/model/loadState';
 import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
+import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
 import {
   recordsCopy,
   reportDetailCopy,
@@ -16,7 +17,7 @@ import {
   reportTitle,
 } from '../model/safetyCopy';
 import type { RecordRead, ReportDetail, ReportRow } from '../model/safetyRows';
-import { AppealPart, Facts, RecordMissing } from './RecordParts';
+import { AppealPart, Facts, FactsReading, RecordMissing } from './RecordParts';
 import { stageTones } from './RecordsScreen';
 
 const stageOrder: readonly ReportRow['stage'][] = ['RECEIVED', 'IN_REVIEW', 'RESOLVED'];
@@ -44,7 +45,7 @@ export function ReportDetailScreen({
       current="records"
       viewer={{ signedIn: true, unreadCount }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={{ href: serviceRoute(servicePaths.records), label: copy.back }}
+      back={[crumbs.me, { href: serviceRoute(servicePaths.records), label: copy.back }]}
       palette={palette}
       title={
         detail
@@ -53,6 +54,7 @@ export function ReportDetailScreen({
             ? copy.missing.title
             : copy.name
       }
+      reading={isReading(report.status)}
       description={
         detail ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -68,12 +70,53 @@ export function ReportDetailScreen({
     >
       {report.status === 'missing' ? (
         <RecordMissing copy={copy.missing} />
-      ) : report.status !== 'ready' ? (
-        <LoadStatus phase={report.status} copy={copy.load} onRetry={onRetry} />
       ) : (
-        <Parts report={report.value} />
+        <>
+          <LoadStatus status={report.status} copy={copy.load} onRetry={onRetry}>
+            <PartsReading />
+          </LoadStatus>
+          {report.status === 'ready' ? <Parts report={report.value} /> : null}
+        </>
       )}
     </ActivityPage>
+  );
+}
+
+// The page's parts while the report is read: their names, and the places of the steps and of what was sent.
+function PartsReading() {
+  const copy = reportDetailCopy;
+  return (
+    <div className="flex flex-col gap-6">
+      <PageSection title={copy.stages}>
+        <Skeleton className="flex flex-col rounded-panel border border-stroke-subtle bg-layer-default p-4">
+          {stageOrder.map((stage) => (
+            <div key={stage} className="flex gap-3 pb-5 last:pb-0">
+              <span className="size-6 shrink-0 rounded-full border border-stroke-subtle" />
+              <span className="flex flex-col gap-0.5 pt-0.5">
+                <span className="text-body-sm">
+                  <Bar className="w-20" />
+                </span>
+                <span className="text-label">
+                  <Bar className="w-28" />
+                </span>
+              </span>
+            </div>
+          ))}
+        </Skeleton>
+      </PageSection>
+      <PageSection title={copy.sent}>
+        <FactsReading
+          labels={[
+            copy.target,
+            copy.reason,
+            copy.detail,
+            copy.attachments,
+            copy.block,
+            copy.season,
+          ]}
+        />
+      </PageSection>
+    </div>
   );
 }
 

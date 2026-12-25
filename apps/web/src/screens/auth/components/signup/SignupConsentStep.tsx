@@ -7,6 +7,7 @@ import type {
 import { ChevronDown, ChevronRight, FileText } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { primaryButton } from '@/screens/ui/controls';
+import { Bar, LoadAnnouncement, Skeleton } from '@/screens/ui/feedback';
 import { Callout, FormMessage } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import { legalDocumentPaths } from '@/screens/ui/model/legalAddress';
@@ -77,6 +78,10 @@ export function SignupConsentStep({
       step={<SignupStepBar step="LEGAL_CONSENT" />}
       secondary={<PreviousStep onClick={onBack} />}
     >
+      <LoadAnnouncement
+        status={documents.status}
+        words={{ loading: copy.loading.title, done: copy.loaded }}
+      />
       {bundle ? (
         <form
           method="post"
@@ -126,7 +131,7 @@ export function SignupConsentStep({
           </div>
         </form>
       ) : documents.status === 'loading' ? (
-        <Callout tone="info" role="status" title={copy.loading.title} />
+        <ItemsSkeleton />
       ) : (
         <div className={formStack}>
           <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
@@ -149,6 +154,26 @@ export function SignupConsentStep({
 
 const itemBox =
   'flex flex-col gap-2 rounded-control border border-stroke-subtle bg-layer-default px-3 py-2';
+
+/** The items' places while the documents are read. */
+function ItemsSkeleton() {
+  return (
+    <Skeleton className={formStack}>
+      <div className="text-body">
+        <Bar className="w-40" />
+      </div>
+      <div className="flex flex-col gap-2">
+        {['w-40', 'w-44', 'w-52'].map((name) => (
+          <div key={name} className={itemBox}>
+            <div className="flex min-h-target-min flex-col justify-center text-body-sm">
+              <Bar className={name} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </Skeleton>
+  );
+}
 
 // The three items. The collection item tells the facts the law asks to tell at consent in one sentence, with the
 // document's own sections folded under it (Owner 2026-12-09, 2026-12-12).

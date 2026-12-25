@@ -49,7 +49,6 @@ export const supportCopy = {
 export const faqCopy = {
   title: '자주 묻는 질문',
   all: '전체',
-  back: '고객센터',
   categoryEmpty: {
     title: '이 분류에는 아직 질문이 없어요',
     detail: '다른 분류를 보거나 문의를 남겨 주세요.',
@@ -63,7 +62,6 @@ export const faqCopy = {
 // The member's inquiries (/support/inquiries), newest first.
 export const inquiriesCopy = {
   title: '내 문의',
-  back: '고객센터',
   more: '더 보기',
   loadingMore: '불러오는 중',
   moreFailed: {
@@ -85,7 +83,6 @@ export const inquiryFormCopy = {
   },
   // The appeal of a measure is one (IE-R9); a report's result is appealed as before.
   appealOnce: '이의 신청은 조치마다 한 번만 할 수 있습니다.',
-  back: '고객센터',
   category: '문의 분류',
   categoryPlaceholder: '분류 고르기',
   categoryMissing: '문의 분류를 골라 주세요.',

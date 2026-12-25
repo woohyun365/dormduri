@@ -4,15 +4,20 @@ import { ChevronDown, UserX } from 'lucide-react';
 import { useId, useRef, type Ref } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { dangerButton, secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
+import { Bar, EmptyState, LoadStatus, Skeleton } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { LoadState } from '@/screens/ui/model/loadState';
-import { ActivityPage } from '@/screens/ui/nav';
+import { ActivityPage, crumbs } from '@/screens/ui/nav';
 import { blocksCopy } from '../model/safetyCopy';
 import type { BlockPage, BlockRow, MoreRead } from '../model/safetyRows';
 import { MoreRows } from './MoreRows';
+
+const card = 'rounded-panel border border-stroke-subtle bg-layer-default';
+const cardTop = 'flex items-center gap-3 px-4 py-3.5';
+const cardIcon =
+  'flex size-8 shrink-0 items-center justify-center rounded-full border border-stroke-subtle bg-layer-basement';
 
 /** What the last unblock left to say, over the list. */
 export type BlocksNotice =
@@ -62,12 +67,14 @@ export function BlocksScreen({
       viewer={{ signedIn: true, unreadCount }}
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
+      back={[crumbs.me]}
       title={blocksCopy.title}
       description={blocksCopy.description}
     >
-      {blocks.status !== 'ready' ? (
-        <LoadStatus phase={blocks.status} copy={blocksCopy.load} onRetry={onRetry} />
-      ) : (
+      <LoadStatus status={blocks.status} copy={blocksCopy.load} onRetry={onRetry}>
+        <CardsSkeleton />
+      </LoadStatus>
+      {blocks.status !== 'ready' ? null : (
         <>
           {notice ? <Notice notice={notice} focusRef={noticeRef} /> : null}
           {blocks.value.rows.length === 0 && !blocks.value.hasMore ? (
@@ -97,6 +104,30 @@ export function BlocksScreen({
         </>
       )}
     </ActivityPage>
+  );
+}
+
+/** The closed cards' places while the list is read. */
+function CardsSkeleton() {
+  return (
+    <Skeleton className="flex flex-col gap-3">
+      {['w-24', 'w-32', 'w-20'].map((name) => (
+        <div key={name} className={`${card} ${cardTop}`}>
+          <span className={cardIcon}>
+            <UserX className="size-4 text-fg-muted" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-body-sm">
+              <Bar className={name} />
+            </span>
+            <span className="text-label">
+              <Bar className="w-28" />
+            </span>
+          </span>
+          <ChevronDown className="size-4 shrink-0 text-fg-muted" />
+        </div>
+      ))}
+    </Skeleton>
   );
 }
 
@@ -143,16 +174,16 @@ function BlockCard({
   const toggleRef = useRef<HTMLButtonElement>(null);
   const name = row.displayName ?? blocksCopy.unknown;
   return (
-    <li className="rounded-panel border border-stroke-subtle bg-layer-default">
+    <li className={card}>
       <button
         ref={toggleRef}
         type="button"
         aria-expanded={open}
         aria-controls={`${id}-detail`}
         onClick={onToggle}
-        className="flex w-full items-center gap-3 rounded-panel px-4 py-3.5 text-left focus-visible:focus-ring"
+        className={`${cardTop} w-full rounded-panel text-left focus-visible:focus-ring`}
       >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-stroke-subtle bg-layer-basement">
+        <span className={cardIcon}>
           <UserX aria-hidden="true" className="size-4 text-fg-muted" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

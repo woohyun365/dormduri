@@ -4,7 +4,7 @@ import { LoadStatus } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
 import { ItemList } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { isReading, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks } from '@/screens/ui/nav';
 import { settingsCopy } from '../model/settingsCopy';
 import { settingsSections, type SettingsAccount } from '../model/settingsRows';
@@ -15,8 +15,8 @@ export type LogoutState = 'idle' | 'pending' | 'failed';
 // The settings hub (/settings) the bar's gear opens (Owner 2026-12-16), one column as narrow as the account card at every
 // width: the account pages' rows that left the arrival card, the legal documents and the service's
 // information as sections of one list (the profile, the blocks and the data request are the member's
-// hub's), and logging out at the end. Every row opens its page whether or not the member's values have been read; a read that
-// runs or failed shows its status above the sections and leaves the values out.
+// hub's), and logging out at the end. Every row opens its page whether or not the member's values have been read: while they
+// are, the rows keep their places, and a read that failed says so above the sections and leaves them out.
 export function SettingsScreen({
   account,
   unreadCount = 0,
@@ -42,10 +42,8 @@ export function SettingsScreen({
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="settings" />}
       title={settingsCopy.title}
     >
-      {account.status === 'ready' ? null : (
-        <LoadStatus phase={account.status} copy={settingsCopy.load} onRetry={onRetry} />
-      )}
-      {settingsSections(ready).map((section) => (
+      <LoadStatus status={account.status} copy={settingsCopy.load} onRetry={onRetry} />
+      {settingsSections(isReading(account.status) ? 'reading' : ready).map((section) => (
         <section
           key={section.key}
           aria-labelledby={`settings-${section.key}`}

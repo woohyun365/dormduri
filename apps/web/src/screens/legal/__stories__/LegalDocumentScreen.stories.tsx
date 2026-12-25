@@ -10,6 +10,7 @@ import {
   STORY_CHECKED_AT,
   firstVersionComparison,
   privacyComparison,
+  privacyManyVersionsPage,
   privacyPage,
   privacyPreviousComparison,
   privacyPreviousPage,
@@ -58,11 +59,17 @@ export const Privacy: Story = { name: '개인정보 처리방침' };
 
 export const Terms: Story = { name: '이용약관', args: { page: termsPage } };
 
-// Where '달라진 조항 보기' in the version list leads: the version's address ends with its changed articles.
+// Where '변경 내용 보기' in the version list leads: the version's address ends with its changed articles.
 // The terms in force are the first version, so they have none.
 export const PrivacyOpenedChanges: Story = {
   name: '처리방침 · 달라진 조항 열기',
   args: { comparison: privacyComparison },
+};
+
+// The end of a document with six versions: the one in force, the one before it and the way to all of them.
+export const PrivacyManyVersions: Story = {
+  name: '처리방침 · 판이 여섯 개',
+  args: { page: privacyManyVersionsPage() },
 };
 
 export const PrivacyLastConfirmed: Story = {

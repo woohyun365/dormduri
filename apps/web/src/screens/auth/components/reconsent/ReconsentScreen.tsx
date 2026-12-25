@@ -3,6 +3,7 @@
 import type { LegalDocumentResponse, LegalPendingConsent } from '@repo/legal-contract';
 import { useId, useRef, useState } from 'react';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls';
+import { Bar, LoadAnnouncement, Skeleton } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
@@ -23,6 +24,8 @@ import { LegalDocumentWindow } from '../LegalDocumentWindow';
 import { SubmitResultMessage } from '@/screens/ui/form/SubmitResultMessage';
 import { textLink } from '../textLink';
 import { WaitLabel } from '@/screens/ui/form/WaitLabel';
+
+const item = 'flex flex-col gap-3 rounded-control border border-stroke-subtle bg-layer-default p-4';
 
 /** The consent request: `pending` while it is recorded, `leaving` once it is and the page moves on. */
 export type ReconsentSubmitState = 'idle' | 'pending' | 'leaving';
@@ -87,6 +90,10 @@ export function ReconsentScreen({
         description={copy.description}
         invite={<OtherWays logout={logout} onLogout={onLogout} />}
       >
+        <LoadAnnouncement
+          status={documents.status}
+          words={{ loading: copy.loading.title, done: copy.loaded }}
+        />
         {pending ? (
           <form
             method="post"
@@ -156,7 +163,19 @@ export function ReconsentScreen({
             </p>
           </form>
         ) : documents.status === 'loading' ? (
-          <Callout tone="info" role="status" title={copy.loading.title} />
+          <Skeleton className={item}>
+            <div className="flex flex-col gap-1">
+              <p className="text-body">
+                <Bar className="w-32" />
+              </p>
+              <p className="text-label">
+                <Bar className="w-24" />
+              </p>
+            </div>
+            <div className="flex min-h-target-min flex-col justify-center text-body-sm">
+              <Bar className="w-44" />
+            </div>
+          </Skeleton>
         ) : (
           <div className={formStack}>
             <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
@@ -199,7 +218,7 @@ function ConsentItem({
   const { document } = consent;
   const dateId = useId();
   return (
-    <li className="flex flex-col gap-3 rounded-control border border-stroke-subtle bg-layer-default p-4">
+    <li className={item}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <p className="text-body font-medium">{document.title}</p>

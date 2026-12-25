@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { Inbox } from 'lucide-react';
 import { secondaryButton } from '../controls';
 import { EmptyState, LoadStatus, StatusBadge } from '../feedback';
+import { ListSkeleton } from '../list';
 import { loadCopy } from '../model/loadCopy';
 import { inAuthRoot } from './authRootDecorator';
 
@@ -28,9 +29,13 @@ function FeedbackStates() {
           </button>
         }
       />
-      <LoadStatus phase="loading" copy={copy} />
-      <LoadStatus phase="slow" copy={copy} />
-      <LoadStatus phase="unavailable" copy={copy} onRetry={() => {}} />
+      <LoadStatus status="loading" copy={copy}>
+        <ListSkeleton rows={2} meta trailing />
+      </LoadStatus>
+      <LoadStatus status="slow" copy={copy}>
+        <ListSkeleton rows={2} meta trailing />
+      </LoadStatus>
+      <LoadStatus status="unavailable" copy={copy} onRetry={() => {}} />
     </div>
   );
 }
@@ -43,7 +48,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '운영 화면이 함께 쓰는 상태 조각: 줄 끝 상태 낱말(색은 낱말에 더할 뿐 대신하지 않음), 빈 목록(아이콘·한 줄·다음 행동), 읽기의 세 상태(읽는 중, 오래 걸림, 실패와 다시 불러오기).',
+          '운영 화면이 함께 쓰는 상태 조각: 줄 끝 상태 낱말(색은 낱말에 더할 뿐 대신하지 않음), 빈 목록(아이콘·한 줄·다음 행동), 읽기의 세 상태(읽는 중의 자리, 그 위의 오래 걸림 안내, 실패와 다시 불러오기). 읽는 중의 자리는 0.3초 뒤에 보입니다.',
       },
     },
   },

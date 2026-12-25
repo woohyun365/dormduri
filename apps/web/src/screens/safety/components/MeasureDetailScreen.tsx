@@ -4,8 +4,9 @@ import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { LoadStatus, StatusBadge } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
+import { isReading } from '@/screens/ui/model/loadState';
 import { appealPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
+import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { measureAppealKind } from '../model/safetyAnswers';
 import {
   closureLine,
@@ -15,7 +16,7 @@ import {
   recordsCopy,
 } from '../model/safetyCopy';
 import type { MeasureDetail, RecordRead } from '../model/safetyRows';
-import { AppealPart, Facts, RecordMissing } from './RecordParts';
+import { AppealPart, Facts, FactsReading, RecordMissing } from './RecordParts';
 import { measurePeriod, measureState } from './RecordsScreen';
 
 // One measure on the member (/account/records/measures/[id], Owner OUX-Q27), where its row and its notification open.
@@ -44,7 +45,7 @@ export function MeasureDetailScreen({
       current="records"
       viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={{ href: serviceRoute(servicePaths.records), label: copy.back }}
+      back={[crumbs.me, { href: serviceRoute(servicePaths.records), label: copy.back }]}
       palette={palette}
       title={
         detail
@@ -53,6 +54,7 @@ export function MeasureDetailScreen({
             ? copy.missing.title
             : copy.name
       }
+      reading={isReading(measure.status)}
       description={
         detail ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -66,10 +68,17 @@ export function MeasureDetailScreen({
     >
       {measure.status === 'missing' ? (
         <RecordMissing copy={copy.missing} />
-      ) : measure.status !== 'ready' ? (
-        <LoadStatus phase={measure.status} copy={copy.load} onRetry={onRetry} />
       ) : (
-        <Parts measure={measure.value} />
+        <>
+          <LoadStatus status={measure.status} copy={copy.load} onRetry={onRetry}>
+            <PageSection title={copy.content}>
+              <FactsReading
+                labels={[copy.reason, copy.scope, copy.period, copy.season, copy.basis]}
+              />
+            </PageSection>
+          </LoadStatus>
+          {measure.status === 'ready' ? <Parts measure={measure.value} /> : null}
+        </>
       )}
     </ActivityPage>
   );

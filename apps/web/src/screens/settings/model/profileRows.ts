@@ -57,8 +57,9 @@ function blockNote(block: AcademicEditBlock): string {
 // The page's sections: the name others see (the nickname, its own page), then the school and basic values. Campus
 // changes only on the operator's side (PM-R32) and gender has no page to change it, so both point to the help center;
 // college and birth year open their correction page while the
-// policy allows it (PM-R50~R54) and otherwise say why not. The season profile is not here (Owner 2026-12-16).
-export function profileSections(account: ProfileAccount): readonly ProfileSection[] {
+// policy allows it (PM-R50~R54) and otherwise say why not. The season profile is not here (Owner 2026-12-16). While the
+// account is read (null) the rows keep the places of their values and of what depends on them.
+export function profileSections(account: ProfileAccount | null): readonly ProfileSection[] {
   const { rows, sections, notes } = profileCopy;
   return [
     {
@@ -69,8 +70,8 @@ export function profileSections(account: ProfileAccount): readonly ProfileSectio
           key: 'nickname',
           label: rows.nickname,
           href: mePaths.nickname,
-          value: account.nickname,
-          note: nicknameNote(account.nicknameLock),
+          value: account && account.nickname,
+          note: account && nicknameNote(account.nicknameLock),
         },
       ],
     },
@@ -78,21 +79,34 @@ export function profileSections(account: ProfileAccount): readonly ProfileSectio
       key: 'academic',
       heading: sections.academic,
       rows: [
-        { key: 'campus', label: rows.campus, value: account.campus, note: notes.askSupport },
-        { key: 'gender', label: rows.gender, value: account.gender, note: notes.askSupport },
+        {
+          key: 'campus',
+          label: rows.campus,
+          value: account && account.campus,
+          note: notes.askSupport,
+        },
+        {
+          key: 'gender',
+          label: rows.gender,
+          value: account && account.gender,
+          note: notes.askSupport,
+        },
         {
           key: 'college',
           label: rows.college,
-          href: account.collegeBlock ? undefined : mePaths.college,
-          value: account.college,
-          note: account.collegeBlock ? blockNote(account.collegeBlock) : notes.collegeOpen,
+          href: !account || account.collegeBlock ? undefined : mePaths.college,
+          value: account && account.college,
+          note:
+            account && (account.collegeBlock ? blockNote(account.collegeBlock) : notes.collegeOpen),
         },
         {
           key: 'birthYear',
           label: rows.birthYear,
-          href: account.birthYearBlock ? undefined : mePaths.birthYear,
-          value: birthYearText(account.birthYear),
-          note: account.birthYearBlock ? blockNote(account.birthYearBlock) : notes.birthYearOpen,
+          href: !account || account.birthYearBlock ? undefined : mePaths.birthYear,
+          value: account && birthYearText(account.birthYear),
+          note:
+            account &&
+            (account.birthYearBlock ? blockNote(account.birthYearBlock) : notes.birthYearOpen),
         },
       ],
     },

@@ -43,11 +43,28 @@ describe('SettingsPageClient', () => {
   });
 
   it('shows the login address once it is read', async () => {
-    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [ok(makeCurrentUser())] });
+    let answer = (_reply: ReturnType<typeof ok>) => {};
+    const pending = new Promise<ReturnType<typeof ok>>((resolve) => {
+      answer = resolve;
+    });
+    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [pending] });
     render(<SettingsPageClient />);
 
-    expect(screen.getByText('계정 정보를 불러오고 있어요.')).toBeInTheDocument();
+    // A quick read is not told about; one that takes a while is, and its end too.
+    const loading = '계정 정보를 불러오고 있어요.';
+    expect(screen.queryByText(loading)).toBeNull();
+    expect(await screen.findByText(loading)).toBeInTheDocument();
+    answer(ok(makeCurrentUser()));
     expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+    expect(screen.queryByText(loading)).toBeNull();
+    expect(screen.getByText('계정 정보를 불러왔어요.')).toBeInTheDocument();
+  });
+
+  it('says nothing of a read that ends at once', async () => {
+    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [ok(makeCurrentUser())] });
+    render(<SettingsPageClient />);
+    expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+    expect(screen.queryByText(/불러(오고 있어요|왔어요)/)).toBeNull();
   });
 
   it('sends a visitor who is not signed in to the login that comes back here and reads nothing', () => {

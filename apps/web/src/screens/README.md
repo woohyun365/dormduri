@@ -75,6 +75,33 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 칠합니다(`@/screens/ui/frame/pageBackdrop`). 404 화면은 모든 page에 실려 client code를 두지 않고, 오류 화면도 모든 page와 함께
 내려받아 code를 늘리지 않기 때문입니다. 높이와 줄바꿈은 위와 같습니다.
 
+## 불러오는 동안
+
+자료를 읽는 화면은 스켈레톤을 씁니다([fe.ds.loading-skeleton](../../../../docs/architecture/decisions/fe.md#fedsloading-skeleton)). 단추를
+누른 뒤의 처리 중 표시는 그 단추가 하고, 여기에 들지 않습니다.
+
+- 아는 글은 바로: 제목, 줄 이름, 단추, 탭은 처음부터 그립니다. 읽어 와야 하는 값만 자리로 둡니다. 제목도 읽어 와야 하면 frame의
+  `reading`에 화면 종류 이름을 제목으로 넘깁니다.
+- 자리: `@/screens/ui/feedback`의 `Bar`(글 한 줄. 높이는 그 글의 줄 높이)와 `Skeleton`(여러 줄을 묶고 화면 읽기 프로그램에서 숨김),
+  목록은 `@/screens/ui/list`의 `ListSkeleton`입니다. 올 내용과 같은 칸·간격으로 두어 내용이 와도 화면이 밀리지 않게 합니다. 줄 수를
+  알면(기록 수) 그만큼, 모르면 첫 화면을 채울 만큼 둡니다.
+- 시간: 0.3초 뒤에 나타나는 것은 `skeleton`·`skeleton-bar` utility가 정하므로 화면이 timer를 두지 않습니다. 답을 그리는 쪽은
+  `src/hooks/skeletonRest.ts`의 `afterSkeleton`을 거쳐, 이미 보인 자리를 0.3초는 남깁니다. `usePageRead`를 쓰면 이미 들어 있습니다.
+- 알림: `LoadStatus`가 읽는 중·끝남(0.3초를 넘긴 읽기만), 5초를 넘긴 읽기, 실패와 다시 시도를 맡습니다. 스켈레톤은 그 children입니다.
+  문구는 `model/`의 `LoadCopy`이고 `loading`과 `done`은 화면 읽기 프로그램만 읽습니다.
+- 같은 자리의 다른 자료: 주소의 조건만 바뀌는 목록(공지 종류)은 `key`로 화면을 새로 만들지 않습니다. `usePageRead`의 `stale`을 `LoadStatus`의
+  `changing`과 목록의 `aria-busy`에 넘기면 앞 목록이 남고, 오래 걸릴 때만 `dim-late`로 옅어집니다.
+- 동작 줄이기: 나타나는 0.18초만 0이 되고 0.3초 기다림은 그대로입니다. 기다림은 움직임이 아니라 깜빡임을 막는 시간이기 때문입니다.
+- story: 읽는 중, 5초를 넘김, 실패, 빈 목록을 둡니다.
+
+## 뒤로 가기
+
+- 윗 화면이 있으면 제목 위 한 줄 경로(`ServicePage`의 `back={[…]}`, `ui/nav`의 `crumbs`)입니다('설정 › 서비스 정보 ›', 모든 폭). 화면 이름만 넣고 회원이
+  쓴 제목은 넣지 않아 한 줄을 넘지 않습니다. 이 화면의 이름은 넣지 않습니다. 바로 아래 제목이 그것입니다.
+- 윗 화면이 하나로 정해지지 않으면(약관·처리방침, 공지·알림·고객센터 첫 화면) 제목 앞 화살표(`back`, `BackButton`)이고 방문 기록을 되돌립니다.
+- 윗 화면으로 가는 link는 `UpLink`입니다. 바로 앞 기록이 그 화면이면 기록을 되돌리고, 아니면 지금 항목을 바꿉니다. 새 항목을 쌓지 않으므로
+  브라우저의 뒤로 가기가 떠난 화면으로 돌아가지 않습니다(`ui/model/stepsUp.ts`). 새 탭과 키보드는 link 그대로입니다.
+
 ## Storybook과 검토
 
 새 화면은 Storybook에서 만들고 검토합니다. story는 [Storybook story 검사](../../e2e/README.md)의 렌더·axe 대상입니다.

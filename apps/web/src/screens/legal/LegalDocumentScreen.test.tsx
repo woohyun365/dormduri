@@ -694,7 +694,7 @@ describe('legal document screen', () => {
     expect(terms).not.toHaveAttribute('aria-current');
   });
 
-  it('puts the header controls in the order they are seen: logo, the documents, back (WCAG 2.4.3)', () => {
+  it('puts the header controls in the order they are seen: logo, the documents, and back before the title (WCAG 2.4.3)', () => {
     renderScreen();
     const header = screen
       .getByRole('link', { name: legalScreenCopy.homeLabel })
@@ -709,8 +709,10 @@ describe('legal document screen', () => {
       legalScreenCopy.homeLabel,
       legalDocumentNames[TERMS],
       legalDocumentNames[PRIVACY],
-      legalScreenCopy.backLabel,
     ]);
+    const back = screen.getByRole('button', { name: legalScreenCopy.backLabel });
+    expect(follows(header, back)).toBe(true);
+    expect(back.nextElementSibling).toBe(screen.getByRole('heading', { level: 1 }));
   });
 
   it('lists a sentence the change summary repeats as its own item, without a key warning', () => {

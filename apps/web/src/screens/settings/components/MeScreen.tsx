@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { LoadStatus } from '@/screens/ui/feedback';
+import { Bar, LoadStatus } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
@@ -41,8 +41,8 @@ const icons: Readonly<Record<MeRowKey, LucideIcon>> = {
 // The member's own hub (/me) the bar's person icon opens before the gear (Owner 2026-12-16): the profile on top as the
 // one way in to it, then the activity pages with the data request beside the help center, and the safety
 // pages with the blocks (closer to the profile and the activity than to the settings). The notifications and
-// the help center keep their bar icons too. Only the profile card waits for the read: while it runs or after it failed
-// its status stands in the card's place and every row still opens its page.
+// the help center keep their bar icons too. Only the profile card waits for the read, with the places of its words;
+// after a read that failed its status stands in the card's place and every row still opens its page.
 export function MeScreen({
   me,
   rows = openMeRows,
@@ -65,10 +65,9 @@ export function MeScreen({
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="me" />}
       title={meCopy.title}
     >
-      {me.status === 'ready' ? (
-        <ProfileCard me={me.value} />
-      ) : (
-        <LoadStatus phase={me.status} copy={meCopy.load} onRetry={onRetry} />
+      <LoadStatus status={me.status} copy={meCopy.load} onRetry={onRetry} />
+      {me.status === 'unavailable' ? null : (
+        <ProfileCard me={me.status === 'ready' ? me.value : null} />
       )}
       {meSections(rows).map((section) => (
         <section
@@ -100,7 +99,8 @@ export function MeScreen({
   );
 }
 
-function ProfileCard({ me }: { me: MeSummary }) {
+// The card opens the profile from the start; the member's own words in it come with the read.
+function ProfileCard({ me }: { me: MeSummary | null }) {
   return (
     <Link
       href={mePaths.profile}
@@ -110,12 +110,14 @@ function ProfileCard({ me }: { me: MeSummary }) {
         aria-hidden="true"
         className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand-weak text-title-3 font-bold text-fg-brand"
       >
-        {me.nickname.slice(0, 1)}
+        {me?.nickname.slice(0, 1)}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-title-3 font-bold break-all">{me.nickname}</span>
+        <span className="text-title-3 font-bold break-all">
+          {me ? me.nickname : <Bar className="w-28" />}
+        </span>
         <span className="text-body-sm text-fg-muted">
-          {me.campus} · {me.college}
+          {me ? `${me.campus} · ${me.college}` : <Bar className="w-40" />}
         </span>
         <span className="text-body-sm font-medium text-fg-brand">{meCopy.profileLink}</span>
       </span>

@@ -11,11 +11,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { primaryButton } from '@/screens/ui/controls/buttons';
-import { LoadStatus, StatusBadge, type BadgeTone } from '@/screens/ui/feedback';
+import { Bar, LoadStatus, StatusBadge, type BadgeTone } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
+import { isReading, type LoadState } from '@/screens/ui/model/loadState';
 import {
   appealPath,
   inquiryPath,
@@ -28,7 +28,7 @@ import { restrictedCopy as copy } from '../model/restrictedCopy';
 import type { Restriction, RestrictionAppealState, RestrictionSummary } from '../model/restriction';
 import { measureLabels, measureReasonLabels } from '../model/safetyCopy';
 import type { MeasureRow } from '../model/safetyRows';
-import { AppealTakesNone, Facts } from './RecordParts';
+import { AppealTakesNone, Facts, FactsReading } from './RecordParts';
 
 const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }> = {
   reviewing: { tone: 'brand', label: copy.appeal.reviewingBadge },
@@ -65,6 +65,7 @@ export function RestrictedScreen({
       back={false}
       palette={palette}
       title={shown ? words.title : copy.loadingTitle}
+      reading={!shown && isReading(restriction.status)}
       description={
         shown ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -78,7 +79,13 @@ export function RestrictedScreen({
         ) : undefined
       }
     >
-      {shown ? <p className="text-body-sm break-keep text-fg-muted">{words.detail}</p> : null}
+      {shown ? (
+        <p className="text-body-sm break-keep text-fg-muted">{words.detail}</p>
+      ) : isReading(restriction.status) ? (
+        <div className="text-body-sm">
+          <Bar className="w-72" />
+        </div>
+      ) : null}
       {measure ? (
         <>
           <Measure measure={measure} />
@@ -88,10 +95,28 @@ export function RestrictedScreen({
       ) : restriction.status === 'ready' ? (
         <FormMessage detail={copy.unknown.detail}>{copy.unknown.title}</FormMessage>
       ) : (
-        <LoadStatus phase={restriction.status} copy={copy.load} onRetry={onRetry} />
+        <LoadStatus status={restriction.status} copy={copy.load} onRetry={onRetry}>
+          <MeasureReading banned={banned} />
+        </LoadStatus>
       )}
       {shown ? <Ways /> : null}
     </RestrictedPage>
+  );
+}
+
+// The measure and its appeal while they are read: the parts' names, and the places of what they say.
+function MeasureReading({ banned }: { banned: boolean }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <PageSection title={copy.content}>
+        <FactsReading
+          labels={[copy.kind, copy.reason, copy.start, ...(banned ? [] : [copy.end]), copy.basis]}
+        />
+      </PageSection>
+      <PageSection title={copy.appeal.title}>
+        <ListSkeleton rows={1} icon={MessageSquareText} meta trailing />
+      </PageSection>
+    </div>
   );
 }
 

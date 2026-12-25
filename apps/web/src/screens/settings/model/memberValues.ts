@@ -56,12 +56,13 @@ export function collegeName(campus: Campus, code: CollegeCode): string {
   return getCollegeCatalog(campus).find((college) => college.code === code)?.nameKo ?? code;
 }
 
-/** The hub's values; the recovery address comes from its own read, and is left out until that gives it. */
+/** The hub's values; the recovery address comes from its own read, and is left out when that failed. */
 export function toSettingsAccount(
   { user }: CurrentUserResponse,
-  recovery?: RecoveryEmailStatusResponse,
+  recovery?: RecoveryEmailStatusResponse | 'reading',
 ): SettingsAccount {
   if (!recovery) return { email: user.email };
+  if (recovery === 'reading') return { email: user.email, recoveryEmail: recovery };
   return {
     email: user.email,
     recoveryEmail:

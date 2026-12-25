@@ -108,6 +108,48 @@ export const privacyComparison = required(
   'privacy policy comparison',
 );
 
+// Six versions, the dates a sample: the one in force shows only the version before it at its end, and the page of all
+// versions lists the rest.
+const manyVersionKeys = [
+  '2026-12-26',
+  '2026-12-24',
+  '2026-12-16',
+  '2026-12-14',
+  '2026-11-20',
+  '2026-06-22',
+] as const;
+export function privacyManyVersionsPage(
+  viewingKey: (typeof manyVersionKeys)[number] = manyVersionKeys[0],
+): LegalDocumentPageResponse {
+  const versions = manyVersionKeys.map((versionKey, index) => {
+    const next = manyVersionKeys[index - 1];
+    return {
+      ...summaryOf(privacyCurrent.viewing),
+      versionKey,
+      status: next ? ('previous' as const) : ('current' as const),
+      appliesFrom: versionKey,
+      appliesUntil: next ? dayBefore(next) : null,
+    };
+  });
+  const viewed = required(
+    versions.find(({ versionKey }) => versionKey === viewingKey) ?? null,
+    'version to view',
+  );
+  const { status, appliesFrom, appliesUntil } = viewed;
+  return page({
+    ...privacyCurrent,
+    viewing: {
+      ...privacyCurrent.viewing,
+      versionKey: viewingKey,
+      effectiveAt: `${viewingKey}T00:00:00.000Z`,
+      status,
+      appliesFrom,
+      appliesUntil,
+    },
+    versions,
+  });
+}
+
 export const privacyPreviousPage = privacyPrevious;
 export const privacyPreviousComparison = required(
   seedLegalVersionComparison(PRIVACY, privacyPrevious.viewing.versionKey),

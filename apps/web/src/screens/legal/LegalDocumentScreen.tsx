@@ -3,11 +3,11 @@ import { controlButton, quietButton } from '@/screens/ui/controls/buttons';
 import {
   isPublicLegalDocumentKind,
   legalDocumentPaths,
+  legalVersionListPaths,
   type PublicLegalDocumentKind,
 } from '@/screens/ui/model/legalAddress';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import {
-  formatLegalCheckedAt,
   legalComparisonHeadingId,
   toLegalComparisonView,
   toLegalDocumentView,
@@ -24,7 +24,9 @@ import {
 import { DocumentBody } from './components/DocumentBody';
 import { DocumentIntro } from './components/DocumentIntro';
 import { InitialHashJump } from './components/InitialHashJump';
+import { LastSuccessNotice } from './components/LastSuccessNotice';
 import { LegalFrame } from './components/LegalFrame';
+import { LegalTitle } from './components/LegalTitle';
 import { Notice } from './components/Notice';
 import { TocFolded, TocRail } from './components/Toc';
 import { VersionComparison } from './components/VersionComparison';
@@ -125,13 +127,7 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
                   <PageNotice key={notice.kind} notice={notice} name={name} />
                 ))}
                 {source.kind === 'last-success' && (
-                  <Notice label={legalScreenCopy.noticeLabel.INFO} role="status">
-                    {legalScreenCopy.lastSuccessNotice}
-                    <span className="mt-1 block">
-                      <strong className="mr-2 font-bold">{legalScreenCopy.checkedAtLabel}</strong>
-                      {formatLegalCheckedAt(source.checkedAt)}
-                    </span>
-                  </Notice>
+                  <LastSuccessNotice checkedAt={source.checkedAt} />
                 )}
               </div>
             )}
@@ -155,7 +151,11 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
             <DocumentBody blocks={view.blocks} />
             {comparisonView && <VersionComparison view={comparisonView} />}
             {rows.length > 0 && (
-              <VersionHistory rows={rows} comparisonShown={comparisonView !== undefined} />
+              <VersionHistory
+                rows={rows}
+                comparisonShown={comparisonView !== undefined}
+                listHref={legalVersionListPaths[kind]}
+              />
             )}
           </div>
         </article>
@@ -186,7 +186,7 @@ function LegalMessageScreen({
     <LegalFrame className="flex min-h-screen flex-col">
       <LegalShellHeader current={kind} />
       <main className="mx-auto w-full max-w-reading flex-1 px-gutter py-16 lg:py-24">
-        <h1 className="text-title-1 font-bold text-balance break-keep">{title}</h1>
+        <LegalTitle size="message">{title}</LegalTitle>
         <p className="mt-4 text-body text-fg-muted break-keep">{description}</p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
           {/* A plain link: the document page asks the server for the whole page again. */}
@@ -210,14 +210,21 @@ function LegalMessageScreen({
   );
 }
 
-// The document could not be read and no copy is at hand (G-LU7).
-export function LegalUnavailableScreen({ kind }: { kind: PublicLegalDocumentKind }) {
+// The document, or the list of its versions, could not be read and no copy is at hand (G-LU7). Trying again opens the
+// same page.
+export function LegalUnavailableScreen({
+  kind,
+  retryHref = legalDocumentPaths[kind],
+}: {
+  kind: PublicLegalDocumentKind;
+  retryHref?: string;
+}) {
   return (
     <LegalMessageScreen
       kind={kind}
       title={`${legalDocumentNames[kind]}${legalScreenCopy.unavailableTitleSuffix}`}
       description={legalScreenCopy.unavailableDescription}
-      action={{ href: legalDocumentPaths[kind], label: legalScreenCopy.unavailableRetryLabel }}
+      action={{ href: retryHref, label: legalScreenCopy.unavailableRetryLabel }}
       contactLead={legalScreenCopy.contactLead}
     />
   );

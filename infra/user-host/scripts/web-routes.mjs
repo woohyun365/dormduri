@@ -22,7 +22,9 @@ export const WEB_PUBLIC_DIRECTORY = 'apps/web/public';
 export const OPENED_PAGES = Object.freeze([
   '/',
   '/privacy',
+  '/privacy/versions',
   '/terms',
+  '/terms/versions',
   '/account',
   '/account/blocks',
   '/account/delete',

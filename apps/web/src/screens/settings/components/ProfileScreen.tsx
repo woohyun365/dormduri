@@ -4,10 +4,9 @@ import { Callout, type AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
 import { ItemList } from '@/screens/ui/list';
 import type { LoadState } from '@/screens/ui/model/loadState';
-import { ActivityBarLinks } from '@/screens/ui/nav';
+import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 import { profileSections, type ProfileAccount } from '../model/profileRows';
 import { profileCopy } from '../model/settingsCopy';
-import { mePaths } from '../model/settingsPaths';
 import { SettingsItem, SettingsSectionHeading } from './SettingsItem';
 
 // The member's own profile (/me/profile, Owner 2026-12-16: under the member's hub): the
@@ -29,13 +28,14 @@ export function ProfileScreen({
       layout="single"
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
-      back={{ href: mePaths.hub, label: profileCopy.back }}
+      back={[crumbs.me]}
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="me" />}
       title={profileCopy.title}
     >
-      {account.status === 'ready' ? (
+      <LoadStatus status={account.status} copy={profileCopy.load} onRetry={onRetry} />
+      {account.status === 'unavailable' ? null : (
         <>
-          {profileSections(account.value).map((section) => (
+          {profileSections(account.status === 'ready' ? account.value : null).map((section) => (
             <section
               key={section.key}
               aria-labelledby={`profile-${section.key}`}
@@ -53,8 +53,6 @@ export function ProfileScreen({
           ))}
           <Callout tone="info" title={profileCopy.season} />
         </>
-      ) : (
-        <LoadStatus phase={account.status} copy={profileCopy.load} onRetry={onRetry} />
       )}
     </ServicePage>
   );

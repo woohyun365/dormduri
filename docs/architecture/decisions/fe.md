@@ -124,6 +124,7 @@
   route test(`apps/web/src/app/page.test.ts`: `/`는 `@/screens/landing`의 `LandingScreen`만 렌더링,
   `apps/web/src/app/not-found.test.ts`: 없는 주소는 `@/screens/not-found`의 `NotFoundScreen`만 렌더링,
   `apps/web/src/app/legal-routes.test.tsx`: `/privacy`·`/terms`와 그 `not-found.tsx`는 `@/screens/legal`만 import,
+  `apps/web/src/app/legal-version-list-routes.test.tsx`: `/privacy/versions`·`/terms/versions`도 같음,
   `apps/web/src/app/auth-routes.test.ts`: `/login`·`/find-email`·`/signup`·`/password-reset`·`/reconsent`·`/account`·`/account/{password,devices,delete}`는
   `src/auth` controller에 page를 넘기고 그 route 파일과 auth controller는 공개 entry(`@/screens/auth`와 흐름마다 하나인
   `@/screens/auth/{login,find-email,signup,password-reset,reconsent,session-recovery}`, `@/screens/account`와 화면마다 하나인
@@ -144,13 +145,13 @@
   import함(계정·인증 화면의 공개 entry는 위와 같음),
   `apps/web/src/app/error-routes.test.ts`: `error.tsx`·`global-error.tsx`는 화면 계층에서 `@/screens/error`만 import하고 그
   `ErrorScreen`을 렌더링)와 리뷰가 확인한다([새 화면 계층 import 규칙](../../../apps/web/src/screens/README.md#import-규칙))
-- 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, `/login`, `/find-email`, `/signup`, `/password-reset`,
+- 근거: 새 화면 계층을 쓰는 route는 `/`, 없는 주소(`app/not-found.tsx`), `/privacy`, `/terms`, 그 판 목록 둘(`/privacy/versions`, `/terms/versions`), `/login`, `/find-email`, `/signup`, `/password-reset`,
   `/reconsent`, `/account`, `/account/password`, `/account/devices`, `/account/delete`, 설정·내 정보 아홉(`/settings`, `/settings/recovery-email`, `/settings/about`,
   `/settings/about/licenses`, `/me`, `/me/nickname`, `/me/profile`, `/me/profile/college`, `/me/profile/birth-year`), 고객센터 여섯(`/support`,
   `/support/faq`, `/support/faq/[id]`, `/support/inquiries`, `/support/inquiries/new`, `/support/inquiries/[id]`), 알림함(`/notifications`), 공지
   둘(`/notices`, `/notices/[noticeId]`), 신고·제재 기록과 차단 관리 넷(`/account/records`, `/account/records/reports/[id]`,
-  `/account/records/measures/[id]`, `/account/blocks`), 정지된 회원의 화면 둘(`/restricted`, `/restricted/withdrawal`)과 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 서른아홉이다.
-  모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 두 route는 같은 test 파일 하나가 source 글과 렌더로 본다. Auth·계정·설정·고객센터·알림함·공지·신고 기록·차단 관리 route는
+  `/account/records/measures/[id]`, `/account/blocks`), 정지된 회원의 화면 둘(`/restricted`, `/restricted/withdrawal`)과 오류 화면(`app/error.tsx`·`app/global-error.tsx`) 마흔하나다.
+  모두 공개 entry의 화면을 고르는 짧은 파일이고 Legal 문서 두 route와 판 목록 두 route는 각각 test 파일 하나가 source 글과 렌더로 본다. Auth·계정·설정·고객센터·알림함·공지·신고 기록·차단 관리 route는
   화면 계층 밖 controller(`src/auth`, `src/settings`, `src/support`, `src/notifications`, `src/notices`, `src/safety`)가 session·입력 상태를 정해 화면을 그리고, 그 controller도 lint 블록 밖이라 같은 test가 source
   글로 본다. 인증 화면의 공개 entry는 흐름마다 나눈다: entry 하나이면 세 화면이 모든 인증 화면의 code를 함께 받아 `/login` 첫 script가
   317.0KB였고, 나누면 293.3KB다(gzip, production build, 2026-12-12. 로그인 form은 script가 붙어야 입력을 받는다). 계정 화면의 공개
@@ -318,6 +319,25 @@
 - 재검토 조건: 등장 효과가 LCP·CLS 측정을 나쁘게 할 때, 다른 화면이 새 계층으로 올 때
 - 출처: #671, Owner 확인 2026-10-23·2026-10-26·2026-10-27(글자가 흐림에서 들어오는 지금 화면을 기록에 맞춤). Legal 사례는 #1012, Owner
   확인 2026-11-17. Auth·예외 화면 사례는 #1198, Owner 확인 2026-12-12
+- pack 결정: 없음
+
+#### fe.ds.loading-skeleton
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 화면이 자료를 읽는 동안은 고요한 스켈레톤을 쓴다. 제목·줄 이름·단추처럼 이미 아는 글은 처음부터 보이고, 읽어 와야 하는 값만
+  그 화면의 모양에 맞춘 옅은 자리로 둔다. 자리는 0.3초 뒤에 나타나 0.3초 안에 끝난 읽기에는 아무것도 보이지 않고, 한 번 보이면 적어도 0.3초 머문다. 빛이
+  흐르거나 깜빡이는 움직임은 없다. 같은 자리의 다른 자료를 읽을 때(공지 종류)는 앞 목록을 두고 바꾼다. 화면 읽기 프로그램에는 0.3초를
+  넘긴 읽기의 시작과 끝을 글로 알린다. 만드는 방법은 [새 화면 계층](../../../apps/web/src/screens/README.md#불러오는-동안)이 갖는다
+- 예외: 단추를 누른 뒤의 처리 중 표시(그 단추가 말한다), session 확인만 기다리고 그릴 값이 없는 순간, 오류 화면. 실패와 5초를 넘긴 읽기는
+  스켈레톤이 아니라 글과 다시 시도로 알린다
+- 근거: 앞 화면은 읽기가 시작하자마자 '불러오고 있어요' 카드를 그려, 0.1초도 안 걸리는 읽기마다 카드가 깜빡이고 내용이 오면 화면이
+  밀렸다. 읽기가 빠를 때는 표시가 없는 편이 낫고, 느릴 때는 올 내용의 자리를 미리 잡아야 화면이 밀리지 않는다. 비가역이 아니고 부품과 utility revert로
+  되돌린다
+- 기각한 대안: 카드를 늦게만 보이기(느린 읽기에서 내용이 올 때 화면이 여전히 밀린다), 가운데 돌아가는 표시(무엇이 올지 알리지 못하고 화면이 밀린다), 빛이 흐르는
+  스켈레톤(Owner가 고르지 않음. 기다림을 더 눈에 띄게 하고 motion 줄이기에서 따로 멈춰야 한다)
+- 재검토 조건: 화면을 서버에서 자료와 함께 그리게 될 때, 읽기 대부분이 0.3초를 넘을 때
+- 출처: #1528, Owner 확인 2026-12-26
 - pack 결정: 없음
 
 #### fe.ds.anti-slop-review

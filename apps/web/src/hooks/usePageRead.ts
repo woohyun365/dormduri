@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AccountRefusal, AccountResult } from '@/auth/api';
 import type { LoadState } from '@/screens/ui/model/loadState';
+import { afterSkeleton } from './skeletonRest';
 
 /** How long a read runs before the page says the connection is slow. */
 export const SLOW_READ_MS = 5_000;
@@ -15,6 +16,9 @@ export type PageRead<T> =
 // One read of a service page: it starts once `when` holds, says the connection is slow after five seconds, and runs
 // again on `retry`. `onRefused` answers whether it took the refusal (the member was sent away or reads as signed out),
 // and then the state stays. `read` and `onRefused` keep their identity between renders.
+//
+// Another `read` reads another thing in the same place (another kind of a list). What the last one gave stays, marked
+// `stale`, until the new answer comes, fails or runs long; anything but a value makes way for the new read at once.
 export function usePageRead<T>(
   read: (signal: AbortSignal) => Promise<AccountResult<T>>,
   {
@@ -23,25 +27,39 @@ export function usePageRead<T>(
   }: { when?: boolean; onRefused?: (refusal: AccountRefusal) => boolean } = {},
 ) {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<PageRead<T>>({ status: 'loading' });
+  // `from` is the read the state came from.
+  const [held, setHeld] = useState<{ from: typeof read; state: PageRead<T> }>({
+    from: read,
+    state: { status: 'loading' },
+  });
+  const stale = held.from !== read && held.state.status === 'ready';
+  const state: PageRead<T> = held.from === read || stale ? held.state : { status: 'loading' };
 
   useEffect(() => {
     if (!when) return;
     const controller = new AbortController();
+    const settle = (next: PageRead<T>) => setHeld({ from: read, state: next });
     const slow = setTimeout(
-      () => setState((current) => (current.status === 'loading' ? { status: 'slow' } : current)),
+      () =>
+        setHeld((current) =>
+          current.from !== read || current.state.status === 'loading'
+            ? { from: read, state: { status: 'slow' } }
+            : current,
+        ),
       SLOW_READ_MS,
     );
     read(controller.signal)
       .then(
-        (answer) => {
-          if (controller.signal.aborted) return;
-          if (answer.ok) setState({ status: 'ready', value: answer.data });
-          else if (!onRefused?.(answer)) setState({ status: 'unavailable', refusal: answer });
-        },
-        () => {
-          if (!controller.signal.aborted) setState({ status: 'unavailable' });
-        },
+        (answer) =>
+          afterSkeleton(() => {
+            if (controller.signal.aborted) return;
+            if (answer.ok) settle({ status: 'ready', value: answer.data });
+            else if (!onRefused?.(answer)) settle({ status: 'unavailable', refusal: answer });
+          }),
+        () =>
+          afterSkeleton(() => {
+            if (!controller.signal.aborted) settle({ status: 'unavailable' });
+          }),
       )
       .finally(() => clearTimeout(slow));
     return () => {
@@ -51,20 +69,22 @@ export function usePageRead<T>(
   }, [attempt, onRefused, read, when]);
 
   const retry = useCallback(() => {
-    setState({ status: 'loading' });
+    setHeld({ from: read, state: { status: 'loading' } });
     setAttempt((current) => current + 1);
-  }, []);
+  }, [read]);
 
-  /** Puts what an action answered into the value on the page. */
+  /** Puts what an action answered into the value on the page, unless another read has taken its place. */
   const change = useCallback(
     (next: (value: T) => T) =>
-      setState((current) =>
-        current.status === 'ready' ? { status: 'ready', value: next(current.value) } : current,
+      setHeld((current) =>
+        current.from === read && current.state.status === 'ready'
+          ? { from: read, state: { status: 'ready', value: next(current.state.value) } }
+          : current,
       ),
-    [],
+    [read],
   );
 
-  return { state, retry, change };
+  return { state, stale, retry, change };
 }
 
 /** The same phase of a read with the value a screen draws. */

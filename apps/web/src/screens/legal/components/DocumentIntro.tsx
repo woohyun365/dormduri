@@ -7,6 +7,7 @@ import {
 import { legalScreenCopy } from '../model/legalScreenCopy';
 import { DocumentActions } from './DocumentActions';
 import { HeadingLink } from './HeadingLink';
+import { LegalTitle } from './LegalTitle';
 import { Notice } from './Notice';
 
 const comparisonLink =
@@ -51,7 +52,7 @@ function ChangeSummary({ summary, link }: { summary: LegalChangeSummaryView; lin
 
 // Title → introduction → dates and change summary → summary → actions (G-LU2, G-LU3, G-LU5). The one
 // h1 is the document's own title. With a comparison table on the page, the change summary links to it
-// ('달라진 조항 보기', D-LU18).
+// ('변경 내용 보기', D-LU18).
 export function DocumentIntro({
   view,
   intro,
@@ -68,9 +69,7 @@ export function DocumentIntro({
   );
   return (
     <header className="space-y-5">
-      <h1 className="text-title-1 font-bold text-balance break-keep sm:text-display-3">
-        {view.title}
-      </h1>
+      <LegalTitle size="document">{view.title}</LegalTitle>
       <p className="text-body text-fg-muted break-keep">{intro}</p>
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-body-sm">
         <div className="flex gap-2">

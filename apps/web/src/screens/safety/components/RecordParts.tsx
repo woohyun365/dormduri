@@ -1,7 +1,9 @@
 import { MessageSquareText, SearchX } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, StatusBadge } from '@/screens/ui/feedback';
+import { UpLink } from '@/screens/ui/controls/UpLink';
+import { Bar, EmptyState, StatusBadge } from '@/screens/ui/feedback';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
@@ -16,7 +18,7 @@ import { appealCopy } from '../model/safetyCopy';
 import type { AppealLink } from '../model/safetyRows';
 
 /** One line of a record's facts; a muted line says what is not there. */
-export type Fact = { readonly label: string; readonly value: string; readonly muted?: boolean };
+export type Fact = { readonly label: string; readonly value: ReactNode; readonly muted?: boolean };
 
 // A record's facts as a list of labels and values in one panel (the block card's look).
 export function Facts({ facts }: { facts: readonly Fact[] }) {
@@ -31,6 +33,18 @@ export function Facts({ facts }: { facts: readonly Fact[] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** The facts whose names are known while their values are read. */
+export function FactsReading({ labels }: { labels: readonly string[] }) {
+  return (
+    <Facts
+      facts={labels.map((label, at) => ({
+        label,
+        value: <Bar className={at % 2 ? 'w-24' : 'w-40'} />,
+      }))}
+    />
   );
 }
 
@@ -106,9 +120,9 @@ export function RecordMissing({
       title={copy.title}
       description={copy.detail}
       action={
-        <Link href={serviceRoute(servicePaths.records)} className={secondaryButton}>
+        <UpLink href={serviceRoute(servicePaths.records)} className={secondaryButton}>
           {copy.action}
-        </Link>
+        </UpLink>
       }
     />
   );

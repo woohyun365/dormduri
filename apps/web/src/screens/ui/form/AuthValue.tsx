@@ -1,4 +1,5 @@
 import { CircleCheck } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 // A value the screen states, not a field: the address a code was asked for, the verified email. A verified value
 // carries a check and the words beside the label (Owner 2026-12-09); the card stays quiet, so it does not read as a
@@ -9,7 +10,7 @@ export function AuthValue({
   badge,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   badge?: string;
 }) {
   return (

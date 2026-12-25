@@ -174,7 +174,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 
 ### motion
 
-- duration은 `slow`(320ms)·`reveal`(560ms)·`band`(720ms)·`stagger`(80ms)·`settle`(1800ms), easing은 `ease-standard`·
+- duration은 `fade`(180ms)·`fold`(260ms)·`slow`(320ms)·`reveal`(560ms)·`band`(720ms)·`stagger`(80ms)·`settle`(1800ms), easing은 `ease-standard`·
   `ease-emphasized`입니다. duration은 utility가 없는 `:root` 변수라 style·`@utility`에서 `var(--duration-…)`로 읽습니다.
 - 사용자가 motion 줄이기를 켜면 모든 duration이 0ms가 되어 움직임이 바로 끝납니다. section 글자는 스크롤로 들어올 때 흐림에서
   또렷해지고(`reveal-soft`), 처음 그린 화면과 대비 검사는 최종 상태를 봅니다. token 밖 시간의 예외와 이유는 Foundations/Motion이

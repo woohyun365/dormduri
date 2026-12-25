@@ -94,6 +94,8 @@
   --duration-band: 720ms;
   --duration-stagger: 80ms;
   --duration-settle: 1800ms;
+  --duration-fade: 180ms;
+  --duration-fold: 260ms;
 
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
@@ -106,6 +108,8 @@
     --duration-band: 0ms;
     --duration-stagger: 0ms;
     --duration-settle: 0ms;
+    --duration-fade: 0ms;
+    --duration-fold: 0ms;
   }
 }
 

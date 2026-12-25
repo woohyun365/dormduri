@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Bar } from '@/screens/ui/feedback';
 import { ItemRow } from '@/screens/ui/list';
 import { serviceRoute } from '@/screens/ui/nav';
 import type { SettingsRow } from '../model/settingsRows';
@@ -11,7 +12,7 @@ export function SettingsSectionHeading({ id, children }: { id: string; children:
   );
 }
 
-// One row: its name, its value under it when read, and a line about it. Leaving the service is in danger words, as in
+// One row: its name, its value under it or the value's place while it is read, and a line about it. Leaving the service is in danger words, as in
 // the account menu.
 export function SettingsItem({ row }: { row: SettingsRow }) {
   const title =
@@ -20,9 +21,13 @@ export function SettingsItem({ row }: { row: SettingsRow }) {
     row.value !== undefined || row.note !== undefined ? (
       <>
         {row.value !== undefined ? (
-          <span className="block break-all text-fg-neutral">{row.value}</span>
+          <span className="block break-all text-fg-neutral">
+            {row.value ?? <Bar className="w-40" />}
+          </span>
         ) : null}
-        {row.note !== undefined ? <span className="block">{row.note}</span> : null}
+        {row.note !== undefined ? (
+          <span className="block">{row.note ?? <Bar className="w-52" />}</span>
+        ) : null}
       </>
     ) : undefined;
   return row.href === undefined ? (

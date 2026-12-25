@@ -120,6 +120,16 @@ export function toLegalVersionRows(
   }));
 }
 
+// The lines at the document's end: the version in force, the one on screen, the one before that and any
+// announced version. The page of all versions holds the rest (LB-R6).
+export function toLegalNearbyVersionRows(rows: LegalVersionRow[]): LegalVersionRow[] {
+  const viewing = rows.findIndex((row) => row.viewing);
+  return rows.filter(
+    (row, index) =>
+      row.status !== 'previous' || (viewing >= 0 && (index === viewing || index === viewing + 1)),
+  );
+}
+
 function hasEarlierVersion(
   page: LegalDocumentPageResponse,
   version: { appliesFrom: string },

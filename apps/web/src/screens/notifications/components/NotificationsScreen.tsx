@@ -15,7 +15,7 @@ import { quietButton, secondaryButton } from '@/screens/ui/controls/buttons';
 import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow } from '@/screens/ui/list';
+import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
 import { notificationCopy, notificationKindLines, rowMeta } from '../model/notificationCopy';
@@ -62,7 +62,7 @@ export type InboxAnnouncement = { readonly id: string; readonly text: string };
 // for the unread ones, one action that marks them all read, and twenty more at a time (Owner OUX-Q23). The unread tab is
 // a list of its own that the service filters, read when it is opened, and its number is the service's count (the bar's
 // number). A row opens the page of what it is about, or only marks itself read while that page does not exist, and
-// says under itself when the mark failed. A notification that comes while the inbox is open is read out and never takes
+// says under itself when the mark failed. The tabs stand from the start, over the rows' places while they are read. A notification that comes while the inbox is open is read out and never takes
 // the focus.
 export function NotificationsScreen({
   all,
@@ -118,9 +118,9 @@ export function NotificationsScreen({
       <p role="status" className="sr-only">
         {announcement ? <span key={announcement.id}>{announcement.text}</span> : null}
       </p>
-      {all.read.status !== 'ready' ? (
-        <LoadStatus phase={all.read.status} copy={notificationCopy.load} onRetry={all.onRetry} />
-      ) : !listed ? (
+      {all.read.status === 'unavailable' ? (
+        <LoadStatus status="unavailable" copy={notificationCopy.load} onRetry={all.onRetry} />
+      ) : all.read.status === 'ready' && !listed ? (
         <EmptyState
           icon={BellOff}
           title={notificationCopy.empty.title}
@@ -160,13 +160,18 @@ type RowReading = { readFailed?: string; onRead?: (id: string) => void };
 
 function ListPanel({ list, ...reading }: { list: InboxList } & RowReading) {
   const { read, more, onMore, onRetry } = list;
-  if (read.status !== 'ready') {
-    return <LoadStatus phase={read.status} copy={notificationCopy.load} onRetry={onRetry} />;
-  }
-  if (read.value.rows.length === 0) {
-    return <EmptyState icon={BellOff} title={notificationCopy.emptyUnread.title} />;
-  }
-  return <Pages page={read.value} more={more} onMore={onMore} {...reading} />;
+  return (
+    <>
+      <LoadStatus status={read.status} copy={notificationCopy.load} onRetry={onRetry}>
+        <ListSkeleton icon={Bell} heading rows={5} meta />
+      </LoadStatus>
+      {read.status !== 'ready' ? null : read.value.rows.length === 0 ? (
+        <EmptyState icon={BellOff} title={notificationCopy.emptyUnread.title} />
+      ) : (
+        <Pages page={read.value} more={more} onMore={onMore} {...reading} />
+      )}
+    </>
+  );
 }
 
 // The more button goes away with the last page, so the first row the next page brought takes the focus. A row that

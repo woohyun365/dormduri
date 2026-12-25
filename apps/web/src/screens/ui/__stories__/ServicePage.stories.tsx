@@ -42,7 +42,7 @@ function Frame({ signedIn, revision, notice, pane, palette = 'dark' }: FrameProp
       homeHref="/"
       title={pane ? '1월 정기 점검 안내' : '공지'}
       description={pane ? undefined : '서비스 소식과 점검 일정을 알려 드려요.'}
-      back={pane ? { href: '/notices', label: '공지 목록' } : true}
+      back={pane ? [{ href: '/notices', label: '공지사항' }] : true}
       aboveBar={
         revision ? (width) => <RevisionNoticeBand lines={lines} inner={band(width)} /> : undefined
       }
@@ -87,7 +87,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '운영 화면의 골격 A(Owner OUX-Q10). 회원은 lg부터 왼쪽 활동 메뉴와 막대의 알림·고객센터 icon, lg 아래는 뒤로 가기를 둡니다. 로그인하지 않은 사람은 한 칸과 이 화면으로 돌아오는 로그인 link를 둡니다. 막대 위에는 도착 화면과 같은 개정 예고 띠, 막대 아래에는 서비스 공지 띠 자리가 있고 둘 다 본문 칸 폭을 따릅니다. 상세 화면은 2xl부터 속한 목록을 옆에 둡니다(Owner OUX-Q16).',
+          '운영 화면의 골격 A(Owner OUX-Q10). 회원은 lg부터 왼쪽 활동 메뉴와 막대의 알림·고객센터 icon을 둡니다. 제목 위에는 윗 화면까지의 경로가, 윗 화면이 없으면 제목 앞에 뒤로 가기 화살표가 섭니다(Owner 2026-12-26). 로그인하지 않은 사람은 한 칸과 이 화면으로 돌아오는 로그인 link를 둡니다. 막대 위에는 도착 화면과 같은 개정 예고 띠, 막대 아래에는 서비스 공지 띠 자리가 있고 둘 다 본문 칸 폭을 따릅니다. 상세 화면은 2xl부터 속한 목록을 옆에 둡니다(Owner OUX-Q16).',
       },
     },
   },
