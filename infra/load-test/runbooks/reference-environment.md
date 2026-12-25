@@ -22,8 +22,9 @@
 ## 기록 규칙
 
 화면에 나온 account ID, IP 주소, endpoint, instance ID, ARN, secret은 기록·PR·이슈에 적지 않습니다. 이 문서의 script는 이 값을 화면에
-내지 않지만 console과 묶음의 출력(Outputs)에는 보입니다. 기록에는 회차 id, 만든·지운 시각, 단계별 `ok`·`FAILED` 줄, 판정 줄만 남깁니다.
-표본 파일을 저장소에 옮기기 전에 IPv4, 숫자 12자리, `arn:aws:`가 없는지 찾습니다.
+내지 않지만 console과 묶음의 출력(Outputs)에는 보입니다. 기록에는 회차 id, 만든·지운 시각, 잰 판의 commit과
+image digest, 단계별 `ok`·`FAILED` 줄, 판정 줄만 남깁니다. 표본 파일을 저장소에 옮기기 전에 IPv4, 숫자 12자리,
+`arn:aws:`가 없는지 찾습니다.
 
 ## 1. 만들기 전 확인(Owner)
 
@@ -67,8 +68,8 @@ Region은 모두 **아시아 태평양(서울) ap-northeast-2**입니다.
 
 5. 옵션 화면의 **스택 실패 옵션(Stack failure options)**은 **모든 스택 리소스 롤백(Roll back all stack resources)**으로 둡니다. 태그에
    키 `dormduri-load-test`, 값에 회차 id를 하나 더합니다.
-6. 마지막 화면에서 "사용자 지정 이름을 가진 IAM 리소스를 생성할 수 있음"에 표시하고 **전송(Submit)**을 누릅니다. 이름이 정해진 role
-   하나를 만들기 때문입니다.
+6. `Scope`가 `all`이면 [운영 배포를 막는 구간](#운영-배포를-막는-구간)의 1번을 먼저 합니다. 마지막 화면에서 "사용자 지정 이름을 가진
+   IAM 리소스를 생성할 수 있음"에 표시하고 **전송(Submit)**을 누릅니다. 이름이 정해진 role 하나를 만들기 때문입니다.
 7. 만든 시각을 UTC로 장부에 적습니다. 요금은 이때부터 셉니다. `Scope`가 `host`면 `hostCreatedAt`에 적고 `createdAt`은 `null`로 두며,
    그때부터 32시간 뒤를 지우기 알림으로 달력에 넣습니다. `all`이면 `createdAt`에 적습니다.
 
@@ -84,10 +85,12 @@ Region은 모두 **아시아 태평양(서울) ap-northeast-2**입니다.
    AWS_PROFILE=<관리 profile> node infra/load-test/scripts/account-checks.mjs host-burst --run <회차 id>
    ```
 
-   `HOST_BURST enough …`일 때만 이어 갑니다. `short`나 `unknown`이면 바꾸지 않고, 32시간 안에 채워지지 않으면 지웁니다.
+   `HOST_BURST enough …`일 때만 이어 갑니다. `short`나 `unknown`이면 바꾸지 않습니다. `the metric could not be read`면 login과 회차 id를
+   보고 다시 읽습니다. 참조 host는 만든 지 31시간에 멈추므로, 20시간이 지나 바꾸면 전체를 쓸 시간이 11시간보다 짧아집니다. 남은
+   시간에 시험을 끝낼 수 없으면 바꾸지 않고 지웁니다.
 
-2. **CloudFormation > 스택**에서 이 회차의 스택을 고르고 **업데이트(Update)**를 누릅니다. **기존 템플릿 사용(Use existing template)**을
-   고릅니다.
+2. [운영 배포를 막는 구간](#운영-배포를-막는-구간)의 1번을 합니다. 이어 **CloudFormation > 스택**에서 이 회차의 스택을 고르고
+   **업데이트(Update)**를 누릅니다. **기존 템플릿 사용(Use existing template)**을 고릅니다.
 3. `Scope`만 `all`로 바꾸고 나머지 파라미터는 그대로 둡니다. IAM 표시는 만들 때와 같습니다.
 4. 마지막 화면의 변경 사항에 `ReferenceHost`가 없는지 봅니다. 있으면 채운 burst를 잃을 수 있으므로 전송하지 않습니다.
 5. 전송한 시각을 UTC로 장부의 `createdAt`에 적습니다. 12시간과 부하 실행기의 `--created-at`은 이 시각부터 셉니다.
@@ -100,6 +103,18 @@ Region은 모두 **아시아 태평양(서울) ap-northeast-2**입니다.
 1. **이벤트(Events)**에서 처음 실패한 resource의 종류와 이유를 적습니다(식별자는 뺍니다).
 2. 상태가 `ROLLBACK_COMPLETE`가 될 때까지 기다렸다가 [6. 지우기](#6-지우기owner)를 그대로 합니다. 실패한 묶음도 지워야 끝납니다.
 3. 주소 묶음 때문이면 같은 가용 영역에 이어진 자리가 있는지 확인하기 전에 다시 만들지 않습니다.
+
+## 운영 배포를 막는 구간
+
+부하는 지금 운영에서 도는 판을 재야 합니다. 전체를 켜기 직전에 재는 판을 정하고, 그때부터 첫 단계를 시작할 때까지(약 1시간 30분)
+운영에 배포하지 않습니다.
+
+1. 전체를 켜기(`Scope`가 `all`인 만들기나 업데이트) 직전에 도는 배포가 없는지 보고, 배포를 맡은 사람에게 막는 구간의 시작을 알립니다.
+   가장 최근 배포 기록의 commit과 digest가 재는 판입니다. `run.env`에 이 판을 적습니다.
+2. 첫 단계를 시작하기 직전에 가장 최근 배포 기록이 `run.env`와 같은지 다시 봅니다. 다르면 시작하지 않고 Owner에게 묻습니다. 준비가
+   끝난 참조 host는 다른 판으로 바꿀 수 없으므로, 새 판을 재려면 묶음을 지우고 새 회차로 합니다.
+3. 첫 단계가 시작되면 막는 구간이 끝났다고 알립니다. 그 뒤의 배포는 막지 않고, 재는 판도 바뀌지 않습니다.
+4. 결과에는 `run.env`의 `LOAD_TEST_PRODUCTION_COMMIT`과 digest 다섯을 잰 판으로 적습니다. 도중에 배포가 있었으면 그 시각도 적습니다.
 
 ## 3. 부하 host 준비
 
@@ -188,6 +203,8 @@ Docker 판입니다. Owner가 확인한 운영 host의 판과 함께 결과에 �
 묶음을 지운 뒤 새 회차로 합니다. 부하 도중이었으면 먼저 부하를 멈춥니다.
 
 ## 부하
+
+첫 단계 전에 [운영 배포를 막는 구간](#운영-배포를-막는-구간)의 2번을 합니다.
 
 단계는 부하 host의 root shell에서 `apps/api/test/stress/reference/run-stage.mjs`로 하나씩 돌립니다. 순서, exit의 뜻, 표를 만드는 법은
 [부하 섞음 README](../../../apps/api/test/stress/reference/README.md#돌리기)에 있습니다. 이 실행기가 표본을 켜고 끄고 메일 수를 대조하므로

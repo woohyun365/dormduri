@@ -84,7 +84,7 @@ export function startProblems({ stage, now, createdAt, burstPercent }) {
   return [
     [
       createdAt <= now && end <= createdAt + MAX_STACK_HOURS * 60 * MINUTE_MS,
-      `the stage would not end within ${MAX_STACK_HOURS} hours of the stack`,
+      `the stage would not end within ${MAX_STACK_HOURS} hours of turning on the whole stack`,
     ],
     [
       burstPercent > needed,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 부하 단계 하나를 시작 확인부터 메일 수 대조까지 돌린다. 부하 host에서 root로 돈다(README.md '돌리기').
-//   run-stage.mjs <단계> --created-at <묶음을 만든 UTC 시각>
+//   run-stage.mjs <단계> --created-at <묶음을 전체로 켠 UTC 시각>
 //   run-stage.mjs <단계> --rehearsal [--users n] [--seconds n] [--scale n] [--accounts n]   local 배선 확인. 판정에 쓰지 않는다
 // 결과는 /opt/dormduri-load-test/results/<번호>-<단계>/에 남는다. exit: 0 끝남, 1 시작하지 않음, 2 단계가 끝까지 가지 않음,
 // 3 메일 수가 다름(회차를 멈춘다).

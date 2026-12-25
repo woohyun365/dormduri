@@ -185,7 +185,7 @@ test('the burst is asked for this run from a five minute boundary', async () => 
   assert.equal(value('--metric-name'), 'BurstCapacityPercentage');
   assert.equal(value('--start-time'), '2026-12-27T23:35:00.000Z');
   const refused = async () => Promise.reject(new Error('AccessDenied'));
-  assert.match(await hostBurst('run001', refused, NOW), /^unknown/u);
+  assert.equal(await hostBurst('run001', refused, NOW), 'unknown (the metric could not be read)');
 });
 
 test('a production database that moved away from the template is named', () => {

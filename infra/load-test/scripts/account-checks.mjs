@@ -107,8 +107,9 @@ export const START_BURST_PERCENT = 55;
 const BURST_STEP_MS = 300_000;
 const BURST_AGE_MS = 20 * 60_000;
 
-/** 가장 최근 burst로 시작할 수 있는지. 값이 없거나 20분보다 오래됐으면 모름이고 통과가 아니다. */
+/** 가장 최근 burst로 시작할 수 있는지. 조회가 실패했거나(null) 값이 없거나 20분보다 오래됐으면 모름이고 통과가 아니다. */
 export function judgeBurst(points, now) {
+  if (points === null) return 'unknown (the metric could not be read)';
   const newest = (points ?? [])
     .map(({ timestamp, average }) => ({ age: now - Date.parse(timestamp), average }))
     .sort((left, right) => left.age - right.age)[0];
@@ -129,7 +130,7 @@ export async function hostBurst(runId, call, now = Date.now()) {
     ...['--metric-name', 'BurstCapacityPercentage', '--unit', 'Percent', '--period', '300'],
     ...['--statistics', 'Average', '--start-time', new Date(start).toISOString()],
     ...['--end-time', new Date(now).toISOString()],
-  ]).catch(() => ({}));
+  ]).catch(() => ({ metricData: null }));
   return judgeBurst(response.metricData, now);
 }
 
