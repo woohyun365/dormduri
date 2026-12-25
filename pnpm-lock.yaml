@@ -250,7 +250,7 @@ overrides:
   prisma>mysql2: 3.27.0
   '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.9
   '@swc/cli>minimatch': 11.0.21
-  '@nestjs/cli>minimatch': 11.0.20
+  '@nestjs/cli>minimatch': 11.0.21
   nx>minimatch: 11.0.20
   '@sentry/bundler-plugins>rollup': '-'
   '@sentry/bundler-plugins>webpack': '-'
@@ -9010,7 +9010,7 @@ snapshots:
       cli-table3: 0.6.5
       commander: 15.1.0
       jsonc-parser: 3.3.1
-      minimatch: 11.0.20
+      minimatch: 11.0.21
       node-emoji: 2.2.0
       ora: 9.4.1
       tsconfig-paths: 4.2.0
@@ -9035,7 +9035,7 @@ snapshots:
       cli-table3: 0.6.5
       commander: 15.1.0
       jsonc-parser: 3.3.1
-      minimatch: 11.0.20
+      minimatch: 11.0.21
       node-emoji: 2.2.0
       ora: 9.4.1
       tsconfig-paths: 4.2.0
