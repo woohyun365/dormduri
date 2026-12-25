@@ -1,5 +1,6 @@
 export { findActiveModerationTerms, type ActiveTermsClient } from './active-terms.js';
 export {
+  closeNicknameReviewAsEnforced,
   countOpenNicknameReviews,
   dismissNicknameReview,
   findNicknameReview,
@@ -8,6 +9,7 @@ export {
   nicknameJudge,
   readNicknameTermList,
   reconcileNicknameReviews,
+  termsFindingNickname,
   type JudgedNickname,
   type NicknameJudge,
   type NicknameReviewClient,

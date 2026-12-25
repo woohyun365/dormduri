@@ -30,6 +30,7 @@
 - `packages/legal`: Legal domain library. `packages/legal/contract`는 Legal contract schema, `packages/legal/util`은 판 계산·대조·digest 순수 규칙
 - `packages/moderation`: 금칙어 domain library. `packages/moderation/util`은 공개 글·닉네임 판정 순수 규칙,
   `packages/moderation/data-access`는 두 API가 함께 쓰는 금칙어 사전과 닉네임 검토 목록
+- `packages/matching`: 매칭 domain library. `packages/matching/data-access`는 백오피스 API가 닉네임을 바꾸거나 되돌릴 때 시즌 프로필과 매칭 기록의 닉네임 사본을 고치는 함수
 - `packages/notifications`: 알림 domain library. `packages/notifications/contract`는 회원 알림함 contract schema,
   `packages/notifications/data-access`는 두 API가 함께 쓰는 알림 writer
 - `packages/support`: 문의 domain library. `packages/support/data-access`는 두 API가 함께 쓰는 문의 상태 규칙과 답변·해결·닫기 함수

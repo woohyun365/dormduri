@@ -47,10 +47,6 @@ describe('display identity nickname audit repository', () => {
       seasonId: null,
       participantId: null,
       seasonProfileSnapshotUpdated: false,
-      reportId: null,
-      moderationCaseId: null,
-      sanctionId: null,
-      approvalReference: null,
       changedAt: NOW,
     });
   });

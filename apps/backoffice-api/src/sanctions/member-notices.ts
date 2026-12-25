@@ -11,6 +11,7 @@ import {
   type NotificationWriteInput,
 } from '@repo/notifications-data-access';
 import { toEnforcementNoticeId, type SanctionKind } from '@repo/safety-util';
+import type { NicknameRestoreOutcome } from '@repo/shared/backoffice';
 import type { BackofficeSettings } from '../platform/config/backoffice-settings.js';
 import {
   splitConnectionUrl,
@@ -59,6 +60,41 @@ export function enforcementLiftedNotice(
     targetId,
     sourceEventKey: notificationSourceEventKeys.enforcementLifted(targetId),
     payload: { enforcement, accountReopened, occurredAt: now.toISOString() },
+  };
+}
+
+/** What the member hears when an operator replaced the nickname: the reason category. The temporary one shows in the app. */
+export function nicknameEnforcedNotice(
+  recipientUserId: string,
+  contentMeasureId: string,
+  { reason, now }: { readonly reason: string; readonly now: Date },
+): MemberNotice {
+  const targetId = toEnforcementNoticeId({ type: 'content-measure', recordId: contentMeasureId });
+  return {
+    kind: 'NICKNAME_ENFORCED',
+    recipientUserId,
+    targetId,
+    sourceEventKey: notificationSourceEventKeys.nicknameEnforced(targetId),
+    payload: { reason, occurredAt: now.toISOString() },
+  };
+}
+
+/** What the member hears when that is taken back, and whether the live nickname went back with it. */
+export function nicknameRestoredNotice(
+  recipientUserId: string,
+  contentMeasureId: string,
+  {
+    nicknameRestore,
+    now,
+  }: { readonly nicknameRestore: NicknameRestoreOutcome; readonly now: Date },
+): MemberNotice {
+  const targetId = toEnforcementNoticeId({ type: 'content-measure', recordId: contentMeasureId });
+  return {
+    kind: 'NICKNAME_RESTORED',
+    recipientUserId,
+    targetId,
+    sourceEventKey: notificationSourceEventKeys.nicknameRestored(targetId),
+    payload: { nickname: nicknameRestore, occurredAt: now.toISOString() },
   };
 }
 

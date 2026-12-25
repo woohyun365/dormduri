@@ -49,11 +49,6 @@ export class ParticipantEnforcementHoldSourceRegistry extends AccountDeletionHol
 }
 
 @Injectable()
-export class NicknameEnforcementHoldSourceRegistry extends AccountDeletionHoldSourceRegistry {
-  readonly reason = 'enforcementRecord';
-}
-
-@Injectable()
 export class MessageEnforcementHoldSourceRegistry extends AccountDeletionHoldSourceRegistry {
   readonly reason = 'enforcementRecord';
 }
@@ -73,7 +68,6 @@ export const ACCOUNT_DELETION_HOLD_SOURCES = [
   OpenAppealHoldSourceRegistry,
   OpenReportHoldSourceRegistry,
   ParticipantEnforcementHoldSourceRegistry,
-  NicknameEnforcementHoldSourceRegistry,
   MessageEnforcementHoldSourceRegistry,
   LedgerEnforcementHoldSourceRegistry,
 ] as const;

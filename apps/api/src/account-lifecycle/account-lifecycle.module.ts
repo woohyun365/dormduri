@@ -20,7 +20,6 @@ import { SignupNicknameValidationQuery } from './registration/signup-nickname-va
 import { SignupSubmissionAdmissionService } from './registration/signup-submission-admission.service.js';
 import { AccountIdentifierSourceRegistration } from './retention/account-identifier-source.registration.js';
 import { AccountLifecycleRetentionTargetRegistration } from './retention/account-lifecycle-retention-targets.js';
-import { NicknameEnforcementHoldSourceRegistration } from './retention/nickname-enforcement-hold-source.registration.js';
 import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.service.js';
 
 // Top account module: signup, account deletion and the synthetic account commands orchestrate the owner modules below it (accounts,
@@ -42,7 +41,6 @@ import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.
     ACCOUNT_DELETION_HOLD_SOURCES_QUERY_PROVIDER,
     AccountDeletionService,
     AccountIdentifierSourceRegistration,
-    NicknameEnforcementHoldSourceRegistration,
     AccountLifecycleRetentionTargetRegistration,
     AuthRegistrationUseCases,
     AuthRegistrationMetricsService,

@@ -18,7 +18,6 @@ import type { AccountDeletionRegistrationBlockSource } from '../ports/account-de
 import type { AccountDeletionSeasonPort } from '../ports/account-deletion-season.port.js';
 import type { AccountDeletionHoldSourcesQuery } from './account-deletion-hold-sources.query.js';
 import {
-  buildAccountDeletionDisplayAuditMetadata,
   buildAccountDeletionRetainedIdentityMetadata,
   buildDeletedDisplayIdentityNormalized,
 } from './account-deletion-deidentification.mapper.js';
@@ -326,7 +325,6 @@ async function applyAccountDeletionTx(
     nextNickname: retained.displayLabel,
     nextNicknameNormalized: buildDeletedDisplayIdentityNormalized(retained),
     changedAt: now,
-    metadata: buildAccountDeletionDisplayAuditMetadata(),
   });
 
   await applyDisplayIdentityDeletionTombstoneTx(tx, {

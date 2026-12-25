@@ -43,6 +43,8 @@ enum AccountChangeEventType {
   ACCOUNT_SUSPENDED
   ACCOUNT_BANNED
   SUSPENSION_ENDED
+  NICKNAME_ENFORCED
+  NICKNAME_RESTORED
 }
 
 enum AccountChangeActorType {
@@ -271,6 +273,7 @@ enum ParticipantVisibilityHoldKind {
 enum ContentMeasureTargetType {
   SEASON_PROFILE_INTRO
   MATCH_REQUEST_NOTE
+  NICKNAME
 }
 
 /// A hidden text ends DELETED or RESTORED and is never hidden again by the same row.
@@ -563,6 +566,8 @@ enum NotificationKind {
   ENFORCEMENT_APPLIED
   PROFILE_FEEDBACK
   ENFORCEMENT_LIFTED
+  NICKNAME_ENFORCED
+  NICKNAME_RESTORED
 }
 
 // Who a notification is from: a member (actorUserId while that account exists), the operators or the service itself.
@@ -825,6 +830,7 @@ enum DisplayIdentityNicknameChangeReason {
   RESERVED_OR_BLOCKED_TERM
   ADMIN_MANUAL
   ACCOUNT_DELETION
+  ENFORCEMENT_LIFTED
 }
 
 enum AcademicIdentityChangeSource {
@@ -1157,11 +1163,9 @@ model UserDisplayIdentityNicknameChangeEvent {
   seasonId                     String?
   participantId                String?
   seasonProfileSnapshotUpdated Boolean                                @default(false)
-  reportId                     String?
-  moderationCaseId             String?
-  sanctionId                   String?
-  approvalReference            String?
-  metadata                     Json?
+  /// The admin audit event and the content measure of a change an operator made (actor ADMIN); null for every other one.
+  operatorAuditEventId         String?
+  contentMeasureId             String?
   changedAt                    DateTime                               @db.Timestamptz(3)
   createdAt                    DateTime                               @default(now()) @db.Timestamptz(3)
   retainedIdentity             RetainedIdentity?                      @relation(fields: [retainedIdentityId], references: [id], onDelete: SetNull)
@@ -1174,9 +1178,6 @@ model UserDisplayIdentityNicknameChangeEvent {
   @@index([retainedIdentityId, changedAt])
   @@index([retainedVaultObjectId])
   @@index([redactedAt])
-  @@index([reportId])
-  @@index([moderationCaseId])
-  @@index([sanctionId])
 }
 
 model UserAcademicIdentityChangeEvent {
@@ -1511,7 +1512,7 @@ model ContentMeasure {
   id                   String                   @id @default(uuid())
   targetUserId         String
   targetType           ContentMeasureTargetType
-  /// The participant id of the intro or the match request id of the note.
+  /// The participant id of the intro, the match request id of the note, or the id of the change that replaced the nickname.
   targetId             String
   seasonId             String?
   status               ContentMeasureStatus     @default(HIDDEN)
@@ -2786,6 +2787,7 @@ enum AdminAuditAction {
   SANCTION_REPLACE
   CONTENT_MEASURE_RESTORE
   USER_WITHDRAWAL_REQUEST
+  USER_NICKNAME_ENFORCE
 }
 
 enum AdminAuditTargetType {

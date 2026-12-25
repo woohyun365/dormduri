@@ -122,9 +122,6 @@ describe('CurrentUserService integration', () => {
       nextNickname: '유저변경',
       nextNicknameNormalized: '유저변경',
       seasonProfileSnapshotUpdated: false,
-      reportId: null,
-      moderationCaseId: null,
-      sanctionId: null,
     });
   });
 
