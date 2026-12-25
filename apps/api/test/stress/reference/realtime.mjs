@@ -34,13 +34,15 @@ const countBy = (events) => {
 
 /** 표본마다 떠 있는 API(container 번호 차례)의 값. */
 const apisOf = ({ api, apis }) => apis ?? [{ container: 1, values: api ?? {} }];
+/** 답한 API만 담는다. 하나라도 답하지 않으면 partial이다(작업을 넘긴 옛 API는 멈출 때까지 지표에 404로 답한다). */
 const withApis = (samples) =>
   samples
     .filter(({ source, error }) => source === 'reference' && !error)
-    .map((sample) => ({
-      at: Date.parse(sample.at),
-      apis: apisOf(sample).filter(({ values }) => Object.keys(values).length),
-    }))
+    .map((sample) => {
+      const all = apisOf(sample);
+      const apis = all.filter(({ values }) => Object.keys(values).length);
+      return { at: Date.parse(sample.at), apis, partial: apis.length < all.length };
+    })
     .filter(({ apis }) => apis.length);
 const containersOf = (samples) =>
   [...new Set(samples.flatMap(({ apis }) => apis.map(({ container }) => container)))].sort(
@@ -154,6 +156,7 @@ function notifiesOf({ before, after }) {
  * 명령의 INSERT는 다른 role의 연결이라 세지 않는다.
  */
 function heldSecondsOf(samples, { before, after }) {
+  if (samples.some(({ partial }) => partial)) return null;
   const isPublisher = (entry) =>
     byRuntime(entry) && entry.query.includes('"NotificationOutboxEvent"');
   const parts = [
@@ -187,7 +190,7 @@ const runtimeRoleMaxOf = (samples) =>
   );
 
 /** 두 API가 함께 있던 동안, 보낼 곳을 바꾸기 전에 열린(옛 API에 남은) 연결로 온 알림과 그 뒤에 열린 연결로 온 알림. */
-function overlapOf({ arrivals, connections }, samples, databases, rollout) {
+function overlapOf({ arrivals, connections }, databases, rollout) {
   const [from, to] = [time(rollout?.switchedAt), time(rollout?.stopStartedAt)];
   if (!from || !to) return null;
   const key = ({ member, connection }) => `${member}/${connection}`;
@@ -202,7 +205,6 @@ function overlapOf({ arrivals, connections }, samples, databases, rollout) {
     seconds: (to - from) / 1_000,
     viaOldApi: delaysOf(during.filter((one) => old.has(key(one)))),
     viaNewApi: delaysOf(during.filter((one) => !old.has(key(one)))),
-    instances: instancesOf(samples.filter(({ at }) => at >= from && at <= to)),
     runtimeRoleMax: runtimeRoleMaxOf(databases.filter(together)),
   };
 }
@@ -279,7 +281,7 @@ export function measureRealtime({
   const samples = withApis(inside);
   const databases = inside.filter(({ source, error }) => source === 'database' && !error);
   const joined = samples
-    .filter(({ at }) => at >= from)
+    .filter(({ at, partial }) => at >= from && !partial)
     .map(({ apis }) =>
       apis.map(({ values }) => seriesValue(values, 'api_realtime_connected_sockets')),
     )
@@ -324,7 +326,7 @@ export function measureRealtime({
     instances: instancesOf(samples),
     recheck: recheckOf(samples),
     heldSeconds: heldSecondsOf(samples, statements),
-    overlap: overlapOf(k6, samples, databases, rollout),
+    overlap: overlapOf(k6, databases, rollout),
     reconnect: reconnectOf(k6, rollout),
   };
 }

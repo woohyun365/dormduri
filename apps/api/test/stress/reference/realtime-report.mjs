@@ -15,14 +15,15 @@ const none = (counts) => (counts === null ? '모름' : countsText(counts) || '�
 const delays = ({ p95Ms, maxMs, late }) =>
   `p95 ${time(p95Ms)}·최대 ${time(maxMs)}, 15초 이상 ${late}건`;
 
-function budgetText({ instances, runtimeRoleMax }) {
+/** pool과 LISTEN은 API가 답한 동안의 값이다. 둘이 함께 있는 동안 옛 API는 답하지 않아 합은 DB의 값만 있다. */
+function budgetText(instances, runtimeRoleMax) {
   const over =
     runtimeRoleMax > RUNTIME_ROLE * instances.length ||
     instances.some(({ poolMax, listenMax }) => poolMax > POOL || listenMax > LISTEN);
   const each = instances.map(
     ({ container, poolMax, listenMax }) => `${container}번 pool ${poolMax}·LISTEN ${listenMax}`,
   );
-  return `${each.join(', ')}, runtime 역할의 연결 합 ${runtimeRoleMax}${over ? ' (예산을 넘음)' : ''}`;
+  return `${each.join(', ')}, 둘이 함께 있던 동안 runtime 역할의 연결 합 ${runtimeRoleMax}${over ? ' (예산을 넘음)' : ''}`;
 }
 
 const connected = ({ connectedAverage, connectedLeast, losses }) =>
@@ -46,11 +47,11 @@ const queued = ({ notifyQueueMax, notifies }) =>
         .map(([name, { calls, totalMs }]) => `${name} ${calls}번(${ms(totalMs)})`)
         .join(', ')}`;
 
-const budget = ({ overlap }) =>
-  overlap?.instances.length === 2 &&
-  overlap.runtimeRoleMax !== null &&
-  overlap.instances.every(({ poolMax, listenMax }) => poolMax !== null && listenMax !== null)
-    ? budgetText(overlap)
+const budget = ({ instances, overlap }) =>
+  instances.length === 2 &&
+  (overlap?.runtimeRoleMax ?? null) !== null &&
+  instances.every(({ poolMax, listenMax }) => poolMax !== null && listenMax !== null)
+    ? budgetText(instances, overlap.runtimeRoleMax)
     : null;
 
 const passedOn = ({ overlap }) =>
@@ -122,6 +123,7 @@ export function realtimeSections(stages) {
     ),
     [
       '- 알림은 참조 host의 명령이 만든다. 신고를 접수하는 요청처럼 사용자 요청이 만드는 몫은 들어 있지 않다.',
+      '- API를 바꾸는 단계에서 옛 API는 작업을 넘긴 뒤 지표를 내지 않는다. 그동안의 연결된 수·닫은 이유·거절·재검증은 빠져 있다.',
       '- 공지가 없는 DB다. 공지 읽기는 API가 30초 동안 다시 쓰는 답을 준다.',
       '- Web이 연결 실패를 알리는 요청은 보내지 않는다.',
       '- 도착 지연은 두 host의 시계로 재므로 시계 차이만큼 다를 수 있다.',

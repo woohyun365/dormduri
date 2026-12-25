@@ -63,7 +63,6 @@ export interface MeasuredRealtime {
     readonly seconds: number;
     readonly viaOldApi: Delays;
     readonly viaNewApi: Delays;
-    readonly instances: readonly Instance[];
     readonly runtimeRoleMax: number | null;
   } | null;
   readonly reconnect: {

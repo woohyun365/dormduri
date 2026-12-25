@@ -28,7 +28,7 @@ const api = (seconds: number, connected: number, more: Record<string, number> = 
 const sample = (seconds: number, ...values: [number, Record<string, number | null>][]) => ({
   source: 'reference',
   at: iso(seconds),
-  api: values[0]?.[1] ?? {},
+  api: values.find(([, own]) => Object.keys(own).length)?.[1] ?? {},
   apis: values.map(([container, own]) => ({ container, values: own })),
 });
 const every5 = (from: number, to: number) =>
@@ -312,7 +312,8 @@ describe('API가 둘일 때', () => {
       : second <= 200
         ? sample(
             second,
-            [1, api(second, 30)],
+            // 작업을 넘긴 옛 API는 지표에 답하지 않는다.
+            [1, second < 90 ? api(second, 30) : {}],
             [2, api(second - 50, 10, { 'api_prisma_pool_connections{state="total"}': 4 })],
           )
         : sample(second, [2, api(second - 50, 40)]),
@@ -371,10 +372,16 @@ describe('API가 둘일 때', () => {
       viaOldApi: { count: 2, maxMs: 15_500, late: 1 },
       viaNewApi: { count: 2, maxMs: 30, late: 0 },
     });
-    expect(overlap!.instances).toEqual([
-      { container: 1, poolMax: 9, listenMax: 1, connectedMax: 30 },
-      { container: 2, poolMax: 4, listenMax: 1, connectedMax: 10 },
-    ]);
+  });
+
+  it('답하지 않는 API가 있는 표본으로는 연결된 수와 실시간 몫을 내지 않는다', () => {
+    const { connectedLeast, heldSeconds } = measure({ samples, rollout });
+    expect(connectedLeast).toBe(40);
+    expect(heldSeconds).toBeNull();
+    // API 하나가 한 번 답하지 못한 표본은 그 표본만 뺀다.
+    const missed = base.samples.map((one, index) => (index === 30 ? sample(150, [1, {}]) : one));
+    expect(measure({ samples: missed }).heldSeconds).not.toBeNull();
+    expect(measure({ samples: missed }).connectedLeast).toBe(40);
   });
 
   it('다시 붙기: 막힌 비율, 모두 붙은 시간, 포기한 회원, 그동안의 목록 읽기를 낸다', () => {

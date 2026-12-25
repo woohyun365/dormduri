@@ -23,7 +23,7 @@ function host(cost: Readonly<Record<string, number>> = {}, failing?: string) {
       time += (cost[name] ?? 0) * 1_000;
       return Promise.resolve('');
     },
-    beforeStop: () => {
+    beforeHandOver: () => {
       calls.push(['compare-mail', (time - START) / 1_000]);
       return Promise.resolve();
     },
@@ -43,12 +43,13 @@ const run = (stage: string, target: ReturnType<typeof host>) => {
 };
 
 describe('API를 바꾸는 차례', () => {
-  it('운영 배포처럼 띄우고, 확인하고, 작업을 넘긴다', async () => {
+  it('운영 배포처럼 띄우고, 확인하고, 옛 API가 지표를 멈추기 전에 메일 수를 맞춘 뒤 작업을 넘긴다', async () => {
     const target = host();
-    await prepareApi(target.command);
+    await prepareApi(target.command, target.beforeHandOver);
     expect(target.calls.map(([name]) => name)).toEqual([
       'api-beside',
       'api-check',
+      'compare-mail',
       'api-hand-over',
     ]);
   });
@@ -60,9 +61,9 @@ describe('API를 바꾸는 차례', () => {
     expect(target.calls).toEqual([
       ['api-beside', 120],
       ['api-check', 160],
+      ['compare-mail', 160],
       ['api-hand-over', 160],
       ['api-switch', 180],
-      ['compare-mail', 485],
       ['api-stop-old', 485],
     ]);
     expect(
@@ -75,7 +76,6 @@ describe('API를 바꾸는 차례', () => {
     await run('reconnect-60', target).done;
     expect(target.calls).toEqual([
       ['api-switch', 210],
-      ['compare-mail', 245],
       ['api-stop-old', 245],
     ]);
   });

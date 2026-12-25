@@ -7,18 +7,24 @@ export async function startWithOneApi(command, undo) {
   await command('api-single');
 }
 
-/** 새 API를 옆에 띄우고, 답을 확인하고, 도는 작업을 넘긴다. 요청은 아직 옛 API로 간다. */
-export async function prepareApi(command) {
-  for (const step of ['api-beside', 'api-check', 'api-hand-over']) await command(step);
+/**
+ * 새 API를 옆에 띄우고, 답을 확인하고, 도는 작업을 넘긴다. 요청은 아직 옛 API로 간다. 작업을 넘긴 API는 지표에 답하지 않으므로 그 API가 센
+ * 수는 beforeHandOver에서 읽는다.
+ */
+export async function prepareApi(command, beforeHandOver) {
+  await command('api-beside');
+  await command('api-check');
+  await beforeHandOver();
+  await command('api-hand-over');
 }
 
-/** plan은 단계 표의 rollout, times는 단계 기록에 남기는 때들이다. beforeStop은 옛 API의 수가 사라지기 전에 부른다. */
+/** plan은 단계 표의 rollout, times는 단계 기록에 남기는 때들이다. */
 export async function performRollout({
   plan,
   startedAt,
   times,
   command,
-  beforeStop,
+  beforeHandOver,
   now = Date.now,
   pause,
 }) {
@@ -26,7 +32,7 @@ export async function performRollout({
   const mark = (name) => (times[name] = new Date(now()).toISOString());
   if (plan.prepareAfterSeconds !== undefined) {
     await until(plan.prepareAfterSeconds);
-    await prepareApi(command);
+    await prepareApi(command, beforeHandOver);
   }
   if (plan.switchAtSeconds !== undefined) await until(plan.switchAtSeconds);
   mark('switchStartedAt');
@@ -35,7 +41,6 @@ export async function performRollout({
   if (now() > startedAt + (plan.switchBySeconds ?? Infinity) * 1_000)
     throw new Error(`${plan.switchBySeconds / 60}분까지 보낼 곳을 바꾸지 못함`);
   await pause(plan.keepSeconds * 1_000);
-  await beforeStop();
   mark('stopStartedAt');
   await command('api-stop-old');
   mark('stoppedAt');

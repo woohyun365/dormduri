@@ -25,9 +25,13 @@ const samplesOf = (connected: number | null, apis = [1], runtime = 14) =>
       at: iso(seconds),
       cpu: { total: 1_000 + seconds * 200, idle: 1_000 + seconds * 100, steal: 0 },
       api: values(seconds, connected),
+      // 작업을 넘긴 옛 API는 지표에 답하지 않는다.
       apis: apis.map((container) => ({
         container,
-        values: values(seconds, connected === null ? null : connected / apis.length),
+        values:
+          container < apis.length && seconds >= 90 && seconds <= 200
+            ? {}
+            : values(seconds, connected === null ? null : connected / apis.length),
       })),
     },
     {
@@ -158,7 +162,7 @@ describe('실시간 값의 표', () => {
     expect(line(text, '도착 지연')).toContain('p95 340 ms');
     expect(line(text, 'NOTIFY 대기열')).toContain('| 잼 |');
     expect(line(text, 'instance마다의 DB 연결')).toContain(
-      '1번 pool 9·LISTEN 1, 2번 pool 9·LISTEN 1, runtime 역할의 연결 합 14 |',
+      '1번 pool 9·LISTEN 1, 2번 pool 9·LISTEN 1, 둘이 함께 있던 동안 runtime 역할의 연결 합 14 |',
     );
     expect(line(text, '한 주소 60명 다시 붙기')).toContain('| 못 잼 |');
   });
@@ -180,7 +184,9 @@ describe('실시간 값의 표', () => {
             ...sample,
             apis: sample.apis!.map(({ container, values: own }) => ({
               container,
-              values: { ...own, 'api_prisma_pool_connections{state="total"}': 10 },
+              values: Object.keys(own).length
+                ? { ...own, 'api_prisma_pool_connections{state="total"}': 10 }
+                : own,
             })),
           }
         : sample,

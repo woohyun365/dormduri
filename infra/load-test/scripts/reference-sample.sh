@@ -2,7 +2,7 @@
 # 참조 host의 값을 5초마다 한 묶음씩 낸다(reference-host.sh sample). 해석은 부하 host의 samples.mjs가 한다. 묶음은 '@@sample <초>'로
 # 시작하고 구역은 '@@<이름>' 줄로 나뉜다. metric은 이름을 고른 줄만 내고 label에 개인 값이 없다(API metric 계약). '# TYPE' 줄도
 # 내서 아직 한 번도 세지 않은 metric과 API가 내지 않는 metric을 가른다. 시간 bucket은 인증과 법적 문서 route, 실시간 연결 재검증만 낸다.
-# API가 둘이면 '@@api <container 번호>' 구역이 번호 차례로 둘이다.
+# API가 둘이면 '@@api <container 번호>' 구역이 번호 차례로 둘이다. 작업을 넘긴 옛 API는 404로 답해 구역이 비어 있다.
 set -uo pipefail
 token_file=$1
 interval=${2:-5}

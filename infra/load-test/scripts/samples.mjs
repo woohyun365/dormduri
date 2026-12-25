@@ -150,7 +150,8 @@ export function parseReferenceSample(lines) {
     },
     load: number(sections.load?.[0]?.split(' ')[0]),
     containers: parseContainers(sections.containers ?? []),
-    api: apis[0]?.values ?? {},
+    // 둘일 때 작업을 넘긴 옛 API는 지표에 404로 답한다. 답한 API 가운데 번호가 가장 낮은 것의 값이다.
+    api: apis.find(({ values }) => Object.keys(values).length)?.values ?? {},
     apis,
   };
 }

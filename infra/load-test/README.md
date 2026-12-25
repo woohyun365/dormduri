@@ -102,7 +102,7 @@ k6 규칙은 그 사용자의 연결만 고르고, 나머지 사용자는 그대
 
 `scripts/samples.mjs`가 값만 모으고 판정하지 않는다. DB, 참조 host·container·API metric, 부하 host CPU를 5초마다 한 줄씩 쓴다. API
 metric은 인증·DB·메일·HTTP·실시간과 process의 이름을 고른 것이고, 시간 bucket은 인증과 법적 문서 route, 실시간 연결 재검증만 둔다.
-API가 둘이면 container 번호마다 나눠 담는다. 이름마다 `# TYPE` 줄을 함께
+API가 둘이면 container 번호마다 나눠 담고, 작업을 넘긴 옛 API는 지표에 답하지 않아 비어 있다. 이름마다 `# TYPE` 줄을 함께
 남겨, 아직 세지 않은 값과 API가 내지 않는 값을 가른다.
 `check`는 1분 넘게 빈 구간이 있으면 실패다. `statements`는 DB의 상위 query 100개와 NOTIFY·알림 대기열의 query를 role과 함께, `aws`는 RDS·Lightsail 지표를 받는다. 부하
 host를 지우면 이 script로 AWS 지표를 다시 받을 수 없고 Lightsail 지표는 instance와 함께 사라지므로, 빈 구간이 없는 것을 확인한 뒤

@@ -179,7 +179,7 @@ test('an API that did not answer has no values, and lines without a number are c
     { container: 1, values: {} },
     { container: 2, values: { up: 1 } },
   ]);
-  assert.deepEqual(silent.api, {});
+  assert.deepEqual(silent.api, { up: 1 });
   const old = parseReferenceSample([...twoApis.slice(0, 3), '@@api', 'up 1']);
   assert.deepEqual(old.apis, [{ container: 1, values: { up: 1 } }]);
   const none = parseReferenceSample(twoApis);

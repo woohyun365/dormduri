@@ -354,8 +354,14 @@ async function main() {
       });
       mail = now;
     };
+    // 작업을 받은 새 API는 메일 수를 0에서 센다. 회원만 두는 단계는 메일을 보내지 않는다.
+    const beforeHandOver = async () => {
+      await compareMail();
+      mail.api = 0;
+    };
     // 새 API를 부하 전에 준비하는 단계. 도중에 준비하는 단계는 performRollout이 한다.
-    if (stage.rollout && stage.rollout.prepareAfterSeconds === undefined) await prepareApi(command);
+    if (stage.rollout && stage.rollout.prepareAfterSeconds === undefined)
+      await prepareApi(command, beforeHandOver);
     await statements(join(directory, 'statements-before.jsonl'));
     const endNotifications = stage.members ? await startNotifications(directory, numbers) : null;
     if (endNotifications) undo.push(endNotifications);
@@ -365,13 +371,12 @@ async function main() {
     await pause(startedAt - Date.now());
     say(`STARTED ${id} users=${stage.users} minutes=${stage.minutes}`);
     // k6가 도는 동안의 실패는 붙잡아 두었다가 k6가 끝난 뒤에 단계의 실패로 남긴다.
-    // 새로 뜬 API는 메일 수를 0에서 센다. 회원만 두는 단계는 메일을 보내지 않으므로 옛 API를 멈춘 뒤의 수도 0이다.
     const during = Promise.resolve(
       stage.rollout
         ? performRollout({
             ...{ plan: stage.rollout, startedAt, times: (record.rollout = {}), command, pause },
-            beforeStop: () => compareMail(),
-          }).then(() => (mail.api = 0))
+            beforeHandOver,
+          })
         : stage.during && restartDuring(stage.during, compareMail, () => (mail.api = 0)),
     ).then(
       () => null,
