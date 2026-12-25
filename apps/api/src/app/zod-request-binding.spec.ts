@@ -19,17 +19,20 @@ import { DormitoriesController } from '#matching/dormitories/dormitories.control
 import { DormitoriesService } from '#matching/dormitories/application/dormitories.service.js';
 import { AuthActorContextResolver } from '#user/auth/application/auth-actor-context.resolver.js';
 import { AuthenticatedUserGuard } from '#user/auth/access/authenticated-user.guard.js';
-import { AUTH_CAPABILITIES } from '../security/access/auth-capability.js';
-import { CurrentAuthToken, CurrentUser } from '../security/access/authenticated-user.decorator.js';
+import { AUTH_CAPABILITIES } from '#platform/security/access/auth-capability.js';
+import {
+  CurrentAuthToken,
+  CurrentUser,
+} from '#platform/security/access/authenticated-user.decorator.js';
 import {
   OptionalAuth,
   Public,
   RequireCapability,
-} from '../security/access/auth-access.decorator.js';
-import { ApiExceptionFilter } from './api-exception.filter.js';
-import { parseRequestBody } from './zod-request.js';
-import { ZodRequestPipe } from './zod-request.pipe.js';
-import { createHttpAdapter } from './http-adapter.js';
+} from '#platform/security/access/auth-access.decorator.js';
+import { ApiExceptionFilter } from '#platform/http/api-exception.filter.js';
+import { parseRequestBody } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
+import { createHttpAdapter } from '#platform/http/http-adapter.js';
 
 const actor = {
   id: 'user-1',

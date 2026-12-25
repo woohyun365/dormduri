@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { createAdapter } from '@socket.io/postgres-adapter';
 import type { Namespace } from 'socket.io';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '../../database/prisma.service.js';
 import { REALTIME_LISTEN_PORT, type RealtimeListenPort } from '../listen/realtime-listen.port.js';
 import { RealtimeMetricsService } from '../observability/realtime.metrics.js';
 import realtimePlatformConfig, {

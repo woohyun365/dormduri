@@ -6,7 +6,7 @@ import {
   RETENTION_KEY_VERSION_PATTERN,
 } from '@repo/retention-data-access';
 import { describe, expect, it } from 'vitest';
-import { envValidationSchema } from '../../config/environment/env.validation.js';
+import { envValidationSchema } from './environment/env.validation.js';
 import {
   createEnvRetentionVaultSealKeyring,
   DEFAULT_RETENTION_IDENTITY_HMAC_KEY_BASE64,
@@ -14,12 +14,12 @@ import {
   DEFAULT_RETENTION_KEY_VERSION,
   readRetainedIdentitySealKey,
   readRetentionIdentityHmacKey,
-} from './retention-keys.js';
+} from '#compliance/retention/config/retention-keys.js';
 import {
   RETENTION_ENV_KEY_VERSION_PATTERN,
   RETENTION_VAULT_KEY_PURPOSES,
-} from './retention-key-names.js';
-import { retentionEnvSchema } from './retention.env.js';
+} from '#compliance/retention/config/retention-key-names.js';
+import { retentionEnvSchema } from '#compliance/retention/config/retention.env.js';
 
 const publicKey = generateRetentionKeyPair().publicKeyBase64;
 

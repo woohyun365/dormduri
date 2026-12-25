@@ -5,13 +5,13 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AuthActorContextResolver } from '#user/auth/application/auth-actor-context.resolver.js';
 import { AuthenticatedUserGuard } from '#user/auth/access/authenticated-user.guard.js';
-import { ChatController } from '#matching/chat/chat.controller.js';
-import { ChatService } from '#matching/chat/application/chat.service.js';
-import { ChatThreadContextResolver } from '#matching/chat/context/chat-thread-context.resolver.js';
-import { ChatRealtimeRateLimiterService } from '#matching/chat/realtime/chat-realtime-rate-limiter.service.js';
-import { ChatRealtimeMetricsService } from '#matching/chat/realtime/chat-realtime.metrics.js';
-import { ApiExceptionFilter } from './api-exception.filter.js';
-import { createHttpAdapter } from './http-adapter.js';
+import { ChatController } from './chat.controller.js';
+import { ChatService } from './application/chat.service.js';
+import { ChatThreadContextResolver } from './context/chat-thread-context.resolver.js';
+import { ChatRealtimeRateLimiterService } from './realtime/chat-realtime-rate-limiter.service.js';
+import { ChatRealtimeMetricsService } from './realtime/chat-realtime.metrics.js';
+import { ApiExceptionFilter } from '#platform/http/api-exception.filter.js';
+import { createHttpAdapter } from '#platform/http/http-adapter.js';
 
 describe('authenticated chat query binding', () => {
   let app: INestApplication;

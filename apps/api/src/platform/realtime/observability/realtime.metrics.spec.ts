@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DomainMetricsPort } from '../../platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricsPort } from '../../observability/metrics/domain-metrics.port.js';
 import { RealtimeMetricsService } from './realtime.metrics.js';
 
 describe('RealtimeMetricsService', () => {

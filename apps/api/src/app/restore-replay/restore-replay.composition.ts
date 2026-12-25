@@ -1,5 +1,5 @@
 import type { AccountSessionEndSignal } from '#user/auth/sessions/account-session-end-signal.js';
-import type { RetentionSweepScheduler } from '../../lifecycle/retention-sweep.scheduler.js';
+import type { RetentionSweepScheduler } from '../lifecycle/retention-sweep.scheduler.js';
 import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { AccountDeletionService } from '#user/account-lifecycle/account-deletion/account-deletion.service.js';
 import type { RestoreReplayDeps } from './restore-replay.js';

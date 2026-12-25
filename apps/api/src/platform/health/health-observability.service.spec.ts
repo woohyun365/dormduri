@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AppLoggerService } from '../platform/observability/logging/app-logger.service.js';
-import type { DomainMetricsPort } from '../platform/observability/metrics/domain-metrics.port.js';
+import type { AppLoggerService } from '../observability/logging/app-logger.service.js';
+import type { DomainMetricsPort } from '../observability/metrics/domain-metrics.port.js';
 import type { HealthReadinessCheckResult } from './checks/health-check.types.js';
 import { HealthObservabilityService } from './health-observability.service.js';
 

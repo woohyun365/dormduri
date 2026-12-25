@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import {
   RUNTIME_BOOTSTRAP_RECEIPT_VERSION,
   readRuntimeBootstrapReceipt,
-} from '../../platform/runtime/bootstrap/runtime-bootstrap-receipt.js';
-import { SUPPORTED_SECRET_SOURCES } from '../../platform/runtime/secret-source.config.js';
+} from '../../runtime/bootstrap/runtime-bootstrap-receipt.js';
+import { SUPPORTED_SECRET_SOURCES } from '../../runtime/secret-source.config.js';
 import { createHealthCheckResult } from './health-check-result.js';
 import type { HealthReadinessCheck, HealthReadinessCheckResult } from './health-check.types.js';
 

@@ -1,4 +1,4 @@
-import { normalizePeerIp } from '../../platform/http/trusted-proxy-peer.js';
+import { normalizePeerIp } from '../../http/trusted-proxy-peer.js';
 import type { RealtimeProxyProfile } from '../realtime-platform.config.js';
 
 export type RealtimeRequestPeer = {

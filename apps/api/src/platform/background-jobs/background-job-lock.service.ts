@@ -1,12 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import databaseConfig from '../platform/database/database.config.js';
+import databaseConfig from '../database/database.config.js';
 import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
   type DomainMetricsPort,
-} from '../platform/observability/metrics/domain-metrics.port.js';
-import { MetricsScrapeGate } from '../platform/observability/metrics/metrics-scrape-gate.service.js';
+} from '../observability/metrics/domain-metrics.port.js';
+import { MetricsScrapeGate } from '../observability/metrics/metrics-scrape-gate.service.js';
 
 /** The database session that carries the lock; the LISTEN connection of this instance gives it. */
 export interface BackgroundJobLockSession {

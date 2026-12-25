@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatchesService } from '#matching/matches/application/matches.service.js';
 import { ChatService } from '#matching/chat/application/chat.service.js';
-import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
+import { LifecycleSweepService } from '../../../src/app/lifecycle/lifecycle-sweep.service.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { SerializableTransactionRetryExhaustedError } from '#platform/database/serializable-transaction-retry.js';
 import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';

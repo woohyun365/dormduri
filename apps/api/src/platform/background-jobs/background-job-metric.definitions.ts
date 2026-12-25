@@ -1,4 +1,4 @@
-import type { DomainMetricDefinition } from '../platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricDefinition } from '../observability/metrics/domain-metrics.port.js';
 
 /**
  * One alert rule watches every in-process background job: the last success time and the

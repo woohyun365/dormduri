@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MetricsScrapeGate } from '../platform/observability/metrics/metrics-scrape-gate.service.js';
+import { MetricsScrapeGate } from '../observability/metrics/metrics-scrape-gate.service.js';
 import {
   BACKGROUND_JOB_LOCK_HAND_OVER_HOLD_OFF_MS,
   BACKGROUND_JOB_LOCK_RETRY_MS,

@@ -28,15 +28,15 @@ interface SqlTimeInventoryEntry {
 
 export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] = [
   entry({
-    path: 'src/platform/runtime/bootstrap/prepare-runtime-environment.ts',
-    owner: 'platform/runtime/bootstrap',
+    path: 'src/app/bootstrap/prepare-runtime-environment.ts',
+    owner: 'app/bootstrap',
     category: 'response-timestamp',
     rationale:
       'bootstrap receipt records completion time for readiness evidence and accepts an injectable clock in tests.',
   }),
   entry({
-    path: 'src/background-jobs/background-job-metrics.service.ts',
-    owner: 'background-jobs',
+    path: 'src/platform/background-jobs/background-job-metrics.service.ts',
+    owner: 'platform/background-jobs',
     category: 'duration-metric',
     rationale:
       'the last-success gauge records wall-clock seconds for staleness alerts; it is not a persisted business time.',
@@ -70,8 +70,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
   }),
   entry({
-    path: 'src/account-lifecycle/restore-replay/restore-replay-accounts.ts',
-    owner: 'account-lifecycle',
+    path: 'src/app/restore-replay/restore-replay-accounts.ts',
+    owner: 'app/restore-replay',
     category: 'parser',
     rationale:
       'the restore replay account file carries each original withdrawal time as a UTC ISO string; the parser only turns that text into a Date and never reads the server wall clock.',
@@ -218,8 +218,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'report list cursor decodes an ISO receivedAt timestamp string for pagination only.',
   }),
   entry({
-    path: 'src/realtime/transport/realtime-allow-request-limiter.ts',
-    owner: 'realtime',
+    path: 'src/platform/realtime/transport/realtime-allow-request-limiter.ts',
+    owner: 'platform/realtime',
     category: 'cache-ttl',
     rationale:
       'in-memory realtime allow limiter uses a monotonic-ish process clock for local rate limiting only.',
@@ -238,8 +238,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'in-memory realtime rate limiter uses process time for local throttling only.',
   }),
   entry({
-    path: 'src/realtime/connection/realtime-connection-limiter.service.ts',
-    owner: 'realtime',
+    path: 'src/platform/realtime/connection/realtime-connection-limiter.service.ts',
+    owner: 'platform/realtime',
     category: 'cache-ttl',
     rationale: 'in-memory realtime connection limiter uses process time for local throttling only.',
   }),
@@ -251,8 +251,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'realtime ticket expiry adds the TTL to the database clock read once, so every API instance judges it alike.',
   }),
   entry({
-    path: 'src/realtime/observability/realtime.metrics.ts',
-    owner: 'realtime',
+    path: 'src/platform/realtime/observability/realtime.metrics.ts',
+    owner: 'platform/realtime',
     category: 'response-timestamp',
     rationale:
       'metrics last-failure timestamp is an operational response/telemetry value, not domain state.',
@@ -271,47 +271,47 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'selection catalog derives UTC date bounds from explicit KST domain date input.',
   }),
   entry({
-    path: 'src/health/checks/database-health.check.ts',
-    owner: 'health/checks',
+    path: 'src/platform/health/checks/database-health.check.ts',
+    owner: 'platform/health/checks',
     category: 'duration-metric',
     rationale: 'readiness DB check uses process time only to report elapsed probe duration.',
   }),
   entry({
-    path: 'src/health/checks/health-check-result.ts',
-    owner: 'health/checks',
+    path: 'src/platform/health/checks/health-check-result.ts',
+    owner: 'platform/health/checks',
     category: 'response-timestamp',
     rationale:
       'readiness check result timestamp and elapsedMs are response metadata only, not persisted business time.',
   }),
   entry({
-    path: 'src/health/checks/runtime-bootstrap-health.check.ts',
-    owner: 'health/checks',
+    path: 'src/platform/health/checks/runtime-bootstrap-health.check.ts',
+    owner: 'platform/health/checks',
     category: 'duration-metric',
     rationale: 'readiness receipt check uses process time only for internal probe duration.',
   }),
   entry({
-    path: 'src/health/health.service.ts',
-    owner: 'health',
+    path: 'src/platform/health/health.service.ts',
+    owner: 'platform/health',
     category: 'duration-metric',
     rationale: 'readiness coordinator measures only the process-local probe duration.',
   }),
   entry({
-    path: 'src/health/presenters/health-response.presenter.ts',
-    owner: 'health/presenters',
+    path: 'src/platform/health/presenters/health-response.presenter.ts',
+    owner: 'platform/health/presenters',
     category: 'response-timestamp',
     rationale:
       'health response timestamp is response metadata only and is not persisted business time.',
   }),
   entry({
-    path: 'src/lifecycle/adapters/season-boundary-schedule.adapter.ts',
-    owner: 'lifecycle/adapters',
+    path: 'src/app/lifecycle/adapters/season-boundary-schedule.adapter.ts',
+    owner: 'app/lifecycle/adapters',
     category: 'parser',
     rationale:
       'scheduler adapter converts configured KST local dates into Date values for cron boundaries.',
   }),
   entry({
-    path: 'src/lifecycle/retention-sweep.scheduler.ts',
-    owner: 'lifecycle',
+    path: 'src/app/lifecycle/retention-sweep.scheduler.ts',
+    owner: 'app/lifecycle',
     category: 'duration-metric',
     rationale:
       'retention sweep scheduler measures elapsed run duration for observability only; the tasks receive the database-now.',
@@ -631,7 +631,7 @@ export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/getDatabaseReadiness.sql',
-    owner: 'health/checks',
+    owner: 'platform/health/checks',
     rationale: 'readiness combines DB clock and migration baseline in one TypedSQL probe.',
   }),
   sqlEntry({

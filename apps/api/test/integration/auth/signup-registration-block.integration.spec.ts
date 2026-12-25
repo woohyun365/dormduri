@@ -4,7 +4,7 @@ import type { PrismaClient } from '@repo/database/client';
 import type { SanctionKind } from '@repo/database/enums';
 import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
 import { hashPassword } from '#user/auth/credentials/password-hashing/password-hash.js';
-import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
+import { RetentionSweepScheduler } from '../../../src/app/lifecycle/retention-sweep.scheduler.js';
 import { createRegistrationBlockTx } from '#compliance/retention/registration-blocks/registration-block.repository.js';
 import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';

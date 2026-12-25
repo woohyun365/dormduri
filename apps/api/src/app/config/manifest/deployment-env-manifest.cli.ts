@@ -6,7 +6,7 @@ import {
   serializeApiDeploymentEnvManifest,
 } from './deployment-env-manifest.js';
 
-const repoRoot = resolve(import.meta.dirname, '../../../../..');
+const repoRoot = resolve(import.meta.dirname, '../../../../../..');
 const outputPath = resolve(repoRoot, 'apps/api/docker/env.manifest.json');
 const expected = serializeApiDeploymentEnvManifest(createApiDeploymentEnvManifest());
 const checkOnly = process.argv.includes('--check');

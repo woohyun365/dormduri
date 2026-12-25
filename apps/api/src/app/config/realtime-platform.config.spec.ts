@@ -4,8 +4,8 @@ import {
   DEFAULT_REALTIME_ADAPTER_MESSAGE_KEY_BASE64,
   readRealtimeAdapterMessageKey,
   readRealtimeProxyProfile,
-} from './realtime-platform.config.js';
-import { API_ENV_VALIDATION_SCHEMA } from '../config/composition/api-config.registry.js';
+} from '#platform/realtime/realtime-platform.config.js';
+import { API_ENV_VALIDATION_SCHEMA } from './composition/api-config.registry.js';
 
 describe('realtime forwarding activation', () => {
   it.each([

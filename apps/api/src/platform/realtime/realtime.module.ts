@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
+import { DomainMetricDefinitionsModule } from '../observability/metrics/domain-metric-definitions.module.js';
 import { RealtimeConnectionLimiterService } from './connection/realtime-connection-limiter.service.js';
 import { RealtimeConnectionRegistry } from './lifetime/realtime-connection-registry.service.js';
 import { RealtimeListenChannelNames } from './listen/realtime-listen-channel-names.js';

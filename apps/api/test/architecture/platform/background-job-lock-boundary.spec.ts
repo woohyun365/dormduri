@@ -18,8 +18,8 @@ function filesWith(pattern: RegExp) {
 const LOCKED_JOBS = [
   'auth/mail/auth-mail-dispatcher.service.ts',
   'chat/realtime/chat-realtime-dispatcher.service.ts',
-  'lifecycle/lifecycle-sweep.service.ts',
-  'lifecycle/retention-sweep.scheduler.ts',
+  'app/lifecycle/lifecycle-sweep.service.ts',
+  'app/lifecycle/retention-sweep.scheduler.ts',
   'notifications/mail/notification-mail-dispatcher.service.ts',
   'notifications/outbox/notification-dispatcher.service.ts',
 ];
@@ -27,13 +27,13 @@ const LOCKED_JOBS = [
 /** Repeated work that concerns this process only, so every API runs it. */
 const EVERY_INSTANCE_TIMERS = [
   // This API's own tries for the lock and its hold-off after a hand-over.
-  'background-jobs/background-job-lock.service.ts',
+  'platform/background-jobs/background-job-lock.service.ts',
   // Gauges of the database for whichever API answers the scrape.
   'platform/database/database-table-stats.service.ts',
   // The connections this API holds.
-  'realtime/lifetime/realtime-connection-lifetime.service.ts',
+  'platform/realtime/lifetime/realtime-connection-lifetime.service.ts',
   // The ping of this API's own LISTEN connection.
-  'realtime/listen/realtime-listen-connection.service.ts',
+  'platform/realtime/listen/realtime-listen-connection.service.ts',
 ];
 
 describe('background job lock boundary', () => {
@@ -48,7 +48,7 @@ describe('background job lock boundary', () => {
 
   it('takes the process signals in one place, so the hand-over signal never ends the API', () => {
     expect(filesWith(/enableShutdownHooks\(|process\.on\(\s*(?:'SIG|HAND_OVER)/u)).toEqual([
-      'background-jobs/hand-over-signal.ts',
+      'platform/background-jobs/hand-over-signal.ts',
     ]);
     expect(sources.get('main.ts')).toContain(
       'listenToProcessSignals(app, app.get(BackgroundJobLockService));',

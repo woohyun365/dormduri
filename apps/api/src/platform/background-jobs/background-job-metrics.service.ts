@@ -4,7 +4,7 @@ import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
   type DomainMetricsPort,
-} from '../platform/observability/metrics/domain-metrics.port.js';
+} from '../observability/metrics/domain-metrics.port.js';
 
 /** Bounded job label values; never user, thread or error text. */
 export type BackgroundJobName =

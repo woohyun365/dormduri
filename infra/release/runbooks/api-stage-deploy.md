@@ -84,7 +84,7 @@ ingress가 보낼 곳만 바꾼다. SSM 출력에 단계마다 `ROLLOUT step=<�
 | 1    | `pin-current`              | ingress가 보낼 곳을 지금 API container 이름으로 고정하고 확인 listener의 답으로 확인한다                                                                                                               |
 | 2    | `start`                    | 새 API container를 옆에 띄우고 readiness(`/health/ready`)를 기다린다                                                                                                                                   |
 | 3    | `direct-smoke`             | ingress container에서 새 API로 직접 공개 열람 응답을 본다                                                                                                                                              |
-| 4    | `hand-over`                | 옛 API가 도는 정리 작업·메일·알림 발송을 끝내고 [작업 잠금](../../../apps/api/src/background-jobs/README.md#작업-잠금)을 넘긴다. 옛 API는 요청을 계속 받는다                                           |
+| 4    | `hand-over`                | 옛 API가 도는 정리 작업·메일·알림 발송을 끝내고 [작업 잠금](../../../apps/api/src/platform/background-jobs/README.md#작업-잠금)을 넘긴다. 옛 API는 요청을 계속 받는다                                  |
 | 5    | `switch`                   | 보낼 곳을 새 API 이름으로 바꾼다. 새 요청은 이때부터 새 API가 받고, 열린 실시간 연결은 옛 API에 남는다                                                                                                 |
 | 6    | `host-smoke`               | private listener를 거친 공개 열람 응답과 `/internal/metrics` 닫힘을 본다. 통과하면 `current`를 바꾼다                                                                                                  |
 | 7    | `retire-old`               | 35초(private listener 요청 상한 30초를 덮음) 뒤 옛 API를 멈추고 지운다. 열린 실시간 연결은 이때 한 번 끊기고 브라우저가 새 API로 다시 붙는다. 실패해도 배포는 성공이고 `warning=old-api-left`가 붙는다 |

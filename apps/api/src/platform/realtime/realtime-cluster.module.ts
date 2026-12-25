@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { PrismaModule } from '../platform/database/prisma.module.js';
+import { PrismaModule } from '../database/prisma.module.js';
 import { RealtimeListenConnectionService } from './listen/realtime-listen-connection.service.js';
 import {
   REALTIME_LISTEN_PORT,

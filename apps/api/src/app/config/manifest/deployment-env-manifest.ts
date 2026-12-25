@@ -26,7 +26,7 @@ type DeploymentEnvManifestEntry = Readonly<{
 
 export type ApiDeploymentEnvManifest = Readonly<{
   version: typeof API_DEPLOYMENT_ENV_MANIFEST_VERSION;
-  generatedFrom: 'apps/api/src/config/composition/api-config.registry.ts';
+  generatedFrom: 'apps/api/src/app/config/composition/api-config.registry.ts';
   entries: readonly DeploymentEnvManifestEntry[];
   projections: Readonly<{
     containerStartupRequired: readonly string[];
@@ -62,7 +62,7 @@ export function createApiDeploymentEnvManifest(): ApiDeploymentEnvManifest {
 
   return {
     version: API_DEPLOYMENT_ENV_MANIFEST_VERSION,
-    generatedFrom: 'apps/api/src/config/composition/api-config.registry.ts',
+    generatedFrom: 'apps/api/src/app/config/composition/api-config.registry.ts',
     entries,
     projections: {
       containerStartupRequired: sortedKeys(runtimeRequiredProductionEnvKeys),

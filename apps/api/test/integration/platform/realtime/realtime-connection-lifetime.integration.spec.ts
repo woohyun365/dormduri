@@ -15,7 +15,7 @@ import {
 import { io, Manager, type Socket as ClientSocket } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../../../src/app.module.js';
+import { AppModule } from '../../../../src/app/app.module.js';
 import { AuthModule } from '#user/auth/auth.module.js';
 import { AuthMailOutboxWriter } from '#user/auth/mail/auth-mail-outbox-writer.service.js';
 import { NOTIFICATION_REALTIME_NAMESPACE } from '#engagement/notifications/realtime/notification-realtime.constants.js';
@@ -41,16 +41,16 @@ import { RealtimeClusterAdapterService } from '#platform/realtime/transport/real
 import { RealtimeIoAdapter } from '#platform/realtime/transport/realtime-io.adapter.js';
 import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
-import { createAuthHttpBoundary } from '../auth/auth-http-boundary.fixture.js';
+import { createAuthHttpBoundary } from '../../auth/auth-http-boundary.fixture.js';
 import {
   endMemberSessionsForOperator,
   restrictMemberForOperator,
-} from '../auth/end-member-sessions.fixture.js';
+} from '../../auth/end-member-sessions.fixture.js';
 import {
   createSessionHttp,
   SESSION_PASSWORD,
   type SignedIn,
-} from '../auth/session-http.fixture.js';
+} from '../../auth/session-http.fixture.js';
 
 const ORIGIN = 'https://realtime.example';
 const NEW_PASSWORD = 'Changed13579';

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { getDatabaseReadiness } from '@repo/database/sql';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '../../database/prisma.service.js';
 import {
   DEFAULT_HEALTH_READINESS_TIMEOUT_MS,
   type HealthReadinessCheck,

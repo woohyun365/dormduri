@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { RetentionSweepResult } from '../../lifecycle/retention-sweep.types.js';
+import type { RetentionSweepResult } from '../lifecycle/retention-sweep.types.js';
 import type { AccountDeletionReplayOutcome } from '#user/account-lifecycle/account-deletion/request-account-deletion.command.js';
 import { runRestoreReplay, type RestoreReplayDeps } from './restore-replay.js';
 

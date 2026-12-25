@@ -1,6 +1,6 @@
 # Background job lock and metrics
 
-이 문서는 `apps/api/src/background-jobs`가 소유하는 두 경계를 설명한다. 하나는 API 둘이 함께 떠 있어도 예약 작업(정리 sweep, outbox
+이 문서는 `apps/api/src/platform/background-jobs`가 소유하는 두 경계를 설명한다. 하나는 API 둘이 함께 떠 있어도 예약 작업(정리 sweep, outbox
 dispatcher)을 한쪽만 시작하게 하는 작업 잠금이고, 다른 하나는 그 작업이 멈추거나 계속 실패하는 것을 경보 규칙 하나로 보기 위한 공통
 metric이다.
 
@@ -14,7 +14,7 @@ metric이다.
 - `BackgroundJobMetricsService.recordSucceeded(job)`, `recordFailed(job)`: 작업 owner가 예약 실행 결과를 기록한다.
 - `recordTaskSucceeded(job, task)`, `recordTaskFailed(job, task)`: 두 정리 sweep이 실행 안 task마다 결과를 기록한다.
   `task`는 code가 정한 task 이름이고, label 값은 domain metric label 규칙이 소문자로 바꾼다(`threadTransitions` →
-  `threadtransitions`, `lifecycle/sweep-run-metrics.ts`).
+  `threadtransitions`, `app/lifecycle/sweep-run-metrics.ts`).
 - `runBackgroundJobTick(metrics, scope, job, tick)`: interval tick 하나를 실행하고 결과를 기록한다. `scope`는 작업 잠금이거나, 이
   process의 일이라 instance마다 도는 읽기 작업이면 `'every-instance'`다. 잠금을 쥐지 않았으면 tick을 시작하지 않고 기록하지 않는다. 던진 실패는 다시 던져
   호출부의 기존 log가 그대로 남는다. owner가 log를 남기고 이어 간 단계 실패는 `failed`로 돌려 실패 수만 올린다(chat
@@ -26,7 +26,7 @@ metric이다.
 
 ## 작업 잠금
 
-배포는 새 API를 옛 API 옆에 띄운 뒤 요청을 넘기므로([API를 바꾸는 순서](../../../../infra/release/runbooks/api-stage-deploy.md#api를-바꾸는-순서))
+배포는 새 API를 옛 API 옆에 띄운 뒤 요청을 넘기므로([API를 바꾸는 순서](../../../../../infra/release/runbooks/api-stage-deploy.md#api를-바꾸는-순서))
 잠깐 API가 둘이다. 자료를 바꾸는 예약 작업은 잠금을 쥔 API만 시작한다.
 
 - 잠금은 PostgreSQL session advisory lock이고 LISTEN 연결이 쥔다. DB 연결이 늘지 않고, process가 죽거나 연결이 끊기면 DB가 푼다. key는
@@ -55,8 +55,8 @@ metric이다.
 
 | `job`                          | owner                                                        | 한 번의 실행                                                                                         |
 | ------------------------------ | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `lifecycle_sweep`              | `lifecycle/lifecycle-sweep.service.ts`                       | 주기·경계 sweep 한 번(task 전체)                                                                     |
-| `retention_sweep`              | `lifecycle/retention-sweep.scheduler.ts`                     | 15분 주기 sweep 한 번(task 전체, 120초 상한)                                                         |
+| `lifecycle_sweep`              | `app/lifecycle/lifecycle-sweep.service.ts`                   | 주기·경계 sweep 한 번(task 전체)                                                                     |
+| `retention_sweep`              | `app/lifecycle/retention-sweep.scheduler.ts`                 | 15분 주기 sweep 한 번(task 전체, 120초 상한)                                                         |
 | `auth_mail_dispatcher`         | `auth/mail/auth-mail-dispatcher.service.ts`                  | dispatch tick 한 번                                                                                  |
 | `notification_dispatcher`      | `notifications/outbox/notification-dispatcher.service.ts`    | dispatch tick 한 번                                                                                  |
 | `notification_mail_dispatcher` | `notifications/mail/notification-mail-dispatcher.service.ts` | 메일 dispatch tick 한 번                                                                             |
@@ -85,14 +85,14 @@ metric으로 만든다.
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/background-jobs \
-  src/lifecycle/lifecycle-sweep.service.spec.ts \
-  src/lifecycle/sweep-run-metrics.spec.ts \
-  src/lifecycle/retention-sweep.scheduler.spec.ts \
+  src/platform/background-jobs \
+  src/app/lifecycle/lifecycle-sweep.service.spec.ts \
+  src/app/lifecycle/sweep-run-metrics.spec.ts \
+  src/app/lifecycle/retention-sweep.scheduler.spec.ts \
   test/architecture/platform/background-job-lock-boundary.spec.ts \
   test/architecture/platform/metric-definition-ownership.spec.ts
 # DATABASE_URL에 일회용 DB를 적는다.
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
   test/integration/platform/background-job-lock.integration.spec.ts
-pnpm exec prettier --check apps/api/src/background-jobs/README.md
+pnpm exec prettier --check apps/api/src/platform/background-jobs/README.md
 ```

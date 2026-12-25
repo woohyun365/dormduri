@@ -2,8 +2,8 @@ import { isAbsolute } from 'node:path';
 import {
   applyMaterializedSecretsToEnv,
   materializeRequiredSecrets,
-} from '../../../config/secrets/secret-materializer.js';
-import { normalizeSecretNamePrefix } from '../../../config/secrets/secret-name-registry.js';
+} from '../config/secrets/secret-materializer.js';
+import { normalizeSecretNamePrefix } from '../config/secrets/secret-name-registry.js';
 import type { SecretReaderPort } from '#platform/config/secrets/secret-reader.port.js';
 import { DEFAULT_NODE_ENV } from '#platform/runtime/app.config.js';
 import {

@@ -11,7 +11,7 @@
 - bootstrap에서 사용하는 Joi validation schema
 - `apps/api/docker/env.manifest.json`을 만드는 env metadata
 
-각 slice는 `environment/config-slice.ts`의 `ApiConfigSlice` contract를 사용한다. Registry는 시작 시
+각 slice는 `platform/config/environment/config-slice.ts`의 `ApiConfigSlice` contract를 사용한다. Registry는 시작 시
 factory key와 env key 중복을 거부하고 schema key와 metadata key가 정확히 일치하는지 확인한다.
 
 ## 변경 순서
@@ -38,5 +38,5 @@ manifest의 정합성을 확인한다. 로컬 secret/env 파일은 이 projectio
 - `AppModule`, `environment/env.validation.ts`, `environment/env-key.registry.ts`에 별도의 수동 목록을
   추가하지 않는다.
 - secret value, production credential, materialized secret을 registry나 manifest에 저장하지 않는다.
-- `config/` root에 제품 의미를 가진 `*.config.ts`, `*.env.ts`, category schema를 추가하지 않는다.
+- `app/config/`와 `platform/config/` 바로 아래에 제품 의미를 가진 `*.config.ts`, `*.env.ts`, category schema를 추가하지 않는다.
 - schema만 또는 metadata만 등록하지 않는다. Registry parity guard가 이를 bootstrap 전에 거부한다.

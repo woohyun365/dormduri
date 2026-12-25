@@ -8,11 +8,11 @@ import {
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { Client, type ClientConfig, type Notification } from 'pg';
-import databaseConfig from '../../platform/database/database.config.js';
+import databaseConfig from '../../database/database.config.js';
 import {
   buildPrismaSessionOptions,
   stripPrismaConnectionOptions,
-} from '../../platform/database/prisma.service.js';
+} from '../../database/prisma.service.js';
 import { RealtimeMetricsService } from '../observability/realtime.metrics.js';
 import {
   assertRealtimeListenChannel,

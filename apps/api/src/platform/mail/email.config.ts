@@ -1,5 +1,5 @@
 import { registerAs } from '@nestjs/config';
-import { readStringEnv } from '../../config/environment/env.helpers.js';
+import { readStringEnv } from '../config/environment/env.helpers.js';
 
 export const EMAIL_PROVIDER_ENV = 'EMAIL_PROVIDER';
 export const SES_REGION_ENV = 'SES_REGION';

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import observabilityConfig from './observability.config.js';
-import { envValidationSchema } from '../../config/environment/env.validation.js';
+import observabilityConfig from '#platform/observability/observability.config.js';
+import { envValidationSchema } from './environment/env.validation.js';
 import { CHAT_THREAD_LIST_CURSOR_HMAC_SECRET_ENV } from '#matching/chat/queries/chat-thread-list-cursor.js';
 import {
   PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET_ENV,

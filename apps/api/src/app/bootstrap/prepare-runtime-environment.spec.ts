@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { envValidationSchema } from '../../../config/environment/env.validation.js';
+import { envValidationSchema } from '../config/environment/env.validation.js';
 import type { SecretReaderPort } from '#platform/config/secrets/secret-reader.port.js';
 import {
   describeRuntimeEnvironmentPreparationFailure,

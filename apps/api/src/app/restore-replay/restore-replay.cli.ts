@@ -8,7 +8,7 @@ import {
   describeRuntimeEnvironmentPreparationFailure,
   prepareRuntimeEnvironment,
   RuntimeEnvironmentPreparationError,
-} from '../../platform/runtime/bootstrap/prepare-runtime-environment.js';
+} from '../bootstrap/prepare-runtime-environment.js';
 import {
   parseRestoreReplayAccounts,
   parseRestoreReplayArguments,
@@ -66,9 +66,9 @@ async function main(): Promise<number> {
     { createNotificationDispatcherSettings },
   ] = await Promise.all([
     import('@nestjs/core'),
-    import('../../app.module.js'),
+    import('../app.module.js'),
     import('#platform/observability/logging/app-logger.service.js'),
-    import('../../lifecycle/config/lifecycle.config.js'),
+    import('../lifecycle/config/lifecycle.config.js'),
     import('#user/auth/config/auth.config.js'),
     import('#matching/chat/realtime/chat-realtime.config.js'),
     import('#engagement/notifications/config/notification-dispatcher.config.js'),
@@ -105,7 +105,7 @@ async function main(): Promise<number> {
   ] = await Promise.all([
     import('#user/account-lifecycle/account-deletion/account-deletion.service.js'),
     import('#user/auth/sessions/account-session-end-signal.js'),
-    import('../../lifecycle/retention-sweep.scheduler.js'),
+    import('../lifecycle/retention-sweep.scheduler.js'),
     import('#platform/database/prisma.service.js'),
     import('./restore-replay.composition.js'),
     import('./restore-replay.js'),

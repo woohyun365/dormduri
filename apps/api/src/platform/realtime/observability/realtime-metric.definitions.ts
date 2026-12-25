@@ -1,4 +1,4 @@
-import type { DomainMetricDefinition } from '../../platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricDefinition } from '../../observability/metrics/domain-metrics.port.js';
 
 export const REALTIME_METRIC_DEFINITIONS = [
   {

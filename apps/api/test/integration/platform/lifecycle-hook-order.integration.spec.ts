@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthMailDispatcherService } from '#user/auth/mail/auth-mail-dispatcher.service.js';
-import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
-import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
+import { LifecycleSweepService } from '../../../src/app/lifecycle/lifecycle-sweep.service.js';
+import { RetentionSweepScheduler } from '../../../src/app/lifecycle/retention-sweep.scheduler.js';
 import { NotificationMailDispatcherService } from '#engagement/notifications/mail/notification-mail-dispatcher.service.js';
 import { NotificationOutboxDispatcherService } from '#engagement/notifications/outbox/notification-dispatcher.service.js';
 import { DatabaseTableStatsService } from '#platform/database/database-table-stats.service.js';

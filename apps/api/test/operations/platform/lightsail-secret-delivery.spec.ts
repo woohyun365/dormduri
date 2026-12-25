@@ -10,7 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createApiDeploymentEnvManifest } from '../../../src/config/manifest/deployment-env-manifest.js';
+import { createApiDeploymentEnvManifest } from '../../../src/app/config/manifest/deployment-env-manifest.js';
 
 const repoRoot = resolve(process.cwd(), '../..');
 const deployRoot = join(repoRoot, 'infra/user-host/api');

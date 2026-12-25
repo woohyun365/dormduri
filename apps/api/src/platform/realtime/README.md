@@ -1,6 +1,6 @@
 # Realtime API platform architecture
 
-이 문서는 `apps/api/src/realtime`의 공통 realtime platform boundary를 빠르게 찾기 위한 server-side boundary map이다. Realtime은 제품 domain 정책이 아니라 Socket.IO transport, 연결 수명, namespace 등록, outbox dispatcher integration에 필요한 neutral surface를 소유한다.
+이 문서는 `apps/api/src/platform/realtime`의 공통 realtime platform boundary를 빠르게 찾기 위한 server-side boundary map이다. Realtime은 제품 domain 정책이 아니라 Socket.IO transport, 연결 수명, namespace 등록, outbox dispatcher integration에 필요한 neutral surface를 소유한다.
 
 ## Public boundary
 
@@ -67,7 +67,7 @@
 ## Architecture guard
 
 - Product domain은 `registerRealtimeNamespace`와 purpose-specific port/token으로 realtime을 소비한다.
-- Realtime production code는 chat/matches/notifications/auth를 import하지 않고 `config`·`platform` 밖에 의존하지 않는다(`test/architecture/platform/realtime-platform-boundary.spec.ts`).
+- Realtime production code는 chat/matches/notifications/auth를 import하지 않고 `platform/config`와 platform module 밖에 의존하지 않는다(`test/architecture/platform/realtime-platform-boundary.spec.ts`).
 - 운영 telemetry는 owner-local Prometheus metric으로 기록하며 health snapshot reader port를 만들지 않는다.
 
 ## Where to change realtime behavior
@@ -77,7 +77,7 @@
 - 열린 연결을 끊는 때와 재검증 간격: `lifetime/`. 무엇이 session의 끝인지는 auth의 판정 port 구현이 정한다.
 - 새 namespace: 제품 module provider에 `registerRealtimeNamespace(...)`.
 - Realtime ticket 발급·소비(route, DB 행, 판정)와 브라우저 연결 실패 신호 route: auth `realtime-tickets/` owner.
-- 공개 ingress의 socket 경로(`/socket.io/` 하나)와 upgrade 전달 설정: [user host README](../../../../infra/user-host/README.md). 여는·닫는 차례와 운영에서 잴 것: [API 단계 배포](../../../../infra/release/runbooks/api-stage-deploy.md#실시간-socket-경로).
+- 공개 ingress의 socket 경로(`/socket.io/` 하나)와 upgrade 전달 설정: [user host README](../../../../../infra/user-host/README.md). 여는·닫는 차례와 운영에서 잴 것: [API 단계 배포](../../../../../infra/release/runbooks/api-stage-deploy.md#실시간-socket-경로).
 - Chat realtime thread subscription and message flow: chat realtime owner.
 - Notification realtime delivery and outbox: notifications realtime/outbox owner.
 - Auth session transport and ticket validation: auth sessions/access owner.
@@ -85,9 +85,9 @@
 ## Useful verification
 
 ```bash
-pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/realtime test/architecture/platform/realtime-platform-boundary.spec.ts
-pnpm --dir apps/api exec eslint src/realtime
-pnpm exec prettier --check apps/api/src/realtime/README.md
+pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/platform/realtime test/architecture/platform/realtime-platform-boundary.spec.ts
+pnpm --dir apps/api exec eslint src/platform/realtime
+pnpm exec prettier --check apps/api/src/platform/realtime/README.md
 pnpm api:typecheck
 git diff --check
 ```

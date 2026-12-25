@@ -3,7 +3,7 @@ import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
   type DomainMetricsPort,
-} from '../../platform/observability/metrics/domain-metrics.port.js';
+} from '../../observability/metrics/domain-metrics.port.js';
 import type { RealtimeConnectionRateLimitScope } from '../connection/realtime-connection-limiter.service.js';
 import {
   realtimeConnectionFailureReasonSchema,

@@ -179,14 +179,26 @@ export function readManifest(apiRoot: string) {
   ) as ContextManifest;
 }
 
-/** The package.json imports the manifest stands for: one key per module, the source for tools and dist for a run. */
+/** The context has its own directory under src/ and holds every module there under the module name. */
+const isGathered = ({ name, modules }: ContextDefinition) =>
+  Object.entries(modules).every(
+    ([module, directory]) => directory === (module === name ? name : `${name}/${module}`),
+  );
+
+/**
+ * The package.json imports the manifest stands for: one key per context that has its own directory, one per module of the
+ * others, the source for tools and dist for a run.
+ */
 export function packageImports(
   manifest: ContextManifest,
 ): Record<string, Record<string, string>> | undefined {
   if (!manifest.specifierRule) return undefined;
   const imports: Record<string, Record<string, string>> = {};
   for (const context of manifest.contexts) {
-    for (const [name, directory] of Object.entries(context.modules)) {
+    const directories = isGathered(context)
+      ? [[context.name, context.name] as const]
+      : Object.entries(context.modules);
+    for (const [name, directory] of directories) {
       imports[`${specifierPrefix(context.name, name)}*.js`] = {
         'dormduri-source': `./src/${directory}/*.ts`,
         default: `./dist/${directory}/*.js`,
@@ -234,13 +246,23 @@ function ownerOf(manifest: ContextManifest, file: string) {
   const isAppLayer = [...manifest.entryFiles, ...manifest.compositionRoots].some((glob) =>
     createMatcher(manifest)(path, [glob]),
   );
-  if (isAppLayer) return undefined;
+  return isAppLayer ? undefined : moduleOf(manifest, path);
+}
+
+/**
+ * The module whose directory holds a path under src/. The deepest directory wins: platform/health/ is the module health,
+ * not a part of the module platform around it, wherever the manifest lists the two.
+ */
+function moduleOf(manifest: ContextManifest, path: string) {
+  let found: { context: string; module: string; directory: string } | undefined;
   for (const context of manifest.contexts) {
     for (const [module, directory] of Object.entries(context.modules)) {
-      if (path.startsWith(`${directory}/`)) return { context: context.name, module, directory };
+      if (!path.startsWith(`${directory}/`)) continue;
+      if (found !== undefined && found.directory.length > directory.length) continue;
+      found = { context: context.name, module, directory };
     }
   }
-  return undefined;
+  return found;
 }
 
 /** Specifiers of one file that are not written the way contextSpecifier says, with the text they should have. */
@@ -279,7 +301,7 @@ export function specifierPath(manifest: ContextManifest, source: string, specifi
 
 /**
  * Files no # specifier can name: under the folder of a module named after its context, a directory named like another
- * module of that context (src/platform/config/ beside src/config/) takes the specifier of that module.
+ * module of that context that is kept elsewhere takes the specifier of that module.
  */
 export function unnameableFiles(manifest: ContextManifest, files: readonly string[]) {
   return files.filter((file) => {
@@ -337,15 +359,22 @@ export function readContextGraph(apiRoot: string, manifest: ContextManifest) {
   return { files, edges, unresolved };
 }
 
-/** Reads the manifest globs, which start with a module name, against real paths under src/. */
+/**
+ * Reads the manifest globs, which start with a module name, against real paths under src/. Such a glob covers the files of
+ * that module only, so platform/** leaves out the modules that have their directory under platform/.
+ */
 function createMatcher(manifest: ContextManifest) {
   const directories = Object.assign(
     {},
     ...manifest.contexts.map((context) => context.modules),
   ) as Record<string, string>;
-  const toPathGlob = (glob: string) => {
+  const matchesModuleGlob = (path: string, glob: string) => {
     const [head = '', ...rest] = glob.split('/');
-    return [directories[head] ?? head, ...rest].join('/');
+    const directory = directories[head];
+    if (directory === undefined) return matchesGlob(path, glob);
+    return (
+      matchesGlob(path, [directory, ...rest].join('/')) && moduleOf(manifest, path)?.module === head
+    );
   };
   const cache = new Map<string, boolean>();
   return (path: string, globs: readonly string[]) =>
@@ -353,7 +382,7 @@ function createMatcher(manifest: ContextManifest) {
       const key = `${glob}\n${path}`;
       const known = cache.get(key);
       if (known !== undefined) return known;
-      const matched = matchesGlob(path, toPathGlob(glob));
+      const matched = matchesModuleGlob(path, glob);
       cache.set(key, matched);
       return matched;
     });

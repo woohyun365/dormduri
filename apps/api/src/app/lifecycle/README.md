@@ -1,6 +1,6 @@
 # Lifecycle API module architecture
 
-이 문서는 `apps/api/src/lifecycle` 내부 책임 경계, public surface, directory ownership, 수정 위치를 빠르게 찾기 위한 server-side lifecycle boundary map이다. Lifecycle은 제품 domain 정책을 소유하지 않고, 이미 존재하는 domain sweep port를 app-level scheduler에서 수렴시키는 orchestration module이다. 예약 실행은 둘이다. `lifecycle_sweep`(5분과 시즌 경계)은 상태 전이를, `retention_sweep`(15분)은 archive job과 보존 기한 파기를 맡는다.
+이 문서는 `apps/api/src/app/lifecycle` 내부 책임 경계, public surface, directory ownership, 수정 위치를 빠르게 찾기 위한 server-side lifecycle boundary map이다. Lifecycle은 제품 domain 정책을 소유하지 않고, 이미 존재하는 domain sweep port를 app-level scheduler에서 수렴시키는 orchestration module이다. 예약 실행은 둘이다. `lifecycle_sweep`(5분과 시즌 경계)은 상태 전이를, `retention_sweep`(15분)은 archive job과 보존 기한 파기를 맡는다.
 
 ## Public boundary
 
@@ -25,7 +25,7 @@
 - `lifecycle-sweep.service.ts`: Nest scheduler integration, bootstrap/destroy lifecycle, periodic/boundary trigger, concurrent run guard.
 - `retention-sweep.scheduler.ts`: retention sweep의 interval, 실행 120초 상한, 끝의 archive job snapshot.
 - `sweep-task-runner.ts`: 두 sweep이 함께 쓰는 실행 틀. 작업마다 예외를 잡아 기록하고 다음 작업으로 가며, 꺼진 작업은 건너뛰고(파기 작업은 기한 지남 나이만 관측), 시간 상한이 지나면 남은 작업을 다음 실행의 앞에 둔다.
-- `scheduled-sweep-gate.ts`: 같은 instance 안 겹침 막기, [작업 잠금](../background-jobs/README.md#작업-잠금) 확인, 종료 때 20초 기다리기.
+- `scheduled-sweep-gate.ts`: 같은 instance 안 겹침 막기, [작업 잠금](../../platform/background-jobs/README.md#작업-잠금) 확인, 종료 때 20초 기다리기.
 - `sweep-run-metrics.ts`: 예약 실행 결과를 작업별·실행별 background job metric으로 기록한다.
 - `disabled-sweep-tasks.reporter.ts`: 시작 때 꺼진 작업과 어느 작업과도 맞지 않는 이름을 경고 log로 남긴다.
 - `lifecycle-sweep-runner.ts`: 상태 전이 task의 `order` 정렬과 database clock 기준 `now` resolution. Nest module graph나 domain policy를 소유하지 않는다.
@@ -64,7 +64,7 @@
   재시작하면 첫 task부터 돈다. 파기 작업 하나는 batch 500행·문장 시간 제한 10초(batch transaction 안에서만)로 기한 지난
   행이 없거나 10초가 될 때까지 batch를 되풀이한다(`retention/application/retention-disposal-runner.ts`).
 - 예약 실행 한 번이 끝나면 공통 작업 metric `job="lifecycle_sweep"`·`job="retention_sweep"`에 실행 성공 시각이나 실패
-  수를, task마다 성공 시각과 실패 수를 기록한다(`../background-jobs/README.md`). 수동 실행은 기록하지 않는다.
+  수를, task마다 성공 시각과 실패 수를 기록한다(`../../platform/background-jobs/README.md`). 수동 실행은 기록하지 않는다.
 - Destroy는 이 instance를 closing으로 전환하고 현재 periodic interval, retention interval과 lifecycle boundary cron을 제거한다.
   Pending schedule refresh와 이후 scheduled entry도 새 timer를 등록하지 않는다. 이미 진입한 scheduled sweep은 상한
   20초까지 기다린 뒤 Prisma 연결 해제로 넘어가고, 상한을 넘으면 경고 log만 남긴다(cancel은 하지 않는다).
@@ -76,7 +76,7 @@
   idempotency·lease·retry·shutdown과 `DATABASE_POOL_MAX`, active Prisma role 수, DB connection/IOPS budget을 별도로 검증한다.
 
 상태별 owner·reset·multi-instance 한계와 분리 재검토 조건은
-[Runtime composition and process state](../../../../docs/architecture/backend/runtime-composition-and-process-state.md)가 소유한다.
+[Runtime composition and process state](../../../../../docs/architecture/backend/runtime-composition-and-process-state.md)가 소유한다.
 
 ## Architecture guard
 
@@ -111,7 +111,7 @@ concurrency/shutdown 동작의 증거가 아니다.
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=2 \
-  src/lifecycle \
+  src/app/lifecycle \
   test/architecture/platform/module-boundary.spec.ts \
   test/architecture/platform/runtime-process-state-boundary.spec.ts \
   test/architecture/cross-domain/chat-boundary.spec.ts

@@ -1,7 +1,7 @@
 import type { QueryResult } from 'pg';
 import { Server } from 'socket.io';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '../../database/prisma.service.js';
 import type { RealtimeListenPort } from '../listen/realtime-listen.port.js';
 import { RealtimeMetricsService } from '../observability/realtime.metrics.js';
 import type { RealtimePlatformSettings } from '../realtime-platform.config.js';

@@ -3,7 +3,7 @@ import {
   clearRuntimeBootstrapReceipt,
   createRuntimeBootstrapReceipt,
   recordRuntimeBootstrapReceipt,
-} from '../../platform/runtime/bootstrap/runtime-bootstrap-receipt.js';
+} from '../../runtime/bootstrap/runtime-bootstrap-receipt.js';
 import { RuntimeBootstrapHealthCheck } from './runtime-bootstrap-health.check.js';
 
 describe('RuntimeBootstrapHealthCheck', () => {

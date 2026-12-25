@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
-import { readStringEnv } from '../../config/environment/env.helpers.js';
-import { SECRET_NAME_PREFIX_ENV } from '../../config/secrets/secret-name-prefix.constants.js';
+import { readStringEnv } from '../config/environment/env.helpers.js';
+import { SECRET_NAME_PREFIX_ENV } from '../config/secrets/secret-name-prefix.constants.js';
 
 export const SECRET_SOURCE_ENV = 'SECRET_SOURCE';
 export const SECRET_MOUNT_DIRECTORY_ENV = 'SECRET_MOUNT_DIRECTORY';

@@ -154,7 +154,7 @@ FROM scratch AS source-maps
 COPY --from=build /workspace/source-maps /
 
 FROM ${NODE_IMAGE} AS runtime
-# 이 image의 API는 작업 잠금을 쥔 때만 정리 sweep과 dispatcher를 돌리고 SIGUSR2를 받으면 꺼지지 않고 작업만 넘긴다(apps/api/src/background-jobs).
+# 이 image의 API는 작업 잠금을 쥔 때만 정리 sweep과 dispatcher를 돌리고 SIGUSR2를 받으면 꺼지지 않고 작업만 넘긴다(apps/api/src/platform/background-jobs).
 # API 배포 document가 이 표지로 무중단 전환을 고른다. 둘 가운데 하나라도 없어지면 표지도 지운다.
 LABEL dormduri.api.background-job-lock=1
 ENV NODE_ENV=production

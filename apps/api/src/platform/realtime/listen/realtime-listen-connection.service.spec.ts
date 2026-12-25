@@ -8,7 +8,7 @@ import {
 } from '@repo/notifications-data-access';
 import type { ClientConfig, Notification } from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type databaseConfig from '../../platform/database/database.config.js';
+import type databaseConfig from '../../database/database.config.js';
 import { RealtimeMetricsService } from '../observability/realtime.metrics.js';
 import {
   REALTIME_LISTEN_PING_INTERVAL_MS,

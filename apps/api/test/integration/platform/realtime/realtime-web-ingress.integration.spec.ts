@@ -8,7 +8,7 @@ import {
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../../../src/app.module.js';
+import { AppModule } from '../../../../src/app/app.module.js';
 import { NOTIFICATION_REALTIME_NAMESPACE } from '#engagement/notifications/realtime/notification-realtime.constants.js';
 import { createHttpAdapter } from '#platform/http/http-adapter.js';
 import { RealtimeMetricsService } from '#platform/realtime/observability/realtime.metrics.js';
@@ -16,7 +16,7 @@ import realtimePlatformConfig from '#platform/realtime/realtime-platform.config.
 import { RealtimeClusterAdapterService } from '#platform/realtime/transport/realtime-cluster-adapter.service.js';
 import { RealtimeIoAdapter } from '#platform/realtime/transport/realtime-io.adapter.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
-import { createSessionHttp } from '../auth/session-http.fixture.js';
+import { createSessionHttp } from '../../auth/session-http.fixture.js';
 
 /** The Web origin of the cross-app harness (e2e/support/ports.ts): its API admits this origin and no other. */
 const WEB_ORIGIN = 'http://127.0.0.1:3000';

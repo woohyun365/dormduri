@@ -29,7 +29,7 @@
 - `persistence/`: advisory lock and Prisma select shape helpers.
 - `policies/`: pure policy/helper 우선. Nest provider나 Prisma mutation을 넣지 않는다. DB가 필요한 orchestration은 command/query/lifecycle owner에 둔다.
 - `queries/`: thread list/detail/subscription/read-only query owner. message body over-fetch를 피하고 pagination/cursor boundary를 유지한다.
-- `realtime/`: chat namespace/thread 구독 판정/subscribe/gateway adapter, `ChatRealtimeMetricsService`, ChatModule이 등록하는 realtime metric definition catalog를 함께 둔다. Domain-neutral metrics/config token은 `apps/api/src/realtime`에 둔다. 채팅이 닫힌 동안 `ChatModule`은 gateway·구독 판정·publisher·dispatcher·config를 등록하지 않고(`CHAT_REALTIME_PROVIDERS`), HTTP 전송이 쓰는 빈도 제한과 그 counter만 등록한다. `/chat` 연결은 거부되고 전달 기록을 읽거나 지우는 timer도 없다.
+- `realtime/`: chat namespace/thread 구독 판정/subscribe/gateway adapter, `ChatRealtimeMetricsService`, ChatModule이 등록하는 realtime metric definition catalog를 함께 둔다. Domain-neutral metrics/config token은 `apps/api/src/platform/realtime`에 둔다. 채팅이 닫힌 동안 `ChatModule`은 gateway·구독 판정·publisher·dispatcher·config를 등록하지 않고(`CHAT_REALTIME_PROVIDERS`), HTTP 전송이 쓰는 빈도 제한과 그 counter만 등록한다. `/chat` 연결은 거부되고 전달 기록을 읽거나 지우는 timer도 없다.
 - `retention/`: 대화 보존 archive handler와 retained body owner. 계정 삭제 보존 판정(`DR-R7`)이 읽는 탈퇴자 메시지의 운영 삭제 표시 조회와, 그 조회를 account-lifecycle의 port에 넣는 등록도 둔다.
 
 ## Hard rules
@@ -82,7 +82,7 @@
 - Route-level thread context metadata/guard/resolver: `context/`.
 - Match/season/participant withdrawal side effects: `lifecycle/`.
 - Report target context lookup for social-safety: `reports/`.
-- Realtime thread 구독 판정/gateway/dispatcher/message·subscribe rate-limit behavior와 chat metric recorder: `realtime/`. 연결 인증 순서·연결 한도·Origin·transport는 `src/realtime`(realtime platform), 연결 ticket 발급·소비는 auth(`auth/realtime-tickets/`)가 소유한다. chat namespace는 합성 계정 허용 없이 등록해 합성 계정 연결을 거부한다.
+- Realtime thread 구독 판정/gateway/dispatcher/message·subscribe rate-limit behavior와 chat metric recorder: `realtime/`. 연결 인증 순서·연결 한도·Origin·transport는 `src/platform/realtime`(realtime platform), 연결 ticket 발급·소비는 auth(`auth/realtime-tickets/`)가 소유한다. chat namespace는 합성 계정 허용 없이 등록해 합성 계정 연결을 거부한다.
 - Chat/realtime Prometheus definition catalog: `realtime/chat-realtime-metric.definitions.ts`.
 - Transactional outbox and replay behavior: `outbox/`.
 - 실시간 다시 등록: 채팅을 여는 변경이 `composition/chat.providers.ts`의 `CHAT_REALTIME_PROVIDERS`를 `CHAT_PROVIDERS`에 넣고 `chat.module.ts`에 `RealtimeModule`·`BackgroundJobsModule` import를 되살린다. 작업 멈춤·반복 실패 경보(`infra/observability/prometheus/rules/background-job-alerts.yml`)의 `chat_realtime_dispatcher`도 함께 되살린다. 매칭을 먼저 열면 매칭 시작·종료가 채팅 전달 기록을 다시 쓰므로, 그 기록을 7일 뒤 지울 작업도 함께 등록한다([data-retention.md DR-R22](../../../../docs/policies/data-retention.md)).

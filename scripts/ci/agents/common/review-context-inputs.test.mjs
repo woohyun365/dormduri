@@ -287,7 +287,7 @@ test('the intent record is an input only in a root that has docs/product/intent.
 test('a path in a policy domain lists that policy document with the gate path table domains', async (t) => {
   const { reviewContextInputs } = await load();
   const root = fixture(t, { pathDomains: PATH_TABLE });
-  const paths = [API_SEASON, 'apps/api/src/health/health.ts', 'docs/guide.md'];
+  const paths = [API_SEASON, 'apps/api/src/platform/health/health.ts', 'docs/guide.md'];
   const record = reviewContextInputs({ root, paths });
   const table = createPathTable(parsePathDomains(readFileSync(join(root, PATH_DOMAINS), 'utf8')));
   const judged = [
@@ -306,7 +306,7 @@ test('a path in a policy domain lists that policy document with the gate path ta
       reason: {
         rule: 'policy-domain',
         domain: 'runtime',
-        paths: ['apps/api/src/health/health.ts'],
+        paths: ['apps/api/src/platform/health/health.ts'],
       },
     },
     {

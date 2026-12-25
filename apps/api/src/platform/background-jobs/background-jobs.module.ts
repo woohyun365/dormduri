@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
+import { DomainMetricDefinitionsModule } from '../observability/metrics/domain-metric-definitions.module.js';
 import { BACKGROUND_JOB_METRIC_DEFINITIONS } from './background-job-metric.definitions.js';
 import { BackgroundJobLockService } from './background-job-lock.service.js';
 import { BackgroundJobMetricsService } from './background-job-metrics.service.js';

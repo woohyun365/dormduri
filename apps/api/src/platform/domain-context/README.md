@@ -29,7 +29,7 @@ Product domains may use this helper to attach route metadata for domain context 
 - Domain context route matrix specs live under `apps/api/test/architecture/domain-context`.
 - Product domains own requirement literals and fail-closed behavior.
 - Guards read metadata through Nest `Reflector` and own authorization and request-carrier population.
-- `platform/http/domain-context-binding.spec.ts` exercises real Auth/ActiveMatch guards and decorators with fake dependencies,
+- `src/matches/domain-context-binding.spec.ts` exercises real Auth/ActiveMatch guards and decorators with fake dependencies,
   including participant mapping, rejection before service work, and sequential/interleaved request isolation.
 
 ## Where to change

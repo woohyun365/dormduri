@@ -1,29 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import type { ExecutionContext } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
-import { CurrentAuthToken, CurrentUser } from '../security/access/authenticated-user.decorator.js';
-import type { AuthenticatedRequest } from '../security/access/auth-actor-context.types.js';
-import { ChatThread } from '#matching/chat/context/chat-thread-context.decorator.js';
+import {
+  CurrentAuthToken,
+  CurrentUser,
+} from '#platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedRequest } from '#platform/security/access/auth-actor-context.types.js';
+import { ChatThread } from '../chat/context/chat-thread-context.decorator.js';
 import {
   getChatThreadContext,
   setChatThreadContext,
   type ChatThreadContext,
   type ChatThreadContextRequest,
-} from '#matching/chat/context/chat-thread-context.types.js';
-import { ActiveMatchContext as CurrentMatch } from '#matching/matches/active/context/active-match-context.decorator.js';
+} from '../chat/context/chat-thread-context.types.js';
+import { ActiveMatchContext as CurrentMatch } from '../matches/active/context/active-match-context.decorator.js';
 import {
   getActiveMatchContext,
   setActiveMatchContext,
   type ActiveMatchContext,
   type ActiveMatchContextRequest,
-} from '#matching/matches/active/context/active-match-context.types.js';
-import { SeasonParticipant } from '#matching/season-participants/context/current-season-participant-context.decorator.js';
+} from '../matches/active/context/active-match-context.types.js';
+import { SeasonParticipant } from './context/current-season-participant-context.decorator.js';
 import {
   getCurrentSeasonParticipantContext,
   setCurrentSeasonParticipantContext,
   type CurrentSeasonParticipantContextRequest,
-} from '#matching/season-participants/context/current-season-participant-context.types.js';
-import type { CurrentSeasonParticipantRecord } from '#matching/season-participants/application/season-participants.service.js';
+} from './context/current-season-participant-context.types.js';
+import type { CurrentSeasonParticipantRecord } from './application/season-participants.service.js';
 
 class CarrierProbe {
   user(@CurrentUser() value: unknown) {

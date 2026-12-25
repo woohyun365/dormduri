@@ -1,7 +1,7 @@
 import { registerAs } from '@nestjs/config';
 import { readBooleanEnv, readNumberEnv, readStringEnv } from '../config/environment/env.helpers.js';
-import { readHttpTrustProxy } from '../platform/http/http.config.js';
-import { compileTrustedProxyPeers } from '../platform/http/trusted-proxy-peer.js';
+import { readHttpTrustProxy } from '../http/http.config.js';
+import { compileTrustedProxyPeers } from '../http/trusted-proxy-peer.js';
 
 export const REALTIME_ALLOWED_ORIGINS_ENV = 'REALTIME_ALLOWED_ORIGINS';
 export const REALTIME_TRUST_PROXY_ENV = 'REALTIME_TRUST_PROXY';

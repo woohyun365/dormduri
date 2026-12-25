@@ -4,20 +4,20 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AuthActorContextResolver } from '#user/auth/application/auth-actor-context.resolver.js';
-import type { AuthenticatedUserContext } from '../security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { AuthenticatedUserGuard } from '#user/auth/access/authenticated-user.guard.js';
-import { CurrentUser } from '../security/access/authenticated-user.decorator.js';
-import { RequireCapability } from '../security/access/auth-access.decorator.js';
-import { MatchesController } from '#matching/matches/matches.controller.js';
-import { MatchesService } from '#matching/matches/application/matches.service.js';
+import { CurrentUser } from '#platform/security/access/authenticated-user.decorator.js';
+import { RequireCapability } from '#platform/security/access/auth-access.decorator.js';
+import { MatchesController } from './matches.controller.js';
+import { MatchesService } from './application/matches.service.js';
 import {
   ActiveMatchContext,
   RequireActiveMatchParticipant,
-} from '#matching/matches/active/context/active-match-context.decorator.js';
-import type { ActiveMatchContext as MatchContext } from '#matching/matches/active/context/active-match-context.types.js';
-import { PrismaService } from '../database/prisma.service.js';
-import { ApiExceptionFilter } from './api-exception.filter.js';
-import { createHttpAdapter } from './http-adapter.js';
+} from './active/context/active-match-context.decorator.js';
+import type { ActiveMatchContext as MatchContext } from './active/context/active-match-context.types.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { ApiExceptionFilter } from '#platform/http/api-exception.filter.js';
+import { createHttpAdapter } from '#platform/http/http-adapter.js';
 
 // Exposes the real decorator result, including participant mapping not passed to MatchesService.
 @Controller('domain-context-probe')

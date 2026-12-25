@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import databaseConfig from '../../platform/database/database.config.js';
+import databaseConfig from '../../database/database.config.js';
 
 // A PostgreSQL channel is an identifier: at most 63 bytes. The quoted LISTEN takes no double quote.
 const CHANNEL_PATTERN = /^[A-Za-z0-9_.:#/@-]+$/u;

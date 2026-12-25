@@ -11,7 +11,7 @@ import {
   BackgroundJobMetricsService,
   drainBackgroundJob,
   runBackgroundJobTick,
-} from '../../background-jobs/background-job-metrics.service.js';
+} from '../background-jobs/background-job-metrics.service.js';
 import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,

@@ -1,4 +1,4 @@
-import type { RetentionSweepResult } from '../../lifecycle/retention-sweep.types.js';
+import type { RetentionSweepResult } from '../lifecycle/retention-sweep.types.js';
 import type { RetentionDisposalTaskRun } from '#compliance/retention/application/ports/retention-sweep.port.js';
 import type { ArchiveJobSweepResult } from '#compliance/retention/archive-jobs/archive-job.types.js';
 import type { AccountDeletionReplayOutcome } from '#user/account-lifecycle/account-deletion/request-account-deletion.command.js';

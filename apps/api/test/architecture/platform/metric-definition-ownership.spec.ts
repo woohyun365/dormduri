@@ -52,9 +52,11 @@ describe('Platform metric definition ownership', () => {
       'api_prisma_transaction_retries_total',
     ]);
 
+    // background-jobs, health and realtime sit in the platform folder and own their definitions.
     const platformDefinitionFiles = productionTypeScriptFiles(join(sourceRoot, 'platform'))
       .filter((path) => path.endsWith('metric.definitions.ts'))
       .map((path) => path.slice(sourceRoot.length + 1).replaceAll('\\', '/'))
+      .filter((path) => !/^platform\/(?:background-jobs|health|realtime)\//u.test(path))
       .sort();
     expect(platformDefinitionFiles).toEqual(['platform/database/prisma-metric.definitions.ts']);
   });

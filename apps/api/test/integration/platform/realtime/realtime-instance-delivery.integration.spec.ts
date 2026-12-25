@@ -7,7 +7,7 @@ import { MessageType } from 'socket.io-adapter';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../../../src/app.module.js';
+import { AppModule } from '../../../../src/app/app.module.js';
 import { CHAT_REALTIME_NAMESPACE } from '#matching/chat/realtime/chat-realtime.constants.js';
 import { NOTIFICATION_REALTIME_NAMESPACE } from '#engagement/notifications/realtime/notification-realtime.constants.js';
 import { NotificationRealtimePublisher } from '#engagement/notifications/realtime/notification-realtime-publisher.js';
@@ -29,7 +29,7 @@ import { RealtimeAdapterMessageSeal } from '#platform/realtime/transport/realtim
 import { RealtimeIoAdapter } from '#platform/realtime/transport/realtime-io.adapter.js';
 import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
-import { createSessionHttp } from '../auth/session-http.fixture.js';
+import { createSessionHttp } from '../../auth/session-http.fixture.js';
 
 const ORIGIN = 'https://realtime.example';
 const EVENT = 'realtime.test';
