@@ -23,11 +23,11 @@
 
 ```sh
 cd /opt/dormduri-load-test/tools/apps/api/test/stress/reference
-node run-stage.mjs <단계> --created-at <묶음을 만든 UTC 시각>
+node run-stage.mjs <단계> --created-at <묶음을 전체로 켠 UTC 시각>
 ```
 
 - 시작 확인: 대상이 참조 host의 사설 주소이고(지금 stress target guard도 통과), 메일 서버가 돌려준 회차 id가 같고, k6 사용자의 차단
-  규칙이 걸려 있어야 한다. 운영 override 환경 변수가 있거나 허용 host 목록에 운영 이름이 있으면 거절한다. 묶음을 만든 지 11시간 안에 끝나지 않거나 host CPU burst가 그
+  규칙이 걸려 있어야 한다. 운영 override 환경 변수가 있거나 허용 host 목록에 운영 이름이 있으면 거절한다. 묶음을 전체로 켠 지 11시간 안에 끝나지 않거나 host CPU burst가 그
   단계를 100%로 쓸 몫보다 적거나 읽지 못하면 시작하지 않는다.
 - `exit 0`은 끝남, `1`은 시작하지 않음, `2`는 단계가 끝까지 가지 않았거나 설정을 되돌리지 못함, `3`은 메일 서버가 받은 수와 API가 보낸
   수가 다름이다. `3`이면 회차를 멈춘다.

@@ -9,10 +9,13 @@
 # 메일 설정 확인 one-off(api service의 ses-preflight-cli): SES credential 디렉터리가 없으면 mount 실패, 파일이 0400·10001이 아니면
 # credential 확인 실패, BAD_MAIL이면 구성 세트 확인 실패다(결과는 /tmp/preflight.log). outbox 단계는 받은 Auth 단계와 닫힌 시각을
 # /tmp/outbox.log에 적는다.
+# API container는 /work/api-containers.sh가 흉내 낸다(container 둘·ingress가 보낼 곳·작업 넘기기).
 . /work/common.sh
+. /work/api-containers.sh
 echo "docker $*" >>/tmp/docker.log
 [ "$1" = login ] && cat >/dev/null
 docker_common "$@"
+docker_api_containers "$@"
 case "$1" in
   pull)
     case "${*: -1}" in *observability-config@*) [ -z "${BAD_OBS_PULL:-}" ] || exit 1 ;; esac
@@ -97,7 +100,7 @@ case "${sub}" in
     fi
     [ "${BAD_STEP:-}" != "${step}" ]
     ;;
-  stop) case " ${services} " in *" api "*) rm -f /tmp/running_api ;; esac ;;
+  stop | rm) case " ${services} " in *" api "*) compose_down_api "${sub}" ;; esac ;;
   up)
     case " ${services} " in
       *" prometheus "*)
@@ -111,11 +114,11 @@ case "${sub}" in
         ;;
     esac
     [ "$(stat -c '%u:%a' "${API_SECRET_RELEASE_DIR:-/nonexistent}" 2>/dev/null)" = 10001:500 ] || exit 4
-    api=${API_IMAGE##*@}
-    case " ${BAD_UP:-} " in *" ${api} "*) exit 1 ;; esac
-    printf '%s' "${api}" >/tmp/running_api
+    compose_up_api "$@"
     ;;
   exec)
+    crash_at smoke
+    event "smoke:$(served)"
     [ -f /tmp/running_api ] || exit 1
     [ -z "${BAD_SMOKE:-}" ] || [ "$(cat /tmp/running_api)" != "${BAD_SMOKE}" ]
     ;;

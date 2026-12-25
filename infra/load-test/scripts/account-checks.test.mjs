@@ -5,6 +5,8 @@ import { test } from 'vitest';
 import {
   belongsToRun,
   countRemaining,
+  hostBurst,
+  judgeBurst,
   judgeRemaining,
   portProblems,
   productionProblems,
@@ -153,6 +155,37 @@ test('only the documentation address may be open', () => {
     'tcp 22-22 is open',
   ]);
   assert.deepEqual(portProblems(undefined), ['port states could not be read']);
+});
+
+const NOW = Date.parse('2026-12-28T00:07:00Z');
+const point = (minutesAgo, average) => ({
+  timestamp: new Date(NOW - minutesAgo * 60_000).toISOString(),
+  average,
+});
+
+test('the newest burst decides whether the load may start', () => {
+  assert.equal(judgeBurst([point(7, 55), point(12, 90)], NOW), 'enough 55.0%');
+  assert.equal(judgeBurst([point(12, 90), point(7, 54.9)], NOW), 'short 54.9% of 55%');
+});
+
+test('a burst that is missing or old is unknown, not enough', () => {
+  for (const points of [undefined, [], [point(7, undefined)], [point(21, 80)], [point(-1, 80)]])
+    assert.match(judgeBurst(points, NOW), /^unknown/u);
+});
+
+test('the burst is asked for this run from a five minute boundary', async () => {
+  const asked = [];
+  const call = async (command) => {
+    asked.push(command);
+    return { metricData: [point(7, 80)] };
+  };
+  assert.equal(await hostBurst('run001', call, NOW), 'enough 80.0%');
+  const value = (name) => asked[0][asked[0].indexOf(name) + 1];
+  assert.equal(value('--instance-name'), 'dormduri-load-test-run001');
+  assert.equal(value('--metric-name'), 'BurstCapacityPercentage');
+  assert.equal(value('--start-time'), '2026-12-27T23:35:00.000Z');
+  const refused = async () => Promise.reject(new Error('AccessDenied'));
+  assert.equal(await hostBurst('run001', refused, NOW), 'unknown (the metric could not be read)');
 });
 
 test('a production database that moved away from the template is named', () => {

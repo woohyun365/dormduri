@@ -159,6 +159,12 @@ export function sampleGaps(
   });
 }
 
+/** 지표를 물을 시작 시각. 받은 시각부터 period씩 자르므로 가장 긴 period(5분) 경계로 앞당겨야 점이 벽시계 구간과 맞는다. */
+export function metricStart(from) {
+  const step = 300_000;
+  return new Date(Math.floor(Date.parse(from) / step) * step).toISOString();
+}
+
 /** 지표 하나에서 빠진 구간의 시작 시각. 구간은 period 경계에 맞춘다. */
 export function missingPeriods(timestamps, { from, to, period }) {
   const step = period * 1000;
@@ -237,7 +243,7 @@ async function collect(run, out) {
   for (const child of children.values()) child.kill();
 }
 
-async function awsMetrics(run, { from, to, out }) {
+export async function awsMetrics(run, { from, to, out }) {
   const aws = async (...args) =>
     JSON.parse(
       (
@@ -247,6 +253,7 @@ async function awsMetrics(run, { from, to, out }) {
       ).stdout,
     );
   const name = `dormduri-load-test-${run.LOAD_TEST_RUN_ID}`;
+  const start = metricStart(from);
   const series = [];
   const queries = Object.entries(DATABASE_METRICS).flatMap(([period, metrics]) =>
     metrics.map((metric) => ({
@@ -263,7 +270,7 @@ async function awsMetrics(run, { from, to, out }) {
     })),
   );
   const { MetricDataResults } = await aws(
-    ...['cloudwatch', 'get-metric-data', '--start-time', from, '--end-time', to],
+    ...['cloudwatch', 'get-metric-data', '--start-time', start, '--end-time', to],
     ...['--scan-by', 'TimestampAscending', '--metric-data-queries', JSON.stringify(queries)],
   );
   for (const { Id, MetricStat } of queries) {
@@ -291,7 +298,7 @@ async function awsMetrics(run, { from, to, out }) {
         '--unit',
         unit,
       ],
-      ...['--period', '300', '--statistics', 'Average', '--start-time', from, '--end-time', to],
+      ...['--period', '300', '--statistics', 'Average', '--start-time', start, '--end-time', to],
     );
     const points = metricData.map(({ timestamp, average }) => ({
       at: new Date(timestamp).toISOString(),

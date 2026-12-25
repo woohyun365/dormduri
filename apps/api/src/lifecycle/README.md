@@ -25,7 +25,7 @@
 - `lifecycle-sweep.service.ts`: Nest scheduler integration, bootstrap/destroy lifecycle, periodic/boundary trigger, concurrent run guard.
 - `retention-sweep.scheduler.ts`: retention sweep의 interval, 실행 120초 상한, 끝의 archive job snapshot.
 - `sweep-task-runner.ts`: 두 sweep이 함께 쓰는 실행 틀. 작업마다 예외를 잡아 기록하고 다음 작업으로 가며, 꺼진 작업은 건너뛰고(파기 작업은 기한 지남 나이만 관측), 시간 상한이 지나면 남은 작업을 다음 실행의 앞에 둔다.
-- `scheduled-sweep-gate.ts`: 같은 instance 안 겹침 막기와 종료 때 20초 기다리기.
+- `scheduled-sweep-gate.ts`: 같은 instance 안 겹침 막기, [작업 잠금](../background-jobs/README.md#작업-잠금) 확인, 종료 때 20초 기다리기.
 - `sweep-run-metrics.ts`: 예약 실행 결과를 작업별·실행별 background job metric으로 기록한다.
 - `disabled-sweep-tasks.reporter.ts`: 시작 때 꺼진 작업과 어느 작업과도 맞지 않는 이름을 경고 log로 남긴다.
 - `lifecycle-sweep-runner.ts`: 상태 전이 task의 `order` 정렬과 database clock 기준 `now` resolution. Nest module graph나 domain policy를 소유하지 않는다.
@@ -57,7 +57,8 @@
 - `LIFECYCLE_SWEEP_DISABLED_TASKS`(쉼표 목록, 기본 빈 값)는 두 sweep의 task를 이름으로 하나씩 끈다. 잘못 지우는 작업을
   code를 고치지 않고 compose env 한 줄과 API 배포로 멈추는 자리다. 꺼진 파기 작업도 기한 지남 나이는 계속 내므로
   기한 지남 경보가 계속 본다.
-- 각 scheduler의 gate(`scheduled-sweep-gate.ts`)는 같은 instance의 scheduled entry 중복 진입만 억제한다.
+- 각 scheduler의 gate(`scheduled-sweep-gate.ts`)는 같은 instance의 scheduled entry 중복 진입을 억제하고, 작업 잠금을 쥔
+  API에서만 예약 실행을 시작한다. 잠금을 넘기는 중이면 도는 task까지만 끝내고 남은 task는 새 API의 첫 실행이 한다.
   Public/manual `runSweep`, `runPeriodicSweep`, `runBoundarySweep`는 이 guard를 거치지 않는다.
 - Retention sweep 실행 하나가 120초를 넘으면 남은 task를 다음 실행의 앞에서 시작한다. 그 위치는 process 안에만 있어
   재시작하면 첫 task부터 돈다. 파기 작업 하나는 batch 500행·문장 시간 제한 10초(batch transaction 안에서만)로 기한 지난
@@ -71,8 +72,8 @@
 - `ArchiveJob`의 `FOR UPDATE SKIP LOCKED` claim은 해당 queue row의 DB 동시성 경계다. 이를 모든
   lifecycle task의 global single-run 또는 exactly-once 보장으로 확대하지 않는다. `RetentionWorkerPrismaService`도
   credential boundary이지 별도 worker process의 증거가 아니다.
-- API instance를 늘리면 각 enabled instance에 scheduler가 생긴다. 활성화 전에 workload별 idempotency·lease·retry·
-  shutdown과 `DATABASE_POOL_MAX`, active Prisma role 수, DB connection/IOPS budget을 별도로 검증한다.
+- API instance가 둘이면 각 instance에 scheduler가 생기지만 예약 실행은 작업 잠금을 쥔 한쪽만 시작한다. 상시로 늘리기 전에 workload별
+  idempotency·lease·retry·shutdown과 `DATABASE_POOL_MAX`, active Prisma role 수, DB connection/IOPS budget을 별도로 검증한다.
 
 상태별 owner·reset·multi-instance 한계와 분리 재검토 조건은
 [Runtime composition and process state](../../../../docs/architecture/backend/runtime-composition-and-process-state.md)가 소유한다.
