@@ -14,8 +14,10 @@ import {
   burstAccount,
   burstNeeded,
   distributedFailureAccount,
+  joinSeconds,
   loginFailurePlan,
   loginsPerAddress,
+  memberAccount,
   usesAccounts,
   worstAddressRequests,
   wrongPasswordTurn,
@@ -40,7 +42,7 @@ describe('미리 만든 계정의 몫', () => {
   const LOCK_MINUTES = 5;
 
   it('첫 몰림의 계정은 H1~H9가 틀리는 계정과 겹치지 않는다', () => {
-    // 잠긴 계정은 준비 로그인을 못 한다. h8을 빼면 h9 바로 뒤가 burst다.
+    // 잠긴 계정은 준비 로그인을 못 한다. h9 바로 뒤가 burst다.
     const failures = DISTRIBUTED_FAILURES.perSecond * DISTRIBUTED_FAILURES.seconds;
     const failed = new Set([
       FAILURE_FROM,
@@ -59,15 +61,15 @@ describe('미리 만든 계정의 몫', () => {
     expect(Math.max(...used)).toBeLessThan(ATTACK_ACCOUNTS);
   });
 
-  it('h8을 빼도 대입이 잠근 계정은 다시 쓰기 전에 풀린다', () => {
-    const order = RUN_ORDER.filter((name) => name !== 'h8');
-    const attack = order.indexOf('attack');
-    for (const [index, name] of order.entries()) {
+  it('대입이 잠근 계정은 다시 쓰기 전에 풀린다', () => {
+    const attack = RUN_ORDER.indexOf('attack');
+    for (const [index, name] of RUN_ORDER.entries()) {
       const stage = STAGES[name];
       if (index <= attack || !stage || !usesAccounts(stage) || name === 'unknown-email') continue;
-      const between = order
-        .slice(attack + 1, index)
-        .reduce((sum, entry) => sum + (STAGES[entry]?.minutes ?? 0), 0);
+      const between = RUN_ORDER.slice(attack + 1, index).reduce(
+        (sum, entry) => sum + (STAGES[entry]?.minutes ?? 0),
+        0,
+      );
       expect({ name, unlocked: between >= LOCK_MINUTES }).toEqual({ name, unlocked: true });
     }
   });
@@ -77,9 +79,111 @@ describe('미리 만든 계정의 몫', () => {
       const stage = STAGES[name];
       return stage && usesAccounts(stage);
     });
-    expect(names).toEqual(expect.arrayContaining(['compare-237', 'addresses', 'burst', 'restart']));
-    expect(names).not.toContain('journey-237');
+    expect(names).toEqual(
+      expect.arrayContaining(['compare-237', 'addresses', 'burst', 'restart', 'journey-237']),
+    );
+    expect(names).not.toContain('auth-237');
     expect(names).not.toContain('accounts');
+  });
+});
+
+describe('섞음의 회원', () => {
+  const mixed = [
+    ...['journey-25', 'journey-50', 'journey-100', 'journey-237', 'compare-237'],
+    ...['journey-100-long', 'mail-delay-0', 'mail-delay-1000', 'threadpool-8', 'journey-500'],
+  ];
+
+  it('섞음 단계는 가입하는 사람과 같은 수의 회원을 두고, 인증만의 단계에는 회원이 없다', () => {
+    for (const name of mixed) expect(STAGES[name]?.members).toBe(STAGES[name]?.users);
+    expect(STAGES['public-read']?.members).toBe(STAGES['public-read']?.journeyUsers);
+    for (const [name, users, minutes] of [
+      ['auth-100', 100, 5],
+      ['auth-237', 237, 15],
+    ] as const) {
+      expect(STAGES[name]).toMatchObject({ script: 'journey', users, minutes });
+      expect(STAGES[name]?.members).toBeUndefined();
+      expect(STAGES[name]?.judged).toBeUndefined();
+    }
+  });
+
+  it('주소 하나의 로그인에 회원의 로그인이 든다', () => {
+    const alone = worstAddressRequests({ users: 500 });
+    const together = worstAddressRequests({ users: 500, members: 500 });
+    expect(together.loginLong).toBe(alone.loginLong + 4);
+    expect(together.loginShort).toBe(alone.loginShort + 4);
+    expect(loginsPerAddress(STAGES['journey-500']!)).toBe(together.loginLong);
+    // 한 주소만 쓰는 단계는 회원 모두가 그 주소로 로그인한다.
+    expect(loginsPerAddress(STAGES['reconnect-60']!)).toBe(60);
+    expect(loginsPerAddress(STAGES['two-apis']!)).toBe(2);
+  });
+
+  it('주소마다 ticket·접속·가장 많이 부르는 읽기가 한도 안이고, 넘으면 계산이 잡아낸다', () => {
+    const limits = ['ticket', 'connection', 'api'] as const;
+    for (const stage of Object.values(STAGES).filter(
+      ({ members, addressIndex }) => members && addressIndex === undefined,
+    )) {
+      const worst = worstAddressRequests(stage);
+      for (const limit of limits)
+        expect(worst[limit]).toBeLessThanOrEqual(ADDRESS_LIMITS[limit].limit);
+    }
+    const crowded = worstAddressRequests({ users: 0, members: LOAD_ADDRESS_COUNT * 61 });
+    for (const limit of limits) expect(crowded[limit]).toBeGreaterThan(ADDRESS_LIMITS[limit].limit);
+  });
+
+  it('회원의 계정은 799번부터 거꾸로라 같은 단계의 다른 로그인과 겹치지 않는다', () => {
+    expect(memberAccount(0)).toBe(FAILURE_FROM - 1);
+    for (const { users, members = 0 } of Object.values(STAGES)) {
+      if (!members) continue;
+      const accounts = Array.from({ length: members }, (_, index) => memberAccount(index));
+      expect(Math.min(...accounts)).toBeGreaterThanOrEqual(0);
+      // 비교 구간은 0번부터 사용자 수만큼을 쓴다.
+      if (users === 237) expect(Math.min(...accounts)).toBeGreaterThan(users);
+    }
+  });
+
+  it('회원이 모두 붙는 시간은 초당 4명으로 로그인하고 30초를 더한 것이다', () => {
+    expect(joinSeconds(STAGES['journey-100']!)).toBe(55);
+    expect(joinSeconds(STAGES['reconnect-60']!)).toBe(180);
+    expect(joinSeconds(STAGES['auth-100']!)).toBe(0);
+    // 500명은 붙는 동안을 재지 않는다.
+    expect(STAGES['journey-500']!.warmupMinutes * 60).toBeGreaterThanOrEqual(
+      joinSeconds(STAGES['journey-500']!),
+    );
+  });
+});
+
+describe('API를 바꾸는 단계', () => {
+  it('두 API를 5분 함께 두고도 옛 API를 멈춘 뒤 2분이 남는다', () => {
+    const { rollout, minutes, members } = STAGES['two-apis']!;
+    expect(members).toBe(237);
+    expect(rollout).toMatchObject({ prepareAfterSeconds: 120, switchBySeconds: 300 });
+    expect(rollout!.keepSeconds).toBe(300);
+    expect(rollout!.switchBySeconds! + rollout!.keepSeconds + 120).toBeLessThanOrEqual(
+      minutes * 60,
+    );
+  });
+
+  it('한 주소 60명은 모두 붙은 뒤에 보낼 곳을 바꾸고 35초 뒤 옛 API를 멈춘다', () => {
+    const stage = STAGES['reconnect-60']!;
+    expect(stage).toMatchObject({ members: 60, minutes: 11 });
+    expect(stage.rollout).toEqual({ switchAtSeconds: 210, keepSeconds: 35 });
+    expect(joinSeconds(stage)).toBeLessThanOrEqual(stage.rollout!.switchAtSeconds!);
+    const taken = Object.values(STAGES).filter(
+      ({ addressIndex }) => addressIndex === stage.addressIndex,
+    );
+    expect(taken).toHaveLength(1);
+  });
+
+  it('판정하는 단계 뒤, API를 하나로 다시 만들기 전에 돈다', () => {
+    const at = (name: string) => RUN_ORDER.indexOf(name);
+    expect(RUN_ORDER.slice(at('threadpool-8'))).toEqual([
+      ...['threadpool-8', 'two-apis', 'reconnect-60'],
+      ...['heap-baseline', 'journey-500', 'settle'],
+    ]);
+    expect(RUN_ORDER.slice(RUN_ORDER.lastIndexOf('journey-100-long') + 1, at('addresses'))).toEqual(
+      ['auth-100', 'auth-237'],
+    );
+    expect(Object.keys(STAGES)).not.toContain('h8');
   });
 });
 

@@ -88,15 +88,6 @@ const PROFILES = {
   },
   h6: { h6: arrival(3, 300) },
   h7: { h7_2: arrival(2, 290), h7_5: arrival(5, 290, { start: 300 }) },
-  h8: {
-    h8: arrival(2, 3_600),
-    ...Object.fromEntries(
-      Array.from({ length: 11 }, (_, index) => [
-        `h8_burst_${index + 1}`,
-        arrival(5, 30, { start: (index + 1) * 300 }),
-      ]),
-    ),
-  },
   h9: {
     h9_same: steady(1, 120, 'sameActor'),
     h9_distributed: arrival(DISTRIBUTED_FAILURES.perSecond, DISTRIBUTED_FAILURES.seconds, {
@@ -124,7 +115,7 @@ export function setup() {
 
 function operationFor(iteration) {
   if (run.profile === 'h6') return iteration % 3 === 0 ? 'signup' : 'login';
-  if (run.profile === 'h7' || run.profile === 'h8') return 'login';
+  if (run.profile === 'h7') return 'login';
   const place = iteration % 200;
   if (place < 160) return 'login';
   if (wrongPasswordTurn(iteration) !== null) return 'login-wrong';

@@ -98,11 +98,13 @@ export function databaseWaitShare({
   otherHashQueued,
   dispatcherSeconds,
   crowdedRequestSeconds,
+  realtimeSeconds = 0,
 }) {
   const unknown = { low: 0, high: 1, share: '모름' };
   if (
     !known(seconds, busyAverage, idleBusyAverage, apiRequestSeconds, hashSeconds) ||
-    !known(codeRequests, otherHashQueued, dispatcherSeconds, crowdedRequestSeconds)
+    !known(codeRequests, otherHashQueued, dispatcherSeconds, crowdedRequestSeconds) ||
+    !known(realtimeSeconds)
   )
     return unknown;
   const held = busyAverage * seconds;
@@ -113,10 +115,9 @@ export function databaseWaitShare({
     codeRequests * CODE_REQUEST_MINIMUM_SECONDS -
     otherHashQueued * HASH_QUEUE_LIMIT_SECONDS;
   const waited = known(waitingAverage) ? waitingAverage * seconds : null;
-  const low = Math.min(
-    1,
-    Math.max(0, held + (waited ?? 0) - dispatcherSeconds - idleBusyAverage * seconds) / longest,
-  );
+  // 요청이 아닌 일이 쥔 시간은 아래값에서만 뺀다. 위값은 커질 수만 있어 '절반 미만'으로 잘못 읽지 않는다.
+  const notRequests = dispatcherSeconds + realtimeSeconds + idleBusyAverage * seconds;
+  const low = Math.min(1, Math.max(0, held + (waited ?? 0) - notRequests) / longest);
   const high =
     shortest <= 0 ? 1 : Math.min(1, (held + (waited ?? crowdedRequestSeconds)) / shortest);
   return { low, high, share: low >= 0.5 ? '절반 이상' : high < 0.5 ? '절반 미만' : '모름' };
