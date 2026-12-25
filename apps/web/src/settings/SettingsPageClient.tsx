@@ -55,7 +55,7 @@ export default function SettingsPageClient() {
             recovery.status === 'ready'
               ? recovery.value
               : isReading(recovery.status)
-                ? 'reading'
+                ? recovery.status
                 : undefined,
           ),
         )}

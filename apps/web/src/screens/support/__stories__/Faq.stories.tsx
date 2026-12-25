@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import '@/styles/authFont';
 import { FaqScreen } from '../components/FaqScreen';
-import { faqs } from './fixtures';
+import { faqs, usualFaqs } from './fixtures';
 
 // The FAQ page by kind, open without a login (Owner OUX-Q13), and a question's own address (Owner OUX-Q28).
 const meta = {
@@ -37,6 +37,10 @@ export const EmptyKind: Story = { name: '빈 분류', args: { category: 'BUG' } 
 export const SignedOut: Story = {
   name: '로그인 안 함',
   args: { viewer: { signedIn: false, returnTo: '/support/faq' } },
+};
+export const Usual: Story = {
+  name: '질문이 지금만큼',
+  args: { faqs: { status: 'ready', value: usualFaqs } },
 };
 export const Loading: Story = { name: '불러오는 중', args: { faqs: { status: 'loading' } } };
 export const Slow: Story = { name: '느린 연결', args: { faqs: { status: 'slow' } } };

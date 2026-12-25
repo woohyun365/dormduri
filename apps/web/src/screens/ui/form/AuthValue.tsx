@@ -9,7 +9,7 @@ export function AuthValue({
   value,
   badge,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   badge?: string;
 }) {

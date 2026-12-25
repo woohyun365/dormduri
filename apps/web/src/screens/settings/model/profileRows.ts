@@ -58,9 +58,15 @@ function blockNote(block: AcademicEditBlock): string {
 // changes only on the operator's side (PM-R32) and gender has no page to change it, so both point to the help center;
 // college and birth year open their correction page while the
 // policy allows it (PM-R50~R54) and otherwise say why not. The season profile is not here (Owner 2026-12-16). While the
-// account is read (null) the rows keep the places of their values and of what depends on them.
-export function profileSections(account: ProfileAccount | null): readonly ProfileSection[] {
+// account is read the values and what depends on them are null, and after that failed (null) they are left out: the
+// rows open their pages, which say themselves why a value cannot change.
+export function profileSections(
+  account: ProfileAccount | 'reading' | null,
+): readonly ProfileSection[] {
   const { rows, sections, notes } = profileCopy;
+  const member = account === 'reading' ? null : account;
+  const read = <T>(draw: (values: ProfileAccount) => T): T | null | undefined =>
+    member ? draw(member) : account === null ? undefined : null;
   return [
     {
       key: 'display',
@@ -70,8 +76,9 @@ export function profileSections(account: ProfileAccount | null): readonly Profil
           key: 'nickname',
           label: rows.nickname,
           href: mePaths.nickname,
-          value: account && account.nickname,
-          note: account && nicknameNote(account.nicknameLock),
+          value: read((values) => values.nickname),
+          note: read((values) => nicknameNote(values.nicknameLock)),
+          usualNote: notes.nicknameOpen,
         },
       ],
     },
@@ -82,31 +89,34 @@ export function profileSections(account: ProfileAccount | null): readonly Profil
         {
           key: 'campus',
           label: rows.campus,
-          value: account && account.campus,
+          value: read((values) => values.campus),
           note: notes.askSupport,
         },
         {
           key: 'gender',
           label: rows.gender,
-          value: account && account.gender,
+          value: read((values) => values.gender),
           note: notes.askSupport,
         },
         {
           key: 'college',
           label: rows.college,
-          href: !account || account.collegeBlock ? undefined : mePaths.college,
-          value: account && account.college,
-          note:
-            account && (account.collegeBlock ? blockNote(account.collegeBlock) : notes.collegeOpen),
+          href: member?.collegeBlock ? undefined : mePaths.college,
+          value: read((values) => values.college),
+          note: read(({ collegeBlock }) =>
+            collegeBlock ? blockNote(collegeBlock) : notes.collegeOpen,
+          ),
+          usualNote: notes.collegeOpen,
         },
         {
           key: 'birthYear',
-          label: account && rows.birthYear,
-          href: !account || account.birthYearBlock ? undefined : mePaths.birthYear,
-          value: account && birthYearText(account.birthYear),
-          note:
-            account &&
-            (account.birthYearBlock ? blockNote(account.birthYearBlock) : notes.birthYearOpen),
+          label: rows.birthYear,
+          href: member?.birthYearBlock ? undefined : mePaths.birthYear,
+          value: read((values) => birthYearText(values.birthYear)),
+          note: read(({ birthYearBlock }) =>
+            birthYearBlock ? blockNote(birthYearBlock) : notes.birthYearOpen,
+          ),
+          usualNote: notes.birthYearOpen,
         },
       ],
     },

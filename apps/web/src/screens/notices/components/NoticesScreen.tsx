@@ -74,7 +74,7 @@ export function NoticesScreen({
         copy={noticesCopy.load}
         onRetry={onRetry}
       >
-        <ListSkeleton rows={6} icon={Megaphone} description meta />
+        <ListSkeleton rows={6} icon description meta />
       </LoadStatus>
       {notices.status !== 'ready' ? null : (
         <div aria-busy={changing !== false} className={changing ? 'dim-late' : undefined}>

@@ -9,10 +9,10 @@ import { UpLink } from '@/screens/ui/controls/UpLink';
 import {
   Bar,
   EmptyState,
-  HeadingBar,
   LoadStatus,
   Skeleton,
   StatusBadge,
+  useFirstReading,
 } from '@/screens/ui/feedback';
 import { Callout, FormMessage, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
@@ -57,8 +57,8 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its kind, state and day on top,
 // the messages in order (the member's on the brand's weak color), and the way to answer while it is open. An appeal
-// names what it is about with the way to that record, and the sent line says when its result comes. An inquiry the operators asked about says so
-// above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
+// names what it is about with the way to that record, and the sent line says when its result comes. An inquiry the
+// operators asked about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
 // answer an inquiry refused because it had just been closed stays in its box, and the button carries it into a new
 // inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and off. An inquiry
 // the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries stand beside it
@@ -117,6 +117,7 @@ export function InquiryDetailScreen({
   const closed = useRef<HTMLTextAreaElement>(null);
   useFocusRequest(focus, { replyResult, lastMessage, closed });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
+  const first = useFirstReading(isReading(inquiry.status));
   const title = inquiry.status === 'missing' ? copy.missing.title : (detail?.subject ?? copy.title);
   return (
     <ActivityPage
@@ -139,7 +140,7 @@ export function InquiryDetailScreen({
         ) : undefined
       }
       title={title}
-      reading={isReading(inquiry.status)}
+      reading={first}
       description={
         detail ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -262,27 +263,27 @@ function AppealOfPart({
   );
 }
 
-// The inquiry and one answer, while they are read. The part's name is a bar too: an appeal has what it is about and what
-// was decided over the thread, so the name would move.
+// The thread's name over the boxes of the inquiry and one answer, while they are read.
 function ThreadSkeleton() {
   return (
-    <Skeleton className="flex flex-col gap-3">
-      <HeadingBar />
-      {['sm:ml-10', 'sm:mr-10'].map((side) => (
-        <div
-          key={side}
-          className={`flex flex-col gap-1.5 rounded-panel border border-stroke-subtle bg-layer-default p-4 ${side}`}
-        >
-          <span className="text-label">
-            <Bar className="w-20" />
-          </span>
-          <span className="text-body-sm">
-            <Bar className="w-full" />
-            <Bar className="w-48" />
-          </span>
-        </div>
-      ))}
-    </Skeleton>
+    <PageSection title={inquiryDetailCopy.thread}>
+      <Skeleton className="flex flex-col gap-3">
+        {['sm:ml-10', 'sm:mr-10'].map((side) => (
+          <div
+            key={side}
+            className={`flex flex-col gap-1.5 rounded-panel border border-stroke-subtle bg-layer-default p-4 ${side}`}
+          >
+            <span className="text-label">
+              <Bar className="w-20" />
+            </span>
+            <span className="text-body-sm">
+              <Bar className="w-full" />
+              <Bar className="w-48" />
+            </span>
+          </div>
+        ))}
+      </Skeleton>
+    </PageSection>
   );
 }
 

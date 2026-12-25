@@ -1,19 +1,18 @@
-import type { LucideIcon } from 'lucide-react';
 import { Bar, HeadingBar, Skeleton } from '../feedback/Skeleton';
-import { ItemList, ItemRow } from './ItemList';
+import { BlankRow, ItemList } from './ItemList';
 
-// The rows of a list still being read, drawn from the list's own row so they stand as high as what comes. Name the
-// lines the real row has. `heading` keeps the place of the title over the rows when that is read too.
+// The rows of a list still being read, as high as what comes. Name the parts the real row has, and as many rows as the
+// page usually shows. `heading` keeps the place of the title over the rows when that is read too.
 export function ListSkeleton({
   rows = 4,
-  icon,
+  icon = false,
   description = false,
   meta = false,
   trailing = false,
   heading = false,
 }: {
   rows?: number;
-  icon?: LucideIcon;
+  icon?: boolean;
   description?: boolean;
   meta?: boolean;
   trailing?: boolean;
@@ -24,7 +23,7 @@ export function ListSkeleton({
       {heading ? <HeadingBar /> : null}
       <ItemList>
         {Array.from({ length: rows }, (_, at) => (
-          <ItemRow
+          <BlankRow
             key={at}
             icon={icon}
             title={<Bar className={at % 2 ? 'w-36' : 'w-52'} />}

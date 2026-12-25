@@ -3,7 +3,14 @@
 import { SearchX } from 'lucide-react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { UpLink } from '@/screens/ui/controls/UpLink';
-import { Bar, EmptyState, LoadStatus, Skeleton, StatusBadge } from '@/screens/ui/feedback';
+import {
+  Bar,
+  EmptyState,
+  LoadStatus,
+  Skeleton,
+  StatusBadge,
+  useFirstReading,
+} from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { ListPane } from '@/screens/ui/list';
 import { isReading, type LoadState } from '@/screens/ui/model/loadState';
@@ -44,6 +51,7 @@ export function NoticeDetailScreen({
 }) {
   const copy = noticeDetailCopy;
   const detail = notice.status === 'ready' ? notice.value : null;
+  const first = useFirstReading(isReading(notice.status));
   return (
     <ActivityPage
       current="notices"
@@ -59,7 +67,7 @@ export function NoticeDetailScreen({
         ) : undefined
       }
       title={detail?.title ?? (notice.status === 'missing' ? copy.missing.title : copy.title)}
-      reading={isReading(notice.status)}
+      reading={first}
       description={
         detail ? (
           <span className="flex flex-wrap items-center gap-2">

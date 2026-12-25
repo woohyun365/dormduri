@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { inlineLink, primaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadAnnouncement, LoadStatus, useFirstReading } from '@/screens/ui/feedback';
+import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ListSkeleton } from '@/screens/ui/list';
@@ -50,7 +50,6 @@ export function SupportHomeScreen({
   palette?: AuthPalette;
 }) {
   const { faqs, inquiries } = reads;
-  const held = useFirstReading(faqs.status);
   const [opened, setOpened] = useState<FaqEntry | null>(null);
   const write = inquiryFormPath({ category: opened?.category, faq: opened?.id });
   return (
@@ -90,8 +89,8 @@ export function SupportHomeScreen({
         )}
       </PageSection>
       {viewer.signedIn && inquiries ? (
-        <Mine held={held} inquiries={inquiries} onRetry={onRetryInquiries} />
-      ) : held ? null : (
+        <Mine inquiries={inquiries} onRetry={onRetryInquiries} />
+      ) : (
         <WaysToWrite form={viewer.signedIn ? undefined : { href: write, signedIn: false }} mail />
       )}
     </ActivityPage>
@@ -109,38 +108,7 @@ function SectionLink({ href, children }: { href: string; children: string }) {
   );
 }
 
-// The part stands under the questions, whose number and length only their read tells, so what is seen of it waits for
-// them (`held`), but not for a read that runs long or runs again. The screen reader's line stays in one place through both.
 function Mine({
-  held,
-  inquiries,
-  onRetry,
-}: {
-  held: boolean;
-  inquiries: LoadState<readonly InquiryRow[]>;
-  onRetry?: () => void;
-}) {
-  const { mineLoad } = supportCopy;
-  return (
-    <>
-      <LoadAnnouncement
-        status={held ? 'loading' : inquiries.status}
-        words={{ loading: mineLoad.loading.title, done: mineLoad.done }}
-      />
-      {held ? (
-        <section className="flex flex-col">
-          {/* Nothing moves for a screen reader, so it has the name from the start. */}
-          <h2 className="sr-only">{supportCopy.mine}</h2>
-          <ListSkeleton heading rows={3} meta trailing />
-        </section>
-      ) : (
-        <MineSection inquiries={inquiries} onRetry={onRetry} />
-      )}
-    </>
-  );
-}
-
-function MineSection({
   inquiries,
   onRetry,
 }: {
@@ -157,7 +125,7 @@ function MineSection({
         ) : undefined
       }
     >
-      <LoadStatus silent status={inquiries.status} copy={supportCopy.mineLoad} onRetry={onRetry}>
+      <LoadStatus status={inquiries.status} copy={supportCopy.mineLoad} onRetry={onRetry}>
         <ListSkeleton rows={3} meta trailing />
       </LoadStatus>
       {inquiries.status !== 'ready' ? null : rows.length === 0 ? (

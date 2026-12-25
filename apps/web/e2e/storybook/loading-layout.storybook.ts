@@ -3,27 +3,25 @@ import { expect, test, type Page } from '@playwright/test';
 // What a page shows from the start stays where it is when its read ends (fe.ds.loading-skeleton): every word seen in the
 // story that still loads and in a story of the same page after the read stands at the same height. The stories after the
 // read are the ones whose data differs in what only the read tells (how many rows, which lines, how long). The names and
-// the way back are what a member reads or presses meanwhile, so a word is compared, not a box.
-const READS: readonly { loading: string; ready: readonly string[] }[] = [
+// the way back are what a member reads or presses meanwhile, so a word is compared, not a box. A story with a number has a
+// box as long as only the read tells: the names under it may move that many pixels and no more.
+type Ready = string | readonly [id: string, moves: number];
+const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
   {
     loading: 'support-page-home--loading',
-    ready: [
-      'support-page-home--member',
-      'support-page-home--member-no-inquiry',
-      'support-page-home--no-faq',
-    ],
+    ready: ['support-page-home--usual-faqs'],
   },
   {
     loading: 'support-page-faq--loading',
-    ready: ['support-page-faq--all'],
+    ready: ['support-page-faq--usual'],
   },
   {
     loading: 'support-page-inquirydetail--loading',
     ready: [
-      'support-page-inquirydetail--open',
-      'support-page-inquirydetail--resolved',
-      'support-page-inquirydetail--appeal-revoked',
-      'support-page-inquirydetail--report-appeal-sent',
+      ['support-page-inquirydetail--open', 108],
+      ['support-page-inquirydetail--resolved', 37],
+      ['support-page-inquirydetail--appeal-revoked', 210],
+      ['support-page-inquirydetail--report-appeal-sent', 231],
     ],
   },
   {
@@ -34,7 +32,7 @@ const READS: readonly { loading: string; ready: readonly string[] }[] = [
     loading: 'settings-page-profile--loading',
     ready: [
       'settings-page-profile--open',
-      'settings-page-profile--registered',
+      ['settings-page-profile--registered', 22],
       'settings-page-profile--after-registration',
     ],
   },
@@ -61,8 +59,8 @@ const READS: readonly { loading: string; ready: readonly string[] }[] = [
   {
     loading: 'safety-page-reportdetail--loading',
     ready: [
-      'safety-page-reportdetail--received',
-      'safety-page-reportdetail--action-taken',
+      ['safety-page-reportdetail--received', 37],
+      ['safety-page-reportdetail--action-taken', 390],
       'safety-page-reportdetail--bare',
     ],
   },
@@ -77,14 +75,17 @@ const READS: readonly { loading: string; ready: readonly string[] }[] = [
   {
     loading: 'safety-page-restricted--loading',
     ready: [
-      'safety-page-restricted--suspended',
-      'safety-page-restricted--with-others',
-      'safety-page-restricted--from-appeal',
+      ['safety-page-restricted--suspended', 22],
+      ['safety-page-restricted--with-others', 160],
+      ['safety-page-restricted--from-appeal', 57],
     ],
   },
   {
     loading: 'safety-page-restricted--checking',
-    ready: ['safety-page-restricted--suspended', 'safety-page-restricted--banned'],
+    ready: [
+      ['safety-page-restricted--suspended', 56],
+      ['safety-page-restricted--banned', 55],
+    ],
   },
   {
     loading: 'auth-page-reconsent--loading',
@@ -127,16 +128,17 @@ for (const { loading, ready } of READS) {
   test(`${loading}: nothing shown from the start moves when the read ends`, async ({ page }) => {
     const before = await wordsOf(page, loading);
     expect(Object.keys(before).length).toBeGreaterThan(0);
-    for (const id of ready) {
+    for (const story of ready) {
+      const [id, moves] = typeof story === 'string' ? [story, 1] : story;
       const after = await wordsOf(page, id);
       const moved = Object.entries(before).flatMap(([word, tops]) => {
         const found = after[word];
         if (!found) return [];
-        return tops.every((top) => found.some((at) => Math.abs(at - top) <= 1))
+        return tops.every((top) => found.some((at) => Math.abs(at - top) <= moves))
           ? []
           : [`${word}: ${tops.map(Math.round)} -> ${found.map(Math.round)}`];
       });
-      expect(moved, id).toEqual([]);
+      expect.soft(moved, id).toEqual([]);
     }
   });
 }

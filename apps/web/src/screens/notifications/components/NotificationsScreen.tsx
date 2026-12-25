@@ -62,8 +62,8 @@ export type InboxAnnouncement = { readonly id: string; readonly text: string };
 // for the unread ones, one action that marks them all read, and twenty more at a time (Owner OUX-Q23). The unread tab is
 // a list of its own that the service filters, read when it is opened, and its number is the service's count (the bar's
 // number). A row opens the page of what it is about, or only marks itself read while that page does not exist, and
-// says under itself when the mark failed. The tabs stand from the start, over the rows' places while they are read. A notification that comes while the inbox is open is read out and never takes
-// the focus.
+// says under itself when the mark failed. The tabs stand from the start, over the rows' places while they are read. A
+// notification that comes while the inbox is open is read out and never takes the focus.
 export function NotificationsScreen({
   all,
   unread,
@@ -180,7 +180,7 @@ function ListPanel({
         silent={silent}
         onRetry={onRetry}
       >
-        <ListSkeleton icon={Bell} heading rows={5} meta />
+        <ListSkeleton icon heading rows={5} meta />
       </LoadStatus>
       {read.status !== 'ready' ? null : read.value.rows.length === 0 ? (
         <EmptyState icon={BellOff} title={notificationCopy.emptyUnread.title} />

@@ -10,9 +10,7 @@ function addSkeleton(startTime: number | null) {
   const element = document.createElement('span');
   element.setAttribute('data-skeleton', '');
   element.getAnimations = () =>
-    [
-      { startTime, effect: { getComputedTiming: () => ({ delay: DELAY_MS }) }, finish: () => {} },
-    ] as never;
+    [{ startTime, effect: { getComputedTiming: () => ({ delay: DELAY_MS }) } }] as never;
   document.body.append(element);
   return element;
 }
@@ -60,18 +58,43 @@ describe('skeletonRest', () => {
     expect(draw).toHaveBeenCalledTimes(2);
   });
 
-  it.each([
-    ['go on when one was seen before', 100, 1],
-    ['wait their own while when none was', 900, 0],
-  ])('lets the skeletons an answer brings %s', async (_when, startTime, times) => {
-    addSkeleton(startTime);
-    const finish = vi.fn();
-    afterSkeleton(() => {
-      document.body.replaceChildren();
-      addSkeleton(1000).getAnimations = () => [{ finish }] as never;
+  describe('in a browser that can fade a page', () => {
+    const fades: (() => void)[] = [];
+    beforeEach(() => {
+      fades.length = 0;
+      Object.assign(document, {
+        // The browser calls back a frame later, and tells of a fade it did not show.
+        startViewTransition: (change: () => void) => {
+          fades.push(change);
+          return { ready: Promise.reject(new Error('skipped')) };
+        },
+      });
     });
-    await Promise.resolve();
-    expect(finish).toHaveBeenCalledTimes(times);
+    afterEach(() => void Reflect.deleteProperty(document, 'startViewTransition'));
+
+    it('fades what was read into its place, seen or still blank', () => {
+      const draw = vi.fn();
+      addSkeleton(900);
+      afterSkeleton(draw);
+      expect(draw).not.toHaveBeenCalled();
+      fades[0]!();
+      expect(draw).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws what has no blank place at once', () => {
+      const draw = vi.fn();
+      afterSkeleton(draw);
+      expect(fades).toEqual([]);
+      expect(draw).toHaveBeenCalledTimes(1);
+    });
+
+    it('draws nothing when it is called off before the browser calls back', () => {
+      const draw = vi.fn();
+      addSkeleton(900);
+      afterSkeleton(draw)();
+      fades[0]!();
+      expect(draw).not.toHaveBeenCalled();
+    });
   });
 
   it('holds what the session says while the skeleton in its place has just been seen', () => {

@@ -4,7 +4,7 @@ import { ChevronDown, UserX } from 'lucide-react';
 import { useId, useRef, type Ref } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { dangerButton, secondaryButton } from '@/screens/ui/controls/buttons';
-import { Bar, EmptyState, LoadStatus, Skeleton } from '@/screens/ui/feedback';
+import { Bar, EmptyState, LoadStatus, Skeleton, Spot } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
@@ -113,9 +113,7 @@ function CardsSkeleton() {
     <Skeleton className="flex flex-col gap-3">
       {['w-24', 'w-32', 'w-20'].map((name) => (
         <div key={name} className={`${card} ${cardTop}`}>
-          <span className={cardIcon}>
-            <UserX className="size-4 text-fg-muted" />
-          </span>
+          <Spot className="size-8" />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-body-sm">
               <Bar className={name} />
@@ -124,7 +122,7 @@ function CardsSkeleton() {
               <Bar className="w-28" />
             </span>
           </span>
-          <ChevronDown className="size-4 shrink-0 text-fg-muted" />
+          <span className="size-4 shrink-0" />
         </div>
       ))}
     </Skeleton>

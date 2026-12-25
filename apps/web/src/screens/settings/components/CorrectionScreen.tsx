@@ -3,7 +3,7 @@
 import { useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton, UpLink } from '@/screens/ui/controls';
-import { Bar, LoadStatus } from '@/screens/ui/feedback';
+import { LoadStatus } from '@/screens/ui/feedback';
 import { Callout, FormMessage, Select, type AuthPalette, type Choice } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
 import { useFocusRequest } from '@/screens/ui/form/focus';
@@ -16,7 +16,7 @@ import { QuestionDialog } from '@/screens/ui/overlay';
 import type { AcademicEditBlock } from '../model/profileRows';
 import { correctionCopy, profileCopy } from '../model/settingsCopy';
 import { mePaths } from '../model/settingsPaths';
-import { FormSkeleton } from './FormSkeleton';
+import { FormSkeleton, ValueSkeleton } from './FormSkeleton';
 import { OutcomeCallout } from './OutcomeCallout';
 
 /** The value now as the page words it, and why it cannot change now (null: it can). */
@@ -103,10 +103,10 @@ export function CorrectionScreen({
       {member.status === 'ready' ? (
         <AuthValue label={copy.current} value={member.value.current} />
       ) : isReading(member.status) ? (
-        <AuthValue label={copy.current} value={<Bar className="w-32" />} />
+        <ValueSkeleton label={copy.current} />
       ) : null}
       <LoadStatus status={member.status} copy={profileCopy.load} onRetry={onRetry}>
-        <FormSkeleton label={copy.label} rule={copy.rule} />
+        <FormSkeleton label={copy.label} rule={copy.rule} submit={shared.submit} />
       </LoadStatus>
       {member.status !== 'ready' ? null : submit.status === 'saved' ? (
         <>

@@ -3,7 +3,7 @@
 import { useId, useRef, type FormEvent } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { dangerButton, primaryButton, quietButton, secondaryButton } from '@/screens/ui/controls';
-import { Bar, LoadStatus, Skeleton } from '@/screens/ui/feedback';
+import { ButtonBar, LoadStatus, Skeleton } from '@/screens/ui/feedback';
 import { Checkbox, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
 import {
@@ -22,6 +22,7 @@ import type { LoadPhase } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 import { QuestionDialog } from '@/screens/ui/overlay';
 import { recoveryEmailCopy } from '../model/settingsCopy';
+import { ValueSkeleton } from './FormSkeleton';
 import { OutcomeCallout } from './OutcomeCallout';
 
 /** What the page shows: the read that has no answer yet, the address and the consent, the code sent to it, or the address kept. */
@@ -115,10 +116,8 @@ export function RecoveryEmailScreen({
         onRetry={onRetry}
       >
         <Skeleton className={formStack}>
-          <AuthValue label={copy.label} value={<Bar className="w-48" />} />
-          <div className="flex min-h-target-primary items-center justify-center rounded-control border border-stroke-subtle bg-layer-default">
-            <Bar className="w-24" />
-          </div>
+          <ValueSkeleton label={copy.label} />
+          <ButtonBar of={copy.registered.change} />
         </Skeleton>
       </LoadStatus>
       {view.step === 'request' ? (

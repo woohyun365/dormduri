@@ -9,22 +9,28 @@ export type RecoveryEmailState =
 /** What the hub reads about the member: the login address of GET /api/users/me and the recovery address. */
 export type SettingsAccount = {
   readonly email: string;
-  /** Its own read: `reading` while it runs, left out after it failed. The row opens its page either way. */
-  readonly recoveryEmail?: RecoveryEmailState | 'reading';
+  /** Its own read: its phase while it runs, left out after it failed. */
+  readonly recoveryEmail?: RecoveryEmailState | 'loading' | 'slow';
 };
 
 export type SettingsRow = {
   readonly key: string;
-  /** null keeps the place of a name that stands under words whose length only the read tells. */
-  readonly label: string | null;
+  readonly label: string;
   /** A page the row opens; a row without one only shows its value. */
   readonly href?: string;
   /** The value now, read from the service; null keeps its place while it is read, absent without one. */
   readonly value?: string | null;
   /** A line about the row, or why it cannot change now; null while that is read. */
   readonly note?: string | null;
+  /** The note most members have, whose room is kept while theirs is read. */
+  readonly usualNote?: string;
   readonly tone?: 'danger';
 };
+
+/** Whether nothing of the row is still being read. */
+export function isRead(row: SettingsRow): boolean {
+  return row.value !== null && row.note !== null;
+}
 
 export type SettingsSectionKey = keyof typeof settingsCopy.sections;
 
@@ -42,7 +48,7 @@ export function monthDay(day: string): string {
 
 function recoveryEmailValue(state: SettingsAccount['recoveryEmail']): string | null | undefined {
   if (!state) return undefined;
-  if (state === 'reading') return null;
+  if (state === 'loading' || state === 'slow') return null;
   return state.kind === 'registered' ? state.address : settingsCopy.values.recoveryNone;
 }
 
@@ -65,7 +71,7 @@ export function settingsSections(
           key: 'recoveryEmail',
           label: rows.recoveryEmail,
           href: settingsPaths.recoveryEmail,
-          value: recoveryEmailValue(reading ? 'reading' : member?.recoveryEmail),
+          value: recoveryEmailValue(reading ? 'loading' : member?.recoveryEmail),
         },
         { key: 'devices', label: rows.devices, href: accountPaths.devices },
         { key: 'delete', label: rows.delete, href: accountPaths.delete, tone: 'danger' },

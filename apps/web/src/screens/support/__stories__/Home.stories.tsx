@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import '@/styles/authFont';
 import { SupportHomeScreen } from '../components/SupportHomeScreen';
-import { faqs, inquiries } from './fixtures';
+import { faqs, inquiries, usualFaqs } from './fixtures';
 
 // The help center home, open without a login and changing with it (Owner OUX-Q13), with its read states.
 const meta = {
@@ -56,6 +56,15 @@ export const NoFaq: Story = {
   args: {
     reads: {
       faqs: { status: 'ready', value: [] },
+      inquiries: { status: 'ready', value: inquiries },
+    },
+  },
+};
+export const UsualFaqs: Story = {
+  name: '질문이 지금만큼',
+  args: {
+    reads: {
+      faqs: { status: 'ready', value: usualFaqs },
       inquiries: { status: 'ready', value: inquiries },
     },
   },

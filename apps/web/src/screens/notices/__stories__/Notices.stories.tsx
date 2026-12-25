@@ -102,7 +102,7 @@ export const HasMore: Story = {
 
 const speeds = [
   { name: '빠름 0.1초', ms: 100, kind: null },
-  { name: '보통 1초', ms: 1_000, kind: 'WARNING' },
+  { name: '보통 1.5초', ms: 1_500, kind: 'WARNING' },
   { name: '느림 7초', ms: 7_000, kind: 'CRITICAL' },
 ] as const;
 type Speed = (typeof speeds)[number];

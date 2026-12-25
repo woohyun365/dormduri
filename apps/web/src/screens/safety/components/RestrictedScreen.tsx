@@ -12,15 +12,16 @@ import {
 import Link from 'next/link';
 import { primaryButton } from '@/screens/ui/controls/buttons';
 import {
-  Bar,
+  ButtonBar,
   LoadStatus,
+  Skeleton,
   StatusBadge,
-  useFirstReading,
+  WordsBar,
   type BadgeTone,
 } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
+import { ItemList, ItemRow } from '@/screens/ui/list';
 import { isReading, type LoadState } from '@/screens/ui/model/loadState';
 import {
   appealPath,
@@ -34,7 +35,7 @@ import { restrictedCopy as copy } from '../model/restrictedCopy';
 import type { Restriction, RestrictionAppealState, RestrictionSummary } from '../model/restriction';
 import { measureLabels, measureReasonLabels } from '../model/safetyCopy';
 import type { MeasureRow } from '../model/safetyRows';
-import { AppealTakesNone, Facts, FactsReading, FactsSkeleton } from './RecordParts';
+import { AppealTakesNone, Facts, FactsSkeleton } from './RecordParts';
 
 const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }> = {
   reviewing: { tone: 'brand', label: copy.appeal.reviewingBadge },
@@ -61,7 +62,6 @@ export function RestrictedScreen({
   onRetry?: () => void;
   palette?: AuthPalette;
 }) {
-  const held = useFirstReading(restriction.status);
   const measure = restriction.status === 'ready' ? restriction.value : null;
   const shown = measure ?? summary;
   const banned = shown?.kind === 'PERMANENT_BAN';
@@ -90,7 +90,7 @@ export function RestrictedScreen({
         <p className="text-body-sm break-keep text-fg-muted">{words.detail}</p>
       ) : isReading(restriction.status) ? (
         <div className="text-body-sm">
-          <Bar className="w-72" />
+          <WordsBar of={copy.suspended.detail} />
         </div>
       ) : null}
       <LoadStatus
@@ -99,7 +99,7 @@ export function RestrictedScreen({
         copy={copy.load}
         onRetry={onRetry}
       >
-        {shown ? <MeasureReading banned={banned} /> : <FactsSkeleton rows={5} heading />}
+        <MeasureReading banned={banned} />
       </LoadStatus>
       {measure ? (
         <>
@@ -110,23 +110,32 @@ export function RestrictedScreen({
       ) : restriction.status === 'ready' ? (
         <FormMessage detail={copy.unknown.detail}>{copy.unknown.title}</FormMessage>
       ) : null}
-      {/* They stand under the measure, so they wait for it, but not for a read that runs long or runs again. */}
-      {shown && !held ? <Ways /> : null}
+      <Ways />
     </RestrictedPage>
   );
 }
 
-// The measure and its appeal while they are read, once the session said which restriction it is. The appeal's name is a
-// bar: it stands under facts whose length only the read tells.
+const appealBox =
+  'flex flex-col gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4';
+
+// The measure and its appeal while they are read: their names, and their boxes blank. The appeal's keeps the room of the
+// way to write one, which is there until the member has.
 function MeasureReading({ banned }: { banned: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       <PageSection title={copy.content}>
-        <FactsReading
+        <FactsSkeleton
           labels={[copy.kind, copy.reason, copy.start, ...(banned ? [] : [copy.end]), copy.basis]}
         />
       </PageSection>
-      <ListSkeleton heading rows={1} icon={MessageSquareText} meta trailing />
+      <PageSection title={copy.appeal.title}>
+        <Skeleton className={appealBox}>
+          <p className="text-body-sm">
+            <WordsBar of={copy.appeal.once} />
+          </p>
+          <ButtonBar of={copy.appeal.action} />
+        </Skeleton>
+      </PageSection>
     </div>
   );
 }
@@ -164,7 +173,7 @@ function Appeal({ measure }: { measure: Restriction }) {
   if (!appeal) {
     return (
       <PageSection title={words.title}>
-        <div className="flex flex-col gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4">
+        <div className={appealBox}>
           <p className="text-body-sm break-keep">{words.once}</p>
           <Link href={serviceRoute(appealPath(measure.id, 'SANCTION'))} className={primaryButton}>
             {words.action}

@@ -2,6 +2,7 @@ import type { Route } from 'next';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { Spot } from '../feedback/Skeleton';
 
 // Rows of one bordered list (the shadcn Item shape): an optional icon, a title, a line under it and a small meta
 // line, and on the right a status or an action. A row that opens a page is one link with an arrow; a row that acts in
@@ -61,6 +62,47 @@ type ItemRowOpensNothing = {
   below?: ReactNode;
 };
 
+const row = 'flex items-start gap-3 px-4 py-3.5';
+const edges = 'first:rounded-t-panel last:rounded-b-panel';
+
+function Lines({
+  title,
+  description,
+  meta,
+  bold = false,
+  children,
+}: Pick<ItemRowParts, 'title' | 'description' | 'meta'> & {
+  bold?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className={`text-body-sm text-fg-neutral ${bold ? 'font-bold' : 'font-medium'}`}>
+        {title}
+      </span>
+      {description ? <span className="text-body-sm text-fg-muted">{description}</span> : null}
+      {meta ? <span className="text-label text-fg-muted">{meta}</span> : null}
+      {children}
+    </span>
+  );
+}
+
+/** A row still blank: bars for its lines, a spot for its icon and room for its arrow. */
+export function BlankRow({
+  icon = false,
+  trailing,
+  ...lines
+}: Pick<ItemRowParts, 'title' | 'description' | 'meta' | 'trailing'> & { icon?: boolean }) {
+  return (
+    <li className={`${edges} ${row}`}>
+      {icon ? <Spot className="mt-0.5 size-8" /> : null}
+      <Lines {...lines} />
+      {trailing ? <span className="shrink-0 self-center">{trailing}</span> : null}
+      <span className="size-4 shrink-0" />
+    </li>
+  );
+}
+
 export function ItemRow({
   href,
   pressLabel,
@@ -83,15 +125,19 @@ export function ItemRow({
           <Icon aria-hidden="true" className="size-4 text-fg-muted" />
         </span>
       ) : null}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={`text-body-sm text-fg-neutral ${unread ? 'font-bold' : 'font-medium'}`}>
-          {unread && unreadLabel ? <span className="sr-only">{unreadLabel} </span> : null}
-          {title}
-        </span>
-        {description ? <span className="text-body-sm text-fg-muted">{description}</span> : null}
-        {meta ? <span className="text-label text-fg-muted">{meta}</span> : null}
+      <Lines
+        bold={unread}
+        title={
+          <>
+            {unread && unreadLabel ? <span className="sr-only">{unreadLabel} </span> : null}
+            {title}
+          </>
+        }
+        description={description}
+        meta={meta}
+      >
         {below ? <span className="pt-1.5">{below}</span> : null}
-      </span>
+      </Lines>
       {trailing || unread ? (
         <span className="flex shrink-0 items-center gap-2 self-center">
           {trailing}
@@ -105,12 +151,11 @@ export function ItemRow({
       ) : null}
     </>
   );
-  const row = 'flex items-start gap-3 px-4 py-3.5';
   const here = current
     ? 'relative bg-brand-weak before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-brand-solid'
     : '';
   return (
-    <li className={`first:rounded-t-panel last:rounded-b-panel ${here}`}>
+    <li className={`${edges} ${here}`}>
       {href ? (
         <Link
           href={href}

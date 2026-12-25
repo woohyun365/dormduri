@@ -2,6 +2,6 @@
 // not given its list and the places of what it will give.
 export { EmptyState } from './EmptyState';
 export { LoadAnnouncement, LoadStatus, type Changing } from './LoadStatus';
-export { Bar, HeadingBar, Skeleton } from './Skeleton';
+export { Bar, ButtonBar, HeadingBar, Skeleton, Spot, WordsBar } from './Skeleton';
 export { StatusBadge, type BadgeTone } from './StatusBadge';
 export { useFirstReading } from './useFirstReading';

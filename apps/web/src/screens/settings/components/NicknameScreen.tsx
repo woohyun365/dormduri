@@ -4,7 +4,7 @@ import { DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH } from '@repo/account-contract';
 import { useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton, UpLink } from '@/screens/ui/controls';
-import { Bar, LoadStatus } from '@/screens/ui/feedback';
+import { LoadStatus } from '@/screens/ui/feedback';
 import { Callout, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
 import { useFocusRequest } from '@/screens/ui/form/focus';
@@ -17,7 +17,7 @@ import type { NicknameLock } from '../model/profileRows';
 import { monthDay } from '../model/settingsRows';
 import { nicknameCopy, profileCopy } from '../model/settingsCopy';
 import { mePaths } from '../model/settingsPaths';
-import { FormSkeleton } from './FormSkeleton';
+import { FormSkeleton, ValueSkeleton } from './FormSkeleton';
 import { OutcomeCallout } from './OutcomeCallout';
 
 /** The nickname now and whether it can change, read before the form is drawn. */
@@ -127,10 +127,10 @@ export function NicknameScreen({
       {member.status === 'ready' ? (
         <AuthValue label={copy.current} value={member.value.nickname} />
       ) : isReading(member.status) ? (
-        <AuthValue label={copy.current} value={<Bar className="w-32" />} />
+        <ValueSkeleton label={copy.current} />
       ) : null}
       <LoadStatus status={member.status} copy={profileCopy.load} onRetry={onRetry}>
-        <FormSkeleton label={copy.label} rule={copy.rule} />
+        <FormSkeleton label={copy.label} rule={copy.rule} submit={copy.submit} />
       </LoadStatus>
       {member.status !== 'ready' ? null : submit.status === 'saved' ? (
         <>

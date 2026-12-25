@@ -4,7 +4,7 @@ import type { SupportTicketCategory } from '@repo/shared/support';
 import { CircleHelp } from 'lucide-react';
 import { useState } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { EmptyState, LoadStatus, useFirstReading } from '@/screens/ui/feedback';
+import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import { Callout, type AuthPalette } from '@/screens/ui/form';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { ActivityPage, crumbs, type ActivityViewer } from '@/screens/ui/nav';
@@ -14,6 +14,10 @@ import type { FaqEntry } from '../model/supportRows';
 import { CategoryNav } from './CategoryNav';
 import { FaqList, FaqSkeleton } from './FaqList';
 import { WaysToWrite } from './WaysToWrite';
+
+/** How many questions there usually are, all together and of one kind. */
+const ALL_ROWS = 11;
+const KIND_ROWS = 2;
 
 // The FAQ page (/support/faq?category=): the kinds as links with the one shown marked, the questions of that kind
 // opening in place, and at the end the way to write when none answered (a member writes; someone not logged in logs
@@ -37,7 +41,6 @@ export function FaqScreen({
   onRetry?: () => void;
   palette?: AuthPalette;
 }) {
-  const held = useFirstReading(faqs.status);
   const all = faqs.status === 'ready' ? faqs.value : [];
   const addressed = all.find((item) => item.id === openId) ?? null;
   const kind = category ?? addressed?.category ?? null;
@@ -57,7 +60,7 @@ export function FaqScreen({
     >
       <CategoryNav current={kind} withAll />
       <LoadStatus status={faqs.status} copy={supportCopy.faqLoad} onRetry={onRetry}>
-        <FaqSkeleton rows={6} />
+        <FaqSkeleton rows={category === null && openId === null ? ALL_ROWS : KIND_ROWS} />
       </LoadStatus>
       {faqs.status !== 'ready' ? null : (
         <>
@@ -75,8 +78,7 @@ export function FaqScreen({
           )}
         </>
       )}
-      {/* It stands under the questions, so it waits for them, but not for a read that runs long or runs again. */}
-      {held || (viewer.signedIn && viewer.restricted) ? null : (
+      {viewer.signedIn && viewer.restricted ? null : (
         <WaysToWrite form={{ href: write, signedIn: viewer.signedIn }} mail={!viewer.signedIn} />
       )}
     </ActivityPage>

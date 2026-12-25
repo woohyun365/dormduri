@@ -66,7 +66,7 @@ export function RecordsScreen({
       description={recordsCopy.description}
     >
       <LoadStatus status={records.status} copy={recordsCopy.load} onRetry={onRetry}>
-        <ListSkeleton heading rows={3} icon={FileSearch} description meta trailing />
+        <ListSkeleton heading rows={3} icon description meta trailing />
       </LoadStatus>
       {records.status === 'ready' ? (
         <Parts records={records.value} onOpenSeason={onOpenSeason} onMoreSeason={onMoreSeason} />
@@ -183,7 +183,7 @@ function Season({
           >
             <ListSkeleton
               rows={Math.min(season.reportCount + season.measureCount, SEASON_ROWS)}
-              icon={FileSearch}
+              icon
               description
               meta
               trailing

@@ -1,23 +1,49 @@
 import { act, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NoticeDetailScreen } from '@/screens/notices';
-import { infoDetail } from '@/screens/notices/__stories__/fixtures';
+import { seedActiveLegalDocumentsBundle } from '@/legal/test-support/legal-seed-documents';
+import { DevicesScreen } from '@/screens/account/devices';
+import { ReconsentScreen } from '@/screens/auth/reconsent';
+import { SignupConsentStep } from '@/screens/auth/signup';
+import { NoticeDetailScreen, NoticesScreen } from '@/screens/notices';
+import { infoDetail, noticeRows } from '@/screens/notices/__stories__/fixtures';
 import { NotificationsScreen, type InboxList } from '@/screens/notifications';
 import {
+  BlocksScreen,
   MeasureDetailScreen,
+  RecordsScreen,
   ReportDetailScreen,
   RestrictedScreen,
   WithdrawalRequestScreen,
 } from '@/screens/safety';
 import {
+  blocks,
   measureActive,
+  records,
+  reportActionTaken,
   reportReceived,
   restrictedSuspended,
 } from '@/screens/safety/__stories__/fixtures';
-import { ProfileScreen, type ProfileAccount } from '@/screens/settings';
-import { FaqScreen, InquiryDetailScreen, SupportHomeScreen } from '@/screens/support';
-import { faqs, inquiries, openInquiry } from '@/screens/support/__stories__/fixtures';
+import {
+  CorrectionScreen,
+  MeScreen,
+  NicknameScreen,
+  ProfileScreen,
+  SettingsScreen,
+  type ProfileAccount,
+} from '@/screens/settings';
+import {
+  FaqScreen,
+  InquiriesScreen,
+  InquiryDetailScreen,
+  SupportHomeScreen,
+} from '@/screens/support';
+import {
+  faqs,
+  inquiries,
+  openInquiry,
+  reportAppealInquiry,
+} from '@/screens/support/__stories__/fixtures';
 
 const loading = { status: 'loading' } as const;
 const missing = { status: 'missing' } as const;
@@ -125,101 +151,306 @@ describe('the end of a read that took a while', () => {
   });
 });
 
-// What stands under a part that only some records have, or under words of any length, would move when the read is done, so
-// its name waits.
-describe('the names of a page while it is read', () => {
-  it.each<[string, ReactElement, string, ReactElement]>([
-    ['the thread', inquiryPage(loading), '주고받은 내용', inquiryPage(ready(openInquiry))],
-    ['the steps', reportPage(loading), '처리 단계', reportPage(ready(reportReceived))],
-    ['what was sent', reportPage(loading), '내가 보낸 신고', reportPage(ready(reportReceived))],
-    [
-      'the appeal against a restriction',
-      restrictedPage(loading),
-      '이의 신청',
-      restrictedPage(ready(restrictedSuspended)),
+// Every page that reads, in the phases of its read. A page whose failure shows none of its parts has nothing to keep.
+type Phases = { loading: ReactElement; failed?: ReactElement; ready: readonly ReactElement[] };
+const nothing = () => undefined;
+const chrome = { unreadCount: 0 } as const;
+const settingsPage = (state: Parameters<typeof SettingsScreen>[0]['account']) => (
+  <SettingsScreen account={state} />
+);
+const email = 'student@kangwon.ac.kr';
+const mePage = (state: Parameters<typeof MeScreen>[0]['me']) => <MeScreen me={state} />;
+const profilePage = (state: Parameters<typeof ProfileScreen>[0]['account']) => (
+  <ProfileScreen account={state} />
+);
+const nicknamePage = (state: Parameters<typeof NicknameScreen>[0]['member']) => (
+  <NicknameScreen
+    member={state}
+    value=""
+    check={{ status: 'unchecked' }}
+    submit={{ status: 'idle' }}
+    onChange={nothing}
+    onCheck={nothing}
+    onSubmit={nothing}
+    onConfirm={nothing}
+    onCancel={nothing}
+  />
+);
+const collegePage = (state: Parameters<typeof CorrectionScreen>[0]['member']) => (
+  <CorrectionScreen
+    field="college"
+    member={state}
+    options={[]}
+    value={null}
+    submit={{ status: 'idle' }}
+    onChange={nothing}
+    onSubmit={nothing}
+    onConfirm={nothing}
+    onCancel={nothing}
+  />
+);
+const devicesPage = (list: Parameters<typeof DevicesScreen>[0]['list']) => (
+  <DevicesScreen
+    list={list}
+    now={new Date('2026-12-10T12:00:00+09:00')}
+    confirming={null}
+    ending={null}
+    othersQuestion="closed"
+    notice={null}
+    focus={null}
+    onAsk={nothing}
+    onCancel={nothing}
+    onConfirm={nothing}
+    onRetry={nothing}
+    onAskOthers={nothing}
+    onConfirmOthers={nothing}
+  />
+);
+const consentPage = (documents: Parameters<typeof SignupConsentStep>[0]['documents']) => (
+  <SignupConsentStep
+    documents={documents}
+    checks={{ age: false, terms: false, collection: false }}
+    stale={false}
+    onChecksChange={nothing}
+    onRetry={nothing}
+    onNext={nothing}
+    onBack={nothing}
+  />
+);
+const reconsentPage = (documents: Parameters<typeof ReconsentScreen>[0]['documents']) => (
+  <ReconsentScreen
+    documents={documents}
+    checks={{}}
+    stale={false}
+    result={null}
+    submit="idle"
+    focus={null}
+    logout="idle"
+    onCheck={nothing}
+    onSubmit={nothing}
+    onRetry={nothing}
+    onLogout={nothing}
+  />
+);
+const noticesPage = (state: Parameters<typeof NoticesScreen>[0]['notices']) => (
+  <NoticesScreen viewer={visitor} notices={state} />
+);
+const inquiriesPage = (state: Parameters<typeof InquiriesScreen>[0]['inquiries']) => (
+  <InquiriesScreen {...chrome} inquiries={state} />
+);
+const recordsPage = (state: Parameters<typeof RecordsScreen>[0]['records']) => (
+  <RecordsScreen {...chrome} records={state} />
+);
+const blocksPage = (state: Parameters<typeof BlocksScreen>[0]['blocks']) => (
+  <BlocksScreen {...chrome} blocks={state} />
+);
+const bundle = seedActiveLegalDocumentsBundle();
+const owed = { kind: 'TERMS_OF_SERVICE', document: bundle.termsOfService } as const;
+const members = (state: HomeReads['faqs'], own: HomeReads['inquiries']) =>
+  helpPage({ faqs: state, inquiries: own });
+
+const pages: Record<string, Phases> = {
+  settings: {
+    loading: settingsPage(loading),
+    failed: settingsPage(failed),
+    ready: [
+      settingsPage(ready({ email, recoveryEmail: { kind: 'none' } })),
+      settingsPage(ready({ email })),
     ],
-    ['the reason', measurePage(loading), '사유', measurePage(ready(measureActive))],
-    [
-      'the ways that stay open',
-      restrictedPage(loading),
-      '지금 할 수 있는 일',
-      restrictedPage(ready(restrictedSuspended)),
+  },
+  'settings whose recovery address is still read': {
+    loading: settingsPage(ready({ email, recoveryEmail: 'loading' })),
+    ready: [settingsPage(ready({ email, recoveryEmail: { kind: 'none' } }))],
+  },
+  'the hub': {
+    loading: mePage(loading),
+    failed: mePage(failed),
+    ready: [mePage(ready({ nickname: '새벽의룸메', campus: '춘천', college: 'IT대' }))],
+  },
+  'the profile': {
+    loading: profilePage(loading),
+    failed: profilePage(failed),
+    ready: [profilePage(ready(account))],
+  },
+  'the nickname': {
+    loading: nicknamePage(loading),
+    failed: nicknamePage(failed),
+    ready: [
+      nicknamePage(ready({ nickname: '새벽의룸메', lock: { kind: 'open' } })),
+      nicknamePage(ready({ nickname: '새벽의룸메', lock: { kind: 'season' } })),
     ],
-    [
-      'the ways to write',
-      helpPage({ faqs: loading }),
-      '메일로 문의하기',
-      helpPage({ faqs: ready(faqs) }),
+  },
+  'the college': {
+    loading: collegePage(loading),
+    failed: collegePage(failed),
+    ready: [collegePage(ready({ current: 'IT대', block: null }))],
+  },
+  'the devices': {
+    loading: devicesPage(loading),
+    failed: devicesPage(failed),
+    ready: [devicesPage({ status: 'ready', devices: [] })],
+  },
+  'the consent of signup': {
+    loading: consentPage(loading),
+    failed: consentPage(failed),
+    ready: [consentPage({ status: 'ready', bundle })],
+  },
+  reconsent: {
+    loading: reconsentPage(loading),
+    failed: reconsentPage(failed),
+    ready: [reconsentPage({ status: 'ready', pending: [owed] })],
+  },
+  'the help center': {
+    loading: members(loading, loading),
+    failed: members(failed, failed),
+    ready: [members(ready(faqs), ready(inquiries)), members(ready([]), ready([]))],
+  },
+  'the help center whose inquiries were read': {
+    loading: members(loading, ready(inquiries)),
+    failed: members(failed, ready(inquiries)),
+    ready: [members(ready(faqs), ready(inquiries))],
+  },
+  'the help center of a visitor': {
+    loading: helpPage({ faqs: loading }),
+    failed: helpPage({ faqs: failed }),
+    ready: [helpPage({ faqs: ready(faqs) })],
+  },
+  'the questions': {
+    loading: faqPage(loading),
+    failed: faqPage(failed),
+    ready: [faqPage(ready(faqs)), faqPage(ready([]))],
+  },
+  'the inquiries': {
+    loading: inquiriesPage(loading),
+    failed: inquiriesPage(failed),
+    ready: [inquiriesPage(ready({ rows: inquiries, hasMore: false }))],
+  },
+  'an inquiry': {
+    loading: inquiryPage(loading),
+    failed: inquiryPage(failed),
+    ready: [inquiryPage(ready(openInquiry)), inquiryPage(ready(reportAppealInquiry))],
+  },
+  notices: {
+    loading: noticesPage(loading),
+    failed: noticesPage(failed),
+    ready: [noticesPage(ready({ rows: noticeRows, hasMore: false }))],
+  },
+  'a notice': {
+    loading: noticePage(loading),
+    failed: noticePage(failed),
+    ready: [noticePage(ready(infoDetail))],
+  },
+  'the inbox': {
+    loading: inboxPage(loading),
+    failed: inboxPage(failed),
+    ready: [
+      inboxPage(
+        ready({
+          rows: [
+            { id: 'n1', kind: 'SUPPORT_TICKET_REPLIED', unread: true, at: '09:12', day: 'today' },
+          ],
+          hasMore: false,
+        }),
+      ),
     ],
-    [
-      'the birth year under the note of the college',
-      <ProfileScreen key="profile" account={loading} />,
-      '출생연도',
-      <ProfileScreen key="profile" account={ready(account)} />,
-    ],
-    [
-      'the measure of a member not checked yet',
-      restrictedPage(loading, null),
-      '조치 내용',
-      restrictedPage(loading),
-    ],
-  ])('leave out the one that could move: %s', (_what, before, name, after) => {
-    const { rerender } = render(before);
-    expect(screen.queryByText(name)).toBeNull();
-    rerender(after);
-    expect(screen.getAllByText(name)[0]).toBeVisible();
+  },
+  'the records': {
+    loading: recordsPage(loading),
+    failed: recordsPage(failed),
+    ready: [recordsPage(ready(records))],
+  },
+  'a report': {
+    loading: reportPage(loading),
+    failed: reportPage(failed),
+    ready: [reportPage(ready(reportReceived)), reportPage(ready(reportActionTaken))],
+  },
+  'a measure': {
+    loading: measurePage(loading),
+    failed: measurePage(failed),
+    ready: [measurePage(ready(measureActive))],
+  },
+  'the blocks': {
+    loading: blocksPage(loading),
+    failed: blocksPage(failed),
+    ready: [blocksPage(ready({ rows: blocks, hasMore: false }))],
+  },
+  'the restriction': {
+    loading: restrictedPage(loading),
+    failed: restrictedPage(failed),
+    ready: [restrictedPage(ready(restrictedSuspended))],
+  },
+  'the restriction before the session is checked': {
+    loading: restrictedPage(loading, null),
+    ready: [restrictedPage(ready(restrictedSuspended))],
+  },
+  'the withdrawal request': { loading: withdrawalPage(null), ready: [withdrawalPage('SUSPENDED')] },
+};
+const phases = Object.entries(pages);
+
+/** What a reader sees on the page: its words, without the ones for screen readers and the failure's own box. */
+function wordsSeen(root: Element): string[] {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const words: string[] = [];
+  while (walker.nextNode()) {
+    const text = walker.currentNode.textContent?.trim();
+    const unseen = walker.currentNode.parentElement?.closest('.sr-only, .invisible, [role=alert]');
+    if (text && !unseen) words.push(text);
+  }
+  return words;
+}
+
+// The rule of a page that reads (fe.ds.loading-skeleton): a box with a value still being read is blank as a whole, and
+// what stands outside such a box is there from the start and stays.
+describe('a page while it is read', () => {
+  it.each(phases)('draws no word beside a bar in one box: %s', (_name, { loading: page }) => {
+    const { container } = render(page);
+    const places = [...container.querySelectorAll('[data-skeleton]')];
+    expect(places.length).toBeGreaterThan(0);
+    for (const place of places) {
+      const box = place.closest('.border, dl, ul') ?? place;
+      expect(wordsSeen(box)).toEqual([]);
+      expect(box.querySelector('a, button, input, svg')).toBeNull();
+    }
   });
 
-  it('tells of the inquiries of the help center after the questions they waited for', () => {
+  it.each(phases)('keeps every word it shows from the start: %s', (_name, page) => {
+    for (const after of page.ready) {
+      const { container, rerender, unmount } = render(page.loading);
+      const before = wordsSeen(container);
+      expect(before.length).toBeGreaterThan(0);
+      rerender(after);
+      expect(wordsSeen(container)).toEqual(expect.arrayContaining(before));
+      unmount();
+    }
+  });
+
+  // The failure's own box gives way to the read; the names and the ways that stood with it do not.
+  it.each(phases.filter(([, { failed: page }]) => page))(
+    'takes away nothing when a failed read runs again: %s',
+    (_name, page) => {
+      const { container, rerender } = render(page.loading);
+      rerender(page.failed!);
+      const before = wordsSeen(container).filter((word) => word !== '다시 불러오기');
+      rerender(page.loading);
+      expect(wordsSeen(container)).toEqual(expect.arrayContaining(before));
+    },
+  );
+
+  it.each<[string, ReactElement, string]>([
+    ['the settings', pages.settings!.failed!, '비밀번호 변경'],
+    ['the profile', pages['the profile']!.failed!, '단과대'],
+    ['the hub', pages['the hub']!.failed!, '내 프로필'],
+  ])('opens the rows of %s after a read that failed', (_what, page, name) => {
+    render(page);
+    expect(screen.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+  });
+
+  it('tells of the inquiries of the help center on their own', () => {
     const { rerender } = render(helpPage({ faqs: loading, inquiries: loading }));
     act(() => vi.advanceTimersByTime(300));
     const line = screen.getByText('내 문의를 불러오고 있어요.');
     rerender(helpPage({ faqs: ready(faqs), inquiries: ready(inquiries) }));
     expect(line).toBeInTheDocument();
     expect(line).toHaveTextContent('내 문의를 불러왔어요.');
-  });
-
-  // The inquiries answered first: they stand under questions still read, so they wait with the name's place.
-  it('keeps the inquiries of the help center for the questions over them, but not for a read that runs long', () => {
-    const answered = ready(inquiries);
-    const { rerender } = render(helpPage({ faqs: loading, inquiries: answered }));
-    expect(screen.getByRole('heading', { name: '내 문의' })).toHaveClass('sr-only');
-    expect(screen.queryByText(inquiries[0]!.subject)).toBeNull();
-
-    rerender(helpPage({ faqs: { status: 'slow' }, inquiries: answered }));
-    expect(screen.getByRole('heading', { name: '내 문의' })).not.toHaveClass('sr-only');
-    expect(screen.getByText(inquiries[0]!.subject)).toBeVisible();
-  });
-
-  // A read that failed let the parts under it show. Reading again changes its own place only.
-  it.each<[string, ReactElement, ReactElement, string]>([
-    [
-      'the inquiries of the help center',
-      helpPage({ faqs: failed, inquiries: ready(inquiries) }),
-      helpPage({ faqs: loading, inquiries: ready(inquiries) }),
-      inquiries[0]!.subject,
-    ],
-    [
-      'the ways to write of the help center',
-      helpPage({ faqs: failed }),
-      helpPage({ faqs: loading }),
-      '메일로 문의하기',
-    ],
-    ['the ways to write under the questions', faqPage(failed), faqPage(loading), '메일로 문의하기'],
-    [
-      'the ways that stay open',
-      restrictedPage(failed),
-      restrictedPage(loading),
-      '지금 할 수 있는 일',
-    ],
-  ])('stay while a failed read runs again: %s', (_what, before, again, name) => {
-    const { rerender } = render(before);
-    const part = screen.getAllByText(name)[0];
-    expect(part).toBeVisible();
-    rerender(again);
-    expect(part).toBeInTheDocument();
-    expect(part).toBeVisible();
-    act(() => vi.advanceTimersByTime(300));
-    expect(heard()).not.toContain('내 문의를 불러오고 있어요.');
   });
 });

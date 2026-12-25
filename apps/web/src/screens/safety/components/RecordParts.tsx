@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { UpLink } from '@/screens/ui/controls/UpLink';
-import { Bar, EmptyState, HeadingBar, Skeleton, StatusBadge } from '@/screens/ui/feedback';
+import { Bar, EmptyState, Skeleton, StatusBadge, WordsBar } from '@/screens/ui/feedback';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
@@ -39,36 +39,20 @@ export function Facts({ facts }: { facts: readonly Fact[] }) {
   );
 }
 
-/** The facts whose names are known while their values are read. */
-export function FactsReading({ labels }: { labels: readonly string[] }) {
+/** The facts while they are read, blank as a whole: a bar for each name (`labels`) and each value. */
+export function FactsSkeleton({ labels }: { labels: readonly string[] }) {
   return (
-    <Facts
-      facts={labels.map((label, at) => ({
-        label,
-        value: <Bar className={at % 2 ? 'w-24' : 'w-40'} />,
-      }))}
-    />
-  );
-}
-
-// The facts while neither their names nor their values can be drawn yet: a fact only some records have comes first, so
-// the names under it would move (screens/README.md). `heading` keeps the place of the part's name too.
-export function FactsSkeleton({ rows, heading = false }: { rows: number; heading?: boolean }) {
-  return (
-    <Skeleton className="flex flex-col gap-3">
-      {heading ? <HeadingBar /> : null}
-      <div className={factsPanel}>
-        {Array.from({ length: rows }, (_, at) => (
-          <div key={at} className="flex flex-col gap-0.5">
-            <span className="text-label">
-              <Bar className="w-14" />
-            </span>
-            <span>
-              <Bar className={at % 2 ? 'w-24' : 'w-40'} />
-            </span>
-          </div>
-        ))}
-      </div>
+    <Skeleton className={factsPanel}>
+      {labels.map((label, at) => (
+        <div key={label} className="flex flex-col gap-0.5">
+          <span className="text-label">
+            <WordsBar of={label} />
+          </span>
+          <span>
+            <Bar className={at % 2 ? 'w-24' : 'w-40'} />
+          </span>
+        </div>
+      ))}
     </Skeleton>
   );
 }

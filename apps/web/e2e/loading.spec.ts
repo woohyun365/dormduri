@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { makeCurrentUser } from '@/test/current-user';
 
-// What a page shows while it reads (fe.ds.loading-skeleton): nothing for a quick read, a skeleton that does not flash
-// for a longer one, and the list before while another kind is read. The session check has no login here.
+// What a page shows while it reads (fe.ds.loading-skeleton): the blank box for a quick read, bars that do not flash for a
+// longer one, what was read fading into their place, and the list before while another kind is read. The session check has no login here.
 const notice = (id: string) => ({
   id,
   title: `공지 ${id}`,
@@ -30,6 +30,8 @@ declare global {
     seen?: { first: number; last: number };
     /** A skeleton was on the page and none was visible, after one had been. */
     blinked?: boolean;
+    /** What each fade of the page did: how long it took, and whether the header took a press meanwhile. */
+    fades?: { duration: number; pressed: boolean }[];
   }
 }
 
@@ -63,10 +65,11 @@ test.describe('불러오는 동안', () => {
   });
 
   // The wait is the utilities' own: each animation is held at a moment around it, so no clock decides.
-  test('자리는 0.3초가 지나야 보인다', async ({ page }) => {
+  test('빈 상자는 처음부터, 막대와 점은 0.3초가 지나야 보인다', async ({ page }) => {
     await page.route('**/api/notices?*', () => undefined);
     await page.goto(servicePaths.notices);
-    for (const utility of ['.skeleton', '.skeleton-bar']) {
+    await expect(page.locator('main ul:has([data-skeleton])')).toHaveCSS('opacity', '1');
+    for (const utility of ['.skeleton-bar', '.skeleton-spot']) {
       const at = (ms: number) =>
         page
           .locator(utility)
@@ -106,8 +109,46 @@ test.describe('불러오는 동안', () => {
     expect(seen!.last - seen!.first).toBeGreaterThan(240);
   });
 
-  // The help center's inquiries wait for the questions over them, so their skeleton is put on the page twice.
-  test('보인 자리는 다른 자리로 바뀌어도 사라졌다 나타나지 않는다', async ({
+  // Safari and Firefox draw it at once where they cannot fade a page; every browser of this suite can.
+  for (const [reducedMotion, duration] of [
+    ['no-preference', 200],
+    ['reduce', 0],
+  ] as const)
+    test(`읽은 글은 빈 자리에 ${duration}ms 동안 나타난다(${reducedMotion})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.addInitScript(() => {
+        const start = document.startViewTransition.bind(document);
+        document.startViewTransition = (change) => {
+          const fade = start(change);
+          void fade.ready.then(() => {
+            const link = document.querySelector('header a')!;
+            const { left, top, width, height } = link.getBoundingClientRect();
+            const under = document.elementFromPoint(left + width / 2, top + height / 2);
+            const [animation] = document
+              .getAnimations()
+              .filter(
+                ({ effect }) =>
+                  effect instanceof KeyframeEffect &&
+                  effect.pseudoElement === '::view-transition-new(main)',
+              );
+            (window.fades ??= []).push({
+              duration: Number(animation?.effect?.getComputedTiming().duration ?? 0),
+              pressed: link.contains(under),
+            });
+          });
+          return fade;
+        };
+      });
+      await answerAfter(page, 0);
+      await page.goto(servicePaths.notices);
+      await expect(page.getByRole('link', { name: /공지 a/ })).toBeVisible();
+      await expect
+        .poll(() => page.evaluate(() => window.fades))
+        .toEqual([{ duration, pressed: true }]);
+    });
+
+  // The questions of the help center answer while the member's inquiries are still read.
+  test('한 읽기가 끝나도 아직 읽는 자리는 사라졌다 나타나지 않는다', async ({
     page,
     context,
     baseURL,

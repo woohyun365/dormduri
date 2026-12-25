@@ -384,7 +384,7 @@
     },
     "fade": {
       "$value": {
-        "value": 180,
+        "value": 200,
         "unit": "ms"
       }
     },

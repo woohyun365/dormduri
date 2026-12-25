@@ -94,7 +94,7 @@
   --duration-band: 720ms;
   --duration-stagger: 80ms;
   --duration-settle: 1800ms;
-  --duration-fade: 180ms;
+  --duration-fade: 200ms;
   --duration-fold: 260ms;
 
   --focus-ring-width: 2px;

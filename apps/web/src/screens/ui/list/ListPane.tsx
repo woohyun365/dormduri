@@ -25,7 +25,7 @@ export function ListPane<T>({
 }) {
   const copy = activityCopy.pane;
   return (
-    <aside aria-label={title} className="flex flex-col gap-3">
+    <aside aria-label={title} className="fades-beside flex flex-col gap-3">
       <p className="px-1 text-label text-fg-muted">{title}</p>
       <LoadAnnouncement status={list.status} words={copy} />
       {list.status === 'ready' ? (

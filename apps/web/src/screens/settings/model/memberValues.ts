@@ -59,10 +59,10 @@ export function collegeName(campus: Campus, code: CollegeCode): string {
 /** The hub's values; the recovery address comes from its own read, and is left out when that failed. */
 export function toSettingsAccount(
   { user }: CurrentUserResponse,
-  recovery?: RecoveryEmailStatusResponse | 'reading',
+  recovery?: RecoveryEmailStatusResponse | 'loading' | 'slow',
 ): SettingsAccount {
   if (!recovery) return { email: user.email };
-  if (recovery === 'reading') return { email: user.email, recoveryEmail: recovery };
+  if (typeof recovery === 'string') return { email: user.email, recoveryEmail: recovery };
   return {
     email: user.email,
     recoveryEmail:

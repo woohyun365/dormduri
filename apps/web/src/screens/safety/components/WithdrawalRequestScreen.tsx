@@ -3,8 +3,14 @@
 import type { AccountRestriction } from '@repo/account-contract';
 import { useId, useRef, useState } from 'react';
 import { dangerButton } from '@/screens/ui/controls/buttons';
-import { Bar, LoadStatus, Skeleton } from '@/screens/ui/feedback';
-import { Callout, Checkbox, FormMessage, type AuthPalette } from '@/screens/ui/form';
+import { LoadStatus } from '@/screens/ui/feedback';
+import {
+  Callout,
+  CalloutSkeleton,
+  Checkbox,
+  FormMessage,
+  type AuthPalette,
+} from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { RestrictedPage, type RestrictedBar } from '@/screens/ui/nav';
@@ -31,8 +37,9 @@ const facts = (
 // Asking the operators to delete a suspended or banned account (/restricted/withdrawal): what happens, what the
 // restriction keeps doing afterwards, and one box before the button. It is sent as an inquiry of the personal data
 // kind, which the operators act on (docs/policies/incident-enforcement.md IE-R8). Sending is never held: without the box
-// the reason stands under it and the box takes the focus. What the restriction keeps doing differs for a banned member, so until it is known that line
-// and the box are not there, and a box ticked under one restriction's words does not count for the other's.
+// the reason stands under it and the box takes the focus. What the restriction keeps doing differs for a banned member,
+// so until it is known that line and the box are not there, and a box ticked under one restriction's words does not count
+// for the other's.
 export function WithdrawalRequestScreen({
   restriction,
   bar,
@@ -75,20 +82,7 @@ export function WithdrawalRequestScreen({
   return (
     <RestrictedPage bar={bar} palette={palette} title={copy.title}>
       <LoadStatus status={restriction === null ? 'loading' : 'ready'} copy={restrictedCopy.load}>
-        <Skeleton>
-          <Callout
-            tone="caution"
-            title={
-              // The sentence takes two lines on a phone.
-              <>
-                <Bar className="w-64" />
-                <span className="sm:hidden">
-                  <Bar className="w-32" />
-                </span>
-              </>
-            }
-          />
-        </Skeleton>
+        <CalloutSkeleton tone="caution" title={copy.suspended} />
       </LoadStatus>
       {restriction === null ? (
         facts

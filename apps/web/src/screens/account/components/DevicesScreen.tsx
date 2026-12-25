@@ -4,7 +4,7 @@ import type { AuthSessionDevice } from '@repo/account-contract';
 import { Monitor, Smartphone } from 'lucide-react';
 import { useEffect, useRef, type Ref } from 'react';
 import { dangerButton, primaryButton, secondaryButton } from '@/screens/ui/controls';
-import { Bar, LoadAnnouncement, Skeleton } from '@/screens/ui/feedback';
+import { Bar, LoadAnnouncement, Skeleton, Spot } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { FormColumn, formStack } from '@/screens/ui/frame';
@@ -177,7 +177,7 @@ function RowsSkeleton() {
     <Skeleton className="flex flex-col gap-3">
       {['w-36', 'w-28'].map((name) => (
         <div key={name} className={`${card} ${cardTop}`}>
-          <span className={cardIcon} />
+          <Spot className="size-10" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className="text-body">
               <Bar className={name} />

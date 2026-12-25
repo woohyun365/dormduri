@@ -7,7 +7,7 @@ import { useFocusPageTitle } from '../frame/pageTitle';
 import type { LoadCopy } from '../model/loadCopy';
 import { isReading, type LoadState } from '../model/loadState';
 
-/** The wait before a read is told about: the `skeleton` utility's delay (styles/tokens/utilities.css). */
+/** The wait before a read is told about: the delay of the `skeleton-bar` utility (styles/tokens/utilities.css). */
 const QUIET_MS = 300;
 
 /** A read's phase, or `missing`: it ended and there is nothing to show (a record that is gone). */

@@ -32,7 +32,7 @@ pnpm --dir apps/web ci:storybook:visual
 - Storybook static build(`storybook-static/`)를 `e2e/storybook/static-server.ts`(`node:http`)로 열고, `index.json`에서 `importPath`가 `./src/screens/`·`./src/styles/tokens/`인 story만 검사한다. 기존 story는 대상이 아니다. 대상 story는 meta `tags`에 `knu-layer`를 둬 새 layer 배경·글꼴에서 판정되게 하고, 없으면 검사가 실패한다.
 - story마다 page error·console error 0과, `document.fonts.ready` 뒤 `#storybook-root`의 axe(`wcag2a`·`wcag2aa`·`wcag21a`·`wcag21aa`·`wcag22aa`) 위반 0을 본다.
 - `token-values` tag story(토큰 견본)는 견본마다 browser가 계산한 값(색·글자 크기·줄 높이·굵기·폭·radius·focus 표시)을 `toMatchSnapshot`으로 `e2e/storybook/stories.storybook.ts-snapshots/<story id>.txt`와 비교하고, 제목 글꼴이 새 층 글꼴로 적재됐는지 본다. 계산값은 OS·viewport와 무관해 story마다 기준 파일 하나를 모든 platform과 두 project가 함께 쓴다(`snapshotPathTemplate`).
-- `loading-layout.storybook.ts`는 불러오는 중 story와 읽은 뒤 story에 함께 보이는 글이 같은 높이에 있는지 본다. 내용이 와도 화면이 밀리지 않게 하는 검사이고, 자료를 읽는 새 화면은 그 목록에 더한다.
+- `loading-layout.storybook.ts`는 불러오는 중 story와 읽은 뒤 story에 함께 보이는 글이 같은 높이에 있는지 본다. 내용이 와도 화면이 밀리지 않게 하는 검사이고, 길이를 읽기만 아는 상자 아래의 글은 목록에 적은 만큼까지만 밀릴 수 있다. 자료를 읽는 새 화면은 그 목록에 더한다.
 - 픽셀 스크린샷은 비교하지 않는다. 글자 가장자리 픽셀이 Chromium 판마다 달라져 Playwright를 올릴 때마다 기준 그림이 실패했다(#1249). 의도한 token 값 변경은 어느 OS에서든 `--update-snapshots`로 기준 파일을 다시 만들어 함께 commit하고, 바뀐 줄이 의도한 token인지 diff로 확인한다.
 - Storybook의 `next/font/google`은 글꼴을 build에 포함하지 않고 실행 때 `fonts.gstatic.com`에서 받는다. 그래서 이 검사는 network가 필요하고, 글꼴을 받지 못하면 글꼴 적재 단언이 실패한다.
 - CI는 Storybook 변경(`.storybook`·story, `src/styles`·`src/screens`, token CSS를 import하는 `src/app/globals.css`와 `postcss.config.mjs`, 이 config와 `e2e/storybook`)에서 Web job의 Playwright 설치 뒤 `ci:storybook:visual`을 실행한다.

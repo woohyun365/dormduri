@@ -1,7 +1,7 @@
 'use client';
 
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { LoadStatus, StatusBadge } from '@/screens/ui/feedback';
+import { LoadStatus, StatusBadge, useFirstReading } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { isReading } from '@/screens/ui/model/loadState';
@@ -40,6 +40,7 @@ export function MeasureDetailScreen({
 }) {
   const copy = measureDetailCopy;
   const detail = measure.status === 'ready' ? measure.value : null;
+  const first = useFirstReading(isReading(measure.status));
   return (
     <ActivityPage
       current="records"
@@ -54,7 +55,7 @@ export function MeasureDetailScreen({
             ? copy.missing.title
             : copy.name
       }
-      reading={isReading(measure.status)}
+      reading={first}
       description={
         detail ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -73,7 +74,7 @@ export function MeasureDetailScreen({
         onRetry={onRetry}
       >
         <PageSection title={copy.content}>
-          <FactsSkeleton rows={5} />
+          <FactsSkeleton labels={[copy.reason, copy.scope, copy.period, copy.season, copy.basis]} />
         </PageSection>
       </LoadStatus>
       {measure.status === 'missing' ? (

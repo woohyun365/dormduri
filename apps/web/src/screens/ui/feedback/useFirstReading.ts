@@ -2,11 +2,10 @@
 
 import { useState } from 'react';
 
-// Whether a read runs for the first time on this page. A part under the read's place waits only then: once the read was
-// answered, failed or ran long the part is on the page, and reading again does not take it away (#1528).
-export function useFirstReading(status: string): boolean {
+// Whether a read of the page runs for the first time. Its box is blank only then: after a read that failed the names of
+// its rows are on the page, and reading again does not take them away (#1528).
+export function useFirstReading(reading: boolean): boolean {
   const [over, setOver] = useState(false);
-  if (status === 'loading') return !over;
-  if (!over) setOver(true);
-  return false;
+  if (!reading && !over) setOver(true);
+  return reading && !over;
 }

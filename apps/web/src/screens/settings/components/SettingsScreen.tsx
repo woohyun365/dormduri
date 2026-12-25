@@ -1,22 +1,21 @@
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { secondaryButton } from '@/screens/ui/controls';
-import { LoadStatus } from '@/screens/ui/feedback';
+import { LoadStatus, useFirstReading } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
-import { ItemList } from '@/screens/ui/list';
 import { isReading, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks } from '@/screens/ui/nav';
 import { settingsCopy } from '../model/settingsCopy';
 import { settingsSections, type SettingsAccount } from '../model/settingsRows';
-import { SettingsItem, SettingsSectionHeading } from './SettingsItem';
+import { SettingsRows, SettingsSectionHeading } from './SettingsItem';
 
 export type LogoutState = 'idle' | 'pending' | 'failed';
 
 // The settings hub (/settings) the bar's gear opens (Owner 2026-12-16), one column as narrow as the account card at every
 // width: the account pages' rows that left the arrival card, the legal documents and the service's
 // information as sections of one list (the profile, the blocks and the data request are the member's
-// hub's), and logging out at the end. Every row opens its page whether or not the member's values have been read: while they
-// are, the rows keep their places, and a read that failed says so above the sections and leaves them out.
+// hub's), and logging out at the end. The box of the member's values is blank while either read runs, and the others stand
+// from the start; a read that failed says so above the sections, and every row still opens its page.
 export function SettingsScreen({
   account,
   unreadCount = 0,
@@ -33,6 +32,10 @@ export function SettingsScreen({
   palette?: AuthPalette;
 }) {
   const ready = account.status === 'ready' ? account.value : null;
+  const recovery = ready?.recoveryEmail;
+  // Both reads fill one box, so it is read until both have answered.
+  const status = recovery === 'loading' || recovery === 'slow' ? recovery : account.status;
+  const first = useFirstReading(isReading(status));
   const pending = logout === 'pending';
   return (
     <ServicePage
@@ -42,7 +45,7 @@ export function SettingsScreen({
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="settings" />}
       title={settingsCopy.title}
     >
-      <LoadStatus status={account.status} copy={settingsCopy.load} onRetry={onRetry} />
+      <LoadStatus status={status} copy={settingsCopy.load} onRetry={onRetry} />
       {settingsSections(isReading(account.status) ? 'reading' : ready).map((section) => (
         <section
           key={section.key}
@@ -52,11 +55,7 @@ export function SettingsScreen({
           <SettingsSectionHeading id={`settings-${section.key}`}>
             {section.heading}
           </SettingsSectionHeading>
-          <ItemList>
-            {section.rows.map((row) => (
-              <SettingsItem key={row.key} row={row} />
-            ))}
-          </ItemList>
+          <SettingsRows rows={section.rows} first={first} />
         </section>
       ))}
       <div className="flex flex-col gap-3 pt-2">
