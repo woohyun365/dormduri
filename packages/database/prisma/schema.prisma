@@ -356,6 +356,13 @@ enum SupportAppealCategory {
   CONTENT_ACTION
 }
 
+// What an operator decided on an appeal against a measure: it stands, was taken back, or another took its place.
+enum SupportAppealOutcome {
+  UPHELD
+  REVOKED
+  CHANGED
+}
+
 enum SupportFaqSurface {
   SUPPORT_CENTER
   LANDING
@@ -563,6 +570,7 @@ enum NotificationKind {
   ENFORCEMENT_APPLIED
   PROFILE_FEEDBACK
   ENFORCEMENT_LIFTED
+  SUPPORT_APPEAL_RESOLVED
 }
 
 // Who a notification is from: a member (actorUserId while that account exists), the operators or the service itself.
@@ -1546,6 +1554,11 @@ model SupportTicket {
   statusChangedAt    DateTime               @default(now()) @db.Timestamptz(3)
   // The FAQ article the member opened last before writing.
   sourceFaqArticleId String?
+  // The final decision on an appeal against a measure; the three are set together, and only on a closed appeal.
+  appealOutcome      SupportAppealOutcome?
+  appealDecidedAt    DateTime?              @db.Timestamptz(3)
+  // The admin audit event of the decision. No foreign key. A measure with the same event came from this decision.
+  appealAuditEventId String?
   closedAt           DateTime?              @db.Timestamptz(3)
   createdAt          DateTime               @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime               @default(now()) @updatedAt @db.Timestamptz(3)
@@ -2786,6 +2799,8 @@ enum AdminAuditAction {
   SANCTION_REPLACE
   CONTENT_MEASURE_RESTORE
   USER_WITHDRAWAL_REQUEST
+  APPEAL_DECIDE
+  APPEAL_RECORD
 }
 
 enum AdminAuditTargetType {

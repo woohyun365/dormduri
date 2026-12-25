@@ -341,6 +341,9 @@ SupportTicket,emailReplyConsent,operational
 SupportTicket,lastMessageAt,operational
 SupportTicket,statusChangedAt,operational
 SupportTicket,sourceFaqArticleId,reference
+SupportTicket,appealOutcome,operational
+SupportTicket,appealDecidedAt,operational
+SupportTicket,appealAuditEventId,reference
 SupportTicket,closedAt,operational
 SupportTicket,createdAt,operational
 SupportTicket,updatedAt,operational
