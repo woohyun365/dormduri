@@ -37,7 +37,7 @@ describe('login-result mapper', () => {
         {
           success: false,
           code: 'TOO_MANY_REQUESTS',
-          error: '너무 잦은 요청이에요. 42초 후 다시 시도해주세요.',
+          error: '너무 잦은 요청이에요. 42초 후 다시 시도해 주세요.',
           retryAfterSeconds: 42,
         },
         'student@kangwon.ac.kr',

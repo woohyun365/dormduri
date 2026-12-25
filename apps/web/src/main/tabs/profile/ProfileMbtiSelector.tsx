@@ -75,7 +75,7 @@ export function ProfileMbtiSelector({ value, onChange }: ProfileMbtiSelectorProp
             className={`text-sm font-semibold ${draft.length === 4 ? 'text-[(--knu-primary)]' : 'text-orange-600'}`}
           >
             {draft}
-            {draft.length < 4 && ` · ${4 - draft.length}개 더 선택해주세요`}
+            {draft.length < 4 && ` · ${4 - draft.length}개 더 선택해 주세요`}
           </p>
           <button
             type="button"

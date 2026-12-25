@@ -32,7 +32,7 @@ describe('matching shell presentation', () => {
       {
         tone: 'progress',
         statusLabel: '시즌 준비',
-        title: '시즌 등록 후 매칭 기간을 기다려주세요',
+        title: '시즌 등록 후 매칭 기간을 기다려 주세요',
       },
     ],
     [
@@ -75,7 +75,7 @@ describe('matching shell presentation', () => {
     expect(presentation.hero).toMatchObject({
       tone: 'caution',
       statusLabel: '다시 확인',
-      title: '매칭 정보를 다시 확인해주세요',
+      title: '매칭 정보를 다시 확인해 주세요',
     });
     expect(JSON.stringify(presentation)).not.toContain('MATCHING_API_NETWORK');
   });

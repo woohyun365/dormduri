@@ -24,7 +24,7 @@ function DetailSkeleton({ message }: { message: string }) {
 
 function DetailError() {
   return (
-    <EmptyDetailCard message="프로필 상세 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요." />
+    <EmptyDetailCard message="프로필 상세 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요." />
   );
 }
 

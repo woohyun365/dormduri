@@ -110,7 +110,7 @@ export function MemberDetail({
     setMessage(
       success(
         endedSessionCount
-          ? `접속 ${endedSessionCount}개를 끝냈습니다. 계정 상태는 그대로라 회원은 다시 로그인할 수 있습니다.`
+          ? `접속 ${endedSessionCount}개를 끝냈습니다.`
           : '끝낼 접속이 없었습니다. 회원은 지금 어느 기기에도 로그인해 있지 않습니다.',
       ),
     );

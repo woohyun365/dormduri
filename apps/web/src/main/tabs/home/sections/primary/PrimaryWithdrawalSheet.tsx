@@ -37,7 +37,7 @@ export function PrimaryWithdrawalSheet({
     <HomeResponsiveSheet
       eyebrow="시즌 참여"
       title="시즌 참여 철회"
-      description="철회 전 이번 시즌 참여 상태와 매칭 활동에 미치는 영향을 확인해주세요."
+      description="철회 전 이번 시즌 참여 상태와 매칭 활동에 미치는 영향을 확인해 주세요."
       icon={XCircle}
       label="시즌 참여 철회"
       backdropLabel="시즌 참여 철회 닫기"
