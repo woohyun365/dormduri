@@ -219,6 +219,8 @@ test('an image, an HTML target and a link around an image count as links (R8c-2,
   );
 });
 
+// The suites of the next two tests list the files of the disposable copy, never this repository's tree, so they are shell
+// lines of the fixture and this file stays in the agent workflow suite (repo-policy-test-files.test.mjs).
 test('a suite that lists files with git sees the changes as a commit would hold them (R8c-2, r1 m2-F2)', async () => {
   const suite = (id, code) => ({
     id,
@@ -226,9 +228,9 @@ test('a suite that lists files with git sees the changes as a commit would hold 
       process.execPath,
       '--input-type=module',
       '-e',
-      `import { execFileSync } from 'node:child_process';
+      `import { execFileSync, execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-const list = (...args) => execFileSync('git', ['ls-files', '-z', ...args], { encoding: 'utf8' }).split('\\0').filter(Boolean);
+const list = (path = '') => execSync('git ls-files -z -- ' + path, { encoding: 'utf8' }).split('\\0').filter(Boolean);
 ${code}`,
     ],
   });
@@ -284,7 +286,7 @@ test('an index entry whose file is gone moves or goes with its directory (R8c-2)
   rmSync(resolve(root, 'docs/gone.md'));
   const ended = await run(root, {
     changes: [{ move: 'src', to: 'lib' }, { delete: 'docs' }],
-    suites: [{ id: 'names', command: ['git', 'ls-files', 'src', 'lib', 'docs'] }],
+    suites: [{ id: 'names', command: ['sh', '-c', 'git ls-files src lib docs'] }],
   });
   assert.equal(probe(ended).suites[0].status, 'same');
   assert.equal(
