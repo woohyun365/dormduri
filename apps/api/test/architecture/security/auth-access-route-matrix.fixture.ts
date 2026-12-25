@@ -4,13 +4,14 @@ import { AuthJourneyController } from '../../../src/auth/journey/auth-journey.co
 import { AuthRealtimeTicketController } from '../../../src/auth/realtime-tickets/auth-realtime-ticket.controller.js';
 import { RealtimeConnectionFailureController } from '../../../src/auth/realtime-tickets/realtime-connection-failure.controller.js';
 import { AuthRecoveryEmailController } from '../../../src/auth/recovery-email/recovery-email.controller.js';
-import { AUTH_CAPABILITIES } from '../../../src/auth/access/auth-capability.js';
+import { AUTH_CAPABILITIES } from '../../../src/platform/security/access/auth-capability.js';
 import {
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
-} from '../../../src/auth/access/auth-access.decorator.js';
+} from '../../../src/platform/security/access/auth-access.decorator.js';
 import { ChatController } from '../../../src/chat/chat.controller.js';
 import { BlockController } from '../../../src/social-safety/blocks/block.controller.js';
 import { SafetyRecordController } from '../../../src/social-safety/records/safety-record.controller.js';
@@ -858,10 +859,28 @@ export const syntheticAccountAllowedRoutes: readonly string[] = [
   'GET api/enforcements',
 ];
 
+/**
+ * The routes a suspended or banned member reaches with a session (authentication AU-R164): reading the session, signing
+ * out, their own enforcement notices and their own support tickets. Every other session route refuses that member,
+ * so a new route stays closed until it is marked and listed here.
+ */
+export const restrictedAccountAllowedRoutes: readonly string[] = [
+  'GET auth/session',
+  'POST auth/logout',
+  'GET api/enforcements',
+  'GET api/enforcements/:enforcementNoticeId',
+  'POST api/support/tickets',
+  'GET api/support/tickets',
+  'GET api/support/tickets/:ticketId',
+  'POST api/support/tickets/:ticketId/messages',
+  'PATCH api/support/tickets/:ticketId/email-reply-consent',
+];
+
 export {
   AuthController,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
 };

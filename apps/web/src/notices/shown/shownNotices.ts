@@ -34,8 +34,9 @@ const withoutEnded = ({ items, clockGapMs }: Banner): Banner => ({
   clockGapMs,
 });
 
-// The last bundle, for the next layout to stand while it reads its own. It is public, so it may outlive a visitor; what a
-// visitor closed never leaves the instance below, as a login does not load the page anew.
+// The last bundle, for the next layout to stand while it reads its own. It is public, so it may outlive a visitor. What a
+// member closed is left out of it: a notice withdrawn a while ago is no longer in the member's record, so the next layout
+// could not tell that they closed it.
 let lastBanner: Banner | null = null;
 // Whether a member's record has answered since this document loaded. The browser's back can bring a page the server drew
 // before the login, which still says no one is logged in. A logout loads the page anew.
@@ -91,8 +92,9 @@ export function createShownNotices({
 
   function draw() {
     const now = new Date();
-    const rows = (banner?.items ?? [])
-      .filter(({ id }) => !closedHere.has(id) && !closed.has(id))
+    const open = (banner?.items ?? []).filter(({ id }) => !closedHere.has(id) && !closed.has(id));
+    if (banner) lastBanner = isMember ? { ...banner, items: open } : banner;
+    const rows = open
       .filter(({ id }) => !isMember || compared.has(id) || isWaitOver)
       .map((notice) => toNoticeRow(notice, now));
     if (opensWindow && isMember && windowRows === null && bannerIsRead && !owesRecord()) {
@@ -133,7 +135,7 @@ export function createShownNotices({
         if (answer?.ok) {
           memberIsHere = true;
           closed = new Set(answer.data.noticeIds);
-          compared = new Set(asked);
+          compared = new Set([...asked, ...answer.data.noticeIds]);
           endWait(false);
           // A notice may have come while it was read.
           compareWithRecord();
@@ -164,7 +166,6 @@ export function createShownNotices({
 
   function setBanner(next: Banner) {
     banner = next;
-    lastBanner = next;
     compareWithRecord();
     draw();
   }

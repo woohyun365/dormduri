@@ -3,18 +3,21 @@ import type { RealtimeTicketResponse } from '@repo/shared/realtime';
 import { tooManyRequestsError, unauthorizedError } from '../../platform/http/api-error.js';
 import { RealtimeConnectionLimiterService } from '../../realtime/connection/realtime-connection-limiter.service.js';
 import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
-import { AllowSyntheticAccount, RequireCapability } from '../access/auth-access.decorator.js';
-import { AuthRequestMetadata } from '../access/auth-request-context.decorator.js';
-import { CurrentUser } from '../access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../application/auth-actor-context.types.js';
-import type { AuthRequestContext } from '../domain/auth-request-context.js';
+import {
+  AllowSyntheticAccount,
+  RequireCapability,
+} from '../../platform/security/access/auth-access.decorator.js';
+import { AuthRequestMetadata } from '../../platform/security/access/auth-request-context.decorator.js';
+import { CurrentUser } from '../../platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
 import { AuthRealtimeTicketService } from './auth-realtime-ticket.service.js';
 
 /**
  * The realtime ticket route (realtime platform plan D-RT3, Owner RT2R-Q1). The Web BFF calls it with the signed-in
- * session; the global guard refuses a member who owes reconsent. A synthetic account may take a ticket (D-RT15, AC-R19)
- * and the namespace decides whether it connects. The IP limit keys on the HTTP trust address (`req.ip`, D-RT13); the
- * realtime trust governs only the socket handshake.
+ * session; the global guard refuses a suspended or banned member and one who owes reconsent. A synthetic account may take
+ * a ticket (D-RT15, AC-R19) and the namespace decides whether it connects. The IP limit keys on the HTTP trust address
+ * (`req.ip`, D-RT13); the realtime trust governs only the socket handshake.
  */
 @Controller('api/realtime')
 @RequireCapability()

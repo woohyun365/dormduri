@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { leaveShell, showSessionEnd } from '@/client/session-end';
 import { takeClosedReview } from '@/screens/moderation/closed-reviews';
-import { reviewDismissed } from '@/ui/__stories__/moderation-fixtures';
+import { nicknameEnforced, reviewDismissed } from '@/ui/__stories__/moderation-fixtures';
 import {
   member,
   MEMBER_EMAIL,
@@ -42,14 +42,25 @@ const show = (props: Partial<Parameters<typeof MemberScreen>[0]> = {}) =>
     <MemberScreen
       readId={crypto.randomUUID()}
       detail={member}
+      purpose="SUPPORT_HANDLING"
       canEndSessions
       canGrantAcademicChange
+      canDecideSanctions
+      canEnforceNickname
       reviewItemId={null}
       {...props}
     />,
   );
 const END = { name: '모든 접속 끝내기' };
 const GRANT = { name: '학업 변경 기회 열기' };
+const ENFORCE = { name: '임시 닉네임으로 바꾸기' };
+/** Fills the open dialog; the caller sends it. */
+const fillEnforce = async () => {
+  const dialog = screen.getByRole('alertdialog', ENFORCE);
+  await userEvent.selectOptions(within(dialog).getByLabelText('사유 분류'), '혐오·차별 표현');
+  await userEvent.selectOptions(within(dialog).getByLabelText('바꾸는 이유'), '신고 검토');
+  return within(dialog);
+};
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
@@ -169,6 +180,61 @@ describe('MemberScreen', () => {
     ]);
   });
 
+  it('replaces the nickname on the screen after the passkey, and offers nothing more for it', async () => {
+    passkey.startAuthentication.mockResolvedValue({ id: 'credential' });
+    fetchMock
+      .mockResolvedValueOnce(respond(403, { error: { code: 'reauthentication_required' } }))
+      .mockResolvedValueOnce(respond(200, { challengeId: 'c', options: {} }))
+      .mockResolvedValueOnce(respond(200, {}))
+      .mockResolvedValueOnce(respond(200, nicknameEnforced));
+    show({ reviewItemId: REVIEW_ITEM_ID });
+    // While the review is open its card offers the change, once.
+    const review = screen.getByRole('region', { name: '닉네임 검토' });
+    expect(screen.getAllByRole('button', ENFORCE)).toHaveLength(1);
+    await userEvent.click(within(review).getByRole('button', ENFORCE));
+    const dialog = await fillEnforce();
+    await userEvent.click(dialog.getByRole('button', { name: '닉네임 바꾸기' }));
+    const result = await screen.findByText(/새 닉네임은 회원038214입니다\./u);
+    await waitFor(() => expect(result).toHaveFocus());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('region', { name: '회원038214' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '닉네임 검토' })).toBeNull();
+    expect(screen.queryByRole('button', ENFORCE)).toBeNull();
+    // The list the browser kept still offers the review the service closed.
+    expect(takeClosedReview([REVIEW_ITEM_ID])).toBe(true);
+    const sent = [
+      `/api/users/${MEMBER_ID}/nickname/enforce`,
+      {
+        expectedNickname: '푸른고래',
+        reason: 'REPORT_REVIEW',
+        category: 'HATE_OR_DISCRIMINATION',
+      },
+    ];
+    expect([calls()[0], calls()[3]]).toEqual([sent, sent]);
+    expect(calls()).toHaveLength(4);
+  });
+
+  it('asks for the category and the reason before it replaces a nickname, and says what a refusal means', async () => {
+    show();
+    await userEvent.click(screen.getByRole('button', ENFORCE));
+    const send = () => userEvent.click(screen.getByRole('button', { name: '닉네임 바꾸기' }));
+    await send();
+    expect(fetchMock).not.toHaveBeenCalled();
+    const dialog = await fillEnforce();
+    fetchMock.mockResolvedValueOnce(respond(409, { error: { code: 'conflict' } }));
+    await send();
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      '그사이 닉네임이 바뀌었거나, 이미 임시 닉네임이거나, 탈퇴한 회원입니다.',
+    );
+    expect(screen.getByRole('region', { name: '푸른고래' })).toBeInTheDocument();
+  });
+
+  it('does not offer the nickname change without its permission', () => {
+    show({ canEnforceNickname: false, reviewItemId: REVIEW_ITEM_ID });
+    expect(screen.queryByRole('button', ENFORCE)).toBeNull();
+    expect(screen.getByRole('button', { name: '문제 없음으로 닫기' })).toBeInTheDocument();
+  });
+
   it('moves between the records without reading the member again', async () => {
     show();
     const tab = (name: string) => screen.getByRole('tab', { name });
@@ -208,11 +274,14 @@ describe('MemberScreen', () => {
     expect(screen.getByRole('tabpanel')).toHaveTextContent('최근 30일 동안 인증 사건이 없습니다.');
   });
 
-  it('shows a withdrawn member without records or actions', () => {
+  it('shows a withdrawn member without records or actions, and the measures only when asked', () => {
     show({ detail: withdrawnMember, reviewItemId: REVIEW_ITEM_ID });
     expect(screen.getByRole('region', { name: '탈퇴한 회원' })).toHaveTextContent(MEMBER_ID);
     expect(screen.queryByRole('tab')).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      '제재 이력 보기',
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('takes the member away when the session ends and does not bring it back', () => {

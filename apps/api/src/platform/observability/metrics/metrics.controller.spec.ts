@@ -1,8 +1,17 @@
+import { HttpAdapterHost, Reflector } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
-import { HttpAdapterHost } from '@nestjs/core';
-import { AUTH_ACCESS_METADATA_KEY } from '../../../auth/access/auth-access.decorator.js';
+import { ApiExceptionFilter } from '../../http/api-exception.filter.js';
+import { createHttpAdapter } from '../../http/http-adapter.js';
+import { AUTH_ACCESS_METADATA_KEY } from '../../security/access/auth-access.decorator.js';
+import { RequestLoggingInterceptor } from '../logging/request-logging.interceptor.js';
+import { setServerErrorReporter } from '../sentry/server-error-reporter.js';
+import { HttpMetricsInterceptor } from './http-metrics.interceptor.js';
+import { MetricsAuthGuard } from './metrics-auth.guard.js';
+import { MetricsScrapeGate } from './metrics-scrape-gate.service.js';
 import { MetricsController } from './metrics.controller.js';
-import type { PrometheusRegistryService } from './prometheus-registry.service.js';
+import { PrometheusRegistryService } from './prometheus-registry.service.js';
 
 describe('MetricsController', () => {
   it('bypasses the global authenticated-user guard so the metrics bearer guard owns access', () => {
@@ -74,5 +83,66 @@ describe('MetricsController', () => {
     await expect(controller.scrape({})).rejects.toBe(failure);
     expect(setHeader).not.toHaveBeenCalled();
     expect(getContentType).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 without collecting or recording a server error while another instance owns the answer', async () => {
+    const metrics = vi.fn(() => Promise.resolve('api_up 1\n'));
+    const gate = new MetricsScrapeGate();
+    let refuses = true;
+    gate.refuseWhile(() => refuses);
+    const module = await Test.createTestingModule({
+      controllers: [MetricsController],
+      providers: [
+        {
+          provide: PrometheusRegistryService,
+          useValue: { getContentType: () => 'text/plain', metrics },
+        },
+        { provide: MetricsScrapeGate, useValue: gate },
+      ],
+    })
+      .overrideGuard(MetricsAuthGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
+    const app = module.createNestApplication(createHttpAdapter(false), { logger: false });
+    const write = vi.fn();
+    const httpMetrics = {
+      recordException: vi.fn(),
+      recordRequest: vi.fn(),
+      startRequest: () => () => undefined,
+    };
+    const reportToSentry = vi.fn();
+    setServerErrorReporter(reportToSentry);
+    app.useGlobalFilters(
+      new ApiExceptionFilter({ write } as never, httpMetrics as never, app.get(HttpAdapterHost)),
+    );
+    app.useGlobalInterceptors(
+      new RequestLoggingInterceptor({ write } as never, new Reflector()),
+      new HttpMetricsInterceptor(httpMetrics as never, new Reflector()),
+    );
+
+    try {
+      await app.listen(0, '127.0.0.1');
+      const { port } = app.getHttpServer().address() as AddressInfo;
+      const scrape = () => fetch(`http://127.0.0.1:${port}/internal/metrics`);
+
+      const refused = await scrape();
+      expect(refused.status).toBe(404);
+      expect(metrics).not.toHaveBeenCalled();
+      // A deployment refuses scrapes by design, so none of them may look like a server error.
+      await vi.waitFor(() => expect(httpMetrics.recordRequest).toHaveBeenCalledOnce());
+      expect(httpMetrics.recordRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ statusCode: 404 }),
+      );
+      expect(write.mock.calls.map(([level]) => level as string)).toEqual(['info', 'warn']);
+      expect(reportToSentry).not.toHaveBeenCalled();
+
+      refuses = false;
+      const answered = await scrape();
+      expect(answered.status).toBe(200);
+      await expect(answered.text()).resolves.toBe('api_up 1\n');
+    } finally {
+      setServerErrorReporter(undefined);
+      await app.close();
+    }
   });
 });

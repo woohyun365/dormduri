@@ -57,12 +57,14 @@ describe('서버가 내보내는 알림', () => {
     ]);
 
     expect([...new Set(fields)].sort()).toEqual([
+      'accountReopened',
       'category',
       'createdAt',
       'displayName',
       'enforcement',
       'id',
       'kind',
+      'nickname',
       'occurredAt',
       'outcome',
       'payload',
@@ -77,7 +79,7 @@ describe('서버가 내보내는 알림', () => {
   });
 
   it('모르는 종류와 받는 쪽이 만드는 일반 알림 종류는 내보내지 못한다', () => {
-    for (const kind of ['UNKNOWN', 'ENFORCEMENT_LIFTED', 'SEASON_SYSTEM_NOTICE', '']) {
+    for (const kind of ['UNKNOWN', 'SEASON_ENDED_NOTICE', 'SEASON_SYSTEM_NOTICE', '']) {
       expect([kind, accepts({ ...sentSamples.REPORT_RECEIVED, kind })]).toEqual([kind, false]);
     }
   });
@@ -92,10 +94,13 @@ describe('서버가 내보내는 알림', () => {
           // 해결·닫힘 알림의 payload는 상태와 시각뿐이라, 같은 상태로도 끝나는 답변 알림의 payload로도 맞는다.
           const resolvedInReply =
             sent.kind === 'SUPPORT_TICKET_REPLIED' && other.kind === 'SUPPORT_TICKET_RESOLVED';
+          // 닉네임 변경과 프로필 안내의 payload는 둘 다 사유와 시각뿐이다.
+          const reasonOnly = ['NICKNAME_ENFORCED', 'PROFILE_FEEDBACK'];
+          const sameShape = reasonOnly.includes(sent.kind) && reasonOnly.includes(other.kind);
           expect([sent.kind, other.kind, accepts({ ...sent, payload: other.payload })]).toEqual([
             sent.kind,
             other.kind,
-            resolvedInReply,
+            resolvedInReply || sameShape,
           ]);
         }
       }
@@ -105,6 +110,7 @@ describe('서버가 내보내는 알림', () => {
   it('payload의 상태·분류·시각이 틀리면 거절한다', () => {
     const { SUPPORT_TICKET_CREATED: created, SUPPORT_TICKET_REPLIED: replied } = sentSamples;
     const { REPORT_RECEIVED: received, SUPPORT_TICKET_RESOLVED: resolved } = sentSamples;
+    const { NICKNAME_RESTORED: restored } = sentSamples;
     for (const wrong of [
       { ...created, payload: { ...created.payload, status: 'WAITING_USER' } },
       { ...created, payload: { ...created.payload, category: ' ' } },
@@ -113,6 +119,7 @@ describe('서버가 내보내는 알림', () => {
       { ...replied, payload: { ...replied.payload, occurredAt: '2026-12-21' } },
       { ...resolved, payload: { ...resolved.payload, status: 'WAITING_USER' } },
       { ...received, payload: { ...received.payload, status: 'RESOLVED' } },
+      { ...restored, payload: { ...restored.payload, nickname: '푸른고래' } },
     ]) {
       expect([wrong.payload, accepts(wrong)]).toEqual([wrong.payload, false]);
     }

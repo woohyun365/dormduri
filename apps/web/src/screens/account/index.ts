@@ -6,6 +6,7 @@ export { arrivalCopy } from './model/arrivalCopy';
 export { accountMenuCopy } from './model/accountCopy';
 export {
   isReconsentRefusal,
+  isRestrictedRefusal,
   isSignedOutRefusal,
   type AccountRefusal,
 } from './model/accountRefusal';

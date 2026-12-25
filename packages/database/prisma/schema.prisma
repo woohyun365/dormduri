@@ -43,6 +43,8 @@ enum AccountChangeEventType {
   ACCOUNT_SUSPENDED
   ACCOUNT_BANNED
   SUSPENSION_ENDED
+  NICKNAME_ENFORCED
+  NICKNAME_RESTORED
 }
 
 enum AccountChangeActorType {
@@ -271,6 +273,7 @@ enum ParticipantVisibilityHoldKind {
 enum ContentMeasureTargetType {
   SEASON_PROFILE_INTRO
   MATCH_REQUEST_NOTE
+  NICKNAME
 }
 
 /// A hidden text ends DELETED or RESTORED and is never hidden again by the same row.
@@ -285,6 +288,15 @@ enum SafetyRetentionRequestKind {
   HOLD_PLACE
   HOLD_RELEASE
   BLOCK_SETTLE
+  ACCOUNT_DELETION
+}
+
+/// Why a withdrawal an operator asked for did not happen: the member is in an active match, the season is past the stage
+/// where a participation can be left, or the restriction ended once the participation had been left.
+enum AccountDeletionSkipReason {
+  ACTIVE_MATCH
+  SEASON_STAGE
+  RESTRICTION_ENDED
 }
 
 /// Why the email of a withdrawn account cannot open a new account yet.
@@ -553,6 +565,9 @@ enum NotificationKind {
   REPORT_RESOLVED
   ENFORCEMENT_APPLIED
   PROFILE_FEEDBACK
+  ENFORCEMENT_LIFTED
+  NICKNAME_ENFORCED
+  NICKNAME_RESTORED
 }
 
 // Who a notification is from: a member (actorUserId while that account exists), the operators or the service itself.
@@ -815,6 +830,7 @@ enum DisplayIdentityNicknameChangeReason {
   RESERVED_OR_BLOCKED_TERM
   ADMIN_MANUAL
   ACCOUNT_DELETION
+  ENFORCEMENT_LIFTED
 }
 
 enum AcademicIdentityChangeSource {
@@ -1147,11 +1163,9 @@ model UserDisplayIdentityNicknameChangeEvent {
   seasonId                     String?
   participantId                String?
   seasonProfileSnapshotUpdated Boolean                                @default(false)
-  reportId                     String?
-  moderationCaseId             String?
-  sanctionId                   String?
-  approvalReference            String?
-  metadata                     Json?
+  /// The admin audit event and the content measure of a change an operator made (actor ADMIN); null for every other one.
+  operatorAuditEventId         String?
+  contentMeasureId             String?
   changedAt                    DateTime                               @db.Timestamptz(3)
   createdAt                    DateTime                               @default(now()) @db.Timestamptz(3)
   retainedIdentity             RetainedIdentity?                      @relation(fields: [retainedIdentityId], references: [id], onDelete: SetNull)
@@ -1164,9 +1178,6 @@ model UserDisplayIdentityNicknameChangeEvent {
   @@index([retainedIdentityId, changedAt])
   @@index([retainedVaultObjectId])
   @@index([redactedAt])
-  @@index([reportId])
-  @@index([moderationCaseId])
-  @@index([sanctionId])
 }
 
 model UserAcademicIdentityChangeEvent {
@@ -1411,6 +1422,8 @@ model Sanction {
   reason               ReportReason
   /// The report the operator decided; null for a sanction without a report.
   reportCaseId         String?
+  /// What the operator found, for a sanction without a report. The member does not see it.
+  basis                String?
   seasonId             String?
   participantId        String?
   startsAt             DateTime                    @db.Timestamptz(3)
@@ -1418,6 +1431,9 @@ model Sanction {
   endsAt               DateTime?                   @db.Timestamptz(3)
   revokedAt            DateTime?                   @db.Timestamptz(3)
   revokeReason         String?
+  revokeAuditEventId   String?
+  /// The sanction the operator put in place of this one. No foreign key: each row goes three years after it was made.
+  replacedBySanctionId String?
   /// Why the operator chose another step than the suggested one.
   stepOverrideReason   String?
   operatorAuditEventId String
@@ -1433,13 +1449,21 @@ model Sanction {
 /// Work a safety record leaves for the retention sweep, written in the transaction that made the record. The sweep does
 /// the work and deletes the row in one transaction, so a row here is work not done yet: the disposal of a withdrawn
 /// member's retained rows leaves them while a HOLD_PLACE row names that member, and the disposal of the retained identity
-/// also while a BLOCK_SETTLE row does.
+/// also while a BLOCK_SETTLE row does. An ACCOUNT_DELETION row that was skipped is the exception: it stays to tell the
+/// operator why, and is never tried again (docs/policies/incident-enforcement.md IE-R8).
 model SafetyRetentionRequest {
-  id           String                     @id @default(uuid())
-  kind         SafetyRetentionRequestKind
-  targetUserId String
-  reportCaseId String
-  requestedAt  DateTime                   @db.Timestamptz(3)
+  id                   String                     @id @default(uuid())
+  kind                 SafetyRetentionRequestKind
+  targetUserId         String
+  /// Null when no report led to the request. A HOLD_PLACE always has one.
+  reportCaseId         String?
+  requestedAt          DateTime                   @db.Timestamptz(3)
+  /// The admin audit event of the operator who asked for the withdrawal; ACCOUNT_DELETION only, as the three below.
+  operatorAuditEventId String?
+  skippedAt            DateTime?                  @db.Timestamptz(3)
+  skipReason           AccountDeletionSkipReason?
+  /// The last day of the season the member's participation is in.
+  seasonEndDate        DateTime?                  @db.Date
 
   @@unique([kind, reportCaseId])
   @@index([targetUserId, kind])
@@ -1488,7 +1512,7 @@ model ContentMeasure {
   id                   String                   @id @default(uuid())
   targetUserId         String
   targetType           ContentMeasureTargetType
-  /// The participant id of the intro or the match request id of the note.
+  /// The participant id of the intro, the match request id of the note, or the id of the change that replaced the nickname.
   targetId             String
   seasonId             String?
   status               ContentMeasureStatus     @default(HIDDEN)
@@ -1498,6 +1522,8 @@ model ContentMeasure {
   deletionDueAt        DateTime                 @db.Timestamptz(3)
   /// When the text was deleted or restored.
   closedAt             DateTime?                @db.Timestamptz(3)
+  restoreReason        String?
+  restoreAuditEventId  String?
   operatorAuditEventId String
   createdAt            DateTime                 @default(now()) @db.Timestamptz(3)
 
@@ -2756,6 +2782,12 @@ enum AdminAuditAction {
   USER_ACADEMIC_GRANT
   REPORT_REVIEW_START
   REPORT_DECIDE
+  SANCTION_IMPOSE
+  SANCTION_REVOKE
+  SANCTION_REPLACE
+  CONTENT_MEASURE_RESTORE
+  USER_WITHDRAWAL_REQUEST
+  USER_NICKNAME_ENFORCE
 }
 
 enum AdminAuditTargetType {
@@ -2776,6 +2808,8 @@ enum AdminAuditTargetType {
   USER_ACCOUNT
   SUPPORT_FAQ_ARTICLE
   MODERATION_TERM
+  SANCTION
+  CONTENT_MEASURE
 }
 
 enum AdminAuditResult {

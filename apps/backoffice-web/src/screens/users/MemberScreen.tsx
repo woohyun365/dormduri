@@ -1,6 +1,6 @@
 'use client';
 
-import type { BackofficeUserDetailResponse } from '@repo/shared/backoffice';
+import type { BackofficeUserDetailResponse, BackofficeViewPurpose } from '@repo/shared/backoffice';
 import { useRemovedBySessionEnd } from '@/client/session-end';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
@@ -11,15 +11,21 @@ import { MemberDetail } from './MemberDetail';
 export function MemberScreen({
   readId,
   detail,
+  purpose,
   canEndSessions,
   canGrantAcademicChange,
+  canDecideSanctions,
+  canEnforceNickname,
   reviewItemId,
 }: {
   /** One for each server read of the member: a read taken away stays away, a new one shows. */
   readonly readId: string;
   readonly detail: BackofficeUserDetailResponse;
+  readonly purpose: BackofficeViewPurpose;
   readonly canEndSessions: boolean;
   readonly canGrantAcademicChange: boolean;
+  readonly canDecideSanctions: boolean;
+  readonly canEnforceNickname: boolean;
   readonly reviewItemId: string | null;
 }) {
   const removed = useRemovedBySessionEnd(readId);
@@ -42,8 +48,11 @@ export function MemberScreen({
       ) : (
         <MemberDetail
           detail={detail}
+          purpose={purpose}
           canEndSessions={canEndSessions}
           canGrantAcademicChange={canGrantAcademicChange}
+          canDecideSanctions={canDecideSanctions}
+          canEnforceNickname={canEnforceNickname}
           reviewItemId={reviewItemId}
         />
       )}

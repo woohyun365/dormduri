@@ -12,8 +12,8 @@ export type FindHoldSourcesTx = (
 ) => Promise<{ disputeOpen: boolean; reportOpen: boolean; enforcementRecord: boolean }>;
 
 /**
- * Handles the release requests of closed reports. The records stay held while any reason to keep them is left, and then
- * the holds of every closed report of the member go together. The assembly root hands the source reader over: the
+ * Handles the release requests of closed reports and of measures an operator took back. The records stay held while any
+ * reason to keep them is left, and then every hold those records gave the member goes together. The assembly root hands the source reader over: the
  * withdrawal owns the list of sources, and other modules answer some of them.
  */
 export function createSafetyHoldReleaseRequestTask(

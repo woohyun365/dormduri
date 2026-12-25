@@ -3,8 +3,8 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 // The safety pages' routes on the new screen layer (fe.comp.route-entry-import-guard): the record of reports and
-// measures, one of each, and the block list. The screens lint blocks deep imports only inside src/screens, so this test
-// reads the files outside it.
+// measures, one of each, the block list, and a suspended or banned member's own pages (/restricted). The screens lint
+// blocks deep imports only inside src/screens, so this test reads the files outside it.
 const redirect = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ redirect }));
 
@@ -28,6 +28,8 @@ const controllers: Readonly<Record<string, string>> = {
   'app/account/records/reports/[id]/page.tsx': 'ReportDetailPageClient',
   'app/account/records/measures/[id]/page.tsx': 'MeasureDetailPageClient',
   'app/account/blocks/page.tsx': 'BlocksPageClient',
+  'app/restricted/page.tsx': 'RestrictedPageClient',
+  'app/restricted/withdrawal/page.tsx': 'WithdrawalRequestPageClient',
 };
 
 describe('the safety routes', () => {
@@ -39,8 +41,8 @@ describe('the safety routes', () => {
       ]);
       expect(source(`safety/${controller}.tsx`)).toContain('<GatedPage');
     }
-    for (const directory of ['records', 'blocks']) {
-      expect(source(`app/account/${directory}/layout.tsx`)).toContain('<ServiceNotices member>');
+    for (const directory of ['account/records', 'account/blocks', 'restricted']) {
+      expect(source(`app/${directory}/layout.tsx`)).toContain('<ServiceNotices member>');
     }
   });
 
@@ -54,7 +56,7 @@ describe('the safety routes', () => {
   });
 
   it('reach the screens only through a public entry', () => {
-    const imports = ['app/account/records', 'app/account/blocks', 'safety']
+    const imports = ['app/account/records', 'app/account/blocks', 'app/restricted', 'safety']
       .flatMap(productFiles)
       .flatMap(importsOf)
       .filter((specifier) => specifier.includes('screens'));

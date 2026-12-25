@@ -121,6 +121,8 @@ export class DatabaseTableStatsService implements OnApplicationBootstrap, OnModu
 
     this.activeRead = runBackgroundJobTick(
       this.backgroundJobMetrics,
+      // Its gauges describe the database to whichever API answers the scrape.
+      'every-instance',
       'database_table_stats',
       async () => {
         await this.collectOnce();

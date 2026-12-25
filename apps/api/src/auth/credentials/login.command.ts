@@ -13,7 +13,10 @@ import {
   AuthSecurityEventService,
   recordAuthSecurityEventSafely,
 } from '../security-events/auth-security-event.service.js';
-import { hasAuthRequestContext, type AuthRequestContext } from '../domain/auth-request-context.js';
+import {
+  hasAuthRequestContext,
+  type AuthRequestContext,
+} from '../../platform/security/access/auth-request-context.js';
 import { parseLoginPasswordInput } from '@repo/account-contract';
 import { isPasswordHashCapacityUnavailableError } from './password-hashing/password-hash-admission.service.js';
 import { authFailures } from '../errors/auth-failures.js';
@@ -139,7 +142,8 @@ export async function login(
     user.status === 'ACTIVE'
       ? null
       : resolveAccountRestriction(user, await deps.prisma.getDatabaseNow());
-  if (restriction) {
+  // A client that does not take a restricted session is refused here and no session starts (AU-R164).
+  if (restriction && !requestContext.acceptsRestrictedSession) {
     await recordAuthSecurityEventSafely(deps.securityEvents, {
       type: 'LOGIN_FAILURE',
       severity: 'WARNING',
@@ -176,9 +180,10 @@ export async function login(
     userAgent: requestContext.userAgent,
     metadata: {
       rememberMe,
+      ...(restriction ? { accountStatus: restriction.status } : {}),
     },
   });
-  deps.loginMetrics.recordAttempt('success');
+  deps.loginMetrics.recordAttempt(restriction ? 'restricted' : 'success');
   deps.journeyMetrics?.recordLoginResult('success', user.kind);
 
   return toLoginSuccessResult(
@@ -194,6 +199,7 @@ export async function login(
       renewalToken: authResult.renewalToken,
       rememberMe,
       reconsentRequired: authResult.reconsentRequired,
+      restriction,
     },
   );
 }

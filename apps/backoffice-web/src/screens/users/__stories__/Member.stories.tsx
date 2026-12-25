@@ -3,7 +3,7 @@ import { showSessionEnd } from '../../../client/session-end';
 import { expect, waitFor } from 'storybook/test';
 import { answerBff, bffFailure, type BffAnswers } from '../../../ui/__stories__/bff-stub';
 import { consoleFrame } from '../../../ui/__stories__/frames';
-import { reviewDismissed } from '../../../ui/__stories__/moderation-fixtures';
+import { nicknameEnforced, reviewDismissed } from '../../../ui/__stories__/moderation-fixtures';
 import {
   activeCaseOperator,
   member,
@@ -18,6 +18,8 @@ import { MemberScreen } from '../MemberScreen';
 const DISMISS: keyof BffAnswers = `/api/moderation/nickname-reviews/${REVIEW_ITEM_ID}/dismiss`;
 const GRANT: keyof BffAnswers = `/api/users/${MEMBER_ID}/academic-grants`;
 
+const ENFORCE: keyof BffAnswers = `/api/users/${MEMBER_ID}/nickname/enforce`;
+
 const meta = {
   title: 'Users/Member',
   component: MemberScreen,
@@ -27,6 +29,9 @@ const meta = {
     detail: member,
     canEndSessions: true,
     canGrantAcademicChange: true,
+    canDecideSanctions: true,
+    canEnforceNickname: true,
+    purpose: 'SUPPORT_HANDLING',
     reviewItemId: REVIEW_ITEM_ID,
   },
   parameters: {
@@ -50,6 +55,19 @@ const grant: Play = async (context) => {
   await userEvent.selectOptions(canvas.getByLabelText('무엇을 고치게 할지'), 'COLLEGE');
   await userEvent.selectOptions(canvas.getByLabelText('사유'), 'MEMBER_REQUEST');
   await userEvent.click(canvas.getByRole('button', { name: '기회 열기' }));
+};
+
+const openEnforce: Play = async ({ canvas, userEvent }) => {
+  await userEvent.click(canvas.getByRole('button', { name: '임시 닉네임으로 바꾸기' }));
+  await canvas.findByRole('alertdialog');
+};
+
+const enforce: Play = async (context) => {
+  const { canvas, userEvent } = context;
+  await openEnforce(context);
+  await userEvent.selectOptions(canvas.getByLabelText('사유 분류'), 'HATE_OR_DISCRIMINATION');
+  await userEvent.selectOptions(canvas.getByLabelText('바꾸는 이유'), 'RESERVED_OR_BLOCKED_TERM');
+  await userEvent.click(canvas.getByRole('button', { name: '닉네임 바꾸기' }));
 };
 
 export const FromReview: Story = {};
@@ -85,6 +103,26 @@ export const AcademicGrantRefused: Story = {
   },
 };
 
+export const NicknameEnforceDialog: Story = { ...WithoutReview, play: openEnforce };
+
+export const NicknameEnforced: Story = {
+  beforeEach: () => answerBff({ [ENFORCE]: nicknameEnforced }),
+  play: async (context) => {
+    await enforce(context);
+    await context.canvas.findByText(/새 닉네임은 회원038214입니다/u);
+  },
+};
+
+/** Changed meanwhile, temporary already, or withdrawn. */
+export const NicknameEnforceRefused: Story = {
+  ...WithoutReview,
+  beforeEach: () => answerBff({ [ENFORCE]: bffFailure(409, 'conflict') }),
+  play: async (context) => {
+    await enforce(context);
+    await context.canvas.findByRole('alert');
+  },
+};
+
 /** The address had no purpose: nothing is read yet. */
 export const PurposeFirst: Story = { render: () => <MemberPurposeScreen userId={MEMBER_ID} /> };
 
@@ -103,6 +141,14 @@ export const PurposeSessionEnded: Story = {
 
 export const NarrowAcademicGrantDialog: Story = {
   ...AcademicGrantDialog,
+  globals: { viewport: { value: 'mobile390' } },
+};
+export const NarrowNicknameEnforceDialog: Story = {
+  ...NicknameEnforceDialog,
+  globals: { viewport: { value: 'mobile390' } },
+};
+export const NarrowNicknameEnforced: Story = {
+  ...NicknameEnforced,
   globals: { viewport: { value: 'mobile390' } },
 };
 export const Narrow: Story = { globals: { viewport: { value: 'mobile390' } } };

@@ -46,6 +46,7 @@ export function toMeasureRow(notice: EnforcementNotice, now: Date): MeasureRow {
     start: formatDay(notice.effectiveFrom, now),
     end: notice.effectiveUntil && formatDay(notice.effectiveUntil, now),
     active: notice.status === 'ACTIVE',
+    closure: notice.closure,
   };
 }
 
@@ -94,11 +95,13 @@ export function toMeasureDetail(notice: EnforcementNoticeDetail, now: Date): Mea
 }
 
 /**
- * The appeal kind of a measure (docs/policies/incident-enforcement.md): hidden content is a temporary restriction,
- * everything else a sanction. The measure's page finds only the appeals of these two kinds.
+ * The appeal kind of a measure (docs/policies/incident-enforcement.md): hidden content and a replaced nickname are
+ * temporary restrictions, everything else a sanction. The measure's page finds only the appeals of these two kinds.
  */
 export const measureAppealKind = (action: EnforcementActionType): MeasureAppealKind =>
-  action === 'CONTENT_HIDDEN' ? 'TEMPORARY_RESTRICTION' : 'SANCTION';
+  action === 'CONTENT_HIDDEN' || action === 'NICKNAME_REPLACED'
+    ? 'TEMPORARY_RESTRICTION'
+    : 'SANCTION';
 
 /** One item of GET /api/blocks as its card. */
 export const toBlockRow = (block: BlockListItem): BlockRow => ({

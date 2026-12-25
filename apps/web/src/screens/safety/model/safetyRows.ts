@@ -12,6 +12,9 @@ import type { LoadState } from '../../ui/model/loadState';
 // Reports, measures and blocks as the safety pages draw them; the controllers map the API answers into these
 // (./safetyAnswers.ts, ./seasonRecords.ts).
 
+/** An operator revoked the measure, put another in its place, or showed the hidden text again. */
+export type MeasureClosure = 'REVOKED' | 'REPLACED' | 'RESTORED';
+
 /** A report the member made. */
 export type ReportRow = {
   readonly id: string;
@@ -31,6 +34,8 @@ export type MeasureRow = {
   readonly start: string;
   readonly end: string | null;
   readonly active: boolean;
+  /** How an operator took it back; none for a measure in force or one that ran its course. */
+  readonly closure?: MeasureClosure | null;
 };
 
 export type BlockRow = {

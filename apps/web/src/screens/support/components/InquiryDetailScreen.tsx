@@ -13,7 +13,7 @@ import { ItemList, ItemRow, ListPane } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
+import { ActivityPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiryLimits } from '../model/inquiryForm';
 import {
   appealCategoryLabels,
@@ -56,6 +56,7 @@ export function InquiryDetailScreen({
   appealed = null,
   list,
   unreadCount,
+  restricted,
   justSent = false,
   reply = 'idle',
   unsentReply = null,
@@ -73,6 +74,8 @@ export function InquiryDetailScreen({
   /** The member's inquiries' first page, for the list beside the inquiry from 2xl. */
   list?: LoadState<InquiryPage>;
   unreadCount: number;
+  /** The bar of a suspended or banned member, whose page keeps to the restriction's frame. */
+  restricted?: RestrictedBar;
   /** Opened right after writing it: the sent line stands on top. */
   justSent?: boolean;
   reply?: ReplySubmit;
@@ -81,7 +84,10 @@ export function InquiryDetailScreen({
   mail?: MailChange;
   focus?: FocusRequest<InquiryFocusTarget> | null;
   onReply?: (body: string) => void;
-  /** Goes on with the refused answer in a new inquiry. */
+  /**
+   * Goes on with the refused answer in a new inquiry; none where no new one can take it (a measure takes one appeal, and
+   * a suspended or banned member writes only some kinds).
+   */
   onCarryOn?: (body: string) => void;
   onMailChange?: (on: boolean) => void;
   onRetry?: () => void;
@@ -97,7 +103,7 @@ export function InquiryDetailScreen({
   return (
     <ActivityPage
       current="support"
-      viewer={{ signedIn: true, unreadCount }}
+      viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
       back={{ href: serviceRoute(servicePaths.inquiries), label: copy.back }}
       palette={palette}
@@ -149,7 +155,13 @@ export function InquiryDetailScreen({
             <Callout
               tone="positive"
               role="status"
-              title={inquiry.value.category === 'APPEAL' ? copy.appealSent : copy.sent}
+              title={
+                restricted
+                  ? copy.restrictedSent[inquiry.value.category === 'APPEAL' ? 'appeal' : 'inquiry']
+                  : inquiry.value.category === 'APPEAL'
+                    ? copy.appealSent
+                    : copy.sent
+              }
             />
           ) : null}
           <AppealOfPart inquiry={inquiry.value} record={appealed} />
@@ -178,7 +190,7 @@ export function InquiryDetailScreen({
           ) : unsentReply !== null ? (
             <UnsentReply unsent={unsentReply} areaRef={closed} onCarryOn={onCarryOn} />
           ) : (
-            <LockedReply />
+            <LockedReply canWriteNew={!restricted} />
           )}
         </>
       )}
@@ -320,8 +332,8 @@ function Reply({
 }
 
 // The answer box's place in a closed inquiry: a lower gray box with a lock that says why nothing can be written, and the
-// way to a new inquiry under it.
-function LockedReply() {
+// way to a new inquiry under it, which a suspended or banned member takes from the restriction's page instead.
+function LockedReply({ canWriteNew }: { canWriteNew: boolean }) {
   const copy = inquiryDetailCopy;
   return (
     <PageSection title={copy.reply}>
@@ -329,18 +341,20 @@ function LockedReply() {
         <Lock aria-hidden="true" className="size-4 shrink-0" />
         {copy.closed.reason}
       </p>
-      <Link
-        href={serviceRoute(servicePaths.newInquiry)}
-        className={`${secondaryButton} sm:self-end`}
-      >
-        {copy.closed.action}
-      </Link>
+      {canWriteNew ? (
+        <Link
+          href={serviceRoute(servicePaths.newInquiry)}
+          className={`${secondaryButton} sm:self-end`}
+        >
+          {copy.closed.action}
+        </Link>
+      ) : null}
     </PageSection>
   );
 }
 
 // The answer box of an inquiry closed while the member was writing: what they wrote stays and can still be changed, the
-// reason stands under it, and the button goes on with it in a new inquiry.
+// reason stands under it, and the button goes on with it in a new inquiry where one can take it.
 function UnsentReply({
   unsent,
   areaRef,
@@ -373,11 +387,13 @@ function UnsentReply({
           error={copy.unsent.reason}
           areaRef={areaRef}
         />
-        <div className="w-full sm:w-auto sm:self-end">
-          <button type="submit" className={`${primaryButton} px-6`}>
-            {copy.unsent.action}
-          </button>
-        </div>
+        {onCarryOn ? (
+          <div className="w-full sm:w-auto sm:self-end">
+            <button type="submit" className={`${primaryButton} px-6`}>
+              {copy.unsent.action}
+            </button>
+          </div>
+        ) : null}
       </form>
     </PageSection>
   );

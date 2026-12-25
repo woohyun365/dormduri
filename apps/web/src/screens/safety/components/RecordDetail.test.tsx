@@ -127,6 +127,57 @@ describe('MeasureDetailScreen', () => {
     },
   );
 
+  it.each([
+    ['REVOKED', '취소됨', '운영팀이 이 조치를 취소했어요.'],
+    [
+      'REPLACED',
+      '바뀜',
+      '운영팀이 이 조치를 다른 조치로 바꿨어요. 새 조치는 기록에서 볼 수 있어요.',
+    ],
+    ['RESTORED', '취소됨', '운영팀이 조치를 취소하고 가린 글을 다시 보이게 했어요.'],
+  ] as const)(
+    'says that an operator took the measure back (%s), with nothing left to appeal',
+    (closure, state, words) => {
+      const { rerender } = render(
+        <MeasureDetailScreen
+          measure={ready({ ...measure, active: false, closure })}
+          unreadCount={0}
+        />,
+      );
+      expect(screen.getByText(state)).toBeVisible();
+      expect(screen.getByText(words)).toBeVisible();
+      expect(screen.queryByRole('link', { name: '이의 신청' })).toBeNull();
+
+      const appeal = { inquiryId: 'q8', status: 'RESOLVED', sentAt: '12월 11일' } as const;
+      rerender(
+        <MeasureDetailScreen
+          measure={ready({ ...measure, active: false, closure, appeal })}
+          unreadCount={0}
+        />,
+      );
+      expect(screen.getByRole('link', { name: /보낸 이의 신청/ })).toHaveAttribute(
+        'href',
+        '/support/inquiries/q8',
+      );
+    },
+  );
+
+  it('names no hidden text when a nickname change was taken back', () => {
+    render(
+      <MeasureDetailScreen
+        measure={ready({
+          ...measure,
+          action: 'NICKNAME_REPLACED',
+          active: false,
+          closure: 'RESTORED',
+        })}
+        unreadCount={0}
+      />,
+    );
+    expect(screen.getByText('운영팀이 이 조치를 취소했어요.')).toBeVisible();
+    expect(screen.queryByText(/가린 글/u)).toBeNull();
+  });
+
   it('shows the appeal written with its state', () => {
     render(
       <MeasureDetailScreen

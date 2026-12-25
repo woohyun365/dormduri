@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { AUTH_ARRIVAL_PATH, RECONSENT_PATH } from '@/screens/auth';
+import { AUTH_ARRIVAL_PATH, RECONSENT_PATH, RESTRICTED_PATH } from '@/screens/auth';
 import { useRedirectIfAuthenticated } from '../useRedirectIfAuthenticated';
 import { useAuthSession } from '../useAuthSession';
 
@@ -71,6 +71,19 @@ describe('useRedirectIfAuthenticated', () => {
     renderHook(() => useRedirectIfAuthenticated());
 
     expect(mockReplace).toHaveBeenCalledWith(RECONSENT_PATH);
+  });
+
+  // AU-R164: and a suspended or banned member to the restriction's page, whether or not they owe reconsent.
+  it('sends a restricted member to the restriction', () => {
+    sessionIs({
+      status: 'authenticated',
+      reconsentRequired: true,
+      restriction: { status: 'BANNED' },
+    });
+
+    renderHook(() => useRedirectIfAuthenticated());
+
+    expect(mockReplace).toHaveBeenCalledExactlyOnceWith(RESTRICTED_PATH);
   });
 
   it.each([

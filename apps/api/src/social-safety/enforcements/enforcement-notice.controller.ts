@@ -5,11 +5,12 @@ import {
   type ListEnforcementNoticesQuery,
 } from '@repo/safety-contract';
 import {
+  AllowRestrictedAccount,
   AllowSyntheticAccount,
   RequireCapability,
-} from '../../auth/access/auth-access.decorator.js';
-import { CurrentUser } from '../../auth/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+} from '../../platform/security/access/auth-access.decorator.js';
+import { CurrentUser } from '../../platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { parsePathParam, parseQueryObject } from '../../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../../platform/http/zod-request.pipe.js';
 import { EnforcementNoticeService } from './application/enforcement-notice.service.js';
@@ -23,6 +24,7 @@ export class EnforcementNoticeController {
 
   // A synthetic account reads its own empty list to check that this read path is up (account.md AC-R19).
   @Get()
+  @AllowRestrictedAccount()
   @AllowSyntheticAccount()
   listOwn(
     @CurrentUser() authUser: AuthenticatedUserContext,
@@ -40,6 +42,7 @@ export class EnforcementNoticeController {
   }
 
   @Get(':enforcementNoticeId')
+  @AllowRestrictedAccount()
   getOwn(
     @CurrentUser() authUser: AuthenticatedUserContext,
     @Param(

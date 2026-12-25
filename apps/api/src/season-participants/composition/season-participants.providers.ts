@@ -16,6 +16,8 @@ import {
   SEASON_CONTEXT_PORT,
   type SeasonContextPort,
 } from '../../seasons/ports/season-context.port.js';
+import { AccountDeletionSeasonQuery } from '../account-deletion/account-deletion-season.query.js';
+import { SeasonParticipantAccountDeletionRegistration } from '../account-deletion/account-deletion.registration.js';
 import { CurrentSeasonParticipationViewQuery } from '../application/current-season-participation-view.query.js';
 import {
   SEASON_PARTICIPANT_PUBLIC_TARGET_OWNER,
@@ -42,6 +44,8 @@ export const SEASON_PARTICIPANTS_PROVIDERS: Provider[] = [
   SeasonProfileIntroModerationAdapter,
   SeasonIdentityEditLock,
   SeasonIdentityEditLockRegistration,
+  AccountDeletionSeasonQuery,
+  SeasonParticipantAccountDeletionRegistration,
   {
     provide: SEASON_PARTICIPANT_WRITE_OWNER,
     useFactory: (

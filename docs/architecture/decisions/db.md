@@ -67,8 +67,9 @@
   읽음)
 - 이전 선택: 2026-12-06 행위자는 본인과 system뿐이고 운영자 행위자 칸이 없음. 바꾼 이유: 백오피스가 회원의 session을 모두 끝냄(재검토
   조건 "운영자 조치 행과 감사 사건 참조를 더할 때"). 출처 #1454, Owner 확인 2026-12-23
-- 재검토 조건: 신고 없이 거는 제재나 제재 철회가 계정 상태를 바꿀 때
-- 출처: #1194, #1454, #264, Owner 확인 2026-12-06·2026-12-23·2026-12-24(제재 쓰기가 생겨 다시 보고 같은 table을 유지)
+- 재검토 조건: 운영자 조치 행에 감사 사건 id 말고 다른 값이 필요할 때
+- 출처: #1194, #1454, #264, #1482, Owner 확인 2026-12-06·2026-12-23·2026-12-24(제재 쓰기가 생겨 다시 보고 같은 table을 유지). 신고 없는 제재·제재
+  철회와 운영자가 실행하는 탈퇴가 생겨 2026-12-24에 다시 봄: 운영자 행이 감사 사건 id만 두는 모양 그대로 담겨 같은 table을 유지
 - pack 결정: [db.schema.history-model](../../development/agent-workflows/domain/swe-web/db.md#dbschemahistory-model)
 
 ## migration-seed-compatibility
@@ -150,11 +151,12 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   보안 기록·변경 이력의 열, 닉네임 재검사가 쓰는 `UserDisplayIdentity.updatedAt`, 코드 메일 조회가 쓰는 `VerificationCodeRequestLog`·`VerificationCode`·`AuthMailOutboxEvent`의 열, 끝낼
   session을 고르는 `AuthSession`의 회원·종료 시각·만료 시각 열, 학업 변경 기회를 열 수 있는지 보는
   `UserAcademicIdentityChangeAllowance`의 남은 기회 수와 `SeasonParticipant`·`SeasonParticipantProfileHistory`·`Season`의
-  id·원천·학년도 열이다(요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열 UPDATE, 메시지와 회원
+  id·원천·학년도 열, 닉네임을 임시 닉네임으로 바꾸고 되돌릴 때 보는 시즌 프로필과 그 이력의 닉네임 사본 정규화 열과 `SeasonMatchHistoryEntry`의
+  id·상대 참여 id·상대 닉네임 열이다(요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열 UPDATE, 메시지와 회원
   알림(`UserNotification`과 그 발행·메일 대기열 `NotificationOutboxEvent`·`NotificationMailOutboxEvent`)의 INSERT, 회원의 session을 끝내는
   `AuthSession` 종료 시각 열 UPDATE와 `AuthSecurityEvent`·`AccountChangeEvent` INSERT, 학업 변경 기회를 여는 `UserAcademicIdentityChangeAllowance` INSERT와 남은 기회·초기화 까닭(`resetReason`)·수정 시각(`updatedAt`) 열 UPDATE, 신고 처리가 쓰는 신고 상태 열 UPDATE와 `ReportCaseEvent` INSERT, 제재·참여 숨김·임시조치
-  장부의 INSERT(숨김 해제와 임시조치 끝은 열 UPDATE), 가린 글과 참여 숨김 열·계정 상태 열의 UPDATE, 탈퇴한 피신고인의 보존 요청(`SafetyRetentionRequest`)
-  INSERT뿐이다. 알림의 내용·읽음 열과 문의의 메일 회신 동의는 읽지 않고, 지우는 권한은 없다(임시조치로 지우는 글은 본문 열을 비움)
+  장부의 INSERT(숨김 해제, 임시조치 끝과 복원, 제재 철회는 열 UPDATE), 가린 글과 참여 숨김 열·계정 상태 열의 UPDATE, 닉네임을 바꾸고 되돌리는 `UserDisplayIdentity`의 닉네임 세 열·수정 시각과 시즌 프로필·그 이력·`SeasonMatchHistoryEntry`의 닉네임 사본 열 UPDATE와 `UserDisplayIdentityNicknameChangeEvent` INSERT, 탈퇴한 피신고인의 보존 요청과 이용이 제한된 회원의 탈퇴 요청(`SafetyRetentionRequest`)
+  INSERT뿐이다. 그 요청에서 읽는 것은 탈퇴 요청의 결과를 보일 열(종류·대상 회원·요청 시각·건너뛴 시각과 이유·시즌 끝 날짜)뿐이고 신고 id와 감사 사건 id는 없다. 알림의 내용·읽음 열과 문의의 메일 회신 동의는 읽지 않고, 지우는 권한은 없다(임시조치로 지우는 글은 본문 열을 비움)
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
   계정 삭제를 나눠 사용자 table 변경을 runtime transaction으로(두 transaction 사이 실패 때 보존 없이 삭제되거나 그 반대),
   default privilege로 runtime에 새 table DML 자동 부여(RRPD·감사 table이 처음부터 열림), 관리자 기록 폐기·익명화를
@@ -189,16 +191,20 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   걸리는 닉네임을 다시 검사함(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때"와 "runtime 권한을 table별로 더 좁힐 때").
   출처 #1435, Owner 확인 2026-12-23.
   2026-12-23 `backoffice_runtime`은 신고에서 운영 요약이 세는 열만 읽고 신고된 글·제재 장부·계정 상태에 닿지 않음. 바꾼 이유: 백오피스가 신고를
-  검토하고 제재·글 가림을 정함(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때", 쓰기도 열 단위로 더함). 출처 #263·#264, Owner 확인 2026-12-24
+  검토하고 제재·글 가림을 정함(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때", 쓰기도 열 단위로 더함). 출처 #263·#264, Owner 확인 2026-12-24.
+  2026-12-24 `backoffice_runtime`은 제재 행을 고치지 않고 보존 요청 행을 읽지 않음. 바꾼 이유: 백오피스가 제재를 취소하고 바꾸며, 이용이 제한된
+  회원의 탈퇴를 요청하고 그 결과를 봄(같은 재검토 조건). 출처 #1482, Owner 확인 2026-12-24.
+  2026-12-24 `backoffice_runtime`은 닉네임과 그 사본, 닉네임 변경 이력을 쓰지 않음. 바꾼 이유: 백오피스가 이용 기준을 어긴 닉네임을 임시
+  닉네임으로 바꾸고 되돌림(같은 재검토 조건, 쓰기도 열 단위로 더함). 출처 #1151, Owner 확인 2026-12-25
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).
   실시간 platform이 runtime role에 instance마다 pool 밖 LISTEN 연결 하나를 더하며 같은 예산을 지키려고 runtime pool을 6으로
   줄였다(#1180)
-- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, #1482, #1151, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
   백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)·2026-12-21
-  (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)·2026-12-24(백오피스의 신고 처리 권한)
+  (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)·2026-12-24(백오피스의 신고 처리 권한, 제재 취소와 탈퇴 요청 권한)·2026-12-25(백오피스의 닉네임 바꾸기 권한)
 - pack 결정: [db.integrity.role-separation](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityrole-separation)
 
 #### db.integrity.retention-execution
@@ -206,8 +212,9 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
 - 판정: Ask
 - 상태: validated
 - 고른 선택지: 주기 작업. 정리 sweep과 outbox dispatcher는 사용자 API instance 하나 안에서 돌고, 작업마다 마지막 성공 시각과
-  실패 수를 공통 metric으로 낸다([Background job metrics](../../../apps/api/src/background-jobs/README.md)). Rollout은 옛
-  container를 멈춘 뒤 새 container를 시작해 두 container의 작업이 겹치지 않게 한다. 관리자 기록 정리(감사 3년 폐기, 끝난 승인 요청·
+  실패 수를 공통 metric으로 낸다([Background job metrics](../../../apps/api/src/background-jobs/README.md)). 배포는 옛·새 container를
+  잠깐 함께 띄우므로, 자료를 바꾸는 예약 작업은 PostgreSQL session advisory lock을 쥔 container만 시작한다. 잠금은 instance의
+  LISTEN 연결이 쥐고, 배포는 보낼 곳을 바꾸기 전에 옛 container가 도는 작업을 끝내고 잠금을 넘기게 한다. 관리자 기록 정리(감사 3년 폐기, 끝난 승인 요청·
   회수된 역할 부여 3년 폐기, 비활성 관리자 계정 익명화, 끝난 session·WebAuthn challenge·초대·비밀번호 재설정 code 7일 정리)는 사용자 API sweep이 아니라
   백오피스 API instance 하나의 예약 작업이 `backoffice_retention`으로 돈다([data-retention.md DR-R5](../../policies/data-retention.md),
   [data-retention.md DR-R6](../../policies/data-retention.md)). 작업마다 실행 위치는 하나다. 사용자 API의 예약 실행은 상태 전이
@@ -215,16 +222,17 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   시간 상한(batch 500행·문장 10초, 작업 10초, 실행 120초)을 두며 작업별 마지막 성공 시각·실패 수·지운 건수·기한 지난 가장 오래된
   행의 나이를 낸다([Lifecycle README](../../../apps/api/src/lifecycle/README.md)). 지운 건수는 같은 삭제 문장이 작업·날짜(KST)별
   `DataDisposalRecord` 행에 더한다
-- 근거: 기한이 사람 기억에 기대지 않고, 공통 metric 두 개로 경보 규칙 하나가 모든 작업의 멈춤·실패를 본다. Instance가 하나라
-  분산 lease가 필요 없다. 관리자 table의 domain owner는 백오피스이고, 사용자 API가 관리자 schema를 알거나 user host에 관리자 기록
+- 근거: 기한이 사람 기억에 기대지 않고, 공통 metric 두 개로 경보 규칙 하나가 모든 작업의 멈춤·실패를 본다. Session
+  잠금은 새 table 없이 두 container의 작업을 한쪽으로 모으고, 쥔 process가 죽으면 연결과 함께 풀려 기한을 기다리지 않는다. 관리자 table의 domain owner는 백오피스이고, 사용자 API가 관리자 schema를 알거나 user host에 관리자 기록
   삭제 권한을 두지 않는다
-- 기각한 대안: lifecycle sweep DB lease를 지금 더함(instance 하나에서 쓰이지 않는 code), 별도 worker container(chat·notification
+- 기각한 대안: lease table(기한 갱신·만료 처리가 더 들고 죽은 process의 작업이 만료까지 멈춤), 옛 container를 먼저 멈추는 배포(배포마다
+  몇 초씩 요청이 끊김), 작업마다 겹쳐 돌아도 되게 고침(작업이 늘 때마다 다시 증명해야 함), 별도 worker container(chat·notification
   dispatcher를 옮길 수 없고 재검토 조건이 아직 없음), 관리자 기록 정리를 사용자 API lifecycle sweep에 둠(lifecycle은 정책 code를 두지
   않고, user host process 침해 때 관리자 기록에 닿음)
-- 재검토 조건: 사용자 API instance가 2개 이상이 되거나 sweep이 응답 지연을 만들 때, 백오피스 API instance가 2개 이상이 될 때,
+- 재검토 조건: 사용자 API instance가 배포 중이 아닌 때에도 2개 이상이 되거나 sweep이 응답 지연을 만들 때, 백오피스 API instance가 2개 이상이 될 때,
   7일 안에 두 번 작업 실패 없이 기한 지남 경보가 오거나 파기 실행이 120초 상한에 걸리거나 그 실행 중 DB CPU credit·API 응답 지연
   경보가 올 때(파기 실행을 별도 process로)
-- 출처: #862, #949, #1218, Owner 확인 2026-11-04·2026-11-21(관리자 기록 정리 위치)
+- 출처: #862, #949, #1218, #1483, Owner 확인 2026-11-04·2026-11-21(관리자 기록 정리 위치)·2026-12-24(배포 중 작업 잠금)
 - pack 결정: [db.integrity.retention-execution](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityretention-execution)
 
 #### db.integrity.audit-tables

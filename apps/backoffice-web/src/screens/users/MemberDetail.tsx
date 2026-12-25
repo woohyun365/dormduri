@@ -7,6 +7,9 @@ import type {
   BackofficeUserDetailResponse,
   BackofficeUserSessionEndReason,
   BackofficeUserSessionEndResponse,
+  BackofficeViewPurpose,
+  NicknameEnforceRequest,
+  NicknameEnforceResponse,
   NicknameReviewDismissResponse,
 } from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
@@ -22,9 +25,12 @@ import { EmailText, TimeText } from '@/ui/text';
 import { AcademicGrantDialog } from './AcademicGrantDialog';
 import { EndSessionsDialog } from './EndSessionsDialog';
 import { ACADEMIC_GRANT_KIND_LABELS, MEMBER_STATUS } from './member-labels';
+import { MemberMeasures, type MemberAccount } from './MemberMeasures';
 import { MemberRecords } from './MemberRecords';
+import { NicknameEnforceDialog } from './NicknameEnforceDialog';
 
 type Row = readonly [label: string, value: ReactNode];
+type ConfirmedAction = 'sessions' | 'academic' | 'nickname';
 
 function Rows({ rows }: { readonly rows: readonly Row[] }) {
   return (
@@ -48,19 +54,31 @@ const time = (iso: string | null) => <TimeText text={formatKstDetail(iso)} />;
  */
 export function MemberDetail({
   detail,
+  purpose,
   canEndSessions,
   canGrantAcademicChange,
+  canDecideSanctions,
+  canEnforceNickname,
   reviewItemId = null,
 }: {
   readonly detail: BackofficeUserDetailResponse;
+  readonly purpose: BackofficeViewPurpose;
   readonly canEndSessions: boolean;
   readonly canGrantAcademicChange: boolean;
+  readonly canDecideSanctions: boolean;
+  readonly canEnforceNickname: boolean;
   readonly reviewItemId?: string | null;
 }) {
   const { user, login } = detail;
   const failure = useFailure();
-  const [confirming, setConfirming] = useState<'sessions' | 'academic' | null>(null);
-  const [pending, setPending] = useState<'sessions' | 'academic' | 'review' | null>(null);
+  const [account, setAccount] = useState<MemberAccount>({
+    status: user.status,
+    suspendedUntil: user.suspendedUntil,
+  });
+  const [measuresOpened, setMeasuresOpened] = useState(false);
+  const [temporaryNickname, setTemporaryNickname] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<ConfirmedAction | null>(null);
+  const [pending, setPending] = useState<ConfirmedAction | 'review' | null>(null);
   const [dialogFailure, setDialogFailure] = useState<ResultMessage | null>(null);
   const [message, setMessage] = useState<ResultMessage | null>(null);
   const [reviewMessage, setReviewMessage] = useState<ResultMessage | null>(null);
@@ -70,7 +88,7 @@ export function MemberDetail({
     if (message) resultRef.current?.focus();
   }, [message]);
 
-  const confirm = (action: 'sessions' | 'academic') => {
+  const confirm = (action: ConfirmedAction) => {
     setDialogFailure(null);
     setConfirming(action);
   };
@@ -121,6 +139,34 @@ export function MemberDetail({
     );
   }
 
+  async function enforceNickname(request: NicknameEnforceRequest) {
+    setPending('nickname');
+    setMessage(null);
+    setDialogFailure(null);
+    const result = await withReauthentication(() =>
+      postBff<NicknameEnforceResponse>(`/api/users/${user.id}/nickname/enforce`, request),
+    );
+    setPending(null);
+    if (!result.ok) {
+      return setDialogFailure(
+        result.code === 'conflict'
+          ? failureText(
+              "바꾸지 못했습니다. 그사이 닉네임이 바뀌었거나, 이미 임시 닉네임이거나, 탈퇴한 회원입니다. 회원을 다시 열어 확인하세요. 계속 실패하면 금칙어에 '회원'이 있는지 확인하세요.",
+            )
+          : failure(result.code),
+      );
+    }
+    setConfirming(null);
+    setTemporaryNickname(result.data.temporaryNickname);
+    // The service closed the review with it.
+    if (reviewItemId) noteReviewClosed(reviewItemId);
+    setMessage(
+      success(
+        `닉네임을 바꿨습니다. 새 닉네임은 ${result.data.temporaryNickname}입니다. 이미 연 제재 이력은 회원을 다시 열면 바뀝니다.`,
+      ),
+    );
+  }
+
   async function dismiss(itemId: string, expectedNickname: string) {
     setPending('review');
     setReviewMessage(null);
@@ -138,28 +184,53 @@ export function MemberDetail({
 
   if (user.withdrawnAt !== null) {
     return (
-      <Card
-        id="member"
-        title="탈퇴한 회원"
-        action={<StatusBadge meaning="pending">탈퇴</StatusBadge>}
-      >
-        <Rows
-          rows={[
-            ['회원 id', user.id],
-            ['탈퇴 전 상태', MEMBER_STATUS[user.status].label],
-            ['가입', time(user.createdAt)],
-            ['탈퇴', time(user.withdrawnAt)],
-          ]}
-        />
-        <p className="text-body text-fg-description">
-          탈퇴한 회원이라 email·닉네임·기록을 보이지 않습니다.
-        </p>
-      </Card>
+      <>
+        <Card
+          id="member"
+          title="탈퇴한 회원"
+          action={<StatusBadge meaning="pending">탈퇴</StatusBadge>}
+        >
+          <Rows
+            rows={[
+              ['회원 id', user.id],
+              ['탈퇴 전 상태', MEMBER_STATUS[user.status].label],
+              ['가입', time(user.createdAt)],
+              ['탈퇴', time(user.withdrawnAt)],
+            ]}
+          />
+          <p className="text-body text-fg-description">
+            탈퇴한 회원이라 email·닉네임·기록을 보이지 않습니다. 조치 기록은 종류·상태·시각만 볼 수
+            있습니다.
+          </p>
+          {measuresOpened ? null : (
+            <Button tone="secondary" className="self-start" onClick={() => setMeasuresOpened(true)}>
+              제재 이력 보기
+            </Button>
+          )}
+        </Card>
+        {measuresOpened ? (
+          <MemberMeasures
+            userId={user.id}
+            purpose={purpose}
+            account={account}
+            canDecide={canDecideSanctions}
+            onAccount={setAccount}
+          />
+        ) : null}
+      </>
     );
   }
 
-  const status = MEMBER_STATUS[user.status];
-  const { nickname } = user;
+  const status = MEMBER_STATUS[account.status];
+  const nickname = temporaryNickname ?? user.nickname;
+  const reviewing = reviewItemId !== null && !reviewClosed && temporaryNickname === null;
+  // A temporary nickname is the service's own, so there is nothing to replace again.
+  const enforceButton =
+    canEnforceNickname && user.nickname && temporaryNickname === null ? (
+      <Button tone="danger" disabled={pending !== null} onClick={() => confirm('nickname')}>
+        임시 닉네임으로 바꾸기
+      </Button>
+    ) : null;
   return (
     <>
       {message ? (
@@ -167,7 +238,7 @@ export function MemberDetail({
           {message.text}
         </Notice>
       ) : null}
-      {reviewItemId && nickname ? (
+      {reviewItemId && nickname && temporaryNickname === null ? (
         <Card id="member-review" title="닉네임 검토">
           <p className="text-body text-fg-neutral">
             지금 닉네임: <strong>{nickname}</strong>
@@ -183,14 +254,16 @@ export function MemberDetail({
                 금칙어 사전에 걸려 검토에 올랐고, 그 뒤 회원이 닉네임을 바꿨을 수 있습니다. 지금
                 닉네임에 문제가 없으면 닫으세요. 이 화면을 연 뒤 바뀌었으면 닫히지 않습니다.
               </p>
-              <Button
-                tone="secondary"
-                className="self-start"
-                disabled={pending !== null}
-                onClick={() => void dismiss(reviewItemId, nickname)}
-              >
-                {pending === 'review' ? '닫는 중' : '문제 없음으로 닫기'}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  tone="secondary"
+                  disabled={pending !== null}
+                  onClick={() => void dismiss(reviewItemId, nickname)}
+                >
+                  {pending === 'review' ? '닫는 중' : '문제 없음으로 닫기'}
+                </Button>
+                {enforceButton}
+              </div>
             </>
           )}
         </Card>
@@ -213,11 +286,23 @@ export function MemberDetail({
               ['학교 email', user.email ? <EmailText key="email" address={user.email} /> : '—'],
               ['email 인증', time(user.emailVerifiedAt)],
               ['가입', time(user.createdAt)],
-              ...(user.suspendedUntil
-                ? [['정지 끝', time(user.suspendedUntil)] as const satisfies Row]
+              ...(account.status === 'SUSPENDED'
+                ? [
+                    [
+                      '정지 끝',
+                      account.suspendedUntil
+                        ? time(account.suspendedUntil)
+                        : '끝을 정하지 않음, 운영자가 풀 때까지',
+                    ] as const satisfies Row,
+                  ]
                 : []),
             ]}
           />
+          {enforceButton && !reviewing ? (
+            <div className="flex flex-col items-start gap-2 border-t border-stroke-subtle pt-4">
+              {enforceButton}
+            </div>
+          ) : null}
           {canGrantAcademicChange ? (
             <div className="flex flex-col items-start gap-2 border-t border-stroke-subtle pt-4">
               <Button
@@ -281,12 +366,27 @@ export function MemberDetail({
           ) : null}
         </Card>
       </div>
-      <MemberRecords detail={detail} />
+      <MemberRecords
+        detail={detail}
+        purpose={purpose}
+        account={account}
+        canDecideSanctions={canDecideSanctions}
+        onAccount={setAccount}
+      />
       {confirming === 'academic' ? (
         <AcademicGrantDialog
           pending={pending === 'academic'}
           failure={dialogFailure}
           onGrant={(grant) => void grantAcademicChange(grant)}
+          onClose={() => setConfirming(null)}
+        />
+      ) : null}
+      {confirming === 'nickname' && nickname ? (
+        <NicknameEnforceDialog
+          nickname={nickname}
+          pending={pending === 'nickname'}
+          failure={dialogFailure}
+          onEnforce={(request) => void enforceNickname(request)}
           onClose={() => setConfirming(null)}
         />
       ) : null}

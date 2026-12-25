@@ -29,16 +29,20 @@ import { parsePathParam, parseRequestBody } from '../platform/http/zod-request.j
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
 import {
   AllowPendingReconsent,
+  AllowRestrictedAccount,
   AllowSyntheticAccount,
   OptionalAuth,
   Public,
   RequireCapability,
-} from './access/auth-access.decorator.js';
-import { AUTH_CAPABILITIES } from './access/auth-capability.js';
-import { CurrentAuthToken, CurrentUser } from './access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from './application/auth-actor-context.types.js';
-import type { AuthRequestContext } from './domain/auth-request-context.js';
-import { AuthRequestMetadata } from './access/auth-request-context.decorator.js';
+} from '../platform/security/access/auth-access.decorator.js';
+import { AUTH_CAPABILITIES } from '../platform/security/access/auth-capability.js';
+import {
+  CurrentAuthToken,
+  CurrentUser,
+} from '../platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
+import type { AuthRequestContext } from '../platform/security/access/auth-request-context.js';
+import { AuthRequestMetadata } from '../platform/security/access/auth-request-context.decorator.js';
 import { EnableAuthLoginThrottle } from './login-attempts/network-throttle/auth-login-throttle.decorator.js';
 import { authErrors } from './errors/auth.errors.js';
 import { throwIfPasswordHashCapacityUnavailable } from './errors/password-hash-capacity.errors.js';
@@ -100,6 +104,7 @@ export class AuthController {
   @Get('session')
   @OptionalAuth()
   @AllowPendingReconsent()
+  @AllowRestrictedAccount()
   @AllowSyntheticAccount()
   @HttpCode(200)
   async session(
@@ -280,6 +285,7 @@ export class AuthController {
   @Post('logout')
   @OptionalAuth()
   @AllowPendingReconsent()
+  @AllowRestrictedAccount()
   @AllowSyntheticAccount()
   @HttpCode(200)
   async logout(

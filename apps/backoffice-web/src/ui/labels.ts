@@ -128,6 +128,12 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   NICKNAME_RECHECK: '닉네임 다시 검사',
   NICKNAME_REVIEW_DISMISS: '닉네임 검토 문제 없음',
   USER_ACADEMIC_GRANT: '회원 학업 변경 기회 열기',
+  SANCTION_IMPOSE: '신고 없이 조치',
+  SANCTION_REVOKE: '조치 취소',
+  SANCTION_REPLACE: '조치 바꾸기',
+  CONTENT_MEASURE_RESTORE: '가린 글·닉네임 되돌리기',
+  USER_NICKNAME_ENFORCE: '회원 닉네임 바꾸기',
+  USER_WITHDRAWAL_REQUEST: '회원 탈퇴 실행',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
@@ -176,6 +182,8 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   SUPPORT_TICKET: '문의',
   SUPPORT_FAQ_ARTICLE: 'FAQ',
   REPORT_CASE: '신고',
+  SANCTION: '조치',
+  CONTENT_MEASURE: '가린 글',
   RETAINED_IDENTITY: '보존 식별 정보',
   RETAINED_VAULT_OBJECT: '보관 객체',
   RETENTION_CASE: '보존 case',

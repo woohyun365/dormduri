@@ -51,9 +51,11 @@ import {
   AUTH_ACCESS_METADATA_KEY,
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
   expectedRoutes,
   reconsentAllowedRoutes,
+  restrictedAccountAllowedRoutes,
   syntheticAccountAllowedRoutes,
   type AccessMode,
   type ExpectedRoute,
@@ -131,6 +133,10 @@ function allowsPendingReconsent(controller: ExpectedRoute['controller'], handler
 
 function allowsSyntheticAccount(controller: ExpectedRoute['controller'], handler: string) {
   return hasRouteMark(AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY, controller, handler);
+}
+
+function allowsRestrictedAccount(controller: ExpectedRoute['controller'], handler: string) {
+  return hasRouteMark(AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY, controller, handler);
 }
 
 // The guard reads a mark from the handler first, then the class (Reflector.getAllAndOverride).
@@ -240,6 +246,29 @@ describe('Auth access route matrix', () => {
         .filter((route) => route.access === 'public')
         .filter((route) => allowsPendingReconsent(route.controller, route.handler)),
     ).toEqual([]);
+  });
+
+  it('이용이 정지된 회원이 session으로 닿는 route는 정한 허용 목록뿐이다', () => {
+    const allowed = expectedRoutes
+      .filter((route) => route.access !== 'public')
+      .filter((route) => allowsRestrictedAccount(route.controller, route.handler))
+      .map((route) => `${RequestMethod[route.method]} ${route.path}`)
+      .sort();
+
+    expect(allowed).toEqual([...restrictedAccountAllowedRoutes].sort());
+    // The mark on a public route would mean nothing: those routes never resolve a session.
+    expect(
+      expectedRoutes
+        .filter((route) => route.access === 'public')
+        .filter((route) => allowsRestrictedAccount(route.controller, route.handler)),
+    ).toEqual([]);
+    // A class mark would open every route added to that controller later.
+    for (const controller of new Set(expectedRoutes.map((route) => route.controller))) {
+      expect(
+        Reflect.getOwnMetadata(AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY, controller),
+        controller.name,
+      ).toBeUndefined();
+    }
   });
 
   it('합성 계정이 session으로 닿는 route는 정한 허용 목록뿐이다', () => {

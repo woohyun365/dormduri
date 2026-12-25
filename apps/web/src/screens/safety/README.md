@@ -1,7 +1,8 @@
 # Safety
 
-`apps/web/src/screens/safety`는 회원의 신고·제재 기록(`/account/records`), 신고 하나와 조치 하나의 상세, 차단 관리(`/account/blocks`)
-화면과 renderer 중립 model을 소유합니다. route 파일(`src/app/account/records/**`·`src/app/account/blocks/**`)과
+`apps/web/src/screens/safety`는 회원의 신고·제재 기록(`/account/records`), 신고 하나와 조치 하나의 상세, 차단 관리(`/account/blocks`),
+정지된 회원의 정지 안내와 탈퇴 요청(`/restricted`·`/restricted/withdrawal`) 화면과 renderer 중립 model을 소유합니다. route
+파일(`src/app/account/records/**`·`src/app/account/blocks/**`·`src/app/restricted/**`)과
 controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합니다(`src/app/safety-routes.test.ts`). 화면 계층 공통 규칙은
 [새 화면 계층 README](../README.md), 신고 단계·결과·조치 고지·이의 규칙은
 [incident-enforcement.md](../../../../../docs/policies/incident-enforcement.md), 차단의 효과는
@@ -19,32 +20,43 @@ controller([`src/safety`](../../safety))는 공개 entry `index.ts`만 import합
 - 조치 이름은 여섯입니다(Owner RP8-Q3, `model/safetyCopy.ts` `measureLabels`). 계약에 남은 옛 값 넷은 새로 쓰이지 않아 공통 말로 읽습니다.
 - 이의 신청은 대상과 종류를 고정한 문의 작성 화면으로 갑니다. 글 가림은 임시 제한, 그 밖의 조치는 이용 제한 조치, 신고는 신고 처리
   결과입니다. 이미 보냈으면 그 문의와 상태를 대신 보입니다.
+- 이의 신청은 조치마다 한 번입니다(IE-R9). 화면은 낸 이의의 상태만 말하고 결정의 내용은 그 문의에서 읽게 합니다.
+- 정지 안내는 이용이 정지된 회원이 닿는 첫 화면입니다(AU-R164). 조치의 이유·시작·끝, 이의 신청 하나, 정지 중에 할 수 있는 일을 두고,
+  신고인·신고 내용·위반 정도·운영자 기록은 보이지 않습니다. 정지가 끝났거나 풀린 회원이 열면 도착 화면으로 보냅니다.
+- 정지된 회원의 화면은 모두 `@/screens/ui/nav` `restrictedFrame`의 틀입니다. 위 줄에는 로그아웃만 있고 로고는 정지 안내로 갑니다.
+  session 확인이 답하기 전에는 이 탭의 앞 확인이 알린 정지로 그립니다. 알린 적이 없으면 정지 안내와 탈퇴 요청은 불러오는 중만
+  보이고, 회원 모두가 여는 화면은 보통 틀로 시작합니다.
+- 정지된 회원의 탈퇴는 요청입니다(IE-R8). 화면은 개인정보 요청 문의를 하나 만들고 그 문의를 엽니다. 계정을 바로 지우지 않습니다.
 - 차단 관리는 20개씩 읽고, 카드 하나를 펼치면 이유와 함께 해제할지 묻습니다. 해제는 한 번에 하나만 하고, 그동안 다른 카드의
   해제 단추는 이유와 함께 기다립니다. 결과는 목록 위에 남습니다.
   더 이상 볼 수 없는 회원은 이름 없이 남습니다.
 
 ## 화면
 
-| 파일                                 | 책임                                                         |
-| ------------------------------------ | ------------------------------------------------------------ |
-| `components/RecordsScreen.tsx`       | 기록: 진행 중인 것, 시즌별로 접은 지난 기록                  |
-| `components/ReportDetailScreen.tsx`  | 신고 하나: 단계, 결과, 이의, 내가 보낸 내용                  |
-| `components/MeasureDetailScreen.tsx` | 조치 하나: 기간, 사유, 근거, 이의                            |
-| `components/BlocksScreen.tsx`        | 차단 목록: 펼치는 카드, 해제 확인, 결과                      |
-| `components/RecordParts.tsx`         | 두 상세가 함께 쓰는 이의 칸과 '찾을 수 없음'                 |
-| `components/MoreRows.tsx`            | 더 보기: 실패 문구, 눌러서 온 첫 줄로 초점                   |
-| `model/safetyAnswers.ts`             | API 답을 화면 값으로 바꿈, 조치마다의 이의 종류              |
-| `model/seasonRecords.ts`             | 시즌 줄, 두 목록을 한 순서로 합치기, 다음에 읽을 목록 고르기 |
+| 파일                                     | 책임                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| `components/RecordsScreen.tsx`           | 기록: 진행 중인 것, 시즌별로 접은 지난 기록                               |
+| `components/ReportDetailScreen.tsx`      | 신고 하나: 단계, 결과, 이의, 내가 보낸 내용                               |
+| `components/MeasureDetailScreen.tsx`     | 조치 하나: 기간, 사유, 근거, 이의                                         |
+| `components/BlocksScreen.tsx`            | 차단 목록: 펼치는 카드, 해제 확인, 결과                                   |
+| `components/RestrictedScreen.tsx`        | 정지 안내: 조치 내용, 이의 신청, 지금 할 수 있는 일                       |
+| `components/WithdrawalRequestScreen.tsx` | 정지된 회원의 탈퇴 요청: 확인할 내용, 동의, 보내기                        |
+| `components/RecordParts.tsx`             | 두 상세가 함께 쓰는 이의 칸과 '찾을 수 없음'                              |
+| `components/MoreRows.tsx`                | 더 보기: 실패 문구, 눌러서 온 첫 줄로 초점                                |
+| `model/safetyAnswers.ts`                 | API 답을 화면 값으로 바꿈, 조치마다의 이의 종류                           |
+| `model/restriction.ts`                   | 정지 안내의 값: 계정을 막은 조치 고르기, 이의의 상태, 함께 진행 중인 조치 |
+| `model/seasonRecords.ts`                 | 시즌 줄, 두 목록을 한 순서로 합치기, 다음에 읽을 목록 고르기              |
 
 - 해제나 취소로 누른 단추가 사라지면 초점은 결과 알림이나 그 카드로 갑니다. 다른 카드를 열 때는 초점을 옮기지 않습니다.
 
 ## controller
 
 [`src/safety`](../../safety)의 page client가 로그인 gate 뒤에서 BFF를 부릅니다(`api/safetyApi.ts`). 문의 상세가 이의 대상의 제목과 link를
-얻는 `hooks/useAppealedRecord.ts`도 여기 있습니다.
+얻는 `hooks/useAppealedRecord.ts`도 여기 있습니다. 정지 안내와 탈퇴 요청은 `hooks/useRestrictedOnly.ts`로 정지되지 않은 회원을 내보냅니다.
 
 ## 검사
 
 - model unit: `model/*.test.ts`(시즌 줄, 다음 쪽 경계, 같은 시각, 조치 이름, 이의 종류).
-- component: `components/*.test.tsx`. controller: `src/safety/safetyPages.test.tsx`, 로그인 뒤 이의 주소 `src/safety/appealReturn.test.ts`.
+- component: `components/*.test.tsx`. controller: `src/safety/safetyPages.test.tsx`, 로그인 뒤 이의 주소 `src/safety/appealReturn.test.ts`,
+  정지 안내와 탈퇴 요청 `src/safety/restrictedPages.test.tsx`.
 - Storybook: `Safety/Page/<화면>`.

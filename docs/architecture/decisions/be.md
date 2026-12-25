@@ -64,8 +64,8 @@ context 구성과 import 경계는 [API README 모듈 경계](../../../apps/api/
   context가 쓰는 회원 문맥 읽기 창구(쓰기 없음)다. module 소속·공개 entry·
   좁은 금지의 원본은 `apps/api/context-manifest.json`이고 unit test `test/architecture/contexts/context-graph.spec.ts`가 import graph로
   판정한다. 지금 남은 위반은 줄기만 하는 기준선(`context-graph.baseline.json`)에 적고 port 역전으로 없앤다. 공개 프로필·프로필 상세 읽기는
-  matching이 소유하고(`public-profiles`), 인증 접근 선언(decorator·접근 metadata·actor context type)은 platform이 소유하며(지금 code는
-  auth에 있음) guard와 session 판정은 user/auth에 둔다. 폴더 목표는 `src/{app, platform, <context>}`이고 진입 파일만 `src` 바로 아래에 둔다
+  matching이 소유하고(`public-profiles`), 인증 접근 선언(decorator·접근 metadata·actor context type)은 platform이 소유하며
+  (`platform/security/access`) guard와 session 판정은 user/auth에 둔다. 폴더 목표는 `src/{app, platform, <context>}`이고 진입 파일만 `src` 바로 아래에 둔다
 - 근거: 한 process·image·Nx project라 경계가 배포를 나누지 않지만, 경계를 따라 나중에 떼어 낼 수 있어야 한다. 최상위 module 27개가 한 층에
   있어 업무 묶음과 인프라가 구별되지 않았다. ESLint 손 규칙은 계정 module(retention 포함)을 드나드는 import만 막아, 나머지 module 사이
   방향은 검사가 없었다. import graph를 읽는 판정은 폴더 깊이가 늘어도 규칙이 늘지 않고, 이동 때 manifest의 경로만 바뀐다. 금칙어 판정은 user(닉네임)와 matching(자기소개·요청 메모)이 함께

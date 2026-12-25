@@ -4,12 +4,15 @@ import { appealPath, reportAppealPath } from '@/screens/ui/model/servicePaths';
 import {
   appealAbout,
   inquiryFormPath,
+  isAppealWithoutRecord,
   readCategory,
   readInquiryAddress,
   type AddressQuery,
 } from './inquiryAddress';
 import {
   appealChoices,
+  asRestricted,
+  inquiryKinds,
   mapInquiryRefusal,
   missingInquiryFields,
   startInquiry,
@@ -73,7 +76,30 @@ describe('the inquiry form', () => {
     expect(appealChoices(address)).toEqual([kind]);
   });
 
-  it("asks the kind of any other appeal, without a report's result", () => {
+  // An appeal starts from the record it is about (IE-R9), so one without a record has no form: the page sends it on.
+  it('takes an appeal without a record to be one the form does not write', () => {
+    expect(isAppealWithoutRecord({ ...none, category: 'APPEAL' })).toBe(true);
+    expect(isAppealWithoutRecord({ ...none, category: 'APPEAL', appeal: 'SANCTION' })).toBe(true);
+    expect(isAppealWithoutRecord(readInquiryAddress(queryOf(appealPath('e3', 'SANCTION'))))).toBe(
+      false,
+    );
+    expect(isAppealWithoutRecord({ ...none, category: 'BUG' })).toBe(false);
+  });
+
+  it('offers every kind but an appeal, and a restricted member the privacy request alone', () => {
+    expect(inquiryKinds(false)).toContain('SEASON');
+    expect(inquiryKinds(false)).not.toContain('APPEAL');
+    expect(inquiryKinds(true)).toEqual(['PRIVACY_REQUEST']);
+    const about = readInquiryAddress(queryOf(appealPath('e3', 'SANCTION')));
+    const opened = startInquiry({ ...none, category: 'BUG' });
+    expect(asRestricted(opened, none).category).toBe('PRIVACY_REQUEST');
+    expect(asRestricted(startInquiry(about), about)).toMatchObject({
+      category: 'APPEAL',
+      appealCategory: 'SANCTION',
+    });
+  });
+
+  it("asks the kind of an appeal its address leaves out, without a report's result", () => {
     for (const address of [
       { appeal: null, related: 'e3' },
       { appeal: 'SANCTION', related: null },

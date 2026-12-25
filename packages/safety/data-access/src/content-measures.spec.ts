@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   deleteHiddenContent,
   hideContent,
+  recordNicknameMeasure,
+  restoreContent,
   type ContentMeasureClient,
   type NewContentMeasure,
 } from './content-measures.js';
@@ -20,6 +22,15 @@ function fakeClient({
     contentMeasure: {
       create: vi.fn((_input: unknown) => Promise.resolve({ id: 'measure-1' })),
       updateMany: writes(closed),
+      findUnique: vi.fn(() =>
+        Promise.resolve({
+          id: 'measure-1',
+          targetUserId: 'member-1',
+          targetType,
+          targetId: 'target-1',
+          hiddenAt: HIDDEN_AT,
+        }),
+      ),
       findUniqueOrThrow: vi.fn(() =>
         Promise.resolve({ targetType, targetId: 'target-1', hiddenAt: HIDDEN_AT }),
       ),
@@ -85,6 +96,63 @@ describe('hideContent', () => {
     });
     expect(fake.contentMeasure.create).not.toHaveBeenCalled();
     expect(fake.seasonParticipantProfileHistory.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('닉네임 조치', () => {
+  const texts = (fake: ReturnType<typeof fakeClient>) => [
+    ...fake.seasonParticipantProfile.updateMany.mock.calls,
+    ...fake.seasonParticipantProfileHistory.updateMany.mock.calls,
+    ...fake.matchRequest.updateMany.mock.calls,
+  ];
+
+  it('닉네임을 바꾼 이력을 대상으로 이의 30일 뒤를 확정 기한으로 적고, 글은 가리지 않는다', async () => {
+    const fake = fakeClient();
+    await expect(
+      recordNicknameMeasure(fake.tx, {
+        nicknameChangeId: 'change-1',
+        targetUserId: 'member-1',
+        reason: 'HATE_OR_DISCRIMINATION',
+        operatorAuditEventId: 'audit-1',
+        now: NOW,
+      }),
+    ).resolves.toEqual({ id: 'measure-1' });
+
+    expect(fake.contentMeasure.create).toHaveBeenCalledExactlyOnceWith({
+      data: {
+        targetType: 'NICKNAME',
+        targetId: 'change-1',
+        seasonId: null,
+        reportCaseId: null,
+        targetUserId: 'member-1',
+        reason: 'HATE_OR_DISCRIMINATION',
+        hiddenAt: NOW,
+        deletionDueAt: new Date('2027-01-23T03:00:00.000Z'),
+        operatorAuditEventId: 'audit-1',
+        createdAt: NOW,
+      },
+      select: { id: true },
+    });
+    expect(texts(fake)).toEqual([]);
+  });
+
+  it.each([
+    ['확정', (tx: ContentMeasureClient) => deleteHiddenContent(tx, { id: 'measure-1', now: NOW })],
+    [
+      '복원',
+      (tx: ContentMeasureClient) =>
+        restoreContent(tx, {
+          id: 'measure-1',
+          reason: '다른 뜻으로 쓴 말',
+          operatorAuditEventId: 'audit-2',
+          now: NOW,
+        }),
+    ],
+  ])('%s은 조치만 닫고 어느 글도 건드리지 않는다', async (_name, close) => {
+    const fake = fakeClient({ targetType: 'NICKNAME' });
+    await expect(close(fake.tx)).resolves.toBeTruthy();
+    expect(fake.contentMeasure.updateMany).toHaveBeenCalledOnce();
+    expect(texts(fake)).toEqual([]);
   });
 });
 

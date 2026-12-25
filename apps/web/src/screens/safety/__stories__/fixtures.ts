@@ -1,3 +1,4 @@
+import type { Restriction } from '../model/restriction';
 import type {
   BlockRow,
   EndedRecord,
@@ -42,6 +43,7 @@ export const activeMeasures: MeasureRow[] = [
     start: '12월 10일',
     end: '12월 24일',
     active: true,
+    closure: null,
   },
 ];
 
@@ -62,6 +64,7 @@ const endedWarning: MeasureRow = {
   start: '11월 2일',
   end: null,
   active: false,
+  closure: null,
 };
 
 export const currentEnded: EndedRecord[] = [
@@ -91,6 +94,7 @@ export const pastEnded: EndedRecord[] = [
       start: '6월 20일',
       end: '6월 27일',
       active: false,
+      closure: null,
     },
   },
 ];
@@ -249,6 +253,67 @@ export const measureHidden: MeasureDetail = {
     '신고된 글은 검토하는 동안 다른 회원에게 보이지 않게 가려요(서비스 이용 정책 · 콘텐츠 검토).',
 };
 
+const taken = { active: false, appeal: null } as const;
+export const measureRevoked: MeasureDetail = {
+  ...measureActive,
+  ...taken,
+  id: 'e5',
+  action: 'SUSPENSION',
+  reason: 'FALSE_PROFILE',
+  scopeLabel: '계정 이용',
+  basis:
+    '사실과 다른 프로필을 고치지 않으면 7일 동안 이용을 멈춰요(서비스 이용 정책 · 허위 프로필).',
+  end: '12월 13일',
+  closure: 'REVOKED',
+};
+export const measureReplaced: MeasureDetail = { ...measureRevoked, id: 'e6', closure: 'REPLACED' };
+export const measureRestored: MeasureDetail = {
+  ...measureHidden,
+  ...taken,
+  id: 'e7',
+  closure: 'RESTORED',
+};
+export const measureNickname: MeasureDetail = {
+  ...measureActive,
+  id: 'e8',
+  action: 'NICKNAME_REPLACED',
+  reason: 'HATE_OR_DISCRIMINATION',
+  scopeLabel: '닉네임',
+  start: '12월 12일',
+  end: null,
+  seasonLabel: null,
+  basis: '이용 기준을 어긴 닉네임은 임시 닉네임으로 바꿀 수 있어요.',
+};
+export const measureNicknameRestored: MeasureDetail = {
+  ...measureNickname,
+  ...taken,
+  id: 'e9',
+  end: '12월 14일',
+  closure: 'RESTORED',
+};
+export const recordsWithTakenBack: SafetyRecords = {
+  ...records,
+  activeMeasures: [],
+  seasons: [
+    {
+      ...currentSeason,
+      reportCount: 0,
+      measureCount: 4,
+      records: {
+        status: 'ready',
+        value: {
+          rows: [measureRevoked, measureReplaced, measureRestored, endedWarning].map((row) => ({
+            kind: 'measure' as const,
+            row,
+          })),
+          hasMore: false,
+          more: 'idle',
+        },
+      },
+    },
+  ],
+};
+
 export const blocks: BlockRow[] = [
   {
     id: 'b3',
@@ -259,3 +324,23 @@ export const blocks: BlockRow[] = [
   { id: 'b2', displayName: '새벽 산책러', blockedAt: '2026년 12월 12일', note: '요청을 계속 보냄' },
   { id: 'b1', displayName: null, blockedAt: '2025년 11월 20일', note: null },
 ];
+
+// A suspended or banned member's own page: a suspension with an end, one without, a ban, and the measures in force
+// beside it.
+export const restrictedSuspended: Restriction = {
+  id: 'e7',
+  kind: 'SUSPENSION',
+  reason: 'SEXUAL_HARASSMENT',
+  start: '2026년 12월 16일 오후 3:00',
+  end: '2027년 1월 15일 오후 3:00',
+  basis: '성적 불쾌감을 주는 말을 반복하면 30일 동안 이용을 정지해요.',
+  appeal: null,
+  others: [],
+};
+export const restrictedOpenEnded: Restriction = { ...restrictedSuspended, end: null };
+export const restrictedBanned: Restriction = {
+  ...restrictedSuspended,
+  kind: 'PERMANENT_BAN',
+  end: null,
+};
+export const restrictedOthers: readonly MeasureRow[] = activeMeasures;

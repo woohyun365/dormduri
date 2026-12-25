@@ -5,7 +5,7 @@ import {
   type HealthReadinessResponse,
   type HealthStatusResponse,
 } from './health.service.js';
-import { Public } from '../auth/access/auth-access.decorator.js';
+import { Public } from '../platform/security/access/auth-access.decorator.js';
 
 @Controller('health')
 @Public()

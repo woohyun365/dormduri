@@ -13,11 +13,11 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 ## Directory responsibilities
 
 - `application/`: `SupportService` controller-facing facade. Ticket command/query/FAQ query에만 위임한다.
-- `commands/`: ticket 생성(작성 한도·FAQ 출발 기록), 본인 ticket의 이메일 회신 켜기·끄기, user message append, 14일 동안 회원 글이 없는 문의의 자동 닫힘(`close-idle-support-tickets.command.ts`, [SC-R2](../../../../docs/policies/support-communication.md)) write use case. Ticket/message/status/notification 변경은 transaction 안에서 처리한다.
+- `commands/`: ticket 생성(작성 한도·FAQ 출발 기록), 본인 ticket의 이메일 회신 켜기·끄기, user message append, 14일 동안 회원 글이 없는 문의(추가 정보를 기다리는 이의는 뺌)의 자동 닫힘(`close-idle-support-tickets.command.ts`, [SC-R2](../../../../docs/policies/support-communication.md)) write use case. Ticket/message/status/notification 변경은 transaction 안에서 처리한다.
 - `queries/`: own/operations ticket list/detail, FAQ published read model, cursor encode/decode owner, and the open appeal read that account deletion uses as a hold source. `support-ticket-subject.reader.ts`는 알림이 붙이는 본인 문의 제목을 여러 문의에 한 번에 읽는다(받는 회원 본인의 문의만). `notifications/support-notification-subject.registration.ts`가 이 reader를 알림 module의 `NOTIFICATION_SUBJECT_READERS` port에 module 초기화 때 등록하고, 알림 module은 support를 import하지 않는다. `support-ticket-mail-choice.reader.ts`는 본인 문의의 메일 회신 동의를 읽고, `notifications/support-notification-mail-choice.registration.ts`가 `NOTIFICATION_MAIL_CHOICES`에 같은 방식으로 등록한다. 답변·해결 메일은 알림 module의 메일 dispatcher가 보내기 직전에 이 reader로 동의를 확인해 보낸다.
 - `cache/`: 공개 FAQ 답을 instance마다 30초 다시 쓰는 `SupportFaqCache`. query 앞에 두고 회원 data는 담지 않는다.
 - `policies/`: support payload privacy, ownership helper, 문의 작성 한도(`support-ticket-rate-limit.policy.ts`, [SC-R3](../../../../docs/policies/support-communication.md)). Notification internals나 Prisma mutation을 넣지 않는다.
-- `retention/`: 닫힌 문의 파기 작업 둘(1년·3년)과 만든 지 1년이 넘도록 닫히지 않은 문의 수. 기간은 보존 목록 contract에서 읽는다.
+- `retention/`: 닫힌 문의 파기 작업 둘(1년·3년)과 만든 지 1년이 넘도록 닫히지 않은 문의 수. 기간은 보존 목록 contract에서 읽는다. `open-appeal-hold-source.registration.ts`는 `queries/`의 열린 이의 신청 조회를 탈퇴 hold 원천으로 account-lifecycle의 port에 등록한다.
 - `repositories/`: `SupportTicket`, `SupportTicketMessage`, `SupportFaqArticle`, `SupportFaqPlacement` persistence owner. Notification/report/enforcement 판단을 하지 않는다.
 - `presenters/`: ticket/message/FAQ response allowlist projection. Ticket list/detail root에 email/raw support body/RRPD payload를 노출하지 않는다.
 - `notifications/`: `NOTIFICATION_WRITER` adapter. 문의를 이동 대상으로 두고 payload는 상태·분류·시각만 포함한다. 이 module은 접수 알림만 쓴다. 답변·해결·닫힘 알림은 백오피스 API가 쓰고, 자동 닫힘은 알림을 남기지 않는다(`docs/policies/notification-inbox.md` NI-R12·NI-R13).

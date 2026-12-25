@@ -22,12 +22,13 @@ import {
   type UpdateSupportTicketEmailReplyConsentRequest,
 } from '@repo/shared/support';
 import {
+  AllowRestrictedAccount,
   AllowSyntheticAccount,
   Public,
   RequireCapability,
-} from '../auth/access/auth-access.decorator.js';
-import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
+} from '../platform/security/access/auth-access.decorator.js';
+import { CurrentUser } from '../platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
 import {
   parsePathParam,
   parseQueryObject,
@@ -111,6 +112,8 @@ export class SupportController {
     return this.supportService.getFaq(articleId);
   }
 
+  // A restricted member opens appeals and privacy requests here; the command refuses the other categories (SC-R7).
+  @AllowRestrictedAccount()
   @RequireCapability()
   @Post('api/support/tickets')
   createTicket(
@@ -129,6 +132,7 @@ export class SupportController {
     return this.supportService.createTicket(authUser, body);
   }
 
+  @AllowRestrictedAccount()
   @AllowSyntheticAccount()
   @RequireCapability()
   @Get('api/support/tickets')
@@ -147,6 +151,7 @@ export class SupportController {
     return this.supportService.listOwnTickets(authUser, parsed);
   }
 
+  @AllowRestrictedAccount()
   @RequireCapability()
   @Get('api/support/tickets/:ticketId')
   getOwnTicket(
@@ -166,6 +171,7 @@ export class SupportController {
     return this.supportService.getOwnTicket(authUser, parsed);
   }
 
+  @AllowRestrictedAccount()
   @RequireCapability()
   @Post('api/support/tickets/:ticketId/messages')
   appendOwnMessage(
@@ -181,6 +187,7 @@ export class SupportController {
     return this.supportService.appendOwnMessage(authUser, input.ticketId, input.body);
   }
 
+  @AllowRestrictedAccount()
   @RequireCapability()
   @Patch('api/support/tickets/:ticketId/email-reply-consent')
   setOwnEmailReplies(

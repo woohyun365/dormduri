@@ -7,7 +7,7 @@ import {
   AUTH_SESSION_PREVIOUS_TOKEN_GRACE_MILLISECONDS,
   AUTH_SESSION_RENEWAL_STALE_RETRY_AFTER_MILLISECONDS,
 } from './auth-session.policy.js';
-import type { AuthRequestContext } from '../domain/auth-request-context.js';
+import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
 import { authFailures } from '../errors/auth-failures.js';
 import {
   AuthSecurityEventService,
@@ -82,8 +82,9 @@ export class RenewSessionCommand {
         return { kind: 'reused' as const, userId: session.userId };
       }
 
-      // The current or the previous token of a restricted account is refused and the row stays (D-AST14).
-      if (rejectedReason) {
+      // The current or the previous token of a restricted account renews only for a client that takes a restricted
+      // session (AU-R164); any other client is refused and the row stays (D-AST14).
+      if (rejectedReason && !requestContext.acceptsRestrictedSession) {
         return null;
       }
 

@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { SesEmailSenderError } from '../../platform/mail/ses-email-error.js';
+import type { NotificationEnforcementMailMeasure } from '../application/ports/notification-enforcement-mail.port.js';
+import { NotificationEnforcementMails } from './notification-enforcement-mails.js';
 import { NotificationMailChoices } from './notification-mail-choices.js';
 import {
   NOTIFICATION_MAIL_BATCH_SIZE,
@@ -30,6 +32,7 @@ function createFixture(
     claimed?: Claimed[];
     account?: { email: string } | null;
     wantsMail?: boolean;
+    measure?: NotificationEnforcementMailMeasure | null;
     record?: Record<string, unknown> | null;
     dispatcherEnabled?: boolean;
     claimLeaseMs?: number;
@@ -66,21 +69,26 @@ function createFixture(
   );
   const choices = new NotificationMailChoices();
   choices.registerSupportTicketMailChoice(() => Promise.resolve(options.wantsMail ?? true));
+  const enforcementMails = new NotificationEnforcementMails();
+  const readMeasure = vi.fn(() => Promise.resolve(options.measure ?? null));
+  enforcementMails.registerEnforcementMailMeasure(readMeasure);
   const domainMetrics = { incrementCounter: vi.fn(), setGauge: vi.fn(), observeHistogram: vi.fn() };
   const backgroundJobMetrics = { recordSucceeded: vi.fn(), recordFailed: vi.fn() };
   const dispatcher = new NotificationMailDispatcherService(
     prisma as never,
     { send },
     choices,
+    enforcementMails,
     {
       dispatcherEnabled: options.dispatcherEnabled ?? false,
       dispatcherIntervalMs: 20_000,
       dispatcherClaimLeaseMs: options.claimLeaseMs ?? 30_000,
     },
+    { canStart: () => true, track: () => undefined, join: () => undefined } as never,
     domainMetrics,
     backgroundJobMetrics as never,
   );
-  return { dispatcher, prisma, send, domainMetrics, backgroundJobMetrics };
+  return { dispatcher, prisma, send, readMeasure, domainMetrics, backgroundJobMetrics };
 }
 
 describe('NotificationMailDispatcherService', () => {
@@ -129,6 +137,46 @@ describe('NotificationMailDispatcherService', () => {
 
     expect(send).not.toHaveBeenCalled();
     expect(prisma.notificationMailOutboxEvent.deleteMany).toHaveBeenCalledTimes(1);
+  });
+
+  describe('이용 정지 고지', () => {
+    const record = {
+      kind: 'ENFORCEMENT_APPLIED',
+      recipientUserId: 'member-1',
+      targetType: 'ENFORCEMENT',
+      targetId: 'sanction.sanction-1',
+      payload: { enforcement: 'SUSPENSION', reason: 'THREAT', occurredAt: now.toISOString() },
+    };
+
+    it('보내기 직전에 읽은 종류와 끝 시각을 담고, 이유와 조치 id는 담지 않는다', async () => {
+      const { dispatcher, send, readMeasure } = createFixture({
+        record,
+        measure: { kind: 'SUSPENSION', until: new Date('2027-01-15T06:00:00.000Z') },
+      });
+
+      await expect(dispatcher.dispatchOnce()).resolves.toMatchObject({ accepted: 1 });
+
+      expect(readMeasure).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        { recipientUserId: 'member-1', enforcementNoticeId: 'sanction.sanction-1' },
+        now,
+      );
+      const { mail } = send.mock.calls[0]![0];
+      expect(mail.subject).toBe('[돔두리] 계정 이용이 정지됐어요');
+      expect(mail.text).toContain('2027년 1월 15일 오후 3:00까지');
+      for (const hidden of ['THREAT', '협박', 'sanction-1']) {
+        expect(JSON.stringify(mail)).not.toContain(hidden);
+      }
+    });
+
+    it('그 조치가 취소됐거나 끝났으면 보내지 않고 행을 지운다', async () => {
+      const { dispatcher, prisma, send } = createFixture({ record, measure: null });
+
+      await expect(dispatcher.dispatchOnce()).resolves.toMatchObject({ skipped: 1, accepted: 0 });
+
+      expect(send).not.toHaveBeenCalled();
+      expect(prisma.notificationMailOutboxEvent.deleteMany).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('발송이 실패하면 행을 남기고 간격을 늘려 다시 시도한다', async () => {

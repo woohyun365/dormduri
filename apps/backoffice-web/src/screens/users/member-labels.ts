@@ -7,6 +7,7 @@ import type {
   BackofficeUserDetailResponse,
   BackofficeUserSessionEndReason,
   BackofficeViewPurpose,
+  NicknameEnforceReason,
 } from '@repo/shared/backoffice';
 import type { Meaning } from '@/ui/status';
 
@@ -37,6 +38,12 @@ export const ACADEMIC_GRANT_KIND_LABELS: Record<BackofficeAcademicGrantKind, str
 export const ACADEMIC_GRANT_REASON_LABELS: Record<BackofficeAcademicGrantReason, string> = {
   MEMBER_REQUEST: '회원 요청',
   REVIEW_FINDING: '신고·불일치 검토',
+};
+
+export const NICKNAME_ENFORCE_REASON_LABELS: Record<NicknameEnforceReason, string> = {
+  RESERVED_OR_BLOCKED_TERM: '금칙어·예약어',
+  REPORT_REVIEW: '신고 검토',
+  SAFETY_INCIDENT: '안전 사고',
 };
 
 export const MEMBER_STATUS: Record<Member['status'], { label: string; meaning: Meaning }> = {
@@ -94,6 +101,11 @@ const ACCOUNT_CHANGE_LABELS: Readonly<Record<string, string>> = {
   SYNTHETIC_PASSWORD_RESET: '점검 계정 비밀번호 재설정',
   SESSIONS_ENDED_BY_OPERATOR: '운영자가 접속을 모두 끝냄',
   ACADEMIC_CHANGE_GRANTED: '운영자가 학업 변경 기회를 엶',
+  ACCOUNT_SUSPENDED: '이용 정지',
+  ACCOUNT_BANNED: '영구 정지',
+  SUSPENSION_ENDED: '이용 제한 끝',
+  NICKNAME_ENFORCED: '운영자가 임시 닉네임으로 바꿈',
+  NICKNAME_RESTORED: '운영자가 닉네임을 되돌림',
 };
 
 const ACTOR_LABELS: Readonly<Record<string, string>> = {
@@ -104,10 +116,9 @@ const ACTOR_LABELS: Readonly<Record<string, string>> = {
 
 const NICKNAME_REASON_LABELS: Readonly<Record<string, string>> = {
   USER_REQUEST: '회원이 바꿈',
-  REPORT_REVIEW: '신고 검토',
+  ...NICKNAME_ENFORCE_REASON_LABELS,
   ENFORCEMENT_ACTION: '제재',
-  SAFETY_INCIDENT: '안전 사고',
-  RESERVED_OR_BLOCKED_TERM: '금칙어·예약어',
+  ENFORCEMENT_LIFTED: '조치를 되돌림',
   ADMIN_MANUAL: '운영자 지정',
   ACCOUNT_DELETION: '탈퇴',
 };

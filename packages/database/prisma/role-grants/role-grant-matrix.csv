@@ -43,9 +43,12 @@ Sanction,retention_worker,SELECT,id targetUserId kind endsAt revokedAt createdAt
 Sanction,retention_worker,DELETE,
 Sanction,app_readonly,SELECT,-secret -content
 Sanction,backoffice_runtime,SELECT INSERT,
+Sanction,backoffice_runtime,UPDATE,revokedAt revokeReason revokeAuditEventId replacedBySanctionId
 SafetyRetentionRequest,app_runtime,INSERT,
 SafetyRetentionRequest,retention_worker,SELECT DELETE,
+SafetyRetentionRequest,retention_worker,UPDATE,skippedAt skipReason seasonEndDate
 SafetyRetentionRequest,app_readonly,SELECT,-secret -content
+SafetyRetentionRequest,backoffice_runtime,SELECT,id kind targetUserId requestedAt skippedAt skipReason seasonEndDate
 SafetyRetentionRequest,backoffice_runtime,INSERT,
 RegistrationBlock,app_runtime,SELECT,id emailHash blockedUntil
 RegistrationBlock,retention_worker,SELECT INSERT DELETE,
@@ -59,7 +62,7 @@ ContentMeasure,retention_worker,SELECT,id targetUserId status createdAt
 ContentMeasure,retention_worker,DELETE,
 ContentMeasure,app_readonly,SELECT,-secret -content
 ContentMeasure,backoffice_runtime,SELECT INSERT,
-ContentMeasure,backoffice_runtime,UPDATE,status closedAt
+ContentMeasure,backoffice_runtime,UPDATE,status closedAt restoreReason restoreAuditEventId
 SupportTicket,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt
 SupportTicket,retention_worker,DELETE,
@@ -169,6 +172,7 @@ AccountChangeEvent,app_readonly,SELECT,-secret -content
 UserDisplayIdentity,app_runtime,SELECT INSERT UPDATE DELETE,
 UserDisplayIdentity,retention_worker,SELECT UPDATE,
 UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized updatedAt
+UserDisplayIdentity,backoffice_runtime,UPDATE,nickname nicknameNormalized nicknameChangedAt updatedAt
 UserDisplayIdentity,app_readonly,SELECT,-secret -content
 UserAcademicIdentity,app_runtime,SELECT INSERT UPDATE DELETE,
 UserAcademicIdentity,retention_worker,SELECT DELETE,
@@ -181,7 +185,8 @@ UserAcademicIdentityChangeAllowance,backoffice_runtime,UPDATE,collegeChangeRemai
 UserAcademicIdentityChangeAllowance,app_readonly,SELECT,-secret -content
 UserDisplayIdentityNicknameChangeEvent,app_runtime,SELECT INSERT,
 UserDisplayIdentityNicknameChangeEvent,retention_worker,SELECT INSERT UPDATE,
-UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType previousNickname nextNickname changedAt
+UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType operatorAuditEventId previousNickname previousNicknameNormalized nextNickname nextNicknameNormalized changedAt
+UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,INSERT,id userId source reason actorType operatorAuditEventId contentMeasureId previousNickname previousNicknameNormalized nextNickname nextNicknameNormalized seasonProfileSnapshotUpdated changedAt createdAt
 UserDisplayIdentityNicknameChangeEvent,app_readonly,SELECT,-secret -content
 UserAcademicIdentityChangeEvent,app_runtime,SELECT INSERT,
 UserAcademicIdentityChangeEvent,retention_worker,SELECT UPDATE,
@@ -195,16 +200,18 @@ SeasonParticipant,backoffice_runtime,UPDATE,hiddenByAdminAt hiddenReasonCode dea
 SeasonParticipantProfile,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipantProfile,retention_worker,SELECT UPDATE,
 SeasonParticipantProfile,app_readonly,SELECT,-secret -content
-SeasonParticipantProfile,backoffice_runtime,SELECT,participantId intro introHiddenAt
-SeasonParticipantProfile,backoffice_runtime,UPDATE,intro introHiddenAt updatedAt
+SeasonParticipantProfile,backoffice_runtime,SELECT,participantId nicknameNormalizedSnapshot intro introHiddenAt
+SeasonParticipantProfile,backoffice_runtime,UPDATE,nicknameSnapshot nicknameNormalizedSnapshot intro introHiddenAt updatedAt
 SeasonParticipantProfileHistory,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipantProfileHistory,retention_worker,SELECT UPDATE DELETE,
 SeasonParticipantProfileHistory,app_readonly,SELECT,-secret -content
-SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId intro introHiddenAt retainedVaultObjectId redactedAt source
-SeasonParticipantProfileHistory,backoffice_runtime,UPDATE,intro introHiddenAt
+SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId seasonId nicknameNormalizedSnapshot intro introHiddenAt retainedVaultObjectId redactedAt source
+SeasonParticipantProfileHistory,backoffice_runtime,UPDATE,nicknameSnapshot nicknameNormalizedSnapshot intro introHiddenAt
 SeasonMatchHistoryEntry,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonMatchHistoryEntry,retention_worker,SELECT UPDATE DELETE,
 SeasonMatchHistoryEntry,app_readonly,SELECT,-secret -content
+SeasonMatchHistoryEntry,backoffice_runtime,SELECT,id counterpartParticipantId counterpartNicknameSnapshot
+SeasonMatchHistoryEntry,backoffice_runtime,UPDATE,counterpartNicknameSnapshot updatedAt
 ConversationThread,app_runtime,SELECT INSERT UPDATE DELETE,
 ConversationThread,retention_worker,SELECT DELETE,
 ConversationThread,retention_worker,UPDATE,bodiesRetainedAt updatedAt

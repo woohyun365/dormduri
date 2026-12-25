@@ -7,7 +7,10 @@ import { useLoginForm } from '../useLoginForm';
 // What the login form shows when the service answers the right password of a suspended or banned account (AU-R40),
 // through the real client and the result mapping. The BFF passes the restriction with its own code only
 // (app/api/auth/login/route.ts) and the service sends it with HTTP 200.
-async function loginAnswered(body: object) {
+async function loginAnswered(
+  body: object,
+  options: Parameters<typeof useLoginForm>[0] = undefined,
+) {
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -18,7 +21,7 @@ async function loginAnswered(body: object) {
         }),
     ),
   );
-  const { result } = renderHook(() => useLoginForm());
+  const { result } = renderHook(() => useLoginForm(options));
   act(() => {
     result.current.setEmail('student@kangwon.ac.kr');
     result.current.setPassword('password123');
@@ -43,26 +46,35 @@ describe('restricted login answers', () => {
   });
 
   it.each([
-    [
-      'a suspension until a time',
-      { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' },
-      loginCopy.restrictedUntil('2027년 1월 15일 오후 3:00'),
-    ],
-    [
-      'a suspension without an end',
-      { status: 'SUSPENDED', suspendedUntil: null },
-      loginCopy.restrictedOpenEnded,
-    ],
-    ['a ban', { status: 'BANNED' }, loginCopy.restrictedBanned],
+    { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' },
+    { status: 'SUSPENDED', suspendedUntil: null },
+    { status: 'BANNED' },
   ])(
-    '%s shows the restriction and its period, and the member can try again',
-    async (_name, restriction, period) => {
+    '%j without a session shows the restriction, and the member can try again',
+    async (restriction) => {
       const form = await loginAnswered(answer(restriction));
 
-      expect(form.uiError).toEqual({ status: 'restricted', message: loginCopy.restricted, period });
+      expect(form.uiError).toEqual({ status: 'restricted', message: loginCopy.restricted });
       expect(form.isSubmitDisabled).toBe(false);
     },
   );
+
+  // AU-R164: the restricted session goes to the restriction's page, or to a target that is open to it, and before the
+  // reconsent the member owes.
+  it.each([
+    ['the arrival screen', undefined, '/restricted'],
+    ['a page the restriction closes', '/settings', '/restricted'],
+    ['an inquiry', '/support/inquiries/t1', '/support/inquiries/t1'],
+  ] as const)('a login meant for %s goes on to %s', async (_name, redirectTarget, target) => {
+    const onSuccess = vi.fn();
+    const form = await loginAnswered(
+      { success: true, restriction: { status: 'BANNED' }, reconsentRequired: true },
+      { redirectTarget, onSuccess },
+    );
+
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith(target);
+    expect(form.uiError).toBeNull();
+  });
 
   it.each([
     ['without a restriction', answer()],

@@ -80,6 +80,12 @@ const contentMeasureTexts: Record<ContentMeasureRecord['targetType'], NoticeText
     seasonal: true,
     basis: CONTENT_MEASURE_BASIS,
   },
+  NICKNAME: {
+    actionType: 'NICKNAME_REPLACED',
+    scope: '닉네임',
+    seasonal: false,
+    basis: '이용 기준을 어긴 닉네임은 임시 닉네임으로 바꿀 수 있어요.',
+  },
 };
 
 @Injectable()
@@ -148,6 +154,7 @@ function toNotice(
     scopeLabel: text.seasonal && seasonLabel ? `${seasonLabel} ${text.scope}` : text.scope,
     policyBasisSummary: text.basis,
     ...toPeriod(record, now),
+    ...toClosure(record),
     createdAt: record.createdAt.toISOString(),
   };
 }
@@ -157,6 +164,15 @@ function sanctionEnd({ kind, endsAt, revokedAt }: SanctionRecord): Date | null {
   if (!(RESTRICTING_SANCTION_KINDS as readonly SanctionKind[]).includes(kind)) return null;
   if (endsAt && revokedAt) return endsAt < revokedAt ? endsAt : revokedAt;
   return revokedAt ?? endsAt;
+}
+
+// Only a measure an operator took back has one: the member then reads why it ended before its time.
+function toClosure(record: EnforcementNoticeRecord): Pick<EnforcementNotice, 'closure'> {
+  if (record.type === 'content-measure') {
+    return record.status === 'RESTORED' ? { closure: 'RESTORED' } : {};
+  }
+  if (record.revokedAt === null) return {};
+  return { closure: record.replacedBySanctionId === null ? 'REVOKED' : 'REPLACED' };
 }
 
 function toPeriod(record: EnforcementNoticeRecord, now: Date) {

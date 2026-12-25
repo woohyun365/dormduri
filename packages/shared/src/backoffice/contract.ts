@@ -36,6 +36,7 @@ export const backofficePermissionSchema = z.enum([
   'admin:support:reply',
   'admin:report:read',
   'admin:report:decide',
+  'admin:sanction:decide',
   'admin:appeal:decide',
   'admin:user:read',
   'admin:user:session-end',

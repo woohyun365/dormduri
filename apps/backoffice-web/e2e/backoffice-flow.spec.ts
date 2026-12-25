@@ -8,6 +8,15 @@ import {
   recordedMemberViews,
   useUpCollegeChange,
 } from './support/members';
+import {
+  accountStatus,
+  createProfileReport,
+  introHidden,
+  notificationKinds,
+  recordedReportViews,
+  waitingWithdrawals,
+  type ProfileReport,
+} from './support/reports';
 import { WITHDRAWN_MEMBER } from './support/retained-data';
 import { totpCode } from './support/totp';
 import {
@@ -22,7 +31,7 @@ import {
  * documents (JSON import → edit → publish request → single-approver approval → comparison →
  * withdrawal), notices, FAQ articles, member inquiries answered and closed, the retained data of a withdrawn member
  * (lookup → request → approval → one opening → a refused second one), a member the case handling operator looks up and a
- * word that brings the nickname into review, and every other BFF route once (rejection,
+ * word that brings the nickname into review, a nickname replaced with a temporary one and put back, a report decided and the measures it took changed and taken back, and every other BFF route once (rejection,
  * cancellation, invitation revoke, deactivation, monthly review, credential reissue, recovery logins and a
  * recovery passkey, a password change and a password reset code), so each route meets the real API's status
  * and body. Every page is checked for CSP violations; the session cookie and the response headers are checked
@@ -106,6 +115,7 @@ let leaver: Operator | undefined;
 let officer: Operator | undefined;
 let caseOperator: Operator | undefined;
 let contentOperator: Operator | undefined;
+let report: ProfileReport | undefined;
 let operatorCode: string;
 let ownerTotpSecret: string;
 let ownerRecoveryCode: string;
@@ -1171,6 +1181,181 @@ test('the case handling operator opens one college change of a member, once', as
   );
 });
 
+test('the case handling operator gives a member a temporary nickname and puts the old one back', async () => {
+  const { page } = caseOperator!;
+  const member = await createMember('주황고래');
+  await page.goto('/users');
+  const lookup = page.getByRole('form', { name: '회원 찾기' });
+  await lookup.getByLabel('찾을 값', { exact: true }).selectOption({ label: '닉네임' });
+  await lookup.getByRole('textbox').fill(member.nickname);
+  await lookup.getByLabel('열람 목적', { exact: true }).selectOption({ label: '문의 처리' });
+  await lookup.getByRole('button', { name: '찾기' }).click();
+  await expect(page.getByRole('region', { name: member.nickname })).toBeVisible();
+
+  await page.getByRole('button', { name: '임시 닉네임으로 바꾸기' }).click();
+  const enforce = page.getByRole('alertdialog', { name: '임시 닉네임으로 바꾸기' });
+  await enforce.getByLabel('사유 분류', { exact: true }).selectOption({ label: '혐오·차별 표현' });
+  await enforce.getByLabel('바꾸는 이유', { exact: true }).selectOption({ label: '신고 검토' });
+  await accessible(page);
+  await enforce.getByRole('button', { name: '닉네임 바꾸기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '닉네임을 바꿨습니다.' })).toBeFocused();
+  await expect(page.getByRole('region', { name: /^회원\d{6}$/u })).toBeVisible();
+  // A temporary nickname is not replaced again.
+  await expect(page.getByRole('button', { name: '임시 닉네임으로 바꾸기' })).toHaveCount(0);
+
+  await page.getByRole('tab', { name: '제재 이력' }).click();
+  const measures = page.getByRole('region', { name: '조치 목록' });
+  await measures.getByRole('button', { name: /되돌리기/u }).click();
+  const restore = page.getByRole('alertdialog', { name: '닉네임 되돌리기' });
+  await restore.getByLabel('이유(필수)').fill('e2e 확인');
+  await restore.getByRole('button', { name: '닉네임 되돌리기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '되돌렸습니다.' })).toBeFocused();
+  await accessible(page);
+  // The member and the measures were read once each.
+  expect(await recordedMemberViews(member)).toBe(2);
+
+  await page.reload();
+  await lookup.getByLabel('찾을 값', { exact: true }).selectOption({ label: '닉네임' });
+  await lookup.getByRole('textbox').fill(member.nickname);
+  await lookup.getByLabel('열람 목적', { exact: true }).selectOption({ label: '문의 처리' });
+  await lookup.getByRole('button', { name: '찾기' }).click();
+  await expect(page.getByRole('region', { name: member.nickname })).toBeVisible();
+});
+
+test('the case handling operator reviews a report and decides it once, with one recorded view', async () => {
+  const { page } = caseOperator!;
+  report = await createProfileReport(
+    { reporter: '분홍고래', reported: '회색고래' },
+    { detail: 'e2e 신고 설명', intro: 'e2e로 지어낸 소개' },
+  );
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '신고', exact: true })
+    .click();
+  const reports = page.getByRole('region', { name: '신고 목록' });
+  await expect(reports.getByRole('row')).toHaveCount(2);
+  // The list tells neither what was written nor about whom, so it is no view.
+  for (const hidden of [report.detail, report.intro, report.reported.nickname]) {
+    await expect(page.getByRole('main')).not.toContainText(hidden);
+  }
+  await accessible(page);
+  expect(await recordedReportViews(report)).toBe(0);
+
+  await reports.getByRole('link').click();
+  await expect(page.getByRole('region', { name: '프로필 신고' })).toContainText(report.detail);
+  await expect(page.getByRole('region', { name: '신고된 글' })).toContainText(report.intro);
+  await accessible(page);
+  await page.getByRole('button', { name: '검토 시작' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '검토를 시작했습니다.' })).toBeFocused();
+
+  const decision = page.getByRole('form', { name: '신고 결정' });
+  await decision.getByLabel('결과').selectOption({ label: '위반을 확인하고 조치' });
+  await decision.getByLabel('위반 정도').selectOption({ label: '중대' });
+  await decision.getByLabel('조치', { exact: true }).selectOption({ label: '이용 정지' });
+  const decide = decision.getByRole('button', { name: '결정하기' });
+  await expect(decide).toBeDisabled();
+  await decision.getByLabel('제안과 다르게 정한 이유(필수)').fill('e2e 확인');
+  await decision.getByRole('checkbox', { name: /^신고된 글도 가리기/u }).check();
+  await accessible(page);
+  await decide.click();
+  const confirm = page.getByRole('alertdialog', { name: '이용 정지 확인' });
+  await accessible(page);
+  await confirm.getByRole('button', { name: '이용 정지하기' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: '결정했습니다. 조치하고 두 회원에게 알렸습니다.' }),
+  ).toBeFocused();
+  await expect(decision).toHaveCount(0);
+  expect(await accountStatus(report.reported)).toBe('SUSPENDED');
+  expect(await introHidden(report)).toBe(true);
+  expect(await notificationKinds(report.reporter)).toEqual(['REPORT_RESOLVED']);
+  expect(await notificationKinds(report.reported)).toEqual([
+    'ENFORCEMENT_APPLIED',
+    'ENFORCEMENT_APPLIED',
+  ]);
+  expect(await recordedReportViews(report)).toBe(1);
+
+  await page.goto('/reports');
+  await expect(page.getByText('열린 신고가 없습니다.')).toBeVisible();
+});
+
+test('the case handling operator changes the measures of the member, asks for a withdrawal and takes them back', async () => {
+  const { page } = caseOperator!;
+  const { reported } = report!;
+  await page.goto(`/reports/${report!.id}`);
+  await page.getByRole('link', { name: '회원 열기' }).click();
+  await expect(page.getByRole('region', { name: reported.nickname })).toBeVisible();
+  expect(await recordedMemberViews(reported)).toBe(1);
+  await page.getByRole('tab', { name: '제재 이력' }).click();
+  const measures = page.getByRole('region', { name: '조치 목록' });
+  await expect(measures.getByRole('row')).toHaveCount(3);
+  expect(await recordedMemberViews(reported)).toBe(2);
+  await accessible(page);
+  const done = (text: string) => page.getByRole('status').filter({ hasText: text });
+
+  await measures.getByRole('button', { name: /^이용 정지 바꾸기/u }).click();
+  const change = page.getByRole('dialog', { name: '이용 정지 바꾸기' });
+  await change.getByLabel('위반 정도').selectOption({ label: '심각' });
+  await change.getByLabel('바꾸는 이유(필수)').fill('e2e 확인');
+  await accessible(page);
+  await change.getByRole('button', { name: '조치 바꾸기' }).click();
+  await expect(done('조치를 바꿨습니다.')).toBeFocused();
+  await expect(measures.getByRole('row')).toHaveCount(4);
+  await expect(page.getByRole('main')).toContainText('끝을 정하지 않음, 운영자가 풀 때까지');
+
+  // Only the school email of the account asks for its withdrawal, and one request waits at a time.
+  await page.getByRole('button', { name: '탈퇴 실행하기' }).click();
+  const withdrawal = page.getByRole('alertdialog', { name: '회원 탈퇴 실행' });
+  await withdrawal.getByLabel('요청을 받은 곳').selectOption({ label: '학교 email' });
+  await withdrawal.getByLabel('요청 메일을 보낸 주소').fill('someone-else@example.test');
+  await withdrawal.getByLabel('이유(필수)').fill('e2e 확인');
+  await withdrawal.getByRole('button', { name: '탈퇴 실행' }).click();
+  await expect(withdrawal.getByRole('alert')).toContainText('실행하지 않았습니다.');
+  await accessible(page);
+  expect(await waitingWithdrawals(reported)).toBe(0);
+  await withdrawal.getByLabel('요청 메일을 보낸 주소').fill(reported.email);
+  await withdrawal.getByRole('button', { name: '탈퇴 실행' }).click();
+  await expect(done('탈퇴를 요청했습니다.')).toBeFocused();
+  await expect(page.getByRole('button', { name: /실행하기$/u })).toHaveCount(0);
+  expect(await waitingWithdrawals(reported)).toBe(1);
+
+  await measures.getByRole('button', { name: /^시즌 소개 가림 글 되돌리기/u }).click();
+  const restore = page.getByRole('alertdialog', { name: '시즌 소개 되돌리기' });
+  await restore.getByLabel('이유(필수)').fill('e2e 확인');
+  await restore.getByRole('button', { name: '글 되돌리기' }).click();
+  await expect(done('글을 되돌렸습니다.')).toBeFocused();
+  expect(await introHidden(report!)).toBe(false);
+  expect(await accountStatus(reported)).toBe('SUSPENDED');
+
+  await measures.getByRole('button', { name: /^이용 정지 취소/u }).click();
+  const revoke = page.getByRole('alertdialog', { name: '이용 정지 취소' });
+  await revoke.getByLabel('이유(필수)').fill('e2e 확인');
+  await accessible(page);
+  await revoke.getByRole('button', { name: '조치 취소하기' }).click();
+  await expect(done('회원이 다시 이용할 수 있습니다.')).toBeFocused();
+  expect(await accountStatus(reported)).toBe('ACTIVE');
+
+  await page.getByRole('button', { name: '신고 없이 조치하기' }).click();
+  const direct = page.getByRole('dialog', { name: '신고 없이 조치하기' });
+  await direct.getByLabel('사유 분류').selectOption({ label: '스팸·광고' });
+  await direct.getByLabel('위반 정도').selectOption({ label: '경미' });
+  await direct.getByLabel('근거(필수)').fill('e2e 확인');
+  await direct.getByRole('button', { name: '조치하기' }).click();
+  await expect(done('조치했습니다.')).toBeFocused();
+  await expect(measures.getByRole('row')).toHaveCount(5);
+  await accessible(page);
+  expect(await notificationKinds(reported)).toEqual([
+    'ENFORCEMENT_APPLIED',
+    'ENFORCEMENT_APPLIED',
+    'ENFORCEMENT_APPLIED',
+    'ENFORCEMENT_LIFTED',
+    'ENFORCEMENT_LIFTED',
+    'ENFORCEMENT_APPLIED',
+  ]);
+  // Every action drew the API's answer: the member and the measures were read once each.
+  expect(await recordedMemberViews(reported)).toBe(2);
+});
+
 test("a member taken away by an ended session does not come back with the browser's back", async () => {
   const member = await createMember('보라고래');
   // The clock of this page passes the 15 minutes while the session itself lives on, as with another window in use.
@@ -1238,6 +1423,8 @@ test('the content operator has neither the member pages nor their calls', async 
     `/users/${member.id}?purpose=SUPPORT_HANDLING`,
     '/moderation/terms',
     '/moderation/nickname-reviews',
+    '/reports',
+    `/reports/${report!.id}`,
   ]) {
     await page.goto(path);
     await expect(page.getByRole('main').getByRole('alert')).toContainText(
@@ -1259,11 +1446,21 @@ test('the content operator has neither the member pages nor their calls', async 
     );
   const id = member.id;
   const term = { category: 'BLOCKED_TEXT', matchMode: 'INCLUDES', surface: 'ALL' };
+  const measure = {
+    kind: 'WARNING',
+    severity: 'MINOR',
+    reason: 'SPAM_OR_AD',
+    stepOverrideReason: null,
+  };
   for (const [path, body] of [
     ['/api/users/lookup', { nickname: member.nickname, purpose: 'SUPPORT_HANDLING' }],
     ['/api/users/code-mail-lookup', { email: member.email, purpose: 'SUPPORT_HANDLING' }],
     [`/api/users/${id}/sessions/end`, { reason: 'MEMBER_REQUEST' }],
     [`/api/users/${id}/academic-grants`, { kind: 'COLLEGE', reason: 'MEMBER_REQUEST' }],
+    [
+      `/api/users/${id}/nickname/enforce`,
+      { expectedNickname: member.nickname, reason: 'REPORT_REVIEW', category: 'OTHER' },
+    ],
     ['/api/moderation/terms', { ...term, term: '다른예시', reason: 'POLICY_UPDATE' }],
     [
       `/api/moderation/terms/${id}`,
@@ -1276,11 +1473,20 @@ test('the content operator has neither the member pages nor their calls', async 
     ],
     ['/api/moderation/nickname-reviews/recheck', undefined],
     [`/api/moderation/nickname-reviews/${id}/dismiss`, { expectedNickname: member.nickname }],
+    [`/api/reports/${report!.id}/review-start`, undefined],
+    [`/api/reports/${report!.id}/decision`, { resolution: 'DISMISSED' }],
+    [`/api/users/${id}/sanctions`, { purpose: 'REPORT_REVIEW' }],
+    ['/api/sanctions', { userId: id, basis: 'e2e', lastMeasureId: null, measure }],
+    [`/api/sanctions/${id}/revoke`, { reason: 'e2e' }],
+    [`/api/sanctions/${id}/replace`, { reason: 'e2e', measure }],
+    [`/api/content-measures/${id}/restore`, { reason: 'e2e' }],
+    [`/api/users/${id}/restricted-withdrawal`, { email: member.email, reason: 'e2e' }],
   ] as const) {
     expect(await status(path, body), path).toBe(403);
   }
   expect(await openSessions(member)).toBe(1);
   expect(await recordedMemberViews(member)).toBe(0);
+  expect(await recordedReportViews(report!)).toBe(2);
 });
 
 test('a second owner rejects a request and the owner cancels one', async () => {
@@ -1583,6 +1789,7 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/auth/registration/options',
       '/api/auth/totp',
       '/api/auth/totp/confirm',
+      '/api/content-measures/:id/restore',
       '/api/faq/articles',
       '/api/faq/articles/:id',
       '/api/faq/articles/:id/publication',
@@ -1606,6 +1813,11 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/notices/:id/publish',
       '/api/notices/:id/published',
       '/api/notices/:id/withdraw',
+      '/api/reports/:id/decision',
+      '/api/reports/:id/review-start',
+      '/api/sanctions',
+      '/api/sanctions/:id/replace',
+      '/api/sanctions/:id/revoke',
       '/api/support/tickets/:id/replies',
       '/api/support/tickets/:id/resolve',
       '/api/retention/lookups/identities',
@@ -1616,6 +1828,9 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/retention/requests/:id/open',
       '/api/retention/requests/:id/reject',
       '/api/users/:id/academic-grants',
+      '/api/users/:id/nickname/enforce',
+      '/api/users/:id/restricted-withdrawal',
+      '/api/users/:id/sanctions',
       '/api/users/:id/sessions/end',
       '/api/users/code-mail-lookup',
       '/api/users/lookup',

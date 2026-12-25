@@ -10,6 +10,9 @@ export const servicePaths = {
   newInquiry: '/support/inquiries/new',
   records: '/account/records',
   blocks: '/account/blocks',
+  // A suspended or banned member's own two pages: the restriction, and asking the operators to delete the account.
+  restricted: '/restricted',
+  withdrawalRequest: '/restricted/withdrawal',
   // The member's own hub (profile, activity, safety) and the settings hub, behind the bar's person icon and gear.
   me: '/me',
   settings: '/settings',

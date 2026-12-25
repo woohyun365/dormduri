@@ -3,6 +3,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { DOMAIN_METRICS_PORT } from './domain-metrics.port.js';
 import { DomainPrometheusMetricsService } from './domain-prometheus-metrics.service.js';
 import { MetricsAuthGuard } from './metrics-auth.guard.js';
+import { MetricsScrapeGate } from './metrics-scrape-gate.service.js';
 import { MetricsController } from './metrics.controller.js';
 import { PrometheusRegistryService } from './prometheus-registry.service.js';
 import { HttpMetricsInterceptor } from './http-metrics.interceptor.js';
@@ -14,6 +15,7 @@ import { DomainMetricDefinitionRegistryService } from './domain-metric-definitio
   controllers: [MetricsController],
   providers: [
     MetricsAuthGuard,
+    MetricsScrapeGate,
     PrometheusRegistryService,
     HttpMetricsService,
     DomainMetricDefinitionRegistryService,
@@ -29,6 +31,7 @@ import { DomainMetricDefinitionRegistryService } from './domain-metric-definitio
     },
   ],
   exports: [
+    MetricsScrapeGate,
     PrometheusRegistryService,
     HttpMetricsService,
     DomainMetricDefinitionRegistryService,

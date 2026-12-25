@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
   appendSupportTicketMessageRequestSchema,
   createSupportTicketRequestSchema,
   listSupportFaqQuerySchema,
@@ -57,6 +58,42 @@ describe('support shared/API contract', () => {
         body: '확인해주세요.',
       }),
     ).toMatchObject({ category: 'ACCOUNT', emailReplyConsent: false });
+  });
+
+  it.each(['SANCTION', 'TEMPORARY_RESTRICTION'])(
+    '%s 이의는 조치 고지를 relatedEntityId로 가리켜야 한다',
+    (appealCategory) => {
+      const appeal = { category: 'APPEAL', appealCategory, subject: '이의', body: '소명합니다.' };
+
+      const missing = createSupportTicketRequestSchema.safeParse(appeal);
+      expect(missing.error?.issues.map(({ path }) => path)).toEqual([['relatedEntityId']]);
+      expect(
+        createSupportTicketRequestSchema.safeParse({ ...appeal, relatedEntityId: 'sanction.1' })
+          .success,
+      ).toBe(true);
+    },
+  );
+
+  it('탈퇴 요청 표시는 개인정보 요청에만 붙는다', () => {
+    const request = {
+      subject: '탈퇴 요청',
+      body: '탈퇴를 요청합니다.',
+      relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+    };
+
+    expect(
+      createSupportTicketRequestSchema.safeParse({ ...request, category: 'PRIVACY_REQUEST' })
+        .success,
+    ).toBe(true);
+    for (const other of [
+      { category: 'ACCOUNT' },
+      { category: 'APPEAL', appealCategory: 'SANCTION' },
+    ]) {
+      expect(
+        createSupportTicketRequestSchema.safeParse({ ...request, ...other }).success,
+        other.category,
+      ).toBe(false);
+    }
   });
 
   it('ticket message/reply/resolve/list/FAQ request schema를 고정한다', () => {

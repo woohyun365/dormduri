@@ -15,7 +15,8 @@ import {
  * and sets the columns they project to: the account state, the participation, the hidden text (OA-R12, IE). Of the other
  * member columns it reads only those the member lookup and the nickname check use. It writes the end time of a session and
  * appends the two records of that action (AU-R155). For the academic grant (PM-R51, PM-R52) it reads which seasons a member
- * registered in and writes the member's chances. It writes nothing else there.
+ * registered in and writes the member's chances. It replaces a nickname where the service shows it and appends the change
+ * (community-safety.md 닉네임 제재 특칙). It writes nothing else there.
  */
 describe('backoffice database boundary', () => {
   let sandbox: IntegrationSandbox;
@@ -45,7 +46,8 @@ describe('backoffice database boundary', () => {
     'SELECT "updatedAt" FROM "SupportTicket" LIMIT 1',
     'SELECT "optionalBlockResult" FROM "ReportCase" LIMIT 1',
     'SELECT "falseReportDisclaimerAcceptedAt" FROM "ReportCase" LIMIT 1',
-    'SELECT 1 FROM "SafetyRetentionRequest" LIMIT 1',
+    'SELECT "reportCaseId" FROM "SafetyRetentionRequest" LIMIT 1',
+    'SELECT "operatorAuditEventId" FROM "SafetyRetentionRequest" LIMIT 1',
     'SELECT 1 FROM "RegistrationBlock" LIMIT 1',
     'SELECT "clientMessageId" FROM "ConversationMessage" LIMIT 1',
     'SELECT "status" FROM "MatchRequest" LIMIT 1',
@@ -142,7 +144,7 @@ describe('backoffice database boundary', () => {
     }
   });
 
-  it('lets dormduri_backoffice read the member lookup columns and write no member table but those of a session end, an academic grant or a sanction', async () => {
+  it('lets dormduri_backoffice read the member lookup columns and write no member table but those of a session end, an academic grant, a nickname change or a sanction', async () => {
     const runtime = BACKOFFICE_LOGIN_USERS.runtime;
     for (const sql of MEMBER_READS) {
       await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
@@ -150,7 +152,7 @@ describe('backoffice database boundary', () => {
     for (const sql of [
       'UPDATE "UserAccount" SET "email" = "email"',
       'UPDATE "UserAccount" SET "deletedAt" = "deletedAt"',
-      'UPDATE "UserDisplayIdentity" SET "nickname" = "nickname"',
+      'UPDATE "UserDisplayIdentity" SET "userId" = "userId"',
       'UPDATE "LoginAttempt" SET "failureCount" = 0',
       'UPDATE "AuthSession" SET "expiresAt" = now()',
       'UPDATE "AuthSession" SET "sessionTokenHash" = NULL',
@@ -162,6 +164,44 @@ describe('backoffice database boundary', () => {
       'UPDATE "AccountChangeEvent" SET "type" = "type"',
       'INSERT INTO "AccountChangeEvent" ("id", "userId", "type", "actorType", "reason") VALUES (\'c\', \'u\', \'PASSWORD_CHANGED\', \'USER\', \'r\')',
       ...MEMBER_TABLES.map((table) => `DELETE FROM "${table}"`),
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
+    }
+  });
+
+  it('lets dormduri_backoffice replace a nickname where it is shown, and never change what was recorded of it', async () => {
+    const runtime = BACKOFFICE_LOGIN_USERS.runtime;
+    const userId = randomUUID();
+    await sandbox.admin.query(
+      `INSERT INTO "UserAccount" ("id", "email", "emailNormalized") VALUES ($1, 'nickname@example.test', 'nickname@example.test')`,
+      [userId],
+    );
+    const change = (auditEventId: string | null, measureId: string | null) =>
+      sandbox.asUser(
+        runtime,
+        `INSERT INTO "UserDisplayIdentityNicknameChangeEvent"
+           ("id", "userId", "source", "reason", "actorType", "operatorAuditEventId", "contentMeasureId", "previousNickname", "previousNicknameNormalized", "nextNickname", "nextNicknameNormalized", "seasonProfileSnapshotUpdated", "changedAt")
+         VALUES ($1, $2, 'POLICY_ENFORCEMENT', 'REPORT_REVIEW', 'ADMIN', $3, $4, 'a', 'a', 'b', 'b', false, now())`,
+        [randomUUID(), userId, auditEventId, measureId],
+      );
+    for (const sql of [
+      'UPDATE "UserDisplayIdentity" SET "nickname" = "nickname", "nicknameNormalized" = "nicknameNormalized", "nicknameChangedAt" = NULL, "updatedAt" = now()',
+      'UPDATE "SeasonParticipantProfile" SET "nicknameSnapshot" = \'n\', "nicknameNormalizedSnapshot" = \'n\', "updatedAt" = now()',
+      'UPDATE "SeasonParticipantProfileHistory" SET "nicknameSnapshot" = \'n\', "nicknameNormalizedSnapshot" = \'n\'',
+      'UPDATE "SeasonMatchHistoryEntry" SET "counterpartNicknameSnapshot" = "counterpartNicknameSnapshot", "updatedAt" = now()',
+    ]) {
+      await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
+    }
+    await expect(change(randomUUID(), randomUUID())).resolves.toBeDefined();
+    await expect(change(null, randomUUID())).rejects.toThrow(/_operator_check/u);
+    await expect(change(randomUUID(), null)).rejects.toThrow(/_operator_check/u);
+    for (const sql of [
+      'UPDATE "UserDisplayIdentityNicknameChangeEvent" SET "reason" = "reason"',
+      'DELETE FROM "UserDisplayIdentityNicknameChangeEvent"',
+      'DELETE FROM "UserDisplayIdentity"',
+      'INSERT INTO "SeasonMatchHistoryEntry" ("id") VALUES (\'m\')',
+      'DELETE FROM "SeasonMatchHistoryEntry"',
+      'UPDATE "SeasonMatchHistoryEntry" SET "counterpartParticipantId" = "counterpartParticipantId"',
     ]) {
       await expect(sandbox.asUser(runtime, sql), sql).rejects.toThrow(/permission denied/u);
     }
@@ -280,10 +320,12 @@ describe('backoffice database boundary', () => {
     }
   });
 
-  it('lets dormduri_backoffice append the records of a decision, and never change a sanction or delete a record', async () => {
+  it('lets dormduri_backoffice append the records of a decision and take a measure back, and never change what it was or delete a record', async () => {
     const runtime = BACKOFFICE_LOGIN_USERS.runtime;
     for (const sql of [
-      'UPDATE "ContentMeasure" SET "status" = "status", "closedAt" = "closedAt"',
+      'UPDATE "Sanction" SET "revokedAt" = "revokedAt", "revokeReason" = "revokeReason", "revokeAuditEventId" = "revokeAuditEventId", "replacedBySanctionId" = "replacedBySanctionId"',
+      'UPDATE "ContentMeasure" SET "status" = "status", "closedAt" = "closedAt", "restoreReason" = "restoreReason", "restoreAuditEventId" = "restoreAuditEventId"',
+      'SELECT "id", "kind", "targetUserId", "requestedAt", "skippedAt", "skipReason", "seasonEndDate" FROM "SafetyRetentionRequest" LIMIT 1',
       'UPDATE "ParticipantVisibilityHold" SET "releasedAt" = "releasedAt"',
       'UPDATE "SeasonParticipantProfile" SET "intro" = "intro", "introHiddenAt" = "introHiddenAt"',
       'UPDATE "MatchRequest" SET "note" = "note", "noteHiddenAt" = "noteHiddenAt"',
@@ -292,7 +334,10 @@ describe('backoffice database boundary', () => {
     }
     for (const sql of [
       'UPDATE "Sanction" SET "endsAt" = now()',
-      'UPDATE "Sanction" SET "revokedAt" = now()',
+      'UPDATE "Sanction" SET "startsAt" = now()',
+      'UPDATE "Sanction" SET "kind" = "kind"',
+      'UPDATE "Sanction" SET "targetUserId" = "targetUserId"',
+      'UPDATE "SafetyRetentionRequest" SET "skippedAt" = now()',
       'DELETE FROM "Sanction"',
       'UPDATE "ContentMeasure" SET "deletionDueAt" = now()',
       'DELETE FROM "ContentMeasure"',

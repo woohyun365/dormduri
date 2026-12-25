@@ -58,6 +58,19 @@ export {
   type MemberOverview,
 } from './member-detail.js';
 export {
+  changeOwnNickname,
+  enforceMemberNickname,
+  MemberNicknameChangeError,
+  parseNicknameValue,
+  readNicknameRestoration,
+  restoreMemberNickname,
+  toNicknameValue,
+  type MemberNicknameChangeClient,
+  type MemberNicknameChangeErrorCode,
+  type NicknameRestoration,
+  type NicknameValue,
+} from './member-nickname-change.js';
+export {
   readMemberNicknamePage,
   readMemberNicknames,
   type MemberNickname,
@@ -70,6 +83,7 @@ export {
   type MemberRestrictionClient,
   type MemberRestrictionWrite,
 } from './member-restriction.js';
+export { readMemberStanding, type MemberStanding } from './member-standing.js';
 export type { NewestFirst } from './newest-first.js';
 export {
   endMemberSessions,

@@ -513,6 +513,7 @@ describe('DB role grant table', () => {
       'Sanction,retention_worker,SELECT,id targetUserId kind endsAt revokedAt createdAt',
       'Sanction,retention_worker,DELETE,',
       'SafetyRetentionRequest,retention_worker,SELECT DELETE,',
+      'SafetyRetentionRequest,retention_worker,UPDATE,skippedAt skipReason seasonEndDate',
       'RegistrationBlock,retention_worker,SELECT INSERT DELETE,',
       'RegistrationBlock,retention_worker,UPDATE,reason sanctionId blockedUntil',
       'ContentMeasure,retention_worker,SELECT,id targetUserId status createdAt',
@@ -573,7 +574,8 @@ describe('DB role grant table', () => {
     // no profile, college or birth year of a season.
     // The report feature reads a report with the texts it names, moves its state, appends sanctions, content measures and
     // participation holds, sets the columns they project to (member state, hidden times, a text whose appeal time ran out)
-    // and asks the user API for the retained rows; it never deletes a record or changes a sanction.
+    // and asks the user API for the retained rows. It takes a sanction or a content measure back by its closing columns
+    // only and reads what became of a withdrawal it asked for; it never deletes a record or changes what a sanction was.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
@@ -585,11 +587,13 @@ describe('DB role grant table', () => {
       'ReportCase,backoffice_runtime,UPDATE,status reviewStartedAt closedAt resolution updatedAt',
       'ReportCaseEvent,backoffice_runtime,INSERT,',
       'Sanction,backoffice_runtime,SELECT INSERT,',
+      'Sanction,backoffice_runtime,UPDATE,revokedAt revokeReason revokeAuditEventId replacedBySanctionId',
+      'SafetyRetentionRequest,backoffice_runtime,SELECT,id kind targetUserId requestedAt skippedAt skipReason seasonEndDate',
       'SafetyRetentionRequest,backoffice_runtime,INSERT,',
       'ParticipantVisibilityHold,backoffice_runtime,SELECT INSERT,',
       'ParticipantVisibilityHold,backoffice_runtime,UPDATE,releasedAt',
       'ContentMeasure,backoffice_runtime,SELECT INSERT,',
-      'ContentMeasure,backoffice_runtime,UPDATE,status closedAt',
+      'ContentMeasure,backoffice_runtime,UPDATE,status closedAt restoreReason restoreAuditEventId',
       'SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt sourceFaqArticleId closedAt createdAt',
       'SupportTicket,backoffice_runtime,UPDATE,status statusChangedAt closedAt lastMessageAt updatedAt',
       'SupportTicketMessage,backoffice_runtime,SELECT INSERT,',
@@ -617,17 +621,21 @@ describe('DB role grant table', () => {
       'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType operatorAuditEventId createdAt',
       'AccountChangeEvent,backoffice_runtime,INSERT,id userId type actorType operatorAuditEventId createdAt',
       'UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized updatedAt',
+      'UserDisplayIdentity,backoffice_runtime,UPDATE,nickname nicknameNormalized nicknameChangedAt updatedAt',
       'UserAcademicIdentityChangeAllowance,backoffice_runtime,SELECT,userId collegeChangeRemaining birthYearCorrectionRemaining',
       'UserAcademicIdentityChangeAllowance,backoffice_runtime,INSERT,userId academicYear collegeChangeRemaining birthYearCorrectionRemaining resetReason createdAt updatedAt',
       'UserAcademicIdentityChangeAllowance,backoffice_runtime,UPDATE,collegeChangeRemaining birthYearCorrectionRemaining resetReason updatedAt',
-      'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType previousNickname nextNickname changedAt',
+      'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType operatorAuditEventId previousNickname previousNicknameNormalized nextNickname nextNicknameNormalized changedAt',
+      'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,INSERT,id userId source reason actorType operatorAuditEventId contentMeasureId previousNickname previousNicknameNormalized nextNickname nextNicknameNormalized seasonProfileSnapshotUpdated changedAt createdAt',
       'UserAcademicIdentityChangeEvent,backoffice_runtime,SELECT,id userId source actorType changedAt',
       'SeasonParticipant,backoffice_runtime,SELECT,id userId seasonId hiddenByAdminAt deactivatedAt',
       'SeasonParticipant,backoffice_runtime,UPDATE,hiddenByAdminAt hiddenReasonCode deactivatedAt updatedAt',
-      'SeasonParticipantProfile,backoffice_runtime,SELECT,participantId intro introHiddenAt',
-      'SeasonParticipantProfile,backoffice_runtime,UPDATE,intro introHiddenAt updatedAt',
-      'SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId intro introHiddenAt retainedVaultObjectId redactedAt source',
-      'SeasonParticipantProfileHistory,backoffice_runtime,UPDATE,intro introHiddenAt',
+      'SeasonParticipantProfile,backoffice_runtime,SELECT,participantId nicknameNormalizedSnapshot intro introHiddenAt',
+      'SeasonParticipantProfile,backoffice_runtime,UPDATE,nicknameSnapshot nicknameNormalizedSnapshot intro introHiddenAt updatedAt',
+      'SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId seasonId nicknameNormalizedSnapshot intro introHiddenAt retainedVaultObjectId redactedAt source',
+      'SeasonParticipantProfileHistory,backoffice_runtime,UPDATE,nicknameSnapshot nicknameNormalizedSnapshot intro introHiddenAt',
+      'SeasonMatchHistoryEntry,backoffice_runtime,SELECT,id counterpartParticipantId counterpartNicknameSnapshot',
+      'SeasonMatchHistoryEntry,backoffice_runtime,UPDATE,counterpartNicknameSnapshot updatedAt',
       'ConversationMessage,backoffice_runtime,SELECT,id threadId senderParticipantId body bodyState bodyRetainedAt bodyDisposedAt sentAt deletedAt',
       'LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUntil lastFailedAt',
       'VerificationCode,backoffice_runtime,SELECT,id subjectKey purpose issuedAt',

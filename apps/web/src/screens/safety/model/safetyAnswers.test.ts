@@ -71,6 +71,27 @@ describe('the answers as the safety pages draw them', () => {
     });
   });
 
+  it.each([['REVOKED'], ['REPLACED'], ['RESTORED'], [undefined]] as const)(
+    'keeps how an operator took a measure back (%s)',
+    (closure) => {
+      const notice = {
+        id: 'sanction.e2',
+        actionType: 'SUSPENSION',
+        reasonCategory: 'THREAT',
+        status: 'ENDED',
+        seasonLabel: null,
+        scopeLabel: '서비스 전체',
+        policyBasisSummary: '근거',
+        effectiveFrom: '2026-12-10T03:00:00.000Z',
+        effectiveUntil: '2026-12-11T03:00:00.000Z',
+        createdAt: '2026-12-10T03:00:00.000Z',
+        appeal: null,
+        closure,
+      } as const;
+      expect(toMeasureDetail(notice, now)).toMatchObject({ active: false, closure });
+    },
+  );
+
   it('draws a block of a member who can no longer be seen without a name', () => {
     const block = {
       id: 'b1',
@@ -90,8 +111,8 @@ describe('the answers as the safety pages draw them', () => {
 });
 
 describe('the measures', () => {
-  // The six names the sanction ledger writes (Owner RP8-Q3).
-  it('names the six kinds the service writes', () => {
+  // The names of what the sanction ledger writes (Owner RP8-Q3) and of a replaced nickname.
+  it('names the seven kinds the service writes', () => {
     expect({
       FEEDBACK: measureLabels.FEEDBACK,
       WARNING: measureLabels.WARNING,
@@ -99,6 +120,7 @@ describe('the measures', () => {
       SUSPENSION: measureLabels.SUSPENSION,
       PERMANENT_BAN: measureLabels.PERMANENT_BAN,
       CONTENT_HIDDEN: measureLabels.CONTENT_HIDDEN,
+      NICKNAME_REPLACED: measureLabels.NICKNAME_REPLACED,
     }).toEqual({
       FEEDBACK: '프로필 확인 안내',
       WARNING: '경고',
@@ -106,15 +128,14 @@ describe('the measures', () => {
       SUSPENSION: '이용 정지',
       PERMANENT_BAN: '영구 이용 정지',
       CONTENT_HIDDEN: '글 가림',
+      NICKNAME_REPLACED: '닉네임 변경',
     });
   });
 
-  it('appeals hidden content as a temporary restriction and every other kind as a sanction', () => {
-    for (const action of enforcementActionTypeSchema.options) {
-      expect([action, measureAppealKind(action)]).toEqual([
-        action,
-        action === 'CONTENT_HIDDEN' ? 'TEMPORARY_RESTRICTION' : 'SANCTION',
-      ]);
-    }
+  it('appeals hidden content and a replaced nickname as temporary restrictions, every other kind as a sanction', () => {
+    const temporary = enforcementActionTypeSchema.options.filter(
+      (action) => measureAppealKind(action) === 'TEMPORARY_RESTRICTION',
+    );
+    expect(temporary.sort()).toEqual(['CONTENT_HIDDEN', 'NICKNAME_REPLACED']);
   });
 });

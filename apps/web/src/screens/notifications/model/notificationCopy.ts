@@ -1,3 +1,4 @@
+import type { RestoredNickname } from '@repo/notifications-contract';
 import { loadCopy } from '../../ui/model/loadCopy';
 import type { NotificationRow, NotificationRowKind } from './notificationRows';
 
@@ -47,9 +48,19 @@ export const notificationKindLines: Record<NotificationRowKind, string> = {
   REPORT_RECEIVED: '신고가 접수됐어요',
   REPORT_RESOLVED: '신고 검토가 끝났어요',
   ENFORCEMENT_APPLIED: '운영 정책에 따른 조치를 확인해 주세요',
+  ENFORCEMENT_LIFTED: '운영팀이 조치를 취소했어요',
+  NICKNAME_ENFORCED: '운영 정책에 따라 닉네임을 바꿨어요',
+  NICKNAME_RESTORED: '운영팀이 닉네임 변경을 취소했어요',
   PROFILE_FEEDBACK: '프로필을 한 번 확인해 주세요',
   CHAT_THREAD_CREATED: '새 대화가 시작됐어요',
   UNKNOWN: '새 소식이 있어요',
+};
+
+/** Under the line of a nickname change taken back: which nickname the member has now. */
+export const restoredNicknameLines: Record<RestoredNickname, string> = {
+  RESTORED: '원래 닉네임으로 되돌렸어요',
+  KEPT_MEMBER_CHOICE: '그사이 닉네임이 바뀌어 지금 닉네임을 그대로 두었어요',
+  KEPT_ORIGINAL_TAKEN: '원래 닉네임을 다른 회원이 쓰고 있어 지금 닉네임을 그대로 두었어요',
 };
 
 /** The last line of a row: who sent it and when. */

@@ -23,6 +23,7 @@ export const activeCaseOperator: ActiveSession = {
       'admin:user:read',
       'admin:user:session-end',
       'admin:user:academic-grant',
+      'admin:user:nickname-enforce',
       'admin:moderation:term-write',
       'admin:moderation:nickname-review',
     ],

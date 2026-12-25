@@ -12,6 +12,9 @@ export const notificationKindSchema = z.enum([
   'REPORT_RECEIVED',
   'REPORT_RESOLVED',
   'ENFORCEMENT_APPLIED',
+  'ENFORCEMENT_LIFTED',
+  'NICKNAME_ENFORCED',
+  'NICKNAME_RESTORED',
   'PROFILE_FEEDBACK',
   'CHAT_THREAD_CREATED',
 ]);
@@ -33,6 +36,9 @@ export const NOTIFICATION_TARGET_TYPE_BY_KIND = {
   REPORT_RECEIVED: 'REPORT',
   REPORT_RESOLVED: 'REPORT',
   ENFORCEMENT_APPLIED: 'ENFORCEMENT',
+  ENFORCEMENT_LIFTED: 'ENFORCEMENT',
+  NICKNAME_ENFORCED: 'ENFORCEMENT',
+  NICKNAME_RESTORED: 'ENFORCEMENT',
   PROFILE_FEEDBACK: 'ENFORCEMENT',
   CHAT_THREAD_CREATED: 'CHAT_THREAD',
 } as const satisfies Record<NotificationKind, NotificationTargetType>;
@@ -46,6 +52,19 @@ export const notifiedEnforcementSchema = z.enum([
   'CONTENT_HIDDEN',
 ]);
 export type NotifiedEnforcement = z.infer<typeof notifiedEnforcementSchema>;
+
+// The measures an operator can take back. The feedback, which PROFILE_FEEDBACK tells of, is one of them.
+export const liftedEnforcementSchema = z.enum(['FEEDBACK', ...notifiedEnforcementSchema.options]);
+export type LiftedEnforcement = z.infer<typeof liftedEnforcementSchema>;
+
+// Whether the nickname went back with the measure: it stays when the member chose another one or when another member uses
+// the original one now.
+export const restoredNicknameSchema = z.enum([
+  'RESTORED',
+  'KEPT_MEMBER_CHOICE',
+  'KEPT_ORIGINAL_TAKEN',
+]);
+export type RestoredNickname = z.infer<typeof restoredNicknameSchema>;
 
 // The reason category of a measure stays a string for the same reason as the ticket category below.
 const enforcementReasonCategorySchema = z.string().trim().min(1).max(64);
@@ -83,6 +102,24 @@ export const notificationPayloadSchemaByKind = {
   ENFORCEMENT_APPLIED: z.strictObject({
     enforcement: notifiedEnforcementSchema,
     reason: enforcementReasonCategorySchema,
+    occurredAt: isoDateTimeStringSchema,
+  }),
+  // An operator took the measure back or showed the hidden text again. Neither why nor the report. `accountReopened`: the
+  // account was restricted before and is not now.
+  ENFORCEMENT_LIFTED: z.strictObject({
+    enforcement: liftedEnforcementSchema,
+    accountReopened: z.boolean(),
+    occurredAt: isoDateTimeStringSchema,
+  }),
+  // An operator replaced the nickname with a temporary one. A kind of its own, not a value of ENFORCEMENT_APPLIED: a Web
+  // built before it shows a kind it does not know as a general notification. Neither nickname is in the payload.
+  NICKNAME_ENFORCED: z.strictObject({
+    reason: enforcementReasonCategorySchema,
+    occurredAt: isoDateTimeStringSchema,
+  }),
+  // An operator took that back.
+  NICKNAME_RESTORED: z.strictObject({
+    nickname: restoredNicknameSchema,
     occurredAt: isoDateTimeStringSchema,
   }),
   PROFILE_FEEDBACK: z.strictObject({
@@ -168,6 +205,24 @@ export const notificationSchema = z.discriminatedUnion('kind', [
     'ENFORCEMENT_APPLIED',
     NOTIFICATION_TARGET_TYPE_BY_KIND.ENFORCEMENT_APPLIED,
     notificationPayloadSchemaByKind.ENFORCEMENT_APPLIED,
+    z.null(),
+  ),
+  sentNotificationSchema(
+    'ENFORCEMENT_LIFTED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.ENFORCEMENT_LIFTED,
+    notificationPayloadSchemaByKind.ENFORCEMENT_LIFTED,
+    z.null(),
+  ),
+  sentNotificationSchema(
+    'NICKNAME_ENFORCED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.NICKNAME_ENFORCED,
+    notificationPayloadSchemaByKind.NICKNAME_ENFORCED,
+    z.null(),
+  ),
+  sentNotificationSchema(
+    'NICKNAME_RESTORED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.NICKNAME_RESTORED,
+    notificationPayloadSchemaByKind.NICKNAME_RESTORED,
     z.null(),
   ),
   sentNotificationSchema(

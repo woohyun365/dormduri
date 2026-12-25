@@ -3,7 +3,8 @@ import { memberAppealTicketSchema } from './appeal.js';
 import { isoDateTimeStringSchema } from './date.js';
 import { recordSeasonScopeSchema, refuseSeasonIdWithSeasonScope } from './season.js';
 
-// The five sanction kinds map to the value of the same name, and a content measure maps to CONTENT_HIDDEN.
+// The five sanction kinds map to the value of the same name. A content measure maps to NICKNAME_REPLACED when it replaced
+// the nickname and to CONTENT_HIDDEN when it hid a text.
 export const enforcementActionTypeSchema = z.enum([
   'FEEDBACK',
   'WARNING',
@@ -11,6 +12,7 @@ export const enforcementActionTypeSchema = z.enum([
   'SUSPENSION',
   'PERMANENT_BAN',
   'CONTENT_HIDDEN',
+  'NICKNAME_REPLACED',
 ]);
 export const EnforcementActionType = enforcementActionTypeSchema.enum;
 
@@ -32,6 +34,12 @@ export const EnforcementReasonCategory = enforcementReasonCategorySchema.enum;
 export const enforcementNoticeStatusSchema = z.enum(['ACTIVE', 'ENDED']);
 export const EnforcementNoticeStatus = enforcementNoticeStatusSchema.enum;
 
+/**
+ * How an operator took a measure back: revoked, replaced by another one, or a hidden text shown again. A measure in
+ * force or one that ran its course has none.
+ */
+export const enforcementClosureSchema = z.enum(['REVOKED', 'REPLACED', 'RESTORED']);
+
 const enforcementCursorSchema = z.string().trim().min(1).max(512);
 
 export const listEnforcementNoticesQuerySchema = z
@@ -49,6 +57,7 @@ export const enforcementNoticeSchema = z.strictObject({
   actionType: enforcementActionTypeSchema,
   reasonCategory: enforcementReasonCategorySchema,
   status: enforcementNoticeStatusSchema,
+  closure: enforcementClosureSchema.optional(),
   seasonLabel: z.string().trim().min(1).max(80).nullable(),
   scopeLabel: z.string().trim().min(1).max(120),
   policyBasisSummary: z.string().trim().min(1).max(240),
@@ -80,6 +89,7 @@ export const enforcementNoticeDetailResponseSchema = z.strictObject({
 export type EnforcementActionType = z.infer<typeof enforcementActionTypeSchema>;
 export type EnforcementReasonCategory = z.infer<typeof enforcementReasonCategorySchema>;
 export type EnforcementNoticeStatus = z.infer<typeof enforcementNoticeStatusSchema>;
+export type EnforcementClosure = z.infer<typeof enforcementClosureSchema>;
 export type ListEnforcementNoticesQuery = z.infer<typeof listEnforcementNoticesQuerySchema>;
 export type EnforcementNotice = z.infer<typeof enforcementNoticeSchema>;
 export type EnforcementNoticeListResponse = z.infer<typeof enforcementNoticeListResponseSchema>;

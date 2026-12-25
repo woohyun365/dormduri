@@ -7,7 +7,7 @@ import {
 import { parseRequestBody } from '../../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../../platform/http/zod-request.pipe.js';
 import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
-import { Public } from '../access/auth-access.decorator.js';
+import { Public } from '../../platform/security/access/auth-access.decorator.js';
 
 /**
  * Failed realtime connections the browser reports through the Web BFF (D-RT14): a blocked websocket never reaches the

@@ -40,8 +40,9 @@ export async function evaluateSessionReconsent(
 }
 
 /**
- * Clears the reconsent mark of every session of the member. The legal reconsent command calls it in the
- * transaction whose consent left nothing pending, so no session stays behind the gate after consent.
+ * Clears the reconsent mark of every session of the member. The legal reconsent command reaches it through the
+ * completion port, in the transaction whose consent left nothing pending, so no session stays behind the gate after
+ * consent.
  */
 export function clearSessionReconsentMarks(
   client: Pick<Prisma.TransactionClient, 'authSession'>,

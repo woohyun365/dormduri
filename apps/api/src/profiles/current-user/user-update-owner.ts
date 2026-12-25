@@ -4,12 +4,15 @@ import type {
   UpdateCurrentUserAcademicIdentityMutationResult,
   UpdateCurrentUserDisplayIdentityMutationResult,
 } from '@repo/account-contract';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { CurrentUserViewService } from './current-user-view.service.js';
 import { currentUserErrors } from '../errors/current-user.errors.js';
 import { createUpdateAcademicIdentityCommand } from '../identity/academic/update-academic-identity.command.js';
-import { createUpdateDisplayIdentityCommand } from '../identity/display/update-display-identity.command.js';
+import {
+  createUpdateDisplayIdentityCommand,
+  type UpdateDisplayIdentityCommandDeps,
+} from '../identity/display/update-display-identity.command.js';
 import type { IdentityEditLockPort } from '../ports/identity-edit-lock.port.js';
 import type { DisplayIdentityNicknamePolicyService } from '../identity/display/display-identity-nickname-policy.service.js';
 import {
@@ -40,6 +43,7 @@ interface UserUpdateOwnerDeps {
   prisma: PrismaService;
   identityEditLock: IdentityEditLockPort;
   nicknamePolicy: DisplayIdentityNicknamePolicyService;
+  replacedNickname: UpdateDisplayIdentityCommandDeps['replacedNickname'];
   currentUserViewService: CurrentUserViewService;
 }
 
@@ -47,6 +51,7 @@ export function createUserUpdateOwner(deps: UserUpdateOwnerDeps) {
   const displayIdentityCommand = createUpdateDisplayIdentityCommand({
     identityEditLock: deps.identityEditLock,
     nicknamePolicy: deps.nicknamePolicy,
+    replacedNickname: deps.replacedNickname,
   });
   const academicIdentityCommand = createUpdateAcademicIdentityCommand({
     identityEditLock: deps.identityEditLock,

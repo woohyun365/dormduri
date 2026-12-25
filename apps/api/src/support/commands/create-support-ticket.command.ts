@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { CreateSupportTicketRequest, CreateSupportTicketResponse } from '@repo/shared/support';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import {
+  isEnforcementAppealCategory,
+  type CreateSupportTicketRequest,
+  type CreateSupportTicketResponse,
+} from '@repo/shared/support';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { SupportNotificationService } from '../notifications/support-notification.service.js';
@@ -25,6 +29,7 @@ export class CreateSupportTicketCommand {
     authUser: AuthenticatedUserContext;
     request: CreateSupportTicketRequest;
   }): Promise<CreateSupportTicketResponse> {
+    assertCategoryOpenToActor(input.authUser, input.request);
     const now = await this.prisma.getDatabaseNow();
     const ticket = await this.prisma.runSerializableTransaction(async (tx) => {
       await this.assertWithinRateLimit({ tx, authUser: input.authUser, now });
@@ -33,7 +38,7 @@ export class CreateSupportTicketCommand {
         authUser: input.authUser,
         request: input.request,
       });
-      await this.assertEnforcementAppealRelatedEntity({
+      await this.assertFirstAppealOfOwnedMeasure({
         tx,
         authUser: input.authUser,
         request: input.request,
@@ -123,27 +128,48 @@ export class CreateSupportTicketCommand {
     }
   }
 
-  private async assertEnforcementAppealRelatedEntity(input: {
+  // A measure takes one appeal (IE-R9). The read and the INSERT meet in the same Serializable transaction as the ticket
+  // limit above, so of two appeals sent at once one fails to serialize, runs again and finds the other.
+  private async assertFirstAppealOfOwnedMeasure(input: {
     tx: Prisma.TransactionClient;
     authUser: AuthenticatedUserContext;
     request: CreateSupportTicketRequest;
   }): Promise<void> {
     if (
       input.request.category !== 'APPEAL' ||
-      (input.request.appealCategory !== 'SANCTION' &&
-        input.request.appealCategory !== 'TEMPORARY_RESTRICTION') ||
-      !input.request.relatedEntityId
+      !isEnforcementAppealCategory(input.request.appealCategory)
     ) {
       return;
     }
 
-    const notice = await this.repository.findOwnedEnforcementNotice({
+    if (!input.request.relatedEntityId) {
+      throw supportErrors.relatedEnforcementNoticeRequired();
+    }
+
+    const measure = {
       client: input.tx,
       enforcementNoticeId: input.request.relatedEntityId,
       requesterUserId: input.authUser.id,
-    });
-    if (!notice) {
+    };
+    if (!(await this.repository.findOwnedEnforcementNotice(measure))) {
       throw supportErrors.relatedEnforcementNoticeNotFound();
     }
+    if (await this.repository.findEnforcementAppeal(measure)) {
+      throw supportErrors.appealAlreadySubmitted();
+    }
+  }
+}
+
+/** While suspended or banned a member opens only appeals and privacy requests; tickets they have stay usable (SC-R7). */
+function assertCategoryOpenToActor(
+  authUser: AuthenticatedUserContext,
+  request: CreateSupportTicketRequest,
+): void {
+  if (
+    authUser.restriction &&
+    request.category !== 'APPEAL' &&
+    request.category !== 'PRIVACY_REQUEST'
+  ) {
+    throw supportErrors.ticketCategoryRestricted();
   }
 }

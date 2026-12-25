@@ -11,8 +11,9 @@ export interface CloseIdleSupportTicketsResult {
 }
 
 /**
- * Closes tickets that waited 14 days for the member (docs/policies/support-communication.md SC-R2). No notification:
- * the member sees the state in their tickets (docs/policies/notification-inbox.md NI-R13).
+ * Closes tickets that waited 14 days for the member, except an appeal that waits for the member's answer
+ * (docs/policies/support-communication.md SC-R2). No notification: the member sees the state in their tickets
+ * (docs/policies/notification-inbox.md NI-R13).
  */
 @Injectable()
 export class CloseIdleSupportTicketsCommand {

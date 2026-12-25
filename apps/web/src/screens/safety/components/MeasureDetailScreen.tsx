@@ -5,9 +5,10 @@ import { LoadStatus, StatusBadge } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { appealPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
+import { ActivityPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { measureAppealKind } from '../model/safetyAnswers';
 import {
+  closureLine,
   measureDetailCopy,
   measureLabels,
   measureReasonLabels,
@@ -15,7 +16,7 @@ import {
 } from '../model/safetyCopy';
 import type { MeasureDetail, RecordRead } from '../model/safetyRows';
 import { AppealPart, Facts, RecordMissing } from './RecordParts';
-import { measurePeriod } from './RecordsScreen';
+import { measurePeriod, measureState } from './RecordsScreen';
 
 // One measure on the member (/account/records/measures/[id], Owner OUX-Q27), where its row and its notification open.
 // It shows what the measure limits, why, for how long and the policy it rests on, and nothing of the reporter, the
@@ -25,11 +26,14 @@ import { measurePeriod } from './RecordsScreen';
 export function MeasureDetailScreen({
   measure,
   unreadCount,
+  restricted,
   onRetry,
   palette = 'auto',
 }: {
   measure: RecordRead<MeasureDetail>;
   unreadCount: number;
+  /** The bar of a suspended or banned member, whose page keeps to the restriction's frame. */
+  restricted?: RestrictedBar;
   onRetry?: () => void;
   palette?: AuthPalette;
 }) {
@@ -38,7 +42,7 @@ export function MeasureDetailScreen({
   return (
     <ActivityPage
       current="records"
-      viewer={{ signedIn: true, unreadCount }}
+      viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
       back={{ href: serviceRoute(servicePaths.records), label: copy.back }}
       palette={palette}
@@ -53,7 +57,7 @@ export function MeasureDetailScreen({
         detail ? (
           <span className="flex flex-wrap items-center gap-2">
             <StatusBadge tone={detail.active ? 'caution' : 'neutral'}>
-              {detail.active ? recordsCopy.active : recordsCopy.over}
+              {measureState(detail)}
             </StatusBadge>
             <span>{measurePeriod(detail)}</span>
           </span>
@@ -78,6 +82,9 @@ function Parts({ measure }: { measure: MeasureDetail }) {
       <PageSection title={copy.content}>
         <Facts
           facts={[
+            ...(measure.closure
+              ? [{ label: copy.closure, value: closureLine(measure.action, measure.closure) }]
+              : []),
             { label: copy.reason, value: measureReasonLabels[measure.reason] },
             { label: copy.scope, value: measure.scopeLabel },
             { label: copy.period, value: measurePeriod(measure) },
@@ -86,12 +93,14 @@ function Parts({ measure }: { measure: MeasureDetail }) {
           ]}
         />
       </PageSection>
-      <AppealPart
-        appeal={measure.appeal}
-        hint={copy.appeal.hint}
-        action={copy.appeal.action}
-        href={appealPath(measure.id, measureAppealKind(measure.action))}
-      />
+      {measure.closure && !measure.appeal ? null : (
+        <AppealPart
+          appeal={measure.appeal}
+          hint={copy.appeal.hint}
+          action={copy.appeal.action}
+          href={appealPath(measure.id, measureAppealKind(measure.action))}
+        />
+      )}
     </>
   );
 }

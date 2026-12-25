@@ -179,7 +179,7 @@ sed -i '/AUTH_SIGNUP_MODE:/d' "$(sed -n 's/^fragment=//p' "${api_state}/current"
 rollback rollback 1
 rollback rollback-without-previous 2
 deploy deploy-and-current-failure-stops-api 5 "BAD_UP=$(pair 5) $(pair 1)"
-rm -rf "${api_state}" "${secrets}" /opt/dormduri/releases/api /tmp/running_api
+rm -rf "${api_state}" "${secrets}" /opt/dormduri/releases/api /tmp/running_api /tmp/containers
 install_tools
 deploy first-deploy-failure-stops-api 6 BAD_UP="$(pair 6)"
 deploy deploy-after-failure 7
@@ -198,7 +198,7 @@ maintenance legacy-web-allows-maintenance 8
 printf 'recordFormat=2\nrelease=web-recorded\nweb=%s\ningress=%s\nfragment=%s\n' "$(pair a)" "$(pair b)" \
   /opt/dormduri/releases/web/web-recorded/compose.yml >"${state}/current"
 rm -rf "${api_state}" "${secrets}" /opt/dormduri/releases/api /opt/dormduri/observability /opt/dormduri/secrets/observability \
-  /tmp/running_api /tmp/running_obs
+  /tmp/running_api /tmp/containers /tmp/running_obs
 install_tools
 deploy obs-first-deploy 1
 deploy obs-config-change 2 "$(obs d)"

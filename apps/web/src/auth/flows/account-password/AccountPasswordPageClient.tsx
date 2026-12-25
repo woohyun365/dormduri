@@ -32,7 +32,12 @@ import {
   type PasswordChangeMode,
   type PasswordChangeSubmitState,
 } from '@/screens/account/password';
-import { loginPathFor, reconsentPathFor, type SubmitFailure } from '@/screens/auth';
+import {
+  loginPathFor,
+  reconsentPathFor,
+  RESTRICTED_PATH,
+  type SubmitFailure,
+} from '@/screens/auth';
 import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 
 const PATH = accountPaths.password;
@@ -68,13 +73,21 @@ export default function AccountPasswordPageClient() {
   // Whether a change went to the service: leaving after one is not leaving before the submit (D-PO7).
   const submittedRef = useRef(false);
 
-  // A refusal of the code step that is not the code's own: the session ended or owes reconsent.
+  // The refusals that send the member to another page: the session owes reconsent, or the account was suspended or
+  // banned.
+  const sentAway = (
+    failed: PasswordChangeFailure,
+  ): failed is { readonly kind: 'reconsent' } | { readonly kind: 'restricted' } => {
+    if (failed.kind === 'reconsent') router.replace(reconsentPathFor(PATH) as Route);
+    else if (failed.kind === 'restricted') router.replace(RESTRICTED_PATH as Route);
+    else return false;
+    return true;
+  };
+
+  // A refusal of the code step that is not the code's own: the session ended or the member is sent away.
   const leftTheStep = (refusal: Exclude<AccountResult<null>, { ok: true }>): boolean => {
     const mapped = mapPasswordChangeRefusal(refusal);
-    if (mapped.kind === 'reconsent') {
-      router.replace(reconsentPathFor(PATH) as Route);
-      return true;
-    }
+    if (sentAway(mapped)) return true;
     if (mapped.kind === 'reauthenticate') {
       setReauthenticate(true);
       askFocus('reauthenticate');
@@ -184,9 +197,8 @@ export default function AccountPasswordPageClient() {
       return;
     }
     setSubmit('idle');
-    if (failed.kind === 'reconsent') {
-      router.replace(reconsentPathFor(PATH) as Route);
-    } else if (failed.kind === 'reauthenticate') {
+    if (sentAway(failed)) return;
+    if (failed.kind === 'reauthenticate') {
       setReauthenticate(true);
       askFocus('reauthenticate');
     } else if (failed.kind === 'restart') {

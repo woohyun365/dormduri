@@ -25,14 +25,6 @@ export function buildDeletedEmail(retained: RetainedDeletionIdentity) {
   return `deleted+${retained.anonymizedActorKey}@deleted.local`;
 }
 
-export function buildAccountDeletionDisplayAuditMetadata() {
-  return {
-    schemaVersion: 1,
-    priority: 'ACCOUNT_DELETION_TOMBSTONE_OVERRIDES_DISPLAY_IDENTITY',
-    requestedBy: 'USER',
-  };
-}
-
 export function buildSeasonParticipantProfileDeidentificationData(
   retained: RetainedDeletionIdentity,
 ) {

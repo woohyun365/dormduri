@@ -75,7 +75,9 @@ export function FaqScreen({
           )}
         </>
       )}
-      <WaysToWrite form={{ href: write, signedIn: viewer.signedIn }} mail={!viewer.signedIn} />
+      {viewer.signedIn && viewer.restricted ? null : (
+        <WaysToWrite form={{ href: write, signedIn: viewer.signedIn }} mail={!viewer.signedIn} />
+      )}
     </ActivityPage>
   );
 }

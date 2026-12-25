@@ -11,6 +11,8 @@
 - `CurrentSeasonParticipationViewQuery`: current-user response의 season participation segment를 만든다.
 - `SeasonIdentityEditLock`: 등록을 마친 참가자의 닉네임·학업 정보 잠금 판정이다. profiles가 정한 `profiles/ports/identity-edit-lock.port.ts`에
   구현으로 등록하므로 profiles의 닉네임·학업 정보 수정 code는 이 module을 import하지 않는다. 받은 transaction client로 참가자를 읽는다.
+- `AccountDeletionSeasonQuery`: 탈퇴가 묻는 지금 시즌과 그 시즌의 참여다. account-lifecycle의 port에 구현으로 등록하므로 탈퇴 code는 이 module과
+  seasons를 import하지 않는다.
 - `CurrentSeasonParticipantContextGuard`: route-level current-season participant context를 준비한다.
 - `capabilities/index.ts`, `policies/index.ts`, `public-target-policy/index.ts`: 외부 domain이 사용할 수 있는 pure policy/capability barrel이다.
 - Registration readiness는 `identity/account-identity-invariant.ts` pure vocabulary와 `identity/account-identity-invariant.error.ts` HTTP adapter를 소비한다. Users route error namespace를 import하지 않는다.
@@ -23,12 +25,13 @@
 - `profile-draft/`: current season profile draft read/write command, mapper, completeness/write-lock policy.
 - `dormitory-selection/`: selectable dormitory query, selection update command, readiness evaluator, mapper, selection write-lock policy.
 - `registration/`: finalize registration command, readiness evaluator, profile history mapper, registration policy.
-- `deregistration/`: deregister command and deregistration fail-closed policy.
+- `deregistration/`: deregister command and deregistration fail-closed policy. 이용이 제한된 회원의 탈퇴 앞에서 운영자 대신 철회하는 진입점(`deregisterRestrictedMember`)도 여기 있다. 회원용 철회와 조건·쓰기를 함께 쓰고, 같은 transaction에서 계정이 아직 제한됐는지 다시 확인하며, lifecycle event의 행위자를 운영자로 남긴다.
 - `participants/`: participant record select/mapper/container command/source policy.
 - `public-targets/`: public target read snapshot query.
 - `public-target-policy/`: public exposure/relation/action/result pure policy. DB query를 넣지 않는다.
 - `capabilities/`: current-user capability input/mapper/policy.
 - `identity-lock/`: profiles의 identity 수정 잠금 port 구현과 등록.
+- `account-deletion/`: 탈퇴의 시즌 port 구현과, 그 구현과 `retention/`의 제재 참여 조회를 account-lifecycle의 port에 넣는 등록.
 - `policies/`: participant status/selection/identity lock pure policy barrel.
 - `lifecycle/`: lifecycle event writer/repository/types and current-season participant backfill command.
 - `lifestyle/`: season participant lifestyle persistence mapper.

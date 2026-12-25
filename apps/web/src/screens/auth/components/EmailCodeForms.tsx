@@ -90,7 +90,8 @@ export function EmailRequestForm({
 }
 
 // What to do when the mail does not come: the spam folder and the address, another code after the wait, and
-// why an address may get none. It says the last one of any address, as the screen does not know (AU-R39, AU-R64).
+// why an address may get none. It says the last one of any address, as the screen does not know (AU-R39, AU-R64,
+// AU-R160).
 export function DeliveryHelp({
   accountLine,
   onReenterEmail,

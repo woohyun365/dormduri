@@ -12,6 +12,7 @@ import {
   GLOBAL_NOTICE_CACHE_TTL_MS,
   GlobalNoticeCache,
 } from '../../../src/notices/cache/global-notice.cache.js';
+import { WITHDRAWN_NOTICE_RECORD_MS } from '../../../src/notices/queries/global-notice-dismissal.query.js';
 import { GlobalNoticeRepository } from '../../../src/notices/repositories/global-notice.repository.js';
 import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
 import { resolveIntegrationDatabaseRoleMode } from '../_support/integration-db-roles.js';
@@ -338,7 +339,29 @@ describe('Notices integration', () => {
     expect(await dismissedIds(tokenB)).toEqual(['both', 'only-b']);
   });
 
-  it('보이지 않는 공지와 없는 공지는 닫을 수 없고 같은 404를 받으며, 닫은 뒤 내린 공지는 기록 읽기에서 빠진다', async () => {
+  it('닫은 공지를 내려도 앞서 읽은 띠에 남은 동안은 닫기 기록에 있고 그 뒤에 빠진다', async () => {
+    const clock = await stopClocks();
+    const [tokenA, tokenB] = [await signIn('user-a'), await signInMember('user-b')];
+    await seedNotice('closed', new Date(clock.start.getTime() - HOUR_MS));
+    expect(await bannerIds()).toEqual(['closed']);
+    await dismiss(tokenA, 'closed').expect(204);
+
+    await admin.globalNotice.update({
+      where: { id: 'closed' },
+      data: { status: 'WITHDRAWN', withdrawnAt: clock.start },
+    });
+    clock.elapsedMs = GLOBAL_NOTICE_CACHE_TTL_MS - 1;
+    expect(await bannerIds()).toEqual(['closed']);
+    expect(await dismissedIds(tokenA)).toEqual(['closed']);
+    expect(await dismissedIds(tokenB)).toEqual([]);
+
+    clock.elapsedMs = WITHDRAWN_NOTICE_RECORD_MS;
+    expect(await bannerIds()).toEqual([]);
+    expect(await dismissedIds(tokenA)).toEqual([]);
+    expect(await admin.noticeDismissal.count()).toBe(1);
+  });
+
+  it('보이지 않는 공지와 없는 공지는 닫을 수 없고 같은 404를 받으며, 공지를 지우면 닫기 기록도 지워진다', async () => {
     const token = await signIn('user-a');
     const start = await suite.prisma.getDatabaseNow();
     const past = new Date(start.getTime() - HOUR_MS);
@@ -355,11 +378,6 @@ describe('Notices integration', () => {
     expect(await admin.noticeDismissal.count()).toBe(0);
 
     await dismiss(token, 'shown').expect(204);
-    await admin.globalNotice.update({
-      where: { id: 'shown' },
-      data: { status: 'WITHDRAWN', withdrawnAt: start },
-    });
-    expect(await dismissedIds(token)).toEqual([]);
     expect(await admin.noticeDismissal.count()).toBe(1);
     await admin.globalNotice.delete({ where: { id: 'shown' } });
     expect(await admin.noticeDismissal.count()).toBe(0);

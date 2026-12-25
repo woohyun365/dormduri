@@ -6,7 +6,7 @@ import { LOGIN_LOCKOUT_SECONDS, type LoginResponse } from '@repo/account-contrac
 import { useAuthCountdown } from '@/auth/hooks';
 import { watchJourneyScreen } from '@/observability/journey/journey-signal.client';
 import { withActionSpan } from '@/observability/sentry/action-span';
-import { AUTH_ARRIVAL_PATH, reconsentPathFor } from '@/screens/auth';
+import { AUTH_ARRIVAL_PATH, reconsentPathFor, restrictedTargetFor } from '@/screens/auth';
 import {
   hasLoginFieldErrors,
   INITIAL_LOGIN_FORM_VALUES,
@@ -166,11 +166,14 @@ export function useLoginForm({
       );
       if (response.success) {
         stopCooldown();
-        // A session that waits for reconsent goes to the reconsent screen first, which comes back to the target
-        // afterwards (AU-R156).
-        const target = response.reconsentRequired
-          ? reconsentPathFor(redirectTarget)
-          : redirectTarget;
+        // A suspended or banned member goes to the target only when it is open to them, to the restriction's page
+        // otherwise (AU-R164). A session that waits for reconsent goes to the reconsent screen first, which comes back
+        // to the target afterwards (AU-R156).
+        const target = response.restriction
+          ? restrictedTargetFor(redirectTarget)
+          : response.reconsentRequired
+            ? reconsentPathFor(redirectTarget)
+            : redirectTarget;
         setRedirectState({ isRedirecting: true, target });
         onSuccess?.(target);
         return;

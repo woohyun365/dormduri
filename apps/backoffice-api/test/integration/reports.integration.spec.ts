@@ -201,6 +201,32 @@ describe('backoffice reports', () => {
     expect(recorded).not.toContain('what the reporter wrote');
   });
 
+  it('tells a sanction another one took the place of from one taken back', async () => {
+    const target = await data.participant(await data.member(), seasonId);
+    const closed = {
+      revokedAt: data.hoursAgo(1),
+      revokeReason: 'why',
+      revokeAuditEventId: randomUUID(),
+    };
+    const next = await data.sanction(target.userId, { createdAt: data.hoursAgo(1) });
+    const revoked = await data.sanction(target.userId, {
+      ...closed,
+      createdAt: data.hoursAgo(2),
+    });
+    const replaced = await data.sanction(target.userId, {
+      ...closed,
+      createdAt: data.hoursAgo(3),
+      replacedBySanctionId: next,
+    });
+    const reportId = await data.profileReport(reporter.userId, target, seasonId);
+
+    expect((await detail(reportId)).reportedMember!.sanctions).toMatchObject([
+      { id: next, replaced: false },
+      { id: revoked, replaced: false },
+      { id: replaced, replaced: true },
+    ]);
+  });
+
   it('answers not_found for no report and records no view', async () => {
     const missing = randomUUID();
     await get(`/reports/${missing}`).expect(404);

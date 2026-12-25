@@ -19,6 +19,11 @@ export function subtractDays(dateStr: LocalDateString, days: number): LocalDateS
   return date.toISOString().slice(0, 10);
 }
 
+/** The value a DATE column takes for a local date. */
+export function toDateColumn(dateStr: LocalDateString): Date {
+  return new Date(`${dateStr}T00:00:00.000Z`);
+}
+
 export function toKstStartMs(dateStr: LocalDateString): number {
   return new Date(`${dateStr}T00:00:00+09:00`).getTime();
 }

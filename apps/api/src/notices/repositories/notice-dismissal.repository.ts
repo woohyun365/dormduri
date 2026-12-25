@@ -7,11 +7,22 @@ import { buildPublishedNoticeWhere } from './global-notice.repository.js';
 export class NoticeDismissalRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The notices the member closed among those members see now, the newest first. */
-  async listVisibleNoticeIds(userId: string): Promise<string[]> {
+  /** The notices the member closed among those shown now or withdrawn in the last `withdrawnWithinMs`, the newest first. */
+  async listNoticeIds(input: { userId: string; withdrawnWithinMs: number }): Promise<string[]> {
     const now = await this.prisma.getDatabaseNow();
     const rows = await this.prisma.noticeDismissal.findMany({
-      where: { userId, notice: buildPublishedNoticeWhere({ now }) },
+      where: {
+        userId: input.userId,
+        notice: {
+          OR: [
+            buildPublishedNoticeWhere({ now }),
+            {
+              status: 'WITHDRAWN',
+              withdrawnAt: { gt: new Date(now.getTime() - input.withdrawnWithinMs) },
+            },
+          ],
+        },
+      },
       select: { noticeId: true },
       orderBy: [{ notice: { publishedAt: 'desc' } }, { noticeId: 'desc' }],
     });

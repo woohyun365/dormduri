@@ -5,17 +5,17 @@
 ## Public boundary
 
 auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test가 막는다. user 위 context의
-module과 user 안 `accounts`·`profiles`·`identity`는 접근 port(`auth.module`·`access/**`·`application/auth-actor-context*`)만 import한다. user 아래
-context(platform·compliance·moderation)는 auth를 import하지 않는다. `health`·`legal`·`platform`이 접근 port를 쓰는 지금 import는 기준선에 남은
-위반이고 새로 더하지 않는다. `members`·`account-lifecycle`은 auth 위 module이라 auth를 import할 수 있고, graph test는 비밀번호 hash 말고는 이 둘의 auth
+module과 user 안 `accounts`·`profiles`·`identity`는 접근 port(`auth.module`·`access/authenticated-user.guard`·`application/auth-actor-context.resolver`)만 import한다. user 아래
+context(platform·compliance·moderation)는 auth를 import하지 않는다. 기준선에 남은 위반은 `platform`과 `realtime`의 spec이 guard와 resolver를 조립하는
+import뿐이고 새로 더하지 않는다. `members`·`account-lifecycle`은 auth 위 module이라 auth를 import할 수 있고, graph test는 비밀번호 hash 말고는 이 둘의 auth
 import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
 mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `AuthPasswordVerifier`와
 `AuthAddressRecordEraser`를 쓴다. 그래서 이 함수들을 바꾸면 `account-lifecycle`
 가입 test도 함께 돌린다.
 
 - `AuthModule`: auth guard/session/access provider wiring을 제공한다.
-- `access/` public surface: `@Public()`, `@OptionalAuth()`, `@RequireCapability()`, `@CurrentUser()`.
-- actor context public type/resolver surface: 외부 domain은 `AuthenticatedUserContext`와 `AuthActorContextResolver`만 사용한다. `AuthSessionService`는 auth의 session facade이고 auth
+- 접근 선언(`@Public()`, `@OptionalAuth()`, `@RequireCapability()`, `@CurrentUser()` 등)과 actor type은 [`platform/security/access`](../platform/security/README.md)가 갖는다. auth는 그 선언을 읽는 guard를 갖는다.
+- actor context public type/resolver surface: 외부 domain은 `platform/security/access`의 `AuthenticatedUserContext`와 auth의 `AuthActorContextResolver`만 사용한다. `AuthSessionService`는 auth의 session facade이고 auth
   밖에서는 가입 export로 `account-lifecycle`만 쓴다.
 - `AuthPasswordVerifier`: 계정 탈퇴(`account-lifecycle`)가 credential/hash 구현을 알지 않고 account password 확인 capability만 사용하는 public application boundary다.
 - `AuthAddressRecordEraser`: 계정 탈퇴가 탈퇴 transaction 안에서 그 이메일 주소의 로그인 실패·인증 code·code 요청 기록을 지우고, 보안 기록에 남은 이메일 HMAC을 받아 가는 public application boundary다(`docs/policies/data-retention.md` DR-R11). HMAC secret 설정은 auth 밖으로 내보내지 않는다.
@@ -26,17 +26,17 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 
 ## Directory responsibilities
 
-- `access/`: route-level auth access metadata, capability, current user decorator, authenticated user guard. Domain context guard와 합치지 않는다.
-- `access/auth-request-context.decorator.ts`: HTTP IP/UA 추출과 `@AuthRequestMetadata()`를 소유한다. Controller와 guard는 같은 추출 함수를 사용하며, application/domain에는 순수 `AuthRequestContext` 값만 전달한다. `AuthenticatedRequest`는 authorization/actor만 담는 구조적 carrier이며 native request를 상속하지 않는다.
-- `application/`: controller-facing facade, public actor context resolver/type boundary와 password verifier·가입 hash·탈퇴 주소 기록 삭제 port(복구 이메일 행과 그 주소의 인증 기록 포함, DR-R25). Workflow orchestration bucket을 두지 않는다.
+- `access/`: 전역 authenticated user guard. Domain context guard와 합치지 않는다. Guard가 읽는 접근 metadata, capability, current user decorator는 `platform/security/access`에 있다.
+- `platform/security/access/auth-request-context.decorator.ts`: HTTP IP/UA 추출과 `@AuthRequestMetadata()`를 소유한다. Controller와 guard는 같은 추출 함수를 사용하며, application/domain에는 순수 `AuthRequestContext` 값만 전달한다. `AuthenticatedRequest`는 authorization/actor만 담는 구조적 carrier이며 native request를 상속하지 않는다.
+- `application/`: controller-facing facade, public actor context resolver와 password verifier·가입 hash·탈퇴 주소 기록 삭제 port(복구 이메일 행과 그 주소의 인증 기록 포함, DR-R25). Workflow orchestration bucket을 두지 않는다.
 - `composition/`: `AuthModule` provider/export grouping. Slice provider 목록과 public module export surface를 모듈 decorator에서 분리해 읽기 쉽게 유지한다.
 - `contracts/`: shared auth contract behavior regression spec. Shared package layout fitness는 architecture가 소유한다.
-- `domain/`: request context와 auth email identity policy처럼 여러 auth flow가 공유하는 pure domain owner. Generic `utils.ts`·`types.ts` bucket은 두지 않고 request/response type은 shared contract, internal result는 owning slice에 둔다. Opaque session token primitive는 `sessions/opaque-token.ts`가 canonical owner다.
+- `domain/`: auth email identity policy와 가입 허용 목록 판정처럼 여러 auth flow가 공유하는 pure domain owner. Generic `utils.ts`·`types.ts` bucket은 두지 않고 request/response type은 shared contract, internal result는 owning slice에 둔다. Opaque session token primitive는 `sessions/opaque-token.ts`가 canonical owner다.
 - `observability/`: `AuthModule`이 한 번에 등록하는 Auth 일반 metric definition catalog다. Metric recorder는 각 owning slice에 두며 이 디렉토리에 recorder/service를 모으지 않는다.
-- `realtime-tickets/`: 실시간 연결 ticket(`POST /api/realtime/tickets`). 발급은 전역 인증 guard 뒤 인증 context의 session id로 DB 행 하나(ticket sha256 hash·session·user·DB 시각 60초 만료)를 쓰고, IP 빈도 key는 HTTP trust 주소(`req.ip`)다. 소비는 hash로 `DELETE … RETURNING`(만료 전 한 번, instance 무관) 뒤 `CurrentSessionQuery.resolveSessionActorContext`로 HTTP guard와 같은 session·계정 판정(access token 없이)을 하고 재동의 대기 회원을 거부한다. 합성 계정도 발급받고(`@AllowSyntheticAccount()`), 소비 결과의 계정 종류로 namespace가 연결을 가른다. ticket 행은 session·사용자와 함께 지워진다. 같은 디렉터리의 `POST /api/realtime/connection-failures`는 브라우저가 연결을 유지하지 못한 이유 하나를 로그인 없이 받아 이유별 counter만 올린다. 주소마다 1분 60번으로 제한하고 회원·주소·session을 log나 지표에 남기지 않는다.
+- `realtime-tickets/`: 실시간 연결 ticket(`POST /api/realtime/tickets`). 발급은 전역 인증 guard 뒤 인증 context의 session id로 DB 행 하나(ticket sha256 hash·session·user·DB 시각 60초 만료)를 쓰고, IP 빈도 key는 HTTP trust 주소(`req.ip`)다. 소비는 hash로 `DELETE … RETURNING`(만료 전 한 번, instance 무관) 뒤 `CurrentSessionQuery.resolveSessionActorContext`로 HTTP guard와 같은 session 판정(access token 없이)을 하고, 정지된 회원과 재동의 대기 회원을 거부한다(AU-R163·AU-R164). 합성 계정도 발급받고(`@AllowSyntheticAccount()`), 소비 결과의 계정 종류로 namespace가 연결을 가른다. ticket 행은 session·사용자와 함께 지워진다. 같은 디렉터리의 `POST /api/realtime/connection-failures`는 브라우저가 연결을 유지하지 못한 이유 하나를 로그인 없이 받아 이유별 counter만 올린다. 주소마다 1분 60번으로 제한하고 회원·주소·session을 log나 지표에 남기지 않는다.
 - `sessions/`: opaque DB-backed session lifecycle. `auth-session-use-cases.service.ts`, opaque token primitive, current actor/session query, issue/renew/logout/revoke command, 기기 목록 query와 다른 기기 하나·다른 기기 모두·전체 종료 command, 기기 이름 표(`session-device.policy.ts`), repository, renewal/reuse/revoke policy와 low-cardinality renewal metric recorder를 함께 둔다.
   - `sessions/account-session-end-signal.ts`: session을 끝내거나 재동의 필요를 쓰는 transaction의 client로 회원 id만 담은 신호를 보내는 provider다. `AuthModule`이 export해 account-lifecycle의 탈퇴·합성 계정·복구 재생도 쓴다.
-  - `sessions/realtime-connection-standing.query.ts`: realtime platform이 정의한 판정 port의 구현이다. 열린 연결의 session을 HTTP guard와 같은 규칙과 DB 시각으로 판정하고 access token은 보지 않는다. 재동의를 다시 계산해야 하면 repository의 재평가 함수로 결과를 session 행에 쓴다.
+  - `sessions/realtime-connection-standing.query.ts`: realtime platform이 정의한 판정 port의 구현이다. 열린 연결의 session을 HTTP guard와 같은 session 규칙과 DB 시각으로 판정하고 access token은 보지 않는다. 정지된 회원과 재동의를 빚진 회원의 연결은 guard가 그 회원에게 연 route와 관계없이 닫는다. 재동의를 다시 계산해야 하면 repository의 재평가 함수로 결과를 session 행에 쓴다.
 - `verification/`: controller-facing use case/facade, eligibility와 verification metric recorder는 root에 둔다.
   - `verification/request/`: 요청 cooldown/backstop, request log, pending code와 encrypted mail outbox의 원자적 append를 소유한다. 사람·목적 lock 안의 Read Committed transaction이라 다른 사람의 동시 요청과 충돌하지 않는다(AU-R93).
   - `verification/challenge/`: active code 조회, 실패 횟수와 consume, code verified와 grant issue transition을 소유한다. Lock과 격리는 `verification/request/`와 같다.
@@ -66,10 +66,15 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - Session 행의 재동의 표시와 확인 시각(AU-R156)은 발급·갱신, 확인 시각이 지난 요청, 열린 실시간 연결의 판정이 Legal 판정 함수로
   Serializable transaction 안에서 쓴다. 연결 판정은 확인 시각이 지났을 때뿐 아니라 재동의 필요 판이 그 session의 마지막 발급·갱신 뒤에
   시행됐을 때도 쓴다(AU-R163). 전역 guard는 표시된 session의 `@AllowPendingReconsent()` 밖 요청을 403 `AUTH_RECONSENT_REQUIRED`로
-  막고, 로그인·session 응답은 대기 중일 때만 `reconsentRequired: true`를 싣는다(직전 판 Web의 strict schema가 그대로 읽음).
+  막고, 로그인·session 응답은 대기 중일 때만 `reconsentRequired: true`를 싣는다(직전 판 Web의 strict schema가 그대로 읽음). 정지된
+  회원에게는 정지가 끝나거나 풀릴 때까지 이 판정과 응답 칸을 쓰지 않는다.
+- 정지된 회원의 session(AU-R164)은 요청이 `X-Auth-Restricted-Session: 1`을 보낼 때만 로그인·session 확인·갱신이 인정한다. header가 없으면
+  로그인·확인·갱신을 거부하고 session 행은 둔다. 전역 guard는 재동의 판정보다 먼저 `@AllowRestrictedAccount()` 밖 요청을 403
+  `AUTH_ACCOUNT_RESTRICTED`로 막고, 로그인·session 응답은 정지 중일 때만 `restriction`을 싣는다. 허용 route 목록은 접근 route matrix test가
+  단언한다.
 - Session을 끝내거나 재동의 필요를 쓰는 code는 같은 transaction client로 `AccountSessionEndSignal`을 보낸다(AU-R163). 새 쓰기 자리가 신호를
   빠뜨리면 `test/architecture/domains/session-end-signal-boundary.spec.ts`가 실패하고, 보내지 않아도 되는 자리는 그 test의 예외 목록에 이유와 함께 둔다.
-- 합성 계정 session(actor context의 계정 종류가 `MEMBER`가 아님)은 같은 전역 guard가 재동의 판정보다 먼저 `@AllowSyntheticAccount()`
+- 합성 계정 session(actor context의 계정 종류가 `MEMBER`가 아님)은 같은 전역 guard가 정지·재동의 판정보다 먼저 `@AllowSyntheticAccount()`
   밖 요청을 403 `AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED`로 막는다. 선택 인증 route도 같고, 종류가 없는 actor도 거부한다
   (`docs/policies/account.md` AC-R19). 허용 route 목록은 접근 route matrix test가 단언한다.
 - Renewal metric은 `renewed|required|stale|reused` outcome만 기록하고 session/user/token 식별자를 label로 사용하지 않는다.
@@ -106,15 +111,15 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Verification/credentials use case는 각 slice가 소유한다.
 - Auth-local lifestyle parser와 generic `commands/` directory는 두지 않는다.
 - Login-attempt/security-event use case는 각각 `login-attempts/`, `security-events/` slice가 소유한다.
-- user 위 context는 `auth/access/*`, `auth/application/auth-actor-context*`, `auth/auth.module`만 import한다(context graph test). Operations boundary는 조립 root(`lifecycle`)가 쓴다.
+- user 위 context는 `auth/access/authenticated-user.guard`, `auth/application/auth-actor-context.resolver`, `auth/auth.module`만 import한다(context graph test). Operations boundary는 조립 root(`lifecycle`)가 쓴다.
 - policy/domain helper는 Nest provider와 `PrismaService`를 import하지 않는 pure boundary로 유지한다.
 
 ## Where to change auth behavior
 
 - HTTP request/response parsing, cookie/header transport, and controller delegation: `auth.controller.ts`.
-- Public route access mode, capability metadata, and current-user decorator behavior: `access/`.
+- Public route access mode, capability metadata, and current-user decorator behavior: `platform/security/access/`. How the guard applies them: `access/authenticated-user.guard.ts`.
 - Controller-facing use-case delegation only: `application/auth.service.ts`.
-- External-domain actor lookup/type surface: `application/auth-actor-context.*`.
+- External-domain actor lookup: `application/auth-actor-context.resolver.ts`. Actor types: `platform/security/access/auth-actor-context.types.ts`.
 - Account deletion password verification(`account-lifecycle`): `application/auth-password-verifier.service.ts`.
 - Signup password hash port(`account-lifecycle`): `application/auth-password-hasher.service.ts`.
 - Opaque session issue/renew/logout/revoke/current actor projection, 기기 목록·다른 기기 종료·다른 기기 모두 로그아웃·전체 종료: `sessions/`.

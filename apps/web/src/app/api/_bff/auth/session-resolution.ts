@@ -38,7 +38,8 @@ function buildSessionResolutionResponse(
   );
 }
 
-// The browser result carries the session response's reconsent mark only while the member owes reconsent.
+// The browser result carries the session response's reconsent mark only while the member owes reconsent, and its
+// restriction only while the account is suspended or banned.
 function toAuthenticatedResolution(
   session: Extract<ApiSessionResponse, { authenticated: true }>,
 ): BrowserSessionResolution {
@@ -46,6 +47,7 @@ function toAuthenticatedResolution(
     status: 'authenticated',
     user: session.user,
     ...(session.reconsentRequired === true ? { reconsentRequired: true as const } : {}),
+    ...(session.restriction ? { restriction: session.restriction } : {}),
   };
 }
 

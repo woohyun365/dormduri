@@ -1,8 +1,19 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { MeasureDetailScreen } from '../components/MeasureDetailScreen';
 import type { MeasureDetail } from '../model/safetyRows';
-import { measureActive, measureAppealed, measureEnded, measureHidden } from './fixtures';
+import {
+  measureActive,
+  measureAppealed,
+  measureEnded,
+  measureHidden,
+  measureNickname,
+  measureNicknameRestored,
+  measureReplaced,
+  measureRestored,
+  measureRevoked,
+} from './fixtures';
 
 // One measure on the member in force or ended (Owner OUX-Q27), its appeal written or not, one
 // that cannot be shown, and the read states.
@@ -38,10 +49,25 @@ export const Active: Story = { name: '진행 중 · 이의 전' };
 export const Appealed: Story = { name: '이의 신청함', args: { measure: ready(measureAppealed) } };
 export const Ended: Story = { name: '끝난 경고', args: { measure: ready(measureEnded) } };
 export const Hidden: Story = { name: '글 가림', args: { measure: ready(measureHidden) } };
+export const Nickname: Story = { name: '닉네임 변경', args: { measure: ready(measureNickname) } };
+export const NicknameRestored: Story = {
+  name: '닉네임 변경 취소됨',
+  args: { measure: ready(measureNicknameRestored) },
+};
+export const Revoked: Story = { name: '취소됨', args: { measure: ready(measureRevoked) } };
+export const Replaced: Story = { name: '바뀜', args: { measure: ready(measureReplaced) } };
+export const Restored: Story = {
+  name: '가린 글 되돌림',
+  args: { measure: ready(measureRestored) },
+};
 export const Missing: Story = { name: '찾을 수 없음', args: { measure: { status: 'missing' } } };
 export const Loading: Story = { name: '불러오는 중', args: { measure: { status: 'loading' } } };
 export const Slow: Story = { name: '느린 연결', args: { measure: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '못 불러옴',
   args: { measure: { status: 'unavailable' } },
+};
+export const Restricted: Story = {
+  name: '정지된 회원',
+  args: { restricted: { logout: 'idle', onLogout: fn() }, palette: 'light' },
 };

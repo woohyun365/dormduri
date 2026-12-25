@@ -11,6 +11,8 @@ export const PUBLIC_ROBOTS_DISALLOW = [
   '/me/',
   '/reconsent',
   '/reconsent/',
+  '/restricted',
+  '/restricted/',
   '/settings',
   '/settings/',
   '/support/inquiries',

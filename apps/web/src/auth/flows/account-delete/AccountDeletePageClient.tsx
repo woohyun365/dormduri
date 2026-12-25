@@ -19,7 +19,7 @@ import {
   type DeleteAccountFailure,
   type DeleteAccountFocusTarget,
 } from '@/screens/account/delete';
-import { loginPathFor, type SubmitFailure } from '@/screens/auth';
+import { loginPathFor, RESTRICTED_PATH, type SubmitFailure } from '@/screens/auth';
 import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 
@@ -71,6 +71,8 @@ export default function AccountDeletePageClient() {
       setDone(true);
     } else if (failed.kind === 'signed-out') {
       router.replace(loginPathFor(PATH) as Route);
+    } else if (failed.kind === 'restricted') {
+      router.replace(RESTRICTED_PATH as Route);
     } else if (failed.kind === 'wrong-password') {
       setError(deleteCopy.wrongPassword);
       askFocus('password');

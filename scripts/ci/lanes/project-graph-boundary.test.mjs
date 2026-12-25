@@ -47,6 +47,7 @@ const TAGS = {
   '@repo/support-data-access': ['scope:support', 'type:data-access-api'],
   '@repo/moderation-util': ['scope:moderation', 'type:util'],
   '@repo/moderation-data-access': ['scope:moderation', 'type:data-access-api'],
+  '@repo/matching-data-access': ['scope:matching', 'type:data-access-api'],
   '@repo/shared': ['scope:shared', 'type:contract'],
   '@repo/database': ['scope:shared', 'type:data-access-api'],
   '@repo/tsconfig': ['scope:tooling', 'type:config'],
@@ -101,6 +102,10 @@ const WORKSPACE_EDGES = [
   ['@repo/safety-data-access', '@repo/tsconfig', 'implicit'],
   ['backoffice-api', '@repo/safety-util'],
   ['backoffice-api', '@repo/safety-data-access'],
+  ['@repo/matching-data-access', '@repo/eslint-config'],
+  ['@repo/matching-data-access', '@repo/database'],
+  ['@repo/matching-data-access', '@repo/tsconfig', 'implicit'],
+  ['backoffice-api', '@repo/matching-data-access'],
   ['web', '@repo/notifications-contract'],
   ['@repo/notifications-contract', '@repo/eslint-config'],
   ['@repo/notifications-contract', '@repo/tsconfig', 'implicit'],
@@ -229,6 +234,7 @@ const MANIFESTS = {
     },
   },
   '@repo/support-data-access': { dependencies: { '@repo/database': 'workspace:*' } },
+  '@repo/matching-data-access': { dependencies: { '@repo/database': 'workspace:*' } },
   '@repo/moderation-util': {},
   '@repo/moderation-data-access': {
     dependencies: { '@repo/database': 'workspace:*', '@repo/moderation-util': 'workspace:*' },
@@ -500,6 +506,29 @@ test('the safety data access stays in its domain, and no Web app may use it', ()
       '@repo/safety-data-access [type:data-access-api] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
       '@repo/safety-util [type:util] may not depend on @repo/database [scope:shared,type:data-access-api] (static)',
       'web [type:app-web] may not depend on @repo/safety-data-access [scope:safety,type:data-access-api] (static)',
+    ],
+  );
+});
+
+// The user API writes the nickname copies of its own members, so the library of the operator's replacement is for the
+// backoffice alone (docs/architecture/decisions/infra.md infra.arch.code-unit).
+test('the matching data access stays in its domain, and only the backoffice API may use it', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['@repo/matching-data-access', '@repo/account-data-access'],
+          ['api', '@repo/matching-data-access'],
+          ['backoffice-web', '@repo/matching-data-access'],
+        ],
+      }),
+    ),
+    [
+      '@repo/matching-data-access [scope:matching] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
+      '@repo/matching-data-access [type:data-access-api] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
+      'api [scope:user] may not depend on @repo/matching-data-access [scope:matching,type:data-access-api] (static)',
+      'backoffice-web [type:app-web] may not depend on @repo/matching-data-access [scope:matching,type:data-access-api] (static)',
     ],
   );
 });

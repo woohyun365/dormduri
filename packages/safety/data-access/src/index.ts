@@ -3,10 +3,14 @@ export {
   deleteHiddenContent,
   findDueContentMeasures,
   hideContent,
+  recordNicknameMeasure,
+  restoreContent,
   type ContentMeasureClient,
   type DueContentMeasure,
   type MeasuredText,
+  type RestoredContent,
 } from './content-measures.js';
+export { endOfKoreaDate } from './korea-date.js';
 export {
   readEnforcementHistory,
   type EnforcementHistory,
@@ -25,13 +29,18 @@ export {
   type ReportedText,
   type ReportPointer,
 } from './reported-content.js';
-export { requestWithdrawnMemberSettlement } from './retention-requests.js';
+export { requestMemberWithdrawal, requestWithdrawnMemberSettlement } from './retention-requests.js';
 export { SafetyStateError, type SafetyStateErrorCode } from './safety-state-error.js';
 export {
   imposeSanction,
+  isReplaceableSanction,
   readMemberRestriction,
+  readSanction,
+  replaceSanction,
+  revokeSanction,
   type ImposedSanction,
   type MemberRestriction,
   type NewSanction,
   type SanctionClient,
+  type SanctionRecord,
 } from './sanctions.js';

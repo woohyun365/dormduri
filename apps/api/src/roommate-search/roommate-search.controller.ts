@@ -5,9 +5,9 @@ import {
   type RoommateSearchManifestQuery,
   type RoommateSearchQuery,
 } from '@repo/shared/roommate-search/contract';
-import { RequireCapability } from '../auth/access/auth-access.decorator.js';
-import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
+import { RequireCapability } from '../platform/security/access/auth-access.decorator.js';
+import { CurrentUser } from '../platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
 import { parseQueryObject } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
 import { RoommateSearchService } from './application/roommate-search.service.js';

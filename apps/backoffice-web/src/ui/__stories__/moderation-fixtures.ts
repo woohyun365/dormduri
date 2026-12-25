@@ -1,4 +1,5 @@
 import type {
+  NicknameEnforceResponse,
   ModerationTerm,
   ModerationTermListResponse,
   ModerationTermWriteResponse,
@@ -106,3 +107,8 @@ export const noReviews: NicknameReviewListResponse = {
   lastRecheck: null,
 };
 export const reviewDismissed: NicknameReviewDismissResponse = { item: dismissedReviews.items[0]! };
+export const nicknameEnforced: NicknameEnforceResponse = {
+  temporaryNickname: '회원038214',
+  contentMeasureId: 'e2000002-0000-4000-8000-00000000f202',
+  enforcedAt: '2026-12-23T02:00:00.000Z',
+};
