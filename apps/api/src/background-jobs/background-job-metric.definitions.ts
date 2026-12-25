@@ -30,4 +30,10 @@ export const BACKGROUND_JOB_METRIC_DEFINITIONS = [
     help: 'Total failed runs of one task of a scheduled sweep.',
     labelNames: ['job', 'task'],
   },
+  {
+    name: 'api_background_job_lock_held',
+    kind: 'gauge',
+    help: '1 while this API instance holds the background job lock and runs the scheduled jobs, 0 otherwise.',
+    labelNames: [],
+  },
 ] as const satisfies readonly DomainMetricDefinition[];

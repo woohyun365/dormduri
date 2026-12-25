@@ -74,6 +74,7 @@ const http = server('8080', table.host);
 const httpsDefault = server('8443 ssl default_server');
 const httpDefault = server('8080 default_server');
 const privateListener = server('8081');
+const confirmListener = server('127.0.0.1:8082');
 // `if ($uri ~ <regex>)`의 regex. 따옴표 없는 regex에는 닫는 괄호가 붙어 읽힌다.
 const ifRegex = (node) =>
   new RegExp(
@@ -523,6 +524,10 @@ function observeConfig() {
       assert.equal(path, '@api_unavailable', `unexpected private location ${path}`);
     }
   }
+  // The confirm listener answers only a command inside the ingress container (loopback), so it is no row of this table.
+  // ingress-config.test.mjs fixes its two locations.
+  for (const item of locations(confirmListener))
+    use(item, only(children(item, 'return'), 'confirm return'));
   return {
     facts,
     used,

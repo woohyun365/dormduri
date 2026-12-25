@@ -61,7 +61,7 @@ page까지 기억하므로, 서로 다른 사람의 행이 같은 page에 있으
 Product-owned SQL lives under `packages/database/prisma/sql/*.sql` and is consumed through the generated TypedSQL exports of the shared database package entry `@repo/database/sql`. This keeps SQL review, generated result typing, and ownership in one place.
 
 - Add or move a SQL asset only with `prisma:generate` and `test/architecture/testing/api-sql-boundary.spec.ts` inventory updates.
-- Use `pg_advisory_xact_lock` for transaction-scoped advisory locks; session-scoped advisory locks are not allowed.
+- Use `pg_advisory_xact_lock` for transaction-scoped advisory locks; session-scoped advisory locks are not allowed on pooled connections. The one session lock is the background job lock, held by the LISTEN connection outside the pools (`../../background-jobs/README.md`).
   The outer query must consume the lock operation: an unreferenced SELECT CTE can be skipped even when the result marker is returned.
   `test/integration/platform/transaction-advisory-lock.integration.spec.ts` verifies the generated helper's acquisition, independent-session waiting and commit/rollback release against PostgreSQL.
 - Worker claim SQL that uses `FOR UPDATE SKIP LOCKED` must stay bounded with `LIMIT`, deterministic `ORDER BY`, and explicit lease/update semantics.

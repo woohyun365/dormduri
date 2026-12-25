@@ -216,17 +216,16 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
      sh infra/database/check-auth-mail-outbox.sh
    ```
 
-6. API/nginx를 rollout한다. 옛 API container를 멈춘 뒤 새 container를 시작해 정리 작업·outbox dispatcher가 두
-   container에서 겹쳐 돌지 않게 한다.
+6. API/nginx를 rollout한다. 새 API container를 옛 container 옆에 띄우므로 옛 code가 새 schema 위에서 잠깐 돈다. 정리
+   작업·outbox dispatcher는 [작업 잠금](../../apps/api/src/background-jobs/README.md#작업-잠금)을 쥔 한쪽만 돌린다.
 7. `/health/ready`를 확인한다.
 8. CloudWatch `DatabaseConnections`, `CPUUtilization`, `FreeableMemory`, `ReadIOPS`, `WriteIOPS`, `DiskQueueDepth`,
    `FreeStorageSpace`를 확인한다.
 
 운영 user host에서는 2~7을 API 배포 SSM document(`dormduri-api-deploy`, 본문 `infra/user-host/api/ssm/deploy-api.sh`)가
 한 번에 실행한다. migrate image의 one-off 다섯(`migrate` → `reference` → `grant` → `smoke` → `outbox`,
-`apps/api/docker/migrate-entrypoint.sh`)이 모두 통과해야 옛 API container를 멈추고 새 container를 시작한다. 새
-container가 readiness나 host 안 smoke(ingress private listener를 거친 공개 열람 응답)를 통과하지 못하면 직전 release로
-되돌리고, 직전 release가 없으면 API를 내린 채 끝낸다. 2의 시작 시각은 root 전용 host log
+`apps/api/docker/migrate-entrypoint.sh`)이 모두 통과해야 API container를 바꾼다. 바꾸는 순서와
+새 container가 실패한 때의 상태는 [API 단계 배포](../release/runbooks/api-stage-deploy.md#api를-바꾸는-순서)가 소유한다. 2의 시작 시각은 root 전용 host log
 (`/opt/dormduri/state/deploy-api.log`)에 남는다. 위 `pnpm api:db:*` 명령은 같은 script의 local·CI 진입점이다.
 
 실패 처리:
@@ -428,8 +427,8 @@ Pool은 Prisma role마다 따로다(#238).
 | migration(one-off)                       | 2         | —                                                                                       |
 | 사람 조회                                | 3         | —                                                                                       |
 
-규칙: 옛·새 container가 겹칠 수 있으므로 서비스 pool 합을 2배로 센다(사용자 API rollout은 옛 container를 멈춘 뒤 새
-container를 시작하지만 계획은 겹침을 가정한다).
+규칙: 배포하는 동안 옛·새 container가 함께 떠 있으므로 서비스 pool 합을 2배로 센다(사용자 API는 새 API를 띄운 때부터 옛 API를
+멈출 때까지 1분 안팎).
 
 ```txt
 (사용자 API 10 + 백오피스 7) × 2 + migration 2 + 사람 3 + RDS 예약 연결 5 ≤ max_connections × 0.6
