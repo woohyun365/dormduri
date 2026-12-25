@@ -29,6 +29,12 @@
       "@web/screens/notifications/model/notificationCopy": [
         "../apps/web/src/screens/notifications/model/notificationCopy.ts"
       ],
+      "@web/screens/safety/model/restrictedCopy": [
+        "../apps/web/src/screens/safety/model/restrictedCopy.ts"
+      ],
+      "@web/screens/safety/model/safetyCopy": [
+        "../apps/web/src/screens/safety/model/safetyCopy.ts"
+      ],
       "@web/screens/settings/model/settingsCopy": [
         "../apps/web/src/screens/settings/model/settingsCopy.ts"
       ],
