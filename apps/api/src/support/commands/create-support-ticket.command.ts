@@ -128,8 +128,9 @@ export class CreateSupportTicketCommand {
     }
   }
 
-  // A measure takes one appeal (IE-R9). The read and the INSERT meet in the same Serializable transaction as the ticket
-  // limit above, so of two appeals sent at once one fails to serialize, runs again and finds the other.
+  // A measure takes one appeal, and none when it came from the decision on another (IE-R9). The read and the INSERT meet
+  // in the same Serializable transaction as the ticket limit above, so of two appeals sent at once one fails to
+  // serialize, runs again and finds the other.
   private async assertFirstAppealOfOwnedMeasure(input: {
     tx: Prisma.TransactionClient;
     authUser: AuthenticatedUserContext;
@@ -151,11 +152,21 @@ export class CreateSupportTicketCommand {
       enforcementNoticeId: input.request.relatedEntityId,
       requesterUserId: input.authUser.id,
     };
-    if (!(await this.repository.findOwnedEnforcementNotice(measure))) {
+    const notice = await this.repository.findOwnedEnforcementNotice(measure);
+    if (!notice) {
       throw supportErrors.relatedEnforcementNoticeNotFound();
     }
     if (await this.repository.findEnforcementAppeal(measure)) {
       throw supportErrors.appealAlreadySubmitted();
+    }
+    if (
+      await this.repository.isFromAppealDecision({
+        client: input.tx,
+        requesterUserId: input.authUser.id,
+        operatorAuditEventId: notice.operatorAuditEventId,
+      })
+    ) {
+      throw supportErrors.appealDecisionFinal();
     }
   }
 }

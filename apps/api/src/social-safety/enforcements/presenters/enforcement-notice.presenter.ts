@@ -12,10 +12,7 @@ import {
   toEnforcementNoticeId,
   type SanctionKind,
 } from '@repo/safety-util';
-import {
-  toMemberAppealTicket,
-  type MemberAppealRecord,
-} from '../../queries/member-appeal.query.js';
+import { toMeasureAppeal, type MemberAppealRecord } from '../../queries/member-appeal.query.js';
 import type { RecordSeason } from '../../queries/record-season.query.js';
 import { encodeEnforcementNoticeListCursor } from '../queries/enforcement-notice-list.cursor.js';
 import type { EnforcementNoticeRecord } from '../repositories/enforcement-notice.repository.js';
@@ -116,12 +113,14 @@ export class EnforcementNoticePresenter {
     record: EnforcementNoticeRecord;
     season: RecordSeason | null;
     appeal: MemberAppealRecord | null;
+    fromAppealDecision: boolean;
     now: Date;
   }): EnforcementNoticeDetailResponse {
     return {
       notice: {
         ...toNotice(input.record, input.season, input.now),
-        appeal: toMemberAppealTicket(input.appeal),
+        appeal: toMeasureAppeal(input.appeal),
+        ...(input.fromAppealDecision ? { fromAppealDecision: true } : {}),
       },
     };
   }

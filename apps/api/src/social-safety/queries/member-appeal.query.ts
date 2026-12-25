@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
 import type { SupportAppealCategory } from '@repo/database/enums';
-import type { MemberAppealTicket } from '@repo/safety-contract';
+import type { EnforcementNoticeDetail, MemberAppealTicket } from '@repo/safety-contract';
+import { cameFromAppealDecision } from '@repo/support-data-access';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 
 const memberAppealSelect = {
   id: true,
   status: true,
   createdAt: true,
+  appealOutcome: true,
+  appealDecidedAt: true,
 } as const satisfies Prisma.SupportTicketSelect;
 
 export type MemberAppealRecord = Prisma.SupportTicketGetPayload<{
@@ -22,6 +25,16 @@ export function toMemberAppealTicket(appeal: MemberAppealRecord | null): MemberA
       submittedAt: appeal.createdAt.toISOString(),
     }
   );
+}
+
+/** The appeal against a measure, with the operator's final decision once there is one. */
+export function toMeasureAppeal(
+  appeal: MemberAppealRecord | null,
+): EnforcementNoticeDetail['appeal'] {
+  const ticket = toMemberAppealTicket(appeal);
+  if (!ticket || !appeal?.appealOutcome || !appeal.appealDecidedAt) return ticket;
+  const decidedAt = appeal.appealDecidedAt.toISOString();
+  return { ...ticket, appealDecision: { outcome: appeal.appealOutcome, decidedAt } };
 }
 
 /**
@@ -48,5 +61,13 @@ export class MemberAppealQuery {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       select: memberAppealSelect,
     });
+  }
+
+  /** Whether a measure came from the decision on one of the member's appeals, so that it takes none itself (IE-R9). */
+  isFromAppealDecision(measure: {
+    targetUserId: string;
+    operatorAuditEventId: string;
+  }): Promise<boolean> {
+    return cameFromAppealDecision(this.prisma, measure);
   }
 }

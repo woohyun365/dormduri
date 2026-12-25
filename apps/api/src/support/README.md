@@ -6,7 +6,7 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 
 - `SupportModule`: support ticket/FAQ HTTP API provider wiring을 제공한다. Lifecycle이 부르는 자동 닫힘 `CloseIdleSupportTicketsCommand` 하나만 export한다. 파기 작업(`SUPPORT_TICKET_DISPOSAL_TASKS`)은 provider가 아닌 상수라 lifecycle이 import한다.
 - `support tickets`: 계정/시즌/매칭/신고 관련 사용자 문의 thread를 소유한다. 사용자는 본인 ticket만 list/detail/reply할 수 있다.
-- `appeals`: 제재·임시조치·신고 처리 결과에 대한 이의 신청 intake를 `APPEAL` category와 `appealCategory` metadata로 접수한다. 판단은 incident-enforcement/review owner가 소유한다.
+- `appeals`: 제재·임시조치·신고 처리 결과에 대한 이의 신청 intake를 `APPEAL` category와 `appealCategory` metadata로 접수한다. 조치 하나에 이의는 한 번이고, 이의의 결정으로 생긴 조치에는 받지 않는다(`SUPPORT_APPEAL_DECISION_FINAL`, [IE-R9](../../../../docs/policies/incident-enforcement.md)). 판단과 최종 결정은 백오피스 API `src/appeals`가 쓰고, 이 module은 결정이 난 뒤에만 문의 상세에 `appealDecision`을 싣는다.
 - `FAQ`: 노출 위치(Support Center·Landing) 하나로 거른 published FAQ read model을 제공한다. 질문 하나는 Support Center에 배치된 것만 연다. `published=false` 또는 그 위치에 배치되지 않은 article은 public API에서 not found 또는 list 제외로 fail-closed 한다.
 - `support notifications`: notification outbox/repository/command concrete를 직접 import하지 않고 `NOTIFICATION_WRITER` port로 pointer-only in-app notification을 요청한다.
 
@@ -16,7 +16,7 @@ Support 도메인의 server-side boundary map이다. 이 문서는 다음 세션
 - `commands/`: ticket 생성(작성 한도·FAQ 출발 기록), 본인 ticket의 이메일 회신 켜기·끄기, user message append, 14일 동안 회원 글이 없는 문의(추가 정보를 기다리는 이의는 뺌)의 자동 닫힘(`close-idle-support-tickets.command.ts`, [SC-R2](../../../../docs/policies/support-communication.md)) write use case. Ticket/message/status/notification 변경은 transaction 안에서 처리한다.
 - `queries/`: own/operations ticket list/detail, FAQ published read model, cursor encode/decode owner, and the open appeal read that account deletion uses as a hold source. `support-ticket-subject.reader.ts`는 알림이 붙이는 본인 문의 제목을 여러 문의에 한 번에 읽는다(받는 회원 본인의 문의만). `notifications/support-notification-subject.registration.ts`가 이 reader를 알림 module의 `NOTIFICATION_SUBJECT_READERS` port에 module 초기화 때 등록하고, 알림 module은 support를 import하지 않는다. `support-ticket-mail-choice.reader.ts`는 본인 문의의 메일 회신 동의를 읽고, `notifications/support-notification-mail-choice.registration.ts`가 `NOTIFICATION_MAIL_CHOICES`에 같은 방식으로 등록한다. 답변·해결 메일은 알림 module의 메일 dispatcher가 보내기 직전에 이 reader로 동의를 확인해 보낸다.
 - `cache/`: 공개 FAQ 답을 instance마다 30초 다시 쓰는 `SupportFaqCache`. query 앞에 두고 회원 data는 담지 않는다.
-- `policies/`: support payload privacy, ownership helper, 문의 작성 한도(`support-ticket-rate-limit.policy.ts`, [SC-R3](../../../../docs/policies/support-communication.md)). Notification internals나 Prisma mutation을 넣지 않는다.
+- `policies/`: support payload privacy, ownership helper, 문의 작성과 답글 한도(`support-ticket-rate-limit.policy.ts`, [SC-R3](../../../../docs/policies/support-communication.md)). Notification internals나 Prisma mutation을 넣지 않는다.
 - `retention/`: 닫힌 문의 파기 작업 둘(1년·3년)과 만든 지 1년이 넘도록 닫히지 않은 문의 수. 기간은 보존 목록 contract에서 읽는다.
 - `repositories/`: `SupportTicket`, `SupportTicketMessage`, `SupportFaqArticle`, `SupportFaqPlacement` persistence owner. Notification/report/enforcement 판단을 하지 않는다.
 - `presenters/`: ticket/message/FAQ response allowlist projection. Ticket list/detail root에 email/raw support body/RRPD payload를 노출하지 않는다.

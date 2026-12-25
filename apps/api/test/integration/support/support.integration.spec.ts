@@ -9,7 +9,11 @@ import {
   SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
   supportTicketRateLimitErrorSchema,
 } from '@repo/shared/support';
-import { replyToSupportTicket, resolveSupportTicket } from '@repo/support-data-access';
+import {
+  decideSupportAppeal,
+  replyToSupportTicket,
+  resolveSupportTicket,
+} from '@repo/support-data-access';
 import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
 import {
   SUPPORT_FAQ_CACHE_TTL_MS,
@@ -87,6 +91,25 @@ describe('Support integration', () => {
     return suite.prisma.$transaction((tx) =>
       resolveSupportTicket(tx, { ticketId, actor: OPERATOR, status, now }),
     );
+  }
+
+  /** An appeal against a measure ends only with a decision. */
+  async function upholdAsOperator(ticketId: string) {
+    const now = await suite.prisma.getDatabaseNow();
+    return suite.prisma.$transaction(async (tx) => {
+      const { statusChangedAt } = await tx.supportTicket.findUniqueOrThrow({
+        where: { id: ticketId },
+        select: { statusChangedAt: true },
+      });
+      return decideSupportAppeal(tx, {
+        ticketId,
+        actor: OPERATOR,
+        now,
+        body: '검토 결과 조치를 유지합니다.',
+        outcome: 'UPHELD',
+        expectedStatusChangedAt: statusChangedAt,
+      });
+    });
   }
 
   beforeEach(async () => {
@@ -218,8 +241,8 @@ describe('Support integration', () => {
         code: 'SUPPORT_APPEAL_ALREADY_SUBMITTED',
       });
 
-      // A closed appeal is still the one appeal of that measure; another measure takes its own.
-      await resolveAsOperator(created.ticket.id, 'CLOSED');
+      // A decided appeal is still the one appeal of that measure; another measure takes its own.
+      await upholdAsOperator(created.ticket.id);
       await appeal(token, first).expect(409);
       await appeal(token, second).expect(201);
       expect(
@@ -489,6 +512,85 @@ describe('Support integration', () => {
       await admin.supportTicket.deleteMany();
       const others = await Promise.all([createTicket(userAToken), createTicket(userBToken)]);
       expect(others.map((response) => response.status)).toEqual([201, 201]);
+    });
+  });
+
+  describe('이어 쓰기 빈도', () => {
+    /** A ticket from two days ago with replies written these minutes ago. Its first message carries the ticket's time. */
+    async function seedTicketWithReplies(requesterUserId: string, minutesAgo: readonly number[]) {
+      const [ticketAt] = await seedPastTickets(requesterUserId, [2 * 24 * 60]);
+      const { id } = await admin.supportTicket.findFirstOrThrow({
+        where: { requesterUserId, createdAt: ticketAt! },
+      });
+      const now = await suite.prisma.getDatabaseNow();
+      const createdAts = minutesAgo.map((minutes) => new Date(now.getTime() - minutes * 60_000));
+      await admin.supportTicketMessage.createMany({
+        data: [ticketAt!, ...createdAts].map((createdAt) => ({
+          ticketId: id,
+          senderType: 'USER' as const,
+          senderUserId: requesterUserId,
+          body: '지난 글',
+          createdAt,
+        })),
+      });
+      return { ticketId: id, createdAts };
+    }
+
+    const minutes = (count: number, from: number, step: number) =>
+      Array.from({ length: count }, (_, index) => from + index * step);
+
+    function reply(accessToken: string, ticketId: string) {
+      return request(httpServer())
+        .post(`/api/support/tickets/${ticketId}/messages`)
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ body: '이어 쓰는 내용' });
+    }
+
+    it('한 시간 한도는 모든 문의의 답글을 합쳐 세고, 문의의 첫 글과 다른 회원의 답글은 세지 않는다', async () => {
+      const userAToken = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const userBToken = await issueAccessToken('user-b', 'user-b@kangwon.ac.kr');
+      const first = await seedTicketWithReplies('user-a', minutes(10, 31, 1));
+      const second = await seedTicketWithReplies('user-a', [...minutes(9, 5, 1), 61]);
+      // A new ticket's own first message takes no place.
+      await createTicket(userAToken).expect(201);
+      const others = await seedTicketWithReplies('user-b', []);
+
+      await reply(userAToken, first.ticketId).expect(201);
+      expectRateLimited(
+        await reply(userAToken, second.ticketId),
+        new Date(first.createdAts[9]!.getTime() + HOUR_MS),
+      );
+      expect(await admin.supportTicketMessage.count({ where: { ticketId: second.ticketId } })).toBe(
+        11,
+      );
+      await reply(userBToken, others.ticketId).expect(201);
+      await createTicket(userAToken).expect(201);
+    });
+
+    it('24시간 한도가 차면 가장 먼저 쓴 답글이 빠지는 시각을 알린다', async () => {
+      const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const { ticketId, createdAts } = await seedTicketWithReplies('user-a', [
+        ...minutes(49, 70, 20),
+        1441,
+      ]);
+
+      await reply(token, ticketId).expect(201);
+      expectRateLimited(
+        await reply(token, ticketId),
+        new Date(createdAts[48]!.getTime() + 24 * HOUR_MS),
+      );
+    });
+
+    it('같은 회원이 겹쳐 보내도 한도를 넘지 않는다', async () => {
+      const token = await issueAccessToken('user-a', 'user-a@kangwon.ac.kr');
+      const first = await seedTicketWithReplies('user-a', minutes(19, 5, 1));
+      const second = await seedTicketWithReplies('user-a', []);
+
+      const own = await Promise.all(
+        [first, second, first].map(({ ticketId }) => reply(token, ticketId)),
+      );
+
+      expect(own.map((response) => response.status).sort()).toEqual([201, 429, 429]);
     });
   });
 

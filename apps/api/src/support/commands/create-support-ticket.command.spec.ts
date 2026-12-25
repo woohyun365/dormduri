@@ -48,8 +48,11 @@ function setup() {
   } as unknown as PrismaService;
   const createTicketWithMessage = vi.fn().mockResolvedValue({ ticket, message });
   const findOwnedReportCase = vi.fn().mockResolvedValue({ id: 'report-1' });
-  const findOwnedEnforcementNotice = vi.fn().mockResolvedValue({ id: 'participant-1' });
+  const findOwnedEnforcementNotice = vi
+    .fn()
+    .mockResolvedValue({ id: 'participant-1', operatorAuditEventId: 'audit-1' });
   const findEnforcementAppeal = vi.fn().mockResolvedValue(null);
+  const isFromAppealDecision = vi.fn().mockResolvedValue(false);
   const listRecentTicketCreatedAts = vi.fn().mockResolvedValue([]);
   const findPublishedFaqArticle = vi.fn().mockResolvedValue({ id: 'faq-1' });
   const repository = {
@@ -57,6 +60,7 @@ function setup() {
     findOwnedReportCase,
     findOwnedEnforcementNotice,
     findEnforcementAppeal,
+    isFromAppealDecision,
     listRecentTicketCreatedAts,
     findPublishedFaqArticle,
   } as unknown as Mocked<SupportTicketRepository>;
@@ -75,6 +79,7 @@ function setup() {
     findOwnedReportCase,
     findOwnedEnforcementNotice,
     findEnforcementAppeal,
+    isFromAppealDecision,
     listRecentTicketCreatedAts,
     findPublishedFaqArticle,
   };
