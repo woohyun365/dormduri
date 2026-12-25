@@ -316,7 +316,9 @@ export async function runHarness({ root, plan, linkNodeModules: link = false }) 
       baseline.detail = [
         ...(baselineRun.timedOut ? [timeoutDetail(baselineRun, plan.timeoutMs)] : []),
         tail(baselineRun.output),
-      ].join('\n');
+      ]
+        .filter(Boolean)
+        .join('\n');
     const killed = results.filter(({ status }) => status === 'killed').length;
     return {
       baseline,

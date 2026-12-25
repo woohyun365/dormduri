@@ -220,6 +220,34 @@ test('a failing baseline stops before any mutation', async () => {
   assert.deepEqual(json(out).results, []);
 });
 
+test('a baseline without a result says why in the printed lines', async () => {
+  const root = fixture();
+  const directory = mkdtempSync(resolve(tmpdir(), 'mutation-spec-'));
+  temporary.push(directory);
+  const specPath = resolve(directory, 'spec.json');
+  const printed = async (source, timeoutSeconds) => {
+    writeFileSync(
+      specPath,
+      JSON.stringify({
+        command: [process.execPath, '-e', source],
+        timeoutSeconds,
+        mutations: [{ id: 'never', file: 'src/sum.mjs', find: 'a + b', replace: 'a - b' }],
+      }),
+    );
+    const out = [];
+    assert.equal(await main(['--spec', specPath], { cwd: root, log: (line) => out.push(line) }), 1);
+    return out.join('\n');
+  };
+  assert.equal(
+    await printed("console.log('no database'); process.exitCode = 3;", 60),
+    'baseline\tbaseline-failed\texit 3\tno database\nmutations 1 killed 0 violations 1',
+  );
+  assert.equal(
+    await printed('setInterval(() => {}, 1000);', 1),
+    'baseline\tbaseline-failed\texit null\tno exit within 1000 ms\nmutations 1 killed 0 violations 1',
+  );
+});
+
 test('linked node_modules let the copy import installed packages', async () => {
   const root = fixture({
     'node_modules/fake-dep/package.json':

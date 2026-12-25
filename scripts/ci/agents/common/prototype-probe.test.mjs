@@ -246,6 +246,18 @@ test('the changes apply together, and a link is read from where its document was
 const LIST =
   "const { readdirSync } = require('node:fs'); console.log(readdirSync('.', { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => (e.parentPath + '/' + e.name).replace(/^\\.\\//, '').replace(process.cwd() + '/', '')).sort().join('\\n'))";
 
+test('a long list of places is cut in the printed lines and whole in the result (R8c-2)', async () => {
+  const root = fixture({ 'docs/many.md': 'the retired name\n'.repeat(53) });
+  const ended = await run(root, {
+    changes: [{ delete: 'docs/unused.md', words: ['retired name'] }],
+    suites: [SUITE],
+  });
+  assert.equal(ended.code, 1);
+  assert.equal(places(probe(ended), 'word').length, 53);
+  assert.equal(ended.stdout.match(/^word\tdocs\/many\.md:/gmu).length, 50);
+  assert.match(ended.stdout, /^\.\.\. 3 more in probe\.json$/mu);
+});
+
 test('a directory moves with its files, and its default word is its path (R8c-2)', async () => {
   const root = fixture({ 'README.md': 'The docs/ directory.\n' });
   const ended = await run(root, {

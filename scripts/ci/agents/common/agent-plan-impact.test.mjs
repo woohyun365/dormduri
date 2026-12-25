@@ -833,6 +833,35 @@ test('the judgment table names the patterns, the source and the class of every l
   );
 });
 
+test('a line that only links to a target document has the link as its evidence (R8c-1)', () => {
+  const f = fixture({
+    files: { 'docs/index.md': '# Index\n\n[the details](./guide.md#details)\n' },
+    spec: {
+      'impact.json': withConfig({ linkTargets: ['guide.md'] }),
+      'rows/L2.tsv': 'docs/index.md:3\tA\tlink to the guide\n',
+    },
+  });
+  const run = cli(f);
+  assert.equal(run.status, 0, run.lines.join('\n'));
+  assert.match(
+    readFileSync(resolve(run.out, 'judgments.tsv'), 'utf8'),
+    /^docs\/index\.md\t3\t@link\t/mu,
+  );
+});
+
+test('a flag the tool does not know or that has no value is a usage error', () => {
+  const f = fixture();
+  for (const args of [['--bogus', 'x'], ['--compare']]) {
+    const run = cli(f, args);
+    assert.equal(run.status, 2, args.join(' '));
+    assert.match(
+      run.errors.join('\n'),
+      /usage: plan-impact --spec .* \(got --(?:bogus|compare)\)/u,
+    );
+    assert.equal(existsSync(run.out), false);
+  }
+});
+
 test('a second run that differs from the recorded table fails and names the rows (R8c-1)', () => {
   const f = fixture({
     files: PLAN_FILES,

@@ -5751,6 +5751,9 @@ test('review-run refuses a grade table that does not fit the staged plans (R8c-3
     ['grade', `${a}=P1,${b}=P3`, /plan-grade-invalid: \.plans\/a\.md=P1/u],
     ['bare', `P2,${b}=P3`, /plan-grade-invalid: P2/u],
     ['repeated', `${a}=P2,${b}=P3,${a}=P3`, /plan-grade-repeated: \.plans\/a\.md/u],
+    // One grade for every plan, and the name the record gives to a table with both.
+    ['single', 'P1', /plan-grade-invalid: P2 or P3/u],
+    ['joined', 'P2+P3', /plan-grade-invalid: P2 or P3/u],
   ])
     for (const budget of [false, true]) {
       const out = `${RUN_DIR}/r1-${name}-${budget}`;
