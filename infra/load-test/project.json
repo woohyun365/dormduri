@@ -3,6 +3,7 @@
   "name": "infra-load-test",
   "projectType": "library",
   "tags": ["scope:infra", "type:tooling"],
+  "implicitDependencies": ["!@repo/database", "!@repo/notifications-data-access"],
   "targets": {
     "ci:test": {
       "executor": "nx:run-commands",
