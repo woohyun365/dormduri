@@ -1,6 +1,11 @@
 import {
+  SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE,
+  SUPPORT_TICKET_CATEGORY_RESTRICTED_CODE,
+} from '@repo/shared/support';
+import {
   badRequestError,
   conflictError,
+  forbiddenError,
   notFoundError,
   tooManyRequestsError,
 } from '../../platform/http/api-error.js';
@@ -23,6 +28,13 @@ export const supportErrors = {
       },
     );
   },
+  /** A suspended or banned member opens only appeals and privacy requests (SC-R7). */
+  ticketCategoryRestricted() {
+    return forbiddenError(
+      SUPPORT_TICKET_CATEGORY_RESTRICTED_CODE,
+      '이용이 정지된 동안에는 이의 신청과 개인정보 요청만 새로 보낼 수 있어요.',
+    );
+  },
   relatedReportRequired() {
     return badRequestError(
       'SUPPORT_RELATED_REPORT_REQUIRED',
@@ -33,6 +45,19 @@ export const supportErrors = {
     return notFoundError(
       'SUPPORT_RELATED_REPORT_NOT_FOUND',
       '연결할 수 있는 신고 내역을 찾을 수 없습니다.',
+    );
+  },
+  relatedEnforcementNoticeRequired() {
+    return badRequestError(
+      'SUPPORT_RELATED_ENFORCEMENT_NOTICE_REQUIRED',
+      '이용 제한 이의 신청에는 이용 제한 내역 ID가 필요합니다.',
+    );
+  },
+  /** A measure takes one appeal, whatever became of it (IE-R9). */
+  appealAlreadySubmitted() {
+    return conflictError(
+      SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE,
+      '이 조치에는 이미 이의를 신청했어요.',
     );
   },
   relatedEnforcementNoticeNotFound() {

@@ -10,6 +10,7 @@ import {
   type GenericErrorResponse,
   type LoginResponse,
 } from '@repo/account-contract';
+import { toAccountRestriction } from '../mappers/auth-response.builder.js';
 import type { ResolvedAccountRestriction } from '../sessions/account-restriction.policy.js';
 
 interface AuthFailureOptions {
@@ -169,13 +170,7 @@ export const authFailures = {
       ...createFailure(AUTH_ACCOUNT_RESTRICTED_CODE, '이용이 제한된 계정이에요.', {
         userActionable: false,
       }),
-      restriction:
-        restriction.status === 'BANNED'
-          ? { status: 'BANNED' }
-          : {
-              status: 'SUSPENDED',
-              suspendedUntil: restriction.suspendedUntil?.toISOString() ?? null,
-            },
+      restriction: toAccountRestriction(restriction),
     };
   },
 

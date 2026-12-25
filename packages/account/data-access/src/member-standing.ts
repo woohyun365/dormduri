@@ -9,7 +9,7 @@ export interface MemberStanding {
   readonly withdrawn: boolean;
   /** An account we made ourselves for monitoring (docs/policies/account.md AC-R18). */
   readonly synthetic: boolean;
-  /** Cannot sign in now because of a suspension or a ban. A suspension that ran out no longer counts, as at the login. */
+  /** Suspended or banned now. A suspension that ran out no longer counts, as at the login. */
   readonly restricted: boolean;
   /** Whether the address is the member's school email, compared as sign-up compares addresses. */
   ownsEmail(address: string): boolean;

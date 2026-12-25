@@ -26,9 +26,9 @@ const CHANGE_TYPES = {
 
 /**
  * Brings the account of a member in line with the sanctions in force and records the change. A restriction signals the
- * user API to close the open connections (docs/policies/authentication.md AU-R163). The session rows stay: every request
- * of a restricted member is refused, and a session that has not expired works again when the restriction ends. A member
- * who has withdrawn and one already in that state get no write. True when the account changed.
+ * user API to close the open connections (docs/policies/authentication.md AU-R163). The session rows stay: a restricted
+ * member's session reaches only the routes of AU-R164, and one that has not expired works in full again when the
+ * restriction ends. A member who has withdrawn and one already in that state get no write. True when the account changed.
  */
 export async function applyMemberRestriction(
   tx: MemberRestrictionClient,
