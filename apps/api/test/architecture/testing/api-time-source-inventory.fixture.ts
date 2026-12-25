@@ -429,6 +429,13 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'the end of the scheduled-start search is the database-now plus the reuse time; it never reads the server wall clock.',
   }),
   entry({
+    path: 'src/notices/repositories/notice-dismissal.repository.ts',
+    owner: 'notices/repositories',
+    category: 'date-arithmetic',
+    rationale:
+      'the start of the just-withdrawn window is the database-now minus the given length; it never reads the server wall clock.',
+  }),
+  entry({
     path: 'src/platform/database/prisma.service.ts',
     owner: 'platform/database',
     category: 'business-db-now',

@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { test, vi } from 'vitest';
 
-import { missingPeriods, parseReferenceSample, sampleGaps, STATEMENTS } from './samples.mjs';
+import {
+  awsMetrics,
+  metricStart,
+  missingPeriods,
+  parseReferenceSample,
+  sampleGaps,
+  STATEMENTS,
+} from './samples.mjs';
 
 const START = Date.parse('2026-12-21T03:00:00Z');
 const at = (seconds) => new Date(START + seconds * 1000).toISOString();
@@ -120,4 +130,53 @@ test('a missing metric period is named', () => {
   assert.deepEqual(missingPeriods([], { from: at(0), to: at(120), period: 60 }), [at(0), at(60)]);
   // 구간 경계에 맞지 않는 앞뒤 조각은 세지 않는다.
   assert.deepEqual(missingPeriods([at(60)], { from: at(10), to: at(130), period: 60 }), []);
+});
+
+test('metrics are asked from the five minute boundary at or before the start', () => {
+  assert.equal(metricStart(at(205)), at(0));
+  assert.equal(metricStart(at(300)), at(300));
+});
+
+// 실제 API처럼 받은 시작 시각부터 period씩 자르고, 끝을 넘는 칸은 주지 않는다.
+const FAKE_AWS = `#!/usr/bin/env node
+const args = process.argv.slice(2);
+const value = (name) => args[args.indexOf(name) + 1];
+const [start, end] = [value('--start-time'), value('--end-time')].map((at) => Date.parse(at));
+const times = (period) => {
+  const found = [];
+  for (let at = start; at + period * 1000 <= end; at += period * 1000)
+    found.push(new Date(at).toISOString());
+  return found;
+};
+const answer =
+  args[0] === 'cloudwatch'
+    ? {
+        MetricDataResults: JSON.parse(value('--metric-data-queries')).map(({ Id, MetricStat }) => {
+          const Timestamps = times(MetricStat.Period);
+          return { Id, Timestamps, Values: Timestamps.map(() => 1) };
+        }),
+      }
+    : { metricData: times(Number(value('--period'))).map((timestamp) => ({ timestamp, average: 1 })) };
+process.stdout.write(JSON.stringify(answer));
+`;
+
+test('a stage that starts between boundaries gets every metric period', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'load-test-metrics-'));
+  try {
+    writeFileSync(join(root, 'aws'), FAKE_AWS, { mode: 0o755 });
+    vi.stubEnv('PATH', `${root}${delimiter}${process.env.PATH}`);
+    const [from, to, out] = [at(205), at(1836), join(root, 'aws.json')];
+    const results = await awsMetrics({ LOAD_TEST_RUN_ID: 'run001' }, { from, to, out });
+    assert.ok(results.length > 0);
+    assert.deepEqual(
+      results.filter(({ missing }) => missing.length),
+      [],
+    );
+    // 파일은 물은 단계의 시각을 그대로 적는다.
+    const written = JSON.parse(readFileSync(out, 'utf8'));
+    assert.deepEqual([written.from, written.to], [from, to]);
+  } finally {
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true });
+  }
 });
