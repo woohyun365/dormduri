@@ -7,6 +7,7 @@ import type {
   BrowserSessionResolution,
 } from '@repo/account-contract';
 import { authApi } from '@/auth/api';
+import { onRestrictedRefusal } from '@/auth/api/restricted-refusal';
 
 export const AUTH_SESSION_CHECK_TIMEOUT_MS = 3_000;
 
@@ -27,12 +28,17 @@ let toldRestriction: AccountRestriction | undefined;
  * `cancel`은 진행 중인 확인을 끊는다. 이 BFF 응답은 auth cookie를 갱신하거나 지우므로, 로그인·로그아웃처럼 cookie를
  * 바꾸는 요청을 보내기 전에 불러 늦게 온 확인 응답이 그 결과를 덮지 않게 한다. 끊은 확인은 상태를 바꾸지 않는다.
  * 그 요청 뒤에는 다른 회원의 탭일 수 있으므로 다음 화면에 넘길 정지도 지운다.
+ *
+ * 화면을 열어 둔 사이 계정이 정지되면, 로그인한 요청이 정지로 거부될 때(`onRestrictedRefusal`) 확인을 한 번 더 한다. 그동안
+ * 지금 답을 그대로 두고, 그 확인이 답하지 못해도 바꾸지 않아 화면과 적던 글이 남는다.
  */
 export function useAuthSession() {
   const [resolution, setResolution] = useState<BrowserSessionResolution | null>(null);
   const [told, setTold] = useState(() => toldRestriction);
   const [attempt, setAttempt] = useState(0);
   const stopCheckRef = useRef<() => void>(() => undefined);
+  // False while a check runs, and after `cancel` until the page asks again itself.
+  const mayRecheckRef = useRef(false);
 
   const retry = useCallback(() => {
     setResolution(null);
@@ -41,8 +47,19 @@ export function useAuthSession() {
 
   const cancel = useCallback(() => {
     toldRestriction = undefined;
+    mayRecheckRef.current = false;
     stopCheckRef.current();
   }, []);
+
+  const awaitsRestriction = resolution?.status === 'authenticated' && !resolution.restriction;
+  useEffect(() => {
+    if (!awaitsRestriction) return;
+    return onRestrictedRefusal(() => {
+      if (!mayRecheckRef.current) return;
+      mayRecheckRef.current = false;
+      setAttempt((current) => current + 1);
+    });
+  }, [awaitsRestriction]);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,19 +68,26 @@ export function useAuthSession() {
       abortController.abort();
     }, AUTH_SESSION_CHECK_TIMEOUT_MS);
 
+    // Only a check behind a refused call finds an answer here: the first check and `retry` start without one.
+    const setUnavailable = (result: BrowserSessionResolution) =>
+      setResolution((current) => current ?? result);
+
     async function loadSession() {
       try {
         const result = await authApi.resolveSession(abortController.signal);
         if (cancelled) return;
-        if (result.status !== 'unavailable') {
-          toldRestriction = result.status === 'authenticated' ? result.restriction : undefined;
-          setTold(toldRestriction);
+        mayRecheckRef.current = true;
+        if (result.status === 'unavailable') {
+          setUnavailable(result);
+          return;
         }
+        toldRestriction = result.status === 'authenticated' ? result.restriction : undefined;
+        setTold(toldRestriction);
         setResolution(result);
       } catch {
-        if (!cancelled) {
-          setResolution({ status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' });
-        }
+        if (cancelled) return;
+        mayRecheckRef.current = true;
+        setUnavailable({ status: 'unavailable', code: 'AUTH_SESSION_UNAVAILABLE' });
       } finally {
         clearTimeout(timeoutId);
       }
