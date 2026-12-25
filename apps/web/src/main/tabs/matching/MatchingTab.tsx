@@ -480,7 +480,7 @@ export function MatchingTabView({
     );
   } else if (consistency?.kind === 'transitioning') {
     currentContent = (
-      <MatchingUnavailableState message="시즌 전환을 확인하고 있어요. 잠시만 기다려주세요." />
+      <MatchingUnavailableState message="시즌 전환을 확인하고 있어요. 잠시만 기다려 주세요." />
     );
   } else if (consistency?.kind === 'mismatch') {
     currentContent = (

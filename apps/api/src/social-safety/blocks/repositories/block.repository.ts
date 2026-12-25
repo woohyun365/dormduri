@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
-import { memberRefSelectFields } from '../../../members/relations/member-relation.fragments.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { memberRefSelectFields } from '#user/members/relations/member-relation.fragments.js';
 
 export const blockRecordSelect = {
   id: true,

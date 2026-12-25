@@ -4,7 +4,7 @@ import {
   createApiErrorBody,
   notFoundError,
   serviceUnavailableError,
-} from '../../platform/http/api-error.js';
+} from '#platform/http/api-error.js';
 
 export const legalErrors = {
   documentNotFound() {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createAuthHttpBoundary } from './auth-http-boundary.fixture.js';
 import { endMemberSessionsForOperator } from './end-member-sessions.fixture.js';
 import { createSessionHttp } from './session-http.fixture.js';

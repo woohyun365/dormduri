@@ -1,4 +1,4 @@
-import type { AuthenticatedRequest } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedRequest } from '#platform/security/access/auth-actor-context.types.js';
 import type { ConversationThreadMemberState, ConversationThreadStatus } from '@repo/database/enums';
 
 export interface ChatThreadContext {

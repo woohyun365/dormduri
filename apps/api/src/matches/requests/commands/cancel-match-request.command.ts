@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { MatchRequestActionResponse } from '@repo/shared/match/contract';
-import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { ResolveTerminalMatchRequestCommand } from './resolve-terminal-match-request.command.js';
 
 @Injectable()

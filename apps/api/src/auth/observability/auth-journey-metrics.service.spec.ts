@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AUTH_JOURNEY_SIGNAL_STEPS } from '@repo/account-contract';
-import type { DomainMetricsPort } from '../../platform/observability/metrics/domain-metrics.port.js';
-import { assertDomainMetricLabelNames } from '../../platform/observability/metrics/metric-label.policy.js';
+import type { DomainMetricsPort } from '#platform/observability/metrics/domain-metrics.port.js';
+import { assertDomainMetricLabelNames } from '#platform/observability/metrics/metric-label.policy.js';
 import { AUTH_METRIC_DEFINITIONS } from './auth-metric.definitions.js';
 import { AUTH_JOURNEY_SERIES, AuthJourneyMetricsService } from './auth-journey-metrics.service.js';
 

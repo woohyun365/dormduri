@@ -3,7 +3,10 @@ import {
   deployTimeRequiredEnvKeys,
   runtimeRequiredProductionEnvKeys,
 } from '../environment/env-key.registry.js';
-import type { EnvDeploymentScope, EnvKeyDefinition } from '../environment/env-key.definition.js';
+import type {
+  EnvDeploymentScope,
+  EnvKeyDefinition,
+} from '#platform/config/environment/env-key.definition.js';
 
 export const API_DEPLOYMENT_ENV_MANIFEST_VERSION = 1 as const;
 

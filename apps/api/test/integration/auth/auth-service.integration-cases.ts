@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { resolveIntegrationCaseOwners } from '../_support/integration-case-owners.js';
+import { resolveIntegrationCaseOwners } from '#api-test/integration/_support/integration-case-owners.js';
 import { hash as argonHash } from '@node-rs/argon2';
 import { createHash } from 'node:crypto';
-import { AuthRegistrationUseCases } from '../../../src/account-lifecycle/registration/auth-registration-use-cases.service.js';
-import { AuthService } from '../../../src/auth/application/auth.service.js';
-import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
+import { AuthRegistrationUseCases } from '#user/account-lifecycle/registration/auth-registration-use-cases.service.js';
+import { AuthService } from '#user/auth/application/auth.service.js';
+import { hashVerificationGrant } from '#user/auth/verification/grant/auth-verification-grant.js';
 import { hashAuthPersistenceDimension } from '@repo/account-data-access';
-import { DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET } from '../../../src/auth/config/auth.config.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
-import { insertSignupLegalDocumentVersions } from '../_support/fixtures/legal-documents.fixture.js';
+import { DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET } from '#user/auth/config/auth.config.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
+import { insertSignupLegalDocumentVersions } from '#api-test/integration/_support/fixtures/legal-documents.fixture.js';
 
 const signupLegalDocumentIds = {
   termsVersionId: 'integration-terms',

@@ -7,7 +7,7 @@ import {
   CLOSED_REPORT_STATUSES,
   OPEN_REPORT_STATUSES,
 } from '../policies/report-open-status.policy.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 
 export const reportCaseRecordSelect = {
   id: true,

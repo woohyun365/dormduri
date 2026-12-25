@@ -1,4 +1,4 @@
-import { toCompleteLifestyleColumnData } from '../../../../src/season-participants/lifestyle/lifestyle-persistence.mapper.js';
+import { toCompleteLifestyleColumnData } from '#matching/season-participants/lifestyle/lifestyle-persistence.mapper.js';
 import type { StressActorPlanRow, StressFixturePlan } from '../stress-fixture.plan.js';
 
 const DEFAULT_COLLEGE_CODE = 'stress-college';

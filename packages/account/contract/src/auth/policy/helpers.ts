@@ -38,9 +38,9 @@ export function passwordMatchesEmailIdentity(password: string, email: string): b
 }
 
 export function validateKnuEmailFormat(email: string): string {
-  if (!email) return '이메일을 입력해주세요.';
+  if (!email) return '이메일을 입력해 주세요.';
   if (!KNU_EMAIL_REGEX.test(email.trim())) {
-    return '강원대학교 이메일(@kangwon.ac.kr)을 입력해주세요.';
+    return '강원대학교 이메일(@kangwon.ac.kr)을 입력해 주세요.';
   }
   return '';
 }
@@ -50,7 +50,7 @@ function parsePasswordTransportStructure(password: string): PasswordStructureRes
     return {
       ok: false,
       code: 'REQUIRED',
-      message: '비밀번호를 입력해주세요.',
+      message: '비밀번호를 입력해 주세요.',
     };
   }
   if (password.length > PASSWORD_MAX_LENGTH) {

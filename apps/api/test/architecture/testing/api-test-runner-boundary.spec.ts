@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import ts from 'typescript';
 
 const apiRoot = process.cwd();
 const repoRoot = join(apiRoot, '..', '..');
 const apiSourceRoot = join(apiRoot, 'src');
 const apiTestRoot = join(apiRoot, 'test');
 
-function stripJsonComments(source: string) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
-}
-
-function readJson<T>(path: string): T {
-  return JSON.parse(stripJsonComments(readFileSync(path, 'utf8'))) as T;
+// A tsconfig may hold comments; the package.json `imports` hold `/*` inside strings, so the text is parsed, not stripped.
+function readJson<T>(path: string, text = readFileSync(path, 'utf8')): T {
+  const parsed = ts.parseConfigFileTextToJson(path, text);
+  if (parsed.error) throw new Error(`${path}: JSON으로 읽지 못했습니다`);
+  return parsed.config as T;
 }
 
 function readSource(path: string) {
@@ -165,6 +165,12 @@ describe('API test runner boundary', () => {
     expect(e2eCommand).toContain('--config ./vitest.config.e2e.ts');
     expect(e2eCommand).toContain('--maxWorkers=1');
     expect(scriptValue(apiPackage.scripts, 'ci:test:coverage')).toContain('--coverage');
+  });
+
+  it('reads the keys that follow a # import pattern', () => {
+    const text = `{ "imports": { "#a/*.js": "./src/a/*.ts" }, "jest": {} /* comment */ }`;
+
+    expect(Object.keys(readJson<object>('package.json', text))).toEqual(['imports', 'jest']);
   });
 
   it('keeps the API test runner free of direct Jest dependencies', () => {

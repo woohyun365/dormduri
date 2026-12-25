@@ -4,9 +4,9 @@ import {
   resolveAccountRestriction,
   type AccountRestrictionState,
 } from '../../auth/sessions/account-restriction.policy.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
-import { formatKstDate, toDateColumn } from '../../platform/time/kst-date.js';
-import type { RetentionRequestTask } from '../../retention/requests/retention-request-task.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
+import { formatKstDate, toDateColumn } from '#platform/time/kst-date.js';
+import type { RetentionRequestTask } from '#compliance/retention/requests/retention-request-task.js';
 import type { AccountDeletionSeasonPort } from '../ports/account-deletion-season.port.js';
 import type {
   RestrictedMemberDeregistration,

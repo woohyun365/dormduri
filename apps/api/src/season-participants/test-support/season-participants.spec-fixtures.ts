@@ -1,5 +1,5 @@
 import { expect, vi } from 'vitest';
-import { accountRowsFrom } from '../../members/test-support/member-account-row.mock.js';
+import { accountRowsFrom } from '#user/members/test-support/member-account-row.mock.js';
 import type { SeasonProfileDraftRequest } from '@repo/shared/season/participation';
 import { SeasonParticipantsService } from '../application/season-participants.service.js';
 import { toLifestyleColumnData } from '../lifestyle/lifestyle-persistence.mapper.js';

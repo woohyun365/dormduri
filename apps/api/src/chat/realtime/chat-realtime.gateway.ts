@@ -7,17 +7,17 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import { RealtimeConnectionLimiterService } from '../../realtime/connection/realtime-connection-limiter.service.js';
+import { RealtimeConnectionLimiterService } from '#platform/realtime/connection/realtime-connection-limiter.service.js';
 import {
   RealtimeGatewayBase,
   type RealtimeSocket,
-} from '../../realtime/connection/realtime-gateway.base.js';
+} from '#platform/realtime/connection/realtime-gateway.base.js';
 import {
   REALTIME_TICKET_CONSUMER_PORT,
   type RealtimeTicketConsumerPort,
-} from '../../realtime/connection/realtime-ticket-consumer.port.js';
-import { RealtimeConnectionRegistry } from '../../realtime/lifetime/realtime-connection-registry.service.js';
-import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
+} from '#platform/realtime/connection/realtime-ticket-consumer.port.js';
+import { RealtimeConnectionRegistry } from '#platform/realtime/lifetime/realtime-connection-registry.service.js';
+import { RealtimeMetricsService } from '#platform/realtime/observability/realtime.metrics.js';
 import {
   CHAT_REALTIME_ERROR_EVENT_NAME,
   CHAT_REALTIME_THREAD_SUBSCRIBE_EVENT,

@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import { lifestyleFieldNames } from '../lifestyle/lifestyle-persistence.mapper.js';
-import { activeMemberWhere } from '../../members/relations/member-relation.fragments.js';
+import { activeMemberWhere } from '#user/members/relations/member-relation.fragments.js';
 
 /**
  * registration aggregate의 live row 조건이다.

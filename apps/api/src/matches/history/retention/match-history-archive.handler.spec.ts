@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Prisma } from '@repo/database/client';
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
-import type { ArchiveJobWorkItem } from '../../../retention/archive-jobs/archive-job.types.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
+import type { ArchiveJobWorkItem } from '#compliance/retention/archive-jobs/archive-job.types.js';
 
 const mocks = vi.hoisted(() => ({
   loadRetainedIdentityForCaseTx: vi.fn(),
@@ -9,13 +9,13 @@ const mocks = vi.hoisted(() => ({
   retainVaultPayloadTx: vi.fn(),
 }));
 
-vi.mock('../../../retention/retained-identities/retained-identity-hold.query.js', () => ({
+vi.mock('#compliance/retention/retained-identities/retained-identity-hold.query.js', () => ({
   loadRetainedIdentityForCaseTx: mocks.loadRetainedIdentityForCaseTx,
 }));
-vi.mock('../../../retention/vault/retention-case.repository.js', () => ({
+vi.mock('#compliance/retention/vault/retention-case.repository.js', () => ({
   ensureRetentionCaseTx: mocks.ensureRetentionCaseTx,
 }));
-vi.mock('../../../retention/vault/retained-vault.service.js', () => ({
+vi.mock('#compliance/retention/vault/retained-vault.service.js', () => ({
   retainVaultPayloadTx: mocks.retainVaultPayloadTx,
 }));
 

@@ -85,7 +85,7 @@
         "matches": "matches",
         "chat": "chat",
         "dormitories": "dormitories",
-        "home-dashboard": "home-dashboard",
+        "home": "home-dashboard",
         "public-profiles": "public-profiles",
         "bookmarks": "bookmarks"
       },
@@ -109,7 +109,7 @@
     {
       "name": "safety",
       "modules": {
-        "social-safety": "social-safety"
+        "safety": "social-safety"
       },
       "public": []
     }
@@ -237,7 +237,7 @@
         "account-lifecycle/**",
         "chat/**",
         "season-participants/**",
-        "social-safety/**",
+        "safety/**",
         "support/**",
         "lifecycle/**",
         "config/composition/**",
@@ -289,5 +289,5 @@
       "message": "비밀번호 hash 함수는 auth 밖으로 다시 내보내지 않습니다."
     }
   ],
-  "specifierRule": false
+  "specifierRule": true
 }

@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import { lifestyleColumnSelect } from '../../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
-import { memberStateRelationSelect } from '../../../members/relations/member-relation.fragments.js';
+import { memberStateRelationSelect } from '#user/members/relations/member-relation.fragments.js';
 
 export const matchRequestSummarySelect = {
   id: true,

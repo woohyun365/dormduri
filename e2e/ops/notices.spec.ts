@@ -222,5 +222,13 @@ test('a critical and a maintenance notice reach members and leave when withdrawn
   const other = await (
     await openRecordedContext('new-member', { baseURL: USER_WEB_URL })
   ).newPage();
+  // The API keeps the band's bundle apart from the list, so it may still hold what the list has dropped.
+  await expect(async () => {
+    const [bundle] = await Promise.all([
+      other.waitForResponse((response) => isBanner(response.url()), { timeout: 5_000 }),
+      other.goto(servicePaths.notices),
+    ]);
+    expect(((await bundle.json()) as { items: unknown[] }).items).toHaveLength(0);
+  }).toPass({ timeout: SHOWN_WITHIN_MS, intervals: [1_000] });
   await expectNoNotice(other, () => loginOnScreen(other, createOpsMember('notices-new')), 0);
 });

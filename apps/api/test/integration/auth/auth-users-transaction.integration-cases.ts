@@ -1,50 +1,50 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { resolveIntegrationCaseOwners } from '../_support/integration-case-owners.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
+import { resolveIntegrationCaseOwners } from '#api-test/integration/_support/integration-case-owners.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 import { HttpException } from '@nestjs/common';
-import { AuthService } from '../../../src/auth/application/auth.service.js';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
-import { AuthSecurityEventService } from '../../../src/auth/security-events/auth-security-event.service.js';
-import { AuthMailOutboxWriter } from '../../../src/auth/mail/auth-mail-outbox-writer.service.js';
-import { AuthRegistrationUseCases } from '../../../src/account-lifecycle/registration/auth-registration-use-cases.service.js';
-import { signup as signupWithOwner } from '../../../src/account-lifecycle/registration/signup.command.js';
-import { AuthPasswordHasher } from '../../../src/auth/application/auth-password-hasher.service.js';
-import { resetPassword as resetPasswordWithOwner } from '../../../src/auth/credentials/reset-password.command.js';
-import { changePassword as changePasswordWithOwner } from '../../../src/auth/credentials/change-password.command.js';
+import { AuthService } from '#user/auth/application/auth.service.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
+import { AuthSecurityEventService } from '#user/auth/security-events/auth-security-event.service.js';
+import { AuthMailOutboxWriter } from '#user/auth/mail/auth-mail-outbox-writer.service.js';
+import { AuthRegistrationUseCases } from '#user/account-lifecycle/registration/auth-registration-use-cases.service.js';
+import { signup as signupWithOwner } from '#user/account-lifecycle/registration/signup.command.js';
+import { AuthPasswordHasher } from '#user/auth/application/auth-password-hasher.service.js';
+import { resetPassword as resetPasswordWithOwner } from '#user/auth/credentials/reset-password.command.js';
+import { changePassword as changePasswordWithOwner } from '#user/auth/credentials/change-password.command.js';
 import {
   hashPassword,
   verifyPasswordHash,
-} from '../../../src/auth/credentials/password-hashing/password-hash.js';
+} from '#user/auth/credentials/password-hashing/password-hash.js';
 import { normalizeEmail, normalizeDisplayIdentityNickname } from '@repo/account-contract';
-import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
+import { hashVerificationGrant } from '#user/auth/verification/grant/auth-verification-grant.js';
 import { hashAuthPersistenceDimension } from '@repo/account-data-access';
 import {
   DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
   DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET,
-} from '../../../src/auth/config/auth.config.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
+} from '#user/auth/config/auth.config.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import type { Prisma } from '@repo/database/client';
-import type { CurrentUserViewService } from '../../../src/profiles/current-user/current-user-view.service.js';
-import { createUserUpdateOwner } from '../../../src/profiles/current-user/user-update-owner.js';
-import { DisplayIdentityNicknamePolicyService } from '../../../src/profiles/identity/display/display-identity-nickname-policy.service.js';
-import { DisplayIdentityRepository } from '../../../src/profiles/identity/display/display-identity.repository.js';
-import { CurrentUserService } from '../../../src/profiles/current-user/current-user.service.js';
-import { ReplacedNicknamePolicy } from '../../../src/profiles/identity/display/replaced-nickname.policy.js';
-import { IdentityEditLockRegistry } from '../../../src/profiles/ports/identity-edit-lock.port.js';
+import type { CurrentUserViewService } from '#user/profiles/current-user/current-user-view.service.js';
+import { createUserUpdateOwner } from '#user/profiles/current-user/user-update-owner.js';
+import { DisplayIdentityNicknamePolicyService } from '#user/profiles/identity/display/display-identity-nickname-policy.service.js';
+import { DisplayIdentityRepository } from '#user/profiles/identity/display/display-identity.repository.js';
+import { CurrentUserService } from '#user/profiles/current-user/current-user.service.js';
+import { ReplacedNicknamePolicy } from '#user/profiles/identity/display/replaced-nickname.policy.js';
+import { IdentityEditLockRegistry } from '#user/profiles/ports/identity-edit-lock.port.js';
 import { SERVICE_INTRO_NOTICE_KEY, type CurrentUserResponse } from '@repo/shared/current-user';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   type IntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
-import { withPrismaQueryTraceOnFailure } from '../_support/integration-query-trace.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { withPrismaQueryTraceOnFailure } from '#api-test/integration/_support/integration-query-trace.js';
 import {
   toCompleteLifestyleColumnData,
   DEFAULT_LIFESTYLE,
-} from '../_support/fixtures/lifestyle-profile.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { insertSignupLegalDocumentVersions } from '../_support/fixtures/legal-documents.fixture.js';
+} from '#api-test/integration/_support/fixtures/lifestyle-profile.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { insertSignupLegalDocumentVersions } from '#api-test/integration/_support/fixtures/legal-documents.fixture.js';
 
 type AuthContext = {
   id: string;

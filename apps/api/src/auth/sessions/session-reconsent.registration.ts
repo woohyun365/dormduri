@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ReconsentCompletionRegistry } from '../../legal/ports/reconsent-completion.port.js';
+import { ReconsentCompletionRegistry } from '#compliance/legal/ports/reconsent-completion.port.js';
 import { clearSessionReconsentMarks } from './session-reconsent.js';
 
 /** Hands legal the release of a member's sessions from the reconsent gate (AU-R156). */

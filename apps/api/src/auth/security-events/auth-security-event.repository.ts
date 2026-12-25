@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 
 type AuthSecurityEventClient = Pick<Prisma.TransactionClient, 'authSecurityEvent'>;
 

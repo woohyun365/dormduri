@@ -4,7 +4,7 @@ import type {
   LoginResponse,
   SignupNicknameValidationResponse,
 } from '@repo/account-contract';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { DisplayIdentityNicknamePolicyService } from '../../profiles/identity/display/display-identity-nickname-policy.service.js';
 import { AuthSessionService } from '../../auth/sessions/auth-session.service.js';
 import { AuthVerificationService } from '../../auth/verification/auth-verification.service.js';
@@ -12,7 +12,7 @@ import { signup } from './signup.command.js';
 import { AuthCredentialMetricsService } from '../../auth/credentials/auth-credential-metrics.service.js';
 import { AuthRegistrationMetricsService } from './auth-registration-metrics.service.js';
 import { SignupNicknameValidationQuery } from './signup-nickname-validation.query.js';
-import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
+import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
 import { SignupSubmissionAdmissionService } from './signup-submission-admission.service.js';
 import { AuthSecurityEventService } from '../../auth/security-events/auth-security-event.service.js';
 import { AuthPasswordPolicyService } from '../../auth/credentials/password-policy/auth-password-policy.service.js';

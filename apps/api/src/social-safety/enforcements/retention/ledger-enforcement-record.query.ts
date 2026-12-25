@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import { RESTRICTING_SANCTION_KINDS } from '@repo/safety-util';
-import type { AccountDeletionHoldSource } from '../../../account-lifecycle/ports/account-deletion-hold-source.port.js';
+import type { AccountDeletionHoldSource } from '#user/account-lifecycle/ports/account-deletion-hold-source.port.js';
 
 // Account deletion hold source: the deleting user has a warning or a heavier sanction made at or after `since` or
 // still in force at `deletedAt`, or a content measure made at or after `since` that hid or deleted a text or replaced

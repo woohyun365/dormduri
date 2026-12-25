@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Campus } from '@repo/database/enums';
 import type { Prisma } from '@repo/database/client';
-import { RequiredPort } from '../../platform/composition/required-port.js';
+import { RequiredPort } from '#platform/composition/required-port.js';
 
 /** Whether a season keeps the member's nickname and academic identity as they are. Matching owns the judgment. */
 export interface IdentityEditLockPort {

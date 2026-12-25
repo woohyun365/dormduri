@@ -1,7 +1,7 @@
 import type { ConfigType } from '@nestjs/config';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import authConfig from '../../../src/auth/config/auth.config.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import authConfig from '#user/auth/config/auth.config.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import {
   applyCodeRequestEnv,
   createAuthHttpBoundary,

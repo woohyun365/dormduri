@@ -3,7 +3,7 @@ import type {
   RoommateSearchQuery,
   RoommateSearchScope,
 } from '@repo/shared/roommate-search/contract';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { Prisma } from '@repo/database/client';
 import { currentSeasonParticipantSelect } from '../../season-participants/participants/season-participant-records.js';
 import {
@@ -18,7 +18,7 @@ import {
 import {
   activeMemberWhere,
   memberRefRelationSelect,
-} from '../../members/relations/member-relation.fragments.js';
+} from '#user/members/relations/member-relation.fragments.js';
 
 export interface RoommateSearchCandidateQueryDeps {
   prisma: PrismaService;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RetentionSweepResult } from '../../lifecycle/retention-sweep.types.js';
-import type { AccountDeletionReplayOutcome } from '../account-deletion/request-account-deletion.command.js';
+import type { AccountDeletionReplayOutcome } from '#user/account-lifecycle/account-deletion/request-account-deletion.command.js';
 import { runRestoreReplay, type RestoreReplayDeps } from './restore-replay.js';
 
 const NOW = new Date('2026-12-13T09:00:00.000Z');

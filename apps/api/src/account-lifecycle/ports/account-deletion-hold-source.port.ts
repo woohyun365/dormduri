@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
-import { RequiredPort } from '../../platform/composition/required-port.js';
-import type { RegistrationBlock } from '../../retention/registration-blocks/registration-block.repository.js';
+import { RequiredPort } from '#platform/composition/required-port.js';
+import type { RegistrationBlock } from '#compliance/retention/registration-blocks/registration-block.repository.js';
 
 export interface AccountDeletionHoldSourceInput {
   userId: string;

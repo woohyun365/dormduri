@@ -9,8 +9,8 @@ import {
   SupportTicketStateError,
 } from '@repo/support-data-access';
 import type { Prisma } from '@repo/database/client';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { supportErrors } from '../errors/support.errors.js';
 import {
   toSupportTicketMessageResponse,

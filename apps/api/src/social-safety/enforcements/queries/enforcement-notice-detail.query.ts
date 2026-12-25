@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { EnforcementNoticeDetailResponse } from '@repo/safety-contract';
-import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { MemberAppealQuery } from '../../queries/member-appeal.query.js';
 import { RecordSeasonQuery } from '../../queries/record-season.query.js';
 import { enforcementErrors } from '../errors/enforcement.errors.js';

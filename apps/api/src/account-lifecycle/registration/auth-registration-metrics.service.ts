@@ -3,7 +3,7 @@ import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
   type DomainMetricsPort,
-} from '../../platform/observability/metrics/domain-metrics.port.js';
+} from '#platform/observability/metrics/domain-metrics.port.js';
 
 export type SignupFinalAdmissionMetricOutcome = 'allowed' | 'grant_required' | 'throttled';
 export type SignupPasswordHashMetricOutcome = 'started' | 'completed' | 'failed';

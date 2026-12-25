@@ -4,29 +4,26 @@ import { Test } from '@nestjs/testing';
 import type { PrismaClient } from '@repo/database/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../../../src/app.module.js';
-import authOperationsConfig from '../../../src/auth/operations/config/auth-operations.config.js';
-import { AuthRetentionDisposalTasks } from '../../../src/auth/operations/cleanup/auth-retention-disposal.tasks.js';
+import authOperationsConfig from '#user/auth/operations/config/auth-operations.config.js';
+import { AuthRetentionDisposalTasks } from '#user/auth/operations/cleanup/auth-retention-disposal.tasks.js';
 import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
-import {
-  PrismaService,
-  RetentionWorkerPrismaService,
-} from '../../../src/platform/database/prisma.service.js';
-import { createHttpAdapter } from '../../../src/platform/http/http-adapter.js';
-import { PrometheusRegistryService } from '../../../src/platform/observability/metrics/prometheus-registry.service.js';
+import { PrismaService, RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
+import { createHttpAdapter } from '#platform/http/http-adapter.js';
+import { PrometheusRegistryService } from '#platform/observability/metrics/prometheus-registry.service.js';
 import {
   AUTH_LOGIN_ATTEMPT_RETENTION_DAYS,
   AUTH_SECURITY_EVENT_RETENTION_DAYS,
   AUTH_VERIFICATION_REQUEST_LOG_RETENTION_DAYS,
   RETENTION_DAY_MS,
-} from '../../../src/retention/catalogue/retention-periods.js';
-import type { RetentionDisposalTask } from '../../../src/retention/disposal/retention-disposal-task.js';
-import { capturePrismaQueryTrace } from '../_support/integration-query-trace.js';
+} from '#compliance/retention/catalogue/retention-periods.js';
+import type { RetentionDisposalTask } from '#compliance/retention/disposal/retention-disposal-task.js';
+import { capturePrismaQueryTrace } from '#api-test/integration/_support/integration-query-trace.js';
 import {
   createIntegrationAdminPrisma,
   createIntegrationDatabaseSandbox,
   type IntegrationDatabaseSandbox,
-} from '../_support/integration-db.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 
 const FAILING_TASK = 'auth-login-attempt';
 const RETENTION_SWEEP_TASKS = [

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../platform/database/prisma.service.js';
-import { activeMemberWhere } from '../../members/relations/member-relation.fragments.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { activeMemberWhere } from '#user/members/relations/member-relation.fragments.js';
 
 @Injectable()
 export class ChatSubscriptionQueryService {

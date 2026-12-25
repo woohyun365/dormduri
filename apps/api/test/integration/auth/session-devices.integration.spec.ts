@@ -2,7 +2,7 @@ import { Client } from 'pg';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AUTH_CLIENT_KIND_HEADER, AUTH_VERIFICATION_GRANT_HEADER } from '@repo/account-contract';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import {
   createAuthHttpBoundary,
   obtainSignupGrant,

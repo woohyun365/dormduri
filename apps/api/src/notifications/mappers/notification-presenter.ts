@@ -7,7 +7,7 @@ import {
 import {
   memberDisplayNameRelationSelect,
   toMemberDisplayName,
-} from '../../members/relations/member-relation.fragments.js';
+} from '#user/members/relations/member-relation.fragments.js';
 
 /** The display names of the senders that are not a member (docs/policies/notification-inbox.md NI-R12). */
 export const OPERATOR_SENDER_DISPLAY_NAME = '돔두리 운영팀';

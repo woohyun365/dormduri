@@ -6,9 +6,9 @@ import type {
 } from '@repo/shared/home';
 import type { Prisma } from '@repo/database/client';
 import type { Campus } from '@repo/database/enums';
-import { PrismaService } from '../../platform/database/prisma.service.js';
-import { formatKstDate } from '../../platform/time/kst-date.js';
-import { activeMemberWhere } from '../../members/relations/member-relation.fragments.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
+import { activeMemberWhere } from '#user/members/relations/member-relation.fragments.js';
 
 const seasonHistorySeasonSelect = {
   id: true,

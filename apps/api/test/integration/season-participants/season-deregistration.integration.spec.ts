@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { seedActiveMatchFixture } from '../_support/fixtures/matches.fixture.js';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+import { seedActiveMatchFixture } from '#api-test/integration/_support/fixtures/matches.fixture.js';
+import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
 describe('season de-registration integration', () => {
   const fixture = useAccountLifecycleIntegrationFixture('season_deregister');

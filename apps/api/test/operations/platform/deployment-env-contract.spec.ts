@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_AUTH_MAIL_DISPATCHER_BATCH_SIZE,
   DEFAULT_AUTH_MAIL_DISPATCHER_INTERVAL_MS,
-} from '../../../src/auth/config/auth.config.js';
+} from '#user/auth/config/auth.config.js';
 import { API_ENV_VALIDATION_SCHEMA } from '../../../src/config/composition/api-config.registry.js';
 import {
   createApiDeploymentEnvManifest,

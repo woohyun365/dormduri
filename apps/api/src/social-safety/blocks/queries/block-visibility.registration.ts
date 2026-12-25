@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { BlockVisibilityReaderRegistry } from '../../../public-profiles/ports/block-visibility-reader.port.js';
+import { BlockVisibilityReaderRegistry } from '#matching/public-profiles/ports/block-visibility-reader.port.js';
 import { BlockVisibilityQuery } from './block-visibility.query.js';
 
 /** Hands the block judgment to the public profiles port, which roommate search reads through too. */

@@ -4,8 +4,8 @@ import type { HomeDashboardNextSeasonPreview } from '@repo/shared/home';
 import { dormitoryPublicSummarySchema } from '@repo/shared/dormitory';
 import type { Prisma } from '@repo/database/client';
 import type { Campus } from '@repo/database/enums';
-import { PrismaService } from '../../platform/database/prisma.service.js';
-import { formatKstDate } from '../../platform/time/kst-date.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 
 const nextSeasonSelect = {
   id: true,

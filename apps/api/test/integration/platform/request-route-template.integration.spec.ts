@@ -1,8 +1,8 @@
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
 import request from 'supertest';
-import { AppLoggerService } from '../../../src/platform/observability/logging/app-logger.service.js';
-import type { AppLogEvent } from '../../../src/platform/observability/logging/log-event.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { AppLoggerService } from '#platform/observability/logging/app-logger.service.js';
+import type { AppLogEvent } from '#platform/observability/logging/log-event.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 
 // The HTTP adapter does not expose the matched route, so ObservabilityModule's global guard
 // records the template from Nest metadata. AppModule imports that module before AuthModule, so

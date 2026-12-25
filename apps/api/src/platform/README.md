@@ -66,8 +66,8 @@ Platform boundary는 `apps/api/test/architecture/platform/`의 module, Prisma, m
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/architecture/common-boundary.spec.ts \
-  src/architecture/module-boundary.spec.ts \
+  test/architecture/contexts/context-graph.spec.ts \
+  test/architecture/platform/module-boundary.spec.ts \
   src/platform/http \
   src/platform/database/prisma.service.spec.ts \
   test/operations/database/role-grant-matrix.spec.ts \

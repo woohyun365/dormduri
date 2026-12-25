@@ -1,5 +1,5 @@
-import type { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { AccountSessionEndSignal } from '#user/auth/sessions/account-session-end-signal.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 
 type RestoreReplayClient = Pick<PrismaService, 'authMailOutboxEvent'>;
 

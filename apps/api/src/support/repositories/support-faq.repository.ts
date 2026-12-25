@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
 import type { SupportFaqSurface, SupportTicketCategory } from '@repo/database/enums';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 
 const supportFaqSelect = {
   id: true,

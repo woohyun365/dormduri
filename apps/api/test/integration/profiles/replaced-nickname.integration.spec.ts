@@ -2,9 +2,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@repo/database/client';
 import type { ContentMeasureStatus } from '@repo/database/enums';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createSessionHttp } from '../auth/session-http.fixture.js';
 
 const REPLACED = '바뀐이름';

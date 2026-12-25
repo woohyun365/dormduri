@@ -1,4 +1,4 @@
-import type { DomainContextRequirementBase } from '../../platform/domain-context/domain-context.decorator.js';
+import type { DomainContextRequirementBase } from '#platform/domain-context/domain-context.decorator.js';
 
 export type CurrentSeasonParticipantContextRequirement = DomainContextRequirementBase & {
   kind: 'current-season-participant';

@@ -1,8 +1,11 @@
 import { ConfigModule, registerAs } from '@nestjs/config';
 import Joi from 'joi';
 import { afterEach, describe, expect, it } from 'vitest';
-import { defineApiConfigSlice, type NamedConfigFactory } from '../environment/config-slice.js';
-import { defineEnvKeys } from '../environment/env-key.definition.js';
+import {
+  defineApiConfigSlice,
+  type NamedConfigFactory,
+} from '#platform/config/environment/config-slice.js';
+import { defineEnvKeys } from '#platform/config/environment/env-key.definition.js';
 import {
   API_CONFIG_FACTORIES,
   API_CONFIG_MODULE_OPTIONS,

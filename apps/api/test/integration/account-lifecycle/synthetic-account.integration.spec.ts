@@ -1,24 +1,24 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { realtimeTicketResponseSchema } from '@repo/shared/realtime';
-import { SyntheticAccountService } from '../../../src/account-lifecycle/synthetic-accounts/synthetic-account.service.js';
-import type { SyntheticAccountKind } from '../../../src/account-lifecycle/synthetic-accounts/synthetic-account.commands.js';
+import { SyntheticAccountService } from '#user/account-lifecycle/synthetic-accounts/synthetic-account.service.js';
+import type { SyntheticAccountKind } from '#user/account-lifecycle/synthetic-accounts/synthetic-account.commands.js';
 import {
   hashPassword,
   verifyPasswordHash,
-} from '../../../src/auth/credentials/password-hashing/password-hash.js';
+} from '#user/auth/credentials/password-hashing/password-hash.js';
 import {
   findActiveMemberContext,
   findMemberContext,
   listVerifiedMembersOnCampus,
-} from '../../../src/members/context/member-context.reader.js';
-import { buildRoommateSearchCandidateWhere } from '../../../src/roommate-search/candidates/roommate-search-candidate.query.js';
-import { buildRegistrationCompleteParticipantWhere } from '../../../src/season-participants/policies/registration-complete-participant.prisma-policy.js';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+} from '#user/members/context/member-context.reader.js';
+import { buildRoommateSearchCandidateWhere } from '#matching/roommate-search/candidates/roommate-search-candidate.query.js';
+import { buildRegistrationCompleteParticipantWhere } from '#matching/season-participants/policies/registration-complete-participant.prisma-policy.js';
+import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 import {
   DEFAULT_LIFESTYLE,
   toCompleteLifestyleColumnData,
-} from '../_support/fixtures/lifestyle-profile.fixture.js';
+} from '#api-test/integration/_support/fixtures/lifestyle-profile.fixture.js';
 
 const SYNTHETIC_PASSWORD = 'Synthetic2468';
 const SYNTHETIC_EMAIL = 'success+owner-check@simulator.amazonses.com';

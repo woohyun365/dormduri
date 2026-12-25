@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ArchiveJobWorkItem } from '../../../retention/archive-jobs/archive-job.types.js';
+import type { ArchiveJobWorkItem } from '#compliance/retention/archive-jobs/archive-job.types.js';
 import { createRetentionSealKey, generateRetentionKeyPair } from '@repo/retention-data-access';
-import { createStaticRetentionVaultSealKeyring } from '../../../retention/config/retention-keys.js';
+import { createStaticRetentionVaultSealKeyring } from '#compliance/retention/config/retention-keys.js';
 import { IDENTITY_ARCHIVE_TARGET_HANDLERS } from './identity-retention-targets.js';
 
 describe('identity retention target handlers', () => {

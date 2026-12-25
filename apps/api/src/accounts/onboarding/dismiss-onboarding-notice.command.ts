@@ -2,8 +2,8 @@ import type {
   CurrentUserResponse,
   DismissCurrentUserOnboardingNoticeRequest,
 } from '@repo/shared/current-user';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import { dismissOnboardingNotice } from './onboarding-notice.repository.js';
 import { assertSupportedOnboardingNoticeKey } from './onboarding-notice.policy.js';
 

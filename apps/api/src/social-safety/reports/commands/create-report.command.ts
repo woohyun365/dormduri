@@ -4,9 +4,9 @@ import type {
   CreateReportResponse,
   ReportOptionalActionResult,
 } from '@repo/safety-contract';
-import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { BlockService } from '../../blocks/application/block.service.js';
 import {
   REPORT_ATTACHMENT_POLICY_UNVERIFIED_POINTERS,

@@ -1,13 +1,10 @@
-import {
-  readSecretSource,
-  type SecretSource,
-} from '../../platform/runtime/secret-source.config.js';
+import { readSecretSource, type SecretSource } from '#platform/runtime/secret-source.config.js';
 import { runtimeSecretEnvKeys } from '../environment/env-key.registry.js';
-import { AwsSecretsManagerSecretReader } from './readers/aws-secrets-manager-secret-reader.js';
-import { EnvSecretReader } from './readers/env-secret-reader.js';
-import { MountedFileSecretReader } from './readers/mounted-file-secret-reader.js';
+import { AwsSecretsManagerSecretReader } from '#platform/config/secrets/readers/aws-secrets-manager-secret-reader.js';
+import { EnvSecretReader } from '#platform/config/secrets/readers/env-secret-reader.js';
+import { MountedFileSecretReader } from '#platform/config/secrets/readers/mounted-file-secret-reader.js';
 import { listSecretNameMappings } from './secret-name-registry.js';
-import type { SecretReaderPort } from './secret-reader.port.js';
+import type { SecretReaderPort } from '#platform/config/secrets/secret-reader.port.js';
 
 export interface SecretMaterializerOptions {
   readonly source?: SecretSource;

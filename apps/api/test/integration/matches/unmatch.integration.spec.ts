@@ -1,19 +1,19 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MatchesService } from '../../../src/matches/application/matches.service.js';
-import { ChatService } from '../../../src/chat/application/chat.service.js';
+import { MatchesService } from '#matching/matches/application/matches.service.js';
+import { ChatService } from '#matching/chat/application/chat.service.js';
 import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { SerializableTransactionRetryExhaustedError } from '../../../src/platform/database/serializable-transaction-retry.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { SerializableTransactionRetryExhaustedError } from '#platform/database/serializable-transaction-retry.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
-import { authContext } from '../_support/fixtures/auth-context.fixture.js';
-import { seedActiveMatchFixture } from '../_support/fixtures/matches.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
-import { expectLifecycleMetadataToExcludeSensitiveKeys } from '../_support/active-match-lifecycle-event-assertions.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { authContext } from '#api-test/integration/_support/fixtures/auth-context.fixture.js';
+import { seedActiveMatchFixture } from '#api-test/integration/_support/fixtures/matches.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
+import { expectLifecycleMetadataToExcludeSensitiveKeys } from '#api-test/integration/_support/active-match-lifecycle-event-assertions.js';
 
 describe('MatchesService unmatch integration', () => {
   let prisma: PrismaService;

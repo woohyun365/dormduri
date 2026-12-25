@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import type { ChatThreadContext } from './chat-thread-context.types.js';
-import { activeMemberWhere } from '../../members/relations/member-relation.fragments.js';
+import { activeMemberWhere } from '#user/members/relations/member-relation.fragments.js';
 
 const chatThreadMemberContextSelect = {
   participantId: true,

@@ -1,20 +1,20 @@
 import type { Prisma } from '@repo/database/client';
 import type { AuthSecurityEventType } from '@repo/database/enums';
-import { forgetArchiveJobAuthSubjectTx } from '../../retention/archive-jobs/archive-job.repository.js';
+import { forgetArchiveJobAuthSubjectTx } from '#compliance/retention/archive-jobs/archive-job.repository.js';
 import {
   buildJobMetadata,
   buildVaultAad,
   readArchiveJobAuthSubject,
   toVaultJson,
-} from '../../retention/archive-jobs/archive-job.payload.js';
-import { toArchiveStorageError } from '../../retention/archive-jobs/archive-job-transition.policy.js';
+} from '#compliance/retention/archive-jobs/archive-job.payload.js';
+import { toArchiveStorageError } from '#compliance/retention/archive-jobs/archive-job-transition.policy.js';
 import type {
   ArchiveDeletionJobHandlerContext,
   ArchiveStorageResult,
-} from '../../retention/archive-jobs/archive-job.types.js';
-import { loadRetainedIdentityForCaseTx } from '../../retention/retained-identities/retained-identity-hold.query.js';
-import { ensureRetentionCaseTx } from '../../retention/vault/retention-case.repository.js';
-import { retainVaultPayloadTx } from '../../retention/vault/retained-vault.service.js';
+} from '#compliance/retention/archive-jobs/archive-job.types.js';
+import { loadRetainedIdentityForCaseTx } from '#compliance/retention/retained-identities/retained-identity-hold.query.js';
+import { ensureRetentionCaseTx } from '#compliance/retention/vault/retention-case.repository.js';
+import { retainVaultPayloadTx } from '#compliance/retention/vault/retained-vault.service.js';
 
 // One transaction moves at most this many events, so a member with a long sign-in history cannot outlast the
 // interactive transaction limit.

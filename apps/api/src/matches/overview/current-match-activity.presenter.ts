@@ -1,5 +1,5 @@
 import type { CurrentMatchActivityEntry } from '@repo/shared/match/contract';
-import { resolvePublicCounterpartNickname } from '../../privacy/deidentification/deidentified-display.policy.js';
+import { resolvePublicCounterpartNickname } from '#compliance/privacy/deidentification/deidentified-display.policy.js';
 import {
   resolveHistorySystemCancellation,
   toRequestEntryResult,
@@ -8,7 +8,7 @@ import type {
   CurrentActivityActiveMatchRecord,
   MatchOverviewRequestRecord,
 } from './current-match-activity.select.js';
-import { memberWithdrawnAt } from '../../members/relations/member-relation.fragments.js';
+import { memberWithdrawnAt } from '#user/members/relations/member-relation.fragments.js';
 
 export function toCurrentMatchActivity(input: {
   readonly viewerParticipantId: string;

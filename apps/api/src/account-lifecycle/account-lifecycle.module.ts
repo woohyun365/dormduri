@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
-import { PrismaModule } from '../platform/database/prisma.module.js';
-import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
+import { PrismaModule } from '#platform/database/prisma.module.js';
+import { DomainMetricDefinitionsModule } from '#platform/observability/metrics/domain-metric-definitions.module.js';
 import { DisplayIdentityModule } from '../profiles/identity/display/display-identity.module.js';
-import { RetentionModule } from '../retention/retention.module.js';
+import { RetentionModule } from '#compliance/retention/retention.module.js';
 import {
   ACCOUNT_DELETION_HOLD_SOURCES_QUERY_PROVIDER,
   AccountDeletionHoldSourcesQuery,

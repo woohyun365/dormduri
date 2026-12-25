@@ -7,22 +7,22 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@repo/database/client';
 import { COLLEGE_CATALOG } from '@repo/profile-contract';
 import { Client } from 'pg';
-import { SeasonOperationsAuditRepository } from '../../../src/seasons/operations/season-operations-audit.repository.js';
-import { runPrismaMigrateDeploy } from '../_support/integration-db.js';
+import { SeasonOperationsAuditRepository } from '#matching/seasons/operations/season-operations-audit.repository.js';
+import { runPrismaMigrateDeploy } from '#api-test/integration/_support/integration-db.js';
 import {
   INTEGRATION_ADMIN_DATABASE_URL_ENV,
   INTEGRATION_LOGIN_USERS,
   quoteIdentifier,
   resolveIntegrationDatabaseRoleMode,
   withDatabaseUser,
-} from '../_support/integration-db-roles.js';
+} from '#api-test/integration/_support/integration-db-roles.js';
 import {
   applyRoleGrants,
   loadRoleGrantInputs,
   readRoleGrantFile,
   ROLE_GRANT_FILES,
   smokeRoleGrants,
-} from '../../support/database/role-grant-inputs.js';
+} from '#api-test/support/database/role-grant-inputs.js';
 
 const LOGIN_USERS_BY_ROLE = {
   app_runtime: INTEGRATION_LOGIN_USERS.runtime.user,

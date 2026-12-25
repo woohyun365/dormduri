@@ -1,7 +1,10 @@
 import { API_ENV_KEYS } from '../composition/api-config.registry.js';
-import type { EnvKeyDefinition } from './env-key.definition.js';
+import type { EnvKeyDefinition } from '#platform/config/environment/env-key.definition.js';
 
-export type { EnvDeploymentScope, EnvKeyDefinition } from './env-key.definition.js';
+export type {
+  EnvDeploymentScope,
+  EnvKeyDefinition,
+} from '#platform/config/environment/env-key.definition.js';
 
 export const ALL_ENV_KEYS: readonly EnvKeyDefinition[] = API_ENV_KEYS;
 

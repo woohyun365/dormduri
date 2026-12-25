@@ -7,7 +7,7 @@ import {
   buildAuthPasswordCapacitySecurityEventHashes,
 } from './auth-password-capacity.fixture.js';
 import { redactStressFixtureSecrets } from '../safety/stress-secret-redaction.js';
-import { buildPrismaSessionOptions } from '../../../src/platform/database/prisma.service.js';
+import { buildPrismaSessionOptions } from '#platform/database/prisma.service.js';
 
 const env = {
   STRESS_FIXTURE_PREFIX: 'capacity-test',

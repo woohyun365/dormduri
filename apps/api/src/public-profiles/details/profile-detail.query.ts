@@ -1,6 +1,6 @@
 import type { PublicProfile } from '@repo/profile-contract';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { BlockVisibilityReaderPort } from '../ports/block-visibility-reader.port.js';
 import type { MatchActiveViewPort } from '../../matches/application/ports/match-active-view.port.js';
 import type { MatchScoreProjectionPort } from '../../matches/application/ports/match-score-projection.port.js';

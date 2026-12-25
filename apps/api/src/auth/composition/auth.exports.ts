@@ -12,8 +12,8 @@ import { AuthSessionService } from '../sessions/auth-session.service.js';
 import { AuthVerificationService } from '../verification/auth-verification.service.js';
 import { AuthMailOutboxWriter } from '../mail/auth-mail-outbox-writer.service.js';
 import { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
-import { REALTIME_CONNECTION_STANDING_PORT } from '../../realtime/lifetime/realtime-connection-standing.port.js';
-import { REALTIME_TICKET_CONSUMER_PORT } from '../../realtime/connection/realtime-ticket-consumer.port.js';
+import { REALTIME_CONNECTION_STANDING_PORT } from '#platform/realtime/lifetime/realtime-connection-standing.port.js';
+import { REALTIME_TICKET_CONSUMER_PORT } from '#platform/realtime/connection/realtime-ticket-consumer.port.js';
 
 // A module that registers a realtime namespace imports AuthModule for the ticket consumer port its gateway injects
 // (D-RT3). AppModule passes AuthModule to the realtime connection lifetime for the standing port.

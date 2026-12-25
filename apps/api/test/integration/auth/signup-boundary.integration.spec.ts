@@ -2,10 +2,10 @@ import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toLegalKstDate } from '@repo/legal-util';
-import { AuthPasswordHasher } from '../../../src/auth/application/auth-password-hasher.service.js';
-import { PasswordHashCapacityUnavailableError } from '../../../src/auth/credentials/password-hashing/password-hash-admission.service.js';
-import { hashPassword } from '../../../src/auth/credentials/password-hashing/password-hash.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { AuthPasswordHasher } from '#user/auth/application/auth-password-hasher.service.js';
+import { PasswordHashCapacityUnavailableError } from '#user/auth/credentials/password-hashing/password-hash-admission.service.js';
+import { hashPassword } from '#user/auth/credentials/password-hashing/password-hash.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import {
   applyCodeRequestEnv,
   createAuthHttpBoundary,

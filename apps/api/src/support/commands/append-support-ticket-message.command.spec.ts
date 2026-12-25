@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, type Mocked } from 'vitest';
 import { AppendSupportTicketMessageCommand } from './append-support-ticket-message.command.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type {
   SupportTicketMessageRecord,
   SupportTicketRecord,

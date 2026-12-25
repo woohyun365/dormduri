@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { authSessionRevokeOthersResponseSchema } from '@repo/account-contract';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createAuthHttpBoundary } from './auth-http-boundary.fixture.js';
 import { createSessionHttp, USER_AGENTS } from './session-http.fixture.js';
 

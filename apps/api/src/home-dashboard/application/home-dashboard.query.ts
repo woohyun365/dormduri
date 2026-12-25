@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   SEASON_CONTEXT_PORT,
   type SeasonContextPort,
 } from '../../seasons/ports/season-context.port.js';
-import { CurrentUserViewService } from '../../members/current-user/current-user-view.js';
+import { CurrentUserViewService } from '#user/members/current-user/current-user-view.js';
 import { HomeDashboardCountsQuery } from './home-dashboard-counts.query.js';
 import { HomeDashboardHistoryQuery } from './home-dashboard-history.query.js';
 import { HomeDashboardNextSeasonQuery } from './home-dashboard-next-season.query.js';

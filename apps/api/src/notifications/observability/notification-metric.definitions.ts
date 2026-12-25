@@ -1,4 +1,4 @@
-import type { DomainMetricDefinition } from '../../platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricDefinition } from '#platform/observability/metrics/domain-metrics.port.js';
 
 export const NOTIFICATION_MAIL_DISPATCH_METRIC = 'api_notification_mail_dispatch_total';
 

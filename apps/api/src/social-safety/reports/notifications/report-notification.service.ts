@@ -4,7 +4,7 @@ import { notificationSourceEventKeys } from '@repo/notifications-data-access';
 import {
   NOTIFICATION_WRITER,
   type NotificationWriterPort,
-} from '../../../notifications/application/ports/notification-writer.port.js';
+} from '#engagement/notifications/application/ports/notification-writer.port.js';
 
 /** The receipt the reporter gets from the service (docs/policies/notification-inbox.md NI-R12). */
 @Injectable()

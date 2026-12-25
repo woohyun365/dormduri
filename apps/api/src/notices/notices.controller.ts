@@ -6,15 +6,11 @@ import {
   type CreateGlobalNoticeDismissalRequest,
   type ListGlobalNoticesQuery,
 } from '@repo/shared/notices';
-import { Public, RequireCapability } from '../platform/security/access/auth-access.decorator.js';
-import { CurrentUser } from '../platform/security/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
-import {
-  parsePathParam,
-  parseQueryObject,
-  parseRequestBody,
-} from '../platform/http/zod-request.js';
-import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
+import { Public, RequireCapability } from '#platform/security/access/auth-access.decorator.js';
+import { CurrentUser } from '#platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { parsePathParam, parseQueryObject, parseRequestBody } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
 import { NoticesService } from './application/notices.service.js';
 
 @Controller('api/notices')

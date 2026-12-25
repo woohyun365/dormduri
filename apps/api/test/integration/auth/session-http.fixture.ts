@@ -1,8 +1,8 @@
 import request from 'supertest';
 import { expect } from 'vitest';
 import { AUTH_CLIENT_KIND_HEADER } from '@repo/account-contract';
-import { hashPassword } from '../../../src/auth/credentials/password-hashing/password-hash.js';
-import type { IntegrationTestSuiteHandle } from '../_support/integration-suite.js';
+import { hashPassword } from '#user/auth/credentials/password-hashing/password-hash.js';
+import type { IntegrationTestSuiteHandle } from '#api-test/integration/_support/integration-suite.js';
 
 // Session HTTP helpers shared by the device list and reconsent gate specs. Requests carry tokens in the
 // Authorization header and the request body only, as an app does; the API never sets cookies.

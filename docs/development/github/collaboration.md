@@ -25,7 +25,8 @@ Coding agent를 사용한다면 root [`AGENTS.md`](../../../AGENTS.md)와 필요
 ## Local Git hook
 
 - `pre-commit`: `pnpm check:fast`로 staged file의 formatter와 local 작업 공간 배치(옛 root 이름. 모르는 root는 [호환 지침](../agent-workflows/adapters/README.md#third-party-plugin-호환))를 빠르게 확인합니다.
-- `commit-msg`: repository 제목 구조와 literal `\\n` 오염을 확인합니다.
+- `commit-msg`: repository 제목 구조와 literal `\\n` 오염을 확인합니다. Base를 받는 merge commit은 Git이 만든 제목(`Merge …`)을 그대로
+  두거나 `chore(<scope>): … #<이슈>` 꼴로 씁니다(`merge: …`는 거부됩니다).
 - hook은 `--no-verify`로 우회할 수 있으므로 merge correctness의 source of truth가 아닙니다.
 - 전체 lint, typecheck, build, test는 hook에 추가하지 않고 변경 범위의 local verification과 CI가 담당합니다.
 
@@ -97,6 +98,7 @@ PR template의 `Lifecycle` 절은 CI `Lifecycle gate` job이 읽는 입력입니
   틀리면 `W-CAUSE`가 경고하고, 다른 등급은 판정하지 않습니다.
 - `W-REVIEW`·`W-CAUSE`는 경고만 내고, 비교할 revision을 읽지 못해도 경고로 남겨 job을 실패시키지 않습니다.
 - author가 `renovate[bot]`·`dependabot[bot]`이거나 base가 `main`이면 모든 fail이 경고입니다.
+- PR을 열기 전에 `node scripts/ci/lifecycle/run.mjs --body-file <본문> --base origin/dev --head HEAD`로 같은 판정을 먼저 잽니다.
 - Job은 실행될 때 PR 본문을 REST API로 읽습니다. 본문을 고친 뒤에는 push 없이 실패한 `Lifecycle gate` job을 re-run합니다.
   `gh pr create --body`처럼 본문을 직접 넘겨 PR을 만들 때도 template의 `Lifecycle` 절을 넣습니다.
 

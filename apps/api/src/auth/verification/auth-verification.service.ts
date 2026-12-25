@@ -29,7 +29,7 @@ import {
 import authConfig from '../config/auth.config.js';
 import { authErrors } from '../errors/auth.errors.js';
 import { authFailures } from '../errors/auth-failures.js';
-import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
+import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
 import {
   AuthSecurityEventService,
   recordAuthSecurityEventSafely,

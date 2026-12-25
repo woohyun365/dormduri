@@ -1,16 +1,16 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { RoommateSearchService } from '../../../src/roommate-search/application/roommate-search.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { RoommateSearchService } from '#matching/roommate-search/application/roommate-search.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
-import { authContext } from '../_support/fixtures/auth-context.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { authContext } from '#api-test/integration/_support/fixtures/auth-context.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
 
 // A withdrawn member has no profile basics row: the account deletion transaction removes it. The four reads that show
 // a withdrawn counterpart answer the same with or without that row, so each case reads once with the row, removes

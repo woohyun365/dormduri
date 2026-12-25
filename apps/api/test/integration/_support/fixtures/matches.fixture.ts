@@ -1,4 +1,4 @@
-import type { PrismaService } from '../../../../src/platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 
 export async function seedActiveMatchFixture(
   prisma: PrismaService,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
-import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../../privacy/deidentification/deidentified-display.policy.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
+import { DEIDENTIFIED_USER_DISPLAY_NAME } from '#compliance/privacy/deidentification/deidentified-display.policy.js';
 import { MatchHistoryQueryService } from './match-history-query.service.js';
 
 describe('MatchHistoryQueryService', () => {

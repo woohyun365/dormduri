@@ -6,7 +6,7 @@ import {
   subjectParticle,
   type AuthMailInput,
 } from './auth-mail-content.js';
-import { MAIL_SITE_LABEL } from '../../platform/mail/mail-content.js';
+import { MAIL_SITE_LABEL } from '#platform/mail/mail-content.js';
 import { renderAuthMail } from './auth-mail-render.js';
 
 const CODE = '482913';

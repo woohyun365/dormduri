@@ -1,4 +1,4 @@
-import { notFoundError } from '../../../platform/http/api-error.js';
+import { notFoundError } from '#platform/http/api-error.js';
 
 export const enforcementErrors = {
   /** A notice of another member answers the same, so an id tells nothing. */

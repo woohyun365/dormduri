@@ -5,7 +5,7 @@ import type {
   RoommateSearchQuery,
   RoommateSearchResponse,
 } from '@repo/shared/roommate-search/contract';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import {
   CHAT_THREAD_SEARCH_METADATA_READER_PORT,
   type ChatThreadSearchMetadataReaderPort,
@@ -14,7 +14,7 @@ import {
   MATCH_REQUEST_SEARCH_METADATA_READER_PORT,
   type MatchRequestSearchMetadataReaderPort,
 } from '../../matches/application/ports/match-request-search-metadata-reader.port.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   BLOCK_VISIBILITY_READER_PORT,
   type BlockVisibilityReaderPort,
@@ -22,7 +22,7 @@ import {
 import {
   DOMAIN_METRICS_PORT,
   type DomainMetricsPort,
-} from '../../platform/observability/metrics/domain-metrics.port.js';
+} from '#platform/observability/metrics/domain-metrics.port.js';
 import {
   BOOKMARK_SEARCH_METADATA_READER_PORT,
   type BookmarkSearchMetadataReaderPort,

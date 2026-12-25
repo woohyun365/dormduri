@@ -3,7 +3,7 @@ import type { Prisma } from '@repo/database/client';
 import type { Campus } from '@repo/database/enums';
 import type { LocalDateString } from '@repo/shared/date';
 import type { SeasonState } from '@repo/shared/season/runtime';
-import { RequiredPort } from '../../platform/composition/required-port.js';
+import { RequiredPort } from '#platform/composition/required-port.js';
 
 export interface AccountDeletionSeason {
   readonly id: string;

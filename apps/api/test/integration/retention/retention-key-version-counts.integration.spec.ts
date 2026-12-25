@@ -1,15 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@repo/database/client';
 import { Prisma } from '@repo/database/client';
-import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
-import { collectRetentionKeyVersionCounts } from '../../../src/retention/observability/retention-backlog-snapshot.query.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
+import { collectRetentionKeyVersionCounts } from '#compliance/retention/observability/retention-backlog-snapshot.query.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationAdminPrisma,
   createIntegrationDatabaseSandbox,
   type IntegrationDatabaseSandbox,
-} from '../_support/integration-db.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 
 // The key version gauge decides when a private key may be deleted (data-retention.md DR-R24), so it must count the rows
 // that still hold a sealed payload and skip the rows whose payload column is SQL NULL.

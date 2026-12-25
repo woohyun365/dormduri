@@ -6,7 +6,7 @@ import {
   createIntegrationAdminPrisma,
   createIntegrationDatabaseSandbox,
   type IntegrationDatabaseSandbox,
-} from '../_support/integration-db.js';
+} from '#api-test/integration/_support/integration-db.js';
 
 interface SupportFaqSeedRow {
   id: string;

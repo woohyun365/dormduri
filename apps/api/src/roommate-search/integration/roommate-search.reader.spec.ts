@@ -10,7 +10,7 @@ import {
   currentProfile,
   profile,
 } from '../../season-participants/test-support/season-participants.spec-fixtures.js';
-import type { DomainMetricsPort } from '../../platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricsPort } from '#platform/observability/metrics/domain-metrics.port.js';
 import {
   applyMatchRequestPreconditionsToActions,
   createRoommateSearchReader,

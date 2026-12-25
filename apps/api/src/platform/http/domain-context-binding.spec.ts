@@ -3,18 +3,18 @@ import { Controller, Get, type INestApplication } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AuthActorContextResolver } from '../../auth/application/auth-actor-context.resolver.js';
+import { AuthActorContextResolver } from '#user/auth/application/auth-actor-context.resolver.js';
 import type { AuthenticatedUserContext } from '../security/access/auth-actor-context.types.js';
-import { AuthenticatedUserGuard } from '../../auth/access/authenticated-user.guard.js';
+import { AuthenticatedUserGuard } from '#user/auth/access/authenticated-user.guard.js';
 import { CurrentUser } from '../security/access/authenticated-user.decorator.js';
 import { RequireCapability } from '../security/access/auth-access.decorator.js';
-import { MatchesController } from '../../matches/matches.controller.js';
-import { MatchesService } from '../../matches/application/matches.service.js';
+import { MatchesController } from '#matching/matches/matches.controller.js';
+import { MatchesService } from '#matching/matches/application/matches.service.js';
 import {
   ActiveMatchContext,
   RequireActiveMatchParticipant,
-} from '../../matches/active/context/active-match-context.decorator.js';
-import type { ActiveMatchContext as MatchContext } from '../../matches/active/context/active-match-context.types.js';
+} from '#matching/matches/active/context/active-match-context.decorator.js';
+import type { ActiveMatchContext as MatchContext } from '#matching/matches/active/context/active-match-context.types.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { ApiExceptionFilter } from './api-exception.filter.js';
 import { createHttpAdapter } from './http-adapter.js';

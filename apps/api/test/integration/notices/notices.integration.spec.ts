@@ -7,18 +7,18 @@ import {
   globalNoticeDismissalListResponseSchema,
   globalNoticeListResponseSchema,
 } from '@repo/shared/notices';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
 import {
   GLOBAL_NOTICE_CACHE_TTL_MS,
   GlobalNoticeCache,
-} from '../../../src/notices/cache/global-notice.cache.js';
-import { WITHDRAWN_NOTICE_RECORD_MS } from '../../../src/notices/queries/global-notice-dismissal.query.js';
-import { GlobalNoticeRepository } from '../../../src/notices/repositories/global-notice.repository.js';
-import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
-import { resolveIntegrationDatabaseRoleMode } from '../_support/integration-db-roles.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+} from '#engagement/notices/cache/global-notice.cache.js';
+import { WITHDRAWN_NOTICE_RECORD_MS } from '#engagement/notices/queries/global-notice-dismissal.query.js';
+import { GlobalNoticeRepository } from '#engagement/notices/repositories/global-notice.repository.js';
+import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
+import { resolveIntegrationDatabaseRoleMode } from '#api-test/integration/_support/integration-db-roles.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 
 const SECOND_MS = 1_000;
 const HOUR_MS = 60 * 60 * SECOND_MS;

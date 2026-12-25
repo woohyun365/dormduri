@@ -1,5 +1,5 @@
 import type { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import type { UserDisplayIdentityRecord } from '../../../accounts/records/user-with-display-identity.select.js';
 import type { ParsedDisplayIdentityNickname as SharedParsedDisplayIdentityNickname } from '@repo/account-contract';
 import { Injectable } from '@nestjs/common';

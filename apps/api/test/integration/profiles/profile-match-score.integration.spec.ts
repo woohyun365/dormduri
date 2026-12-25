@@ -1,21 +1,21 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import type { LifestyleData } from '@repo/profile-contract';
-import { ProfilesService } from '../../../src/public-profiles/application/profiles.service.js';
-import { RoommateSearchService } from '../../../src/roommate-search/application/roommate-search.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { ProfilesService } from '#matching/public-profiles/application/profiles.service.js';
+import { RoommateSearchService } from '#matching/roommate-search/application/roommate-search.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
+} from '#api-test/integration/_support/integration-db.js';
 import {
   toCompleteLifestyleColumnData,
   DEFAULT_LIFESTYLE,
-} from '../_support/fixtures/lifestyle-profile.fixture.js';
-import { authContext } from '../_support/fixtures/auth-context.fixture.js';
-import { seedActiveMatchFixture } from '../_support/fixtures/matches.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+} from '#api-test/integration/_support/fixtures/lifestyle-profile.fixture.js';
+import { authContext } from '#api-test/integration/_support/fixtures/auth-context.fixture.js';
+import { seedActiveMatchFixture } from '#api-test/integration/_support/fixtures/matches.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
 
 const COMPLETE_CONDITION_LIFESTYLE = {
   ...DEFAULT_LIFESTYLE,

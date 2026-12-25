@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { claimNotificationOutboxEvents } from '@repo/database/sql';
-import { isPrismaKnownRequestError } from '../../platform/database/prisma-error.js';
+import { isPrismaKnownRequestError } from '#platform/database/prisma-error.js';
 
 type TypedQueryable = {
   $queryRawTyped<T = unknown>(query: unknown): Promise<T[]>;

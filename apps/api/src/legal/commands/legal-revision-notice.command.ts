@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { LegalDocumentKind } from '@repo/legal-contract';
 import { legalEffectiveInstant } from '@repo/legal-util';
 import type { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   findRevisionNoticeDueVersions,
   isLegalRevisionNoticeLive,

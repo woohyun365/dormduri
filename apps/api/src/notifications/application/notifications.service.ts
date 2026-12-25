@@ -6,7 +6,7 @@ import type {
   NotificationListResponse,
   NotificationUnreadCountResponse,
 } from '@repo/notifications-contract';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { NotificationQueryService } from '../queries/notification-query.service.js';
 
 @Injectable()

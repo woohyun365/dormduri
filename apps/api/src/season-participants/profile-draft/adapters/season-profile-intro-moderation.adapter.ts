@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ModerationService } from '../../../moderation/moderation.service.js';
+import { ModerationService } from '#moderation/moderation.service.js';
 import { seasonParticipantsErrors } from '../../errors/season-participants.errors.js';
 import type { SeasonProfileIntroModerationPort } from '../ports/season-profile-intro-moderation.port.js';
 

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ListSupportTicketsQuery, SupportTicketListResponse } from '@repo/shared/support';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { toSupportTicketListResponse } from '../presenters/support-ticket.presenter.js';
 import { decodeSupportTicketCursor } from './support-ticket-list.cursor.js';
 import { SupportTicketRepository } from '../repositories/support-ticket.repository.js';

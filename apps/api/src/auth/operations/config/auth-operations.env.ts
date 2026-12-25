@@ -1,5 +1,5 @@
-import { defineEnvKeys } from '../../../config/environment/env-key.definition.js';
-import { numberEnv, type EnvSchemaDefinition } from '../../../config/environment/joi-helpers.js';
+import { defineEnvKeys } from '#platform/config/environment/env-key.definition.js';
+import { numberEnv, type EnvSchemaDefinition } from '#platform/config/environment/joi-helpers.js';
 import {
   DEFAULT_AUTH_EXPIRED_SESSION_RETENTION_DAYS,
   DEFAULT_AUTH_LOGIN_ATTEMPT_RETENTION_DAYS,

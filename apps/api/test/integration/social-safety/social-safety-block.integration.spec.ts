@@ -6,21 +6,21 @@ import {
 } from '@repo/shared/social-safety/block';
 import { roommateSearchResponseSchema } from '@repo/shared/roommate-search/contract';
 import request from 'supertest';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
 import {
   CHAT_BLOCK_SIDE_EFFECT_PORT,
   type ChatBlockSideEffectPort,
-} from '../../../src/chat/application/ports/chat-block-side-effect.port.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+} from '#matching/chat/application/ports/chat-block-side-effect.port.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
-import { injectSerializableConflicts } from '../_support/serializable-conflict.js';
-import { seedActiveMatchFixture } from '../_support/fixtures/matches.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { injectSerializableConflicts } from '#api-test/integration/_support/serializable-conflict.js';
+import { seedActiveMatchFixture } from '#api-test/integration/_support/fixtures/matches.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
 
 describe('Social-safety block integration', () => {
   let prisma: PrismaService;

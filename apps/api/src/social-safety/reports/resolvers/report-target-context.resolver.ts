@@ -1,15 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ReportTargetType } from '@repo/safety-contract';
-import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
-import { CHAT_REPORT_TARGET_CONTEXT_PORT } from '../../../chat/application/ports/chat-report-target-context.port.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { CHAT_REPORT_TARGET_CONTEXT_PORT } from '#matching/chat/application/ports/chat-report-target-context.port.js';
 import type {
   ChatReportTargetClient,
   ChatReportTargetContextPort,
-} from '../../../chat/application/ports/chat-report-target-context.port.js';
+} from '#matching/chat/application/ports/chat-report-target-context.port.js';
 import type { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { reportErrors } from '../errors/report.errors.js';
-import { activeMemberWhere } from '../../../members/relations/member-relation.fragments.js';
+import { activeMemberWhere } from '#user/members/relations/member-relation.fragments.js';
 
 export interface ResolvedReportTargetContext {
   targetType: ReportTargetType;

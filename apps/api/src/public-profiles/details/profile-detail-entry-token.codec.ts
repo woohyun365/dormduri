@@ -2,7 +2,7 @@ import type { RoommateSearchScope } from '@repo/shared/roommate-search/contract'
 import {
   signOpaqueHmacToken,
   verifyOpaqueHmacToken,
-} from '../../platform/security/opaque-hmac-token.js';
+} from '#platform/security/opaque-hmac-token.js';
 
 export const PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET_ENV = 'PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET';
 export const DEFAULT_PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET = 'local-profile-detail-entry-secret';

@@ -6,7 +6,7 @@ import {
   getVerificationBackstopRetryAfterSeconds,
   getVerificationRetryAfterSeconds,
 } from '@repo/database/sql';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { verificationMailKindFor } from '../../mail/auth-mail-envelope.types.js';
 import {
   getVerificationCodePurposeLockKey,

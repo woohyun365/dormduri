@@ -1,4 +1,4 @@
-import { createRealtimePlatformSettings } from './realtime/realtime-platform.config.js';
+import { createRealtimePlatformSettings } from '#platform/realtime/realtime-platform.config.js';
 import {
   afterAll,
   beforeAll,
@@ -13,16 +13,16 @@ import type { INestApplication } from '@nestjs/common';
 import { HttpAdapterHost, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AuthController } from './auth/auth.controller.js';
-import { AuthService } from './auth/application/auth.service.js';
-import { AuthActorContextResolver } from './auth/application/auth-actor-context.resolver.js';
-import { AuthenticatedUserGuard } from './auth/access/authenticated-user.guard.js';
-import { AuthRealtimeTicketController } from './auth/realtime-tickets/auth-realtime-ticket.controller.js';
-import { AuthRealtimeTicketService } from './auth/realtime-tickets/auth-realtime-ticket.service.js';
-import { RealtimeConnectionLimiterService } from './realtime/connection/realtime-connection-limiter.service.js';
-import { RealtimeMetricsService } from './realtime/observability/realtime.metrics.js';
-import { ApiExceptionFilter } from './platform/http/api-exception.filter.js';
-import { createHttpAdapter } from './platform/http/http-adapter.js';
+import { AuthController } from '#user/auth/auth.controller.js';
+import { AuthService } from '#user/auth/application/auth.service.js';
+import { AuthActorContextResolver } from '#user/auth/application/auth-actor-context.resolver.js';
+import { AuthenticatedUserGuard } from '#user/auth/access/authenticated-user.guard.js';
+import { AuthRealtimeTicketController } from '#user/auth/realtime-tickets/auth-realtime-ticket.controller.js';
+import { AuthRealtimeTicketService } from '#user/auth/realtime-tickets/auth-realtime-ticket.service.js';
+import { RealtimeConnectionLimiterService } from '#platform/realtime/connection/realtime-connection-limiter.service.js';
+import { RealtimeMetricsService } from '#platform/realtime/observability/realtime.metrics.js';
+import { ApiExceptionFilter } from '#platform/http/api-exception.filter.js';
+import { createHttpAdapter } from '#platform/http/http-adapter.js';
 
 const actor = {
   id: 'user-1',

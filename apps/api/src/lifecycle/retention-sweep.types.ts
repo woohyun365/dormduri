@@ -1,13 +1,13 @@
-import type { RetentionDisposalTaskRun } from '../retention/application/ports/retention-sweep.port.js';
+import type { RetentionDisposalTaskRun } from '#compliance/retention/application/ports/retention-sweep.port.js';
 import type {
   ArchiveJobActivationResult,
   ArchiveJobSweepResult,
-} from '../retention/archive-jobs/archive-job.types.js';
-import type { RetentionTaskName } from '../retention/catalogue/retention-catalogue.types.js';
+} from '#compliance/retention/archive-jobs/archive-job.types.js';
+import type { RetentionTaskName } from '#compliance/retention/catalogue/retention-catalogue.types.js';
 import type {
   RetentionRequestTaskName,
   RetentionRequestTaskRun,
-} from '../retention/requests/retention-request-task.js';
+} from '#compliance/retention/requests/retention-request-task.js';
 import type { SweepRunResult } from './sweep-task-runner.js';
 
 /** Steps before the disposal tasks: archive jobs, which hold their own transactions, and the requests of other modules. */

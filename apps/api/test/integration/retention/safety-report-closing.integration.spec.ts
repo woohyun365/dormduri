@@ -7,15 +7,15 @@ import {
 } from '@repo/retention-data-access';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
+import { RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
 import {
   RETENTION_SWEEP_PORT,
   type RetentionSweepPort,
-} from '../../../src/retention/application/ports/retention-sweep.port.js';
-import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
-import { readRetentionIdentityHmacKey } from '../../../src/retention/config/retention-keys.js';
-import { settleWithdrawnMemberRegistrationBlockTx } from '../../../src/social-safety/enforcements/retention/settle-registration-block.command.js';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+} from '#compliance/retention/application/ports/retention-sweep.port.js';
+import { RETENTION_CORE_DISPOSAL_TASKS } from '#compliance/retention/application/retention-core-disposal.tasks.js';
+import { readRetentionIdentityHmacKey } from '#compliance/retention/config/retention-keys.js';
+import { settleWithdrawnMemberRegistrationBlockTx } from '#safety/enforcements/retention/settle-registration-block.command.js';
+import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
 // A report about a withdrawn member closes: the backoffice leaves two requests, and the retention sweep releases what the
 // report held (data-retention.md DR-R7) and decides again whether the email may sign up (incident-enforcement.md IE-R5).

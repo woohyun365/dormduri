@@ -12,7 +12,7 @@ import type { Prisma } from '@repo/database/client';
 import type {
   RestrictedMemberDeregistration,
   RestrictedMemberDeregistrationPort,
-} from '../../account-lifecycle/ports/restricted-member-deregistration.port.js';
+} from '#user/account-lifecycle/ports/restricted-member-deregistration.port.js';
 import type { CurrentSeasonContext } from '../../seasons/ports/season-context.port.js';
 import {
   SEASON_PARTICIPANT_PUBLIC_TARGET_OWNER,

@@ -4,17 +4,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import {
   NOTIFICATION_WRITER,
   type NotificationWriterPort,
-} from '../../../src/notifications/application/ports/notification-writer.port.js';
-import { NotificationMailDispatcherService } from '../../../src/notifications/mail/notification-mail-dispatcher.service.js';
+} from '#engagement/notifications/application/ports/notification-writer.port.js';
+import { NotificationMailDispatcherService } from '#engagement/notifications/mail/notification-mail-dispatcher.service.js';
 import {
   NOTIFICATION_MAIL_SENDER,
   type NotificationMailMessage,
   type NotificationMailSender,
-} from '../../../src/notifications/mail/notification-mail-sender.js';
-import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+} from '#engagement/notifications/mail/notification-mail-sender.js';
+import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 
 const TICKET_ID = 'ticket-a';
 const ADDRESS = 'user-a@kangwon.ac.kr';

@@ -40,13 +40,13 @@ export function toMatchingApiErrorMessage(code: MatchingApiErrorCode): string {
     case 'MATCHING_API_ABORTED':
       return '요청이 취소되었어요.';
     case 'MATCHING_API_STATE_CHANGED':
-      return '매칭 상태가 변경되었어요. 최신 상태를 다시 확인해주세요.';
+      return '매칭 상태가 변경되었어요. 최신 상태를 다시 확인해 주세요.';
     case 'MATCHING_HISTORY_DETAIL_UNAVAILABLE':
       return '이 기록의 상대 프로필은 더 이상 확인할 수 없어요.';
     case 'MATCHING_API_NETWORK':
-      return '매칭 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.';
+      return '매칭 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
     case 'MATCHING_API_RESPONSE_INVALID':
-      return '매칭 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요.';
+      return '매칭 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.';
   }
 }
 

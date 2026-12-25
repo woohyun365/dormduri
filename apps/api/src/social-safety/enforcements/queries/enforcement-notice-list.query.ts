@@ -3,8 +3,8 @@ import type {
   EnforcementNoticeListResponse,
   ListEnforcementNoticesQuery,
 } from '@repo/safety-contract';
-import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { RecordSeasonQuery } from '../../queries/record-season.query.js';
 import { EnforcementNoticePresenter } from '../presenters/enforcement-notice.presenter.js';
 import { EnforcementNoticeRepository } from '../repositories/enforcement-notice.repository.js';

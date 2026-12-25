@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   createIntegrationDatabaseSandbox,
   type IntegrationDatabaseSandbox,
-} from '../_support/integration-db.js';
+} from '#api-test/integration/_support/integration-db.js';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 // Development and test seed only: production legal versions come from the backoffice approval path.

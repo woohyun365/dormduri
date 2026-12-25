@@ -1,4 +1,4 @@
-import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
+import { RealtimeMetricsService } from '#platform/realtime/observability/realtime.metrics.js';
 import { describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import { ChatRealtimeDispatcherService } from './chat-realtime-dispatcher.service.js';

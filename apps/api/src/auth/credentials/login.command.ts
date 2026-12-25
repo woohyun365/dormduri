@@ -1,5 +1,5 @@
 import type { LoginResponse } from '@repo/account-contract';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { AuthLoginAttemptService } from '../login-attempts/account-lock/auth-login-attempt.service.js';
 import type { AuthLoginMetricsService } from '../login-attempts/auth-login-metrics.service.js';
 import type { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
@@ -16,7 +16,7 @@ import {
 import {
   hasAuthRequestContext,
   type AuthRequestContext,
-} from '../../platform/security/access/auth-request-context.js';
+} from '#platform/security/access/auth-request-context.js';
 import { parseLoginPasswordInput } from '@repo/account-contract';
 import { isPasswordHashCapacityUnavailableError } from './password-hashing/password-hash-admission.service.js';
 import { authFailures } from '../errors/auth-failures.js';

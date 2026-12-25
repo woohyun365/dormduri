@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   realtimeListenChannelName,
   RealtimeListenChannelNames,
-} from '../../realtime/listen/realtime-listen-channel-names.js';
+} from '#platform/realtime/listen/realtime-listen-channel-names.js';
 import { AccountSessionEndSignal } from './account-session-end-signal.js';
 
 const SCHEMA = 'signal_sandbox';

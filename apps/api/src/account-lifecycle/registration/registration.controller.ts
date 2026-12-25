@@ -7,13 +7,13 @@ import {
   type SignupNicknameValidationRequest,
   type SignupRequest,
 } from '@repo/account-contract';
-import { Public } from '../../platform/security/access/auth-access.decorator.js';
-import { AuthRequestMetadata } from '../../platform/security/access/auth-request-context.decorator.js';
-import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
+import { Public } from '#platform/security/access/auth-access.decorator.js';
+import { AuthRequestMetadata } from '#platform/security/access/auth-request-context.decorator.js';
+import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
 import { authErrors } from '../../auth/errors/auth.errors.js';
 import { throwIfPasswordHashCapacityUnavailable } from '../../auth/errors/password-hash-capacity.errors.js';
-import { parseRequestBody } from '../../platform/http/zod-request.js';
-import { ZodRequestPipe } from '../../platform/http/zod-request.pipe.js';
+import { parseRequestBody } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
 import { AuthRegistrationUseCases } from './auth-registration-use-cases.service.js';
 
 // Signup routes. Registration orchestrates accounts, auth credentials and sessions, profiles identity and

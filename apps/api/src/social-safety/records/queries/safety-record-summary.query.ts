@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { SafetyRecordSummary } from '@repo/safety-contract';
-import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { EnforcementNoticeRepository } from '../../enforcements/repositories/enforcement-notice.repository.js';
 import { RecordSeasonQuery } from '../../queries/record-season.query.js';
 import { ReportRepository } from '../../reports/repositories/report.repository.js';

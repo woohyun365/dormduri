@@ -4,7 +4,7 @@ import {
   type NotificationCreatedEvent,
 } from '@repo/notifications-contract';
 import type { Namespace } from 'socket.io';
-import { realtimeUserRoom } from '../../realtime/realtime.constants.js';
+import { realtimeUserRoom } from '#platform/realtime/realtime.constants.js';
 import type { NotificationRealtimePublisherPort } from '../application/ports/notification-realtime-publisher.port.js';
 
 /** Sends notification events to the recipient's user room of the notification namespace. */
