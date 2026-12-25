@@ -495,12 +495,21 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
   - 취소는 끝난 조치에도 된다. 기록이 다음 단계 제안과 보존 판단에 남기 때문이다. 계정 상태는 남은 제재 전체로 다시 정한다.
   - 변경은 끝나거나 취소되지 않은 경고 이상 제재만 받는다. 정지를 정지로 바꾸면 처음 시작부터 센다. 그 끝이 이미 지났으면 거절한다.
   - 탈퇴한 회원의 조치는 취소와 복원만 된다. 계정과 알림은 건드리지 않고 `SafetyRetentionRequest` 행으로 보존과 재가입 제한을 다시 정하게 한다.
-- 회원 알림: 취소와 복원은 `ENFORCEMENT_LIFTED`를 남긴다. 변경은 새 조치의 고지를 남기고, 그 변경으로 계정을 다시 쓸 수 있게 됐으면 `ENFORCEMENT_LIFTED`도 남긴다.
+- 닉네임 바꾸기(`POST /users/:userId/nickname/enforce`, `admin:user:nickname-enforce`, 재인증): 이용 기준을 어긴 닉네임을 임시 닉네임('회원'과 숫자 여섯 자리)으로
+  바꾸는 임시조치다(`CS-R9`). 요청은 운영자가 본 닉네임(`expectedNickname`), 회원이 볼 사유 분류(`category`), 회원에게 보이지 않는 이유 code(`reason`)이고 새 닉네임은 받지 않는다.
+  - 감사 행 → 조치 → 시즌 프로필과 다른 회원의 매칭 이력에 남은 그 닉네임([`@repo/matching-data-access`](../../packages/matching/data-access/README.md)) → 지금 닉네임과
+    변경 이력([`@repo/account-data-access`](../../packages/account/data-access/README.md)) → 열린 닉네임 검토 닫기 → 회원 알림을 serializable transaction 하나에 쓴다.
+    시즌 쪽을 먼저 쓰는 것은 고칠 수 없는 변경 이력이 시즌 사본을 바꿨는지 적기 때문이다.
+  - 그사이 닉네임이 바뀌었거나, 이미 임시 닉네임이거나, 탈퇴한 회원이면 `conflict`다. 시즌 등록 중의 닉네임 잠금과 30일 제한은 운영자를 막지 않는다(`PM-R23`).
+  - 30일이 지나면 §15의 `due-content-deletions`가 글과 같이 확정한다. 닉네임은 이미 바뀌어 있어 조치만 닫힌다.
+  - 복원은 글과 같은 route다. 응답의 `nicknameRestore`가 되돌렸는지(`RESTORED`), 회원이 새로 정해 그대로인지(`KEPT_MEMBER_CHOICE`), 다른 회원이 원래 닉네임을 써서
+    그대로인지(`KEPT_ORIGINAL_TAKEN`)를 알린다. 둘 다 맞으면 회원이 새로 정한 것으로 답한다. 닉네임 조치가 아니거나 탈퇴한 회원이면 null이다.
+- 회원 알림: 취소와 복원은 `ENFORCEMENT_LIFTED`를 남긴다. 닉네임은 `NICKNAME_ENFORCED`와 `NICKNAME_RESTORED`다. 변경은 새 조치의 고지를 남기고, 그 변경으로 계정을 다시 쓸 수 있게 됐으면 `ENFORCEMENT_LIFTED`도 남긴다.
   메일은 계정을 다시 쓸 수 있게 됐을 때만 간다(`NI-R17`).
 - 탈퇴 실행: 근거는 `ticketId`와 `email` 가운데 하나다. `ticketId`는 그 회원이 로그인해 보낸 탈퇴 요청 문의이고 해결되거나 닫히지 않았을 때만 받는다(`@repo/support-data-access`의
   `isOpenSupportTicket`). `email`은 회원이 메일을 보낸 주소이고 그 계정의 학교 메일일 때만 받으며, 저장·감사·log에 남기지 않는다. 이 API는 요청 행만 쓰고, 사용자 API의 정리 작업이
   시즌 참여를 철회한 뒤 탈퇴시킨다([account-lifecycle README](../api/src/account-lifecycle/README.md)). 처리하지 못한 이유와 시각은 이력에 보인다. 기다리는 요청이 있으면 `conflict`다.
 - 함께 쓰는 함수: `applySanctionRevocation`·`applySanctionReplacement`·`applyContentRestoration`(`sanction-commands.ts`)은 감사 행을 쓴 transaction 안에서 불리고 알림을 쓰지 않고
   돌려준다. 다른 결정이 자기 transaction에서 부르고 자기 알림과 함께 쓴다.
-- 감사: `SANCTION_IMPOSE`(대상 `USER_ACCOUNT`), `SANCTION_REVOKE`·`SANCTION_REPLACE`(`SANCTION`), `CONTENT_MEASURE_RESTORE`(`CONTENT_MEASURE`),
+- 감사: `SANCTION_IMPOSE`(대상 `USER_ACCOUNT`), `SANCTION_REVOKE`·`SANCTION_REPLACE`(`SANCTION`), `CONTENT_MEASURE_RESTORE`(`CONTENT_MEASURE`), `USER_NICKNAME_ENFORCE`(`USER_ACCOUNT`),
   `USER_WITHDRAWAL_REQUEST`(`USER_ACCOUNT`)다.

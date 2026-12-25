@@ -3,11 +3,13 @@ import {
   backofficeUserDetailQuerySchema,
   directSanctionRequestSchema,
   measureCloseRequestSchema,
+  nicknameEnforceRequestSchema,
   restrictedWithdrawalRequestSchema,
   sanctionReplaceRequestSchema,
   type BackofficeUserDetailQuery,
   type DirectSanctionRequest,
   type MeasureCloseRequest,
+  type NicknameEnforceRequest,
   type RestrictedWithdrawalRequest,
   type SanctionReplaceRequest,
 } from '@repo/shared/backoffice';
@@ -31,6 +33,18 @@ export class SanctionsController {
     @RequestId() requestId: string,
   ) {
     return this.sanctions.memberMeasures(session, userId, query.purpose, requestId);
+  }
+
+  @Post('users/:userId/nickname/enforce')
+  @RequirePermission('admin:user:nickname-enforce', { reauthentication: true })
+  @HttpCode(200)
+  enforceNickname(
+    @CurrentSession() session: AdminRequestSession,
+    @Param('userId', UuidParamPipe) userId: string,
+    @Body(new ZodPipe(nicknameEnforceRequestSchema)) body: NicknameEnforceRequest,
+    @RequestId() requestId: string,
+  ) {
+    return this.sanctions.enforceNickname(session, userId, body, requestId);
   }
 
   @Post('users/:userId/restricted-withdrawal')
