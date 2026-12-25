@@ -81,7 +81,13 @@ Claude knu-review의 같은 절과 같습니다.
 
 - Subject 경로: `--paths`에 바뀐 파일과 함께 그 소비자·실행 경로(호출부, 그 동작을 실행하는 test·CLI 진입)를 넣습니다.
   Acceptance가 근거로 가리키는 절(PR 본문의 절 등)은 `--paths`나 `--lifecycle-draft`로 읽기 범위에 둡니다.
-- Runner 환경: runner·재현 로그 script는 `bash`로 실행합니다(명령 shell이 zsh면 파이프 앞 명령의 exit `${PIPESTATUS[0]}`가
+- Runner 환경: 회차 runner는
+  `node scripts/htyc.mjs common:review-runner --spec <JSON> --header "<logHeader>" --out <회차 새 디렉터리>`로 돌립니다. Spec의 step마다 새
+  log(header, node version, 출력, 명령 자신의 `exit=`)와 runner evidence JSON(record와 `gaps[]`)을 쓰고 끝에 `runner-log-check`까지
+  돌립니다. 결과 조각을 뽑지 못한 step이 있으면 evidence를 쓰지 않고 exit 1입니다. Step 종류(RED, 시간 상한, coverage, 읽기 trace,
+  잠금, run plan, base 이동 기록)와 spec 형식은 [`review-runner`](../../../scripts/agents/common/review-runner.mjs) 상단 주석이
+  소유합니다(앞 회차 record 이어 쓰기 step은 Codex에서 쓰지 않음). Step이 부르는 재현 로그 script는
+  `bash`로 실행합니다(명령 shell이 zsh면 파이프 앞 명령의 exit `${PIPESTATUS[0]}`가
   비어 있습니다). Codex는 helper가 logHeader를 주지 않으므로 runner가 로그 첫 줄 header(`<문구> sha256:<64 hex>`)를 정합니다.
   Digest는 그 회차 HEAD와 변경 파일(새 파일 포함) 내용으로 계산하고, 모든 log·`--header`·QA packet snapshot에 같은 값을 씁니다.
   Header 다음 줄에 `node --version` 출력을 남깁니다. 오래 도는 단계에는 시간 상한을 두고, 회차 log는 회차마다 새 경로에 써서
@@ -105,7 +111,8 @@ Claude knu-review의 같은 절과 같습니다.
   저장소의 test를 모두 찾음), plan의 `gaps`를 runner evidence
   최상위 `gaps[]`에 그대로 옮깁니다(그 runner 기록 JSON을 `review-run --runner-evidence`로 줌. `runner-log-check`는 run plan
   파일을 `outputPaths`에 둔 record를 보고 `check`·`reason`·`receiver`가 같은 evidence 행이 없는 plan 행을 `run-plan-gap-missing`으로
-  거부합니다). 받는 곳이 `post-run`인 행의 test는
+  거부합니다). Runner가 뺀 검사는 같은 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`post-merge`·`none`.
+  `post-merge`는 merge 뒤에만 관측되는 확인이고 merge한 writer가 함)로 적습니다. 받는 곳이 `post-run`인 행의 test는
   리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지
   않습니다. 그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖 targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서
   결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교
@@ -114,12 +121,17 @@ Claude knu-review의 같은 절과 같습니다.
   행 없음)입니다. 그 index는 1회차 runner 전에 `node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`로 그 commit의
   `dev` push CI run artifact를 받고, 받지 못하면 그 회차는 `mode: full`입니다(`index` 하위 명령은 남지만 plan은 CI가 만든 index만
   읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로 받습니다.
-  `plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일
-  (`<out-dir>/run-plan.closed.txt`)을 둡니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
+  `plan` 실행은 runner record로 남기고(`review-runner` step의 `runPlan`이 `gaps`도 옮김) 그 `outputPaths`에는 plan이 쓴
+  파일 가운데 run plan 파일만 둡니다(목록 파일은 첫 줄이 header가 아니어서 `header-mismatch`). 닫힌 미영향 목록은 run plan의
+  `closedUnaffected`를 근거로 삼습니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
   test, run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다. 상위 집합 suite와 그
   부분 집합을 함께 돌지 않고(인자 없는 `pnpm test:repo-policy`는 `--suite repo-policy`·`--suite agent-workflow`를 모두 포함),
   포맷·lint는 CI와 같은 바뀐 경로 범위로 돌리며(basis 대비 바뀐 경로만. 저장소 전체 `prettier . -c`는 쓰지 않음), 무거운 suite끼리
-  병렬로 돌리지 않습니다.
+  병렬로 돌리지 않습니다. Checkout을 여러 세션이 함께 쓰는 운영이면 runner 뒤 등록 앞에
+  `node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`로 같은 checkout의
+  `writer-active` 줄이 없고 HEAD·branch·status가 90초 동안 그대로인지 봅니다. Exit 1이면 등록하지 않고 출력의 이유부터 풉니다.
+  Reviewer를 부를 때 `node scripts/htyc.mjs common:review-watch --out <새 파일> --seconds <상한> <읽기 범위 파일...>`을 background로
+  함께 시작하면 리뷰 중 바뀐 파일을 바로 알립니다(`--until <파일>`이 생기면 끝나고, 바뀐 것이 있으면 exit 1).
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지
   않습니다.
 
@@ -162,7 +174,8 @@ Claude knu-review의 같은 절과 같습니다.
 7. Runner 기록 검사: 1단계 등록 전에 `node scripts/htyc.mjs common:runner-log-check --evidence <JSON> --header "<logHeader>"`를
    runner 기록 JSON과 위 header로 실행하고 exit 0이 아니면 등록하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다.
    이 실행은 같은 기록의 record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다.
-   경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`)는 exit를 바꾸지 않으니 양성 대조를 더하거나
-   검색을 고쳐 다시 돌리고, 그럴 수 없으면 그 이유를 그 record의 log에 적습니다.
+   최상위 `gaps[]` 행의 받는 곳이 목록 밖이면 `gap-receiver-unknown`입니다.
+   경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`·exit 0인 record의 log에 도구 실패 줄이 있는
+   `failure-line-with-exit-0`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색·실패한 명령을 고쳐 다시 돌리고, 그럴 수 없으면 그 이유를 그 record의 log에 적습니다.
    Codex는 이어 쓰지 않습니다. 이 실행에는 carry basis가 없으므로 앞 회차 log를 이어 쓴 record(Claude `review-run` 필드
    `carriedFrom`)는 `carry-basis-missing`으로 실패합니다.

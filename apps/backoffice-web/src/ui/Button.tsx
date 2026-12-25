@@ -1,4 +1,6 @@
-import type { ButtonHTMLAttributes } from 'react';
+'use client';
+
+import { useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes } from 'react';
 
 // Quiet buttons (secondary, danger) are filled without a border; the solid red is only the last action of a risky
 // confirmation (design guide ⑥).
@@ -11,6 +13,25 @@ const TONES = {
 } as const;
 
 export type ButtonTone = keyof typeof TONES;
+
+/**
+ * A browser moves focus to the page when the focused button turns off, and leaves it there when the button turns on
+ * again. This gives focus back to the button, unless something else took it: the parent's effect that focuses a result
+ * runs after this one.
+ */
+function useFocusBack(disabled: boolean) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const lostFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (disabled) lostFocus.current = document.activeElement === ref.current;
+  }, [disabled]);
+  useEffect(() => {
+    if (disabled || !lostFocus.current) return;
+    lostFocus.current = false;
+    if (document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+  }, [disabled]);
+  return ref;
+}
 
 /**
  * Every button of the screens. A small one is 32px tall at every width; a medium one is 40px, 32px below 1024px where the
@@ -28,10 +49,12 @@ export function Button({
   readonly size?: 'md' | 'sm';
   readonly wrap?: boolean;
 }) {
+  const ref = useFocusBack(props.disabled ?? false);
   const pad =
     size === 'sm' ? 'min-h-8 px-3 py-1.5 text-label' : 'px-control-x py-control-y text-body';
   return (
     <button
+      ref={ref}
       type="button"
       className={`inline-flex items-center justify-center gap-1.5 rounded-control font-semibold ${wrap ? 'text-left' : 'whitespace-nowrap'} disabled:cursor-not-allowed disabled:opacity-60 ${pad} ${TONES[tone]} focus-ring ${className}`}
       {...props}

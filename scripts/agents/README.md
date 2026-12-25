@@ -4,15 +4,15 @@
 [adapter 안내](../../docs/development/agent-workflows/adapters/README.md)가 소유합니다.
 이 디렉터리의 정적 validator·recommendation은 실제 provider 호출·모델·권한 입증을 대신하지 않습니다.
 
-| 경로                          | 책임                                                                                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `common/`                     | host-neutral intake·context·plan readiness/storage·workflow graph·QA packet·adapter conformance·review 증거 검사·agent CLI 출력 식별자 mask |
-| `codex/`                      | Codex 모델/effort·위임·복구·결과(subagent hook 기록 대조)·Git preflight와 workflow composition                                              |
-| `claude/`                     | Claude Git/계획 preflight·direct workflow·finite model 정책·same-session native task coordination·reviewer 기록 측정                        |
-| `bridge/`                     | 교차-host static 계약과 fake process 검증; real provider 기본 비활성                                                                        |
-| `fixtures/workflow-contract/` | 공통 intake·synthetic graph fixture; 실제 host/runtime 증거가 아님                                                                          |
-| `fixtures/codex-preflight/`   | 실제 disposable Git로 Codex preflight 회귀 검증                                                                                             |
-| `fixtures/plan-readiness/`    | 공통 계획 readiness positive/negative 입력                                                                                                  |
+| 경로                          | 책임                                                                                                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `common/`                     | host-neutral intake·context·plan readiness/storage·workflow graph·QA packet·adapter conformance·review runner와 증거 검사·보내기 전 안정 확인·리뷰 중 입력 감시·agent CLI 출력 식별자 mask |
+| `codex/`                      | Codex 모델/effort·위임·복구·결과(subagent hook 기록 대조)·Git preflight와 workflow composition                                                                                             |
+| `claude/`                     | Claude Git/계획 preflight·direct workflow·finite model 정책·same-session native task coordination·reviewer 기록 측정                                                                       |
+| `bridge/`                     | 교차-host static 계약과 fake process 검증; real provider 기본 비활성                                                                                                                       |
+| `fixtures/workflow-contract/` | 공통 intake·synthetic graph fixture; 실제 host/runtime 증거가 아님                                                                                                                         |
+| `fixtures/codex-preflight/`   | 실제 disposable Git로 Codex preflight 회귀 검증                                                                                                                                            |
+| `fixtures/plan-readiness/`    | 공통 계획 readiness positive/negative 입력                                                                                                                                                 |
 
 ## 명명과 호출
 
@@ -26,8 +26,9 @@
   Home 설정을 설치·변경하지 않습니다. `auto`는 bypass가 아니고
   Codex와 동일한 sandbox·보안 계약도 아닙니다.
 - Project `SessionStart`, `PreToolUse Agent`, `PostToolUse Agent` hook은 session manifest와 정확한 Agent input/receipt를
-  연결합니다. Healthy PreToolUse는 profile alias와 다른 model 또는 model 누락을 거부하고(하위 agent 모델을 강제한 환경의 누락은
-  받음), 성공 시 allow override를 반환하지 않아 일반 auto classifier를 유지합니다. Hook 부재·crash는 fail-closed가 아니므로 receipt만으로 완료하지
+  연결합니다. Healthy PreToolUse는 등록한 호출과 `model`이 다른 입력을 거부합니다. 등록한 호출에 `model`이 없으면(reviewer)
+  `model` 없는 입력이 맞습니다. 하위 agent 모델을 강제한 환경에서는 `model`만 빠진 입력도 받습니다. 성공 시 allow override를 반환하지
+  않아 일반 auto classifier를 유지합니다. Hook 부재·crash는 fail-closed가 아니므로 receipt만으로 완료하지
   않고 source·의미·공통 QA를 함께 확인합니다.
 - 이 source entry는 generic native support·live qualification·parent model 설정·task authority를 주장하지 않습니다.
   Cross-CLI bridge는 계속 unsupported입니다.

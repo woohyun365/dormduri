@@ -76,8 +76,9 @@ UI/tool 결과로 확인합니다.
 
 같은 session에서 `node scripts/htyc.mjs claude:native register --input <JSON-file>`로 등록한 manifest는 project `SessionStart`,
 `PreToolUse Agent`, `PostToolUse Agent` hook이 정확한 Agent 입력과 receipt를 연결하는 coordination record입니다.
-Manifest는 인증·업무 승인·model 설정이 아닙니다. Healthy PreToolUse는 model 누락·불일치를 거부하고(하위 agent
-모델을 강제한 환경의 누락은 받음) 일치하면 allow override 없이 정상 `auto` classifier에 맡깁니다. Hook 부재·crash는 fail-closed 보장이 아니므로 같은 session/tool
+Manifest는 인증·업무 승인·model 설정이 아닙니다. Healthy PreToolUse는 등록한 호출과 `model`이 다른 입력을 거부합니다. 등록한 호출에
+`model`이 없으면(reviewer) `model` 없는 입력이 맞습니다. 하위 agent 모델을 강제한 환경에서는 `model`만 빠진 입력도 받습니다. 일치하면
+allow override 없이 정상 `auto` classifier에 맡깁니다. Hook 부재·crash는 fail-closed 보장이 아니므로 같은 session/tool
 receipt, source·의미 검증과 공통 QA가 완료에 필요합니다. 이 경로만으로 generic native support나 `runtime-qualified`를
 전역 선언하지 않습니다. Cross-CLI bridge는 계속 unsupported입니다.
 

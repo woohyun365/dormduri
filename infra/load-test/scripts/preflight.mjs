@@ -24,16 +24,19 @@ export const imageFingerprint = (image) =>
   JSON.stringify([
     image.Architecture,
     image.RootFS?.Layers,
-    ...['Entrypoint', 'Cmd', 'Env', 'User', 'WorkingDir'].map((key) => image.Config?.[key] ?? null),
+    // Docker 판마다 정하지 않은 값을 빈 글자로 적거나 적지 않는다.
+    ...['Entrypoint', 'Cmd', 'Env', 'User', 'WorkingDir'].map((key) => image.Config?.[key] || null),
   ]);
 
 const onOff = (value) => ({ on: '1', off: '0' })[value] ?? String(value).replace(/\s/gu, '');
-/** RDS는 정한 library 앞에 자기 것(rdsutils)을 붙여 보여 준다. 그것만 빼고 순서까지 대조한다. */
-const parameterValue = (name, value) =>
+/** RDS가 정한 library 앞뒤에 스스로 붙이는 것. */
+const RDS_LIBRARIES = ['rdsutils', 'rds_casts'];
+/** RDS가 붙인 library만 빼고 순서까지 대조한다. */
+export const parameterValue = (name, value) =>
   name === 'shared_preload_libraries'
     ? onOff(value)
         .split(',')
-        .filter((library) => library !== 'rdsutils')
+        .filter((library) => !RDS_LIBRARIES.includes(library))
         .join(',')
     : onOff(value);
 
@@ -290,22 +293,33 @@ const localCounter = async () =>
       .stdout,
   );
 
-async function databaseParameters(run) {
+/** 평문 연결이 평문이라는 이유로 거절될 때만 'on'이다. 다른 실패는 읽지 못한 것이다. */
+export const forcedTls = (plain) => ({ 'no-encryption': 'on', connected: 'off' })[plain];
+
+export async function databaseParameters(run) {
   const names = Object.keys(DATABASE_PARAMETERS)
     .map((name) => `'${name}'`)
     .join(',');
-  // rds.force_ssl은 RDS에만 있는 설정이다. pg_settings에 보이는지에 기대지 않고 이름으로 읽는다.
-  const statement = `SELECT name, setting FROM pg_settings WHERE name IN (${names})
-    UNION ALL SELECT 'rds.force_ssl', current_setting('rds.force_ssl', true)`;
-  const { stdout } = await execute('psql', ['-X', '-At', '-F', '\t', '-c', statement], {
-    env: { ...process.env, ...databaseEnvironment(run) },
-  });
-  return Object.fromEntries(
-    stdout
-      .trim()
-      .split('\n')
-      .map((line) => line.split('\t')),
+  const psql = (statement, more) =>
+    execute('psql', ['-X', '-At', '-F', '\t', '-c', statement], {
+      env: { ...process.env, ...databaseEnvironment(run), ...more },
+    });
+  const { stdout } = await psql(`SELECT name, setting FROM pg_settings WHERE name IN (${names})`);
+  // rds.force_ssl은 DB 안에서 이름으로 읽히지 않는다. 바로 위에서 TLS로 붙은 계정의 평문 연결이 거절되는지로 본다.
+  const plain = await psql('SELECT 1', { PGSSLMODE: 'disable' }).then(
+    () => 'connected',
+    ({ stderr }) =>
+      /no pg_hba\.conf entry.*no encryption/su.test(stderr) ? 'no-encryption' : 'other',
   );
+  return {
+    ...Object.fromEntries(
+      stdout
+        .trim()
+        .split('\n')
+        .map((line) => line.split('\t')),
+    ),
+    'rds.force_ssl': forcedTls(plain),
+  };
 }
 
 export const databaseEnvironment = (run) => ({
