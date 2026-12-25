@@ -303,6 +303,24 @@ describe('one inquiry', () => {
     expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('더');
   });
 
+  it('says when an answer over the limit can be sent again, and keeps its text', async () => {
+    const limited = {
+      status: 429,
+      body: { code: 'SUPPORT_TICKET_RATE_LIMITED', retryAt: '2026-12-21T12:09:30.000Z' },
+    };
+    stubBff({ [DETAIL]: [detail()], [REPLY]: [limited, refused(500, 'INTERNAL')] });
+    await open();
+    answer();
+    expect(await screen.findByText('지금은 답글을 더 보낼 수 없어요')).toBeVisible();
+    expect(screen.getByText(/오후 9:10부터 다시 보낼 수 있어요/)).toBeVisible();
+    expect(screen.getByRole('textbox', { name: '답글' })).toHaveValue('더');
+
+    // The next try fails for another reason, so the time goes.
+    fireEvent.click(button('답글 보내기'));
+    expect(await screen.findByText('답글을 보내지 못했어요')).toBeVisible();
+    expect(screen.queryByText(/오후 9:10부터/)).toBeNull();
+  });
+
   it.each([
     ['read again', detail('CLOSED')],
     ['that cannot be read again', offline],

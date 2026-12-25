@@ -195,6 +195,121 @@ describe('Support reply mail integration', () => {
     ).resolves.toMatchObject({ accepted: 1 });
   });
 
+  describe('이의 결과', () => {
+    /** The decided appeal of the member against a measure of the given kind, and the notice the decision leaves. */
+    async function decide(
+      kind: 'HIDDEN_TEXT' | 'WARNING' | 'SUSPENSION' | 'PERMANENT_BAN',
+      consent = false,
+    ) {
+      const occurredAt = await suite.prisma.getDatabaseNow();
+      const record = {
+        id: 'measure-1',
+        targetUserId: 'user-a',
+        reason: 'THREAT',
+        createdAt: occurredAt,
+        operatorAuditEventId: 'audit-measure',
+      } as const;
+      const hiddenText = kind === 'HIDDEN_TEXT';
+      if (hiddenText) {
+        await admin.contentMeasure.create({
+          data: {
+            ...record,
+            targetType: 'SEASON_PROFILE_INTRO',
+            targetId: 'participant-a',
+            hiddenAt: occurredAt,
+            deletionDueAt: new Date(occurredAt.getTime() + 60_000),
+          },
+        });
+      } else {
+        await admin.sanction.create({
+          data: {
+            ...record,
+            kind,
+            severity: kind === 'WARNING' ? 'MINOR' : 'CRITICAL',
+            startsAt: occurredAt,
+          },
+        });
+      }
+      await admin.supportTicket.create({
+        data: {
+          id: TICKET_ID,
+          requesterUserId: 'user-a',
+          category: 'APPEAL',
+          appealCategory: hiddenText ? 'TEMPORARY_RESTRICTION' : 'SANCTION',
+          relatedEntityId: `${hiddenText ? 'content-measure' : 'sanction'}.${record.id}`,
+          subject: '비밀 제목',
+          status: 'CLOSED',
+          closedAt: occurredAt,
+          appealOutcome: 'UPHELD',
+          appealDecidedAt: occurredAt,
+          appealAuditEventId: 'audit-appeal',
+          emailReplyConsent: consent,
+        },
+      });
+      await suite.prisma.$transaction((tx) =>
+        suite.app
+          .get<NotificationWriterPort>(NOTIFICATION_WRITER, { strict: false })
+          .appendNotification(tx, {
+            kind: 'SUPPORT_APPEAL_RESOLVED',
+            recipientUserId: 'user-a',
+            sender: { type: 'OPERATOR' },
+            sourceEventKey: notificationSourceEventKeys.supportAppealDecided(TICKET_ID),
+            targetId: TICKET_ID,
+            payload: { outcome: 'UPHELD', occurredAt: occurredAt.toISOString() },
+            occurredAt,
+          }),
+      );
+    }
+
+    it.each([
+      ['SUSPENSION', { status: 'SUSPENDED' }],
+      ['PERMANENT_BAN', { status: 'BANNED' }],
+    ] as const)('%s에 대한 이의면 메일을 켜지 않았어도 한 번 보낸다', async (kind, account) => {
+      await decide(kind);
+      await admin.userAccount.update({ where: { id: 'user-a' }, data: account });
+
+      await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 1, accepted: 1 });
+      await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 0 });
+
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({
+        toEmail: ADDRESS,
+        kind: 'SUPPORT_APPEAL_RESOLVED',
+        mail: { subject: '[돔두리] 이의 신청 결과를 안내해 드립니다' },
+      });
+      const mail = JSON.stringify(sent[0]!.mail);
+      expect(mail).toContain(`/support/inquiries/${TICKET_ID}`);
+      for (const hidden of ['비밀 제목', '유지', 'THREAT', '정지']) {
+        expect(mail).not.toContain(hidden);
+      }
+    });
+
+    it.each([
+      ['WARNING', false, { skipped: 1 }],
+      ['WARNING', true, { accepted: 1 }],
+      ['HIDDEN_TEXT', false, { skipped: 1 }],
+      ['HIDDEN_TEXT', true, { accepted: 1 }],
+    ] as const)(
+      '그 밖의 조치에 대한 이의는 문의에서 켠 대로 보낸다(%s, 켬 %s)',
+      async (kind, consent, result) => {
+        await decide(kind, consent);
+        await expect(dispatcher().dispatchOnce()).resolves.toMatchObject(result);
+        expect(sent).toHaveLength(consent ? 1 : 0);
+      },
+    );
+
+    it.each([
+      ['탈퇴한 계정', { deletedAt: new Date() }],
+      ['합성 계정', { kind: 'SYNTHETIC_OWNER_CHECK' as const }],
+    ])('%s에는 정지에 대한 이의 결과도 보내지 않는다', async (_name, data) => {
+      await decide('SUSPENSION');
+      await admin.userAccount.update({ where: { id: 'user-a' }, data });
+
+      await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ skipped: 1 });
+      expect(sent).toEqual([]);
+    });
+  });
+
   it('알림이 지워지면 메일 대기 행도 함께 지워진다', async () => {
     await seedTicket(true);
     await answer();

@@ -67,8 +67,9 @@ SupportTicket,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt
 SupportTicket,retention_worker,DELETE,
 SupportTicket,app_readonly,SELECT,-secret -content
-SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt sourceFaqArticleId closedAt createdAt
-SupportTicket,backoffice_runtime,UPDATE,status statusChangedAt closedAt lastMessageAt updatedAt
+SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt sourceFaqArticleId appealOutcome appealDecidedAt appealAuditEventId closedAt createdAt
+SupportTicket,backoffice_runtime,INSERT,id requesterUserId category subject status relatedEntityId appealCategory emailReplyConsent lastMessageAt statusChangedAt createdAt updatedAt
+SupportTicket,backoffice_runtime,UPDATE,status statusChangedAt appealOutcome appealDecidedAt appealAuditEventId closedAt lastMessageAt updatedAt
 SupportTicketMessage,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicketMessage,app_readonly,SELECT,-secret -content
 SupportTicketMessage,backoffice_runtime,SELECT INSERT,

@@ -1,23 +1,20 @@
 'use client';
 
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
-import type {
-  BackofficeSupportTicketCommandResponse,
-  BackofficeSupportTicketReplyRequest,
-  BackofficeSupportTicketResolveRequest,
+import {
+  MEASURE_APPEAL_CATEGORIES,
+  type BackofficeSupportTicketCommandResponse,
+  type BackofficeSupportTicketReplyRequest,
+  type BackofficeSupportTicketResolveRequest,
 } from '@repo/shared/backoffice';
 import { postBff } from '@/client/bff-client';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { SelectField, TextAreaField } from '@/ui/fields';
 import { formatKstDetail } from '@/ui/format';
-import {
-  SUPPORT_APPEAL_LABELS,
-  SUPPORT_CATEGORY_LABELS,
-  SUPPORT_SENDER_LABELS,
-  SUPPORT_STATUS_LABELS,
-} from '@/ui/labels';
+import { SUPPORT_APPEAL_LABELS, SUPPORT_CATEGORY_LABELS, SUPPORT_STATUS_LABELS } from '@/ui/labels';
 import { useLeaveGuard } from '@/ui/leave-guard';
 import { Notice } from '@/ui/Notice';
 import { Overlay } from '@/ui/Overlay';
@@ -26,6 +23,7 @@ import { failureText, success, useFailure, type ResultMessage } from '@/ui/resul
 import { StatusBadge, SUPPORT_STATUS_MEANING } from '@/ui/status';
 import { TimeText } from '@/ui/text';
 import { TextLink } from '@/ui/TextLink';
+import { MessageThread } from './MessageThread';
 import { noteTicketChange, ticketIsOld } from './ticket-changes';
 import {
   pendingChange,
@@ -48,8 +46,11 @@ const NEXT_STATUS: Record<NextStatus, { readonly option: string; readonly effect
     option: '해결',
     effect: '회원이 다시 쓰면 열립니다. 14일 동안 글이 없으면 저절로 닫힙니다.',
   },
-  CLOSED: { option: '닫힘', effect: '회원도 운영자도 더 쓸 수 없고, 다시 열 수 없습니다.' },
+  CLOSED: { option: '닫힘', effect: '닫으면 다시 열 수 없습니다.' },
 };
+
+/** An appeal that waits for the member is not closed by itself (support-communication.md SC-R2). */
+const APPEAL_WAITING_EFFECT = '회원이 이어서 쓸 수 있습니다.';
 
 const DONE: Record<NextStatus, string> = {
   WAITING_USER: '답변을 보냈습니다. 회원의 답을 기다립니다.',
@@ -74,11 +75,6 @@ const UNSENT = {
   stay: '계속 쓰기',
 };
 
-function senderName({ senderType, operatorDisplayName }: TicketMessage): string {
-  const kind = SUPPORT_SENDER_LABELS[senderType];
-  return operatorDisplayName === null ? kind : `${kind} ${operatorDisplayName}`;
-}
-
 /**
  * One inquiry: what it is, its messages and the answer (design guide ④). Reading it is recorded as a view, so after an answer the
  * screen draws the API's response instead of reading again (README §10). Every request names the state the operator saw;
@@ -87,10 +83,13 @@ function senderName({ senderType, operatorDisplayName }: TicketMessage): string 
 export function TicketScreen({
   detail,
   canReply,
+  canDecideAppeal,
   operatorName,
 }: {
   readonly detail: TicketDetail;
   readonly canReply: boolean;
+  /** An appeal against a measure ends on its own screen, which asks for this. */
+  readonly canDecideAppeal: boolean;
   readonly operatorName: string;
 }) {
   const router = useRouter();
@@ -130,6 +129,7 @@ export function TicketScreen({
   const closed = ticket.status === 'CLOSED';
   const typed = body.trim();
   const answerable = canReply && !closed;
+  const decidedApart = MEASURE_APPEAL_CATEGORIES.some((kind) => kind === ticket.appealCategory);
   const leaveDialog = useLeaveGuard(canReply && typed !== '', UNSENT);
 
   async function send(path: 'replies' | 'resolve', status: NextStatus) {
@@ -235,30 +235,7 @@ export function TicketScreen({
           ))}
         </dl>
       </Card>
-      <Card id="ticket-messages" title="주고받은 글">
-        <ol className="flex flex-col gap-3">
-          {messages.map((item) => (
-            <li
-              key={item.id}
-              className={`flex flex-col gap-1.5 rounded-card border border-stroke-subtle px-4 py-3 ${
-                item.senderType === 'USER' ? '' : 'bg-layer-muted'
-              }`}
-            >
-              <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <span className="text-label font-semibold text-fg-label wrap-anywhere">
-                  {senderName(item)}
-                </span>
-                <span className="text-caption text-fg-muted tabular-nums">
-                  <TimeText text={formatKstDetail(item.createdAt)} />
-                </span>
-              </p>
-              <p className="text-body whitespace-pre-wrap text-fg-neutral wrap-anywhere">
-                {item.body}
-              </p>
-            </li>
-          ))}
-        </ol>
-      </Card>
+      <MessageThread messages={messages} />
       {canReply ? (
         <Card id="ticket-answer" title="답변">
           {message ? (
@@ -271,15 +248,19 @@ export function TicketScreen({
               닫힌 문의입니다. 답하거나 다시 열 수 없습니다.
             </p>
           ) : null}
+          {decidedApart && !closed ? (
+            <p className="text-body text-fg-description">
+              결정은 이의 화면에서 합니다. 회원에게 더 물을 때만 답변을 보내세요.{' '}
+              {canDecideAppeal ? (
+                <TextLink href={`/appeals/${ticket.id}` as Route}>이의 화면 열기</TextLink>
+              ) : null}
+            </p>
+          ) : null}
           {answerable || typed !== '' ? (
             <TextAreaField
               id="ticket-reply"
               label={closed ? '보내지 않은 답변' : '회원에게 보낼 답변'}
-              hint={
-                closed
-                  ? undefined
-                  : '회원 화면에 줄바꿈까지 그대로 보입니다. 다른 회원의 개인정보와 내부 판단은 쓰지 않습니다.'
-              }
+              hint={closed ? undefined : '다른 회원의 개인정보와 내부 판단은 쓰지 마세요.'}
               rows={8}
               maxLength={4_000}
               readOnly={closed || pending}
@@ -289,25 +270,29 @@ export function TicketScreen({
           ) : null}
           {answerable ? (
             <>
-              <div className="flex flex-col gap-1.5">
-                <SelectField
-                  id="ticket-next-status"
-                  label="보낸 뒤 상태"
-                  value={nextStatus}
-                  disabled={pending}
-                  aria-describedby="ticket-next-status-effect"
-                  onChange={(event) => setNextStatus(event.target.value as NextStatus)}
-                >
-                  {Object.entries(NEXT_STATUS).map(([status, { option }]) => (
-                    <option key={status} value={status}>
-                      {option}
-                    </option>
-                  ))}
-                </SelectField>
-                <p id="ticket-next-status-effect" className="text-caption text-fg-muted">
-                  {NEXT_STATUS[nextStatus].effect}
-                </p>
-              </div>
+              {decidedApart ? null : (
+                <div className="flex flex-col gap-1.5">
+                  <SelectField
+                    id="ticket-next-status"
+                    label="보낸 뒤 상태"
+                    value={nextStatus}
+                    disabled={pending}
+                    aria-describedby="ticket-next-status-effect"
+                    onChange={(event) => setNextStatus(event.target.value as NextStatus)}
+                  >
+                    {Object.entries(NEXT_STATUS).map(([status, { option }]) => (
+                      <option key={status} value={status}>
+                        {option}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <p id="ticket-next-status-effect" className="text-caption text-fg-muted">
+                    {ticket.category === 'APPEAL' && nextStatus === 'WAITING_USER'
+                      ? APPEAL_WAITING_EFFECT
+                      : NEXT_STATUS[nextStatus].effect}
+                  </p>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   disabled={pending || typed === ''}
@@ -319,26 +304,28 @@ export function TicketScreen({
                 >
                   답변 보내기
                 </Button>
-                <div className="ml-auto flex flex-wrap items-center gap-2">
-                  {ticket.status === 'RESOLVED' ? null : (
+                {decidedApart ? null : (
+                  <div className="ml-auto flex flex-wrap items-center gap-2">
+                    {ticket.status === 'RESOLVED' ? null : (
+                      <Button
+                        tone="secondary"
+                        disabled={pending || typed !== ''}
+                        onClick={() => void send('resolve', 'RESOLVED')}
+                      >
+                        답변 없이 해결
+                      </Button>
+                    )}
                     <Button
-                      tone="secondary"
+                      tone="danger"
                       disabled={pending || typed !== ''}
-                      onClick={() => void send('resolve', 'RESOLVED')}
+                      onClick={() => askToClose('resolve')}
                     >
-                      답변 없이 해결
+                      답변 없이 닫기
                     </Button>
-                  )}
-                  <Button
-                    tone="danger"
-                    disabled={pending || typed !== ''}
-                    onClick={() => askToClose('resolve')}
-                  >
-                    답변 없이 닫기
-                  </Button>
-                </div>
+                  </div>
+                )}
               </div>
-              {typed !== '' ? (
+              {typed !== '' && !decidedApart ? (
                 <p className="text-caption text-fg-muted">
                   쓰던 답변이 있어 답변 없이 해결하거나 닫을 수 없습니다.
                 </p>
@@ -354,8 +341,8 @@ export function TicketScreen({
           title="문의 닫기"
           description={
             closing === 'replies'
-              ? '답변을 보내고 문의를 닫습니다. 닫은 뒤에는 회원도 운영자도 더 쓸 수 없고, 다시 열 수 없습니다.'
-              : '답변 없이 문의를 닫습니다. 회원에게는 문의 처리가 끝났다는 알림만 갑니다. 닫은 뒤에는 회원도 운영자도 더 쓸 수 없고, 다시 열 수 없습니다.'
+              ? '답변을 보내고 문의를 닫습니다. 닫으면 다시 열 수 없습니다.'
+              : '답변 없이 문의를 닫습니다. 회원에게는 문의 처리가 끝났다는 알림만 갑니다. 닫으면 다시 열 수 없습니다.'
           }
           dismissLabel="취소"
           busy={pending}

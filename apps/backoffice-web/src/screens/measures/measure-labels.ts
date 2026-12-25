@@ -59,6 +59,12 @@ const SANCTION_STATE: Record<Sanction['state'], { label: string; meaning: Meanin
   REPLACED: { label: '변경됨', meaning: 'info' },
 };
 
+export function measureName(measure: MemberMeasure): string {
+  return measure.record === 'SANCTION'
+    ? SANCTION_LABELS[measure.kind]
+    : contentMeasureLabel(measure);
+}
+
 /** A warning and a notice limit nothing, so one that stands is on record rather than in force. */
 export function sanctionState({ kind, state }: Pick<Sanction, 'kind' | 'state'>) {
   return state === 'ACTIVE' && (kind === 'WARNING' || kind === 'FEEDBACK')
@@ -107,6 +113,6 @@ export function stepEffect(kind: StepKind, severity: Severity): string {
 }
 
 /** A suspension or a ban asks for a passkey first (operator-access.md OA-R4). */
-export function stopsAccount(kind: StepKind): boolean {
+export function stopsAccount(kind: Sanction['kind'] | undefined): boolean {
   return kind === 'SUSPENSION' || kind === 'PERMANENT_BAN';
 }

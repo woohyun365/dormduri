@@ -1,5 +1,6 @@
 // Public entry of the help center screens: the home, the FAQ, the member's inquiries, writing one (and an appeal)
 // and one inquiry, and the model their controller (src/support) maps the answers with.
+export { AppealDecisionNotice } from './components/AppealDecisionNotice';
 export { FaqScreen } from './components/FaqScreen';
 export { InquiriesScreen, type MoreRead } from './components/InquiriesScreen';
 export {
@@ -24,6 +25,6 @@ export {
 } from './model/inquiryAddress';
 export { mapInquiryRefusal, toCreateRequest } from './model/inquiryForm';
 export { toInquiryDetail, toInquiryRows } from './model/supportAnswers';
-export { supportStatusLabels } from './model/supportCopy';
+export { appealDecisionCopy, supportStatusLabels } from './model/supportCopy';
 export { inquiryTone, type AppealedRecord } from './model/supportRows';
 export { formatWaitEnd } from './model/supportTime';

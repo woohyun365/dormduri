@@ -217,7 +217,14 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
       return null;
     }
     const toEmail = await findActiveMemberEmail(this.prisma, record.recipientUserId);
-    if (toEmail === null || !(await this.choices.wantsMail(this.prisma, record))) {
+    if (toEmail === null) {
+      return null;
+    }
+    const takesMail =
+      record.kind === 'SUPPORT_APPEAL_RESOLVED'
+        ? await this.choices.takesAppealDecisionMail(this.prisma, record)
+        : await this.choices.wantsMail(this.prisma, record);
+    if (!takesMail) {
       return null;
     }
     const input = await this.readMailInput({ ...record, kind: record.kind }, now);
@@ -255,6 +262,8 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
         return (await isMemberRestricted(this.prisma, record.recipientUserId, now))
           ? null
           : { kind: record.kind };
+      case 'SUPPORT_APPEAL_RESOLVED':
+        return { kind: record.kind, ticketId: record.targetId };
       default:
         return { kind: record.kind, payload: record.payload, ticketId: record.targetId };
     }

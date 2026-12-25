@@ -278,10 +278,21 @@ export const backofficeSupportTicketQueueResponseSchema = z.strictObject({
   pageInfo: supportTicketPageInfoSchema,
 });
 
-/**
- * One ticket with its thread; the API records the read. The requester is the member id only, without name or email.
- * `operatorDisplayName` is null on a message no operator wrote and once the audit row that names the operator is erased.
- */
+/** `operatorDisplayName` is null on a message no operator wrote and once the audit row that names the operator is erased. */
+export const backofficeSupportTicketMessageSchema = z
+  .strictObject({
+    id: supportIdSchema,
+    senderType: supportMessageSenderTypeSchema,
+    operatorDisplayName: z.string().min(1).max(80).nullable(),
+    body: z.string().min(1),
+    createdAt: isoDateTimeSchema,
+  })
+  .refine((message) => message.senderType === 'OPERATOR' || message.operatorDisplayName === null, {
+    path: ['operatorDisplayName'],
+    message: 'only an operator message names an operator',
+  });
+
+/** One ticket with its thread; the API records the read. The requester is the member id only, without name or email. */
 export const backofficeSupportTicketDetailResponseSchema = z.strictObject({
   ticket: z
     .strictObject({
@@ -294,20 +305,7 @@ export const backofficeSupportTicketDetailResponseSchema = z.strictObject({
       statusChangedAt: isoDateTimeSchema,
     })
     .refine(hasPrivacyDeadline, privacyDeadlineMessage),
-  messages: z.array(
-    z
-      .strictObject({
-        id: supportIdSchema,
-        senderType: supportMessageSenderTypeSchema,
-        operatorDisplayName: z.string().min(1).max(80).nullable(),
-        body: z.string().min(1),
-        createdAt: isoDateTimeSchema,
-      })
-      .refine(
-        (message) => message.senderType === 'OPERATOR' || message.operatorDisplayName === null,
-        { path: ['operatorDisplayName'], message: 'only an operator message names an operator' },
-      ),
-  ),
+  messages: z.array(backofficeSupportTicketMessageSchema),
 });
 
 /**

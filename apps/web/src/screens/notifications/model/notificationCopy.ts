@@ -45,6 +45,7 @@ export const notificationKindLines: Record<NotificationRowKind, string> = {
   SUPPORT_TICKET_CREATED: '문의가 접수됐어요',
   SUPPORT_TICKET_REPLIED: '문의에 답변이 왔어요',
   SUPPORT_TICKET_RESOLVED: '문의 처리가 끝났어요',
+  SUPPORT_APPEAL_RESOLVED: '이의 신청 결과가 나왔어요',
   REPORT_RECEIVED: '신고가 접수됐어요',
   REPORT_RESOLVED: '신고 검토가 끝났어요',
   ENFORCEMENT_APPLIED: '운영 정책에 따른 조치를 확인해 주세요',

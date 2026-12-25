@@ -1,7 +1,7 @@
 # apps/backoffice-api
 
 백오피스 관리자 화면(BFF)이 부르는 NestJS API다. 관리자 계정·로그인·session·권한·승인 요청·감사, 관리자 기록 정리
-작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
+작업, 공개 법적 문서의 초안·게시·철회 승인, 공지 작성·게시, 문의 처리, FAQ 편집·게시, 회원 찾기·상세와 접속 끝내기·학업 변경 기회 열기, 신고 검토와 결정, 회원별 제재 이력과 신고 없는 조치·취소·변경·복원, 이용이 제한된 회원의 탈퇴 요청, 조치에 대한 이의의 최종 결정, 제한 보존 개인정보(RRPD)의 찾기·열람 승인·한 번
 열기·보존 걸기와 풀기, 운영 요약·처리 대기 지표를 소유한다. 운영자 접근 규칙의 원본은 [운영자 접근 정책](../../docs/policies/operator-access.md)(`OA-R*`)이고, 이
 문서는 그 규칙을 code에서 어디가 지키는지와 실행·test 방법을 설명한다.
 
@@ -17,7 +17,7 @@
   `dormduri_backoffice_disclosure`(`retention_disclosure`)다. 사용자 table은 이 API의 production 호출부가 쓰는 table·열·행동만
   `backoffice_runtime`에 grant 행으로 더하고, RRPD table에는 앞의 둘 다 권한이 없다. Disclosure 연결은
   RRPD를 읽고 열람 기록과 보존 걸기·풀기 열만 쓰며 관리자 table과 사용자 table 권한이 없다. 관리자 table 밖 `backoffice_runtime` 권한은 공개
-  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 운영 조치(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14), 신고 검토와 결정(§15), 신고 없는 조치(§16)와 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
+  법적 문서의 초안·판 table(판은 철회 시각만 고침, §8), 공지 table(§9), 문의 처리(§10), 회원 조회와 운영 조치(§11), FAQ table 둘(§13), 금칙어 사전과 닉네임 검토 기록(§14), 신고 검토와 결정(§15), 신고 없는 조치(§16), 이의 결정(§17)과 그렇게 더한 행이다([grant 표](../../infra/database/README.md#grant-표)). 운영
   요약은 `SupportTicket`의 상태·시각·분류 열과 `ReportCase`(`status`·`riskTier`·`receivedAt`) 열만 읽는다.
 - 관리자 감사(`AdminAuditEvent`)는 이 API만 추가한다. `backoffice_runtime`은 `occurredAt` 열에 INSERT 권한이 없어 감사 시각은
   늘 DB 시계다. 감사 행은 그 행동과 같은 transaction에서 쓰므로 감사 기록이 실패하면 행동도 rollback된다(`OA-R7`).
@@ -30,7 +30,8 @@
 import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/route-access.ts`)와 권한 계산(`access-control/permissions.ts`)이고
 모든 module의 controller와 session이 쓴다. `operations`는 `platform`과 route 접근 규칙 decorator, 그리고 다른 module을 import하지 않는 개인정보 요청 기한
 계산(`support/privacy-request-deadline.ts`)만 쓰고, `notices`·`support`·`users`·`faq`·`moderation`·`reports`는 `platform`·route 접근 규칙에 `audit`만 더 쓴다. `reports`는 재인증이 유효한지 보는
-순수 함수(`admin-identity/session/session-policy.ts`) 하나를 더 쓴다. `retention`은 `legal`처럼
+순수 함수(`admin-identity/session/session-policy.ts`) 하나를 더 쓴다. `appeals`는 거기에 `support`의 글 읽기와 `sanctions`의
+조치 읽기·결정 함수를 더 쓰고, 둘은 `appeals`를 import하지 않는다. `retention`은 `legal`처럼
 `access-control`의 승인 정책과 역할 store까지 쓰고, 어느 module도 `retention`을 import하지 않는다.
 
 | 모듈                                       | 책임                                                                                                                                                                              |
@@ -49,6 +50,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
 | `src/moderation`                           | 금칙어 사전의 목록·추가·수정, 닉네임 재검사와 검토 목록(§14)                                                                                                                      |
 | `src/reports`                              | 신고 목록·상세·검토 시작·결정, 끝난 정지 풀기와 임시조치 글 삭제 주기 작업(§15)                                                                                                   |
 | `src/sanctions`                            | 회원별 제재 이력, 신고 없는 조치·취소·변경, 가린 글 복원, 이용이 제한된 회원의 탈퇴 요청(§16)                                                                                     |
+| `src/appeals`                              | 이의 목록·상세, 메일 이의와 결정(§17)                                                                                                                                             |
 | `src/operations`                           | 운영 요약(`GET /operations/overview`), 처리 대기 지표 수집(1분마다), 앱 밖 owner 명령의 감사 행 수(1분마다)와 관리자 table 유지 지표(15분마다), 경보 기준 상수                    |
 | `src/health`, `src/platform/observability` | `GET /health/live`·`/health/ready`, `GET /internal/metrics`                                                                                                                       |
 
@@ -67,8 +69,8 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   회수와 비밀번호 변경·재설정은 바로 끝낸다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
   승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 금칙어의 추가·수정, 회원의 학업 변경 기회 열기, 보존 정보의 대상 찾기·열람과 보존 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
-  code 발급, 로그인한(`FULL`) session의 passkey 추가, 신고 결정과 신고 없는 조치 가운데 이용 정지·영구정지, 조치의 취소·변경, 이용이 제한된 회원의 탈퇴 실행은 재인증을 요구한다(`OA-R4`).
-  신고 결정과 신고 없는 조치는 본문의 조치에 따라 갈리므로 route 선언이 아니라 `ReportsService`·`SanctionsService`가 확인한다. passkey 추가는 route 선언이 아니라
+  code 발급, 로그인한(`FULL`) session의 passkey 추가, 신고 결정과 신고 없는 조치 가운데 이용 정지·영구정지, 제재의 취소·변경(이의의 결정으로 하는 것도 같음), 이용이 제한된 회원의 탈퇴 실행은 재인증을 요구한다(`OA-R4`).
+  신고 결정, 신고 없는 조치, 이의 결정은 본문에 따라 갈리므로 route 선언이 아니라 `ReportsService`·`SanctionsService`·`AppealsService`가 확인한다. passkey 추가는 route 선언이 아니라
   `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고, `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
 - WebAuthn은 `@simplewebauthn/server`로 origin `http://localhost:4300`, RP ID `localhost`를 확인하고 user verification을
   요구한다. TOTP(RFC 6238, SHA-1, 30초, 6자리, 앞뒤 1단계)는 직접 구현하며 비밀은 AES-256-GCM(계정 id를 AAD로)으로 저장한다.
@@ -285,6 +287,7 @@ pnpm backoffice-api:test:integration:prepared
   그 뒤 회원이 글을 썼거나 다른 운영자가 처리했으면 `conflict`다.
 - 쓰기: 한 Read Committed transaction에서 감사 행 → library 함수 → 회원 알림 순서로 쓴다. 읽은 상태가 그사이 바뀌었거나 이미 끝난
   문의면 `conflict`이고 아무것도 남지 않는다. 직렬화 재시도로 감싸지 않는다: 다시 읽으면 두 번째 답변이 들어간다.
+- 조치에 대한 이의: 회원에게 더 묻는 답변(`WAITING_USER`)만 받고, 다른 답변과 해결·닫기는 `conflict`다. 최종 결정(§17)만 이 이의를 끝낸다.
 - 감사: `SUPPORT_TICKET_REPLY`·`SUPPORT_TICKET_RESOLVE`·`SUPPORT_TICKET_CLOSE`이고 대상은 `SUPPORT_TICKET`과 문의 id, metadata는 바꾼
   상태뿐이다. 답변 글은 담지 않는다(`OA-R7`).
 - 알림: 답변은 `SUPPORT_TICKET_REPLIED`, 답변 없는 해결·닫기는 `SUPPORT_TICKET_RESOLVED`다. 보낸 이는 운영팀이고 운영자 계정과 글은 담지
@@ -487,7 +490,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 권한: 이력(`GET /users/:userId/sanctions`)은 `admin:user:read`이고 목적을 받아 열람 감사를 남긴다(`OA-R12`). 나머지는 `admin:sanction:decide`다.
   - 재인증: 취소(`POST /sanctions/:sanctionId/revoke`), 변경(`POST /sanctions/:sanctionId/replace`), 탈퇴 실행(`POST /users/:userId/restricted-withdrawal`)은 늘,
     신고 없는 조치(`POST /sanctions`)는 이용 정지와 영구정지만 받는다. 복원(`POST /content-measures/:measureId/restore`)은 받지 않는다.
-- 이력: 제재와 임시조치를 새것부터 준다. 바꿀 수 있는 제재마다 그 제재를 뺀 단계 제안을 함께 준다. 탈퇴한 회원은 종류·상태·시각만 준다.
+- 이력: 제재와 임시조치를 새것부터 준다. 바꿀 수 있는 제재마다 그 제재를 뺀 단계 제안을, 더 이의를 받지 않는 조치마다 그 이의의 id(`appealed`)를 함께 준다. 탈퇴한 회원은 종류·상태·시각만 준다.
 - 쓰기: 감사 행 → 장부 → 참여 숨김과 글 → 계정 상태와 신호 → 회원 알림을 serializable transaction 하나에 쓴다. 답은 바뀐 행, 다음 단계 제안, 계정 상태라 화면이 회원을 다시
   읽지 않는다. 겹친 취소·변경·복원 가운데 늦은 쪽은 `conflict`이고 아무것도 남지 않는다. 운영자가 적은 글은 조치 행에만 있고 감사 metadata에는 없다(`OA-R7`).
   - 신고 없는 조치는 닫을 신고가 없어서, 운영자가 본 가장 새 조치의 id(`lastMeasureId`)를 받아 지금 기록과 다르면 `conflict`다. 같은 요청이 두 번 와도 조치와 알림은 하나다.
@@ -513,3 +516,29 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
   돌려준다. 다른 결정이 자기 transaction에서 부르고 자기 알림과 함께 쓴다.
 - 감사: `SANCTION_IMPOSE`(대상 `USER_ACCOUNT`), `SANCTION_REVOKE`·`SANCTION_REPLACE`(`SANCTION`), `CONTENT_MEASURE_RESTORE`(`CONTENT_MEASURE`), `USER_NICKNAME_ENFORCE`(`USER_ACCOUNT`),
   `USER_WITHDRAWAL_REQUEST`(`USER_ACCOUNT`)다.
+
+## 17. 이의와 최종 결정
+
+규칙의 원본은 [신고·제재 정책](../../docs/policies/incident-enforcement.md) `IE-R9`와 [지원 정책](../../docs/policies/support-communication.md)의 이의 신청 절이다. 이의는 `APPEAL` 분류의
+문의라 접수와 회원의 이어 쓰기는 [사용자 API](../api/src/support/README.md)가, 결정을 문의에 쓰는 함수는 [`@repo/support-data-access`](../../packages/support/data-access/README.md)가, 조치를 바꾸는
+함수는 §16이 소유한다. 이 API(`src/appeals`)는 목록·상세·메일 이의의 접수·결정과 그 권한·감사·transaction·알림을 맡는다. 화면은 [백오피스 Web §17](../backoffice-web/README.md#17-이의)이다.
+
+- 권한: 네 route 모두 `admin:appeal:decide`다. 재인증은 제재의 철회와 변경만 받는다. 유지와 가린 글·바꾼 닉네임의 철회(복원)는 받지 않는다(`OA-R4`).
+- 목록(`GET /appeals`): 끝나지 않은 이의를 처리 기한이 이른 것부터 준다. 기한은 받은 때부터 7일(`APPEAL_DUE_DAYS`)이고, 회원의 답을 기다리는 동안에도 흐르므로 그런 이의도 준다. 제목·글·회원은
+  주지 않아 열람 감사가 없다. 읽을 수 없는 cursor는 `invalid_request`다.
+- 상세(`GET /appeals/:ticketId`): `TargetViewAudit.open` 안에서 읽고 목적은 `APPEAL_REVIEW`다(`OA-R12`). 주고받은 글과 이의를 신청한 조치를 준다. 조치는 제재 이력(§16)과 같은 모양이다. 신고 결과에 대한
+  이의는 조치 대신 신고 id를 준다. 이의가 아닌 문의는 `not_found`다.
+- 메일 이의(`POST /appeals`): 회원이 메일로 보낸 이의를 운영자가 대신 접수한다. 로그인해 보낸 이의와 같은 규칙이다. 그 회원의 조치여야 하고(아니면 `not_found`), 조치마다 한 번이며, 이의의 결정으로 생긴
+  조치는 받지 않는다. 메일을 보낸 주소가 계정의 학교 메일일 때만 받는다(아니면 `conflict`). 주소는 대조에만 쓰고 저장·감사·log에 남기지 않는다. 문의의 첫 글은 회원의 글이고 옮겨 적은 운영자는 그 글이 가리키는
+  감사 행에 남는다. 감사 → 문의와 글 → 접수 알림(`SUPPORT_TICKET_CREATED`)을 serializable transaction 하나에 쓰므로 동시에 접수한 둘 가운데 하나만 남는다. 답변 메일 동의는 꺼진 채로 둔다.
+- 결정(`POST /appeals/:ticketId/decision`): 어느 결정이든 회원이 읽을 답변(`message`)이 있어야 한다. 철회와 변경의 이유(`reason`)는 조치 행에만 남고 회원에게 보이지 않는다.
+  - `UPHELD`는 조치를 그대로 둔다. `REVOKED`는 제재를 취소하거나 가린 글·바꾼 닉네임을 되돌린다. 닉네임이면 실제로 돌아왔는지를 응답의 `nicknameRestore`로 준다. `CHANGED`는 제재를 다른 제재로 바꾸며, 가린 글과 닉네임에는 쓸 수 없다.
+  - 운영자가 이미 취소·변경·복원한 조치는 `ALREADY_CLOSED`로만 끝내고, 결과에는 그 사실(`REVOKED`나 `CHANGED`)이 남는다. 그런 조치에 다른 결정을 하거나 그대로 있는 조치에 `ALREADY_CLOSED`를 보내면
+    `conflict`다. 기록이 지워진 조치와 이미 지운 글의 이의는 유지로만 끝낸다.
+  - 신고 결과에 대한 이의는 여기서 결정하지 않고 문의 답변(§10)으로 끝낸다.
+- 쓰기: 감사 행 → 조치(§16의 함수) → 문의의 답변과 결정, `CLOSED` → 회원 알림을 serializable transaction 하나에 쓴다. 요청은 운영자가 본 `statusChangedAt`을 `expectedStatusChangedAt`으로 보낸다. 그 뒤
+  회원이 글을 썼거나 다른 운영자가 처리했으면 `conflict`이고 아무것도 남지 않는다. 직렬화 재시도도 같은 값을 대조하므로 두 번째 결정이 들어가지 않는다.
+- 최종 결정: 닫힌 이의는 다시 열리지 않는다. 결정으로 생긴 새 조치는 `operatorAuditEventId`가 이의의 `appealAuditEventId`와 같고, 사용자 API는 그런 조치의 이의를 받지 않는다.
+- 회원 알림: 결정마다 `SUPPORT_APPEAL_RESOLVED` 하나다. 변경이면 새 조치의 고지도 남긴다. 조치가 풀렸다는 `ENFORCEMENT_LIFTED`는 같은 사실이라 따로 남기지 않는다. 닉네임 변경을 취소하면 닉네임이 어떻게 됐는지(`NICKNAME_RESTORED`)는 함께 남긴다.
+- 감사: `APPEAL_RECORD`(메일 이의, metadata 없음)와 `APPEAL_DECIDE`이고 대상은 `SUPPORT_TICKET`이다. 결정의 metadata는 결정과, 변경이면 새 조치의 종류·경중·사유 분류뿐이다. 답변과 이유는 담지 않는다(`OA-R7`).
+- DB 권한: 문의의 결정 열 셋을 쓰고, 메일 이의에 필요한 열로만 문의를 새로 쓴다. 조치 쪽 권한은 §16과 같고 DELETE는 없다.

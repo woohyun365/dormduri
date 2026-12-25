@@ -49,9 +49,14 @@ export const SUPPORT_TICKET_CATEGORY_RESTRICTED_CODE =
   'SUPPORT_TICKET_CATEGORY_RESTRICTED' as const;
 /** HTTP 409: the member has appealed this measure already; a measure takes one appeal (incident-enforcement IE-R9). */
 export const SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE = 'SUPPORT_APPEAL_ALREADY_SUBMITTED' as const;
+/** HTTP 409: the measure came from the decision on an appeal, which is final (incident-enforcement IE-R9). */
+export const SUPPORT_APPEAL_DECISION_FINAL_CODE = 'SUPPORT_APPEAL_DECISION_FINAL' as const;
 
-const supportSubjectSchema = z.string().trim().min(1).max(120);
-const supportMessageBodySchema = z.string().trim().min(1).max(4_000);
+/** What an operator decided on an appeal against a measure: it stands, was taken back, or another took its place. */
+export const supportAppealOutcomeSchema = z.enum(['UPHELD', 'REVOKED', 'CHANGED']);
+
+export const supportSubjectSchema = z.string().trim().min(1).max(120);
+export const supportMessageBodySchema = z.string().trim().min(1).max(4_000);
 const supportTicketIdSchema = z.string().trim().min(1).max(128);
 const supportCursorSchema = z.string().trim().min(1).max(512);
 
@@ -204,7 +209,13 @@ export const supportTicketListResponseSchema = z.strictObject({
 });
 
 export const supportTicketDetailResponseSchema = z.strictObject({
-  ticket: supportTicketResponseSchema,
+  ticket: z.strictObject({
+    ...supportTicketResponseSchema.shape,
+    /** The final decision on an appeal against a measure; sent only once there is one. */
+    appealDecision: z
+      .strictObject({ outcome: supportAppealOutcomeSchema, decidedAt: isoDateTimeStringSchema })
+      .optional(),
+  }),
   messages: z.array(supportTicketMessageSchema),
 });
 
@@ -273,4 +284,5 @@ export type SupportFaqItem = z.infer<typeof supportFaqItemSchema>;
 export type SupportFaqListResponse = z.infer<typeof supportFaqListResponseSchema>;
 export type SupportFaqDetailResponse = z.infer<typeof supportFaqDetailResponseSchema>;
 export type SupportAppealCategory = z.infer<typeof supportAppealCategorySchema>;
+export type SupportAppealOutcome = z.infer<typeof supportAppealOutcomeSchema>;
 export type SupportMessageSenderType = z.infer<typeof supportMessageSenderTypeSchema>;

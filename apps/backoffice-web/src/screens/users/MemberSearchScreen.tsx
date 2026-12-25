@@ -53,11 +53,13 @@ export function MemberSearchScreen({
   canEndSessions,
   canGrantAcademicChange,
   canDecideSanctions,
+  canDecideAppeals,
   canEnforceNickname,
 }: {
   readonly canEndSessions: boolean;
   readonly canGrantAcademicChange: boolean;
   readonly canDecideSanctions: boolean;
+  readonly canDecideAppeals: boolean;
   readonly canEnforceNickname: boolean;
 }) {
   const failure = useFailure();
@@ -210,6 +212,7 @@ export function MemberSearchScreen({
           canEndSessions={canEndSessions}
           canGrantAcademicChange={canGrantAcademicChange}
           canDecideSanctions={canDecideSanctions}
+          canDecideAppeals={canDecideAppeals}
           canEnforceNickname={canEnforceNickname}
         />
       ) : null}

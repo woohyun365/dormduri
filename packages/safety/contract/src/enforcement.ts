@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { memberAppealTicketSchema } from './appeal.js';
+import { memberAppealDecisionSchema, memberAppealTicketSchema } from './appeal.js';
 import { isoDateTimeStringSchema } from './date.js';
 import { recordSeasonScopeSchema, refuseSeasonIdWithSeasonScope } from './season.js';
 
@@ -79,7 +79,16 @@ export const enforcementNoticeListResponseSchema = z.strictObject({
 // ticket, support-communication.md). The id is sanction.<id> or content-measure.<id>.
 export const enforcementNoticeDetailSchema = z.strictObject({
   ...enforcementNoticeSchema.shape,
-  appeal: memberAppealTicketSchema.nullable(),
+  appeal: z
+    .strictObject({
+      ...memberAppealTicketSchema.shape,
+      // Sent only once the appeal is decided.
+      appealDecision: memberAppealDecisionSchema.optional(),
+    })
+    .nullable(),
+  // The measure came from the decision on an appeal. That decision is final, so this measure takes no appeal
+  // (incident-enforcement.md IE-R9). Sent only when it is so.
+  fromAppealDecision: z.literal(true).optional(),
 });
 
 export const enforcementNoticeDetailResponseSchema = z.strictObject({

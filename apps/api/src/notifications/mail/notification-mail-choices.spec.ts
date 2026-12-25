@@ -44,6 +44,23 @@ describe('NotificationMailChoices', () => {
     expect(reader).not.toHaveBeenCalled();
   });
 
+  it('이의 결과는 따로 등록한 읽기 함수의 답을 따른다', async () => {
+    const choices = new NotificationMailChoices();
+    const choice = vi.fn().mockResolvedValue(false);
+    const decision = vi.fn().mockResolvedValue(true);
+    choices.registerSupportTicketMailChoice(choice);
+    expect(() => choices.takesAppealDecisionMail(client, ticketRecord)).toThrow('is registered');
+    choices.registerAppealDecisionMail(decision);
+
+    await expect(choices.takesAppealDecisionMail(client, ticketRecord)).resolves.toBe(true);
+    expect(decision).toHaveBeenCalledWith(client, {
+      recipientUserId: 'member-1',
+      ticketId: 'ticket-1',
+    });
+    expect(choice).not.toHaveBeenCalled();
+    expect(() => choices.registerAppealDecisionMail(vi.fn())).toThrow('already registered');
+  });
+
   it('등록이 없거나 두 번이면 오류다', async () => {
     const choices = new NotificationMailChoices();
     await expect(choices.wantsMail(client, ticketRecord)).rejects.toThrow('is registered');

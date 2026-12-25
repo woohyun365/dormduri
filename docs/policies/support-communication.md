@@ -52,7 +52,7 @@
 | `GET /api/support/faq`, `GET /api/support/faq/:articleId`        | public    | `published=true` FAQ만 반환하고 unpublished article은 숨긴다. 목록은 `surface` query의 노출 위치(`SUPPORT_CENTER`·`LANDING`, 없으면 `SUPPORT_CENTER`)에 배치된 FAQ만 그 위치의 순서로 반환하고, 질문 하나는 고객센터에 배치된 FAQ만 연다. |
 | `POST /api/support/tickets`                                      | protected | 본인 ticket 생성 + 첫 사용자 메시지를 같은 transaction으로 기록한다. 작성 한도와 FAQ 출발 기록은 SC-R3을 따른다.                                                                                                                          |
 | `GET /api/support/tickets`, `GET /api/support/tickets/:ticketId` | protected | 본인 ticket만 list/detail 조회할 수 있다. 합성 계정은 목록만 읽는다([account.md](./account.md) AC-R19).                                                                                                                                   |
-| `POST /api/support/tickets/:ticketId/messages`                   | protected | `CLOSED`가 아니면 본인 follow-up을 append하고 `WAITING_OPERATOR`로 전환한다.                                                                                                                                                              |
+| `POST /api/support/tickets/:ticketId/messages`                   | protected | `CLOSED`가 아니면 본인 follow-up을 append하고 `WAITING_OPERATOR`로 전환한다. 한도는 SC-R3을 따른다.                                                                                                                                       |
 | `PATCH /api/support/tickets/:ticketId/email-reply-consent`       | protected | 본인 ticket의 이메일 회신을 켜거나 끈다. 닫힌 ticket도 받는다.                                                                                                                                                                            |
 
 **SC-R1** 운영 queue 조회·답변·해결은 사용자 API route가 없다. 사용자 session은 운영 권한을 주지 않고, 운영 경로는 백오피스가
@@ -68,11 +68,14 @@
 - 해결되거나 추가 정보를 요청한 뒤 14일 동안 회원 글이 없는 문의는 저절로 닫힌다. 다만 추가 정보를 요청한 이의는 저절로 닫지 않고,
   운영자가 있는 자료로 결정해 끝낸다. 다시 답하면 14일을 새로 센다. 운영자의 답을 기다리는 문의(`OPEN`·`WAITING_OPERATOR`)는 저절로
   닫히지 않는다. 저절로 닫힐 때는 알림을 보내지 않는다([notification-inbox.md](./notification-inbox.md) NI-R13).
+- 조치에 대한 이의는 운영자의 최종 결정으로만 끝난다. 그 전의 답변은 추가 정보 요청만 할 수 있고, 해결·닫기는 거절한다. 신고 처리 결과에
+  대한 이의는 다른 문의처럼 답변으로 끝낸다.
 - 닫힌 문의는 다시 열 수 없다. 보관 기간은 닫힌 때부터 세고, 해결된 뒤 저절로 닫힌 문의는 해결된 때부터 센다
   ([data-retention.md](./data-retention.md) #8).
 
 **SC-R3** 회원 한 명은 문의를 최근 1시간에 5건, 최근 24시간에 10건까지 새로 만들 수 있다. 이의 신청과 개인정보 요청도 같은 한도에
-들어가고, 이어 쓰기는 세지 않는다. 한도를 넘으면 `SUPPORT_TICKET_RATE_LIMITED`(429)와 다시 보낼 수 있는 시각(`retryAt`,
+들어가고, 이어 쓰기는 세지 않는다. 이어 쓰기에는 회원의 모든 문의를 합쳐 세는
+한도를 따로 두고 같은 방법으로 거절한다. 한도를 넘으면 `SUPPORT_TICKET_RATE_LIMITED`(429)와 다시 보낼 수 있는 시각(`retryAt`,
 `Retry-After` header)으로 거절하고 문의를 만들지 않는다. 두 한도가 함께 차면 더 늦은 시각을 알린다. 시각은 DB 시계로 재고, 셈과
 생성을 한 Serializable transaction에서 해 겹쳐 보낸 요청도 한도를 넘지 못한다. FAQ를 읽고 온 문의는 마지막으로 연 FAQ의 id를 함께
 기록하며, 없거나 내린 FAQ면 비워 두고 문의는 받는다.
@@ -96,23 +99,24 @@
 - 연결 ID는 본인에게 노출 가능한 제재/제한 pointer이며 신고 원장, 신고인 정보, 내부 심사 메모를 대체하지 않는다.
 - 현재 사용자-facing 이의 신청은 텍스트 설명만 받는다. 이미지 파일이나 추가 자료 제출은 별도 attachment owner와 검토/보관 정책이 확정될 때까지 제외한다.
 - user-facing reply에는 신고인 정보, 내부 심사 메모, RRPD payload, 운영자 개인 식별 정보를 포함하지 않는다.
-- 이의 결과 알림은 in-app notification이 primary이며, 사용자가 이메일 회신에 동의한 경우 이메일 사본을 보낼 수 있다.
+- 조치에 대한 이의의 결과는 알림함으로 알리고, 메일 회신을 켠 회원에게는 메일로도 알린다. 이용 정지·영구정지에 대한 이의의 최종 결정은 회신 동의와 관계없이 메일로 한 번 알린다.
 
 ## Email optional consent
 
-| 항목           | 정책                                                                               |
-| -------------- | ---------------------------------------------------------------------------------- |
-| 기본 채널      | in-app support inbox / notification                                                |
-| 이메일 회신    | 사용자가 ticket별로 선택한 경우에만 발송                                           |
-| 이메일 payload | 상태 문장과 문의 상세 link만 담는다(SC-R5). 문의 제목·분류와 답변 내용은 담지 않음 |
-| 동의 변경      | 답변 뒤와 닫힌 ticket을 포함해 언제든 켜고 끌 수 있다. 꺼져 있으면 in-app만 사용   |
-| 동의 기록      | ticket에 지금 값만 둔다. 켜고 끈 시각과 이력은 따로 남기지 않는다                  |
-| 운영 로그      | 이메일 발송 성공/실패, provider message id, retry 상태를 민감값 없이 기록          |
+| 항목           | 정책                                                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| 기본 채널      | in-app support inbox / notification                                                                |
+| 이메일 회신    | 사용자가 ticket별로 선택한 경우에만 발송. 이용 정지·영구정지에 대한 이의의 최종 결정은 예외(SC-R5) |
+| 이메일 payload | 상태 문장과 문의 상세 link만 담는다(SC-R5). 문의 제목·분류와 답변 내용은 담지 않음                 |
+| 동의 변경      | 답변 뒤와 닫힌 ticket을 포함해 언제든 켜고 끌 수 있다. 꺼져 있으면 in-app만 사용                   |
+| 동의 기록      | ticket에 지금 값만 둔다. 켜고 끈 시각과 이력은 따로 남기지 않는다                                  |
+| 운영 로그      | 이메일 발송 성공/실패, provider message id, retry 상태를 민감값 없이 기록                          |
 
 **SC-R5** 메일은 운영자가 답변하거나 해결하거나 닫은 문의에, 회원이 그 문의의 메일 회신을 켰을 때만 보낸다.
 
 - 켰는지와 받을 주소(로그인 이메일)는 보내기 직전에 읽는다. 그래서 답변 뒤라도 보내기 전에 끄면 가지 않고 켜면 간다.
-- 탈퇴한 계정과 합성 계정에는 보내지 않는다. 이용이 정지된 회원에게는 보낸다. 접수와 저절로 닫힌 문의(SC-R2)는 메일을 보내지 않는다.
+- 예외로 이용 정지·영구정지에 대한 이의의 최종 결정은 메일 회신을 켜지 않았거나 보내기 전에 껐어도 한 번 보낸다.
+- 탈퇴한 계정과 합성 계정에는 이 메일도 보내지 않는다. 이용이 정지된 회원에게는 보낸다. 접수와 저절로 닫힌 문의(SC-R2)는 메일을 보내지 않는다.
 - 발송에 실패하면 약 두 시간 동안 다시 시도한 뒤 그만둔다. 메일 업체의 응답이 늦으면 드물게 같은 메일이 두 번 이상 갈 수 있다. 서버가 멈춘 동안 밀린 메일은 다시 켜진 뒤에 보낸다.
 - 알림함에는 메일과 상관없이 언제나 남는다.
 
@@ -140,13 +144,13 @@
 
 지원 도메인은 notification outbox나 realtime dispatcher를 직접 소유하지 않는다.
 
-| 이벤트              | notification kind 후보           | payload 원칙                                                                          |
-| ------------------- | -------------------------------- | ------------------------------------------------------------------------------------- |
-| ticket 접수         | `SUPPORT_TICKET_CREATED`         | ticket id, category, 상태, 발생시각                                                   |
-| 답변 등록           | `SUPPORT_TICKET_REPLIED`         | ticket id, 상태, 답변 존재 여부. 답변 본문 원문 제외                                  |
-| 답변 없이 해결·닫기 | `SUPPORT_TICKET_RESOLVED`        | ticket id, 상태(`RESOLVED`·`CLOSED`), 발생시각. 저절로 닫힌 문의는 알리지 않음(SC-R2) |
-| 추가 정보 요청      | `SUPPORT_TICKET_ACTION_REQUIRED` | ticket id, required action code                                                       |
-| 이의 결과           | `SUPPORT_APPEAL_RESOLVED`        | appeal/support ticket id, 결과 category. 내부 심사 메모 제외                          |
+| 이벤트              | notification kind 후보    | payload 원칙                                                                          |
+| ------------------- | ------------------------- | ------------------------------------------------------------------------------------- |
+| ticket 접수         | `SUPPORT_TICKET_CREATED`  | ticket id, category, 상태, 발생시각                                                   |
+| 답변 등록           | `SUPPORT_TICKET_REPLIED`  | ticket id, 상태, 답변 존재 여부. 답변 본문 원문 제외                                  |
+| 답변 없이 해결·닫기 | `SUPPORT_TICKET_RESOLVED` | ticket id, 상태(`RESOLVED`·`CLOSED`), 발생시각. 저절로 닫힌 문의는 알리지 않음(SC-R2) |
+| 추가 정보 요청      | `SUPPORT_TICKET_REPLIED`  | 답변 등록과 같음. `SUPPORT_TICKET_ACTION_REQUIRED`는 쓰지 않음                        |
+| 이의 결과           | `SUPPORT_APPEAL_RESOLVED` | ticket id, 결과(유지·철회·변경), 발생시각. 운영자의 답변과 이유 제외                  |
 
 MVP의 사용자 통지는 in-app notification이 primary다. Push와 native email marketing/campaign은 이 문서 범위가 아니며 [notification-inbox.md](./notification-inbox.md)의 제외 범위를 따른다.
 
@@ -182,3 +186,4 @@ MVP의 사용자 통지는 in-app notification이 primary다. Push와 native ema
 | 2026-12-23 | SC-R6(FAQ의 원본, 백오피스 편집·게시·내리기, 게시 전 정책 대조, 문의 수)을 두고 FAQ policy의 원본·30초 줄을 옮겼다                                                                                    | #1445             |
 | 2026-12-23 | SC-R5(답변·해결·종료 메일을 보내는 조건, 보내기 직전에 읽는 동의와 주소, 다시 시도)를 두고, 메일에는 답변 요약 대신 상태 문장과 문의 상세 link만 담는다고 고쳤다(Owner 확인)                          | #1457             |
 | 2026-12-24 | SC-R7(정지된 회원의 새 문의)을 두고, SC-R2의 닫지 않는 이의, SC-R4의 정지된 회원 탈퇴 요청, 조치 이의의 본인 고지 연결과 IE-R9 횟수를 적었다(Owner 확인)                                              | #1489             |
+| 2026-12-25 | 조치 이의를 끝내는 방법(SC-R2), 이어 쓰기의 한도(SC-R3), 이의 결과의 알림과 메일(SC-R5)을 더하고 추가 정보 요청은 답변 알림으로 알린다고 고쳤다(Owner 확인)                                           | #1507             |

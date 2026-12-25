@@ -41,12 +41,14 @@ export function MemberRecords({
   purpose,
   account,
   canDecideSanctions,
+  canDecideAppeals,
   onAccount,
 }: {
   readonly detail: BackofficeUserDetailResponse;
   readonly purpose: BackofficeViewPurpose;
   readonly account: MemberAccount;
   readonly canDecideSanctions: boolean;
+  readonly canDecideAppeals: boolean;
   readonly onAccount: (account: MemberAccount) => void;
 }) {
   const [tab, setTab] = useState<TabKey>('auth-events');
@@ -93,6 +95,7 @@ export function MemberRecords({
             purpose={purpose}
             account={account}
             canDecide={canDecideSanctions}
+            canDecideAppeals={canDecideAppeals}
             onAccount={onAccount}
           />
         </div>

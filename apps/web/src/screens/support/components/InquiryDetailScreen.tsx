@@ -29,6 +29,7 @@ import {
   type InquiryMessage,
   type InquiryPage,
 } from '../model/supportRows';
+import { AppealDecisionNotice } from './AppealDecisionNotice';
 import { InquiryRows } from './InquiryRows';
 
 /** Sending an answer: not sent, running, or failed (what was written stays). */
@@ -59,6 +60,7 @@ export function InquiryDetailScreen({
   restricted,
   justSent = false,
   reply = 'idle',
+  replyLimitedUntil = null,
   unsentReply = null,
   mail = 'idle',
   focus = null,
@@ -79,6 +81,8 @@ export function InquiryDetailScreen({
   /** Opened right after writing it: the sent line stands on top. */
   justSent?: boolean;
   reply?: ReplySubmit;
+  /** When the member may answer again, after a failed answer that was one too many. */
+  replyLimitedUntil?: string | null;
   /** An answer the inquiry refused because it had just been closed: it stays in the box, to go on in a new inquiry. */
   unsentReply?: string | null;
   mail?: MailChange;
@@ -164,6 +168,9 @@ export function InquiryDetailScreen({
               }
             />
           ) : null}
+          {inquiry.value.decision ? (
+            <AppealDecisionNotice outcome={inquiry.value.decision} inThread />
+          ) : null}
           <AppealOfPart inquiry={inquiry.value} record={appealed} />
           <PageSection title={copy.thread}>
             <ol className="flex flex-col gap-3">
@@ -182,6 +189,7 @@ export function InquiryDetailScreen({
                 key={inquiry.value.messages.length}
                 waiting={inquiry.value.status === 'WAITING_USER'}
                 reply={reply}
+                limitedUntil={replyLimitedUntil}
                 resultRef={replyResult}
                 onReply={onReply}
               />
@@ -262,11 +270,13 @@ function Message({
 function Reply({
   waiting,
   reply,
+  limitedUntil,
   resultRef,
   onReply,
 }: {
   waiting: boolean;
   reply: ReplySubmit;
+  limitedUntil: string | null;
   resultRef: RefObject<HTMLDivElement | null>;
   onReply?: (body: string) => void;
 }) {
@@ -284,8 +294,11 @@ function Reply({
         <Callout tone="caution" title={copy.waitingUser.title} detail={copy.waitingUser.detail} />
       ) : null}
       {reply === 'failed' ? (
-        <FormMessage focusRef={resultRef} detail={copy.replyFailed.detail}>
-          {copy.replyFailed.title}
+        <FormMessage
+          focusRef={resultRef}
+          detail={limitedUntil ? copy.replyLimited.detail(limitedUntil) : copy.replyFailed.detail}
+        >
+          {limitedUntil ? copy.replyLimited.title : copy.replyFailed.title}
         </FormMessage>
       ) : null}
       <form

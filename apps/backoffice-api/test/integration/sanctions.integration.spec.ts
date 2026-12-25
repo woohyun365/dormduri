@@ -762,6 +762,7 @@ describe('backoffice sanctions', () => {
       suggestedSteps: { MINOR: 'CONTENT_RESTRICTION', CRITICAL: 'PERMANENT_BAN' },
       participation: { participantId: target.participantId },
       withdrawal: null,
+      appealed: [],
     });
     const views = { targetId: target.userId, action: 'TARGET_VIEW' as const };
     expect(await data.db.adminAuditEvent.findMany({ where: views })).toMatchObject([
@@ -770,7 +771,12 @@ describe('backoffice sanctions', () => {
 
     await withdraw(target.userId);
     const after = await history(target.userId);
-    expect(after).toMatchObject({ withdrawn: true, suggestedSteps: null, participation: null });
+    expect(after).toMatchObject({
+      withdrawn: true,
+      suggestedSteps: null,
+      participation: null,
+      appealed: [],
+    });
     const shown = JSON.stringify(after);
     for (const hidden of [BASIS, OVERRIDE, 'THREAT', 'CRITICAL', reportId]) {
       expect(shown).not.toContain(hidden);

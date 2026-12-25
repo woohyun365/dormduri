@@ -1,6 +1,7 @@
 import type {
   EnforcementActionType,
   EnforcementReasonCategory,
+  MemberAppealDecision,
   MemberAppealTicketStatus,
   ReportMemberOutcome,
   ReportMemberStatus,
@@ -115,6 +116,8 @@ export type AppealLink = {
   readonly status: MemberAppealTicketStatus;
   /** The day it was sent. */
   readonly sentAt: string;
+  /** What the operators decided on it; only a decided appeal against a measure has it. */
+  readonly decision?: MemberAppealDecision['outcome'];
 };
 
 /** One report the member made (Owner OUX-Q25). */
@@ -141,6 +144,8 @@ export type MeasureDetail = MeasureRow & {
   /** The policy it rests on in short (the contract's policyBasisSummary). */
   readonly basis: string;
   readonly appeal: AppealLink | null;
+  /** It came from the decision on an appeal, so it takes none (IE-R9). */
+  readonly fromAppeal?: true;
 };
 
 /** A page of one record, or none to show: not the member's own or gone (the same answer for both). */

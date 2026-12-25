@@ -4,7 +4,7 @@ import type { SupportTicketStatus } from '@repo/shared/support';
 import type { Prisma } from '@repo/database/client';
 import type { SupportMessageSenderType, SupportTicketCategory } from '@repo/database/enums';
 import { closeIdleSupportTickets } from '@repo/database/sql';
-import { nextStatusChangedAt } from '@repo/support-data-access';
+import { cameFromAppealDecision, nextStatusChangedAt } from '@repo/support-data-access';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import type { SupportTicketCursor } from '../queries/support-ticket-list.cursor.js';
 
@@ -23,6 +23,13 @@ export const supportTicketSelect = {
   updatedAt: true,
 } as const;
 
+/** The thread shows the final decision on an appeal; the list and the other answers do not. */
+const supportTicketDetailSelect = {
+  ...supportTicketSelect,
+  appealOutcome: true,
+  appealDecidedAt: true,
+} as const;
+
 export const supportTicketMessageSelect = {
   id: true,
   ticketId: true,
@@ -34,6 +41,10 @@ export const supportTicketMessageSelect = {
 
 export type SupportTicketRecord = Prisma.SupportTicketGetPayload<{
   select: typeof supportTicketSelect;
+}>;
+
+export type SupportTicketDetailRecord = Prisma.SupportTicketGetPayload<{
+  select: typeof supportTicketDetailSelect;
 }>;
 
 export type SupportTicketMessageRecord = Prisma.SupportTicketMessageGetPayload<{
@@ -86,6 +97,16 @@ export class SupportTicketRepository {
     });
   }
 
+  findOwnedDetail(input: {
+    id: string;
+    requesterUserId: string;
+  }): Promise<SupportTicketDetailRecord | null> {
+    return this.prisma.supportTicket.findFirst({
+      where: input,
+      select: supportTicketDetailSelect,
+    });
+  }
+
   findOwnedReportCase(input: {
     client: SupportTicketRepositoryClient;
     reportCaseId: string;
@@ -101,13 +122,13 @@ export class SupportTicketRepository {
     client: SupportTicketRepositoryClient;
     enforcementNoticeId: string;
     requesterUserId: string;
-  }): Promise<{ id: string } | null> {
+  }): Promise<{ id: string; operatorAuditEventId: string } | null> {
     const record = parseEnforcementNoticeId(input.enforcementNoticeId);
     if (!record) return Promise.resolve(null);
 
     const args = {
       where: { id: record.recordId, targetUserId: input.requesterUserId },
-      select: { id: true },
+      select: { id: true, operatorAuditEventId: true },
     } as const;
     return record.type === 'sanction'
       ? input.client.sanction.findFirst(args)
@@ -131,6 +152,18 @@ export class SupportTicketRepository {
     });
   }
 
+  /** Whether the measure came from the decision on one of the member's appeals, which is final. */
+  isFromAppealDecision(input: {
+    client: SupportTicketRepositoryClient;
+    requesterUserId: string;
+    operatorAuditEventId: string;
+  }): Promise<boolean> {
+    return cameFromAppealDecision(input.client, {
+      targetUserId: input.requesterUserId,
+      operatorAuditEventId: input.operatorAuditEventId,
+    });
+  }
+
   /** Creation times of the member's tickets written after `since`, latest first. */
   async listRecentTicketCreatedAts(input: {
     client: SupportTicketRepositoryClient;
@@ -145,6 +178,31 @@ export class SupportTicketRepository {
       select: { createdAt: true },
     });
     return tickets.map((ticket) => ticket.createdAt);
+  }
+
+  /**
+   * Creation times of the member's replies written after `since`, latest first. The message a ticket starts with is not
+   * a reply: it carries the ticket's own time. `limit` counts those too, so ask for the tickets' limit on top.
+   */
+  async listRecentReplyCreatedAts(input: {
+    client: SupportTicketRepositoryClient;
+    senderUserId: string;
+    since: Date;
+    limit: number;
+  }): Promise<Date[]> {
+    const messages = await input.client.supportTicketMessage.findMany({
+      where: {
+        senderUserId: input.senderUserId,
+        senderType: 'USER',
+        createdAt: { gt: input.since },
+      },
+      orderBy: [{ createdAt: 'desc' }],
+      take: input.limit,
+      select: { createdAt: true, ticket: { select: { createdAt: true } } },
+    });
+    return messages
+      .filter(({ createdAt, ticket }) => createdAt.getTime() !== ticket.createdAt.getTime())
+      .map(({ createdAt }) => createdAt);
   }
 
   findPublishedFaqArticle(input: {

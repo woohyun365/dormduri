@@ -1,7 +1,7 @@
 # @repo/support-data-access
 
-문의 상태 규칙과 운영자 처리(답변·해결·닫기)를 담은 domain data-access library(`type:data-access-api`, `scope:support`)입니다. 사용자
-API는 상태 규칙을, 백오피스 API는 상태 규칙과 운영자 처리 함수를 씁니다. library 이름·type·tag의 기준은 결정 기록
+문의 상태 규칙과 운영자 처리(답변·해결·닫기, 이의의 최종 결정)를 담은 domain data-access library(`type:data-access-api`, `scope:support`)입니다. 사용자
+API는 상태 규칙과 이의 판정을, 백오피스 API는 상태 규칙과 운영자 처리 함수를 씁니다. library 이름·type·tag의 기준은 결정 기록
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 문의 규칙의 원본은
 [Support Center 정책](../../../docs/policies/support-communication.md)입니다.
 
@@ -20,6 +20,12 @@ API는 상태 규칙을, 백오피스 API는 상태 규칙과 운영자 처리 �
   - 부르는 쪽이 `expectedStatusChangedAt`(운영자가 본 문의의 `statusChangedAt`)을 넘기면 지금 값과 다를 때도 같은 오류로 끝납니다. 운영자가
     읽지 않은 회원 글 뒤에 답변이 붙지 않게 합니다.
   - 알림과 감사는 쓰지 않습니다. 결과로 받는 회원·상태·바뀐 시각·메시지 id를 돌려주고 부르는 쪽이 이어 씁니다.
+  - 조치에 대한 이의는 `decideSupportAppeal(tx, …)`만 끝냅니다. 답변과 결정 열 셋(`appealOutcome`·`appealDecidedAt`·`appealAuditEventId`)을 쓰고 문의를 닫습니다. 조치를 바꾸는
+    일은 부르는 쪽이 같은 transaction에서 합니다. 이런 이의에 `WAITING_USER`가 아닌 답변이나 해결·닫기를 부르면 `APPEAL_NEEDS_DECISION`, 다른 문의를 결정하려 하면
+    `APPEAL_NOT_DECIDABLE`로 끝납니다. 결정은 `expectedStatusChangedAt`이 필수라 직렬화 재시도 안에서도 두 번 들어가지 않습니다.
+- `appeal.ts`: 문의가 조치에 대한 이의인지 답하는 `isMeasureAppeal`과, 어떤 조치가 이의의 결정으로 생겼는지 답하는 `cameFromAppealDecision(tx, …)`입니다. 사용자 API는 그런 조치에
+  이의를 받지 않습니다([IE-R9](../../../docs/policies/incident-enforcement.md)). `readMeasureAppeals(tx, …)`는 회원이 조치마다 보낸 이의를 읽고, `recordMailedMeasureAppeal(tx, …)`은 메일로 온
+  이의를 회원의 첫 글로 접수합니다. 조치가 그 회원의 것이고 이의를 받을 수 있는지는 부르는 쪽이 같은 transaction에서 먼저 확인합니다.
 - `open-ticket.ts`: 운영자가 적은 문의 번호가 그 회원의 그 분류·대상 문의이고 아직 해결되거나 닫히지 않았는지 부르는 쪽 transaction 안에서 답하는
   `isOpenSupportTicket(tx, …)`입니다. 백오피스 API가 탈퇴 실행의 근거를 확인할 때 씁니다.
 - `ticket-state-error.ts`: 상태 때문에 거절된 쓰기 `SupportTicketStateError`입니다. HTTP 응답으로 바꾸는 일은 각 app이 합니다.

@@ -30,6 +30,7 @@ const meta = {
     canEndSessions: true,
     canGrantAcademicChange: true,
     canDecideSanctions: true,
+    canDecideAppeals: true,
     canEnforceNickname: true,
     purpose: 'SUPPORT_HANDLING',
     reviewItemId: REVIEW_ITEM_ID,

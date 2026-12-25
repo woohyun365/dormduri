@@ -48,6 +48,7 @@ describe('MemberSearchScreen', () => {
         canEndSessions
         canGrantAcademicChange
         canDecideSanctions
+        canDecideAppeals
         canEnforceNickname
       />,
     );
@@ -72,6 +73,7 @@ describe('MemberSearchScreen', () => {
         canEndSessions
         canGrantAcademicChange
         canDecideSanctions
+        canDecideAppeals
         canEnforceNickname
       />,
     );
@@ -92,6 +94,7 @@ describe('MemberSearchScreen', () => {
         canEndSessions
         canGrantAcademicChange
         canDecideSanctions
+        canDecideAppeals
         canEnforceNickname
       />,
     );
@@ -113,6 +116,7 @@ describe('MemberSearchScreen', () => {
         canEndSessions
         canGrantAcademicChange
         canDecideSanctions
+        canDecideAppeals
         canEnforceNickname
       />,
     );
@@ -135,6 +139,7 @@ describe('MemberSearchScreen', () => {
         canEndSessions
         canGrantAcademicChange
         canDecideSanctions
+        canDecideAppeals
         canEnforceNickname
       />,
     );
@@ -160,6 +165,7 @@ describe('MemberSearchScreen', () => {
         canEndSessions
         canGrantAcademicChange
         canDecideSanctions
+        canDecideAppeals
         canEnforceNickname
       />,
     );
@@ -180,6 +186,7 @@ describe('MemberSearchScreen', () => {
         canEndSessions
         canGrantAcademicChange
         canDecideSanctions
+        canDecideAppeals
         canEnforceNickname
       />,
     );

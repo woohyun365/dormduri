@@ -71,6 +71,10 @@ export const ClosedUnderReply: Story = {
 };
 export const Replying: Story = { name: '답글 보내는 중', args: { reply: 'pending' } };
 export const ReplyFailed: Story = { name: '답글 못 보냄', args: { reply: 'failed' } };
+export const ReplyLimited: Story = {
+  name: '답글 한도',
+  args: { reply: 'failed', replyLimitedUntil: '12월 13일 오후 3:20' },
+};
 export const Mailed: Story = {
   name: '답변을 메일로도 받기 · 켜짐',
   args: { inquiry: { status: 'ready', value: mailed } },
@@ -100,6 +104,45 @@ export const MeasureAppeal: Story = {
 export const AppealedRecordUnread: Story = {
   name: '이의 신청 · 대상을 읽지 못함',
   args: { inquiry: { status: 'ready', value: measureAppealInquiry } },
+};
+const decided = (outcome: NonNullable<InquiryDetail['decision']>, body: string): InquiryDetail => ({
+  ...measureAppealInquiry,
+  status: 'CLOSED',
+  decision: outcome,
+  messages: [
+    measureAppealInquiry.messages[0]!,
+    { id: 'm9', sender: 'OPERATOR', at: '12월 13일 오후 2:10', body },
+  ],
+});
+export const AppealUpheld: Story = {
+  name: '이의 결과 · 유지',
+  args: {
+    inquiry: {
+      status: 'ready',
+      value: decided(
+        'UPHELD',
+        '보낸 기록을 다시 확인했어요. 같은 광고 문장을 여러 회원에게 보낸 기록이 있어서 조치를 유지해요.',
+      ),
+    },
+    appealed: { title: '이용 정지', path: '/account/records/measures/e7' },
+    list: undefined,
+    restricted: { logout: 'idle', onLogout: fn() },
+    palette: 'light',
+  },
+};
+export const AppealRevoked: Story = {
+  name: '이의 결과 · 취소',
+  args: {
+    inquiry: {
+      status: 'ready',
+      value: decided(
+        'REVOKED',
+        '연결이 끊긴 기록을 확인했어요. 광고로 볼 내용이 아니어서 조치를 취소했어요.',
+      ),
+    },
+    appealed: { title: '룸메 찾기·매칭 제한', path: '/account/records/measures/e3' },
+    palette: 'light',
+  },
 };
 export const ReportAppealSent: Story = {
   name: '이의 신청 · 신고 처리 결과 · 방금 보냄',

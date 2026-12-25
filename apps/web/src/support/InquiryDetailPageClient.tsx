@@ -11,8 +11,10 @@ import { useCallback, useState } from 'react';
 import { useAuthSession, useFocusRequests, useRestrictedBar, useSignedInPage } from '@/auth/hooks';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
+  formatWaitEnd,
   inquiryFormPath,
   InquiryDetailScreen,
+  mapInquiryRefusal,
   toInquiryDetail,
   toInquiryRows,
   type InquiryFocusTarget,
@@ -64,6 +66,7 @@ export default function InquiryDetailPageClient({
   const wide = useWideWindow();
   const list = usePageRead(supportApi.inquiries, { when: page.signedIn && wide && !restricted });
   const [reply, setReply] = useState<ReplySubmit>('idle');
+  const [replyLimitedUntil, setReplyLimitedUntil] = useState<string | null>(null);
   const [unsentReply, setUnsentReply] = useState<string | null>(null);
   const [mail, setMail] = useState<MailChange>('idle');
   const { focus, askFocus } = useFocusRequests<InquiryFocusTarget>();
@@ -87,6 +90,10 @@ export default function InquiryDetailPageClient({
       askFocus('closed');
       return;
     }
+    const failure = answer && mapInquiryRefusal(answer);
+    setReplyLimitedUntil(
+      failure?.kind === 'limited' ? formatWaitEnd(failure.retryAt, new Date()) : null,
+    );
     setReply('failed');
     askFocus('replyResult');
   }
@@ -127,6 +134,7 @@ export default function InquiryDetailPageClient({
         restricted={restricted}
         justSent={justSent}
         reply={reply}
+        replyLimitedUntil={replyLimitedUntil}
         unsentReply={unsentReply}
         mail={mail}
         focus={focus}

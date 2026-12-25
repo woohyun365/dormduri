@@ -52,14 +52,14 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 
 ## model
 
-| 파일                      | 책임                                                                       |
-| ------------------------- | -------------------------------------------------------------------------- |
-| `model/supportRows.ts`    | 화면이 그리는 질문·문의·글의 모양과 상태의 색 뜻                           |
-| `model/supportAnswers.ts` | API 답을 그 모양으로 바꿈                                                  |
-| `model/supportTime.ts`    | 다시 보낼 수 있는 시각. 날짜와 지난 시간은 `screens/ui/model/seoulTime.ts` |
-| `model/inquiryAddress.ts` | 작성·FAQ 주소의 query 읽기와 만들기                                        |
-| `model/inquiryForm.ts`    | 작성 form의 처음 값, 빈 칸, 요청 만들기, 거절을 화면 자리로 바꿈           |
-| `model/supportCopy.ts`    | 화면 문구(해요체)와 분류·상태·이의 종류 이름                               |
+| 파일                      | 책임                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model/supportRows.ts`    | 화면이 그리는 질문·문의·글의 모양과 상태의 색 뜻                                                                                                                                |
+| `model/supportAnswers.ts` | API 답을 그 모양으로 바꿈                                                                                                                                                       |
+| `model/supportTime.ts`    | 다시 보낼 수 있는 시각. 날짜와 지난 시간은 `screens/ui/model/seoulTime.ts`                                                                                                      |
+| `model/inquiryAddress.ts` | 작성·FAQ 주소의 query 읽기와 만들기                                                                                                                                             |
+| `model/inquiryForm.ts`    | 작성 form의 처음 값, 빈 칸, 요청 만들기, 거절을 화면 자리로 바꿈                                                                                                                |
+| `model/supportCopy.ts`    | 화면 문구와 분류·상태·이의 종류 이름. 말투는 [`fe.ds.copy-style`](../../../../../docs/architecture/decisions/fe.md#fedscopy-style): 해요체이고 이의 결정을 알리는 글만 합니다체 |
 
 ## controller
 
