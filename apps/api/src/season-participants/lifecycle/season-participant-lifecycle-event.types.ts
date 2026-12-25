@@ -28,6 +28,7 @@ export const seasonParticipantLifecycleReasons = [
   'SEASON_PARTICIPANT_BACKFILLED',
   'SEASON_REGISTRATION_FINALIZED',
   'USER_DEREGISTERED',
+  'OPERATOR_ACCOUNT_DELETION',
 ] as const;
 
 export type SeasonParticipantLifecycleReason = (typeof seasonParticipantLifecycleReasons)[number];

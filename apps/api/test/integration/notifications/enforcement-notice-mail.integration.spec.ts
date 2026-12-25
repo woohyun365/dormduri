@@ -105,6 +105,62 @@ describe('Enforcement notice mail integration', () => {
     },
   );
 
+  describe('계정이 다시 열린 메일', () => {
+    /** The notice a revocation leaves, for an account in the state it has when the mail goes out. */
+    async function lift(accountReopened: boolean, account: { status: 'ACTIVE' | 'SUSPENDED' }) {
+      const occurredAt = new Date();
+      const targetId = 'sanction.sanction-1';
+      await admin.$transaction(async (tx) => {
+        await tx.userAccount.update({ where: { id: 'user-a' }, data: account });
+        await suite.app
+          .get<NotificationWriterPort>(NOTIFICATION_WRITER, { strict: false })
+          .appendNotification(tx, {
+            kind: 'ENFORCEMENT_LIFTED',
+            recipientUserId: 'user-a',
+            sender: { type: 'OPERATOR' },
+            sourceEventKey: notificationSourceEventKeys.enforcementLifted(targetId),
+            targetId,
+            payload: {
+              enforcement: 'SUSPENSION',
+              accountReopened,
+              occurredAt: occurredAt.toISOString(),
+            },
+            occurredAt,
+          });
+      });
+    }
+
+    it('다시 이용할 수 있게 된 회원에게 한 번 보내고 조치 종류는 싣지 않는다', async () => {
+      await lift(true, { status: 'ACTIVE' });
+
+      await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 1, accepted: 1 });
+
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({
+        toEmail: ADDRESS,
+        mail: { subject: '[돔두리] 계정을 다시 이용할 수 있어요' },
+      });
+      expect(JSON.stringify(sent[0]!.mail)).not.toContain('정지');
+    });
+
+    it('보내기 전에 다시 제한됐으면 보내지 않고 대기 행을 지운다', async () => {
+      await lift(true, { status: 'SUSPENDED' });
+
+      await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 1, skipped: 1 });
+
+      expect(sent).toEqual([]);
+      expect(await admin.notificationMailOutboxEvent.count()).toBe(0);
+    });
+
+    it('계정이 그대로면 알림함에만 남는다', async () => {
+      await lift(false, { status: 'ACTIVE' });
+
+      await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ claimed: 0 });
+
+      expect(await admin.userNotification.count()).toBe(1);
+    });
+  });
+
   it('경고는 알림함에만 남고 메일이 없다', async () => {
     await impose('WARNING', { status: 'ACTIVE' });
 

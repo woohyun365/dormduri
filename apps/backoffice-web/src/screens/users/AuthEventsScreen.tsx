@@ -7,13 +7,13 @@ import { Card } from '@/ui/Card';
 import { SelectField } from '@/ui/fields';
 import { formatKstSeconds } from '@/ui/format';
 import { PageHeader } from '@/ui/PageHeader';
+import { RecordTable } from '@/ui/RecordTable';
 import { StatusBadge } from '@/ui/status';
 import { StatusFilter } from '@/ui/StatusFilter';
 import { TimeText } from '@/ui/text';
 import { TextLink } from '@/ui/TextLink';
 import { authEventHref, EVENT_PERIODS, type AuthEventAddress } from './auth-event-address';
 import { EVENT_ACCOUNT_LABELS, EVENT_TYPES, eventTypeLabel, SEVERITY } from './member-labels';
-import { RecordTable } from './RecordTable';
 
 /**
  * 인증 사건: how many login and mail events each day has and the events themselves, the newest first. Nothing here names a

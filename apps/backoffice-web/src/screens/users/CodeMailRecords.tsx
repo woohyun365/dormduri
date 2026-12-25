@@ -1,10 +1,10 @@
 import type { BackofficeCodeMailLookupResponse } from '@repo/shared/backoffice';
 import { Card } from '@/ui/Card';
 import { formatKstShort, formatThreshold, formatWait } from '@/ui/format';
+import { RecordTable } from '@/ui/RecordTable';
 import { StatusBadge } from '@/ui/status';
 import { TimeText } from '@/ui/text';
 import { CODE_MAIL_PURPOSE_LABELS, CODE_MAIL_STATUS } from './member-labels';
-import { RecordTable } from './RecordTable';
 
 /**
  * The code requests of one address in the last seven days and how close each purpose is to its limit. The code itself is

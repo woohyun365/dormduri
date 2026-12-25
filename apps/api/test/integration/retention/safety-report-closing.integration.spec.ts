@@ -391,6 +391,98 @@ describe('closed report about a withdrawn member integration', () => {
       expect(held.objects).toEqual(held.objects.map(() => row));
     });
 
+    describe('신고 없이 정해진 탈퇴 보존', () => {
+      /** What the backoffice leaves once it took a measure of a withdrawn member back. */
+      async function askToSettle() {
+        const requestedAt = await fixture.prisma.getDatabaseNow();
+        await fixture.adminPrisma.safetyRetentionRequest.createMany({
+          data: (['HOLD_RELEASE', 'BLOCK_SETTLE'] as const).map((kind) => ({
+            kind,
+            targetUserId: TARGET,
+            requestedAt,
+          })),
+        });
+      }
+      const revokeSanctions = () =>
+        fixture.adminPrisma.sanction.updateMany({
+          data: { revokedAt: new Date(), revokeReason: '철회 이유' },
+        });
+      const openAppeal = () =>
+        fixture.adminPrisma.supportTicket.create({
+          data: { requesterUserId: TARGET, category: 'APPEAL', subject: '이의', status: 'OPEN' },
+        });
+      it('제재 기록으로 정해진 hold는 제재가 철회되면 기본 기한으로 돌아가고, 기한이 지났으면 지워진다', async () => {
+        await seedPair();
+        await sanction('WARNING');
+        const deletedAt = await withdraw();
+        await sweep(deletedAt, 0.1);
+        await expectHeldByReport(deletedAt);
+
+        await revokeSanctions();
+        await askToSettle();
+        const result = await sweep(deletedAt, 0.2);
+
+        expect(result.failedTasks).toEqual([]);
+        await expect(waitingKinds()).resolves.toEqual([]);
+        await expectDefaultPeriod(deletedAt);
+        await sweep(deletedAt, 5);
+        await expect(heldRows()).resolves.toEqual({ anchor: null, objects: [] });
+      });
+
+      it('열린 이의로 정해진 hold는 이의가 끝나고 제재가 철회되면 기본 기한으로 돌아간다', async () => {
+        await seedPair();
+        await sanction('WARNING');
+        const { id } = await openAppeal();
+        const deletedAt = await withdraw();
+        await sweep(deletedAt, 0.1);
+        await expectHeldByReport(deletedAt);
+        expect((await heldRows()).anchor?.holds).toMatchObject([
+          { holdReason: 'DISPUTE_RESPONSE' },
+        ]);
+
+        await fixture.adminPrisma.supportTicket.update({
+          where: { id },
+          data: { status: 'CLOSED', closedAt: new Date() },
+        });
+        await revokeSanctions();
+        await askToSettle();
+        await sweep(deletedAt, 0.2);
+
+        await expectDefaultPeriod(deletedAt);
+      });
+
+      it.each([
+        { left: '철회되지 않은 다른 제재', leave: () => sanction('WARNING') },
+        { left: '열린 이의', leave: openAppeal },
+      ])('$left 하나라도 남으면 풀지 않는다', async ({ leave }) => {
+        await seedPair();
+        await sanction('WARNING');
+        const deletedAt = await withdraw();
+        await sweep(deletedAt, 0.1);
+        await revokeSanctions();
+        await leave();
+
+        await askToSettle();
+        await sweep(deletedAt, 0.2);
+
+        await expect(waitingKinds()).resolves.toEqual([]);
+        await expectHeldByReport(deletedAt);
+      });
+
+      it('정지가 철회되면 재가입 제한도 지운다', async () => {
+        await seedPair();
+        await sanction('SUSPENSION');
+        const deletedAt = await withdraw();
+        expect(await fixture.adminPrisma.registrationBlock.count()).toBe(1);
+
+        await revokeSanctions();
+        await askToSettle();
+        await sweep(deletedAt, 0.1);
+
+        expect(await fixture.adminPrisma.registrationBlock.count()).toBe(0);
+      });
+    });
+
     it('hold가 아직 걸리지 않은 채 신고가 제재 없이 끝나면 건 뒤에 푼다', async () => {
       await seedPair();
       const deletedAt = await withdraw();

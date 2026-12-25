@@ -534,6 +534,7 @@ describe('roles, approval requests and separation of duties (OA-R6, OA-R9)', () 
           'admin:operations:read',
           'admin:report:decide',
           'admin:report:read',
+          'admin:sanction:decide',
           'admin:support:read',
           'admin:support:reply',
           'admin:user:academic-grant',

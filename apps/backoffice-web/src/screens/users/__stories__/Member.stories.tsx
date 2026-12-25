@@ -27,6 +27,8 @@ const meta = {
     detail: member,
     canEndSessions: true,
     canGrantAcademicChange: true,
+    canDecideSanctions: true,
+    purpose: 'SUPPORT_HANDLING',
     reviewItemId: REVIEW_ITEM_ID,
   },
   parameters: {

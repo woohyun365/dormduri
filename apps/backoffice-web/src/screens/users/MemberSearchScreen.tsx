@@ -35,7 +35,11 @@ const LOOKUP_KINDS: readonly { value: LookupKind; label: string; hint: string }[
 ];
 
 type Found =
-  | { readonly kind: 'member'; readonly detail: BackofficeUserDetailResponse }
+  | {
+      readonly kind: 'member';
+      readonly detail: BackofficeUserDetailResponse;
+      readonly purpose: BackofficeViewPurpose;
+    }
   | { readonly kind: 'code-mail'; readonly codeMail: BackofficeCodeMailLookupResponse }
   | { readonly kind: 'nothing' };
 
@@ -48,9 +52,11 @@ type Found =
 export function MemberSearchScreen({
   canEndSessions,
   canGrantAcademicChange,
+  canDecideSanctions,
 }: {
   readonly canEndSessions: boolean;
   readonly canGrantAcademicChange: boolean;
+  readonly canDecideSanctions: boolean;
 }) {
   const failure = useFailure();
   const ended = useSessionEnd();
@@ -104,7 +110,7 @@ export function MemberSearchScreen({
     }
     setFound(
       'user' in result.data
-        ? { kind: 'member', detail: result.data }
+        ? { kind: 'member', detail: result.data, purpose }
         : { kind: 'code-mail', codeMail: result.data },
     );
   }
@@ -198,8 +204,10 @@ export function MemberSearchScreen({
         <MemberDetail
           key={found.detail.user.id}
           detail={found.detail}
+          purpose={found.purpose}
           canEndSessions={canEndSessions}
           canGrantAcademicChange={canGrantAcademicChange}
+          canDecideSanctions={canDecideSanctions}
         />
       ) : null}
       {found?.kind === 'code-mail' ? <CodeMailRecords codeMail={found.codeMail} /> : null}

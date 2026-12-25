@@ -74,6 +74,21 @@ export async function releaseEndedSuspensionHolds(
   return count;
 }
 
+/** Lifts what one sanction hides. A participation that another sanction hides too stays hidden. */
+export async function releaseSanctionHolds(
+  tx: ParticipantVisibilityClient,
+  { sanctionId, now }: { readonly sanctionId: string; readonly now: Date },
+): Promise<void> {
+  const open = { sanctionId, releasedAt: null };
+  const holds = await tx.participantVisibilityHold.findMany({
+    where: open,
+    select: { participantId: true },
+  });
+  if (holds.length === 0) return;
+  await tx.participantVisibilityHold.updateMany({ where: open, data: { releasedAt: now } });
+  await projectVisibility(tx, [...new Set(holds.map(({ participantId }) => participantId))], now);
+}
+
 /** Members with a hold of a suspension that has run out. */
 export async function findEndedSuspensionHoldUserIds(
   client: Pick<ParticipantVisibilityClient, 'participantVisibilityHold'>,

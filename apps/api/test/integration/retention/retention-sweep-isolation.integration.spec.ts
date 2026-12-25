@@ -34,6 +34,7 @@ const RETENTION_SWEEP_TASKS = [
   'archive-job-retry',
   'safety-retention-request',
   'safety-hold-release-request',
+  'account-deletion-request',
   'retained-vault-object',
   'retained-identity-anchor',
   'detached-archive-job',

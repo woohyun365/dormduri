@@ -11,7 +11,10 @@ import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
 } from '../../background-jobs/background-job-metrics.service.js';
-import { findActiveMemberEmail } from '../../members/context/member-context.reader.js';
+import {
+  findActiveMemberEmail,
+  isMemberRestricted,
+} from '../../members/context/member-context.reader.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   formatSesProviderErrorFields,
@@ -164,7 +167,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
   ): Promise<NotificationMailOutcome> {
     let outcome: 'accepted' | 'skipped';
     try {
-      const message = await this.buildMessage(event);
+      const message = await this.buildMessage(event, now);
       if (message) {
         const receipt = await this.sendWithTimeout(message);
         this.logger.log(
@@ -185,6 +188,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
   /** The mail as it should go now, or null when none should. */
   private async buildMessage(
     event: ClaimedNotificationMail,
+    now: Date,
   ): Promise<NotificationMailMessage | null> {
     const record = await this.prisma.userNotification.findUnique({
       where: { id: event.notificationId },
@@ -203,11 +207,18 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
     if (toEmail === null || !(await this.choices.wantsMail(this.prisma, record))) {
       return null;
     }
+    // The account can be restricted again before the mail about its opening goes out.
+    if (
+      record.kind === 'ENFORCEMENT_LIFTED' &&
+      (await isMemberRestricted(this.prisma, record.recipientUserId, now))
+    ) {
+      return null;
+    }
     return {
       toEmail,
       kind: record.kind,
       mail: renderNotificationMail(
-        record.kind === 'ENFORCEMENT_APPLIED'
+        record.kind === 'ENFORCEMENT_APPLIED' || record.kind === 'ENFORCEMENT_LIFTED'
           ? { kind: record.kind }
           : { kind: record.kind, payload: record.payload, ticketId: record.targetId },
       ),

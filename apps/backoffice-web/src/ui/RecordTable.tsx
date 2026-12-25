@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { TableRegion, TD, TH } from '@/ui/table';
+import { TableRegion, TD, TH } from './table';
 
 export type RecordRow = { readonly key: string; readonly cells: readonly ReactNode[] };
 

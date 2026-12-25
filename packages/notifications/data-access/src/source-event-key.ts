@@ -53,6 +53,10 @@ export const notificationSourceEventKeys = {
   enforcementApplied(enforcementNoticeId: string) {
     return sourceEventKey('enforcement', enforcementNoticeId, 'applied');
   },
+  /** An operator took the measure back, which happens once: a replaced one never comes back either. */
+  enforcementLifted(enforcementNoticeId: string) {
+    return sourceEventKey('enforcement', enforcementNoticeId, 'lifted');
+  },
   /** A conversation thread started. */
   chatThreadCreated(threadId: string) {
     return sourceEventKey('chat-thread', threadId, 'created');

@@ -14,6 +14,7 @@ const SANCTION_SELECT = {
   startsAt: true,
   endsAt: true,
   revokedAt: true,
+  replacedBySanctionId: true,
   createdAt: true,
 } as const satisfies Prisma.SanctionSelect;
 
