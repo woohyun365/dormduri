@@ -9,6 +9,7 @@ import { ACCOUNT_POOL_SIZE, LOAD_ADDRESS_COUNT } from '../stages.js';
 
 const SITE = 'dormduri.com';
 export const ORIGIN = `https://${SITE}`;
+export const SOCKET_URL = `wss://${SITE}/socket.io/?EIO=4&transport=websocket`;
 const ACCESS_COOKIE = '__Host-auth-token';
 const HASH_CAPACITY_CODE = 'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE';
 
@@ -19,6 +20,7 @@ export const run = Object.freeze({
   serial: Number(required('LOAD_TEST_SERIAL')),
   accountSerial: Number(required('LOAD_TEST_ACCOUNT_SERIAL')),
   users: Number(required('LOAD_TEST_USERS')),
+  members: Number(__ENV.LOAD_TEST_MEMBERS || 0),
   seconds: Number(required('LOAD_TEST_SECONDS')),
   profile: __ENV.LOAD_TEST_PROFILE,
   // 배선 확인만 짧은 시간과 적은 계정으로 돈다. 판정하는 단계는 1과 전체 계정이다.
@@ -86,9 +88,11 @@ const safeJson = (response) => {
   }
 };
 
-/** 요청 하나. operation은 결과를 묶는 이름이고, 준비 요청에는 'prepare-…'를 줘 결과에서 뺀다. */
-export function call(method, path, operation, body = null, headers = {}) {
-  const response = http.request(method, `${ORIGIN}${path}`, body && JSON.stringify(body), {
+const requestOf = (method, path, operation, body, headers) => [
+  method,
+  `${ORIGIN}${path}`,
+  body && JSON.stringify(body),
+  {
     headers: {
       Origin: ORIGIN,
       ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -97,7 +101,10 @@ export function call(method, path, operation, body = null, headers = {}) {
     tags: { name: operation },
     timeout: '20s',
     redirects: 0,
-  });
+  },
+];
+
+function recorded(response, path, operation) {
   const outcome = outcomeOf(response);
   operationTime.add(response.timings.duration, {
     operation,
@@ -107,6 +114,16 @@ export function call(method, path, operation, body = null, headers = {}) {
   });
   return { status: response.status, outcome, body: safeJson(response), headers: response.headers };
 }
+/** 요청 하나. operation은 결과를 묶는 이름이고, 준비 요청에는 'prepare-…'를 줘 결과에서 뺀다. */
+export const call = (method, path, operation, body = null, headers = {}) =>
+  recorded(http.request(...requestOf(method, path, operation, body, headers)), path, operation);
+/** 같은 요청이지만 기다리는 동안 연결의 글에 답할 수 있다. 연결을 쥔 회원(members.js)이 쓴다. */
+export const ask = async (method, path, operation, body = null) =>
+  recorded(
+    await http.asyncRequest(...requestOf(method, path, operation, body, {})),
+    path.split('?')[0],
+    operation,
+  );
 export const post = (path, operation, body, headers) =>
   call('POST', path, operation, body, headers);
 export const get = (path, operation) => call('GET', path, operation);

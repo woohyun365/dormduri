@@ -3,9 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   accountProblems,
   alignedStart,
+  clockOffset,
   k6Command,
   mailProblem,
+  memoryProblems,
   nextSerial,
+  notificationArguments,
+  problemText,
   redact,
   startProblems,
   targetProblems,
@@ -115,6 +119,25 @@ describe('시작 조건', () => {
   });
 });
 
+describe('참조 host를 먼저 만든 회차', () => {
+  const HOUR = 3_600_000;
+  const stage = { ...stageOf('journey-25'), minutes: 60 };
+  const start = (hostHours: number) =>
+    startProblems({
+      ...{ stage, now: 40 * HOUR, burstPercent: 90 },
+      createdAt: 39 * HOUR,
+      hostCreatedAt: (40 - hostHours) * HOUR,
+    });
+
+  it('host를 만든 뒤 31시간 안에 끝나는 단계만 시작한다', () => {
+    // 단계 60분에 앞뒤 2분을 더한다.
+    expect(start(31 - 62 / 60)).toEqual([]);
+    expect(start(31 - 61 / 60)).toEqual([
+      'the stage would not end within 31 hours of making the reference host',
+    ]);
+  });
+});
+
 describe('메일 수 대조', () => {
   it('두 차이가 같을 때만 통과한다', () => {
     const sink = { before: 10, after: 30 };
@@ -170,7 +193,8 @@ describe('미리 만든 계정', () => {
   it('계정 단계가 끝나지 않았으면 그 계정을 쓰는 단계를 시작하지 않는다', () => {
     expect(problems('h1')).toEqual([]);
     expect(problems('h1', { accountSerial: null })).toHaveLength(1);
-    expect(problems('journey-237', { accountSerial: null })).toEqual([]);
+    expect(problems('journey-237', { accountSerial: null })).toHaveLength(1);
+    expect(problems('auth-237', { accountSerial: null })).toEqual([]);
   });
 
   it('같은 계정으로 돌릴 수 있는 회수를 넘으면 계정을 다시 만들게 한다', () => {
@@ -228,6 +252,66 @@ describe('k6 명령', () => {
     // 요청 기록의 주소 차례도 그 주소 하나여야 로그인 최대를 바르게 센다.
     expect(shared.environment.LOAD_TEST_ADDRESS_INDEX).toBe('10');
     expect(environment.LOAD_TEST_ADDRESS_INDEX).toBe('');
+  });
+});
+
+describe('회원의 알림을 만드는 명령', () => {
+  it('회원이 로그인하는 계정에 단계보다 길게 쓴다', () => {
+    // 5분 경계를 기다리는 시간과 준비 2분을 더한다.
+    expect(
+      notificationArguments({
+        stage: { ...stageOf('journey-237'), members: 3, minutes: 1, alignMinutes: 5 },
+        accountSerial: 4,
+      }),
+    ).toEqual([4, 120, 480, '799,798,797']);
+    expect(
+      notificationArguments({
+        stage: { ...stageOf('reconnect-60'), members: 2 },
+        accountSerial: 4,
+      }).slice(1),
+    ).toEqual([240, 780, '799,798']);
+  });
+
+  it('적은 계정으로 돌리는 배선 확인은 k6와 같은 계정을 고른다', () => {
+    expect(
+      notificationArguments({
+        stage: { ...stageOf('journey-25'), members: 3, accounts: 30 },
+        accountSerial: 1,
+      }).at(-1),
+    ).toBe('19,18,17');
+  });
+});
+
+describe('두 host의 시계 차이', () => {
+  it('가장 빨리 돌아온 답의 가운데 시각과 견준다', () => {
+    expect(
+      clockOffset([
+        { sentAt: 1_000, answeredAt: 1_200, remote: 1_900 },
+        { sentAt: 2_000, answeredAt: 2_010, remote: 2_012 },
+        { sentAt: 3_000, answeredAt: 3_030, remote: 3_500 },
+      ]),
+    ).toBe(7);
+    expect(clockOffset([])).toBeNull();
+  });
+});
+
+describe('오류 문구', () => {
+  it('여러 줄을 한 줄로 만들고 값을 가린다', () => {
+    const text = problemText(
+      new Error('Command failed: ssh ubuntu@172.26.0.10\n  FAILED step=api-pair\r\n\nkey-value\n'),
+      ['key-value'],
+    );
+    expect(text).toBe('Command failed: ssh <email> FAILED step=api-pair <secret>');
+  });
+});
+
+describe('남은 memory', () => {
+  it.each([
+    [786_432, []],
+    [786_431, ['memory left 786431 KiB, two APIs need 786432 KiB']],
+    [Number.NaN, ['memory left not read, two APIs need 786432 KiB']],
+  ])('운영 전환의 하한보다 적으면 두 API를 띄우지 않는다(%d)', (available, problems) => {
+    expect(memoryProblems(available)).toEqual(problems);
   });
 });
 

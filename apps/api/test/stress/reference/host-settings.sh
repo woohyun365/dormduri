@@ -1,0 +1,1 @@
+echo "SETTINGS swap=$(awk '/^SwapTotal/{print $2}' /proc/meminfo) swappiness=$(cat /proc/sys/vm/swappiness) overcommit=$(cat /proc/sys/vm/overcommit_memory) cpus=$(nproc) memory=$(awk '/^MemTotal/{printf "%.0f", $2/1048576}' /proc/meminfo)G docker=$(sudo docker version --format '{{.Server.Version}}')"

@@ -124,6 +124,74 @@ test('a metric name without a series yet is kept without a number', () => {
   });
 });
 
+const twoApis = [
+  '@@sample 1797822000',
+  '@@cpu',
+  'cpu  1 0 0 1 0 0 0 0 0 0',
+  '@@containers',
+  'api running 200 20 0 2',
+  'web running 300 30 0 1',
+  'api running 100 10 0 1',
+];
+
+test('two API containers keep their own values, in the order of their numbers', () => {
+  const sample = parseReferenceSample([
+    ...twoApis,
+    '@@api 2',
+    'api_realtime_connected_sockets{namespace="/notifications"} 37',
+    '@@api 1',
+    'api_realtime_connected_sockets{namespace="/notifications"} 200',
+  ]);
+  const connected = (value) => ({
+    'api_realtime_connected_sockets{namespace="/notifications"}': value,
+  });
+  assert.deepEqual(sample.apis, [
+    { container: 1, values: connected(200) },
+    { container: 2, values: connected(37) },
+  ]);
+  assert.deepEqual(sample.api, connected(200));
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(sample.containers).map(([name, { memoryBytes }]) => [name, memoryBytes]),
+    ),
+    { api: 100, 'api-2': 200, web: 300 },
+  );
+});
+
+test('the API that is left alone after a switch keeps its number', () => {
+  const sample = parseReferenceSample([
+    '@@sample 1797822000',
+    '@@cpu',
+    'cpu  1 0 0 1 0 0 0 0 0 0',
+    '@@containers',
+    'api running 200 20 0 2',
+    '@@api 2',
+    'api_realtime_listen_connected 1',
+  ]);
+  assert.deepEqual(sample.apis, [{ container: 2, values: { api_realtime_listen_connected: 1 } }]);
+  assert.deepEqual(sample.api, { api_realtime_listen_connected: 1 });
+  assert.deepEqual(Object.keys(sample.containers), ['api']);
+});
+
+test('an API that did not answer has no values, and lines without a number are container 1', () => {
+  const silent = parseReferenceSample([...twoApis, '@@api 1', '@@api 2', 'up 1']);
+  assert.deepEqual(silent.apis, [
+    { container: 1, values: {} },
+    { container: 2, values: { up: 1 } },
+  ]);
+  assert.deepEqual(silent.api, { up: 1 });
+  const old = parseReferenceSample([...twoApis.slice(0, 3), '@@api', 'up 1']);
+  assert.deepEqual(old.apis, [{ container: 1, values: { up: 1 } }]);
+  const none = parseReferenceSample(twoApis);
+  assert.deepEqual([none.api, none.apis], [{}, []]);
+});
+
+test('the statement query names the role and keeps every NOTIFY and notification outbox statement', () => {
+  assert.match(STATEMENTS, /'role', \(SELECT rolname FROM pg_roles WHERE oid = userid\)/u);
+  assert.match(STATEMENTS, /place <= 100 OR query LIKE '%pg_notify\(%'/u);
+  assert.match(STATEMENTS, /OR query LIKE '%"NotificationOutboxEvent"%'/u);
+});
+
 test('a missing metric period is named', () => {
   const minutes = [0, 60, 180, 240].map(at);
   assert.deepEqual(missingPeriods(minutes, { from: at(0), to: at(300), period: 60 }), [at(120)]);

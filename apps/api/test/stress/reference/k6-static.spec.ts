@@ -51,6 +51,46 @@ describe('부하 script의 계약', () => {
     );
   });
 
+  it('알림 연결은 참조 환경의 이름으로만 열고 브라우저와 같은 Origin을 붙인다', () => {
+    const sockets = k6Files.flatMap((path) =>
+      [...read(path).matchAll(/wss?:\/\/[^`'"\s]+/gu)].map(([url]) => url),
+    );
+    expect(sockets).toEqual(['wss://${SITE}/socket.io/?EIO=4&transport=websocket']);
+    expect(read('k6/members.js')).toMatch(
+      /new WebSocket\(SOCKET_URL, null, \{\s*headers: \{ Origin: ORIGIN \}/u,
+    );
+  });
+
+  it('연결을 쥔 회원은 sleep과 기다리는 요청을 부르지 않는다', () => {
+    const code = read('k6/members.js').replace(/^\s*\/\/.*$/gmu, '');
+    expect(code).not.toMatch(/\b(?:sleep|get|post|call|logIn|requestCode)\(/u);
+    expect(importsOf(code)).not.toContain('k6');
+  });
+
+  it('회원의 요청 이름은 가입하는 사람의 것과 섞이지 않고, 경로는 적힌 고정 값이다', () => {
+    const requests = [...read('k6/members.js').matchAll(/\bask\(([^)]*)/gu)].map(([, args]) =>
+      (args ?? '').split(',').map((part) => part.trim()),
+    );
+    expect(requests).toHaveLength(8);
+    for (const [method, path, operation] of requests) {
+      expect(method).toMatch(/^'(GET|POST)'$/u);
+      expect(path).toMatch(/^'\/api\/[a-z0-9/-]*(\?[a-z]+=[A-Za-z0-9]+)?'$/u);
+      expect(operation).toMatch(/^'(member-[a-z-]+|prepare-login)'$/u);
+    }
+  });
+
+  it('연결과 도착의 tag는 번호와 정한 이름뿐이라 회원·알림의 값이 들지 않는다', () => {
+    const code = read('k6/members.js');
+    expect(code.match(/arrivals\.add\(/gu)).toHaveLength(1);
+    expect(code).toMatch(
+      /arrivals\.add\(delay, \{ member: String\(index\), connection: String\(connection\) \}\)/u,
+    );
+    expect(code.match(/connections\.add\(/gu)).toHaveLength(1);
+    expect(code).toMatch(
+      /connections\.add\(1, \{\s*event,\s*reason,\s*member: String\(index\),\s*connection: String\(connection\),\s*\}\)/u,
+    );
+  });
+
   it('제한 시험의 정상 섞음은 반복을 이어 가 새 계정과 빈 cookie로 돈다', () => {
     const script = read('k6/addresses.k6.js');
     expect(script).toMatch(/limits: \{ executor: 'constant-vus'/u);

@@ -4,6 +4,7 @@ import exec from 'k6/execution';
 import { PUBLIC_READ_STEPS } from '../stages.js';
 import { commonOptions, get, run, setPhase } from './client.js';
 import { journey, spreadStart } from './journey.js';
+import { member } from './members.js';
 import { PUBLIC_PAGES, readsWhileBusy } from './public-reads.js';
 
 const journeyUsers = Number(__ENV.LOAD_TEST_JOURNEY_USERS);
@@ -43,6 +44,13 @@ export const options = {
             gracefulStop: '30s',
             exec: 'traffic',
           },
+          members: {
+            executor: 'constant-vus',
+            vus: run.members,
+            duration,
+            gracefulStop: '30s',
+            exec: 'stay',
+          },
         },
 };
 
@@ -54,4 +62,5 @@ export function traffic() {
   spreadStart(journeyUsers);
   journey();
 }
+export const stay = () => member(exec.scenario.iterationInTest);
 export const reads = readsWhileBusy;
