@@ -4,10 +4,14 @@ import { PrismaModule } from '../platform/database/prisma.module.js';
 import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
 import { DisplayIdentityModule } from '../profiles/identity/display/display-identity.module.js';
 import { RetentionModule } from '../retention/retention.module.js';
-import { SeasonsModule } from '../seasons/seasons.module.js';
+import {
+  ACCOUNT_DELETION_HOLD_SOURCES_QUERY_PROVIDER,
+  AccountDeletionHoldSourcesQuery,
+} from './account-deletion/account-deletion-hold-sources.query.js';
 import { AccountDeletionController } from './account-deletion/account-deletion.controller.js';
 import { AccountDeletionService } from './account-deletion/account-deletion.service.js';
 import { ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS } from './observability/account-lifecycle-metric.definitions.js';
+import { AccountDeletionPortsModule } from './ports/account-deletion-ports.module.js';
 import { AuthRegistrationMetricsService } from './registration/auth-registration-metrics.service.js';
 import { AuthRegistrationUseCases } from './registration/auth-registration-use-cases.service.js';
 import { RegistrationController } from './registration/registration.controller.js';
@@ -16,6 +20,7 @@ import { SignupNicknameValidationQuery } from './registration/signup-nickname-va
 import { SignupSubmissionAdmissionService } from './registration/signup-submission-admission.service.js';
 import { AccountIdentifierSourceRegistration } from './retention/account-identifier-source.registration.js';
 import { AccountLifecycleRetentionTargetRegistration } from './retention/account-lifecycle-retention-targets.js';
+import { NicknameEnforcementHoldSourceRegistration } from './retention/nickname-enforcement-hold-source.registration.js';
 import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.service.js';
 
 // Top account module: signup, account deletion and the synthetic account commands orchestrate the owner modules below it (accounts,
@@ -23,7 +28,7 @@ import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.
 @Module({
   imports: [
     PrismaModule,
-    SeasonsModule,
+    AccountDeletionPortsModule,
     AuthModule,
     DisplayIdentityModule,
     RetentionModule,
@@ -34,8 +39,10 @@ import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.
   ],
   controllers: [RegistrationController, AccountDeletionController],
   providers: [
+    ACCOUNT_DELETION_HOLD_SOURCES_QUERY_PROVIDER,
     AccountDeletionService,
     AccountIdentifierSourceRegistration,
+    NicknameEnforcementHoldSourceRegistration,
     AccountLifecycleRetentionTargetRegistration,
     AuthRegistrationUseCases,
     AuthRegistrationMetricsService,
@@ -44,6 +51,6 @@ import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.
     SignupSubmissionAdmissionService,
     SyntheticAccountService,
   ],
-  exports: [AccountDeletionService, SyntheticAccountService],
+  exports: [AccountDeletionHoldSourcesQuery, AccountDeletionService, SyntheticAccountService],
 })
 export class AccountLifecycleModule {}
