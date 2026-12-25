@@ -12,6 +12,8 @@ import {
 } from '../../../agents/claude/model-policy.mjs';
 import { prepareClaudeNativeTask } from '../../../agents/claude/native-task-helper.mjs';
 import { handleClaudeNativeSessionEvent } from '../../../agents/claude/native-session.mjs';
+// Read through the namespace, so a missing export fails its own test and not the file.
+import * as policy from '../../../agents/claude/model-policy.mjs';
 import {
   ROLE_EFFORT,
   fixture,
@@ -545,7 +547,7 @@ test('the delegate recovery example binds a retry to a ran, unaccepted first tas
     tool_input: first.invocation,
   };
   assert.deepEqual(handleClaudeNativeSessionEvent(event, { root: repo }), {});
-  const model = first.registerInput.expectedResolvedModel;
+  const { model } = policy.CLAUDE_ROLE_MODELS[template.role][template.profileId];
   handleClaudeNativeSessionEvent(
     {
       ...event,
@@ -830,34 +832,30 @@ test('the delegate skill routine table matches the adapter routine rows one to o
   );
 });
 
-// An ID the reader copies into a spec is refused at settlement when the alias resolves to another model.
-test('the delegate skill examples expect the model ID the adapter table observed', () => {
-  const observed = new Map();
-  const routine =
-    read('docs/development/agent-workflows/adapters/claude-code.md')
-      .split('## Routine operation')[1]
-      ?.split('## Recovery')[0] ?? '';
-  for (const line of routine.split('\n').filter((row) => row.startsWith('| `knu_'))) {
-    const cells = line.split('|').map((cell) => cell.trim());
-    if (cells[7] === '관측')
-      observed.set(cells[2].replaceAll('`', ''), /^`([^`]+)`/u.exec(cells[5])?.[1]);
-  }
-  const blocks = read('.claude/skills/knu-delegate/SKILL.md').matchAll(
-    /```json\n([\s\S]*?)\n```/gu,
-  );
-  const examples = [...blocks]
-    .map(([, body]) => ({
-      profile: /"profileId": "([^"]+)"/u.exec(body)?.[1],
-      model: /"expectedResolvedModel": "([^"]+)"/u.exec(body)?.[1],
-    }))
-    .filter(({ model }) => model);
+// A delegation names no model version (umbrella D-OSS-20 ④): an ID copied from an example would only go stale. The model
+// a combination is expected on is the role table's (R10-9 of agent-native-adapter-contract.test.mjs holds its IDs).
+test('the delegate skill examples name no model version and use combinations the role table lists', () => {
+  const blocks = [...skill('knu-delegate').matchAll(/```json\n([\s\S]*?)\n```/gu)].map((m) => m[1]);
+  for (const block of blocks)
+    assert.doesNotMatch(
+      block,
+      /"(?:expectedResolvedModel|exactModel)"/u,
+      'R10-9: example names one',
+    );
+  const [template, ...patches] = blocks.map((block) => JSON.parse(block));
   assert.deepEqual(
-    examples.map(({ profile }) => profile),
-    ['bounded-standard', 'complex-critical'],
-    'both spec examples name an expected model',
+    [template, ...patches].map((patch) => {
+      const { role, profileId } = { ...template, ...patch };
+      return [role, profileId, Boolean(policy.CLAUDE_ROLE_MODELS?.[role]?.[profileId])];
+    }),
+    [
+      ['knu_explorer', 'bounded-standard', true],
+      ['knu_researcher', 'bounded-standard', true],
+      // The step-1 retry: observed only as a retry, so the table has no row for it.
+      ['knu_explorer', 'complex-critical', false],
+    ],
+    'R10-9: role and profile of each example',
   );
-  for (const { profile, model } of examples)
-    assert.equal(model, observed.get(profile), `${profile}: expectedResolvedModel`);
 });
 
 // #776 Acceptance 4 (D-RET-7): the adapter routine, the delegate skill and the Codex delegation guide
@@ -1414,6 +1412,7 @@ test('the Claude review documents switch the target suites to the run plan (P7�
   for (const phrase of [
     '`범위 PASS + CI 대기`',
     '`범위 PASS + 공백`',
+    '`범위 PASS + merge 뒤 확인`',
     '처분 근거 log',
     'PR Review evidence 칸',
   ])
@@ -1423,6 +1422,7 @@ test('the Claude review documents switch the target suites to the run plan (P7�
     '선택기 대상 suite는 매 회차 run plan의 local 목록만 돌리고',
     '`범위 PASS + CI 대기`',
     '`범위 PASS + 공백`',
+    '`범위 PASS + merge 뒤 확인`',
     '같은 commit sha의 CI green',
     'background local 결과',
     // The condition of the switch and the order of the check (review r1 m1-F3·m2-F1).
@@ -1462,6 +1462,95 @@ test('the Claude review documents switch the target suites to the run plan (P7�
     assert.ok(adapter.includes(phrase), `P7② R6: claude-same-host-review: ${phrase}`);
 });
 
+// OSS-RL P8 8b R8b-4 (Q-POSTMERGE): a check only the merged branch can show has the receiver `post-merge`. The documents
+// say the verdict, who runs the check, where its result goes and when the receiver is `none` instead.
+test('the review documents carry the post-merge receiver and its verdict (R8b-4)', () => {
+  const flat = (path) => read(path).replace(/\s+/gu, ' ');
+  const RECEIVERS = '`ci`·`post-run`·`post-merge`·`none`';
+  const qa = flat('docs/development/agent-workflows/qa.md');
+  for (const phrase of [
+    RECEIVERS,
+    '`post-merge` 행이 있고 `none` 행이 없으면 `범위 PASS + merge 뒤 확인`',
+    '그 PR을 merge한 writer가 하고, 새 세션이 필요하면 그 checkout의 merge 뒤 첫 세션이 합니다',
+    '그 PR 계획 증거의 `post-merge/` log와 merge 뒤 상태 정정 줄',
+    '정해진 주체가 merge 뒤 실행해 관측할 수 없는 확인은 `none`',
+    '함께 있는 `ci`·`post-run` 행은 merge 전에 닫습니다',
+  ])
+    assert.ok(qa.includes(phrase), `R8b-4: qa.md: ${phrase}`);
+  for (const path of ['.claude/skills/knu-settle/SKILL.md', '.agents/skills/knu-settle/SKILL.md'])
+    assert.ok(
+      flat(path).includes('`post-merge` 행이 있고 `none` 행이 없으면 `범위 PASS + merge 뒤 확인`'),
+      `R8b-4: ${path} verdict`,
+    );
+  for (const path of [
+    '.claude/skills/knu-review/SKILL.md',
+    '.agents/skills/knu-review/SKILL.md',
+    'docs/development/agent-workflows/adapters/claude-same-host-review.md',
+    'docs/development/agent-workflows/review-criteria/README.md',
+  ])
+    assert.ok(flat(path).includes(RECEIVERS), `R8b-4: ${path} receivers`);
+  assert.ok(
+    flat('docs/development/github/branch-and-pr-strategy.md').includes(
+      '받는 곳 `post-merge` 행의 확인은 merge한 writer가 합니다',
+    ),
+    'R8b-4: branch-and-pr-strategy: after the merge',
+  );
+});
+
+// OSS-RL P8 8b R8b-5: the runner, the stability check before a dispatch and the input watch during a review are bundle
+// commands. S230: the log check names its failure-line warning. S226: the budget check measures the prompt without the
+// native task marker the registration appends.
+test('the Claude review documents call the runner, stability and watch commands (R8b-5)', () => {
+  const flat = (path) => read(path).replace(/\s+/gu, ' ');
+  const section = dispatchSection(skill('knu-review'));
+  const environment = section.bullets
+    .find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '`node scripts/htyc.mjs common:review-runner --spec <JSON> --header "<logHeader>" --out <회차 새 디렉터리>`',
+    '`node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`',
+    '`node scripts/htyc.mjs common:review-watch --inputs <inputsFile> --out <새 파일> --seconds <상한> <tracked 리뷰 대상 파일...>`',
+    '`inputsFile`은 ignored 입력이 있는 회차에만 있으니 없으면 `--inputs`를 뺍니다',
+  ])
+    assert.ok(environment.includes(phrase), `R8b-5: Runner 환경: ${phrase}`);
+  const check = section.steps
+    .find(({ name }) => name === 'Runner 기록 검사')
+    .text.replace(/\s+/gu, ' ');
+  for (const kind of ['`failure-line-with-exit-0`', '`gap-receiver-unknown`'])
+    assert.ok(check.includes(kind), `R8b-5: Runner 기록 검사: ${kind}`);
+  const adapter = flat('docs/development/agent-workflows/adapters/claude-same-host-review.md');
+  for (const module of ['review-runner', 'dispatch-stability', 'review-watch'])
+    assert.ok(
+      adapter.includes(`[\`${module}.mjs\`](../../../../scripts/agents/common/${module}.mjs)`),
+      `R8b-5: claude-same-host-review: ${module}`,
+    );
+  for (const [name, text] of [
+    ['Runner 환경', environment],
+    ['claude-same-host-review', adapter],
+  ])
+    assert.ok(
+      text.includes('`KNU_NATIVE_TASK:<id>:<digest>`') && text.includes('표지가 없는 prompt 기준'),
+      `S226: ${name}: the prompt the budget check measures`,
+    );
+});
+
+// 14f review r3-F1: a registered call without `model` (a reviewer) is correct without one, so the guides do not say that
+// the hook refuses every input without a model.
+test('the guides say a registered call without a model is right without one (r3-F1)', () => {
+  for (const path of [
+    'scripts/agents/README.md',
+    'docs/development/agent-workflows/adapters/README.md',
+    'docs/development/agent-workflows/getting-started.md',
+  ]) {
+    const text = read(path).replace(/\s+/gu, ' ');
+    assert.ok(
+      text.includes('등록한 호출에 `model`이 없으면(reviewer) `model` 없는 입력이 맞습니다'),
+      `r3-F1: ${path}`,
+    );
+    assert.doesNotMatch(text, /model 누락(?:을|·불일치를) 거부/u, `r3-F1: ${path} old sentence`);
+  }
+});
+
 // OSS-RL P7 ③a RED R7 (plan 3.8 "③a agent harness CI 하위 선택 PR contract" goals 3·4·7): the runner takes the base index
 // the dev push CI run built with `fetch` (no index round during round 1 any more), the run plan resolves the merge-base
 // and lists the tests the CI sub-selection leaves out as closed and unaffected, and the review documents say those are
@@ -1476,8 +1565,9 @@ test('the Claude review documents take the CI index and list the closed unaffect
     '`node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`',
     '받지 못하면 그 회차는 `mode: full`입니다',
     '`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다',
-    '`plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일',
-    '`<out-dir>/run-plan.closed.txt`',
+    // #1153: the closed list file has no header line, so it is no output of the record.
+    '그 `outputPaths`에는 plan이 쓴 파일 가운데 run plan 파일만 둡니다',
+    '닫힌 미영향 목록은 run plan의 `closedUnaffected`를 근거로 삼습니다',
     'run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다',
   ])
     assert.ok(environment.includes(phrase), `P7③a R7: Runner 환경: ${phrase}`);
@@ -1485,6 +1575,8 @@ test('the Claude review documents take the CI index and list the closed unaffect
     '`node scripts/htyc.mjs common:evidence-selector index --base <base sha>`를 한 판 돌립니다',
     '1회차 리뷰를 기다리는 동안',
     '2회차부터 그 index로 고릅니다',
+    '닫힌 미영향 목록 파일',
+    'run-plan.closed.txt',
   ])
     assert.ok(!environment.includes(old), `P7③a R7: old Runner 환경 sentence: ${old}`);
   const qa = flat('docs/development/agent-workflows/qa.md');

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PrismaService } from '../../../src/platform/database/prisma.service.js';
 import type { LifestyleData } from '@repo/profile-contract';
-import { ProfilesService } from '../../../src/profiles/application/profiles.service.js';
+import { ProfilesService } from '../../../src/public-profiles/application/profiles.service.js';
 import { RoommateSearchService } from '../../../src/roommate-search/application/roommate-search.service.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import {

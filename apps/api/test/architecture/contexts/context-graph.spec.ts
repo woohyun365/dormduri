@@ -359,6 +359,31 @@ describe('context graph judgement', () => {
     expect(staleManifestEntries(manifest, { files, edges: [] })).toEqual(['name: secret*']);
   });
 
+  it('reports a restriction that names a context the manifest does not have', () => {
+    const renamed: ContextManifest = {
+      ...manifest,
+      restrictions: [
+        { id: 'from', fromContext: 'centre', to: ['owner/**'], message: 'gone' },
+        { id: 'to', from: ['owner/**'], toContext: 'summit', message: 'gone' },
+        { id: 'kept', fromContext: 'middle', toContext: 'top', message: 'kept' },
+      ],
+    };
+    const files = [
+      'src/main.ts',
+      'src/app.module.ts',
+      'src/kernel/composition/registry.ts',
+      'src/kernel/open/clock.ts',
+      'src/owner/owner.ts',
+      'src/middle/reader/index.ts',
+      'src/feature/feature.ts',
+    ];
+
+    expect(staleManifestEntries(renamed, { files, edges: [] })).toEqual([
+      'from: context centre',
+      'to: context summit',
+    ]);
+  });
+
   it('reports a restriction marked absent once its target is there', () => {
     const [order, port, name, closed] = manifest.restrictions;
     const absent = {

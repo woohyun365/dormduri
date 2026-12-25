@@ -1,3 +1,5 @@
+import { notificationKindSchema, notifiedEnforcementSchema } from '@repo/notifications-contract';
+import { notificationChannels } from '@repo/notifications-data-access';
 import { describe, expect, it } from 'vitest';
 import {
   isNotificationMailKind,
@@ -94,5 +96,63 @@ describe('문의 답변·해결 메일', () => {
     expect(isNotificationMailKind('SUPPORT_TICKET_CREATED')).toBe(false);
     expect(isNotificationMailKind('REPORT_RECEIVED')).toBe(false);
     expect(isNotificationMailKind('CHAT_THREAD_CREATED')).toBe(false);
+  });
+});
+
+describe('이용 제한 메일', () => {
+  it('이용이 제한됐다는 문장과 고객센터 link만 담고 조치·사유·기간은 담지 않는다', () => {
+    const mail = renderNotificationMail({ kind: 'ENFORCEMENT_APPLIED' });
+
+    expect(mail.subject).toBe('[돔두리] 계정 이용이 제한됐어요');
+    expect(mail.text).toBe(
+      [
+        '운영 정책에 따라 계정 이용이 제한됐어요.',
+        '',
+        '고객센터 열기: https://dormduri.com/support',
+        '',
+        '개인정보를 지키려고 자세한 내용은 메일에 담지 않아요.',
+        '',
+        '--',
+        'dormduri.com',
+      ].join('\n'),
+    );
+    expect(mail.html).toContain('href="https://dormduri.com/support"');
+  });
+});
+
+describe('계정이 다시 열린 메일', () => {
+  it('다시 로그인할 수 있다는 문장과 고객센터 link만 담고 조치와 이유는 담지 않는다', () => {
+    const mail = renderNotificationMail({ kind: 'ENFORCEMENT_LIFTED' });
+
+    expect(mail.subject).toBe('[돔두리] 계정을 다시 이용할 수 있어요');
+    expect(mail.text).toBe(
+      [
+        '계정 이용 제한이 풀려 다시 로그인할 수 있어요.',
+        '',
+        '고객센터 열기: https://dormduri.com/support',
+        '',
+        '개인정보를 지키려고 자세한 내용은 메일에 담지 않아요.',
+        '',
+        '--',
+        'dormduri.com',
+      ].join('\n'),
+    );
+    expect(mail.html).toContain('계정을 다시 이용할 수 있어요');
+    expect(mail.html).not.toContain('제한됐어요');
+  });
+});
+
+// Two places name the kinds that go by mail: the writer's channel decision makes the mail row, and the words here send it.
+describe('메일로 보내는 종류', () => {
+  it('대기 행을 만드는 채널 판단과 문안이 있는 종류가 같다', () => {
+    const mailed = notificationKindSchema.options.filter((kind) =>
+      [undefined, ...notifiedEnforcementSchema.options].some((enforcement) =>
+        [false, true].some((accountReopened) =>
+          notificationChannels(kind, enforcement, accountReopened).includes('EMAIL'),
+        ),
+      ),
+    );
+
+    expect(notificationKindSchema.options.filter(isNotificationMailKind)).toEqual(mailed);
   });
 });

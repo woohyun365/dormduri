@@ -2,8 +2,8 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-23",
-    "basis": "#1435"
+    "date": "2026-12-25",
+    "basis": "#1375"
   },
   "productRoots": [
     "apps/**",
@@ -27,6 +27,7 @@
     {
       "globs": [
         "apps/api/src/auth/**",
+        "apps/api/src/platform/security/access/**",
         "apps/api/src/ses-preflight-cli.ts",
         "apps/api/src/identity/**",
         "apps/api/src/accounts/**",
@@ -50,12 +51,16 @@
       "domains": ["season-participation", "profile-model"]
     },
     {
-      "globs": ["apps/api/src/profiles/**"],
+      "globs": ["apps/api/src/profiles/**", "apps/api/src/public-profiles/**"],
       "domains": ["profile-model"]
     },
     {
       "globs": ["apps/api/src/matches/**"],
       "domains": ["matching-lifecycle", "matching-algorithm"]
+    },
+    {
+      "globs": ["apps/api/src/bookmarks/**"],
+      "domains": ["matching-lifecycle"]
     },
     {
       "globs": ["apps/api/src/roommate-search/**"],
@@ -85,6 +90,17 @@
     {
       "globs": ["packages/database/prisma/sql/disposeClosedSupportTickets.sql"],
       "domains": ["support-communication", "data-retention"]
+    },
+    {
+      "globs": ["packages/database/prisma/sql/disposeEndedUserBlocks.sql"],
+      "domains": ["community-safety", "data-retention"]
+    },
+    {
+      "globs": [
+        "packages/database/prisma/sql/lockEndedUserAccounts.sql",
+        "packages/database/prisma/sql/disposeEndedUserAccounts.sql"
+      ],
+      "domains": ["account", "data-retention"]
     },
     {
       "globs": ["apps/api/src/notifications/**", "apps/api/src/notices/**"],
@@ -117,7 +133,10 @@
         "apps/api/src/health/**",
         "packages/database/prisma/migrations/**"
       ],
-      "except": ["apps/api/src/platform/observability/**"],
+      "except": [
+        "apps/api/src/platform/observability/**",
+        "apps/api/src/platform/security/access/**"
+      ],
       "domains": ["production-runtime-safety"]
     },
     {

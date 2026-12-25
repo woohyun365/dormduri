@@ -13,6 +13,8 @@
 - `ports/account-deletion-hold-source.port.ts`: 탈퇴 보존 판정의 hold 원천 interface(`docs/policies/data-retention.md` DR-R7). 계정 module
   밖 원천 domain(신고 social-safety, 이의 신청 support, 제재 기록 season-participants·chat)이 구현하고, 계정 module 안 원천(닉네임 정책
   집행 기록 profiles)은 탈퇴 조회가 profiles 공개 읽기로 직접 읽는다. 재가입 제한 판단(social-safety)도 이 port로 받는다.
+- `ports/restricted-member-deregistration.port.ts`: 이용이 제한된 회원의 시즌 참여를 탈퇴 앞에서 철회하는 interface다. season-participants가 구현하고
+  이 port만 import한다. 돌려주는 값은 결과와 지금 시즌의 id·끝 날짜뿐이다.
 
 ## Directory responsibilities
 
@@ -22,9 +24,19 @@
 - `account-deletion/`: 탈퇴 요청 command·service·controller, 선행 조건 policy, hold 원천 조회, 즉시 비식별화, retained identity
   snapshot·archive job 생성 위임. 비밀번호 확인은 auth `AuthPasswordVerifier`, 이메일 주소로 찾는 인증 기록 삭제는 auth
   `AuthAddressRecordEraser`만 쓴다. 복원 뒤 다시 적용하는 경로(`replayAccountDeletion`)는 비밀번호를 확인하지 않고 원래 탈퇴 시각과
-  system 행위자로 남긴다.
+  system 행위자로 남긴다. 운영자가 실행하는 탈퇴(`withdrawByOperatorTx`, `docs/policies/incident-enforcement.md` IE-R8)도 비밀번호를 확인하지 않고 같은
+  transaction 몸통을 쓰며, 계정 변경 기록에 운영자 행위자와 관리자 감사 사건 id를 남긴다. `account-deletion-request.task.ts`가 백오피스가 남긴 요청을
+  처리한다. 시즌 참여를 먼저 철회하고 탈퇴시키며, 할 수 없으면 이유를 요청 행에 적고 스스로 다시 시도하지 않는다. 적힌 결과를 지우는 때는
+  `docs/policies/data-retention.md`가 정한다.
 - `retention/`: 탈퇴한 회원의 세션·보안 기록을 제한 보관소로 옮기고 원래 행을 지우는 archive 처리기(`AUTH_SECURITY_RECORD`,
-  `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 보존 참여 port를 import하지 않으므로 둘 위의 이 module이 잇는다.
+  `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 보존 참여 port를 import하지 않으므로 둘 위의 이 module이 잇는다. 같은 이유로
+  탈퇴 snapshot이 봉인할 계정 식별자 읽기(`accounts`의 `findAccountIdentifiers`)도 `account-identifier-source.registration.ts`가 retention의 원천
+  port에 등록한다. 탈퇴 3년 뒤 계정 행을 지우는
+  파기 작업 `user-account-disposal.task.ts`(DR-R15)도 여기 둔다. 어떤 기록이 계정 행을 남기는지는 `lockEndedUserAccounts.sql` 한 곳만 정하고, 계정
+  id를 FK 없이 담는 table을 더하면 그 조건이나 지우는 문장에 더한다. 이 작업은 계정을 고른 뒤 지우기 전에 그 회원을 가리키는 새 신고·제재 기록이 생기지 않는다고
+  본다. 백오피스 신고 결정은 그 회원의 끝나지 않은 신고 행이 있을 때만 제재·임시조치·보존 요청 행을 쓰고, 그 신고가 계정 행을 남기므로 이 전제에 맞는다. 신고 없는 제재와 제재 변경은
+  탈퇴하지 않은 회원에게만 쓰고 그 확인을 쓰는 Serializable transaction 안에서 한다. 탈퇴한 회원의 조치를 취소·복원할 때 쓰는 보존 요청은 이미 있는 제재·임시조치 행이
+  계정 행을 남기는 동안에만 생긴다. 탈퇴한 회원의 기록을 쓰는 다른 경로를 더하면 이 전제를 다시 본다.
 - `synthetic-accounts/`: 합성 계정 command와 service. 입력(종류·simulator 메일 주소·`운영자점검` 닉네임·catalog 안 캠퍼스·단과대·
   출생연도·Argon2id hash)을 transaction 전에 검사하고, 계정·자격 증명·프로필 기본 정보·표시·학업 identity와 계정 변경 기록을 한
   serializable transaction으로 쓴다. 비밀번호 다시 두기는 합성 계정만 받고 그 계정의 session을 모두 끝낸다. 운영 진입은 API image의

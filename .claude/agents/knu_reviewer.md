@@ -2,6 +2,7 @@
 name: knu_reviewer
 description: 요구사항과 frozen source를 독립적으로 읽기 전용 검토합니다.
 tools: Read, Grep, Glob
+model: claude-opus-5-6
 effort: xhigh
 hooks:
   PreToolUse:

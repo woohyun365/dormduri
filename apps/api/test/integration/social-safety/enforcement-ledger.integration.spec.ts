@@ -263,6 +263,49 @@ describe('enforcement ledger integration', () => {
     expect((await detail('sanction.feedback')).effectiveUntil).toBeNull();
   });
 
+  it('운영자가 되돌린 조치에만 어떻게 끝났는지가 있고 그 이유와 감사 번호는 없다', async () => {
+    const revoked = {
+      revokedAt: at(5),
+      revokeReason: INTERNAL_TEXT,
+      revokeAuditEventId: 'internal-audit',
+    };
+    await adminPrisma.sanction.createMany({
+      data: [
+        sanction('warning', at(1)),
+        sanction('over', at(1), { kind: 'SUSPENSION', endsAt: at(3) }),
+        sanction('revoked', at(1), revoked),
+        sanction('replaced', at(1), { ...revoked, replacedBySanctionId: 'warning' }),
+      ],
+    });
+    await adminPrisma.contentMeasure.createMany({
+      data: [
+        measure('hidden', at(1)),
+        measure('deleted', at(1), { status: 'DELETED', closedAt: at(5) }),
+        measure('restored', at(1), {
+          status: 'RESTORED',
+          closedAt: at(5),
+          restoreReason: INTERNAL_TEXT,
+          restoreAuditEventId: 'internal-audit',
+        }),
+      ],
+    });
+
+    const response = await get('/api/enforcements');
+    const { items } = enforcementNoticeListResponseSchema.parse(response.body);
+
+    expect(
+      Object.fromEntries(items.flatMap(({ id, closure }) => (closure ? [[id, closure]] : []))),
+    ).toEqual({
+      'sanction.revoked': 'REVOKED',
+      'sanction.replaced': 'REPLACED',
+      'content-measure.restored': 'RESTORED',
+    });
+    expect((await detail('sanction.replaced')).closure).toBe('REPLACED');
+    expect(await detail('sanction.warning')).not.toHaveProperty('closure');
+    expect(response.text).not.toContain(INTERNAL_TEXT);
+    expect(response.text).not.toContain('internal-audit');
+  });
+
   it('제재와 임시조치를 한 줄로 이어 같은 시각의 행도 쪽 사이에서 빠지거나 겹치지 않는다', async () => {
     await adminPrisma.sanction.createMany({
       data: [
@@ -455,6 +498,77 @@ describe('enforcement ledger integration', () => {
         adminPrisma.contentMeasure.create({ data: measure(`rejected-${index}`, at(1), data) }),
         JSON.stringify(data),
       ).rejects.toThrow(/ContentMeasure_status_check/u);
+    }
+  });
+
+  it('DB는 되돌린 기록과 신고 없는 근거의 짝이 맞지 않는 행을 거부한다', async () => {
+    const audit = 'internal-audit';
+    await adminPrisma.sanction.create({
+      data: sanction('direct', at(1), { reportCaseId: null, basis: INTERNAL_TEXT }),
+    });
+    const sanctions: Array<[RegExp, Partial<Prisma.SanctionCreateManyInput>]> = [
+      [/Sanction_basis_check/u, { basis: INTERNAL_TEXT }],
+      [/Sanction_revoke_record_check/u, { revokeAuditEventId: audit }],
+      [/Sanction_revoke_record_check/u, { replacedBySanctionId: 'direct' }],
+    ];
+    for (const [index, [constraint, data]] of sanctions.entries()) {
+      await expect(
+        adminPrisma.sanction.create({ data: sanction(`mismatch-${index}`, at(1), data) }),
+        JSON.stringify(data),
+      ).rejects.toThrow(constraint);
+    }
+    const closed = { closedAt: at(2) };
+    const measures: Array<Partial<Prisma.ContentMeasureCreateManyInput>> = [
+      { restoreReason: INTERNAL_TEXT, restoreAuditEventId: audit },
+      { status: 'RESTORED', ...closed, restoreReason: INTERNAL_TEXT },
+      { status: 'DELETED', ...closed, restoreReason: INTERNAL_TEXT, restoreAuditEventId: audit },
+    ];
+    for (const [index, data] of measures.entries()) {
+      await expect(
+        adminPrisma.contentMeasure.create({ data: measure(`mismatch-${index}`, at(1), data) }),
+        JSON.stringify(data),
+      ).rejects.toThrow(/ContentMeasure_restore_check/u);
+    }
+  });
+
+  it('DB는 종류와 맞지 않는 보존 요청과 한 회원의 두 번째 기다리는 탈퇴 요청을 거부한다', async () => {
+    const request = (data: Partial<Prisma.SafetyRetentionRequestCreateManyInput>) =>
+      adminPrisma.safetyRetentionRequest.create({
+        data: {
+          kind: 'ACCOUNT_DELETION',
+          targetUserId: 'viewer-user',
+          requestedAt: at(1),
+          ...(data.kind && data.kind !== 'ACCOUNT_DELETION'
+            ? {}
+            : { operatorAuditEventId: 'internal-audit' }),
+          ...data,
+        },
+      });
+    const skipped = {
+      skippedAt: at(2),
+      skipReason: 'SEASON_STAGE',
+      seasonEndDate: new Date('2027-02-28'),
+    } as const;
+    await request({});
+    await request(skipped);
+    await request({ targetUserId: 'other-user' });
+    await request({ kind: 'HOLD_RELEASE' });
+    await expect(request({})).rejects.toMatchObject({ code: 'P2002' });
+
+    const rejected: Array<[RegExp, Partial<Prisma.SafetyRetentionRequestCreateManyInput>]> = [
+      [/SafetyRetentionRequest_source_check/u, { kind: 'HOLD_PLACE' }],
+      [/SafetyRetentionRequest_source_check/u, { reportCaseId: 'report' }],
+      [/SafetyRetentionRequest_source_check/u, { operatorAuditEventId: null }],
+      [
+        /SafetyRetentionRequest_source_check/u,
+        { kind: 'BLOCK_SETTLE', operatorAuditEventId: 'internal-audit' },
+      ],
+      [/SafetyRetentionRequest_skip_check/u, { kind: 'BLOCK_SETTLE', ...skipped }],
+      [/SafetyRetentionRequest_skip_check/u, { ...skipped, skipReason: null }],
+      [/SafetyRetentionRequest_skip_check/u, { ...skipped, seasonEndDate: null }],
+    ];
+    for (const [constraint, data] of rejected) {
+      await expect(request(data), JSON.stringify(data)).rejects.toThrow(constraint);
     }
   });
 

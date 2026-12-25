@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
 import type { ChatReportTargetContextPort } from '../../../chat/application/ports/chat-report-target-context.port.js';
 import { normalizeApiError } from '../../../platform/http/api-error.js';
 import { Campus, Gender } from '@repo/database/enums';

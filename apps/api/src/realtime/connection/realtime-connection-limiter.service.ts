@@ -6,6 +6,7 @@ import {
   resolveRealtimeRequestIp,
   type RealtimeRequestPeer,
 } from '../transport/realtime-request-ip.js';
+import { FixedWindowBuckets } from './fixed-window-buckets.js';
 
 export type RealtimeConnectionRateLimitScope =
   | 'realtime:ticket:user'
@@ -27,11 +28,6 @@ export type RealtimeConnectionRateLimitResult = {
   scope: RealtimeConnectionRateLimitScope;
 };
 
-type Bucket = {
-  count: number;
-  windowStartMs: number;
-};
-
 const DEFAULT_RETRY_AFTER_SECONDS = 1;
 
 /**
@@ -40,7 +36,7 @@ const DEFAULT_RETRY_AFTER_SECONDS = 1;
  */
 @Injectable()
 export class RealtimeConnectionLimiterService {
-  private readonly buckets = new Map<string, Bucket>();
+  private readonly buckets = new FixedWindowBuckets();
   private readonly userSocketCounts = new Map<string, number>();
   private clock = () => Date.now();
 
@@ -139,14 +135,10 @@ export class RealtimeConnectionLimiterService {
     specs: readonly [RateLimitSpec, ...RateLimitSpec[]],
   ): RealtimeConnectionRateLimitResult {
     const nowMs = this.clock();
-    const snapshots = specs.map((spec) => {
-      const current = this.buckets.get(spec.key);
-      const bucket =
-        !current || nowMs - current.windowStartMs >= spec.windowMs
-          ? { windowStartMs: nowMs, count: 0 }
-          : current;
-      return { spec, bucket };
-    });
+    const snapshots = specs.map((spec) => ({
+      spec,
+      bucket: this.buckets.read(spec.key, spec.windowMs, nowMs),
+    }));
 
     const denied = snapshots.find(({ spec, bucket }) => bucket.count >= spec.limit);
     if (denied) {
@@ -161,7 +153,7 @@ export class RealtimeConnectionLimiterService {
     }
 
     for (const { spec, bucket } of snapshots) {
-      this.buckets.set(spec.key, { windowStartMs: bucket.windowStartMs, count: bucket.count + 1 });
+      this.buckets.add(spec.key, spec.windowMs, bucket);
     }
     return { allowed: true, retryAfterSeconds: 0, scope: specs[0].scope };
   }

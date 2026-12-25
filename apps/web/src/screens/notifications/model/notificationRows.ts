@@ -4,7 +4,7 @@ import {
   type ReceivedNotification,
 } from '@repo/notifications-contract';
 import { formatSince } from '../../ui/model/seoulTime';
-import { inquiryPath, reportPath } from '../../ui/model/servicePaths';
+import { inquiryPath, measurePath, reportPath } from '../../ui/model/servicePaths';
 
 /** The inbox's day groups, newest first (Owner OUX-Q21): today, yesterday, earlier this week, and before. */
 export const notificationDays = ['today', 'yesterday', 'week', 'earlier'] as const;
@@ -78,7 +78,12 @@ function pathOf(notification: ReceivedNotification): string | undefined {
     case 'SUPPORT_TICKET_RESOLVED':
       return inquiryPath(notification.target.id);
     case 'REPORT_RECEIVED':
+    case 'REPORT_RESOLVED':
       return reportPath(notification.target.id);
+    case 'ENFORCEMENT_APPLIED':
+    case 'ENFORCEMENT_LIFTED':
+    case 'PROFILE_FEEDBACK':
+      return measurePath(notification.target.id);
     // The chat is not open yet; the change that opens it adds its path here.
     case 'CHAT_THREAD_CREATED':
     case UNKNOWN_NOTIFICATION_KIND:

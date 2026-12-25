@@ -65,8 +65,8 @@ apps/web/src/auth/
 
 External Web features should consume auth through a small public facade:
 
-- `@/auth/api` for browser-side auth client calls such as login, logout, session, signup, and reset, and
-  `signedInRequest` for a signed-in BFF call of another feature: the same session renewal and refusal shape as the account
+- `@/auth/api` for browser-side auth client calls such as login, logout, session, signup, the email finding,
+  and reset, and `signedInRequest` for a signed-in BFF call of another feature: the same session renewal and refusal shape as the account
   calls, with the caller's own path and response schema.
 - `@/auth/server` for server-only, read-only session resolution. It never renews or mutates cookies.
 - `@/auth/hooks`, `@/auth/model` only for explicitly exported auth-wide hook/model helpers.
@@ -99,6 +99,7 @@ Do not move these files into `auth/`:
 
 - `app/api/auth/<route>/route.ts`
 - `app/login/page.tsx`
+- `app/find-email/page.tsx`
 - `app/signup/page.tsx`
 - `app/password-reset/page.tsx`
 - `app/reconsent/page.tsx`
@@ -109,6 +110,7 @@ Instead, keep route/page files thin: each auth page hands the request to its con
 
 ```text
 app/login/page.tsx -> auth/flows/login/LoginPageClient
+app/find-email/page.tsx -> auth/flows/find-email/FindEmailPageClient
 app/signup/page.tsx -> auth/flows/signup/SignupPageClient
 app/password-reset/page.tsx -> auth/flows/password-reset/PasswordResetPageClient
 app/reconsent/page.tsx -> auth/flows/reconsent/ReconsentPageClient
@@ -152,7 +154,7 @@ the sole renewal/cleanup owner. Requests with no auth material redirect before p
 - BFF responses must redact token-like fields from JSON bodies and use httpOnly cookie transport for session materialization.
 - Access cookie는 로그인 유지 선택과 무관하게 session cookie다. Renewal cookie만 미체크 시 session cookie, 체크 시 7일 persistent cookie로 설정한다.
 - 동시 tab renewal의 stale 응답은 auth cookie를 변경하지 않는다. Browser client는 bounded delay 뒤 최신 cookie로 session resolve를 한 번만 재시도하고, 계속 stale이면 unavailable recovery로 수렴한다.
-- Password reset code request and verification copy must avoid account enumeration.
+- Password reset and email finding copy for the code request and verification must avoid account enumeration.
 - Signup payloads must not include lifestyle/profile fields owned by season profile flows.
 - Redirect helpers must allow internal safe targets only.
 - Auth forms and status messages should be tested through accessible role/name/text queries.

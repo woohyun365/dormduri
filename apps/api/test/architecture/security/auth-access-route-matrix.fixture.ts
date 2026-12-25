@@ -4,18 +4,18 @@ import { AuthJourneyController } from '../../../src/auth/journey/auth-journey.co
 import { AuthRealtimeTicketController } from '../../../src/auth/realtime-tickets/auth-realtime-ticket.controller.js';
 import { RealtimeConnectionFailureController } from '../../../src/auth/realtime-tickets/realtime-connection-failure.controller.js';
 import { AuthRecoveryEmailController } from '../../../src/auth/recovery-email/recovery-email.controller.js';
-import { AUTH_CAPABILITIES } from '../../../src/auth/access/auth-capability.js';
+import { AUTH_CAPABILITIES } from '../../../src/platform/security/access/auth-capability.js';
 import {
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
-} from '../../../src/auth/access/auth-access.decorator.js';
+} from '../../../src/platform/security/access/auth-access.decorator.js';
 import { ChatController } from '../../../src/chat/chat.controller.js';
 import { BlockController } from '../../../src/social-safety/blocks/block.controller.js';
 import { SafetyRecordController } from '../../../src/social-safety/records/safety-record.controller.js';
 import { ReportController } from '../../../src/social-safety/reports/report.controller.js';
-import { BookmarkController } from '../../../src/social-safety/bookmarks/bookmark.controller.js';
+import { BookmarkController } from '../../../src/bookmarks/bookmark.controller.js';
 import { EnforcementNoticeController } from '../../../src/social-safety/enforcements/enforcement-notice.controller.js';
 import { DormitoriesController } from '../../../src/dormitories/dormitories.controller.js';
 import { HealthController } from '../../../src/health/health.controller.js';
@@ -27,7 +27,7 @@ import { MatchesController } from '../../../src/matches/matches.controller.js';
 import { NotificationsController } from '../../../src/notifications/notifications.controller.js';
 import { NoticesController } from '../../../src/notices/notices.controller.js';
 import { SupportController } from '../../../src/support/support.controller.js';
-import { ProfilesController } from '../../../src/profiles/profiles.controller.js';
+import { ProfilesController } from '../../../src/public-profiles/profiles.controller.js';
 import { RoommateSearchController } from '../../../src/roommate-search/roommate-search.controller.js';
 import { SeasonsController } from '../../../src/seasons/seasons.controller.js';
 import {

@@ -13,6 +13,9 @@ import {
   type RetainedVaultObjectTarget,
   type RetentionAccessReason,
   type RetentionCaseReason,
+  type RetentionHoldReason,
+  type RetentionHoldReleaseReason,
+  type RetentionLegalHoldReason,
   type RetentionRequestRejectReason,
 } from '@repo/shared/backoffice';
 import type { LegalDocumentKind, LegalNoticeClass } from '@repo/legal-contract';
@@ -112,6 +115,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   SUPPORT_TICKET_REPLY: '문의 답변',
   SUPPORT_TICKET_RESOLVE: '문의 해결',
   SUPPORT_TICKET_CLOSE: '문의 닫기',
+  REPORT_REVIEW_START: '신고 검토 시작',
+  REPORT_DECIDE: '신고 결정',
   FAQ_DRAFT_CREATE: 'FAQ 초안 만들기',
   FAQ_DRAFT_UPDATE: 'FAQ 초안 저장',
   FAQ_PUBLISH: 'FAQ 게시',
@@ -123,6 +128,11 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   NICKNAME_RECHECK: '닉네임 다시 검사',
   NICKNAME_REVIEW_DISMISS: '닉네임 검토 문제 없음',
   USER_ACADEMIC_GRANT: '회원 학업 변경 기회 열기',
+  SANCTION_IMPOSE: '신고 없이 조치',
+  SANCTION_REVOKE: '조치 취소',
+  SANCTION_REPLACE: '조치 바꾸기',
+  CONTENT_MEASURE_RESTORE: '가린 글 되돌리기',
+  USER_WITHDRAWAL_REQUEST: '회원 탈퇴 실행',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
@@ -171,6 +181,8 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   SUPPORT_TICKET: '문의',
   SUPPORT_FAQ_ARTICLE: 'FAQ',
   REPORT_CASE: '신고',
+  SANCTION: '조치',
+  CONTENT_MEASURE: '가린 글',
   RETAINED_IDENTITY: '보존 식별 정보',
   RETAINED_VAULT_OBJECT: '보관 객체',
   RETENTION_CASE: '보존 case',
@@ -291,6 +303,27 @@ export const RETENTION_CASE_REASON_LABELS: Record<RetentionCaseReason, string> =
   LEGAL_HOLD: '법적 보존',
   ADMIN_MANUAL: '운영자 지정',
   CHAT_THREAD_ARCHIVE: '채팅 보관',
+};
+
+export const RETENTION_HOLD_REASON_LABELS: Record<RetentionHoldReason, string> = {
+  LEGAL_HOLD: '법적 보존',
+  DISPUTE_RESPONSE: '분쟁 대응',
+  REPORT_REVIEW: '신고 검토',
+  ENFORCEMENT_RECORD: '제재 기록',
+};
+
+export const RETENTION_LEGAL_HOLD_LABELS: Record<RetentionLegalHoldReason, string> = {
+  LAW_ENFORCEMENT_REQUEST: '수사기관 요청',
+  INTERNAL_DISPUTE_REVIEW: '내부 분쟁 검토',
+  SAFETY_INCIDENT: '안전 사고',
+  ADMIN_LEGAL_REVIEW: '법무 검토',
+};
+
+export const RETENTION_RELEASE_REASON_LABELS: Record<RetentionHoldReleaseReason, string> = {
+  LEGAL_HOLD_LIFTED: '법적 보존이 끝남',
+  DISPUTE_RESOLVED: '분쟁이 끝남',
+  REPORT_CLOSED: '신고 처리가 끝남',
+  REVIEW_ENDED: '검토 결과 더 보존하지 않음',
 };
 
 export const RETENTION_REJECT_REASON_LABELS: Record<RetentionRequestRejectReason, string> = {

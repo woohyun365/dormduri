@@ -42,7 +42,10 @@ import { RealtimeIoAdapter } from '../../../src/realtime/transport/realtime-io.a
 import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
 import { useIntegrationTestSuite } from '../_support/integration-suite.js';
 import { createAuthHttpBoundary } from '../auth/auth-http-boundary.fixture.js';
-import { endMemberSessionsForOperator } from '../auth/end-member-sessions.fixture.js';
+import {
+  endMemberSessionsForOperator,
+  restrictMemberForOperator,
+} from '../auth/end-member-sessions.fixture.js';
 import {
   createSessionHttp,
   SESSION_PASSWORD,
@@ -498,6 +501,28 @@ describe('Realtime connection lifetime across two API instances', () => {
 
       await expectClosed(sockets, 'ACCOUNT_RESTRICTED');
     });
+
+    it.each([
+      ['a suspension with an end', 'SUSPENDED', DAY_MS],
+      ['a permanent ban', 'BANNED', null],
+    ] as const)(
+      '%s decided by an operator closes them, and the session row stays (FR-16)',
+      async (_name, status, lastsMs) => {
+        const alice = await member();
+        const sockets = await onBoth(await alice.signIn());
+
+        await restrictMemberForOperator(suite, admin, {
+          userId: alice.id,
+          status,
+          until: lastsMs === null ? null : new Date(Date.now() + lastsMs),
+        });
+
+        await expectClosed(sockets, 'ACCOUNT_RESTRICTED');
+        expect(
+          await admin.authSession.count({ where: { userId: alice.id, revokedAt: null } }),
+        ).toBe(1);
+      },
+    );
 
     it('a write that rolls back after its signal tells nobody and closes nothing', async () => {
       const alice = await member();

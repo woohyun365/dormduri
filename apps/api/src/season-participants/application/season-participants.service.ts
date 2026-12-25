@@ -9,6 +9,10 @@ import type {
   SeasonRegistrationFinalizeResponse,
 } from '@repo/shared/season/participation';
 import type { Prisma } from '@repo/database/client';
+import type {
+  RestrictedMemberDeregistration,
+  RestrictedMemberDeregistrationPort,
+} from '../../account-lifecycle/ports/restricted-member-deregistration.port.js';
 import type { CurrentSeasonContext } from '../../seasons/ports/season-context.port.js';
 import {
   SEASON_PARTICIPANT_PUBLIC_TARGET_OWNER,
@@ -36,7 +40,7 @@ export type {
 };
 
 @Injectable()
-export class SeasonParticipantsService {
+export class SeasonParticipantsService implements RestrictedMemberDeregistrationPort {
   constructor(
     @Inject(SEASON_PARTICIPANT_WRITE_OWNER)
     private readonly writeOwner: SeasonParticipantWriteOwner,
@@ -174,6 +178,14 @@ export class SeasonParticipantsService {
     now?: Date,
   ): Promise<CurrentSeasonParticipantRecord> {
     return this.writeOwner.deregisterCurrentSeasonParticipation(userId, now);
+  }
+
+  /** Before an operator withdraws the account of a suspended or banned member. */
+  async deregisterRestrictedMember(
+    userId: string,
+    now: Date,
+  ): Promise<RestrictedMemberDeregistration> {
+    return this.writeOwner.deregisterRestrictedMember(userId, now);
   }
 
   async backfillCurrentSeasonParticipants(now: Date): Promise<SeasonParticipantBackfillResult[]> {

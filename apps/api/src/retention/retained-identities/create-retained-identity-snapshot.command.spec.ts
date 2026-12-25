@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { AccountIdentifierSourcePort } from './account-identifier-source.port.js';
 import { createRetainedIdentitySnapshotTx } from './create-retained-identity-snapshot.command.js';
 
 // Fixed vectors: HMAC-SHA256 with the key 32 × 0x07 over the purpose prefix and the value. A keyless SHA-256 of the
@@ -10,9 +11,11 @@ const ACTOR_KEY_VECTOR = 'e6856affdf7ad5e09ea8341b';
 describe('createRetainedIdentitySnapshotTx', () => {
   it('emailHash와 anonymizedActorKey를 식별 HMAC key로 만들고 email은 계정 contract 규칙으로 정규화한다', async () => {
     const tx = makeSnapshotTx();
+    const accounts = makeAccountSource();
 
     await createRetainedIdentitySnapshotTx(
       tx as never,
+      accounts,
       { userId: 'user-hmac', deletedAt: new Date('2026-05-12T00:00:00.000Z') },
       { identityHmacKey: HMAC_KEY, identifierSealKey: null },
     );
@@ -27,18 +30,40 @@ describe('createRetainedIdentitySnapshotTx', () => {
     });
     expect(upsert.update).toMatchObject({ emailHash: EMAIL_HASH_VECTOR });
   });
+
+  it('계정 식별자를 부른 쪽의 transaction client로 원천 port에서 읽고, 계정이 없으면 아무것도 쓰지 않는다', async () => {
+    const tx = makeSnapshotTx();
+    const accounts = makeAccountSource();
+    accounts.findAccountIdentifiers.mockResolvedValue(null);
+
+    await expect(
+      createRetainedIdentitySnapshotTx(
+        tx as never,
+        accounts,
+        { userId: 'user-hmac', deletedAt: new Date('2026-05-12T00:00:00.000Z') },
+        { identityHmacKey: HMAC_KEY, identifierSealKey: null },
+      ),
+    ).rejects.toThrow('[retained-identity-owner] user not found');
+    expect(accounts.findAccountIdentifiers).toHaveBeenCalledExactlyOnceWith(tx, 'user-hmac');
+    expect(tx.retainedIdentity.upsert).not.toHaveBeenCalled();
+  });
 });
 
-function makeSnapshotTx() {
+function makeAccountSource() {
   return {
-    userAccount: {
-      findUnique: vi.fn().mockResolvedValue({
+    findAccountIdentifiers: vi
+      .fn<AccountIdentifierSourcePort['findAccountIdentifiers']>()
+      .mockResolvedValue({
         id: 'user-hmac',
         email: ' Retained.User@Kangwon.AC.KR ',
         emailNormalized: 'retained.user@kangwon.ac.kr',
         deletedAt: null,
       }),
-    },
+  };
+}
+
+function makeSnapshotTx() {
+  return {
     retainedIdentity: {
       findFirst: vi.fn().mockResolvedValue(null),
       upsert: vi.fn().mockResolvedValue({ id: 'retained-identity-hmac' }),

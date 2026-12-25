@@ -9,6 +9,7 @@ import {
   CHAT_REALTIME_REPLAY_WINDOW_DAYS,
   ONE_YEAR_DAYS,
   RETENTION_ACCESS_LOG_RETENTION_DAYS,
+  SAFETY_RECORD_RETENTION_DAYS,
   SUPPORT_INCIDENT_TICKET_RETENTION_DAYS,
   SUPPORT_TICKET_RETENTION_DAYS,
   THREE_YEARS_DAYS,
@@ -96,10 +97,10 @@ const CHAT = '채팅 데이터';
 const SYSTEM_ACCESS = '개인정보처리시스템 접속 기록';
 const SUPPORT = '지원·문의 기록';
 const INBOX = '알림함';
+const NICKNAME_REVIEW = '닉네임 검토 기록';
 const SEASON_DATA = '시즌 데이터';
 const PAST_SEASON = '지난 시즌 프로필';
 
-const ACCOUNT_ROW_END = '첫 탈퇴 뒤 3년';
 const OPERATOR_RECORDS_SCAN = '운영자 결정만 쌓이는 작은 table이라 순차 조회로 지운다';
 
 export const RETENTION_MODEL_CATALOGUE = {
@@ -116,7 +117,12 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'column', column: 'deletedAt', index: 'leading' },
         period: { kind: 'days', days: THREE_YEARS_DAYS },
         action: 'delete',
-        execution: noneYet(1220, ACCOUNT_ROW_END),
+        execution: {
+          kind: 'sweep-task',
+          task: 'user-account',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
         exceptions: ['open-report', 'legal-hold', 'linked-records'],
       },
     ],
@@ -173,7 +179,7 @@ export const RETENTION_MODEL_CATALOGUE = {
     group: 'G02',
     personalData: true,
     policyRows: ['#5'],
-    privacyPolicyRows: [ACCOUNT_ACTIVE],
+    privacyPolicyRows: [NICKNAME_REVIEW],
     rules: [atWithdrawal('delete', ['DELETE'], '탈퇴한 회원의 닉네임 검토 기록')],
   },
 
@@ -596,7 +602,12 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'parent', parent: 'UserAccount' },
         period: { kind: 'with-parent' },
         action: 'delete',
-        execution: noneYet(1220, ACCOUNT_ROW_END),
+        execution: {
+          kind: 'sweep-task',
+          task: 'user-account',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
       },
     ],
   },
@@ -613,7 +624,7 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'column', column: 'seasonId', index: 'leading' },
         period: { kind: 'days', days: THREE_YEARS_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 시즌 종료 뒤 3년'),
+        execution: noneYet(1219, '첫 시즌 종료 뒤 3년'),
         exceptions: ['linked-records'],
       },
     ],
@@ -651,7 +662,7 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'column', column: 'participantId', index: 'leading' },
         period: { kind: 'days', days: THREE_YEARS_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 시즌 종료 뒤 3년'),
+        execution: noneYet(1219, '첫 시즌 종료 뒤 3년'),
       },
     ],
   },
@@ -675,7 +686,7 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'column', column: 'createdAt', index: 'leading' },
         period: { kind: 'days', days: THREE_YEARS_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 매칭 요청 뒤 3년'),
+        execution: noneYet(1219, '첫 매칭 요청 뒤 3년'),
         exceptions: ['open-report', 'legal-hold'],
       },
     ],
@@ -691,7 +702,7 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'column', column: 'createdAt', index: 'leading' },
         period: { kind: 'days', days: THREE_YEARS_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 매칭 뒤 3년'),
+        execution: noneYet(1219, '첫 매칭 뒤 3년'),
       },
     ],
   },
@@ -732,7 +743,7 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'column', column: 'createdAt', index: 'leading' },
         period: { kind: 'days', days: THREE_YEARS_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 이력 뒤 3년'),
+        execution: noneYet(1219, '첫 이력 뒤 3년'),
       },
     ],
   },
@@ -756,7 +767,12 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'column', column: 'unblockedAt', index: 'leading' },
         period: { kind: 'days', days: THREE_YEARS_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 차단 해제 뒤 3년'),
+        execution: {
+          kind: 'sweep-task',
+          task: 'user-block',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
       },
     ],
   },
@@ -778,9 +794,14 @@ export const RETENTION_MODEL_CATALOGUE = {
       {
         scope: '끝나고 만든 지 3년이 지난 신고',
         basis: { kind: 'column', column: 'createdAt', index: 'leading' },
-        period: { kind: 'days', days: THREE_YEARS_DAYS },
+        period: { kind: 'days', days: SAFETY_RECORD_RETENTION_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 신고 뒤 3년'),
+        execution: {
+          kind: 'sweep-task',
+          task: 'report-case',
+          role: WORKER,
+          privileges: ['SELECT', 'DELETE'],
+        },
         exceptions: ['open-report', 'legal-hold'],
       },
     ],
@@ -799,11 +820,16 @@ export const RETENTION_MODEL_CATALOGUE = {
     privacyPolicyRows: [SAFETY_RECORDS],
     rules: [
       {
-        scope: '만든 지 3년이 지난 제재',
-        basis: { kind: 'column', column: 'createdAt', index: { exception: OPERATOR_RECORDS_SCAN } },
-        period: { kind: 'days', days: THREE_YEARS_DAYS },
+        scope: '끝났고 만든 지 3년이 지난 제재',
+        basis: { kind: 'column', column: 'createdAt', index: 'leading' },
+        period: { kind: 'days', days: SAFETY_RECORD_RETENTION_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 제재 뒤 3년', ['SELECT']),
+        execution: {
+          kind: 'sweep-task',
+          task: 'sanction',
+          role: WORKER,
+          privileges: ['SELECT', 'DELETE'],
+        },
         exceptions: ['active-sanction'],
       },
     ],
@@ -818,7 +844,8 @@ export const RETENTION_MODEL_CATALOGUE = {
         scope: '정리 작업이 처리한 보존 요청',
         basis: {
           kind: 'condition',
-          description: '요청한 보존 hold를 걸었거나 걸 식별 anchor가 없음',
+          description:
+            '요청한 일(보존 hold 걸기·풀기, 재가입 제한 다시 정하기)을 마쳤거나 대상 식별 anchor가 없음',
         },
         period: { kind: 'immediate' },
         action: 'delete',
@@ -869,10 +896,15 @@ export const RETENTION_MODEL_CATALOGUE = {
     rules: [
       {
         scope: '만든 지 3년이 지난 임시조치',
-        basis: { kind: 'column', column: 'createdAt', index: { exception: OPERATOR_RECORDS_SCAN } },
-        period: { kind: 'days', days: THREE_YEARS_DAYS },
+        basis: { kind: 'column', column: 'createdAt', index: 'leading' },
+        period: { kind: 'days', days: SAFETY_RECORD_RETENTION_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 임시조치 뒤 3년', ['SELECT']),
+        execution: {
+          kind: 'sweep-task',
+          task: 'content-measure',
+          role: WORKER,
+          privileges: ['SELECT', 'DELETE'],
+        },
       },
     ],
   },
@@ -906,7 +938,7 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'column', column: 'archivedAt', index: 'leading' },
         period: { kind: 'days', days: THREE_YEARS_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 보관 전환 뒤 3년'),
+        execution: noneYet(1219, '첫 보관 전환 뒤 3년'),
         exceptions: ['open-report', 'legal-hold'],
       },
     ],
@@ -1029,7 +1061,12 @@ export const RETENTION_MODEL_CATALOGUE = {
         basis: { kind: 'column', column: 'createdAt', index: 'leading' },
         period: { kind: 'days', days: ONE_YEAR_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 알림 뒤 1년'),
+        execution: {
+          kind: 'sweep-task',
+          task: 'user-notification',
+          role: WORKER,
+          privileges: ['DELETE'],
+        },
       },
     ],
   },
@@ -1116,7 +1153,7 @@ export const RETENTION_MODEL_CATALOGUE = {
         },
         period: { kind: 'days', days: THREE_YEARS_DAYS },
         action: 'delete',
-        execution: noneYet(1220, '첫 운영 조치 뒤 3년'),
+        execution: noneYet(1219, '첫 운영 조치 뒤 3년'),
       },
     ],
   },

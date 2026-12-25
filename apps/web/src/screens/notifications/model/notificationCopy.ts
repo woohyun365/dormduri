@@ -5,7 +5,7 @@ import type { NotificationRow, NotificationRowKind } from './notificationRows';
 // inquiry's subject) is the line under it. The text of a report, an inquiry or a chat never shows here.
 export const notificationCopy = {
   title: '알림',
-  description: '문의 답변, 신고 접수, 새 대화 소식을 모아 둬요.',
+  description: '문의 답변, 신고 처리, 새 대화 소식을 모아 둬요.',
   markAllRead: '모두 읽음으로 표시',
   marking: '표시하는 중',
   marked: '모두 읽음으로 표시했어요.',
@@ -45,6 +45,10 @@ export const notificationKindLines: Record<NotificationRowKind, string> = {
   SUPPORT_TICKET_REPLIED: '문의에 답변이 왔어요',
   SUPPORT_TICKET_RESOLVED: '문의 처리가 끝났어요',
   REPORT_RECEIVED: '신고가 접수됐어요',
+  REPORT_RESOLVED: '신고 검토가 끝났어요',
+  ENFORCEMENT_APPLIED: '운영 정책에 따른 조치를 확인해 주세요',
+  ENFORCEMENT_LIFTED: '운영팀이 조치를 취소했어요',
+  PROFILE_FEEDBACK: '프로필을 한 번 확인해 주세요',
   CHAT_THREAD_CREATED: '새 대화가 시작됐어요',
   UNKNOWN: '새 소식이 있어요',
 };

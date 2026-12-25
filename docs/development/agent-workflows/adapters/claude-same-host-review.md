@@ -18,7 +18,8 @@ RED 기록은 `purpose:"red"`와 1~255의 `expectedExit`를 함께 두며, 실�
 다른 exit(0 포함)는 known failure이고 기대·실제 exit는 packet `tests`와 결과 template에 함께 보입니다. Exit를 뒤집는 명령으로 기록하지 않습니다. 같은
 `command`를 두 번 실행한 기록은 `label`로 구별하고(packet `tests`와 prompt에 `command (label)`로 보임), `label` 없이 `command`가
 같은 기록은 `label`을 안내하며 거부합니다. `--runner-evidence`·
-`--basis`·`--reviewer-model`을 더하면 packet, reviewer prompt, 결과 template, reviewer용 prepare spec이 나옵니다. Runner 기록의
+`--basis`를 더하면 packet, reviewer prompt, 결과 template, reviewer용 prepare spec이 나옵니다. 모델 판은 선택입니다(`--reviewer-model <ID>`,
+그 판의 결과만 받으려면 `--exact-model`도). Runner 기록의
 `sourceDigest`가 이번 회차 digest가 아니거나 필드가 다르면 거부합니다. `--basis`가 안전한 참조 형식이 아니면 packet 파일을 쓰기 전에
 `unsafe-reference:selectionBasisRef`로 거부합니다. 등록이 `unsafe-path`로 거부할 read path(경로 조각에 Unicode 글자·숫자와 `.`·`_`·`-`·
 괄호·대괄호 밖 문자가 있거나 `.`·`..`·빈 조각이거나 NFC가 아닌 경로)도 같은 사유(`unsafe-path:nativeRequest.task.readScope:<path>`)로 파일을 쓰기
@@ -40,7 +41,7 @@ Record는 prompt에 줄로 싣지 않고 증거 요약 파일 `.artifacts/state/
 `review-evidence-summary/v1`, [`evidence-summary.mjs`](../../../../scripts/agents/common/evidence-summary.mjs))에 씁니다. Record마다
 이름·`command`·exit, 출력 log의 결과 조각(test·통과·실패 수, 실패 test 이름과 첫 실패 줄. `node --test`·Vitest 밖 형식은
 `unknown`이라 원출력을 읽음), 이어 쓴 표시, 출력 경로와 digest가 들고, runner evidence 최상위 `gaps[]`(뺀 검사·이유·받는 곳
-`ci`·`post-run`·`none`. 이유가 빈 행은 `runner-gap-reason-missing`으로 거부)를 옮긴 증거 공백표와 `--basis`(commit일 때) 대비
+`ci`·`post-run`·`post-merge`·`none`. 이유가 빈 행은 `runner-gap-reason-missing`으로 거부)를 옮긴 증거 공백표와 `--basis`(commit일 때) 대비
 추가·수정된 code 줄의 coverage(record `coverageDir`의 Node V8 출력을 줄로 바꿈. `coverageDir`는 `.artifacts/` 아래나 그 record 출력이 든
 계획 단위 `work/` 아래 디렉터리이고 단위의 `work/` 밖은 거부. 출력이나 그 언어 provider가 없으면 그 행이고 실패가
 아님. 같은 디렉터리에 남은 다른 판 파일의 run은 script 범위 길이가 지금 파일과 달라 빼고 `staleRuns`로 셈)가 듭니다. Prompt runner 부분은 요약을 먼저 읽고 record 원출력은 exit 0이 아니거나 실패했거나 출력 형식을 모르는 record의 상세, 요약과
@@ -60,7 +61,8 @@ evidence(RED record 하나, `--out`과 상관없는 `.artifacts/` 아래 쓰지 
 subject는 등록처럼 범위 diff를 `--out`에 써 subject `paths`에 더합니다. 결정적 검사·packet·등록 없이 부분별 글자 수와 남은 글자
 수를 `<out-dir>/budget-check.json`과 stdout 한 줄로 냅니다. 12,000자를 넘으면 exit 1입니다. 이어 쓴 record가 없는 회차와 그
 evidence를 준 회차는 등록 때 prompt가 이 값을 넘지 않고, 이어 쓴 record가 있는데 evidence를 주지 않으면 그 보장 밖이라고 출력에
-적습니다. Runner 파일은
+적습니다. 이 글자 수와 12,000자 한도는 native task 표지가 없는 prompt 기준입니다. 등록이 prompt 끝에 빈 줄과 표지 줄
+`KNU_NATIVE_TASK:<id>:<digest>`를 붙이므로 `invocationFile`의 `prompt`는 126자 더 깁니다. Runner 파일은
 reviewer read path에 들어가고 prompt 기록이 digest를 결속하므로, 등록 뒤 파일이 바뀌면 `review-runner-file-changed`로 정산을
 거부합니다. Runner 파일 줄이 없는 이전 형식 prompt는 template의 기록과 대조합니다. Reviewer spec은 유일한 reviewer 조합(`knu_reviewer`·`complex-critical`)과
 review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인한 뒤 `prepare`에 넘깁니다. 역할은
@@ -112,6 +114,20 @@ review의 prompt에는 그 줄이 없습니다. Stdout은 `review-run ok …` �
 호출합니다. 검사 도구는 child process로 실행하므로 아래 adapter identity 닫힘에 들지 않습니다. `review`와 `prepare`를 따로 실행하는
 경로는 그대로이고, Parent subject의 2회차 이상만 `review-run`이 필요합니다.
 
+회차의 runner evidence는 [`review-runner.mjs`](../../../../scripts/agents/common/review-runner.mjs)로 만듭니다. Spec JSON의
+step을 차례로 돌려 step마다 새 log 하나와 runner evidence(record와 `gaps[]`)를 새 `--out` 디렉터리에 쓰고, 끝에 같은 header로
+`runner-log-check`를 돌려 그 출력을 남깁니다. Log 끝의 `exit=`는 step 명령 자신의 exit입니다. Step이 script면 그 script의
+exit라서 안에서 가린 실패는 거기 드러나지 않습니다(log의 도구 실패 줄은 `runner-log-check` 경고 `failure-line-with-exit-0`이
+봅니다). 뜻밖의 exit는 evidence에 그대로 남고 도구가 exit 1을 냅니다. 결과 조각을 뽑지 못했거나 기록이 모자란 step이 있으면
+evidence를 쓰지 않습니다. 저장소나 회차의 값(명령, 시간 상한, 잠금 자리)은 도구에 없고 spec이 줍니다. Spec 형식은 그 파일 상단
+주석이 소유합니다. Reviewer를 보내기 전에는
+[`dispatch-stability.mjs`](../../../../scripts/agents/common/dispatch-stability.mjs)가 조율 기록에 같은 checkout의
+`writer-active` 줄이 없고 HEAD·branch·status(index만 바뀐 것 포함)가 정한 시간 동안 그대로인지 보고, 리뷰 중에는
+[`review-watch.mjs`](../../../../scripts/agents/common/review-watch.mjs)가 packet 입력 manifest의 파일과 고정 사본, 인자로 준
+파일이 바뀌면 시각과 함께 알립니다. Manifest에는 ignored 입력만 있고 그런 입력이 없는 회차에는 manifest도 없으므로, tracked 리뷰
+대상은 인자로 줍니다. 셋 모두 `--out`을 꼭 받고 기본 출력 자리를 두지 않습니다. 앞의 확인과 감시는 미리 알리는 도구이고
+등록·정산 판정은 바꾸지 않습니다. 입력 결속은 지금처럼 정산이 판정합니다.
+
 Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 runner는 선택기 대상 test(KNU는
 `pnpm test:repo-policy` 두 suite)를 전체로 돌리지 않고 run plan을 따릅니다. 두 행이 모두 꺼진 PR은 대상 test도 run plan도 돌지
 않습니다(Claude·Codex knu-review skill "Dispatch 전 단계" Runner 환경). `evidence-selector.mjs plan --base <commit> --out <file> [--limit <초>]
@@ -123,7 +139,8 @@ Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR�
 받는 곳마다 목록 파일(`<out stem>.unselected-<받는 곳>.txt`)을 가리키는 한 행으로 runner evidence `gaps[]` 꼴 공백 행이 되고, runner가
 그 행을 evidence에 그대로 옮깁니다. 선택되지 않은 test 가운데 CI 하위 선택이 빼는 닫힌 미영향 test(agent workflow suite에서 base
 index가 닫힘·exit 0으로 적고 바뀐 경로가 R1~R3로 닿지 않는 test)는 공백 행이 아니라 run plan `closedUnaffected` 목록과 목록 파일
-(`<out stem>.closed.txt`)에 들고, runner는 그 파일을 `plan` 실행 record의 출력 경로에 둡니다. 받는 곳은 CI 결과
+(`<out stem>.closed.txt`)에 듭니다. 목록 파일은 첫 줄이 header가 아니어서 `plan` 실행 record의 출력 경로에 두지 않고, run plan의
+`closedUnaffected`를 근거로 삼습니다. 받는 곳은 CI 결과
 출처(`--ci-source`: `after-push` 기본값·KNU 값, `draft-before-review`, `none`)가
 `none`이 아니고 CI lane adapter가 그 PR의 바뀐 경로로 그 test의 lane이 켜진다고 말할 때 `ci`, 그 밖(출처 `none`, lane 꺼짐, adapter를
 읽지 못함)은 `post-run`(리뷰 중 background local 실행, merge 전 확인)입니다. KNU adapter는 `scripts/ci/lanes/repo-policy-test-files.mjs`
@@ -290,7 +307,8 @@ Reviewer는 같은 session에 있을 필요는 없지만 fresh session에서도 
 이는 reviewer를 다시 review하는 무한 재귀를 막기 위한 종료 규칙이며 builder의 필수 QA를 해제하지 않습니다.
 
 Reviewer complete 입력은 `reviewResult`를 사용합니다. 값은 실제 관측 응답에서 parse한 JSON과 구조적으로 같아야 합니다.
-Native 관측 model의 일치를 별도로 확인한 뒤 공통 `validateAdapterReview`가 packet, current snapshot, 독립
+결과에 적힌 모델이 native 관측과 다르면 관측값으로 바꾸고 경고(`review-result-model`)를 냅니다. 정확한 판으로 등록한 reviewer면
+거부합니다. 그 뒤 공통 `validateAdapterReview`가 packet, current snapshot, 독립
 reviewer/builder identity와 acceptance coverage를 검사합니다. `complete + PASS`와 `complete + FAIL`은 reviewer task의
 terminal 결과가 될 수 있지만 FAIL은 builder PASS가 아닙니다. `partial`·`denied`·`timed-out`·`cancelled` 또는
 `BLOCKED`는 reviewer completion이 아닙니다.
@@ -328,12 +346,12 @@ PASS할 수 없습니다. 같은 subject를 실제로 dispatch한 다른 reviewe
 (PASS가 아닌 결과를 처분 기록으로 마감하는 1회차 그룹 예외만 아래에 둡니다).
 읽을 수 없는 native task·receipt·완료 기록도 완료를 막습니다. 예외는 다른 checkout에서 복사된 task 기록(task.json의 `root`가 이 checkout과
 다른 절대 경로)이 이 subject를 가리키지 않을 때뿐이며 그 기록은 건너뜁니다. Agent 호출 자체가 실패해 결과 없이 오류만 돌아온 시도와 등록만 하고
-dispatch하지 않은 reviewer는 막지 않습니다. Hook은 reviewer task마다 한 번의 Agent 호출과 그 세션 transcript 경로만 기록합니다.
+dispatch하지 않은 reviewer는 막지 않습니다. Hook은 reviewer task마다 마지막으로 받은 Agent 호출 하나와 그 세션 transcript 경로만 기록합니다.
 그래서 builder를 완료할 때 연결한 reviewer를 포함한 같은 subject의 모든 reviewer에 대해, 기록된 세션 transcript(연결한 reviewer가
 비동기로 정산됐다면 그 정산 transcript)에서 reviewer marker를 가진 Agent 호출과 결과를 대조합니다. Hook이 기록한 호출이 아니면서
 오류로 끝나지 않은(진행 중 포함) 호출이 있으면 hook이 놓친 dispatch로 거부합니다. Hook이 기록했지만 이후 다른 hook·규칙·classifier가
 거부해 오류만 돌아온 호출은 미정산으로 막지 않습니다. 비동기로 정산된 reviewer의 child transcript가 정산 뒤 바뀌었다면(예: hook 장애 중
-SendMessage 재개) 기록된 판정을 믿을 수 없으므로 거부합니다. Transcript를 읽을 수 없거나 한도를 넘으면 대조 불가로 거부합니다.
+SendMessage 재개) 기록된 판정을 믿을 수 없으므로 거부합니다. Transcript를 읽을 수 없으면 대조 불가로 거부합니다.
 Transcript 경로가 없는 이전 형식의 attempt, 어떤 reviewer attempt도 남기지 않은 세션의 호출, 다른 subagent 안에서 호출돼 child
 transcript에만 남은 Agent 호출은 대조하지 못하며 hook 장애 경계를 따릅니다. Foreground로 완료된 reviewer는 transcript proof가
 없으므로 hook 장애 중이나 사용자가 subagent 화면에서 직접 재개한 경우를 감지하지 못합니다. Transcript는 비동기로 기록되어 완료 시점의
@@ -358,7 +376,7 @@ runner 파일(`reviewRunner`, `review-runner-file-changed`), 결과 template 파
 packet id에서 얻어 binding 행 추출을 같은 방식으로 대조하고, 바뀐 추출은 `settle --task --judgment`도 거부합니다. 다만 native
 subject는 읽기 전용이라 관측 변경 경로가 없어 기준 자동 선택과 binding 행 추출이 비고, `--criteria`를 줘도 binding 행 추출은 생기지 않습니다). 그 reviewer는
 `complete`로 PASS 정산되지 않으며, Parent가 reviewer의 `settle --task` 출력에서 `observationErrors`가
-비었는지(effort 판정 포함)와 모델·변경 경로, finding 재현으로 판정합니다. Settle은 prompt 첫 줄 `logHeader`의 snapshot을 의존 집합
+비었는지(effort 판정 포함)와 변경 경로, finding 재현으로 판정하고, 쓴 모델과 표시는 `modelUse`에서 봅니다. Settle은 prompt 첫 줄 `logHeader`의 snapshot을 의존 집합
 안 변경이 없으면 등록 snapshot과, 있거나 저장소 전체 판정이면 `finalSnapshot`과 대조해 다르면 `review-snapshot-mismatch`를 넣고,
 판정을 `dependencyJudgment`로 냅니다. 저장소 전체 판정(`basis: repository`)은 logHeader가 등록 snapshot이고 `finalSnapshot`과 HEAD
 tree·dirty diff·untracked 입력 digest가 같으면(같은 tree의 fast-forward·squash merge처럼 commit만 다름) mismatch를 넣지 않고
@@ -370,7 +388,8 @@ transcript의 Read 대상 가운데 read 범위(등록 read scope와 native subj
 ### 정산 결과 파일과 packet 닫힘
 
 Parent reviewer의 `settle --task`는 응답을 결과 JSON으로 읽습니다. 응답이 text 한 조각이고 그 결과 JSON text가 이 review 결과
-template 모양의 JSON 객체(`schemaVersion` `cross-model-handoff/v1`, 같은 `packetId`, `verdict` 문자열, `findings` 배열)이면
+template 모양의 JSON 객체(`schemaVersion` `cross-model-handoff/v1`, 같은 `packetId`, `verdict` 문자열, `findings` 배열,
+`unjudgedBehaviors`가 있으면 배열)이면
 `.artifacts/state/claude-review-packets/<reviewId>.result.json`에 한 번 쓰고 출력 `resultPath`에 그 경로를 둡니다. 읽지 못하면
 `resultPath`는 null이고 `observationErrors`에 `review-result-unparsed`(native subject 경로의 결과 없음과 같은 뜻)를 넣습니다.
 
@@ -441,9 +460,10 @@ reviewer task(Parent reviewer는 prompt의 `KNU_REVIEW_PACKET_FILE:` 줄, native
 닫고, Parent reviewer는 그 task의 정산이 `review-packet-settled`로 닫힘 기록을 쓰지 않으므로 그 task를 release해 닫습니다. 열림 기록이 없는 packet은
 열림 기록을 쓰기 전 helper가 등록한 것이라 닫힘 기록이 생기지 않을 수 있으므로, 닫힘 기록의 `taskId`가 기준 task이거나 기준
 task에 완료 관측(`completion.json`)이 있으면 닫힌 것으로 봅니다. 정산하지 않을 task는 release해 기준 task에서 뺍니다. `.plans`
-promote·상태 정정 전 결속 확인은 이 규칙으로 열린 packet의 `.inputs.json`을 봅니다
-(`node scripts/htyc.mjs claude:review-packet-open --paths <경로>[,<경로>…]`가 그 경로를 결속한 packet마다 상태를 내고 열린 packet이
-있거나 읽을 수 없는 task 기록(어느 packet의 기준 task인지 알 수 없음)이 있으면 exit 1이며, 다른 checkout root로 등록된 task(저장소 경로가 바뀌기 전 등록 등, registry가 `foreign task`로 읽지 않음)는 기준 task에서 빼고, launch 없이 만료된 기준 task의 packet은 `open-expired-unlaunched`로 따로 세고 막지 않습니다).
+promote·상태 정정 전 결속 확인은 이 규칙으로 열린 packet의 `.inputs.json`을 봅니다.
+`node scripts/htyc.mjs claude:review-packet-open --paths <경로>[,<경로>…]`가 그 경로를 결속한 열린 packet을 내고, 하나라도
+있거나 읽을 수 없는 task 기록(어느 packet의 기준 task인지 알 수 없음)이 있으면 exit 1입니다. 닫힌 packet의 기록은 읽지 않으며, 닫힌 것까지
+모두 보려면 `--all`을 더합니다. 다른 checkout root로 등록된 task(저장소 경로가 바뀌기 전 등록 등, registry가 `foreign task`로 읽지 않음)는 기준 task에서 빼고, launch 없이 만료된 기준 task의 packet은 막지 않습니다(`--all` 출력의 `open-expired-unlaunched`).
 
 ### 리뷰 입력 사본
 
@@ -473,7 +493,7 @@ review를 만들지 않습니다. 1회차 그룹은 구성원마다 자기 manif
 `reviewInputOriginalsChanged`에 원본 경로를 기록합니다. 다만 reviewer의 Read·Grep·Glob이 그 원본이나 그 상위 디렉터리를 path로
 지목한 것이 transcript에 보이면 `review-input-changed:<원본 경로>`로 거부합니다. Path 없는 검색과 저장소 root 검색은 원본을 지목한
 것으로 보지 않습니다. 그런 검색 때문에 저장소 전체로 판정한 정산도 나머지 호출의 경로로 원본을 판정합니다. Transcript를 읽을 수
-없거나 Read·Grep·Glob 밖 도구가 보이거나 대상 이름이 저장된 이름과 대소문자만 달라 reviewer의 읽기를 가릴 수 없으면 바뀐 원본을 모두
+없거나 Read·Grep·Glob 밖 도구가 보이거나(`REPL`은 그 안 읽기의 행이 없거나 그 호출에 묶이지 않을 때만) 대상 이름이 저장된 이름과 대소문자만 달라 reviewer의 읽기를 가릴 수 없으면 바뀐 원본을 모두
 거부합니다. Read path가 저장된 이름과 대소문자만
 다르면 Git이 아무 파일도 내지 않으므로 `review-input-path-case`로 거부합니다. Builder 완료는 연결 reviewer를 대조하고, 1회차 그룹의
 non-PASS 구성원을 처분 기록으로 마감할 때는 결과를 전달한 구성원마다 이 대조를 해 구성원 task id를 괄호로 붙입니다. 그래서 `review`
@@ -512,6 +532,7 @@ non-PASS 구성원을 처분 기록으로 마감할 때는 결과를 전달한 �
 회차 번호와 "같은 변경"의 판단은 Parent가 선언하며, 내용이 같은 새 builder task로 새 1회차 그룹을 만드는 경로는 runtime이 구별하지
 못합니다.
 
-세션 종료·취소·권한 거부로 Post 이벤트가 없으면 실제 child 종료를 먼저 확인한 뒤
+거부되어 child 없이 끝난 호출은 [registry 4단계](./claude-native-registry.md#일반-interactive-auto-세션)대로 같은 task를 다시 부릅니다.
+다시 부를 수 없거나 세션 종료·취소로 Post 이벤트가 없으면 실제 child 종료를 먼저 확인한 뒤
 `node scripts/htyc.mjs claude:native release --task <taskId> --ended`로 그 task만 닫습니다. Timeout/만료를 종료 증거로 추측하지
 않습니다. Release는 작업 완료가 아닙니다.

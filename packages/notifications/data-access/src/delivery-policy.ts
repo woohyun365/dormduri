@@ -1,4 +1,4 @@
-import type { NotificationKind } from '@repo/notifications-contract';
+import type { NotificationKind, NotifiedEnforcement } from '@repo/notifications-contract';
 
 /** Whether a member may turn a notification kind off (docs/policies/notification-inbox.md NI-R16). */
 export type NotificationOptOut = 'mandatory' | 'optional';
@@ -9,6 +9,10 @@ export const NOTIFICATION_OPT_OUT_BY_KIND = {
   SUPPORT_TICKET_REPLIED: 'mandatory',
   SUPPORT_TICKET_RESOLVED: 'mandatory',
   REPORT_RECEIVED: 'mandatory',
+  REPORT_RESOLVED: 'mandatory',
+  ENFORCEMENT_APPLIED: 'mandatory',
+  ENFORCEMENT_LIFTED: 'mandatory',
+  PROFILE_FEEDBACK: 'mandatory',
   CHAT_THREAD_CREATED: 'optional',
 } as const satisfies Record<NotificationKind, NotificationOptOut>;
 
@@ -19,14 +23,34 @@ const CHANNELS_BY_KIND = {
   SUPPORT_TICKET_REPLIED: ['INBOX', 'EMAIL'],
   SUPPORT_TICKET_RESOLVED: ['INBOX', 'EMAIL'],
   REPORT_RECEIVED: ['INBOX'],
+  REPORT_RESOLVED: ['INBOX'],
+  ENFORCEMENT_APPLIED: ['INBOX'],
+  ENFORCEMENT_LIFTED: ['INBOX'],
+  PROFILE_FEEDBACK: ['INBOX'],
   CHAT_THREAD_CREATED: ['INBOX'],
 } as const satisfies Record<NotificationKind, readonly NotificationChannel[]>;
 
+/** A member under one of these cannot sign in, so the inbox alone does not reach them. */
+const MAILED_ENFORCEMENTS: readonly NotifiedEnforcement[] = ['SUSPENSION', 'PERMANENT_BAN'];
+
 /**
- * The one place that decides where a notification of a kind goes (NI-R17). A member's own settings will be read here too.
- * EMAIL means a mail may go: the mail dispatcher of the user API reads the member's choice on the ticket when it sends
- * (docs/policies/support-communication.md SC-R5).
+ * The one place that decides where a notification goes (NI-R17): by its kind, for the notice of a measure by the measure,
+ * and for a lifted measure by whether the member can sign in again because of it. A member's own settings will be read
+ * here too. EMAIL means a mail may go: for a support notification the mail dispatcher of the user API reads the member's
+ * choice on the ticket when it sends (docs/policies/support-communication.md SC-R5).
  */
-export function notificationChannels(kind: NotificationKind): readonly NotificationChannel[] {
+export function notificationChannels(
+  kind: NotificationKind,
+  enforcement?: NotifiedEnforcement,
+  accountReopened = false,
+): readonly NotificationChannel[] {
+  if (
+    kind === 'ENFORCEMENT_APPLIED' &&
+    enforcement !== undefined &&
+    MAILED_ENFORCEMENTS.includes(enforcement)
+  ) {
+    return ['INBOX', 'EMAIL'];
+  }
+  if (kind === 'ENFORCEMENT_LIFTED' && accountReopened) return ['INBOX', 'EMAIL'];
   return CHANNELS_BY_KIND[kind];
 }

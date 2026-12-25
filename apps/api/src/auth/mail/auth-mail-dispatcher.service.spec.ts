@@ -79,6 +79,7 @@ function createFixture(
     repository as never,
     emailSender,
     settings as never,
+    { canStart: () => true, track: () => undefined, join: () => undefined } as never,
     metrics,
     backgroundJobMetrics as never,
   );

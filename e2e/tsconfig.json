@@ -26,6 +26,23 @@
       "@web/screens/legal/model/legalScreenCopy": [
         "../apps/web/src/screens/legal/model/legalScreenCopy.ts"
       ],
+      "@web/screens/notifications/model/notificationCopy": [
+        "../apps/web/src/screens/notifications/model/notificationCopy.ts"
+      ],
+      "@web/screens/settings/model/settingsCopy": [
+        "../apps/web/src/screens/settings/model/settingsCopy.ts"
+      ],
+      "@web/screens/support/model/supportCopy": [
+        "../apps/web/src/screens/support/model/supportCopy.ts"
+      ],
+      "@web/screens/notices/model/noticeCopy": [
+        "../apps/web/src/screens/notices/model/noticeCopy.ts"
+      ],
+      "@web/screens/ui/model/activityCopy": ["../apps/web/src/screens/ui/model/activityCopy.ts"],
+      "@web/screens/ui/model/serviceNotices": [
+        "../apps/web/src/screens/ui/model/serviceNotices.ts"
+      ],
+      "@web/screens/ui/model/servicePaths": ["../apps/web/src/screens/ui/model/servicePaths.ts"],
       "@web/screens/ui/model/emailCodeCopy": ["../apps/web/src/screens/ui/model/emailCodeCopy.ts"],
       "@backoffice-web/e2e/support/*": ["../apps/backoffice-web/e2e/support/*"]
     }
@@ -35,7 +52,8 @@
     "global-setup.ts",
     "*.spec.ts",
     "setup/**/*.ts",
+    "ops/**/*.ts",
     "support/**/*.ts"
   ],
-  "exclude": ["node_modules", "playwright-report", "test-results"]
+  "exclude": ["node_modules", "playwright-report", "test-results", "test-results-ops"]
 }

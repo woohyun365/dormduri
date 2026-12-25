@@ -349,6 +349,23 @@ test('the notifications contract is a deploy input of the two APIs and Web, the 
   }
 });
 
+// 제재 장부 library는 백오피스 API만 쓰고, 신고 상태와 조치 이름 규칙은 두 API가 함께 쓴다.
+test('the safety data-access library is a deploy input of the backoffice alone, the safety rules of both APIs', () => {
+  const upper = pushPaths(readFileSync(resolve(repoRoot, DEPLOY_WORKFLOW), 'utf8'));
+  for (const [path, services] of [
+    ['packages/safety/data-access/package.json', ['backoffice']],
+    ['packages/safety/data-access/src/sanctions.ts', ['backoffice']],
+    ['packages/safety/util/src/report-status.ts', ['api', 'backoffice']],
+  ]) {
+    assert.deepEqual(
+      ORDER.filter((name) => triggers(path, SERVICES[name].paths)),
+      services,
+      path,
+    );
+    assert.ok(triggers(path, upper), path);
+  }
+});
+
 // 계정 data-access library는 그것을 쓰는 두 API image에 들어간다.
 test('the account data-access library is a deploy input of the user API and the backoffice', () => {
   const upper = pushPaths(readFileSync(resolve(repoRoot, DEPLOY_WORKFLOW), 'utf8'));

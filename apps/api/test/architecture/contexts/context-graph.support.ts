@@ -297,7 +297,8 @@ export function misplacedPublicEntries(manifest: ContextManifest) {
 
 /**
  * Manifest entries that name nothing: a path or glob without a file, a restricted name nobody imports from the target.
- * Such an entry would keep passing while it guards nothing. A restriction marked absent is the other way round.
+ * Such an entry would keep passing while it guards nothing. A restriction marked absent is the other way round. A
+ * restriction on a context the manifest does not have guards nothing either.
  */
 export function staleManifestEntries(
   manifest: ContextManifest,
@@ -336,7 +337,13 @@ export function staleManifestEntries(
     }
     return absent ? to.filter(namesFile).map((glob) => `${id}: ${glob} (absent)`) : [];
   });
-  return [...new Set(globs.filter((glob) => !namesFile(glob))), ...targets];
+  const contextNames = new Set(manifest.contexts.map((context) => context.name));
+  const unknownContexts = manifest.restrictions.flatMap(({ id, fromContext, toContext }) =>
+    [fromContext, toContext].flatMap((name) =>
+      name === undefined || contextNames.has(name) ? [] : [`${id}: context ${name}`],
+    ),
+  );
+  return [...new Set(globs.filter((glob) => !namesFile(glob))), ...unknownContexts, ...targets];
 }
 
 export const BASELINE_FILE = 'context-graph.baseline.json';

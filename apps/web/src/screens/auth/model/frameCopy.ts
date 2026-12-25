@@ -30,7 +30,7 @@ export const sessionRecoveryCopy = {
   failedAgain: '아직 확인하지 못했어요.',
 } as const;
 
-// Signup and password reset say this of the login state over their first form.
+// Signup, password reset and the email finding say this of the login state over their first form.
 export const sessionNoticeCopy = {
   unavailable: '로그인 상태를 확인하지 못했어요.',
   // A signed-in member who opens them goes to the arrival screen.

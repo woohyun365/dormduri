@@ -177,7 +177,12 @@ test('packets binding a path are open, closed or not open by the same-host revie
   r.packet('d000000c-0000000c', { files: { 'docs/other.md': `sha256:${'3'.repeat(64)}` } });
   r.task('d000000c-0000000c');
 
-  const result = checkOpenPackets({ root: r.root, paths: [TARGET], now: Date.parse(NOW) });
+  const result = checkOpenPackets({
+    root: r.root,
+    paths: [TARGET],
+    now: Date.parse(NOW),
+    all: true,
+  });
   assert.deepEqual(
     result.packets.map(({ reviewId, state }) => [reviewId, state]),
     [
@@ -197,13 +202,19 @@ test('packets binding a path are open, closed or not open by the same-host revie
   assert.equal(result.summary.open, 5);
   assert.equal(result.summary.expiredUnlaunched, 1);
   // A directory path binds the files under it.
-  const directory = checkOpenPackets({ root: r.root, paths: [PLANS], now: Date.parse(NOW) });
+  const directory = checkOpenPackets({
+    root: r.root,
+    paths: [PLANS],
+    now: Date.parse(NOW),
+    all: true,
+  });
   assert.equal(directory.packets.length, result.packets.length);
   assert.equal(
     checkOpenPackets({
       root: r.root,
       paths: [`${PLANS}/other.md`],
       now: Date.parse(NOW),
+      all: true,
     }).packets.filter(({ state }) => state !== 'open-unreadable-inputs').length,
     0,
   );
@@ -220,10 +231,10 @@ test('the command line exits 1 when an open packet binds a path and 0 otherwise 
   r.task('d000000c-0000000c');
   const cli = (...args) =>
     spawnSync(process.execPath, [tool, ...args], { cwd: r.root, encoding: 'utf8' });
-  const closed = cli('--paths', TARGET, '--now', NOW);
+  const closed = cli('--paths', TARGET, '--now', NOW, '--all');
   assert.equal(closed.status, 0, closed.stderr);
   assert.match(closed.stdout, /a0000001-00000001\tclosed\t/u);
-  const open = cli('--paths', `${TARGET},docs/other.md`, '--now', NOW, '--json');
+  const open = cli('--paths', `${TARGET},docs/other.md`, '--now', NOW, '--json', '--all');
   assert.equal(open.status, 1, open.stderr);
   assert.deepEqual(
     JSON.parse(open.stdout).packets.map(({ reviewId, state, boundPaths }) => [
@@ -316,7 +327,12 @@ test('registry entries, expiry, manifest shapes and path errors keep the states 
     files: { 'docs/other.md': `sha256:${'3'.repeat(64)}`, [TARGET]: `sha256:${'1'.repeat(64)}` },
   });
   r.task('a0000004-00000004');
-  const result = checkOpenPackets({ root: r.root, paths: [TARGET], now: Date.parse(NOW) });
+  const result = checkOpenPackets({
+    root: r.root,
+    paths: [TARGET],
+    now: Date.parse(NOW),
+    all: true,
+  });
   assert.deepEqual(
     result.packets.map(({ reviewId, state }) => [reviewId, state]),
     [
@@ -628,6 +644,205 @@ test('the file guard decides the same without an index, with one filled at the e
       end();
       assert.equal(asks(r.root), expected, `${name} (${mode})`);
     }
+});
+
+// Without `all` the check lists the open packets only and reads their records only (OSS-RL 3.11 goal 11). What it lists
+// and whether it blocks are what `all` says of them, whatever the index holds. `subjectOf` is what a registration gives:
+// the subject a readable record reviews.
+const subjectOf = (r) => (taskId) => {
+  const { record } = JSON.parse(readFileSync(join(r.root, TASKS, taskId, 'task.json'), 'utf8'));
+  return record.independentReview?.subjectTaskId ?? null;
+};
+const OPEN_STATES = ['open', 'open-unreadable-inputs'];
+function sameOpen(checkOpenPackets, r, label) {
+  const asked = { root: r.root, paths: [TARGET] };
+  const { summary, packets } = checkOpenPackets(asked);
+  const all = checkOpenPackets({ ...asked, all: true });
+  const open = all.packets.filter(({ state }) => OPEN_STATES.includes(state));
+  assert.deepEqual(packets, open, label);
+  assert.deepEqual(
+    summary,
+    {
+      packets: open.length,
+      open: all.summary.open,
+      blocking: all.summary.blocking,
+      unreadableInputs: open.filter(({ state }) => state === 'open-unreadable-inputs').length,
+      unreadableTasks: all.summary.unreadableTasks,
+    },
+    label,
+  );
+  return summary;
+}
+test('the check lists the open packets the full check lists, whatever the index holds (R10-10)', async (t) => {
+  const { checkOpenPackets, noteReviewTasks, noteReviewClosed } = await load();
+  const modes = {
+    none: () => ({ note: () => {}, close: () => {}, end: () => {} }),
+    migrated: (r) => ({
+      note: () => {},
+      close: () => {},
+      end: () => noteReviewTasks(r.root, { subjectOf: subjectOf(r) }),
+    }),
+    kept: (r) => ({
+      note: () => noteReviewTasks(r.root, { subjectOf: subjectOf(r) }),
+      close: (reviewId) => noteReviewClosed(r.root, reviewId),
+      end: () => noteReviewTasks(r.root, { subjectOf: subjectOf(r) }),
+    }),
+    mixed: (r) => ({
+      note: () => noteReviewTasks(r.root, { subjectOf: subjectOf(r) }),
+      close: (reviewId) => noteReviewClosed(r.root, reviewId),
+      end: () => {},
+    }),
+  };
+  for (const [name, , plant] of GUARD_ROWS)
+    for (const [mode, steps] of Object.entries(modes)) {
+      const r = registry(t);
+      const { note, close, end } = steps(r);
+      plant(r, {
+        note,
+        close: (reviewId, taskId) => {
+          settle(r, reviewId, taskId);
+          close(reviewId);
+        },
+      });
+      end();
+      sameOpen(checkOpenPackets, r, `${name} (${mode})`);
+    }
+});
+test('a task record that changed since its name was written is read again (R10-10)', async (t) => {
+  const { checkOpenPackets, noteReviewTasks } = await load();
+  const named = (task) => {
+    const r = registry(t);
+    r.packet(ID, bound);
+    const taskId = task(r);
+    noteReviewTasks(r.root, { subjectOf: subjectOf(r) });
+    assert.equal(sameOpen(checkOpenPackets, r, 'named').unreadableTasks, 0);
+    return { r, taskId, record: join(r.root, TASKS, taskId, 'task.json') };
+  };
+  // A record that broke, or was replaced by another review, after it was named.
+  const broken = named((r) => r.task(ID, { completed: true, role: 'knu_explorer' }));
+  writeFileSync(broken.record, '{');
+  const summary = sameOpen(checkOpenPackets, broken.r, 'broken since');
+  assert.deepEqual([summary.unreadableTasks, summary.blocking], [1, true]);
+  const replaced = named((r) => r.task(ID, { role: 'knu_explorer' }));
+  const other = registry(t);
+  const review = JSON.parse(
+    readFileSync(join(other.root, TASKS, other.task(ID), 'task.json'), 'utf8'),
+  );
+  Object.assign(review.record, { taskId: replaced.taskId, root: replaced.r.root });
+  writeFileSync(replaced.record, JSON.stringify(review));
+  assert.equal(sameOpen(checkOpenPackets, replaced.r, 'replaced since').open, 1);
+  // A record that is gone leaves its names behind.
+  const gone = named((r) => r.task(ID));
+  rmSync(gone.record);
+  sameOpen(checkOpenPackets, gone.r, 'gone since');
+});
+test('the command line lists the closed packets with --all only (R10-10)', async (t) => {
+  await load();
+  const r = registry(t);
+  r.packet('a0000001-00000001', bound);
+  settle(r, 'a0000001-00000001', r.task('a0000001-00000001', { completed: true }));
+  r.packet('b0000002-00000002', bound);
+  r.task('b0000002-00000002');
+  const cli = (...args) =>
+    spawnSync(process.execPath, [tool, '--paths', TARGET, ...args], {
+      cwd: r.root,
+      encoding: 'utf8',
+    });
+  const open = cli();
+  assert.equal(open.status, 1, open.stderr);
+  assert.doesNotMatch(open.stdout, /a0000001-00000001/u);
+  assert.match(open.stdout, /^b0000002-00000002\topen\t/mu);
+  assert.match(
+    open.stdout,
+    /^packets 1 open 1 blocking true unreadableInputs 0 unreadableTasks 0$/mu,
+  );
+  const all = cli('--all');
+  assert.equal(all.status, 1, all.stderr);
+  assert.match(all.stdout, /^a0000001-00000001\tclosed\t/mu);
+  assert.match(all.stdout, /^packets 2 open 1 blocking true .*closed 1 /mu);
+});
+
+// The subject names (goal 11): which subject the record of a task reviews, for as long as the record is the one read.
+const subjectNames = (root) => indexNames(root).filter((name) => name.includes('.subject.'));
+const subjectName = (r, taskId, subject) =>
+  `${taskId}.subject.${subject}.${statSync(join(r.root, TASKS, taskId, 'task.json'), { bigint: true }).mtimeNs}`;
+test('the index names the subject of every record a registration can read, and only the record it read (R10-10)', async (t) => {
+  const { noteReviewTasks, tasksOfOtherSubjects } = await load();
+  assert.equal(typeof tasksOfOtherSubjects, 'function', 'the subject names are read');
+  const r = registry(t);
+  const subject = randomUUID();
+  const other = randomUUID();
+  const reviewing = (subjectTaskId) => {
+    const taskId = r.task(ID);
+    const path = join(r.root, TASKS, taskId, 'task.json');
+    const stored = JSON.parse(readFileSync(path, 'utf8'));
+    stored.record.independentReview = { subjectTaskId };
+    writeFileSync(path, JSON.stringify(stored));
+    return taskId;
+  };
+  const plain = r.task(ID);
+  const own = reviewing(subject);
+  const others = reviewing(other);
+  // No name: a record that cannot be read, a subject that is no task id, a record or a task directory that is a link.
+  const unreadable = randomUUID();
+  mkdirSync(join(r.root, TASKS, unreadable));
+  writeFileSync(join(r.root, TASKS, unreadable, 'task.json'), '{');
+  reviewing('../subject');
+  const linked = reviewing(other);
+  renameSync(join(r.root, TASKS, linked, 'task.json'), join(r.root, TASKS, linked, 'moved.json'));
+  symlinkSync('moved.json', join(r.root, TASKS, linked, 'task.json'));
+  const expected = [
+    subjectName(r, plain, 'none'),
+    subjectName(r, own, subject),
+    subjectName(r, others, other),
+  ].sort();
+  noteReviewTasks(r.root);
+  assert.deepEqual(subjectNames(r.root), [], 'a caller that reads no subject names none');
+  assert.deepEqual([...tasksOfOtherSubjects(r.root, subject)], []);
+  noteReviewTasks(r.root, { subjectOf: subjectOf(r) });
+  assert.deepEqual(subjectNames(r.root), expected);
+  assert.deepEqual([...tasksOfOtherSubjects(r.root, subject)].sort(), [plain, others].sort());
+  assert.deepEqual([...tasksOfOtherSubjects(r.root, other)].sort(), [plain, own].sort());
+  // A record written since is not the one the name stands for: it is read until the next registration names it.
+  const path = join(r.root, TASKS, others, 'task.json');
+  const stored = JSON.parse(readFileSync(path, 'utf8'));
+  stored.record.independentReview = { subjectTaskId: subject };
+  writeFileSync(path, JSON.stringify(stored));
+  utimesSync(path, settledAt, settledAt);
+  assert.deepEqual([...tasksOfOtherSubjects(r.root, subject)], [plain]);
+  noteReviewTasks(r.root, { subjectOf: subjectOf(r) });
+  assert.deepEqual(
+    subjectNames(r.root),
+    [
+      subjectName(r, plain, 'none'),
+      subjectName(r, own, subject),
+      subjectName(r, others, subject),
+    ].sort(),
+  );
+  // Another registration may drop the old name first: this one still writes its own.
+  utimesSync(path, settledAt + 1, settledAt + 1);
+  const old = subjectNames(r.root).find((name) => name.startsWith(others));
+  noteReviewTasks(r.root, {
+    subjectOf: (taskId) => {
+      for (const folder of readdirSync(join(r.root, INDEX)))
+        rmSync(join(r.root, INDEX, folder, old), { force: true });
+      return subjectOf(r)(taskId);
+    },
+  });
+  assert.ok(subjectNames(r.root).includes(subjectName(r, others, subject)));
+  // So is a record that is a link now, or whose directory is one.
+  renameSync(path, join(r.root, 'moved-task.json'));
+  symlinkSync(join(r.root, 'moved-task.json'), path);
+  assert.deepEqual([...tasksOfOtherSubjects(r.root, other)].sort(), [plain, own].sort());
+  renameSync(join(r.root, TASKS, plain), join(r.root, 'moved-task'));
+  symlinkSync(join(r.root, 'moved-task'), join(r.root, TASKS, plain));
+  assert.deepEqual([...tasksOfOtherSubjects(r.root, other)], [own]);
+  // And a record that is gone.
+  rmSync(path);
+  assert.deepEqual([...tasksOfOtherSubjects(r.root, other)], [own]);
+  // Without the index every record is read.
+  rmSync(join(r.root, INDEX), { recursive: true });
+  assert.deepEqual([...tasksOfOtherSubjects(r.root, other)], []);
 });
 
 test('the index names every readable task of the registry and the task a packet was closed by (R11-3)', async (t) => {

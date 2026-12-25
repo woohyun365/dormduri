@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ListEnforcementNoticesQuery } from '@repo/safety-contract';
-import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
 import { EnforcementNoticeDetailQuery } from '../queries/enforcement-notice-detail.query.js';
 import { EnforcementNoticeListQuery } from '../queries/enforcement-notice-list.query.js';
 

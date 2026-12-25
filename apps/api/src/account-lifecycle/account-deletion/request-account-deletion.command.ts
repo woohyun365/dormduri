@@ -11,6 +11,7 @@ import type {
 } from '../../platform/database/prisma.service.js';
 import { createDeletionArchiveJobsTx } from '../../retention/archive-jobs/create-deletion-archive-jobs.command.js';
 import { createRegistrationBlockTx } from '../../retention/registration-blocks/registration-block.repository.js';
+import type { AccountIdentifierSourcePort } from '../../retention/retained-identities/account-identifier-source.port.js';
 import { createRetainedIdentitySnapshotTx } from '../../retention/retained-identities/create-retained-identity-snapshot.command.js';
 import type { SeasonContextPort } from '../../seasons/ports/season-context.port.js';
 import { recordDisplayIdentityNicknameChangeAuditTx } from '../../profiles/identity/audit/display-identity-nickname-audit.repository.js';
@@ -59,6 +60,7 @@ interface RequestAccountDeletionCommandDeps {
     'eraseInTransaction' | 'eraseRecoveryEmailInTransaction'
   >;
   sessionEndSignal: Pick<AccountSessionEndSignal, 'send'>;
+  accountIdentifiers: AccountIdentifierSourcePort;
 }
 
 /**
@@ -70,7 +72,10 @@ export type AccountDeletionReplayOutcome =
   'deleted' | 'already-deleted' | 'not-found' | 'season-blocked';
 
 interface AccountDeletionActor {
-  event: Pick<AccountChangeEventInput, 'actorType' | 'actorUserId' | 'reason'>;
+  event: Pick<
+    AccountChangeEventInput,
+    'actorType' | 'actorUserId' | 'operatorAuditEventId' | 'reason'
+  >;
   auditActorId: string;
 }
 
@@ -86,6 +91,14 @@ const RESTORE_REPLAY_DELETION_ACTOR: AccountDeletionActor = {
   event: { actorType: 'SYSTEM', actorUserId: null, reason: 'RESTORE_REPLAY' },
   auditActorId: 'account-deletion-restore-replay',
 };
+
+// An operator withdraws a restricted account. Who did it and why stays on the admin audit row this id names.
+function operatorDeletionActor(operatorAuditEventId: string): AccountDeletionActor {
+  return {
+    event: { actorType: 'ADMIN', actorUserId: null, operatorAuditEventId, reason: null },
+    auditActorId: 'account-deletion-operator',
+  };
+}
 
 export function createRequestAccountDeletionCommand(deps: RequestAccountDeletionCommandDeps) {
   return {
@@ -218,6 +231,25 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
         return 'deleted';
       });
     },
+
+    /**
+     * Withdraws the account of a restricted member that an operator asked for (incident-enforcement.md IE-R8), in the
+     * caller's retention_worker transaction after its checks. What is kept and blocked is the same as for a member's own
+     * request.
+     */
+    async withdrawByOperatorTx(
+      tx: Prisma.TransactionClient,
+      input: { userId: string; withdrawnAt: Date; operatorAuditEventId: string },
+    ): Promise<void> {
+      const txUser = await findAccountDeletionTransactionUser(tx, input.userId);
+      assertAccountDeletionUserExists(txUser);
+      assertAccountIsNotDeleted(txUser);
+      await applyAccountDeletionTx(tx, deps, {
+        txUser,
+        now: input.withdrawnAt,
+        actor: operatorDeletionActor(input.operatorAuditEventId),
+      });
+    },
   };
 }
 
@@ -225,7 +257,10 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
 // de-identifies the account, places its holds, registration block and archive jobs, ends its sessions and records the change.
 async function applyAccountDeletionTx(
   tx: Prisma.TransactionClient,
-  deps: Pick<RequestAccountDeletionCommandDeps, 'addressRecordEraser' | 'sessionEndSignal'>,
+  deps: Pick<
+    RequestAccountDeletionCommandDeps,
+    'addressRecordEraser' | 'sessionEndSignal' | 'accountIdentifiers'
+  >,
   input: { txUser: AccountDeletionTransactionUser; now: Date; actor: AccountDeletionActor },
 ) {
   const { txUser, now, actor } = input;
@@ -237,7 +272,7 @@ async function applyAccountDeletionTx(
     userId: txUser.id,
     deletedAt: now,
   });
-  const retained = await createRetainedIdentitySnapshotTx(tx, {
+  const retained = await createRetainedIdentitySnapshotTx(tx, deps.accountIdentifiers, {
     userId: txUser.id,
     deletedAt: now,
     ...holdSources,

@@ -9,9 +9,11 @@
 - `SeasonParticipantsModule`: current season profile/participation route와 public provider wiring을 제공한다.
 - `SeasonParticipantsService`: controller-facing facade와 lifecycle sweep facade다. 직접 Prisma/Dormitories/Chat concrete dependency를 조립하지 않는다.
 - `CurrentSeasonParticipationViewQuery`: current-user response의 season participation segment를 만든다.
+- `SeasonIdentityEditLock`: 등록을 마친 참가자의 닉네임·학업 정보 잠금 판정이다. profiles가 정한 `profiles/ports/identity-edit-lock.port.ts`에
+  구현으로 등록하므로 profiles의 닉네임·학업 정보 수정 code는 이 module을 import하지 않는다. 받은 transaction client로 참가자를 읽는다.
 - `CurrentSeasonParticipantContextGuard`: route-level current-season participant context를 준비한다.
 - `capabilities/index.ts`, `policies/index.ts`, `public-target-policy/index.ts`: 외부 domain이 사용할 수 있는 pure policy/capability barrel이다.
-- Registration readiness는 `identity/account-identity-invariant.ts` pure vocabulary와 `platform/http/account-identity-invariant.error.ts` HTTP adapter를 소비한다. Users route error namespace를 import하지 않는다.
+- Registration readiness는 `identity/account-identity-invariant.ts` pure vocabulary와 `identity/account-identity-invariant.error.ts` HTTP adapter를 소비한다. Users route error namespace를 import하지 않는다.
 
 ## Directory responsibilities
 
@@ -21,12 +23,13 @@
 - `profile-draft/`: current season profile draft read/write command, mapper, completeness/write-lock policy.
 - `dormitory-selection/`: selectable dormitory query, selection update command, readiness evaluator, mapper, selection write-lock policy.
 - `registration/`: finalize registration command, readiness evaluator, profile history mapper, registration policy.
-- `deregistration/`: deregister command and deregistration fail-closed policy.
+- `deregistration/`: deregister command and deregistration fail-closed policy. 이용이 제한된 회원의 탈퇴 앞에서 운영자 대신 철회하는 진입점(`deregisterRestrictedMember`)도 여기 있다. 회원용 철회와 조건·쓰기를 함께 쓰고, 같은 transaction에서 계정이 아직 제한됐는지 다시 확인하며, lifecycle event의 행위자를 운영자로 남긴다.
 - `participants/`: participant record select/mapper/container command/source policy.
 - `public-targets/`: public target read snapshot query.
 - `public-target-policy/`: public exposure/relation/action/result pure policy. DB query를 넣지 않는다.
 - `capabilities/`: current-user capability input/mapper/policy.
-- `policies/`: participant status/selection pure policy barrel.
+- `identity-lock/`: profiles의 identity 수정 잠금 port 구현과 등록.
+- `policies/`: participant status/selection/identity lock pure policy barrel.
 - `lifecycle/`: lifecycle event writer/repository/types and current-season participant backfill command.
 - `lifestyle/`: season participant lifestyle persistence mapper.
 - `retention/`: 계정 삭제 archive의 시즌 프로필 이력 handler와 계정 삭제 보존 판정(`DR-R7`)이 읽는 운영 숨김·비활성 조회.
@@ -63,11 +66,12 @@
 - Use-case composition and provider factory wiring: `application/season-participant-write-owner.ts` and `composition/`.
 - Verified season action user and season context assertion/query: `application/season-action-user.query.ts`, `application/season-context.query.ts`.
 - Current-user season segment: `application/current-season-participation-view.query.ts`.
+- 닉네임·학업 정보 시즌 잠금: `policies/identity-lock.policy.ts`, `identity-lock/`.
 - Current-season participant guard/context: `context/`.
 - Profile draft behavior: `profile-draft/`.
 - Dormitory selection behavior: `dormitory-selection/` plus `dormitories/selection-catalog/` port implementation.
 - Registration finalize behavior: `registration/`.
-- Registration account identity invariant mapping: `registration/season-registration-readiness.evaluator.ts`, `identity/account-identity-invariant.ts`, `platform/http/account-identity-invariant.error.ts`.
+- Registration account identity invariant mapping: `registration/season-registration-readiness.evaluator.ts`, `identity/account-identity-invariant.ts`, `identity/account-identity-invariant.error.ts`.
 - Deregistration behavior: `deregistration/`; chat thread withdrawal과 pending match request cancellation은 owner ports로 위임하고 같은 transaction 안에서 lifecycle event count만 기록한다.
 - Lifecycle event/backfill behavior: `lifecycle/`.
 - Public exposure/action policy: `public-target-policy/`.

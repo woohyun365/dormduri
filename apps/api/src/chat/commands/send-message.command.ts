@@ -2,7 +2,7 @@ import type {
   SendConversationMessageRequest,
   SendConversationMessageResponse,
 } from '@repo/shared/chat';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import {
   ConversationThreadLifecycleActorType,
   ConversationThreadLifecycleEventReason,

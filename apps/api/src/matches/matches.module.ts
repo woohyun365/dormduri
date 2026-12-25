@@ -5,6 +5,7 @@ import { AuthModule } from '../auth/auth.module.js';
 import { ChatModule } from '../chat/chat.module.js';
 import { ModerationModule } from '../moderation/moderation.module.js';
 import { PrismaModule } from '../platform/database/prisma.module.js';
+import { ProfileSeasonPortsModule } from '../profiles/ports/profile-season-ports.module.js';
 import { SeasonParticipantsModule } from '../season-participants/season-participants.module.js';
 import { SeasonsModule } from '../seasons/seasons.module.js';
 import { MATCHES_EXPORTS } from './composition/matches.exports.js';
@@ -21,6 +22,7 @@ import { MatchesController } from './matches.controller.js';
     ModerationModule,
     AuthModule,
     MatchLifecycleModule,
+    ProfileSeasonPortsModule,
     RetentionModule,
   ],
   controllers: [MatchesController],

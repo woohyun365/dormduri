@@ -1,5 +1,5 @@
 // 실시간 socket 연결 smoke helper: 허용 Origin은 연결되고(101, ticket으로 namespace 입장) 허용 밖 Origin은 거부되는지(400)를 짝으로
-// 본다. 의존성 없는 Node module이고 배포 단계에는 아직 넣지 않았다(공개 경로가 '준비 중'이다). 결과에는 단계 이름과 분류만 담고
+// 본다. 의존성 없는 Node module이고, ticket이 필요해 배포 단계의 외부 smoke에는 넣지 않았다. 결과에는 단계 이름과 분류만 담고
 // ticket·주소·응답 header를 담지 않는다.
 import { randomBytes } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
@@ -85,7 +85,7 @@ export function requestRealtimeUpgrade({
   });
 }
 
-/** 두 단계의 결과. problem이 null이면 통과다. 거부는 API Origin 검사의 400만 인정한다(ingress '준비 중' 503·404는 실패). */
+/** 두 단계의 결과. problem이 null이면 통과다. 거부는 API Origin 검사의 400만 인정한다(ingress의 503·404는 실패). */
 export async function checkRealtimeConnection({
   socketOrigin,
   webOrigin,

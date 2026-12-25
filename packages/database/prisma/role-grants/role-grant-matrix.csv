@@ -8,7 +8,7 @@ Dormitory,app_readonly,SELECT,-secret -content
 Season,app_runtime,SELECT INSERT UPDATE DELETE,
 Season,app_readonly,SELECT,-secret -content
 Season,retention_worker,SELECT,id seasonEndDate
-Season,backoffice_runtime,SELECT,id academicYear
+Season,backoffice_runtime,SELECT,id academicYear name seasonEndDate
 SeasonDormitoryOperation,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonDormitoryOperation,app_readonly,SELECT,-secret -content
 UserDismissedNotice,app_runtime,SELECT INSERT UPDATE DELETE,
@@ -33,22 +33,36 @@ ReportCase,app_runtime,SELECT INSERT UPDATE DELETE,
 ReportCase,retention_worker,SELECT,id reporterUserId targetUserId targetThreadId targetMessageId targetMatchRequestId status closedAt createdAt
 ReportCase,retention_worker,DELETE,
 ReportCase,app_readonly,SELECT,-secret -content
-ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt
+ReportCase,backoffice_runtime,SELECT,id reporterUserId targetType targetId targetUserId targetParticipantId targetThreadId targetMessageId targetMatchRequestId seasonId reason riskTier status detail evidenceAttachmentIds targetSnapshot receivedAt reviewStartedAt closedAt resolution
+ReportCase,backoffice_runtime,UPDATE,status reviewStartedAt closedAt resolution updatedAt
 ReportCaseEvent,app_runtime,SELECT INSERT,
 ReportCaseEvent,app_readonly,SELECT,-secret -content
+ReportCaseEvent,backoffice_runtime,INSERT,
 Sanction,app_runtime,SELECT,
 Sanction,retention_worker,SELECT,id targetUserId kind endsAt revokedAt createdAt
+Sanction,retention_worker,DELETE,
 Sanction,app_readonly,SELECT,-secret -content
+Sanction,backoffice_runtime,SELECT INSERT,
+Sanction,backoffice_runtime,UPDATE,revokedAt revokeReason revokeAuditEventId replacedBySanctionId
 SafetyRetentionRequest,app_runtime,INSERT,
 SafetyRetentionRequest,retention_worker,SELECT DELETE,
+SafetyRetentionRequest,retention_worker,UPDATE,skippedAt skipReason seasonEndDate
 SafetyRetentionRequest,app_readonly,SELECT,-secret -content
+SafetyRetentionRequest,backoffice_runtime,SELECT,id kind targetUserId requestedAt skippedAt skipReason seasonEndDate
+SafetyRetentionRequest,backoffice_runtime,INSERT,
 RegistrationBlock,app_runtime,SELECT,id emailHash blockedUntil
 RegistrationBlock,retention_worker,SELECT INSERT DELETE,
+RegistrationBlock,retention_worker,UPDATE,reason sanctionId blockedUntil
 RegistrationBlock,app_readonly,SELECT,-secret -content
 ParticipantVisibilityHold,app_readonly,SELECT,-secret -content
+ParticipantVisibilityHold,backoffice_runtime,SELECT INSERT,
+ParticipantVisibilityHold,backoffice_runtime,UPDATE,releasedAt
 ContentMeasure,app_runtime,SELECT,
 ContentMeasure,retention_worker,SELECT,id targetUserId status createdAt
+ContentMeasure,retention_worker,DELETE,
 ContentMeasure,app_readonly,SELECT,-secret -content
+ContentMeasure,backoffice_runtime,SELECT INSERT,
+ContentMeasure,backoffice_runtime,UPDATE,status closedAt restoreReason restoreAuditEventId
 SupportTicket,app_runtime,SELECT INSERT UPDATE DELETE,
 SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt
 SupportTicket,retention_worker,DELETE,
@@ -80,6 +94,8 @@ MatchRequest,app_runtime,SELECT INSERT UPDATE DELETE,
 MatchRequest,app_readonly,SELECT,-secret -content
 MatchRequest,retention_worker,SELECT,id requesterParticipantId receiverParticipantId createdAt
 MatchRequest,retention_worker,DELETE,
+MatchRequest,backoffice_runtime,SELECT,id seasonId requesterParticipantId note noteHiddenAt
+MatchRequest,backoffice_runtime,UPDATE,note noteHiddenAt
 ActiveMatch,app_runtime,SELECT INSERT UPDATE DELETE,
 ActiveMatch,app_readonly,SELECT,-secret -content
 ActiveMatch,retention_worker,SELECT,id participantAId participantBId createdFromRequestId createdAt
@@ -137,6 +153,7 @@ AuthMailOutboxEvent,app_readonly,SELECT,-secret -content
 UserAccount,app_runtime,SELECT INSERT UPDATE DELETE,
 UserAccount,retention_worker,SELECT UPDATE DELETE,
 UserAccount,backoffice_runtime,SELECT,id email emailNormalized emailVerifiedAt status suspendedUntil kind deletedAt createdAt
+UserAccount,backoffice_runtime,UPDATE,status suspendedUntil updatedAt
 UserAccount,app_readonly,SELECT,-secret -content
 UserPasswordCredential,app_runtime,SELECT INSERT UPDATE DELETE,
 UserPasswordCredential,retention_worker,SELECT DELETE,
@@ -175,15 +192,19 @@ UserAcademicIdentityChangeEvent,backoffice_runtime,SELECT,id userId source actor
 UserAcademicIdentityChangeEvent,app_readonly,SELECT,-secret -content
 SeasonParticipant,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipant,retention_worker,SELECT DELETE,
-SeasonParticipant,backoffice_runtime,SELECT,id userId seasonId
 SeasonParticipant,app_readonly,SELECT,-secret -content
+SeasonParticipant,backoffice_runtime,SELECT,id userId seasonId hiddenByAdminAt deactivatedAt
+SeasonParticipant,backoffice_runtime,UPDATE,hiddenByAdminAt hiddenReasonCode deactivatedAt updatedAt
 SeasonParticipantProfile,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipantProfile,retention_worker,SELECT UPDATE,
 SeasonParticipantProfile,app_readonly,SELECT,-secret -content
+SeasonParticipantProfile,backoffice_runtime,SELECT,participantId intro introHiddenAt
+SeasonParticipantProfile,backoffice_runtime,UPDATE,intro introHiddenAt updatedAt
 SeasonParticipantProfileHistory,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonParticipantProfileHistory,retention_worker,SELECT UPDATE DELETE,
-SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId source
 SeasonParticipantProfileHistory,app_readonly,SELECT,-secret -content
+SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId intro introHiddenAt retainedVaultObjectId redactedAt source
+SeasonParticipantProfileHistory,backoffice_runtime,UPDATE,intro introHiddenAt
 SeasonMatchHistoryEntry,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonMatchHistoryEntry,retention_worker,SELECT UPDATE DELETE,
 SeasonMatchHistoryEntry,app_readonly,SELECT,-secret -content
@@ -194,6 +215,7 @@ ConversationThread,app_readonly,SELECT,-secret -content
 ConversationMessage,app_runtime,SELECT INSERT UPDATE DELETE,
 ConversationMessage,retention_worker,SELECT UPDATE,
 ConversationMessage,app_readonly,SELECT,-secret -content
+ConversationMessage,backoffice_runtime,SELECT,id threadId senderParticipantId body bodyState bodyRetainedAt bodyDisposedAt sentAt deletedAt
 SeasonMatchHistoryEntryRetentionLink,app_runtime,SELECT INSERT UPDATE DELETE,
 SeasonMatchHistoryEntryRetentionLink,retention_worker,SELECT INSERT UPDATE,
 SeasonMatchHistoryEntryRetentionLink,app_readonly,SELECT,-secret -content

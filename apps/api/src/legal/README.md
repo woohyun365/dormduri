@@ -16,7 +16,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
   - 요청 한도: Web SSR이 부르는 문서 화면·판 대조표·개정 예고 handler 셋(`getDocumentPage`·`getVersionComparison`·`getRevisionNotices`)은 `@SkipThrottle()`로 IP 기본 한도(분당 60)에서 빠진다. Web SSR은 방문자 주소(`X-Forwarded-For`)를 싣지 않고 모든 방문자의 화면을 Web 주소 하나로 부르므로(forwarding trust는 BFF가 실은 값만 믿음), 한도 안이면 bot 하나가 모든 방문자를 마지막 성공본으로 떨어뜨린다. 방문자별 한도는 ingress 렌더 경로가 맡는다([user-host README](../../../../infra/user-host/README.md#렌더-경로-요청-한도)). 가입 화면이 BFF로 부르는 `active-bundle`, 옛 `active`, 재동의 API는 한도 그대로다.
 - 재동의(`LegalConsentController`, class 단위 `@RequireCapability()`·`@AllowPendingReconsent()`, 로그인 필요, 재동의를 빚진 회원도 들어옴):
   - `GET /api/legal/consents/pending`: 다시 동의해야 하는 kind와 그 시행 중 판.
-  - `POST /api/legal/consents`: 판 id 목록에 `AGREE` 기록(`source` `RECONSENT`)을 쓴다. 각 id가 그 회원이 빚진 kind의 시행 중 판이 아니면 아무것도 쓰지 않고 409 `LEGAL_CONSENT_STALE`이다. 남은 대기가 없으면 같은 transaction에서 그 회원의 모든 session 재동의 표시를 지운다(auth 접근 port `session-reconsent.port.ts`).
+  - `POST /api/legal/consents`: 판 id 목록에 `AGREE` 기록(`source` `RECONSENT`)을 쓴다. 각 id가 그 회원이 빚진 kind의 시행 중 판이 아니면 아무것도 쓰지 않고 409 `LEGAL_CONSENT_STALE`이다. 남은 대기가 없으면 같은 transaction에서 그 회원의 모든 session 재동의 표시를 지운다(`ports/reconsent-completion.port.ts`를 auth가 구현해 등록한다. 등록이 없으면 API가 시작하지 않는다).
 - signup legal acceptance persistence: auth signup transaction 안에서 kind별 시행 중 판 id를 검증하고 `LegalAcceptanceRecord` 4건을 저장한다.
 - 개정 안내(`LegalRevisionNoticeCommand`, `LegalModule`이 export): lifecycle sweep task `legalRevisionNoticeSweep`이 주기마다 부른다. 아래 [개정 안내](#개정-안내).
 - 개정 안내 판이 아직 살아 있는지(`queries/legal-revision-notice.query.ts`의 `isLegalRevisionNoticeLive`): auth 메일 dispatcher가 개정 안내 메일마다 발송 직전에 부르는 plain 함수다. 판이 있고 철회되지 않았는지만 낸다.
@@ -51,6 +51,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 - `queries/`: 공개 열람 query(`legal-document.query.ts`), 마지막 성공 묶음 reader(`legal-published-version.reader.ts`), 개정 안내 대상·철회 확인(`legal-revision-notice.query.ts`).
 - `domain/`: DB 행을 판 값으로 바꾸고 timeline·시행 중 판을 고르는 함수.
 - `commands/`: signup legal acceptance 검증·저장 helper, 재동의 command, 개정 안내 command. 판 id가 stale이면 쓰기 전에 fail-closed 한다.
+- `ports/`: 재동의를 마친 회원의 session 표시를 지우는 port(`reconsent-completion.port.ts`)와 그 registry만 내는 module. auth가 구현해 등록한다.
 - `repositories/`: `LegalDocumentVersion` 읽기 owner. 공개 열람 조건(철회 제외, 공지 시작 지남)과 ordering을 고정한다.
 - `presenters/`: public response allowlist projection. 고지 종류, digest, 형식 version, 게시 요청자·승인자, 철회·승인 시각을 외부에 노출하지 않는다.
 - `observability/`: 읽기 출처 metric 정의.
@@ -71,7 +72,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 ## Seed와 release handoff
 
 - 개발·test DB의 판은 `apps/api/prisma/seed-data/reference/seed-legal-documents.js`가 판 seed 목록 순서로 upsert한다(재실행해도 같은 행). 저장하는 본문은 공유 가져오기 schema로 parse한 내용(기본값을 채움)이라 판 digest·첫 게시 가져오기 파일과 같다. production은 이 seed를 돌리지 않는다.
-- legal 문안 data는 code가 아닌 JSON 파일이다(`apps/api/prisma/seed-data/reference/legal/`): 판 seed 목록 `version-seed-rows.json`(순서·고지 등급·재동의 필요·시행일·적용 끝, 본문 출처), 네 문서 배열에 없는 본문(`privacy-policy-historical-2026-06-22.json`), 처리방침·이용약관 첫 개정 초안(`privacy-policy-first-revision.draft.json`, `terms-of-service-first-revision.draft.json`), SES 발송 결과 알림과 Sentry 오류·성능 기록을 위탁·국외 이전에 더하고 수탁자마다 재수탁자 표와 이전 국가를, 로그인·인증·보안 기록과 약관 동의·안내 메일 발송 기록의 보유 기간과 탈퇴 처리를 적은 처리방침 둘째 개정 초안(`privacy-policy-second-revision.draft.json`, 중대 고지). 본문 파일과 초안은 형식 version(`contentSchemaVersion`)을 적는다. seed module은 이 파일을 읽기만 하고, 본문 출처 `reference-row`는 같은 id의 네 문서 배열(`LEGAL_DOCUMENT_REFERENCE_ROWS`) 행이다.
+- legal 문안 data는 code가 아닌 JSON 파일이다(`apps/api/prisma/seed-data/reference/legal/`): 판 seed 목록 `version-seed-rows.json`(순서·고지 등급·재동의 필요·시행일·적용 끝, 본문 출처), 네 문서 배열에 없는 본문(`privacy-policy-historical-2026-06-22.json`), 처리방침·이용약관 첫 개정 초안(`privacy-policy-first-revision.draft.json`, `terms-of-service-first-revision.draft.json`), SES 발송 결과 알림과 Sentry 오류·성능 기록을 위탁·국외 이전에 더하고 수탁자마다 재수탁자 표와 이전 국가를, 로그인·인증·보안 기록과 약관 동의·안내 메일 발송 기록의 보유 기간과 탈퇴 처리를 적은 처리방침 둘째 개정 초안(`privacy-policy-second-revision.draft.json`, 중대 고지), 복구 이메일·이메일 찾기와 재가입 제한을 적은 셋째 개정 초안(`privacy-policy-third-revision.draft.json`, 중대 고지), 닉네임 검토 기록과 탈퇴한 계정 기록을 더 보관하는 이유를 적은 넷째 개정 초안(`privacy-policy-fourth-revision.draft.json`, 중대 고지). 본문 파일과 초안은 형식 version(`contentSchemaVersion`)을 적는다. seed module은 이 파일을 읽기만 하고, 본문 출처 `reference-row`는 같은 id의 네 문서 배열(`LEGAL_DOCUMENT_REFERENCE_ROWS`) 행이다.
 - 처리방침은 이전 판 기록(2026-06-22~2026-11-19)과 시행 중 판(2026-11-20) 둘이고, 나머지 셋은 2026-06-22 첫 게시다.
 - 첫 개정 초안 파일 둘은 백오피스 가져오기 형식(`legalDocumentDraftImportSchema`) 그대로이고 판 행이 아니다. 이용약관 초안은 시행 중 약관에서 제11조(약관 변경)만 `LB-R10`의 공지 기간·조항 대조표와 `LB-R11`의 불리한 변경 재동의 기준으로 바꾼다. 시행 중 판의 처리 위탁 표에 남은 '정해지면 안내' 행은 이 개정이 데이터베이스 운영·운영 관측 기록 보관·운영 관리 서버 운영·운영 접속 기록 보관을 AWS 행에 적고 지운다. 처리자가 바뀌면 다음 판으로 고친다.
 - 법률·개인정보 전문가 검토 여부는 실제 사용자 공개 전에 GitHub issue로 정한다.
@@ -85,7 +86,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 - 판 계산·대조·digest 입력: `packages/legal/util/`(`@repo/legal-util`). 공유 schema: `packages/legal/contract/`(`@repo/legal-contract`).
 - `LegalDocumentVersion` 읽기 shape: `repositories/legal-document.repository.ts`.
 - Public response allowlist: `presenters/legal-document.presenter.ts`.
-- 재동의: `commands/legal-reconsent.command.ts`, 대기 계산·gate 판정·시행 시각 `queries/legal-reconsent-pending.query.ts`.
+- 재동의: `commands/legal-reconsent.command.ts`, 완료 port `ports/reconsent-completion.port.ts`, 대기 계산·gate 판정·시행 시각 `queries/legal-reconsent-pending.query.ts`.
 - User-facing error contract: `errors/legal.errors.ts` and auth stale acceptance failure in `auth/errors/auth-failures.ts`.
 - Legal document seed: 네 문서 배열 `apps/api/prisma/seed-data/reference/legal-document-seed-data.js`, 판 seed 목록·이전 판 본문·첫 개정 초안 JSON `apps/api/prisma/seed-data/reference/legal/`, 읽고 쓰는 code `seed-legal-documents.js`.
 - Persistence schema/migration SQL과 grant: `packages/database/prisma/schema.prisma`, `packages/database/prisma/migrations/`, `packages/database/prisma/role-grants/`.

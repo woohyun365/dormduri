@@ -6,7 +6,8 @@
 // smoke network는 운영 Web transit과 같은 고정 subnet·주소(compose-contract WEB_TRANSIT)라 private listener의 listen·allow
 // 주소를 그대로 시험한다. 같은 subnet을 쓰는 다른 local network(user host rehearsal)가 떠 있으면 network 생성이 실패한다.
 // private listener(stub Web에서만 확인): Web 주소만 받고, 같은 network의 다른 주소와 API network의 peer는 403,
-// API가 없으면 JSON 503, API stub이 있으면 forwarding header를 지우고 보내며 `/internal/`(대소문자 무관)은 닫는다. 끝에 접속
+// API가 없으면 JSON 503, API stub이 있으면 forwarding header를 지우고 보내며 `/internal/`(대소문자 무관)은 닫는다. 그 stub이 떠
+// 있는 동안 공개 host의 실시간 socket 경로도 API로 가는지 본다(PUBLIC_API_SMOKE_CASES). 끝에 접속
 // log 행에 원 client 주소·query string·referer가 없는지, error log(stderr)에 요청 문맥 줄이 없는지 본다.
 //
 // Web은 기본으로 stub(`X-Powered-By`를 붙임)이다. stub은 Web Proxy가 로그인 없는 요청을 로그인 화면으로 보내는 경로
@@ -14,11 +15,12 @@
 // `--web-image=<로컬 image>`를 주면 그 Web image를 운영 compose(infra/user-host/compose.yml)를 render한 Web environment 그대로
 // 띄운다. Web은 바깥 경로가 없는 network에만 있다(운영 Sentry로 보내지 못함). `--ingress-image=<로컬 image>`를 주면 ingress image를
 // build하지 않고 그 image를 쓴다(Web CD가 push 전에 방금 build한 쌍으로 돌린다). node 내장 module만 쓴다(runtime gate에는 package 설치가 없다).
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import http2 from 'node:http2';
 import https from 'node:https';
+import { isIP } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import tls from 'node:tls';
@@ -284,6 +286,8 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     { path: '/api/support/tickets/ticket-1' },
     { method: 'POST', path: '/api/support/tickets/ticket-1/messages' },
     { method: 'PATCH', path: '/api/support/tickets/ticket-1/email-reply-consent' },
+    { method: 'POST', path: '/api/realtime/tickets' },
+    { method: 'POST', path: '/api/realtime/connection-failures' },
   ].map((request) => ({ mode: 'serving', ...request, expect: web(), stubOnly: true })),
   // 연 BFF에 Web으로 보내지 않는 요청(경로 guard, 본문 크기 상한)을 보내면 nginx 기본 화면이 아니라 JSON으로 거절한다. Web에 닿지
   // 않는지를 stub이 보이고, 직전 쌍은 nginx 기본 응답을 내므로 외부 smoke에서는 보지 않는다.
@@ -317,7 +321,7 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     expect: page(PAGE_TITLES.comingSoon, 503, '3600'),
   })),
   // API 단계에도 공개 API 주소는 없다(production-api-baseline D-AB1). api-cd 외부 smoke가 API health 경로도 본다(D-AB12).
-  // 연 BFF 밖의 `/api/**`(닫은 Auth BFF 둘, 없는 Auth 경로, 열지 않은 법적 문서·회원 정보·실시간 ticket BFF와 끝 slash
+  // 연 BFF 밖의 `/api/**`(닫은 Auth BFF 둘, 없는 Auth 경로, 열지 않은 법적 문서·회원 정보 BFF와 끝 slash
   // 포함)는 그대로 JSON '준비 중'이다.
   ...[
     '/api',
@@ -329,7 +333,8 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/api/legal/consents/',
     '/api/legal/documents/privacy',
     '/api/matches/requests?x=1',
-    '/api/realtime/tickets',
+    '/api/realtime',
+    '/api/realtime/tickets/x',
     '/api/records',
     '/api/support',
     '/api/users/me/onboarding',
@@ -346,13 +351,13 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     path: '/api/auth/synthetic-check-forced-failure',
     expect: jsonComingSoon(),
   },
-  // 실시간 socket은 아직 닫혀 있다. 직전 ingress에는 없던 경로라 외부 smoke는 그 '찾을 수 없음'도 받는다(previousNotFound). production
-  // 기록의 직전 쌍도 이 경로를 가진 판이 되면 표시를 지운다.
+  // 실시간 socket은 API로 바로 간다. 여기서는 API가 없으므로 JSON 503이고, API가 있을 때는 PUBLIC_API_SMOKE_CASES가 본다. 운영에는
+  // API가 떠 있어 답이 다르므로 외부 smoke에서는 보지 않는다.
   {
     mode: 'serving',
     path: '/socket.io/?EIO=4&transport=websocket',
-    expect: jsonComingSoon(),
-    previousNotFound: true,
+    expect: jsonAnswer(503, 'unavailable'),
+    stubOnly: true,
   },
   { mode: 'serving', path: '/apix', expect: page(PAGE_TITLES.notFound, 404, null) },
   {
@@ -379,6 +384,7 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/privacy/x',
     '/socket.io',
     '/socket.io/x',
+    '/socket.io/%2e%2e/internal/metrics',
     '/__pages/coming-soon.html',
   ].map((path) => ({
     mode: 'serving',
@@ -682,7 +688,7 @@ function prepareHostDirectories(repoRoot) {
   // API stub: 받은 URI와 forwarding header를 돌려준다(빈 header는 nginx가 내보내지 않는다).
   writeFileSync(
     join(directories.stub, 'api.conf'),
-    `server {\n  listen 4000;\n  location / {\n    add_header X-Stub-Uri $request_uri always;\n    add_header X-Stub-Forwarded-For "$http_x_forwarded_for" always;\n    add_header X-Stub-Real-Ip "$http_x_real_ip" always;\n    default_type application/json;\n    return 200 '{"stub":"api"}';\n  }\n}\n`,
+    `server {\n  listen 4000;\n  location / {\n    add_header X-Stub-Uri $request_uri always;\n    add_header X-Stub-Forwarded-For "$http_x_forwarded_for" always;\n    add_header X-Stub-Real-Ip "$http_x_real_ip" always;\n    add_header X-Stub-Forwarded "$http_forwarded" always;\n    add_header X-Stub-Cookie "$http_cookie" always;\n    add_header X-Stub-Authorization "$http_authorization" always;\n    add_header X-Stub-Origin "$http_origin" always;\n    default_type application/json;\n    return 200 '{"stub":"api"}';\n  }\n}\n`,
   );
   // The ingress runs as uid 101 inside the container, so the bind-mounted test files must be world-readable.
   for (const directory of [
@@ -968,6 +974,70 @@ export const PRIVATE_LISTENER_SMOKE_CASES = Object.freeze([
   // API를 내리면(API maintenance) 다시 JSON 503이다.
   { from: 'web', api: 'stopped', path: PRIVATE_LEGAL_PATH, expect: API_UNAVAILABLE },
 ]);
+
+// 공개 host에서 API로 바로 가는 요청(실시간 socket 하나)의 기대값. API stub이 떠 있는 동안 보낸다. 호출자가 쓴 주소·cookie·
+// Authorization은 API에 닿지 않고, 접속 주소는 ingress가 본 값 하나이며, Origin과 query는 그대로 간다.
+export const PUBLIC_API_SMOKE_CASES = Object.freeze([
+  {
+    mode: 'serving',
+    api: 'stub',
+    path: '/socket.io/?EIO=4&transport=websocket',
+    headers: {
+      'X-Forwarded-For': '203.0.113.9',
+      'X-Real-IP': '203.0.113.9',
+      Forwarded: 'for=203.0.113.9',
+      Cookie: 'probe=1',
+      Authorization: 'Bearer probe',
+      Origin: `https://${CANONICAL_HOST}`,
+    },
+    expect: { status: 200, api: true },
+  },
+]);
+
+export function checkPublicApiResponse(testCase, response) {
+  if (response.closed) return [`connection closed: ${response.error}`];
+  const { headers } = response;
+  const problems = [];
+  if (response.status !== testCase.expect.status)
+    problems.push(`status ${response.status} != ${testCase.expect.status}`);
+  if (headers['x-stub-uri'] !== testCase.path || response.body.trim() !== '{"stub":"api"}')
+    problems.push('request did not reach the API stub unchanged');
+  // 연결 주소는 smoke host에 따라 달라진다. 값이 아니라 '주소 하나이고 호출자가 쓴 값이 아님'을 본다.
+  const seen = headers['x-stub-forwarded-for'] ?? '';
+  if (!isIP(seen)) problems.push('X-Forwarded-For at API is not one address');
+  if (seen === testCase.headers['X-Forwarded-For'])
+    problems.push('the address the caller wrote reached API');
+  for (const name of [
+    'x-stub-real-ip',
+    'x-stub-forwarded',
+    'x-stub-cookie',
+    'x-stub-authorization',
+  ])
+    if (headers[name]) problems.push(`${name.slice('x-stub-'.length)} reached API`);
+  if (headers['x-stub-origin'] !== testCase.headers.Origin)
+    problems.push('Origin did not reach API as it came');
+  return problems;
+}
+
+async function publicApiChecks(ports) {
+  const rows = [];
+  for (const testCase of PUBLIC_API_SMOKE_CASES) {
+    const response = await request({ ...testCase, ports });
+    const problems = checkPublicApiResponse(testCase, response);
+    rows.push({
+      mode: testCase.mode,
+      scheme: 'https',
+      host: CANONICAL_HOST,
+      method: 'GET',
+      path: `${testCase.path} (API stub)`,
+      status: response.closed ? 'closed' : response.status,
+      pass: problems.length === 0,
+      problems,
+    });
+  }
+  return rows;
+}
+
 const PRIVATE_FROM_LABELS = Object.freeze({
   web: 'web',
   webPeer: 'web-transit peer',
@@ -1017,7 +1087,125 @@ function startApiStub({ names, directories, nginxImage }) {
   ]);
 }
 
-async function privateListenerChecks({ names, directories, nginxImage }) {
+// API 배포 document가 보낼 곳을 바꾸는 방법(infra/user-host/api/ssm/rollout.sh route_api)을 실제 nginx에서 본다: 이름 파일 한 줄은
+// reload 때만 읽히고, 확인 listener가 답한 이름의 container로 private listener의 요청이 간다. 확인 listener는 ingress container
+// 밖에서 닿지 않는다.
+// Web의 fetch처럼 연결 하나를 유지한 채 쉬다가 다시 쓴다. 그사이 reload가 있어도 둘째 요청의 답을 받고, 그 답이 연결을 닫아야 한다.
+// 첫 답을 받으면 'ready'를 적고, stdin으로 신호를 받으면 둘째 요청을 보낸다.
+const KEPT_CONNECTION_SCRIPT = `
+const socket = require('node:net').connect(8081, 'ingress');
+const ask = () => socket.write('GET ${PRIVATE_LEGAL_PATH} HTTP/1.1\\r\\nHost: ingress\\r\\n\\r\\n');
+let text = '';
+let ready = false;
+const end = (value) => { console.log(value); process.exit(0); };
+socket.on('data', (chunk) => {
+  text += chunk;
+  if (!text.includes('{"stub":"api"}')) return;
+  if (!ready) {
+    text = '';
+    ready = true;
+    console.log('ready');
+    process.stdin.once('data', ask);
+  } else
+    end(text.slice(9, 12) + ' ' + (/^connection: (.*)$/im.exec(text)?.[1].trim() ?? 'none'));
+});
+socket.on('error', (error) => end(error.code));
+socket.on('close', () => end('closed before the answer'));
+setTimeout(() => end('timeout'), 30000);
+ask();
+`;
+
+async function apiRouteChecks({ names, directories }) {
+  const file = join(directories.mode, 'api-upstream.conf');
+  const confirm = () =>
+    docker(
+      [
+        'exec',
+        names.ingress,
+        'curl',
+        '-s',
+        '-m',
+        '1',
+        'http://127.0.0.1:8082/__ingress/api-upstream',
+      ],
+      { allowFailure: true },
+    ).stdout.trim();
+  const reload = async (expected) => {
+    docker(['exec', names.ingress, 'nginx', '-t']);
+    docker(['exec', names.ingress, 'nginx', '-s', 'reload']);
+    for (let attempt = 0; attempt < 10 && confirm() !== `api-upstream=${expected}`; attempt += 1)
+      await sleep(1000);
+  };
+  const point = (name) => {
+    writeFileSync(file, `set $api_name ${name};\n`);
+    chmodSync(file, 0o644);
+  };
+  const rows = [];
+  const check = (label, actual, expected) =>
+    rows.push({
+      mode: 'serving',
+      scheme: 'loopback',
+      method: '—',
+      path: `API route: ${label}`,
+      status: actual,
+      pass: actual === expected,
+      problems: actual === expected ? [] : [`${actual} != ${expected}`],
+    });
+  const answer = () => {
+    const response = probePrivate(names.web, 'ingress', PRIVATE_LEGAL_PATH);
+    return `${response.status} ${response.body}`;
+  };
+  const reached = '200 {"stub":"api"}';
+  const missing = `${names.api}-missing`;
+  check('default name', confirm(), 'api-upstream=api');
+  point(missing);
+  check('a file alone changes nothing', `${confirm()} ${answer()}`, `api-upstream=api ${reached}`);
+  await reload(missing);
+  check('the written name after a reload', confirm(), `api-upstream=${missing}`);
+  check('requests follow the name', answer(), `503 ${API_UNAVAILABLE.json}`);
+  point(names.api);
+  await reload(names.api);
+  check('a container name', `${confirm()} ${answer()}`, `api-upstream=${names.api} ${reached}`);
+  rmSync(file);
+  check('removing the file keeps the name', confirm(), `api-upstream=${names.api}`);
+  await reload('api');
+  check('the default name again', `${confirm()} ${answer()}`, `api-upstream=api ${reached}`);
+  const kept = spawn('docker', ['exec', '-i', names.web, 'node', '-e', KEPT_CONNECTION_SCRIPT]);
+  let keptAnswer = '';
+  const keptClosed = new Promise((done) => kept.on('close', done));
+  const firstAnswer = new Promise((done) =>
+    kept.stdout.on('data', (chunk) => {
+      keptAnswer += chunk;
+      done();
+    }),
+  );
+  await Promise.race([firstAnswer, keptClosed]);
+  docker(['exec', names.ingress, 'nginx', '-s', 'reload']);
+  // nginx keeps the idle connection for 5 seconds after the reload (keepalive_min_timeout).
+  await sleep(2000);
+  kept.stdin.on('error', () => undefined);
+  kept.stdin.end('ask\n');
+  await keptClosed;
+  check(
+    'a kept connection answers once more after a reload',
+    keptAnswer.trim(),
+    'ready\n200 close',
+  );
+  const outside = docker(
+    [
+      'exec',
+      names.web,
+      'node',
+      '-e',
+      'fetch("http://ingress:8082/__ingress/api-upstream", { signal: AbortSignal.timeout(3000) }).then((response) => console.log(response.status), () => console.log("closed"))',
+    ],
+    { allowFailure: true },
+  ).stdout.trim();
+  check('the confirm listener from another container', outside, 'closed');
+  return rows;
+}
+
+async function privateListenerChecks({ names, directories, nginxImage, ports }) {
   const rows = [];
   const containers = { web: names.web, webPeer: names.webPeer, apiPeer: names.apiPeer };
   const nextApiState = { none: 'stub', stub: 'stopped' };
@@ -1027,8 +1215,12 @@ async function privateListenerChecks({ names, directories, nginxImage }) {
     if (changed && testCase.api !== nextApiState[api])
       throw new Error(`private listener case order: API ${api} -> ${testCase.api}`);
     if (changed && testCase.api === 'stub') startApiStub({ names, directories, nginxImage });
-    if (changed && testCase.api === 'stopped')
+    // API stub을 내리기 직전: ingress resolver가 stub 주소를 이미 알고 있으므로 공개 경로도 바로 닿는다.
+    if (changed && testCase.api === 'stopped') {
+      rows.push(...(await publicApiChecks(ports)));
+      rows.push(...(await apiRouteChecks({ names, directories })));
       docker(['rm', '-f', names.api], { allowFailure: true });
+    }
     api = testCase.api;
     // The other Web transit peer reaches the ingress by its fixed address; the others use the network alias.
     const target = testCase.from === 'webPeer' ? WEB_TRANSIT.ingress : 'ingress';
@@ -1290,7 +1482,7 @@ export async function runIngressSmoke({
         chmodSync(join(directories.mode, 'maintenance'), 0o644);
       }
       if (mode === 'serving' && !webImage)
-        rows.push(...(await privateListenerChecks({ names, directories, nginxImage })));
+        rows.push(...(await privateListenerChecks({ names, directories, nginxImage, ports })));
       for (const testCase of cases) {
         const burst = testCase.burst ? await burstUntilLimited(testCase, ports) : null;
         const response = burst ? burst.response : await request({ ...testCase, ports });

@@ -7,11 +7,15 @@ import {
   Optional,
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
+import { BackgroundJobLockService } from '../../background-jobs/background-job-lock.service.js';
 import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
 } from '../../background-jobs/background-job-metrics.service.js';
-import { findActiveMemberEmail } from '../../members/context/member-context.reader.js';
+import {
+  findActiveMemberEmail,
+  isMemberRestricted,
+} from '../../members/context/member-context.reader.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   formatSesProviderErrorFields,
@@ -58,8 +62,8 @@ export type NotificationMailDispatchResult = Record<NotificationMailOutcome, num
 };
 
 /**
- * Sends the mail copies of support notifications (docs/policies/support-communication.md SC-R5). The outbox row names the
- * notification only: whether the member still wants the mail and the address are read right before each send, and the row is
+ * Sends the mail copies of notifications (docs/policies/notification-inbox.md NI-R17). The outbox row names the
+ * notification only: whether the member takes the mail and the address are read right before each send, and the row is
  * deleted once nothing is left to send. The inbox already has the notification, so a mail that keeps failing is dropped.
  * Delivery is at least once: a send that timed out after the provider took it, or a process that ended before the delete, is
  * sent again. Logs carry the row id, the outcome and the provider message id, never the address or the text.
@@ -82,6 +86,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
       ConfigType<typeof notificationDispatcherConfig>,
       'dispatcherEnabled' | 'dispatcherIntervalMs' | 'dispatcherClaimLeaseMs'
     >,
+    private readonly jobLock: BackgroundJobLockService,
     @Optional()
     @Inject(DOMAIN_METRICS_PORT)
     private readonly domainMetrics?: DomainMetricsPort,
@@ -95,6 +100,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
     }
     this.interval = setInterval(() => this.runDrain(), this.settings.dispatcherIntervalMs);
     this.interval.unref?.();
+    this.jobLock.join();
   }
 
   onModuleDestroy(): void {
@@ -107,6 +113,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
   private runDrain(): void {
     void runBackgroundJobTick(
       this.backgroundJobMetrics,
+      this.jobLock,
       'notification_mail_dispatcher',
       async () => {
         if (this.running) {
@@ -164,7 +171,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
   ): Promise<NotificationMailOutcome> {
     let outcome: 'accepted' | 'skipped';
     try {
-      const message = await this.buildMessage(event);
+      const message = await this.buildMessage(event, now);
       if (message) {
         const receipt = await this.sendWithTimeout(message);
         this.logger.log(
@@ -185,6 +192,7 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
   /** The mail as it should go now, or null when none should. */
   private async buildMessage(
     event: ClaimedNotificationMail,
+    now: Date,
   ): Promise<NotificationMailMessage | null> {
     const record = await this.prisma.userNotification.findUnique({
       where: { id: event.notificationId },
@@ -203,14 +211,21 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
     if (toEmail === null || !(await this.choices.wantsMail(this.prisma, record))) {
       return null;
     }
+    // The account can be restricted again before the mail about its opening goes out.
+    if (
+      record.kind === 'ENFORCEMENT_LIFTED' &&
+      (await isMemberRestricted(this.prisma, record.recipientUserId, now))
+    ) {
+      return null;
+    }
     return {
       toEmail,
       kind: record.kind,
-      mail: renderNotificationMail({
-        kind: record.kind,
-        payload: record.payload,
-        ticketId: record.targetId,
-      }),
+      mail: renderNotificationMail(
+        record.kind === 'ENFORCEMENT_APPLIED' || record.kind === 'ENFORCEMENT_LIFTED'
+          ? { kind: record.kind }
+          : { kind: record.kind, payload: record.payload, ticketId: record.targetId },
+      ),
       correlationId: event.id,
     };
   }

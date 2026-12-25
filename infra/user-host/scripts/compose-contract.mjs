@@ -63,6 +63,28 @@ export function apiForwardingTrustProblems(environment = {}) {
     );
   return problems;
 }
+// 실시간 socket은 공개 host의 한 경로로 받고 API가 Origin을 검사하므로, 허용 Origin은 공개 사이트 하나(user-host compose의
+// `WEB_APP_URL`)다. 접속 주소 신뢰는 위 HTTP forwarding trust의 범위를 함께 쓴다. 끄면 모든 연결이 ingress 주소 하나의 빈도
+// 한도를 나눠 쓴다. 두 key가 빠지는 것은 예시 검사(validate-env-projections.mjs)와 예시 대조가 본다.
+export const REALTIME_SITE_ORIGIN = 'https://dormduri.com';
+export function apiRealtimeProblems(environment = {}) {
+  const problems = [];
+  const origins = environment.REALTIME_ALLOWED_ORIGINS;
+  if (origins !== undefined && origins !== REALTIME_SITE_ORIGIN)
+    problems.push(
+      `api: REALTIME_ALLOWED_ORIGINS is ${origins}, not only the public site ${REALTIME_SITE_ORIGIN}`,
+    );
+  const trust = environment.REALTIME_TRUST_PROXY;
+  if (trust !== undefined && trust !== 'true')
+    problems.push(
+      `api: REALTIME_TRUST_PROXY is ${trust}; every socket would share the ingress address`,
+    );
+  if (trust === 'true' && environment.HTTP_TRUST_PROXY_CIDRS !== API_TRANSIT.ipRange)
+    problems.push(
+      `api: REALTIME_TRUST_PROXY needs HTTP_TRUST_PROXY_CIDRS to be the ingress range ${API_TRANSIT.ipRange}`,
+    );
+  return problems;
+}
 // Docker 기본 주소 pool(172.17~31.0.0/16, 192.168.0.0/16)과 AWS 기본 VPC(default VPC·Lightsail VPC 대역)를 덮는 범위. transit이
 // 여기와 겹치면 RDS·Lightsail 경로가 bridge로 잘못 가거나 다른 docker network와 부딪친다(D-AB11).
 export const TRANSIT_RESERVED_RANGES = Object.freeze(['172.16.0.0/12', '192.168.0.0/16']);
@@ -633,7 +655,7 @@ export function checkUserHostBundleCompose(config, expectedEnvironment, pins = {
   if (!api.healthcheck?.test?.some?.((part) => String(part).includes('healthcheck.sh')))
     problems.push('api: healthcheck does not run the readiness probe');
   const environment = api.environment ?? {};
-  problems.push(...apiForwardingTrustProblems(environment));
+  problems.push(...apiForwardingTrustProblems(environment), ...apiRealtimeProblems(environment));
   for (const [key, value] of Object.entries(expectedEnvironment ?? {})) {
     if (environment[key] !== value)
       problems.push(`api: env ${key} differs from the Lightsail example`);

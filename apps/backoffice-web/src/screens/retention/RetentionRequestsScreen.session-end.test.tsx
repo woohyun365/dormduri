@@ -310,6 +310,39 @@ describe('RetentionRequestsScreen after the session ended', () => {
   });
 });
 
+describe('RetentionRequestsScreen opening that succeeds after another choice', () => {
+  // The late answer draws the opened request as opened. Reading the page again is not needed for that, and after the end of
+  // the session it would replace the screen by the login page.
+  it.each([
+    ['within the session', () => {}],
+    [
+      'after the login ended in another window',
+      () => void window.dispatchEvent(new Event(SESSION_CLOSED_EVENT)),
+    ],
+    ['after the 8 hours', () => void vi.advanceTimersByTime(60_000)],
+  ])('reads nothing again %s', async (_, end) => {
+    const first = { ...approvedDisclosureRequest, id: crypto.randomUUID() };
+    const other = { ...identityDisclosureRequest, id: crypto.randomUUID() };
+    let answer = (_: Response) => {};
+    fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const requests = [first, other];
+    const { rerender } = render(view(first, 60_000, requests));
+    await openOnce();
+    rerender(view(other, 60_000, requests));
+    act(end);
+    await act(async () =>
+      answer(respond(200, { ...chatDisclosure, requestId: first.id, openedAt: RETENTION_NOW })),
+    );
+    await settle();
+
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(result()).toBeNull();
+    expect(document.body).not.toHaveTextContent(SECRET);
+    const [row] = within(screen.getByRole('list', { name: '요청 목록' })).getAllByRole('button');
+    expect(row).toHaveTextContent('열람함');
+  });
+});
+
 describe('RetentionRequestsScreen opening that fails after another choice', () => {
   // The browser of these requests is the one the opened request came from, so the ids are not those opened above.
   const first = { ...approvedDisclosureRequest, id: '9a3b2c1d-0000-4000-8000-0000000000e1' };

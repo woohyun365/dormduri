@@ -41,6 +41,7 @@ const TAGS = {
   '@repo/retention-data-access': ['scope:retention', 'type:data-access-api'],
   '@repo/safety-contract': ['scope:safety', 'type:contract'],
   '@repo/safety-util': ['scope:safety', 'type:util'],
+  '@repo/safety-data-access': ['scope:safety', 'type:data-access-api'],
   '@repo/notifications-contract': ['scope:notifications', 'type:contract'],
   '@repo/notifications-data-access': ['scope:notifications', 'type:data-access-api'],
   '@repo/support-data-access': ['scope:support', 'type:data-access-api'],
@@ -94,6 +95,12 @@ const WORKSPACE_EDGES = [
   ['api', '@repo/safety-contract'],
   ['web', '@repo/safety-contract'],
   ['api', '@repo/safety-util'],
+  ['@repo/safety-data-access', '@repo/eslint-config'],
+  ['@repo/safety-data-access', '@repo/database'],
+  ['@repo/safety-data-access', '@repo/safety-util'],
+  ['@repo/safety-data-access', '@repo/tsconfig', 'implicit'],
+  ['backoffice-api', '@repo/safety-util'],
+  ['backoffice-api', '@repo/safety-data-access'],
   ['web', '@repo/notifications-contract'],
   ['@repo/notifications-contract', '@repo/eslint-config'],
   ['@repo/notifications-contract', '@repo/tsconfig', 'implicit'],
@@ -211,6 +218,9 @@ const MANIFESTS = {
   },
   '@repo/safety-contract': { dependencies: { zod: '^4' } },
   '@repo/safety-util': { dependencies: { '@repo/safety-contract': 'workspace:*' } },
+  '@repo/safety-data-access': {
+    dependencies: { '@repo/database': 'workspace:*', '@repo/safety-util': 'workspace:*' },
+  },
   '@repo/notifications-contract': { dependencies: { zod: '^4' } },
   '@repo/notifications-data-access': {
     dependencies: {
@@ -463,6 +473,33 @@ test('the moderation libraries stay in their domain, and only the API apps may u
       '@repo/moderation-data-access [type:data-access-api] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
       '@repo/moderation-util [type:util] may not depend on @repo/database [scope:shared,type:data-access-api] (static)',
       'web [type:app-web] may not depend on @repo/moderation-data-access [scope:moderation,type:data-access-api] (static)',
+    ],
+  );
+});
+
+// The safety data access holds the sanction ledger writes of the operators. The user API reads that ledger with its own
+// queries, so the edge is allowed for both API apps by tag, and the library reaches neither the account nor the retention
+// domain: the app joins them in its transaction.
+test('the safety data access stays in its domain, and no Web app may use it', () => {
+  assert.deepEqual(
+    tagBoundaryViolations(
+      graph({
+        edges: [
+          ...WORKSPACE_EDGES,
+          ['@repo/safety-util', '@repo/database'],
+          ['@repo/safety-data-access', '@repo/account-data-access'],
+          ['@repo/safety-data-access', '@repo/retention-data-access'],
+          ['web', '@repo/safety-data-access'],
+        ],
+      }),
+    ),
+    [
+      '@repo/safety-data-access [scope:safety] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
+      '@repo/safety-data-access [scope:safety] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
+      '@repo/safety-data-access [type:data-access-api] may not depend on @repo/account-data-access [scope:account,type:data-access-api] (static)',
+      '@repo/safety-data-access [type:data-access-api] may not depend on @repo/retention-data-access [scope:retention,type:data-access-api] (static)',
+      '@repo/safety-util [type:util] may not depend on @repo/database [scope:shared,type:data-access-api] (static)',
+      'web [type:app-web] may not depend on @repo/safety-data-access [scope:safety,type:data-access-api] (static)',
     ],
   );
 });

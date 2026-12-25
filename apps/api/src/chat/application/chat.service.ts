@@ -13,7 +13,7 @@ import type {
   UpdateChatReadMarkerRequest,
 } from '@repo/shared/chat';
 import type { Prisma } from '@repo/database/client';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import {
   CHAT_THREAD_NOTIFICATION_WRITER,

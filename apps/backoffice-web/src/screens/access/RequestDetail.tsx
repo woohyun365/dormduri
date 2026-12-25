@@ -99,7 +99,7 @@ export function RequestDetail({
         ))}
       </dl>
       {request.status === 'PENDING' && (canApprove || canCancel) ? (
-        <div className="flex flex-col gap-3 border-t border-stroke-subtle bg-layer-muted px-card py-4">
+        <div className="flex flex-col gap-3 rounded-b-card border-t border-stroke-subtle bg-layer-muted px-card py-4">
           {canApprove ? (
             <DecisionForm
               label={`요청 ${shortId(request.id)} 결정`}

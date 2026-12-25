@@ -18,10 +18,12 @@ import {
   assertRealtimeListenChannel,
   realtimeListenChannelName,
 } from './realtime-listen-channel-names.js';
-import type {
-  RealtimeListenHandlers,
-  RealtimeListenPort,
-  RealtimeListenSubscription,
+import {
+  type RealtimeListenHandlers,
+  type RealtimeListenPort,
+  type RealtimeListenSessionOwner,
+  type RealtimeListenSessionPort,
+  type RealtimeListenSubscription,
 } from './realtime-listen.port.js';
 
 export { realtimeListenChannelName } from './realtime-listen-channel-names.js';
@@ -31,7 +33,7 @@ type DatabaseSettings = ConfigType<typeof databaseConfig>;
 /** The part of `pg.Client` the LISTEN connection uses; a unit test passes a fake. */
 export interface RealtimeListenClient {
   connect(): Promise<unknown>;
-  query(text: string): Promise<unknown>;
+  query(text: string, values?: unknown[]): Promise<unknown>;
   end(): Promise<unknown>;
   on(event: 'notification', listener: (message: Notification) => void): unknown;
   on(event: 'error', listener: (error: Error) => void): unknown;
@@ -52,6 +54,16 @@ export const REALTIME_LISTEN_RECONNECT_MAX_DELAY_MS = 30_000;
  */
 export const REALTIME_LISTEN_PING_INTERVAL_MS = 30_000;
 export const REALTIME_LISTEN_PING_TIMEOUT_MS = 10_000;
+/**
+ * The server side of the same silent loss: PostgreSQL keeps the session, and the background job lock it carries, until
+ * it notices. These make it end the session after about 30 seconds instead of the system default of hours.
+ */
+export const REALTIME_LISTEN_SERVER_KEEPALIVE_OPTIONS = [
+  '-c tcp_keepalives_idle=15',
+  '-c tcp_keepalives_interval=5',
+  '-c tcp_keepalives_count=3',
+  '-c tcp_user_timeout=30000',
+].join(' ');
 
 export class RealtimeListenPingTimeoutError extends Error {
   constructor() {
@@ -73,15 +85,17 @@ function errorType(error: unknown) {
  * role, outside the runtime pool. It routes each notification to the subscribers of its channel, and after an
  * `error` or `end` it reconnects with backoff, listens every channel again and calls `onReconnected`; the
  * connected gauge is 0 while it is down. A periodic ping finds a connection whose peer went away silently. It starts after the Prisma clients connect and stops before they disconnect.
+ * The session owner gets each new session last, so a slow answer never delays the channels.
  */
 @Injectable()
 export class RealtimeListenConnectionService
-  implements RealtimeListenPort, OnApplicationBootstrap, OnModuleDestroy
+  implements RealtimeListenPort, RealtimeListenSessionPort, OnApplicationBootstrap, OnModuleDestroy
 {
   private readonly logger = new Logger('RealtimeListen');
   private readonly subscribers = new Map<string, Set<Subscriber>>();
   private readonly createClient: RealtimeListenClientFactory;
   private client: RealtimeListenClient | null = null;
+  private sessionOwner: RealtimeListenSessionOwner | null = null;
   private connecting = false;
   private connectedOnce = false;
   private stopped = false;
@@ -98,6 +112,10 @@ export class RealtimeListenConnectionService
     createClient?: RealtimeListenClientFactory,
   ) {
     this.createClient = createClient ?? ((config) => new Client(config));
+  }
+
+  bindSessionOwner(owner: RealtimeListenSessionOwner): void {
+    this.sessionOwner = owner;
   }
 
   channelName(base: string): string {
@@ -137,6 +155,7 @@ export class RealtimeListenConnectionService
     const client = this.client;
     this.client = null;
     if (!client) return;
+    this.sessionOwner?.sessionLost();
     this.metrics.recordListenConnectionState(false);
     client.removeAllListeners('end');
     client.removeAllListeners('notification');
@@ -175,7 +194,7 @@ export class RealtimeListenConnectionService
       connectionString: stripPrismaConnectionOptions(this.settings.runtimeDatabaseUrl),
       connectionTimeoutMillis: this.settings.adapterConnectionTimeoutMs,
       application_name: `${this.settings.applicationName}${REALTIME_LISTEN_APPLICATION_NAME_SUFFIX}`,
-      options: buildPrismaSessionOptions(this.settings.runtimeSchema),
+      options: `${buildPrismaSessionOptions(this.settings.runtimeSchema)} ${REALTIME_LISTEN_SERVER_KEEPALIVE_OPTIONS}`,
       keepAlive: true,
     });
     // An `error` with no listener would end the process; every error becomes a reconnect.
@@ -215,6 +234,8 @@ export class RealtimeListenConnectionService
     } finally {
       this.connecting = false;
     }
+    // After `connecting` is off: a session lost while the owner uses it reconnects as usual.
+    if (this.client === client) await this.sessionOwner?.sessionOpened(client);
   }
 
   private handleConnectionLost(client: RealtimeListenClient, error: Error | null) {
@@ -222,6 +243,7 @@ export class RealtimeListenConnectionService
     if (client !== this.client) return;
     this.client = null;
     this.stopPing();
+    this.sessionOwner?.sessionLost();
     this.metrics.recordListenConnectionState(false);
     this.metrics.recordListenConnectionLost();
     this.logger.warn(

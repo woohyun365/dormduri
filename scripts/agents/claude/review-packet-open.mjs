@@ -24,13 +24,20 @@
 //   <taskId>.<reviewId>.<issued ms>.<expires ms|never>   a reviewer task of this checkout and its packet
 //   <taskId>.none                                        a task that reviews no packet of this checkout
 //   <taskId>.<reviewId>.closed.<written ns>              the task the packet's closing record of that write time names
+//   <taskId>.subject.<subject taskId|none>.<written ns>  the subject the task record of that write time reviews; the
+//                                                        registry could read that record
 // Registration writes the names after the task record and fills the ones older records lack (noteReviewTasks), and
 // settlement writes the closed name after the closing record (noteReviewClosed). A name that cannot be written is left
 // out, never an error of the registration or settlement. A task without a name is read as before, so a missing or broken
 // index only costs reads. The folder may be deleted: the next registration makes and fills it again.
 //
+// The completion of a reviewed task passes over the tasks the subject names give to other subjects
+// (tasksOfOtherSubjects). This check reads the open packets only as well, and believes a task's names only beside its
+// subject name: a record that changed since may not be readable any more, which blocks. `--all` reads every record and
+// manifest and lists the packets that are not open too, with their counts.
+//
 // Usage: node scripts/agents/claude/review-packet-open.mjs --paths <path>[,<path>...] [--paths ...] [--root <repo>]
-//          [--now <ISO time>] [--json]
+//          [--now <ISO time>] [--all] [--json]
 // An unreadable registry task record may be the basis task of any packet, so it blocks too (summary `blocking`).
 // Exit 0 = nothing blocks, 1 = an open packet binds a path (open or open-unreadable-inputs) or a registry task record
 // cannot be read, 2 = input error
@@ -59,7 +66,7 @@ import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 class InputError extends Error {}
 
 const USAGE =
-  'usage: review-packet-open --paths <path>[,<path>...] [--paths ...] [--root <repo>] [--now <ISO time>] [--json]';
+  'usage: review-packet-open --paths <path>[,<path>...] [--paths ...] [--root <repo>] [--now <ISO time>] [--all] [--json]';
 // The same packet line and packet id shapes the review ledger source reads.
 const PACKET_LINE = /^KNU_REVIEW_PACKET_FILE:\s*\S*?([a-z0-9]{8}-[a-f0-9]{8})\.json\s/gmu;
 const PACKET_ID = /^review-([a-z0-9]{8}-[a-f0-9]{8})$/u;
@@ -71,6 +78,8 @@ const TASK_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 // Up to fourteen digits of milliseconds are a four-digit year, which sorts as text.
 const INDEX_NAME =
   /^(?<taskId>[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.(?:none|(?<reviewId>[a-z0-9]{8}-[a-f0-9]{8})\.(?:closed\.(?<written>\d{1,20})|(?<issued>\d{1,14})\.(?<expires>\d{1,14}|never)))$/u;
+const SUBJECT_NAME =
+  /^(?<taskId>[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.subject\.(?<subject>none|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\.(?<written>\d{1,20})$/u;
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
@@ -237,10 +246,15 @@ const stateDirectories = (root) => ({
 const indexDirectory = (root, registry) =>
   join(registry, REVIEW_INDEX, createHash('sha256').update(root).digest('hex').slice(0, 16));
 
-// The names of the review index: per task the packets it reviews, and per packet its closed names. Without a readable
-// folder there are none.
+// The names of the review index: per task the packets it reviews and its subject names, and per packet its closed names.
+// Without a readable folder there are none.
 function readIndex(root, registry) {
-  const index = { directory: indexDirectory(root, registry), tasks: new Map(), closed: new Map() };
+  const index = {
+    directory: indexDirectory(root, registry),
+    tasks: new Map(),
+    subjects: new Map(),
+    closed: new Map(),
+  };
   let names;
   try {
     names = readdirSync(index.directory);
@@ -248,6 +262,11 @@ function readIndex(root, registry) {
     return index;
   }
   for (const name of names) {
+    const subject = SUBJECT_NAME.exec(name)?.groups;
+    if (subject) {
+      collect(index.subjects, subject.taskId, { ...subject, name });
+      continue;
+    }
     const { taskId, reviewId, written, issued, expires } = INDEX_NAME.exec(name)?.groups ?? {};
     if (taskId === undefined) continue;
     if (written !== undefined) {
@@ -265,18 +284,54 @@ function readIndex(root, registry) {
   return index;
 }
 
+// When a task record was last written, or null without one. A link is none: the registry refuses it.
+function recordTime(registry, taskId) {
+  const entry = (...names) =>
+    lstatSync(join(registry, taskId, ...names), { bigint: true, throwIfNoEntry: false });
+  const record = entry()?.isDirectory() ? entry('task.json') : undefined;
+  return record?.isFile() ? String(record.mtimeNs) : null;
+}
+
+// The subject the task's record reviews by its name in the index (`none` for no review of a task), or undefined when no
+// name stands for the record as it is now.
+function namedSubject({ subjects }, registry, taskId) {
+  const names = subjects.get(taskId);
+  if (names === undefined) return undefined;
+  const written = recordTime(registry, taskId);
+  return names.find((name) => name.written === written)?.subject;
+}
+
+// The tasks whose names say they review another subject, or none. The completion of a reviewed task reads the others.
+export function tasksOfOtherSubjects(root, subjectTaskId) {
+  try {
+    const { registry } = stateDirectories(root);
+    const index = readIndex(root, registry);
+    return new Set(
+      [...index.subjects.keys()].filter(
+        (taskId) => ![undefined, subjectTaskId].includes(namedSubject(index, registry, taskId)),
+      ),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
 // The packets the index and the marker files leave open, in name order, each with its reviewer tasks. Only a task without
-// a name has its record read. A packet is passed over when its basis task is gone, closed it, completed it without an open
-// record or can no longer be called.
-function packetsLeftOpen({ root, packets, registry, now }) {
+// a name has its record read; with `readable` the name must stand beside its subject name, so that a record which cannot
+// be read is counted. A packet is passed over when its basis task is gone, closed it, completed it without an open record
+// or can no longer be called.
+function packetsLeftOpen({ root, packets, registry, now, readable = false }) {
   // The names are listed first: a task registered in between is then read, not missed.
   const index = readIndex(root, registry);
   const byReview = new Map();
+  let unreadableTasks = 0;
   for (const taskId of taskDirectories(registry)) {
-    let reviews = index.tasks.get(taskId);
+    const believed = !readable || namedSubject(index, registry, taskId) !== undefined;
+    let reviews = believed ? index.tasks.get(taskId) : undefined;
     const read = reviews === undefined;
     if (read) {
       const record = reviewsOf(root, registry, taskId);
+      if (record?.unreadable) unreadableTasks += 1;
       reviews = [...(record?.reviewIds ?? [])].map((reviewId) => ({ ...record, reviewId }));
     } else if (reviews.length && !hasRecord(registry, taskId)) continue;
     for (const review of reviews)
@@ -289,7 +344,7 @@ function packetsLeftOpen({ root, packets, registry, now }) {
       (closed) => closed.taskId === basis.taskId && closed.written === written,
     );
   };
-  return packetIds(packets)
+  const open = packetIds(packets)
     .map((reviewId) => ({ reviewId, tasks: byReview.get(reviewId) ?? [] }))
     .filter(({ reviewId, tasks }) => {
       const basis = basisTask(tasks);
@@ -300,30 +355,67 @@ function packetsLeftOpen({ root, packets, registry, now }) {
         (basis.expired && !basis.launched)
       );
     });
+  return { open, unreadableTasks };
+}
+
+// The keys an inputs manifest binds, or null when it cannot be read.
+function manifestKeys(packets, reviewId) {
+  try {
+    return boundKeys(readJson(join(packets, `${reviewId}${INPUTS}`)));
+  } catch {
+    return null;
+  }
+}
+
+const pathsBound = (keys, paths) =>
+  keys && paths.filter((path) => [...keys].some((key) => binds(key, path)));
+
+// What the check lists of a packet: `boundPaths` is null when its manifest cannot be read.
+const packetRow = (reviewId, boundPaths, status, basis, tasks) => ({
+  reviewId,
+  state: boundPaths ? status.state : 'open-unreadable-inputs',
+  boundPaths,
+  openRecord: status.openRecord,
+  settledBy: status.settledBy,
+  ...(status.confirmPending ? { confirmPending: true } : {}),
+  basisTask: basis && {
+    taskId: basis.taskId,
+    issuedAt: basis.issuedAt,
+    launched: basis.launched,
+    completed: basis.completed,
+    expired: basis.expired,
+  },
+  tasks: tasks.length,
+  invalidTasks: tasks.filter((task) => task.invalid).length,
+});
+
+// The row of a packet packetsLeftOpen gave, or null when it binds none of the paths or is not open. The index only says
+// which packets to look at: this judges one by its task records and packetState, as the full check does.
+function openRow({ root, packets, registry, now }, { reviewId, tasks }, paths) {
+  const boundPaths = pathsBound(manifestKeys(packets, reviewId), paths);
+  if (boundPaths?.length === 0) return null;
+  const recorded = tasks.flatMap((task) => {
+    if (task.read) return [task];
+    const record = reviewsOf(root, registry, task.taskId);
+    return record?.reviewIds.has(reviewId) ? [taskState(registry, task.taskId, record, now)] : [];
+  });
+  const basis = basisTask(recorded);
+  const status = packetState(packets, reviewId, basis);
+  return status.state === 'open' ? packetRow(reviewId, boundPaths, status, basis, recorded) : null;
 }
 
 // The open packet that binds a path of this checkout, first by name, or null: its review id, its basis task and whether
-// its inputs manifest could be read. The index only says which packets to look at. One that binds the path is judged by
-// its task records and packetState, as checkOpenPackets judges it. A PASS that waits for the Parent's confirmation does
-// not hold a write back.
+// its inputs manifest could be read. A PASS that waits for the Parent's confirmation does not hold a write back.
 export function openPacketBinding({ root, path, now = Date.now() }) {
-  const { packets, registry } = stateDirectories(root);
-  for (const { reviewId, tasks } of packetsLeftOpen({ root, packets, registry, now })) {
-    let readable = true;
-    try {
-      const keys = boundKeys(readJson(join(packets, `${reviewId}${INPUTS}`)));
-      if (![...keys].some((key) => binds(key, path))) continue;
-    } catch {
-      readable = false;
-    }
-    const recorded = tasks.flatMap((task) => {
-      if (task.read) return [task];
-      const record = reviewsOf(root, registry, task.taskId);
-      return record?.reviewIds.has(reviewId) ? [taskState(registry, task.taskId, record, now)] : [];
-    });
-    const basis = basisTask(recorded);
-    const { state, confirmPending } = packetState(packets, reviewId, basis);
-    if (state === 'open' && !confirmPending) return { reviewId, taskId: basis.taskId, readable };
+  const at = { root, ...stateDirectories(root), now };
+  for (const entry of packetsLeftOpen(at).open) {
+    const row = openRow(at, entry, [path]);
+    if (row && !row.confirmPending)
+      return {
+        reviewId: row.reviewId,
+        taskId: row.basisTask.taskId,
+        readable: row.boundPaths !== null,
+      };
   }
   return null;
 }
@@ -361,15 +453,35 @@ function taskName(taskId, { reviewIds, issuedAt, expiresAt }) {
   return INDEX_NAME.test(name) && new Date(issued).toISOString() === issuedAt ? name : null;
 }
 
+// Leaves one subject name of a task, the one of its record now (none for a record `subjectOf` cannot read). The time is
+// taken before the read, as for a closed name.
+function writeSubjectName(index, registry, taskId, subjectOf) {
+  if (namedSubject(index, registry, taskId) !== undefined) return;
+  const written = recordTime(registry, taskId);
+  let name = null;
+  try {
+    if (written !== null) name = `${taskId}.subject.${subjectOf(taskId) ?? 'none'}.${written}`;
+  } catch {
+    name = null;
+  }
+  for (const stale of index.subjects.get(taskId) ?? [])
+    rmSync(join(index.directory, stale.name), { force: true });
+  if (name !== null && SUBJECT_NAME.test(name)) writeName(index.directory, name);
+}
+
 // Names the tasks of the registry the index does not name yet (the task just registered, and records from before the
-// index or of code without it), then the closed packets it still counts as open. Named records are not read again. It
-// never fails: without a name the file guard reads the record.
-export function noteReviewTasks(root) {
+// index or of code without it), then the closed packets it still counts as open. Named records are not read again. The
+// registry gives `subjectOf`, which reads a task as its completion does: the subject task id, if any, and it throws for a
+// record the completion refuses. It never fails: without a name the file guard, the check and the completion read the
+// record.
+export function noteReviewTasks(root, { subjectOf } = {}) {
   try {
     const { packets, registry } = stateDirectories(root);
     const index = writableIndex(root, registry);
     for (const taskId of taskDirectories(registry)) {
-      if (!TASK_ID.test(taskId) || index.tasks.has(taskId)) continue;
+      if (!TASK_ID.test(taskId)) continue;
+      if (subjectOf) writeSubjectName(index, registry, taskId, subjectOf);
+      if (index.tasks.has(taskId)) continue;
       const record = reviewsOf(root, registry, taskId);
       const name = record === null || record.unreadable ? null : taskName(taskId, record);
       if (name === null) continue;
@@ -379,7 +491,7 @@ export function noteReviewTasks(root) {
     }
     const now = Date.now();
     const { closed, directory } = readIndex(root, registry);
-    for (const { reviewId } of packetsLeftOpen({ root, packets, registry, now }))
+    for (const { reviewId } of packetsLeftOpen({ root, packets, registry, now }).open)
       writeClosedName({ directory, closed }, packets, reviewId);
   } catch {
     // The task is registered; the file guard reads the records without a name.
@@ -397,14 +509,30 @@ export function noteReviewClosed(root, reviewId) {
 }
 
 // `packets` and `registry` name other directories of the same kinds: the move tool reads them at their place before
-// a move bundle (scripts/artifacts/workspace-move.mjs).
+// a move bundle (scripts/artifacts/workspace-move.mjs). Without `all` only the open packets are read and listed.
 export function checkOpenPackets({
   root,
   paths,
   now = Date.now(),
+  all = false,
   packets = stateDirectories(root).packets,
   registry = stateDirectories(root).registry,
 }) {
+  if (!all) {
+    const at = { root, packets, registry, now };
+    const { open, unreadableTasks } = packetsLeftOpen({ ...at, readable: true });
+    const rows = open.map((entry) => openRow(at, entry, paths)).filter((row) => row !== null);
+    return {
+      summary: {
+        packets: rows.length,
+        open: rows.length,
+        blocking: rows.length > 0 || unreadableTasks > 0,
+        unreadableInputs: rows.filter(({ boundPaths }) => boundPaths === null).length,
+        unreadableTasks,
+      },
+      packets: rows,
+    };
+  }
   const { byReview, counts } = reviewerTasks(root, registry, now);
   const listed = [];
   let unreadableInputs = 0;
@@ -412,34 +540,10 @@ export function checkOpenPackets({
     const tasks = byReview.get(reviewId) ?? [];
     const basis = basisTask(tasks);
     const status = packetState(packets, reviewId, basis);
-    let keys = null;
-    try {
-      keys = boundKeys(readJson(join(packets, `${reviewId}${INPUTS}`)));
-    } catch {
-      unreadableInputs += 1;
-    }
-    let boundPaths = null;
-    if (keys) {
-      boundPaths = paths.filter((path) => [...keys].some((key) => binds(key, path)));
-      if (boundPaths.length === 0) continue;
-    } else if (status.state !== 'open') continue;
-    listed.push({
-      reviewId,
-      state: keys ? status.state : 'open-unreadable-inputs',
-      boundPaths,
-      openRecord: status.openRecord,
-      settledBy: status.settledBy,
-      ...(status.confirmPending ? { confirmPending: true } : {}),
-      basisTask: basis && {
-        taskId: basis.taskId,
-        issuedAt: basis.issuedAt,
-        launched: basis.launched,
-        completed: basis.completed,
-        expired: basis.expired,
-      },
-      tasks: tasks.length,
-      invalidTasks: tasks.filter((task) => task.invalid).length,
-    });
+    const boundPaths = pathsBound(manifestKeys(packets, reviewId), paths);
+    if (boundPaths === null) unreadableInputs += 1;
+    if (boundPaths ? boundPaths.length === 0 : status.state !== 'open') continue;
+    listed.push(packetRow(reviewId, boundPaths, status, basis, tasks));
   }
   const count = (...states) => listed.filter(({ state }) => states.includes(state)).length;
   return {
@@ -477,6 +581,7 @@ function parseOptions(argv) {
         paths: { type: 'string', multiple: true },
         root: { type: 'string' },
         now: { type: 'string' },
+        all: { type: 'boolean' },
         json: { type: 'boolean' },
       },
     }).values;
@@ -519,7 +624,12 @@ export function main(argv, { cwd = process.cwd(), log = console.log, error = con
     const root = realpathSync(given);
     const now = values.now === undefined ? Date.now() : Date.parse(values.now);
     if (Number.isNaN(now)) throw new InputError(`--now ${values.now}: not an ISO time`);
-    const result = checkOpenPackets({ root, paths: repositoryPaths(root, values.paths), now });
+    const result = checkOpenPackets({
+      root,
+      paths: repositoryPaths(root, values.paths),
+      now,
+      all: values.all,
+    });
     log(values.json ? JSON.stringify(result, null, 2) : format(result));
     return result.summary.blocking ? 1 : 0;
   } catch (caught) {

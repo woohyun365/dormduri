@@ -18,7 +18,7 @@
     "storybook": "pnpm run ci:prepare && pnpm run ci:storybook",
     "storybook:build": "pnpm run ci:prepare && pnpm run ci:storybook:build",
     "typecheck:storybook": "pnpm run ci:prepare && pnpm run ci:typecheck:storybook",
-    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter @repo/moderation-util --filter @repo/account-contract --filter @repo/notifications-contract --filter @repo/shared build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter @repo/safety-contract --filter @repo/safety-util --filter @repo/moderation-util --filter @repo/account-contract --filter @repo/notifications-contract --filter @repo/shared build",
     "ci:check": "pnpm run ci:lint && pnpm run ci:typecheck && pnpm run ci:test && pnpm run ci:build",
     "ci:build": "node scripts/write-open-source-licenses.mjs && next build",
     "ci:lint": "eslint",

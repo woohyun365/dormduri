@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CreateBlockResponse } from '@repo/shared/social-safety/block';
-import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
 import { Prisma } from '@repo/database/client';
 import { PrismaService } from '../../../platform/database/prisma.service.js';
 import { BlockTargetPolicyEvaluator } from '../policies/block-target-policy.evaluator.js';

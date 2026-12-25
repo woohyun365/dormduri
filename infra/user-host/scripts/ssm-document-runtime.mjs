@@ -909,6 +909,242 @@ export const API_DEPLOY_PATH_CASES = Object.freeze([
   },
 ]);
 
+// API container를 바꾸는 순서(rollout.sh). events는 일어난 차례이고 글자의 뜻은 document-harness/api-rollout.sh 머리에 있다. 시작은
+// 묶음 2가 container 2로 도는 host다(previous는 묶음 1). kept는 옛 container가 멈추거나 다시 뜨지 않고 그대로인지, gap은 요청을
+// 받을 healthy API가 없던 때가 있었는지, files는 기록과 떠 있는 API가 쓰는 파일이 모두 남았는지다.
+const switching = (from, to) =>
+  `route:${from},start:${to},direct:${to},signal:${from},held:${to},route:${to},smoke:${to}`;
+const rolling = (from, to) => `${switching(from, to)},wait,stop:${from},rm:${from}`;
+// 무중단 전환이 끝난 host: 새 API 하나만 남고 보낼 곳 파일은 지워지며 요청이 끊긴 때가 없다.
+const rolledCase = (name, action, [current, previous], [from, to], extra = {}) => ({
+  name,
+  exit: 0,
+  result: `RESULT=succeeded action=${action}`,
+  current,
+  previous,
+  running: to,
+  exited: 'none',
+  served: to,
+  file: 'none',
+  gap: 'no',
+  files: 'yes',
+  secrets: 2,
+  apidirs: previous === 'none' ? 1 : 2,
+  steps: action === 'deploy' ? 'ran' : 'none',
+  order: 'rolling:none',
+  events: rolling(from, to),
+  ...extra,
+});
+// 실패했지만 옛 API(container 2)가 그대로 요청을 받는다.
+const keptCase = (name, reason, events, extra = {}) => ({
+  name,
+  exit: 1,
+  result: `RESULT=failed action=deploy reason=${reason}`,
+  current: '2',
+  previous: '1',
+  running: '2',
+  exited: 'none',
+  served: '2',
+  file: 'none',
+  kept: 'yes',
+  gap: 'no',
+  files: 'yes',
+  secrets: 2,
+  apidirs: 2,
+  order: 'rolling:none',
+  events,
+  ...extra,
+});
+// 옛 순서: 지금 API를 지운 뒤 새 API를 띄우므로 container 번호는 1이고 요청이 끊긴다.
+const stopFirstCase = (name, reason, [current, previous], events, extra = {}) => ({
+  name,
+  exit: 0,
+  result: 'RESULT=succeeded action=deploy',
+  current,
+  previous,
+  running: '1',
+  exited: 'none',
+  served: '1',
+  file: 'none',
+  gap: 'yes',
+  files: 'yes',
+  order: `stop-first:${reason}`,
+  events,
+  ...extra,
+});
+const maintenanceCase = (name, [current, previous], events) => ({
+  name,
+  exit: 0,
+  result: 'RESULT=succeeded action=maintenance',
+  current,
+  previous,
+  running: 'none',
+  exited: 'none',
+  served: 'none',
+  file: 'none',
+  files: 'yes',
+  steps: 'none',
+  events,
+});
+// 보낼 곳을 확인하지 못하면 둘 다 남긴다. 다음 배포는 기록의 API로 확인한 뒤 남은 것을 지우고 전환한다.
+const unconfirmedCases = (slug, { pinned, switched, back, served, settled }) => {
+  const both = { running: '2+3', served, file: '3', secrets: 3, apidirs: 3 };
+  return [
+    keptCase(`pin-${slug}-fails`, 'ingress-route', pinned),
+    keptCase(`switch-${slug}-fails`, 'rolled-back-to-current', switched),
+    keptCase(`switch-back-${slug}-fails`, 'ingress-route', back, both),
+    keptCase(`settle-${slug}-fails`, 'ingress-route', settled, {
+      ...both,
+      steps: 'none',
+      order: 'none',
+    }),
+    rolledCase(`deploy-after-unconfirmed-${slug}`, 'deploy', ['4', '2'], ['2', '3'], {
+      events: `route:2,stop:3,rm:3,${rolling('2', '3')}`,
+    }),
+  ];
+};
+const handedOver = 'route:2,start:3,direct:3,signal:2,held:3';
+const removedNew = 'stop:3,rm:3';
+// 끊긴 배포: `[자리, 기록의 [current, previous], 정리 events, 정리 뒤 전환의 [옛, 새] 번호, maintenance events]`.
+const interruptedCases = [
+  ['before-reload', ['2', '1'], 'route:2,stop:3,rm:3', ['2', '3'], 'stop:2,stop:3,rm:2,rm:3'],
+  ['after-record', ['3', '2'], 'route:3,stop:2,rm:2', ['3', '4'], 'stop:2,stop:3,rm:2,rm:3'],
+  ['old-stopped', ['3', '2'], 'route:3,rm:2', ['3', '4'], 'stop:3,rm:2,rm:3'],
+  ['in-rollback', ['2', '1'], 'route:2,stop:3,rm:3', ['2', '3'], 'stop:2,stop:3,rm:2,rm:3'],
+].flatMap(([point, [current, previous], settled, [from, to], stopped]) => {
+  const events = `${settled},${rolling(from, to)}`;
+  return [
+    rolledCase(`${point}-then-rollback`, 'rollback', [previous, 'none'], [from, to], { events }),
+    rolledCase(`${point}-then-deploy`, 'deploy', ['4', current], [from, to], { events }),
+    maintenanceCase(`${point}-then-maintenance`, [current, previous], `route:api,${stopped}`),
+  ];
+});
+export const API_ROLLOUT_CASES = Object.freeze([
+  stopFirstCase('first-deploy', 'no-recorded-api', ['1', 'none'], 'route:api,start:1,smoke:1'),
+  rolledCase('rolling-deploy', 'deploy', ['2', '1'], ['1', '2']),
+  rolledCase('rolling-rollback', 'rollback', ['1', 'none'], ['2', '3']),
+  // 앞 판 document가 배포한 host(표지 있는 API가 돌고 보낼 곳 디렉터리는 없음)에서의 첫 전환과 그 묶음으로의 되돌리기.
+  rolledCase('first-switch-on-earlier-host', 'deploy', ['2', '1'], ['1', '2']),
+  rolledCase('rollback-to-earlier-host-bundle', 'rollback', ['1', 'none'], ['2', '3']),
+  // 같은 묶음을 다시 배포해도 새 container로 바꾼다(운영 첫 전환 확인이 이 길이다).
+  rolledCase('same-bundle-again', 'deploy', ['2', '1'], ['2', '3']),
+  maintenanceCase('maintenance', ['2', '1'], 'route:api,stop:2,rm:2'),
+  stopFirstCase(
+    'deploy-after-maintenance',
+    'no-recorded-api',
+    ['3', '2'],
+    'route:api,start:1,smoke:1',
+  ),
+  ...unconfirmedCases('config-test', {
+    pinned: 'none',
+    switched: `${handedOver},route:2,${removedNew}`,
+    back: switching('2', '3'),
+    served: '3',
+    settled: 'none',
+  }),
+  ...unconfirmedCases('confirm', {
+    pinned: 'route:2',
+    switched: `${handedOver},route:3,route:2,${removedNew}`,
+    back: `${switching('2', '3')},route:2`,
+    served: '2',
+    settled: 'route:2',
+  }),
+  keptCase('ingress-down', 'ingress-route', 'none'),
+  keptCase('start-fails', 'rolled-back-to-current', `route:2,start:3,${removedNew}`),
+  keptCase(
+    'direct-smoke-fails',
+    'rolled-back-to-current',
+    `route:2,start:3,${'direct:3,'.repeat(15)}${removedNew}`,
+  ),
+  // 작업을 넘기지 못하면 보낼 곳은 새 API로 바뀌지 않는다.
+  keptCase(
+    'hand-over-fails',
+    'rolled-back-to-current',
+    `route:2,start:3,direct:3,signal:2,${removedNew}`,
+  ),
+  keptCase(
+    'host-smoke-fails',
+    'rolled-back-to-current',
+    `${switching('2', '3')},route:2,${removedNew}`,
+  ),
+  keptCase(
+    'rollback-start-fails',
+    'rollback-failed-kept-current',
+    `route:2,start:3,${removedNew}`,
+    { result: 'RESULT=failed action=rollback reason=rollback-failed-kept-current', steps: 'none' },
+  ),
+  rolledCase('rollback-after-failed-rollback', 'rollback', ['1', 'none'], ['2', '3']),
+  // 옛 API를 지우지 못한 배포는 성공이고(경고), 다음 배포가 지운다.
+  rolledCase('old-api-left', 'deploy', ['3', '2'], ['2', '3'], {
+    exited: '2',
+    events: `${switching('2', '3')},wait,stop:2`,
+  }),
+  rolledCase('deploy-after-old-api-left', 'deploy', ['4', '3'], ['3', '4'], {
+    events: `route:3,rm:2,${rolling('3', '4')}`,
+  }),
+  // 옛 순서: 보낼 곳을 기본값으로 돌린 것이 확인된 뒤에만 지금 API를 멈춘다. 다음 배포의 새 API로도 요청이 간다.
+  ...[
+    ['new-without-job-lock', ['3', '2'], '2'],
+    ['current-without-job-lock', ['4', '3'], '1'],
+    ['current-not-healthy', ['3', '2'], '2'],
+    ['low-memory', ['3', '2'], '2'],
+  ].map(([reason, bundles, old]) =>
+    stopFirstCase(reason, reason, bundles, `route:api,stop:${old},rm:${old},start:1,smoke:1`),
+  ),
+  rolledCase('rollback-after-stop-first', 'rollback', ['2', 'none'], ['1', '2']),
+  stopFirstCase(
+    'ingress-without-route',
+    'ingress-without-route',
+    ['3', '2'],
+    'stop:2,rm:2,start:1,smoke:1',
+  ),
+  ...[
+    ['stop-first-config-test-fails', 'none'],
+    ['stop-first-confirm-fails', 'route:api'],
+  ].map(([name, events]) =>
+    keptCase(name, 'ingress-route', events, { order: 'stop-first:new-without-job-lock' }),
+  ),
+  stopFirstCase(
+    'stop-first-start-fails',
+    'new-without-job-lock',
+    ['2', '1'],
+    'route:api,stop:2,rm:2,start:1,stop:1,rm:1,start:1,smoke:1',
+    { exit: 1, result: 'RESULT=failed action=deploy reason=rolled-back-to-current' },
+  ),
+  stopFirstCase(
+    'stop-first-both-fail',
+    'new-without-job-lock',
+    ['2', '1'],
+    'route:api,stop:1,rm:1,start:1,stop:1,rm:1,start:1,stop:1,rm:1',
+    {
+      exit: 1,
+      result: 'RESULT=failed action=deploy reason=entered-maintenance',
+      running: 'none',
+      served: 'none',
+    },
+  ),
+  // maintenance는 보낼 곳을 돌리지 못해도 API를 멈춘다(경고만).
+  maintenanceCase('maintenance-config-test-fails', ['2', '1'], 'stop:2,rm:2'),
+  maintenanceCase('maintenance-confirm-fails', ['2', '1'], 'route:api,stop:2,rm:2'),
+  ...interruptedCases,
+  stopFirstCase(
+    'interrupted-ingress-without-route',
+    'ingress-without-route',
+    ['4', '2'],
+    'stop:3,rm:3,stop:2,rm:2,start:1,smoke:1',
+  ),
+  stopFirstCase(
+    'interrupted-without-recorded-api',
+    'no-recorded-api',
+    ['4', '2'],
+    'route:api,stop:3,rm:3,start:1,smoke:1',
+  ),
+  // compose run으로 뜬 one-off(container 3)는 세지도 지우지도 않는다.
+  rolledCase('one-off-left', 'deploy', ['3', '2'], ['2', '4'], { running: '3+4' }),
+  // 작업 잠금 표지가 없는 API에 SIGUSR2를 보내거나 docker kill을 쓰지 않는다.
+  { name: 'no-kill', exit: 0, killed: 'no', result: 'none' },
+]);
+
 // SES 발신 credential 갱신 document(Owner만 보냄). 첫 실행의 갱신 실패는 파일·timer 없이 멈추고, 설치는 credential 파일(0400·10001,
 // credential_process JSON)·디렉터리(0500·10001)·갱신 script(0700)·unit 둘·timer를 남기며, 그 뒤 갱신 실패는 지금 파일을 그대로 둔다.
 const sesCase = (name, exit, result, fields) => ({ name, exit, result, ...fields });
@@ -996,6 +1232,7 @@ export const judgeGuardOutput = (output) => judgeCases(output, DOCUMENT_GUARD_CA
 export const judgeDeployPathOutput = (output) => judgeCases(output, DEPLOY_PATH_CASES);
 export const judgeApiGuardOutput = (output) => judgeCases(output, API_GUARD_CASES);
 export const judgeApiDeployPathOutput = (output) => judgeCases(output, API_DEPLOY_PATH_CASES);
+export const judgeApiRolloutOutput = (output) => judgeCases(output, API_ROLLOUT_CASES);
 export const judgeSyntheticAccountOutput = (output) => judgeCases(output, SYNTHETIC_ACCOUNT_CASES);
 export const judgeSesCredentialsOutput = (output) => judgeCases(output, SES_CREDENTIALS_CASES);
 export const judgeHostToolsOutput = (output) => judgeCases(output, HOST_TOOLS_CASES);
@@ -1133,6 +1370,10 @@ export function runApiDeployPathChecks({ repoRoot, image }) {
   return runHarness({ repoRoot, image, ...apiHarness('api-deploy.sh', judgeApiDeployPathOutput) });
 }
 
+export function runApiRolloutChecks({ repoRoot, image }) {
+  return runHarness({ repoRoot, image, ...apiHarness('api-rollout.sh', judgeApiRolloutOutput) });
+}
+
 // 모든 검사를 한 harness image로 돌린다. image는 끝나면 지운다.
 export function runAllDocumentChecks({ repoRoot, baseImage }) {
   const image = buildHarnessImage(baseImage);
@@ -1142,6 +1383,7 @@ export function runAllDocumentChecks({ repoRoot, baseImage }) {
       ['user-host-document-deploy-paths', runDeployPathChecks],
       ['user-host-api-document-guards', runApiDocumentGuardChecks],
       ['user-host-api-document-deploy-paths', runApiDeployPathChecks],
+      ['user-host-api-document-rollout', runApiRolloutChecks],
       ['user-host-synthetic-account-document', runSyntheticAccountChecks],
       ['user-host-ses-credentials-document', runSesCredentialsChecks],
       ['user-host-host-tools-document', runHostToolsChecks],

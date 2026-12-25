@@ -4,7 +4,7 @@ import type {
   RoommateSearchResponse,
   RoommateSearchScope,
 } from '@repo/shared/roommate-search/contract';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import type {
   ChatThreadSearchMetadata,
   ChatThreadSearchMetadataReaderPort,
@@ -23,13 +23,13 @@ import {
   recordDomainMetricSafely,
   type DomainMetricsPort,
 } from '../../platform/observability/metrics/domain-metrics.port.js';
-import type { BlockVisibilityReaderPort } from '../../social-safety/blocks/application/ports/block-visibility-reader.port.js';
-import type { BookmarkSearchMetadataReaderPort } from '../../social-safety/bookmarks/application/ports/bookmark-search-metadata-reader.port.js';
+import type { BlockVisibilityReaderPort } from '../../public-profiles/ports/block-visibility-reader.port.js';
+import type { BookmarkSearchMetadataReaderPort } from '../../bookmarks/application/ports/bookmark-search-metadata-reader.port.js';
 import type {
   ProfilePublicTargetReaderPort,
   ResolvedVisibleProfileEntry,
   VisibleProfileViewerContext,
-} from '../../members/profiles/profile-public-target-reader.port.js';
+} from '../../public-profiles/contracts/profile-public-target-reader.port.js';
 import { createRoommateSearchCandidateQuery } from '../candidates/roommate-search-candidate.query.js';
 import { filterRoommateSearchDiscoveryEntries } from '../filters/roommate-search-discovery-filter.policy.js';
 import {

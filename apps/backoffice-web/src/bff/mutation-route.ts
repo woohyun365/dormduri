@@ -39,8 +39,11 @@ export interface BffSuccess {
 export interface BffMutationSpec<TBody, TUpstream> {
   /** Upstream path, built from the route's path ids when it has any. */
   readonly upstream: string | ((params: Readonly<Record<string, string>>) => string);
-  /** The upstream method; the browser always posts to the BFF (a legal draft save is a PUT upstream). */
-  readonly upstreamMethod?: 'POST' | 'PUT';
+  /**
+   * The upstream method; the browser always posts to the BFF (a legal draft save is a PUT upstream). `GET` is a read a
+   * screen asks for later; its flat body goes as the query.
+   */
+  readonly upstreamMethod?: 'POST' | 'PUT' | 'GET';
   readonly params?: readonly string[];
   /** `word` also takes ids that are not UUIDs (the first FAQ articles); the default is `uuid`. */
   readonly idShape?: 'uuid' | 'word';
@@ -179,11 +182,14 @@ export function bffMutation<TBody, TUpstream>(spec: BffMutationSpec<TBody, TUpst
       body = read.value;
     }
 
+    const method = spec.upstreamMethod ?? 'POST';
     const result = await callBackofficeApi({
-      method: spec.upstreamMethod ?? 'POST',
+      method,
       path: typeof spec.upstream === 'function' ? spec.upstream(ids) : spec.upstream,
       token: spec.access === 'session' ? token : undefined,
-      body,
+      ...(method === 'GET'
+        ? { query: new URLSearchParams(body as Record<string, string> | undefined) }
+        : { body }),
       responseSchema: spec.response,
     });
 

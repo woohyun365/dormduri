@@ -76,6 +76,65 @@ describe('runRetentionRequestTask', () => {
     expect(onFailure).toHaveBeenCalledExactlyOnceWith('bad', failure);
   });
 
+  it('준비 단계가 있으면 처리 transaction을 열기 전에 끝내고 그 결과를 넘긴다', async () => {
+    const worker = makeWorker();
+    const order: string[] = [];
+    const task = {
+      name: 'account-deletion-request',
+      listWaiting: vi.fn().mockResolvedValue(['first']),
+      prepare: vi.fn(({ id }: { id: string }) => {
+        order.push('prepare');
+        expect(worker.runSerializableTransaction).not.toHaveBeenCalled();
+        return Promise.resolve(`${id}-prepared`);
+      }),
+      handle: vi.fn(() => {
+        order.push('handle');
+        return Promise.resolve();
+      }),
+    } satisfies RetentionRequestTask<string>;
+
+    await runRetentionRequestTask(worker as never, task, {
+      now,
+      runDeadlineMs: 1_000,
+      onFailure: vi.fn(),
+      clock: () => 0,
+    });
+
+    expect(order).toEqual(['prepare', 'handle']);
+    expect(task.handle).toHaveBeenCalledExactlyOnceWith({
+      tx: worker.tx,
+      now,
+      id: 'first',
+      prepared: 'first-prepared',
+    });
+  });
+
+  it('준비가 실패한 요청은 처리하지 않고 실패로 센다', async () => {
+    const worker = makeWorker();
+    const failure = new Error('injected');
+    const onFailure = vi.fn();
+    const task = {
+      name: 'account-deletion-request',
+      listWaiting: vi.fn().mockResolvedValue(['bad', 'good']),
+      prepare: vi.fn(({ id }: { id: string }) =>
+        id === 'bad' ? Promise.reject(failure) : Promise.resolve(id),
+      ),
+      handle: vi.fn(() => Promise.resolve()),
+    } satisfies RetentionRequestTask<string>;
+
+    await expect(
+      runRetentionRequestTask(worker as never, task, {
+        now,
+        runDeadlineMs: 1_000,
+        onFailure,
+        clock: () => 0,
+      }),
+    ).rejects.toThrow('[account-deletion-request] 1 of 2 requests failed');
+
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith('bad', failure);
+    expect(task.handle).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'good' }));
+  });
+
   it('실행 마감이 지나면 남은 요청을 다음 실행에 둔다', async () => {
     let clockMs = 0;
     const task = makeTask(['first', 'second'], () => {

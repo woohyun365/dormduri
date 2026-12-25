@@ -73,6 +73,17 @@ describe('ConsoleFrame (design guide ③)', () => {
     expect(screen.getByRole('main')).toHaveTextContent('본문');
   });
 
+  it('keeps the narrow top bar inside the sidebar landmark and the page with one banner', () => {
+    render(frame());
+    const sidebar = screen.getByRole('complementary');
+    const menuButton = within(sidebar).getByRole('button', { name: '메뉴' });
+    expect(menuButton).toHaveAttribute(
+      'aria-controls',
+      within(sidebar).getByRole('navigation', { name: '백오피스 메뉴' }).id,
+    );
+    expect(screen.getAllByRole('banner')).toHaveLength(1);
+  });
+
   it('closes the narrow-screen menu on the next page', async () => {
     const view = render(frame());
     const menuButton = screen.getByRole('button', { name: '메뉴' });

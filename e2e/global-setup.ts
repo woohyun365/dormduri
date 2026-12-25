@@ -1,10 +1,16 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startBackofficeApi, type BackofficeApi } from '@backoffice-web/e2e/support/api-server';
+import {
+  createAddressHmacKey,
+  startBackofficeApi,
+  type BackofficeApi,
+} from '@backoffice-web/e2e/support/api-server';
+import { assertPortFree } from '@backoffice-web/e2e/support/port';
 import { createCrossAppDatabase } from './support/database';
+import { OPS_BACKOFFICE_DATABASE_URL_ENV, OPS_OPERATORS_FILE_ENV } from './support/ops-operators';
 import { BACKOFFICE_API_PORT, BACKOFFICE_OWNER, USER_API_PORT } from './support/ports';
-import { assertPortFree, startUserApi, type UserApi } from './support/user-api';
+import { startUserApi, type UserApi } from './support/user-api';
 
 /**
  * The two APIs on one disposable schema (README). The two Web servers are Playwright's webServer and start before
@@ -30,10 +36,16 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     }
   };
   try {
-    userApi = await startUserApi(database.ownerUrl, { port: USER_API_PORT, logPath: stubLog });
+    const addressHmacKey = createAddressHmacKey();
+    userApi = await startUserApi(database.ownerUrl, {
+      port: USER_API_PORT,
+      logPath: stubLog,
+      addressHmacKey,
+    });
     backofficeApi = await startBackofficeApi(database, {
       port: BACKOFFICE_API_PORT,
       owner: BACKOFFICE_OWNER,
+      addressHmacKey,
     });
   } catch (error) {
     await teardown();
@@ -44,5 +56,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   process.env.HOME_E2E_DATABASE_URL = database.ownerPgUrl;
   process.env.BACKOFFICE_E2E_BOOTSTRAP_CODE = backofficeApi.bootstrapCode;
   process.env.AUTH_E2E_STUB_MAIL_LOG = stubLog;
+  // The operators project issues its own owner code and leaves the operators' passkeys beside the log, not in an artifact.
+  process.env[OPS_BACKOFFICE_DATABASE_URL_ENV] = database.runtimeUrl;
+  process.env[OPS_OPERATORS_FILE_ENV] = join(logDir, 'operators.json');
   return teardown;
 }

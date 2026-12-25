@@ -53,6 +53,26 @@ const knownNotificationSchema = z.discriminatedUnion('kind', [
     notificationPayloadSchemaByKind.REPORT_RECEIVED,
   ),
   receivedKnownNotificationSchema(
+    'REPORT_RESOLVED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.REPORT_RESOLVED,
+    notificationPayloadSchemaByKind.REPORT_RESOLVED,
+  ),
+  receivedKnownNotificationSchema(
+    'ENFORCEMENT_APPLIED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.ENFORCEMENT_APPLIED,
+    notificationPayloadSchemaByKind.ENFORCEMENT_APPLIED,
+  ),
+  receivedKnownNotificationSchema(
+    'ENFORCEMENT_LIFTED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.ENFORCEMENT_LIFTED,
+    notificationPayloadSchemaByKind.ENFORCEMENT_LIFTED,
+  ),
+  receivedKnownNotificationSchema(
+    'PROFILE_FEEDBACK',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.PROFILE_FEEDBACK,
+    notificationPayloadSchemaByKind.PROFILE_FEEDBACK,
+  ),
+  receivedKnownNotificationSchema(
     'CHAT_THREAD_CREATED',
     NOTIFICATION_TARGET_TYPE_BY_KIND.CHAT_THREAD_CREATED,
     notificationPayloadSchemaByKind.CHAT_THREAD_CREATED,

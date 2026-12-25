@@ -12,14 +12,16 @@ import {
 import { MAIL_THEME } from '../../platform/mail/mail-theme.js';
 import type { RenderedMail } from '../../platform/mail/ses-mail-transport.js';
 
-// The mail copy of a support notification (docs/policies/support-communication.md SC-R5): what happened and the address of
-// the ticket. Neither the answer nor the ticket's title or category goes in, also because a bounce notice repeats the
-// subject line.
+// The mail copy of a notification: what happened and where to read on, also because a bounce notice repeats the subject
+// line. For a ticket (docs/policies/support-communication.md SC-R5) neither the answer nor its title or category goes in.
+// For a suspension or a permanent ban and for an account that opens again (docs/policies/notification-inbox.md NI-R17)
+// neither the measure, its reason or period nor the report does.
 
-export type NotificationMailKind = Extract<
+type TicketMailKind = Extract<
   NotificationKind,
   'SUPPORT_TICKET_REPLIED' | 'SUPPORT_TICKET_RESOLVED'
 >;
+export type NotificationMailKind = TicketMailKind | 'ENFORCEMENT_APPLIED' | 'ENFORCEMENT_LIFTED';
 
 type TicketMailWords = Pick<MailContent, 'subject' | 'title'> & { line: string; closed: boolean };
 
@@ -44,8 +46,36 @@ const DONE = {
   line: '남겨 주신 문의를 운영팀이 확인하고 처리를 마쳤어요.',
 };
 
+const RESTRICTED_LINE = '운영 정책에 따라 계정 이용이 제한됐어요.';
+/** The help center opens without a login, which a restricted member no longer has. */
+const RESTRICTED_MAIL: MailContent = {
+  subject: '[돔두리] 계정 이용이 제한됐어요',
+  preheader: RESTRICTED_LINE,
+  title: '계정 이용이 제한됐어요',
+  lead: [RESTRICTED_LINE],
+  code: null,
+  summary: null,
+  action: { label: '고객센터 열기', url: `${MAIL_SITE_ORIGIN}/support` },
+  safety: ['개인정보를 지키려고 자세한 내용은 메일에 담지 않아요.'],
+  footer: [MAIL_SITE_LABEL],
+};
+
+const REOPENED_LINE = '계정 이용 제한이 풀려 다시 로그인할 수 있어요.';
+const REOPENED_MAIL: MailContent = {
+  ...RESTRICTED_MAIL,
+  subject: '[돔두리] 계정을 다시 이용할 수 있어요',
+  preheader: REOPENED_LINE,
+  title: '계정을 다시 이용할 수 있어요',
+  lead: [REOPENED_LINE],
+};
+
 export function isNotificationMailKind(kind: NotificationKind): kind is NotificationMailKind {
-  return kind === 'SUPPORT_TICKET_REPLIED' || kind === 'SUPPORT_TICKET_RESOLVED';
+  return (
+    kind === 'SUPPORT_TICKET_REPLIED' ||
+    kind === 'SUPPORT_TICKET_RESOLVED' ||
+    kind === 'ENFORCEMENT_APPLIED' ||
+    kind === 'ENFORCEMENT_LIFTED'
+  );
 }
 
 /** The page of the ticket on the Web (/support/inquiries/[id]). It opens after a login. */
@@ -53,11 +83,14 @@ export function supportTicketUrl(ticketId: string): string {
   return `${MAIL_SITE_ORIGIN}/support/inquiries/${encodeURIComponent(ticketId)}`;
 }
 
-export function buildNotificationMailContent(input: {
-  kind: NotificationMailKind;
-  payload: unknown;
-  ticketId: string;
-}): MailContent {
+export type NotificationMailInput =
+  | { kind: TicketMailKind; payload: unknown; ticketId: string }
+  | { kind: 'ENFORCEMENT_APPLIED' }
+  | { kind: 'ENFORCEMENT_LIFTED' };
+
+export function buildNotificationMailContent(input: NotificationMailInput): MailContent {
+  if (input.kind === 'ENFORCEMENT_APPLIED') return RESTRICTED_MAIL;
+  if (input.kind === 'ENFORCEMENT_LIFTED') return REOPENED_MAIL;
   const words = ticketMailWords(input.kind, input.payload);
   return {
     subject: words.subject,
@@ -72,9 +105,7 @@ export function buildNotificationMailContent(input: {
   };
 }
 
-export function renderNotificationMail(
-  input: Parameters<typeof buildNotificationMailContent>[0],
-): RenderedMail {
+export function renderNotificationMail(input: NotificationMailInput): RenderedMail {
   const content = buildNotificationMailContent(input);
   return {
     subject: content.subject,
@@ -83,7 +114,7 @@ export function renderNotificationMail(
   };
 }
 
-function ticketMailWords(kind: NotificationMailKind, payload: unknown): TicketMailWords {
+function ticketMailWords(kind: TicketMailKind, payload: unknown): TicketMailWords {
   const { status } = notificationPayloadSchemaByKind[kind].parse(payload);
   const closed = status === 'CLOSED';
   if (kind === 'SUPPORT_TICKET_RESOLVED') {

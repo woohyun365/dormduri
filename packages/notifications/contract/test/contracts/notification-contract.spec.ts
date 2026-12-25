@@ -57,14 +57,18 @@ describe('서버가 내보내는 알림', () => {
     ]);
 
     expect([...new Set(fields)].sort()).toEqual([
+      'accountReopened',
       'category',
       'createdAt',
       'displayName',
+      'enforcement',
       'id',
       'kind',
       'occurredAt',
+      'outcome',
       'payload',
       'readAt',
+      'reason',
       'sender',
       'status',
       'subject',
@@ -74,7 +78,7 @@ describe('서버가 내보내는 알림', () => {
   });
 
   it('모르는 종류와 받는 쪽이 만드는 일반 알림 종류는 내보내지 못한다', () => {
-    for (const kind of ['UNKNOWN', 'ENFORCEMENT_LIFTED', 'SEASON_SYSTEM_NOTICE', '']) {
+    for (const kind of ['UNKNOWN', 'SEASON_ENDED_NOTICE', 'SEASON_SYSTEM_NOTICE', '']) {
       expect([kind, accepts({ ...sentSamples.REPORT_RECEIVED, kind })]).toEqual([kind, false]);
     }
   });

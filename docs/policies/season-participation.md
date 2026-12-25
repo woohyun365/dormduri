@@ -110,7 +110,7 @@ Signup/auth는 season profile을 생성하지 않는다. 사용자는 시즌 기
 | 처리 의미         | 시즌 참여자 current state를 `WITHDRAWN` 계열로 종료하고, 미결 request/비매칭 thread를 withdrawn reason으로 정리                                        |
 | 철회 후 탐색      | 미등록 viewer와 동일하게 `CAMPUS_MERGED` summary browse는 허용. `SAME_BUILDING_ONLY`는 등록 철회 안내/empty list만 제공하고 detail/action scope는 제한 |
 
-계정 삭제 요청은 retention/de-identification 이벤트이고, 시즌 참여 철회와 같은 상태 전이가 아니다. 현재 시즌에 등록 중인 사용자의 계정 삭제 요청은 수락하지 않으며, 먼저 시즌 참여 철회가 가능한지 안내받거나 시즌 종료 후 다시 삭제를 요청해야 한다.
+계정 삭제 요청은 retention/de-identification 이벤트이고, 시즌 참여 철회와 같은 상태 전이가 아니다. 현재 시즌에 등록 중인 사용자의 계정 삭제 요청은 수락하지 않으며, 먼저 시즌 참여 철회가 가능한지 안내받거나 시즌 종료 후 다시 삭제를 요청해야 한다. 이용이 제한돼 로그인할 수 없는 회원의 탈퇴를 운영자가 실행할 때([incident-enforcement.md](./incident-enforcement.md) `IE-R8`)는, 회원이 철회할 수 있는 때와 같은 조건에서 운영자가 시즌 참여를 먼저 철회한다.
 
 ## SeasonParticipant lifecycle event log / audit trace
 
@@ -118,11 +118,11 @@ Signup/auth는 season profile을 생성하지 않는다. 사용자는 시즌 기
 
 `SeasonParticipantLifecycleEvent`는 event sourcing/read-model rebuild를 위한 canonical 상태 저장소가 아니라 운영/audit/debugging용 append-only trace다. 현재 제품 구현은 실제 mutation owner가 있는 전이에 한해 아래 event를 같은 transaction boundary에서 남긴다.
 
-| event       | owner                               | 의미                                                                                                   |
-| ----------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `JOINED`    | current season participant backfill | 운영 캠퍼스/current season에 대해 eligible user의 participant container row가 생성됨                   |
-| `ACTIVATED` | registration finalize               | complete profile + valid dormitory selection + account identity가 확정되어 registration 완료 상태가 됨 |
-| `WITHDRAWN` | de-registration command             | 사용자가 시즌 참여 철회를 완료하고 pending match/chat side effect가 정리됨                             |
+| event       | owner                               | 의미                                                                                                            |
+| ----------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `JOINED`    | current season participant backfill | 운영 캠퍼스/current season에 대해 eligible user의 participant container row가 생성됨                            |
+| `ACTIVATED` | registration finalize               | complete profile + valid dormitory selection + account identity가 확정되어 registration 완료 상태가 됨          |
+| `WITHDRAWN` | de-registration command             | 사용자가 시즌 참여 철회를 완료하거나 운영자의 탈퇴 실행이 대신 철회하고 pending match/chat side effect가 정리됨 |
 
 Lifecycle event metadata는 allowlist key만 저장한다. Raw lifestyle/profile body, internal audit payload, stack trace, email, token 같은 민감값/PII는 저장하지 않는다.
 
@@ -261,3 +261,4 @@ Roommate-search의 `ACTIONABLE_DETAIL_DISCOVERY` purpose는 신규 후보 discov
 | 2026-07-09 | `SEASON_OPEN`/`SEASON_MATCHING`의 roommate-search 기본 scope를 `CAMPUS_MERGED`로 통일하고, registration 완료 + `ASSIGNED` viewer만 `SAME_BUILDING_ONLY`를 추가 요청할 수 있게 정리했다. live `ActiveMatch` viewer의 same-building list는 summary-only/action-closed로 유지한다고 명시했다                                                                                                                                                                                                                                                                                    | #195               |
 | 2026-12-06 | `deactivatedAt` source owner를 제재 decision으로 고치고(`SP-R1`, 이 문서의 첫 규칙 id), 계정 삭제 보존 판정(`DR-R7`)이 `hiddenByAdminAt`·`deactivatedAt`을 제재 기록으로 세며 제재가 아닌 종료는 이 column을 쓰지 않는다고 명시했다                                                                                                                                                                                                                                                                                                                                          | #585               |
 | 2026-12-11 | 가입이 만드는 table 목록을 계정 row 분할(`UserAccount`·비밀번호 자격 증명·프로필 기본 정보)에 맞췄다(규칙 뜻은 같음)                                                                                                                                                                                                                                                                                                                                                                                                                                                         | #1194              |
+| 2026-12-24 | 이용이 제한된 회원의 탈퇴를 운영자가 실행할 때 시즌 참여를 먼저 철회하는 조건과, `WITHDRAWN` event가 그 철회도 뜻한다는 것을 적었다(Owner 확인)                                                                                                                                                                                                                                                                                                                                                                                                                              | #1482              |
