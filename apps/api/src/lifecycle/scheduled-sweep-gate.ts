@@ -1,11 +1,13 @@
 import type { Logger } from '@nestjs/common';
+import type { BackgroundJobLock } from '../background-jobs/background-job-lock.service.js';
 import { drainBackgroundJob } from '../background-jobs/background-job-metrics.service.js';
 
 // Inside the compose stop_grace_period (30s), leaving time for the remaining shutdown hooks.
 export const SHUTDOWN_SWEEP_DRAIN_TIMEOUT_MS = 20_000;
 
 /**
- * Keeps one scheduled run of a sweep at a time in this instance and lets shutdown wait for the run in progress.
+ * Keeps one scheduled run of a sweep at a time in this instance, only while the instance holds the background job
+ * lock, and lets shutdown wait for the run in progress.
  * Manual runs do not pass through the gate.
  */
 export class ScheduledSweepGate {
@@ -16,15 +18,16 @@ export class ScheduledSweepGate {
   constructor(
     private readonly label: string,
     private readonly logger: Pick<Logger, 'warn'>,
+    private readonly lock: BackgroundJobLock,
   ) {}
 
   get closing(): boolean {
     return this.closingState;
   }
 
-  /** Starts `work` unless the gate is closing or a scheduled run is still in progress. */
+  /** Starts `work` unless the gate is closing, a scheduled run is still in progress or another API runs the jobs. */
   enter(work: () => Promise<void>): Promise<void> {
-    if (this.closingState || this.running) {
+    if (this.closingState || this.running || !this.lock.canStart()) {
       return Promise.resolve();
     }
 
@@ -34,6 +37,7 @@ export class ScheduledSweepGate {
       this.active = null;
     });
     this.active = run;
+    this.lock.track(run);
     return run;
   }
 

@@ -27,7 +27,7 @@ infra/user-host/
 ├── ssm/                             # lib.sh(배포 document 공통), deploy.sh(원본)와 dormduri-web-deploy.json(생성본)
 ├── api/
 │   ├── compose.yml                  # API 묶음 조각: api service, migrate one-off(profile migrate), 관측 service 다섯·수신 gateway(profile observability)
-│   ├── ssm/                         # deploy-api.sh·secret_bundle.py(원본)와 dormduri-api-deploy.json(생성본)
+│   ├── ssm/                         # deploy-api.sh·rollout.sh·secret_bundle.py(원본)와 dormduri-api-deploy.json(생성본)
 │   ├── host-tools/                  # API 배포가 쓰는 secret 설치 도구 document(Owner 전용): 원본과 생성본
 │   ├── ses-credentials/             # SES 발신 credential 갱신 document(Owner 전용): 원본과 생성본
 │   ├── .env.api.example             # API runtime env projection
@@ -119,7 +119,7 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
   요청은 JSON 준비 중으로 끝난다(위 표). 본문 상한을 넘는 요청만 위 기본 응답이다. 공개 listener에서 API로 바로 가는 것은 아래 실시간 socket의 정확 경로 하나뿐이다. Auth BFF 목록은 `apps/web/src/app/api/auth` 아래 route 파일에서 닫는 목록
   (`web-routes.mjs` `CLOSED_BFF_PATHS`)을 빼고 유도하므로, Auth BFF route를 더하면 ingress 설정을 함께 고치거나 닫는 목록에 둔다.
 - Web의 `API_URL`은 ingress의 private listener `http://ingress:8081`이다. 받는 peer(`allow`·`deny all`)와 닫는 API 운영 경로는
-  위 표의 private(8081) 행이고, 나머지를 API(`api:4000`)로 넘긴다. 공개 edge가 `X-Forwarded-For`를 접속 주소로 덮어쓰고 Web
+  위 표의 private(8081) 행이고, 나머지를 API로 넘긴다(보낼 container는 [API로 보낼 곳](#api로-보낼-곳)). 공개 edge가 `X-Forwarded-For`를 접속 주소로 덮어쓰고 Web
   BFF가 그 단일 IP만 실어 보내므로, private listener는 Web peer가 보낸 `X-Forwarded-For`를 덧붙이지 않고 그대로 넘기고 다른
   forwarding header는 비운다. API는 API transit의 동적 주소 범위(ingress가 받는 주소) 하나에서 온 그 값만 믿고
   (`HTTP_TRUST_PROXY_CIDRS`), compose 계약 검사가 그 밖의 값과 hop 수를 거부한다(#1137). 켠 값의 실제 target 증거는 그
@@ -133,6 +133,20 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
 - 접속 log는 client IP를 가린 값(IPv4 /24·IPv6 /48), query string을 뗀 경로, user agent, `X-Request-Id`만 남기고 referer를
   남기지 않는다(`ingress/nginx.conf`, 정책은 `docs/policies/operational-observability.md` OO-R1). Error log는 nginx가 줄마다
   원본 client 주소·요청 줄·referrer를 붙이므로 alert 이상만 쓴다. Web·API 실패 원인은 접속 log 상태와 각 service log로 본다.
+
+### API로 보낼 곳
+
+Ingress는 private listener와 실시간 socket의 요청을 이름 하나로 보낸다. `ingress/snippets/api-upstream.conf`가 기본값 `api`(compose service
+이름)를 정하고, host의 `/opt/dormduri/mode/api-upstream.conf`가 있으면 그 안의 container 이름이 이긴다. 두 자리 말고는 API 주소를 적지
+않는다(`ingress-config.test.mjs`가 대조한다).
+
+- 파일은 API 배포 document만 쓰고, API container가 둘인 배포 중에만 있다. 하나만 남으면 reload 없이 지운다. 떠 있는 ingress는 읽어 둔
+  이름으로 계속 보내고, 뒤에 ingress가 다시 뜨면 기본값이 남은 하나를 가리킨다.
+- 지금 읽어 둔 이름은 ingress container 안에서만 열리는 확인 listener가 답한다(`127.0.0.1:8082`의 `/__ingress/api-upstream`, 한 줄
+  `api-upstream=<이름>`). 배포 document는 reload 뒤 이 답이 기대한 이름일 때만 다음 단계로 간다.
+- Reload는 Web이 유지하던 연결을 바로 끊지 않는다(`ingress/nginx.conf`의 `keepalive_min_timeout`). 끊으면 그 순간 Web이 그 연결로 보낸 요청이
+  실패한다. 유지 연결로 온 다음 요청 하나는 앞 설정이 답하고 그 응답이 연결을 닫는다(`ingress-smoke.mjs`가 본다).
+- 전환 순서, 결과 줄, 손으로 되돌리는 절차는 [API를 바꾸는 순서](../release/runbooks/api-stage-deploy.md#api를-바꾸는-순서)가 소유한다.
 
 ### 렌더 경로 요청 한도
 
@@ -209,8 +223,8 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
 
 ### API 배포 명령(SSM document)
 
-- `api/ssm/deploy-api.sh`가 원본이다. 같은 생성 script가 이 파일, 공통 `ssm/lib.sh`, `api/compose.yml`을 묶어
-  `api/ssm/dormduri-api-deploy.json`을 만든다. 모든 document는 64 KB 한도 안이어야 하고, 생성 script가 넘으면 멈춘다.
+- `api/ssm/deploy-api.sh`와 API container를 바꾸는 함수 `api/ssm/rollout.sh`가 원본이다. 같은 생성 script가 두 파일, 공통
+  `ssm/lib.sh`, `api/compose.yml`을 묶어 `api/ssm/dormduri-api-deploy.json`을 만든다. 모든 document는 64 KB 한도 안이어야 하고, 생성 script가 넘으면 멈춘다.
 - Secret 설치 도구 둘(`secret_bundle.py`, `apps/api/docker/secret-mount.contract.json`)은 배포 document에 담지 않는다. Owner만 보내는
   SSM document `dormduri-api-host-tools`(원본 `api/host-tools/host-tools.sh`)가 원본 바이트 그대로
   `/opt/dormduri/state/api/tools/`(root 전용)에 깔고, 배포 document는 두 파일의 sha256만 담아 `deploy`·`rollback` 시작에 대조한다.
@@ -220,12 +234,12 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   그 밖의 key는 거부한다. 백오피스 contract처럼 `optionalFiles`가 없으면 빈 목록이다.
 - 입력은 `action`(`deploy`·`rollback`·`maintenance`)과 digest 셋 `apiDigest`·`apiMigrateDigest`·`observabilityConfigDigest`다.
   셋 중 하나라도 없거나 형식이 틀리면 `RESULT=rejected reason=digest`(exit 2)다. Web document와 같은 host lock을 쓴다.
-- `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → 설치 도구 sha256 대조(`host-tools`) → secret 꺼내기·설치 → 메일 설정 확인(compose의 `api` service
+- `deploy` 순서: Web 기록 확인(옛 형식이거나 점검 mode면 exit 2) → 설치 도구 sha256 대조(`host-tools`) → 끊긴 배포가 남긴 API 정리 → image 받기 → secret 꺼내기·설치 → 메일 설정 확인(compose의 `api` service
   그대로 새 image의 `ses-preflight-cli`를 one-off로 실행: SES credential·계정 발송·구성 세트·발신 domain, 실패면 `mail-config`) →
   Auth 단계 판정(host ingress가 `/api/auth/session/resolve`에 '준비 중' JSON 503을 내면 닫힘이고 닫힌 시각은 `auth-closed-since`
   기록, 기록이 없거나 형식이 틀리면 Web 기록이 마지막으로 바뀐 시각, 응답이 없으면 `auth-stage`) → migrate image one-off
-  `migrate`·`reference`·`grant`·`smoke`·`outbox`(outbox는 그 단계와 시각을 받는다) → 옛 API 정지 → 새 API 시작 → readiness → host 안 smoke(private listener를 거친 공개 열람
-  응답, `/internal/metrics`가 닫혔는지) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 넷, 펼친
+  `migrate`·`reference`·`grant`·`smoke`·`outbox`(outbox는 그 단계와 시각을 받는다) → API 바꾸기(새 API를 옆에 띄워 요청을 끊지 않고
+  넘기고, 조건이 안 되면 옛 API를 먼저 멈춘다. [API를 바꾸는 순서](../release/runbooks/api-stage-deploy.md#api를-바꾸는-순서)) → `current` 갱신 → 관측 단계(설정 image를 digest 경로에 펼침, 관측 secret 파일 넷, 펼친
   판 조각으로 upstream 관측 image 받기, 관측 다섯 다시 만들기). 판 조각이 없는 설정 image(판을 document가 담던 때의 묶음)로
   배포하거나 되돌리면 관측 container는 지금 것 그대로 두고 관측 secret만 다시 쓴다(`observability=kept`). 세 digest 가운데
   하나라도 다르면 지금 묶음을 `previous`로 남긴다(관측 설정만 바뀐
@@ -269,6 +283,9 @@ crawler·AI agent·개발 script 하나가 몰아 보내면 모든 방문자가 
   digest 기록과 rollback의 설정 복원, 관측 설정만 바뀐 배포의 `previous`, 설정 펼침·관측 secret·image 받기·up 실패와 시간
   상한·남은 시간 없음에도 API 결과가 그대로인지, 다시 만든 관측 container의 설정 경로가 정리에서 남는지를 판정한다. 같은 document 실행은
   `node infra/user-host/scripts/ssm-document-runtime.mjs`로 따로 돌릴 수 있다.
+  API container를 바꾸는 순서는 두 가지로 본다. 가짜 `docker` 위에서 자리마다의 실패, 끊긴 배포, 옛 순서로 가는 조건을 돌리고(위 document
+  실행에 들어 있음), 실제 Docker·compose·ingress image에서 배포 두 번과 전환 뒤 실패 한 번 동안 실패한 요청이 없는지 본다
+  (`node infra/user-host/scripts/api-rollout-smoke.mjs`. API 자리는 stub image다).
 - 실제 Web image로 같은 smoke를 돌릴 때: `node infra/user-host/scripts/ingress-smoke.mjs --web-image=<local image>`
   (`--ingress-image=<local image>`를 더하면 ingress를 build하지 않고 그 image를 쓴다). Web CD build job은 push 전에 방금 build한
   Web·ingress 쌍으로 이 smoke를 돌려, stub이 아닌 실제 Web 응답이 smoke 표와 다르면 배포하지 않는다(stub 전용 case와 query 요청의

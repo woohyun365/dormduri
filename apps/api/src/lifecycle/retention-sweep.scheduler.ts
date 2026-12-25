@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { SchedulerRegistry } from '@nestjs/schedule';
+import { BackgroundJobLockService } from '../background-jobs/background-job-lock.service.js';
 import { BackgroundJobMetricsService } from '../background-jobs/background-job-metrics.service.js';
 import { PrismaService } from '../platform/database/prisma.service.js';
 import {
@@ -22,7 +23,7 @@ import {
 import type { RetentionSweepResult, RetentionSweepTaskResults } from './retention-sweep.types.js';
 import { ScheduledSweepGate } from './scheduled-sweep-gate.js';
 import { recordSweepRunMetrics } from './sweep-run-metrics.js';
-import { createSweepTaskRunner } from './sweep-task-runner.js';
+import { createSweepTaskRunner, type SweepRunOptions } from './sweep-task-runner.js';
 
 const RETENTION_INTERVAL_NAME = 'retention-periodic-sweep';
 export const RETENTION_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
@@ -36,7 +37,7 @@ export const RETENTION_SWEEP_RUN_TIME_LIMIT_MS = 120_000;
 @Injectable()
 export class RetentionSweepScheduler implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(RetentionSweepScheduler.name);
-  private readonly gate = new ScheduledSweepGate('Retention sweep', this.logger);
+  private readonly gate;
   private readonly runner;
 
   constructor(
@@ -48,9 +49,11 @@ export class RetentionSweepScheduler implements OnApplicationBootstrap, OnModule
     private readonly schedulerRegistry: SchedulerRegistry,
     @Inject(lifecycleConfig.KEY)
     private readonly lifecycleSettings: ConfigType<typeof lifecycleConfig>,
+    private readonly jobLock: BackgroundJobLockService,
     @Optional()
     private readonly backgroundJobMetrics?: BackgroundJobMetricsService,
   ) {
+    this.gate = new ScheduledSweepGate('Retention sweep', this.logger, this.jobLock);
     this.runner = createSweepTaskRunner<RetentionSweepTaskResults>({
       sweep: 'retention_sweep',
       tasks,
@@ -72,6 +75,7 @@ export class RetentionSweepScheduler implements OnApplicationBootstrap, OnModule
       interval.unref?.();
       this.schedulerRegistry.addInterval(RETENTION_INTERVAL_NAME, interval);
     }
+    this.jobLock.join(() => void this.runScheduledSweep());
     // Not awaited: a run may take up to the run time limit and must not hold up the API start.
     void this.runScheduledSweep();
   }
@@ -85,10 +89,10 @@ export class RetentionSweepScheduler implements OnApplicationBootstrap, OnModule
   }
 
   /** Manual runs (tests, the restore replay) do not record the scheduled-run metrics. */
-  async runSweep(now?: Date): Promise<RetentionSweepResult> {
+  async runSweep(now?: Date, options?: SweepRunOptions): Promise<RetentionSweepResult> {
     const startedAt = Date.now();
     const referenceNow = now ?? (await this.prisma.getDatabaseNow());
-    const result = await this.runner.run(referenceNow);
+    const result = await this.runner.run(referenceNow, options);
     try {
       await this.retentionSweep.emitSweepSnapshot(referenceNow, Date.now() - startedAt);
     } catch (error) {
@@ -104,7 +108,9 @@ export class RetentionSweepScheduler implements OnApplicationBootstrap, OnModule
   private runScheduledSweep(): Promise<void> {
     return this.gate.enter(async () => {
       try {
-        const result = await this.runSweep();
+        const result = await this.runSweep(undefined, {
+          shouldContinue: () => this.jobLock.canStart(),
+        });
         recordSweepRunMetrics(this.backgroundJobMetrics, 'retention_sweep', result);
       } catch (error) {
         this.logger.error(

@@ -68,7 +68,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 
 ### Worker count and RDS signals
 
-`LIFECYCLE_SWEEP_ENABLED=true`인 runtime instance 수가 retention worker concurrency가 될 수 있다. 운영에서는 API serving replica와 worker 전용 replica/process를 분리하거나, 아래 지표를 기준으로 worker 수와 batch size를 조정한다.
+예약 retention sweep은 [작업 잠금](../background-jobs/README.md#작업-잠금)을 쥔 API 하나만 시작하므로 instance를 늘려도 worker concurrency는 하나다. 처리가 밀리면 아래 지표를 기준으로 batch size와 worker 분리를 정한다.
 
 - Queue/backlog: due archive count, manual review count, retry exhausted count, 파기 작업별 기한 초과 초.
 - Runtime: sweep duration, 작업별 지운 행 수·실패 수, retry/manual-review ratio, claim lease expiry frequency.
@@ -91,7 +91,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
   - anchor·보관 객체는 `disposeAfter`가 지난 행을 지운다. 그 회원의 보류 걸기 요청(`SafetyRetentionRequest`의 `HOLD_PLACE`)이 남아 있으면 둘 다, 재가입 제한 요청(`BLOCK_SETTLE`)이 남아 있으면 anchor를 건너뛰지만, 기한이 지난 나이에는 센다. hold는 대상과 함께 cascade로 지워지고, anchor 파기는 성공한 `ArchiveJob`을 함께 지운다. 끝나지 않은 job은 남아 anchor 연결만 빠지고, 그 job이 뒤에 성공하면 anchor 없는 job 작업(`detached-archive-job`)이 성공한 순간을 기한으로 다음 실행에 지운다. 수동 검토로 멈춘 job은 남아 경보가 부른다.
   - `disposeAfter`는 풀리지 않은 hold의 `holdUntil` 가운데 가장 늦은 때다. 끝없는 hold가 하나라도 있으면 null(지우지 않음)이고, 남은 hold가 없으면 지금이다. hold를 쓰는 code는 `@repo/retention-data-access`의 `placeRetentionHoldTx` 하나이고, 대상 행을 `FOR NO KEY UPDATE`로 잠근 뒤 같은 transaction에서 값을 다시 계산한다. 파기 문장은 잠긴 행을 건너뛰고, 파기가 먼저 가져간 행은 잠금 조회가 비어 hold 쓰기가 실패한다.
   - 보존 case는 가리키는 hold도 신고도 없으면 지운다. 기존 case에 hold를 더하는 code는 그 case를 먼저 잠그고(`lockRetentionCaseRow.sql`), 이미 지워졌으면 새 case를 연다. case 작업은 고르는 문장(`lockOrphanRetentionCases.sql`)이 batch를 먼저 잠그고, 같은 transaction의 파기 문장이 잠근 case를 새 snapshot으로 다시 확인해 지운다. 잠금만으로는 고르는 문장이 그 사이 commit된 hold를 다시 읽지 않으므로, 이 두 단계가 막 생긴 hold를 case와 함께 지우지 않게 한다.
-  - `RetentionAccessLog`는 만들 때 3년 뒤 파기 기한(`logRetentionHoldUntil`)을 적고, 기한이 지나면 행을 지운다. 파기 문장은 retained payload를 읽지 않고 기한·key 열로만 지운다. 열람 기록은 쓴 뒤 고치지 않고 `retention_worker`에 UPDATE 권한이 없어(행 잠금에 필요) batch를 잠그지 않으며, 두 실행이 겹치지 않는 것은 sweep 실행 gate가 맡는다.
+  - `RetentionAccessLog`는 만들 때 3년 뒤 파기 기한(`logRetentionHoldUntil`)을 적고, 기한이 지나면 행을 지운다. 파기 문장은 retained payload를 읽지 않고 기한·key 열로만 지운다. 열람 기록은 쓴 뒤 고치지 않고 `retention_worker`에 UPDATE 권한이 없어(행 잠금에 필요) batch를 잠그지 않으며, 두 실행이 겹치지 않는 것은 sweep 실행 gate와 작업 잠금이 맡는다.
   - `DataDisposalRecord`는 KST 날짜로 3년이 지나면 같은 방식으로 지운다.
 - 파기 작업(`disposal/` contract)은 `application/retention-disposal-runner.ts`가 batch마다 `retention_worker` transaction을 열어 실행한다.
   - batch는 `500`행, batch transaction 안에서만 statement timeout `10초`(`packages/database/prisma/sql/setTransactionStatementTimeout.sql`)를 건다.

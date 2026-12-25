@@ -6,6 +6,7 @@ import {
   OnModuleDestroy,
   Optional,
 } from '@nestjs/common';
+import { BackgroundJobLockService } from '../../background-jobs/background-job-lock.service.js';
 import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
@@ -49,6 +50,7 @@ export class ChatRealtimeDispatcherService implements OnApplicationBootstrap, On
     private readonly chatMetrics: ChatRealtimeMetricsService,
     @Inject(REALTIME_DISPATCHER_CONFIG_PORT)
     private readonly settings: RealtimeDispatcherConfigPort,
+    private readonly jobLock: BackgroundJobLockService,
     @Optional()
     private readonly backgroundJobMetrics?: BackgroundJobMetricsService,
   ) {}
@@ -61,20 +63,26 @@ export class ChatRealtimeDispatcherService implements OnApplicationBootstrap, On
     // One job covers dispatch and the replay-window prune that runs inside the same tick:
     // a prune failure keeps the dispatch result but counts the tick as failed.
     this.interval = setInterval(() => {
-      void runBackgroundJobTick(this.backgroundJobMetrics, 'chat_realtime_dispatcher', async () => {
-        if (this.running) {
-          return 'skipped';
-        }
-        const result = await this.dispatchOnce();
-        if (result.skippedReason) {
-          return 'skipped';
-        }
-        return this.lastPruneFailed ? 'failed' : 'succeeded';
-      }).catch((error) => {
+      void runBackgroundJobTick(
+        this.backgroundJobMetrics,
+        this.jobLock,
+        'chat_realtime_dispatcher',
+        async () => {
+          if (this.running) {
+            return 'skipped';
+          }
+          const result = await this.dispatchOnce();
+          if (result.skippedReason) {
+            return 'skipped';
+          }
+          return this.lastPruneFailed ? 'failed' : 'succeeded';
+        },
+      ).catch((error) => {
         this.logger.warn(`[ChatRealtimeDispatcher] dispatch tick failed: ${toErrorMessage(error)}`);
       });
     }, this.settings.dispatcherIntervalMs);
     this.interval.unref?.();
+    this.jobLock.join();
   }
 
   onModuleDestroy() {

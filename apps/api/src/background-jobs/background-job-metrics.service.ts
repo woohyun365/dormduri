@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { BackgroundJobLock } from './background-job-lock.service.js';
 import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
@@ -90,20 +91,27 @@ export async function drainBackgroundJob(
   return drained;
 }
 
+/** `every-instance`: the job reads or serves this process only, so each API runs it without the lock. */
+export type BackgroundJobScope = BackgroundJobLock | 'every-instance';
+
 /**
- * Runs one scheduled tick and records its outcome: success sets the last success time,
+ * Runs one scheduled tick, unless its lock is not ours, and records its outcome: success sets the last success time,
  * a thrown error or a `failed` outcome counts one failure (a thrown error is rethrown to
  * the caller's own log), a skipped tick records nothing. Without the metrics service
  * (unit wiring) it only runs the tick.
  */
 export async function runBackgroundJobTick(
   metrics: BackgroundJobMetricsService | undefined,
+  scope: BackgroundJobScope,
   job: BackgroundJobName,
   tick: () => Promise<BackgroundJobTickOutcome>,
 ): Promise<void> {
+  if (scope !== 'every-instance' && !scope.canStart()) return;
   let outcome: BackgroundJobTickOutcome;
   try {
-    outcome = await tick();
+    const run = tick();
+    if (scope !== 'every-instance') scope.track(run);
+    outcome = await run;
   } catch (error) {
     metrics?.recordFailed(job);
     throw error;

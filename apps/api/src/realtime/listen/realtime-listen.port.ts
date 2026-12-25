@@ -30,3 +30,20 @@ export interface RealtimeListenPort {
   channelName(base: string): string;
   subscribe(channel: string, handlers: RealtimeListenHandlers): Promise<RealtimeListenSubscription>;
 }
+
+/** Injection token for what lives and ends with the session of the LISTEN connection. */
+export const REALTIME_LISTEN_SESSION_PORT = Symbol('REALTIME_LISTEN_SESSION_PORT');
+
+export interface RealtimeListenSessionOwner {
+  /** Each new session, once every subscribed channel is listened. It must not throw. */
+  sessionOpened(session: {
+    query(text: string, values?: unknown[]): Promise<unknown>;
+  }): Promise<void>;
+  /** The session was lost or is about to close. */
+  sessionLost(): void;
+}
+
+export interface RealtimeListenSessionPort {
+  /** Before the connection starts (a constructor); the connection has one session owner. */
+  bindSessionOwner(owner: RealtimeListenSessionOwner): void;
+}
