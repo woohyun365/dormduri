@@ -128,7 +128,13 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   Acceptance가 근거로 가리키는 절(PR 본문의 절 등)은 `requirementSections`·`lifecycleDraft`로 reviewer 입력에 둡니다. Parent 작성
   diff는 runner가 `--basis` 대비 diff(`git diff <basis>`)를 회차 출력 파일로 남기고 그 경로를 runner 기록 `outputPaths`에 둬 reviewer가
   읽게 합니다.
-- Runner 환경: runner·재현 로그 script는 `bash`로 실행합니다(Bash tool shell이 zsh면 파이프 앞 명령의 exit
+- Runner 환경: 회차 runner는
+  `node scripts/htyc.mjs common:review-runner --spec <JSON> --header "<logHeader>" --out <회차 새 디렉터리>`로 돌립니다. Spec의 step마다 새
+  log(header, node version, 출력, 명령 자신의 `exit=`)와 runner evidence JSON(record와 `gaps[]`)을 쓰고 끝에 `runner-log-check`까지
+  돌립니다. 결과 조각을 뽑지 못한 step이 있으면 evidence를 쓰지 않고 exit 1입니다. Step 종류(RED, 시간 상한, coverage, 읽기 trace,
+  잠금, run plan, base 이동 기록, 앞 회차 record 이어 쓰기)와 spec 형식은
+  [`review-runner`](../../../scripts/agents/common/review-runner.mjs) 상단 주석이 소유합니다. Step이 부르는 재현 로그 script는
+  `bash`로 실행합니다(Bash tool shell이 zsh면 파이프 앞 명령의 exit
   `${PIPESTATUS[0]}`가 비어 있습니다). 로그 첫 줄 `logHeader` 다음 줄에 `node --version` 출력을 남깁니다. 오래 도는 단계에는
   시간 상한을 두고, 회차 log는 회차마다 새 경로에 써서 이미 있는 log를 덮지 않으며, script 안에서 앞 출력을 지우는 대신 새
   디렉터리를 씁니다.
@@ -149,14 +155,17 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   runner evidence 모양으로 다른 이름(예: `<out-dir>/confirm/evidence.json.part`)에 쓰고, `review-run`이 그 `--out`으로 등록을 마친 뒤(exit 0)에
   `<out-dir>/confirm/evidence.json`으로 옮깁니다. 등록보다 먼저 끝나도 그 전에는 옮기지 않습니다. 확인 실행은 새 출력
   경로에만 쓰고 tracked 파일과 리뷰 read path를 바꾸지 않습니다. 문서 검사·같은 유형 검색·evidence 재현·diff record는 매 회차 다시
-  돌립니다. Evidence 재현 record는 `runner-read-trace.mjs`로 감쌉니다. 감싼 실행
+  돌립니다. Evidence 재현 record는 `runner-read-trace.mjs`로 감쌉니다(`review-runner` step은 `"trace": true`). 감싼 실행
   `node scripts/htyc.mjs common:runner-read-trace --header "<logHeader>" --out <trace.json> --log <log> -- <명령>`이 log를 쓰고,
   record `command`는 감싼 명령(argv를 공백으로 이은 문자열), `outputPaths`는 그 log와 trace입니다. Runner를 돌리기 전에 같은
   `review-run` 인자에 `--budget-check`를 더해 한 번 실행합니다(`--out`은 등록 `--out`과 같은 경로 key root 아래 다른 디렉터리,
   예: 등록이 `<증거>/review/r1-run`이면 `<증거>/review/r1-budget`. `--runner-evidence`는 이어 쓸 record가 있는 회차에만 그 record를
-  담은 evidence로 줌). 결정적 검사·packet·등록 없이 prompt 부분별 글자 수와 남은 글자 수를
-  stdout 한 줄과 `<out-dir>/budget-check.json`에 내고, 12,000자를 넘으면 exit 1이니 큰 부분을 줄인 뒤 runner를 돌립니다. Runner가
-  뺀 검사는 runner evidence 최상위 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`none`)로 적고, 이유가
+  담은 evidence로 줌. `review-runner` spec의 첫 step에 `"stopOnFailure": true`로 두면 넘었을 때 나머지 step을 돌지 않음). 결정적 검사·packet·등록 없이 prompt 부분별 글자 수와 남은 글자 수를
+  stdout 한 줄과 `<out-dir>/budget-check.json`에 내고, 12,000자를 넘으면 exit 1이니 큰 부분을 줄인 뒤 runner를 돌립니다. 이
+  글자 수는 native task 표지가 없는 prompt 기준입니다. 등록이 prompt 끝에 빈 줄과 `KNU_NATIVE_TASK:<id>:<digest>` 줄을 붙이므로
+  `invocationFile`의 `prompt`는 126자 더 깁니다. Runner가
+  뺀 검사는 runner evidence 최상위 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`post-merge`·`none`.
+  `post-merge`는 merge 뒤에만 관측되는 확인이고 merge한 writer가 함)로 적고, 이유가
   빈 행은 `runner-gap-reason-missing`으로 등록되지 않습니다. Node test record를 `NODE_V8_COVERAGE=<출력 경로 아래 새 디렉터리>`로
   돌려 그 디렉터리를 record `coverageDir`로 적으면 증거 요약이 바뀐 code 줄 coverage를 셉니다. Runner의 선택기 대상 suite 몫(이
   저장소는 `pnpm test:repo-policy`의 두 suite)은
@@ -174,13 +183,21 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   상한·공백 행 없음)입니다. 그 index는 1회차 runner 전에 `node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`로
   그 commit의 `dev` push CI run artifact를 받고, 받지 못하면 그 회차는 `mode: full`입니다(`index` 하위 명령은 남지만 plan은 CI가
   만든 index만 읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로
-  받습니다. `plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일
-  (`<out-dir>/run-plan.closed.txt`)을 둡니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
+  받습니다. `plan` 실행은 runner record로 남기고(`review-runner` step의 `runPlan`이 `gaps`도 옮김) 그 `outputPaths`에는 plan이 쓴
+  파일 가운데 run plan 파일만 둡니다(목록 파일은 첫 줄이 header가 아니어서 `header-mismatch`). 닫힌 미영향 목록은 run plan의
+  `closedUnaffected`를 근거로 삼습니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
   test, run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다. `review-run`은
   `--basis`가 가리키는 commit의 index로 그림자 기록을 씁니다. 상위 집합 suite와 그 부분 집합을 함께 돌지 않고(인자 없는
   `pnpm test:repo-policy`는 `--suite repo-policy`·`--suite agent-workflow`를 모두 포함), 포맷·lint는 CI와 같은 바뀐 경로 범위로
   돌리며(`FORMATTING_SCOPE=changed FORMATTING_PATHS=<basis 대비 바뀐 경로의 JSON 배열> node scripts/ci/lanes/check-formatting.mjs`.
-  저장소 전체 `prettier . -c`는 쓰지 않음), 무거운 suite끼리 병렬로 돌리지 않습니다.
+  저장소 전체 `prettier . -c`는 쓰지 않음), 무거운 suite끼리 병렬로 돌리지 않습니다. Checkout을 여러 세션이 함께 쓰는 운영이면
+  runner 뒤 등록(`review-run`) 앞에
+  `node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`로 같은 checkout의
+  `writer-active` 줄이 없고 HEAD·branch·status가 90초 동안 그대로인지 봅니다. Exit 1이면 등록하지 않고 출력의 이유부터 풉니다. Agent를
+  부를 때
+  `node scripts/htyc.mjs common:review-watch --inputs <inputsFile> --out <새 파일> --seconds <상한> <tracked 리뷰 대상 파일...>`을
+  background로 함께 시작하면 리뷰 중 바뀐 packet 입력과 대상 파일을 바로 알립니다(`--until <파일>`이 생기면 끝나고, 바뀐 것이 있으면
+  exit 1. 유효 여부는 정산이 판정). `inputsFile`은 ignored 입력이 있는 회차에만 있으니 없으면 `--inputs`를 뺍니다.
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지
   않습니다.
 
@@ -227,10 +244,11 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    출력(결과가 달라질 수 있는 입력을 찾아본 범위 포함)을 붙입니다.
 7. Runner 기록 검사: runner evidence의 `runner-log-check.mjs --evidence <JSON> --header "<logHeader>"`는 `review-run`이 실행하고
    exit 0이 아니면 등록하지 않습니다. 출력은 `<out-dir>/checks/`에 남습니다. 경고는 `<out-dir>/checks/runner-log-check.json`의
-   `warnings`에만 남고 등록은 이어지므로, 경고에 대응하려면 `review-run` 전에 같은 option으로 직접 실행해 `warning` 줄을 봅니다. `review`를 따로 실행할 때는 그 직전에 같은 option으로
+   `warnings`에만 남고 등록은 이어지므로, 경고에 대응하려면 `review-run` 전에 `review-runner` 출력이나 같은 option으로 직접 실행한 출력의 `warning` 줄을 봅니다. `review`를 따로 실행할 때는 그 직전에 같은 option으로
    직접 실행하고 exit 0이 아니면 dispatch하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다. 이 실행은 같은 evidence의
-   record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다. 경고(`absence-without-control`·
-   `pipe-exit-without-results`·`ignored-root-search`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색을 고쳐 다시 돌리고, 그럴 수
+   record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다. 최상위 `gaps[]` 행의 받는 곳이
+   목록 밖이면 `gap-receiver-unknown`입니다. 경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`·exit 0인
+   record의 log에 도구 실패 줄이 있는 `failure-line-with-exit-0`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색·실패한 명령을 고쳐 다시 돌리고, 그럴 수
    없으면 그 이유를 그 record의 log에 적습니다. 이어 쓴 record(`carriedFrom`)가
    있으면 `review-run`이 그 회차의 packet·runner 파일·입력 manifest·범위 기록으로 `<out-dir>/checks/carry-basis.json`을 써서
    `--carry-basis`로 넘깁니다. Basis에 그 회차가 없으면 `carry-basis-missing`, 그 회차 runner 파일 record와 다르거나 출력이 바뀌었으면
