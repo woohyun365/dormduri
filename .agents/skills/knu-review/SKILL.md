@@ -131,7 +131,8 @@ Claude knu-review의 같은 절과 같습니다.
   병렬로 돌리지 않습니다. Checkout을 여러 세션이 함께 쓰는 운영이면 runner 뒤 등록 앞에
   `node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`로 같은 checkout의
   `writer-active` 줄이 없고 HEAD·branch·status가 90초 동안 그대로인지 봅니다. Exit 1이면 등록하지 않고 출력의 이유부터 풉니다.
-  `checkout-name-unread` 줄은 checkout 이름 꼴이 아닌 칸을 `main`으로 읽었다는 알림이니 그 줄이 같은 checkout을 뜻하는지 봅니다.
+  `checkout-name-unread` 줄은 마지막 칸을 checkout으로 읽지 못해 `main`으로 셌다는 알림이니(이유가 함께 나옴) 그 줄이 같은 checkout을
+  뜻하는지 봅니다.
   Reviewer를 부를 때 `node scripts/htyc.mjs common:review-watch --out <새 파일> --seconds <상한> <읽기 범위 파일...>`을 background로
   함께 시작하면 리뷰 중 바뀐 파일을 바로 알립니다(`--until <파일>`이 생기면 끝나고, 바뀐 것이 있으면 exit 1).
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지

@@ -130,7 +130,8 @@ evidence를 쓰지 않습니다. 저장소나 회차의 값(명령, 시간 상�
 주석이 소유합니다. Reviewer를 보내기 전에는
 [`dispatch-stability.mjs`](../../../../scripts/agents/common/dispatch-stability.mjs)가 조율 기록에 같은 checkout의
 `writer-active` 줄이 없고 HEAD·branch·status(index만 바뀐 것 포함)가 정한 시간 동안 그대로인지 봅니다. 마지막 칸이 checkout 이름도
-시각도 아닌 줄은 `main`으로 읽고 `checkout-name-unread`로 알립니다(판정과 exit는 그대로). 리뷰 중에는
+시각도 아니거나, 칸이 모자란 줄이 checkout 이름으로 끝나면 `main`으로 읽고 `checkout-name-unread`로 이유와 함께 알립니다(판정과
+exit는 그대로). 리뷰 중에는
 [`review-watch.mjs`](../../../../scripts/agents/common/review-watch.mjs)가 packet 입력 manifest의 파일과 고정 사본, 인자로 준
 파일이 바뀌면 시각과 함께 알립니다. Manifest에는 ignored 입력만 있고 그런 입력이 없는 회차에는 manifest도 없으므로, tracked 리뷰
 대상은 인자로 줍니다. 인자로 준 파일이 없거나 읽을 수 없으면 시작하지 않고 exit 2입니다. 셋 모두 `--out`을 꼭 받고 기본 출력 자리를 두지 않습니다. 앞의 확인과 감시는 미리 알리는 도구이고

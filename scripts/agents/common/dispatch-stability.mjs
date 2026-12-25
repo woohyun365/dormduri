@@ -5,8 +5,8 @@
 // status line: the snapshot digest of the registration covers the reviewed files, not this check.
 // The board is a text file whose lines are `<session> | <state> | <work> | <time> | <checkout>`; a line with no checkout
 // column is the checkout `main`, and any other line of the file is not read. A last column that is neither a checkout name
-// nor a time (`OSS-A`) counts as `main` too, and the check says so (`checkout-name-unread`, `notices` in --out) without
-// changing its judgment. Every git read runs on a copy of the index (read-git.mjs), so the check takes no index lock from
+// nor a time (`OSS-A`), or a checkout name in a line that is a column short, counts as `main` too, and the check says so
+// with the reason (`checkout-name-unread`, `notices` in --out) without changing its judgment. Every git read runs on a copy of the index (read-git.mjs), so the check takes no index lock from
 // the session that writes.
 // Rules and usage: docs/development/agent-workflows/adapters/claude-same-host-review.md
 //
@@ -52,7 +52,14 @@ export function boardLines(text) {
         session: columns[0],
         state: columns[1],
         checkout: named ? last : NO_CHECKOUT,
-        ...(named || TIME.test(last) ? {} : { unread: last }),
+        ...(named || TIME.test(last)
+          ? {}
+          : {
+              unread: last,
+              reason: CHECKOUT.test(last)
+                ? `the last of ${columns.length} columns, and a line with a checkout has ${COLUMNS}`
+                : 'neither a checkout name (lower-case letters, digits and -) nor a time (YYYY-MM-DD HH:MM)',
+            }),
       },
     ];
   });
@@ -61,10 +68,11 @@ export function boardLines(text) {
 const boardNotices = (board) =>
   boardLines(board)
     .filter((line) => line.unread !== undefined)
-    .map(({ session, unread, checkout }) => ({
+    .map(({ session, unread, reason, checkout }) => ({
       kind: 'checkout-name-unread',
       session,
       column: unread,
+      reason,
       readAs: checkout,
     }));
 
@@ -186,8 +194,8 @@ export async function main(
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
     for (const { kind, detail } of reasons) log(`${kind}\t${detail}`);
-    for (const { kind, session, column, readAs } of record.notices)
-      log(`${kind}\t${session}: ${column} is no checkout name, so the line counts as ${readAs}`);
+    for (const { kind, session, column, reason, readAs } of record.notices)
+      log(`${kind}\t${session}: "${column}" is ${reason}, so the line counts as ${readAs}`);
     log(
       `stable=${record.stable ? 'yes' : 'no'} seconds=${options.seconds} head=${first.head} branch=${first.branch ?? '(detached)'} status-lines=${record.statusLines}`,
     );
