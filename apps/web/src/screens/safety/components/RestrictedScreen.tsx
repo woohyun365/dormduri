@@ -11,7 +11,13 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { primaryButton } from '@/screens/ui/controls/buttons';
-import { Bar, LoadStatus, StatusBadge, type BadgeTone } from '@/screens/ui/feedback';
+import {
+  Bar,
+  LoadStatus,
+  StatusBadge,
+  useFirstReading,
+  type BadgeTone,
+} from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
@@ -55,6 +61,7 @@ export function RestrictedScreen({
   onRetry?: () => void;
   palette?: AuthPalette;
 }) {
+  const held = useFirstReading(restriction.status);
   const measure = restriction.status === 'ready' ? restriction.value : null;
   const shown = measure ?? summary;
   const banned = shown?.kind === 'PERMANENT_BAN';
@@ -103,8 +110,8 @@ export function RestrictedScreen({
       ) : restriction.status === 'ready' ? (
         <FormMessage detail={copy.unknown.detail}>{copy.unknown.title}</FormMessage>
       ) : null}
-      {/* They stand under the measure, so they wait for it, but not for a read that runs long. */}
-      {shown && restriction.status !== 'loading' ? <Ways /> : null}
+      {/* They stand under the measure, so they wait for it, but not for a read that runs long or runs again. */}
+      {shown && !held ? <Ways /> : null}
     </RestrictedPage>
   );
 }

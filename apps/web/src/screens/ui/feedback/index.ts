@@ -4,3 +4,4 @@ export { EmptyState } from './EmptyState';
 export { LoadAnnouncement, LoadStatus, type Changing } from './LoadStatus';
 export { Bar, HeadingBar, Skeleton } from './Skeleton';
 export { StatusBadge, type BadgeTone } from './StatusBadge';
+export { useFirstReading } from './useFirstReading';

@@ -16,17 +16,19 @@ import {
   restrictedSuspended,
 } from '@/screens/safety/__stories__/fixtures';
 import { ProfileScreen, type ProfileAccount } from '@/screens/settings';
-import { InquiryDetailScreen, SupportHomeScreen } from '@/screens/support';
+import { FaqScreen, InquiryDetailScreen, SupportHomeScreen } from '@/screens/support';
 import { faqs, inquiries, openInquiry } from '@/screens/support/__stories__/fixtures';
 
 const loading = { status: 'loading' } as const;
 const missing = { status: 'missing' } as const;
+const failed = { status: 'unavailable' } as const;
 const ready = <T,>(value: T) => ({ status: 'ready', value }) as const;
 const visitor = { signedIn: false, returnTo: '/' } as const;
 const bar = { logout: 'idle', onLogout: () => undefined } as const;
 const summary = { kind: 'SUSPENSION', end: restrictedSuspended.end } as const;
 
-type Read<T> = typeof loading | typeof missing | { readonly status: 'ready'; readonly value: T };
+type Read<T> =
+  typeof loading | typeof missing | typeof failed | { readonly status: 'ready'; readonly value: T };
 const noticePage = (notice: Read<typeof infoDetail>) => (
   <NoticeDetailScreen viewer={visitor} notice={notice} />
 );
@@ -61,6 +63,7 @@ const helpPage = (reads: HomeReads) => (
     reads={reads}
   />
 );
+const faqPage = (read: HomeReads['faqs']) => <FaqScreen viewer={visitor} faqs={read} />;
 const account: ProfileAccount = {
   nickname: '새벽의룸메',
   nicknameLock: { kind: 'open' },
@@ -186,5 +189,37 @@ describe('the names of a page while it is read', () => {
     rerender(helpPage({ faqs: { status: 'slow' }, inquiries: answered }));
     expect(screen.getByRole('heading', { name: '내 문의' })).not.toHaveClass('sr-only');
     expect(screen.getByText(inquiries[0]!.subject)).toBeVisible();
+  });
+
+  // A read that failed let the parts under it show. Reading again changes its own place only.
+  it.each<[string, ReactElement, ReactElement, string]>([
+    [
+      'the inquiries of the help center',
+      helpPage({ faqs: failed, inquiries: ready(inquiries) }),
+      helpPage({ faqs: loading, inquiries: ready(inquiries) }),
+      inquiries[0]!.subject,
+    ],
+    [
+      'the ways to write of the help center',
+      helpPage({ faqs: failed }),
+      helpPage({ faqs: loading }),
+      '메일로 문의하기',
+    ],
+    ['the ways to write under the questions', faqPage(failed), faqPage(loading), '메일로 문의하기'],
+    [
+      'the ways that stay open',
+      restrictedPage(failed),
+      restrictedPage(loading),
+      '지금 할 수 있는 일',
+    ],
+  ])('stay while a failed read runs again: %s', (_what, before, again, name) => {
+    const { rerender } = render(before);
+    const part = screen.getAllByText(name)[0];
+    expect(part).toBeVisible();
+    rerender(again);
+    expect(part).toBeInTheDocument();
+    expect(part).toBeVisible();
+    act(() => vi.advanceTimersByTime(300));
+    expect(heard()).not.toContain('내 문의를 불러오고 있어요.');
   });
 });

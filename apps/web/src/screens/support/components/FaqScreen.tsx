@@ -4,7 +4,7 @@ import type { SupportTicketCategory } from '@repo/shared/support';
 import { CircleHelp } from 'lucide-react';
 import { useState } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
+import { EmptyState, LoadStatus, useFirstReading } from '@/screens/ui/feedback';
 import { Callout, type AuthPalette } from '@/screens/ui/form';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { ActivityPage, crumbs, type ActivityViewer } from '@/screens/ui/nav';
@@ -37,6 +37,7 @@ export function FaqScreen({
   onRetry?: () => void;
   palette?: AuthPalette;
 }) {
+  const held = useFirstReading(faqs.status);
   const all = faqs.status === 'ready' ? faqs.value : [];
   const addressed = all.find((item) => item.id === openId) ?? null;
   const kind = category ?? addressed?.category ?? null;
@@ -74,8 +75,8 @@ export function FaqScreen({
           )}
         </>
       )}
-      {/* It stands under the questions, so it waits for them, but not for a read that runs long. */}
-      {faqs.status === 'loading' || (viewer.signedIn && viewer.restricted) ? null : (
+      {/* It stands under the questions, so it waits for them, but not for a read that runs long or runs again. */}
+      {held || (viewer.signedIn && viewer.restricted) ? null : (
         <WaysToWrite form={{ href: write, signedIn: viewer.signedIn }} mail={!viewer.signedIn} />
       )}
     </ActivityPage>
