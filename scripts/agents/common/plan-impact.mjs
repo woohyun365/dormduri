@@ -99,7 +99,10 @@ function validateConfig(config) {
   }
   // The block pattern puts the dot before the extension itself, so `.ts` would match no file and give no block.
   const extensions = config.blockFiles?.extensions ?? [];
-  if (!Array.isArray(extensions) || !extensions.every((e) => /^[^.]/u.test(e)))
+  if (
+    !Array.isArray(extensions) ||
+    !extensions.every((e) => typeof e === 'string' && /^[^.]/u.test(e))
+  )
     throw new Error(
       `impact.json: blockFiles.extensions is a list of extensions without the leading dot (got ${JSON.stringify(extensions)})`,
     );
@@ -277,15 +280,16 @@ function ignoredFiles(root, { roots, include, exclude }, tracked, skip) {
     }
   };
   for (const directory of roots) {
+    // The paths of the rows start with the root, so it has to be written as they are: from the repository root.
+    const written = toPosix(relative(root, resolve(root, directory))) === directory;
     let inside = false;
     try {
       inside =
-        !relative(root, resolve(root, directory)).startsWith('..') &&
-        statSync(resolve(root, directory)).isDirectory();
+        written && !directory.startsWith('..') && statSync(resolve(root, directory)).isDirectory();
     } catch {}
     if (!inside)
       throw new Error(
-        `impact.json: ignored root ${directory} is not a directory of the repository`,
+        `impact.json: ignored root ${directory} is not a directory of the repository, written from its root`,
       );
     walk(directory);
   }

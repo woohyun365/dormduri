@@ -896,9 +896,12 @@ test('a root, a glob list or an extension the tool would read as nothing ends wi
     [{ ignored: { roots: ['../spec'] } }, /\.\.\/spec is not a directory of the repository/u],
     [{ ignored: { roots: ['.absent'] } }, /\.absent is not a directory of the repository/u],
     [{ ignored: { roots: ['.notes/a/plan.md'] } }, /plan\.md is not a directory/u],
+    // The repository itself would add .git and every tracked file a second time.
+    [{ ignored: { roots: ['./'] } }, /ignored root \. is not a directory/u],
     [{ blockFiles: { extensions: ['.mjs', 'md'], names: [] } }, /extensions.*\.mjs/u],
     [{ blockFiles: { extensions: [''], names: [] } }, /extensions/u],
     [{ blockFiles: { extensions: 'mjs', names: [] } }, /extensions/u],
+    [{ blockFiles: { extensions: [1], names: [] } }, /extensions/u],
   ]) {
     const f = fixture({ files, spec: { 'impact.json': withConfig(config) } });
     const run = cli(f);
@@ -906,6 +909,13 @@ test('a root, a glob list or an extension the tool would read as nothing ends wi
     assert.match(run.errors.join('\n'), message);
     assert.equal(existsSync(run.out), false);
   }
+  // An absolute path would be the path of every row.
+  const f = fixture({ files });
+  const roots = [resolve(f.repo, '.notes')];
+  writeFileSync(resolve(f.specDirectory, 'impact.json'), withConfig({ ignored: { roots } }));
+  const run = cli(f);
+  assert.equal(run.status, 2, 'R8c-1: an absolute root');
+  assert.match(run.errors.join('\n'), /\.notes is not a directory of the repository/u);
 });
 
 test(
