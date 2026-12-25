@@ -16,6 +16,7 @@ import {
   type AccountResult,
 } from './account-result';
 import { requestJson } from './request-json';
+import { duringLoginChange } from './restricted-refusal';
 import { withSessionRenewal } from './session-renewal';
 import { signedInRequest } from './signed-in-request';
 
@@ -64,13 +65,12 @@ export const accountApi = {
 
   changePassword: (currentPassword: string, newPassword: string): Promise<AccountResult<null>> =>
     withSessionRenewal(async () => {
-      const { status, data, retryAfterSeconds } = await requestJson<Body>(
-        '/api/auth/change-password',
-        {
+      const { status, data, retryAfterSeconds } = await duringLoginChange(() =>
+        requestJson<Body>('/api/auth/change-password', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ currentPassword, newPassword }),
-        },
+        }),
       );
       if (status >= 400 || data.success !== true) {
         return refusalOf(status, data, retryAfterSeconds);
@@ -110,13 +110,12 @@ export const accountApi = {
 
   changePasswordWithEmailCode: (newPassword: string): Promise<AccountResult<null>> =>
     withSessionRenewal(async () => {
-      const { status, data, retryAfterSeconds } = await requestJson<Body>(
-        '/api/auth/change-password/email-code',
-        {
+      const { status, data, retryAfterSeconds } = await duringLoginChange(() =>
+        requestJson<Body>('/api/auth/change-password/email-code', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ newPassword }),
-        },
+        }),
       );
       if (status >= 400 || data.success !== true) {
         return refusalOf(status, data, retryAfterSeconds);
@@ -180,13 +179,12 @@ export const accountApi = {
   // refusal whose body is not JSON stays the refusal it is.
   deleteAccount: (password: string): Promise<AccountResult<AccountDeletionRequestAccepted>> =>
     withSessionRenewal(async () => {
-      const { status, data, retryAfterSeconds } = await requestJson<Body>(
-        '/api/auth/delete-account',
-        {
+      const { status, data, retryAfterSeconds } = await duringLoginChange(() =>
+        requestJson<Body>('/api/auth/delete-account', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ password }),
-        },
+        }),
       );
       if (status >= 400) return refusalOf(status, data, retryAfterSeconds);
       const parsed = accountDeletionRequestAcceptedSchema.safeParse(data);

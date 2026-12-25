@@ -27,7 +27,8 @@ let toldRestriction: AccountRestriction | undefined;
  *
  * `cancel`은 진행 중인 확인을 끊는다. 이 BFF 응답은 auth cookie를 갱신하거나 지우므로, 로그인·로그아웃처럼 cookie를
  * 바꾸는 요청을 보내기 전에 불러 늦게 온 확인 응답이 그 결과를 덮지 않게 한다. 끊은 확인은 상태를 바꾸지 않는다.
- * 그 요청 뒤에는 다른 회원의 탭일 수 있으므로 다음 화면에 넘길 정지도 지운다.
+ * 그 요청 뒤에는 다른 회원의 탭일 수 있으므로 다음 화면에 넘길 정지도 지운다. 그 요청이 도는 동안에는 정지로 거부된 다른 요청도
+ * 확인을 새로 시작하지 않고(`duringLoginChange`), 끝나면 다시 시작한다.
  *
  * 화면을 열어 둔 사이 계정이 정지되면, 로그인한 요청이 정지로 거부될 때(`onRestrictedRefusal`) 확인을 한 번 더 한다. 그동안
  * 지금 답을 그대로 두고, 그 확인이 답하지 못해도 바꾸지 않아 화면과 적던 글이 남는다.
@@ -37,7 +38,7 @@ export function useAuthSession() {
   const [told, setTold] = useState(() => toldRestriction);
   const [attempt, setAttempt] = useState(0);
   const stopCheckRef = useRef<() => void>(() => undefined);
-  // False while a check runs, and after `cancel` until the page asks again itself.
+  // False while a check runs, so calls refused together ask for one.
   const mayRecheckRef = useRef(false);
 
   const retry = useCallback(() => {
@@ -47,8 +48,8 @@ export function useAuthSession() {
 
   const cancel = useCallback(() => {
     toldRestriction = undefined;
-    mayRecheckRef.current = false;
     stopCheckRef.current();
+    mayRecheckRef.current = true;
   }, []);
 
   const awaitsRestriction = resolution?.status === 'authenticated' && !resolution.restriction;

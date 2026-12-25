@@ -51,7 +51,9 @@ apps/web/src/auth/
   `@/screens/auth` `isOpenWhileRestricted` 한 곳이 정한다(정지 안내, 고객센터와 내 문의, 공지, 조치 하나의 상세). 받을 수 있다는 요청
   header는 BFF의 공통 header(`app/api/_bff/security.ts`)와 server read가 싣는다. header를 받지 않는 이전 API의 답은 지금처럼 로그인 화면의
   제한 상자가 받는다. 화면을 열어 둔 사이 정지되면 로그인한 호출이 403 `AUTH_ACCOUNT_RESTRICTED`를 받을 때 `api/session-renewal.ts`가 알리고
-  `useAuthSession`이 확인을 한 번 더 해 같은 gate를 지난다. 화면마다 이 거부를 처리하지 않으며, 다른 403은 알리지 않는다.
+  `useAuthSession`이 확인을 한 번 더 해 같은 gate를 지난다. 다른 403은 알리지 않는다. 그래서 화면은 이 거부를 따로 처리하지 않아도 된다.
+  스스로 `/restricted`로 보내는 화면(비밀번호 변경, 탈퇴, 로그인한 기기, 재동의)은 그대로 둔다. 정지 중에도 열리는 새 문의 화면은 gate가
+  옮기지 않으므로 스스로 보내야 한다.
 - session 확인이 지연되거나 실패하면 bounded timeout 후 `unavailable`로 수렴한다. 이 상태는 logout으로 해석하거나 auth cookie를 삭제하지 않는다.
 - session 확인과 갱신의 BFF는 로그인 cookie가 든 요청에만 cookie를 지우는 답을 보낸다. 로그아웃과 비밀번호 재설정은 끝나면 늘 지운다.
 - 15분 access cookie는 session 확인만 갱신한다(AU-R16·AU-R76). 그래서 로그인한 page의 자기 읽기(기기 목록, 재동의 문서)는 session
@@ -170,6 +172,8 @@ the sole renewal/cleanup owner. Requests with no auth material redirect before p
   caution line over the form) must not steal focus.
 - A request that sets or clears the auth cookies (login, signup, password reset, password change, account
   deletion, logout) first cancels a running session check (`useAuthSession` `cancel`): that check's late answer can renew or clear the cookies.
+  While a logout, a password change or a withdrawal is on its way, a call refused for a restriction starts no check
+  either (`api/restricted-refusal.ts` `duringLoginChange`); once it is answered the next refusal does.
 
 ## Verification map
 
