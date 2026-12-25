@@ -32,7 +32,7 @@ const NOTICE_COPY: Record<
     emptyState: false,
   },
   DISCOVERY_ACTIONABLE_ONLY: {
-    title: '요청 가능한 후보만 보여줘요',
+    title: '요청 가능한 후보만 보여 줘요',
     message: '지금 상세 확인과 요청이 가능한 후보 중심으로 결과를 조정했어요.',
     liveRegion: 'polite',
     emptyState: false,

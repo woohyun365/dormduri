@@ -13,7 +13,7 @@ export function HomeNonOperatedOverlay() {
         <p className="mb-1 text-base font-bold text-(--knu-text-primary)">
           해당 캠퍼스는 서비스 운영 준비 중이에요!
         </p>
-        <p className="text-sm text-(--knu-text-secondary)">조금만 기다려주세요.</p>
+        <p className="text-sm text-(--knu-text-secondary)">조금만 기다려 주세요.</p>
       </div>
     </div>
   );

@@ -93,7 +93,7 @@ export function createMatchingRequestActionStory(input: {
         await expect(portal.getByRole('button', { name: '처리 중…' })).toBeDisabled();
       } else if (input.outcome === 'state-changed') {
         await expect(canvas.getByRole('alert')).toHaveTextContent(
-          '매칭 상태가 변경되었어요. 최신 상태를 다시 확인해주세요.',
+          '매칭 상태가 변경되었어요. 최신 상태를 다시 확인해 주세요.',
         );
       } else if (input.decision === 'accept') {
         await expect(portal.getByRole('dialog', { name: '매칭 완료' })).toBeVisible();
@@ -132,7 +132,7 @@ function MatchingRequestActionStoryCanvas({
       return new Promise<'success'>(() => undefined);
     }
     if (outcome === 'state-changed') {
-      setRequestError('매칭 상태가 변경되었어요. 최신 상태를 다시 확인해주세요.');
+      setRequestError('매칭 상태가 변경되었어요. 최신 상태를 다시 확인해 주세요.');
       return 'state-changed' as const;
     }
     if (outcome !== 'success') return 'error' as const;

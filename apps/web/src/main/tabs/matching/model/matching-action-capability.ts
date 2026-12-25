@@ -24,7 +24,7 @@ export function matchActionDisabledReasonCopy(reason: MatchActionDisabledReason)
     case 'REQUEST_EXPIRED':
       return '요청 유효 시간이 지나 처리할 수 없어요.';
     case 'REQUEST_ALREADY_RESOLVED':
-      return '이미 처리된 요청이에요. 최신 상태를 확인해주세요.';
+      return '이미 처리된 요청이에요. 최신 상태를 확인해 주세요.';
     case 'MATCH_PRECONDITION_FAILED':
       return '매칭 조건이 변경되어 이 작업을 할 수 없어요.';
     case 'ACTIVE_MATCH_NOT_ACTIONABLE':

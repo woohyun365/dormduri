@@ -49,7 +49,7 @@ export function ReportSheet({ isOpen, onClose, onSubmit }: ReportSheetProps) {
       }
     >
       <div className="p-5 space-y-4">
-        <p className="text-sm text-(--knu-text-secondary)">신고 사유를 선택해주세요.</p>
+        <p className="text-sm text-(--knu-text-secondary)">신고 사유를 선택해 주세요.</p>
 
         <div className="space-y-2">
           {getReportReasonOptions().map(({ value: key, label }) => (
@@ -81,7 +81,7 @@ export function ReportSheet({ isOpen, onClose, onSubmit }: ReportSheetProps) {
           <textarea
             value={detail}
             onChange={(e) => setDetail(e.target.value.slice(0, REPORT_DETAIL_MAX_LENGTH))}
-            placeholder="추가 설명을 입력해주세요"
+            placeholder="추가 설명을 입력해 주세요"
             rows={3}
             className="w-full px-3.5 py-3 border-2 border-(--knu-border) rounded-xl text-sm text-(--knu-text-primary) placeholder:text-(--knu-text-tertiary) resize-none focus:outline-none focus:border-(--knu-primary) transition-colors"
           />

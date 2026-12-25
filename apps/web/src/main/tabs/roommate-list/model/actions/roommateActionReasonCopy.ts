@@ -79,7 +79,7 @@ const MATCH_REQUEST_ERROR_COPY: Record<string, RoommateActionSafeCopy> = {
   },
   MATCH_REQUEST_ALREADY_PENDING: {
     title: '매칭 요청을 보내지 못했어요.',
-    message: '이미 매칭 요청을 보낸 상대에요. 매칭 탭에서 확인해주세요.',
+    message: '이미 매칭 요청을 보낸 상대예요. 매칭 탭에서 확인해 주세요.',
   },
   MATCH_REQUEST_PENDING_LIMIT_REACHED: {
     title: '매칭 요청을 보내지 못했어요.',

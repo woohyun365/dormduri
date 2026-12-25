@@ -43,7 +43,7 @@ export function toChatApiErrorMessage(code: ChatApiErrorCode): string {
     case 'CHAT_API_RESPONSE_INVALID':
     case 'CHAT_API_UNAVAILABLE':
     case 'CHAT_API_NETWORK':
-      return '채팅 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.';
+      return '채팅 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
   }
 }
 

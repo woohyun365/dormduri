@@ -62,7 +62,7 @@ export function parseDisplayIdentityNickname(value: string): ParsedDisplayIdenti
     return {
       ok: false,
       code: 'REQUIRED',
-      message: '닉네임을 입력해주세요.',
+      message: '닉네임을 입력해 주세요.',
     };
   }
   if (canonicalValue.length < DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH) {
