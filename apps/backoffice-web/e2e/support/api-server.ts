@@ -30,6 +30,19 @@ export interface RetentionSealKeys {
   readonly identityHmacKeyBase64: string;
 }
 
+/**
+ * The key the user API stores addresses with (`AUTH_PERSISTENCE_HMAC_*`). The backoffice finds the code requests of an
+ * address only when both APIs hold the same secret and version, as in production.
+ */
+export interface AddressHmacKey {
+  readonly secret: string;
+  readonly keyVersion: string;
+}
+
+export function createAddressHmacKey(): AddressHmacKey {
+  return { secret: randomBytes(32).toString('base64'), keyVersion: 'e2e' };
+}
+
 const base64 = (urlSafe: string) => Buffer.from(urlSafe, 'base64url').toString('base64');
 
 /** Throwaway retention keys: the API's private half in its env and the public half for the test rows. */
@@ -108,7 +121,16 @@ export function issueBootstrapCode(
 
 export async function startBackofficeApi(
   database: E2eDatabase,
-  { port, owner }: { port: number; owner: { email: string; displayName: string } },
+  {
+    port,
+    owner,
+    addressHmacKey = createAddressHmacKey(),
+  }: {
+    port: number;
+    owner: { email: string; displayName: string };
+    /** Given when a user API runs on the same database. */
+    addressHmacKey?: AddressHmacKey;
+  },
 ): Promise<BackofficeApi> {
   await assertPortFree(port);
   const retentionKeys = createRetentionKeys();
@@ -122,8 +144,8 @@ export async function startBackofficeApi(
       BACKOFFICE_RETENTION_DATABASE_URL: database.retentionUrl,
       BACKOFFICE_DISCLOSURE_DATABASE_URL: database.disclosureUrl,
       ...retentionKeys.env,
-      AUTH_PERSISTENCE_HMAC_SECRET: randomBytes(32).toString('base64'),
-      AUTH_PERSISTENCE_HMAC_KEY_VERSION: 'e2e',
+      AUTH_PERSISTENCE_HMAC_SECRET: addressHmacKey.secret,
+      AUTH_PERSISTENCE_HMAC_KEY_VERSION: addressHmacKey.keyVersion,
       BACKOFFICE_TOTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
       BACKOFFICE_METRICS_BEARER_TOKEN: randomBytes(24).toString('base64url'),
       BACKOFFICE_RETENTION_JOB_ENABLED: 'false',

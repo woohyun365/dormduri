@@ -1,23 +1,45 @@
-# Background job metrics
+# Background job lock and metrics
 
-이 문서는 `apps/api/src/background-jobs`가 소유하는 공통 정리 작업 metric 경계를 설명한다. 사용자 API instance
-하나에서 도는 예약 작업(정리 sweep, outbox dispatcher)이 멈추거나 계속 실패하는 것을 경보 규칙 하나로 보기 위한
-leaf module이다.
+이 문서는 `apps/api/src/background-jobs`가 소유하는 두 경계를 설명한다. 하나는 API 둘이 함께 떠 있어도 예약 작업(정리 sweep, outbox
+dispatcher)을 한쪽만 시작하게 하는 작업 잠금이고, 다른 하나는 그 작업이 멈추거나 계속 실패하는 것을 경보 규칙 하나로 보기 위한 공통
+metric이다.
 
 ## Public boundary
 
-- `BackgroundJobsModule`: metric definition 등록과 `BackgroundJobMetricsService` export.
+- `BackgroundJobsModule`: metric definition 등록과 `BackgroundJobMetricsService`·`BackgroundJobLockService` export.
+- `BackgroundJobLock`: 작업 owner가 보는 잠금. `join(onAcquired?)`은 켜진 작업이 시작 때 부르고, `canStart()`는 지금 새 실행을 시작해도
+  되는지, `track(run)`은 도는 실행을 센다. `canStart`와 `track`은 공통 실행 자리(`runBackgroundJobTick`, sweep gate)가 부른다.
+- `BackgroundJobLockSessionModule`: 잠금을 이 instance의 LISTEN 연결에 묶는다. `RealtimeClusterModule`이 그 연결을 연다.
+- `listenToProcessSignals(app, jobLock)`: process 종료 signal과 작업 넘기기 signal(`SIGUSR2`)을 등록하는 한 자리. `main.ts`만 부른다.
 - `BackgroundJobMetricsService.recordSucceeded(job)`, `recordFailed(job)`: 작업 owner가 예약 실행 결과를 기록한다.
 - `recordTaskSucceeded(job, task)`, `recordTaskFailed(job, task)`: 두 정리 sweep이 실행 안 task마다 결과를 기록한다.
   `task`는 code가 정한 task 이름이고, label 값은 domain metric label 규칙이 소문자로 바꾼다(`threadTransitions` →
   `threadtransitions`, `lifecycle/sweep-run-metrics.ts`).
-- `runBackgroundJobTick(metrics, job, tick)`: interval tick 하나를 실행하고 결과를 기록한다. 던진 실패는 다시 던져
+- `runBackgroundJobTick(metrics, scope, job, tick)`: interval tick 하나를 실행하고 결과를 기록한다. `scope`는 작업 잠금이거나, 이
+  process의 일이라 instance마다 도는 읽기 작업이면 `'every-instance'`다. 잠금을 쥐지 않았으면 tick을 시작하지 않고 기록하지 않는다. 던진 실패는 다시 던져
   호출부의 기존 log가 그대로 남는다. owner가 log를 남기고 이어 간 단계 실패는 `failed`로 돌려 실패 수만 올린다(chat
   realtime의 replay window prune). 일부러 일하지 않은 tick(이미 실행 중, publisher 미연결)은 `skipped`로 돌려 아무것도
   기록하지 않는다.
 - `drainBackgroundJob(work, timeoutMs)`: 종료 hook이 실행 중인 예약 작업을 `timeoutMs`까지 기다린다. 작업이 성공하든
   실패하든 상한 안에 끝나면 `true`, 상한이 먼저 오면 `false`이고 작업 자체는 취소하지 않는다. 두 정리 sweep(각 20초)과
   table 통계 읽기(5초)가 쓴다.
+
+## 작업 잠금
+
+배포는 새 API를 옛 API 옆에 띄운 뒤 요청을 넘기므로([API를 바꾸는 순서](../../../../infra/release/runbooks/api-stage-deploy.md#api를-바꾸는-순서))
+잠깐 API가 둘이다. 자료를 바꾸는 예약 작업은 잠금을 쥔 API만 시작한다.
+
+- 잠금은 PostgreSQL session advisory lock이고 LISTEN 연결이 쥔다. DB 연결이 늘지 않고, process가 죽거나 연결이 끊기면 DB가 푼다. key는
+  runtime schema로 나눠, 같은 database의 다른 schema를 쓰는 API는 서로 막지 않는다.
+- 켜진 작업이 하나도 없는 API는 잠금을 묻지 않는다. 못 쥔 API는 1초마다 다시 묻고, 쥐면 `onAcquired`로 첫 sweep과 알림 dispatch를 바로
+  시작한다.
+- 넘기기: `SIGUSR2`를 받은 API는 새 실행을 막고, 도는 실행이 모두 끝난 뒤 잠금을 풀고, 90초 동안 다시 묻지 않는다. 시간이 지났다고 먼저
+  풀지 않는다. 요청은 계속 받는다. NestJS의 종료 hook은 따로 정하지 않으면 `SIGUSR2`에도 app을 닫으므로 `listenToProcessSignals`가 그
+  signal만 뺀다. 이 동작이 image에 있다는 표지가 `apps/api/docker/Dockerfile`의 label이고, 배포가 그 표지를 보고 순서를 고른다.
+- 다른 API가 잠금을 쥔 것을 확인했거나 잠금을 넘긴 API는 인증을 통과한 `/internal/metrics`에 404를 답한다. 관측 gateway가 404면 다른
+  API로 넘기므로 작업 metric이 한 process의 것으로 이어진다. 잠금 상태를 모를 때(DB에 닿지 않음)는 그대로 답한다.
+- 남는 한계: 쥔 연결이 조용히 끊기면 API가 그것을 알 때까지(ping 간격 30초와 제한 10초) 새 실행을 시작할 수 있고, DB는 그보다 먼저(약 31초)
+  잠금을 풀 수 있다. 그 사이 다른 API가 쥐면 겹칠 수 있으므로 새 작업도 겹쳐 돌아 결과가 틀리지 않게 만든다(조건부 update, claim).
 
 ## Metric
 
@@ -27,6 +49,7 @@ leaf module이다.
 | `api_background_job_failures_total`                      | counter | `job`         | 실패한 예약 실행 수                    |
 | `api_background_job_task_last_success_timestamp_seconds` | gauge   | `job`, `task` | sweep task가 마지막으로 성공한 Unix 초 |
 | `api_background_job_task_failures_total`                 | counter | `job`, `task` | 실패한 sweep task 실행 수              |
+| `api_background_job_lock_held`                           | gauge   | —             | 이 API가 작업 잠금을 쥐면 1, 아니면 0  |
 
 `job` 값은 고정된 일곱이다.
 
@@ -52,6 +75,8 @@ metric으로 만든다.
 
 - 이 module은 제품 module을 import하지 않는다. 작업 owner가 이 module을 import한다(LifecycleModule이 작업 owner를
   import하므로 반대 방향은 순환이 된다).
+- 자료를 바꾸는 새 예약 작업은 공통 실행 자리를 거치고 잠금을 넘긴다. 제 timer를 따로 만들면(`setInterval`, cron, 필드에 두고 다시 거는
+  `setTimeout`) `test/architecture/platform/background-job-lock-boundary.spec.ts`의 목록이 실패한다.
 - label에 user, thread, event id나 오류 문구를 넣지 않는다. 새 작업은 `BackgroundJobName`에 값을 더하고 이 표를 고친다.
 - 수동 실행(`dispatchOnce`, `runSweep` 직접 호출, test)은 기록하지 않는다. 기록은 예약 실행만 한다.
 - metric bridge 오류는 작업 결과에 영향을 주지 않는다(`recordDomainMetricSafely`).
@@ -64,6 +89,10 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   src/lifecycle/lifecycle-sweep.service.spec.ts \
   src/lifecycle/sweep-run-metrics.spec.ts \
   src/lifecycle/retention-sweep.scheduler.spec.ts \
+  test/architecture/platform/background-job-lock-boundary.spec.ts \
   test/architecture/platform/metric-definition-ownership.spec.ts
+# DATABASE_URL에 일회용 DB를 적는다.
+pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
+  test/integration/platform/background-job-lock.integration.spec.ts
 pnpm exec prettier --check apps/api/src/background-jobs/README.md
 ```

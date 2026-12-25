@@ -1,0 +1,7 @@
+#!/bin/bash
+# API rollout harness의 가짜 sleep: 기다리지 않는다. 옛 API를 멈추기 전의 35초만 events에 적는다.
+. /work/common.sh
+. /work/api-containers.sh
+[ "$1" = 35 ] || exit 0
+crash_at wait
+event wait

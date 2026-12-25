@@ -92,6 +92,7 @@ function createDispatcher(input: {
       metrics,
       chatMetrics,
       settings,
+      { canStart: () => true, track: () => undefined, join: () => undefined } as never,
       input.backgroundJobMetrics as never,
     ),
   };
@@ -346,6 +347,7 @@ describe('ChatRealtimeDispatcherService', () => {
       metrics,
       chatMetrics,
       settings,
+      { canStart: () => true, track: () => undefined, join: () => undefined } as never,
     );
 
     await expect(dispatcher.dispatchOnce(now)).resolves.toEqual({

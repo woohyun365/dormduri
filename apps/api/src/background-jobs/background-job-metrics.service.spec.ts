@@ -14,12 +14,20 @@ function createMetrics() {
   return { port, service: new BackgroundJobMetricsService(port) };
 }
 
+function createLock(canStart: boolean) {
+  return { canStart: vi.fn(() => canStart), track: vi.fn(), join: vi.fn() };
+}
+
+const heldLock = createLock(true);
+
 describe('BackgroundJobMetricsService', () => {
   it('성공한 tick은 job label의 마지막 성공 시각을 초 단위로 기록한다', async () => {
     const { port, service } = createMetrics();
     vi.useFakeTimers({ now: new Date('2026-11-07T00:00:05.900Z') });
     try {
-      await runBackgroundJobTick(service, 'lifecycle_sweep', () => Promise.resolve('succeeded'));
+      await runBackgroundJobTick(service, heldLock, 'lifecycle_sweep', () =>
+        Promise.resolve('succeeded'),
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -37,7 +45,9 @@ describe('BackgroundJobMetricsService', () => {
     const failure = new Error('dispatch failed');
 
     await expect(
-      runBackgroundJobTick(service, 'auth_mail_dispatcher', () => Promise.reject(failure)),
+      runBackgroundJobTick(service, heldLock, 'auth_mail_dispatcher', () =>
+        Promise.reject(failure),
+      ),
     ).rejects.toBe(failure);
 
     expect(port.incrementCounter).toHaveBeenCalledExactlyOnceWith({
@@ -51,7 +61,9 @@ describe('BackgroundJobMetricsService', () => {
     const { port, service } = createMetrics();
 
     await expect(
-      runBackgroundJobTick(service, 'chat_realtime_dispatcher', () => Promise.resolve('failed')),
+      runBackgroundJobTick(service, heldLock, 'chat_realtime_dispatcher', () =>
+        Promise.resolve('failed'),
+      ),
     ).resolves.toBeUndefined();
 
     expect(port.incrementCounter).toHaveBeenCalledExactlyOnceWith({
@@ -65,8 +77,8 @@ describe('BackgroundJobMetricsService', () => {
     const { port, service } = createMetrics();
     const tick = vi.fn(() => Promise.resolve('skipped' as const));
 
-    await runBackgroundJobTick(service, 'notification_dispatcher', tick);
-    await runBackgroundJobTick(undefined, 'chat_realtime_dispatcher', tick);
+    await runBackgroundJobTick(service, heldLock, 'notification_dispatcher', tick);
+    await runBackgroundJobTick(undefined, heldLock, 'chat_realtime_dispatcher', tick);
 
     expect(tick).toHaveBeenCalledTimes(2);
     expect(port.setGauge).not.toHaveBeenCalled();
@@ -80,7 +92,33 @@ describe('BackgroundJobMetricsService', () => {
     });
 
     await expect(
-      runBackgroundJobTick(service, 'chat_realtime_dispatcher', () => Promise.resolve('succeeded')),
+      runBackgroundJobTick(service, heldLock, 'chat_realtime_dispatcher', () =>
+        Promise.resolve('succeeded'),
+      ),
     ).resolves.toBeUndefined();
+  });
+
+  it('작업 잠금이 없으면 tick을 돌리지 않고 아무것도 기록하지 않는다', async () => {
+    const { port, service } = createMetrics();
+    const lock = createLock(false);
+    const tick = vi.fn(() => Promise.resolve('succeeded' as const));
+
+    await runBackgroundJobTick(service, lock, 'auth_mail_dispatcher', tick);
+
+    expect(tick).not.toHaveBeenCalled();
+    expect(lock.track).not.toHaveBeenCalled();
+    expect(port.setGauge).not.toHaveBeenCalled();
+  });
+
+  it('잠금을 쥔 tick은 도는 동안 잠금에 등록하고, instance마다 도는 작업은 잠금을 묻지 않는다', async () => {
+    const { port, service } = createMetrics();
+    const lock = createLock(true);
+    const run = Promise.resolve('succeeded' as const);
+
+    await runBackgroundJobTick(service, lock, 'auth_mail_dispatcher', () => run);
+    await runBackgroundJobTick(service, 'every-instance', 'database_table_stats', () => run);
+
+    expect(lock.track).toHaveBeenCalledExactlyOnceWith(run);
+    expect(port.setGauge).toHaveBeenCalledTimes(2);
   });
 });
