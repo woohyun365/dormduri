@@ -119,7 +119,7 @@ const parseMetrics = (lines) =>
 
 /**
  * reference-sample.sh의 한 묶음(@@sample부터 @@end 앞까지)을 표본 하나로 바꾼다. API가 둘이면 apis에 container 번호 차례로 모두 있고
- * api는 그 첫째다.
+ * api는 답한 API 가운데 첫째다.
  */
 export function parseReferenceSample(lines) {
   const sections = {};
