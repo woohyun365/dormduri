@@ -6,8 +6,8 @@
 // The board is a text file whose lines are `<session> | <state> | <work> | <time> | <checkout>`; a line with no checkout
 // column is the checkout `main`, and any other line of the file is not read. A last column that is neither a checkout name
 // nor a time (`OSS-A`), or a checkout name in a line that is a column short, counts as `main` too, and the check says so
-// with the reason (`checkout-name-unread`, `notices` in --out) without changing its judgment. Every git read runs on a copy of the index (read-git.mjs), so the check takes no index lock from
-// the session that writes.
+// with the reason (`checkout-name-unread`, `notices` in --out) without changing its judgment. Every git read runs on a
+// copy of the index (read-git.mjs), so the check takes no index lock from the session that writes.
 // Rules and usage: docs/development/agent-workflows/adapters/claude-same-host-review.md
 //
 // Usage: node scripts/agents/common/dispatch-stability.mjs --board <file> --checkout <name> --out <file>
