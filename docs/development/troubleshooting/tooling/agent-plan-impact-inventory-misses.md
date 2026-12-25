@@ -103,10 +103,12 @@ Spec 디렉터리 형식은 `scripts/agents/common/plan-impact.mjs`의 `readSpec
   거쳐야 닿는 root는 받지 않습니다. Spec 디렉터리와 `--compare` 파일은 root 안에 있어도 훑지 않습니다. 앞 실행을 포함해 이 도구의
   실행 결과가 있는 디렉터리(아래 출력 파일 가운데 `judgments.tsv`를 뺀 일곱이 모두 있는 곳)의 출력 파일도 훑지 않고 수를
   `summary.json`의 `scan.ignored.outputs`에 적습니다. 그 옆의 다른 파일(실행 log 등)과 다른 spec은 훑으므로 필요하면 `exclude`로
-  뺍니다.
+  뺍니다. Root마다, `include` glob마다 실제로 훑는 파일이 하나 이상 있어야 합니다. 하나도 고르지 못한 root나 glob은 0건과
+  구별되지 않으므로 받지 않습니다. Glob은 저장소 root에서 적은 전체 경로와 맞추고, `/**`로 끝나는 glob에는 다른 wildcard를 쓸 수
+  없습니다.
 - `controls.tsv`(선택): `<pattern 이름><TAB><revision 또는 -><TAB><경로>`. Pattern이 1건 이상 맞아야 하는 파일입니다. 수정 전 판이면
-  revision을, 지금 파일이면 `-`를 적습니다. 이 파일을 두면 pattern마다 한 줄 이상이 필요하고, 양성 대조가 맞은 pattern은 지금
-  tree에서 0건이어도 실패가 아닙니다.
+  revision을, 지금 파일이면 `-`를 적습니다. `-`로 적은 파일은 이번에 훑는 파일(tracked 파일이나 `ignored`로 고른 파일)이어야
+  합니다. 이 표를 두면 pattern마다 한 줄 이상이 필요하고, 양성 대조가 맞은 pattern은 지금 tree에서 0건이어도 실패가 아닙니다.
 - `blockFiles.extensions`: 점을 뺀 확장자 문자열(`mjs`, `md`)입니다. 점을 붙인 값(`.mjs`)은 어떤 파일과도 맞지 않으므로 받지 않습니다.
 - `--compare <judgments.tsv>`: 앞 실행이 남긴 판정 표와 이번 결과를 대조합니다. 줄·pattern·판정 근거·판정이 하나라도 다르면 다른
   행을 적고 실패합니다. 기록 표가 있는 디렉터리는 `--out`으로 줄 수 없습니다.
@@ -141,11 +143,13 @@ Spec 디렉터리 형식은 `scripts/agents/common/plan-impact.mjs`의 `readSpec
 - 블록 층: 모르는 class나 빈 사유를 쓴 계약 대상·consumer, 없는 계약 경로(디렉터리 포함)·heading·줄, `blocks`·`file`이 아닌 계약 scope, 경로만이 아닌 `file` 대상, 어떤 블록과도 겹치지 않는 계약 selector, 블록 밖 비어 있지 않은 줄의 행, universe 밖
   파일의 active 행, export 이름을 찾지 못한 `@exports`
 - 회귀 목록: 기대 class 블록 밖에 있는 리뷰 지적 줄, 없는 파일·줄을 가리키는 행
-- 양성 대조: 대조 파일에서 0건인 pattern, 대조가 없는 pattern, 없는 pattern 이름, 읽을 수 없는 대조 파일이나 revision, 칸이 셋이 아닌 행
+- 양성 대조: 대조 파일에서 0건인 pattern, 훑지 않는 `-` 대조 파일, 대조가 없는 pattern, 없는 pattern 이름, 읽을 수 없는 대조 파일이나
+  revision, 칸이 셋이 아닌 행
 - 재실행 대조(`--compare`): 기록 표에 없는 행, 기록 표에만 있는 행, 같은 행의 다른 순서
 
 사용법 오류와 읽을 수 없는 입력(JSON 오류, class 목록 불일치, `1 ≤ N ≤ M`이 아닌 줄 범위, 쉼표 목록을 쓴 계약 selector, 점이 붙은 확장자, 모르는
-key나 저장소 하위 디렉터리 경로가 아니거나 link를 거치는 root를 쓴 `ignored`, 읽을 수 없는 추적 밖 파일, 판정 표가 아닌 `--compare` 파일)은 exit 2이며 출력 파일을 쓰지
+key나 저장소 하위 디렉터리 경로가 아니거나 link를 거치는 root를 쓴 `ignored`, 훑을 파일을 하나도 고르지 못한 `ignored` root나
+`include` glob, 읽을 수 없는 추적 밖 파일, 판정 표가 아닌 `--compare` 파일)은 exit 2이며 출력 파일을 쓰지
 않습니다. `impact.json`의 `classes`·`passiveClasses`·`otherOwnerClasses`는 필수입니다. `passiveClasses`는 `classes` 안,
 `otherOwnerClasses`는 `passiveClasses` 안, 선택 항목 `blockClasses`는 passive가 아닌 class 안에 있어야 합니다.
 

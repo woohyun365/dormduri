@@ -157,7 +157,8 @@ export function lineCount(root, path) {
 //                         blockFiles: { extensions, names }, importTargets: [paths],
 //                         importSourcesExclude: [globs], linkTargets: [file names],
 //                         ignored?: { roots: [directories], include?: [globs], exclude?: [globs] } }
-//                       ignored: the files git does not track under these roots are scanned too
+//                       ignored: the files git does not track under these roots are scanned too; every root and every
+//                       include glob has to select one
 //   patterns.tsv        name<TAB>regex                     identifier patterns (Unicode \b)
 //   file-rules.tsv      glob<TAB>class<TAB>reason          file-level classification, first match wins
 //   rows/*.tsv          path:line<TAB>class<TAB>reason     classification of scanned lines
@@ -169,8 +170,8 @@ export function lineCount(root, path) {
 //                       the file targets in that class
 //   regression.tsv      path<TAB>lines<TAB>class<TAB>reason   review-cited lines that must stay covered
 //   controls.tsv        pattern name<TAB>revision or -<TAB>path   a file the pattern must hit: the version before the
-//                       change or, with `-`, a file of the tree. Once the file is there every pattern needs a row, and
-//                       a pattern without a line in the tree is no failure
+//                       change or, with `-`, a scanned file of the tree. Once the file is there every pattern needs a
+//                       row, and a pattern without a line in the tree is no failure
 // Classes may be joined with `+`.
 export function readSpec(specDirectory) {
   const config = JSON.parse(readFileSync(resolve(specDirectory, 'impact.json'), 'utf8'));
@@ -336,6 +337,19 @@ function ignoredFiles(root, { roots, include, exclude }, tracked, skip) {
     if (bytes.includes(0)) binary.push(path);
   }
   binary.forEach((path) => files.delete(path));
+  // A root or a glob that selects nothing would look like one without a hit. An `exclude` that selects nothing only leaves
+  // more to classify.
+  const chosen = (select) => [...files].some(select);
+  for (const glob of include ?? [])
+    if (!chosen((path) => globMatch(path, glob)))
+      throw new Error(
+        `impact.json: ignored include ${glob} matches no file to scan; a glob is read against the path from the repository root, and one that ends with /** takes no other wildcard`,
+      );
+  for (const directory of roots)
+    if (!chosen((path) => path.startsWith(`${directory}/`)))
+      throw new Error(
+        `impact.json: ignored root ${directory} has no file to scan: each one is tracked, left out by include or exclude, a link, binary, or read or written by this tool`,
+      );
   return {
     files: [...files].sort(),
     outputs: outputs.size,
@@ -416,8 +430,9 @@ export function scan(root, spec, tracked = trackedFiles(root)) {
 }
 
 // Every pattern has to hit its control: a search that finds nothing says something only when the same pattern finds
-// what is known to be there. Null when the spec has no controls.
-function controlHits(root, spec) {
+// what is known to be there. A control in the tree also has to be one of the scanned files, or the hit is there and the
+// scan never comes to it. Null when the spec has no controls.
+function controlHits(root, spec, scanned) {
   if (!spec.controls) return null;
   const errors = [];
   const hits = [];
@@ -433,7 +448,7 @@ function controlHits(root, spec) {
       continue;
     }
     const revision = rawRevision === '-' ? null : rawRevision;
-    const path = toPosix(rawPath);
+    const path = posix.normalize(toPosix(rawPath));
     const target = revision ? `${revision}:${path}` : path;
     const row = { pattern: name, revision, path, hits: 0 };
     hits.push(row);
@@ -453,6 +468,7 @@ function controlHits(root, spec) {
     }
     row.hits = splitLines(text).filter((line) => pattern.regex.test(line)).length;
     if (!row.hits) errors.push(`CONTROL WITHOUT HITS ${name}: ${target}`);
+    else if (!revision && !scanned.has(path)) errors.push(`CONTROL NOT SCANNED ${name}: ${path}`);
   }
   for (const { name } of spec.patterns)
     if (!hits.some((row) => row.pattern === name)) errors.push(`CONTROL MISSING ${name}`);
@@ -919,7 +935,7 @@ export function runImpact({ root, specDirectory, recorded = null }) {
     : null;
   const files = [...tracked, ...(ignored?.files ?? [])];
   const scanned = scan(root, spec, files);
-  const controls = controlHits(root, spec);
+  const controls = controlHits(root, spec, scanned.texts);
   const lines = lineInventory(root, spec, scanned);
   const blocks = blockInventory(root, spec, lines, files);
   const judgments = judgmentRows(scanned, lines);

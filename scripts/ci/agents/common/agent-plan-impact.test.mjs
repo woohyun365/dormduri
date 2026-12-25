@@ -738,7 +738,10 @@ test('the spec, the output and the recorded table are never scanned (R8c-1)', ()
     'impact.json': withConfig({ ignored: { roots: ['.evidence'] } }),
     'reason.md': 'Sol\n',
   });
-  writeTree(inside, { 'recorded.md': 'path\tline\tpattern\tvia\tclass\nSol\n' });
+  writeTree(inside, {
+    'note.md': '# Note\n',
+    'recorded.md': 'path\tline\tpattern\tvia\tclass\nSol\n',
+  });
   const f = { repo, specDirectory: resolve(inside, 'spec'), root: inside };
   const first = cli(f, ['--compare', resolve(inside, 'recorded.md')], 'first');
   assert.equal(first.status, 1, first.errors.join('\n'));
@@ -839,6 +842,24 @@ test('every pattern of a spec with controls has one that names a readable file (
   assert.deepEqual(run('model\tdocs/guide.md\n'), [
     'ERROR controls.tsv:1 malformed',
     'CONTROL MISSING model',
+  ]);
+});
+
+test('a control in the tree has to be a file the scan reads (R8c-1, r2 F1)', () => {
+  const run = (path, spec = {}) =>
+    problems({
+      files: PLAN_FILES,
+      spec: { 'rows/L1.tsv': PLAN_ROWS, 'controls.tsv': `model\t-\t${path}\n`, ...spec },
+    });
+  const scanned = { 'impact.json': PLAN_CONFIG };
+  // The pattern hits the plan, but without the root the scan never comes there.
+  assert.deepEqual(run('.notes/a/plan.md', { 'rows/L1.tsv': BASE_SPEC['rows/L1.tsv'] }), [
+    'CONTROL NOT SCANNED model: .notes/a/plan.md',
+  ]);
+  assert.deepEqual(run('.notes/a/plan.md', scanned), []);
+  assert.deepEqual(run('./docs/guide.md', scanned), []);
+  assert.deepEqual(run('.notes/finished/old.md', scanned), [
+    'CONTROL NOT SCANNED model: .notes/finished/old.md',
   ]);
 });
 
@@ -960,9 +981,19 @@ test('a recorded table that cannot be read or would be overwritten ends with exi
 });
 
 test('a root, a glob list or an extension the tool would read as nothing ends with exit 2 (R8c-1, S204)', () => {
-  const files = PLAN_FILES;
+  const files = { ...PLAN_FILES, '.evidence/image.md': 'Sol\0\n' };
+  const only = (include) => ({ ignored: { roots: ['.notes'], include } });
   for (const [config, message] of [
     [{ ignored: ['.notes'] }, /ignored must be an object/u],
+    // A glob that no path fits, alone or beside one that does (r2 F1).
+    [only(['./.notes/**']), /include \.\/\.notes\/\*\* matches no file/u],
+    [only(['.notes/*/deep/**']), /include \.notes\/\*\/deep\/\*\* matches no file/u],
+    [only(['plan.md']), /include plan\.md matches no file/u],
+    [only(['.notes/a/**', '.notes/b/**']), /include \.notes\/b\/\*\* matches no file/u],
+    // A root without a file to scan, alone or beside one that has some: left out, binary, or tracked.
+    [{ ignored: { roots: ['.notes'], exclude: ['.notes/**'] } }, /root \.notes has no file/u],
+    [{ ignored: { roots: ['.notes', '.evidence'] } }, /root \.evidence has no file/u],
+    [{ ignored: { roots: ['docs'] } }, /root docs has no file/u],
     [{ ignored: { roots: [] } }, /ignored\.roots/u],
     [{ ignored: { roots: ['.notes'], includes: ['*.md'] } }, /ignored has no field includes/u],
     [{ ignored: { roots: ['.notes'], exclude: '*.md' } }, /ignored\.exclude/u],
