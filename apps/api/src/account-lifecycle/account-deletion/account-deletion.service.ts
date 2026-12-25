@@ -3,7 +3,8 @@ import type {
   AccountDeletionRequestAccepted,
   RequestAccountDeletion,
 } from '@repo/account-contract';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { Prisma } from '@repo/database/client';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { AuthAddressRecordEraser } from '../../auth/application/auth-address-record-eraser.service.js';
 import { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
 import { AuthPasswordVerifier } from '../../auth/application/auth-password-verifier.service.js';
@@ -59,5 +60,13 @@ export class AccountDeletionService {
     input: { deletedAt: Date },
   ): Promise<AccountDeletionReplayOutcome> {
     return this.deletionOwner.replayAccountDeletion(userId, input);
+  }
+
+  /** For the request an operator left (account-deletion-request.task.ts), in its transaction. */
+  withdrawByOperatorTx(
+    tx: Prisma.TransactionClient,
+    input: { userId: string; withdrawnAt: Date; operatorAuditEventId: string },
+  ): Promise<void> {
+    return this.deletionOwner.withdrawByOperatorTx(tx, input);
   }
 }

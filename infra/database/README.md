@@ -134,16 +134,18 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   두 열과 `resetReason`·`updatedAt`의 UPDATE이고, 계정 변경 기록은 위의 INSERT를 함께 쓴다. 회원이 시즌에 등록한 적이 있는지와 그 학년도를 보려고
   `SeasonParticipant`(`id`·`userId`·`seasonId`)·`SeasonParticipantProfileHistory`(`id`·`participantId`·`source`)·`Season`(`id`·`academicYear`)을
   읽는다. 이 기능은 시즌 프로필 내용을 읽지 않고, 단과대·출생 연도·캠퍼스·성별 열은 열지 않는다.
-- `backoffice_runtime`의 신고 처리 권한(`@repo/safety-data-access`와 백오피스 API `src/reports`가 쓰는 것뿐):
+- `backoffice_runtime`의 신고·제재 처리 권한(`@repo/safety-data-access`와 백오피스 API `src/reports`·`src/sanctions`가 쓰는 것뿐):
   - 신고: `ReportCase`는 목록·상세에 쓰는 열의 SELECT와 상태 열(`status`·`reviewStartedAt`·`closedAt`·`resolution`·`updatedAt`)의 UPDATE,
     `ReportCaseEvent`는 INSERT, 시즌 이름과 종료일은 `Season`의 열 SELECT다.
-  - 제재 장부: `Sanction`은 SELECT·INSERT, `ParticipantVisibilityHold`와 `ContentMeasure`는 SELECT·INSERT와 끝낼 때 쓰는 열의
-    UPDATE(`releasedAt`, `status`·`closedAt`)다. 제재 행은 고치지 않는다.
+  - 제재 장부: `Sanction`·`ParticipantVisibilityHold`·`ContentMeasure`는 SELECT·INSERT와 끝낼 때 쓰는 열의 UPDATE다. 제재는 철회 열
+    (`revokedAt`·`revokeReason`·`revokeAuditEventId`·`replacedBySanctionId`), 참여 숨김은 `releasedAt`, 임시조치는 `status`·`closedAt`과 복원 열
+    (`restoreReason`·`restoreAuditEventId`)이다. 제재의 종류·기간·대상은 고치지 못한다.
   - 신고된 글: `SeasonParticipantProfile`·`SeasonParticipantProfileHistory`의 소개와 `MatchRequest`의 메모는 본문·숨긴 시각 열의 SELECT·UPDATE,
     소개 사본이 보관소로 옮겨졌는지 보는 `retainedVaultObjectId`·`redactedAt`은 SELECT만,
     `ConversationMessage`는 본문·상태·시각 열의 SELECT다. 프로필의 다른 내용 열은 열지 않는다.
   - 회원: `SeasonParticipant`는 숨김·비활성 시각 열, `UserAccount`는 `status`·`suspendedUntil`·`updatedAt`의 UPDATE다. 탈퇴한 피신고인의 보존은 풀지
-    않고 요청 행 `SafetyRetentionRequest`만 INSERT한다. 처리는 `retention_worker`가 한다.
+    않고 탈퇴도 직접 하지 않으며 요청 행 `SafetyRetentionRequest`만 INSERT한다. 탈퇴 요청의 결과를 보이려고 이 행의 `id`·`kind`·`targetUserId`·`requestedAt`·`skippedAt`·
+    `skipReason`·`seasonEndDate`만 SELECT한다. 처리는 `retention_worker`가 하고, 건너뛴 결과 세 열(`skippedAt`·`skipReason`·`seasonEndDate`)만 UPDATE한다.
 - 사용자 table은 백오피스 API의 production 호출부가 쓰는 table·열·행동만 `backoffice_runtime`에 더한다. 읽기는 열 단위 SELECT,
   쓰기는 domain 함수가 쓰는 행동과 열 단위 UPDATE이고, 백오피스가 소유하는 콘텐츠 table 밖 DELETE(지우기는 `retention_worker`)와
   append-only 기록 table의 UPDATE·DELETE는 주지 않는다. 행은 `role-grant-matrix.csv`에 더하고 백오피스 정확 목록 test로 고정한다.

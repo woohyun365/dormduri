@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { AccountDeletionService } from '../account-lifecycle/account-deletion/account-deletion.service.js';
+import { createAccountDeletionRequestTask } from '../account-lifecycle/account-deletion/account-deletion-request.task.js';
+import { AccountLifecycleModule } from '../account-lifecycle/account-lifecycle.module.js';
 import { userAccountDisposalTask } from '../account-lifecycle/retention/user-account-disposal.task.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { AuthOperationsModule } from '../auth/operations/auth-operations.module.js';
@@ -9,8 +12,11 @@ import { LegalModule } from '../legal/legal.module.js';
 import { MatchesModule } from '../matches/matches.module.js';
 import { userNotificationDisposalTask } from '../notifications/retention/user-notification-disposal.task.js';
 import { PrismaModule } from '../platform/database/prisma.module.js';
+import { PrismaService } from '../platform/database/prisma.service.js';
 import { ProfilesModule } from '../profiles/profiles.module.js';
+import type { RetentionRequestTask } from '../retention/requests/retention-request-task.js';
 import { RetentionModule } from '../retention/retention.module.js';
+import { SeasonParticipantsService } from '../season-participants/application/season-participants.service.js';
 import { SeasonParticipantsModule } from '../season-participants/season-participants.module.js';
 import { findAccountDeletionHoldSourcesTx } from '../account-lifecycle/account-deletion/account-deletion-hold-sources.query.js';
 import { createSafetyHoldReleaseRequestTask } from '../social-safety/retention/safety-hold-release-request.task.js';
@@ -46,9 +52,12 @@ import {
 } from './lifecycle-sweep.tokens.js';
 import { RetentionSweepScheduler } from './retention-sweep.scheduler.js';
 
+const ACCOUNT_DELETION_REQUEST_TASK = Symbol('ACCOUNT_DELETION_REQUEST_TASK');
+
 @Module({
   imports: [
     PrismaModule,
+    AccountLifecycleModule,
     BackgroundJobsModule,
     AuthModule,
     AuthOperationsModule,
@@ -99,15 +108,31 @@ import { RetentionSweepScheduler } from './retention-sweep.scheduler.js';
       ],
     },
     {
+      // A withdrawal an operator asked for takes the member out of the season first, and only this root reaches both.
+      provide: ACCOUNT_DELETION_REQUEST_TASK,
+      useFactory: (
+        prisma: PrismaService,
+        seasonParticipants: SeasonParticipantsService,
+        accountDeletion: AccountDeletionService,
+      ) => createAccountDeletionRequestTask({ prisma, seasonParticipants, accountDeletion }),
+      inject: [PrismaService, SeasonParticipantsService, AccountDeletionService],
+    },
+    {
       // Each data owner hands its disposal tasks over here; auth, support and social-safety read only the retention
-      // contract. Holds are placed before they are released, so a report closed meanwhile is settled in one run.
+      // contract. Holds are placed before they are released, so a report closed meanwhile is settled in one run. The
+      // withdrawals operators asked for come after both.
       provide: RETENTION_SWEEP_TASKS,
-      useFactory: (retentionSweep: RetentionSweepPort, authTasks: AuthRetentionDisposalTasks) =>
+      useFactory: (
+        retentionSweep: RetentionSweepPort,
+        authTasks: AuthRetentionDisposalTasks,
+        accountDeletionRequestTask: RetentionRequestTask,
+      ) =>
         buildRetentionSweepTasks(
           retentionSweep,
           [
             safetyRetentionRequestTask,
             createSafetyHoldReleaseRequestTask(findAccountDeletionHoldSourcesTx),
+            accountDeletionRequestTask,
           ],
           [
             ...authTasks.all,
@@ -119,7 +144,7 @@ import { RetentionSweepScheduler } from './retention-sweep.scheduler.js';
             userAccountDisposalTask,
           ],
         ),
-      inject: [RETENTION_SWEEP_PORT, AuthRetentionDisposalTasks],
+      inject: [RETENTION_SWEEP_PORT, AuthRetentionDisposalTasks, ACCOUNT_DELETION_REQUEST_TASK],
     },
     LifecycleSweepService,
     RetentionSweepScheduler,

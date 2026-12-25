@@ -1,8 +1,11 @@
 import { Controller, Get, Inject } from '@nestjs/common';
-import { AllowSyntheticAccount, RequireCapability } from '../auth/access/auth-access.decorator.js';
-import { AUTH_CAPABILITIES } from '../auth/access/auth-capability.js';
-import { CurrentUser } from '../auth/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../auth/application/auth-actor-context.types.js';
+import {
+  AllowSyntheticAccount,
+  RequireCapability,
+} from '../platform/security/access/auth-access.decorator.js';
+import { AUTH_CAPABILITIES } from '../platform/security/access/auth-capability.js';
+import { CurrentUser } from '../platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
 import { HOME_DASHBOARD_QUERY, type HomeDashboardQueryPort } from './home-dashboard.tokens.js';
 
 @Controller('api/home')

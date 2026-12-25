@@ -49,7 +49,7 @@ describe('backoffice permissions', () => {
   it('computes permissions from roles and nothing else', () => {
     expect([...permissionsForRoles([])]).toEqual([]);
     expect([...permissionsForRoles(['AUDITOR'])]).toEqual(['admin:audit:read']);
-    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(26);
+    expect(permissionsForRoles(['OWNER', 'AUDITOR']).size).toBe(27);
   });
 
   it('gives the content role notices and FAQs and no permission that opens member personal data (D-BOF2)', () => {
@@ -72,6 +72,7 @@ describe('backoffice permissions', () => {
       'admin:support:reply',
       'admin:report:read',
       'admin:report:decide',
+      'admin:sanction:decide',
       'admin:appeal:decide',
       'admin:user:read',
       'admin:user:session-end',

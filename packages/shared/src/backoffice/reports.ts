@@ -110,6 +110,8 @@ const reportedMemberSchema = z.strictObject({
       startsAt: isoDateTimeSchema,
       endsAt: nullableDateTimeSchema,
       revokedAt: nullableDateTimeSchema,
+      /** The operator put another measure in its place, rather than only taking it back. */
+      replaced: z.boolean(),
     }),
   ),
   contentMeasures: z.array(

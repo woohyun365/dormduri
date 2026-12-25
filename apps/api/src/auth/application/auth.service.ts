@@ -13,9 +13,9 @@ import type {
   ApiSessionResponse,
 } from '@repo/account-contract';
 import { AuthCredentialUseCases } from '../credentials/auth-credential-use-cases.service.js';
-import type { AuthRequestContext } from '../domain/auth-request-context.js';
+import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
 import { AuthSessionUseCases } from '../sessions/auth-session-use-cases.service.js';
-import type { AuthenticatedUserContext } from './auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { AuthVerificationUseCases } from '../verification/auth-verification-use-cases.service.js';
 
 @Injectable()

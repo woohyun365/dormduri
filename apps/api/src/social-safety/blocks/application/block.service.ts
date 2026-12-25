@@ -6,7 +6,7 @@ import type {
   DeleteBlockResponse,
   ListBlocksQuery,
 } from '@repo/shared/social-safety/block';
-import type { AuthenticatedUserContext } from '../../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
 import { CreateBlockCommand } from '../commands/create-block.command.js';
 import { DeleteBlockCommand } from '../commands/delete-block.command.js';
 import { BlockListQuery } from '../queries/block-list.query.js';

@@ -39,6 +39,8 @@ domain data-access library(`type:data-access-api`, `scope:account`)입니다. �
 - `session-end.ts`: `endMemberSessions(tx, …)`가 회원 하나의 끝나지 않은 session을 모두 끝내고 보안 사건, 계정 변경 기록, 실시간 연결을 끊는
   신호를 부르는 쪽 transaction에 씁니다. 없는 회원과 탈퇴한 회원은 `MemberSessionEndError`입니다. 규칙은
   [인증 정책](../../../docs/policies/authentication.md) `AU-R155`·`AU-R163`입니다.
+- `member-standing.ts`: `readMemberStanding(client, userId, now)`가 회원의 상태, 탈퇴·합성 계정 여부, 지금 로그인이 막혔는지를 주고, 받은 주소가 그
+  회원의 학교 메일인지 견줍니다. 주소는 돌려주지 않습니다. 운영자가 직접 하는 조치와 탈퇴 실행이 씁니다.
 - `member-restriction.ts`: `applyMemberRestriction(tx, …)`이 진행 중인 제재가 정한 상태로 계정의 `status`·`suspendedUntil`을 맞추고 계정 변경 기록을 씁니다.
   정지·영구정지면 실시간 연결을 끊는 신호도 보냅니다. session 행은 끝내지 않습니다. 제재 중에는 요청이 모두 거절되고, 제재가 끝나면 만료되지 않은
   session이 다시 됩니다. 탈퇴한 회원과 이미 그 상태인 회원에게는 쓰지 않습니다. 어떤 상태여야 하는지는 `@repo/safety-data-access`가 셈합니다.

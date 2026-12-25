@@ -42,8 +42,10 @@ const show = (props: Partial<Parameters<typeof MemberScreen>[0]> = {}) =>
     <MemberScreen
       readId={crypto.randomUUID()}
       detail={member}
+      purpose="SUPPORT_HANDLING"
       canEndSessions
       canGrantAcademicChange
+      canDecideSanctions
       reviewItemId={null}
       {...props}
     />,
@@ -208,11 +210,14 @@ describe('MemberScreen', () => {
     expect(screen.getByRole('tabpanel')).toHaveTextContent('최근 30일 동안 인증 사건이 없습니다.');
   });
 
-  it('shows a withdrawn member without records or actions', () => {
+  it('shows a withdrawn member without records or actions, and the measures only when asked', () => {
     show({ detail: withdrawnMember, reviewItemId: REVIEW_ITEM_ID });
     expect(screen.getByRole('region', { name: '탈퇴한 회원' })).toHaveTextContent(MEMBER_ID);
     expect(screen.queryByRole('tab')).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      '제재 이력 보기',
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('takes the member away when the session ends and does not bring it back', () => {

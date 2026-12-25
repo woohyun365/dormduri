@@ -46,6 +46,7 @@ export function toMeasureRow(notice: EnforcementNotice, now: Date): MeasureRow {
     start: formatDay(notice.effectiveFrom, now),
     end: notice.effectiveUntil && formatDay(notice.effectiveUntil, now),
     active: notice.status === 'ACTIVE',
+    closure: notice.closure,
   };
 }
 

@@ -94,6 +94,9 @@ const ACCOUNT_CHANGE_LABELS: Readonly<Record<string, string>> = {
   SYNTHETIC_PASSWORD_RESET: '점검 계정 비밀번호 재설정',
   SESSIONS_ENDED_BY_OPERATOR: '운영자가 접속을 모두 끝냄',
   ACADEMIC_CHANGE_GRANTED: '운영자가 학업 변경 기회를 엶',
+  ACCOUNT_SUSPENDED: '이용 정지',
+  ACCOUNT_BANNED: '영구 정지',
+  SUSPENSION_ENDED: '이용 제한 끝',
 };
 
 const ACTOR_LABELS: Readonly<Record<string, string>> = {

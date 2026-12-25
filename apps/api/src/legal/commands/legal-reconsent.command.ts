@@ -4,10 +4,10 @@ import {
   legalPendingConsentsResponseSchema,
   type LegalPendingConsentsResponse,
 } from '@repo/legal-contract';
-import { clearSessionReconsentMarks } from '../../auth/access/session-reconsent.port.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { isPrismaKnownRequestError } from '../../platform/database/prisma-error.js';
 import { legalErrors } from '../errors/legal.errors.js';
+import { ReconsentCompletionRegistry } from '../ports/reconsent-completion.port.js';
 import { toLegalDocumentResponse } from '../presenters/legal-document.presenter.js';
 import {
   findPendingConsents,
@@ -26,7 +26,10 @@ function toPendingResponse(pending: readonly PendingConsent[]): LegalPendingCons
 /** Reconsent for signed-up members (the screen belongs to the Auth axis, the request gate to auth access). */
 @Injectable()
 export class LegalReconsentCommand {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reconsentCompletion: ReconsentCompletionRegistry,
+  ) {}
 
   async getPending(userId: string): Promise<LegalPendingConsentsResponse> {
     const now = await this.prisma.getDatabaseNow();
@@ -65,7 +68,7 @@ export class LegalReconsentCommand {
         const remaining = pending.filter((entry) => !accepted.includes(entry));
         if (remaining.length === 0) {
           // Nothing is owed any more: every session of the member leaves the reconsent gate now.
-          await clearSessionReconsentMarks(tx, userId);
+          await this.reconsentCompletion.completeReconsent(tx, userId);
         }
         return toPendingResponse(remaining);
       });

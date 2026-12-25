@@ -67,8 +67,9 @@
   읽음)
 - 이전 선택: 2026-12-06 행위자는 본인과 system뿐이고 운영자 행위자 칸이 없음. 바꾼 이유: 백오피스가 회원의 session을 모두 끝냄(재검토
   조건 "운영자 조치 행과 감사 사건 참조를 더할 때"). 출처 #1454, Owner 확인 2026-12-23
-- 재검토 조건: 신고 없이 거는 제재나 제재 철회가 계정 상태를 바꿀 때
-- 출처: #1194, #1454, #264, Owner 확인 2026-12-06·2026-12-23·2026-12-24(제재 쓰기가 생겨 다시 보고 같은 table을 유지)
+- 재검토 조건: 운영자 조치 행에 감사 사건 id 말고 다른 값이 필요할 때
+- 출처: #1194, #1454, #264, #1482, Owner 확인 2026-12-06·2026-12-23·2026-12-24(제재 쓰기가 생겨 다시 보고 같은 table을 유지). 신고 없는 제재·제재
+  철회와 운영자가 실행하는 탈퇴가 생겨 2026-12-24에 다시 봄: 운영자 행이 감사 사건 id만 두는 모양 그대로 담겨 같은 table을 유지
 - pack 결정: [db.schema.history-model](../../development/agent-workflows/domain/swe-web/db.md#dbschemahistory-model)
 
 ## migration-seed-compatibility
@@ -153,8 +154,8 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   id·원천·학년도 열이다(요청 IP·browser hash, session token hash, 단과대·출생 연도, 코드 hash·메일 본문 열은 없음). 인증 사건 목록과 집계는 이 보안 기록과 계정의 열을 쓴다. 쓰는 것은 문의의 상태·시각 열 UPDATE, 메시지와 회원
   알림(`UserNotification`과 그 발행·메일 대기열 `NotificationOutboxEvent`·`NotificationMailOutboxEvent`)의 INSERT, 회원의 session을 끝내는
   `AuthSession` 종료 시각 열 UPDATE와 `AuthSecurityEvent`·`AccountChangeEvent` INSERT, 학업 변경 기회를 여는 `UserAcademicIdentityChangeAllowance` INSERT와 남은 기회·초기화 까닭(`resetReason`)·수정 시각(`updatedAt`) 열 UPDATE, 신고 처리가 쓰는 신고 상태 열 UPDATE와 `ReportCaseEvent` INSERT, 제재·참여 숨김·임시조치
-  장부의 INSERT(숨김 해제와 임시조치 끝은 열 UPDATE), 가린 글과 참여 숨김 열·계정 상태 열의 UPDATE, 탈퇴한 피신고인의 보존 요청(`SafetyRetentionRequest`)
-  INSERT뿐이다. 알림의 내용·읽음 열과 문의의 메일 회신 동의는 읽지 않고, 지우는 권한은 없다(임시조치로 지우는 글은 본문 열을 비움)
+  장부의 INSERT(숨김 해제, 임시조치 끝과 복원, 제재 철회는 열 UPDATE), 가린 글과 참여 숨김 열·계정 상태 열의 UPDATE, 탈퇴한 피신고인의 보존 요청과 이용이 제한된 회원의 탈퇴 요청(`SafetyRetentionRequest`)
+  INSERT뿐이다. 그 요청에서 읽는 것은 탈퇴 요청의 결과를 보일 열(종류·대상 회원·요청 시각·건너뛴 시각과 이유·시즌 끝 날짜)뿐이고 신고 id와 감사 사건 id는 없다. 알림의 내용·읽음 열과 문의의 메일 회신 동의는 읽지 않고, 지우는 권한은 없다(임시조치로 지우는 글은 본문 열을 비움)
 - 기각한 대안: group role에 LOGIN 직접(운영자별로 나눌 수 없음), 서비스 이름으로 role을 새로 짓기(SQL·env·test 이름만 바뀜),
   계정 삭제를 나눠 사용자 table 변경을 runtime transaction으로(두 transaction 사이 실패 때 보존 없이 삭제되거나 그 반대),
   default privilege로 runtime에 새 table DML 자동 부여(RRPD·감사 table이 처음부터 열림), 관리자 기록 폐기·익명화를
@@ -189,16 +190,18 @@ Role·LOGIN user·grant 표는 [Database operator scripts](../../../infra/databa
   걸리는 닉네임을 다시 검사함(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때"와 "runtime 권한을 table별로 더 좁힐 때").
   출처 #1435, Owner 확인 2026-12-23.
   2026-12-23 `backoffice_runtime`은 신고에서 운영 요약이 세는 열만 읽고 신고된 글·제재 장부·계정 상태에 닿지 않음. 바꾼 이유: 백오피스가 신고를
-  검토하고 제재·글 가림을 정함(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때", 쓰기도 열 단위로 더함). 출처 #263·#264, Owner 확인 2026-12-24
+  검토하고 제재·글 가림을 정함(재검토 조건 "백오피스 기능이 사용자 table 열을 읽어야 할 때", 쓰기도 열 단위로 더함). 출처 #263·#264, Owner 확인 2026-12-24.
+  2026-12-24 `backoffice_runtime`은 제재 행을 고치지 않고 보존 요청 행을 읽지 않음. 바꾼 이유: 백오피스가 제재를 취소하고 바꾸며, 이용이 제한된
+  회원의 탈퇴를 요청하고 그 결과를 봄(같은 재검토 조건). 출처 #1482, Owner 확인 2026-12-24
 - 재검토 조건: 백오피스 기능이 사용자 table 열을 읽어야 할 때(열 단위로 더함), 관리자 기록 정리가 백오피스 host 밖으로 옮겨 갈 때, runtime 권한을
   table별로 더 좁힐 때, target `max_connections`가 규칙을 넘을 때. 마지막 조건은 target 실측(`db.t4g.micro`,
   `max_connections` 78, 예약 5)에서 걸렸고, instance class는 그대로 두고 사용자 API runtime pool을 10에서 7로 줄였다(#238).
   실시간 platform이 runtime role에 instance마다 pool 밖 LISTEN 연결 하나를 더하며 같은 예산을 지키려고 runtime pool을 6으로
   줄였다(#1180)
-- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
+- 출처: #237, #238, #862, #886, #949, #996, #721, #1180, #950, #1357, #1358, #1369, #1414, #1412, #1445, #1454, #1435, #263, #264, #1482, Owner 확인 2026-11-04(role·grant·예산)·2026-11-07(`migration_owner`의 database CREATE)·2026-11-08
   (사람 조회의 `RetentionCase.id`)·2026-11-09(micro 유지와 pool 7)·2026-11-10(readiness의 두 열 SELECT)·2026-11-21(`backoffice_retention`과
   백오피스 예산 runtime 5·정리 1·disclosure 1)·2026-12-09(회원 수 view를 지우고 사용자 API가 개정 안내 기록을 씀)·2026-12-14(LISTEN 연결 1과 runtime pool 6)·2026-12-21
-  (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)·2026-12-24(백오피스의 신고 처리 권한)
+  (FAQ table과 공지는 `app_runtime` SELECT만)·2026-12-23(금칙어 사전은 `app_runtime` SELECT만)·2026-12-24(백오피스의 신고 처리 권한, 제재 취소와 탈퇴 요청 권한)
 - pack 결정: [db.integrity.role-separation](../../development/agent-workflows/domain/swe-web/db.md#dbintegrityrole-separation)
 
 #### db.integrity.retention-execution

@@ -26,6 +26,7 @@ function record(id: string): EnforcementNoticeRecord {
     startsAt: new Date('2026-07-01T00:00:00.000Z'),
     endsAt: new Date('2026-08-01T00:00:00.000Z'),
     revokedAt: null,
+    replacedBySanctionId: null,
     createdAt: new Date('2026-07-01T00:00:00.000Z'),
     // The repository selects no operator field; one that slips in must still not reach the member.
     revokeReason: 'raw internal note must not leak',

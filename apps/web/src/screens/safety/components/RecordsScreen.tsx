@@ -227,13 +227,15 @@ function MeasureItem({ row }: { row: MeasureRow }) {
       description={`${measureReasonLabels[row.reason]} · ${row.scopeLabel}`}
       meta={measurePeriod(row)}
       trailing={
-        <StatusBadge tone={row.active ? 'caution' : 'neutral'}>
-          {row.active ? recordsCopy.active : recordsCopy.over}
-        </StatusBadge>
+        <StatusBadge tone={row.active ? 'caution' : 'neutral'}>{measureState(row)}</StatusBadge>
       }
     />
   );
 }
+
+/** In force, taken back by an operator, or over. */
+export const measureState = ({ active, closure }: MeasureRow) =>
+  active ? recordsCopy.active : closure ? recordsCopy.closures[closure] : recordsCopy.over;
 
 // A measure with an end shows its period, one in force without an end the day it began, and an ended one without an
 // end (a warning) the day it was given.

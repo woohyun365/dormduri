@@ -8,7 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
-import { Public } from '../../../auth/access/auth-access.decorator.js';
+import { Public } from '../../security/access/auth-access.decorator.js';
 import { DEFAULT_METRICS_ROUTE } from '../observability.config.js';
 import { MetricsAuthGuard } from './metrics-auth.guard.js';
 import { MetricsScrapeGate } from './metrics-scrape-gate.service.js';

@@ -18,7 +18,7 @@ import {
   type SeasonContextPort,
 } from '../../seasons/ports/season-context.port.js';
 import { ActiveMatchViewQuery } from '../active/queries/active-match-view.query.js';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { resolveCampusServiceState } from '../../seasons/runtime/campus-service-state.query.js';
 import {
   createMatchContextOwner,
