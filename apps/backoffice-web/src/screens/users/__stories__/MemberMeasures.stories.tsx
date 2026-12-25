@@ -4,9 +4,12 @@ import { consoleFrame } from '../../../ui/__stories__/frames';
 import {
   activeReportOperator,
   memberMeasures,
+  nicknameMeasures,
+  nicknameRestored,
   noMeasures,
   openEnded,
   openEndedMeasures,
+  RENAMED_ID,
   skippedWithdrawal,
   stoppedWithdrawal,
   suspensionReplaced,
@@ -45,6 +48,7 @@ const meta = {
     canGrantAcademicChange: true,
     canDecideSanctions: true,
     canDecideAppeals: true,
+    canEnforceNickname: true,
     reviewItemId: null,
   },
   parameters: {
@@ -222,6 +226,27 @@ export const AppealsOnly: Story = {
   ...restricted,
   args: { ...restricted.args, canDecideSanctions: false },
   play: openTab,
+};
+const nicknameRestore: Play = async (context) => {
+  await press(/^닉네임 변경 되돌리기/u)(context);
+  await fill(context, '이유(필수)', '이의 신청을 확인해 보니 다른 뜻으로 쓴 말이었음');
+};
+export const NicknameHistory: Story = {
+  beforeEach: () => answerBff({ [RECORD]: nicknameMeasures }),
+  play: openTab,
+};
+export const NicknameRestoreConfirm: Story = { ...NicknameHistory, play: nicknameRestore };
+export const NicknameKept: Story = {
+  beforeEach: () =>
+    answerBff({
+      [RECORD]: nicknameMeasures,
+      [`/api/content-measures/${RENAMED_ID}/restore`]: nicknameRestored('KEPT_ORIGINAL_TAKEN'),
+    }),
+  play: async (context) => {
+    await nicknameRestore(context);
+    await click('닉네임 되돌리기')(context);
+    await context.canvas.findByText(/다른 회원이 전 닉네임을 쓰고 있어/u);
+  },
 };
 export const WithdrawalConfirm: Story = { ...restricted, play: withdraw };
 export const WithdrawalByEmail: Story = { ...restricted, play: withdrawByEmail };

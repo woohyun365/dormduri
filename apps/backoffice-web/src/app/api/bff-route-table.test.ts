@@ -4,7 +4,12 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BffRouteContext } from '@/bff/mutation-route';
 import { appealUpheld } from '@/ui/__stories__/appeal-fixtures';
-import { recheckAnswer, reviewDismissed, termSaved } from '@/ui/__stories__/moderation-fixtures';
+import {
+  nicknameEnforced,
+  recheckAnswer,
+  reviewDismissed,
+  termSaved,
+} from '@/ui/__stories__/moderation-fixtures';
 import { memberMeasures, warned } from '@/ui/__stories__/report-fixtures';
 import { codeMail, member } from '@/ui/__stories__/user-fixtures';
 
@@ -586,6 +591,16 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     upstream: `/users/${ID}/academic-grants`,
     body: { kind: 'COLLEGE', reason: 'MEMBER_REQUEST' },
     upstreamBody: { kind: 'COLLEGE' },
+  },
+  'users/[userId]/nickname/enforce': {
+    access: 'session',
+    upstream: `/users/${ID}/nickname/enforce`,
+    body: {
+      expectedNickname: '푸른고래',
+      reason: 'REPORT_REVIEW',
+      category: 'HATE_OR_DISCRIMINATION',
+    },
+    upstreamBody: nicknameEnforced,
   },
   'users/[userId]/sanctions': {
     access: 'session',

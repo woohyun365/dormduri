@@ -31,7 +31,7 @@ import {
  * documents (JSON import → edit → publish request → single-approver approval → comparison →
  * withdrawal), notices, FAQ articles, member inquiries answered and closed, the retained data of a withdrawn member
  * (lookup → request → approval → one opening → a refused second one), a member the case handling operator looks up and a
- * word that brings the nickname into review, a report decided and the measures it took changed and taken back, and every other BFF route once (rejection,
+ * word that brings the nickname into review, a nickname replaced with a temporary one and put back, a report decided and the measures it took changed and taken back, and every other BFF route once (rejection,
  * cancellation, invitation revoke, deactivation, monthly review, credential reissue, recovery logins and a
  * recovery passkey, a password change and a password reset code), so each route meets the real API's status
  * and body. Every page is checked for CSP violations; the session cookie and the response headers are checked
@@ -1181,6 +1181,47 @@ test('the case handling operator opens one college change of a member, once', as
   );
 });
 
+test('the case handling operator gives a member a temporary nickname and puts the old one back', async () => {
+  const { page } = caseOperator!;
+  const member = await createMember('주황고래');
+  await page.goto('/users');
+  const lookup = page.getByRole('form', { name: '회원 찾기' });
+  await lookup.getByLabel('찾을 값', { exact: true }).selectOption({ label: '닉네임' });
+  await lookup.getByRole('textbox').fill(member.nickname);
+  await lookup.getByLabel('열람 목적', { exact: true }).selectOption({ label: '문의 처리' });
+  await lookup.getByRole('button', { name: '찾기' }).click();
+  await expect(page.getByRole('region', { name: member.nickname })).toBeVisible();
+
+  await page.getByRole('button', { name: '임시 닉네임으로 바꾸기' }).click();
+  const enforce = page.getByRole('alertdialog', { name: '임시 닉네임으로 바꾸기' });
+  await enforce.getByLabel('사유 분류', { exact: true }).selectOption({ label: '혐오·차별 표현' });
+  await enforce.getByLabel('바꾸는 이유', { exact: true }).selectOption({ label: '신고 검토' });
+  await accessible(page);
+  await enforce.getByRole('button', { name: '닉네임 바꾸기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '닉네임을 바꿨습니다.' })).toBeFocused();
+  await expect(page.getByRole('region', { name: /^회원\d{6}$/u })).toBeVisible();
+  // A temporary nickname is not replaced again.
+  await expect(page.getByRole('button', { name: '임시 닉네임으로 바꾸기' })).toHaveCount(0);
+
+  await page.getByRole('tab', { name: '제재 이력' }).click();
+  const measures = page.getByRole('region', { name: '조치 목록' });
+  await measures.getByRole('button', { name: /되돌리기/u }).click();
+  const restore = page.getByRole('alertdialog', { name: '닉네임 되돌리기' });
+  await restore.getByLabel('이유(필수)').fill('e2e 확인');
+  await restore.getByRole('button', { name: '닉네임 되돌리기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '되돌렸습니다.' })).toBeFocused();
+  await accessible(page);
+  // The member and the measures were read once each.
+  expect(await recordedMemberViews(member)).toBe(2);
+
+  await page.reload();
+  await lookup.getByLabel('찾을 값', { exact: true }).selectOption({ label: '닉네임' });
+  await lookup.getByRole('textbox').fill(member.nickname);
+  await lookup.getByLabel('열람 목적', { exact: true }).selectOption({ label: '문의 처리' });
+  await lookup.getByRole('button', { name: '찾기' }).click();
+  await expect(page.getByRole('region', { name: member.nickname })).toBeVisible();
+});
+
 test('the case handling operator reviews a report and decides it once, with one recorded view', async () => {
   const { page } = caseOperator!;
   report = await createProfileReport(
@@ -1265,6 +1306,7 @@ test('the case handling operator changes the measures of the member, asks for a 
   // Only the school email of the account asks for its withdrawal, and one request waits at a time.
   await page.getByRole('button', { name: '탈퇴 실행하기' }).click();
   const withdrawal = page.getByRole('alertdialog', { name: '회원 탈퇴 실행' });
+  await withdrawal.getByLabel('요청을 받은 곳').selectOption({ label: '학교 email' });
   await withdrawal.getByLabel('요청 메일을 보낸 주소').fill('someone-else@example.test');
   await withdrawal.getByLabel('이유(필수)').fill('e2e 확인');
   await withdrawal.getByRole('button', { name: '탈퇴 실행' }).click();
@@ -1290,7 +1332,7 @@ test('the case handling operator changes the measures of the member, asks for a 
   await revoke.getByLabel('이유(필수)').fill('e2e 확인');
   await accessible(page);
   await revoke.getByRole('button', { name: '조치 취소하기' }).click();
-  await expect(done('회원이 다시 로그인할 수 있습니다.')).toBeFocused();
+  await expect(done('회원이 다시 이용할 수 있습니다.')).toBeFocused();
   expect(await accountStatus(reported)).toBe('ACTIVE');
 
   await page.getByRole('button', { name: '신고 없이 조치하기' }).click();
@@ -1488,6 +1530,10 @@ test('the content operator has neither the member pages nor their calls', async 
     ['/api/users/code-mail-lookup', { email: member.email, purpose: 'SUPPORT_HANDLING' }],
     [`/api/users/${id}/sessions/end`, { reason: 'MEMBER_REQUEST' }],
     [`/api/users/${id}/academic-grants`, { kind: 'COLLEGE', reason: 'MEMBER_REQUEST' }],
+    [
+      `/api/users/${id}/nickname/enforce`,
+      { expectedNickname: member.nickname, reason: 'REPORT_REVIEW', category: 'OTHER' },
+    ],
     ['/api/moderation/terms', { ...term, term: '다른예시', reason: 'POLICY_UPDATE' }],
     [
       `/api/moderation/terms/${id}`,
@@ -1867,6 +1913,7 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/retention/requests/:id/open',
       '/api/retention/requests/:id/reject',
       '/api/users/:id/academic-grants',
+      '/api/users/:id/nickname/enforce',
       '/api/users/:id/restricted-withdrawal',
       '/api/users/:id/sanctions',
       '/api/users/:id/sessions/end',

@@ -49,6 +49,7 @@ describe('MemberSearchScreen', () => {
         canGrantAcademicChange
         canDecideSanctions
         canDecideAppeals
+        canEnforceNickname
       />,
     );
     expect(fetchMock).not.toHaveBeenCalled();
@@ -73,6 +74,7 @@ describe('MemberSearchScreen', () => {
         canGrantAcademicChange
         canDecideSanctions
         canDecideAppeals
+        canEnforceNickname
       />,
     );
     await userEvent.type(screen.getByRole('textbox'), MEMBER_EMAIL);
@@ -93,6 +95,7 @@ describe('MemberSearchScreen', () => {
         canGrantAcademicChange
         canDecideSanctions
         canDecideAppeals
+        canEnforceNickname
       />,
     );
     await userEvent.selectOptions(screen.getByLabelText('찾을 값'), '코드 메일 받은 주소');
@@ -114,6 +117,7 @@ describe('MemberSearchScreen', () => {
         canGrantAcademicChange
         canDecideSanctions
         canDecideAppeals
+        canEnforceNickname
       />,
     );
     await lookUp(MEMBER_EMAIL);
@@ -136,6 +140,7 @@ describe('MemberSearchScreen', () => {
         canGrantAcademicChange
         canDecideSanctions
         canDecideAppeals
+        canEnforceNickname
       />,
     );
     await lookUp(MEMBER_EMAIL);
@@ -161,6 +166,7 @@ describe('MemberSearchScreen', () => {
         canGrantAcademicChange
         canDecideSanctions
         canDecideAppeals
+        canEnforceNickname
       />,
     );
     await lookUp(MEMBER_EMAIL);
@@ -181,6 +187,7 @@ describe('MemberSearchScreen', () => {
         canGrantAcademicChange
         canDecideSanctions
         canDecideAppeals
+        canEnforceNickname
       />,
     );
     await lookUp(MEMBER_EMAIL);

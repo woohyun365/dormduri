@@ -13,6 +13,7 @@ export default async function MemberSearchPage() {
       canGrantAcademicChange={hasPermission(session, 'admin:user:academic-grant')}
       canDecideSanctions={hasPermission(session, 'admin:sanction:decide')}
       canDecideAppeals={hasPermission(session, 'admin:appeal:decide')}
+      canEnforceNickname={hasPermission(session, 'admin:user:nickname-enforce')}
     />
   );
 }

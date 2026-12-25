@@ -147,6 +147,9 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   - 회원: `SeasonParticipant`는 숨김·비활성 시각 열, `UserAccount`는 `status`·`suspendedUntil`·`updatedAt`의 UPDATE다. 탈퇴한 피신고인의 보존은 풀지
     않고 탈퇴도 직접 하지 않으며 요청 행 `SafetyRetentionRequest`만 INSERT한다. 탈퇴 요청의 결과를 보이려고 이 행의 `id`·`kind`·`targetUserId`·`requestedAt`·`skippedAt`·
     `skipReason`·`seasonEndDate`만 SELECT한다. 처리는 `retention_worker`가 하고, 건너뛴 결과 세 열(`skippedAt`·`skipReason`·`seasonEndDate`)만 UPDATE한다.
+- `backoffice_runtime`의 닉네임 바꾸기 권한(`CS-R9`·`CS-R10`): `UserDisplayIdentity`의 닉네임 세 열과 `updatedAt` UPDATE,
+  `UserDisplayIdentityNicknameChangeEvent`의 SELECT·INSERT(고치거나 지우지 못함), `SeasonParticipantProfile`·`SeasonParticipantProfileHistory`의 닉네임 사본 두 열과
+  `SeasonMatchHistoryEntry`의 상대 닉네임 사본 UPDATE다. 매칭 이력은 id·상대 참여 id·상대 닉네임만 SELECT하고 점수와 생활 습관 사본은 열지 않는다.
 - 사용자 table은 백오피스 API의 production 호출부가 쓰는 table·열·행동만 `backoffice_runtime`에 더한다. 읽기는 열 단위 SELECT,
   쓰기는 domain 함수가 쓰는 행동과 열 단위 UPDATE이고, 백오피스가 소유하는 콘텐츠 table 밖 DELETE(지우기는 `retention_worker`)와
   append-only 기록 table의 UPDATE·DELETE는 주지 않는다. 행은 `role-grant-matrix.csv`에 더하고 백오피스 정확 목록 test로 고정한다.

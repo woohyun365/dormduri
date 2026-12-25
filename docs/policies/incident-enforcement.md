@@ -204,7 +204,8 @@ ACTIVE ──(임시조치)──→ HIDDEN ──(이의 없음/30일)──→
 사유, 신고가 있었는지, 임시조치 안내는 다른 회원에게 보이지 않는다. 등록할 때 옮겨 둔 이력의 소개도 같다. 작성자 본인은 원문과 함께
 숨긴 시각과 그 조치의 고지를 가리키는 id를 받는다. 문구의 원본은 `packages/safety/util/src/hidden-content.ts`다.
 
-닉네임의 경우 `HIDDEN` 시 임시 닉네임으로 대체한다 (community-safety.md 닉네임 제재 특칙).
+닉네임은 가리지 않고 `HIDDEN` 시 임시 닉네임으로 바꾼다([community-safety.md](./community-safety.md) `CS-R9`). 이의 신청은 가린 글과
+같이 임시 제한으로 받고, `DELETED`는 임시 닉네임의 확정, `RESTORED`는 조치 취소다(`CS-R10`).
 
 ### 임시조치 절차
 
@@ -359,7 +360,6 @@ User block은 viewer-specific relation이므로 participant-level hidden reason�
 | 사용자 제출 자료 저장 테이블 | #196 / #148 | BE 전용, RRPD 경계 준수. 파일/이미지 추가 자료 제출 UI는 별도 attachment owner 전까지 제외 |
 | 이의 신청 → 문의하기 통합    | #79         | support ticket category와 `REPORT_RESULT` appeal metadata                                  |
 | FAQ / support notification   | #220        | support/notification plan                                                                  |
-| 닉네임 제재 알림             | #100        | 후속 알림 kind                                                                             |
 
 ## RRPD disclosure와 운영 증거 접근
 
@@ -393,5 +393,6 @@ User block은 viewer-specific relation이므로 participant-level hidden reason�
 | 2026-12-24 | 즉시 정지에 끝 시각이 없다는 것, 운영자가 보는 신고된 글의 범위, 이의 신청 창구, 이미 탈퇴한 회원에게는 알리지 않는다는 것을 적고, `IE-R5`에 탈퇴 뒤 접수된 신고가 정지로 끝난 때를 더했다(Owner 확인)                 | #263 / #264                  |
 | 2026-12-24 | 신고 없이 하는 조치(`IE-R6`), 조치의 취소와 변경(`IE-R7`), 이용이 제한된 회원의 탈퇴 실행(`IE-R8`)을 더하고, 즉시 정지의 끝을 운영자가 풀거나 다른 조치로 바꿀 때로 고쳤다(Owner 확인)                                 | #1482                        |
 | 2026-12-25 | 정지된 회원이 로그인해 정지 안내와 이의 신청 등을 이용하는 것, 로그인해서 보낸 탈퇴 요청(`IE-R8`), 조치마다 한 번의 이의와 본인 고지 연결(`IE-R9`)을 적고 이의 창구를 고쳤다(Owner 확인)                               | #1489                        |
+| 2026-12-25 | 닉네임 임시조치가 임시 닉네임으로 바꾸는 것이고 확정·복원이 무엇인지 적고, 후행 구현 표의 닉네임 제재 알림 줄을 지웠다(Owner 확인)                                                                                     | #1151                        |
 | 2026-12-25 | 피신고인 고지 표에 메일 행을 더하고, 일시정지의 서비스 이용 칸을 정지 안내 밖은 이용할 수 없음으로 고쳤다(Owner 확인)                                                                                                  | #1489                        |
 | 2026-12-25 | `IE-R9`에 운영자의 결정 세 가지와 답변, 결정 뒤 글을 더할 수 없음, 이의 결정으로 바뀐 조치에는 다시 신청할 수 없음, 이메일로 온 이의를 옮겨 적는 방법을 더했다(Owner 확인)                                             | #1507                        |

@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { nicknameRestoreOutcomeSchema } from './moderation.js';
 import {
   backofficeReportReasonSchema,
+  contentMeasureTargetTypeSchema,
   participationHoldSchema,
   sanctionKindSchema,
   sanctionSeveritySchema,
@@ -52,7 +54,7 @@ const memberSanctionSchema = z.strictObject({
 const memberContentMeasureSchema = z.strictObject({
   record: z.literal('CONTENT_MEASURE'),
   id: memberServiceIdSchema,
-  targetType: z.enum(['SEASON_PROFILE_INTRO', 'MATCH_REQUEST_NOTE']),
+  targetType: contentMeasureTargetTypeSchema,
   state: contentMeasureStateSchema,
   reason: backofficeReportReasonSchema.nullable(),
   reportId: memberServiceIdSchema.nullable(),
@@ -144,7 +146,8 @@ export const sanctionReplaceRequestSchema = z.strictObject({
 /**
  * What a command changed, so the screen does not read the member again: the rows it wrote or closed, the other measures
  * that can still be replaced (the step suggested in their place follows from the whole record), the next steps and the
- * account after it.
+ * account after it. `nicknameRestore` is what restoring a replaced nickname did to the live one; null for every other
+ * command and for a member who has withdrawn.
  */
 export const measureCommandResponseSchema = z.strictObject({
   measures: z.array(memberMeasureSchema).min(1),
@@ -153,6 +156,7 @@ export const measureCommandResponseSchema = z.strictObject({
     status: z.enum(['ACTIVE', 'SUSPENDED', 'BANNED']),
     suspendedUntil: nullableDateTimeSchema,
   }),
+  nicknameRestore: nicknameRestoreOutcomeSchema.nullable(),
 });
 
 /**

@@ -1,8 +1,8 @@
 # @repo/account-data-access
 
-회원 찾기·상세, 닉네임, 코드 메일과 인증 사건 읽기, 회원 session 모두 끝내기, 학업 변경 기회 열기, 제재에 맞춘 계정 상태 쓰기와 두 API가 함께 쓰는 메일 HMAC 함수를 담은
+회원 찾기·상세, 닉네임, 코드 메일과 인증 사건 읽기, 회원 session 모두 끝내기, 학업 변경 기회 열기, 닉네임 바꾸기, 제재에 맞춘 계정 상태 쓰기와 두 API가 함께 쓰는 메일 HMAC 함수를 담은
 domain data-access library(`type:data-access-api`, `scope:account`)입니다. 읽기 함수, session 끝내기, 학업 변경 기회 열기, 계정 상태 쓰기, 코드 요청 제한의 기본값은
-백오피스 API가, HMAC 함수와 시즌 등록 판정은 두 API가 씁니다. library 이름·type·tag의 기준은 결정 기록
+백오피스 API가, HMAC 함수와 시즌 등록 판정, 닉네임 바꾸기는 두 API가 씁니다. library 이름·type·tag의 기준은 결정 기록
 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 운영자가 회원 정보를 여는 규칙의
 원본은 [운영자 접근 정책](../../../docs/policies/operator-access.md)(`OA-R12`)입니다.
 
@@ -47,6 +47,12 @@ domain data-access library(`type:data-access-api`, `scope:account`)입니다. �
   `isActiveMember`는 탈퇴하지 않은 회원인지, `findEndedSuspensionUserIds`는 기한이 지났는데 정지로 남은 회원을 봅니다.
 - `session-end-signal.ts`: 신호의 channel 이름과 보내기입니다. 사용자 API가 듣는 channel과 같은 이름인지는
   `apps/api`의 `realtime-listen-connection.service.spec.ts`가 견줍니다.
+- `member-nickname-change.ts`: 지금 쓰는 닉네임과 변경 이력을 함께 쓰는 한 자리입니다. 회원이 스스로 바꾸는 `changeOwnNickname`은 사용자 API가, 운영자의
+  `enforceMemberNickname`·`restoreMemberNickname`은 백오피스 API가 부릅니다. 읽은 뒤 바뀌었거나 다른 회원이 먼저 쓴 닉네임이면
+  `MemberNicknameChangeError`이고, 부르는 쪽 transaction을 되돌려야 합니다. 운영자가 바꾸면 회원은 30일을 기다리지 않고 다시 정할 수 있습니다.
+  `readNicknameRestoration`은 원래 닉네임으로 되돌릴 수 있는지, 회원이 새로 정했거나 다른 회원이 써서 그대로 두는지를 답합니다. 서비스가 만든 임시
+  닉네임은 `parseNicknameValue`가 회원과 같은 길이·글자 규칙으로 봅니다. 금칙어, 30일, 시즌 등록
+  잠금은 부르는 쪽이 먼저 봅니다. 규칙은 [커뮤니티 안전 정책](../../../docs/policies/community-safety.md) `CS-R9`·`CS-R10`입니다.
 - `academic-grant.ts`: `grantAcademicChange(tx, …)`가 회원 하나의 단과대 변경 기회나 출생 연도 정정 기회를 하나 열고 계정 변경 기록을 부르는 쪽
   transaction에 씁니다. 부르는 쪽은 Serializable transaction을 열고 충돌이면 다시 부릅니다. 없는·탈퇴한 회원과 열 필요가 없는 회원은
   `MemberAcademicGrantError`입니다. 단과대·출생 연도·캠퍼스는 읽지 않습니다. `hasSeasonRegistration(client, userId)`는 회원이 시즌에 등록한 적이 있는지

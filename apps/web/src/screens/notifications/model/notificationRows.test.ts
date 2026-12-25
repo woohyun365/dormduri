@@ -141,6 +141,32 @@ describe('a notification as a row', () => {
     });
   });
 
+  it.each([
+    ['RESTORED', '원래 닉네임으로 되돌렸어요'],
+    ['KEPT_MEMBER_CHOICE', '그사이 닉네임이 바뀌어 지금 닉네임을 그대로 두었어요'],
+    ['KEPT_ORIGINAL_TAKEN', '원래 닉네임을 다른 회원이 쓰고 있어 지금 닉네임을 그대로 두었어요'],
+  ] as const)(
+    'opens the record of a replaced nickname and says which one a restore left (%s)',
+    (nickname, line) => {
+      const target = { type: 'ENFORCEMENT', id: 'content-measure.m1' } as const;
+      const about = { ...base, target, sender: operators, subject: null };
+      const enforced: ReceivedNotification = {
+        ...about,
+        kind: 'NICKNAME_ENFORCED',
+        payload: { reason: 'HATE_OR_DISCRIMINATION', occurredAt },
+      };
+      const restored: ReceivedNotification = {
+        ...about,
+        kind: 'NICKNAME_RESTORED',
+        payload: { nickname, occurredAt },
+      };
+      const path = '/account/records/measures/content-measure.m1';
+      expect(toNotificationRow(enforced, now)).toMatchObject({ path });
+      expect(toNotificationRow(enforced, now).subject).toBeUndefined();
+      expect(toNotificationRow(restored, now)).toMatchObject({ path, subject: line });
+    },
+  );
+
   it('draws a kind this build does not know as one general line', () => {
     const row = toNotificationRow({ ...base, kind: 'UNKNOWN', readAt: occurredAt }, now);
     expect(row).toEqual({
@@ -157,7 +183,7 @@ describe('a notification as a row', () => {
   it('says every kind in words for members', () => {
     const words = JSON.stringify([notificationCopy, Object.values(notificationKindLines)]);
     expect(words).not.toMatch(INTERNAL_COPY_PATTERN);
-    expect(new Set(Object.values(notificationKindLines)).size).toBe(11);
+    expect(new Set(Object.values(notificationKindLines)).size).toBe(13);
   });
 });
 

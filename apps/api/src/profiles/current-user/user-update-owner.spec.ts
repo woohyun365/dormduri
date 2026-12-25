@@ -46,6 +46,7 @@ describe('UserUpdateOwner', () => {
     moderationService as never,
     displayIdentityRepository as never,
   );
+  const replacedNickname = { assertNotReplaced: vi.fn() };
   const currentUserViewService = { buildCurrentUserResponse: vi.fn() };
 
   beforeEach(() => {
@@ -69,6 +70,7 @@ describe('UserUpdateOwner', () => {
       prisma: prisma as never,
       identityEditLock,
       nicknamePolicy,
+      replacedNickname,
       currentUserViewService: currentUserViewService as never,
     });
 
@@ -95,6 +97,7 @@ describe('UserUpdateOwner', () => {
       prisma: prisma as never,
       identityEditLock,
       nicknamePolicy,
+      replacedNickname,
       currentUserViewService: currentUserViewService as never,
     });
 

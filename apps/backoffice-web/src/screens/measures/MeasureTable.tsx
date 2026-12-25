@@ -7,7 +7,7 @@ import { StatusBadge } from '@/ui/status';
 import { TimeText } from '@/ui/text';
 import { TextLink } from '@/ui/TextLink';
 import {
-  CONTENT_STATE,
+  contentState,
   measureName as name,
   REASON_LABELS,
   sanctionState,
@@ -106,7 +106,8 @@ export function MeasureTable({
 }) {
   const actions = (measure: MemberMeasure): readonly (readonly [MeasureAction, string])[] => {
     if (measure.record === 'CONTENT_MEASURE') {
-      return measure.state === 'HIDDEN' ? [['restore', '글 되돌리기']] : [];
+      if (measure.state !== 'HIDDEN') return [];
+      return [['restore', measure.targetType === 'NICKNAME' ? '되돌리기' : '글 되돌리기']];
     }
     if (measure.state === 'REVOKED' || measure.state === 'REPLACED') return [];
     const revoke = ['revoke', '취소'] as const;
@@ -147,7 +148,7 @@ export function MeasureTable({
       ]}
       rows={measures.map((measure) => {
         const state =
-          measure.record === 'SANCTION' ? sanctionState(measure) : CONTENT_STATE[measure.state];
+          measure.record === 'SANCTION' ? sanctionState(measure) : contentState(measure);
         return {
           key: measure.id,
           cells: [

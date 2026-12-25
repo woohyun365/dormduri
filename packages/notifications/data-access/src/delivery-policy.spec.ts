@@ -15,6 +15,8 @@ describe('알림 종류마다 끌 수 있는지와 보낼 채널', () => {
       REPORT_RESOLVED: 'mandatory',
       ENFORCEMENT_APPLIED: 'mandatory',
       ENFORCEMENT_LIFTED: 'mandatory',
+      NICKNAME_ENFORCED: 'mandatory',
+      NICKNAME_RESTORED: 'mandatory',
       PROFILE_FEEDBACK: 'mandatory',
       CHAT_THREAD_CREATED: 'optional',
     });
@@ -34,6 +36,8 @@ describe('알림 종류마다 끌 수 있는지와 보낼 채널', () => {
       REPORT_RESOLVED: ['INBOX'],
       ENFORCEMENT_APPLIED: ['INBOX'],
       ENFORCEMENT_LIFTED: ['INBOX'],
+      NICKNAME_ENFORCED: ['INBOX'],
+      NICKNAME_RESTORED: ['INBOX'],
       PROFILE_FEEDBACK: ['INBOX'],
       CHAT_THREAD_CREATED: ['INBOX'],
     });

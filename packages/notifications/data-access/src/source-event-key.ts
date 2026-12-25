@@ -61,6 +61,14 @@ export const notificationSourceEventKeys = {
   enforcementLifted(enforcementNoticeId: string) {
     return sourceEventKey('enforcement', enforcementNoticeId, 'lifted');
   },
+  /** An operator replaced the nickname. */
+  nicknameEnforced(enforcementNoticeId: string) {
+    return sourceEventKey('enforcement', enforcementNoticeId, 'nickname-enforced');
+  },
+  /** An operator took that back, which happens once. */
+  nicknameRestored(enforcementNoticeId: string) {
+    return sourceEventKey('enforcement', enforcementNoticeId, 'nickname-restored');
+  },
   /** A conversation thread started. */
   chatThreadCreated(threadId: string) {
     return sourceEventKey('chat-thread', threadId, 'created');

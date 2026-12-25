@@ -3,6 +3,7 @@ export {
   deleteHiddenContent,
   findDueContentMeasures,
   hideContent,
+  recordNicknameMeasure,
   restoreContent,
   type ContentMeasureClient,
   type DueContentMeasure,

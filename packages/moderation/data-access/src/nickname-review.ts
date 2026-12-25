@@ -270,6 +270,18 @@ export async function dismissNicknameReview(
   return changed.count === 1 ? findNicknameReview(tx, input.id) : null;
 }
 
+/** Closes the member's open item, if there is one, because an operator replaced the nickname it is about. */
+export async function closeNicknameReviewAsEnforced(
+  tx: Pick<NicknameReviewClient, 'nicknameReviewItem'>,
+  input: { readonly userId: string; readonly operatorAuditEventId: string; readonly now: Date },
+): Promise<void> {
+  const { userId, operatorAuditEventId, now } = input;
+  await tx.nicknameReviewItem.updateMany({
+    where: { userId, status: 'OPEN' },
+    data: { status: 'ENFORCED', closedAt: now, operatorAuditEventId, updatedAt: now },
+  });
+}
+
 function* batches(ids: readonly string[]): Generator<string[]> {
   for (let start = 0; start < ids.length; start += BATCH_SIZE) {
     yield ids.slice(start, start + BATCH_SIZE);

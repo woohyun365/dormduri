@@ -38,6 +38,7 @@ const meta = {
     canGrantAcademicChange: true,
     canDecideSanctions: true,
     canDecideAppeals: true,
+    canEnforceNickname: true,
   },
   parameters: {
     consoleSession: activeCaseOperator,

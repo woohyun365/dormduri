@@ -10,18 +10,24 @@
 - `RegistrationController`(`POST /auth/signup/validate-nickname`, `POST /auth/signup`)와 `AccountDeletionController`
   (`POST /api/users/me/delete`): route 경로·응답·오류 code는 옮기기 전과 같다.
 - `SyntheticAccountService`(module export): 합성 계정 만들기와 비밀번호 다시 두기 command(`docs/policies/account.md` AC-R20). route로 열지 않는다.
-- `ports/account-deletion-hold-source.port.ts`: 탈퇴 보존 판정의 hold 원천 interface(`docs/policies/data-retention.md` DR-R7). 계정 module
-  밖 원천 domain(신고 social-safety, 이의 신청 support, 제재 기록 season-participants·chat)이 구현하고, 계정 module 안 원천(닉네임 정책
-  집행 기록 profiles)은 탈퇴 조회가 profiles 공개 읽기로 직접 읽는다. 재가입 제한 판단(social-safety)도 이 port로 받는다.
+- `ports/account-deletion-ports.module.ts`(`AccountDeletionPortsModule`): 아래 두 port 파일의 registry를 내보낸다. 구현하는 module이 이 module을 import하고
+  등록 provider의 constructor에서 구현을 넣는다. 하나라도 등록되지 않으면 API가 시작하지 않는다.
+- `ports/account-deletion-hold-source.port.ts`: 탈퇴 보존 판정의 hold 원천(`docs/policies/data-retention.md` DR-R7)마다 registry 하나와, 읽어야 할
+  원천을 순서대로 적은 목록 `ACCOUNT_DELETION_HOLD_SOURCES`. 신고와 제재·임시조치 장부는 social-safety, 이의 신청은 support, 숨기거나 정지한 참여는
+  season-participants, 지운 메시지는 chat이 등록한다. 닉네임 강제 변경은 임시조치 장부의 기록이라
+  원천이 따로 없다. 재가입 제한 판단(social-safety)의 registry도 여기 있다.
+- `ports/account-deletion-season.port.ts`: 지금 시즌(id·상태·끝나는 날)과 그 시즌의 참여(등록 여부·철회 시각)를 답하는 port. 무엇이 등록인지는
+  season-participants가 정하고 구현한다.
 - `ports/restricted-member-deregistration.port.ts`: 이용이 제한된 회원의 시즌 참여를 탈퇴 앞에서 철회하는 interface다. season-participants가 구현하고
-  이 port만 import한다. 돌려주는 값은 결과와 지금 시즌의 id·끝 날짜뿐이다.
+  돌려주는 값은 결과와 지금 시즌의 id·끝 날짜뿐이다.
 
 ## Directory responsibilities
 
 - `registration/`: 가입 nickname 사전 확인 query·admission, 가입 submission admission, 가입 command와 가입 metric recorder. 가입 transaction은
   auth의 grant·session·password policy·hash port(`AuthPasswordHasher`)·보안 사건과 profiles의 `DisplayIdentityModule`, legal 동의 기록을
   한 serializable transaction으로 묶는다.
-- `account-deletion/`: 탈퇴 요청 command·service·controller, 선행 조건 policy, hold 원천 조회, 즉시 비식별화, retained identity
+- `account-deletion/`: 탈퇴 요청 command·service·controller, 선행 조건 policy, hold 원천 조회(`AccountDeletionHoldSourcesQuery`, 회원 탈퇴·운영자 탈퇴와
+  `lifecycle`의 보존 풀기가 함께 씀), 즉시 비식별화, retained identity
   snapshot·archive job 생성 위임. 비밀번호 확인은 auth `AuthPasswordVerifier`, 이메일 주소로 찾는 인증 기록 삭제는 auth
   `AuthAddressRecordEraser`만 쓴다. 복원 뒤 다시 적용하는 경로(`replayAccountDeletion`)는 비밀번호를 확인하지 않고 원래 탈퇴 시각과
   system 행위자로 남긴다. 운영자가 실행하는 탈퇴(`withdrawByOperatorTx`, `docs/policies/incident-enforcement.md` IE-R8)도 비밀번호를 확인하지 않고 같은
@@ -46,7 +52,7 @@
 - `restore-replay/`: 백업 복원 뒤 트래픽 전에 도는 API image의 one-off(`restore-replay.cli.ts`, route 없음). 계정 파일의 탈퇴를 탈퇴
   command의 복원 경로로 다시 적용하고, 모든 session을 끝내고, 나가지 않은 인증 code 메일을 버리고, retention sweep을 기한 지난 행이
   없을 때까지 돌린다. 출력은 건수뿐이다(`infra/database/runbooks/backup-restore.md`).
-- `ports/`: 계정 module 밖 원천 domain이 구현하는 interface.
+- `ports/`: 위 context가 구현하는 port와 그 registry.
 - `observability/`: 가입 metric definition(`DomainMetricDefinitionsModule.register('account-lifecycle', …)`).
 
 ## Hard rules
@@ -62,9 +68,9 @@
 - 비밀번호 hash는 auth hash port로만 계산한다. raw hash(`auth/credentials/password-hashing/`)와 auth 정책 export를 import하지 않는다(raw hash는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 `restrictions`, auth 정책 export는 ESLint).
 - 탈퇴는 현재 등록한 참여자면 fail closed한다. 받아들인 탈퇴는 active account identity를 즉시 비식별화하고 user-facing product path로
   retained payload를 복원하지 않는다.
-- hold 원천을 더할 때 계정 module 밖 원천은 그 domain이 port를 구현하고, 탈퇴 조회(`account-deletion-hold-sources.query.ts`)가 기존과 같은
-  순서로 묶는다.
-- `account-lifecycle`은 profiles의 `details/`·`targets/`·`mappers/`와 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일,
+- hold 원천을 더할 때는 `ACCOUNT_DELETION_HOLD_SOURCES`에 registry를 더하고 그 기록의 owner가 구현을 등록한다. 탈퇴 조회는 그 목록만 읽는다. 원천이
+  빠진 채 돌면 탈퇴는 남겨야 할 기록을 지우고, 보존 풀기는 이미 건 보존을 푼다.
+- `account-lifecycle`은 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일,
   retention의 `disclose*` 함수)를 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 `restrictions`).
 
 ## Useful verification

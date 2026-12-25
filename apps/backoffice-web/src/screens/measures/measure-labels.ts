@@ -46,7 +46,11 @@ export const SANCTION_LABELS: Record<Sanction['kind'], string> = {
 export const TEXT_LABELS: Record<ContentMeasure['targetType'], string> = {
   SEASON_PROFILE_INTRO: '시즌 소개',
   MATCH_REQUEST_NOTE: '매칭 요청 메모',
+  NICKNAME: '닉네임',
 };
+
+export const contentMeasureLabel = ({ targetType }: Pick<ContentMeasure, 'targetType'>) =>
+  `${TEXT_LABELS[targetType]} ${targetType === 'NICKNAME' ? '변경' : '가림'}`;
 
 const SANCTION_STATE: Record<Sanction['state'], { label: string; meaning: Meaning }> = {
   ACTIVE: { label: '적용 중', meaning: 'warning' },
@@ -58,7 +62,7 @@ const SANCTION_STATE: Record<Sanction['state'], { label: string; meaning: Meanin
 export function measureName(measure: MemberMeasure): string {
   return measure.record === 'SANCTION'
     ? SANCTION_LABELS[measure.kind]
-    : `${TEXT_LABELS[measure.targetType]} 가림`;
+    : contentMeasureLabel(measure);
 }
 
 /** A warning and a notice limit nothing, so one that stands is on record rather than in force. */
@@ -68,11 +72,17 @@ export function sanctionState({ kind, state }: Pick<Sanction, 'kind' | 'state'>)
     : SANCTION_STATE[state];
 }
 
-export const CONTENT_STATE: Record<ContentMeasure['state'], { label: string; meaning: Meaning }> = {
+const CONTENT_STATE: Record<ContentMeasure['state'], { label: string; meaning: Meaning }> = {
   HIDDEN: { label: '가림', meaning: 'warning' },
   DELETED: { label: '지움', meaning: 'pending' },
   RESTORED: { label: '되돌림', meaning: 'info' },
 };
+
+/** A replaced nickname hides and deletes nothing: it stands, and is final when the appeal period is over. */
+export function contentState({ targetType, state }: Pick<ContentMeasure, 'targetType' | 'state'>) {
+  if (targetType !== 'NICKNAME' || state === 'RESTORED') return CONTENT_STATE[state];
+  return { ...CONTENT_STATE[state], label: state === 'HIDDEN' ? '바꿈' : '확정' };
+}
 
 export const HOLD_LABELS = {
   HIDE: '목록에서 숨김',

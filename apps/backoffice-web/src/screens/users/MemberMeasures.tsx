@@ -11,6 +11,7 @@ import type {
   MeasureCommandResponse,
   MemberMeasure,
   NewMeasure,
+  NicknameRestoreOutcome,
   RestrictedWithdrawalRequest,
   RestrictedWithdrawalState,
   SanctionReplaceRequest,
@@ -47,6 +48,25 @@ function nextTry({ reason, seasonEndsAt }: NonNullable<RestrictedWithdrawalState
   if (reason === 'RESTRICTION_ENDED') return null;
   const end = `시즌은 ${formatKstShort(seasonEndsAt)}에 끝납니다.`;
   return reason === 'SEASON_STAGE' ? `${end} 그 뒤 다시 실행하세요.` : end;
+}
+
+const RESTORED_NICKNAME: Record<NicknameRestoreOutcome, string> = {
+  RESTORED: '닉네임을 되돌렸습니다. 위 닉네임은 회원을 다시 열면 바뀌어 보입니다.',
+  KEPT_MEMBER_CHOICE:
+    '조치를 되돌렸습니다. 회원이 그사이 새 닉네임을 정해 지금 닉네임은 그대로입니다.',
+  KEPT_ORIGINAL_TAKEN:
+    '조치를 되돌렸습니다. 다른 회원이 전 닉네임을 쓰고 있어 지금 닉네임은 그대로입니다.',
+};
+
+/** What a restore did. A withdrawn member has no nickname to put back. */
+function restoredText(
+  { targetType }: Extract<MemberMeasure, { record: 'CONTENT_MEASURE' }>,
+  nickname: NicknameRestoreOutcome | null,
+): string {
+  if (targetType !== 'NICKNAME') return '글을 되돌렸습니다.';
+  return nickname
+    ? RESTORED_NICKNAME[nickname]
+    : '조치를 되돌렸습니다. 탈퇴한 회원이라 되돌릴 닉네임이 없습니다.';
 }
 
 /** The changed rows in place of the old ones; a new row goes first. */
@@ -141,7 +161,7 @@ export function MemberMeasures({
   async function run(
     path: `/api/${string}`,
     body: DirectSanctionRequest | MeasureCloseRequest | SanctionReplaceRequest,
-    done: string,
+    done: string | ((answer: MeasureCommandResponse) => string),
     refused: string,
   ) {
     setPending(true);
@@ -158,7 +178,8 @@ export function MemberMeasures({
     onAccount(next);
     setOpen(null);
     const reopened = account.status !== 'ACTIVE' && next.status === 'ACTIVE';
-    setMessage(success(reopened ? `${done} 회원이 다시 이용할 수 있습니다.` : done));
+    const said = typeof done === 'string' ? done : done(result.data);
+    setMessage(success(reopened ? `${said} 회원이 다시 이용할 수 있습니다.` : said));
   }
 
   function submitMeasure(measure: NewMeasure, note: string) {
@@ -189,8 +210,10 @@ export function MemberMeasures({
       : run(
           `/api/content-measures/${measure.id}/restore`,
           { reason },
-          '글을 되돌렸습니다.',
-          '이미 되돌렸거나 지운 글입니다. 회원을 다시 여세요.',
+          ({ nicknameRestore }) => restoredText(measure, nicknameRestore),
+          measure.targetType === 'NICKNAME'
+            ? '되돌리지 못했습니다. 이미 되돌렸거나 확정됐거나, 그사이 닉네임이 바뀌었습니다. 회원을 다시 여세요.'
+            : '이미 되돌렸거나 지운 글입니다. 회원을 다시 여세요.',
         );
   }
 

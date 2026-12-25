@@ -1,15 +1,11 @@
 import type { UpdateCurrentUserDisplayIdentityMutationResult } from '@repo/account-contract';
+import { changeOwnNickname, MemberNicknameChangeError } from '@repo/account-data-access';
 import type { Prisma } from '@repo/database/client';
 import type { UserWithDisplayIdentityRecord } from '../../../accounts/records/user-with-display-identity.select.js';
 import { currentUserErrors } from '../../errors/current-user.errors.js';
 import type { IdentityEditLockPort } from '../../ports/identity-edit-lock.port.js';
 import { hasNicknameCooldown } from './nickname-cooldown.policy.js';
-import {
-  assertDisplayIdentity,
-  isSameNickname,
-  updateDisplayIdentityNickname,
-} from './display-identity.repository.js';
-import { recordDisplayIdentityNicknameChangeAuditTx } from '../audit/display-identity-nickname-audit.repository.js';
+import { assertDisplayIdentity, isSameNickname } from './display-identity.repository.js';
 import type {
   DisplayIdentityNicknamePolicyService,
   ParsedDisplayIdentityNickname,
@@ -18,10 +14,22 @@ import {
   applyDisplayIdentityNicknamePolicyForUser,
   parseDisplayIdentityNicknameForUser,
 } from './display-identity-nickname-user-error.js';
+import type { ReplacedNicknamePolicy } from './replaced-nickname.policy.js';
 
 export interface UpdateDisplayIdentityCommandDeps {
   identityEditLock: IdentityEditLockPort;
   nicknamePolicy: DisplayIdentityNicknamePolicyService;
+  replacedNickname: Pick<ReplacedNicknamePolicy, 'assertNotReplaced'>;
+}
+
+/** A change made meanwhile started the wait again; a nickname another member took first is taken. */
+function refuseNicknameChange(error: unknown): never {
+  if (error instanceof MemberNicknameChangeError) {
+    throw error.code === 'NICKNAME_TAKEN'
+      ? currentUserErrors.nicknameAlreadyTaken()
+      : currentUserErrors.nicknameCooldownActive();
+  }
+  throw error;
 }
 
 export function createUpdateDisplayIdentityCommand(deps: UpdateDisplayIdentityCommandDeps) {
@@ -55,29 +63,22 @@ export function createUpdateDisplayIdentityCommand(deps: UpdateDisplayIdentityCo
 
     await applyDisplayIdentityNicknamePolicyForUser(async () => {
       await deps.nicknamePolicy.assertModerationAccepted(parsedNickname);
+      await deps.replacedNickname.assertNotReplaced(tx, txUser.id, parsedNickname);
       await deps.nicknamePolicy.assertAvailable(parsedNickname, {
         client: tx,
         excludeUserId: txUser.id,
       });
     });
-    await updateDisplayIdentityNickname(tx, {
+    await changeOwnNickname(tx, {
       userId: txUser.id,
-      displayIdentity,
-      parsedNickname,
+      current: {
+        nickname: displayIdentity.nickname,
+        normalized: displayIdentity.nicknameNormalized,
+        nicknameChangedAt: displayIdentity.nicknameChangedAt,
+      },
+      next: { nickname: parsedNickname.value, normalized: parsedNickname.normalized },
       now,
-    });
-    await recordDisplayIdentityNicknameChangeAuditTx(tx, {
-      userId: txUser.id,
-      source: 'USER_SELF',
-      reason: 'USER_REQUEST',
-      actorType: 'USER',
-      actorId: txUser.id,
-      previousNickname: displayIdentity.nickname,
-      previousNicknameNormalized: displayIdentity.nicknameNormalized,
-      nextNickname: parsedNickname.value,
-      nextNicknameNormalized: parsedNickname.normalized,
-      changedAt: now,
-    });
+    }).catch(refuseNicknameChange);
 
     return {
       attempted: true,

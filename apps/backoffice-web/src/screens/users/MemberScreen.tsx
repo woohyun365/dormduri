@@ -16,6 +16,7 @@ export function MemberScreen({
   canGrantAcademicChange,
   canDecideSanctions,
   canDecideAppeals,
+  canEnforceNickname,
   reviewItemId,
 }: {
   /** One for each server read of the member: a read taken away stays away, a new one shows. */
@@ -26,6 +27,7 @@ export function MemberScreen({
   readonly canGrantAcademicChange: boolean;
   readonly canDecideSanctions: boolean;
   readonly canDecideAppeals: boolean;
+  readonly canEnforceNickname: boolean;
   readonly reviewItemId: string | null;
 }) {
   const removed = useRemovedBySessionEnd(readId);
@@ -53,6 +55,7 @@ export function MemberScreen({
           canGrantAcademicChange={canGrantAcademicChange}
           canDecideSanctions={canDecideSanctions}
           canDecideAppeals={canDecideAppeals}
+          canEnforceNickname={canEnforceNickname}
           reviewItemId={reviewItemId}
         />
       )}

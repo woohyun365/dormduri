@@ -10,6 +10,7 @@ import type {
   BackofficeUserSanctionsResponse,
   MeasureCommandResponse,
   MemberMeasure,
+  NicknameRestoreOutcome,
   RestrictedWithdrawalState,
 } from '@repo/shared/backoffice';
 import { readMeasureAppeals } from '@repo/support-data-access';
@@ -210,7 +211,15 @@ export async function readAppealed(
  */
 export async function readCommandResult(
   tx: BackofficeTransaction,
-  { targetUserId, measureIds }: { targetUserId: string; measureIds: readonly string[] },
+  {
+    targetUserId,
+    measureIds,
+    nicknameRestore = null,
+  }: {
+    targetUserId: string;
+    measureIds: readonly string[];
+    nicknameRestore?: NicknameRestoreOutcome | null;
+  },
   member: Member | null,
   now: Date,
 ): Promise<MeasureCommandResponse> {
@@ -231,6 +240,7 @@ export async function readCommandResult(
       status: member?.status ?? 'ACTIVE',
       suspendedUntil: member?.suspendedUntil?.toISOString() ?? null,
     },
+    nicknameRestore,
   };
 }
 

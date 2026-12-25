@@ -7,7 +7,11 @@ import {
   type InboxList,
   type MarkAllState,
 } from '../components/NotificationsScreen';
-import { notificationCopy, notificationKindLines } from '../model/notificationCopy';
+import {
+  notificationCopy,
+  notificationKindLines,
+  restoredNicknameLines,
+} from '../model/notificationCopy';
 import type { NotificationRow } from '../model/notificationRows';
 
 const inquiry = '/support/inquiries/t-104';
@@ -131,6 +135,28 @@ const safetyRows: NotificationRow[] = [
   },
 ];
 
+const nicknameRow: NotificationRow = {
+  id: 'n14',
+  kind: 'NICKNAME_ENFORCED',
+  sender: '돔두리 운영팀',
+  at: '12월 20일',
+  day: 'earlier',
+  unread: false,
+  path: '/account/records/measures/content-measure.m-1',
+};
+const restoredNicknameRows = Object.values(restoredNicknameLines).map(
+  (subject, index): NotificationRow => ({
+    ...nicknameRow,
+    id: `n${15 + index}`,
+    kind: 'NICKNAME_RESTORED',
+    subject,
+    at: '방금',
+    day: 'today',
+    unread: true,
+  }),
+);
+const nicknameRows = [...restoredNicknameRows, nicknameRow];
+
 const list = (value: readonly NotificationRow[], changes: Partial<InboxList> = {}): InboxList => ({
   read: { status: 'ready', value: { rows: value, hasMore: false } },
   more: 'idle',
@@ -175,6 +201,10 @@ export const InquiryEnded: Story = {
 export const Safety: Story = {
   name: '신고 결과·조치·프로필 안내',
   args: { all: list(safetyRows), unread: list(unreadOf(safetyRows)), unreadCount: 3 },
+};
+export const Nickname: Story = {
+  name: '닉네임 변경과 취소',
+  args: { all: list(nicknameRows), unread: list(unreadOf(nicknameRows)), unreadCount: 3 },
 };
 export const AllRead: Story = {
   name: '모두 읽음',

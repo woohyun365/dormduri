@@ -3,7 +3,8 @@ import { memberAppealDecisionSchema, memberAppealTicketSchema } from './appeal.j
 import { isoDateTimeStringSchema } from './date.js';
 import { recordSeasonScopeSchema, refuseSeasonIdWithSeasonScope } from './season.js';
 
-// The five sanction kinds map to the value of the same name, and a content measure maps to CONTENT_HIDDEN.
+// The five sanction kinds map to the value of the same name. A content measure maps to NICKNAME_REPLACED when it replaced
+// the nickname and to CONTENT_HIDDEN when it hid a text.
 export const enforcementActionTypeSchema = z.enum([
   'FEEDBACK',
   'WARNING',
@@ -11,6 +12,7 @@ export const enforcementActionTypeSchema = z.enum([
   'SUSPENSION',
   'PERMANENT_BAN',
   'CONTENT_HIDDEN',
+  'NICKNAME_REPLACED',
 ]);
 export const EnforcementActionType = enforcementActionTypeSchema.enum;
 

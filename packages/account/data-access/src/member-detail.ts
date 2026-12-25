@@ -77,6 +77,8 @@ export interface MemberNicknameChange {
   readonly source: DisplayIdentityNicknameChangeSource;
   readonly reason: DisplayIdentityNicknameChangeReason;
   readonly actorType: DisplayIdentityNicknameChangeActorType;
+  /** The admin audit row of a nickname an operator replaced or put back; null for every other change. */
+  readonly operatorAuditEventId: string | null;
   readonly previousNickname: string;
   readonly nextNickname: string;
   readonly changedAt: Date;
@@ -223,6 +225,7 @@ async function readChanges(
       source: true,
       reason: true,
       actorType: true,
+      operatorAuditEventId: true,
       previousNickname: true,
       nextNickname: true,
       changedAt: true,

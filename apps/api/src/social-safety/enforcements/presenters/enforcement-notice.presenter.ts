@@ -77,6 +77,12 @@ const contentMeasureTexts: Record<ContentMeasureRecord['targetType'], NoticeText
     seasonal: true,
     basis: CONTENT_MEASURE_BASIS,
   },
+  NICKNAME: {
+    actionType: 'NICKNAME_REPLACED',
+    scope: '닉네임',
+    seasonal: false,
+    basis: '이용 기준을 어긴 닉네임은 임시 닉네임으로 바꿀 수 있어요.',
+  },
 };
 
 @Injectable()

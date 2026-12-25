@@ -29,6 +29,12 @@ export const backofficeReportReasonSchema = z.enum([
   'HATE_OR_DISCRIMINATION',
   'OTHER',
 ]);
+/** What a content measure reached: a text it hid, or the nickname it replaced. */
+export const contentMeasureTargetTypeSchema = z.enum([
+  'SEASON_PROFILE_INTRO',
+  'MATCH_REQUEST_NOTE',
+  'NICKNAME',
+]);
 export const backofficeReportStatusSchema = z.enum(['SUBMITTED', 'IN_REVIEW', 'RESOLVED']);
 export const backofficeReportResolutionSchema = z.enum(['DISMISSED', 'NO_ACTION', 'ACTION_TAKEN']);
 
@@ -117,7 +123,7 @@ const reportedMemberSchema = z.strictObject({
   contentMeasures: z.array(
     z.strictObject({
       id: memberServiceIdSchema,
-      targetType: z.enum(['SEASON_PROFILE_INTRO', 'MATCH_REQUEST_NOTE']),
+      targetType: contentMeasureTargetTypeSchema,
       status: z.enum(['HIDDEN', 'DELETED', 'RESTORED']),
       reason: backofficeReportReasonSchema,
       hiddenAt: isoDateTimeSchema,

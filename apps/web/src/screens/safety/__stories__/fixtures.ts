@@ -273,6 +273,24 @@ export const measureRestored: MeasureDetail = {
   id: 'e7',
   closure: 'RESTORED',
 };
+export const measureNickname: MeasureDetail = {
+  ...measureActive,
+  id: 'e8',
+  action: 'NICKNAME_REPLACED',
+  reason: 'HATE_OR_DISCRIMINATION',
+  scopeLabel: '닉네임',
+  start: '12월 12일',
+  end: null,
+  seasonLabel: null,
+  basis: '이용 기준을 어긴 닉네임은 임시 닉네임으로 바꿀 수 있어요.',
+};
+export const measureNicknameRestored: MeasureDetail = {
+  ...measureNickname,
+  ...taken,
+  id: 'e9',
+  end: '12월 14일',
+  closure: 'RESTORED',
+};
 export const recordsWithTakenBack: SafetyRecords = {
   ...records,
   activeMeasures: [],

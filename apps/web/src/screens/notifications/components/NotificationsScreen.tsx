@@ -35,6 +35,8 @@ const kindIcons: Record<NotificationRowKind, LucideIcon> = {
   REPORT_RESOLVED: ShieldAlert,
   ENFORCEMENT_APPLIED: ShieldAlert,
   ENFORCEMENT_LIFTED: ShieldAlert,
+  NICKNAME_ENFORCED: ShieldAlert,
+  NICKNAME_RESTORED: ShieldAlert,
   PROFILE_FEEDBACK: ShieldAlert,
   CHAT_THREAD_CREATED: MessagesSquare,
   UNKNOWN: Bell,

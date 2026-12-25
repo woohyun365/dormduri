@@ -35,9 +35,16 @@ export function CloseMeasureDialog({
       }
     : {
         title: `${TEXT_LABELS[measure.targetType]} 되돌리기`,
-        effect:
-          '가린 글을 다른 회원이 다시 볼 수 있게 합니다. 회원이 그동안 글을 고쳤으면 지금 글이 보입니다. 다른 조치가 가린 글은 그대로 가려 둡니다.',
-        action: '글 되돌리기',
+        ...(measure.targetType === 'NICKNAME'
+          ? {
+              effect: '임시 닉네임을 바꾸기 전 닉네임으로 되돌립니다.',
+              action: '닉네임 되돌리기',
+            }
+          : {
+              effect:
+                '가린 글을 다른 회원이 다시 볼 수 있게 합니다. 회원이 그동안 글을 고쳤으면 지금 글이 보입니다. 다른 조치가 가린 글은 그대로 가려 둡니다.',
+              action: '글 되돌리기',
+            }),
         busy: '되돌리는 중',
       };
   const told = withdrawn ? '탈퇴한 회원이라 알림은 가지 않습니다.' : '회원에게 알림이 갑니다.';

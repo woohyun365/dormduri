@@ -4,9 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackofficeUserSanctionsResponse } from '@repo/shared/backoffice';
 import {
   memberMeasures,
+  nicknameMeasures,
+  nicknameRestored,
   noMeasures,
   openEnded,
   openEndedMeasures,
+  RENAMED_ID,
   skippedWithdrawal,
   stoppedWithdrawal,
   suspensionReplaced,
@@ -246,6 +249,41 @@ describe('taking a measure back', () => {
       { reason: '문제없는 글' },
     ]);
     expect(within(table()).getAllByRole('row')[1]).toHaveTextContent('되돌림');
+  });
+});
+
+describe('a replaced nickname', () => {
+  it('stands until it is final, and only then can no longer be taken back', async () => {
+    await show(nicknameMeasures);
+    const rows = within(table()).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('닉네임 변경');
+    expect(rows[0]).toHaveTextContent('바꿈');
+    expect(rows[1]).toHaveTextContent('확정');
+    expect(screen.getAllByRole('button', { name: /닉네임 변경 되돌리기/u })).toHaveLength(1);
+  });
+
+  it.each([
+    ['RESTORED', '닉네임을 되돌렸습니다. 위 닉네임은 회원을 다시 열면 바뀌어 보입니다.'],
+    [
+      'KEPT_MEMBER_CHOICE',
+      '조치를 되돌렸습니다. 회원이 그사이 새 닉네임을 정해 지금 닉네임은 그대로입니다.',
+    ],
+    [
+      'KEPT_ORIGINAL_TAKEN',
+      '조치를 되돌렸습니다. 다른 회원이 전 닉네임을 쓰고 있어 지금 닉네임은 그대로입니다.',
+    ],
+    [null, '조치를 되돌렸습니다. 탈퇴한 회원이라 되돌릴 닉네임이 없습니다.'],
+  ] as const)('says which nickname a restore left (%s)', async (outcome, words) => {
+    await show(nicknameMeasures);
+    await press(/^닉네임 변경 되돌리기/u);
+    await type('이유(필수)', '다른 뜻으로 쓴 말');
+    fetchMock.mockResolvedValueOnce(Response.json(nicknameRestored(outcome)));
+    await press('닉네임 되돌리기');
+    expect(await screen.findByText(words)).toBeVisible();
+    expect(calls()[1]).toEqual([
+      `/api/content-measures/${RENAMED_ID}/restore`,
+      { reason: '다른 뜻으로 쓴 말' },
+    ]);
   });
 });
 
