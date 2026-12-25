@@ -230,3 +230,32 @@ test('a missing option or list, a directory or an unreadable manifest is an inpu
     assert.equal(code, 2, JSON.stringify(args));
   }
 });
+
+// OSS-RL P8 8c, 8b review r3: a named file that is there and cannot be read had no digest to compare with, so a watch
+// that saw nothing of it ended as unchanged.
+test(
+  'a named file that cannot be read at the start is an input error (exit 2)',
+  { skip: process.getuid?.() === 0 && 'root reads every file' },
+  async (t) => {
+    const root = fixture(t);
+    chmodSync(join(root, 'b.md'), 0);
+    const run = await watch(root, ['a.md', 'b.md'], { seconds: '0.3', until: false });
+    assert.equal(run.code, 2, `8b r3: ${run.stdout}${run.stderr}`);
+    assert.match(run.stderr, /^b\.md: /u);
+    assert.equal(run.record, null, 'no record of a watch that did not start');
+  },
+);
+
+test('a watch outside a git repository is an input error (exit 2) (R8b-3)', async (t) => {
+  const outside = realpathSync(mkdtempSync(join(tmpdir(), 'review-watch-none-')));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  writeFileSync(join(outside, 'a.md'), 'a\n');
+  for (const [cwd, args] of [
+    [outside, []],
+    [fixture(t), ['--root', outside]],
+  ]) {
+    const run = await watch(cwd, [...args, 'a.md'], { seconds: '0.3', until: false });
+    assert.equal(run.code, 2, run.stdout);
+    assert.ok(run.stderr.includes(`${outside} is not in a git repository`), run.stderr);
+  }
+});

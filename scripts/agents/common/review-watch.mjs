@@ -15,7 +15,7 @@
 // the time limit, or on SIGINT, SIGTERM or SIGHUP. Every change is one stdout line
 // (`changed <time> <path>`) as it is seen, and --out holds the whole record as JSON.
 // Exit 0 = nothing changed, 1 = a listed file changed, 2 = input error (missing or unknown option, empty list, a named
-// file that is not there, a manifest that cannot be read). Input errors never count as unchanged.
+// file that is not there or cannot be read, a manifest that cannot be read). Input errors never count as unchanged.
 
 import { createHash } from 'node:crypto';
 import {
@@ -130,7 +130,10 @@ function watchList({ cwd, root, out, inputs, named }) {
       throw new InputError(`${name}: no such file to watch`);
     const inside = relative(root, file);
     const path = inside.startsWith('..') || isAbsolute(inside) ? file : inside;
-    list.set(file, { path, digest: bytesDigest(file), digestOf: bytesDigest });
+    // Without a first digest every later reading would look the same: nothing the file does would be reported.
+    const digest = bytesDigest(file);
+    if (digest === null) throw new InputError(`${name}: the file cannot be read`);
+    list.set(file, { path, digest, digestOf: bytesDigest });
   }
   list.delete(out);
   if (!list.size) throw new InputError(`no file to watch\n${USAGE}`);

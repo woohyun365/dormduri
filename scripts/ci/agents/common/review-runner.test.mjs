@@ -258,6 +258,25 @@ test('an empty local list skips its step and an unreadable run plan writes no ev
     assert.deepEqual(bad.problems, ['run-plan-unreadable plan', 'run-plan-unreadable local']);
     assert.equal(bad.evidence, null);
   }
+  // A file that holds no JSON, and one the command did not write.
+  for (const [name, command, missing] of [
+    ['text', ['node', 'plan.mjs', '{out}/run-plan.json', 'no json'], []],
+    ['none', ['node', '-e', "console.log('plan written')"], ['output-missing plan']],
+  ]) {
+    const step = { ...planStep({}), command };
+    const bad = await run(root, [step, local], { out: `.artifacts/${name}` });
+    assert.equal(bad.code, 1, bad.stdout);
+    assert.deepEqual(bad.problems, [
+      'run-plan-unreadable plan',
+      ...missing,
+      'run-plan-unreadable local',
+    ]);
+    assert.match(
+      bad.stdout,
+      new RegExp(`^problem run-plan-unreadable plan: \\.artifacts/${name}/run-plan\\.json: `, 'mu'),
+    );
+    assert.equal(bad.evidence, null);
+  }
 });
 
 test('a step past its time limit is stopped with its children and recorded with exit 124 (R8b-1)', async (t) => {
@@ -414,6 +433,19 @@ test('a base step records the base and merge-base commits at the start and the e
   assert.equal(changed.code, 1);
   assert.deepEqual(changed.problems, ['head-changed base']);
   assert.equal(changed.evidence, null);
+});
+
+test('a base that is gone when the steps end writes no evidence (R8b-1)', async (t) => {
+  const root = fixture(t);
+  git(root, 'branch', 'base');
+  const remove = {
+    ...print('remove', ''),
+    command: ['git', 'update-ref', '-d', 'refs/heads/base'],
+  };
+  const gone = await run(root, [{ id: 'base', base: 'base' }, remove]);
+  assert.equal(gone.code, 1, gone.stdout);
+  assert.deepEqual(gone.problems, ['base-unreadable base']);
+  assert.equal(gone.evidence, null);
 });
 
 // A run refuses to take the step from an earlier output directory, and so writes no evidence.
@@ -895,4 +927,12 @@ test('a wrong option or spec is an input error before any step runs (exit 2) (R8
     assert.notEqual(result.stderr, '');
     assert.ok(!existsSync(join(root, dirname('.artifacts/r1/x'))), JSON.stringify(spec));
   }
+  // A directory that is in no repository.
+  const outside = realpathSync(mkdtempSync(join(tmpdir(), 'review-runner-none-')));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  mkdirSync(join(outside, '.artifacts'));
+  const none = await start(outside, { steps: [good()] }).ended;
+  assert.equal(none.code, 2, none.stdout);
+  assert.ok(none.stderr.includes(`${outside} is not in a git repository`), none.stderr);
+  assert.ok(!existsSync(join(outside, '.artifacts/r1')));
 });

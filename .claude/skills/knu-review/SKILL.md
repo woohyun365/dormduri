@@ -198,7 +198,8 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   저장소 전체 `prettier . -c`는 쓰지 않음), 무거운 suite끼리 병렬로 돌리지 않습니다. Checkout을 여러 세션이 함께 쓰는 운영이면
   runner 뒤 등록(`review-run`) 앞에
   `node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`로 같은 checkout의
-  `writer-active` 줄이 없고 HEAD·branch·status가 90초 동안 그대로인지 봅니다. Exit 1이면 등록하지 않고 출력의 이유부터 풉니다. Agent를
+  `writer-active` 줄이 없고 HEAD·branch·status가 90초 동안 그대로인지 봅니다. Exit 1이면 등록하지 않고 출력의 이유부터 풉니다.
+  `checkout-name-unread` 줄은 checkout 이름 꼴이 아닌 칸을 `main`으로 읽었다는 알림이니 그 줄이 같은 checkout을 뜻하는지 봅니다. Agent를
   부를 때
   `node scripts/htyc.mjs common:review-watch --inputs <inputsFile> --out <새 파일> --seconds <상한> <tracked 리뷰 대상 파일...>`을
   background로 함께 시작하면 리뷰 중 바뀐 packet 입력과 대상 파일을 바로 알립니다(`--until <파일>`이 생기면 끝나고, 바뀐 것이 있으면
