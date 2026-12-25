@@ -220,6 +220,34 @@ test('a failing baseline stops before any mutation', async () => {
   assert.deepEqual(json(out).results, []);
 });
 
+test('a baseline without a result says why in the printed lines', async () => {
+  const root = fixture();
+  const directory = mkdtempSync(resolve(tmpdir(), 'mutation-spec-'));
+  temporary.push(directory);
+  const specPath = resolve(directory, 'spec.json');
+  const printed = async (source, timeoutSeconds) => {
+    writeFileSync(
+      specPath,
+      JSON.stringify({
+        command: [process.execPath, '-e', source],
+        timeoutSeconds,
+        mutations: [{ id: 'never', file: 'src/sum.mjs', find: 'a + b', replace: 'a - b' }],
+      }),
+    );
+    const out = [];
+    assert.equal(await main(['--spec', specPath], { cwd: root, log: (line) => out.push(line) }), 1);
+    return out.join('\n');
+  };
+  assert.equal(
+    await printed("console.log('no database'); process.exitCode = 3;", 60),
+    'baseline\tbaseline-failed\texit 3\tno database\nmutations 1 killed 0 violations 1',
+  );
+  assert.equal(
+    await printed('setInterval(() => {}, 1000);', 1),
+    'baseline\tbaseline-failed\texit null\tno exit within 1000 ms\nmutations 1 killed 0 violations 1',
+  );
+});
+
 test('linked node_modules let the copy import installed packages', async () => {
   const root = fixture({
     'node_modules/fake-dep/package.json':
@@ -258,6 +286,145 @@ test('linked node_modules let the copy import installed packages', async () => {
     'linked-dependency': 'target-missing',
   });
   assert.deepEqual(state(root), before);
+});
+
+// The planted defect starts a process outside the command's group that keeps the command's output open. It ends by itself
+// after a while, so a harness that waits for it still returns and the test sees that it is gone.
+test('a process of another group that keeps the output open does not hold the harness past the limit', async () => {
+  const directory = mkdtempSync(resolve(tmpdir(), 'mutation-holder-'));
+  temporary.push(directory);
+  const pidFile = resolve(directory, 'pid');
+  const root = fixture({
+    'src/hold.mjs': `import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+const hold = false;
+if (hold) {
+  const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 40000)'], {
+    detached: true,
+    stdio: 'inherit',
+  });
+  holder.unref();
+  writeFileSync(${JSON.stringify(pidFile)}, String(holder.pid));
+}
+`,
+  });
+  const before = state(root);
+  const { code, out } = await run(root, {
+    command: [process.execPath, 'src/hold.mjs'],
+    timeoutSeconds: 5,
+    mutations: [
+      { id: 'holder', file: 'src/hold.mjs', find: 'hold = false', replace: 'hold = true' },
+    ],
+  });
+  const pid = Number(readFileSync(pidFile, 'utf8'));
+  try {
+    assert.doesNotThrow(
+      () => process.kill(pid, 0),
+      'the harness returned only after the process that held the output ended',
+    );
+    assert.equal(code, 1);
+    assert.deepEqual(statuses(out), { holder: 'timeout' });
+    assert.match(json(out).results[0].detail, /outside the command's process group/u);
+    assert.deepEqual(state(root), before);
+  } finally {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {}
+  }
+});
+
+// A Git hook runs its commands with these variables. With them `git worktree add` would reset the index they name, which
+// is the one of the original checkout.
+test('Git variables of a calling hook reach neither the original index nor the command', async () => {
+  const root = fixture();
+  git(root, 'add', 'src/untracked.mjs');
+  const before = state(root);
+  assert.match(before.status, /^A {2}src\/untracked\.mjs$/mu);
+  const ambient = {
+    GIT_DIR: resolve(root, '.git'),
+    GIT_INDEX_FILE: resolve(root, '.git/index'),
+    GIT_WORK_TREE: root,
+  };
+  const inherited = Object.keys(ambient).map((name) => [name, process.env[name]]);
+  let ended;
+  try {
+    Object.assign(process.env, ambient);
+    ended = await run(root, {
+      command: [
+        process.execPath,
+        '-e',
+        `const { execFileSync } = require('node:child_process');
+const { readFileSync } = require('node:fs');
+execFileSync('git', ['rm', '-q', '--cached', 'test/sum.test.mjs']);
+process.exitCode = readFileSync('src/sum.mjs', 'utf8').includes('a + b') ? 0 : 1;
+execFileSync('git', ['add', 'test/sum.test.mjs']);`,
+      ],
+      mutations: [{ id: 'killed', file: 'src/sum.mjs', find: 'a + b', replace: 'a - b' }],
+    });
+  } finally {
+    for (const [name, value] of inherited)
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+  }
+  assert.deepEqual(state(root), before, 'the original index');
+  assert.equal(ended.code, 0, ended.out);
+});
+
+// pnpm checks the installed dependencies before it runs a script. In a copy with linked node_modules it would write the
+// copy's paths into the state file of the original checkout.
+test('a command with linked node_modules runs without the pnpm dependency check, any other command keeps it', async () => {
+  const root = fixture({
+    'src/env.mjs':
+      'const on = true;\nconsole.log(`check=${process.env.pnpm_config_verify_deps_before_run}`);\nif (!on) process.exit(1);\n',
+  });
+  const { pnpm_config_verify_deps_before_run: inherited } = process.env;
+  delete process.env.pnpm_config_verify_deps_before_run;
+  try {
+    const spec = (expected) => ({
+      command: [process.execPath, 'src/env.mjs'],
+      mutations: [
+        {
+          id: 'env',
+          file: 'src/env.mjs',
+          find: 'on = true',
+          replace: 'on = false',
+          expect: [`check=${expected}\\n`],
+        },
+      ],
+    });
+    assert.deepEqual(statuses((await run(root, spec('false'), ['--link-node-modules'])).out), {
+      env: 'killed',
+    });
+    assert.deepEqual(statuses((await run(root, spec('undefined'))).out), { env: 'killed' });
+  } finally {
+    if (inherited !== undefined) process.env.pnpm_config_verify_deps_before_run = inherited;
+  }
+});
+
+test('a character that two writes split is read whole', async () => {
+  const root = fixture({
+    'src/split.mjs': `const bytes = Buffer.from('결함');
+const on = true;
+process.stdout.write(bytes.subarray(0, 4));
+setTimeout(() => {
+  process.stdout.write(bytes.subarray(4));
+  process.exitCode = on ? 0 : 1;
+}, 300);
+`,
+  });
+  const { out } = await run(root, {
+    command: [process.execPath, 'src/split.mjs'],
+    mutations: [
+      {
+        id: 'split',
+        file: 'src/split.mjs',
+        find: 'on = true',
+        replace: 'on = false',
+        expect: ['결함'],
+      },
+    ],
+  });
+  assert.deepEqual(statuses(out), { split: 'killed' });
 });
 
 for (const [signal, code] of [

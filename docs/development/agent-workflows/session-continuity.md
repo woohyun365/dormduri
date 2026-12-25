@@ -264,8 +264,9 @@ staging을 시작합니다.
    닫힘·수락 전 확인이 없음(`skip-rule-check-missing`))을 runner 기록에 남깁니다. 경고는 exit 0이고, 의도한 예외는 항목마다
    이유를 적습니다.
 4. **리뷰**: P2·P3만 [독립 리뷰](./qa.md#리뷰-회차)를 받습니다. P3는 staged 파일과 manifest의 원본을 파일 단위 read path로
-   줍니다. P2의 1회차는 단일 reviewer에게 바뀐 절(Parent가 만든 `<plan>.scope.diff`: 원본과 staged 파일의 바뀐 절과 그 앞뒤)과
-   그 절이 인용한 결정 행만 주고 계획 파일 전체는 read path에 넣지 않습니다. 2회차부터는 리뷰 회차의 범위를 따릅니다.
+   줍니다. P2의 1회차는 단일 reviewer에게 바뀐 절(`<plan>.scope.diff`: 원본과 staged 파일의 바뀐 절과 그 앞뒤)과
+   그 절이 인용한 결정 행만 주고 계획 파일 전체는 read path에 넣지 않습니다. 원본이 없는 새 문서는 바뀐 절이 곧 전체이므로 staged
+   파일을 줍니다. 한 staging에 P2·P3 파일이 섞이면 파일마다 그 등급의 입력을 줍니다. 2회차부터는 리뷰 회차의 범위를 따릅니다.
    `plan-drafts/`는 정산 뒤 receipt를 쓰는 곳이므로 디렉터리 read path로 주지 않습니다. runner 로그에는 staged 파일의
    sha256을 남깁니다.
 5. **Promote**: P2·P3는 PASS한 reviewer를 정산한 뒤, P1은 3의 검사를 통과한 뒤 합니다. 먼저 세 가지를 확인하고, 하나라도

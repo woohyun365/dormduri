@@ -96,7 +96,8 @@ Claude knu-review의 같은 절과 같습니다.
   `perl -e 'alarm shift; exec @ARGV or die "exec: $!\n"' N <명령>`으로 둡니다. `exec`는 shell 함수를 실행하지 못하고, `or die`가 없으면
   명령이 돌지 않은 채 exit 0이 됩니다. 함수로 만든 단계는 script 파일로 옮겨 `bash <파일>`로 넘깁니다. 독립 clone에 원본 `node_modules`를 symlink하지 않습니다. 그 clone에서 pnpm
   script를 돌리면 pnpm의 실행 전 의존성 확인이 install을 돌려 원본 `node_modules/.pnpm-workspace-state-v1.json`을 clone 경로로
-  덮어쓰고 `npm_config_verify_deps_before_run=false`로도 막히지 않습니다. 덮였으면 원본에서
+  덮어씁니다. `npm_config_verify_deps_before_run=false`로는 막히지 않고 `pnpm_config_verify_deps_before_run=false`여야 막힙니다
+  (`mutation-harness`와 `prototype-probe`는 `--link-node-modules`일 때 이 값을 줌). 덮였으면 원본에서
   `pnpm install --frozen-lockfile --offline`으로 되돌립니다. 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에
   build하지 않습니다(그 server가 읽는 산출물이 덮임). 같은 checkout에서 server와 build를 함께 돌리면 build 산출물을 scratch
   경로로 복사해 그 사본으로 server를 띄웁니다.
@@ -130,6 +131,8 @@ Claude knu-review의 같은 절과 같습니다.
   병렬로 돌리지 않습니다. Checkout을 여러 세션이 함께 쓰는 운영이면 runner 뒤 등록 앞에
   `node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`로 같은 checkout의
   `writer-active` 줄이 없고 HEAD·branch·status가 90초 동안 그대로인지 봅니다. Exit 1이면 등록하지 않고 출력의 이유부터 풉니다.
+  `checkout-name-unread` 줄은 마지막 칸을 checkout으로 읽지 못해 `main`으로 셌다는 알림이니(이유가 함께 나옴) 그 줄이 같은 checkout을
+  뜻하는지 봅니다.
   Reviewer를 부를 때 `node scripts/htyc.mjs common:review-watch --out <새 파일> --seconds <상한> <읽기 범위 파일...>`을 background로
   함께 시작하면 리뷰 중 바뀐 파일을 바로 알립니다(`--until <파일>`이 생기면 끝나고, 바뀐 것이 있으면 exit 1).
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지
@@ -164,9 +167,11 @@ Claude knu-review의 같은 절과 같습니다.
 5. 계획 리뷰 등급: 계획 리뷰면 등급을 선언하고
    `node scripts/htyc.mjs common:plan-shape-check --revision <before.md> <after.md> --declared <P0|P1|P2|P3>`을 실행합니다(P0는
    리뷰 없음, P1은 reviewer 없음.
-   [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)). P2·P3면
+   [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)). 파일마다 등급이 다르면
+   등급마다 나눠 실행합니다. P2·P3면
    `node scripts/htyc.mjs common:plan-reference-check <plan md...>`도 그 절 3번의 기준 대비 판정(기준과 promote view에 함께
-   돌려 기준에 없던 위반이 0)으로 실행합니다.
+   돌려 기준에 없던 위반이 0)으로 실행합니다. 파일·디렉터리를 지우거나 옮기는 계획은
+   [원형 실행](../../../docs/development/agent-workflows/plan-authoring/core.md#structural-change-impact-inventory) 결과를 근거로 함께 둡니다.
 6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `node scripts/htyc.mjs common:mutation-harness --spec <JSON>`을
    실행합니다(spec은 계획 증거 위치의 리뷰 디렉터리). 판정 분기의 test 보호를 주장하는 변경은 저장소 밖 독립 clone에서 바뀐 판정
    module의 연산자 mutation sweep(비교·논리 연산자, 경계값, 조건 반전)을 돌려 survivor 목록을 runner 기록에 두고, survivor를 동등으로

@@ -4,8 +4,10 @@
 // the working tree, so a `git add` alone ends the window. A file that is already changed and changes again keeps its
 // status line: the snapshot digest of the registration covers the reviewed files, not this check.
 // The board is a text file whose lines are `<session> | <state> | <work> | <time> | <checkout>`; a line with no checkout
-// column is the checkout `main`, and any other line of the file is not read. Every git read runs on a copy of the index
-// (read-git.mjs), so the check takes no index lock from the session that writes.
+// column is the checkout `main`, and any other line of the file is not read. A last column that is neither a checkout name
+// nor a time (`OSS-A`), or a checkout name in a line that is a column short, counts as `main` too, and the check says so
+// with the reason (`checkout-name-unread`, `notices` in --out) without changing its judgment. Every git read runs on a
+// copy of the index (read-git.mjs), so the check takes no index lock from the session that writes.
 // Rules and usage: docs/development/agent-workflows/adapters/claude-same-host-review.md
 //
 // Usage: node scripts/agents/common/dispatch-stability.mjs --board <file> --checkout <name> --out <file>
@@ -32,6 +34,8 @@ const CHECKOUT = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const STATES = ['review-open', 'writer-active'];
 const COLUMNS = 5;
 const NO_CHECKOUT = 'main';
+// The time column, the last one of a line without a checkout.
+const TIME = /^\d{4}-\d{2}-\d{2}(?:\s|$)/u;
 const USAGE =
   'usage: dispatch-stability --board <file> --checkout <name> --out <file> [--seconds <n>] [--root <repo>]';
 
@@ -43,9 +47,34 @@ export function boardLines(text) {
     if (!STATES.includes(columns[1])) return [];
     const last = columns.at(-1);
     const named = columns.length >= COLUMNS && CHECKOUT.test(last);
-    return [{ session: columns[0], state: columns[1], checkout: named ? last : NO_CHECKOUT }];
+    return [
+      {
+        session: columns[0],
+        state: columns[1],
+        checkout: named ? last : NO_CHECKOUT,
+        ...(named || TIME.test(last)
+          ? {}
+          : {
+              unread: last,
+              reason: CHECKOUT.test(last)
+                ? `the last of ${columns.length} columns, and a line with a checkout has ${COLUMNS}`
+                : 'neither a checkout name (lower-case letters, digits and -) nor a time (YYYY-MM-DD HH:MM)',
+            }),
+      },
+    ];
   });
 }
+// The lines whose checkout column could not be read as one: told, because the writer may be in another checkout.
+const boardNotices = (board) =>
+  boardLines(board)
+    .filter((line) => line.unread !== undefined)
+    .map(({ session, unread, reason, checkout }) => ({
+      kind: 'checkout-name-unread',
+      session,
+      column: unread,
+      reason,
+      readAs: checkout,
+    }));
 
 function readBoard(path) {
   try {
@@ -136,12 +165,14 @@ export async function main(
     const end = started + options.seconds * 1000;
     const step = Math.min(5000, Math.max(100, (options.seconds * 1000) / 10));
     const first = reading(root);
-    let reasons = differences(first, first, readBoard(boardPath), options.checkout);
+    let board = readBoard(boardPath);
+    let reasons = differences(first, first, board, options.checkout);
     if (!reasons.length) log(`watching ${root} for ${options.seconds}s`);
     // The last reading is at the end of the window or after it.
     while (!reasons.length && Date.now() < end) {
       await sleep(Math.min(step, Math.max(end - Date.now(), 1)));
-      reasons = differences(first, reading(root), readBoard(boardPath), options.checkout);
+      board = readBoard(boardPath);
+      reasons = differences(first, reading(root), board, options.checkout);
     }
     const at = new Date().toISOString();
     const record = {
@@ -158,10 +189,13 @@ export async function main(
       statusLines: first.status ? first.status.split('\n').length : 0,
       statusDigest: `sha256:${createHash('sha256').update(first.status).digest('hex')}`,
       reasons: reasons.map((reason) => ({ ...reason, at })),
+      notices: boardNotices(board),
     };
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
     for (const { kind, detail } of reasons) log(`${kind}\t${detail}`);
+    for (const { kind, session, column, reason, readAs } of record.notices)
+      log(`${kind}\t${session}: "${column}" is ${reason}, so the line counts as ${readAs}`);
     log(
       `stable=${record.stable ? 'yes' : 'no'} seconds=${options.seconds} head=${first.head} branch=${first.branch ?? '(detached)'} status-lines=${record.statusLines}`,
     );
