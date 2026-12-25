@@ -16,8 +16,9 @@ import { fileURLToPath } from 'node:url';
 import { readGit } from './read-git.mjs';
 
 export const SUMMARY_SCHEMA = 'review-evidence-summary/v1';
-// Who runs a check the runner left out: the CI of the pushed commit, a run after the review (before merge), or nobody.
-export const GAP_RECEIVERS = ['ci', 'post-run', 'none'];
+// Who runs a check the runner left out: the CI of the pushed commit, a run after the review (before merge), the writer
+// who merged, after the merge (what only the merged branch shows), or nobody.
+export const GAP_RECEIVERS = ['ci', 'post-run', 'post-merge', 'none'];
 export const GAP_FIELDS = ['check', 'reason', 'receiver'];
 export const GAP_REASON_MISSING = 'runner-gap-reason-missing';
 // A summary lists this many failed tests per output at most; the counts stay whole.

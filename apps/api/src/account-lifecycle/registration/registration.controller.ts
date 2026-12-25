@@ -7,9 +7,9 @@ import {
   type SignupNicknameValidationRequest,
   type SignupRequest,
 } from '@repo/account-contract';
-import { Public } from '../../auth/access/auth-access.decorator.js';
-import { AuthRequestMetadata } from '../../auth/access/auth-request-context.decorator.js';
-import type { AuthRequestContext } from '../../auth/domain/auth-request-context.js';
+import { Public } from '../../platform/security/access/auth-access.decorator.js';
+import { AuthRequestMetadata } from '../../platform/security/access/auth-request-context.decorator.js';
+import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
 import { authErrors } from '../../auth/errors/auth.errors.js';
 import { throwIfPasswordHashCapacityUnavailable } from '../../auth/errors/password-hash-capacity.errors.js';
 import { parseRequestBody } from '../../platform/http/zod-request.js';

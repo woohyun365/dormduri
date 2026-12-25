@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { DeleteBookmarkResponse } from '@repo/shared/social-safety/bookmark';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { BookmarkPresenter } from '../presenters/bookmark.presenter.js';
 import { BookmarkRepository } from '../repositories/bookmark.repository.js';

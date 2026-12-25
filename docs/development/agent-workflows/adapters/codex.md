@@ -106,7 +106,7 @@ cohort 품질 근거·독립 QA를 마칠 때까지 Q(routine으로 쓰지 않�
 
 아래 반복 절차는 repository skill(`.agents/skills`)로 호출합니다. 진입은 `$knu-workflow`, 위임(2·3·5단계)은 `$knu-delegate`,
 독립 리뷰는 `$knu-review`, 수락·정산(6·7단계)은 `$knu-settle`입니다. Skill은 이 문서가 안내하는 진입 dispatcher 하위 명령(`node scripts/htyc.mjs <하위 명령>`, `package.json` alias와 같은 이름. 진입은
-[Repository workflow entry](#repository-workflow-entry))과 `scripts/agents/common/review-criteria-selection.mjs`·`scripts/agents/common/review-context-inputs.mjs`·`scripts/agents/common/review-prejudgment-phrases.mjs`, dispatch 전 결정적 검사 `scripts/agents/common/red-reason-check.mjs`·`scripts/agents/common/citation-check.mjs`·`scripts/agents/common/plan-shape-check.mjs`·`scripts/agents/common/plan-reference-check.mjs`·`scripts/agents/common/mutation-harness.mjs`·`scripts/agents/common/evidence-selector.mjs`·`scripts/agents/common/runner-log-check.mjs`·`scripts/agents/common/review-stop-analysis.mjs`만 호출하고 규칙은 이 문서와 링크된 문서가 소유합니다. Parent 전용이라 child 역할 파일은 `[[skills.config]]`의 `enabled = false`로 넷 다 끕니다.
+[Repository workflow entry](#repository-workflow-entry))과 `scripts/agents/common/review-criteria-selection.mjs`·`scripts/agents/common/review-context-inputs.mjs`·`scripts/agents/common/review-prejudgment-phrases.mjs`·`scripts/agents/common/review-runner.mjs`·`scripts/agents/common/dispatch-stability.mjs`·`scripts/agents/common/review-watch.mjs`, dispatch 전 결정적 검사 `scripts/agents/common/red-reason-check.mjs`·`scripts/agents/common/citation-check.mjs`·`scripts/agents/common/plan-shape-check.mjs`·`scripts/agents/common/plan-reference-check.mjs`·`scripts/agents/common/mutation-harness.mjs`·`scripts/agents/common/evidence-selector.mjs`·`scripts/agents/common/runner-log-check.mjs`·`scripts/agents/common/review-stop-analysis.mjs`만 호출하고 규칙은 이 문서와 링크된 문서가 소유합니다. Parent 전용이라 child 역할 파일은 `[[skills.config]]`의 `enabled = false`로 넷 다 끕니다.
 
 새 세션/일반 task의 cold-start 순서:
 
@@ -153,20 +153,20 @@ Parent+child+QA+수정/복구 총 비용의 절감 실측이 아닙니다. Token
 
 지침 우선순위와 third-party plugin 규칙은 [Third-party plugin 호환](./README.md#third-party-plugin-호환)이 소유합니다.
 
-| 단계                     | native owner                                                                                                                                                                                    |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 진입                     | [Repository workflow entry](#repository-workflow-entry)와 [`$knu-workflow`](../../../../.agents/skills/knu-workflow/SKILL.md)                                                                   |
-| plan: 명확화             | [Discovery 질문](../plan-authoring/discovery.md#질문-형식)과 [사용자 질문 수단](#사용자-질문-수단)                                                                                              |
-| plan: 계획               | [Plan authoring](../plan-authoring/core.md)                                                                                                                                                     |
-| delegate: 분석·공식 근거 | Parent 또는 `knu_explorer`·`knu_researcher`([`$knu-delegate`](../../../../.agents/skills/knu-delegate/SKILL.md))                                                                                |
-| delegate: 구현           | [Branch와 PR 전략](../../github/branch-and-pr-strategy.md)과 Parent(구현 위임 경로는 없음)                                                                                                      |
-| review                   | [QA 리뷰 회차](../qa.md#리뷰-회차)와 `knu_reviewer`([`$knu-review`](../../../../.agents/skills/knu-review/SKILL.md), [Same-host review](./codex-same-host-review.md))                           |
-| settle·merge·evidence    | [`$knu-settle`](../../../../.agents/skills/knu-settle/SKILL.md), [Branch와 PR 전략](../../github/branch-and-pr-strategy.md), [evidence instruction](../../../portfolio/evidence-instruction.md) |
-| 재개·multi-goal          | [Session continuity](../session-continuity.md)와 [Diagnostics](./codex-diagnostics.md)                                                                                                          |
-| E2E·회귀                 | [QA](../qa.md)와 해당 test owner                                                                                                                                                                |
-| cleanup                  | [`AGENTS.md`](../../../../AGENTS.md) §6과 [refactor-analysis](../refactor-analysis.md)                                                                                                          |
-| local memory             | [`AGENTS.md`](../../../../AGENTS.md) §1·§11(source of truth가 아님)                                                                                                                             |
-| design                   | [Visual design workflow](../visual-design/README.md)                                                                                                                                            |
+| 단계                     | native owner                                                                                                                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 진입                     | [Repository workflow entry](#repository-workflow-entry)와 [`$knu-workflow`](../../../../.agents/skills/knu-workflow/SKILL.md)                                                       |
+| plan: 명확화             | [Discovery 질문](../plan-authoring/discovery.md#질문-형식)과 [사용자 질문 수단](#사용자-질문-수단)                                                                                  |
+| plan: 계획               | [Plan authoring](../plan-authoring/core.md)                                                                                                                                         |
+| delegate: 분석·공식 근거 | Parent 또는 `knu_explorer`·`knu_researcher`([`$knu-delegate`](../../../../.agents/skills/knu-delegate/SKILL.md))                                                                    |
+| delegate: 구현           | [Branch와 PR 전략](../../github/branch-and-pr-strategy.md)과 Parent(구현 위임 경로는 없음)                                                                                          |
+| review                   | [QA 리뷰 회차](../qa.md#리뷰-회차)와 `knu_reviewer`([`$knu-review`](../../../../.agents/skills/knu-review/SKILL.md), [Same-host review](./codex-same-host-review.md))               |
+| settle·merge·evidence    | [`$knu-settle`](../../../../.agents/skills/knu-settle/SKILL.md), [Branch와 PR 전략](../../github/branch-and-pr-strategy.md), [evidence](../../../portfolio/evidence-instruction.md) |
+| 재개·multi-goal          | [Session continuity](../session-continuity.md)와 [Diagnostics](./codex-diagnostics.md)                                                                                              |
+| E2E·회귀                 | [QA](../qa.md)와 해당 test owner                                                                                                                                                    |
+| cleanup                  | [`AGENTS.md`](../../../../AGENTS.md) §6과 [refactor-analysis](../refactor-analysis.md)                                                                                              |
+| local memory             | [`AGENTS.md`](../../../../AGENTS.md) §1·§11(source of truth가 아님)                                                                                                                 |
+| design                   | [Visual design workflow](../visual-design/README.md)                                                                                                                                |
 
 ## 사용자 질문 수단
 

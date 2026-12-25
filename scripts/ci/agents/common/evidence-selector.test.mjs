@@ -1637,8 +1637,8 @@ test('the run plan lists the tests the CI leaves out as closed and unaffected, n
   assert.equal(readFileSync(join(r.root, list), 'utf8'), 't/ag-w.test.mjs\nt/u.test.mjs\n');
   assert.deepEqual(plan.unselected, { [list]: 2 });
   assert.ok(!plan.gaps.some((gap) => gap.check.includes('t/ag-v.test.mjs')));
-  // The gap rows carried into the runner evidence pass the evidence summary check with its three receivers unchanged.
-  assert.deepEqual(GAP_RECEIVERS, ['ci', 'post-run', 'none']);
+  // The gap rows carried into the runner evidence pass the evidence summary check with its four receivers.
+  assert.deepEqual(GAP_RECEIVERS, ['ci', 'post-run', 'post-merge', 'none']);
   assert.deepEqual(runnerGapIssues(plan.gaps), []);
 });
 

@@ -30,7 +30,7 @@ import {
   type DisplayIdentityNicknamePolicyService,
   type ParsedDisplayIdentityNickname,
 } from '../../profiles/identity/display/display-identity-nickname-policy.service.js';
-import type { AuthRequestContext } from '../../auth/domain/auth-request-context.js';
+import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
 import type { SignupSubmissionAdmissionService } from './signup-submission-admission.service.js';
 import type { AuthSecurityEventService } from '../../auth/security-events/auth-security-event.service.js';
 import type { AuthCredentialMetricsService } from '../../auth/credentials/auth-credential-metrics.service.js';

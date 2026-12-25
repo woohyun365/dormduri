@@ -6,7 +6,7 @@ import {
   type LifestyleData,
 } from '@repo/profile-contract';
 import { introForOthers } from '@repo/safety-util';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender } from '@repo/database/enums';
 import { PrismaService } from '../../platform/database/prisma.service.js';
