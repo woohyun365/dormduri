@@ -75,11 +75,12 @@ pnpm git:branch-readiness -- --base origin/dev --input /tmp/branch-readiness.jso
 
 `--base`는 필수입니다. Remote base가 없으면 command는 `git fetch origin dev`를 안내하고 fail-closed합니다. Command는
 `git diff`, `git status`, `git ls-files`, `git rev-parse`, `git merge-base`와 CI 행 선택의 Nx affected(`nx affected -t <CI target>
---explain`, lockfile이 바뀌면 `nx show projects --affected`)만 실행하며 index와 working tree를 수정하지 않습니다(Nx는 ignored
-`.nx/`에 graph cache만 씁니다). Uncommitted `doNotTouch` path는 존재 사실을 별도로 보고하고 branch 평가에서는 제외합니다. 다만 Nx
-affected는 merge-base부터 working tree 전체를 보므로 그 path를 읽는 target의 행도 골라질 수 있습니다. 경로를 좁히는 Nx `--files`는
-lockfile 비교에 필요한 `--base`와 함께 쓸 수 없어서, 행은 더 골라질 뿐 빠지지 않습니다. 이미 current branch에 commit된 path는 `doNotTouch`로 숨기지 못하며
-`scope-audit-required`로 보고합니다.
+--explain`, lockfile이 바뀌면 `nx show projects --affected`)만 실행하며 파일 내용과 stage한 내용을 바꾸지 않습니다. Nx affected
+안의 `git diff`가 index 파일의 stat 정보를 다시 쓸 수 있고, Nx는 ignored `.nx/`에 graph cache를 씁니다. Uncommitted `doNotTouch`
+path는 존재 사실을 별도로 보고하고 branch 평가에서는 제외합니다. 다만 Nx affected는 merge-base부터 working tree 전체를 보므로 그
+path를 읽는 target의 행도 골라질 수 있습니다. 경로를 좁히는 Nx `--files`는 lockfile 비교에 필요한 `--base`와 함께 쓸 수 없어서,
+행은 더 골라질 뿐 빠지지 않습니다. 이미 current branch에 commit된 path는 `doNotTouch`로 숨기지 못하며 `scope-audit-required`로
+보고합니다.
 
 ## Recommendation
 

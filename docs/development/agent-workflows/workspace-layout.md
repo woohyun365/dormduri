@@ -221,6 +221,9 @@ native task 전)을 먼저 하고, 계획 묶음(umbrella 단위, 그 밖 계획
   묶음이 packet·registry 디렉터리 자체를 옮기면 그 안의 열린 packet·task가 모두 막는다. 두 디렉터리는 지금 자리와 runtime 이동 전 자리(`tools/<kind>/`)를
   함께 읽는다. 원본과 대상의 가장 가까운 기존 디렉터리가 다른 filesystem이면 멈춘다. receipt는
   옮기는 경로 밖의 새 디렉터리여야 한다.
+- `task.json` 없는 task 복구: 등록이 도중에 멈추면 UUID 디렉터리만 남아 모든 경로를 묶고 `claude:native release`로도 닫히지
+  않는다. 사람이 그 디렉터리에 `attempt.json`·`launch.json`이 없고 등록한 세션이 끝났음을 확인한 뒤, 그 디렉터리 하나를 저장소 밖
+  `Archives/<repo>/artifacts/`([보관 자리](../../../.artifacts/README.md))로 옮기고 다시 `plan`부터 한다.
 - 적용 순서는 다시 쓸 문서 백업 → rename(대상의 부모 디렉터리만 만든다) → 링크 재작성이다. plan reference check
   (`checkPlanReferences()`, 현재 문서와 읽기만 하는 문서)와 layout guard(`checkWorkspaceLayout()`)를 전후로 돌린다. 현재 문서에 새
   위반이 생기면 적용을 되돌리고(receipt `status: undone`) 거부한다. 다른 문서의 새 위반·unavailable 링크와 guard의 새 issue는

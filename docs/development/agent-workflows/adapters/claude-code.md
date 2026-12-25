@@ -182,6 +182,7 @@ Parent 모델·effort는 Owner가 session control에서 바꾸며, 이 문서나
 [decision packet](../owner-lead-collaboration.md#짧은-협의-decision-packet)이 정하고, 이 절은 Claude의 수단만 정합니다.
 
 - 질문 도구 `AskUserQuestion`으로 묻고 권장안을 첫 선택지로 둡니다.
+- 질문 창은 답 없이 2시간이 지나면 닫히고 오류를 냅니다. 승인이 아니므로 상태를 다시 잰 뒤 다시 묻습니다.
 - `AskUserQuestion`의 선택지와 미리보기(`preview`)는 글만 보이고 이미지를 그리지 않습니다(관측: 제품 Legal 탐색 1회차).
   [시각 탐색 회차](../visual-design/design-task-orchestration.md#탐색-회차-루프)의 비교 이미지는 묻기 전에 Owner 화면에
   열고(macOS `open <경로>`) 선택지에 같은 이름표와 그 경로를 적습니다.
@@ -190,8 +191,9 @@ Parent 모델·effort는 Owner가 session control에서 바꾸며, 이 문서나
 
 공통 [session continuity](../session-continuity.md#active-plan-lifecycle)가 lifecycle을 소유합니다.
 
-- 새 계획은 `.plans/<plan-id>-plan.md`에 하나의 canonical Plan ID로 생성합니다. Native Plan Mode 파일은 초안이며
-  현재 요청·source와 비교해 명시적으로 채택합니다. runtime draft를 자동 이동·덮어쓰거나 이중 계획으로 동기화하지 않습니다.
+- 새 계획은 계획 단위의 `plan.md`에 만들고 끝나도 옮기지 않습니다. 옛 `.plans/finished/`·`.plans/cancelled/`에는 새로 쓰지 않습니다.
+  Native Plan Mode 파일은 초안이며 현재 요청·source와 비교해 명시적으로 채택합니다. runtime draft를 자동 이동·덮어쓰거나
+  이중 계획으로 동기화하지 않습니다.
 - Resume는 위 명령의 명시 plan 경로와 현재 branch/HEAD/변경 상태를 확인합니다. 진단용 경로만 전달해서 실행 권한이나
   checkpoint 일치를 얻지는 않습니다. `--continuation`에 `expectedPlanId`와 `checkpointSnapshot`(branch/head/diffHash)의
   JSON을 명시하면 현재 Git 진단과 대조합니다. 입력은 4096자로 제한하며 미제공 snapshot을 발명하지 않습니다.
@@ -199,8 +201,6 @@ Parent 모델·effort는 Owner가 session control에서 바꾸며, 이 문서나
   따릅니다. Full corpus 경고와 identity completeness도 구별합니다.
 - Codex에 인계할 때 같은 `.plans` path/ID와 snapshot, changed files, verification, blocker, 다음 행동 및 기존 writer
   해제를 전달합니다. Codex runtime state를 Claude에 복사하거나 Codex 명령을 Claude preflight로 사용하지 않습니다.
-- 완료 AC와 통합 근거가 충족되면 `.plans/finished/YYYY/MM/<domain>/`, 취소/대체는 `.plans/cancelled/YYYY/MM/<domain>/`에
-  이동하고 링크를 갱신합니다. 독립 미완료 supporting plan을 함께 완료하지 않습니다.
 
 ### 저장소 root와 runtime state 위치
 
