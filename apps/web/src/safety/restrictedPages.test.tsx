@@ -23,13 +23,23 @@ vi.mock('@/auth/hooks', async (importOriginal) => ({
 
 type Session = ReturnType<typeof useAuthSession>;
 const cancelCheck = vi.fn();
+const checkAgain = vi.fn();
 const sessionIs = (status: Session['status'], restriction?: AccountRestriction) =>
   vi.mocked(useAuthSession).mockReturnValue({
     status,
     // The reconsent the member may owe waits behind the restriction.
     reconsentRequired: restriction !== undefined,
     ...(restriction ? { restriction } : {}),
-    retry: vi.fn(),
+    retry: checkAgain,
+    cancel: cancelCheck,
+  } as unknown as Session);
+/** A page whose own check has not answered, with what the page before it was told. */
+const checking = (lastRestriction?: AccountRestriction) =>
+  vi.mocked(useAuthSession).mockReturnValue({
+    status: 'loading',
+    reconsentRequired: false,
+    ...(lastRestriction ? { lastRestriction } : {}),
+    retry: checkAgain,
     cancel: cancelCheck,
   } as unknown as Session);
 const suspended = { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' } as const;
@@ -67,6 +77,7 @@ beforeEach(() => {
   mockReplace.mockReset();
   leave.mockReset();
   cancelCheck.mockReset();
+  checkAgain.mockReset();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -291,6 +302,40 @@ describe('the withdrawal request', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
+  // What stays after it differs for a banned member, so nothing is said or agreed to before the restriction is known.
+  it('asks nothing until the restriction is known, and logs out meanwhile', async () => {
+    checking();
+    stubBff({ [LOGOUT]: [ok({ success: true })] });
+    const { rerender } = render(<WithdrawalRequestPageClient />);
+    expect(screen.getByRole('heading', { level: 1, name: '탈퇴 요청' })).toBeVisible();
+    expect(screen.getByText('조치 내용을 불러오고 있어요.')).toBeVisible();
+    expect(screen.queryByText(/다시 가입할 수 없어요/)).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: '탈퇴 요청 보내기' })).toBeNull();
+    fireEvent.click(button('로그아웃'));
+    expect(cancelCheck).toHaveBeenCalledOnce();
+    await waitFor(() => expect(leave).toHaveBeenCalledOnce());
+
+    sessionIs('authenticated', banned);
+    rerender(<WithdrawalRequestPageClient />);
+    expect(screen.getByText(/탈퇴한 날부터 3년 동안/)).toBeVisible();
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+  });
+
+  it('says what the last check told at once, and takes back a box ticked under words that changed', () => {
+    checking(suspended);
+    const { rerender } = render(<WithdrawalRequestPageClient />);
+    expect(screen.getByText(/정지 기간에는 같은 학교 이메일로/)).toBeVisible();
+    agree();
+    sessionIs('authenticated', suspended);
+    rerender(<WithdrawalRequestPageClient />);
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    sessionIs('authenticated', banned);
+    rerender(<WithdrawalRequestPageClient />);
+    expect(screen.getByText(/탈퇴한 날부터 3년 동안/)).toBeVisible();
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+  });
+
   it('is not a page of a member who is not restricted', async () => {
     sessionIs('authenticated');
     render(<WithdrawalRequestPageClient />);
@@ -299,7 +344,44 @@ describe('the withdrawal request', () => {
   });
 });
 
+// A logout cuts the running check, so one that failed starts it again: the page would wait for it for good.
+describe('a logout before the check answered', () => {
+  it('checks again when it failed, and only then', async () => {
+    checking();
+    stubBff({ [LOGOUT]: [refused(503, 'X'), refused(503, 'X')] });
+    const { rerender } = render(<RestrictedPageClient />);
+    fireEvent.click(button('로그아웃'));
+    expect(await screen.findByText('잠시 후 다시 로그아웃해 주세요.')).toBeVisible();
+    expect(checkAgain).toHaveBeenCalledOnce();
+
+    sessionIs('authenticated', suspended);
+    stubBff({ [LOGOUT]: [refused(503, 'X')], [ACTIVE]: [list()] });
+    rerender(<RestrictedPageClient />);
+    fireEvent.click(button('로그아웃'));
+    await waitFor(() => expect(screen.getByText('잠시 후 다시 로그아웃해 주세요.')).toBeVisible());
+    expect(checkAgain).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a restriction that ended while its page stood open', () => {
+  it('leaves for the arrival screen when the service asks for the reconsent', async () => {
+    sessionIs('authenticated', suspended);
+    stubBff({ [CREATE]: [refused(403, 'AUTH_RECONSENT_REQUIRED')] });
+    render(<WithdrawalRequestPageClient />);
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(button('탈퇴 요청 보내기'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/account'));
+  });
+});
+
 describe('one measure on a restricted member', () => {
+  it('stands in the restricted frame before the check answers', () => {
+    checking(suspended);
+    render(<MeasureDetailPageClient id="sanction.e1" />);
+    expect(button('로그아웃')).toBeVisible();
+    expect(screen.queryByRole('link', { name: /알림/ })).toBeNull();
+  });
+
   it('stands in the restricted frame, leading back to the restriction', async () => {
     sessionIs('authenticated', suspended);
     const calls = stubBff({ [MEASURE]: [read()] });

@@ -19,6 +19,7 @@ import { ActivityPage, type RestrictedBar } from '@/screens/ui/nav';
 import { appealAbout, type InquiryAddress } from '../model/inquiryAddress';
 import {
   appealChoices,
+  asRestricted,
   inquiryKinds,
   inquiryLimits,
   missingInquiryFields,
@@ -69,10 +70,9 @@ export function InquiryFormScreen({
   initial?: Partial<InquiryValues>;
   palette?: AuthPalette;
 }) {
-  const [values, setValues] = useState<InquiryValues>({
-    ...startInquiry(address, restricted !== undefined),
-    ...initial,
-  });
+  const [written, setWritten] = useState<InquiryValues>({ ...startInquiry(address), ...initial });
+  // The session check may say that the member is restricted while they write, so only their kind follows it.
+  const values = restricted ? asRestricted(written, address) : written;
   const [errors, setErrors] = useState<ReadonlySet<InquiryField>>(new Set());
   const categoryRef = useRef<HTMLButtonElement>(null);
   const appealRef = useRef<HTMLButtonElement>(null);
@@ -85,7 +85,7 @@ export function InquiryFormScreen({
   const copy = inquiryFormCopy;
 
   function change(patch: Partial<InquiryValues>) {
-    setValues((current) => ({ ...current, ...patch }));
+    setWritten((current) => ({ ...current, ...patch }));
     setErrors((current) => {
       const next = new Set(current);
       for (const key of Object.keys(patch)) next.delete(key as InquiryField);
@@ -145,7 +145,9 @@ export function InquiryFormScreen({
             }))}
             value={values.category}
             onChange={(value) => change({ category: value })}
-            error={errors.has('category') ? copy.categoryMissing : undefined}
+            error={
+              errors.has('category') && values.category === null ? copy.categoryMissing : undefined
+            }
             fieldRef={categoryRef}
           />
         )}

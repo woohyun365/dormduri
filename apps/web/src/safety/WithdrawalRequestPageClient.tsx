@@ -21,7 +21,7 @@ export default function WithdrawalRequestPageClient() {
   const { replace } = useRouter();
   const session = useAuthSession();
   const page = useSignedInPage(session, { path: PATH });
-  const { bar, leaving, refused } = useRestrictedOnly(session, PATH);
+  const { bar, restriction, leaving, refused } = useRestrictedOnly(session, PATH);
   const [submit, setSubmit] = useState<WithdrawalSubmit>({ status: 'idle' });
   const { focus, askFocus } = useFocusRequests<'result'>();
 
@@ -56,7 +56,7 @@ export default function WithdrawalRequestPageClient() {
   return (
     <GatedPage page={page}>
       <WithdrawalRequestScreen
-        banned={session.restriction?.status === 'BANNED'}
+        restriction={restriction?.status ?? null}
         bar={bar}
         submit={submit}
         focus={focus}

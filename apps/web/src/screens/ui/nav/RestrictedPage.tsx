@@ -17,15 +17,48 @@ export type RestrictedBar = {
 /** The way back to the restriction's page, from every other page open to its member. */
 const toRestriction = { href: serviceRoute(servicePaths.restricted), label: copy.name } as const;
 
-// The page of a suspended or banned member (docs/policies/authentication.md AU-R164): one column, the logo leading back
-// to the restriction, and only the logout in the bar, as every other icon leads to a page the service refuses. A logout
-// that failed says so over the page and keeps the button for another try.
+/**
+ * The parts of a suspended or banned member's frame (docs/policies/authentication.md AU-R164): one column, the logo
+ * leading back to the restriction, and only the logout in the bar, as every other icon leads to a page the service
+ * refuses.
+ */
+export function restrictedFrame(bar: RestrictedBar) {
+  const pending = bar.logout === 'pending';
+  return {
+    layout: 'single',
+    homeHref: serviceRoute(servicePaths.restricted),
+    back: toRestriction,
+    barActions: (
+      <button
+        type="button"
+        onClick={pending ? undefined : bar.onLogout}
+        aria-disabled={pending ? 'true' : undefined}
+        className={quietButton}
+      >
+        {copy.logout}
+      </button>
+    ),
+  } as const;
+}
+
+/** How the logout goes, over the page: one that failed says so and the button stays for another try. */
+export function LogoutProgress({ logout }: Pick<RestrictedBar, 'logout'>) {
+  return (
+    <>
+      {logout === 'failed' ? <FormMessage>{copy.logoutFailed}</FormMessage> : null}
+      <p role="status" className="sr-only">
+        {logout === 'pending' ? copy.loggingOut : ''}
+      </p>
+    </>
+  );
+}
+
+// The page of a suspended or banned member that no one else opens.
 export function RestrictedPage({
   bar,
-  back = toRestriction,
+  back,
   title,
   description,
-  topNotice,
   palette = 'auto',
   children,
 }: {
@@ -33,35 +66,19 @@ export function RestrictedPage({
   back?: PageBack;
   title: string;
   description?: ReactNode;
-  topNotice?: (width: string) => ReactNode;
   palette?: AuthPalette;
   children: ReactNode;
 }) {
-  const pending = bar.logout === 'pending';
+  const frame = restrictedFrame(bar);
   return (
     <ServicePage
-      layout="single"
+      {...frame}
+      back={back ?? frame.back}
       palette={palette}
-      homeHref={serviceRoute(servicePaths.restricted)}
-      back={back}
-      topNotice={topNotice}
-      barActions={
-        <button
-          type="button"
-          onClick={pending ? undefined : bar.onLogout}
-          aria-disabled={pending ? 'true' : undefined}
-          className={quietButton}
-        >
-          {copy.logout}
-        </button>
-      }
       title={title}
       description={description}
     >
-      {bar.logout === 'failed' ? <FormMessage>{copy.logoutFailed}</FormMessage> : null}
-      <p role="status" className="sr-only">
-        {pending ? copy.loggingOut : ''}
-      </p>
+      <LogoutProgress logout={bar.logout} />
       {children}
     </ServicePage>
   );

@@ -10,7 +10,7 @@ import { activityCopy } from '../model/activityCopy';
 import { loginThenPath } from '../model/servicePaths';
 import { ActivityBarLinks } from './ActivityBarLinks';
 import { ActivityMenu, type MenuPage } from './ActivityMenu';
-import { RestrictedPage, type RestrictedBar } from './RestrictedPage';
+import { LogoutProgress, restrictedFrame, type RestrictedBar } from './RestrictedPage';
 import { serviceRoute } from './serviceRoute';
 
 /**
@@ -61,62 +61,43 @@ export function ActivityPage({
   palette?: AuthPalette;
   children: ReactNode;
 }) {
-  if (!viewer.signedIn) {
-    return (
-      <ServicePage
-        layout="single"
-        palette={palette}
-        back={typeof back === 'object' ? back : false}
-        barActions={
+  const restricted = viewer.signedIn ? viewer.restricted : undefined;
+  const everyones = { homeHref, aboveBar, headerAction, listPane };
+  // One element for every viewer, so what is written on the page stays when the session check changes who opened it.
+  const frame = !viewer.signedIn
+    ? ({
+        ...everyones,
+        layout: 'single',
+        back: typeof back === 'object' ? back : false,
+        barActions: (
           <Link href={serviceRoute(loginThenPath(viewer.returnTo))} className={quietButton}>
             {activityCopy.login}
           </Link>
-        }
-        homeHref={homeHref}
-        aboveBar={aboveBar}
-        topNotice={topNotice}
-        title={title}
-        description={description}
-        headerAction={headerAction}
-        listPane={listPane}
-      >
-        {children}
-      </ServicePage>
-    );
-  }
-  if (viewer.restricted) {
-    return (
-      <RestrictedPage
-        bar={viewer.restricted}
-        palette={palette}
-        topNotice={topNotice}
-        title={title}
-        description={description}
-      >
-        {children}
-      </RestrictedPage>
-    );
-  }
+        ),
+      } as const)
+    : restricted
+      ? restrictedFrame(restricted)
+      : ({
+          ...everyones,
+          layout: 'menu',
+          back,
+          menu: <ActivityMenu current={current} unreadCount={viewer.unreadCount} />,
+          barActions: (
+            <ActivityBarLinks
+              unreadCount={viewer.unreadCount}
+              current={current === 'notifications' || current === 'support' ? current : undefined}
+            />
+          ),
+        } as const);
   return (
     <ServicePage
-      layout="menu"
+      {...frame}
       palette={palette}
-      back={back}
-      menu={<ActivityMenu current={current} unreadCount={viewer.unreadCount} />}
-      barActions={
-        <ActivityBarLinks
-          unreadCount={viewer.unreadCount}
-          current={current === 'notifications' || current === 'support' ? current : undefined}
-        />
-      }
-      homeHref={homeHref}
-      aboveBar={aboveBar}
       topNotice={topNotice}
       title={title}
       description={description}
-      headerAction={headerAction}
-      listPane={listPane}
     >
+      {restricted ? <LogoutProgress logout={restricted.logout} /> : null}
       {children}
     </ServicePage>
   );

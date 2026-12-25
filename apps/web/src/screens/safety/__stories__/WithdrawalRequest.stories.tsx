@@ -18,7 +18,7 @@ const meta = {
     },
   },
   args: {
-    banned: false,
+    restriction: 'SUSPENDED',
     bar: { logout: 'idle', onLogout: fn() },
     onSubmit: fn(),
     startChecked: true,
@@ -33,7 +33,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Suspended: Story = { name: '정지' };
-export const Banned: Story = { name: '영구 정지', args: { banned: true } };
+export const Banned: Story = { name: '영구 정지', args: { restriction: 'BANNED' } };
+export const Checking: Story = { name: '정지 확인 중', args: { restriction: null } };
 export const Unchecked: Story = { name: '확인 전', args: { startChecked: false } };
 export const Missing: Story = {
   name: '확인 칸 빠짐',

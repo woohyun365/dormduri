@@ -13,9 +13,12 @@ import { useRestrictedOnly } from './hooks/useRestrictedOnly';
 export default function RestrictedPageClient() {
   const session = useAuthSession();
   const page = useSignedInPage(session, { path: servicePaths.restricted });
-  const { bar, restricted, leaving, refused } = useRestrictedOnly(session, servicePaths.restricted);
+  const { bar, restriction, leaving, refused } = useRestrictedOnly(
+    session,
+    servicePaths.restricted,
+  );
   const { state, retry } = usePageRead(safetyApi.restriction, {
-    when: page.signedIn && restricted,
+    when: page.signedIn && restriction !== undefined,
     onRefused: refused,
   });
 
@@ -23,7 +26,7 @@ export default function RestrictedPageClient() {
   return (
     <GatedPage page={page}>
       <RestrictedScreen
-        summary={session.restriction ? toRestrictionSummary(session.restriction) : null}
+        summary={restriction ? toRestrictionSummary(restriction) : null}
         restriction={readAs(
           state,
           ({ notice, measures }) => notice && toRestriction(notice, measures, new Date()),
