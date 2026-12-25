@@ -64,7 +64,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    - 출력 `warnings`의 입력 완전성 경고는 리뷰를 막지 않습니다. `acceptance-not-in-requirement-sections`(acceptance 문장이
      `requirementSections` 절에도 `requirementSources` 파일에도 글자 그대로 없음)는 plan·요구 원본 문장을 그대로 옮기고,
      `lifecycle-draft-verification-missing`(초안에 `Not tested` 줄이 있는 `## Verification` 절이 없음)은 초안에 검증 절을 채웁니다.
-     `lifecycle-draft-verification-placeholder`(그 절에 HTML 주석이나 `… 채움` 같은 자리표시가 남음. 리뷰가 채우는 `Review evidence`·
+     `lifecycle-draft-verification-placeholder`(그 절에 HTML 주석이나 `… 뒤 채움` 같은 자리표시가 남음. 리뷰가 채우는 `Review evidence`·
      `Finding disposition` 줄은 보지 않음)는 등록 전에 실행한 결과로 바꿉니다. `layout-owner-not-in-read-paths`·
      `policy-history-rule-not-in-read-paths`는 경고가 가리키는 규칙 owner 문서를 `paths`에 더할지 판단합니다.
      `evidence-claim-source-missing`(`--basis` commit 대비 바뀐 `docs/evidence/**` 문서의 추가 줄 수치가 runner 출력과

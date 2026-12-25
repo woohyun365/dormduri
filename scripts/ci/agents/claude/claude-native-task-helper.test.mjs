@@ -4886,6 +4886,34 @@ test('review warns about a placeholder left in the draft verification section (S
     ),
     [],
   );
+  // A sentence that uses the same verb about the change itself is no placeholder; a note that names its source is one.
+  const targeted = (text) =>
+    warned(
+      [
+        '## Lifecycle',
+        '',
+        '- 변경 등급: `feature`',
+        '',
+        '## Verification',
+        '',
+        `- Targeted: ${text}`,
+        '- Not tested: 없음',
+        '',
+      ].join('\n'),
+    );
+  for (const text of [
+    '새 분기의 빠진 test를 채운다. 12건 통과',
+    'follow-up(finding 키는 필수, reader가 채움) 확인',
+    '빈 값을 채울 때의 거부와 채움의 완전성, 3건 통과',
+  ])
+    assert.deepEqual(targeted(text), [], `r1 m1-F4: ${text}`);
+  for (const text of [
+    '(runner 결과로 채움)',
+    '(리뷰 회차 runner 기록으로 채움)',
+    'PASS 뒤 채운다',
+    '(CI 후 채움)',
+  ])
+    assert.equal(targeted(text).length, 1, `S230: ${text}`);
   // A comment over several lines is one, and a line outside a list item is named by its place.
   const several = [
     '## Lifecycle',
@@ -4894,7 +4922,7 @@ test('review warns about a placeholder left in the draft verification section (S
     '',
     '## Verification',
     '',
-    '수치는 채울 것',
+    '수치는 runner 뒤에 채울 것',
     '',
     '- Targeted: ok <!-- 뒤',
     '수치 -->',
@@ -11234,42 +11262,57 @@ test('the budget check says which prompt it bounds and names a draft placeholder
   assert.match(warned.budget.warnings[0], /^lifecycle-draft-verification-placeholder: /u);
 });
 
-test('the review-run line names the missing record field within its length (S229)', (t) => {
+test('the review-run line names the missing or unknown record field within its length (S229)', (t) => {
   const { r, run } = runFixture(t);
-  // The evidence the fixture writes for this round, without the digest of every record.
-  const strip = (path) => {
-    const evidence = JSON.parse(readFileSync(path, 'utf8'));
-    for (const record of evidence.records) delete record.sourceDigest;
-    writeFileSync(path, JSON.stringify(evidence));
-  };
   const first = run(1);
   assert.equal(first.result.status, 0, first.result.stdout);
-  strip(join(r.root, RUN_DIR, 'r1-evidence.json'));
-  const refused = spawnSync(
-    process.execPath,
-    [
-      cliPath,
-      'review-run',
-      '--parent-subject',
-      `${RUN_DIR}/r1-subject.json`,
-      '--runner-evidence',
-      `${RUN_DIR}/r1-evidence.json`,
-      '--basis',
-      'plan:helper-test/review-run',
-      '--session',
-      r.sessionId,
-      '--round',
-      '1',
-      '--out',
-      `${RUN_DIR}/r1-refused`,
-    ],
-    { cwd: r.root, encoding: 'utf8' },
-  );
-  assert.equal(refused.status, 1, refused.stdout);
+  // The evidence the fixture wrote for this round, with one field of every record changed.
+  const evidence = readFileSync(join(r.root, RUN_DIR, 'r1-evidence.json'), 'utf8');
+  const refused = (name, change) => {
+    const changed = JSON.parse(evidence);
+    changed.records.forEach(change);
+    const path = `${RUN_DIR}/r1-${name}-evidence.json`;
+    writeFileSync(join(r.root, path), JSON.stringify(changed));
+    const result = spawnSync(
+      process.execPath,
+      [
+        cliPath,
+        'review-run',
+        '--parent-subject',
+        `${RUN_DIR}/r1-subject.json`,
+        '--runner-evidence',
+        path,
+        '--basis',
+        'plan:helper-test/review-run',
+        '--session',
+        r.sessionId,
+        '--round',
+        '1',
+        '--out',
+        `${RUN_DIR}/r1-${name}`,
+      ],
+      { cwd: r.root, encoding: 'utf8' },
+    );
+    assert.equal(result.status, 1, result.stdout);
+    return oneLine(result)[0];
+  };
+  // Without `exit` or `outputPaths` the check of the logs cannot pass either: the field is named before it runs.
+  for (const field of [
+    'command',
+    'exit',
+    'environment',
+    'observedResult',
+    'outputPaths',
+    'sourceDigest',
+  ]) {
+    const start = `review-run failed refused="invalid runner evidence: runner evidence record fields missing: ${field} `;
+    const line = refused(field, (record) => delete record[field]);
+    assert.equal(line.slice(0, start.length), start, `S229: stdout ${field}`);
+  }
   assert.match(
-    oneLine(refused)[0],
-    /^review-run failed refused="invalid runner evidence: runner evidence record fields missing: sourceDigest /u,
-    'S229: stdout',
+    refused('unknown', (record) => (record.rationale = 'fine')),
+    / record fields unknown: rationale /u,
+    'S229: stdout unknown',
   );
 });
 

@@ -729,6 +729,36 @@ function reviewComposition({ composition, reviewers, round, criteriaPaths }, roo
   return { composition, size: reviewers, items };
 }
 
+// The fields a runner record lacks, and the ones it should not have.
+function wrongRecordFields(record) {
+  const keys = record && typeof record === 'object' ? Object.keys(record) : [];
+  return {
+    missing: RUNNER_RECORD_FIELDS.filter((key) => !keys.includes(key)),
+    unknown: keys.filter(
+      (key) =>
+        !RUNNER_RECORD_FIELDS.includes(key) &&
+        !OPTIONAL_RECORD_FIELDS.includes(key) &&
+        key !== CARRIED_FROM,
+    ),
+  };
+}
+// One refusal for every record whose field set is wrong. The names come first: the one stdout line of review-run keeps
+// only the start of a refusal.
+function recordFieldIssues(records) {
+  const wrong = records
+    .map((record, index) => ({ name: `records[${index}]`, ...wrongRecordFields(record) }))
+    .filter(({ missing, unknown }) => missing.length || unknown.length);
+  if (!wrong.length) return [];
+  const names = ['missing', 'unknown']
+    .map((kind) => [kind, [...new Set(wrong.flatMap((record) => record[kind]))]])
+    .filter(([, fields]) => fields.length)
+    .map(([kind, fields]) => `${kind}: ${fields.join(', ')}`);
+  return [
+    `runner evidence record fields ${names.join('; ')} (${wrong.map(({ name }) => name).join(', ')}); a record has ${RUNNER_RECORD_FIELDS.join(', ')}, plus ${RED_RECORD_FIELDS.join(' and ')} together for a RED record, an optional label and an optional ${COVERAGE_DIR}`,
+  ];
+}
+const recordsOf = (evidence) => (Array.isArray(evidence?.records) ? evidence.records : []);
+
 function validateRunnerEvidence(
   evidence,
   snapshotDigest,
@@ -756,27 +786,11 @@ function validateRunnerEvidence(
   if (evidence.runner === reviewerId) issues.push('the read-only reviewer cannot be the runner');
   if (!Array.isArray(evidence.records) || !evidence.records.length)
     issues.push('at least one runner record is required');
-  // The records whose field set is wrong, and the names of the fields they lack or should not have.
-  const wrongFields = { records: [], missing: new Set(), unknown: new Set() };
-  for (const [index, record] of (Array.isArray(evidence.records)
-    ? evidence.records
-    : []
-  ).entries()) {
-    const keys = record && typeof record === 'object' ? Object.keys(record) : [];
-    const redKeys = keys.filter((key) => RED_RECORD_FIELDS.includes(key));
-    const missing = RUNNER_RECORD_FIELDS.filter((key) => !keys.includes(key));
-    const unknown = keys.filter(
-      (key) =>
-        !RUNNER_RECORD_FIELDS.includes(key) &&
-        !OPTIONAL_RECORD_FIELDS.includes(key) &&
-        key !== CARRIED_FROM,
-    );
-    if (missing.length || unknown.length) {
-      wrongFields.records.push(`records[${index}]`);
-      for (const field of missing) wrongFields.missing.add(field);
-      for (const field of unknown) wrongFields.unknown.add(field);
-      continue;
-    }
+  issues.unshift(...recordFieldIssues(recordsOf(evidence)));
+  for (const [index, record] of recordsOf(evidence).entries()) {
+    const { missing, unknown } = wrongRecordFields(record);
+    if (missing.length || unknown.length) continue;
+    const redKeys = Object.keys(record).filter((key) => RED_RECORD_FIELDS.includes(key));
     if (record.label !== undefined && (typeof record.label !== 'string' || !record.label.trim()))
       issues.push(`records[${index}].label text`);
     if (record.carriedFrom !== undefined && !carry)
@@ -860,16 +874,6 @@ function validateRunnerEvidence(
         `records[${index}].sourceDigest is not the current subject snapshot ${snapshotDigest}`,
       );
   }
-  // First, and with the names first: the one stdout line of review-run keeps only the start of a refusal.
-  if (wrongFields.records.length)
-    issues.unshift(
-      `runner evidence record fields ${['missing', 'unknown']
-        .filter((kind) => wrongFields[kind].size)
-        .map((kind) => `${kind}: ${[...wrongFields[kind]].join(', ')}`)
-        .join(
-          '; ',
-        )} (${wrongFields.records.join(', ')}); a record has ${RUNNER_RECORD_FIELDS.join(', ')}, plus ${RED_RECORD_FIELDS.join(' and ')} together for a RED record, an optional label and an optional ${COVERAGE_DIR}`,
-    );
   fail('invalid runner evidence', issues);
 }
 
@@ -1473,8 +1477,9 @@ function writeReviewInputCopies(root, directory, copies) {
 // Completeness warnings name a review input that is likely missing. They never refuse a review.
 const VERIFICATION_HEADING = 'Verification';
 // What a draft leaves in the verification section for later: an HTML comment, as the pull request template has them, or
-// a note to fill the line in. The review itself fills the two lines about its own result, so they may still wait.
-const VERIFICATION_PLACEHOLDER = /<!--|채움|채운다|채울 /u;
+// a note that the line is filled in after something ("(runner 뒤 채움)") or from it ("(runner 기록으로 채움)"). The verb alone
+// also tells what a change does. The review itself fills the two lines about its own result, so they may still wait.
+const VERIFICATION_PLACEHOLDER = /<!--|(?:뒤|후)에? 채(?:움|운다|울)|\([^()]*로 채움\)/u;
 const REVIEW_OWN_LINE = /^[-*]\s+(?:Review evidence|Finding disposition)\s*:/u;
 // The list items of a verification section that hold a placeholder, by their label.
 function verificationPlaceholders(verification) {
@@ -3607,6 +3612,12 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
     } catch (error) {
       return refused(error, { round });
     }
+  }
+  // A record without a field also fails the check of the logs, which does not name it.
+  try {
+    fail('invalid runner evidence', recordFieldIssues(recordsOf(review.runnerEvidence)));
+  } catch (error) {
+    return refused(error, { round });
   }
   // Runner records: outputs exist, logs start with this round's header and end with the record's exit.
   const evidencePath = file('runner-evidence.json');

@@ -103,7 +103,8 @@ SOURCE-MANIFEST 원본의 sha256 대조, view·기준 결속 대조(`plan-view-b
 `--plan-grade`에 등급 하나를 주면 모든 staged 파일의 등급이고, 파일마다 다르면 `<승격 경로>=<P2|P3>`를 쉼표로 이은 표를 줍니다. 표는
 staged 파일을 하나씩 모두 담아야 하고, 빠졌거나(`plan-grade-missing`) 없는 파일이거나(`plan-grade-unknown-file`) 두 번 적었거나
 (`plan-grade-repeated`) 등급·형식이 틀리면(`plan-grade-invalid`) 검사 전에 거부합니다. 등급 검사는 같은 등급 파일끼리 그 등급으로 돌려
-한 log에 이어 쓰고, 역할 선택 이유에는 섞인 등급을 `P2+P3`로 남깁니다.
+한 log에 이어 쓰고, 역할 선택 이유에는 섞인 등급을 `P2+P3`로 남깁니다. Runner record에 field가 모자라거나 모르는 field가 있으면
+Runner 기록 검사 전에 그 이름을 앞세워 거부합니다.
 검사가 하나라도 실패하면 등록하지 않고 exit 1입니다. 실행되지 못한 검사(exit 2 이상)는 그 오류 첫 줄을 `checks[]`의 `reason`과 stdout
 `reason=`에 적습니다. 결과는 `--out`에 씁니다. `review-run.json`은 `checks[]`(이름·exit·출력 경로·`reason`),
 `reviewerRole`, `warnings`, `criteriaSelection`, 2회차부터 `deltaScope`, checkout 조율 기록에 쓸 한 줄 `boardLine`, 구성원마다
@@ -188,8 +189,8 @@ readiness 리뷰는 이 필드를 쓰지 않습니다. Subject의 `request`·`ac
 `review`는 빠졌을 가능성이 큰 입력을 출력 `warnings`의 입력 완전성 경고로 알리고 등록은 막지 않습니다(advisory).
 `acceptance-not-in-requirement-sections`는 `requirementSections`를 준 subject의 acceptance 문장이 그 절 추출에도
 `requirementSources` 파일에도 글자 그대로 없을 때, `lifecycle-draft-verification-missing`은 초안에 `Not tested` 줄이 있는 `## Verification` 절이 없을 때 나옵니다.
-`lifecycle-draft-verification-placeholder`는 그 절에 자리표시(inline code 밖 HTML 주석, `채움`·`채운다`·`채울 …`)가 남은 항목 이름을
-냅니다. 리뷰가 끝나야 채우는 `Review evidence`·`Finding disposition` 항목은 보지 않습니다.
+`lifecycle-draft-verification-placeholder`는 그 절에 자리표시(inline code 밖 HTML 주석, `… 뒤 채움`처럼 뒤에 채운다는 말,
+`(… 기록으로 채움)`처럼 괄호로 채울 원천을 적은 말)가 남은 항목 이름을 냅니다. 리뷰가 끝나야 채우는 `Review evidence`·`Finding disposition` 항목은 보지 않습니다.
 `layout-owner-not-in-read-paths`는 subject `paths` 아래 tracked·비ignored 파일이
 [workspace layout](../../../../scripts/artifacts/workspace-layout.knu.json) root 아래에 있는데 그 root의 규칙 owner 문서가 read path에
 없을 때(규칙 owner가 추적 예외 목록 파일 `trackedFilesOwner`와 같은 root는 읽을 배치 규칙이 없어 뺌), `policy-history-rule-not-in-read-paths`는 그 파일이 정책 문서 root 아래에 있는데 변경 이력 규칙을 가진 그 root의 규칙 owner
