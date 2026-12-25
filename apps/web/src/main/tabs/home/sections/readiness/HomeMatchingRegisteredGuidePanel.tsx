@@ -112,7 +112,7 @@ function buildMatchingRegisteredGuideItems(viewModel: HomeDashboardViewModel): G
     {
       id: 'match-not-final',
       title: '확정 전에는 서로 다른 후보와도 대화할 수 있어요',
-      description: '마음이 맞으면 서비스에서 매칭을 확정해 상대를 놓치지 않도록 해주세요.',
+      description: '마음이 맞으면 서비스에서 매칭을 확정해 상대를 놓치지 않도록 해 주세요.',
       icon: Users,
       tone: 'purple',
     },
@@ -126,7 +126,8 @@ function buildMatchingRegisteredGuideItems(viewModel: HomeDashboardViewModel): G
     {
       id: 'safety-support',
       title: '불편한 상황은 신고하거나 문의할 수 있어요',
-      description: '부적절한 닉네임·채팅은 제재될 수 있어요. 매칭 관련 불편한 사항은 문의해주세요.',
+      description:
+        '부적절한 닉네임·채팅은 제재될 수 있어요. 매칭 관련 불편한 사항은 문의해 주세요.',
       icon: ShieldAlert,
       tone: 'slate',
     },

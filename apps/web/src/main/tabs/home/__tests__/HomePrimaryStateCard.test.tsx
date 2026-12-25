@@ -453,7 +453,7 @@ describe('HomePrimaryStateCard', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('시즌 참여 철회 후 재참여는 불가능해요')).toBeInTheDocument();
     expect(
-      screen.getByText('시즌 재참여가 필요한 경우에 문의하기를 이용해주세요.'),
+      screen.getByText('시즌 재참여가 필요한 경우에 문의하기를 이용해 주세요.'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('시즌 참여 신청 상태')).toHaveTextContent(
       '시즌 참여 신청불가문의하기에서 확인',

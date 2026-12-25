@@ -688,7 +688,7 @@ describe('MatchingTab canonical runtime', () => {
     );
 
     expect(
-      screen.getByText('매칭 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.'),
+      screen.getByText('매칭 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/raw upstream/i)).not.toBeInTheDocument();
     expect(screen.getByTestId('matching-tab-layout')).toHaveClass('max-w-md', 'md:max-w-5xl');
@@ -700,7 +700,7 @@ describe('MatchingTab canonical runtime', () => {
   it.each([
     {
       consistency: { kind: 'transitioning', nextMismatchCount: 1 } as const,
-      message: '시즌 전환을 확인하고 있어요. 잠시만 기다려주세요.',
+      message: '시즌 전환을 확인하고 있어요. 잠시만 기다려 주세요.',
     },
     {
       consistency: { kind: 'mismatch', nextMismatchCount: 2 } as const,
@@ -897,7 +897,7 @@ describe('MatchingTab canonical runtime', () => {
     await user.click(screen.getByRole('button', { name: '수락하기' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '매칭 상태가 변경되었어요. 최신 상태를 다시 확인해주세요.',
+      '매칭 상태가 변경되었어요. 최신 상태를 다시 확인해 주세요.',
     );
     expect(screen.getByText('요청 1건 자동 종료')).toBeInTheDocument();
     expect(screen.queryByText(/raw upstream target hidden/)).not.toBeInTheDocument();

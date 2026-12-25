@@ -127,7 +127,7 @@ export function MatchHistorySection({
       ) : null}
       {error ? (
         <div role="alert" className="mt-6 rounded-2xl bg-amber-50 p-4 text-sm text-amber-950">
-          <p>지난 매칭 기록을 불러오지 못했어요. 잠시 후 다시 시도해주세요.</p>
+          <p>지난 매칭 기록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>
           <button
             type="button"
             className="mt-3 min-h-11 rounded-xl border border-amber-300 px-4 font-semibold"

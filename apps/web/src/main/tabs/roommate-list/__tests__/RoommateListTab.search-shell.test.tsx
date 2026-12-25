@@ -340,7 +340,7 @@ describe('RoommateListTab search shell', () => {
     expect(screen.getByText('테스트-participant-2')).toBeInTheDocument();
     expect(screen.getByText('조용한 생활을 선호해요.')).toBeInTheDocument();
     expect(screen.getByText('매칭점수 88점')).toBeInTheDocument();
-    expect(screen.queryByText('요청 가능한 후보만 보여줘요')).not.toBeInTheDocument();
+    expect(screen.queryByText('요청 가능한 후보만 보여 줘요')).not.toBeInTheDocument();
     expect(
       screen.queryByText('지금 상세 확인과 요청이 가능한 후보 중심으로 결과를 조정했어요.'),
     ).not.toBeInTheDocument();

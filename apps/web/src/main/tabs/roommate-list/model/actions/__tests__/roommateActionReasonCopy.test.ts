@@ -118,7 +118,7 @@ describe('roommateActionReasonCopy', () => {
 
     expect(alreadyPending.title).toBe('매칭 요청을 보내지 못했어요.');
     expect(alreadyPending.message).toBe(
-      '이미 매칭 요청을 보낸 상대에요. 매칭 탭에서 확인해주세요.',
+      '이미 매칭 요청을 보낸 상대예요. 매칭 탭에서 확인해 주세요.',
     );
     expect(limitReached.title).toBe('매칭 요청을 보내지 못했어요.');
     expect(limitReached.message).toBe(

@@ -55,7 +55,7 @@ export function BuildingSelectModal({
         setLoadResult({
           queryKey,
           dormitories: [],
-          error: '기숙사 목록을 불러오지 못했어요. 잠시 후 다시 시도해주세요.',
+          error: '기숙사 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
         });
       });
     return () => controller.abort();
@@ -110,7 +110,7 @@ export function BuildingSelectModal({
               <Building2 className="size-8 text-(--knu-primary)" />
             </div>
             <h1 className="mb-2 text-2xl font-bold text-(--knu-text-primary)">
-              배정 건물을 선택해주세요
+              배정 건물을 선택해 주세요
             </h1>
             <p className="text-sm leading-relaxed text-(--knu-text-secondary)">
               배정받은 기숙사 건물을 선택하면
@@ -210,7 +210,7 @@ export function BuildingSelectModal({
                           시즌 중에는 건물을 변경할 수 없어요
                         </p>
                         <p className="mt-0.5 text-xs leading-relaxed text-red-600">
-                          오입력 시 문의하기를 통해 관리자에게 요청해주세요.
+                          오입력 시 문의하기를 통해 관리자에게 요청해 주세요.
                         </p>
                       </div>
                     </div>
@@ -242,7 +242,7 @@ export function BuildingSelectModal({
       <ConfirmDialog
         isOpen={showConfirm}
         title={`${selectedDorm?.name ?? ''}(${selectedDorm?.roomType ?? 2}인실)을 선택합니다`}
-        message={'시즌 중에는 건물을 변경할 수 없습니다.\n건물 오입력 시 관리자에게 문의해주세요.'}
+        message={'시즌 중에는 건물을 변경할 수 없습니다.\n건물 오입력 시 관리자에게 문의해 주세요.'}
         confirmLabel="확인"
         cancelLabel="취소"
         onConfirm={() => {

@@ -62,7 +62,7 @@ export function toMatchingShellPresentation(input: {
           tone: 'caution',
           eyebrow: '매칭 현황',
           statusLabel: '다시 확인',
-          title: '매칭 정보를 다시 확인해주세요',
+          title: '매칭 정보를 다시 확인해 주세요',
           description: '연결 상태를 확인한 뒤 다시 시도할 수 있어요.',
         },
         rail: {
@@ -84,7 +84,7 @@ export function toMatchingShellPresentation(input: {
         rail: {
           tone: 'neutral',
           label: '이용 안내',
-          heading: '시즌 조건을 확인해주세요',
+          heading: '시즌 조건을 확인해 주세요',
           facts: [FRESHNESS_FACT, PAIR_ONLY_FACT],
         },
       };
@@ -130,7 +130,7 @@ export function toMatchingShellPresentation(input: {
           tone: 'progress',
           eyebrow: '현재 시즌',
           statusLabel: '시즌 준비',
-          title: '시즌 등록 후 매칭 기간을 기다려주세요',
+          title: '시즌 등록 후 매칭 기간을 기다려 주세요',
           description: '이전 시즌 이력은 확인할 수 있고, 새 매칭 요청은 매칭 기간에 열려요.',
         },
         rail: {
@@ -198,7 +198,7 @@ function refreshPresentation(): MatchingShellPresentation {
     rail: {
       tone: 'caution',
       label: '상태 안내',
-      heading: '최신 정보를 다시 확인해주세요',
+      heading: '최신 정보를 다시 확인해 주세요',
       facts: ['최신 시즌 정보를 다시 확인한 뒤 현재 화면을 안내할게요.', PAIR_ONLY_FACT],
     },
   };
