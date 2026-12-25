@@ -23,12 +23,7 @@ export function WaysToWrite({
     <PageSection title={copy.title}>
       <ItemList label={copy.name}>
         {form?.signedIn ? (
-          <ItemRow
-            href={serviceRoute(form.href)}
-            icon={PencilLine}
-            title={supportCopy.write}
-            description={copy.formDetail}
-          />
+          <ItemRow href={serviceRoute(form.href)} icon={PencilLine} title={supportCopy.write} />
         ) : form ? (
           <ItemRow
             href={serviceRoute(loginThenPath(form.href))}

@@ -169,7 +169,7 @@ export function AuthEventCharts({ daily }: { readonly daily: AuthEventDailyRespo
         }))}
       />
       <p className="text-caption text-fg-description">
-        가입 전에 요청한 code와 최근 90일에 로그인·가입 기록이 없는 회원의 사건은 &lsquo;계정
+        가입 전에 요청한 코드와 최근 90일에 로그인·가입 기록이 없는 회원의 사건은 &lsquo;계정
         없음&rsquo;으로 셉니다.
       </p>
       {withEvents.length ? (

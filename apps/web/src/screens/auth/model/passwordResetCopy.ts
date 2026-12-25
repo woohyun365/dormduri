@@ -1,5 +1,4 @@
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@repo/account-contract';
-import { EMAIL_CODE_LENGTH } from '../../ui/model/emailCode';
 import { loginCopy } from './loginCopy';
 import { requestCopy } from '../../ui/model/requestCopy';
 
@@ -12,9 +11,7 @@ export const PASSWORD_RESET_STEPS = ['학교 이메일 인증', '새 비밀번�
 export const passwordResetEmailCopy = {
   steps: '비밀번호 재설정 진행 단계',
   title: '학교 이메일 확인',
-  description: '가입에 사용한 학교 이메일을 입력해요.',
   codeTitle: '인증 코드 확인',
-  codeDescription: `메일에서 받은 ${EMAIL_CODE_LENGTH}자리 코드를 입력해요.`,
   requestedAddress: '요청한 주소',
   // In the mail help: why a code may not come, said of any address and not of the typed one.
   helpUnregistered: `가입한 적이 없는 이메일이면 코드가 오지 않아요. 아래 ${loginCopy.signup}를 이용해요.`,
@@ -30,11 +27,11 @@ export const passwordResetEmailCopy = {
 
 export const newPasswordCopy = {
   title: '새 비밀번호 만들기',
-  description: '기존과 다른 비밀번호를 입력해요.',
   label: '새 비밀번호',
+  hint: '기존과 다른 비밀번호를 입력해요.',
   placeholder: `${PASSWORD_MIN_LENGTH}~${PASSWORD_MAX_LENGTH}자 입력`,
   confirmLabel: '비밀번호 확인',
-  confirmPlaceholder: '비밀번호를 다시 입력해주세요',
+  confirmPlaceholder: '비밀번호를 다시 입력해 주세요',
   submit: '새 비밀번호 저장',
   submitting: '새 비밀번호를 저장하고 있어요.',
   throttledSubmit: '비밀번호 변경 제한 중',
@@ -51,6 +48,5 @@ export const newPasswordResultCopy = {
 
 export const passwordResetCompleteCopy = {
   title: '비밀번호가 변경됐어요',
-  description: '새 비밀번호로 다시 로그인해 주세요.',
   login: '로그인하기',
 } as const;

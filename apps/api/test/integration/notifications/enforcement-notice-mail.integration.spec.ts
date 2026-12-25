@@ -101,15 +101,15 @@ describe('Enforcement notice mail integration', () => {
       '기한이 있는 정지',
       'SUSPENSION',
       { status: 'SUSPENDED', suspendedUntil: until },
-      ['계정 이용이 정지됐어요', '2099년 3월 4일 오전 9:00까지 이용이 정지돼요.'],
+      ['계정 이용이 정지되었습니다', '2099년 3월 4일 오전 9:00까지 이용이 정지됩니다.'],
     ],
     [
       '끝이 없는 정지',
       'SUSPENSION',
       { status: 'SUSPENDED' },
-      ['계정 이용이 정지됐어요', '정지 해제 시점은 운영팀 검토 후 안내해 드려요.'],
+      ['계정 이용이 정지되었습니다', '정지 해제 시점은 운영팀 검토 후 안내해 드립니다.'],
     ],
-    ['영구정지', 'PERMANENT_BAN', { status: 'BANNED' }, ['계정이 영구 이용 정지됐어요']],
+    ['영구정지', 'PERMANENT_BAN', { status: 'BANNED' }, ['계정이 영구 이용 정지되었습니다']],
   ] as const)(
     '%s를 받은 회원의 주소로 종류와 끝나는 때를 한 번 보내고, 이유와 조치 id는 싣지 않는다',
     async (_name, enforcement, account, told) => {
@@ -190,7 +190,7 @@ describe('Enforcement notice mail integration', () => {
       expect(sent).toHaveLength(1);
       expect(sent[0]).toMatchObject({
         toEmail: ADDRESS,
-        mail: { subject: '[돔두리] 계정을 다시 이용할 수 있어요' },
+        mail: { subject: '[돔두리] 계정을 다시 이용할 수 있습니다' },
       });
       expect(JSON.stringify(sent[0]!.mail)).not.toContain('정지');
     });

@@ -28,27 +28,27 @@ interface NoticeText {
   basis: string;
 }
 
-const SUSPENSION_BASIS = '중대하거나 반복된 위반이 확인되면 이용을 정지할 수 있어요.';
-const CONTENT_MEASURE_BASIS = '신고된 글은 검토하는 동안 다른 회원에게 보이지 않게 해요.';
+const SUSPENSION_BASIS = '중대하거나 반복된 위반이 확인되면 이용을 정지할 수 있습니다.';
+const CONTENT_MEASURE_BASIS = '신고된 글은 검토하는 동안 다른 회원에게 보이지 않습니다.';
 
 const sanctionTexts: Record<SanctionRecord['kind'], NoticeText> = {
   FEEDBACK: {
     actionType: 'FEEDBACK',
-    scope: '안내만 하고 제한은 없어요',
+    scope: '안내만 하며 이용 제한은 없습니다',
     seasonal: false,
-    basis: '프로필이 실제와 다르다는 의견이 있을 때 먼저 안내해요.',
+    basis: '프로필이 실제와 다르다는 의견이 있을 때 먼저 안내합니다.',
   },
   WARNING: {
     actionType: 'WARNING',
-    scope: '기록만 남고 제한은 없어요',
+    scope: '기록만 남으며 이용 제한은 없습니다',
     seasonal: false,
-    basis: '서비스 이용 기준 위반이 확인되면 경고할 수 있어요.',
+    basis: '서비스 이용 기준 위반이 확인되면 경고할 수 있습니다.',
   },
   CONTENT_RESTRICTION: {
     actionType: 'CONTENT_RESTRICTION',
     scope: '룸메 찾기·매칭',
     seasonal: true,
-    basis: '위반이 확인된 콘텐츠나 프로필을 필요한 범위에서 제한해요.',
+    basis: '위반이 확인된 콘텐츠나 프로필을 필요한 범위에서 제한합니다.',
   },
   SUSPENSION: {
     actionType: 'SUSPENSION',
@@ -81,7 +81,7 @@ const contentMeasureTexts: Record<ContentMeasureRecord['targetType'], NoticeText
     actionType: 'NICKNAME_REPLACED',
     scope: '닉네임',
     seasonal: false,
-    basis: '이용 기준을 어긴 닉네임은 임시 닉네임으로 바꿀 수 있어요.',
+    basis: '이용 기준을 어긴 닉네임은 임시 닉네임으로 바꿀 수 있습니다.',
   },
 };
 

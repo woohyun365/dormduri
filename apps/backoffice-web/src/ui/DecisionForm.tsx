@@ -68,7 +68,7 @@ export function DecisionForm({
         hint={
           self
             ? '승인 권한을 가진 운영자가 나 하나뿐일 때만 내 요청을 승인할 수 있습니다. 자기 승인은 감사에 표시되고 경보가 갑니다.'
-            : '사용자 개인정보는 쓰지 마세요. 결정 전에 passkey로 다시 확인합니다.'
+            : '사용자 개인정보는 쓰지 마세요.'
         }
         required={self}
         maxLength={500}

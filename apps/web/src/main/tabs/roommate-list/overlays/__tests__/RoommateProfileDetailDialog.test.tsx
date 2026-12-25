@@ -49,7 +49,7 @@ describe('RoommateProfileDetailDialog', () => {
     expect(loading.querySelectorAll('.bg-gray-200').length).toBeGreaterThan(0);
   });
 
-  it('FULL detail은 hero identity, radar, axis list, privacy note를 표시한다', () => {
+  it('FULL detail은 hero identity, radar, axis list를 표시한다', () => {
     renderDialog({
       status: 'success',
       target,
@@ -105,9 +105,6 @@ describe('RoommateProfileDetailDialog', () => {
     const legend = within(dialog).getByRole('list', { name: '적합도 색상 안내' });
     expect(within(legend).getByText('조율 가능')).toBeInTheDocument();
     expect(within(legend).getByText('서로 다름')).toBeInTheDocument();
-    expect(
-      within(dialog).getByText('상세 적합도는 공개 가능한 생활패턴 축만 사용해요.'),
-    ).toBeInTheDocument();
     expect(findCompatibilityPrivacyViolations(dialog.textContent ?? '')).toEqual([]);
     expect(dialog).not.toHaveTextContent('entry-token-secret');
   });
@@ -304,7 +301,7 @@ describe('RoommateProfileDetailDialog', () => {
           pendingMatchRequest: {
             id: 'request-received',
             direction: 'RECEIVED',
-            label: '매칭 요청을 받은 사용자',
+            label: '매칭 요청을 받은 회원',
           },
         },
         profile: createPublicProfileFull({
@@ -425,7 +422,7 @@ describe('RoommateProfileDetailDialog', () => {
 
     const dialog = screen.getByRole('dialog', { name: '룸메이트 상세 정보' });
     expect(dialog).toHaveTextContent(
-      '이번 시즌에는 해당 유저에게 더 이상 매칭 요청을 보낼 수 없어요',
+      '이번 시즌에는 이 회원에게 더 이상 매칭 요청을 보낼 수 없어요',
     );
     expect(within(dialog).getByRole('button', { name: '매칭 요청 횟수 초과' })).toBeDisabled();
     expect(

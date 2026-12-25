@@ -15,7 +15,7 @@ export type SignupFunnels =
 
 const STEPS = [
   { key: 'signedUpCount', label: '가입' },
-  { key: 'emailVerifiedCount', label: 'email 인증' },
+  { key: 'emailVerifiedCount', label: '이메일 인증' },
   { key: 'firstLoginCount', label: '첫 로그인' },
 ] as const;
 
@@ -73,8 +73,7 @@ export function SignupFunnel({ funnels }: { readonly funnels: Exclude<SignupFunn
         </table>
       </TableRegion>
       <p className="text-caption text-fg-muted">
-        {formatKstShort(week.measuredAt)} KST 기준이고 점검 계정은 뺐습니다. 지금은 email 인증을
-        마쳐야 가입되므로 가입과 email 인증 수가 늘 같습니다.
+        {formatKstShort(week.measuredAt)} KST 기준이고 점검 계정은 뺀 수입니다.
       </p>
     </Card>
   );

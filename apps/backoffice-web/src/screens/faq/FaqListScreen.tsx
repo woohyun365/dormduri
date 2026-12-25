@@ -103,9 +103,7 @@ export function FaqListScreen({
             }
           />
         ) : (
-          <EmptyState icon="faq" title="FAQ가 없습니다.">
-            새 FAQ를 쓰면 초안으로 저장되고, 게시하기 전에는 회원에게 보이지 않습니다.
-          </EmptyState>
+          <EmptyState icon="faq" title="FAQ가 없습니다." />
         )
       ) : (
         <Card id="faq" flush>

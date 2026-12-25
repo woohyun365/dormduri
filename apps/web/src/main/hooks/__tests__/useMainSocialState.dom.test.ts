@@ -83,7 +83,7 @@ describe('useMainSocialState — 신고', () => {
     act(() => hook.result.current.handleReportUser('user-1', 'SPAM_OR_AD', null));
     act(() => hook.result.current.handleReportUser('user-1', 'HATE_OR_DISCRIMINATION', '상세'));
 
-    expect(toasts.filter((t) => t === '이미 신고한 사용자예요')).toHaveLength(1);
+    expect(toasts.filter((t) => t === '이미 신고한 회원이에요')).toHaveLength(1);
   });
 });
 

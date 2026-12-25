@@ -37,7 +37,6 @@ export function NoticeFields({
         <TextAreaField
           id="notice-summary"
           label="요약"
-          hint="목록과 창에서 제목 아래에 보입니다."
           rows={2}
           value={form.summary}
           maxLength={240}
@@ -46,7 +45,7 @@ export function NoticeFields({
         <TextAreaField
           id="notice-body"
           label="본문"
-          hint="상세 화면에 줄바꿈까지 그대로 보입니다. 광고성 정보와 회원 개인정보는 쓰지 않습니다."
+          hint="광고성 정보와 회원 개인정보는 쓰지 않습니다."
           rows={10}
           value={form.body}
           maxLength={10_000}

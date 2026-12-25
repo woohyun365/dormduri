@@ -30,10 +30,7 @@ export function NoticePreview({ form }: { readonly form: NoticeForm }) {
     ) : null;
   return (
     <Card id="notice-preview" title="미리보기">
-      <p className="text-caption text-fg-muted">
-        저장하지 않은 변경도 보입니다. 보이는 자리와 글자를 확인하는 용도이고 모양은 회원 화면과
-        다릅니다.
-      </p>
+      <p className="text-caption text-fg-muted">실제 모양과 다를 수 있습니다.</p>
       <section aria-labelledby="notice-preview-list" className="flex flex-col gap-2">
         <h3 id="notice-preview-list" className={HEADING}>
           공지 목록
@@ -69,11 +66,6 @@ export function NoticePreview({ form }: { readonly form: NoticeForm }) {
             {maintenance}
           </div>
         )}
-        {form.severity === 'CRITICAL' ? (
-          <p className="text-caption text-fg-muted">
-            로그인한 회원에게는 제목과 요약이 창으로도 뜹니다.
-          </p>
-        ) : null}
       </section>
       <section aria-labelledby="notice-preview-body" className="flex flex-col gap-2">
         <h3 id="notice-preview-body" className={HEADING}>

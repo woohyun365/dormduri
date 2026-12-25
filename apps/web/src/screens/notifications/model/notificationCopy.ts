@@ -6,7 +6,6 @@ import type { NotificationRow, NotificationRowKind } from './notificationRows';
 // inquiry's subject) is the line under it. The text of a report, an inquiry or a chat never shows here.
 export const notificationCopy = {
   title: '알림',
-  description: '문의 답변, 신고 처리, 새 대화 소식을 모아 둬요.',
   markAllRead: '모두 읽음으로 표시',
   marking: '표시하는 중',
   marked: '모두 읽음으로 표시했어요.',
@@ -36,7 +35,7 @@ export const notificationCopy = {
     title: '아직 받은 알림이 없어요',
     detail: '문의에 답변이 오거나 새 대화가 시작되면 여기에 알려 드려요.',
   },
-  emptyUnread: { title: '안 읽은 알림이 없어요', detail: '새 알림이 오면 여기에 먼저 보여요.' },
+  emptyUnread: { title: '안 읽은 알림이 없어요' },
   /** Read out when a notification comes while the inbox is open. */
   arrived: (line: string) => `새 알림: ${line}`,
 } as const;

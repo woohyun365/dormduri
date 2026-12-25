@@ -88,6 +88,7 @@ export function LoginScreen({
   const submitRef = useRef<HTMLButtonElement>(null);
   const resultShown = useRef(false);
   const messageId = useId();
+  const schoolEmailId = useId();
 
   useEffect(() => {
     if (invalidSubmitCount <= 0 || !lastInvalidField) return;
@@ -119,7 +120,6 @@ export function LoginScreen({
     <AuthSplitFrame notice palette={palette}>
       <FormColumn
         title={loginCopy.title}
-        description={loginCopy.description}
         secondary={
           <div className="flex flex-col items-center gap-3 text-body-sm">
             <div className="flex items-center gap-3">
@@ -164,6 +164,9 @@ export function LoginScreen({
               detail={routeStatus.message}
             />
           ) : null}
+          <p id={schoolEmailId} className="sr-only">
+            {loginCopy.description}
+          </p>
           <FormField
             label={loginCopy.emailLabel}
             type="email"
@@ -176,6 +179,7 @@ export function LoginScreen({
             error={fieldErrors.email}
             disabled={pending}
             inputRef={emailRef}
+            describedBy={schoolEmailId}
           />
           <FormField
             label={loginCopy.passwordLabel}

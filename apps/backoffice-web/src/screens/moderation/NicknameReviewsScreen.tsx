@@ -90,7 +90,7 @@ export function NicknameReviewsScreen({
         {lastRecheck
           ? `마지막 검사: ${formatKstShort(lastRecheck.checkedAt)} KST, 닉네임 ${lastRecheck.checkedCount.toLocaleString('ko-KR')}개. `
           : '아직 검사한 적이 없습니다. '}
-        배포로 기본 사전이 바뀐 뒤에는 &lsquo;다시 검사&rsquo;를 누르세요.
+        기본 사전이 바뀌면 다시 검사하세요.
       </p>
       <StatusFilter
         label="검토 상태"

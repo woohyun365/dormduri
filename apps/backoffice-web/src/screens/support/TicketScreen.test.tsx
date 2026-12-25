@@ -219,7 +219,7 @@ describe('an answer', () => {
     await screen.findByRole('alert');
     expect(button('답변 보내기')).toBeDisabled();
     await act(async () => answerRead());
-    expect(button('답변 보내기')).toBeEnabled();
+    await waitFor(() => expect(button('답변 보내기')).toBeEnabled());
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -239,7 +239,7 @@ describe('an answer', () => {
     await userEvent.type(answer(), '확인하고 있습니다.');
     await userEvent.click(button('답변 보내기')!);
     await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
-    expect(answer()).toHaveValue('확인하고 있습니다.');
+    await waitFor(() => expect(answer()).toHaveValue('확인하고 있습니다.'));
     unmount();
     show();
     expect(answer()).toHaveValue('');

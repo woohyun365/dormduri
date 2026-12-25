@@ -137,8 +137,7 @@ function ImportDrawer({ onClose }: { readonly onClose: () => void }) {
             className="text-body text-fg-neutral focus-ring"
           />
           <p id="legal-import-file-hint" className="text-caption text-fg-muted">
-            가져오기 형식(공유 가져오기 schema)의 파일입니다. 첫 게시 파일은 저장소의 내보내기
-            명령으로 만듭니다(운영 runbook). 파일은 이 화면에서 먼저 검사합니다.
+            저장소의 내보내기 명령으로 만든 JSON 파일을 고르세요.
           </p>
         </div>
         {message ? (
@@ -218,9 +217,7 @@ export function LegalDraftsScreen({
             }
           />
         ) : (
-          <EmptyState icon="draft" title="초안이 없습니다.">
-            JSON 파일로 초안을 만들거나 문서 판에서 그 판으로 새 초안을 만듭니다.
-          </EmptyState>
+          <EmptyState icon="draft" title="초안이 없습니다." />
         )
       ) : (
         <Card id="legal-drafts" flush>

@@ -47,7 +47,7 @@ function recoveryEmailValue(state: RecoveryEmailState | undefined): string | und
 // The hub's sections in order (Owner 2026-12-16): what the member signs in with, then the legal documents, then the
 // service's own information. `account` is null while the read runs or after it failed: every row still opens its page.
 export function settingsSections(account: SettingsAccount | null): readonly SettingsSection[] {
-  const { rows, sections, values } = settingsCopy;
+  const { rows, sections } = settingsCopy;
   return [
     {
       key: 'account',
@@ -60,7 +60,6 @@ export function settingsSections(account: SettingsAccount | null): readonly Sett
           label: rows.recoveryEmail,
           href: settingsPaths.recoveryEmail,
           value: recoveryEmailValue(account?.recoveryEmail),
-          note: values.recoveryNote,
         },
         { key: 'devices', label: rows.devices, href: accountPaths.devices },
         { key: 'delete', label: rows.delete, href: accountPaths.delete, tone: 'danger' },
@@ -77,9 +76,7 @@ export function settingsSections(account: SettingsAccount | null): readonly Sett
     {
       key: 'about',
       heading: sections.about,
-      rows: [
-        { key: 'about', label: rows.about, href: settingsPaths.about, note: values.aboutNote },
-      ],
+      rows: [{ key: 'about', label: rows.about, href: settingsPaths.about }],
     },
   ];
 }

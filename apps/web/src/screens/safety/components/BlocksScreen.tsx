@@ -190,7 +190,7 @@ function BlockCard({
               <p id={`${id}-question`} className="font-medium">
                 {blocksCopy.confirmTitle}
               </p>
-              <p className="text-fg-muted break-keep">{blocksCopy.confirmBody(name)}</p>
+              <p className="text-fg-muted break-keep">{blocksCopy.confirmBody}</p>
               {waiting ? (
                 <p id={`${id}-waiting`} className="break-keep">
                   {blocksCopy.waiting}

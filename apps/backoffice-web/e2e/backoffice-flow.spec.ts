@@ -155,16 +155,16 @@ async function register(
   { confirmTotp }: { readonly confirmTotp: boolean },
 ) {
   await page.goto('/register');
-  await page.getByLabel('등록 code', { exact: true }).fill(code);
+  await page.getByLabel('등록 코드', { exact: true }).fill(code);
   await page.getByRole('button', { name: '다음' }).click();
   await page.getByLabel('비밀번호', { exact: true }).fill(password);
   await page.getByLabel('비밀번호 확인', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'passkey 만들고 등록' }).click();
-  await expect(page.getByRole('list', { name: '복구 code' }).getByRole('listitem')).toHaveCount(10);
+  await expect(page.getByRole('list', { name: '복구 코드' }).getByRole('listitem')).toHaveCount(10);
   if (confirmTotp) {
     const secret = (await page.getByTestId('totp-secret').textContent())!.trim();
     ownerTotpSecret = secret;
-    await page.getByLabel('인증 앱의 6자리 code', { exact: true }).fill(totpCode(secret));
+    await page.getByLabel('인증 앱의 6자리 코드', { exact: true }).fill(totpCode(secret));
     await page.getByRole('button', { name: 'TOTP 확인' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'TOTP를 확인했습니다.' }),
@@ -348,7 +348,7 @@ test('the owner invites an operator who registers with a security key', async ()
     .getByRole('form', { name: '운영자 초대' })
     .getByLabel('이름', { exact: true })
     .fill(OPERATOR.name);
-  await drawer.getByRole('button', { name: '초대 code 만들기' }).click();
+  await drawer.getByRole('button', { name: '초대 코드 만들기' }).click();
   await expect(drawer).toHaveCount(0);
   operatorCode = (await page.getByTestId('invitation-code').textContent())!.trim();
   expect(operatorCode.length).toBeGreaterThanOrEqual(16);
@@ -777,7 +777,7 @@ test('the owner answers and closes member inquiries, and reads one again only wh
 async function findWithdrawnMember(page: Page) {
   await page.goto('/retention');
   const lookup = page.getByRole('form', { name: '대상 찾기' });
-  await lookup.getByRole('textbox', { name: '탈퇴 회원 email' }).fill(WITHDRAWN_MEMBER.email);
+  await lookup.getByRole('textbox', { name: '탈퇴 회원 이메일' }).fill(WITHDRAWN_MEMBER.email);
   await lookup.getByRole('button', { name: '찾기' }).click();
   const identities = page.getByRole('region', { name: '식별 정보 표' });
   await expect(identities.getByRole('row')).toHaveCount(2);
@@ -791,7 +791,7 @@ async function requestIdentity(page: Page) {
   const form = page.getByRole('form', { name: '열람 요청' });
   await form.getByLabel('사유', { exact: true }).selectOption('REPORT_REVIEW');
   await form.getByLabel('근거 문서 번호', { exact: true }).fill('REPORT-20261120-12');
-  await form.getByRole('checkbox', { name: 'email' }).check();
+  await form.getByRole('checkbox', { name: '이메일' }).check();
   await form.getByRole('button', { name: '열람 요청 보내기' }).click();
   await expect(page.getByRole('status').filter({ hasText: '요청을 보냈습니다.' })).toBeVisible();
 }
@@ -805,7 +805,7 @@ test('the retention officer requests retained messages, the owner approves, and 
   const invite = drawer.getByRole('form', { name: '운영자 초대' });
   await invite.getByLabel('이메일', { exact: true }).fill(OFFICER.email);
   await invite.getByLabel('이름', { exact: true }).fill(OFFICER.name);
-  await drawer.getByRole('button', { name: '초대 code 만들기' }).click();
+  await drawer.getByRole('button', { name: '초대 코드 만들기' }).click();
   const code = (await ownerPage.getByTestId('invitation-code').textContent())!.trim();
   officer = await openOperator(browser, 'usb');
   const { page } = officer;
@@ -1002,7 +1002,7 @@ async function addOperator(
   const invite = drawer.getByRole('form', { name: '운영자 초대' });
   await invite.getByLabel('이메일', { exact: true }).fill(who.email);
   await invite.getByLabel('이름', { exact: true }).fill(who.name);
-  await drawer.getByRole('button', { name: '초대 code 만들기' }).click();
+  await drawer.getByRole('button', { name: '초대 코드 만들기' }).click();
   const code = (await page.getByTestId('invitation-code').textContent())!.trim();
   const added = await openOperator(browser, 'usb');
   await register(added, code, who.password, { confirmTotp: false });
@@ -1306,7 +1306,7 @@ test('the case handling operator changes the measures of the member, asks for a 
   // Only the school email of the account asks for its withdrawal, and one request waits at a time.
   await page.getByRole('button', { name: '탈퇴 실행하기' }).click();
   const withdrawal = page.getByRole('alertdialog', { name: '회원 탈퇴 실행' });
-  await withdrawal.getByLabel('요청을 받은 곳').selectOption({ label: '학교 email' });
+  await withdrawal.getByLabel('요청을 받은 곳').selectOption({ label: '학교 이메일' });
   await withdrawal.getByLabel('요청 메일을 보낸 주소').fill('someone-else@example.test');
   await withdrawal.getByLabel('이유(필수)').fill('e2e 확인');
   await withdrawal.getByRole('button', { name: '탈퇴 실행' }).click();
@@ -1636,7 +1636,7 @@ test('the owner revokes an invitation, deactivates an account and records the mo
   let invite = drawer.getByRole('form', { name: '운영자 초대' });
   await invite.getByLabel('이메일', { exact: true }).fill(LEAVER.email);
   await invite.getByLabel('이름', { exact: true }).fill(LEAVER.name);
-  await drawer.getByRole('button', { name: '초대 code 만들기' }).click();
+  await drawer.getByRole('button', { name: '초대 코드 만들기' }).click();
   const leaverCode = (await page.getByTestId('invitation-code').textContent())!.trim();
   leaver = await openOperator(browser, 'usb');
   await register(leaver, leaverCode, LEAVER.password, { confirmTotp: false });
@@ -1649,7 +1649,7 @@ test('the owner revokes an invitation, deactivates an account and records the mo
   invite = drawer.getByRole('form', { name: '운영자 초대' });
   await invite.getByLabel('이메일', { exact: true }).fill('unused@backoffice.test');
   await invite.getByLabel('이름', { exact: true }).fill('쓰지 않을 초대');
-  await drawer.getByRole('button', { name: '초대 code 만들기' }).click();
+  await drawer.getByRole('button', { name: '초대 코드 만들기' }).click();
   await expect(page.getByTestId('invitation-code')).toBeVisible();
   await page.goto('/accounts');
   await page
@@ -1732,12 +1732,12 @@ test('the owner reissues TOTP and recovery codes and adds a passkey on another d
   await page.getByRole('button', { name: 'TOTP 새로 발급' }).click();
   ownerTotpSecret = (await page.getByTestId('totp-secret').textContent())!.trim();
   await expect(page.getByText('확인한 TOTP가 없습니다.')).toBeVisible();
-  await page.getByLabel('인증 앱의 6자리 code', { exact: true }).fill(totpCode(ownerTotpSecret));
+  await page.getByLabel('인증 앱의 6자리 코드', { exact: true }).fill(totpCode(ownerTotpSecret));
   await page.getByRole('button', { name: 'TOTP 확인' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'TOTP를 확인했습니다.' })).toBeVisible();
 
-  await page.getByRole('button', { name: /^복구 code 새로 발급/u }).click();
-  const codes = page.getByRole('list', { name: '복구 code' }).getByRole('listitem');
+  await page.getByRole('button', { name: /^복구 코드 새로 발급/u }).click();
+  const codes = page.getByRole('list', { name: '복구 코드' }).getByRole('listitem');
   await expect(codes).toHaveCount(10);
   ownerRecoveryCode = (await codes.first().textContent())!.trim();
 
@@ -1759,8 +1759,8 @@ test('the owner logs in with TOTP and with a recovery code; a recovery session a
   await expect(page.getByRole('heading', { name: '백오피스 로그인' })).toBeVisible();
 
   await loginWithPassword(owner, OWNER.email, OWNER.password);
-  await page.getByRole('button', { name: 'TOTP code로 복구 로그인' }).click();
-  await page.getByLabel('TOTP code(6자리)', { exact: true }).fill(nextTotpCode(ownerTotpSecret));
+  await page.getByRole('button', { name: 'TOTP 코드로 복구 로그인' }).click();
+  await page.getByLabel('TOTP 코드(6자리)', { exact: true }).fill(nextTotpCode(ownerTotpSecret));
   await page.getByRole('button', { name: '복구 로그인' }).click();
   await expect(page.getByRole('heading', { name: '복구 로그인' })).toBeVisible();
   owner.authenticator = await replaceVirtualAuthenticator(owner.authenticator, 'internal');
@@ -1770,8 +1770,8 @@ test('the owner logs in with TOTP and with a recovery code; a recovery session a
   await expect(page.getByRole('heading', { name: '백오피스 로그인' })).toBeVisible();
 
   await loginWithPassword(owner, OWNER.email, OWNER.password);
-  await page.getByRole('button', { name: '복구 code로 복구 로그인' }).click();
-  await page.getByLabel('복구 code', { exact: true }).fill(ownerRecoveryCode);
+  await page.getByRole('button', { name: '복구 코드로 복구 로그인' }).click();
+  await page.getByLabel('복구 코드', { exact: true }).fill(ownerRecoveryCode);
   await page.getByRole('button', { name: '복구 로그인' }).click();
   await expect(page.getByRole('heading', { name: '복구 로그인' })).toBeVisible();
   await page.getByRole('button', { name: '로그아웃' }).click();
@@ -1788,7 +1788,7 @@ test('the owner logs in with TOTP and with a recovery code; a recovery session a
     events.getByRole('row').filter({ hasText: '복구 로그인(TOTP)' }).first(),
   ).toBeVisible();
   await expect(
-    events.getByRole('row').filter({ hasText: '복구 로그인(복구 code)' }).first(),
+    events.getByRole('row').filter({ hasText: '복구 로그인(복구 코드)' }).first(),
   ).toBeVisible();
 });
 
@@ -1809,7 +1809,7 @@ test('the owner changes the password and issues a reset code an operator uses to
   await page
     .getByRole('row')
     .filter({ hasText: OPERATOR.name })
-    .getByRole('button', { name: /비밀번호 재설정 code 발급/u })
+    .getByRole('button', { name: /비밀번호 재설정 코드 발급/u })
     .click();
   const code = (await page.getByTestId('password-reset-code').textContent())!.trim();
 
@@ -1819,7 +1819,7 @@ test('the owner changes the password and issues a reset code an operator uses to
   const resetCspViolations = watchCspViolations(resetPage);
   resetPage.on('response', recordReachedRoute);
   await resetPage.goto('/password-reset');
-  await resetPage.getByLabel('재설정 code', { exact: true }).fill(code);
+  await resetPage.getByLabel('재설정 코드', { exact: true }).fill(code);
   await resetPage.getByLabel('새 비밀번호', { exact: true }).fill(operatorPassword);
   await resetPage.getByLabel('새 비밀번호 확인', { exact: true }).fill(operatorPassword);
   await resetPage.getByRole('button', { name: '비밀번호 바꾸기' }).click();

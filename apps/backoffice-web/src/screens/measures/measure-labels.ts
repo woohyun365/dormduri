@@ -102,7 +102,7 @@ export function stepEffect(kind: StepKind, severity: Severity): string {
     case 'WARNING':
       return '알림과 기록만 남고 이용은 그대로입니다.';
     case 'CONTENT_RESTRICTION':
-      return '이번 시즌의 룸메 찾기와 매칭에만 적용됩니다. 로그인은 할 수 있습니다.';
+      return '이번 시즌의 룸메 찾기와 매칭을 막습니다.';
     case 'SUSPENSION':
       return severity === 'CRITICAL'
         ? '운영자가 취소하거나 바꿀 때까지 이용할 수 없습니다.'

@@ -25,7 +25,7 @@ export function BlockManageSheet({
         {blockedUsers.length === 0 ? (
           <EmptyState
             icon={<Ban className="w-8 h-8 text-(--knu-text-tertiary)" />}
-            message="차단한 사용자가 없어요"
+            message="차단한 회원이 없어요"
           />
         ) : (
           <div className="space-y-2">

@@ -53,7 +53,7 @@ type Play = NonNullable<Story['play']>;
 const NARROW = { viewport: { value: 'mobile390' } };
 
 const lookUp: Play = async ({ canvas, userEvent }) => {
-  await userEvent.type(canvas.getByLabelText('학교 email', { selector: 'input' }), MEMBER_EMAIL);
+  await userEvent.type(canvas.getByLabelText('학교 이메일', { selector: 'input' }), MEMBER_EMAIL);
   await userEvent.selectOptions(canvas.getByLabelText('열람 목적'), 'SUPPORT_HANDLING');
   await userEvent.click(canvas.getByRole('button', { name: '찾기' }));
 };

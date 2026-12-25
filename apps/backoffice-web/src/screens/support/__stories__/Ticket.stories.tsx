@@ -97,7 +97,7 @@ export const SendFailed: Story = {
   beforeEach: () => answerBff({ [repliesPath]: bffFailure(503, 'upstream_unavailable') }),
   play: async (context) => {
     await send(context);
-    await context.canvas.findByText(/백오피스 API에 닿지 못했습니다/u);
+    await context.canvas.findByText(/서버에 연결하지 못했습니다/u);
   },
 };
 

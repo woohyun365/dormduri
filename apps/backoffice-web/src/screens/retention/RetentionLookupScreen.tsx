@@ -35,9 +35,9 @@ type LookupKind = 'email' | 'identity' | 'vault-object';
 const LOOKUP_KINDS: readonly { value: LookupKind; label: string; field: string; hint: string }[] = [
   {
     value: 'email',
-    label: '탈퇴 회원 email',
-    field: '탈퇴 회원 email',
-    hint: '탈퇴할 때 쓰던 학교 email입니다. 입력한 email은 기록에 남지 않습니다.',
+    label: '탈퇴 회원 이메일',
+    field: '탈퇴 회원 이메일',
+    hint: '탈퇴할 때 쓰던 학교 이메일입니다. 입력한 이메일은 기록에 남지 않습니다.',
   },
   {
     value: 'identity',
@@ -215,10 +215,7 @@ export function RetentionLookupScreen({
 
   return (
     <>
-      <PageHeader
-        title="대상 찾기"
-        meta={`탈퇴 회원의 보존 정보를 찾아 ${canHold ? '열람이나 보존을' : '열람을'} 요청합니다.`}
-      />
+      <PageHeader title="대상 찾기" />
       <Card id="retention-lookup" title="찾기">
         <form aria-label="대상 찾기" className="flex flex-col gap-4" onSubmit={lookUp}>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -249,9 +246,7 @@ export function RetentionLookupScreen({
               maxLength={254}
             />
           </div>
-          <p className="text-caption text-fg-description">
-            찾은 대상은 감사 기록에 남습니다. 찾기 전에 passkey로 다시 확인합니다.
-          </p>
+          <p className="text-caption text-fg-description">찾은 대상은 감사 기록에 남습니다.</p>
           {lookupFailure ? (
             <Notice tone={lookupFailure.tone} role={lookupFailure.role}>
               {lookupFailure.text}

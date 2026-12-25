@@ -18,7 +18,7 @@ type Story = StoryObj<typeof meta>;
 export const Form: Story = {};
 
 const submit: NonNullable<Story['play']> = async ({ canvas, userEvent }) => {
-  await userEvent.type(canvas.getByLabelText('재설정 code'), STORY_RESET_CODE);
+  await userEvent.type(canvas.getByLabelText('재설정 코드'), STORY_RESET_CODE);
   await userEvent.type(canvas.getByLabelText('새 비밀번호'), STORY_PASSWORD);
   await userEvent.type(canvas.getByLabelText('새 비밀번호 확인'), STORY_PASSWORD);
   await userEvent.click(canvas.getByRole('button', { name: '비밀번호 바꾸기' }));

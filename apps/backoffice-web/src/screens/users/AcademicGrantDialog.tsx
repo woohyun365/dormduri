@@ -35,7 +35,7 @@ export function AcademicGrantDialog({
       id="academic-grant"
       variant="confirm"
       title="학업 변경 기회 열기"
-      description="회원이 고른 항목을 한 번 고칠 수 있게 합니다. 운영자는 값을 보거나 정하지 않고, 연 기회는 거둘 수 없습니다. 시즌 등록으로 잠긴 동안에는 회원이 쓰지 못합니다."
+      description="회원이 한 번 고칠 수 있게 합니다. 연 뒤에는 거둘 수 없습니다."
       onClose={onClose}
       busy={pending}
       footer={
@@ -77,7 +77,7 @@ export function AcademicGrantDialog({
           ))}
         </SelectField>
         <p className="text-caption text-fg-description">
-          열기 전에 passkey로 다시 확인합니다. 연 일은 감사 기록과 회원의 변경 이력에 남습니다.
+          연 일은 감사 기록과 회원의 변경 이력에 남습니다.
         </p>
       </form>
       {failure ? (

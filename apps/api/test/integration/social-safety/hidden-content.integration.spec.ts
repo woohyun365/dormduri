@@ -25,8 +25,8 @@ const HIDDEN_AT = new Date(Date.UTC(2026, 11, 20, 1));
 const INTRO = '글쓴이 시즌 소개';
 const PAST_INTRO = '글쓴이 지난 시즌 소개';
 const NOTE = '글쓴이가 보낸 메시지';
-const HIDDEN_INTRO_TEXT = '운영 정책에 따라 가린 소개예요.';
-const HIDDEN_MATCH_REQUEST_NOTE_TEXT = '운영 정책에 따라 가린 메시지예요.';
+const HIDDEN_INTRO_TEXT = '운영 정책에 따라 가린 소개입니다.';
+const HIDDEN_MATCH_REQUEST_NOTE_TEXT = '운영 정책에 따라 가린 메시지입니다.';
 
 const INTRO_MEASURE = {
   hiddenAt: HIDDEN_AT.toISOString(),

@@ -109,9 +109,7 @@ export function NoticesScreen({
             }
           />
         ) : (
-          <EmptyState icon="notice" title="공지가 없습니다.">
-            새 공지를 쓰면 초안으로 저장되고, 게시하기 전에는 회원에게 보이지 않습니다.
-          </EmptyState>
+          <EmptyState icon="notice" title="공지가 없습니다." />
         )
       ) : (
         <Card id="notices" flush>

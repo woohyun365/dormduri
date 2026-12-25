@@ -29,7 +29,7 @@ export function EndSessionsDialog({
       id="end-sessions"
       variant="confirm"
       title="모든 접속 끝내기"
-      description="이 회원이 로그인해 둔 모든 기기에서 접속이 끝납니다. 계정 상태는 그대로라 회원은 다시 로그인할 수 있습니다."
+      description="모든 기기에서 로그아웃됩니다. 회원은 다시 로그인할 수 있습니다."
       onClose={onClose}
       busy={pending}
       footer={

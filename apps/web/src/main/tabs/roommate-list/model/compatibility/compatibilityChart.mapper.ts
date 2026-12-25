@@ -6,7 +6,6 @@ import type {
   PublicProfileCompatibilityDimensionId,
 } from '@repo/profile-contract';
 import {
-  COMPATIBILITY_PRIVACY_NOTE,
   compatibilityAxisDescription,
   compatibilityAxisLabel,
   compatibilityBucketLabel,
@@ -65,7 +64,6 @@ export interface CompatibilityChartViewModel {
   readonly outerPolygonPoints: string;
   readonly gridPolygonPoints: readonly string[];
   readonly hiddenNotices: readonly string[];
-  readonly privacyNote: string;
 }
 
 const RADAR_CENTER = 50;
@@ -93,7 +91,6 @@ export function mapCompatibilityToChartViewModel(
       mapRadarGridPolygonPoints(compatibility.dimensions.length, ratio),
     ),
     hiddenNotices: [],
-    privacyNote: COMPATIBILITY_PRIVACY_NOTE,
   } satisfies CompatibilityChartViewModel;
 
   assertCompatibilityPrivacySafe(JSON.stringify(viewModel));

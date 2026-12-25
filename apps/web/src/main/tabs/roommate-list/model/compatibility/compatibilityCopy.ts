@@ -72,8 +72,6 @@ const BUCKET_TONES: Record<PublicProfileCompatibilityBucket, CompatibilityBucket
   UNKNOWN: 'unknown',
 };
 
-export const COMPATIBILITY_PRIVACY_NOTE = '상세 적합도는 공개 가능한 생활패턴 축만 사용해요.';
-
 export function compatibilityAxisLabel(id: PublicProfileCompatibilityAxisId): string {
   return AXIS_LABELS[id];
 }

@@ -89,8 +89,10 @@ describe('the restriction', () => {
     const { container } = render(<RestrictedPageClient />);
 
     // The title and the end come from the session, before the measure is read.
-    expect(screen.getByRole('heading', { level: 1, name: '계정 이용이 정지됐어요' })).toBeVisible();
-    expect(screen.getByText('2027년 1월 15일 오후 3:00까지 이용이 정지돼요')).toBeVisible();
+    expect(
+      screen.getByRole('heading', { level: 1, name: '계정 이용이 정지되었습니다' }),
+    ).toBeVisible();
+    expect(screen.getByText('2027년 1월 15일 오후 3:00까지 이용이 정지됩니다')).toBeVisible();
 
     const facts = (await screen.findByRole('heading', { name: '조치 내용' })).closest('section');
     expect(facts).toHaveTextContent('성희롱');
@@ -113,15 +115,15 @@ describe('the restriction', () => {
       'a suspension without an end',
       openEnded,
       { effectiveUntil: null },
-      '계정 이용이 정지됐어요',
-      /정지 해제 시점은 운영팀 검토 후 안내해 드려요/,
+      '계정 이용이 정지되었습니다',
+      /정지 해제 시점은 운영팀 검토 후 안내해 드립니다/,
     ],
     [
       'a ban',
       banned,
       { actionType: 'PERMANENT_BAN', effectiveUntil: null },
-      '영구 이용 정지된 계정이에요',
-      /룸메 찾기, 매칭, 채팅을 더 이상 이용할 수 없어요/,
+      '영구 이용 정지된 계정입니다',
+      /룸메 찾기, 매칭, 채팅을 더 이상 이용할 수 없습니다/,
     ],
   ] as const)('tells %s', async (_name, restriction, patch, title, words) => {
     sessionIs('authenticated', restriction);
@@ -131,7 +133,7 @@ describe('the restriction', () => {
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
     expect(screen.getByText(words)).toBeVisible();
     expect(
-      screen.getByText('조치마다 한 번만 할 수 있어요. 7일 안에 결과를 알려 드려요.'),
+      screen.getByText('조치마다 한 번만 할 수 있습니다. 7일 안에 결과를 알려 드립니다.'),
     ).toBeVisible();
   });
 
@@ -238,11 +240,11 @@ describe('the restriction', () => {
 describe('the withdrawal request', () => {
   const send = () => fireEvent.click(button('탈퇴 요청 보내기'));
   const agree = () =>
-    fireEvent.click(screen.getByRole('checkbox', { name: '위 내용을 확인했어요' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: '위 내용을 확인했습니다' }));
 
   it.each([
-    ['a suspended', suspended, '정지 기간에는 같은 학교 이메일로 다시 가입할 수 없어요'],
-    ['a banned', banned, '탈퇴한 날부터 3년 동안 같은 학교 이메일로 다시 가입할 수 없어요'],
+    ['a suspended', suspended, '정지 기간에는 같은 학교 이메일로 다시 가입할 수 없습니다'],
+    ['a banned', banned, '탈퇴한 날부터 3년 동안 같은 학교 이메일로 다시 가입할 수 없습니다'],
   ] as const)('tells %s member what stays after it', (_name, restriction, words) => {
     sessionIs('authenticated', restriction);
     render(<WithdrawalRequestPageClient />);
@@ -272,7 +274,7 @@ describe('the withdrawal request', () => {
           category: 'PRIVACY_REQUEST',
           relatedEntityId: 'account-withdrawal',
           subject: '탈퇴 요청',
-          body: '계정 탈퇴를 요청해요. 탈퇴 전 안내를 모두 확인했어요.',
+          body: '계정 탈퇴를 요청합니다. 탈퇴 전 안내를 모두 확인했습니다.',
           emailReplyConsent: false,
         },
       },
@@ -309,7 +311,7 @@ describe('the withdrawal request', () => {
     const { rerender } = render(<WithdrawalRequestPageClient />);
     expect(screen.getByRole('heading', { level: 1, name: '탈퇴 요청' })).toBeVisible();
     expect(screen.getByText('조치 내용을 불러오고 있어요.')).toBeVisible();
-    expect(screen.queryByText(/다시 가입할 수 없어요/)).toBeNull();
+    expect(screen.queryByText(/다시 가입할 수 없습니다/)).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByRole('button', { name: '탈퇴 요청 보내기' })).toBeNull();
     fireEvent.click(button('로그아웃'));

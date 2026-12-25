@@ -47,7 +47,7 @@ export function DimensionAxisDetails({
             compactDetailTheme?.empty ?? 'border-slate-100 bg-white/80'
           }`}
         >
-          이 축의 시각화가 아직 준비되지 않았어요.
+          이 항목은 아직 볼 수 없어요.
         </p>
       )}
     </details>

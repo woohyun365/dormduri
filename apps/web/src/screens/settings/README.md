@@ -52,17 +52,17 @@
 
 ## model
 
-| 파일                            | 책임                                                                               |
-| ------------------------------- | ---------------------------------------------------------------------------------- |
-| `model/settingsRows.ts`         | 설정 절과 행 순서, 행이 여는 화면                                                  |
-| `model/meRows.ts`               | 내 정보 절과 행 순서, 지금 열린 행                                                 |
-| `model/profileRows.ts`          | 내 프로필 절, 닉네임 잠금과 정정 불가 문장                                         |
-| `model/memberValues.ts`         | `GET /api/users/me` 답을 화면 값으로 바꿈(닉네임 잠금과 풀리는 날, 정정 막힘 이유) |
-| `model/saveRefusal.ts`          | 닉네임 확인 답과 저장 거절을 화면 자리(칸, form 자리, 다시 시도)로 바꿈            |
-| `model/recoveryEmailAddress.ts` | 복구 이메일 칸 검사와 주소 때문에 거절된 답을 칸 문장으로 바꿈                     |
-| `model/buildVersion.ts`         | 버전 줄의 글                                                                       |
-| `model/settingsCopy.ts`         | 화면 문구(해요체)                                                                  |
-| `model/settingsPaths.ts`        | 설정·내 정보 화면의 주소                                                           |
+| 파일                            | 책임                                                                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `model/settingsRows.ts`         | 설정 절과 행 순서, 행이 여는 화면                                                                     |
+| `model/meRows.ts`               | 내 정보 절과 행 순서, 지금 열린 행                                                                    |
+| `model/profileRows.ts`          | 내 프로필 절, 닉네임 잠금과 정정 불가 문장                                                            |
+| `model/memberValues.ts`         | `GET /api/users/me` 답을 화면 값으로 바꿈(닉네임 잠금과 풀리는 날, 정정 막힘 이유)                    |
+| `model/saveRefusal.ts`          | 닉네임 확인 답과 저장 거절을 화면 자리(칸, form 자리, 다시 시도)로 바꿈                               |
+| `model/recoveryEmailAddress.ts` | 복구 이메일 칸 검사와 주소 때문에 거절된 답을 칸 문장으로 바꿈                                        |
+| `model/buildVersion.ts`         | 버전 줄의 글                                                                                          |
+| `model/settingsCopy.ts`         | 화면 문구. 말투는 [fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style) |
+| `model/settingsPaths.ts`        | 설정·내 정보 화면의 주소                                                                              |
 
 캠퍼스·성별·단과대·출생연도 선택지는 가입 화면과 함께 써서 [`../ui/model/academicOptions.ts`](../ui/model/academicOptions.ts)입니다.
 

@@ -37,11 +37,11 @@ const NOT_REQUESTED = '본인이 요청하지 않았다면 이 메일을 무시�
 // The change code is asked for from a signed-in session, so a request nobody made means someone else is signed in
 // (docs/policies/authentication.md AU-R157).
 const CHANGE_NOT_REQUESTED =
-  '본인이 요청하지 않았다면 다른 사람이 계정에 로그인했을 수 있어요. 로그인한 기기를 확인하고 비밀번호를 바꿔 주세요.';
+  '본인이 요청하지 않았다면 다른 사람이 계정에 로그인했을 수 있습니다. 로그인한 기기를 확인하고 비밀번호를 바꿔 주세요.';
 
 // A recovery code goes to an address the member typed, so the mail says the address stays unregistered without the
 // code (docs/policies/authentication.md AU-R159).
-const RECOVERY_NOT_REQUESTED = `${NOT_REQUESTED} 코드를 입력하지 않으면 이 주소는 등록되지 않아요.`;
+const RECOVERY_NOT_REQUESTED = `${NOT_REQUESTED} 코드를 입력하지 않으면 이 주소는 등록되지 않습니다.`;
 
 const VERIFICATION_MAIL_WORDS = {
   SIGNUP_VERIFICATION: {
@@ -139,14 +139,14 @@ export function buildAuthMailContent(input: AuthMailInput): MailContent {
     }
     case 'PASSWORD_CHANGED':
       return {
-        subject: '[돔두리] 비밀번호가 변경되었어요',
-        preheader: '돔두리 계정의 비밀번호가 변경되었어요.',
-        title: '비밀번호가 변경되었어요',
-        lead: ['돔두리 계정의 비밀번호가 변경되었어요.'],
+        subject: '[돔두리] 비밀번호가 변경되었습니다',
+        preheader: '돔두리 계정의 비밀번호가 변경되었습니다.',
+        title: '비밀번호가 변경되었습니다',
+        lead: ['돔두리 계정의 비밀번호가 변경되었습니다.'],
         code: null,
         summary: null,
         action: null,
-        safety: ['본인이 변경하지 않았다면 서비스의 문의하기를 통해 알려 주세요.'],
+        safety: ['본인이 변경하지 않았다면 고객센터로 알려 주세요.'],
         footer,
       };
     case 'LEGAL_REVISION_NOTICE': {

@@ -62,7 +62,7 @@ export function RetentionDecisionForm({
       ) : (
         <>
           <p className="text-body text-fg-description">
-            사유·근거 문서 번호와 대상이 맞는지 확인하세요. 결정 전에 passkey로 다시 확인합니다.
+            사유·근거 문서 번호와 대상이 맞는지 확인하세요.
           </p>
           <SelectField
             id={`retention-reject-reason-${request.id}`}

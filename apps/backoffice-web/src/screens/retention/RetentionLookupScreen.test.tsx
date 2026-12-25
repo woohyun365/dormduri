@@ -37,7 +37,7 @@ const calls = () =>
   ]);
 
 async function lookUpEmail() {
-  await userEvent.type(screen.getByLabelText('탈퇴 회원 email', { selector: 'input' }), EMAIL);
+  await userEvent.type(screen.getByLabelText('탈퇴 회원 이메일', { selector: 'input' }), EMAIL);
   await userEvent.click(screen.getByRole('button', { name: '찾기' }));
 }
 
@@ -160,7 +160,7 @@ describe('RetentionLookupScreen', () => {
       [VAULT_URL, { ...of, ...retainedChatObjects.nextPage }],
     ]);
     const table = screen.getByRole('region', { name: '보관 기록 표' });
-    expect(within(table).getAllByRole('checkbox')).toHaveLength(4);
+    await waitFor(() => expect(within(table).getAllByRole('checkbox')).toHaveLength(4));
   });
 
   it('requests chosen vault objects whole, with an export only for the reasons that allow it', async () => {
@@ -170,7 +170,7 @@ describe('RetentionLookupScreen', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: '보관 기록 c2b1a4c7 고르기' }));
     const form = screen.getByRole('form', { name: '열람 요청' });
     expect(screen.getByText('채팅 메시지 2건')).toBeInTheDocument();
-    expect(within(form).queryByRole('checkbox', { name: 'email' })).toBeNull();
+    expect(within(form).queryByRole('checkbox', { name: '이메일' })).toBeNull();
     await userEvent.selectOptions(within(form).getByLabelText('사유'), '신고 검토');
     expect(within(form).queryByRole('checkbox', { name: '파일로 내려받기 포함' })).toBeNull();
     await userEvent.selectOptions(within(form).getByLabelText('사유'), '수사기관 요청');

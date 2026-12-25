@@ -146,13 +146,7 @@ export function NoticeEditor({
       return;
     }
     take(result.data.notice, form);
-    setMessage(
-      success(
-        stage === 'live'
-          ? '공지를 고쳤습니다. 회원 화면에는 30초 안에 바뀝니다.'
-          : '예약한 공지를 고쳤습니다.',
-      ),
-    );
+    setMessage(success(stage === 'live' ? '공지를 고쳤습니다.' : '예약한 공지를 고쳤습니다.'));
   }
 
   /** A change of stage behind a passkey; the answer is the notice in its new stage. */
@@ -192,7 +186,7 @@ export function NoticeEditor({
       { publishedAt: base.publishedAt },
       (next) =>
         base.publishedAt === null
-          ? '공지를 게시했습니다. 회원 화면에는 30초 안에 보입니다.'
+          ? '공지를 게시했습니다.'
           : `공지를 예약했습니다. ${formatKstDetail(next.publishedAt)}에 보입니다.`,
       setConfirmationFailure,
     );
@@ -203,13 +197,7 @@ export function NoticeEditor({
       () => '예약을 취소했습니다. 초안으로 돌아갔고 회원에게 보이지 않습니다.',
       setMessage,
     );
-  const withdraw = () =>
-    move(
-      'withdraw',
-      {},
-      () => '공지를 내렸습니다. 회원 화면에서는 30초 안에 사라집니다.',
-      setConfirmationFailure,
-    );
+  const withdraw = () => move('withdraw', {}, () => '공지를 내렸습니다.', setConfirmationFailure);
 
   async function discard() {
     if (pending) return;
@@ -302,8 +290,8 @@ export function NoticeEditor({
         {isPublished && canPublish ? (
           <>
             <p className="text-caption text-fg-muted">
-              고친 내용과 내린 공지는 회원 화면에 길어야 30초 늦게 반영됩니다. 이미 닫은 회원에게는
-              고친 공지가 띠와 창에 다시 뜨지 않으므로, 다시 알려야 하면 새 공지로 올립니다.
+              이미 닫은 회원에게는 고친 공지가 띠와 창에 다시 뜨지 않습니다. 다시 알려야 하면 새
+              공지로 올립니다.
             </p>
             {stage === 'scheduled' ? (
               <Button
@@ -352,14 +340,13 @@ export function NoticeEditor({
         <Card id="notice-publish" title="게시">
           <p className="text-body text-fg-description">
             {base.publishedAt === null ? (
-              '게시하면 바로 모든 회원에게 공개되고, 회원 화면에는 30초 안에 보입니다.'
+              '게시하면 바로 모든 회원에게 공개됩니다.'
             ) : (
               <>
                 게시하면 <TimeText text={formatKstDetail(base.publishedAt)} />에 보이도록
                 예약됩니다.
               </>
-            )}{' '}
-            게시 전에 passkey로 다시 확인합니다.
+            )}
           </p>
           {dirty ? (
             <p className="text-caption text-fg-warning">
@@ -440,7 +427,7 @@ export function NoticeEditor({
           id="notice-withdraw-confirm"
           variant="confirm"
           title="공지 내리기"
-          description="회원 화면에서 30초 안에 사라지고, 내린 공지는 다시 게시할 수 없습니다. 다시 알려야 하면 새 공지로 올립니다."
+          description="회원 화면에서 사라지고, 내린 공지는 다시 게시할 수 없습니다. 다시 알려야 하면 새 공지로 올립니다."
           busy={pending}
           onClose={() => setConfirmation(null)}
           footer={

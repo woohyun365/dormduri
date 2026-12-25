@@ -23,14 +23,14 @@ type LookupKind = 'email' | 'nickname' | 'code-mail';
 const LOOKUP_KINDS: readonly { value: LookupKind; label: string; hint: string }[] = [
   {
     value: 'email',
-    label: '학교 email',
-    hint: '가입할 때 쓴 학교 email 전체입니다.',
+    label: '학교 이메일',
+    hint: '가입할 때 쓴 학교 이메일 전체입니다.',
   },
   { value: 'nickname', label: '닉네임', hint: '지금 쓰는 닉네임 전체입니다.' },
   {
     value: 'code-mail',
     label: '코드 메일 받은 주소',
-    hint: '회원이 아니어도 그 주소로 보낸 코드 메일을 봅니다. 복구 email도 여기서 찾습니다.',
+    hint: '회원이 아니어도 그 주소로 보낸 코드 메일을 봅니다. 복구 이메일도 여기서 찾습니다.',
   },
 ];
 
@@ -121,7 +121,7 @@ export function MemberSearchScreen({
 
   return (
     <>
-      <PageHeader title="회원 찾기" meta="회원 한 명의 계정과 기록을 찾아 봅니다." />
+      <PageHeader title="회원 찾기" />
       <Card id="member-lookup" title="찾기">
         <form
           key={formKey}
@@ -176,7 +176,7 @@ export function MemberSearchScreen({
             </SelectField>
           </div>
           <p className="text-caption text-fg-description">
-            값이 전부 같아야 찾습니다. 찾을 때마다 목적과 함께 감사 기록에 남습니다.
+            전체를 정확히 적으세요. 찾은 일은 감사 기록에 남습니다.
           </p>
           {lookupFailure ? (
             <Notice tone={lookupFailure.tone} role={lookupFailure.role}>

@@ -73,8 +73,7 @@ export function PrimaryWithdrawalSheet({
           <DetailRow label="재참여" value="같은 시즌 재참여 불가" />
         </dl>
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-(--knu-text-secondary)">
-          진행 중인 요청과 비매칭 대화는 철회 상태로 정리돼요. 이미 확정된 매칭이 있으면 사용자가
-          직접 철회할 수 없고 별도 안내가 필요해요.
+          진행 중인 요청과 대화가 끝나요. 매칭이 확정됐으면 철회할 수 없어요.
         </div>
       </div>
     </HomeResponsiveSheet>

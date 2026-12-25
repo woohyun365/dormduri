@@ -116,7 +116,7 @@ describe('matching request view model', () => {
       ],
     });
     expect(view.received[1]).toMatchObject({ note: null, score: null, detailEntryToken: null });
-    expect(view.received[1]?.scoreHiddenCopy).toContain('공개되지');
+    expect(view.received[1]?.scoreHiddenCopy).toBe('매칭 점수를 볼 수 없어요.');
   });
 
   it.each([

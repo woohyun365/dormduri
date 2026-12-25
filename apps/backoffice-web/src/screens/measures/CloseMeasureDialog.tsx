@@ -28,8 +28,7 @@ export function CloseMeasureDialog({
   const words = lifts
     ? {
         title: `${SANCTION_LABELS[measure.kind]} 취소`,
-        effect:
-          '기록은 지우지 않고 취소로 표시하며, 다음 조치를 제안할 때 세지 않습니다. 다른 조치가 남아 있으면 그 제한은 이어집니다.',
+        effect: '조치를 취소합니다. 다른 조치의 제한은 그대로입니다.',
         action: '조치 취소하기',
         busy: '취소하는 중',
       }
@@ -42,7 +41,7 @@ export function CloseMeasureDialog({
             }
           : {
               effect:
-                '가린 글을 다른 회원이 다시 볼 수 있게 합니다. 회원이 그동안 글을 고쳤으면 지금 글이 보입니다. 다른 조치가 가린 글은 그대로 가려 둡니다.',
+                '가린 글을 다시 보이게 합니다. 회원이 고쳤으면 고친 글이 보입니다. 다른 조치가 가린 글은 그대로입니다.',
               action: '글 되돌리기',
             }),
         busy: '되돌리는 중',
@@ -71,7 +70,7 @@ export function CloseMeasureDialog({
         <TextAreaField
           id="close-measure-reason"
           label="이유(필수)"
-          hint={`회원에게 보이지 않습니다. 회원의 개인정보는 쓰지 마세요.${lifts ? ' 취소하기 전에 passkey로 다시 확인합니다.' : ''}`}
+          hint="회원에게 보이지 않습니다. 회원의 개인정보는 쓰지 마세요."
           required
           disabled={pending}
           maxLength={500}

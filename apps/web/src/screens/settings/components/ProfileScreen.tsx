@@ -51,11 +51,7 @@ export function ProfileScreen({
               </ItemList>
             </section>
           ))}
-          <Callout
-            tone="info"
-            title={profileCopy.season.title}
-            detail={profileCopy.season.detail}
-          />
+          <Callout tone="info" title={profileCopy.season} />
         </>
       ) : (
         <LoadStatus phase={account.status} copy={profileCopy.load} onRetry={onRetry} />

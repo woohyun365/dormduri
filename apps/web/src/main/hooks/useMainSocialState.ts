@@ -61,7 +61,7 @@ export function useMainSocialState(showToast: (msg: string) => void, scopeKey?: 
   const handleReportUser = useCallback(
     (userId: string, _reason: ReportReason, _detail: string | null) => {
       if (reportedUserIds.has(userId)) {
-        showToast('이미 신고한 사용자예요');
+        showToast('이미 신고한 회원이에요');
         return;
       }
       setReportedUserIds((prev) => {

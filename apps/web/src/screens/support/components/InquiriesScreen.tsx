@@ -46,7 +46,6 @@ export function InquiriesScreen({
       back={{ href: servicePaths.support, label: inquiriesCopy.back }}
       palette={palette}
       title={inquiriesCopy.title}
-      description={inquiriesCopy.description}
       headerAction={
         <div className="w-full sm:w-auto">
           <Link href={serviceRoute(servicePaths.newInquiry)} className={`${primaryButton} px-6`}>

@@ -220,7 +220,7 @@ export function LegalVersionScreen({
     ['공지 시작(승인)', formatKstDetail(version.publishedAt)],
     ['철회', formatKstDetail(version.withdrawnAt)],
     ['자기 승인', version.selfApproved ? '예' : '아니요'],
-    ['내용 digest', shortId(version.contentDigest)],
+    ['내용 확인값', shortId(version.contentDigest)],
     ['판 표지', version.version],
   ];
 
@@ -313,7 +313,7 @@ export function LegalVersionScreen({
               id="legal-withdraw-reason"
               name="reason"
               label="철회 사유(선택)"
-              hint="사용자 개인정보는 쓰지 마세요. 요청 전에 passkey로 다시 확인합니다."
+              hint="사용자 개인정보는 쓰지 마세요."
               maxLength={500}
             />
             {withdrawFailure ? (

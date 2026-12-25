@@ -25,7 +25,7 @@ describe('HomeDashboard sign-up steps', () => {
       within(card()!)
         .getAllByRole('rowheader')
         .map((step) => step.textContent),
-    ).toEqual(['가입', 'email 인증', '첫 로그인']);
+    ).toEqual(['가입', '이메일 인증', '첫 로그인']);
     expect(within(card()!).getByRole('row', { name: /^첫 로그인/u })).toHaveTextContent(
       `첫 로그인${share(week.firstLoginCount, week.signedUpCount)}${share(month.firstLoginCount, month.signedUpCount)}`,
     );

@@ -73,7 +73,7 @@ export function RestrictedWithdrawalDialog({
           }}
         >
           <option value="ticket">로그인해서 보낸 문의</option>
-          <option value="email">학교 email</option>
+          <option value="email">학교 이메일</option>
         </SelectField>
         {ground === 'ticket' ? (
           <TextField
@@ -110,8 +110,7 @@ export function RestrictedWithdrawalDialog({
           onChange={(event) => setReason(event.target.value)}
         />
         <p className="text-caption text-fg-description">
-          실행하기 전에 passkey로 다시 확인합니다. 시즌에 등록했으면 등록을 먼저 철회하고, 진행 중인
-          매칭이 있으면 탈퇴하지 않습니다.
+          진행 중인 매칭이 있으면 탈퇴하지 않습니다.
         </p>
       </form>
       {failure ? (

@@ -19,7 +19,11 @@ export function NewPasswordFields({
   passwordRef,
   passwordConfirmRef,
 }: {
-  copy: Readonly<Record<'label' | 'placeholder' | 'confirmLabel' | 'confirmPlaceholder', string>>;
+  copy: Readonly<
+    Record<'label' | 'placeholder' | 'confirmLabel' | 'confirmPlaceholder', string>
+  > & {
+    readonly hint?: string;
+  };
   /** The account's address, which the password may not repeat. */
   email: string;
   values: Readonly<Record<NewPasswordField, string>>;
@@ -34,6 +38,7 @@ export function NewPasswordFields({
     <>
       <FormField
         label={copy.label}
+        hint={copy.hint}
         type="password"
         name="password"
         autoComplete="new-password"

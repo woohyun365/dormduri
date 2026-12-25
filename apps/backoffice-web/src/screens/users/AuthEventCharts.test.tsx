@@ -56,7 +56,7 @@ describe('AuthEventCharts', () => {
 
   it('says what counts as no account, and offers no daily table for a quiet period', () => {
     render(<AuthEventCharts daily={dailyQuiet} />);
-    expect(screen.getByText(/가입 전에 요청한 code/u)).toHaveTextContent('‘계정 없음’으로 셉니다.');
+    expect(screen.getByText(/가입 전에 요청한 코드/u)).toHaveTextContent('‘계정 없음’으로 셉니다.');
     expect(screen.queryByText('날짜별 표 보기')).toBeNull();
     expect(chart('로그인 실패')).toHaveTextContent('0건');
   });

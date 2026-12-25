@@ -43,6 +43,7 @@ export function Select<Value extends string>({
   sheetTitle,
   closeLabel,
   hint,
+  readHint,
   error,
   options,
   value,
@@ -56,6 +57,8 @@ export function Select<Value extends string>({
   sheetTitle: string;
   closeLabel: string;
   hint?: ReactNode;
+  /** What the list itself shows to the eye, said to a screen reader before the list opens. */
+  readHint?: string;
   error?: string;
   options: readonly Choice<Value>[];
   value: Value | null;
@@ -71,7 +74,11 @@ export function Select<Value extends string>({
   const [opened, setOpened] = useState<'sheet' | 'list' | null>(null);
   const [active, setActive] = useState(0);
   const picked = options.findIndex((option) => option.value === value);
-  const description = [error ? `${id}-error` : null, hint ? `${id}-hint` : null]
+  const description = [
+    error ? `${id}-error` : null,
+    hint ? `${id}-hint` : null,
+    readHint ? `${id}-read` : null,
+  ]
     .filter(Boolean)
     .join(' ');
 
@@ -157,6 +164,11 @@ export function Select<Value extends string>({
       {hint ? (
         <p id={`${id}-hint`} className="text-body-sm text-fg-muted">
           {hint}
+        </p>
+      ) : null}
+      {readHint ? (
+        <p id={`${id}-read`} className="sr-only">
+          {readHint}
         </p>
       ) : null}
       {opened === 'sheet' ? (

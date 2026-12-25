@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  COMPATIBILITY_PRIVACY_NOTE,
   compatibilityAxisLabel,
   compatibilityBucketLabel,
   compatibilityScoreLabel,
@@ -17,13 +16,6 @@ describe('compatibilityCopy', () => {
     expect(compatibilityBucketLabel('UNKNOWN')).toBe('정보 없음');
     expect(compatibilityScoreLabel(80)).toBe('80점');
     expect(compatibilityScoreLabel(null)).toBe('점수 없음');
-  });
-
-  it('privacy note는 raw/private key를 포함하지 않는다', () => {
-    const copy = COMPATIBILITY_PRIVACY_NOTE;
-
-    expect(copy).toBe('상세 적합도는 공개 가능한 생활패턴 축만 사용해요.');
-    expect(findCompatibilityPrivacyViolations(copy)).toEqual([]);
   });
 
   it('privacy helper는 hidden/raw debug key를 감지한다', () => {

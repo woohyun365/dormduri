@@ -23,7 +23,7 @@ export function SessionRecoveryScreen({
   const running = check === 'running';
   return (
     <AuthSplitFrame palette={palette}>
-      <FormColumn title={sessionRecoveryCopy.title} description={sessionRecoveryCopy.description}>
+      <FormColumn title={sessionRecoveryCopy.title}>
         <div className={formStack}>
           {check === 'failed-again' ? (
             <Callout tone="caution" role="alert" title={sessionRecoveryCopy.failedAgain} />

@@ -65,7 +65,7 @@ export function MemberRecords({
         <Card id="member-auth-events" title="인증 사건" flush>
           <RecordTable
             label="인증 사건 기록"
-            columns={['때(KST)', '사건', '정도', 'email 구분값']}
+            columns={['때(KST)', '사건', '정도', '이메일 구분값']}
             rows={authEvents.items.map((event) => ({
               key: event.id,
               cells: [
@@ -85,7 +85,7 @@ export function MemberRecords({
       {tab === 'code-mail' && codeMail ? (
         <CodeMailRecords
           codeMail={codeMail}
-          note="학교 email로 보낸 코드만 보입니다. 복구 email 확인과 이메일 찾기 코드는 회원 찾기에서 그 주소로 조회하세요."
+          note="학교 이메일로 보낸 코드만 보입니다. 복구 이메일 확인과 이메일 찾기 코드는 회원 찾기에서 그 주소로 조회하세요."
         />
       ) : null}
       {measuresOpened ? (

@@ -194,7 +194,7 @@ export function SecurityScreen({
 
         <Card
           id="security-recovery-codes"
-          title="복구 code"
+          title="복구 코드"
           action={
             <StatusBadge meaning={recoveryCodesRemaining === 0 ? 'warning' : 'info'}>
               {recoveryCodesRemaining}개
@@ -204,7 +204,7 @@ export function SecurityScreen({
           {codes ? <RecoveryCodeList codes={codes} /> : null}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-body text-fg-description">
-              남은 복구 code {recoveryCodesRemaining}개
+              남은 복구 코드 {recoveryCodesRemaining}개
             </p>
             <Button
               tone="secondary"
@@ -213,7 +213,7 @@ export function SecurityScreen({
               onClick={() => void reissueRecoveryCodes()}
             >
               <Icon name="refresh" className="size-4 shrink-0" />
-              복구 code 새로 발급(이전 code는 쓸 수 없게 됨)
+              복구 코드 새로 발급(이전 코드는 쓸 수 없게 됨)
             </Button>
           </div>
         </Card>

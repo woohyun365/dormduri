@@ -55,7 +55,7 @@ export function NewMeasureDrawer({
       description={
         replaced
           ? '지금 조치를 끝내고 새 조치를 둡니다. 회원에게 새 조치의 알림이 갑니다.'
-          : '신고가 없어도 운영자가 확인한 근거가 있으면 조치할 수 있습니다. 회원에게는 조치와 사유 분류만 알립니다.'
+          : '회원에게는 조치와 사유 분류만 알립니다.'
       }
       busy={pending}
       onClose={onClose}
@@ -99,9 +99,6 @@ export function NewMeasureDrawer({
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
-        <p className="text-caption text-fg-description">
-          이용 정지와 영구 정지, 조치를 바꾸는 일은 passkey로 다시 확인합니다.
-        </p>
       </form>
       {failure ? (
         <Notice tone={failure.tone} role={failure.role} focusRef={showFailure}>

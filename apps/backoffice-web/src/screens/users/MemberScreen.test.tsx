@@ -110,9 +110,6 @@ describe('MemberScreen', () => {
       .mockResolvedValueOnce(respond(200, {}))
       .mockResolvedValueOnce(respond(200, { kind: 'BIRTH_YEAR' }));
     show();
-    expect(screen.getByRole('region', { name: '푸른고래' })).toHaveTextContent(
-      '회원에게 알림이 가지 않으니, 연 뒤 문의 답변으로 알려 주세요.',
-    );
     await userEvent.click(screen.getByRole('button', GRANT));
     const dialog = screen.getByRole('alertdialog', GRANT);
     await userEvent.selectOptions(within(dialog).getByLabelText('무엇을 고치게 할지'), '출생 연도');
@@ -164,7 +161,7 @@ describe('MemberScreen', () => {
     const review = screen.getByRole('region', { name: '닉네임 검토' });
     // The review can be older than the nickname, so the screen does not say the word list found this one.
     expect(review).toHaveTextContent('지금 닉네임: 푸른고래');
-    expect(review).toHaveTextContent('그 뒤 회원이 닉네임을 바꿨을 수 있습니다.');
+    expect(review).toHaveTextContent('닉네임이 금칙어에 걸려 검토에 올랐습니다.');
     await userEvent.click(within(review).getByRole('button', { name: '문제 없음으로 닫기' }));
     expect(await within(review).findByRole('alert')).toBeInTheDocument();
     // Refused because it changed: the list the browser kept is old as well.
@@ -244,7 +241,7 @@ describe('MemberScreen', () => {
     await userEvent.keyboard('{ArrowRight}');
     expect(tab('코드 메일')).toHaveFocus();
     expect(screen.getByRole('tabpanel', { name: '코드 메일' })).toHaveTextContent(
-      '학교 email로 보낸 코드만 보입니다.',
+      '학교 이메일로 보낸 코드만 보입니다.',
     );
     await userEvent.keyboard('{End}');
     expect(screen.getByRole('tabpanel', { name: '변경 이력' })).toHaveTextContent('작은고래');

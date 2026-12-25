@@ -277,7 +277,7 @@ export function SectionsEditor({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <ol aria-label="본문 section" className="flex flex-col gap-4">
+      <ol aria-label="본문 부분" className="flex flex-col gap-4">
         {sections.map(({ key, section }, index) => {
           const number = index + 1;
           const legendId = `${key}-legend`;

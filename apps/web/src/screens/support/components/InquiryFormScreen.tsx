@@ -118,9 +118,7 @@ export function InquiryFormScreen({
           ? `${copy.appealDescription.measure} ${copy.appealOnce}`
           : about
             ? copy.appealDescription[about]
-            : restricted
-              ? copy.restrictedDescription
-              : copy.description
+            : undefined
       }
     >
       <form

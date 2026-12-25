@@ -81,14 +81,14 @@ describe('renderAuthMail', () => {
       '[돔두리] 비밀번호 변경 인증 코드',
       '비밀번호 변경 인증 코드',
       '돔두리 비밀번호 변경 인증 코드입니다.',
-      '본인이 요청하지 않았다면 다른 사람이 계정에 로그인했을 수 있어요. 로그인한 기기를 확인하고 비밀번호를 바꿔 주세요.',
+      '본인이 요청하지 않았다면 다른 사람이 계정에 로그인했을 수 있습니다. 로그인한 기기를 확인하고 비밀번호를 바꿔 주세요.',
     ],
     [
       'RECOVERY_EMAIL_VERIFICATION',
       '[돔두리] 복구 이메일 인증 코드',
       '복구 이메일 인증 코드',
       '돔두리 복구 이메일 인증 코드입니다.',
-      '본인이 요청하지 않았다면 이 메일을 무시해 주세요. 코드를 입력하지 않으면 이 주소는 등록되지 않아요.',
+      '본인이 요청하지 않았다면 이 메일을 무시해 주세요. 코드를 입력하지 않으면 이 주소는 등록되지 않습니다.',
     ],
     [
       'FIND_EMAIL_VERIFICATION',
@@ -142,10 +142,10 @@ describe('renderAuthMail', () => {
   it('password changed notice carries no code block and asks for a report', () => {
     const mail = renderAuthMail({ kind: 'PASSWORD_CHANGED' });
 
-    expect(mail.subject).toBe('[돔두리] 비밀번호가 변경되었어요');
+    expect(mail.subject).toBe('[돔두리] 비밀번호가 변경되었습니다');
     expect(mail.html).not.toContain('인증 코드');
     expect(mail.text).not.toContain('인증 코드');
-    expect(mail.text).toContain('본인이 변경하지 않았다면 서비스의 문의하기를 통해 알려 주세요.');
+    expect(mail.text).toContain('본인이 변경하지 않았다면 고객센터로 알려 주세요.');
   });
 
   it('revision notice has the confirmed words and exactly one link to the version page', () => {

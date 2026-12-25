@@ -40,7 +40,7 @@ export function PasswordResetScreen() {
     if (!result.ok) {
       setError(
         result.code === 'authentication_failed'
-          ? '재설정 code가 맞지 않거나 이미 쓰였거나 만료됐습니다.'
+          ? '재설정 코드가 맞지 않거나 이미 쓰였거나 만료됐습니다.'
           : errorMessage(result.code),
       );
       return;
@@ -65,8 +65,8 @@ export function PasswordResetScreen() {
           <TextField
             id="password-reset-code"
             name="code"
-            label="재설정 code"
-            hint="owner에게 받은 1회용 code입니다. 발급 뒤 15분 안에 한 번만 쓸 수 있습니다."
+            label="재설정 코드"
+            hint="owner에게 받은 1회용 코드입니다. 발급 뒤 15분 안에 한 번만 쓸 수 있습니다."
             autoComplete="off"
             required
           />

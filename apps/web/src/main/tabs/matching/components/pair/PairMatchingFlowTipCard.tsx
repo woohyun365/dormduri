@@ -301,7 +301,7 @@ function SeasonMatchingActiveGuide() {
         </ol>
       </div>
 
-      <RuleList label="Season Matching 확정 후 핵심 안내">
+      <RuleList label="매칭이 확정되면">
         <RuleItem icon={<MessageCircle className="h-3.5 w-3.5" aria-hidden />}>
           상대와 채팅하며 호실 선택을 준비
         </RuleItem>

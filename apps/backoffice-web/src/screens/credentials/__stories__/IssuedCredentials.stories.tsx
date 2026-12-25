@@ -21,7 +21,7 @@ type Story = StoryObj<typeof meta>;
 
 export const RecoveryCodes: Story = {
   render: () => (
-    <Card id="story-recovery-codes" title="복구 code">
+    <Card id="story-recovery-codes" title="복구 코드">
       <RecoveryCodeList codes={recoveryCodes} />
     </Card>
   ),

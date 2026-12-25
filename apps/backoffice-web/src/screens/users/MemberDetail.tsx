@@ -201,7 +201,7 @@ export function MemberDetail({
             ]}
           />
           <p className="text-body text-fg-description">
-            탈퇴한 회원이라 email·닉네임·기록을 보이지 않습니다. 조치 기록은 종류·상태·시각만 볼 수
+            탈퇴한 회원이라 이메일·닉네임·기록을 보이지 않습니다. 조치 기록은 종류·상태·시각만 볼 수
             있습니다.
           </p>
           {measuresOpened ? null : (
@@ -254,8 +254,7 @@ export function MemberDetail({
           {reviewClosed ? null : (
             <>
               <p className="text-caption text-fg-description">
-                금칙어 사전에 걸려 검토에 올랐고, 그 뒤 회원이 닉네임을 바꿨을 수 있습니다. 지금
-                닉네임에 문제가 없으면 닫으세요. 이 화면을 연 뒤 바뀌었으면 닫히지 않습니다.
+                닉네임이 금칙어에 걸려 검토에 올랐습니다. 지금 닉네임에 문제가 없으면 닫으세요.
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -286,8 +285,8 @@ export function MemberDetail({
           <Rows
             rows={[
               ['회원 id', user.id],
-              ['학교 email', user.email ? <EmailText key="email" address={user.email} /> : '—'],
-              ['email 인증', time(user.emailVerifiedAt)],
+              ['학교 이메일', user.email ? <EmailText key="email" address={user.email} /> : '—'],
+              ['이메일 인증', time(user.emailVerifiedAt)],
               ['가입', time(user.createdAt)],
               ...(account.status === 'SUSPENDED'
                 ? [
@@ -315,10 +314,6 @@ export function MemberDetail({
               >
                 학업 변경 기회 열기
               </Button>
-              <p className="text-caption text-fg-description">
-                회원이 단과대나 출생 연도를 한 번 고칠 수 있게 합니다. 회원에게 알림이 가지 않으니,
-                연 뒤 문의 답변으로 알려 주세요.
-              </p>
             </div>
           ) : null}
         </Card>

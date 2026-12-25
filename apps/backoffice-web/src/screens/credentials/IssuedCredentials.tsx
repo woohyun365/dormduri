@@ -17,11 +17,11 @@ export function RecoveryCodeList({ codes }: { readonly codes: readonly string[] 
   return (
     <div className="flex flex-col gap-2">
       <p className="text-body text-fg-description">
-        복구 code {codes.length}개입니다. 한 번씩만 쓸 수 있고 이 화면을 떠나면 다시 볼 수 없습니다.
+        복구 코드 {codes.length}개입니다. 한 번씩만 쓸 수 있고 이 화면을 떠나면 다시 볼 수 없습니다.
         오프라인에 보관하세요.
       </p>
       <ol
-        aria-label="복구 code"
+        aria-label="복구 코드"
         className="grid grid-cols-2 gap-2 font-code text-body text-fg-neutral"
       >
         {codes.map((code) => (
@@ -114,7 +114,7 @@ export function TotpEnrollment({
         <TextField
           id="totp-confirm-code"
           name="code"
-          label="인증 앱의 6자리 code"
+          label="인증 앱의 6자리 코드"
           inputMode="numeric"
           autoComplete="one-time-code"
           pattern="[0-9]{6}"

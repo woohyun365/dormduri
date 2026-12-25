@@ -104,12 +104,7 @@ export function DevicesScreen({
             ) : null}
           </div>
         ) : list.status === 'loading' ? (
-          <Callout
-            tone="info"
-            role="status"
-            title={copy.loading.title}
-            detail={copy.loading.detail}
-          />
+          <Callout tone="info" role="status" title={copy.loading.title} />
         ) : (
           <div className={formStack}>
             <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>

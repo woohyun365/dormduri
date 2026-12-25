@@ -71,7 +71,7 @@ export function CodeMailRecords({
       </Card>
       <div className="flex flex-col gap-1 text-caption text-fg-description">
         {note ? <p>{note}</p> : null}
-        <p>제한에 걸려 거절된 요청은 기록에 없고 요청 제한 표에만 반영됩니다.</p>
+        <p>거절된 요청은 요청 제한 표에서 보세요.</p>
       </div>
     </>
   );

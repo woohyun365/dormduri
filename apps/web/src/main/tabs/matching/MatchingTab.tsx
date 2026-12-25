@@ -484,10 +484,7 @@ export function MatchingTabView({
     );
   } else if (consistency?.kind === 'mismatch') {
     currentContent = (
-      <MatchingTabError
-        message="홈과 매칭의 시즌 정보가 달라 최신 상태를 다시 확인해야 해요."
-        onRetry={onRetry}
-      />
+      <MatchingTabError message="최신 정보로 다시 불러와 주세요." onRetry={onRetry} />
     );
   } else {
     const commands: MatchingRequestCommands =

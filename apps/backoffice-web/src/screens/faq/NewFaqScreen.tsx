@@ -50,7 +50,6 @@ export function NewFaqScreen() {
     <>
       <PageHeader
         title="새 FAQ"
-        meta="저장하면 초안이 되고, 게시하기 전에는 회원에게 보이지 않습니다."
         actions={
           <Button disabled={pending || created} onClick={() => void save()}>
             초안 저장

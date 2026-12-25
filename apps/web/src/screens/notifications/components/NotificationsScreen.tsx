@@ -102,7 +102,6 @@ export function NotificationsScreen({
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
       title={notificationCopy.title}
-      description={notificationCopy.description}
       headerAction={
         listed ? (
           <button
@@ -165,13 +164,7 @@ function ListPanel({ list, ...reading }: { list: InboxList } & RowReading) {
     return <LoadStatus phase={read.status} copy={notificationCopy.load} onRetry={onRetry} />;
   }
   if (read.value.rows.length === 0) {
-    return (
-      <EmptyState
-        icon={BellOff}
-        title={notificationCopy.emptyUnread.title}
-        description={notificationCopy.emptyUnread.detail}
-      />
-    );
+    return <EmptyState icon={BellOff} title={notificationCopy.emptyUnread.title} />;
   }
   return <Pages page={read.value} more={more} onMore={onMore} {...reading} />;
 }

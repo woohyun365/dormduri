@@ -75,7 +75,7 @@ export function DeleteAccountScreen({
 
   return (
     <AccountFrame palette={palette} back menu={<AccountMenu current="delete" />}>
-      <FormColumn title={copy.title} description={copy.description}>
+      <FormColumn title={copy.title}>
         <form
           method="post"
           noValidate
@@ -119,7 +119,6 @@ export function DeleteAccountScreen({
             type="password"
             name="password"
             autoComplete="current-password"
-            hint={copy.passwordHint}
             value={password}
             onChange={onChange}
             error={error}

@@ -24,8 +24,7 @@ const ENDED_NOTICES = {
   idle: '15분 동안 활동이 없어 접속이 끝났습니다. 다시 로그인하세요.',
   expired:
     '접속이 끝났습니다(15분 동안 활동이 없었거나 로그인한 지 8시간이 지났습니다). 다시 로그인하세요.',
-  unconfirmed:
-    '이 browser의 접속 정보는 지웠지만 백오피스 API가 로그아웃을 확인하지 못했습니다. 서버 쪽 접속은 15분 동안 활동이 없으면 끝납니다.',
+  unconfirmed: '로그아웃을 확인하지 못했습니다. 15분 안에 접속이 끝납니다.',
   // The API answers a session another operator, a deactivation or another window ended as "no session" and does not
   // say which, so the notice does not either (README §4).
   closed:
@@ -165,14 +164,13 @@ export function LoginScreen({
             다음
           </Button>
           <TextLink href="/password-reset" className="self-start text-body">
-            재설정 code로 비밀번호 바꾸기
+            재설정 코드로 비밀번호 바꾸기
           </TextLink>
         </form>
       ) : null}
 
       {step.kind === 'second-factor' ? (
         <div className="flex flex-col gap-4">
-          <p className="text-body text-fg-description">등록한 passkey로 로그인을 마칩니다.</p>
           <Button
             disabled={pending}
             onClick={() => void loginWithPasskey(step.challenge)}
@@ -194,7 +192,7 @@ export function LoginScreen({
                       setStep({ kind: 'recovery', challenge: step.challenge, method: 'totp' })
                     }
                   >
-                    TOTP code로 복구 로그인
+                    TOTP 코드로 복구 로그인
                   </Button>
                 ) : null}
                 {step.challenge.recovery.recoveryCode ? (
@@ -209,7 +207,7 @@ export function LoginScreen({
                       })
                     }
                   >
-                    복구 code로 복구 로그인
+                    복구 코드로 복구 로그인
                   </Button>
                 ) : null}
               </div>
@@ -228,7 +226,7 @@ export function LoginScreen({
             <TextField
               id="login-totp"
               name="code"
-              label="TOTP code(6자리)"
+              label="TOTP 코드(6자리)"
               inputMode="numeric"
               autoComplete="one-time-code"
               pattern="[0-9]{6}"
@@ -238,8 +236,8 @@ export function LoginScreen({
             <TextField
               id="login-recovery-code"
               name="code"
-              label="복구 code"
-              hint="XXXXX-XXXXX 형식입니다. 한 번 쓴 code는 다시 쓸 수 없습니다."
+              label="복구 코드"
+              hint="XXXXX-XXXXX 형식입니다. 한 번 쓴 코드는 다시 쓸 수 없습니다."
               autoComplete="off"
               required
             />

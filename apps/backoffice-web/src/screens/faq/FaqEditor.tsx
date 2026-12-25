@@ -121,7 +121,7 @@ export function FaqEditor({
     setMessage(
       success(
         published
-          ? 'FAQ를 고쳤습니다. 회원 화면에는 30초 안에 바뀝니다.'
+          ? 'FAQ를 고쳤습니다.'
           : '초안을 저장했습니다. 게시하기 전에는 회원에게 보이지 않습니다.',
       ),
     );
@@ -146,13 +146,7 @@ export function FaqEditor({
     setConfirming(false);
     focusResult.current = true;
     take(result.data.article, form);
-    setMessage(
-      success(
-        next
-          ? 'FAQ를 게시했습니다. 회원 화면에는 30초 안에 보입니다.'
-          : 'FAQ를 내렸습니다. 회원 화면에서는 30초 안에 사라지고, 다시 초안이 됐습니다.',
-      ),
-    );
+    setMessage(success(next ? 'FAQ를 게시했습니다.' : 'FAQ를 내렸습니다. 다시 초안이 됐습니다.'));
   }
 
   function ask() {
@@ -205,10 +199,7 @@ export function FaqEditor({
         </dl>
         {published && canPublish ? (
           <>
-            <p className="text-caption text-fg-muted">
-              고치면 바로 공개된 내용이 바뀌고, 회원 화면에는 길어야 30초 늦게 반영됩니다. 고치거나
-              내리기 전에 passkey로 다시 확인합니다.
-            </p>
+            <p className="text-caption text-fg-muted">고치면 바로 공개된 내용이 바뀝니다.</p>
             {dirty ? (
               <p className="text-caption text-fg-warning">
                 저장하지 않은 변경이 있습니다. 저장하거나 되돌린 뒤 내리세요.
@@ -233,10 +224,7 @@ export function FaqEditor({
       </fieldset>
       {!published && canPublish ? (
         <Card id="faq-publish" title="게시">
-          <p className="text-body text-fg-description">
-            게시하면 바로 모든 사람에게 공개되고, 회원 화면에는 30초 안에 보입니다. 게시 전에
-            passkey로 다시 확인합니다.
-          </p>
+          <p className="text-body text-fg-description">게시하면 바로 모든 사람에게 공개됩니다.</p>
           {dirty ? (
             <p className="text-caption text-fg-warning">
               저장하지 않은 변경이 있습니다. 저장한 뒤 게시하세요.
@@ -261,7 +249,7 @@ export function FaqEditor({
           title={published ? 'FAQ 내리기' : 'FAQ 게시'}
           description={
             published
-              ? '고객센터와 랜딩에서 30초 안에 사라집니다. 내린 FAQ는 초안으로 돌아가고, 고쳐서 다시 게시할 수 있습니다.'
+              ? '고객센터와 랜딩에서 사라집니다. 내린 FAQ는 초안으로 돌아가고, 고쳐서 다시 게시할 수 있습니다.'
               : '로그인하지 않은 사람도 볼 수 있게 공개합니다. 게시한 뒤에도 고치거나 내릴 수 있습니다.'
           }
           busy={pending}

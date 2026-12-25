@@ -36,8 +36,7 @@ export function OpenDialog({
       }
     >
       <p className="text-body text-fg-description">
-        대상: {targetSummary(request)}. 열람은 감사 기록에 남고, 열기 전에 passkey로 다시
-        확인합니다.
+        대상: {targetSummary(request)}. 열람은 감사 기록에 남습니다.
       </p>
       {sessionOver ? (
         <Notice tone="warning" role="status">

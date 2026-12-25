@@ -11,7 +11,7 @@ export const loginCopy = {
   emailLabel: '이메일',
   emailPlaceholder: 'example@kangwon.ac.kr',
   passwordLabel: '비밀번호',
-  passwordPlaceholder: '비밀번호를 입력해주세요',
+  passwordPlaceholder: '비밀번호를 입력해 주세요',
   keepSignedIn: '로그인 유지(최대 7일)',
   keepSignedInHint: '개인 기기에서만 권장해요',
   submit: '로그인',
@@ -24,7 +24,7 @@ export const loginCopy = {
   throttledSubmit: '로그인 제한 중',
   remaining: requestCopy.remaining,
   // The address is not a mail address at all; whether it is a member's is the service's answer (invalidCredentials).
-  emailFormat: '이메일 주소를 정확히 입력해주세요.',
+  emailFormat: '이메일 주소를 정확히 입력해 주세요.',
   invalidCredentials: '이메일 또는 비밀번호를 확인해 주세요.',
   locked: '반복된 로그인 실패로 계정이 잠겼어요.',
   throttled: '로그인 요청이 반복되어 로그인이 제한됐어요.',
@@ -35,7 +35,7 @@ export const loginCopy = {
   // A suspended or banned account refused after the right password (AU-R40): only an API without the restricted session
   // answers so, as any other lets the member in to the restriction's page. One line and the inquiry address, which is
   // text, not a link.
-  restricted: '이용이 정지된 계정이에요.',
+  restricted: '이용이 정지된 계정입니다.',
   restrictedInquiry: `문의는 ${serviceInquiryAddress}로 보내 주세요.`,
   network: requestCopy.network,
   server: '로그인에 실패했어요. 잠시 후 다시 시도해 주세요.',
