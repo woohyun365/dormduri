@@ -63,6 +63,17 @@ export const Banned: Story = { name: '영구 정지', args: ready(restrictedBann
 export const AppealReviewing: Story = { name: '이의 검토 중', args: appealed('reviewing') };
 export const AppealAsked: Story = { name: '이의 답변 필요', args: appealed('asked') };
 export const AppealReviewed: Story = { name: '이의 검토 마침', args: appealed('reviewed') };
+export const AppealUpheld: Story = {
+  name: '이의 결과 · 유지',
+  args: ready({
+    ...restrictedSuspended,
+    appeal: { inquiryId: 'q5', sentAt: '12월 18일', state: 'reviewed', decision: 'UPHELD' },
+  }),
+};
+export const FromAppeal: Story = {
+  name: '이의로 변경된 정지',
+  args: ready({ ...restrictedSuspended, fromAppeal: true }),
+};
 export const WithOthers: Story = {
   name: '함께 진행 중인 조치',
   args: ready({ ...restrictedSuspended, others: restrictedOthers }),

@@ -2,6 +2,7 @@ import type { AccountRestriction } from '@repo/account-contract';
 import type {
   EnforcementNotice,
   EnforcementNoticeDetail,
+  MemberAppealDecision,
   MemberAppealTicketStatus,
 } from '@repo/safety-contract';
 import { formatDay, formatMoment } from '../../ui/model/seoulTime';
@@ -32,7 +33,11 @@ export type Restriction = RestrictionSummary & {
     readonly inquiryId: string;
     readonly sentAt: string;
     readonly state: RestrictionAppealState;
+    /** What the operators decided on it; only a decided appeal has it. */
+    readonly decision?: MemberAppealDecision['outcome'];
   } | null;
+  /** It came from the decision on an appeal, so it takes none (IE-R9). */
+  readonly fromAppeal?: true;
   /** The other measures in force. */
   readonly others: readonly MeasureRow[];
 };
@@ -93,7 +98,9 @@ export function toRestriction(
       inquiryId: appeal.id,
       sentAt: formatDay(appeal.submittedAt, now),
       state: appealStates[appeal.status],
+      ...(appeal.appealDecision ? { decision: appeal.appealDecision.outcome } : {}),
     },
+    ...(notice.fromAppealDecision ? { fromAppeal: true as const } : {}),
     others: others.filter(({ id }) => id !== notice.id).map((other) => toMeasureRow(other, now)),
   };
 }

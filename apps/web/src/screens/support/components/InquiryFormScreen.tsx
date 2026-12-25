@@ -195,7 +195,6 @@ export function InquiryFormScreen({
         />
         <Checkbox
           label={copy.emailConsent}
-          hint={restricted ? copy.restrictedEmailConsentHint : copy.emailConsentHint}
           checked={values.emailReplyConsent}
           onChange={(checked) => change({ emailReplyConsent: checked })}
         />

@@ -30,6 +30,7 @@ const kindIcons: Record<NotificationRowKind, LucideIcon> = {
   SUPPORT_TICKET_CREATED: LifeBuoy,
   SUPPORT_TICKET_REPLIED: LifeBuoy,
   SUPPORT_TICKET_RESOLVED: LifeBuoy,
+  SUPPORT_APPEAL_RESOLVED: LifeBuoy,
   REPORT_RECEIVED: ShieldAlert,
   REPORT_RESOLVED: ShieldAlert,
   ENFORCEMENT_APPLIED: ShieldAlert,

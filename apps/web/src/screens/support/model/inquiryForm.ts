@@ -1,5 +1,6 @@
 import {
   SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE,
+  SUPPORT_APPEAL_DECISION_FINAL_CODE,
   supportAppealCategorySchema,
   supportTicketCategorySchema,
   supportTicketRateLimitErrorSchema,
@@ -95,6 +96,7 @@ export type InquiryFailure =
   | { readonly kind: 'limited'; readonly retryAt: string }
   | { readonly kind: 'relatedMissing' }
   | { readonly kind: 'alreadyAppealed' }
+  | { readonly kind: 'appealFinal' }
   | { readonly kind: 'failed' }
   | { readonly kind: 'network' };
 
@@ -107,6 +109,8 @@ export function mapInquiryRefusal(refusal: Refusal): InquiryFailure {
       return { kind: 'relatedMissing' };
     case SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE:
       return { kind: 'alreadyAppealed' };
+    case SUPPORT_APPEAL_DECISION_FINAL_CODE:
+      return { kind: 'appealFinal' };
     default:
       return { kind: 'failed' };
   }

@@ -1,5 +1,6 @@
 import type {
   SupportAppealCategory,
+  SupportAppealOutcome,
   SupportTicketCategory,
   SupportTicketStatus,
 } from '@repo/shared/support';
@@ -74,8 +75,6 @@ export const inquiriesCopy = {
   load: loadCopy('내 문의를'),
 } as const;
 
-const keptText = '적은 내용은 그대로 있어요.';
-
 // Writing an inquiry (/support/inquiries/new) and an appeal (the same form with the record it is about, OUX-Q3).
 export const inquiryFormCopy = {
   title: '문의하기',
@@ -102,11 +101,11 @@ export const inquiryFormCopy = {
   related: {
     measure: {
       label: '이의 신청할 조치',
-      detail: '보고 있던 조치에 대한 이의로 함께 보내요.',
+      detail: '보고 있던 조치',
     },
     report: {
       label: '이의 신청할 신고 결과',
-      detail: '보고 있던 신고의 처리 결과에 대한 이의로 함께 보내요.',
+      detail: '보고 있던 신고의 처리 결과',
     },
   },
   subject: '제목',
@@ -117,32 +116,32 @@ export const inquiryFormCopy = {
   bodyMissing: '내용을 적어 주세요.',
   bodyPlaceholder: '언제, 어떤 화면에서, 무엇이 있었는지 적어 주시면 더 빨리 확인할 수 있어요.',
   emailConsent: '답변이 오면 학교 이메일로도 알려 주세요',
-  emailConsentHint: '알림함에는 언제나 알려 드려요.',
-  restrictedEmailConsentHint:
-    '정지된 동안에는 알림함을 열 수 없어요. 답변은 정지 안내에서도 볼 수 있어요.',
   submit: '문의 보내기',
   appealSubmit: '이의 신청 보내기',
   submitting: '보내는 중',
   failed: {
     title: '문의를 보내지 못했어요',
-    detail: `${keptText} 잠시 후 다시 보내 주세요.`,
+    detail: '잠시 후 다시 보내 주세요.',
   },
   network: {
     title: '문의를 보내지 못했어요',
-    detail: `${keptText} 네트워크를 확인한 뒤 다시 보내 주세요.`,
+    detail: '네트워크를 확인한 뒤 다시 보내 주세요.',
   },
   relatedMissing: {
     title: '이의 신청할 대상을 찾지 못했어요',
-    detail: `대상이 없어졌거나 내 계정의 기록이 아니에요. ${keptText} 고객센터에서 새 문의로 남겨 주세요.`,
+    detail: '고객센터에서 새 문의로 남겨 주세요.',
   },
   alreadyAppealed: {
     title: '이미 이의를 신청한 조치예요',
-    detail: `이의 신청은 조치마다 한 번만 할 수 있어요. ${keptText} 보낸 이의 신청은 내 문의에서 볼 수 있어요.`,
+    detail: '보낸 이의 신청은 내 문의에서 볼 수 있어요.',
+  },
+  appealFinal: {
+    title: '이의 신청 결과로 변경된 조치라 이의를 신청할 수 없습니다',
+    detail: '보낸 이의 신청은 내 문의에서 볼 수 있습니다.',
   },
   limited: {
     title: '지금은 문의를 더 보낼 수 없어요',
-    detail: (when: string) =>
-      `짧은 시간에 여러 문의를 남기셨어요. ${when}부터 다시 보낼 수 있어요. ${keptText}`,
+    detail: (when: string) => `${when}부터 다시 보낼 수 있어요.`,
   },
 } as const;
 
@@ -186,7 +185,11 @@ export const inquiryDetailCopy = {
   replySending: '보내는 중',
   replyFailed: {
     title: '답글을 보내지 못했어요',
-    detail: `${keptText} 잠시 후 다시 보내 주세요.`,
+    detail: '잠시 후 다시 보내 주세요.',
+  },
+  replyLimited: {
+    title: '지금은 답글을 더 보낼 수 없어요',
+    detail: (when: string) => `${when}부터 다시 보낼 수 있어요.`,
   },
   mail: {
     title: '답변을 메일로도 받기',
@@ -202,6 +205,26 @@ export const inquiryDetailCopy = {
     action: '내 문의 보기',
   },
   created: (when: string) => `${when} 접수`,
+} as const;
+
+// What the operators decided on an appeal against a measure, on the measure's page, the restriction's page and the
+// appeal's own thread. The answer itself is in the thread. It bears on the member's rights, so it speaks formally
+// (fe.ds.copy-style).
+export const appealDecisionCopy = {
+  badge: '검토 마침',
+  title: {
+    UPHELD: '검토 결과, 조치가 유지됩니다',
+    REVOKED: '검토 결과, 조치를 취소했습니다',
+    CHANGED: '검토 결과, 조치를 변경했습니다',
+  } satisfies Record<SupportAppealOutcome, string>,
+  answer: '자세한 답변은 보낸 이의 신청에서 확인해 주세요.',
+  after: {
+    UPHELD: '이 조치에는 이의를 더 신청할 수 없습니다.',
+    REVOKED: null,
+    CHANGED: '바뀐 조치에는 이의를 신청할 수 없습니다.',
+  } satisfies Record<SupportAppealOutcome, string | null>,
+  /** On a measure that came from such a decision, in the place of the way to appeal. */
+  takesNone: '이의 신청 결과로 변경된 조치라 이의를 신청할 수 없습니다.',
 } as const;
 
 export const supportCategoryLabels: Record<SupportTicketCategory, string> = {

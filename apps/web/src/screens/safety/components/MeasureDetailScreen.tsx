@@ -95,6 +95,7 @@ function Parts({ measure }: { measure: MeasureDetail }) {
       {measure.closure && !measure.appeal ? null : (
         <AppealPart
           appeal={measure.appeal}
+          takesNone={measure.fromAppeal}
           hint={copy.appeal.hint}
           action={copy.appeal.action}
           href={appealPath(measure.id, measureAppealKind(measure.action))}

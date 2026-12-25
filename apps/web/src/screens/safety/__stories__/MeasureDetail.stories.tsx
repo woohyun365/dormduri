@@ -53,6 +53,24 @@ export const Restored: Story = {
   name: '가린 글 되돌림',
   args: { measure: ready(measureRestored) },
 };
+const decided = (outcome: 'UPHELD' | 'REVOKED' | 'CHANGED') =>
+  ({ inquiryId: 'q8', status: 'CLOSED', sentAt: '12월 11일', decision: outcome }) as const;
+export const AppealUpheld: Story = {
+  name: '이의 결과 · 유지',
+  args: { measure: ready({ ...measureActive, appeal: decided('UPHELD') }) },
+};
+export const AppealRevoked: Story = {
+  name: '이의 결과 · 취소',
+  args: { measure: ready({ ...measureRevoked, appeal: decided('REVOKED') }) },
+};
+export const AppealChanged: Story = {
+  name: '이의 결과 · 변경',
+  args: { measure: ready({ ...measureReplaced, appeal: decided('CHANGED') }) },
+};
+export const FromAppeal: Story = {
+  name: '이의로 변경된 조치',
+  args: { measure: ready({ ...measureActive, fromAppeal: true }) },
+};
 export const Missing: Story = { name: '찾을 수 없음', args: { measure: { status: 'missing' } } };
 export const Loading: Story = { name: '불러오는 중', args: { measure: { status: 'loading' } } };
 export const Slow: Story = { name: '느린 연결', args: { measure: { status: 'slow' } } };

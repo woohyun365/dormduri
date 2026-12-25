@@ -18,6 +18,7 @@ import {
   toCreateRequest,
 } from './inquiryForm';
 import { toInquiryDetail, toInquiryRows } from './supportAnswers';
+import { appealDecisionCopy, inquiryFormCopy } from './supportCopy';
 import { formatDay, formatDayAndTime, formatSince, formatWaitEnd } from './supportTime';
 
 const queryOf = (path: string): AddressQuery =>
@@ -162,6 +163,22 @@ describe('the inquiry form', () => {
       expect(mapInquiryRefusal({ code })).toEqual({ kind: 'relatedMissing' });
     }
     expect(mapInquiryRefusal({ code: 'INTERNAL' })).toEqual({ kind: 'failed' });
+  });
+});
+
+// The decision bears on the member's rights, so what tells it speaks formally (fe.ds.copy-style). A request to the
+// member ('…해 주세요') is the same in both.
+describe('what tells the decision on an appeal', () => {
+  const sentences = [appealDecisionCopy, inquiryFormCopy.appealFinal]
+    .flatMap((copy) => Object.values(copy))
+    .flatMap((value) =>
+      typeof value === 'object' && value !== null ? Object.values(value) : value,
+    )
+    .filter((value): value is string => typeof value === 'string')
+    .flatMap((value) => value.split('. '));
+
+  it.each(sentences)('speaks formally: %s', (sentence) => {
+    expect(sentence).not.toMatch(/(?<!주세)요\.?$/);
   });
 });
 

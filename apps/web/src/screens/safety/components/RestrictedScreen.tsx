@@ -23,12 +23,12 @@ import {
   servicePaths,
 } from '@/screens/ui/model/servicePaths';
 import { RestrictedPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
-import { inquiryFormPath } from '@/screens/support';
+import { AppealDecisionNotice, inquiryFormPath } from '@/screens/support';
 import { restrictedCopy as copy } from '../model/restrictedCopy';
 import type { Restriction, RestrictionAppealState, RestrictionSummary } from '../model/restriction';
 import { measureLabels, measureReasonLabels } from '../model/safetyCopy';
 import type { MeasureRow } from '../model/safetyRows';
-import { Facts } from './RecordParts';
+import { AppealTakesNone, Facts } from './RecordParts';
 
 const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }> = {
   reviewing: { tone: 'brand', label: copy.appeal.reviewingBadge },
@@ -113,10 +113,18 @@ function Measure({ measure }: { measure: Restriction }) {
   );
 }
 
-// The one appeal of the measure (IE-R9): the way to write it, or the appeal written with where it stands.
+// The one appeal of the measure (IE-R9): the way to write it, or the appeal written with where it stands or what was
+// decided. A measure that came from such a decision takes none.
 function Appeal({ measure }: { measure: Restriction }) {
   const words = copy.appeal;
   const { appeal } = measure;
+  if (!appeal && measure.fromAppeal) {
+    return (
+      <PageSection title={words.title}>
+        <AppealTakesNone />
+      </PageSection>
+    );
+  }
   if (!appeal) {
     return (
       <PageSection title={words.title}>
@@ -133,6 +141,7 @@ function Appeal({ measure }: { measure: Restriction }) {
   return (
     <PageSection title={words.title}>
       <div className="flex flex-col gap-2">
+        {appeal.decision ? <AppealDecisionNotice outcome={appeal.decision} /> : null}
         <ItemList label={words.title}>
           <ItemRow
             href={serviceRoute(inquiryPath(appeal.inquiryId))}
@@ -142,7 +151,7 @@ function Appeal({ measure }: { measure: Restriction }) {
             trailing={<StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>}
           />
         </ItemList>
-        <p className="text-label text-fg-muted">{words[appeal.state]}</p>
+        {appeal.decision ? null : <p className="text-label text-fg-muted">{words[appeal.state]}</p>}
       </div>
     </PageSection>
   );

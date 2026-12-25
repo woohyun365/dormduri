@@ -127,6 +127,14 @@ export const AppealAlreadyWritten: Story = {
     submit: { status: 'alreadyAppealed' },
   },
 };
+export const AppealTakesNone: Story = {
+  name: '이의 신청 · 이의로 변경된 조치',
+  args: {
+    address: { ...measureAppeal, appeal: 'SANCTION' },
+    initial: { ...filled, category: 'APPEAL', appealCategory: 'SANCTION' },
+    submit: { status: 'appealFinal' },
+  },
+};
 // A suspended or banned member writes an appeal or a privacy request, in the restricted page's frame.
 const restricted = { logout: 'idle', onLogout: fn() } as const;
 export const RestrictedAppeal: Story = {

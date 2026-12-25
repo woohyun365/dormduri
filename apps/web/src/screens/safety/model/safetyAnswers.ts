@@ -57,6 +57,16 @@ const toAppealLink = (appeal: MemberAppealTicket | null, now: Date): AppealLink 
     sentAt: formatDay(appeal.submittedAt, now),
   };
 
+function toMeasureAppealLink(
+  appeal: EnforcementNoticeDetail['appeal'],
+  now: Date,
+): AppealLink | null {
+  const link = toAppealLink(appeal, now);
+  return link && appeal?.appealDecision
+    ? { ...link, decision: appeal.appealDecision.outcome }
+    : link;
+}
+
 // A block asked for but skipped (nobody to block) was not done either.
 function blockOf({ optionalActionResult }: ReportSubmission): ReportDetail['block'] {
   if (optionalActionResult === null) return 'none';
@@ -90,7 +100,8 @@ export function toMeasureDetail(notice: EnforcementNoticeDetail, now: Date): Mea
     ...toMeasureRow(notice, now),
     seasonLabel: notice.seasonLabel,
     basis: notice.policyBasisSummary,
-    appeal: toAppealLink(notice.appeal, now),
+    appeal: toMeasureAppealLink(notice.appeal, now),
+    ...(notice.fromAppealDecision ? { fromAppeal: true as const } : {}),
   };
 }
 
