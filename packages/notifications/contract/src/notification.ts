@@ -105,7 +105,7 @@ export const notificationPayloadSchemaByKind = {
     occurredAt: isoDateTimeStringSchema,
   }),
   // An operator took the measure back or showed the hidden text again. Neither why nor the report. `accountReopened`: the
-  // member could not sign in before and can now.
+  // account was restricted before and is not now.
   ENFORCEMENT_LIFTED: z.strictObject({
     enforcement: liftedEnforcementSchema,
     accountReopened: z.boolean(),
