@@ -226,12 +226,12 @@ with_pair() {
 
 notifications=dormduri-load-notifications
 # 인자: 계정을 만든 번호, 회원마다의 간격(초), 길이(초), 계정 번호(쉼표). 받는 회원을 찾아 하나를 써 본 뒤에 끝난다.
-# migration URL은 root만 읽는 0400 파일이라 database의 일회용 container처럼 root로 돈다.
+# migration URL 파일의 소유자는 API image의 사용자(secret_bundle.py의 runtimeUid)라 image의 사용자 그대로 돈다.
 start_notifications() {
   local run_id
   run_id=$(sed -n 's/^LOAD_TEST_RUN_ID=//p' "$root/compose.env")
   docker rm -f "$notifications" >>"$log" 2>&1 || true
-  docker run -d --name "$notifications" --network dormduri-api-transit --user 0 --memory 256m --entrypoint node -w /app \
+  docker run -d --name "$notifications" --network dormduri-api-transit --memory 256m --entrypoint node -w /app \
     -v "$base/secrets/migrate/MIGRATION_DATABASE_URL:/run/database-url:ro" \
     -v "$root/seed-notifications.mjs:/app/seed-notifications.mjs:ro" \
     dormduri-load-test/api:run /app/seed-notifications.mjs "$run_id" "$@" >>"$log" 2>&1 || fail notifications-start

@@ -43,6 +43,8 @@ case "$*" in
     grep -v "^$3 " apis >left
     mv left apis
     echo "rm $3" >>calls ;;
+  'run -d'*) echo "$*" >>calls ;;
+  logs*) echo 'READY 1' ;;
   compose*)
     text="$*"
     echo "compose up \${text#* up }" >>calls ;;
@@ -159,6 +161,16 @@ test('going back to one API removes the later one after the default route is con
     `rm ${NEW.id}`,
     'compose up -d --no-deps --force-recreate --scale api=1 --wait --wait-timeout 180 api',
   ]);
+});
+
+test('the command that writes notifications runs as the user of the API image', () => {
+  writeFileSync(join(base, 'load-test/compose.env'), 'LOAD_TEST_RUN_ID=7\n');
+  const { status, calls } = host({ apis: [OLD] }, 'start-notifications', '1', '120', '60', '1');
+  assert.equal(status, 0);
+  const run = calls.find((call) => call.startsWith('run -d'));
+  assert.match(run, /MIGRATION_DATABASE_URL:\/run\/database-url:ro/u);
+  assert.match(run, / 7 1 120 60 1$/u);
+  assert.doesNotMatch(run, /--user|-u /u);
 });
 
 test('going back to one API keeps the only one that is left', () => {
