@@ -26,6 +26,11 @@ export const AUTH_METRIC_DEFINITIONS = [
     'Total login network throttle rejections by bounded scope.',
     ['scope'],
   ),
+  counter(
+    'api_auth_member_throttle_total',
+    'Total refused requests with a member session by bounded limit scope.',
+    ['scope'],
+  ),
   histogram(
     'api_auth_login_password_verify_duration_seconds',
     'Login password verification duration seconds by safe real or dummy target.',

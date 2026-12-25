@@ -37,13 +37,15 @@ describe('Auth composition boundary', () => {
     ]);
   });
 
-  it('global guard는 login throttle 뒤에 authentication을 적용한다', () => {
+  it('global guard는 login throttle 뒤에 authentication을, 그 뒤에 계정 한도를 적용한다', () => {
     const source = readSource(`${authRoot}/composition/auth.providers.ts`);
     const throttleIndex = source.indexOf('useClass: AuthLoginThrottlerGuard');
     const authenticatedIndex = source.indexOf('useClass: AuthenticatedUserGuard');
+    const accountIndex = source.indexOf('useClass: AccountRequestThrottlerGuard');
 
     expect(throttleIndex).toBeGreaterThan(-1);
     expect(authenticatedIndex).toBeGreaterThan(throttleIndex);
+    expect(accountIndex).toBeGreaterThan(authenticatedIndex);
   });
 
   it('AuthOperationsModule은 non-global이며 auth 파기 작업 묶음만 export한다', () => {

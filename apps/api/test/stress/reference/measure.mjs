@@ -20,7 +20,10 @@ const LOGIN_ATTEMPTS =
   /^(login|login-wrong|login-lock|prepare-login|guess|(limit|abuse|shared|restart)-(?!page$).*)$/u;
 /** 회원의 요청. 한 주소가 한꺼번에 다시 붙는 단계에서는 이 요청이 한도에 걸리는 것을 잰다. */
 const MEMBER_REQUESTS = /^member-/u;
-/** API가 요청 하나를 세는 한도 key의 수. 로그인은 공통·60초·600초 셋이다. 화면과 법적 문서에는 한도가 없다. */
+/** session을 실어야 답하는 API 경로. API가 주소가 아니라 계정으로 센다. */
+const WITH_SESSION =
+  /^\/api\/(auth\/(sessions|change-password)|notifications|users|support|realtime\/tickets)(\/|$)/u;
+/** API가 session 없는 요청 하나를 세는 한도 key의 수. 로그인은 공통·60초·600초 셋이다. 화면과 법적 문서에는 한도가 없다. */
 const throttlersOf = (path = '') =>
   path === '/api/auth/login' ? 3 : Number(/^\/api\/(?!legal\/)/u.test(path));
 /** 기준 3의 쓰기 작업과 그 API route, 같은 route로 가는 k6 작업. */
@@ -394,11 +397,27 @@ function loginsPeak(requests, windowMs) {
   return most;
 }
 
-/** 부하가 만든 한도 key의 수. 주소와 경로의 짝마다 생기고, 비밀번호 변경은 계정 몫이 요청마다 하나 더 생긴다. */
-function throttleKeys(requests) {
-  const pairs = new Map(requests.map(({ slot, path }) => [`${slot} ${path}`, throttlersOf(path)]));
-  const changes = requests.filter(({ path }) => path === '/api/auth/change-password');
-  return sum([...pairs.values()]) + changes.length;
+/**
+ * 부하가 만든 한도 key의 수. session 없는 요청은 주소와 경로의 짝마다, session을 실은 요청은 계정과 경로의 짝마다 생긴다. 기록에는
+ * 계정이 없어, 회원은 저마다 같은 경로를 모두 읽는다고 보고 나머지는 요청마다 다른 계정으로 센다. session을 실은 주소마다 상한 key가,
+ * 비밀번호 변경마다 시도 제한 key가 하나 더 생긴다.
+ */
+function throttleKeys(requests, members) {
+  const signedIn = requests.filter(({ path = '' }) => WITH_SESSION.test(path));
+  const pairs = new Map(
+    requests
+      .filter(({ path = '' }) => !WITH_SESSION.test(path))
+      .map(({ slot, path }) => [`${slot} ${path}`, throttlersOf(path)]),
+  );
+  const ofMembers = signedIn.filter(({ operation }) => MEMBER_REQUESTS.test(operation));
+  const changes = signedIn.filter(({ path }) => path === '/api/auth/change-password');
+  return (
+    sum([...pairs.values()]) +
+    new Set(ofMembers.map(({ path }) => path)).size * members +
+    (signedIn.length - ofMembers.length) +
+    new Set(signedIn.map(({ slot }) => slot)).size +
+    changes.length
+  );
 }
 
 function countEvents(events) {
@@ -414,7 +433,7 @@ const least = (values) => (values.length ? -peak(values.map((value) => -value)) 
 
 /**
  * realtimeSeconds는 회원이 있는 단계에서 요청 말고 실시간 일이 DB 연결을 쥔 시간(realtime.mjs)이고, 회원이 없으면 0이다.
- * memberLimitsExpected는 회원의 요청이 한도에 걸리는 것을 재는 단계인지다.
+ * memberLimitsExpected는 회원의 요청이 한도에 걸리는 것을 재는 단계인지이고, members는 회원 수다.
  */
 export function measureStage({
   window,
@@ -425,6 +444,7 @@ export function measureStage({
   steps = 0,
   realtimeSeconds = 0,
   memberLimitsExpected = false,
+  members = 0,
 }) {
   const samples = all.filter(inside(window));
   const requests = k6.requests.filter(({ at }) => at >= window.from && at <= window.to);
@@ -493,7 +513,7 @@ export function measureStage({
       codeWaitP95Ms: percentile(k6.codeWaits, 0.95),
       loginWaitP95Ms: percentile(k6.loginWaits, 0.95),
       loginWaitMaxMs: peak(k6.loginWaits),
-      throttleKeys: throttleKeys(requests),
+      throttleKeys: throttleKeys(requests, members),
       loginsLimited: requests.filter(
         (request) => limited(request) && LOGIN_ATTEMPTS.test(request.operation),
       ).length,
