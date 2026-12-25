@@ -2543,9 +2543,11 @@ test('fetch tells a run that is still going from an ended one without the artifa
     };
     return { run, calls };
   };
+  // The repository is given: without it the one of the environment counts, which a CI job sets.
   const fetched = (...given) => {
     const stub = gh(...given);
-    return { ...fetchIndex('/repo', { sha, run: stub.run }), calls: stub.calls };
+    const answer = fetchIndex('/repo', { sha, repository: 'o/r', run: stub.run });
+    return { ...answer, calls: stub.calls };
   };
   for (const status of ['in_progress', 'queued', 'waiting']) {
     const going = fetched({ 7: status });
@@ -2557,8 +2559,8 @@ test('fetch tells a run that is still going from an ended one without the artifa
   assert.equal(ended.detail, said.split('\n')[0], 'R12-1: the first line gh gave');
   assert.deepEqual(
     ended.calls.at(-1),
-    ['run', 'view', '7', '--json', 'status'],
-    'R12-1: the state is asked for after the failed download',
+    ['run', 'view', '7', '--json', 'status', '--repo', 'o/r'],
+    'R12-1: the state is asked for after the failed download, in the same repository',
   );
   // The state of a run is only asked for when its download failed, and an unanswered question changes nothing.
   assert.deepEqual(
