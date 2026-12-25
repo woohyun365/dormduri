@@ -1,0 +1,496 @@
+// Prototype probe: applies the deletions and moves a plan proposes to an isolated copy and reports what they break. Two
+// copies are made of the current tree (uncommitted changes and untracked files included, see mutation-harness.mjs): the
+// changes are applied together to one of them, every suite runs in both and the results are compared, and the changed
+// copy is searched for the links, anchors and names that still point at a path the changes took away. The original tree
+// is only read.
+// Rules and usage: docs/development/agent-workflows/plan-authoring/core.md
+//
+// Usage: node scripts/htyc.mjs common:prototype-probe --spec <JSON> --out <new or empty directory>
+//        [--link-node-modules] [--root <repo>]
+// Spec: { changes: [{ delete: path, words?: [text] } | { move: path, to: path, words?: [text] }],
+//         suites: [{ id, command: [argv] }], timeoutSeconds?: 300 }
+// A path is a file or a directory of the copy. `words` are the names to look for; without it a deleted or renamed file
+// is looked for by its name without the extension, a directory or a file that keeps its name by its old path.
+//
+// Output: `<id>.before.log` and `<id>.after.log` per suite and, at the end, `probe.json`; a directory without it holds a
+// run that did not finish. Exit 0 = every suite is the same and nothing points at a removed path, 1 = a suite is not the
+// same or something is left, 2 = input error (missing or invalid spec, unknown option, a path the copy does not have,
+// a destination that is taken, an `--out` with content, a workspace package together with --link-node-modules).
+//
+// Status per suite: same (no new failure and no test less), broken (a test fails that did not fail before, or the
+// command fails and did not before), fewer (no new failure, but fewer tests ran or passed: the test went with its file, or
+// the command no longer finds a file that moved), unclear (a run passed the time limit, both runs failed and one names no
+// failing test, or only the first run has a test count). A failing test is known by its file and title, a moved file by
+// its new path.
+
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, posix, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+import { logResults } from './evidence-summary.mjs';
+import { links } from './markdown-links.mjs';
+import {
+  DEFAULT_TIMEOUT_SECONDS,
+  gitRoot,
+  InputError,
+  isObject,
+  isolate,
+  isText,
+  LINKED_ENVIRONMENT,
+  linkNodeModules,
+  onInterrupt,
+  readSpec,
+  repositoryPath,
+  runCommand,
+  tail,
+  timeoutDetail,
+  WORKSPACE_PACKAGES,
+} from './mutation-harness.mjs';
+import { splitLines } from './plan-impact-blocks.mjs';
+
+export const PROBE_SCHEMA = 'prototype-probe/v1';
+const RESULT = 'probe.json';
+const SPEC_KEYS = ['changes', 'suites', 'timeoutSeconds'];
+const CHANGE_KEYS = { delete: ['delete', 'words'], move: ['move', 'to', 'words'] };
+const SUITE_KEYS = ['id', 'command'];
+// The suite name is the name of its logs.
+const SUITE_ID = /^[A-Za-z0-9][\w.-]*$/u;
+const LISTED = 50;
+
+const contains = (directory, path) => path === directory || path.startsWith(`${directory}/`);
+
+export function validateProbe(spec, { linkNodeModules: link = false } = {}) {
+  const fail = (message) => {
+    throw new InputError(`spec: ${message}`);
+  };
+  const known = (value, keys, name) => {
+    for (const key of Object.keys(value))
+      if (!keys.includes(key)) fail(`${name}unknown key ${key}`);
+  };
+  if (!isObject(spec)) fail('must be a JSON object');
+  known(spec, SPEC_KEYS, '');
+  const timeoutSeconds = spec.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS;
+  if (typeof timeoutSeconds !== 'number' || !Number.isFinite(timeoutSeconds) || timeoutSeconds <= 0)
+    fail('timeoutSeconds must be a positive number');
+  for (const key of ['changes', 'suites'])
+    if (!Array.isArray(spec[key]) || !spec[key].length) fail(`${key} must be a non-empty array`);
+
+  const changes = spec.changes.map((change, index) => {
+    const name = `change ${index}`;
+    if (!isObject(change)) fail(`${name} must be an object`);
+    const kinds = Object.keys(CHANGE_KEYS).filter((kind) => kind in change);
+    if (kinds.length !== 1 || 'to' in change !== (kinds[0] === 'move'))
+      fail(`${name} is { delete, words? } or { move, to, words? }`);
+    const [kind] = kinds;
+    known(change, CHANGE_KEYS[kind], `${name}: `);
+    const pathOf = (key) => {
+      const path = repositoryPath(change[key])?.replace(/\/$/u, '');
+      if (!path || path.split('/').some((part) => part.toLowerCase() === '.git'))
+        fail(`${name}: ${key} must be a path inside the repository`);
+      if (link && contains(WORKSPACE_PACKAGES.slice(0, -1), path.toLowerCase()))
+        fail(
+          `${name}: ${path} is a workspace package; --link-node-modules would make the suites read the original checkout`,
+        );
+      return path;
+    };
+    const { words } = change;
+    if (words !== undefined && (!Array.isArray(words) || !words.length || !words.every(isText)))
+      fail(`${name}: words must be a non-empty array of strings`);
+    return { kind, from: pathOf(kind), to: kind === 'move' ? pathOf('to') : null, words };
+  });
+  changes.forEach(({ from }, index) => {
+    const other = changes.find(
+      (change, at) => at !== index && (contains(change.from, from) || contains(from, change.from)),
+    );
+    if (other) fail(`changes overlap: ${other.from} and ${from}`);
+  });
+
+  const ids = new Set();
+  const suites = spec.suites.map((suite, index) => {
+    if (!isObject(suite)) fail(`suite ${index} must be an object`);
+    known(suite, SUITE_KEYS, `suite ${index}: `);
+    const { id, command } = suite;
+    if (!isText(id) || !SUITE_ID.test(id) || ids.has(id.toLowerCase()))
+      fail(`suite ${index}: id must be a unique name of letters, digits, \`.\`, \`_\` and \`-\``);
+    ids.add(id.toLowerCase());
+    if (!Array.isArray(command) || !command.length || !command.every(isText))
+      fail(`suite ${index}: command must be a non-empty array of strings`);
+    return { id, command };
+  });
+  return { changes, suites, timeoutMs: timeoutSeconds * 1000 };
+}
+
+// The tracked files and the untracked ones that are not ignored, as they are in the copy (links included).
+function filesOf(copy) {
+  return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+    cwd: copy,
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+  })
+    .split('\0')
+    .filter((path) => path && lstatSync(resolve(copy, path), { throwIfNoEntry: false }));
+}
+
+// Whether a path is one of the files or a directory that holds one; the root always is.
+function tree(files) {
+  const paths = new Set(['']);
+  for (const file of files)
+    for (let path = file; path !== '.' && !paths.has(path); path = posix.dirname(path))
+      paths.add(path);
+  return paths;
+}
+
+// Where every file is after the changes: old path -> new path, null for a deleted one.
+function placesAfter(files, changes) {
+  const places = new Map(files.map((path) => [path, path]));
+  const counts = changes.map(({ from, to }) => {
+    const own = files.filter((path) => contains(from, path));
+    if (!own.length) throw new InputError(`no file of the copy: ${from}`);
+    for (const path of own) places.set(path, to === null ? null : to + path.slice(from.length));
+    return own.length;
+  });
+  const taken = tree(files.filter((path) => places.get(path) === path));
+  const fileAt = new Set(files.filter((path) => places.get(path) === path));
+  for (const { from, to } of changes) {
+    if (to === null) continue;
+    if (taken.has(to)) throw new InputError(`cannot move ${from}: ${to} is already there`);
+    for (let path = posix.dirname(to); path !== '.'; path = posix.dirname(path))
+      if (fileAt.has(path)) throw new InputError(`cannot move ${from}: ${path} is a file`);
+    for (const [path, place] of places)
+      if (contains(from, path)) {
+        fileAt.add(place);
+        tree([place]).forEach((one) => taken.add(one));
+      }
+  }
+  return { places, counts };
+}
+
+// A linked node_modules leads to the original checkout, which is never written.
+function assertInside(copy, from, to) {
+  let parent = dirname(resolve(copy, to));
+  while (!existsSync(parent)) parent = dirname(parent);
+  if (relative(realpathSync(copy), realpathSync(parent)).split('/')[0] === '..')
+    throw new InputError(`cannot move ${from}: ${to} is outside the copy`);
+}
+
+// Every source leaves its place before any destination is filled, so a move can take a name another one frees.
+function applyChanges(copy, changes) {
+  const moved = [];
+  for (const { from, to } of changes) if (to !== null) assertInside(copy, from, to);
+  for (const [index, { from, to }] of changes.entries()) {
+    if (to === null) {
+      rmSync(resolve(copy, from), { recursive: true });
+      continue;
+    }
+    const held = resolve(dirname(copy), `moved-${index}`);
+    renameSync(resolve(copy, from), held);
+    moved.push([held, to]);
+  }
+  for (const [held, to] of moved) {
+    mkdirSync(dirname(resolve(copy, to)), { recursive: true });
+    renameSync(held, resolve(copy, to));
+  }
+}
+
+function wordsOf({ from, to, words }, files) {
+  if (words) return words;
+  const { base, name } = posix.parse(from);
+  return files.includes(from) && (to === null || posix.basename(to) !== base) ? [name] : [from];
+}
+
+// A name ends where no ASCII letter, digit, `_` or `-` goes on; a Korean particle after it is no part of the name.
+function wordPattern(word) {
+  const edge = /[\w-]/u;
+  return new RegExp(
+    `${edge.test(word[0]) ? '(?<![\\w-])' : ''}${RegExp.escape(word)}${edge.test(word.at(-1)) ? '(?![\\w-])' : ''}`,
+    'u',
+  );
+}
+
+// The lines of the changed copy that still name a removed path: a Markdown link to it (an anchor when it has a
+// fragment) or one of the words. A link is read from the place its document has now and, when nothing is there, from the
+// place it had, because a moved document keeps its old relative links.
+function whatIsLeft(copy, places, words) {
+  const before = tree(places.keys());
+  const after = tree([...places.values()].filter((path) => path !== null));
+  const removed = (path) => before.has(path) && !after.has(path);
+  const patterns = [...new Set(words)].map((word) => [word, wordPattern(word)]);
+  const rows = [];
+  for (const [old, path] of places) {
+    if (path === null || !lstatSync(resolve(copy, path)).isFile()) continue;
+    const bytes = readFileSync(resolve(copy, path));
+    if (bytes.includes(0)) continue;
+    const lines = splitLines(bytes.toString('utf8'));
+    lines.forEach((line, index) => {
+      for (const [word, pattern] of patterns)
+        if (pattern.test(line)) rows.push({ kind: 'word', path, line: index + 1, target: word });
+    });
+    if (!path.endsWith('.md')) continue;
+    const pointers = (source) => {
+      const then = old === path ? [] : links(copy, old, source);
+      return links(copy, path, source).flatMap((now, index) => {
+        if (after.has(now.path)) return [];
+        const target = [now, then[index]].find((link) => link && removed(link.path));
+        return target ? [{ kind: target.fragment ? 'anchor' : 'link', target }] : [];
+      });
+    };
+    if (!pointers(lines.join('\n')).length) continue;
+    // The line of a link is the first one that completes it.
+    const seen = new Map();
+    lines.forEach((_, index) => {
+      const counts = new Map();
+      for (const { kind, target } of pointers(lines.slice(0, index + 1).join('\n'))) {
+        const name = target.fragment ? `${target.path}#${target.fragment}` : target.path;
+        counts.set(name, (counts.get(name) ?? 0) + 1);
+        if (counts.get(name) <= (seen.get(name) ?? 0)) continue;
+        seen.set(name, counts.get(name));
+        rows.push({ kind, path, line: index + 1, target: name });
+      }
+    });
+  }
+  const order = ['link', 'anchor', 'word'];
+  const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  return rows.sort(
+    (a, b) =>
+      order.indexOf(a.kind) - order.indexOf(b.kind) ||
+      byText(a.path, b.path) ||
+      a.line - b.line ||
+      byText(a.target, b.target),
+  );
+}
+
+// One run of a suite with its log. The copy's own path is taken out of what is compared: the two copies differ in it.
+async function runSuite(copy, { id, command }, moment, { timeoutMs, environment, out }) {
+  const run = await runCommand(command, copy, timeoutMs, environment);
+  writeFileSync(resolve(out, `${id}.${moment}.log`), run.output);
+  const text = [realpathSync(copy), copy].reduce(
+    (output, path) => output.replaceAll(`${path}/`, ''),
+    run.output,
+  );
+  const {
+    failed = [],
+    failedListed: _listed,
+    ...counts
+  } = logResults(text, {
+    failedLimit: Infinity,
+  });
+  return { ...run, counts, failed };
+}
+
+function compareRuns(before, after, places) {
+  const placeOf = (path) => places.get(path) ?? path;
+  const known = new Map();
+  const key = ({ file, name }) => JSON.stringify([file, name]);
+  for (const { file, name } of before.failed) {
+    const now = key({ file: placeOf(file), name: placeOf(name) });
+    known.set(now, (known.get(now) ?? 0) + 1);
+  }
+  const newFailures = after.failed.filter((failure) => {
+    const left = known.get(key(failure)) ?? 0;
+    known.set(key(failure), left - 1);
+    return left <= 0;
+  });
+  return newFailures;
+}
+
+function judge(before, after, places, timeoutMs) {
+  const late = Object.entries({ before, after }).filter(([, run]) => run.timedOut);
+  if (late.length)
+    return {
+      status: 'unclear',
+      detail: late.map(([moment, run]) => `${moment}: ${timeoutDetail(run, timeoutMs)}`).join('; '),
+      newFailures: [],
+    };
+  const newFailures = compareRuns(before, after, places);
+  if (newFailures.length) return { status: 'broken', newFailures };
+  if (after.exit !== 0 && before.exit === 0)
+    return { status: 'broken', detail: tail(after.output), newFailures };
+  if (after.exit === 0 || (before.failed.length && after.failed.length)) {
+    const counted = (run) => typeof run.counts.tests === 'number';
+    if (counted(before) && !counted(after))
+      return { status: 'unclear', detail: 'after: the output has no test count', newFailures };
+    const less = ['tests', 'pass'].some((name) => after.counts[name] < before.counts[name]);
+    return { status: less ? 'fewer' : 'same', newFailures };
+  }
+  const silent = before.failed.length ? after : before;
+  return {
+    status: 'unclear',
+    detail: `both runs failed and the one ${silent === before ? 'before' : 'after'} the changes names no failing test: ${tail(silent.output)}`,
+    newFailures,
+  };
+}
+
+function checkOut(out) {
+  if (!existsSync(out)) return;
+  if (!lstatSync(out).isDirectory() || readdirSync(out).length)
+    throw new InputError(`--out must be a new or empty directory: ${out}`);
+}
+
+export async function runProbe({ root, plan, out, linkNodeModules: link = false }) {
+  checkOut(out);
+  const copies = [];
+  const cleanup = () => copies.splice(0).forEach((copy) => copy.cleanup());
+  const release = onInterrupt(cleanup);
+  try {
+    copies.push(isolate(root));
+    copies.push(isolate(root));
+    const [before, after] = copies.map(({ copy }) => copy);
+    const files = filesOf(after);
+    if (link) for (const copy of [before, after]) linkNodeModules(root, copy);
+    const { places, counts } = placesAfter(files, plan.changes);
+    applyChanges(after, plan.changes);
+    const changes = plan.changes.map((change, index) => ({
+      [change.kind]: change.from,
+      ...(change.to === null ? {} : { to: change.to }),
+      words: wordsOf(change, files),
+      files: counts[index],
+    }));
+    const left = whatIsLeft(
+      after,
+      places,
+      changes.flatMap(({ words }) => words),
+    );
+    try {
+      mkdirSync(out, { recursive: true });
+    } catch (error) {
+      throw new InputError(`--out cannot be created: ${out} (${error.code ?? error.message})`);
+    }
+    const settings = {
+      timeoutMs: plan.timeoutMs,
+      environment: link ? LINKED_ENVIRONMENT : {},
+      out,
+    };
+    const suites = [];
+    for (const suite of plan.suites) {
+      const runs = {
+        before: await runSuite(before, suite, 'before', settings),
+        after: await runSuite(after, suite, 'after', settings),
+      };
+      const row = ({ exit, timedOut, durationMs, counts: said }) => ({
+        exit,
+        timedOut,
+        durationMs,
+        ...said,
+      });
+      suites.push({
+        ...suite,
+        ...judge(runs.before, runs.after, places, plan.timeoutMs),
+        before: row(runs.before),
+        after: row(runs.after),
+      });
+    }
+    const count = (rows, field, value) => rows.filter((row) => row[field] === value).length;
+    const result = {
+      schema: PROBE_SCHEMA,
+      head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: before, encoding: 'utf8' }).trim(),
+      changes,
+      suites,
+      left,
+      summary: {
+        suites: suites.length,
+        broken: count(suites, 'status', 'broken'),
+        fewer: count(suites, 'status', 'fewer'),
+        unclear: count(suites, 'status', 'unclear'),
+        newFailures: suites.reduce((sum, { newFailures }) => sum + newFailures.length, 0),
+        links: count(left, 'kind', 'link'),
+        anchors: count(left, 'kind', 'anchor'),
+        words: count(left, 'kind', 'word'),
+      },
+    };
+    writeFileSync(resolve(out, RESULT), `${JSON.stringify(result, null, 2)}\n`);
+    return result;
+  } finally {
+    release();
+    cleanup();
+  }
+}
+
+function format({ suites, left, summary }, out) {
+  const change = (name, { before, after }) =>
+    `${name} ${before[name] ?? '-'} -> ${after[name] ?? '-'}`;
+  return [
+    ...suites.flatMap((suite) => [
+      [
+        suite.id,
+        suite.status,
+        ...['exit', 'tests', 'pass'].map((name) => change(name, suite)),
+      ].join('\t'),
+      ...(suite.detail ? [`  ${suite.detail.replaceAll('\n', '\n  ')}`] : []),
+      ...suite.newFailures.map(
+        ({ file, name, firstLine }) => `  ${file ?? '-'} > ${name}: ${firstLine ?? ''}`,
+      ),
+    ]),
+    ...left
+      .slice(0, LISTED)
+      .map(({ kind, path, line, target }) => `${kind}\t${path}:${line}\t${target}`),
+    ...(left.length > LISTED ? [`... ${left.length - LISTED} more in ${RESULT}`] : []),
+    Object.entries(summary)
+      .map(([key, value]) => `${key} ${value}`)
+      .join(' '),
+    `output: ${out}`,
+  ].join('\n');
+}
+
+function parseOptions(argv) {
+  try {
+    return parseArgs({
+      args: argv,
+      options: {
+        spec: { type: 'string' },
+        out: { type: 'string' },
+        root: { type: 'string' },
+        'link-node-modules': { type: 'boolean' },
+      },
+    }).values;
+  } catch (error) {
+    throw new InputError(error.message);
+  }
+}
+
+export async function main(
+  argv,
+  { cwd = process.cwd(), log = console.log, error = console.error } = {},
+) {
+  try {
+    const values = parseOptions(argv);
+    if (!values.spec || !values.out)
+      throw new InputError(
+        'usage: prototype-probe --spec <JSON> --out <new or empty directory> [--link-node-modules] [--root <repo>]',
+      );
+    const link = values['link-node-modules'] ?? false;
+    const plan = validateProbe(readSpec(resolve(cwd, values.spec)), { linkNodeModules: link });
+    const root = gitRoot(values.root ? resolve(cwd, values.root) : cwd);
+    const out = resolve(cwd, values.out);
+    const result = await runProbe({ root, plan, out, linkNodeModules: link });
+    log(format(result, out));
+    return result.left.length || result.suites.some(({ status }) => status !== 'same') ? 1 : 0;
+  } catch (caught) {
+    if (!(caught instanceof InputError)) throw caught;
+    error(caught.message);
+    return 2;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main(process.argv.slice(2)).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error) => {
+      console.error(error.stack ?? error.message);
+      process.exitCode = 2;
+    },
+  );
+}

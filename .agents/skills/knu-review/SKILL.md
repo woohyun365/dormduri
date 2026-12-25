@@ -96,7 +96,8 @@ Claude knu-review의 같은 절과 같습니다.
   `perl -e 'alarm shift; exec @ARGV or die "exec: $!\n"' N <명령>`으로 둡니다. `exec`는 shell 함수를 실행하지 못하고, `or die`가 없으면
   명령이 돌지 않은 채 exit 0이 됩니다. 함수로 만든 단계는 script 파일로 옮겨 `bash <파일>`로 넘깁니다. 독립 clone에 원본 `node_modules`를 symlink하지 않습니다. 그 clone에서 pnpm
   script를 돌리면 pnpm의 실행 전 의존성 확인이 install을 돌려 원본 `node_modules/.pnpm-workspace-state-v1.json`을 clone 경로로
-  덮어쓰고 `npm_config_verify_deps_before_run=false`로도 막히지 않습니다. 덮였으면 원본에서
+  덮어씁니다. `npm_config_verify_deps_before_run=false`로는 막히지 않고 `pnpm_config_verify_deps_before_run=false`여야 막힙니다
+  (`mutation-harness`와 `prototype-probe`는 `--link-node-modules`일 때 이 값을 줌). 덮였으면 원본에서
   `pnpm install --frozen-lockfile --offline`으로 되돌립니다. 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에
   build하지 않습니다(그 server가 읽는 산출물이 덮임). 같은 checkout에서 server와 build를 함께 돌리면 build 산출물을 scratch
   경로로 복사해 그 사본으로 server를 띄웁니다.

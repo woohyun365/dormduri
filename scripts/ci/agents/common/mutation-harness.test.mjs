@@ -260,6 +260,108 @@ test('linked node_modules let the copy import installed packages', async () => {
   assert.deepEqual(state(root), before);
 });
 
+// The planted defect starts a process outside the command's group that keeps the command's output open. It ends by itself
+// after a while, so a harness that waits for it still returns and the test sees that it is gone.
+test('a process of another group that keeps the output open does not hold the harness past the limit', async () => {
+  const directory = mkdtempSync(resolve(tmpdir(), 'mutation-holder-'));
+  temporary.push(directory);
+  const pidFile = resolve(directory, 'pid');
+  const root = fixture({
+    'src/hold.mjs': `import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+const hold = false;
+if (hold) {
+  const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 40000)'], {
+    detached: true,
+    stdio: 'inherit',
+  });
+  holder.unref();
+  writeFileSync(${JSON.stringify(pidFile)}, String(holder.pid));
+}
+`,
+  });
+  const before = state(root);
+  const { code, out } = await run(root, {
+    command: [process.execPath, 'src/hold.mjs'],
+    timeoutSeconds: 5,
+    mutations: [
+      { id: 'holder', file: 'src/hold.mjs', find: 'hold = false', replace: 'hold = true' },
+    ],
+  });
+  const pid = Number(readFileSync(pidFile, 'utf8'));
+  try {
+    assert.doesNotThrow(
+      () => process.kill(pid, 0),
+      'the harness returned only after the process that held the output ended',
+    );
+    assert.equal(code, 1);
+    assert.deepEqual(statuses(out), { holder: 'timeout' });
+    assert.match(json(out).results[0].detail, /outside the command's process group/u);
+    assert.deepEqual(state(root), before);
+  } finally {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {}
+  }
+});
+
+// pnpm checks the installed dependencies before it runs a script. In a copy with linked node_modules it would write the
+// copy's paths into the state file of the original checkout.
+test('a command with linked node_modules runs without the pnpm dependency check, any other command keeps it', async () => {
+  const root = fixture({
+    'src/env.mjs':
+      'const on = true;\nconsole.log(`check=${process.env.pnpm_config_verify_deps_before_run}`);\nif (!on) process.exit(1);\n',
+  });
+  const { pnpm_config_verify_deps_before_run: inherited } = process.env;
+  delete process.env.pnpm_config_verify_deps_before_run;
+  try {
+    const spec = (expected) => ({
+      command: [process.execPath, 'src/env.mjs'],
+      mutations: [
+        {
+          id: 'env',
+          file: 'src/env.mjs',
+          find: 'on = true',
+          replace: 'on = false',
+          expect: [`check=${expected}\\n`],
+        },
+      ],
+    });
+    assert.deepEqual(statuses((await run(root, spec('false'), ['--link-node-modules'])).out), {
+      env: 'killed',
+    });
+    assert.deepEqual(statuses((await run(root, spec('undefined'))).out), { env: 'killed' });
+  } finally {
+    if (inherited !== undefined) process.env.pnpm_config_verify_deps_before_run = inherited;
+  }
+});
+
+test('a character that two writes split is read whole', async () => {
+  const root = fixture({
+    'src/split.mjs': `const bytes = Buffer.from('결함');
+const on = true;
+process.stdout.write(bytes.subarray(0, 4));
+setTimeout(() => {
+  process.stdout.write(bytes.subarray(4));
+  process.exitCode = on ? 0 : 1;
+}, 300);
+`,
+  });
+  const { out } = await run(root, {
+    command: [process.execPath, 'src/split.mjs'],
+    mutations: [
+      {
+        id: 'split',
+        file: 'src/split.mjs',
+        find: 'on = true',
+        replace: 'on = false',
+        expect: ['결함'],
+      },
+    ],
+  });
+  assert.deepEqual(statuses(out), { split: 'killed' });
+});
+
 for (const [signal, code] of [
   ['SIGINT', 130],
   ['SIGTERM', 143],

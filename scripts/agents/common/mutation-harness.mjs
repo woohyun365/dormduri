@@ -34,17 +34,30 @@ import { parseArgs } from 'node:util';
 
 import { readGitOutput } from './read-git.mjs';
 
-class InputError extends Error {}
+export class InputError extends Error {}
 
 const SPEC_KEYS = ['command', 'timeoutSeconds', 'mutations'];
 const MUTATION_KEYS = ['id', 'file', 'find', 'replace', 'occurrence', 'expect'];
-const DEFAULT_TIMEOUT_SECONDS = 300;
+export const DEFAULT_TIMEOUT_SECONDS = 300;
 // With linked node_modules every workspace package resolves to the original checkout, so a mutation inside one would
 // survive for the wrong reason.
-const WORKSPACE_PACKAGES = 'packages/';
+export const WORKSPACE_PACKAGES = 'packages/';
+// After the limit a process outside the command's group can still hold its output open; the wait for it ends here.
+const STOP_GRACE_MS = 2000;
+// pnpm compares the installed dependencies with the workspace before it runs a script and, in a copy with linked
+// node_modules, would write the copy's paths into the state file of the original checkout.
+export const LINKED_ENVIRONMENT = { pnpm_config_verify_deps_before_run: 'false' };
 
-const isText = (value) => typeof value === 'string' && value.length > 0;
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+export const isText = (value) => typeof value === 'string' && value.length > 0;
+export const isObject = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// The normal form of a repository-relative path, null for anything that leaves the repository or is its root.
+export function repositoryPath(value) {
+  const raw = isText(value) ? value.replaceAll('\\', '/') : '';
+  const path = raw && posix.normalize(raw);
+  return !path || isAbsolute(raw) || path === '.' || path.split('/')[0] === '..' ? null : path;
+}
 
 function isFile(path) {
   try {
@@ -79,10 +92,8 @@ export function validateSpec(spec, { linkNodeModules = false } = {}) {
     const { id, file, find, replace, occurrence, expect } = mutation;
     if (!isText(id) || ids.has(id)) fail(`mutation ${index}: id must be a unique non-empty string`);
     ids.add(id);
-    const raw = isText(file) ? file.replaceAll('\\', '/') : '';
-    const path = raw && posix.normalize(raw);
-    if (!path || isAbsolute(raw) || path === '.' || path.split('/')[0] === '..')
-      fail(`${id}: file must be a path inside the repository`);
+    const path = repositoryPath(file);
+    if (!path) fail(`${id}: file must be a path inside the repository`);
     if (!isText(find)) fail(`${id}: find must be a non-empty string`);
     if (typeof replace !== 'string') fail(`${id}: replace must be a string`);
     if (occurrence !== undefined && !(Number.isInteger(occurrence) && occurrence >= 1))
@@ -106,7 +117,7 @@ export function validateSpec(spec, { linkNodeModules = false } = {}) {
 }
 
 // A detached worktree at HEAD plus the current diff against HEAD and the untracked, non-ignored files.
-function isolate(root) {
+export function isolate(root) {
   const parent = mkdtempSync(resolve(tmpdir(), 'mutation-harness-'));
   const copy = resolve(parent, 'tree');
   let added = false;
@@ -145,7 +156,7 @@ function isolate(root) {
 }
 
 // The root node_modules and the node_modules of every tracked package.json directory, linked into the copy.
-function linkNodeModules(root, copy) {
+export function linkNodeModules(root, copy) {
   const directories = git(root, ['ls-files', '-z'], { encoding: 'utf8' })
     .split('\0')
     .filter((path) => path === 'package.json' || path.endsWith('/package.json'))
@@ -166,14 +177,16 @@ function stopGroup(child) {
   } catch {}
 }
 
-// Runs in its own process group so a timeout also stops the processes the command started. NODE_TEST_CONTEXT is left
-// out: inherited from a surrounding `node --test`, it makes a child `node --test` run nothing and exit 0.
-function runCommand(command, cwd, timeoutMs) {
-  const { NODE_TEST_CONTEXT: _context, ...env } = process.env;
+// Runs in its own process group so a timeout also stops the processes the command started. A process the command moved
+// to another group is not stopped, but the run ends without it (`held`). NODE_TEST_CONTEXT is left out: inherited from a
+// surrounding `node --test`, it makes a child `node --test` run nothing and exit 0.
+export function runCommand(command, cwd, timeoutMs, environment = {}) {
+  const { NODE_TEST_CONTEXT: _context, ...env } = { ...process.env, ...environment };
   return new Promise((resolvePromise) => {
     const started = Date.now();
     let output = '';
     let timedOut = false;
+    let grace;
     let child;
     try {
       child = spawn(command[0], command.slice(1), {
@@ -187,24 +200,44 @@ function runCommand(command, cwd, timeoutMs) {
       return;
     }
     running.add(child);
+    const finish = (exit, held = false) => {
+      clearTimeout(timer);
+      clearTimeout(grace);
+      running.delete(child);
+      resolvePromise({
+        exit,
+        timedOut,
+        ...(held ? { held } : {}),
+        output,
+        durationMs: Date.now() - started,
+      });
+    };
     const timer = setTimeout(() => {
       timedOut = true;
       stopGroup(child);
+      grace = setTimeout(() => {
+        finish(null, true);
+        child.stdout.destroy();
+        child.stderr.destroy();
+        child.unref();
+      }, STOP_GRACE_MS);
     }, timeoutMs);
-    child.stdout.on('data', (chunk) => (output += chunk));
-    child.stderr.on('data', (chunk) => (output += chunk));
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.setEncoding('utf8');
+      stream.on('data', (chunk) => (output += chunk));
+    }
     child.on('error', (error) => (output += error.message));
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      running.delete(child);
-      resolvePromise({ exit: code, timedOut, output, durationMs: Date.now() - started });
-    });
+    child.on('close', (code) => finish(code));
   });
 }
 
-const tail = (output) => output.trim().split('\n').slice(-5).join('\n');
+// Why a run has no result within the limit.
+export const timeoutDetail = ({ held }, timeoutMs) =>
+  `no exit within ${timeoutMs} ms${held ? "; a process outside the command's process group kept its output open and may still run" : ''}`;
 
-async function runMutation(copy, plan, mutation) {
+export const tail = (output) => output.trim().split('\n').slice(-5).join('\n');
+
+async function runMutation(copy, plan, mutation, environment) {
   const base = { id: mutation.id, file: mutation.file };
   const path = resolve(copy, mutation.file);
   if (!isFile(path))
@@ -229,13 +262,13 @@ async function runMutation(copy, plan, mutation) {
   writeFileSync(path, mutated);
   let run;
   try {
-    run = await runCommand(plan.command, copy, plan.timeoutMs);
+    run = await runCommand(plan.command, copy, plan.timeoutMs, environment);
   } finally {
     writeFileSync(path, original);
   }
   const outcome = { ...base, exit: run.exit, durationMs: run.durationMs };
   if (run.timedOut)
-    return { ...outcome, status: 'timeout', detail: `no exit within ${plan.timeoutMs} ms` };
+    return { ...outcome, status: 'timeout', detail: timeoutDetail(run, plan.timeoutMs) };
   if (run.exit === 0)
     return { ...outcome, status: 'survived', detail: 'command passed with the mutation' };
   const missing = mutation.patterns.filter((pattern) => !pattern.test(run.output));
@@ -249,7 +282,7 @@ async function runMutation(copy, plan, mutation) {
 }
 
 // An interrupt (Ctrl-C or SIGTERM) stops the running command and removes the copy before the process exits.
-function onInterrupt(cleanup) {
+export function onInterrupt(cleanup) {
   const handlers = Object.entries({ SIGINT: 130, SIGTERM: 143 }).map(([signal, code]) => {
     const handler = () => {
       running.forEach(stopGroup);
@@ -265,9 +298,10 @@ function onInterrupt(cleanup) {
 export async function runHarness({ root, plan, linkNodeModules: link = false }) {
   const { copy, cleanup } = isolate(root);
   const release = onInterrupt(cleanup);
+  const environment = link ? LINKED_ENVIRONMENT : {};
   try {
     if (link) linkNodeModules(root, copy);
-    const baselineRun = await runCommand(plan.command, copy, plan.timeoutMs);
+    const baselineRun = await runCommand(plan.command, copy, plan.timeoutMs, environment);
     const baseline = {
       status: baselineRun.exit === 0 && !baselineRun.timedOut ? 'passed' : 'baseline-failed',
       exit: baselineRun.exit,
@@ -276,8 +310,13 @@ export async function runHarness({ root, plan, linkNodeModules: link = false }) 
     };
     const results = [];
     if (baseline.status === 'passed')
-      for (const mutation of plan.mutations) results.push(await runMutation(copy, plan, mutation));
-    else baseline.detail = tail(baselineRun.output);
+      for (const mutation of plan.mutations)
+        results.push(await runMutation(copy, plan, mutation, environment));
+    else
+      baseline.detail = [
+        ...(baselineRun.timedOut ? [timeoutDetail(baselineRun, plan.timeoutMs)] : []),
+        tail(baselineRun.output),
+      ].join('\n');
     const killed = results.filter(({ status }) => status === 'killed').length;
     return {
       baseline,
@@ -294,7 +333,7 @@ export async function runHarness({ root, plan, linkNodeModules: link = false }) 
   }
 }
 
-function gitRoot(cwd) {
+export function gitRoot(cwd) {
   try {
     return execFileSync('git', ['rev-parse', '--show-toplevel'], {
       cwd,
@@ -322,7 +361,7 @@ function parseOptions(argv) {
   }
 }
 
-function readSpec(path) {
+export function readSpec(path) {
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch (error) {
@@ -331,7 +370,8 @@ function readSpec(path) {
 }
 
 function format(result) {
-  const lines = [`baseline\t${result.baseline.status}\texit ${result.baseline.exit}`];
+  const { status, exit, detail: why } = result.baseline;
+  const lines = [`baseline\t${status}\texit ${exit}${why ? `\t${why}` : ''}`];
   for (const { id, status, file, detail } of result.results)
     lines.push(`${id}\t${status}\t${file}\t${detail ?? ''}`);
   lines.push(

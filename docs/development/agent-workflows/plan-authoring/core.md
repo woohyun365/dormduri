@@ -259,6 +259,14 @@ blocking 여부와 `GO`/`NO-GO` disposition입니다. Trigger가 생기기 전�
 의미 검토의 범위를 좁히는 데 씁니다. 사례와 도구표는
 [plan 영향 목록 누락](../../troubleshooting/tooling/agent-plan-impact-inventory-misses.md)에 있습니다.
 
+파일이나 디렉터리를 지우거나 옮기는 plan은 승격하기 전에 그 삭제·이동을 원형으로 돌려 봅니다.
+`node scripts/htyc.mjs common:prototype-probe --spec <JSON> --out <새 디렉터리>`가 지금 tree(commit 안 된 변경 포함)의 격리 사본
+둘을 만들고 그중 하나에 spec의 삭제·이동을 함께 적용합니다. Spec의 suite를 두 사본에서 돌려 새로 실패한 test와 줄어든 test
+수를 보고하고, 사라진 경로를 가리키는 링크·anchor와 이름 낱말이 남은 줄을 셉니다. 원래 checkout은 읽기만 합니다. 모든 suite가 전과
+같고 남은 줄이 없을 때만 exit 0이고 결과는 `probe.json`에 남습니다. Spec 형식과 suite 판정은
+[`prototype-probe`](../../../../scripts/agents/common/prototype-probe.mjs) 상단 주석이 소유합니다. 옮긴 문서 자신의 상대 링크가 새
+자리에서 깨지는지와 상대 경로 import는 세지 않으므로, 그것을 보는 test를 suite에 넣습니다.
+
 ## 7. Implementation readiness promotion
 
 계획이 상세하다는 사실과 바로 구현할 수 있다는 판정은 분리합니다. Canonical status lifecycle은 다음과 같습니다.
