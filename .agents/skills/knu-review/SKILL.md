@@ -181,8 +181,8 @@ Claude knu-review의 같은 절과 같습니다.
 7. Runner 기록 검사: 1단계 등록 전에 `node scripts/htyc.mjs common:runner-log-check --evidence <JSON> --header "<logHeader>"`를
    runner 기록 JSON과 위 header로 실행하고 exit 0이 아니면 등록하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다.
    이 실행은 같은 기록의 record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다.
-   최상위 `gaps[]` 행의 받는 곳이 목록 밖이면 `gap-receiver-unknown`, `ci` 행의 `targets`가 없거나 CI 목록에 없으면
-   `ci-targets-missing`·`ci-target-unknown`입니다.
+   최상위 `gaps[]` 행의 받는 곳이 목록 밖이면 `gap-receiver-unknown`입니다. `ci` 행에 `targets`가 없으면 `ci-targets-missing`, 기록에 CI
+   목록이 없으면 `ci-list-missing`, 목록에 없는 이름이면 `ci-target-unknown`입니다.
    경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`·exit 0인 record의 log에 도구 실패 줄이 있는
    `failure-line-with-exit-0`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색·실패한 명령을 고쳐 다시 돌리고, 그럴 수 없으면 그 이유를 그 record의 log에 적습니다.
    Codex는 이어 쓰지 않습니다. 이 실행에는 carry basis가 없으므로 앞 회차 log를 이어 쓴 record(Claude `review-run` 필드
