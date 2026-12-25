@@ -135,6 +135,11 @@ function fixRefProblem(root, fixRef) {
 const namesRepositoryPath = (root, reason) =>
   [...reason.matchAll(/`([^`]+)`/gu)].some(([, span]) => repositoryPath(root, span.trim()));
 
+// The ids the reviewed results of a record have, for a detail about one they do not have.
+const idsOf = (ids) => {
+  const list = [...ids];
+  return list.length ? `they have: ${list.join(', ')}` : 'they have none';
+};
 const isBlocking = (severity) => SEVERITIES.includes(severity) && severity !== 'low';
 const isDowngrade = (value) =>
   isObject(value) &&
@@ -315,7 +320,7 @@ export function validateAdjudication(
     for (const key of Object.keys(finding))
       if (!FINDING_KEYS.includes(key)) add('unknown-key', `unknown finding key ${key}`, id);
     if (!known.has(id)) {
-      add('unknown-finding', 'no reviewed result has this finding', id);
+      add('unknown-finding', `no reviewed result has this finding; ${idsOf(known.keys())}`, id);
       continue;
     }
     if (!SEVERITIES.includes(finding.severity))
@@ -379,7 +384,11 @@ export function validateAdjudication(
     for (const key of Object.keys(line))
       if (!UNJUDGED_KEYS.includes(key)) add('unknown-key', `unknown unjudged key ${key}`, line.id);
     if (!knownUnjudged.has(line.id)) {
-      add('unknown-unjudged', 'no reviewed result has this unjudged line', line.id);
+      add(
+        'unknown-unjudged',
+        `no reviewed result has this unjudged line; ${idsOf(knownUnjudged)}`,
+        line.id,
+      );
       continue;
     }
     if (!UNJUDGED_DISPOSITIONS.includes(line.disposition))

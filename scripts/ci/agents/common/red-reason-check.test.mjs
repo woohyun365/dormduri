@@ -793,3 +793,33 @@ test('a count-shaped line before the last Playwright summary is not the failure 
   assert.equal(result.code, 0, result.out || result.err);
   assert.deepEqual(json(result.out).summary, { fail: 1, failures: 1, violations: 0 });
 });
+
+// OSS-RL P12 R12-3: --expect is a regular expression, which the messages did not say: a text with parentheses given as it
+// is matches nothing, or is no valid pattern.
+test('the messages say that --expect is a regular expression and how to match a parenthesis (OSS-RL P12 R12-3)', () => {
+  const guide = /--expect is a regular expression.*\\\(.*\\\[/u;
+  const unmatched = run(['--json', '--log', 'assertion.log', '--expect', 'label(a)']);
+  assert.equal(unmatched.code, 1);
+  const { violations } = json(unmatched.out);
+  assert.equal(violations.length, 2);
+  for (const { kind, detail } of violations) {
+    assert.equal(kind, 'unexpected-reason');
+    assert.match(detail, guide, 'R12-3: a reason no line matches');
+  }
+  for (const source of ['label(', '[a', '', 'a*']) {
+    const wrong = run(['--log', 'assertion.log', '--expect', source]);
+    assert.equal(wrong.code, 2, source);
+    assert.match(wrong.err, guide, `R12-3: --expect ${JSON.stringify(source)}`);
+  }
+});
+
+test('a log of an unknown format says how to run a tool such as promtool (OSS-RL P12 R12-3)', () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'red-reason-promtool-'));
+  temporary.push(root);
+  const path = resolve(root, 'promtool.log');
+  writeFileSync(path, 'Unit Testing:  rules.test.yml\n  FAILED:\n    alertname: Down, time: 5m,\n');
+  const { code, err } = run(['--log', path, '--expect', 'alertname']);
+  assert.equal(code, 2);
+  assert.match(err, /^unsupported log/u);
+  assert.match(err, /promtool.*`node --test`/u, 'R12-3: a tool with a format of its own');
+});

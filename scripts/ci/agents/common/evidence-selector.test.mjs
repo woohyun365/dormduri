@@ -2502,3 +2502,122 @@ test('the pull request row runs the CI selection from the base index and names t
   await whole({ context: prContext(null) }, 'changes-unknown', false);
   await whole({ context: '{' }, 'changes-unknown', false);
 });
+
+// OSS-RL P12 R12-1: a run that is still going, a run that ended without the artifact and a failed gh are told apart, and
+// the summary line of a plan that fell back to every test says why.
+test('fetch tells a run that is still going from an ended one without the artifact and shows what gh said (OSS-RL P12 R12-1)', async (t) => {
+  const { fetchIndex, main } = await needCi('fetchIndex', 'R12-1');
+  const sha = 'b'.repeat(40);
+  const value = { schema: 'evidence-selector-index/v1', commit: sha, index: {} };
+  const said = 'no artifact matches any of the names or patterns provided\nTry again';
+  // runs: the state "gh run view" gives for each run, or 'index' for a run that has the index.
+  const gh = (runs, { view = 0 } = {}) => {
+    const calls = [];
+    const run = (command, args) => {
+      calls.push(args);
+      if (args[1] === 'list')
+        return {
+          status: 0,
+          stdout: JSON.stringify(Object.keys(runs).map((id) => ({ databaseId: Number(id) }))),
+          stderr: '',
+        };
+      if (args[1] === 'view')
+        return {
+          status: view,
+          stdout: JSON.stringify({ status: runs[args[2]] }),
+          stderr: 'no run',
+        };
+      if (runs[args[2]] !== 'index') return { status: 1, stdout: '', stderr: said };
+      writeFileSync(join(args[args.indexOf('--dir') + 1], `${sha}.json`), JSON.stringify(value));
+      return { status: 0, stdout: '', stderr: '' };
+    };
+    return { run, calls };
+  };
+  const fetched = (...given) => {
+    const stub = gh(...given);
+    return { ...fetchIndex('/repo', { sha, run: stub.run }), calls: stub.calls };
+  };
+  for (const status of ['in_progress', 'queued', 'waiting']) {
+    const going = fetched({ 7: status });
+    assert.equal(going.state, 'run-in-progress', `R12-1: a run with status ${status}`);
+    assert.equal(going.runId, 7, 'R12-1: the run to wait for');
+  }
+  const ended = fetched({ 7: 'completed' });
+  assert.equal(ended.state, 'artifact-missing');
+  assert.equal(ended.detail, said.split('\n')[0], 'R12-1: the first line gh gave');
+  assert.deepEqual(
+    ended.calls.at(-1),
+    ['run', 'view', '7', '--json', 'status'],
+    'R12-1: the state is asked for after the failed download',
+  );
+  // The state of a run is only asked for when its download failed, and an unanswered question changes nothing.
+  assert.deepEqual(
+    fetched({ 7: 'index' }).calls.map((args) => args[1]),
+    ['list', 'download'],
+  );
+  assert.equal(fetched({ 7: 'in_progress' }, { view: 1 }).state, 'artifact-missing');
+  // With more runs of the commit the one that is still going counts, wherever it is in the list.
+  assert.equal(
+    fetched({ 7: 'in_progress', 8: 'completed' }).state,
+    'run-in-progress',
+    'R12-1: first',
+  );
+  assert.equal(
+    fetched({ 7: 'completed', 8: 'in_progress' }).state,
+    'run-in-progress',
+    'R12-1: last',
+  );
+  assert.equal(fetched({ 7: 'in_progress', 8: 'index' }).state, 'fetched');
+  const failed = (answer) => fetchIndex('/repo', { sha, run: () => answer });
+  assert.deepEqual(
+    failed({ status: 4, stdout: '', stderr: '\nTo get started, run: gh auth login\nmore\n' }),
+    { state: 'gh-failed', detail: 'To get started, run: gh auth login' },
+    'R12-1: the first line of a failed list',
+  );
+  assert.deepEqual(
+    failed({ error: new Error('spawn gh ENOENT'), status: null }),
+    { state: 'gh-failed', detail: 'spawn gh ENOENT' },
+    'R12-1: gh that did not start',
+  );
+
+  const r = ciPlanRepo(t);
+  const lines = [];
+  const command = (answer) =>
+    main(['fetch', '--base', 'HEAD'], {
+      cwd: r.root,
+      out: (line) => lines.push(line),
+      error: (line) => lines.push(line),
+      fetch: () => answer,
+    });
+  assert.equal(await command({ state: 'run-in-progress', runId: 7, detail: 'no artifact' }), 1);
+  assert.match(
+    lines.join('\n'),
+    new RegExp(`^evidence-selector fetch ${r.base} failed: run-in-progress: no artifact$`, 'mu'),
+    'R12-1: the command names the state and what gh said',
+  );
+  assert.match(lines.join('\n'), /run 7 has not ended: fetch again when it has/u);
+  lines.length = 0;
+  assert.equal(await command({ state: 'gh-failed', detail: 'spawn gh ENOENT' }), 1);
+  assert.deepEqual(lines, [`evidence-selector fetch ${r.base} failed: gh-failed: spawn gh ENOENT`]);
+});
+
+test('the summary line of a plan without the base index says why it is full and that its time is unknown (OSS-RL P12 R12-1)', async (t) => {
+  const { main, indexPath } = await needCi('fetchIndex', 'R12-1');
+  const r = ciPlanRepo(t);
+  const summary = async () => {
+    const lines = [];
+    const code = await main(['plan', '--base', r.base, '--out', '.artifacts/p.json'], {
+      cwd: r.root,
+      out: (line) => lines.push(line),
+      error: (line) => lines.push(line),
+    });
+    assert.equal(code, 0, lines.join('\n'));
+    return lines[0];
+  };
+  rmSync(indexPath(r.root, r.base), { force: true });
+  assert.match(
+    await summary(),
+    /^evidence-selector plan mode=full reason=index-missing local=\d+ gaps=0 estimate=unknown limit=\d+s out=\.artifacts\/p\.json$/u,
+    'R12-1: a full plan says why',
+  );
+});

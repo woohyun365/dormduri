@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   existsSync,
@@ -1077,4 +1077,30 @@ test('a wrong option or spec is an input error before any step runs (exit 2) (R8
   assert.equal(none.code, 2, none.stdout);
   assert.ok(none.stderr.includes(`${outside} is not in a git repository`), none.stderr);
   assert.ok(!existsSync(join(outside, '.artifacts/r1')));
+});
+
+// OSS-RL P12 R12-4: the usage is printed on request, without the options a run needs.
+test('-h and --help print the usage and end with exit 0 (OSS-RL P12 R12-4)', () => {
+  const root = resolve(import.meta.dirname, '../../../..');
+  const run = (...args) =>
+    spawnSync(process.execPath, [join(root, 'scripts/htyc.mjs'), 'common:review-runner', ...args], {
+      cwd: tmpdir(),
+      encoding: 'utf8',
+    });
+  for (const flag of ['-h', '--help']) {
+    const { status, stdout, stderr } = run(flag);
+    assert.equal(status, 0, `R12-4: ${flag}: ${stderr}`);
+    assert.match(stdout, /^usage: review-runner --/u, `R12-4: ${flag} on stdout`);
+    assert.equal(stderr, '');
+    const [, place] = /^spec: .*?(scripts\/\S+\.mjs)/mu.exec(stdout) ?? [];
+    assert.equal(
+      place,
+      'scripts/agents/common/review-runner.mjs',
+      'R12-4: where the spec is described',
+    );
+    assert.match(readFileSync(join(root, place), 'utf8'), /^\/\/ Spec: \{/mu);
+  }
+  const unknown = run('--helq');
+  assert.equal(unknown.status, 2, unknown.stdout);
+  assert.equal(unknown.stdout, '');
 });

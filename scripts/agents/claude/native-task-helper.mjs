@@ -3272,16 +3272,29 @@ const planCheckPaths = (root, outPath, plans) =>
   plans?.staged.length
     ? PLAN_CHECK_OUTPUTS.map((name) => relative(root, join(root, outPath, 'checks', name)))
     : [];
+// Whether the subject paths hold a staged plan: the file itself or a directory above it.
+const givesPlan = (subjectPaths, plan) =>
+  subjectPaths.some((path) => plan.path === path || plan.path.startsWith(`${path}/`));
 // A staged plan without an original has no scope diff to read it by: the whole file is read, unless the subject paths
 // hold it already (registry S205).
 const planNewFilesOf = (plans, subjectPaths) =>
   plans.staged
+    .filter((plan) => plan.source === null && !givesPlan(subjectPaths, plan))
+    .map((plan) => plan.path);
+// A revised P3 plan is reviewed as a whole and has no scope diff, so a reviewer whose subject paths leave it out sees its
+// checks alone. The Parent sets what a reviewer reads: the plan is named, not added, and the review registers.
+const planReadWarnings = (review, plans, grades) =>
+  (Array.isArray(review.parentSubject?.paths) ? (plans?.staged ?? []) : [])
     .filter(
       (plan) =>
-        plan.source === null &&
-        !subjectPaths.some((path) => plan.path === path || plan.path.startsWith(`${path}/`)),
+        plan.source !== null &&
+        grades.of(plan) === 'P3' &&
+        !givesPlan(review.parentSubject.paths, plan),
     )
-    .map((plan) => plan.path);
+    .map(
+      (plan) =>
+        `plan-revised-not-read: ${plan.path}: a revised P3 plan is no subject path, so the reviewer is not given it; add it to the subject paths`,
+    );
 // What a plan staging adds to the subject paths, recorded in the run's file under the same names.
 function planInputs(root, review, plans, outPath, grades) {
   // A subject without a path list is refused where the review is built.
@@ -3324,6 +3337,7 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
     review.previousResult !== undefined;
   let result;
   let inputs = {};
+  let planWarnings = [];
   try {
     if (carried.length && !laterParentRound)
       fail('invalid runner evidence', [CARRY_PATH_UNSUPPORTED]);
@@ -3336,6 +3350,7 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
           );
     const grades = plans && planGradesOf(planGrade, plans.staged);
     inputs = planInputs(root, review, plans, outPath, grades);
+    planWarnings = planReadWarnings(review, plans, grades);
     let deltaScope;
     if (laterParentRound) {
       const read = previousRound(root, review.previousResult);
@@ -3375,7 +3390,10 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
   const largest = budget.reviewers.reduce((a, b) => (b.chars > a.chars ? b : a));
   // The warnings of the request, told before the runner runs. Those about the runner evidence are left out: here it is
   // synthetic or an earlier round's.
-  const warnings = (result.warnings ?? []).filter((warning) => !warning.startsWith('evidence-'));
+  const warnings = [
+    ...(result.warnings ?? []).filter((warning) => !warning.startsWith('evidence-')),
+    ...planWarnings,
+  ];
   const warned = [...new Set(warnings.map((warning) => warning.split(':')[0]))];
   write({
     ok: budget.fits,
@@ -3899,6 +3917,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
   } catch (error) {
     shadow = { shadowError: oneLine(String(error?.message ?? error)).slice(0, 240) };
   }
+  const warnings = [...(built.warnings ?? []), ...planReadWarnings(review, plans, grades)];
   const now = new Date();
   const two = (value) => String(value).padStart(2, '0');
   const started = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}`;
@@ -3909,7 +3928,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
     reviewerRole: built.reviewerRole,
     ...(built.deltaScope ? { deltaScope: built.deltaScope } : {}),
     ...(built.criteriaSelection ? { criteriaSelection: built.criteriaSelection } : {}),
-    ...(built.warnings ? { warnings: built.warnings } : {}),
+    ...(warnings.length ? { warnings } : {}),
     ...inputs,
     ...(built.group ? { group: built.group } : {}),
     // One line for the checkout board; the Parent writes it before calling Agent.

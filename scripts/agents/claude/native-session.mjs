@@ -387,15 +387,18 @@ function copiedInputs(root, directory) {
   }
   return files;
 }
-function reviewInputManifest(root, prompt) {
+// The inputs manifest a reviewer prompt names on its line, or null without one.
+function reviewInputsPath(prompt) {
   const line = String(prompt)
     .split('\n')
     .find((l) => l.startsWith(REVIEW_INPUTS_LINE));
-  if (line === undefined) return null;
+  return line === undefined ? null : line.slice(REVIEW_INPUTS_LINE.length).split(' ')[0];
+}
+function reviewInputManifest(root, prompt) {
+  const path = reviewInputsPath(prompt);
+  if (path === null) return null;
   try {
-    return JSON.parse(
-      readFileSync(join(root, line.slice(REVIEW_INPUTS_LINE.length).split(' ')[0])),
-    );
+    return JSON.parse(readFileSync(join(root, path)));
   } catch {
     return null;
   }
@@ -1727,10 +1730,16 @@ function currentObservation(task, { dependency = true } = {}) {
   // so is any when its reads cannot be told. A search without a path or of the repository root
   // names no original, so under that repository-wide judgment the other calls still decide.
   let reviewInputOriginalsChanged = [];
-  // A reviewer's Read targets outside what it was given, recorded only: the judgment above already counts them.
+  // A reviewer's Read targets outside what it was given, recorded only: the judgment above already counts them. The
+  // inputs manifest is no read path, but the prompt names it to the reviewer, so opening it is no read outside.
   const given = givenReadScope(record);
+  const manifest = reviewInputsPath(invocation.prompt);
   const readOutsidePaths = reviewerRole
-    ? [...new Set((observed?.reads ?? []).filter((path) => !covered(path, given)))].sort()
+    ? [
+        ...new Set(
+          (observed?.reads ?? []).filter((path) => path !== manifest && !covered(path, given)),
+        ),
+      ].sort()
     : [];
   if (record.input.nativeRequest.task.role === 'knu_reviewer') {
     errors.push(

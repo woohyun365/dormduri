@@ -33,12 +33,14 @@
 // the clone. Exit 0 = index written, 1 = install or test discovery failed, 2 = input error.
 //        node scripts/agents/common/evidence-selector.mjs fetch --base <commit-ish> [--root <repo>]
 // Downloads the index the dev push CI run built for the merge-base of --base and HEAD into the same place (`gh`). Exit 0
-// = index written, 1 = no index (the reason is named: gh-failed, run-not-found, artifact-missing, index-unreadable,
-// index-schema-mismatch, index-commit-mismatch), 2 = input error.
+// = index written, 1 = no index (the reason is named: gh-failed, run-not-found, run-in-progress, artifact-missing,
+// index-unreadable, index-schema-mismatch, index-commit-mismatch; with the first line `gh` gave when it failed), 2 =
+// input error. run-in-progress: the run has not ended, so fetch again when it has.
 //        node scripts/agents/common/evidence-selector.mjs plan --base <commit-ish> --out <file> [--limit <seconds>]
 //          [--ci-source after-push|draft-before-review|none] [--add <test>]... [--root <repo>]
 // Writes the run plan to --out, each unselected list beside it (`<out stem>.unselected-<receiver>.txt`) and the closed
-// unaffected list (`<out stem>.closed.txt`). Exit 0 = plan written, 1 = the plan could not be made, 2 = input error.
+// unaffected list (`<out stem>.closed.txt`). The summary line of a full plan names its reason, with `estimate=unknown`
+// without the base index. Exit 0 = plan written, 1 = the plan could not be made, 2 = input error.
 //        node scripts/agents/common/evidence-selector.mjs ci-targets --base <commit-ish> --out <new .json file>
 //          [--root <repo>]
 // Writes the targets the CI plan runs for the committed change, from the merge-base of --base and HEAD to HEAD: the names
@@ -349,7 +351,9 @@ export function ciSelection({
 }
 
 // The index the dev push CI run of a commit built (artifact `evidence-selector-index-<sha>`), through `gh`. Returns
-// { state: 'fetched', runId, value } or { state: <reason> } with a named reason; it never throws on a missing index.
+// { state: 'fetched', runId, value } or { state: <reason>, detail?, runId? } with a named reason and the first line of
+// what `gh` said when it failed; it never throws on a missing index. A run that is still going (`runId`) has not uploaded
+// its index yet, so it is told apart from an ended run without one, also when another run of the commit ended.
 export function fetchIndex(
   root,
   { sha, repository = process.env.GITHUB_REPOSITORY, run = spawnSync } = {},
@@ -376,7 +380,12 @@ export function fetchIndex(
     '--limit',
     '20',
   ]);
-  if (listed.error || listed.status !== 0) return { state: 'gh-failed' };
+  const failed = (answer) => Boolean(answer.error) || answer.status !== 0;
+  const detailOf = (answer) => {
+    const said = String(answer.error?.message || answer.stderr || '').trim();
+    return said ? { detail: said.split('\n')[0].trim() } : {};
+  };
+  if (failed(listed)) return { state: 'gh-failed', ...detailOf(listed) };
   let ids;
   try {
     ids = JSON.parse(listed.stdout).map((entry) => entry.databaseId);
@@ -384,7 +393,19 @@ export function fetchIndex(
     return { state: 'gh-failed' };
   }
   if (!ids.length) return { state: 'run-not-found' };
-  let state = 'artifact-missing';
+  // Asked for a failed download only. An answer that cannot be read leaves the run an ended one.
+  const inProgress = (id) => {
+    const answer = gh(['run', 'view', String(id), '--json', 'status']);
+    if (failed(answer)) return false;
+    try {
+      const { status } = JSON.parse(answer.stdout);
+      return typeof status === 'string' && status !== 'completed';
+    } catch {
+      return false;
+    }
+  };
+  let missing = { state: 'artifact-missing' };
+  let going = null;
   for (const id of ids) {
     const dir = mkdtempSync(join(tmpdir(), 'evidence-selector-fetch-'));
     try {
@@ -397,15 +418,16 @@ export function fetchIndex(
         '--dir',
         dir,
       ]);
-      if (got.error || got.status !== 0) {
-        state = 'artifact-missing';
+      if (failed(got)) {
+        if (inProgress(id)) going = { state: 'run-in-progress', runId: id, ...detailOf(got) };
+        else missing = { state: 'artifact-missing', ...detailOf(got) };
         continue;
       }
       let value;
       try {
         value = JSON.parse(readFileSync(join(dir, `${sha}.json`), 'utf8'));
       } catch {
-        state = 'index-unreadable';
+        missing = { state: 'index-unreadable' };
         continue;
       }
       if (
@@ -413,11 +435,11 @@ export function fetchIndex(
         typeof value.index !== 'object' ||
         value.index === null
       ) {
-        state = 'index-schema-mismatch';
+        missing = { state: 'index-schema-mismatch' };
         continue;
       }
       if (value.commit !== sha) {
-        state = 'index-commit-mismatch';
+        missing = { state: 'index-commit-mismatch' };
         continue;
       }
       return { state: 'fetched', runId: id, value };
@@ -425,7 +447,7 @@ export function fetchIndex(
       rmSync(dir, { recursive: true, force: true });
     }
   }
-  return { state };
+  return going ?? missing;
 }
 
 // The plan of the CI for a comparison (KNU binding), from the module of the checkout.
@@ -1441,7 +1463,11 @@ async function fetchCommand(argv, { cwd, out, error, fetch = fetchIndex }) {
   const sha = mergeBase(root, requested);
   const fetched = fetch(root, { sha });
   if (fetched.state !== 'fetched') {
-    error(`evidence-selector fetch ${sha} failed: ${fetched.state}`);
+    error(
+      `evidence-selector fetch ${sha} failed: ${fetched.state}${fetched.detail ? `: ${fetched.detail}` : ''}`,
+    );
+    if (fetched.state === 'run-in-progress')
+      error(`run ${fetched.runId} has not ended: fetch again when it has`);
     return 1;
   }
   const path = indexPath(root, sha);
@@ -1522,8 +1548,10 @@ async function planCommand(argv, { cwd, out, error }) {
       add: values.add ?? [],
     });
     const { plan } = written;
+    const why = plan.mode === 'full' ? ` reason=${plan.reason}` : '';
+    const time = plan.estimate.known ? `${plan.estimate.parallelSeconds}s` : 'unknown';
     out(
-      `evidence-selector plan mode=${plan.mode} local=${plan.local.length} gaps=${plan.gaps.length} estimate=${plan.estimate.parallelSeconds}s limit=${plan.limitSeconds}s out=${written.path}`,
+      `evidence-selector plan mode=${plan.mode}${why} local=${plan.local.length} gaps=${plan.gaps.length} estimate=${time} limit=${plan.limitSeconds}s out=${written.path}`,
     );
     return 0;
   } catch (caught) {

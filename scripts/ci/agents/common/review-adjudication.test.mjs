@@ -907,3 +907,40 @@ test('a duplicate of a confirmed or raised finding follows it (P9 R9-3)', () => 
   ])
     assert.equal(outcome(target, own), expected, `P9 R9-3: ${name}`);
 });
+
+// OSS-RL P12 R12-7: a wrong id left its writer to look the right one up in the results.
+test('a wrong finding or unjudged id is answered with the ids the reviewed results have (OSS-RL P12 R12-7)', () => {
+  const detailOf = (record, wanted) => {
+    const root = fixture({ 'review/x-adjudication.json': record });
+    const { code, out } = run(['--json', '--root', root, 'review/x-adjudication.json'], root);
+    assert.equal(code, 1);
+    const found = json(out).violations.filter(({ kind }) => kind === wanted);
+    assert.equal(found.length, 1, out);
+    return found[0];
+  };
+  const [a0] = ROUND1.findings;
+  const finding = detailOf(
+    { ...ROUND1, findings: [...ROUND1.findings, { ...a0, id: 'a#0' }] },
+    'unknown-finding',
+  );
+  assert.equal(finding.id, 'a#0');
+  assert.match(finding.detail, /: task-a#0, task-a#1, b-dup$/u, 'R12-7: the finding ids');
+  const [u0, u1] = UNJUDGED.unjudged;
+  const line = detailOf(
+    { ...UNJUDGED, unjudged: [u0, u1, { ...u1, id: 'task-u#1' }] },
+    'unknown-unjudged',
+  );
+  assert.equal(line.id, 'task-u#1');
+  assert.match(line.detail, /: task-u#u0, task-u#u1$/u, 'R12-7: the unjudged line ids');
+  // The results of these records have no finding and no unjudged line.
+  assert.match(
+    detailOf({ ...UNJUDGED, findings: [{ ...a0, id: 'task-u#0' }] }, 'unknown-finding').detail,
+    /they have none$/u,
+    'R12-7: no finding',
+  );
+  assert.match(
+    detailOf({ ...ROUND2, unjudged: [{ ...u0, id: 'task-c#u0' }] }, 'unknown-unjudged').detail,
+    /they have none$/u,
+    'R12-7: no unjudged line',
+  );
+});

@@ -7,7 +7,7 @@
 // Rules and usage: docs/development/agent-workflows/adapters/claude-same-host-review.md
 //
 // Usage: node scripts/agents/common/review-runner.mjs --spec <JSON> --header "<logHeader>" --out <new directory>
-//          [--root <repo>]
+//          [--root <repo>]   (-h, --help: the usage and where the spec is described, exit 0)
 // --out is a directory that does not exist yet, under .artifacts/ or a plan unit work/ directory. It gets `<step id>.log`
 // for each step, `runner-evidence.json` and `runner-log-check.log` (the output of runner-log-check on that evidence), and
 // `<step id>.step.json` once a command has ended by itself: what ran, its exit and the digests of the files it left.
@@ -93,6 +93,8 @@ class InputError extends Error {}
 
 const USAGE =
   'usage: review-runner --spec <JSON> --header "<logHeader>" --out <new directory> [--root <repo>]';
+const SPEC_HELP =
+  'spec: its fields and steps are in the head comment of scripts/agents/common/review-runner.mjs, from `Spec:`';
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 const RUNNER_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/u;
 const STEP_ID = /^[a-z0-9][a-z0-9-]{0,63}$/u;
@@ -889,11 +891,13 @@ function parseOptions(argv) {
         header: { type: 'string' },
         out: { type: 'string' },
         root: { type: 'string' },
+        help: { type: 'boolean', short: 'h' },
       },
     }));
   } catch (error) {
     throw new InputError(`${error.message}\n${USAGE}`);
   }
+  if (values.help) return values;
   if (!values.spec || !values.header || !values.out) throw new InputError(USAGE);
   if (!HEADER.test(values.header))
     throw new InputError(
@@ -910,8 +914,7 @@ function repositoryPath(root, from, given) {
   return path;
 }
 
-async function prepare(argv, { cwd, log, state }) {
-  const options = parseOptions(argv);
+async function prepare(options, { cwd, log, state }) {
   const { header } = options;
   let root;
   try {
@@ -977,7 +980,12 @@ export async function main(
   };
   for (const signal of SIGNALS) process.on(signal, onSignal);
   try {
-    const prepared = await prepare(argv, { cwd, log, state });
+    const options = parseOptions(argv);
+    if (options.help) {
+      log(`${USAGE}\n${SPEC_HELP}`);
+      return 0;
+    }
+    const prepared = await prepare(options, { cwd, log, state });
     mkdirSync(join(prepared.root, prepared.out), { recursive: true });
     const run = new Run(prepared);
     await run.runSteps();
