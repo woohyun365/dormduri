@@ -171,6 +171,9 @@ describe('실시간 값의 표', () => {
     const unread = renderReport(reportOf(input('journey-237', { samples: samplesOf(null) })));
     for (const name of ['연결 유지(237명)', '도착 지연', 'NOTIFY 대기열'])
       expect(line(unread, name)).toContain('| 못 잼 |');
+    // 새 API가 한 번도 답하지 않아 instance가 하나만 보인 단계다.
+    const alone = input('two-apis', { samples: samplesOf(237) }, { rollout });
+    expect(line(renderReport(reportOf(alone)), 'instance마다의 DB 연결')).toContain('| 못 잼 |');
   });
 
   it('한 API의 pool 9나 LISTEN 1, 두 API의 runtime 역할 합 14를 넘으면 넘었다고 적는다', () => {

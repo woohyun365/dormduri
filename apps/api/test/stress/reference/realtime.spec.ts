@@ -59,13 +59,14 @@ const ADAPTER = 'SELECT pg_notify($1, $2)';
 const statements = {
   before: [
     statement(CLAIM, 'dormduri_api', 10, 100),
-    statement(NOTIFY, 'migration_owner', 0, 0),
+    // 같은 query는 role이 달라도 queryid가 같다.
+    statement(NOTIFY, 'migration_owner', 40, 80),
     statement(ADAPTER, 'dormduri_api', 5, 50),
   ],
   after: [
     statement(CLAIM, 'dormduri_api', 110, 1_100),
     statement('INSERT INTO "NotificationOutboxEvent" (y)', 'migration_owner', 100, 9_000),
-    statement(NOTIFY, 'migration_owner', 100, 200),
+    statement(NOTIFY, 'migration_owner', 140, 280),
     statement(NOTIFY, 'dormduri_api', 3, 6),
     statement(ADAPTER, 'dormduri_api', 105, 550),
   ],
@@ -109,15 +110,16 @@ describe('도착 지연', () => {
       k6: {
         ...base.k6,
         arrivals: [
-          arrival(39, 5),
+          // 쓴 때로 고른다. 붙는 시간에 쓴 것은 그 뒤에 와도 세지 않고, 끝 30초 전에 쓴 것은 그 안에 와도 센다.
+          arrival(39, 5_000),
           arrival(40, 100),
-          arrival(269, 200),
+          arrival(269, 2_000),
           arrival(270, 5),
           arrival(299, 5),
         ],
       },
     });
-    expect(arrivals).toMatchObject({ written: 230, received: 2, maxMs: 200 });
+    expect(arrivals).toMatchObject({ written: 230, received: 2, maxMs: 2_000 });
   });
 
   it('15초 이상은 신호 유실 후보이고, 1초 넘은 비율은 쓴 수로 나눈다', () => {
@@ -328,6 +330,20 @@ describe('API가 둘일 때', () => {
     ]);
   });
 
+  it('도중에 뜬 API가 첫 표본 전에 센 것도 더한다', () => {
+    const closes = 'api_realtime_connection_closes_total{reason="session_ended"}';
+    const counted = every5(0, 300).map((second) =>
+      second < 60
+        ? sample(second, [1, api(second, 40, { [closes]: 7 })])
+        : sample(
+            second,
+            [1, api(second, 30, { [closes]: 9 })],
+            [2, api(second - 50, 10, { [closes]: second < 200 ? 3 : 5 })],
+          ),
+    );
+    expect(measure({ samples: counted }).closes).toEqual({ session_ended: 2 + 5 });
+  });
+
   it('겹친 동안 runtime 역할로 쥔 DB 연결의 합은 DB 표본에서 읽고, 없으면 null이다', () => {
     const held = [
       [90, 20],
@@ -360,6 +376,8 @@ describe('API가 둘일 때', () => {
         ],
         arrivals: [
           arrival(90, 40, '0', '1'),
+          // 바꾸기 전에 써서 바꾼 뒤에 온 것은 겹친 동안의 알림이 아니다.
+          arrival(104, 3_000, '0', '1'),
           arrival(110, 60, '0', '1'),
           arrival(125, 20, '1', '1'),
           arrival(140, 15_500, '0', '1'),
@@ -404,6 +422,8 @@ describe('API가 둘일 때', () => {
       connection(213, 'opened', '1', '3'),
       connection(203, 'attempt', '2', '2'),
       connection(204, 'opened', '2', '2'),
+      // 끊긴 적이 없는 회원이 늦게 처음 붙은 것은 다시 붙은 것이 아니다.
+      connection(220, 'opened', '3', '1'),
     ];
     const requests = [
       request(100, 'member-ticket', 'limited'),

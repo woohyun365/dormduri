@@ -137,10 +137,10 @@ const twoApis = [
 test('two API containers keep their own values, in the order of their numbers', () => {
   const sample = parseReferenceSample([
     ...twoApis,
-    '@@api 1',
-    'api_realtime_connected_sockets{namespace="/notifications"} 200',
     '@@api 2',
     'api_realtime_connected_sockets{namespace="/notifications"} 37',
+    '@@api 1',
+    'api_realtime_connected_sockets{namespace="/notifications"} 200',
   ]);
   const connected = (value) => ({
     'api_realtime_connected_sockets{namespace="/notifications"}': value,
