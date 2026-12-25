@@ -28,14 +28,21 @@ import {
   recordDomainMetricSafely,
   type DomainMetricsPort,
 } from '../../platform/observability/metrics/domain-metrics.port.js';
+import { NOTIFICATION_ENFORCEMENT_MAILS } from '../application/ports/notification-enforcement-mail.port.js';
 import { NOTIFICATION_MAIL_CHOICES } from '../application/ports/notification-mail-choice.port.js';
 import notificationDispatcherConfig from '../config/notification-dispatcher.config.js';
 import {
   NOTIFICATION_MAIL_DISPATCH_METRIC,
   type NotificationMailOutcome,
 } from '../observability/notification-metric.definitions.js';
+import type { NotificationEnforcementMails } from './notification-enforcement-mails.js';
 import type { NotificationMailChoices } from './notification-mail-choices.js';
-import { isNotificationMailKind, renderNotificationMail } from './notification-mail-content.js';
+import {
+  isNotificationMailKind,
+  renderNotificationMail,
+  type NotificationMailInput,
+  type NotificationMailKind,
+} from './notification-mail-content.js';
 import {
   NotificationMailOutboxRepository,
   type ClaimedNotificationMail,
@@ -63,10 +70,10 @@ export type NotificationMailDispatchResult = Record<NotificationMailOutcome, num
 
 /**
  * Sends the mail copies of notifications (docs/policies/notification-inbox.md NI-R17). The outbox row names the
- * notification only: whether the member takes the mail and the address are read right before each send, and the row is
- * deleted once nothing is left to send. The inbox already has the notification, so a mail that keeps failing is dropped.
- * Delivery is at least once: a send that timed out after the provider took it, or a process that ended before the delete, is
- * sent again. Logs carry the row id, the outcome and the provider message id, never the address or the text.
+ * notification only: the address, whether the member takes the mail and whether the suspension or ban it tells of still
+ * holds are read right before each send, and the row is deleted once nothing is left to send. The inbox already has the
+ * notification, so a mail that keeps failing is dropped. Delivery is at least once: a send that timed out after the
+ * provider took it, or a process that ended before the delete, is sent again. Logs carry the row id, the outcome and the provider message id, never the address or the text.
  */
 @Injectable()
 export class NotificationMailDispatcherService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -81,6 +88,8 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
     private readonly sender: NotificationMailSender,
     @Inject(NOTIFICATION_MAIL_CHOICES)
     private readonly choices: NotificationMailChoices,
+    @Inject(NOTIFICATION_ENFORCEMENT_MAILS)
+    private readonly enforcementMails: Pick<NotificationEnforcementMails, 'measure'>,
     @Inject(notificationDispatcherConfig.KEY)
     private readonly settings: Pick<
       ConfigType<typeof notificationDispatcherConfig>,
@@ -211,23 +220,44 @@ export class NotificationMailDispatcherService implements OnApplicationBootstrap
     if (toEmail === null || !(await this.choices.wantsMail(this.prisma, record))) {
       return null;
     }
-    // The account can be restricted again before the mail about its opening goes out.
-    if (
-      record.kind === 'ENFORCEMENT_LIFTED' &&
-      (await isMemberRestricted(this.prisma, record.recipientUserId, now))
-    ) {
-      return null;
+    const input = await this.readMailInput({ ...record, kind: record.kind }, now);
+    return (
+      input && {
+        toEmail,
+        kind: input.kind,
+        mail: renderNotificationMail(input),
+        correlationId: event.id,
+      }
+    );
+  }
+
+  /** What the mail says, or null when what it is about no longer holds. */
+  private async readMailInput(
+    record: {
+      kind: NotificationMailKind;
+      recipientUserId: string;
+      targetId: string;
+      payload: unknown;
+    },
+    now: Date,
+  ): Promise<NotificationMailInput | null> {
+    switch (record.kind) {
+      case 'ENFORCEMENT_APPLIED': {
+        const measure = await this.enforcementMails.measure(
+          this.prisma,
+          { recipientUserId: record.recipientUserId, enforcementNoticeId: record.targetId },
+          now,
+        );
+        return measure && { kind: record.kind, measure };
+      }
+      case 'ENFORCEMENT_LIFTED':
+        // The account can be restricted again before the mail about its opening goes out.
+        return (await isMemberRestricted(this.prisma, record.recipientUserId, now))
+          ? null
+          : { kind: record.kind };
+      default:
+        return { kind: record.kind, payload: record.payload, ticketId: record.targetId };
     }
-    return {
-      toEmail,
-      kind: record.kind,
-      mail: renderNotificationMail(
-        record.kind === 'ENFORCEMENT_APPLIED' || record.kind === 'ENFORCEMENT_LIFTED'
-          ? { kind: record.kind }
-          : { kind: record.kind, payload: record.payload, ticketId: record.targetId },
-      ),
-      correlationId: event.id,
-    };
   }
 
   private async sendWithTimeout(message: NotificationMailMessage): Promise<MailSendReceipt> {

@@ -4,6 +4,7 @@ export { useEmailCode } from './useEmailCode';
 export { useFocusRequests } from './useFocusRequests';
 export { useHydrated } from './useHydrated';
 export { useRedirectIfAuthenticated } from './useRedirectIfAuthenticated';
+export { shownRestriction, useLogoutBar, useRestrictedBar } from './useRestrictedBar';
 export {
   useSignedInPage,
   type SignedInPageView,

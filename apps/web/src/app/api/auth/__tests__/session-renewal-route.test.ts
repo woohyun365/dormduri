@@ -358,4 +358,36 @@ describe('auth BFF session renewal transport', () => {
     });
     expect(response.headers.get('set-cookie')).toBeNull();
   });
+
+  // AU-R164: the browser learns of a suspension or a ban from the session check, before the reconsent mark.
+  it.each([
+    { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' },
+    { status: 'BANNED' },
+  ])('session 응답의 제한 %j을 browser 결과로 넘긴다', async (restriction) => {
+    const user = {
+      id: 'user-1',
+      email: 'test@kangwon.ac.kr',
+      nickname: '테스터',
+      gender: 'M',
+      campus: 'CHUNCHEON',
+    };
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ authenticated: true, user, restriction }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await resolveSession(
+      new NextRequest('http://localhost/api/auth/session/resolve', {
+        method: 'POST',
+        headers: { Cookie: `auth-token=${RENEWED_ACCESS_TOKEN}`, 'user-agent': 'vitest' },
+      }),
+    );
+
+    await expect(response.json()).resolves.toEqual({ status: 'authenticated', user, restriction });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

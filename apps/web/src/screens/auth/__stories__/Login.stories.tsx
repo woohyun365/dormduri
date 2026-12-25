@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { AUTH_ACCOUNT_RESTRICTED_CODE, type LoginResponse } from '@repo/account-contract';
+import { AUTH_ACCOUNT_RESTRICTED_CODE } from '@repo/account-contract';
 import { expect, fn, within } from 'storybook/test';
 import '@/styles/authFont';
 import { LoginScreen } from '../components/LoginScreen';
@@ -23,7 +23,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '로그인 화면(골격 H: PC·가로 태블릿은 그림 면과 화면 분할, 그보다 좁으면 한 열 카드). 빈 입력, 일반 실패, 5분 잠금(남은 시간은 잠긴 단추에), 로그인 상태 확인 실패(주의 상자 한 줄, 재시도 없음), 비밀번호 변경 뒤 안내(성공 상자, 상태 확인 실패와 같은 자리), 요청 반복 제한(429, IP 기준이라 남은 시간을 잠금처럼 단추에), 로그인 지연(503, 시간 없이 잠시 후), 이용 제한(맞는 비밀번호일 때만: 끝나는 시각·끝 없음·영구 정지와 이의 신청 문의 주소), 네트워크·서버 실패(입력 유지), 로그인 뒤 이동 중. 상태마다 dark(기본)이고 주요 상태는 light 판이 있습니다. 제품은 OS 색 설정(auto)을 따릅니다.',
+          '로그인 화면(골격 H: PC·가로 태블릿은 그림 면과 화면 분할, 그보다 좁으면 한 열 카드). 빈 입력, 일반 실패, 5분 잠금(남은 시간은 잠긴 단추에), 로그인 상태 확인 실패(주의 상자 한 줄, 재시도 없음), 비밀번호 변경 뒤 안내(성공 상자, 상태 확인 실패와 같은 자리), 요청 반복 제한(429, IP 기준이라 남은 시간을 잠금처럼 단추에), 로그인 지연(503, 시간 없이 잠시 후), 이용 정지(맞는 비밀번호일 때만, 정지된 회원의 session을 주지 않는 API에서만: 한 문장과 문의 주소), 네트워크·서버 실패(입력 유지), 로그인 뒤 이동 중. 상태마다 dark(기본)이고 주요 상태는 light 판이 있습니다. 제품은 OS 색 설정(auto)을 따릅니다.',
       },
     },
   },
@@ -80,19 +80,19 @@ const throttled = {
   waitSeconds: 42,
 } satisfies Story['args'];
 
-// The restricted states as the result mapping draws them from the service's answer.
-const restrictedBy = (restriction: NonNullable<LoginResponse['restriction']>) =>
-  ({
-    values: typed,
-    uiError: mapLoginResponseToErrorState(
-      { success: false, code: AUTH_ACCOUNT_RESTRICTED_CODE, restriction },
-      typed.email,
-    ),
-  }) satisfies Story['args'];
-const restrictedUntil = restrictedBy({
-  status: 'SUSPENDED',
-  suspendedUntil: '2027-01-15T06:00:00.000Z',
-});
+// A suspended or banned account when the API makes no restricted session; the restriction's own page is
+// Safety/Page/Restricted.
+const restricted = {
+  values: typed,
+  uiError: mapLoginResponseToErrorState(
+    {
+      success: false,
+      code: AUTH_ACCOUNT_RESTRICTED_CODE,
+      restriction: { status: 'SUSPENDED', suspendedUntil: null },
+    },
+    typed.email,
+  ),
+} satisfies Story['args'];
 
 export const Empty: Story = {
   name: '빈 입력',
@@ -144,25 +144,16 @@ export const Capacity: Story = {
     );
   },
 };
-export const RestrictedUntil: Story = {
-  name: '이용 제한 · 끝나는 시각',
-  args: restrictedUntil,
+export const Restricted: Story = {
+  name: '이용 정지',
+  args: restricted,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const alert = canvas.getByRole('alert');
     await expect(alert).toHaveTextContent(loginCopy.restricted);
-    await expect(alert).toHaveTextContent(loginCopy.restrictedUntil('2027년 1월 15일 오후 3:00'));
-    await expect(alert).toHaveTextContent(loginCopy.restrictedAppeal);
+    await expect(alert).toHaveTextContent(loginCopy.restrictedInquiry);
     await expect(canvas.getByRole('button', { name: loginCopy.submit })).toBeEnabled();
   },
-};
-export const RestrictedOpenEnded: Story = {
-  name: '이용 제한 · 끝 없음',
-  args: restrictedBy({ status: 'SUSPENDED', suspendedUntil: null }),
-};
-export const RestrictedBanned: Story = {
-  name: '이용 제한 · 영구 정지',
-  args: restrictedBy({ status: 'BANNED' }),
 };
 export const NetworkFailure: Story = {
   name: '네트워크 실패',
@@ -202,8 +193,8 @@ export const CapacityLight: Story = {
   name: '로그인 지연(503) · light',
   args: { ...capacity, palette: 'light' },
 };
-export const RestrictedUntilLight: Story = {
-  name: '이용 제한 · 끝나는 시각 · light',
-  args: { ...restrictedUntil, palette: 'light' },
+export const RestrictedLight: Story = {
+  name: '이용 정지 · light',
+  args: { ...restricted, palette: 'light' },
 };
 export const Auto: Story = { name: 'OS 설정 따름(auto)', args: { palette: 'auto' } };

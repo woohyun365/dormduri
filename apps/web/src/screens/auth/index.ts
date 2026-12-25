@@ -15,6 +15,7 @@ export { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 export type { FocusRequest } from '@/screens/ui/model/focusRequest';
 export { LOGIN_RETURN_PATH_ROOTS, loginPathFor } from './model/loginRedirect';
 export { RECONSENT_PATH, reconsentPathFor } from './model/reconsent';
+export { isOpenWhileRestricted, RESTRICTED_PATH, restrictedTargetFor } from './model/restricted';
 export { requestCopy } from '@/screens/ui/model/requestCopy';
 export {
   isSubmitFailure,

@@ -1,3 +1,4 @@
+import { AUTH_ACCOUNT_RESTRICTED_CODE } from '@repo/account-contract';
 import type { LegalPendingConsent } from '@repo/legal-contract';
 import { AUTH_ARRIVAL_PATH } from './arrival';
 import { normalizeLoginRedirectTarget } from './loginRedirect';
@@ -64,15 +65,20 @@ export type ReconsentRefusal = {
 
 /**
  * Where a refused consent leaves the member: on the screen with the documents read again because a version changed
- * (`stale`, LB-R11), at the login screen because the session ended (`signed-out`), or on the screen for another try.
+ * (`stale`, LB-R11), at the login screen because the session ended (`signed-out`), at the restriction's page because the
+ * account was suspended or banned meanwhile (`restricted`, AU-R164), or on the screen for another try.
  */
 export type ReconsentFailure =
-  SubmitFailure | { readonly kind: 'stale' } | { readonly kind: 'signed-out' };
+  | SubmitFailure
+  | { readonly kind: 'stale' }
+  | { readonly kind: 'signed-out' }
+  | { readonly kind: 'restricted' };
 
 export const LEGAL_CONSENT_STALE_CODE = 'LEGAL_CONSENT_STALE';
 
 export function mapReconsentRefusal(refusal: ReconsentRefusal): ReconsentFailure {
   if (refusal.status === 401) return { kind: 'signed-out' };
+  if (refusal.code === AUTH_ACCOUNT_RESTRICTED_CODE) return { kind: 'restricted' };
   if (refusal.code === LEGAL_CONSENT_STALE_CODE) return { kind: 'stale' };
   if (refusal.status === 429) return waitFailure('throttled', refusal.retryAfterSeconds);
   return { kind: 'server' };

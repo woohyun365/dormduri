@@ -17,7 +17,6 @@
 - `side-effects/`: bookmark cleanup, match pending cancel, chat direct-thread close port orchestration.
 - `retention/`: 풀렸거나 둘 중 한 명이 탈퇴한 지 3년이 지난 차단을 지우는 파기 작업(`user-block-disposal.task.ts`, `docs/policies/data-retention.md` DR-R16). provider가 아닌 상수라 lifecycle이 import한다.
 - `presenters/`: shared contract allowlist response mapping.
-- `contracts/`: block shared/API contract regression spec. Root social-safety contract spec에 block assertion을 남기지 않는다.
 - `errors/`: probing-safe user-facing errors.
 
 ## Hard rules
@@ -31,10 +30,9 @@
 
 ## Architecture guard
 
-- `apps/api/src/architecture/social-safety/social-safety-boundary.spec.ts`
 - social-safety Prisma schema/index architecture guard
 - `apps/api/test/architecture/security/auth-access-route-matrix.spec.ts`
-- `apps/api/src/architecture/module-boundary.spec.ts`
+- `apps/api/test/architecture/platform/module-boundary.spec.ts`
 
 ## Where to change
 
@@ -42,4 +40,4 @@
 - Block relation/event persistence: `repositories/` + Prisma schema/migration SQL.
 - Target availability: `policies/block-target-policy.evaluator.ts`.
 - Cross-domain side-effect handoff: `side-effects/block-side-effect.service.ts` and owner ports in `matches/` / `chat/`.
-- Shared contract regression: `contracts/block-contract.spec.ts`.
+- Shared contract regression: `packages/shared/test/contracts/social-safety/block-contract.spec.ts`.

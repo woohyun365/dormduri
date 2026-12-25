@@ -44,6 +44,13 @@ export function readInquiryAddress(query: AddressQuery): InquiryAddress {
   };
 }
 
+/**
+ * An appeal's address that names no record. An appeal starts only from the measure or the report it is about
+ * (docs/policies/incident-enforcement.md IE-R9), so the member is sent to their records instead of the form.
+ */
+export const isAppealWithoutRecord = ({ category, related }: InquiryAddress): boolean =>
+  category === 'APPEAL' && related === null;
+
 /** What an address with a record is an appeal about; null when it names no record. */
 export function appealAbout({ appeal, related }: InquiryAddress): AppealAbout | null {
   if (related === null) return null;

@@ -30,6 +30,7 @@
 - List preview에는 notice `body`를 포함하지 않는다. 상세 body는 `GET /api/notices/:noticeId`에서만 반환한다.
 - 게시 상태이고 `publishedAt <= now`, `expiresAt is null or now < expiresAt`(now는 DB 시각)인 공지만 보인다. 나머지(초안, 예약, 내림, 끝남)는 list와 띠에서 빼고, detail과 닫기 쓰기는 없는 공지와 같은 404 `GLOBAL_NOTICE_NOT_FOUND`로 답한다.
 - 예약 시작과 게시 끝은 cache가 있어도 그 시각에 맞는다. `GlobalNoticeCache`가 답마다 다음 변화 시각에서 재사용을 끝낸다. 내림·수정·바로 올림은 30초 안에 반영된다(`NI-R9`).
+- 닫기 기록 읽기는 회원이 닫은 공지 가운데 보이는 것과 방금 내린 것을 준다. 다시 쓰는 띠 답에 내린 공지가 잠깐 남아도 닫은 회원에게 다시 보이지 않게 하려는 것이다.
 - 닫기 기록은 처음 것을 그대로 두고 고치지 않는다(DB 권한 `SELECT INSERT`). 탈퇴 때 지우는 것은 account-lifecycle이 한다(`DR-R21`).
 - Home/Web은 fake notice rows를 만들지 않는다. 공지가 없으면 empty state로 수렴한다.
 - notice payload에 support body, report evidence, stack/upstream raw error, internal audit payload를 넣지 않는다.

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import type { ImgHTMLAttributes } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { serviceInquiryAddress, serviceInquiryLabel } from '@/screens/ui/model/serviceNotices';
+import { serviceInquiryAddress } from '@/screens/ui/model/serviceNotices';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
 import { loginCopy } from '../model/loginCopy';
 import { LoginScreen, type LoginScreenProps } from './LoginScreen';
@@ -25,11 +25,11 @@ vi.mock('next/image', () => ({
 
 const ignore = () => {};
 
-function restrictedProps(period: string): LoginScreenProps {
+function restrictedProps(): LoginScreenProps {
   return {
     values: { email: 'student@kangwon.ac.kr', password: 'password123', rememberMe: false },
     fieldErrors: {},
-    uiError: { status: 'restricted', message: loginCopy.restricted, period },
+    uiError: { status: 'restricted', message: loginCopy.restricted },
     routeStatus: null,
     sessionUnavailable: false,
     submitting: false,
@@ -46,21 +46,15 @@ function restrictedProps(period: string): LoginScreenProps {
   };
 }
 
-// A suspended or banned account, told after the right password (AU-R40): the restriction, how long it lasts and where
-// to appeal. Until the operations side sets a way to appeal without logging in, the appeal names the inquiry address
-// the landing and the legal pages show (screens/ui/model/serviceNotices.ts, Owner 2026-12-14).
+// A suspended or banned account, told after the right password (AU-R40) by an API that makes no restricted session: one
+// sentence and the inquiry address the landing and the legal pages show (screens/ui/model/serviceNotices.ts, Owner
+// 2026-12-14). Until when, why and the appeal are the restriction's page (screens/safety RestrictedScreen).
 describe('LoginScreen restricted account', () => {
-  it.each([
-    loginCopy.restrictedUntil('2027년 1월 15일 오후 3:00'),
-    loginCopy.restrictedOpenEnded,
-    loginCopy.restrictedBanned,
-  ])('tells the restriction, the period %s and where to appeal', (period) => {
-    render(<LoginScreen {...restrictedProps(period)} />);
+  it('tells the restriction and the inquiry address in one box', () => {
+    render(<LoginScreen {...restrictedProps()} />);
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(loginCopy.restricted);
-    expect(alert).toHaveTextContent(period);
-    expect(alert).toHaveTextContent(serviceInquiryLabel);
     expect(alert).toHaveTextContent(serviceInquiryAddress);
     expect(alert.textContent).not.toMatch(INTERNAL_COPY_PATTERN);
     expect(alert).toHaveFocus();
@@ -69,7 +63,7 @@ describe('LoginScreen restricted account', () => {
   });
 
   it('keeps what was typed and the button on for another account', () => {
-    render(<LoginScreen {...restrictedProps(loginCopy.restrictedBanned)} />);
+    render(<LoginScreen {...restrictedProps()} />);
 
     expect(screen.getByLabelText(loginCopy.emailLabel)).toHaveValue('student@kangwon.ac.kr');
     expect(screen.getByRole('button', { name: loginCopy.submit })).toBeEnabled();

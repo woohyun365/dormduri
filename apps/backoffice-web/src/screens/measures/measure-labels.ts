@@ -99,10 +99,10 @@ export function stepEffect(kind: StepKind, severity: Severity): string {
       return '이번 시즌의 룸메 찾기와 매칭에만 적용됩니다. 로그인은 할 수 있습니다.';
     case 'SUSPENSION':
       return severity === 'CRITICAL'
-        ? '끝을 정하지 않고 로그인을 막습니다. 운영자가 취소하거나 바꿀 때까지 이어집니다.'
-        : `${SUSPENSION_LENGTH[severity]} 동안 로그인할 수 없습니다. 지금 접속도 끝납니다.`;
+        ? '운영자가 취소하거나 바꿀 때까지 이용할 수 없습니다.'
+        : `${SUSPENSION_LENGTH[severity]} 동안 이용할 수 없습니다.`;
     case 'PERMANENT_BAN':
-      return '다시 로그인할 수 없습니다. 지금 접속도 끝납니다.';
+      return '서비스를 더 이상 이용할 수 없습니다.';
   }
 }
 

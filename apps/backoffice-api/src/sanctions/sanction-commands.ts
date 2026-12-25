@@ -116,7 +116,7 @@ export async function applySanctionRevocation(
 
 /**
  * Puts another sanction in the place of one. The member hears of the new one, and that the account is open again when it
- * is: a member who could not sign in has no other way to learn it.
+ * is: a restricted member could not open the notifications, so this one also goes by mail.
  */
 export async function applySanctionReplacement(
   tx: BackofficeTransaction,
@@ -258,7 +258,7 @@ async function settleAccount(
   return restriction;
 }
 
-/** Settles the account after a sanction was taken back; true when that lets the member sign in again. */
+/** Settles the account after a sanction was taken back; true when that opens the account again. */
 async function reopensAccount(
   tx: BackofficeTransaction,
   lifted: SanctionRecord,

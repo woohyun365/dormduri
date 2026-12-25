@@ -1,3 +1,4 @@
+import type { Restriction } from '../model/restriction';
 import type {
   BlockRow,
   EndedRecord,
@@ -323,3 +324,23 @@ export const blocks: BlockRow[] = [
   { id: 'b2', displayName: '새벽 산책러', blockedAt: '2026년 12월 12일', note: '요청을 계속 보냄' },
   { id: 'b1', displayName: null, blockedAt: '2025년 11월 20일', note: null },
 ];
+
+// A suspended or banned member's own page: a suspension with an end, one without, a ban, and the measures in force
+// beside it.
+export const restrictedSuspended: Restriction = {
+  id: 'e7',
+  kind: 'SUSPENSION',
+  reason: 'SEXUAL_HARASSMENT',
+  start: '2026년 12월 16일 오후 3:00',
+  end: '2027년 1월 15일 오후 3:00',
+  basis: '성적 불쾌감을 주는 말을 반복하면 30일 동안 이용을 정지해요.',
+  appeal: null,
+  others: [],
+};
+export const restrictedOpenEnded: Restriction = { ...restrictedSuspended, end: null };
+export const restrictedBanned: Restriction = {
+  ...restrictedSuspended,
+  kind: 'PERMANENT_BAN',
+  end: null,
+};
+export const restrictedOthers: readonly MeasureRow[] = activeMeasures;

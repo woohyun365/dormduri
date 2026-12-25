@@ -65,7 +65,6 @@ Final subdirectory targets:
 - `lifecycle/`: cross-domain side-effect implementations such as block side-effect, participant withdrawal side-effect, and lifecycle sweep adapter.
 - `persistence/`: shared Prisma/TypedSQL infrastructure only when it is not owned by a narrower slice.
 - `errors/`: user-facing matches error contract.
-- `contracts/`: API-local shared match contract behavior regression specs when needed; shared package source-of-truth layout specs stay under architecture.
 
 ## Transaction and concurrency invariants
 
@@ -167,9 +166,8 @@ Architecture guards should enforce the final product shape as refactor phases la
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/architecture/module-boundary.spec.ts \
-  src/architecture/cross-domain-chat-boundary.spec.ts \
-  src/architecture/social-safety/social-safety-boundary.spec.ts \
+  test/architecture/platform/module-boundary.spec.ts \
+  test/architecture/cross-domain/chat-boundary.spec.ts \
   src/matches/application/matches.service.spec.ts \
   src/matches/matches.controller.spec.ts \
   src/matches/history/materialization/match-history-row.builder.spec.ts \

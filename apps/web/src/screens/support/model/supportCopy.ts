@@ -35,7 +35,7 @@ export const supportCopy = {
     login: '로그인하고 문의하기',
     loginDetail: '답변을 알림과 내 문의에서 볼 수 있어요.',
     mail: '메일로 문의하기',
-    mailDetail: '로그인할 수 없거나 계정이 정지됐으면 메일을 보내 주세요.',
+    mailDetail: '로그인할 수 없으면 메일을 보내 주세요.',
     addressLabel: '문의 메일',
     mailReply: `답변은 보내 주신 메일 주소로 드려요. ${answerWithin}`,
   },
@@ -81,12 +81,15 @@ export const inquiryFormCopy = {
   title: '문의하기',
   appealTitle: '이의 신청',
   description: `${answerWithin} 답변은 내 문의와 알림에서 볼 수 있어요.`,
+  restrictedDescription: answerWithin,
   appealDescription: {
     measure:
       '조치에 동의하지 않는 이유를 적어 주세요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드려요.',
     report:
       '신고 처리 결과에 동의하지 않는 이유를 적어 주세요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드려요.',
   },
+  // The appeal of a measure is one (IE-R9); a report's result is appealed as before.
+  appealOnce: '이의 신청은 조치마다 한 번만 할 수 있어요.',
   back: '고객센터',
   category: '문의 분류',
   categoryPlaceholder: '분류 고르기',
@@ -115,6 +118,8 @@ export const inquiryFormCopy = {
   bodyPlaceholder: '언제, 어떤 화면에서, 무엇이 있었는지 적어 주시면 더 빨리 확인할 수 있어요.',
   emailConsent: '답변이 오면 학교 이메일로도 알려 주세요',
   emailConsentHint: '알림함에는 언제나 알려 드려요.',
+  restrictedEmailConsentHint:
+    '정지된 동안에는 알림함을 열 수 없어요. 답변은 정지 안내에서도 볼 수 있어요.',
   submit: '문의 보내기',
   appealSubmit: '이의 신청 보내기',
   submitting: '보내는 중',
@@ -129,6 +134,10 @@ export const inquiryFormCopy = {
   relatedMissing: {
     title: '이의 신청할 대상을 찾지 못했어요',
     detail: `대상이 없어졌거나 내 계정의 기록이 아니에요. ${keptText} 고객센터에서 새 문의로 남겨 주세요.`,
+  },
+  alreadyAppealed: {
+    title: '이미 이의를 신청한 조치예요',
+    detail: `이의 신청은 조치마다 한 번만 할 수 있어요. ${keptText} 보낸 이의 신청은 내 문의에서 볼 수 있어요.`,
   },
   limited: {
     title: '지금은 문의를 더 보낼 수 없어요',
@@ -150,6 +159,11 @@ export const inquiryDetailCopy = {
   back: '내 문의',
   sent: '문의를 보냈어요. 답변이 오면 알림으로 알려 드려요.',
   appealSent: '이의 신청을 보냈어요. 7일 안에 결과를 알림으로 알려 드려요.',
+  // A suspended or banned member cannot open the notifications, so the sent line promises none.
+  restrictedSent: {
+    inquiry: '문의를 보냈어요.',
+    appeal: '이의 신청을 보냈어요. 7일 안에 결과를 알려 드려요.',
+  },
   appealOf: { measure: '이의 신청한 조치', report: '이의 신청한 신고 결과' },
   thread: '주고받은 내용',
   sender: { USER: '나', OPERATOR: '운영팀', SYSTEM: '안내' },

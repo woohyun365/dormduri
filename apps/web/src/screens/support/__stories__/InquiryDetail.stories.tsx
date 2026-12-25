@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
+import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import {
   InquiryDetailScreen,
@@ -106,6 +107,19 @@ export const ReportAppealSent: Story = {
     inquiry: { status: 'ready', value: reportAppealInquiry },
     appealed: { title: '프로필 · 룸메 후보 프로필 신고', path: '/account/records/reports/r3' },
     justSent: true,
+  },
+};
+
+// A suspended or banned member's appeal, in the restricted page's frame without the list beside it.
+export const RestrictedAppealSent: Story = {
+  name: '정지된 회원 · 이의 신청 방금 보냄',
+  args: {
+    inquiry: { status: 'ready', value: { ...measureAppealInquiry, status: 'OPEN' } },
+    appealed: { title: '이용 정지', path: '/account/records/measures/e7' },
+    list: undefined,
+    justSent: true,
+    restricted: { logout: 'idle', onLogout: fn() },
+    palette: 'light',
   },
 };
 

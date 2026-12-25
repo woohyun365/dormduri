@@ -1,0 +1,55 @@
+import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import '@/styles/authFont';
+import { WithdrawalRequestScreen } from '../components/WithdrawalRequestScreen';
+
+// A suspended or banned member asking the operators to delete the account, and the ways the request is not sent.
+const meta = {
+  title: 'Safety/Page/WithdrawalRequest',
+  component: WithdrawalRequestScreen,
+  tags: ['knu-layer', 'autodocs'],
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          '탈퇴 요청(`/restricted/withdrawal`). 정지된 회원은 스스로 탈퇴하지 못해 운영팀에 요청함. 탈퇴 뒤에도 남는 제한, 처리 기간과 되돌릴 수 없음, 따로 보관하는 기록을 보고 확인 칸을 켠 뒤 보냄. 보내면 개인정보 문의가 만들어지고 그 문의로 감.',
+      },
+    },
+  },
+  args: {
+    restriction: 'SUSPENDED',
+    bar: { logout: 'idle', onLogout: fn() },
+    onSubmit: fn(),
+    startChecked: true,
+    palette: 'light',
+  },
+  argTypes: {
+    palette: { control: 'radio', options: ['auto', 'dark', 'light'] },
+  },
+} satisfies Meta<typeof WithdrawalRequestScreen>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Suspended: Story = { name: '정지' };
+export const Banned: Story = { name: '영구 정지', args: { restriction: 'BANNED' } };
+export const Checking: Story = { name: '정지 확인 중', args: { restriction: null } };
+export const Unchecked: Story = { name: '확인 전', args: { startChecked: false } };
+export const Missing: Story = {
+  name: '확인 칸 빠짐',
+  args: { startChecked: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: '탈퇴 요청 보내기' }));
+    await expect(canvas.getByRole('checkbox')).toHaveFocus();
+  },
+};
+export const Sending: Story = { name: '보내는 중', args: { submit: { status: 'pending' } } };
+export const Limited: Story = {
+  name: '작성 한도',
+  args: { submit: { status: 'limited', until: '12월 21일 오후 9:10' } },
+};
+export const Failed: Story = { name: '받지 않음', args: { submit: { status: 'failed' } } };
+export const Network: Story = { name: '연결 끊김', args: { submit: { status: 'network' } } };
+export const SuspendedDark: Story = { name: '정지 · dark', args: { palette: 'dark' } };

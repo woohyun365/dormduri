@@ -5,7 +5,7 @@ import { LoadStatus, StatusBadge } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { appealPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
+import { ActivityPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { measureAppealKind } from '../model/safetyAnswers';
 import {
   closureLine,
@@ -26,11 +26,14 @@ import { measurePeriod, measureState } from './RecordsScreen';
 export function MeasureDetailScreen({
   measure,
   unreadCount,
+  restricted,
   onRetry,
   palette = 'auto',
 }: {
   measure: RecordRead<MeasureDetail>;
   unreadCount: number;
+  /** The bar of a suspended or banned member, whose page keeps to the restriction's frame. */
+  restricted?: RestrictedBar;
   onRetry?: () => void;
   palette?: AuthPalette;
 }) {
@@ -39,7 +42,7 @@ export function MeasureDetailScreen({
   return (
     <ActivityPage
       current="records"
-      viewer={{ signedIn: true, unreadCount }}
+      viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
       back={{ href: serviceRoute(servicePaths.records), label: copy.back }}
       palette={palette}
