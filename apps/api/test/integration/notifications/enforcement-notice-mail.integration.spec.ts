@@ -62,7 +62,8 @@ describe('Enforcement notice mail integration', () => {
     enforcement: 'SUSPENSION' | 'PERMANENT_BAN' | 'WARNING',
     account: { status: 'ACTIVE' | 'SUSPENDED' | 'BANNED'; suspendedUntil?: Date },
   ) {
-    const occurredAt = new Date();
+    // The dispatcher compares it with the database's clock, which may run a little behind this process's.
+    const occurredAt = await suite.prisma.getDatabaseNow();
     const targetId = 'sanction.sanction-1';
     await admin.$transaction(async (tx) => {
       await tx.userAccount.update({ where: { id: 'user-a' }, data: account });
@@ -153,7 +154,7 @@ describe('Enforcement notice mail integration', () => {
   describe('계정이 다시 열린 메일', () => {
     /** The notice a revocation leaves, for an account in the state it has when the mail goes out. */
     async function lift(accountReopened: boolean, account: { status: 'ACTIVE' | 'SUSPENDED' }) {
-      const occurredAt = new Date();
+      const occurredAt = await suite.prisma.getDatabaseNow();
       const targetId = 'sanction.sanction-1';
       await admin.$transaction(async (tx) => {
         await tx.userAccount.update({ where: { id: 'user-a' }, data: account });

@@ -72,8 +72,9 @@ describe('Support reply mail integration', () => {
     });
   }
 
-  function append(tx: Prisma.TransactionClient, messageId: string) {
-    const occurredAt = new Date();
+  async function append(tx: Prisma.TransactionClient, messageId: string) {
+    // The dispatcher compares it with the database's clock, which may run a little behind this process's.
+    const occurredAt = await suite.prisma.getDatabaseNow();
     return suite.app
       .get<NotificationWriterPort>(NOTIFICATION_WRITER, { strict: false })
       .appendNotification(tx, {
