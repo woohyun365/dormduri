@@ -49,7 +49,11 @@ const update = {
 };
 const openItem = { id: ID, userId: OTHER_ID, status: 'OPEN', detectedAt: AT, closedAt: null };
 const reviewList = { items: [openItem], nextPage: null, openCount: 1, lastRecheck: recheck };
-const enforce = { expectedNickname: '도토리', reason: 'RESERVED_OR_BLOCKED_TERM' };
+const enforce = {
+  expectedNickname: '도토리',
+  reason: 'RESERVED_OR_BLOCKED_TERM',
+  category: 'HATE_OR_DISCRIMINATION',
+};
 const enforced = { temporaryNickname: '임시닉네임1234', contentMeasureId: ID, enforcedAt: AT };
 const cursor = { beforeTime: AT, beforeId: ID };
 
@@ -181,7 +185,13 @@ describe('backoffice nickname review contract', () => {
     expect(passes(nicknameEnforceRequestSchema, { ...enforce, reason: 'ADMIN_MANUAL' })).toBe(
       false,
     );
-    expect(passes(nicknameEnforceRequestSchema, { reason: enforce.reason })).toBe(false);
+    expect(issuePaths(nicknameEnforceRequestSchema, { reason: enforce.reason })).toEqual([
+      'expectedNickname',
+      'category',
+    ]);
+    expect(issuePaths(nicknameEnforceRequestSchema, { ...enforce, category: '욕설' })).toEqual([
+      'category',
+    ]);
     expect(passes(nicknameEnforceRequestSchema, { ...enforce, nextNickname: '새이름' })).toBe(
       false,
     );

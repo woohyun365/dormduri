@@ -1,6 +1,6 @@
 # @repo/safety-data-access
 
-신고 검토, 제재, 참여 숨김, 임시조치(글 가림)를 쓰고 신고된 글과 제재 이력을 읽는 domain data-access library(`type:data-access-api`,
+신고 검토, 제재, 참여 숨김, 임시조치(글 가림과 닉네임 변경의 장부)를 쓰고 신고된 글과 제재 이력을 읽는 domain data-access library(`type:data-access-api`,
 `scope:safety`)입니다. 백오피스 API만 씁니다. 사용자 API는 신고 접수, 회원이 보는 기록, 3년 뒤 파기를 자기 module에서 합니다. library 이름·type·tag의
 기준은 결정 기록 [`infra.arch.code-unit`](../../../docs/architecture/decisions/infra.md#infraarchcode-unit)이 소유하고, 규칙의 원본은
 [신고·제재 정책](../../../docs/policies/incident-enforcement.md)입니다.
@@ -22,6 +22,8 @@
 - `content-measures.ts`: `hideContent`가 소개(같은 글이 담긴 기록 사본 포함)나 매칭 메모를 숨기고 30일 이의 기간을 적습니다.
   `findDueContentMeasures`와 `deleteHiddenContent`가 기간이 지난 글을 찾아 지웁니다. 지우는 것은 그 조치가 숨긴 글뿐이라 그 뒤에 쓴 글은 남습니다.
   `restoreContent`는 숨기고 있는 조치 하나를 되돌리고 그 조치가 숨긴 글만 다시 보이게 합니다. 다른 조치가 숨긴 글은 그대로입니다.
+  `recordNicknameMeasure`는 닉네임을 임시 닉네임으로 바꾼 조치를 적습니다. 대상은 회원이 아니라 그 닉네임 변경 이력의 id입니다. 앞 조치를 확정하기 전에도 같은
+  회원의 새 닉네임을 다시 바꿀 수 있어서입니다. 확정과 복원은 글과 같은 두 함수가 하고 장부만 닫습니다. 닉네임은 부르는 쪽이 바꿉니다.
 - `enforcement-history.ts`: 지난 3년의 제재와 임시조치. 다음 단계 제안은 `@repo/safety-util`의 `suggestSanctionStep`이 이 값에서 같은 경중의
   제재만 셈합니다.
 - `retention-requests.ts`: 탈퇴한 회원의 보존과 재가입 제한을 다시 정해 달라는 요청 행(`requestWithdrawnMemberSettlement`)과, 이용이 제한된 회원의 탈퇴

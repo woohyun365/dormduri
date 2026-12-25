@@ -13,7 +13,7 @@ Safety domain의 contract library(`type:contract`, `scope:safety`)입니다. 회
 - 회원 응답은 상대에게 내린 조치의 종류·기간, 위험 등급, 운영자 메모, 운영 결과 `DISMISSED`를 담지 않습니다. 처리 결과는
   `ACTION_TAKEN`·`NO_ACTION` 둘로만 보입니다.
 - 신고 목록과 상세의 단계 시각·처리 결과 칸은 값이 없으면 `null`이고 빠지지 않습니다. 조치 종류는 제재 장부 다섯과 임시조치
-  하나(`CONTENT_HIDDEN`)뿐입니다.
+  둘(`CONTENT_HIDDEN`·`NICKNAME_REPLACED`)뿐입니다.
 - 조치 고지의 `closure`(`REVOKED`·`REPLACED`·`RESTORED`)는 운영자가 취소하거나 바꾸거나 되돌린 고지에만 있습니다. 취소한 사유는 없습니다.
 - 사용자 Web은 응답을 strict schema로 읽고 배포는 API가 먼저입니다. 칸이나 값을 더할 때는 그 값을 받는 Web을 먼저 배포한 뒤 API가
   냅니다. 줄일 때는 API가 이미 내지 않는 값만 지웁니다.

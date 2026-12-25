@@ -163,6 +163,11 @@ export const CI_TARGETS = Object.freeze({
     'ci:typecheck': dataAccessLibrary,
     'ci:test': dataAccessLibrary,
   }),
+  '@repo/matching-data-access': Object.freeze({
+    'ci:lint': dataAccessLibrary,
+    'ci:typecheck': dataAccessLibrary,
+    'ci:test': dataAccessLibrary,
+  }),
   '@repo/account-data-access': Object.freeze({
     'ci:lint': dataAccessLibrary,
     'ci:typecheck': dataAccessLibrary,

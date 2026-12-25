@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cursorComplete, cursorMessage, pageCursorSchema, pageQueryShape } from './paging.js';
+import { backofficeReportReasonSchema } from './reports.js';
 
 /**
  * Backoffice word list, nickname review and nickname enforcement. A write names a fixed reason code, never free text
@@ -153,6 +154,8 @@ export const nicknameEnforceRequestSchema = z.strictObject({
   /** The nickname the operator judged; one the member changed since is not replaced. */
   expectedNickname: z.string().min(1).max(40),
   reason: nicknameEnforceReasonSchema,
+  /** The policy the nickname breaks; the member reads it as the reason of the measure. */
+  category: backofficeReportReasonSchema,
 });
 export const nicknameEnforceResponseSchema = z.strictObject({
   temporaryNickname: z.string().min(1).max(40),

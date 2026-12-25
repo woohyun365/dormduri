@@ -58,6 +58,19 @@ export {
   type MemberOverview,
 } from './member-detail.js';
 export {
+  changeOwnNickname,
+  enforceMemberNickname,
+  MemberNicknameChangeError,
+  parseNicknameValue,
+  readNicknameRestoration,
+  restoreMemberNickname,
+  toNicknameValue,
+  type MemberNicknameChangeClient,
+  type MemberNicknameChangeErrorCode,
+  type NicknameRestoration,
+  type NicknameValue,
+} from './member-nickname-change.js';
+export {
   readMemberNicknamePage,
   readMemberNicknames,
   type MemberNickname,
