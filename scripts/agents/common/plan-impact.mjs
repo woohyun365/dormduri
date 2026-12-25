@@ -11,7 +11,15 @@
 // recorded table that cannot be read).
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, dirname, posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -249,12 +257,28 @@ export function trackedFiles(root) {
     .map(toPosix);
 }
 
+// The files writeOutputs leaves. A directory with all of them but the judgment table, which an older version did not
+// write, holds a run of this tool.
+const JUDGMENTS = 'judgments.tsv';
+const OUTPUTS = [
+  'scan.tsv',
+  'unclassified.tsv',
+  'inventory.tsv',
+  JUDGMENTS,
+  'blocks.tsv',
+  'blocks-inventory.tsv',
+  'files-inventory.tsv',
+  'summary.json',
+];
+
 // The files git does not track under the spec's roots. Links are not followed and binary files hold no line; both are
-// counted. `skip` holds the absolute paths the tool itself reads or writes: they carry the patterns and would hit.
+// counted. `skip` holds the absolute paths the tool itself reads: they carry the patterns and would hit. So do the
+// outputs of a run, this one's or an earlier one's: they are counted and left out, any other file beside them is not.
 function ignoredFiles(root, { roots, include, exclude }, tracked, skip) {
   const known = new Set(tracked);
   const files = new Set();
   const links = new Set();
+  const outputs = new Set();
   const unreadable = (path, error) => {
     throw new Error(`cannot read ${path}: ${error.code ?? error.message}`);
   };
@@ -265,6 +289,8 @@ function ignoredFiles(root, { roots, include, exclude }, tracked, skip) {
     } catch (error) {
       unreadable(directory, error);
     }
+    const names = new Set(entries.map(({ name }) => name));
+    const run = OUTPUTS.every((name) => name === JUDGMENTS || names.has(name));
     for (const entry of entries) {
       const path = `${directory}/${entry.name}`;
       if (skip.has(resolve(root, path))) continue;
@@ -275,21 +301,27 @@ function ignoredFiles(root, { roots, include, exclude }, tracked, skip) {
       }
       if (known.has(path) || exclude.some((glob) => globMatch(path, glob))) continue;
       if (include && !include.some((glob) => globMatch(path, glob))) continue;
-      if (entry.isSymbolicLink()) links.add(path);
+      if (run && OUTPUTS.includes(entry.name)) outputs.add(path);
+      else if (entry.isSymbolicLink()) links.add(path);
       else if (entry.isFile()) files.add(path);
     }
   };
   for (const directory of roots) {
-    // The paths of the rows start with the root, so it has to be written as they are: from the repository root.
-    const written = toPosix(relative(root, resolve(root, directory))) === directory;
+    // The paths of the rows start with the root, so it has to be written as they are: from the repository root. A link
+    // on the way would lead the scan to files outside the repository.
+    const at = resolve(root, directory);
+    const written = toPosix(relative(root, at)) === directory;
     let inside = false;
     try {
       inside =
-        written && !directory.startsWith('..') && statSync(resolve(root, directory)).isDirectory();
+        written &&
+        !directory.startsWith('..') &&
+        statSync(at).isDirectory() &&
+        realpathSync(at) === resolve(realpathSync(root), directory);
     } catch {}
     if (!inside)
       throw new Error(
-        `impact.json: ignored root ${directory} is not a directory of the repository, written from its root`,
+        `impact.json: ignored root ${directory} is not a directory of the repository, written from its root and without a link`,
       );
     walk(directory);
   }
@@ -304,7 +336,12 @@ function ignoredFiles(root, { roots, include, exclude }, tracked, skip) {
     if (bytes.includes(0)) binary.push(path);
   }
   binary.forEach((path) => files.delete(path));
-  return { files: [...files].sort(), binary: binary.length, links: links.size };
+  return {
+    files: [...files].sort(),
+    outputs: outputs.size,
+    binary: binary.length,
+    links: links.size,
+  };
 }
 
 function readText(root, path) {
@@ -867,8 +904,8 @@ function compareRecord(rows, recorded) {
   };
 }
 
-// `skip`: absolute paths left out of the untracked roots besides the spec itself. `recorded`: the table to compare with.
-export function runImpact({ root, specDirectory, skip = [], recorded = null }) {
+// `recorded`: the judgment table of an earlier run to compare with.
+export function runImpact({ root, specDirectory, recorded = null }) {
   const spec = readSpec(specDirectory);
   const before = recorded === null ? null : recordedRows(recorded);
   const tracked = trackedFiles(root);
@@ -877,7 +914,7 @@ export function runImpact({ root, specDirectory, skip = [], recorded = null }) {
         root,
         spec.ignored,
         tracked,
-        new Set([specDirectory, ...skip, ...(recorded === null ? [] : [recorded])]),
+        new Set([specDirectory, ...(recorded === null ? [] : [recorded])]),
       )
     : null;
   const files = [...tracked, ...(ignored?.files ?? [])];
@@ -912,6 +949,7 @@ export function runImpact({ root, specDirectory, skip = [], recorded = null }) {
             ignored: {
               roots: spec.ignored.roots,
               files: ignored.files.length,
+              outputs: ignored.outputs,
               binary: ignored.binary,
               links: ignored.links,
             },
@@ -979,7 +1017,7 @@ export function writeOutputs(result, outDirectory) {
     'key\tclass\treason\tsource\n' +
       result.lines.rows.map((r) => `${r.key}\t${r.cls}\t${r.reason}\t${r.source}\n`).join(''),
   );
-  write('judgments.tsv', [JUDGMENT_HEADER, ...result.judgments, ''].join('\n'));
+  write(JUDGMENTS, [JUDGMENT_HEADER, ...result.judgments, ''].join('\n'));
   // Every universe block, so the semantic review can walk the blocks the tool did not flag.
   const flagged = new Set(result.blocks.flagged.map((b) => `${b.path}\t${b.start}\t${b.end}`));
   write(
@@ -1037,7 +1075,7 @@ export function main(argv, { cwd = process.cwd(), log = console.log } = {}) {
   const recorded = options.compare === undefined ? null : resolve(cwd, options.compare);
   if (recorded !== null && dirname(recorded) === outDirectory)
     throw new Error(`--out would overwrite the recorded table ${recorded}; give another --out`);
-  const result = runImpact({ root, specDirectory, skip: [outDirectory], recorded });
+  const result = runImpact({ root, specDirectory, recorded });
   writeOutputs(result, outDirectory);
   log(JSON.stringify(result.summary));
   for (const problem of result.problems.slice(0, 50)) log(problem);

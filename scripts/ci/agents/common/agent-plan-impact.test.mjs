@@ -682,6 +682,7 @@ test('the scan reads the files git does not track under the roots the spec names
   assert.deepEqual(result.summary.scan.ignored, {
     roots: ['.notes'],
     files: 1,
+    outputs: 0,
     binary: 0,
     links: 0,
   });
@@ -723,6 +724,7 @@ test('a tracked file under such a root counts once, links and binary files are c
   assert.deepEqual(result.summary.scan.ignored, {
     roots: ['.notes', '.notes/a'],
     files: 1,
+    outputs: 0,
     binary: 1,
     links: 1,
   });
@@ -751,6 +753,44 @@ test('the spec, the output and the recorded table are never scanned (R8c-1)', ()
       line.startsWith('UNCLASSIFIED'),
     ),
     [],
+  );
+});
+
+test('what an earlier run left under the root is not scanned, any other file beside it is (R8c-1, r1 m1-F1)', () => {
+  const { repo, specDirectory } = fixture({
+    files: PLAN_FILES,
+    spec: { 'impact.json': withConfig({ ignored: { roots: ['.notes/a'] } }) },
+  });
+  writeTree(specDirectory, {
+    'rows/L1.tsv': `${PLAN_ROWS}.notes/a/note.txt:1\tNONE\ta note\n`,
+  });
+  const f = { repo, specDirectory, root: resolve(repo, '.notes/a') };
+  const first = cli(f, [], 'run-1');
+  assert.equal(first.status, 0, `R8c-1: ${first.lines.join('\n')}`);
+  const table = resolve(repo, '.notes/a/run-1/judgments.tsv');
+  const again = cli(f, ['--compare', table], 'run-2');
+  assert.deepEqual(
+    again.lines.filter((line) => /^(?:UNCLASSIFIED|RECORD)/u.test(line)),
+    [],
+    'r1 m1-F1: the output of the earlier run is scanned',
+  );
+  assert.equal(again.status, 0, again.lines.join('\n'));
+  // The files left out are counted: those of run-1 besides the table the run reads.
+  const { ignored } = JSON.parse(readFileSync(resolve(again.out, 'summary.json'), 'utf8')).scan;
+  assert.deepEqual(ignored, { roots: ['.notes/a'], files: 2, outputs: 7, binary: 0, links: 0 });
+  // A run of a version that wrote no judgment table is one too; a file of another name beside a run is scanned.
+  rmSync(table);
+  writeFileSync(resolve(repo, '.notes/a/run-1/log.txt'), 'Sol\n');
+  assert.deepEqual(
+    cli(f, [], 'run-3').lines.filter((line) => line.startsWith('UNCLASSIFIED')),
+    ['UNCLASSIFIED .notes/a/run-1/log.txt:1'],
+  );
+  // One file with the name of an output is no run.
+  writeTree(repo, { '.notes/a/other/scan.tsv': 'Sol\n' });
+  rmSync(resolve(repo, '.notes/a/run-1/log.txt'));
+  assert.deepEqual(
+    cli(f, [], 'run-4').lines.filter((line) => line.startsWith('UNCLASSIFIED')),
+    ['UNCLASSIFIED .notes/a/other/scan.tsv:1'],
   );
 });
 
@@ -810,8 +850,11 @@ test('the judgment table names the patterns, the source and the class of every l
       'impact.json': PLAN_CONFIG,
       'patterns.tsv': `${BASE_SPEC['patterns.tsv']}moon\t\\bLuna\\b\n`,
       'rows/L1.tsv': PLAN_ROWS,
-      'additional/L2.tsv': 'docs/guide.md:12\tB\tsemantic review\n',
-      'overrides.tsv': 'docs/guide.md:3\tA\tParent: keep A\n',
+      'additional/L2.tsv':
+        'docs/guide.md:12\tB\tsemantic review\ndocs/guide.md:14\tB\tsemantic review\n',
+      // Line 3 is a hit of the scan, line 14 only an additional row.
+      'overrides.tsv':
+        'docs/guide.md:3\tA\tParent: keep A\ndocs/guide.md:14\tA\tParent: A instead\n',
     },
   });
   const run = cli(f);
@@ -825,6 +868,7 @@ test('the judgment table names the patterns, the source and the class of every l
       'docs/guide.md\t3\tmodel\toverrides.tsv\tA',
       'docs/guide.md\t10\tmodel,moon\t-\tUNCLASSIFIED',
       'docs/guide.md\t12\t-\tadditional/L2.tsv\tB',
+      'docs/guide.md\t14\t-\toverrides.tsv\tA',
       'other/product.mjs\t1\tmodel\trule other/**\tNONE',
       'scripts/tool.mjs\t2\t@import\trows/L1.tsv\tB',
       'scripts/tool.mjs\t5\tmodel\trows/L1.tsv\tA',
@@ -945,6 +989,19 @@ test('a root, a glob list or an extension the tool would read as nothing ends wi
   const run = cli(f);
   assert.equal(run.status, 2, 'R8c-1: an absolute root');
   assert.match(run.errors.join('\n'), /\.notes is not a directory of the repository/u);
+  // A link leads out of the repository, as the root itself and on the way to it (r1 m1-F6).
+  writeTree(f.root, { 'outside/deep/plan.md': 'Sol\n' });
+  symlinkSync(resolve(f.root, 'outside'), resolve(f.repo, '.linked'));
+  for (const linked of ['.linked', '.linked/deep']) {
+    writeFileSync(
+      resolve(f.specDirectory, 'impact.json'),
+      withConfig({ ignored: { roots: [linked] } }),
+    );
+    const through = cli(f);
+    assert.equal(through.status, 2, `r1 m1-F6: ${linked}`);
+    assert.match(through.errors.join('\n'), /written from its root and without a link/u);
+    assert.equal(existsSync(through.out), false);
+  }
 });
 
 test(

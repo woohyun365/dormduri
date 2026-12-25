@@ -99,7 +99,11 @@ Spec 디렉터리 형식은 `scripts/agents/common/plan-impact.mjs`의 `readSpec
 - `ignored`(`impact.json`, 선택): `{ "roots": ["<디렉터리>"], "include": ["<glob>"], "exclude": ["<glob>"] }`. Git이 추적하지 않는
   파일 가운데 이 root 아래 것을 tracked 파일과 똑같이 훑고 분류를 요구합니다. `roots`는 저장소 root에서 적은 하위 디렉터리
   경로이고(`.`이나 절대 경로는 받지 않음) `include`가 없으면 모든 파일입니다. `<디렉터리>/**` 모양의 `exclude`는 그
-  디렉터리에 들어가지 않습니다. Symlink와 binary 파일은 읽지 않고 `summary.json`에 수만 적습니다. Spec 디렉터리, `--out`, `--compare` 파일은 root 안에 있어도 훑지 않습니다.
+  디렉터리에 들어가지 않습니다. Symlink와 binary 파일은 읽지 않고 `summary.json`에 수만 적습니다. 자신이 symlink이거나 link를
+  거쳐야 닿는 root는 받지 않습니다. Spec 디렉터리와 `--compare` 파일은 root 안에 있어도 훑지 않습니다. 앞 실행을 포함해 이 도구의
+  실행 결과가 있는 디렉터리(아래 출력 파일 가운데 `judgments.tsv`를 뺀 일곱이 모두 있는 곳)의 출력 파일도 훑지 않고 수를
+  `summary.json`의 `scan.ignored.outputs`에 적습니다. 그 옆의 다른 파일(실행 log 등)과 다른 spec은 훑으므로 필요하면 `exclude`로
+  뺍니다.
 - `controls.tsv`(선택): `<pattern 이름><TAB><revision 또는 -><TAB><경로>`. Pattern이 1건 이상 맞아야 하는 파일입니다. 수정 전 판이면
   revision을, 지금 파일이면 `-`를 적습니다. 이 파일을 두면 pattern마다 한 줄 이상이 필요하고, 양성 대조가 맞은 pattern은 지금
   tree에서 0건이어도 실패가 아닙니다.
@@ -141,7 +145,7 @@ Spec 디렉터리 형식은 `scripts/agents/common/plan-impact.mjs`의 `readSpec
 - 재실행 대조(`--compare`): 기록 표에 없는 행, 기록 표에만 있는 행, 같은 행의 다른 순서
 
 사용법 오류와 읽을 수 없는 입력(JSON 오류, class 목록 불일치, `1 ≤ N ≤ M`이 아닌 줄 범위, 쉼표 목록을 쓴 계약 selector, 점이 붙은 확장자, 모르는
-key나 저장소 하위 디렉터리 경로가 아닌 root를 쓴 `ignored`, 읽을 수 없는 추적 밖 파일, 판정 표가 아닌 `--compare` 파일)은 exit 2이며 출력 파일을 쓰지
+key나 저장소 하위 디렉터리 경로가 아니거나 link를 거치는 root를 쓴 `ignored`, 읽을 수 없는 추적 밖 파일, 판정 표가 아닌 `--compare` 파일)은 exit 2이며 출력 파일을 쓰지
 않습니다. `impact.json`의 `classes`·`passiveClasses`·`otherOwnerClasses`는 필수입니다. `passiveClasses`는 `classes` 안,
 `otherOwnerClasses`는 `passiveClasses` 안, 선택 항목 `blockClasses`는 passive가 아닌 class 안에 있어야 합니다.
 
