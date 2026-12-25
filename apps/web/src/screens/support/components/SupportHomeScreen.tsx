@@ -58,11 +58,7 @@ export function SupportHomeScreen({
       homeHref={viewer.signedIn ? AUTH_ARRIVAL_PATH : '/'}
       palette={palette}
       title={supportCopy.title}
-      description={
-        viewer.signedIn && viewer.restricted
-          ? supportCopy.restrictedDescription
-          : supportCopy.description
-      }
+      description={viewer.signedIn && viewer.restricted ? undefined : supportCopy.description}
       headerAction={
         viewer.signedIn ? (
           <div className="w-full sm:w-auto">

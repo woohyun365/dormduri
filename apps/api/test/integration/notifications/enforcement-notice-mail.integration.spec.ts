@@ -108,12 +108,7 @@ describe('Enforcement notice mail integration', () => {
       { status: 'SUSPENDED' },
       ['계정 이용이 정지됐어요', '정지 해제 시점은 운영팀 검토 후 안내해 드려요.'],
     ],
-    [
-      '영구정지',
-      'PERMANENT_BAN',
-      { status: 'BANNED' },
-      ['계정이 영구 이용 정지됐어요', '이 계정으로는 서비스를 더 이상 이용할 수 없어요.'],
-    ],
+    ['영구정지', 'PERMANENT_BAN', { status: 'BANNED' }, ['계정이 영구 이용 정지됐어요']],
   ] as const)(
     '%s를 받은 회원의 주소로 종류와 끝나는 때를 한 번 보내고, 이유와 조치 id는 싣지 않는다',
     async (_name, enforcement, account, told) => {

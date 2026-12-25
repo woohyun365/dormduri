@@ -39,7 +39,7 @@ describe('InquiryFormScreen', () => {
     );
   });
 
-  it('points a restricted member to their inquiries only, as the notices do not open for them', () => {
+  it('tells a restricted member when the answer comes and nothing of the notices, which do not open for them', () => {
     const restricted = { logout: 'idle', onLogout: vi.fn() } as const;
     render(
       <InquiryFormScreen

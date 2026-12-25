@@ -107,37 +107,39 @@ describe('이용 정지 메일', () => {
       '끝나는 시각이 있는 정지',
       { kind: 'SUSPENSION', until },
       '계정 이용이 정지됐어요',
-      '운영 정책에 따라 계정 이용이 정지됐어요.',
-      '2027년 1월 15일 오후 3:00까지 이용이 정지돼요.',
+      [
+        '운영 정책에 따라 계정 이용이 정지됐어요.',
+        '2027년 1월 15일 오후 3:00까지 이용이 정지돼요.',
+      ],
     ],
     [
       '끝을 정하지 않은 정지',
       { kind: 'SUSPENSION', until: null },
       '계정 이용이 정지됐어요',
-      '운영 정책에 따라 계정 이용이 정지됐어요.',
-      '정지 해제 시점은 운영팀 검토 후 안내해 드려요.',
+      [
+        '운영 정책에 따라 계정 이용이 정지됐어요.',
+        '정지 해제 시점은 운영팀 검토 후 안내해 드려요.',
+      ],
     ],
     [
       '영구정지',
       { kind: 'PERMANENT_BAN' },
       '계정이 영구 이용 정지됐어요',
-      '운영 정책에 따라 계정이 영구 이용 정지됐어요.',
-      '이 계정으로는 서비스를 더 이상 이용할 수 없어요.',
+      ['운영 정책에 따라 계정이 영구 이용 정지됐어요.'],
     ],
   ] as const)(
     '%s 메일은 종류와 풀리는 때를 말하고 로그인으로 잇는다',
-    (_name, measure, title, line, lasting) => {
+    (_name, measure, title, lines) => {
       const mail = renderNotificationMail({ kind: 'ENFORCEMENT_APPLIED', measure });
 
       expect(mail.subject).toBe(`[돔두리] ${title}`);
       expect(mail.text).toBe(
         [
-          line,
-          lasting,
+          ...lines,
           '',
           '로그인하고 이유 보기: https://dormduri.com/login?next=%2Frestricted',
           '',
-          '로그인하면 이유를 보고 이의를 신청할 수 있어요.',
+          '이의 신청은 로그인 후 할 수 있어요.',
           '로그인할 수 없으면 고객센터(dormduri.com/support)에 적힌 이메일로 알려 주세요.',
           '',
           '--',
@@ -145,7 +147,7 @@ describe('이용 정지 메일', () => {
         ].join('\n'),
       );
       expect(mail.html).toContain('href="https://dormduri.com/login?next=%2Frestricted"');
-      expect(mail.html).toContain(lasting);
+      for (const line of lines) expect(mail.html).toContain(line);
     },
   );
 });

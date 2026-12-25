@@ -45,7 +45,6 @@ export function WithdrawalRequestScreen({
   const missingId = useId();
   useFocusRequest(focus, { result: resultRef });
   const pending = submit.status === 'pending';
-  const after = banned ? copy.banned : copy.suspended;
 
   function send() {
     if (pending) return;
@@ -58,7 +57,7 @@ export function WithdrawalRequestScreen({
   }
 
   return (
-    <RestrictedPage bar={bar} palette={palette} title={copy.title} description={copy.description}>
+    <RestrictedPage bar={bar} palette={palette} title={copy.title}>
       <form
         noValidate
         aria-busy={pending ? 'true' : undefined}
@@ -81,7 +80,7 @@ export function WithdrawalRequestScreen({
             {copy[submit.status].title}
           </FormMessage>
         ) : null}
-        <Callout tone="caution" title={after.title} detail={after.detail} />
+        <Callout tone="caution" title={banned ? copy.banned : copy.suspended} />
         <ul className="flex list-disc flex-col gap-2 rounded-panel border border-stroke-subtle bg-layer-default py-4 pr-4 pl-8 text-body-sm">
           {Object.values(copy.facts).map((fact) => (
             <li key={fact} className="break-keep">

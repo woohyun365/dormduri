@@ -42,7 +42,7 @@ export function RestrictedWithdrawalDialog({
       id="restricted-withdrawal"
       variant="confirm"
       title="회원 탈퇴 실행"
-      description="이용이 정지된 회원이 탈퇴를 요청했을 때만 씁니다. 회원이 직접 탈퇴한 것과 같게 처리하며 되돌릴 수 없습니다."
+      description="탈퇴를 요청한 회원만 실행하세요. 되돌릴 수 없습니다."
       busy={pending}
       onClose={onClose}
       footer={
@@ -79,7 +79,7 @@ export function RestrictedWithdrawalDialog({
           <TextField
             id="restricted-withdrawal-ticket"
             label="문의 id"
-            hint="문의 화면에 있는 문의 id를 그대로 적으세요. 이 회원이 보낸 열린 탈퇴 요청이 아니면 실행하지 않습니다."
+            hint="문의 화면에 있는 문의 id를 적으세요."
             autoComplete="off"
             required
             disabled={pending}
@@ -90,7 +90,7 @@ export function RestrictedWithdrawalDialog({
           <TextField
             id="restricted-withdrawal-email"
             label="요청 메일을 보낸 주소"
-            hint="받은 메일의 보낸 사람 주소를 그대로 적으세요. 이 회원의 학교 email과 다르면 실행하지 않습니다."
+            hint="받은 메일의 보낸 사람 주소를 적으세요."
             type="email"
             autoComplete="off"
             required

@@ -110,7 +110,7 @@ describe('the restriction', () => {
       banned,
       { actionType: 'PERMANENT_BAN', effectiveUntil: null },
       '영구 이용 정지된 계정이에요',
-      /신청 기한은 없어요/,
+      /룸메 찾기, 매칭, 채팅을 더 이상 이용할 수 없어요/,
     ],
   ] as const)('tells %s', async (_name, restriction, patch, title, words) => {
     sessionIs('authenticated', restriction);
@@ -119,6 +119,9 @@ describe('the restriction', () => {
     expect(await screen.findByRole('link', { name: '이의 신청하기' })).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
     expect(screen.getByText(words)).toBeVisible();
+    expect(
+      screen.getByText('조치마다 한 번만 할 수 있어요. 7일 안에 결과를 알려 드려요.'),
+    ).toBeVisible();
   });
 
   it.each([
@@ -227,8 +230,8 @@ describe('the withdrawal request', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: '위 내용을 확인했어요' }));
 
   it.each([
-    ['a suspended', suspended, '탈퇴해도 정지 기간은 그대로 적용돼요'],
-    ['a banned', banned, '탈퇴해도 3년 동안 다시 가입할 수 없어요'],
+    ['a suspended', suspended, '정지 기간에는 같은 학교 이메일로 다시 가입할 수 없어요'],
+    ['a banned', banned, '탈퇴한 날부터 3년 동안 같은 학교 이메일로 다시 가입할 수 없어요'],
   ] as const)('tells %s member what stays after it', (_name, restriction, words) => {
     sessionIs('authenticated', restriction);
     render(<WithdrawalRequestPageClient />);

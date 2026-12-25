@@ -14,8 +14,6 @@ const answerWithin = '보통 하루 안에 답변드려요.';
 export const supportCopy = {
   title: '고객센터',
   description: '자주 묻는 질문을 먼저 확인하고, 해결되지 않으면 문의를 남겨 주세요.',
-  // A suspended or banned member writes from the restriction's page, not from here (AU-R164).
-  restrictedDescription: '자주 묻는 질문과 내 문의를 볼 수 있어요.',
   write: '문의하기',
   faq: '자주 묻는 질문',
   faqAll: '전체 보기',
@@ -83,7 +81,7 @@ export const inquiryFormCopy = {
   title: '문의하기',
   appealTitle: '이의 신청',
   description: `${answerWithin} 답변은 내 문의와 알림에서 볼 수 있어요.`,
-  restrictedDescription: `${answerWithin} 답변은 내 문의에서 볼 수 있어요.`,
+  restrictedDescription: answerWithin,
   appealDescription: {
     measure:
       '조치에 동의하지 않는 이유를 적어 주세요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드려요.',
@@ -161,10 +159,10 @@ export const inquiryDetailCopy = {
   back: '내 문의',
   sent: '문의를 보냈어요. 답변이 오면 알림으로 알려 드려요.',
   appealSent: '이의 신청을 보냈어요. 7일 안에 결과를 알림으로 알려 드려요.',
-  // A suspended or banned member cannot open the notifications, so the sent line names the page they can open.
+  // A suspended or banned member cannot open the notifications, so the sent line promises none.
   restrictedSent: {
-    inquiry: '문의를 보냈어요. 답변은 정지 안내의 내 문의에서 볼 수 있어요.',
-    appeal: '이의 신청을 보냈어요. 7일 안에 검토하고, 결과는 정지 안내에서 볼 수 있어요.',
+    inquiry: '문의를 보냈어요.',
+    appeal: '이의 신청을 보냈어요. 7일 안에 결과를 알려 드려요.',
   },
   appealOf: { measure: '이의 신청한 조치', report: '이의 신청한 신고 결과' },
   thread: '주고받은 내용',

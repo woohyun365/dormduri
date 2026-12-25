@@ -502,7 +502,7 @@ describe("a restricted member's inquiries", () => {
     expect(await screen.findByRole('link', { name: /문의 t1/ })).toBeVisible();
     expectRestrictedFrame();
     expect(calls.map(({ call }) => call).sort()).toEqual([FAQ, LATEST]);
-    expect(screen.getByText('자주 묻는 질문과 내 문의를 볼 수 있어요.')).toBeVisible();
+    expect(screen.queryByText(/해결되지 않으면 문의를 남겨 주세요/)).toBeNull();
     expect(screen.queryByRole('link', { name: '문의하기' })).toBeNull();
   });
 
@@ -592,7 +592,7 @@ describe("a restricted member's inquiries", () => {
     render(<InquiryDetailPageClient id="t1" justSent />);
     expect(await screen.findByText('처음 글')).toBeVisible();
     expectRestrictedFrame();
-    expect(screen.getByText(/답변은 정지 안내의 내 문의에서 볼 수 있어요/)).toBeVisible();
+    expect(screen.getByText('문의를 보냈어요.')).toBeVisible();
     expect(screen.getByRole('textbox', { name: '답글' })).toBeEnabled();
   });
 });

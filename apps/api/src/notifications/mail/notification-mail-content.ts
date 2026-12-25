@@ -76,24 +76,21 @@ function restrictedMail(measure: NotificationEnforcementMailMeasure): MailConten
     subject: `[돔두리] ${title}`,
     preheader: line,
     title,
-    lead: [line, lastingLine(measure)],
+    lead: banned ? [line] : [line, lastingLine(measure.until)],
     code: null,
     summary: null,
     action: { label: '로그인하고 이유 보기', url: RESTRICTION_URL },
     safety: [
-      '로그인하면 이유를 보고 이의를 신청할 수 있어요.',
+      '이의 신청은 로그인 후 할 수 있어요.',
       '로그인할 수 없으면 고객센터(dormduri.com/support)에 적힌 이메일로 알려 주세요.',
     ],
     footer: [MAIL_SITE_LABEL],
   };
 }
 
-function lastingLine(measure: NotificationEnforcementMailMeasure): string {
-  if (measure.kind === 'PERMANENT_BAN') {
-    return '이 계정으로는 서비스를 더 이상 이용할 수 없어요.';
-  }
-  return measure.until
-    ? `${seoulMinute.format(measure.until)}까지 이용이 정지돼요.`
+function lastingLine(until: Date | null): string {
+  return until
+    ? `${seoulMinute.format(until)}까지 이용이 정지돼요.`
     : '정지 해제 시점은 운영팀 검토 후 안내해 드려요.';
 }
 

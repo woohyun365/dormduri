@@ -78,12 +78,7 @@ export function RestrictedScreen({
         ) : undefined
       }
     >
-      {shown ? (
-        <p className="text-body-sm break-keep text-fg-muted">
-          {words.detail}
-          {banned ? '' : ` ${shown.end ? copy.suspended.after : copy.suspended.openEndedAfter}`}
-        </p>
-      ) : null}
+      {shown ? <p className="text-body-sm break-keep text-fg-muted">{words.detail}</p> : null}
       {measure ? (
         <>
           <Measure measure={measure} />
@@ -126,11 +121,7 @@ function Appeal({ measure }: { measure: Restriction }) {
     return (
       <PageSection title={words.title}>
         <div className="flex flex-col gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4">
-          <p className="text-body-sm break-keep text-fg-muted">{words.hint}</p>
-          <p className="text-body-sm break-keep">
-            {words.once}
-            {measure.kind === 'PERMANENT_BAN' ? ` ${words.noLimit}` : ''}
-          </p>
+          <p className="text-body-sm break-keep">{words.once}</p>
           <Link href={serviceRoute(appealPath(measure.id, 'SANCTION'))} className={primaryButton}>
             {words.action}
           </Link>
@@ -185,19 +176,16 @@ function Ways() {
           href={serviceRoute(servicePaths.inquiries)}
           icon={MessagesSquare}
           title={ways.inquiries}
-          description={ways.inquiriesDetail}
         />
         <ItemRow
           href={serviceRoute(inquiryFormPath({ category: 'PRIVACY_REQUEST' }))}
           icon={UserRound}
           title={ways.privacy}
-          description={ways.privacyDetail}
         />
         <ItemRow
           href={serviceRoute(servicePaths.withdrawalRequest)}
           icon={LogOut}
           title={ways.withdraw}
-          description={ways.withdrawDetail}
         />
         <ItemRow href={serviceRoute(servicePaths.notices)} icon={Megaphone} title={ways.notices} />
         <ItemRow href={serviceRoute(servicePaths.faq)} icon={CircleHelp} title={ways.faq} />
