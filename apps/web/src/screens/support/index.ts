@@ -9,6 +9,7 @@ export {
   type InquiryRead,
   type MailChange,
   type ReplySubmit,
+  type WithdrawalWay,
 } from './components/InquiryDetailScreen';
 export {
   InquiryFormScreen,

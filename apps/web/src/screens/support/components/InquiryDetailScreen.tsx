@@ -41,6 +41,9 @@ export type MailChange = 'idle' | 'pending' | 'failed';
 /** The inquiry's read, or none to show: deleted or not the member's own (the same answer for both). */
 export type InquiryRead = LoadState<InquiryDetail> | { readonly status: 'missing' };
 
+/** Where a member goes on from a closed withdrawal request: a restricted one asks again, any other withdraws alone. */
+export type WithdrawalWay = { readonly kind: 'request' | 'delete'; readonly path: string };
+
 /** Where the focus goes after an action whose control went away or failed. */
 export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
@@ -64,6 +67,7 @@ export function InquiryDetailScreen({
   unsentReply = null,
   mail = 'idle',
   focus = null,
+  withdrawal,
   onReply,
   onCarryOn,
   onMailChange,
@@ -87,6 +91,8 @@ export function InquiryDetailScreen({
   unsentReply?: string | null;
   mail?: MailChange;
   focus?: FocusRequest<InquiryFocusTarget> | null;
+  /** Set for a withdrawal request, whose refused answer goes on there and not in a new inquiry. */
+  withdrawal?: WithdrawalWay;
   onReply?: (body: string) => void;
   /**
    * Goes on with the refused answer in a new inquiry; none where no new one can take it (a measure takes one appeal, and
@@ -196,7 +202,12 @@ export function InquiryDetailScreen({
               <MailPart on={inquiry.value.emailReplyConsent} mail={mail} onChange={onMailChange} />
             </>
           ) : unsentReply !== null ? (
-            <UnsentReply unsent={unsentReply} areaRef={closed} onCarryOn={onCarryOn} />
+            <UnsentReply
+              unsent={unsentReply}
+              areaRef={closed}
+              withdrawal={withdrawal}
+              onCarryOn={onCarryOn}
+            />
           ) : (
             <LockedReply canWriteNew={!restricted} />
           )}
@@ -367,18 +378,23 @@ function LockedReply({ canWriteNew }: { canWriteNew: boolean }) {
 }
 
 // The answer box of an inquiry closed while the member was writing: what they wrote stays and can still be changed, the
-// reason stands under it, and the button goes on with it in a new inquiry where one can take it.
+// reason stands under it, and the button goes on with it in a new inquiry where one can take it. From a withdrawal
+// request the way leads to the withdrawal instead: an inquiry written by hand does not ask for one, and the request takes
+// no words of the member's, so the reason says that they stay behind.
 function UnsentReply({
   unsent,
   areaRef,
+  withdrawal,
   onCarryOn,
 }: {
   unsent: string;
   /** The box takes the focus, so its reason is read with it. */
   areaRef: RefObject<HTMLTextAreaElement | null>;
+  withdrawal?: WithdrawalWay;
   onCarryOn?: (body: string) => void;
 }) {
   const copy = inquiryDetailCopy;
+  const again = withdrawal && copy.unsentWithdrawal[withdrawal.kind];
   const [body, setBody] = useState(unsent);
   return (
     <PageSection title={copy.reply}>
@@ -397,10 +413,17 @@ function UnsentReply({
           onChange={setBody}
           rows={4}
           maxLength={inquiryLimits.body}
-          error={copy.unsent.reason}
+          error={(again ?? copy.unsent).reason}
           areaRef={areaRef}
         />
-        {onCarryOn ? (
+        {withdrawal && again ? (
+          <Link
+            href={serviceRoute(withdrawal.path)}
+            className={`${primaryButton} w-full px-6 sm:w-auto sm:self-end`}
+          >
+            {again.action}
+          </Link>
+        ) : onCarryOn ? (
           <div className="w-full sm:w-auto sm:self-end">
             <button type="submit" className={`${primaryButton} px-6`}>
               {copy.unsent.action}

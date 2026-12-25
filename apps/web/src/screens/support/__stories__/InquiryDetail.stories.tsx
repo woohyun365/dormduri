@@ -7,6 +7,8 @@ import {
   type MailChange,
   type ReplySubmit,
 } from '../components/InquiryDetailScreen';
+import { accountPaths } from '@/screens/ui/model/accountPaths';
+import { servicePaths } from '@/screens/ui/model/servicePaths';
 import type { InquiryDetail } from '../model/supportRows';
 import {
   closedInquiry,
@@ -68,6 +70,29 @@ export const ClosedUnderReply: Story = {
     inquiry: { status: 'ready', value: closedInquiry },
     unsentReply: '알려 주신 대로 다시 해 봤는데 같은 화면이 나와요.\n어제 저녁부터 그랬어요.',
   },
+};
+const closedWithdrawal: InquiryDetail = {
+  ...closedInquiry,
+  category: 'PRIVACY_REQUEST',
+  subject: '탈퇴 요청',
+};
+const unsentWithdrawal = {
+  inquiry: { status: 'ready', value: closedWithdrawal },
+  unsentReply: '학교 메일을 곧 못 쓰게 돼요.\n이번 주 안에 처리해 주실 수 있나요?',
+} as const;
+export const WithdrawalClosedUnderReply: Story = {
+  name: '정지된 회원 · 닫힌 탈퇴 요청에 보내지 못한 답글',
+  args: {
+    ...unsentWithdrawal,
+    withdrawal: { kind: 'request', path: servicePaths.withdrawalRequest },
+    list: undefined,
+    restricted: { logout: 'idle', onLogout: fn() },
+    palette: 'light',
+  },
+};
+export const WithdrawalClosedAfterRestriction: Story = {
+  name: '정지가 끝난 회원 · 닫힌 탈퇴 요청에 보내지 못한 답글',
+  args: { ...unsentWithdrawal, withdrawal: { kind: 'delete', path: accountPaths.delete } },
 };
 export const Replying: Story = { name: '답글 보내는 중', args: { reply: 'pending' } };
 export const ReplyFailed: Story = { name: '답글 못 보냄', args: { reply: 'failed' } };
