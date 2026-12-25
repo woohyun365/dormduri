@@ -47,7 +47,7 @@ describe('what a request names', () => {
   });
 
   it('names the identity fields, or the whole vault object', () => {
-    expect(itemSummary(identityDisclosureRequest)).toBe('email, 회원 id');
+    expect(itemSummary(identityDisclosureRequest)).toBe('이메일, 회원 id');
     expect(itemSummary(disclosureRequest)).toBe('보관 기록 전체');
   });
 });

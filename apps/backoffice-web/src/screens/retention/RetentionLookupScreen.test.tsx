@@ -170,7 +170,7 @@ describe('RetentionLookupScreen', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: '보관 기록 c2b1a4c7 고르기' }));
     const form = screen.getByRole('form', { name: '열람 요청' });
     expect(screen.getByText('채팅 메시지 2건')).toBeInTheDocument();
-    expect(within(form).queryByRole('checkbox', { name: 'email' })).toBeNull();
+    expect(within(form).queryByRole('checkbox', { name: '이메일' })).toBeNull();
     await userEvent.selectOptions(within(form).getByLabelText('사유'), '신고 검토');
     expect(within(form).queryByRole('checkbox', { name: '파일로 내려받기 포함' })).toBeNull();
     await userEvent.selectOptions(within(form).getByLabelText('사유'), '수사기관 요청');

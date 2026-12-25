@@ -293,7 +293,7 @@ export const RETAINED_VAULT_TARGET_LABELS: Record<RetainedVaultObjectTarget, str
 };
 
 export const RETAINED_IDENTITY_ITEM_LABELS: Record<RetainedIdentityItem, string> = {
-  EMAIL: 'email',
+  EMAIL: '이메일',
   ORIGINAL_USER_ID: '회원 id',
 };
 

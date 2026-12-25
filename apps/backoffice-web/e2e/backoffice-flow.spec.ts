@@ -791,7 +791,7 @@ async function requestIdentity(page: Page) {
   const form = page.getByRole('form', { name: '열람 요청' });
   await form.getByLabel('사유', { exact: true }).selectOption('REPORT_REVIEW');
   await form.getByLabel('근거 문서 번호', { exact: true }).fill('REPORT-20261120-12');
-  await form.getByRole('checkbox', { name: 'email' }).check();
+  await form.getByRole('checkbox', { name: '이메일' }).check();
   await form.getByRole('button', { name: '열람 요청 보내기' }).click();
   await expect(page.getByRole('status').filter({ hasText: '요청을 보냈습니다.' })).toBeVisible();
 }
