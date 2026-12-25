@@ -40,7 +40,7 @@ export function AuthEventsScreen({
   const [chosen, setChosen] = useOptimistic(type ?? '');
   return (
     <>
-      <PageHeader title="인증 사건" meta="로그인과 인증 메일에서 일어난 일을 봅니다." />
+      <PageHeader title="인증 사건" />
       <StatusFilter
         label="기간"
         items={EVENT_PERIODS.map((period) => ({
@@ -79,7 +79,7 @@ export function AuthEventsScreen({
       >
         <RecordTable
           label="인증 사건 목록"
-          columns={['때(KST)', '사건', '정도', '계정 구분', 'email 구분값']}
+          columns={['때(KST)', '사건', '정도', '계정 구분', '이메일 구분값']}
           rows={list.events.map((event) => ({
             key: event.id,
             cells: [
@@ -102,9 +102,7 @@ export function AuthEventsScreen({
           </div>
         ) : null}
       </Card>
-      <p className="text-caption text-fg-description">
-        email 구분값은 같은 주소의 사건을 묶어 보는 값입니다. 주소는 보이지 않습니다.
-      </p>
+      <p className="text-caption text-fg-description">구분값이 같으면 같은 주소입니다.</p>
     </>
   );
 }

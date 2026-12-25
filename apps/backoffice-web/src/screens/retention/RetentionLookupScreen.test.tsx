@@ -37,7 +37,7 @@ const calls = () =>
   ]);
 
 async function lookUpEmail() {
-  await userEvent.type(screen.getByLabelText('탈퇴 회원 email', { selector: 'input' }), EMAIL);
+  await userEvent.type(screen.getByLabelText('탈퇴 회원 이메일', { selector: 'input' }), EMAIL);
   await userEvent.click(screen.getByRole('button', { name: '찾기' }));
 }
 
@@ -160,7 +160,7 @@ describe('RetentionLookupScreen', () => {
       [VAULT_URL, { ...of, ...retainedChatObjects.nextPage }],
     ]);
     const table = screen.getByRole('region', { name: '보관 기록 표' });
-    expect(within(table).getAllByRole('checkbox')).toHaveLength(4);
+    await waitFor(() => expect(within(table).getAllByRole('checkbox')).toHaveLength(4));
   });
 
   it('requests chosen vault objects whole, with an export only for the reasons that allow it', async () => {

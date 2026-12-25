@@ -61,9 +61,9 @@ export const RecoveryWithTotp: Story = {
   play: async (context) => {
     await passwordStep(context);
     await context.userEvent.click(
-      context.canvas.getByRole('button', { name: 'TOTP code로 복구 로그인' }),
+      context.canvas.getByRole('button', { name: 'TOTP 코드로 복구 로그인' }),
     );
-    await context.canvas.findByLabelText('TOTP code(6자리)');
+    await context.canvas.findByLabelText('TOTP 코드(6자리)');
   },
 };
 
@@ -72,8 +72,8 @@ export const RecoveryWithCode: Story = {
   play: async (context) => {
     await passwordStep(context);
     await context.userEvent.click(
-      context.canvas.getByRole('button', { name: '복구 code로 복구 로그인' }),
+      context.canvas.getByRole('button', { name: '복구 코드로 복구 로그인' }),
     );
-    await context.canvas.findByLabelText('복구 code');
+    await context.canvas.findByLabelText('복구 코드');
   },
 };

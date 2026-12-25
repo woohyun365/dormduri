@@ -40,7 +40,7 @@ export function FaqFields({
         <TextAreaField
           id="faq-answer"
           label="답"
-          hint="회원 화면에 줄바꿈까지 그대로 보입니다. 정책 문서와 다르게 쓰지 않고, 회원 개인정보는 쓰지 않습니다."
+          hint="정책 문서와 다르게 쓰지 않고, 회원 개인정보는 쓰지 않습니다."
           rows={8}
           value={form.answer}
           maxLength={4_000}

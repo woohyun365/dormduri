@@ -139,7 +139,7 @@ export const MovedSince: Story = {
 
 export const DecisionFailed: Story = {
   beforeEach: () => answerBff({ [DECIDE]: bffFailure(503, 'upstream_unavailable') }),
-  play: send(uphold, '유지로 결정하기', '유지로 결정', /백오피스 API에 닿지 못했습니다/u),
+  play: send(uphold, '유지로 결정하기', '유지로 결정', /서버에 연결하지 못했습니다/u),
 };
 
 export const LeaveConfirm: Story = {

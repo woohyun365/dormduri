@@ -155,7 +155,7 @@ describe('a save', () => {
     render(view(faqPublished));
     await userEvent.type(question(), '!');
     await userEvent.click(button('게시한 FAQ 고치기')!);
-    expect(await screen.findByText(/30초 안에 바뀝니다/u)).toBeVisible();
+    expect(await screen.findByText('FAQ를 고쳤습니다.')).toBeVisible();
     expect(sent(3).url).toBe(`/api/faq/articles/${faqPublished.id}/published`);
     expect(sent(3).body).toEqual(sent(0).body);
 

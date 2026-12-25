@@ -58,7 +58,7 @@ describe('HomeDashboard', () => {
       />,
     );
     expect(screen.getByRole('status')).toHaveTextContent(
-      'passkey를 잃었을 때 쓸 복구 수단이 준비되지 않았습니다. TOTP를 확인하고 복구 code를 발급하세요.',
+      'passkey를 잃었을 때 쓸 복구 수단이 준비되지 않았습니다. TOTP를 확인하고 복구 코드를 발급하세요.',
     );
     expect(screen.getByRole('link', { name: '내 보안 설정' })).toHaveAttribute('href', '/security');
   });

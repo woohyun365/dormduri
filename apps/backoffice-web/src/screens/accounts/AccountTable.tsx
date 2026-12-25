@@ -101,7 +101,7 @@ export function AccountTable({
                         onClick={() => onResetPassword(account)}
                       >
                         <Icon name="refresh" className="size-4" />
-                        비밀번호 재설정 code 발급
+                        비밀번호 재설정 코드 발급
                         <span className="sr-only"> {account.displayName}</span>
                       </Button>
                     ) : null}

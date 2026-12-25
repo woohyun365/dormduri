@@ -12,7 +12,7 @@ export function MemberPurposeScreen({ userId }: { readonly userId: string }) {
   const ended = useSessionEnd() !== null;
   return (
     <>
-      <PageHeader title="회원" meta="여는 목적을 먼저 고르세요." />
+      <PageHeader title="회원" />
       <Card id="member-purpose" title="열람 목적">
         <form
           method="get"

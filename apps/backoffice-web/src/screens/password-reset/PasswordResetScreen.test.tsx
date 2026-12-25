@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 async function fill(confirm = PASSWORD) {
-  await userEvent.type(screen.getByLabelText('재설정 code'), ` ${CODE} `);
+  await userEvent.type(screen.getByLabelText('재설정 코드'), ` ${CODE} `);
   await userEvent.type(screen.getByLabelText('새 비밀번호'), PASSWORD);
   await userEvent.type(screen.getByLabelText('새 비밀번호 확인'), confirm);
   await userEvent.click(screen.getByRole('button', { name: '비밀번호 바꾸기' }));
@@ -35,7 +35,7 @@ describe('password reset code entry (OA-R13)', () => {
     const [path, init] = fetchMock.mock.calls[0]!;
     expect(path).toBe('/api/auth/password-reset');
     expect(JSON.parse(String(init?.body))).toEqual({ code: CODE, newPassword: PASSWORD });
-    expect(screen.queryByLabelText('재설정 code')).toBeNull();
+    expect(screen.queryByLabelText('재설정 코드')).toBeNull();
     expect(screen.getByRole('link', { name: '로그인으로 가기' })).toHaveAttribute('href', '/login');
   });
 
@@ -53,8 +53,8 @@ describe('password reset code entry (OA-R13)', () => {
     render(<PasswordResetScreen />);
     await fill();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '재설정 code가 맞지 않거나 이미 쓰였거나 만료됐습니다.',
+      '재설정 코드가 맞지 않거나 이미 쓰였거나 만료됐습니다.',
     );
-    expect(screen.getByLabelText('재설정 code')).toBeInTheDocument();
+    expect(screen.getByLabelText('재설정 코드')).toBeInTheDocument();
   });
 });

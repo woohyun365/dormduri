@@ -62,12 +62,12 @@ export const REQUEST_STATUS_LABELS: Record<AccessRequest['status'], string> = {
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   LOGIN: '로그인',
   LOGOUT: '로그아웃',
-  SESSION_EXPIRED: 'session 만료',
+  SESSION_EXPIRED: '접속 만료',
   ACCOUNT_LOCKED: '계정 잠금',
   REAUTHENTICATE: '재인증',
   PASSKEY_REGISTER: 'passkey 등록',
   TOTP_ENROLL: 'TOTP 등록',
-  RECOVERY_CODES_ISSUE: '복구 code 발급',
+  RECOVERY_CODES_ISSUE: '복구 코드 발급',
   INVITATION_CREATE: '초대 생성',
   INVITATION_REVOKE: '초대 취소',
   INVITATION_ACCEPT: '초대 등록',
@@ -79,7 +79,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   ROLE_REVOKE: '역할 회수',
   ACCOUNT_DEACTIVATE: '계정 비활성화',
   PASSWORD_CHANGE: '비밀번호 변경',
-  PASSWORD_RESET_ISSUE: '비밀번호 재설정 code 발급',
+  PASSWORD_RESET_ISSUE: '비밀번호 재설정 코드 발급',
   PASSWORD_RESET_COMPLETE: '비밀번호 재설정',
   OWNER_REVOKE: '앱 밖 owner 회수',
   AUDIT_REVIEW: '월 점검 기록',
@@ -141,7 +141,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
 export const RECOVERY_LOGIN_LABELS: Record<'totp' | 'recovery_code', string> = {
   totp: '복구 로그인(TOTP)',
-  recovery_code: '복구 로그인(복구 code)',
+  recovery_code: '복구 로그인(복구 코드)',
 };
 
 const AUDIT_RESULT_LABELS: Record<string, string> = {

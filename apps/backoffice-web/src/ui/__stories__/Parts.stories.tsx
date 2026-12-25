@@ -54,7 +54,7 @@ export const Buttons: Story = {
       <div className="max-w-60">
         <Button tone="secondary" wrap>
           <Icon name="refresh" className="size-4 shrink-0" />
-          복구 code 새로 발급(이전 code는 쓸 수 없게 됨)
+          복구 코드 새로 발급(이전 코드는 쓸 수 없게 됨)
         </Button>
       </div>
     </div>
@@ -84,7 +84,7 @@ export const Messages: Story = {
   render: () => (
     <>
       <Notice tone="success" role="status">
-        초대 code를 만들었습니다.
+        초대 코드를 만들었습니다.
       </Notice>
       <Notice tone="danger" role="alert">
         요청을 처리하지 못했습니다. 잠시 뒤 다시 시도하세요.
@@ -250,7 +250,7 @@ function DrawerExample() {
           onClose={() => setOpen(false)}
           footer={
             <Button type="submit" form="story-drawer-form">
-              초대 code 만들기
+              초대 코드 만들기
             </Button>
           }
         >

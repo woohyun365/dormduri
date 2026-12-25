@@ -352,9 +352,6 @@ function Report({ detail, canDecide, canOpenMember, renderedAt }: ReportProps) {
             </Button>
           }
         >
-          <p className="text-caption text-fg-description">
-            결정하기 전에 passkey로 다시 확인합니다.
-          </p>
           {dialogFailure ? (
             <Notice tone={dialogFailure.tone} role={dialogFailure.role}>
               {dialogFailure.text}

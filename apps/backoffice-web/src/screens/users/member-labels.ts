@@ -61,7 +61,7 @@ export const EVENT_ACCOUNT_LABELS: Record<AuthEventAccount, string> = {
 export const CHART_TYPE_LABELS: Record<AuthEventChartType, string> = {
   LOGIN_FAILURE: '로그인 실패',
   LOGIN_LOCKOUT: '로그인 잠금',
-  VERIFICATION_CODE_REQUESTED: '인증 code 요청',
+  VERIFICATION_CODE_REQUESTED: '인증 코드 요청',
   MAIL_SEND_FAILURE: '메일 보내기 실패',
 };
 
@@ -69,8 +69,8 @@ const EVENT_TYPE_LABELS: Readonly<Record<string, string>> = {
   ...CHART_TYPE_LABELS,
   ACCOUNT_SIGNUP_SUCCEEDED: '가입',
   LOGIN_SUCCESS: '로그인',
-  VERIFICATION_CODE_VERIFY_SUCCESS: '인증 code 확인',
-  VERIFICATION_CODE_VERIFY_FAILURE: '인증 code 틀림',
+  VERIFICATION_CODE_VERIFY_SUCCESS: '인증 코드 확인',
+  VERIFICATION_CODE_VERIFY_FAILURE: '인증 코드 틀림',
   PASSWORD_RESET_SUCCEEDED: '비밀번호 재설정',
   CHANGE_PASSWORD_SUCCEEDED: '비밀번호 변경',
   SESSION_REFRESH_SUCCESS: '접속 연장',
@@ -131,7 +131,7 @@ export const CODE_MAIL_PURPOSE_LABELS: Record<CodeMailRequest['purpose'], string
   SIGNUP: '가입',
   RESET_PASSWORD: '비밀번호 재설정',
   CHANGE_PASSWORD: '비밀번호 변경',
-  RECOVERY_EMAIL: '복구 email 확인',
+  RECOVERY_EMAIL: '복구 이메일 확인',
   FIND_EMAIL: '이메일 찾기',
 };
 
@@ -144,7 +144,7 @@ export const CODE_MAIL_STATUS: Record<
   ACCEPTED: { label: '보냄', meaning: 'success' },
   FAILED: { label: '실패', meaning: 'danger' },
   UNKNOWN: { label: '결과 모름', meaning: 'warning' },
-  SUPERSEDED: { label: '새 code로 바뀜', meaning: 'pending' },
+  SUPERSEDED: { label: '새 코드로 바뀜', meaning: 'pending' },
 };
 
 const named = (labels: Readonly<Record<string, string>>) => (code: string) => labels[code] ?? code;

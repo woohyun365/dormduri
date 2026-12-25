@@ -34,9 +34,7 @@ export function LegalDocumentsScreen({ overview }: { readonly overview: LegalDoc
           <Card key={kind} id={`legal-${kind.toLowerCase()}`} title={LEGAL_KIND_LABELS[kind]} flush>
             {versions.length === 0 ? (
               <div className="px-card pb-card">
-                <EmptyState icon="document" title="게시된 판이 없습니다.">
-                  초안에서 JSON 파일로 이전 판 기록이나 첫 게시를 가져와 승인합니다.
-                </EmptyState>
+                <EmptyState icon="document" title="게시된 판이 없습니다." />
               </div>
             ) : (
               <TableRegion label={`${LEGAL_KIND_LABELS[kind]} 판 목록`}>

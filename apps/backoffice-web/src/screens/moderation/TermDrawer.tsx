@@ -155,10 +155,7 @@ export function TermDrawer({
           </option>
           {options(TERM_REASON_LABELS)}
         </SelectField>
-        <p className="text-caption text-fg-description">
-          저장하기 전에 passkey로 다시 확인합니다. 저장하면 모든 닉네임을 다시 검사하고, 이미 쓰는
-          닉네임은 바꾸지 않고 닉네임 검토에 올립니다.
-        </p>
+        <p className="text-caption text-fg-description">저장하면 모든 닉네임을 다시 검사합니다.</p>
       </form>
       {failure ? (
         <Notice tone={failure.tone} role={failure.role}>

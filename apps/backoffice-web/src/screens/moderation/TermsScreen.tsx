@@ -107,7 +107,7 @@ export function TermsScreen({
     <>
       <PageHeader
         title="금칙어 사전"
-        meta="닉네임과 소개글에서 막는 말입니다. 기본 사전의 말은 배포로만 바뀝니다."
+        meta="닉네임과 소개글에서 막는 말입니다."
         actions={
           <Button
             onClick={() => {

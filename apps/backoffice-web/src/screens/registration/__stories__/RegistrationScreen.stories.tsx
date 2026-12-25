@@ -26,7 +26,7 @@ type Story = StoryObj<typeof meta>;
 export const InvitationCode: Story = {};
 
 const codeStep: NonNullable<Story['play']> = async ({ canvas, userEvent }) => {
-  await userEvent.type(canvas.getByLabelText('등록 code'), STORY_INVITATION_CODE);
+  await userEvent.type(canvas.getByLabelText('등록 코드'), STORY_INVITATION_CODE);
   await userEvent.click(canvas.getByRole('button', { name: '다음' }));
   await canvas.findByRole('button', { name: 'passkey 만들고 등록' });
 };

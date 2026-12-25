@@ -18,9 +18,8 @@ type Resolution = BackofficeReportDecisionRequest['resolution'];
 type ActionChoice = 'STEP' | 'FEEDBACK' | 'TEXT_ONLY';
 
 const RESOLUTION_EFFECT: Record<Resolution, string> = {
-  ACTION_TAKEN:
-    '신고한 회원에게는 위반을 확인하고 조치했다고만 알립니다. 조치의 종류는 알리지 않습니다.',
-  NO_ACTION: '검토했지만 조치하지 않습니다. 신고한 회원에게 추가 조치가 없다고 알립니다.',
+  ACTION_TAKEN: '신고한 회원에게 조치했다고 알립니다.',
+  NO_ACTION: '신고한 회원에게 추가 조치가 없다고 알립니다.',
   DISMISSED:
     '근거가 부족하거나 신고 대상이 아닐 때 고릅니다. 신고한 회원에게는 추가 조치가 없다고 알립니다.',
 };
@@ -121,8 +120,7 @@ export function ReportDecisionForm({
           </SelectField>
           {action === 'FEEDBACK' ? (
             <p className="text-caption text-fg-description">
-              생활 습관이 실제와 다르다는 신고를 처음 받은 회원에게 프로필을 확인해 달라고 알립니다.
-              사유는 허위 프로필로 남습니다.
+              처음 신고된 회원에게 프로필을 확인해 달라고 알립니다.
             </p>
           ) : (
             <SelectField

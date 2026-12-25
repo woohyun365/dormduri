@@ -95,11 +95,7 @@ function CheckLine({ check }: { readonly check: LegalDecisionCheck | null }) {
     );
   }
   if (check.ok) {
-    return (
-      <p className="text-body text-fg-description">
-        지금 기준 검사를 통과합니다. 승인할 때 같은 검사를 다시 합니다.
-      </p>
-    );
+    return <p className="text-body text-fg-description">검사를 통과했습니다.</p>;
   }
   return (
     <Notice tone="warning" role="status">
@@ -370,9 +366,7 @@ function RequestList({
             }
           />
         ) : (
-          <EmptyState icon="approval" title="법적 문서 요청이 없습니다.">
-            초안에서 게시 승인을 요청하거나 시행 예정 판에서 철회를 요청하면 여기에 보입니다.
-          </EmptyState>
+          <EmptyState icon="approval" title="법적 문서 요청이 없습니다." />
         )
       ) : (
         <ul aria-label="요청 목록" className="flex flex-col gap-2">

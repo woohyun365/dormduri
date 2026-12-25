@@ -25,7 +25,7 @@ export function InviteDrawer({
       busy={pending}
       footer={
         <Button type="submit" form="invite-form" disabled={pending}>
-          초대 code 만들기
+          초대 코드 만들기
         </Button>
       }
     >
@@ -45,7 +45,7 @@ export function InviteDrawer({
         />
         <TextField id="invite-name" name="displayName" label="이름" required maxLength={80} />
         <p className="text-caption text-fg-muted">
-          초대 code는 만든 화면에서 한 번만 보입니다. 역할은 등록 뒤 권한 요청으로 줍니다.
+          초대 코드는 만든 화면에서 한 번만 보입니다. 역할은 등록 뒤 권한 요청으로 줍니다.
         </p>
       </form>
       {failure ? (

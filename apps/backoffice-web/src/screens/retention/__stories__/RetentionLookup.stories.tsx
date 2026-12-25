@@ -35,7 +35,7 @@ type Play = NonNullable<Story['play']>;
 
 const lookUp: Play = async ({ canvas, userEvent }) => {
   await userEvent.type(
-    canvas.getByLabelText('탈퇴 회원 email', { selector: 'input' }),
+    canvas.getByLabelText('탈퇴 회원 이메일', { selector: 'input' }),
     'withdrawn-member@example.test',
   );
   await userEvent.click(canvas.getByRole('button', { name: '찾기' }));

@@ -432,9 +432,7 @@ export function LegalDraftEditor({
         </fieldset>
       </form>
       <Card id="legal-draft-preview" title="미리보기">
-        <p className="text-caption text-fg-muted">
-          제목·요약 항목·본문을 저장될 순서와 글자 그대로 그립니다. 저장하지 않은 변경도 보입니다.
-        </p>
+        <p className="text-caption text-fg-muted">저장하지 않은 변경도 보입니다.</p>
         <LegalDocumentView
           label="미리보기"
           title={content.title}
@@ -462,7 +460,7 @@ export function LegalDraftEditor({
           <TextAreaField
             id="legal-draft-request-reason"
             label="요청 사유(선택)"
-            hint="사용자 개인정보는 쓰지 마세요. 요청 전에 passkey로 다시 확인합니다."
+            hint="사용자 개인정보는 쓰지 마세요."
             value={requestReason}
             maxLength={500}
             onChange={(event) => setRequestReason(event.target.value)}

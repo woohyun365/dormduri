@@ -17,9 +17,6 @@ import { SignupFunnel, type SignupFunnels } from './SignupFunnel';
 export type PendingRequests =
   { readonly count: number; readonly overflow: boolean } | 'unavailable' | null;
 
-const SESSION_RULE =
-  '15분 동안 활동이 없거나 로그인한 지 8시간이 지나면 접속이 끝납니다. 승인·권한 요청·계정 비활성화 같은 작업은 5분 안에 passkey로 다시 확인합니다.';
-
 function CardLink({
   href,
   children,
@@ -75,7 +72,7 @@ function RecoveryList({ session }: { readonly session: SessionInfoResponse }) {
         )}
       </li>
       <li className="flex items-center justify-between gap-3">
-        <span className="text-body text-fg-label">남은 복구 code</span>
+        <span className="text-body text-fg-label">남은 복구 코드</span>
         {session.recoveryCodesRemaining > 0 ? (
           <StatusBadge meaning="success">{session.recoveryCodesRemaining}개</StatusBadge>
         ) : (
@@ -226,7 +223,7 @@ export function HomeDashboard({
                     </span>
                     <span role="status" className="min-w-0 flex-1 text-body text-fg-label">
                       passkey를 잃었을 때 쓸 복구 수단이 준비되지 않았습니다. TOTP를 확인하고 복구
-                      code를 발급하세요.
+                      코드를 발급하세요.
                     </span>
                     <CardLink href="/security">내 보안 설정</CardLink>
                   </li>
@@ -242,7 +239,6 @@ export function HomeDashboard({
         <div className="flex flex-col gap-stack">
           <Card id="home-session" title="내 접속">
             <SessionList session={session} />
-            <p className="text-caption text-fg-muted">{SESSION_RULE}</p>
           </Card>
           <Card id="home-recovery" title="복구 수단">
             <RecoveryList session={session} />

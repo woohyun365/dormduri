@@ -12,7 +12,7 @@ vi.mock('@simplewebauthn/browser', () => ({
 
 const fetchMock = vi.fn<typeof fetch>();
 const target = accountList.accounts[1]!;
-const ISSUE_FOR_TARGET = new RegExp(`^비밀번호 재설정 code 발급\\s*${target.displayName}$`, 'u');
+const ISSUE_FOR_TARGET = new RegExp(`^비밀번호 재설정 코드 발급\\s*${target.displayName}$`, 'u');
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
@@ -38,19 +38,19 @@ describe('password reset code on 운영자 계정 (OA-R13)', () => {
   it('offers the code for the other active accounts only, and only with the permission', () => {
     renderScreen(true);
     const names = screen
-      .getAllByRole('button', { name: /^비밀번호 재설정 code 발급/u })
+      .getAllByRole('button', { name: /^비밀번호 재설정 코드 발급/u })
       .map((button) => button.textContent);
     // Not for the own account or a deactivated one.
     expect(names).toEqual(
       accountList.accounts
         .filter((account) => account.status === 'ACTIVE' && account.id !== OWNER_ID)
-        .map((account) => `비밀번호 재설정 code 발급 ${account.displayName}`),
+        .map((account) => `비밀번호 재설정 코드 발급 ${account.displayName}`),
     );
   });
 
   it('offers no code without the permission', () => {
     renderScreen(false);
-    expect(screen.queryByRole('button', { name: /재설정 code/u })).toBeNull();
+    expect(screen.queryByRole('button', { name: /재설정 코드/u })).toBeNull();
     expect(screen.getAllByRole('button', { name: /^비활성화/u }).length).toBeGreaterThan(0);
   });
 
@@ -63,7 +63,7 @@ describe('password reset code on 운영자 계정 (OA-R13)', () => {
     );
     expect(fetchMock.mock.calls[0]![0]).toBe(`/api/accounts/${target.id}/password-reset`);
     expect(screen.getByRole('status')).toHaveTextContent(
-      `${target.displayName} 계정의 비밀번호 재설정 code`,
+      `${target.displayName} 계정의 비밀번호 재설정 코드`,
     );
   });
 
