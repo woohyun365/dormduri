@@ -1,7 +1,11 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startBackofficeApi, type BackofficeApi } from '@backoffice-web/e2e/support/api-server';
+import {
+  createAddressHmacKey,
+  startBackofficeApi,
+  type BackofficeApi,
+} from '@backoffice-web/e2e/support/api-server';
 import { assertPortFree } from '@backoffice-web/e2e/support/port';
 import { createCrossAppDatabase } from './support/database';
 import { OPS_BACKOFFICE_DATABASE_URL_ENV, OPS_OPERATORS_FILE_ENV } from './support/ops-operators';
@@ -32,10 +36,16 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     }
   };
   try {
-    userApi = await startUserApi(database.ownerUrl, { port: USER_API_PORT, logPath: stubLog });
+    const addressHmacKey = createAddressHmacKey();
+    userApi = await startUserApi(database.ownerUrl, {
+      port: USER_API_PORT,
+      logPath: stubLog,
+      addressHmacKey,
+    });
     backofficeApi = await startBackofficeApi(database, {
       port: BACKOFFICE_API_PORT,
       owner: BACKOFFICE_OWNER,
+      addressHmacKey,
     });
   } catch (error) {
     await teardown();

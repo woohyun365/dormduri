@@ -20,6 +20,21 @@ import { LifecycleSweepService } from './lifecycle-sweep.service.js';
 import type { LifecycleSweepTaskPort } from './lifecycle-sweep-task.port.js';
 import { Logger } from '@nestjs/common';
 
+function createJobLock() {
+  const listeners: (() => void)[] = [];
+  const lock = {
+    held: true,
+    canStart: () => lock.held,
+    track: vi.fn(),
+    join: (onAcquired: () => void) => void listeners.push(onAcquired),
+    acquire: () => {
+      lock.held = true;
+      for (const listener of listeners) listener();
+    },
+  };
+  return lock;
+}
+
 function createScheduledFixture(sweepEnabled = true) {
   const prisma = { getDatabaseNow: vi.fn().mockResolvedValue(new Date('2026-06-01T00:00:00Z')) };
   const run = vi.fn<LifecycleSweepTaskPort<'participantBackfill'>['run']>().mockResolvedValue([]);
@@ -51,12 +66,14 @@ function createScheduledFixture(sweepEnabled = true) {
     recordTaskSucceeded: vi.fn(),
     recordTaskFailed: vi.fn(),
   };
+  const jobLock = createJobLock();
   const service = new LifecycleSweepService(
     prisma as never,
     [{ name: 'participantBackfill', order: 1, run }],
     boundarySchedule,
     registry as never,
     { sweepEnabled, sweepIntervalMs: 1_000, disabledTasks: new Set<string>() },
+    jobLock as never,
     backgroundJobMetrics as never,
   );
   function boundaryTick() {
@@ -74,6 +91,7 @@ function createScheduledFixture(sweepEnabled = true) {
     backgroundJobMetrics,
     boundaryTick,
     registry,
+    jobLock,
   };
 }
 
@@ -428,6 +446,7 @@ describe('LifecycleSweepService', () => {
       boundarySchedule,
       schedulerRegistry as never,
       { sweepEnabled: true, sweepIntervalMs: 1_000, disabledTasks: new Set<string>() },
+      createJobLock() as never,
     );
 
     await service.refreshBoundarySchedules(now);
@@ -461,6 +480,7 @@ describe('LifecycleSweepService', () => {
       boundarySchedule,
       schedulerRegistry as never,
       { sweepEnabled: false, sweepIntervalMs: 1_000, disabledTasks: new Set<string>() },
+      createJobLock() as never,
     );
 
     await service.refreshBoundarySchedules(new Date('2026-06-01T00:00:00.000Z'));
@@ -490,6 +510,7 @@ describe('LifecycleSweepService', () => {
       { buildBoundaryJobs: vi.fn() },
       schedulerRegistry as never,
       { sweepEnabled: true, sweepIntervalMs: 1_000, disabledTasks: new Set<string>() },
+      createJobLock() as never,
     );
 
     void service.onModuleDestroy();
@@ -583,5 +604,44 @@ describe('LifecycleSweepService shutdown drain', () => {
 
     expect(warn).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('LifecycleSweepService job lock', () => {
+  beforeEach(() => {
+    mockCronJobs.length = 0;
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  });
+
+  it('잠금이 없으면 예약 실행을 돌리지 않고, 잠금을 쥐는 때 바로 한 번 돌린다', async () => {
+    const f = createScheduledFixture();
+    f.jobLock.held = false;
+
+    await f.service.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(1_000);
+    await f.boundaryTick();
+    expect(f.run).not.toHaveBeenCalled();
+    expect(f.backgroundJobMetrics.recordSucceeded).not.toHaveBeenCalled();
+
+    f.jobLock.acquire();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.run).toHaveBeenCalledOnce();
+    expect(f.jobLock.track).toHaveBeenCalledOnce();
+    void f.service.onModuleDestroy();
+  });
+
+  it('손으로 부른 실행은 잠금을 묻지 않는다', async () => {
+    const f = createScheduledFixture();
+    f.jobLock.held = false;
+
+    await f.service.runSweep();
+
+    expect(f.run).toHaveBeenCalledOnce();
   });
 });

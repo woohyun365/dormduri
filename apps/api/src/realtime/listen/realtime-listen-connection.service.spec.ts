@@ -94,7 +94,8 @@ describe('RealtimeListenConnectionService', () => {
     expect(clients[0]!.config).toMatchObject({
       connectionString: 'postgresql://runtime:pw@localhost:5432/app?schema=public',
       application_name: 'dormduri-api-listen',
-      options: '-c timezone=UTC -c search_path=public',
+      options:
+        '-c timezone=UTC -c search_path=public -c tcp_keepalives_idle=15 -c tcp_keepalives_interval=5 -c tcp_keepalives_count=3 -c tcp_user_timeout=30000',
       keepAlive: true,
     });
     expect(metrics.snapshot().listenConnected).toBe(true);
@@ -319,5 +320,66 @@ describe('RealtimeListenConnectionService', () => {
     await vi.advanceTimersByTimeAsync(REALTIME_LISTEN_PING_INTERVAL_MS * 2);
     expect(clients[1]!.queries).toHaveLength(queries);
     expect(clients).toHaveLength(2);
+  });
+
+  it('gives the session owner each session after its channels and tells it before the session closes', async () => {
+    const events: string[] = [];
+    const clients: FakeClient[] = [];
+    const service = new RealtimeListenConnectionService(
+      settings,
+      new RealtimeMetricsService(),
+      (config) => {
+        const client = new FakeClient(config);
+        clients.push(client);
+        return client;
+      },
+    );
+    service.bindSessionOwner({
+      sessionOpened: (session) => {
+        const index = clients.indexOf(session as FakeClient);
+        events.push(`opened ${index} after ${clients[index]!.queries.join()}`);
+        return Promise.resolve();
+      },
+      sessionLost: () => events.push(`lost ended=${clients.at(-1)!.ended}`),
+    });
+    await service.subscribe('c1', { onNotification: vi.fn() });
+
+    await service.onApplicationBootstrap();
+    clients[0]!.emit('error', new Error('terminated'));
+    await vi.advanceTimersByTimeAsync(1_000);
+    await service.onModuleDestroy();
+
+    expect(events).toEqual([
+      'opened 0 after LISTEN "c1"',
+      'lost ended=false',
+      'opened 1 after LISTEN "c1"',
+      'lost ended=false',
+    ]);
+  });
+
+  it('reconnects when the session is lost while the owner still waits for its answer', async () => {
+    const clients: FakeClient[] = [];
+    const service = new RealtimeListenConnectionService(
+      settings,
+      new RealtimeMetricsService(),
+      (config) => {
+        const client = new FakeClient(config);
+        clients.push(client);
+        return client;
+      },
+    );
+    service.bindSessionOwner({
+      sessionOpened: () => new Promise(() => undefined),
+      sessionLost: vi.fn(),
+    });
+    void service.onApplicationBootstrap();
+    await flush();
+    expect(service.snapshot().connected).toBe(true);
+
+    clients[0]!.emit('end');
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(clients).toHaveLength(2);
+    expect(service.snapshot().connected).toBe(true);
   });
 });

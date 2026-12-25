@@ -34,6 +34,7 @@ import {
   API_COMPOSE_PATH,
   API_DOCUMENT_NAME,
   API_DOCUMENT_PATH,
+  API_ROLLOUT_PATH,
   API_SCRIPT_PATH,
   COMPOSE_PATH,
   DOCUMENT_PATH,
@@ -853,6 +854,7 @@ const INPUTS = {
     'infra/observability/Dockerfile',
     '.dockerignore',
     API_SCRIPT_PATH,
+    API_ROLLOUT_PATH,
     LIB_PATH,
     API_COMPOSE_PATH,
     SECRET_BUNDLE_PATH,
@@ -884,6 +886,7 @@ test('every deploy input triggers exactly the workflows that deploy it and the f
   for (const [path, expected] of [
     ['infra/user-host/api/compose.yml', ['api-cd']],
     [API_SCRIPT_PATH, ['api-cd']],
+    [API_ROLLOUT_PATH, ['api-cd']],
     [API_DOCUMENT_PATH, ['api-cd']],
     [SECRET_BUNDLE_PATH, ['api-cd']],
     ['apps/api/src/main.ts', ['api-cd']],
