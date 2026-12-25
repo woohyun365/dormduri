@@ -37,6 +37,7 @@ const SCREENS = [
   (request) => request(() => ask('GET', '/api/notices?limit=20', 'member-notices')),
   (request) => request(() => ask('GET', '/api/notices/banner', 'member-notice-banner')),
   (request) => request(() => ask('GET', '/api/users/me', 'member-profile')),
+  (request) => request(() => ask('GET', '/api/support/tickets', 'member-inquiries')),
 ];
 
 /** index(0부터)번째 회원으로 단계가 끝날 때까지 산다. */
