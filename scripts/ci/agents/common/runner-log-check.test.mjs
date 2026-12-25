@@ -1351,6 +1351,20 @@ test('a ci gaps row needs a CI target list of this round (OSS-RL P12 R12-2)', ()
     'R12-2: two lists',
   );
   assert.deepEqual(ciKinds({ gaps, lists: [CI_LIST, ['web:ci:test']] }), []);
+  // The CI of a change can run no target: the list is there and has no name to choose.
+  assert.deepEqual(
+    ciKinds({ gaps, lists: [[]] }),
+    [[0, 'ci-target-unknown', 'web unit']],
+    'R12-2: a list without a name',
+  );
+  assert.match(
+    json(ciCheck({ gaps, lists: [[]] }).out).violations[0].detail,
+    /it runs no target; /u,
+    'R12-2: what a list without a name says',
+  );
+  assert.deepEqual(ciKinds({ gaps: [CI_GAP], lists: [[]] }), [
+    [0, 'ci-targets-missing', 'web unit'],
+  ]);
 });
 
 test('a ci gaps row of the run plan needs no targets, any other ci row does (OSS-RL P12 R12-2)', () => {
@@ -1377,6 +1391,38 @@ test('a ci gaps row of the run plan needs no targets, any other ci row does (OSS
     ciKinds({ gaps: [CI_GAP], plan: [null, 'web unit'] }),
     [[0, 'ci-targets-missing', 'web unit']],
     'R12-2: run plan rows that are no objects',
+  );
+});
+
+// The registration checks the whole evidence, with the records of an earlier round in it: the run plan of such a record
+// still speaks for the rows the evidence copies from it.
+test('a ci gaps row of a carried run plan passes in the evidence of the registration (OSS-RL P12 R12-2)', () => {
+  const outputPaths = ['logs/carried.log', 'plan/run-plan.json'];
+  const [produced] = producedRound().commandsActuallyRun;
+  const digests = { produced: OUTPUT_DIGEST, current: OUTPUT_DIGEST };
+  const round = producedRound({
+    commandsActuallyRun: [{ ...produced, outputPaths }],
+    outputDigests: Object.fromEntries(outputPaths.map((path) => [path, digests])),
+  });
+  const kindsOf = (gaps) => {
+    const records = [carried({ outputPaths }), record()];
+    const root = carryRoot(records, { basis: { [PRODUCED]: round } });
+    mkdirSync(resolve(root, 'plan'));
+    writeFileSync(
+      resolve(root, 'plan/run-plan.json'),
+      JSON.stringify({ schema: 'evidence-selector-run-plan/v1', gaps: PLAN_GAPS }),
+    );
+    writeFileSync(
+      resolve(root, 'evidence.json'),
+      JSON.stringify({ runner: 'parent', records, gaps }),
+    );
+    return json(carryCheck(root).out).violations.map(({ kind, check: of }) => [kind, of]);
+  };
+  assert.deepEqual(kindsOf(PLAN_GAPS), [], 'R12-2: the rows of the carried run plan');
+  assert.deepEqual(
+    kindsOf([...PLAN_GAPS, CI_GAP]),
+    [['ci-targets-missing', 'web unit']],
+    'R12-2: a row the carried run plan does not have',
   );
 });
 

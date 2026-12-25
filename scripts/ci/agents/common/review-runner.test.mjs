@@ -616,6 +616,11 @@ test('a spec with targets gets the CI target list of its base ref (OSS-RL P12 R1
     wrong.read('runner-log-check.log'),
     /^gaps\[0\]\tci-target-unknown\t.*web:ci:check/mu,
   );
+  assert.match(
+    wrong.stdout,
+    /^gaps\[0\]\tci-target-unknown\t.*web:ci:check/mu,
+    'R12-2: the names to choose from are on the screen',
+  );
 });
 
 test('a spec with targets and no single base ref, or a ci-targets step of its own, is an input error (OSS-RL P12 R12-2)', async (t) => {

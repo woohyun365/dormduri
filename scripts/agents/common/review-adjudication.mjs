@@ -135,10 +135,11 @@ function fixRefProblem(root, fixRef) {
 const namesRepositoryPath = (root, reason) =>
   [...reason.matchAll(/`([^`]+)`/gu)].some(([, span]) => repositoryPath(root, span.trim()));
 
-// The ids the reviewed results of a record have, for a detail about one they do not have.
-const idsOf = (ids) => {
+// The ids the reviewed results of a record have, for a detail about one they do not have. One that could not be read
+// may have more.
+const idsOf = (ids, unread) => {
   const list = [...ids];
-  return list.length ? `they have: ${list.join(', ')}` : 'they have none';
+  return `${unread ? 'those that could be read' : 'they'} have${list.length ? `: ${list.join(', ')}` : ' none'}`;
 };
 const isBlocking = (severity) => SEVERITIES.includes(severity) && severity !== 'low';
 const isDowngrade = (value) =>
@@ -302,6 +303,8 @@ export function validateAdjudication(
       );
   }
 
+  const unread = violations.some(({ kind }) => kind === 'result-unreadable');
+
   const findings = Array.isArray(record.findings) ? record.findings : [];
   if (!Array.isArray(record.findings)) add('invalid-field', 'findings must be an array');
   const byId = new Map();
@@ -320,7 +323,11 @@ export function validateAdjudication(
     for (const key of Object.keys(finding))
       if (!FINDING_KEYS.includes(key)) add('unknown-key', `unknown finding key ${key}`, id);
     if (!known.has(id)) {
-      add('unknown-finding', `no reviewed result has this finding; ${idsOf(known.keys())}`, id);
+      add(
+        'unknown-finding',
+        `no reviewed result has this finding; ${idsOf(known.keys(), unread)}`,
+        id,
+      );
       continue;
     }
     if (!SEVERITIES.includes(finding.severity))
@@ -386,7 +393,7 @@ export function validateAdjudication(
     if (!knownUnjudged.has(line.id)) {
       add(
         'unknown-unjudged',
-        `no reviewed result has this unjudged line; ${idsOf(knownUnjudged)}`,
+        `no reviewed result has this unjudged line; ${idsOf(knownUnjudged, unread)}`,
         line.id,
       );
       continue;

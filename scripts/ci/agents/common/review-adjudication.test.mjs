@@ -943,4 +943,23 @@ test('a wrong finding or unjudged id is answered with the ids the reviewed resul
     /they have none$/u,
     'R12-7: no unjudged line',
   );
+  // A result that cannot be read is not one without a finding.
+  const unread = { taskId: 'task-z', resultPath: 'review/none.json' };
+  assert.match(
+    detailOf({ ...ROUND1, reviews: [unread], findings: [a0] }, 'unknown-finding').detail,
+    /; those that could be read have none$/u,
+    'R12-7: no result could be read',
+  );
+  assert.match(
+    detailOf(
+      {
+        ...ROUND1,
+        reviews: [...ROUND1.reviews, unread],
+        findings: [...ROUND1.findings, { ...a0, id: 'a#0' }],
+      },
+      'unknown-finding',
+    ).detail,
+    /; those that could be read have: task-a#0, task-a#1, b-dup$/u,
+    'R12-7: one result could not be read',
+  );
 });

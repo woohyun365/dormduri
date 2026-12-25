@@ -142,7 +142,8 @@ const RED_RECORD_FIELDS = ['purpose', 'expectedExit'];
 const COVERAGE_DIR = 'coverageDir';
 const OPTIONAL_RECORD_FIELDS = [...RED_RECORD_FIELDS, 'label', COVERAGE_DIR];
 // Besides runner and records, runner evidence may list its evidence gaps: the checks it left out, why, and who runs them
-// instead (gaps[] of { check, reason, receiver }); the evidence summary carries them to the reviewer.
+// instead (gaps[] of { check, reason, receiver }, with targets on a ci row); the evidence summary carries them to the
+// reviewer.
 const RUNNER_GAPS = 'gaps';
 // A carried record keeps the log of an earlier round of the same Parent subject: carriedFrom is the review id of the
 // round that made it. Only review-run takes one, from round 2 with a previous result, because only it writes the carry

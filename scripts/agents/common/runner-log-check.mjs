@@ -701,6 +701,7 @@ function runPlanGapChecks(root, evidence) {
 
 // The names a `ci` row can choose from, those of the projects it named first.
 function namesToChoose({ names, path }, wrong) {
+  if (!names.length) return 'no target';
   const projects = new Set(wrong.map((name) => name.split(':')[0]));
   const near = (name) => projects.has(name.split(':')[0]);
   const ordered = [...names.filter(near), ...names.filter((name) => !near(name))];
@@ -716,12 +717,14 @@ function ciGapChecks(root, evidence) {
   const planned = runPlanGaps(root, evidence.records);
   const inPlan = ({ check }) =>
     planned.some(({ gap }) => gap.check === check && (gap.receiver === 'ci' || !copied(gap)));
-  // A carried record's list is the one of an earlier commit. With more than one list a name has to be in each.
+  // The run plans above are those of the carried records too: a round that carries one copies its rows. A CI target list
+  // is the one of its commit, so a carried record's is left out. With more than one list a name has to be in each. A
+  // change whose CI runs no target has a list without a name.
   const lists = jsonOutputs(
     root,
     evidence.records.filter((record) => record?.carriedFrom === undefined),
     CI_TARGETS_SCHEMA,
-  ).filter(({ value }) => isCiTargets(value.targets));
+  ).filter(({ value: { targets } }) => isCiTargets(targets) || isDeepStrictEqual(targets, []));
   const list = lists.length
     ? {
         path: lists[0].path,
@@ -739,7 +742,7 @@ function ciGapChecks(root, evidence) {
     if (!isCiTargets(row.targets))
       return found(
         'ci-targets-missing',
-        `a ci row names the CI plan targets that run its check (targets: ["<project>:<target>"])${list ? `, from ${namesToChoose(list, [])}` : ''}; ${elsewhere}`,
+        `a ci row names the CI plan targets that run its check (targets: ["<project>:<target>"])${list?.names.length ? `, from ${namesToChoose(list, [])}` : ''}; ${elsewhere}`,
       );
     if (!list)
       return found(

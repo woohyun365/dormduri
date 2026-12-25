@@ -874,7 +874,7 @@ class Run {
       return null;
     }
     for (const line of readFileSync(join(this.root, log), 'utf8').split('\n'))
-      if (line.startsWith('record ')) this.log(line);
+      if (/^(?:record |gaps\[)/u.test(line)) this.log(line);
     if (exit !== 0) this.problem(CHECK, 'evidence', `exit ${exit}, see ${log}`);
     return { records: records.length, gaps: gaps.length };
   }
