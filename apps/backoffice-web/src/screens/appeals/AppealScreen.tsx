@@ -26,7 +26,7 @@ import { failureText, success, useFailure, type ResultMessage } from '@/ui/resul
 import { StatusBadge, SUPPORT_STATUS_MEANING } from '@/ui/status';
 import { TimeText } from '@/ui/text';
 import { TextLink } from '@/ui/TextLink';
-import { OUTCOME_LABELS } from './appeal-labels';
+import { NICKNAME_AFTER, OUTCOME_LABELS } from './appeal-labels';
 import { AppealDecisionForm, type ChosenDecision } from './AppealDecisionForm';
 
 const UNSENT = {
@@ -207,7 +207,9 @@ function Appeal({
     noteTicketChange(appeal.id, answered.data.statusChangedAt);
     setDecided({ response: answered.data, message: decision.message });
     setAnswer('');
-    setResult(success(CONFIRM[decision.decision].done));
+    const { nicknameRestore } = answered.data;
+    const { done } = CONFIRM[decision.decision];
+    setResult(success(nicknameRestore ? `${done} ${NICKNAME_AFTER[nicknameRestore]}` : done));
   }
 
   /** Another recorded view, so the operator asks for it. */

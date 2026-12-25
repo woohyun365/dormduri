@@ -10,6 +10,7 @@ import { SelectField, TextAreaField } from '@/ui/fields';
 import {
   DECISION_LABELS,
   decisionEffect,
+  onlyUpheld,
   openDecisions,
   type AppealDecision,
 } from './appeal-labels';
@@ -70,7 +71,7 @@ export function AppealDecisionForm({
           {measure === null
             ? '조치 기록이 지워져 유지로만 끝낼 수 있습니다.'
             : decision === 'UPHELD'
-              ? '가린 글이 지워져 유지로만 끝낼 수 있습니다.'
+              ? onlyUpheld(measure)
               : decisionEffect('ALREADY_CLOSED', measure)}
         </p>
       ) : (

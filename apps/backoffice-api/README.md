@@ -523,7 +523,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 문의라 접수와 회원의 이어 쓰기는 [사용자 API](../api/src/support/README.md)가, 결정을 문의에 쓰는 함수는 [`@repo/support-data-access`](../../packages/support/data-access/README.md)가, 조치를 바꾸는
 함수는 §16이 소유한다. 이 API(`src/appeals`)는 목록·상세·메일 이의의 접수·결정과 그 권한·감사·transaction·알림을 맡는다. 화면은 [백오피스 Web §17](../backoffice-web/README.md#17-이의)이다.
 
-- 권한: 네 route 모두 `admin:appeal:decide`다. 재인증은 제재의 철회와 변경만 받는다. 유지와 가린 글의 철회(복원)는 받지 않는다(`OA-R4`).
+- 권한: 네 route 모두 `admin:appeal:decide`다. 재인증은 제재의 철회와 변경만 받는다. 유지와 가린 글·바꾼 닉네임의 철회(복원)는 받지 않는다(`OA-R4`).
 - 목록(`GET /appeals`): 끝나지 않은 이의를 처리 기한이 이른 것부터 준다. 기한은 받은 때부터 7일(`APPEAL_DUE_DAYS`)이고, 회원의 답을 기다리는 동안에도 흐르므로 그런 이의도 준다. 제목·글·회원은
   주지 않아 열람 감사가 없다. 읽을 수 없는 cursor는 `invalid_request`다.
 - 상세(`GET /appeals/:ticketId`): `TargetViewAudit.open` 안에서 읽고 목적은 `APPEAL_REVIEW`다(`OA-R12`). 주고받은 글과 이의를 신청한 조치를 준다. 조치는 제재 이력(§16)과 같은 모양이다. 신고 결과에 대한
@@ -532,13 +532,13 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
   조치는 받지 않는다. 메일을 보낸 주소가 계정의 학교 메일일 때만 받는다(아니면 `conflict`). 주소는 대조에만 쓰고 저장·감사·log에 남기지 않는다. 문의의 첫 글은 회원의 글이고 옮겨 적은 운영자는 그 글이 가리키는
   감사 행에 남는다. 감사 → 문의와 글 → 접수 알림(`SUPPORT_TICKET_CREATED`)을 serializable transaction 하나에 쓰므로 동시에 접수한 둘 가운데 하나만 남는다. 답변 메일 동의는 꺼진 채로 둔다.
 - 결정(`POST /appeals/:ticketId/decision`): 어느 결정이든 회원이 읽을 답변(`message`)이 있어야 한다. 철회와 변경의 이유(`reason`)는 조치 행에만 남고 회원에게 보이지 않는다.
-  - `UPHELD`는 조치를 그대로 둔다. `REVOKED`는 제재를 취소하거나 가린 글을 되돌린다. `CHANGED`는 제재를 다른 제재로 바꾸며, 가린 글에는 쓸 수 없다.
+  - `UPHELD`는 조치를 그대로 둔다. `REVOKED`는 제재를 취소하거나 가린 글·바꾼 닉네임을 되돌린다. 닉네임이면 실제로 돌아왔는지를 응답의 `nicknameRestore`로 준다. `CHANGED`는 제재를 다른 제재로 바꾸며, 가린 글과 닉네임에는 쓸 수 없다.
   - 운영자가 이미 취소·변경·복원한 조치는 `ALREADY_CLOSED`로만 끝내고, 결과에는 그 사실(`REVOKED`나 `CHANGED`)이 남는다. 그런 조치에 다른 결정을 하거나 그대로 있는 조치에 `ALREADY_CLOSED`를 보내면
     `conflict`다. 기록이 지워진 조치와 이미 지운 글의 이의는 유지로만 끝낸다.
   - 신고 결과에 대한 이의는 여기서 결정하지 않고 문의 답변(§10)으로 끝낸다.
 - 쓰기: 감사 행 → 조치(§16의 함수) → 문의의 답변과 결정, `CLOSED` → 회원 알림을 serializable transaction 하나에 쓴다. 요청은 운영자가 본 `statusChangedAt`을 `expectedStatusChangedAt`으로 보낸다. 그 뒤
   회원이 글을 썼거나 다른 운영자가 처리했으면 `conflict`이고 아무것도 남지 않는다. 직렬화 재시도도 같은 값을 대조하므로 두 번째 결정이 들어가지 않는다.
 - 최종 결정: 닫힌 이의는 다시 열리지 않는다. 결정으로 생긴 새 조치는 `operatorAuditEventId`가 이의의 `appealAuditEventId`와 같고, 사용자 API는 그런 조치의 이의를 받지 않는다.
-- 회원 알림: 결정마다 `SUPPORT_APPEAL_RESOLVED` 하나다. 변경이면 새 조치의 고지도 남긴다. 조치가 풀렸다는 `ENFORCEMENT_LIFTED`는 같은 사실이라 따로 남기지 않는다.
+- 회원 알림: 결정마다 `SUPPORT_APPEAL_RESOLVED` 하나다. 변경이면 새 조치의 고지도 남긴다. 조치가 풀렸다는 `ENFORCEMENT_LIFTED`는 같은 사실이라 따로 남기지 않는다. 닉네임 변경을 취소하면 닉네임이 어떻게 됐는지(`NICKNAME_RESTORED`)는 함께 남긴다.
 - 감사: `APPEAL_RECORD`(메일 이의, metadata 없음)와 `APPEAL_DECIDE`이고 대상은 `SUPPORT_TICKET`이다. 결정의 metadata는 결정과, 변경이면 새 조치의 종류·경중·사유 분류뿐이다. 답변과 이유는 담지 않는다(`OA-R7`).
 - DB 권한: 문의의 결정 열 셋을 쓰고, 메일 이의에 필요한 열로만 문의를 새로 쓴다. 조치 쪽 권한은 §16과 같고 DELETE는 없다.

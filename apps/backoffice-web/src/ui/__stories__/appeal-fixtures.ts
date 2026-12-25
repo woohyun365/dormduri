@@ -4,10 +4,18 @@ import type {
   BackofficeAppealQueueResponse,
   BackofficeSupportTicketDetailResponse,
   MemberMeasure,
+  NicknameRestoreOutcome,
   SessionInfoResponse,
 } from '@repo/shared/backoffice';
 import type { ActiveSession } from '../../server/session';
-import { activeReportOperator, memberMeasures, openEnded, RENDERED_AT } from './report-fixtures';
+import {
+  activeReportOperator,
+  memberMeasures,
+  nicknameMeasures,
+  nicknameRestored,
+  openEnded,
+  RENDERED_AT,
+} from './report-fixtures';
 import { MEMBER_ID } from './user-fixtures';
 
 // Appeal story fixtures (design guide ⑨): made-up members, texts and ids only (public repository). Every deadline is as of
@@ -140,6 +148,14 @@ export const hiddenTextAppeal = detail(
   hidden,
 );
 
+/** Against a replaced nickname: the temporary one stays, or the one before comes back. */
+export const nicknameAppeal = detail(
+  { ...openAppeals[1]!, status: 'OPEN' },
+  '닉네임을 되돌려 주세요',
+  [message('e525', '다른 뜻으로 쓴 말이에요.', openAppeals[1]!.createdAt)],
+  nicknameMeasures.measures[0]!,
+);
+
 /** An operator took the measure back before the appeal was decided. */
 export const revokedMeasureAppeal = detail(
   openAppeals[3]!,
@@ -180,6 +196,7 @@ const decided = (
   statusChangedAt: DECIDED_AT,
   decision: { outcome, decidedAt: DECIDED_AT },
   measure,
+  nicknameRestore: null,
 });
 export const appealUpheld = decided('UPHELD', openEnded);
 export const appealRevoked = decided('REVOKED', lifted);
@@ -188,6 +205,14 @@ export const appealChanged = decided('CHANGED', {
   state: 'REPLACED',
   closeReason: '대화 전체를 보고 정도를 낮춤',
 } as MemberMeasure);
+
+export const nicknameAppealRevoked = (
+  nicknameRestore: NicknameRestoreOutcome,
+): BackofficeAppealDecisionResponse => ({
+  ...decided('REVOKED', nicknameRestored(nicknameRestore).measures[0]!),
+  ticketId: nicknameAppeal.appeal.id,
+  nicknameRestore,
+});
 
 export const decidedAppeal: AppealDetail = {
   ...suspensionAppeal,

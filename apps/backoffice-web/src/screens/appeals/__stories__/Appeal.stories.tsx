@@ -7,6 +7,8 @@ import {
   decidedAppeal,
   erasedMeasureAppeal,
   hiddenTextAppeal,
+  nicknameAppeal,
+  nicknameAppealRevoked,
   overdueAppeal,
   reportResultAppeal,
   revokedMeasureAppeal,
@@ -91,6 +93,17 @@ export const Overdue: Story = { args: { detail: overdueAppeal } };
 
 /** A hidden text is given back or stays hidden. */
 export const HiddenText: Story = { args: { detail: hiddenTextAppeal } };
+
+/** The nickname before comes back, unless the member chose another or someone else took it. */
+export const NicknameKept: Story = {
+  args: { detail: nicknameAppeal },
+  beforeEach: () =>
+    answerBff({
+      [`/api/appeals/${nicknameAppeal.appeal.id}/decision`]:
+        nicknameAppealRevoked('KEPT_ORIGINAL_TAKEN'),
+    }),
+  play: send(revoke, '철회로 결정하기', '철회로 결정', /다른 회원이 전 닉네임을 쓰고 있어/u),
+};
 
 /** An operator took the measure back before: the appeal ends with that. */
 export const AlreadyRevoked: Story = { args: { detail: revokedMeasureAppeal } };

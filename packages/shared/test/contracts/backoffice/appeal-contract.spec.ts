@@ -154,11 +154,14 @@ describe('backoffice appeal decision contract', () => {
       statusChangedAt: TIME,
       decision: { outcome: 'REVOKED', decidedAt: TIME },
       measure: { ...measure, state: 'REVOKED', closedAt: TIME, replacementSteps: null },
+      nicknameRestore: null,
     };
     expect(backofficeAppealDecisionResponseSchema.parse(response)).toEqual(response);
     expect(
       backofficeAppealDecisionResponseSchema.safeParse({ ...response, status: 'RESOLVED' }).success,
     ).toBe(false);
+    const restored = { ...response, nicknameRestore: 'KEPT_ORIGINAL_TAKEN' };
+    expect(backofficeAppealDecisionResponseSchema.parse(restored)).toEqual(restored);
   });
 });
 

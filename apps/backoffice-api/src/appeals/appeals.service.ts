@@ -33,13 +33,13 @@ import { transactionNow } from '../platform/database/transaction-now.js';
 import { BackofficeApiError } from '../platform/http/api-error.js';
 import type { AdminRequestSession } from '../platform/http/request-context.js';
 import type { Clock } from '../platform/time/clock.js';
+import { refuseMeasure } from '../sanctions/measure-refusal.js';
 import { readAppealed, readMemberMeasures } from '../sanctions/member-measures.js';
 import {
   notifyMembers,
   type MemberNotice,
   type MemberSignals,
 } from '../sanctions/member-notices.js';
-import { refuseSafetyState } from '../sanctions/safety-state.js';
 import { readSupportTicketMessages } from '../support/support-ticket-messages.js';
 import { refuseTicketState } from '../support/ticket-state.js';
 import { applyAppealDecision } from './appeal-decision.js';
@@ -180,7 +180,7 @@ export class AppealsService {
 
   /**
    * Revoking or replacing a sanction asks for a passkey re-authentication (operator-access.md OA-R4). Upholding a measure
-   * and restoring a hidden text do not, as the direct restoration does not.
+   * and restoring a hidden text or a replaced nickname do not, as the direct restoration does not.
    */
   async decide(
     session: AdminRequestSession,
@@ -206,11 +206,16 @@ export class AppealsService {
         if (changesMeasure && measure?.record === 'SANCTION' && !reauthenticated) {
           throw new BackofficeApiError('reauthentication_required');
         }
-        const { outcome, notices } = await applyAppealDecision(tx, request, measure, {
-          operatorAuditEventId,
-          now,
-          sessionEndSignal: this.signals.sessionEnd,
-        });
+        const { outcome, notices, nicknameRestore } = await applyAppealDecision(
+          tx,
+          request,
+          measure,
+          {
+            operatorAuditEventId,
+            now,
+            sessionEndSignal: this.signals.sessionEnd,
+          },
+        );
         const change = await decideSupportAppeal(tx, {
           ticketId: appeal.id,
           actor: { type: 'OPERATOR', auditEventId: operatorAuditEventId },
@@ -238,9 +243,10 @@ export class AppealsService {
           statusChangedAt: change.statusChangedAt.toISOString(),
           decision: { outcome, decidedAt },
           measure: (await readAppealedMeasure(tx, appeal, now)).measure,
+          nicknameRestore: nicknameRestore ?? null,
         };
       })
-      .catch(refuseTicketOrSafetyState);
+      .catch(refuseTicketOrMeasure);
   }
 }
 
@@ -313,10 +319,10 @@ function decisionMetadata(request: BackofficeAppealDecisionRequest): AuditMetada
   return { decision: request.decision, sanction: kind, severity, category: reason };
 }
 
-function refuseTicketOrSafetyState(error: unknown): never {
+function refuseTicketOrMeasure(error: unknown): never {
   try {
     return refuseTicketState(error);
   } catch (refused) {
-    return refuseSafetyState(refused);
+    return refuseMeasure(refused);
   }
 }

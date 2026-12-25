@@ -6,6 +6,7 @@ import {
   backofficeAppealQueueResponseSchema,
   backofficeMailedAppealResponseSchema,
   backofficeUserSanctionsResponseSchema,
+  nicknameEnforceResponseSchema,
   type BackofficeAppealDecisionRequest,
   type BackofficeMailedAppealRequest,
 } from '@repo/shared/backoffice';
@@ -154,6 +155,33 @@ describe('backoffice appeals', () => {
       relatedEntityId: `content-measure.${measureId}`,
     });
     return { userId, participantId, measureId, ticketId };
+  };
+  const nickname = (userId: string, value: string) =>
+    data.db.userDisplayIdentity.create({
+      data: {
+        userId,
+        nickname: value,
+        nicknameNormalized: value.toLowerCase(),
+        nicknameChangedAt: new Date(),
+      },
+    });
+  const nicknameOf = async (userId: string) =>
+    (await data.db.userDisplayIdentity.findUniqueOrThrow({ where: { userId } })).nickname;
+  /** A member whose nickname an operator replaced, and their appeal against it. */
+  const renamed = async (expectedNickname: string) => {
+    const userId = await data.member();
+    await nickname(userId, expectedNickname);
+    const response = await test.http
+      .post(`/users/${userId}/nickname/enforce`)
+      .set(bearer(support.token))
+      .send({ expectedNickname, reason: 'REPORT_REVIEW', category: 'HATE_OR_DISCRIMINATION' });
+    expect(response.status, JSON.stringify(response.body)).toBe(200);
+    const { contentMeasureId: measureId } = nicknameEnforceResponseSchema.parse(response.body);
+    const ticketId = await appeal(userId, {
+      appealCategory: 'TEMPORARY_RESTRICTION',
+      relatedEntityId: `content-measure.${measureId}`,
+    });
+    return { userId, measureId, ticketId };
   };
   const sanctionRow = (id: string) => data.db.sanction.findUniqueOrThrow({ where: { id } });
   const audits = (ticketId: string) =>
@@ -419,6 +447,30 @@ describe('backoffice appeals', () => {
       expect(
         await data.db.seasonParticipantProfile.findUniqueOrThrow({ where: { participantId } }),
       ).toMatchObject({ intro: 'an intro', introHiddenAt: null });
+    });
+
+    it('puts a replaced nickname back, and says so when another member has taken it', async () => {
+      const [first, second] = [await renamed('Appealone'), await renamed('Appealtwo')];
+
+      const restored = await decided(first.ticketId, 'REVOKED');
+
+      expect(restored).toMatchObject({
+        measure: { id: first.measureId, state: 'RESTORED' },
+        nicknameRestore: 'RESTORED',
+      });
+      expect(await nicknameOf(first.userId)).toBe('Appealone');
+      expect((await notices(first.userId)).map(({ kind, payload }) => [kind, payload])).toEqual(
+        expect.arrayContaining([
+          ['SUPPORT_APPEAL_RESOLVED', expect.objectContaining({ outcome: 'REVOKED' })],
+          ['NICKNAME_RESTORED', expect.objectContaining({ nickname: 'RESTORED' })],
+        ]),
+      );
+
+      await nickname(await data.member(), 'Appealtwo');
+      const kept = await decided(second.ticketId, 'REVOKED');
+
+      expect(kept.nicknameRestore).toBe('KEPT_ORIGINAL_TAKEN');
+      expect(await nicknameOf(second.userId)).toMatch(/^회원\d{6}$/u);
     });
 
     it('puts another measure in the place of a suspension, which names the decision it came from', async () => {

@@ -16,6 +16,8 @@ import {
   decidedAppeal,
   erasedMeasureAppeal,
   hiddenTextAppeal,
+  nicknameAppeal,
+  nicknameAppealRevoked,
   overdueAppeal,
   reportResultAppeal,
   revokedMeasureAppeal,
@@ -118,6 +120,34 @@ describe('what the appeal shows', () => {
     act(() => showSessionEnd('idle'));
     expect(screen.queryByText(suspensionAppeal.appeal.subject)).toBeNull();
     expect(screen.getByText(/이의 내용을 지웠습니다/u)).toBeVisible();
+  });
+});
+
+describe('an appeal against a replaced nickname', () => {
+  it.each([
+    ['RESTORED', '닉네임을 되돌렸습니다.'],
+    ['KEPT_MEMBER_CHOICE', '회원이 그사이 새 닉네임을 정해 지금 닉네임은 그대로입니다.'],
+    ['KEPT_ORIGINAL_TAKEN', '다른 회원이 전 닉네임을 쓰고 있어 지금 닉네임은 그대로입니다.'],
+  ] as const)('says what became of the nickname: %s', async (outcome, text) => {
+    fetchMock.mockImplementation(async () => Response.json(nicknameAppealRevoked(outcome)));
+    show(nicknameAppeal);
+    expect(options()).toEqual(['UPHELD', 'REVOKED']);
+    await choose('결과', 'REVOKED');
+    expect(decision()).toHaveTextContent('임시 닉네임을 바꾸기 전 닉네임으로 되돌립니다.');
+    await type('철회하는 이유(필수)', '다른 뜻으로 쓴 말이었음');
+    await userEvent.type(answer(), ANSWER);
+    await press('결정하기');
+    await press('철회로 결정');
+    expect(await screen.findByText(`철회로 결정하고 이의를 끝냈습니다. ${text}`)).toBeVisible();
+  });
+
+  it('can only be upheld once the temporary nickname is final', () => {
+    const measure = {
+      ...nicknameAppeal.measure,
+      state: 'DELETED',
+    } as typeof nicknameAppeal.measure;
+    show({ ...nicknameAppeal, measure });
+    expect(decision()).toHaveTextContent('임시 닉네임이 확정돼 유지로만 끝낼 수 있습니다.');
   });
 });
 

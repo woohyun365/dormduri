@@ -1,4 +1,8 @@
-import type { BackofficeAppealDecisionRequest, MemberMeasure } from '@repo/shared/backoffice';
+import type {
+  BackofficeAppealDecisionRequest,
+  MemberMeasure,
+  NicknameRestoreOutcome,
+} from '@repo/shared/backoffice';
 import type { SupportAppealOutcome } from '@repo/shared/support';
 import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
 import { BackofficeApiError } from '../platform/http/api-error.js';
@@ -14,6 +18,8 @@ import {
 interface AppliedDecision {
   readonly outcome: SupportAppealOutcome;
   readonly notices: readonly MemberNotice[];
+  /** What taking back a replaced nickname did to the live one. */
+  readonly nicknameRestore?: NicknameRestoreOutcome;
 }
 
 /**
@@ -50,11 +56,11 @@ export async function applyAppealDecision(
   if (before !== null) return { outcome: before, notices: [] };
   if (request.decision === 'REVOKED' && measure) {
     const { reason } = request;
-    const { notices } =
+    const { notices, nicknameRestore } =
       measure.record === 'SANCTION'
         ? await applySanctionRevocation(tx, { sanctionId: measure.id, reason }, context)
         : await applyContentRestoration(tx, { measureId: measure.id, reason }, context);
-    return { outcome: 'REVOKED', notices: besideDecision(notices) };
+    return { outcome: 'REVOKED', notices: besideDecision(notices), nicknameRestore };
   }
   if (request.decision === 'CHANGED' && measure?.record === 'SANCTION') {
     const { reason, measure: next } = request;
@@ -69,7 +75,10 @@ export async function applyAppealDecision(
   throw new BackofficeApiError('conflict', 'the measure cannot be decided this way');
 }
 
-/** The decision itself says that the old measure is gone; only a new one is told on its own. */
+/**
+ * The decision itself says that the old measure is gone. A new one is told on its own, and so is what became of a nickname
+ * (notification-inbox.md NI-R13).
+ */
 function besideDecision(notices: readonly MemberNotice[]): readonly MemberNotice[] {
   return notices.filter(({ kind }) => kind !== 'ENFORCEMENT_LIFTED');
 }

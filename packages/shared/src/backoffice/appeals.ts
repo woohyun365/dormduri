@@ -7,6 +7,7 @@ import {
   supportTicketPageInfoSchema,
   supportTicketStatusSchema,
 } from '../support/contract.js';
+import { nicknameRestoreOutcomeSchema } from './moderation.js';
 import { pageQueryShape } from './paging.js';
 import { backofficeSupportTicketMessageSchema } from './responses.js';
 import {
@@ -130,6 +131,8 @@ export const backofficeAppealDecisionResponseSchema = z.strictObject({
   statusChangedAt: isoDateTimeSchema,
   decision: appealDecisionSchema,
   measure: memberMeasureSchema.nullable(),
+  /** What taking back a replaced nickname did to the live one; null for every other decision. */
+  nicknameRestore: nicknameRestoreOutcomeSchema.nullable(),
 });
 
 export type BackofficeAppealQueueQuery = z.infer<typeof backofficeAppealQueueQuerySchema>;

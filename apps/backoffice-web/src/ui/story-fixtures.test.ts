@@ -84,6 +84,8 @@ import {
   hiddenTextAppeal,
   manyAppeals,
   measureAppealTicket,
+  nicknameAppeal,
+  nicknameAppealRevoked,
   openAppeals,
   overdueAppeal,
   reportResultAppeal,
@@ -364,6 +366,7 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
     suspension: suspensionAppeal,
     overdue: overdueAppeal,
     'hidden text': hiddenTextAppeal,
+    nickname: nicknameAppeal,
     'revoked measure': revokedMeasureAppeal,
     'erased measure': erasedMeasureAppeal,
     'report result': reportResultAppeal,
@@ -371,7 +374,12 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
   }).map(
     ([name, detail]) => [`${name} appeal`, backofficeAppealDetailResponseSchema, detail] as const,
   ),
-  ...Object.entries({ upheld: appealUpheld, revoked: appealRevoked, changed: appealChanged }).map(
+  ...Object.entries({
+    upheld: appealUpheld,
+    revoked: appealRevoked,
+    changed: appealChanged,
+    nickname: nicknameAppealRevoked('RESTORED'),
+  }).map(
     ([name, answer]) =>
       [`${name} appeal answer`, backofficeAppealDecisionResponseSchema, answer] as const,
   ),

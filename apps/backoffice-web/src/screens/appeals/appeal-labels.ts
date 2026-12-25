@@ -1,4 +1,8 @@
-import type { BackofficeAppealDecisionRequest, MemberMeasure } from '@repo/shared/backoffice';
+import type {
+  BackofficeAppealDecisionRequest,
+  MemberMeasure,
+  NicknameRestoreOutcome,
+} from '@repo/shared/backoffice';
 import type { SupportAppealOutcome } from '@repo/shared/support';
 
 export type AppealDecision = BackofficeAppealDecisionRequest['decision'];
@@ -43,9 +47,12 @@ export function decisionEffect(decision: AppealDecision, measure: MemberMeasure 
     case 'UPHELD':
       return '조치를 그대로 둡니다.';
     case 'REVOKED':
-      return measure?.record === 'CONTENT_MEASURE'
-        ? '가린 글을 다시 보이게 합니다.'
-        : '조치를 취소합니다. 다른 조치의 제한은 그대로입니다.';
+      if (measure?.record === 'CONTENT_MEASURE') {
+        return measure.targetType === 'NICKNAME'
+          ? '임시 닉네임을 바꾸기 전 닉네임으로 되돌립니다.'
+          : '가린 글을 다시 보이게 합니다.';
+      }
+      return '조치를 취소합니다. 다른 조치의 제한은 그대로입니다.';
     case 'CHANGED':
       return '지금 조치를 끝내고 새 조치를 둡니다. 새 조치에는 이의를 신청할 수 없습니다.';
     case 'ALREADY_CLOSED':
@@ -54,3 +61,17 @@ export function decisionEffect(decision: AppealDecision, measure: MemberMeasure 
         : '이미 취소한 조치입니다. 회원에게 철회로 알립니다.';
   }
 }
+
+/** Why an appeal can only be upheld although its measure is there: the text is erased, or the nickname is final. */
+export function onlyUpheld(measure: MemberMeasure): string {
+  return measure.record === 'CONTENT_MEASURE' && measure.targetType === 'NICKNAME'
+    ? '임시 닉네임이 확정돼 유지로만 끝낼 수 있습니다.'
+    : '가린 글이 지워져 유지로만 끝낼 수 있습니다.';
+}
+
+/** What became of the nickname when its measure was taken back. */
+export const NICKNAME_AFTER: Record<NicknameRestoreOutcome, string> = {
+  RESTORED: '닉네임을 되돌렸습니다.',
+  KEPT_MEMBER_CHOICE: '회원이 그사이 새 닉네임을 정해 지금 닉네임은 그대로입니다.',
+  KEPT_ORIGINAL_TAKEN: '다른 회원이 전 닉네임을 쓰고 있어 지금 닉네임은 그대로입니다.',
+};
