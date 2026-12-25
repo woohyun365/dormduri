@@ -40,6 +40,7 @@
 | 공개 법적 문서가 저장소 seed의 판           | 운영은 백오피스 승인으로 넣는다. 글의 길이가 운영과 다를 수 있어 공개 읽기 값을 볼 때 함께 본다 |
 | DB에 회원 data 없음                         | 운영 data를 복사하지 않는다. 시험 계정과 부하가 만든 행만 있다                                  |
 | DB에 표본 전용 role `dormduri_load_sampler` | 5초마다 통계를 읽는다. 읽기 통계(`pg_monitor`) 말고는 권한이 없고 연결은 둘까지다               |
+| 알림을 만드는 명령 하나와 그 DB 연결 하나   | 백오피스가 없어 알림을 쓰는 곳이 없다. 회원이 있는 단계에서만 돌고 migration role로 연결한다    |
 | host의 Docker가 Ubuntu 저장소 판            | 운영 host의 판과 같은지 점검이 보지 않는다. 결과에 두 판을 적는다                               |
 | 메일 credential 갱신 timer 없음             | 가짜 credential은 회차 동안 바뀌지 않는다                                                       |
 | container가 밖으로 여는 연결을 거절         | DB(5432)와 이름 풀이(53)만 둔다. 실제 SES와, Web image에 든 Sentry DSN으로 나가지 않는다        |
@@ -57,6 +58,11 @@
 - 공인 port는 문서용 예약 주소에서 오는 22만 허용해 사실상 모두 닫는다. 사람은 부하 host를 거쳐 들어간다.
 - 부하 단계 사이에 API를 다시 만들거나(`recreate-api`, 비교용 `recreate-api-threadpool-8`) 재시작하고(`restart-api`) heap 한도를
   읽는다(`heap-limit`). 단계 실행기가 부르며, API의 counter와 로그인 한도 저장소는 process memory라 그때 0으로 돌아간다.
+- API를 하나 더 띄워 바꾸는 단계는 `api-beside` → `api-check` → `api-hand-over` → `api-switch` → `api-stop-old`를 차례로 부르고, 어떻게
+  끝나든 `api-single`로 API 하나와 기본 보낼 곳으로 되돌린다. 보낼 곳 바꾸기·확인·작업 넘기기·지우기는 운영 commit의
+  `infra/user-host/api/ssm/rollout.sh` 함수를 그대로 부른다. 둘이 함께 있는 동안 memory를 더 쓰므로 `available-memory`로 먼저 본다.
+- 회원의 알림은 `start-notifications`와 `stop-notifications`가 켜고 끈다. API image 안에서 `scripts/seed-notifications.mjs`가 제품의
+  writer로 쓰고, 끝나면 초마다 쓴 수만 낸다. `clock`은 부하 host와의 시계 차이를 재는 데 쓴다.
 - 배포 tag를 달지 않으므로 CD가 이 host에 배포하지 않는다.
 
 ## 회차 secret
@@ -95,9 +101,10 @@ k6 규칙은 그 사용자의 연결만 고르고, 나머지 사용자는 그대
 ## 표본
 
 `scripts/samples.mjs`가 값만 모으고 판정하지 않는다. DB, 참조 host·container·API metric, 부하 host CPU를 5초마다 한 줄씩 쓴다. API
-metric은 인증·DB·메일·HTTP와 process의 이름을 고른 것이고, 시간 bucket은 인증과 법적 문서 route만 둔다. 이름마다 `# TYPE` 줄을 함께
+metric은 인증·DB·메일·HTTP·실시간과 process의 이름을 고른 것이고, 시간 bucket은 인증과 법적 문서 route, 실시간 연결 재검증만 둔다.
+API가 둘이면 container 번호마다 나눠 담는다. 이름마다 `# TYPE` 줄을 함께
 남겨, 아직 세지 않은 값과 API가 내지 않는 값을 가른다.
-`check`는 1분 넘게 빈 구간이 있으면 실패다. `statements`는 DB의 상위 query 100개, `aws`는 RDS·Lightsail 지표를 받는다. 부하
+`check`는 1분 넘게 빈 구간이 있으면 실패다. `statements`는 DB의 상위 query 100개와 NOTIFY·알림 대기열의 query를 role과 함께, `aws`는 RDS·Lightsail 지표를 받는다. 부하
 host를 지우면 이 script로 AWS 지표를 다시 받을 수 없고 Lightsail 지표는 instance와 함께 사라지므로, 빈 구간이 없는 것을 확인한 뒤
 지운다.
 
