@@ -1209,19 +1209,26 @@ test('evidence without a record pointing at a run plan keeps its judgment (KNU-C
 
 // OSS-RL P8 8b R8b-4 (Q-POSTMERGE): the receiver of an evidence gaps row is one of the known values before the review is
 // registered. The other rules of a row stay with the registration.
-test('a gaps row whose receiver is no known value is gap-receiver-unknown (R8b-4)', () => {
-  const gap = { check: 'pnpm check', reason: 'the CI runs it', receiver: 'ci' };
-  const gapCheck = (gaps, argv = ['--json']) =>
-    run(
-      [...argv, '--evidence', 'evidence.json', '--header', HEADER],
-      fixture({ runner: 'parent', records: [record()], gaps }),
-    );
-  const known = gapCheck(
-    ['ci', 'post-run', 'post-merge', 'none'].map((receiver) => ({ ...gap, receiver })),
+const GAP = { check: 'pnpm check', reason: 'the CI runs it', receiver: 'ci' };
+const gapCheck = (gaps, argv = ['--json']) =>
+  run(
+    [...argv, '--evidence', 'evidence.json', '--header', HEADER],
+    fixture({ runner: 'parent', records: [record()], gaps }),
   );
-  assert.deepEqual(json(known.out).violations, [], 'R8b-4: every known receiver passes');
+test('a gaps row of a receiver other than ci passes as it is (R8b-4, OSS-RL P12 R12-2)', () => {
+  const known = gapCheck(
+    ['post-run', 'post-merge', 'none'].map((receiver) => ({ ...GAP, receiver })),
+  );
+  assert.deepEqual(json(known.out).violations, [], 'R8b-4: these receivers pass');
   assert.equal(known.code, 0);
-  const rows = [gap, { ...gap, receiver: 'later' }, { ...gap, receiver: undefined }];
+});
+
+test('a gaps row whose receiver is no known value is gap-receiver-unknown (R8b-4)', () => {
+  const rows = [
+    { ...GAP, receiver: 'post-run' },
+    { ...GAP, receiver: 'later' },
+    { ...GAP, receiver: undefined },
+  ];
   const unknown = gapCheck(rows);
   assert.equal(unknown.code, 1, 'R8b-4: an unknown receiver is refused before the registration');
   assert.deepEqual(
@@ -1234,6 +1241,135 @@ test('a gaps row whose receiver is no known value is gap-receiver-unknown (R8b-4
   assert.match(json(unknown.out).violations[0].detail, /"later".*ci, post-run, post-merge, none/u);
   assert.equal(json(unknown.out).summary.violations, 2);
   assert.match(gapCheck(rows, []).out, /^gaps\[1\]\tgap-receiver-unknown\t\t/mu);
+});
+
+// OSS-RL P12 R12-2: a ci row passes only when the CI plan of this change runs its check: every name in its `targets` is
+// in the CI target list (evidence-selector ci-targets) a record of this round points at.
+const CI_SCHEMA = 'evidence-selector-ci-targets/v1';
+const CI_LIST = ['api:ci:check', 'web:ci:check', 'web:ci:test'];
+const CI_GAP = { check: 'web unit', reason: 'the CI runs it', receiver: 'ci' };
+const ciRecord = (path, fields = {}) =>
+  record({
+    command: `node scripts/htyc.mjs common:evidence-selector ci-targets --base dev --out ${path}`,
+    outputPaths: [path],
+    observedResult: undefined,
+    ...fields,
+  });
+function ciCheck({ gaps, lists = [CI_LIST], schema = CI_SCHEMA, records = [], plan, argv }) {
+  const root = fixture({
+    runner: 'parent',
+    gaps,
+    records: [
+      record(),
+      ...lists.map((_, index) => ciRecord(`ci/${index}.json`)),
+      ...(plan === undefined ? [] : [planRecord()]),
+      ...records,
+    ],
+  });
+  for (const directory of ['ci', 'plan']) mkdirSync(resolve(root, directory));
+  lists.forEach((targets, index) =>
+    writeFileSync(resolve(root, `ci/${index}.json`), JSON.stringify({ schema, targets })),
+  );
+  writeFileSync(
+    resolve(root, 'plan/run-plan.json'),
+    JSON.stringify({ schema: 'evidence-selector-run-plan/v1', gaps: plan ?? [] }),
+  );
+  return run([...(argv ?? ['--json']), '--evidence', 'evidence.json', '--header', HEADER], root);
+}
+const ciKinds = (options, name) => {
+  const { code, out } = ciCheck(options);
+  const found = json(out).violations.map(({ gap, kind, check: of }) => [gap, kind, of]);
+  assert.equal(code, found.length ? 1 : 0, name);
+  return found;
+};
+
+test('a ci gaps row passes only when every target it names is in the CI target list (OSS-RL P12 R12-2)', () => {
+  const row = (targets) => ({ ...CI_GAP, ...(targets === undefined ? {} : { targets }) });
+  for (const [name, targets, kind] of [
+    ['a listed name', ['web:ci:test'], null],
+    ['two listed names', ['web:ci:test', 'api:ci:check'], null],
+    ['a name that is not listed', ['web:ci:e2e'], 'ci-target-unknown'],
+    ['one of two names not listed', ['web:ci:test', 'web:ci:e2e'], 'ci-target-unknown'],
+    ['no targets', undefined, 'ci-targets-missing'],
+    ['an empty list', [], 'ci-targets-missing'],
+    ['a text', 'web:ci:test', 'ci-targets-missing'],
+  ])
+    assert.deepEqual(
+      ciKinds({ gaps: [row(targets)] }, name),
+      kind ? [[0, kind, 'web unit']] : [],
+      `R12-2: ${name}`,
+    );
+});
+
+test('the violation of a ci gaps row shows the names to choose from (OSS-RL P12 R12-2)', () => {
+  const detail = (options) => json(ciCheck(options).out).violations[0]?.detail ?? '';
+  const unknown = detail({ gaps: [{ ...CI_GAP, targets: ['web:ci:test', 'web:ci:e2e'] }] });
+  assert.match(unknown, /web unit: .*web:ci:e2e/u, 'R12-2: the name that is not listed');
+  // The names of the same project come first.
+  assert.match(unknown, /web:ci:check, web:ci:test, api:ci:check/u, 'R12-2: the listed names');
+  assert.match(detail({ gaps: [CI_GAP] }), /api:ci:check, web:ci:check, web:ci:test/u);
+  const many = Array.from({ length: 60 }, (_, index) => `p${String(index).padStart(2, '0')}:t`);
+  const cut = detail({ gaps: [{ ...CI_GAP, targets: ['p59:none'] }], lists: [many] });
+  assert.match(cut, /p59:t, p00:t/u, 'R12-2: the project of the wrong name is not cut');
+  assert.match(cut, /20 more in ci\/0\.json/u, 'R12-2: a long list is cut and names its file');
+  assert.match(
+    ciCheck({ gaps: [CI_GAP], argv: [] }).out,
+    /^gaps\[0\]\tci-targets-missing\t\tweb unit: /mu,
+    'R12-2: the text output',
+  );
+});
+
+test('a ci gaps row needs a CI target list of this round (OSS-RL P12 R12-2)', () => {
+  const gaps = [{ ...CI_GAP, targets: ['web:ci:test'] }];
+  const missing = [[0, 'ci-list-missing', 'web unit']];
+  assert.deepEqual(ciKinds({ gaps, lists: [] }), missing, 'R12-2: no list');
+  assert.deepEqual(ciKinds({ gaps, schema: 'other/v1' }), missing, 'R12-2: another schema');
+  assert.deepEqual(ciKinds({ gaps, lists: ['web:ci:test'] }), missing, 'R12-2: no names in it');
+  // The list of a carried record is the one of an earlier commit.
+  const root = fixture({
+    runner: 'parent',
+    gaps,
+    records: [record(), ciRecord('ci/0.json', { carriedFrom: '48312215-a69789d4' })],
+  });
+  mkdirSync(resolve(root, 'ci'));
+  writeFileSync(
+    resolve(root, 'ci/0.json'),
+    JSON.stringify({ schema: CI_SCHEMA, targets: CI_LIST }),
+  );
+  const carried = run(['--json', '--evidence', 'evidence.json', '--header', HEADER], root);
+  assert.ok(
+    json(carried.out).violations.some(({ kind }) => kind === 'ci-list-missing'),
+    'R12-2: a carried list',
+  );
+  // With two lists a name has to be in both.
+  assert.deepEqual(
+    ciKinds({ gaps, lists: [CI_LIST, ['api:ci:check']] }),
+    [[0, 'ci-target-unknown', 'web unit']],
+    'R12-2: two lists',
+  );
+  assert.deepEqual(ciKinds({ gaps, lists: [CI_LIST, ['web:ci:test']] }), []);
+});
+
+test('a ci gaps row of the run plan needs no targets, any other ci row does (OSS-RL P12 R12-2)', () => {
+  assert.deepEqual(ciKinds({ gaps: PLAN_GAPS, plan: PLAN_GAPS, lists: [] }), []);
+  // A reworded copy is the run plan comparison's: one violation, for the row that is missing.
+  assert.deepEqual(
+    ciKinds({ gaps: [{ ...PLAN_GAPS[0], reason: 'late' }, PLAN_GAPS[1]], plan: PLAN_GAPS }),
+    [[undefined, 'run-plan-gap-missing', PLAN_GAPS[0].check]],
+  );
+  assert.deepEqual(
+    ciKinds({ gaps: [...PLAN_GAPS, CI_GAP], plan: PLAN_GAPS }),
+    [[2, 'ci-targets-missing', 'web unit']],
+    'R12-2: a row the plan does not have',
+  );
+  // The plan hands this check to a run after the review: a second row cannot say that the CI runs it.
+  assert.deepEqual(
+    ciKinds({ gaps: [...PLAN_GAPS, { ...PLAN_GAPS[1], receiver: 'ci' }], plan: PLAN_GAPS }),
+    [[2, 'ci-targets-missing', PLAN_GAPS[1].check]],
+    'R12-2: a post-run check of the plan',
+  );
+  // Rows that are no objects are left to the registration.
+  assert.deepEqual(ciKinds({ gaps: [null, 'ci'] }), []);
 });
 
 test('the confirm comparison names a gaps row with an unknown receiver (R8b-4)', () => {

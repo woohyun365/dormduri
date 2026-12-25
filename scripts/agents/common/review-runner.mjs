@@ -26,7 +26,11 @@
 // the step it was about again and take the other finished steps with `reuse`.
 //
 // Spec: { "runner": "<ASCII id>", "steps": [...], "environment"?: "<text of every record>", "gaps"?: [{ check, reason,
-//         receiver }], "lock"?: { directory, owner, waitSeconds, pollSeconds?, ready? } }
+//         receiver, targets? }], "lock"?: { directory, owner, waitSeconds, pollSeconds?, ready? } }
+// A `ci` row of `gaps` that no run plan gives names the CI plan targets that run its check: `targets`:
+// ["<project>:<target>", ...]. With such a row the runner first writes the CI target list itself (the step `ci-targets`:
+// evidence-selector ci-targets, `ci-targets.json` in --out), from the ref of the spec's `base` steps, which then has to be
+// one ref; no other step runs when the list cannot be made. runner-log-check compares the names with it.
 // Every text of a step is one line, as a log and a record show it: a script of more lines is a file the command runs.
 // `{out}` in a step's text is the output directory from the repository root and `{header}` is the review header (a record
 // shows it as `<logHeader>`). Steps, each with an `id` that names its log:
@@ -52,7 +56,7 @@
 //             start and at the end of the run, as the checkout knows them (a fetch is a step of its own).
 //   carry     { id, carry: { evidence, record, reviewId } } takes the named record of an earlier round's evidence with
 //             `carriedFrom`. The review registration checks it against that round; runner-log-check here reads the
-//             records of this run only.
+//             records of this run only, without the `ci` rows that a carried run plan gives.
 // `lock`: a step with `lock`: true holds the directory (made with mkdir, with an `owner` file) while it runs. `ready` is
 // a command that must exit 0 once the lock is held; else the lock is given back and taken again after the poll time.
 
@@ -83,7 +87,7 @@ import { unitWorkDirectory, workspaceRoot } from '../../artifacts/workspace-layo
 import { RUN_PLAN_SCHEMA } from './evidence-selector.mjs';
 import { GAP_FIELDS, runnerGapIssues } from './evidence-summary.mjs';
 import { readGitOutput } from './read-git.mjs';
-import { HEADER, recordName } from './runner-log-check.mjs';
+import { HEADER, recordName, runPlanGaps } from './runner-log-check.mjs';
 
 class InputError extends Error {}
 
@@ -97,6 +101,8 @@ const STEP_SCHEMA = 'review-runner-step/v1';
 const EVIDENCE = 'runner-evidence.json';
 const OWN_EVIDENCE = 'runner-evidence.own.json';
 const CHECK = 'runner-log-check';
+const CI_TARGETS = 'ci-targets';
+const CI_TARGETS_SECONDS = 600;
 const TIMED_OUT = 124;
 const NOT_STARTED = 127;
 const KILL_GRACE_MS = 5000;
@@ -260,7 +266,40 @@ function specIssues(spec) {
   }
   if (spec.steps.every((step) => object(step) && step.carry !== undefined))
     issues.push('at least one step runs in this round');
+  if (namesTargets(spec)) {
+    const refs = baseRefs(spec);
+    if (refs.length !== 1)
+      issues.push(
+        `gaps with targets need one base ref to list the CI targets from: ${refs.length ? `the base steps name ${refs.join(', ')}` : 'add a base step { id, base: "<ref>" }'}`,
+      );
+    if (earlier.has(CI_TARGETS))
+      issues.push(`the id ${CI_TARGETS} is the step the runner adds for gaps with targets`);
+  }
   return issues;
+}
+
+const namesTargets = (spec) =>
+  Array.isArray(spec.gaps) && spec.gaps.some((gap) => gap?.targets !== undefined);
+const baseRefs = (spec) => [
+  ...new Set(spec.steps.map((step) => step?.base).filter((ref) => ref !== undefined)),
+];
+
+// The step that writes the CI target list, as a spec would give it. Without the list no evidence can pass, so its failure
+// ends the run.
+function ciTargetsStep(ref, place) {
+  const list = `{out}/${CI_TARGETS}.json`;
+  const command = ['ci-targets', '--base', ref, '--out', list];
+  const step = {
+    id: CI_TARGETS,
+    command: ['node', join(TOOLS, 'evidence-selector.mjs'), ...command],
+    timeoutSeconds: CI_TARGETS_SECONDS,
+    result: [],
+    outputs: [list],
+    stopOnFailure: true,
+  };
+  const prepared = prepareStep(step, place);
+  const shown = ['node', 'scripts/agents/common/evidence-selector.mjs', ...prepared.shown.slice(2)];
+  return { ...prepared, shown };
 }
 
 // A step with its text filled in: where its files are, the command as it runs and as its record shows it.
@@ -782,12 +821,28 @@ class Run {
     }
   }
 
+  // The gaps without the `ci` rows that only the run plan of a carried record gives: runner-log-check on the records of
+  // this run does not see that plan and would ask such a row for targets.
+  ownGaps(gaps, own) {
+    const ciChecks = (records) =>
+      new Set(
+        runPlanGaps(this.root, records)
+          .filter(({ gap }) => gap.receiver === 'ci')
+          .map(({ gap }) => gap.check),
+      );
+    const carried = ciChecks([...this.records.values()].filter((record) => !own.includes(record)));
+    const here = ciChecks(own);
+    return gaps.filter(
+      ({ check, receiver }) => receiver !== 'ci' || !carried.has(check) || here.has(check),
+    );
+  }
+
   // The evidence, and runner-log-check on the records of this run. A run stopped during the check leaves no evidence.
   async writeEvidence() {
     const records = this.steps.map((step) => this.records.get(step.id)).filter(Boolean);
     const seen = new Set();
     const gaps = this.gaps.filter((gap) => {
-      const key = JSON.stringify(GAP_FIELDS.map((field) => gap[field]));
+      const key = JSON.stringify([...GAP_FIELDS.map((field) => gap[field]), gap.targets]);
       return !seen.has(key) && seen.add(key);
     });
     const save = (name, value) =>
@@ -796,7 +851,7 @@ class Run {
     const own = records.filter((record) => record.carriedFrom === undefined);
     const checked = own.length === records.length ? EVIDENCE : OWN_EVIDENCE;
     if (checked === OWN_EVIDENCE)
-      save(OWN_EVIDENCE, { runner: this.spec.runner, gaps, records: own });
+      save(OWN_EVIDENCE, { runner: this.spec.runner, gaps: this.ownGaps(gaps, own), records: own });
     const log = `${this.out}/${CHECK}.log`;
     const tool = `node scripts/agents/common/${CHECK}.mjs`;
     const evidence = `${this.out}/${checked}`;
@@ -875,7 +930,11 @@ async function prepare(argv, { cwd, log, state }) {
   const out = repositoryPath(root, cwd, options.out);
   if (existsSync(join(root, out)))
     throw new InputError(`${out} is there already: a run writes a new directory`);
-  const steps = spec.steps.map((step) => prepareStep(step, { root, out, header }));
+  const place = { root, out, header };
+  const steps = [
+    ...(namesTargets(spec) ? [ciTargetsStep(baseRefs(spec)[0], place)] : []),
+    ...spec.steps.map((step) => prepareStep(step, place)),
+  ];
   const names = new Map();
   for (const step of steps) {
     if (step.base !== undefined)

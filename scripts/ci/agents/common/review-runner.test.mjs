@@ -212,7 +212,7 @@ test('a fragment is the last match of the log, without a backtick (R8b-1)', asyn
 const GAPS = [{ check: 'scripts/late.test.mjs', reason: 'past the limit', receiver: 'ci' }];
 test('a run plan step copies the plan gaps and leaves the closed list out of its outputs (R8b-1, #1153)', async (t) => {
   const root = fixture(t);
-  const own = { check: 'pnpm check', reason: 'the CI runs it', receiver: 'ci' };
+  const own = { check: 'pnpm check', reason: 'the CI runs it', receiver: 'post-run' };
   const plan = { schema: PLAN_SCHEMA, gaps: GAPS, local: [{ test: 'good.test.mjs', seconds: 1 }] };
   const local = { id: 'local', command: NODE_TEST, testsFrom: 'plan', label: 'plan local list' };
   const result = await run(root, [planStep(plan), good(local)], {
@@ -545,6 +545,148 @@ test('a carried record keeps the round that made its log and is left to the regi
   again.carry.evidence = '.artifacts/r2/runner-evidence.json';
   const third = await run(root, [print('own', 'a'), again], { out: '.artifacts/r3', header });
   assert.equal(third.evidence.records[1].carriedFrom, '48312215-a69789d4');
+});
+
+// OSS-RL P12 R12-2: a gaps row that names the CI plan targets of its check. The runner writes the CI target list itself
+// (evidence-selector ci-targets) from the ref of the spec's base step. The fixture has a CI plan module of its own.
+const CI_ROW = {
+  check: 'web unit',
+  reason: 'the CI runs it',
+  receiver: 'ci',
+  targets: ['web:ci:test'],
+};
+const CI_TARGETS = ['web:ci:check', 'web:ci:test'];
+const BASE_STEP = { id: 'base', base: 'base' };
+function ciFixture(t, answer = {}) {
+  const root = fixture(t);
+  git(root, 'branch', 'base');
+  const plan = { rows: [{ tasks: CI_TARGETS }], failOpen: null, uncovered: [], ...answer };
+  mkdirSync(join(root, 'scripts/ci/lanes'), { recursive: true });
+  writeFileSync(
+    join(root, 'scripts/ci/lanes/ci-plan.mjs'),
+    `export const planComparison = () => (${JSON.stringify(plan)});\n`,
+  );
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'plan');
+  return root;
+}
+
+test('a spec with targets gets the CI target list of its base ref (OSS-RL P12 R12-2)', async (t) => {
+  const root = ciFixture(t);
+  const other = { ...CI_ROW, targets: ['web:ci:check'] };
+  const gaps = [CI_ROW, other, CI_ROW, { ...CI_ROW, check: 'image', receiver: 'post-merge' }];
+  delete gaps[3].targets;
+  const result = await run(root, [BASE_STEP, print('own', 'a')], { spec: { gaps } });
+  assert.equal(result.code, 0, `R12-2: ${result.stdout}${result.stderr}`);
+  // Two rows that differ in their targets only are two rows.
+  assert.deepEqual(result.evidence.gaps, [CI_ROW, other, gaps[3]]);
+  const list = JSON.parse(result.read('ci-targets.json'));
+  assert.equal(list.schema, 'evidence-selector-ci-targets/v1');
+  assert.deepEqual(list.targets, CI_TARGETS);
+  assert.equal(list.base, git(root, 'rev-parse', 'base'));
+  assert.equal(list.head, git(root, 'rev-parse', 'HEAD'));
+  const record = result.evidence.records.find(({ outputPaths }) =>
+    outputPaths.includes('.artifacts/r1/ci-targets.json'),
+  );
+  assert.equal(
+    record.command,
+    'node scripts/agents/common/evidence-selector.mjs ci-targets --base base --out .artifacts/r1/ci-targets.json',
+  );
+  assert.equal(record.exit, 0);
+  assert.equal(result.evidence.records.length, 3);
+  assert.equal(logCheck(root, '.artifacts/r1/runner-evidence.json').code, 0);
+  // The same ref in two base steps is one base.
+  const twice = await run(
+    root,
+    [BASE_STEP, { ...BASE_STEP, id: 'later', label: 'later' }, good()],
+    {
+      out: '.artifacts/r2',
+      spec: { gaps: [CI_ROW] },
+    },
+  );
+  assert.equal(twice.code, 0, `R12-2: ${twice.stdout}${twice.stderr}`);
+  // A name the CI plan does not have.
+  const wrong = await run(root, [BASE_STEP, good()], {
+    out: '.artifacts/r3',
+    spec: { gaps: [{ ...CI_ROW, targets: ['web:ci:e2e'] }] },
+  });
+  assert.equal(wrong.code, 1);
+  assert.deepEqual(wrong.problems, ['runner-log-check evidence']);
+  assert.match(
+    wrong.read('runner-log-check.log'),
+    /^gaps\[0\]\tci-target-unknown\t.*web:ci:check/mu,
+  );
+});
+
+test('a spec with targets and no single base ref, or a ci-targets step of its own, is an input error (OSS-RL P12 R12-2)', async (t) => {
+  const root = ciFixture(t);
+  git(root, 'branch', 'other');
+  const own = print('own', 'a');
+  for (const [name, steps, says] of [
+    ['no base step', [own], /targets.*base step/u],
+    [
+      'two refs',
+      [BASE_STEP, { id: 'other', base: 'other' }, own],
+      /targets.*base step.*base, other/u,
+    ],
+    ['the id of the added step', [BASE_STEP, print('ci-targets', 'a')], /ci-targets/u],
+  ]) {
+    const result = await start(root, { steps, gaps: [CI_ROW] }).ended;
+    assert.equal(result.code, 2, `R12-2: ${name}: ${result.stdout}`);
+    assert.match(result.stderr, says, `R12-2: ${name}`);
+    assert.ok(!existsSync(join(root, '.artifacts/r1')), `R12-2: ${name}: no step ran`);
+  }
+  const empty = await start(root, {
+    steps: [BASE_STEP, own],
+    gaps: [{ ...CI_ROW, targets: [] }],
+  }).ended;
+  assert.equal(empty.code, 2);
+  assert.match(empty.stderr, /gaps\[0\]\.targets/u, 'R12-2: an empty list');
+  // Without targets in a row neither a base step nor the list is needed.
+  const none = await run(root, [print('ci-targets', 'a')], {
+    spec: { gaps: [{ check: 'image', reason: 'after the merge', receiver: 'post-merge' }] },
+  });
+  assert.equal(none.code, 0, none.stderr);
+  assert.equal(none.read('ci-targets.json'), null);
+});
+
+test('a CI plan Nx did not answer ends the run before the other steps (OSS-RL P12 R12-2)', async (t) => {
+  const root = ciFixture(t, { failOpen: 'nx-failed: spawnSync nx ENOENT' });
+  const result = await run(root, [BASE_STEP, print('own', 'a')], { spec: { gaps: [CI_ROW] } });
+  assert.equal(result.code, 1, `R12-2: ${result.stdout}${result.stderr}`);
+  assert.deepEqual(result.problems, [
+    'unexpected-exit ci-targets',
+    'output-missing ci-targets',
+    'stopped ci-targets',
+  ]);
+  assert.match(result.read('ci-targets.log'), /nx-failed: spawnSync nx ENOENT/u);
+  assert.equal(result.read('own.log'), null);
+  assert.equal(result.evidence, null);
+});
+
+test('a ci row of a carried run plan passes, and one the plan does not have needs targets (OSS-RL P12 R12-2)', async (t) => {
+  const root = fixture(t);
+  const plan = { schema: PLAN_SCHEMA, gaps: GAPS, local: [] };
+  const first = await run(root, [planStep(plan)]);
+  assert.equal(first.code, 0, first.stdout);
+  const carry = {
+    evidence: '.artifacts/r1/runner-evidence.json',
+    record: first.evidence.records[0].command,
+    reviewId: '48312215-a69789d4',
+  };
+  const steps = [print('own', 'a'), { id: 'carried', carry }];
+  const next = (out, gaps, own = steps) =>
+    run(root, own, { out, header: OTHER_HEADER, spec: { gaps } });
+  const same = await next('.artifacts/r2', GAPS);
+  assert.equal(same.code, 0, `R12-2: ${same.read('runner-log-check.log')}`);
+  assert.deepEqual(same.evidence.gaps, GAPS);
+  // This round's own run plan with the same row is still compared.
+  const both = await next('.artifacts/r3', [], [planStep(plan), ...steps]);
+  assert.equal(both.code, 0, `R12-2: ${both.read('runner-log-check.log')}`);
+  assert.deepEqual(both.evidence.gaps, GAPS);
+  const other = await next('.artifacts/r4', [...GAPS, { ...GAPS[0], check: 'pnpm check' }]);
+  assert.equal(other.code, 1, 'R12-2: a ci row the carried plan does not have');
+  assert.match(other.read('runner-log-check.log'), /\tci-targets-missing\t\tpnpm check: /u);
 });
 
 const lockOf = (root, fields = {}) => ({

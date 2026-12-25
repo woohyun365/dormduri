@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../..');
 
@@ -1054,6 +1055,197 @@ test('the KNU CI lane adapter reads the real classifier and test list (P7② RED
     ].map((test) => lanes.suiteOf(test)),
     ['agent-workflow', 'repo-policy', 'repo-policy'],
   );
+});
+
+// OSS-RL P12 R12-2: the CI target list of a change (`ci-targets`), which the `targets` of a ci gaps row are checked
+// against. The CI's plan function is given, so these cases need no installed workspace.
+const CI_ROWS = [
+  { id: 'web', tasks: ['web:ci:test', 'web:ci:check'] },
+  { id: 'web-2', tasks: ['web:ci:test', 'api:ci:check'] },
+];
+async function ciTargets(r, base, { answer = {}, out = '.artifacts/ci/targets.json', argv } = {}) {
+  const { main } = await load();
+  const asked = [];
+  const lines = [];
+  const print = (line) => lines.push(line);
+  const exit = await main(['ci-targets', ...(argv ?? ['--base', base, '--out', out])], {
+    cwd: r.root,
+    out: print,
+    error: print,
+    ciPlan: async (root, options) => {
+      asked.push({ root, ...options });
+      return { mode: 'pr', rows: CI_ROWS, failOpen: null, uncovered: [], ...answer };
+    },
+  });
+  const path = join(r.root, out);
+  const list = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+  return { exit, text: lines.join('\n'), list, asked };
+}
+
+test('ci-targets writes the targets the CI plan has for the committed change (OSS-RL P12 R12-2)', async (t) => {
+  const r = planRepo(t);
+  git(r.root, 'mv', 'lib/a.mjs', 'lib/moved.mjs');
+  write(r.root, 'docs/한글.md', '글\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'change');
+  const head = git(r.root, 'rev-parse', 'HEAD');
+  const result = await ciTargets(r, r.base);
+  assert.equal(result.exit, 0, `R12-2: ${result.text}`);
+  assert.deepEqual(result.asked, [
+    {
+      root: r.root,
+      comparison: { base: r.base, head },
+      changedPaths: ['docs/한글.md', 'lib/a.mjs', 'lib/moved.mjs'],
+    },
+  ]);
+  assert.deepEqual(result.list, {
+    schema: 'evidence-selector-ci-targets/v1',
+    base: r.base,
+    requestedBase: r.base,
+    head,
+    failOpen: null,
+    notices: [],
+    targets: ['api:ci:check', 'web:ci:check', 'web:ci:test'],
+  });
+  assert.match(
+    result.text,
+    /^evidence-selector ci-targets targets=3 .* out=\.artifacts\/ci\/targets\.json$/u,
+  );
+  // An uncommitted change is not in the CI's comparison.
+  write(r.root, 'lib/b.mjs', 'export const b = 1;\n');
+  write(r.root, 'apps/web/page.mjs', 'export const page = 2;\n');
+  const dirty = await ciTargets(r, r.base, { out: '.artifacts/ci/dirty.json' });
+  assert.equal(dirty.exit, 0, dirty.text);
+  assert.deepEqual(dirty.asked, result.asked);
+  assert.equal(dirty.list.notices.length, 1);
+  assert.match(dirty.list.notices[0], /^uncommitted-changes: 2 /u);
+  assert.match(dirty.text, /^notice uncommitted-changes: 2 /mu);
+});
+
+test('ci-targets starts at the merge-base of the base and HEAD (OSS-RL P12 R12-2)', async (t) => {
+  const r = planRepo(t);
+  const branch = git(r.root, 'rev-parse', '--abbrev-ref', 'HEAD');
+  git(r.root, 'checkout', '-qb', 'ahead');
+  write(r.root, 'only/ahead.mjs', 'export const x = 1;\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'ahead');
+  git(r.root, 'checkout', '-q', branch);
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  git(r.root, 'commit', '-qam', 'branch');
+  const { exit, text, asked, list } = await ciTargets(r, 'ahead');
+  assert.equal(exit, 0, `R12-2: ${text}`);
+  assert.equal(asked[0].comparison.base, r.base, 'R12-2: the fork point');
+  assert.deepEqual(asked[0].changedPaths, ['lib/a.mjs'], 'R12-2: no path of the base branch only');
+  assert.equal(list.base, r.base);
+  assert.equal(list.requestedBase, git(r.root, 'rev-parse', 'ahead'));
+});
+
+test('ci-targets answers an empty comparison when the base holds HEAD (OSS-RL P12 R12-2)', async (t) => {
+  const r = planRepo(t);
+  const branch = git(r.root, 'rev-parse', '--abbrev-ref', 'HEAD');
+  git(r.root, 'checkout', '-qb', 'ahead');
+  write(r.root, 'only/ahead.mjs', 'export const x = 1;\n');
+  git(r.root, 'add', '.');
+  git(r.root, 'commit', '-qm', 'ahead');
+  git(r.root, 'checkout', '-q', branch);
+  for (const base of ['HEAD', 'ahead']) {
+    const out = `.artifacts/ci/${base}.json`;
+    const { exit, text, asked, list } = await ciTargets(r, base, { out });
+    assert.equal(exit, 0, `R12-2: ${base}: ${text}`);
+    assert.deepEqual(asked[0].changedPaths, [], base);
+    assert.deepEqual(asked[0].comparison, { base: r.base, head: r.base }, base);
+    assert.match(list.notices.join('\n'), /^no-change: /u, base);
+  }
+});
+
+test('ci-targets lists every target when the CI plan cannot place a path and refuses a plan Nx did not answer (OSS-RL P12 R12-2)', async (t) => {
+  const r = planRepo(t);
+  write(r.root, 'lib/a.mjs', 'export const a = 2;\n');
+  git(r.root, 'commit', '-qam', 'change');
+  const open = await ciTargets(r, r.base, {
+    answer: { failOpen: 'uncovered-paths', uncovered: ['lib/a.mjs'] },
+  });
+  assert.equal(open.exit, 0, `R12-2: ${open.text}`);
+  assert.equal(open.list.failOpen, 'uncovered-paths');
+  assert.equal(open.list.targets.length, 3);
+  assert.match(open.list.notices.join('\n'), /^uncovered-paths: .*lib\/a\.mjs/u);
+  for (const failOpen of ['nx-failed: spawnSync nx ENOENT', 'another-reason']) {
+    const failed = await ciTargets(r, r.base, {
+      answer: { failOpen },
+      out: '.artifacts/ci/failed.json',
+    });
+    assert.equal(failed.exit, 1, `R12-2: ${failOpen}`);
+    assert.equal(failed.list, null, 'R12-2: no list');
+    assert.ok(failed.text.includes(failOpen), failed.text);
+  }
+});
+
+test('ci-targets refuses a base that is no commit or shares none with HEAD, and an --out that is there (OSS-RL P12 R12-2)', async (t) => {
+  const r = planRepo(t);
+  const alone = git(r.root, 'commit-tree', '-m', 'alone', 'HEAD^{tree}');
+  write(r.root, '.artifacts/ci/there.json', '{}');
+  for (const [name, argv, says] of [
+    ['no commit', ['--base', 'no-such-ref', '--out', '.artifacts/ci/x.json'], /names no commit/u],
+    ['no shared commit', ['--base', alone, '--out', '.artifacts/ci/x.json'], /shares no commit/u],
+    [
+      'an --out that is there',
+      ['--base', r.base, '--out', '.artifacts/ci/there.json'],
+      /is there/u,
+    ],
+    ['no --out', ['--base', r.base], /--out is required/u],
+    ['no --base', ['--out', '.artifacts/ci/x.json'], /--base is required/u],
+    ['an unknown option', ['--base', r.base, '--other'], /--other/u],
+  ]) {
+    const { exit, text, asked } = await ciTargets(r, null, { argv });
+    assert.equal(exit, 2, `R12-2: ${name}: ${text}`);
+    assert.match(text, says, `R12-2: ${name}`);
+    assert.deepEqual(asked, [], name);
+  }
+  assert.equal(existsSync(join(r.root, '.artifacts/ci/x.json')), false);
+  assert.equal(readFileSync(join(r.root, '.artifacts/ci/there.json'), 'utf8'), '{}');
+});
+
+test('ci-targets names what the real CI plan names for a commit range (OSS-RL P12 R12-2)', async (t) => {
+  const module = await load();
+  assert.equal(typeof module.ciTargets, 'function', 'R12-2: ciTargets is not there');
+  const head = git(REPO_ROOT, 'rev-parse', 'HEAD');
+  const path = 'scripts/agents/common/evidence-selector.mjs';
+  if (!existsSync(join(REPO_ROOT, 'node_modules', '.bin', 'nx'))) {
+    t.diagnostic('Nx is not installed: the refusal is checked instead of the real targets');
+    const plan = await module.knuCiPlan(REPO_ROOT, {
+      comparison: { base: head, head },
+      changedPaths: [path],
+    });
+    assert.match(plan.failOpen, /^nx-failed: /u);
+    assert.throws(() => module.ciTargetNames(plan), /nx-failed: /u);
+    return;
+  }
+  const before = spawnSync('git', ['-C', REPO_ROOT, 'rev-parse', '--verify', 'HEAD~1'], {
+    encoding: 'utf8',
+  });
+  if (before.status !== 0) {
+    t.diagnostic('HEAD has no parent in this checkout: no range to compare');
+    return;
+  }
+  const base = before.stdout.trim();
+  const changedPaths = execFileSync(
+    'git',
+    ['-C', REPO_ROOT, 'diff', '--name-only', '--no-renames', '-z', base, head],
+    { encoding: 'utf8' },
+  )
+    .split('\0')
+    .filter(Boolean);
+  const { planComparison } = await import(
+    pathToFileURL(join(REPO_ROOT, 'scripts/ci/lanes/ci-plan.mjs')).href
+  );
+  const plan = planComparison({ comparison: { base, head }, changedPaths, cwd: REPO_ROOT });
+  const list = await module.ciTargets(REPO_ROOT, { base });
+  assert.deepEqual(
+    list.targets,
+    [...new Set(plan.rows.flatMap((row) => row.tasks))].sort(),
+    `${base}..${head}`,
+  );
+  assert.ok(list.targets.length > 0);
 });
 
 test('without the base index, or with the default full, the run plan is every test with no limit and no gap (P7② RED R3)', async (t) => {
