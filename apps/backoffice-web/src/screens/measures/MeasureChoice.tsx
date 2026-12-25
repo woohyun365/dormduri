@@ -70,7 +70,7 @@ export function MeasureChoice({
         disabled={disabled}
         onChange={(step) => onChange({ ...draft, step })}
       />
-      {keepsStart && draft.step.kind === 'SUSPENSION' ? (
+      {keepsStart && draft.step.kind === 'SUSPENSION' && draft.step.severity !== 'CRITICAL' ? (
         <p className="text-caption text-fg-description">
           정지 기간은 처음 정지한 때부터 셉니다. 그 끝이 이미 지났으면 바꿀 수 없으니 취소하세요.
         </p>

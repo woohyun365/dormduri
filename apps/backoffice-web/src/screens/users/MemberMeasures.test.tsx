@@ -195,6 +195,19 @@ describe('a measure without a report', () => {
   });
 });
 
+it('says from when a suspension in the place of one runs, only when it has an end', async () => {
+  const fromTheFirst = /^정지 기간은 처음 정지한 때부터 셉니다\./u;
+  await show(openEndedMeasures, { account: SUSPENDED });
+  await press(REPLACE_SUSPENSION);
+  await choose('위반 정도', 'MAJOR');
+  await choose('조치', 'SUSPENSION');
+  expect(screen.getByText(fromTheFirst)).toBeVisible();
+  // One for a critical violation stands until an operator ends it.
+  await choose('위반 정도', 'CRITICAL');
+  expect(screen.getByLabelText('조치')).toHaveValue('SUSPENSION');
+  expect(screen.queryByText(fromTheFirst)).toBeNull();
+});
+
 describe('taking a measure back', () => {
   it('confirms the passkey, draws the answer and says the member can use the service again', async () => {
     await show(openEndedMeasures, { account: SUSPENDED });
