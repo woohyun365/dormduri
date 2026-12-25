@@ -162,7 +162,7 @@ describe('NotificationMailDispatcherService', () => {
         now,
       );
       const { mail } = send.mock.calls[0]![0];
-      expect(mail.subject).toBe('[돔두리] 계정 이용이 정지됐어요');
+      expect(mail.subject).toBe('[돔두리] 계정 이용이 정지되었습니다');
       expect(mail.text).toContain('2027년 1월 15일 오후 3:00까지');
       for (const hidden of ['THREAT', '협박', 'sanction-1']) {
         expect(JSON.stringify(mail)).not.toContain(hidden);

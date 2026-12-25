@@ -51,9 +51,9 @@ const DECIDED_TITLE = '이의 신청 결과를 안내해 드립니다';
 const DECIDED_LINE = '보내 주신 이의 신청의 검토를 마쳤습니다.';
 const DECISION_AFTER_LOGIN = '결과와 답변은 로그인 후 확인해 주세요.';
 
-const SUSPENDED_LINE = '운영 정책에 따라 계정 이용이 정지됐어요.';
-const BANNED_LINE = '운영 정책에 따라 계정이 영구 이용 정지됐어요.';
-const REOPENED_LINE = '계정 이용 제한이 해제되어 서비스를 다시 이용할 수 있어요.';
+const SUSPENDED_LINE = '운영 정책에 따라 계정 이용이 정지되었습니다.';
+const BANNED_LINE = '운영 정책에 따라 계정이 영구 이용 정지되었습니다.';
+const REOPENED_LINE = '계정 이용 제한이 해제되어 서비스를 다시 이용할 수 있습니다.';
 
 // The end of a suspension in Korean time with its year ('2027년 1월 15일 오후 3:00').
 const seoulMinute = new Intl.DateTimeFormat('ko-KR', {
@@ -74,7 +74,7 @@ const RESTRICTION_URL = `${MAIL_SITE_ORIGIN}/login?next=%2Frestricted`;
 function restrictedMail(measure: NotificationEnforcementMailMeasure): MailContent {
   const banned = measure.kind === 'PERMANENT_BAN';
   const line = banned ? BANNED_LINE : SUSPENDED_LINE;
-  const title = banned ? '계정이 영구 이용 정지됐어요' : '계정 이용이 정지됐어요';
+  const title = banned ? '계정이 영구 이용 정지되었습니다' : '계정 이용이 정지되었습니다';
   return {
     subject: `[돔두리] ${title}`,
     preheader: line,
@@ -84,7 +84,7 @@ function restrictedMail(measure: NotificationEnforcementMailMeasure): MailConten
     summary: null,
     action: { label: '로그인하고 이유 보기', url: RESTRICTION_URL },
     safety: [
-      '이의 신청은 로그인 후 할 수 있어요.',
+      '이의 신청은 로그인 후 할 수 있습니다.',
       '로그인할 수 없으면 고객센터(dormduri.com/support)에 적힌 이메일로 알려 주세요.',
     ],
     footer: [MAIL_SITE_LABEL],
@@ -93,14 +93,14 @@ function restrictedMail(measure: NotificationEnforcementMailMeasure): MailConten
 
 function lastingLine(until: Date | null): string {
   return until
-    ? `${seoulMinute.format(until)}까지 이용이 정지돼요.`
-    : '정지 해제 시점은 운영팀 검토 후 안내해 드려요.';
+    ? `${seoulMinute.format(until)}까지 이용이 정지됩니다.`
+    : '정지 해제 시점은 운영팀 검토 후 안내해 드립니다.';
 }
 
 const REOPENED_MAIL: MailContent = {
-  subject: '[돔두리] 계정을 다시 이용할 수 있어요',
+  subject: '[돔두리] 계정을 다시 이용할 수 있습니다',
   preheader: REOPENED_LINE,
-  title: '계정을 다시 이용할 수 있어요',
+  title: '계정을 다시 이용할 수 있습니다',
   lead: [REOPENED_LINE],
   code: null,
   summary: null,

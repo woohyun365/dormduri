@@ -17,10 +17,10 @@ describe('hidden content', () => {
 
   it('숨긴 소개와 메모는 원문 대신 운영 정책에 따라 가렸다는 문구를 준다', () => {
     expect(introForOthers({ intro: '숨긴 원문', introHiddenAt: hiddenAt })).toBe(
-      '운영 정책에 따라 가린 소개예요.',
+      '운영 정책에 따라 가린 소개입니다.',
     );
     expect(matchRequestNoteForOthers({ note: '숨긴 원문', noteHiddenAt: hiddenAt })).toBe(
-      '운영 정책에 따라 가린 메시지예요.',
+      '운영 정책에 따라 가린 메시지입니다.',
     );
   });
 });
