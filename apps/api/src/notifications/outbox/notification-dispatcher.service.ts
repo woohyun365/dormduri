@@ -10,6 +10,7 @@ import {
   notificationCreatedEventSchema,
   type NotificationCreatedEvent,
 } from '@repo/notifications-contract';
+import { BackgroundJobLockService } from '../../background-jobs/background-job-lock.service.js';
 import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
@@ -80,6 +81,7 @@ export class NotificationOutboxDispatcherService
     private readonly listen: RealtimeListenPort,
     @Inject(NOTIFICATION_SUBJECT_READERS)
     private readonly subjectReaders: NotificationSubjectReaders,
+    private readonly jobLock: BackgroundJobLockService,
     @Inject(REALTIME_DISPATCH_METRICS_PORT)
     @Optional()
     private readonly metrics?: RealtimeDispatchMetricsPort,
@@ -95,6 +97,8 @@ export class NotificationOutboxDispatcherService
     this.stopped = false;
     this.interval = setInterval(() => this.runDrain(), this.settings.dispatcherIntervalMs);
     this.interval.unref?.();
+    // Rows written while no API held the lock are published at once instead of at the next interval.
+    this.jobLock.join(() => this.wake());
     this.subscription = this.listen
       .subscribe(notificationOutboxChannel(this.listen), {
         onNotification: () => this.wake(),
@@ -131,8 +135,11 @@ export class NotificationOutboxDispatcherService
 
   private runDrain() {
     if (this.stopped) return;
-    void runBackgroundJobTick(this.backgroundJobMetrics, 'notification_dispatcher', () =>
-      this.drain(),
+    void runBackgroundJobTick(
+      this.backgroundJobMetrics,
+      this.jobLock,
+      'notification_dispatcher',
+      () => this.drain(),
     ).catch((error) => {
       this.logger.warn(
         `[NotificationOutboxDispatcher] dispatch tick failed: ${toErrorMessage(error)}`,
@@ -141,7 +148,8 @@ export class NotificationOutboxDispatcherService
   }
 
   /**
-   * Claims until a claim comes back short of the batch size and no signal arrived meanwhile. A dispatch that throws ends
+   * Claims until a claim comes back short of the batch size and no signal arrived meanwhile, or this instance may not
+   * run the jobs any more. A dispatch that throws ends
    * this tick as failed; a signal that arrived during it starts the next tick at once.
    */
   private async drain(): Promise<'succeeded' | 'skipped'> {
@@ -154,7 +162,11 @@ export class NotificationOutboxDispatcherService
         this.signalledWhileDraining = false;
         result = await this.dispatchOnce();
         if (result.skippedReason) return 'skipped';
-      } while (!this.stopped && (this.signalledWhileDraining || result.claimedCount >= batchSize));
+      } while (
+        !this.stopped &&
+        this.jobLock.canStart() &&
+        (this.signalledWhileDraining || result.claimedCount >= batchSize)
+      );
       return 'succeeded';
     } finally {
       this.draining = false;

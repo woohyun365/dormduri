@@ -44,6 +44,6 @@ import { SyntheticAccountService } from './synthetic-accounts/synthetic-account.
     SignupSubmissionAdmissionService,
     SyntheticAccountService,
   ],
-  exports: [SyntheticAccountService],
+  exports: [AccountDeletionService, SyntheticAccountService],
 })
 export class AccountLifecycleModule {}

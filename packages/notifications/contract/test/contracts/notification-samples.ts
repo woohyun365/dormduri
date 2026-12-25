@@ -60,6 +60,15 @@ export const sentSamples = {
     sender: { type: 'OPERATOR', displayName: '돔두리 운영팀' },
     subject: null,
   },
+  ENFORCEMENT_LIFTED: {
+    ...row,
+    id: 'notification-10',
+    kind: 'ENFORCEMENT_LIFTED',
+    target: { type: 'ENFORCEMENT', id: 'sanction.sanction-1' },
+    payload: { enforcement: 'SUSPENSION', accountReopened: true, occurredAt },
+    sender: { type: 'OPERATOR', displayName: '돔두리 운영팀' },
+    subject: null,
+  },
   PROFILE_FEEDBACK: {
     ...row,
     id: 'notification-8',
@@ -87,7 +96,7 @@ export const sentList = Object.values(sentSamples);
 export const newerNotification = {
   ...row,
   id: 'notification-9',
-  kind: 'ENFORCEMENT_LIFTED',
+  kind: 'SEASON_SYSTEM_NOTICE',
   target: { type: 'ENFORCEMENT_NOTICE', id: 'notice-1' },
   payload: { effectiveAt: occurredAt },
   sender: { type: 'OPERATOR', displayName: '돔두리 운영팀' },

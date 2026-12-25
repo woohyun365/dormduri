@@ -22,6 +22,7 @@ const SUPPORT = [
   'admin:report:read',
   'admin:report:decide',
   'admin:appeal:decide',
+  'admin:sanction:decide',
   'admin:user:read',
   'admin:user:session-end',
   'admin:user:nickname-enforce',

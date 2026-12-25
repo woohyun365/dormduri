@@ -15,6 +15,7 @@ import {
 import { PlatformModule, type PlatformOptions } from './platform/platform.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { RetentionModule } from './retention/retention.module.js';
+import { SanctionsModule } from './sanctions/sanctions.module.js';
 import { SupportModule } from './support/support.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -35,6 +36,7 @@ export class BackofficeAppModule {
         OperationsModule,
         ReportsModule,
         RetentionModule,
+        SanctionsModule,
         SupportModule,
         UsersModule,
       ],

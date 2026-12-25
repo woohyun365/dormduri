@@ -8,6 +8,7 @@ import {
   type AccountContext,
   type AccountRecordClient,
 } from '../../accounts/records/account-records.reader.js';
+import { resolveAccountRestriction } from '../../auth/sessions/account-restriction.policy.js';
 
 // Member context read port for feature domains: whether the member is active (email verified, not
 // deleted), gender and campus. The reads take the caller's client so they join the caller's transaction.
@@ -56,6 +57,20 @@ export async function findActiveMemberEmail(
     select: { email: true },
   });
   return account?.email ?? null;
+}
+
+// Whether the member cannot use the account at `now` (the database clock), by the judgment sign-in uses. An id without an
+// account row is restricted too: nothing opens for it.
+export async function isMemberRestricted(
+  client: MemberContextClient,
+  userId: string,
+  now: Date,
+): Promise<boolean> {
+  const account = await client.userAccount.findUnique({
+    where: { id: userId },
+    select: { status: true, suspendedUntil: true },
+  });
+  return account === null || resolveAccountRestriction(account, now) !== null;
 }
 
 const memberWithIdentitiesSelect = {

@@ -60,6 +60,7 @@ export async function writeNotification(
   const channels = notificationChannels(
     input.kind,
     input.kind === 'ENFORCEMENT_APPLIED' ? input.payload.enforcement : undefined,
+    input.kind === 'ENFORCEMENT_LIFTED' && input.payload.accountReopened,
   );
   if (!channels.includes('INBOX')) {
     throw new Error(`[notifications-data-access] ${input.kind} has no inbox channel`);

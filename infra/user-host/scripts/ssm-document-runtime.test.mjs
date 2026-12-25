@@ -4,11 +4,13 @@ import { test } from 'vitest';
 import {
   API_DEPLOY_PATH_CASES,
   API_GUARD_CASES,
+  API_ROLLOUT_CASES,
   DEPLOY_PATH_CASES,
   DOCUMENT_GUARD_CASES,
   HOST_TOOLS_CASES,
   judgeApiDeployPathOutput,
   judgeApiGuardOutput,
+  judgeApiRolloutOutput,
   judgeDeployPathOutput,
   judgeGuardOutput,
   judgeHostToolsOutput,
@@ -57,6 +59,7 @@ test('each judgment accepts the expected exit codes, RESULT lines and host state
     [judgeDeployPathOutput, DEPLOY_PATH_CASES],
     [judgeApiGuardOutput, API_GUARD_CASES],
     [judgeApiDeployPathOutput, API_DEPLOY_PATH_CASES],
+    [judgeApiRolloutOutput, API_ROLLOUT_CASES],
     [judgeSyntheticAccountOutput, SYNTHETIC_ACCOUNT_CASES],
     [judgeHostToolsOutput, HOST_TOOLS_CASES],
   ]) {
@@ -316,5 +319,34 @@ test('the Auth closing time, host tools and aws error judgments fail closed on a
       /digest-mismatch-keeps-files: files bad != ok/u,
     ],
     [(out) => out.replace(/^case=locked.*$/mu, ''), /locked: no result/u],
+  ]);
+});
+
+test('the API rollout judgment fails closed on a gap, a lost old API, a skipped hand-over or a reused container', () => {
+  assertCaught(judgeApiRolloutOutput, passingOutput(API_ROLLOUT_CASES), [
+    [
+      (out) => out.replace(/(case=rolling-deploy .*?)gap=no/u, '$1gap=yes'),
+      /rolling-deploy: gap yes != no/u,
+    ],
+    [
+      (out) => out.replace(/(case=hand-over-fails .*?)kept=yes/u, '$1kept=no'),
+      /hand-over-fails: kept no != yes/u,
+    ],
+    [
+      (out) => out.replace(/(case=rolling-deploy .*?)signal:1,held:2,/u, '$1'),
+      /rolling-deploy: events /u,
+    ],
+    [
+      (out) => out.replace(/(case=same-bundle-again .*?)running=3/u, '$1running=2'),
+      /same-bundle-again: running 2 != 3/u,
+    ],
+    [
+      (out) => out.replace(/(case=switch-back-confirm-fails .*?)running=2\+3/u, '$1running=2'),
+      /switch-back-confirm-fails: running 2 != 2\+3/u,
+    ],
+    [
+      (out) => out.replace(/^case=in-rollback-then-deploy.*$/mu, ''),
+      /in-rollback-then-deploy: no/u,
+    ],
   ]);
 });

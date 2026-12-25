@@ -3,13 +3,15 @@ import { seasonParticipantsErrors } from '../errors/season-participants.errors.j
 import type { CurrentSeasonParticipantRecord } from '../participants/season-participant-records.js';
 import { isParticipantRegistered } from '../policies/index.js';
 
+/** A member leaves the season while it takes registrations or matches, and not after. */
+export function isDeregistrationSeason({ state }: CurrentSeasonContext): boolean {
+  return state === 'SEASON_OPEN' || state === 'SEASON_MATCHING';
+}
+
 export function assertDeregistrationSeasonContext(
   seasonContext: CurrentSeasonContext | null,
 ): asserts seasonContext is CurrentSeasonContext {
-  if (
-    !seasonContext ||
-    (seasonContext.state !== 'SEASON_OPEN' && seasonContext.state !== 'SEASON_MATCHING')
-  ) {
+  if (!seasonContext || !isDeregistrationSeason(seasonContext)) {
     throw seasonParticipantsErrors.deregistrationNotAllowed();
   }
 }

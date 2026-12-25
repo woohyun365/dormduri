@@ -15,7 +15,7 @@ import {
 } from '../model/safetyCopy';
 import type { MeasureDetail, RecordRead } from '../model/safetyRows';
 import { AppealPart, Facts, RecordMissing } from './RecordParts';
-import { measurePeriod } from './RecordsScreen';
+import { measurePeriod, measureState } from './RecordsScreen';
 
 // One measure on the member (/account/records/measures/[id], Owner OUX-Q27), where its row and its notification open.
 // It shows what the measure limits, why, for how long and the policy it rests on, and nothing of the reporter, the
@@ -53,7 +53,7 @@ export function MeasureDetailScreen({
         detail ? (
           <span className="flex flex-wrap items-center gap-2">
             <StatusBadge tone={detail.active ? 'caution' : 'neutral'}>
-              {detail.active ? recordsCopy.active : recordsCopy.over}
+              {measureState(detail)}
             </StatusBadge>
             <span>{measurePeriod(detail)}</span>
           </span>
@@ -78,6 +78,9 @@ function Parts({ measure }: { measure: MeasureDetail }) {
       <PageSection title={copy.content}>
         <Facts
           facts={[
+            ...(measure.closure
+              ? [{ label: copy.closure, value: copy.closures[measure.closure] }]
+              : []),
             { label: copy.reason, value: measureReasonLabels[measure.reason] },
             { label: copy.scope, value: measure.scopeLabel },
             { label: copy.period, value: measurePeriod(measure) },
@@ -86,12 +89,14 @@ function Parts({ measure }: { measure: MeasureDetail }) {
           ]}
         />
       </PageSection>
-      <AppealPart
-        appeal={measure.appeal}
-        hint={copy.appeal.hint}
-        action={copy.appeal.action}
-        href={appealPath(measure.id, measureAppealKind(measure.action))}
-      />
+      {measure.closure && !measure.appeal ? null : (
+        <AppealPart
+          appeal={measure.appeal}
+          hint={copy.appeal.hint}
+          action={copy.appeal.action}
+          href={appealPath(measure.id, measureAppealKind(measure.action))}
+        />
+      )}
     </>
   );
 }

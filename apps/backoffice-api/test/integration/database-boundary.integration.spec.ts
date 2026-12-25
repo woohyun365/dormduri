@@ -45,7 +45,8 @@ describe('backoffice database boundary', () => {
     'SELECT "updatedAt" FROM "SupportTicket" LIMIT 1',
     'SELECT "optionalBlockResult" FROM "ReportCase" LIMIT 1',
     'SELECT "falseReportDisclaimerAcceptedAt" FROM "ReportCase" LIMIT 1',
-    'SELECT 1 FROM "SafetyRetentionRequest" LIMIT 1',
+    'SELECT "reportCaseId" FROM "SafetyRetentionRequest" LIMIT 1',
+    'SELECT "operatorAuditEventId" FROM "SafetyRetentionRequest" LIMIT 1',
     'SELECT 1 FROM "RegistrationBlock" LIMIT 1',
     'SELECT "clientMessageId" FROM "ConversationMessage" LIMIT 1',
     'SELECT "status" FROM "MatchRequest" LIMIT 1',
@@ -280,10 +281,12 @@ describe('backoffice database boundary', () => {
     }
   });
 
-  it('lets dormduri_backoffice append the records of a decision, and never change a sanction or delete a record', async () => {
+  it('lets dormduri_backoffice append the records of a decision and take a measure back, and never change what it was or delete a record', async () => {
     const runtime = BACKOFFICE_LOGIN_USERS.runtime;
     for (const sql of [
-      'UPDATE "ContentMeasure" SET "status" = "status", "closedAt" = "closedAt"',
+      'UPDATE "Sanction" SET "revokedAt" = "revokedAt", "revokeReason" = "revokeReason", "revokeAuditEventId" = "revokeAuditEventId", "replacedBySanctionId" = "replacedBySanctionId"',
+      'UPDATE "ContentMeasure" SET "status" = "status", "closedAt" = "closedAt", "restoreReason" = "restoreReason", "restoreAuditEventId" = "restoreAuditEventId"',
+      'SELECT "id", "kind", "targetUserId", "requestedAt", "skippedAt", "skipReason", "seasonEndDate" FROM "SafetyRetentionRequest" LIMIT 1',
       'UPDATE "ParticipantVisibilityHold" SET "releasedAt" = "releasedAt"',
       'UPDATE "SeasonParticipantProfile" SET "intro" = "intro", "introHiddenAt" = "introHiddenAt"',
       'UPDATE "MatchRequest" SET "note" = "note", "noteHiddenAt" = "noteHiddenAt"',
@@ -292,7 +295,10 @@ describe('backoffice database boundary', () => {
     }
     for (const sql of [
       'UPDATE "Sanction" SET "endsAt" = now()',
-      'UPDATE "Sanction" SET "revokedAt" = now()',
+      'UPDATE "Sanction" SET "startsAt" = now()',
+      'UPDATE "Sanction" SET "kind" = "kind"',
+      'UPDATE "Sanction" SET "targetUserId" = "targetUserId"',
+      'UPDATE "SafetyRetentionRequest" SET "skippedAt" = now()',
       'DELETE FROM "Sanction"',
       'UPDATE "ContentMeasure" SET "deletionDueAt" = now()',
       'DELETE FROM "ContentMeasure"',

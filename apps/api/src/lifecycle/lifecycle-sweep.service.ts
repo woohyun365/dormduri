@@ -9,6 +9,7 @@ import {
 import type { ConfigType } from '@nestjs/config';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
+import { BackgroundJobLockService } from '../background-jobs/background-job-lock.service.js';
 import { BackgroundJobMetricsService } from '../background-jobs/background-job-metrics.service.js';
 import lifecycleConfig from './config/lifecycle.config.js';
 import {
@@ -22,6 +23,7 @@ import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-
 import type { LifecycleSweepResult } from './lifecycle-sweep.types.js';
 import { ScheduledSweepGate } from './scheduled-sweep-gate.js';
 import { recordSweepRunMetrics } from './sweep-run-metrics.js';
+import type { SweepRunOptions } from './sweep-task-runner.js';
 
 const PERIODIC_INTERVAL_NAME = 'lifecycle-periodic-sweep';
 
@@ -31,7 +33,7 @@ export type { LifecycleSweepResult } from './lifecycle-sweep.types.js';
 export class LifecycleSweepService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(LifecycleSweepService.name);
   private readonly runner;
-  private readonly gate = new ScheduledSweepGate('Lifecycle sweep', this.logger);
+  private readonly gate;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -42,9 +44,11 @@ export class LifecycleSweepService implements OnApplicationBootstrap, OnModuleDe
     private readonly schedulerRegistry: SchedulerRegistry,
     @Inject(lifecycleConfig.KEY)
     private readonly lifecycleSettings: ConfigType<typeof lifecycleConfig>,
+    private readonly jobLock: BackgroundJobLockService,
     @Optional()
     private readonly backgroundJobMetrics?: BackgroundJobMetricsService,
   ) {
+    this.gate = new ScheduledSweepGate('Lifecycle sweep', this.logger, this.jobLock);
     this.runner = createLifecycleSweepRunner({
       prisma: this.prisma,
       tasks: lifecycleSweepTasks,
@@ -63,6 +67,8 @@ export class LifecycleSweepService implements OnApplicationBootstrap, OnModuleDe
     }
 
     this.registerPeriodicInterval();
+    // A run that takes over from another API also covers the season boundaries that passed meanwhile.
+    this.jobLock.join(() => void this.runScheduledSweep('periodic'));
     await this.refreshBoundarySchedules();
     await this.runScheduledSweep('periodic');
   }
@@ -88,12 +94,12 @@ export class LifecycleSweepService implements OnApplicationBootstrap, OnModuleDe
     return this.runner.runSweep(now);
   }
 
-  async runPeriodicSweep(now?: Date): Promise<LifecycleSweepResult> {
-    return this.runner.runPeriodicSweep(now);
+  async runPeriodicSweep(now?: Date, options?: SweepRunOptions): Promise<LifecycleSweepResult> {
+    return this.runner.runPeriodicSweep(now, options);
   }
 
-  async runBoundarySweep(now?: Date): Promise<LifecycleSweepResult> {
-    return this.runner.runBoundarySweep(now);
+  async runBoundarySweep(now?: Date, options?: SweepRunOptions): Promise<LifecycleSweepResult> {
+    return this.runner.runBoundarySweep(now, options);
   }
 
   async refreshBoundarySchedules(now?: Date) {
@@ -148,13 +154,14 @@ export class LifecycleSweepService implements OnApplicationBootstrap, OnModuleDe
   }
 
   private async executeScheduledSweep(mode: 'periodic' | 'boundary') {
+    const options = { shouldContinue: () => this.jobLock.canStart() };
     try {
       let result: LifecycleSweepResult;
       if (mode === 'boundary') {
-        result = await this.runBoundarySweep();
+        result = await this.runBoundarySweep(undefined, options);
       } else {
         await this.refreshBoundarySchedules();
-        result = await this.runPeriodicSweep();
+        result = await this.runPeriodicSweep(undefined, options);
       }
       recordSweepRunMetrics(this.backgroundJobMetrics, 'lifecycle_sweep', result);
     } catch (error) {

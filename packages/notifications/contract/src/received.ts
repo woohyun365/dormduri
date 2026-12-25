@@ -63,6 +63,11 @@ const knownNotificationSchema = z.discriminatedUnion('kind', [
     notificationPayloadSchemaByKind.ENFORCEMENT_APPLIED,
   ),
   receivedKnownNotificationSchema(
+    'ENFORCEMENT_LIFTED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.ENFORCEMENT_LIFTED,
+    notificationPayloadSchemaByKind.ENFORCEMENT_LIFTED,
+  ),
+  receivedKnownNotificationSchema(
     'PROFILE_FEEDBACK',
     NOTIFICATION_TARGET_TYPE_BY_KIND.PROFILE_FEEDBACK,
     notificationPayloadSchemaByKind.PROFILE_FEEDBACK,

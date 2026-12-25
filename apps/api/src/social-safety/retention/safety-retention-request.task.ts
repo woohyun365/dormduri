@@ -30,6 +30,9 @@ export const safetyRetentionRequestTask: RetentionRequestTask = {
     }
     const userId = request.targetUserId;
     if (request.kind === 'HOLD_PLACE') {
+      // A CHECK of the table: only a report asks for a hold.
+      if (request.reportCaseId === null)
+        throw new Error('[SafetyRetention] HOLD_PLACE needs a report');
       await holdWithdrawnMemberRecordsTx(tx, { userId, reportCaseId: request.reportCaseId });
     } else {
       await settleWithdrawnMemberRegistrationBlockTx(tx, { userId, now });
