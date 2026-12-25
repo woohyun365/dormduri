@@ -140,7 +140,13 @@ describe('Enforcement notice mail integration', () => {
         revokeAuditEventId: 'audit-revoke',
       },
     ],
-    ['끝난', { startsAt: new Date(Date.now() - 120_000), endsAt: new Date(Date.now() - 60_000) }],
+    [
+      '끝난',
+      {
+        startsAt: new Date('2020-03-01T00:00:00.000Z'),
+        endsAt: new Date('2020-03-08T00:00:00.000Z'),
+      },
+    ],
   ])('보내기 전에 %s 조치는 보내지 않고 대기 행을 지운다', async (_name, change) => {
     await impose('SUSPENSION', { status: 'SUSPENDED', suspendedUntil: until });
     await admin.sanction.update({ where: { id: 'sanction-1' }, data: change });
