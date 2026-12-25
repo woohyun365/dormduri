@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
-import type { DomainMetricsPort } from '../../platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricsPort } from '#platform/observability/metrics/domain-metrics.port.js';
 import { buildRetentionOperationalAlerts } from './retention-alerts.js';
 import { buildRetentionSweepEmission } from './retention-metrics.js';
 import {

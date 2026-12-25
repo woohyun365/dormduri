@@ -1,4 +1,4 @@
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { RetainedVaultOwnerOptions } from '../../vault/retained-vault.service.js';
 import type {
   ArchiveDeletionJobHandlers,

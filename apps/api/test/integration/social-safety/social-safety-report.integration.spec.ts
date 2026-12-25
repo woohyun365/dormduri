@@ -2,18 +2,18 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { notificationPayloadSchemaByKind } from '@repo/notifications-contract';
 import { createReportResponseSchema, reportRateLimitErrorSchema } from '@repo/safety-contract';
 import request from 'supertest';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { ReportRepository } from '../../../src/social-safety/reports/repositories/report.repository.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { ReportRepository } from '#safety/reports/repositories/report.repository.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
-import { injectSerializableConflicts } from '../_support/serializable-conflict.js';
-import { seedActiveMatchFixture } from '../_support/fixtures/matches.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { injectSerializableConflicts } from '#api-test/integration/_support/serializable-conflict.js';
+import { seedActiveMatchFixture } from '#api-test/integration/_support/fixtures/matches.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
 
 // What one accepted report writes: no candidate event for any reason or risk tier.
 const INTAKE_EVENT_TYPES = [

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { claimNotificationMailOutboxEvents } from '@repo/database/sql';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 
 type NotificationMailOutboxClient = Pick<
   PrismaService,

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { accountRowMethodMock } from '../../members/test-support/member-account-row.mock.js';
+import { accountRowMethodMock } from '#user/members/test-support/member-account-row.mock.js';
 import type { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import { bookmarkErrors } from '../errors/bookmark.errors.js';
 import { BookmarkTargetPolicyEvaluator } from './bookmark-target-policy.evaluator.js';

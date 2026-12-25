@@ -4,8 +4,8 @@ import {
   DOMAIN_CONTEXT_REQUIREMENTS_METADATA_KEY,
   type DomainContextRequirementBase,
   isDomainContextRequirement,
-} from '../../platform/domain-context/domain-context.decorator.js';
-import { forbiddenError, unauthorizedError } from '../../platform/http/api-error.js';
+} from '#platform/domain-context/domain-context.decorator.js';
+import { forbiddenError, unauthorizedError } from '#platform/http/api-error.js';
 import { seasonParticipantsErrors } from '../errors/season-participants.errors.js';
 import type { CurrentSeasonParticipantContextRequirement } from './current-season-participant-context-requirement.js';
 import { CurrentSeasonParticipantContextResolver } from './current-season-participant-context.resolver.js';

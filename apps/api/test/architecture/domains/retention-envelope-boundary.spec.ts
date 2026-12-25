@@ -3,7 +3,7 @@ import { join, sep } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { ALL_ENV_KEYS } from '../../../src/config/environment/env-key.registry.js';
-import { RETENTION_VAULT_KEY_PURPOSES } from '../../../src/retention/config/retention-keys.js';
+import { RETENTION_VAULT_KEY_PURPOSES } from '#compliance/retention/config/retention-keys.js';
 
 import { readManifest, specifierPath } from '../contexts/context-graph.support.js';
 

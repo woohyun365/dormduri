@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ArchiveJobWorkItem } from '../../retention/archive-jobs/archive-job.types.js';
-import { RetentionTargetHandlerRegistry } from '../../retention/composition/retention-target-handler.registry.js';
+import type { ArchiveJobWorkItem } from '#compliance/retention/archive-jobs/archive-job.types.js';
+import { RetentionTargetHandlerRegistry } from '#compliance/retention/composition/retention-target-handler.registry.js';
 import {
   ChatRetentionTargetRegistration,
   createChatRetentionTargetHandlers,

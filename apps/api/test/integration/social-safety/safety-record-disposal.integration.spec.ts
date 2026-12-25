@@ -1,13 +1,13 @@
 import type { Prisma } from '@repo/database/client';
 import type { ReportStatus } from '@repo/database/enums';
 import { describe, expect, it } from 'vitest';
-import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
+import { RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
 import {
   runRetentionDisposalTask,
   type RetentionWorkerTransactions,
-} from '../../../src/retention/application/retention-disposal-runner.js';
-import { SAFETY_RECORD_DISPOSAL_TASKS } from '../../../src/social-safety/retention/safety-record-disposal.tasks.js';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+} from '#compliance/retention/application/retention-disposal-runner.js';
+import { SAFETY_RECORD_DISPOSAL_TASKS } from '#safety/retention/safety-record-disposal.tasks.js';
+import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
 // Reports, sanctions and content measures go three years after they were made, but not before an open report is closed or
 // a sanction ends (docs/policies/data-retention.md #6, DR-R5).

@@ -4,7 +4,7 @@ import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
   type DomainMetricsPort,
-} from '../../platform/observability/metrics/domain-metrics.port.js';
+} from '#platform/observability/metrics/domain-metrics.port.js';
 import type { ChatRealtimeRateLimitScope } from './chat-realtime-rate-limiter.service.js';
 
 export type ChatRealtimeSubscribeRejectionReason = 'INVALID_REQUEST' | 'UNAUTHORIZED_THREAD';

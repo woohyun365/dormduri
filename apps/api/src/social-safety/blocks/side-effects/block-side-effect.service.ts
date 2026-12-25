@@ -4,16 +4,16 @@ import {
   CHAT_BLOCK_SIDE_EFFECT_PORT,
   type ChatBlockSideEffectPort,
   type ChatBlockSideEffectResult,
-} from '../../../chat/application/ports/chat-block-side-effect.port.js';
+} from '#matching/chat/application/ports/chat-block-side-effect.port.js';
 import {
   MATCH_BLOCK_SIDE_EFFECT_PORT,
   type MatchBlockSideEffectPort,
   type MatchBlockSideEffectResult,
-} from '../../../matches/application/ports/match-block-side-effect.port.js';
+} from '#matching/matches/application/ports/match-block-side-effect.port.js';
 import {
   BOOKMARK_BLOCK_SIDE_EFFECT_PORT,
   type BookmarkBlockSideEffectPort,
-} from '../../../bookmarks/application/ports/bookmark-block-side-effect.port.js';
+} from '#matching/bookmarks/application/ports/bookmark-block-side-effect.port.js';
 
 export interface BlockSideEffectResult {
   removedBookmarkCount: number;

@@ -1,5 +1,5 @@
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
-import { formatKstDate } from '../../../platform/time/kst-date.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 import type { ActiveMatchCommandRecord } from '../persistence/active-match.select.js';
 
 export function assertUnmatchActorAllowed(

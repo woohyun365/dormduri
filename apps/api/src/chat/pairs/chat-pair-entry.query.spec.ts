@@ -9,7 +9,7 @@ import {
   type ChatServiceSpecHarness,
   type UserSeed,
 } from '../test-support/chat-service-spec.harness.js';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import type { ChatUserContext } from '../application/chat-user-context.service.js';
 import type { ThreadRecord } from '../persistence/chat-thread.select.js';
 import { createChatPairEntryQuery } from './chat-pair-entry.query.js';

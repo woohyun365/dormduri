@@ -1,4 +1,4 @@
-import type { AuthenticatedRequest } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedRequest } from '#platform/security/access/auth-actor-context.types.js';
 import type { CurrentSeasonParticipantRecord } from '../application/season-participants.service.js';
 
 export interface CurrentSeasonParticipantDomainContexts {

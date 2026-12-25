@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { RetentionWorkerPrismaService } from '../../platform/database/prisma.service.js';
+import { RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
 import {
   activateThreadRetentionJobsForArchivedThreads,
   retryDueArchiveJobs,

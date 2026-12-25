@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { HomeDashboardMatching, HomeDashboardStats } from '@repo/shared/home';
 import type { MatchOverviewResponse } from '@repo/shared/match/contract';
 import type { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../platform/database/prisma.service.js';
-import { formatKstDate, toKstEndIso, toKstStartIso } from '../../platform/time/kst-date.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { formatKstDate, toKstEndIso, toKstStartIso } from '#platform/time/kst-date.js';
 import type { CurrentSeasonContext } from '../../seasons/ports/season-context.port.js';
 import { buildRegistrationCompleteParticipantWhere } from '../../season-participants/policies/index.js';
 

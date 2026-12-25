@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { AccountDeletionSkipReason } from '@repo/database/enums';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatKstDate, subtractDays } from '../../../src/platform/time/kst-date.js';
-import { SeasonParticipantsService } from '../../../src/season-participants/application/season-participants.service.js';
+import { formatKstDate, subtractDays } from '#platform/time/kst-date.js';
+import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
 import {
   SEASON_CONTEXT_PORT,
   type SeasonContextPort,
-} from '../../../src/seasons/ports/season-context.port.js';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+} from '#matching/seasons/ports/season-context.port.js';
+import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
 // A restricted member asked by mail to withdraw: the backoffice left a request, and the retention sweep takes the member
 // out of the season and withdraws the account (docs/policies/incident-enforcement.md IE-R8).

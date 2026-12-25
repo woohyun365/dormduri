@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   NicknameMeasureRegistry,
   type NicknameMeasurePort,
-} from '../../../profiles/ports/nickname-measure.port.js';
+} from '#user/profiles/ports/nickname-measure.port.js';
 
 const nicknameMeasures: NicknameMeasurePort = {
   async isAnyStanding(client, measureIds) {

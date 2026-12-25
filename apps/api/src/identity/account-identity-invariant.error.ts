@@ -1,5 +1,5 @@
 import { InternalServerErrorException } from '@nestjs/common';
-import { createApiErrorBody } from '../platform/http/api-error.js';
+import { createApiErrorBody } from '#platform/http/api-error.js';
 import type {
   AccountIdentityInvariantCode,
   AccountIdentityInvariantSurface,

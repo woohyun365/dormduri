@@ -4,7 +4,7 @@ import {
   applyMaterializedSecretsToEnv,
   materializeRequiredSecrets,
 } from './secret-materializer.js';
-import type { SecretReaderPort } from './secret-reader.port.js';
+import type { SecretReaderPort } from '#platform/config/secrets/secret-reader.port.js';
 
 function allSecretEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};

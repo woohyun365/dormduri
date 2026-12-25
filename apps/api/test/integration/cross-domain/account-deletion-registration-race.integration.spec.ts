@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
 describe('account deletion and registration race integration', () => {
   const fixture = useAccountLifecycleIntegrationFixture('delete_register_race');

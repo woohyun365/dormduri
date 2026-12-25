@@ -4,7 +4,7 @@ import {
   LedgerEnforcementHoldSourceRegistry,
   OpenReportHoldSourceRegistry,
   RegistrationBlockSourceRegistry,
-} from '../../account-lifecycle/ports/account-deletion-hold-source.port.js';
+} from '#user/account-lifecycle/ports/account-deletion-hold-source.port.js';
 import { SafetyAccountDeletionSourcesRegistration } from './account-deletion-sources.registration.js';
 
 const SINCE = new Date('2023-05-25T00:00:00.000Z');

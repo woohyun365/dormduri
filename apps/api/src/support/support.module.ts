@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { AccountDeletionPortsModule } from '../account-lifecycle/ports/account-deletion-ports.module.js';
+import { AccountDeletionPortsModule } from '#user/account-lifecycle/ports/account-deletion-ports.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
-import { PrismaModule } from '../platform/database/prisma.module.js';
+import { PrismaModule } from '#platform/database/prisma.module.js';
 import { SUPPORT_EXPORTS } from './composition/support.exports.js';
 import { SUPPORT_PROVIDERS } from './composition/support.providers.js';
 import { OpenAppealHoldSourceRegistration } from './retention/open-appeal-hold-source.registration.js';

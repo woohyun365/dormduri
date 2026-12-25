@@ -1,18 +1,18 @@
 import type { SupportTicketCategory } from '@repo/database/enums';
 import { disposeClosedSupportTickets } from '@repo/database/sql';
 import { OPEN_SUPPORT_TICKET_STATUSES } from '@repo/support-data-access';
-import type { RetentionTaskName } from '../../retention/catalogue/retention-catalogue.types.js';
+import type { RetentionTaskName } from '#compliance/retention/catalogue/retention-catalogue.types.js';
 import {
   ONE_YEAR_DAYS,
   RETENTION_DAY_MS,
   SUPPORT_INCIDENT_TICKET_RETENTION_DAYS,
   SUPPORT_TICKET_RETENTION_DAYS,
-} from '../../retention/catalogue/retention-periods.js';
+} from '#compliance/retention/catalogue/retention-periods.js';
 import type {
   RetentionDisposalBatch,
   RetentionDisposalStep,
   RetentionDisposalTask,
-} from '../../retention/disposal/retention-disposal-task.js';
+} from '#compliance/retention/disposal/retention-disposal-task.js';
 
 /** The categories the disposal statement keeps for the longer period; both read this split. */
 const INCIDENT_CATEGORIES = [

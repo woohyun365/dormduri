@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import emailConfig from '../../platform/mail/email.config.js';
+import emailConfig from '#platform/mail/email.config.js';
 import {
   buildSesMailInput,
   resolveSesEmailConfig,
@@ -9,7 +9,7 @@ import {
   type MailSendReceipt,
   type RenderedMail,
   type SesEmailClient,
-} from '../../platform/mail/ses-mail-transport.js';
+} from '#platform/mail/ses-mail-transport.js';
 import type { NotificationMailKind } from './notification-mail-content.js';
 
 export const NOTIFICATION_MAIL_SENDER = Symbol('NOTIFICATION_MAIL_SENDER');

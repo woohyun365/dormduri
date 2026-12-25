@@ -5,7 +5,7 @@ import { legalEffectiveInstant, toLegalKstDate } from '@repo/legal-util';
 import {
   DOMAIN_METRICS_PORT,
   type DomainMetricsPort,
-} from '../../platform/observability/metrics/domain-metrics.port.js';
+} from '#platform/observability/metrics/domain-metrics.port.js';
 import legalConfig from '../config/legal.config.js';
 import { toLegalVersion, type LegalVersion } from '../domain/legal-version.js';
 import { legalErrors } from '../errors/legal.errors.js';

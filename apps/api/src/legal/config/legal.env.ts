@@ -1,6 +1,6 @@
 import Joi from 'joi';
-import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
-import type { EnvSchemaDefinition } from '../../config/environment/joi-helpers.js';
+import { defineEnvKeys } from '#platform/config/environment/env-key.definition.js';
+import type { EnvSchemaDefinition } from '#platform/config/environment/joi-helpers.js';
 import {
   DEFAULT_LEGAL_PUBLIC_READ_REUSE_WINDOW_MS,
   MAX_LEGAL_PUBLIC_READ_REUSE_WINDOW_MS,

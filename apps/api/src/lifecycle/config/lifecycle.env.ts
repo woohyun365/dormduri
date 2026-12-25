@@ -1,4 +1,4 @@
-import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
+import { defineEnvKeys } from '#platform/config/environment/env-key.definition.js';
 import {
   DEFAULT_LIFECYCLE_SWEEP_ENABLED,
   DEFAULT_LIFECYCLE_SWEEP_INTERVAL_MS,
@@ -8,7 +8,7 @@ import {
   numberEnv,
   optionalTrimmedString,
   type EnvSchemaDefinition,
-} from '../../config/environment/joi-helpers.js';
+} from '#platform/config/environment/joi-helpers.js';
 
 export const lifecycleEnvSchema = {
   LIFECYCLE_SWEEP_ENABLED: booleanEnv(DEFAULT_LIFECYCLE_SWEEP_ENABLED),

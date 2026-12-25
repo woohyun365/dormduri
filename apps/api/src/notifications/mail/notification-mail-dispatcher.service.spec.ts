@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { SesEmailSenderError } from '../../platform/mail/ses-email-error.js';
+import { SesEmailSenderError } from '#platform/mail/ses-email-error.js';
 import type { NotificationEnforcementMailMeasure } from '../application/ports/notification-enforcement-mail.port.js';
 import { NotificationEnforcementMails } from './notification-enforcement-mails.js';
 import { NotificationMailChoices } from './notification-mail-choices.js';

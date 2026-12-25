@@ -1,14 +1,14 @@
 import { Inject } from '@nestjs/common';
 import type { OnGatewayInit } from '@nestjs/websockets';
 import type { Namespace } from 'socket.io';
-import { RealtimeConnectionLimiterService } from '../../realtime/connection/realtime-connection-limiter.service.js';
-import { RealtimeGatewayBase } from '../../realtime/connection/realtime-gateway.base.js';
+import { RealtimeConnectionLimiterService } from '#platform/realtime/connection/realtime-connection-limiter.service.js';
+import { RealtimeGatewayBase } from '#platform/realtime/connection/realtime-gateway.base.js';
 import {
   REALTIME_TICKET_CONSUMER_PORT,
   type RealtimeTicketConsumerPort,
-} from '../../realtime/connection/realtime-ticket-consumer.port.js';
-import { RealtimeConnectionRegistry } from '../../realtime/lifetime/realtime-connection-registry.service.js';
-import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
+} from '#platform/realtime/connection/realtime-ticket-consumer.port.js';
+import { RealtimeConnectionRegistry } from '#platform/realtime/lifetime/realtime-connection-registry.service.js';
+import { RealtimeMetricsService } from '#platform/realtime/observability/realtime.metrics.js';
 import { NotificationRealtimePublisher } from './notification-realtime-publisher.js';
 
 /**

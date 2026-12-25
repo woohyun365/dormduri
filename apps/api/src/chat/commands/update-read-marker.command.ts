@@ -1,5 +1,5 @@
 import type { UpdateChatReadMarkerRequest } from '@repo/shared/chat';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { chatErrors } from '../errors/chat.errors.js';
 import { ChatRealtimeOutboxService } from '../outbox/chat-realtime-outbox.service.js';
 import { compareMessageOrder, findVisibleThreadForActiveMember } from './chat-command.helpers.js';

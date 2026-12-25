@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { toDateOnlyString } from '@repo/shared/date';
-import { subtractDays } from '../../platform/time/kst-date.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { subtractDays } from '#platform/time/kst-date.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   BOUNDARY_JOB_PREFIX,
   type LifecycleBoundaryJob,

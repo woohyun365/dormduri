@@ -5,15 +5,11 @@ import {
   type ListReportsQuery,
   type CreateReportRequest,
 } from '@repo/safety-contract';
-import { RequireCapability } from '../../platform/security/access/auth-access.decorator.js';
-import { CurrentUser } from '../../platform/security/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import {
-  parsePathParam,
-  parseQueryObject,
-  parseRequestBody,
-} from '../../platform/http/zod-request.js';
-import { ZodRequestPipe } from '../../platform/http/zod-request.pipe.js';
+import { RequireCapability } from '#platform/security/access/auth-access.decorator.js';
+import { CurrentUser } from '#platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { parsePathParam, parseQueryObject, parseRequestBody } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
 import { ReportIntakeService } from './application/report-intake.service.js';
 
 const reportIdPathSchema = createReportRequestSchema.shape.targetId;

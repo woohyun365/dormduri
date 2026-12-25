@@ -1,20 +1,20 @@
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { RetainedAcademicIdentityAuditPayloadV2 } from '@repo/retention-data-access';
 import {
   buildJobMetadata,
   buildVaultAad,
-} from '../../../retention/archive-jobs/archive-job.payload.js';
-import { toArchiveStorageError } from '../../../retention/archive-jobs/archive-job-transition.policy.js';
+} from '#compliance/retention/archive-jobs/archive-job.payload.js';
+import { toArchiveStorageError } from '#compliance/retention/archive-jobs/archive-job-transition.policy.js';
 import type {
   ArchiveJobWorkItem,
   ArchiveStorageResult,
-} from '../../../retention/archive-jobs/archive-job.types.js';
-import { loadRetainedIdentityForCaseTx } from '../../../retention/retained-identities/retained-identity-hold.query.js';
-import { ensureRetentionCaseTx } from '../../../retention/vault/retention-case.repository.js';
+} from '#compliance/retention/archive-jobs/archive-job.types.js';
+import { loadRetainedIdentityForCaseTx } from '#compliance/retention/retained-identities/retained-identity-hold.query.js';
+import { ensureRetentionCaseTx } from '#compliance/retention/vault/retention-case.repository.js';
 import {
   retainVaultPayloadTx,
   type RetainedVaultOwnerOptions,
-} from '../../../retention/vault/retained-vault.service.js';
+} from '#compliance/retention/vault/retained-vault.service.js';
 
 export async function archiveAcademicIdentityAuditJob(
   prisma: PrismaService,

@@ -1,36 +1,36 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { resolveIntegrationCaseOwners } from '../_support/integration-case-owners.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
+import { resolveIntegrationCaseOwners } from '#api-test/integration/_support/integration-case-owners.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 import { SERVICE_INTRO_NOTICE_KEY } from '@repo/shared/current-user';
-import { AuthRegistrationUseCases } from '../../../src/account-lifecycle/registration/auth-registration-use-cases.service.js';
-import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
+import { AuthRegistrationUseCases } from '#user/account-lifecycle/registration/auth-registration-use-cases.service.js';
+import { hashVerificationGrant } from '#user/auth/verification/grant/auth-verification-grant.js';
 import { hashAuthPersistenceDimension } from '@repo/account-data-access';
-import { DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET } from '../../../src/auth/config/auth.config.js';
-import type { AuthenticatedUserContext } from '../../../src/auth/sessions/auth-session.service.js';
+import { DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET } from '#user/auth/config/auth.config.js';
+import type { AuthenticatedUserContext } from '#user/auth/sessions/auth-session.service.js';
 import { normalizeEmail } from '@repo/account-contract';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { SeasonParticipantsService } from '../../../src/season-participants/application/season-participants.service.js';
-import { seasonParticipantsErrors } from '../../../src/season-participants/errors/season-participants.errors.js';
-import { CurrentUserService } from '../../../src/profiles/current-user/current-user.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
+import { seasonParticipantsErrors } from '#matching/season-participants/errors/season-participants.errors.js';
+import { CurrentUserService } from '#user/profiles/current-user/current-user.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   type IntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
+} from '#api-test/integration/_support/integration-db.js';
 import {
   buildCompleteSeasonProfileDraft,
   buildIncompleteSeasonProfileDraft,
-} from '../_support/fixtures/lifestyle-profile.fixture.js';
+} from '#api-test/integration/_support/fixtures/lifestyle-profile.fixture.js';
 import {
   disableSeasonDormitoryOperationFixture,
   moveSeasonDormitorySelectionCutoffToPastFixture,
   seedBaseSeasonFixtures,
   seedOperatedDormitoryFixture,
-} from '../_support/fixtures/reference-data.fixture.js';
-import { withPrismaQueryTraceOnFailure } from '../_support/integration-query-trace.js';
-import { insertSignupLegalDocumentVersions } from '../_support/fixtures/legal-documents.fixture.js';
+} from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { withPrismaQueryTraceOnFailure } from '#api-test/integration/_support/integration-query-trace.js';
+import { insertSignupLegalDocumentVersions } from '#api-test/integration/_support/fixtures/legal-documents.fixture.js';
 
 const signupLegalDocumentIds = {
   termsVersionId: 'season-registration-terms',

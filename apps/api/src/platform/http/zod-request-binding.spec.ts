@@ -13,12 +13,12 @@ import { HttpAdapterHost, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { createSupportTicketRequestSchema } from '@repo/shared/support';
-import { SupportController } from '../../support/support.controller.js';
-import { SupportService } from '../../support/application/support.service.js';
-import { DormitoriesController } from '../../dormitories/dormitories.controller.js';
-import { DormitoriesService } from '../../dormitories/application/dormitories.service.js';
-import { AuthActorContextResolver } from '../../auth/application/auth-actor-context.resolver.js';
-import { AuthenticatedUserGuard } from '../../auth/access/authenticated-user.guard.js';
+import { SupportController } from '#engagement/support/support.controller.js';
+import { SupportService } from '#engagement/support/application/support.service.js';
+import { DormitoriesController } from '#matching/dormitories/dormitories.controller.js';
+import { DormitoriesService } from '#matching/dormitories/application/dormitories.service.js';
+import { AuthActorContextResolver } from '#user/auth/application/auth-actor-context.resolver.js';
+import { AuthenticatedUserGuard } from '#user/auth/access/authenticated-user.guard.js';
 import { AUTH_CAPABILITIES } from '../security/access/auth-capability.js';
 import { CurrentAuthToken, CurrentUser } from '../security/access/authenticated-user.decorator.js';
 import {

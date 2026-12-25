@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { recordIntegrationMigrationInvocation } from '../../integration/_support/integration-migration-evidence.js';
+import { recordIntegrationMigrationInvocation } from '#api-test/integration/_support/integration-migration-evidence.js';
 
 const ENV_KEY = 'DORMDURI_API_INTEGRATION_MIGRATION_EVIDENCE_FILE';
 const originalEvidenceFile = process.env[ENV_KEY];

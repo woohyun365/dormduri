@@ -1,6 +1,6 @@
 import type { Logger } from '@nestjs/common';
-import type { BackgroundJobLock } from '../background-jobs/background-job-lock.service.js';
-import { drainBackgroundJob } from '../background-jobs/background-job-metrics.service.js';
+import type { BackgroundJobLock } from '#platform/background-jobs/background-job-lock.service.js';
+import { drainBackgroundJob } from '#platform/background-jobs/background-job-metrics.service.js';
 
 // Inside the compose stop_grace_period (30s), leaving time for the remaining shutdown hooks.
 export const SHUTDOWN_SWEEP_DRAIN_TIMEOUT_MS = 20_000;

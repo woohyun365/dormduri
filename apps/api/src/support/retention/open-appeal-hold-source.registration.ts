@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { OpenAppealHoldSourceRegistry } from '../../account-lifecycle/ports/account-deletion-hold-source.port.js';
+import { OpenAppealHoldSourceRegistry } from '#user/account-lifecycle/ports/account-deletion-hold-source.port.js';
 import { openAppealDeletionHoldSource } from '../queries/open-appeal.query.js';
 
 /** Hands the open appeals of a withdrawing member to the retention decision. */

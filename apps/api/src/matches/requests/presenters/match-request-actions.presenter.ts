@@ -4,7 +4,7 @@ import type {
   MatchRequestActions,
 } from '@repo/shared/match/contract';
 import { isSeasonProfileComplete } from '@repo/profile-contract';
-import { formatKstDate } from '../../../platform/time/kst-date.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 import { parseLifestyleOrNull } from '../../../public-profiles/contracts/public-profile.presenter.js';
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
 import {
@@ -15,7 +15,7 @@ import type { MatchRequestRecord } from '../persistence/match-request.select.js'
 import {
   isWithdrawnMember,
   memberWithdrawnAt,
-} from '../../../members/relations/member-relation.fragments.js';
+} from '#user/members/relations/member-relation.fragments.js';
 
 const notApplicable = (): MatchActionDecision => ({ allowed: false, reason: null });
 const allowed = (): MatchActionDecision => ({ allowed: true, reason: null });

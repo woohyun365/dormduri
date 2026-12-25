@@ -4,14 +4,14 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { ThrottlerModule } from '@nestjs/throttler';
 import request from 'supertest';
-import { AuthLoginMetricsService } from './auth/login-attempts/auth-login-metrics.service.js';
-import { AuthLoginThrottlerGuard } from './auth/login-attempts/network-throttle/auth-login-throttler.guard.js';
-import { buildAuthThrottlerOptions } from './auth/login-attempts/network-throttle/auth-throttle.options.js';
-import { createHttpAdapter } from './platform/http/http-adapter.js';
-import { LegalService } from './legal/application/legal.service.js';
-import { LegalReconsentCommand } from './legal/commands/legal-reconsent.command.js';
-import { LegalConsentController } from './legal/legal-consent.controller.js';
-import { LegalController } from './legal/legal.controller.js';
+import { AuthLoginMetricsService } from '#user/auth/login-attempts/auth-login-metrics.service.js';
+import { AuthLoginThrottlerGuard } from '#user/auth/login-attempts/network-throttle/auth-login-throttler.guard.js';
+import { buildAuthThrottlerOptions } from '#user/auth/login-attempts/network-throttle/auth-throttle.options.js';
+import { createHttpAdapter } from '#platform/http/http-adapter.js';
+import { LegalService } from '#compliance/legal/application/legal.service.js';
+import { LegalReconsentCommand } from '#compliance/legal/commands/legal-reconsent.command.js';
+import { LegalConsentController } from '#compliance/legal/legal-consent.controller.js';
+import { LegalController } from '#compliance/legal/legal.controller.js';
 
 // The production default of the shared per-address limit (auth.config DEFAULT_AUTH_THROTTLE_LIMIT, 60 a minute) with
 // the global guard the API registers (AuthLoginThrottlerGuard). The API does not trust forwarding headers yet, so

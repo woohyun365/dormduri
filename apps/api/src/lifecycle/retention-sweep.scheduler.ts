@@ -8,13 +8,13 @@ import {
 } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { SchedulerRegistry } from '@nestjs/schedule';
-import { BackgroundJobLockService } from '../background-jobs/background-job-lock.service.js';
-import { BackgroundJobMetricsService } from '../background-jobs/background-job-metrics.service.js';
-import { PrismaService } from '../platform/database/prisma.service.js';
+import { BackgroundJobLockService } from '#platform/background-jobs/background-job-lock.service.js';
+import { BackgroundJobMetricsService } from '#platform/background-jobs/background-job-metrics.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   RETENTION_SWEEP_PORT,
   type RetentionSweepPort,
-} from '../retention/application/ports/retention-sweep.port.js';
+} from '#compliance/retention/application/ports/retention-sweep.port.js';
 import lifecycleConfig from './config/lifecycle.config.js';
 import {
   RETENTION_SWEEP_TASKS,

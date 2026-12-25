@@ -1,6 +1,6 @@
 import type { ConversationStatsResponse } from '@repo/shared/chat';
 import type { Prisma } from '@repo/database/client';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import { buildParticipantPairIdentity } from '../../matches/persistence/match-pair-identity.js';
 import type { ChatThreadListCursorBoundary } from './chat-thread-list-cursor.js';
 import {
@@ -9,7 +9,7 @@ import {
   toThreadRecordWithEmptyMessages,
   type ThreadRecord,
 } from '../persistence/chat-thread.select.js';
-import { activeMemberWhere } from '../../members/relations/member-relation.fragments.js';
+import { activeMemberWhere } from '#user/members/relations/member-relation.fragments.js';
 
 type ChatDbClient = Prisma.TransactionClient | PrismaService;
 

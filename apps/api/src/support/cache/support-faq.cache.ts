@@ -4,7 +4,7 @@ import type {
   SupportFaqDetailResponse,
   SupportFaqListResponse,
 } from '@repo/shared/support';
-import { SharedReadCache } from '../../platform/cache/shared-read.cache.js';
+import { SharedReadCache } from '#platform/cache/shared-read.cache.js';
 import { SupportFaqQuery } from '../queries/support-faq.query.js';
 
 /** An edit or an unpublish in the backoffice shows here at the latest after this time (support-communication.md). */

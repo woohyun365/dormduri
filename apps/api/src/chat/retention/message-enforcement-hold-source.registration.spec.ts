@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { MessageEnforcementHoldSourceRegistry } from '../../account-lifecycle/ports/account-deletion-hold-source.port.js';
+import { MessageEnforcementHoldSourceRegistry } from '#user/account-lifecycle/ports/account-deletion-hold-source.port.js';
 import { MessageEnforcementHoldSourceRegistration } from './message-enforcement-hold-source.registration.js';
 
 const SINCE = new Date('2023-05-25T00:00:00.000Z');

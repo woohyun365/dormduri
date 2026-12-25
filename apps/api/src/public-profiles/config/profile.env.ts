@@ -1,8 +1,8 @@
-import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
+import { defineEnvKeys } from '#platform/config/environment/env-key.definition.js';
 import {
   productionRequiredString,
   type EnvSchemaDefinition,
-} from '../../config/environment/joi-helpers.js';
+} from '#platform/config/environment/joi-helpers.js';
 import {
   DEFAULT_PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET,
   PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET_ENV,

@@ -1,11 +1,11 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { toLegalKstDate } from '@repo/legal-util';
-import { AccountSessionEndSignal } from '../../../src/auth/sessions/account-session-end-signal.js';
-import { AuthSessionRepository } from '../../../src/auth/sessions/auth-session.repository.js';
-import { IssueSessionCommand } from '../../../src/auth/sessions/issue-session.command.js';
-import type { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { AccountSessionEndSignal } from '#user/auth/sessions/account-session-end-signal.js';
+import { AuthSessionRepository } from '#user/auth/sessions/auth-session.repository.js';
+import { IssueSessionCommand } from '#user/auth/sessions/issue-session.command.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createAuthHttpBoundary } from './auth-http-boundary.fixture.js';
 import { createSessionHttp } from './session-http.fixture.js';
 

@@ -5,13 +5,13 @@ import type { SeasonState } from '@repo/shared/season/runtime';
 import { introForOthers, matchRequestNoteForOthers } from '@repo/safety-util';
 import { isSeasonProfileComplete } from '@repo/profile-contract';
 import type { ChatThreadSearchMetadata } from '../../../chat/application/ports/chat-thread-search-metadata-reader.port.js';
-import { resolvePublicCounterpartNickname } from '../../../privacy/deidentification/deidentified-display.policy.js';
+import { resolvePublicCounterpartNickname } from '#compliance/privacy/deidentification/deidentified-display.policy.js';
 import { parseLifestyleOrNull } from '../../../public-profiles/contracts/public-profile.presenter.js';
 import { createProfileDetailEntryTokenCodec } from '../../../public-profiles/contracts/profile-detail-entry-token.codec.js';
 import { isParticipantRegistered } from '../../../season-participants/policies/index.js';
 import { buildDirectionalMatchScoreProjection } from '../../scoring/match-score-projection.js';
 import type { MatchRequestRecord } from '../persistence/match-request.select.js';
-import { memberWithdrawnAt } from '../../../members/relations/member-relation.fragments.js';
+import { memberWithdrawnAt } from '#user/members/relations/member-relation.fragments.js';
 
 const profileDetailEntryTokenCodec = createProfileDetailEntryTokenCodec();
 

@@ -1,17 +1,17 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { MatchesService } from '../../../src/matches/application/matches.service.js';
+import { MatchesService } from '#matching/matches/application/matches.service.js';
 import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
+} from '#api-test/integration/_support/integration-db.js';
 import {
   toCompleteLifestyleColumnData,
   DEFAULT_LIFESTYLE,
-} from '../_support/fixtures/lifestyle-profile.fixture.js';
-import { authContext } from '../_support/fixtures/auth-context.fixture.js';
+} from '#api-test/integration/_support/fixtures/lifestyle-profile.fixture.js';
+import { authContext } from '#api-test/integration/_support/fixtures/auth-context.fixture.js';
 
 describe('Match history integration', () => {
   let prisma: PrismaService;

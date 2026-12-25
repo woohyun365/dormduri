@@ -1,4 +1,4 @@
-import type { DomainMetricDefinition } from '../../platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricDefinition } from '#platform/observability/metrics/domain-metrics.port.js';
 
 export const LEGAL_DOCUMENT_READS_METRIC = 'api_legal_document_reads_total';
 

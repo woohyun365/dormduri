@@ -1,4 +1,4 @@
-import type { DomainMetricDefinition } from '../../platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricDefinition } from '#platform/observability/metrics/domain-metrics.port.js';
 
 export const CHAT_REALTIME_METRIC_DEFINITIONS = [
   {

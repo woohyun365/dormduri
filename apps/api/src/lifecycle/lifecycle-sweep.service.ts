@@ -9,15 +9,15 @@ import {
 import type { ConfigType } from '@nestjs/config';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
-import { BackgroundJobLockService } from '../background-jobs/background-job-lock.service.js';
-import { BackgroundJobMetricsService } from '../background-jobs/background-job-metrics.service.js';
+import { BackgroundJobLockService } from '#platform/background-jobs/background-job-lock.service.js';
+import { BackgroundJobMetricsService } from '#platform/background-jobs/background-job-metrics.service.js';
 import lifecycleConfig from './config/lifecycle.config.js';
 import {
   BOUNDARY_JOB_PREFIX,
   type LifecycleBoundarySchedulePort,
 } from './lifecycle-boundary-schedule.port.js';
 import { createLifecycleSweepRunner } from './lifecycle-sweep-runner.js';
-import { PrismaService } from '../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import type { LifecycleSweepTaskPort } from './lifecycle-sweep-task.port.js';
 import { LIFECYCLE_BOUNDARY_SCHEDULE, LIFECYCLE_SWEEP_TASKS } from './lifecycle-sweep.tokens.js';
 import type { LifecycleSweepResult } from './lifecycle-sweep.types.js';

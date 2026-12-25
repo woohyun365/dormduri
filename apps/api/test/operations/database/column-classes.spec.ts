@@ -4,7 +4,7 @@ import {
   DATABASE_VIEWS,
   readColumnClasses,
   readPrismaSchemaShape,
-} from '../../support/database/role-grant-inputs.js';
+} from '#api-test/support/database/role-grant-inputs.js';
 
 /**
  * column-classes.csv is the column-level privacy class source (packages/database README):

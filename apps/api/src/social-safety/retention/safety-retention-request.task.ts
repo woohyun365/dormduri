@@ -1,5 +1,5 @@
-import { holdWithdrawnMemberRecordsTx } from '../../retention/requests/hold-withdrawn-member-records.command.js';
-import type { RetentionRequestTask } from '../../retention/requests/retention-request-task.js';
+import { holdWithdrawnMemberRecordsTx } from '#compliance/retention/requests/hold-withdrawn-member-records.command.js';
+import type { RetentionRequestTask } from '#compliance/retention/requests/retention-request-task.js';
 import { settleWithdrawnMemberRegistrationBlockTx } from '../enforcements/retention/settle-registration-block.command.js';
 
 /**

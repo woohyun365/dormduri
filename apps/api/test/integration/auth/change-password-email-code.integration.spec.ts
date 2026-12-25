@@ -5,10 +5,10 @@ import {
   changePasswordWithEmailCodeResponseSchema,
   verifyChangePasswordCodeTransportResponseSchema,
 } from '@repo/account-contract';
-import { verifyPasswordHash } from '../../../src/auth/credentials/password-hashing/password-hash.js';
-import { AuthMailOutboxWriter } from '../../../src/auth/mail/auth-mail-outbox-writer.service.js';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { verifyPasswordHash } from '#user/auth/credentials/password-hashing/password-hash.js';
+import { AuthMailOutboxWriter } from '#user/auth/mail/auth-mail-outbox-writer.service.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import {
   applyCodeRequestEnv,
   createAuthHttpBoundary,

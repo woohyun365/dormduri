@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import { claimRetentionArchiveJobs } from '@repo/database/sql';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import {
   DEFAULT_ARCHIVE_JOB_CLAIM_BATCH_SIZE,
   DEFAULT_ARCHIVE_JOB_CLAIM_LEASE_MS,

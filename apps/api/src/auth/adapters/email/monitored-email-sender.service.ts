@@ -11,7 +11,7 @@ import type {
   VerificationCodeMailInput,
 } from './email-sender.interface.js';
 import { EMAIL_SENDER_DELEGATE } from './email-sender.interface.js';
-import { isEmailProviderCategorizedError } from '../../../platform/mail/ses-email-error.js';
+import { isEmailProviderCategorizedError } from '#platform/mail/ses-email-error.js';
 import {
   AuthSecurityEventService,
   recordAuthSecurityEventSafely,

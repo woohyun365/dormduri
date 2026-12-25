@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { HealthController } from '../../../src/health/health.controller.js';
+import { HealthController } from '#platform/health/health.controller.js';
 import { importedPaths, readManifest } from '../contexts/context-graph.support.js';
 import { expectedRoutes } from '../security/auth-access-route-matrix.fixture.js';
 

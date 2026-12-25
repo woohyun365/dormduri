@@ -7,7 +7,7 @@ import {
   MATCH_SCORE_PROJECTION_PORT,
   type MatchScoreProjectionPort,
 } from '../../matches/application/ports/match-score-projection.port.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import {
   SEASON_CONTEXT_PORT,

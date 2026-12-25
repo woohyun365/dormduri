@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
-import { SesEmailSenderError, toSesEmailSenderError } from '../../platform/mail/ses-email-error.js';
+import { SesEmailSenderError, toSesEmailSenderError } from '#platform/mail/ses-email-error.js';
 import { AuthMailDispatcherService } from './auth-mail-dispatcher.service.js';
 
 const now = new Date('2026-07-30T00:00:00.000Z');

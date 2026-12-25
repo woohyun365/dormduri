@@ -1,5 +1,5 @@
 import { registerAs } from '@nestjs/config';
-import { readBooleanEnv, readNumberEnv } from '../../config/environment/env.helpers.js';
+import { readBooleanEnv, readNumberEnv } from '#platform/config/environment/env.helpers.js';
 
 const nodeEnv = process.env.NODE_ENV?.trim() || 'development';
 

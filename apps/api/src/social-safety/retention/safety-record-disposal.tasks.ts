@@ -8,8 +8,8 @@ import {
 import {
   RETENTION_DAY_MS,
   SAFETY_RECORD_RETENTION_DAYS,
-} from '../../retention/catalogue/retention-periods.js';
-import type { RetentionDisposalTask } from '../../retention/disposal/retention-disposal-task.js';
+} from '#compliance/retention/catalogue/retention-periods.js';
+import type { RetentionDisposalTask } from '#compliance/retention/disposal/retention-disposal-task.js';
 import { OPEN_REPORT_STATUSES } from '../reports/policies/report-open-status.policy.js';
 
 const RETENTION_MS = SAFETY_RECORD_RETENTION_DAYS * RETENTION_DAY_MS;

@@ -1,7 +1,7 @@
 import type { RetentionSweepResult } from '../../lifecycle/retention-sweep.types.js';
-import type { RetentionDisposalTaskRun } from '../../retention/application/ports/retention-sweep.port.js';
-import type { ArchiveJobSweepResult } from '../../retention/archive-jobs/archive-job.types.js';
-import type { AccountDeletionReplayOutcome } from '../account-deletion/request-account-deletion.command.js';
+import type { RetentionDisposalTaskRun } from '#compliance/retention/application/ports/retention-sweep.port.js';
+import type { ArchiveJobSweepResult } from '#compliance/retention/archive-jobs/archive-job.types.js';
+import type { AccountDeletionReplayOutcome } from '#user/account-lifecycle/account-deletion/request-account-deletion.command.js';
 import type { RestoreReplayAccount } from './restore-replay-accounts.js';
 
 /** A run that still finds due rows after this many retention sweep runs stops and reports what is left. */

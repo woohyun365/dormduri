@@ -5,7 +5,7 @@ import {
   DEFAULT_DATABASE_POOL_MAX,
   DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
   RUNTIME_LISTEN_CONNECTIONS,
-} from '../../../src/platform/database/database.config.js';
+} from '#platform/database/database.config.js';
 import {
   COLUMN_CLASSES,
   DATABASE_VIEWS,
@@ -18,7 +18,7 @@ import {
   readRoleGrantMatrix,
   ROLE_GRANT_FILES,
   type RoleGrantMatrixRow,
-} from '../../support/database/role-grant-inputs.js';
+} from '#api-test/support/database/role-grant-inputs.js';
 
 // Prisma migrate가 만드는 기록 table의 열(schema.prisma model이 아니다).
 const PRISMA_MIGRATIONS_COLUMNS = [

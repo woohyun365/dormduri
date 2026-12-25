@@ -1,8 +1,8 @@
 import type { ConfigType } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
-import databaseConfig from '../../../src/platform/database/database.config.js';
-import { PrometheusRegistryService } from '../../../src/platform/observability/metrics/prometheus-registry.service.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import databaseConfig from '#platform/database/database.config.js';
+import { PrometheusRegistryService } from '#platform/observability/metrics/prometheus-registry.service.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 
 describe('Prisma pool under load', () => {
   const suite = useIntegrationTestSuite('prisma_pool');

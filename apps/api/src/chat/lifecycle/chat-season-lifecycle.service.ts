@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   ConversationThreadLifecycleEventReason,
   ConversationThreadLifecycleEventType,
@@ -16,7 +16,7 @@ import type {
   ChatLifecycleSweepResult,
 } from '../application/ports/chat-lifecycle-sweep.port.js';
 import { createChatThreadSupportOwner } from '../policies/chat-thread-policy.js';
-import { formatKstDate } from '../../platform/time/kst-date.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 import { threadSelect, type ThreadRecord } from '../persistence/chat-thread.select.js';
 import { toConversationThreadLifecycleTransitionMetadata } from '../lifecycle-events/conversation-thread-lifecycle-event.transition.js';
 import {

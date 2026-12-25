@@ -5,7 +5,7 @@ import {
   type ListGlobalNoticesQuery,
   type NoticeSeverity,
 } from '@repo/shared/notices';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 
 const globalNoticeSelect = {
   id: true,

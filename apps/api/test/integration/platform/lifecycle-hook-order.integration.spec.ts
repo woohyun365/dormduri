@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AuthMailDispatcherService } from '../../../src/auth/mail/auth-mail-dispatcher.service.js';
+import { AuthMailDispatcherService } from '#user/auth/mail/auth-mail-dispatcher.service.js';
 import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
 import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
-import { NotificationMailDispatcherService } from '../../../src/notifications/mail/notification-mail-dispatcher.service.js';
-import { NotificationOutboxDispatcherService } from '../../../src/notifications/outbox/notification-dispatcher.service.js';
-import { DatabaseTableStatsService } from '../../../src/platform/database/database-table-stats.service.js';
-import { ManagedPrismaClient } from '../../../src/platform/database/prisma.service.js';
-import { RealtimeConnectionLifetimeService } from '../../../src/realtime/lifetime/realtime-connection-lifetime.service.js';
-import { RealtimeListenConnectionService } from '../../../src/realtime/listen/realtime-listen-connection.service.js';
-import { RealtimeClusterAdapterService } from '../../../src/realtime/transport/realtime-cluster-adapter.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
-import { createIntegrationDatabaseSandbox } from '../_support/integration-db.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
+import { NotificationMailDispatcherService } from '#engagement/notifications/mail/notification-mail-dispatcher.service.js';
+import { NotificationOutboxDispatcherService } from '#engagement/notifications/outbox/notification-dispatcher.service.js';
+import { DatabaseTableStatsService } from '#platform/database/database-table-stats.service.js';
+import { ManagedPrismaClient } from '#platform/database/prisma.service.js';
+import { RealtimeConnectionLifetimeService } from '#platform/realtime/lifetime/realtime-connection-lifetime.service.js';
+import { RealtimeListenConnectionService } from '#platform/realtime/listen/realtime-listen-connection.service.js';
+import { RealtimeClusterAdapterService } from '#platform/realtime/transport/realtime-cluster-adapter.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
+import { createIntegrationDatabaseSandbox } from '#api-test/integration/_support/integration-db.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 
 // Background workers poll the database through the Prisma clients. They must start after every client has
 // connected and stop before any client disconnects. NestJS orders lifecycle hooks by module and component

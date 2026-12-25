@@ -25,8 +25,8 @@ import {
   type LogoutRequest,
   AUTH_SIGNUP_NOT_INVITED_CODE,
 } from '@repo/account-contract';
-import { parsePathParam, parseRequestBody } from '../platform/http/zod-request.js';
-import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
+import { parsePathParam, parseRequestBody } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
 import {
   AllowPendingReconsent,
   AllowRestrictedAccount,
@@ -34,15 +34,15 @@ import {
   OptionalAuth,
   Public,
   RequireCapability,
-} from '../platform/security/access/auth-access.decorator.js';
-import { AUTH_CAPABILITIES } from '../platform/security/access/auth-capability.js';
+} from '#platform/security/access/auth-access.decorator.js';
+import { AUTH_CAPABILITIES } from '#platform/security/access/auth-capability.js';
 import {
   CurrentAuthToken,
   CurrentUser,
-} from '../platform/security/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
-import type { AuthRequestContext } from '../platform/security/access/auth-request-context.js';
-import { AuthRequestMetadata } from '../platform/security/access/auth-request-context.decorator.js';
+} from '#platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
+import { AuthRequestMetadata } from '#platform/security/access/auth-request-context.decorator.js';
 import { EnableAuthLoginThrottle } from './login-attempts/network-throttle/auth-login-throttle.decorator.js';
 import { authErrors } from './errors/auth.errors.js';
 import { throwIfPasswordHashCapacityUnavailable } from './errors/password-hash-capacity.errors.js';

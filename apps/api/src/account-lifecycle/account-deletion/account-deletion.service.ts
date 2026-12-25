@@ -4,15 +4,12 @@ import type {
   RequestAccountDeletion,
 } from '@repo/account-contract';
 import type { Prisma } from '@repo/database/client';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import { AuthAddressRecordEraser } from '../../auth/application/auth-address-record-eraser.service.js';
 import { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
 import { AuthPasswordVerifier } from '../../auth/application/auth-password-verifier.service.js';
-import {
-  PrismaService,
-  RetentionWorkerPrismaService,
-} from '../../platform/database/prisma.service.js';
-import { AccountIdentifierSourceRegistry } from '../../retention/retained-identities/account-identifier-source.port.js';
+import { PrismaService, RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
+import { AccountIdentifierSourceRegistry } from '#compliance/retention/retained-identities/account-identifier-source.port.js';
 import { RegistrationBlockSourceRegistry } from '../ports/account-deletion-hold-source.port.js';
 import { AccountDeletionSeasonRegistry } from '../ports/account-deletion-season.port.js';
 import { AccountDeletionHoldSourcesQuery } from './account-deletion-hold-sources.query.js';

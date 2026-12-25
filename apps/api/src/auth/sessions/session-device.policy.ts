@@ -3,7 +3,7 @@ import {
   authClientKindSchema,
   type AuthClientKind,
 } from '@repo/account-contract';
-import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
+import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
 
 /** What a session keeps about the device that signed in (AU-R155): no raw user agent and no IP. */
 export interface AuthSessionDevice {

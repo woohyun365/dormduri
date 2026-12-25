@@ -1,6 +1,6 @@
 import { isSeasonProfileComplete } from '@repo/profile-contract';
 import type { Prisma } from '@repo/database/client';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import { buildCurrentUserCapabilities } from '../../season-participants/capabilities/index.js';
 import { canCurrentDormitoryMatch } from '../../season-participants/policies/index.js';
 import { resolvePublicTargetPolicy } from '../../season-participants/public-target-policy/index.js';
@@ -12,7 +12,7 @@ import {
   buildPublicTargetPolicyViewerInput,
   toOperatedDormitoryIdSet,
 } from '../../season-participants/public-target-policy/index.js';
-import { formatKstDate } from '../../platform/time/kst-date.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 import {
   getEffectiveSeasonState,
   normalizeSeasonRuntimeRow,

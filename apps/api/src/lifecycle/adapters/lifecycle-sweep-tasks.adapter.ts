@@ -2,20 +2,20 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   CHAT_LIFECYCLE_SWEEP_PORT,
   type ChatLifecycleSweepPort,
-} from '../../chat/application/ports/chat-lifecycle-sweep.port.js';
-import { AuthMailOutboxWriter } from '../../auth/mail/auth-mail-outbox-writer.service.js';
-import { LegalRevisionNoticeCommand } from '../../legal/commands/legal-revision-notice.command.js';
+} from '#matching/chat/application/ports/chat-lifecycle-sweep.port.js';
+import { AuthMailOutboxWriter } from '#user/auth/mail/auth-mail-outbox-writer.service.js';
+import { LegalRevisionNoticeCommand } from '#compliance/legal/commands/legal-revision-notice.command.js';
 import {
   MATCH_HISTORY_MATERIALIZATION_PORT,
   type MatchHistoryMaterializationPort,
-} from '../../matches/application/ports/match-history-materialization.port.js';
+} from '#matching/matches/application/ports/match-history-materialization.port.js';
 import {
   MATCH_LIFECYCLE_SWEEP_PORT,
   type MatchLifecycleSweepPort,
-} from '../../matches/application/ports/match-lifecycle-sweep.port.js';
-import { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
-import { BookmarkLifecycleService } from '../../bookmarks/application/bookmark-lifecycle.service.js';
-import { CloseIdleSupportTicketsCommand } from '../../support/commands/close-idle-support-tickets.command.js';
+} from '#matching/matches/application/ports/match-lifecycle-sweep.port.js';
+import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
+import { BookmarkLifecycleService } from '#matching/bookmarks/application/bookmark-lifecycle.service.js';
+import { CloseIdleSupportTicketsCommand } from '#engagement/support/commands/close-idle-support-tickets.command.js';
 import type { LifecycleSweepTaskPort } from '../lifecycle-sweep-task.port.js';
 
 @Injectable()

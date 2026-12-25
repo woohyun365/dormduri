@@ -1,6 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import type { Campus } from '@repo/database/enums';
-import { formatKstDate } from '../../platform/time/kst-date.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 import type { SeasonContextCache } from '../cache/season-context-cache.js';
 import {
   resolveMemoizedCurrentSeasonContext,

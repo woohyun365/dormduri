@@ -1,4 +1,4 @@
-import type { DomainMetricDefinition } from '../../platform/observability/metrics/domain-metrics.port.js';
+import type { DomainMetricDefinition } from '#platform/observability/metrics/domain-metrics.port.js';
 
 export const AUTH_METRIC_DEFINITIONS = [
   counter(

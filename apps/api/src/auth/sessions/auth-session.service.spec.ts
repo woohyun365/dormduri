@@ -10,7 +10,7 @@ import { RevokeSessionsCommand } from './revoke-sessions.command.js';
 import { ListSessionsQuery } from './list-sessions.query.js';
 import { RevokeOtherSessionCommand } from './revoke-other-session.command.js';
 import { RevokeOtherDevicesCommand } from './revoke-other-devices.command.js';
-import { SerializableTransactionRetryExhaustedError } from '../../platform/database/serializable-transaction-retry.js';
+import { SerializableTransactionRetryExhaustedError } from '#platform/database/serializable-transaction-retry.js';
 import type { AuthSecurityEventInput } from '../security-events/auth-security-event.types.js';
 
 function hashTokenForTest(token: string) {

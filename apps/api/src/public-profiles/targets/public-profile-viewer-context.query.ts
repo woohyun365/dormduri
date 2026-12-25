@@ -1,7 +1,7 @@
 import { isSeasonProfileComplete } from '@repo/profile-contract';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import { findMemberContext } from '../../members/context/member-context.reader.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { findMemberContext } from '#user/members/context/member-context.reader.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { SeasonParticipantsService } from '../../season-participants/application/season-participants.service.js';
 import {
   canCurrentDormitoryMatch,

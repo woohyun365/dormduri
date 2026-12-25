@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
-import { findMemberWithdrawnAt } from '../../../members/context/member-context.reader.js';
-import { settleRegistrationBlockTx } from '../../../retention/registration-blocks/registration-block.repository.js';
+import { findMemberWithdrawnAt } from '#user/members/context/member-context.reader.js';
+import { settleRegistrationBlockTx } from '#compliance/retention/registration-blocks/registration-block.repository.js';
 import { hasOpenReportReceivedBeforeTx } from '../../reports/retention/open-report-target.query.js';
 import {
   mayCreateRegistrationBlock,

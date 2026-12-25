@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender, UserAccountKind, UserAccountStatus } from '@repo/database/enums';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 
 export type AccountRecordClient =
   Pick<PrismaService, 'userAccount'> | Pick<Prisma.TransactionClient, 'userAccount'>;

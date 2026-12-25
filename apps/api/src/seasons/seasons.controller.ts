@@ -1,9 +1,9 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { campusSchema, type Campus } from '@repo/profile-contract';
-import { Public } from '../platform/security/access/auth-access.decorator.js';
+import { Public } from '#platform/security/access/auth-access.decorator.js';
 import { SeasonsService } from './application/seasons.service.js';
-import { parseQueryValue } from '../platform/http/zod-request.js';
-import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
+import { parseQueryValue } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
 import { seasonsErrors } from './errors/seasons.errors.js';
 
 @Controller('api/seasons')

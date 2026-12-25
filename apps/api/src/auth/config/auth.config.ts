@@ -3,7 +3,7 @@ import {
   readBooleanEnv,
   readNumberEnv,
   readStringEnv,
-} from '../../config/environment/env.helpers.js';
+} from '#platform/config/environment/env.helpers.js';
 import {
   parseSignupAllowlist,
   parseSignupMode,

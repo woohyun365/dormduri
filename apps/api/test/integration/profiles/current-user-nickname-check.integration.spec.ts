@@ -3,8 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@repo/database/client';
 import { toLegalKstDate } from '@repo/legal-util';
 import { normalizeForModeration } from '@repo/moderation-util';
-import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createAuthHttpBoundary, retryAfterHeader } from '../auth/auth-http-boundary.fixture.js';
 import { createSessionHttp } from '../auth/session-http.fixture.js';
 

@@ -5,7 +5,7 @@ import type { Prisma } from '@repo/database/client';
 import type { SupportMessageSenderType, SupportTicketCategory } from '@repo/database/enums';
 import { closeIdleSupportTickets } from '@repo/database/sql';
 import { cameFromAppealDecision, nextStatusChangedAt } from '@repo/support-data-access';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import type { SupportTicketCursor } from '../queries/support-ticket-list.cursor.js';
 
 export const supportTicketSelect = {

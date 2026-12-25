@@ -2,7 +2,7 @@ import {
   MAIL_SITE_LABEL,
   type MailContent,
   type MailSummary,
-} from '../../platform/mail/mail-content.js';
+} from '#platform/mail/mail-content.js';
 
 // The content of the auth mails, shared by the code card HTML and the text part. The
 // verification mails and the password change notice carry no link; the revision notice carries the

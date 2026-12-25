@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RequestMethod } from '@nestjs/common';
-import { AUTH_ACCESS_METADATA_KEY } from '../platform/security/access/auth-access.decorator.js';
+import { AUTH_ACCESS_METADATA_KEY } from '#platform/security/access/auth-access.decorator.js';
 import { LegalController } from './legal.controller.js';
 
 const NEST_CONTROLLER_PATH_METADATA = 'path';

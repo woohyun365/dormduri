@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { RequiredPort } from '../../platform/composition/required-port.js';
+import { RequiredPort } from '#platform/composition/required-port.js';
 
 export const BLOCK_VISIBILITY_READER_PORT = Symbol('BLOCK_VISIBILITY_READER_PORT');
 

@@ -6,18 +6,18 @@ import {
   OnModuleDestroy,
   Optional,
 } from '@nestjs/common';
-import { BackgroundJobLockService } from '../../background-jobs/background-job-lock.service.js';
+import { BackgroundJobLockService } from '#platform/background-jobs/background-job-lock.service.js';
 import {
   BackgroundJobMetricsService,
   runBackgroundJobTick,
-} from '../../background-jobs/background-job-metrics.service.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+} from '#platform/background-jobs/background-job-metrics.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   REALTIME_DISPATCHER_CONFIG_PORT,
   REALTIME_DISPATCH_METRICS_PORT,
   type RealtimeDispatcherConfigPort,
   type RealtimeDispatchMetricsPort,
-} from '../../realtime/realtime.tokens.js';
+} from '#platform/realtime/realtime.tokens.js';
 import { ChatRealtimeOutboxRepository } from '../outbox/chat-realtime-outbox.repository.js';
 import { ChatRealtimeMetricsService } from './chat-realtime.metrics.js';
 import { ChatRealtimePublisher } from './chat-realtime-publisher.js';

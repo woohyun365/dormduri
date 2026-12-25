@@ -8,11 +8,11 @@ import type { AuthPasswordVerifier } from '../../auth/application/auth-password-
 import type {
   PrismaService,
   RetentionWorkerPrismaService,
-} from '../../platform/database/prisma.service.js';
-import { createDeletionArchiveJobsTx } from '../../retention/archive-jobs/create-deletion-archive-jobs.command.js';
-import { createRegistrationBlockTx } from '../../retention/registration-blocks/registration-block.repository.js';
-import type { AccountIdentifierSourcePort } from '../../retention/retained-identities/account-identifier-source.port.js';
-import { createRetainedIdentitySnapshotTx } from '../../retention/retained-identities/create-retained-identity-snapshot.command.js';
+} from '#platform/database/prisma.service.js';
+import { createDeletionArchiveJobsTx } from '#compliance/retention/archive-jobs/create-deletion-archive-jobs.command.js';
+import { createRegistrationBlockTx } from '#compliance/retention/registration-blocks/registration-block.repository.js';
+import type { AccountIdentifierSourcePort } from '#compliance/retention/retained-identities/account-identifier-source.port.js';
+import { createRetainedIdentitySnapshotTx } from '#compliance/retention/retained-identities/create-retained-identity-snapshot.command.js';
 import { recordDisplayIdentityNicknameChangeAuditTx } from '../../profiles/identity/audit/display-identity-nickname-audit.repository.js';
 import type { AccountDeletionRegistrationBlockSource } from '../ports/account-deletion-hold-source.port.js';
 import type { AccountDeletionSeasonPort } from '../ports/account-deletion-season.port.js';

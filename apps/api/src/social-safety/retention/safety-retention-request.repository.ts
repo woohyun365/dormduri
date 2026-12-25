@@ -1,5 +1,5 @@
 import type { Prisma } from '@repo/database/client';
-import { findMemberWithdrawnAt } from '../../members/context/member-context.reader.js';
+import { findMemberWithdrawnAt } from '#user/members/context/member-context.reader.js';
 
 /**
  * Asks for a retention hold when the member a report names has already withdrawn (data-retention.md DR-R7). It runs in

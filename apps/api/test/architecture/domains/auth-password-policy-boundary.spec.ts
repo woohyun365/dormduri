@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   AUTH_PASSWORD_BLOCKLIST_REFERENCE,
   validateAuthPasswordBlocklistReference,
-} from '../../../src/auth/credentials/password-policy/password-blocklist.reference.js';
-import { authPasswordBlocklistSize } from '../../../src/auth/credentials/password-policy/password-blocklist.lookup.js';
+} from '#user/auth/credentials/password-policy/password-blocklist.reference.js';
+import { authPasswordBlocklistSize } from '#user/auth/credentials/password-policy/password-blocklist.lookup.js';
 import { importedPaths, readManifest } from '../contexts/context-graph.support.js';
 
 const passwordPolicyPath = 'src/auth/credentials/password-policy';

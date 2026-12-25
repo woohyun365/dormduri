@@ -3,7 +3,7 @@ import {
   findDirectionLimitReachedMatchRequestSearchMetadata,
   findPendingMatchRequestSearchMetadata,
 } from '@repo/database/sql';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import type {
   MatchRequestDirectionLimitMetadata,
   MatchRequestSearchMetadata,

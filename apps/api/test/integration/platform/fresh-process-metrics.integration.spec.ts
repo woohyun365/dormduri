@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { RELEASE_SMOKE_AUTH_METRICS } from './release-smoke-auth-metrics.js';
 
 // Same match as the release smoke script: a HELP line or a sample line that starts with the metric name.

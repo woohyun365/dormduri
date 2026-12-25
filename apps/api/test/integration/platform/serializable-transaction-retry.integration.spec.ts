@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Prisma } from '@repo/database/client';
 import { acquireTransactionAdvisoryLock } from '@repo/database/sql';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { SerializableTransactionRetryExhaustedError } from '../../../src/platform/database/serializable-transaction-retry.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { SerializableTransactionRetryExhaustedError } from '#platform/database/serializable-transaction-retry.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
 
 describe('Serializable transaction retry integration', () => {
   let prisma: PrismaService;

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { DeleteBlockResponse } from '@repo/shared/social-safety/block';
-import type { AuthenticatedUserContext } from '../../../platform/security/access/auth-actor-context.types.js';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { BlockPresenter } from '../presenters/block.presenter.js';
 import { BlockRepository } from '../repositories/block.repository.js';
 

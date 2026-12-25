@@ -4,8 +4,8 @@ import {
   legalPendingConsentsResponseSchema,
   type LegalPendingConsentsResponse,
 } from '@repo/legal-contract';
-import { PrismaService } from '../../platform/database/prisma.service.js';
-import { isPrismaKnownRequestError } from '../../platform/database/prisma-error.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { isPrismaKnownRequestError } from '#platform/database/prisma-error.js';
 import { legalErrors } from '../errors/legal.errors.js';
 import { ReconsentCompletionRegistry } from '../ports/reconsent-completion.port.js';
 import { toLegalDocumentResponse } from '../presenters/legal-document.presenter.js';

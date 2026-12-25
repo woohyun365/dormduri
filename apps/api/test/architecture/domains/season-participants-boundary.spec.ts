@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { AuthModule } from '../../../src/auth/auth.module.js';
-import { DormitoriesModule } from '../../../src/dormitories/dormitories.module.js';
-import { ProfilesModule } from '../../../src/profiles/profiles.module.js';
+import { AuthModule } from '#user/auth/auth.module.js';
+import { DormitoriesModule } from '#matching/dormitories/dormitories.module.js';
+import { ProfilesModule } from '#user/profiles/profiles.module.js';
 import { dirname, join, relative, sep } from 'node:path';
 import ts from 'typescript';
-import { CurrentSeasonParticipantContextGuard } from '../../../src/season-participants/context/current-season-participant-context.guard.js';
+import { CurrentSeasonParticipantContextGuard } from '#matching/season-participants/context/current-season-participant-context.guard.js';
 import {
   CurrentSeasonParticipationController,
   CurrentSeasonProfileController,
-} from '../../../src/season-participants/current-season-participation.controller.js';
-import { CurrentSeasonParticipationViewQuery } from '../../../src/season-participants/application/current-season-participation-view.query.js';
-import { SeasonParticipantsModule } from '../../../src/season-participants/season-participants.module.js';
-import { SeasonParticipantsService } from '../../../src/season-participants/application/season-participants.service.js';
+} from '#matching/season-participants/current-season-participation.controller.js';
+import { CurrentSeasonParticipationViewQuery } from '#matching/season-participants/application/current-season-participation-view.query.js';
+import { SeasonParticipantsModule } from '#matching/season-participants/season-participants.module.js';
+import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
 
 import { readManifest, specifierPath } from '../contexts/context-graph.support.js';
 

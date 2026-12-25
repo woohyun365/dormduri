@@ -1,16 +1,16 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS } from '../../../src/account-lifecycle/observability/account-lifecycle-metric.definitions.js';
-import { AUTH_METRIC_DEFINITIONS } from '../../../src/auth/observability/auth-metric.definitions.js';
-import { BACKGROUND_JOB_METRIC_DEFINITIONS } from '../../../src/background-jobs/background-job-metric.definitions.js';
-import { CHAT_REALTIME_METRIC_DEFINITIONS } from '../../../src/chat/realtime/chat-realtime-metric.definitions.js';
-import { HEALTH_METRIC_DEFINITIONS } from '../../../src/health/health-metric.definitions.js';
-import { PRISMA_METRIC_DEFINITIONS } from '../../../src/platform/database/prisma-metric.definitions.js';
-import { REALTIME_METRIC_DEFINITIONS } from '../../../src/realtime/observability/realtime-metric.definitions.js';
-import { RETENTION_METRIC_DEFINITIONS } from '../../../src/retention/observability/retention-metric.definitions.js';
-import { ROOMMATE_SEARCH_METRIC_DEFINITIONS } from '../../../src/roommate-search/observability/roommate-search-metric.definitions.js';
-import { SEASON_METRIC_DEFINITIONS } from '../../../src/seasons/operations/season-metric.definitions.js';
+import { ACCOUNT_LIFECYCLE_METRIC_DEFINITIONS } from '#user/account-lifecycle/observability/account-lifecycle-metric.definitions.js';
+import { AUTH_METRIC_DEFINITIONS } from '#user/auth/observability/auth-metric.definitions.js';
+import { BACKGROUND_JOB_METRIC_DEFINITIONS } from '#platform/background-jobs/background-job-metric.definitions.js';
+import { CHAT_REALTIME_METRIC_DEFINITIONS } from '#matching/chat/realtime/chat-realtime-metric.definitions.js';
+import { HEALTH_METRIC_DEFINITIONS } from '#platform/health/health-metric.definitions.js';
+import { PRISMA_METRIC_DEFINITIONS } from '#platform/database/prisma-metric.definitions.js';
+import { REALTIME_METRIC_DEFINITIONS } from '#platform/realtime/observability/realtime-metric.definitions.js';
+import { RETENTION_METRIC_DEFINITIONS } from '#compliance/retention/observability/retention-metric.definitions.js';
+import { ROOMMATE_SEARCH_METRIC_DEFINITIONS } from '#matching/roommate-search/observability/roommate-search-metric.definitions.js';
+import { SEASON_METRIC_DEFINITIONS } from '#matching/seasons/operations/season-metric.definitions.js';
 
 const sourceRoot = join(process.cwd(), 'src');
 const ownerDefinitions = [

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   AUTH_VERIFICATION_MAIL_RETENTION_DAYS,
   RETENTION_DAY_MS,
-} from '../../../retention/catalogue/retention-periods.js';
+} from '#compliance/retention/catalogue/retention-periods.js';
 import { AuthRetentionDisposalTasks } from './auth-retention-disposal.tasks.js';
 
 type TypedSqlLike = { sql: string; values: readonly unknown[] };

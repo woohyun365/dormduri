@@ -1,7 +1,7 @@
 import type { Prisma } from '@repo/database/client';
 import type { Campus } from '@repo/database/enums';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
-import { formatKstDate } from '../../../platform/time/kst-date.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 import { currentUserErrors } from '../../errors/current-user.errors.js';
 
 type AcademicIdentityAllowanceClient =

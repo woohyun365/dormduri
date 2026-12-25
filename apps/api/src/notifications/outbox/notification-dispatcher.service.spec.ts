@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { Logger } from '@nestjs/common';
 import { NotificationOutboxDispatcherService } from './notification-dispatcher.service.js';
 import { NotificationSubjectReaders } from '../mappers/notification-subject-readers.js';
-import type { RealtimeListenHandlers } from '../../realtime/listen/realtime-listen.port.js';
-import { RealtimeMetricsService } from '../../realtime/observability/realtime.metrics.js';
+import type { RealtimeListenHandlers } from '#platform/realtime/listen/realtime-listen.port.js';
+import { RealtimeMetricsService } from '#platform/realtime/observability/realtime.metrics.js';
 
 type PublisherMock = {
   isBound: Mock<() => boolean>;

@@ -1,6 +1,6 @@
 import type { FactoryProvider } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
-import { resolveEnforcementRecordWindowStart } from '../../retention/retained-identities/retained-identity-decision.policy.js';
+import { resolveEnforcementRecordWindowStart } from '#compliance/retention/retained-identities/retained-identity-decision.policy.js';
 import {
   ACCOUNT_DELETION_HOLD_SOURCES,
   type AccountDeletionHoldReason,

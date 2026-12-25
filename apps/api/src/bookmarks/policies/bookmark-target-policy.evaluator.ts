@@ -1,15 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { findMemberContext } from '../../members/context/member-context.reader.js';
+import { findMemberContext } from '#user/members/context/member-context.reader.js';
 import {
   isSeasonProfileComplete,
   lifestyleSchema,
   type LifestyleData,
 } from '@repo/profile-contract';
 import { introForOthers } from '@repo/safety-util';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender } from '@repo/database/enums';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   MATCH_SCORE_PROJECTION_PORT,
   type MatchScoreProjectionPort,
@@ -40,7 +40,7 @@ import type { BookmarkListRecord } from '../repositories/bookmark.repository.js'
 import {
   isWithdrawnMember,
   memberRefRelationSelect,
-} from '../../members/relations/member-relation.fragments.js';
+} from '#user/members/relations/member-relation.fragments.js';
 
 export interface BookmarkViewerContext {
   viewer: {

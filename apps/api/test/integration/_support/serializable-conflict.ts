@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { Prisma } from '@repo/database/client';
-import type { PrismaService } from '../../../src/platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 
 type RunTransaction = (
   operation: (tx: Prisma.TransactionClient) => Promise<unknown>,

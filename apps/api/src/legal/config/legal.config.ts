@@ -1,5 +1,5 @@
 import { registerAs } from '@nestjs/config';
-import { readNumberEnv } from '../../config/environment/env.helpers.js';
+import { readNumberEnv } from '#platform/config/environment/env.helpers.js';
 
 export const LEGAL_PUBLIC_READ_REUSE_WINDOW_ENV = 'LEGAL_PUBLIC_READ_REUSE_WINDOW_MS';
 /**

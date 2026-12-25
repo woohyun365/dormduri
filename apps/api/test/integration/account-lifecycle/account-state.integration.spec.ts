@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findMemberContext } from '../../../src/members/context/member-context.reader.js';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+import { findMemberContext } from '#user/members/context/member-context.reader.js';
+import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
 /**
  * Account state values (D-ADB10, catalog VL-25 node A part): the account row stores active, suspended with its end

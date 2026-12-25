@@ -1,8 +1,4 @@
-import {
-  badRequestError,
-  notFoundError,
-  tooManyRequestsError,
-} from '../../../platform/http/api-error.js';
+import { badRequestError, notFoundError, tooManyRequestsError } from '#platform/http/api-error.js';
 
 export const reportErrors = {
   invalidReportRequest() {

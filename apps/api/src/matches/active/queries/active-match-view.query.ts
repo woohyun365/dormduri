@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ActiveMatchSummary, CurrentActiveMatchSummary } from '@repo/shared/match/contract';
 import type { Prisma } from '@repo/database/client';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
 import type { MatchActiveViewPort } from '../../application/ports/match-active-view.port.js';
 import { matchesErrors } from '../../errors/matches.errors.js';

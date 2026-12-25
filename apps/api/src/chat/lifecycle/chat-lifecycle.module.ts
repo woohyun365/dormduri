@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { PrismaModule } from '../../platform/database/prisma.module.js';
+import { PrismaModule } from '#platform/database/prisma.module.js';
 import { CHAT_THREAD_WITHDRAWAL_PORT } from '../application/ports/chat-thread-withdrawal.port.js';
 import { ConversationThreadLifecycleEventRepository } from '../lifecycle-events/conversation-thread-lifecycle-event.repository.js';
 import { ConversationThreadLifecycleEventWriter } from '../lifecycle-events/conversation-thread-lifecycle-event.writer.js';

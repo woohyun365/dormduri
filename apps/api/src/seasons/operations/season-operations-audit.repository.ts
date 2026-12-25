@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma, SeasonOperationAuditAction } from '@repo/database/client';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { SeasonOperationSnapshotSource } from './season-operations.mapper.js';
 import { toSeasonOperationsSnapshot } from './season-operations.mapper.js';
 

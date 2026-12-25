@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CurrentSessionQuery } from '../sessions/current-session.query.js';
-import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
-import type { ResolvedAuthActorContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
+import type { ResolvedAuthActorContext } from '#platform/security/access/auth-actor-context.types.js';
 
 @Injectable()
 export class AuthActorContextResolver {

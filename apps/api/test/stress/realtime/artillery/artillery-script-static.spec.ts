@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { CHAT_REALTIME_NAMESPACE } from '../../../../src/chat/realtime/chat-realtime.constants.js';
-import { NOTIFICATION_REALTIME_NAMESPACE } from '../../../../src/notifications/realtime/notification-realtime.constants.js';
+import { CHAT_REALTIME_NAMESPACE } from '#matching/chat/realtime/chat-realtime.constants.js';
+import { NOTIFICATION_REALTIME_NAMESPACE } from '#engagement/notifications/realtime/notification-realtime.constants.js';
 import {
   ARTILLERY_CHAT_REALTIME_SCENARIOS,
   ARTILLERY_REALTIME_SCENARIOS,

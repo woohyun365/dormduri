@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { ArchiveDeletionJobHandlers } from '../../../retention/archive-jobs/archive-job.types.js';
-import { RetentionTargetHandlerRegistry } from '../../../retention/composition/retention-target-handler.registry.js';
+import type { ArchiveDeletionJobHandlers } from '#compliance/retention/archive-jobs/archive-job.types.js';
+import { RetentionTargetHandlerRegistry } from '#compliance/retention/composition/retention-target-handler.registry.js';
 import { archiveMatchHistoryJob } from './match-history-archive.handler.js';
 
 // Matches' retention target: the deleted user's match history entries.

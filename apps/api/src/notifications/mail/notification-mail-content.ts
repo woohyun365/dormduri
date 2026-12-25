@@ -2,15 +2,15 @@ import {
   notificationPayloadSchemaByKind,
   type NotificationKind,
 } from '@repo/notifications-contract';
-import { renderMailCard } from '../../platform/mail/mail-card.js';
+import { renderMailCard } from '#platform/mail/mail-card.js';
 import {
   MAIL_SITE_LABEL,
   MAIL_SITE_ORIGIN,
   renderMailText,
   type MailContent,
-} from '../../platform/mail/mail-content.js';
-import { MAIL_THEME } from '../../platform/mail/mail-theme.js';
-import type { RenderedMail } from '../../platform/mail/ses-mail-transport.js';
+} from '#platform/mail/mail-content.js';
+import { MAIL_THEME } from '#platform/mail/mail-theme.js';
+import type { RenderedMail } from '#platform/mail/ses-mail-transport.js';
 import type { NotificationEnforcementMailMeasure } from '../application/ports/notification-enforcement-mail.port.js';
 
 // The mail copy of a notification: what happened and where to read on, also because a bounce notice repeats the subject
