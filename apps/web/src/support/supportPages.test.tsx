@@ -1,4 +1,8 @@
-import type { SupportTicketResponse, SupportTicketStatus } from '@repo/shared/support';
+import {
+  SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+  type SupportTicketResponse,
+  type SupportTicketStatus,
+} from '@repo/shared/support';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
@@ -664,6 +668,51 @@ describe("a restricted member's inquiries", () => {
       expect(screen.queryAllByRole('button', { name: '새 문의로 이어 쓰기' })).toHaveLength(
         goesOn ? 1 : 0,
       );
+    },
+  );
+
+  // A withdrawal request asks for the withdrawal by itself, so no inquiry written by hand goes on from it.
+  it.each([
+    [
+      'asks for the withdrawal again while restricted',
+      suspended,
+      '탈퇴 다시 요청하기',
+      '/restricted/withdrawal',
+      '문의가 닫혀서 보내지 못했어요. 이 글은 새 탈퇴 요청에 함께 보내지 않아요.',
+    ],
+    [
+      'withdraws on the account page once the restriction is over',
+      undefined,
+      '탈퇴 화면으로 가기',
+      '/account/delete',
+      '문의가 닫혀서 보내지 못했어요. 이제 탈퇴 화면에서 바로 탈퇴할 수 있어요.',
+    ],
+  ] as const)(
+    'goes on from a closed withdrawal request: %s',
+    async (_name, restriction, action, path, reason) => {
+      sessionIs('authenticated', restriction !== undefined, restriction);
+      const asked = {
+        ...ticket('t1'),
+        category: 'PRIVACY_REQUEST',
+        relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+      };
+      const messages = [message('m1', '처음 글')];
+      stubBff({
+        [DETAIL]: [
+          ok({ ticket: asked, messages }),
+          ok({ ticket: { ...asked, status: 'CLOSED' }, messages }),
+        ],
+        [REPLY]: [refused(409, 'SUPPORT_TICKET_CLOSED')],
+      });
+      render(<InquiryDetailPageClient id="t1" justSent={false} />);
+      await screen.findByText('처음 글');
+      fireEvent.change(screen.getByRole('textbox', { name: '답글' }), { target: { value: '더' } });
+      fireEvent.click(button('답글 보내기'));
+      expect(await screen.findByRole('link', { name: action })).toHaveAttribute('href', path);
+      const box = screen.getByRole('textbox', { name: '답글' });
+      expect(box).toHaveValue('더');
+      expect(box).toHaveAccessibleDescription(reason);
+      expect(screen.queryByRole('button', { name: '새 문의로 이어 쓰기' })).toBeNull();
     },
   );
 

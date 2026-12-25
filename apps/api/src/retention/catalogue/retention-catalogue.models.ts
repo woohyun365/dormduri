@@ -101,8 +101,6 @@ const NICKNAME_REVIEW = '닉네임 검토 기록';
 const SEASON_DATA = '시즌 데이터';
 const PAST_SEASON = '지난 시즌 프로필';
 
-const OPERATOR_RECORDS_SCAN = '운영자 결정만 쌓이는 작은 table이라 순차 조회로 지운다';
-
 export const RETENTION_MODEL_CATALOGUE = {
   // G01 계정 행·기본 정보·표시 identity
   UserAccount: {

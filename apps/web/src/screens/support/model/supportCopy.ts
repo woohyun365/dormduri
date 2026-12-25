@@ -168,6 +168,17 @@ export const inquiryDetailCopy = {
     reason: '문의가 닫혀서 보내지 못했어요.',
     action: '새 문의로 이어 쓰기',
   },
+  // A withdrawal request closed the same way: no new inquiry asks for it, only the page the member withdraws on.
+  unsentWithdrawal: {
+    request: {
+      reason: '문의가 닫혀서 보내지 못했어요. 이 글은 새 탈퇴 요청에 함께 보내지 않아요.',
+      action: '탈퇴 다시 요청하기',
+    },
+    delete: {
+      reason: '문의가 닫혀서 보내지 못했어요. 이제 탈퇴 화면에서 바로 탈퇴할 수 있어요.',
+      action: '탈퇴 화면으로 가기',
+    },
+  },
   reply: '답글',
   replyPlaceholder: '답글을 적어 주세요.',
   replyMissing: '답글을 적어 주세요.',

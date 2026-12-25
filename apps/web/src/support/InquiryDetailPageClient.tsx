@@ -2,6 +2,7 @@
 
 import {
   isEnforcementAppealCategory,
+  SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
   type SupportTicketDetailResponse,
   type SupportTicketResponse,
 } from '@repo/shared/support';
@@ -20,9 +21,11 @@ import {
   type InquiryFocusTarget,
   type MailChange,
   type ReplySubmit,
+  type WithdrawalWay,
 } from '@/screens/support';
 import { useAppealedRecord } from '@/safety/hooks/useAppealedRecord';
-import { inquiryPath } from '@/screens/ui/model/servicePaths';
+import { accountPaths } from '@/screens/ui/model/accountPaths';
+import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { readAs, readRecordAs, usePageRead } from '@/hooks/usePageRead';
 import { useSendAway } from '@/hooks/useSendAway';
 import { GatedPage } from '@/components/GatedPage';
@@ -38,10 +41,23 @@ const closedNow = (read: SupportTicketDetailResponse): SupportTicketDetailRespon
 const canCarryOn = ({ category, appealCategory }: SupportTicketResponse, restricted: boolean) =>
   !isEnforcementAppealCategory(appealCategory) && (!restricted || category === 'PRIVACY_REQUEST');
 
+// A withdrawal request says it is one, and only a suspended or banned member asks for one; a member whose restriction is
+// over withdraws on the account's own page.
+function withdrawalWay(
+  { relatedEntityId }: SupportTicketResponse,
+  restricted: boolean,
+): WithdrawalWay | undefined {
+  if (relatedEntityId !== SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID) return undefined;
+  return restricted
+    ? { kind: 'request', path: servicePaths.withdrawalRequest }
+    : { kind: 'delete', path: accountPaths.delete };
+}
+
 // One inquiry's controller (/support/inquiries/[id]). An answer joins the thread as the service wrote it. An inquiry
 // closed while the page was open refuses the answer, so the page reads it again and shows it closed, with what the
 // member wrote still in the box; from there it goes on in a new inquiry of the same kind and subject, unless it is an
-// appeal against a measure, which takes one only (IE-R9), or of a kind a suspended or banned member cannot write. A not-found one
+// appeal against a measure, which takes one only (IE-R9), or of a kind a suspended or banned member cannot write. A closed
+// withdrawal request leads to the withdrawal instead (`withdrawalWay`). A not-found one
 // (deleted, or another member's) reads as missing. An appeal's record is read beside it.
 export default function InquiryDetailPageClient({
   id,
@@ -138,6 +154,11 @@ export default function InquiryDetailPageClient({
         unsentReply={unsentReply}
         mail={mail}
         focus={focus}
+        withdrawal={
+          state.status === 'ready'
+            ? withdrawalWay(state.value.ticket, restricted !== undefined)
+            : undefined
+        }
         onReply={(body) => void handleReply(body)}
         onCarryOn={
           state.status === 'ready' && canCarryOn(state.value.ticket, restricted !== undefined)
