@@ -28,30 +28,24 @@ const job = {
 } as unknown as ArchiveJobWorkItem;
 const options = {} as Parameters<typeof archiveNicknameAuditJob>[3];
 
-// An operator change carries who else acted (operator, approval, report, case, sanction). None of it may reach the
+// An operator change names the audit event and the measure behind it. Neither may reach the
 // retained payload: only the subject's own change and whether the subject made it (data-retention.md DR-R24).
 const operatorChange = {
-  actorType: 'OPERATOR',
-  actorId: 'operator-1',
-  approvalReference: 'approval-1',
-  reportId: 'report-1',
-  moderationCaseId: 'case-9',
-  sanctionId: 'sanction-1',
+  actorType: 'ADMIN',
+  actorId: null,
+  operatorAuditEventId: 'audit-1',
+  contentMeasureId: 'measure-1',
   seasonId: 'season-1',
   participantId: 'participant-1',
-  metadata: { note: 'operator note' },
   changedAt: new Date('2026-05-02T00:00:00.000Z'),
 };
 const subjectChange = {
   actorType: 'USER',
   actorId: 'user-a',
-  approvalReference: null,
-  reportId: null,
-  moderationCaseId: null,
-  sanctionId: null,
+  operatorAuditEventId: null,
+  contentMeasureId: null,
   seasonId: null,
   participantId: null,
-  metadata: null,
   changedAt: new Date('2026-05-01T00:00:00.000Z'),
 };
 
@@ -78,7 +72,7 @@ describe('identity audit archive payload', () => {
     vi.mocked(retainVaultPayloadTx).mockClear();
   });
 
-  it('닉네임 보관 payload는 본인 변경 사건만 담고 운영자·승인·신고·조치 id를 담지 않는다', async () => {
+  it('닉네임 보관 payload는 본인 변경 사건만 담고 운영자 감사·조치 id를 담지 않는다', async () => {
     const { prisma } = makePrisma('userDisplayIdentityNicknameChangeEvent', [
       {
         id: 'nickname-self',

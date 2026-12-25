@@ -14,8 +14,8 @@
   등록 provider의 constructor에서 구현을 넣는다. 하나라도 등록되지 않으면 API가 시작하지 않는다.
 - `ports/account-deletion-hold-source.port.ts`: 탈퇴 보존 판정의 hold 원천(`docs/policies/data-retention.md` DR-R7)마다 registry 하나와, 읽어야 할
   원천을 순서대로 적은 목록 `ACCOUNT_DELETION_HOLD_SOURCES`. 신고와 제재·임시조치 장부는 social-safety, 이의 신청은 support, 숨기거나 정지한 참여는
-  season-participants, 지운 메시지는 chat이 등록한다. 닉네임 정책 집행 기록은 profiles가 읽기를 갖지만 profiles는 이 module을 import하지 않으므로
-  이 module의 `retention/`이 등록한다. 재가입 제한 판단(social-safety)의 registry도 여기 있다.
+  season-participants, 지운 메시지는 chat이 등록한다. 닉네임 강제 변경은 임시조치 장부의 기록이라
+  원천이 따로 없다. 재가입 제한 판단(social-safety)의 registry도 여기 있다.
 - `ports/account-deletion-season.port.ts`: 지금 시즌(id·상태·끝나는 날)과 그 시즌의 참여(등록 여부·철회 시각)를 답하는 port. 무엇이 등록인지는
   season-participants가 정하고 구현한다.
 - `ports/restricted-member-deregistration.port.ts`: 이용이 제한된 회원의 시즌 참여를 탈퇴 앞에서 철회하는 interface다. season-participants가 구현하고
@@ -37,7 +37,7 @@
 - `retention/`: 탈퇴한 회원의 세션·보안 기록을 제한 보관소로 옮기고 원래 행을 지우는 archive 처리기(`AUTH_SECURITY_RECORD`,
   `docs/policies/data-retention.md` DR-R12)와 그 등록 provider. auth는 보존 참여 port를 import하지 않으므로 둘 위의 이 module이 잇는다. 같은 이유로
   탈퇴 snapshot이 봉인할 계정 식별자 읽기(`accounts`의 `findAccountIdentifiers`)도 `account-identifier-source.registration.ts`가 retention의 원천
-  port에 등록한다. `nickname-enforcement-hold-source.registration.ts`는 profiles의 닉네임 정책 집행 기록 읽기를 탈퇴 hold 원천으로 등록한다. 탈퇴 3년 뒤 계정 행을 지우는
+  port에 등록한다. 탈퇴 3년 뒤 계정 행을 지우는
   파기 작업 `user-account-disposal.task.ts`(DR-R15)도 여기 둔다. 어떤 기록이 계정 행을 남기는지는 `lockEndedUserAccounts.sql` 한 곳만 정하고, 계정
   id를 FK 없이 담는 table을 더하면 그 조건이나 지우는 문장에 더한다. 이 작업은 계정을 고른 뒤 지우기 전에 그 회원을 가리키는 새 신고·제재 기록이 생기지 않는다고
   본다. 백오피스 신고 결정은 그 회원의 끝나지 않은 신고 행이 있을 때만 제재·임시조치·보존 요청 행을 쓰고, 그 신고가 계정 행을 남기므로 이 전제에 맞는다. 신고 없는 제재와 제재 변경은

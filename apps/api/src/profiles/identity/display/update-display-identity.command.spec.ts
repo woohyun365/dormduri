@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { createUpdateDisplayIdentityCommand } from './update-display-identity.command.js';
 import { currentUserErrors } from '../../errors/current-user.errors.js';
-import { DisplayIdentityNicknamePolicyService } from './display-identity-nickname-policy.service.js';
+import {
+  DisplayIdentityNicknamePolicyError,
+  DisplayIdentityNicknamePolicyService,
+} from './display-identity-nickname-policy.service.js';
 
 const NOW = new Date('2026-05-21T00:00:00.000Z');
 const USER = {
@@ -46,9 +49,11 @@ describe('UpdateDisplayIdentityCommand', () => {
     moderationService as never,
     displayIdentityRepository as never,
   );
+  const replacedNickname = { assertNotReplaced: vi.fn() };
   const command = createUpdateDisplayIdentityCommand({
     identityEditLock,
     nicknamePolicy,
+    replacedNickname,
   });
   const tx = {
     userDisplayIdentity: {
@@ -149,6 +154,32 @@ describe('UpdateDisplayIdentityCommand', () => {
         .getResponse(),
     });
 
+    expect(tx.userDisplayIdentity.updateMany).not.toHaveBeenCalled();
+    expect(tx.userDisplayIdentityNicknameChangeEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('운영자가 바꾼 닉네임을 다시 정하면 금칙어와 같은 error로 거절하고 아무것도 쓰지 않는다', async () => {
+    const parsed = command.parseDisplayIdentityNickname('바뀐닉네임');
+    replacedNickname.assertNotReplaced.mockRejectedValueOnce(
+      new DisplayIdentityNicknamePolicyError(
+        'MODERATION_REJECTED',
+        '닉네임에 사용할 수 없는 단어가 포함되어 있어요.',
+      ),
+    );
+
+    await expect(
+      command.applySelfServiceNicknameChange(USER, parsed, NOW, tx as never),
+    ).rejects.toMatchObject({
+      response: currentUserErrors
+        .nicknameModerationRejected('닉네임에 사용할 수 없는 단어가 포함되어 있어요.')
+        .getResponse(),
+    });
+
+    expect(replacedNickname.assertNotReplaced).toHaveBeenCalledExactlyOnceWith(
+      tx,
+      'user-1',
+      parsed,
+    );
     expect(tx.userDisplayIdentity.updateMany).not.toHaveBeenCalled();
     expect(tx.userDisplayIdentityNicknameChangeEvent.create).not.toHaveBeenCalled();
   });

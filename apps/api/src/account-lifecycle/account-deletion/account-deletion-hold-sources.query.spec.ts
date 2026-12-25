@@ -75,7 +75,6 @@ describe('AccountDeletionHoldSourcesQuery', () => {
       'OpenAppealHoldSourceRegistry',
       'OpenReportHoldSourceRegistry',
       'ParticipantEnforcementHoldSourceRegistry',
-      'NicknameEnforcementHoldSourceRegistry',
       'MessageEnforcementHoldSourceRegistry',
       'LedgerEnforcementHoldSourceRegistry',
     ]);
@@ -89,7 +88,6 @@ describe('AccountDeletionHoldSourcesQuery', () => {
     ['OpenAppealHoldSourceRegistry', 'disputeOpen'],
     ['OpenReportHoldSourceRegistry', 'reportOpen'],
     ['ParticipantEnforcementHoldSourceRegistry', 'enforcementRecord'],
-    ['NicknameEnforcementHoldSourceRegistry', 'enforcementRecord'],
     ['MessageEnforcementHoldSourceRegistry', 'enforcementRecord'],
     ['LedgerEnforcementHoldSourceRegistry', 'enforcementRecord'],
   ])('%s 하나에만 기록이 있으면 %s만 켠다', async (source, reason) => {
