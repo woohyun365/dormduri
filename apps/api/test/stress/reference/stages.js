@@ -30,13 +30,13 @@ export const ADDRESS_LIMITS = Object.freeze({
 });
 
 /**
- * 회원의 속도. 회원은 로그인해 알림 연결을 쥐고 화면을 읽는 사람이다. mixed는 1분에 네 화면과 2분에 알림 1건이고, reconnect는 한 주소의
+ * 회원의 속도. 회원은 로그인해 알림 연결을 쥐고 화면을 읽는 사람이다. mixed는 1분에 다섯 화면과 2분에 알림 1건이고, reconnect는 한 주소의
  * 일반 한도(경로마다 60초 60회)에 다시 붙기 말고 다른 읽기가 걸리지 않게 줄인 양이다.
  */
 export const MEMBER_PACES = Object.freeze({
   mixed: {
     loginsPerSecond: 4,
-    screens: 4,
+    screens: 5,
     unreadPerScreen: 1,
     roundSeconds: 60,
     notificationSeconds: 120,
