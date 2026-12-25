@@ -197,27 +197,46 @@ describe('Support reply mail integration', () => {
 
   describe('이의 결과', () => {
     /** The decided appeal of the member against a measure of the given kind, and the notice the decision leaves. */
-    async function decide(kind: 'WARNING' | 'SUSPENSION' | 'PERMANENT_BAN', consent = false) {
+    async function decide(
+      kind: 'HIDDEN_TEXT' | 'WARNING' | 'SUSPENSION' | 'PERMANENT_BAN',
+      consent = false,
+    ) {
       const occurredAt = await suite.prisma.getDatabaseNow();
-      await admin.sanction.create({
-        data: {
-          id: 'sanction-1',
-          targetUserId: 'user-a',
-          kind,
-          severity: kind === 'WARNING' ? 'MINOR' : 'CRITICAL',
-          reason: 'THREAT',
-          startsAt: occurredAt,
-          createdAt: occurredAt,
-          operatorAuditEventId: 'audit-sanction',
-        },
-      });
+      const record = {
+        id: 'measure-1',
+        targetUserId: 'user-a',
+        reason: 'THREAT',
+        createdAt: occurredAt,
+        operatorAuditEventId: 'audit-measure',
+      } as const;
+      const hiddenText = kind === 'HIDDEN_TEXT';
+      if (hiddenText) {
+        await admin.contentMeasure.create({
+          data: {
+            ...record,
+            targetType: 'SEASON_PROFILE_INTRO',
+            targetId: 'participant-a',
+            hiddenAt: occurredAt,
+            deletionDueAt: new Date(occurredAt.getTime() + 60_000),
+          },
+        });
+      } else {
+        await admin.sanction.create({
+          data: {
+            ...record,
+            kind,
+            severity: kind === 'WARNING' ? 'MINOR' : 'CRITICAL',
+            startsAt: occurredAt,
+          },
+        });
+      }
       await admin.supportTicket.create({
         data: {
           id: TICKET_ID,
           requesterUserId: 'user-a',
           category: 'APPEAL',
-          appealCategory: 'SANCTION',
-          relatedEntityId: 'sanction.sanction-1',
+          appealCategory: hiddenText ? 'TEMPORARY_RESTRICTION' : 'SANCTION',
+          relatedEntityId: `${hiddenText ? 'content-measure' : 'sanction'}.${record.id}`,
           subject: '비밀 제목',
           status: 'CLOSED',
           closedAt: occurredAt,
@@ -265,18 +284,19 @@ describe('Support reply mail integration', () => {
       }
     });
 
-    it('그 밖의 조치에 대한 이의는 문의에서 켠 대로 보낸다', async () => {
-      await decide('WARNING');
-      await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ skipped: 1 });
-      expect(sent).toEqual([]);
-
-      await admin.userNotification.deleteMany();
-      await admin.supportTicket.deleteMany();
-      await admin.sanction.deleteMany();
-      await decide('WARNING', true);
-      await expect(dispatcher().dispatchOnce()).resolves.toMatchObject({ accepted: 1 });
-      expect(sent).toHaveLength(1);
-    });
+    it.each([
+      ['WARNING', false, { skipped: 1 }],
+      ['WARNING', true, { accepted: 1 }],
+      ['HIDDEN_TEXT', false, { skipped: 1 }],
+      ['HIDDEN_TEXT', true, { accepted: 1 }],
+    ] as const)(
+      '그 밖의 조치에 대한 이의는 문의에서 켠 대로 보낸다(%s, 켬 %s)',
+      async (kind, consent, result) => {
+        await decide(kind, consent);
+        await expect(dispatcher().dispatchOnce()).resolves.toMatchObject(result);
+        expect(sent).toHaveLength(consent ? 1 : 0);
+      },
+    );
 
     it.each([
       ['탈퇴한 계정', { deletedAt: new Date() }],
