@@ -10,6 +10,7 @@ import { safetyRegistrationBlockSource } from './withdrawal-registration-block.q
 
 /**
  * Decides again whether a withdrawn member's email may open a new account, after a report about them closed
+ * or a measure against them was lifted
  * (incident-enforcement.md IE-R5): the sanctions in force count whenever they were made, but an open report counts only
  * when it came before the withdrawal, so a report made later never blocks by itself.
  */

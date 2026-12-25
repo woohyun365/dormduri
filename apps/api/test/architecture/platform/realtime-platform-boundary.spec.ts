@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+
+import { importedPaths, readManifest } from '../contexts/context-graph.support.js';
 
 const apiRoot = process.cwd();
 const srcRoot = join(apiRoot, 'src');
@@ -16,19 +18,19 @@ function listProductionSources(directory: string): string[] {
   });
 }
 
-function readRelativeImports(path: string): string[] {
-  const source = readFileSync(path, 'utf8');
-  // Static `from`, side-effect `import '...'` and dynamic `import('...')` specifiers.
-  const specifiers = [
-    ...source.matchAll(/(?:\bfrom\s+|\bimport\s+|\bimport\(\s*)['"](\.[^'"]+)['"]/gu),
-  ].map((match) => match[1]!);
-  return specifiers.map((specifier) => relative(srcRoot, resolve(dirname(path), specifier)));
+const manifest = readManifest(apiRoot);
+
+// Static, side-effect and dynamic imports of app files, relative and `#` ones alike.
+function readAppImports(path: string, source = readFileSync(path, 'utf8')): string[] {
+  return importedPaths(manifest, relative(apiRoot, path), source).map((target) =>
+    relative('src', target),
+  );
 }
 
 describe('realtime platform boundary', () => {
   const sources = listProductionSources(realtimeRoot);
   const outsideImports = sources.flatMap((path) =>
-    readRelativeImports(path)
+    readAppImports(path)
       .filter((target) => !target.startsWith('realtime/'))
       .map((target) => ({ from: relative(srcRoot, path), target })),
   );
@@ -36,6 +38,15 @@ describe('realtime platform boundary', () => {
   it('reads production sources from the realtime platform tree', () => {
     expect(sources.length).toBeGreaterThan(0);
     expect(outsideImports.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    "import { ChatModule } from '#matching/chat/chat.module.js';",
+    "import { ChatModule } from '../chat/chat.module.js';",
+  ])('sees an import of a product domain in either form: %s', (source) => {
+    expect(readAppImports(join(realtimeRoot, 'realtime.module.ts'), source)).toEqual([
+      'chat/chat.module.js',
+    ]);
   });
 
   it('keeps realtime platform code independent from product domains', () => {

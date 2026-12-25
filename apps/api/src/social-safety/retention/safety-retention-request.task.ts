@@ -4,7 +4,8 @@ import { settleWithdrawnMemberRegistrationBlockTx } from '../enforcements/retent
 
 /**
  * Handles the requests the safety records left for the retention_worker role: a hold for a report about a withdrawn
- * member, and the sign-up block to decide again after a report closed. safety-hold-release-request.task.ts releases holds.
+ * member, and the sign-up block to decide again after a report closed or a measure was lifted.
+ * safety-hold-release-request.task.ts releases holds.
  */
 export const safetyRetentionRequestTask: RetentionRequestTask = {
   name: 'safety-retention-request',

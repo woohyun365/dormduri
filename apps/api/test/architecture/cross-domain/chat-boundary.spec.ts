@@ -3,6 +3,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 
+import { importedPaths, readManifest } from '../contexts/context-graph.support.js';
+
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
 const workspaceRoot = join(apiRoot, '../..');
@@ -24,6 +26,14 @@ function productionTypeScriptFiles(root: string): string[] {
 
 function readSource(path: string) {
   return readFileSync(path, 'utf8');
+}
+
+const contextManifest = readManifest(apiRoot);
+
+function importsSafetyOrSupport(path: string, source: string) {
+  return importedPaths(contextManifest, path, source).some((target) =>
+    /^src\/(?:social-safety|support)\//.test(target),
+  );
 }
 
 function relativeSourcePath(path: string) {
@@ -314,12 +324,19 @@ describe('cross-domain chat architecture boundary', () => {
       ),
     ).toEqual([]);
     expect(
-      // A path segment named social-safety or support (not a `test-support/` folder of another module).
-      offendingFiles(
-        join(apiSourceRoot, 'chat'),
-        /from\s+['"](?:[^'"]*\/)?(?:social-safety|support)\//,
-      ),
+      productionTypeScriptFiles(join(apiSourceRoot, 'chat'))
+        .map(relativeSourcePath)
+        .filter((path) => importsSafetyOrSupport(path, readSource(join(apiRoot, path)))),
     ).toEqual([]);
+  });
+
+  it.each([
+    ["import { SocialSafetyModule } from '#safety/social-safety.module.js';", true],
+    ["import { SocialSafetyModule } from '../social-safety/social-safety.module.js';", true],
+    ["import { SupportModule } from '#engagement/support/support.module.js';", true],
+    ["import { PrismaModule } from '#platform/database/prisma.module.js';", false],
+  ])('sees a chat import of social-safety or support in either form: %s', (source, found) => {
+    expect(importsSafetyOrSupport('src/chat/chat.module.ts', source)).toBe(found);
   });
 
   it('keeps ChatService as a facade instead of direct chat table mutation/outbox owner', () => {

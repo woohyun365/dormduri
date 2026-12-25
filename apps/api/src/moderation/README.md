@@ -32,7 +32,8 @@
 
 ## Architecture guard
 
-Moderation boundary는 `apps/api/src/architecture/common-boundary.spec.ts`와 `apps/api/src/architecture/module-boundary.spec.ts`가 고정한다.
+Import 방향과 공개 entry는 `apps/api/test/architecture/contexts/context-graph.spec.ts`가, `@Global()` 금지는
+`apps/api/test/architecture/platform/module-boundary.spec.ts`가 고정한다.
 
 - `common/moderation`은 재생성하지 않는다.
 - `ModerationModule`은 `@Global()`을 사용하지 않는다.
@@ -62,7 +63,6 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   src/profiles/current-user/current-user.service.spec.ts \
   src/account-lifecycle/account-deletion/request-account-deletion.command.spec.ts \
   src/matches/application/matches.service.spec.ts \
-  test/architecture/api-contracts/display-identity-nickname-policy.spec.ts \
   test/architecture/platform/module-boundary.spec.ts
 pnpm api:typecheck
 pnpm --dir apps/api exec eslint <changed files without apps/api prefix>

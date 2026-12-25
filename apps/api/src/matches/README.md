@@ -37,7 +37,7 @@ Matches는 2인실 roommate match request, active match, unmatch, match history,
 ## Non-responsibilities
 
 - Chat thread creation/reopen/read-marker/message write lifecycle. Chat domain owns conversation thread/message source-of-truth.
-- Roommate search full read model/materialized projection and detail-entry token behavior. Profiles/search owner owns candidate discovery surface.
+- Roommate search read model and candidate discovery surface (`roommate-search` owns them), and detail-entry token behavior (`public-profiles` owns it).
 - Social-safety block/report ledger and moderation review queue. Matches only receives match-specific side-effect requests through a port and reads whether an active block exists for request create/accept (below).
 - BackOffice/admin UI and admin workflow screens.
 - Redis/cache correctness. Postgres transaction and row/advisory locks remain the correctness boundary.

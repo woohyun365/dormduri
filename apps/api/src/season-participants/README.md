@@ -37,7 +37,6 @@
 - `lifestyle/`: season participant lifestyle persistence mapper.
 - `retention/`: 계정 삭제 archive의 시즌 프로필 이력 handler와 계정 삭제 보존 판정(`DR-R7`)이 읽는 운영 숨김·비활성 조회.
 - `errors/`: user-facing season-participants error contract.
-- `contracts/`: shared season participation contract behavior regression spec.
 - `test-support/`: season-participants test fixtures only.
 
 ## Hard rules
@@ -56,10 +55,9 @@
 
 ## Architecture guard
 
-- Final structure boundary: `apps/api/src/architecture/season-participants/season-participants-boundary.spec.ts`.
+- Final structure boundary: `apps/api/test/architecture/domains/season-participants-boundary.spec.ts`.
 - Route/domain context inventory: `apps/api/test/architecture/domain-context/domain-context-route-matrix.spec.ts`.
-- Shared contract behavior: `contracts/season-participation-contract.spec.ts`.
-- Shared package layout fitness는 domain 내부가 아니라 `apps/api/src/architecture/contracts/layout/`가 소유한다.
+- Shared contract behavior: `packages/shared/test/contracts/season/season-participation-contract.spec.ts`.
 - Root spec surface는 controller spec만 허용한다. Module/provider/export fitness는 architecture guard와 `composition/` source-of-truth가 소유한다. Slice behavior spec은 owner-adjacent directory에 둔다.
 
 ## Where to change
@@ -84,8 +82,8 @@
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/architecture/season-participants/season-participants-boundary.spec.ts \
-  src/architecture/dormitories/dormitories-boundary.spec.ts \
+  test/architecture/domains/season-participants-boundary.spec.ts \
+  test/architecture/domains/dormitories-boundary.spec.ts \
   src/season-participants
 pnpm api:typecheck
 git diff --check

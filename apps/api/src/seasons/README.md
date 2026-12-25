@@ -30,7 +30,6 @@
 - `runtime/`: current season context query, campus service-state query, dormitory match window query, Prisma repository, season state policy, current season response mapper, normalized runtime row type. 대부분 Seasons module 내부 구현 상세이며, `campus-service-state.query.ts`만 users current-user projection과 profile/social-safety read-model policy의 stable cross-domain helper로 허용한다.
 - `operations/`: schedule/override command, repository, audit repository, mapper, validation policy와 `SeasonOperationalMetricsService`를 소유한다. 사용자 session은 운영 권한을 주지 않아 이 command를 부르는 HTTP route가 없고, 운영 경로는 백오피스가 운영자 신원·권한·감사와 함께 둔다. `season-metric.definitions.ts`는 같은 SeasonsModule에서 기록하는 runtime current-query와 operations metric의 module-level catalog다. Mutation과 audit append는 같은 transaction 안에서 수행한다.
 - `cache/`: request/method-level current season context memoization helper. Cache instance를 명시적으로 넘긴 logical operation 안에서만 재사용하며 process/Redis cache가 아니다.
-- `contracts/`: shared season contract behavior regression spec. Shared package layout fitness는 `apps/api/src/architecture/contracts/layout/season-shared-contract-layout.spec.ts`가 소유한다.
 - `platform/time/kst-date.ts`: season-neutral KST local-date helper. `season.utils.ts` root forwarding file은 두지 않는다.
 
 ## Hard rules
@@ -50,7 +49,8 @@
 
 ## Architecture guard
 
-Seasons architecture guard는 `apps/api/src/architecture/seasons-boundary.spec.ts`가 소유한다. Shared season contract layout guard는 `apps/api/src/architecture/contracts/layout/season-shared-contract-layout.spec.ts`가 소유한다.
+Import 방향과 다른 context에 여는 공개 entry는 `apps/api/test/architecture/contexts/context-graph.spec.ts`가, `operations/`가 `cache/`를 import하지 않는 것은
+`apps/api/test/architecture/domains/seasons-boundary.spec.ts`가 고정한다. Shared season contract는 `packages/shared/test/contracts/season/`이 고정한다.
 
 - Root production TypeScript file은 `seasons.controller.ts`, `seasons.module.ts`만 허용한다.
 - `SeasonsService`와 `seasonsErrors`는 root forwarding export 없이 각각 `application/`, `errors/`가 소유한다.
@@ -75,22 +75,20 @@ Seasons architecture guard는 `apps/api/src/architecture/seasons-boundary.spec.t
 - Season runtime/operations metric recording: `operations/season-operational-metrics.service.ts`, `runtime/current-season-context.query.ts`, operation command specs.
 - SeasonsModule metric definition catalog: `operations/season-metric.definitions.ts`.
 - Request/method-level memoization: `cache/`, `runtime/current-season-context.query.ts`, `runtime/dormitory-match-window.query.ts`, `ports/season-context.port.ts`.
-- Shared season runtime/operations/participation contracts: `packages/shared/src/season/{runtime,operations,participation}/**` and `contracts/` behavior specs.
+- Shared season runtime/operations/participation contracts: `packages/shared/src/season/{runtime,operations,participation}/**` and `packages/shared/test/contracts/season/` behavior specs.
 - Policy/source-of-truth semantics: `docs/policies/season-lifecycle.md`.
 
 ## Useful verification
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/architecture/seasons-boundary.spec.ts \
-  src/architecture/contracts/layout/season-shared-contract-layout.spec.ts \
+  test/architecture/domains/seasons-boundary.spec.ts \
   src/seasons/seasons.controller.spec.ts \
-  src/seasons/application/seasons.service.spec.ts \
-  src/seasons/contracts/season-contract.spec.ts \
-  src/season-participants/contracts/season-participation-contract.spec.ts
+  src/seasons/application/seasons.service.spec.ts
 pnpm shared:build && pnpm shared:typecheck
+pnpm --dir packages/shared exec vitest run test/contracts/season
 pnpm api:typecheck
-pnpm --dir apps/api exec eslint src/architecture/seasons-boundary.spec.ts src/seasons
+pnpm --dir apps/api exec eslint test/architecture/domains/seasons-boundary.spec.ts src/seasons
 pnpm exec prettier --check apps/api/src/seasons/README.md
 
 git diff --check

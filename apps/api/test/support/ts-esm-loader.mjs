@@ -32,6 +32,10 @@ function isPathSpecifier(specifier) {
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith('#')) {
+      const conditions = ['dormduri-source', ...context.conditions];
+      return nextResolve(specifier, { ...context, conditions });
+    }
     try {
       return nextResolve(specifier, context);
     } catch (error) {
