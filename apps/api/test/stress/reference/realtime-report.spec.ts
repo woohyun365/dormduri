@@ -154,14 +154,17 @@ describe('실시간 값의 표', () => {
   it('잰 항목과 재지 못한 항목을 나눠 적는다', () => {
     const text = renderReport(
       reportOf(
-        input('journey-237'),
+        input('journey-237', { samples: samplesOf(237, [1], 7) }),
         input('two-apis', { samples: samplesOf(237, [1, 2]) }, { rollout }),
       ),
     );
     expect(line(text, '연결 유지(237명)')).toContain('| 잼 |');
     expect(line(text, '도착 지연')).toContain('p95 340 ms');
     expect(line(text, 'NOTIFY 대기열')).toContain('| 잼 |');
-    expect(line(text, 'instance마다의 DB 연결')).toContain(
+    expect(line(text, '한 API의 DB 연결')).toContain(
+      '01-journey-237 1번 pool 9·LISTEN 1, runtime 역할의 연결 합 7 |',
+    );
+    expect(line(text, '두 API의 DB 연결')).toContain(
       '1번 pool 9·LISTEN 1, 2번 pool 9·LISTEN 1, 둘이 함께 있던 동안 runtime 역할의 연결 합 14 |',
     );
     expect(line(text, '한 주소 60명 다시 붙기')).toContain('| 못 잼 |');
@@ -169,16 +172,45 @@ describe('실시간 값의 표', () => {
 
   it('실시간 값을 읽지 못했거나 단계가 무효이면 못 잼이다', () => {
     const unread = renderReport(reportOf(input('journey-237', { samples: samplesOf(null) })));
-    for (const name of ['연결 유지(237명)', '도착 지연', 'NOTIFY 대기열'])
+    for (const name of ['연결 유지(237명)', '도착 지연', 'NOTIFY 대기열', '한 API의 DB 연결'])
       expect(line(unread, name)).toContain('| 못 잼 |');
     // 새 API가 한 번도 답하지 않아 instance가 하나만 보인 단계다.
     const alone = input('two-apis', { samples: samplesOf(237) }, { rollout });
-    expect(line(renderReport(reportOf(alone)), 'instance마다의 DB 연결')).toContain('| 못 잼 |');
+    expect(line(renderReport(reportOf(alone)), '두 API의 DB 연결')).toContain('| 못 잼 |');
+  });
+
+  it('한 API의 DB 연결은 API가 하나이고 DB가 센 값이 있을 때만 잼이다', () => {
+    const two = input('journey-237', { samples: samplesOf(237, [1, 2], 7) });
+    expect(line(renderReport(reportOf(two)), '한 API의 DB 연결')).toContain('| 못 잼 |');
+    const one = input('journey-237', { samples: samplesOf(237, [1], 7) });
+    const measured = measureRun(one, 0);
+    const realtime = { ...measured.realtime!, runtimeRoleMax: null };
+    const unread = buildReport([{ record: one.record, measured: { ...measured, realtime } }], aws);
+    expect(line(renderReport(unread), '한 API의 DB 연결')).toContain('| 못 잼 |');
+  });
+
+  it('한 API의 pool 9, LISTEN 1, runtime 역할 합 7을 넘으면 넘었다고 적는다', () => {
+    const budgetOf = (samples: readonly object[]) =>
+      line(renderReport(reportOf(input('journey-237', { samples }))), '한 API의 DB 연결');
+    expect(budgetOf(samplesOf(237, [1], 7))).not.toContain('예산을 넘음');
+    expect(budgetOf(samplesOf(237, [1], 8))).toContain('합 8 (예산을 넘음)');
+    const listening = samplesOf(237, [1], 7).map((sample) =>
+      'apis' in sample
+        ? {
+            ...sample,
+            apis: sample.apis!.map(({ container, values: own }) => ({
+              container,
+              values: { ...own, api_realtime_listen_connected: 2 },
+            })),
+          }
+        : sample,
+    );
+    expect(budgetOf(listening)).toContain('LISTEN 2, runtime 역할의 연결 합 7 (예산을 넘음)');
   });
 
   it('한 API의 pool 9나 LISTEN 1, 두 API의 runtime 역할 합 14를 넘으면 넘었다고 적는다', () => {
     const crowded = input('two-apis', { samples: samplesOf(237, [1, 2], 15) }, { rollout });
-    expect(line(renderReport(reportOf(crowded)), 'instance마다의 DB 연결')).toContain(
+    expect(line(renderReport(reportOf(crowded)), '두 API의 DB 연결')).toContain(
       '합 15 (예산을 넘음)',
     );
     const wide = samplesOf(237, [1, 2]).map((sample) =>
@@ -195,7 +227,7 @@ describe('실시간 값의 표', () => {
         : sample,
     );
     const text = renderReport(reportOf(input('two-apis', { samples: wide }, { rollout })));
-    expect(line(text, 'instance마다의 DB 연결')).toContain('예산을 넘음');
+    expect(line(text, '두 API의 DB 연결')).toContain('예산을 넘음');
   });
 
   it('섞음이 재지 않는 것을 함께 적는다', () => {

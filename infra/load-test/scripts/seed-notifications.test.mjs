@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { accountEmail, connectionSettings, send } from './seed-notifications.mjs';
+import { accountEmail, connectionSettings, enoughMembers, send } from './seed-notifications.mjs';
 
 const START = Date.parse('2026-12-25T03:00:00Z');
 /** 기다린 만큼만 가는 시계. 쓰는 데 드는 시간은 write가 더한다. */
@@ -19,6 +19,14 @@ const clock = () => {
 };
 const members = (count) => Array.from({ length: count }, (_, index) => `member-${index}`);
 const total = (written) => Object.values(written).reduce((sum, count) => sum + count, 0);
+
+test('the command starts with one in a hundred members missing, as the account stage allows', () => {
+  assert.equal(enoughMembers(237, 237), true);
+  assert.equal(enoughMembers(235, 237), true);
+  assert.equal(enoughMembers(234, 237), false);
+  assert.equal(enoughMembers(2, 3), false);
+  assert.equal(enoughMembers(0, 0), false);
+});
 
 test('every member gets one notification in each interval, spread evenly', async () => {
   const { now, pause } = clock();

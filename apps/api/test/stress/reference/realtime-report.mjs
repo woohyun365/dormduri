@@ -15,15 +15,21 @@ const none = (counts) => (counts === null ? '모름' : countsText(counts) || '�
 const delays = ({ p95Ms, maxMs, late }) =>
   `p95 ${time(p95Ms)}·최대 ${time(maxMs)}, 15초 이상 ${late}건`;
 
-/** pool과 LISTEN은 API가 답한 동안의 값이다. 둘이 함께 있는 동안 옛 API는 답하지 않아 합은 DB의 값만 있다. */
-function budgetText(instances, runtimeRoleMax) {
+/**
+ * pool과 LISTEN은 API가 답한 동안의 값이다. 둘이 함께 있는 동안 옛 API는 답하지 않아 runtime 역할의 연결은 DB가 센 합만 있고, 한 API가
+ * 넘고 다른 API가 적은 경우는 가리지 못한다. 읽지 못한 값이 있으면 null이다.
+ */
+function budgetText(instances, runtimeRoleMax, when = '') {
+  if ((runtimeRoleMax ?? null) === null) return null;
+  if (instances.some(({ poolMax, listenMax }) => poolMax === null || listenMax === null))
+    return null;
   const over =
     runtimeRoleMax > RUNTIME_ROLE * instances.length ||
     instances.some(({ poolMax, listenMax }) => poolMax > POOL || listenMax > LISTEN);
   const each = instances.map(
     ({ container, poolMax, listenMax }) => `${container}번 pool ${poolMax}·LISTEN ${listenMax}`,
   );
-  return `${each.join(', ')}, 둘이 함께 있던 동안 runtime 역할의 연결 합 ${runtimeRoleMax}${over ? ' (예산을 넘음)' : ''}`;
+  return `${each.join(', ')}, ${when}runtime 역할의 연결 합 ${runtimeRoleMax}${over ? ' (예산을 넘음)' : ''}`;
 }
 
 const connected = ({ connectedAverage, connectedLeast, losses }) =>
@@ -47,11 +53,11 @@ const queued = ({ notifyQueueMax, notifies }) =>
         .map(([name, { calls, totalMs }]) => `${name} ${calls}번(${ms(totalMs)})`)
         .join(', ')}`;
 
-const budget = ({ instances, overlap }) =>
-  instances.length === 2 &&
-  (overlap?.runtimeRoleMax ?? null) !== null &&
-  instances.every(({ poolMax, listenMax }) => poolMax !== null && listenMax !== null)
-    ? budgetText(instances, overlap.runtimeRoleMax)
+const oneBudget = ({ instances, runtimeRoleMax }) =>
+  instances.length === 1 ? budgetText(instances, runtimeRoleMax) : null;
+const twoBudget = ({ instances, overlap }) =>
+  instances.length === 2
+    ? budgetText(instances, overlap?.runtimeRoleMax, '둘이 함께 있던 동안 ')
     : null;
 
 const passedOn = ({ overlap }) =>
@@ -70,7 +76,8 @@ const ITEMS = [
   ['연결 유지(237명)', 'journey-237', connected],
   ['도착 지연', 'journey-237', arrived],
   ['NOTIFY 대기열', 'journey-237', queued],
-  ['instance마다의 DB 연결', 'two-apis', budget],
+  ['한 API의 DB 연결', 'journey-237', oneBudget],
+  ['두 API의 DB 연결', 'two-apis', twoBudget],
   ['두 API 사이의 전달', 'two-apis', passedOn],
   ['한 주소 60명 다시 붙기', 'reconnect-60', reconnected],
 ];

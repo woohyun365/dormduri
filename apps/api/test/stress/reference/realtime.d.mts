@@ -53,6 +53,7 @@ export interface MeasuredRealtime {
   readonly notifyQueueMax: number | null;
   readonly notifies: Readonly<Record<'written' | 'signals' | 'adapter', NotifyCost>> | null;
   readonly instances: readonly Instance[];
+  readonly runtimeRoleMax: number | null;
   readonly recheck: {
     readonly count: number;
     readonly averageMs: number;

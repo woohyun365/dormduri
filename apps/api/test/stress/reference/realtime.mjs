@@ -324,6 +324,7 @@ export function measureRealtime({
     notifyQueueMax: peak(queue),
     notifies: notifiesOf(statements),
     instances: instancesOf(samples),
+    runtimeRoleMax: runtimeRoleMaxOf(databases),
     recheck: recheckOf(samples),
     heldSeconds: heldSecondsOf(samples, statements),
     overlap: overlapOf(k6, databases, rollout),

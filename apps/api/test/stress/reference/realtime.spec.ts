@@ -289,6 +289,20 @@ describe('DB 연결을 쥔 실시간 몫', () => {
     expect(measure({ statements: { before: [], after: [] } }).notifies).toBeNull();
   });
 
+  it('runtime 역할이 쥔 DB 연결의 최댓값은 단계 전체의 DB 표본에서 읽고, 없으면 null이다', () => {
+    const held = [5, 6, 4].map((idle, index) => ({
+      source: 'database',
+      at: iso(100 + index * 5),
+      connections: {
+        'dormduri_api/active': 1,
+        'dormduri_api/idle': idle,
+        'dormduri_migrator/idle': 1,
+      },
+    }));
+    expect(measure({ samples: [...base.samples, ...held] }).runtimeRoleMax).toBe(7);
+    expect(measure().runtimeRoleMax).toBeNull();
+  });
+
   it('NOTIFY 대기열의 최댓값은 DB 표본에서 읽고, 없으면 null이다', () => {
     const queue = [0, 0.0002, 0].map((notifyQueue, index) => ({
       source: 'database',

@@ -225,7 +225,8 @@ with_pair() {
 }
 
 notifications=dormduri-load-notifications
-# 인자: 계정을 만든 번호, 회원마다의 간격(초), 길이(초), 계정 번호(쉼표). 받는 회원을 모두 찾은 뒤에 끝난다.
+# 인자: 계정을 만든 번호, 회원마다의 간격(초), 길이(초), 계정 번호(쉼표). 받는 회원을 찾아 하나를 써 본 뒤에 끝난다.
+# migration URL은 root만 읽는 0400 파일이라 database의 일회용 container처럼 root로 돈다.
 start_notifications() {
   local run_id
   run_id=$(sed -n 's/^LOAD_TEST_RUN_ID=//p' "$root/compose.env")

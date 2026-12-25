@@ -252,6 +252,9 @@ on_reference stop-notifications    # 알림을 만드는 명령이 없으면 실
 on_reference api-single            # API 하나, 기본 보낼 곳. 끝 줄이 ok api-single이어야 합니다
 ```
 
+메일 지연을 바꾸는 단계(`mail-delay-*`)나 API 설정을 바꾸는 단계(`threadpool-8`)를 멈췄으면 단계 실행기로 바로 이어 가지 않습니다. 이어 돌리는
+script를 같은 계획으로 다시 켜면 멈춘 단계가 바꾼 메일 지연과 API 설정을 먼저 되돌립니다.
+
 ## 6. 지우기(Owner)
 
 참조 host만 있는 묶음도 순서와 명령이 같습니다. 이때는 옮길 표본이 없으므로 2번부터 합니다.
