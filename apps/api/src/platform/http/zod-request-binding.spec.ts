@@ -19,13 +19,13 @@ import { DormitoriesController } from '../../dormitories/dormitories.controller.
 import { DormitoriesService } from '../../dormitories/application/dormitories.service.js';
 import { AuthActorContextResolver } from '../../auth/application/auth-actor-context.resolver.js';
 import { AuthenticatedUserGuard } from '../../auth/access/authenticated-user.guard.js';
-import { AUTH_CAPABILITIES } from '../../auth/access/auth-capability.js';
-import { CurrentAuthToken, CurrentUser } from '../../auth/access/authenticated-user.decorator.js';
+import { AUTH_CAPABILITIES } from '../security/access/auth-capability.js';
+import { CurrentAuthToken, CurrentUser } from '../security/access/authenticated-user.decorator.js';
 import {
   OptionalAuth,
   Public,
   RequireCapability,
-} from '../../auth/access/auth-access.decorator.js';
+} from '../security/access/auth-access.decorator.js';
 import { ApiExceptionFilter } from './api-exception.filter.js';
 import { parseRequestBody } from './zod-request.js';
 import { ZodRequestPipe } from './zod-request.pipe.js';

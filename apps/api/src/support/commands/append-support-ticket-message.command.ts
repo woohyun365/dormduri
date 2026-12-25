@@ -8,7 +8,7 @@ import {
   assertUserCanAppendSupportMessage,
   SupportTicketStateError,
 } from '@repo/support-data-access';
-import type { AuthenticatedUserContext } from '../../auth/application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { PrismaService } from '../../platform/database/prisma.service.js';
 import { supportErrors } from '../errors/support.errors.js';
 import {

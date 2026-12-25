@@ -4,19 +4,17 @@ import { ConfigModule } from '@nestjs/config';
 import { HttpAdapterHost, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AuthActorContextResolver } from '../../auth/application/auth-actor-context.resolver.js';
-import { AuthenticatedUserGuard } from '../../auth/access/authenticated-user.guard.js';
-import {
-  PrismaService,
-  RetentionWorkerPrismaService,
-} from '../../platform/database/prisma.service.js';
-import { ApiExceptionFilter } from '../../platform/http/api-exception.filter.js';
-import { createHttpAdapter } from '../../platform/http/http-adapter.js';
-import { DOMAIN_METRICS_PORT } from '../../platform/observability/metrics/domain-metrics.port.js';
-import observabilityConfig from '../../platform/observability/observability.config.js';
-import legalConfig from '../config/legal.config.js';
-import { LegalModule } from '../legal.module.js';
-import { LegalPublishedVersionReader } from '../queries/legal-published-version.reader.js';
+import { AuthActorContextResolver } from './auth/application/auth-actor-context.resolver.js';
+import { AuthenticatedUserGuard } from './auth/access/authenticated-user.guard.js';
+import { SessionReconsentRegistration } from './auth/sessions/session-reconsent.registration.js';
+import { PrismaService, RetentionWorkerPrismaService } from './platform/database/prisma.service.js';
+import { ApiExceptionFilter } from './platform/http/api-exception.filter.js';
+import { createHttpAdapter } from './platform/http/http-adapter.js';
+import { DOMAIN_METRICS_PORT } from './platform/observability/metrics/domain-metrics.port.js';
+import observabilityConfig from './platform/observability/observability.config.js';
+import legalConfig from './legal/config/legal.config.js';
+import { LegalModule } from './legal/legal.module.js';
+import { LegalPublishedVersionReader } from './legal/queries/legal-published-version.reader.js';
 
 type Kind =
   | 'TERMS_OF_SERVICE'
@@ -244,6 +242,7 @@ async function createApp(database: ReturnType<typeof createFakeDatabase>) {
     ],
     providers: [
       AuthenticatedUserGuard,
+      SessionReconsentRegistration,
       Reflector,
       { provide: AuthActorContextResolver, useValue: resolver },
     ],

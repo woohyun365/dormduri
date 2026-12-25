@@ -19,6 +19,7 @@
         "privacy": "privacy"
       },
       "public": [
+        "legal/ports/**",
         "legal/queries/legal-current-version.query.ts",
         "legal/queries/legal-reconsent-pending.query.ts",
         "legal/queries/legal-revision-notice.query.ts",
@@ -60,8 +61,8 @@
         "members/**",
         "identity/**",
         "auth/auth.module.ts",
-        "auth/access/**",
-        "auth/application/auth-actor-context*",
+        "auth/access/authenticated-user.guard.ts",
+        "auth/application/auth-actor-context.resolver.ts",
         "profiles/ports/**",
         "account-lifecycle/ports/account-deletion-hold-source.port.ts"
       ]
@@ -188,8 +189,12 @@
       "fromContext": "user",
       "except": ["auth/**", "members/**", "account-lifecycle/**"],
       "to": ["auth/**"],
-      "allow": ["auth/auth.module.ts", "auth/access/**", "auth/application/auth-actor-context*"],
-      "message": "auth 접근 port(auth.module·access·auth-actor-context)만 import합니다."
+      "allow": [
+        "auth/auth.module.ts",
+        "auth/access/authenticated-user.guard.ts",
+        "auth/application/auth-actor-context.resolver.ts"
+      ],
+      "message": "auth 접근 port(auth.module·guard·actor context resolver)만 import합니다. 접근 선언은 platform/security/access에 있습니다."
     },
     {
       "id": "nickname-moderation-owner",
@@ -246,7 +251,11 @@
       "from": ["config/**", "platform/**"],
       "except": ["config/composition/**"],
       "to": ["accounts/**", "profiles/**", "auth/**"],
-      "allow": ["auth/auth.module.ts", "auth/access/**", "auth/application/auth-actor-context*"],
+      "allow": [
+        "auth/auth.module.ts",
+        "auth/access/authenticated-user.guard.ts",
+        "auth/application/auth-actor-context.resolver.ts"
+      ],
       "message": "설정 집계와 runtime 준비는 owner의 설정을 config/composition registry로만 모읍니다."
     },
     {

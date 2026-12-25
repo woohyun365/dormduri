@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { campusSchema, genderSchema, type Campus, type Gender } from '@repo/profile-contract';
 import { DormitoriesService } from './application/dormitories.service.js';
-import { Public } from '../auth/access/auth-access.decorator.js';
+import { Public } from '../platform/security/access/auth-access.decorator.js';
 import { parseOptionalQueryValue, parseQueryValue } from '../platform/http/zod-request.js';
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
 

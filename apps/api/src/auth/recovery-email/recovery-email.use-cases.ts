@@ -19,9 +19,9 @@ import {
 } from '../../platform/database/prisma-error.js';
 import { findCurrentLegalVersionId } from '../../legal/queries/legal-current-version.query.js';
 import { AuthAddressRecordEraser } from '../application/auth-address-record-eraser.service.js';
-import type { AuthenticatedUserContext } from '../application/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
 import { isKnuAuthEmail, normalizeAuthEmail } from '../domain/auth-email-identity.policy.js';
-import type { AuthRequestContext } from '../domain/auth-request-context.js';
+import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
 import { authFailures } from '../errors/auth-failures.js';
 import { AuthVerificationService } from '../verification/auth-verification.service.js';
 import type { ResolvedVerificationGrant } from '../verification/grant/auth-verification-grant.repository.js';

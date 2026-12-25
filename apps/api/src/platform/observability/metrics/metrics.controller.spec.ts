@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { HttpAdapterHost } from '@nestjs/core';
-import { AUTH_ACCESS_METADATA_KEY } from '../../../auth/access/auth-access.decorator.js';
+import { AUTH_ACCESS_METADATA_KEY } from '../../security/access/auth-access.decorator.js';
 import { MetricsController } from './metrics.controller.js';
 import type { PrometheusRegistryService } from './prometheus-registry.service.js';
 

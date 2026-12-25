@@ -5,6 +5,7 @@ import { DomainMetricDefinitionsModule } from '../platform/observability/metrics
 import { PrismaModule } from '../platform/database/prisma.module.js';
 import { BackgroundJobsModule } from '../background-jobs/background-jobs.module.js';
 import { RealtimeModule } from '../realtime/realtime.module.js';
+import { ReconsentCompletionPortModule } from '../legal/ports/reconsent-completion-port.module.js';
 import authConfig from './config/auth.config.js';
 import { AuthController } from './auth.controller.js';
 import { AuthJourneyController } from './journey/auth-journey.controller.js';
@@ -25,6 +26,7 @@ import { AUTH_METRIC_DEFINITIONS } from './observability/auth-metric.definitions
     PrismaModule,
     BackgroundJobsModule,
     RealtimeModule,
+    ReconsentCompletionPortModule,
     DomainMetricDefinitionsModule.register('auth', AUTH_METRIC_DEFINITIONS),
     ThrottlerModule.forRootAsync({
       inject: [authConfig.KEY],

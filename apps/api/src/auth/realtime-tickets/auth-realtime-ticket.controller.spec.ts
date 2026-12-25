@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTH_ACCESS_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
-} from '../access/auth-access.decorator.js';
+} from '../../platform/security/access/auth-access.decorator.js';
 import { AuthRealtimeTicketController } from './auth-realtime-ticket.controller.js';
 
 describe('AuthRealtimeTicketController', () => {
