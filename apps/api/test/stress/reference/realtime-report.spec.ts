@@ -16,9 +16,9 @@ const values = (seconds: number, connected: number | null) => ({
   process_cpu_seconds_total: seconds,
   ...(connected === null ? {} : { api_realtime_connected_sockets: connected }),
   api_realtime_listen_connected: 1,
-  'api_prisma_pool_connections{state="total"}': 6,
+  'api_prisma_pool_connections{state="total"}': 9,
 });
-const samplesOf = (connected: number | null, apis = [1]) =>
+const samplesOf = (connected: number | null, apis = [1], runtime = 14) =>
   every5.flatMap((seconds) => [
     {
       source: 'reference',
@@ -33,7 +33,7 @@ const samplesOf = (connected: number | null, apis = [1]) =>
     {
       source: 'database',
       at: iso(seconds),
-      connections: { 'dormduri_api/active': 1 },
+      connections: { 'dormduri_api/active': 1, 'dormduri_api/idle': runtime - 1 },
       notifyQueue: 0,
       database: { deadlocks: 0 },
     },
@@ -157,7 +157,9 @@ describe('실시간 값의 표', () => {
     expect(line(text, '연결 유지(237명)')).toContain('| 잼 |');
     expect(line(text, '도착 지연')).toContain('p95 340 ms');
     expect(line(text, 'NOTIFY 대기열')).toContain('| 잼 |');
-    expect(line(text, 'instance마다의 DB 연결')).toContain('1번 pool 6·LISTEN 1');
+    expect(line(text, 'instance마다의 DB 연결')).toContain(
+      '1번 pool 9·LISTEN 1, 2번 pool 9·LISTEN 1, runtime 역할의 연결 합 14 |',
+    );
     expect(line(text, '한 주소 60명 다시 붙기')).toContain('| 못 잼 |');
   });
 
@@ -167,14 +169,18 @@ describe('실시간 값의 표', () => {
       expect(line(unread, name)).toContain('| 못 잼 |');
   });
 
-  it('pool 6이나 LISTEN 1을 넘은 instance는 넘었다고 적는다', () => {
+  it('한 API의 pool 9나 LISTEN 1, 두 API의 runtime 역할 합 14를 넘으면 넘었다고 적는다', () => {
+    const crowded = input('two-apis', { samples: samplesOf(237, [1, 2], 15) }, { rollout });
+    expect(line(renderReport(reportOf(crowded)), 'instance마다의 DB 연결')).toContain(
+      '합 15 (예산을 넘음)',
+    );
     const wide = samplesOf(237, [1, 2]).map((sample) =>
       'apis' in sample
         ? {
             ...sample,
             apis: sample.apis!.map(({ container, values: own }) => ({
               container,
-              values: { ...own, 'api_prisma_pool_connections{state="total"}': 7 },
+              values: { ...own, 'api_prisma_pool_connections{state="total"}': 10 },
             })),
           }
         : sample,

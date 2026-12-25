@@ -8,7 +8,8 @@ interface Delays {
 }
 export interface Instance {
   readonly container: number;
-  readonly runtimeMax: number | null;
+  /** API가 세는 pool 전부의 연결(runtime과 retention worker). */
+  readonly poolMax: number | null;
   readonly listenMax: number | null;
   readonly connectedMax: number | null;
 }
@@ -63,6 +64,7 @@ export interface MeasuredRealtime {
     readonly viaOldApi: Delays;
     readonly viaNewApi: Delays;
     readonly instances: readonly Instance[];
+    readonly runtimeRoleMax: number | null;
   } | null;
   readonly reconnect: {
     readonly lost: number;

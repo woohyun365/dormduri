@@ -94,7 +94,7 @@ function instancesOf(samples) {
       );
     return {
       container,
-      runtimeMax: highest('api_prisma_pool_connections', ({ state }) => state === 'total'),
+      poolMax: highest('api_prisma_pool_connections', ({ state }) => state === 'total'),
       listenMax: highest('api_realtime_listen_connected'),
       connectedMax: highest('api_realtime_connected_sockets'),
     };
@@ -174,8 +174,20 @@ const delaysOf = (arrivals) => {
   };
 };
 
+/** 여러 API가 runtime 역할로 쥔 DB 연결(pool과 LISTEN)의 합. API가 스스로 세는 pool에는 다른 역할의 연결도 들어 있다. */
+const runtimeRoleMaxOf = (samples) =>
+  peak(
+    samples.map(({ connections }) =>
+      sum(
+        Object.entries(connections)
+          .filter(([key]) => key.startsWith(`${RUNTIME_ROLE}/`))
+          .map(([, count]) => count),
+      ),
+    ),
+  );
+
 /** 두 API가 함께 있던 동안, 보낼 곳을 바꾸기 전에 열린(옛 API에 남은) 연결로 온 알림과 그 뒤에 열린 연결로 온 알림. */
-function overlapOf({ arrivals, connections }, samples, rollout) {
+function overlapOf({ arrivals, connections }, samples, databases, rollout) {
   const [from, to] = [time(rollout?.switchedAt), time(rollout?.stopStartedAt)];
   if (!from || !to) return null;
   const key = ({ member, connection }) => `${member}/${connection}`;
@@ -185,11 +197,13 @@ function overlapOf({ arrivals, connections }, samples, rollout) {
       .map(key),
   );
   const during = arrivals.filter(({ at, ms }) => at - ms >= from && at - ms < to);
+  const together = ({ at }) => Date.parse(at) >= from && Date.parse(at) <= to;
   return {
     seconds: (to - from) / 1_000,
     viaOldApi: delaysOf(during.filter((one) => old.has(key(one)))),
     viaNewApi: delaysOf(during.filter((one) => !old.has(key(one)))),
     instances: instancesOf(samples.filter(({ at }) => at >= from && at <= to)),
+    runtimeRoleMax: runtimeRoleMaxOf(databases.filter(together)),
   };
 }
 
@@ -263,6 +277,7 @@ export function measureRealtime({
     ({ at }) => Date.parse(at) >= window.from && Date.parse(at) <= window.to,
   );
   const samples = withApis(inside);
+  const databases = inside.filter(({ source, error }) => source === 'database' && !error);
   const joined = samples
     .filter(({ at }) => at >= from)
     .map(({ apis }) =>
@@ -309,7 +324,7 @@ export function measureRealtime({
     instances: instancesOf(samples),
     recheck: recheckOf(samples),
     heldSeconds: heldSecondsOf(samples, statements),
-    overlap: overlapOf(k6, samples, rollout),
+    overlap: overlapOf(k6, samples, databases, rollout),
     reconnect: reconnectOf(k6, rollout),
   };
 }

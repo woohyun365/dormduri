@@ -22,7 +22,7 @@ const api = (seconds: number, connected: number, more: Record<string, number> = 
   api_realtime_connected_sockets: connected,
   api_realtime_listen_connected: 1,
   api_background_job_lock_held: 1,
-  'api_prisma_pool_connections{state="total"}': 6,
+  'api_prisma_pool_connections{state="total"}': 9,
   ...more,
 });
 const sample = (seconds: number, ...values: [number, Record<string, number | null>][]) => ({
@@ -322,9 +322,28 @@ describe('API가 둘일 때', () => {
     const { shortSampleRatio, instances } = measure({ samples, rollout });
     expect(shortSampleRatio).toBe(0);
     expect(instances).toEqual([
-      { container: 1, runtimeMax: 6, listenMax: 1, connectedMax: 40 },
-      { container: 2, runtimeMax: 6, listenMax: 1, connectedMax: 40 },
+      { container: 1, poolMax: 9, listenMax: 1, connectedMax: 40 },
+      { container: 2, poolMax: 9, listenMax: 1, connectedMax: 40 },
     ]);
+  });
+
+  it('겹친 동안 runtime 역할로 쥔 DB 연결의 합은 DB 표본에서 읽고, 없으면 null이다', () => {
+    const held = [
+      [90, 20],
+      [120, 12],
+      [150, 13],
+      [205, 18],
+    ].map(([seconds, idle]) => ({
+      source: 'database',
+      at: iso(seconds!),
+      connections: {
+        'dormduri_api/active': 1,
+        'dormduri_api/idle': idle,
+        'dormduri_retention_worker/idle': 3,
+      },
+    }));
+    expect(measure({ samples: [...samples, ...held], rollout }).overlap?.runtimeRoleMax).toBe(14);
+    expect(measure({ samples, rollout }).overlap?.runtimeRoleMax).toBeNull();
   });
 
   it('겹친 동안 옛 API의 연결로 온 알림만 고른다', () => {
@@ -353,8 +372,8 @@ describe('API가 둘일 때', () => {
       viaNewApi: { count: 2, maxMs: 30, late: 0 },
     });
     expect(overlap!.instances).toEqual([
-      { container: 1, runtimeMax: 6, listenMax: 1, connectedMax: 30 },
-      { container: 2, runtimeMax: 4, listenMax: 1, connectedMax: 10 },
+      { container: 1, poolMax: 9, listenMax: 1, connectedMax: 30 },
+      { container: 2, poolMax: 4, listenMax: 1, connectedMax: 10 },
     ]);
   });
 

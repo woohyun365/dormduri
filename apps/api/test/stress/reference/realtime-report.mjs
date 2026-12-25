@@ -1,9 +1,13 @@
 // 실시간 값의 표. 항목마다 잰 단계가 유효하고 값을 읽었을 때만 '잼'이다. 뜻은 README.md '실시간 값'에 있다.
 import { countsText, ms, orUnknown, percent, table } from './markdown.mjs';
 
-/** API 하나의 runtime pool과 LISTEN 연결의 예산. */
-const POOL = 6;
+/**
+ * API 하나의 연결 예산(infra/user-host/api/compose.yml): runtime pool 6, retention worker pool 3, LISTEN 1. API가 세는 pool은 앞 둘의
+ * 합이라, runtime과 LISTEN만의 합은 DB가 세는 역할마다의 연결로 따로 본다.
+ */
+const POOL = 6 + 3;
 const LISTEN = 1;
+const RUNTIME_ROLE = 6 + LISTEN;
 
 const time = (value) => orUnknown(value, ms);
 const none = (counts) => (counts === null ? '모름' : countsText(counts) || '없음');
@@ -11,15 +15,14 @@ const none = (counts) => (counts === null ? '모름' : countsText(counts) || '�
 const delays = ({ p95Ms, maxMs, late }) =>
   `p95 ${time(p95Ms)}·최대 ${time(maxMs)}, 15초 이상 ${late}건`;
 
-function instancesText(instances) {
-  const over = instances.some(
-    ({ runtimeMax, listenMax }) => runtimeMax > POOL || listenMax > LISTEN,
-  );
+function budgetText({ instances, runtimeRoleMax }) {
+  const over =
+    runtimeRoleMax > RUNTIME_ROLE * instances.length ||
+    instances.some(({ poolMax, listenMax }) => poolMax > POOL || listenMax > LISTEN);
   const each = instances.map(
-    ({ container, runtimeMax, listenMax }) =>
-      `${container}번 pool ${runtimeMax}·LISTEN ${listenMax}`,
+    ({ container, poolMax, listenMax }) => `${container}번 pool ${poolMax}·LISTEN ${listenMax}`,
   );
-  return `${each.join(', ')}${over ? ' (예산을 넘음)' : ''}`;
+  return `${each.join(', ')}, runtime 역할의 연결 합 ${runtimeRoleMax}${over ? ' (예산을 넘음)' : ''}`;
 }
 
 const connected = ({ connectedAverage, connectedLeast, losses }) =>
@@ -45,8 +48,9 @@ const queued = ({ notifyQueueMax, notifies }) =>
 
 const budget = ({ overlap }) =>
   overlap?.instances.length === 2 &&
-  overlap.instances.every(({ runtimeMax, listenMax }) => runtimeMax !== null && listenMax !== null)
-    ? instancesText(overlap.instances)
+  overlap.runtimeRoleMax !== null &&
+  overlap.instances.every(({ poolMax, listenMax }) => poolMax !== null && listenMax !== null)
+    ? budgetText(overlap)
     : null;
 
 const passedOn = ({ overlap }) =>
