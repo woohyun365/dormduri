@@ -56,6 +56,7 @@ describe('backoffice database boundary', () => {
   const SUPPORT_READS = [
     'SELECT "status", "lastMessageAt" FROM "SupportTicket" LIMIT 1',
     'SELECT "sourceFaqArticleId" FROM "SupportTicket" LIMIT 1',
+    'SELECT "appealOutcome", "appealDecidedAt", "appealAuditEventId" FROM "SupportTicket" LIMIT 1',
     'SELECT "id", "requesterUserId", "category", "subject", "relatedEntityId", "appealCategory", "statusChangedAt", "closedAt", "createdAt" FROM "SupportTicket" LIMIT 1',
     'SELECT * FROM "SupportTicketMessage" LIMIT 1',
     'SELECT "id", "recipientUserId", "sourceEventKey" FROM "UserNotification" LIMIT 1',
@@ -320,11 +321,17 @@ describe('backoffice database boundary', () => {
     }
   });
 
-  it('lets dormduri_backoffice answer tickets, and change nothing the member wrote', async () => {
+  it('lets dormduri_backoffice answer tickets and write down a mailed appeal, and change nothing the member wrote', async () => {
     const runtime = BACKOFFICE_LOGIN_USERS.runtime;
     for (const sql of [
       ...SUPPORT_READS,
       'UPDATE "SupportTicket" SET "status" = "status", "statusChangedAt" = "statusChangedAt", "closedAt" = "closedAt", "lastMessageAt" = "lastMessageAt", "updatedAt" = now()',
+      'UPDATE "SupportTicket" SET "appealOutcome" = NULL, "appealDecidedAt" = NULL, "appealAuditEventId" = NULL',
+      `INSERT INTO "SupportTicket" (
+         "id", "requesterUserId", "category", "subject", "status", "relatedEntityId", "appealCategory",
+         "emailReplyConsent", "lastMessageAt", "statusChangedAt", "createdAt", "updatedAt"
+       ) SELECT 't', "id", 'APPEAL', 's', 'OPEN', 'n', 'SANCTION', false, now(), now(), now(), now()
+         FROM "UserAccount" LIMIT 0`,
     ]) {
       await expect(sandbox.asUser(runtime, sql), sql).resolves.toBeDefined();
     }
@@ -333,7 +340,8 @@ describe('backoffice database boundary', () => {
       'UPDATE "SupportTicket" SET "requesterUserId" = \'u\'',
       'UPDATE "SupportTicket" SET "emailReplyConsent" = true',
       'UPDATE "SupportTicket" SET "sourceFaqArticleId" = NULL',
-      'INSERT INTO "SupportTicket" ("id", "requesterUserId", "category", "subject") VALUES (\'t\', \'u\', \'ACCOUNT\', \'s\')',
+      'INSERT INTO "SupportTicket" ("id", "requesterUserId", "category", "subject", "sourceFaqArticleId") VALUES (\'t\', \'u\', \'ACCOUNT\', \'s\', \'f\')',
+      'INSERT INTO "SupportTicket" ("id", "requesterUserId", "category", "subject", "appealOutcome") VALUES (\'t\', \'u\', \'APPEAL\', \'s\', \'UPHELD\')',
       'DELETE FROM "SupportTicket"',
       'UPDATE "SupportTicketMessage" SET "body" = \'b\'',
       'DELETE FROM "SupportTicketMessage"',

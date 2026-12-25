@@ -51,10 +51,12 @@ function isRetryableConflict(error: unknown): boolean {
       return true;
     }
   }
+  if (!(error instanceof Error)) return false;
+  // A conflict PostgreSQL finds at COMMIT comes from the adapter, with what it is only in the cause.
+  const cause = error.cause as { kind?: unknown } | undefined;
+  if (cause?.kind === 'TransactionWriteConflict') return true;
   // A raw query reports a deadlock as P2010 with the SQLSTATE only in the message; a model query as P2034.
-  return (
-    error instanceof Error && /40001|could not serialize access|Code: `40P01`/u.test(error.message)
-  );
+  return /40001|could not serialize access|Code: `40P01`/u.test(error.message);
 }
 
 /**
