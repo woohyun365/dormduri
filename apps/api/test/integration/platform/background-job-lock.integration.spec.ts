@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import { Client } from 'pg';
@@ -5,9 +6,11 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BackgroundJobLockService } from '../../../src/background-jobs/background-job-lock.service.js';
 import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
+import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
 import { PrometheusRegistryService } from '../../../src/platform/observability/metrics/prometheus-registry.service.js';
 import { createIntegrationApp } from '../_support/integration-app.js';
 import {
+  createIntegrationAdminPrisma,
   createIntegrationDatabaseSandbox,
   type IntegrationDatabaseSandbox,
 } from '../_support/integration-db.js';
@@ -65,6 +68,13 @@ async function startPendingSweep(app: INestApplication) {
     { timeout: 5_000 },
   );
   return finish;
+}
+
+/** One scheduled retention run of `app`, as its interval starts it. */
+function runScheduledRetentionSweep(app: INestApplication) {
+  const scheduler = app.get(RetentionSweepScheduler);
+  const scheduled = scheduler as unknown as { runScheduledSweep(): Promise<void> };
+  return scheduled.runScheduledSweep();
 }
 
 function wait(ms: number) {
@@ -186,6 +196,48 @@ describe('background job lock integration', () => {
     apps.splice(apps.indexOf(second), 1);
     await wait(SCHEDULED_RUNS_WINDOW_MS);
     expect(runsJobs(first)).toBe(false);
+  });
+
+  it('leaves the withdrawals operators asked for to the API that runs the jobs', async () => {
+    const sandbox = await startSandbox('background_job_lock_withdrawal');
+    const admin = createIntegrationAdminPrisma(sandbox);
+    try {
+      const first = await startApi();
+      const second = await startApi();
+      await vi.waitFor(async () => expect(await jobsThatRan(first)).toContain('retention_sweep'), {
+        timeout: 10_000,
+        interval: 100,
+      });
+      // The account is gone already, so the run that takes the request only deletes it.
+      const ask = () =>
+        admin.safetyRetentionRequest.create({
+          data: {
+            kind: 'ACCOUNT_DELETION',
+            targetUserId: 'withdrawn-member',
+            operatorAuditEventId: randomUUID(),
+            requestedAt: new Date(),
+          },
+        });
+      const waiting = () => admin.safetyRetentionRequest.count();
+
+      await ask();
+      await runScheduledRetentionSweep(second);
+      expect(await waiting()).toBe(1);
+      await runScheduledRetentionSweep(first);
+      expect(await waiting()).toBe(0);
+
+      await ask();
+      await first.get(BackgroundJobLockService).handOver();
+      await vi.waitFor(async () => expect(await waiting()).toBe(0), {
+        timeout: 10_000,
+        interval: 100,
+      });
+      await ask();
+      await runScheduledRetentionSweep(first);
+      expect(await waiting()).toBe(1);
+    } finally {
+      await admin.$disconnect();
+    }
   });
 
   it('passes the jobs on when the API that runs them stops, after its run in progress ended', async () => {
