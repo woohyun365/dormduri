@@ -170,6 +170,7 @@ test('a deletion that breaks a suite names the test and counts the links, anchor
     links: 2,
     anchors: 1,
     words: 6,
+    unseen: 0,
   });
   assert.match(ended.stdout, /unit\tbroken\texit 0 -> 1/u);
   assert.match(ended.stdout, /test\/label\.test\.mjs > 라벨 값을 읽는다/u);
@@ -197,12 +198,23 @@ test('an image, an HTML target and a link around an image count as links (R8c-2,
       '![in a fence](img/a.png)',
       '```',
       '',
+      '<img src=img/a.png> and <a href="with space.md">a name with a space</a>',
+      '',
+      '![shown](<img/a.png> "title") and [a name with a space](<with space.md>)',
+      '',
+      '[by reference]: <with space.md>',
+      '',
     ].join('\n'),
+    'docs/with space.md': '# A space in the name\n',
   });
   // Neither name is found by its default word: the documents write relative paths.
   const result = probe(
     await run(root, {
-      changes: [{ delete: 'docs/img' }, { move: 'docs/unused.md', to: 'docs/kept/unused.md' }],
+      changes: [
+        { delete: 'docs/img' },
+        { move: 'docs/unused.md', to: 'docs/kept/unused.md' },
+        { delete: 'docs/with space.md', words: ['A space in the name'] },
+      ],
       suites: [{ id: 'nothing', command: [process.execPath, '-e', '0'] }],
     }),
   );
@@ -214,6 +226,11 @@ test('an image, an HTML target and a link around an image count as links (R8c-2,
       ['link', 'docs/page.md:7', 'docs/img/a.png'],
       ['link', 'docs/page.md:7', 'docs/unused.md'],
       ['link', 'docs/page.md:7', 'docs/unused.md'],
+      ['link', 'docs/page.md:15', 'docs/img/a.png'],
+      ['link', 'docs/page.md:15', 'docs/with space.md'],
+      ['link', 'docs/page.md:17', 'docs/img/a.png'],
+      ['link', 'docs/page.md:17', 'docs/with space.md'],
+      ['link', 'docs/page.md:19', 'docs/with space.md'],
     ],
     'r1 m1-F2: the links that are left',
   );
@@ -473,6 +490,75 @@ test('a command that ends before its tests is broken, or unclear when it failed 
   const [unclear] = probe(failing).suites;
   assert.equal(unclear.status, 'unclear');
   assert.match(unclear.detail, /the one after the changes names no failing test/u);
+});
+
+test('a suite in which no test passed before the changes is unclear (R8c-2, r2 F1)', async () => {
+  const skipped = "import test from 'node:test';\n\ntest('left out', { skip: true }, () => {});\n";
+  const root = fixture({
+    'test/skipped.test.mjs': skipped,
+    'test/unlinked.test.mjs': "import 'a-package-that-is-not-installed';\n",
+  });
+  const ended = await run(root, {
+    changes: [{ delete: 'docs/unused.md' }],
+    suites: [
+      { id: 'absent', command: NODE_TEST('test/absent-*.test.mjs') },
+      { id: 'skipped', command: NODE_TEST('test/skipped.test.mjs') },
+      { id: 'unlinked', command: NODE_TEST('test/unlinked.test.mjs') },
+      { id: 'some', command: NODE_TEST('test/skipped.test.mjs', 'test/kept.test.mjs') },
+    ],
+  });
+  const { suites } = probe(ended);
+  assert.deepEqual(
+    suites.map(({ id, status }) => [id, status]),
+    [
+      ['absent', 'unclear'],
+      ['skipped', 'unclear'],
+      ['unlinked', 'unclear'],
+      ['some', 'same'],
+    ],
+    'r2 F1: a suite that can show no break counts as unchanged',
+  );
+  assert.deepEqual(
+    suites.map(({ before }) => [before.tests, before.pass]),
+    [
+      [0, 0],
+      [1, 0],
+      [1, 0],
+      [2, 1],
+    ],
+  );
+  assert.match(suites[1].detail, /before: no test passed/u);
+  assert.equal(ended.code, 1);
+});
+
+test('a word that no line had before the changes is named (R8c-2, r2 F1)', async () => {
+  const root = fixture();
+  const ended = await run(root, {
+    changes: [
+      { delete: 'docs/unused.md', words: ['Nothing points here', 'relabeled'] },
+      { move: 'docs/label.md', to: 'docs/tag.md', words: ['Back to the'] },
+    ],
+    suites: [SUITE],
+  });
+  const result = probe(ended);
+  // The first word was in the deleted file only: it is gone, which is what the search has to show.
+  assert.deepEqual(result.unseen, ['relabeled'], 'r2 F1: the word that finds nothing');
+  assert.equal(result.summary.unseen, 1);
+  assert.match(
+    ended.stdout,
+    /^unseen\trelabeled\tno line and no path had it before the changes$/mu,
+  );
+
+  const exitOf = async (words) => {
+    const one = await run(root, {
+      changes: [{ delete: 'docs/unused.md', words }],
+      suites: [SUITE],
+    });
+    return [one.code, probe(one).left, probe(one).unseen];
+  };
+  assert.deepEqual(await exitOf(['unsued']), [1, [], ['unsued']], 'r2 F1: only a misspelled word');
+  // Nobody writes the whole path, but it is a path of the tree and no misspelling.
+  assert.deepEqual(await exitOf(['docs/unused.md']), [0, [], []]);
 });
 
 test('a run without a result is unclear and never counts as unchanged (R8c-2)', async () => {

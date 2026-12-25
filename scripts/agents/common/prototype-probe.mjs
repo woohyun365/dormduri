@@ -11,21 +11,24 @@
 // Spec: { changes: [{ delete: path, words?: [text] } | { move: path, to: path, words?: [text] }],
 //         suites: [{ id, command: [argv] }], timeoutSeconds?: 300 }
 // A path is a file or a directory of the copy. `words` are the names to look for; without it a deleted or renamed file
-// is looked for by its name without the extension, a directory or a file that keeps its name by its old path.
+// is looked for by its name without the extension, a directory or a file that keeps its name by its old path. A word that
+// neither a line nor a path had before the changes is `unseen`: finding none of it says nothing, so it is no clean result.
+// With --link-node-modules what a suite itself writes into the packages, such as a cache, reaches the original.
 //
-// A link is one of a Markdown document: inline or by reference, an image, or the `src` or `href` of an HTML tag. A
-// relative path anywhere else, such as an import, is found by a word or by a suite only.
+// A link is one of a Markdown document (`.md`) as markdown-links.mjs reads it, inline or by reference, an image, or the
+// `src` or `href` of an HTML tag. A relative path anywhere else, such as an import, is found by a word or by a suite only.
 //
 // Output: `<id>.before.log` and `<id>.after.log` per suite and, at the end, `probe.json`; a directory without it holds a
-// run that did not finish. Exit 0 = every suite is the same and no such link, anchor or name is left, 1 = a suite is not
-// the same or something is left, 2 = input error (missing or invalid spec, unknown option, a path the copy does not have,
+// run that did not finish. Exit 0 = every suite is the same, no such link, anchor or name is left and no word is unseen,
+// 1 = one of these does not hold, 2 = input error (missing or invalid spec, unknown option, a path the copy does not have,
 // a destination that is taken, an `--out` with content, a workspace package together with --link-node-modules).
 //
 // Status per suite: same (no new failure and no test less), broken (a test fails that did not fail before, or the
 // command fails and did not before), fewer (no new failure, but fewer tests ran or passed: the test went with its file, or
 // the command no longer finds a file that moved), unclear (a run passed the time limit, both runs failed and one names no
-// failing test, or only the first run has a test count). A failing test is known by its file and title, a moved file by
-// its new path.
+// failing test, only the first run has a test count, or no test passed in the first run, so that a break would not show). A
+// failing test is known by its file and title, a moved file by its new path. The node test runner counts a file in which a
+// name pattern selects no test as one test that passed, so a wrong pattern shows in the printed count only.
 
 import {
   existsSync,
@@ -208,8 +211,8 @@ function applyChanges(copy, changes) {
 }
 
 // Gives a copy the index of the original with every entry at its place after the changes, one whose file is gone from the
-// working tree too. No object is written: an entry keeps the content the original index has for it. The refresh reads the files, so that a suite finds an unchanged one
-// unchanged; it ends with exit 1 when some are not.
+// working tree too. No object is written: an entry keeps the content the original index has for it. The refresh reads the
+// files, so that a suite finds an unchanged one unchanged; it ends with exit 1 when some are not.
 function setIndex(root, copy, changes) {
   const entries = git(root, ['ls-files', '--stage', '-z'], {
     encoding: 'utf8',
@@ -249,19 +252,46 @@ function wordPattern(word) {
 }
 
 const IMAGE = /!\[([^\]]*)\]\(\s*([^\s)]+)[^)]*\)/gu;
-const HTML_TARGET = /<[a-z][^>]*?\s(?:src|href)\s*=\s*["']([^"'\s]+)["'][^>]*>/giu;
+const HTML_TARGET =
+  /<[a-z][^>]*?\s(?:src|href)\s*=\s*(?:"([^">]+)"|'([^'>]+)'|([^\s"'>]+))[^>]*>/giu;
+// A target between `<` and `>`, in an inline link or in a definition, may hold a space.
+const POINTED = /(\]\(\s*|^\s*\[[^\]]+\]:\s*)<([^<>\n]+)>/gmu;
+// A target as `links` reads it, up to a space or a parenthesis.
+const escaped = (target) =>
+  target.trim().replace(/[ ()]/gu, (c) => `%${c.charCodeAt(0).toString(16)}`);
 // Every link of a Markdown text outside code: those `links` reads, a link around an image among them, then the images and
 // the HTML targets, which it leaves out.
 function allLinks(root, path, source) {
-  const text = prose(source).replace(/`+[^`\n]*`+/gu, '');
+  const text = prose(source)
+    .replace(/`+[^`\n]*`+/gu, '')
+    .replace(POINTED, (_, start, target) => `${start}${escaped(target)}`);
   const others = [
     ...[...text.matchAll(IMAGE)].map((match) => match[2]),
-    ...[...text.matchAll(HTML_TARGET)].map((match) => match[1]),
+    ...[...text.matchAll(HTML_TARGET)].map((match) => escaped(match[1] ?? match[2] ?? match[3])),
   ];
   return [
     ...links(root, path, text.replace(IMAGE, '$1')),
     ...links(root, path, others.map((target) => `[.](${target})`).join('\n')),
   ];
+}
+
+// The lines of a file of the copy; none for a link or a binary file.
+function linesOf(copy, path) {
+  if (!lstatSync(resolve(copy, path)).isFile()) return [];
+  const bytes = readFileSync(resolve(copy, path));
+  return bytes.includes(0) ? [] : splitLines(bytes.toString('utf8'));
+}
+
+// The words neither a line nor a path of the copy has: the search for them can find nothing.
+function unseenWords(copy, files, words) {
+  const left = new Map(words.map((word) => [word, wordPattern(word)]));
+  for (const path of files) {
+    if (!left.size) break;
+    const lines = [path, ...linesOf(copy, path)];
+    for (const [word, pattern] of left)
+      if (lines.some((line) => pattern.test(line))) left.delete(word);
+  }
+  return [...left.keys()];
 }
 
 // The lines of the changed copy that still name a removed path: a Markdown link to it (an anchor when it has a
@@ -274,10 +304,8 @@ function whatIsLeft(copy, places, words) {
   const patterns = [...new Set(words)].map((word) => [word, wordPattern(word)]);
   const rows = [];
   for (const [old, path] of places) {
-    if (path === null || !lstatSync(resolve(copy, path)).isFile()) continue;
-    const bytes = readFileSync(resolve(copy, path));
-    if (bytes.includes(0)) continue;
-    const lines = splitLines(bytes.toString('utf8'));
+    if (path === null) continue;
+    const lines = linesOf(copy, path);
     lines.forEach((line, index) => {
       for (const [word, pattern] of patterns)
         if (pattern.test(line)) rows.push({ kind: 'word', path, line: index + 1, target: word });
@@ -366,6 +394,12 @@ function judge(before, after, places, timeoutMs) {
     const counted = (run) => typeof run.counts.tests === 'number';
     if (counted(before) && !counted(after))
       return { status: 'unclear', detail: 'after: the output has no test count', newFailures };
+    if (before.counts.pass === 0)
+      return {
+        status: 'unclear',
+        detail: 'before: no test passed, so a break would not show',
+        newFailures,
+      };
     const less = ['tests', 'pass'].some((name) => after.counts[name] < before.counts[name]);
     return { status: less ? 'fewer' : 'same', newFailures };
   }
@@ -404,11 +438,9 @@ export async function runProbe({ root, plan, out, linkNodeModules: link = false 
       words: wordsOf(change, files),
       files: counts[index],
     }));
-    const left = whatIsLeft(
-      after,
-      places,
-      changes.flatMap(({ words }) => words),
-    );
+    const words = changes.flatMap((change) => change.words);
+    const unseen = unseenWords(before, files, words);
+    const left = whatIsLeft(after, places, words);
     try {
       mkdirSync(out, { recursive: true });
     } catch (error) {
@@ -445,6 +477,7 @@ export async function runProbe({ root, plan, out, linkNodeModules: link = false 
       changes,
       suites,
       left,
+      unseen,
       summary: {
         suites: suites.length,
         broken: count(suites, 'status', 'broken'),
@@ -454,6 +487,7 @@ export async function runProbe({ root, plan, out, linkNodeModules: link = false 
         links: count(left, 'kind', 'link'),
         anchors: count(left, 'kind', 'anchor'),
         words: count(left, 'kind', 'word'),
+        unseen: unseen.length,
       },
     };
     writeFileSync(resolve(out, RESULT), `${JSON.stringify(result, null, 2)}\n`);
@@ -464,7 +498,7 @@ export async function runProbe({ root, plan, out, linkNodeModules: link = false 
   }
 }
 
-function format({ suites, left, summary }, out) {
+function format({ suites, left, unseen, summary }, out) {
   const change = (name, { before, after }) =>
     `${name} ${before[name] ?? '-'} -> ${after[name] ?? '-'}`;
   return [
@@ -483,6 +517,7 @@ function format({ suites, left, summary }, out) {
       .slice(0, LISTED)
       .map(({ kind, path, line, target }) => `${kind}\t${path}:${line}\t${target}`),
     ...(left.length > LISTED ? [`... ${left.length - LISTED} more in ${RESULT}`] : []),
+    ...unseen.map((word) => `unseen\t${word}\tno line and no path had it before the changes`),
     Object.entries(summary)
       .map(([key, value]) => `${key} ${value}`)
       .join(' '),
@@ -522,7 +557,8 @@ export async function main(
     const out = resolve(cwd, values.out);
     const result = await runProbe({ root, plan, out, linkNodeModules: link });
     log(format(result, out));
-    return result.left.length || result.suites.some(({ status }) => status !== 'same') ? 1 : 0;
+    const { suites, left, unseen } = result;
+    return left.length || unseen.length || suites.some(({ status }) => status !== 'same') ? 1 : 0;
   } catch (caught) {
     if (!(caught instanceof InputError)) throw caught;
     error(caught.message);
