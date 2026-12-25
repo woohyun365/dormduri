@@ -20,4 +20,9 @@ export type NotificationMailChoiceReader = (
  */
 export type NotificationMailChoiceRegistry = {
   registerSupportTicketMailChoice(reader: NotificationMailChoiceReader): void;
+  /**
+   * Whether the decision on the recipient's appeal goes by mail. It has a reader of its own because the decision on a
+   * suspension or a permanent ban goes whatever the member chose on the ticket.
+   */
+  registerAppealDecisionMail(reader: NotificationMailChoiceReader): void;
 };

@@ -23,15 +23,13 @@ type TicketMailKind = Extract<
   NotificationKind,
   'SUPPORT_TICKET_REPLIED' | 'SUPPORT_TICKET_RESOLVED'
 >;
-export type NotificationMailKind = TicketMailKind | 'ENFORCEMENT_APPLIED' | 'ENFORCEMENT_LIFTED';
+export type NotificationMailKind =
+  TicketMailKind | 'SUPPORT_APPEAL_RESOLVED' | 'ENFORCEMENT_APPLIED' | 'ENFORCEMENT_LIFTED';
 
-type TicketMailWords = Pick<MailContent, 'subject' | 'title'> & { line: string; closed: boolean };
+type TicketMailWords = Pick<MailContent, 'subject' | 'title'> & { line: string };
 
 const OPEN_TICKET_LABEL = '문의 확인하기';
-const TEXT_STAYS_IN_APP = '개인정보를 지키려고 문의와 답변 내용은 메일에 담지 않아요.';
-const WHY_SENT = "'답변을 메일로도 받기'를 켠 문의라서 보냈어요.";
-/** A closed ticket shows no switch, and no mail follows it. */
-const TURN_OFF_HINT = '문의 화면에서 언제든 끌 수 있어요.';
+const ANSWER_AFTER_LOGIN = '답변 내용은 로그인 후 확인해 주세요.';
 
 const ANSWERED = {
   subject: '[돔두리] 문의에 답변이 왔어요',
@@ -47,6 +45,11 @@ const DONE = {
   title: '문의 처리가 끝났어요',
   line: '남겨 주신 문의를 운영팀이 확인하고 처리를 마쳤어요.',
 };
+
+// The decision on an appeal bears on the member's rights, so its mail speaks formally (fe.ds.copy-style).
+const DECIDED_TITLE = '이의 신청 결과를 안내해 드립니다';
+const DECIDED_LINE = '보내 주신 이의 신청의 검토를 마쳤습니다.';
+const DECISION_AFTER_LOGIN = '결과와 답변은 로그인 후 확인해 주세요.';
 
 const SUSPENDED_LINE = '운영 정책에 따라 계정 이용이 정지됐어요.';
 const BANNED_LINE = '운영 정책에 따라 계정이 영구 이용 정지됐어요.';
@@ -106,10 +109,25 @@ const REOPENED_MAIL: MailContent = {
   footer: [MAIL_SITE_LABEL],
 };
 
+function appealMail(ticketId: string): MailContent {
+  return {
+    subject: `[돔두리] ${DECIDED_TITLE}`,
+    preheader: DECIDED_LINE,
+    title: DECIDED_TITLE,
+    lead: [DECIDED_LINE],
+    code: null,
+    summary: null,
+    action: { label: '결과 확인하기', url: supportTicketUrl(ticketId) },
+    safety: [DECISION_AFTER_LOGIN],
+    footer: [MAIL_SITE_LABEL],
+  };
+}
+
 export function isNotificationMailKind(kind: NotificationKind): kind is NotificationMailKind {
   return (
     kind === 'SUPPORT_TICKET_REPLIED' ||
     kind === 'SUPPORT_TICKET_RESOLVED' ||
+    kind === 'SUPPORT_APPEAL_RESOLVED' ||
     kind === 'ENFORCEMENT_APPLIED' ||
     kind === 'ENFORCEMENT_LIFTED'
   );
@@ -122,12 +140,14 @@ export function supportTicketUrl(ticketId: string): string {
 
 export type NotificationMailInput =
   | { kind: TicketMailKind; payload: unknown; ticketId: string }
+  | { kind: 'SUPPORT_APPEAL_RESOLVED'; ticketId: string }
   | { kind: 'ENFORCEMENT_APPLIED'; measure: NotificationEnforcementMailMeasure }
   | { kind: 'ENFORCEMENT_LIFTED' };
 
 export function buildNotificationMailContent(input: NotificationMailInput): MailContent {
   if (input.kind === 'ENFORCEMENT_APPLIED') return restrictedMail(input.measure);
   if (input.kind === 'ENFORCEMENT_LIFTED') return REOPENED_MAIL;
+  if (input.kind === 'SUPPORT_APPEAL_RESOLVED') return appealMail(input.ticketId);
   const words = ticketMailWords(input.kind, input.payload);
   return {
     subject: words.subject,
@@ -137,7 +157,7 @@ export function buildNotificationMailContent(input: NotificationMailInput): Mail
     code: null,
     summary: null,
     action: { label: OPEN_TICKET_LABEL, url: supportTicketUrl(input.ticketId) },
-    safety: [TEXT_STAYS_IN_APP, words.closed ? WHY_SENT : `${WHY_SENT} ${TURN_OFF_HINT}`],
+    safety: [ANSWER_AFTER_LOGIN],
     footer: [MAIL_SITE_LABEL],
   };
 }
@@ -153,9 +173,6 @@ export function renderNotificationMail(input: NotificationMailInput): RenderedMa
 
 function ticketMailWords(kind: TicketMailKind, payload: unknown): TicketMailWords {
   const { status } = notificationPayloadSchemaByKind[kind].parse(payload);
-  const closed = status === 'CLOSED';
-  if (kind === 'SUPPORT_TICKET_RESOLVED') {
-    return { ...DONE, closed };
-  }
-  return { ...(status === 'WAITING_USER' ? ANSWERED : ANSWERED_AND_DONE), closed };
+  if (kind === 'SUPPORT_TICKET_RESOLVED') return DONE;
+  return status === 'WAITING_USER' ? ANSWERED : ANSWERED_AND_DONE;
 }
