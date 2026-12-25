@@ -254,7 +254,7 @@ export function MemberDetail({
           {reviewClosed ? null : (
             <>
               <p className="text-caption text-fg-description">
-                금칙어에 걸린 닉네임입니다. 지금 닉네임에 문제가 없으면 닫으세요.
+                닉네임이 금칙어에 걸려 검토에 올랐습니다. 지금 닉네임에 문제가 없으면 닫으세요.
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button

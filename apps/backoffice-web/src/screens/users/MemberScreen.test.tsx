@@ -161,7 +161,7 @@ describe('MemberScreen', () => {
     const review = screen.getByRole('region', { name: '닉네임 검토' });
     // The review can be older than the nickname, so the screen does not say the word list found this one.
     expect(review).toHaveTextContent('지금 닉네임: 푸른고래');
-    expect(review).toHaveTextContent('금칙어에 걸린 닉네임입니다.');
+    expect(review).toHaveTextContent('닉네임이 금칙어에 걸려 검토에 올랐습니다.');
     await userEvent.click(within(review).getByRole('button', { name: '문제 없음으로 닫기' }));
     expect(await within(review).findByRole('alert')).toBeInTheDocument();
     // Refused because it changed: the list the browser kept is old as well.

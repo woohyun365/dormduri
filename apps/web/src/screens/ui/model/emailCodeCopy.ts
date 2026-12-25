@@ -22,7 +22,7 @@ export const emailCodeCopy = {
   codeRequired: '인증 코드를 입력해 주세요.',
   codeTooShort: `${EMAIL_CODE_LENGTH}자리 인증 코드를 모두 입력해 주세요.`,
   codeInvalid: '인증 코드가 맞지 않아요.',
-  codeExpired: '인증 시간이 만료됐어요. 새 인증 코드를 받아주세요.',
+  codeExpired: '인증 시간이 만료됐어요. 새 인증 코드를 받아 주세요.',
   help: {
     title: '인증 메일이 보이지 않나요?',
     spam: '스팸함에도 없다면 이메일 주소를 확인해 주세요.',
