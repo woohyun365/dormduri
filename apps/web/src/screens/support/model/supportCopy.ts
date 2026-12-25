@@ -98,16 +98,6 @@ export const inquiryFormCopy = {
   appealCategoryMissing: '이의 신청 종류를 골라 주세요.',
   pickerTitle: (label: string) => `${label} 선택`,
   pickerClose: '닫기',
-  related: {
-    measure: {
-      label: '이의 신청할 조치',
-      detail: '보고 있던 조치',
-    },
-    report: {
-      label: '이의 신청할 신고 결과',
-      detail: '보고 있던 신고의 처리 결과',
-    },
-  },
   subject: '제목',
   subjectHint: '120자까지 쓸 수 있어요.',
   subjectMissing: '제목을 적어 주세요.',

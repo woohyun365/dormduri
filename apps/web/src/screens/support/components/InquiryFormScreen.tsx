@@ -1,6 +1,5 @@
 'use client';
 
-import { ShieldAlert } from 'lucide-react';
 import { useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton } from '@/screens/ui/controls/buttons';
@@ -44,7 +43,7 @@ export type FilledInquiry = InquiryValues & {
 
 // Writing an inquiry (/support/inquiries/new), for a member only. The kind first (the FAQ's kinds),
 // an appeal not among them, then the subject and the body with their limits, and whether an answer is also mailed. An appeal about a record is
-// the same form opened with that record in the address (OUX-Q3, OUX-Q24): what it is about stands on top, the kind is
+// the same form opened with that record in the address (OUX-Q3, OUX-Q24): the description says what it is about, the kind is
 // fixed and the appeal's own kind is the one the address names, or is asked when it names none. Both kinds are picked from a list that
 // opens from the field (OUX-Q18). Sending is never held: a missing field says why under itself and takes the focus. A
 // failed send keeps what was written and its reason takes the focus.
@@ -134,15 +133,7 @@ export function InquiryFormScreen({
         className="flex flex-col gap-6"
       >
         <SubmitMessage submit={submit} resultRef={resultRef} />
-        {about ? (
-          <section aria-label={copy.related[about].label} className="flex flex-col gap-2">
-            <p className="text-body-sm font-medium">{copy.related[about].label}</p>
-            <div className="flex items-start gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4">
-              <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-fg-muted" />
-              <p className="text-body-sm">{copy.related[about].detail}</p>
-            </div>
-          </section>
-        ) : (
+        {about ? null : (
           <Select
             label={copy.category}
             placeholder={copy.categoryPlaceholder}

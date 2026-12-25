@@ -21,9 +21,7 @@ describe('InquiryFormScreen', () => {
     render(<InquiryFormScreen unreadCount={0} address={reportAppeal} />);
 
     expect(screen.getByRole('heading', { level: 1, name: copy.appealTitle })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: copy.related.report.label })).toHaveTextContent(
-      copy.related.report.detail,
-    );
+    expect(screen.getByText(copy.appealDescription.report)).toBeVisible();
     expect(screen.getByRole('combobox', { name: copy.appealCategory })).toHaveTextContent(
       '신고 처리 결과',
     );
@@ -33,7 +31,7 @@ describe('InquiryFormScreen', () => {
   it('leaves the kind of an appeal against a measure to the member', () => {
     render(<InquiryFormScreen unreadCount={0} address={{ ...reportAppeal, appeal: null }} />);
 
-    expect(screen.getByRole('region', { name: copy.related.measure.label })).toBeInTheDocument();
+    expect(screen.getByText(copy.appealDescription.measure, { exact: false })).toBeVisible();
     expect(screen.getByRole('combobox', { name: copy.appealCategory })).toHaveTextContent(
       copy.appealCategoryPlaceholder,
     );
