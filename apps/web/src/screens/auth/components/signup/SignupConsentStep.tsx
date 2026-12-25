@@ -74,7 +74,6 @@ export function SignupConsentStep({
     <FormColumn
       titleRef={titleRef}
       title={copy.title}
-      description={copy.description}
       step={<SignupStepBar step="LEGAL_CONSENT" />}
       secondary={<PreviousStep onClick={onBack} />}
     >
@@ -120,19 +119,14 @@ export function SignupConsentStep({
               {signupFlowCopy.next}
             </button>
             {left ? (
-              <p id={reasonId} className="text-label text-fg-muted">
+              <p id={reasonId} className="sr-only">
                 {copy.incomplete}
               </p>
             ) : null}
           </div>
         </form>
       ) : documents.status === 'loading' ? (
-        <Callout
-          tone="info"
-          role="status"
-          title={copy.loading.title}
-          detail={copy.loading.detail}
-        />
+        <Callout tone="info" role="status" title={copy.loading.title} />
       ) : (
         <div className={formStack}>
           <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
@@ -192,14 +186,10 @@ function ConsentItems({
                 label={`${copy.required} ${copy.terms}`}
                 checked={checks.terms}
                 onChange={(checked) => onChange('terms', checked)}
-                describedBy={`${id}-terms`}
                 inputRef={itemRefs.terms}
               />
             }
           />
-          <p id={`${id}-terms`} className="pl-8 text-label text-fg-muted">
-            {copy.termsSummary}
-          </p>
         </li>
         <li className={itemBox}>
           <ItemHead
@@ -267,10 +257,7 @@ function PrivacyPolicyRow() {
       className="flex min-h-target-primary items-center gap-3 rounded-control border border-stroke-subtle bg-layer-default px-3 py-2 focus-visible:focus-ring"
     >
       <FileText aria-hidden="true" className="size-5 shrink-0 text-fg-brand" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-body-sm font-medium">{copy.privacyTitle}</span>
-        <span className="text-label text-fg-muted">{copy.privacyBody}</span>
-      </span>
+      <span className="min-w-0 flex-1 text-body-sm font-medium">{copy.privacyTitle}</span>
       <span className="flex shrink-0 items-center gap-0.5 text-body-sm font-medium text-fg-brand">
         {copy.privacyOpen}
         <span className="sr-only"> ({legalLinkCopy.newTab})</span>

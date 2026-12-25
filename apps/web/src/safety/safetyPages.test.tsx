@@ -288,7 +288,7 @@ describe('the block list', () => {
     await askFor(/^회원 b/);
     expect(calls).toHaveLength(2);
     expect(button(/차단 해제: 회원 b/)).toHaveAttribute('aria-disabled', 'true');
-    expect(button(/차단 해제: 회원 b/)).toHaveAccessibleDescription(/끝나면 해제할 수 있어요/);
+    expect(button(/차단 해제: 회원 b/)).toHaveAccessibleDescription(/앞의 해제가 끝난 뒤/);
     await act(async () => running.resolve(unblocked()));
     expect(await screen.findByText('회원 a님 차단을 해제했어요.')).toBeVisible();
     expect(button(/^회원 b/)).toHaveAttribute('aria-expanded', 'true');

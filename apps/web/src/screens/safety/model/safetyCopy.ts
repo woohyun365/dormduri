@@ -14,8 +14,7 @@ import type { MeasureClosure } from './safetyRows';
 // 차단): both lists drop each other, match requests stop, the other side is not told, unblocking is always possible.
 export const recordsCopy = {
   title: '신고·제재 기록',
-  description:
-    '내가 한 신고의 처리 상태와 나에게 내려진 조치를 확인해요. 조치에 동의하지 않으면 이의 신청을 남길 수 있어요.',
+  description: '조치에 동의하지 않으면 이의를 신청할 수 있습니다.',
   activeMeasures: '진행 중인 조치',
   openReports: '처리 중인 신고',
   nothingOpen: '진행 중인 조치나 처리 중인 신고가 없어요.',
@@ -62,17 +61,17 @@ export const reportDetailCopy = {
   result: '처리 결과',
   results: {
     ACTION_TAKEN: {
-      title: '정책 위반을 확인하고 조치했어요',
-      detail: '상대에게 내린 조치의 종류와 기간은 알려 드리지 않아요.',
+      title: '정책 위반을 확인하고 조치했습니다',
+      detail: '상대에게 내린 조치의 종류와 기간은 알려 드리지 않습니다.',
     },
     NO_ACTION: {
-      title: '검토했지만 추가 조치는 하지 않았어요',
+      title: '검토했지만 추가 조치는 하지 않았습니다',
       detail:
-        '신고한 내용만으로는 정책 위반을 확인하지 못했어요. 다시 같은 일이 생기면 새로 신고해 주세요.',
+        '신고한 내용만으로는 정책 위반을 확인하지 못했습니다. 다시 같은 일이 생기면 새로 신고해 주세요.',
     },
   },
   appeal: {
-    hint: '처리 결과에 동의하지 않으면 이의 신청을 남길 수 있어요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드려요.',
+    hint: '처리 결과에 동의하지 않으면 이의를 신청할 수 있습니다. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드립니다.',
     action: '결과에 이의 신청',
   },
   sent: '내가 보낸 신고',
@@ -106,12 +105,12 @@ export const measureDetailCopy = {
   basis: '근거',
   closure: '운영팀 처리',
   closures: {
-    REVOKED: '운영팀이 이 조치를 취소했어요.',
-    REPLACED: '운영팀이 이 조치를 다른 조치로 바꿨어요. 새 조치는 기록에서 볼 수 있어요.',
-    RESTORED: '운영팀이 조치를 취소하고 가린 글을 다시 보이게 했어요.',
+    REVOKED: '운영팀이 이 조치를 취소했습니다.',
+    REPLACED: '운영팀이 이 조치를 다른 조치로 변경했습니다. 새 조치는 기록에서 볼 수 있습니다.',
+    RESTORED: '운영팀이 조치를 취소하고 가린 글을 다시 공개했습니다.',
   },
   appeal: {
-    hint: '조치에 동의하지 않으면 이의 신청을 남길 수 있어요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드려요.',
+    hint: '조치에 동의하지 않으면 이의를 신청할 수 있습니다. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드립니다.',
     action: '이의 신청',
   },
   missing: {
@@ -176,7 +175,7 @@ export const measureReasonLabels: Record<EnforcementReasonCategory, string> = {
 
 export const blocksCopy = {
   title: '차단 관리',
-  description: '차단한 회원과는 서로 보이지 않아요. 언제든 해제할 수 있어요.',
+  description: '차단한 회원과는 서로 보이지 않아요.',
   listName: '차단한 회원',
   unblock: '차단 해제',
   unknown: '더 이상 볼 수 없는 회원',
@@ -196,11 +195,11 @@ export const blocksCopy = {
     detail: '네트워크를 확인한 뒤 더 보기를 다시 눌러 주세요.',
   },
   confirmTitle: '차단을 해제할까요?',
-  confirmBody: (name: string) =>
-    `${name}님과 다시 서로 목록에 보이고 매칭 요청을 주고받을 수 있어요. 지난 대화와 북마크는 돌아오지 않고, 상대에게는 알리지 않아요.`,
+  confirmBody:
+    '서로 목록에 다시 보여요. 지난 대화와 북마크는 돌아오지 않아요. 상대에게는 알리지 않아요.',
   cancel: '취소',
   unblocking: '해제하는 중',
-  waiting: '다른 회원의 차단을 해제하고 있어요. 끝나면 해제할 수 있어요.',
+  waiting: '앞의 해제가 끝난 뒤 다시 눌러 주세요.',
   unblocked: (name: string) => `${name}님 차단을 해제했어요.`,
   unblockFailed: { title: '차단을 해제하지 못했어요', detail: '잠시 후 다시 시도해 주세요.' },
   unblockNetwork: {

@@ -59,7 +59,6 @@ export function NoticesScreen({
         />
       )}
       title={noticesCopy.title}
-      description={noticesCopy.description}
     >
       <KindNav current={severity} />
       {notices.status !== 'ready' ? (

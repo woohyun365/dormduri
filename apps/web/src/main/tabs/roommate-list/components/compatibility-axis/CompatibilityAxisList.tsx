@@ -21,9 +21,6 @@ export function CompatibilityAxisList({ viewModel }: CompatibilityAxisListProps)
           >
             축별 적합도
           </h3>
-          <p className="mt-1 text-xs leading-5 text-(--knu-text-secondary)">
-            {viewModel.privacyNote}
-          </p>
         </div>
       </div>
 

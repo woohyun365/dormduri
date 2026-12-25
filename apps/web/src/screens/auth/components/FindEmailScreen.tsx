@@ -60,7 +60,6 @@ function CodeSteps({
   return (
     <FormColumn
       title={entering ? copy.codeTitle : copy.title}
-      description={entering ? copy.codeDescription : copy.description}
       secondary={
         entering ? (
           <DeliveryHelp
@@ -116,7 +115,6 @@ function FoundStep({ loginEmail }: { loginEmail: string }) {
     <FormColumn
       titleRef={titleRef}
       title={copy.title}
-      description={copy.description}
       invite={
         <div className="flex flex-col items-center gap-2">
           <p className="text-fg-muted">{copy.reset}</p>

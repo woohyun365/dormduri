@@ -2,6 +2,6 @@
 // change): the two entries must be the same code points. Moved from the auth controller boundary, where field checks
 // and their words do not belong (Owner 2026-12-14).
 export function validatePasswordConfirm(password: string, confirm: string): string {
-  if (password !== confirm) return '비밀번호가 일치하지 않습니다.';
+  if (password !== confirm) return '비밀번호가 일치하지 않아요.';
   return '';
 }

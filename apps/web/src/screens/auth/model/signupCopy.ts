@@ -20,7 +20,7 @@ export const signupFlowCopy = {
 
 export const signupEmailCopy = {
   title: '이메일 인증',
-  description: '강원대학교 이메일로 인증해주세요',
+  description: '강원대학교 이메일로 인증해 주세요',
   // In the mail help: why a code may not come, said of any address and not of the typed one (AU-R39).
   helpRegistered:
     '이미 가입한 이메일이면 코드가 오지 않아요. 아래 로그인이나 비밀번호 찾기를 이용해요.',
@@ -50,22 +50,19 @@ export const signupEmailCopy = {
 // consent document's own text. signupConsentDocument.test.ts holds the sentence to the seed document.
 export const signupConsentCopy = {
   title: '필수 항목 확인',
-  description: '각 내용을 확인한 뒤 필수 항목에 동의해요.',
   all: '필수 항목 모두 동의',
   required: '[필수]',
-  age: '만 14세 이상이에요',
+  age: '만 14세 이상입니다',
   terms: '이용약관 동의',
-  termsSummary: '서비스를 이용할 때 알아두고 지켜야 할 내용을 확인해요.',
   collection: '개인정보 수집·이용 동의',
   collectionSummary:
-    '가입·매칭·신고 처리에 이메일·학교 정보·프로필을 쓰고 탈퇴 때까지 보관해요. 동의하지 않을 수 있지만, 그러면 가입할 수 없어요.',
+    '가입·매칭·신고 처리에 이메일·학교 정보·프로필을 쓰고 탈퇴 때까지 보관합니다. 동의하지 않을 수 있지만, 그러면 가입할 수 없습니다.',
   collectionToggle: '수집 내용 자세히',
   view: '내용 보기',
   privacyTitle: '개인정보 처리방침',
-  privacyBody: '내 정보가 어떻게 이용되고 보호되는지 확인해요.',
   privacyOpen: '보기',
   incomplete: '필수 확인·동의 항목을 모두 선택해 주세요.',
-  loading: { title: '필수 내용을 불러오고 있어요.', detail: '잠시만 기다려 주세요.' },
+  loading: { title: '필수 내용을 불러오고 있어요.' },
   loadFailed: {
     title: '필수 문서를 불러오지 못해 지금은 가입할 수 없어요',
     detail: '잠시 후 다시 불러와 주세요.',
@@ -80,7 +77,6 @@ export const signupConsentCopy = {
 
 export const signupCredentialsCopy = {
   title: '로그인 정보 만들기',
-  description: '닉네임과 비밀번호를 설정해요.',
   nicknameLabel: '닉네임',
   nicknamePlaceholder: `한글 또는 영문 ${NICKNAME_LENGTH}`,
   nicknameHint: `한글·영문 ${NICKNAME_LENGTH}, 숫자 조합 가능`,
@@ -90,7 +86,7 @@ export const signupCredentialsCopy = {
   nicknameAvailable: '사용할 수 있는 닉네임이에요.',
   nicknameEdited: '닉네임을 수정했어요. 다시 확인해 주세요.',
   nicknameUnchecked: '닉네임 중복 확인을 완료해 주세요.',
-  nicknameTaken: '이미 사용 중인 닉네임입니다.',
+  nicknameTaken: '이미 사용 중인 닉네임이에요.',
   nicknameUnavailable: '닉네임을 확인하지 못했어요',
   password: {
     label: '비밀번호',
@@ -103,7 +99,6 @@ export const signupCredentialsCopy = {
 
 export const signupAcademicCopy = {
   title: '학적 정보를 확인해요',
-  description: '캠퍼스와 기본 정보를 입력해요.',
   fixed: '캠퍼스·성별은 가입 후 변경할 수 없어요.',
   campusLabel: '캠퍼스',
   // Matching is Chuncheon only for now, signup is not (profile-matching PM-R31).
@@ -111,18 +106,17 @@ export const signupAcademicCopy = {
     `${campus}는 지금 매칭 서비스를 제공하지 않아요. 가입은 할 수 있어요.`,
   genderLabel: '성별',
   collegeLabel: '단과대',
-  collegeHint: '선택한 캠퍼스의 소속 단과대를 선택해요.',
   collegePlaceholder: '단과대를 선택해요',
   collegeNeedsCampus: '캠퍼스를 먼저 선택해요',
   birthYearLabel: '출생연도',
   birthYearHint: `만 ${MIN_SIGNUP_AGE_YEARS}세부터 만 ${MAX_SIGNUP_AGE_YEARS}세까지 선택할 수 있어요.`,
   birthYearPlaceholder: '출생연도를 선택해요',
   birthYearOption: (year: number) => `${year}년`,
-  campusRequired: '캠퍼스를 선택해주세요.',
-  genderRequired: '성별을 선택해주세요.',
-  collegeRequired: '단과대를 선택해주세요.',
-  collegeUnavailable: '선택한 캠퍼스의 단과대를 다시 선택해주세요.',
-  birthYearRequired: '출생연도를 선택해주세요.',
+  campusRequired: '캠퍼스를 선택해 주세요.',
+  genderRequired: '성별을 선택해 주세요.',
+  collegeRequired: '단과대를 선택해 주세요.',
+  collegeUnavailable: '선택한 캠퍼스의 단과대를 다시 선택해 주세요.',
+  birthYearRequired: '출생연도를 선택해 주세요.',
   submit: '가입하기',
   submitting: '가입하고 있어요.',
   throttledSubmit: '가입 제한 중',
@@ -140,7 +134,7 @@ export const signupResultCopy = {
 
 export const signupExitCopy = {
   title: '가입을 그만둘까요?',
-  description: '이 탭에 입력한 정보가 삭제돼요.',
+  description: '입력한 정보가 사라져요.',
   stay: '계속 작성',
   leave: '나가기',
 } as const;

@@ -40,7 +40,6 @@ export function AboutScreen({
             key: 'licenses',
             label: aboutCopy.licenses,
             href: settingsPaths.licenses,
-            note: aboutCopy.licensesNote,
           }}
         />
       </ItemList>
@@ -66,7 +65,6 @@ export function LicensesScreen({
       back={{ href: settingsPaths.about, label: licensesCopy.back }}
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="settings" />}
       title={licensesCopy.title}
-      description={licensesCopy.intro}
     >
       <ItemList>
         {entries.map((entry) => (

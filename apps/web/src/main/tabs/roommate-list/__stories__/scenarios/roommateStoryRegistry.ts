@@ -197,7 +197,7 @@ export const roommateStoryScenarios: Record<RoommateStoryScenarioKey, RoommateSt
     key: 'seasonOpenRegistered',
     title: 'Season Open + Registered / scope-controlled exploration',
     description:
-      '시즌 등록을 마친 사용자가 캠퍼스 전체와 같은 건물 탐색 범위를 한 story에서 전환해 확인합니다.',
+      '시즌 등록을 마친 회원이 캠퍼스 전체와 같은 건물 탐색 범위를 한 story에서 전환해 확인합니다.',
     category: 'search',
     seasonGroup: 'seasonOpen',
     searchResponse: seasonOpenRegisteredSameDormitory,

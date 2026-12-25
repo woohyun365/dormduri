@@ -82,7 +82,7 @@ page 여백과 카드 안 여백을 40px에서 24px로 줄여, 가장 긴 탈퇴
 ## 문구
 
 - 문구는 `model/arrivalCopy.ts`·`accountCopy.ts`(계정 메뉴와 돌아가기)·`passwordChangeCopy.ts`·`devicesCopy.ts`·`deleteCopy.ts`
-  상수이고 해요체입니다([fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)).
+  상수이고 말투는 [fe.ds.copy-style](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)을 따릅니다.
   제목은 기능 하나가 아니라 서비스 전체를 말하고 설명은 기다려 달라는 한 줄입니다(Owner 2026-12-12). test와 story는 문구를 글자로
   되풀이하지 않고 이 상수를 가져옵니다.
 - 계정 메뉴의 이름은 각 화면 제목 그대로입니다. 탈퇴 처리 세 줄은 서비스가 하는 일로 말하고(Owner 2026-12-09), 시즌 참여 중인 사람에게는

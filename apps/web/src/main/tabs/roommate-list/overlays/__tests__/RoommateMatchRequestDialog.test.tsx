@@ -111,7 +111,7 @@ describe('RoommateMatchRequestDialog', () => {
 
     const dialog = screen.getByRole('dialog', { name: '매칭 요청 보내기' });
     expect(within(dialog).getByRole('alert')).toHaveTextContent(
-      '이번 시즌에는 해당 유저에게 더 이상 매칭 요청을 보낼 수 없어요',
+      '이번 시즌에는 이 회원에게 더 이상 매칭 요청을 보낼 수 없어요',
     );
     expect(within(dialog).queryByLabelText('요청 메시지 (선택)')).not.toBeInTheDocument();
 

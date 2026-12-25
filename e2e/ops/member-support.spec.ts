@@ -22,7 +22,7 @@ const WRONG_PASSWORD = 'not-the-password-1';
 // packages/account/contract/src/auth/policy/constants.ts: the fifth wrong password locks the login for five minutes.
 const LOGIN_FAILURE_LIMIT = 5;
 
-type LookupKind = '학교 email' | '닉네임' | '코드 메일 받은 주소';
+type LookupKind = '학교 이메일' | '닉네임' | '코드 메일 받은 주소';
 
 async function lookUp(page: Page, kind: LookupKind, value: string) {
   const form = page.getByRole('form', { name: '회원 찾기' });
@@ -88,16 +88,16 @@ test('an operator finds a member by school email and by nickname, sees the accou
   const account = page.getByRole('region', { name: member.nickname, exact: true });
   const expectMember = async () => {
     await expect(valueOf(account, '회원 id')).toHaveText(id);
-    await expect(valueOf(account, '학교 email')).toHaveText(member.email);
+    await expect(valueOf(account, '학교 이메일')).toHaveText(member.email);
     await expect(account.getByText('이용 중', { exact: true })).toBeVisible();
-    await expect(valueOf(account, 'email 인증')).toHaveText(`${times!.verified} KST`);
+    await expect(valueOf(account, '이메일 인증')).toHaveText(`${times!.verified} KST`);
     await expect(valueOf(account, '가입')).toHaveText(`${times!.joined} KST`);
     await expect(
       valueOf(page.getByRole('region', { name: '로그인', exact: true }), '마지막 로그인'),
     ).toHaveText(`${times!.login} KST`);
   };
 
-  await lookUp(page, '학교 email', member.email);
+  await lookUp(page, '학교 이메일', member.email);
   await expectMember();
   expect(auditOf(id)).toEqual([expect.objectContaining(MEMBER_VIEW)]);
 
@@ -143,9 +143,7 @@ test('an operator sees the reset code a member asked for, its mail and the reque
   await expect(requests.getByRole('cell').nth(1)).toHaveText('비밀번호 재설정');
   await expect(requests.getByRole('cell').nth(2)).toHaveText('보냄');
   await expect(requests.getByRole('cell').nth(3)).toHaveText('1');
-  await expect(
-    page.getByText('제한에 걸려 거절된 요청은 기록에 없고 요청 제한 표에만 반영됩니다.'),
-  ).toBeVisible();
+  await expect(page.getByText('거절된 요청은 요청 제한 표에서 보세요.')).toBeVisible();
   const limit = page
     .getByRole('region', { name: '코드 메일 요청 제한' })
     .getByRole('row')
@@ -164,7 +162,7 @@ test('an operator sees the reset code a member asked for, its mail and the reque
   await expect(
     page
       .getByRole('region', { name: '인증 사건 목록' })
-      .getByRole('cell', { name: '인증 code 요청', exact: true })
+      .getByRole('cell', { name: '인증 코드 요청', exact: true })
       .first(),
   ).toBeVisible();
   await expectNoSecret();
@@ -200,7 +198,7 @@ test('an operator sees that wrong passwords locked a member out, the time left a
 
   const page = await loginOperator(await openRecordedContext('operator', backoffice), OPERATOR);
   await page.goto('/users');
-  await lookUp(page, '학교 email', member.email);
+  await lookUp(page, '학교 이메일', member.email);
   const login = page.getByRole('region', { name: '로그인', exact: true });
   await expect(valueOf(login, '틀린 횟수')).toHaveText(`${LOGIN_FAILURE_LIMIT}번`);
   await expect(valueOf(login, '마지막으로 틀린 때')).toHaveText(
@@ -234,7 +232,7 @@ test('an operator ends every session of a member: both devices reach the login s
 
   const page = await loginOperator(await openRecordedContext('operator', backoffice), OPERATOR);
   await page.goto('/users');
-  await lookUp(page, '학교 email', member.email);
+  await lookUp(page, '학교 이메일', member.email);
   await page.getByRole('button', { name: '모든 접속 끝내기' }).click();
   const confirm = page.getByRole('alertdialog', { name: '모든 접속 끝내기' });
   await confirm.getByLabel('사유', { exact: true }).selectOption({ label: '회원 요청' });
@@ -276,7 +274,7 @@ test('an operator ends every session of a member: both devices reach the login s
   ]);
 
   // Read again: the account is as it was, and the change names the operator's audit event.
-  await lookUp(page, '학교 email', member.email);
+  await lookUp(page, '학교 이메일', member.email);
   await expect(
     page.getByRole('region', { name: member.nickname, exact: true }).getByText('이용 중'),
   ).toBeVisible();

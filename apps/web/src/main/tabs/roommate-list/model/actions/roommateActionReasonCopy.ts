@@ -22,7 +22,7 @@ const UNAVAILABLE_REASON_LABELS: Record<PublicTargetActionUnavailableReason, str
   VIEWER_PROFILE_INCOMPLETE: '프로필 완성 후 요청할 수 있어요.',
   VIEWER_NOT_ASSIGNED: '건물 배정 후 요청할 수 있어요.',
   TARGET_NOT_PUBLIC: '목록 이후 상대 공개 상태가 바뀌었을 수 있어요.',
-  DIFFERENT_DORMITORY: '다른 건물이라 새 요청 기능이 닫혔어요.',
+  DIFFERENT_DORMITORY: '다른 건물이라 요청할 수 없어요.',
   VIEWER_ALREADY_MATCHED: '이미 매칭되어 새 요청 기능이 닫혔어요.',
   TARGET_ALREADY_MATCHED: '상대의 매칭 상태가 바뀌어 새 요청 기능이 닫혔어요.',
   SEASON_NOT_ACTIONABLE: '지금은 새 요청 기능이 닫혀 있어요.',
@@ -33,7 +33,7 @@ const UNAVAILABLE_REASON_LABELS: Record<PublicTargetActionUnavailableReason, str
   MATCH_REQUEST_ALREADY_PENDING: '진행 중인 요청은 매칭 탭에서 확인할 수 있어요.',
   MATCH_REQUEST_PENDING_LIMIT_REACHED: '진행 중인 요청을 먼저 확인해 주세요.',
   MATCH_REQUEST_DIRECTION_LIMIT_REACHED:
-    '이번 시즌에는 해당 유저에게 더 이상 매칭 요청을 보낼 수 없어요',
+    '이번 시즌에는 이 회원에게 더 이상 매칭 요청을 보낼 수 없어요',
   MATCH_REQUEST_DIRECTION_COOLDOWN_ACTIVE: '같은 상대에게는 잠시 후 다시 요청할 수 있어요.',
 };
 
@@ -87,7 +87,7 @@ const MATCH_REQUEST_ERROR_COPY: Record<string, RoommateActionSafeCopy> = {
   },
   MATCH_REQUEST_DIRECTION_LIMIT_REACHED: {
     title: '매칭 요청을 보내지 못했어요.',
-    message: '이번 시즌에는 해당 유저에게 더 이상 매칭 요청을 보낼 수 없어요',
+    message: '이번 시즌에는 이 회원에게 더 이상 매칭 요청을 보낼 수 없어요',
   },
   MATCH_REQUEST_DIRECTION_COOLDOWN_ACTIVE: {
     title: '아직 다시 요청할 수 없어요.',

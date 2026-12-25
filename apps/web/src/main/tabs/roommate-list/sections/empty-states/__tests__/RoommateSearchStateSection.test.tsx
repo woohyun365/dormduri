@@ -10,13 +10,10 @@ describe('RoommateSearchStateSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent('탐색이 닫혔어요.');
   });
 
-  it('loading state를 status role과 안전 문구로 표시한다', () => {
+  it('loading state를 status role로 표시한다', () => {
     render(<RoommateSearchStateSection state={{ kind: 'loading' }} />);
 
     expect(screen.getByRole('status')).toHaveTextContent('룸메이트 목록을 불러오는 중이에요');
-    expect(
-      screen.getByText('공개 가능한 요약 정보와 현재 시즌 상태를 확인하고 있어요.'),
-    ).toBeInTheDocument();
     expect(screen.getByTestId('roommate-search-loading-skeleton')).toBeInTheDocument();
   });
 

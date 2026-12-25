@@ -25,8 +25,8 @@ describe('useLoginForm', () => {
     });
 
     expect(result.current.fieldErrors).toEqual({
-      email: '이메일을 입력해주세요.',
-      password: '비밀번호를 입력해주세요.',
+      email: '이메일을 입력해 주세요.',
+      password: '비밀번호를 입력해 주세요.',
     });
     expect(onLogin).not.toHaveBeenCalled();
   });

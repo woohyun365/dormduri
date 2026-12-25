@@ -37,7 +37,7 @@ describe('InquiryFormScreen', () => {
     );
   });
 
-  it('tells a restricted member when the answer comes and nothing of the notices, which do not open for them', () => {
+  it('tells a restricted member neither when the answer comes nor of the notices, which do not open for them', () => {
     const restricted = { logout: 'idle', onLogout: vi.fn() } as const;
     render(
       <InquiryFormScreen
@@ -47,8 +47,8 @@ describe('InquiryFormScreen', () => {
       />,
     );
 
-    expect(screen.getByText(copy.restrictedDescription)).toBeVisible();
-    expect(screen.queryByText(copy.description)).toBeNull();
+    expect(screen.queryByText(/하루 안에/)).toBeNull();
+    expect(screen.queryByText(/알림/)).toBeNull();
   });
 
   it('says each missing field under itself, takes the focus to the first and sends nothing', () => {

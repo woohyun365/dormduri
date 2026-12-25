@@ -48,7 +48,7 @@ const SAFE_ERROR_MESSAGES: Record<RoommateApiErrorCode, string> = {
   ROOMMATE_SEARCH_NETWORK_ERROR:
     '룸메이트 찾기 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
   ROOMMATE_SEARCH_SCHEMA_INVALID:
-    '룸메이트 찾기 응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    '룸메이트 찾기 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
   ROOMMATE_ACTION_NETWORK_ERROR: '룸메이트 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
   ROOMMATE_ACTION_SCHEMA_INVALID:
     '룸메이트 요청 응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
@@ -59,7 +59,8 @@ const SAFE_ERROR_MESSAGES: Record<RoommateApiErrorCode, string> = {
   ROOMMATE_PROFILE_DETAIL_ENTRY_REQUIRED:
     '정상 목록 진입 맥락을 확인할 수 없어 상세 정보를 열지 않았어요.',
   PROFILE_NOT_VISIBLE: '상세 정보를 다시 확인할 수 없어요.',
-  INVALID_ROOMMATE_SEARCH_QUERY: '검색 조건이 최신 룸메이트 찾기 정책과 맞지 않아요.',
+  INVALID_ROOMMATE_SEARCH_QUERY:
+    '룸메이트 찾기 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
   MATCH_REQUEST_TARGET_NOT_FOUND: '매칭 요청 대상을 다시 확인할 수 없어요.',
   MATCH_REQUEST_NOT_ALLOWED: '현재 상태에서는 매칭 요청을 보낼 수 없어요.',
   MATCH_REQUEST_SELF_TARGET_NOT_ALLOWED: '자기 자신에게는 매칭 요청을 보낼 수 없어요.',
@@ -79,12 +80,14 @@ const SAFE_ERROR_MESSAGES: Record<RoommateApiErrorCode, string> = {
   INVALID_REPORT_REQUEST: '신고 내용을 다시 확인해 주세요.',
   REPORT_TARGET_NOT_REPORTABLE: '현재 상태에서는 신고할 수 없어요.',
   REPORT_TARGET_NOT_SUPPORTED: '아직 지원하지 않는 신고 대상이에요.',
-  BFF_UPSTREAM_SCHEMA_INVALID: '룸메이트 찾기 응답 형식이 올바르지 않아요.',
+  BFF_UPSTREAM_SCHEMA_INVALID:
+    '룸메이트 찾기 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
   BFF_UPSTREAM_UNAVAILABLE: '룸메이트 찾기 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
-  BFF_UPSTREAM_NON_JSON_RESPONSE: '룸메이트 찾기 응답을 읽지 못했어요. 잠시 후 다시 시도해 주세요.',
+  BFF_UPSTREAM_NON_JSON_RESPONSE:
+    '룸메이트 찾기 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
   BFF_UPSTREAM_MALFORMED_JSON_RESPONSE:
-    '룸메이트 찾기 응답을 해석하지 못했어요. 잠시 후 다시 시도해 주세요.',
-  BFF_UPSTREAM_URL_INVALID: '룸메이트 찾기 요청 경로가 올바르지 않아요.',
+    '룸메이트 찾기 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
+  BFF_UPSTREAM_URL_INVALID: '룸메이트 찾기 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
   UNKNOWN_ROOMMATE_SEARCH_ERROR:
     '룸메이트 찾기 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
   UNKNOWN_ROOMMATE_ACTION_ERROR: '룸메이트 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',

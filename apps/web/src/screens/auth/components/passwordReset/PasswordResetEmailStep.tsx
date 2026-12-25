@@ -57,7 +57,6 @@ export function PasswordResetEmailStep({
     <FormColumn
       titleRef={titleRef}
       title={entering ? copy.codeTitle : copy.title}
-      description={entering ? copy.codeDescription : copy.description}
       step={<PasswordResetStepBar index={1} />}
       secondary={
         entering ? (

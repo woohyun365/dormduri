@@ -24,9 +24,7 @@ export function HistoryEntryDialog({
       onClose={onClose}
       onRetry={onRetry}
       errorTitle={unavailable ? '과거 상대 프로필을 확인할 수 없어요.' : undefined}
-      errorMessage={
-        unavailable ? '이 기록은 정책상 더 이상 상세 정보를 제공하지 않아요.' : undefined
-      }
+      errorMessage={unavailable ? '이 기록은 더 볼 수 없어요.' : undefined}
     />
   );
 }

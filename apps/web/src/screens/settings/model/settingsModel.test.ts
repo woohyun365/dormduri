@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
+import { informalSentences } from '@/screens/ui/test-support/userCopyChecks';
 import { buildVersion } from './buildVersion';
 import { meSections, openMeRows } from './meRows';
-import { aboutCopy, nicknameCopy } from './settingsCopy';
+import { aboutCopy, nicknameCopy, recoveryEmailCopy } from './settingsCopy';
 import { settingsSections } from './settingsRows';
 
 describe('buildVersion', () => {
@@ -66,5 +67,13 @@ describe('the nickname question', () => {
     ['bear', "'bear'(으)로"],
   ])('ends %s with the right particle', (next, words) => {
     expect(nicknameCopy.confirm.detail(next)).toContain(words);
+  });
+});
+
+describe('the consent to a recovery email', () => {
+  it('is formal', () => {
+    const { check, hint } = recoveryEmailCopy.consent;
+
+    expect(informalSentences([check.replace('(선택)', ''), hint])).toEqual([]);
   });
 });

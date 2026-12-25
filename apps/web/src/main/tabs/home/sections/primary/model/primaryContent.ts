@@ -957,7 +957,7 @@ function buildSeasonMatchingActiveMatchPolicyHints(): PrimaryPolicyHint[] {
   return [
     {
       label: '매칭 확정',
-      text: `룸메이트 매칭이 확정됐어요. 다른 유저와의 대화·매칭 요청은 닫혀요.`,
+      text: `룸메이트 매칭이 확정됐어요. 다른 회원과의 대화·매칭 요청은 닫혀요.`,
       icon: UserRoundCheck,
       iconClassName: 'text-indigo-600',
     },
@@ -983,7 +983,7 @@ function buildSeasonMatchingActiveMatchPolicyHints(): PrimaryPolicyHint[] {
 }
 
 function buildSeasonMatchingRegisteredPolicyHints(): PrimaryPolicyHint[] {
-  const roomSelectionText = '매칭을 확정하면 다른 사용자와의 대화·매칭 요청은 종료돼요.';
+  const roomSelectionText = '매칭을 확정하면 다른 회원과의 대화·매칭 요청은 종료돼요.';
 
   return [
     {

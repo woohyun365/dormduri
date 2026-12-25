@@ -62,8 +62,8 @@ export function ProfileDetailDialogs({
           onBlock?.(profile.id, profile.nickname);
           onCloseSheet();
         }}
-        title="사용자 차단"
-        message={`${profile.nickname}님을 차단하시겠습니까?\n\n차단하면 해당 사용자가 목록에서 제거됩니다.`}
+        title="회원 차단"
+        message={`${profile.nickname}님을 차단하시겠습니까?\n\n차단하면 해당 회원이 목록에서 제거됩니다.`}
         confirmLabel="차단하기"
         variant="danger"
       />

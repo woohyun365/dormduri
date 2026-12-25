@@ -38,6 +38,9 @@ export function LoadStatus({
       </div>
     );
   }
-  const words = phase === 'slow' ? copy.slow : copy.loading;
-  return <Callout tone="info" role="status" title={words.title} detail={words.detail} />;
+  return phase === 'slow' ? (
+    <Callout tone="info" role="status" title={copy.slow.title} detail={copy.slow.detail} />
+  ) : (
+    <Callout tone="info" role="status" title={copy.loading.title} />
+  );
 }

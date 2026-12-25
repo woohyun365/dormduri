@@ -109,13 +109,6 @@ export function RecoveryEmailScreen({
       back={{ href: settingsPaths.hub, label: copy.back }}
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="settings" />}
       title={copy.title}
-      description={
-        view.step === 'code'
-          ? view.replacing
-            ? copy.replace.codeIntro
-            : copy.codeIntro
-          : copy.intro
-      }
     >
       {view.step === 'load' ? (
         <LoadStatus phase={view.phase} copy={copy.load} onRetry={onRetry} />
@@ -158,7 +151,6 @@ export function RecoveryEmailScreen({
             />
           ) : null}
           <AuthValue label={copy.label} value={view.address} />
-          <p className="text-body-sm text-fg-muted">{copy.registered.note}</p>
           {view.deleteFailed ? (
             <FormMessage focusRef={resultRef}>{copy.deleteConfirm.failed}</FormMessage>
           ) : null}

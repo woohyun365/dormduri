@@ -511,7 +511,7 @@ describe('an appeal from its record only', () => {
     stubBff({ [CREATE]: [alreadyAppealed], 'GET /api/enforcements/e3': [offline] });
     render(<NewInquiryPageClient query={appeal} />);
     writeAppeal();
-    expect(await screen.findByRole('alert')).toHaveTextContent('이미 이의를 신청한 조치예요');
+    expect(await screen.findByRole('alert')).toHaveTextContent('이미 이의를 신청한 조치입니다');
     expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('본문');
     expect(mockReplace).not.toHaveBeenCalled();
   });

@@ -26,8 +26,8 @@ const NOTICE_COPY: Record<
   Pick<RoommateSearchNoticeModel, 'title' | 'message' | 'liveRegion' | 'emptyState'>
 > = {
   MATCHED_TARGETS_EXCLUDED: {
-    title: '이미 매칭된 사용자는 제외했어요',
-    message: '현재 룸메이트 찾기 결과에는 이미 매칭된 사용자가 포함되지 않아요.',
+    title: '이미 매칭된 회원은 제외했어요',
+    message: '현재 룸메이트 찾기 결과에는 이미 매칭된 회원이 포함되지 않아요.',
     liveRegion: 'polite',
     emptyState: false,
   },

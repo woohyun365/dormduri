@@ -11,7 +11,6 @@ export const noticeSeverityLabels: Record<NoticeSeverity, string> = {
 
 export const noticesCopy = {
   title: '공지사항',
-  description: '서비스 운영 소식과 점검 일정을 알려 드려요.',
   kindsName: '공지 종류',
   all: '전체',
   load: loadCopy('공지를'),
@@ -29,7 +28,7 @@ export const noticesCopy = {
   loadingMore: '불러오는 중',
   moreFailed: {
     title: '공지를 더 불러오지 못했어요',
-    detail: '잠시 뒤 다시 눌러 주세요.',
+    detail: '잠시 후 다시 눌러 주세요.',
   },
 } as const;
 

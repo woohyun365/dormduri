@@ -7,14 +7,14 @@ export const restrictedCopy = {
   // The title until the session says which restriction it is.
   loadingTitle: '정지 안내',
   suspended: {
-    title: '계정 이용이 정지됐어요',
-    until: (when: string) => `${when}까지 이용이 정지돼요`,
-    openEnded: '정지 해제 시점은 운영팀 검토 후 안내해 드려요',
-    detail: '정지 기간에는 룸메 찾기, 매칭, 채팅을 이용할 수 없어요.',
+    title: '계정 이용이 정지되었습니다',
+    until: (when: string) => `${when}까지 이용이 정지됩니다`,
+    openEnded: '정지 해제 시점은 운영팀 검토 후 안내해 드립니다',
+    detail: '정지 기간에는 룸메 찾기, 매칭, 채팅을 이용할 수 없습니다.',
   },
   banned: {
-    title: '영구 이용 정지된 계정이에요',
-    detail: '이 계정으로는 룸메 찾기, 매칭, 채팅을 더 이상 이용할 수 없어요.',
+    title: '영구 이용 정지된 계정입니다',
+    detail: '이 계정으로는 룸메 찾기, 매칭, 채팅을 더 이상 이용할 수 없습니다.',
   },
   badge: { suspended: '정지 중', banned: '영구 정지' },
   content: '조치 내용',
@@ -27,13 +27,13 @@ export const restrictedCopy = {
   others: '함께 진행 중인 조치',
   appeal: {
     title: '이의 신청',
-    once: '조치마다 한 번만 할 수 있어요. 7일 안에 결과를 알려 드려요.',
+    once: '조치마다 한 번만 할 수 있습니다. 7일 안에 결과를 알려 드립니다.',
     action: '이의 신청하기',
     written: '보낸 이의 신청',
     sent: (when: string) => `${when} 보냄`,
-    reviewing: '7일 안에 결과를 알려 드려요.',
-    asked: '운영팀이 추가 확인을 요청했어요. 이의 신청에서 답변해 주세요.',
-    reviewed: '검토를 마쳤어요. 결과는 이의 신청에서 확인해 주세요.',
+    reviewing: '7일 안에 결과를 알려 드립니다.',
+    asked: '운영팀이 추가 확인을 요청했습니다. 이의 신청에서 답변해 주세요.',
+    reviewed: '검토를 마쳤습니다. 결과는 이의 신청에서 확인해 주세요.',
     reviewingBadge: '검토 중',
     askedBadge: '답변 필요',
     reviewedBadge: '검토 마침',
@@ -57,18 +57,22 @@ export const restrictedCopy = {
 export const withdrawalCopy = {
   title: '탈퇴 요청',
   facts: {
-    review: '운영팀이 확인하고 10일 안에 처리하거나, 바로 할 수 없으면 언제 되는지 알려 드려요.',
-    identity: '닉네임·프로필·생활 패턴을 바로 알아볼 수 없게 처리해요. 되돌릴 수 없어요.',
-    records: '제재 기록과 이의 신청은 처리방침이 정한 기간 동안 따로 보관해요.',
+    review:
+      '운영팀이 확인하고 10일 안에 처리하거나, 바로 처리할 수 없으면 처리 예정일을 알려 드립니다.',
+    identity: '닉네임·프로필·생활 패턴을 바로 알아볼 수 없게 처리합니다. 되돌릴 수 없습니다.',
+    records: '제재 기록과 이의 신청은 처리방침이 정한 기간 동안 따로 보관합니다.',
   },
-  suspended: '정지 기간에는 같은 학교 이메일로 다시 가입할 수 없어요',
-  banned: '탈퇴한 날부터 3년 동안 같은 학교 이메일로 다시 가입할 수 없어요',
-  agree: '위 내용을 확인했어요',
+  suspended: '정지 기간에는 같은 학교 이메일로 다시 가입할 수 없습니다',
+  banned: '탈퇴한 날부터 3년 동안 같은 학교 이메일로 다시 가입할 수 없습니다',
+  agree: '위 내용을 확인했습니다',
   agreeMissing: '내용을 확인한 뒤 체크해 주세요.',
   submit: '탈퇴 요청 보내기',
   submitting: '보내는 중',
   // What the request says in the inquiry it makes; the operators and the member both read it there.
-  inquiry: { subject: '탈퇴 요청', body: '계정 탈퇴를 요청해요. 탈퇴 전 안내를 모두 확인했어요.' },
+  inquiry: {
+    subject: '탈퇴 요청',
+    body: '계정 탈퇴를 요청합니다. 탈퇴 전 안내를 모두 확인했습니다.',
+  },
   failed: {
     title: '탈퇴 요청을 보내지 못했어요',
     detail: '잠시 후 다시 보내 주세요.',

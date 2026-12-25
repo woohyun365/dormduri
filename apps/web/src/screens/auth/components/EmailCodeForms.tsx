@@ -46,7 +46,7 @@ export function EmailRequestForm({
   /** A notice above the field that the step brings (the proof expired, the address has an account). */
   notice?: ReactNode;
   /** The field's words when the address is not the school one (the email finding's recovery address). */
-  field?: { label: string; placeholder: string };
+  field?: { label: string; placeholder: string; describedBy?: string };
 }) {
   const emailRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -67,6 +67,7 @@ export function EmailRequestForm({
       {notice}
       <FormField
         label={field.label}
+        describedBy={field.describedBy}
         type="email"
         name="email"
         inputMode="email"

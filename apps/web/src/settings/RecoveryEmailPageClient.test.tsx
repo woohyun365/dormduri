@@ -44,7 +44,7 @@ const refusedWith = (code: string) => ok({ success: false, code, error: 'x' });
 
 const title = () => screen.getByRole('heading', { level: 1 });
 const field = (label: string) => screen.getByRole('textbox', { name: label });
-const consent = () => screen.getByRole('checkbox', { name: /위 내용에 동의해요/ });
+const consent = () => screen.getByRole('checkbox', { name: /위 내용에 동의합니다/ });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (label: string, value: string) =>
   fireEvent.change(field(label), { target: { value } });
@@ -103,7 +103,6 @@ describe('RecoveryEmailPageClient', () => {
     const calls = await open({ [READ]: [none], [ASK]: [sent], [SAVE]: [saved(false)] });
     await askFirst();
     expect(await screen.findByText(NEW)).toBeInTheDocument();
-    expect(screen.getByText(copy.codeIntro)).toBeInTheDocument();
     await enterCode();
 
     expect(await screen.findByText(copy.registered.saved)).toBeInTheDocument();
@@ -147,7 +146,9 @@ describe('RecoveryEmailPageClient', () => {
     ]);
     expect(consent()).not.toBeChecked();
     expect(
-      screen.getByText('동의하지 않아도 서비스는 그대로 쓸 수 있어요. 이메일 찾기만 쓸 수 없어요.'),
+      screen.getByText(
+        '동의하지 않아도 서비스를 이용할 수 있습니다. 이메일 찾기만 이용할 수 없습니다.',
+      ),
     ).toBeInTheDocument();
   });
 

@@ -175,7 +175,7 @@ export function toMatchingHistoryEntryView(entry: MatchHistoryEntry): MatchingHi
       : entry.result === 'UNMATCHED_AFTER_SUCCESS'
         ? (entry.unmatchedAt ?? entry.finalizedAt)
         : entry.finalizedAt;
-  const nickname = entry.counterpartNickname.trim() || '사용자';
+  const nickname = entry.counterpartNickname.trim() || '회원';
 
   return {
     id: entry.id,

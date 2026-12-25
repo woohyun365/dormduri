@@ -6,7 +6,7 @@ import type {
 } from '@repo/shared/support';
 import { loadCopy } from '../../ui/model/loadCopy';
 
-// How soon an answer comes, said beside the public address and on the writing page.
+// How soon an answer comes, said beside the public address.
 const answerWithin = '보통 하루 안에 답변드려요.';
 
 // The help center home's words (/support). A member writes an inquiry with the form; someone not logged in reads
@@ -14,6 +14,7 @@ const answerWithin = '보통 하루 안에 답변드려요.';
 // the address for the rest). The home and the FAQ open without a login (Owner OUX-Q13); the inquiry pages need one.
 export const supportCopy = {
   title: '고객센터',
+  // For someone not logged in, who has no 문의하기 button at the title.
   description: '자주 묻는 질문을 먼저 확인하고, 해결되지 않으면 문의를 남겨 주세요.',
   write: '문의하기',
   faq: '자주 묻는 질문',
@@ -32,7 +33,6 @@ export const supportCopy = {
   waysToWrite: {
     title: '찾는 답이 없나요?',
     name: '문의하는 방법',
-    formDetail: '문의를 남기면 운영팀이 확인하고 답해 드려요.',
     login: '로그인하고 문의하기',
     loginDetail: '답변을 알림과 내 문의에서 볼 수 있어요.',
     mail: '메일로 문의하기',
@@ -48,7 +48,6 @@ export const supportCopy = {
 // The FAQ page (/support/faq): every question by its kind, and the way to write when none answers.
 export const faqCopy = {
   title: '자주 묻는 질문',
-  description: '분류를 고르면 그 분류의 질문만 보여요.',
   all: '전체',
   back: '고객센터',
   categoryEmpty: {
@@ -64,7 +63,6 @@ export const faqCopy = {
 // The member's inquiries (/support/inquiries), newest first.
 export const inquiriesCopy = {
   title: '내 문의',
-  description: '남긴 문의의 진행 상태와 답변을 확인해요.',
   back: '고객센터',
   more: '더 보기',
   loadingMore: '불러오는 중',
@@ -79,16 +77,14 @@ export const inquiriesCopy = {
 export const inquiryFormCopy = {
   title: '문의하기',
   appealTitle: '이의 신청',
-  description: `${answerWithin} 답변은 내 문의와 알림에서 볼 수 있어요.`,
-  restrictedDescription: answerWithin,
   appealDescription: {
     measure:
-      '조치에 동의하지 않는 이유를 적어 주세요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드려요.',
+      '조치에 동의하지 않는 이유를 적어 주세요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드립니다.',
     report:
-      '신고 처리 결과에 동의하지 않는 이유를 적어 주세요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드려요.',
+      '신고 처리 결과에 동의하지 않는 이유를 적어 주세요. 운영팀이 다시 검토하고 7일 안에 결과를 알려 드립니다.',
   },
   // The appeal of a measure is one (IE-R9); a report's result is appealed as before.
-  appealOnce: '이의 신청은 조치마다 한 번만 할 수 있어요.',
+  appealOnce: '이의 신청은 조치마다 한 번만 할 수 있습니다.',
   back: '고객센터',
   category: '문의 분류',
   categoryPlaceholder: '분류 고르기',
@@ -122,8 +118,8 @@ export const inquiryFormCopy = {
     detail: '고객센터에서 새 문의로 남겨 주세요.',
   },
   alreadyAppealed: {
-    title: '이미 이의를 신청한 조치예요',
-    detail: '보낸 이의 신청은 내 문의에서 볼 수 있어요.',
+    title: '이미 이의를 신청한 조치입니다',
+    detail: '보낸 이의 신청은 내 문의에서 볼 수 있습니다.',
   },
   appealFinal: {
     title: '이의 신청 결과로 변경된 조치라 이의를 신청할 수 없습니다',
@@ -147,11 +143,11 @@ export const inquiryDetailCopy = {
   title: '문의 내용',
   back: '내 문의',
   sent: '문의를 보냈어요. 답변이 오면 알림으로 알려 드려요.',
-  appealSent: '이의 신청을 보냈어요. 7일 안에 결과를 알림으로 알려 드려요.',
+  appealSent: '이의 신청을 접수했습니다. 7일 안에 결과를 알림으로 알려 드립니다.',
   // A suspended or banned member cannot open the notifications, so the sent line promises none.
   restrictedSent: {
     inquiry: '문의를 보냈어요.',
-    appeal: '이의 신청을 보냈어요. 7일 안에 결과를 알려 드려요.',
+    appeal: '이의 신청을 접수했습니다. 7일 안에 결과를 알려 드립니다.',
   },
   appealOf: { measure: '이의 신청한 조치', report: '이의 신청한 신고 결과' },
   thread: '주고받은 내용',
@@ -202,7 +198,7 @@ export const inquiryDetailCopy = {
   load: loadCopy('문의를'),
   missing: {
     title: '문의를 찾을 수 없어요',
-    detail: '지워졌거나 내 계정으로 남긴 문의가 아니에요. 내 문의 목록에서 다시 골라 주세요.',
+    detail: '내 문의에서 다시 골라 주세요.',
     action: '내 문의 보기',
   },
   created: (when: string) => `${when} 접수`,

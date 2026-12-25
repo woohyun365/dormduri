@@ -54,12 +54,7 @@ export function NewPasswordStep({
   const holding = submitting || (result !== null && result.waitSeconds > 0);
 
   return (
-    <FormColumn
-      titleRef={titleRef}
-      title={copy.title}
-      description={copy.description}
-      step={<PasswordResetStepBar index={2} />}
-    >
+    <FormColumn titleRef={titleRef} title={copy.title} step={<PasswordResetStepBar index={2} />}>
       <form
         method="post"
         noValidate

@@ -139,7 +139,6 @@ export function PasswordChangeScreen({
     <AccountFrame palette={palette} back menu={<AccountMenu current="password" />}>
       <FormColumn
         title={copy.title}
-        description={byEmail ? copy.email.description : copy.description}
         secondary={
           byEmail ? (
             <SwitchWay

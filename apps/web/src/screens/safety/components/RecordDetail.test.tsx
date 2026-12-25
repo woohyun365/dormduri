@@ -70,7 +70,7 @@ describe('ReportDetailScreen', () => {
   it('tells the coarse result of a resolved report and leads to an appeal against it', () => {
     render(<ReportDetailScreen report={ready(resolved)} unreadCount={0} palette="dark" />);
 
-    expect(screen.getByText('검토했지만 추가 조치는 하지 않았어요')).toBeVisible();
+    expect(screen.getByText('검토했지만 추가 조치는 하지 않았습니다')).toBeVisible();
     expect(screen.getByRole('link', { name: '결과에 이의 신청' })).toHaveAttribute(
       'href',
       '/support/inquiries/new?category=APPEAL&appeal=REPORT_RESULT&related=r3',
@@ -128,13 +128,13 @@ describe('MeasureDetailScreen', () => {
   );
 
   it.each([
-    ['REVOKED', '취소됨', '운영팀이 이 조치를 취소했어요.'],
+    ['REVOKED', '취소됨', '운영팀이 이 조치를 취소했습니다.'],
     [
       'REPLACED',
       '바뀜',
-      '운영팀이 이 조치를 다른 조치로 바꿨어요. 새 조치는 기록에서 볼 수 있어요.',
+      '운영팀이 이 조치를 다른 조치로 변경했습니다. 새 조치는 기록에서 볼 수 있습니다.',
     ],
-    ['RESTORED', '취소됨', '운영팀이 조치를 취소하고 가린 글을 다시 보이게 했어요.'],
+    ['RESTORED', '취소됨', '운영팀이 조치를 취소하고 가린 글을 다시 공개했습니다.'],
   ] as const)(
     'says that an operator took the measure back (%s), with nothing left to appeal',
     (closure, state, words) => {
@@ -174,7 +174,7 @@ describe('MeasureDetailScreen', () => {
         unreadCount={0}
       />,
     );
-    expect(screen.getByText('운영팀이 이 조치를 취소했어요.')).toBeVisible();
+    expect(screen.getByText('운영팀이 이 조치를 취소했습니다.')).toBeVisible();
     expect(screen.queryByText(/가린 글/u)).toBeNull();
   });
 

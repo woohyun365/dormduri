@@ -54,7 +54,6 @@ export function FaqScreen({
       back={{ href: servicePaths.support, label: faqCopy.back }}
       palette={palette}
       title={faqCopy.title}
-      description={faqCopy.description}
     >
       <CategoryNav current={kind} withAll />
       {faqs.status !== 'ready' ? (

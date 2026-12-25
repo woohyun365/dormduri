@@ -70,10 +70,6 @@ function ActiveMatchProfileModal({
             { label: '수면', value: formatProfileValue(summary?.sleepHabit) },
           ]}
         />
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
-          상대 프로필은 매칭 결과 확인을 위한 읽기 전용 정보예요. 새 매칭 신청이나 북마크 기능은
-          확정 매칭 중에는 열리지 않아요.
-        </div>
       </div>
     </HomeResponsiveDialog>
   );

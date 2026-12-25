@@ -86,7 +86,6 @@ export function SignupAcademicStep({
     <FormColumn
       titleRef={titleRef}
       title={copy.title}
-      description={copy.description}
       step={<SignupStepBar step="ACADEMIC_IDENTITY" />}
       secondary={<PreviousStep onClick={onBack} disabled={submitting} />}
     >
@@ -129,7 +128,6 @@ export function SignupAcademicStep({
           placeholder={values.campus ? copy.collegePlaceholder : copy.collegeNeedsCampus}
           sheetTitle={pickerCopy.title(copy.collegeLabel)}
           closeLabel={pickerCopy.close}
-          hint={copy.collegeHint}
           error={errors.collegeCode}
           options={collegeOptions(values.campus)}
           value={values.collegeCode}
@@ -142,7 +140,7 @@ export function SignupAcademicStep({
           placeholder={copy.birthYearPlaceholder}
           sheetTitle={pickerCopy.title(copy.birthYearLabel)}
           closeLabel={pickerCopy.close}
-          hint={copy.birthYearHint}
+          readHint={copy.birthYearHint}
           error={errors.birthYear}
           options={birthYearOptions(currentYear).map((year) => ({
             value: String(year),

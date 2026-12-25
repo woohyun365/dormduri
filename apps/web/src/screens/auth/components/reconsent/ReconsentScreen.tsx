@@ -146,7 +146,7 @@ export function ReconsentScreen({
                 )}
               </button>
               {left ? (
-                <p id={reasonId} className="text-label text-fg-muted">
+                <p id={reasonId} className="sr-only">
                   {copy.submitReason(pending.length)}
                 </p>
               ) : null}
@@ -156,12 +156,7 @@ export function ReconsentScreen({
             </p>
           </form>
         ) : documents.status === 'loading' ? (
-          <Callout
-            tone="info"
-            role="status"
-            title={copy.loading.title}
-            detail={copy.loading.detail}
-          />
+          <Callout tone="info" role="status" title={copy.loading.title} />
         ) : (
           <div className={formStack}>
             <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
@@ -237,7 +232,6 @@ function OtherWays({ logout, onLogout }: { logout: ReconsentLogoutState; onLogou
   const pending = logout === 'pending';
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-fg-muted">{copy.otherWays}</p>
       {logout === 'failed' ? <FormMessage>{copy.logoutFailed}</FormMessage> : null}
       <div className="flex gap-2">
         <button
