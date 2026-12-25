@@ -170,12 +170,17 @@ function BusyExample() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const result = useRef<HTMLParagraphElement>(null);
-  const send = async (answer: 'refused' | 'saved') => {
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 200));
+  const send = async (answer: 'refused' | 'saved' | 'saved-then-read') => {
     setSaved(false);
     setBusy(true);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await wait();
+    if (answer === 'saved-then-read') {
+      setSaved(true);
+      await wait();
+    }
     setBusy(false);
-    setSaved(answer === 'saved');
+    setSaved(answer !== 'refused');
   };
   useEffect(() => {
     if (saved) result.current?.focus();
@@ -187,6 +192,9 @@ function BusyExample() {
       </Button>
       <Button tone="secondary" disabled={busy} onClick={() => void send('saved')}>
         끝나는 저장
+      </Button>
+      <Button tone="secondary" disabled={busy} onClick={() => void send('saved-then-read')}>
+        끝난 뒤 다시 읽는 저장
       </Button>
       {saved ? (
         <p ref={result} role="status" tabIndex={-1} className="focus-ring">
@@ -212,6 +220,19 @@ export const BusyButton: Story = {
     await userEvent.keyboard('{Enter}');
     const result = await canvas.findByRole('status');
     await waitFor(() => expect(result).toHaveFocus());
+
+    // The result takes focus first and the button turns on later.
+    const reads = canvas.getByRole('button', { name: '끝난 뒤 다시 읽는 저장' });
+    await waitFor(() => expect(reads).toBeEnabled());
+    reads.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvas.queryByRole('status')).toBeNull());
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveFocus());
+    await expect(reads).toBeDisabled();
+    await waitFor(() => expect(reads).toBeEnabled());
+    // Past the effects of that render, where the button would take focus.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect(canvas.getByRole('status')).toHaveFocus();
   },
 };
 
