@@ -26,8 +26,8 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
    `--criteria documents,agent-workflow-tooling`처럼 id를 더해 override하고, PR `## Lifecycle` 초안 파일이 있으면
    `--lifecycle-draft <경로>`를 더합니다. Runner를 돌린 회차는 `--runner-evidence <runner 기록 JSON>`을 더해 그 기록의 증거 요약을
    `<출력 디렉터리>/evidence-summary.json`에 씁니다(Claude 증거 요약과 같은 형식. 읽을 수 없거나 record가 없거나 `gaps[]` 행의 이유가
-   비면 `runner-evidence-invalid`로 등록하지 않음). Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이고 결과는
-   `<출력 디렉터리>/review-run.json`(`sessionId`·`taskName`·`reviewId`·등록 `digest`·`spawnArguments`·`criteria`·`contextInputs`, 증거
+   비거나 `targets` 모양이 틀리면 `runner-evidence-invalid`로 등록하지 않음). Stdout은 `review-run ok …` 또는
+   `review-run failed …` 한 줄이고 결과는 `<출력 디렉터리>/review-run.json`(`sessionId`·`taskName`·`reviewId`·등록 `digest`·`spawnArguments`·`criteria`·`contextInputs`, 증거
    요약을 쓴 회차는 `evidenceSummary`의 `path`·`digest`)과 `<출력 디렉터리>/spawn-arguments.json`(spawn 도구 입력 다섯 key)입니다. 기준
    선택, 입력 추출, 등록 가운데 하나라도 거부되면 exit 1이고 등록하지 않으며
    `review-run.json`의 `error`에 사유가 남습니다. 출력 디렉터리가 저장소 안이면 Git이 ignore하는 경로여야 하고, 아니면
@@ -113,15 +113,17 @@ Claude knu-review의 같은 절과 같습니다.
   최상위 `gaps[]`에 그대로 옮깁니다(그 runner 기록 JSON을 `review-run --runner-evidence`로 줌. `runner-log-check`는 run plan
   파일을 `outputPaths`에 둔 record를 보고 `check`·`reason`·`receiver`가 같은 evidence 행이 없는 plan 행을 `run-plan-gap-missing`으로
   거부합니다). Runner가 뺀 검사는 같은 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`post-merge`·`none`.
-  `post-merge`는 merge 뒤에만 관측되는 확인이고 merge한 writer가 함)로 적습니다. 받는 곳이 `post-run`인 행의 test는
-  리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지
+  `post-merge`는 merge 뒤에만 관측되는 확인이고 merge한 writer가 함)로 적습니다. 직접 적는 `ci` 행에는 그 검사를 돌리는 CI target
+  이름을 `"targets": ["<project>:<target>"]`로 더합니다. `review-runner`가 spec의 `base` step ref로 이 변경의 CI 목록을 만들어
+  대조하고, CI 계획에 없는 검사는 `post-merge`나 `none`으로 적습니다([Runner 기록](../../../docs/development/agent-workflows/review-criteria/README.md#runner-기록)).
+  받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지
   않습니다. 그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖 targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서
   결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교
   base와 같음. run plan `base`·`requestedBase`·`changedPaths`) 그 commit의 index
   (`.artifacts/tools/evidence-selector/index/<sha>.json`)로 고르고, index가 없거나 base와 다르면 `mode: full`(대상 전체, 상한·공백
   행 없음)입니다. 그 index는 1회차 runner 전에 `node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`로 그 commit의
-  `dev` push CI run artifact를 받고, 받지 못하면 그 회차는 `mode: full`입니다(`index` 하위 명령은 남지만 plan은 CI가 만든 index만
-  읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로 받습니다.
+  `dev` push CI run artifact를 받고(`run-in-progress`면 그 run이 끝난 뒤 다시), 받지 못하면 그 회차는 `mode: full`입니다
+  (`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로 받습니다.
   `plan` 실행은 runner record로 남기고(`review-runner` step의 `runPlan`이 `gaps`도 옮김) 그 `outputPaths`에는 plan이 쓴
   파일 가운데 run plan 파일만 둡니다(목록 파일은 첫 줄이 header가 아니어서 `header-mismatch`). 닫힌 미영향 목록은 run plan의
   `closedUnaffected`를 근거로 삼습니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
@@ -179,7 +181,8 @@ Claude knu-review의 같은 절과 같습니다.
 7. Runner 기록 검사: 1단계 등록 전에 `node scripts/htyc.mjs common:runner-log-check --evidence <JSON> --header "<logHeader>"`를
    runner 기록 JSON과 위 header로 실행하고 exit 0이 아니면 등록하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다.
    이 실행은 같은 기록의 record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다.
-   최상위 `gaps[]` 행의 받는 곳이 목록 밖이면 `gap-receiver-unknown`입니다.
+   최상위 `gaps[]` 행의 받는 곳이 목록 밖이면 `gap-receiver-unknown`, `ci` 행의 `targets`가 없거나 CI 목록에 없으면
+   `ci-targets-missing`·`ci-target-unknown`입니다.
    경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`·exit 0인 record의 log에 도구 실패 줄이 있는
    `failure-line-with-exit-0`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색·실패한 명령을 고쳐 다시 돌리고, 그럴 수 없으면 그 이유를 그 record의 log에 적습니다.
    Codex는 이어 쓰지 않습니다. 이 실행에는 carry basis가 없으므로 앞 회차 log를 이어 쓴 record(Claude `review-run` 필드
