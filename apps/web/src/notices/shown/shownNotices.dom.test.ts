@@ -133,6 +133,27 @@ describe('closing', () => {
     }
   });
 
+  it('keeps a closed notice away on the next layout once its withdrawal left the record', async () => {
+    const recorded = async () => (await stay(member)).stop();
+    const closedNow = async () => {
+      const notices = await stay(member);
+      notices.close('a');
+      notices.stop();
+    };
+    for (const [closed, leave] of [
+      [closedRecord('a'), recorded],
+      [closedRecord(), closedNow],
+    ] as const) {
+      forgetPageMemory();
+      stubNotices({
+        banner: [bundle([notice('a'), notice('b')]), 'offline'],
+        closed: [closed, closedRecord()],
+      });
+      await leave();
+      expect(band(await stay(member))).toEqual(['b']);
+    }
+  });
+
   it("remembers a visitor's close on the device only", async () => {
     const bff = stubNotices({ banner: [bundle([notice('a')])] });
     const notices = await stay(visitor);
