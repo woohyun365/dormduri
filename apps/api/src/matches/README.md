@@ -65,7 +65,6 @@ Final subdirectory targets:
 - `lifecycle/`: cross-domain side-effect implementations such as block side-effect, participant withdrawal side-effect, and lifecycle sweep adapter.
 - `persistence/`: shared Prisma/TypedSQL infrastructure only when it is not owned by a narrower slice.
 - `errors/`: user-facing matches error contract.
-- `contracts/`: API-local shared match contract behavior regression specs when needed; shared package source-of-truth layout specs stay under architecture.
 
 ## Transaction and concurrency invariants
 
