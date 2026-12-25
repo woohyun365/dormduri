@@ -85,10 +85,14 @@ export function MeScreen({
                 href={serviceRoute(row.href)}
                 icon={icons[row.key]}
                 title={row.label}
-                description={
-                  row.key === 'notifications' && unreadCount > 0
-                    ? activityCopy.unread(unreadCount)
-                    : row.note
+                description={row.note}
+                // Beside the name, not under it: the count comes later, and a line more would move the rows below.
+                trailing={
+                  row.key === 'notifications' && unreadCount > 0 ? (
+                    <span className="text-label text-fg-muted">
+                      {activityCopy.unread(unreadCount)}
+                    </span>
+                  ) : undefined
                 }
               />
             ))}

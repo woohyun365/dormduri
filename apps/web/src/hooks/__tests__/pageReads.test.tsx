@@ -15,8 +15,9 @@ import {
   reportReceived,
   restrictedSuspended,
 } from '@/screens/safety/__stories__/fixtures';
-import { InquiryDetailScreen } from '@/screens/support';
-import { openInquiry } from '@/screens/support/__stories__/fixtures';
+import { ProfileScreen, type ProfileAccount } from '@/screens/settings';
+import { InquiryDetailScreen, SupportHomeScreen } from '@/screens/support';
+import { faqs, inquiries, openInquiry } from '@/screens/support/__stories__/fixtures';
 
 const loading = { status: 'loading' } as const;
 const missing = { status: 'missing' } as const;
@@ -52,6 +53,24 @@ const inboxPage = (read: InboxList['read']) => (
     unreadCount={0}
   />
 );
+
+type HomeReads = Parameters<typeof SupportHomeScreen>[0]['reads'];
+const helpPage = (reads: HomeReads) => (
+  <SupportHomeScreen
+    viewer={reads.inquiries ? { signedIn: true, unreadCount: 0 } : visitor}
+    reads={reads}
+  />
+);
+const account: ProfileAccount = {
+  nickname: '새벽의룸메',
+  nicknameLock: { kind: 'open' },
+  campus: '춘천',
+  gender: '여성',
+  college: 'IT대',
+  birthYear: 2005,
+  collegeBlock: 'COLLEGE_CHANGE_ALLOWANCE_EXHAUSTED',
+  birthYearBlock: null,
+};
 
 /** The lines a screen reader hears now. */
 const heard = () => screen.getAllByRole('status').map((line) => line.textContent);
@@ -124,6 +143,18 @@ describe('the names of a page while it is read', () => {
       restrictedPage(ready(restrictedSuspended)),
     ],
     [
+      'the ways to write',
+      helpPage({ faqs: loading }),
+      '메일로 문의하기',
+      helpPage({ faqs: ready(faqs) }),
+    ],
+    [
+      'the birth year under the note of the college',
+      <ProfileScreen key="profile" account={loading} />,
+      '출생연도',
+      <ProfileScreen key="profile" account={ready(account)} />,
+    ],
+    [
       'the measure of a member not checked yet',
       restrictedPage(loading, null),
       '조치 내용',
@@ -134,5 +165,26 @@ describe('the names of a page while it is read', () => {
     expect(screen.queryByText(name)).toBeNull();
     rerender(after);
     expect(screen.getAllByText(name)[0]).toBeVisible();
+  });
+
+  it('tells of the inquiries of the help center after the questions they waited for', () => {
+    const { rerender } = render(helpPage({ faqs: loading, inquiries: loading }));
+    act(() => vi.advanceTimersByTime(300));
+    const line = screen.getByText('내 문의를 불러오고 있어요.');
+    rerender(helpPage({ faqs: ready(faqs), inquiries: ready(inquiries) }));
+    expect(line).toBeInTheDocument();
+    expect(line).toHaveTextContent('내 문의를 불러왔어요.');
+  });
+
+  // The inquiries answered first: they stand under questions still read, so they wait with the name's place.
+  it('keeps the inquiries of the help center for the questions over them, but not for a read that runs long', () => {
+    const answered = ready(inquiries);
+    const { rerender } = render(helpPage({ faqs: loading, inquiries: answered }));
+    expect(screen.getByRole('heading', { name: '내 문의' })).toHaveClass('sr-only');
+    expect(screen.queryByText(inquiries[0]!.subject)).toBeNull();
+
+    rerender(helpPage({ faqs: { status: 'slow' }, inquiries: answered }));
+    expect(screen.getByRole('heading', { name: '내 문의' })).not.toHaveClass('sr-only');
+    expect(screen.getByText(inquiries[0]!.subject)).toBeVisible();
   });
 });

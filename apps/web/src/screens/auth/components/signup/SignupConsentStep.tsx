@@ -82,6 +82,9 @@ export function SignupConsentStep({
         status={documents.status}
         words={{ loading: copy.loading.title, done: copy.loaded }}
       />
+      {stale && documents.status !== 'unavailable' ? (
+        <Callout tone="caution" role="alert" title={copy.stale.title} detail={copy.stale.detail} />
+      ) : null}
       {bundle ? (
         <form
           method="post"
@@ -93,14 +96,6 @@ export function SignupConsentStep({
           }}
           className={formStack}
         >
-          {stale ? (
-            <Callout
-              tone="caution"
-              role="alert"
-              title={copy.stale.title}
-              detail={copy.stale.detail}
-            />
-          ) : null}
           <Checkbox
             strong
             label={copy.all}
@@ -155,21 +150,43 @@ export function SignupConsentStep({
 const itemBox =
   'flex flex-col gap-2 rounded-control border border-stroke-subtle bg-layer-default px-3 py-2';
 
-/** The items' places while the documents are read. */
+// The places of the whole form while the documents are read, as tall as the form, so the way back under it stays where
+// it is: the summary's own words keep the room of its lines at every width.
 function ItemsSkeleton() {
+  const line = (width: string) => (
+    <div className="flex min-h-target-min flex-col justify-center text-body-sm">
+      <Bar className={width} />
+    </div>
+  );
   return (
     <Skeleton className={formStack}>
-      <div className="text-body">
+      <div className="flex min-h-target-min flex-col justify-center text-body">
         <Bar className="w-40" />
       </div>
       <div className="flex flex-col gap-2">
-        {['w-40', 'w-44', 'w-52'].map((name) => (
-          <div key={name} className={itemBox}>
-            <div className="flex min-h-target-min flex-col justify-center text-body-sm">
-              <Bar className={name} />
+        <div className={itemBox}>{line('w-40')}</div>
+        <div className={itemBox}>{line('w-44')}</div>
+        <div className={itemBox}>
+          {line('w-52')}
+          <div className="grid pl-8 text-label">
+            <span className="invisible col-start-1 row-start-1">
+              {signupConsentCopy.collectionSummary}
+            </span>
+            <div className="col-start-1 row-start-1">
+              <Bar className="w-full" />
+              <Bar className="w-3/4" />
             </div>
           </div>
-        ))}
+          <div className="flex min-h-target-min flex-col justify-center pl-8 text-label">
+            <Bar className="w-24" />
+          </div>
+        </div>
+      </div>
+      <div className="flex min-h-target-primary flex-col justify-center rounded-control border border-stroke-subtle px-3 py-2 text-body-sm">
+        <Bar className="w-32" />
+      </div>
+      <div className="flex min-h-target-primary flex-col items-center justify-center rounded-control border border-stroke-subtle text-body">
+        <Bar className="w-14" />
       </div>
     </Skeleton>
   );

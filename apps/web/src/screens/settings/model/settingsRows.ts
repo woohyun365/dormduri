@@ -15,7 +15,8 @@ export type SettingsAccount = {
 
 export type SettingsRow = {
   readonly key: string;
-  readonly label: string;
+  /** null keeps the place of a name that stands under words whose length only the read tells. */
+  readonly label: string | null;
   /** A page the row opens; a row without one only shows its value. */
   readonly href?: string;
   /** The value now, read from the service; null keeps its place while it is read, absent without one. */

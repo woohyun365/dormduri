@@ -101,7 +101,7 @@ export function profileSections(account: ProfileAccount | null): readonly Profil
         },
         {
           key: 'birthYear',
-          label: rows.birthYear,
+          label: account && rows.birthYear,
           href: !account || account.birthYearBlock ? undefined : mePaths.birthYear,
           value: account && birthYearText(account.birthYear),
           note:

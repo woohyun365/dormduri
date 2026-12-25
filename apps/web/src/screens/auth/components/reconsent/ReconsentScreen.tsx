@@ -1,7 +1,7 @@
 'use client';
 
-import type { LegalDocumentResponse, LegalPendingConsent } from '@repo/legal-contract';
-import { useId, useRef, useState } from 'react';
+import { type LegalDocumentResponse, type LegalPendingConsent } from '@repo/legal-contract';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls';
 import { Bar, LoadAnnouncement, Skeleton } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
@@ -94,107 +94,137 @@ export function ReconsentScreen({
           status={documents.status}
           words={{ loading: copy.loading.title, done: copy.loaded }}
         />
-        {pending ? (
-          <form
-            method="post"
-            noValidate
-            aria-busy={busy ? 'true' : undefined}
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (left) boxRefs.current.get(left)?.focus();
-              else if (!holding) onSubmit();
-            }}
-            className={formStack}
-          >
-            {stale ? (
-              <Callout
-                tone="caution"
-                role="alert"
-                focusRef={staleRef}
-                title={copy.stale.title}
-                detail={copy.stale.detail}
-              />
-            ) : null}
-            <ul className="flex flex-col gap-3">
-              {pending.map((consent) => (
-                <ConsentItem
-                  key={consent.document.id}
-                  consent={consent}
-                  checked={checks[consent.document.id] === true}
-                  disabled={busy}
-                  onCheck={(checked) => onCheck(consent.document.id, checked)}
-                  onView={() => setReading(consent.document)}
-                  inputRef={(element) => {
-                    if (element) boxRefs.current.set(consent.document.id, element);
-                    else boxRefs.current.delete(consent.document.id);
-                  }}
-                />
-              ))}
-            </ul>
-            {result ? (
-              <SubmitResultMessage
-                id={resultId}
-                result={result}
-                copy={reconsentResultCopy}
-                focusRef={resultRef}
-              />
-            ) : null}
-            <div className="flex flex-col gap-2">
-              <button
-                type="submit"
-                aria-disabled={left || holding ? 'true' : undefined}
-                aria-describedby={left ? reasonId : result ? resultId : undefined}
-                className={primaryButton}
-              >
-                {result?.kind === 'throttled' ? (
-                  <WaitLabel label={copy.submit} seconds={result.waitSeconds} />
-                ) : (
-                  copy.submit
-                )}
-              </button>
-              {left ? (
-                <p id={reasonId} className="sr-only">
-                  {copy.submitReason(pending.length)}
-                </p>
-              ) : null}
-            </div>
-            <p role="status" className="sr-only">
-              {submit === 'pending' ? copy.submitting : submit === 'leaving' ? copy.leaving : ''}
-            </p>
-          </form>
-        ) : documents.status === 'loading' ? (
-          <Skeleton className={item}>
-            <div className="flex flex-col gap-1">
-              <p className="text-body">
-                <Bar className="w-32" />
-              </p>
-              <p className="text-label">
-                <Bar className="w-24" />
-              </p>
-            </div>
-            <div className="flex min-h-target-min flex-col justify-center text-body-sm">
-              <Bar className="w-44" />
-            </div>
-          </Skeleton>
-        ) : (
-          <div className={formStack}>
-            <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
-            <button
-              type="button"
-              onClick={() => {
-                // The button goes away while the list loads; the title keeps the keyboard's place.
-                titleRef.current?.focus();
-                onRetry();
-              }}
-              className={primaryButton}
-            >
-              {copy.loadFailed.retry}
-            </button>
+        {/* The ways out stand under the documents, and how many are owed only the read tells: the room of both
+            is kept from the start, so neither they nor the card move when the list comes. */}
+        <div className="grid">
+          <div aria-hidden="true" className="invisible col-start-1 row-start-1">
+            <OwedPlaces line={() => <>&nbsp;</>} />
           </div>
-        )}
+          <div className="col-start-1 row-start-1 min-w-0">
+            {pending ? (
+              <form
+                method="post"
+                noValidate
+                aria-busy={busy ? 'true' : undefined}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (left) boxRefs.current.get(left)?.focus();
+                  else if (!holding) onSubmit();
+                }}
+                className={formStack}
+              >
+                {stale ? (
+                  <Callout
+                    tone="caution"
+                    role="alert"
+                    focusRef={staleRef}
+                    title={copy.stale.title}
+                    detail={copy.stale.detail}
+                  />
+                ) : null}
+                <ul className="flex flex-col gap-3">
+                  {pending.map((consent) => (
+                    <ConsentItem
+                      key={consent.document.id}
+                      consent={consent}
+                      checked={checks[consent.document.id] === true}
+                      disabled={busy}
+                      onCheck={(checked) => onCheck(consent.document.id, checked)}
+                      onView={() => setReading(consent.document)}
+                      inputRef={(element) => {
+                        if (element) boxRefs.current.set(consent.document.id, element);
+                        else boxRefs.current.delete(consent.document.id);
+                      }}
+                    />
+                  ))}
+                </ul>
+                {result ? (
+                  <SubmitResultMessage
+                    id={resultId}
+                    result={result}
+                    copy={reconsentResultCopy}
+                    focusRef={resultRef}
+                  />
+                ) : null}
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="submit"
+                    aria-disabled={left || holding ? 'true' : undefined}
+                    aria-describedby={left ? reasonId : result ? resultId : undefined}
+                    className={primaryButton}
+                  >
+                    {result?.kind === 'throttled' ? (
+                      <WaitLabel label={copy.submit} seconds={result.waitSeconds} />
+                    ) : (
+                      copy.submit
+                    )}
+                  </button>
+                  {left ? (
+                    <p id={reasonId} className="sr-only">
+                      {copy.submitReason(pending.length)}
+                    </p>
+                  ) : null}
+                </div>
+                <p role="status" className="sr-only">
+                  {submit === 'pending'
+                    ? copy.submitting
+                    : submit === 'leaving'
+                      ? copy.leaving
+                      : ''}
+                </p>
+              </form>
+            ) : documents.status === 'loading' ? (
+              <Skeleton>
+                <OwedPlaces line={(width) => <Bar className={width} />} />
+              </Skeleton>
+            ) : (
+              <div className={formStack}>
+                <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // The button goes away while the list loads; the title keeps the keyboard's place.
+                    titleRef.current?.focus();
+                    onRetry();
+                  }}
+                  className={primaryButton}
+                >
+                  {copy.loadFailed.retry}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </FormColumn>
       {reading ? <LegalDocumentWindow document={reading} onClose={() => setReading(null)} /> : null}
     </AuthCardFrame>
+  );
+}
+
+/** The documents the page keeps room for: the terms and the collection consent (the age notice is the only other kind). */
+const OWED_ROOM = ['terms', 'collection'];
+
+// The owed documents and the button under them: bars while the list is read, and the room they keep.
+function OwedPlaces({ line }: { line: (width: string) => ReactNode }) {
+  return (
+    <div className={formStack}>
+      <div className="flex flex-col gap-3">
+        {OWED_ROOM.map((document) => (
+          <div key={document} className={item}>
+            <div className="flex flex-col gap-1">
+              <p className="text-body">{line('w-32')}</p>
+              <p className="text-label">{line('w-24')}</p>
+            </div>
+            <div className="flex min-h-target-min flex-col justify-center text-body-sm">
+              {line('w-44')}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex min-h-target-primary flex-col items-center justify-center rounded-control border border-stroke-subtle text-body">
+        {line('w-24')}
+      </div>
+    </div>
   );
 }
 

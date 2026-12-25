@@ -15,8 +15,8 @@ export function SettingsSectionHeading({ id, children }: { id: string; children:
 // One row: its name, its value under it or the value's place while it is read, and a line about it. Leaving the service is in danger words, as in
 // the account menu.
 export function SettingsItem({ row }: { row: SettingsRow }) {
-  const title =
-    row.tone === 'danger' ? <span className="text-fg-danger">{row.label}</span> : row.label;
+  const name = row.label ?? <Bar className="w-14" />;
+  const title = row.tone === 'danger' ? <span className="text-fg-danger">{name}</span> : name;
   const lines =
     row.value !== undefined || row.note !== undefined ? (
       <>
