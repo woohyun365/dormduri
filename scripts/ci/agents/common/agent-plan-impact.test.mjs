@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import test from 'node:test';
@@ -626,6 +635,424 @@ test('the CLI writes the inventories and exits 1 only when a check fails', () =>
   assert.ok(lines.includes('DEAD PATTERN retired'));
   assert.ok(readFileSync(resolve(out, 'unclassified.tsv'), 'utf8').startsWith('# Fill class'));
 });
+
+// Files git does not track (plans, evidence), a control per pattern, the judgment table and its comparison with a
+// recorded one (OSS-RL P8 8c, RED R8c-1).
+const PLAN_FILES = {
+  '.gitignore': '.notes/\n.evidence/\n',
+  '.notes/a/plan.md': '# Plan\n\nnothing\n\nThe Sol model is named here.\n',
+  '.notes/finished/old.md': '# Old\n\nSol\n',
+  '.notes/a/note.txt': 'Sol\n',
+};
+const withConfig = (extra) =>
+  JSON.stringify({ ...JSON.parse(BASE_SPEC['impact.json']), ...extra }, null, 2);
+const PLAN_CONFIG = withConfig({
+  ignored: { roots: ['.notes'], include: ['*.md'], exclude: ['.notes/finished/**'] },
+});
+const PLAN_ROWS = `${BASE_SPEC['rows/L1.tsv']}.notes/a/plan.md:5\tNONE\tthe sentence stays true\n`;
+function cli({ repo, specDirectory, root }, args = [], out = 'out') {
+  const result = spawnSync(
+    process.execPath,
+    [
+      resolve(repoRoot, 'scripts/agents/common/plan-impact.mjs'),
+      ...['--spec', specDirectory, '--root', repo, '--out', resolve(root, out)],
+      ...args,
+    ],
+    { cwd: root, encoding: 'utf8' },
+  );
+  const [lines, errors] = [result.stdout, result.stderr].map((text) =>
+    text.split('\n').filter(Boolean),
+  );
+  return { status: result.status, lines, errors, out: resolve(root, out) };
+}
+
+test('the scan reads the files git does not track under the roots the spec names (R8c-1)', () => {
+  const files = PLAN_FILES;
+  assert.deepEqual(
+    problems({ files, spec: { 'impact.json': PLAN_CONFIG } }),
+    ['UNCLASSIFIED .notes/a/plan.md:5'],
+    'R8c-1: the line of the ignored plan is not found',
+  );
+  const classified = fixture({
+    files,
+    spec: { 'impact.json': PLAN_CONFIG, 'rows/L1.tsv': PLAN_ROWS },
+  });
+  const result = runImpact({ root: classified.repo, specDirectory: classified.specDirectory });
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual(result.summary.scan.ignored, {
+    roots: ['.notes'],
+    files: 1,
+    outputs: 0,
+    binary: 0,
+    links: 0,
+  });
+  // A spec that names no such root scans what it scanned before.
+  const before = fixture({ files });
+  const plain = runImpact({ root: before.repo, specDirectory: before.specDirectory });
+  assert.deepEqual(plain.problems, []);
+  assert.equal('ignored' in plain.summary.scan, false);
+});
+
+test('an active row of a file git does not track needs its block like a tracked one (R8c-1)', () => {
+  const rows = PLAN_ROWS.replace('\tNONE\tthe sentence', '\tA\tthe sentence');
+  const { repo, specDirectory } = fixture({
+    files: PLAN_FILES,
+    spec: { 'impact.json': PLAN_CONFIG, 'rows/L1.tsv': rows },
+  });
+  const result = runImpact({ root: repo, specDirectory });
+  assert.deepEqual(result.problems, []);
+  assert.ok(
+    result.blocks.flagged.some((b) => b.path === '.notes/a/plan.md' && b.classes.has('A')),
+    'R8c-1: the block of the ignored plan is not flagged',
+  );
+});
+
+test('a tracked file under such a root counts once, links and binary files are counted and not read (R8c-1)', () => {
+  const { repo, specDirectory, root } = fixture({
+    files: PLAN_FILES,
+    spec: {
+      'impact.json': withConfig({ ignored: { roots: ['.notes', '.notes/a'], include: ['*.md'] } }),
+      'rows/L1.tsv': `${PLAN_ROWS}.notes/finished/old.md:3\tNONE\told plan\n`,
+    },
+  });
+  execFileSync('git', ['add', '-f', '.notes/finished/old.md'], { cwd: repo });
+  writeFileSync(resolve(repo, '.notes/a/binary.md'), 'Sol\0\n');
+  writeFileSync(resolve(root, 'outside.md'), 'Sol\n');
+  symlinkSync(resolve(root, 'outside.md'), resolve(repo, '.notes/a/link.md'));
+  const result = runImpact({ root: repo, specDirectory });
+  assert.deepEqual(result.problems, [], 'R8c-1');
+  assert.deepEqual(result.summary.scan.ignored, {
+    roots: ['.notes', '.notes/a'],
+    files: 1,
+    outputs: 0,
+    binary: 1,
+    links: 1,
+  });
+});
+
+test('the spec, the output and the recorded table are never scanned (R8c-1)', () => {
+  const { repo } = fixture({ files: PLAN_FILES });
+  const inside = resolve(repo, '.evidence');
+  writeTree(resolve(inside, 'spec'), {
+    ...BASE_SPEC,
+    'impact.json': withConfig({ ignored: { roots: ['.evidence'] } }),
+    'reason.md': 'Sol\n',
+  });
+  writeTree(inside, {
+    'note.md': '# Note\n',
+    'recorded.md': 'path\tline\tpattern\tvia\tclass\nSol\n',
+  });
+  const f = { repo, specDirectory: resolve(inside, 'spec'), root: inside };
+  const first = cli(f, ['--compare', resolve(inside, 'recorded.md')], 'first');
+  assert.equal(first.status, 1, first.errors.join('\n'));
+  assert.deepEqual(
+    first.lines.filter((line) => line.startsWith('UNCLASSIFIED')),
+    [],
+    'R8c-1: an input or an output of the tool is scanned',
+  );
+  // Its output is under the root now, with the reason file of the spec and the recorded table beside it.
+  assert.deepEqual(
+    cli(f, ['--compare', resolve(inside, 'recorded.md')], 'first').lines.filter((line) =>
+      line.startsWith('UNCLASSIFIED'),
+    ),
+    [],
+  );
+});
+
+test('what an earlier run left under the root is not scanned, any other file beside it is (R8c-1, r1 m1-F1)', () => {
+  const { repo, specDirectory } = fixture({
+    files: PLAN_FILES,
+    spec: { 'impact.json': withConfig({ ignored: { roots: ['.notes/a'] } }) },
+  });
+  writeTree(specDirectory, {
+    'rows/L1.tsv': `${PLAN_ROWS}.notes/a/note.txt:1\tNONE\ta note\n`,
+  });
+  const f = { repo, specDirectory, root: resolve(repo, '.notes/a') };
+  const first = cli(f, [], 'run-1');
+  assert.equal(first.status, 0, `R8c-1: ${first.lines.join('\n')}`);
+  const table = resolve(repo, '.notes/a/run-1/judgments.tsv');
+  const again = cli(f, ['--compare', table], 'run-2');
+  assert.deepEqual(
+    again.lines.filter((line) => /^(?:UNCLASSIFIED|RECORD)/u.test(line)),
+    [],
+    'r1 m1-F1: the output of the earlier run is scanned',
+  );
+  assert.equal(again.status, 0, again.lines.join('\n'));
+  // The files left out are counted: those of run-1 besides the table the run reads.
+  const { ignored } = JSON.parse(readFileSync(resolve(again.out, 'summary.json'), 'utf8')).scan;
+  assert.deepEqual(ignored, { roots: ['.notes/a'], files: 2, outputs: 7, binary: 0, links: 0 });
+  // A run of a version that wrote no judgment table is one too; a file of another name beside a run is scanned.
+  rmSync(table);
+  writeFileSync(resolve(repo, '.notes/a/run-1/log.txt'), 'Sol\n');
+  assert.deepEqual(
+    cli(f, [], 'run-3').lines.filter((line) => line.startsWith('UNCLASSIFIED')),
+    ['UNCLASSIFIED .notes/a/run-1/log.txt:1'],
+  );
+  // One file with the name of an output is no run.
+  writeTree(repo, { '.notes/a/other/scan.tsv': 'Sol\n' });
+  rmSync(resolve(repo, '.notes/a/run-1/log.txt'));
+  assert.deepEqual(
+    cli(f, [], 'run-4').lines.filter((line) => line.startsWith('UNCLASSIFIED')),
+    ['UNCLASSIFIED .notes/a/other/scan.tsv:1'],
+  );
+});
+
+test('a pattern whose control has no hit fails, and one with a hit needs no line in the tree (R8c-1)', () => {
+  const spec = {
+    'patterns.tsv': `${BASE_SPEC['patterns.tsv']}retired\t\\bLuna\\b\n`,
+    'controls.tsv': 'model\t-\tdocs/guide.md\nretired\tHEAD\tdocs/old.md\n',
+  };
+  const f = fixture({ files: { 'docs/old.md': '# Old\n\nLuna\n' }, spec });
+  execFileSync(
+    'git',
+    ['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', 'commit', '-qm', 'before'],
+    { cwd: f.repo },
+  );
+  writeFileSync(resolve(f.repo, 'docs/old.md'), '# Old\n\nfixed\n');
+  const good = cli(f);
+  assert.equal(good.status, 0, `R8c-1: ${good.lines.join('\n')}`);
+  assert.deepEqual(JSON.parse(good.lines[0]).scan.controls, [
+    { pattern: 'model', revision: null, path: 'docs/guide.md', hits: 1 },
+    { pattern: 'retired', revision: 'HEAD', path: 'docs/old.md', hits: 1 },
+  ]);
+  // The same control on the fixed file finds nothing, so it does not show that the pattern works.
+  writeTree(f.specDirectory, {
+    'controls.tsv': 'model\t-\tdocs/guide.md\nretired\t-\tdocs/old.md\n',
+  });
+  const bad = cli(f);
+  assert.equal(bad.status, 1, 'R8c-1: a control without a hit passes');
+  assert.ok(
+    bad.lines.includes('CONTROL WITHOUT HITS retired: docs/old.md'),
+    `R8c-1: ${bad.lines.join('\n')}`,
+  );
+});
+
+test('every pattern of a spec with controls has one that names a readable file (R8c-1)', () => {
+  const run = (controls) => problems({ spec: { 'controls.tsv': controls } });
+  assert.deepEqual(run('# none yet\n'), ['CONTROL MISSING model']);
+  assert.deepEqual(run('model\t-\tdocs/guide.md\nother\t-\tdocs/guide.md\n'), [
+    'ERROR controls.tsv:2 names no pattern: other',
+  ]);
+  assert.deepEqual(run('model\t-\tdocs/absent.md\n'), [
+    'ERROR control model cannot be read: docs/absent.md',
+  ]);
+  assert.deepEqual(run('model\tno-such-revision\tdocs/guide.md\n'), [
+    'ERROR control model cannot be read: no-such-revision:docs/guide.md',
+  ]);
+  assert.deepEqual(run('model\tdocs/guide.md\n'), [
+    'ERROR controls.tsv:1 malformed',
+    'CONTROL MISSING model',
+  ]);
+});
+
+test('a control in the tree has to be a file the scan reads (R8c-1, r2 F1)', () => {
+  const run = (path, spec = {}) =>
+    problems({
+      files: PLAN_FILES,
+      spec: { 'rows/L1.tsv': PLAN_ROWS, 'controls.tsv': `model\t-\t${path}\n`, ...spec },
+    });
+  const scanned = { 'impact.json': PLAN_CONFIG };
+  // The pattern hits the plan, but without the root the scan never comes there.
+  assert.deepEqual(run('.notes/a/plan.md', { 'rows/L1.tsv': BASE_SPEC['rows/L1.tsv'] }), [
+    'CONTROL NOT SCANNED model: .notes/a/plan.md',
+  ]);
+  assert.deepEqual(run('.notes/a/plan.md', scanned), []);
+  assert.deepEqual(run('./docs/guide.md', scanned), []);
+  assert.deepEqual(run('.notes/finished/old.md', scanned), [
+    'CONTROL NOT SCANNED model: .notes/finished/old.md',
+  ]);
+});
+
+test('the judgment table names the patterns, the source and the class of every line in path order (R8c-1)', () => {
+  const guide = `# Guide\n\nUse the Sol model here.\n${'\n'.repeat(6)}Sol and Luna.\n\n## Details\n\nNothing else.\n`;
+  const f = fixture({
+    files: { ...PLAN_FILES, 'docs/guide.md': guide },
+    spec: {
+      'impact.json': PLAN_CONFIG,
+      'patterns.tsv': `${BASE_SPEC['patterns.tsv']}moon\t\\bLuna\\b\n`,
+      'rows/L1.tsv': PLAN_ROWS,
+      'additional/L2.tsv':
+        'docs/guide.md:12\tB\tsemantic review\ndocs/guide.md:14\tB\tsemantic review\n',
+      // Line 3 is a hit of the scan, line 14 only an additional row.
+      'overrides.tsv':
+        'docs/guide.md:3\tA\tParent: keep A\ndocs/guide.md:14\tA\tParent: A instead\n',
+    },
+  });
+  const run = cli(f);
+  assert.equal(run.status, 1);
+  assert.ok(existsSync(resolve(run.out, 'judgments.tsv')), 'R8c-1: no judgment table');
+  assert.equal(
+    readFileSync(resolve(run.out, 'judgments.tsv'), 'utf8'),
+    [
+      'path\tline\tpattern\tvia\tclass',
+      '.notes/a/plan.md\t5\tmodel\trows/L1.tsv\tNONE',
+      'docs/guide.md\t3\tmodel\toverrides.tsv\tA',
+      'docs/guide.md\t10\tmodel,moon\t-\tUNCLASSIFIED',
+      'docs/guide.md\t12\t-\tadditional/L2.tsv\tB',
+      'docs/guide.md\t14\t-\toverrides.tsv\tA',
+      'other/product.mjs\t1\tmodel\trule other/**\tNONE',
+      'scripts/tool.mjs\t2\t@import\trows/L1.tsv\tB',
+      'scripts/tool.mjs\t5\tmodel\trows/L1.tsv\tA',
+      '',
+    ].join('\n'),
+  );
+});
+
+test('a line that only links to a target document has the link as its evidence (R8c-1)', () => {
+  const f = fixture({
+    files: { 'docs/index.md': '# Index\n\n[the details](./guide.md#details)\n' },
+    spec: {
+      'impact.json': withConfig({ linkTargets: ['guide.md'] }),
+      'rows/L2.tsv': 'docs/index.md:3\tA\tlink to the guide\n',
+    },
+  });
+  const run = cli(f);
+  assert.equal(run.status, 0, run.lines.join('\n'));
+  assert.match(
+    readFileSync(resolve(run.out, 'judgments.tsv'), 'utf8'),
+    /^docs\/index\.md\t3\t@link\t/mu,
+  );
+});
+
+test('a flag the tool does not know or that has no value is a usage error', () => {
+  const f = fixture();
+  for (const args of [['--bogus', 'x'], ['--compare']]) {
+    const run = cli(f, args);
+    assert.equal(run.status, 2, args.join(' '));
+    assert.match(
+      run.errors.join('\n'),
+      /usage: plan-impact --spec .* \(got --(?:bogus|compare)\)/u,
+    );
+    assert.equal(existsSync(run.out), false);
+  }
+});
+
+test('a second run that differs from the recorded table fails and names the rows (R8c-1)', () => {
+  const f = fixture({
+    files: PLAN_FILES,
+    spec: { 'impact.json': PLAN_CONFIG, 'rows/L1.tsv': PLAN_ROWS },
+  });
+  const first = cli(f, [], 'first');
+  assert.equal(first.status, 0, `R8c-1: ${first.lines.join('\n')}${first.errors.join('\n')}`);
+  const recorded = resolve(first.out, 'judgments.tsv');
+  const same = cli(f, ['--compare', recorded], 'second');
+  assert.equal(same.status, 0, same.lines.join('\n'));
+  assert.deepEqual(JSON.parse(same.lines[0]).compare, { rows: 5, added: 0, removed: 0 });
+  // The plan gets a line above the hit: the row of the record is gone and another is there.
+  writeFileSync(
+    resolve(f.repo, '.notes/a/plan.md'),
+    '# Plan\n\nnothing\n\nmore\nThe Sol model is named here.\n',
+  );
+  const changed = cli(f, ['--compare', recorded], 'third');
+  assert.equal(changed.status, 1);
+  for (const line of [
+    'RECORD LACKS .notes/a/plan.md:6 model - UNCLASSIFIED',
+    'RECORD HOLDS .notes/a/plan.md:5 model rows/L1.tsv NONE',
+  ])
+    assert.ok(changed.lines.includes(line), `R8c-1: ${line}\n${changed.lines.join('\n')}`);
+  // The same rows in another order are another file.
+  const rows = readFileSync(recorded, 'utf8').split('\n');
+  writeFileSync(recorded, [rows[0], rows[2], rows[1], ...rows.slice(3)].join('\n'));
+  writeFileSync(resolve(f.repo, '.notes/a/plan.md'), PLAN_FILES['.notes/a/plan.md']);
+  const reordered = cli(f, ['--compare', recorded], 'fourth');
+  assert.equal(reordered.status, 1);
+  assert.ok(reordered.lines.includes('RECORD ORDER DIFFERS'), reordered.lines.join('\n'));
+});
+
+test('a recorded table that cannot be read or would be overwritten ends with exit 2 and no output (R8c-1)', () => {
+  const f = fixture();
+  const first = cli(f, [], 'first');
+  assert.equal(first.status, 0);
+  const recorded = resolve(first.out, 'judgments.tsv');
+  assert.ok(existsSync(recorded), 'R8c-1: no judgment table');
+  writeFileSync(resolve(f.root, 'notes.tsv'), 'key\tclass\n');
+  for (const [table, out, message] of [
+    [resolve(f.root, 'absent.tsv'), 'second', /cannot read/u],
+    [resolve(f.root, 'notes.tsv'), 'second', /not a judgment table/u],
+    [recorded, 'first', /--out would overwrite/u],
+  ]) {
+    const before = readFileSync(recorded, 'utf8');
+    const run = cli(f, ['--compare', table], out);
+    assert.equal(run.status, 2, `R8c-1: ${table}`);
+    assert.match(run.errors.join('\n'), message);
+    assert.equal(readFileSync(recorded, 'utf8'), before);
+    assert.equal(existsSync(resolve(f.root, 'second')), false);
+  }
+});
+
+test('a root, a glob list or an extension the tool would read as nothing ends with exit 2 (R8c-1, S204)', () => {
+  const files = { ...PLAN_FILES, '.evidence/image.md': 'Sol\0\n' };
+  const only = (include) => ({ ignored: { roots: ['.notes'], include } });
+  for (const [config, message] of [
+    [{ ignored: ['.notes'] }, /ignored must be an object/u],
+    // A glob that no path fits, alone or beside one that does (r2 F1).
+    [only(['./.notes/**']), /include \.\/\.notes\/\*\* matches no file/u],
+    [only(['.notes/*/deep/**']), /include \.notes\/\*\/deep\/\*\* matches no file/u],
+    [only(['plan.md']), /include plan\.md matches no file/u],
+    [only(['.notes/a/**', '.notes/b/**']), /include \.notes\/b\/\*\* matches no file/u],
+    // A root without a file to scan, alone or beside one that has some: left out, binary, or tracked.
+    [{ ignored: { roots: ['.notes'], exclude: ['.notes/**'] } }, /root \.notes has no file/u],
+    [{ ignored: { roots: ['.notes', '.evidence'] } }, /root \.evidence has no file/u],
+    [{ ignored: { roots: ['docs'] } }, /root docs has no file/u],
+    [{ ignored: { roots: [] } }, /ignored\.roots/u],
+    [{ ignored: { roots: ['.notes'], includes: ['*.md'] } }, /ignored has no field includes/u],
+    [{ ignored: { roots: ['.notes'], exclude: '*.md' } }, /ignored\.exclude/u],
+    [{ ignored: { roots: ['../spec'] } }, /\.\.\/spec is not a directory of the repository/u],
+    [{ ignored: { roots: ['.absent'] } }, /\.absent is not a directory of the repository/u],
+    [{ ignored: { roots: ['.notes/a/plan.md'] } }, /plan\.md is not a directory/u],
+    // The repository itself would add .git and every tracked file a second time.
+    [{ ignored: { roots: ['./'] } }, /ignored root \. is not a directory/u],
+    [{ blockFiles: { extensions: ['.mjs', 'md'], names: [] } }, /extensions.*\.mjs/u],
+    [{ blockFiles: { extensions: [''], names: [] } }, /extensions/u],
+    [{ blockFiles: { extensions: 'mjs', names: [] } }, /extensions/u],
+    [{ blockFiles: { extensions: [1], names: [] } }, /extensions/u],
+  ]) {
+    const f = fixture({ files, spec: { 'impact.json': withConfig(config) } });
+    const run = cli(f);
+    assert.equal(run.status, 2, `R8c-1/S204: ${JSON.stringify(config)}`);
+    assert.match(run.errors.join('\n'), message);
+    assert.equal(existsSync(run.out), false);
+  }
+  // An absolute path would be the path of every row.
+  const f = fixture({ files });
+  const roots = [resolve(f.repo, '.notes')];
+  writeFileSync(resolve(f.specDirectory, 'impact.json'), withConfig({ ignored: { roots } }));
+  const run = cli(f);
+  assert.equal(run.status, 2, 'R8c-1: an absolute root');
+  assert.match(run.errors.join('\n'), /\.notes is not a directory of the repository/u);
+  // A link leads out of the repository, as the root itself and on the way to it (r1 m1-F6).
+  writeTree(f.root, { 'outside/deep/plan.md': 'Sol\n' });
+  symlinkSync(resolve(f.root, 'outside'), resolve(f.repo, '.linked'));
+  for (const linked of ['.linked', '.linked/deep']) {
+    writeFileSync(
+      resolve(f.specDirectory, 'impact.json'),
+      withConfig({ ignored: { roots: [linked] } }),
+    );
+    const through = cli(f);
+    assert.equal(through.status, 2, `r1 m1-F6: ${linked}`);
+    assert.match(through.errors.join('\n'), /written from its root and without a link/u);
+    assert.equal(existsSync(through.out), false);
+  }
+});
+
+test(
+  'a file git does not track that cannot be read ends with exit 2 (R8c-1)',
+  { skip: process.getuid?.() === 0 && 'root reads every file' },
+  () => {
+    const f = fixture({
+      files: PLAN_FILES,
+      spec: { 'impact.json': PLAN_CONFIG, 'rows/L1.tsv': PLAN_ROWS },
+    });
+    for (const path of ['.notes/a/plan.md', '.notes/a']) {
+      const target = resolve(f.repo, path);
+      chmodSync(target, 0);
+      const run = cli(f);
+      chmodSync(target, 0o755);
+      assert.equal(run.status, 2, `R8c-1: ${path}`);
+      assert.match(run.errors.join('\n'), /cannot read \.notes\/a/u);
+    }
+  },
+);
 
 test('the impact tool stays OS-neutral: no shell, ripgrep or subprocess other than git', () => {
   for (const path of [
