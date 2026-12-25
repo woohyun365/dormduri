@@ -5,6 +5,7 @@ export const AUTH_ACCESS_METADATA_KEY = 'auth:access';
 export const AUTH_REQUIRED_CAPABILITIES_METADATA_KEY = 'auth:required-capabilities';
 export const AUTH_RECONSENT_ALLOWED_METADATA_KEY = 'auth:reconsent-allowed';
 export const AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY = 'auth:synthetic-account-allowed';
+export const AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY = 'auth:restricted-account-allowed';
 
 export type AuthAccessMode = 'public' | 'optional' | 'protected';
 
@@ -42,4 +43,13 @@ export function AllowPendingReconsent() {
  */
 export function AllowSyntheticAccount() {
   return SetMetadata(AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY, true);
+}
+
+/**
+ * Lets a suspended or banned member through (AU-R164): reading the session, signing out, their own enforcement notices
+ * and their own support tickets. Every other route that resolves a session refuses that member. Mark the handler, not
+ * the class, so a route added to a controller stays closed until it is marked itself.
+ */
+export function AllowRestrictedAccount() {
+  return SetMetadata(AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY, true);
 }

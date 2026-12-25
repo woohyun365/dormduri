@@ -163,6 +163,57 @@ test('the reference host accepts only the run key', () => {
   );
 });
 
+test('only the reference host is made without the full scope', () => {
+  const value = template();
+  const conditional = (entries) =>
+    Object.entries(entries)
+      .filter(([, { Condition }]) => Condition === 'Full')
+      .map(([name]) => name);
+  assert.deepEqual(
+    Object.keys(value.Resources).filter((name) => !conditional(value.Resources).includes(name)),
+    ['ReferenceHost'],
+  );
+  assert.deepEqual(conditional(value.Outputs), [
+    'DatabaseEndpoint',
+    'DatabaseSecretArn',
+    'LoadHostInstanceId',
+  ]);
+});
+
+test('a scope that would change what is made is refused', () => {
+  assert.deepEqual(
+    problemsAfter((resources) => (resources.ReferenceHost.Condition = 'Full')),
+    ['ReferenceHost.Condition: must be made in every scope'],
+  );
+  assert.deepEqual(
+    problemsAfter((resources) => delete resources.LoadAddress.Condition),
+    ['LoadAddress.Condition: must be made only in the full scope'],
+  );
+  assert.deepEqual(
+    problemsAfter((_, value) => delete value.Outputs.DatabaseEndpoint.Condition),
+    ['Outputs.DatabaseEndpoint: reads a resource the host scope does not have'],
+  );
+  // 고르지 않고 만들면 값이 싼 쪽이고 나중에 전체로 바꿀 수 있다.
+  assert.deepEqual(
+    problemsAfter((_, value) => (value.Parameters.Scope.Default = 'all')),
+    ['Parameters.Scope: not the agreed choice'],
+  );
+  assert.deepEqual(
+    problemsAfter((_, value) => (value.Conditions.Full = { 'Fn::Equals': ['a', 'a'] })),
+    ['Conditions: not the agreed condition'],
+  );
+});
+
+test('the reference host does not read the scope, so the full scope keeps it', () => {
+  assert.deepEqual(
+    problemsAfter(
+      (resources) =>
+        (resources.ReferenceHost.Properties.UserData['Fn::Sub'] += '# ${Scope} ${VpcId}\n'),
+    ),
+    ['ReferenceHost: reads a parameter that may change with the scope'],
+  );
+});
+
 test('no secret is a parameter', () => {
   assert.deepEqual(
     problemsAfter((_, value) => (value.Parameters.MasterPassword = { Type: 'String' })),

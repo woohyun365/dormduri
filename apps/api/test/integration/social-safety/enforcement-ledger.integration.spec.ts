@@ -433,6 +433,31 @@ describe('enforcement ledger integration', () => {
     expect((await detail('sanction.own')).appeal?.status).toBe('OPEN');
   });
 
+  it('결과가 나온 이의가 있는 조치는 상세가 그 이의를 보이고 다시 신청하면 거절한다', async () => {
+    await adminPrisma.sanction.create({ data: sanction('own', at(1)) });
+    const appeal = async () =>
+      request(httpServer)
+        .post('/api/support/tickets')
+        .set('Authorization', await authorization('viewer'))
+        .send({
+          category: 'APPEAL',
+          appealCategory: 'SANCTION',
+          relatedEntityId: 'sanction.own',
+          subject: '이의 신청',
+          body: '다시 확인해 주세요.',
+        });
+    expect((await appeal()).status).toBe(201);
+    await prisma.supportTicket.updateMany({ data: { status: 'RESOLVED' } });
+    const answered = (await detail('sanction.own')).appeal;
+
+    const again = await appeal();
+
+    expect(again.status).toBe(409);
+    expect(again.body).toMatchObject({ code: 'SUPPORT_APPEAL_ALREADY_SUBMITTED' });
+    expect(answered?.status).toBe('RESOLVED');
+    expect((await detail('sanction.own')).appeal).toEqual(answered);
+  });
+
   it('사용자 API의 DB 역할은 제재 장부에 쓰지 못하고 참여 숨김 행은 읽지도 못한다', async () => {
     await expect(prisma.sanction.create({ data: sanction('own', at(1)) })).rejects.toThrow(
       /permission denied/u,

@@ -1,3 +1,4 @@
+export { isOpenSupportTicket, type OpenSupportTicketQuery } from './open-ticket.js';
 export {
   resolveSupportTicket,
   replyToSupportTicket,

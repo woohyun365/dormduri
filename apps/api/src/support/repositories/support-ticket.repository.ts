@@ -114,6 +114,23 @@ export class SupportTicketRepository {
       : input.client.contentMeasure.findFirst(args);
   }
 
+  /** The member's appeal against this measure in any status, however many a time before the one-appeal rule left. */
+  findEnforcementAppeal(input: {
+    client: SupportTicketRepositoryClient;
+    enforcementNoticeId: string;
+    requesterUserId: string;
+  }): Promise<{ id: string } | null> {
+    return input.client.supportTicket.findFirst({
+      where: {
+        requesterUserId: input.requesterUserId,
+        category: 'APPEAL',
+        appealCategory: { in: ['SANCTION', 'TEMPORARY_RESTRICTION'] },
+        relatedEntityId: input.enforcementNoticeId,
+      },
+      select: { id: true },
+    });
+  }
+
   /** Creation times of the member's tickets written after `since`, latest first. */
   async listRecentTicketCreatedAts(input: {
     client: SupportTicketRepositoryClient;
@@ -242,7 +259,10 @@ export class SupportTicketRepository {
     });
   }
 
-  /** Closes at most `limit` tickets whose wait for the member began by `cutoff`, the longest wait first. */
+  /**
+   * Closes at most `limit` tickets whose wait for the member began by `cutoff`, the longest wait first. An appeal that
+   * waits for the member is left open (SC-R2).
+   */
   async closeIdle(input: { now: Date; cutoff: Date; limit: number }): Promise<number> {
     const closed = await this.prisma.$queryRawTyped(
       closeIdleSupportTickets(input.now, input.cutoff, input.limit),

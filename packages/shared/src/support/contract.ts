@@ -38,12 +38,34 @@ export const SupportAppealCategory = supportAppealCategorySchema.enum;
 export const supportMessageSenderTypeSchema = z.enum(['USER', 'OPERATOR', 'SYSTEM']);
 export const SupportMessageSenderType = supportMessageSenderTypeSchema.enum;
 
+/**
+ * What a restricted member's withdrawal request points at (support-communication SC-R4): a `PRIVACY_REQUEST` ticket
+ * with this `relatedEntityId`. No other category takes the value.
+ */
+export const SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID = 'account-withdrawal';
+
+/** HTTP 403: a suspended or banned member opens only appeals and privacy requests (SC-R7). */
+export const SUPPORT_TICKET_CATEGORY_RESTRICTED_CODE =
+  'SUPPORT_TICKET_CATEGORY_RESTRICTED' as const;
+/** HTTP 409: the member has appealed this measure already; a measure takes one appeal (incident-enforcement IE-R9). */
+export const SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE = 'SUPPORT_APPEAL_ALREADY_SUBMITTED' as const;
+
 const supportSubjectSchema = z.string().trim().min(1).max(120);
 const supportMessageBodySchema = z.string().trim().min(1).max(4_000);
 const supportTicketIdSchema = z.string().trim().min(1).max(128);
 const supportCursorSchema = z.string().trim().min(1).max(512);
 
-function requireAppealCategoryForAppeal(
+/** The appeals against a measure on the member; each points at the member's own enforcement notice. */
+export function isEnforcementAppealCategory(
+  appealCategory: SupportAppealCategory | null | undefined,
+): appealCategory is 'SANCTION' | 'TEMPORARY_RESTRICTION' {
+  return (
+    appealCategory === SupportAppealCategory.SANCTION ||
+    appealCategory === SupportAppealCategory.TEMPORARY_RESTRICTION
+  );
+}
+
+function requireTicketRelations(
   value: {
     category: SupportTicketCategory;
     appealCategory?: SupportAppealCategory | null;
@@ -70,6 +92,30 @@ function requireAppealCategoryForAppeal(
       message: 'relatedEntityId is required when appealCategory is REPORT_RESULT',
     });
   }
+
+  if (
+    value.category === SupportTicketCategory.APPEAL &&
+    isEnforcementAppealCategory(value.appealCategory) &&
+    !value.relatedEntityId
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['relatedEntityId'],
+      message:
+        'relatedEntityId is required when appealCategory is SANCTION or TEMPORARY_RESTRICTION',
+    });
+  }
+
+  if (
+    value.relatedEntityId === SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID &&
+    value.category !== SupportTicketCategory.PRIVACY_REQUEST
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['relatedEntityId'],
+      message: 'a withdrawal request is a PRIVACY_REQUEST',
+    });
+  }
 }
 
 export const createSupportTicketRequestSchema = z
@@ -83,7 +129,7 @@ export const createSupportTicketRequestSchema = z
     /** The FAQ article the member opened last before writing. An id that is not published is dropped, not refused. */
     sourceFaqArticleId: supportTicketIdSchema.optional().nullable(),
   })
-  .superRefine(requireAppealCategoryForAppeal);
+  .superRefine(requireTicketRelations);
 
 /** The email copy of replies can be turned on or off at any time. */
 export const updateSupportTicketEmailReplyConsentRequestSchema = z.strictObject({

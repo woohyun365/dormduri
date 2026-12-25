@@ -10,6 +10,8 @@
 
 - `stack.template.json`: CloudFormation 묶음 하나. 참조 host(Lightsail 4 GB), DB(RDS `db.t4g.micro`), 부하 host(EC2
   `c7g.large`, 주소 128개), 보안 그룹, 부하 host role을 함께 만들고 함께 지운다.
+  `Scope`가 `host`(기본값)면 참조 host만 만들고, 같은 묶음을 `all`로 바꾸면 나머지를 더한다. 새 참조 host는 CPU burst가 거의 없어
+  부하 전날 먼저 만들어 채운다.
 - `compose.load-test.yml`, `alertmanager.load-test.yml`: 운영 compose 조각 위에 얹는 덮어쓰기. 단독으로 띄우지 않는다.
 - `reference-egress.nft`, `load-egress.nft`: 두 host에서 밖으로 나가는 연결을 막는 규칙.
 - `mail-sink/server.mjs`: 가짜 메일 서버.
@@ -119,7 +121,9 @@ host를 지우면 이 script로 AWS 지표를 다시 받을 수 없고 Lightsail
 
 - 확인일 2026-12-21(AWS Price List). 묶음을 만들기 전에 다시 본다.
 - `ok`(exit 0)는 계속, `ask`(exit 3, $8)는 새 회차 전에 Owner에게 묻기, `stop`(exit 4, $10이나 전체 33시간, 한 회차 11시간)은 멈추고
-  지우기다. 한 회차는 12시간을 넘기지 않는다.
+  지우기다. 한 회차는 전체로 켠 때부터 12시간을 넘기지 않는다.
+- 참조 host만 먼저 켠 시간은 Lightsail 단가로만 세고 33시간에 넣지 않는다. 만든 때부터 32시간 안에 지우며 31시간부터 `stop`이다.
+- 묶음을 스스로 지우는 장치는 없다. 장부는 사람이 돌릴 때만 알리고, 잊은 시간도 지울 때까지 그대로 센다.
 
 ## 검사
 

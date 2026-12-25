@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// 운영자 자리에서 도는 읽기 전용 점검 둘. AWS CLI profile은 AWS_PROFILE로 준다. 화면에는 판정과 개수만 나오고 식별자·주소는
+// 운영자 자리에서 도는 읽기 전용 점검 셋. AWS CLI profile은 AWS_PROFILE로 준다. 화면에는 판정과 개수만 나오고 식별자·주소는
 // 나오지 않는다. 조회가 하나라도 실패하면 '0'이 아니라 '모름'이고 통과가 아니다.
 //   before-run --run <회차 id> --production-instance <운영 RDS 이름>   공인 port가 닫혔고 운영 DB 값이 template과 같은지
+//   host-burst --run <회차 id>                                        참조 host에 남은 CPU burst가 부하를 시작할 만큼인지
 //   after-delete --run <회차 id>                                      묶음을 지운 기록이 있고 종류마다 남은 resource가 0인지
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -99,6 +100,38 @@ export function judgeRemaining(counts, deleted) {
   if (left) return `left (${left} of ${counts.length} kinds)`;
   if (deleted === null) return 'unknown (the deleted stacks could not be read)';
   return deleted ? 'zero' : 'unknown (this account has no deleted stack of this run)';
+}
+
+// 판정 단계까지 CPU를 계속 100%로 써도 드는 몫(52.5%)에 여유를 둔 값.
+export const START_BURST_PERCENT = 55;
+const BURST_STEP_MS = 300_000;
+const BURST_AGE_MS = 20 * 60_000;
+
+/** 가장 최근 burst로 시작할 수 있는지. 조회가 실패했거나(null) 값이 없거나 20분보다 오래됐으면 모름이고 통과가 아니다. */
+export function judgeBurst(points, now) {
+  if (points === null) return 'unknown (the metric could not be read)';
+  const newest = (points ?? [])
+    .map(({ timestamp, average }) => ({ age: now - Date.parse(timestamp), average }))
+    .sort((left, right) => left.age - right.age)[0];
+  if (!(newest?.age >= 0 && newest.age <= BURST_AGE_MS && Number.isFinite(newest.average)))
+    return 'unknown (no burst value from the last 20 minutes)';
+  const value = `${newest.average.toFixed(1)}%`;
+  return newest.average >= START_BURST_PERCENT
+    ? `enough ${value}`
+    : `short ${value} of ${START_BURST_PERCENT}%`;
+}
+
+export async function hostBurst(runId, call, now = Date.now()) {
+  if (!RUN_ID.test(runId ?? '')) throw new Error('--run is not a run id');
+  // Lightsail은 받은 시작 시각부터 5분씩 자르므로 5분 경계에서 묻는다.
+  const start = Math.floor(now / BURST_STEP_MS) * BURST_STEP_MS - 6 * BURST_STEP_MS;
+  const response = await call([
+    ...['lightsail', 'get-instance-metric-data', '--instance-name', runName(runId)],
+    ...['--metric-name', 'BurstCapacityPercentage', '--unit', 'Percent', '--period', '300'],
+    ...['--statistics', 'Average', '--start-time', new Date(start).toISOString()],
+    ...['--end-time', new Date(now).toISOString()],
+  ]).catch(() => ({ metricData: null }));
+  return judgeBurst(response.metricData, now);
 }
 
 /** Lightsail이 답한 port 상태에서 문서용 예약 주소 말고 열린 것이 있는지. */
@@ -229,6 +262,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const verdict = judgeRemaining(counts, await wasDeleted(values.run, aws));
     process.stdout.write(`REMAINING ${verdict} run=${values.run}\n`);
     process.exitCode = verdict === 'zero' ? 0 : 1;
+  } else if (positionals[0] === 'host-burst') {
+    const verdict = await hostBurst(values.run, aws);
+    process.stdout.write(`HOST_BURST ${verdict} run=${values.run}\n`);
+    process.exitCode = verdict.startsWith('enough') ? 0 : 1;
   } else if (positionals[0] === 'before-run' && values['production-instance']) {
     const problems = await beforeRun(values.run, values['production-instance']);
     for (const problem of problems) process.stdout.write(`FAIL ${problem}\n`);
@@ -240,7 +277,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exitCode = problems.length ? 1 : 0;
   } else {
     process.stderr.write(
-      'usage: account-checks.mjs before-run|after-delete --run <id> [--production-instance <name>]\n',
+      'usage: account-checks.mjs before-run|host-burst|after-delete --run <id> [--production-instance <name>]\n',
     );
     process.exitCode = 64;
   }

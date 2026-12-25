@@ -77,6 +77,32 @@ describe('Support ticket lifecycle integration', () => {
   describe('회원 글이 14일 없는 문의 닫기', () => {
     const closeIdle = (now = NOW) => suite.app.get(CloseIdleSupportTicketsCommand).execute(now);
 
+    it('회원을 기다리는 이의는 14일이 지나도 닫지 않고 해결된 이의는 닫는다', async () => {
+      const appeal = { category: 'APPEAL', appealCategory: 'SANCTION' } as const;
+      const longAgo = daysBefore(60);
+      await seed(
+        ticket('appeal-waiting', 'WAITING_USER', { ...appeal, statusChangedAt: longAgo }),
+        ticket('appeal-resolved', 'RESOLVED', {
+          ...appeal,
+          statusChangedAt: longAgo,
+          closedAt: longAgo,
+        }),
+        ticket('bug-waiting', 'WAITING_USER', { statusChangedAt: longAgo }),
+      );
+
+      await expect(closeIdle()).resolves.toEqual({ closedCount: 2 });
+      expect(
+        await admin.supportTicket.findMany({
+          orderBy: { id: 'asc' },
+          select: { id: true, status: true },
+        }),
+      ).toEqual([
+        { id: 'appeal-resolved', status: 'CLOSED' },
+        { id: 'appeal-waiting', status: 'WAITING_USER' },
+        { id: 'bug-waiting', status: 'CLOSED' },
+      ]);
+    });
+
     it('회원을 기다린 지 14일이 된 문의와 해결된 문의만 닫고 알림을 남기지 않는다', async () => {
       const resolvedAt = daysBefore(14);
       await seed(

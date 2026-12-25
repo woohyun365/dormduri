@@ -29,7 +29,7 @@ export async function requestWithdrawnMemberSettlement(
 }
 
 /**
- * Asks the user API to withdraw a member who cannot sign in because of a measure (incident-enforcement.md IE-R8). A
+ * Asks the user API to withdraw a suspended or banned member who asked for it (incident-enforcement.md IE-R8). A
  * member has one request waiting at a time (a partial unique index); one that was skipped does not count.
  */
 export async function requestMemberWithdrawal(
