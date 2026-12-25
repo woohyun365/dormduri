@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { test, vi } from 'vitest';
 
 import { ALLOWED_API_ENVIRONMENT } from './compose-contract.mjs';
-import { expandRanges, imageFingerprint, judgePreflight } from './preflight.mjs';
+import {
+  expandRanges,
+  forcedTls,
+  imageFingerprint,
+  judgePreflight,
+  parameterValue,
+} from './preflight.mjs';
 import { DATABASE_PARAMETERS } from './stack-contract.mjs';
 
 const NOW = Date.parse('2026-12-21T03:00:00Z');
@@ -220,6 +229,69 @@ test.each([
   assert.deepEqual(failuresAfter(change), expected);
 });
 
+// 실제 RDS 18.6이 보여 준 값이다. RDS가 정한 library 앞뒤에 자기 것을 붙인다.
+test('the libraries RDS adds by itself are not a difference', () => {
+  const seen = passing();
+  seen.databaseParameters.shared_preload_libraries =
+    'rdsutils,pg_stat_statements,pgaudit,rds_casts';
+  assert.deepEqual(
+    judgePreflight(seen, NOW).filter(({ ok }) => !ok),
+    [],
+  );
+  assert.equal(
+    parameterValue('shared_preload_libraries', 'rdsutils,pgaudit,pg_stat_statements,rds_casts'),
+    'pgaudit,pg_stat_statements',
+  );
+});
+
+test.each([
+  ['refused for being plain', 'no-encryption', 'on'],
+  ['accepted', 'connected', 'off'],
+  // 다른 이유로 실패한 연결은 TLS를 강제한다는 근거가 아니다.
+  ['failed for another reason', 'other', undefined],
+])('forced TLS is read from a plain connection: %s', (_, plain, expected) => {
+  assert.equal(forcedTls(plain), expected);
+});
+
+// 평문이 아닌 연결은 값을 주고, 평문 연결은 정한 대로 끝난다.
+const FAKE_PSQL = `#!/bin/sh
+if [ "$PGSSLMODE" != disable ]; then printf 'max_connections\\t79\\n'; exit 0; fi
+[ -z "$FAKE_PLAIN_ERROR" ] && exit 0
+printf '%s\\n' "$FAKE_PLAIN_ERROR" >&2
+exit 2
+`;
+
+test.each([
+  [
+    'refused for being plain',
+    'FATAL:  no pg_hba.conf entry for host "x", user "u", database "d", no encryption',
+    'on',
+  ],
+  ['accepted', '', 'off'],
+  ['lost on the way', 'connection to server failed: timeout expired', undefined],
+  // TLS로 붙어도 계정이 허용되지 않으면 나는 오류다.
+  ['refused for the user', 'FATAL:  no pg_hba.conf entry for host "x", SSL encryption', undefined],
+])('a plain connection %s decides forced TLS', async (_, error, expected) => {
+  const root = mkdtempSync(join(tmpdir(), 'load-test-parameters-'));
+  try {
+    mkdirSync(join(root, 'inputs'));
+    writeFileSync(join(root, 'inputs/sampler-password'), 'x\n');
+    writeFileSync(join(root, 'psql'), FAKE_PSQL, { mode: 0o755 });
+    vi.stubEnv('LOAD_TEST_ROOT', root);
+    vi.stubEnv('PATH', `${root}${delimiter}${process.env.PATH}`);
+    vi.stubEnv('FAKE_PLAIN_ERROR', error);
+    vi.resetModules();
+    const { databaseParameters } = await import('./preflight.mjs');
+    assert.deepEqual(await databaseParameters({ LOAD_TEST_DATABASE_HOST: 'x' }), {
+      max_connections: '79',
+      'rds.force_ssl': expected,
+    });
+  } finally {
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true });
+  }
+});
+
 test('a failure line names no address', () => {
   const seen = passing();
   seen.peers = [];
@@ -253,4 +325,13 @@ test('the image fingerprint covers layers and the run settings', () => {
     imageFingerprint(image),
     imageFingerprint({ ...image, Config: { ...image.Config, Env: ['A=2'] } }),
   );
+});
+
+// Docker 판마다 정하지 않은 사용자를 빈 글자로 적거나 아예 적지 않는다.
+test('an unset run setting is the same however Docker writes it', () => {
+  const image = { Architecture: 'amd64', RootFS: { Layers: ['a'] }, Config: { Env: ['A=1'] } };
+  const withUser = (User) => imageFingerprint({ ...image, Config: { ...image.Config, User } });
+  assert.equal(withUser(''), imageFingerprint(image));
+  assert.notEqual(withUser('0'), imageFingerprint(image));
+  assert.notEqual(withUser('10001'), withUser(''));
 });
