@@ -292,12 +292,14 @@ export const memberMeasures: BackofficeUserSanctionsResponse = {
   },
   participation: { participantId: 'participant-story', seasonName: '2027년 1학기' },
   withdrawal: null,
+  appealed: [{ measureId: revoked.id, ticketId: id('d4a7c102', 'f301') }],
 };
 export const noMeasures: BackofficeUserSanctionsResponse = {
   ...memberMeasures,
   measures: [],
   suggestedSteps: { MINOR: 'WARNING', MAJOR: 'CONTENT_RESTRICTION', CRITICAL: 'SUSPENSION' },
   participation: null,
+  appealed: [],
 };
 export const openEndedMeasures: BackofficeUserSanctionsResponse = {
   ...memberMeasures,
@@ -342,6 +344,7 @@ export const withdrawnMeasures: BackofficeUserSanctionsResponse = {
   suggestedSteps: null,
   participation: null,
   withdrawal: null,
+  appealed: [],
 };
 
 export const suspensionRevoked: MeasureCommandResponse = {

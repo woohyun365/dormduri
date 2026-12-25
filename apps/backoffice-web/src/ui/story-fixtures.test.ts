@@ -1,6 +1,9 @@
 import type { ZodType } from 'zod';
 import {
   accessRequestListResponseSchema,
+  backofficeAppealDecisionResponseSchema,
+  backofficeAppealDetailResponseSchema,
+  backofficeAppealQueueResponseSchema,
   authEventDailyResponseSchema,
   authEventListResponseSchema,
   backofficeCodeMailLookupResponseSchema,
@@ -70,6 +73,23 @@ import {
   registrationInvitation,
   roleCatalog,
 } from './__stories__/fixtures';
+import {
+  activeAppealOperator,
+  APPEAL_CURSOR,
+  appealChanged,
+  appealRevoked,
+  appealUpheld,
+  decidedAppeal,
+  erasedMeasureAppeal,
+  hiddenTextAppeal,
+  manyAppeals,
+  measureAppealTicket,
+  openAppeals,
+  overdueAppeal,
+  reportResultAppeal,
+  revokedMeasureAppeal,
+  suspensionAppeal,
+} from './__stories__/appeal-fixtures';
 import {
   faqArticles,
   faqDraft,
@@ -326,9 +346,34 @@ const fixtures: ReadonlyArray<readonly [string, ZodType, unknown]> = [
     resolved: ticketResolved,
     closed: ticketClosed,
     long: ticketLong,
+    'measure appeal': measureAppealTicket,
   }).map(
     ([name, detail]) =>
       [`${name} inquiry`, backofficeSupportTicketDetailResponseSchema, detail] as const,
+  ),
+  ['appeal operator session', sessionInfoResponseSchema, activeAppealOperator.session],
+  ...Object.entries({ open: openAppeals, fifty: manyAppeals }).map(
+    ([name, items]) =>
+      [
+        `${name} appeals`,
+        backofficeAppealQueueResponseSchema,
+        { items, pageInfo: { hasNextPage: true, nextCursor: APPEAL_CURSOR } },
+      ] as const,
+  ),
+  ...Object.entries({
+    suspension: suspensionAppeal,
+    overdue: overdueAppeal,
+    'hidden text': hiddenTextAppeal,
+    'revoked measure': revokedMeasureAppeal,
+    'erased measure': erasedMeasureAppeal,
+    'report result': reportResultAppeal,
+    decided: decidedAppeal,
+  }).map(
+    ([name, detail]) => [`${name} appeal`, backofficeAppealDetailResponseSchema, detail] as const,
+  ),
+  ...Object.entries({ upheld: appealUpheld, revoked: appealRevoked, changed: appealChanged }).map(
+    ([name, answer]) =>
+      [`${name} appeal answer`, backofficeAppealDecisionResponseSchema, answer] as const,
   ),
   ['retention officer session', sessionInfoResponseSchema, activeRetentionOfficer.session],
   ['retention approver session', sessionInfoResponseSchema, activeRetentionApprover.session],

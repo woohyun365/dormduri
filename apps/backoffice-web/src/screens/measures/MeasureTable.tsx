@@ -1,5 +1,5 @@
 import type { Route } from 'next';
-import type { MemberMeasure } from '@repo/shared/backoffice';
+import type { BackofficeUserSanctionsResponse, MemberMeasure } from '@repo/shared/backoffice';
 import { Button } from '@/ui/Button';
 import { formatKstShort, shortId } from '@/ui/format';
 import { RecordTable } from '@/ui/RecordTable';
@@ -8,20 +8,13 @@ import { TimeText } from '@/ui/text';
 import { TextLink } from '@/ui/TextLink';
 import {
   CONTENT_STATE,
+  measureName as name,
   REASON_LABELS,
-  SANCTION_LABELS,
   sanctionState,
   SEVERITY_LABELS,
-  TEXT_LABELS,
 } from './measure-labels';
 
 export type MeasureAction = 'revoke' | 'replace' | 'restore';
-
-function name(measure: MemberMeasure): string {
-  return measure.record === 'SANCTION'
-    ? SANCTION_LABELS[measure.kind]
-    : `${TEXT_LABELS[measure.targetType]} 가림`;
-}
 
 /** A suspension nobody gave an end: it lasts until an operator lifts it. */
 export function isOpenEnded(measure: MemberMeasure): boolean {
@@ -88,6 +81,12 @@ function Why({ measure }: { readonly measure: MemberMeasure }) {
   );
 }
 
+/** What an operator who decides appeals can do from a measure: open its appeal, or write down one sent by mail. */
+export interface MeasureAppeals {
+  readonly appealed: BackofficeUserSanctionsResponse['appealed'];
+  readonly onRecord: (measure: MemberMeasure) => void;
+}
+
 /**
  * A member's measures, the newest first. `onAct` is absent when the operator only reads. A withdrawn member's rows show the
  * kind, the state and the times (operator-access.md OA-R12), and a measure can still be lifted but not replaced.
@@ -97,11 +96,13 @@ export function MeasureTable({
   withdrawn,
   busy = false,
   onAct,
+  appeals,
 }: {
   readonly measures: readonly MemberMeasure[];
   readonly withdrawn: boolean;
   readonly busy?: boolean;
   readonly onAct?: (action: MeasureAction, measure: MemberMeasure) => void;
+  readonly appeals?: MeasureAppeals;
 }) {
   const actions = (measure: MemberMeasure): readonly (readonly [MeasureAction, string])[] => {
     if (measure.record === 'CONTENT_MEASURE') {
@@ -111,6 +112,29 @@ export function MeasureTable({
     const revoke = ['revoke', '취소'] as const;
     return measure.replacementSteps ? [revoke, ['replace', '바꾸기']] : [revoke];
   };
+  /** A measure takes one appeal, and none when it came from the decision on another (incident-enforcement.md IE-R9). */
+  const appeal = (measure: MemberMeasure, { appealed, onRecord }: MeasureAppeals) => {
+    const taken = appealed.find(({ measureId }) => measureId === measure.id);
+    const about = `${name(measure)}, ${formatKstShort(measure.startsAt)}`;
+    if (!taken) {
+      return (
+        <Button
+          tone="secondary"
+          size="sm"
+          disabled={busy}
+          aria-label={`메일 이의 적기: ${about}`}
+          onClick={() => onRecord(measure)}
+        >
+          메일 이의 적기
+        </Button>
+      );
+    }
+    return taken.ticketId ? (
+      <TextLink href={`/appeals/${taken.ticketId}` as Route}>
+        이의 보기<span className="sr-only"> {about}</span>
+      </TextLink>
+    ) : null;
+  };
   return (
     <RecordTable
       label="조치 목록"
@@ -119,7 +143,7 @@ export function MeasureTable({
         '상태',
         '기간(KST)',
         ...(withdrawn ? [] : ['사유']),
-        ...(onAct ? ['할 일'] : []),
+        ...(onAct || appeals ? ['할 일'] : []),
       ]}
       rows={measures.map((measure) => {
         const state =
@@ -135,21 +159,22 @@ export function MeasureTable({
             </StatusBadge>,
             <Period key="period" measure={measure} />,
             ...(withdrawn ? [] : [<Why key="why" measure={measure} />]),
-            ...(onAct
+            ...(onAct || appeals
               ? [
-                  <div key="act" className="flex flex-wrap gap-2">
-                    {actions(measure).map(([action, label]) => (
+                  <div key="act" className="flex flex-wrap items-center gap-2">
+                    {(onAct ? actions(measure) : []).map(([action, label]) => (
                       <Button
                         key={action}
                         tone="secondary"
                         size="sm"
                         disabled={busy}
                         aria-label={`${name(measure)} ${label}, ${formatKstShort(measure.startsAt)}`}
-                        onClick={() => onAct(action, measure)}
+                        onClick={() => onAct?.(action, measure)}
                       >
                         {label}
                       </Button>
                     ))}
+                    {appeals ? appeal(measure, appeals) : null}
                   </div>,
                 ]
               : []),

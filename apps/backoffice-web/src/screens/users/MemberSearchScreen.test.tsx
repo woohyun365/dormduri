@@ -43,7 +43,14 @@ afterEach(() => {
 describe('MemberSearchScreen', () => {
   it('finds a member by the whole school email in the body and shows it here', async () => {
     fetchMock.mockResolvedValueOnce(respond(200, member));
-    render(<MemberSearchScreen canEndSessions canGrantAcademicChange canDecideSanctions />);
+    render(
+      <MemberSearchScreen
+        canEndSessions
+        canGrantAcademicChange
+        canDecideSanctions
+        canDecideAppeals
+      />,
+    );
     expect(fetchMock).not.toHaveBeenCalled();
     await lookUp(` ${MEMBER_EMAIL} `);
     expect(await screen.findByRole('region', { name: '푸른고래' })).toHaveTextContent(MEMBER_ID);
@@ -60,7 +67,14 @@ describe('MemberSearchScreen', () => {
 
   it('finds by nickname, and starts empty when the kind of value changes', async () => {
     fetchMock.mockResolvedValueOnce(respond(200, member));
-    render(<MemberSearchScreen canEndSessions canGrantAcademicChange canDecideSanctions />);
+    render(
+      <MemberSearchScreen
+        canEndSessions
+        canGrantAcademicChange
+        canDecideSanctions
+        canDecideAppeals
+      />,
+    );
     await userEvent.type(screen.getByRole('textbox'), MEMBER_EMAIL);
     await userEvent.selectOptions(screen.getByLabelText('찾을 값'), '닉네임');
     expect(screen.getByRole('textbox')).toHaveValue('');
@@ -73,7 +87,14 @@ describe('MemberSearchScreen', () => {
 
   it('finds the code mails of an address, also one of no member', async () => {
     fetchMock.mockResolvedValueOnce(respond(200, codeMail));
-    render(<MemberSearchScreen canEndSessions canGrantAcademicChange canDecideSanctions />);
+    render(
+      <MemberSearchScreen
+        canEndSessions
+        canGrantAcademicChange
+        canDecideSanctions
+        canDecideAppeals
+      />,
+    );
     await userEvent.selectOptions(screen.getByLabelText('찾을 값'), '코드 메일 받은 주소');
     await lookUp('someone@example.test');
     expect(await screen.findByRole('region', { name: '코드 메일 요청 기록' })).toBeInTheDocument();
@@ -87,7 +108,14 @@ describe('MemberSearchScreen', () => {
 
   it('takes the last result away when the next lookup finds nobody or fails', async () => {
     fetchMock.mockResolvedValueOnce(respond(200, member));
-    render(<MemberSearchScreen canEndSessions canGrantAcademicChange canDecideSanctions />);
+    render(
+      <MemberSearchScreen
+        canEndSessions
+        canGrantAcademicChange
+        canDecideSanctions
+        canDecideAppeals
+      />,
+    );
     await lookUp(MEMBER_EMAIL);
     await screen.findByRole('region', { name: '푸른고래' });
     fetchMock.mockResolvedValueOnce(respond(404, { error: { code: 'not_found' } }));
@@ -102,7 +130,14 @@ describe('MemberSearchScreen', () => {
 
   it('takes the member and the typed value away when the session ends', async () => {
     fetchMock.mockResolvedValueOnce(respond(200, member));
-    render(<MemberSearchScreen canEndSessions canGrantAcademicChange canDecideSanctions />);
+    render(
+      <MemberSearchScreen
+        canEndSessions
+        canGrantAcademicChange
+        canDecideSanctions
+        canDecideAppeals
+      />,
+    );
     await lookUp(MEMBER_EMAIL);
     await screen.findByRole('region', { name: '푸른고래' });
     act(() => showSessionEnd('idle'));
@@ -120,7 +155,14 @@ describe('MemberSearchScreen', () => {
   it('shows no member whose answer comes after the session ended', async () => {
     let answer = (_: Response) => {};
     fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    render(<MemberSearchScreen canEndSessions canGrantAcademicChange canDecideSanctions />);
+    render(
+      <MemberSearchScreen
+        canEndSessions
+        canGrantAcademicChange
+        canDecideSanctions
+        canDecideAppeals
+      />,
+    );
     await lookUp(MEMBER_EMAIL);
     act(() => showSessionEnd('absolute'));
     await act(async () => answer(respond(200, member)));
@@ -133,7 +175,14 @@ describe('MemberSearchScreen', () => {
   it('shows an answer that comes after activity cleared the notice, without saying it was taken away', async () => {
     let answer = (_: Response) => {};
     fetchMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    render(<MemberSearchScreen canEndSessions canGrantAcademicChange canDecideSanctions />);
+    render(
+      <MemberSearchScreen
+        canEndSessions
+        canGrantAcademicChange
+        canDecideSanctions
+        canDecideAppeals
+      />,
+    );
     await lookUp(MEMBER_EMAIL);
     act(() => showSessionEnd('idle'));
     act(() => showSessionEnd(null));

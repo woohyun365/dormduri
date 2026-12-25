@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackofficeUserSanctionsResponse } from '@repo/shared/backoffice';
@@ -38,7 +38,7 @@ const SUSPENDED: MemberAccount = { status: 'SUSPENDED', suspendedUntil: null };
 
 async function show(
   record: BackofficeUserSanctionsResponse,
-  { account = ACTIVE, canDecide = true } = {},
+  { account = ACTIVE, canDecide = true, canDecideAppeals = false } = {},
 ) {
   fetchMock.mockResolvedValueOnce(Response.json(record));
   render(
@@ -47,6 +47,7 @@ async function show(
       purpose="REPORT_REVIEW"
       account={account}
       canDecide={canDecide}
+      canDecideAppeals={canDecideAppeals}
       onAccount={onAccount}
     />,
   );
@@ -88,6 +89,7 @@ describe('the record', () => {
         purpose="REPORT_REVIEW"
         account={ACTIVE}
         canDecide
+        canDecideAppeals={false}
         onAccount={onAccount}
       />,
     );
@@ -337,5 +339,79 @@ describe('the withdrawal of a member who cannot sign in', () => {
     await show(stoppedWithdrawal);
     expect(screen.getByText(/이제 회원이 직접 탈퇴할 수 있습니다/u)).toBeVisible();
     expect(screen.queryByRole('button', { name: /실행하기/u })).toBeNull();
+  });
+});
+
+describe('an appeal the member sent by mail', () => {
+  const APPEAL_SUSPENSION = /^메일 이의 적기: 이용 정지, 2026-12/u;
+  const appeals = { account: SUSPENDED, canDecideAppeals: true };
+  const write = async () => {
+    await press(APPEAL_SUSPENSION);
+    expect(screen.getByRole('button', { name: '이의 접수하기' })).toBeDisabled();
+    await type('메일을 보낸 주소', ' member-one@example.test ');
+    await type('제목', '정지에 이의가 있습니다');
+    await type('내용', '대화 전체를 봐 주세요.');
+  };
+
+  it('is written down for one measure, which then shows the appeal', async () => {
+    await show(openEndedMeasures, appeals);
+    await write();
+    fetchMock.mockResolvedValueOnce(Response.json({ ticketId: 'ticket-1' }));
+    await press('이의 접수하기');
+
+    expect(await screen.findByText('이의를 접수했습니다. 회원에게 알림이 갑니다.')).toBeVisible();
+    expect(calls()).toEqual([
+      RECORD,
+      [
+        '/api/appeals',
+        {
+          userId: MEMBER_ID,
+          measure: { record: 'SANCTION', id: openEnded.id },
+          email: 'member-one@example.test',
+          subject: '정지에 이의가 있습니다',
+          body: '대화 전체를 봐 주세요.',
+        },
+      ],
+    ]);
+    expect(screen.queryByRole('button', { name: APPEAL_SUSPENSION })).toBeNull();
+    expect(screen.getByRole('link', { name: /^이의 보기 ?이용 정지, 2026-12/u })).toHaveAttribute(
+      'href',
+      '/appeals/ticket-1',
+    );
+    expect(passkey.startAuthentication).not.toHaveBeenCalled();
+  });
+
+  it('keeps what the operator typed when the API refuses it', async () => {
+    await show(openEndedMeasures, appeals);
+    await write();
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
+    await press('이의 접수하기');
+    expect(await screen.findByRole('alert')).toHaveTextContent('접수하지 못했습니다');
+    expect(screen.getByLabelText('내용')).toHaveValue('대화 전체를 봐 주세요.');
+  });
+
+  it('is offered once for a measure, and never for one that came from the decision on an appeal', async () => {
+    const [hidden, , warning] = memberMeasures.measures;
+    await show(
+      {
+        ...memberMeasures,
+        appealed: [...memberMeasures.appealed, { measureId: warning!.id, ticketId: null }],
+      },
+      { canDecide: false, canDecideAppeals: true },
+    );
+    const rows = within(table()).getAllByRole('row').slice(1);
+    expect(hidden!.record).toBe('CONTENT_MEASURE');
+    expect(within(rows[0]!).getByRole('button', { name: /^메일 이의 적기/u })).toBeEnabled();
+    expect(within(rows[1]!).getByRole('link', { name: /^이의 보기/u })).toBeVisible();
+    expect(within(rows[2]!).queryByRole('button')).toBeNull();
+    expect(within(rows[2]!).queryByRole('link', { name: /^이의 보기/u })).toBeNull();
+  });
+
+  it('is not offered without the permission or for a withdrawn member', async () => {
+    await show(openEndedMeasures, { account: SUSPENDED });
+    expect(screen.queryByRole('button', { name: /^메일 이의 적기/u })).toBeNull();
+    cleanup();
+    await show(withdrawnMeasures, appeals);
+    expect(screen.queryByRole('button', { name: /^메일 이의 적기/u })).toBeNull();
   });
 });

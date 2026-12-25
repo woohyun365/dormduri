@@ -1314,6 +1314,79 @@ test('the case handling operator changes the measures of the member, asks for a 
   expect(await recordedMemberViews(reported)).toBe(2);
 });
 
+test('the case handling operator writes down an appeal sent by mail and takes the measure back on it', async () => {
+  const { page } = caseOperator!;
+  const { reported } = report!;
+  const before = await notificationKinds(reported);
+  await page.goto(`/users/${reported.id}?purpose=SUPPORT_HANDLING`);
+  await page.getByRole('tab', { name: '제재 이력' }).click();
+  await page
+    .getByRole('button', { name: /^메일 이의 적기: 경고/u })
+    .first()
+    .click();
+  const mailed = page.getByRole('dialog', { name: '메일 이의 적기' });
+  await mailed.getByLabel('메일을 보낸 주소').fill('someone-else@example.test');
+  await mailed.getByLabel('제목').fill('e2e 이의 제목');
+  await mailed.getByLabel('내용').fill('e2e 이의 내용');
+  await mailed.getByRole('button', { name: '이의 접수하기' }).click();
+  await expect(mailed.getByRole('alert')).toContainText('접수하지 못했습니다.');
+  await accessible(page);
+  await mailed.getByLabel('메일을 보낸 주소').fill(reported.email);
+  await mailed.getByRole('button', { name: '이의 접수하기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '이의를 접수했습니다.' })).toBeFocused();
+  const link = page.getByRole('link', { name: /^이의 보기 경고/u });
+  const appeal = {
+    id: (await link.getAttribute('href'))!.split('/').at(-1)!,
+    memberId: reported.id,
+  };
+  await accessible(page);
+
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '이의', exact: true })
+    .click();
+  const appeals = page.getByRole('region', { name: '이의 목록' });
+  await expect(appeals.getByRole('row')).toHaveCount(2);
+  await expect(page.getByRole('main')).not.toContainText('e2e 이의 제목');
+  await accessible(page);
+  expect(await recordedViews(appeal)).toBe(0);
+
+  await appeals.getByRole('link').click();
+  await expect(page.getByRole('heading', { name: 'e2e 이의 제목' })).toBeVisible();
+  const measure = page.getByRole('region', { name: '조치 목록' });
+  await expect(measure.getByRole('row')).toHaveCount(2);
+  await expect(measure).toContainText('스팸·광고');
+  await accessible(page);
+  const decision = page.getByRole('form', { name: '이의 결정' });
+  await decision.getByLabel('결과').selectOption({ label: '철회(조치 취소)' });
+  await decision.getByLabel('철회하는 이유(필수)').fill('e2e 확인');
+  await decision.getByLabel('회원에게 보낼 답변(필수)').fill('다시 확인하고 조치를 취소했습니다.');
+  await decision.getByRole('button', { name: '결정하기' }).click();
+  const confirm = page.getByRole('alertdialog', { name: '철회로 결정하기' });
+  await accessible(page);
+  await confirm.getByRole('button', { name: '철회로 결정' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: '철회로 결정하고 이의를 끝냈습니다.' }),
+  ).toBeFocused();
+  await expect(decision).toHaveCount(0);
+  await expect(measure).toContainText('취소됨');
+  await expect(page.getByRole('region', { name: '주고받은 글' }).getByRole('listitem')).toHaveCount(
+    2,
+  );
+  await accessible(page);
+  // The result is the one notification: a lifted measure is not told on its own.
+  expect(await notificationKinds(reported)).toEqual([
+    ...before,
+    'SUPPORT_TICKET_CREATED',
+    'SUPPORT_APPEAL_RESOLVED',
+  ]);
+  expect(await recordedViews(appeal)).toBe(1);
+
+  await page.getByRole('link', { name: '열린 이의 보기' }).click();
+  await expect(page.getByText('열린 이의가 없습니다.')).toBeVisible();
+});
+
 test("a member taken away by an ended session does not come back with the browser's back", async () => {
   const member = await createMember('보라고래');
   // The clock of this page passes the 15 minutes while the session itself lives on, as with another window in use.
@@ -1435,6 +1508,16 @@ test('the content operator has neither the member pages nor their calls', async 
     [`/api/sanctions/${id}/replace`, { reason: 'e2e', measure }],
     [`/api/content-measures/${id}/restore`, { reason: 'e2e' }],
     [`/api/users/${id}/restricted-withdrawal`, { email: member.email, reason: 'e2e' }],
+    [
+      '/api/appeals',
+      {
+        userId: id,
+        measure: { record: 'SANCTION', id },
+        email: member.email,
+        subject: 'e2e',
+        body: 'e2e',
+      },
+    ],
   ] as const) {
     expect(await status(path, body), path).toBe(403);
   }
@@ -1726,6 +1809,8 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/accounts/:id/password-reset',
       '/api/accounts/invitations',
       '/api/accounts/invitations/:id/revoke',
+      '/api/appeals',
+      '/api/appeals/:id/decision',
       '/api/audit/reviews',
       '/api/auth/login/passkey',
       '/api/auth/login/password',

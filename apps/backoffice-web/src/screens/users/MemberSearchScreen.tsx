@@ -53,10 +53,12 @@ export function MemberSearchScreen({
   canEndSessions,
   canGrantAcademicChange,
   canDecideSanctions,
+  canDecideAppeals,
 }: {
   readonly canEndSessions: boolean;
   readonly canGrantAcademicChange: boolean;
   readonly canDecideSanctions: boolean;
+  readonly canDecideAppeals: boolean;
 }) {
   const failure = useFailure();
   const ended = useSessionEnd();
@@ -208,6 +210,7 @@ export function MemberSearchScreen({
           canEndSessions={canEndSessions}
           canGrantAcademicChange={canGrantAcademicChange}
           canDecideSanctions={canDecideSanctions}
+          canDecideAppeals={canDecideAppeals}
         />
       ) : null}
       {found?.kind === 'code-mail' ? <CodeMailRecords codeMail={found.codeMail} /> : null}

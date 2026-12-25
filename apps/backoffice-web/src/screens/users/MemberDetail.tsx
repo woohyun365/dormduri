@@ -54,6 +54,7 @@ export function MemberDetail({
   canEndSessions,
   canGrantAcademicChange,
   canDecideSanctions,
+  canDecideAppeals,
   reviewItemId = null,
 }: {
   readonly detail: BackofficeUserDetailResponse;
@@ -61,6 +62,7 @@ export function MemberDetail({
   readonly canEndSessions: boolean;
   readonly canGrantAcademicChange: boolean;
   readonly canDecideSanctions: boolean;
+  readonly canDecideAppeals: boolean;
   readonly reviewItemId?: string | null;
 }) {
   const { user, login } = detail;
@@ -179,6 +181,7 @@ export function MemberDetail({
             purpose={purpose}
             account={account}
             canDecide={canDecideSanctions}
+            canDecideAppeals={canDecideAppeals}
             onAccount={setAccount}
           />
         ) : null}
@@ -321,6 +324,7 @@ export function MemberDetail({
         purpose={purpose}
         account={account}
         canDecideSanctions={canDecideSanctions}
+        canDecideAppeals={canDecideAppeals}
         onAccount={setAccount}
       />
       {confirming === 'academic' ? (

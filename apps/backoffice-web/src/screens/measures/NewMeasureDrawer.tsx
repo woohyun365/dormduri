@@ -5,17 +5,12 @@ import type {
   NewMeasure,
 } from '@repo/shared/backoffice';
 import { Button } from '@/ui/Button';
-import { SelectField, TextAreaField } from '@/ui/fields';
+import { TextAreaField } from '@/ui/fields';
 import { Notice } from '@/ui/Notice';
 import { Overlay } from '@/ui/Overlay';
 import type { ResultMessage } from '@/ui/result-message';
-import {
-  REASON_LABELS,
-  SANCTION_LABELS,
-  type ReportReason,
-  type SuggestedSteps,
-} from './measure-labels';
-import { chosenStep, EMPTY_STEP, MeasureFields, type StepDraft } from './MeasureFields';
+import { SANCTION_LABELS, stopsAccount, type SuggestedSteps } from './measure-labels';
+import { chosenMeasure, emptyMeasure, MeasureChoice } from './MeasureChoice';
 
 /** The refusal sits under a form longer than the drawer, so it takes the view and the focus. */
 function showFailure(notice: HTMLDivElement | null) {
@@ -44,20 +39,14 @@ export function NewMeasureDrawer({
   readonly onSubmit: (measure: NewMeasure, note: string) => void;
   readonly onClose: () => void;
 }) {
-  const [step, setStep] = useState<StepDraft>(EMPTY_STEP);
-  const [reason, setReason] = useState<ReportReason | ''>(replaced?.reason ?? '');
+  const [draft, setDraft] = useState(() => emptyMeasure(replaced?.reason));
   const [note, setNote] = useState('');
-  const chosen = chosenStep(step, suggested);
-  const stopped = replaced?.kind === 'SUSPENSION' || replaced?.kind === 'PERMANENT_BAN';
+  const chosen = chosenMeasure(draft, suggested, participation);
   const title = replaced ? `${SANCTION_LABELS[replaced.kind]} 바꾸기` : '신고 없이 조치하기';
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!chosen || reason === '') return;
-    if (chosen.kind !== 'CONTENT_RESTRICTION') return onSubmit({ ...chosen, reason }, note.trim());
-    if (participation) {
-      onSubmit({ ...chosen, reason, participantId: participation.participantId }, note.trim());
-    }
+    if (chosen) onSubmit(chosen, note.trim());
   }
   return (
     <Overlay
@@ -75,7 +64,7 @@ export function NewMeasureDrawer({
           type="submit"
           form="new-measure-form"
           tone="danger-solid"
-          disabled={pending || !chosen || reason === '' || note.trim() === ''}
+          disabled={pending || !chosen || note.trim() === ''}
         >
           {pending ? '처리하는 중' : replaced ? '조치 바꾸기' : '조치하기'}
         </Button>
@@ -87,36 +76,15 @@ export function NewMeasureDrawer({
         className="flex flex-col gap-4"
         onSubmit={submit}
       >
-        <SelectField
-          id="new-measure-reason"
-          label="사유 분류"
-          required
-          disabled={pending}
-          value={reason}
-          onChange={(event) => setReason(event.target.value as ReportReason)}
-        >
-          <option value="" disabled>
-            사유를 고르세요
-          </option>
-          {Object.entries(REASON_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </SelectField>
-        <MeasureFields
+        <MeasureChoice
           id="new-measure"
-          draft={step}
+          draft={draft}
           suggested={suggested}
-          canRestrictContent={participation !== null}
+          participation={participation}
+          keepsStart={stopsAccount(replaced?.kind)}
           disabled={pending}
-          onChange={setStep}
+          onChange={setDraft}
         />
-        {stopped && step.kind === 'SUSPENSION' ? (
-          <p className="text-caption text-fg-description">
-            정지 기간은 처음 정지한 때부터 셉니다. 그 끝이 이미 지났으면 바꿀 수 없으니 취소하세요.
-          </p>
-        ) : null}
         <TextAreaField
           id="new-measure-note"
           label={replaced ? '바꾸는 이유(필수)' : '근거(필수)'}

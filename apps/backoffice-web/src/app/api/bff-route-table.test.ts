@@ -3,6 +3,7 @@ import path from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BffRouteContext } from '@/bff/mutation-route';
+import { appealUpheld } from '@/ui/__stories__/appeal-fixtures';
 import { recheckAnswer, reviewDismissed, termSaved } from '@/ui/__stories__/moderation-fixtures';
 import { memberMeasures, warned } from '@/ui/__stories__/report-fixtures';
 import { codeMail, member } from '@/ui/__stories__/user-fixtures';
@@ -614,6 +615,24 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     upstream: `/reports/${ID}/decision`,
     body: { resolution: 'NO_ACTION' },
     upstreamBody: REPORT_RESOLVED,
+  },
+  appeals: {
+    access: 'session',
+    upstream: '/appeals',
+    body: {
+      userId: ID,
+      measure: { record: 'SANCTION', id: ID },
+      email: 'member-one@example.test',
+      subject: '정지에 이의가 있습니다',
+      body: '메일에 적은 내용',
+    },
+    upstreamBody: { ticketId: ID },
+  },
+  'appeals/[ticketId]/decision': {
+    access: 'session',
+    upstream: `/appeals/${ID}/decision`,
+    body: { decision: 'UPHELD', message: '다시 확인했습니다.', expectedStatusChangedAt: NOW },
+    upstreamBody: appealUpheld,
   },
   sanctions: {
     access: 'session',

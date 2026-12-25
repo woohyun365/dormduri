@@ -6,6 +6,7 @@ import {
   backofficeSupportTicketReplyRequestSchema,
   backofficeSupportTicketResolveRequestSchema,
 } from '@repo/shared/backoffice';
+import { measureAppealTicket } from '../../ui/__stories__/appeal-fixtures';
 import {
   ticketAppeal,
   ticketClosed,
@@ -49,8 +50,13 @@ const sent = (index: number) => {
   return { url, body: JSON.parse(String(init?.body)) as unknown };
 };
 
-const view = (detail: TicketDetail, canReply = true) => (
-  <TicketScreen detail={detail} canReply={canReply} operatorName="문의 담당" />
+const view = (detail: TicketDetail, canReply = true, canDecideAppeal = true) => (
+  <TicketScreen
+    detail={detail}
+    canReply={canReply}
+    canDecideAppeal={canDecideAppeal}
+    operatorName="문의 담당"
+  />
 );
 const show = (detail: TicketDetail = ticketOpen, canReply = true) => render(view(detail, canReply));
 
@@ -89,6 +95,39 @@ describe('what the inquiry shows', () => {
     expect(button('답변 없이 해결')).toBeNull();
     expect(button('답변 없이 닫기')).toBeEnabled();
     expect(answer()).toBeEnabled();
+  });
+});
+
+describe('an appeal against a measure', () => {
+  const waits = '회원이 이어서 쓸 수 있습니다.';
+
+  it('only takes a question to the member here, and leads to where it is decided', async () => {
+    fetchMock.mockResolvedValueOnce(answered('WAITING_USER', '2026-12-23T04:00:00.000Z'));
+    show(measureAppealTicket);
+    expect(screen.queryByLabelText('보낸 뒤 상태')).toBeNull();
+    expect(button('답변 없이 해결')).toBeNull();
+    expect(button('답변 없이 닫기')).toBeNull();
+    expect(screen.getByRole('link', { name: '이의 화면 열기' })).toHaveAttribute(
+      'href',
+      `/appeals/${measureAppealTicket.ticket.id}`,
+    );
+    await userEvent.type(answer(), '대화한 날짜를 알려 주세요.');
+    await userEvent.click(button('답변 보내기')!);
+    await screen.findByText(/답변을 보냈습니다/u);
+    expect(sent(0).body).toMatchObject({ status: 'WAITING_USER' });
+  });
+
+  it('names the other screen without a link to an operator who cannot decide', () => {
+    render(view(measureAppealTicket, true, false));
+    expect(screen.getByText(/결정은 이의 화면에서 합니다/u)).toBeVisible();
+    expect(screen.queryByRole('link', { name: '이의 화면 열기' })).toBeNull();
+  });
+
+  it('is not one against a report result, which is still answered and ended here', () => {
+    show(ticketAppeal);
+    expect(screen.getByLabelText('보낸 뒤 상태')).toBeEnabled();
+    expect(screen.getByText(waits)).toBeVisible();
+    expect(button('답변 없이 닫기')).toBeEnabled();
   });
 });
 
