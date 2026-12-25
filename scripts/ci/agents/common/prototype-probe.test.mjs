@@ -38,7 +38,7 @@ function writeTree(root, files) {
 }
 
 const testFile = (title, module, call) =>
-  `import assert from 'node:assert/strict';\nimport test from 'node:test';\n\ntest('${title}', async () => {\n  const { value } = await import('${module}');\n  assert.equal(value, ${call});\n});\n`;
+  `import assert from 'node:assert/strict';\nimport test from 'node:test';\n\ntest('${title}', async () => {\n  const { value } = await import(${JSON.stringify(module)});\n  assert.equal(value, ${call});\n});\n`;
 const FILES = {
   '.gitignore': 'node_modules/\nignored.md\n',
   'src/label.mjs': 'export const value = 1;\n',
