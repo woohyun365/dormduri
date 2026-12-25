@@ -178,7 +178,10 @@ export class AppealsService {
     });
   }
 
-  /** Taking a measure back and putting another in its place ask for a passkey re-authentication; the rest does not. */
+  /**
+   * Revoking or replacing a sanction asks for a passkey re-authentication (operator-access.md OA-R4). Upholding a measure
+   * and restoring a hidden text do not, as the direct restoration does not.
+   */
   async decide(
     session: AdminRequestSession,
     ticketId: string,
@@ -186,9 +189,7 @@ export class AppealsService {
     requestId: string,
   ): Promise<BackofficeAppealDecisionResponse> {
     const changesMeasure = request.decision === 'REVOKED' || request.decision === 'CHANGED';
-    if (changesMeasure && !isRecentlyReauthenticated(session.reauthenticatedAt, this.clock.now())) {
-      throw new BackofficeApiError('reauthentication_required');
-    }
+    const reauthenticated = isRecentlyReauthenticated(session.reauthenticatedAt, this.clock.now());
     return this.prisma
       .serializable(async (tx) => {
         const now = await transactionNow(tx);
@@ -202,6 +203,9 @@ export class AppealsService {
           metadata: decisionMetadata(request),
         });
         const { measure } = await readAppealedMeasure(tx, appeal, now);
+        if (changesMeasure && measure?.record === 'SANCTION' && !reauthenticated) {
+          throw new BackofficeApiError('reauthentication_required');
+        }
         const { outcome, notices } = await applyAppealDecision(tx, request, measure, {
           operatorAuditEventId,
           now,

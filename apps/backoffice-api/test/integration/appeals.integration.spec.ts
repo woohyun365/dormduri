@@ -236,6 +236,20 @@ describe('backoffice appeals', () => {
     await reauthenticate(test, second);
   });
 
+  it('restores a hidden text without a passkey, as the direct restoration does', async () => {
+    const { ticketId, measureId } = await hiddenIntro();
+    await data.db.adminSession.updateMany({
+      where: { accountId: second.accountId },
+      data: { reauthenticatedAt: null },
+    });
+    const response = await decide(ticketId, 'REVOKED', { operator: second });
+    expect(response.status, JSON.stringify(response.body)).toBe(200);
+    expect(
+      await data.db.contentMeasure.findUniqueOrThrow({ where: { id: measureId } }),
+    ).toMatchObject({ status: 'RESTORED' });
+    await reauthenticate(test, second);
+  });
+
   describe('queue', () => {
     const queue = async (search = '') =>
       backofficeAppealQueueResponseSchema.parse((await get(`/appeals${search}`).expect(200)).body);

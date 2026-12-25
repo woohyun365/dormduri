@@ -69,7 +69,7 @@ import하지 않는 두 파일, route 접근 규칙 decorator(`access-control/ro
   회수와 비밀번호 변경·재설정은 바로 끝낸다.
 - 재인증(`POST /auth/reauthentication/options` → `POST /auth/reauthentication`)은 passkey로 하고 5분 동안 유효하다.
   승인·거절, 역할 요청, 법적 문서 게시·철회 요청, 공지의 게시·예약 취소·게시 중 수정·내림, FAQ의 게시·게시 중 수정·내림, 금칙어의 추가·수정, 회원의 학업 변경 기회 열기, 보존 정보의 대상 찾기·열람과 보존 요청·취소·열기, 계정 비활성화, TOTP·복구 code 재발급, 비밀번호 변경, 비밀번호 재설정
-  code 발급, 로그인한(`FULL`) session의 passkey 추가, 신고 결정과 신고 없는 조치 가운데 이용 정지·영구정지, 조치의 취소·변경(이의의 결정으로 하는 것도 같음), 이용이 제한된 회원의 탈퇴 실행은 재인증을 요구한다(`OA-R4`).
+  code 발급, 로그인한(`FULL`) session의 passkey 추가, 신고 결정과 신고 없는 조치 가운데 이용 정지·영구정지, 제재의 취소·변경(이의의 결정으로 하는 것도 같음), 이용이 제한된 회원의 탈퇴 실행은 재인증을 요구한다(`OA-R4`).
   신고 결정, 신고 없는 조치, 이의 결정은 본문에 따라 갈리므로 route 선언이 아니라 `ReportsService`·`SanctionsService`·`AppealsService`가 확인한다. passkey 추가는 route 선언이 아니라
   `AdminSelfService`가 등록 선택지와 등록에서 각각 확인하고, `RECOVERY` session은 재인증 없이 새 passkey를 등록한다(`OA-R2`).
 - WebAuthn은 `@simplewebauthn/server`로 origin `http://localhost:4300`, RP ID `localhost`를 확인하고 user verification을
@@ -514,7 +514,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 문의라 접수와 회원의 이어 쓰기는 [사용자 API](../api/src/support/README.md)가, 결정을 문의에 쓰는 함수는 [`@repo/support-data-access`](../../packages/support/data-access/README.md)가, 조치를 바꾸는
 함수는 §16이 소유한다. 이 API(`src/appeals`)는 목록·상세·메일 이의의 접수·결정과 그 권한·감사·transaction·알림을 맡는다. 화면은 [백오피스 Web §17](../backoffice-web/README.md#17-이의)이다.
 
-- 권한: 네 route 모두 `admin:appeal:decide`다. 재인증은 조치를 바꾸는 결정(철회·변경)만 받는다.
+- 권한: 네 route 모두 `admin:appeal:decide`다. 재인증은 제재의 철회와 변경만 받는다. 유지와 가린 글의 철회(복원)는 받지 않는다(`OA-R4`).
 - 목록(`GET /appeals`): 끝나지 않은 이의를 처리 기한이 이른 것부터 준다. 기한은 받은 때부터 7일(`APPEAL_DUE_DAYS`)이고, 회원의 답을 기다리는 동안에도 흐르므로 그런 이의도 준다. 제목·글·회원은
   주지 않아 열람 감사가 없다. 읽을 수 없는 cursor는 `invalid_request`다.
 - 상세(`GET /appeals/:ticketId`): `TargetViewAudit.open` 안에서 읽고 목적은 `APPEAL_REVIEW`다(`OA-R12`). 주고받은 글과 이의를 신청한 조치를 준다. 조치는 제재 이력(§16)과 같은 모양이다. 신고 결과에 대한
