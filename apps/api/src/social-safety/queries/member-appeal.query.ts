@@ -3,7 +3,7 @@ import type { Prisma } from '@repo/database/client';
 import type { SupportAppealCategory } from '@repo/database/enums';
 import type { EnforcementNoticeDetail, MemberAppealTicket } from '@repo/safety-contract';
 import { cameFromAppealDecision } from '@repo/support-data-access';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 
 const memberAppealSelect = {
   id: true,

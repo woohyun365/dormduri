@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { RetentionDisposalTask } from '../../retention/disposal/retention-disposal-task.js';
-import type { RetentionRequestTask } from '../../retention/requests/retention-request-task.js';
+import type { RetentionDisposalTask } from '#compliance/retention/disposal/retention-disposal-task.js';
+import type { RetentionRequestTask } from '#compliance/retention/requests/retention-request-task.js';
 import { buildRetentionSweepTasks } from './retention-sweep-tasks.adapter.js';
 
 describe('buildRetentionSweepTasks', () => {

@@ -1,6 +1,6 @@
-import type { RetentionSweepPort } from '../../retention/application/ports/retention-sweep.port.js';
-import type { RetentionDisposalTask } from '../../retention/disposal/retention-disposal-task.js';
-import type { RetentionRequestTask } from '../../retention/requests/retention-request-task.js';
+import type { RetentionSweepPort } from '#compliance/retention/application/ports/retention-sweep.port.js';
+import type { RetentionDisposalTask } from '#compliance/retention/disposal/retention-disposal-task.js';
+import type { RetentionRequestTask } from '#compliance/retention/requests/retention-request-task.js';
 import type {
   RetentionSweepStepResults,
   RetentionSweepTaskName,

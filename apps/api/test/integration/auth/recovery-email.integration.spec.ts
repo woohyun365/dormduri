@@ -9,10 +9,10 @@ import {
 import {
   DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
   DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET,
-} from '../../../src/auth/config/auth.config.js';
+} from '#user/auth/config/auth.config.js';
 import { hashAuthPersistenceDimension } from '@repo/account-data-access';
-import { AUTH_CODE_REQUEST_MIN_RESPONSE_MILLISECONDS } from '../../../src/auth/verification/request/auth-verification-timing.policy.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { AUTH_CODE_REQUEST_MIN_RESPONSE_MILLISECONDS } from '#user/auth/verification/request/auth-verification-timing.policy.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import {
   applyCodeRequestEnv,
   createAuthHttpBoundary,

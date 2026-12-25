@@ -4,10 +4,19 @@ import { describe, expect, it } from 'vitest';
 import {
   AUTH_PASSWORD_BLOCKLIST_REFERENCE,
   validateAuthPasswordBlocklistReference,
-} from '../../../src/auth/credentials/password-policy/password-blocklist.reference.js';
-import { authPasswordBlocklistSize } from '../../../src/auth/credentials/password-policy/password-blocklist.lookup.js';
+} from '#user/auth/credentials/password-policy/password-blocklist.reference.js';
+import { authPasswordBlocklistSize } from '#user/auth/credentials/password-policy/password-blocklist.lookup.js';
+import { importedPaths, readManifest } from '../contexts/context-graph.support.js';
 
-const passwordPolicyRoot = join(process.cwd(), 'src/auth/credentials/password-policy');
+const passwordPolicyPath = 'src/auth/credentials/password-policy';
+const passwordPolicyRoot = join(process.cwd(), passwordPolicyPath);
+const manifest = readManifest(process.cwd());
+
+function moderationImports(file: string, source: string) {
+  return importedPaths(manifest, `${passwordPolicyPath}/${file}`, source).filter((path) =>
+    path.startsWith('src/moderation/'),
+  );
+}
 
 describe('auth password policy boundary', () => {
   it('reference와 in-memory exact lookup의 개수·형식이 일치한다', () => {
@@ -19,23 +28,25 @@ describe('auth password policy boundary', () => {
   });
 
   it('private password policy는 public-text moderation과 logging dependency를 사용하지 않는다', () => {
-    const serviceSource = readFileSync(
-      join(passwordPolicyRoot, 'auth-password-policy.service.ts'),
-      'utf8',
-    );
-    const lookupSource = readFileSync(
-      join(passwordPolicyRoot, 'password-blocklist.lookup.ts'),
-      'utf8',
-    );
-    const structureSource = readFileSync(
-      join(passwordPolicyRoot, 'auth-password-structure.policy.ts'),
-      'utf8',
-    );
-    const combinedSource = `${serviceSource}\n${lookupSource}\n${structureSource}`;
+    const sources = [
+      'auth-password-policy.service.ts',
+      'password-blocklist.lookup.ts',
+      'auth-password-structure.policy.ts',
+    ].map((file) => ({ file, source: readFileSync(join(passwordPolicyRoot, file), 'utf8') }));
+    const combinedSource = sources.map(({ source }) => source).join('\n');
 
-    expect(combinedSource).not.toContain('/moderation/');
+    expect(sources.flatMap(({ file, source }) => moderationImports(file, source))).toEqual([]);
     expect(combinedSource).not.toContain('ModerationService');
     expect(combinedSource).not.toContain('Logger');
     expect(combinedSource).not.toContain('console.');
+  });
+
+  it.each([
+    "import { ModerationModule } from '#moderation/moderation.module.js';",
+    "import { ModerationModule } from '../../../moderation/moderation.module.js';",
+  ])('금칙어 code import를 적는 방법과 상관없이 찾는다: %s', (source) => {
+    expect(moderationImports('auth-password-policy.service.ts', source)).toEqual([
+      'src/moderation/moderation.module.js',
+    ]);
   });
 });

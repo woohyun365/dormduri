@@ -1,11 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  MAIL_THEME,
-  type MailColors,
-  type MailTheme,
-} from '../../../src/platform/mail/mail-theme.js';
+import { MAIL_THEME, type MailColors, type MailTheme } from '#platform/mail/mail-theme.js';
 
 // The mail cannot read CSS variables, so MAIL_THEME copies the Web token values. This test reads
 // the generated token CSS and fails when a token the mail uses changes until the copy follows it.

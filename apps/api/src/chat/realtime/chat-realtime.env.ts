@@ -1,4 +1,4 @@
-import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
+import { defineEnvKeys } from '#platform/config/environment/env-key.definition.js';
 import {
   DEFAULT_CHAT_REALTIME_DISPATCHER_BATCH_SIZE,
   DEFAULT_CHAT_REALTIME_DISPATCHER_CLAIM_LEASE_MS,
@@ -21,7 +21,7 @@ import {
   booleanEnv,
   numberEnv,
   type EnvSchemaDefinition,
-} from '../../config/environment/joi-helpers.js';
+} from '#platform/config/environment/joi-helpers.js';
 
 export const realtimeEnvSchema = {
   CHAT_REALTIME_DISPATCHER_ENABLED: booleanEnv(DEFAULT_CHAT_REALTIME_DISPATCHER_ENABLED),

@@ -1,14 +1,14 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_VERIFICATION_GRANT_HEADER } from '@repo/account-contract';
-import { ChangePasswordAdmissionService } from '../../../src/auth/credentials/change-password-admission.service.js';
-import { AuthPasswordHashPolicy } from '../../../src/auth/credentials/password-hashing/auth-password-hash.adapter.js';
-import { PasswordHashCapacityUnavailableError } from '../../../src/auth/credentials/password-hashing/password-hash-admission.service.js';
+import { ChangePasswordAdmissionService } from '#user/auth/credentials/change-password-admission.service.js';
+import { AuthPasswordHashPolicy } from '#user/auth/credentials/password-hashing/auth-password-hash.adapter.js';
+import { PasswordHashCapacityUnavailableError } from '#user/auth/credentials/password-hashing/password-hash-admission.service.js';
 import {
   hashPassword,
   verifyPasswordHash,
-} from '../../../src/auth/credentials/password-hashing/password-hash.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+} from '#user/auth/credentials/password-hashing/password-hash.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import {
   applyCodeRequestEnv,
   createAuthHttpBoundary,

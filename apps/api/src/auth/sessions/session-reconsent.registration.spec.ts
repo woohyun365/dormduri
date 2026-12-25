@@ -1,9 +1,9 @@
 import { Module, type Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { ReconsentCompletionPortModule } from '../../legal/ports/reconsent-completion-port.module.js';
-import { ReconsentCompletionRegistry } from '../../legal/ports/reconsent-completion.port.js';
-import { RequiredPortsCheckModule } from '../../platform/composition/required-ports-check.module.js';
+import { ReconsentCompletionPortModule } from '#compliance/legal/ports/reconsent-completion-port.module.js';
+import { ReconsentCompletionRegistry } from '#compliance/legal/ports/reconsent-completion.port.js';
+import { RequiredPortsCheckModule } from '#platform/composition/required-ports-check.module.js';
 import { SessionReconsentRegistration } from './session-reconsent.registration.js';
 
 function start(registrations: Type[]) {

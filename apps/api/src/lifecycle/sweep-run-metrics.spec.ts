@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BackgroundJobMetricsService } from '../background-jobs/background-job-metrics.service.js';
-import type { DomainMetricsPort } from '../platform/observability/metrics/domain-metrics.port.js';
+import { BackgroundJobMetricsService } from '#platform/background-jobs/background-job-metrics.service.js';
+import type { DomainMetricsPort } from '#platform/observability/metrics/domain-metrics.port.js';
 import { recordSweepRunMetrics } from './sweep-run-metrics.js';
 
 function createMetrics() {

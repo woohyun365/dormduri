@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@repo/database/client';
-import { RequiredPort } from '../../platform/composition/required-port.js';
+import { RequiredPort } from '#platform/composition/required-port.js';
 
 /** What follows a consent that leaves a member nothing pending. Auth owns the sessions and lifts their gate (AU-R156). */
 export interface ReconsentCompletionPort {

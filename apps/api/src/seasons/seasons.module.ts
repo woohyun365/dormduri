@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { PrismaModule } from '../platform/database/prisma.module.js';
-import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
+import { PrismaModule } from '#platform/database/prisma.module.js';
+import { DomainMetricDefinitionsModule } from '#platform/observability/metrics/domain-metric-definitions.module.js';
 import { SeasonsController } from './seasons.controller.js';
 import { SeasonsService } from './application/seasons.service.js';
 import { SEASON_CONTEXT_PORT } from './ports/season-context.port.js';

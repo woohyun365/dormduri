@@ -1,57 +1,60 @@
 import type { ConfigModuleOptions } from '@nestjs/config';
 import Joi from 'joi';
-import emailConfig from '../../platform/mail/email.config.js';
-import { emailEnvKeys, emailEnvSchema } from '../../platform/mail/email.env.js';
-import authConfig from '../../auth/config/auth.config.js';
-import { authEnvKeys, authEnvSchema } from '../../auth/config/auth.env.js';
-import authOperationsConfig from '../../auth/operations/config/auth-operations.config.js';
+import emailConfig from '#platform/mail/email.config.js';
+import { emailEnvKeys, emailEnvSchema } from '#platform/mail/email.env.js';
+import authConfig from '#user/auth/config/auth.config.js';
+import { authEnvKeys, authEnvSchema } from '#user/auth/config/auth.env.js';
+import authOperationsConfig from '#user/auth/operations/config/auth-operations.config.js';
 import {
   authOperationsEnvKeys,
   authOperationsEnvSchema,
-} from '../../auth/operations/config/auth-operations.env.js';
-import { chatEnvKeys, chatEnvSchema } from '../../chat/config/chat.env.js';
-import chatRealtimeConfig from '../../chat/realtime/chat-realtime.config.js';
-import { realtimeEnvKeys, realtimeEnvSchema } from '../../chat/realtime/chat-realtime.env.js';
+} from '#user/auth/operations/config/auth-operations.env.js';
+import { chatEnvKeys, chatEnvSchema } from '#matching/chat/config/chat.env.js';
+import chatRealtimeConfig from '#matching/chat/realtime/chat-realtime.config.js';
+import { realtimeEnvKeys, realtimeEnvSchema } from '#matching/chat/realtime/chat-realtime.env.js';
 import realtimePlatformConfig, {
   readRealtimeProxyProfile,
-} from '../../realtime/realtime-platform.config.js';
+} from '#platform/realtime/realtime-platform.config.js';
 import {
   realtimePlatformEnvKeys,
   realtimePlatformEnvSchema,
-} from '../../realtime/realtime-platform.env.js';
-import legalConfig from '../../legal/config/legal.config.js';
-import { legalEnvKeys, legalEnvSchema } from '../../legal/config/legal.env.js';
+} from '#platform/realtime/realtime-platform.env.js';
+import legalConfig from '#compliance/legal/config/legal.config.js';
+import { legalEnvKeys, legalEnvSchema } from '#compliance/legal/config/legal.env.js';
 import lifecycleConfig from '../../lifecycle/config/lifecycle.config.js';
 import { lifecycleEnvKeys, lifecycleEnvSchema } from '../../lifecycle/config/lifecycle.env.js';
-import notificationDispatcherConfig from '../../notifications/config/notification-dispatcher.config.js';
+import notificationDispatcherConfig from '#engagement/notifications/config/notification-dispatcher.config.js';
 import {
   notificationDispatcherEnvKeys,
   notificationDispatcherEnvSchema,
-} from '../../notifications/config/notification-dispatcher.env.js';
-import { databaseEnvKeys, databaseEnvSchema } from '../../platform/database/database.env.js';
-import databaseConfig from '../../platform/database/database.config.js';
-import { httpEnvKeys, httpEnvSchema } from '../../platform/http/http.env.js';
-import httpConfig from '../../platform/http/http.config.js';
-import observabilityConfig from '../../platform/observability/observability.config.js';
+} from '#engagement/notifications/config/notification-dispatcher.env.js';
+import { databaseEnvKeys, databaseEnvSchema } from '#platform/database/database.env.js';
+import databaseConfig from '#platform/database/database.config.js';
+import { httpEnvKeys, httpEnvSchema } from '#platform/http/http.env.js';
+import httpConfig from '#platform/http/http.config.js';
+import observabilityConfig from '#platform/observability/observability.config.js';
 import {
   observabilityEnvKeys,
   observabilityEnvSchema,
-} from '../../platform/observability/observability.env.js';
-import appConfig from '../../platform/runtime/app.config.js';
-import { appEnvKeys, appEnvSchema } from '../../platform/runtime/app.env.js';
-import secretSourceConfig from '../../platform/runtime/secret-source.config.js';
+} from '#platform/observability/observability.env.js';
+import appConfig from '#platform/runtime/app.config.js';
+import { appEnvKeys, appEnvSchema } from '#platform/runtime/app.env.js';
+import secretSourceConfig from '#platform/runtime/secret-source.config.js';
+import { secretSourceEnvKeys, secretSourceEnvSchema } from '#platform/runtime/secret-source.env.js';
+import { profileEnvKeys, profileEnvSchema } from '#matching/public-profiles/config/profile.env.js';
 import {
-  secretSourceEnvKeys,
-  secretSourceEnvSchema,
-} from '../../platform/runtime/secret-source.env.js';
-import { profileEnvKeys, profileEnvSchema } from '../../public-profiles/config/profile.env.js';
-import { retentionEnvKeys, retentionEnvSchema } from '../../retention/config/retention.env.js';
+  retentionEnvKeys,
+  retentionEnvSchema,
+} from '#compliance/retention/config/retention.env.js';
 import {
   roommateSearchEnvKeys,
   roommateSearchEnvSchema,
-} from '../../roommate-search/config/roommate-search.env.js';
-import { defineApiConfigSlice, type ApiConfigSlice } from '../environment/config-slice.js';
-import type { EnvKeyDefinition } from '../environment/env-key.definition.js';
+} from '#matching/roommate-search/config/roommate-search.env.js';
+import {
+  defineApiConfigSlice,
+  type ApiConfigSlice,
+} from '#platform/config/environment/config-slice.js';
+import type { EnvKeyDefinition } from '#platform/config/environment/env-key.definition.js';
 
 export const API_CONFIG_SLICES = [
   defineApiConfigSlice({

@@ -1,7 +1,7 @@
 import type { Provider } from '@nestjs/common';
 import chatRealtimeConfig from '../realtime/chat-realtime.config.js';
-import { registerRealtimeNamespace } from '../../realtime/namespaces/register-realtime-namespace.js';
-import { REALTIME_DISPATCHER_CONFIG_PORT } from '../../realtime/realtime.tokens.js';
+import { registerRealtimeNamespace } from '#platform/realtime/namespaces/register-realtime-namespace.js';
+import { REALTIME_DISPATCHER_CONFIG_PORT } from '#platform/realtime/realtime.tokens.js';
 import { ChatService } from '../application/chat.service.js';
 import { CHAT_BLOCK_SIDE_EFFECT_PORT } from '../application/ports/chat-block-side-effect.port.js';
 import { CHAT_LIFECYCLE_SWEEP_PORT } from '../application/ports/chat-lifecycle-sweep.port.js';

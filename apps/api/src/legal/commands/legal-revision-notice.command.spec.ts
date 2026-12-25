@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import {
   LEGAL_REVISION_NOTICE_TRANSACTION_TIMEOUT_MS,
   LegalRevisionNoticeCommand,

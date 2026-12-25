@@ -1,33 +1,33 @@
 import { Module } from '@nestjs/common';
-import { AccountDeletionHoldSourcesQuery } from '../account-lifecycle/account-deletion/account-deletion-hold-sources.query.js';
-import { AccountDeletionService } from '../account-lifecycle/account-deletion/account-deletion.service.js';
-import { createAccountDeletionRequestTask } from '../account-lifecycle/account-deletion/account-deletion-request.task.js';
-import { AccountLifecycleModule } from '../account-lifecycle/account-lifecycle.module.js';
-import { AccountDeletionPortsModule } from '../account-lifecycle/ports/account-deletion-ports.module.js';
-import { AccountDeletionSeasonRegistry } from '../account-lifecycle/ports/account-deletion-season.port.js';
-import { userAccountDisposalTask } from '../account-lifecycle/retention/user-account-disposal.task.js';
-import { AuthModule } from '../auth/auth.module.js';
-import { AuthOperationsModule } from '../auth/operations/auth-operations.module.js';
-import { BackgroundJobsModule } from '../background-jobs/background-jobs.module.js';
-import { BookmarkModule } from '../bookmarks/bookmark.module.js';
-import { ChatModule } from '../chat/chat.module.js';
-import { LegalModule } from '../legal/legal.module.js';
-import { MatchesModule } from '../matches/matches.module.js';
-import { userNotificationDisposalTask } from '../notifications/retention/user-notification-disposal.task.js';
-import { PrismaModule } from '../platform/database/prisma.module.js';
-import { PrismaService } from '../platform/database/prisma.service.js';
-import { ProfilesModule } from '../profiles/profiles.module.js';
-import type { RetentionRequestTask } from '../retention/requests/retention-request-task.js';
-import { RetentionModule } from '../retention/retention.module.js';
-import { SeasonParticipantsService } from '../season-participants/application/season-participants.service.js';
-import { SeasonParticipantsModule } from '../season-participants/season-participants.module.js';
-import { createSafetyHoldReleaseRequestTask } from '../social-safety/retention/safety-hold-release-request.task.js';
-import { SAFETY_RECORD_DISPOSAL_TASKS } from '../social-safety/retention/safety-record-disposal.tasks.js';
-import { userBlockDisposalTask } from '../social-safety/blocks/retention/user-block-disposal.task.js';
-import { safetyRetentionRequestTask } from '../social-safety/retention/safety-retention-request.task.js';
-import { SocialSafetyModule } from '../social-safety/social-safety.module.js';
-import { SUPPORT_TICKET_DISPOSAL_TASKS } from '../support/retention/support-ticket-disposal.tasks.js';
-import { SupportModule } from '../support/support.module.js';
+import { AccountDeletionHoldSourcesQuery } from '#user/account-lifecycle/account-deletion/account-deletion-hold-sources.query.js';
+import { AccountDeletionService } from '#user/account-lifecycle/account-deletion/account-deletion.service.js';
+import { createAccountDeletionRequestTask } from '#user/account-lifecycle/account-deletion/account-deletion-request.task.js';
+import { AccountLifecycleModule } from '#user/account-lifecycle/account-lifecycle.module.js';
+import { AccountDeletionPortsModule } from '#user/account-lifecycle/ports/account-deletion-ports.module.js';
+import { AccountDeletionSeasonRegistry } from '#user/account-lifecycle/ports/account-deletion-season.port.js';
+import { userAccountDisposalTask } from '#user/account-lifecycle/retention/user-account-disposal.task.js';
+import { AuthModule } from '#user/auth/auth.module.js';
+import { AuthOperationsModule } from '#user/auth/operations/auth-operations.module.js';
+import { BackgroundJobsModule } from '#platform/background-jobs/background-jobs.module.js';
+import { BookmarkModule } from '#matching/bookmarks/bookmark.module.js';
+import { ChatModule } from '#matching/chat/chat.module.js';
+import { LegalModule } from '#compliance/legal/legal.module.js';
+import { MatchesModule } from '#matching/matches/matches.module.js';
+import { userNotificationDisposalTask } from '#engagement/notifications/retention/user-notification-disposal.task.js';
+import { PrismaModule } from '#platform/database/prisma.module.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { ProfilesModule } from '#user/profiles/profiles.module.js';
+import type { RetentionRequestTask } from '#compliance/retention/requests/retention-request-task.js';
+import { RetentionModule } from '#compliance/retention/retention.module.js';
+import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
+import { SeasonParticipantsModule } from '#matching/season-participants/season-participants.module.js';
+import { createSafetyHoldReleaseRequestTask } from '#safety/retention/safety-hold-release-request.task.js';
+import { SAFETY_RECORD_DISPOSAL_TASKS } from '#safety/retention/safety-record-disposal.tasks.js';
+import { userBlockDisposalTask } from '#safety/blocks/retention/user-block-disposal.task.js';
+import { safetyRetentionRequestTask } from '#safety/retention/safety-retention-request.task.js';
+import { SocialSafetyModule } from '#safety/social-safety.module.js';
+import { SUPPORT_TICKET_DISPOSAL_TASKS } from '#engagement/support/retention/support-ticket-disposal.tasks.js';
+import { SupportModule } from '#engagement/support/support.module.js';
 import {
   LIFECYCLE_SWEEP_TASK_PROVIDERS,
   MatchLifecycleTransitionSweepTask,
@@ -40,11 +40,11 @@ import {
 } from './adapters/lifecycle-sweep-tasks.adapter.js';
 import { buildRetentionSweepTasks } from './adapters/retention-sweep-tasks.adapter.js';
 import { SeasonBoundaryScheduleAdapter } from './adapters/season-boundary-schedule.adapter.js';
-import { AuthRetentionDisposalTasks } from '../auth/operations/cleanup/auth-retention-disposal.tasks.js';
+import { AuthRetentionDisposalTasks } from '#user/auth/operations/cleanup/auth-retention-disposal.tasks.js';
 import {
   RETENTION_SWEEP_PORT,
   type RetentionSweepPort,
-} from '../retention/application/ports/retention-sweep.port.js';
+} from '#compliance/retention/application/ports/retention-sweep.port.js';
 import { DisabledSweepTasksReporter } from './disabled-sweep-tasks.reporter.js';
 import { LifecycleSweepService } from './lifecycle-sweep.service.js';
 import {

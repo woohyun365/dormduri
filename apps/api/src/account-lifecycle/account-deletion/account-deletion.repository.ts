@@ -1,6 +1,6 @@
 import type { Prisma } from '@repo/database/client';
 import type { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { Campus } from '@repo/database/enums';
 import {
   buildDeletedDisplayIdentityNormalized,

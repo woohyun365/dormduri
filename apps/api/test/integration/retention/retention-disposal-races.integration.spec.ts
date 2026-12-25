@@ -5,23 +5,20 @@ import {
   disposeOrphanRetentionCases,
   lockOrphanRetentionCases,
 } from '@repo/database/sql';
-import {
-  PrismaService,
-  RetentionWorkerPrismaService,
-} from '../../../src/platform/database/prisma.service.js';
-import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
-import { runRetentionDisposalTask } from '../../../src/retention/application/retention-disposal-runner.js';
-import type { RetentionTaskName } from '../../../src/retention/catalogue/retention-catalogue.types.js';
-import { ensureRetentionCaseTx } from '../../../src/retention/vault/retention-case.repository.js';
+import { PrismaService, RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
+import { RETENTION_CORE_DISPOSAL_TASKS } from '#compliance/retention/application/retention-core-disposal.tasks.js';
+import { runRetentionDisposalTask } from '#compliance/retention/application/retention-disposal-runner.js';
+import type { RetentionTaskName } from '#compliance/retention/catalogue/retention-catalogue.types.js';
+import { ensureRetentionCaseTx } from '#compliance/retention/vault/retention-case.repository.js';
 import { placeRetentionHoldTx } from '@repo/retention-data-access';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationAdminPrisma,
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
   type IntegrationDatabaseSandbox,
-} from '../_support/integration-db.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 
 // The disposal statements and the hold writers meet on the same rows. Each case holds one side's transaction open at a
 // known point, so the order is fixed instead of left to timing: a held row is skipped, a deleted row makes the hold

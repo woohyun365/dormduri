@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { PrismaModule } from '../platform/database/prisma.module.js';
-import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
+import { PrismaModule } from '#platform/database/prisma.module.js';
+import { DomainMetricDefinitionsModule } from '#platform/observability/metrics/domain-metric-definitions.module.js';
 import { LegalService } from './application/legal.service.js';
 import { LegalReconsentCommand } from './commands/legal-reconsent.command.js';
 import { LegalRevisionNoticeCommand } from './commands/legal-revision-notice.command.js';

@@ -1,7 +1,7 @@
 import type { Prisma } from '@repo/database/client';
 import type { Campus, Gender } from '@repo/database/enums';
 import { activeMemberAccountWhere } from '../../accounts/records/account-records.reader.js';
-import { resolveProfileDisplayName } from '../../privacy/deidentification/deidentified-display.policy.js';
+import { resolveProfileDisplayName } from '#compliance/privacy/deidentification/deidentified-display.policy.js';
 
 // Relation fragments for feature domain queries (D-ADB9). A feature query keeps reading through its own row's account
 // relation (`user`, `blockedUser`, `targetUser`, ...) but passes these fragments instead of naming account or profile

@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { RequiredPortsCheckModule } from '../../../platform/composition/required-ports-check.module.js';
-import { NicknameMeasureRegistry } from '../../../profiles/ports/nickname-measure.port.js';
-import { ProfileSafetyPortsModule } from '../../../profiles/ports/profile-safety-ports.module.js';
+import { RequiredPortsCheckModule } from '#platform/composition/required-ports-check.module.js';
+import { NicknameMeasureRegistry } from '#user/profiles/ports/nickname-measure.port.js';
+import { ProfileSafetyPortsModule } from '#user/profiles/ports/profile-safety-ports.module.js';
 import { NicknameMeasureRegistration } from './nickname-measure.registration.js';
 
 @Module({ imports: [ProfileSafetyPortsModule], providers: [NicknameMeasureRegistration] })

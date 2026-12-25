@@ -1,21 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
-import type { ArchiveJobWorkItem } from '../../../retention/archive-jobs/archive-job.types.js';
-import { retainVaultPayloadTx } from '../../../retention/vault/retained-vault.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
+import type { ArchiveJobWorkItem } from '#compliance/retention/archive-jobs/archive-job.types.js';
+import { retainVaultPayloadTx } from '#compliance/retention/vault/retained-vault.service.js';
 import { archiveAcademicIdentityAuditJob } from './academic-identity-audit-archive.handler.js';
 import { archiveNicknameAuditJob } from './nickname-audit-archive.handler.js';
 
-vi.mock('../../../retention/retained-identities/retained-identity-hold.query.js', () => ({
+vi.mock('#compliance/retention/retained-identities/retained-identity-hold.query.js', () => ({
   loadRetainedIdentityForCaseTx: vi.fn().mockResolvedValue({
     retentionCaseReason: 'ACCOUNT_DELETION',
     retentionHoldUntil: new Date('2029-06-01T00:00:00.000Z'),
     legalHoldReason: null,
   }),
 }));
-vi.mock('../../../retention/vault/retention-case.repository.js', () => ({
+vi.mock('#compliance/retention/vault/retention-case.repository.js', () => ({
   ensureRetentionCaseTx: vi.fn().mockResolvedValue({ id: 'case-1' }),
 }));
-vi.mock('../../../retention/vault/retained-vault.service.js', () => ({
+vi.mock('#compliance/retention/vault/retained-vault.service.js', () => ({
   retainVaultPayloadTx: vi.fn().mockResolvedValue({ id: 'vault-1' }),
 }));
 

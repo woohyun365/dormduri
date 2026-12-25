@@ -1,7 +1,7 @@
 import 'reflect-metadata';
-import { createHiddenLineReader } from './account-lifecycle/synthetic-accounts/hidden-line-reader.js';
-import { runSyntheticAccountCli } from './account-lifecycle/synthetic-accounts/synthetic-account.cli.js';
-import { AuthPasswordHasher } from './auth/application/auth-password-hasher.service.js';
+import { createHiddenLineReader } from '#user/account-lifecycle/synthetic-accounts/hidden-line-reader.js';
+import { runSyntheticAccountCli } from '#user/account-lifecycle/synthetic-accounts/synthetic-account.cli.js';
+import { AuthPasswordHasher } from '#user/auth/application/auth-password-hasher.service.js';
 import { prepareRuntimeEnvironment } from './platform/runtime/bootstrap/prepare-runtime-environment.js';
 
 /**
@@ -19,7 +19,7 @@ async function openService() {
     await Promise.all([
       import('@nestjs/core'),
       import('./synthetic-account-cli.module.js'),
-      import('./account-lifecycle/synthetic-accounts/synthetic-account.service.js'),
+      import('#user/account-lifecycle/synthetic-accounts/synthetic-account.service.js'),
     ]);
   const app = await NestFactory.createApplicationContext(SyntheticAccountCliModule, {
     logger: ['error'],

@@ -1,46 +1,43 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { resolveIntegrationCaseOwners } from '../_support/integration-case-owners.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
+import { resolveIntegrationCaseOwners } from '#api-test/integration/_support/integration-case-owners.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 import type { PrismaClient } from '@repo/database/client';
 import {
   parseRetainedAcademicIdentityAuditPayload,
   parseRetainedMatchHistoryPayload,
   parseRetainedNicknameAuditPayload,
 } from '@repo/retention-data-access';
-import {
-  PrismaService,
-  RetentionWorkerPrismaService,
-} from '../../../src/platform/database/prisma.service.js';
+import { PrismaService, RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
 import {
   activateThreadRetentionJobsForArchivedThreads,
   retryDueArchiveJobs,
-} from '../../../src/retention/archive-jobs/archive-job-runner.service.js';
-import { claimDueDeletionArchiveJobs } from '../../../src/retention/archive-jobs/archive-job.repository.js';
-import { createDeletionArchiveJobsTx } from '../../../src/retention/archive-jobs/create-deletion-archive-jobs.command.js';
-import { AccountIdentifierSourceRegistry } from '../../../src/retention/retained-identities/account-identifier-source.port.js';
-import { createRetainedIdentityOwner } from '../../../src/retention/retained-identities/retained-identity.service.js';
-import { runRetentionDisposalTask } from '../../../src/retention/application/retention-disposal-runner.js';
-import { RETENTION_CORE_DISPOSAL_TASKS } from '../../../src/retention/application/retention-core-disposal.tasks.js';
-import type { RetentionTaskName } from '../../../src/retention/catalogue/retention-catalogue.types.js';
-import { createChatRetentionTargetHandlers } from '../../../src/chat/retention/chat-retention-targets.js';
-import { RetentionTargetHandlerRegistry } from '../../../src/retention/composition/retention-target-handler.registry.js';
-import { createStaticRetentionVaultSealKeyring } from '../../../src/retention/config/retention-keys.js';
-import { retainVaultPayloadTx } from '../../../src/retention/vault/retained-vault.service.js';
-import { ensureRetentionCaseTx } from '../../../src/retention/vault/retention-case.repository.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+} from '#compliance/retention/archive-jobs/archive-job-runner.service.js';
+import { claimDueDeletionArchiveJobs } from '#compliance/retention/archive-jobs/archive-job.repository.js';
+import { createDeletionArchiveJobsTx } from '#compliance/retention/archive-jobs/create-deletion-archive-jobs.command.js';
+import { AccountIdentifierSourceRegistry } from '#compliance/retention/retained-identities/account-identifier-source.port.js';
+import { createRetainedIdentityOwner } from '#compliance/retention/retained-identities/retained-identity.service.js';
+import { runRetentionDisposalTask } from '#compliance/retention/application/retention-disposal-runner.js';
+import { RETENTION_CORE_DISPOSAL_TASKS } from '#compliance/retention/application/retention-core-disposal.tasks.js';
+import type { RetentionTaskName } from '#compliance/retention/catalogue/retention-catalogue.types.js';
+import { createChatRetentionTargetHandlers } from '#matching/chat/retention/chat-retention-targets.js';
+import { RetentionTargetHandlerRegistry } from '#compliance/retention/composition/retention-target-handler.registry.js';
+import { createStaticRetentionVaultSealKeyring } from '#compliance/retention/config/retention-keys.js';
+import { retainVaultPayloadTx } from '#compliance/retention/vault/retained-vault.service.js';
+import { ensureRetentionCaseTx } from '#compliance/retention/vault/retention-case.repository.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createRetentionTestKey,
   createRetentionTestOpenKeyring,
   openRetainedVaultObjectForTest,
-} from '../_support/retention-test-keys.js';
-import { expectPrismaQueryBudget } from '../_support/integration-query-budget.js';
+} from '#api-test/integration/_support/retention-test-keys.js';
+import { expectPrismaQueryBudget } from '#api-test/integration/_support/integration-query-budget.js';
 import {
   createIntegrationAdminPrisma,
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
 
 export type RetentionCaseOwner =
   'retained-identities' | 'archive-jobs' | 'vault' | 'thread-retention';

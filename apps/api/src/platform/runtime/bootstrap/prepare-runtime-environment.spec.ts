@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { envValidationSchema } from '../../../config/environment/env.validation.js';
-import type { SecretReaderPort } from '../../../config/secrets/secret-reader.port.js';
+import type { SecretReaderPort } from '#platform/config/secrets/secret-reader.port.js';
 import {
   describeRuntimeEnvironmentPreparationFailure,
   parseRuntimeBootstrapEnvironment,
@@ -9,7 +9,7 @@ import {
 import {
   clearRuntimeBootstrapReceipt,
   readRuntimeBootstrapReceipt,
-} from './runtime-bootstrap-receipt.js';
+} from '#platform/runtime/bootstrap/runtime-bootstrap-receipt.js';
 
 const validBase64Key = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
 

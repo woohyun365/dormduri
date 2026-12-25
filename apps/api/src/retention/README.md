@@ -149,8 +149,8 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/architecture/retention-boundary.spec.ts \
-  src/architecture/module-boundary.spec.ts \
+  test/architecture/domains/retention-boundary.spec.ts \
+  test/architecture/platform/module-boundary.spec.ts \
   src/retention
 pnpm api:typecheck
 pnpm exec prettier --check \

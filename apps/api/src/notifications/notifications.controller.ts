@@ -8,11 +8,11 @@ import {
 import {
   AllowSyntheticAccount,
   RequireCapability,
-} from '../platform/security/access/auth-access.decorator.js';
-import { CurrentUser } from '../platform/security/access/authenticated-user.decorator.js';
-import type { AuthenticatedUserContext } from '../platform/security/access/auth-actor-context.types.js';
-import { parseQueryObject, parseRequestBody } from '../platform/http/zod-request.js';
-import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
+} from '#platform/security/access/auth-access.decorator.js';
+import { CurrentUser } from '#platform/security/access/authenticated-user.decorator.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { parseQueryObject, parseRequestBody } from '#platform/http/zod-request.js';
+import { ZodRequestPipe } from '#platform/http/zod-request.pipe.js';
 import { NotificationsService } from './application/notifications.service.js';
 
 /**

@@ -1,20 +1,20 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AuthVerificationRequestRepository } from '../../../../src/auth/verification/request/auth-verification-request.repository.js';
-import { AuthVerificationChallengeRepository } from '../../../../src/auth/verification/challenge/auth-verification-challenge.repository.js';
-import { AuthVerificationGrantRepository } from '../../../../src/auth/verification/grant/auth-verification-grant.repository.js';
+import { AuthVerificationRequestRepository } from '#user/auth/verification/request/auth-verification-request.repository.js';
+import { AuthVerificationChallengeRepository } from '#user/auth/verification/challenge/auth-verification-challenge.repository.js';
+import { AuthVerificationGrantRepository } from '#user/auth/verification/grant/auth-verification-grant.repository.js';
 import {
   createVerificationGrant,
   hashVerificationGrant,
-} from '../../../../src/auth/verification/grant/auth-verification-grant.js';
+} from '#user/auth/verification/grant/auth-verification-grant.js';
 import { hashAuthPersistenceDimension } from '@repo/account-data-access';
-import { DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET } from '../../../../src/auth/config/auth.config.js';
-import { AuthMailOutboxRepository } from '../../../../src/auth/mail/auth-mail-outbox.repository.js';
-import { PrismaService } from '../../../../src/platform/database/prisma.service.js';
-import { createIntegrationApp } from '../../_support/integration-app.js';
+import { DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET } from '#user/auth/config/auth.config.js';
+import { AuthMailOutboxRepository } from '#user/auth/mail/auth-mail-outbox.repository.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../../_support/integration-db.js';
+} from '#api-test/integration/_support/integration-db.js';
 
 describe('Auth verification lifecycle repositories integration', () => {
   let prisma: PrismaService;

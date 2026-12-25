@@ -4,7 +4,7 @@ vi.mock('@repo/database/sql', () => ({
   getCurrentTimestamp: vi.fn(() => ({})),
 }));
 
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type {
   SupportTicketRecord,
   SupportTicketRepository,

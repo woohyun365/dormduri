@@ -7,8 +7,8 @@ import type {
 import {
   signOpaqueHmacToken,
   verifyOpaqueHmacToken,
-} from '../../platform/security/opaque-hmac-token.js';
-import { stableStringify } from '../../platform/security/stable-json.js';
+} from '#platform/security/opaque-hmac-token.js';
+import { stableStringify } from '#platform/security/stable-json.js';
 import {
   createProfileDetailEntryTokenCodec,
   type ProfileDetailEntryTokenPayload,

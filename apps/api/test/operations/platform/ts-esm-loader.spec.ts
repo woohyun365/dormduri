@@ -29,6 +29,20 @@ describe('API TypeScript ESM loader', () => {
     expect(result.stdout.trim()).toBe('13');
   });
 
+  it('resolves # specifiers to src, not to a built dist', () => {
+    const result = runWithLoader(
+      [
+        "const { PrismaService } = await import('#platform/database/prisma.service.js');",
+        "const source = await import('./src/platform/database/prisma.service.js');",
+        'console.log(PrismaService === source.PrismaService);',
+      ].join('\n'),
+    );
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).toBe('true');
+  });
+
   it('emits the constructor metadata Nest dependency injection reads', () => {
     const result = runWithLoader(
       [

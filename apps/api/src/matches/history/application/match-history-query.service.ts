@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import type { MatchHistoryResponse } from '@repo/shared/match/contract';
 import type { PublicProfile, PublicProfileActionCapabilities } from '@repo/profile-contract';
 import { introForOthers } from '@repo/safety-util';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
-import { formatKstDate } from '../../../platform/time/kst-date.js';
-import { DEIDENTIFIED_USER_DISPLAY_NAME } from '../../../privacy/deidentification/deidentified-display.policy.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
+import { DEIDENTIFIED_USER_DISPLAY_NAME } from '#compliance/privacy/deidentification/deidentified-display.policy.js';
 import {
   mapProfileViewRecordFromColumns,
   toPublicProfile,
@@ -24,7 +24,7 @@ import {
   memberBasicsRelationSelect,
   memberStateRelationSelect,
   toMemberBasics,
-} from '../../../members/relations/member-relation.fragments.js';
+} from '#user/members/relations/member-relation.fragments.js';
 
 @Injectable()
 export class MatchHistoryQueryService {

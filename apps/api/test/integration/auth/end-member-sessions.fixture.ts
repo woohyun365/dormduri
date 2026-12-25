@@ -6,7 +6,7 @@ import {
   endMemberSessions,
 } from '@repo/account-data-access';
 import type { PrismaClient, UserAccountStatus } from '@repo/database/client';
-import type { IntegrationTestSuiteHandle } from '../_support/integration-suite.js';
+import type { IntegrationTestSuiteHandle } from '#api-test/integration/_support/integration-suite.js';
 
 /** Ends every session of a member as the backoffice API does it for an operator (AU-R155), on the suite's schema. */
 export async function endMemberSessionsForOperator(

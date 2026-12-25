@@ -1,9 +1,12 @@
 import { disposeEndedUserAccounts, lockEndedUserAccounts } from '@repo/database/sql';
-import { RETENTION_DAY_MS, THREE_YEARS_DAYS } from '../../retention/catalogue/retention-periods.js';
+import {
+  RETENTION_DAY_MS,
+  THREE_YEARS_DAYS,
+} from '#compliance/retention/catalogue/retention-periods.js';
 import type {
   RetentionDisposalBatch,
   RetentionDisposalTask,
-} from '../../retention/disposal/retention-disposal-task.js';
+} from '#compliance/retention/disposal/retention-disposal-task.js';
 
 const RETENTION_MS = THREE_YEARS_DAYS * RETENTION_DAY_MS;
 

@@ -2,18 +2,18 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Prisma, PrismaClient } from '@repo/database/client';
 import type { SupportTicketCategory, SupportTicketStatus } from '@repo/database/enums';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
-import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
-import { runRetentionDisposalTask } from '../../../src/retention/application/retention-disposal-runner.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
+import { RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
+import { runRetentionDisposalTask } from '#compliance/retention/application/retention-disposal-runner.js';
 import {
   CloseIdleSupportTicketsCommand,
   SUPPORT_TICKET_AUTO_CLOSE_BATCH_SIZE,
-} from '../../../src/support/commands/close-idle-support-tickets.command.js';
-import { SUPPORT_TICKET_DISPOSAL_TASKS } from '../../../src/support/retention/support-ticket-disposal.tasks.js';
-import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+} from '#engagement/support/commands/close-idle-support-tickets.command.js';
+import { SUPPORT_TICKET_DISPOSAL_TASKS } from '#engagement/support/retention/support-ticket-disposal.tasks.js';
+import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 const NOW = new Date('2030-06-01T00:00:00.000Z');

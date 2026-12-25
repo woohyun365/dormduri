@@ -16,31 +16,31 @@ import { io, Manager, type Socket as ClientSocket } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../../../src/app.module.js';
-import { AuthModule } from '../../../src/auth/auth.module.js';
-import { AuthMailOutboxWriter } from '../../../src/auth/mail/auth-mail-outbox-writer.service.js';
-import { NOTIFICATION_REALTIME_NAMESPACE } from '../../../src/notifications/realtime/notification-realtime.constants.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { createHttpAdapter } from '../../../src/platform/http/http-adapter.js';
-import { RealtimeConnectionLimiterService } from '../../../src/realtime/connection/realtime-connection-limiter.service.js';
-import { RealtimeGatewayBase } from '../../../src/realtime/connection/realtime-gateway.base.js';
+import { AuthModule } from '#user/auth/auth.module.js';
+import { AuthMailOutboxWriter } from '#user/auth/mail/auth-mail-outbox-writer.service.js';
+import { NOTIFICATION_REALTIME_NAMESPACE } from '#engagement/notifications/realtime/notification-realtime.constants.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { createHttpAdapter } from '#platform/http/http-adapter.js';
+import { RealtimeConnectionLimiterService } from '#platform/realtime/connection/realtime-connection-limiter.service.js';
+import { RealtimeGatewayBase } from '#platform/realtime/connection/realtime-gateway.base.js';
 import {
   REALTIME_TICKET_CONSUMER_PORT,
   type RealtimeTicketConsumerPort,
-} from '../../../src/realtime/connection/realtime-ticket-consumer.port.js';
-import { REALTIME_CONNECTION_LIFETIME_SETTINGS } from '../../../src/realtime/lifetime/realtime-connection-lifetime.service.js';
-import { RealtimeConnectionRegistry } from '../../../src/realtime/lifetime/realtime-connection-registry.service.js';
+} from '#platform/realtime/connection/realtime-ticket-consumer.port.js';
+import { REALTIME_CONNECTION_LIFETIME_SETTINGS } from '#platform/realtime/lifetime/realtime-connection-lifetime.service.js';
+import { RealtimeConnectionRegistry } from '#platform/realtime/lifetime/realtime-connection-registry.service.js';
 import {
   REALTIME_LISTEN_PORT,
   type RealtimeListenPort,
-} from '../../../src/realtime/listen/realtime-listen.port.js';
-import { RealtimeMetricsService } from '../../../src/realtime/observability/realtime.metrics.js';
-import { registerRealtimeNamespace } from '../../../src/realtime/namespaces/register-realtime-namespace.js';
-import { RealtimeModule } from '../../../src/realtime/realtime.module.js';
-import realtimePlatformConfig from '../../../src/realtime/realtime-platform.config.js';
-import { RealtimeClusterAdapterService } from '../../../src/realtime/transport/realtime-cluster-adapter.service.js';
-import { RealtimeIoAdapter } from '../../../src/realtime/transport/realtime-io.adapter.js';
-import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+} from '#platform/realtime/listen/realtime-listen.port.js';
+import { RealtimeMetricsService } from '#platform/realtime/observability/realtime.metrics.js';
+import { registerRealtimeNamespace } from '#platform/realtime/namespaces/register-realtime-namespace.js';
+import { RealtimeModule } from '#platform/realtime/realtime.module.js';
+import realtimePlatformConfig from '#platform/realtime/realtime-platform.config.js';
+import { RealtimeClusterAdapterService } from '#platform/realtime/transport/realtime-cluster-adapter.service.js';
+import { RealtimeIoAdapter } from '#platform/realtime/transport/realtime-io.adapter.js';
+import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createAuthHttpBoundary } from '../auth/auth-http-boundary.fixture.js';
 import {
   endMemberSessionsForOperator,

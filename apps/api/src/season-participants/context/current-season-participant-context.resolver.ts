@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { findMemberContext } from '../../members/context/member-context.reader.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { findMemberContext } from '#user/members/context/member-context.reader.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { SeasonParticipantsService } from '../application/season-participants.service.js';
 import { seasonParticipantsErrors } from '../errors/season-participants.errors.js';
 import type { CurrentSeasonParticipantContextRequirement } from './current-season-participant-context-requirement.js';

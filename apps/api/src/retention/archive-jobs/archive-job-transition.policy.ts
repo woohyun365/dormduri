@@ -1,5 +1,5 @@
 import type { ArchiveJobStatus } from '@repo/database/enums';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { ArchiveJobWorkItem, ArchiveStorageResult } from './archive-job.types.js';
 
 export const ARCHIVE_JOB_RETRY_BASE_DELAY_MS = 60 * 60 * 1_000;

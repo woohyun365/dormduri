@@ -1,9 +1,9 @@
 import type { Prisma } from '@repo/database/client';
-import type { RestrictedMemberDeregistration } from '../../account-lifecycle/ports/restricted-member-deregistration.port.js';
+import type { RestrictedMemberDeregistration } from '#user/account-lifecycle/ports/restricted-member-deregistration.port.js';
 import {
   findMemberWithIdentities,
   isMemberRestricted,
-} from '../../members/context/member-context.reader.js';
+} from '#user/members/context/member-context.reader.js';
 import {
   currentSeasonParticipantSelect,
   mapCurrentSeasonParticipantRecord,

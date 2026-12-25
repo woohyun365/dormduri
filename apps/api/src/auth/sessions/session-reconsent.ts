@@ -2,7 +2,7 @@ import type { Prisma } from '@repo/database/client';
 import {
   readLegalReconsentGate,
   type LegalReconsentReadClient,
-} from '../../legal/queries/legal-reconsent-pending.query.js';
+} from '#compliance/legal/queries/legal-reconsent-pending.query.js';
 
 /** The reconsent gate columns of a session (AU-R156). */
 export interface SessionReconsentGate {

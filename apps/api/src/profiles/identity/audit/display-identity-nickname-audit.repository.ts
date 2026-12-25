@@ -4,7 +4,7 @@ import type {
   DisplayIdentityNicknameChangeReason,
   DisplayIdentityNicknameChangeSource,
 } from '@repo/database/enums';
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 
 type DisplayIdentityNicknameAuditClient =
   | Pick<PrismaService, 'userDisplayIdentityNicknameChangeEvent'>

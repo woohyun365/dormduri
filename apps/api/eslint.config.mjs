@@ -5,9 +5,15 @@ import tseslint from 'typescript-eslint';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import prettier from 'eslint-config-prettier/flat';
 import shared from '@repo/eslint-config/base';
+
+import {
+  judgeFileImports,
+  readBaseline,
+  readManifest,
+} from './test/architecture/contexts/context-graph.support.ts';
 
 // Imports between the modules of src/ are judged by test/architecture/contexts/context-graph.spec.ts from
 // context-manifest.json. ESLint keeps the bans that need no graph: forwardRef in every src file, the auth policy exports
@@ -38,6 +44,37 @@ const AUTH_POLICY_EXPORTS = [
   'parseLoginPasswordInput',
   'validatePasswordStructure',
 ];
+// The graph test judges the whole app; this rule shows its findings on the import while a file is edited.
+const boundaryManifest = readManifest(import.meta.dirname);
+const boundaryBaseline = readBaseline(import.meta.dirname);
+const contextImports = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: { finding: '{{message}} (apps/api/README.md 9절)' },
+  },
+  create: (context) => ({
+    Program() {
+      const { sourceCode } = context;
+      const source = relative(import.meta.dirname, context.filename)
+        .split(sep)
+        .join('/');
+      for (const { start, end, message } of judgeFileImports(
+        import.meta.dirname,
+        boundaryManifest,
+        boundaryBaseline,
+        source,
+        sourceCode.text,
+      )) {
+        const loc = {
+          start: sourceCode.getLocFromIndex(start),
+          end: sourceCode.getLocFromIndex(end),
+        };
+        context.report({ loc, messageId: 'finding', data: { message } });
+      }
+    },
+  }),
+};
 const forwardRefBan = {
   name: '@nestjs/common',
   importNames: ['forwardRef'],
@@ -160,6 +197,12 @@ export default defineConfig([
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
     },
+  },
+
+  {
+    files: ['src/**/*.ts', 'test/**/*.ts'],
+    plugins: { api: { rules: { 'context-imports': contextImports } } },
+    rules: { 'api/context-imports': 'error' },
   },
 
   // Import bans of src files (last, so these options win).

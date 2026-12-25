@@ -67,11 +67,11 @@ async function main(): Promise<number> {
   ] = await Promise.all([
     import('@nestjs/core'),
     import('../../app.module.js'),
-    import('../../platform/observability/logging/app-logger.service.js'),
+    import('#platform/observability/logging/app-logger.service.js'),
     import('../../lifecycle/config/lifecycle.config.js'),
-    import('../../auth/config/auth.config.js'),
-    import('../../chat/realtime/chat-realtime.config.js'),
-    import('../../notifications/config/notification-dispatcher.config.js'),
+    import('#user/auth/config/auth.config.js'),
+    import('#matching/chat/realtime/chat-realtime.config.js'),
+    import('#engagement/notifications/config/notification-dispatcher.config.js'),
   ]);
 
   // The automatic jobs start when the application context starts, so they are checked before it: the sweeps, the
@@ -103,10 +103,10 @@ async function main(): Promise<number> {
     { createRestoreReplayDeps },
     { runRestoreReplay },
   ] = await Promise.all([
-    import('../account-deletion/account-deletion.service.js'),
-    import('../../auth/sessions/account-session-end-signal.js'),
+    import('#user/account-lifecycle/account-deletion/account-deletion.service.js'),
+    import('#user/auth/sessions/account-session-end-signal.js'),
     import('../../lifecycle/retention-sweep.scheduler.js'),
-    import('../../platform/database/prisma.service.js'),
+    import('#platform/database/prisma.service.js'),
     import('./restore-replay.composition.js'),
     import('./restore-replay.js'),
   ]);

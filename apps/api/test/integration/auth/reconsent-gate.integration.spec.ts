@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { legalEffectiveInstant, toLegalKstDate } from '@repo/legal-util';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createAuthHttpBoundary } from './auth-http-boundary.fixture.js';
 import { createSessionHttp, SESSION_PASSWORD, type SignedIn } from './session-http.fixture.js';
 

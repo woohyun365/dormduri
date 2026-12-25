@@ -1,6 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import type { GenericErrorResponse } from '@repo/account-contract';
-import type { AuthRequestContext } from '../../platform/security/access/auth-request-context.js';
+import type { AuthRequestContext } from '#platform/security/access/auth-request-context.js';
 import { authErrors } from '../errors/auth.errors.js';
 import {
   AuthSecurityEventService,

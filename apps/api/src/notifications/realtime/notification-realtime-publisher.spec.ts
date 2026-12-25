@@ -4,11 +4,11 @@ import {
   NOTIFICATION_REALTIME_NAMESPACE,
   type NotificationCreatedEvent,
 } from '@repo/notifications-contract';
-import { realtimeUserRoom } from '../../realtime/realtime.constants.js';
+import { realtimeUserRoom } from '#platform/realtime/realtime.constants.js';
 import {
   realtimeNamespaceAllowsSyntheticAccount,
   realtimeNamespaceOf,
-} from '../../realtime/namespaces/realtime-namespace-registry.js';
+} from '#platform/realtime/namespaces/realtime-namespace-registry.js';
 import { NOTIFICATIONS_REALTIME_PROVIDERS } from '../composition/notifications.providers.js';
 import { NotificationRealtimeGateway } from './notification-realtime.gateway.js';
 import { NotificationRealtimePublisher } from './notification-realtime-publisher.js';

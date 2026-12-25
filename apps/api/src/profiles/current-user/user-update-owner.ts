@@ -4,8 +4,8 @@ import type {
   UpdateCurrentUserAcademicIdentityMutationResult,
   UpdateCurrentUserDisplayIdentityMutationResult,
 } from '@repo/account-contract';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { CurrentUserViewService } from './current-user-view.service.js';
 import { currentUserErrors } from '../errors/current-user.errors.js';
 import { createUpdateAcademicIdentityCommand } from '../identity/academic/update-academic-identity.command.js';

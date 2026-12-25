@@ -1,8 +1,8 @@
-import type { RegistrationBlock } from '../../../retention/registration-blocks/registration-block.repository.js';
+import type { RegistrationBlock } from '#compliance/retention/registration-blocks/registration-block.repository.js';
 import {
   RETENTION_DAY_MS,
   THREE_YEARS_DAYS,
-} from '../../../retention/catalogue/retention-periods.js';
+} from '#compliance/retention/catalogue/retention-periods.js';
 
 /**
  * The privacy policy revision that announces the block applies from this time. A member who withdrew before it gets no

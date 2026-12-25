@@ -1,5 +1,5 @@
 import { expect, vi } from 'vitest';
-import { accountDelegateMock } from '../../members/test-support/member-account-row.mock.js';
+import { accountDelegateMock } from '#user/members/test-support/member-account-row.mock.js';
 import { ChatService } from '../application/chat.service.js';
 import { ChatSeasonLifecycleService } from '../lifecycle/chat-season-lifecycle.service.js';
 import { ConversationThreadLifecycleEventRepository } from '../lifecycle-events/conversation-thread-lifecycle-event.repository.js';

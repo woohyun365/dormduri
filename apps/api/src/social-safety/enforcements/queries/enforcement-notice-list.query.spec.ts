@@ -11,7 +11,7 @@ import type {
 } from '../repositories/enforcement-notice.repository.js';
 import type { RecordSeasonQuery } from '../../queries/record-season.query.js';
 import { EnforcementNoticeListQuery } from './enforcement-notice-list.query.js';
-import type { PrismaService } from '../../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 
 const now = new Date('2026-07-03T00:00:00.000Z');
 const season = { id: 'season-1', label: '2026년 2학기' };

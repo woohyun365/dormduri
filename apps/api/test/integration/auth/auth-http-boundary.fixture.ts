@@ -6,14 +6,14 @@ import { AUTH_VERIFICATION_GRANT_HEADER } from '@repo/account-contract';
 import {
   DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
   DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET,
-} from '../../../src/auth/config/auth.config.js';
-import { AuthMailDispatcherService } from '../../../src/auth/mail/auth-mail-dispatcher.service.js';
-import { AuthMailEnvelopeReader } from '../../../src/auth/mail/auth-mail-envelope-reader.service.js';
+} from '#user/auth/config/auth.config.js';
+import { AuthMailDispatcherService } from '#user/auth/mail/auth-mail-dispatcher.service.js';
+import { AuthMailEnvelopeReader } from '#user/auth/mail/auth-mail-envelope-reader.service.js';
 import { hashAuthPersistenceDimension } from '@repo/account-data-access';
 import { normalizeForModeration } from '@repo/moderation-util';
-import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
-import type { IntegrationTestSuiteHandle } from '../_support/integration-suite.js';
-import { insertSignupLegalDocumentVersions } from '../_support/fixtures/legal-documents.fixture.js';
+import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
+import type { IntegrationTestSuiteHandle } from '#api-test/integration/_support/integration-suite.js';
+import { insertSignupLegalDocumentVersions } from '#api-test/integration/_support/fixtures/legal-documents.fixture.js';
 
 // HTTP boundary harness for the auth integration specs that pin the auth boundaries at the API layer: requests go
 // through the real routes, guards and throttles, codes come from the encrypted outbox envelope, and time
@@ -62,7 +62,7 @@ export async function readProductionCodeRequestDefaults(): Promise<CodeRequestDe
   process.env.NODE_ENV = 'production';
   vi.resetModules();
   try {
-    const config = await import('../../../src/auth/config/auth.config.js');
+    const config = await import('#user/auth/config/auth.config.js');
     return {
       cooldownSeconds: config.DEFAULT_CODE_REQUEST_COOLDOWN_SECONDS,
       backstopWindowSeconds: config.DEFAULT_CODE_REQUEST_BACKSTOP_WINDOW_SECONDS,

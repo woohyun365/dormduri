@@ -14,16 +14,16 @@ import {
   replyToSupportTicket,
   resolveSupportTicket,
 } from '@repo/support-data-access';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
 import {
   SUPPORT_FAQ_CACHE_TTL_MS,
   SupportFaqCache,
-} from '../../../src/support/cache/support-faq.cache.js';
-import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
-import { resolveIntegrationDatabaseRoleMode } from '../_support/integration-db-roles.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+} from '#engagement/support/cache/support-faq.cache.js';
+import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
+import { resolveIntegrationDatabaseRoleMode } from '#api-test/integration/_support/integration-db-roles.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 
 const HOUR_MS = 60 * 60_000;
 /** The library reads only the id: the backoffice API writes the audit row it names. */

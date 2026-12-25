@@ -5,7 +5,7 @@ import {
   getActiveVerificationRecord,
   recordVerificationCodeFailure,
 } from '@repo/database/sql';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import {
   getVerificationCodePurposeLockKey,
   VERIFICATION_CODE_PURPOSE_LOCK_NAMESPACE,

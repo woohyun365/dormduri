@@ -3,16 +3,19 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@repo/database/client';
 import { realtimeTicketResponseSchema } from '@repo/shared/realtime';
-import { AuthRetentionDisposalTasks } from '../../../src/auth/operations/cleanup/auth-retention-disposal.tasks.js';
-import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
+import { AuthRetentionDisposalTasks } from '#user/auth/operations/cleanup/auth-retention-disposal.tasks.js';
+import { RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
 import {
   REALTIME_TICKET_CONSUMER_PORT,
   type RealtimeTicketConsumerPort,
-} from '../../../src/realtime/connection/realtime-ticket-consumer.port.js';
-import { runRetentionDisposalTask } from '../../../src/retention/application/retention-disposal-runner.js';
-import { createIntegrationApp, type IntegrationAppContext } from '../_support/integration-app.js';
-import { createIntegrationAdminPrisma } from '../_support/integration-db.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+} from '#platform/realtime/connection/realtime-ticket-consumer.port.js';
+import { runRetentionDisposalTask } from '#compliance/retention/application/retention-disposal-runner.js';
+import {
+  createIntegrationApp,
+  type IntegrationAppContext,
+} from '#api-test/integration/_support/integration-app.js';
+import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createAuthHttpBoundary } from '../auth/auth-http-boundary.fixture.js';
 import { endMemberSessionsForOperator } from '../auth/end-member-sessions.fixture.js';
 import { createSessionHttp } from '../auth/session-http.fixture.js';

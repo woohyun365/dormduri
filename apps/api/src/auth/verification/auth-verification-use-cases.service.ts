@@ -10,11 +10,11 @@ import { isKnuAuthEmail, normalizeAuthEmail } from '../domain/auth-email-identit
 import {
   hasAuthRequestContext,
   type AuthRequestContext,
-} from '../../platform/security/access/auth-request-context.js';
+} from '#platform/security/access/auth-request-context.js';
 import { AuthVerificationEligibilityQuery } from './auth-verification-eligibility.query.js';
 import { AuthVerificationService } from './auth-verification.service.js';
 import { AuthJourneyMetricsService } from '../observability/auth-journey-metrics.service.js';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 
 @Injectable()
 export class AuthVerificationUseCases {

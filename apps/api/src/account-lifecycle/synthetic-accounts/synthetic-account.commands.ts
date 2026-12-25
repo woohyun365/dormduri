@@ -8,11 +8,11 @@ import { randomUUID } from 'node:crypto';
 import { appendAccountChangeEvent } from '../../accounts/events/account-change-event.writer.js';
 import type { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
 import { normalizeAuthEmail } from '../../auth/domain/auth-email-identity.policy.js';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import {
   isPrismaKnownRequestError,
   prismaErrorTargetIncludes,
-} from '../../platform/database/prisma-error.js';
+} from '#platform/database/prisma-error.js';
 import {
   DisplayIdentityNicknamePolicyError,
   type DisplayIdentityNicknamePolicyService,

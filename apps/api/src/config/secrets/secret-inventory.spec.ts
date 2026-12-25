@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runtimeSecretEnvKeys } from '../environment/env-key.registry.js';
-import { SECRET_NAME_PREFIX_ENV } from './secret-name-prefix.constants.js';
+import { SECRET_NAME_PREFIX_ENV } from '#platform/config/secrets/secret-name-prefix.constants.js';
 import { buildSecretInventory, formatSecretInventoryReport } from './secret-inventory.js';
 
 describe('secret inventory dry-run', () => {

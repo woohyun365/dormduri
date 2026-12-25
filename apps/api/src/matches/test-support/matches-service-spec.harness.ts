@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { accountDelegateMock } from '../../members/test-support/member-account-row.mock.js';
+import { accountDelegateMock } from '#user/members/test-support/member-account-row.mock.js';
 import { MatchesService } from '../application/matches.service.js';
 import { CancelUnmatchRequestCommand } from '../active/commands/cancel-unmatch-request.command.js';
 import { RequestUnmatchCommand } from '../active/commands/request-unmatch.command.js';

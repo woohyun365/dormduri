@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertDisposableIntegrationDatabase,
   INTEGRATION_DISPOSABLE_DATABASE_ENV,
-} from '../../integration/_support/integration-db-roles.js';
+} from '#api-test/integration/_support/integration-db-roles.js';
 
 describe('integration role bootstrap target guard', () => {
   it.each(['localhost', '127.0.0.1', '[::1]'])('loopback PostgreSQL(%s)은 허용한다', (host) => {

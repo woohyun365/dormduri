@@ -1,7 +1,7 @@
 import type {
   BackgroundJobMetricsService,
   BackgroundJobName,
-} from '../background-jobs/background-job-metrics.service.js';
+} from '#platform/background-jobs/background-job-metrics.service.js';
 import type { SweepRunResult } from './sweep-task-runner.js';
 
 /**

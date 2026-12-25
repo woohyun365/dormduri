@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ChatModule } from '../../chat/chat.module.js';
-import { NotificationsModule } from '../../notifications/notifications.module.js';
-import { PrismaModule } from '../../platform/database/prisma.module.js';
+import { ChatModule } from '#matching/chat/chat.module.js';
+import { NotificationsModule } from '#engagement/notifications/notifications.module.js';
+import { PrismaModule } from '#platform/database/prisma.module.js';
 import { BlockModule } from '../blocks/block.module.js';
 import { MemberAppealQuery } from '../queries/member-appeal.query.js';
 import { RecordSeasonQuery } from '../queries/record-season.query.js';

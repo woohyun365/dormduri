@@ -10,12 +10,12 @@ import { introForOthers } from '@repo/safety-util';
 import { buildDirectionalMatchScoreProjection } from '../../scoring/match-score-projection.js';
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
 import { parseLifestyleOrNull } from '../../../public-profiles/contracts/public-profile.presenter.js';
-import { resolvePublicCounterpartNickname } from '../../../privacy/deidentification/deidentified-display.policy.js';
+import { resolvePublicCounterpartNickname } from '#compliance/privacy/deidentification/deidentified-display.policy.js';
 import {
   findActiveMatchRoomSelectionDate,
   isUnmatchWindowOpen,
 } from '../policies/active-match-unmatch.policy.js';
-import { memberWithdrawnAt } from '../../../members/relations/member-relation.fragments.js';
+import { memberWithdrawnAt } from '#user/members/relations/member-relation.fragments.js';
 
 export {
   findActiveMatchRoomSelectionDate,

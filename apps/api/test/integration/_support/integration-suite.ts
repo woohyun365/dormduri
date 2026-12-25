@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
-import type { PrismaService } from '../../../src/platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import { createIntegrationApp, type IntegrationAppContext } from './integration-app.js';
 import {
   createIntegrationDatabaseSandbox,

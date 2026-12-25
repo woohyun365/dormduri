@@ -4,7 +4,7 @@ import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
   type DomainMetricsPort,
-} from '../../platform/observability/metrics/domain-metrics.port.js';
+} from '#platform/observability/metrics/domain-metrics.port.js';
 
 /** `restricted`: the right password on a suspended or banned account (AU-R40·AU-R46). */
 export type AuthLoginAttemptOutcome = 'invalid' | 'locked' | 'restricted' | 'success';

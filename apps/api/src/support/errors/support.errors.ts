@@ -9,7 +9,7 @@ import {
   forbiddenError,
   notFoundError,
   tooManyRequestsError,
-} from '../../platform/http/api-error.js';
+} from '#platform/http/api-error.js';
 
 export const supportErrors = {
   ticketNotFound() {

@@ -11,7 +11,7 @@ import type {
   SupportTicketCategory,
   SupportTicketStatus,
 } from '@repo/database/enums';
-import { useAccountLifecycleIntegrationFixture } from '../_support/account-lifecycle.fixture.js';
+import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const THREE_YEARS_MS = 365 * 3 * DAY_MS;

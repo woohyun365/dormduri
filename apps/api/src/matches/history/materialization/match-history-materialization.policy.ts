@@ -1,4 +1,4 @@
-import { formatKstDate, subtractDays } from '../../../platform/time/kst-date.js';
+import { formatKstDate, subtractDays } from '#platform/time/kst-date.js';
 
 type RequestResultSource = {
   status:

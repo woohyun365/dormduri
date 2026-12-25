@@ -7,20 +7,20 @@ import {
 import { roommateSearchResponseSchema } from '@repo/shared/roommate-search/contract';
 import request from 'supertest';
 import type { Prisma } from '@repo/database/client';
-import { AuthSessionService } from '../../../src/auth/sessions/auth-session.service.js';
+import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
 import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
-import { injectSerializableConflicts } from '../_support/serializable-conflict.js';
+} from '#api-test/integration/_support/integration-db.js';
+import { injectSerializableConflicts } from '#api-test/integration/_support/serializable-conflict.js';
 import {
   seedBaseSeasonFixtures,
   seedOperatedDormitoryFixture,
-} from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+} from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
 
 describe('Social-safety bookmark integration', () => {
   let prisma: PrismaService;

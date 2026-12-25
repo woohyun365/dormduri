@@ -2,7 +2,7 @@ import { LegalDocumentKind } from '@repo/legal-contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthPasswordHasher } from '../../auth/application/auth-password-hasher.service.js';
 import { AuthRegistrationUseCases } from './auth-registration-use-cases.service.js';
-import { publishedLegalVersionRows } from '../../legal/test-support/published-legal-version-rows.js';
+import { publishedLegalVersionRows } from '#compliance/legal/test-support/published-legal-version-rows.js';
 import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js';
 
 describe('AuthRegistrationUseCases', () => {

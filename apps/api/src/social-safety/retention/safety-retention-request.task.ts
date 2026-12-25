@@ -1,10 +1,11 @@
-import { holdWithdrawnMemberRecordsTx } from '../../retention/requests/hold-withdrawn-member-records.command.js';
-import type { RetentionRequestTask } from '../../retention/requests/retention-request-task.js';
+import { holdWithdrawnMemberRecordsTx } from '#compliance/retention/requests/hold-withdrawn-member-records.command.js';
+import type { RetentionRequestTask } from '#compliance/retention/requests/retention-request-task.js';
 import { settleWithdrawnMemberRegistrationBlockTx } from '../enforcements/retention/settle-registration-block.command.js';
 
 /**
  * Handles the requests the safety records left for the retention_worker role: a hold for a report about a withdrawn
- * member, and the sign-up block to decide again after a report closed. safety-hold-release-request.task.ts releases holds.
+ * member, and the sign-up block to decide again after a report closed or a measure was lifted.
+ * safety-hold-release-request.task.ts releases holds.
  */
 export const safetyRetentionRequestTask: RetentionRequestTask = {
   name: 'safety-retention-request',

@@ -1,10 +1,10 @@
 import type { Prisma } from '@repo/database/client';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
-import { normalizeArchiveErrorCode } from '../../retention/archive-jobs/archive-job-transition.policy.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
+import { normalizeArchiveErrorCode } from '#compliance/retention/archive-jobs/archive-job-transition.policy.js';
 import type {
   ArchiveJobWorkItem,
   ArchiveStorageResult,
-} from '../../retention/archive-jobs/archive-job.types.js';
+} from '#compliance/retention/archive-jobs/archive-job.types.js';
 import type { createConversationRetainedBodyOwner } from './conversation-retained-body.service.js';
 
 export async function archiveThreadRetentionJob(

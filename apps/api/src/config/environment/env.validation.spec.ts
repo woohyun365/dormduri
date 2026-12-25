@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CHAT_THREAD_LIST_CURSOR_HMAC_SECRET_ENV } from '../../chat/queries/chat-thread-list-cursor.js';
+import { CHAT_THREAD_LIST_CURSOR_HMAC_SECRET_ENV } from '#matching/chat/queries/chat-thread-list-cursor.js';
 import {
   PROFILE_DETAIL_ENTRY_TOKEN_HMAC_SECRET_ENV,
   ROOMMATE_SEARCH_CURSOR_HMAC_SECRET_ENV,
-} from '../../roommate-search/pagination/roommate-search-token.codec.js';
-import { DEFAULT_LOG_HASH_SECRET } from '../../platform/observability/observability.config.js';
-import { SECRET_NAME_PREFIX_ENV } from '../secrets/secret-name-prefix.constants.js';
+} from '#matching/roommate-search/pagination/roommate-search-token.codec.js';
+import { DEFAULT_LOG_HASH_SECRET } from '#platform/observability/observability.config.js';
+import { SECRET_NAME_PREFIX_ENV } from '#platform/config/secrets/secret-name-prefix.constants.js';
 import { envValidationSchema } from './env.validation.js';
 
 const validBase64Key = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');

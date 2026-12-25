@@ -4,8 +4,8 @@ import type { AuthClientKind } from '@repo/account-contract';
 import {
   readLegalReconsentSchedule,
   type LegalReconsentSchedule,
-} from '../../legal/queries/legal-reconsent-pending.query.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+} from '#compliance/legal/queries/legal-reconsent-pending.query.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { AccountSessionEndSignal } from './account-session-end-signal.js';
 import { isReconsentCheckDue } from './session-lifecycle.policy.js';
 import { evaluateSessionReconsent, type SessionReconsentGate } from './session-reconsent.js';

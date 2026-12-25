@@ -4,7 +4,7 @@ import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
   type DomainMetricsPort,
-} from '../../platform/observability/metrics/domain-metrics.port.js';
+} from '#platform/observability/metrics/domain-metrics.port.js';
 
 export type AuthVerificationMetricOperation = 'request' | 'verify' | 'grant';
 

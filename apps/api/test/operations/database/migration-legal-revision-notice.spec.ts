@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readMigrationViews } from '../../support/database/role-grant-inputs.js';
+import { readMigrationViews } from '#api-test/support/database/role-grant-inputs.js';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.resolve(

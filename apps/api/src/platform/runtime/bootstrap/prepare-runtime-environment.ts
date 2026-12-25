@@ -4,20 +4,20 @@ import {
   materializeRequiredSecrets,
 } from '../../../config/secrets/secret-materializer.js';
 import { normalizeSecretNamePrefix } from '../../../config/secrets/secret-name-registry.js';
-import type { SecretReaderPort } from '../../../config/secrets/secret-reader.port.js';
-import { DEFAULT_NODE_ENV } from '../app.config.js';
+import type { SecretReaderPort } from '#platform/config/secrets/secret-reader.port.js';
+import { DEFAULT_NODE_ENV } from '#platform/runtime/app.config.js';
 import {
   readSecretNamePrefix,
   readSecretMountDirectory,
   readSecretSource,
   type SecretSource,
-} from '../secret-source.config.js';
+} from '#platform/runtime/secret-source.config.js';
 import {
   clearRuntimeBootstrapReceipt,
   createRuntimeBootstrapReceipt,
   recordRuntimeBootstrapReceipt,
   type RuntimeBootstrapReceipt,
-} from './runtime-bootstrap-receipt.js';
+} from '#platform/runtime/bootstrap/runtime-bootstrap-receipt.js';
 
 export const DEFAULT_SECRET_MATERIALIZATION_TIMEOUT_MS = 10_000;
 

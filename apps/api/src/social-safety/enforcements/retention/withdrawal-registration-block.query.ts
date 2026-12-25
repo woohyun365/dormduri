@@ -1,4 +1,4 @@
-import type { AccountDeletionRegistrationBlockSource } from '../../../account-lifecycle/ports/account-deletion-hold-source.port.js';
+import type { AccountDeletionRegistrationBlockSource } from '#user/account-lifecycle/ports/account-deletion-hold-source.port.js';
 import { resolveRegistrationBlock } from '../policies/registration-block.policy.js';
 
 const BLOCKING_SANCTION_KINDS = ['SUSPENSION', 'PERMANENT_BAN'] as const;

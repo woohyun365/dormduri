@@ -7,13 +7,13 @@ import {
 import {
   createStaticRetentionVaultSealKeyring,
   type RetentionVaultSealKeyring,
-} from '../../retention/config/retention-keys.js';
+} from '#compliance/retention/config/retention-keys.js';
 import {
   loadAddedIdentityHoldsTx,
   type AddedIdentityHold,
-} from '../../retention/retained-identities/retained-identity-hold.query.js';
-import { ensureRetentionCaseTx } from '../../retention/vault/retention-case.repository.js';
-import { retainVaultPayloadTx } from '../../retention/vault/retained-vault.service.js';
+} from '#compliance/retention/retained-identities/retained-identity-hold.query.js';
+import { ensureRetentionCaseTx } from '#compliance/retention/vault/retention-case.repository.js';
+import { retainVaultPayloadTx } from '#compliance/retention/vault/retained-vault.service.js';
 
 const CHAT_BODY_AAD_PREFIX = 'dormduri:chat-message-body:v1';
 const chatRealtimeOutbox = new ChatRealtimeOutboxService();

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CurrentUserSeasonStatusRegistry } from '../../profiles/ports/current-user-season-status.port.js';
+import { CurrentUserSeasonStatusRegistry } from '#user/profiles/ports/current-user-season-status.port.js';
 import {
   CurrentUserSeasonStatusQuery,
   CurrentUserSeasonStatusRegistration,

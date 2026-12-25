@@ -1,5 +1,5 @@
 import type { LegalDocumentKind } from '@repo/legal-contract';
-import { MAIL_SITE_ORIGIN } from '../../platform/mail/mail-content.js';
+import { MAIL_SITE_ORIGIN } from '#platform/mail/mail-content.js';
 import type { AuthMailInput } from './auth-mail-content.js';
 
 // The revision notice mail of one approved significant legal version (legal-basis LB-R10). The

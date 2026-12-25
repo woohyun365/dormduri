@@ -2,15 +2,15 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AUTH_VERIFICATION_GRANT_HEADER } from '@repo/account-contract';
-import { hashPassword } from '../../../src/auth/credentials/password-hashing/password-hash.js';
-import { AuthMailEnvelopeReader } from '../../../src/auth/mail/auth-mail-envelope-reader.service.js';
-import { AuthMailDispatcherService } from '../../../src/auth/mail/auth-mail-dispatcher.service.js';
-import type { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { createIntegrationApp } from '../../integration/_support/integration-app.js';
+import { hashPassword } from '#user/auth/credentials/password-hashing/password-hash.js';
+import { AuthMailEnvelopeReader } from '#user/auth/mail/auth-mail-envelope-reader.service.js';
+import { AuthMailDispatcherService } from '#user/auth/mail/auth-mail-dispatcher.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../../integration/_support/integration-db.js';
+} from '#api-test/integration/_support/integration-db.js';
 
 const EMAIL = 'password-reset-e2e@kangwon.ac.kr';
 const OLD_PASSWORD = 'BeforeReset1234';

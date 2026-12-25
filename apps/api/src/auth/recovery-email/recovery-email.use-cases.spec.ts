@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { AuthAddressRecordEraser } from '../application/auth-address-record-eraser.service.js';
-import type { AuthenticatedUserContext } from '../../platform/security/access/auth-actor-context.types.js';
+import type { AuthenticatedUserContext } from '#platform/security/access/auth-actor-context.types.js';
 import type { AuthVerificationService } from '../verification/auth-verification.service.js';
 import { AuthRecoveryEmailUseCases } from './recovery-email.use-cases.js';
 

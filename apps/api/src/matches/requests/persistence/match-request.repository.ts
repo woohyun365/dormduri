@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { isSeasonProfileComplete } from '@repo/profile-contract';
 import { Prisma } from '@repo/database/client';
 import { lifestyleColumnSelect } from '../../../season-participants/lifestyle/lifestyle-persistence.mapper.js';
-import { formatKstDate } from '../../../platform/time/kst-date.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 import { parseLifestyleOrNull } from '../../../public-profiles/contracts/public-profile.presenter.js';
 import { matchesErrors } from '../../errors/matches.errors.js';
 import { hasActiveBlockBetweenUsers } from './match-request-block-relation.js';
@@ -32,7 +32,7 @@ import {
 import {
   memberStateRelationSelect,
   memberWithdrawnAt,
-} from '../../../members/relations/member-relation.fragments.js';
+} from '#user/members/relations/member-relation.fragments.js';
 
 const matchRequestCreationParticipantSelect = {
   id: true,

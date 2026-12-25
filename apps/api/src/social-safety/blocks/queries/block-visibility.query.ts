@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../platform/database/prisma.service.js';
-import type { BlockVisibilityReaderPort } from '../../../public-profiles/ports/block-visibility-reader.port.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import type { BlockVisibilityReaderPort } from '#matching/public-profiles/ports/block-visibility-reader.port.js';
 
 @Injectable()
 export class BlockVisibilityQuery implements BlockVisibilityReaderPort {

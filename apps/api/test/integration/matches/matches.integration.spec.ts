@@ -1,21 +1,21 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { MatchesService } from '../../../src/matches/application/matches.service.js';
-import { matchesErrors } from '../../../src/matches/errors/matches.errors.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
+import { MatchesService } from '#matching/matches/application/matches.service.js';
+import { matchesErrors } from '#matching/matches/errors/matches.errors.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
+} from '#api-test/integration/_support/integration-db.js';
 import {
   toCompleteLifestyleColumnData,
   DEFAULT_LIFESTYLE,
-} from '../_support/fixtures/lifestyle-profile.fixture.js';
-import { authContext } from '../_support/fixtures/auth-context.fixture.js';
-import { seedActiveMatchFixture } from '../_support/fixtures/matches.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
-import { expectLifecycleMetadataToExcludeSensitiveKeys } from '../_support/active-match-lifecycle-event-assertions.js';
+} from '#api-test/integration/_support/fixtures/lifestyle-profile.fixture.js';
+import { authContext } from '#api-test/integration/_support/fixtures/auth-context.fixture.js';
+import { seedActiveMatchFixture } from '#api-test/integration/_support/fixtures/matches.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
+import { expectLifecycleMetadataToExcludeSensitiveKeys } from '#api-test/integration/_support/active-match-lifecycle-event-assertions.js';
 
 describe('MatchesService integration', () => {
   let prisma: PrismaService;

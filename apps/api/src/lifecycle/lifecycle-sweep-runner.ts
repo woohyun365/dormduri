@@ -1,5 +1,5 @@
 import type { Logger } from '@nestjs/common';
-import type { PrismaService } from '../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import type { LifecycleSweepTaskPort } from './lifecycle-sweep-task.port.js';
 import type { LifecycleSweepResult, LifecycleSweepTaskResults } from './lifecycle-sweep.types.js';
 import { createSweepTaskRunner, type SweepRunOptions } from './sweep-task-runner.js';

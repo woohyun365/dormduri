@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { isSeasonProfileComplete } from '@repo/profile-contract';
 import { Prisma } from '@repo/database/client';
 import type { CurrentSeasonContext } from '../../../seasons/ports/season-context.port.js';
-import { formatKstDate } from '../../../platform/time/kst-date.js';
+import { formatKstDate } from '#platform/time/kst-date.js';
 import { parseLifestyleOrNull } from '../../../public-profiles/contracts/public-profile.presenter.js';
 import {
   activeMatchSummarySelect,
@@ -22,7 +22,7 @@ import {
   resolveMatchRequestAcceptancePrecondition,
   type MatchRequestAcceptanceParticipantPolicyInput,
 } from '../policies/match-request-acceptance.policy.js';
-import { memberWithdrawnAt } from '../../../members/relations/member-relation.fragments.js';
+import { memberWithdrawnAt } from '#user/members/relations/member-relation.fragments.js';
 
 export type AcceptableMatchRequestLoadResult =
   | {

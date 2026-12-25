@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { OpenAppealHoldSourceRegistry } from '../../account-lifecycle/ports/account-deletion-hold-source.port.js';
+import { OpenAppealHoldSourceRegistry } from '#user/account-lifecycle/ports/account-deletion-hold-source.port.js';
 import { OpenAppealHoldSourceRegistration } from './open-appeal-hold-source.registration.js';
 
 const SINCE = new Date('2023-05-25T00:00:00.000Z');

@@ -1,4 +1,4 @@
-import type { ManagedPrismaClient } from '../../platform/database/prisma.service.js';
+import type { ManagedPrismaClient } from '#platform/database/prisma.service.js';
 
 export type RetentionMetricName =
   | 'retention.archive.jobs.due'

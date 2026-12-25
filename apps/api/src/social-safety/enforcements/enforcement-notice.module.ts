@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { NotificationsModule } from '../../notifications/notifications.module.js';
-import { PrismaModule } from '../../platform/database/prisma.module.js';
-import { ProfileSafetyPortsModule } from '../../profiles/ports/profile-safety-ports.module.js';
+import { NotificationsModule } from '#engagement/notifications/notifications.module.js';
+import { PrismaModule } from '#platform/database/prisma.module.js';
+import { ProfileSafetyPortsModule } from '#user/profiles/ports/profile-safety-ports.module.js';
 import { MemberAppealQuery } from '../queries/member-appeal.query.js';
 import { RecordSeasonQuery } from '../queries/record-season.query.js';
 import { EnforcementNoticeService } from './application/enforcement-notice.service.js';

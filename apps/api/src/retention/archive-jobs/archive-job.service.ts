@@ -1,4 +1,4 @@
-import type { PrismaService } from '../../platform/database/prisma.service.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
 import {
   activateThreadRetentionJobsForArchivedThreads,
   retryDueArchiveJobs,

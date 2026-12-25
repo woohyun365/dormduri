@@ -4,7 +4,7 @@ import { writeNotification } from '@repo/notifications-data-access';
 import {
   REALTIME_LISTEN_PORT,
   type RealtimeListenPort,
-} from '../../realtime/listen/realtime-listen.port.js';
+} from '#platform/realtime/listen/realtime-listen.port.js';
 import type {
   NotificationWriteInput,
   NotificationWriteResult,

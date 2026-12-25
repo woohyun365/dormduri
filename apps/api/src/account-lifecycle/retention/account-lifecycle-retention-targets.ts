@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { RetentionTargetHandlerRegistry } from '../../retention/composition/retention-target-handler.registry.js';
+import { RetentionTargetHandlerRegistry } from '#compliance/retention/composition/retention-target-handler.registry.js';
 import { archiveAuthSecurityRecordJob } from './auth-security-record-archive.handler.js';
 
 // Account withdrawal's retention target: the member's sessions and security events. auth owns those tables but sits

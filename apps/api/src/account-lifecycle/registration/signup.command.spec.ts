@@ -3,9 +3,9 @@ import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js
 import { LegalDocumentKind } from '@repo/legal-contract';
 import { parseDisplayIdentityNickname } from '@repo/account-contract';
 import { DisplayIdentityNicknamePolicyError } from '../../profiles/identity/display/display-identity-nickname-policy.service.js';
-import { SerializableTransactionRetryExhaustedError } from '../../platform/database/serializable-transaction-retry.js';
+import { SerializableTransactionRetryExhaustedError } from '#platform/database/serializable-transaction-retry.js';
 import { signup } from './signup.command.js';
-import { publishedLegalVersionRows } from '../../legal/test-support/published-legal-version-rows.js';
+import { publishedLegalVersionRows } from '#compliance/legal/test-support/published-legal-version-rows.js';
 
 // Stands in for auth's password hash capacity rejection; the signup command reads it only through the
 // auth hash port (AuthPasswordHasher maps the real error, covered by its own spec).

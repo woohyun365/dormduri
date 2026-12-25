@@ -5,17 +5,17 @@ import { parseRetainedAuthSecurityRecordPayload } from '@repo/retention-data-acc
 import {
   DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
   DEFAULT_AUTH_PERSISTENCE_HMAC_SECRET,
-} from '../../../src/auth/config/auth.config.js';
+} from '#user/auth/config/auth.config.js';
 import { hashAuthPersistenceDimension } from '@repo/account-data-access';
-import { archiveAuthSecurityRecordJob } from '../../../src/account-lifecycle/retention/auth-security-record-archive.handler.js';
-import { RetentionWorkerPrismaService } from '../../../src/platform/database/prisma.service.js';
-import { archiveJobWorkItemSelect } from '../../../src/retention/archive-jobs/archive-job.types.js';
-import { createEnvRetentionVaultSealKeyring } from '../../../src/retention/config/retention-keys.js';
+import { archiveAuthSecurityRecordJob } from '#user/account-lifecycle/retention/auth-security-record-archive.handler.js';
+import { RetentionWorkerPrismaService } from '#platform/database/prisma.service.js';
+import { archiveJobWorkItemSelect } from '#compliance/retention/archive-jobs/archive-job.types.js';
+import { createEnvRetentionVaultSealKeyring } from '#compliance/retention/config/retention-keys.js';
 import {
   accountLifecycleRetentionOpenKeyring,
   useAccountLifecycleIntegrationFixture,
-} from '../_support/account-lifecycle.fixture.js';
-import { openRetainedVaultObjectForTest } from '../_support/retention-test-keys.js';
+} from '#api-test/integration/_support/account-lifecycle.fixture.js';
+import { openRetainedVaultObjectForTest } from '#api-test/integration/_support/retention-test-keys.js';
 
 const HOUR_MS = 60 * 60 * 1_000;
 const DAY_MS = 24 * HOUR_MS;

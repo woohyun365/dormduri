@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readSentrySettings } from '../../../src/platform/observability/sentry/sentry-settings.js';
+import { readSentrySettings } from '#platform/observability/sentry/sentry-settings.js';
 
 const DSN = 'https://public@o1234.ingest.example.invalid/1';
 

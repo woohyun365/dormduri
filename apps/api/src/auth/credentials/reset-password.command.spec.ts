@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { accountRowsFrom } from '../../accounts/test-support/account-row.mock.js';
 import { hash as argonHash } from '@node-rs/argon2';
-import { SerializableTransactionRetryExhaustedError } from '../../platform/database/serializable-transaction-retry.js';
+import { SerializableTransactionRetryExhaustedError } from '#platform/database/serializable-transaction-retry.js';
 import { resetPassword } from './reset-password.command.js';
 
 const hashPasswordForTest = (password: string) =>

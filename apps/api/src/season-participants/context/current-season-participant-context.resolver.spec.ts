@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { toAccountRow } from '../../members/test-support/member-account-row.mock.js';
+import { toAccountRow } from '#user/members/test-support/member-account-row.mock.js';
 import { CurrentSeasonParticipantContextResolver } from './current-season-participant-context.resolver.js';
 
 describe('CurrentSeasonParticipantContextResolver', () => {

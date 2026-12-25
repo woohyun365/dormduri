@@ -4,6 +4,8 @@
     /* ESM(Node 20 fixed semantics) */
     "module": "node20",
     "resolvePackageJsonExports": true,
+    /* package.json imports: read src, not the built dist */
+    "customConditions": ["dormduri-source"],
 
     /* Nest(데코레이터) */
     "emitDecoratorMetadata": true,

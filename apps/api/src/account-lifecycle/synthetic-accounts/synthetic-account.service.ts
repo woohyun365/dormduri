@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AccountSessionEndSignal } from '../../auth/sessions/account-session-end-signal.js';
-import { PrismaService } from '../../platform/database/prisma.service.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
 import { DisplayIdentityNicknamePolicyService } from '../../profiles/identity/display/display-identity-nickname-policy.service.js';
 import {
   createSyntheticAccount,

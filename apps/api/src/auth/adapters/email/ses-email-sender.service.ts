@@ -1,7 +1,7 @@
 import type { SendEmailCommandInput } from '@aws-sdk/client-sesv2';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import emailConfig from '../../../platform/mail/email.config.js';
+import emailConfig from '#platform/mail/email.config.js';
 import {
   buildSesMailInput,
   resolveSesEmailConfig,
@@ -10,7 +10,7 @@ import {
   type RenderedMail,
   type ResolvedSesEmailConfig,
   type SesEmailClient,
-} from '../../../platform/mail/ses-mail-transport.js';
+} from '#platform/mail/ses-mail-transport.js';
 import { legalRevisionNoticeMailInput } from '../../mail/auth-mail-legal-notice.js';
 import { renderAuthMail } from '../../mail/auth-mail-render.js';
 import type {

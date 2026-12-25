@@ -1,46 +1,46 @@
 import { RequestMethod } from '@nestjs/common';
-import { AuthController } from '../../../src/auth/auth.controller.js';
-import { AuthJourneyController } from '../../../src/auth/journey/auth-journey.controller.js';
-import { AuthRealtimeTicketController } from '../../../src/auth/realtime-tickets/auth-realtime-ticket.controller.js';
-import { RealtimeConnectionFailureController } from '../../../src/auth/realtime-tickets/realtime-connection-failure.controller.js';
-import { AuthRecoveryEmailController } from '../../../src/auth/recovery-email/recovery-email.controller.js';
-import { AUTH_CAPABILITIES } from '../../../src/platform/security/access/auth-capability.js';
+import { AuthController } from '#user/auth/auth.controller.js';
+import { AuthJourneyController } from '#user/auth/journey/auth-journey.controller.js';
+import { AuthRealtimeTicketController } from '#user/auth/realtime-tickets/auth-realtime-ticket.controller.js';
+import { RealtimeConnectionFailureController } from '#user/auth/realtime-tickets/realtime-connection-failure.controller.js';
+import { AuthRecoveryEmailController } from '#user/auth/recovery-email/recovery-email.controller.js';
+import { AUTH_CAPABILITIES } from '#platform/security/access/auth-capability.js';
 import {
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
   AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
-} from '../../../src/platform/security/access/auth-access.decorator.js';
-import { ChatController } from '../../../src/chat/chat.controller.js';
-import { BlockController } from '../../../src/social-safety/blocks/block.controller.js';
-import { SafetyRecordController } from '../../../src/social-safety/records/safety-record.controller.js';
-import { ReportController } from '../../../src/social-safety/reports/report.controller.js';
-import { BookmarkController } from '../../../src/bookmarks/bookmark.controller.js';
-import { EnforcementNoticeController } from '../../../src/social-safety/enforcements/enforcement-notice.controller.js';
-import { DormitoriesController } from '../../../src/dormitories/dormitories.controller.js';
-import { HealthController } from '../../../src/health/health.controller.js';
-import { MetricsController } from '../../../src/platform/observability/metrics/metrics.controller.js';
-import { HomeDashboardController } from '../../../src/home-dashboard/home-dashboard.controller.js';
-import { LegalConsentController } from '../../../src/legal/legal-consent.controller.js';
-import { LegalController } from '../../../src/legal/legal.controller.js';
-import { MatchesController } from '../../../src/matches/matches.controller.js';
-import { NotificationsController } from '../../../src/notifications/notifications.controller.js';
-import { NoticesController } from '../../../src/notices/notices.controller.js';
-import { SupportController } from '../../../src/support/support.controller.js';
-import { ProfilesController } from '../../../src/public-profiles/profiles.controller.js';
-import { RoommateSearchController } from '../../../src/roommate-search/roommate-search.controller.js';
-import { SeasonsController } from '../../../src/seasons/seasons.controller.js';
+} from '#platform/security/access/auth-access.decorator.js';
+import { ChatController } from '#matching/chat/chat.controller.js';
+import { BlockController } from '#safety/blocks/block.controller.js';
+import { SafetyRecordController } from '#safety/records/safety-record.controller.js';
+import { ReportController } from '#safety/reports/report.controller.js';
+import { BookmarkController } from '#matching/bookmarks/bookmark.controller.js';
+import { EnforcementNoticeController } from '#safety/enforcements/enforcement-notice.controller.js';
+import { DormitoriesController } from '#matching/dormitories/dormitories.controller.js';
+import { HealthController } from '#platform/health/health.controller.js';
+import { MetricsController } from '#platform/observability/metrics/metrics.controller.js';
+import { HomeDashboardController } from '#matching/home/home-dashboard.controller.js';
+import { LegalConsentController } from '#compliance/legal/legal-consent.controller.js';
+import { LegalController } from '#compliance/legal/legal.controller.js';
+import { MatchesController } from '#matching/matches/matches.controller.js';
+import { NotificationsController } from '#engagement/notifications/notifications.controller.js';
+import { NoticesController } from '#engagement/notices/notices.controller.js';
+import { SupportController } from '#engagement/support/support.controller.js';
+import { ProfilesController } from '#matching/public-profiles/profiles.controller.js';
+import { RoommateSearchController } from '#matching/roommate-search/roommate-search.controller.js';
+import { SeasonsController } from '#matching/seasons/seasons.controller.js';
 import {
   CurrentSeasonParticipationController,
   CurrentSeasonProfileController,
   PreviousSeasonProfileController,
   SeasonProfileHistoryController,
-} from '../../../src/season-participants/current-season-participation.controller.js';
-import { AccountDeletionController } from '../../../src/account-lifecycle/account-deletion/account-deletion.controller.js';
-import { RegistrationController } from '../../../src/account-lifecycle/registration/registration.controller.js';
-import { CurrentUserController } from '../../../src/profiles/current-user/current-user.controller.js';
-import { CurrentUserNicknameCheckController } from '../../../src/profiles/current-user/current-user-nickname-check.controller.js';
+} from '#matching/season-participants/current-season-participation.controller.js';
+import { AccountDeletionController } from '#user/account-lifecycle/account-deletion/account-deletion.controller.js';
+import { RegistrationController } from '#user/account-lifecycle/registration/registration.controller.js';
+import { CurrentUserController } from '#user/profiles/current-user/current-user.controller.js';
+import { CurrentUserNicknameCheckController } from '#user/profiles/current-user/current-user-nickname-check.controller.js';
 
 export type AccessMode = 'public' | 'optional' | 'protected';
 

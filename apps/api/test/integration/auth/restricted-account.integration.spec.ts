@@ -5,13 +5,13 @@ import {
 } from '@repo/account-contract';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CurrentSessionQuery } from '../../../src/auth/sessions/current-session.query.js';
-import { PrometheusRegistryService } from '../../../src/platform/observability/metrics/prometheus-registry.service.js';
+import { CurrentSessionQuery } from '#user/auth/sessions/current-session.query.js';
+import { PrometheusRegistryService } from '#platform/observability/metrics/prometheus-registry.service.js';
 import {
   expectedRoutes,
   restrictedAccountAllowedRoutes,
 } from '../../architecture/security/auth-access-route-matrix.fixture.js';
-import { useIntegrationTestSuite } from '../_support/integration-suite.js';
+import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createAuthHttpBoundary } from './auth-http-boundary.fixture.js';
 import { createSessionHttp, SESSION_PASSWORD, type SignedIn } from './session-http.fixture.js';
 

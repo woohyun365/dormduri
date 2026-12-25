@@ -1,23 +1,23 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { resolveIntegrationCaseOwners } from '../_support/integration-case-owners.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { ProfilesService } from '../../../src/public-profiles/application/profiles.service.js';
-import { RoommateSearchService } from '../../../src/roommate-search/application/roommate-search.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
-import { expectPrismaQueryBudget } from '../_support/integration-query-budget.js';
+import { resolveIntegrationCaseOwners } from '#api-test/integration/_support/integration-case-owners.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { ProfilesService } from '#matching/public-profiles/application/profiles.service.js';
+import { RoommateSearchService } from '#matching/roommate-search/application/roommate-search.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
+import { expectPrismaQueryBudget } from '#api-test/integration/_support/integration-query-budget.js';
 import {
   createIntegrationDatabaseSandbox,
   truncateIntegrationSchema,
-} from '../_support/integration-db.js';
+} from '#api-test/integration/_support/integration-db.js';
 import {
   toCompleteLifestyleColumnData,
   DEFAULT_LIFESTYLE,
-} from '../_support/fixtures/lifestyle-profile.fixture.js';
-import { authContext } from '../_support/fixtures/auth-context.fixture.js';
-import { seedActiveMatchFixture } from '../_support/fixtures/matches.fixture.js';
-import { seedBaseSeasonFixtures } from '../_support/fixtures/reference-data.fixture.js';
-import { seedRegisteredAssignedParticipant } from '../_support/fixtures/participants.fixture.js';
+} from '#api-test/integration/_support/fixtures/lifestyle-profile.fixture.js';
+import { authContext } from '#api-test/integration/_support/fixtures/auth-context.fixture.js';
+import { seedActiveMatchFixture } from '#api-test/integration/_support/fixtures/matches.fixture.js';
+import { seedBaseSeasonFixtures } from '#api-test/integration/_support/fixtures/reference-data.fixture.js';
+import { seedRegisteredAssignedParticipant } from '#api-test/integration/_support/fixtures/participants.fixture.js';
 
 export type RoommateSearchCaseOwner = 'scope-manifest' | 'exposure' | 'filters' | 'pagination';
 

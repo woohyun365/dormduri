@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigType } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
-import { PrismaModule } from '../platform/database/prisma.module.js';
-import { BackgroundJobsModule } from '../background-jobs/background-jobs.module.js';
-import { RealtimeModule } from '../realtime/realtime.module.js';
-import { ReconsentCompletionPortModule } from '../legal/ports/reconsent-completion-port.module.js';
+import { DomainMetricDefinitionsModule } from '#platform/observability/metrics/domain-metric-definitions.module.js';
+import { PrismaModule } from '#platform/database/prisma.module.js';
+import { BackgroundJobsModule } from '#platform/background-jobs/background-jobs.module.js';
+import { RealtimeModule } from '#platform/realtime/realtime.module.js';
+import { ReconsentCompletionPortModule } from '#compliance/legal/ports/reconsent-completion-port.module.js';
 import authConfig from './config/auth.config.js';
 import { AuthController } from './auth.controller.js';
 import { AuthJourneyController } from './journey/auth-journey.controller.js';
