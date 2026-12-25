@@ -230,6 +230,12 @@ describe('실시간 값의 표', () => {
     expect(line(text, '두 API의 DB 연결')).toContain('예산을 넘음');
   });
 
+  it('내 문의 목록이 빈 목록을 읽은 값임을 적는다', () => {
+    expect(renderReport(reportOf(input('journey-237')))).toContain(
+      '문의가 없는 회원이다. 내 문의 목록은 빈 목록을 읽은 값이다.',
+    );
+  });
+
   it('섞음이 재지 않는 것을 함께 적는다', () => {
     const text = renderReport(reportOf(input('journey-237')));
     expect(text).toContain('사용자 요청이 만드는 몫은 들어 있지 않다');
