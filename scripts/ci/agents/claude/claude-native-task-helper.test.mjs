@@ -443,6 +443,64 @@ test('runner evidence has a fixed record format bound to the current round snaps
   ]);
 });
 
+// OSS-RL P8 8c, registry S229: the refusal names the missing and the unknown fields first, then the records they are in.
+test('a runner evidence record refusal names the fields that are missing or unknown (S229)', (t) => {
+  const r = settledSubject(t);
+  const { snapshotDigest } = buildClaudeNativeReview(
+    { subjectTaskId: r.subject.taskId },
+    { root: r.root },
+  );
+  const [record] = runnerEvidence(snapshotDigest).records;
+  const without = (...fields) =>
+    Object.fromEntries(Object.entries(record).filter(([key]) => !fields.includes(key)));
+  const message = (evidence) => {
+    try {
+      buildClaudeNativeReview(
+        {
+          subjectTaskId: r.subject.taskId,
+          runnerEvidence: evidence,
+          selectionBasisRef: 'plan:helper-test/review',
+          reviewerModel: 'claude-opus-4-6',
+          reviewRound: 1,
+        },
+        { root: r.root },
+      );
+    } catch (error) {
+      return error.message;
+    }
+    return 'accepted';
+  };
+  assert.match(
+    message({ runner: 'parent', records: [without('sourceDigest')] }),
+    /^invalid runner evidence: runner evidence record fields missing: sourceDigest \(records\[0\]\)/u,
+    'S229: the missing field',
+  );
+  assert.match(
+    message({ runner: 'parent', records: [{ ...record, rationale: 'fine' }] }),
+    /^invalid runner evidence: runner evidence record fields unknown: rationale \(records\[0\]\)/u,
+    'S229: the unknown field',
+  );
+  // The names of every record's fields come before the records and before any other issue.
+  const several = message({
+    runner: 'not an id',
+    records: [
+      without('sourceDigest'),
+      { ...without('exit', 'sourceDigest'), rationale: 'x' },
+      record,
+    ],
+  });
+  assert.match(
+    several,
+    /^invalid runner evidence: runner evidence record fields missing: sourceDigest, exit; unknown: rationale \(records\[0\], records\[1\]\);/u,
+    'S229: names first',
+  );
+  assert.match(several, /runner identifier required/u);
+  // A record that is no object lacks every field; the names still come within the line review-run prints.
+  const many = message({ runner: 'parent', records: Array.from({ length: 40 }, () => null) });
+  for (const field of Object.keys(record))
+    assert.ok(many.slice(0, 240).includes(field), `S229: ${field}: ${many.slice(0, 240)}`);
+});
+
 function settledExplorer(t, text) {
   const r = repo(t);
   const subject = prepareClaudeNativeTask(explorerSpec(r), { root: r.root });
@@ -4700,6 +4758,7 @@ test('the registry refuses a result copied from a runner file that changed after
 const COMPLETENESS_WARNINGS = [
   'acceptance-not-in-requirement-sections',
   'lifecycle-draft-verification-missing',
+  'lifecycle-draft-verification-placeholder',
   'layout-owner-not-in-read-paths',
   'policy-history-rule-not-in-read-paths',
 ];
@@ -4753,6 +4812,96 @@ test('review warns once for each incomplete input and still builds the review (R
     const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
     assert.equal(typeof reviewer.taskId, 'string');
   }
+});
+
+// OSS-RL P8 8c, registry S205 (가): the .claude root names .gitignore as its rule owner because that file lists its
+// tracked files. It holds no layout rule a reviewer of a skill reads, so a skill change warns about nothing.
+test('a changed skill file does not ask for .gitignore as a layout owner (R8c-3)', (t) => {
+  const r = warningRepo(t);
+  const path = '.claude/skills/sample/SKILL.md';
+  mkdirSync(join(r.root, path, '..'), { recursive: true });
+  writeFileSync(join(r.root, path), '# Sample skill\n');
+  const review = parentReview(r, { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', path] });
+  assert.deepEqual(
+    completenessWarnings(review),
+    [],
+    `R8c-3 (가): ${(review.warnings ?? []).join(' | ')}`,
+  );
+  // The same subject still warns about a root whose rule owner is a guide.
+  const both = parentReview(r, {
+    ...SMALL_PARENT_SUBJECT,
+    paths: ['sample.txt', path, 'docs/product/prd.md'],
+  });
+  assert.deepEqual(completenessWarnings(both), ['layout-owner-not-in-read-paths']);
+});
+
+// OSS-RL P8 8c, registry S230: the forms the drafts of earlier reviews left in the verification section.
+const PLACEHOLDER_DRAFT = [
+  '## Lifecycle',
+  '',
+  '- 변경 등급: `feature`',
+  '- 등급 근거: <!-- 한 줄 -->',
+  '',
+  '## Verification',
+  '',
+  '- Targeted: (runner 1회차 기록 뒤 채움)',
+  '- Repository policy: <!-- 수치 -->',
+  '- Scope check: `<!-- marker -->` 검사 통과',
+  '  - runner 뒤 채운다',
+  '- Review evidence: (리뷰 뒤 채움)',
+  '  - <!-- 2회차 -->',
+  '- Finding disposition: 리뷰 뒤 채움',
+  '- Not tested: 해당 없음',
+  '',
+  '## UI Evidence',
+  '',
+  '<!-- 해당 없음 가능 -->',
+  '',
+].join('\n');
+test('review warns about a placeholder left in the draft verification section (S230)', (t) => {
+  const r = warningRepo(t);
+  const warned = (text) => {
+    writeFileSync(join(r.root, 'docs/pr-full.md'), text);
+    // The status call, without runner evidence, is what the Parent runs before it registers.
+    return (
+      buildClaudeNativeReview(
+        { parentSubject: { ...SMALL_PARENT_SUBJECT, lifecycleDraft: 'docs/pr-full.md' } },
+        { root: r.root },
+      ).warnings ?? []
+    );
+  };
+  const [warning, ...rest] = warned(PLACEHOLDER_DRAFT);
+  assert.match(
+    warning ?? 'no warning',
+    /^lifecycle-draft-verification-placeholder: docs\/pr-full\.md .*Targeted, Repository policy, Scope check/u,
+    'S230: placeholder',
+  );
+  assert.deepEqual(rest, []);
+  // The two lines the review itself fills in may wait for it, and inline code is no placeholder.
+  assert.deepEqual(
+    warned(
+      PLACEHOLDER_DRAFT.replace('(runner 1회차 기록 뒤 채움)', '3 통과')
+        .replace('<!-- 수치 -->', '통과')
+        .replace('runner 뒤 채운다', '끝'),
+    ),
+    [],
+  );
+  // A comment over several lines is one, and a line outside a list item is named by its place.
+  const several = [
+    '## Lifecycle',
+    '',
+    '- 변경 등급: `feature`',
+    '',
+    '## Verification',
+    '',
+    '수치는 채울 것',
+    '',
+    '- Targeted: ok <!-- 뒤',
+    '수치 -->',
+    '- Not tested: 없음',
+    '',
+  ].join('\n');
+  assert.match(warned(several)[0] ?? 'no warning', /\(line 3 of the section, Targeted\)/u);
 });
 
 test('a policy file with a layout root of its own still warns about the policy history rule', (t) => {
@@ -5512,6 +5661,171 @@ test('review-run hands a plan reviewer its plan check outputs as read paths and 
   );
   assert.ok(!plainSpec.prompt.includes('Plan checks'), 'no plan checks line without --plan-*');
   assert.ok(!existsSync(join(plain.r.root, without.out, 'checks/plan-shape-check.log')));
+});
+
+// OSS-RL P8 8c, registry S205 (나)·(다): a staging of three plans. a.md and b.md revise an original; c.md is new, so the
+// manifest has no row and no original for it.
+const STAGED = (name) => `${PLAN_STAGE}/plan-drafts/${PLANS}/${name}.md`;
+function stagingFixture(t, { fresh = false } = {}) {
+  const fixture = planFixture(t, 'A sentence added to the scope.');
+  const put = (name, text) => {
+    for (const base of ['plan-drafts', 'review/promote-view'])
+      writeFileSync(join(fixture.r.root, PLAN_STAGE, base, `${PLANS}/${name}.md`), text);
+  };
+  const original = readFileSync(join(fixture.r.root, PLANS, 'b.md'), 'utf8');
+  put('b', `${original}\nmore\n`);
+  const manifest = join(fixture.r.root, PLAN_STAGE, 'plan-drafts/SOURCE-MANIFEST.tsv');
+  const digest = createHash('sha256').update(original).digest('hex');
+  writeFileSync(
+    manifest,
+    `${readFileSync(manifest, 'utf8')}${digest}\t${PLANS}/b.md\t${PLANS}/b.md\n`,
+  );
+  if (fresh) put('c', '# Plan C\n\n- Plan ID: plan-c\n\n## 1. Body\n\nthe new plan\n');
+  return fixture;
+}
+const gradeArgs = (grade) => ['--plan-grade', grade, ...PLAN_ARGS.slice(2)];
+const budgetOf = (r, out) =>
+  JSON.parse(readFileSync(join(r.root, out, 'budget-check.json'), 'utf8'));
+const inputCopies = (r, record) => {
+  const spec = JSON.parse(readFileSync(join(r.root, record.reviewers[0].specFile), 'utf8'));
+  return { spec, copies: spec.readScope.find((path) => path.endsWith('.inputs')) };
+};
+
+test('review-run takes a grade for each staged plan and diffs the P2 plans alone (R8c-3)', (t) => {
+  const { r, run } = stagingFixture(t);
+  const table = `${PLANS}/a.md=P2,${PLANS}/b.md=P3`;
+  const checkedOut = `${RUN_DIR}/r1-mixed-budget`;
+  const checked = run(1, [...gradeArgs(table), '--budget-check'], SMALL_PARENT_SUBJECT, checkedOut);
+  assert.equal(checked.result.status, 0, `R8c-3 (나) budget: ${checked.result.stdout}`);
+  assert.deepEqual(budgetOf(r, checkedOut).planScopeDiffs, [`${checkedOut}/a.scope.diff`]);
+  const { result, out, record } = run(1, gradeArgs(table));
+  assert.equal(result.status, 0, `R8c-3 (나): ${result.stdout}${result.stderr}`);
+  assert.deepEqual(record.planScopeDiffs, [`${out}/a.scope.diff`]);
+  assert.deepEqual(
+    readdirSync(join(r.root, out)).filter((name) => name.endsWith('.scope.diff')),
+    ['a.scope.diff'],
+  );
+  assert.deepEqual(record.planGrades, { [`${PLANS}/a.md`]: 'P2', [`${PLANS}/b.md`]: 'P3' });
+  assert.match(record.reviewerRole.reason, /plan grade P2\+P3,/u);
+  // Each plan is judged at its own grade, in the one log the reviewer reads.
+  const shape = record.checks.filter(({ name }) => name.startsWith('plan-shape-check'));
+  assert.deepEqual(
+    shape.map(({ name, exit, outputPath }) => [name, exit, outputPath]),
+    [['plan-shape-check', 0, `${out}/checks/plan-shape-check.log`]],
+  );
+  const log = readFileSync(join(r.root, shape[0].outputPath), 'utf8');
+  const declared = log.split('\n').filter((line) => /^declared /u.test(line));
+  assert.deepEqual(
+    declared.map((line) => line.split(' ')[1]),
+    ['P2', 'P3'],
+    log,
+  );
+  for (const [name, grade] of [
+    ['a', 'P2'],
+    ['b', 'P3'],
+  ]) {
+    const part = log
+      .split(/(?<=^declared .*\n)/mu)
+      .find((text) => text.includes(`${name}.md: minimum`));
+    assert.match(part, new RegExp(`^declared ${grade} `, 'mu'), name);
+  }
+  // The table that gives every plan one grade is that grade.
+  const same = run(
+    1,
+    gradeArgs(`${PLANS}/b.md=P3,${PLANS}/a.md=P3`),
+    SMALL_PARENT_SUBJECT,
+    `${RUN_DIR}/r1-same`,
+  );
+  assert.equal(same.result.status, 0, same.result.stdout);
+  assert.equal(same.record.planScopeDiffs, undefined);
+  assert.match(same.record.reviewerRole.reason, /plan grade P3,/u);
+});
+
+test('review-run refuses a grade table that does not fit the staged plans (R8c-3)', (t) => {
+  const { r, run } = stagingFixture(t);
+  const a = `${PLANS}/a.md`;
+  const b = `${PLANS}/b.md`;
+  for (const [name, table, reason] of [
+    ['missing', `${a}=P2`, /plan-grade-missing: \.plans\/b\.md/u],
+    ['unknown', `${a}=P2,${b}=P3,${PLANS}/x.md=P3`, /plan-grade-unknown-file: \.plans\/x\.md/u],
+    ['grade', `${a}=P1,${b}=P3`, /plan-grade-invalid: \.plans\/a\.md=P1/u],
+    ['bare', `P2,${b}=P3`, /plan-grade-invalid: P2/u],
+    ['repeated', `${a}=P2,${b}=P3,${a}=P3`, /plan-grade-repeated: \.plans\/a\.md/u],
+  ])
+    for (const budget of [false, true]) {
+      const out = `${RUN_DIR}/r1-${name}-${budget}`;
+      const { result, record } = run(
+        1,
+        [...gradeArgs(table), ...(budget ? ['--budget-check'] : [])],
+        SMALL_PARENT_SUBJECT,
+        out,
+      );
+      assert.equal(result.status, 1, `${name}: ${result.stdout}`);
+      const [line] = oneLine(result);
+      assert.match(
+        line,
+        /^review-run (?:failed|budget-check) refused=/u,
+        `R8c-3 (나) ${name}: ${line}`,
+      );
+      assert.match(line, reason, `R8c-3 (나) ${name}: ${line}`);
+      assert.match((budget ? budgetOf(r, out) : record).error, reason, name);
+    }
+  assert.equal(nativeTaskCount(r), 0);
+});
+
+test('review-run gives the reviewer a new staged plan, which has no original to diff (S205)', (t) => {
+  const { r, run } = stagingFixture(t, { fresh: true });
+  const checkedOut = `${RUN_DIR}/r1-new-budget`;
+  const checked = run(1, [...PLAN_ARGS, '--budget-check'], SMALL_PARENT_SUBJECT, checkedOut);
+  assert.equal(checked.result.status, 0, checked.result.stdout);
+  assert.deepEqual(budgetOf(r, checkedOut).planNewFiles, [STAGED('c')], 'S205 (다) budget');
+  const { result, record } = run(1, PLAN_ARGS);
+  assert.equal(result.status, 0, result.stdout);
+  assert.deepEqual(record.planNewFiles, [STAGED('c')], 'S205 (다)');
+  const { spec, copies } = inputCopies(r, record);
+  assert.ok(existsSync(join(r.root, copies, STAGED('c'))), spec.readScope.join(','));
+  // A revised plan is read through its scope diff, not as a whole.
+  assert.ok(!existsSync(join(r.root, copies, STAGED('b'))));
+  assert.ok(spec.prompt.length <= budgetOf(r, checkedOut).reviewers[0].chars);
+  // A subject that names the plan, or a directory above it, already gives it.
+  for (const [name, path] of [
+    ['file', STAGED('c')],
+    ['directory', `${PLAN_STAGE}/plan-drafts/${PLANS}`],
+  ]) {
+    const given = run(
+      1,
+      PLAN_ARGS,
+      { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', path] },
+      `${RUN_DIR}/r1-given-${name}`,
+    );
+    assert.equal(given.result.status, 0, given.result.stdout);
+    assert.equal(given.record.planNewFiles, undefined, name);
+  }
+});
+
+// OSS-RL P8 8c, registry S230: a plan unit's work/ copied into the view or the baseline can hold an empty Markdown file,
+// which plan-reference-check does not read.
+test('a failed plan check says in the review-run line why it could not run (S230)', (t) => {
+  const { r, run } = planFixture(t, 'A sentence added to the scope.');
+  for (const base of ['baseline', 'promote-view']) {
+    const file = join(r.root, PLAN_STAGE, 'review', base, PLANS, 'unit/work/empty.md');
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, '');
+  }
+  const { result, record } = run(1, PLAN_ARGS);
+  assert.equal(result.status, 1, result.stdout);
+  const line = oneLine(result)[0];
+  assert.match(line, /^review-run failed checks=\S*plan-reference-check:view/u);
+  for (const base of ['baseline', 'promote-view'])
+    assert.ok(
+      line.includes(`${PLAN_STAGE}/review/${base}/${PLANS}/unit/work/empty.md: empty file`),
+      `S230: ${line}`,
+    );
+  const check = record.checks.find(({ name }) => name === 'plan-reference-check:view');
+  assert.equal(check.exit, 2);
+  assert.match(check.reason, /unit\/work\/empty\.md: empty file$/u);
+  // A check that ran and found something has its findings in its output, not a reason.
+  assert.ok(record.checks.every(({ exit, reason }) => exit > 1 || reason === undefined));
 });
 
 // A later round: review-run compares the tree with the previous round's record and names the scope.
@@ -10894,6 +11208,66 @@ test('review-run --budget-check sizes the prompt by part before the runner and w
   );
   assert.equal(first.status, 0, `P7 RED 5: ${first.stdout}${first.stderr}`.slice(0, 300));
   assert.match(oneLine(first)[0], BUDGET_LINE);
+});
+
+// OSS-RL P8 8c: the registration compares its prompt without the task marker (S226), a placeholder in the draft's
+// verification section is told before the runner (S230), and the refusal line keeps the missing field's name (S229).
+test('the budget check says which prompt it bounds and names a draft placeholder (S226, S230)', (t) => {
+  const f = runFixture(t);
+  const plain = p7Run(f, { args: ['--budget-check'], out: `${RUN_DIR}/r1-plain` });
+  assert.match(plain.budget.guarantee, /without the native task marker/u, 'S226: synthetic');
+  assert.equal(plain.budget.warnings, undefined);
+  const draft = `${RUN_DIR}/pr-body.md`;
+  writeFileSync(join(f.r.root, draft), PLACEHOLDER_DRAFT);
+  const subject = { ...SMALL_PARENT_SUBJECT, lifecycleDraft: draft };
+  const warned = p7Run(f, { subject, args: ['--budget-check'], out: `${RUN_DIR}/r1-warned` });
+  assert.equal(warned.result.status, 0, warned.result.stdout);
+  assert.match(
+    oneLine(warned.result)[0],
+    / warnings=lifecycle-draft-verification-placeholder out=\S+$/u,
+    'S230: budget line',
+  );
+  assert.equal(warned.budget.warnings.length, 1);
+  assert.match(warned.budget.warnings[0], /^lifecycle-draft-verification-placeholder: /u);
+});
+
+test('the review-run line names the missing record field within its length (S229)', (t) => {
+  const { r, run } = runFixture(t);
+  // The evidence the fixture writes for this round, without the digest of every record.
+  const strip = (path) => {
+    const evidence = JSON.parse(readFileSync(path, 'utf8'));
+    for (const record of evidence.records) delete record.sourceDigest;
+    writeFileSync(path, JSON.stringify(evidence));
+  };
+  const first = run(1);
+  assert.equal(first.result.status, 0, first.result.stdout);
+  strip(join(r.root, RUN_DIR, 'r1-evidence.json'));
+  const refused = spawnSync(
+    process.execPath,
+    [
+      cliPath,
+      'review-run',
+      '--parent-subject',
+      `${RUN_DIR}/r1-subject.json`,
+      '--runner-evidence',
+      `${RUN_DIR}/r1-evidence.json`,
+      '--basis',
+      'plan:helper-test/review-run',
+      '--session',
+      r.sessionId,
+      '--round',
+      '1',
+      '--out',
+      `${RUN_DIR}/r1-refused`,
+    ],
+    { cwd: r.root, encoding: 'utf8' },
+  );
+  assert.equal(refused.status, 1, refused.stdout);
+  assert.match(
+    oneLine(refused)[0],
+    /^review-run failed refused="invalid runner evidence: runner evidence record fields missing: sourceDigest /u,
+    'S229: stdout',
+  );
 });
 
 test('a count past 9,999 shows as 9999+ and 9,999 as itself (OSS-RL P7 RED 5)', () => {

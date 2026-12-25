@@ -756,23 +756,25 @@ function validateRunnerEvidence(
   if (evidence.runner === reviewerId) issues.push('the read-only reviewer cannot be the runner');
   if (!Array.isArray(evidence.records) || !evidence.records.length)
     issues.push('at least one runner record is required');
+  // The records whose field set is wrong, and the names of the fields they lack or should not have.
+  const wrongFields = { records: [], missing: new Set(), unknown: new Set() };
   for (const [index, record] of (Array.isArray(evidence.records)
     ? evidence.records
     : []
   ).entries()) {
     const keys = record && typeof record === 'object' ? Object.keys(record) : [];
     const redKeys = keys.filter((key) => RED_RECORD_FIELDS.includes(key));
-    if (
-      !record ||
-      typeof record !== 'object' ||
-      !isDeepStrictEqual(
-        keys.filter((key) => !OPTIONAL_RECORD_FIELDS.includes(key) && key !== CARRIED_FROM).sort(),
-        [...RUNNER_RECORD_FIELDS].sort(),
-      )
-    ) {
-      issues.push(
-        `records[${index}]: runner evidence record fields are ${RUNNER_RECORD_FIELDS.join(', ')}, plus ${RED_RECORD_FIELDS.join(' and ')} together for a RED record, an optional label and an optional ${COVERAGE_DIR}`,
-      );
+    const missing = RUNNER_RECORD_FIELDS.filter((key) => !keys.includes(key));
+    const unknown = keys.filter(
+      (key) =>
+        !RUNNER_RECORD_FIELDS.includes(key) &&
+        !OPTIONAL_RECORD_FIELDS.includes(key) &&
+        key !== CARRIED_FROM,
+    );
+    if (missing.length || unknown.length) {
+      wrongFields.records.push(`records[${index}]`);
+      for (const field of missing) wrongFields.missing.add(field);
+      for (const field of unknown) wrongFields.unknown.add(field);
       continue;
     }
     if (record.label !== undefined && (typeof record.label !== 'string' || !record.label.trim()))
@@ -858,6 +860,16 @@ function validateRunnerEvidence(
         `records[${index}].sourceDigest is not the current subject snapshot ${snapshotDigest}`,
       );
   }
+  // First, and with the names first: the one stdout line of review-run keeps only the start of a refusal.
+  if (wrongFields.records.length)
+    issues.unshift(
+      `runner evidence record fields ${['missing', 'unknown']
+        .filter((kind) => wrongFields[kind].size)
+        .map((kind) => `${kind}: ${[...wrongFields[kind]].join(', ')}`)
+        .join(
+          '; ',
+        )} (${wrongFields.records.join(', ')}); a record has ${RUNNER_RECORD_FIELDS.join(', ')}, plus ${RED_RECORD_FIELDS.join(' and ')} together for a RED record, an optional label and an optional ${COVERAGE_DIR}`,
+    );
   fail('invalid runner evidence', issues);
 }
 
@@ -1382,6 +1394,8 @@ const CARRIED_LINE = /^ {2}\d+\. \[exit [^\]]*\] .* \(carried from [a-z0-9]{8}-[
 // the reason keeps the inputs, so a later rule can be compared with what was dispatched.
 const REVIEWER_ROLE = 'knu_reviewer';
 const PLAN_GRADES = ['P2', 'P3'];
+// The role choice of a staging whose plans have different grades (planGradesOf).
+const MIXED_PLAN_GRADE = PLAN_GRADES.join('+');
 export function selectReviewerRole({ planGrade, round, riskTrigger } = {}) {
   return {
     role: REVIEWER_ROLE,
@@ -1458,6 +1472,27 @@ function writeReviewInputCopies(root, directory, copies) {
 
 // Completeness warnings name a review input that is likely missing. They never refuse a review.
 const VERIFICATION_HEADING = 'Verification';
+// What a draft leaves in the verification section for later: an HTML comment, as the pull request template has them, or
+// a note to fill the line in. The review itself fills the two lines about its own result, so they may still wait.
+const VERIFICATION_PLACEHOLDER = /<!--|채움|채운다|채울 /u;
+const REVIEW_OWN_LINE = /^[-*]\s+(?:Review evidence|Finding disposition)\s*:/u;
+// The list items of a verification section that hold a placeholder, by their label.
+function verificationPlaceholders(verification) {
+  const names = [];
+  let item = null;
+  for (const [index, line] of verification.split('\n').entries()) {
+    const place = `line ${index + 1} of the section`;
+    if (/^[-*]\s/u.test(line))
+      item = {
+        name: /^[-*]\s+([^:`]{1,60}):/u.exec(line)?.[1] ?? place,
+        skipped: REVIEW_OWN_LINE.test(line),
+      };
+    else if (/^\S/u.test(line)) item = null;
+    if (!item?.skipped && VERIFICATION_PLACEHOLDER.test(line.replace(/`[^`]*`/gu, '')))
+      names.push(item?.name ?? place);
+  }
+  return [...new Set(names)];
+}
 // The `## Verification` section of a change-grade draft, as the file has it.
 function verificationExtract(root, draft) {
   let lines;
@@ -1715,6 +1750,11 @@ function completenessWarnings(root, subject, verification, evidence = {}) {
     warnings.push(
       `lifecycle-draft-verification-missing: ${subject.lifecycleDraft} has no ## ${VERIFICATION_HEADING} section with a Not tested line; the reviewer cannot see what was and was not verified`,
     );
+  const placeholders = verificationPlaceholders(verification ?? '');
+  if (placeholders.length)
+    warnings.push(
+      `lifecycle-draft-verification-placeholder: ${subject.lifecycleDraft} still has a placeholder in its ## ${VERIFICATION_HEADING} section (${placeholders.join(', ')}); write what was run before registering, because the reviewer reads the section as it is`,
+    );
   if (subject.settlement !== 'parent-adjudication') return warnings;
   // The changed files a snapshot binds (tracked or untracked, never ignored) under the subject paths.
   const changed = execFileSync(
@@ -1750,7 +1790,9 @@ function completenessWarnings(root, subject, verification, evidence = {}) {
       : roots
           .filter((candidate) => under(file, candidate))
           .sort((a, b) => b.path.length - a.path.length)[0];
-    if (!owner || file === owner.ruleOwner || read(owner.ruleOwner)) continue;
+    // A rule owner that only lists the root's tracked files (.gitignore) holds no layout rule to read.
+    if (!owner || owner.ruleOwner === owner.trackedFilesOwner) continue;
+    if (file === owner.ruleOwner || read(owner.ruleOwner)) continue;
     const name = policy
       ? 'policy-history-rule-not-in-read-paths'
       : 'layout-owner-not-in-read-paths';
@@ -2529,7 +2571,7 @@ export function buildClaudeNativeReview(
     : stopAnalysisGate(root, { round: subject.round, previous: subject.previous, stopAnalysis });
   fail('invalid review request', [
     ...stop.issues,
-    ...(planGrade === undefined || PLAN_GRADES.includes(planGrade)
+    ...(planGrade === undefined || [...PLAN_GRADES, MIXED_PLAN_GRADE].includes(planGrade)
       ? []
       : [`plan-grade-invalid: ${PLAN_GRADES.join(' or ')}`]),
     ...(riskTrigger === undefined ||
@@ -3141,11 +3183,51 @@ const budgetSyntheticOutput = (root) =>
     'review-budget-check',
     'synthetic-runner.log',
   );
+// --plan-grade is one grade for every staged plan, or a table of `<destination>=<grade>` joined by commas that names
+// every staged plan once (registry S205). `declared` is what the role choice keeps, `table` the grade of each plan when
+// a table was given. The grades are read before any check runs, so a table that does not fit the staging runs none.
+function planGradesOf(planGrade, staged) {
+  if (typeof planGrade !== 'string' || !planGrade.includes('=')) {
+    fail('invalid review-run request', [
+      ...(PLAN_GRADES.includes(planGrade)
+        ? []
+        : [`plan-grade-invalid: ${PLAN_GRADES.join(' or ')}`]),
+    ]);
+    return { declared: planGrade, table: null, of: () => planGrade };
+  }
+  const table = {};
+  const issues = [];
+  for (const entry of planGrade.split(',')) {
+    const at = entry.lastIndexOf('=');
+    const destination = entry.slice(0, Math.max(at, 0));
+    const grade = entry.slice(at + 1);
+    if (!destination || !PLAN_GRADES.includes(grade))
+      issues.push(
+        `plan-grade-invalid: ${entry}: a table entry is <destination>=${PLAN_GRADES.join('|')}`,
+      );
+    else if (Object.hasOwn(table, destination)) issues.push(`plan-grade-repeated: ${destination}`);
+    else if (!staged.some((plan) => plan.destination === destination))
+      issues.push(`plan-grade-unknown-file: ${destination} is no staged plan`);
+    else table[destination] = grade;
+  }
+  for (const { destination } of staged)
+    if (!planGrade.split(',').some((entry) => entry.startsWith(`${destination}=`)))
+      issues.push(`plan-grade-missing: ${destination}`);
+  fail('invalid review-run request', issues);
+  const used = PLAN_GRADES.filter((grade) => Object.values(table).includes(grade));
+  return {
+    declared: used.length > 1 ? MIXED_PLAN_GRADE : used[0],
+    table,
+    of: (plan) => table[plan.destination],
+  };
+}
 // A P2 plan is reviewed by its changed sections: the diff of each original and its staged revision, written to the
 // --out directory and added to the subject paths (registration and the budget check alike).
-function writePlanScopeDiffs(root, plans, outPath) {
+function writePlanScopeDiffs(root, plans, outPath, grades) {
   const planScopeDiffs = [];
-  for (const plan of plans.staged.filter((candidate) => candidate.source !== null)) {
+  for (const plan of plans.staged.filter(
+    (candidate) => candidate.source !== null && grades.of(candidate) === 'P2',
+  )) {
     const diff = spawnSync(
       'diff',
       [
@@ -3185,12 +3267,34 @@ const planCheckPaths = (root, outPath, plans) =>
   plans?.staged.length
     ? PLAN_CHECK_OUTPUTS.map((name) => relative(root, join(root, outPath, 'checks', name)))
     : [];
-const withScopeDiffs = (review, planScopeDiffs) =>
-  planScopeDiffs.length
+// A staged plan without an original has no scope diff to read it by: the whole file is read, unless the subject paths
+// hold it already (registry S205).
+const planNewFilesOf = (plans, subjectPaths) =>
+  plans.staged
+    .filter(
+      (plan) =>
+        plan.source === null &&
+        !subjectPaths.some((path) => plan.path === path || plan.path.startsWith(`${path}/`)),
+    )
+    .map((plan) => plan.path);
+// What a plan staging adds to the subject paths, recorded in the run's file under the same names.
+function planInputs(root, review, plans, outPath, grades) {
+  // A subject without a path list is refused where the review is built.
+  if (!plans || !Array.isArray(review.parentSubject?.paths)) return {};
+  const planScopeDiffs = writePlanScopeDiffs(root, plans, outPath, grades);
+  const planNewFiles = planNewFilesOf(plans, review.parentSubject.paths);
+  return {
+    ...(grades.table ? { planGrades: grades.table } : {}),
+    ...(planScopeDiffs.length ? { planScopeDiffs } : {}),
+    ...(planNewFiles.length ? { planNewFiles } : {}),
+  };
+}
+const withPlanInputs = (review, { planScopeDiffs = [], planNewFiles = [] }) =>
+  planScopeDiffs.length || planNewFiles.length
     ? {
         parentSubject: {
           ...review.parentSubject,
-          paths: [...new Set([...review.parentSubject.paths, ...planScopeDiffs])],
+          paths: [...new Set([...review.parentSubject.paths, ...planScopeDiffs, ...planNewFiles])],
         },
       }
     : {};
@@ -3214,7 +3318,7 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
     round > 1 &&
     review.previousResult !== undefined;
   let result;
-  let planScopeDiffs = [];
+  let inputs = {};
   try {
     if (carried.length && !laterParentRound)
       fail('invalid runner evidence', [CARRY_PATH_UNSUPPORTED]);
@@ -3225,7 +3329,8 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
         : Object.fromEntries(
             plans.staged.map((plan) => [plan.path, workingFileDigest(root, plan.path)]),
           );
-    planScopeDiffs = plans && planGrade === 'P2' ? writePlanScopeDiffs(root, plans, outPath) : [];
+    const grades = plans && planGradesOf(planGrade, plans.staged);
+    inputs = planInputs(root, review, plans, outPath, grades);
     let deltaScope;
     if (laterParentRound) {
       const read = previousRound(root, review.previousResult);
@@ -3242,10 +3347,10 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
     result = buildClaudeNativeReview(
       {
         ...review,
-        ...withScopeDiffs(review, planScopeDiffs),
+        ...withPlanInputs(review, inputs),
         ...(deltaScope ? { deltaScope } : {}),
         ...(carried.length ? { carry: { outPath } } : {}),
-        planGrade,
+        planGrade: grades?.declared,
         riskTrigger,
         planFiles,
         planChecks: planCheckPaths(root, outPath, plans),
@@ -3263,6 +3368,10 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
   }
   const { budget } = result;
   const largest = budget.reviewers.reduce((a, b) => (b.chars > a.chars ? b : a));
+  // The warnings of the request, told before the runner runs. Those about the runner evidence are left out: here it is
+  // synthetic or an earlier round's.
+  const warnings = (result.warnings ?? []).filter((warning) => !warning.startsWith('evidence-'));
+  const warned = [...new Set(warnings.map((warning) => warning.split(':')[0]))];
   write({
     ok: budget.fits,
     round,
@@ -3270,15 +3379,18 @@ function budgetReviewRun(root, review, { outPath, riskTrigger, planGrade, planDr
     limit: budget.limit,
     reviewers: budget.reviewers,
     evidence: given === undefined ? 'synthetic' : 'given-and-synthetic',
-    ...(planScopeDiffs.length ? { planScopeDiffs } : {}),
-    guarantee:
+    ...inputs,
+    ...(warnings.length ? { warnings } : {}),
+    // The limit and both sizes are of the prompt without the native task marker line registration appends to it.
+    guarantee: `${
       given === undefined
         ? 'registration of this round builds no longer a prompt, unless the round carries records: give them with --runner-evidence'
-        : `registration with these ${budget.carriedRecords} carried record(s) builds no longer a prompt`,
+        : `registration with these ${budget.carriedRecords} carried record(s) builds no longer a prompt`
+    }; sizes are without the native task marker line that registration appends to the invocation prompt`,
   });
   return {
     exitCode: budget.fits ? 0 : 1,
-    stdout: `review-run budget-check ${budget.fits ? 'ok' : 'over'} prompt=${largest.chars} limit=${budget.limit} remaining=${largest.remaining} parts=${PROMPT_PARTS.map((part) => `${part.replace(/ /gu, '-')}:${largest.parts[part]}`).join(',')} out=${recordPath}\n`,
+    stdout: `review-run budget-check ${budget.fits ? 'ok' : 'over'} prompt=${largest.chars} limit=${budget.limit} remaining=${largest.remaining} parts=${PROMPT_PARTS.map((part) => `${part.replace(/ /gu, '-')}:${largest.parts[part]}`).join(',')}${warned.length ? ` warnings=${warned.join(',')}` : ''} out=${recordPath}\n`,
   };
 }
 export async function runClaudeNativeReview(options = {}, { root = process.cwd() } = {}) {
@@ -3384,14 +3496,41 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
   const { snapshotDigest, logHeader } = status;
   const file = (name) => relative(root, join(checksDir, name));
   const checks = [];
-  const tool = (name, script, args, output) => {
-    const run = spawnSync(process.execPath, [checkTool(script), ...args], {
-      cwd: root,
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    });
-    writeFileSync(join(root, output), `${run.stdout ?? ''}${run.stderr ?? ''}`);
-    const check = { name, exit: run.status ?? 2, pass: run.status === 0, outputPath: output };
+  // One check is one output file, whether it takes one run or, given `more` argument lists, a run for each.
+  const tool = (name, script, args, output, ...more) => {
+    const runs = [args, ...more].map((list) =>
+      spawnSync(process.execPath, [checkTool(script), ...list], {
+        cwd: root,
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+      }),
+    );
+    writeFileSync(
+      join(root, output),
+      runs.map((one) => `${one.stdout ?? ''}${one.stderr ?? ''}`).join(''),
+    );
+    const exitOf = (one) => one.status ?? 2;
+    const run = runs.reduce((worst, one) => (exitOf(one) > exitOf(worst) ? one : worst));
+    const exit = exitOf(run);
+    // Exit 1 is what the check found, in its output. Any other failure is a check that could not run: the first line it
+    // wrote about that is the reason, with the repository paths as the caller gave them.
+    const reason =
+      exit > 1
+        ? oneLine(
+            (run.stderr ?? '').split('\n').find((line) => line.trim()) ??
+              run.error?.message ??
+              `stopped by ${run.signal ?? 'an unknown cause'}`,
+          )
+            .replaceAll(`${root}/`, '')
+            .slice(0, 240)
+        : undefined;
+    const check = {
+      name,
+      exit,
+      pass: exit === 0,
+      outputPath: output,
+      ...(reason ? { reason } : {}),
+    };
     checks.push(check);
     return { check, stdout: run.stdout ?? '' };
   };
@@ -3459,6 +3598,16 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
       return refused(error, { round });
     }
   }
+  let plans = null;
+  let grades;
+  if (planDrafts !== undefined) {
+    plans = stagedPlans(root, planDrafts);
+    try {
+      grades = planGradesOf(planGrade, plans.staged);
+    } catch (error) {
+      return refused(error, { round });
+    }
+  }
   // Runner records: outputs exist, logs start with this round's header and end with the record's exit.
   const evidencePath = file('runner-evidence.json');
   writeFileSync(join(root, evidencePath), `${JSON.stringify(review.runnerEvidence, null, 2)}\n`);
@@ -3478,9 +3627,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
     file('runner-log-check.json'),
   );
   let planReferences;
-  let plans = null;
-  if (planDrafts !== undefined) {
-    plans = stagedPlans(root, planDrafts);
+  if (plans) {
     const manifestOutput = file('plan-source-manifest.txt');
     const manifestIssues = [
       ...plans.issues,
@@ -3558,19 +3705,27 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
       outputPath: bindingOutput,
     });
     if (plans.staged.length) {
-      tool(
-        'plan-shape-check',
-        'plan-shape-check.mjs',
-        [
-          ...plans.staged.flatMap((plan) => [
+      // The plans of one grade are judged together, each group at the grade declared for it.
+      const [first, ...others] = PLAN_GRADES.map((grade) => [
+        grade,
+        plans.staged.filter((plan) => grades.of(plan) === grade),
+      ])
+        .filter(([, staged]) => staged.length)
+        .map(([grade, staged]) => [
+          ...staged.flatMap((plan) => [
             '--revision',
             plan.source === null ? '-' : join(root, plan.source),
             join(root, plan.path),
           ]),
           '--declared',
-          planGrade,
-        ],
+          grade,
+        ]);
+      tool(
+        'plan-shape-check',
+        'plan-shape-check.mjs',
+        first,
         file('plan-shape-check.log'),
+        ...others,
       );
       // The promote view against the baseline it was made from: only what the view adds counts.
       const references = (name, directory) => {
@@ -3643,13 +3798,13 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
   const failed = checks.filter((check) => !check.pass);
   if (failed.length) {
     write({ ok: false, ...base });
+    const reasons = [...new Set(failed.flatMap(({ reason }) => reason ?? []))];
     return {
       exitCode: 1,
-      stdout: `review-run failed checks=${failed.map((check) => check.name).join(',')} registered=0 out=${recordPath}\n`,
+      stdout: `review-run failed checks=${failed.map((check) => check.name).join(',')}${reasons.length ? ` reason=${JSON.stringify(reasons.join('; '))}` : ''} registered=0 out=${recordPath}\n`,
     };
   }
-  const planScopeDiffs =
-    plans && planGrade === 'P2' ? writePlanScopeDiffs(root, plans, outPath) : [];
+  const inputs = planInputs(root, review, plans, outPath, grades);
   const planFiles = plans
     ? Object.fromEntries(
         plans.staged.map((plan) => [plan.path, workingFileDigest(root, plan.path)]),
@@ -3677,10 +3832,10 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
     built = buildClaudeNativeReview(
       {
         ...review,
-        ...withScopeDiffs(review, planScopeDiffs),
+        ...withPlanInputs(review, inputs),
         ...(deltaScope ? { deltaScope } : {}),
         ...(carryBasisPath ? { carry: { outPath } } : {}),
-        planGrade,
+        planGrade: grades?.declared,
         riskTrigger,
         planFiles,
         planChecks: planCheckPaths(root, outPath, plans),
@@ -3744,7 +3899,7 @@ export async function runClaudeNativeReview(options = {}, { root = process.cwd()
     ...(built.deltaScope ? { deltaScope: built.deltaScope } : {}),
     ...(built.criteriaSelection ? { criteriaSelection: built.criteriaSelection } : {}),
     ...(built.warnings ? { warnings: built.warnings } : {}),
-    ...(planScopeDiffs.length ? { planScopeDiffs } : {}),
+    ...inputs,
     ...(built.group ? { group: built.group } : {}),
     // One line for the checkout board; the Parent writes it before calling Agent.
     boardLine: `${options.boardSession ?? '<session name>'} | review-open | ${reviewers.map((entry) => entry.taskId).join(',')} | ${started} | ${boardCheckout}`,

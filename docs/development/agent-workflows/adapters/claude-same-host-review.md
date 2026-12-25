@@ -57,11 +57,11 @@ Record는 prompt에 줄로 싣지 않고 증거 요약 파일 `.artifacts/state/
 acceptance and criteria <n>, context <n>, round <n>, files <n>)`처럼 부분별 글자 수(줄바꿈 포함, 합이 글자 수)를 내고 파일을 쓰지 않습니다.
 `review-run --budget-check`는 같은 입력 검사와 같은 `reviewerPrompt` 조립을 runner 실행 전에 합니다. Runner evidence 자리에는 합성
 evidence(RED record 하나, `--out`과 상관없는 `.artifacts/` 아래 쓰지 않는 출력 경로, 가장 긴 digest와 수. 이어 쓸 record가 있는
-회차는 `--runner-evidence`로 준 그 evidence에 그 record를 더함)를 넣어 runner evidence에 달린 줄이 등록 때처럼 생기고, P2 계획
-subject는 등록처럼 범위 diff를 `--out`에 써 subject `paths`에 더합니다. 결정적 검사·packet·등록 없이 부분별 글자 수와 남은 글자
+회차는 `--runner-evidence`로 준 그 evidence에 그 record를 더함)를 넣어 runner evidence에 달린 줄이 등록 때처럼 생기고, 계획
+subject는 등록처럼 P2 파일의 범위 diff를 `--out`에 쓰고 새 계획의 staged 파일과 함께 subject `paths`에 더합니다. 결정적 검사·packet·등록 없이 부분별 글자 수와 남은 글자
 수를 `<out-dir>/budget-check.json`과 stdout 한 줄로 냅니다. 12,000자를 넘으면 exit 1입니다. 이어 쓴 record가 없는 회차와 그
 evidence를 준 회차는 등록 때 prompt가 이 값을 넘지 않고, 이어 쓴 record가 있는데 evidence를 주지 않으면 그 보장 밖이라고 출력에
-적습니다. 이 글자 수와 12,000자 한도는 native task 표지가 없는 prompt 기준입니다. 등록이 prompt 끝에 빈 줄과 표지 줄
+적습니다. 요청의 입력 경고도 `warnings`와 stdout `warnings=`에 냅니다(runner evidence를 보는 `evidence-*` 경고는 뺌). 이 글자 수와 12,000자 한도는 native task 표지가 없는 prompt 기준입니다. 등록이 prompt 끝에 빈 줄과 표지 줄
 `KNU_NATIVE_TASK:<id>:<digest>`를 붙이므로 `invocationFile`의 `prompt`는 126자 더 깁니다. Runner 파일은
 reviewer read path에 들어가고 prompt 기록이 digest를 결속하므로, 등록 뒤 파일이 바뀌면 `review-runner-file-changed`로 정산을
 거부합니다. Runner 파일 줄이 없는 이전 형식 prompt는 template의 기록과 대조합니다. Reviewer spec은 유일한 reviewer 조합(`knu_reviewer`·`complex-critical`)과
@@ -100,11 +100,17 @@ SOURCE-MANIFEST 원본의 sha256 대조, view·기준 결속 대조(`plan-view-b
 계획이 아닌 것을 판정하므로 실패입니다. 참조 검사는 [promote view와 그 view를 만든 `.plans` 사본](../session-continuity.md#계획-초안-staging과-promote)에 함께 돌려,
 옮긴 계획의 위반을 목적지 경로로 맞춘 뒤 기준에 없던 위반이 0이고 새 unavailable 대상이 checkout에 있으면 통과입니다. 기존 위반 때문에
 둘 다 exit 1인 것은 실패가 아니고, 새 unavailable 목록은 `checks/plan-reference-check.json`에 남아 Parent가 항목마다 확인합니다.
-검사가 하나라도 실패하면 등록하지 않고 exit 1입니다. 결과는 `--out`에 씁니다. `review-run.json`은 `checks[]`(이름·exit·출력 경로),
+`--plan-grade`에 등급 하나를 주면 모든 staged 파일의 등급이고, 파일마다 다르면 `<승격 경로>=<P2|P3>`를 쉼표로 이은 표를 줍니다. 표는
+staged 파일을 하나씩 모두 담아야 하고, 빠졌거나(`plan-grade-missing`) 없는 파일이거나(`plan-grade-unknown-file`) 두 번 적었거나
+(`plan-grade-repeated`) 등급·형식이 틀리면(`plan-grade-invalid`) 검사 전에 거부합니다. 등급 검사는 같은 등급 파일끼리 그 등급으로 돌려
+한 log에 이어 쓰고, 역할 선택 이유에는 섞인 등급을 `P2+P3`로 남깁니다.
+검사가 하나라도 실패하면 등록하지 않고 exit 1입니다. 실행되지 못한 검사(exit 2 이상)는 그 오류 첫 줄을 `checks[]`의 `reason`과 stdout
+`reason=`에 적습니다. 결과는 `--out`에 씁니다. `review-run.json`은 `checks[]`(이름·exit·출력 경로·`reason`),
 `reviewerRole`, `warnings`, `criteriaSelection`, 2회차부터 `deltaScope`, checkout 조율 기록에 쓸 한 줄 `boardLine`, 구성원마다
 `reviewers[]`(`taskId`, 등록한 호출 전체 `invocationFile`, 짧은 `agentInput`, `specFile`, `packetFile`·`promptFile`·`runnerFile`·
-`inputsFile`)를 담고, 검사 출력은 `checks/`에, P2 계획의 바뀐 절 입력은 `<plan>.scope.diff`(SOURCE-MANIFEST 원본과 staged 파일의
-diff, subject `paths`에 더함)에 둡니다. 계획 subject의 등급·참조·인용 검사 출력(`plan-shape-check.log`,
+`inputsFile`)를 담고, 검사 출력은 `checks/`에, P2 파일의 바뀐 절 입력은 `<plan>.scope.diff`(SOURCE-MANIFEST 원본과 staged 파일의
+diff, subject `paths`에 더함)에 둡니다. 원본이 없는 새 계획은 등급과 상관없이 subject `paths`가 덮지 않은 staged 파일 자체를 `paths`에
+더합니다. 결과에는 `planScopeDiffs`·`planNewFiles`와, 표로 준 등급 `planGrades`가 남습니다. 계획 subject의 등급·참조·인용 검사 출력(`plan-shape-check.log`,
 `plan-reference-check-baseline.json`·`-view.json`·`plan-reference-check.json`, `citation-check.log`)은 모든 구성원의 read path(입력
 사본)이고 prompt에 그 경로를 적은 `Plan checks` 한 줄이 붙습니다. `--budget-check`도 같은 경로를 입력으로 세고, `--plan-*` 없는
 review의 prompt에는 그 줄이 없습니다. Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이라 다른 출력이 섞여도 결과를
@@ -181,9 +187,11 @@ readiness 리뷰는 이 필드를 쓰지 않습니다. Subject의 `request`·`ac
 `review`는 빠졌을 가능성이 큰 입력을 출력 `warnings`의 입력 완전성 경고로 알리고 등록은 막지 않습니다(advisory).
 `acceptance-not-in-requirement-sections`는 `requirementSections`를 준 subject의 acceptance 문장이 그 절 추출에도
 `requirementSources` 파일에도 글자 그대로 없을 때, `lifecycle-draft-verification-missing`은 초안에 `Not tested` 줄이 있는 `## Verification` 절이 없을 때 나옵니다.
+`lifecycle-draft-verification-placeholder`는 그 절에 자리표시(inline code 밖 HTML 주석, `채움`·`채운다`·`채울 …`)가 남은 항목 이름을
+냅니다. 리뷰가 끝나야 채우는 `Review evidence`·`Finding disposition` 항목은 보지 않습니다.
 `layout-owner-not-in-read-paths`는 subject `paths` 아래 tracked·비ignored 파일이
 [workspace layout](../../../../scripts/artifacts/workspace-layout.knu.json) root 아래에 있는데 그 root의 규칙 owner 문서가 read path에
-없을 때, `policy-history-rule-not-in-read-paths`는 그 파일이 정책 문서 root 아래에 있는데 변경 이력 규칙을 가진 그 root의 규칙 owner
+없을 때(규칙 owner가 추적 예외 목록 파일 `trackedFilesOwner`와 같은 root는 읽을 배치 규칙이 없어 뺌), `policy-history-rule-not-in-read-paths`는 그 파일이 정책 문서 root 아래에 있는데 변경 이력 규칙을 가진 그 root의 규칙 owner
 문서가 read path에 없을 때 나옵니다(규칙 owner마다 한 번). `--basis`가 commit인 Parent subject의 runner evidence가 있으면 둘을 더
 봅니다. `evidence-claim-source-missing`은 basis 대비 바뀐 `docs/evidence/**` 문서의 추가 줄 수치 token이 runner record 출력과
 `docs/evidence/**` 밖 subject `paths` 파일 어디에도 없을 때 나옵니다. 수치 token은 가장 긴 수 run(`.`·`,` 하나로 이은 숫자)이고 그

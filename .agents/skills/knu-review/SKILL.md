@@ -165,9 +165,11 @@ Claude knu-review의 같은 절과 같습니다.
 5. 계획 리뷰 등급: 계획 리뷰면 등급을 선언하고
    `node scripts/htyc.mjs common:plan-shape-check --revision <before.md> <after.md> --declared <P0|P1|P2|P3>`을 실행합니다(P0는
    리뷰 없음, P1은 reviewer 없음.
-   [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)). P2·P3면
+   [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)). 파일마다 등급이 다르면
+   등급마다 나눠 실행합니다. P2·P3면
    `node scripts/htyc.mjs common:plan-reference-check <plan md...>`도 그 절 3번의 기준 대비 판정(기준과 promote view에 함께
-   돌려 기준에 없던 위반이 0)으로 실행합니다.
+   돌려 기준에 없던 위반이 0)으로 실행합니다. 파일·디렉터리를 지우거나 옮기는 계획은
+   [원형 실행](../../../docs/development/agent-workflows/plan-authoring/core.md#structural-change-impact-inventory) 결과를 근거로 함께 둡니다.
 6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `node scripts/htyc.mjs common:mutation-harness --spec <JSON>`을
    실행합니다(spec은 계획 증거 위치의 리뷰 디렉터리). 판정 분기의 test 보호를 주장하는 변경은 저장소 밖 독립 clone에서 바뀐 판정
    module의 연산자 mutation sweep(비교·논리 연산자, 경계값, 조건 반전)을 돌려 survivor 목록을 runner 기록에 두고, survivor를 동등으로
