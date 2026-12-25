@@ -245,13 +245,12 @@ test('the libraries RDS adds by itself are not a difference', () => {
 });
 
 test.each([
-  ['TLS connects and plain text is refused for it', 'connected', 'no-encryption', 'on'],
-  ['plain text connects', 'connected', 'connected', 'off'],
+  ['refused for being plain', 'no-encryption', 'on'],
+  ['accepted', 'connected', 'off'],
   // 다른 이유로 실패한 연결은 TLS를 강제한다는 근거가 아니다.
-  ['plain text fails for another reason', 'connected', 'other', undefined],
-  ['TLS does not connect either', 'other', 'no-encryption', undefined],
-])('forced TLS is read from connections: %s', (_, tls, plain, expected) => {
-  assert.equal(forcedTls({ tls, plain }), expected);
+  ['failed for another reason', 'other', undefined],
+])('forced TLS is read from a plain connection: %s', (_, plain, expected) => {
+  assert.equal(forcedTls(plain), expected);
 });
 
 // 평문이 아닌 연결은 값을 주고, 평문 연결은 정한 대로 끝난다.

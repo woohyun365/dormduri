@@ -8,6 +8,12 @@
       "ConstraintDescription": "6 to 12 lowercase letters or digits",
       "Description": "Run id. Every taggable resource carries it in the tag dormduri-load-test."
     },
+    "Scope": {
+      "Type": "String",
+      "Default": "host",
+      "AllowedValues": ["host", "all"],
+      "Description": "host makes only the reference host, to fill its CPU burst before the test. all makes everything."
+    },
     "VpcId": {
       "Type": "AWS::EC2::VPC::Id",
       "Description": "Default VPC (peered with the Lightsail VPC)"
@@ -31,6 +37,9 @@
       "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
       "Description": "Amazon Linux 2023 arm64"
     }
+  },
+  "Conditions": {
+    "Full": { "Fn::Equals": [{ "Ref": "Scope" }, "all"] }
   },
   "Resources": {
     "ReferenceHost": {
@@ -68,6 +77,7 @@
     },
     "DatabaseSecurityGroup": {
       "Type": "AWS::EC2::SecurityGroup",
+      "Condition": "Full",
       "Properties": {
         "GroupDescription": "dormduri load test database",
         "VpcId": {
@@ -103,6 +113,7 @@
     },
     "DatabaseFromLoadHost": {
       "Type": "AWS::EC2::SecurityGroupIngress",
+      "Condition": "Full",
       "Properties": {
         "GroupId": {
           "Fn::GetAtt": ["DatabaseSecurityGroup", "GroupId"]
@@ -118,6 +129,7 @@
     },
     "DatabaseSubnetGroup": {
       "Type": "AWS::RDS::DBSubnetGroup",
+      "Condition": "Full",
       "Properties": {
         "DBSubnetGroupName": {
           "Fn::Sub": "dormduri-load-test-${RunId}"
@@ -138,6 +150,7 @@
     },
     "DatabaseParameters": {
       "Type": "AWS::RDS::DBParameterGroup",
+      "Condition": "Full",
       "Properties": {
         "DBParameterGroupName": {
           "Fn::Sub": "dormduri-load-test-${RunId}"
@@ -168,6 +181,7 @@
     },
     "DatabaseLog": {
       "Type": "AWS::Logs::LogGroup",
+      "Condition": "Full",
       "DeletionPolicy": "Delete",
       "UpdateReplacePolicy": "Delete",
       "Properties": {
@@ -187,6 +201,7 @@
     },
     "Database": {
       "Type": "AWS::RDS::DBInstance",
+      "Condition": "Full",
       "DependsOn": "DatabaseLog",
       "DeletionPolicy": "Delete",
       "UpdateReplacePolicy": "Delete",
@@ -241,6 +256,7 @@
     },
     "LoadSecurityGroup": {
       "Type": "AWS::EC2::SecurityGroup",
+      "Condition": "Full",
       "Properties": {
         "GroupDescription": "dormduri load test load host, no inbound",
         "VpcId": {
@@ -285,6 +301,7 @@
     },
     "DatabaseFromLoadHostEgress": {
       "Type": "AWS::EC2::SecurityGroupEgress",
+      "Condition": "Full",
       "Properties": {
         "GroupId": {
           "Fn::GetAtt": ["LoadSecurityGroup", "GroupId"]
@@ -300,6 +317,7 @@
     },
     "LoadRole": {
       "Type": "AWS::IAM::Role",
+      "Condition": "Full",
       "Properties": {
         "RoleName": {
           "Fn::Sub": "dormduri-load-test-${RunId}"
@@ -399,6 +417,7 @@
     },
     "LoadInstanceProfile": {
       "Type": "AWS::IAM::InstanceProfile",
+      "Condition": "Full",
       "Properties": {
         "InstanceProfileName": {
           "Fn::Sub": "dormduri-load-test-${RunId}"
@@ -412,6 +431,7 @@
     },
     "LoadInterface": {
       "Type": "AWS::EC2::NetworkInterface",
+      "Condition": "Full",
       "Properties": {
         "SubnetId": {
           "Ref": "LoadSubnetId"
@@ -435,6 +455,7 @@
     },
     "LoadAddress": {
       "Type": "AWS::EC2::EIP",
+      "Condition": "Full",
       "Properties": {
         "Domain": "vpc",
         "Tags": [
@@ -449,6 +470,7 @@
     },
     "LoadAddressAssociation": {
       "Type": "AWS::EC2::EIPAssociation",
+      "Condition": "Full",
       "Properties": {
         "AllocationId": {
           "Fn::GetAtt": ["LoadAddress", "AllocationId"]
@@ -460,6 +482,7 @@
     },
     "LoadHost": {
       "Type": "AWS::EC2::Instance",
+      "Condition": "Full",
       "DependsOn": "LoadAddressAssociation",
       "Properties": {
         "ImageId": {
@@ -525,18 +548,21 @@
       "Description": "Target of the load. Do not write it in evidence."
     },
     "DatabaseEndpoint": {
+      "Condition": "Full",
       "Value": {
         "Fn::GetAtt": ["Database", "Endpoint.Address"]
       },
       "Description": "Do not write it in evidence."
     },
     "DatabaseSecretArn": {
+      "Condition": "Full",
       "Value": {
         "Fn::GetAtt": ["Database", "MasterUserSecret.SecretArn"]
       },
       "Description": "Do not write it in evidence."
     },
     "LoadHostInstanceId": {
+      "Condition": "Full",
       "Value": {
         "Ref": "LoadHost"
       },

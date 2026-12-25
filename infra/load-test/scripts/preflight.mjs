@@ -293,11 +293,8 @@ const localCounter = async () =>
       .stdout,
   );
 
-/** 같은 계정으로 TLS는 붙고 평문은 그 이유로 거절될 때만 'on'이다. 다른 실패는 읽지 못한 것이다. */
-export function forcedTls({ tls, plain }) {
-  if (tls !== 'connected') return undefined;
-  return { 'no-encryption': 'on', connected: 'off' }[plain];
-}
+/** 평문 연결이 평문이라는 이유로 거절될 때만 'on'이다. 다른 실패는 읽지 못한 것이다. */
+export const forcedTls = (plain) => ({ 'no-encryption': 'on', connected: 'off' })[plain];
 
 export async function databaseParameters(run) {
   const names = Object.keys(DATABASE_PARAMETERS)
@@ -308,7 +305,7 @@ export async function databaseParameters(run) {
       env: { ...process.env, ...databaseEnvironment(run), ...more },
     });
   const { stdout } = await psql(`SELECT name, setting FROM pg_settings WHERE name IN (${names})`);
-  // rds.force_ssl은 DB 안에서 이름으로 읽히지 않는다. 평문 연결이 거절되는지로 본다.
+  // rds.force_ssl은 DB 안에서 이름으로 읽히지 않는다. 바로 위에서 TLS로 붙은 계정의 평문 연결이 거절되는지로 본다.
   const plain = await psql('SELECT 1', { PGSSLMODE: 'disable' }).then(
     () => 'connected',
     ({ stderr }) =>
@@ -321,7 +318,7 @@ export async function databaseParameters(run) {
         .split('\n')
         .map((line) => line.split('\t')),
     ),
-    'rds.force_ssl': forcedTls({ tls: 'connected', plain }),
+    'rds.force_ssl': forcedTls(plain),
   };
 }
 
