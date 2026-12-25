@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AccountDeletionPortsModule } from '../account-lifecycle/ports/account-deletion-ports.module.js';
 import { RetentionModule } from '../retention/retention.module.js';
 import { SeasonParticipantRetentionTargetRegistration } from './retention/season-participant-retention-targets.js';
 import { AuthModule } from '../auth/auth.module.js';
@@ -29,6 +30,7 @@ import {
     ModerationModule,
     ProfileSeasonPortsModule,
     RetentionModule,
+    AccountDeletionPortsModule,
   ],
   controllers: [
     CurrentSeasonProfileController,

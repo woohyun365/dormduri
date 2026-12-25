@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type {
   AccountDeletionRequestAccepted,
   RequestAccountDeletion,
@@ -13,10 +13,9 @@ import {
   RetentionWorkerPrismaService,
 } from '../../platform/database/prisma.service.js';
 import { AccountIdentifierSourceRegistry } from '../../retention/retained-identities/account-identifier-source.port.js';
-import {
-  SEASON_CONTEXT_PORT,
-  type SeasonContextPort,
-} from '../../seasons/ports/season-context.port.js';
+import { RegistrationBlockSourceRegistry } from '../ports/account-deletion-hold-source.port.js';
+import { AccountDeletionSeasonRegistry } from '../ports/account-deletion-season.port.js';
+import { AccountDeletionHoldSourcesQuery } from './account-deletion-hold-sources.query.js';
 import {
   createRequestAccountDeletionCommand,
   type AccountDeletionReplayOutcome,
@@ -29,21 +28,24 @@ export class AccountDeletionService {
   constructor(
     prisma: PrismaService,
     retentionWorkerPrisma: RetentionWorkerPrismaService,
-    @Inject(SEASON_CONTEXT_PORT)
-    seasonsService: SeasonContextPort,
+    season: AccountDeletionSeasonRegistry,
     passwordVerifier: AuthPasswordVerifier,
     addressRecordEraser: AuthAddressRecordEraser,
     sessionEndSignal: AccountSessionEndSignal,
     accountIdentifiers: AccountIdentifierSourceRegistry,
+    holdSources: AccountDeletionHoldSourcesQuery,
+    registrationBlockSource: RegistrationBlockSourceRegistry,
   ) {
     this.deletionOwner = createRequestAccountDeletionCommand({
       prisma,
       retentionWorkerPrisma,
-      seasonsService,
+      season,
       passwordVerifier,
       addressRecordEraser,
       sessionEndSignal,
       accountIdentifiers,
+      holdSources,
+      registrationBlockSource,
     });
   }
 

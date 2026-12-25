@@ -1,15 +1,5 @@
 {
   "upward": [
-    "account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> chat/retention/message-enforcement-record.query.ts",
-    "account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> season-participants/retention/participant-enforcement-record.query.ts",
-    "account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> social-safety/account-deletion-hold-sources.ts",
-    "account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> support/queries/open-appeal.query.ts",
-    "account-lifecycle/account-deletion/account-deletion-precondition.policy.ts -> season-participants/policies/index.ts",
-    "account-lifecycle/account-deletion/account-deletion-precondition.policy.ts -> seasons/ports/season-context.port.ts",
-    "account-lifecycle/account-deletion/account-deletion.service.ts -> seasons/ports/season-context.port.ts",
-    "account-lifecycle/account-deletion/request-account-deletion.command.spec.ts -> seasons/ports/season-context.port.ts",
-    "account-lifecycle/account-deletion/request-account-deletion.command.ts -> seasons/ports/season-context.port.ts",
-    "account-lifecycle/account-lifecycle.module.ts -> seasons/seasons.module.ts",
     "platform/domain-context/domain-context-carrier.spec.ts -> chat/context/chat-thread-context.decorator.ts",
     "platform/domain-context/domain-context-carrier.spec.ts -> chat/context/chat-thread-context.types.ts",
     "platform/domain-context/domain-context-carrier.spec.ts -> matches/active/context/active-match-context.decorator.ts",
