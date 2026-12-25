@@ -391,6 +391,96 @@ describe('단계 측정', () => {
     expect(measured.host.loginWaitP95Ms).toBeNull();
   });
 
+  it('로그인 화면은 로그인으로 세지 않는다', () => {
+    const { host } = measureStage({
+      window: WINDOW,
+      k6: {
+        ...empty,
+        requests: [
+          { ...request(1, 'shared-page', 5), slot: '3' },
+          { ...request(2, 'shared-page', 5, 'limited'), slot: '3' },
+          { ...request(3, 'shared-login', 5, 'limited'), slot: '3' },
+          { ...request(4, 'restart-login', 5), slot: '3' },
+        ],
+      },
+      samples,
+      statements,
+      idleBusyAverage: 0,
+    });
+    expect(host).toMatchObject({ loginsPerMinutePeak: 2, loginsLimited: 1 });
+  });
+
+  it('회원의 요청은 로그인이나 기준 5의 요청으로 세지 않고, 한도에 걸리면 무효로 센다', () => {
+    const member = (more = {}) =>
+      measureStage({
+        window: WINDOW,
+        k6: {
+          ...empty,
+          requests: [
+            { ...request(1, 'member-renew', 900, 'limited'), slot: '3' },
+            { ...request(2, 'member-ticket', 5, 'limited'), slot: '3' },
+            { ...request(3, 'member-unread', 5, 'limited'), slot: '3' },
+            { ...request(4, 'prepare-login', 5), slot: '3' },
+          ],
+        },
+        samples,
+        statements,
+        idleBusyAverage: 0,
+        ...more,
+      });
+    expect(member().host).toMatchObject({ loginsPerMinutePeak: 1, loginsLimited: 0 });
+    expect(member().minutes).toEqual([{ count: 0, failed: 0, p95Ms: null }]);
+    expect(member().validity.limitedJourneyRequests).toBe(3);
+    // 한 주소 60명이 한꺼번에 다시 붙는 단계는 한도에 걸리는 것을 재는 단계다.
+    expect(member({ memberLimitsExpected: true }).validity.limitedJourneyRequests).toBe(0);
+  });
+
+  it('회원의 session 갱신도 갱신 route의 평균에 든다', () => {
+    const { writes } = measureStage({
+      window: WINDOW,
+      k6: { ...empty, requests: [request(1, 'renew', 100), request(2, 'member-renew', 300)] },
+      samples,
+      statements,
+      idleBusyAverage: 0,
+    });
+    expect(writes.find(({ operation }) => operation === 'renew')).toMatchObject({
+      count: 1,
+      p95Ms: 100,
+      routeAverageMs: 200,
+    });
+  });
+
+  it('회원이 읽는 API 경로도 주소마다 한도 key를 하나씩 만든다', () => {
+    const at = (path: string, slot: string) => ({ ...request(1, 'x', 5), path, slot });
+    const { host } = measureStage({
+      window: WINDOW,
+      k6: {
+        ...empty,
+        requests: [
+          ...['1', '1', '2'].map((slot) => at('/api/notifications/unread-count', slot)),
+          at('/api/realtime/tickets', '1'),
+          at('/api/legal/documents/active-bundle', '1'),
+        ],
+      },
+      samples,
+      statements,
+      idleBusyAverage: 0,
+    });
+    expect(host.throttleKeys).toBe(2 + 1);
+  });
+
+  it('알림을 만드는 명령의 연결은 전체 연결 수에서 뺀다', () => {
+    const seeded = database(0, 1);
+    const { connections } = measureStage({
+      window: WINDOW,
+      k6: empty,
+      samples: [{ ...seeded, connections: { ...seeded.connections, 'dormduri_migrator/idle': 1 } }],
+      statements,
+      idleBusyAverage: 0,
+    });
+    expect(connections).toEqual([{ at: START, busy: 2, total: 5 }]);
+  });
+
   it('저장된 뒤에 온 준비 요청의 429는 무효로 세지 않는다', () => {
     const limits = (events: { at: number; operation: string; outcome: string }[]) =>
       measureStage({

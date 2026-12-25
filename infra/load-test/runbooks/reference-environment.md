@@ -206,8 +206,9 @@ Docker 판입니다. Owner가 확인한 운영 host의 판과 함께 결과에 �
 
 첫 단계 전에 [운영 배포를 막는 구간](#운영-배포를-막는-구간)의 2번을 합니다.
 
-단계는 부하 host의 root shell에서 `apps/api/test/stress/reference/run-stage.mjs`로 하나씩 돌립니다. 순서, exit의 뜻, 표를 만드는 법은
-[부하 섞음 README](../../../apps/api/test/stress/reference/README.md#돌리기)에 있습니다. 이 실행기가 표본을 켜고 끄고 메일 수를 대조하므로
+단계는 부하 host의 root shell에서 `apps/api/test/stress/reference/series.mjs`로 차례로 이어 돌립니다. 하나만 돌릴 때는 같은 디렉터리의
+`run-stage.mjs`를 씁니다. 시작 명령, 순서, exit의 뜻, 표를 만드는 법은
+[부하 섞음 README](../../../apps/api/test/stress/reference/README.md#돌리기)에 있습니다. 단계 실행기가 표본을 켜고 끄고 메일 수를 대조하므로
 단계를 돌릴 때 아래 표본 명령을 따로 부르지 않습니다. 끝나면 `/opt/dormduri-load-test/results/`를 옮깁니다.
 
 ## 표본
@@ -233,7 +234,26 @@ node samples.mjs aws --from <시작> --to <끝> --out <지표 파일>        # �
 - 묶음을 전체로 켠 지 11시간, 또는 먼저 만든 참조 host가 31시간이 지났거나 장부 판정이 `stop`입니다. 바로 지웁니다.
 - 장부 판정이 `ask`입니다. 이번 회차는 끝내되 새 회차는 Owner에게 묻고 시작합니다.
 
-부하는 단계 실행기나 `bash run-k6.sh run …`으로만 켭니다. k6 process를 멈추면 끝납니다: 부하 host에서 `pkill -u dormduri-k6`
+부하는 단계 실행기나 `bash run-k6.sh run …`으로만 켭니다. 이어 돌리는 script를 먼저 끝내야 다음 단계가 시작되지 않습니다. k6만 멈추면
+다음 단계로 넘어갑니다. 부하 host에서 다음을 칩니다.
+
+```sh
+systemctl stop --no-block dormduri-load-series; pkill -u dormduri-k6
+sleep 5; systemctl is-active dormduri-load-series; pgrep -c -u dormduri-k6    # inactive와 0
+```
+
+이렇게 멈추면 그 단계의 되돌리기와 메일 대조가 돌지 않으므로 그 단계는 무효입니다. 이어 가려면 참조 host를 처음 모양으로 되돌리고
+[5. 시작 전 점검](#5-시작-전-점검)을 다시 통과합니다. 되돌리는 명령은 부하 host의 `infra/load-test/scripts/`에서 칩니다.
+
+```sh
+on_reference() { node --input-type=module -e "import { readRunEnvironment, referenceCommand } from './run-context.mjs';
+  process.stdout.write(await referenceCommand(readRunEnvironment(), process.argv[1]));" "$1"; }
+on_reference stop-notifications    # 알림을 만드는 명령이 없으면 실패하며, 그대로 이어 갑니다
+on_reference api-single            # API 하나, 기본 보낼 곳. 끝 줄이 ok api-single이어야 합니다
+```
+
+메일 지연을 바꾸는 단계(`mail-delay-*`)나 API 설정을 바꾸는 단계(`threadpool-8`)를 멈췄으면 단계 실행기로 바로 이어 가지 않습니다. 이어 돌리는
+script를 같은 계획으로 다시 켜면 멈춘 단계가 바꾼 메일 지연과 API 설정을 먼저 되돌립니다.
 
 ## 6. 지우기(Owner)
 

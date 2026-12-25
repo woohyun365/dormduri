@@ -3,7 +3,7 @@
 // JSONL이고 주소·email·query 값이 없다.
 //   collect --out <파일>                                       DB·참조 host·container·API·부하 host를 5초마다(SIGTERM까지)
 //   check --file <파일> --from <ISO> --to <ISO>                 표본이 1분 넘게 빈 곳이 있으면 exit 1
-//   statements --out <파일>                                     pg_stat_statements 상위 100개
+//   statements --out <파일>                                     pg_stat_statements 상위 100개와 NOTIFY·알림 대기열의 것 모두
 //   aws --from <ISO> --to <ISO> --out <파일>                    RDS·Lightsail 지표. 빈 구간이 있으면 exit 1(지우기 전에 다시 받는다)
 import { execFile, spawn } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
@@ -63,10 +63,12 @@ SELECT json_build_object(
   'wal', (SELECT row_to_json(l) FROM (SELECT wal_records, wal_bytes FROM pg_stat_wal) AS l)
 )`.replace(/\s+/gu, ' ');
 export const STATEMENTS = `
-SELECT json_build_object('queryid', queryid::text, 'calls', calls, 'totalMs', total_exec_time, 'meanMs', mean_exec_time,
+SELECT json_build_object('queryid', queryid::text, 'role', (SELECT rolname FROM pg_roles WHERE oid = userid), 'calls', calls, 'totalMs', total_exec_time, 'meanMs', mean_exec_time,
   'maxMs', max_exec_time, 'rows', rows, 'query', left(regexp_replace(query, '\\s+', ' ', 'g'), 400))
-FROM pg_stat_statements WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
-ORDER BY total_exec_time DESC LIMIT 100`.replace(/\n/gu, ' ');
+FROM (SELECT *, row_number() OVER (ORDER BY total_exec_time DESC) AS place FROM pg_stat_statements
+  WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())) AS s
+WHERE place <= 100 OR query LIKE '%pg_notify(%' OR query LIKE '%"NotificationOutboxEvent"%'
+ORDER BY place`.replace(/\n/gu, ' ');
 
 const number = (value) =>
   value === '-' || value === undefined || value === '' ? null : Number(value);
@@ -84,15 +86,56 @@ export function parseCpu(line) {
   };
 }
 
-/** reference-sample.sh의 한 묶음(@@sample부터 @@end 앞까지)을 표본 하나로 바꾼다. */
+/** container 줄을 이름과 번호로 나눈다. 가장 낮은 번호가 service 이름이고 그 밖은 '<service>-<번호>'다. 번호 없는 줄은 1이다. */
+function parseContainers(lines) {
+  const parsed = lines.map((line) => {
+    const [service, state, memoryBytes, cpuMicroseconds, oomKills, container = '1'] =
+      line.split(' ');
+    return {
+      ...{ service, container: Number(container) },
+      values: {
+        state,
+        memoryBytes: number(memoryBytes),
+        cpuMicroseconds: number(cpuMicroseconds),
+        oomKills: number(oomKills),
+      },
+    };
+  });
+  const named = {};
+  for (const { service, container, values } of parsed.sort(
+    (left, right) => left.container - right.container,
+  ))
+    named[Object.hasOwn(named, service) ? `${service}-${container}` : service] = values;
+  return named;
+}
+
+const parseMetrics = (lines) =>
+  Object.fromEntries(
+    lines.map((line) => [
+      line.slice(0, line.lastIndexOf(' ')),
+      number(line.slice(line.lastIndexOf(' ') + 1)),
+    ]),
+  );
+
+/**
+ * reference-sample.sh의 한 묶음(@@sample부터 @@end 앞까지)을 표본 하나로 바꾼다. API가 둘이면 apis에 container 번호 차례로 모두 있고
+ * api는 답한 API 가운데 첫째다.
+ */
 export function parseReferenceSample(lines) {
   const sections = {};
-  let name = null;
+  const apiLines = [];
+  let current = null;
   for (const line of lines) {
     const marker = /^@@(\w+)(?: (.*))?$/u.exec(line);
-    if (marker) sections[(name = marker[1])] = marker[2] ? [marker[2]] : [];
-    else if (name && line) sections[name].push(line);
+    if (marker?.[1] === 'api') {
+      current = [];
+      apiLines.push({ container: Number(marker[2] ?? 1), lines: current });
+    } else if (marker) current = sections[marker[1]] = marker[2] ? [marker[2]] : [];
+    else if (current && line) current.push(line);
   }
+  const apis = apiLines
+    .map(({ container, lines: own }) => ({ container, values: parseMetrics(own) }))
+    .sort((left, right) => left.container - right.container);
   const memory = Object.fromEntries(
     (sections.memory ?? []).map((line) => [line.split(':')[0], number(line.split(/\s+/u)[1])]),
   );
@@ -106,26 +149,10 @@ export function parseReferenceSample(lines) {
       swapFree: memory.SwapFree,
     },
     load: number(sections.load?.[0]?.split(' ')[0]),
-    containers: Object.fromEntries(
-      (sections.containers ?? []).map((line) => {
-        const [service, state, memoryBytes, cpuMicroseconds, oomKills] = line.split(' ');
-        return [
-          service,
-          {
-            state,
-            memoryBytes: number(memoryBytes),
-            cpuMicroseconds: number(cpuMicroseconds),
-            oomKills: number(oomKills),
-          },
-        ];
-      }),
-    ),
-    api: Object.fromEntries(
-      (sections.api ?? []).map((line) => [
-        line.slice(0, line.lastIndexOf(' ')),
-        number(line.slice(line.lastIndexOf(' ') + 1)),
-      ]),
-    ),
+    containers: parseContainers(sections.containers ?? []),
+    // 둘일 때 작업을 넘긴 옛 API는 지표에 404로 답한다. 답한 API 가운데 번호가 가장 낮은 것의 값이다.
+    api: apis.find(({ values }) => Object.keys(values).length)?.values ?? {},
+    apis,
   };
 }
 

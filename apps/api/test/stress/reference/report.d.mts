@@ -1,4 +1,5 @@
-import type { MeasuredStage } from './measure.mjs';
+import type { K6Output, MeasuredStage, MemberOutput, Statements } from './measure.mjs';
+import type { Notifications } from './realtime.mjs';
 
 export interface ReportStage {
   readonly record: Readonly<Record<string, unknown>> & {
@@ -39,5 +40,19 @@ export interface Report {
   >;
   readonly findings: readonly Finding[];
 }
+export function measureRun(
+  run: {
+    readonly record: Readonly<Record<string, unknown>> & {
+      readonly stage: string;
+      readonly from: string;
+      readonly to: string;
+    };
+    readonly k6: K6Output & MemberOutput;
+    readonly samples: readonly unknown[];
+    readonly statements: Statements;
+    readonly notifications: Notifications | null;
+  },
+  idleBusyAverage: number | null,
+): MeasuredStage;
 export function buildReport(stages: readonly ReportStage[], aws: AwsMetrics | null): Report;
 export function renderReport(report: Report): string;
