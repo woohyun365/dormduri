@@ -93,6 +93,13 @@ const replace: Play = async (context) => {
 };
 const withdraw: Play = async (context) => {
   await press('탈퇴 실행하기')(context);
+  await fill(context, '문의 id', '0b6f2f0e-7a51-4c1e-9d35-2f4f7f1f7c11');
+  await fill(context, '이유(필수)', '12월 24일에 받은 탈퇴 요청');
+};
+const withdrawByEmail: Play = async (context) => {
+  await press('탈퇴 실행하기')(context);
+  const { canvas, userEvent } = context;
+  await userEvent.selectOptions(canvas.getByLabelText('요청을 받은 곳'), 'email');
   await fill(context, '요청 메일을 보낸 주소', 'member-one@example.test');
   await fill(context, '이유(필수)', '12월 22일에 받은 탈퇴 요청');
 };
@@ -180,6 +187,7 @@ export const RestoreConfirm: Story = {
   play: press(/^시즌 소개 가림 글 되돌리기/u),
 };
 export const WithdrawalConfirm: Story = { ...restricted, play: withdraw };
+export const WithdrawalByEmail: Story = { ...restricted, play: withdrawByEmail };
 export const WithdrawalRequested: Story = {
   ...restricted,
   beforeEach: () =>
