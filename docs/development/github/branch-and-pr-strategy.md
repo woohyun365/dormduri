@@ -144,7 +144,8 @@ branch에서 bounded branch를 생성합니다.
   `dev` ancestry에 없으므로, 보통의 merge·rebase는 이미 들어간 변경에서 충돌할 수 있습니다. 그때는
   `git merge-tree --write-tree --merge-base=<리뷰 base> <dev> <head>`로 tree를 만들고(리뷰 base는 이 branch가 갈라진 선행 PR의
   commit) `git commit-tree <tree> -p <head> -p <dev> -m <제목>`으로 만든 merge commit으로 branch를 fast-forward합니다. PR
-  자신의 diff가 리뷰한 diff와 같은지 파일마다 대조합니다.
+  자신의 diff가 리뷰한 diff와 같은지 파일마다 대조합니다. `merge-tree`가 exit 1이면 자기 변경이 `dev`와 겹친 것이므로 충돌 표시가 든
+  그 tree를 쓰지 않고, 겹친 곳을 푼 판을 다시 리뷰받습니다.
 - 새 importer를 더한 branch가 `dev`의 의존성 갱신을 받으면 `pnpm-lock.yaml`이 충돌 없이 합쳐지고도 frozen install이
   `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`로 실패할 수 있습니다. `git checkout origin/dev -- pnpm-lock.yaml`로 `dev`의 lockfile을
   두고 `pnpm install --lockfile-only`로 자기 importer만 더합니다. `--fix-lockfile`은 관계없는 줄까지 바꾸므로 쓰지 않습니다.
