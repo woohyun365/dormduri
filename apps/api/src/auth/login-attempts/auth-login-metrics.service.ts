@@ -9,7 +9,7 @@ import {
 /** `restricted`: the right password on a suspended or banned account (AU-R40·AU-R46). */
 export type AuthLoginAttemptOutcome = 'invalid' | 'locked' | 'restricted' | 'success';
 export type AuthLoginThrottleScope = 'ip_burst' | 'ip_sustained';
-/** The two limits of a request with a member session (AU-R165); other refusals by address are not counted. */
+/** The two limits of a request with a member session (AU-R165). A refusal of any other request is not counted here. */
 export type AuthMemberThrottleScope = 'account' | 'address_session';
 export type AuthPasswordVerifyTarget = 'dummy' | 'real';
 

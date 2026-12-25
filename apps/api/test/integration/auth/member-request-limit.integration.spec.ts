@@ -34,13 +34,14 @@ describe('Member request limit HTTP boundary', () => {
   });
 
   async function signInMembers(count: number) {
-    const members: { email: string; accessToken: string }[] = [];
+    const members: { email: string; accessToken: string; renewalToken: string }[] = [];
     for (let index = 0; index < count; index += 1) {
       const email = `member-limit-${index}@kangwon.ac.kr`;
       await sessions.createAccount(email);
-      members.push({ email, accessToken: (await sessions.signIn(email)).accessToken });
+      const { accessToken, renewalToken } = await sessions.signIn(email);
+      members.push({ email, accessToken, renewalToken });
+      auth.resetThrottles();
     }
-    auth.resetThrottles();
     return members;
   }
 
@@ -110,13 +111,22 @@ describe('Member request limit HTTP boundary', () => {
     expect(statuses.at(-1)).toBe(429);
   });
 
-  it('counts a refused session on an optional route by address', async () => {
-    const [member] = await signInMembers(1);
+  it('lets more members than the route limit come back from one address after their sessions expired', async () => {
+    const members = await signInMembers(ROUTE_LIMIT + 1);
+    await suite.prisma.authSession.updateMany({ data: { sessionTokenExpiresAt: new Date(0) } });
 
-    expect(
-      await statusesOf(ROUTE_LIMIT + 1, () => sessions.currentSession(unknownSession())),
-    ).toEqual([...times(ROUTE_LIMIT, 200), 429]);
-    await sessions.currentSession(member!.accessToken).expect(200);
+    for (const member of members) {
+      const expired = await sessions.currentSession(member.accessToken).expect(200);
+      expect(expired.body).toMatchObject({ authenticated: false });
+      const renewed = await sessions.renew(member.renewalToken).expect(200);
+      expect(renewed.body).toMatchObject({ success: true });
+    }
+  });
+
+  it('keeps the address limit of the session check without a session', async () => {
+    const check = () => request(auth.server()).get('/auth/session');
+
+    expect(await statusesOf(ROUTE_LIMIT + 1, check)).toEqual([...times(ROUTE_LIMIT, 200), 429]);
   });
 
   it('stops requests with unknown sessions by address before they reach the database', async () => {

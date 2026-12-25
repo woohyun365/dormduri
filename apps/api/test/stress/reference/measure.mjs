@@ -20,7 +20,7 @@ const LOGIN_ATTEMPTS =
   /^(login|login-wrong|login-lock|prepare-login|guess|(limit|abuse|shared|restart)-(?!page$).*)$/u;
 /** 회원의 요청. 한 주소가 한꺼번에 다시 붙는 단계에서는 이 요청이 한도에 걸리는 것을 잰다. */
 const MEMBER_REQUESTS = /^member-/u;
-/** session을 실어야 답하는 API 경로. API가 주소가 아니라 계정으로 센다. */
+/** session을 실어야 답하는 API 경로. 전역 한도가 주소가 아니라 계정으로 센다. ticket 발급은 자기 주소 한도를 따로 더 둔다. */
 const WITH_SESSION =
   /^\/api\/(auth\/(sessions|change-password)|notifications|users|support|realtime\/tickets)(\/|$)/u;
 /** API가 session 없는 요청 하나를 세는 한도 key의 수. 로그인은 공통·60초·600초 셋이다. 화면과 법적 문서에는 한도가 없다. */

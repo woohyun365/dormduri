@@ -231,8 +231,10 @@ export class AuthController {
     return result;
   }
 
+  // Members on one network renew at the same time when they come back, so they share a wider limit (AU-R165).
   @Post('renew-session')
   @Public()
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
   @HttpCode(200)
   async renewSession(
     @Body(new ZodRequestPipe((body: unknown) => parseRequestBody(renewSessionRequestSchema, body)))

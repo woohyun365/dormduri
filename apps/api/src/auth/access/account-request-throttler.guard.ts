@@ -16,7 +16,7 @@ import { carriesMemberSession } from './member-session.js';
 
 /**
  * Counts the route limit of a signed-in member by account (AU-R165), so members on one network do not share it. It runs
- * after AuthenticatedUserGuard; AuthLoginThrottlerGuard has already counted every other request by address.
+ * after AuthenticatedUserGuard; AuthLoginThrottlerGuard has already counted every request by address.
  */
 @Injectable()
 export class AccountRequestThrottlerGuard extends ThrottlerGuard {
@@ -42,8 +42,9 @@ export class AccountRequestThrottlerGuard extends ThrottlerGuard {
 
     const { authUser } = request.context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (!authUser) {
-      // An optional route lets a refused session through as signed out: count it by address, as without a session.
-      return super.handleRequest(request);
+      // An optional route lets a refused session through as signed out. Sessions expire while members are away, so one
+      // address may send many: only the address limit of AuthLoginThrottlerGuard counts them.
+      return true;
     }
 
     try {

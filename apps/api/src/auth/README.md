@@ -131,7 +131,7 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Signup nickname validation query, finalization admission, and signup orchestration: `apps/api/src/account-lifecycle/registration/`.
 - Login failure lockout and PostgreSQL failure counter state: `login-attempts/account-lock/`.
 - Login trusted-IP burst/sustained admission: `login-attempts/network-throttle/`.
-- 회원의 요청 제한(AU-R165): 확인 전의 주소 기준은 `login-attempts/network-throttle/`, 계정 기준은 `access/account-request-throttler.guard.ts`. Route의 기본값은 `AUTH_THROTTLE_LIMIT`이고 거절은 `api_auth_member_throttle_total`에 범위로만 센다. 한도는 instance마다 memory에 둔다.
+- 회원의 요청 제한(AU-R165): 확인 전의 주소 기준은 `login-attempts/network-throttle/`, 계정 기준은 `access/account-request-throttler.guard.ts`. Route의 기본값은 `AUTH_THROTTLE_LIMIT`이고, 이 값을 바꾸면 session을 실은 요청의 주소 상한도 같은 비율로 바뀐다. 거절은 `api_auth_member_throttle_total`에 범위로만 센다. 한도는 instance마다 memory에 둔다.
 - Audit/security event sanitize and persistence: `security-events/`.
 - Encrypted auth mail envelope, transactional outbox append, bounded dispatcher, and delivery lifecycle: `mail/`.
 - Auth mail body render (the confirmed code card design as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`, drawn by the shared card in `../platform/mail/mail-*.ts`.

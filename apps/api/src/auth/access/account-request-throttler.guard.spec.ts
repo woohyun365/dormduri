@@ -157,13 +157,13 @@ describe('AccountRequestThrottlerGuard와 AuthLoginThrottlerGuard의 회원 요�
     expect(recordMemberThrottle).not.toHaveBeenCalled();
   });
 
-  it('optional route에서 거절된 session은 session이 없는 요청과 함께 주소로 센다', async () => {
-    await repeat(ROUTE_LIMIT - 1, { route: 'optional' });
-    expect(await send({ route: 'optional', authorization: '' })).toBe('ok');
+  it('optional route에서 거절된 session은 주소의 합계 상한으로만 센다', async () => {
+    const addressResults = new Set(await repeat(ADDRESS_LIMIT, { route: 'optional' }));
 
-    expect(await send({ route: 'optional' })).toBe('account');
-    expect(await send({ route: 'optional', authorization: '' })).toBe('address');
-    expect(await send({ route: 'optional', accountId: 'first' })).toBe('ok');
+    expect(addressResults).toEqual(new Set(['ok']));
+    expect(await send({ route: 'optional', authorization: '' })).toBe('ok');
     expect(recordMemberThrottle).not.toHaveBeenCalled();
+    expect(await send({ route: 'optional' })).toBe('address');
+    expect(recordMemberThrottle.mock.calls).toEqual([['address_session']]);
   });
 });
