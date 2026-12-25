@@ -252,7 +252,8 @@ function roleStatements() {
       Sid: 'ReferenceHostMetrics',
       Effect: 'Allow',
       Action: 'lightsail:GetInstanceMetricData',
-      Resource: attribute('ReferenceHost', 'InstanceArn'),
+      // Lightsail은 이 동작을 instance로 좁히지 못한다. instance ARN만 허용하면 늘 거절된다.
+      Resource: '*',
     },
   ];
 }

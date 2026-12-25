@@ -381,9 +381,7 @@
                   "Sid": "ReferenceHostMetrics",
                   "Effect": "Allow",
                   "Action": "lightsail:GetInstanceMetricData",
-                  "Resource": {
-                    "Fn::GetAtt": ["ReferenceHost", "InstanceArn"]
-                  }
+                  "Resource": "*"
                 }
               ]
             }
