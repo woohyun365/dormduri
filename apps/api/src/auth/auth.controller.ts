@@ -29,6 +29,7 @@ import { parsePathParam, parseRequestBody } from '../platform/http/zod-request.j
 import { ZodRequestPipe } from '../platform/http/zod-request.pipe.js';
 import {
   AllowPendingReconsent,
+  AllowRestrictedAccount,
   AllowSyntheticAccount,
   OptionalAuth,
   Public,
@@ -103,6 +104,7 @@ export class AuthController {
   @Get('session')
   @OptionalAuth()
   @AllowPendingReconsent()
+  @AllowRestrictedAccount()
   @AllowSyntheticAccount()
   @HttpCode(200)
   async session(
@@ -283,6 +285,7 @@ export class AuthController {
   @Post('logout')
   @OptionalAuth()
   @AllowPendingReconsent()
+  @AllowRestrictedAccount()
   @AllowSyntheticAccount()
   @HttpCode(200)
   async logout(

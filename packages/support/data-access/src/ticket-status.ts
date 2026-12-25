@@ -23,7 +23,10 @@ export const OPERATOR_WAITING_SUPPORT_TICKET_STATUSES = [
   'WAITING_OPERATOR',
 ] as const satisfies readonly SupportTicketStatus[];
 
-/** A ticket whose next step is the member's closes after this many days without one (SC-R2). */
+/**
+ * A ticket whose next step is the member's closes after this many days without one. An appeal that waits for the member
+ * does not: an operator decides it (SC-R2, closeIdleSupportTickets.sql).
+ */
 export const SUPPORT_TICKET_AUTO_CLOSE_DAYS = 14;
 /** The statuses in which the ticket waits for the member. A member message moves it out of them. */
 export const AUTO_CLOSE_SUPPORT_TICKET_STATUSES = [

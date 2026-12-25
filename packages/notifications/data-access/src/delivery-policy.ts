@@ -30,14 +30,14 @@ const CHANNELS_BY_KIND = {
   CHAT_THREAD_CREATED: ['INBOX'],
 } as const satisfies Record<NotificationKind, readonly NotificationChannel[]>;
 
-/** A member under one of these cannot sign in, so the inbox alone does not reach them. */
+/** A member under one of these cannot open the inbox (AU-R164), so the inbox alone does not reach them. */
 const MAILED_ENFORCEMENTS: readonly NotifiedEnforcement[] = ['SUSPENSION', 'PERMANENT_BAN'];
 
 /**
  * The one place that decides where a notification goes (NI-R17): by its kind, for the notice of a measure by the measure,
- * and for a lifted measure by whether the member can sign in again because of it. A member's own settings will be read
- * here too. EMAIL means a mail may go: for a support notification the mail dispatcher of the user API reads the member's
- * choice on the ticket when it sends (docs/policies/support-communication.md SC-R5).
+ * and for a lifted measure by whether the member can use the account again because of it. A member's own settings will
+ * be read here too. EMAIL means a mail may go: for a support notification the mail dispatcher of the user API reads the
+ * member's choice on the ticket when it sends (docs/policies/support-communication.md SC-R5).
  */
 export function notificationChannels(
   kind: NotificationKind,

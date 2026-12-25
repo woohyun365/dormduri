@@ -779,6 +779,45 @@ describe('auth shared contract guards', () => {
     expect(AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED_CODE).toBe('AUTH_SYNTHETIC_ACCOUNT_NOT_ALLOWED');
   });
 
+  it('session·login·browser session 결과는 이용이 정지된 동안에만 restriction을 싣는다', () => {
+    const user = {
+      id: 'user-1',
+      email: 'student@kangwon.ac.kr',
+      gender: 'M',
+      campus: 'CHUNCHEON',
+      nickname: '테스터',
+    };
+    const restrictions = [
+      { status: 'SUSPENDED', suspendedUntil: '2026-12-15T03:00:00.000Z' },
+      { status: 'SUSPENDED', suspendedUntil: null },
+      { status: 'BANNED' },
+    ];
+    const accessToken = `v1.session-1.${'a'.repeat(43)}`;
+
+    for (const restriction of restrictions) {
+      const session = { authenticated: true, user, restriction };
+      expect(apiSessionResponseSchema.parse(session)).toEqual(session);
+      const browser = { status: 'authenticated', user, restriction };
+      expect(browserSessionResolutionSchema.parse(browser)).toEqual(browser);
+      expect(loginResponseSchema.parse({ success: true, accessToken, restriction })).toMatchObject({
+        success: true,
+        restriction,
+      });
+    }
+    for (const restriction of [null, { status: 'ACTIVE' }, { status: 'SUSPENDED' }]) {
+      expect(
+        apiSessionResponseSchema.safeParse({ authenticated: true, user, restriction }).success,
+      ).toBe(false);
+    }
+    expect(
+      apiSessionResponseSchema.safeParse({
+        authenticated: false,
+        reason: 'SESSION_REVOKED',
+        restriction: { status: 'BANNED' },
+      }).success,
+    ).toBe(false);
+  });
+
   it('browser session 결과는 인증된 회원이 재동의를 기다릴 때만 reconsentRequired: true를 싣는다', () => {
     const user = {
       id: 'user-1',

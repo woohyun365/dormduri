@@ -49,12 +49,14 @@ function setup() {
   const createTicketWithMessage = vi.fn().mockResolvedValue({ ticket, message });
   const findOwnedReportCase = vi.fn().mockResolvedValue({ id: 'report-1' });
   const findOwnedEnforcementNotice = vi.fn().mockResolvedValue({ id: 'participant-1' });
+  const findEnforcementAppeal = vi.fn().mockResolvedValue(null);
   const listRecentTicketCreatedAts = vi.fn().mockResolvedValue([]);
   const findPublishedFaqArticle = vi.fn().mockResolvedValue({ id: 'faq-1' });
   const repository = {
     createTicketWithMessage,
     findOwnedReportCase,
     findOwnedEnforcementNotice,
+    findEnforcementAppeal,
     listRecentTicketCreatedAts,
     findPublishedFaqArticle,
   } as unknown as Mocked<SupportTicketRepository>;
@@ -72,6 +74,7 @@ function setup() {
     tx,
     findOwnedReportCase,
     findOwnedEnforcementNotice,
+    findEnforcementAppeal,
     listRecentTicketCreatedAts,
     findPublishedFaqArticle,
   };
@@ -213,6 +216,65 @@ describe('CreateSupportTicketCommand', () => {
 
     expect(createTicketWithMessage).not.toHaveBeenCalled();
   });
+
+  it.each(['SANCTION', 'TEMPORARY_RESTRICTION'] as const)(
+    '%s 이의는 조치를 가리켜야 하고 이미 이의를 낸 조치면 ticket을 만들지 않는다',
+    async (appealCategory) => {
+      const { command, createTicketWithMessage, findEnforcementAppeal, tx } = setup();
+      const appeal = (relatedEntityId?: string) =>
+        command.execute({
+          authUser: { id: 'user-1', gender: 'M', campus: 'CHUNCHEON' },
+          request: {
+            category: 'APPEAL',
+            appealCategory,
+            relatedEntityId,
+            subject: '이용 제한 이의 신청',
+            body: '재검토를 요청합니다.',
+            emailReplyConsent: false,
+          },
+        });
+
+      await expect(appeal()).rejects.toMatchObject({
+        status: 400,
+        response: { code: 'SUPPORT_RELATED_ENFORCEMENT_NOTICE_REQUIRED' },
+      });
+      findEnforcementAppeal.mockResolvedValueOnce({ id: 'ticket-0' });
+      await expect(appeal('sanction.sanction-1')).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'SUPPORT_APPEAL_ALREADY_SUBMITTED' },
+      });
+
+      expect(findEnforcementAppeal).toHaveBeenCalledExactlyOnceWith({
+        client: tx,
+        enforcementNoticeId: 'sanction.sanction-1',
+        requesterUserId: 'user-1',
+      });
+      expect(createTicketWithMessage).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['SUSPENDED', 'BANNED'] as const)(
+    '%s 회원의 새 문의는 이의와 개인정보 요청만 받고 나머지는 transaction 전에 거절한다',
+    async (restriction) => {
+      const { command, createTicketWithMessage, runSerializableTransaction } = setup();
+      const create = (category: 'BUG' | 'ACCOUNT' | 'PRIVACY_REQUEST') =>
+        command.execute({
+          authUser: { id: 'user-1', gender: 'M', campus: 'CHUNCHEON', restriction },
+          request: { category, subject: '문의', body: '문의 본문', emailReplyConsent: false },
+        });
+
+      for (const category of ['BUG', 'ACCOUNT'] as const) {
+        await expect(create(category)).rejects.toMatchObject({
+          status: 403,
+          response: { code: 'SUPPORT_TICKET_CATEGORY_RESTRICTED' },
+        });
+      }
+      expect(runSerializableTransaction).not.toHaveBeenCalled();
+
+      await create('PRIVACY_REQUEST');
+      expect(createTicketWithMessage).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('한도를 채운 회원의 문의는 다시 보낼 시각과 함께 거절하고 ticket을 만들지 않는다', async () => {
     const {

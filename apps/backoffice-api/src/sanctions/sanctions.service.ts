@@ -12,6 +12,8 @@ import type {
   RestrictedWithdrawalState,
   SanctionReplaceRequest,
 } from '@repo/shared/backoffice';
+import { SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID } from '@repo/shared/support';
+import { isOpenSupportTicket } from '@repo/support-data-access';
 import { isRecentlyReauthenticated } from '../admin-identity/session/session-policy.js';
 import {
   adminActor,
@@ -61,7 +63,7 @@ interface AuditedCommand {
 
 /**
  * Measures without a report decision (README §16): one member's record of them, a measure taken, revoked, replaced or a
- * text restored, and the withdrawal of a member who cannot sign in. A command appends its audit row and does everything
+ * text restored, and the withdrawal a restricted member asked for. A command appends its audit row and does everything
  * else in one Serializable transaction, so of two operators on the same measure one gets `conflict` and writes nothing.
  */
 export class SanctionsService {
@@ -177,14 +179,15 @@ export class SanctionsService {
   }
 
   /**
-   * Asks the user API to withdraw a member who wrote in because a measure keeps them out (incident-enforcement.md
-   * IE-R8). The address they wrote from must be the account's school email; it is compared and kept nowhere. Why the
-   * operator ran it stays on the audit row only, because the request goes once it is done.
+   * Asks the user API to withdraw a restricted member who asked for it (incident-enforcement.md IE-R8): in a ticket sent
+   * signed in, which must be the member's open withdrawal request, or by mail, whose address must be the account's
+   * school email and is compared and kept nowhere. Why the operator ran it stays on the audit row only, because the
+   * request goes once it is done.
    */
   requestWithdrawal(
     session: AdminRequestSession,
     userId: string,
-    { email, reason }: RestrictedWithdrawalRequest,
+    { reason, ...asked }: RestrictedWithdrawalRequest,
     requestId: string,
   ): Promise<RestrictedWithdrawalState> {
     return this.run(
@@ -199,10 +202,19 @@ export class SanctionsService {
       async (tx, { operatorAuditEventId, now }) => {
         const member = await readMemberStanding(tx, userId, now);
         if (!member) throw new BackofficeApiError('not_found');
-        if (!member.restricted || member.synthetic || !member.ownsEmail(email)) {
+        const askedByMember =
+          'ticketId' in asked
+            ? await isOpenSupportTicket(tx, {
+                ticketId: asked.ticketId,
+                requesterUserId: userId,
+                category: 'PRIVACY_REQUEST',
+                relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+              })
+            : member.ownsEmail(asked.email);
+        if (!member.restricted || member.synthetic || !askedByMember) {
           throw new BackofficeApiError(
             'conflict',
-            'only a restricted member is withdrawn, asked for from the school email of the account',
+            'only a restricted member is withdrawn, asked for in their open withdrawal request or from the school email of the account',
           );
         }
         await requestMemberWithdrawal(tx, { targetUserId: userId, operatorAuditEventId, now });

@@ -26,12 +26,14 @@ import type { AuthenticatedSessionRecord } from './auth-session.repository.js';
 import {
   resolveAccountRestriction,
   type AccountRestrictionState,
+  type ResolvedAccountRestriction,
 } from './account-restriction.policy.js';
 
 interface AuthenticatedSessionRef {
   userId: string;
   sessionId: string;
   reconsentRequired: boolean;
+  restriction: ResolvedAccountRestriction | null;
   user: {
     id: string;
     email: string;
@@ -58,7 +60,8 @@ const SESSION_REJECTION_REASON_MAP = {
   session_expired: 'SESSION_EXPIRED',
   deleted_user: 'ACCOUNT_DELETED',
   account_identity_incomplete: 'ACCOUNT_IDENTITY_INCOMPLETE',
-  // The session row stays (D-AST14): it opens again once the suspension ends, so the client reads it as signed out.
+  // Only for a client that does not take a restricted session (AU-R164). The session row stays: it opens again once the
+  // suspension ends, so that client reads it as signed out.
   account_restricted: 'SESSION_REVOKED',
 } as const satisfies Record<string, ApiSessionRejectionReason>;
 
@@ -81,6 +84,7 @@ export class CurrentSessionQuery {
     return toAuthenticatedSessionResult(
       this.toSessionUserSummary(resolution.session),
       resolution.session.reconsentRequired,
+      resolution.session.restriction,
     );
   }
 
@@ -96,20 +100,21 @@ export class CurrentSessionQuery {
   }
 
   /**
-   * The actor of a session by its id, judged like the HTTP guard (revoked, absolute expiry, deleted account,
-   * suspension or ban, reconsent gate) but without an access token. The realtime ticket consumption reads it on the
-   * instance that opens the socket (realtime platform plan D-RT3). A rejected session returns null; a member who owes
-   * reconsent comes back with `reconsentRequired` and the caller refuses them.
+   * The actor of a session by its id, judged by the session rules of the HTTP guard (revoked, absolute expiry, deleted
+   * account, reconsent gate) but without an access token. The realtime ticket consumption reads it on the instance that
+   * opens the socket (realtime platform plan D-RT3). A rejected session returns null, and so does a suspended or banned
+   * member, whose session the HTTP guard lets through to the routes marked for it (AU-R164). A member who owes reconsent
+   * comes back with `reconsentRequired` and the caller refuses them.
    */
   async resolveSessionActorContext(sessionId: string): Promise<ResolvedAuthActorContext | null> {
     const session = await this.repository.findAuthenticatedSessionById(sessionId);
     const rejectedReason =
       resolveSessionStandingRejectionReason(session) ??
-      (await this.resolveAccountRestrictionReason(session));
+      ((await this.resolveRestriction(session)) ? 'account_restricted' : null);
     if (rejectedReason || !session) {
       return null;
     }
-    const authenticated = await this.toAuthenticatedSessionRef(session);
+    const authenticated = await this.toAuthenticatedSessionRef(session, null);
     return authenticated ? toResolvedActorContext(authenticated) : null;
   }
 
@@ -141,9 +146,11 @@ export class CurrentSessionQuery {
       parsedAccessToken.tokenHash,
     );
 
+    const sessionRejectedReason = resolveSessionRejectionReason(session);
+    const restriction = sessionRejectedReason ? null : await this.resolveRestriction(session);
     const rejectedReason =
-      resolveSessionRejectionReason(session) ??
-      (await this.resolveAccountRestrictionReason(session));
+      sessionRejectedReason ??
+      (restriction && !requestContext.acceptsRestrictedSession ? 'account_restricted' : null);
     if (rejectedReason) {
       await this.recordOpaqueTransportRejected('access', rejectedReason, requestContext, {
         sessionId: parsedAccessToken.sessionId,
@@ -155,7 +162,9 @@ export class CurrentSessionQuery {
       };
     }
 
-    const authenticated = session ? await this.toAuthenticatedSessionRef(session) : null;
+    const authenticated = session
+      ? await this.toAuthenticatedSessionRef(session, restriction)
+      : null;
     if (!authenticated) {
       return { authenticated: false, reason: 'ACCOUNT_IDENTITY_INCOMPLETE' };
     }
@@ -164,6 +173,7 @@ export class CurrentSessionQuery {
 
   private async toAuthenticatedSessionRef(
     session: AuthenticatedSessionRecord,
+    restriction: ResolvedAccountRestriction | null,
   ): Promise<AuthenticatedSessionRef | null> {
     const displayIdentity = session.user.displayIdentity;
     const profileBasics = session.user.profileBasics;
@@ -172,8 +182,10 @@ export class CurrentSessionQuery {
     }
 
     // Sign-in and renewal stored the gate; it is read again only after an approved version that asks again took
-    // effect, so the first request after that time already meets the gate (AU-R156).
-    const reconsentRequired = isReconsentCheckDue(session.reconsentCheckAt)
+    // effect, so the first request after that time already meets the gate (AU-R156). A restricted member is not asked
+    // meanwhile, so the read waits for the first request after the restriction (AU-R164).
+    const reconsentCheckDue = !restriction && isReconsentCheckDue(session.reconsentCheckAt);
+    const reconsentRequired = reconsentCheckDue
       ? (await this.repository.refreshReconsentGate(session.id, session.userId)).reconsentRequired
       : session.reconsentRequired;
 
@@ -181,6 +193,7 @@ export class CurrentSessionQuery {
       userId: session.userId,
       sessionId: session.id,
       reconsentRequired,
+      restriction,
       user: {
         id: session.user.id,
         email: session.user.email,
@@ -194,20 +207,16 @@ export class CurrentSessionQuery {
   }
 
   /**
-   * A suspended or banned account's sessions are refused while the restriction lasts by the database clock, the same
-   * judgment as sign-in (D-AST14). Only an account that is not active reads the clock.
+   * The restriction in force on the session's account by the database clock, the same judgment as sign-in (D-AST14).
+   * Only an account that is not active reads the clock.
    */
-  private async resolveAccountRestrictionReason(
+  private async resolveRestriction(
     session: { user: AccountRestrictionState } | null,
-  ): Promise<'account_restricted' | null> {
+  ): Promise<ResolvedAccountRestriction | null> {
     if (!session || session.user.status === 'ACTIVE') {
       return null;
     }
-    const restriction = resolveAccountRestriction(
-      session.user,
-      await this.repository.getDatabaseNow(),
-    );
-    return restriction ? 'account_restricted' : null;
+    return resolveAccountRestriction(session.user, await this.repository.getDatabaseNow());
   }
 
   private async recordOpaqueTransportRejected(
@@ -242,5 +251,6 @@ function toResolvedActorContext(session: AuthenticatedSessionRef): ResolvedAuthA
     actorId: session.user.id,
     capabilities: SELF_SERVICE_AUTH_CAPABILITIES,
     reconsentRequired: session.reconsentRequired,
+    ...(session.restriction ? { restriction: session.restriction.status } : {}),
   };
 }
