@@ -256,4 +256,40 @@ describe('support shared/API contract', () => {
       }).success,
     ).toBe(false);
   });
+
+  it('문의 상세는 결정된 이의에만 최종 결정을 싣고 목록에는 싣지 않는다', () => {
+    const appeal = {
+      id: 'ticket-1',
+      category: 'APPEAL',
+      subject: '정지에 이의가 있어요',
+      status: 'CLOSED',
+      relatedEntityId: 'sanction.sanction-1',
+      appealCategory: 'SANCTION',
+      emailReplyConsent: false,
+      lastMessageAt: '2026-12-25T00:00:00.000Z',
+      closedAt: '2026-12-25T00:00:00.000Z',
+      createdAt: '2026-12-24T00:00:00.000Z',
+      updatedAt: '2026-12-25T00:00:00.000Z',
+    };
+    const appealDecision = { outcome: 'REVOKED', decidedAt: '2026-12-25T00:00:00.000Z' };
+
+    expect(supportTicketDetailResponseSchema.parse({ ticket: appeal, messages: [] })).toEqual({
+      ticket: appeal,
+      messages: [],
+    });
+    const decided = { ticket: { ...appeal, appealDecision }, messages: [] };
+    expect(supportTicketDetailResponseSchema.parse(decided)).toEqual(decided);
+    expect(
+      supportTicketDetailResponseSchema.safeParse({
+        ticket: { ...appeal, appealDecision: { ...appealDecision, reason: '운영 메모' } },
+        messages: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      supportTicketListResponseSchema.safeParse({
+        items: [{ ...appeal, appealDecision }],
+        pageInfo: { hasNextPage: false, nextCursor: null },
+      }).success,
+    ).toBe(false);
+  });
 });

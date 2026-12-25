@@ -91,6 +91,16 @@ export const backofficeUserSanctionsResponseSchema = z.strictObject({
     .strictObject({ participantId: memberServiceIdSchema, seasonName: z.string().min(1) })
     .nullable(),
   withdrawal: restrictedWithdrawalStateSchema.nullable(),
+  /**
+   * The measures that take no appeal any more, each with the one written against it. `ticketId` is null for a measure
+   * that came from the decision on another appeal (incident-enforcement.md IE-R9).
+   */
+  appealed: z.array(
+    z.strictObject({
+      measureId: memberServiceIdSchema,
+      ticketId: memberServiceIdSchema.nullable(),
+    }),
+  ),
 });
 
 const sanctionShape = {

@@ -248,4 +248,24 @@ describe('member enforcement notice contract', () => {
       }).success,
     ).toBe(false);
   });
+
+  it('조치 고지 하나 읽기는 결정된 이의의 최종 결정과 이의 결정으로 생긴 조치라는 표시를 받는다', () => {
+    const appeal = { id: 'ticket-2', status: 'CLOSED', submittedAt: serverTime };
+    const decided = {
+      ...ledgerNotice,
+      appeal: { ...appeal, appealDecision: { outcome: 'UPHELD', decidedAt: closedTime } },
+    };
+    const fromDecision = { ...ledgerNotice, appeal: null, fromAppealDecision: true };
+
+    for (const notice of [decided, fromDecision]) {
+      expect(enforcementNoticeDetailResponseSchema.parse({ notice })).toEqual({ notice });
+    }
+    for (const notice of [
+      { ...decided, appeal: { ...appeal, appealDecision: { outcome: 'DISMISSED' } } },
+      { ...fromDecision, fromAppealDecision: false },
+      { ...decided, appeal: { ...decided.appeal, reason: '운영 메모' } },
+    ]) {
+      expect(enforcementNoticeDetailResponseSchema.safeParse({ notice }).success).toBe(false);
+    }
+  });
 });

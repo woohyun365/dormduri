@@ -16,10 +16,10 @@
   - 발행·메일 대기열 행에는 알림 id와 전달 상태만 들어가고 알림 내용과 메일 주소는 들어가지 않습니다. 신호 값은 고정 문자열입니다(`NI-R6`).
 - `delivery-policy.ts`: 종류마다 회원이 끌 수 있는지(`NOTIFICATION_OPT_OUT_BY_KIND`, `NI-R16`)와 어느 채널로 보낼지(`notificationChannels`, `NI-R17`)를
   정합니다. 종류를 더하면 map에 행이 없어 typecheck가 실패합니다. 모든 종류가 알림함(`INBOX`)으로 가고, 운영팀 답변과 해결·종료
-  (`SUPPORT_TICKET_REPLIED`·`SUPPORT_TICKET_RESOLVED`), 이용 정지·영구정지 고지(`ENFORCEMENT_APPLIED` 가운데 두 조치), 계정을 다시 쓸 수 있게 된 조치 풀림(`ENFORCEMENT_LIFTED`)은 메일(`EMAIL`)로도 갑니다. 회원이 그 문의의 메일을 켰는지는 여기서 읽지 않고
+  (`SUPPORT_TICKET_REPLIED`·`SUPPORT_TICKET_RESOLVED`), 이의 결과(`SUPPORT_APPEAL_RESOLVED`), 이용 정지·영구정지 고지(`ENFORCEMENT_APPLIED` 가운데 두 조치), 계정을 다시 쓸 수 있게 된 조치 풀림(`ENFORCEMENT_LIFTED`)은 메일(`EMAIL`)로도 갑니다. 회원이 그 문의의 메일을 켰는지는 여기서 읽지 않고
   사용자 API의 메일 dispatcher가 보낼 때 읽습니다. `writeNotification`은 쓰기 전에 이 함수를 부릅니다. 알림함이 빠진 종류는 아무것도 쓰지 않고 오류를 냅니다.
 - `source-event-key.ts`: 원천 사건 키를 만드는 함수 묶음 `notificationSourceEventKeys`입니다. 키 type은 이 함수만 만들 수 있어서 부르는
-  쪽이 문자열을 짓지 않습니다. 문의 접수(문의 id), 답변(답변 message id), 해결·닫힘(문의 id·새 상태·바뀐 시각), 신고 접수(신고 id), 신고 결과(신고 id), 조치 고지(고지 id), 조치 풀림(고지 id),
+  쪽이 문자열을 짓지 않습니다. 문의 접수(문의 id), 답변(답변 message id), 해결·닫힘(문의 id·새 상태·바뀐 시각), 이의 결정(문의 id), 신고 접수(신고 id), 신고 결과(신고 id), 조치 고지(고지 id), 조치 풀림(고지 id),
   대화방 시작(대화방 id)입니다.
 - `outbox-signal.ts`: 대기열 channel의 기본 이름과 신호 값, DB schema에서 실제 channel 이름을 만드는
   `notificationOutboxChannel(schema)`입니다. 사용자 API는 자기 LISTEN channel 이름 규칙으로 만들어 넘기고, 백오피스 API는 이 함수를

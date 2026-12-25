@@ -41,6 +41,10 @@ export const notificationSourceEventKeys = {
       input.changedAt.toISOString().replaceAll(':', ''),
     );
   },
+  /** An operator decided the appeal, which happens once. */
+  supportAppealDecided(ticketId: string) {
+    return sourceEventKey('support-ticket', ticketId, 'appeal-decided');
+  },
   /** The member's report was received. */
   reportReceived(reportId: string) {
     return sourceEventKey('report', reportId, 'received');

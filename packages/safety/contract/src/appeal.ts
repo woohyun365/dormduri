@@ -19,5 +19,12 @@ export const memberAppealTicketSchema = z.strictObject({
   submittedAt: isoDateTimeStringSchema,
 });
 
+// The operator's final decision on an appeal against a measure: it stands, was taken back, or another took its place.
+export const memberAppealDecisionSchema = z.strictObject({
+  outcome: z.enum(['UPHELD', 'REVOKED', 'CHANGED']),
+  decidedAt: isoDateTimeStringSchema,
+});
+
+export type MemberAppealDecision = z.infer<typeof memberAppealDecisionSchema>;
 export type MemberAppealTicketStatus = z.infer<typeof memberAppealTicketStatusSchema>;
 export type MemberAppealTicket = z.infer<typeof memberAppealTicketSchema>;

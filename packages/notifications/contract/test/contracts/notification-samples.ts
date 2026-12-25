@@ -33,6 +33,15 @@ export const sentSamples = {
     sender: { type: 'OPERATOR', displayName: '돔두리 운영팀' },
     subject: '로그인이 되지 않아요',
   },
+  SUPPORT_APPEAL_RESOLVED: {
+    ...row,
+    id: 'notification-11',
+    kind: 'SUPPORT_APPEAL_RESOLVED',
+    target: { type: 'SUPPORT_TICKET', id: 'ticket-2' },
+    payload: { outcome: 'REVOKED', occurredAt },
+    sender: { type: 'OPERATOR', displayName: '돔두리 운영팀' },
+    subject: '정지에 이의가 있어요',
+  },
   REPORT_RECEIVED: {
     ...row,
     id: 'notification-3',
