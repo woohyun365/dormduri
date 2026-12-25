@@ -13,14 +13,11 @@ import { createDeletionArchiveJobsTx } from '../../retention/archive-jobs/create
 import { createRegistrationBlockTx } from '../../retention/registration-blocks/registration-block.repository.js';
 import type { AccountIdentifierSourcePort } from '../../retention/retained-identities/account-identifier-source.port.js';
 import { createRetainedIdentitySnapshotTx } from '../../retention/retained-identities/create-retained-identity-snapshot.command.js';
-import type { SeasonContextPort } from '../../seasons/ports/season-context.port.js';
 import { recordDisplayIdentityNicknameChangeAuditTx } from '../../profiles/identity/audit/display-identity-nickname-audit.repository.js';
+import type { AccountDeletionRegistrationBlockSource } from '../ports/account-deletion-hold-source.port.js';
+import type { AccountDeletionSeasonPort } from '../ports/account-deletion-season.port.js';
+import type { AccountDeletionHoldSourcesQuery } from './account-deletion-hold-sources.query.js';
 import {
-  findAccountDeletionHoldSourcesTx,
-  findRegistrationBlockTx,
-} from './account-deletion-hold-sources.query.js';
-import {
-  buildAccountDeletionDisplayAuditMetadata,
   buildAccountDeletionRetainedIdentityMetadata,
   buildDeletedDisplayIdentityNormalized,
 } from './account-deletion-deidentification.mapper.js';
@@ -28,7 +25,6 @@ import {
   applyDisplayIdentityDeletionTombstoneTx,
   deleteAcademicIdentityForDeletedUserTx,
   deleteProfileBasicsNoticesAndReviewItemsForDeletedUserTx,
-  findAccountDeletionCurrentParticipant,
   findAccountDeletionTransactionUser,
   findAccountDeletionUser,
   markAccountDeletedTx,
@@ -41,7 +37,6 @@ import {
   assertAccountDeletionPasswordMatches,
   assertAccountDeletionUserExists,
   assertAccountIsNotDeleted,
-  isAccountDeletionBlockedBySeasonParticipation,
 } from './account-deletion-precondition.policy.js';
 import {
   appendAccountChangeEvent,
@@ -53,7 +48,7 @@ import type { AccountDeletionTransactionUser } from './account-deletion.reposito
 interface RequestAccountDeletionCommandDeps {
   prisma: PrismaService;
   retentionWorkerPrisma: RetentionWorkerPrismaService;
-  seasonsService: SeasonContextPort;
+  season: AccountDeletionSeasonPort;
   passwordVerifier: Pick<AuthPasswordVerifier, 'verifyAccountPassword'>;
   addressRecordEraser: Pick<
     AuthAddressRecordEraser,
@@ -61,6 +56,8 @@ interface RequestAccountDeletionCommandDeps {
   >;
   sessionEndSignal: Pick<AccountSessionEndSignal, 'send'>;
   accountIdentifiers: AccountIdentifierSourcePort;
+  holdSources: Pick<AccountDeletionHoldSourcesQuery, 'findHoldSourcesTx'>;
+  registrationBlockSource: AccountDeletionRegistrationBlockSource;
 }
 
 /**
@@ -124,14 +121,15 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
       );
       assertAccountDeletionPasswordMatches(passwordMatches);
 
-      const seasonContext = await deps.seasonsService.getCurrentSeasonContext(user.campus, now);
-      if (seasonContext) {
-        const currentParticipant = await findAccountDeletionCurrentParticipant(deps.prisma, {
-          seasonId: seasonContext.season.id,
-          userId: user.id,
-        });
-
-        assertAccountDeletionAllowedForCurrentSeasonParticipant(currentParticipant, seasonContext);
+      const season = await deps.season.findCurrentSeason(user.campus, now);
+      if (season) {
+        assertAccountDeletionAllowedForCurrentSeasonParticipant(
+          await deps.season.findParticipation(deps.prisma, {
+            seasonId: season.id,
+            userId: user.id,
+          }),
+          season,
+        );
       }
 
       await deps.retentionWorkerPrisma.runSerializableTransaction(async (tx) => {
@@ -140,13 +138,11 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
         assertAccountDeletionUserExists(txUser);
         assertAccountIsNotDeleted(txUser);
 
-        if (seasonContext) {
-          const txParticipant = await findAccountDeletionCurrentParticipant(tx, {
-            seasonId: seasonContext.season.id,
-            userId: txUser.id,
-          });
-
-          assertAccountDeletionAllowedForCurrentSeasonParticipant(txParticipant, seasonContext);
+        if (season) {
+          assertAccountDeletionAllowedForCurrentSeasonParticipant(
+            await deps.season.findParticipation(tx, { seasonId: season.id, userId: txUser.id }),
+            season,
+          );
         }
 
         await applyAccountDeletionTx(tx, deps, {
@@ -190,17 +186,15 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
         throw new Error('[UserDeletionOwner] user profile basics row is required');
       }
 
-      const seasonContext = await deps.seasonsService.getCurrentSeasonContext(user.campus, now);
-      if (
-        seasonContext &&
-        isAccountDeletionBlockedBySeasonParticipation(
-          await findAccountDeletionCurrentParticipant(deps.prisma, {
-            seasonId: seasonContext.season.id,
-            userId: user.id,
-          }),
-        )
-      ) {
-        return 'season-blocked';
+      const season = await deps.season.findCurrentSeason(user.campus, now);
+      if (season) {
+        const participation = await deps.season.findParticipation(deps.prisma, {
+          seasonId: season.id,
+          userId: user.id,
+        });
+        if (participation?.registered) {
+          return 'season-blocked';
+        }
       }
 
       return deps.retentionWorkerPrisma.runSerializableTransaction(async (tx) => {
@@ -211,16 +205,14 @@ export function createRequestAccountDeletionCommand(deps: RequestAccountDeletion
         if (txUser.deletedAt) {
           return 'already-deleted';
         }
-        if (
-          seasonContext &&
-          isAccountDeletionBlockedBySeasonParticipation(
-            await findAccountDeletionCurrentParticipant(tx, {
-              seasonId: seasonContext.season.id,
-              userId: txUser.id,
-            }),
-          )
-        ) {
-          return 'season-blocked';
+        if (season) {
+          const participation = await deps.season.findParticipation(tx, {
+            seasonId: season.id,
+            userId: txUser.id,
+          });
+          if (participation?.registered) {
+            return 'season-blocked';
+          }
         }
 
         await applyAccountDeletionTx(tx, deps, {
@@ -259,7 +251,11 @@ async function applyAccountDeletionTx(
   tx: Prisma.TransactionClient,
   deps: Pick<
     RequestAccountDeletionCommandDeps,
-    'addressRecordEraser' | 'sessionEndSignal' | 'accountIdentifiers'
+    | 'addressRecordEraser'
+    | 'sessionEndSignal'
+    | 'accountIdentifiers'
+    | 'holdSources'
+    | 'registrationBlockSource'
   >,
   input: { txUser: AccountDeletionTransactionUser; now: Date; actor: AccountDeletionActor },
 ) {
@@ -268,7 +264,7 @@ async function applyAccountDeletionTx(
     throw new Error('[UserDeletionOwner] user display identity row is required');
   }
 
-  const holdSources = await findAccountDeletionHoldSourcesTx(tx, {
+  const holdSources = await deps.holdSources.findHoldSourcesTx(tx, {
     userId: txUser.id,
     deletedAt: now,
   });
@@ -282,7 +278,7 @@ async function applyAccountDeletionTx(
     metadata: buildAccountDeletionRetainedIdentityMetadata(),
   });
 
-  const registrationBlock = await findRegistrationBlockTx(tx, {
+  const registrationBlock = await deps.registrationBlockSource.findBlockTx(tx, {
     userId: txUser.id,
     deletedAt: now,
     reportOpen: holdSources.reportOpen,
@@ -329,7 +325,6 @@ async function applyAccountDeletionTx(
     nextNickname: retained.displayLabel,
     nextNicknameNormalized: buildDeletedDisplayIdentityNormalized(retained),
     changedAt: now,
-    metadata: buildAccountDeletionDisplayAuditMetadata(),
   });
 
   await applyDisplayIdentityDeletionTombstoneTx(tx, {

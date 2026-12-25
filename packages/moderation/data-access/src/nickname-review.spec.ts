@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  closeNicknameReviewAsEnforced,
   nicknameJudge,
   readNicknameTermList,
   reconcileNicknameReviews,
@@ -82,6 +83,26 @@ describe('nicknameJudge', () => {
       expect(found(false)).toEqual(['reserved-1', 'blocked-1']);
       expect(found(true)).toEqual(['blocked-1']);
     }
+  });
+});
+
+describe('closeNicknameReviewAsEnforced', () => {
+  it('그 회원의 열린 행만 운영자가 바꾼 것으로 닫고 감사 사건을 남긴다', async () => {
+    const { tx, items } = client([]);
+    await closeNicknameReviewAsEnforced(tx, {
+      userId: 'member-1',
+      operatorAuditEventId: 'audit-1',
+      now: NOW,
+    });
+    expect(items.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { userId: 'member-1', status: 'OPEN' },
+      data: {
+        status: 'ENFORCED',
+        closedAt: NOW,
+        operatorAuditEventId: 'audit-1',
+        updatedAt: NOW,
+      },
+    });
   });
 });
 

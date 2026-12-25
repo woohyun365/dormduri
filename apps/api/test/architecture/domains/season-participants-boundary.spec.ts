@@ -75,10 +75,6 @@ const participantPublicSurfaces = {
   'lifestyle/lifestyle-persistence.mapper': 'existing pure lifestyle projection',
   'participants/season-participant-records': 'existing pure selectors, mappers and types',
 };
-// Account deletion hold source (data-retention.md DR-R7), read only by the deletion transaction.
-const participantDeletionHoldCaller =
-  'account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts';
-const participantDeletionHoldTarget = 'retention/participant-enforcement-record.query';
 
 function participantImportViolations(caller: string, source: string): string[] {
   if (caller.startsWith('season-participants/')) return [];
@@ -95,8 +91,6 @@ function participantImportViolations(caller: string, source: string): string[] {
     if (!path.startsWith('season-participants/')) return;
     const target = path.slice('season-participants/'.length);
     if (Object.hasOwn(participantPublicSurfaces, target)) return;
-    if (caller === participantDeletionHoldCaller && target === participantDeletionHoldTarget)
-      return;
     violations.add(path);
   }
   function visit(node: ts.Node) {
@@ -253,21 +247,14 @@ describe('season-participants product architecture boundary', () => {
     ).toEqual([]);
   });
 
-  it('keeps public surfaces and the exact deletion hold collaboration tied to existing source', () => {
+  it('keeps public surfaces and the deletion hold source tied to existing source', () => {
     for (const [target, reason] of Object.entries(participantPublicSurfaces)) {
       expect(reason.length).toBeGreaterThan(0);
       expect(existsSync(join(seasonParticipantsRoot, `${target}.ts`)), target).toBe(true);
     }
-    expect(existsSync(join(seasonParticipantsRoot, `${participantDeletionHoldTarget}.ts`))).toBe(
-      true,
-    );
-    const deletionHoldSources = readSource(join(apiSourceRoot, participantDeletionHoldCaller));
     expect(
-      participantImportViolations(
-        'account-lifecycle/account-deletion/other.ts',
-        deletionHoldSources,
-      ),
-    ).toContain(`season-participants/${participantDeletionHoldTarget}`);
+      existsSync(join(seasonParticipantsRoot, 'retention/participant-enforcement-record.query.ts')),
+    ).toBe(true);
   });
 
   it('normalizes TS and extensionless paths without confusing a similarly named owner', () => {
@@ -303,9 +290,14 @@ describe('season-participants product architecture boundary', () => {
     ).toEqual([]);
   });
 
-  it('limits the deletion hold source to the exact account deletion query', () => {
+  it('keeps the deletion hold source with its owner, which registers it with the account deletion', () => {
     const source = `import { hasParticipantEnforcementRecordSinceTx } from '../../season-participants/retention/participant-enforcement-record.query.js';`;
-    expect(participantImportViolations(participantDeletionHoldCaller, source)).toEqual([]);
+    expect(
+      participantImportViolations(
+        'account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts',
+        source,
+      ),
+    ).toHaveLength(1);
     expect(
       participantImportViolations(
         'account-lifecycle/account-deletion/request-account-deletion.command.ts',

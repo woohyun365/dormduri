@@ -21,6 +21,10 @@ profiles nor `members`. In user, `accounts`, `auth` and `identity` import nothin
   registration locks the nickname and academic identity, with the caller's transaction client; `season-participants` implements it.
   `CurrentUserSeasonStatusRegistry` gives the season and matching part of the current-user screen; `matches` implements it. Both are
   [required ports](../platform/README.md): the app does not start without an implementation.
+- `ProfileSafetyPortsModule` (`ports/`): `NicknameMeasureRegistry` says whether a measure that replaced a nickname still stands;
+  `social-safety` implements it, and it is a required port as well. `ReplacedNicknamePolicy` (`identity/display/`) finds the measures in the
+  nickname history and refuses the nickname to that member as a blocked word (`docs/policies/community-safety.md` CS-R9), in the check and in
+  the save transaction.
 - `DisplayIdentityModule`: the canonical nickname parse/moderation/current availability provider. Signup (`account-lifecycle`) and the
   current-user nickname update use the same provider without sharing workflow orchestration.
 - `IdentityRetentionTargetRegistration`: registers the nickname/academic identity audit archive handlers with the retention handler
@@ -39,9 +43,9 @@ The product boundary is:
 - `identity/display/`: live display identity, nickname format/moderation/cooldown, edit-unavailable reasons, display nickname update.
 - `identity/academic/`: account academic identity correction, birth-year registration snapshot guard, college correction allowance, use of the birth-year correction an operator opened (`docs/policies/profile-model.md` PM-R51).
 - `identity/audit/`: display/academic identity change audit append/query helpers.
-- `identity/retention/`: nickname/academic identity audit archive handlers and their registration, and the policy-enforced nickname
-  change read that account deletion uses as a hold source.
-- `ports/`: season ports that matching implements. They answer in current-user vocabulary and carry no season row.
+- `identity/retention/`: nickname/academic identity audit archive handlers and their registration.
+- `ports/`: season ports that matching implements, which answer in current-user vocabulary and carry no season row, and the nickname measure
+  port that safety implements.
 
 ## Hard rules
 

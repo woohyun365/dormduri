@@ -36,6 +36,7 @@ COPY packages/tsconfig/package.json packages/tsconfig/package.json
 COPY packages/database/package.json packages/database/package.json
 COPY packages/legal/contract/package.json packages/legal/contract/package.json
 COPY packages/legal/util/package.json packages/legal/util/package.json
+COPY packages/matching/data-access/package.json packages/matching/data-access/package.json
 COPY packages/moderation/util/package.json packages/moderation/util/package.json
 COPY packages/moderation/data-access/package.json packages/moderation/data-access/package.json
 COPY packages/notifications/contract/package.json packages/notifications/contract/package.json
@@ -59,6 +60,7 @@ COPY packages/tsconfig packages/tsconfig
 COPY packages/database packages/database
 COPY packages/legal/contract packages/legal/contract
 COPY packages/legal/util packages/legal/util
+COPY packages/matching/data-access packages/matching/data-access
 COPY packages/moderation/util packages/moderation/util
 COPY packages/moderation/data-access packages/moderation/data-access
 COPY packages/notifications/contract packages/notifications/contract
@@ -79,6 +81,7 @@ RUN test -f packages/database/src/generated/prisma/client.ts && test -f packages
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/database/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/legal/contract/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/legal/util/tsconfig.json
+RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/matching/data-access/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/moderation/util/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/moderation/data-access/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/notifications/contract/tsconfig.json

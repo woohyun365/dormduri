@@ -14,10 +14,12 @@ describe('CurrentUserNicknameCheckQuery', () => {
     validate: vi.fn(),
   };
   const prisma = { userDisplayIdentity: { findUnique: vi.fn() } };
+  const replacedNickname = { assertNotReplaced: vi.fn() };
   const query = new CurrentUserNicknameCheckQuery(
     prisma as never,
     nicknamePolicy as never,
     admission as never,
+    replacedNickname as never,
   );
 
   function recordCall(name: string, value?: unknown) {
@@ -102,6 +104,23 @@ describe('CurrentUserNicknameCheckQuery', () => {
       expect(calls).toEqual(expectedCalls);
     },
   );
+
+  it('answers the nickname an operator replaced as a blocked word, before availability', async () => {
+    replacedNickname.assertNotReplaced.mockRejectedValueOnce(
+      new DisplayIdentityNicknamePolicyError('MODERATION_REJECTED', 'rejected'),
+    );
+
+    await expect(query.execute('user-1', '새이름')).resolves.toEqual({
+      result: 'REJECTED',
+      reason: 'MODERATION_REJECTED',
+    });
+    expect(replacedNickname.assertNotReplaced).toHaveBeenCalledExactlyOnceWith(
+      prisma,
+      'user-1',
+      parsed,
+    );
+    expect(nicknamePolicy.assertAvailable).not.toHaveBeenCalled();
+  });
 
   it('answers the current nickname as SAME_AS_CURRENT before moderation and availability', async () => {
     prisma.userDisplayIdentity.findUnique.mockImplementation(

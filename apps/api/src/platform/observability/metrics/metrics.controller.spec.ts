@@ -4,12 +4,12 @@ import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiExceptionFilter } from '../../http/api-exception.filter.js';
 import { createHttpAdapter } from '../../http/http-adapter.js';
+import { AUTH_ACCESS_METADATA_KEY } from '../../security/access/auth-access.decorator.js';
 import { RequestLoggingInterceptor } from '../logging/request-logging.interceptor.js';
 import { setServerErrorReporter } from '../sentry/server-error-reporter.js';
 import { HttpMetricsInterceptor } from './http-metrics.interceptor.js';
 import { MetricsAuthGuard } from './metrics-auth.guard.js';
 import { MetricsScrapeGate } from './metrics-scrape-gate.service.js';
-import { AUTH_ACCESS_METADATA_KEY } from '../../security/access/auth-access.decorator.js';
 import { MetricsController } from './metrics.controller.js';
 import { PrometheusRegistryService } from './prometheus-registry.service.js';
 

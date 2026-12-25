@@ -52,6 +52,8 @@ Notification writer는 durable `UserNotification` row와 outbox append를 같은
 | `REPORT_RESOLVED`         | 끌 수 없음   | 알림함                                       |
 | `ENFORCEMENT_APPLIED`     | 끌 수 없음   | 알림함, 메일(이용 정지·영구정지일 때)        |
 | `ENFORCEMENT_LIFTED`      | 끌 수 없음   | 알림함, 메일(계정을 다시 쓸 수 있게 됐을 때) |
+| `NICKNAME_ENFORCED`       | 끌 수 없음   | 알림함                                       |
+| `NICKNAME_RESTORED`       | 끌 수 없음   | 알림함                                       |
 | `PROFILE_FEEDBACK`        | 끌 수 없음   | 알림함                                       |
 | `CHAT_THREAD_CREATED`     | 끌 수 있음   | 알림함                                       |
 
@@ -132,6 +134,7 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 - 조치 고지 id는 이동 대상에 두고, payload는 `enforcement`(조치 종류), `reason`(위반 사유 분류), `occurredAt`만 포함한다.
 - `PROFILE_FEEDBACK`은 프로필 정보를 다시 확인해 달라는 안내다. 같은 조치 고지 id를 이동 대상에 두고, payload는 `reason`, `occurredAt`만 포함한다.
 - `ENFORCEMENT_LIFTED`는 운영자가 조치를 취소하거나 가린 글을 되돌렸을 때, 또는 조치를 바꿔 계정을 다시 쓸 수 있게 됐을 때의 pointer다. 풀린 조치의 고지 id를 이동 대상에 두고, payload는 `enforcement`(풀린 조치 종류), `accountReopened`(계정을 다시 쓸 수 있게 됐는지), `occurredAt`만 포함한다. 취소한 사유는 넣지 않는다.
+- `NICKNAME_ENFORCED`는 운영자가 닉네임을 임시 닉네임으로 바꿨음을, `NICKNAME_RESTORED`는 그 조치를 취소했음을 알리는 pointer다. 조치 고지 id를 이동 대상에 둔다. 앞의 payload는 `reason`, `occurredAt`만, 뒤의 payload는 `nickname`(되돌렸는지, 회원이 정한 닉네임이나 다른 회원 때문에 그대로 두었는지)과 `occurredAt`만 포함한다. 닉네임 원문은 넣지 않는다.
 - 알림 copy는 “서비스 이용 제한이 적용됐어요”, “위반 사유: {category}”, “이의가 있으면 고객센터에서 재검토를 요청할 수 있어요” 수준으로 제한한다.
 - 적용 범위/기간과 정책 기준 요약은 social-safety owner의 self-read API와 Support 화면에서 다시 권한 확인 후 제공한다.
 - 신고인 정보, 신고 원문, 증거 원문, 내부 risk tier, 운영자 메모, 세부 제재 산정 기준은 notification payload에 넣지 않는다.
@@ -175,4 +178,5 @@ Matching 알림은 “요청/수락/거절/매칭 확정이 발생했다”는 �
 | 2026-12-24 | 신고 결과(`REPORT_RESOLVED`)·조치 고지(`ENFORCEMENT_APPLIED`)·프로필 안내(`PROFILE_FEEDBACK`)를 `NI-R12`~`NI-R14`와 `NI-R16` 표에 더하고, payload 절의 옛 이름을 맞췄다. 이용 정지·영구정지 고지는 메일로도 보내며 상태 문장과 고객센터 link만 담는다고 `NI-R17`에 적었다(Owner 확인) | #263 / #264               |
 | 2026-12-24 | 만들거나 읽은 지 1년이 지난 알림을 지우는 정리 작업이 생겨 후행 구현에서 뺐다(보유기간은 [data-retention.md](./data-retention.md) #9로 같음, Owner 확인)                                                                                                                              | #1220                     |
 | 2026-12-24 | 조치 풀림(`ENFORCEMENT_LIFTED`)을 `NI-R12`·`NI-R13`·`NI-R16` 표와 payload 절에 더하고, 계정을 다시 쓸 수 있게 됐을 때만 메일로도 보낸다고 `NI-R17`에 적었다(Owner 확인)                                                                                                               | #1482                     |
+| 2026-12-25 | 닉네임을 임시 닉네임으로 바꾼 알림(`NICKNAME_ENFORCED`)과 그 조치를 취소한 알림(`NICKNAME_RESTORED`)을 `NI-R16` 표와 payload 절에 더했다(Owner 확인)                                                                                                                                  | #1151                     |
 | 2026-12-25 | 이용 정지·영구정지 고지 메일에 정지 종류와 끝 시각, 로그인해 이유를 보는 link를 담고 조치 풀림 메일에는 서비스 link를 담는다고 `NI-R17`을 고쳤다(Owner 확인)                                                                                                                          | #1489                     |

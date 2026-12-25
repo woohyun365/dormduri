@@ -131,7 +131,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   SANCTION_IMPOSE: '신고 없이 조치',
   SANCTION_REVOKE: '조치 취소',
   SANCTION_REPLACE: '조치 바꾸기',
-  CONTENT_MEASURE_RESTORE: '가린 글 되돌리기',
+  CONTENT_MEASURE_RESTORE: '가린 글·닉네임 되돌리기',
+  USER_NICKNAME_ENFORCE: '회원 닉네임 바꾸기',
   USER_WITHDRAWAL_REQUEST: '회원 탈퇴 실행',
 };
 

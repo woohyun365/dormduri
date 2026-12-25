@@ -89,14 +89,20 @@ export function TextAreaField({
 export function SelectField({
   id,
   label,
+  hint,
   children,
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { readonly id: string; readonly label: string }) {
+}: SelectHTMLAttributes<HTMLSelectElement> & {
+  readonly id: string;
+  readonly label: string;
+  readonly hint?: string;
+}) {
   return (
-    <FieldFrame id={id} label={label}>
+    <FieldFrame id={id} label={label} hint={hint}>
       <div className="grid items-center">
         <select
           id={id}
+          aria-describedby={hint ? `${id}-hint` : undefined}
           className={`${CONTROL} col-start-1 row-start-1 appearance-none pr-10`}
           {...props}
         >

@@ -8,6 +8,7 @@ import { CurrentUserViewModule } from './current-user/current-user-view.module.j
 import { DisplayIdentityModule } from './identity/display/display-identity.module.js';
 import { IdentityRetentionTargetRegistration } from './identity/retention/identity-retention-targets.js';
 import { RetentionModule } from '../retention/retention.module.js';
+import { ProfileSafetyPortsModule } from './ports/profile-safety-ports.module.js';
 import { ProfileSeasonPortsModule } from './ports/profile-season-ports.module.js';
 
 @Module({
@@ -16,6 +17,7 @@ import { ProfileSeasonPortsModule } from './ports/profile-season-ports.module.js
     AuthModule,
     CurrentUserViewModule,
     DisplayIdentityModule,
+    ProfileSafetyPortsModule,
     ProfileSeasonPortsModule,
     RetentionModule,
   ],

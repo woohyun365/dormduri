@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type {
   ContentMeasureStatus,
+  ContentMeasureTargetType,
   ConversationMessageTombstoneReason,
   DisplayIdentityNicknameChangeSource,
   ReportStatus,
@@ -161,14 +162,18 @@ describe('account deletion retention integration', () => {
 
   async function seedContentMeasure(
     userId: string,
-    input: { status: ContentMeasureStatus; madeDaysAgo: number },
+    input: {
+      status: ContentMeasureStatus;
+      madeDaysAgo: number;
+      targetType?: ContentMeasureTargetType;
+    },
   ) {
     const createdAt = await daysBeforeDatabaseNow(input.madeDaysAgo);
     await fixture.adminPrisma.contentMeasure.create({
       data: {
         targetUserId: userId,
-        targetType: 'SEASON_PROFILE_INTRO',
-        targetId: `${userId}-participant`,
+        targetType: input.targetType ?? 'SEASON_PROFILE_INTRO',
+        targetId: `${userId}-${input.targetType ?? 'participant'}`,
         status: input.status,
         reason: 'OTHER',
         hiddenAt: createdAt,
@@ -191,7 +196,9 @@ describe('account deletion retention integration', () => {
         source: input.source,
         reason: enforced ? 'ENFORCEMENT_ACTION' : 'USER_REQUEST',
         actorType: enforced ? 'ADMIN' : 'USER',
-        actorId: enforced ? 'operator-1' : userId,
+        ...(enforced
+          ? { operatorAuditEventId: 'audit-1', contentMeasureId: 'measure-1' }
+          : { actorId: userId }),
         previousNickname: `${userId}-before`,
         previousNicknameNormalized: `${userId}-before`,
         nextNickname: userId,
@@ -306,14 +313,6 @@ describe('account deletion retention integration', () => {
         seedDraftParticipant(userId, { deactivatedAt: await daysBeforeDatabaseNow(1_094) }),
     },
     {
-      name: '정책 집행 닉네임 강제 변경',
-      seed: async (userId) =>
-        seedNicknameChange(userId, {
-          source: 'POLICY_ENFORCEMENT',
-          changedAt: await daysBeforeDatabaseNow(1_094),
-        }),
-    },
-    {
       name: '보낸 메시지의 정책 위반 운영 삭제',
       seed: async (userId) =>
         seedSentMessage(userId, {
@@ -374,6 +373,11 @@ describe('account deletion retention integration', () => {
           source: 'POLICY_ENFORCEMENT',
           changedAt: outsideWindow,
         });
+        await seedContentMeasure(userId, {
+          targetType: 'NICKNAME',
+          status: 'DELETED',
+          madeDaysAgo: 1_096,
+        });
         await seedSentMessage(userId, {
           tombstoneReason: 'MODERATION_POLICY_VIOLATION',
           tombstonedAt: outsideWindow,
@@ -432,6 +436,24 @@ describe('account deletion retention integration', () => {
       name: '3년 안에 숨겼다가 삭제한 글',
       seed: (userId) => seedContentMeasure(userId, { status: 'DELETED', madeDaysAgo: 1_094 }),
     },
+    {
+      name: '3년 안에 임시 닉네임으로 바꾼 닉네임',
+      seed: (userId) =>
+        seedContentMeasure(userId, {
+          targetType: 'NICKNAME',
+          status: 'HIDDEN',
+          madeDaysAgo: 1_094,
+        }),
+    },
+    {
+      name: '3년 안에 바꾸고 확정한 닉네임',
+      seed: (userId) =>
+        seedContentMeasure(userId, {
+          targetType: 'NICKNAME',
+          status: 'DELETED',
+          madeDaysAgo: 1_094,
+        }),
+    },
   ])(
     '제재 장부의 기록($name)이 있으면 ENFORCEMENT_RECORD hold가 deletedAt + 3년이다',
     async ({ seed }) => {
@@ -443,7 +465,7 @@ describe('account deletion retention integration', () => {
     },
   );
 
-  it('안내·철회한 제재·복원한 글·3년이 지난 끝난 조치와 다른 회원의 제재만 있으면 ACCOUNT_DELETION hold다', async () => {
+  it('안내·철회한 제재·복원한 글·되돌린 닉네임·3년이 지난 끝난 조치와 다른 회원의 제재만 있으면 ACCOUNT_DELETION hold다', async () => {
     const userId = 'user-ledger-plain';
     await seedDeletionCandidate(userId);
     await seedSanction(userId, { kind: 'FEEDBACK', madeDaysAgo: 1 });
@@ -451,6 +473,15 @@ describe('account deletion retention integration', () => {
     await seedSanction(userId, { kind: 'WARNING', madeDaysAgo: 1_096 });
     await seedSanction(userId, { kind: 'SUSPENSION', madeDaysAgo: 1_096, endsInDays: -1_000 });
     await seedContentMeasure(userId, { status: 'RESTORED', madeDaysAgo: 1 });
+    await seedContentMeasure(userId, {
+      targetType: 'NICKNAME',
+      status: 'RESTORED',
+      madeDaysAgo: 1,
+    });
+    await seedNicknameChange(userId, {
+      source: 'POLICY_ENFORCEMENT',
+      changedAt: await daysBeforeDatabaseNow(1),
+    });
     await seedContentMeasure(userId, { status: 'DELETED', madeDaysAgo: 1_096 });
     await seedSanction('someone-else', { kind: 'PERMANENT_BAN', madeDaysAgo: 1 });
 

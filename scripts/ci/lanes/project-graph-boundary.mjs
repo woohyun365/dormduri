@@ -145,6 +145,14 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:shared', 'type:data-access-api'],
     ),
   },
+  // The matching domain (the nickname copies of the season profiles and the match history an operator's replacement
+  // changes) builds on its own domain and the database package for its data-access library
+  // (docs/architecture/decisions/infra.md `infra.arch.code-unit`). The user API writes its own copies, so only the
+  // backoffice may use it.
+  {
+    sourceTag: 'scope:matching',
+    allowed: only(['scope:matching'], ['scope:tooling'], ['scope:shared', 'type:data-access-api']),
+  },
   // Transitional exceptions: the backoffice Legal API contract of @repo/shared uses the Legal contract, and its current
   // user, home, season, roommate search, campus and dormitory contracts use the account and profile contracts. Remove a
   // set when the branches that use it move to their own domain libraries.
@@ -186,6 +194,7 @@ export const TAG_CONSTRAINTS = Object.freeze([
       ['scope:notifications'],
       ['scope:support'],
       ['scope:moderation'],
+      ['scope:matching'],
       ['scope:shared'],
       ['scope:tooling'],
     ),

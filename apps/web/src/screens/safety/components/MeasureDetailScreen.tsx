@@ -8,6 +8,7 @@ import { appealPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { measureAppealKind } from '../model/safetyAnswers';
 import {
+  closureLine,
   measureDetailCopy,
   measureLabels,
   measureReasonLabels,
@@ -82,7 +83,7 @@ function Parts({ measure }: { measure: MeasureDetail }) {
         <Facts
           facts={[
             ...(measure.closure
-              ? [{ label: copy.closure, value: copy.closures[measure.closure] }]
+              ? [{ label: copy.closure, value: closureLine(measure.action, measure.closure) }]
               : []),
             { label: copy.reason, value: measureReasonLabels[measure.reason] },
             { label: copy.scope, value: measure.scopeLabel },

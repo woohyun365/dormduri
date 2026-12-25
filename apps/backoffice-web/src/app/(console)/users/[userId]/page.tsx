@@ -53,6 +53,7 @@ export default async function MemberPage({
       canEndSessions={hasPermission(session, 'admin:user:session-end')}
       canGrantAcademicChange={hasPermission(session, 'admin:user:academic-grant')}
       canDecideSanctions={hasPermission(session, 'admin:sanction:decide')}
+      canEnforceNickname={hasPermission(session, 'admin:user:nickname-enforce')}
       reviewItemId={reviewItemId}
     />
   );

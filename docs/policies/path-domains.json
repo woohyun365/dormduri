@@ -10,6 +10,7 @@
     "packages/database/**",
     "packages/account/**",
     "packages/legal/**",
+    "packages/matching/**",
     "packages/moderation/**",
     "packages/notifications/**",
     "packages/profile/**",
@@ -501,6 +502,10 @@
     {
       "globs": ["packages/shared/src/match/**"],
       "domains": ["matching-lifecycle"]
+    },
+    {
+      "globs": ["packages/matching/**"],
+      "domains": ["community-safety", "matching-lifecycle", "profile-model"]
     },
     {
       "globs": ["packages/shared/src/notices/**", "packages/notifications/**"],

@@ -26,19 +26,6 @@ export const accountDeletionTransactionUserSelect = {
   },
 } as const;
 
-export const accountDeletionParticipantSelect = {
-  id: true,
-  participationIntent: true,
-  registeredAt: true,
-  declinedAt: true,
-  dormitoryId: true,
-  dormitorySelectionState: true,
-  participantStatus: true,
-  hiddenByAdminAt: true,
-  deactivatedAt: true,
-  profile: { select: { participantId: true } },
-} as const;
-
 // The account with its campus and stored password hash. A withdrawn account has no credential row and no profile
 // basics row (deletion removes both), so `passwordHash` and `campus` are null there.
 export interface AccountDeletionUser {
@@ -52,10 +39,6 @@ export type AccountDeletionTransactionUser = Prisma.UserAccountGetPayload<{
   select: typeof accountDeletionTransactionUserSelect;
 }>;
 
-export type AccountDeletionParticipant = Prisma.SeasonParticipantGetPayload<{
-  select: typeof accountDeletionParticipantSelect;
-}>;
-
 interface RetainedDeletionIdentity {
   anonymizedActorKey: string;
   displayLabel: string;
@@ -64,8 +47,6 @@ interface RetainedDeletionIdentity {
 type AccountDeletionUserReader =
   Pick<PrismaService, 'userAccount'> | Pick<Prisma.TransactionClient, 'userAccount'>;
 type AccountDeletionPrecheckReader = Pick<PrismaService, 'userAccount' | 'userPasswordCredential'>;
-type AccountDeletionParticipantReader =
-  Pick<PrismaService, 'seasonParticipant'> | Pick<Prisma.TransactionClient, 'seasonParticipant'>;
 
 // Reads the credential before the account row, outside a transaction. A deletion removes the credential and stamps
 // `deletedAt` in one commit, so a second request from the same user that sees no credential then sees the account as
@@ -101,18 +82,6 @@ export function findAccountDeletionTransactionUser(
   return client.userAccount.findUnique({
     where: { id: userId },
     select: accountDeletionTransactionUserSelect,
-  });
-}
-
-export function findAccountDeletionCurrentParticipant(
-  client: AccountDeletionParticipantReader,
-  input: { seasonId: string; userId: string },
-): Promise<AccountDeletionParticipant | null> {
-  return client.seasonParticipant.findUnique({
-    where: {
-      seasonId_userId: input,
-    },
-    select: accountDeletionParticipantSelect,
   });
 }
 

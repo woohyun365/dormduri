@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { AccountDeletionPortsModule } from '../account-lifecycle/ports/account-deletion-ports.module.js';
 import { RetentionModule } from '../retention/retention.module.js';
 import { ChatRetentionTargetRegistration } from './retention/chat-retention-targets.js';
+import { MessageEnforcementHoldSourceRegistration } from './retention/message-enforcement-hold-source.registration.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { PrismaModule } from '../platform/database/prisma.module.js';
 import { DomainMetricDefinitionsModule } from '../platform/observability/metrics/domain-metric-definitions.module.js';
@@ -23,9 +25,14 @@ import { CHAT_REALTIME_METRIC_DEFINITIONS } from './realtime/chat-realtime-metri
     NotificationsModule,
     ChatLifecycleModule,
     RetentionModule,
+    AccountDeletionPortsModule,
   ],
   controllers: [ChatController],
-  providers: [...CHAT_PROVIDERS, ChatRetentionTargetRegistration],
+  providers: [
+    ...CHAT_PROVIDERS,
+    ChatRetentionTargetRegistration,
+    MessageEnforcementHoldSourceRegistration,
+  ],
   exports: CHAT_EXPORTS,
 })
 export class ChatModule {}

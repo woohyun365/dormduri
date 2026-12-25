@@ -14,11 +14,22 @@ import {
   revokeSanction,
   type SanctionRecord,
 } from '@repo/safety-data-access';
-import type { NewMeasure } from '@repo/shared/backoffice';
+import type {
+  NewMeasure,
+  NicknameEnforceRequest,
+  NicknameRestoreOutcome,
+} from '@repo/shared/backoffice';
 import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
 import { BackofficeApiError } from '../platform/http/api-error.js';
 import { readLastMeasureId } from './member-measures.js';
-import { enforcementLiftedNotice, enforcementNotice, type MemberNotice } from './member-notices.js';
+import {
+  enforcementLiftedNotice,
+  enforcementNotice,
+  nicknameEnforcedNotice,
+  nicknameRestoredNotice,
+  type MemberNotice,
+} from './member-notices.js';
+import { putNicknameBack, replaceNickname } from './nickname-measure.js';
 import { checkedOverrideReason, restrictsAccount } from './sanction-steps.js';
 
 export interface MeasureContext {
@@ -35,6 +46,8 @@ export interface MeasureResult {
   /** The rows it wrote or closed. */
   readonly measureIds: readonly string[];
   readonly notices: readonly MemberNotice[];
+  /** What restoring a replaced nickname did to the live one. */
+  readonly nicknameRestore?: NicknameRestoreOutcome;
 }
 
 /**
@@ -138,13 +151,39 @@ export async function applySanctionReplacement(
   };
 }
 
-/** Shows a hidden text to other members again; the rest is as for a revoked sanction. */
+/**
+ * Replaces the nickname of a member with a temporary one and records it as a measure the member can appeal. The live
+ * nickname has to be the one the operator judged, so a request that comes twice replaces it once.
+ */
+export async function applyNicknameEnforcement(
+  tx: BackofficeTransaction,
+  input: NicknameEnforceRequest & { readonly userId: string },
+  context: MeasureContext,
+): Promise<{
+  readonly measureId: string;
+  readonly temporaryNickname: string;
+  readonly notices: readonly MemberNotice[];
+}> {
+  const { userId, category } = input;
+  const { now } = context;
+  await requireMember(tx, userId, now);
+  const replaced = await replaceNickname(tx, input, context);
+  return {
+    ...replaced,
+    notices: [nicknameEnforcedNotice(userId, replaced.measureId, { reason: category, now })],
+  };
+}
+
+/**
+ * Shows a hidden text to other members again, or puts a replaced nickname back; the rest is as for a revoked sanction.
+ */
 export async function applyContentRestoration(
   tx: BackofficeTransaction,
   { measureId, reason }: { readonly measureId: string; readonly reason: string },
-  { operatorAuditEventId, now }: MeasureContext,
+  context: MeasureContext,
 ): Promise<MeasureResult> {
-  const { targetUserId } = await restoreContent(tx, {
+  const { operatorAuditEventId, now } = context;
+  const { targetUserId, targetType, targetId } = await restoreContent(tx, {
     id: measureId,
     reason,
     operatorAuditEventId,
@@ -154,6 +193,18 @@ export async function applyContentRestoration(
   if (!(await isActiveMember(tx, targetUserId))) {
     await requestWithdrawnMemberSettlement(tx, { targetUserId, reportCaseId: null, now });
     return { ...result, notices: [] };
+  }
+  if (targetType === 'NICKNAME') {
+    const nicknameRestore = await putNicknameBack(
+      tx,
+      { userId: targetUserId, contentMeasureId: measureId, nicknameChangeId: targetId },
+      context,
+    );
+    return {
+      ...result,
+      notices: [nicknameRestoredNotice(targetUserId, measureId, { nicknameRestore, now })],
+      nicknameRestore,
+    };
   }
   return {
     ...result,

@@ -4,6 +4,7 @@ import type {
   BackofficeUserSanctionsResponse,
   MeasureCommandResponse,
   MemberMeasure,
+  NicknameRestoreOutcome,
   SessionInfoResponse,
 } from '@repo/shared/backoffice';
 import type { ActiveSession } from '../../server/session';
@@ -282,6 +283,14 @@ const hidden: MemberMeasure = {
   closeReason: null,
 };
 
+const renamed: Extract<MemberMeasure, { record: 'CONTENT_MEASURE' }> = {
+  ...hidden,
+  id: id('e2000002', 'f202'),
+  targetType: 'NICKNAME',
+  reportId: null,
+  startsAt: '2026-12-20T04:00:00.000Z',
+};
+
 export const memberMeasures: BackofficeUserSanctionsResponse = {
   withdrawn: false,
   measures: [hidden, revoked, warning],
@@ -293,6 +302,37 @@ export const memberMeasures: BackofficeUserSanctionsResponse = {
   participation: { participantId: 'participant-story', seasonName: '2027년 1학기' },
   withdrawal: null,
 };
+/** A nickname that can still be put back and one that is final. */
+export const nicknameMeasures: BackofficeUserSanctionsResponse = {
+  ...memberMeasures,
+  measures: [
+    renamed,
+    {
+      ...renamed,
+      id: id('e2000003', 'f202'),
+      state: 'DELETED',
+      startsAt: '2026-10-20T04:00:00.000Z',
+      closedAt: '2026-11-19T04:00:00.000Z',
+    },
+    warning,
+  ],
+};
+export const RENAMED_ID = renamed.id;
+export const nicknameRestored = (
+  nicknameRestore: NicknameRestoreOutcome | null,
+): MeasureCommandResponse => ({
+  measures: [
+    {
+      ...renamed,
+      state: 'RESTORED',
+      closedAt: '2026-12-23T03:00:00.000Z',
+      closeReason: '이의 신청을 확인해 보니 다른 뜻으로 쓴 말이었음',
+    },
+  ],
+  suggestedSteps: AFTER_WARNING,
+  account: { status: 'ACTIVE', suspendedUntil: null },
+  nicknameRestore,
+});
 export const noMeasures: BackofficeUserSanctionsResponse = {
   ...memberMeasures,
   measures: [],
@@ -356,6 +396,7 @@ export const suspensionRevoked: MeasureCommandResponse = {
   ],
   suggestedSteps: AFTER_WARNING,
   account: { status: 'ACTIVE', suspendedUntil: null },
+  nicknameRestore: null,
 };
 export const suspensionReplaced: MeasureCommandResponse = {
   measures: [
@@ -379,6 +420,7 @@ export const suspensionReplaced: MeasureCommandResponse = {
   ],
   suggestedSteps: { ...AFTER_WARNING, MAJOR: 'SUSPENSION', CRITICAL: 'PERMANENT_BAN' },
   account: { status: 'SUSPENDED', suspendedUntil: '2027-01-21T21:00:00.000Z' },
+  nicknameRestore: null,
 };
 export const warned: MeasureCommandResponse = {
   measures: [
@@ -391,4 +433,5 @@ export const warned: MeasureCommandResponse = {
   ],
   suggestedSteps: AFTER_WARNING,
   account: { status: 'ACTIVE', suspendedUntil: null },
+  nicknameRestore: null,
 };
