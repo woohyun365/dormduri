@@ -9,6 +9,7 @@ export const notificationKindSchema = z.enum([
   'SUPPORT_TICKET_CREATED',
   'SUPPORT_TICKET_REPLIED',
   'SUPPORT_TICKET_RESOLVED',
+  'SUPPORT_APPEAL_RESOLVED',
   'REPORT_RECEIVED',
   'REPORT_RESOLVED',
   'ENFORCEMENT_APPLIED',
@@ -33,6 +34,7 @@ export const NOTIFICATION_TARGET_TYPE_BY_KIND = {
   SUPPORT_TICKET_CREATED: 'SUPPORT_TICKET',
   SUPPORT_TICKET_REPLIED: 'SUPPORT_TICKET',
   SUPPORT_TICKET_RESOLVED: 'SUPPORT_TICKET',
+  SUPPORT_APPEAL_RESOLVED: 'SUPPORT_TICKET',
   REPORT_RECEIVED: 'REPORT',
   REPORT_RESOLVED: 'REPORT',
   ENFORCEMENT_APPLIED: 'ENFORCEMENT',
@@ -86,6 +88,11 @@ export const notificationPayloadSchemaByKind = {
   // An operator resolved or closed the ticket without an answer.
   SUPPORT_TICKET_RESOLVED: z.strictObject({
     status: z.enum(['RESOLVED', 'CLOSED']),
+    occurredAt: isoDateTimeStringSchema,
+  }),
+  // The final decision on an appeal against a measure: the broad outcome only. The appeal itself says more.
+  SUPPORT_APPEAL_RESOLVED: z.strictObject({
+    outcome: z.enum(['UPHELD', 'REVOKED', 'CHANGED']),
     occurredAt: isoDateTimeStringSchema,
   }),
   REPORT_RECEIVED: z.strictObject({
@@ -187,6 +194,12 @@ export const notificationSchema = z.discriminatedUnion('kind', [
     'SUPPORT_TICKET_RESOLVED',
     NOTIFICATION_TARGET_TYPE_BY_KIND.SUPPORT_TICKET_RESOLVED,
     notificationPayloadSchemaByKind.SUPPORT_TICKET_RESOLVED,
+    notificationSubjectSchema.nullable(),
+  ),
+  sentNotificationSchema(
+    'SUPPORT_APPEAL_RESOLVED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.SUPPORT_APPEAL_RESOLVED,
+    notificationPayloadSchemaByKind.SUPPORT_APPEAL_RESOLVED,
     notificationSubjectSchema.nullable(),
   ),
   sentNotificationSchema(

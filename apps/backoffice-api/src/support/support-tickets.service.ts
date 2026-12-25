@@ -15,7 +15,6 @@ import type {
 import {
   replyToSupportTicket,
   resolveSupportTicket,
-  SupportTicketStateError,
   type OperatorTicketActor,
   type OperatorTicketChange,
 } from '@repo/support-data-access';
@@ -35,6 +34,8 @@ import {
   supportTicketQueueWhere,
   toSupportTicketQueueResponse,
 } from './support-ticket-queue.js';
+import { readSupportTicketMessages } from './support-ticket-messages.js';
+import { refuseTicketState } from './ticket-state.js';
 
 /** One write to a ticket: who asks, which ticket, and what the audit row says. */
 interface TicketCommand {
@@ -105,21 +106,6 @@ export class SupportTicketsService {
         targetId: ticket.id,
         purpose: ticket.category === 'APPEAL' ? 'APPEAL_REVIEW' : 'SUPPORT_HANDLING',
       });
-      const messages = await tx.supportTicketMessage.findMany({
-        where: { ticketId: ticket.id },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        select: {
-          id: true,
-          senderType: true,
-          operatorAuditEventId: true,
-          body: true,
-          createdAt: true,
-        },
-      });
-      const operators = await operatorNames(
-        tx,
-        messages.flatMap(({ operatorAuditEventId }) => operatorAuditEventId ?? []),
-      );
       return {
         ticket: {
           ...serializeQueueRow(ticket),
@@ -129,13 +115,7 @@ export class SupportTicketsService {
           closedAt: ticket.closedAt?.toISOString() ?? null,
           statusChangedAt: ticket.statusChangedAt.toISOString(),
         },
-        messages: messages.map((message) => ({
-          id: message.id,
-          senderType: message.senderType,
-          operatorDisplayName: operators.get(message.operatorAuditEventId ?? '') ?? null,
-          body: message.body,
-          createdAt: message.createdAt.toISOString(),
-        })),
+        messages: await readSupportTicketMessages(tx, ticket.id),
       };
     });
   }
@@ -238,35 +218,4 @@ function addressedTo(change: OperatorTicketChange, now: Date) {
     targetId: change.ticketId,
     occurredAt: now,
   } as const;
-}
-
-/**
- * A closed ticket, one another operator handled first and one that moved after the operator read it are the same answer:
- * `conflict`, nothing written.
- */
-function refuseTicketState(error: unknown): never {
-  if (error instanceof SupportTicketStateError) {
-    throw new BackofficeApiError(
-      error.code === 'TICKET_NOT_FOUND' ? 'not_found' : 'conflict',
-      error.message,
-    );
-  }
-  throw error;
-}
-
-/** Display names by the audit row of each operator message; a row the retention job erased has none. */
-async function operatorNames(
-  tx: BackofficeTransaction,
-  auditEventIds: readonly string[],
-): Promise<Map<string, string>> {
-  if (auditEventIds.length === 0) return new Map();
-  const events = await tx.adminAuditEvent.findMany({
-    where: { id: { in: [...auditEventIds] } },
-    select: { id: true, actorAccount: { select: { displayName: true } } },
-  });
-  return new Map(
-    events.flatMap(({ id, actorAccount }) =>
-      actorAccount ? [[id, actorAccount.displayName]] : [],
-    ),
-  );
 }

@@ -6,7 +6,12 @@ import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { serviceRoute } from '@/screens/ui/nav';
-import { inquiryTone, supportStatusLabels } from '@/screens/support';
+import {
+  AppealDecisionNotice,
+  appealDecisionCopy,
+  inquiryTone,
+  supportStatusLabels,
+} from '@/screens/support';
 import { appealCopy } from '../model/safetyCopy';
 import type { AppealLink } from '../model/safetyRows';
 
@@ -30,14 +35,17 @@ export function Facts({ facts }: { facts: readonly Fact[] }) {
 }
 
 // The appeal part of a report's or a measure's page: the appeal written, a row that opens its inquiry with the
-// inquiry's state, or what an appeal does and the way to write one.
+// inquiry's state and what was decided on it, or what an appeal does and the way to write one. A measure that came from
+// such a decision says that it takes none.
 export function AppealPart({
   appeal,
+  takesNone = false,
   hint,
   action,
   href,
 }: {
   appeal: AppealLink | null;
+  takesNone?: boolean;
   hint: string;
   action: string;
   /** The new inquiry of the appeal kind about this record. */
@@ -47,6 +55,7 @@ export function AppealPart({
     <PageSection title={appealCopy.title}>
       {appeal ? (
         <div className="flex flex-col gap-2">
+          {appeal.decision ? <AppealDecisionNotice outcome={appeal.decision} /> : null}
           <ItemList label={appealCopy.title}>
             <ItemRow
               href={serviceRoute(inquiryPath(appeal.inquiryId))}
@@ -55,13 +64,15 @@ export function AppealPart({
               meta={appealCopy.sent(appeal.sentAt)}
               trailing={
                 <StatusBadge tone={inquiryTone(appeal.status)}>
-                  {supportStatusLabels[appeal.status]}
+                  {appeal.decision ? appealDecisionCopy.badge : supportStatusLabels[appeal.status]}
                 </StatusBadge>
               }
             />
           </ItemList>
-          <p className="text-label text-fg-muted">{appealCopy.follow}</p>
+          {appeal.decision ? null : <p className="text-label text-fg-muted">{appealCopy.follow}</p>}
         </div>
+      ) : takesNone ? (
+        <AppealTakesNone />
       ) : (
         <div className="flex flex-col items-start gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4">
           <p className="text-body-sm break-keep text-fg-muted">{hint}</p>
@@ -71,6 +82,15 @@ export function AppealPart({
         </div>
       )}
     </PageSection>
+  );
+}
+
+/** In the place of the way to appeal, on a measure that came from the decision on one (IE-R9). */
+export function AppealTakesNone() {
+  return (
+    <p className="rounded-panel border border-stroke-subtle bg-layer-default p-4 text-body-sm break-keep text-fg-muted">
+      {appealDecisionCopy.takesNone}
+    </p>
   );
 }
 

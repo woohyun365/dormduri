@@ -118,8 +118,9 @@ Secret value는 command output, CI log, issue, report에 남기지 않는다. �
   `updatedAt`)만 UPDATE. INSERT는 없다. 감사 FK `Restrict`는 감사가 가리키는 관리자 계정·승인 요청을, 역할 부여의 FK는 승인
   요청을 먼저 지우지 못하게 한다. 감사가 역할 부여를 가리키는 것은 값(`targetType`·`targetId`)이라 DB가 막지 않으므로 정리
   작업이 그 감사 행을 먼저 폐기한 뒤 역할 부여를 지운다([data-retention.md DR-R5](../../docs/policies/data-retention.md)).
-- `backoffice_runtime`의 문의 처리 권한: `SupportTicket`은 문의 처리와 FAQ별 문의 수 집계에 쓰는 열의 SELECT와 상태·시각 열(`status`·`statusChangedAt`·
-  `closedAt`·`lastMessageAt`·`updatedAt`)의 UPDATE, `SupportTicketMessage`는 SELECT·INSERT다. 회원 알림은 `UserNotification`·
+- `backoffice_runtime`의 문의 처리 권한: `SupportTicket`은 문의 처리와 FAQ별 문의 수 집계에 쓰는 열의 SELECT, 상태·시각 열(`status`·`statusChangedAt`·
+  `closedAt`·`lastMessageAt`·`updatedAt`)과 이의 결정 열(`appealOutcome`·`appealDecidedAt`·`appealAuditEventId`)의 UPDATE, 메일로 온 이의를 접수하는 데
+  필요한 열만의 INSERT(결정 열·`closedAt`·`sourceFaqArticleId`는 뺀다)이고 DELETE는 없다. `SupportTicketMessage`는 SELECT·INSERT다. 회원 알림은 `UserNotification`·
   `NotificationOutboxEvent`·`NotificationMailOutboxEvent`의 INSERT와, 알림 writer가 겹친 알림을 가리는 데 쓰는 id·받는 회원·원천 사건 키
   열의 SELECT뿐이다. 메일 회신 동의, 알림의 내용·읽음 열은 읽지 않는다. 동의는 사용자 API가 메일을 보낼 때 읽는다.
 - `backoffice_runtime`의 회원 조회 권한: 회원 찾기·상세, 코드 메일 조회, 인증 사건 목록·집계(`@repo/account-data-access`)가 조건과 응답에 쓰는 열의 SELECT뿐이다. 대상은

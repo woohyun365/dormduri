@@ -47,6 +47,7 @@ const meta = {
     canEndSessions: true,
     canGrantAcademicChange: true,
     canDecideSanctions: true,
+    canDecideAppeals: true,
     canEnforceNickname: true,
     reviewItemId: null,
   },
@@ -107,6 +108,12 @@ const withdrawByEmail: Play = async (context) => {
   await fill(context, '요청 메일을 보낸 주소', 'member-one@example.test');
   await fill(context, '이유(필수)', '12월 22일에 받은 탈퇴 요청');
 };
+const mailedAppeal: Play = async (context) => {
+  await press(/^메일 이의 적기: 이용 정지/u)(context);
+  await fill(context, '메일을 보낸 주소', 'member-one@example.test');
+  await fill(context, '제목', '이용 정지를 다시 봐 주세요');
+  await fill(context, '내용', '신고된 대화는 앞부분이 잘려 있습니다. 대화 전체를 봐 주세요.');
+};
 const click =
   (name: string) =>
   async ({ canvas, userEvent }: Parameters<Play>[0]) =>
@@ -132,7 +139,7 @@ export const LoadFailed: Story = {
 };
 export const ReadOnly: Story = {
   ...restricted,
-  args: { ...restricted.args, canDecideSanctions: false },
+  args: { ...restricted.args, canDecideSanctions: false, canDecideAppeals: false },
   play: openTab,
 };
 export const DirectMeasure: Story = {
@@ -189,6 +196,36 @@ export const ReplaceRefused: Story = {
 export const RestoreConfirm: Story = {
   beforeEach: () => answerBff({ [RECORD]: memberMeasures }),
   play: press(/^시즌 소개 가림 글 되돌리기/u),
+};
+export const MailedAppeal: Story = { ...restricted, play: mailedAppeal };
+export const MailedAppealRecorded: Story = {
+  ...restricted,
+  beforeEach: () =>
+    answerBff({
+      [RECORD]: openEndedMeasures,
+      '/api/appeals': { ticketId: 'd4a7c103-0000-4000-8000-00000000f301' },
+    }),
+  play: async (context) => {
+    await mailedAppeal(context);
+    await click('이의 접수하기')(context);
+    await context.canvas.findByText(/이의를 접수했습니다/u);
+  },
+};
+export const MailedAppealRefused: Story = {
+  ...restricted,
+  beforeEach: () =>
+    answerBff({ [RECORD]: openEndedMeasures, '/api/appeals': bffFailure(409, 'conflict') }),
+  play: async (context) => {
+    await mailedAppeal(context);
+    await click('이의 접수하기')(context);
+    await context.canvas.findByText(/접수하지 못했습니다/u);
+  },
+};
+/** Without the sanction permission the appeal is all there is to do. */
+export const AppealsOnly: Story = {
+  ...restricted,
+  args: { ...restricted.args, canDecideSanctions: false },
+  play: openTab,
 };
 const nicknameRestore: Play = async (context) => {
   await press(/^닉네임 변경 되돌리기/u)(context);
@@ -257,4 +294,5 @@ const narrow = { globals: { viewport: { value: 'mobile390' } } } as const;
 export const NarrowHistory: Story = { ...OpenEndedSuspension, ...narrow };
 export const NarrowDirectMeasure: Story = { ...DirectMeasure, ...narrow };
 export const NarrowRevokeConfirm: Story = { ...RevokeConfirm, ...narrow };
+export const NarrowMailedAppeal: Story = { ...MailedAppeal, ...narrow };
 export const NarrowWithdrawalConfirm: Story = { ...WithdrawalConfirm, ...narrow };

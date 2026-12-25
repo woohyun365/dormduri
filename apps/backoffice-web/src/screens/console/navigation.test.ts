@@ -58,7 +58,7 @@ describe('console navigation (design guide ③)', () => {
       { label: '감사', items: [['감사 기록', '/audit']] },
       { label: '내 설정', items: [['내 보안 설정', '/security']] },
     ]);
-    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(19);
+    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(20);
   });
 
   it('shows the retained data group by its own permissions, the lookup to the officer alone', () => {
@@ -139,6 +139,18 @@ describe('console navigation (design guide ③)', () => {
     expect(locate('/reports/0f8fad5b-d9cb-469f-a165-70867728950e')).toEqual({
       group: '사건 처리',
       page: '신고',
+    });
+  });
+
+  it('shows the appeals with the permission to decide them', () => {
+    expect(shape(visibleNavigation(['admin:appeal:decide']))).toContainEqual({
+      label: '사건 처리',
+      items: [['이의', '/appeals']],
+    });
+    // One appeal keeps the item current.
+    expect(locate('/appeals/0f8fad5b-d9cb-469f-a165-70867728950e')).toEqual({
+      group: '사건 처리',
+      page: '이의',
     });
   });
 

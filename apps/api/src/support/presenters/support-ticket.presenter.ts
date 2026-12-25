@@ -4,6 +4,7 @@ import type {
   SupportTicketResponse,
 } from '@repo/shared/support';
 import type {
+  SupportTicketDetailRecord,
   SupportTicketMessageRecord,
   SupportTicketRecord,
 } from '../repositories/support-ticket.repository.js';
@@ -63,11 +64,17 @@ export function toSupportTicketListResponse(input: {
 }
 
 export function toSupportTicketDetailResponse(input: {
-  ticket: SupportTicketRecord;
+  ticket: SupportTicketDetailRecord;
   messages: readonly SupportTicketMessageRecord[];
 }): SupportTicketDetailResponse {
+  const { appealOutcome, appealDecidedAt } = input.ticket;
   return {
-    ticket: toSupportTicketResponse(input.ticket),
+    ticket: {
+      ...toSupportTicketResponse(input.ticket),
+      ...(appealOutcome && appealDecidedAt
+        ? { appealDecision: { outcome: appealOutcome, decidedAt: toIso(appealDecidedAt) } }
+        : {}),
+    },
     messages: input.messages.map(toSupportTicketMessageResponse),
   };
 }

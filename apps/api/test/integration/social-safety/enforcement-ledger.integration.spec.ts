@@ -458,6 +458,70 @@ describe('enforcement ledger integration', () => {
     expect((await detail('sanction.own')).appeal).toEqual(answered);
   });
 
+  it('이의 결정은 상세에 남고, 그 결정으로 바뀐 조치만 새 이의를 받지 않는다', async () => {
+    await adminPrisma.sanction.createMany({
+      data: [
+        sanction('appealed', at(1), {
+          revokedAt: at(3),
+          revokeReason: INTERNAL_TEXT,
+          revokeAuditEventId: 'audit-decision',
+          replacedBySanctionId: 'decided',
+        }),
+        sanction('decided', at(3), { operatorAuditEventId: 'audit-decision' }),
+        sanction('changed', at(4), { operatorAuditEventId: 'audit-change' }),
+      ],
+    });
+    const { id: ticketId } = await prisma.supportTicket.create({
+      data: {
+        requesterUserId: 'viewer-user',
+        category: 'APPEAL',
+        appealCategory: 'SANCTION',
+        subject: '이의',
+        relatedEntityId: 'sanction.appealed',
+        status: 'CLOSED',
+        createdAt: at(2),
+        closedAt: at(3),
+        appealOutcome: 'CHANGED',
+        appealDecidedAt: at(3),
+        appealAuditEventId: 'audit-decision',
+      },
+    });
+    const appeal = async (relatedEntityId: string) =>
+      request(httpServer)
+        .post('/api/support/tickets')
+        .set('Authorization', await authorization('viewer'))
+        .send({
+          category: 'APPEAL',
+          appealCategory: 'SANCTION',
+          relatedEntityId,
+          subject: '이의 신청',
+          body: '다시 확인해 주세요.',
+        });
+    const decision = { outcome: 'CHANGED', decidedAt: at(3).toISOString() };
+
+    const appealed = await detail('sanction.appealed');
+    expect(appealed.appeal).toEqual({
+      id: ticketId,
+      status: 'CLOSED',
+      submittedAt: at(2).toISOString(),
+      appealDecision: decision,
+    });
+    expect(appealed).not.toHaveProperty('fromAppealDecision');
+    expect((await get(`/api/support/tickets/${ticketId}`)).body).toMatchObject({
+      ticket: { appealDecision: decision },
+    });
+
+    const next = await detail('sanction.decided');
+    expect(next).toMatchObject({ appeal: null, fromAppealDecision: true });
+    expect(JSON.stringify([appealed, next])).not.toContain('audit-');
+    const refused = await appeal('sanction.decided');
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ code: 'SUPPORT_APPEAL_DECISION_FINAL' });
+
+    expect(await detail('sanction.changed')).not.toHaveProperty('fromAppealDecision');
+    expect((await appeal('sanction.changed')).status).toBe(201);
+  });
+
   it('사용자 API의 DB 역할은 제재 장부에 쓰지 못하고 참여 숨김 행은 읽지도 못한다', async () => {
     await expect(prisma.sanction.create({ data: sanction('own', at(1)) })).rejects.toThrow(
       /permission denied/u,

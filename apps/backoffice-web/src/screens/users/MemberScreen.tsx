@@ -15,6 +15,7 @@ export function MemberScreen({
   canEndSessions,
   canGrantAcademicChange,
   canDecideSanctions,
+  canDecideAppeals,
   canEnforceNickname,
   reviewItemId,
 }: {
@@ -25,6 +26,7 @@ export function MemberScreen({
   readonly canEndSessions: boolean;
   readonly canGrantAcademicChange: boolean;
   readonly canDecideSanctions: boolean;
+  readonly canDecideAppeals: boolean;
   readonly canEnforceNickname: boolean;
   readonly reviewItemId: string | null;
 }) {
@@ -52,6 +54,7 @@ export function MemberScreen({
           canEndSessions={canEndSessions}
           canGrantAcademicChange={canGrantAcademicChange}
           canDecideSanctions={canDecideSanctions}
+          canDecideAppeals={canDecideAppeals}
           canEnforceNickname={canEnforceNickname}
           reviewItemId={reviewItemId}
         />

@@ -52,5 +52,6 @@ export function toInquiryDetail(
     emailReplyConsent: ticket.emailReplyConsent,
     messages: messages.map((message) => toMessage(message, now)),
     appealOf: appealOf(ticket),
+    ...(ticket.appealDecision ? { decision: ticket.appealDecision.outcome } : {}),
   };
 }

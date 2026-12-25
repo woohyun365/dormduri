@@ -248,7 +248,9 @@ blocking 여부와 `GO`/`NO-GO` disposition입니다. Trigger가 생기기 전�
 4. **의미 검토 범위:** 도구가 좁힌 범위(표시되지 않은 블록)와 남은 공백을 적습니다.
 
 영향 목록은 `node scripts/htyc.mjs plan:impact -- --spec <dir>`로 생성하고 검사합니다. 미분류 줄, stale 분류, override 없는 불일치, 블록과
-겹치지 않는 계약 selector, 블록 밖 행, universe 밖 active 행, 회귀 목록 미포괄 등은 exit 1입니다(전체 실패 조건은
+겹치지 않는 계약 selector, 블록 밖 행, universe 밖 active 행, 회귀 목록 미포괄 등은 exit 1입니다. Git이 추적하지 않는 계획·기록도
+대상이면 spec에 그 root를 적고, 0건을 근거로 쓰는 pattern에는 양성 대조를 둡니다. 앞 실행의 판정 표가 있으면 `--compare`로
+다시 돌린 결과와 대조합니다(형식과 전체 실패 조건은
 [plan 영향 목록 누락](../../troubleshooting/tooling/agent-plan-impact-inventory-misses.md#script-사용)). 리뷰 acceptance는 "목록이
 완전하다"가 아니라 "분류가 정확하고, 표시되지 않은 블록 중 바뀌어야 하는 블록이 0이며, 상태표 빈 칸이 0"으로 씁니다.
 
@@ -256,6 +258,17 @@ blocking 여부와 `GO`/`NO-GO` disposition입니다. Trigger가 생기기 전�
 상태로 영향 목록을 다시 생성하고 그 PR 범위를 블록 단위로 리뷰합니다. 의미 단위 누락은 도구로 완전히 막을 수 없으므로, 도구는
 의미 검토의 범위를 좁히는 데 씁니다. 사례와 도구표는
 [plan 영향 목록 누락](../../troubleshooting/tooling/agent-plan-impact-inventory-misses.md)에 있습니다.
+
+파일이나 디렉터리를 지우거나 옮기는 plan은 승격하기 전에 그 삭제·이동을 원형으로 돌려 봅니다.
+`node scripts/htyc.mjs common:prototype-probe --spec <JSON> --out <새 디렉터리>`가 지금 tree(commit 안 된 변경 포함)의 격리 사본
+둘을 만들고 그중 하나에 spec의 삭제·이동을 함께 적용합니다. Spec의 suite를 두 사본에서 돌려 새로 실패한 test와 줄어든 test
+수를 보고하고, 사라진 경로를 가리키는 `.md` 문서의 링크(이미지와 HTML `src`·`href` 포함)·anchor와 이름 낱말이 남은 줄을 셉니다.
+바꾼 사본의 index는 `git mv`·`git rm`을 한 상태라서 `git ls-files`로 목록을 읽는 suite도 commit 뒤의 목록을 봅니다. 원래 checkout은
+읽기만 합니다. 다만 `--link-node-modules`로 이은 package 디렉터리에 suite가 스스로 쓰는 것(cache 등)은 원본에 남습니다. 모든 suite가
+전과 같고 남은 줄이 없을 때만 exit 0이고 결과는 `probe.json`에 남습니다. 바꾸기 전에 통과한 test가 하나도 없는 suite와 바꾸기 전에도
+어디에도 없던 낱말은 아무것도 보이지 못하므로 exit 1입니다. Spec 형식과 suite 판정은
+[`prototype-probe`](../../../../scripts/agents/common/prototype-probe.mjs) 상단 주석이 소유합니다. 옮긴 문서 자신의 상대 링크가 새
+자리에서 깨지는지와 Markdown 밖의 상대 경로(import 등)는 세지 않으므로, 그것을 보는 test를 suite에 넣습니다.
 
 ## 7. Implementation readiness promotion
 

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
+  BackofficeMailedAppealRequest,
+  BackofficeMailedAppealResponse,
   BackofficeUserSanctionsResponse,
   BackofficeViewPurpose,
   DirectSanctionRequest,
@@ -17,6 +19,7 @@ import type {
 import { postBff } from '@/client/bff-client';
 import { withReauthentication } from '@/client/passkeys';
 import { CloseMeasureDialog } from '@/screens/measures/CloseMeasureDialog';
+import { MailedAppealDrawer, type MailedAppeal } from '@/screens/measures/MailedAppealDrawer';
 import { isOpenEnded, MeasureTable, type MeasureAction } from '@/screens/measures/MeasureTable';
 import { NewMeasureDrawer } from '@/screens/measures/NewMeasureDrawer';
 import { Button } from '@/ui/Button';
@@ -31,7 +34,7 @@ export type MemberAccount = MeasureCommandResponse['account'];
 type Open =
   | { readonly kind: 'new' }
   | { readonly kind: 'withdraw' }
-  | { readonly kind: MeasureAction; readonly measure: MemberMeasure };
+  | { readonly kind: MeasureAction | 'appeal'; readonly measure: MemberMeasure };
 
 const SKIPPED = {
   ACTIVE_MATCH: '진행 중인 매칭이 있어 탈퇴하지 않았습니다. 매칭이 끝난 뒤 다시 실행하세요.',
@@ -88,6 +91,7 @@ export function MemberMeasures({
   purpose,
   account,
   canDecide,
+  canDecideAppeals,
   onAccount,
 }: {
   readonly userId: string;
@@ -95,6 +99,7 @@ export function MemberMeasures({
   readonly purpose: BackofficeViewPurpose;
   readonly account: MemberAccount;
   readonly canDecide: boolean;
+  readonly canDecideAppeals: boolean;
   /** An action moved the account: the head of the screen shows it. */
   readonly onAccount: (account: MemberAccount) => void;
 }) {
@@ -212,6 +217,31 @@ export function MemberMeasures({
         );
   }
 
+  async function recordAppeal({ record: kind, id }: MemberMeasure, appeal: MailedAppeal) {
+    setPending(true);
+    setDialogFailure(null);
+    const request: BackofficeMailedAppealRequest = {
+      userId,
+      measure: { record: kind, id },
+      ...appeal,
+    };
+    const result = await postBff<BackofficeMailedAppealResponse>('/api/appeals', request);
+    setPending(false);
+    if (!result.ok) {
+      return setDialogFailure(
+        result.code === 'conflict'
+          ? failureText(
+              '접수하지 못했습니다. 적은 주소가 이 회원의 학교 이메일과 다르거나, 이미 이의를 신청한 조치입니다.',
+            )
+          : failure(result.code),
+      );
+    }
+    const { ticketId } = result.data;
+    setRecord((now) => now && { ...now, appealed: [...now.appealed, { measureId: id, ticketId }] });
+    setOpen(null);
+    setMessage(success('이의를 접수했습니다. 회원에게 알림이 갑니다.'));
+  }
+
   async function withdraw(request: RestrictedWithdrawalRequest) {
     setPending(true);
     setDialogFailure(null);
@@ -277,6 +307,14 @@ export function MemberMeasures({
           withdrawn={withdrawn}
           busy={pending}
           onAct={canDecide ? (kind, measure) => start({ kind, measure }) : undefined}
+          appeals={
+            canDecideAppeals && !withdrawn
+              ? {
+                  appealed: record.appealed,
+                  onRecord: (measure) => start({ kind: 'appeal', measure }),
+                }
+              : undefined
+          }
         />
       </Card>
       {!withdrawn && shown ? (
@@ -326,6 +364,15 @@ export function MemberMeasures({
           pending={pending}
           failure={dialogFailure}
           onSubmit={(measure, note) => void submitMeasure(measure, note)}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+      {open?.kind === 'appeal' ? (
+        <MailedAppealDrawer
+          measure={open.measure}
+          pending={pending}
+          failure={dialogFailure}
+          onSubmit={(appeal) => void recordAppeal(open.measure, appeal)}
           onClose={() => setOpen(null)}
         />
       ) : null}

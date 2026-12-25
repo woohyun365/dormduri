@@ -1,5 +1,6 @@
 import {
   SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE,
+  SUPPORT_APPEAL_DECISION_FINAL_CODE,
   SUPPORT_TICKET_CATEGORY_RESTRICTED_CODE,
 } from '@repo/shared/support';
 import {
@@ -58,6 +59,13 @@ export const supportErrors = {
     return conflictError(
       SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE,
       '이 조치에는 이미 이의를 신청했어요.',
+    );
+  },
+  /** The measure came from the final decision on an appeal (IE-R9). */
+  appealDecisionFinal() {
+    return conflictError(
+      SUPPORT_APPEAL_DECISION_FINAL_CODE,
+      '이의 신청 결과로 변경된 조치라 이의를 신청할 수 없습니다.',
     );
   },
   relatedEnforcementNoticeNotFound() {

@@ -4,6 +4,7 @@ import {
   toSupportTicketListResponse,
 } from './support-ticket.presenter.js';
 import type {
+  SupportTicketDetailRecord,
   SupportTicketMessageRecord,
   SupportTicketRecord,
 } from '../repositories/support-ticket.repository.js';
@@ -23,6 +24,11 @@ function ticket(id: string, lastMessageAt: Date): SupportTicketRecord {
     createdAt: lastMessageAt,
     updatedAt: lastMessageAt,
   };
+}
+
+function openTicket(): SupportTicketDetailRecord {
+  const record = ticket('ticket-1', new Date('2026-06-08T00:00:00.000Z'));
+  return { ...record, appealOutcome: null, appealDecidedAt: null };
 }
 
 describe('support ticket presenter', () => {
@@ -52,12 +58,28 @@ describe('support ticket presenter', () => {
     };
 
     const response = toSupportTicketDetailResponse({
-      ticket: ticket('ticket-1', new Date('2026-06-08T00:00:00.000Z')),
+      ticket: openTicket(),
       messages: [message],
     });
 
     expect(response.messages[0]?.body).toBe('문의 본문');
     expect(response.ticket).not.toHaveProperty('email');
     expect(response.ticket).not.toHaveProperty('body');
+  });
+
+  it('상세는 이의의 최종 결정을 결정이 난 뒤에만 싣는다', () => {
+    const decidedAt = new Date('2026-06-09T00:00:00.000Z');
+    const decided = {
+      ...openTicket(),
+      appealOutcome: 'REVOKED',
+      appealDecidedAt: decidedAt,
+    } as const;
+
+    expect(
+      toSupportTicketDetailResponse({ ticket: decided, messages: [] }).ticket.appealDecision,
+    ).toEqual({ outcome: 'REVOKED', decidedAt: decidedAt.toISOString() });
+    expect(
+      toSupportTicketDetailResponse({ ticket: openTicket(), messages: [] }).ticket,
+    ).not.toHaveProperty('appealDecision');
   });
 });

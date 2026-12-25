@@ -572,6 +572,12 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'the 14-day cutoff derives from the database-now the lifecycle sweep passes in.',
   }),
   entry({
+    path: 'src/support/commands/append-support-ticket-message.command.ts',
+    owner: 'support/commands',
+    category: 'date-arithmetic',
+    rationale: 'the reply limit look-back start derives from the database now of the write.',
+  }),
+  entry({
     path: 'src/support/commands/create-support-ticket.command.ts',
     owner: 'support/commands',
     category: 'date-arithmetic',

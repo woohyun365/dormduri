@@ -579,6 +579,24 @@ describe('backoffice support tickets', () => {
       expect(await audits(other)).toEqual([]);
     });
 
+    it('asks the member for more on an appeal against a measure, and ends it in no other way than a decision', async () => {
+      const ticketId = await ticket({ category: 'APPEAL', appealCategory: 'SANCTION' });
+      for (const refused of [
+        await reply(ticketId, 'RESOLVED'),
+        await reply(ticketId, 'CLOSED'),
+        await resolve(ticketId, 'RESOLVED'),
+        await resolve(ticketId, 'CLOSED'),
+      ]) {
+        expect(refused.status).toBe(409);
+      }
+      expect(await audits(ticketId)).toEqual([]);
+      await reply(ticketId, 'WAITING_USER').expect(200);
+      expect((await row(ticketId)).status).toBe('WAITING_USER');
+
+      const reportResult = await ticket({ category: 'APPEAL', appealCategory: 'REPORT_RESULT' });
+      await reply(reportResult, 'RESOLVED').expect(200);
+    });
+
     it('closes a resolved ticket, and a closed one takes no answer', async () => {
       const ticketId = await ticket();
       await resolve(ticketId).expect(200);

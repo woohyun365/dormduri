@@ -105,6 +105,65 @@ test('a board line without a checkout column is the main checkout (R8b-2)', asyn
   assert.deepEqual(kinds(await check(longer, { checkout: 'main' })), ['writer-active']);
 });
 
+// OSS-RL P8 8c, 8b review r3: a last column that is neither a checkout name nor the time of a line without one was read
+// as `main` in silence, so the writer of `OSS-A` was looked for in the wrong checkout.
+const NO_NAME =
+  'neither a checkout name (lower-case letters, digits and -) nor a time (YYYY-MM-DD HH:MM)';
+test('a checkout column that is no checkout name is told and still counts as main', async (t) => {
+  const f = fixture(t, [
+    ...BOARD,
+    'upper | writer-active | work | 2026-12-25 00:00 | OSS-A',
+    'under | review-open | work | 2026-12-25 00:00 | oss_a',
+    'short | review-open | work | oss-b',
+    'old | review-open | work | 2026-12-25 00:00',
+    'longer | review-open | a | b | 2026-12-25 00:00',
+  ]);
+  const other = await check(f);
+  assert.equal(other.code, 0, other.stdout);
+  assert.deepEqual(
+    other.record.notices,
+    [
+      {
+        kind: 'checkout-name-unread',
+        session: 'upper',
+        column: 'OSS-A',
+        reason: NO_NAME,
+        readAs: 'main',
+      },
+      {
+        kind: 'checkout-name-unread',
+        session: 'under',
+        column: 'oss_a',
+        reason: NO_NAME,
+        readAs: 'main',
+      },
+      // The name is one, but the line has a column less: the reason is the count.
+      {
+        kind: 'checkout-name-unread',
+        session: 'short',
+        column: 'oss-b',
+        reason: 'the last of 4 columns, and a line with a checkout has 5',
+        readAs: 'main',
+      },
+    ],
+    '8b r3: notices',
+  );
+  assert.match(other.stdout, /^checkout-name-unread\tupper: "OSS-A" is neither .* main$/mu);
+  assert.match(
+    other.stdout,
+    /^checkout-name-unread\tshort: "oss-b" is the last of 4 columns, .* main$/mu,
+    'r1 m1-F5: the reason',
+  );
+  assert.match(other.stdout, /^stable=yes /mu);
+  // The judgment stays: the line counts for `main`.
+  const main = await check(f, { checkout: 'main' });
+  assert.equal(main.code, 1);
+  assert.deepEqual(kinds(main), ['writer-active']);
+  assert.equal(main.record.notices.length, 3);
+  // A board without such a line has no notice.
+  assert.deepEqual((await check(fixture(t))).record.notices, []);
+});
+
 for (const [name, kind, change] of [
   ['a new file', 'status-changed', ({ root }) => writeFileSync(join(root, 'new.txt'), 'x\n')],
   // The working tree stays as it is: only the index changes.

@@ -13,7 +13,7 @@ export class SupportTicketDetailQuery {
     authUser: AuthenticatedUserContext,
     ticketId: string,
   ): Promise<SupportTicketDetailResponse> {
-    const ticket = await this.repository.findOwnedById({
+    const ticket = await this.repository.findOwnedDetail({
       id: ticketId,
       requesterUserId: authUser.id,
     });

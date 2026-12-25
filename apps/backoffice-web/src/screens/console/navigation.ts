@@ -69,6 +69,7 @@ export const NAVIGATION: readonly NavigationGroup[] = [
     items: [
       { href: '/support', label: '문의', icon: 'inquiry', anyOf: ['admin:support:read'] },
       { href: '/reports', label: '신고', icon: 'flag', anyOf: ['admin:report:read'] },
+      { href: '/appeals', label: '이의', icon: 'appeal', anyOf: ['admin:appeal:decide'] },
       { href: '/users', label: '회원 찾기', icon: 'member', anyOf: ['admin:user:read'] },
       {
         href: '/users/auth-events',

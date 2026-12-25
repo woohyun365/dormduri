@@ -46,6 +46,7 @@ const show = (props: Partial<Parameters<typeof MemberScreen>[0]> = {}) =>
       canEndSessions
       canGrantAcademicChange
       canDecideSanctions
+      canDecideAppeals
       canEnforceNickname
       reviewItemId={null}
       {...props}

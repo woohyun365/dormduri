@@ -31,7 +31,10 @@ const appendedMessage = {
   createdAt: now,
 } satisfies SupportTicketMessageRecord;
 
-function setup(ticket: SupportTicketRecord | null = existingTicket) {
+function setup(
+  ticket: SupportTicketRecord | null = existingTicket,
+  recentReplies: readonly Date[] = [],
+) {
   const tx = {} as never;
   const runSerializableTransaction = vi.fn((operation: (txArg: typeof tx) => unknown) =>
     Promise.resolve(operation(tx)),
@@ -47,6 +50,7 @@ function setup(ticket: SupportTicketRecord | null = existingTicket) {
     .mockResolvedValue({ ...existingTicket, status: 'WAITING_OPERATOR', updatedAt: now });
   const repository = {
     findOwnedById,
+    listRecentReplyCreatedAts: vi.fn().mockResolvedValue(recentReplies),
     createMessage,
     updateTicketStatus,
   } as unknown as Mocked<SupportTicketRepository>;
@@ -115,6 +119,28 @@ describe('AppendSupportTicketMessageCommand', () => {
       expect(httpError.getResponse()).toMatchObject({ code: 'SUPPORT_TICKET_CLOSED' });
     }
 
+    expect(createMessage).not.toHaveBeenCalled();
+    expect(updateTicketStatus).not.toHaveBeenCalled();
+  });
+
+  it('한도를 넘은 답글은 다시 보낼 수 있는 시각과 함께 거절하고 아무것도 쓰지 않는다', async () => {
+    const minute = 60_000;
+    const recent = Array.from(
+      { length: 20 },
+      (_v, index) => new Date(now.getTime() - (index + 1) * minute),
+    );
+    const { command, createMessage, updateTicketStatus } = setup(existingTicket, recent);
+
+    await expect(
+      command.execute({
+        authUser: { id: 'user-1', gender: 'M', campus: 'CHUNCHEON' },
+        ticketId: 'ticket-1',
+        request: { body: '추가 문의' },
+      }),
+    ).rejects.toMatchObject({
+      status: 429,
+      response: { code: 'SUPPORT_TICKET_RATE_LIMITED', retryAt: '2026-06-08T00:40:00.000Z' },
+    });
     expect(createMessage).not.toHaveBeenCalled();
     expect(updateTicketStatus).not.toHaveBeenCalled();
   });

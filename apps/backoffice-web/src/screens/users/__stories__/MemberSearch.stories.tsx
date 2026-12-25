@@ -37,6 +37,7 @@ const meta = {
     canEndSessions: true,
     canGrantAcademicChange: true,
     canDecideSanctions: true,
+    canDecideAppeals: true,
     canEnforceNickname: true,
   },
   parameters: {

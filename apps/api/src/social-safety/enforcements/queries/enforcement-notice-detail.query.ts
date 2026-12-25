@@ -30,7 +30,7 @@ export class EnforcementNoticeDetailQuery {
       throw enforcementErrors.enforcementNoticeNotFound();
     }
 
-    const [now, seasons, appeal] = await Promise.all([
+    const [now, seasons, appeal, fromAppealDecision] = await Promise.all([
       this.prisma.getDatabaseNow(),
       this.seasonQuery.findByIds(record.seasonId ? [record.seasonId] : []),
       this.appealQuery.findLatestOwn({
@@ -38,7 +38,17 @@ export class EnforcementNoticeDetailQuery {
         appealCategories: ['SANCTION', 'TEMPORARY_RESTRICTION'],
         requesterUserId: authUser.id,
       }),
+      this.appealQuery.isFromAppealDecision({
+        targetUserId: authUser.id,
+        operatorAuditEventId: record.operatorAuditEventId,
+      }),
     ]);
-    return this.presenter.toDetailResponse({ record, season: seasons[0] ?? null, appeal, now });
+    return this.presenter.toDetailResponse({
+      record,
+      season: seasons[0] ?? null,
+      appeal,
+      fromAppealDecision,
+      now,
+    });
   }
 }

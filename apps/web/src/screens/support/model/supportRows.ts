@@ -1,5 +1,6 @@
 import type {
   SupportAppealCategory,
+  SupportAppealOutcome,
   SupportMessageSenderType,
   SupportTicketCategory,
   SupportTicketStatus,
@@ -57,6 +58,8 @@ export type InquiryDetail = {
   readonly messages: readonly InquiryMessage[];
   /** The kind of record an appeal names; null when it names none. */
   readonly appealOf: AppealAbout | null;
+  /** What the operators decided on the appeal; only a decided one has it. */
+  readonly decision?: SupportAppealOutcome;
 };
 
 export type StatusTone = 'neutral' | 'caution' | 'positive';

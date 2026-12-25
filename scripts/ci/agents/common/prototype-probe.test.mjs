@@ -1,0 +1,786 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, resolve } from 'node:path';
+import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const htyc = resolve(import.meta.dirname, '../../../htyc.mjs');
+const temporary = [];
+test.after(() => temporary.forEach((path) => rmSync(path, { recursive: true, force: true })));
+
+const temporaryDirectory = (name) => {
+  const path = mkdtempSync(resolve(tmpdir(), name));
+  temporary.push(path);
+  return path;
+};
+const git = (cwd, ...args) =>
+  execFileSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...args], {
+    cwd,
+    encoding: 'utf8',
+  });
+
+function writeTree(root, files) {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(resolve(root, path)), { recursive: true });
+    writeFileSync(resolve(root, path), text);
+  }
+}
+
+const testFile = (title, module, call) =>
+  `import assert from 'node:assert/strict';\nimport test from 'node:test';\n\ntest('${title}', async () => {\n  const { value } = await import(${JSON.stringify(module)});\n  assert.equal(value, ${call});\n});\n`;
+const FILES = {
+  '.gitignore': 'node_modules/\nignored.md\n',
+  'src/label.mjs': 'export const value = 1;\n',
+  'src/kept.mjs': 'export const value = 2;\n',
+  'test/label.test.mjs': testFile('라벨 값을 읽는다', '../src/label.mjs', 1),
+  'test/kept.test.mjs': testFile('kept value', '../src/kept.mjs', 2),
+  'docs/guide.md': [
+    '# Guide',
+    '',
+    'See the [label module](../src/label.mjs) and [how it is',
+    'read](./label.md#reading).',
+    '',
+    '```md',
+    '[in a fence](../src/label.mjs)',
+    '```',
+    '',
+    '`label`은 값 하나를 둡니다. relabel과 label-maker는 다른 이름입니다.',
+    '',
+  ].join('\n'),
+  'docs/label.md': '# Label\n\n## Reading\n\nBack to the [guide](./guide.md).\n',
+  'docs/unused.md': '# Nothing points here\n',
+};
+const NODE_TEST = (...files) => [process.execPath, '--test', ...files];
+const SUITE = { id: 'unit', command: NODE_TEST('test/label.test.mjs', 'test/kept.test.mjs') };
+
+// A committed repository with an uncommitted edit, an untracked document and an ignored one.
+function fixture(extra = {}) {
+  const root = temporaryDirectory('prototype-probe-');
+  writeTree(root, { ...FILES, ...extra });
+  git(root, 'init', '-q');
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '-m', 'fixture');
+  writeTree(root, {
+    'src/kept.mjs': 'export const value = 2; // edited\n',
+    'docs/new.md': '[label](../src/label.mjs)\n',
+    'ignored.md': '[label](src/label.mjs)\n',
+  });
+  return root;
+}
+
+function state(root) {
+  const files = [];
+  const walk = (directory) => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = resolve(directory, entry.name);
+      if (entry.name === '.git') continue;
+      if (entry.isDirectory()) walk(path);
+      else files.push([path, createHash('sha256').update(readFileSync(path)).digest('hex')]);
+    }
+  };
+  walk(root);
+  return {
+    files: files.sort(),
+    index: createHash('sha256')
+      .update(readFileSync(resolve(root, '.git/index')))
+      .digest('hex'),
+    status: git(root, '--no-optional-locks', 'status', '--porcelain'),
+    worktrees: git(root, 'worktree', 'list', '--porcelain'),
+    objects: readdirSync(resolve(root, '.git/objects'), { recursive: true }).sort(),
+  };
+}
+
+// Through the bundle command, as a reader runs it.
+function start(root, spec, { flags = [], out, env = {} } = {}) {
+  const directory = temporaryDirectory('prototype-probe-spec-');
+  const specPath = resolve(directory, 'spec.json');
+  writeFileSync(specPath, typeof spec === 'string' ? spec : JSON.stringify(spec));
+  const output = out ?? resolve(directory, 'out');
+  const { NODE_TEST_CONTEXT: _context, ...environment } = process.env;
+  const child = spawn(
+    process.execPath,
+    [htyc, 'common:prototype-probe', '--spec', specPath, '--out', output, ...flags],
+    { cwd: root, env: { ...environment, ...env }, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  const text = { stdout: '', stderr: '' };
+  for (const name of ['stdout', 'stderr']) {
+    child[name].setEncoding('utf8');
+    child[name].on('data', (chunk) => (text[name] += chunk));
+  }
+  const ended = new Promise((done) =>
+    child.on('close', (code, signal) => done({ code, signal, out: output, ...text })),
+  );
+  return { child, ended };
+}
+const run = (root, spec, options) => start(root, spec, options).ended;
+const probe = ({ out }) => {
+  const path = resolve(out, 'probe.json');
+  assert.ok(existsSync(path), 'R8c-2: no probe result');
+  return JSON.parse(readFileSync(path, 'utf8'));
+};
+const places = (result, kind) =>
+  result.left.filter((row) => row.kind === kind).map(({ path, line }) => `${path}:${line}`);
+
+test('a deletion that breaks a suite names the test and counts the links, anchors and words that stay (R8c-2)', async () => {
+  const root = fixture();
+  const before = state(root);
+  const ended = await run(root, {
+    changes: [{ delete: 'src/label.mjs' }, { delete: 'docs/label.md' }],
+    suites: [SUITE],
+  });
+  assert.equal(ended.code, 1, `R8c-2: ${ended.stderr}`);
+  const result = probe(ended);
+  const [suite] = result.suites;
+  assert.equal(suite.status, 'broken');
+  assert.deepEqual([suite.before.exit, suite.after.exit], [0, 1]);
+  assert.deepEqual([suite.before.pass, suite.after.pass], [2, 1]);
+  assert.deepEqual(
+    suite.newFailures.map(({ file, name }) => [file, name]),
+    [['test/label.test.mjs', '라벨 값을 읽는다']],
+  );
+  assert.match(suite.newFailures[0].firstLine, /label\.mjs/u);
+  assert.deepEqual(places(result, 'link'), ['docs/guide.md:3', 'docs/new.md:1']);
+  assert.deepEqual(places(result, 'anchor'), ['docs/guide.md:4']);
+  // Line 7 is in a fence: no link, but the name is there. The words of both changes are the same, so a line counts once.
+  assert.deepEqual(places(result, 'word'), [
+    'docs/guide.md:3',
+    'docs/guide.md:4',
+    'docs/guide.md:7',
+    'docs/guide.md:10',
+    'docs/new.md:1',
+    'test/label.test.mjs:5',
+  ]);
+  assert.deepEqual(result.summary, {
+    suites: 1,
+    broken: 1,
+    fewer: 0,
+    unclear: 0,
+    newFailures: 1,
+    links: 2,
+    anchors: 1,
+    words: 6,
+    unseen: 0,
+  });
+  assert.match(ended.stdout, /unit\tbroken\texit 0 -> 1/u);
+  assert.match(ended.stdout, /test\/label\.test\.mjs > 라벨 값을 읽는다/u);
+  assert.match(ended.stdout, /anchor\tdocs\/guide\.md:4/u);
+  assert.match(readFileSync(resolve(ended.out, 'unit.before.log'), 'utf8'), /ℹ pass 2/u);
+  assert.match(readFileSync(resolve(ended.out, 'unit.after.log'), 'utf8'), /ℹ fail 1/u);
+  assert.deepEqual(state(root), before);
+});
+
+test('an image, an HTML target and a link around an image count as links (R8c-2, r1 m1-F2)', async () => {
+  const root = fixture({
+    'docs/img/a.png': 'pixels\n',
+    'docs/page.md': [
+      '# Page',
+      '',
+      '![shown](./img/a.png "title")',
+      '',
+      '<img alt="shown" src="img/a.png">',
+      '',
+      '[![badge](img/a.png)](./unused.md) and <a href="./unused.md">unused</a>',
+      '',
+      '`![in code](img/a.png)` and ![elsewhere](https://example.com/img/a.png)',
+      '',
+      '```md',
+      '![in a fence](img/a.png)',
+      '```',
+      '',
+      '<img src=img/a.png> and <a href="with space.md">a name with a space</a>',
+      '',
+      '![shown](<img/a.png> "title") and [a name with a space](<with space.md>)',
+      '',
+      '[by reference]: <with space.md>',
+      '',
+    ].join('\n'),
+    'docs/with space.md': '# A space in the name\n',
+  });
+  // Neither name is found by its default word: the documents write relative paths.
+  const result = probe(
+    await run(root, {
+      changes: [
+        { delete: 'docs/img' },
+        { move: 'docs/unused.md', to: 'docs/kept/unused.md' },
+        { delete: 'docs/with space.md', words: ['A space in the name'] },
+      ],
+      suites: [{ id: 'nothing', command: [process.execPath, '-e', '0'] }],
+    }),
+  );
+  assert.deepEqual(
+    result.left.map(({ kind, path, line, target }) => [kind, `${path}:${line}`, target]),
+    [
+      ['link', 'docs/page.md:3', 'docs/img/a.png'],
+      ['link', 'docs/page.md:5', 'docs/img/a.png'],
+      ['link', 'docs/page.md:7', 'docs/img/a.png'],
+      ['link', 'docs/page.md:7', 'docs/unused.md'],
+      ['link', 'docs/page.md:7', 'docs/unused.md'],
+      ['link', 'docs/page.md:15', 'docs/img/a.png'],
+      ['link', 'docs/page.md:15', 'docs/with space.md'],
+      ['link', 'docs/page.md:17', 'docs/img/a.png'],
+      ['link', 'docs/page.md:17', 'docs/with space.md'],
+      ['link', 'docs/page.md:19', 'docs/with space.md'],
+    ],
+    'r1 m1-F2: the links that are left',
+  );
+});
+
+// The suites of the next two tests list the files of the disposable copy, never this repository's tree, so they are shell
+// lines of the fixture and this file stays in the agent workflow suite (repo-policy-test-files.test.mjs).
+test('a suite that lists files with git sees the changes as a commit would hold them (R8c-2, r1 m2-F2)', async () => {
+  const suite = (id, code) => ({
+    id,
+    command: [
+      process.execPath,
+      '--input-type=module',
+      '-e',
+      `import { execFileSync, execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+const list = (path = '') => execSync('git ls-files -z -- ' + path, { encoding: 'utf8' }).split('\\0').filter(Boolean);
+${code}`,
+    ],
+  });
+  const root = fixture();
+  // The index of the checkout holds a new file that is not committed: both copies list it.
+  writeTree(root, { 'docs/staged.md': '# Staged\n' });
+  git(root, 'add', 'docs/staged.md');
+  const before = state(root);
+  const ended = await run(root, {
+    changes: [
+      { move: 'docs/unused.md', to: 'moved/unused.md' },
+      { move: 'src', to: 'lib' },
+      { delete: 'docs/label.md' },
+    ],
+    suites: [
+      suite('reads', 'for (const file of list()) readFileSync(file);'),
+      suite('registered', "if (list('moved').length) process.exit(3);"),
+      suite('names', 'console.log(list().join("\\n"));'),
+      suite('clean', "execFileSync('git', ['diff-files', '--quiet', '--', 'test']);"),
+    ],
+  });
+  const result = probe(ended);
+  const names = (moment) =>
+    readFileSync(resolve(ended.out, `names.${moment}.log`), 'utf8')
+      .trim()
+      .split('\n');
+  const kept = ['.gitignore', 'docs/guide.md', 'docs/staged.md'];
+  const tests = ['test/kept.test.mjs', 'test/label.test.mjs'];
+  assert.deepEqual(
+    names('after'),
+    [...kept, 'lib/kept.mjs', 'lib/label.mjs', 'moved/unused.md', ...tests],
+    'r1 m2-F2: the list of the changed copy',
+  );
+  assert.deepEqual(names('before'), [
+    ...['.gitignore', 'docs/guide.md', 'docs/label.md', 'docs/staged.md', 'docs/unused.md'],
+    ...['src/kept.mjs', 'src/label.mjs', ...tests],
+  ]);
+  assert.deepEqual(
+    result.suites.map(({ id, status }) => [id, status]),
+    [
+      ['reads', 'same'],
+      ['registered', 'broken'],
+      ['names', 'same'],
+      ['clean', 'same'],
+    ],
+  );
+  assert.deepEqual(state(root), before);
+});
+
+test('an index entry whose file is gone moves or goes with its directory (R8c-2)', async () => {
+  const root = fixture({ 'src/gone.mjs': '', 'docs/gone.md': '' });
+  rmSync(resolve(root, 'src/gone.mjs'));
+  rmSync(resolve(root, 'docs/gone.md'));
+  const ended = await run(root, {
+    changes: [{ move: 'src', to: 'lib' }, { delete: 'docs' }],
+    suites: [{ id: 'names', command: ['sh', '-c', 'git ls-files src lib docs'] }],
+  });
+  assert.equal(probe(ended).suites[0].status, 'same');
+  assert.equal(
+    readFileSync(resolve(ended.out, 'names.after.log'), 'utf8'),
+    'lib/gone.mjs\nlib/kept.mjs\nlib/label.mjs\n',
+  );
+});
+
+// A Git hook runs its commands with these variables.
+test('Git variables that name the checkout reach neither its index nor a suite (R8c-2)', async () => {
+  const root = fixture();
+  const before = state(root);
+  const ended = await run(
+    root,
+    {
+      changes: [{ delete: 'docs/unused.md' }],
+      suites: [
+        {
+          id: 'index',
+          command: [
+            process.execPath,
+            '-e',
+            "require('node:child_process').execFileSync('git', ['rm', '-q', '--cached', 'src/label.mjs']);",
+          ],
+        },
+      ],
+    },
+    {
+      env: {
+        GIT_DIR: resolve(root, '.git'),
+        GIT_INDEX_FILE: resolve(root, '.git/index'),
+        GIT_WORK_TREE: root,
+      },
+    },
+  );
+  assert.equal(probe(ended).suites[0].status, 'same');
+  assert.deepEqual(state(root), before);
+});
+
+test('a change that leaves the suite and every reference whole ends with exit 0 (R8c-2)', async () => {
+  const root = fixture();
+  const ended = await run(root, {
+    changes: [
+      { delete: 'docs/unused.md' },
+      { move: 'docs/label.md', to: 'notes/tag.md', words: ['docs/label'] },
+    ],
+    suites: [SUITE],
+  });
+  const left = probe(ended).left.map(({ kind, path, line }) => [kind, path, line]);
+  // The moved document is still linked from the guide.
+  assert.deepEqual(left, [['anchor', 'docs/guide.md', 4]]);
+  assert.equal(ended.code, 1);
+
+  const clean = await run(root, { changes: [{ delete: 'docs/unused.md' }], suites: [SUITE] });
+  const result = probe(clean);
+  assert.equal(clean.code, 0, clean.stdout);
+  assert.equal(result.suites[0].status, 'same');
+  assert.deepEqual(result.left, []);
+  assert.deepEqual(result.changes, [{ delete: 'docs/unused.md', words: ['unused'], files: 1 }]);
+});
+
+test('the changes apply together, and a link is read from where its document was and is (R8c-2)', async () => {
+  const root = fixture({
+    'a/one.md': '[two](./two.md) [gone](./gone.md) [guide](../docs/guide.md)\n',
+    'a/two.md': '# Two\n',
+    'a/four.md': '# Four\n',
+    'a/gone.md': '# Gone\n',
+    'b/three.md': '# Three\n',
+    'c/index.md': '[one](../a/one.md)\n[three](../b/three.md)\n[four](../a/four.md)\n',
+  });
+  // a/four.md takes the name that b/three.md gives up, so a link to that name still reaches a document.
+  const ended = await run(root, {
+    changes: [
+      { delete: 'a/gone.md', words: ['gone.md'] },
+      { move: 'a/one.md', to: 'b/one.md' },
+      { move: 'a/two.md', to: 'b/two.md' },
+      { move: 'a/four.md', to: 'b/three.md' },
+      { move: 'b/three.md', to: 'd/three.md' },
+    ],
+    suites: [{ id: 'list', command: [process.execPath, '-e', LIST] }],
+  });
+  const result = probe(ended);
+  const listed = readFileSync(resolve(ended.out, 'list.after.log'), 'utf8').trim().split('\n');
+  assert.deepEqual(
+    listed.filter((path) => /^[abcd]\//u.test(path)),
+    ['b/one.md', 'b/three.md', 'b/two.md', 'c/index.md', 'd/three.md'],
+  );
+  // b/one.md still reaches b/two.md; its link to the deleted file is read from the old place too.
+  assert.deepEqual(
+    result.left
+      .filter(({ kind }) => kind === 'link')
+      .map(({ path, line, target }) => [path, line, target]),
+    [
+      ['b/one.md', 1, 'a/gone.md'],
+      ['c/index.md', 1, 'a/one.md'],
+      ['c/index.md', 3, 'a/four.md'],
+    ],
+  );
+  // A move that keeps the name looks for the old path, a rename for the name.
+  assert.deepEqual(
+    result.changes.map(({ words }) => words),
+    [['gone.md'], ['a/one.md'], ['a/two.md'], ['four'], ['b/three.md']],
+  );
+});
+const LIST =
+  "const { readdirSync } = require('node:fs'); console.log(readdirSync('.', { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => (e.parentPath + '/' + e.name).replace(/^\\.\\//, '').replace(process.cwd() + '/', '')).sort().join('\\n'))";
+
+test('a long list of places is cut in the printed lines and whole in the result (R8c-2)', async () => {
+  const root = fixture({ 'docs/many.md': 'the retired name\n'.repeat(53) });
+  const ended = await run(root, {
+    changes: [{ delete: 'docs/unused.md', words: ['retired name'] }],
+    suites: [SUITE],
+  });
+  assert.equal(ended.code, 1);
+  assert.equal(places(probe(ended), 'word').length, 53);
+  assert.equal(ended.stdout.match(/^word\tdocs\/many\.md:/gmu).length, 50);
+  assert.match(ended.stdout, /^\.\.\. 3 more in probe\.json$/mu);
+});
+
+test('a directory moves with its files, and its default word is its path (R8c-2)', async () => {
+  const root = fixture({ 'README.md': 'The docs/ directory.\n' });
+  const ended = await run(root, {
+    changes: [{ move: 'docs', to: 'handbook' }],
+    suites: [SUITE],
+  });
+  const result = probe(ended);
+  assert.deepEqual(result.changes, [{ move: 'docs', to: 'handbook', words: ['docs'], files: 4 }]);
+  assert.deepEqual(
+    result.left.map(({ kind, path, line }) => [kind, path, line]),
+    [['word', 'README.md', 1]],
+  );
+  assert.equal(result.suites[0].status, 'same');
+});
+
+test('a test that failed before the change is no new failure, also when its file moves (R8c-2)', async () => {
+  const root = fixture({ 'test/kept.test.mjs': testFile('kept value', '../src/kept.mjs', 3) });
+  const ended = await run(root, {
+    changes: [{ move: 'test/kept.test.mjs', to: 'test/moved.test.mjs', words: ['nowhere'] }],
+    suites: [
+      { id: 'glob', command: NODE_TEST('test/*.test.mjs') },
+      { id: 'named', command: NODE_TEST('test/label.test.mjs', 'test/kept.test.mjs') },
+    ],
+  });
+  const [glob, named] = probe(ended).suites;
+  assert.deepEqual([glob.status, glob.before.fail, glob.after.fail], ['same', 1, 1]);
+  assert.deepEqual(glob.newFailures, []);
+  // The command names the old path: node runs the other file only, and the lost test is no pass.
+  assert.deepEqual(
+    [named.status, named.after.exit, named.before.tests, named.after.tests],
+    ['fewer', 0, 2, 1],
+  );
+  assert.equal(ended.code, 1);
+});
+
+test('a command that ends before its tests is broken, or unclear when it failed before (R8c-2)', async () => {
+  const imported = [
+    process.execPath,
+    '--import',
+    './src/label.mjs',
+    '--test',
+    '--test-isolation=none',
+    'test/kept.test.mjs',
+  ];
+  const quiet =
+    "import { existsSync } from 'node:fs'; if (existsSync('src/label.mjs')) console.log('ℹ tests 1\\nℹ pass 1\\nℹ fail 0');";
+  const spec = {
+    changes: [{ delete: 'src/label.mjs', words: ['nowhere'] }],
+    suites: [
+      { id: 'imported', command: imported },
+      { id: 'quiet', command: [process.execPath, '--input-type=module', '-e', quiet] },
+    ],
+  };
+  const passing = await run(fixture(), spec);
+  const [broken, uncounted] = probe(passing).suites;
+  assert.equal(broken.status, 'broken');
+  assert.deepEqual(broken.newFailures, []);
+  assert.match(broken.detail, /ERR_MODULE_NOT_FOUND|Node\.js v/u);
+  assert.equal(uncounted.status, 'unclear');
+  assert.match(uncounted.detail, /no test count/u);
+  const failing = await run(
+    fixture({ 'test/kept.test.mjs': testFile('kept value', '../src/kept.mjs', 3) }),
+    spec,
+  );
+  const [unclear] = probe(failing).suites;
+  assert.equal(unclear.status, 'unclear');
+  assert.match(unclear.detail, /the one after the changes names no failing test/u);
+});
+
+test('a suite in which no test passed before the changes is unclear (R8c-2, r2 F1)', async () => {
+  const skipped = "import test from 'node:test';\n\ntest('left out', { skip: true }, () => {});\n";
+  const root = fixture({
+    'test/skipped.test.mjs': skipped,
+    'test/unlinked.test.mjs': "import 'a-package-that-is-not-installed';\n",
+  });
+  const ended = await run(root, {
+    changes: [{ delete: 'docs/unused.md' }],
+    suites: [
+      { id: 'absent', command: NODE_TEST('test/absent-*.test.mjs') },
+      { id: 'skipped', command: NODE_TEST('test/skipped.test.mjs') },
+      { id: 'unlinked', command: NODE_TEST('test/unlinked.test.mjs') },
+      { id: 'some', command: NODE_TEST('test/skipped.test.mjs', 'test/kept.test.mjs') },
+    ],
+  });
+  const { suites } = probe(ended);
+  assert.deepEqual(
+    suites.map(({ id, status }) => [id, status]),
+    [
+      ['absent', 'unclear'],
+      ['skipped', 'unclear'],
+      ['unlinked', 'unclear'],
+      ['some', 'same'],
+    ],
+    'r2 F1: a suite that can show no break counts as unchanged',
+  );
+  assert.deepEqual(
+    suites.map(({ before }) => [before.tests, before.pass]),
+    [
+      [0, 0],
+      [1, 0],
+      [1, 0],
+      [2, 1],
+    ],
+  );
+  assert.match(suites[1].detail, /before: no test passed/u);
+  assert.equal(ended.code, 1);
+});
+
+test('a word that no line had before the changes is named (R8c-2, r2 F1)', async () => {
+  const root = fixture();
+  const ended = await run(root, {
+    changes: [
+      { delete: 'docs/unused.md', words: ['Nothing points here', 'relabeled'] },
+      { move: 'docs/label.md', to: 'docs/tag.md', words: ['Back to the'] },
+    ],
+    suites: [SUITE],
+  });
+  const result = probe(ended);
+  // The first word was in the deleted file only: it is gone, which is what the search has to show.
+  assert.deepEqual(result.unseen, ['relabeled'], 'r2 F1: the word that finds nothing');
+  assert.equal(result.summary.unseen, 1);
+  assert.match(
+    ended.stdout,
+    /^unseen\trelabeled\tno line and no path had it before the changes$/mu,
+  );
+
+  const exitOf = async (words) => {
+    const one = await run(root, {
+      changes: [{ delete: 'docs/unused.md', words }],
+      suites: [SUITE],
+    });
+    return [one.code, probe(one).left, probe(one).unseen];
+  };
+  assert.deepEqual(await exitOf(['unsued']), [1, [], ['unsued']], 'r2 F1: only a misspelled word');
+  // Nobody writes the whole path, but it is a path of the tree and no misspelling.
+  assert.deepEqual(await exitOf(['docs/unused.md']), [0, [], []]);
+});
+
+test('a run without a result is unclear and never counts as unchanged (R8c-2)', async () => {
+  const root = fixture();
+  const ended = await run(root, {
+    timeoutSeconds: 3,
+    changes: [{ delete: 'docs/unused.md' }],
+    suites: [
+      { id: 'hang', command: [process.execPath, '-e', 'setInterval(() => {}, 1000)'] },
+      { id: 'silent', command: [process.execPath, '-e', 'process.exit(3)'] },
+      { id: 'absent', command: ['no-such-command-of-this-test'] },
+    ],
+  });
+  const result = probe(ended);
+  assert.deepEqual(
+    result.suites.map(({ id, status }) => [id, status]),
+    [
+      ['hang', 'unclear'],
+      ['silent', 'unclear'],
+      ['absent', 'unclear'],
+    ],
+  );
+  assert.match(result.suites[0].detail, /no exit within 3000 ms/u);
+  assert.equal(result.summary.unclear, 3);
+  assert.equal(ended.code, 1);
+});
+
+test('the two runs of a suite do not see each other and get linked packages when asked (R8c-2)', async () => {
+  const root = fixture({
+    'package.json': '{ "name": "root", "type": "module" }\n',
+    'node_modules/dep/package.json': '{ "name": "dep", "type": "module", "main": "index.mjs" }\n',
+    'node_modules/dep/index.mjs': 'export const value = 1;\n',
+  });
+  const once =
+    "import { existsSync, writeFileSync } from 'node:fs'; if (existsSync('left.txt')) process.exit(4); writeFileSync('left.txt', '');";
+  const spec = {
+    changes: [{ delete: 'docs/unused.md' }],
+    suites: [
+      { id: 'once', command: [process.execPath, '--input-type=module', '-e', once] },
+      {
+        id: 'dep',
+        command: [
+          process.execPath,
+          '--input-type=module',
+          '-e',
+          "import 'dep'; if (process.env.pnpm_config_verify_deps_before_run !== 'false') process.exit(5);",
+        ],
+      },
+    ],
+  };
+  const before = state(root);
+  const linked = await run(root, spec, { flags: ['--link-node-modules'] });
+  assert.deepEqual(
+    probe(linked).suites.map(({ status, after }) => [status, after.exit]),
+    [
+      ['same', 0],
+      ['same', 0],
+    ],
+  );
+  assert.equal(linked.code, 0);
+  const bare = await run(root, spec);
+  assert.equal(probe(bare).suites[1].status, 'unclear');
+  assert.deepEqual(state(root), before);
+});
+
+test('input errors end with exit 2 and write no result (R8c-2)', async () => {
+  const root = fixture({
+    'packages/a/index.mjs': 'export {};\n',
+    'package.json': '{ "name": "root" }\n',
+    'node_modules/dep/index.mjs': 'export {};\n',
+  });
+  const change = { delete: 'docs/unused.md' };
+  const spec = (over) => ({ changes: [change], suites: [SUITE], ...over });
+  const before = state(root);
+  for (const [value, message, flags] of [
+    ['{', /spec\.json/u],
+    ['[]', /must be a JSON object/u],
+    [spec({ extra: 1 }), /unknown key extra/u],
+    [spec({ changes: [] }), /changes/u],
+    [spec({ changes: ['docs/unused.md'] }), /change 0 must be an object/u],
+    [spec({ changes: [{ ...change, to: 'x.md' }] }), /change 0/u],
+    [spec({ changes: [{ move: 'docs/unused.md' }] }), /change 0/u],
+    [spec({ changes: [{ ...change, move: 'docs/guide.md', to: 'x.md' }] }), /change 0/u],
+    [spec({ changes: [{ ...change, word: ['x'] }] }), /unknown key word/u],
+    [spec({ changes: [{ ...change, words: [] }] }), /words/u],
+    [spec({ changes: [{ ...change, words: [''] }] }), /words/u],
+    [spec({ changes: [{ delete: '../outside' }] }), /inside the repository/u],
+    [spec({ changes: [{ delete: '/etc/hosts' }] }), /inside the repository/u],
+    [spec({ changes: [{ delete: '.' }] }), /inside the repository/u],
+    [spec({ changes: [{ move: 'docs/unused.md', to: '../x.md' }] }), /inside the repository/u],
+    [spec({ changes: [{ delete: '.git/config' }] }), /inside the repository/u],
+    [spec({ changes: [{ move: 'docs/unused.md', to: '.git/x' }] }), /inside the repository/u],
+    [
+      spec({ changes: [{ move: 'docs/unused.md', to: 'node_modules/x.md' }] }),
+      /node_modules\/x\.md is outside the copy/u,
+      ['--link-node-modules'],
+    ],
+    [spec({ changes: [{ delete: 'docs/absent.md' }] }), /no file of the copy: docs\/absent\.md/u],
+    [spec({ changes: [{ delete: 'ignored.md' }] }), /no file of the copy/u],
+    [spec({ changes: [change, { delete: 'docs' }] }), /overlap/u],
+    [spec({ changes: [change, change] }), /overlap/u],
+    [
+      spec({ changes: [{ move: 'docs/unused.md', to: 'docs/guide.md' }] }),
+      /docs\/guide\.md is already there/u,
+    ],
+    [
+      spec({
+        changes: [
+          { move: 'docs/unused.md', to: 'x.md' },
+          { move: 'docs/label.md', to: 'x.md' },
+        ],
+      }),
+      /x\.md is already there/u,
+    ],
+    [spec({ changes: [{ move: 'docs/unused.md', to: 'docs/guide.md/x.md' }] }), /cannot move/u],
+    [spec({ suites: [] }), /suites/u],
+    [spec({ suites: ['unit'] }), /suite 0 must be an object/u],
+    [spec({ suites: [{ ...SUITE, name: 'x' }] }), /unknown key name/u],
+    [spec({ suites: [{ ...SUITE, id: '../unit' }] }), /id/u],
+    [spec({ suites: [SUITE, SUITE] }), /id/u],
+    [spec({ suites: [{ id: 'unit', command: [] }] }), /command/u],
+    [spec({ timeoutSeconds: 0 }), /timeoutSeconds/u],
+    [
+      spec({ changes: [{ delete: 'packages/a/index.mjs' }] }),
+      /packages\/a\/index\.mjs is a workspace package/u,
+      ['--link-node-modules'],
+    ],
+    [
+      spec({ changes: [{ move: 'docs/unused.md', to: 'packages/a/x.md' }] }),
+      /packages\/a\/x\.md is a workspace package/u,
+      ['--link-node-modules'],
+    ],
+    [spec({ changes: [{ delete: 'packages' }] }), /workspace package/u, ['--link-node-modules']],
+    [spec(), /unknown option|Unknown option/u, ['--bogus']],
+    [spec(), /not in a git repository/u, ['--root', tmpdir()]],
+  ]) {
+    const ended = await run(root, value, { flags });
+    assert.equal(ended.code, 2, `R8c-2: ${JSON.stringify(value)}\n${ended.stderr}`);
+    assert.match(ended.stderr, message, JSON.stringify(value));
+    assert.equal(existsSync(resolve(ended.out, 'probe.json')), false);
+  }
+  assert.deepEqual(state(root), before);
+});
+
+test('a result that is there is never written over, and a missing option is a usage error (R8c-2)', async () => {
+  const root = fixture();
+  const spec = { changes: [{ delete: 'docs/unused.md' }], suites: [SUITE] };
+  const first = await run(root, spec);
+  assert.equal(probe(first).summary.broken, 0);
+  const recorded = readFileSync(resolve(first.out, 'probe.json'), 'utf8');
+  const again = await run(root, spec, { out: first.out });
+  assert.equal(again.code, 2);
+  assert.match(again.stderr, /--out must be a new or empty directory/u);
+  assert.equal(readFileSync(resolve(first.out, 'probe.json'), 'utf8'), recorded);
+  const file = resolve(first.out, 'unit.before.log');
+  const under = await run(root, spec, { out: file });
+  assert.equal(under.code, 2);
+  assert.match(under.stderr, /--out/u);
+  const below = await run(root, spec, { out: resolve(file, 'deeper') });
+  assert.equal(below.code, 2);
+  assert.match(below.stderr, /--out/u);
+  const bare = spawn(process.execPath, [htyc, 'common:prototype-probe'], {
+    cwd: root,
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  let said = '';
+  bare.stderr.on('data', (chunk) => (said += chunk));
+  assert.equal(await new Promise((done) => bare.on('close', done)), 2);
+  assert.match(said, /usage: prototype-probe --spec/u);
+});
+
+for (const [signal, code] of [
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+]) {
+  test(`an interrupt (${signal}) stops the suite, removes both copies and leaves no result (R8c-2)`, async () => {
+    const root = fixture();
+    const before = state(root);
+    const pidFile = resolve(temporaryDirectory('prototype-probe-pid-'), 'pid');
+    const { child, ended } = start(
+      root,
+      {
+        timeoutSeconds: 120,
+        changes: [{ delete: 'docs/unused.md' }],
+        suites: [
+          {
+            id: 'hang',
+            command: [
+              process.execPath,
+              '-e',
+              "require('node:fs').writeFileSync(process.env.PROBE_PID_FILE, String(process.pid)); setInterval(() => {}, 1000);",
+            ],
+          },
+        ],
+      },
+      { env: { PROBE_PID_FILE: pidFile } },
+    );
+    let over = false;
+    ended.then(() => (over = true));
+    while (!over && (!existsSync(pidFile) || !readFileSync(pidFile, 'utf8'))) await delay(50);
+    assert.ok(existsSync(pidFile), 'R8c-2: the suite did not start');
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    const copies = git(root, 'worktree', 'list', '--porcelain')
+      .split('\n')
+      .filter((line) => line.startsWith('worktree '))
+      .slice(1)
+      .map((line) => line.slice('worktree '.length));
+    try {
+      // The bundle command runs the tool in its own process, so the signal goes to the tool.
+      child.kill(signal);
+      const { code: exit, out } = await ended;
+      assert.equal(exit, code);
+      await delay(200);
+      assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+      assert.equal(copies.length, 2);
+      assert.equal(existsSync(resolve(out, 'probe.json')), false);
+      assert.deepEqual(state(root), before);
+    } finally {
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch {}
+      copies.forEach((copy) => rmSync(dirname(copy), { recursive: true, force: true }));
+    }
+  });
+}

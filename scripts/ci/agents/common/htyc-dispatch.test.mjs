@@ -50,6 +50,7 @@ const MODULES = [
   'common:mutation-harness',
   'common:plan-reference-check',
   'common:plan-shape-check',
+  'common:prototype-probe',
   'common:quote-check',
   'common:red-reason-check',
   'common:review-adjudication',

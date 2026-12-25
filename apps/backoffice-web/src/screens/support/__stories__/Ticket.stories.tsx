@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { activeAppealOperator, measureAppealTicket } from '../../../ui/__stories__/appeal-fixtures';
 import { answerBff, bffFailure } from '../../../ui/__stories__/bff-stub';
 import { consoleFrame } from '../../../ui/__stories__/frames';
 import {
@@ -28,7 +29,7 @@ const meta = {
   title: 'Support/Ticket',
   component: TicketScreen,
   decorators: [consoleFrame],
-  args: { detail: ticketOpen, canReply: true, operatorName: '문의 담당' },
+  args: { detail: ticketOpen, canReply: true, canDecideAppeal: true, operatorName: '문의 담당' },
   parameters: {
     nextjs: { navigation: { pathname: `/support/${ticketOpen.ticket.id}` } },
     consoleSession: activeSupportOperator,
@@ -54,6 +55,12 @@ export const Open: Story = {};
 
 /** An appeal with its kind and target, in its second round. */
 export const Appeal: Story = { args: { detail: ticketAppeal } };
+
+/** An appeal against a measure: a question to the member goes out here, the decision on its own screen. */
+export const MeasureAppeal: Story = {
+  args: { detail: measureAppealTicket },
+  parameters: { consoleSession: activeAppealOperator },
+};
 
 /** A privacy request with its deadline. */
 export const PrivacyRequest: Story = { args: { detail: ticketPrivacy } };

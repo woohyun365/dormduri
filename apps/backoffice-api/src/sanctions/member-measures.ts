@@ -5,7 +5,7 @@ import {
   findOpenParticipations,
   isReplaceableSanction,
 } from '@repo/safety-data-access';
-import { sanctionNoticeStatus } from '@repo/safety-util';
+import { sanctionNoticeStatus, toEnforcementNoticeId } from '@repo/safety-util';
 import type {
   BackofficeUserSanctionsResponse,
   MeasureCommandResponse,
@@ -13,6 +13,7 @@ import type {
   NicknameRestoreOutcome,
   RestrictedWithdrawalState,
 } from '@repo/shared/backoffice';
+import { readMeasureAppeals } from '@repo/support-data-access';
 import type { BackofficeTransaction } from '../platform/database/backoffice-prisma.js';
 import { suggestedSteps, withoutSanction } from './sanction-steps.js';
 
@@ -172,7 +173,36 @@ export async function readMemberMeasures(
     ...(await readMeasures(tx, userId, withdrawn, now)),
     participation: withdrawn ? null : await readParticipation(tx, userId, now),
     withdrawal: withdrawn ? null : await readWithdrawal(tx, userId),
+    appealed: withdrawn ? [] : await readAppealed(tx, userId),
   };
+}
+
+/** The measures an appeal was written against, and those that came from the decision on one (IE-R9). */
+export async function readAppealed(
+  tx: BackofficeTransaction,
+  userId: string,
+): Promise<BackofficeUserSanctionsResponse['appealed']> {
+  const appeals = await readMeasureAppeals(tx, userId);
+  const decided = await tx.supportTicket.findMany({
+    where: { requesterUserId: userId, appealOutcome: 'CHANGED' },
+    select: { appealAuditEventId: true },
+  });
+  const decisions = new Set(decided.map(({ appealAuditEventId }) => appealAuditEventId));
+  const query = {
+    where: { targetUserId: userId },
+    select: { id: true, operatorAuditEventId: true },
+  } as const;
+  const sanctions = await tx.sanction.findMany(query);
+  const contentMeasures = await tx.contentMeasure.findMany(query);
+  return [
+    ...sanctions.map((row) => ({ row, type: 'sanction' as const })),
+    ...contentMeasures.map((row) => ({ row, type: 'content-measure' as const })),
+  ].flatMap(({ row, type }) => {
+    const ticketId = appeals.get(toEnforcementNoticeId({ type, recordId: row.id })) ?? null;
+    return ticketId !== null || decisions.has(row.operatorAuditEventId)
+      ? [{ measureId: row.id, ticketId }]
+      : [];
+  });
 }
 
 /**

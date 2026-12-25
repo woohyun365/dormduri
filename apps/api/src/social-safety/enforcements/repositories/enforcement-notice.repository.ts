@@ -41,6 +41,13 @@ type ContentMeasureRow = Prisma.ContentMeasureGetPayload<{
 export type EnforcementNoticeRecord =
   ({ type: 'sanction' } & SanctionRow) | ({ type: 'content-measure' } & ContentMeasureRow);
 
+/** A record with the operator audit event it came from, which stays out of what the member reads. */
+export type AuditedEnforcementNoticeRecord = EnforcementNoticeRecord & {
+  readonly operatorAuditEventId: string;
+};
+
+const audited = { operatorAuditEventId: true } as const;
+
 /** Reads the notices of a member from the two ledgers, sanctions and content measures. It never writes one. */
 @Injectable()
 export class EnforcementNoticeRepository {
@@ -103,20 +110,23 @@ export class EnforcementNoticeRepository {
   async findOwnByNoticeId(input: {
     enforcementNoticeId: string;
     userId: string;
-  }): Promise<EnforcementNoticeRecord | null> {
+  }): Promise<AuditedEnforcementNoticeRecord | null> {
     const ref = parseEnforcementNoticeId(input.enforcementNoticeId);
     if (!ref) return null;
     const where = { id: ref.recordId, targetUserId: input.userId };
 
     if (ref.type === 'sanction') {
-      const row = await this.prisma.sanction.findFirst({ where, select: sanctionNoticeSelect });
-      return row && asSanction(row);
+      const row = await this.prisma.sanction.findFirst({
+        where,
+        select: { ...sanctionNoticeSelect, ...audited },
+      });
+      return row && { type: 'sanction', ...row };
     }
     const row = await this.prisma.contentMeasure.findFirst({
       where,
-      select: contentMeasureNoticeSelect,
+      select: { ...contentMeasureNoticeSelect, ...audited },
     });
-    return row && asContentMeasure(row);
+    return row && { type: 'content-measure', ...row };
   }
 
   /** Ended notices of one member per season and ledger, the rows the list gives for ENDED; null has no season. */

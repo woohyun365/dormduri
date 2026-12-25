@@ -77,6 +77,7 @@ function pathOf(notification: ReceivedNotification): string | undefined {
     case 'SUPPORT_TICKET_CREATED':
     case 'SUPPORT_TICKET_REPLIED':
     case 'SUPPORT_TICKET_RESOLVED':
+    case 'SUPPORT_APPEAL_RESOLVED':
       return inquiryPath(notification.target.id);
     case 'REPORT_RECEIVED':
     case 'REPORT_RESOLVED':

@@ -62,11 +62,7 @@ describe('문의 답변·해결 메일', () => {
         '',
         `문의 확인하기: ${URL}`,
         '',
-        '개인정보를 지키려고 문의와 답변 내용은 메일에 담지 않아요.',
-        // A closed ticket has no switch on its page.
-        status === 'CLOSED'
-          ? "'답변을 메일로도 받기'를 켠 문의라서 보냈어요."
-          : "'답변을 메일로도 받기'를 켠 문의라서 보냈어요. 문의 화면에서 언제든 끌 수 있어요.",
+        '답변 내용은 로그인 후 확인해 주세요.',
         '',
         '--',
         'dormduri.com',
@@ -96,6 +92,28 @@ describe('문의 답변·해결 메일', () => {
     expect(isNotificationMailKind('SUPPORT_TICKET_CREATED')).toBe(false);
     expect(isNotificationMailKind('REPORT_RECEIVED')).toBe(false);
     expect(isNotificationMailKind('CHAT_THREAD_CREATED')).toBe(false);
+  });
+});
+
+describe('이의 결과 메일', () => {
+  it('검토를 마쳤다는 문장과 이의 link만 담고 어떤 결정인지는 담지 않는다', () => {
+    const mail = renderNotificationMail({ kind: 'SUPPORT_APPEAL_RESOLVED', ticketId: TICKET_ID });
+
+    expect(mail.subject).toBe('[돔두리] 이의 신청 결과를 안내해 드립니다');
+    expect(mail.text).toBe(
+      [
+        '보내 주신 이의 신청의 검토를 마쳤습니다.',
+        '',
+        `결과 확인하기: ${URL}`,
+        '',
+        '결과와 답변은 로그인 후 확인해 주세요.',
+        '',
+        '--',
+        'dormduri.com',
+      ].join('\n'),
+    );
+    expect(mail.html).toContain(`href="${URL}"`);
+    expect(mail.html).toContain('이의 신청 결과를 안내해 드립니다');
   });
 });
 
