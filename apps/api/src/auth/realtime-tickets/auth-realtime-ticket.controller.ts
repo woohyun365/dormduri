@@ -15,9 +15,9 @@ import { AuthRealtimeTicketService } from './auth-realtime-ticket.service.js';
 
 /**
  * The realtime ticket route (realtime platform plan D-RT3, Owner RT2R-Q1). The Web BFF calls it with the signed-in
- * session; the global guard refuses a member who owes reconsent. A synthetic account may take a ticket (D-RT15, AC-R19)
- * and the namespace decides whether it connects. The IP limit keys on the HTTP trust address (`req.ip`, D-RT13); the
- * realtime trust governs only the socket handshake.
+ * session; the global guard refuses a suspended or banned member and one who owes reconsent. A synthetic account may take
+ * a ticket (D-RT15, AC-R19) and the namespace decides whether it connects. The IP limit keys on the HTTP trust address
+ * (`req.ip`, D-RT13); the realtime trust governs only the socket handshake.
  */
 @Controller('api/realtime')
 @RequireCapability()

@@ -39,7 +39,7 @@ describe('알림 종류마다 끌 수 있는지와 보낼 채널', () => {
     });
   });
 
-  it('조치 고지는 로그인할 수 없게 되는 이용 정지와 영구정지만 메일로도 보낸다', () => {
+  it('조치 고지는 이용 정지와 영구정지만 메일로도 보낸다', () => {
     expect(
       Object.fromEntries(
         notifiedEnforcementSchema.options.map((enforcement) => [

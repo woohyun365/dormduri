@@ -47,6 +47,10 @@ apps/web/src/auth/
 - 재동의를 기다리는 session(AU-R156)은 로그인 응답·browser session 확인·API 403 `AUTH_RECONSENT_REQUIRED`·server render session
   read·Main bootstrap 어디서 알아도 `/reconsent?next=<돌아올 경로>`로 보낸다. 로그인한 page의 gate(`useSignedInPage`)가 이를 맡고, 그
   session에 열린 길인 탈퇴(`/account/delete`)만 gate를 지난다. 재동의 화면은 남은 동의 목록을 진실로 삼아 목록이 비면 `next`로 돌아간다.
+- 이용이 정지된 회원의 session(AU-R164)은 같은 자리들이 `/restricted`로 보낸다. 정지가 재동의보다 먼저다. 그 session으로 여는 page는
+  `@/screens/auth` `isOpenWhileRestricted` 한 곳이 정한다(정지 안내, 고객센터와 내 문의, 공지, 조치 하나의 상세). 받을 수 있다는 요청
+  header는 BFF의 공통 header(`app/api/_bff/security.ts`)와 server read가 싣는다. header를 받지 않는 이전 API의 답은 지금처럼 로그인 화면의
+  제한 상자가 받는다.
 - session 확인이 지연되거나 실패하면 bounded timeout 후 `unavailable`로 수렴한다. 이 상태는 logout으로 해석하거나 auth cookie를 삭제하지 않는다.
 - session 확인과 갱신의 BFF는 로그인 cookie가 든 요청에만 cookie를 지우는 답을 보낸다. 로그아웃과 비밀번호 재설정은 끝나면 늘 지운다.
 - 15분 access cookie는 session 확인만 갱신한다(AU-R16·AU-R76). 그래서 로그인한 page의 자기 읽기(기기 목록, 재동의 문서)는 session
@@ -54,8 +58,8 @@ apps/web/src/auth/
   401을 받으면 session 확인을 한 번 거쳐 다시 부른다(`api/session-renewal.ts`). 401은 확인이 로그아웃을 말할 때만 남고, 확인이 답하지 못하면 로그인이
   아니라 요청 실패다(AU-R54).
 - Main과 계정 화면은 unavailable recovery를 표시하고, Login/Signup/Password Reset/이메일 찾기는 nonblocking notice와 기존 flow를 함께 제공한다.
-- 이용 정지·영구 정지 계정의 로그인은 로그인 BFF가 넘긴 `restriction`으로 기간과 이의 신청 주소를 보이고, 내용을 읽지 못하면 서버
-  실패 문장으로 둔다(`flows/login`, `@/screens/auth` `mapLoginResponseToErrorState`).
+- 이용 정지·영구 정지 계정의 로그인은 session을 받아 정지 안내로 간다. 이전 API가 제한 code로 거부하면 문의 주소를 보이고, 내용을 읽지
+  못하면 서버 실패 문장으로 둔다(`flows/login`, `@/screens/auth` `mapLoginResponseToErrorState`).
 - `auth`는 Display Identity와 Academic Identity를 signup/account setup 입력 및 account/session response 표시 범위로만 다룬다. 생성·검증의 source-of-truth는 API auth/user identity owner다.
 - `UserProfile`, 생활패턴, 자기소개, 기숙사 선택, 시즌 참여 상태는 Main/profile/season read path가 소유한다.
 - `/main`은 auth session gate 이후 Home dashboard/current-user read path를 Main owner가 별도로 수행한다. profile/season 데이터를 auth 성공 조건으로 합성하지 않고, 각 Main/profile/season owner가 자신의 fallback/error state를 표시한다.

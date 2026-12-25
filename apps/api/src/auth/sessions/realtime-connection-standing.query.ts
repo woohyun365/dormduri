@@ -22,8 +22,9 @@ interface ReconsentEvaluation {
 }
 
 /**
- * Judges the sessions behind open realtime connections with the rules of the HTTP guard, by the database clock and
- * without an access token (AU-R163): an ended session, then a restricted account, then a member who owes reconsent.
+ * Judges the sessions behind open realtime connections with the session rules of the HTTP guard, by the database clock
+ * and without an access token (AU-R163): an ended session, then a restricted account, then a member who owes reconsent.
+ * Each closes the connection, whatever routes the guard leaves open to that member (AU-R156, AU-R164).
  * When a version that asks again took effect after the session was last issued or renewed, the gate is read again even
  * if the stored check time does not know that version, and the result is stored on the session (AU-R156).
  */

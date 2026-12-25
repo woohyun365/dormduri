@@ -15,7 +15,7 @@
 // `--web-image=<로컬 image>`를 주면 그 Web image를 운영 compose(infra/user-host/compose.yml)를 render한 Web environment 그대로
 // 띄운다. Web은 바깥 경로가 없는 network에만 있다(운영 Sentry로 보내지 못함). `--ingress-image=<로컬 image>`를 주면 ingress image를
 // build하지 않고 그 image를 쓴다(Web CD가 push 전에 방금 build한 쌍으로 돌린다). node 내장 module만 쓴다(runtime gate에는 package 설치가 없다).
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import http2 from 'node:http2';
@@ -164,6 +164,13 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     previousNotFound: true,
   })),
   ...['/account/records/measures/sanction.1', '/account/records/reports/report-1'].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: loginRedirect(path),
+    stubOnly: true,
+  })),
+  // 정지된 회원의 안내와 탈퇴 요청. 복구 이메일처럼 표시를 늘리지 않으려고 stub에서만 본다(직전 쌍의 ingress는 '찾을 수 없음').
+  ...['/restricted', '/restricted/withdrawal'].map((path) => ({
     mode: 'serving',
     path,
     expect: loginRedirect(path),
@@ -379,6 +386,7 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/account/x',
     '/account/blocks/x',
     '/account/records/x',
+    '/restricted/x',
     '/abc',
     '/loginx',
     '/privacy/x',
@@ -1087,6 +1095,124 @@ function startApiStub({ names, directories, nginxImage }) {
   ]);
 }
 
+// API 배포 document가 보낼 곳을 바꾸는 방법(infra/user-host/api/ssm/rollout.sh route_api)을 실제 nginx에서 본다: 이름 파일 한 줄은
+// reload 때만 읽히고, 확인 listener가 답한 이름의 container로 private listener의 요청이 간다. 확인 listener는 ingress container
+// 밖에서 닿지 않는다.
+// Web의 fetch처럼 연결 하나를 유지한 채 쉬다가 다시 쓴다. 그사이 reload가 있어도 둘째 요청의 답을 받고, 그 답이 연결을 닫아야 한다.
+// 첫 답을 받으면 'ready'를 적고, stdin으로 신호를 받으면 둘째 요청을 보낸다.
+const KEPT_CONNECTION_SCRIPT = `
+const socket = require('node:net').connect(8081, 'ingress');
+const ask = () => socket.write('GET ${PRIVATE_LEGAL_PATH} HTTP/1.1\\r\\nHost: ingress\\r\\n\\r\\n');
+let text = '';
+let ready = false;
+const end = (value) => { console.log(value); process.exit(0); };
+socket.on('data', (chunk) => {
+  text += chunk;
+  if (!text.includes('{"stub":"api"}')) return;
+  if (!ready) {
+    text = '';
+    ready = true;
+    console.log('ready');
+    process.stdin.once('data', ask);
+  } else
+    end(text.slice(9, 12) + ' ' + (/^connection: (.*)$/im.exec(text)?.[1].trim() ?? 'none'));
+});
+socket.on('error', (error) => end(error.code));
+socket.on('close', () => end('closed before the answer'));
+setTimeout(() => end('timeout'), 30000);
+ask();
+`;
+
+async function apiRouteChecks({ names, directories }) {
+  const file = join(directories.mode, 'api-upstream.conf');
+  const confirm = () =>
+    docker(
+      [
+        'exec',
+        names.ingress,
+        'curl',
+        '-s',
+        '-m',
+        '1',
+        'http://127.0.0.1:8082/__ingress/api-upstream',
+      ],
+      { allowFailure: true },
+    ).stdout.trim();
+  const reload = async (expected) => {
+    docker(['exec', names.ingress, 'nginx', '-t']);
+    docker(['exec', names.ingress, 'nginx', '-s', 'reload']);
+    for (let attempt = 0; attempt < 10 && confirm() !== `api-upstream=${expected}`; attempt += 1)
+      await sleep(1000);
+  };
+  const point = (name) => {
+    writeFileSync(file, `set $api_name ${name};\n`);
+    chmodSync(file, 0o644);
+  };
+  const rows = [];
+  const check = (label, actual, expected) =>
+    rows.push({
+      mode: 'serving',
+      scheme: 'loopback',
+      method: '—',
+      path: `API route: ${label}`,
+      status: actual,
+      pass: actual === expected,
+      problems: actual === expected ? [] : [`${actual} != ${expected}`],
+    });
+  const answer = () => {
+    const response = probePrivate(names.web, 'ingress', PRIVATE_LEGAL_PATH);
+    return `${response.status} ${response.body}`;
+  };
+  const reached = '200 {"stub":"api"}';
+  const missing = `${names.api}-missing`;
+  check('default name', confirm(), 'api-upstream=api');
+  point(missing);
+  check('a file alone changes nothing', `${confirm()} ${answer()}`, `api-upstream=api ${reached}`);
+  await reload(missing);
+  check('the written name after a reload', confirm(), `api-upstream=${missing}`);
+  check('requests follow the name', answer(), `503 ${API_UNAVAILABLE.json}`);
+  point(names.api);
+  await reload(names.api);
+  check('a container name', `${confirm()} ${answer()}`, `api-upstream=${names.api} ${reached}`);
+  rmSync(file);
+  check('removing the file keeps the name', confirm(), `api-upstream=${names.api}`);
+  await reload('api');
+  check('the default name again', `${confirm()} ${answer()}`, `api-upstream=api ${reached}`);
+  const kept = spawn('docker', ['exec', '-i', names.web, 'node', '-e', KEPT_CONNECTION_SCRIPT]);
+  let keptAnswer = '';
+  const keptClosed = new Promise((done) => kept.on('close', done));
+  const firstAnswer = new Promise((done) =>
+    kept.stdout.on('data', (chunk) => {
+      keptAnswer += chunk;
+      done();
+    }),
+  );
+  await Promise.race([firstAnswer, keptClosed]);
+  docker(['exec', names.ingress, 'nginx', '-s', 'reload']);
+  // nginx keeps the connection for 5 seconds from when it goes idle, also across a reload (keepalive_min_timeout).
+  await sleep(2000);
+  kept.stdin.on('error', () => undefined);
+  kept.stdin.end('ask\n');
+  await keptClosed;
+  check(
+    'a kept connection answers once more after a reload',
+    keptAnswer.trim(),
+    'ready\n200 close',
+  );
+  const outside = docker(
+    [
+      'exec',
+      names.web,
+      'node',
+      '-e',
+      'fetch("http://ingress:8082/__ingress/api-upstream", { signal: AbortSignal.timeout(3000) }).then((response) => console.log(response.status), () => console.log("closed"))',
+    ],
+    { allowFailure: true },
+  ).stdout.trim();
+  check('the confirm listener from another container', outside, 'closed');
+  return rows;
+}
+
 async function privateListenerChecks({ names, directories, nginxImage, ports }) {
   const rows = [];
   const containers = { web: names.web, webPeer: names.webPeer, apiPeer: names.apiPeer };
@@ -1100,6 +1226,7 @@ async function privateListenerChecks({ names, directories, nginxImage, ports }) 
     // API stub을 내리기 직전: ingress resolver가 stub 주소를 이미 알고 있으므로 공개 경로도 바로 닿는다.
     if (changed && testCase.api === 'stopped') {
       rows.push(...(await publicApiChecks(ports)));
+      rows.push(...(await apiRouteChecks({ names, directories })));
       docker(['rm', '-f', names.api], { allowFailure: true });
     }
     api = testCase.api;

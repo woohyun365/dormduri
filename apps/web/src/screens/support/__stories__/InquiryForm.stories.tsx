@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
-import { expect, screen, userEvent, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, within } from 'storybook/test';
 import '@/styles/authFont';
 import { InquiryDetailScreen } from '../components/InquiryDetailScreen';
 import { InquiryFormScreen, type FilledInquiry } from '../components/InquiryFormScreen';
@@ -116,6 +116,26 @@ export const AppealRecordGone: Story = {
     initial: { ...filled, category: 'APPEAL', appealCategory: 'SANCTION' },
     submit: { status: 'relatedMissing' },
   },
+};
+
+// The measure was appealed already, and that appeal could not be read to open it.
+export const AppealAlreadyWritten: Story = {
+  name: '이의 신청 · 이미 신청함',
+  args: {
+    address: { ...measureAppeal, appeal: 'SANCTION' },
+    initial: { ...filled, category: 'APPEAL', appealCategory: 'SANCTION' },
+    submit: { status: 'alreadyAppealed' },
+  },
+};
+// A suspended or banned member writes an appeal or a privacy request, in the restricted page's frame.
+const restricted = { logout: 'idle', onLogout: fn() } as const;
+export const RestrictedAppeal: Story = {
+  name: '정지된 회원 · 이의 신청',
+  args: { address: { ...measureAppeal, appeal: 'SANCTION' }, restricted, palette: 'light' },
+};
+export const RestrictedPrivacyRequest: Story = {
+  name: '정지된 회원 · 개인정보 요청',
+  args: { address: { ...plain, category: 'PRIVACY_REQUEST' }, restricted, palette: 'light' },
 };
 
 // The form, then the inquiry it made: the route sends the member to the new inquiry with the sent line on top.

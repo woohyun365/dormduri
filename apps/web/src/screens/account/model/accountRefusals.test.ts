@@ -1,4 +1,5 @@
 import {
+  AUTH_ACCOUNT_RESTRICTED_CODE,
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
   AUTH_RECONSENT_REQUIRED_CODE,
   AUTH_SESSION_IS_CURRENT_CODE,
@@ -172,5 +173,19 @@ describe('mapOthersLogoutRefusal', () => {
     ['an answer that is not the contract', { status: 502, code: 'BFF_RESPONSE_INVALID' }],
   ])('keeps the list for another try after %s', (_name, refusal) => {
     expect(mapOthersLogoutRefusal(refusal)).toEqual({ kind: 'server' });
+  });
+});
+
+// AU-R164: the account pages of a member suspended or banned while they were open go to the restriction's page.
+describe('a restricted account', () => {
+  const restricted = { status: 403, code: AUTH_ACCOUNT_RESTRICTED_CODE };
+
+  it.each([
+    ['the password change', mapPasswordChangeRefusal],
+    ['one device logout', mapDeviceLogoutRefusal],
+    ['the logout of the others', mapOthersLogoutRefusal],
+    ['the deletion', mapDeleteAccountRefusal],
+  ])('is its own outcome of %s', (_name, map) => {
+    expect(map(restricted)).toEqual({ kind: 'restricted' });
   });
 });

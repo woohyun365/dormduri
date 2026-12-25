@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import { MeasureDetailScreen } from '../components/MeasureDetailScreen';
 import type { MeasureDetail } from '../model/safetyRows';
@@ -58,4 +59,8 @@ export const Slow: Story = { name: '느린 연결', args: { measure: { status: '
 export const Unavailable: Story = {
   name: '못 불러옴',
   args: { measure: { status: 'unavailable' } },
+};
+export const Restricted: Story = {
+  name: '정지된 회원',
+  args: { restricted: { logout: 'idle', onLogout: fn() }, palette: 'light' },
 };

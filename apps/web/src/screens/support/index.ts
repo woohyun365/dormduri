@@ -17,6 +17,7 @@ export {
 export { SupportHomeScreen } from './components/SupportHomeScreen';
 export {
   inquiryFormPath,
+  isAppealWithoutRecord,
   readCategory,
   readInquiryAddress,
   type AddressQuery,

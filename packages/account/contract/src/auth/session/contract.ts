@@ -15,7 +15,8 @@ export const apiSessionRejectionReasonSchema = z.enum([
 
 /**
  * The API refuses a request from a member who owes reconsent (legal-basis LB-R11) with HTTP 403 and this code,
- * except the routes that sign out, renew, read the session, reconsent or delete the account.
+ * except the routes that sign out, renew, read the session, reconsent or delete the account. A suspended or banned
+ * member is not asked meanwhile and gets the restriction's refusal instead (authentication AU-R164).
  */
 export const AUTH_RECONSENT_REQUIRED_CODE = 'AUTH_RECONSENT_REQUIRED' as const;
 

@@ -342,7 +342,7 @@ function Report({ detail, canDecide, canOpenMember, renderedAt }: ReportProps) {
           description={
             reportedMember?.withdrawn
               ? `탈퇴한 회원입니다. ${STEP_LABELS[confirmed.kind]} 기록만 남기고 신고를 끝냅니다. 회원에게 알림과 메일은 가지 않습니다.`
-              : `이 회원을 ${STEP_LABELS[confirmed.kind]}하고 신고를 끝냅니다. 지금 접속이 끝나고 로그인할 수 없게 됩니다. 회원에게 알림과 메일이 갑니다.`
+              : `이 회원을 ${STEP_LABELS[confirmed.kind]}하고 신고를 끝냅니다. 회원에게 알림과 메일이 갑니다.`
           }
           busy={pending}
           onClose={() => setConfirming(null)}

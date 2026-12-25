@@ -5,6 +5,7 @@ import {
   reportListResponseSchema,
   safetyRecordSummarySchema,
   type EnforcementNotice,
+  type EnforcementNoticeDetail,
   type EnforcementNoticeDetailResponse,
   type EnforcementNoticeListResponse,
   type ReportDetailResponse,
@@ -19,7 +20,7 @@ import {
   type DeleteBlockResponse,
 } from '@repo/shared/social-safety/block';
 import { signedInRequest, type AccountResult } from '@/auth/api';
-import { OUTSIDE_SEASON, SEASON_PAGE } from '@/screens/safety';
+import { leadingRestriction, OUTSIDE_SEASON, SEASON_PAGE } from '@/screens/safety';
 
 const REPORTS = '/api/reports';
 const MEASURES = '/api/enforcements';
@@ -59,6 +60,16 @@ async function readAll<T>(
   return { ok: true, data: items };
 }
 
+const readActiveMeasures = (signal?: AbortSignal) =>
+  readAll((cursor) =>
+    readMeasures(queryOf({ status: 'ACTIVE', cursor, limit: LARGEST_PAGE }), signal),
+  );
+
+const readMeasure = (id: string, signal?: AbortSignal) =>
+  signedInRequest(`${MEASURES}/${encodeURIComponent(id)}`, enforcementNoticeDetailResponseSchema, {
+    signal,
+  });
+
 const seasonFilter = (season: string) =>
   season === OUTSIDE_SEASON ? { seasonScope: OUTSIDE_SEASON } : { seasonId: season };
 
@@ -69,13 +80,17 @@ export type OpenRecords = {
   readonly summary: SafetyRecordSummary;
 };
 
+/** The restriction's page: its measure (none when the service has none in force) and every measure in force. */
+export type RestrictionRead = {
+  readonly notice: EnforcementNoticeDetail | null;
+  readonly measures: readonly EnforcementNotice[];
+};
+
 // The safety pages' calls through the BFF: the member's reports, the measures on them and their blocks.
 export const safetyApi = {
   openRecords: async (signal?: AbortSignal): Promise<AccountResult<OpenRecords>> => {
     const [measures, reports, summary] = await Promise.all([
-      readAll((cursor) =>
-        readMeasures(queryOf({ status: 'ACTIVE', cursor, limit: LARGEST_PAGE }), signal),
-      ),
+      readActiveMeasures(signal),
       readAll((cursor) =>
         readReports(queryOf({ progress: 'OPEN', cursor, limit: LARGEST_PAGE }), signal),
       ),
@@ -120,12 +135,18 @@ export const safetyApi = {
   measure: (
     id: string,
     signal?: AbortSignal,
-  ): Promise<AccountResult<EnforcementNoticeDetailResponse>> =>
-    signedInRequest(
-      `${MEASURES}/${encodeURIComponent(id)}`,
-      enforcementNoticeDetailResponseSchema,
-      { signal },
-    ),
+  ): Promise<AccountResult<EnforcementNoticeDetailResponse>> => readMeasure(id, signal),
+
+  /** The suspension or the ban that keeps the member out, with every measure in force. */
+  restriction: async (signal?: AbortSignal): Promise<AccountResult<RestrictionRead>> => {
+    const measures = await readActiveMeasures(signal);
+    if (!measures.ok) return measures;
+    const leading = leadingRestriction(measures.data);
+    if (!leading) return { ok: true, data: { notice: null, measures: measures.data } };
+    const detail = await readMeasure(leading.id, signal);
+    if (!detail.ok) return detail;
+    return { ok: true, data: { notice: detail.data.notice, measures: measures.data } };
+  },
 
   /** The first twenty blocks, newest first. */
   blocks: (signal?: AbortSignal): Promise<AccountResult<BlockListResponse>> =>

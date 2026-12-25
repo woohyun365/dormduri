@@ -51,6 +51,7 @@ function indices(events: string[], suffix: string, names: readonly string[]) {
 describe('API lifecycle hook order', () => {
   afterEach(() => {
     while (restores.length > 0) restores.pop()?.();
+    vi.unstubAllEnvs();
   });
 
   it('starts workers after the Prisma clients connect and stops them before the clients disconnect', async () => {
@@ -124,6 +125,8 @@ describe('API lifecycle hook order', () => {
   it('waits for an in-progress scheduled sweep before any Prisma client disconnects', async () => {
     const events: string[] = [];
     recordHook(ManagedPrismaClient.prototype, 'onModuleDestroy', 'prisma', events);
+    // Only an API whose jobs are on takes the background job lock, and a scheduled sweep runs only with it.
+    vi.stubEnv('LIFECYCLE_SWEEP_ENABLED', 'true');
 
     const sandbox = await createIntegrationDatabaseSandbox('lifecycle_shutdown_drain');
     const { app } = await createIntegrationApp().catch(async (error: unknown) => {
@@ -136,14 +139,20 @@ describe('API lifecycle hook order', () => {
       finishSweep = resolve;
     });
     vi.spyOn(sweepService, 'refreshBoundarySchedules').mockResolvedValue(undefined);
-    vi.spyOn(sweepService, 'runPeriodicSweep').mockImplementation(async () => {
+    const run = vi.spyOn(sweepService, 'runPeriodicSweep').mockImplementation(async () => {
       await pendingSweep;
       events.push('sweep:end');
       return {} as Awaited<ReturnType<LifecycleSweepService['runPeriodicSweep']>>;
     });
-    void (
-      sweepService as unknown as { runScheduledSweep(mode: 'periodic'): Promise<void> }
-    ).runScheduledSweep('periodic');
+    await vi.waitFor(
+      () => {
+        void (
+          sweepService as unknown as { runScheduledSweep(mode: 'periodic'): Promise<void> }
+        ).runScheduledSweep('periodic');
+        expect(run).toHaveBeenCalledOnce();
+      },
+      { timeout: 5_000 },
+    );
 
     const closed = cleanupIntegrationTestResources({
       closeApp: () => app.close(),

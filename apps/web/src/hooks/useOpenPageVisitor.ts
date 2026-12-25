@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import type { AccountRefusal } from '@/auth/api';
-import { useAuthSession } from '@/auth/hooks';
+import { useAuthSession, useRestrictedBar } from '@/auth/hooks';
 import { useUnreadNotifications } from './useUnreadNotifications';
 import { isReconsentRefusal, isSignedOutRefusal } from '@/screens/account';
 import type { ActivityViewer } from '@/screens/ui/nav';
@@ -22,9 +22,12 @@ export type OpenPageVisitor = {
 // The visitor of the service's open pages (the help center's home and FAQ, the notices). They never send anyone away: until the session
 // check answers, and when it cannot, the login cookie the server saw decides which page shows (`mayBeSignedIn`), so a
 // member's page does not start as a signed-out one. A member who owes a reconsent keeps the page without their own
-// values; the writing page's own gate asks for the reconsent.
+// values; the writing page's own gate asks for the reconsent. A suspended or banned member reads their own inquiries in
+// the restricted page's frame, also while they owe a reconsent, without the notifications the service does not answer.
 export function useOpenPageVisitor(returnTo: string, mayBeSignedIn: boolean): OpenPageVisitor {
-  const { status, reconsentRequired, retry } = useAuthSession();
+  const session = useAuthSession();
+  const { status, reconsentRequired, retry } = session;
+  const restricted = useRestrictedBar(session);
   const [refused, setRefused] = useState<'signedOut' | 'reconsent' | null>(null);
 
   const refuse = useCallback((refusal: AccountRefusal) => {
@@ -38,17 +41,17 @@ export function useOpenPageVisitor(returnTo: string, mayBeSignedIn: boolean): Op
   const signedIn =
     refused !== 'signedOut' && (status === 'authenticated' || (unsettled && mayBeSignedIn));
   const ownReads =
-    !signedIn || reconsentRequired || refused === 'reconsent'
+    !signedIn || (reconsentRequired && !restricted) || refused === 'reconsent'
       ? 'none'
       : status === 'authenticated'
         ? 'read'
         : status === 'loading'
           ? 'wait'
           : 'failed';
-  const unreadCount = useUnreadNotifications(ownReads === 'read');
+  const unreadCount = useUnreadNotifications(ownReads === 'read' && !restricted);
 
   return {
-    viewer: signedIn ? { signedIn: true, unreadCount } : { signedIn: false, returnTo },
+    viewer: signedIn ? { signedIn: true, unreadCount, restricted } : { signedIn: false, returnTo },
     ownReads,
     refuse,
     retrySession: retry,

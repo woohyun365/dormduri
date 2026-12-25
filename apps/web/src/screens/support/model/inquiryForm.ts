@@ -1,5 +1,7 @@
 import {
+  SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE,
   supportAppealCategorySchema,
+  supportTicketCategorySchema,
   supportTicketRateLimitErrorSchema,
   type CreateSupportTicketRequest,
   type SupportAppealCategory,
@@ -34,11 +36,21 @@ export function appealChoices({
   return supportAppealCategorySchema.options.filter((kind) => kind !== 'REPORT_RESULT');
 }
 
-/** The form an address opens. */
-export function startInquiry(address: InquiryAddress): InquiryValues {
+/**
+ * The kinds a new inquiry offers. An appeal is not one of them, as it starts from its record's page; a suspended or
+ * banned member writes only a privacy request beside it (docs/policies/support-communication.md SC-R7).
+ */
+export function inquiryKinds(restricted: boolean): readonly SupportTicketCategory[] {
+  return restricted
+    ? ['PRIVACY_REQUEST']
+    : supportTicketCategorySchema.options.filter((kind) => kind !== 'APPEAL');
+}
+
+/** The form an address opens; a restricted member's starts with the one kind they can write. */
+export function startInquiry(address: InquiryAddress, restricted = false): InquiryValues {
   const { appeal, category } = address;
   return {
-    category,
+    category: restricted && address.related === null ? 'PRIVACY_REQUEST' : category,
     appealCategory: appeal !== null && appealChoices(address).includes(appeal) ? appeal : null,
     subject: '',
     body: '',
@@ -77,11 +89,12 @@ type Refusal = { readonly code?: string; readonly retryAt?: string };
 
 /**
  * Why an inquiry was not sent: over the hourly or daily limit until a time, about a record the service does not find for
- * this member, or a try that can be made again (`failed`, and `network` when it did not reach the service).
+ * this member, against a measure already appealed (it takes one appeal), or a try that can be made again (`failed`, and `network` when it did not reach the service).
  */
 export type InquiryFailure =
   | { readonly kind: 'limited'; readonly retryAt: string }
   | { readonly kind: 'relatedMissing' }
+  | { readonly kind: 'alreadyAppealed' }
   | { readonly kind: 'failed' }
   | { readonly kind: 'network' };
 
@@ -92,6 +105,8 @@ export function mapInquiryRefusal(refusal: Refusal): InquiryFailure {
     case 'SUPPORT_RELATED_REPORT_NOT_FOUND':
     case 'SUPPORT_RELATED_ENFORCEMENT_NOTICE_NOT_FOUND':
       return { kind: 'relatedMissing' };
+    case SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE:
+      return { kind: 'alreadyAppealed' };
     default:
       return { kind: 'failed' };
   }

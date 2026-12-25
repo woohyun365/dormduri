@@ -39,6 +39,20 @@ describe('InquiryFormScreen', () => {
     );
   });
 
+  it('tells a restricted member when the answer comes and nothing of the notices, which do not open for them', () => {
+    const restricted = { logout: 'idle', onLogout: vi.fn() } as const;
+    render(
+      <InquiryFormScreen
+        unreadCount={0}
+        address={{ ...plain, category: 'PRIVACY_REQUEST' }}
+        restricted={restricted}
+      />,
+    );
+
+    expect(screen.getByText(copy.restrictedDescription)).toBeVisible();
+    expect(screen.queryByText(copy.description)).toBeNull();
+  });
+
   it('says each missing field under itself, takes the focus to the first and sends nothing', () => {
     const onSubmit = vi.fn();
     render(<InquiryFormScreen unreadCount={0} address={plain} onSubmit={onSubmit} />);

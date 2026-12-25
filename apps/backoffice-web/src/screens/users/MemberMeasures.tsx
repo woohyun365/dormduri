@@ -158,7 +158,7 @@ export function MemberMeasures({
     onAccount(next);
     setOpen(null);
     const reopened = account.status !== 'ACTIVE' && next.status === 'ACTIVE';
-    setMessage(success(reopened ? `${done} 회원이 다시 로그인할 수 있습니다.` : done));
+    setMessage(success(reopened ? `${done} 회원이 다시 이용할 수 있습니다.` : done));
   }
 
   function submitMeasure(measure: NewMeasure, note: string) {
@@ -230,7 +230,7 @@ export function MemberMeasures({
       return setDialogFailure(
         result.code === 'conflict'
           ? failureText(
-              '실행하지 않았습니다. 적은 주소가 이 회원의 학교 email과 다르거나, 이용 제한이 풀렸거나, 이미 요청했습니다.',
+              '실행하지 않았습니다. 적은 문의가 이 회원의 열린 탈퇴 요청이 아니거나, 적은 주소가 학교 email과 다르거나, 이용 제한이 풀렸거나, 이미 요청했습니다.',
             )
           : failure(result.code),
       );
@@ -308,7 +308,7 @@ export function MemberMeasures({
             </p>
           ) : (
             <p className="text-body text-fg-description">
-              이용이 제한돼 로그인할 수 없는 회원이 학교 email로 탈퇴를 요청하면 여기서 실행합니다.
+              이용이 정지된 회원이 문의나 학교 email로 탈퇴를 요청하면 여기서 실행합니다.
             </p>
           )}
           {canDecide && restricted && !waiting ? (

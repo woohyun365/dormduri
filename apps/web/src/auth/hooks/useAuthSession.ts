@@ -1,7 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { BrowserSessionResolution, AuthenticatedSessionUser } from '@repo/account-contract';
+import type {
+  AccountRestriction,
+  AuthenticatedSessionUser,
+  BrowserSessionResolution,
+} from '@repo/account-contract';
 import { authApi } from '@/auth/api';
 
 export const AUTH_SESSION_CHECK_TIMEOUT_MS = 3_000;
@@ -12,6 +16,7 @@ export const AUTH_SESSION_CHECK_TIMEOUT_MS = 3_000;
  * `POST /api/auth/session/resolve` BFF → opaque cookie/session resolve 경로만 사용한다.
  * 반환값은 계정 identity(`AuthenticatedSessionUser`)로 제한하며, season profile/view model을 만들지 않는다.
  * `reconsentRequired`는 그 session이 재동의를 기다리는 동안만 true다(AU-R156). 화면은 그때 재동의 화면으로 보낸다.
+ * `restriction`은 계정이 정지된 동안만 있다(AU-R164). 화면은 그때 재동의보다 먼저 정지 안내로 보낸다.
  *
  * `cancel`은 진행 중인 확인을 끊는다. 이 BFF 응답은 auth cookie를 갱신하거나 지우므로, 로그인·로그아웃처럼 cookie를
  * 바꾸는 요청을 보내기 전에 불러 늦게 온 확인 응답이 그 결과를 덮지 않게 한다. 끊은 확인은 상태를 바꾸지 않는다.
@@ -63,12 +68,15 @@ export function useAuthSession() {
   const status = resolution?.status ?? 'loading';
   const user: AuthenticatedSessionUser | null =
     resolution?.status === 'authenticated' ? resolution.user : null;
+  const restriction: AccountRestriction | undefined =
+    resolution?.status === 'authenticated' ? resolution.restriction : undefined;
 
   return {
     user,
     status,
     reconsentRequired:
       resolution?.status === 'authenticated' && resolution.reconsentRequired === true,
+    ...(restriction ? { restriction } : {}),
     isLoading: status === 'loading',
     code: resolution?.status === 'unavailable' ? resolution.code : undefined,
     retry,
