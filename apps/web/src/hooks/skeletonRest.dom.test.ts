@@ -1,5 +1,7 @@
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { afterSkeleton, skeletonRest } from './skeletonRest';
+import { useAfterSkeleton } from './useAfterSkeleton';
 
 // jsdom runs no animation, so each skeleton names when its own started and the page's clock stands still.
 const DELAY_MS = 300;
@@ -48,5 +50,28 @@ describe('skeletonRest', () => {
     expect(draw).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(250);
     expect(draw).toHaveBeenCalledTimes(2);
+
+    afterSkeleton(draw)();
+    vi.advanceTimersByTime(1000);
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds what the session says while the skeleton in its place has just been seen', () => {
+    const { result, rerender } = renderHook(({ told }) => useAfterSkeleton(told), {
+      initialProps: { told: undefined as string | undefined },
+    });
+    addSkeleton(650);
+    rerender({ told: 'SUSPENDED' });
+    expect(result.current).toBeUndefined();
+    act(() => vi.advanceTimersByTime(250));
+    expect(result.current).toBe('SUSPENDED');
+    // What it says later takes its place at once.
+    rerender({ told: 'BANNED' });
+    expect(result.current).toBe('BANNED');
+  });
+
+  it('draws what the session said before the page at once', () => {
+    addSkeleton(650);
+    expect(renderHook(() => useAfterSkeleton('SUSPENDED')).result.current).toBe('SUSPENDED');
   });
 });

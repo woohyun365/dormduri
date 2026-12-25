@@ -59,6 +59,27 @@ test.describe('불러오는 동안', () => {
     await watchSkeletons(page);
   });
 
+  // The wait is the utilities' own: each animation is held at a moment around it, so no clock decides.
+  test('자리는 0.3초가 지나야 보인다', async ({ page }) => {
+    await page.route('**/api/notices?*', () => undefined);
+    await page.goto(servicePaths.notices);
+    for (const utility of ['.skeleton', '.skeleton-bar']) {
+      const at = (ms: number) =>
+        page
+          .locator(utility)
+          .first()
+          .evaluate((element, time) => {
+            const [animation] = element.getAnimations();
+            if (!animation) throw new Error('no animation');
+            animation.pause();
+            animation.currentTime = time;
+            return Number(getComputedStyle(element).opacity);
+          }, ms);
+      expect(await at(290), utility).toBe(0);
+      expect(await at(330), utility).toBeGreaterThan(0);
+    }
+  });
+
   test('바로 끝난 읽기는 자리를 보이지 않는다', async ({ page }) => {
     await page.route('**/api/notices?*', (route) => route.fulfill(answer('a')));
     // The page is on screen and its code cached, so the wait is the read's alone.
@@ -102,6 +123,25 @@ test.describe('불러오는 동안', () => {
     open();
     await expect(page.getByRole('link', { name: /공지 b/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /공지 a/ })).toHaveCount(0);
+    expect(await page.evaluate(() => window.history.length)).toBe(entries);
+  });
+
+  test('빈 종류에서 전체 공지로 가도 방문 기록을 쌓지 않는다', async ({ page }) => {
+    await page.route('**/api/notices?*', (route) =>
+      route.fulfill(
+        route.request().url().includes('severity=')
+          ? { json: { items: [], pageInfo: { hasNextPage: false, nextCursor: null } } }
+          : answer('a'),
+      ),
+    );
+    await page.goto(`${servicePaths.notices}?severity=CRITICAL`);
+    const entries = await page.evaluate(() => window.history.length);
+    await page
+      .locator('main a:not(nav a)')
+      .and(page.locator(`[href="${servicePaths.notices}"]`))
+      .click();
+    await expect(page.getByRole('link', { name: /공지 a/ })).toBeVisible();
+    await expect(page).toHaveURL(servicePaths.notices);
     expect(await page.evaluate(() => window.history.length)).toBe(entries);
   });
 });

@@ -10,6 +10,15 @@ export function Bar({ className }: { className: string }) {
   return <span aria-hidden="true" data-skeleton="" className={`skeleton-bar ${className}`} />;
 }
 
+/** The place of a part's name, where the name itself would move when the read is done (screens/README.md). */
+export function HeadingBar() {
+  return (
+    <div className="text-title-3">
+      <Bar className="w-20" />
+    </div>
+  );
+}
+
 /** A part of the page that is not there until it is read (a list's panel, a card), drawn from the page's own parts. */
 export function Skeleton({
   children,

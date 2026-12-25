@@ -16,7 +16,7 @@ const lines = () =>
     .getAllByRole('listitem')
     .map((line) => line.textContent);
 
-// Six versions (LB-R6): the end of the document keeps two or three of them, the page of all versions has the rest.
+// Six versions (LB-R6): the end of the document keeps two to four of them, the page of all versions has the rest.
 describe('the versions at the end of a document', () => {
   it('shows the version in force and the one before it, and opens all six', () => {
     render(<LegalDocumentScreen page={privacyManyVersionsPage()} source={published} />);
@@ -28,10 +28,11 @@ describe('the versions at the end of a document', () => {
     expect(all()).toHaveTextContent('6개');
   });
 
-  it('on an earlier version keeps the one in force, that version and the one before it', () => {
+  it('on an earlier version keeps the one in force and that version, each with the one before it', () => {
     render(<LegalDocumentScreen page={privacyManyVersionsPage('2026-12-14')} source={published} />);
     expect(lines()).toEqual([
       expect.stringMatching(/^지금 적용하는 판2026년 12월 26일부터/),
+      expect.stringMatching(/^이전 판2026년 12월 24일/),
       expect.stringMatching(/^이전 판2026년 12월 14일.*지금 보는 판/),
       expect.stringMatching(/^이전 판2026년 11월 20일/),
     ]);

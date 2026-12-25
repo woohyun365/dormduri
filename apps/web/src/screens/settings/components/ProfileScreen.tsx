@@ -51,7 +51,8 @@ export function ProfileScreen({
               </ItemList>
             </section>
           ))}
-          <Callout tone="info" title={profileCopy.season} />
+          {/* Under notes of a length only the read tells, so it waits for it, but not for one that runs long. */}
+          {account.status === 'loading' ? null : <Callout tone="info" title={profileCopy.season} />}
         </>
       )}
     </ServicePage>

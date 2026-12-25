@@ -74,6 +74,24 @@ export function NoticeDetailScreen({
         ) : undefined
       }
     >
+      <LoadStatus
+        status={notice.status}
+        copy={copy.load}
+        missing={copy.missing.title}
+        onRetry={onRetry}
+      >
+        <Skeleton className={paper}>
+          <div>
+            <Bar className="w-full" />
+            <Bar className="w-full" />
+            <Bar className="w-3/5" />
+          </div>
+          <div>
+            <Bar className="w-full" />
+            <Bar className="w-2/5" />
+          </div>
+        </Skeleton>
+      </LoadStatus>
       {notice.status === 'missing' ? (
         <EmptyState
           icon={SearchX}
@@ -85,21 +103,7 @@ export function NoticeDetailScreen({
             </UpLink>
           }
         />
-      ) : notice.status !== 'ready' ? (
-        <LoadStatus status={notice.status} copy={copy.load} onRetry={onRetry}>
-          <Skeleton className={paper}>
-            <div>
-              <Bar className="w-full" />
-              <Bar className="w-full" />
-              <Bar className="w-3/5" />
-            </div>
-            <div>
-              <Bar className="w-full" />
-              <Bar className="w-2/5" />
-            </div>
-          </Skeleton>
-        </LoadStatus>
-      ) : (
+      ) : notice.status === 'ready' ? (
         <article className={paper}>
           {notice.value.maintenance ? (
             <p className="font-medium">{maintenanceTime(notice.value.maintenance)}</p>
@@ -114,7 +118,7 @@ export function NoticeDetailScreen({
             <p className="text-label text-fg-muted">{copy.updated(notice.value.updatedAt)}</p>
           ) : null}
         </article>
-      )}
+      ) : null}
     </ActivityPage>
   );
 }

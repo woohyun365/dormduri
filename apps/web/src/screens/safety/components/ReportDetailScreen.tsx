@@ -2,7 +2,7 @@
 
 import { Check } from 'lucide-react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { Bar, LoadStatus, Skeleton, StatusBadge } from '@/screens/ui/feedback';
+import { Bar, HeadingBar, LoadStatus, Skeleton, StatusBadge } from '@/screens/ui/feedback';
 import { Callout, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { isReading } from '@/screens/ui/model/loadState';
@@ -17,7 +17,7 @@ import {
   reportTitle,
 } from '../model/safetyCopy';
 import type { RecordRead, ReportDetail, ReportRow } from '../model/safetyRows';
-import { AppealPart, Facts, FactsReading, RecordMissing } from './RecordParts';
+import { AppealPart, Facts, FactsSkeleton, RecordMissing } from './RecordParts';
 import { stageTones } from './RecordsScreen';
 
 const stageOrder: readonly ReportRow['stage'][] = ['RECEIVED', 'IN_REVIEW', 'RESOLVED'];
@@ -68,27 +68,31 @@ export function ReportDetailScreen({
         ) : undefined
       }
     >
+      <LoadStatus
+        status={report.status}
+        copy={copy.load}
+        missing={copy.missing.title}
+        onRetry={onRetry}
+      >
+        <PartsReading />
+      </LoadStatus>
       {report.status === 'missing' ? (
         <RecordMissing copy={copy.missing} />
-      ) : (
-        <>
-          <LoadStatus status={report.status} copy={copy.load} onRetry={onRetry}>
-            <PartsReading />
-          </LoadStatus>
-          {report.status === 'ready' ? <Parts report={report.value} /> : null}
-        </>
-      )}
+      ) : report.status === 'ready' ? (
+        <Parts report={report.value} />
+      ) : null}
     </ActivityPage>
   );
 }
 
-// The page's parts while the report is read: their names, and the places of the steps and of what was sent.
+// The page's parts while the report is read: the places of the steps and of what was sent. Their names are bars as well,
+// as they stand under the reported member's name, which can take two lines, and under a resolved report's result.
 function PartsReading() {
-  const copy = reportDetailCopy;
   return (
     <div className="flex flex-col gap-6">
-      <PageSection title={copy.stages}>
-        <Skeleton className="flex flex-col rounded-panel border border-stroke-subtle bg-layer-default p-4">
+      <Skeleton className="flex flex-col gap-3">
+        <HeadingBar />
+        <div className="flex flex-col rounded-panel border border-stroke-subtle bg-layer-default p-4">
           {stageOrder.map((stage) => (
             <div key={stage} className="flex gap-3 pb-5 last:pb-0">
               <span className="size-6 shrink-0 rounded-full border border-stroke-subtle" />
@@ -102,20 +106,9 @@ function PartsReading() {
               </span>
             </div>
           ))}
-        </Skeleton>
-      </PageSection>
-      <PageSection title={copy.sent}>
-        <FactsReading
-          labels={[
-            copy.target,
-            copy.reason,
-            copy.detail,
-            copy.attachments,
-            copy.block,
-            copy.season,
-          ]}
-        />
-      </PageSection>
+        </div>
+      </Skeleton>
+      <FactsSkeleton rows={6} heading />
     </div>
   );
 }

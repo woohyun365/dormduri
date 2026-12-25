@@ -17,9 +17,14 @@ export function skeletonRest(): number {
   return rest;
 }
 
-/** Draws what a read answered: at once, or when the skeleton in its place has been seen long enough. */
-export function afterSkeleton(draw: () => void) {
+/** Draws what a read answered: at once, or when the skeleton in its place has been seen long enough. Gives the way to
+ *  call that off. */
+export function afterSkeleton(draw: () => void): () => void {
   const rest = skeletonRest();
-  if (rest > 0) setTimeout(draw, rest);
-  else draw();
+  if (rest <= 0) {
+    draw();
+    return () => undefined;
+  }
+  const timer = setTimeout(draw, rest);
+  return () => clearTimeout(timer);
 }

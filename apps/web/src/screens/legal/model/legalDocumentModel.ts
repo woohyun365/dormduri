@@ -120,14 +120,14 @@ export function toLegalVersionRows(
   }));
 }
 
-// The lines at the document's end: the version in force, the one on screen, the one before that and any
-// announced version. The page of all versions holds the rest (LB-R6).
+// The lines at the document's end: any announced version, the version in force and the one on screen, each of these two
+// with the version before it. The page of all versions holds the rest (LB-R6).
 export function toLegalNearbyVersionRows(rows: LegalVersionRow[]): LegalVersionRow[] {
-  const viewing = rows.findIndex((row) => row.viewing);
-  return rows.filter(
-    (row, index) =>
-      row.status !== 'previous' || (viewing >= 0 && (index === viewing || index === viewing + 1)),
-  );
+  const kept = [
+    rows.findIndex((row) => row.status === 'current'),
+    rows.findIndex((row) => row.viewing),
+  ].flatMap((at) => (at < 0 ? [] : [at, at + 1]));
+  return rows.filter((row, index) => row.status !== 'previous' || kept.includes(index));
 }
 
 function hasEarlierVersion(

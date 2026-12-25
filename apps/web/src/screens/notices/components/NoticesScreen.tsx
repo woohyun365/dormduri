@@ -6,7 +6,7 @@ import { Megaphone } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
+import { EmptyState, LoadStatus, type Changing } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { RevisionNoticeBand } from '@/screens/ui/frame';
 import { ListSkeleton } from '@/screens/ui/list';
@@ -44,7 +44,7 @@ export function NoticesScreen({
   /** The kind of the list shown: the one before while another is read. */
   listed?: NoticeSeverity | null;
   /** The list of the kind in the address is being read; the list before stays, and fades when that takes a while. */
-  changing?: boolean;
+  changing?: Changing;
   notices: LoadState<NoticePage>;
   more?: MoreRead;
   onMore?: () => void;
@@ -77,7 +77,7 @@ export function NoticesScreen({
         <ListSkeleton rows={6} icon={Megaphone} description meta />
       </LoadStatus>
       {notices.status !== 'ready' ? null : (
-        <div aria-busy={changing} className={changing ? 'dim-late' : undefined}>
+        <div aria-busy={changing !== false} className={changing ? 'dim-late' : undefined}>
           {notices.value.rows.length > 0 ? (
             <Pages key={listed} page={notices.value} more={more} onMore={onMore} />
           ) : listed === null ? (
@@ -92,7 +92,8 @@ export function NoticesScreen({
               title={noticesCopy.emptyKind.title}
               description={noticesCopy.emptyKind.detail}
               action={
-                <Link href={serviceRoute(servicePaths.notices)} className={secondaryButton}>
+                // A kind is not a page of its own: like KindNav, it takes this entry's place in the history.
+                <Link href={serviceRoute(servicePaths.notices)} replace className={secondaryButton}>
                   {noticesCopy.emptyKind.action}
                 </Link>
               }

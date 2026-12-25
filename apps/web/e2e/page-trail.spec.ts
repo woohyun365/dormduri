@@ -45,6 +45,22 @@ test.describe('윗 화면으로 가는 경로', () => {
     await expect(page).toHaveURL(servicePaths.inquiries);
   });
 
+  test('경로를 빠르게 두 번 눌러도 한 번만 되돌아간다', async ({ page }) => {
+    await page.goto(mePaths.hub);
+    await page.locator(`a[href="${mePaths.profile}"]`).click();
+    await page.locator(`a[href="${mePaths.college}"]`).click();
+    await expect(page).toHaveURL(mePaths.college);
+
+    await up(page, '내 프로필').evaluate((link: HTMLElement) => {
+      link.click();
+      link.click();
+    });
+    await expect(page).toHaveURL(mePaths.profile);
+    // Going forward finds the page just left: only one step was taken, and none is still to come.
+    await page.goForward();
+    await expect(page).toHaveURL(mePaths.college);
+  });
+
   test('주소로 바로 연 화면에서 올라가면 그 자리가 윗 화면으로 바뀐다', async ({ page }) => {
     await page.goto(servicePaths.settings);
     await page.goto(mePaths.college);

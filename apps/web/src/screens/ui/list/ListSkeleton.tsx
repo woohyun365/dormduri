@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { Bar, Skeleton } from '../feedback/Skeleton';
+import { Bar, HeadingBar, Skeleton } from '../feedback/Skeleton';
 import { ItemList, ItemRow } from './ItemList';
 
 // The rows of a list still being read, drawn from the list's own row so they stand as high as what comes. Name the
@@ -21,11 +21,7 @@ export function ListSkeleton({
 }) {
   return (
     <Skeleton className="flex flex-col gap-3">
-      {heading ? (
-        <div className="text-title-3">
-          <Bar className="w-20" />
-        </div>
-      ) : null}
+      {heading ? <HeadingBar /> : null}
       <ItemList>
         {Array.from({ length: rows }, (_, at) => (
           <ItemRow

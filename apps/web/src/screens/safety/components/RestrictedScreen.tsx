@@ -28,7 +28,7 @@ import { restrictedCopy as copy } from '../model/restrictedCopy';
 import type { Restriction, RestrictionAppealState, RestrictionSummary } from '../model/restriction';
 import { measureLabels, measureReasonLabels } from '../model/safetyCopy';
 import type { MeasureRow } from '../model/safetyRows';
-import { AppealTakesNone, Facts, FactsReading } from './RecordParts';
+import { AppealTakesNone, Facts, FactsReading, FactsSkeleton } from './RecordParts';
 
 const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }> = {
   reviewing: { tone: 'brand', label: copy.appeal.reviewingBadge },
@@ -86,6 +86,14 @@ export function RestrictedScreen({
           <Bar className="w-72" />
         </div>
       ) : null}
+      <LoadStatus
+        // No measure to show says so in its own alert.
+        status={restriction.status === 'ready' && !measure ? 'missing' : restriction.status}
+        copy={copy.load}
+        onRetry={onRetry}
+      >
+        {shown ? <MeasureReading banned={banned} /> : <FactsSkeleton rows={5} heading />}
+      </LoadStatus>
       {measure ? (
         <>
           <Measure measure={measure} />
@@ -94,17 +102,15 @@ export function RestrictedScreen({
         </>
       ) : restriction.status === 'ready' ? (
         <FormMessage detail={copy.unknown.detail}>{copy.unknown.title}</FormMessage>
-      ) : (
-        <LoadStatus status={restriction.status} copy={copy.load} onRetry={onRetry}>
-          <MeasureReading banned={banned} />
-        </LoadStatus>
-      )}
-      {shown ? <Ways /> : null}
+      ) : null}
+      {/* They stand under the measure, so they wait for it, but not for a read that runs long. */}
+      {shown && restriction.status !== 'loading' ? <Ways /> : null}
     </RestrictedPage>
   );
 }
 
-// The measure and its appeal while they are read: the parts' names, and the places of what they say.
+// The measure and its appeal while they are read, once the session said which restriction it is. The appeal's name is a
+// bar: it stands under facts whose length only the read tells.
 function MeasureReading({ banned }: { banned: boolean }) {
   return (
     <div className="flex flex-col gap-6">
@@ -113,9 +119,7 @@ function MeasureReading({ banned }: { banned: boolean }) {
           labels={[copy.kind, copy.reason, copy.start, ...(banned ? [] : [copy.end]), copy.basis]}
         />
       </PageSection>
-      <PageSection title={copy.appeal.title}>
-        <ListSkeleton rows={1} icon={MessageSquareText} meta trailing />
-      </PageSection>
+      <ListSkeleton heading rows={1} icon={MessageSquareText} meta trailing />
     </div>
   );
 }

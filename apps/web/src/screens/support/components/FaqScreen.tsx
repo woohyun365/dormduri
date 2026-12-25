@@ -74,7 +74,8 @@ export function FaqScreen({
           )}
         </>
       )}
-      {viewer.signedIn && viewer.restricted ? null : (
+      {/* It stands under the questions, so it waits for them, but not for a read that runs long. */}
+      {faqs.status === 'loading' || (viewer.signedIn && viewer.restricted) ? null : (
         <WaysToWrite form={{ href: write, signedIn: viewer.signedIn }} mail={!viewer.signedIn} />
       )}
     </ActivityPage>

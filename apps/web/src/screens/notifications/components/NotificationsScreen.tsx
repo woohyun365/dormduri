@@ -12,7 +12,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { Tabs } from '@/screens/ui/controls';
 import { quietButton, secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
+import { EmptyState, LoadAnnouncement, LoadStatus } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
@@ -112,12 +112,20 @@ export function NotificationsScreen({
           >
             {pending ? notificationCopy.marking : notificationCopy.markAllRead}
           </button>
-        ) : undefined
+        ) : (
+          // The button's height from the start, so the title does not move when it comes.
+          <span aria-hidden="true" className="min-h-target-primary" />
+        )
       }
     >
       <p role="status" className="sr-only">
         {announcement ? <span key={announcement.id}>{announcement.text}</span> : null}
       </p>
+      {/* Here and not in the tab: an inbox without a notification has no tabs. */}
+      <LoadAnnouncement
+        status={all.read.status}
+        words={{ loading: notificationCopy.load.loading.title, done: notificationCopy.load.done }}
+      />
       {all.read.status === 'unavailable' ? (
         <LoadStatus status="unavailable" copy={notificationCopy.load} onRetry={all.onRetry} />
       ) : all.read.status === 'ready' && !listed ? (
@@ -140,7 +148,7 @@ export function NotificationsScreen({
               {
                 id: 'all',
                 label: notificationCopy.all,
-                panel: <ListPanel list={all} readFailed={readFailed} onRead={onRead} />,
+                panel: <ListPanel list={all} silent readFailed={readFailed} onRead={onRead} />,
               },
               {
                 id: 'unread',
@@ -158,11 +166,20 @@ export function NotificationsScreen({
 
 type RowReading = { readFailed?: string; onRead?: (id: string) => void };
 
-function ListPanel({ list, ...reading }: { list: InboxList } & RowReading) {
+function ListPanel({
+  list,
+  silent,
+  ...reading
+}: { list: InboxList; /** The page tells of this read. */ silent?: boolean } & RowReading) {
   const { read, more, onMore, onRetry } = list;
   return (
     <>
-      <LoadStatus status={read.status} copy={notificationCopy.load} onRetry={onRetry}>
+      <LoadStatus
+        status={read.status}
+        copy={notificationCopy.load}
+        silent={silent}
+        onRetry={onRetry}
+      >
         <ListSkeleton icon={Bell} heading rows={5} meta />
       </LoadStatus>
       {read.status !== 'ready' ? null : read.value.rows.length === 0 ? (

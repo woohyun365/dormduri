@@ -54,8 +54,22 @@ describe('LoadStatus', () => {
     expect(screen.queryByText(/불러(오고 있어요|왔어요)/)).toBeNull();
   });
 
+  it('tells the end of a read that found nothing', () => {
+    const { rerender } = render(status({ missing: '없는 공지예요' }));
+    pass(300);
+    rerender(status({ status: 'missing', missing: '없는 공지예요' }));
+    expect(screen.getByRole('status')).toHaveTextContent('없는 공지예요');
+    expect(screen.queryByText('자리')).toBeNull();
+  });
+
+  it('says that the connection is slow over the value kept while another is read', () => {
+    render(status({ status: 'ready', changing: 'slow' }));
+    expect(screen.getByText('시간이 걸리고 있어요')).toBeInTheDocument();
+    expect(screen.queryByText('자리')).toBeNull();
+  });
+
   it('tells of another value read under the one shown', () => {
-    const { rerender } = render(status({ status: 'ready', changing: true }));
+    const { rerender } = render(status({ status: 'ready', changing: 'loading' }));
     expect(screen.queryByText('자리')).toBeNull();
     pass(300);
     expect(screen.getByRole('status')).toHaveTextContent('공지를 불러오고 있어요.');

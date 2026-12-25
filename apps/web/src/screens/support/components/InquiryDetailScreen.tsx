@@ -6,7 +6,14 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls/buttons';
 import { UpLink } from '@/screens/ui/controls/UpLink';
-import { Bar, EmptyState, LoadStatus, Skeleton, StatusBadge } from '@/screens/ui/feedback';
+import {
+  Bar,
+  EmptyState,
+  HeadingBar,
+  LoadStatus,
+  Skeleton,
+  StatusBadge,
+} from '@/screens/ui/feedback';
 import { Callout, FormMessage, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { PageSection } from '@/screens/ui/frame';
@@ -148,6 +155,14 @@ export function InquiryDetailScreen({
         ) : undefined
       }
     >
+      <LoadStatus
+        status={inquiry.status}
+        copy={copy.load}
+        missing={copy.missing.title}
+        onRetry={onRetry}
+      >
+        <ThreadSkeleton />
+      </LoadStatus>
       {inquiry.status === 'missing' ? (
         <EmptyState
           icon={SearchX}
@@ -159,13 +174,7 @@ export function InquiryDetailScreen({
             </UpLink>
           }
         />
-      ) : inquiry.status !== 'ready' ? (
-        <LoadStatus status={inquiry.status} copy={copy.load} onRetry={onRetry}>
-          <PageSection title={copy.thread}>
-            <ThreadSkeleton />
-          </PageSection>
-        </LoadStatus>
-      ) : (
+      ) : inquiry.status === 'ready' ? (
         <>
           {justSent && inquiry.value.status === 'OPEN' ? (
             <Callout
@@ -218,7 +227,7 @@ export function InquiryDetailScreen({
             <LockedReply canWriteNew={!restricted} />
           )}
         </>
-      )}
+      ) : null}
     </ActivityPage>
   );
 }
@@ -253,10 +262,12 @@ function AppealOfPart({
   );
 }
 
-/** The inquiry and one answer, while they are read. */
+// The inquiry and one answer, while they are read. The part's name is a bar too: an appeal has what it is about and what
+// was decided over the thread, so the name would move.
 function ThreadSkeleton() {
   return (
     <Skeleton className="flex flex-col gap-3">
+      <HeadingBar />
       {['sm:ml-10', 'sm:mr-10'].map((side) => (
         <div
           key={side}

@@ -16,7 +16,7 @@ import {
   recordsCopy,
 } from '../model/safetyCopy';
 import type { MeasureDetail, RecordRead } from '../model/safetyRows';
-import { AppealPart, Facts, FactsReading, RecordMissing } from './RecordParts';
+import { AppealPart, Facts, FactsSkeleton, RecordMissing } from './RecordParts';
 import { measurePeriod, measureState } from './RecordsScreen';
 
 // One measure on the member (/account/records/measures/[id], Owner OUX-Q27), where its row and its notification open.
@@ -66,20 +66,21 @@ export function MeasureDetailScreen({
         ) : undefined
       }
     >
+      <LoadStatus
+        status={measure.status}
+        copy={copy.load}
+        missing={copy.missing.title}
+        onRetry={onRetry}
+      >
+        <PageSection title={copy.content}>
+          <FactsSkeleton rows={5} />
+        </PageSection>
+      </LoadStatus>
       {measure.status === 'missing' ? (
         <RecordMissing copy={copy.missing} />
-      ) : (
-        <>
-          <LoadStatus status={measure.status} copy={copy.load} onRetry={onRetry}>
-            <PageSection title={copy.content}>
-              <FactsReading
-                labels={[copy.reason, copy.scope, copy.period, copy.season, copy.basis]}
-              />
-            </PageSection>
-          </LoadStatus>
-          {measure.status === 'ready' ? <Parts measure={measure.value} /> : null}
-        </>
-      )}
+      ) : measure.status === 'ready' ? (
+        <Parts measure={measure.value} />
+      ) : null}
     </ActivityPage>
   );
 }

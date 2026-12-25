@@ -2,7 +2,7 @@
 
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { stepsUp } from '../model/stepsUp';
 
 // A link to a page above this one. Going up adds no entry to the browser's history: when the page above is the one the
@@ -20,6 +20,8 @@ export function UpLink({
   className?: string;
   children: ReactNode;
 }) {
+  // Going back takes a moment, and a second press in it would go back twice.
+  const going = useRef(false);
   return (
     <Link
       href={href}
@@ -28,6 +30,10 @@ export function UpLink({
       onNavigate={(event) => {
         // The DOM types declare the Navigation API even though some browsers do not have it.
         const navigation = 'navigation' in window ? window.navigation : null;
+        if (going.current) {
+          event.preventDefault();
+          return;
+        }
         const steps = stepsUp({
           entries: navigation?.entries().map((entry) => entry.url) ?? [],
           index: navigation?.currentEntry?.index ?? -1,
@@ -36,6 +42,10 @@ export function UpLink({
         });
         if (steps === null) return;
         event.preventDefault();
+        going.current = true;
+        navigation?.addEventListener('currententrychange', () => (going.current = false), {
+          once: true,
+        });
         window.history.go(-steps);
       }}
     >

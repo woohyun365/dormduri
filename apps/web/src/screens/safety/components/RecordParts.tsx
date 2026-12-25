@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { UpLink } from '@/screens/ui/controls/UpLink';
-import { Bar, EmptyState, StatusBadge } from '@/screens/ui/feedback';
+import { Bar, EmptyState, HeadingBar, Skeleton, StatusBadge } from '@/screens/ui/feedback';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
 import { inquiryPath, servicePaths } from '@/screens/ui/model/servicePaths';
@@ -20,10 +20,13 @@ import type { AppealLink } from '../model/safetyRows';
 /** One line of a record's facts; a muted line says what is not there. */
 export type Fact = { readonly label: string; readonly value: ReactNode; readonly muted?: boolean };
 
+const factsPanel =
+  'flex flex-col gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4 text-body-sm';
+
 // A record's facts as a list of labels and values in one panel (the block card's look).
 export function Facts({ facts }: { facts: readonly Fact[] }) {
   return (
-    <dl className="flex flex-col gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4 text-body-sm">
+    <dl className={factsPanel}>
       {facts.map((fact) => (
         <div key={fact.label} className="flex flex-col gap-0.5">
           <dt className="text-label text-fg-muted">{fact.label}</dt>
@@ -45,6 +48,28 @@ export function FactsReading({ labels }: { labels: readonly string[] }) {
         value: <Bar className={at % 2 ? 'w-24' : 'w-40'} />,
       }))}
     />
+  );
+}
+
+// The facts while neither their names nor their values can be drawn yet: a fact only some records have comes first, so
+// the names under it would move (screens/README.md). `heading` keeps the place of the part's name too.
+export function FactsSkeleton({ rows, heading = false }: { rows: number; heading?: boolean }) {
+  return (
+    <Skeleton className="flex flex-col gap-3">
+      {heading ? <HeadingBar /> : null}
+      <div className={factsPanel}>
+        {Array.from({ length: rows }, (_, at) => (
+          <div key={at} className="flex flex-col gap-0.5">
+            <span className="text-label">
+              <Bar className="w-14" />
+            </span>
+            <span>
+              <Bar className={at % 2 ? 'w-24' : 'w-40'} />
+            </span>
+          </div>
+        ))}
+      </div>
+    </Skeleton>
   );
 }
 
