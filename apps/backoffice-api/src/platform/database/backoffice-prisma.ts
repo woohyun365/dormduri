@@ -59,6 +59,17 @@ function isRetryableConflict(error: unknown): boolean {
   return /40001|could not serialize access|Code: `40P01`/u.test(error.message);
 }
 
+// PostgreSQL cancels the losing transaction while the winner is still writing its commit, so a retry that starts right
+// away can meet the same winner again and spend every attempt inside that one commit. The wait gives that commit time to
+// finish, and its random half separates losers that failed at the same moment (the user API waits the same way, #703).
+const RETRY_BACKOFF_BASE_MS = 50;
+
+/** Wait after the `failedAttempts`-th conflict: 25-50 ms, then 50-100 ms. */
+function retryDelayMs(failedAttempts: number): number {
+  const upperBound = RETRY_BACKOFF_BASE_MS * 2 ** (failedAttempts - 1);
+  return (upperBound * (1 + Math.random())) / 2;
+}
+
 /**
  * One PrismaClient over its own pg pool. The backoffice API opens three: the runtime client as `dormduri_backoffice`, the
  * cleanup client as `dormduri_backoffice_retention` and, when its settings exist, the disclosure client as
@@ -110,8 +121,9 @@ export class BackofficePrismaClient extends PrismaClient {
 
   /**
    * Serializable transaction with retries on serialization conflicts and deadlocks. Decisions that count
-   * approvers or change roles use it so two concurrent decisions cannot both see a stale count. `limits` replaces the
-   * wait for a connection and the time of each attempt.
+   * approvers or change roles use it so two concurrent decisions cannot both see a stale count. Between two attempts it
+   * waits for a short random time without holding a connection. `limits` replaces the wait for a connection and the time
+   * of each attempt.
    */
   async serializable<T>(
     work: (tx: BackofficeTransaction) => Promise<T>,
@@ -119,7 +131,7 @@ export class BackofficePrismaClient extends PrismaClient {
     limits: TransactionLimits = {},
   ): Promise<T> {
     let lastError: unknown;
-    for (let attempt = 0; attempt < attempts; attempt += 1) {
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
         return await this.$transaction(work, {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
@@ -130,6 +142,9 @@ export class BackofficePrismaClient extends PrismaClient {
           throw error;
         }
         lastError = error;
+      }
+      if (attempt < attempts) {
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs(attempt)));
       }
     }
     throw lastError instanceof Error ? lastError : new Error('serializable transaction failed');
