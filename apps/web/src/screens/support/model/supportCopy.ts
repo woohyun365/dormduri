@@ -211,7 +211,8 @@ export const appealDecisionCopy = {
   after: {
     UPHELD: '이 조치에는 이의를 더 신청할 수 없습니다.',
     REVOKED: null,
-    CHANGED: '바뀐 조치에는 이의를 신청할 수 없습니다.',
+    // The new measure's page says whether it takes an appeal: one that replaced the old before the decision does.
+    CHANGED: null,
   } satisfies Record<SupportAppealOutcome, string | null>,
   /** On a measure that came from such a decision, in the place of the way to appeal. */
   takesNone: '이의 신청 결과로 변경된 조치라 이의를 신청할 수 없습니다.',
