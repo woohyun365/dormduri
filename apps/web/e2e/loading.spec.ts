@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
+import { makeCurrentUser } from '@/test/current-user';
 
 // What a page shows while it reads (fe.ds.loading-skeleton): nothing for a quick read, a skeleton that does not flash
 // for a longer one, and the list before while another kind is read. The session check has no login here.
@@ -27,6 +28,8 @@ declare global {
   interface Window {
     /** When a skeleton was first and last seen, by the page's clock. */
     seen?: { first: number; last: number };
+    /** A skeleton was on the page and none was visible, after one had been. */
+    blinked?: boolean;
   }
 }
 
@@ -101,6 +104,39 @@ test.describe('불러오는 동안', () => {
     expect(seen).toBeDefined();
     // A frame or two are lost at either end.
     expect(seen!.last - seen!.first).toBeGreaterThan(240);
+  });
+
+  // The help center's inquiries wait for the questions over them, so their skeleton is put on the page twice.
+  test('보인 자리는 다른 자리로 바뀌어도 사라졌다 나타나지 않는다', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([{ name: 'auth-token', value: 'e2e', url: baseURL! }]);
+    await page.route('**/api/auth/session/resolve', (route) =>
+      route.fulfill({ json: { status: 'authenticated', user: makeCurrentUser().user } }),
+    );
+    await page.route('**/api/support/tickets*', () => undefined);
+    await page.route('**/api/support/faq*', async (route) => {
+      await page.waitForTimeout(700);
+      await route.fulfill({ json: faq });
+    });
+    await page.addInitScript(() => {
+      const look = () => {
+        const all = [...document.querySelectorAll('[data-skeleton]')];
+        const seen = all.some((element) => Number(getComputedStyle(element).opacity) > 0);
+        if (window.seen && all.length > 0 && !seen) window.blinked = true;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.goto(servicePaths.support);
+    await expect(page.locator('main details')).toHaveCount(1);
+    await page.waitForTimeout(100);
+    await expect(page.locator('[data-skeleton]').first()).toBeAttached();
+    const [seen, blinked] = await page.evaluate(() => [window.seen, window.blinked]);
+    expect(seen).toBeDefined();
+    expect(blinked).toBeUndefined();
   });
 
   test('공지 종류를 바꾸면 앞 목록을 두고 바꾸고 방문 기록을 쌓지 않는다', async ({ page }) => {

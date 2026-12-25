@@ -91,7 +91,7 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
   늦게 오는 값(안 읽은 알림 수)은 줄을 더하지 않고 이름 옆에 둡니다. `e2e/storybook/loading-layout.storybook.ts`가 읽기 전후의 같은 글이 같은
   높이에 있는지 봅니다. 새 화면은 그 목록에 더합니다.
 - 시간: 0.3초 뒤에 나타나는 것은 `skeleton`·`skeleton-bar` utility가 정하므로 화면이 timer를 두지 않습니다. 답을 그리는 쪽은
-  `src/hooks/skeletonRest.ts`의 `afterSkeleton`을 거쳐, 이미 보인 자리를 0.3초는 남깁니다. `usePageRead`를 쓰면 이미 들어 있고, 읽기 없이
+  `src/hooks/skeletonRest.ts`의 `afterSkeleton`을 거쳐, 이미 보인 자리를 0.3초는 남기고, 답이 다른 자리를 새로 두면 그 자리는 기다리지 않고 이어 보입니다. `usePageRead`를 쓰면 이미 들어 있고, 읽기 없이
   session이 알려 주는 값은 `useAfterSkeleton`을 거칩니다.
 - 알림: `LoadStatus`가 읽는 중·끝남(0.3초를 넘긴 읽기만), 5초를 넘긴 읽기, 실패와 다시 시도를 맡습니다. 스켈레톤은 그 children입니다.
   읽기가 끝난 뒤에도 같은 자리에 두고 내용을 그 다음에 그립니다. 분기 안에 두어 함께 사라지면 '불러왔어요'를 읽지 못합니다. 보일 것이 없이

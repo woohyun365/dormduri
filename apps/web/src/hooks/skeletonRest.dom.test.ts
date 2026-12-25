@@ -10,8 +10,11 @@ function addSkeleton(startTime: number | null) {
   const element = document.createElement('span');
   element.setAttribute('data-skeleton', '');
   element.getAnimations = () =>
-    [{ startTime, effect: { getComputedTiming: () => ({ delay: DELAY_MS }) } }] as never;
+    [
+      { startTime, effect: { getComputedTiming: () => ({ delay: DELAY_MS }) }, finish: () => {} },
+    ] as never;
   document.body.append(element);
+  return element;
 }
 
 describe('skeletonRest', () => {
@@ -23,6 +26,7 @@ describe('skeletonRest', () => {
     });
   });
   afterEach(() => {
+    vi.runOnlyPendingTimers();
     vi.useRealTimers();
     document.body.replaceChildren();
     Reflect.deleteProperty(document, 'timeline');
@@ -54,6 +58,20 @@ describe('skeletonRest', () => {
     afterSkeleton(draw)();
     vi.advanceTimersByTime(1000);
     expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['go on when one was seen before', 100, 1],
+    ['wait their own while when none was', 900, 0],
+  ])('lets the skeletons an answer brings %s', async (_when, startTime, times) => {
+    addSkeleton(startTime);
+    const finish = vi.fn();
+    afterSkeleton(() => {
+      document.body.replaceChildren();
+      addSkeleton(1000).getAnimations = () => [{ finish }] as never;
+    });
+    await Promise.resolve();
+    expect(finish).toHaveBeenCalledTimes(times);
   });
 
   it('holds what the session says while the skeleton in its place has just been seen', () => {
