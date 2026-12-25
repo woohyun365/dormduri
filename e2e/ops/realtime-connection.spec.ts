@@ -16,14 +16,14 @@ import { expect, test } from '../support/ops-recording';
 import { USER_WEB_URL } from '../support/ports';
 
 /**
- * FW-11 of the operations scenario catalog: a signed-in member's browser holds a realtime connection through the Origin
+ * A signed-in member's browser holds a realtime connection through the Origin
  * check and ticket production uses, and the server ends it when the session ends. The connection is on a second tab that
  * never navigates, and the logout is on the first, so a closed socket means the server closed it.
  */
-test('FW-11 the server ends a member connection when the member logs out in another tab', async ({
+test('the server ends a member connection when the member logs out in another tab', async ({
   openRecordedContext,
 }) => {
-  const member = createOpsMember('fw11');
+  const member = createOpsMember('realtime');
   const context = await openRecordedContext('member', { baseURL: USER_WEB_URL });
   const account = await context.newPage();
   await loginOnScreen(account, member);
