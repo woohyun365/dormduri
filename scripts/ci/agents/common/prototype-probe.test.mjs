@@ -97,6 +97,7 @@ function state(root) {
       .digest('hex'),
     status: git(root, '--no-optional-locks', 'status', '--porcelain'),
     worktrees: git(root, 'worktree', 'list', '--porcelain'),
+    objects: readdirSync(resolve(root, '.git/objects'), { recursive: true }).sort(),
   };
 }
 
@@ -175,6 +176,151 @@ test('a deletion that breaks a suite names the test and counts the links, anchor
   assert.match(ended.stdout, /anchor\tdocs\/guide\.md:4/u);
   assert.match(readFileSync(resolve(ended.out, 'unit.before.log'), 'utf8'), /ℹ pass 2/u);
   assert.match(readFileSync(resolve(ended.out, 'unit.after.log'), 'utf8'), /ℹ fail 1/u);
+  assert.deepEqual(state(root), before);
+});
+
+test('an image, an HTML target and a link around an image count as links (R8c-2, r1 m1-F2)', async () => {
+  const root = fixture({
+    'docs/img/a.png': 'pixels\n',
+    'docs/page.md': [
+      '# Page',
+      '',
+      '![shown](./img/a.png "title")',
+      '',
+      '<img alt="shown" src="img/a.png">',
+      '',
+      '[![badge](img/a.png)](./unused.md) and <a href="./unused.md">unused</a>',
+      '',
+      '`![in code](img/a.png)` and ![elsewhere](https://example.com/img/a.png)',
+      '',
+      '```md',
+      '![in a fence](img/a.png)',
+      '```',
+      '',
+    ].join('\n'),
+  });
+  // Neither name is found by its default word: the documents write relative paths.
+  const result = probe(
+    await run(root, {
+      changes: [{ delete: 'docs/img' }, { move: 'docs/unused.md', to: 'docs/kept/unused.md' }],
+      suites: [{ id: 'nothing', command: [process.execPath, '-e', '0'] }],
+    }),
+  );
+  assert.deepEqual(
+    result.left.map(({ kind, path, line, target }) => [kind, `${path}:${line}`, target]),
+    [
+      ['link', 'docs/page.md:3', 'docs/img/a.png'],
+      ['link', 'docs/page.md:5', 'docs/img/a.png'],
+      ['link', 'docs/page.md:7', 'docs/img/a.png'],
+      ['link', 'docs/page.md:7', 'docs/unused.md'],
+      ['link', 'docs/page.md:7', 'docs/unused.md'],
+    ],
+    'r1 m1-F2: the links that are left',
+  );
+});
+
+test('a suite that lists files with git sees the changes as a commit would hold them (R8c-2, r1 m2-F2)', async () => {
+  const suite = (id, code) => ({
+    id,
+    command: [
+      process.execPath,
+      '--input-type=module',
+      '-e',
+      `import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+const list = (...args) => execFileSync('git', ['ls-files', '-z', ...args], { encoding: 'utf8' }).split('\\0').filter(Boolean);
+${code}`,
+    ],
+  });
+  const root = fixture();
+  // The index of the checkout holds a new file that is not committed: both copies list it.
+  writeTree(root, { 'docs/staged.md': '# Staged\n' });
+  git(root, 'add', 'docs/staged.md');
+  const before = state(root);
+  const ended = await run(root, {
+    changes: [
+      { move: 'docs/unused.md', to: 'moved/unused.md' },
+      { move: 'src', to: 'lib' },
+      { delete: 'docs/label.md' },
+    ],
+    suites: [
+      suite('reads', 'for (const file of list()) readFileSync(file);'),
+      suite('registered', "if (list('moved').length) process.exit(3);"),
+      suite('names', 'console.log(list().join("\\n"));'),
+      suite('clean', "execFileSync('git', ['diff-files', '--quiet', '--', 'test']);"),
+    ],
+  });
+  const result = probe(ended);
+  const names = (moment) =>
+    readFileSync(resolve(ended.out, `names.${moment}.log`), 'utf8')
+      .trim()
+      .split('\n');
+  const kept = ['.gitignore', 'docs/guide.md', 'docs/staged.md'];
+  const tests = ['test/kept.test.mjs', 'test/label.test.mjs'];
+  assert.deepEqual(
+    names('after'),
+    [...kept, 'lib/kept.mjs', 'lib/label.mjs', 'moved/unused.md', ...tests],
+    'r1 m2-F2: the list of the changed copy',
+  );
+  assert.deepEqual(names('before'), [
+    ...['.gitignore', 'docs/guide.md', 'docs/label.md', 'docs/staged.md', 'docs/unused.md'],
+    ...['src/kept.mjs', 'src/label.mjs', ...tests],
+  ]);
+  assert.deepEqual(
+    result.suites.map(({ id, status }) => [id, status]),
+    [
+      ['reads', 'same'],
+      ['registered', 'broken'],
+      ['names', 'same'],
+      ['clean', 'same'],
+    ],
+  );
+  assert.deepEqual(state(root), before);
+});
+
+test('an index entry whose file is gone moves or goes with its directory (R8c-2)', async () => {
+  const root = fixture({ 'src/gone.mjs': '', 'docs/gone.md': '' });
+  rmSync(resolve(root, 'src/gone.mjs'));
+  rmSync(resolve(root, 'docs/gone.md'));
+  const ended = await run(root, {
+    changes: [{ move: 'src', to: 'lib' }, { delete: 'docs' }],
+    suites: [{ id: 'names', command: ['git', 'ls-files', 'src', 'lib', 'docs'] }],
+  });
+  assert.equal(probe(ended).suites[0].status, 'same');
+  assert.equal(
+    readFileSync(resolve(ended.out, 'names.after.log'), 'utf8'),
+    'lib/gone.mjs\nlib/kept.mjs\nlib/label.mjs\n',
+  );
+});
+
+// A Git hook runs its commands with these variables.
+test('Git variables that name the checkout reach neither its index nor a suite (R8c-2)', async () => {
+  const root = fixture();
+  const before = state(root);
+  const ended = await run(
+    root,
+    {
+      changes: [{ delete: 'docs/unused.md' }],
+      suites: [
+        {
+          id: 'index',
+          command: [
+            process.execPath,
+            '-e',
+            "require('node:child_process').execFileSync('git', ['rm', '-q', '--cached', 'src/label.mjs']);",
+          ],
+        },
+      ],
+    },
+    {
+      env: {
+        GIT_DIR: resolve(root, '.git'),
+        GIT_INDEX_FILE: resolve(root, '.git/index'),
+        GIT_WORK_TREE: root,
+      },
+    },
+  );
+  assert.equal(probe(ended).suites[0].status, 'same');
   assert.deepEqual(state(root), before);
 });
 

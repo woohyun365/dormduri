@@ -333,6 +333,43 @@ if (hold) {
   }
 });
 
+// A Git hook runs its commands with these variables. With them `git worktree add` would reset the index they name, which
+// is the one of the original checkout.
+test('Git variables of a calling hook reach neither the original index nor the command', async () => {
+  const root = fixture();
+  git(root, 'add', 'src/untracked.mjs');
+  const before = state(root);
+  assert.match(before.status, /^A {2}src\/untracked\.mjs$/mu);
+  const ambient = {
+    GIT_DIR: resolve(root, '.git'),
+    GIT_INDEX_FILE: resolve(root, '.git/index'),
+    GIT_WORK_TREE: root,
+  };
+  const inherited = Object.keys(ambient).map((name) => [name, process.env[name]]);
+  let ended;
+  try {
+    Object.assign(process.env, ambient);
+    ended = await run(root, {
+      command: [
+        process.execPath,
+        '-e',
+        `const { execFileSync } = require('node:child_process');
+const { readFileSync } = require('node:fs');
+execFileSync('git', ['rm', '-q', '--cached', 'test/sum.test.mjs']);
+process.exitCode = readFileSync('src/sum.mjs', 'utf8').includes('a + b') ? 0 : 1;
+execFileSync('git', ['add', 'test/sum.test.mjs']);`,
+      ],
+      mutations: [{ id: 'killed', file: 'src/sum.mjs', find: 'a + b', replace: 'a - b' }],
+    });
+  } finally {
+    for (const [name, value] of inherited)
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+  }
+  assert.deepEqual(state(root), before, 'the original index');
+  assert.equal(ended.code, 0, ended.out);
+});
+
 // pnpm checks the installed dependencies before it runs a script. In a copy with linked node_modules it would write the
 // copy's paths into the state file of the original checkout.
 test('a command with linked node_modules runs without the pnpm dependency check, any other command keeps it', async () => {

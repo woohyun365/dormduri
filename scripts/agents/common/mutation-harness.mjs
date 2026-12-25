@@ -67,8 +67,30 @@ function isFile(path) {
   }
 }
 
-function git(cwd, args, options = {}) {
-  return execFileSync('git', args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], ...options });
+// The Git variables that name a repository or an index whatever the directory is, as a calling hook sets them: with one
+// of them a write in the copy would reach the original.
+const REPOSITORY_VARIABLES = [
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_COMMON_DIR',
+  'GIT_DIR',
+  'GIT_INDEX_FILE',
+  'GIT_NAMESPACE',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_PREFIX',
+  'GIT_WORK_TREE',
+];
+const ownEnvironment = () =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !REPOSITORY_VARIABLES.includes(name)),
+  );
+
+export function git(cwd, args, options = {}) {
+  return execFileSync('git', args, {
+    cwd,
+    env: ownEnvironment(),
+    stdio: ['pipe', 'pipe', 'pipe'],
+    ...options,
+  });
 }
 
 export function validateSpec(spec, { linkNodeModules = false } = {}) {
@@ -135,7 +157,7 @@ export function isolate(root) {
   try {
     git(root, ['worktree', 'add', '--quiet', '--detach', copy, 'HEAD']);
     added = true;
-    const diff = readGitOutput(root, ['diff', 'HEAD', '--binary']);
+    const diff = readGitOutput(root, ['diff', 'HEAD', '--binary'], { env: ownEnvironment() });
     if (diff.length) git(copy, ['apply', '--binary', '--whitespace=nowarn', '-'], { input: diff });
     const untracked = git(root, ['ls-files', '--others', '--exclude-standard', '-z'], {
       encoding: 'utf8',
@@ -179,9 +201,10 @@ function stopGroup(child) {
 
 // Runs in its own process group so a timeout also stops the processes the command started. A process the command moved
 // to another group is not stopped, but the run ends without it (`held`). NODE_TEST_CONTEXT is left out: inherited from a
-// surrounding `node --test`, it makes a child `node --test` run nothing and exit 0.
+// surrounding `node --test`, it makes a child `node --test` run nothing and exit 0. The repository variables are left out
+// too, so git works on the copy.
 export function runCommand(command, cwd, timeoutMs, environment = {}) {
-  const { NODE_TEST_CONTEXT: _context, ...env } = { ...process.env, ...environment };
+  const { NODE_TEST_CONTEXT: _context, ...env } = { ...ownEnvironment(), ...environment };
   return new Promise((resolvePromise) => {
     const started = Date.now();
     let output = '';
@@ -337,11 +360,7 @@ export async function runHarness({ root, plan, linkNodeModules: link = false }) 
 
 export function gitRoot(cwd) {
   try {
-    return execFileSync('git', ['rev-parse', '--show-toplevel'], {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
+    return git(cwd, ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
   } catch {
     throw new InputError(`${cwd} is not in a git repository; pass --root <repo>`);
   }

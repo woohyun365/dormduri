@@ -2,7 +2,8 @@
 // copies are made of the current tree (uncommitted changes and untracked files included, see mutation-harness.mjs): the
 // changes are applied together to one of them, every suite runs in both and the results are compared, and the changed
 // copy is searched for the links, anchors and names that still point at a path the changes took away. The original tree
-// is only read.
+// is only read. The index of each copy is the one of the original tree, with the changes in the changed copy as `git mv`
+// and `git rm` leave them, so a suite that lists files with `git ls-files` sees what a commit would hold.
 // Rules and usage: docs/development/agent-workflows/plan-authoring/core.md
 //
 // Usage: node scripts/htyc.mjs common:prototype-probe --spec <JSON> --out <new or empty directory>
@@ -12,9 +13,12 @@
 // A path is a file or a directory of the copy. `words` are the names to look for; without it a deleted or renamed file
 // is looked for by its name without the extension, a directory or a file that keeps its name by its old path.
 //
+// A link is one of a Markdown document: inline or by reference, an image, or the `src` or `href` of an HTML tag. A
+// relative path anywhere else, such as an import, is found by a word or by a suite only.
+//
 // Output: `<id>.before.log` and `<id>.after.log` per suite and, at the end, `probe.json`; a directory without it holds a
-// run that did not finish. Exit 0 = every suite is the same and nothing points at a removed path, 1 = a suite is not the
-// same or something is left, 2 = input error (missing or invalid spec, unknown option, a path the copy does not have,
+// run that did not finish. Exit 0 = every suite is the same and no such link, anchor or name is left, 1 = a suite is not
+// the same or something is left, 2 = input error (missing or invalid spec, unknown option, a path the copy does not have,
 // a destination that is taken, an `--out` with content, a workspace package together with --link-node-modules).
 //
 // Status per suite: same (no new failure and no test less), broken (a test fails that did not fail before, or the
@@ -23,7 +27,6 @@
 // failing test, or only the first run has a test count). A failing test is known by its file and title, a moved file by
 // its new path.
 
-import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
@@ -40,9 +43,10 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { logResults } from './evidence-summary.mjs';
-import { links } from './markdown-links.mjs';
+import { links, prose } from './markdown-links.mjs';
 import {
   DEFAULT_TIMEOUT_SECONDS,
+  git,
   gitRoot,
   InputError,
   isObject,
@@ -134,8 +138,7 @@ export function validateProbe(spec, { linkNodeModules: link = false } = {}) {
 
 // The tracked files and the untracked ones that are not ignored, as they are in the copy (links included).
 function filesOf(copy) {
-  return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
-    cwd: copy,
+  return git(copy, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     encoding: 'utf8',
     maxBuffer: 1 << 28,
   })
@@ -204,6 +207,32 @@ function applyChanges(copy, changes) {
   }
 }
 
+// Gives a copy the index of the original with every entry at its place after the changes, one whose file is gone from the
+// working tree too. No object is written: an entry keeps the content the original index has for it. The refresh reads the files, so that a suite finds an unchanged one
+// unchanged; it ends with exit 1 when some are not.
+function setIndex(root, copy, changes) {
+  const entries = git(root, ['ls-files', '--stage', '-z'], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+  })
+    .split('\0')
+    .filter(Boolean)
+    .flatMap((entry) => {
+      const at = entry.indexOf('\t') + 1;
+      const path = entry.slice(at);
+      const change = changes.find(({ from }) => contains(from, path));
+      if (!change) return [`${entry}\0`];
+      return change.to === null
+        ? []
+        : [`${entry.slice(0, at)}${change.to}${path.slice(change.from.length)}\0`];
+    });
+  git(copy, ['read-tree', '--empty']);
+  git(copy, ['update-index', '-z', '--index-info'], { input: entries.join('') });
+  try {
+    git(copy, ['update-index', '-q', '--refresh']);
+  } catch {}
+}
+
 function wordsOf({ from, to, words }, files) {
   if (words) return words;
   const { base, name } = posix.parse(from);
@@ -217,6 +246,22 @@ function wordPattern(word) {
     `${edge.test(word[0]) ? '(?<![\\w-])' : ''}${RegExp.escape(word)}${edge.test(word.at(-1)) ? '(?![\\w-])' : ''}`,
     'u',
   );
+}
+
+const IMAGE = /!\[([^\]]*)\]\(\s*([^\s)]+)[^)]*\)/gu;
+const HTML_TARGET = /<[a-z][^>]*?\s(?:src|href)\s*=\s*["']([^"'\s]+)["'][^>]*>/giu;
+// Every link of a Markdown text outside code: those `links` reads, a link around an image among them, then the images and
+// the HTML targets, which it leaves out.
+function allLinks(root, path, source) {
+  const text = prose(source).replace(/`+[^`\n]*`+/gu, '');
+  const others = [
+    ...[...text.matchAll(IMAGE)].map((match) => match[2]),
+    ...[...text.matchAll(HTML_TARGET)].map((match) => match[1]),
+  ];
+  return [
+    ...links(root, path, text.replace(IMAGE, '$1')),
+    ...links(root, path, others.map((target) => `[.](${target})`).join('\n')),
+  ];
 }
 
 // The lines of the changed copy that still name a removed path: a Markdown link to it (an anchor when it has a
@@ -239,8 +284,8 @@ function whatIsLeft(copy, places, words) {
     });
     if (!path.endsWith('.md')) continue;
     const pointers = (source) => {
-      const then = old === path ? [] : links(copy, old, source);
-      return links(copy, path, source).flatMap((now, index) => {
+      const then = old === path ? [] : allLinks(copy, old, source);
+      return allLinks(copy, path, source).flatMap((now, index) => {
         if (after.has(now.path)) return [];
         const target = [now, then[index]].find((link) => link && removed(link.path));
         return target ? [{ kind: target.fragment ? 'anchor' : 'link', target }] : [];
@@ -351,6 +396,8 @@ export async function runProbe({ root, plan, out, linkNodeModules: link = false 
     if (link) for (const copy of [before, after]) linkNodeModules(root, copy);
     const { places, counts } = placesAfter(files, plan.changes);
     applyChanges(after, plan.changes);
+    setIndex(root, before, []);
+    setIndex(root, after, plan.changes);
     const changes = plan.changes.map((change, index) => ({
       [change.kind]: change.from,
       ...(change.to === null ? {} : { to: change.to }),
@@ -394,7 +441,7 @@ export async function runProbe({ root, plan, out, linkNodeModules: link = false 
     const count = (rows, field, value) => rows.filter((row) => row[field] === value).length;
     const result = {
       schema: PROBE_SCHEMA,
-      head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: before, encoding: 'utf8' }).trim(),
+      head: git(before, ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
       changes,
       suites,
       left,
