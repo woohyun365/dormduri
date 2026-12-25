@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
@@ -1205,4 +1205,115 @@ test('evidence without a record pointing at a run plan keeps its judgment (KNU-C
     assert.deepEqual(json(out).violations, [], label);
     assert.equal(code, 0, label);
   }
+});
+
+// OSS-RL P8 8b R8b-4 (Q-POSTMERGE): the receiver of an evidence gaps row is one of the known values before the review is
+// registered. The other rules of a row stay with the registration.
+test('a gaps row whose receiver is no known value is gap-receiver-unknown (R8b-4)', () => {
+  const gap = { check: 'pnpm check', reason: 'the CI runs it', receiver: 'ci' };
+  const gapCheck = (gaps, argv = ['--json']) =>
+    run(
+      [...argv, '--evidence', 'evidence.json', '--header', HEADER],
+      fixture({ runner: 'parent', records: [record()], gaps }),
+    );
+  const known = gapCheck(
+    ['ci', 'post-run', 'post-merge', 'none'].map((receiver) => ({ ...gap, receiver })),
+  );
+  assert.deepEqual(json(known.out).violations, [], 'R8b-4: every known receiver passes');
+  assert.equal(known.code, 0);
+  const rows = [gap, { ...gap, receiver: 'later' }, { ...gap, receiver: undefined }];
+  const unknown = gapCheck(rows);
+  assert.equal(unknown.code, 1, 'R8b-4: an unknown receiver is refused before the registration');
+  assert.deepEqual(
+    json(unknown.out).violations.map(({ gap: index, kind, check: name }) => [index, kind, name]),
+    [
+      [1, 'gap-receiver-unknown', 'pnpm check'],
+      [2, 'gap-receiver-unknown', 'pnpm check'],
+    ],
+  );
+  assert.match(json(unknown.out).violations[0].detail, /"later".*ci, post-run, post-merge, none/u);
+  assert.equal(json(unknown.out).summary.violations, 2);
+  assert.match(gapCheck(rows, []).out, /^gaps\[1\]\tgap-receiver-unknown\t\t/mu);
+});
+
+test('the confirm comparison names a gaps row with an unknown receiver (R8b-4)', () => {
+  const root = confirmRoot();
+  const path = resolve(root, 'confirm/evidence.json');
+  const evidence = JSON.parse(readFileSync(path, 'utf8'));
+  evidence.gaps = [{ check: 'pnpm check', reason: 'the CI runs it', receiver: 'later' }];
+  writeFileSync(path, JSON.stringify(evidence));
+  const { code, out } = confirmCheck(root);
+  assert.equal(code, 1, 'R8b-4: the confirm evidence is checked too');
+  assert.deepEqual(json(out).reasons, ['carry-confirm-mismatch: gaps[0]']);
+});
+
+// S230: a runner that read `$?` too late wrote exit 0 for a step whose tool said it failed: `shasum` could not read a
+// file, or a search ended with exit 2 (an error, not a zero hit).
+const FAILURE_LINES = [
+  '$ shasum -a 256 -c list.sha256',
+  'a.json: OK',
+  'shasum: WARNING: 1 listed file could not be read',
+  '$ rg -n --glob x docs',
+  'rg exit=2',
+  'control git grep exit=128 label=base',
+  'exit=0',
+];
+test('a tool failure line in the log of an exit 0 record is a warning that keeps the exit (S230)', () => {
+  const checked = logCheck(FAILURE_LINES);
+  assert.equal(checked.code, 0, checked.out);
+  const result = json(checked.out);
+  assert.deepEqual(result.violations, []);
+  assert.deepEqual(
+    result.warnings.map(({ record: index, kind, path, line }) => [index, kind, path, line]),
+    [
+      [0, 'failure-line-with-exit-0', 'logs/steps.log', 4],
+      [0, 'failure-line-with-exit-0', 'logs/steps.log', 6],
+      [0, 'failure-line-with-exit-0', 'logs/steps.log', 7],
+    ],
+    'S230: each failure line is named',
+  );
+  assert.match(result.warnings[0].detail, /shasum: WARNING: 1 listed file could not be read/u);
+  assert.match(result.warnings[0].detail, /say in the log why the failure is expected$/u);
+  const text = run(['--evidence', 'evidence.json', '--header', HEADER], checked.root);
+  assert.match(
+    text.out,
+    /^record 0\twarning failure-line-with-exit-0\tlogs\/steps\.log:4\t/mu,
+    'S230: the text output lists it',
+  );
+  for (const tool of ['sha256sum', 'sha1sum', 'md5sum'])
+    assert.equal(
+      json(logCheck([`${tool}: WARNING: 2 computed checksums did NOT match`, 'exit=0']).out)
+        .warnings.length,
+      1,
+      `S230: ${tool}`,
+    );
+});
+
+test('a failed record, a zero hit, another command and quoted text give no failure-line warning (S230)', () => {
+  const failed = logCheck([...FAILURE_LINES.slice(0, -1), 'exit=1'], { exit: 1 });
+  assert.deepEqual(json(failed.out).warnings, []);
+  for (const line of [
+    'control rg exit=0',
+    'python exit=2',
+    'the runner wrote rg exit=2 here',
+    'a note: shasum: WARNING: 1 listed file could not be read',
+    'shasum: WARNING: no list',
+    'fatal: not a git repository',
+  ])
+    assert.deepEqual(json(logCheck([line, 'exit=0']).out).warnings, [], line);
+});
+
+test('a refused header and a refused first line say what is needed (S230)', () => {
+  const { code, err } = run(
+    ['--evidence', 'evidence.json', '--header', 'KNU review snapshot'],
+    fixture({ runner: 'parent', records: [record()] }),
+  );
+  assert.equal(code, 2);
+  assert.match(err, /\blogHeader\b/u, 'S230: the message names where the header comes from');
+  const root = fixture({ runner: 'parent', records: [record({ outputPaths: ['logs/list.txt'] })] });
+  writeFileSync(resolve(root, 'logs/list.txt'), 'scripts/a.test.mjs\n');
+  const [violation] = json(checkJson(root).out).violations;
+  assert.equal(violation.kind, 'header-mismatch');
+  assert.match(violation.detail, /^first line is "scripts\/a\.test\.mjs"/u);
+  assert.match(violation.detail, /\.txt/u, 'S230: a .txt output needs the header line too');
 });

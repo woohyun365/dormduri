@@ -537,6 +537,42 @@ test('the Codex review and settle skills carry the run plan and the evidence sum
       assert.ok(!text.includes(id), `P7② R6: ${name} names ${id}`);
 });
 
+// OSS-RL P8 8b R8b-4·R8b-5: the Codex runner names the receivers of a gaps row, calls the bundle commands and names the
+// kinds the log check gives.
+test('the Codex review skill names the receivers and calls the runner, stability and watch commands (R8b-4, R8b-5)', () => {
+  const section = dispatchSection(read(skillPath('knu-review')));
+  const environment = section.bullets
+    .find(({ name }) => name === 'Runner 환경')
+    .text.replace(/\s+/gu, ' ');
+  for (const phrase of [
+    '받는 곳 `ci`·`post-run`·`post-merge`·`none`',
+    '`node scripts/htyc.mjs common:review-runner --spec <JSON> --header "<logHeader>" --out <회차 새 디렉터리>`',
+    '`node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`',
+    '`node scripts/htyc.mjs common:review-watch --out <새 파일> --seconds <상한> <읽기 범위 파일...>`',
+  ])
+    assert.ok(environment.includes(phrase), `R8b-5: Codex Runner 환경: ${phrase}`);
+  const check = section.steps
+    .find(({ name }) => name === 'Runner 기록 검사')
+    .text.replace(/\s+/gu, ' ');
+  for (const kind of ['`failure-line-with-exit-0`', '`gap-receiver-unknown`'])
+    assert.ok(check.includes(kind), `R8b-5: Codex Runner 기록 검사: ${kind}`);
+  // The codex.md call rule holds the new commands beside the CLIs the skill also runs apart from `review-run`.
+  const rule = read('docs/development/agent-workflows/adapters/codex.md')
+    .replace(/\s+/gu, ' ')
+    .match(/Skill은 이 문서가 안내하는 .*?만 호출하고/u)?.[0];
+  for (const module of [
+    'review-criteria-selection',
+    'review-context-inputs',
+    'review-runner',
+    'dispatch-stability',
+    'review-watch',
+  ])
+    assert.ok(
+      rule?.includes(`\`scripts/agents/common/${module}.mjs\``),
+      `R8b-5: codex.md call rule: ${module}`,
+    );
+});
+
 // OSS-RL P7 ③a RED R7 (plan 3.8 "③a agent harness CI 하위 선택 PR contract" goals 3·4): the Codex runner takes the base
 // index with `fetch`, the run plan resolves the merge-base and lists the closed unaffected tests, which are no gap rows.
 test('the Codex review skill takes the CI index and lists the closed unaffected tests (P7③a RED R7)', () => {
@@ -548,8 +584,9 @@ test('the Codex review skill takes the CI index and lists the closed unaffected 
     '`node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`',
     '받지 못하면 그 회차는 `mode: full`입니다',
     '`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다',
-    '`plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일',
-    '`<out-dir>/run-plan.closed.txt`',
+    // #1153: the closed list file has no header line, so it is no output of the record.
+    '그 `outputPaths`에는 plan이 쓴 파일 가운데 run plan 파일만 둡니다',
+    '닫힌 미영향 목록은 run plan의 `closedUnaffected`를 근거로 삼습니다',
     'run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다',
   ])
     assert.ok(environment.includes(phrase), `P7③a R7: Codex Runner 환경: ${phrase}`);
@@ -557,6 +594,8 @@ test('the Codex review skill takes the CI index and lists the closed unaffected 
     '`node scripts/htyc.mjs common:evidence-selector index --base <base sha>`를 한 판 돌립니다',
     '1회차 리뷰를 기다리는 동안',
     '2회차부터 그 index로 고릅니다',
+    '닫힌 미영향 목록 파일',
+    'run-plan.closed.txt',
   ])
     assert.ok(!environment.includes(old), `P7③a R7: old Codex Runner 환경 sentence: ${old}`);
 });
