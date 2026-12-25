@@ -58,7 +58,8 @@ Spec은 파일 이름 차례로 돈다. `support-faq.spec.ts`는 실시간 접�
   비활성으로 바꾸고, 운영 명령 `bootstrap-owner`로 새 등록 code를 받아 백오피스 e2e의 `createOperators`를 부른다. 이메일이 유일해야 해서
   retry하지 않는다. 만든 운영자는 run의 임시 디렉터리에 파일(0600)로 넘기고 global setup의 teardown이 지운다.
 - 로그인: `loginOperator`(`support/ops-operators.ts`)가 page마다 새 virtual authenticator에 그 운영자의 passkey를 넣는다. counter는 DB에 저장된
-  값으로 시작한다(더 낮으면 복제된 passkey로 보고 거절된다).
+  값으로 시작한다(더 낮으면 복제된 passkey로 보고 거절된다). 백오피스가 로그인을 잠시 받지 않는다고 답하면 기다렸다 다시 하고, 다른
+  이유의 거절은 그대로 실패한다.
 - 회원: `createOpsMember`(`support/ops-members.ts`)가 지금 재동의를 묻는 판에 동의한 회원을 만든다. 게시 journey가 남긴 이용약관 판 때문에
   동의 기록이 없는 회원은 로그인하면 재동의 화면으로 가고 ticket도 받지 못한다. Seed 사용자에게는 `agreeToReconsentVersions`만 부른다.
 - 신고와 제재: `support/ops-sanctions.ts`가 신고할 두 회원을 seed 회원의 시즌에 등록하고, 신고는 메인의 신고 창을 거치지 않고
