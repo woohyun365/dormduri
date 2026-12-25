@@ -46,16 +46,24 @@ export function inquiryKinds(restricted: boolean): readonly SupportTicketCategor
     : supportTicketCategorySchema.options.filter((kind) => kind !== 'APPEAL');
 }
 
-/** The form an address opens; a restricted member's starts with the one kind they can write. */
-export function startInquiry(address: InquiryAddress, restricted = false): InquiryValues {
+/** The form an address opens. */
+export function startInquiry(address: InquiryAddress): InquiryValues {
   const { appeal, category } = address;
   return {
-    category: restricted && address.related === null ? 'PRIVACY_REQUEST' : category,
+    category,
     appealCategory: appeal !== null && appealChoices(address).includes(appeal) ? appeal : null,
     subject: '',
     body: '',
     emailReplyConsent: false,
   };
+}
+
+/** What a restricted member writes: an appeal of its record, or the one kind they can write without one. */
+export function asRestricted(
+  values: InquiryValues,
+  { related }: Pick<InquiryAddress, 'related'>,
+): InquiryValues {
+  return related === null ? { ...values, category: 'PRIVACY_REQUEST' } : values;
 }
 
 /** The fields that block sending, in the form's order (the first one takes the focus). */

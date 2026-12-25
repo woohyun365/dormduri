@@ -91,8 +91,7 @@ export default function NewInquiryPageClient({ query }: { query: AddressQuery })
   return (
     <GatedPage page={page}>
       <InquiryFormScreen
-        // The form starts again once the session check says the member is restricted, as their kinds differ.
-        key={`${path}${restricted ? '#restricted' : ''}`}
+        key={path}
         address={address}
         initial={carried}
         unreadCount={unreadCount}

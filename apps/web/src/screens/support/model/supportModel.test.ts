@@ -11,6 +11,7 @@ import {
 } from './inquiryAddress';
 import {
   appealChoices,
+  asRestricted,
   inquiryKinds,
   mapInquiryRefusal,
   missingInquiryFields,
@@ -89,10 +90,13 @@ describe('the inquiry form', () => {
     expect(inquiryKinds(false)).toContain('SEASON');
     expect(inquiryKinds(false)).not.toContain('APPEAL');
     expect(inquiryKinds(true)).toEqual(['PRIVACY_REQUEST']);
-    expect(startInquiry({ ...none, category: 'BUG' }, true).category).toBe('PRIVACY_REQUEST');
-    expect(
-      startInquiry(readInquiryAddress(queryOf(appealPath('e3', 'SANCTION'))), true),
-    ).toMatchObject({ category: 'APPEAL', appealCategory: 'SANCTION' });
+    const about = readInquiryAddress(queryOf(appealPath('e3', 'SANCTION')));
+    const opened = startInquiry({ ...none, category: 'BUG' });
+    expect(asRestricted(opened, none).category).toBe('PRIVACY_REQUEST');
+    expect(asRestricted(startInquiry(about), about)).toMatchObject({
+      category: 'APPEAL',
+      appealCategory: 'SANCTION',
+    });
   });
 
   it("asks the kind of an appeal its address leaves out, without a report's result", () => {

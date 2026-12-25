@@ -34,6 +34,14 @@ const sessionIs = (
     ...(restriction ? { restriction } : {}),
     retry: retrySession,
   } as unknown as Session);
+/** A page whose own check has not answered, with what the page before it was told. */
+const checking = (lastRestriction?: Session['restriction']) =>
+  vi.mocked(useAuthSession).mockReturnValue({
+    status: 'loading',
+    reconsentRequired: false,
+    ...(lastRestriction ? { lastRestriction } : {}),
+    retry: retrySession,
+  } as unknown as Session);
 const suspended = { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' } as const;
 
 const FAQ = 'GET /api/support/faq';
@@ -529,6 +537,60 @@ describe("a restricted member's inquiries", () => {
     sessionIs('authenticated');
     render(follow());
     await waitFor(() => expect(load).toHaveBeenCalled());
+  });
+
+  // The page before this one knew of the restriction, so this one starts in its frame.
+  it.each([
+    ['the help center', <SupportHomePageClient key="home" mayBeSignedIn />],
+    ['the FAQ', <FaqPageClient key="faq" category={null} openId={null} mayBeSignedIn />],
+    ['the inquiries', <InquiriesPageClient key="list" />],
+    ['the form', <NewInquiryPageClient key="form" query={{ category: 'PRIVACY_REQUEST' }} />],
+    ['one inquiry', <InquiryDetailPageClient key="one" id="t1" justSent={false} />],
+  ])('stands in the restricted frame before the check answers on %s', async (_name, shown) => {
+    checking(suspended);
+    stubBff({ [FAQ]: [faqs] });
+    render(shown);
+    expectRestrictedFrame();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an appeal', { category: 'APPEAL', appeal: 'SANCTION', related: 'sanction.e1' }, 'APPEAL'],
+    ['a privacy request', { category: 'SEASON' }, 'PRIVACY_REQUEST'],
+  ])(
+    'keeps what was written, and where, when the check says they are restricted (%s)',
+    async (_name, query, category) => {
+      checking();
+      const calls = stubBff({ [CREATE]: [ok({ ticket: ticket('t1') })] });
+      const { rerender } = render(<NewInquiryPageClient query={query} />);
+      const subject = screen.getByRole('textbox', { name: '제목' });
+      const body = screen.getByRole('textbox', { name: '내용' });
+      fireEvent.change(subject, { target: { value: '적던 제목' } });
+      fireEvent.change(body, { target: { value: '적던 글' } });
+      body.focus();
+
+      sessionIs('authenticated', true, suspended);
+      rerender(<NewInquiryPageClient query={query} />);
+      expectRestrictedFrame();
+      expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('적던 제목');
+      expect(screen.getByRole('textbox', { name: '내용' })).toBe(body);
+      expect(body).toHaveValue('적던 글');
+      expect(body).toHaveFocus();
+      fireEvent.click(button(category === 'APPEAL' ? '이의 신청 보내기' : '문의 보내기'));
+      await waitFor(() => expect(calls).toHaveLength(1));
+      expect(calls[0]?.body).toMatchObject({ category, subject: '적던 제목', body: '적던 글' });
+    },
+  );
+
+  it('says nothing of a missing kind once the only one is taken for them', () => {
+    checking();
+    const { rerender } = render(<NewInquiryPageClient query={{}} />);
+    fireEvent.click(button('문의 보내기'));
+    expect(screen.getByRole('combobox', { name: '문의 분류' })).toBeInvalid();
+    sessionIs('authenticated', true, suspended);
+    rerender(<NewInquiryPageClient query={{}} />);
+    expect(screen.getByRole('combobox', { name: '문의 분류' })).toHaveTextContent('개인정보');
+    expect(screen.getByRole('combobox', { name: '문의 분류' })).not.toBeInvalid();
   });
 
   it('lists them without the notification count', async () => {
