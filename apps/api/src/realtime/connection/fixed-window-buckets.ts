@@ -5,7 +5,7 @@ type Bucket = {
 
 type StoredBucket = Bucket & { windowMs: number };
 
-/** How often expired keys are dropped. A key stays at most this long after its window ends. */
+/** The least time between two drops of ended keys. Only a read drops them, so without reads they stay. */
 const SWEEP_INTERVAL_MS = 60_000;
 
 /**

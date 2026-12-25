@@ -22,7 +22,6 @@
 - `policies/`: DB-backed target context evaluation + public target policy 조합. Concrete profile/match/chat service import 금지.
 - `repositories/`: `UserBookmark` persistence only. Target visibility나 presentation 판단 금지.
 - `presenters/`: shared contract response allowlist, empty state, list metadata.
-- `contracts/`: bookmark shared/API contract regression spec.
 - `errors/`: probing-safe user-facing error mapping.
 
 ## Hard rules
@@ -35,7 +34,8 @@
 ## Useful verification
 
 ```bash
-pnpm --dir apps/api test -- src/bookmarks/contracts/bookmark-contract.spec.ts src/bookmarks/commands/create-bookmark.command.spec.ts src/bookmarks/commands/delete-bookmark.command.spec.ts src/bookmarks/queries/bookmark-list.query.spec.ts src/bookmarks/queries/bookmark-list.cursor.spec.ts src/bookmarks/policies/bookmark-target-policy.evaluator.spec.ts src/bookmarks/repositories/bookmark.repository.spec.ts src/bookmarks/application/bookmark-lifecycle.service.spec.ts src/bookmarks/presenters/bookmark.presenter.spec.ts
+pnpm --dir packages/shared exec vitest run test/contracts/social-safety/bookmark-contract.spec.ts
+pnpm --dir apps/api test -- src/bookmarks/commands/create-bookmark.command.spec.ts src/bookmarks/commands/delete-bookmark.command.spec.ts src/bookmarks/queries/bookmark-list.query.spec.ts src/bookmarks/queries/bookmark-list.cursor.spec.ts src/bookmarks/policies/bookmark-target-policy.evaluator.spec.ts src/bookmarks/repositories/bookmark.repository.spec.ts src/bookmarks/application/bookmark-lifecycle.service.spec.ts src/bookmarks/presenters/bookmark.presenter.spec.ts
 pnpm api:typecheck
 git diff --check
 ```

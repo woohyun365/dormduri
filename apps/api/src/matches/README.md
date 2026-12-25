@@ -167,9 +167,8 @@ Architecture guards should enforce the final product shape as refactor phases la
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/architecture/module-boundary.spec.ts \
-  src/architecture/cross-domain-chat-boundary.spec.ts \
-  src/architecture/social-safety/social-safety-boundary.spec.ts \
+  test/architecture/platform/module-boundary.spec.ts \
+  test/architecture/cross-domain/chat-boundary.spec.ts \
   src/matches/application/matches.service.spec.ts \
   src/matches/matches.controller.spec.ts \
   src/matches/history/materialization/match-history-row.builder.spec.ts \
