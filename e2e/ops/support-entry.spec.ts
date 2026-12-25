@@ -36,7 +36,7 @@ test('the help center and the public address are reached before and after a logi
   await page.getByRole('link', { name: loginCopy.helpCenter, exact: true }).click();
   await expectHelpCenter(page);
 
-  await loginOnScreen(page, createOpsMember('fs10'));
+  await loginOnScreen(page, createOpsMember('help-center'));
   for (const path of [
     '/account',
     servicePaths.notifications,
