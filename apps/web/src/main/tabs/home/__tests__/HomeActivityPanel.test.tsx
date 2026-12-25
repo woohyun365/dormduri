@@ -428,7 +428,7 @@ describe('HomeActivityPanel', () => {
     expect(activityDialog).toBeInTheDocument();
     expect(activityDialog).toHaveClass('rounded-t-3xl');
     expect(
-      screen.getByText('직전 시즌의 내 요청, 대화, 매칭 결과를 요약해서 보여드려요.'),
+      screen.getByText('직전 시즌의 내 요청, 대화, 매칭 결과를 요약해서 보여 드려요.'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '확인' }));
 

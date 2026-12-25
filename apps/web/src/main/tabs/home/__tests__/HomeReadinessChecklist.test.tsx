@@ -181,7 +181,7 @@ describe('HomeReadinessChecklist', () => {
           title: '시즌 참여 신청',
           status: 'blocked',
           icon: 'lock',
-          description: '시즌 재참여가 필요한 경우 문의하기를 이용해주세요.',
+          description: '시즌 재참여가 필요한 경우 문의하기를 이용해 주세요.',
           actionLabel: undefined,
         }),
       ]),

@@ -23,8 +23,7 @@ export function ErrorScreen({ onRetry }: { readonly onRetry: () => void }) {
       <div className="flex flex-col gap-3">
         <h1 className="text-title-1 font-bold text-fg-neutral">화면을 불러오지 못했습니다</h1>
         <p className="text-body text-fg-description">
-          백오피스 API에 닿지 못했거나 응답을 읽지 못했습니다. 포트 포워딩이 열려 있는지 확인하고
-          다시 시도하세요.
+          포트 포워딩이 열려 있는지 확인하고 다시 시도하세요.
         </p>
       </div>
       <Button className="self-start" onClick={onRetry}>

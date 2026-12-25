@@ -218,7 +218,7 @@ export default function ChatTab({
             </button>
             {threads.loadMoreError ? (
               <p role="alert" className="mt-2 text-xs text-rose-700">
-                대화를 더 불러오지 못했어요. 다시 시도해주세요.
+                대화를 더 불러오지 못했어요. 다시 시도해 주세요.
               </p>
             ) : null}
           </div>
