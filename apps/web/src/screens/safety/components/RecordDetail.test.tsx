@@ -162,6 +162,22 @@ describe('MeasureDetailScreen', () => {
     },
   );
 
+  it('names no hidden text when a nickname change was taken back', () => {
+    render(
+      <MeasureDetailScreen
+        measure={ready({
+          ...measure,
+          action: 'NICKNAME_REPLACED',
+          active: false,
+          closure: 'RESTORED',
+        })}
+        unreadCount={0}
+      />,
+    );
+    expect(screen.getByText('운영팀이 이 조치를 취소했어요.')).toBeVisible();
+    expect(screen.queryByText(/가린 글/u)).toBeNull();
+  });
+
   it('shows the appeal written with its state', () => {
     render(
       <MeasureDetailScreen

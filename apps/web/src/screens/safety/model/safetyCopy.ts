@@ -6,6 +6,7 @@ import type {
   ReportTargetType,
 } from '@repo/safety-contract';
 import { loadCopy } from '../../ui/model/loadCopy';
+import type { MeasureClosure } from './safetyRows';
 
 // The safety pages' words: the record of reports and measures (/account/records) and the block list
 // (/account/blocks). The record answers "what did I report and what came of it" and "why was I limited"; the block
@@ -157,7 +158,14 @@ export const measureLabels: Record<EnforcementActionType, string> = {
   SUSPENSION: '이용 정지',
   PERMANENT_BAN: '영구 이용 정지',
   CONTENT_HIDDEN: '글 가림',
+  NICKNAME_REPLACED: '닉네임 변경',
 };
+
+/** What the operators did to a measure they took back. A replaced nickname hid no text, so its line names none. */
+export const closureLine = (action: EnforcementActionType, closure: MeasureClosure) =>
+  measureDetailCopy.closures[
+    action === 'NICKNAME_REPLACED' && closure === 'RESTORED' ? 'REVOKED' : closure
+  ];
 
 export const measureReasonLabels: Record<EnforcementReasonCategory, string> = {
   ...reportReasonLabels,
