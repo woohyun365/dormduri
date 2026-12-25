@@ -7,7 +7,7 @@ import { redirect } from 'next/navigation';
 import { resolveAuthCookieNames } from '@/config/auth-cookie.config';
 import { readConfiguredUpstreamJson } from '@/app/api/_bff/server-read';
 import { readServerSessionFromRequest } from '@/auth/server';
-import { reconsentPathFor } from '@/screens/auth';
+import { reconsentPathFor, RESTRICTED_PATH } from '@/screens/auth';
 
 export type MainLayoutBootstrap =
   | { status: 'ready'; viewerId: string; dashboard: HomeDashboardResponse }
@@ -26,12 +26,17 @@ export async function readMainLayoutBootstrapFromRequest(input: {
   signal?: AbortSignal;
   timeoutMs?: number;
 }): Promise<
-  MainLayoutBootstrap | { status: 'unauthenticated' } | { status: 'reconsent-required' }
+  | MainLayoutBootstrap
+  | { status: 'unauthenticated' }
+  | { status: 'restricted' }
+  | { status: 'reconsent-required' }
 > {
   const session = await readServerSessionFromRequest(input);
   if (session.status === 'unauthenticated') return session;
   if (session.status === 'recovery-required') return { status: 'session-recovery-required' };
   if (session.status === 'unavailable') return { status: 'session-unavailable' };
+  // A suspended or banned member reaches Main in no case (AU-R164), so the restriction is read before the reconsent.
+  if (session.restriction) return { status: 'restricted' };
   // A session that waits for reconsent reaches only the reconsent screen (AU-R156); the dashboard would refuse it.
   if (session.reconsentRequired) return { status: 'reconsent-required' };
 
@@ -63,6 +68,7 @@ export async function readMainLayoutBootstrap(): Promise<MainLayoutBootstrap> {
   const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
   const bootstrap = await readMainLayoutBootstrapFromRequest({ cookieStore, requestHeaders });
   if (bootstrap.status === 'unauthenticated') redirect('/login');
+  if (bootstrap.status === 'restricted') redirect(RESTRICTED_PATH as Route);
   if (bootstrap.status === 'reconsent-required') redirect(RECONSENT_FROM_MAIN);
   return bootstrap;
 }

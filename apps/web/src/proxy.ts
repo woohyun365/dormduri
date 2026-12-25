@@ -25,6 +25,7 @@ const PROTECTED_PREFIXES = [
   '/me',
   '/notifications',
   '/reconsent',
+  '/restricted',
   '/settings',
   '/support/inquiries',
 ] as const;
@@ -126,6 +127,7 @@ export const config = {
     '/me/:path*',
     '/notifications/:path*',
     '/reconsent/:path*',
+    '/restricted/:path*',
     '/settings/:path*',
     '/support/inquiries/:path*',
   ],

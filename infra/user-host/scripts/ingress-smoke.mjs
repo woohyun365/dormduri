@@ -169,6 +169,13 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     expect: loginRedirect(path),
     stubOnly: true,
   })),
+  // 정지된 회원의 안내와 탈퇴 요청. 복구 이메일처럼 표시를 늘리지 않으려고 stub에서만 본다(직전 쌍의 ingress는 '찾을 수 없음').
+  ...['/restricted', '/restricted/withdrawal'].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: loginRedirect(path),
+    stubOnly: true,
+  })),
   // 이메일 찾기. 로그인 없이 열린다. 직전 쌍의 ingress에는 없던 경로라 위 넷과 같은 표시를 붙인다.
   { mode: 'serving', path: '/find-email', expect: web(), previousNotFound: true },
   // 설정·내 정보·알림함·공지. 직전 쌍의 ingress는 이 경로를 아직 '준비 중'으로 닫았으므로(PREVIOUS_COMING_SOON_SEGMENTS), 직전 쌍이
@@ -379,6 +386,7 @@ export const INGRESS_SMOKE_CASES = Object.freeze([
     '/account/x',
     '/account/blocks/x',
     '/account/records/x',
+    '/restricted/x',
     '/abc',
     '/loginx',
     '/privacy/x',
@@ -1181,7 +1189,7 @@ async function apiRouteChecks({ names, directories }) {
   );
   await Promise.race([firstAnswer, keptClosed]);
   docker(['exec', names.ingress, 'nginx', '-s', 'reload']);
-  // nginx keeps the idle connection for 5 seconds after the reload (keepalive_min_timeout).
+  // nginx keeps the connection for 5 seconds from when it goes idle, also across a reload (keepalive_min_timeout).
   await sleep(2000);
   kept.stdin.on('error', () => undefined);
   kept.stdin.end('ask\n');

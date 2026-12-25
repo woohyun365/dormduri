@@ -6,12 +6,14 @@ import emailConfig from '../../platform/mail/email.config.js';
 import { selectMailProvider } from '../../platform/mail/mail-provider.js';
 import { NotificationsService } from '../application/notifications.service.js';
 import { CHAT_THREAD_NOTIFICATION_WRITER } from '../application/ports/chat-thread-notification-writer.port.js';
+import { NOTIFICATION_ENFORCEMENT_MAILS } from '../application/ports/notification-enforcement-mail.port.js';
 import { NOTIFICATION_MAIL_CHOICES } from '../application/ports/notification-mail-choice.port.js';
 import { NOTIFICATION_REALTIME_PUBLISHER } from '../application/ports/notification-realtime-publisher.port.js';
 import { NOTIFICATION_SUBJECT_READERS } from '../application/ports/notification-subject-reader.port.js';
 import { NOTIFICATION_WRITER } from '../application/ports/notification-writer.port.js';
 import { CreateChatThreadNotificationCommand } from '../commands/create-chat-thread-notification.command.js';
 import { CreateNotificationCommand } from '../commands/create-notification.command.js';
+import { NotificationEnforcementMails } from '../mail/notification-enforcement-mails.js';
 import { NotificationMailChoices } from '../mail/notification-mail-choices.js';
 import { NotificationMailDispatcherService } from '../mail/notification-mail-dispatcher.service.js';
 import {
@@ -69,6 +71,11 @@ export const NOTIFICATIONS_MAIL_PROVIDERS: Provider[] = [
   {
     provide: NOTIFICATION_MAIL_CHOICES,
     useExisting: NotificationMailChoices,
+  },
+  NotificationEnforcementMails,
+  {
+    provide: NOTIFICATION_ENFORCEMENT_MAILS,
+    useExisting: NotificationEnforcementMails,
   },
   StubNotificationMailSender,
   SesNotificationMailSender,

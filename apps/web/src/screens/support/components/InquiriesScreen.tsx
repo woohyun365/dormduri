@@ -9,7 +9,7 @@ import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
+import { ActivityPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiriesCopy, supportCopy } from '../model/supportCopy';
 import type { InquiryPage } from '../model/supportRows';
 import { InquiryRows } from './InquiryRows';
@@ -23,6 +23,7 @@ export type MoreRead = 'idle' | 'pending' | 'failed';
 export function InquiriesScreen({
   inquiries,
   unreadCount,
+  restricted,
   more = 'idle',
   onMore,
   onRetry,
@@ -30,6 +31,8 @@ export function InquiriesScreen({
 }: {
   inquiries: LoadState<InquiryPage>;
   unreadCount: number;
+  /** The bar of a suspended or banned member, who writes only from the restriction's page. */
+  restricted?: RestrictedBar;
   more?: MoreRead;
   onMore?: () => void;
   onRetry?: () => void;
@@ -38,7 +41,7 @@ export function InquiriesScreen({
   return (
     <ActivityPage
       current="support"
-      viewer={{ signedIn: true, unreadCount }}
+      viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
       back={{ href: servicePaths.support, label: inquiriesCopy.back }}
       palette={palette}

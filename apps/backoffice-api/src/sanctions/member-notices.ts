@@ -116,7 +116,7 @@ export async function notifyMembers(
 
 /** How a command on a member reaches the user API instances of this database. */
 export interface MemberSignals {
-  /** Closes the open connections of a member who may no longer sign in. */
+  /** Closes the open connections of a member whose account is now restricted. */
   readonly sessionEnd: SessionEndSignal;
   /** Where the notification dispatchers listen. */
   readonly outboxChannel: string;

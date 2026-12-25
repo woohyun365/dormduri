@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { filterForwardHeaderRecord, normalizeForwardedClientIp } from './security';
+import {
+  buildUpstreamForwardHeaders,
+  filterForwardHeaderRecord,
+  normalizeForwardedClientIp,
+} from './security';
 
 describe('BFF single forwarded client IP', () => {
   it.each([
@@ -64,5 +68,15 @@ describe('BFF single forwarded client IP', () => {
       'user-agent': 'vitest',
       'Content-Type': 'application/json',
     });
+  });
+});
+
+// AU-R164: the API gives a suspended or banned member a restricted session only to a Web that says it takes one.
+describe('the restricted session header', () => {
+  it('goes with every upstream request', () => {
+    expect(buildUpstreamForwardHeaders({})).toEqual({ 'X-Auth-Restricted-Session': '1' });
+    expect(
+      buildUpstreamForwardHeaders({ 'user-agent': 'vitest', 'X-Auth-Restricted-Session': '0' }),
+    ).toEqual({ 'user-agent': 'vitest', 'X-Auth-Restricted-Session': '1' });
   });
 });
