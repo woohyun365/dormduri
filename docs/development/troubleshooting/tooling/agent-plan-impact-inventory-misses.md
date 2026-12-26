@@ -110,6 +110,11 @@ Spec 디렉터리 형식은 `scripts/agents/common/plan-impact.mjs`의 `readSpec
   revision을, 지금 파일이면 `-`를 적습니다. `-`로 적은 파일은 이번에 훑는 파일(tracked 파일이나 `ignored`로 고른 파일)이어야
   합니다. 이 표를 두면 pattern마다 한 줄 이상이 필요하고, 양성 대조가 맞은 pattern은 지금 tree에서 0건이어도 실패가 아닙니다.
 - `blockFiles.extensions`: 점을 뺀 확장자 문자열(`mjs`, `md`)입니다. 점을 붙인 값(`.mjs`)은 어떤 파일과도 맞지 않으므로 받지 않습니다.
+- `universe`·`importTargets`·`linkTargets`·`blockFiles.extensions`·`blockFiles.names`는 값마다 이번에 훑는 파일을 하나 이상 골라야
+  합니다. 하나도 고르지 못한 값은 0건과 구별되지 않으므로 그 field와 값을 적고 받지 않습니다. HEAD의 이력에만 있던 파일을 고르는
+  값은 지운 파일을 찾는 spec이므로 통과하고, `notice` 줄과 `summary.json`의 `notices`로 알립니다. `importTargets`는 import가 적는
+  경로라서 `.js`·`.jsx`·`.mjs`·`.cjs`는 같은 이름의 TypeScript 파일을, 확장자 없는 값은 그 이름의 module이나 `index` 파일을 고른
+  것으로도 봅니다.
 - `--compare <judgments.tsv>`: 앞 실행이 남긴 판정 표와 이번 결과를 대조합니다. 줄·pattern·판정 근거·판정이 하나라도 다르면 다른
   행을 적고 실패합니다. 기록 표가 있는 디렉터리는 `--out`으로 줄 수 없습니다.
 - 줄 번호에 묶인 입력(분류 행 `rows/`, 추가 행 `additional/`, `overrides.tsv`, `contract-targets.tsv`의 줄 selector,
@@ -149,7 +154,7 @@ Spec 디렉터리 형식은 `scripts/agents/common/plan-impact.mjs`의 `readSpec
 
 사용법 오류와 읽을 수 없는 입력(JSON 오류, class 목록 불일치, `1 ≤ N ≤ M`이 아닌 줄 범위, 쉼표 목록을 쓴 계약 selector, 점이 붙은 확장자, 모르는
 key나 저장소 하위 디렉터리 경로가 아니거나 link를 거치는 root를 쓴 `ignored`, 훑을 파일을 하나도 고르지 못한 `ignored` root나
-`include` glob, 읽을 수 없는 추적 밖 파일, 판정 표가 아닌 `--compare` 파일)은 exit 2이며 출력 파일을 쓰지
+`include` glob과 위 선택 값, 읽을 수 없는 추적 밖 파일, 판정 표가 아닌 `--compare` 파일)은 exit 2이며 출력 파일을 쓰지
 않습니다. `impact.json`의 `classes`·`passiveClasses`·`otherOwnerClasses`는 필수입니다. `passiveClasses`는 `classes` 안,
 `otherOwnerClasses`는 `passiveClasses` 안, 선택 항목 `blockClasses`는 passive가 아닌 class 안에 있어야 합니다.
 

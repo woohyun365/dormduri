@@ -278,6 +278,154 @@ test('public values, times, hashes, UUIDs and the Prisma baseline name stay as t
   for (const line of KEPT) assert.equal(maskText(line), line, line);
 });
 
+// Route 53 IDs are made up here in the documented shape: at most 32 upper-case letters and digits (the `HostedZoneId`
+// pattern `^[A-Z0-9]{1,32}$` of AWS::Route53::DNSSEC and the `Id` length of the API's HostedZone and ChangeInfo types).
+const ZONE = 'Z0EXAMPLE0ZONE01';
+const CHANGE = 'C0EXAMPLE0CHANGE';
+const zoneMask = '[masked:hosted-zone-id]';
+const changeMask = '[masked:change-id]';
+
+test('a Route 53 hosted zone ID is masked in a /hostedzone/ path (14i goal 5)', async () => {
+  const { maskText } = await load();
+  for (const [input, expected] of [
+    [`    "Id": "/hostedzone/${ZONE}",`, `    "Id": "/hostedzone/${zoneMask}",`],
+    [`<Id>/hostedzone/${ZONE}</Id>`, `<Id>/hostedzone/${zoneMask}</Id>`],
+    [
+      `POST https://route53.amazonaws.com/2013-04-01/hostedzone/${ZONE}/rrset HTTP/1.1`,
+      `POST https://route53.amazonaws.com/2013-04-01/hostedzone/${zoneMask}/rrset HTTP/1.1`,
+    ],
+    [`zone /hostedzone/${ZONE}.`, `zone /hostedzone/${zoneMask}.`],
+    // A key before the path adds nothing: the path is the context.
+    [`"HostedZoneId": "/hostedzone/${ZONE}"`, `"HostedZoneId": "/hostedzone/${zoneMask}"`],
+    // The documented pattern names no first letter, and 32 characters is the longest ID.
+    ['/hostedzone/0EXAMPLE', `/hostedzone/${zoneMask}`],
+    [`/hostedzone/${'Z'.repeat(32)}`, `/hostedzone/${zoneMask}`],
+  ])
+    assert.equal(maskText(input), expected, input);
+});
+
+test('a Route 53 change ID is masked in a /change/ path (14i goal 5)', async () => {
+  const { maskText } = await load();
+  for (const [input, expected] of [
+    [`        "Id": "/change/${CHANGE}",`, `        "Id": "/change/${changeMask}",`],
+    [`--id /change/${CHANGE} --query Status`, `--id /change/${changeMask} --query Status`],
+    [
+      `GET https://route53.amazonaws.com/2013-04-01/change/${CHANGE} HTTP/1.1`,
+      `GET https://route53.amazonaws.com/2013-04-01/change/${changeMask} HTTP/1.1`,
+    ],
+    [`waiting for /change/${CHANGE}.`, `waiting for /change/${changeMask}.`],
+    ['/change/0EXAMPLE', `/change/${changeMask}`],
+    [`/change/${'C'.repeat(32)}`, `/change/${changeMask}`],
+  ])
+    assert.equal(maskText(input), expected, input);
+});
+
+test('a Route 53 hosted zone ID is masked after a hosted zone id key in any notation (14i goal 5)', async () => {
+  const { maskText } = await load();
+  for (const key of [
+    // CLI flags, JSON, YAML, env and an AWS CLI table cell.
+    '--hosted-zone-id ',
+    '--hosted-zone-id=',
+    '"HostedZoneId": "',
+    '"hostedZoneId":"',
+    'HostedZoneId: ',
+    'hosted_zone_id = "',
+    'HOSTED_ZONE_ID=',
+    '|  HostedZoneId  |  ',
+    '{\\"hostedZoneId\\":\\"',
+    // Any words before or after the key words.
+    '"CanonicalHostedZoneId": "',
+    'PROD_HOSTED_ZONE_ID=',
+    'HOSTED_ZONE_ID_PROD=',
+    'route53.hosted.zone.id=',
+    // Spaced keys, also with a part of the words joined.
+    'Hosted zone ID: ',
+    'Hosted Zone Id ',
+    'HostedZone ID: ',
+    'hosted zone_id: ',
+    // A word of a sentence after the key does not take the key of the value behind it.
+    'no hosted zone id in hostedZoneId=',
+    'bad hosted zone id hostedZoneId=',
+    'bad hosted zone id HOSTED_ZONE_ID=',
+  ])
+    for (const end of ['', '"', ' |', ', next', '.'])
+      assert.equal(maskText(key + ZONE + end), key + zoneMask + end, key + end);
+});
+
+test('a string outside the Route 53 contexts or shapes stays as it is (14i goal 5)', async () => {
+  const { maskText } = await load();
+  for (const line of [
+    // No context: the shape alone is a common one.
+    ZONE,
+    CHANGE,
+    `zone ${ZONE} is ready after change ${CHANGE}`,
+    `"Id": "${ZONE}"`,
+    `ZONE_ID=${ZONE}`,
+    `hosted zone ${ZONE}`,
+    // A path that ends in no ID, or in a run longer than an ID.
+    'PUT /account/change/password',
+    '/change/2026-12-26-notes',
+    '/change/1234',
+    '/change/ABC-123',
+    '/change/ABC_123',
+    'docs/change/README.md',
+    `/change/${'C'.repeat(33)}`,
+    `/hostedzone/${'Z'.repeat(33)}`,
+    '/hostedzone/example.com',
+    'GET /2013-04-01/hostedzone/ Id',
+    // A key with no ID after it.
+    'the hosted zone id is missing',
+    'Hosted zone ID: pending',
+    `HOSTED_ZONE_ID=${'Z'.repeat(33)}`,
+    'HostedZoneCount: 12',
+    // Name servers are public.
+    'ns-2048.awsdns-64.com, ns-2049.awsdns-65.net',
+  ])
+    assert.equal(maskText(line), line, line);
+  assert.equal(
+    maskText('AWS_ACCOUNT_ID=111122223333 on ns-2048.awsdns-64.com'),
+    'AWS_ACCOUNT_ID=[masked:account-id] on ns-2048.awsdns-64.com',
+  );
+});
+
+test('a long hosted zone key, blank run or path is masked within a time limit (14i goal 5)', async () => {
+  await load();
+  // Each is read once, as the same runs of the account rules are.
+  const blank = ' '.repeat(262_144);
+  const kept = [
+    'hosted_zone_'.repeat(21_845),
+    `hostedZoneId${blank}x`,
+    `/hostedzone/${'Z'.repeat(262_144)}`,
+    `/change/${'1'.repeat(262_144)}`,
+  ].join(' ');
+  const result = spawnSync(process.execPath, [MODULE], {
+    cwd: root,
+    input: `${kept} HOSTED_ZONE_ID=${ZONE}\n`,
+    encoding: 'utf8',
+    timeout: 10_000,
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  assert.equal(result.signal, null, 'the mask ends within 10 s');
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(
+    result.stdout === `${kept} HOSTED_ZONE_ID=${zoneMask}\n`,
+    'only the last value is masked',
+  );
+});
+
+test('the mask bullet names the Route 53 contexts the tool masks (14i goal 5)', async () => {
+  await load();
+  const bullet = readFileSync(
+    join(root, 'docs/development/agent-workflows/agent-execution-contract.md'),
+    'utf8',
+  )
+    .split('\n- ')
+    .find((item) => item.startsWith('Agent가 실행한 cloud·SaaS CLI의 출력은'));
+  assert.ok(bullet, 'mask bullet');
+  for (const context of ['`/hostedzone/`', '`/change/`', '`hosted zone id`'])
+    assert.ok(bullet.includes(context), `the bullet names the context ${context}`);
+});
+
 // What `aws sts get-caller-identity` and a refused call print, between lines a tool run also prints.
 const SAMPLE_LOG = [
   '$ aws sts get-caller-identity 2>&1',

@@ -19,6 +19,8 @@ export const SUMMARY_SCHEMA = 'review-evidence-summary/v1';
 // Who runs a check the runner left out: the CI of the pushed commit, a run after the review (before merge), the writer
 // who merged, after the merge (what only the merged branch shows), or nobody.
 export const GAP_RECEIVERS = ['ci', 'post-run', 'post-merge', 'none'];
+// The fields two rows are compared by. A `ci` row may also carry `targets`, the CI plan targets that run its check, which
+// runner-log-check compares with the CI target list (evidence-selector ci-targets).
 export const GAP_FIELDS = ['check', 'reason', 'receiver'];
 export const GAP_REASON_MISSING = 'runner-gap-reason-missing';
 // A summary lists this many failed tests per output at most; the counts stay whole.
@@ -27,6 +29,12 @@ const FIRST_LINE_LIMIT = 300;
 
 const digestOf = (bytes) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 const text = (value) => typeof value === 'string' && value.trim() !== '';
+const CI_TARGET = /^[^\s:]+:\S+$/u;
+// A list of at least one CI plan target name.
+export const isCiTargets = (value) =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every((name) => typeof name === 'string' && CI_TARGET.test(name));
 
 // The runner's evidence gaps: each names the check, why it was left out and who runs it instead. A row without a reason
 // is refused, so a gap is never an unexplained omission.
@@ -40,8 +48,13 @@ export function runnerGapIssues(gaps) {
       continue;
     }
     const keys = Object.keys(gap).sort();
-    if (keys.some((key) => !GAP_FIELDS.includes(key)))
+    const targeted = gap.receiver === 'ci' && gap.targets !== undefined;
+    if (keys.some((key) => !GAP_FIELDS.includes(key) && !(targeted && key === 'targets')))
       issues.push(`gaps[${index}] fields are ${GAP_FIELDS.join(', ')}`);
+    if (targeted && !isCiTargets(gap.targets))
+      issues.push(
+        `gaps[${index}].targets is a list of at least one CI plan target, each \`<project>:<target>\``,
+      );
     if (!text(gap.check)) issues.push(`gaps[${index}].check text`);
     if (!text(gap.reason))
       issues.push(
@@ -435,7 +448,12 @@ export function evidenceSummary(root, { evidence, basis, name }) {
       exitNotZero: records.filter((record) => record.exit !== 0).length,
     },
     records,
-    gaps: (evidence.gaps ?? []).map(({ check, reason, receiver }) => ({ check, reason, receiver })),
+    gaps: (evidence.gaps ?? []).map(({ check, reason, receiver, targets }) => ({
+      check,
+      reason,
+      receiver,
+      ...(targets === undefined ? {} : { targets }),
+    })),
     coverage: changedLineCoverage(root, {
       basis,
       coverageDirs: [

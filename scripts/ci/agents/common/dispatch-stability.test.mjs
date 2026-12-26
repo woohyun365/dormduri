@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   existsSync,
@@ -231,4 +231,27 @@ test('a missing option, board or repository is an input error (exit 2) (R8b-2)',
     const [code] = await once(child, 'close');
     assert.equal(code, 2, JSON.stringify(args));
   }
+});
+
+// OSS-RL P12 R12-4: the usage is printed on request, without the options a run needs.
+test('-h and --help print the usage and end with exit 0 (OSS-RL P12 R12-4)', () => {
+  const root = resolve(import.meta.dirname, '../../../..');
+  const run = (...args) =>
+    spawnSync(
+      process.execPath,
+      [join(root, 'scripts/htyc.mjs'), 'common:dispatch-stability', ...args],
+      {
+        cwd: tmpdir(),
+        encoding: 'utf8',
+      },
+    );
+  for (const flag of ['-h', '--help']) {
+    const { status, stdout, stderr } = run(flag);
+    assert.equal(status, 0, `R12-4: ${flag}: ${stderr}`);
+    assert.match(stdout, /^usage: dispatch-stability --/u, `R12-4: ${flag} on stdout`);
+    assert.equal(stderr, '');
+  }
+  const unknown = run('--helq');
+  assert.equal(unknown.status, 2, unknown.stdout);
+  assert.equal(unknown.stdout, '');
 });

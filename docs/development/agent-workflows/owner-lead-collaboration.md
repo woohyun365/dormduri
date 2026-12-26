@@ -54,7 +54,10 @@ architecture owner의 [결정 기록](../../architecture/decisions/README.md)입
 policy/architecture/PR/Issue owner에 연결하고, 미래 관찰은 [lifecycle](./development-lifecycle.md)에 맡깁니다.
 
 - 대안에 적는 phase·시점·범위 같은 전제는 묻기 전에 원천 계획·문서의 해당 문장으로 확인합니다. 화면·code가 지금 어떻게
-  동작하는지 같은 동작 사실은 source나 같은 작업의 측정 기록으로 확인합니다.
+  동작하는지 같은 동작 사실은 source나 같은 작업의 측정 기록으로 확인합니다. Workflow·권한 경계를 바꾸는 대안은 OIDC trust와
+  environment 참조 관계를 원문과 대조합니다.
+- 이미 물은 대안의 설명이 틀렸음을 알면 고른 답이 그대로여도 틀린 문장과 맞는 사실을 Owner에게 알리고, 답이 달라질 수 있으면 다시
+  묻습니다.
 - Owner가 고른 대안의 설명 문구는 그 결정을 옮기는 계획·문서 문장의 계약입니다. 옮길 때 강도·범위를 약하게 하는 예외를 더하지
   않고, 바꿔야 하면 다시 묻습니다.
 - 독립 리뷰 회차 사이에 받은 Owner 답은 다음 회차 리뷰를 등록하기 전에 계획 증거 위치에 질문·답·고른 대안 문구를 원문 그대로

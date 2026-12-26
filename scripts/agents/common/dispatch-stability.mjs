@@ -11,7 +11,7 @@
 // Rules and usage: docs/development/agent-workflows/adapters/claude-same-host-review.md
 //
 // Usage: node scripts/agents/common/dispatch-stability.mjs --board <file> --checkout <name> --out <file>
-//          [--seconds <n, default 90>] [--root <repo>]
+//          [--seconds <n, default 90>] [--root <repo>]   (-h, --help: the usage, exit 0)
 // Writes the readings and the reasons to --out as JSON and one summary line to stdout. It stops at the first difference; one
 // undone between two readings is not seen.
 // Exit 0 = stable, 1 = not stable (`writer-active`, `head-changed`, `branch-changed`, `status-changed`), 2 = input error
@@ -138,11 +138,13 @@ function parseOptions(argv) {
         out: { type: 'string' },
         seconds: { type: 'string' },
         root: { type: 'string' },
+        help: { type: 'boolean', short: 'h' },
       },
     }));
   } catch (error) {
     throw new InputError(`${error.message}\n${USAGE}`);
   }
+  if (values.help) return values;
   if (!values.board || !values.checkout || !values.out) throw new InputError(USAGE);
   if (!CHECKOUT.test(values.checkout))
     throw new InputError('--checkout is a board checkout name: lowercase letters, digits and -');
@@ -158,6 +160,10 @@ export async function main(
 ) {
   try {
     const options = parseOptions(argv);
+    if (options.help) {
+      log(USAGE);
+      return 0;
+    }
     const root = gitText(resolve(cwd, options.root ?? '.'), ['rev-parse', '--show-toplevel']);
     const boardPath = resolve(cwd, options.board);
     const out = resolve(cwd, options.out);

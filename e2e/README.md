@@ -40,6 +40,7 @@ mail dispatcher가 새 code를 활성화하고 앞 code를 끝내는 수락 기�
 회원과 운영자가 함께 나오는 운영 기능의 여정은 `ops/`에 둔다. 게시 journey 뒤에 세 project로 돈다. `ops-setup`
 (`ops/operators.setup.ts`)이 백오피스 역할마다 운영자를 하나씩 만들고, `ops-journey-chromium`이 `ops/*.spec.ts`를 desktop에서 돌린다.
 모든 회원의 도착 화면에 창을 띄우는 `notices.spec.ts`는 그 뒤 `ops-notices-chromium`이 돌린다. 두 여정 project는 통과한 여정의 영상과 trace도 남긴다.
+Spec은 파일 이름 차례로 돈다. `support-faq.spec.ts`는 실시간 접속을 만들지 않고 오래 걸려, 접속이 한때에 몰리지 않게 공지 여정 바로 앞에 오는 이름이다.
 
 | spec                              | 흐름                                                                                                                                                                                                                                                                                  |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -47,17 +48,23 @@ mail dispatcher가 새 code를 활성화하고 앞 code를 끝내는 수락 기�
 | `ops/operator-login.spec.ts`      | 역할이 다른 seed 운영자 둘이 비밀번호와 passkey로 백오피스에 로그인하고, 하나는 새 browser에서 다시 로그인                                                                                                                                                                            |
 | `ops/member-support.spec.ts`      | 회원이 사용자 Web에서 겪은 일을 문의 담당 운영자가 백오피스에서 보고 조치함: 학교 메일·닉네임으로 찾기와 조회 감사, 재설정 code의 요청·메일 결과·제한(code와 주소는 안 보임), 틀린 비밀번호로 잠긴 로그인과 남은 시간, 모든 접속 끝내기 뒤 두 기기가 로그인 화면으로 가고 다시 로그인 |
 | `ops/inquiry.spec.ts`             | 회원이 문의를 쓰고 운영자가 답하면 열어 둔 알림함이 새로 고침 없이 답변 알림을 보이고, 눌러 답변을 읽으면 안 읽은 수가 줄며, 연결이 끊긴 동안의 둘째 답변도 다시 연결된 뒤 보임                                                                                                       |
+| `ops/report-and-appeal.spec.ts`   | 회원의 신고를 운영자가 경고로 결정하면 두 회원이 저마다 자기 알림에서 결과를 봄. 신고인에게는 조치 이름이, 경고받은 회원에게는 신고인과 신고 글이 보이지 않음. 경고받은 회원의 이의를 운영자가 유지로 끝내면 알림을 눌러 결정과 답변을 읽음                                           |
+| `ops/restricted-member.spec.ts`   | 정지된 회원은 메인·알림함·설정으로 들어가도 정지 안내로 오고, 이의가 받아들여지면 다시 로그인하지 않고 메인을 씀. 탈퇴 요청은 그 회원이 낸 문의로만 운영자가 실행함. 메일로 온 영구정지 이의의 결과도 회원 화면에 보임                                                                |
 | `ops/support-entry.spec.ts`       | 로그인 전후 주요 화면에서 고객센터와 공개 연락처로 감                                                                                                                                                                                                                                 |
-| `ops/faq.spec.ts`                 | 운영자가 올리고 고친 FAQ의 답이 고객센터와 랜딩에 보임                                                                                                                                                                                                                                |
+| `ops/support-faq.spec.ts`         | 운영자가 올리고 고친 FAQ의 답이 고객센터와 랜딩에 보임                                                                                                                                                                                                                                |
 | `ops/notices.spec.ts`             | 운영자가 passkey 재인증 뒤 게시한 중요 공지가 도착 화면에 창으로 뜨고 닫는 방법마다 정한 대로 기억되며, 점검 예고가 띠·상세·목록에 시각과 함께 보이고, 내리면 사라짐                                                                                                                  |
 
 - 운영자: 게시 journey의 자기 승인은 승인자가 한 명일 때만 되므로 운영자는 그 뒤에 만든다. `ops-setup`은 run schema의 활성 운영자를
   비활성으로 바꾸고, 운영 명령 `bootstrap-owner`로 새 등록 code를 받아 백오피스 e2e의 `createOperators`를 부른다. 이메일이 유일해야 해서
   retry하지 않는다. 만든 운영자는 run의 임시 디렉터리에 파일(0600)로 넘기고 global setup의 teardown이 지운다.
 - 로그인: `loginOperator`(`support/ops-operators.ts`)가 page마다 새 virtual authenticator에 그 운영자의 passkey를 넣는다. counter는 DB에 저장된
-  값으로 시작한다(더 낮으면 복제된 passkey로 보고 거절된다).
+  값으로 시작한다(더 낮으면 복제된 passkey로 보고 거절된다). 백오피스가 로그인을 잠시 받지 않는다고 답하면 기다렸다 다시 하고, 다른
+  이유의 거절은 그대로 실패한다.
 - 회원: `createOpsMember`(`support/ops-members.ts`)가 지금 재동의를 묻는 판에 동의한 회원을 만든다. 게시 journey가 남긴 이용약관 판 때문에
   동의 기록이 없는 회원은 로그인하면 재동의 화면으로 가고 ticket도 받지 못한다. Seed 사용자에게는 `agreeToReconsentVersions`만 부른다.
+- 신고와 제재: `support/ops-sanctions.ts`가 신고할 두 회원을 seed 회원의 시즌에 등록하고, 신고는 메인의 신고 창을 거치지 않고
+  회원 page 안의 BFF 요청으로 만든다. 정지와 영구정지는 DB에 쓰지 않고 운영자 화면의 조치로 만들어, 조치 고지와 제한된 session이 운영과
+  같은 길로 생긴다.
 - 녹화: `support/ops-recording.ts`의 `test`를 쓰고 사람마다 `openRecordedContext(이름)`으로 context를 연다. Playwright의 `video` 설정은 `page`
   fixture의 context만 녹화한다. 영상은 `<이름>-<page 순서>.webm`이다.
 

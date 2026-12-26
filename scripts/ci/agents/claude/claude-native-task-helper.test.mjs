@@ -5834,6 +5834,40 @@ test('review-run gives the reviewer a new staged plan, which has no original to 
   }
 });
 
+// OSS-RL P12 R12-6: a revised P3 plan has no scope diff, so a reviewer whose subject paths leave it out never reads it.
+test('review-run warns of a revised P3 plan the subject paths leave out (OSS-RL P12 R12-6)', (t) => {
+  const { r, run } = stagingFixture(t, { fresh: true });
+  const table = (a, b) => `${PLANS}/a.md=${a},${PLANS}/b.md=${b},${PLANS}/c.md=P3`;
+  const named = (warnings = []) =>
+    warnings
+      .filter((warning) => warning.startsWith('plan-revised-not-read: '))
+      .map((warning) => warning.split(' ')[1].replace(/:$/u, ''));
+  for (const [name, grade, paths, expected] of [
+    ['single', 'P3', [], [STAGED('a'), STAGED('b')]],
+    ['table', table('P2', 'P3'), [], [STAGED('b')]],
+    ['file', table('P2', 'P3'), [STAGED('b')], []],
+    ['directory', 'P3', [`${PLAN_STAGE}/plan-drafts/${PLANS}`], []],
+    // A P2 plan is read by its scope diff and a new plan as a whole.
+    ['p2', table('P2', 'P2'), [], []],
+  ]) {
+    const subject = { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', ...paths] };
+    const checkedOut = `${RUN_DIR}/r1-${name}-budget`;
+    const checked = run(1, [...gradeArgs(grade), '--budget-check'], subject, checkedOut);
+    assert.equal(checked.result.status, 0, checked.result.stdout);
+    assert.deepEqual(named(budgetOf(r, checkedOut).warnings), expected, `R12-6: ${name} budget`);
+    assert.equal(
+      oneLine(checked.result)[0].includes('plan-revised-not-read'),
+      expected.length > 0,
+      `R12-6: ${name} budget line`,
+    );
+    const { result, record } = run(1, gradeArgs(grade), subject, `${RUN_DIR}/r1-${name}`);
+    assert.equal(result.status, 0, `R12-6: the review registers: ${result.stdout}`);
+    assert.deepEqual(named(record.warnings), expected, `R12-6: ${name}`);
+    const spec = JSON.parse(readFileSync(join(r.root, record.reviewers[0].specFile), 'utf8'));
+    assert.ok(!spec.prompt.includes('plan-revised-not-read'), name);
+  }
+});
+
 // OSS-RL P8 8c, registry S230: a plan unit's work/ copied into the view or the baseline can hold an empty Markdown file,
 // which plan-reference-check does not read.
 test('a failed plan check says in the review-run line why it could not run (S230)', (t) => {
@@ -7121,13 +7155,21 @@ test('a review takes requirement sources into the packet requirement sources and
   }
 });
 
-// A Parent reviewer dispatched with `tools(review, root)` in its child transcript; `guard` calls the review-read hook as
+// A Parent reviewer dispatched with `tools(review, root)` in its child transcript, over sample.txt and the ignored files
+// `inputs`; `guard` calls the review-read hook as
 // the frontmatter hook would during the run and `complete` records the completion and returns the settle observation.
-function reviewReadRun(t, { tools = () => [], prompt } = {}) {
+function reviewReadRun(t, { tools = () => [], prompt, inputs = [] } = {}) {
   const r = repo(t);
   writeFileSync(join(r.root, 'other.txt'), 'outside the review read paths\n');
   writeFileSync(join(r.root, 'sample.txt'), 'parent edit');
-  const review = parentReview(r, SMALL_PARENT_SUBJECT);
+  for (const path of inputs) {
+    mkdirSync(dirname(join(r.root, path)), { recursive: true });
+    writeFileSync(join(r.root, path), `${path}\n`);
+  }
+  const review = parentReview(r, {
+    ...SMALL_PARENT_SUBJECT,
+    paths: [...SMALL_PARENT_SUBJECT.paths, ...inputs],
+  });
   const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
   dispatch(r, reviewer, 'review-1');
   const agentId = 'review-1-agent';
@@ -7436,6 +7478,34 @@ test('settlement records the reads outside allowedReadPaths and keeps its judgme
   assert.deepEqual(outside.readOutsidePaths, ['other.txt'], 'P6-4 RED 5: a read outside');
   assert.equal(outside.dependencyJudgment.basis, inside.dependencyJudgment.basis);
   assert.deepEqual(outside.observationErrors, inside.observationErrors);
+});
+
+// OSS-RL P12 R12-8: the prompt names the inputs manifest on a line of its own, so opening it is no read outside.
+test('settlement leaves the inputs manifest the prompt names out of the reads outside (OSS-RL P12 R12-8)', (t) => {
+  const inputs = [INPUT_FILE];
+  const manifest = (review, root) => ({
+    name: 'Read',
+    input: { file_path: join(root, review.inputsFile.path) },
+  });
+  const named = reviewReadRun(t, {
+    inputs,
+    tools: (review, root) => [manifest(review, root)],
+  });
+  assert.ok(named.review.inputsFile, 'the review has an inputs manifest');
+  const settled = named.complete();
+  assert.deepEqual(settled.readOutsidePaths, [], 'R12-8: the manifest the prompt names');
+  // Another file, also one beside the manifest, is still a read outside.
+  const beside = `${PACKET_DIR}/00000000-00000000.inputs.json`;
+  const others = reviewReadRun(t, {
+    inputs,
+    tools: (review, root) => [
+      manifest(review, root),
+      { name: 'Read', input: { file_path: join(root, 'other.txt') } },
+      { name: 'Read', input: { file_path: join(root, beside) } },
+    ],
+  }).complete();
+  assert.deepEqual(others.readOutsidePaths, [beside, 'other.txt'], 'R12-8: the other files');
+  assert.equal(others.dependencyJudgment.basis, settled.dependencyJudgment.basis);
 });
 
 // KNU-FRICTION D-KRF-1: the researcher and explorer roles have the reviewer's Grep·Glob read boundary hook. A

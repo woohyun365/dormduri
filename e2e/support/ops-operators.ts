@@ -45,6 +45,9 @@ export async function seedOperators(): Promise<void> {
   });
 }
 
+/** Between two tries of a login the backoffice did not take. */
+const LOGIN_RETRY_MS = 5_000;
+
 function seededOperator(key: OperatorKey): SeededOperator {
   const operators = JSON.parse(
     readFileSync(fromGlobalSetup(OPS_OPERATORS_FILE_ENV), 'utf8'),
@@ -55,7 +58,8 @@ function seededOperator(key: OperatorKey): SeededOperator {
 /**
  * Logs a seed operator in on the backoffice login screen with password and passkey, and returns the page on the
  * backoffice home. Each page gets its own authenticator, which starts from the counter the API has stored: a lower one
- * reads as a copied passkey and the login is refused.
+ * reads as a copied passkey and the login is refused. All operators share one ceiling on logins, which the journeys can
+ * reach when they run fast; the login then waits and tries again.
  */
 export async function loginOperator(context: BrowserContext, key: OperatorKey): Promise<Page> {
   const { email, passkey } = seededOperator(key);
@@ -76,11 +80,23 @@ export async function loginOperator(context: BrowserContext, key: OperatorKey): 
       signCount: Number(stored.counter),
     },
   });
+  // The test's own timeout ends the wait.
+  while (!(await submitLogin(page, key, email))) await page.waitForTimeout(LOGIN_RETRY_MS);
+  return page;
+}
+
+/** One login on the login screen. False when the backoffice takes no more logins for now; any other refusal throws. */
+async function submitLogin(page: Page, key: OperatorKey, email: string): Promise<boolean> {
+  const tooMany = page.getByText('시도가 너무 많습니다. 잠시 뒤 다시 시도하세요.', { exact: true });
+  const passkeyButton = page.getByRole('button', { name: 'passkey로 로그인' });
+  const home = page.getByRole('heading', { name: `${key}님, 안녕하세요` });
   await page.goto('/login');
   await page.getByLabel('이메일', { exact: true }).fill(email);
   await page.getByLabel('비밀번호', { exact: true }).fill(OPERATOR_PASSWORD);
   await page.getByRole('button', { name: '다음' }).click();
-  await page.getByRole('button', { name: 'passkey로 로그인' }).click();
-  await expect(page.getByRole('heading', { name: `${key}님, 안녕하세요` })).toBeVisible();
-  return page;
+  await expect(passkeyButton.or(tooMany)).toBeVisible();
+  if (await tooMany.isVisible()) return false;
+  await passkeyButton.click();
+  await expect(home.or(tooMany)).toBeVisible();
+  return home.isVisible();
 }

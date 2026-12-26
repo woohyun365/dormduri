@@ -18,7 +18,8 @@
 // `registry with id` sentence counts as `registry id`), `activation code` or `activation id` (an activation code or ID),
 // in any case and notation and with any words before or after it (`PROD_AWS_ACCOUNT_ID`, `CDK_DEFAULT_ACCOUNT`,
 // `aws.account.id`, `ssmActivationCode`); an ECR registry or console sign-in host, an AWS log delivery key
-// (`AWSLogs/<account>/`) or log file or stream name (`<account>_<service>_<region>`), an ACME account URI, an ARN or an
+// (`AWSLogs/<account>/`) or log file or stream name (`<account>_<service>_<region>`), an ACME account URI, a Route 53
+// `/hostedzone/<ID>` or `/change/<ID>` path or a key with the words `hosted zone id` (a hosted zone ID), an ARN or an
 // IAM unique ID prefix. A form with a shape of its own (an email, an instance ID, an address, also an EC2 or SSM host
 // name that spells an address with dashes) is found by that shape and an address must be valid. A number, hash or UUID
 // without context is not masked, so GitHub run and job IDs, times, git SHAs, UUIDs and the Prisma baseline migration
@@ -170,6 +171,36 @@ export const MASK_RULES = Object.freeze([
       'giu',
     ),
     replace: keyValue('activation'),
+  },
+  {
+    // The ID of a Route 53 hosted zone path (`/hostedzone/<ID>` in the API's `Id` fields and URLs). AWS documents the shape
+    // as `^[A-Z0-9]{1,32}$` with no first letter of its own.
+    kind: 'hosted-zone-id',
+    pattern: /(?<=\/hostedzone\/)[A-Z0-9]{1,32}(?![A-Za-z0-9])/gu,
+    replace: () => placeholder('hosted-zone-id'),
+  },
+  {
+    // The ID of a Route 53 change path (`/change/<ID>`), at most 32 characters as well. Other paths have a `/change/` part
+    // too, so a number, a file name and a longer name (`/change/1234`, `/change/README.md`, `/change/ABC-123`) are no ID.
+    kind: 'change-id',
+    pattern: /(?<=\/change\/)(?=[0-9]*[A-Z])[A-Z0-9]{1,32}(?![A-Za-z0-9_-]|\.[A-Za-z0-9])/gu,
+    replace: () => placeholder('change-id'),
+  },
+  {
+    // A Route 53 hosted zone ID after a key with the words `hosted zone id` (`HostedZoneId`, `--hosted-zone-id`,
+    // `HOSTED_ZONE_ID`, `Hosted zone ID`). Only the key is read in any case: a lower-case word after it is no ID, and it
+    // may be the key of the ID that follows.
+    kind: 'hosted-zone-id',
+    pattern: new RegExp(
+      keyName(
+        String.raw`hosted(?:[_.-]?| )zone(?:[_.-]?| )id`,
+        String.raw` zone(?:[_.-]?| )id| id`,
+      ) +
+        SEPARATOR +
+        String.raw`(?-i:[A-Z0-9]{1,32})(?![A-Za-z0-9_])`,
+      'giu',
+    ),
+    replace: keyValue('hosted-zone-id'),
   },
   {
     kind: 'instance-id',
