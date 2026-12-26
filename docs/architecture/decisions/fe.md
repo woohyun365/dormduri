@@ -1,8 +1,8 @@
 # FE 결정 기록
 
 **상태**: owner-confirmed
-**확인일**: 2026-12-25
-**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06), [#1198](https://github.com/woohyun365/dormduri/issues/1198)(Auth 로그인·도착 화면을 새 계층으로 만들 때의 재검토: `fe.ds.token-layer`·`fe.comp.route-entry-import-guard`·`fe.ds.motion-usage`·`fe.ds.copy-authority`·`fe.ds.anti-slop-review`, 2026-12-12), [#1203](https://github.com/woohyun365/dormduri/issues/1203)(가입·비밀번호 찾기 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-12), [#1217](https://github.com/woohyun365/dormduri/issues/1217)(재동의·계정 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-13), [#1346](https://github.com/woohyun365/dormduri/issues/1346)(설정·내 정보 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-21), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(고객센터 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-21), [#1413](https://github.com/woohyun365/dormduri/issues/1413)(공지 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-22), [#1467](https://github.com/woohyun365/dormduri/issues/1467)(이메일 찾기·복구 이메일 화면을 더할 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-23), [#1507](https://github.com/woohyun365/dormduri/issues/1507)(`fe.ds.copy-style`의 말투 기준·넣지 않을 글·적용 범위, 2026-12-25)
+**확인일**: 2026-12-26
+**확인 근거**: [#659](https://github.com/woohyun365/dormduri/issues/659) 본문의 결정 요약(component-architecture의 renderer 중립 셋), [#671](https://github.com/woohyun365/dormduri/issues/671) 본문의 결정 요약(`fe.comp.route-entry-import-guard`, design-system)과 [#913](https://github.com/woohyun365/dormduri/issues/913)의 그 결정 재검토(두 번째 route), [#706](https://github.com/woohyun365/dormduri/issues/706)(`fe.ds.copy-style` 서비스 이름이 바뀔 때의 면책 문장), [#293](https://github.com/woohyun365/dormduri/issues/293)의 채택 판정 댓글(rendering-boundary의 `fe.render.react-compiler`), [#898](https://github.com/woohyun365/dormduri/issues/898)(`fe.ds.copy-authority` 처리방침 링크 명칭 예외), [#988의 결정 기록 근거 댓글](https://github.com/woohyun365/dormduri/issues/988#issuecomment-7122876656)(design-system의 `fe.ds.token-layer/backoffice`, 2026-11-24), [#1012](https://github.com/woohyun365/dormduri/issues/1012)(Legal 화면을 새 계층으로 만들 때의 재검토·예외: `fe.comp.renderer-neutral-import-allowlist`·`fe.comp.route-entry-import-guard`·`fe.ds.copy-authority`·`fe.ds.copy-style`·`fe.ds.motion-usage`·`fe.ds.anti-slop-review`, 2026-11-26), [#1084의 결정 기록 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7316650424)(component-architecture renderer 중립 셋의 domain library 범위, 2026-12-01), [#1084의 리뷰 처분 댓글](https://github.com/woohyun365/dormduri/issues/1084#issuecomment-7330527672)(renderer 중립 domain library의 이름·외부 의존 검사, 2026-12-02), [#1161의 FE 결정 개정 댓글](https://github.com/woohyun365/dormduri/issues/1161#issuecomment-7460142972)(component-architecture의 renderer 중립 셋에 account·profile library를 더함, 2026-12-06), [#1198](https://github.com/woohyun365/dormduri/issues/1198)(Auth 로그인·도착 화면을 새 계층으로 만들 때의 재검토: `fe.ds.token-layer`·`fe.comp.route-entry-import-guard`·`fe.ds.motion-usage`·`fe.ds.copy-authority`·`fe.ds.anti-slop-review`, 2026-12-12), [#1203](https://github.com/woohyun365/dormduri/issues/1203)(가입·비밀번호 찾기 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-12), [#1217](https://github.com/woohyun365/dormduri/issues/1217)(재동의·계정 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-13), [#1346](https://github.com/woohyun365/dormduri/issues/1346)(설정·내 정보 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-21), [#1368](https://github.com/woohyun365/dormduri/issues/1368)(고객센터 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-21), [#1413](https://github.com/woohyun365/dormduri/issues/1413)(공지 화면을 새 계층으로 만들 때의 재검토: `fe.comp.route-entry-import-guard`·`fe.ds.token-layer`, 2026-12-22), [#1467](https://github.com/woohyun365/dormduri/issues/1467)(이메일 찾기·복구 이메일 화면을 더할 때의 재검토: `fe.comp.route-entry-import-guard`, 2026-12-23), [#1507](https://github.com/woohyun365/dormduri/issues/1507)(`fe.ds.copy-style`의 말투 기준·넣지 않을 글·적용 범위, 2026-12-25), [#1563](https://github.com/woohyun365/dormduri/issues/1563)(`fe.ds.member-bar`, 2026-12-26)
 **근거**: [새 화면 계층](../../../apps/web/src/screens/README.md), [시각 값 token](../../../apps/web/src/styles/tokens/README.md), [Landing 화면](../../../apps/web/src/screens/landing/README.md), [Legal 화면](../../../apps/web/src/screens/legal/README.md), [백오피스 디자인 지침](../../../apps/backoffice-web/src/ui/README.md), [Domain/SWE/Web/FE pack](../../development/agent-workflows/domain/swe-web/fe.md)
 
 `Domain/SWE/Web/FE` pack layer의 결정 기록입니다. 형식과 상태 어휘는 [Decision records](./README.md)입니다.
@@ -330,7 +330,7 @@
   경로, 뒤로 가기, 탭, 종류 고르기, 상자 밖의 칸 이름은 처음부터 보이고, 제목 자체를 읽어 와야 하면 막대로 둔다. 비운 상자도 테두리와 줄
   나눔은 처음부터 보인다. 막대는 0.5초를 넘긴 읽기에만 보이고, 한 번 보이면 적어도 0.3초 머문다. 다 읽었을 때 막대가 보인 적이
   있으면(막 나타나는 중이어도) 막대가 옅어지며 같은 자리에 글이 0.2초 동안 나타나고, 보인 적이 없으면 움직임 없이 바로 놓인다. '빠르다'는
-  이 0.5초이고, 빈 자리가 그려진 때부터 읽은 글이 그려진 때까지 센다. 읽는 동안 모든 막대가 2초마다 함께
+  이 0.5초이고, 빈 자리가 그려진 때부터 답이 온 때까지 센다. 읽는 동안 모든 막대가 2초마다 함께
   은은하게 밝아졌다(밝은 화면에서는 진해졌다) 돌아오고, 한쪽으로 흐르지는 않으며, motion 줄이기에서는 가만히 있다. 읽지 못하면 아는 줄 이름과 메뉴를 보이고 그 위에 실패
   안내를 두며, 다시 불러올 때 이미 보인 것은 사라지지 않는다. 같은 자리의 다른 자료를 읽을 때(공지 종류)는 앞 목록을 두고 바꾼다. 화면
   읽기 프로그램에는 0.5초를 넘긴 읽기의 시작과 끝, 5초를 넘겨 오래 걸린다는 것을 글로 알린다. 화면에는 오래 걸린다는 글을 그리지 않는다. 만드는 방법은
@@ -357,6 +357,25 @@
   알림. 겹치지 않는 자리가 화면마다 다르다)
 - 재검토 조건: 화면을 서버에서 자료와 함께 그리게 될 때, 읽기 대부분이 0.5초를 넘을 때
 - 출처: #1528, Owner 확인 2026-12-26
+- pack 결정: 없음
+
+#### fe.ds.member-bar
+
+- 판정: Ask
+- 상태: validated
+- 고른 선택지: 서비스 화면의 상단 막대는 본문 폭과 상관없이 한 폭이다(1024px 이상에서 984px, 그보다 좁으면 창을 따르고 720px까지). 로고는 그
+  왼쪽 끝, 회원의 알림·고객센터·내 정보·설정은 오른쪽 끝에 둔다. 접속 기기, 비밀번호 변경, 탈퇴에도 같은 아이콘을 둔다. 막대 위의 개정 예고 띠와
+  아래의 공지 띠도 막대의 폭을 따른다. 폭은 막대 부품이 갖고 화면은 고르지 않는다. 쓰는 방법은
+  [새 화면 계층](../../../apps/web/src/screens/README.md#회원-머리)이 갖는다
+- 예외: 정지된 회원의 막대에는 로그아웃만, 로그인하지 않은 사람의 막대에는 로그인만 둔다. 탈퇴를 마친 화면에는 로고만 있다. 로고의 자리는 모두 같다.
+  옆 목록까지 넓어지는 상세 화면(1536px 이상)에서도 막대는 넓어지지 않는다. 랜딩, 법적 문서, 인증 화면은 저마다의 머리를 쓴다
+- 근거: 막대가 본문 폭을 따르던 때는 1280px 창에서 로고가 화면에 따라 148, 288, 420px에 서서 화면을 옮길 때마다 최대 272px 뛰었고, 계정
+  화면에서는 아이콘이 사라졌다. 화면은 옮길 때마다 새로 만들어지지만, 같은 자리에 같은 막대를 그리면 눈에는 머물러 있는 것으로 보인다. 비가역이
+  아니고 막대 부품의 revert로 되돌린다
+- 기각한 대안: 막대를 layout으로 올려 화면 사이에 남겨 두기(같은 자리에 그리면 눈에 보이는 차이가 없고, 화면마다 다른 지금 화면 표시와 정지 때의
+  막대를 layout이 알아야 한다), 막대가 본문 폭을 따르기(앞의 것. 위의 이유), 본문 폭을 하나로 맞추기(글과 form은 좁아야 읽기 쉽다)
+- 재검토 조건: 옛 `/main` 화면이 새 화면 계층으로 올 때, 막대에 둘 것이 넷보다 늘 때
+- 출처: #1563, Owner 확인 2026-12-26
 - pack 결정: 없음
 
 #### fe.ds.anti-slop-review

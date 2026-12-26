@@ -2,7 +2,7 @@ import { LegalDocumentKind, type LegalRevisionNotice } from '@repo/legal-contrac
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { useFocusPageTitle } from '@/screens/ui/frame';
+import { serviceBarWidth, useFocusPageTitle } from '@/screens/ui/frame';
 import { frameCopy } from '@/screens/ui/model/frameCopy';
 import { revisionNoticeCopy } from '@/screens/ui/model/revisionNotices';
 import { INTERNAL_COPY_PATTERN } from '@/screens/ui/test-support/userCopyChecks';
@@ -157,7 +157,7 @@ describe('ArrivalScreen', () => {
     );
 
     const band = screen.getByText('점검 안내');
-    expect(band.dataset.width).toContain('max-w-110');
+    expect(band.dataset.width).toBe(serviceBarWidth);
     expect(band.compareDocumentPosition(screen.getByRole('main'))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
