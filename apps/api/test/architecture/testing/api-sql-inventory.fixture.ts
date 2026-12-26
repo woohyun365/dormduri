@@ -80,7 +80,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/claimNotificationMailOutboxEvents.sql',
-    owner: 'notifications/mail',
+    owner: 'engagement/notifications/mail',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"NotificationMailOutboxEvent"/i,
@@ -94,7 +94,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/claimNotificationOutboxEvents.sql',
-    owner: 'notifications/outbox',
+    owner: 'engagement/notifications/outbox',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"NotificationOutboxEvent"/i,
@@ -135,7 +135,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/closeIdleSupportTickets.sql',
-    owner: 'support/repositories',
+    owner: 'engagement/support/repositories',
     category: 'worker-claim',
     requiredPatterns: [
       /status\s+IN\s+\('WAITING_USER',\s*'RESOLVED'\)/i,
@@ -151,7 +151,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeClosedSupportTickets.sql',
-    owner: 'support/retention',
+    owner: 'engagement/support/retention',
     category: 'cleanup-delete',
     requiredPatterns: [
       /status\s+=\s+'CLOSED'/i,
@@ -335,7 +335,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeExpiredUserNotifications.sql',
-    owner: 'notifications/retention',
+    owner: 'engagement/notifications/retention',
     category: 'cleanup-delete',
     requiredPatterns: [
       /"createdAt"\s+<=\s+\$1/i,
@@ -744,7 +744,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/notifyChannel.sql',
-    owner: 'notifications/outbox, user/auth/sessions',
+    owner: 'engagement/notifications/outbox, user/auth/sessions',
     category: 'typedsql-query',
     requiredPatterns: [/\bpg_notify\s*\(\s*\$1,\s*\$2\s*\)/i],
     rationale:

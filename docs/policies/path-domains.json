@@ -82,7 +82,7 @@
     },
     {
       "globs": [
-        "apps/api/src/support/**",
+        "apps/api/src/engagement/support/**",
         "apps/backoffice-api/src/support/**",
         "packages/support/**",
         "packages/database/prisma/sql/closeIdleSupportTickets.sql"
@@ -105,7 +105,7 @@
       "domains": ["account", "data-retention"]
     },
     {
-      "globs": ["apps/api/src/notifications/**", "apps/api/src/notices/**"],
+      "globs": ["apps/api/src/engagement/notifications/**", "apps/api/src/engagement/notices/**"],
       "domains": ["notification-inbox"]
     },
     {

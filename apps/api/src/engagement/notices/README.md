@@ -1,6 +1,6 @@
 # Notices API module architecture
 
-이 문서는 `apps/api/src/notices`의 server-side boundary map이다. `notices`는 개인 알림함(`notifications`)이 아니라 운영자가 게시한 **global 1:N notice read path**와 회원이 닫은 공지 기록을 소유한다. 사용자별 delivery/read state는 만들지 않고, 게시 중인 공지만 list·detail·띠 묶음으로 노출한다. 공지 쓰기는 하지 않으며 DB 권한도 `SELECT`뿐이다.
+이 문서는 `apps/api/src/engagement/notices`의 server-side boundary map이다. `notices`는 개인 알림함(`notifications`)이 아니라 운영자가 게시한 **global 1:N notice read path**와 회원이 닫은 공지 기록을 소유한다. 사용자별 delivery/read state는 만들지 않고, 게시 중인 공지만 list·detail·띠 묶음으로 노출한다. 공지 쓰기는 하지 않으며 DB 권한도 `SELECT`뿐이다.
 
 ## Public boundary
 
@@ -68,12 +68,12 @@
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  test/architecture/domains/notices-boundary.spec.ts \
-  src/notices src/platform/cache \
+  test/architecture/domains/engagement/notices-boundary.spec.ts \
+  src/engagement/notices src/platform/cache \
   test/architecture/security/auth-access-route-matrix.spec.ts
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
-  test/integration/notices/notices.integration.spec.ts
-pnpm --dir apps/api exec eslint src/notices src/app/app.module.ts test/architecture/security/auth-access-route-matrix.spec.ts
+  test/integration/engagement/notices/notices.integration.spec.ts
+pnpm --dir apps/api exec eslint src/engagement/notices src/app/app.module.ts test/architecture/security/auth-access-route-matrix.spec.ts
 pnpm api:typecheck
 git diff --check
 ```

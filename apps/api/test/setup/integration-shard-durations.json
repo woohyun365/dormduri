@@ -10,7 +10,7 @@
   "test/integration/matches/match-history.integration.spec.ts": 4700,
   "test/integration/matches/matches.integration.spec.ts": 7100,
   "test/integration/matches/unmatch.integration.spec.ts": 7400,
-  "test/integration/notifications/notifications.integration.spec.ts": 7400,
+  "test/integration/engagement/notifications/notifications.integration.spec.ts": 7400,
   "test/integration/platform/database-role-grants.integration.spec.ts": 78600,
   "test/integration/platform/database-table-stats.integration.spec.ts": 3200,
   "test/integration/platform/integration-fixtures.integration.spec.ts": 100,
@@ -31,5 +31,5 @@
   "test/integration/seasons/season-transition.integration.spec.ts": 7600,
   "test/integration/social-safety/social-safety-block.integration.spec.ts": 6800,
   "test/integration/social-safety/social-safety-report.integration.spec.ts": 6900,
-  "test/integration/support/support.integration.spec.ts": 5400
+  "test/integration/engagement/support/support.integration.spec.ts": 5400
 }

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@repo/database/client';
 // @ts-expect-error -- seed reference data is plain JS and intentionally imported for regression coverage
-import { SUPPORT_FAQ_REFERENCE_ROWS } from '../../../prisma/seed-data/reference/support-faq-seed-data.js';
+import { SUPPORT_FAQ_REFERENCE_ROWS } from '../../../../prisma/seed-data/reference/support-faq-seed-data.js';
 import {
   createIntegrationAdminPrisma,
   createIntegrationDatabaseSandbox,

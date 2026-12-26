@@ -32,7 +32,7 @@ const contextManifest = readManifest(apiRoot);
 
 function importsSafetyOrSupport(path: string, source: string) {
   return importedPaths(contextManifest, path, source).some((target) =>
-    /^src\/(?:social-safety|support)\//.test(target),
+    /^src\/(?:social-safety|engagement\/support)\//.test(target),
   );
 }
 
@@ -268,7 +268,7 @@ describe('cross-domain chat architecture boundary', () => {
   it('keeps notifications production code on generic realtime ports instead of chat realtime concrete classes', () => {
     expect(
       offendingFiles(
-        join(apiSourceRoot, 'notifications'),
+        join(apiSourceRoot, 'engagement/notifications'),
         /from\s+['"].*(?:chat\/realtime|config\/chat-realtime\.config)|\bChatRealtimeMetricsService\b/,
       ),
     ).toEqual([]);
@@ -278,7 +278,7 @@ describe('cross-domain chat architecture boundary', () => {
     // Static, side effect and dynamic imports.
     const chatImport = /(?:from|import)\s*\(?\s*['"](?:[^'"]*\/)?chat\/|@repo\/shared\/chat/;
 
-    expect(offendingFiles(join(apiSourceRoot, 'notifications'), chatImport)).toEqual([]);
+    expect(offendingFiles(join(apiSourceRoot, 'engagement/notifications'), chatImport)).toEqual([]);
     expect(
       offendingFiles(join(workspaceRoot, 'packages/notifications/contract/src'), chatImport),
     ).toEqual([]);

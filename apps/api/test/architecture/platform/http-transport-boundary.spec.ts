@@ -91,7 +91,7 @@ describe('HTTP transport boundary', () => {
     `import { NodeAdapter } from '@nestjs/platform-node';`,
     `import type { NodeRequest } from '@nestjs/platform-node';`,
   ])('rejects a new nested product import: %s', (source) => {
-    expect(violations('support/application/nested/example.ts', source)).toHaveLength(1);
+    expect(violations('engagement/support/application/nested/example.ts', source)).toHaveLength(1);
   });
 
   it('does not grant a blanket exception to platform files or cookie imports', () => {
@@ -128,11 +128,14 @@ describe('HTTP transport boundary', () => {
       expect(violations(path, `import parser from 'cookie-parser';`)).toHaveLength(1);
     }
     expect(
-      violations('support/support.controller.ts', `import { Body } from '@nestjs/common';`),
+      violations(
+        'engagement/support/support.controller.ts',
+        `import { Body } from '@nestjs/common';`,
+      ),
     ).toEqual([]);
     expect(
       violations(
-        'support/support.controller.ts',
+        'engagement/support/support.controller.ts',
         `// import type { Request } from 'express';\nconst text = "express";`,
       ),
     ).toEqual([]);

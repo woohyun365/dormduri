@@ -7,7 +7,7 @@ import { realtimeTicketResponseSchema } from '@repo/shared/realtime';
 import { io, type Socket as ClientSocket } from 'socket.io-client';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppModule } from '../../../src/app/app.module.js';
+import { AppModule } from '../../../../src/app/app.module.js';
 import {
   NOTIFICATION_WRITER,
   type NotificationWriterPort,
@@ -28,7 +28,7 @@ import realtimePlatformConfig from '#platform/realtime/realtime-platform.config.
 import { RealtimeClusterAdapterService } from '#platform/realtime/transport/realtime-cluster-adapter.service.js';
 import { RealtimeIoAdapter } from '#platform/realtime/transport/realtime-io.adapter.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
-import { createSessionHttp } from '../user/auth/session-http.fixture.js';
+import { createSessionHttp } from '../../user/auth/session-http.fixture.js';
 
 const ORIGIN = 'https://realtime.example';
 const QUIET_MS = 400;

@@ -19,17 +19,9 @@
       "dormduri-source": "./src/user/*.ts",
       "default": "./dist/user/*.js"
     },
-    "#engagement/notifications/*.js": {
-      "dormduri-source": "./src/notifications/*.ts",
-      "default": "./dist/notifications/*.js"
-    },
-    "#engagement/notices/*.js": {
-      "dormduri-source": "./src/notices/*.ts",
-      "default": "./dist/notices/*.js"
-    },
-    "#engagement/support/*.js": {
-      "dormduri-source": "./src/support/*.ts",
-      "default": "./dist/support/*.js"
+    "#engagement/*.js": {
+      "dormduri-source": "./src/engagement/*.ts",
+      "default": "./dist/engagement/*.js"
     },
     "#matching/seasons/*.js": {
       "dormduri-source": "./src/seasons/*.ts",

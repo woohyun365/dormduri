@@ -1,6 +1,6 @@
 # Notifications API module architecture
 
-알림함 도메인의 server-side boundary map이다. 이 문서는 다음 세션이 `apps/api/src/notifications` 책임, public surface, 수정 위치를 빠르게 파악하기 위한 orientation note다.
+알림함 도메인의 server-side boundary map이다. 이 문서는 다음 세션이 `apps/api/src/engagement/notifications` 책임, public surface, 수정 위치를 빠르게 파악하기 위한 orientation note다.
 
 ## Public boundary
 
@@ -23,7 +23,7 @@
 - `composition/`: module provider/export summary, dispatcher 등록과 `/notifications` namespace 등록(합성 계정 허용). External module은 outbox concrete가 아니라 composition provider를 사용한다.
 - `config/`: 알림 dispatcher 설정(`NOTIFICATION_DISPATCHER_*`). 켜기, 안전망 주기(기본 20초), 한 번에 claim할 수(100을 넘게 정해도 100), lease, 재시도 간격. 켜기·주기·lease는 메일 dispatcher도 함께 쓴다.
 - `errors/`: notification user-facing error contract.
-- `mail/`: 문의 답변·해결과 이의 결과 알림([SC-R5](../../../../docs/policies/support-communication.md)), 이용 정지·영구정지 고지, 계정을 다시 쓸 수 있게 된 조치 풀림([NI-R17](../../../../docs/policies/notification-inbox.md))의 메일 사본. `notification-mail-dispatcher.service.ts`가 `NotificationMailOutboxEvent`를 주기마다 다섯 통씩 claim하고, 알림 행·계정 주소(members의 `findActiveMemberEmail`)·메일 동의를 보내기 직전에 읽는다(정지 고지와 풀림, 이용 정지·영구정지에 대한 이의의 결과는 동의와 관계없이 보낸다. 정지 고지는 그때 조치가 취소됐거나 끝났으면, 풀림은 계정이 다시 제한돼 있으면 보내지 않음). 보냈거나 보낼 필요가 없으면 행을 지우고, 실패하면 1분부터 두 배씩(최대 1시간) 늘려 처음 발송을 합쳐 8번까지 시도한 뒤 지운다. 문안은 `notification-mail-content.ts`(말투와 넣지 않을 글의 기준은 [`fe.ds.copy-style`](../../../../docs/architecture/decisions/fe.md#fedscopy-style)), 발송은 `notification-mail-sender.ts`이고 SES 설정·전송·카드 모양은 `platform/mail`이 소유한다. 한 주기에 한 묶음만 보내 인증 메일과 함께 쓰는 SES 발송률을 넘지 않게 한다. 시간 초과나 재시작 때 같은 메일이 두 번 이상 갈 수 있다. 결과는 `api_notification_mail_dispatch_total{outcome}`과 log(대기열 행 id·시도 횟수·provider message id)로 보고, 주소·제목·본문은 남기지 않는다.
+- `mail/`: 문의 답변·해결과 이의 결과 알림([SC-R5](../../../../../docs/policies/support-communication.md)), 이용 정지·영구정지 고지, 계정을 다시 쓸 수 있게 된 조치 풀림([NI-R17](../../../../../docs/policies/notification-inbox.md))의 메일 사본. `notification-mail-dispatcher.service.ts`가 `NotificationMailOutboxEvent`를 주기마다 다섯 통씩 claim하고, 알림 행·계정 주소(members의 `findActiveMemberEmail`)·메일 동의를 보내기 직전에 읽는다(정지 고지와 풀림, 이용 정지·영구정지에 대한 이의의 결과는 동의와 관계없이 보낸다. 정지 고지는 그때 조치가 취소됐거나 끝났으면, 풀림은 계정이 다시 제한돼 있으면 보내지 않음). 보냈거나 보낼 필요가 없으면 행을 지우고, 실패하면 1분부터 두 배씩(최대 1시간) 늘려 처음 발송을 합쳐 8번까지 시도한 뒤 지운다. 문안은 `notification-mail-content.ts`(말투와 넣지 않을 글의 기준은 [`fe.ds.copy-style`](../../../../../docs/architecture/decisions/fe.md#fedscopy-style)), 발송은 `notification-mail-sender.ts`이고 SES 설정·전송·카드 모양은 `platform/mail`이 소유한다. 한 주기에 한 묶음만 보내 인증 메일과 함께 쓰는 SES 발송률을 넘지 않게 한다. 시간 초과나 재시작 때 같은 메일이 두 번 이상 갈 수 있다. 결과는 `api_notification_mail_dispatch_total{outcome}`과 log(대기열 행 id·시도 횟수·provider message id)로 보고, 주소·제목·본문은 남기지 않는다.
 - `mappers/`: 저장된 알림을 `@repo/notifications-contract`의 `notificationSchema`로 내보내는 projection. 보낸 사람 표시 이름은 members의 표시 이름 relation select(`memberDisplayNameRelationSelect`·`toMemberDisplayName`)로, 문의 제목은 support가 등록한 reader를 `NotificationSubjectReaders`(`NOTIFICATION_SUBJECT_READERS`)로 목록 한 번에 읽는다. 알림 module은 문의 table과 계정 열을 직접 읽지 않고 support를 import하지 않는다.
 - `outbox/`: notification outbox claim/publish/retry persistence and dispatcher orchestration. External domain import 금지. Writer는 대기열 행을 쓴 transaction에서 NOTIFY를 보내고(고정 값, 내용 없음, channel 이름은 `notification-outbox-signal.ts`), dispatcher는 그 신호·LISTEN 연결이 다시 붙은 때·안전망 timer에서 claim한다. 진행 중에 온 신호는 끝난 뒤 한 번 더 claim하고, 한 묶음이 가득 차면 이어서 claim한다. 대기열 행에는 알림 내용이 없어 dispatcher는 claim한 행의 알림을 한 번에 읽어 event를 만들고, 발행이 끝난 행은 지운다(NI-R15). 실패한 행은 재시도 시각이 지난 뒤 다음 claim 때 다시 발행한다. 묶음의 알림을 읽지 못하면 claim한 행마다 실패로 표시하고, 실패 표시 전에 알림과 함께 사라진 행은 건너뛰고 남은 행을 이어 처리한다.
 - `queries/`: notification list/unread/read state query owner and cursor policy.
@@ -44,7 +44,7 @@
 
 ## Architecture guard
 
-- Root production file boundary는 `apps/api/test/architecture/domains/notifications-boundary.spec.ts`가 고정한다.
+- Root production file boundary는 `apps/api/test/architecture/domains/engagement/notifications-boundary.spec.ts`가 고정한다.
 - Cross-domain notification/chat realtime boundary는 `apps/api/test/architecture/cross-domain/chat-boundary.spec.ts`가 고정한다.
 - 알림 contract는 `packages/notifications/contract`의 test가, writer·원천 사건 키는 `packages/notifications/data-access`의 test가 고정한다.
 - Payload 검사는 library `writer.spec.ts`와 dispatcher spec이 고정한다.
@@ -67,8 +67,8 @@
 ## Useful verification
 
 ```bash
-pnpm --dir apps/api test -- src/notifications
-pnpm --dir apps/api test -- test/architecture/domains/notifications-boundary.spec.ts test/architecture/cross-domain/chat-boundary.spec.ts test/architecture/platform/module-boundary.spec.ts
+pnpm --dir apps/api test -- src/engagement/notifications
+pnpm --dir apps/api test -- test/architecture/domains/engagement/notifications-boundary.spec.ts test/architecture/cross-domain/chat-boundary.spec.ts test/architecture/platform/module-boundary.spec.ts
 pnpm notifications:typecheck
 pnpm api:typecheck
 git diff --check

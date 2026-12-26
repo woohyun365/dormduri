@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
-const notificationsRoot = join(apiSourceRoot, 'notifications');
+const notificationsRoot = join(apiSourceRoot, 'engagement/notifications');
 
 function walkTypeScriptFiles(root: string): string[] {
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {
@@ -65,6 +65,6 @@ describe('notifications architecture boundary', () => {
     expect(offendingFiles(join(apiSourceRoot, 'chat'), forbidden)).toEqual([]);
     expect(offendingFiles(join(apiSourceRoot, 'social-safety'), forbidden)).toEqual([]);
     expect(offendingFiles(join(apiSourceRoot, 'bookmarks'), forbidden)).toEqual([]);
-    expect(offendingFiles(join(apiSourceRoot, 'support'), forbidden)).toEqual([]);
+    expect(offendingFiles(join(apiSourceRoot, 'engagement/support'), forbidden)).toEqual([]);
   });
 });

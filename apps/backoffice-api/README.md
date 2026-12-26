@@ -234,7 +234,7 @@ pnpm backoffice-api:test:integration:prepared
 ## 9. 공지
 
 모든 회원에게 공개하는 공지의 규칙 원본은 [알림함 정책](../../docs/policies/notification-inbox.md)(`NI-R7`~`NI-R10`)이고, 회원이
-읽는 길과 회원의 닫기 기록은 [사용자 API notices README](../api/src/notices/README.md)가 소유한다. 이 API는 공지를 쓴다(`src/notices`).
+읽는 길과 회원의 닫기 기록은 [사용자 API notices README](../api/src/engagement/notices/README.md)가 소유한다. 이 API는 공지를 쓴다(`src/notices`).
 운영 절차는 [공지 게시 runbook](../../docs/runbooks/notice-publication.md)이다.
 
 - 권한: 목록과 상세는 `admin:notice:edit`나 `admin:notice:publish`, 초안 만들기·저장·버림은 `admin:notice:edit`, 게시·예약 취소·게시 중
@@ -270,7 +270,7 @@ pnpm backoffice-api:test:integration:prepared
 ## 10. 문의 처리
 
 문의 규칙의 원본은 [지원 정책](../../docs/policies/support-communication.md)(`SC-R1`·`SC-R2`·`SC-R4`)이고, 회원이 쓰는 문의 API와 자동
-닫힘·파기는 [사용자 API support README](../api/src/support/README.md)가, 상태 규칙과 문의를 쓰는 함수는
+닫힘·파기는 [사용자 API support README](../api/src/engagement/support/README.md)가, 상태 규칙과 문의를 쓰는 함수는
 [`@repo/support-data-access`](../../packages/support/data-access/README.md)가 소유한다. 이 API(`src/support`)는 운영자의 목록·상세·답변·
 해결·닫기를 맡는다.
 
@@ -387,7 +387,7 @@ API는 `src/retention`이 한다. 봉투·식별 HMAC·payload parser와 보존�
 ## 13. FAQ
 
 FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communication.md)(`SC-R6`)이고, 회원과 방문자가 읽는 길과 30초 cache는
-[사용자 API support README](../api/src/support/README.md)가 소유한다. 이 API(`src/faq`)는 FAQ를 쓴다. 운영 절차는
+[사용자 API support README](../api/src/engagement/support/README.md)가 소유한다. 이 API(`src/faq`)는 FAQ를 쓴다. 운영 절차는
 [백오피스 단계 배포 runbook](../../infra/release/runbooks/backoffice-stage-deploy.md#faq-고치기)이다.
 
 - 권한: 목록과 상세는 `admin:faq:edit`나 `admin:faq:publish`, 초안 만들기·저장과 문의 수는 `admin:faq:edit`, 게시·내림·게시 중 수정은
@@ -521,7 +521,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 ## 17. 이의와 최종 결정
 
 규칙의 원본은 [신고·제재 정책](../../docs/policies/incident-enforcement.md) `IE-R9`와 [지원 정책](../../docs/policies/support-communication.md)의 이의 신청 절이다. 이의는 `APPEAL` 분류의
-문의라 접수와 회원의 이어 쓰기는 [사용자 API](../api/src/support/README.md)가, 결정을 문의에 쓰는 함수는 [`@repo/support-data-access`](../../packages/support/data-access/README.md)가, 조치를 바꾸는
+문의라 접수와 회원의 이어 쓰기는 [사용자 API](../api/src/engagement/support/README.md)가, 결정을 문의에 쓰는 함수는 [`@repo/support-data-access`](../../packages/support/data-access/README.md)가, 조치를 바꾸는
 함수는 §16이 소유한다. 이 API(`src/appeals`)는 목록·상세·메일 이의의 접수·결정과 그 권한·감사·transaction·알림을 맡는다. 화면은 [백오피스 Web §17](../backoffice-web/README.md#17-이의)이다.
 
 - 권한: 네 route 모두 `admin:appeal:decide`다. 재인증은 제재의 철회와 변경만 받는다. 유지와 가린 글·바꾼 닉네임의 철회(복원)는 받지 않는다(`OA-R4`).

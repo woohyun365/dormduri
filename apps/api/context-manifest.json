@@ -70,9 +70,9 @@
     {
       "name": "engagement",
       "modules": {
-        "notifications": "notifications",
-        "notices": "notices",
-        "support": "support"
+        "notifications": "engagement/notifications",
+        "notices": "engagement/notices",
+        "support": "engagement/support"
       },
       "public": ["notifications/notifications.module.ts", "notifications/application/ports/**"]
     },

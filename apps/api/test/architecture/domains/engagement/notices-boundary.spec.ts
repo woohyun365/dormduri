@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const apiRoot = process.cwd();
-const noticesRoot = join(apiRoot, 'src/notices');
+const noticesRoot = join(apiRoot, 'src/engagement/notices');
 
 function rootTypeScriptFiles(root: string): string[] {
   return readdirSync(root, { withFileTypes: true })

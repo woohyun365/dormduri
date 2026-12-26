@@ -7,7 +7,7 @@ import { importedPaths, readManifest } from '../contexts/context-graph.support.j
 const apiRoot = process.cwd();
 const srcRoot = join(apiRoot, 'src');
 const realtimeRoot = join(srcRoot, 'platform/realtime');
-const productDomainRoots = ['chat', 'matches', 'notifications', 'user/auth'];
+const productDomainRoots = ['chat', 'matches', 'engagement/notifications', 'user/auth'];
 const allowedOutsideRoots = ['platform', 'platform/config'];
 
 function listProductionSources(directory: string): string[] {

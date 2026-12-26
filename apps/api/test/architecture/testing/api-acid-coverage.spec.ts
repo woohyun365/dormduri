@@ -474,23 +474,23 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'report intake는 case/event/notification/retention reference write를 ghost row 없이 처리해야 한다.',
   }),
   entry({
-    path: 'src/support/commands/append-support-ticket-message.command.ts',
-    owner: 'support/commands',
+    path: 'src/engagement/support/commands/append-support-ticket-message.command.ts',
+    owner: 'engagement/support/commands',
     coverageClass: 'side-effect-rollback',
     coverageRefs: [
-      'src/support/commands/append-support-ticket-message.command.spec.ts',
-      'test/integration/support/support.integration.spec.ts',
+      'src/engagement/support/commands/append-support-ticket-message.command.spec.ts',
+      'test/integration/engagement/support/support.integration.spec.ts',
     ],
     rationale:
       'support message append는 ticket status validation과 notification side effect를 함께 처리한다.',
   }),
   entry({
-    path: 'src/support/commands/create-support-ticket.command.ts',
-    owner: 'support/commands',
+    path: 'src/engagement/support/commands/create-support-ticket.command.ts',
+    owner: 'engagement/support/commands',
     coverageClass: 'side-effect-rollback',
     coverageRefs: [
-      'src/support/commands/create-support-ticket.command.spec.ts',
-      'test/integration/support/support.integration.spec.ts',
+      'src/engagement/support/commands/create-support-ticket.command.spec.ts',
+      'test/integration/engagement/support/support.integration.spec.ts',
     ],
     rationale:
       'support ticket creation은 ticket/message/notification 초기 row를 partial write 없이 생성한다.',

@@ -375,62 +375,62 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'structured logger emits operational log timestamps for observability only.',
   }),
   entry({
-    path: 'src/notifications/mail/notification-mail-dispatcher.service.ts',
-    owner: 'notifications/mail',
+    path: 'src/engagement/notifications/mail/notification-mail-dispatcher.service.ts',
+    owner: 'engagement/notifications/mail',
     category: 'date-arithmetic',
     rationale:
       'notification mail retry time is derived from the database time or the injected dispatcher now.',
   }),
   entry({
-    path: 'src/notifications/mail/notification-mail-outbox.repository.ts',
-    owner: 'notifications/mail',
+    path: 'src/engagement/notifications/mail/notification-mail-outbox.repository.ts',
+    owner: 'engagement/notifications/mail',
     category: 'date-arithmetic',
     rationale: 'notification mail lease cutoff is derived from explicit dispatcher now input.',
   }),
   entry({
-    path: 'src/notifications/outbox/notification-dispatcher.service.ts',
-    owner: 'notifications/outbox',
+    path: 'src/engagement/notifications/outbox/notification-dispatcher.service.ts',
+    owner: 'engagement/notifications/outbox',
     category: 'dispatcher-default',
     rationale:
       'notification dispatcher accepts injected now and uses fallback only for worker claim/retry scheduling.',
   }),
   entry({
-    path: 'src/notifications/outbox/notification-outbox.repository.ts',
-    owner: 'notifications/outbox',
+    path: 'src/engagement/notifications/outbox/notification-outbox.repository.ts',
+    owner: 'engagement/notifications/outbox',
     category: 'date-arithmetic',
     rationale: 'notification outbox lease cutoff is derived from explicit dispatcher now input.',
   }),
   entry({
-    path: 'src/notifications/queries/notification-list-cursor.ts',
-    owner: 'notifications/queries',
+    path: 'src/engagement/notifications/queries/notification-list-cursor.ts',
+    owner: 'engagement/notifications/queries',
     category: 'parser',
     rationale:
       'notification cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/notifications/retention/user-notification-disposal.task.ts',
-    owner: 'notifications/retention',
+    path: 'src/engagement/notifications/retention/user-notification-disposal.task.ts',
+    owner: 'engagement/notifications/retention',
     category: 'date-arithmetic',
     rationale:
       'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
   }),
   entry({
-    path: 'src/notices/queries/global-notice-list.cursor.ts',
-    owner: 'notices/queries',
+    path: 'src/engagement/notices/queries/global-notice-list.cursor.ts',
+    owner: 'engagement/notices/queries',
     category: 'parser',
     rationale:
       'global notice cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/notices/cache/global-notice.cache.ts',
-    owner: 'notices/cache',
+    path: 'src/engagement/notices/cache/global-notice.cache.ts',
+    owner: 'engagement/notices/cache',
     category: 'cache-ttl',
     rationale:
       'the end of the scheduled-start search is the database-now plus the reuse time; it never reads the server wall clock.',
   }),
   entry({
-    path: 'src/notices/repositories/notice-dismissal.repository.ts',
-    owner: 'notices/repositories',
+    path: 'src/engagement/notices/repositories/notice-dismissal.repository.ts',
+    owner: 'engagement/notices/repositories',
     category: 'date-arithmetic',
     rationale:
       'the start of the just-withdrawn window is the database-now minus the given length; it never reads the server wall clock.',
@@ -566,40 +566,40 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'bookmark list cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/support/commands/close-idle-support-tickets.command.ts',
-    owner: 'support/commands',
+    path: 'src/engagement/support/commands/close-idle-support-tickets.command.ts',
+    owner: 'engagement/support/commands',
     category: 'date-arithmetic',
     rationale: 'the 14-day cutoff derives from the database-now the lifecycle sweep passes in.',
   }),
   entry({
-    path: 'src/support/commands/append-support-ticket-message.command.ts',
-    owner: 'support/commands',
+    path: 'src/engagement/support/commands/append-support-ticket-message.command.ts',
+    owner: 'engagement/support/commands',
     category: 'date-arithmetic',
     rationale: 'the reply limit look-back start derives from the database now of the write.',
   }),
   entry({
-    path: 'src/support/commands/create-support-ticket.command.ts',
-    owner: 'support/commands',
+    path: 'src/engagement/support/commands/create-support-ticket.command.ts',
+    owner: 'engagement/support/commands',
     category: 'date-arithmetic',
     rationale: 'the rate limit look-back start derives from the database now of the write.',
   }),
   entry({
-    path: 'src/support/retention/support-ticket-disposal.tasks.ts',
-    owner: 'support/retention',
+    path: 'src/engagement/support/retention/support-ticket-disposal.tasks.ts',
+    owner: 'engagement/support/retention',
     category: 'date-arithmetic',
     rationale:
       'disposal cutoffs and deadlines are derived from the database-now the retention sweep passes in.',
   }),
   entry({
-    path: 'src/support/policies/support-ticket-rate-limit.policy.ts',
-    owner: 'support/policies',
+    path: 'src/engagement/support/policies/support-ticket-rate-limit.policy.ts',
+    owner: 'engagement/support/policies',
     category: 'date-arithmetic',
     rationale:
       'the time a full window frees a place derives from ticket creation times and explicit now input.',
   }),
   entry({
-    path: 'src/support/queries/support-ticket-list.cursor.ts',
-    owner: 'support/queries',
+    path: 'src/engagement/support/queries/support-ticket-list.cursor.ts',
+    owner: 'engagement/support/queries',
     category: 'parser',
     rationale:
       'support ticket cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
