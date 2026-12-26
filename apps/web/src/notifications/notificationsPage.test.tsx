@@ -1,6 +1,5 @@
 import type { ReceivedNotification } from '@repo/notifications-contract';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthSession } from '@/auth/hooks';
 import AboutPage from '@/app/settings/about/page';
@@ -8,9 +7,9 @@ import MePageClient from '@/settings/MePageClient';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
 import InquiriesPageClient from '@/support/InquiriesPageClient';
 import SupportHomePageClient from '@/support/SupportHomePageClient';
-import type { NotificationFeed } from './feed/notificationFeed';
 import { NotificationFeedProvider } from './NotificationFeedProvider';
 import NotificationsPageClient from './NotificationsPageClient';
+import { fakeFeed } from './test-support/fakeFeed';
 
 const mockReplace = vi.fn();
 const router = { replace: mockReplace, push: vi.fn() };
@@ -62,37 +61,6 @@ function chat(id: string, minute: number): ReceivedNotification {
 const page = (items: readonly ReceivedNotification[], nextCursor: string | null = null) =>
   ok({ items, pageInfo: { hasNextPage: nextCursor !== null, nextCursor } });
 
-// The feed a page follows, driven by the test.
-function fakeFeed(count = 0) {
-  const arrivals = new Set<(arrived: ReceivedNotification) => void>();
-  const stale = new Set<() => void>();
-  const leave = vi.fn();
-  const feed = {
-    follow: vi.fn(() => leave),
-    unreadCount: () => count,
-    onUnreadCount: () => () => undefined,
-    refreshCount: vi.fn(),
-    onArrival: (listener) => {
-      arrivals.add(listener);
-      return () => void arrivals.delete(listener);
-    },
-    onStale: (listener) => {
-      stale.add(listener);
-      return () => void stale.delete(listener);
-    },
-  } satisfies NotificationFeed;
-  const load = () => Promise.resolve(feed);
-  return {
-    ...feed,
-    leave,
-    listening: () => arrivals.size + stale.size,
-    arrive: (arrived: ReceivedNotification) => act(() => arrivals.forEach((tell) => tell(arrived))),
-    goStale: () => act(async () => stale.forEach((tell) => tell())),
-    wrapper: ({ children }: { children: ReactNode }) => (
-      <NotificationFeedProvider load={load}>{children}</NotificationFeedProvider>
-    ),
-  };
-}
 const row = (name: RegExp) => screen.findByRole('link', { name });
 const rowNames = () =>
   within(screen.getByRole('tabpanel'))
