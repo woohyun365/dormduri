@@ -55,7 +55,7 @@ apps/web/src/auth/
   `useAuthSession`이 확인을 한 번 더 해 같은 gate를 지난다. 다른 403은 알리지 않는다. 그래서 화면은 이 거부를 따로 처리하지 않아도 된다.
   스스로 `/restricted`로 보내는 화면(비밀번호 변경, 탈퇴, 로그인한 기기, 재동의)은 그대로 둔다. 정지 중에도 열리는 새 문의 화면은 gate가
   옮기지 않으므로 스스로 보내야 한다.
-- 정지 표시 cookie(AU-R164, `auth-restricted`)는 첫 화면의 틀만 고른다. 정지라고 답한 로그인과 session 확인의 BFF가 값 없는 표시로 남기고,
+- 정지 표시 cookie(AU-R164, `auth-restricted`)는 첫 화면의 틀만 고르고, 로그인 cookie가 함께 있을 때만 쓴다. 정지라고 답한 로그인과 session 확인의 BFF가 값 없는 표시로 남기고,
   정지가 아니라는 답과 로그인을 끝내는 답이 지운다. `/support`와 `/notifications` layout이 `RestrictedMark`로 읽어 넘기고,
   `useAuthSession`의 `expectsRestriction`이 이 탭의 첫 확인이 답하기 전에만 쓴다. 정지 중에 열리는 page는 처음부터 정지 틀로 그리고, 닫힌
   page는 확인이 답할 때까지 비워 둔다. 표시만 보고 회원을 다른 page로 보내거나 자료를 읽지 않는다.
