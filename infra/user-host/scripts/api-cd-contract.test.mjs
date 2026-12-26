@@ -1001,6 +1001,8 @@ test('the Auth smoke runs inside the recovering smoke step only for a deploy and
   const labelFor = (action) =>
     evaluate(given('auth-label'), { steps: { request: { outputs: { action } } } });
   assert.equal(labelFor('deploy'), 'API CD Auth 단계');
+  // API는 Web보다 먼저 올라가 직전 ingress를 만날 수 있으므로 닫힌 화면은 되돌리는 실패가 아니다.
+  assert.equal(given('ops-closed'), 'skip');
   assert.equal(labelFor('rollback'), '');
   assert.equal(labelFor('maintenance'), '');
 

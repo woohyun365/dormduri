@@ -128,8 +128,9 @@ Ingress(`ingress/conf.d/dormduri.conf`)는 apex `dormduri.com`의 허용 목록�
   `ingress/snippets/proxy-realtime.conf`가 정한다: 접속 주소는 ingress가 본 값 하나로 덮어쓰고, 로그인 cookie와 `Authorization`은 보내지
   않으며, Origin은 API가 검사하도록 그대로 넘긴다. 연결 ticket과 연결 실패 신호는 Web BFF가 받는다. API의 허용 Origin과 접속 주소 신뢰는
   compose 계약 검사가 고정한다(`scripts/compose-contract.mjs` `apiRealtimeProblems`). 연결 확인은 `scripts/realtime-smoke.mjs`가 허용
-  Origin의 연결과 허용 밖 Origin의 거부를 짝으로 본다. ticket이 필요해 배포 단계의 외부 smoke에는 넣지 않았다. 배포·되돌림 차례와 운영에서
-  잴 것은 [실시간 socket 경로](../release/runbooks/api-stage-deploy.md#실시간-socket-경로)에 있다.
+  Origin의 연결과 허용 밖 Origin의 거부를 짝으로 본다. API는 namespace 응답을 보낸 뒤에 ticket을 확인하므로, 연결 뒤 3초 동안 거부나 끊김이
+  없어야 연결로 센다. 배포 뒤 smoke와 매시 점검은 점검 계정으로 로그인한 자리에서 ticket을 받아 이 확인을 부른다(`scripts/ops-smoke.mjs`).
+  배포·되돌림 차례와 운영에서 잴 것은 [실시간 socket 경로](../release/runbooks/api-stage-deploy.md#실시간-socket-경로)에 있다.
 - 접속 log는 client IP를 가린 값(IPv4 /24·IPv6 /48), query string을 뗀 경로, user agent, `X-Request-Id`만 남기고 referer를
   남기지 않는다(`ingress/nginx.conf`, 정책은 `docs/policies/operational-observability.md` OO-R1). Error log는 nginx가 줄마다
   원본 client 주소·요청 줄·referrer를 붙이므로 alert 이상만 쓴다. Web·API 실패 원인은 접속 log 상태와 각 service log로 본다.
