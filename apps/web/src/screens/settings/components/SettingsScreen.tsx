@@ -3,7 +3,7 @@ import { secondaryButton } from '@/screens/ui/controls';
 import { LoadStatus, useFirstReading } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
-import { isReading, type LoadState } from '@/screens/ui/model/loadState';
+import type { LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks } from '@/screens/ui/nav';
 import { settingsCopy } from '../model/settingsCopy';
 import { settingsSections, type SettingsAccount } from '../model/settingsRows';
@@ -34,8 +34,8 @@ export function SettingsScreen({
   const ready = account.status === 'ready' ? account.value : null;
   const recovery = ready?.recoveryEmail;
   // Both reads fill one box, so it is read until both have answered.
-  const status = recovery === 'loading' || recovery === 'slow' ? recovery : account.status;
-  const first = useFirstReading(isReading(status));
+  const status = recovery === 'loading' ? recovery : account.status;
+  const first = useFirstReading(status === 'loading');
   const pending = logout === 'pending';
   return (
     <ServicePage
@@ -46,7 +46,7 @@ export function SettingsScreen({
       title={settingsCopy.title}
     >
       <LoadStatus status={status} copy={settingsCopy.load} onRetry={onRetry} />
-      {settingsSections(isReading(account.status) ? 'reading' : ready).map((section) => (
+      {settingsSections(account.status === 'loading' ? 'reading' : ready).map((section) => (
         <section
           key={section.key}
           aria-labelledby={`settings-${section.key}`}

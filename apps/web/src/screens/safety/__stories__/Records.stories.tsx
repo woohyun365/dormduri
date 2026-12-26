@@ -89,7 +89,6 @@ export const SeasonMoreFailed: Story = {
   args: { records: many('failed') },
 };
 export const Loading: Story = { name: '불러오는 중', args: { records: { status: 'loading' } } };
-export const Slow: Story = { name: '느린 연결', args: { records: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '못 불러옴',
   args: { records: { status: 'unavailable' } },

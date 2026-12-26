@@ -12,7 +12,7 @@ export const RECONSENT_PATH = '/reconsent';
 
 /** The documents owed, as the controller read them. */
 export type ReconsentDocuments =
-  | { readonly status: 'loading' | 'slow' }
+  | { readonly status: 'loading' }
   | { readonly status: 'unavailable' }
   | { readonly status: 'ready'; readonly pending: readonly LegalPendingConsent[] };
 

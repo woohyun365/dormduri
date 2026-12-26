@@ -7,18 +7,10 @@ import type {
 import { ChevronDown, ChevronRight, FileText } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { primaryButton } from '@/screens/ui/controls';
-import {
-  ButtonBar,
-  LoadAnnouncement,
-  ReadPlaces,
-  Skeleton,
-  Spot,
-  WordsBar,
-} from '@/screens/ui/feedback';
+import { ButtonBar, LoadAnnouncement, Skeleton, Spot, WordsBar } from '@/screens/ui/feedback';
 import { Callout, FormMessage } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import { legalDocumentPaths } from '@/screens/ui/model/legalAddress';
-import { isReading } from '@/screens/ui/model/loadState';
 import { legalLinkCopy } from '../../model/frameCopy';
 import {
   ALL_CONSENT_CHECKS,
@@ -36,7 +28,7 @@ import { CollectionFacts } from './CollectionFacts';
 import { PreviousStep, SignupStepBar } from './SignupFrame';
 
 export type SignupLegalDocuments =
-  | { readonly status: 'loading' | 'slow' }
+  | { readonly status: 'loading' }
   | { readonly status: 'unavailable' }
   | { readonly status: 'ready'; readonly bundle: ActiveLegalDocumentsBundleResponse };
 
@@ -88,7 +80,7 @@ export function SignupConsentStep({
     >
       <LoadAnnouncement
         status={documents.status}
-        words={{ loading: copy.loading.title, done: copy.loaded }}
+        words={{ loading: copy.loading.title, slow: copy.slow, done: copy.loaded }}
       />
       {stale && documents.status !== 'unavailable' ? (
         <Callout tone="caution" role="alert" title={copy.stale.title} detail={copy.stale.detail} />
@@ -135,10 +127,8 @@ export function SignupConsentStep({
         </form>
       ) : (
         <div className={formStack}>
-          {isReading(documents.status) ? (
-            <ReadPlaces status={documents.status} slow={copy.slow}>
-              <ItemsSkeleton />
-            </ReadPlaces>
+          {documents.status === 'loading' ? (
+            <ItemsSkeleton />
           ) : (
             <>
               <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
@@ -157,7 +147,7 @@ export function SignupConsentStep({
           )}
           {/* It waits for no read. */}
           <PrivacyPolicyRow />
-          {isReading(documents.status) ? (
+          {documents.status === 'loading' ? (
             <Skeleton>
               <ButtonBar of={signupFlowCopy.next} />
             </Skeleton>

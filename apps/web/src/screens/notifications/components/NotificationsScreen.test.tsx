@@ -151,8 +151,8 @@ describe('NotificationsScreen', () => {
     expect(first).toHaveTextContent('질문 new');
   });
 
-  it.each(['loading', 'slow'] as const)('keeps the tabs over the %s read', async (status) => {
-    render(inbox({ all: list([], { read: { status } }) }));
+  it('keeps the tabs over the loading read', async () => {
+    render(inbox({ all: list([], { read: { status: 'loading' } }) }));
     expect(screen.getAllByRole('tab')).toHaveLength(2);
     expect(screen.queryByRole('link', { name: /질문/ })).toBeNull();
     expect((await screen.findAllByText(/알림을 불러오/))[0]).toBeInTheDocument();

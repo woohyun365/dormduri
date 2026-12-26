@@ -29,7 +29,6 @@ import {
 } from '@/screens/auth/reconsent';
 import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 import { afterSkeleton } from '@/hooks/skeletonRest';
-import { SLOW_READ_MS } from '@/hooks/usePageRead';
 
 // The reconsent page's controller (/reconsent, AU-R156). The documents owed are the service's answer, not the session's
 // mark: an empty list sends the member on to the address's `next` (the arrival screen without one) with a full load, so
@@ -85,35 +84,24 @@ export default function ReconsentPageClient() {
     const controller = new AbortController();
     // A submit that met a changed version waits for this read before the button counts again.
     const release = () => setSubmit((current) => (current === 'pending' ? 'idle' : current));
-    const slow = setTimeout(
+    reconsentApi.getPending(controller.signal).then(
+      (answer) =>
+        afterSkeleton(() => {
+          if (controller.signal.aborted) return;
+          release();
+          if (answer.ok) settle(answer.data);
+          else if (answer.status === 401) toLogin();
+          else if (isRestrictedRefusal(answer)) toRestriction();
+          else setDocuments({ status: 'unavailable' });
+        }),
       () =>
-        setDocuments((current) => (current.status === 'loading' ? { status: 'slow' } : current)),
-      SLOW_READ_MS,
+        afterSkeleton(() => {
+          if (controller.signal.aborted) return;
+          release();
+          setDocuments({ status: 'unavailable' });
+        }),
     );
-    reconsentApi
-      .getPending(controller.signal)
-      .then(
-        (answer) =>
-          afterSkeleton(() => {
-            if (controller.signal.aborted) return;
-            release();
-            if (answer.ok) settle(answer.data);
-            else if (answer.status === 401) toLogin();
-            else if (isRestrictedRefusal(answer)) toRestriction();
-            else setDocuments({ status: 'unavailable' });
-          }),
-        () =>
-          afterSkeleton(() => {
-            if (controller.signal.aborted) return;
-            release();
-            setDocuments({ status: 'unavailable' });
-          }),
-      )
-      .finally(() => clearTimeout(slow));
-    return () => {
-      controller.abort();
-      clearTimeout(slow);
-    };
+    return () => controller.abort();
   }, [attempt, settle, signedIn, toLogin, toRestriction]);
 
   const send = async (ids: readonly string[]) => {

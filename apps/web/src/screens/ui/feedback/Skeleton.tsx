@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 // blank as a whole: its border and the lines between its rows stand from the start, and bars take the place of every word
 // and mark in it, the names of its rows included, so words and bars never mix in one box. What stands outside such a box
 // is drawn from the start. The bars and the spots turn visible after a short wait, so a quick read shows neither, and
-// nothing in them moves. Screen readers hear LoadStatus instead. `data-skeleton` is what hooks/skeletonRest.ts looks for.
+// then glow together until the read ends. Screen readers hear LoadStatus instead. `data-skeleton` gives them that motion
+// (styles/tokens/utilities.css) and is what hooks/skeletonRest.ts looks for.
 
 /** A line still blank, as tall as a line of the text around it and as wide as a usual value. */
 export function Bar({ className = '' }: { className?: string }) {

@@ -10,7 +10,7 @@ import { AuthValue } from '@/screens/ui/form/AuthValue';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { ServicePage } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import { isReading, type LoadState } from '@/screens/ui/model/loadState';
+import type { LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 import { QuestionDialog } from '@/screens/ui/overlay';
 import type { NicknameLock } from '../model/profileRows';
@@ -126,7 +126,7 @@ export function NicknameScreen({
     >
       {member.status === 'ready' ? (
         <AuthValue label={copy.current} value={member.value.nickname} />
-      ) : isReading(member.status) ? (
+      ) : member.status === 'loading' ? (
         <ValueSkeleton label={copy.current} />
       ) : null}
       <LoadStatus status={member.status} copy={profileCopy.load} onRetry={onRetry}>

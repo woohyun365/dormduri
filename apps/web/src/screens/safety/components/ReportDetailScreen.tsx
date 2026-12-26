@@ -12,7 +12,6 @@ import {
 } from '@/screens/ui/feedback';
 import { Callout, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
-import { isReading } from '@/screens/ui/model/loadState';
 import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
 import {
@@ -47,7 +46,7 @@ export function ReportDetailScreen({
 }) {
   const copy = reportDetailCopy;
   const detail = report.status === 'ready' ? report.value : null;
-  const first = useFirstReading(isReading(report.status));
+  const first = useFirstReading(report.status === 'loading');
   return (
     <ActivityPage
       current="records"

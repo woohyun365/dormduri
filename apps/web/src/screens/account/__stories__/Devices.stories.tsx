@@ -117,7 +117,6 @@ export const OthersConfirmLight: Story = {
   args: { othersQuestion: 'asking', palette: 'light' },
 };
 export const Loading: Story = { name: '불러오는 중', args: { list: { status: 'loading' } } };
-export const Slow: Story = { name: '느린 연결', args: { list: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '불러오지 못함',
   args: { list: { status: 'unavailable' } },

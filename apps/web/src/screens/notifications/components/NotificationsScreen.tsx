@@ -124,7 +124,11 @@ export function NotificationsScreen({
       {/* Here and not in the tab: an inbox without a notification has no tabs. */}
       <LoadAnnouncement
         status={all.read.status}
-        words={{ loading: notificationCopy.load.loading.title, done: notificationCopy.load.done }}
+        words={{
+          loading: notificationCopy.load.loading.title,
+          slow: notificationCopy.load.slow,
+          done: notificationCopy.load.done,
+        }}
       />
       {all.read.status === 'unavailable' ? (
         <LoadStatus status="unavailable" copy={notificationCopy.load} onRetry={all.onRetry} />

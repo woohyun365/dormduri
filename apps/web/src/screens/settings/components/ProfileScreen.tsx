@@ -2,7 +2,7 @@ import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { LoadStatus, useFirstReading } from '@/screens/ui/feedback';
 import { Callout, type AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
-import { isReading, type LoadState } from '@/screens/ui/model/loadState';
+import type { LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 import { profileSections, type ProfileAccount } from '../model/profileRows';
 import { profileCopy } from '../model/settingsCopy';
@@ -23,7 +23,7 @@ export function ProfileScreen({
   onRetry?: () => void;
   palette?: AuthPalette;
 }) {
-  const reading = isReading(account.status);
+  const reading = account.status === 'loading';
   const first = useFirstReading(reading);
   const values = account.status === 'ready' ? account.value : reading ? 'reading' : null;
   return (

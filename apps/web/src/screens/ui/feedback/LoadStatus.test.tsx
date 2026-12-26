@@ -6,7 +6,7 @@ import { LoadStatus } from './LoadStatus';
 const copy: LoadCopy = {
   loading: { title: '공지를 불러오고 있어요.' },
   done: '공지를 불러왔어요.',
-  slow: { title: '시간이 걸리고 있어요', detail: '조금만 기다려 주세요.' },
+  slow: '공지를 불러오는 데 시간이 걸리고 있어요.',
   failed: { title: '공지를 불러오지 못했어요', detail: '다시 시도해 주세요.', retry: '다시' },
 } as LoadCopy;
 type Props = Parameters<typeof LoadStatus>[0];
@@ -40,10 +40,17 @@ describe('LoadStatus', () => {
     expect(screen.getByRole('status')).toHaveTextContent('공지를 불러왔어요.');
   });
 
-  it('keeps the skeleton under the box that says the connection is slow', () => {
-    render(status({ status: 'slow' }));
+  it('tells a screen reader alone that a read runs long, and then its end', () => {
+    const { rerender } = render(status({}));
+    pass(4_999);
+    expect(screen.getByRole('status')).toHaveTextContent('공지를 불러오고 있어요.');
+    pass(1);
+    const line = screen.getByRole('status');
+    expect(line).toHaveTextContent('공지를 불러오는 데 시간이 걸리고 있어요.');
+    expect(line).toHaveClass('sr-only');
     expect(screen.getByText('자리')).toBeInTheDocument();
-    expect(screen.getByText('시간이 걸리고 있어요')).toBeInTheDocument();
+    rerender(status({ status: 'ready' }));
+    expect(line).toHaveTextContent('공지를 불러왔어요.');
   });
 
   it('says a failure at once, without the line of a read that is done', () => {
@@ -62,17 +69,13 @@ describe('LoadStatus', () => {
     expect(screen.queryByText('자리')).toBeNull();
   });
 
-  it('says that the connection is slow over the value kept while another is read', () => {
-    render(status({ status: 'ready', changing: 'slow' }));
-    expect(screen.getByText('시간이 걸리고 있어요')).toBeInTheDocument();
-    expect(screen.queryByText('자리')).toBeNull();
-  });
-
   it('tells of another value read under the one shown', () => {
-    const { rerender } = render(status({ status: 'ready', changing: 'loading' }));
+    const { rerender } = render(status({ status: 'ready', changing: true }));
     expect(screen.queryByText('자리')).toBeNull();
     pass(300);
     expect(screen.getByRole('status')).toHaveTextContent('공지를 불러오고 있어요.');
+    pass(4_700);
+    expect(screen.getByRole('status')).toHaveTextContent(copy.slow);
     rerender(status({ status: 'ready' }));
     expect(screen.getByRole('status')).toHaveTextContent('공지를 불러왔어요.');
   });

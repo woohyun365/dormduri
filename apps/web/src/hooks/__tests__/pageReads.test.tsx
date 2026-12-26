@@ -47,7 +47,6 @@ import {
 } from '@/screens/support/__stories__/fixtures';
 
 const loading = { status: 'loading' } as const;
-const slow = { status: 'slow' } as const;
 const missing = { status: 'missing' } as const;
 const failed = { status: 'unavailable' } as const;
 const ready = <T,>(value: T) => ({ status: 'ready', value }) as const;
@@ -56,11 +55,7 @@ const bar = { logout: 'idle', onLogout: () => undefined } as const;
 const summary = { kind: 'SUSPENSION', end: restrictedSuspended.end } as const;
 
 type Read<T> =
-  | typeof loading
-  | typeof slow
-  | typeof missing
-  | typeof failed
-  | { readonly status: 'ready'; readonly value: T };
+  typeof loading | typeof missing | typeof failed | { readonly status: 'ready'; readonly value: T };
 const noticePage = (notice: Read<typeof infoDetail>) => (
   <NoticeDetailScreen viewer={visitor} notice={notice} />
 );
@@ -162,11 +157,9 @@ describe('the end of a read that took a while', () => {
 });
 
 // Every page that reads, in the phases of its read, and every read beside a page's own. A page whose failure shows none
-// of its parts, or offers no way to read again, has nothing to keep; `slow: null` is no read but the
-// session check, which gives up after three seconds.
+// of its parts, or offers no way to read again, has nothing to keep.
 type Phases = {
   loading: ReactElement;
-  slow: ReactElement | null;
   failed?: ReactElement;
   ready: readonly ReactElement[];
 };
@@ -276,7 +269,6 @@ const besideNotice = (list: Parameters<typeof NoticeDetailScreen>[0]['list']) =>
 const pages: Record<string, Phases> = {
   settings: {
     loading: settingsPage(loading),
-    slow: settingsPage(slow),
     failed: settingsPage(failed),
     ready: [
       settingsPage(ready({ email, recoveryEmail: { kind: 'none' } })),
@@ -285,24 +277,20 @@ const pages: Record<string, Phases> = {
   },
   'settings whose recovery address is still read': {
     loading: settingsPage(ready({ email, recoveryEmail: 'loading' })),
-    slow: settingsPage(ready({ email, recoveryEmail: 'slow' })),
     ready: [settingsPage(ready({ email, recoveryEmail: { kind: 'none' } }))],
   },
   'the hub': {
     loading: mePage(loading),
-    slow: mePage(slow),
     failed: mePage(failed),
     ready: [mePage(ready({ nickname: '새벽의룸메', campus: '춘천', college: 'IT대' }))],
   },
   'the profile': {
     loading: profilePage(loading),
-    slow: profilePage(slow),
     failed: profilePage(failed),
     ready: [profilePage(ready(account))],
   },
   'the nickname': {
     loading: nicknamePage(loading),
-    slow: nicknamePage(slow),
     failed: nicknamePage(failed),
     ready: [
       nicknamePage(ready({ nickname: '새벽의룸메', lock: { kind: 'open' } })),
@@ -311,67 +299,56 @@ const pages: Record<string, Phases> = {
   },
   'the college': {
     loading: collegePage(loading),
-    slow: collegePage(slow),
     failed: collegePage(failed),
     ready: [collegePage(ready({ current: 'IT대', block: null }))],
   },
   'the devices': {
     loading: devicesPage(loading),
-    slow: devicesPage(slow),
     failed: devicesPage(failed),
     ready: [devicesPage({ status: 'ready', devices: [] })],
   },
   'the consent of signup': {
     loading: consentPage(loading),
-    slow: consentPage(slow),
     failed: consentPage(failed),
     ready: [consentPage({ status: 'ready', bundle })],
   },
   reconsent: {
     loading: reconsentPage(loading),
-    slow: reconsentPage(slow),
     failed: reconsentPage(failed),
     ready: [reconsentPage({ status: 'ready', pending: [owed] })],
   },
   'the help center': {
     loading: members(loading, loading),
-    slow: members(slow, slow),
     failed: members(failed, failed),
     ready: [members(ready(faqs), ready(inquiries)), members(ready([]), ready([]))],
   },
   'the help center whose inquiries were read': {
     loading: members(loading, ready(inquiries)),
-    slow: members(slow, ready(inquiries)),
     failed: members(failed, ready(inquiries)),
     ready: [members(ready(faqs), ready(inquiries))],
   },
   'the help center of a visitor': {
     loading: helpPage({ faqs: loading }),
-    slow: helpPage({ faqs: slow }),
     failed: helpPage({ faqs: failed }),
     ready: [helpPage({ faqs: ready(faqs) })],
   },
   'the questions': {
     loading: faqPage(loading),
-    slow: faqPage(slow),
     failed: faqPage(failed),
     ready: [faqPage(ready(faqs)), faqPage(ready([]))],
   },
   'the inquiries': {
     loading: inquiriesPage(loading),
-    slow: inquiriesPage(slow),
     failed: inquiriesPage(failed),
     ready: [inquiriesPage(ready({ rows: inquiries, hasMore: false }))],
   },
   'an inquiry': {
     loading: inquiryPage(loading),
-    slow: inquiryPage(slow),
     failed: inquiryPage(failed),
     ready: [inquiryPage(ready(openInquiry)), inquiryPage(ready(reportAppealInquiry))],
   },
   'the record of an appeal': {
     loading: inquiryPage(ready(reportAppealInquiry), 'loading'),
-    slow: inquiryPage(ready(reportAppealInquiry), 'slow'),
     ready: [
       inquiryPage(ready(reportAppealInquiry), {
         title: '프로필 · 룸메 후보 신고',
@@ -382,19 +359,16 @@ const pages: Record<string, Phases> = {
   },
   notices: {
     loading: noticesPage(loading),
-    slow: noticesPage(slow),
     failed: noticesPage(failed),
     ready: [noticesPage(ready({ rows: noticeRows, hasMore: false }))],
   },
   'a notice': {
     loading: noticePage(loading),
-    slow: noticePage(slow),
     failed: noticePage(failed),
     ready: [noticePage(ready(infoDetail))],
   },
   'the inbox': {
     loading: inboxPage(loading),
-    slow: inboxPage(slow),
     failed: inboxPage(failed),
     ready: [
       inboxPage(
@@ -409,52 +383,43 @@ const pages: Record<string, Phases> = {
   },
   'the records': {
     loading: recordsPage(loading),
-    slow: recordsPage(slow),
     failed: recordsPage(failed),
     ready: [recordsPage(ready(records))],
   },
   'a report': {
     loading: reportPage(loading),
-    slow: reportPage(slow),
     failed: reportPage(failed),
     ready: [reportPage(ready(reportReceived)), reportPage(ready(reportActionTaken))],
   },
   'a measure': {
     loading: measurePage(loading),
-    slow: measurePage(slow),
     failed: measurePage(failed),
     ready: [measurePage(ready(measureActive))],
   },
   'the blocks': {
     loading: blocksPage(loading),
-    slow: blocksPage(slow),
     failed: blocksPage(failed),
     ready: [blocksPage(ready({ rows: blocks, hasMore: false }))],
   },
   'the restriction': {
     loading: restrictedPage(loading),
-    slow: restrictedPage(slow),
     failed: restrictedPage(failed),
     ready: [restrictedPage(ready(restrictedSuspended))],
   },
   'the restriction before the session is checked': {
     loading: restrictedPage(loading, null),
-    slow: null,
     ready: [restrictedPage(ready(restrictedSuspended))],
   },
   'the withdrawal request': {
     loading: withdrawalPage(null),
-    slow: null,
     ready: [withdrawalPage('SUSPENDED')],
   },
   'the inquiries beside an inquiry': {
     loading: besideInquiry(loading),
-    slow: besideInquiry(slow),
     ready: [besideInquiry(ready({ rows: inquiries, hasMore: false }))],
   },
   'the notices beside a notice': {
     loading: besideNotice(loading),
-    slow: besideNotice(slow),
     ready: [besideNotice(ready({ rows: noticeRows, hasMore: false }))],
   },
 };
@@ -518,30 +483,28 @@ describe('a page while it is read', () => {
     expect(screen.getByRole('link', { name: new RegExp(name) })).toBeVisible();
   });
 
-  // The page's own read and one beside it alike: a reader who does not see the bars hears that something is read, and how
-  // it ended.
+  // The page's own read and one beside it alike: a reader who does not see the bars hears that something is read, that it
+  // runs long, and how it ended. The page itself draws nothing of a long read (Owner 2026-12-26).
   it.each(phases)('tells a screen reader of the read and of its end: %s', (_name, page) => {
-    const { rerender } = render(page.loading);
+    const { container, rerender } = render(page.loading);
+    const drawn = wordsSeen(container);
     act(() => vi.advanceTimersByTime(300));
     const lines = screen
       .getAllByRole('status')
       .filter(({ textContent }) => textContent?.endsWith('불러오고 있어요.'));
     expect(lines.length).toBeGreaterThan(0);
+    act(() => vi.advanceTimersByTime(4_699));
+    for (const line of lines) expect(line).toHaveTextContent(/불러오고 있어요\.$/u);
+    act(() => vi.advanceTimersByTime(1));
+    for (const line of lines)
+      expect(line).toHaveTextContent(/불러오는 데 시간이 걸리고 있어요\.$/u);
+    expect(wordsSeen(container)).toEqual(drawn);
     rerender(page.ready[0]!);
     for (const line of lines) {
       expect(line).toBeInTheDocument();
       expect(line).toHaveTextContent(/불러왔어요\.$/u);
     }
   });
-
-  it.each(phases.filter(([, { slow: page }]) => page))(
-    'says that the connection is slow, over the bars: %s',
-    (_name, page) => {
-      const { container } = render(page.slow!);
-      expect(screen.getAllByText(/불러오는 데 시간이 걸리고 있어요\.$/u).length).toBeGreaterThan(0);
-      expect(container.querySelector('[data-skeleton]')).not.toBeNull();
-    },
-  );
 
   it.each<[string, ReactElement, ReactElement, RegExp]>([
     [

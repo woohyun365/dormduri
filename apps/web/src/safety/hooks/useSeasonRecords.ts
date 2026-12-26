@@ -3,13 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AccountRefusal, AccountResult } from '@/auth/api';
 import { afterSkeleton } from '@/hooks/skeletonRest';
-import { SLOW_READ_MS } from '@/hooks/usePageRead';
 import { nextToRead, SEASON_PAGE, type MoreRead, type SeasonPages } from '@/screens/safety';
 import { safetyApi } from '../api/safetyApi';
 
 /** One season's list: its read, or what was read with how many of its records are shown. */
 export type SeasonRead =
-  | { readonly status: 'loading' | 'slow' | 'unavailable' }
+  | { readonly status: 'loading' | 'unavailable' }
   | {
       readonly status: 'ready';
       readonly pages: SeasonPages;
@@ -71,11 +70,7 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
     const current = seasons.get(season);
     if (!signal || (current && current.status !== 'unavailable')) return;
     put(season, () => ({ status: 'loading' }));
-    const slow = setTimeout(() => {
-      if (!signal.aborted) put(season, () => ({ status: 'slow' }));
-    }, SLOW_READ_MS);
     const answer = await readUntil(season, null, SEASON_PAGE, signal).catch(() => null);
-    clearTimeout(slow);
     afterSkeleton(() => {
       if (signal.aborted) return;
       if (answer?.ok) {

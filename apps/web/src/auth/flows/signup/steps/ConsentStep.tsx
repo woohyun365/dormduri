@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { afterSkeleton } from '@/hooks/skeletonRest';
-import { SLOW_READ_MS } from '@/hooks/usePageRead';
 import { getSignupLegalDocumentsBundle } from '@/legal/api/legal-documents-bundle.api';
 import { SignupConsentStep, type SignupLegalDocuments } from '@/screens/auth/signup';
 import type { SignupFlow } from '../hooks/useSignupFlow';
@@ -15,13 +14,7 @@ export function ConsentStep({ flow }: { flow: SignupFlow }) {
 
   useEffect(() => {
     let closed = false;
-    const slow = setTimeout(
-      () =>
-        setDocuments((current) => (current.status === 'loading' ? { status: 'slow' } : current)),
-      SLOW_READ_MS,
-    );
-    void getSignupLegalDocumentsBundle().then((result) => {
-      clearTimeout(slow);
+    void getSignupLegalDocumentsBundle().then((result) =>
       afterSkeleton(() => {
         if (closed) return;
         if (result.status === 'unavailable') {
@@ -32,11 +25,10 @@ export function ConsentStep({ flow }: { flow: SignupFlow }) {
         }
         readDocuments(result.bundle);
         setDocuments({ status: 'ready', bundle: result.bundle });
-      });
-    });
+      }),
+    );
     return () => {
       closed = true;
-      clearTimeout(slow);
     };
   }, [attempt, dropConsent, readDocuments]);
 

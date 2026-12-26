@@ -4,7 +4,6 @@ import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { LoadStatus, StatusBadge, useFirstReading } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
-import { isReading } from '@/screens/ui/model/loadState';
 import { appealPath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { measureAppealKind } from '../model/safetyAnswers';
@@ -40,7 +39,7 @@ export function MeasureDetailScreen({
 }) {
   const copy = measureDetailCopy;
   const detail = measure.status === 'ready' ? measure.value : null;
-  const first = useFirstReading(isReading(measure.status));
+  const first = useFirstReading(measure.status === 'loading');
   return (
     <ActivityPage
       current="records"

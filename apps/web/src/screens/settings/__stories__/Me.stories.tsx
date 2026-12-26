@@ -36,7 +36,6 @@ export const Hub: Story = { name: '내 정보 hub' };
 export const HubLight: Story = { name: '내 정보 hub · light', args: { palette: 'light' } };
 export const NoUnread: Story = { name: '안 읽은 알림 없음', args: { unreadCount: 0 } };
 export const Loading: Story = { name: '불러오는 중', args: { me: { status: 'loading' } } };
-export const Slow: Story = { name: '오래 걸림', args: { me: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '불러오지 못함',
   args: { me: { status: 'unavailable' } },

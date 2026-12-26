@@ -1,4 +1,3 @@
-import { loadCopy } from '../../ui/model/loadCopy';
 import { requestCopy } from '../../ui/model/requestCopy';
 
 // The words of the device list (src/screens/account/README.md). The drawn sentences stay as they are; a device
@@ -28,8 +27,8 @@ export const devicesCopy = {
   logoutFailed: { title: '기기에서 로그아웃하지 못했어요', detail: requestCopy.retryLater },
   logoutNetwork: { title: '기기에서 로그아웃하지 못했어요', detail: requestCopy.network },
   loading: { title: '로그인한 기기를 불러오고 있어요.' },
+  slow: '로그인한 기기를 불러오는 데 시간이 걸리고 있어요.',
   loaded: '로그인한 기기를 불러왔어요.',
-  slow: loadCopy('로그인한 기기를').slow,
   loadFailed: {
     title: '로그인한 기기를 불러오지 못했어요',
     detail: '잠시 후 다시 불러와 주세요.',

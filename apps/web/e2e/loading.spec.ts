@@ -64,7 +64,7 @@ test.describe('불러오는 동안', () => {
     await watchSkeletons(page);
   });
 
-  // The wait is the utilities' own: each animation is held at a moment around it, so no clock decides.
+  // The wait is the skeleton's own: its animations are held at a moment around it, so no clock decides.
   test('빈 상자는 처음부터, 막대와 점은 0.3초가 지나야 보인다', async ({ page }) => {
     await page.route('**/api/notices?*', () => undefined);
     await page.goto(servicePaths.notices);
@@ -75,14 +75,44 @@ test.describe('불러오는 동안', () => {
           .locator(utility)
           .first()
           .evaluate((element, time) => {
-            const [animation] = element.getAnimations();
-            if (!animation) throw new Error('no animation');
-            animation.pause();
-            animation.currentTime = time;
+            const animations = element.getAnimations();
+            if (animations.length === 0) throw new Error('no animation');
+            for (const animation of animations) {
+              animation.pause();
+              animation.currentTime = time;
+            }
             return Number(getComputedStyle(element).opacity);
           }, ms);
       expect(await at(290), utility).toBe(0);
       expect(await at(330), utility).toBeGreaterThan(0);
+    }
+  });
+
+  // The glow comes back to where it rests every two seconds until the read ends; every bar and spot starts it together.
+  test('막대와 점은 함께 밝아졌다 돌아오고, 동작 줄이기에서는 가만히 있다', async ({ page }) => {
+    await page.route('**/api/notices?*', () => undefined);
+    const opacities = (ms: number) =>
+      page.locator('[data-skeleton]').evaluateAll((elements, time) => {
+        const all = elements.map((element) => {
+          for (const animation of element.getAnimations()) {
+            animation.pause();
+            animation.currentTime = time;
+          }
+          return Number(getComputedStyle(element).opacity);
+        });
+        return [...new Set(all)];
+      }, ms);
+    for (const [reducedMotion, top] of [
+      ['no-preference', 1],
+      ['reduce', 0.5],
+    ] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto(servicePaths.notices);
+      await expect(page.locator('.skeleton-spot').first()).toBeAttached();
+      expect(await opacities(500), reducedMotion).toEqual([0.5]);
+      expect(await opacities(1_500), reducedMotion).toEqual([top]);
+      expect(await opacities(2_500), reducedMotion).toEqual([0.5]);
+      expect(await opacities(61_500), reducedMotion).toEqual([top]);
     }
   });
 

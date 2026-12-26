@@ -6,7 +6,7 @@ import { Megaphone } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadStatus, type Changing } from '@/screens/ui/feedback';
+import { EmptyState, LoadStatus } from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { RevisionNoticeBand } from '@/screens/ui/frame';
 import { ListSkeleton } from '@/screens/ui/list';
@@ -44,7 +44,7 @@ export function NoticesScreen({
   /** The kind of the list shown: the one before while another is read. */
   listed?: NoticeSeverity | null;
   /** The list of the kind in the address is being read; the list before stays, and fades when that takes a while. */
-  changing?: Changing;
+  changing?: boolean;
   notices: LoadState<NoticePage>;
   more?: MoreRead;
   onMore?: () => void;
@@ -77,7 +77,7 @@ export function NoticesScreen({
         <ListSkeleton rows={6} icon description meta />
       </LoadStatus>
       {notices.status !== 'ready' ? null : (
-        <div aria-busy={changing !== false} className={changing ? 'dim-late' : undefined}>
+        <div aria-busy={changing} className={changing ? 'dim-late' : undefined}>
           {notices.value.rows.length > 0 ? (
             <Pages key={listed} page={notices.value} more={more} onMore={onMore} />
           ) : listed === null ? (

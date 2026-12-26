@@ -1,4 +1,3 @@
-import { loadCopy } from '../../ui/model/loadCopy';
 import { requestCopy } from '../../ui/model/requestCopy';
 
 // The words of the reconsent screen (src/screens/auth/README.md). The title, the line under it and the ways out are the
@@ -25,8 +24,8 @@ export const reconsentCopy = {
   logoutFailed: '잠시 후 다시 로그아웃해 주세요.',
   withdraw: '탈퇴하기',
   loading: { title: '동의할 문서를 불러오고 있어요.' },
+  slow: '동의할 문서를 불러오는 데 시간이 걸리고 있어요.',
   loaded: '동의할 문서를 불러왔어요.',
-  slow: loadCopy('동의할 문서를').slow,
   loadFailed: {
     title: '동의할 문서를 불러오지 못했어요',
     detail: '잠시 후 다시 불러와 주세요.',

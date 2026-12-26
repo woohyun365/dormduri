@@ -303,10 +303,6 @@ export const ConsentLoading: Story = {
   name: '2 필수 동의 · 불러오는 중',
   args: { children: consentStep({ documents: { status: 'loading' } }) },
 };
-export const ConsentSlow: Story = {
-  name: '2 필수 동의 · 느린 연결',
-  args: { children: consentStep({ documents: { status: 'slow' } }) },
-};
 export const ConsentUnavailable: Story = {
   name: '2 필수 동의 · 문서 불러오기 실패',
   args: { children: consentStep({ documents: { status: 'unavailable' } }) },

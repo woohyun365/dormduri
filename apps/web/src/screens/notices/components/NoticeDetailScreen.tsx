@@ -13,7 +13,7 @@ import {
 } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { ListPane } from '@/screens/ui/list';
-import { isReading, type LoadState } from '@/screens/ui/model/loadState';
+import type { LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, serviceRoute, type ActivityViewer } from '@/screens/ui/nav';
 import {
@@ -51,7 +51,7 @@ export function NoticeDetailScreen({
 }) {
   const copy = noticeDetailCopy;
   const detail = notice.status === 'ready' ? notice.value : null;
-  const first = useFirstReading(isReading(notice.status));
+  const first = useFirstReading(notice.status === 'loading');
   return (
     <ActivityPage
       current="notices"

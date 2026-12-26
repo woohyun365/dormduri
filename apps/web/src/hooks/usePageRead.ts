@@ -5,21 +5,17 @@ import type { AccountRefusal, AccountResult } from '@/auth/api';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { afterSkeleton } from './skeletonRest';
 
-/** How long a read runs before the page says the connection is slow. */
-export const SLOW_READ_MS = 5_000;
-
 /** A read's state, with what the service answered when it refused. */
 export type PageRead<T> =
   | Exclude<LoadState<T>, { readonly status: 'unavailable' }>
   | { readonly status: 'unavailable'; readonly refusal?: AccountRefusal };
 
-// One read of a service page: it starts once `when` holds, says the connection is slow after five seconds, and runs
-// again on `retry`. `onRefused` answers whether it took the refusal (the member was sent away or reads as signed out),
-// and then the state stays. `read` and `onRefused` keep their identity between renders.
+// One read of a service page: it starts once `when` holds and runs again on `retry`. `onRefused` answers whether it took
+// the refusal (the member was sent away or reads as signed out), and then the state stays. `read` and `onRefused` keep
+// their identity between renders.
 //
 // Another `read` reads another thing in the same place (another kind of a list). What the last one gave stays, marked
-// `stale` with the phase of the new read, until that is answered or fails; anything but a value makes way for the new
-// read at once.
+// `stale`, until the new read is answered or fails; anything but a value makes way for the new read at once.
 export function usePageRead<T>(
   read: (signal: AbortSignal) => Promise<AccountResult<T>>,
   {
@@ -28,48 +24,31 @@ export function usePageRead<T>(
   }: { when?: boolean; onRefused?: (refusal: AccountRefusal) => boolean } = {},
 ) {
   const [attempt, setAttempt] = useState(0);
-  // `from` is the read the state came from, and `slow` a read that runs long while that one's value stays.
-  const [held, setHeld] = useState<{ from: typeof read; state: PageRead<T>; slow?: typeof read }>({
+  // `from` is the read the state came from.
+  const [held, setHeld] = useState<{ from: typeof read; state: PageRead<T> }>({
     from: read,
     state: { status: 'loading' },
   });
-  const kept = held.from !== read && held.state.status === 'ready';
-  const stale: false | 'loading' | 'slow' = kept && (held.slow === read ? 'slow' : 'loading');
-  const state: PageRead<T> = held.from === read || kept ? held.state : { status: 'loading' };
+  const stale = held.from !== read && held.state.status === 'ready';
+  const state: PageRead<T> = held.from === read || stale ? held.state : { status: 'loading' };
 
   useEffect(() => {
     if (!when) return;
     const controller = new AbortController();
     const settle = (next: PageRead<T>) => setHeld({ from: read, state: next });
-    const slow = setTimeout(
-      () =>
-        setHeld((current) => {
-          if (current.from !== read && current.state.status === 'ready')
-            return { ...current, slow: read };
-          return current.from !== read || current.state.status === 'loading'
-            ? { from: read, state: { status: 'slow' } }
-            : current;
+    read(controller.signal).then(
+      (answer) =>
+        afterSkeleton(() => {
+          if (controller.signal.aborted) return;
+          if (answer.ok) settle({ status: 'ready', value: answer.data });
+          else if (!onRefused?.(answer)) settle({ status: 'unavailable', refusal: answer });
         }),
-      SLOW_READ_MS,
+      () =>
+        afterSkeleton(() => {
+          if (!controller.signal.aborted) settle({ status: 'unavailable' });
+        }),
     );
-    read(controller.signal)
-      .then(
-        (answer) =>
-          afterSkeleton(() => {
-            if (controller.signal.aborted) return;
-            if (answer.ok) settle({ status: 'ready', value: answer.data });
-            else if (!onRefused?.(answer)) settle({ status: 'unavailable', refusal: answer });
-          }),
-        () =>
-          afterSkeleton(() => {
-            if (!controller.signal.aborted) settle({ status: 'unavailable' });
-          }),
-      )
-      .finally(() => clearTimeout(slow));
-    return () => {
-      controller.abort();
-      clearTimeout(slow);
-    };
+    return () => controller.abort();
   }, [attempt, onRefused, read, when]);
 
   const retry = useCallback(() => {

@@ -497,7 +497,7 @@ describe('one inquiry', () => {
       });
       render(<InquiryDetailPageClient id="t1" justSent={false} />);
       await act(() => vi.advanceTimersByTimeAsync(5_000));
-      expect(screen.getByText(/연결이 느린 것 같아요/)).toBeVisible();
+      expect(screen.getByText('문의를 불러오는 데 시간이 걸리고 있어요.')).toBeInTheDocument();
       await act(async () => fail(new TypeError('offline')));
       fireEvent.click(button('다시 불러오기'));
       await act(() => vi.advanceTimersByTimeAsync(0));
