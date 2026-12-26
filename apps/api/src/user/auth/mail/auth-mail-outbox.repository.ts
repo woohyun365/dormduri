@@ -112,6 +112,16 @@ export class AuthMailOutboxRepository {
     ) as Promise<ClaimedAuthMailOutboxEvent[]>;
   }
 
+  /** Since when the mail that waited longest could have been claimed; null when none waits. */
+  async findOldestWaitingSince(prisma: PrismaService, now: Date): Promise<Date | null> {
+    const oldest = await prisma.authMailOutboxEvent.findFirst({
+      where: { status: 'PENDING', availableAt: { lte: now }, expiresAt: { gt: now } },
+      orderBy: [{ availableAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      select: { availableAt: true },
+    });
+    return oldest?.availableAt ?? null;
+  }
+
   async markSuperseded(prisma: PrismaService, input: { eventId: string; now: Date }) {
     await prisma.runSerializableTransaction(async (tx) => {
       const event = await tx.authMailOutboxEvent.findUnique({

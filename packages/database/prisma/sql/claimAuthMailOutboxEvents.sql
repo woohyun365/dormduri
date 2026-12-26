@@ -8,7 +8,7 @@ WITH picked AS (
       OR ("status" = 'PROCESSING' AND "lockedAt" <= $2)
     )
     AND "expiresAt" > $1
-  ORDER BY "availableAt" ASC, "createdAt" ASC, "id" ASC
+  ORDER BY ("mailKind" = 'LEGAL_REVISION_NOTICE') ASC, "availableAt" ASC, "createdAt" ASC, "id" ASC
   LIMIT $4
   FOR UPDATE SKIP LOCKED
 )

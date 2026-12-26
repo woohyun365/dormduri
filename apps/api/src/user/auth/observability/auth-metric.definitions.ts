@@ -14,9 +14,15 @@ export const AUTH_METRIC_DEFINITIONS = [
   counter('api_auth_mail_dispatch_total', 'Total terminal auth mail outbox dispatch outcomes.', [
     'outcome',
   ]),
+  histogram(
+    'api_auth_mail_send_duration_seconds',
+    'Auth mail send duration seconds from start to provider answer or send limit by bounded outcome.',
+    ['outcome'],
+    [0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 2, 3, 5],
+  ),
   gauge(
     'api_auth_mail_outbox_lag_seconds',
-    'Oldest claimed auth mail outbox event lag in seconds.',
+    'How long the oldest auth mail outbox event, claimed or still waiting, has been due in seconds.',
   ),
   counter('api_auth_login_attempts_total', 'Total login command outcomes by bounded result.', [
     'outcome',

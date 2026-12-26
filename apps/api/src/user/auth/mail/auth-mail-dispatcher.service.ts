@@ -10,6 +10,7 @@ import type { ConfigType } from '@nestjs/config';
 import { BackgroundJobLockService } from '#platform/background-jobs/background-job-lock.service.js';
 import {
   BackgroundJobMetricsService,
+  drainBackgroundJob,
   runBackgroundJobTick,
 } from '#platform/background-jobs/background-job-metrics.service.js';
 import authConfig from '../config/auth.config.js';
@@ -32,6 +33,7 @@ import {
   type ClaimedAuthMailOutboxEvent,
 } from './auth-mail-outbox.repository.js';
 import { AuthMailMetricsService } from './auth-mail-metrics.service.js';
+import { SendStartWindow } from './send-start-window.js';
 import { activeMemberAccountWhere } from '../../accounts/records/account-records.reader.js';
 
 export type AuthMailDispatchResult = {
@@ -42,11 +44,25 @@ export type AuthMailDispatchResult = {
   supersededCount: number;
 };
 
+// With two batches on their way, a mail server that needs two seconds for an answer still gets a full batch each tick.
+const IN_FLIGHT_BATCHES = 2;
+// Longer than one send may take, and inside the compose stop_grace_period (30s).
+export const SHUTDOWN_SEND_DRAIN_TIMEOUT_MS = 6_000;
+
+/**
+ * Sends the queued auth mails. Each tick claims up to a batch and starts its sends without waiting for the mails of
+ * earlier ticks, up to two batches at once and a batch in any one interval. Its own database work goes one at a time, so
+ * a burst takes one connection of the pool and the Serializable results do not conflict with each other.
+ */
 @Injectable()
 export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(AuthMailDispatcherService.name);
+  private readonly inFlightIds = new Set<string>();
+  private readonly activeRuns = new Set<Promise<unknown>>();
+  private readonly sendStarts: SendStartWindow;
+  private databaseLine: Promise<unknown> = Promise.resolve();
   private interval: NodeJS.Timeout | null = null;
-  private running = false;
+  private claiming = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -59,7 +75,12 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     private readonly metrics?: AuthMailMetricsService,
     @Optional()
     private readonly backgroundJobMetrics?: BackgroundJobMetricsService,
-  ) {}
+  ) {
+    this.sendStarts = new SendStartWindow(
+      settings.mailDispatcherBatchSize,
+      settings.mailDispatcherIntervalMs,
+    );
+  }
 
   onApplicationBootstrap(): void {
     if (!this.settings.mailDispatcherEnabled) {
@@ -71,7 +92,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
         this.jobLock,
         'auth_mail_dispatcher',
         async () => {
-          if (this.running) {
+          if (this.claimLimit() === 0) {
             return 'skipped';
           }
           await this.dispatchOnce();
@@ -87,37 +108,97 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     this.jobLock.join();
   }
 
-  onModuleDestroy(): void {
+  /** Waits for the mails on their way, so their results are written before the database connections close. */
+  async onModuleDestroy(): Promise<void> {
     if (this.interval) {
       clearInterval(this.interval);
       this.interval = null;
     }
+    if (this.activeRuns.size === 0) {
+      return;
+    }
+    const runs = Promise.allSettled(this.activeRuns);
+    if (!(await drainBackgroundJob(runs, SHUTDOWN_SEND_DRAIN_TIMEOUT_MS))) {
+      this.logger.warn(
+        `[AuthMailDispatcher] mails still on their way after ${SHUTDOWN_SEND_DRAIN_TIMEOUT_MS}ms shutdown wait count=${this.inFlightIds.size}`,
+      );
+    }
   }
 
+  /** Claims one batch and ends when each of its mails has its result. A call during another claim does nothing. */
   async dispatchOnce(now?: Date): Promise<AuthMailDispatchResult> {
-    if (this.running) {
+    const limit = this.claimLimit();
+    if (limit === 0) {
       return emptyResult();
     }
-    this.running = true;
+    const run = this.dispatchBatch(limit, now);
+    this.activeRuns.add(run);
     try {
-      const databaseNow = now ?? (await this.prisma.getDatabaseNow());
-      await this.repository.expirePayloads(this.prisma, databaseNow);
-      const claimed = await this.repository.claimBatch(this.prisma, {
-        limit: this.settings.mailDispatcherBatchSize,
-        now: databaseNow,
-        claimLeaseMs: this.settings.mailDispatcherClaimLeaseMs,
-      });
-      this.metrics?.recordOutboxLag(oldestClaimedLagSeconds(claimed, databaseNow));
-      const result = emptyResult();
-      result.claimedCount = claimed.length;
-
-      for (const event of claimed) {
-        await this.dispatchClaimed(event, databaseNow, result);
-      }
-      return result;
+      return await run;
     } finally {
-      this.running = false;
+      this.activeRuns.delete(run);
     }
+  }
+
+  private claimLimit(): number {
+    if (this.claiming) {
+      return 0;
+    }
+    const batchSize = this.settings.mailDispatcherBatchSize;
+    return Math.min(batchSize, batchSize * IN_FLIGHT_BATCHES - this.inFlightIds.size);
+  }
+
+  private async dispatchBatch(limit: number, now?: Date): Promise<AuthMailDispatchResult> {
+    const { events, claimedAt } = await this.claim(limit, now);
+    const result = emptyResult();
+    result.claimedCount = events.length;
+
+    // One mail that cannot be finished leaves the others alone; the tick still counts as failed.
+    const outcomes = await Promise.allSettled(
+      events.map((event) =>
+        this.dispatchClaimed(event, claimedAt, result).finally(() =>
+          this.inFlightIds.delete(event.id),
+        ),
+      ),
+    );
+    const failure = outcomes.find((outcome) => outcome.status === 'rejected');
+    if (failure) {
+      throw failure.reason;
+    }
+    return result;
+  }
+
+  private async claim(limit: number, now?: Date) {
+    this.claiming = true;
+    try {
+      return await this.inDatabaseLine(async () => {
+        const claimedAt = now ?? (await this.prisma.getDatabaseNow());
+        await this.repository.expirePayloads(this.prisma, claimedAt);
+        // Read before the claim: a revision notice that waits behind the code mails is in no claimed batch.
+        const waitingSince = await this.repository.findOldestWaitingSince(this.prisma, claimedAt);
+        const claimed = await this.repository.claimBatch(this.prisma, {
+          limit,
+          now: claimedAt,
+          claimLeaseMs: this.settings.mailDispatcherClaimLeaseMs,
+        });
+        // A lease that ran out while this process still sends the mail gives the row back; sending it again would
+        // deliver it twice.
+        const events = claimed.filter((event) => !this.inFlightIds.has(event.id));
+        for (const event of events) {
+          this.inFlightIds.add(event.id);
+        }
+        this.metrics?.recordOutboxLag(oldestLagSeconds(waitingSince, events, claimedAt));
+        return { events, claimedAt };
+      });
+    } finally {
+      this.claiming = false;
+    }
+  }
+
+  private inDatabaseLine<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.databaseLine.then(work);
+    this.databaseLine = run.catch(() => undefined);
+    return run;
   }
 
   private async dispatchClaimed(
@@ -131,7 +212,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
       !event.payloadAuthTag ||
       event.expiresAt <= now
     ) {
-      await this.repository.markSuperseded(this.prisma, { eventId: event.id, now });
+      await this.markSuperseded(event.id, now);
       result.supersededCount += 1;
       this.recordDispatchMetric('superseded');
       return;
@@ -149,12 +230,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
         throw new Error('[AuthMailDispatcher] envelope mail kind mismatch');
       }
     } catch (error) {
-      await this.repository.markDeliveryFailure(this.prisma, {
-        eventId: event.id,
-        now,
-        status: 'FAILED',
-        providerErrorCategory: 'PAYLOAD_INVALID',
-      });
+      await this.markDeliveryFailure(event.id, now, 'FAILED', 'PAYLOAD_INVALID');
       result.failedCount += 1;
       this.recordDispatchMetric('failed');
       this.logger.warn(
@@ -168,27 +244,24 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     // claimed before the deletion committed).
     if (
       payload.mailKind === 'LEGAL_REVISION_NOTICE' &&
-      !(
-        (await isLegalRevisionNoticeLive(this.prisma, payload.legalVersionId)) &&
-        (await this.isActiveMember(event.targetUserId))
-      )
+      !(await this.isNoticeDue(payload.legalVersionId, event.targetUserId))
     ) {
-      await this.repository.markSuperseded(this.prisma, { eventId: event.id, now });
+      await this.markSuperseded(event.id, now);
       result.supersededCount += 1;
       this.recordDispatchMetric('superseded');
       return;
     }
 
+    await this.sendStarts.take();
     try {
-      const receipt = await withTimeout(
-        this.sendPayload(event.id, payload),
-        this.settings.mailSendTimeoutMs,
+      const receipt = await this.sendWithinTimeout(event.id, payload);
+      const accepted = await this.inDatabaseLine(() =>
+        this.repository.markAccepted(this.prisma, {
+          eventId: event.id,
+          now,
+          providerMessageId: receipt.providerMessageId,
+        }),
       );
-      const accepted = await this.repository.markAccepted(this.prisma, {
-        eventId: event.id,
-        now,
-        providerMessageId: receipt.providerMessageId,
-      });
       if (accepted) {
         result.acceptedCount += 1;
         this.recordDispatchMetric('accepted');
@@ -199,12 +272,7 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     } catch (error) {
       const status = isAmbiguousDelivery(error) ? 'UNKNOWN' : 'FAILED';
       const category = providerErrorCategory(error);
-      await this.repository.markDeliveryFailure(this.prisma, {
-        eventId: event.id,
-        now,
-        status,
-        providerErrorCategory: category,
-      });
+      await this.markDeliveryFailure(event.id, now, status, category);
       if (status === 'UNKNOWN') {
         result.unknownCount += 1;
         this.recordDispatchMetric('unknown');
@@ -217,6 +285,46 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
         // provider text, AU-R38) go to this log line (docs/runbooks/auth-session.md Auth mail delivery).
         `[AuthMailDispatcher] provider send failed eventId=${event.id} outcome=${status} errorType=${toErrorType(error)} category=${category} ${formatSesProviderErrorFields(error instanceof SesEmailSenderError ? error.providerError : null)}`,
       );
+    }
+  }
+
+  private markSuperseded(eventId: string, now: Date) {
+    return this.inDatabaseLine(() => this.repository.markSuperseded(this.prisma, { eventId, now }));
+  }
+
+  private markDeliveryFailure(
+    eventId: string,
+    now: Date,
+    status: 'FAILED' | 'UNKNOWN',
+    providerErrorCategory: string,
+  ) {
+    return this.inDatabaseLine(() =>
+      this.repository.markDeliveryFailure(this.prisma, {
+        eventId,
+        now,
+        status,
+        providerErrorCategory,
+      }),
+    );
+  }
+
+  private async sendWithinTimeout(
+    eventId: string,
+    payload: AuthMailEnvelope,
+  ): Promise<EmailSendReceipt> {
+    const startedAt = performance.now();
+    const record = (outcome: 'accepted' | 'failed' | 'unknown') =>
+      this.metrics?.recordSendDuration(outcome, (performance.now() - startedAt) / 1_000);
+    try {
+      const receipt = await withTimeout(
+        this.sendPayload(eventId, payload),
+        this.settings.mailSendTimeoutMs,
+      );
+      record('accepted');
+      return receipt;
+    } catch (error) {
+      record(isAmbiguousDelivery(error) ? 'unknown' : 'failed');
+      throw error;
     }
   }
 
@@ -273,6 +381,14 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
     }
   }
 
+  private isNoticeDue(legalVersionId: string, userId: string | null): Promise<boolean> {
+    return this.inDatabaseLine(
+      async () =>
+        (await isLegalRevisionNoticeLive(this.prisma, legalVersionId)) &&
+        (await this.isActiveMember(userId)),
+    );
+  }
+
   private async isActiveMember(userId: string | null): Promise<boolean> {
     if (userId === null) {
       return false;
@@ -291,13 +407,18 @@ export class AuthMailDispatcherService implements OnApplicationBootstrap, OnModu
 
 // Lag counts from when a mail could first be sent (availableAt), so revision notice mails queued for
 // later seconds do not read as late.
-function oldestClaimedLagSeconds(events: readonly ClaimedAuthMailOutboxEvent[], now: Date) {
-  if (events.length === 0) {
-    return 0;
-  }
-
-  const oldestAvailableAt = Math.min(...events.map((event) => event.availableAt.getTime()));
-  return Math.max(0, (now.getTime() - oldestAvailableAt) / 1_000);
+/** The claimed mails count too: one whose lease ran out no longer waits as pending. */
+function oldestLagSeconds(
+  waitingSince: Date | null,
+  events: readonly ClaimedAuthMailOutboxEvent[],
+  now: Date,
+) {
+  const oldestAvailableAt = Math.min(
+    now.getTime(),
+    ...(waitingSince ? [waitingSince.getTime()] : []),
+    ...events.map((event) => event.availableAt.getTime()),
+  );
+  return (now.getTime() - oldestAvailableAt) / 1_000;
 }
 
 class AuthMailProviderTimeoutError extends Error {
