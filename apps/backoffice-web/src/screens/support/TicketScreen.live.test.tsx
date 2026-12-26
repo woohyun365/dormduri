@@ -481,6 +481,52 @@ describe('the refresh button', () => {
     expect(button('새 글 1건 보기')).toBeVisible();
   });
 
+  it('keeps holding the answer back over a message that came on its own before', async () => {
+    show();
+    await user.type(answer(), '확인하고 있습니다.');
+    now = after(['첫째']);
+    await pass(10);
+    now = after(['첫째', '둘째']);
+    await press('새로고침');
+    expect(told()).toContain('새 글이 2건 있습니다.');
+    await press('답변 보내기');
+    expect(bodies).toEqual([]);
+    expect(screen.getByRole('alert')).toHaveTextContent('문의에 새 내용이 있어 보내지 않았습니다');
+    await press('답변 보내기');
+    expect(bodies).toHaveLength(1);
+  });
+
+  it('shows how many messages wait when it brings one more, and goes to the first', async () => {
+    show();
+    await user.type(answer(), '확인하고 있습니다.');
+    now = after(['첫째']);
+    await pass(10);
+    now = after(['첫째', '둘째']);
+    await press('새로고침');
+    await press('새 글 2건 보기');
+    expect(later()[0]).toHaveFocus();
+  });
+
+  it('draws no older read over what the page brought while it was on its way', async () => {
+    const page = (detail: TicketDetail) => (
+      <TicketScreen detail={detail} canReply canDecideAppeal operatorName="문의 담당" />
+    );
+    const { rerender } = render(page(ticketOpen));
+    const older = after(['첫째']);
+    const newer = after(['첫째', '둘째']);
+    fetchFake.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => (held = resolve));
+      return Response.json(older);
+    });
+    await press('새로고침');
+    rerender(page(newer));
+    await act(async () => held!());
+    expect(later()).toHaveLength(2);
+    expect(told()).toContain('새 글이 2건 있습니다.');
+    expect(told()).not.toContain('새 글이 없습니다.');
+    expect(button('새 글 2건 보기')).toBeVisible();
+  });
+
   it('starts the stopped check again once it can read', async () => {
     show();
     refusals.state = [403, 'permission_denied'];

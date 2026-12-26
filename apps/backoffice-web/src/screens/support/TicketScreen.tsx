@@ -185,7 +185,10 @@ export function TicketScreen({
     onNewer: (newer) => take(newer, 'by itself'),
   });
 
-  /** Draws a read when it is newer than the screen. What the operator asked for counts as seen. */
+  /**
+   * Draws a read when it is newer than the screen. What the operator asked for counts as seen, but not over a message
+   * that came on its own before and that nobody went to.
+   */
   function take(newer: TicketDetail, how: 'asked' | 'by itself'): boolean {
     if (!isNewer(newer.ticket.statusChangedAt, ticket.statusChangedAt)) return false;
     // Messages are only ever added, and the ones sent from here have other ids until they are read.
@@ -196,16 +199,17 @@ export function TicketScreen({
     setRead(newer);
     if (isOwnTicketChange(ticketId, newer.ticket.statusChangedAt)) return true;
     setFresh([...fresh, ...posts.map(({ id }) => id)]);
+    const waiting = (unseen?.posts ?? 0) + posts.length;
     setUnseen(
-      how === 'asked'
+      how === 'asked' && !unseen
         ? null
         : {
-            posts: (unseen?.posts ?? 0) + posts.length,
+            posts: waiting,
             first: unseen?.first ?? posts[0]?.id ?? null,
             beforeAnswer: typed === '' && (unseen?.beforeAnswer ?? true),
           },
     );
-    tell(changeText(posts.length));
+    tell(changeText(how === 'asked' ? waiting : posts.length));
     return true;
   }
 
@@ -219,6 +223,12 @@ export function TicketScreen({
     pageRead(detail);
   }, [detail]);
 
+  // The page can bring something newer while a request is on its way, so its answer meets the screen as it is by then.
+  const latest = useRef({ take, unseen });
+  useLayoutEffect(() => {
+    latest.current = { take, unseen };
+  });
+
   /** Reads the ticket again for the operator, in place: one that fails leaves the screen and the answer as they are. */
   async function readAgain(): Promise<'newer' | 'same' | 'failed'> {
     setBusy('reading');
@@ -227,12 +237,13 @@ export function TicketScreen({
     setBusy(null);
     if (!result.ok) return 'failed';
     watch.restart();
-    return take(result.data, 'asked') ? 'newer' : 'same';
+    return latest.current.take(result.data, 'asked') ? 'newer' : 'same';
   }
 
   async function refresh() {
     const outcome = await readAgain();
-    if (outcome === 'same') tell(unseen ? changeText(unseen.posts) : '새 글이 없습니다.');
+    const waiting = latest.current.unseen;
+    if (outcome === 'same') tell(waiting ? changeText(waiting.posts) : '새 글이 없습니다.');
     setReadFailed(outcome === 'failed');
   }
 
@@ -284,6 +295,8 @@ export function TicketScreen({
     focusResult.current = true;
     if (!result.ok) {
       setMessage(failureText(CHANGED_SINCE[path]));
+      // This says so already: what the read brings is not held back again.
+      setUnseen(null);
       if ((await readAgain()) === 'failed') setMessage(failureText(CHANGED_BUT_UNREAD[path]));
       return;
     }
