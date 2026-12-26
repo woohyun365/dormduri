@@ -128,9 +128,10 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
 순서는 Codex knu-review의 같은 절과 같습니다.
 
 - Subject 경로: subject `paths`에 바뀐 파일과 함께 그 소비자·실행 경로(호출부, 그 동작을 실행하는 test·CLI 진입)를 넣습니다.
-  Acceptance가 근거로 가리키는 절(PR 본문의 절 등)은 `requirementSections`·`lifecycleDraft`로 reviewer 입력에 둡니다. Parent 작성
-  diff는 runner가 `--basis` 대비 diff(`git diff <basis>`)를 회차 출력 파일로 남기고 그 경로를 runner 기록 `outputPaths`에 둬 reviewer가
-  읽게 합니다.
+  Acceptance가 근거로 가리키는 절(PR 본문의 절 등)은 `requirementSections`·`lifecycleDraft`로 reviewer 입력에 둡니다. Run plan이
+  local과 CI로 나누는 suite는 acceptance에 `pnpm test:repo-policy` 같은 전체 명령 이름 대신 "run plan의 local 목록 통과와 공백 행
+  기록"으로 적습니다(전체 명령 이름으로 적으면 나눠 돌린 회차가 `notRun`으로 FAIL이 됨). Parent 작성 diff는 runner가 `--basis` 대비
+  diff(`git diff <basis>`)를 회차 출력 파일로 남기고 그 경로를 runner 기록 `outputPaths`에 둬 reviewer가 읽게 합니다.
 - Runner 환경: 회차 runner는
   `node scripts/htyc.mjs common:review-runner --spec <JSON> --header "<logHeader>" --out <회차 새 디렉터리>`로 돌립니다. Spec의 step마다 새
   log(header, node version, 출력, 명령 자신의 `exit=`)와 runner evidence JSON(record와 `gaps[]`)을 쓰고 끝에 `runner-log-check`까지
@@ -147,9 +148,11 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   script를 돌리면 pnpm의 실행 전 의존성 확인이 install을 돌려 원본 `node_modules/.pnpm-workspace-state-v1.json`을 clone 경로로
   덮어씁니다. `npm_config_verify_deps_before_run=false`로는 막히지 않고 `pnpm_config_verify_deps_before_run=false`여야 막힙니다
   (`mutation-harness`와 `prototype-probe`는 `--link-node-modules`일 때 이 값을 줌). 덮였으면 원본에서
-  `pnpm install --frozen-lockfile --offline`으로 되돌립니다. 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에
-  build하지 않습니다(그 server가 읽는 산출물이 덮임). 같은 checkout에서 server와 build를 함께 돌리면 build 산출물을 scratch
-  경로로 복사해 그 사본으로 server를 띄웁니다.
+  `pnpm install --frozen-lockfile --offline`으로 되돌립니다(받아 둔 적 없는 새 package가 lockfile에 있으면 실패하니 `--offline`을
+  뺌). 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에 build하지 않습니다(그 server가 읽는 산출물이 덮임).
+  Runner가 도는 동안 같은 checkout에서 library `dist`를 다시 만드는 명령(안에서 `pnpm shared:build`를 부르는 `pnpm typecheck`,
+  `pnpm infra:check:static` 등)을 따로 돌리지 않습니다(그 `dist`를 읽는 test가 import 오류로 실패함). 같은 checkout에서 server와
+  build를 함께 돌리면 build 산출물을 scratch 경로로 복사해 그 사본으로 server를 띄웁니다.
   `sort`·`uniq -c` 집계는 `LC_ALL=C`로 돌리고, `rg`에는 늘 검색 경로를 주며(경로가 없으면 stdin을 기다림) `--glob` 같은 option은
   `--` 앞에 둡니다. Agent를 부르기 전에 cwd를 저장소 root로 돌립니다(하위 디렉터리면 hook이 `foreign session/root`로 거부).
   Runner 식별자(`runner`)는 ASCII 이름(글자·숫자로 시작, `_`·`-`)이라 한글 세션 이름은 ASCII 별칭(예:
@@ -168,7 +171,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   stdout 한 줄과 `<out-dir>/budget-check.json`에 내고, 12,000자를 넘으면 exit 1이니 큰 부분을 줄인 뒤 runner를 돌립니다. 요청의 입력
   경고는 여기서도 `warnings`에 나옵니다(runner evidence를 보는 `evidence-*` 경고는 뺌). 이
   글자 수는 native task 표지가 없는 prompt 기준입니다. 등록이 prompt 끝에 빈 줄과 `KNU_NATIVE_TASK:<id>:<digest>` 줄을 붙이므로
-  `invocationFile`의 `prompt`는 126자 더 깁니다. Runner가
+  `invocationFile`의 `prompt`는 126자까지 더 깁니다(사전 검사는 기록 수를 가장 긴 폭으로 세므로 보통 몇 글자 덜 김). Runner가
   뺀 검사는 runner evidence 최상위 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`post-merge`·`none`.
   `post-merge`는 merge 뒤에만 관측되는 확인이고 merge한 writer가 함)로 적고, 이유가
   빈 행은 `runner-gap-reason-missing`으로 등록되지 않습니다. 직접 적는 `ci` 행에는 그 검사를 돌리는 CI target 이름을
@@ -233,7 +236,10 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
 3. RED 사유: RED 기록이 있으면 `red-reason-check.mjs`로 실패 사유를 대조합니다. 입력은 `node --test` spec reporter, Vitest
    기본 reporter(TTY·pipe로 받은 non-TTY tree, `Unhandled Errors` 절 포함)나 Playwright list reporter의 자르지 않은 출력입니다.
    `no-failure-blocks`이거나 block이 `'test failed'`뿐이면 module 수준 오류가 block 밖에 찍힌 것이므로
-   `--test-isolation=none`으로 다시 실행합니다.
+   `--test-isolation=none`으로 다시 실행합니다. 대조는 첫 RED를 본 그때 하고 실패한 줄이 의도한 단언인지 봅니다(준비 단계의
+   다른 실패는 RED가 아님). 구현 전 code로 되돌려 RED를 볼 때는 저장소 root에서 code만 되돌리고 새 test와 test가 읽는 기록 파일은
+   그대로 둡니다. 끝나면 `git status`로 옛 판이 남지 않았는지 확인합니다(구현을 commit하기 전이면 `git status`로 가를 수 없으니
+   되돌리기 전에 둔 사본과 견줌).
 4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `citation-check.mjs`를 실행합니다(staged 계획 파일은 5단계의
    `review-run`이 실행합니다).
 5. 계획 리뷰 등급: 계획 리뷰면 등급을 선언하고 `plan-shape-check.mjs --revision`을 실행합니다(P0는 리뷰 없음, P1은 reviewer 없음.

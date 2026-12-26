@@ -70,7 +70,8 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
    그대로). 이 검사는 막지 않고 경고마다 발동 기록 한 줄을 남깁니다
    ([사전 판단 문구 경고](../../../docs/development/agent-workflows/review-criteria/README.md#사전-판단-문구-경고)).
 4. Reviewer 완료 뒤 `$knu-settle`로 reviewer를 수락합니다. 리뷰 대상 lane은 결과를 반영한 뒤 수락합니다. 결과의 `dispatchId`는 그 회차의 `reviewId`입니다. Parent가 finding을
-   재현하거나 기각 근거를 남기며, 구현자 자신의 PASS는 독립 리뷰가 아닙니다.
+   재현하거나 [QA Gate](../../../docs/development/agent-workflows/qa.md#gate)대로 근거를 남기고 기각하며, 구현자 자신의 PASS는
+   독립 리뷰가 아닙니다.
 
 ## Dispatch 전 단계
 
@@ -80,7 +81,9 @@ outputPaths}]}`와 선택 `gaps[]`, 출력 디렉터리)에 남깁니다. 도구
 Claude knu-review의 같은 절과 같습니다.
 
 - Subject 경로: `--paths`에 바뀐 파일과 함께 그 소비자·실행 경로(호출부, 그 동작을 실행하는 test·CLI 진입)를 넣습니다.
-  Acceptance가 근거로 가리키는 절(PR 본문의 절 등)은 `--paths`나 `--lifecycle-draft`로 읽기 범위에 둡니다.
+  Acceptance가 근거로 가리키는 절(PR 본문의 절 등)은 `--paths`나 `--lifecycle-draft`로 읽기 범위에 둡니다. Run plan이 local과 CI로
+  나누는 suite는 acceptance에 `pnpm test:repo-policy` 같은 전체 명령 이름 대신 "run plan의 local 목록 통과와 공백 행 기록"으로
+  적습니다(전체 명령 이름으로 적으면 나눠 돌린 회차가 `notRun`으로 FAIL이 됨).
 - Runner 환경: 회차 runner는
   `node scripts/htyc.mjs common:review-runner --spec <JSON> --header "<logHeader>" --out <회차 새 디렉터리>`로 돌립니다. Spec의 step마다 새
   log(header, node version, 출력, 명령 자신의 `exit=`)와 runner evidence JSON(record와 `gaps[]`)을 쓰고 끝에 `runner-log-check`까지
@@ -98,9 +101,11 @@ Claude knu-review의 같은 절과 같습니다.
   script를 돌리면 pnpm의 실행 전 의존성 확인이 install을 돌려 원본 `node_modules/.pnpm-workspace-state-v1.json`을 clone 경로로
   덮어씁니다. `npm_config_verify_deps_before_run=false`로는 막히지 않고 `pnpm_config_verify_deps_before_run=false`여야 막힙니다
   (`mutation-harness`와 `prototype-probe`는 `--link-node-modules`일 때 이 값을 줌). 덮였으면 원본에서
-  `pnpm install --frozen-lockfile --offline`으로 되돌립니다. 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에
-  build하지 않습니다(그 server가 읽는 산출물이 덮임). 같은 checkout에서 server와 build를 함께 돌리면 build 산출물을 scratch
-  경로로 복사해 그 사본으로 server를 띄웁니다.
+  `pnpm install --frozen-lockfile --offline`으로 되돌립니다(받아 둔 적 없는 새 package가 lockfile에 있으면 실패하니 `--offline`을
+  뺌). 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에 build하지 않습니다(그 server가 읽는 산출물이 덮임).
+  Runner가 도는 동안 같은 checkout에서 library `dist`를 다시 만드는 명령(안에서 `pnpm shared:build`를 부르는 `pnpm typecheck`,
+  `pnpm infra:check:static` 등)을 따로 돌리지 않습니다(그 `dist`를 읽는 test가 import 오류로 실패함). 같은 checkout에서 server와
+  build를 함께 돌리면 build 산출물을 scratch 경로로 복사해 그 사본으로 server를 띄웁니다.
   `sort`·`uniq -c` 집계는 `LC_ALL=C`로 돌리고, `rg`에는 늘 검색 경로를 주며(경로가 없으면 stdin을 기다림) `--glob` 같은 option은
   `--` 앞에 둡니다.
   Runner의 선택기 대상 suite 몫(이 저장소는
@@ -164,6 +169,9 @@ Claude knu-review의 같은 절과 같습니다.
    대조합니다. 입력은 `node --test` spec reporter, Vitest 기본 reporter(TTY·pipe로 받은 non-TTY tree, `Unhandled Errors` 절
    포함)나 Playwright list reporter의 자르지 않은 출력입니다. `no-failure-blocks`이거나
    block이 `'test failed'`뿐이면 module 수준 오류가 block 밖에 찍힌 것이므로 `--test-isolation=none`으로 다시 실행합니다.
+   대조는 첫 RED를 본 그때 하고 실패한 줄이 의도한 단언인지 봅니다(준비 단계의 다른 실패는 RED가 아님). 구현 전 code로 되돌려
+   RED를 볼 때는 저장소 root에서 code만 되돌리고 새 test와 test가 읽는 기록 파일은 그대로 둡니다. 끝나면 `git status`로 옛 판이
+   남지 않았는지 확인합니다(구현을 commit하기 전이면 `git status`로 가를 수 없으니 되돌리기 전에 둔 사본과 견줌).
 4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `node scripts/htyc.mjs common:citation-check <md file...>`을
    실행합니다.
 5. 계획 리뷰 등급: 계획 리뷰면 등급을 선언하고
@@ -172,7 +180,8 @@ Claude knu-review의 같은 절과 같습니다.
    [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)). 파일마다 등급이 다르면
    등급마다 나눠 실행합니다. P2·P3면
    `node scripts/htyc.mjs common:plan-reference-check <plan md...>`도 그 절 3번의 기준 대비 판정(기준과 promote view에 함께
-   돌려 기준에 없던 위반이 0)으로 실행합니다. 파일·디렉터리를 지우거나 옮기는 계획은
+   돌려 기준에 없던 위반이 0)으로 실행합니다. 이 두 검사와 4단계 인용 검사의 출력은 파일로 남겨 `--paths`에 넣습니다(무엇을
+   검사했는지 reviewer가 보게 함). 파일·디렉터리를 지우거나 옮기는 계획은
    [원형 실행](../../../docs/development/agent-workflows/plan-authoring/core.md#structural-change-impact-inventory) 결과를 근거로 함께 둡니다.
 6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `node scripts/htyc.mjs common:mutation-harness --spec <JSON>`을
    실행합니다(spec은 계획 증거 위치의 리뷰 디렉터리). 판정 분기의 test 보호를 주장하는 변경은 저장소 밖 독립 clone에서 바뀐 판정
