@@ -90,11 +90,11 @@ catalog:
   '@sentry/nestjs': 11.29.0
   '@sentry/nextjs': 11.29.0
   '@tailwindcss/postcss': 4.3.5
-  '@storybook/addon-docs': 11.0.7
-  '@storybook/nextjs-vite': 11.0.7
+  '@storybook/addon-docs': 11.1.0
+  '@storybook/nextjs-vite': 11.1.0
   '@typescript-eslint/eslint-plugin': 8.77.0
   '@typescript-eslint/parser': 8.77.0
-  '@vitejs/plugin-react': 6.3.1
+  '@vitejs/plugin-react': 6.4.0
   '@vitest/coverage-v8': 5.1.2
   eslint: 10.17.0
   eslint-config-next: 16.5.3
@@ -103,7 +103,7 @@ catalog:
   prettier: 3.10.3
   react: 19.3.1
   react-dom: 19.3.1
-  storybook: 11.0.7
+  storybook: 11.1.0
   tailwindcss: 4.3.5
   typescript: 6.0.3
   typescript-eslint: 8.77.0
