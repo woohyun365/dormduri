@@ -8,7 +8,7 @@
 // `.artifacts/tools/plan-impact/<spec directory name>/`. `--compare` names the judgment table an earlier run recorded:
 // a run that judges other lines, or the same lines otherwise, fails. Exit 1 when any check fails; exit 2 without output
 // for usage errors and inputs that cannot be read (invalid JSON or config, malformed line ranges, an untracked file or a
-// recorded table that cannot be read).
+// recorded table that cannot be read) and for a selection value of impact.json that takes no file (selectionNotices).
 
 import { execFileSync } from 'node:child_process';
 import {
@@ -159,6 +159,8 @@ export function lineCount(root, path) {
 //                         ignored?: { roots: [directories], include?: [globs], exclude?: [globs] } }
 //                       ignored: the files git does not track under these roots are scanned too; every root and every
 //                       include glob has to select one
+//                       Every value of universe, importTargets, linkTargets and blockFiles has to take a file the scan
+//                       reads. One that takes only files the history of HEAD had is noted (a deleted file)
 //   patterns.tsv        name<TAB>regex                     identifier patterns (Unicode \b)
 //   file-rules.tsv      glob<TAB>class<TAB>reason          file-level classification, first match wins
 //   rows/*.tsv          path:line<TAB>class<TAB>reason     classification of scanned lines
@@ -367,6 +369,86 @@ function readText(root, path) {
   }
 }
 
+// The files an import target can mean. The scan compares a target with the path an import writes, which for a TypeScript
+// source is not the path of the file: `./a.js` or `./a` for a.ts, `./a` for a/index.ts.
+const WRITTEN_FOR = { js: ['ts', 'tsx'], jsx: ['tsx'], mjs: ['mts'], cjs: ['cts'] };
+const MODULE_EXTENSIONS = ['ts', 'tsx', 'mts', 'cts', 'js', 'mjs', 'cjs', 'jsx', 'json'];
+function moduleFiles(target) {
+  const written = /^(.*)\.([cm]?js|jsx)$/u.exec(target);
+  return new Set([
+    target,
+    ...(written
+      ? WRITTEN_FOR[written[2]].map((extension) => `${written[1]}.${extension}`)
+      : MODULE_EXTENSIONS.flatMap((extension) => [
+          `${target}.${extension}`,
+          `${target}/index.${extension}`,
+        ])),
+  ]);
+}
+
+// Every path a commit of the history of HEAD added. A repository without a commit has none.
+function historyPaths(root) {
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], {
+      cwd: root,
+      stdio: 'ignore',
+    });
+  } catch {
+    return [];
+  }
+  const args = ['log', '--no-renames', '--diff-filter=A', '--name-only', '--relative'];
+  const names = execFileSync(
+    'git',
+    ['-c', 'log.showRoot=true', ...args, '--format=', '-z', 'HEAD'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 },
+  );
+  return [...new Set(names.split('\0').map((name) => toPosix(name.replace(/^\n+/u, ''))))].filter(
+    Boolean,
+  );
+}
+
+// A selection value that takes no file looks like one without a hit: the scan finds nothing and nothing fails. Each value
+// has to take one of the files the scan reads, by the rule the scan or the block layer uses. A value that takes only
+// files of the history looks for what still names a deleted file, so it is noted and stays valid.
+function selectionNotices(root, spec, files) {
+  const values = [
+    ['universe', spec.universe, (glob) => (path) => globMatch(path, glob)],
+    [
+      'importTargets',
+      spec.importTargets,
+      (target) => {
+        const candidates = moduleFiles(target);
+        return (path) => candidates.has(path);
+      },
+    ],
+    [
+      'linkTargets',
+      spec.linkTargets,
+      (name) => (path) => path === name || path.endsWith(`/${name}`),
+    ],
+    ['blockFiles.extensions', spec.blockExtensions, (extension) => blockExtension([extension])],
+    ['blockFiles.names', spec.blockNames, (name) => (path) => path === name],
+  ];
+  const empty = values.flatMap(([field, list, takes]) =>
+    list
+      .map((value) => ({ name: `${field} ${value}`, takes: takes(value) }))
+      .filter((value) => !files.some(value.takes)),
+  );
+  if (!empty.length) return [];
+  const history = historyPaths(root);
+  const wrong = empty.filter((value) => !history.some(value.takes));
+  if (wrong.length)
+    throw new Error(
+      wrong
+        .map(
+          ({ name }) =>
+            `impact.json: ${name} takes no file the scan reads and none the history of HEAD had; a path is written from the repository root`,
+        )
+        .join('\n'),
+    );
+  return empty.map(({ name }) => `${name} takes no file now, only one the history of HEAD had`);
+}
+
 // Line layer, step 1: pattern hits, import lines into the target modules and anchor links into the target
 // documents. A key is `path:line`; when several sources hit one line the first source is kept, and `names` holds every
 // pattern name, `@import` and `@link` that hit it.
@@ -473,6 +555,12 @@ function controlHits(root, spec, scanned) {
   for (const { name } of spec.patterns)
     if (!hits.some((row) => row.pattern === name)) errors.push(`CONTROL MISSING ${name}`);
   return { hits, errors };
+}
+
+// Whether a path has one of the block file extensions.
+function blockExtension(extensions) {
+  const pattern = new RegExp(`\\.(?:${extensions.join('|')})$`, 'u');
+  return (path) => pattern.test(path);
 }
 
 function classSet(cls) {
@@ -657,7 +745,7 @@ export function blockInventory(root, spec, lines, tracked = trackedFiles(root)) 
       .filter((row) => ![...classSet(row.cls)].every((c) => ownedOnlyRules.has(c)))
       .map((row) => row.key.slice(0, row.key.lastIndexOf(':'))),
   );
-  const extension = new RegExp(`\\.(?:${spec.blockExtensions.join('|')})$`, 'u');
+  const hasExtension = blockExtension(spec.blockExtensions);
   const files = tracked
     .filter((path) => {
       const cls = ruleClass(path);
@@ -666,7 +754,7 @@ export function blockInventory(root, spec, lines, tracked = trackedFiles(root)) 
         targetFiles.has(path) ||
         spec.universe.some((glob) => globMatch(path, glob)) ||
         (rowFiles.has(path) && !passive.has(cls));
-      return inScope && (extension.test(path) || spec.blockNames.includes(path));
+      return inScope && (hasExtension(path) || spec.blockNames.includes(path));
     })
     .sort();
   const blocks = new Map();
@@ -934,6 +1022,7 @@ export function runImpact({ root, specDirectory, recorded = null }) {
       )
     : null;
   const files = [...tracked, ...(ignored?.files ?? [])];
+  const notices = selectionNotices(root, spec, files);
   const scanned = scan(root, spec, files);
   const controls = controlHits(root, spec, scanned.texts);
   const lines = lineInventory(root, spec, scanned);
@@ -997,6 +1086,7 @@ export function runImpact({ root, specDirectory, recorded = null }) {
       sections: regression.sections,
     },
     ...(compared ? { compare: compared.summary } : {}),
+    ...(notices.length ? { notices } : {}),
   };
   const problems = [
     ...lines.unclassified.map((k) => `UNCLASSIFIED ${k}`),
@@ -1094,6 +1184,7 @@ export function main(argv, { cwd = process.cwd(), log = console.log } = {}) {
   const result = runImpact({ root, specDirectory, recorded });
   writeOutputs(result, outDirectory);
   log(JSON.stringify(result.summary));
+  for (const notice of result.summary.notices ?? []) log(`notice ${notice}`);
   for (const problem of result.problems.slice(0, 50)) log(problem);
   log(`output: ${outDirectory}`);
   return result.problems.length ? 1 : 0;

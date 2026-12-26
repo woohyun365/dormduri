@@ -24,14 +24,17 @@ export const ADDRESS_LIMITS = Object.freeze({
   codeCheck: { limit: 5, seconds: 60 },
   ticket: { limit: 60, seconds: 60 },
   connection: { limit: 30, seconds: 60 },
-  api: { limit: 60, seconds: 60 },
+  notices: { limit: 60, seconds: 60 },
+  session: { limit: 3_000, seconds: 60 },
   loginShort: { limit: 30, seconds: 60 },
   loginLong: { limit: 120, seconds: 600 },
 });
+/** 로그인한 계정 하나마다의 한도(제품 값 그대로). 경로마다 따로 센다. */
+export const ACCOUNT_LIMITS = Object.freeze({ api: { limit: 60, seconds: 60 } });
 
 /**
  * 회원의 속도. 회원은 로그인해 알림 연결을 쥐고 화면을 읽는 사람이다. mixed는 1분에 다섯 화면과 2분에 알림 1건이고, reconnect는 한 주소의
- * 일반 한도(경로마다 60초 60회)에 다시 붙기 말고 다른 읽기가 걸리지 않게 줄인 양이다.
+ * 회원이 다시 붙는 것만 보도록 화면과 알림을 줄인 양이다.
  */
 export const MEMBER_PACES = Object.freeze({
   mixed: {
@@ -265,12 +268,15 @@ export function loginsPerAddress(stage) {
 }
 
 /** 회원 한 명이 60초에 가장 많이 부르는 읽기(안 읽은 수): 화면마다, 알림마다, 연결이 열릴 때. */
-const unreadReads = ({ screens, roundSeconds, notificationSeconds }) =>
+export const worstAccountReads = ({ screens, roundSeconds, notificationSeconds }) =>
   Math.floor((60 * screens) / roundSeconds) + 1 + Math.ceil(60 / notificationSeconds) + 1;
+/** 회원 한 명이 60초에 session을 실어 보내는 가장 많은 요청: 화면, 안 읽은 수, 연결 ticket. */
+const sessionRequests = (pace) =>
+  Math.floor((60 * pace.screens) / pace.roundSeconds) + 1 + worstAccountReads(pace) + 1;
 
 /**
  * 섞음에서 주소 하나가 어느 창에 보낼 수 있는 가장 많은 요청. 평균이 아니라 반복이 창 양 끝에 걸친 경우다. 회원은 단계에서 한 번
- * 로그인하고 한 번 붙는다. api는 회원이 가장 많이 부르는 경로 하나의 수다.
+ * 로그인하고 한 번 붙는다. notices는 session 없이 읽는 공지 목록이고, session은 session을 실은 요청을 경로와 관계없이 더한 수다.
  */
 export function worstAddressRequests({ users, members = 0 }) {
   const perAddress = Math.ceil(users / LOAD_ADDRESS_COUNT);
@@ -290,7 +296,8 @@ export function worstAddressRequests({ users, members = 0 }) {
     codeCheck: perAddress * Math.ceil(60 / CODE_CHECK_GAP_SECONDS),
     ticket: membersPerAddress,
     connection: membersPerAddress,
-    api: membersPerAddress * unreadReads(MEMBER_PACES.mixed),
+    notices: membersPerAddress * 2,
+    session: membersPerAddress * sessionRequests(MEMBER_PACES.mixed) + perAddress * 2,
     loginShort: logins(ADDRESS_LIMITS.loginShort.seconds),
     loginLong: logins(ADDRESS_LIMITS.loginLong.seconds),
   };

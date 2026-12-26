@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import {
@@ -258,4 +258,23 @@ test('a watch outside a git repository is an input error (exit 2) (R8b-3)', asyn
     assert.equal(run.code, 2, run.stdout);
     assert.ok(run.stderr.includes(`${outside} is not in a git repository`), run.stderr);
   }
+});
+
+// OSS-RL P12 R12-4: the usage is printed on request, without the options a run needs.
+test('-h and --help print the usage and end with exit 0 (OSS-RL P12 R12-4)', () => {
+  const root = resolve(import.meta.dirname, '../../../..');
+  const run = (...args) =>
+    spawnSync(process.execPath, [join(root, 'scripts/htyc.mjs'), 'common:review-watch', ...args], {
+      cwd: tmpdir(),
+      encoding: 'utf8',
+    });
+  for (const flag of ['-h', '--help']) {
+    const { status, stdout, stderr } = run(flag);
+    assert.equal(status, 0, `R12-4: ${flag}: ${stderr}`);
+    assert.match(stdout, /^usage: review-watch --/u, `R12-4: ${flag} on stdout`);
+    assert.equal(stderr, '');
+  }
+  const unknown = run('--helq');
+  assert.equal(unknown.status, 2, unknown.stdout);
+  assert.equal(unknown.stdout, '');
 });

@@ -334,7 +334,7 @@ describe('단계 측정', () => {
     expect(host).toMatchObject({ loginsPerMinutePeak: 2, loginsPerTenMinutesPeak: 4 });
   });
 
-  it('한도 key는 주소와 API 경로의 짝이고 로그인은 셋, 비밀번호 변경은 계정 몫이 하나 더 든다', () => {
+  it('한도 key는 session 없는 요청이면 주소와 API 경로의 짝이고 로그인은 셋, session을 실은 요청은 요청마다 하나와 주소 상한 하나다', () => {
     const at = (path: string, slot: string) => ({ ...request(1, 'x', 5), path, slot });
     const { host } = measureStage({
       window: WINDOW,
@@ -352,7 +352,8 @@ describe('단계 측정', () => {
       statements,
       idleBusyAverage: 0,
     });
-    expect(host.throttleKeys).toBe(3 + 3 + 1 + 1 + 2);
+    // 비밀번호 변경은 session마다의 시도 제한이 하나 더 든다.
+    expect(host.throttleKeys).toBe(3 + 3 + 2 + 2 + 2 + 1);
   });
 
   it('사건을 결과마다 세고 로그인까지 기다린 시간과 API가 센 제한을 낸다', () => {
@@ -450,8 +451,8 @@ describe('단계 측정', () => {
     });
   });
 
-  it('회원이 읽는 API 경로도 주소마다 한도 key를 하나씩 만든다', () => {
-    const at = (path: string, slot: string) => ({ ...request(1, 'x', 5), path, slot });
+  it('회원이 읽는 API 경로는 회원 수만큼의 한도 key와 주소마다 상한 key 하나를 만든다', () => {
+    const at = (path: string, slot: string) => ({ ...request(1, 'member-read', 5), path, slot });
     const { host } = measureStage({
       window: WINDOW,
       k6: {
@@ -459,14 +460,16 @@ describe('단계 측정', () => {
         requests: [
           ...['1', '1', '2'].map((slot) => at('/api/notifications/unread-count', slot)),
           at('/api/realtime/tickets', '1'),
+          ...['1', '1', '2'].map((slot) => at('/api/notices', slot)),
           at('/api/legal/documents/active-bundle', '1'),
         ],
       },
       samples,
       statements,
       idleBusyAverage: 0,
+      members: 5,
     });
-    expect(host.throttleKeys).toBe(2 + 1);
+    expect(host.throttleKeys).toBe(5 + 5 + 2 + 2);
   });
 
   it('알림을 만드는 명령의 연결은 전체 연결 수에서 뺀다', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ACCOUNT_LIMITS,
   ACCOUNT_POOL_SIZE,
   ADDRESS_LIMITS,
   ATTACK_ACCOUNTS,
@@ -9,6 +10,7 @@ import {
   FAILURE_FROM,
   JOURNEY_SECONDS,
   LOAD_ADDRESS_COUNT,
+  MEMBER_PACES,
   RUN_ORDER,
   STAGES,
   burstAccount,
@@ -19,6 +21,7 @@ import {
   loginsPerAddress,
   memberAccount,
   usesAccounts,
+  worstAccountReads,
   worstAddressRequests,
   wrongPasswordTurn,
 } from './stages.js';
@@ -117,8 +120,8 @@ describe('섞음의 회원', () => {
     expect(loginsPerAddress(STAGES['two-apis']!)).toBe(2);
   });
 
-  it('주소마다 ticket·접속·가장 많이 부르는 읽기가 한도 안이고, 넘으면 계산이 잡아낸다', () => {
-    const limits = ['ticket', 'connection', 'api'] as const;
+  it('주소마다 ticket·접속·공지 목록·session을 실은 요청이 한도 안이고, 넘으면 계산이 잡아낸다', () => {
+    const limits = ['ticket', 'connection', 'notices', 'session'] as const;
     for (const stage of Object.values(STAGES).filter(
       ({ members, addressIndex }) => members && addressIndex === undefined,
     )) {
@@ -127,7 +130,19 @@ describe('섞음의 회원', () => {
         expect(worst[limit]).toBeLessThanOrEqual(ADDRESS_LIMITS[limit].limit);
     }
     const crowded = worstAddressRequests({ users: 0, members: LOAD_ADDRESS_COUNT * 61 });
-    for (const limit of limits) expect(crowded[limit]).toBeGreaterThan(ADDRESS_LIMITS[limit].limit);
+    for (const limit of ['ticket', 'connection', 'notices'] as const)
+      expect(crowded[limit]).toBeGreaterThan(ADDRESS_LIMITS[limit].limit);
+    expect(
+      worstAddressRequests({ users: 0, members: LOAD_ADDRESS_COUNT * 201 }).session,
+    ).toBeGreaterThan(ADDRESS_LIMITS.session.limit);
+  });
+
+  it('회원 한 명이 가장 많이 부르는 읽기가 계정 한도 안이고, 넘으면 계산이 잡아낸다', () => {
+    for (const pace of Object.values(MEMBER_PACES))
+      expect(worstAccountReads(pace)).toBeLessThanOrEqual(ACCOUNT_LIMITS.api.limit);
+    expect(worstAccountReads({ ...MEMBER_PACES.mixed, screens: 60 })).toBeGreaterThan(
+      ACCOUNT_LIMITS.api.limit,
+    );
   });
 
   it('회원의 계정은 799번부터 거꾸로라 같은 단계의 다른 로그인과 겹치지 않는다', () => {

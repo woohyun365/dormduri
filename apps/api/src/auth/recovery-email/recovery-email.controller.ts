@@ -34,7 +34,7 @@ export class AuthRecoveryEmailController {
     return this.recoveryEmail.getStatus(authUser);
   }
 
-  // A code goes to an address the member types, so one network may ask for a few in ten minutes (AU-R162).
+  // A code goes to an address the member types, so one member may ask for a few in ten minutes (AU-R162).
   @Post('recovery-email/code')
   @RequireCapability(AUTH_CAPABILITIES.USER_UPDATE_SELF)
   @Throttle({ default: { limit: 5, ttl: 600_000 } })

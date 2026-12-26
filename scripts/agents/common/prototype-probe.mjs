@@ -7,7 +7,7 @@
 // Rules and usage: docs/development/agent-workflows/plan-authoring/core.md
 //
 // Usage: node scripts/htyc.mjs common:prototype-probe --spec <JSON> --out <new or empty directory>
-//        [--link-node-modules] [--root <repo>]
+//        [--link-node-modules] [--root <repo>]   (-h, --help: the usage and where the spec is described, exit 0)
 // Spec: { changes: [{ delete: path, words?: [text] } | { move: path, to: path, words?: [text] }],
 //         suites: [{ id, command: [argv] }], timeoutSeconds?: 300 }
 // A path is a file or a directory of the copy. `words` are the names to look for; without it a deleted or renamed file
@@ -525,6 +525,11 @@ function format({ suites, left, unseen, summary }, out) {
   ].join('\n');
 }
 
+const USAGE =
+  'usage: prototype-probe --spec <JSON> --out <new or empty directory> [--link-node-modules] [--root <repo>]';
+const SPEC_HELP =
+  'spec: its fields are in the head comment of scripts/agents/common/prototype-probe.mjs, from `Spec:`';
+
 function parseOptions(argv) {
   try {
     return parseArgs({
@@ -534,6 +539,7 @@ function parseOptions(argv) {
         out: { type: 'string' },
         root: { type: 'string' },
         'link-node-modules': { type: 'boolean' },
+        help: { type: 'boolean', short: 'h' },
       },
     }).values;
   } catch (error) {
@@ -547,10 +553,11 @@ export async function main(
 ) {
   try {
     const values = parseOptions(argv);
-    if (!values.spec || !values.out)
-      throw new InputError(
-        'usage: prototype-probe --spec <JSON> --out <new or empty directory> [--link-node-modules] [--root <repo>]',
-      );
+    if (values.help) {
+      log(`${USAGE}\n${SPEC_HELP}`);
+      return 0;
+    }
+    if (!values.spec || !values.out) throw new InputError(USAGE);
     const link = values['link-node-modules'] ?? false;
     const plan = validateProbe(readSpec(resolve(cwd, values.spec)), { linkNodeModules: link });
     const root = gitRoot(values.root ? resolve(cwd, values.root) : cwd);

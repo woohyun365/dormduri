@@ -171,7 +171,10 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   `invocationFile`의 `prompt`는 126자 더 깁니다. Runner가
   뺀 검사는 runner evidence 최상위 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`post-merge`·`none`.
   `post-merge`는 merge 뒤에만 관측되는 확인이고 merge한 writer가 함)로 적고, 이유가
-  빈 행은 `runner-gap-reason-missing`으로 등록되지 않습니다. Node test record를 `NODE_V8_COVERAGE=<출력 경로 아래 새 디렉터리>`로
+  빈 행은 `runner-gap-reason-missing`으로 등록되지 않습니다. 직접 적는 `ci` 행에는 그 검사를 돌리는 CI target 이름을
+  `"targets": ["<project>:<target>"]`로 더합니다. `review-runner`가 spec의 `base` step ref로 이 변경의 CI 목록을 만들어 대조하고,
+  CI 계획에 없는 검사는 `post-merge`나 `none`으로 적습니다([Runner 기록](../../../docs/development/agent-workflows/review-criteria/README.md#runner-기록)).
+  Node test record를 `NODE_V8_COVERAGE=<출력 경로 아래 새 디렉터리>`로
   돌려 그 디렉터리를 record `coverageDir`로 적으면 증거 요약이 바뀐 code 줄 coverage를 셉니다. Runner의 선택기 대상 suite 몫(이
   저장소는 `pnpm test:repo-policy`의 두 suite)은
   [Pre-PR CI lane preflight](../../../docs/development/github/branch-and-pr-strategy.md#pre-pr-ci-lane-preflight) 표가
@@ -186,8 +189,8 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교 base와 같음. run plan `base`·`requestedBase`·`changedPaths`) 그 commit의
   index(`.artifacts/tools/evidence-selector/index/<sha>.json`)로 고르고, index가 없거나 base와 다르면 `mode: full`(대상 전체,
   상한·공백 행 없음)입니다. 그 index는 1회차 runner 전에 `node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`로
-  그 commit의 `dev` push CI run artifact를 받고, 받지 못하면 그 회차는 `mode: full`입니다(`index` 하위 명령은 남지만 plan은 CI가
-  만든 index만 읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로
+  그 commit의 `dev` push CI run artifact를 받고(`run-in-progress`면 그 run이 끝난 뒤 다시), 받지 못하면 그 회차는 `mode: full`입니다
+  (`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로
   받습니다. `plan` 실행은 runner record로 남기고(`review-runner` step의 `runPlan`이 `gaps`도 옮김) 그 `outputPaths`에는 plan이 쓴
   파일 가운데 run plan 파일만 둡니다(목록 파일은 첫 줄이 header가 아니어서 `header-mismatch`). 닫힌 미영향 목록은 run plan의
   `closedUnaffected`를 근거로 삼습니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
@@ -244,8 +247,9 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    기존 위반은 실패가 아님. 새 unavailable 목록은 `checks/plan-reference-check.json`에 남으니 항목마다 확인), staged 계획에
    인용 검사를 돌립니다. 등급·참조·인용 검사 출력은 reviewer read path와 prompt `Plan checks` 한 줄로 reviewer에게 갑니다.
    P2 파일의 바뀐 절 입력 `<plan>.scope.diff`(바뀐 절의 앞뒤)도 이 명령이 SOURCE-MANIFEST 원본과 staged
-   파일로 만들어 `paths`에 더하고(`planScopeDiffs`), 원본이 없는 새 계획은 staged 파일 전체를 더합니다(`planNewFiles`). 인용한 결정
-   행은 Parent가 `paths`로 줍니다. 파일·디렉터리를 지우거나 옮기는 계획은
+   파일로 만들어 `paths`에 더하고(`planScopeDiffs`), 원본이 없는 새 계획은 staged 파일 전체를 더합니다(`planNewFiles`). 원본이 있는
+   P3 파일은 더하지 않으므로 Parent가 `paths`에 넣고, 빠진 파일은 경고 `plan-revised-not-read`가 알립니다. 인용한 결정
+   행도 Parent가 `paths`로 줍니다. 파일·디렉터리를 지우거나 옮기는 계획은
    [원형 실행](../../../docs/development/agent-workflows/plan-authoring/core.md#structural-change-impact-inventory) 결과를 근거로 함께 둡니다.
 6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `mutation-harness.mjs`를 실행합니다(spec은 계획 증거 위치의 리뷰
    디렉터리). 판정 분기의 test 보호를 주장하는 변경은 저장소 밖 독립 clone에서 바뀐 판정 module의 연산자 mutation sweep(비교·논리
@@ -256,7 +260,9 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
    `warnings`에만 남고 등록은 이어지므로, 경고에 대응하려면 `review-run` 전에 `review-runner` 출력이나 같은 option으로 직접 실행한 출력의 `warning` 줄을 봅니다. `review`를 따로 실행할 때는 그 직전에 같은 option으로
    직접 실행하고 exit 0이 아니면 dispatch하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다. 이 실행은 같은 evidence의
    record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다. 최상위 `gaps[]` 행의 받는 곳이
-   목록 밖이면 `gap-receiver-unknown`입니다. 경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`·exit 0인
+   목록 밖이면 `gap-receiver-unknown`입니다. `ci` 행에 `targets`가 없으면 `ci-targets-missing`, evidence에 CI 목록이 없으면
+   `ci-list-missing`, 목록에 없는 이름이면 `ci-target-unknown`입니다.
+   경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`·exit 0인
    record의 log에 도구 실패 줄이 있는 `failure-line-with-exit-0`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색·실패한 명령을 고쳐 다시 돌리고, 그럴 수
    없으면 그 이유를 그 record의 log에 적습니다. 이어 쓴 record(`carriedFrom`)가
    있으면 `review-run`이 그 회차의 packet·runner 파일·입력 manifest·범위 기록으로 `<out-dir>/checks/carry-basis.json`을 써서

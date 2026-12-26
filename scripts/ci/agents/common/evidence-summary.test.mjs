@@ -315,6 +315,42 @@ test('the summary lists each record with its outputs, the counts, the gaps and t
   assert.equal(summary.coverage.status, 'none');
 });
 
+// OSS-RL P12 R12-2: a ci row may name the CI plan targets that run its check. The compared fields stay the three above.
+test('a ci gaps row may carry targets, a list of at least one CI target name (OSS-RL P12 R12-2)', async () => {
+  const { GAP_FIELDS, runnerGapIssues } = await load('R12-2');
+  const gap = { check: 'web unit', reason: 'the CI runs it', receiver: 'ci' };
+  assert.deepEqual(
+    runnerGapIssues([{ ...gap, targets: ['web:ci:test', 'web:ci:check'] }]),
+    [],
+    'R12-2: a ci row takes targets',
+  );
+  assert.deepEqual(GAP_FIELDS, ['check', 'reason', 'receiver']);
+  for (const targets of [[], 'web:ci:test', null, ['web'], ['web:'], ['web:ci test'], [3], ['']])
+    assert.deepEqual(
+      runnerGapIssues([{ ...gap, targets }]),
+      ['gaps[0].targets is a list of at least one CI plan target, each `<project>:<target>`'],
+      `R12-2: targets ${JSON.stringify(targets)}`,
+    );
+  // On a row of another receiver it is the unknown field it was before.
+  for (const receiver of ['post-run', 'post-merge', 'none'])
+    assert.deepEqual(runnerGapIssues([{ ...gap, receiver, targets: ['web:ci:test'] }]), [
+      'gaps[0] fields are check, reason, receiver',
+    ]);
+});
+
+test('the summary shows the targets of a gaps row that has them (OSS-RL P12 R12-2)', async (t) => {
+  const { evidenceSummary } = await load('R12-2');
+  const r = repo(t);
+  const gap = { check: 'web unit', reason: 'the CI runs it', receiver: 'ci' };
+  const gaps = [{ ...gap, targets: ['web:ci:test'] }, gap];
+  const summary = evidenceSummary(r.root, {
+    evidence: { runner: 'lead-runner', gaps, records: [] },
+    basis: r.base,
+    name: (record) => record.command,
+  });
+  assert.deepEqual(summary.gaps, gaps, 'R12-2: the summary shows the targets');
+});
+
 // The edges of each part above, one assertion per way the part could go wrong.
 test('gap rows that are not objects are each named (OSS-RL P7 RED 3)', async () => {
   const { runnerGapIssues } = await load('P7 RED 3');

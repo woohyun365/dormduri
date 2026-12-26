@@ -41,7 +41,8 @@ Record는 prompt에 줄로 싣지 않고 증거 요약 파일 `.artifacts/state/
 `review-evidence-summary/v1`, [`evidence-summary.mjs`](../../../../scripts/agents/common/evidence-summary.mjs))에 씁니다. Record마다
 이름·`command`·exit, 출력 log의 결과 조각(test·통과·실패 수, 실패 test 이름과 첫 실패 줄. `node --test`·Vitest 밖 형식은
 `unknown`이라 원출력을 읽음), 이어 쓴 표시, 출력 경로와 digest가 들고, runner evidence 최상위 `gaps[]`(뺀 검사·이유·받는 곳
-`ci`·`post-run`·`post-merge`·`none`. 이유가 빈 행은 `runner-gap-reason-missing`으로 거부)를 옮긴 증거 공백표와 `--basis`(commit일 때) 대비
+`ci`·`post-run`·`post-merge`·`none`, `ci` 행의 CI target 이름 `targets`. 이유가 빈 행은 `runner-gap-reason-missing`으로, 빈 `targets`나
+다른 받는 곳에 적은 `targets`는 그 행의 모양 오류로 거부)를 옮긴 증거 공백표와 `--basis`(commit일 때) 대비
 추가·수정된 code 줄의 coverage(record `coverageDir`의 Node V8 출력을 줄로 바꿈. `coverageDir`는 `.artifacts/` 아래나 그 record 출력이 든
 계획 단위 `work/` 아래 디렉터리이고 단위의 `work/` 밖은 거부. 출력이나 그 언어 provider가 없으면 그 행이고 실패가
 아님. 같은 디렉터리에 남은 다른 판 파일의 run은 script 범위 길이가 지금 파일과 달라 빼고 `staleRuns`로 셈)가 듭니다. Prompt runner 부분은 요약을 먼저 읽고 record 원출력은 exit 0이 아니거나 실패했거나 출력 형식을 모르는 record의 상세, 요약과
@@ -88,7 +89,8 @@ node test 결과와 Vitest 요약이 함께 있음이 듭니다. 파일이 보�
 `runner-read-trace.mjs`로 감싸 4개씩 돌려 만듭니다. `dev` push CI run의 agent workflow 행은 같은 schema·대상의 그 commit index를
 artifact `evidence-selector-index-<sha>`로 올리고([Monorepo CI](../../../architecture/platform/monorepo-ci.md#job-graph)),
 `evidence-selector.mjs fetch --base <commit>`은 HEAD와의 merge-base로 푼 commit의 그 artifact를 같은 자리에 받습니다(`gh`. schema나
-`commit`이 다르거나 받지 못하면 쓰지 않고 이름 붙은 사유로 exit 1). Runner가 쓰는 index 공급은 `fetch`이고, 받지 못한 회차는
+`commit`이 다르거나 받지 못하면 쓰지 않고 이름 붙은 사유로 exit 1. `gh`가 실패하면 그 첫 줄도 냄. 아직 도는 run은
+`run-in-progress`이고 그 run이 끝난 뒤 다시 받음). Runner가 쓰는 index 공급은 `fetch`이고, 받지 못한 회차는
 `mode: full`입니다. CI 하위 선택과 기록 시간이 그 CI run의 index에서 오므로 `plan`은 CI가 만든 index(`source.kind: ci`)만 읽고,
 `index`로 만든 index는 없는 것으로 봅니다(`index-not-from-ci`). 검사는 runner evidence의
 `runner-log-check.mjs`이고(이어 쓴 record가 있으면 그 회차 packet·runner 파일·입력 manifest·범위 기록으로 쓴
@@ -111,7 +113,8 @@ Runner 기록 검사 전에 그 이름을 앞세워 거부합니다.
 `reviewers[]`(`taskId`, 등록한 호출 전체 `invocationFile`, 짧은 `agentInput`, `specFile`, `packetFile`·`promptFile`·`runnerFile`·
 `inputsFile`)를 담고, 검사 출력은 `checks/`에, P2 파일의 바뀐 절 입력은 `<plan>.scope.diff`(SOURCE-MANIFEST 원본과 staged 파일의
 diff, subject `paths`에 더함)에 둡니다. 원본이 없는 새 계획은 등급과 상관없이 subject `paths`가 덮지 않은 staged 파일 자체를 `paths`에
-더합니다. 결과에는 `planScopeDiffs`·`planNewFiles`와, 표로 준 등급 `planGrades`가 남습니다. 계획 subject의 등급·참조·인용 검사 출력(`plan-shape-check.log`,
+더합니다. 원본이 있는 P3 파일을 subject `paths`가 덮지 않으면 더하지 않고 경고 `plan-revised-not-read`로 그 경로를 알립니다
+(`--budget-check`도 같음. 등록은 이어짐). 결과에는 `planScopeDiffs`·`planNewFiles`와, 표로 준 등급 `planGrades`가 남습니다. 계획 subject의 등급·참조·인용 검사 출력(`plan-shape-check.log`,
 `plan-reference-check-baseline.json`·`-view.json`·`plan-reference-check.json`, `citation-check.log`)은 모든 구성원의 read path(입력
 사본)이고 prompt에 그 경로를 적은 `Plan checks` 한 줄이 붙습니다. `--budget-check`도 같은 경로를 입력으로 세고, `--plan-*` 없는
 review의 prompt에는 그 줄이 없습니다. Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이라 다른 출력이 섞여도 결과를
@@ -127,14 +130,15 @@ step을 차례로 돌려 step마다 새 log 하나와 runner evidence(record와 
 exit라서 안에서 가린 실패는 거기 드러나지 않습니다(log의 도구 실패 줄은 `runner-log-check` 경고 `failure-line-with-exit-0`이
 봅니다). 뜻밖의 exit는 evidence에 그대로 남고 도구가 exit 1을 냅니다. 결과 조각을 뽑지 못했거나 기록이 모자란 step이 있으면
 evidence를 쓰지 않습니다. 저장소나 회차의 값(명령, 시간 상한, 잠금 자리)은 도구에 없고 spec이 줍니다. Spec 형식은 그 파일 상단
-주석이 소유합니다. Reviewer를 보내기 전에는
+주석이 소유합니다. Spec `gaps`에 `targets`를 적은 행이 있으면 먼저 `base` step의 ref로 CI 목록(아래 `ci-targets`)을 만들어
+evidence에 넣습니다. 그 step이 없거나 ref가 둘 이상이면 어느 step도 돌기 전에 exit 2입니다. Reviewer를 보내기 전에는
 [`dispatch-stability.mjs`](../../../../scripts/agents/common/dispatch-stability.mjs)가 조율 기록에 같은 checkout의
 `writer-active` 줄이 없고 HEAD·branch·status(index만 바뀐 것 포함)가 정한 시간 동안 그대로인지 봅니다. 마지막 칸이 checkout 이름도
 시각도 아니거나, 칸이 모자란 줄이 checkout 이름으로 끝나면 `main`으로 읽고 `checkout-name-unread`로 이유와 함께 알립니다(판정과
 exit는 그대로). 리뷰 중에는
 [`review-watch.mjs`](../../../../scripts/agents/common/review-watch.mjs)가 packet 입력 manifest의 파일과 고정 사본, 인자로 준
 파일이 바뀌면 시각과 함께 알립니다. Manifest에는 ignored 입력만 있고 그런 입력이 없는 회차에는 manifest도 없으므로, tracked 리뷰
-대상은 인자로 줍니다. 인자로 준 파일이 없거나 읽을 수 없으면 시작하지 않고 exit 2입니다. 셋 모두 `--out`을 꼭 받고 기본 출력 자리를 두지 않습니다. 앞의 확인과 감시는 미리 알리는 도구이고
+대상은 인자로 줍니다. 인자로 준 파일이 없거나 읽을 수 없으면 시작하지 않고 exit 2입니다. 셋 모두 `--out`을 꼭 받고 기본 출력 자리를 두지 않으며, `--help`로 사용법을 냅니다. 앞의 확인과 감시는 미리 알리는 도구이고
 등록·정산 판정은 바꾸지 않습니다. 입력 결속은 지금처럼 정산이 판정합니다.
 
 Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서 runner는 선택기 대상 test(KNU는
@@ -157,8 +161,13 @@ index가 닫힘·exit 0으로 적고 바뀐 경로가 R1~R3로 닿지 않는 tes
 합니다(Nx 넓힘은 보지 않아 보수적). Agent workflow suite test의 lane은 같은 index·같은 바뀐 경로의 CI 하위 선택이 그 test를 돌
 때만 켜집니다(선택 장치 경로가 바뀐 PR은 CI가 suite 전체를 돎). Lane 판정 입력은 PR CI처럼 base부터 HEAD까지 commit된 이름(rename은 두
 이름)이고, 작업
-트리·untracked 경로는 선택에만 들고 lane을 켜지 않습니다. Index가 없거나 base와 다르거나 CI가 만든 것이 아니면, 또는 KNU 기본값 상수 `SELECTION_DEFAULT`(`select`)를 `full`로
-바꾸면(되돌림 한 줄) plan은 `mode: full`이고 대상 전체를 상한·공백 행 없이 local 목록으로 냅니다. 선택은 관측 공간이 열린
+트리·untracked 경로는 선택에만 들고 lane을 켜지 않습니다. 직접 적은 `ci` 행의 `targets`는
+`evidence-selector.mjs ci-targets --base <commit> --out <새 .json 파일>`이 쓴 목록과 대조합니다. 이 명령은 같은 merge-base부터
+HEAD까지의 변경을 CI의 계획 함수(`scripts/ci/lanes/ci-plan.mjs` `planComparison`)에 주어 CI가 돌릴 target 이름을 적고, Nx가 답하지
+못하면(설치 없는 checkout 등) 목록을 쓰지 않고 exit 1입니다. HEAD가 이미 base에 있거나, CI가 전부 돌리거나, commit하지 않은 변경이
+있으면 `notices`로 알립니다. Index가 없거나 base와 다르거나 CI가 만든 것이 아니면, 또는 KNU 기본값 상수 `SELECTION_DEFAULT`(`select`)를 `full`로
+바꾸면(되돌림 한 줄) plan은 `mode: full`이고 대상 전체를 상한·공백 행 없이 local 목록으로 냅니다. 요약 줄은 그 까닭을 `reason=`에 적고,
+읽을 index가 없으면 `estimate=unknown`입니다. 선택은 관측 공간이 열린
 최적화(`advisory-policy`)이고 정확성은 받는 곳의 merge 전 확인이 지킵니다([QA Verification strategy](../qa.md#verification-strategy)).
 닫힌 미영향 test는 공백 행이 아니고 수락 전 확인이 없습니다. 그 제외는 base index의 닫힌 읽기 trace에 근거한 관측
 닫힘(`deterministic-static`)이고, trace가 보지 못하는 임시 디렉터리 실행 파일과 `PATH` wrapper의 읽기는 Owner가 받아들인 남은
@@ -393,7 +402,7 @@ subject는 읽기 전용이라 관측 변경 경로가 없어 기준 자동 선�
 tree·dirty diff·untracked 입력 digest가 같으면(같은 tree의 fast-forward·squash merge처럼 commit만 다름) mismatch를 넣지 않고
 `headChanged`는 그대로 기록합니다. 저장소 전체 판정 reviewer의 `post-completion-source-drift`도 같은 tree 비교입니다. Reviewer
 transcript의 Read 대상 가운데 read 범위(등록 read scope와 native subject packet `allowedReadPaths`) 밖 경로는 출력 `readOutsidePaths`에
-기록만 하고 판정은 그대로입니다. Effort는 관측 때 판정하므로 `completion.json`의 `valid`만으로는 판정하지 않습니다. Review prompt 첫 줄의 회차 digest가
+(prompt가 `KNU_REVIEW_INPUTS_FILE:` 줄로 준 입력 manifest는 빼고) 기록만 하고 판정은 그대로입니다. Effort는 관측 때 판정하므로 `completion.json`의 `valid`만으로는 판정하지 않습니다. Review prompt 첫 줄의 회차 digest가
 현재 source와 다르면 `prepare`가 `review-snapshot-stale`로 거부합니다. 이 경로는 새 binding이나 gate 완화가 아닙니다.
 
 ### 정산 결과 파일과 packet 닫힘

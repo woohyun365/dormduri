@@ -24,6 +24,23 @@ describe('AuthLoginMetricsService', () => {
     });
   });
 
+  it('회원 요청의 한도 거절을 계정·주소 값 없이 범위로만 기록한다', () => {
+    const domainMetrics = {
+      incrementCounter: vi.fn(),
+      setGauge: vi.fn(),
+      observeHistogram: vi.fn(),
+    } satisfies DomainMetricsPort;
+    const metrics = new AuthLoginMetricsService(domainMetrics);
+
+    metrics.recordMemberThrottle('account');
+    metrics.recordMemberThrottle('address_session');
+
+    expect(domainMetrics.incrementCounter.mock.calls).toEqual([
+      [{ name: 'api_auth_member_throttle_total', labels: { scope: 'account' } }],
+      [{ name: 'api_auth_member_throttle_total', labels: { scope: 'address_session' } }],
+    ]);
+  });
+
   it('password verify in-flight와 duration을 real/dummy 외의 식별자 없이 기록한다', () => {
     const domainMetrics = {
       incrementCounter: vi.fn(),

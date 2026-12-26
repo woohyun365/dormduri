@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   createGlobalNoticeDismissalRequestSchema,
   globalNoticeIdSchema,
@@ -34,8 +35,10 @@ export class NoticesController {
   }
 
   // The fixed paths come before `:noticeId`, which would take them as an id.
+  // Every screen reads the banner without a session, so members on one network share its limit.
   @Public()
   @Get('banner')
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
   getGlobalNoticeBanner() {
     return this.noticesService.getGlobalNoticeBanner();
   }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -69,6 +69,9 @@ function fixture(extra = {}) {
   const root = temporaryDirectory('prototype-probe-');
   writeTree(root, { ...FILES, ...extra });
   git(root, 'init', '-q');
+  // git starts a detached `git maintenance run --auto` after a commit (seen with git 2.55); its lock file would come and go
+  // in .git/objects, which state() lists before and after a run.
+  git(root, 'config', 'maintenance.auto', 'false');
   git(root, 'add', '-A');
   git(root, 'commit', '-q', '-m', 'fixture');
   writeTree(root, {
@@ -784,3 +787,41 @@ for (const [signal, code] of [
     }
   });
 }
+
+// OSS-RL P12 R12-4: the usage is printed on request, without the options a run needs.
+test('-h and --help print the usage and end with exit 0 (OSS-RL P12 R12-4)', () => {
+  const root = resolve(import.meta.dirname, '../../../..');
+  const run = (...args) =>
+    spawnSync(
+      process.execPath,
+      [resolve(root, 'scripts/htyc.mjs'), 'common:prototype-probe', ...args],
+      {
+        cwd: tmpdir(),
+        encoding: 'utf8',
+      },
+    );
+  for (const flag of ['-h', '--help']) {
+    const { status, stdout, stderr } = run(flag);
+    assert.equal(status, 0, `R12-4: ${flag}: ${stderr}`);
+    assert.match(stdout, /^usage: prototype-probe --/u, `R12-4: ${flag} on stdout`);
+    assert.equal(stderr, '');
+    const [, place] = /^spec: .*?(scripts\/\S+\.mjs)/mu.exec(stdout) ?? [];
+    assert.equal(
+      place,
+      'scripts/agents/common/prototype-probe.mjs',
+      'R12-4: where the spec is described',
+    );
+    assert.match(readFileSync(resolve(root, place), 'utf8'), /^\/\/ Spec: \{/mu);
+  }
+  const unknown = run('--helq');
+  assert.equal(unknown.status, 2, unknown.stdout);
+  assert.equal(unknown.stdout, '');
+  for (const one of [
+    ['--spec', 'probe.json'],
+    ['--out', 'out'],
+  ]) {
+    const { status, stderr } = run(...one);
+    assert.equal(status, 2, `R12-4: ${one[0]} alone`);
+    assert.match(stderr, /^usage: prototype-probe --/u, `R12-4: ${one[0]} alone`);
+  }
+});

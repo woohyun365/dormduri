@@ -22,6 +22,11 @@
 // row without an evidence row of the same `check`, `reason` and `receiver` is `run-plan-gap-missing`. A row only the
 // evidence has is a check the runner left out on its own, and evidence without a record pointing at a run plan is
 // checked as before.
+// A `ci` row of the evidence passes when the CI of this change runs its check. The rows of a run plan were compared with
+// the CI's selection when the plan was made. Every other one names the CI plan targets that run its check (`targets`:
+// `ci-targets-missing`), and each has to be in the CI target list that a record of this round points at (a JSON file whose
+// `schema` is `evidence-selector-ci-targets/v1`: `ci-list-missing`, `ci-target-unknown`). The names alone are compared,
+// not whether the target does what the `check` text says. A check with no row in the CI plan is not a `ci` row.
 // A carried record (`carriedFrom`, the review id of the round that made its log) is taken only with a carry basis
 // (`--carry-basis`, written by Claude review-run) that names that round (C1 `carry-basis-missing`), when that round's
 // runner file holds the same record and its outputs are unchanged since (C2 `carried-record-mismatch`), its log starts
@@ -49,8 +54,8 @@ import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 
 import { loadWorkspaceLayout } from '../../artifacts/workspace-layout.mjs';
-import { RUN_PLAN_SCHEMA } from './evidence-selector.mjs';
-import { GAP_FIELDS, GAP_RECEIVERS } from './evidence-summary.mjs';
+import { CI_TARGETS_SCHEMA, RUN_PLAN_SCHEMA } from './evidence-selector.mjs';
+import { GAP_FIELDS, GAP_RECEIVERS, isCiTargets } from './evidence-summary.mjs';
 import { splitLines } from './plan-impact-blocks.mjs';
 
 class InputError extends Error {}
@@ -70,6 +75,8 @@ const USAGE =
 const CARRY_BASIS_SCHEMA = 'claude-review-carry-basis/v1';
 const CARRY_SCHEMA = 'claude-review-carry/v1';
 const REVIEW_ID = /^[a-z0-9]{8}-[a-f0-9]{8}$/u;
+// A violation of a `ci` row shows this many CI target names at most.
+const LISTED_TARGETS = 40;
 export const recordName = (record) =>
   record.label === undefined ? record.command : `${record.command} (${record.label})`;
 // The runner file fields (commandsActuallyRun) a carried record keeps from the round that made it.
@@ -621,11 +628,16 @@ export function failureLineWarnings(lines) {
   });
 }
 
-// The gaps rows whose receiver is no known value. A row that is no object is left to the registration.
+// The rows of the evidence gaps with their place. A row that is no object is left to the registration.
+const gapRows = (evidence) =>
+  (Array.isArray(evidence.gaps) ? evidence.gaps : []).flatMap((row, gap) =>
+    row === null || typeof row !== 'object' ? [] : [{ row, gap }],
+  );
+
+// The gaps rows whose receiver is no known value.
 function gapReceiverChecks(evidence) {
-  const rows = Array.isArray(evidence.gaps) ? evidence.gaps : [];
-  return rows.flatMap((row, gap) =>
-    row === null || typeof row !== 'object' || GAP_RECEIVERS.includes(row.receiver)
+  return gapRows(evidence).flatMap(({ row, gap }) =>
+    GAP_RECEIVERS.includes(row.receiver)
       ? []
       : [
           {
@@ -638,44 +650,113 @@ function gapReceiverChecks(evidence) {
   );
 }
 
-// The run plan gaps rows the runner evidence top-level `gaps[]` lacks, once per run plan file.
-function runPlanGapChecks(root, evidence) {
+// The JSON outputs of the records that have a schema, each file once.
+function jsonOutputs(root, records, schema) {
   const found = [];
   const read = new Set();
-  const rows = Array.isArray(evidence.gaps) ? evidence.gaps : [];
-  const copied = (gap) =>
-    rows.some(
-      (row) =>
-        row !== null &&
-        typeof row === 'object' &&
-        GAP_FIELDS.every((field) => row[field] === gap[field]),
-    );
-  evidence.records.forEach((record, index) => {
+  records.forEach((record, index) => {
     for (const path of Array.isArray(record?.outputPaths) ? record.outputPaths : []) {
       if (typeof path !== 'string' || !JSON_OUTPUT.test(path)) continue;
       const file = resolve(root, path);
       if (read.has(file)) continue;
-      let plan;
+      let value;
       try {
-        plan = JSON.parse(readFileSync(file, 'utf8'));
+        value = JSON.parse(readFileSync(file, 'utf8'));
       } catch {
         continue;
       }
-      if (plan?.schema !== RUN_PLAN_SCHEMA) continue;
+      if (value?.schema !== schema) continue;
       read.add(file);
-      for (const gap of Array.isArray(plan.gaps) ? plan.gaps : []) {
-        if (gap === null || typeof gap !== 'object' || copied(gap)) continue;
-        found.push({
-          record: index,
-          kind: 'run-plan-gap-missing',
-          path,
-          check: gap.check,
-          detail: `${gap.check} (receiver ${gap.receiver}) is a gaps row of the run plan but not of the runner evidence top-level gaps[]: copy the run plan gaps rows as they are`,
-        });
-      }
+      found.push({ record: index, path, value });
     }
   });
   return found;
+}
+
+// The gaps rows of the run plans the records point at.
+export const runPlanGaps = (root, records) =>
+  jsonOutputs(root, records, RUN_PLAN_SCHEMA).flatMap(({ record, path, value }) =>
+    (Array.isArray(value.gaps) ? value.gaps : [])
+      .filter((gap) => gap !== null && typeof gap === 'object')
+      .map((gap) => ({ record, path, gap })),
+  );
+
+// Whether the evidence has a copy of a run plan gaps row.
+const copiedIn = (rows) => (gap) =>
+  rows.some(({ row }) => GAP_FIELDS.every((field) => row[field] === gap[field]));
+
+// The run plan gaps rows the runner evidence top-level `gaps[]` lacks.
+function runPlanGapChecks(root, evidence) {
+  const copied = copiedIn(gapRows(evidence));
+  return runPlanGaps(root, evidence.records)
+    .filter(({ gap }) => !copied(gap))
+    .map(({ record, path, gap }) => ({
+      record,
+      kind: 'run-plan-gap-missing',
+      path,
+      check: gap.check,
+      detail: `${gap.check} (receiver ${gap.receiver}) is a gaps row of the run plan but not of the runner evidence top-level gaps[]: copy the run plan gaps rows as they are`,
+    }));
+}
+
+// The names a `ci` row can choose from, those of the projects it named first.
+function namesToChoose({ names, path }, wrong) {
+  if (!names.length) return 'no target';
+  const projects = new Set(wrong.map((name) => name.split(':')[0]));
+  const near = (name) => projects.has(name.split(':')[0]);
+  const ordered = [...names.filter(near), ...names.filter((name) => !near(name))];
+  const rest = ordered.length - LISTED_TARGETS;
+  return `${ordered.slice(0, LISTED_TARGETS).join(', ')}${rest > 0 ? ` and ${rest} more in ${path}` : ''}`;
+}
+
+// The `ci` gaps rows whose check the CI of this change is not known to run. A row about a check of a run plan is the
+// comparison above's: the plan hands the check to the CI, or its row is missing and reported there.
+function ciGapChecks(root, evidence) {
+  const rows = gapRows(evidence);
+  const copied = copiedIn(rows);
+  const planned = runPlanGaps(root, evidence.records);
+  const inPlan = ({ check }) =>
+    planned.some(({ gap }) => gap.check === check && (gap.receiver === 'ci' || !copied(gap)));
+  // The run plans above are those of the carried records too: a round that carries one copies its rows. A CI target list
+  // is the one of its commit, so a carried record's is left out. With more than one list a name has to be in each. A
+  // change whose CI runs no target has a list without a name.
+  const lists = jsonOutputs(
+    root,
+    evidence.records.filter((record) => record?.carriedFrom === undefined),
+    CI_TARGETS_SCHEMA,
+  ).filter(({ value: { targets } }) => isCiTargets(targets) || isDeepStrictEqual(targets, []));
+  const list = lists.length
+    ? {
+        path: lists[0].path,
+        names: lists[0].value.targets.filter((name) =>
+          lists.every(({ value }) => value.targets.includes(name)),
+        ),
+      }
+    : null;
+  return rows.flatMap(({ row, gap }) => {
+    if (row.receiver !== 'ci' || inPlan(row)) return [];
+    const found = (kind, detail) => [
+      { gap, kind, check: row.check, detail: `${row.check}: ${detail}` },
+    ];
+    const elsewhere = 'a check no CI plan row runs is post-merge or none, not ci';
+    if (!isCiTargets(row.targets))
+      return found(
+        'ci-targets-missing',
+        `a ci row names the CI plan targets that run its check (targets: ["<project>:<target>"])${list?.names.length ? `, from ${namesToChoose(list, [])}` : ''}; ${elsewhere}`,
+      );
+    if (!list)
+      return found(
+        'ci-list-missing',
+        'no record of this round points at a CI target list to compare targets with: run evidence-selector ci-targets --base <commit> --out <file>.json and name the file in the outputPaths of its record',
+      );
+    const wrong = row.targets.filter((name) => !list.names.includes(name));
+    return wrong.length
+      ? found(
+          'ci-target-unknown',
+          `the CI plan of this change does not run ${wrong.join(', ')}; it runs ${namesToChoose(list, wrong)}; ${elsewhere}`,
+        )
+      : [];
+  });
 }
 
 export function checkRunnerLog({ root, header, evidence, basis }) {
@@ -702,7 +783,11 @@ export function checkRunnerLog({ root, header, evidence, basis }) {
         violations.push({ record: index, ...found });
     }
   });
-  violations.push(...runPlanGapChecks(root, evidence), ...gapReceiverChecks(evidence));
+  violations.push(
+    ...runPlanGapChecks(root, evidence),
+    ...gapReceiverChecks(evidence),
+    ...ciGapChecks(root, evidence),
+  );
   summary.violations = violations.length;
   return { summary, violations, warnings };
 }

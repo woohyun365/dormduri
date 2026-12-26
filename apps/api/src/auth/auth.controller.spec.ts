@@ -65,6 +65,13 @@ describe('AuthController', () => {
     ).toBeUndefined();
   });
 
+  it('session 갱신은 함께 쓰는 주소에 맞춘 1분 600번의 한도를 둔다', () => {
+    const handler = getAuthControllerHandler('renewSession');
+
+    expect(Reflect.getMetadata(THROTTLER_LIMIT_METADATA, handler)).toBe(600);
+    expect(Reflect.getMetadata(THROTTLER_TTL_METADATA, handler)).toBe(60_000);
+  });
+
   it('베타 허용 목록 밖 가입 code 요청 거절은 403으로 변환한다', async () => {
     authService.sendSignupCode.mockResolvedValue({
       success: false,
