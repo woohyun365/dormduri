@@ -23,7 +23,7 @@ export function HomeDashboardErrorState({
           type="button"
           onClick={() => void onRetry().catch(() => undefined)}
           disabled={refreshing}
-          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-(--knu-primary) px-4 text-sm font-semibold text-white transition-colors hover:bg-(--knu-primary-hover) disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-(--knu-primary) px-4 text-sm font-semibold text-white transition-colors hover:bg-(--knu-primary-hover) disabled:opacity-60"
         >
           {refreshing ? '다시 불러오는 중...' : '다시 시도'}
         </button>

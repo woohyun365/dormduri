@@ -708,3 +708,49 @@ describe('screens model renderer-neutral rules', { timeout: 60_000 }, () => {
     expect(errorLines(messages, 'no-restricted-syntax')).toEqual([3]);
   });
 });
+
+// The rule itself is in packages/eslint-config/next.mjs, so the backoffice Web gets it too.
+describe('blocked control cursor rule', { timeout: 60_000 }, () => {
+  const rule = 'controls/no-blocked-cursor';
+
+  it.each([
+    'src/screens/settings/components/SettingsFixture.tsx',
+    'src/main/components/FooterFixture.tsx',
+    'src/components/ui/ButtonFixture.tsx',
+    'src/screens/ui/__stories__/Fixture.stories.tsx',
+  ])('rejects blocked and busy cursors in %s', async (filePath) => {
+    const messages = await lint(filePath, [
+      ...classFixture([
+        'cursor-not-allowed',
+        'disabled:cursor-not-allowed',
+        'has-disabled:cursor-wait',
+        'group-aria-disabled:cursor-progress',
+        'cursor-[no-drop]',
+      ]),
+      "export const Inline = () => <div style={{ cursor: 'not-allowed' }} />;",
+    ]);
+
+    expect(errorLines(messages, rule)).toEqual(Array.from({ length: 16 }, (_, index) => index + 2));
+    expect(messages.find((message) => message.ruleId === rule)?.message).toContain(screensReadme);
+  });
+
+  it('allows the usual cursors and words that only contain the names', async () => {
+    const messages = await lint('src/main/components/FooterFixture.tsx', [
+      ...classFixture([
+        'cursor-pointer',
+        'disabled:cursor-default',
+        'cursor-grab active:cursor-grabbing',
+      ]),
+      "export const reason = 'not-allowed';",
+      "export const query = { cursor: 'next' };",
+    ]);
+
+    expect(errorLines(messages, rule)).toEqual([]);
+  });
+
+  it('leaves test files out', async () => {
+    expect(await severityOf('src/main/MainPage.tsx', rule)).toBe(2);
+    expect(await severityOf('src/main/__tests__/MainPage.test.tsx', rule)).toBe(undefined);
+    expect(await severityOf('src/screens/landing/LandingScreen.test.tsx', rule)).toBe(undefined);
+  });
+});

@@ -167,7 +167,7 @@ function RoommateReportForm({
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-2xl bg-(--knu-primary) px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-2xl bg-(--knu-primary) px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
         >
           {submitting ? '신고 접수 중' : '신고 접수'}
         </button>
@@ -175,7 +175,7 @@ function RoommateReportForm({
           type="button"
           disabled={submitting}
           onClick={onClose}
-          className="rounded-2xl border border-(--knu-border) bg-white px-4 py-3 text-sm font-semibold text-(--knu-text-secondary) disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-2xl border border-(--knu-border) bg-white px-4 py-3 text-sm font-semibold text-(--knu-text-secondary) disabled:opacity-60"
         >
           취소
         </button>

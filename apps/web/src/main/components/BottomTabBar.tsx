@@ -31,7 +31,7 @@ export function BottomTabBar({ activeTab, badges, disabledTabs = [] }: BottomTab
           const isActive = activeTab === id;
           const isDisabled = disabledTabs.includes(id);
           const badge = badges?.[id];
-          const className = `relative flex-1 flex flex-col items-center gap-1 py-3 px-1 transition-all focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${isDisabled ? 'text-[(--knu-text-tertiary)] cursor-not-allowed' : isActive ? 'text-[(--knu-primary)]' : 'text-[(--knu-text-tertiary)] hover:text-[(--knu-text-secondary)]'}`;
+          const className = `relative flex-1 flex flex-col items-center gap-1 py-3 px-1 transition-all focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${isDisabled ? 'text-[(--knu-text-tertiary)]' : isActive ? 'text-[(--knu-primary)]' : 'text-[(--knu-text-tertiary)] hover:text-[(--knu-text-secondary)]'}`;
           const content = (
             <>
               <div className="relative">

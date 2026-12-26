@@ -142,7 +142,7 @@ export function RecoveryEmailScreen({
             type="button"
             onClick={codePending ? undefined : onReenterEmail}
             aria-disabled={codePending ? 'true' : undefined}
-            className={`${quietButton} w-full justify-center aria-disabled:cursor-not-allowed aria-disabled:text-fg-muted`}
+            className={`${quietButton} w-full justify-center aria-disabled:text-fg-muted`}
           >
             {emailCodeCopy.help.reenter}
           </button>
