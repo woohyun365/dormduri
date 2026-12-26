@@ -366,11 +366,17 @@
 }
 
 /* What a page still reads from the service (screens/ui/feedback/Skeleton.tsx, fe.ds.loading-skeleton): a bar for one line
-   of the text around it, a spot for a round mark. Both turn visible 0.3 seconds after they are put on the page, so a
-   quick read shows neither; the wait is not a motion, so reduced motion keeps it. From then on they all glow together,
+   of the text around it, a spot for a round mark. Both turn visible once they have been on the page for --loading-quiet,
+   so a quick read shows neither; the wait is not a motion, so reduced motion keeps it. From then on they all glow together,
    as strong again and back every two seconds (Owner 2026-12-26): it tells that the read still runs, so it goes on until
    the read ends, and reduced motion leaves it out. Their colour is mixed for the top of the glow and they rest at half
    of it. hooks/skeletonRest.ts reads the first animation, so `skeleton-in` stays first. */
+:root {
+  /* What counts as a quick read (Owner 2026-12-26): from when its blank place is drawn until its answer is. A read that ends
+     sooner shows no bar and no motion and is not told to a screen reader (LOADING_QUIET_MS, screens/ui/model/loadState.ts). */
+  --loading-quiet: 500ms;
+}
+
 @keyframes skeleton-in {
   from {
     opacity: 0;
@@ -385,12 +391,12 @@
 
 [data-skeleton] {
   opacity: 0.5;
-  animation: skeleton-in var(--duration-fade) var(--ease-standard) 300ms both;
+  animation: skeleton-in var(--duration-fade) var(--ease-standard) var(--loading-quiet) both;
 
   @media (prefers-reduced-motion: no-preference) {
     animation:
-      skeleton-in var(--duration-fade) var(--ease-standard) 300ms both,
-      skeleton-glow 2s ease-in-out calc(300ms + var(--duration-fade)) infinite;
+      skeleton-in var(--duration-fade) var(--ease-standard) var(--loading-quiet) both,
+      skeleton-glow 2s ease-in-out calc(var(--loading-quiet) + var(--duration-fade)) infinite;
   }
 }
 
@@ -432,8 +438,8 @@
   }
 }
 
-/* What a read answered takes the place of its bars, or of the blank box, with one picture of the page's main part fading
-   into the other (hooks/skeletonRest.ts). The rest of the page is no picture, so the header can be pressed meanwhile. */
+/* What a read answered takes the place of bars a reader has seen with one picture of the page's main part fading into the
+   other (hooks/skeletonRest.ts). The rest of the page is no picture, so the header can be pressed meanwhile. */
 :root:active-view-transition {
   view-transition-name: none;
 }
@@ -464,7 +470,7 @@
    stays readable (WCAG 1.4.3). */
 @utility dim-late {
   opacity: 0.8;
-  transition: opacity var(--duration-fade) var(--ease-standard) 300ms;
+  transition: opacity var(--duration-fade) var(--ease-standard) var(--loading-quiet);
 }
 
 /* A details element that opens and closes over a moment, with the mark of its summary turning along (the FAQs). A
