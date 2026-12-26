@@ -243,8 +243,8 @@ describe('Recovery email and find-email HTTP boundary', () => {
     });
   });
 
-  describe('network limits (AU-R162) and the same find-email limit (AU-R160)', () => {
-    it('answers the sixth member code request from one network in ten minutes with 429', async () => {
+  describe('member and network limits (AU-R162) and the same find-email limit (AU-R160)', () => {
+    it('answers the sixth code request of one member in ten minutes with 429', async () => {
       const signedIn = await member('recovery-network-code@kangwon.ac.kr');
       for (let attempt = 1; attempt <= 5; attempt += 1) {
         await requestCode(signedIn.accessToken, {
@@ -265,13 +265,36 @@ describe('Recovery email and find-email HTTP boundary', () => {
       });
     });
 
-    it('answers the sixth save in a minute from one network with 429', async () => {
+    it('answers the sixth save of one member in a minute with 429', async () => {
       const signedIn = await member('recovery-network-save@kangwon.ac.kr');
       for (let attempt = 1; attempt <= 5; attempt += 1) {
         await save(signedIn.accessToken, 'network-save@example.com', '000000').expect(200);
       }
 
       await save(signedIn.accessToken, 'network-save@example.com', '000000').expect(429);
+    });
+
+    it('keeps the code request and save limits of one member from another on the same network', async () => {
+      const limited = await member('recovery-limit-first@kangwon.ac.kr');
+      const other = await member('recovery-limit-second@kangwon.ac.kr');
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        await requestCode(limited.accessToken, {
+          email: `member-code-${attempt}@example.com`,
+          consent: true,
+        }).expect(200);
+        await save(limited.accessToken, 'member-save@example.com', '000000').expect(200);
+      }
+      await requestCode(limited.accessToken, {
+        email: 'member-code-6@example.com',
+        consent: true,
+      }).expect(429);
+      await save(limited.accessToken, 'member-save@example.com', '000000').expect(429);
+
+      await requestCode(other.accessToken, {
+        email: 'member-code-other@example.com',
+        consent: true,
+      }).expect(200, { success: true });
+      await save(other.accessToken, 'member-save@example.com', '000000').expect(200);
     });
 
     it('answers the sixth find-email check in a minute from one network with 429', async () => {

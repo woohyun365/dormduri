@@ -62,10 +62,14 @@ export function memberAccount(index: number): number;
 export function usesAccounts(stage: Pick<Stage, 'script' | 'profile' | 'members'>): boolean;
 export const ADDRESS_LIMITS: Readonly<
   Record<
-    'codeCheck' | 'ticket' | 'connection' | 'api' | 'loginShort' | 'loginLong',
+    'codeCheck' | 'ticket' | 'connection' | 'notices' | 'session' | 'loginShort' | 'loginLong',
     { limit: number; seconds: number }
   >
 >;
+export const ACCOUNT_LIMITS: Readonly<Record<'api', { limit: number; seconds: number }>>;
+export function worstAccountReads(
+  pace: Pick<MemberPace, 'screens' | 'roundSeconds' | 'notificationSeconds'>,
+): number;
 export const STAGES: Readonly<Record<string, Stage>>;
 export const PUBLIC_READ_STEPS: readonly number[];
 export const RUN_ORDER: readonly string[];
@@ -79,5 +83,8 @@ export function loginsPerAddress(stage: Stage): number;
 export function worstAddressRequests(
   stage: Pick<Stage, 'users' | 'members'>,
 ): Readonly<
-  Record<'codeCheck' | 'ticket' | 'connection' | 'api' | 'loginShort' | 'loginLong', number>
+  Record<
+    'codeCheck' | 'ticket' | 'connection' | 'notices' | 'session' | 'loginShort' | 'loginLong',
+    number
+  >
 >;
