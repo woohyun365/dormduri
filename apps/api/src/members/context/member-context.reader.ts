@@ -46,6 +46,21 @@ export async function findMemberWithdrawnAt(
   return row?.deletedAt ?? null;
 }
 
+// Which of these members withdrew. An id without an account row counts too: a member's row goes only some time after the
+// withdrawal, so a caller that still has the id shows the withdrawn display.
+export async function findWithdrawnMemberIds(
+  client: MemberContextClient,
+  userIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (userIds.length === 0) return new Set();
+  const present = await client.userAccount.findMany({
+    where: { id: { in: [...userIds] }, deletedAt: null },
+    select: { id: true },
+  });
+  const presentIds = new Set(present.map(({ id }) => id));
+  return new Set(userIds.filter((id) => !presentIds.has(id)));
+}
+
 // The sign-in address of a member a mail goes to: null unless an active member, so a withdrawn or synthetic account gets
 // none. A suspended member still has one.
 export async function findActiveMemberEmail(

@@ -213,7 +213,6 @@ function Report({ detail, canDecide, canOpenMember, renderedAt }: ReportProps) {
           <Fact label="신고 설명">
             <span className="whitespace-pre-wrap">{report.detail ?? '남긴 설명이 없습니다.'}</span>
           </Fact>
-          {report.attachmentCount > 0 ? <Fact label="첨부">{report.attachmentCount}개</Fact> : null}
           {report.targetDisplayName ? (
             <Fact label="신고 당시 닉네임">{report.targetDisplayName}</Fact>
           ) : null}

@@ -546,7 +546,6 @@ row(
       targetId: 'target-1',
       reason: 'OTHER',
       detail: 'detail',
-      evidenceAttachmentIds: [],
       falseReportDisclaimerAccepted: true,
     },
   ],

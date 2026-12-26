@@ -144,7 +144,6 @@ export const backofficeReportDetailResponseSchema = z.strictObject({
     reporterUserId: memberServiceIdSchema,
     /** What the reporter wrote. */
     detail: z.string().min(1).nullable(),
-    attachmentCount: z.number().int().min(0),
     /** The nickname the reported profile had when the report came in; null for the other targets. */
     targetDisplayName: z.string().min(1).nullable(),
     season: z.strictObject({ id: memberServiceIdSchema, name: z.string().min(1) }).nullable(),

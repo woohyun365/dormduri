@@ -209,7 +209,6 @@ export function buildReportRows(plan: StressFixturePlan, now: Date) {
         riskTier: 'LOW',
         status: 'SUBMITTED',
         detail: '스트레스 테스트 신고 본문',
-        evidenceAttachmentIds: [],
         falseReportDisclaimerAcceptedAt: now,
         targetSnapshot: { targetUserId: target.userId, targetParticipantId: target.participantId },
         receivedAt: now,

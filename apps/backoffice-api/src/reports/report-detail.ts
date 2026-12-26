@@ -15,7 +15,6 @@ export const REPORT_DETAIL_SELECT = {
   ...REPORT_QUEUE_SELECT,
   reporterUserId: true,
   detail: true,
-  evidenceAttachmentIds: true,
   targetSnapshot: true,
   targetUserId: true,
   targetParticipantId: true,
@@ -46,8 +45,8 @@ export async function readReportDetail(
       ...serializeReportRow(report),
       reporterUserId: report.reporterUserId,
       detail: report.detail || null,
-      attachmentCount: attachmentCount(report.evidenceAttachmentIds),
-      targetDisplayName: snapshotDisplayName(report.targetSnapshot),
+      targetDisplayName:
+        report.targetType === 'PROFILE' ? snapshotDisplayName(report.targetSnapshot) : null,
       season,
     },
     reportedTexts: texts.map(({ kind, author, state, text, sentAt, reported }) => ({
@@ -108,14 +107,9 @@ async function isParticipationOpen(
   return open.some(({ id }) => id === targetParticipantId);
 }
 
-/** Intake writes the ids as a JSON list; the operator sees how many there are, never the ids. */
-function attachmentCount(ids: Prisma.JsonValue): number {
-  return Array.isArray(ids) ? ids.length : 0;
-}
-
 const snapshotSchema = z.object({ targetDisplayName: z.string().trim().min(1) });
 
-/** Intake copies the nickname into the snapshot of a profile report only. */
+/** The nickname intake kept. Every report has one for its reporter; the operator reads it on a profile report only. */
 function snapshotDisplayName(snapshot: Prisma.JsonValue): string | null {
   const parsed = snapshotSchema.safeParse(snapshot);
   return parsed.success ? parsed.data.targetDisplayName : null;

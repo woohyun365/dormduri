@@ -104,7 +104,6 @@ export default function ChatRoomView({
         targetId: thread.id,
         reason: input.reason,
         detail: input.detail,
-        evidenceAttachmentIds: [],
         optionalAction: null,
         falseReportDisclaimerAccepted: true,
       });

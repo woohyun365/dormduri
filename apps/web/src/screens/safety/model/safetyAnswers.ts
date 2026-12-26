@@ -82,7 +82,6 @@ export function toReportDetail(report: ReportAnswer, now: Date): ReportDetail {
     seasonLabel: submission.seasonLabel,
     // The contract takes an empty text for a report without words.
     detail: submission.detail || null,
-    attachmentCount: submission.evidenceAttachmentCount,
     block: blockOf(submission),
     stages: {
       RECEIVED: row.receivedAt,

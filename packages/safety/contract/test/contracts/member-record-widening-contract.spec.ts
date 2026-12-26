@@ -114,7 +114,6 @@ describe('member report contract', () => {
       outcome: 'NO_ACTION',
       submission: {
         detail: '프로필 정보가 사실과 달라요.',
-        evidenceAttachmentCount: 1,
         optionalActionResult: { action: 'BLOCK_TARGET', status: 'SUCCEEDED', code: null },
         seasonId: 'season-1',
         seasonLabel: '2026년 2학기',
@@ -141,7 +140,7 @@ describe('member report contract', () => {
       { riskTier: 'HIGH' },
       { targetSanction: { type: 'SUSPENSION', until: closedTime } },
       { appeal: { id: 'ticket-1', status: 'ESCALATED', submittedAt: closedTime } },
-      { submission: { ...report.submission, evidenceAttachmentCount: 11 } },
+      { submission: { ...report.submission, evidenceAttachmentCount: 0 } },
     ]) {
       expect(
         reportDetailResponseSchema.safeParse({ report: { ...report, ...extra } }).success,

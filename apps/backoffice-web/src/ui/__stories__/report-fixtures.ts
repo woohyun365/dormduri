@@ -115,7 +115,6 @@ export const messageReport: BackofficeReportDetailResponse = {
     id: REPORT_ID,
     reporterUserId: REPORTER_ID,
     detail: '방을 같이 쓰지 않겠다고 했더니 겁을 주는 말을 했어요.',
-    attachmentCount: 0,
     targetDisplayName: null,
     season: { id: 'season-2027-spring', name: '2027년 1학기' },
   },

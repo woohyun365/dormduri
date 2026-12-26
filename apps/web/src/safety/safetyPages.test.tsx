@@ -180,7 +180,6 @@ const reportDetail: ReportDetail = {
   outcome: 'NO_ACTION',
   submission: {
     detail: '설명',
-    evidenceAttachmentCount: 0,
     optionalActionResult: null,
     seasonId: null,
     seasonLabel: null,

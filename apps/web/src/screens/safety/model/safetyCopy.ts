@@ -75,8 +75,6 @@ export const reportDetailCopy = {
   reason: '사유',
   detail: '내가 쓴 설명',
   noDetail: '남긴 설명이 없어요',
-  attachments: '첨부',
-  attachmentCount: (count: number) => (count > 0 ? `${count}개` : '없어요'),
   block: '함께 한 차단',
   blocks: { none: '하지 않았어요', done: '차단했어요', failed: '차단하지 못했어요' },
   season: '시즌',

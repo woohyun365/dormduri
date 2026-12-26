@@ -174,11 +174,6 @@ function Parts({ report }: { report: ReportDetail }) {
               value: report.detail ?? copy.noDetail,
               muted: report.detail === null,
             },
-            {
-              label: copy.attachments,
-              value: copy.attachmentCount(report.attachmentCount),
-              muted: report.attachmentCount === 0,
-            },
             { label: copy.block, value: copy.blocks[report.block], muted: report.block === 'none' },
             { label: copy.season, value: report.seasonLabel ?? recordsCopy.noSeason },
           ]}

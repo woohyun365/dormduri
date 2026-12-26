@@ -149,7 +149,6 @@ describe('backoffice reports', () => {
       reason: 'FALSE_PROFILE',
       riskTier: 'MEDIUM',
       detail: 'what the reporter wrote',
-      evidenceAttachmentIds: ['a', 'b'],
     });
 
     const body = await detail(reportId);
@@ -160,7 +159,6 @@ describe('backoffice reports', () => {
         status: 'SUBMITTED',
         reporterUserId: reporter.userId,
         detail: 'what the reporter wrote',
-        attachmentCount: 2,
         targetDisplayName: '신고대상',
         season: { id: seasonId },
       },
@@ -199,6 +197,17 @@ describe('backoffice reports', () => {
     const recorded = `${JSON.stringify(view)}${logLines.join('')}`;
     expect(recorded).not.toContain('the text to judge');
     expect(recorded).not.toContain('what the reporter wrote');
+  });
+
+  it('shows the nickname intake kept on a profile report only', async () => {
+    const target = await data.participant(await data.member(), seasonId);
+    const reportId = await data.profileReport(reporter.userId, target, seasonId, {
+      targetType: 'MATCH_REQUEST',
+      targetId: randomUUID(),
+      targetSnapshot: { targetKind: 'MATCH_REQUEST', targetDisplayName: '신고대상' },
+    });
+
+    expect((await detail(reportId)).report.targetDisplayName).toBeNull();
   });
 
   it('tells a sanction another one took the place of from one taken back', async () => {

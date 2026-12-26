@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ReportPresenter } from '../presenters/report.presenter.js';
 import type { ReportCaseRecord, ReportRepository } from '../repositories/report.repository.js';
 import { ReportListQuery } from './report-list.query.js';
+import type { ReportTargetNameQuery } from './report-target-name.query.js';
 
 const receivedAt = new Date('2026-07-03T00:00:00.000Z');
 
@@ -21,8 +22,6 @@ function reportRecord(input: Partial<ReportCaseRecord> = {}): ReportCaseRecord {
     riskTier: 'HIGH',
     status: 'SUBMITTED',
     detail: 'raw report detail must not leak',
-    evidenceAttachmentIds: [],
-    evidenceAttachmentPolicy: 'TEXT_ONLY',
     optionalBlockRequested: false,
     optionalBlockResult: null,
     falseReportDisclaimerAcceptedAt: receivedAt,
@@ -44,7 +43,12 @@ describe('ReportListQuery', () => {
         reportRecord({ id: 'report-1' }),
       ]);
     const repository = { findForReporter } as unknown as ReportRepository;
-    const query = new ReportListQuery(repository, new ReportPresenter());
+    const targetNameQuery = {
+      findByReport: vi
+        .fn()
+        .mockResolvedValue(new Map([['report-2', { withdrawn: false, nickname: null }]])),
+    } as unknown as ReportTargetNameQuery;
+    const query = new ReportListQuery(repository, targetNameQuery, new ReportPresenter());
 
     const response = await query.listOwn(
       { id: 'user-1', campus: 'CHUNCHEON', gender: 'M' },
