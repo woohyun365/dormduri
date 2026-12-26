@@ -4984,6 +4984,84 @@ test('review gives no completeness warning when the inputs are complete (RL-P2 R
   assert.ok(review.reviewerPrompt.includes(review.verificationFile.path));
 });
 
+// OSS-RL P13 R13-5: a subject path that is nowhere looked like a file without a change, so a misspelled one was left out of
+// the review in silence.
+const absentPaths = (warnings) =>
+  (warnings ?? []).filter((warning) => warning.startsWith('subject-path-absent: '));
+function pastRepo(t) {
+  const r = warningRepo(t);
+  const add = (path) => {
+    mkdirSync(join(r.root, path, '..'), { recursive: true });
+    writeFileSync(join(r.root, path), `${path}\n`);
+  };
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', ...args], {
+      cwd: r.root,
+    });
+  const past = ['past/now.md', 'past/before.md', 'dropped/one.md'];
+  past.forEach(add);
+  git('add', ...past);
+  git('commit', '-qm', 'past');
+  git('rm', '-q', ...past.slice(1));
+  git('commit', '-qm', 'drop');
+  // A file that came and went on a branch: the merge leaves the tree as it was.
+  git('switch', '-qc', 'side');
+  add('side/one.md');
+  git('add', 'side/one.md');
+  git('commit', '-qm', 'side');
+  git('rm', '-q', 'side/one.md');
+  git('commit', '-qm', 'side drop');
+  git('switch', '-q', '-');
+  git('merge', '-q', '--no-ff', '-m', 'merge', 'side');
+  rmSync(join(r.root, past[0]));
+  add('notes/untracked.md');
+  add('.artifacts/plans/helper-test/ignored.md');
+  return r;
+}
+const statusWarnings = (r, paths) =>
+  buildClaudeNativeReview({ parentSubject: { ...SMALL_PARENT_SUBJECT, paths } }, { root: r.root })
+    .warnings;
+test('review names the subject paths that are nowhere and still registers (OSS-RL P13 R13-5)', (t) => {
+  const r = pastRepo(t);
+  for (const absent of [
+    ['docs/none.md'],
+    ['none/dir'],
+    ['docs/none.md', 'none/dir'],
+    // A path names itself only: as patterns these two take files of the tree and of the history.
+    ['docs/*.md'],
+    ['past/[b]efore.md'],
+  ]) {
+    const told = absentPaths(statusWarnings(r, ['sample.txt', ...absent]));
+    assert.equal(told.length, 1, `R13-5: ${absent.join(', ')}: ${told.join(' | ')}`);
+    const be = absent.length === 1 ? 'is' : 'are';
+    assert.ok(
+      told[0].startsWith(`subject-path-absent: ${absent.join(', ')} ${be} not in the working tree`),
+      told[0],
+    );
+  }
+  const review = parentReview(r, { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', 'none/dir'] });
+  assert.equal(absentPaths(review.warnings).length, 1);
+  const reviewer = prepareClaudeNativeTask(review.reviewerSpec, { root: r.root });
+  assert.equal(typeof reviewer.taskId, 'string');
+  assert.ok(!review.reviewerPrompt.includes('subject-path-absent'), 'the reviewer is not told');
+});
+
+test('a subject path that is in the tree, HEAD or its history is not named (OSS-RL P13 R13-5 regression)', (t) => {
+  const r = pastRepo(t);
+  for (const [name, path] of [
+    ['a tracked file', 'sample.txt'],
+    ['an untracked file', 'notes/untracked.md'],
+    ['an ignored file', '.artifacts/plans/helper-test/ignored.md'],
+    ['a directory', 'docs/policies'],
+    ['a deleted file that HEAD has', 'past/now.md'],
+    ['a deleted directory that HEAD has', 'past'],
+    ['a deleted file of the history', 'past/before.md'],
+    ['a deleted directory of the history', 'dropped'],
+    ['a file a merged branch added and deleted', 'side/one.md'],
+  ])
+    assert.deepEqual(absentPaths(statusWarnings(r, [path])), [], `R13-5: ${name}`);
+});
+
 test('an acceptance sentence found as written in a requirement source is not warned (KNU-CFG 목표 15)', (t) => {
   const sections = [{ path: 'docs/plan.md', headings: ['Acceptance'] }];
   const source = '.artifacts/plans/helper-test/request/acceptance-source.md';
@@ -11330,6 +11408,24 @@ test('the budget check says which prompt it bounds and names a draft placeholder
   );
   assert.equal(warned.budget.warnings.length, 1);
   assert.match(warned.budget.warnings[0], /^lifecycle-draft-verification-placeholder: /u);
+});
+
+// OSS-RL P13 R13-5: the budget check runs before the runner, so a misspelled path is told while it is cheap to correct.
+test('the budget check and the registration name a subject path that is nowhere (OSS-RL P13 R13-5)', (t) => {
+  const f = runFixture(t);
+  const subject = { ...SMALL_PARENT_SUBJECT, paths: ['sample.txt', 'docs/none.md'] };
+  const checked = p7Run(f, { subject, args: ['--budget-check'], out: `${RUN_DIR}/r1-absent` });
+  assert.equal(checked.result.status, 0, checked.result.stdout);
+  assert.match(
+    oneLine(checked.result)[0],
+    / warnings=subject-path-absent out=\S+$/u,
+    'R13-5: budget line',
+  );
+  assert.equal(absentPaths(checked.budget.warnings).length, 1);
+  const { result, record } = f.run(1, [], subject);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(record.reviewers.length, 1);
+  assert.equal(absentPaths(record.warnings).length, 1, 'R13-5: the registration');
 });
 
 test('the review-run line names the missing or unknown record field within its length (S229)', (t) => {
