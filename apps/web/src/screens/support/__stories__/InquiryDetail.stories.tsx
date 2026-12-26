@@ -130,7 +130,15 @@ export const AppealedRecordReading: Story = {
   name: '이의 신청 · 대상을 읽는 중',
   args: {
     inquiry: { status: 'ready', value: measureAppealInquiry },
-    appealed: 'reading',
+    appealed: 'loading',
+    palette: 'light',
+  },
+};
+export const AppealedRecordSlow: Story = {
+  name: '이의 신청 · 대상을 오래 읽음',
+  args: {
+    inquiry: { status: 'ready', value: measureAppealInquiry },
+    appealed: 'slow',
     palette: 'light',
   },
 };

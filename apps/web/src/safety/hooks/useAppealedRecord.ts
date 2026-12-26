@@ -43,5 +43,5 @@ export function useAppealedRecord(ticket: SupportTicketResponse | null): Appeale
   );
   const { state } = usePageRead(read, { when: id !== null });
   if (id === null || state.status === 'unavailable') return null;
-  return state.status === 'ready' ? state.value : 'reading';
+  return state.status === 'ready' ? state.value : state.status;
 }

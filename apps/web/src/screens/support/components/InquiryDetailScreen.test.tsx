@@ -64,7 +64,7 @@ describe('InquiryDetailScreen', () => {
   });
 
   it('shows neither the kind nor the record of an appeal while the record is read', () => {
-    show(appeal, { appealed: 'reading' });
+    show(appeal, { appealed: 'loading' });
     expect(screen.getByRole('heading', { name: copy.appealOf.report })).toBeVisible();
     expect(screen.queryByRole('list', { name: copy.appealOf.report })).toBeNull();
     expect(screen.getByRole('button', { name: copy.replySend })).toBeVisible();
