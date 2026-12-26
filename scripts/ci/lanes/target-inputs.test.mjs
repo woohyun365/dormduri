@@ -783,11 +783,50 @@ const PATH_LITERAL = /['"`]([^'"`\s$]+)['"`]/gu;
 const TEMPLATE_DIRECTORY = /`([^`\s$]+)\/\$\{/gu;
 const MARKDOWN_LINK = /\]\(([^)\s]+)\)/gu;
 
+// The API's package imports ('#user/auth/*.js') name the source file of a specifier like a relative path does.
+const PACKAGE_IMPORT = /(?:\bfrom\s+|\bimport\s*\(?\s*)['"](#[^'"]+)['"]/gu;
+const apiPackageImports = Object.entries(
+  JSON.parse(readFileSync(resolve(repoRoot, 'apps/api/package.json'), 'utf8')).imports,
+).map(([key, target]) => [key.split('*'), target['dormduri-source']]);
+
+function packageImport(specifier) {
+  // Node picks the longest matching prefix.
+  const [match] = apiPackageImports
+    .filter(([[prefix, suffix]]) => specifier.startsWith(prefix) && specifier.endsWith(suffix))
+    .sort(([[left]], [[right]]) => right.length - left.length);
+  if (!match) return undefined;
+  const [[prefix, suffix], target] = match;
+  const name = specifier.slice(prefix.length, specifier.length - suffix.length);
+  return repoPath(
+    resolve(
+      repoRoot,
+      'apps/api',
+      target.replace('*', () => name),
+    ),
+  );
+}
+
 function resolvedImport(fromPath, specifier) {
-  const target = repoPath(resolve(repoRoot, dirname(fromPath), specifier));
+  const target = specifier.startsWith('#')
+    ? packageImport(specifier)
+    : repoPath(resolve(repoRoot, dirname(fromPath), specifier));
+  if (!target) return undefined;
   return [target, `${target}.ts`, target.replace(/\.js$/u, '.ts'), `${target}/index.ts`].find(
     (path) => tracked.has(path),
   );
+}
+
+// Which of the sources import each file, by its relative path or by its package import.
+function importersOf(sources, sourceOf) {
+  const importers = new Map();
+  for (const path of sources) {
+    const source = sourceOf(path);
+    for (const match of [...source.matchAll(RELATIVE_IMPORT), ...source.matchAll(PACKAGE_IMPORT)]) {
+      const target = resolvedImport(path, match[1]);
+      if (target) importers.set(target, [...(importers.get(target) ?? []), path]);
+    }
+  }
+  return importers;
 }
 
 const isApiTestFile = (path) =>
@@ -858,12 +897,7 @@ function repositoryReads({
       ];
     }),
   );
-  const importers = new Map();
-  for (const path of sources)
-    for (const match of readFileSync(resolve(repoRoot, path), 'utf8').matchAll(RELATIVE_IMPORT)) {
-      const target = resolvedImport(path, match[1]);
-      if (target) importers.set(target, [...(importers.get(target) ?? []), path]);
-    }
+  const importers = importersOf(sources, (path) => readFileSync(resolve(repoRoot, path), 'utf8'));
   const reads = new Map();
   const named = new Map();
   const documents = new Map(sources.map((path) => [path, new Set()]));
@@ -940,6 +974,31 @@ function repositoryReads({
     if (!named.has(prefix.replace(/\/$/u, ''))) problems.push(`${prefix}: no test names it`);
   return { reads, problems, sources, inputs };
 }
+
+test('a file that API tests import by a package import counts those tests as its importers', () => {
+  const { imports } = JSON.parse(readFileSync(resolve(repoRoot, 'apps/api/package.json'), 'utf8'));
+  assert.ok(Object.keys(imports).length > 0, 'the API package must name its imports');
+  for (const [key, target] of Object.entries(imports)) {
+    const [directory, extension] = target['dormduri-source'].replace(/^\.\//u, '').split('*');
+    const file = [...tracked].find(
+      (path) => path.startsWith(`apps/api/${directory}`) && path.endsWith(extension),
+    );
+    assert.ok(file, `${key}: no tracked file under apps/api/${directory}`);
+    const name = file.slice(`apps/api/${directory}`.length, -extension.length);
+    const specifier = key.replace('*', name);
+    const sources = {
+      'apps/api/test/architecture/from.spec.ts': `import { a } from '${specifier}';`,
+      'apps/api/test/architecture/dynamic.spec.ts': `await import('${specifier}');`,
+      'apps/api/test/architecture/relative.spec.ts': `import '../../${directory}${name}.js';`,
+      'apps/api/test/architecture/other.spec.ts': "import { b } from '#no-such-context/a.js';",
+    };
+    assert.deepEqual(
+      [...importersOf(Object.keys(sources), (path) => sources[path])],
+      [[file, Object.keys(sources).slice(0, 3)]],
+      specifier,
+    );
+  }
+});
 
 let testOwners;
 const ownersOf = (path) => {
