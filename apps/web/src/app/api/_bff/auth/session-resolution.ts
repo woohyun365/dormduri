@@ -53,13 +53,20 @@ function toAuthenticatedResolution(
   };
 }
 
+// `renewed` is the login a renewal answered about. Without one nothing here says how long the login lasts: a mark already
+// there keeps its end, and a new one ends with the browser.
 function buildAuthenticatedResponse(
   request: NextRequest,
   session: Extract<ApiSessionResponse, { authenticated: true }>,
+  renewed?: { rememberMe: boolean },
 ): NextResponse {
   const response = buildSessionResolutionResponse(toAuthenticatedResolution(session));
-  if (session.restriction) setRestrictedMark(response, true);
-  else if (hasRestrictedMark(request)) setRestrictedMark(response, false);
+  const marked = hasRestrictedMark(request);
+  if (!session.restriction) {
+    if (marked) setRestrictedMark(response, null);
+  } else if (renewed || !marked) {
+    setRestrictedMark(response, renewed ?? { rememberMe: false });
+  }
   return response;
 }
 
@@ -156,7 +163,7 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
   // login that ran out goes.
   if (!accessToken && !renewalToken) {
     const response = buildUnauthenticatedResponse(false);
-    if (hasRestrictedMark(request)) setRestrictedMark(response, false);
+    if (hasRestrictedMark(request)) setRestrictedMark(response, null);
     return response;
   }
 
@@ -211,7 +218,9 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
     return buildUnauthenticatedResponse();
   }
 
-  const response = buildAuthenticatedResponse(request, renewedAccessResolution.session);
+  const response = buildAuthenticatedResponse(request, renewedAccessResolution.session, {
+    rememberMe: renewal.rememberMe,
+  });
   setRenewedCookies(response, {
     accessToken: renewal.accessToken,
     renewalToken: renewal.renewalToken,

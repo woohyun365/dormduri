@@ -28,6 +28,14 @@ describe('the notification inbox route', () => {
     expect(source('notifications/NotificationsPageClient.tsx')).toContain('<GatedPage');
   });
 
+  // A cookie or header read here would draw the inbox on the server for every member's every visit. What a suspended
+  // member's first draw needs from a cookie is Proxy's (src/proxy.ts).
+  it('reads nothing of the request, so the build draws it once', () => {
+    const imports = productFiles('app/notifications').flatMap(importsOf);
+    expect(imports).not.toContain('next/headers');
+    expect(imports).not.toContain('@/auth/RestrictedMark');
+  });
+
   it('reaches the screens only through a public entry', () => {
     const imports = [...productFiles('app/notifications'), ...productFiles('notifications')]
       .flatMap(importsOf)

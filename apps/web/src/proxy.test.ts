@@ -104,6 +104,39 @@ describe('proxy route/session boundary', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
+  // AU-R164: the inbox is closed to a suspended or banned member, so a request with the mark their login left starts as the
+  // restriction's page at the address asked for. The page's own check decides what follows.
+  const drawnInstead = (response: Response) => {
+    const target = response.headers.get('x-middleware-rewrite');
+    return target === null ? null : new URL(target).pathname;
+  };
+  const sent = (path: string, cookie: string) =>
+    proxy(new NextRequest(`http://localhost${path}`, { headers: { Cookie: cookie } }));
+
+  it.each(['auth-token=opaque-session', 'auth-renewal-token=opaque-renewal'])(
+    '정지 표시가 로그인 cookie(%s)와 함께 오면 알림함 주소에서 정지 안내 화면을 그린다',
+    async (login) => {
+      const response = await sent('/notifications', `${login}; auth-restricted=1`);
+      expect(drawnInstead(response)).toBe('/restricted');
+      expect(response.headers.get('location')).toBeNull();
+    },
+  );
+
+  it('정지 표시가 없거나 다른 화면이면 그 화면을 그대로 연다', async () => {
+    expect(drawnInstead(await sent('/notifications', 'auth-token=opaque-session'))).toBeNull();
+    for (const path of ['/support/inquiries', '/restricted', '/settings', '/main']) {
+      const response = await sent(path, 'auth-token=opaque-session; auth-restricted=1');
+      expect(drawnInstead(response), path).toBeNull();
+      expect(response.headers.get('location'), path).toBeNull();
+    }
+  });
+
+  it('로그인 cookie 없이 남은 정지 표시는 쓰지 않고 로그인 화면으로 보낸다', async () => {
+    const response = await sent('/notifications', 'auth-restricted=1');
+    expect(drawnInstead(response)).toBeNull();
+    expect(new URL(response.headers.get('location') ?? '').pathname).toBe('/login');
+  });
+
   // The landing introduces the service to a visitor; a signed-in member stays inside it (Owner 2026-12-18).
   it.each([
     'auth-token=opaque-session',

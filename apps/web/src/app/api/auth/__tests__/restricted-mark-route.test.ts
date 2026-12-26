@@ -86,6 +86,40 @@ describe('the restricted mark cookie', () => {
     expect(markOf(await resolve(LOGIN))).toBe('set');
   });
 
+  // A login that ends with the browser leaves no mark behind for the next person at that computer.
+  it('lives as long as its login: a kept one for its week, any other until the browser closes', async () => {
+    const lifetime = (response: Response) =>
+      /max-age=(\d+)/iu.exec(
+        response.headers.getSetCookie().find((cookie) => cookie.startsWith(`${MARK}=`)) ?? '',
+      )?.[1] ?? 'browser';
+    const renewed = (rememberMe: boolean) => {
+      upstreamAnswers(
+        { authenticated: false, reason: 'ACCESS_EXPIRED' },
+        { success: true, ...tokens, rememberMe },
+        { authenticated: true, user, restriction },
+      );
+      return resolve({ ...LOGIN, [MARK]: '1' });
+    };
+    const week = String(7 * 24 * 60 * 60);
+    for (const [rememberMe, expected] of [
+      [true, week],
+      [false, 'browser'],
+    ] as const) {
+      upstreamAnswers({ success: true, ...tokens, rememberMe, restriction });
+      const loggedIn = await login();
+      expect([markOf(loggedIn), lifetime(loggedIn)]).toEqual(['set', expected]);
+      const checked = await renewed(rememberMe);
+      expect([markOf(checked), lifetime(checked)]).toEqual(['set', expected]);
+    }
+
+    // A check that renewed nothing does not know which login it is: a new mark ends with the browser, one already there
+    // keeps its own end.
+    upstreamAnswers({ authenticated: true, user, restriction });
+    expect(lifetime(await resolve(LOGIN))).toBe('browser');
+    upstreamAnswers({ authenticated: true, user, restriction });
+    expect(markOf(await resolve({ ...LOGIN, [MARK]: '1' }))).toBe('untouched');
+  });
+
   it('leaves once a check or a login says the account is not suspended', async () => {
     upstreamAnswers({ authenticated: true, user });
     expect(markOf(await resolve({ ...LOGIN, [MARK]: '1' }))).toBe('cleared');

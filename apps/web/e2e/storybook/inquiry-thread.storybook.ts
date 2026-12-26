@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { longInquiry, resolvedInquiry } from '@/screens/support/__stories__/fixtures';
+import {
+  inquiries,
+  longInquiry,
+  olderInquiry,
+  resolvedInquiry,
+} from '@/screens/support/__stories__/fixtures';
 import { inquiryDetailCopy } from '@/screens/support/model/supportCopy';
 import type { InquiryDetail } from '@/screens/support/model/supportRows';
 
@@ -16,6 +21,14 @@ async function openStory(page: Page, id: string) {
   await expect(page.locator('body')).toHaveClass(/sb-show-main/);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
+
+// Asks the page to scroll sideways: beside a classic scrollbar (Linux desktop) a comparison of widths would pass an
+// overflow narrower than the bar (e2e/landing.spec.ts).
+const scrolledSideways = (page: Page) =>
+  page.evaluate(() => {
+    window.scrollTo({ left: 10_000, top: window.scrollY, behavior: 'instant' });
+    return window.scrollX;
+  });
 
 const bubble = (page: Page, body: string) =>
   page.getByRole('listitem').getByText(body.split('\n')[0]!);
@@ -41,12 +54,36 @@ for (const width of [320, 390, 1280]) {
           expect(right, body).toBeGreaterThan(thread.width * 0.1);
         }
       }
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-      ).toBeLessThanOrEqual(0);
+      expect(await scrolledSideways(page)).toBe(0);
     });
   }
 }
+
+// A subject is up to 120 characters in an inquiry written before the limit became 50 (SC-R8): the list shows its first two
+// lines, the inquiry all of it, one step smaller than the name of a page.
+test('a long subject takes two lines in the list and stands whole, one step smaller, over its inquiry', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openStory(page, 'support-page-inquiries--older-subject');
+  const heading = page.getByRole('heading', { level: 1 });
+  const fontSize = (element: Element) => parseFloat(getComputedStyle(element).fontSize);
+  const pageName = await heading.evaluate(fontSize);
+  const lines = (subject: string) =>
+    page.getByText(subject, { exact: true }).evaluate((element) => ({
+      shown: Math.round(element.clientHeight / parseFloat(getComputedStyle(element).lineHeight)),
+      cut: element.scrollHeight > element.clientHeight,
+    }));
+  expect(await lines(olderInquiry.subject)).toEqual({ shown: 2, cut: true });
+  expect(await lines(inquiries[0]!.subject)).toEqual({ shown: 1, cut: false });
+
+  await openStory(page, 'support-page-inquirydetail--older-subject');
+  await expect(heading).toHaveText(olderInquiry.subject);
+  expect(await heading.evaluate(fontSize)).toBeLessThan(pageName);
+  expect(await heading.evaluate((element) => element.scrollHeight > element.clientHeight + 1)).toBe(
+    false,
+  );
+});
 
 test('each message keeps an edge in forced colors', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
@@ -117,9 +154,7 @@ for (const width of [320, 390]) {
       .getByText(inquiryDetailCopy.replyMissing)
       .evaluate((words) => words.getBoundingClientRect().top);
     expect(missing).toBeGreaterThanOrEqual(bottom((await places()).box));
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-    ).toBeLessThanOrEqual(0);
+    expect(await scrolledSideways(page)).toBe(0);
   });
 }
 

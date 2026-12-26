@@ -76,22 +76,27 @@ export function setAuthRenewalCookie(
 }
 
 /**
- * Leaves the mark of a suspended or banned member's login, or takes it away (AU-R164). It says only that the last answer
- * was a restriction, never which one, and lives no longer than the longest login.
+ * Leaves the mark of a suspended or banned member's login, or takes it away with `null` (AU-R164). It says only that the
+ * last answer was a restriction, never which one, and lives as long as the login's renewal cookie: a login that ends with
+ * the browser takes its mark along.
  */
 export function setRestrictedMark(
   response: NextResponse,
-  restricted: boolean,
+  login: { rememberMe: boolean } | null,
   runtimeMode: WebRuntimeMode = normalizeWebRuntimeMode(process.env.NODE_ENV),
 ) {
   response.cookies.set({
     name: resolveRestrictedMarkCookieName(runtimeMode),
-    value: restricted ? '1' : '',
+    value: login ? '1' : '',
     httpOnly: true,
     secure: runtimeMode === 'production',
     sameSite: 'lax',
     path: '/',
-    maxAge: restricted ? REMEMBER_ME_RENEWAL_TTL_SECONDS : 0,
+    ...(login
+      ? login.rememberMe
+        ? { maxAge: REMEMBER_ME_RENEWAL_TTL_SECONDS }
+        : {}
+      : { maxAge: 0 }),
   });
 }
 
@@ -114,7 +119,11 @@ export function setAuthTransportCookies(
     const cookieNames = getAuthCookieNames(runtimeMode);
     setAuthCookie(response, input.accessToken, runtimeMode);
     if (input.login && (input.login.restricted || hasRestrictedMark(input.login.request))) {
-      setRestrictedMark(response, input.login.restricted, runtimeMode);
+      setRestrictedMark(
+        response,
+        input.login.restricted ? { rememberMe: input.rememberMe } : null,
+        runtimeMode,
+      );
     }
 
     if (input.renewalToken) {
@@ -158,6 +167,6 @@ export function clearAuthCookie(
       path: '/',
       maxAge: 0,
     });
-    setRestrictedMark(response, false, runtimeMode);
+    setRestrictedMark(response, null, runtimeMode);
   });
 }
