@@ -72,7 +72,7 @@ export const Closed: Story = { args: { detail: ticketClosed } };
 /** Without the permission to answer, the inquiry is only read. */
 export const ReadOnly: Story = { args: { canReply: false } };
 
-/** The longest subject, text and operator name, without a space to break at. */
+/** A subject from before the limit became 50, a long text and operator name, without a space to break at. */
 export const LongContent: Story = { args: { detail: ticketLong } };
 
 /** The answer is drawn from the API's response; the inquiry is not read again. */

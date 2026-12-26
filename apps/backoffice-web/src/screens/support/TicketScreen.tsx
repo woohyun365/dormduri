@@ -76,7 +76,7 @@ const UNSENT = {
 };
 
 /**
- * One inquiry: what it is, its messages and the answer (design guide ④). Reading it is recorded as a view, so after an answer the
+ * One inquiry: its text, what came after it and the answer (design guide ④). Reading it is recorded as a view, so after an answer the
  * screen draws the API's response instead of reading again (README §10). Every request names the state the operator saw;
  * when the member or another operator moved the ticket since, the API refuses it, and only then is the ticket read again.
  */
@@ -126,6 +126,8 @@ export function TicketScreen({
   }, [rereading, ticketId]);
 
   const { ticket, messages } = shownTicket(detail, change);
+  // The first message is the inquiry itself (support-communication.md SC-R8).
+  const [inquiry, ...later] = messages;
   const closed = ticket.status === 'CLOSED';
   const typed = body.trim();
   const answerable = canReply && !closed;
@@ -192,15 +194,16 @@ export function TicketScreen({
     ...(ticket.appealCategory
       ? [['이의 종류', SUPPORT_APPEAL_LABELS[ticket.appealCategory]] as const]
       : []),
-    ...(ticket.relatedEntityId ? [['연결 대상 id', ticket.relatedEntityId] as const] : []),
-    ['회원 id', ticket.requesterUserId],
-    ['문의 id', ticket.id],
   ];
   const times: readonly (readonly [string, string])[] = [
     ['받은 때', ticket.createdAt],
-    ['마지막 글', ticket.lastMessageAt],
     ...(ticket.privacyRequestDueAt ? [['처리 기한', ticket.privacyRequestDueAt] as const] : []),
     ...(ticket.closedAt ? [['처리를 끝낸 때', ticket.closedAt] as const] : []),
+  ];
+  const ids: readonly (readonly [string, string])[] = [
+    ...(ticket.relatedEntityId ? [['연결 대상 id', ticket.relatedEntityId] as const] : []),
+    ['회원 id', ticket.requesterUserId],
+    ['문의 id', ticket.id],
   ];
 
   return (
@@ -222,7 +225,16 @@ export function TicketScreen({
           </StatusBadge>
         }
       >
-        <dl className="grid grid-cols-label-value gap-x-6 gap-y-2 text-body">
+        {inquiry ? (
+          <div
+            role="group"
+            aria-label="문의 본문"
+            className="rounded-card border border-stroke-subtle px-4 py-3 text-body whitespace-pre-wrap text-fg-neutral wrap-anywhere"
+          >
+            {inquiry.body}
+          </div>
+        ) : null}
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-fg-muted">
           {facts.map(([label, value]) => (
             <Fact key={label} label={label}>
               {value}
@@ -233,9 +245,16 @@ export function TicketScreen({
               <TimeText text={formatKstDetail(value)} />
             </Fact>
           ))}
+          {ids.map(([label, value]) => (
+            <Fact key={label} label={label}>
+              {value}
+            </Fact>
+          ))}
         </dl>
       </Card>
-      <MessageThread messages={messages} />
+      {later.length > 0 ? (
+        <MessageThread messages={later} title="답변과 추가 문의" memberName="회원 추가 문의" />
+      ) : null}
       {canReply ? (
         <Card id="ticket-answer" title="답변">
           {message ? (
@@ -371,9 +390,9 @@ export function TicketScreen({
 
 function Fact({ label, children }: { readonly label: string; readonly children: React.ReactNode }) {
   return (
-    <>
-      <dt className="font-semibold text-fg-muted">{label}</dt>
-      <dd className="text-fg-neutral tabular-nums wrap-anywhere">{children}</dd>
-    </>
+    <div className="flex min-w-0 gap-1">
+      <dt className="shrink-0">{label}</dt>
+      <dd className="min-w-0 tabular-nums wrap-anywhere">{children}</dd>
+    </div>
   );
 }

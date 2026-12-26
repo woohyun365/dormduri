@@ -131,7 +131,7 @@ export type ReportDetail = ReportRow & {
   readonly stages: Readonly<Record<ReportMemberStatus, string | null>>;
   /**
    * The coarse result a resolved report tells its reporter (docs/policies/incident-enforcement.md): a measure was taken,
-   * or none. Who was limited, how and for how long is never told.
+   * or none. Which measure the reported member got and for how long is never told.
    */
   readonly result: ReportMemberOutcome | null;
   readonly appeal: AppealLink | null;

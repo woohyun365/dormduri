@@ -5,6 +5,7 @@ import {
   AUTH_RENEWAL_COOKIE_NAME,
   PRODUCTION_AUTH_COOKIE_NAME,
   PRODUCTION_AUTH_RENEWAL_COOKIE_NAME,
+  resolveRestrictedMarkCookieName,
 } from '@/config/auth-cookie.config';
 import {
   LEGAL_VERSION_CHECK_HEADER,
@@ -12,7 +13,8 @@ import {
   legalVersionAddressKind,
   type LegalVersionCheck,
 } from '@/legal/api/legal-version-address.server';
-import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
+import { AUTH_ARRIVAL_PATH, RESTRICTED_PATH } from '@/screens/auth';
+import { servicePaths } from '@/screens/ui/model/servicePaths';
 
 const AUTH_ROUTES = ['/login', '/signup', '/password-reset', '/find-email'] as const;
 // The screens a signed-out member is sent to login from, with `next` naming the screen to come back to. The login
@@ -100,6 +102,19 @@ export async function proxy(request: NextRequest) {
   // and one that ended clears the cookies, after which the landing opens again.
   if (pathname === '/' && hasAuthTransport) {
     return NextResponse.redirect(new URL(AUTH_ARRIVAL_PATH, request.url));
+  }
+
+  // The inbox is closed to a suspended or banned member (AU-R164). A request with the mark their login left starts as the
+  // restriction's page, at the address asked for: the mark picks what is drawn first, and that page's session check says
+  // where the member goes (src/safety/hooks/useRestrictedOnly.ts). Answered here, the inbox itself stays a page the build
+  // draws once for everyone else.
+  if (
+    pathname === servicePaths.notifications &&
+    request.cookies.has(resolveRestrictedMarkCookieName())
+  ) {
+    const drawn = request.nextUrl.clone();
+    drawn.pathname = RESTRICTED_PATH;
+    return NextResponse.rewrite(drawn);
   }
 
   // Auth route redirect와 authoritative session 판정은 client session resolve가 담당한다.

@@ -27,10 +27,19 @@ export type SignedInRecoveryCheck = 'idle' | 'running' | 'failed-again';
 // out. While a check runs again the last screen stays, so the recovery screen does not flash the page; the first check
 // shows the page, as Proxy lets only a request with the login cookie reach it. `signedIn` turns true once a check said
 // signed in while the page shows: that check renews the 15-minute access cookie (AU-R76), so a page's own reads wait for
-// it instead of racing it, and stop when the gate sends the member away.
+// it instead of racing it, and stop when the gate sends the member away. A page drawn at another page's address names the
+// address to come back to with `comeBackTo`, asked when the member leaves; it does not change which page this is.
 export function useSignedInPage(
   session: AuthSession,
-  { path, allowPendingReconsent = false }: { path: string; allowPendingReconsent?: boolean },
+  {
+    path,
+    allowPendingReconsent = false,
+    comeBackTo,
+  }: {
+    path: string;
+    allowPendingReconsent?: boolean;
+    comeBackTo?: (path: string) => string;
+  },
 ) {
   const router = useRouter();
   const [settled, setSettled] = useState<'authenticated' | 'unavailable' | null>(null);
@@ -53,10 +62,11 @@ export function useSignedInPage(
   const sentAway = toRestricted || toReconsent;
 
   useEffect(() => {
-    if (session.status === 'unauthenticated') router.replace(loginPathFor(path) as Route);
+    const back = comeBackTo?.(path) ?? path;
+    if (session.status === 'unauthenticated') router.replace(loginPathFor(back) as Route);
     else if (toRestricted) router.replace(RESTRICTED_PATH as Route);
-    else if (toReconsent) router.replace(reconsentPathFor(path) as Route);
-  }, [router, session.status, toRestricted, toReconsent, path]);
+    else if (toReconsent) router.replace(reconsentPathFor(back) as Route);
+  }, [router, session.status, toRestricted, toReconsent, path, comeBackTo]);
 
   const shown = session.status === 'loading' ? settled : session.status;
   const view: SignedInPageView =

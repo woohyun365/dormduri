@@ -207,7 +207,7 @@ export const ticketClosed: TicketDetail = {
   },
 };
 
-/** The longest subject, text and operator name, without a space to break at. */
+/** A subject from before the limit became 50, a long text and operator name, without a space to break at. */
 export const ticketLong: TicketDetail = {
   ticket: { ...ticketOpen.ticket, subject: '공백없이이어지는아주긴문의제목'.repeat(8) },
   messages: [

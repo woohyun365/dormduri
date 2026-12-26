@@ -55,9 +55,11 @@ export type InquiryDetail = {
   readonly appealCategory: SupportAppealCategory | null;
   readonly subject: string;
   readonly status: SupportTicketStatus;
+  /** The day and time it was written. */
   readonly createdAt: string;
   /** Whether an answer is also mailed to the member; they can turn it off and not on again. */
   readonly emailReplyConsent: boolean;
+  /** The oldest first; the first one is the inquiry itself (support-communication.md SC-R8). */
   readonly messages: readonly InquiryMessage[];
   /** The kind of record an appeal names; null when it names none. */
   readonly appealOf: AppealAbout | null;

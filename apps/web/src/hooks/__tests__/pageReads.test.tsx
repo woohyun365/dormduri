@@ -528,7 +528,7 @@ describe('a page while it is read', () => {
       expect(heard().some((text) => words.test(text ?? ''))).toBe(true);
       expect(screen.queryByRole('alert')).toBeNull();
       expect(screen.queryByRole('button', { name: '다시 불러오기' })).toBeNull();
-      expect(screen.getByRole('textbox', { name: '답글' })).toBeVisible();
+      expect(screen.getByRole('textbox', { name: '추가 문의' })).toBeVisible();
     },
   );
 

@@ -21,6 +21,7 @@ import {
   asRestricted,
   inquiryKinds,
   inquiryLimits,
+  isSubjectTooLong,
   missingInquiryFields,
   startInquiry,
   type InquiryFailure,
@@ -45,7 +46,8 @@ export type FilledInquiry = InquiryValues & {
 // an appeal not among them, then the subject and the body with their limits, and whether an answer is also mailed. An appeal about a record is
 // the same form opened with that record in the address (OUX-Q3, OUX-Q24): the description says what it is about, the kind is
 // fixed and the appeal's own kind is the one the address names, or is asked when it names none. Both kinds are picked from a list that
-// opens from the field (OUX-Q18). Sending is never held: a missing field says why under itself and takes the focus. A
+// opens from the field (OUX-Q18). A subject carried over from an older inquiry may be longer than the limit: it stays
+// whole and says why it must be shorter. Sending is never held: a missing field says why under itself and takes the focus. A
 // failed send keeps what was written and its reason takes the focus.
 export function InquiryFormScreen({
   address,
@@ -169,8 +171,18 @@ export function InquiryFormScreen({
           value={values.subject}
           onChange={(value) => change({ subject: value })}
           maxLength={inquiryLimits.subject}
-          hint={copy.subjectHint}
-          error={errors.has('subject') ? copy.subjectMissing : undefined}
+          hint={
+            <span className="block text-right text-label tabular-nums">
+              {copy.subjectHint(values.subject.length)}
+            </span>
+          }
+          error={
+            isSubjectTooLong(values.subject)
+              ? copy.subjectTooLong
+              : errors.has('subject')
+                ? copy.subjectMissing
+                : undefined
+          }
           inputRef={subjectRef}
         />
         <TextAreaField

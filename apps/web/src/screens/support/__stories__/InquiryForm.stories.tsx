@@ -6,7 +6,7 @@ import { InquiryDetailScreen } from '../components/InquiryDetailScreen';
 import { InquiryFormScreen, type FilledInquiry } from '../components/InquiryFormScreen';
 import { appealAbout, type InquiryAddress } from '../model/inquiryAddress';
 import type { InquiryValues } from '../model/inquiryForm';
-import { openInquiry } from './fixtures';
+import { olderInquiry, openInquiry } from './fixtures';
 
 const plain: InquiryAddress = { category: null, appeal: null, related: null, faq: null };
 const measureAppeal: InquiryAddress = { ...plain, category: 'APPEAL', related: 'e3' };
@@ -28,7 +28,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '문의 작성(`/support/inquiries/new`)과 이의 신청(`?category=APPEAL&related=`). 분류 → 제목 → 내용(4,000자) → 메일로도 알림, 보내기 단추는 꺼 두지 않고 빠진 칸에 이유와 초점. 분류와 이의 종류는 칸을 누르면 목록이 열림(휴대폰은 아래 판, 768부터 칸 옆 목록). 이의 신청은 무엇에 대한 이의인지 위에 두고 이의 종류를 물음(대상과 종류가 다 정해진 주소면 그 종류 하나만). 보내지 못하면 적은 내용은 그대로이고 결과 상자로 초점.',
+          '문의 작성(`/support/inquiries/new`)과 이의 신청(`?category=APPEAL&related=`). 분류 → 제목(50자) → 내용(4,000자) → 메일로도 알림, 보내기 단추는 꺼 두지 않고 빠진 칸에 이유와 초점. 분류와 이의 종류는 칸을 누르면 목록이 열림(휴대폰은 아래 판, 768부터 칸 옆 목록). 이의 신청은 무엇에 대한 이의인지 위에 두고 이의 종류를 물음(대상과 종류가 다 정해진 주소면 그 종류 하나만). 보내지 못하면 적은 내용은 그대로이고 결과 상자로 초점.',
       },
     },
   },
@@ -76,6 +76,11 @@ export const Missing: Story = {
   },
 };
 export const Filled: Story = { name: '채운 form', args: { initial: filled } };
+/** Carried over from a closed inquiry of before the limit became 50: the subject stays whole until it is shortened. */
+export const OlderSubject: Story = {
+  name: '새 문의로 이어 쓰기 · 옛 긴 제목',
+  args: { initial: { ...filled, subject: olderInquiry.subject } },
+};
 export const Sending: Story = {
   name: '보내는 중',
   args: { initial: filled, submit: { status: 'pending' } },

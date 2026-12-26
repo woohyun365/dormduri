@@ -179,12 +179,12 @@ describe('backoffice mailed appeal contract', () => {
   it('names one measure of one member and takes text as long as a member can send', () => {
     expect(backofficeMailedAppealRequestSchema.parse(request)).toEqual(request);
     expect(accepts({ measure: { record: 'CONTENT_MEASURE', id: 'measure-1' } })).toBe(true);
-    expect(accepts({ subject: '가'.repeat(120), body: '가'.repeat(4_000) })).toBe(true);
+    expect(accepts({ subject: '가'.repeat(50), body: '가'.repeat(4_000) })).toBe(true);
   });
 
   it.each([
     ['a blank subject', { subject: ' ' }],
-    ['a long subject', { subject: '가'.repeat(121) }],
+    ['a long subject', { subject: '가'.repeat(51) }],
     ['a blank text', { body: ' ' }],
     ['a long text', { body: '가'.repeat(4_001) }],
     ['no address', { email: ' ' }],

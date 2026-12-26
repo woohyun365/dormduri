@@ -5,7 +5,8 @@ import { serviceRoute } from '@/screens/ui/nav';
 import { supportCategoryLabels, supportCopy, supportStatusLabels } from '../model/supportCopy';
 import { inquiryTone, type InquiryRow } from '../model/supportRows';
 
-// The member's inquiries as rows that open them: on the home, the list page and beside an open inquiry.
+// The member's inquiries as rows that open them: on the home, the list page and beside an open inquiry. A long subject
+// shows its first two lines; the inquiry itself shows all of it.
 export function InquiryRows({
   rows,
   label,
@@ -23,7 +24,7 @@ export function InquiryRows({
           key={row.id}
           href={serviceRoute(inquiryPath(row.id))}
           current={row.id === currentId}
-          title={row.subject}
+          title={<span className="line-clamp-2 break-words">{row.subject}</span>}
           meta={`${supportCategoryLabels[row.category]} · ${supportCopy.lastMessage(row.lastAt)}`}
           trailing={
             <StatusBadge tone={inquiryTone(row.status)}>

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { BackofficeMailedAppealRequest, MemberMeasure } from '@repo/shared/backoffice';
+import { SUPPORT_SUBJECT_MAX_LENGTH } from '@repo/shared/support';
 import { Button } from '@/ui/Button';
 import { TextAreaField, TextField } from '@/ui/fields';
 import { formatKstShort } from '@/ui/format';
@@ -70,9 +71,10 @@ export function MailedAppealDrawer({
         <TextField
           id="mailed-appeal-subject"
           label="제목"
+          hint={`${subject.length} / ${SUPPORT_SUBJECT_MAX_LENGTH}자`}
           required
           disabled={pending}
-          maxLength={120}
+          maxLength={SUPPORT_SUBJECT_MAX_LENGTH}
           value={subject}
           onChange={(event) => setSubject(event.target.value)}
         />

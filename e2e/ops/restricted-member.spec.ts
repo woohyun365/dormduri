@@ -1,6 +1,10 @@
 import { notificationKindLines } from '@web/screens/notifications/model/notificationCopy';
 import { restrictedCopy, withdrawalCopy } from '@web/screens/safety/model/restrictedCopy';
-import { measureLabels, measureReasonLabels } from '@web/screens/safety/model/safetyCopy';
+import {
+  appealCopy,
+  measureLabels,
+  measureReasonLabels,
+} from '@web/screens/safety/model/safetyCopy';
 import {
   appealDecisionCopy,
   inquiryDetailCopy,
@@ -64,7 +68,7 @@ test('a suspended member appeals and gets back in without a new login', async ({
   }
   expect(await page.evaluate(async () => (await fetch('/api/notifications')).status)).toBe(403);
 
-  const write = main.getByRole('link', { name: restrictedCopy.appeal.action, exact: true });
+  const write = main.getByRole('link', { name: appealCopy.write });
   const appealForm = (await write.getAttribute('href'))!;
   await write.click();
   await writeInquiry(
@@ -204,7 +208,7 @@ test('a banned member reads the result of an appeal sent by mail', async ({
 
   await page.goto(servicePaths.restricted);
   await expect(main).toContainText(restrictedCopy.appeal.reviewingBadge);
-  const written = main.getByRole('link', { name: new RegExp(restrictedCopy.appeal.written, 'u') });
+  const written = main.getByRole('link', { name: new RegExp(appealCopy.written, 'u') });
   const appealId = (await written.getAttribute('href'))!.split('/').at(-1)!;
   const answer = '다시 확인했지만 조치를 그대로 두기로 했어요.';
   await decideAppeal(operator, appealId, 'UPHELD', answer);

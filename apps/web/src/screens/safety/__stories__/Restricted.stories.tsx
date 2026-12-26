@@ -20,7 +20,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '정지 안내(`/restricted`). 정지된 회원이 로그인하면 여기로 옴. 위에 정지 중·영구 정지와 끝나는 시각, 조치 내용(조치·이유·시작·정지 해제·근거), 이의 신청(조치마다 한 번. 냈으면 보낸 이의 신청과 상태), 함께 진행 중인 조치, 지금 할 수 있는 일(내 문의·개인정보 요청·탈퇴 요청·공지·자주 묻는 질문). 제목과 끝나는 시각은 session이 알려 주므로 조치를 읽는 동안에도 보임. 위 단추는 로그아웃 하나.',
+          '정지 안내(`/restricted`). 정지된 회원이 로그인하면 여기로 옴. 위에 정지 중·영구 정지와 끝나는 시각, 조치 내용(조치·이유·시작·정지 해제·근거), 이의 신청 줄(조치마다 한 번. 안 했으면 이의 신청하기, 했으면 보낸 이의 신청과 상태), 함께 진행 중인 조치, 지금 할 수 있는 일(내 문의·개인정보 요청·탈퇴 요청·공지·자주 묻는 질문). 제목과 끝나는 시각은 session이 알려 주므로 조치를 읽는 동안에도 보임. 위 단추는 로그아웃 하나.',
       },
     },
   },
@@ -54,7 +54,7 @@ export const Suspended: Story = {
   name: '정지 · 끝나는 시각',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('link', { name: '이의 신청하기' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: /^이의 신청하기/ })).toBeVisible();
     await expect(canvas.getByRole('button', { name: '로그아웃' })).toBeEnabled();
   },
 };

@@ -1,6 +1,6 @@
 'use client';
 
-import { Lock, SearchX, ShieldAlert } from 'lucide-react';
+import { ArrowUp, Lock, SearchX, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
@@ -56,14 +56,15 @@ export type WithdrawalWay = { readonly kind: 'request' | 'delete'; readonly path
 /** Where the focus goes after an action whose control went away or failed. */
 export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
-// One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its kind, state and day on top,
-// the messages in order (the member's on the brand's weak color), and the way to answer while it is open. An appeal
-// names what it is about with the way to that record, and the sent line says when its result comes. An inquiry the
-// operators asked about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
-// answer an inquiry refused because it had just been closed stays in its box, and the button carries it into a new
-// inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and off. An inquiry
-// the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries stand beside it
-// with this inquiry's row marked (Owner OUX-Q16).
+// One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its subject, state, kind and time on
+// top, its text in a box of its own, the operators' answers and the member's follow-ups under it like a chat in the
+// order they were written, and the way to write more while it is open (Owner 2026-12-26). An appeal names what it is
+// about with the way to that record, and the sent line says when its result comes. An inquiry the operators asked
+// about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner
+// 2026-12-22). An answer an inquiry refused because it had just been closed stays in its box, and the button carries
+// it into a new inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
+// off. An inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries
+// stand beside it with this inquiry's row marked (Owner OUX-Q16).
 export function InquiryDetailScreen({
   inquiry,
   appealed = null,
@@ -141,6 +142,7 @@ export function InquiryDetailScreen({
         ) : undefined
       }
       title={title}
+      titleSize="record"
       reading={first}
       description={
         detail ? (
@@ -151,7 +153,7 @@ export function InquiryDetailScreen({
             <span>
               {supportCategoryLabels[detail.category]}
               {detail.appealCategory ? ` · ${appealCategoryLabels[detail.appealCategory]}` : ''}
-              {` · ${copy.created(detail.createdAt)}`}
+              {` · ${detail.createdAt}`}
             </span>
           </span>
         ) : undefined
@@ -163,7 +165,7 @@ export function InquiryDetailScreen({
         missing={copy.missing.title}
         onRetry={onRetry}
       >
-        <ThreadSkeleton />
+        <TextSkeleton />
       </LoadStatus>
       {inquiry.status === 'missing' ? (
         <EmptyState
@@ -195,17 +197,7 @@ export function InquiryDetailScreen({
             <AppealDecisionNotice outcome={inquiry.value.decision} inThread />
           ) : null}
           <AppealOfPart inquiry={inquiry.value} record={appealed} />
-          <PageSection title={copy.thread}>
-            <ol className="flex flex-col gap-3">
-              {inquiry.value.messages.map((message, index, all) => (
-                <Message
-                  key={message.id}
-                  message={message}
-                  itemRef={index === all.length - 1 ? lastMessage : undefined}
-                />
-              ))}
-            </ol>
-          </PageSection>
+          <Messages messages={inquiry.value.messages} lastRef={lastMessage} />
           {inquiry.value.status !== 'CLOSED' ? (
             <>
               <Reply
@@ -278,61 +270,99 @@ function AppealOfPart({
   );
 }
 
-// The thread's name over the boxes of the inquiry and one answer, while they are read.
-function ThreadSkeleton() {
+const box = 'rounded-panel border border-stroke-subtle bg-layer-default';
+
+// The name of the inquiry's text over its box while it is read. Whether anything came after it is not known yet.
+function TextSkeleton() {
   return (
-    <PageSection title={inquiryDetailCopy.thread}>
-      <Skeleton className="flex flex-col gap-3">
-        {['sm:ml-10', 'sm:mr-10'].map((side) => (
-          <div
-            key={side}
-            className={`flex flex-col gap-1.5 rounded-panel border border-stroke-subtle bg-layer-default p-4 ${side}`}
-          >
-            <span className="text-label">
-              <Bar className="w-20" />
-            </span>
-            <span className="text-body-sm">
-              <Bar className="w-full" />
-              <Bar className="w-48" />
-            </span>
-          </div>
-        ))}
+    <PageSection title={inquiryDetailCopy.text}>
+      <Skeleton className={`${box} p-4 text-body`}>
+        <Bar className="w-full" />
+        <Bar className="w-48" />
       </Skeleton>
     </PageSection>
   );
 }
 
+// The inquiry's text and, once there are any, the answers and follow-ups after it. The number counts the operators'
+// answers only (support-communication.md SC-R8).
+function Messages({
+  messages: [text, ...later],
+  lastRef,
+}: {
+  messages: readonly InquiryMessage[];
+  /** The last of them takes the focus after the member's follow-up joined it. */
+  lastRef: RefObject<HTMLLIElement | null>;
+}) {
+  const copy = inquiryDetailCopy;
+  return (
+    <>
+      {text ? (
+        <PageSection title={copy.text}>
+          <p className={`${box} p-4 text-body break-words whitespace-pre-line`}>{text.body}</p>
+        </PageSection>
+      ) : null}
+      {later.length > 0 ? (
+        <PageSection
+          title={copy.answers}
+          count={later.filter(({ sender }) => sender === 'OPERATOR').length}
+        >
+          <ol className="flex flex-col gap-4">
+            {later.map((message, index) => (
+              <Message
+                key={message.id}
+                message={message}
+                itemRef={index === later.length - 1 ? lastRef : undefined}
+              />
+            ))}
+          </ol>
+        </PageSection>
+      ) : null}
+    </>
+  );
+}
+
+// One of them, as in a chat: the operators' on the left on the page's own box, the member's on the right on gray, at most
+// as wide as leaves the side clear (Owner 2026-12-26 PC9-Q49). The gray has a border no one sees until forced colors take
+// the fill away.
 function Message({
   message,
   itemRef,
 }: {
   message: InquiryMessage;
-  /** The last message takes the focus after the member's answer joined the thread. */
   itemRef?: RefObject<HTMLLIElement | null>;
 }) {
-  const mine = message.sender === 'USER';
+  const own = message.sender === 'USER';
   return (
     <li
       ref={itemRef}
       tabIndex={itemRef ? -1 : undefined}
-      className={`flex flex-col gap-1.5 rounded-panel border p-4 focus:outline-none ${
-        mine
-          ? 'border-brand-stroke bg-brand-weak sm:ml-10'
-          : 'border-stroke-subtle bg-layer-default sm:mr-10'
-      }`}
+      className={`flex flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
     >
-      <p className="flex items-center justify-between gap-3 text-label text-fg-muted">
-        <span className="font-medium text-fg-neutral">
+      <p className="flex flex-wrap gap-x-2 px-1 text-label text-fg-muted">
+        <span
+          className={`font-medium ${message.sender === 'OPERATOR' ? 'text-fg-brand' : 'text-fg-neutral'}`}
+        >
           {inquiryDetailCopy.sender[message.sender]}
         </span>
         <span>{message.at}</span>
       </p>
-      <p className="text-body-sm break-words whitespace-pre-line">{message.body}</p>
+      <p
+        className={`max-w-17/20 rounded-sheet border px-4 py-3 text-body-sm break-words whitespace-pre-line lg:max-w-18/25 ${
+          own
+            ? 'rounded-tr-input border-transparent bg-stroke-subtle'
+            : 'rounded-tl-input border-stroke-subtle bg-layer-default'
+        }`}
+      >
+        {message.body}
+      </p>
     </li>
   );
 }
 
-// The answer box under the thread. A missing answer says so under the box and keeps the focus there.
+// The box for a follow-up, under the answers: on a phone one line at first with an arrow beside it to send it, on a wider
+// screen a large box with the button under it (Owner 2026-12-26 PC9-Q50, PC9-Q51). Enter is a new line everywhere. A
+// missing one says so under the box and keeps the focus there.
 function Reply({
   waiting,
   reply,
@@ -380,7 +410,6 @@ function Reply({
           }
           onReply?.(body.trim());
         }}
-        className="flex flex-col gap-3"
       >
         <TextAreaField
           label={copy.reply}
@@ -395,28 +424,29 @@ function Reply({
           placeholder={copy.replyPlaceholder}
           error={missing ? copy.replyMissing : undefined}
           areaRef={areaRef}
+          action={
+            <button
+              type="submit"
+              aria-disabled={pending ? 'true' : undefined}
+              className={`${primaryButton} max-sm:w-target-primary max-sm:rounded-panel max-sm:px-0 sm:px-6`}
+            >
+              <ArrowUp aria-hidden="true" className="size-5 shrink-0 sm:hidden" />
+              <span className="max-sm:sr-only">{pending ? copy.replySending : copy.replySend}</span>
+            </button>
+          }
         />
-        <div className="w-full sm:w-auto sm:self-end">
-          <button
-            type="submit"
-            aria-disabled={pending ? 'true' : undefined}
-            className={`${primaryButton} px-6`}
-          >
-            {pending ? copy.replySending : copy.replySend}
-          </button>
-        </div>
       </form>
     </PageSection>
   );
 }
 
-// The answer box's place in a closed inquiry: a lower gray box with a lock that says why nothing can be written, and the
+// The answer box's place in a closed inquiry: a gray box, on a phone as low as the box it stands for, with a lock that says why nothing can be written, and the
 // way to a new inquiry under it, which a suspended or banned member takes from the restriction's page instead.
 function LockedReply({ canWriteNew }: { canWriteNew: boolean }) {
   const copy = inquiryDetailCopy;
   return (
     <PageSection title={copy.reply}>
-      <p className="flex min-h-22 items-center justify-center gap-2 rounded-control bg-stroke-subtle px-3 text-body text-fg-muted">
+      <p className="flex min-h-22 items-center justify-center gap-2 rounded-control bg-stroke-subtle px-3 text-body text-fg-muted max-sm:min-h-target-primary max-sm:rounded-panel">
         <Lock aria-hidden="true" className="size-4 shrink-0" />
         {copy.closed.reason}
       </p>

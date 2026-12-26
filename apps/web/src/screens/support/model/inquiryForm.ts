@@ -1,6 +1,7 @@
 import {
   SUPPORT_APPEAL_ALREADY_SUBMITTED_CODE,
   SUPPORT_APPEAL_DECISION_FINAL_CODE,
+  SUPPORT_SUBJECT_MAX_LENGTH,
   supportAppealCategorySchema,
   supportTicketCategorySchema,
   supportTicketRateLimitErrorSchema,
@@ -11,7 +12,7 @@ import {
 import type { InquiryAddress } from './inquiryAddress';
 
 // The inquiry form's values and its checks before sending, the same limits as the create contract
-// (packages/shared/src/support/contract.ts: subject 1~120, body 1~4,000 after trimming, an appeal kind for APPEAL).
+// (packages/shared/src/support/contract.ts: subject 1~50, body 1~4,000 after trimming, an appeal kind for APPEAL).
 export type InquiryValues = {
   readonly category: SupportTicketCategory | null;
   readonly appealCategory: SupportAppealCategory | null;
@@ -22,7 +23,7 @@ export type InquiryValues = {
 
 export type InquiryField = 'category' | 'appealCategory' | 'subject' | 'body';
 
-export const inquiryLimits = { subject: 120, body: 4_000 } as const;
+export const inquiryLimits = { subject: SUPPORT_SUBJECT_MAX_LENGTH, body: 4_000 } as const;
 
 /**
  * The appeal kinds the form offers. An address that names a record with its kind fixes that kind, as the record's page
@@ -67,13 +68,19 @@ export function asRestricted(
   return related === null ? { ...values, category: 'PRIVACY_REQUEST' } : values;
 }
 
+/** A subject carried over from an inquiry of before the limit became 50: it stays whole and the member shortens it. */
+export function isSubjectTooLong(subject: string): boolean {
+  return subject.length > inquiryLimits.subject;
+}
+
 /** The fields that block sending, in the form's order (the first one takes the focus). */
 export function missingInquiryFields(values: InquiryValues): readonly InquiryField[] {
   const missing: InquiryField[] = [];
   if (values.category === null) missing.push('category');
   if (values.category === 'APPEAL' && values.appealCategory === null)
     missing.push('appealCategory');
-  if (values.subject.trim().length === 0) missing.push('subject');
+  if (values.subject.trim().length === 0 || isSubjectTooLong(values.subject))
+    missing.push('subject');
   if (values.body.trim().length === 0) missing.push('body');
   return missing;
 }

@@ -45,8 +45,8 @@ export function useLogoutBar({
 }
 
 // What a page every member opens draws in its bar for a suspended or banned member. None for anyone else, so the page
-// keeps its usual bar.
+// keeps its usual bar. Until the check answers, what the last one said or the mark it left picks the bar.
 export function useRestrictedBar(session: AuthSession): RestrictedBar | undefined {
   const bar = useLogoutBar(session);
-  return shownRestriction(session) ? bar : undefined;
+  return shownRestriction(session) || session.expectsRestriction ? bar : undefined;
 }

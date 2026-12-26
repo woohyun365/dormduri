@@ -4,7 +4,7 @@ import '@/styles/authFont';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { InquiriesScreen, type MoreRead } from '../components/InquiriesScreen';
 import type { InquiryPage } from '../model/supportRows';
-import { inquiries, moreInquiries } from './fixtures';
+import { inquiries, moreInquiries, olderInquiry } from './fixtures';
 
 // The member's inquiries, their read states and loading more.
 const meta = {
@@ -34,6 +34,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const List: Story = { name: '목록' };
+export const OlderSubject: Story = {
+  name: '옛 긴 제목',
+  args: {
+    inquiries: {
+      status: 'ready',
+      value: {
+        rows: [{ ...inquiries[0]!, id: 't-108', subject: olderInquiry.subject }, ...inquiries],
+        hasMore: false,
+      },
+    },
+  },
+};
 export const LoadingMore: Story = { name: '더 불러오는 중', args: { more: 'pending' } };
 export const MoreFailed: Story = { name: '더 불러오지 못함', args: { more: 'failed' } };
 export const Empty: Story = {
