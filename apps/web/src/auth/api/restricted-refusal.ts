@@ -40,11 +40,10 @@ export async function duringLoginChange<T>(request: () => Promise<T>): Promise<T
   }
 }
 
-/** Waits for a request that is changing the login cookies; whether there was one. */
-export async function loginChanged(): Promise<boolean> {
-  if (loginChanges === 0) return false;
-  await new Promise<void>((go) => waiting.add(go));
-  return true;
+/** The end of the request that is changing the login cookies, to wait for; null while there is none. */
+export function loginChange(): Promise<void> | null {
+  if (loginChanges === 0) return null;
+  return new Promise((go) => waiting.add(go));
 }
 
 /** Runs the session check behind a refused call, which a change of the login cookies then waits for. */

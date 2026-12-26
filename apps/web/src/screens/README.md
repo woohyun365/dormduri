@@ -91,7 +91,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 로그인 cookie를 바꾸는 요청: 막대가 있는 화면에서는 안 읽은 수를 읽는 요청이 늘 함께 돕니다. 비밀번호 변경처럼 cookie를 바꾸는 요청은
   `duringLoginChange`로 감쌉니다([Web auth](../auth/README.md#ownership)).
 - 검사: `e2e/storybook/member-bar.storybook.ts`가 page마다 story 하나를 네 폭에서 열어 로고와 아이콘 자리를 내 정보 화면과 견줍니다. story를 build에서 읽으므로
-  새 화면은 page story를 두면 저절로 듭니다. 다른 머리를 쓰는 기능을 새로 만들 때만 그 목록에 이유와 함께 더합니다.
+  새 화면은 page story를 두면 저절로 듭니다. 첫 story는 로그인한 회원의 것으로 둡니다. 아이콘 넷이 없으면 실패합니다. 다른 머리를 쓰는 기능이나 아이콘을 두지
+  않는 화면을 새로 만들 때만 그 목록에 이유와 함께 더합니다.
 
 ## 불러오는 동안
 

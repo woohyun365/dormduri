@@ -29,6 +29,16 @@ function bff() {
   );
   return { asked, paths: () => asked.map(({ path }) => path) };
 }
+const signedIn = {
+  status: 'authenticated',
+  user: {
+    id: 'user-1',
+    email: 'member@example.com',
+    nickname: '곰두리',
+    gender: 'F',
+    campus: 'CHUNCHEON',
+  },
+};
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // The bar of the password change page follows the unread count, and the change ends the login that count is read with. A
@@ -70,6 +80,34 @@ describe('a change of the login beside other signed-in calls', () => {
     asked[2]!.answer(200, { success: true });
     await expect(change).resolves.toEqual({ ok: true, data: null });
     await expect(read).resolves.toMatchObject({ ok: false, status: 401 });
+  });
+
+  it('waits again for a call refused twice while the change itself is made again', async () => {
+    const { asked, paths } = bff();
+    const last = (path: string) => asked.findLast((request) => request.path === path)!;
+    const change = accountApi.changePassword('old', 'new');
+    const read = signedInRequest(READ, schema);
+    last(READ).answer(401, { code: 'AUTH_REQUIRED' });
+    await settle();
+    // The access cookie had expired: the change asks the session check and is sent again.
+    last(CHANGE).answer(401, { code: 'AUTH_REQUIRED' });
+    await settle();
+    last(CHECK).answer(200, signedIn);
+    await settle();
+    expect(paths().filter((path) => path === CHANGE)).toHaveLength(2);
+
+    // The read went out again before the check renewed the cookie, and is refused with the change on its way.
+    last(READ).answer(401, { code: 'AUTH_REQUIRED' });
+    await settle();
+    expect(paths().filter((path) => path === CHECK)).toHaveLength(1);
+    expect(paths().filter((path) => path === READ)).toHaveLength(2);
+
+    last(CHANGE).answer(200, { success: true });
+    await expect(change).resolves.toEqual({ ok: true, data: null });
+    await settle();
+    expect(paths().filter((path) => path === CHECK)).toHaveLength(1);
+    last(READ).answer(200, { unreadCount: 3 });
+    await expect(read).resolves.toEqual({ ok: true, data: { unreadCount: 3 } });
   });
 
   it('asks the session check when the call is refused after the change too', async () => {

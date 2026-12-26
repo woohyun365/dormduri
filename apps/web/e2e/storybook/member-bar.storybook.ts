@@ -7,6 +7,9 @@ import { resolve } from 'node:path';
 // pages are read from the build, one story each as the frame draws the same bar in every state, so a new page is held to it
 // without a line here. The features below draw another bar: a page for someone who has not logged in, or one of its own.
 const OTHER_BARS = ['Landing', 'Legal', 'Auth', 'Exception'];
+// The pages only a suspended member opens: the bar holds a logout in the links' place. On every other page the first
+// story is a member's, with the four links.
+const WITHOUT_LINKS = ['Safety/Page/Restricted', 'Safety/Page/WithdrawalRequest'];
 
 type IndexEntry = { id: string; title: string; type: 'story' | 'docs' };
 const index = JSON.parse(
@@ -65,15 +68,14 @@ for (const [feature, stories] of features) {
     test.setTimeout(30_000 + stories.length * 5_000);
     const measure = await placesOf(page, MEASURE);
     for (const width of WIDTHS) expect(Object.keys(measure[width]!.links)).toHaveLength(4);
-    for (const { id } of stories) {
+    for (const { id, title } of stories) {
       const places = await placesOf(page, id);
       for (const width of WIDTHS) {
         const { logo, links } = places[width]!;
         expect.soft(logo, `${id}: the logo at ${width}px`).toBe(measure[width]!.logo);
-        // A visitor's bar holds a login link and a suspended member's a logout, without icons.
-        if (Object.keys(links).length > 0) {
-          expect.soft(links, `${id}: the links at ${width}px`).toEqual(measure[width]!.links);
-        }
+        expect
+          .soft(links, `${id}: the links at ${width}px`)
+          .toEqual(WITHOUT_LINKS.includes(title) ? {} : measure[width]!.links);
       }
     }
   });
