@@ -35,6 +35,9 @@ export function useFailure(): (code: Parameters<typeof errorMessage>[0]) => Resu
   });
 }
 
+/** Under the page title when the refresh button could not read. */
+export const READ_FAILED = '다시 읽지 못했습니다. 잠시 뒤 새로고침을 누르세요.';
+
 /** A failure paragraph with words of the screen's own (a missing reason, a wrong registration code). */
 export function failureText(text: string): ResultMessage {
   return { tone: 'danger', role: 'alert', text };

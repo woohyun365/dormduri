@@ -398,6 +398,50 @@ describe('a message that arrived on its own', () => {
   });
 });
 
+describe('a page the browser kept, read again on its own', () => {
+  const page = (detail: TicketDetail) => (
+    <TicketScreen detail={detail} canReply canDecideAppeal operatorName="문의 담당" />
+  );
+
+  it('holds the answer back over the message it brings', async () => {
+    const { rerender } = render(page(ticketOpen));
+    await user.type(answer(), '확인하고 있습니다.');
+    now = after(['지금은 보입니다.']);
+    rerender(page(now));
+    expect(later()[0]).toHaveTextContent('새 글');
+    expect(button('새 글 1건 보기')).toBeVisible();
+    expect(told()).toContain('새 글이 1건 있습니다.');
+    await press('답변 보내기');
+    expect(bodies).toEqual([]);
+    expect(answer()).toHaveValue('확인하고 있습니다.');
+  });
+
+  it('closes nothing over a message that came under the open confirmation', async () => {
+    const { rerender } = render(page(ticketOpen));
+    await press('답변 없이 닫기');
+    now = after(['지금은 보입니다.']);
+    rerender(page(now));
+    await press('문의 닫기');
+    expect(bodies).toEqual([]);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('새 내용이 있어 처리하지 않았습니다');
+    expect(screen.getByRole('alert')).toHaveFocus();
+  });
+
+  it('brings back an answer sent from this tab without calling it new', async () => {
+    const first = render(page(ticketOpen));
+    await user.type(answer(), '확인하고 있습니다.');
+    await press('답변 보내기');
+    first.unmount();
+    const { rerender } = render(page(ticketOpen));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    rerender(page(after(['확인하고 있습니다.'], { statusChangedAt: at(90) })));
+    expect(later()).toHaveLength(1);
+    expect(screen.queryByText('새 글')).toBeNull();
+    expect(button(/보기$/u)).toBeNull();
+  });
+});
+
 describe('the refresh button', () => {
   it('reads the inquiry once for the operator, who has seen what it brings', async () => {
     show();
@@ -423,6 +467,18 @@ describe('the refresh button', () => {
     refusals = {};
     await press('새로고침');
     expect(screen.queryByText(/다시 읽지 못했습니다/u)).toBeNull();
+    expect(button('새로고침')).toHaveFocus();
+  });
+
+  it('does not say there is nothing new over a message the operator did not go to', async () => {
+    show();
+    await user.type(answer(), '확인하고 있습니다.');
+    now = after(['지금은 보입니다.']);
+    await pass(10);
+    await press('새로고침');
+    expect(told()).toContain('새 글이 1건 있습니다.');
+    expect(told()).not.toContain('새 글이 없습니다.');
+    expect(button('새 글 1건 보기')).toBeVisible();
   });
 
   it('starts the stopped check again once it can read', async () => {

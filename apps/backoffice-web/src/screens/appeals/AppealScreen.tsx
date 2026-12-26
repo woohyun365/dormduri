@@ -2,7 +2,7 @@
 
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   BackofficeAppealDecisionResponse,
   BackofficeAppealDetailResponse,
@@ -12,8 +12,11 @@ import { withReauthentication } from '@/client/passkeys';
 import { useRemovedBySessionEnd } from '@/client/session-end';
 import { MeasureTable } from '@/screens/measures/MeasureTable';
 import { MessageThread } from '@/screens/support/MessageThread';
-import { noteTicketChange, ticketIsOld } from '@/screens/support/ticket-changes';
-import { dropKeptReply, keepReply, keptReply } from '@/screens/support/unsent-reply';
+import {
+  noteOwnTicketChange,
+  noteTicketChange,
+  ticketIsOld,
+} from '@/screens/support/ticket-changes';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { formatKstDetail } from '@/ui/format';
@@ -23,7 +26,13 @@ import { Notice } from '@/ui/Notice';
 import { Overlay } from '@/ui/Overlay';
 import { PageHeader } from '@/ui/PageHeader';
 import { RefreshButton } from '@/ui/RefreshButton';
-import { failureText, success, useFailure, type ResultMessage } from '@/ui/result-message';
+import {
+  failureText,
+  READ_FAILED,
+  success,
+  useFailure,
+  type ResultMessage,
+} from '@/ui/result-message';
 import { StatusBadge, SUPPORT_STATUS_MEANING } from '@/ui/status';
 import { TimeText } from '@/ui/text';
 import { TextLink } from '@/ui/TextLink';
@@ -110,10 +119,17 @@ export function AppealScreen({
   );
 }
 
-function AppealHeader({ refresh }: { readonly refresh?: ReactNode }) {
+function AppealHeader({
+  note,
+  refresh,
+}: {
+  readonly note?: ReactNode;
+  readonly refresh?: ReactNode;
+}) {
   return (
     <PageHeader
       title="이의"
+      meta={note}
       actions={
         <>
           {refresh}
@@ -126,30 +142,30 @@ function AppealHeader({ refresh }: { readonly refresh?: ReactNode }) {
   );
 }
 
-/** The appeal whose refresh button was pressed: each read draws a new screen, and the button there takes focus back. */
-let refreshed: string | null = null;
-
 /**
  * What the member wrote, the measure it is about and the one decision. Reading it is recorded as a view
- * (operator-access.md OA-R12), so the decision draws the API's answer instead of reading again.
+ * (operator-access.md OA-R12), so the decision draws the API's answer instead of reading again, and only the operator
+ * asks for another read. That one is drawn in place, under the decision being written.
  */
 function Appeal({
-  detail,
+  detail: pageDetail,
   canOpenMember,
   canOpenInquiry,
   canOpenReport,
   operatorName,
-  renderedAt,
+  renderedAt: pageRenderedAt,
 }: AppealProps) {
   const router = useRouter();
   const failure = useFailure();
-  // The inquiry screen keeps its unsent reply by the ticket's id: this one is another text.
-  const draftKey = `appeal:${detail.appeal.id}`;
+  const [{ detail, renderedAt }, setRead] = useState({
+    detail: pageDetail,
+    renderedAt: pageRenderedAt,
+  });
   const [decided, setDecided] = useState<{
     readonly response: BackofficeAppealDecisionResponse;
     readonly message: string;
   } | null>(null);
-  const [answer, setAnswer] = useState(() => keptReply(draftKey));
+  const [answer, setAnswer] = useState('');
   const [confirming, setConfirming] = useState<ChosenDecision | null>(null);
   const [pending, setPending] = useState(false);
   const [dialogFailure, setDialogFailure] = useState<ResultMessage | null>(null);
@@ -159,14 +175,17 @@ function Appeal({
   useEffect(() => {
     if (result) resultRef.current?.focus();
   }, [result]);
-  const [reading, startReading] = useTransition();
-  useEffect(() => dropKeptReply(), []);
+  const [reading, setReading] = useState(false);
+  const [readFailed, setReadFailed] = useState(false);
+  // Numbered, so the same words are read out again.
+  const [reads, setReads] = useState(0);
+  useEffect(() => {
+    // The other button that reads goes away with the old appeal, and the focus with it.
+    if (reads > 0 && document.activeElement === document.body)
+      document.getElementById('appeal-refresh')?.focus();
+  }, [reads]);
   // The browser's back can bring this page back as it was before a decision or an answer made in this tab.
   const { id: ticketId, statusChangedAt: readAt } = detail.appeal;
-  useEffect(() => {
-    if (refreshed === ticketId) document.getElementById('appeal-refresh')?.focus();
-    refreshed = null;
-  }, [ticketId]);
   useEffect(() => {
     if (ticketIsOld(ticketId, readAt)) router.refresh();
   }, [ticketId, readAt, router]);
@@ -219,7 +238,7 @@ function Appeal({
         ),
       );
     }
-    noteTicketChange(appeal.id, answered.data.statusChangedAt);
+    noteOwnTicketChange(appeal.id, answered.data.statusChangedAt);
     setDecided({ response: answered.data, message: decision.message });
     setAnswer('');
     const { nicknameRestore } = answered.data;
@@ -228,28 +247,42 @@ function Appeal({
   }
 
   /** Another recorded view, so the operator asks for it. */
-  function readAgain() {
-    keepReply(draftKey, answer);
-    startReading(() => router.refresh());
+  async function readAgain() {
+    setReading(true);
+    setReadFailed(false);
+    const again = await postBff<BackofficeAppealDetailResponse>(`/api/appeals/${ticketId}/read`);
+    setReading(false);
+    if (!again.ok) return setReadFailed(true);
+    noteTicketChange(ticketId, again.data.appeal.statusChangedAt);
+    setRead({ detail: again.data, renderedAt: new Date().toISOString() });
+    setMoved(false);
+    setResult(null);
+    setReads(reads + 1);
   }
 
   return (
     <>
       <AppealHeader
+        note={readFailed ? <span aria-hidden="true">{READ_FAILED}</span> : null}
         refresh={
           appeal.status === 'CLOSED' ? null : (
             <RefreshButton
               id="appeal-refresh"
               reading={reading}
               disabled={pending}
-              onClick={() => {
-                refreshed = ticketId;
-                readAgain();
-              }}
+              onClick={() => void readAgain()}
             />
           )
         }
       />
+      {/* On the page from the start, so a screen reader reads out what comes into it. */}
+      <p role="status" className="sr-only">
+        {readFailed ? (
+          READ_FAILED
+        ) : reads > 0 ? (
+          <span key={reads}>이의를 다시 읽었습니다.</span>
+        ) : null}
+      </p>
       <Card
         id="appeal"
         title={appeal.subject}
@@ -323,7 +356,12 @@ function Appeal({
           </Notice>
         ) : null}
         {moved ? (
-          <Button tone="secondary" className="self-start" disabled={reading} onClick={readAgain}>
+          <Button
+            tone="secondary"
+            className="self-start"
+            disabled={reading}
+            onClick={() => void readAgain()}
+          >
             이의 다시 읽기
           </Button>
         ) : null}

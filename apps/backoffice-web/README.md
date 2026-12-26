@@ -25,7 +25,7 @@
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/proxy.ts`                       | 모든 page 요청의 nonce CSP(§5)                                                                                                                                                                                                                                                                                                                                                 |
 | `src/bff/`                           | 출처 대조(`request-guard.ts`), session cookie, 활동 header, upstream client, BFF route wrapper                                                                                                                                                                                                                                                                                 |
-| `src/app/api/**`                     | BFF route 72개. 모두 `bffMutation`으로 만든 POST(upstream `PUT` 여섯과 `GET` 하나는 §3)                                                                                                                                                                                                                                                                                        |
+| `src/app/api/**`                     | BFF route 76개. 모두 `bffMutation`으로 만든 POST(upstream `PUT` 여섯과 `GET` 다섯은 §3)                                                                                                                                                                                                                                                                                        |
 | `src/server/`                        | server render read: session gate(`requireFullSession`·`requireRecoverySession`), 화면 read                                                                                                                                                                                                                                                                                     |
 | `src/app/(auth)/**`                  | 로그인·초대 등록·복구 로그인·비밀번호 재설정 page. layout은 인증 카드(`AuthCard`)                                                                                                                                                                                                                                                                                              |
 | `src/app/(console)/**`               | 로그인 뒤 page: 홈, 운영자 계정, 권한 요청, 법적 문서(문서 판·판 상세, 초안 목록·편집, 게시 요청), 공지(목록·새 공지·공지 하나), FAQ(목록·새 FAQ·FAQ 하나), 문의(목록·문의 하나), 회원(찾기·회원 하나·인증 사건), 신고(목록·신고 하나), 이의(목록·이의 하나), 금칙어 사전, 닉네임 검토, 보존 정보(대상 찾기·열람 요청·보존 목록), 감사 기록, 내 보안 설정. layout은 console 셸 |
@@ -42,7 +42,7 @@
   `SameSite=Strict`·`Path=/`이고 Domain과 만료가 없다(browser를 닫으면 사라진다). page에는 token을 주지 않는다. API가
   `session_required`·`session_expired`로 답한 BFF 응답은 cookie를 지운다. 로그아웃은 API 결과와 관계없이 cookie를 지우고,
   API가 끝냈음을 확인하지 못했으면(닿지 못함·오류) 그 오류로 답해 로그인 화면이 그 사실을 알린다.
-- 모든 BFF route는 POST다. API 쪽 method는 route가 정하고(`upstreamMethod`, 기본 POST) 법적 문서 초안 저장(`PUT /legal/drafts/:draftId`), 공지 초안 저장(`PUT /notices/:noticeId`), 게시 중 공지 수정(`PUT /notices/:noticeId/published`), FAQ 초안 저장(`PUT /faq/articles/:articleId`), 게시 중 FAQ 수정(`PUT /faq/articles/:articleId/published`), 금칙어 수정(`PUT /moderation/terms/:termId`)만 PUT이다. 회원별 제재 이력(`GET /users/:userId/sanctions`)은 GET이고 본문의 칸을 query로 보낸다. 열어 둔 문의를 다시 확인하고 읽는 셋(`state`·`latest`·`read`, §10)은 본문 없는 GET이다. route wrapper(`src/bff/mutation-route.ts`)는 차례로 ① `Origin`이 `http://localhost:4300`이고
+- 모든 BFF route는 POST다. API 쪽 method는 route가 정하고(`upstreamMethod`, 기본 POST) 법적 문서 초안 저장(`PUT /legal/drafts/:draftId`), 공지 초안 저장(`PUT /notices/:noticeId`), 게시 중 공지 수정(`PUT /notices/:noticeId/published`), FAQ 초안 저장(`PUT /faq/articles/:articleId`), 게시 중 FAQ 수정(`PUT /faq/articles/:articleId/published`), 금칙어 수정(`PUT /moderation/terms/:termId`)만 PUT이다. 회원별 제재 이력(`GET /users/:userId/sanctions`)은 GET이고 본문의 칸을 query로 보낸다. 열어 둔 문의를 다시 확인하고 읽는 셋(`state`·`latest`·`read`, §10)과 이의를 다시 읽는 하나(`read`, §17)는 본문 없는 GET이다. route wrapper(`src/bff/mutation-route.ts`)는 차례로 ① `Origin`이 `http://localhost:4300`이고
   `Sec-Fetch-Site`가 `same-origin`이며 `Host`가 `localhost:4300`인지(하나라도 없거나 다르면 403 `forbidden_origin`), ② path id가
   UUID인지(FAQ는 처음 문안의 글자 id도 받는다. `src/bff/path-ids.ts`. 아니면 404), ③ session이 필요한 route에 cookie가 있는지(없으면 401), ④ 본문이 `application/json`이고(아니면 415)
   64 KiB 이하이며(넘으면 그 자리에서 읽기를 멈춤) shared 요청 schema에 맞는지(아니면 400)를 본 뒤에만 API를 한 번 부른다. 앞 단계에서 거절한 요청은 API에 닿지
@@ -245,7 +245,7 @@ pnpm backoffice-web:e2e:prepared
   기한은 흐르기 때문이다. 해결과 닫힘은 최신순이다. 주소에 모르는 값이 있으면 기본 목록이다.
 - 변경 뒤: 다시 읽지 않고 API 응답(상태·바뀐 시각)과 보낸 글로 화면을 고친다(`ticket-view.ts`). 다시 읽으면 열람이 한 건 더
   기록된다. browser의 뒤로·앞으로 가기는 바꾸기 전의 page를 되살리므로, 이 tab에서 바꾼 문의의 id와 시각을 기억해
-  (`ticket-changes.ts`) 그보다 오래된 목록이나 문의가 보이면 그때만 다시 읽는다.
+  (`ticket-changes.ts`) 그보다 오래된 목록이나 문의가 보이면 그때만 다시 읽는다. 문의에 그사이 온 새 글은 아래 스스로 보인 새 글과 같게 다루고, 이 tab에서 보낸 답변은 새 글로 치지 않는다.
 - 다른 처리와 겹침: 모든 요청이 화면에 보인 문의의 `statusChangedAt`을 보낸다. 그 뒤 회원이 글을 썼거나 다른 운영자가 처리했으면
   API가 `conflict`로 거절하고, 화면은 문의를 다시 읽어(BFF `read`) 바뀐 내용을 보이며 쓰던 답변은 남긴다. 다시 읽는 동안에는 보내지
   못하고, 읽지 못해도 화면과 답변은 그대로다. 누가 바꿨는지는 응답에 없어 문구도 말하지 않는다.
@@ -256,7 +256,7 @@ pnpm backoffice-web:e2e:prepared
 - 스스로 보인 새 글(`SC-R2`): 새 글에 표시를 붙이고, 답변 칸 위의 띠를 누르면 그 글로 간다. 띠를 누르지 않고 보내거나 해결하거나 닫으면 한 번
   멈추고 알리며, 그다음 누르면 보낸다. 답변 칸이 비어 있을 때 온 글은 답변을 쓰기 시작하면 본 것이다. 새로고침이나 거절 뒤 읽기로 온 글은
   바로 본 것으로 친다. 답변을 쓰는 중에 위에 새 글이 들어와도 답변 칸은 화면의 그 자리에 남는다.
-- 새로고침 단추: 목록은 `router.refresh()`로, 문의 하나는 BFF `read`로 읽는다. 목록은 읽은 시각을 건수 옆에 적는다. 닫힌 문의에는 더 바뀔
+- 새로고침 단추: 목록은 `router.refresh()`로, 문의 하나는 BFF `read`로 읽는다. 목록은 읽은 시각을 건수 옆에 적고, 읽지 못하면 다른 목록처럼 오류 화면이 뜬다. 닫힌 문의에는 더 바뀔
   것이 없어 단추가 없다.
 - 조치에 대한 이의는 이 화면에서 끝낼 수 없다. 해결·닫기 자리에 이의 화면(§17)으로 가는 안내를 두고, 회원에게 더 묻는 답변만 보낸다. 이의 문의의 회원 답 기다림 안내에는 저절로 닫힌다는 말이 없다(`SC-R2`).
 - 닫기는 되돌릴 수 없어 확인 창을 지난다(답변을 보내고 닫기, 답변 없이 닫기). 쓰던 답변이 있으면 답변 없는 해결·닫기가 닫히고, 다른 화면으로
@@ -394,5 +394,5 @@ pnpm backoffice-web:e2e:prepared
 - 이의 하나: 열 때마다 열람이 감사에 남는다. 그래서 결정 뒤에 다시 읽지 않고 응답으로 그린다. 주고받은 글, 이의를 신청한 조치, 결정을 한 화면에 둔다. 글 목록은 문의 화면, 조치 고르기는 제재 이력과 같은 부품이다.
 - 결정: 조치가 그대로면 유지·철회·변경(가린 글과 바꾼 닉네임은 유지·철회) 가운데 고르고, 먼저 취소했거나 바꾼 조치면 그 결과로 끝내기만 한다. 회원에게 보낼 답변은 늘 필수다. 결정하면 이의가 닫혀 글을 더할 수 없으므로 어느 결정이든 확인 창을
   지난다. 제재의 철회와 변경은 passkey 재인증도 지나고, 가린 글과 바꾼 닉네임의 철회는 지나지 않는다. 닉네임을 바꾼 조치를 철회하면 닉네임이 돌아왔는지 결과에 적는다.
-- 다른 처리와 겹침: 그사이 회원이 글을 썼거나 다른 운영자가 처리했으면 API가 거절한다. 화면은 저절로 다시 읽지 않고 `이의 다시 읽기`를 눌렀을 때만 읽으며, 쓰던 답변은 남긴다(`unsent-reply.ts`). 제목 옆 새로고침 단추도 같은 읽기이고, 닫힌 이의에는 없다.
+- 다른 처리와 겹침: 그사이 회원이 글을 썼거나 다른 운영자가 처리했으면 API가 거절한다. 화면은 저절로 다시 읽지 않고 `이의 다시 읽기`나 제목 옆 새로고침 단추를 눌렀을 때만 읽는다(BFF `read`, 열람 한 건). 그 자리에서 다시 그려 고른 결과·쓰던 이유와 답변이 남고, 읽지 못하면 화면을 그대로 두고 제목 아래에 적는다. 조치가 바뀌어 고른 결과를 더 할 수 없으면 다시 고르게 한다. 닫힌 이의에는 단추가 없다.
 - 접속이 끝나면 이의 내용을 화면에서 지우고 그 이유를 적는다. 규칙은 회원 하나와 같다(`useRemovedBySessionEnd`, §13).

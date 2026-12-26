@@ -3,7 +3,7 @@ import path from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BffRouteContext } from '@/bff/mutation-route';
-import { appealUpheld } from '@/ui/__stories__/appeal-fixtures';
+import { appealUpheld, suspensionAppeal } from '@/ui/__stories__/appeal-fixtures';
 import {
   nicknameEnforced,
   recheckAnswer,
@@ -671,6 +671,12 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     upstream: `/appeals/${ID}/decision`,
     body: { decision: 'UPHELD', message: '다시 확인했습니다.', expectedStatusChangedAt: NOW },
     upstreamBody: appealUpheld,
+  },
+  'appeals/[ticketId]/read': {
+    access: 'session',
+    upstreamMethod: 'GET',
+    upstream: `/appeals/${ID}`,
+    upstreamBody: suspensionAppeal,
   },
   sanctions: {
     access: 'session',

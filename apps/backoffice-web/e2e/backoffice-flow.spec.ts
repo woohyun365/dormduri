@@ -1444,6 +1444,13 @@ test('the case handling operator writes down an appeal sent by mail and takes th
     'SUPPORT_APPEAL_RESOLVED',
   ]);
   expect(await recordedViews(appeal)).toBe(1);
+  // What the refresh button asks for: one more view.
+  const again = await page.evaluate(
+    async (url) => (await fetch(url, { method: 'POST' })).status,
+    `/api/appeals/${appeal.id}/read`,
+  );
+  expect(again).toBe(200);
+  expect(await recordedViews(appeal)).toBe(2);
 
   await page.getByRole('link', { name: '열린 이의 보기' }).click();
   await expect(page.getByText('열린 이의가 없습니다.')).toBeVisible();
@@ -1877,6 +1884,7 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/accounts/invitations/:id/revoke',
       '/api/appeals',
       '/api/appeals/:id/decision',
+      '/api/appeals/:id/read',
       '/api/audit/reviews',
       '/api/auth/login/passkey',
       '/api/auth/login/password',
