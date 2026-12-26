@@ -64,9 +64,9 @@ subject는 등록처럼 P2 파일의 범위 diff를 `--out`에 쓰고 새 계획
 evidence를 준 회차는 등록 때 prompt가 이 값을 넘지 않고, 이어 쓴 record가 있는데 evidence를 주지 않으면 그 보장 밖이라고 출력에
 적습니다. 요청의 입력 경고도 `warnings`와 stdout `warnings=`에 냅니다(runner evidence를 보는 `evidence-*` 경고는 뺌). 이 글자 수와 12,000자 한도는 native task 표지가 없는 prompt 기준입니다. 등록이 prompt 끝에 빈 줄과 표지 줄
 `KNU_NATIVE_TASK:<id>:<digest>`(합쳐 126자)를 붙입니다. 사전 검사는 기록 수를 가장 긴 폭으로 세므로 `invocationFile`의 `prompt`는
-사전 검사의 글자 수보다 118~126자 깁니다. RED record가 없는 회차는 사전 검사가 늘 세는 RED 안내 줄이 등록 prompt에 없어 두 값이 거의
-같습니다. Runner 파일은 reviewer read path에 들어가고 prompt 기록이 digest를 결속하므로, 등록 뒤 파일이 바뀌면 `review-runner-file-changed`로 정산을
-거부합니다. Runner 파일 줄이 없는 이전 형식 prompt는 template의 기록과 대조합니다. Reviewer spec은 유일한 reviewer 조합(`knu_reviewer`·`complex-critical`)과
+사전 검사의 글자 수보다 118~126자 깁니다. 이어 쓴 record가 있으면 사전 검사가 그 줄의 번호를 네 자리로 세어 차이가 줄마다 2~3자
+줄고, RED record가 없으면 사전 검사가 늘 세는 RED 안내 줄이 등록 prompt에 없어 두 값이 거의 같습니다. Runner 파일은 reviewer read
+path에 들어가고 prompt 기록이 digest를 결속하므로, 등록 뒤 파일이 바뀌면 `review-runner-file-changed`로 정산을 거부합니다. Runner 파일 줄이 없는 이전 형식 prompt는 template의 기록과 대조합니다. Reviewer spec은 유일한 reviewer 조합(`knu_reviewer`·`complex-critical`)과
 review 필수 facts를 `--basis` 출처로 채운 초안이며, Lead가 확인한 뒤 `prepare`에 넘깁니다. 역할은
 `selectReviewerRole({ planGrade, round, riskTrigger })`가 정합니다. 지금은 모든 입력에 `knu_reviewer`와 이유(입력 값)를 내고 출력
 `reviewerRole`과 prompt 기록에 남깁니다. `--parent-subject`는 등록할 세션을
