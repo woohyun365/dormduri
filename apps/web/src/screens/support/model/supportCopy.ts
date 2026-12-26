@@ -153,6 +153,10 @@ export const inquiryDetailCopy = {
     measure: loadCopy('이의 신청한 조치를'),
     report: loadCopy('이의 신청한 신고 결과를'),
   },
+  // For a screen reader, when the operators did something with the inquiry while it is open.
+  answered: '새 답변이 왔어요.',
+  showAnswer: '새 답변 보기',
+  ended: { RESOLVED: '문의가 답변 완료로 바뀌었어요.', CLOSED: '문의가 닫혔어요.' },
   text: '문의 내용',
   answers: '답변',
   sender: { USER: '추가 문의', OPERATOR: '운영팀', SYSTEM: '안내' },
@@ -165,17 +169,17 @@ export const inquiryDetailCopy = {
     action: '새 문의 남기기',
   },
   unsent: {
-    reason: '문의가 닫혀서 보내지 못했어요.',
+    reason: '문의가 닫혀서 보낼 수 없어요.',
     action: '새 문의로 이어 쓰기',
   },
   // A withdrawal request closed the same way: no new inquiry asks for it, only the page the member withdraws on.
   unsentWithdrawal: {
     request: {
-      reason: '문의가 닫혀서 보내지 못했어요. 이 글은 새 탈퇴 요청에 함께 보내지 않아요.',
+      reason: '문의가 닫혀서 보낼 수 없어요. 이 글은 새 탈퇴 요청에 함께 보내지 않아요.',
       action: '탈퇴 다시 요청하기',
     },
     delete: {
-      reason: '문의가 닫혀서 보내지 못했어요. 이제 탈퇴 화면에서 바로 탈퇴할 수 있어요.',
+      reason: '문의가 닫혀서 보낼 수 없어요. 이제 탈퇴 화면에서 바로 탈퇴할 수 있어요.',
       action: '탈퇴 화면으로 가기',
     },
   },
