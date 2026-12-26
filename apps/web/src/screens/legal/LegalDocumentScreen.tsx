@@ -12,7 +12,6 @@ import {
   toLegalComparisonView,
   toLegalDocumentView,
   toLegalPageNotices,
-  toLegalVersionRows,
   type LegalPageNotice,
 } from './model/legalDocumentModel';
 import {
@@ -30,7 +29,7 @@ import { LegalTitle } from './components/LegalTitle';
 import { Notice } from './components/Notice';
 import { TocFolded, TocRail } from './components/Toc';
 import { VersionComparison } from './components/VersionComparison';
-import { VersionHistory } from './components/VersionHistory';
+import { VersionListLink } from './components/VersionListLink';
 import { LegalShellFooter } from './components/shell/LegalShellFooter';
 import { LegalShellHeader } from './components/shell/LegalShellHeader';
 
@@ -44,7 +43,7 @@ export type LegalDocumentScreenProps = {
   source: LegalDocumentSource;
   /**
    * At a version address (`?version=`), its `/comparison` answer; null when it cannot be read. Left out
-   * at the document's own address, whose version list opens the changed articles instead.
+   * at the document's own address, which shows neither the change summary nor the changed articles.
    */
   comparison?: LegalVersionComparison | null;
 };
@@ -93,7 +92,7 @@ function PageNotice({ notice, name }: { notice: LegalPageNotice; name: string })
 
 // The /privacy and /terms page for one version of the document (D-LU10). Order: notices → title and
 // introduction → contents → body → at a version address, the articles changed from the version before →
-// the periods and the other versions. The screen draws what the contract answers and works out no
+// the way to the page of all versions. The screen draws what the contract answers and works out no
 // version itself (G-LU5).
 export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentScreenProps) {
   const kind = page.kind;
@@ -104,7 +103,6 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
   const view = toLegalDocumentView(page.viewing);
   const name = legalDocumentNames[kind];
   const notices = toLegalPageNotices(kind, page);
-  const rows = toLegalVersionRows(kind, page);
   const comparisonView =
     comparison === undefined ? undefined : toLegalComparisonView(comparison, page);
   const hasNotice = notices.length > 0 || source.kind === 'last-success';
@@ -134,6 +132,7 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
             <DocumentIntro
               view={view}
               intro={legalDocumentIntros[kind]}
+              changesShown={comparisonView !== undefined}
               comparisonTargetId={
                 comparisonView?.state === 'table' ? legalComparisonHeadingId : undefined
               }
@@ -150,13 +149,7 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
           <div className="mt-12 lg:col-span-8 lg:row-start-2">
             <DocumentBody blocks={view.blocks} />
             {comparisonView && <VersionComparison view={comparisonView} />}
-            {rows.length > 0 && (
-              <VersionHistory
-                rows={rows}
-                comparisonShown={comparisonView !== undefined}
-                listHref={legalVersionListPaths[kind]}
-              />
-            )}
+            <VersionListLink versions={page.versions} href={legalVersionListPaths[kind]} />
           </div>
         </article>
       </main>

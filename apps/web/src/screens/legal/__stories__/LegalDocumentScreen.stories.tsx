@@ -66,7 +66,7 @@ export const PrivacyOpenedChanges: Story = {
   args: { comparison: privacyComparison },
 };
 
-// The end of a document with six versions: the one in force, the one before it and the way to all of them.
+// The end of a document with six versions: one line to the page of all of them, with how many there are.
 export const PrivacyManyVersions: Story = {
   name: '처리방침 · 판이 여섯 개',
   args: { page: privacyManyVersionsPage() },
@@ -104,7 +104,7 @@ export const TermsViewingScheduled: Story = {
   args: { page: termsScheduledPage, comparison: termsScheduledComparison },
 };
 
-// Where an earlier version's '보기' leads. The terms story assumes the sample version is in force.
+// Where an earlier version's number in the version list leads. The terms story assumes the sample version is in force.
 export const PrivacyViewingPrevious: Story = {
   name: '처리방침 · 이전 판 보기',
   args: { page: privacyPreviousPage, comparison: privacyPreviousComparison },

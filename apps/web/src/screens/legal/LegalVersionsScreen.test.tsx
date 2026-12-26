@@ -4,45 +4,34 @@ import {
   STORY_CHECKED_AT,
   privacyManyVersionsPage,
   privacyPage,
-  privacyWithScheduledPage,
+  termsPage,
 } from './__stories__/storyDocuments';
 import { LegalDocumentScreen, LegalVersionsScreen } from './index';
 import { legalScreenCopy } from './model/legalScreenCopy';
 
 const published = { kind: 'published' } as const;
-const all = () => screen.queryByRole('link', { name: /전체 목록 보기/ });
-const lines = () =>
-  within(screen.getByRole('region', { name: legalScreenCopy.versionsTitle }))
-    .getAllByRole('listitem')
-    .map((line) => line.textContent);
+const endOfDocument = () => screen.getByRole('link', { name: /^판 목록/ });
 
-// Six versions (LB-R6): the end of the document keeps two to four of them, the page of all versions has the rest.
-describe('the versions at the end of a document', () => {
-  it('shows the version in force and the one before it, and opens all six', () => {
-    render(<LegalDocumentScreen page={privacyManyVersionsPage()} source={published} />);
-    expect(lines()).toEqual([
-      expect.stringMatching(/^지금 적용하는 판2026년 12월 26일부터/),
-      expect.stringMatching(/^이전 판2026년 12월 24일 ~ 2026년 12월 25일/),
-    ]);
-    expect(all()).toHaveAttribute('href', '/privacy/versions');
-    expect(all()).toHaveTextContent('6개');
-  });
-
-  it('on an earlier version keeps the one in force and that version, each with the one before it', () => {
-    render(<LegalDocumentScreen page={privacyManyVersionsPage('2026-12-14')} source={published} />);
-    expect(lines()).toEqual([
-      expect.stringMatching(/^지금 적용하는 판2026년 12월 26일부터/),
-      expect.stringMatching(/^이전 판2026년 12월 24일/),
-      expect.stringMatching(/^이전 판2026년 12월 14일.*지금 보는 판/),
-      expect.stringMatching(/^이전 판2026년 11월 20일/),
-    ]);
-  });
-
-  it('puts an announced version on top and has no way to a list that would show nothing more', () => {
-    render(<LegalDocumentScreen page={privacyWithScheduledPage} source={published} />);
-    expect(lines()).toHaveLength(3);
-    expect(lines()[0]).toMatch(/^시행 예정 판/);
-    expect(all()).toBeNull();
+// The one line at the document's end (LB-R6): it is there however few the versions are.
+describe('the way to all versions at the end of a document', () => {
+  it.each([
+    [
+      'the version in force',
+      privacyManyVersionsPage(),
+      '/privacy/versions',
+      '지금 6판 · 이전 판 5개',
+    ],
+    [
+      'an earlier version',
+      privacyManyVersionsPage('2026-12-14'),
+      '/privacy/versions',
+      '지금 6판 · 이전 판 5개',
+    ],
+    ['the only version', termsPage, '/terms/versions', '지금 1판'],
+  ])('says how many there are on %s', (_what, page, href, counts) => {
+    render(<LegalDocumentScreen page={page} source={published} />);
+    expect(endOfDocument()).toHaveAttribute('href', href);
+    expect(endOfDocument()).toHaveAccessibleName(`판 목록 ${counts}`);
   });
 });
 

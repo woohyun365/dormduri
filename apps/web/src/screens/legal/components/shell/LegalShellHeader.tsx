@@ -9,7 +9,9 @@ const documentOrder = [
 ] as const satisfies PublicLegalDocumentKind[];
 
 // Shell B (legal only): logo home and the switch between the two documents; the way back stands before the
-// title (LegalTitle). No sign-up call on a document page. The privacy policy link is bolder than the terms link (G-LU11). It sticks from lg;
+// title (LegalTitle). No sign-up call on a document page. The privacy policy link is bolder than the terms link (G-LU11), so
+// weight cannot tell the current document: it has the dark words and a thin line under them, the other one muted words
+// (Owner 2026-12-26). It sticks from lg;
 // below lg it scrolls away so the document gets the small screen. The page order is the order seen at
 // every width, so the keyboard follows it (WCAG 2.4.3): from sm one row; below sm the logo has its own
 // row and the documents follow it.
@@ -47,11 +49,15 @@ export function LegalShellHeader({
                 href={legalDocumentPaths[kind]}
                 replace
                 aria-current={isCurrent ? marks : undefined}
-                className={`inline-flex min-h-target-primary items-center rounded-control px-3 text-body-sm underline-offset-4 hover:underline focus-visible:focus-ring ${
+                className={`inline-flex min-h-target-primary items-center rounded-control px-3 text-body-sm hover:text-fg-neutral focus-visible:focus-ring ${
                   kind === 'PRIVACY_POLICY' ? 'font-bold' : 'font-medium'
-                } ${isCurrent ? 'bg-brand-weak text-fg-brand' : ''}`}
+                } ${isCurrent ? 'text-fg-neutral' : 'text-fg-muted'}`}
               >
-                {legalDocumentNames[kind]}
+                <span
+                  className={`border-b py-1 ${isCurrent ? 'border-fg-neutral' : 'border-transparent'}`}
+                >
+                  {legalDocumentNames[kind]}
+                </span>
               </Link>
             );
           })}

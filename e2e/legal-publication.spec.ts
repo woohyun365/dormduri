@@ -129,10 +129,7 @@ test.describe.serial('Legal publication from the backoffice to the user Web', ()
     const user = await browser.newContext({ baseURL: USER_WEB_URL });
     const reader = await user.newPage();
     await reader.goto('/privacy');
-    const versions = reader.getByRole('region', { name: legalScreenCopy.versionsTitle });
-    const scheduled = versions.getByRole('link', {
-      name: new RegExp(`^${labels.scheduled} .+부터 ${legalScreenCopy.viewVersionLabel}$`, 'u'),
-    });
+    const scheduled = reader.getByRole('link', { name: legalScreenCopy.scheduledLinkLabel });
     await expect(scheduled).toHaveAttribute('href', /^\/privacy\?version=\d{4}-\d{2}-\d{2}$/u);
     await reader.goto((await scheduled.getAttribute('href'))!);
     await expect(

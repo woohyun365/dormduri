@@ -108,8 +108,7 @@ export const privacyComparison = required(
   'privacy policy comparison',
 );
 
-// Six versions, the dates a sample: the one in force shows only the version before it at its end, and the page of all
-// versions lists the rest.
+// Six versions, the dates a sample: the document's end says how many there are, and the page of all versions lists them.
 const manyVersionKeys = [
   '2026-12-26',
   '2026-12-24',

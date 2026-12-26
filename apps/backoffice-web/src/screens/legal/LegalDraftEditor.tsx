@@ -410,7 +410,7 @@ export function LegalDraftEditor({
             <TextAreaField
               id="legal-draft-change-summary"
               label="변경 요약"
-              hint="공개 문서 화면의 그 판 머리에 그대로 보입니다. 무엇이 왜 바뀌는지 적고, 주요 변경은 '주요 변경:' 뒤에 짧은 문장으로 하나씩 적습니다."
+              hint="공개 화면에서는 그 판 주소(판 목록의 '변경 내용 보기'와 새 판 공지가 여는 화면)의 머리에 그대로 보입니다. 무엇이 왜 바뀌는지 적고, 주요 변경은 '주요 변경:' 뒤에 짧은 문장으로 하나씩 적습니다."
               value={content.changeSummary}
               rows={3}
               maxLength={8000}

@@ -47,9 +47,9 @@ export default async function PrivacyPage({
     return <LegalUnavailableScreen kind={kind} />;
   }
 
-  // Only a version address shows the articles that version changed; the document's own address links there from its
-  // version list (legal-basis LB-R10). A page from the kept copy means the API did not answer: the comparison comes
-  // from the kept copy too, so the first response waits for the API at most once, not twice.
+  // Only a version address shows what that version changed; the page of all versions leads there (legal-basis LB-R10).
+  // A page from the kept copy means the API did not answer: the comparison comes from the kept copy too, so the first
+  // response waits for the API at most once, not twice.
   const comparison =
     version === undefined
       ? undefined

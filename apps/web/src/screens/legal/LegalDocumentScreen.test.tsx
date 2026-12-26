@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -144,6 +144,7 @@ function readsAs(container: HTMLElement, label: string, value: string): boolean 
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -435,55 +436,39 @@ describe('legal document screen', () => {
     }
   });
 
-  it('lists the periods of application and links the other versions (G-LU5)', () => {
+  // The periods and the other versions are on the page of all versions (LegalVersionsScreen.test.tsx).
+  it('ends with one way to all versions, which says how many there are (LB-R6)', () => {
     renderScreen({ page: privacyWithScheduledPage });
-    const list = screen.getByRole('region', { name: legalScreenCopy.versionsTitle });
-    const rows = within(list).getAllByRole('listitem');
-    const scheduledKey = privacyScheduledPage.viewing.versionKey;
-    const labels = legalScreenCopy.versionStatusLabel;
-
-    expect(rows).toHaveLength(3);
-    expect(rows[1]).toHaveTextContent(labels.current);
-    expect(rows[1]).toHaveTextContent(legalScreenCopy.viewingVersionLabel);
-    expect(within(rows[1] as HTMLElement).queryByRole('link')).toBeNull();
-    expect(
-      within(list).getByRole('link', {
-        name: `${labels.scheduled} ${formatLegalDate(scheduledKey)}부터 ${legalScreenCopy.viewVersionLabel}`,
-      }),
-    ).toHaveAttribute('href', `/privacy?version=${scheduledKey}`);
-    expect(
-      within(list).getByRole('link', {
-        name: `${labels.previous} 2026년 6월 22일 ~ 2026년 11월 19일 ${legalScreenCopy.viewVersionLabel}`,
-      }),
-    ).toHaveAttribute('href', '/privacy?version=2026-06-22');
-    // What the scheduled version changes opens from its line; the first version changed nothing, and the
-    // version on screen shows its changes on this page.
-    const changes = within(list).getAllByRole('link', {
-      name: new RegExp(`${legalScreenCopy.comparisonLinkLabel}$`, 'u'),
+    const versions = screen.getByRole('link', {
+      name: new RegExp(`^${legalScreenCopy.versionListTitle}`, 'u'),
     });
-    expect(changes.map((link) => link.getAttribute('href'))).toEqual([
-      `/privacy?version=${scheduledKey}#legal-comparison`,
-    ]);
+    expect(versions).toHaveAttribute('href', '/privacy/versions');
+    // The announced version is not counted: the notice on top tells of it.
+    expect(versions).toHaveTextContent(legalScreenCopy.versionCounts(2, 1));
+    const links = within(screen.getByRole('main')).getAllByRole('link');
+    expect(links.at(-1)).toBe(versions);
+    expect(links.map((link) => link.getAttribute('href'))).not.toContain(
+      '/privacy?version=2026-06-22',
+    );
   });
 
-  it('leaves the changed articles of the version in force to the version list at the document address (LB-R10)', () => {
-    const { changeSummary, appliesFrom } = privacyPage.viewing;
-    const [change] = toLegalChangeSummaryView(changeSummary ?? '').majorChanges;
-    renderScreen({ comparison: undefined });
+  it('shows nothing of what the version in force changed at the document address, and leads to the version list (LB-R10)', () => {
+    const { changeSummary } = privacyPage.viewing;
+    const { summary, majorChanges } = toLegalChangeSummaryView(changeSummary ?? '');
+    const { container } = renderScreen({ comparison: undefined });
 
-    expect(screen.getByText(change ?? '')).toBeInTheDocument();
+    expect(majorChanges.length).toBeGreaterThan(0);
+    for (const text of [summary, ...majorChanges]) {
+      if (text) expect(container).not.toHaveTextContent(text);
+    }
+    expect(screen.queryByRole('list', { name: MAJOR_CHANGE_LABEL })).toBeNull();
     expect(screen.queryByRole('region', { name: legalScreenCopy.comparisonTitle })).toBeNull();
-    const links = screen.getAllByRole('link', {
-      name: new RegExp(legalScreenCopy.comparisonLinkLabel, 'u'),
-    });
-    expect(links).toHaveLength(1);
-    expect(screen.getByRole('region', { name: legalScreenCopy.versionsTitle })).toContainElement(
-      links[0] as HTMLElement,
-    );
-    expect(links[0]).toHaveAccessibleName(
-      `${legalScreenCopy.versionStatusLabel.current} ${formatLegalDate(appliesFrom)}부터 ${legalScreenCopy.comparisonLinkLabel}`,
-    );
-    expect(links[0]).toHaveAttribute('href', `/privacy?version=${appliesFrom}#legal-comparison`);
+    expect(
+      screen.queryByRole('link', { name: new RegExp(legalScreenCopy.comparisonLinkLabel, 'u') }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('link', { name: new RegExp(`^${legalScreenCopy.versionListTitle}`, 'u') }),
+    ).toHaveAttribute('href', '/privacy/versions');
   });
 
   it('announces a scheduled version only on the version in force and says which version is in force on another one (G-LU5)', () => {
@@ -625,6 +610,31 @@ describe('legal document screen', () => {
     await waitFor(() =>
       expect(screen.getByText(legalScreenCopy.copyLinkUnavailable)).toBeInTheDocument(),
     );
+  });
+
+  it('says for two seconds that the address was copied, from the last press', async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    renderScreen();
+    const button = screen.getByRole('button', { name: legalScreenCopy.copyLinkLabel });
+    const press = () => act(async () => fireEvent.click(button));
+    const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+    await press();
+    pass(1_500);
+    await press();
+    pass(1_500);
+    expect(screen.getByText(legalScreenCopy.copyLinkDone)).toBeInTheDocument();
+    expect(button).toHaveAccessibleName(legalScreenCopy.copyLinkLabel);
+    pass(500);
+    expect(screen.queryByText(legalScreenCopy.copyLinkDone)).toBeNull();
+
+    // What to do instead stays until the next press.
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    await press();
+    pass(5_000);
+    expect(screen.getByText(legalScreenCopy.copyLinkUnavailable)).toBeInTheDocument();
   });
 
   it('shows the last-confirmed notice with its check time only for a last-confirmed copy (G-LU7)', () => {

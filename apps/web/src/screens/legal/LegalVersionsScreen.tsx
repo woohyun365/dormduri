@@ -17,8 +17,8 @@ import { legalDocumentNames, legalScreenCopy } from './model/legalScreenCopy';
 const documentTrail = (kind: PublicLegalDocumentKind) =>
   [{ href: legalDocumentPaths[kind], label: legalDocumentNames[kind] }] as const;
 
-// The /privacy/versions and /terms/versions page: every version of the document with its period, which the document's
-// end shows only in part (LB-R6, Owner 2026-12-26). The title starts where the document's own title does.
+// The /privacy/versions and /terms/versions page: every version of the document with its period and what it
+// changed; the document's end leads here (LB-R6, LB-R10, Owner 2026-12-26). The title starts where the document's own title does.
 export function LegalVersionsScreen({
   page,
   source,

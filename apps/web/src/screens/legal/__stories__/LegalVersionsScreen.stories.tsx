@@ -18,7 +18,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '/privacy/versions·/terms/versions 판 목록. 문서 끝의 전체 목록 보기가 엽니다. 판 번호는 그 판의 문서를, 변경 내용 보기는 앞 판과 견준 표를 엽니다.',
+          '/privacy/versions·/terms/versions 판 목록. 문서 끝의 판 목록 줄이 엽니다. 판 번호는 그 판의 문서를, 변경 내용 보기는 앞 판과 견준 표를 엽니다.',
       },
       story: { inline: false, height: '640px' },
     },
