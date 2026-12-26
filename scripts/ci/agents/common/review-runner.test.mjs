@@ -801,15 +801,19 @@ const running = (pid) => {
 };
 // OSS-RL P13 R13-6: under load a process can end and wait a while for its parent to take its exit; it runs no more.
 test('a process that ended and was not taken by its parent does not count as running (OSS-RL P13 R13-6)', async (t) => {
-  // The shell starts a child and turns into a program that never takes its exit.
-  const parent = spawn('sh', ['-c', 'sleep 0 & echo $!; exec sleep 60'], {
-    stdio: ['ignore', 'pipe', 'ignore'],
+  // The shell starts a child and turns into a program that never takes its exit. The child reads until the test closes its
+  // input, so that it does not end before: a shell would take its exit.
+  const parent = spawn('sh', ['-c', 'exec 3<&0; cat <&3 & echo $!; exec sleep 60 3<&-'], {
+    stdio: ['pipe', 'pipe', 'ignore'],
   });
   t.after(() => parent.kill('SIGKILL'));
   const pid = Number(String((await once(parent.stdout, 'data'))[0]));
-  const state = () =>
-    spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim();
-  await until(() => state().startsWith('Z'));
+  const ps = (field, of) =>
+    spawnSync('ps', ['-o', `${field}=`, '-p', String(of)], { encoding: 'utf8' }).stdout.trim();
+  await until(() => /(?:^|\/)sleep$/u.test(ps('comm', parent.pid)));
+  assert.equal(running(pid), true, 'R13-6: a child that waits');
+  parent.stdin.end();
+  await until(() => ps('stat', pid).startsWith('Z'));
   assert.equal(running(pid), false, 'R13-6: ended, not taken');
   assert.equal(running(parent.pid), true, 'R13-6: a process that runs');
 });
