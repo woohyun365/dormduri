@@ -44,9 +44,6 @@ function ListStates() {
         <ListPane title="공지" href="#all" list={{ status: 'loading' }}>
           {() => null}
         </ListPane>
-        <ListPane title="공지" href="#all" list={{ status: 'slow' }}>
-          {() => null}
-        </ListPane>
         <ListPane title="공지" href="#all" list={{ status: 'unavailable' }}>
           {() => null}
         </ListPane>

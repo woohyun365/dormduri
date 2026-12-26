@@ -367,17 +367,36 @@
 
 /* What a page still reads from the service (screens/ui/feedback/Skeleton.tsx, fe.ds.loading-skeleton): a bar for one line
    of the text around it, a spot for a round mark. Both turn visible 0.3 seconds after they are put on the page, so a
-   quick read shows neither; the wait is not a motion, so reduced motion keeps it. Nothing in them moves. */
+   quick read shows neither; the wait is not a motion, so reduced motion keeps it. From then on they all glow together,
+   as strong again and back every two seconds (Owner 2026-12-26): it tells that the read still runs, so it goes on until
+   the read ends, and reduced motion leaves it out. Their colour is mixed for the top of the glow and they rest at half
+   of it. hooks/skeletonRest.ts reads the first animation, so `skeleton-in` stays first. */
 @keyframes skeleton-in {
   from {
     opacity: 0;
   }
 }
 
+@keyframes skeleton-glow {
+  50% {
+    opacity: 1;
+  }
+}
+
+[data-skeleton] {
+  opacity: 0.5;
+  animation: skeleton-in var(--duration-fade) var(--ease-standard) 300ms both;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation:
+      skeleton-in var(--duration-fade) var(--ease-standard) 300ms both,
+      skeleton-glow 2s ease-in-out calc(300ms + var(--duration-fade)) infinite;
+  }
+}
+
 @utility skeleton-spot {
   display: block;
-  background-color: color-mix(in oklab, var(--color-fg-neutral) 11%, transparent);
-  animation: skeleton-in var(--duration-fade) var(--ease-standard) 300ms both;
+  background-color: color-mix(in oklab, var(--color-fg-neutral) 22%, transparent);
 }
 
 @utility skeleton-bar {
@@ -385,7 +404,6 @@
   display: flex;
   max-width: 100%;
   height: 1lh;
-  animation: skeleton-in var(--duration-fade) var(--ease-standard) 300ms both;
 
   /* Not a margin around the bar: two bars under each other would share it and stand lower than the lines they keep. */
   &::before {
@@ -393,20 +411,18 @@
     position: absolute;
     inset: 0.17lh 0;
     border-radius: var(--radius-control);
-    background-color: color-mix(in oklab, var(--color-fg-neutral) 11%, transparent);
+    background-color: color-mix(in oklab, var(--color-fg-neutral) 22%, transparent);
   }
 }
 
 /* The same bar as wide as the words that come, on every line they take. The words are only measured, never on the page. */
 @utility skeleton-words {
-  animation: skeleton-in var(--duration-fade) var(--ease-standard) 300ms both;
-
   &::before {
     content: attr(data-words);
     color: transparent;
     background-image: linear-gradient(
-      color-mix(in oklab, var(--color-fg-neutral) 11%, transparent),
-      color-mix(in oklab, var(--color-fg-neutral) 11%, transparent)
+      color-mix(in oklab, var(--color-fg-neutral) 22%, transparent),
+      color-mix(in oklab, var(--color-fg-neutral) 22%, transparent)
     );
     background-position: 0 50%;
     background-repeat: no-repeat;

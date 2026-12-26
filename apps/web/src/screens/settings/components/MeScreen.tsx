@@ -15,7 +15,7 @@ import type { AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
 import { activityCopy } from '@/screens/ui/model/activityCopy';
-import { isReading, type LoadState } from '@/screens/ui/model/loadState';
+import type { LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks, serviceRoute } from '@/screens/ui/nav';
 import { meSections, openMeRows, type MeRowKey } from '../model/meRows';
 import { meCopy } from '../model/settingsCopy';
@@ -57,7 +57,7 @@ export function MeScreen({
   onRetry?: () => void;
   palette?: AuthPalette;
 }) {
-  const first = useFirstReading(isReading(me.status));
+  const first = useFirstReading(me.status === 'loading');
   return (
     <ServicePage
       layout="single"

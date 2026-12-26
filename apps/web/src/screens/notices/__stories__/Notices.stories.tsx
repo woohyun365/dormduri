@@ -58,9 +58,8 @@ export const Empty: Story = {
 export const Loading: Story = { name: '불러오는 중', args: { notices: { status: 'loading' } } };
 export const Changing: Story = {
   name: '종류를 바꾸는 중(앞 목록을 둠)',
-  args: { severity: 'CRITICAL', listed: null, changing: 'loading' },
+  args: { severity: 'CRITICAL', listed: null, changing: true },
 };
-export const Slow: Story = { name: '느린 연결', args: { notices: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '못 불러옴',
   args: { notices: { status: 'unavailable' } },

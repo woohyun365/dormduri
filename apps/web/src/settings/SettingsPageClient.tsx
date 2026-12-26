@@ -12,7 +12,6 @@ import {
   toSettingsAccount,
   type LogoutState,
 } from '@/screens/settings';
-import { isReading } from '@/screens/ui/model/loadState';
 import { readAs, usePageRead } from '@/hooks/usePageRead';
 import { useMember } from './hooks/useMember';
 import { GatedPage } from '@/components/GatedPage';
@@ -54,7 +53,7 @@ export default function SettingsPageClient() {
             values,
             recovery.status === 'ready'
               ? recovery.value
-              : isReading(recovery.status)
+              : recovery.status === 'loading'
                 ? recovery.status
                 : undefined,
           ),

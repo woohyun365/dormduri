@@ -20,6 +20,8 @@ section 글자는 스크롤로 들어올 때 투명한 흐림에서 또렷해지
 - `float-bob` 2s 두 번: 5초 안에 끝나는 짧은 떠다님, 항목 방울 사이 25ms 간격(방울 24개라 `stagger`면 2초 가까이 걸림)
 - `skeleton-bar`·`skeleton-words`·`skeleton-spot`·`dim-late`의 기다림 300ms: 움직임의 길이가 아니라 빨리 끝난 읽기를 보이지 않게 하는 시간이라 motion
   줄이기에서도 그대로 둡니다(`fe.ds.loading-skeleton`)
+- 스켈레톤의 밝아짐 2s 반복(`skeleton-glow`): 읽는 동안만 도는 진행 표시라 멈춤 버튼을 두지 않습니다(WCAG 2.2.2의 필수 예외). 2초에 한 번이라
+  깜빡임 한도(1초에 세 번) 안이고, motion 줄이기에서는 돌지 않습니다
 - `line-mask` linear: 제목 줄이 올라오는 동안만 자르는 상자라 속도 곡선이 없음
 - 첫 화면 질문 상자 타이핑(글자 80ms, 지우기 35ms, 멈춤 1800ms): script timer라 CSS 변수를 읽지 않음. motion 줄이기에서는 넘기지
   않습니다
@@ -38,8 +40,8 @@ section 글자는 스크롤로 들어올 때 투명한 흐림에서 또렷해지
 - `stack-swap`, `stack-dim`: 겹친 두 창이 앞뒤를 바꿈, 뒤 창을 어둡게
 - `lift-on-hover`: 가입 버튼이 pointer·focus에 앞으로 나옴
 - `ghost-blink`, `ghost-word`: 지운 낱말(운·후회·스트레스)이 한 번 깜빡이고 흐려짐
-- `skeleton-bar`, `skeleton-words`, `skeleton-spot`, `dim-late`: 비운 상자의 막대와 점이 0.3초 뒤에 나타남(`fade`), 바꾸는 동안 앞
-  목록이 옅어짐
+- `skeleton-bar`, `skeleton-words`, `skeleton-spot`, `dim-late`: 비운 상자의 막대와 점이 0.3초 뒤에 나타나(`fade`) 2초마다
+  함께 밝아졌다 돌아옴, 바꾸는 동안 앞 목록이 옅어짐
 - 읽은 내용으로 바뀜: 본문(`main`)과 옆 목록(`fades-beside`)이 `fade` 동안 옅어지며 바뀜(View Transition). 머리는 그동안에도 누를
   수 있음. motion 줄이기나 지원하지 않는 browser에서는 바로 바뀜
 - `fold`, `fold-mark`: 자주 묻는 질문이 열리고 닫히며 '+'가 함께 돎(`fold`). 내용 크기로 움직이지 못하는 browser에서는 바로 열림

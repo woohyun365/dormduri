@@ -63,6 +63,7 @@ export const signupConsentCopy = {
   privacyOpen: '보기',
   incomplete: '필수 확인·동의 항목을 모두 선택해 주세요.',
   loading: { title: '필수 내용을 불러오고 있어요.' },
+  slow: '필수 내용을 불러오는 데 시간이 걸리고 있어요.',
   loaded: '필수 내용을 불러왔어요.',
   loadFailed: {
     title: '필수 문서를 불러오지 못해 지금은 가입할 수 없어요',

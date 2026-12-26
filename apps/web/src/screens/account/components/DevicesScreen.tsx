@@ -82,7 +82,7 @@ export function DevicesScreen({
       <FormColumn titleRef={titleRef} title={copy.title} description={copy.description}>
         <LoadAnnouncement
           status={list.status}
-          words={{ loading: copy.loading.title, done: copy.loaded }}
+          words={{ loading: copy.loading.title, slow: copy.slow, done: copy.loaded }}
         />
         {list.status === 'ready' ? (
           <div className={formStack}>

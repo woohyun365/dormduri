@@ -12,7 +12,7 @@ import { LoadStatus, StatusBadge, WordsBar, type BadgeTone } from '@/screens/ui/
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
-import { isReading, type LoadState } from '@/screens/ui/model/loadState';
+import type { LoadState } from '@/screens/ui/model/loadState';
 import { appealPath, measurePath, servicePaths } from '@/screens/ui/model/servicePaths';
 import { RestrictedPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiryFormPath } from '@/screens/support';
@@ -57,7 +57,7 @@ export function RestrictedScreen({
       back={false}
       palette={palette}
       title={shown ? words.title : copy.loadingTitle}
-      reading={!shown && isReading(restriction.status)}
+      reading={!shown && restriction.status === 'loading'}
       description={
         shown ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -73,7 +73,7 @@ export function RestrictedScreen({
     >
       {shown ? (
         <p className="text-body-sm break-keep text-fg-muted">{words.detail}</p>
-      ) : isReading(restriction.status) ? (
+      ) : restriction.status === 'loading' ? (
         <div className="text-body-sm">
           <WordsBar of={copy.suspended.detail} />
         </div>

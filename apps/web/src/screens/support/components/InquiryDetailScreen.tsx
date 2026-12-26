@@ -20,7 +20,7 @@ import { useFocusRequest } from '@/screens/ui/form/focus';
 import { PageSection } from '@/screens/ui/frame';
 import { BlankRow, ItemList, ItemRow, ListPane } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import { isReading, type LoadState } from '@/screens/ui/model/loadState';
+import type { LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiryLimits } from '../model/inquiryForm';
@@ -119,7 +119,7 @@ export function InquiryDetailScreen({
   const closed = useRef<HTMLTextAreaElement>(null);
   useFocusRequest(focus, { replyResult, lastMessage, closed });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
-  const first = useFirstReading(isReading(inquiry.status));
+  const first = useFirstReading(inquiry.status === 'loading');
   const title = inquiry.status === 'missing' ? copy.missing.title : (detail?.subject ?? copy.title);
   return (
     <ActivityPage

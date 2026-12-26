@@ -10,7 +10,7 @@ export type RecoveryEmailState =
 export type SettingsAccount = {
   readonly email: string;
   /** Its own read: its phase while it runs, left out after it failed. */
-  readonly recoveryEmail?: RecoveryEmailState | 'loading' | 'slow';
+  readonly recoveryEmail?: RecoveryEmailState | 'loading';
 };
 
 export type SettingsRow = {
@@ -48,7 +48,7 @@ export function monthDay(day: string): string {
 
 function recoveryEmailValue(state: SettingsAccount['recoveryEmail']): string | null | undefined {
   if (!state) return undefined;
-  if (state === 'loading' || state === 'slow') return null;
+  if (state === 'loading') return null;
   return state.kind === 'registered' ? state.address : settingsCopy.values.recoveryNone;
 }
 

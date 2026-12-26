@@ -86,7 +86,6 @@ export const Loading: Story = {
   name: '조치 불러오는 중',
   args: { restriction: { status: 'loading' } },
 };
-export const Slow: Story = { name: '느린 연결', args: { restriction: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '못 불러옴',
   args: { restriction: { status: 'unavailable' } },

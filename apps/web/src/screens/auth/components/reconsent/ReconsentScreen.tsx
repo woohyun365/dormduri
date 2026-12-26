@@ -92,7 +92,7 @@ export function ReconsentScreen({
       >
         <LoadAnnouncement
           status={documents.status}
-          words={{ loading: copy.loading.title, done: copy.loaded }}
+          words={{ loading: copy.loading.title, slow: copy.slow, done: copy.loaded }}
         />
         {/* The ways out stand under the documents, and how many are owed only the read tells: the room of both
             is kept from the start, so neither they nor the card move when the list comes. */}

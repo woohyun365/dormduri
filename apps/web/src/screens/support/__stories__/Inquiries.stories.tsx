@@ -53,7 +53,6 @@ export const Empty: Story = {
   args: { inquiries: { status: 'ready', value: { rows: [], hasMore: false } } },
 };
 export const Loading: Story = { name: '불러오는 중', args: { inquiries: { status: 'loading' } } };
-export const Slow: Story = { name: '느린 연결', args: { inquiries: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '못 불러옴',
   args: { inquiries: { status: 'unavailable' } },

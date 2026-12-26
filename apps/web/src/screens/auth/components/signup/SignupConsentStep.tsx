@@ -80,7 +80,7 @@ export function SignupConsentStep({
     >
       <LoadAnnouncement
         status={documents.status}
-        words={{ loading: copy.loading.title, done: copy.loaded }}
+        words={{ loading: copy.loading.title, slow: copy.slow, done: copy.loaded }}
       />
       {stale && documents.status !== 'unavailable' ? (
         <Callout tone="caution" role="alert" title={copy.stale.title} detail={copy.stale.detail} />

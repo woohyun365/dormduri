@@ -10,7 +10,7 @@ import { useFocusRequest } from '@/screens/ui/form/focus';
 import { ServicePage } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { pickerCopy } from '@/screens/ui/model/formCopy';
-import { isReading, type LoadState } from '@/screens/ui/model/loadState';
+import type { LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 import { QuestionDialog } from '@/screens/ui/overlay';
 import type { AcademicEditBlock } from '../model/profileRows';
@@ -102,7 +102,7 @@ export function CorrectionScreen({
     >
       {member.status === 'ready' ? (
         <AuthValue label={copy.current} value={member.value.current} />
-      ) : isReading(member.status) ? (
+      ) : member.status === 'loading' ? (
         <ValueSkeleton label={copy.current} />
       ) : null}
       <LoadStatus status={member.status} copy={profileCopy.load} onRetry={onRetry}>

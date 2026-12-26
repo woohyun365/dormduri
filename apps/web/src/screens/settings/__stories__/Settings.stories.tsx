@@ -59,7 +59,6 @@ export const RecoveryEmailUnread: Story = {
   args: { account: { status: 'ready', value: { email: account.email } } },
 };
 export const Loading: Story = { name: '불러오는 중', args: { account: { status: 'loading' } } };
-export const Slow: Story = { name: '오래 걸림', args: { account: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '불러오지 못함',
   args: { account: { status: 'unavailable' } },

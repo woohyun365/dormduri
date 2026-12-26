@@ -43,7 +43,6 @@ export const Usual: Story = {
   args: { faqs: { status: 'ready', value: usualFaqs } },
 };
 export const Loading: Story = { name: '불러오는 중', args: { faqs: { status: 'loading' } } };
-export const Slow: Story = { name: '느린 연결', args: { faqs: { status: 'slow' } } };
 export const Unavailable: Story = { name: '못 불러옴', args: { faqs: { status: 'unavailable' } } };
 export const QuestionAddress: Story = { name: '질문 주소로 열림', args: { openId: 'f4' } };
 export const QuestionGone: Story = { name: '없는 질문 주소', args: { openId: 'f9' } };

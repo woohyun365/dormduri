@@ -2,22 +2,23 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { primaryButton } from '../controls/buttons';
-import { Callout, FormMessage } from '../form';
+import { FormMessage } from '../form';
 import { useFocusPageTitle } from '../frame/pageTitle';
 import type { LoadCopy } from '../model/loadCopy';
-import { isReading, type LoadState } from '../model/loadState';
+import type { LoadState } from '../model/loadState';
 
-/** The wait before a read is told about: the delay of the `skeleton-bar` utility (styles/tokens/utilities.css). */
+/** The wait before a read is told about: the delay of a skeleton (styles/tokens/utilities.css). */
 const QUIET_MS = 300;
+
+/** How long a read runs before a screen reader hears that it takes long. */
+const SLOW_MS = 5_000;
 
 /** A read's phase, or `missing`: it ended and there is nothing to show (a record that is gone). */
 type Phase = LoadState<unknown>['status'] | 'missing';
 
-/** Another value is read while the one before stays on the page, and since when: just now, or for long. */
-export type Changing = false | 'loading' | 'slow';
-
 type Words = {
   readonly loading: string;
+  readonly slow: string;
   readonly done: string;
   /** Said at the end of a read that found nothing, unless what the page shows then says so itself. */
   readonly missing?: string;
@@ -25,26 +26,30 @@ type Words = {
   readonly failed?: string;
 };
 
-// What a screen reader hears of a read that takes a while: that it runs, and then that it is done. A quick one is not
-// told about, as nothing shows of it either. The line is on the page before its words come, which is what makes a live
-// region speak.
+// What a screen reader hears of a read that takes a while: that it runs, that it runs long, and then that it is done. A
+// quick one is not told about, as nothing shows of it either. The line is on the page before its words come, which is what
+// makes a live region speak. Nothing on the page says that a read runs long: its bars glow all the while (Owner 2026-12-26).
 export function LoadAnnouncement({
   status,
   changing = false,
   words,
 }: {
   status: Phase;
-  changing?: Changing;
+  changing?: boolean;
   words: Words;
 }) {
-  const waiting = changing !== false || isReading(status);
+  const waiting = changing || status === 'loading';
   const [told, setTold] = useState<keyof Words | null>(null);
   useEffect(() => {
     if (!waiting) return;
-    const timer = setTimeout(() => setTold('loading'), QUIET_MS);
-    return () => clearTimeout(timer);
+    const quiet = setTimeout(() => setTold('loading'), QUIET_MS);
+    const slow = setTimeout(() => setTold('slow'), SLOW_MS);
+    return () => {
+      clearTimeout(quiet);
+      clearTimeout(slow);
+    };
   }, [waiting]);
-  if (!waiting && told === 'loading')
+  if (!waiting && (told === 'loading' || told === 'slow'))
     setTold(
       status === 'ready'
         ? 'done'
@@ -63,14 +68,13 @@ export function LoadAnnouncement({
 }
 
 // A read of the page, before what it reads. While it runs its skeleton (`children`) keeps the place; a page that only
-// lacks values has none and leaves bars where they go. One that runs long says so in a box over it that takes no
-// room, so nothing moves. A failure says so with the way to read again: the retry button goes away while the read
-// runs, so the keyboard goes to the page's title. Keep it in its place when the read is done, with what was read after
-// it: the screen reader's line that says so is spoken only from an element that was there while the read ran.
+// lacks values has none and leaves bars where they go. A failure says so with the way to read again: the retry button goes
+// away while the read runs, so the keyboard goes to the page's title. Keep it in its place when the read is done, with
+// what was read after it: the screen reader's line that says so is spoken only from an element that was there while the
+// read ran.
 //
 // A read beside the page's own (`side`: the list next to it, the record an appeal is about) is told about the same way,
-// but the page goes on without it: a slow one says so in one line, and its failure is the place's
-// to show, without a way to read again.
+// but the page goes on without it: its failure is the place's to show, without a way to read again.
 export function LoadStatus({
   status,
   changing = false,
@@ -82,7 +86,7 @@ export function LoadStatus({
   children,
 }: {
   status: Phase;
-  changing?: Changing;
+  changing?: boolean;
   copy: LoadCopy;
   /** What a screen reader hears when the read found nothing. */
   missing?: string;
@@ -93,14 +97,6 @@ export function LoadStatus({
   children?: ReactNode;
 }) {
   const focusTitle = useFocusPageTitle();
-  const slow = (
-    <Callout
-      tone="info"
-      role="status"
-      title={copy.slow.title}
-      detail={side ? undefined : copy.slow.detail}
-    />
-  );
   return (
     <>
       {silent ? null : (
@@ -109,6 +105,7 @@ export function LoadStatus({
           changing={changing}
           words={{
             loading: copy.loading.title,
+            slow: copy.slow,
             done: copy.done,
             missing,
             failed: side ? copy.failed.title : undefined,
@@ -131,13 +128,8 @@ export function LoadStatus({
             </button>
           </div>
         </div>
-      ) : isReading(status) && children ? (
-        <div className="relative">
-          {children}
-          {status === 'slow' ? <div className="absolute inset-x-0 top-0 z-10">{slow}</div> : null}
-        </div>
-      ) : status === 'slow' || changing === 'slow' ? (
-        <div className="fixed inset-x-gutter bottom-gutter z-10 mx-auto max-w-110">{slow}</div>
+      ) : status === 'loading' ? (
+        children
       ) : null}
     </>
   );
