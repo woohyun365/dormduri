@@ -120,16 +120,7 @@ function PartsReading() {
         </Skeleton>
       </PageSection>
       <PageSection title={copy.sent}>
-        <FactsSkeleton
-          labels={[
-            copy.target,
-            copy.reason,
-            copy.detail,
-            copy.attachments,
-            copy.block,
-            copy.season,
-          ]}
-        />
+        <FactsSkeleton labels={[copy.target, copy.reason, copy.detail, copy.block, copy.season]} />
       </PageSection>
     </div>
   );
