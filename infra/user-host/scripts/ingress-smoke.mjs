@@ -114,6 +114,13 @@ export const loginRedirect = (path, keptQuery = '') => ({
 export const INGRESS_SMOKE_CASES = Object.freeze([
   ...['/', '/terms'].map((path) => ({ mode: 'serving', path, expect: web() })),
   { mode: 'serving', path: '/privacy', headers: { Referer: LOG_PROBE_REFERER }, expect: web() },
+  // 법적 문서의 판 목록. 직전 쌍의 ingress는 이 주소에 '찾을 수 없음'을 내므로 stub에서만 본다.
+  ...['/privacy/versions', '/terms/versions'].map((path) => ({
+    mode: 'serving',
+    path,
+    expect: web(),
+    stubOnly: true,
+  })),
   ...[
     '/_next/static/chunks/app.js',
     '/_next/image?url=%2F_next%2Fstatic%2Fmedia%2Fa.png&w=640&q=75',

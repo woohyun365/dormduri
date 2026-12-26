@@ -1,9 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { primaryButton, secondaryButton } from '@/screens/ui/controls';
+import { primaryButton, secondaryButton, UpLink } from '@/screens/ui/controls';
 import { LoadStatus } from '@/screens/ui/feedback';
 import { Callout, FormMessage, Select, type AuthPalette, type Choice } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
@@ -11,12 +10,13 @@ import { useFocusRequest } from '@/screens/ui/form/focus';
 import { ServicePage } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { pickerCopy } from '@/screens/ui/model/formCopy';
-import type { LoadState } from '@/screens/ui/model/loadState';
-import { ActivityBarLinks } from '@/screens/ui/nav';
+import { isReading, type LoadState } from '@/screens/ui/model/loadState';
+import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 import { QuestionDialog } from '@/screens/ui/overlay';
 import type { AcademicEditBlock } from '../model/profileRows';
 import { correctionCopy, profileCopy } from '../model/settingsCopy';
 import { mePaths } from '../model/settingsPaths';
+import { FormSkeleton, ValueSkeleton } from './FormSkeleton';
 import { OutcomeCallout } from './OutcomeCallout';
 
 /** The value now as the page words it, and why it cannot change now (null: it can). */
@@ -96,21 +96,24 @@ export function CorrectionScreen({
       layout="single"
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
-      back={{ href: mePaths.profile, label: shared.back }}
+      back={[crumbs.me, { href: mePaths.profile, label: shared.back }]}
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="me" />}
       title={copy.title}
     >
       {member.status === 'ready' ? (
         <AuthValue label={copy.current} value={member.value.current} />
-      ) : (
-        <LoadStatus phase={member.status} copy={profileCopy.load} onRetry={onRetry} />
-      )}
+      ) : isReading(member.status) ? (
+        <ValueSkeleton label={copy.current} />
+      ) : null}
+      <LoadStatus status={member.status} copy={profileCopy.load} onRetry={onRetry}>
+        <FormSkeleton label={copy.label} rule={copy.rule} submit={shared.submit} />
+      </LoadStatus>
       {member.status !== 'ready' ? null : submit.status === 'saved' ? (
         <>
           <OutcomeCallout tone="positive" role="status" title={copy.saved} />
-          <Link href={mePaths.profile} className={`${secondaryButton} w-full`}>
+          <UpLink href={mePaths.profile} className={`${secondaryButton} w-full`}>
             {shared.backToProfile}
-          </Link>
+          </UpLink>
         </>
       ) : block && submit.status === 'blocked' ? (
         <OutcomeCallout tone="caution" role="alert" {...shared.blocked[block]} />

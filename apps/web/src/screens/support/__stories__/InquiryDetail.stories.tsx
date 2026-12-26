@@ -126,6 +126,14 @@ export const MeasureAppeal: Story = {
     appealed: { title: '룸메 찾기·매칭 제한', path: '/account/records/measures/e3' },
   },
 };
+export const AppealedRecordReading: Story = {
+  name: '이의 신청 · 대상을 읽는 중',
+  args: {
+    inquiry: { status: 'ready', value: measureAppealInquiry },
+    appealed: 'reading',
+    palette: 'light',
+  },
+};
 export const AppealedRecordUnread: Story = {
   name: '이의 신청 · 대상을 읽지 못함',
   args: { inquiry: { status: 'ready', value: measureAppealInquiry } },

@@ -28,6 +28,7 @@ import {
   type ReconsentSubmitState,
 } from '@/screens/auth/reconsent';
 import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
+import { afterSkeleton } from '@/hooks/skeletonRest';
 
 // The reconsent page's controller (/reconsent, AU-R156). The documents owed are the service's answer, not the session's
 // mark: an empty list sends the member on to the address's `next` (the arrival screen without one) with a full load, so
@@ -84,19 +85,21 @@ export default function ReconsentPageClient() {
     // A submit that met a changed version waits for this read before the button counts again.
     const release = () => setSubmit((current) => (current === 'pending' ? 'idle' : current));
     reconsentApi.getPending(controller.signal).then(
-      (answer) => {
-        if (controller.signal.aborted) return;
-        release();
-        if (answer.ok) settle(answer.data);
-        else if (answer.status === 401) toLogin();
-        else if (isRestrictedRefusal(answer)) toRestriction();
-        else setDocuments({ status: 'unavailable' });
-      },
-      () => {
-        if (controller.signal.aborted) return;
-        release();
-        setDocuments({ status: 'unavailable' });
-      },
+      (answer) =>
+        afterSkeleton(() => {
+          if (controller.signal.aborted) return;
+          release();
+          if (answer.ok) settle(answer.data);
+          else if (answer.status === 401) toLogin();
+          else if (isRestrictedRefusal(answer)) toRestriction();
+          else setDocuments({ status: 'unavailable' });
+        }),
+      () =>
+        afterSkeleton(() => {
+          if (controller.signal.aborted) return;
+          release();
+          setDocuments({ status: 'unavailable' });
+        }),
     );
     return () => controller.abort();
   }, [attempt, settle, signedIn, toLogin, toRestriction]);

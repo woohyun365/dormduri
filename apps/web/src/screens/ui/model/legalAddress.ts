@@ -14,6 +14,12 @@ export const legalDocumentPaths = {
   PRIVACY_POLICY: '/privacy',
 } as const satisfies Record<PublicLegalDocumentKind, string>;
 
+/** The page that lists every version of a document. */
+export const legalVersionListPaths = {
+  TERMS_OF_SERVICE: '/terms/versions',
+  PRIVACY_POLICY: '/privacy/versions',
+} as const satisfies Record<PublicLegalDocumentKind, string>;
+
 export function isPublicLegalDocumentKind(kind: string): kind is PublicLegalDocumentKind {
   return Object.hasOwn(legalDocumentPaths, kind);
 }

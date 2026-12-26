@@ -26,7 +26,7 @@ export type ActivityViewer =
   | { readonly signedIn: false; readonly returnTo: string };
 
 // A page of the activity area. A member gets frame A (Owner OUX-Q10): the bar's notification and help center icons,
-// the activity menu from lg and the way back below it. Someone not logged in (the notices, the help center home,
+// the activity menu from lg and the way back. Someone not logged in (the notices, the help center home,
 // Owner OUX-Q13) gets one column and a login link in the bar that asks to come back to this page. The login follows
 // that only for a page whose root is in LOGIN_RETURN_PATH_ROOTS (screens/auth) and goes to the arrival screen
 // otherwise, so the PR that opens such a page without a login adds its root there. A suspended or banned member gets
@@ -38,6 +38,7 @@ export function ActivityPage({
   viewer,
   back = true,
   title,
+  reading,
   description,
   headerAction,
   homeHref,
@@ -51,6 +52,8 @@ export function ActivityPage({
   viewer: ActivityViewer;
   back?: PageBack;
   title: string;
+  /** The title is still being read (ServicePage). */
+  reading?: boolean;
   description?: ReactNode;
   headerAction?: ReactNode;
   homeHref: Route;
@@ -95,6 +98,7 @@ export function ActivityPage({
       palette={palette}
       topNotice={topNotice}
       title={title}
+      reading={reading}
       description={description}
     >
       {restricted ? <LogoutProgress logout={restricted.logout} /> : null}

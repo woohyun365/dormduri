@@ -15,7 +15,7 @@ export type RestrictedBar = {
 };
 
 /** The way back to the restriction's page, from every other page open to its member. */
-const toRestriction = { href: serviceRoute(servicePaths.restricted), label: copy.name } as const;
+const toRestriction = [{ href: serviceRoute(servicePaths.restricted), label: copy.name }] as const;
 
 /**
  * The parts of a suspended or banned member's frame (docs/policies/authentication.md AU-R164): one column, the logo
@@ -58,6 +58,7 @@ export function RestrictedPage({
   bar,
   back,
   title,
+  reading,
   description,
   palette = 'auto',
   children,
@@ -65,6 +66,8 @@ export function RestrictedPage({
   bar: RestrictedBar;
   back?: PageBack;
   title: string;
+  /** The title is still being read (ServicePage). */
+  reading?: boolean;
   description?: ReactNode;
   palette?: AuthPalette;
   children: ReactNode;
@@ -76,6 +79,7 @@ export function RestrictedPage({
       back={back ?? frame.back}
       palette={palette}
       title={title}
+      reading={reading}
       description={description}
     >
       <LogoutProgress logout={bar.logout} />

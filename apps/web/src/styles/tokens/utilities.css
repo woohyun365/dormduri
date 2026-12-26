@@ -342,3 +342,118 @@
     max-height: min(100%, 85dvh);
   }
 }
+
+/* What a page still reads from the service (screens/ui/feedback/Skeleton.tsx, fe.ds.loading-skeleton): a bar for one line
+   of the text around it, a spot for a round mark. Both turn visible 0.3 seconds after they are put on the page, so a
+   quick read shows neither; the wait is not a motion, so reduced motion keeps it. Nothing in them moves. */
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility skeleton-spot {
+  display: block;
+  background-color: color-mix(in oklab, var(--color-fg-neutral) 11%, transparent);
+  animation: skeleton-in var(--duration-fade) var(--ease-standard) 300ms both;
+}
+
+@utility skeleton-bar {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  height: 1lh;
+  animation: skeleton-in var(--duration-fade) var(--ease-standard) 300ms both;
+
+  /* Not a margin around the bar: two bars under each other would share it and stand lower than the lines they keep. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0.17lh 0;
+    border-radius: var(--radius-control);
+    background-color: color-mix(in oklab, var(--color-fg-neutral) 11%, transparent);
+  }
+}
+
+/* The same bar as wide as the words that come, on every line they take. The words are only measured, never on the page. */
+@utility skeleton-words {
+  animation: skeleton-in var(--duration-fade) var(--ease-standard) 300ms both;
+
+  &::before {
+    content: attr(data-words);
+    color: transparent;
+    background-image: linear-gradient(
+      color-mix(in oklab, var(--color-fg-neutral) 11%, transparent),
+      color-mix(in oklab, var(--color-fg-neutral) 11%, transparent)
+    );
+    background-position: 0 50%;
+    background-repeat: no-repeat;
+    background-size: 100% 0.66lh;
+    border-radius: var(--radius-control);
+    box-decoration-break: clone;
+  }
+}
+
+/* What a read answered takes the place of its bars, or of the blank box, with one picture of the page's main part fading
+   into the other (hooks/skeletonRest.ts). The rest of the page is no picture, so the header can be pressed meanwhile. */
+:root:active-view-transition {
+  view-transition-name: none;
+}
+
+:root:active-view-transition main {
+  view-transition-name: main;
+}
+
+/* A part beside the main one that is read too (screens/ui/list/ListPane.tsx). One of a page. */
+@utility fades-beside {
+  :root:active-view-transition & {
+    view-transition-name: beside;
+  }
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--duration-fade);
+  animation-timing-function: var(--ease-standard);
+}
+
+/* A list that is still shown while another takes its place: it fades after the same wait, no further than its text
+   stays readable (WCAG 1.4.3). */
+@utility dim-late {
+  opacity: 0.8;
+  transition: opacity var(--duration-fade) var(--ease-standard) 300ms;
+}
+
+/* A details element that opens and closes over a moment, with the mark of its summary turning along (the FAQs). A
+   browser that cannot size to the content opens it at once, as details do. */
+@utility fold {
+  @supports (interpolate-size: allow-keywords) {
+    interpolate-size: allow-keywords;
+
+    &::details-content {
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition:
+        block-size var(--duration-fold) var(--ease-standard),
+        opacity var(--duration-fold) var(--ease-standard),
+        content-visibility var(--duration-fold) allow-discrete;
+    }
+
+    &[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+}
+
+@utility fold-mark {
+  @supports (interpolate-size: allow-keywords) {
+    transition: rotate var(--duration-fold) var(--ease-standard);
+  }
+}

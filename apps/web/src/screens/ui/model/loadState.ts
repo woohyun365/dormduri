@@ -7,3 +7,8 @@ export type LoadState<T> =
   | { readonly status: 'ready'; readonly value: T };
 
 export type LoadPhase = Exclude<LoadState<unknown>['status'], 'ready'>;
+
+/** The read has not answered yet: the page keeps the places of what it will give. */
+export function isReading(status: string): status is 'loading' | 'slow' {
+  return status === 'loading' || status === 'slow';
+}

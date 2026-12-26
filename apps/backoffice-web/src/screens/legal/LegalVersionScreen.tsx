@@ -143,7 +143,7 @@ function NewDraftDrawer({
           id="legal-new-draft-change"
           name="changeSummary"
           label="변경 요약"
-          hint="공개 문서 화면의 그 판 머리에 그대로 보입니다."
+          hint="공개 화면에서는 그 판 주소(판 목록의 '변경 내용 보기'와 새 판 공지가 여는 화면)의 머리에 그대로 보입니다."
           rows={3}
           maxLength={8000}
         />

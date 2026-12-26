@@ -2,11 +2,19 @@
 
 import { Check } from 'lucide-react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { LoadStatus, StatusBadge } from '@/screens/ui/feedback';
+import {
+  Bar,
+  LoadStatus,
+  Skeleton,
+  Spot,
+  StatusBadge,
+  useFirstReading,
+} from '@/screens/ui/feedback';
 import { Callout, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
+import { isReading } from '@/screens/ui/model/loadState';
 import { reportAppealPath, servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
+import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
 import {
   recordsCopy,
   reportDetailCopy,
@@ -16,7 +24,7 @@ import {
   reportTitle,
 } from '../model/safetyCopy';
 import type { RecordRead, ReportDetail, ReportRow } from '../model/safetyRows';
-import { AppealPart, Facts, RecordMissing } from './RecordParts';
+import { AppealPart, Facts, FactsSkeleton, RecordMissing } from './RecordParts';
 import { stageTones } from './RecordsScreen';
 
 const stageOrder: readonly ReportRow['stage'][] = ['RECEIVED', 'IN_REVIEW', 'RESOLVED'];
@@ -39,12 +47,13 @@ export function ReportDetailScreen({
 }) {
   const copy = reportDetailCopy;
   const detail = report.status === 'ready' ? report.value : null;
+  const first = useFirstReading(isReading(report.status));
   return (
     <ActivityPage
       current="records"
       viewer={{ signedIn: true, unreadCount }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={{ href: serviceRoute(servicePaths.records), label: copy.back }}
+      back={[crumbs.me, { href: serviceRoute(servicePaths.records), label: copy.back }]}
       palette={palette}
       title={
         detail
@@ -53,6 +62,7 @@ export function ReportDetailScreen({
             ? copy.missing.title
             : copy.name
       }
+      reading={first}
       description={
         detail ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -66,14 +76,63 @@ export function ReportDetailScreen({
         ) : undefined
       }
     >
+      <LoadStatus
+        status={report.status}
+        copy={copy.load}
+        missing={copy.missing.title}
+        onRetry={onRetry}
+      >
+        <PartsReading />
+      </LoadStatus>
       {report.status === 'missing' ? (
         <RecordMissing copy={copy.missing} />
-      ) : report.status !== 'ready' ? (
-        <LoadStatus phase={report.status} copy={copy.load} onRetry={onRetry} />
-      ) : (
+      ) : report.status === 'ready' ? (
         <Parts report={report.value} />
-      )}
+      ) : null}
     </ActivityPage>
+  );
+}
+
+// The page's parts while the report is read: their names, with the boxes of the steps and of what was sent blank.
+function PartsReading() {
+  const copy = reportDetailCopy;
+  return (
+    <div className="flex flex-col gap-6">
+      <PageSection title={copy.stages}>
+        <Skeleton className="flex flex-col rounded-panel border border-stroke-subtle bg-layer-default p-4">
+          {stageOrder.map((stage, at) => (
+            <div key={stage} className="flex gap-3 pb-5 last:pb-0">
+              <Spot className="size-6" />
+              <span className="flex flex-col gap-0.5 pt-0.5">
+                <span className="flex gap-2 text-body-sm">
+                  <Bar className="w-20" />
+                  {at === 0 ? (
+                    <span className="invisible">
+                      <StatusBadge tone="brand">{copy.stageNow}</StatusBadge>
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-label">
+                  <Bar className="w-28" />
+                </span>
+              </span>
+            </div>
+          ))}
+        </Skeleton>
+      </PageSection>
+      <PageSection title={copy.sent}>
+        <FactsSkeleton
+          labels={[
+            copy.target,
+            copy.reason,
+            copy.detail,
+            copy.attachments,
+            copy.block,
+            copy.season,
+          ]}
+        />
+      </PageSection>
+    </div>
   );
 }
 

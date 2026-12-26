@@ -14,8 +14,7 @@ import {
 } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, type RestrictedBar } from '@/screens/ui/nav';
+import { ActivityPage, crumbs, type RestrictedBar } from '@/screens/ui/nav';
 import { appealAbout, type InquiryAddress } from '../model/inquiryAddress';
 import {
   appealChoices,
@@ -110,7 +109,7 @@ export function InquiryFormScreen({
       current="support"
       viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={{ href: servicePaths.support, label: copy.back }}
+      back={[crumbs.support]}
       palette={palette}
       title={about ? copy.appealTitle : copy.title}
       description={

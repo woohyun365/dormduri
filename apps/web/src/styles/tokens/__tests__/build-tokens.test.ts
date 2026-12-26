@@ -54,6 +54,8 @@ describe('token source and generated CSS', () => {
         '    --duration-band: 0ms;',
         '    --duration-stagger: 0ms;',
         '    --duration-settle: 0ms;',
+        '    --duration-fade: 0ms;',
+        '    --duration-fold: 0ms;',
         '  }',
         '}',
       ].join('\n'),

@@ -2,12 +2,14 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { quietButton } from '../controls/buttons';
+import { LoadAnnouncement } from '../feedback/LoadStatus';
 import { activityCopy } from '../model/activityCopy';
 import type { LoadState } from '../model/loadState';
+import { ListSkeleton } from './ListSkeleton';
 
 // The list beside a detail page from 2xl (Owner OUX-Q16; Android's list-detail layout shows the list and the detail
 // side by side in large windows): the list's name, its first rows with the open one marked, and a link to the whole
-// list. It only helps the page: while it loads, or when it cannot load, it says so in one line and the page goes on
+// list. It only helps the page: when it cannot load it says so in one line and the page goes on
 // (the way up to the list stays above the page's title).
 export function ListPane<T>({
   title,
@@ -23,16 +25,15 @@ export function ListPane<T>({
 }) {
   const copy = activityCopy.pane;
   return (
-    <aside aria-label={title} className="flex flex-col gap-3">
+    <aside aria-label={title} className="fades-beside flex flex-col gap-3">
       <p className="px-1 text-label text-fg-muted">{title}</p>
+      <LoadAnnouncement status={list.status} words={copy} />
       {list.status === 'ready' ? (
         children(list.value)
       ) : list.status === 'unavailable' ? (
         <p className="px-1 text-body-sm text-fg-muted">{copy.failed}</p>
       ) : (
-        <p role="status" className="px-1 text-body-sm text-fg-muted">
-          {copy.loading}
-        </p>
+        <ListSkeleton rows={6} meta />
       )}
       <div>
         <Link href={href} className={`${quietButton} -ml-2`}>

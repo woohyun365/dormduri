@@ -12,6 +12,7 @@ import {
   toSettingsAccount,
   type LogoutState,
 } from '@/screens/settings';
+import { isReading } from '@/screens/ui/model/loadState';
 import { readAs, usePageRead } from '@/hooks/usePageRead';
 import { useMember } from './hooks/useMember';
 import { GatedPage } from '@/components/GatedPage';
@@ -19,7 +20,7 @@ import { GatedPage } from '@/components/GatedPage';
 // The settings hub's controller (/settings). Logging out is the arrival screen's: it cuts a session check still
 // running and the reads that can run one (the notices', the recovery address's), whose late answer could set the cookies
 // again, and leaves for the landing page with a full load; a failure stays here and says so. The recovery address has its
-// own read: while it runs or after it failed its row has no value and still opens its page.
+// own read: its row opens its page while that runs and after it failed.
 export default function SettingsPageClient() {
   const { session, page, member, retry } = useMember(settingsPaths.hub);
   const { stopRecord, allowRecord } = useNoticeRecord();
@@ -49,7 +50,14 @@ export default function SettingsPageClient() {
     <GatedPage page={page}>
       <SettingsScreen
         account={readAs(member, (values) =>
-          toSettingsAccount(values, recovery.status === 'ready' ? recovery.value : undefined),
+          toSettingsAccount(
+            values,
+            recovery.status === 'ready'
+              ? recovery.value
+              : isReading(recovery.status)
+                ? recovery.status
+                : undefined,
+          ),
         )}
         unreadCount={unreadCount}
         logout={logout}

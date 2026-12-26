@@ -6,6 +6,7 @@ import { noticeSeverityLabels, noticesCopy } from '../model/noticeCopy';
 import { noticeSeverities } from '../model/noticeRows';
 
 // The notice kinds as links over the list, the kind shown marked as the current page. The list contract filters by kind.
+// Another kind takes this entry of the history, so going back leaves the notices at once (Owner 2026-12-26).
 export function KindNav({ current = null }: { current?: NoticeSeverity | null }) {
   const items: readonly (NoticeSeverity | null)[] = [null, ...noticeSeverities];
   return (
@@ -21,6 +22,7 @@ export function KindNav({ current = null }: { current?: NoticeSeverity | null })
             <li key={severity ?? 'all'}>
               <Link
                 href={serviceRoute(href)}
+                replace
                 aria-current={here ? 'page' : undefined}
                 className={`inline-flex min-h-target-min items-center rounded-full border px-3 py-1.5 text-body-sm focus-visible:focus-ring ${
                   here

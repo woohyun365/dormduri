@@ -94,7 +94,9 @@ describe('the restriction', () => {
     ).toBeVisible();
     expect(screen.getByText('2027년 1월 15일 오후 3:00까지 이용이 정지됩니다')).toBeVisible();
 
-    const facts = (await screen.findByRole('heading', { name: '조치 내용' })).closest('section');
+    // The part's name stands from the start; what it says comes with the read.
+    await screen.findByText(/성희롱/);
+    const facts = screen.getByRole('heading', { name: '조치 내용' }).closest('section');
     expect(facts).toHaveTextContent('성희롱');
     expect(facts).toHaveTextContent('2026년 12월 16일 오후 3:00');
     expect(facts).toHaveTextContent('이용약관 제8조');
@@ -310,7 +312,8 @@ describe('the withdrawal request', () => {
     stubBff({ [LOGOUT]: [ok({ success: true })] });
     const { rerender } = render(<WithdrawalRequestPageClient />);
     expect(screen.getByRole('heading', { level: 1, name: '탈퇴 요청' })).toBeVisible();
-    expect(screen.getByText('조치 내용을 불러오고 있어요.')).toBeVisible();
+    expect(screen.queryByText('조치 내용을 불러오고 있어요.')).toBeNull();
+    expect(await screen.findByText('조치 내용을 불러오고 있어요.')).toBeInTheDocument();
     expect(screen.queryByText(/다시 가입할 수 없습니다/)).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByRole('button', { name: '탈퇴 요청 보내기' })).toBeNull();

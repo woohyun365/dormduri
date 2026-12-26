@@ -7,6 +7,7 @@ import type {
 import { ChevronDown, ChevronRight, FileText } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { primaryButton } from '@/screens/ui/controls';
+import { ButtonBar, LoadAnnouncement, Skeleton, Spot, WordsBar } from '@/screens/ui/feedback';
 import { Callout, FormMessage } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import { legalDocumentPaths } from '@/screens/ui/model/legalAddress';
@@ -77,6 +78,13 @@ export function SignupConsentStep({
       step={<SignupStepBar step="LEGAL_CONSENT" />}
       secondary={<PreviousStep onClick={onBack} />}
     >
+      <LoadAnnouncement
+        status={documents.status}
+        words={{ loading: copy.loading.title, done: copy.loaded }}
+      />
+      {stale && documents.status !== 'unavailable' ? (
+        <Callout tone="caution" role="alert" title={copy.stale.title} detail={copy.stale.detail} />
+      ) : null}
       {bundle ? (
         <form
           method="post"
@@ -88,14 +96,6 @@ export function SignupConsentStep({
           }}
           className={formStack}
         >
-          {stale ? (
-            <Callout
-              tone="caution"
-              role="alert"
-              title={copy.stale.title}
-              detail={copy.stale.detail}
-            />
-          ) : null}
           <Checkbox
             strong
             label={copy.all}
@@ -125,22 +125,33 @@ export function SignupConsentStep({
             ) : null}
           </div>
         </form>
-      ) : documents.status === 'loading' ? (
-        <Callout tone="info" role="status" title={copy.loading.title} />
       ) : (
         <div className={formStack}>
-          <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
-          <button
-            type="button"
-            onClick={() => {
-              // The button goes away while the documents load; the title keeps the keyboard's place.
-              titleRef.current?.focus();
-              onRetry();
-            }}
-            className={primaryButton}
-          >
-            {copy.loadFailed.retry}
-          </button>
+          {documents.status === 'loading' ? (
+            <ItemsSkeleton />
+          ) : (
+            <>
+              <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
+              <button
+                type="button"
+                onClick={() => {
+                  // The button goes away while the documents load; the title keeps the keyboard's place.
+                  titleRef.current?.focus();
+                  onRetry();
+                }}
+                className={primaryButton}
+              >
+                {copy.loadFailed.retry}
+              </button>
+            </>
+          )}
+          {/* It waits for no read. */}
+          <PrivacyPolicyRow />
+          {documents.status === 'loading' ? (
+            <Skeleton>
+              <ButtonBar of={signupFlowCopy.next} />
+            </Skeleton>
+          ) : null}
         </div>
       )}
     </FormColumn>
@@ -149,6 +160,35 @@ export function SignupConsentStep({
 
 const itemBox =
   'flex flex-col gap-2 rounded-control border border-stroke-subtle bg-layer-default px-3 py-2';
+
+// The boxes to agree in while the documents are read, as tall as they come, so what stands under them stays where it is.
+function ItemsSkeleton() {
+  const copy = signupConsentCopy;
+  const line = (label: string) => (
+    <div className="flex min-h-target-min items-center gap-3">
+      <Spot className="size-5" />
+      <WordsBar of={label} />
+    </div>
+  );
+  return (
+    <Skeleton className={formStack}>
+      <div className="text-body font-medium">{line(copy.all)}</div>
+      <div className="flex flex-col gap-2 text-body-sm">
+        <div className={itemBox}>{line(`${copy.required} ${copy.age}`)}</div>
+        <div className={itemBox}>{line(`${copy.required} ${copy.terms}`)}</div>
+        <div className={itemBox}>
+          {line(`${copy.required} ${copy.collection}`)}
+          <p className="pl-8 text-label">
+            <WordsBar of={copy.collectionSummary} />
+          </p>
+          <div className="flex min-h-target-min items-center pl-8 text-label font-medium">
+            <WordsBar of={copy.collectionToggle} />
+          </div>
+        </div>
+      </div>
+    </Skeleton>
+  );
+}
 
 // The three items. The collection item tells the facts the law asks to tell at consent in one sentence, with the
 // document's own sections folded under it (Owner 2026-12-09, 2026-12-12).

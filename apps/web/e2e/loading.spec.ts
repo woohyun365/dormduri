@@ -1,0 +1,262 @@
+import { expect, test, type Page } from '@playwright/test';
+import { servicePaths } from '@/screens/ui/model/servicePaths';
+import { makeCurrentUser } from '@/test/current-user';
+
+// What a page shows while it reads (fe.ds.loading-skeleton): the blank box for a quick read, bars that do not flash for a
+// longer one, what was read fading into their place, and the list before while another kind is read. The session check has no login here.
+const notice = (id: string) => ({
+  id,
+  title: `공지 ${id}`,
+  summary: `공지 ${id} 요약`,
+  severity: 'WARNING',
+  publishedAt: '2026-12-20T00:00:00.000Z',
+  expiresAt: null,
+  maintenanceStartsAt: null,
+  maintenanceEndsAt: null,
+  createdAt: '2026-12-20T00:00:00.000Z',
+  updatedAt: '2026-12-20T00:00:00.000Z',
+});
+const answer = (id: string) => ({
+  json: { items: [notice(id)], pageInfo: { hasNextPage: false, nextCursor: null } },
+});
+
+const faq = {
+  items: [{ id: 'q1', category: 'ACCOUNT', question: '질문', answer: '첫 줄\n둘째 줄\n셋째 줄' }],
+};
+
+declare global {
+  interface Window {
+    /** When a skeleton was first and last seen, by the page's clock. */
+    seen?: { first: number; last: number };
+    /** A skeleton was on the page and none was visible, after one had been. */
+    blinked?: boolean;
+    /** What each fade of the page did: how long it took, and whether the header took a press meanwhile. */
+    fades?: { duration: number; pressed: boolean }[];
+  }
+}
+
+async function watchSkeletons(page: Page) {
+  await page.addInitScript(() => {
+    const look = () => {
+      const seen = [...document.querySelectorAll('[data-skeleton]')].some(
+        (element) => Number(getComputedStyle(element).opacity) > 0,
+      );
+      const now = performance.now();
+      if (seen) window.seen = { first: window.seen?.first ?? now, last: now };
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+}
+
+/** The list answers once the skeleton has been on the page for `wait`. */
+async function answerAfter(page: Page, wait: number) {
+  await page.route('**/api/notices?*', async (route) => {
+    await page.locator('[data-skeleton]').first().waitFor({ state: 'attached' });
+    await page.waitForTimeout(wait);
+    await route.fulfill(answer('a'));
+  });
+}
+
+test.describe('불러오는 동안', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: {} }));
+    await watchSkeletons(page);
+  });
+
+  // The wait is the utilities' own: each animation is held at a moment around it, so no clock decides.
+  test('빈 상자는 처음부터, 막대와 점은 0.3초가 지나야 보인다', async ({ page }) => {
+    await page.route('**/api/notices?*', () => undefined);
+    await page.goto(servicePaths.notices);
+    await expect(page.locator('main ul:has([data-skeleton])')).toHaveCSS('opacity', '1');
+    for (const utility of ['.skeleton-bar', '.skeleton-spot']) {
+      const at = (ms: number) =>
+        page
+          .locator(utility)
+          .first()
+          .evaluate((element, time) => {
+            const [animation] = element.getAnimations();
+            if (!animation) throw new Error('no animation');
+            animation.pause();
+            animation.currentTime = time;
+            return Number(getComputedStyle(element).opacity);
+          }, ms);
+      expect(await at(290), utility).toBe(0);
+      expect(await at(330), utility).toBeGreaterThan(0);
+    }
+  });
+
+  test('바로 끝난 읽기는 자리를 보이지 않는다', async ({ page }) => {
+    await page.route('**/api/notices?*', (route) => route.fulfill(answer('a')));
+    // The page is on screen and its code cached, so the wait is the read's alone.
+    await page.goto(servicePaths.notices);
+    await expect(page.getByRole('link', { name: /공지 a/ })).toBeVisible();
+    await page.evaluate(() => delete window.seen);
+    await page.getByRole('navigation', { name: '공지 종류' }).getByRole('link').nth(1).click();
+    await expect(page).toHaveURL(/severity=/);
+    await expect(page.locator('[aria-busy="false"]')).toBeVisible();
+    expect(await page.evaluate(() => window.seen ?? null)).toBeNull();
+  });
+
+  test('보인 자리는 깜빡이지 않고 잠시 머문 뒤 목록으로 바뀐다', async ({ page }) => {
+    await answerAfter(page, 380);
+    await page.goto(servicePaths.notices);
+    await expect(page.getByRole('link', { name: /공지 a/ })).toBeVisible();
+    await expect(page.locator('[data-skeleton]')).toHaveCount(0);
+    const seen = await page.evaluate(() => window.seen);
+    expect(seen).toBeDefined();
+    // A frame or two are lost at either end.
+    expect(seen!.last - seen!.first).toBeGreaterThan(240);
+  });
+
+  // Safari and Firefox draw it at once where they cannot fade a page; every browser of this suite can.
+  for (const [reducedMotion, duration] of [
+    ['no-preference', 200],
+    ['reduce', 0],
+  ] as const)
+    test(`읽은 글은 빈 자리에 ${duration}ms 동안 나타난다(${reducedMotion})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.addInitScript(() => {
+        const start = document.startViewTransition.bind(document);
+        document.startViewTransition = (change) => {
+          const fade = start(change);
+          void fade.ready.then(() => {
+            const link = document.querySelector('header a')!;
+            const { left, top, width, height } = link.getBoundingClientRect();
+            const under = document.elementFromPoint(left + width / 2, top + height / 2);
+            const [animation] = document
+              .getAnimations()
+              .filter(
+                ({ effect }) =>
+                  effect instanceof KeyframeEffect &&
+                  effect.pseudoElement === '::view-transition-new(main)',
+              );
+            (window.fades ??= []).push({
+              duration: Number(animation?.effect?.getComputedTiming().duration ?? 0),
+              pressed: link.contains(under),
+            });
+          });
+          return fade;
+        };
+      });
+      await answerAfter(page, 0);
+      await page.goto(servicePaths.notices);
+      await expect(page.getByRole('link', { name: /공지 a/ })).toBeVisible();
+      await expect
+        .poll(() => page.evaluate(() => window.fades))
+        .toEqual([{ duration, pressed: true }]);
+    });
+
+  // The questions of the help center answer while the member's inquiries are still read.
+  test('한 읽기가 끝나도 아직 읽는 자리는 사라졌다 나타나지 않는다', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.addCookies([{ name: 'auth-token', value: 'e2e', url: baseURL! }]);
+    await page.route('**/api/auth/session/resolve', (route) =>
+      route.fulfill({ json: { status: 'authenticated', user: makeCurrentUser().user } }),
+    );
+    await page.route('**/api/support/tickets*', () => undefined);
+    await page.route('**/api/support/faq*', async (route) => {
+      await page.waitForTimeout(700);
+      await route.fulfill({ json: faq });
+    });
+    await page.addInitScript(() => {
+      const look = () => {
+        const all = [...document.querySelectorAll('[data-skeleton]')];
+        const seen = all.some((element) => Number(getComputedStyle(element).opacity) > 0);
+        if (window.seen && all.length > 0 && !seen) window.blinked = true;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.goto(servicePaths.support);
+    await expect(page.locator('main details')).toHaveCount(1);
+    await page.waitForTimeout(100);
+    await expect(page.locator('[data-skeleton]').first()).toBeAttached();
+    const [seen, blinked] = await page.evaluate(() => [window.seen, window.blinked]);
+    expect(seen).toBeDefined();
+    expect(blinked).toBeUndefined();
+  });
+
+  test('공지 종류를 바꾸면 앞 목록을 두고 바꾸고 방문 기록을 쌓지 않는다', async ({ page }) => {
+    let open = () => {};
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    await page.route('**/api/notices?*', async (route) => {
+      if (!route.request().url().includes('severity=')) return route.fulfill(answer('a'));
+      await gate;
+      return route.fulfill(answer('b'));
+    });
+    await page.goto(servicePaths.notices);
+    await expect(page.getByRole('link', { name: /공지 a/ })).toBeVisible();
+    const entries = await page.evaluate(() => window.history.length);
+
+    await page.getByRole('navigation', { name: '공지 종류' }).getByRole('link').nth(1).click();
+    await expect(page.locator('[aria-busy="true"]')).toBeVisible();
+    await expect(page.getByRole('link', { name: /공지 a/ })).toBeVisible();
+    open();
+    await expect(page.getByRole('link', { name: /공지 b/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /공지 a/ })).toHaveCount(0);
+    expect(await page.evaluate(() => window.history.length)).toBe(entries);
+  });
+
+  test('빈 종류에서 전체 공지로 가도 방문 기록을 쌓지 않는다', async ({ page }) => {
+    await page.route('**/api/notices?*', (route) =>
+      route.fulfill(
+        route.request().url().includes('severity=')
+          ? { json: { items: [], pageInfo: { hasNextPage: false, nextCursor: null } } }
+          : answer('a'),
+      ),
+    );
+    await page.goto(`${servicePaths.notices}?severity=CRITICAL`);
+    const entries = await page.evaluate(() => window.history.length);
+    await page
+      .locator('main a:not(nav a)')
+      .and(page.locator(`[href="${servicePaths.notices}"]`))
+      .click();
+    await expect(page.getByRole('link', { name: /공지 a/ })).toBeVisible();
+    await expect(page).toHaveURL(servicePaths.notices);
+    expect(await page.evaluate(() => window.history.length)).toBe(entries);
+  });
+});
+
+test.describe('자주 묻는 질문', () => {
+  const height = (page: Page) =>
+    page
+      .locator('main details')
+      .first()
+      .evaluate((element) => element.getBoundingClientRect().height);
+
+  // The landing draws its questions with the same utility; this suite has no API to give it any.
+  test('질문은 조금씩 열리고, 동작 줄이기에서는 바로 열린다', async ({ page }) => {
+    await page.route('**/api/**', (route) => route.fulfill({ status: 503, json: {} }));
+    await page.route('**/api/support/faq*', (route) => route.fulfill({ json: faq }));
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto(servicePaths.faq);
+      const summary = page.locator('main details summary').first();
+      await summary.scrollIntoViewIfNeeded();
+      const closed = await height(page);
+      // The height of every frame from the press until it stops growing.
+      const heights = await summary.evaluate(async (element) => {
+        const details = element.parentElement!;
+        const seen: number[] = [];
+        (element as HTMLElement).click();
+        const end = performance.now() + 600;
+        while (performance.now() < end) {
+          await new Promise(requestAnimationFrame);
+          seen.push(details.getBoundingClientRect().height);
+        }
+        return seen;
+      });
+      const open = heights.at(-1)!;
+      expect(open).toBeGreaterThan(closed);
+      const between = heights.filter((at) => at > closed + 1 && at < open - 1);
+      if (reducedMotion === 'reduce') expect(between).toEqual([]);
+      else expect(between.length).toBeGreaterThan(2);
+    }
+  });
+});

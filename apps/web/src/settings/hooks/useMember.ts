@@ -3,6 +3,7 @@
 import type { CurrentUserResponse } from '@repo/shared/current-user';
 import { useEffect, useState } from 'react';
 import { useAuthSession, useSignedInPage } from '@/auth/hooks';
+import { afterSkeleton } from '@/hooks/skeletonRest';
 import { SLOW_READ_MS } from '@/hooks/usePageRead';
 import { useSendAway } from '@/hooks/useSendAway';
 import type { LoadState } from '@/screens/ui/model/loadState';
@@ -30,14 +31,16 @@ export function useMember(path: string) {
     currentUserApi
       .read(controller.signal)
       .then(
-        (answer) => {
-          if (controller.signal.aborted) return;
-          if (answer.ok) setMember({ status: 'ready', value: answer.data });
-          else if (!sendAway(answer)) setMember({ status: 'unavailable' });
-        },
-        () => {
-          if (!controller.signal.aborted) setMember({ status: 'unavailable' });
-        },
+        (answer) =>
+          afterSkeleton(() => {
+            if (controller.signal.aborted) return;
+            if (answer.ok) setMember({ status: 'ready', value: answer.data });
+            else if (!sendAway(answer)) setMember({ status: 'unavailable' });
+          }),
+        () =>
+          afterSkeleton(() => {
+            if (!controller.signal.aborted) setMember({ status: 'unavailable' });
+          }),
       )
       .finally(() => clearTimeout(slow));
     return () => {

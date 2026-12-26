@@ -3,16 +3,15 @@ import { controlButton, quietButton } from '@/screens/ui/controls/buttons';
 import {
   isPublicLegalDocumentKind,
   legalDocumentPaths,
+  legalVersionListPaths,
   type PublicLegalDocumentKind,
 } from '@/screens/ui/model/legalAddress';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import {
-  formatLegalCheckedAt,
   legalComparisonHeadingId,
   toLegalComparisonView,
   toLegalDocumentView,
   toLegalPageNotices,
-  toLegalVersionRows,
   type LegalPageNotice,
 } from './model/legalDocumentModel';
 import {
@@ -24,11 +23,13 @@ import {
 import { DocumentBody } from './components/DocumentBody';
 import { DocumentIntro } from './components/DocumentIntro';
 import { InitialHashJump } from './components/InitialHashJump';
+import { LastSuccessNotice } from './components/LastSuccessNotice';
 import { LegalFrame } from './components/LegalFrame';
+import { LegalTitle } from './components/LegalTitle';
 import { Notice } from './components/Notice';
 import { TocFolded, TocRail } from './components/Toc';
 import { VersionComparison } from './components/VersionComparison';
-import { VersionHistory } from './components/VersionHistory';
+import { VersionListLink } from './components/VersionListLink';
 import { LegalShellFooter } from './components/shell/LegalShellFooter';
 import { LegalShellHeader } from './components/shell/LegalShellHeader';
 
@@ -42,7 +43,7 @@ export type LegalDocumentScreenProps = {
   source: LegalDocumentSource;
   /**
    * At a version address (`?version=`), its `/comparison` answer; null when it cannot be read. Left out
-   * at the document's own address, whose version list opens the changed articles instead.
+   * at the document's own address, which shows neither the change summary nor the changed articles.
    */
   comparison?: LegalVersionComparison | null;
 };
@@ -91,7 +92,7 @@ function PageNotice({ notice, name }: { notice: LegalPageNotice; name: string })
 
 // The /privacy and /terms page for one version of the document (D-LU10). Order: notices → title and
 // introduction → contents → body → at a version address, the articles changed from the version before →
-// the periods and the other versions. The screen draws what the contract answers and works out no
+// the way to the page of all versions. The screen draws what the contract answers and works out no
 // version itself (G-LU5).
 export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentScreenProps) {
   const kind = page.kind;
@@ -102,7 +103,6 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
   const view = toLegalDocumentView(page.viewing);
   const name = legalDocumentNames[kind];
   const notices = toLegalPageNotices(kind, page);
-  const rows = toLegalVersionRows(kind, page);
   const comparisonView =
     comparison === undefined ? undefined : toLegalComparisonView(comparison, page);
   const hasNotice = notices.length > 0 || source.kind === 'last-success';
@@ -125,19 +125,14 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
                   <PageNotice key={notice.kind} notice={notice} name={name} />
                 ))}
                 {source.kind === 'last-success' && (
-                  <Notice label={legalScreenCopy.noticeLabel.INFO} role="status">
-                    {legalScreenCopy.lastSuccessNotice}
-                    <span className="mt-1 block">
-                      <strong className="mr-2 font-bold">{legalScreenCopy.checkedAtLabel}</strong>
-                      {formatLegalCheckedAt(source.checkedAt)}
-                    </span>
-                  </Notice>
+                  <LastSuccessNotice checkedAt={source.checkedAt} />
                 )}
               </div>
             )}
             <DocumentIntro
               view={view}
               intro={legalDocumentIntros[kind]}
+              changesShown={comparisonView !== undefined}
               comparisonTargetId={
                 comparisonView?.state === 'table' ? legalComparisonHeadingId : undefined
               }
@@ -154,9 +149,7 @@ export function LegalDocumentScreen({ page, source, comparison }: LegalDocumentS
           <div className="mt-12 lg:col-span-8 lg:row-start-2">
             <DocumentBody blocks={view.blocks} />
             {comparisonView && <VersionComparison view={comparisonView} />}
-            {rows.length > 0 && (
-              <VersionHistory rows={rows} comparisonShown={comparisonView !== undefined} />
-            )}
+            <VersionListLink versions={page.versions} href={legalVersionListPaths[kind]} />
           </div>
         </article>
       </main>
@@ -186,7 +179,7 @@ function LegalMessageScreen({
     <LegalFrame className="flex min-h-screen flex-col">
       <LegalShellHeader current={kind} />
       <main className="mx-auto w-full max-w-reading flex-1 px-gutter py-16 lg:py-24">
-        <h1 className="text-title-1 font-bold text-balance break-keep">{title}</h1>
+        <LegalTitle size="message">{title}</LegalTitle>
         <p className="mt-4 text-body text-fg-muted break-keep">{description}</p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
           {/* A plain link: the document page asks the server for the whole page again. */}
@@ -210,14 +203,21 @@ function LegalMessageScreen({
   );
 }
 
-// The document could not be read and no copy is at hand (G-LU7).
-export function LegalUnavailableScreen({ kind }: { kind: PublicLegalDocumentKind }) {
+// The document, or the list of its versions, could not be read and no copy is at hand (G-LU7). Trying again opens the
+// same page.
+export function LegalUnavailableScreen({
+  kind,
+  retryHref = legalDocumentPaths[kind],
+}: {
+  kind: PublicLegalDocumentKind;
+  retryHref?: string;
+}) {
   return (
     <LegalMessageScreen
       kind={kind}
       title={`${legalDocumentNames[kind]}${legalScreenCopy.unavailableTitleSuffix}`}
       description={legalScreenCopy.unavailableDescription}
-      action={{ href: legalDocumentPaths[kind], label: legalScreenCopy.unavailableRetryLabel }}
+      action={{ href: retryHref, label: legalScreenCopy.unavailableRetryLabel }}
       contactLead={legalScreenCopy.contactLead}
     />
   );

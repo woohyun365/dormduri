@@ -11,11 +11,18 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { primaryButton } from '@/screens/ui/controls/buttons';
-import { LoadStatus, StatusBadge, type BadgeTone } from '@/screens/ui/feedback';
+import {
+  ButtonBar,
+  LoadStatus,
+  Skeleton,
+  StatusBadge,
+  WordsBar,
+  type BadgeTone,
+} from '@/screens/ui/feedback';
 import { FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { isReading, type LoadState } from '@/screens/ui/model/loadState';
 import {
   appealPath,
   inquiryPath,
@@ -28,7 +35,7 @@ import { restrictedCopy as copy } from '../model/restrictedCopy';
 import type { Restriction, RestrictionAppealState, RestrictionSummary } from '../model/restriction';
 import { measureLabels, measureReasonLabels } from '../model/safetyCopy';
 import type { MeasureRow } from '../model/safetyRows';
-import { AppealTakesNone, Facts } from './RecordParts';
+import { AppealTakesNone, Facts, FactsSkeleton } from './RecordParts';
 
 const badges: Record<RestrictionAppealState, { tone: BadgeTone; label: string }> = {
   reviewing: { tone: 'brand', label: copy.appeal.reviewingBadge },
@@ -65,6 +72,7 @@ export function RestrictedScreen({
       back={false}
       palette={palette}
       title={shown ? words.title : copy.loadingTitle}
+      reading={!shown && isReading(restriction.status)}
       description={
         shown ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -78,7 +86,21 @@ export function RestrictedScreen({
         ) : undefined
       }
     >
-      {shown ? <p className="text-body-sm break-keep text-fg-muted">{words.detail}</p> : null}
+      {shown ? (
+        <p className="text-body-sm break-keep text-fg-muted">{words.detail}</p>
+      ) : isReading(restriction.status) ? (
+        <div className="text-body-sm">
+          <WordsBar of={copy.suspended.detail} />
+        </div>
+      ) : null}
+      <LoadStatus
+        // No measure to show says so in its own alert.
+        status={restriction.status === 'ready' && !measure ? 'missing' : restriction.status}
+        copy={copy.load}
+        onRetry={onRetry}
+      >
+        <MeasureReading banned={banned} />
+      </LoadStatus>
       {measure ? (
         <>
           <Measure measure={measure} />
@@ -87,11 +109,34 @@ export function RestrictedScreen({
         </>
       ) : restriction.status === 'ready' ? (
         <FormMessage detail={copy.unknown.detail}>{copy.unknown.title}</FormMessage>
-      ) : (
-        <LoadStatus phase={restriction.status} copy={copy.load} onRetry={onRetry} />
-      )}
-      {shown ? <Ways /> : null}
+      ) : null}
+      <Ways />
     </RestrictedPage>
+  );
+}
+
+const appealBox =
+  'flex flex-col gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4';
+
+// The measure and its appeal while they are read: their names, and their boxes blank. The appeal's keeps the room of the
+// way to write one, which is there until the member has.
+function MeasureReading({ banned }: { banned: boolean }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <PageSection title={copy.content}>
+        <FactsSkeleton
+          labels={[copy.kind, copy.reason, copy.start, ...(banned ? [] : [copy.end]), copy.basis]}
+        />
+      </PageSection>
+      <PageSection title={copy.appeal.title}>
+        <Skeleton className={appealBox}>
+          <p className="text-body-sm">
+            <WordsBar of={copy.appeal.once} />
+          </p>
+          <ButtonBar of={copy.appeal.action} />
+        </Skeleton>
+      </PageSection>
+    </div>
   );
 }
 
@@ -128,7 +173,7 @@ function Appeal({ measure }: { measure: Restriction }) {
   if (!appeal) {
     return (
       <PageSection title={words.title}>
-        <div className="flex flex-col gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4">
+        <div className={appealBox}>
           <p className="text-body-sm break-keep">{words.once}</p>
           <Link href={serviceRoute(appealPath(measure.id, 'SANCTION'))} className={primaryButton}>
             {words.action}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { AccountRefusal, AccountResult } from '@/auth/api';
+import { afterSkeleton } from '@/hooks/skeletonRest';
 import { SLOW_READ_MS } from '@/hooks/usePageRead';
 import { nextToRead, SEASON_PAGE, type MoreRead, type SeasonPages } from '@/screens/safety';
 import { safetyApi } from '../api/safetyApi';
@@ -75,11 +76,13 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
     }, SLOW_READ_MS);
     const answer = await readUntil(season, null, SEASON_PAGE, signal).catch(() => null);
     clearTimeout(slow);
-    if (signal.aborted) return;
-    if (answer?.ok) {
-      const pages = answer.data;
-      put(season, () => ({ status: 'ready', pages, shown: SEASON_PAGE, more: 'idle' }));
-    } else if (!answer || !onRefused(answer)) put(season, () => ({ status: 'unavailable' }));
+    afterSkeleton(() => {
+      if (signal.aborted) return;
+      if (answer?.ok) {
+        const pages = answer.data;
+        put(season, () => ({ status: 'ready', pages, shown: SEASON_PAGE, more: 'idle' }));
+      } else if (!answer || !onRefused(answer)) put(season, () => ({ status: 'unavailable' }));
+    });
   }
 
   /** Shows the next records of a season, reading on when what was read is not enough. */

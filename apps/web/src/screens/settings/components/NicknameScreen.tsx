@@ -1,23 +1,23 @@
 'use client';
 
 import { DISPLAY_IDENTITY_NICKNAME_MAX_LENGTH } from '@repo/account-contract';
-import Link from 'next/link';
 import { useRef } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { primaryButton, secondaryButton } from '@/screens/ui/controls';
+import { primaryButton, secondaryButton, UpLink } from '@/screens/ui/controls';
 import { LoadStatus } from '@/screens/ui/feedback';
 import { Callout, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { ServicePage } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import type { LoadState } from '@/screens/ui/model/loadState';
-import { ActivityBarLinks } from '@/screens/ui/nav';
+import { isReading, type LoadState } from '@/screens/ui/model/loadState';
+import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 import { QuestionDialog } from '@/screens/ui/overlay';
 import type { NicknameLock } from '../model/profileRows';
 import { monthDay } from '../model/settingsRows';
 import { nicknameCopy, profileCopy } from '../model/settingsCopy';
 import { mePaths } from '../model/settingsPaths';
+import { FormSkeleton, ValueSkeleton } from './FormSkeleton';
 import { OutcomeCallout } from './OutcomeCallout';
 
 /** The nickname now and whether it can change, read before the form is drawn. */
@@ -120,15 +120,18 @@ export function NicknameScreen({
       layout="single"
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
-      back={{ href: mePaths.profile, label: copy.back }}
+      back={[crumbs.me, { href: mePaths.profile, label: copy.back }]}
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="me" />}
       title={copy.title}
     >
       {member.status === 'ready' ? (
         <AuthValue label={copy.current} value={member.value.nickname} />
-      ) : (
-        <LoadStatus phase={member.status} copy={profileCopy.load} onRetry={onRetry} />
-      )}
+      ) : isReading(member.status) ? (
+        <ValueSkeleton label={copy.current} />
+      ) : null}
+      <LoadStatus status={member.status} copy={profileCopy.load} onRetry={onRetry}>
+        <FormSkeleton label={copy.label} rule={copy.rule} submit={copy.submit} />
+      </LoadStatus>
       {member.status !== 'ready' ? null : submit.status === 'saved' ? (
         <>
           <OutcomeCallout
@@ -137,9 +140,9 @@ export function NicknameScreen({
             title={copy.saved.title}
             detail={copy.saved.detail(monthDay(submit.nextChange))}
           />
-          <Link href={mePaths.profile} className={`${secondaryButton} w-full`}>
+          <UpLink href={mePaths.profile} className={`${secondaryButton} w-full`}>
             {copy.backToProfile}
-          </Link>
+          </UpLink>
         </>
       ) : locked && submit.status === 'locked' ? (
         <OutcomeCallout tone="caution" role="alert" title={locked.title} detail={locked.detail} />

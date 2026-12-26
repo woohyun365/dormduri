@@ -10,12 +10,12 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
-import { LoadStatus } from '@/screens/ui/feedback';
+import { Bar, LoadStatus, Skeleton, Spot, useFirstReading, WordsBar } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
 import { ItemList, ItemRow } from '@/screens/ui/list';
 import { activityCopy } from '@/screens/ui/model/activityCopy';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { isReading, type LoadState } from '@/screens/ui/model/loadState';
 import { ActivityBarLinks, serviceRoute } from '@/screens/ui/nav';
 import { meSections, openMeRows, type MeRowKey } from '../model/meRows';
 import { meCopy } from '../model/settingsCopy';
@@ -41,8 +41,8 @@ const icons: Readonly<Record<MeRowKey, LucideIcon>> = {
 // The member's own hub (/me) the bar's person icon opens before the gear (Owner 2026-12-16): the profile on top as the
 // one way in to it, then the activity pages with the data request beside the help center, and the safety
 // pages with the blocks (closer to the profile and the activity than to the settings). The notifications and
-// the help center keep their bar icons too. Only the profile card waits for the read: while it runs or after it failed
-// its status stands in the card's place and every row still opens its page.
+// the help center keep their bar icons too. Only the profile card waits for the read, blank as a whole;
+// after a read that failed a row that opens the profile stands in its place.
 export function MeScreen({
   me,
   rows = openMeRows,
@@ -57,6 +57,7 @@ export function MeScreen({
   onRetry?: () => void;
   palette?: AuthPalette;
 }) {
+  const first = useFirstReading(isReading(me.status));
   return (
     <ServicePage
       layout="single"
@@ -65,10 +66,15 @@ export function MeScreen({
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="me" />}
       title={meCopy.title}
     >
+      <LoadStatus status={me.status} copy={meCopy.load} onRetry={onRetry} />
       {me.status === 'ready' ? (
         <ProfileCard me={me.value} />
+      ) : first ? (
+        <ProfileCardSkeleton />
       ) : (
-        <LoadStatus phase={me.status} copy={meCopy.load} onRetry={onRetry} />
+        <ItemList>
+          <ItemRow href={serviceRoute(mePaths.profile)} title={meCopy.profileLink} />
+        </ItemList>
       )}
       {meSections(rows).map((section) => (
         <section
@@ -86,10 +92,14 @@ export function MeScreen({
                 href={serviceRoute(row.href)}
                 icon={icons[row.key]}
                 title={row.label}
-                description={
-                  row.key === 'notifications' && unreadCount > 0
-                    ? activityCopy.unread(unreadCount)
-                    : row.note
+                description={row.note}
+                // Beside the name, not under it: the count comes later, and a line more would move the rows below.
+                trailing={
+                  row.key === 'notifications' && unreadCount > 0 ? (
+                    <span className="text-label text-fg-muted">
+                      {activityCopy.unread(unreadCount)}
+                    </span>
+                  ) : undefined
                 }
               />
             ))}
@@ -100,19 +110,40 @@ export function MeScreen({
   );
 }
 
+const card =
+  'flex items-center gap-4 rounded-panel border border-stroke-subtle bg-layer-default p-4';
+const cardLines = 'flex min-w-0 flex-1 flex-col gap-1';
+
+function ProfileCardSkeleton() {
+  return (
+    <Skeleton className={card}>
+      <Spot className="size-14" />
+      <span className={cardLines}>
+        <span className="text-title-3">
+          <Bar className="w-28" />
+        </span>
+        <span className="text-body-sm">
+          <Bar className="w-40" />
+        </span>
+        <span className="text-body-sm">
+          <WordsBar of={meCopy.profileLink} />
+        </span>
+      </span>
+      <span className="size-4 shrink-0" />
+    </Skeleton>
+  );
+}
+
 function ProfileCard({ me }: { me: MeSummary }) {
   return (
-    <Link
-      href={mePaths.profile}
-      className="flex items-center gap-4 rounded-panel border border-stroke-subtle bg-layer-default p-4 focus-visible:focus-ring"
-    >
+    <Link href={mePaths.profile} className={`${card} focus-visible:focus-ring`}>
       <span
         aria-hidden="true"
         className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand-weak text-title-3 font-bold text-fg-brand"
       >
         {me.nickname.slice(0, 1)}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className={cardLines}>
         <span className="text-title-3 font-bold break-all">{me.nickname}</span>
         <span className="text-body-sm text-fg-muted">
           {me.campus} · {me.college}

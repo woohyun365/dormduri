@@ -1,3 +1,4 @@
+import type { ReportDetail } from '@repo/safety-contract';
 import {
   SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
   type SupportTicketResponse,
@@ -89,6 +90,25 @@ const message = (id: string, body: string) => ({
   createdAt: '2026-12-20T03:00:00.000Z',
   body,
 });
+const appealedReport = {
+  id: 'r3',
+  targetType: 'PROFILE',
+  targetLabel: '룸메 후보',
+  reason: 'OTHER',
+  receivedAt: '2026-12-18T03:00:00.000Z',
+  status: 'RESOLVED',
+  reviewStartedAt: null,
+  closedAt: '2026-12-19T03:00:00.000Z',
+  outcome: 'NO_ACTION',
+  submission: {
+    detail: '설명',
+    evidenceAttachmentCount: 0,
+    optionalActionResult: null,
+    seasonId: null,
+    seasonLabel: null,
+  },
+  appeal: null,
+} satisfies ReportDetail;
 const detail = (status: SupportTicketStatus = 'OPEN') =>
   ok({ ticket: ticket('t1', status), messages: [message('m1', '처음 글')] });
 
@@ -369,6 +389,42 @@ describe('one inquiry', () => {
 
     render(<NewInquiryPageClient query={query} />);
     expect(screen.getByRole('textbox', { name: '내용' })).toHaveValue('');
+  });
+
+  // The record is read once the inquiry was: its box stays blank, the kind it already knows included, until then.
+  it.each([
+    ['the record', ok({ report: appealedReport }), '프로필 · 룸메 후보 신고'],
+    ['only its kind when that read fails', offline, '신고 처리 결과'],
+  ])('shows nothing of what an appeal is about until it can show %s', async (_name, last, text) => {
+    const appeal = {
+      ...ticket('t1'),
+      category: 'APPEAL',
+      appealCategory: 'REPORT_RESULT',
+      relatedEntityId: 'r3',
+    };
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    const calls = stubBff({
+      [DETAIL]: [ok({ ticket: appeal, messages: [message('m1', '처음 글')] })],
+      'GET /api/reports/r3': [
+        held.then(() => {
+          if (last === offline) throw new TypeError(offline);
+          return last;
+        }) as Promise<typeof faqs>,
+      ],
+    });
+    render(<InquiryDetailPageClient id="t1" justSent={false} />);
+    await screen.findByText('처음 글');
+    await waitFor(() => expect(calls.at(-1)?.call).toBe('GET /api/reports/r3'));
+    expect(screen.getByRole('heading', { name: '이의 신청한 신고 결과' })).toBeVisible();
+    expect(screen.queryByRole('list', { name: '이의 신청한 신고 결과' })).toBeNull();
+
+    answer();
+    expect(await screen.findByRole('list', { name: '이의 신청한 신고 결과' })).toHaveTextContent(
+      text,
+    );
   });
 
   // A measure takes one appeal (IE-R9), so a closed appeal against one has no new inquiry to go on in.

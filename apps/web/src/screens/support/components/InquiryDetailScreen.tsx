@@ -5,15 +5,24 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadStatus, StatusBadge } from '@/screens/ui/feedback';
+import { UpLink } from '@/screens/ui/controls/UpLink';
+import {
+  Bar,
+  EmptyState,
+  LoadStatus,
+  Skeleton,
+  StatusBadge,
+  useFirstReading,
+  WordsBar,
+} from '@/screens/ui/feedback';
 import { Callout, FormMessage, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow, ListPane } from '@/screens/ui/list';
+import { BlankRow, ItemList, ItemRow, ListPane } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import type { LoadState } from '@/screens/ui/model/loadState';
+import { isReading, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
+import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiryLimits } from '../model/inquiryForm';
 import {
   appealCategoryLabels,
@@ -24,7 +33,7 @@ import {
 } from '../model/supportCopy';
 import {
   inquiryTone,
-  type AppealedRecord,
+  type AppealedRead,
   type InquiryDetail,
   type InquiryMessage,
   type InquiryPage,
@@ -49,8 +58,8 @@ export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its kind, state and day on top,
 // the messages in order (the member's on the brand's weak color), and the way to answer while it is open. An appeal
-// names what it is about with the way to that record, and the sent line says when its result comes. An inquiry the operators asked about says so
-// above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
+// names what it is about with the way to that record, and the sent line says when its result comes. An inquiry the
+// operators asked about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
 // answer an inquiry refused because it had just been closed stays in its box, and the button carries it into a new
 // inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and off. An inquiry
 // the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries stand beside it
@@ -75,8 +84,8 @@ export function InquiryDetailScreen({
   palette = 'auto',
 }: {
   inquiry: InquiryRead;
-  /** The record an appeal is about, once it was read; without it the appeal says only its kind. */
-  appealed?: AppealedRecord | null;
+  /** The record an appeal is about; without it the appeal says only its kind. */
+  appealed?: AppealedRead;
   /** The member's inquiries' first page, for the list beside the inquiry from 2xl. */
   list?: LoadState<InquiryPage>;
   unreadCount: number;
@@ -109,13 +118,14 @@ export function InquiryDetailScreen({
   const closed = useRef<HTMLTextAreaElement>(null);
   useFocusRequest(focus, { replyResult, lastMessage, closed });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
+  const first = useFirstReading(isReading(inquiry.status));
   const title = inquiry.status === 'missing' ? copy.missing.title : (detail?.subject ?? copy.title);
   return (
     <ActivityPage
       current="support"
       viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={{ href: serviceRoute(servicePaths.inquiries), label: copy.back }}
+      back={[crumbs.support, { href: serviceRoute(servicePaths.inquiries), label: copy.back }]}
       palette={palette}
       listPane={
         list ? (
@@ -131,6 +141,7 @@ export function InquiryDetailScreen({
         ) : undefined
       }
       title={title}
+      reading={first}
       description={
         detail ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -146,20 +157,26 @@ export function InquiryDetailScreen({
         ) : undefined
       }
     >
+      <LoadStatus
+        status={inquiry.status}
+        copy={copy.load}
+        missing={copy.missing.title}
+        onRetry={onRetry}
+      >
+        <ThreadSkeleton />
+      </LoadStatus>
       {inquiry.status === 'missing' ? (
         <EmptyState
           icon={SearchX}
           title={copy.missing.title}
           description={copy.missing.detail}
           action={
-            <Link href={serviceRoute(servicePaths.inquiries)} className={secondaryButton}>
+            <UpLink href={serviceRoute(servicePaths.inquiries)} className={secondaryButton}>
               {copy.missing.action}
-            </Link>
+            </UpLink>
           }
         />
-      ) : inquiry.status !== 'ready' ? (
-        <LoadStatus phase={inquiry.status} copy={copy.load} onRetry={onRetry} />
-      ) : (
+      ) : inquiry.status === 'ready' ? (
         <>
           {justSent && inquiry.value.status === 'OPEN' ? (
             <Callout
@@ -212,23 +229,33 @@ export function InquiryDetailScreen({
             <LockedReply canWriteNew={!restricted} />
           )}
         </>
-      )}
+      ) : null}
     </ActivityPage>
   );
 }
 
-// What an appeal is about: the record with the way to its page, or only the appeal's kind while the record is not read
-// (and when it cannot be).
+// What an appeal is about: the record with the way to its page, or only the appeal's kind when the record cannot be read.
+// The box is blank as a whole while the record is read, the kind it already knows included (fe.ds.loading-skeleton).
 function AppealOfPart({
   inquiry: { appealOf, appealCategory },
   record,
 }: {
   inquiry: InquiryDetail;
-  record: AppealedRecord | null;
+  record: AppealedRead;
 }) {
   if (!appealOf || !appealCategory) return null;
   const label = inquiryDetailCopy.appealOf[appealOf];
   const kind = appealCategoryLabels[appealCategory];
+  if (record === 'reading')
+    return (
+      <PageSection title={label}>
+        <Skeleton>
+          <ItemList>
+            <BlankRow icon title={<Bar className="w-40" />} description={<WordsBar of={kind} />} />
+          </ItemList>
+        </Skeleton>
+      </PageSection>
+    );
   return (
     <PageSection title={label}>
       <ItemList label={label}>
@@ -243,6 +270,30 @@ function AppealOfPart({
           <ItemRow icon={ShieldAlert} title={kind} />
         )}
       </ItemList>
+    </PageSection>
+  );
+}
+
+// The thread's name over the boxes of the inquiry and one answer, while they are read.
+function ThreadSkeleton() {
+  return (
+    <PageSection title={inquiryDetailCopy.thread}>
+      <Skeleton className="flex flex-col gap-3">
+        {['sm:ml-10', 'sm:mr-10'].map((side) => (
+          <div
+            key={side}
+            className={`flex flex-col gap-1.5 rounded-panel border border-stroke-subtle bg-layer-default p-4 ${side}`}
+          >
+            <span className="text-label">
+              <Bar className="w-20" />
+            </span>
+            <span className="text-body-sm">
+              <Bar className="w-full" />
+              <Bar className="w-48" />
+            </span>
+          </div>
+        ))}
+      </Skeleton>
     </PageSection>
   );
 }

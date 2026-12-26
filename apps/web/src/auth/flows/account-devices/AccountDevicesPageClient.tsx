@@ -17,6 +17,7 @@ import { isReconsentRefusal, isRestrictedRefusal, isSignedOutRefusal } from '@/s
 import { loginPathFor, reconsentPathFor, RESTRICTED_PATH } from '@/screens/auth';
 import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
+import { afterSkeleton } from '@/hooks/skeletonRest';
 
 const PATH = accountPaths.devices;
 const AWAY = {
@@ -54,19 +55,21 @@ export default function AccountDevicesPageClient() {
     if (!signedIn) return;
     const controller = new AbortController();
     accountApi.listSessions(controller.signal).then(
-      (answer) => {
-        if (controller.signal.aborted) return;
-        if (answer.ok) {
-          setNow(new Date());
-          setList({ status: 'ready', devices: answer.data });
-        } else if (isSignedOutRefusal(answer)) leave('login');
-        else if (isRestrictedRefusal(answer)) leave('restricted');
-        else if (isReconsentRefusal(answer)) leave('reconsent');
-        else if (!read.quiet) setList({ status: 'unavailable' });
-      },
-      () => {
-        if (!controller.signal.aborted && !read.quiet) setList({ status: 'unavailable' });
-      },
+      (answer) =>
+        afterSkeleton(() => {
+          if (controller.signal.aborted) return;
+          if (answer.ok) {
+            setNow(new Date());
+            setList({ status: 'ready', devices: answer.data });
+          } else if (isSignedOutRefusal(answer)) leave('login');
+          else if (isRestrictedRefusal(answer)) leave('restricted');
+          else if (isReconsentRefusal(answer)) leave('reconsent');
+          else if (!read.quiet) setList({ status: 'unavailable' });
+        }),
+      () =>
+        afterSkeleton(() => {
+          if (!controller.signal.aborted && !read.quiet) setList({ status: 'unavailable' });
+        }),
     );
     return () => controller.abort();
   }, [read, leave, signedIn]);
