@@ -26,13 +26,23 @@ export function useOpenInquiry(
     onRefused,
     onReread: (before, now) => {
       const news = inquiryNews(before, now);
-      if (news) setAnnouncement((last) => ({ id: (last?.id ?? 0) + 1, ...news }));
+      if (!news) return;
+      setAnnouncement((last) => ({
+        id: (last?.id ?? 0) + 1,
+        text: news.text,
+        answerIds: [...(last?.answerIds ?? []), ...news.answerIds],
+      }));
     },
   });
   const list = useOpenRead(supportApi.inquiries, { when: signedIn && beside });
 
   function refreshList() {
     if (beside) void list.refresh();
+  }
+  /** After a follow-up: no notification tells a suspended or banned member of an answer that came before it. */
+  function refreshAfterReply() {
+    if (restricted) void inquiry.refresh();
+    refreshList();
   }
   const unreadCount = useNotificationSignals(
     { signedIn, restricted },
@@ -51,5 +61,11 @@ export function useOpenInquiry(
     },
   );
 
-  return { inquiry, list: beside ? list.state : undefined, refreshList, unreadCount, announcement };
+  return {
+    inquiry,
+    list: beside ? list.state : undefined,
+    refreshAfterReply,
+    unreadCount,
+    announcement,
+  };
 }

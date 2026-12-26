@@ -124,7 +124,7 @@ export function InquiryDetailScreen({
   const replyResult = useRef<HTMLDivElement>(null);
   const lastMessage = useRef<HTMLLIElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const newAnswer = useRef<HTMLLIElement>(null);
+  const items = useRef(new Map<string, HTMLLIElement>());
   useFocusRequest(focus, { replyResult, lastMessage, closed: box });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
   const first = useFirstReading(inquiry.status === 'loading');
@@ -208,14 +208,9 @@ export function InquiryDetailScreen({
             <AppealDecisionNotice outcome={inquiry.value.decision} inThread />
           ) : null}
           <AppealOfPart inquiry={inquiry.value} record={appealed} />
-          <Messages
-            messages={inquiry.value.messages}
-            lastRef={lastMessage}
-            newId={announcement?.answerId}
-            newRef={newAnswer}
-          />
-          {announcement?.answerId ? (
-            <NewAnswerButton key={announcement.answerId} answerRef={newAnswer} />
+          <Messages messages={inquiry.value.messages} lastRef={lastMessage} items={items} />
+          {announcement && announcement.answerIds.length > 0 ? (
+            <NewAnswerButton answerIds={announcement.answerIds} items={items} />
           ) : null}
           <Reply
             key={sentCount}
@@ -302,15 +297,13 @@ function TextSkeleton() {
 function Messages({
   messages: [text, ...later],
   lastRef,
-  newId,
-  newRef,
+  items,
 }: {
   messages: readonly InquiryMessage[];
   /** The last of them takes the focus after the member's follow-up joined it. */
   lastRef: RefObject<HTMLLIElement | null>;
-  /** The answer that came while the page is open. */
-  newId?: string;
-  newRef: RefObject<HTMLLIElement | null>;
+  /** Each of them by its id, for the way to a new answer. */
+  items: RefObject<Map<string, HTMLLIElement>>;
 }) {
   const copy = inquiryDetailCopy;
   return (
@@ -330,10 +323,11 @@ function Messages({
               <Message
                 key={message.id}
                 message={message}
-                itemRefs={[
-                  index === later.length - 1 ? lastRef : null,
-                  message.id === newId ? newRef : null,
-                ]}
+                itemRef={(item) => {
+                  if (item) items.current.set(message.id, item);
+                  else items.current.delete(message.id);
+                  if (index === later.length - 1) lastRef.current = item;
+                }}
               />
             ))}
           </ol>
@@ -348,17 +342,15 @@ function Messages({
 // the fill away. Each can hold the focus: the member's own keeps it when an answer comes after it.
 function Message({
   message,
-  itemRefs,
+  itemRef,
 }: {
   message: InquiryMessage;
-  itemRefs: readonly (RefObject<HTMLLIElement | null> | null)[];
+  itemRef: (item: HTMLLIElement | null) => void;
 }) {
   const own = message.sender === 'USER';
   return (
     <li
-      ref={(item) => {
-        for (const ref of itemRefs) if (ref) ref.current = item;
-      }}
+      ref={itemRef}
       tabIndex={-1}
       className={`flex flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
     >
@@ -390,7 +382,8 @@ function Message({
 // When the inquiry closes under what the member is writing, the same box stays with their words, the focus and the place
 // in them: the reason stands under it, and the button goes on in a new inquiry where one can take it. From a withdrawal
 // request the way leads to the withdrawal instead: an inquiry written by hand does not ask for one, and the request takes
-// no words of the member's, so the reason says that they stay behind. An empty box makes way for the lock.
+// no words of the member's, so the reason says that they stay behind. An empty box makes way for the lock, unless it holds
+// the focus: the member is about to write, and the focus and their place on the page would go with it.
 function Reply({
   status,
   draft,
@@ -419,19 +412,22 @@ function Reply({
   const closed = status === 'CLOSED';
   const [body, setBody] = useState(draft);
   const [missing, setMissing] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [wasClosed, setWasClosed] = useState(closed);
-  const [keepsWords, setKeepsWords] = useState(draft !== '');
+  const [keepsBox, setKeepsBox] = useState(draft !== '');
   if (closed !== wasClosed) {
     setWasClosed(closed);
-    setKeepsWords(body.trim() !== '');
+    setKeepsBox(focused || body.trim() !== '');
   }
   useEffect(() => {
     if (missing) boxRef.current?.focus();
   }, [missing, boxRef]);
-  if (closed && !keepsWords) return <LockedReply canWriteNew={canWriteNew} />;
+  if (closed && !keepsBox) return <LockedReply canWriteNew={canWriteNew} />;
 
   const pending = reply === 'pending';
   const again = withdrawal && copy.unsentWithdrawal[withdrawal.kind];
+  // The box is still the active element when the whole window loses the focus.
+  const noteFocus = () => setFocused(document.activeElement === boxRef.current);
   function handleSubmit() {
     if (closed) return onCarryOn?.(body.trim());
     if (pending) return;
@@ -459,6 +455,8 @@ function Reply({
           event.preventDefault();
           handleSubmit();
         }}
+        onFocus={noteFocus}
+        onBlur={noteFocus}
         className="flex flex-col gap-3"
       >
         <TextAreaField

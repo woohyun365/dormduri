@@ -37,6 +37,16 @@ export function useOpenRead<T>(
     return () => controller.abort();
   }, []);
 
+  /** Draws what was read in place of what the page shows. */
+  function show(now: T) {
+    const before = shown.current;
+    shown.current = now;
+    drawAroundBox(() => {
+      if (before !== undefined) onReread?.(before, now);
+      change(() => now);
+    });
+  }
+
   async function refresh() {
     if (gone) return;
     if (state.status === 'unavailable') {
@@ -53,13 +63,8 @@ export function useOpenRead<T>(
       const answer = await read(signal).catch(() => null);
       if (signal.aborted) break;
       if (sendings.current !== before) due.current = true;
-      else if (answer?.ok) {
-        const { current } = shown;
-        drawAroundBox(() => {
-          onReread?.(current, answer.data);
-          change(() => answer.data);
-        });
-      } else if (answer && !onRefused?.(answer) && answer.status === 404) setGone(answer);
+      else if (answer?.ok) show(answer.data);
+      else if (answer && !onRefused?.(answer) && answer.status === 404) setGone(answer);
     }
     reading.current = false;
   }
@@ -85,5 +90,5 @@ export function useOpenRead<T>(
   }, [state]);
 
   const now: PageRead<T> = gone ? { status: 'unavailable', refusal: gone } : state;
-  return { state: now, retry, change, refresh, whileSending };
+  return { state: now, retry, change, show, refresh, whileSending };
 }

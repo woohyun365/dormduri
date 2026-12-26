@@ -80,6 +80,6 @@ export function inquiryTone(status: SupportTicketStatus): StatusTone {
 export type InquiryAnnouncement = {
   readonly id: number;
   readonly text: string;
-  /** Their first new answer, when they answered. */
-  readonly answerId?: string;
+  /** Every answer of theirs that came so far, in their order. */
+  readonly answerIds: readonly string[];
 };

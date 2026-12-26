@@ -9,5 +9,6 @@ export function drawAroundBox(draw: () => void) {
   if (!(box instanceof HTMLTextAreaElement)) return draw();
   const { top } = box.getBoundingClientRect();
   flushSync(draw);
+  if (!box.isConnected) return;
   window.scrollBy({ top: box.getBoundingClientRect().top - top, behavior: 'instant' });
 }

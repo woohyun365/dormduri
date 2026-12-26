@@ -218,6 +218,21 @@ for (const { width, height } of [
   }
 }
 
+test('an empty box that has the focus stays in its place when the inquiry closes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 450 });
+  await openStory(page, LIVE);
+  const box = page.getByRole('textbox', { name: inquiryDetailCopy.reply });
+  await box.click();
+  const before = await top(box);
+  await page.getByRole('button', { name: '답변하고 닫음', exact: true }).click();
+  await expect(bubble(page, arrivedAnswer)).toBeAttached();
+  await expect(box).toHaveAccessibleDescription(inquiryDetailCopy.unsent.reason);
+  await expect(box).toBeFocused();
+  expect(Math.abs((await top(box)) - before)).toBeLessThanOrEqual(1);
+});
+
 test('an answer below the screen has a button that leads to it and then goes away', async ({
   page,
 }) => {

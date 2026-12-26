@@ -58,20 +58,24 @@ export function toInquiryDetail(
 }
 
 /**
- * What the operators did between two reads of one inquiry: in words, and their first new answer. Null when nothing the
- * member has to hear of.
+ * What the operators did between two reads of one inquiry: in words, and their new answers. Null when nothing the member
+ * has to hear of.
  */
 export function inquiryNews(
   before: SupportTicketDetailResponse,
   now: SupportTicketDetailResponse,
 ): Omit<InquiryAnnouncement, 'id'> | null {
   const known = new Set(before.messages.map(({ id }) => id));
-  const answer = now.messages.find(({ id, senderType }) => senderType !== 'USER' && !known.has(id));
+  const answerIds = now.messages
+    .filter(({ id, senderType }) => senderType !== 'USER' && !known.has(id))
+    .map(({ id }) => id);
   const { status } = now.ticket;
   const ended =
     status !== before.ticket.status && (status === 'RESOLVED' || status === 'CLOSED')
       ? inquiryDetailCopy.ended[status]
       : null;
-  const text = [answer && inquiryDetailCopy.answered, ended].filter(Boolean).join(' ');
-  return text ? { text, answerId: answer?.id } : null;
+  const text = [answerIds.length > 0 && inquiryDetailCopy.answered, ended]
+    .filter(Boolean)
+    .join(' ');
+  return text ? { text, answerIds } : null;
 }

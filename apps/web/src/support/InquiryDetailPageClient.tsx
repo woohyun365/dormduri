@@ -72,12 +72,12 @@ export default function InquiryDetailPageClient({
   const page = useSignedInPage(session, { path });
   const restricted = useRestrictedBar(session);
   const sendAway = useSendAway(path);
-  const { inquiry, list, refreshList, unreadCount, announcement } = useOpenInquiry(id, {
+  const { inquiry, list, refreshAfterReply, unreadCount, announcement } = useOpenInquiry(id, {
     signedIn: page.signedIn,
     restricted: restricted !== undefined,
     onRefused: sendAway,
   });
-  const { state, retry, change, whileSending } = inquiry;
+  const { state, retry, change, show, whileSending } = inquiry;
   const ticket = state.status === 'ready' ? state.value.ticket : null;
   const appealed = useAppealedRecord(ticket);
   const [reply, setReply] = useState<ReplySubmit>('idle');
@@ -92,7 +92,7 @@ export default function InquiryDetailPageClient({
     if (answer?.ok) {
       const { ticket, message } = answer.data;
       change(({ messages }) => ({ ticket, messages: [...messages, message] }));
-      refreshList();
+      refreshAfterReply();
       setSentCount((count) => count + 1);
       setReply('idle');
       askFocus('lastMessage');
@@ -101,7 +101,8 @@ export default function InquiryDetailPageClient({
     if (answer && sendAway(answer)) return;
     if (answer?.code === 'SUPPORT_TICKET_CLOSED') {
       const latest = await supportApi.inquiry(id).catch(() => null);
-      change(latest?.ok ? () => latest.data : closedNow);
+      if (latest?.ok) show(latest.data);
+      else change(closedNow);
       setReply('idle');
       askFocus('closed');
       return;

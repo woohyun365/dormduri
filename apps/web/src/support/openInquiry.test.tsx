@@ -102,20 +102,27 @@ const arrive = (feed: ReturnType<typeof fakeFeed>, id?: string) =>
   act(async () => feed.arrive(notice(id)));
 
 // What the browser says of a new answer's place, driven by the test.
-let place: (at: { isIntersecting: boolean; top: number }) => void;
+let place: (target: Element, at: { isIntersecting: boolean; top: number }) => void;
 class FakeObserver {
+  private readonly targets = new Set<Element>();
   constructor(tell: IntersectionObserverCallback) {
-    place = ({ isIntersecting, top }) =>
+    place = (target, { isIntersecting, top }) => {
+      expect(this.targets).toContain(target);
       act(() =>
         tell(
-          [{ isIntersecting, boundingClientRect: { top } } as IntersectionObserverEntry],
+          [{ target, isIntersecting, boundingClientRect: { top } } as IntersectionObserverEntry],
           this as unknown as IntersectionObserver,
         ),
       );
+    };
   }
-  observe = () => undefined;
-  disconnect = () => undefined;
+  observe = (target: Element) => void this.targets.add(target);
+  disconnect = () => this.targets.clear();
 }
+const below = { isIntersecting: false, top: 900 };
+const onScreen = { isIntersecting: true, top: 0 };
+const way = () => screen.queryByRole('button', { name: '새 답변 보기' });
+const itemOf = async (words: string) => (await screen.findByText(words)).closest('li')!;
 
 beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', FakeObserver);
@@ -138,15 +145,52 @@ describe('an inquiry left open', () => {
     stubBff({ [DETAIL]: [inquiry('OPEN'), answered()] });
     const feed = await open();
     await arrive(feed);
-    const item = (await screen.findByText('운영팀 답변')).closest('li')!;
-    const way = () => screen.queryByRole('button', { name: '새 답변 보기' });
+    const item = await itemOf('운영팀 답변');
     expect(way()).toBeNull();
-    place({ isIntersecting: false, top: 900 });
+    place(item, below);
     item.scrollIntoView = vi.fn();
     fireEvent.click(way()!);
     expect(item.scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
     expect(item).toHaveFocus();
-    place({ isIntersecting: true, top: 0 });
+    place(item, onScreen);
+    expect(way()).toBeNull();
+  });
+
+  it('keeps the way to an answer not seen yet when the inquiry closes after it', async () => {
+    stubBff({ [DETAIL]: [inquiry('OPEN'), answered(), inquiry('CLOSED', answer)] });
+    const feed = await open();
+    await arrive(feed);
+    const item = await itemOf('운영팀 답변');
+    place(item, below);
+    await arrive(feed);
+    await screen.findByText('닫힘');
+    expect(heard()).toContain('문의가 닫혔어요.');
+    expect(way()).toBeVisible();
+    place(item, onScreen);
+    expect(way()).toBeNull();
+  });
+
+  it('leads to the first of two answers not seen yet, then to the second', async () => {
+    const second = message('a2', '둘째 답변', 'OPERATOR');
+    stubBff({ [DETAIL]: [inquiry('OPEN'), answered(), inquiry('RESOLVED', answer, second)] });
+    const feed = await open();
+    await arrive(feed);
+    const items = [await itemOf('운영팀 답변')];
+    place(items[0]!, below);
+    await arrive(feed);
+    items.push(await itemOf('둘째 답변'));
+    for (const item of items) {
+      item.scrollIntoView = vi.fn();
+      place(item, below);
+    }
+    fireEvent.click(way()!);
+    expect(items[0]).toHaveFocus();
+    place(items[0]!, onScreen);
+    fireEvent.click(way()!);
+    expect(items[1]).toHaveFocus();
+    // Scrolled away again it has still been seen.
+    place(items[0]!, below);
+    place(items[1]!, onScreen);
     expect(way()).toBeNull();
   });
 
@@ -228,6 +272,53 @@ describe('an inquiry left open', () => {
     expect(box()).toHaveValue('쓰던 글');
     await feed.goStale();
     expect(await screen.findByText('운영팀 답변')).toBeVisible();
+  });
+
+  it('keeps what an appeal is about, and does not read it again', async () => {
+    const appeal = (status: SupportTicketStatus) => ({
+      ...ticket(status),
+      category: 'APPEAL' as const,
+      appealCategory: 'REPORT_RESULT' as const,
+      relatedEntityId: 'r1',
+    });
+    const record = 'GET /api/reports/r1';
+    const calls = stubBff({
+      [DETAIL]: [
+        ok({ ticket: appeal('OPEN'), messages: [first] }),
+        ok({ ticket: appeal('WAITING_USER'), messages: [first, answer] }),
+      ],
+      [record]: [
+        ok({
+          report: {
+            id: 'r1',
+            targetType: 'PROFILE',
+            targetLabel: '룸메 후보',
+            reason: 'OTHER',
+            receivedAt: at(0),
+            status: 'RESOLVED',
+            reviewStartedAt: null,
+            closedAt: at(0),
+            outcome: 'NO_ACTION',
+            submission: {
+              detail: null,
+              optionalActionResult: null,
+              seasonId: null,
+              seasonLabel: null,
+            },
+            appeal: null,
+          },
+        }),
+      ],
+    });
+    const feed = await open();
+    const about = await screen.findByRole('list', { name: '이의 신청한 신고 결과' });
+    expect(about).toHaveTextContent('룸메 후보');
+    await arrive(feed);
+    expect(await screen.findByText('운영팀 답변')).toBeVisible();
+    await arrive(feed);
+    await waitFor(() => expect(reads(calls)).toBe(3));
+    expect(about).toBeInTheDocument();
+    expect(calls.filter(({ call }) => call === record)).toHaveLength(1);
   });
 
   it('reads as not found once the inquiry was deleted, and asks no more', async () => {
@@ -330,6 +421,29 @@ describe('writing in an inquiry left open', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  it('keeps an empty box that has the focus when the inquiry closes', async () => {
+    stubBff({ [DETAIL]: [inquiry('OPEN'), inquiry('CLOSED')] });
+    const feed = await open();
+    const before = box();
+    before.focus();
+    // Another window took the focus; the box has it again when the member comes back.
+    fireEvent.blur(before);
+    await arrive(feed);
+    await screen.findByText('닫힘');
+    expect(box()).toBe(before);
+    expect(before).toHaveFocus();
+    expect(before).toHaveAccessibleDescription('문의가 닫혀서 보낼 수 없어요.');
+  });
+
+  it('locks an empty box the focus has left', async () => {
+    stubBff({ [DETAIL]: [inquiry('OPEN'), inquiry('CLOSED')] });
+    const feed = await open();
+    act(() => box().focus());
+    act(() => box().blur());
+    await arrive(feed);
+    expect(await screen.findByText('닫힌 문의라 더 쓸 수 없어요.')).toBeVisible();
+  });
+
   it('keeps what was just sent when an older read answers after it', async () => {
     const slow = Promise.withResolvers<ReturnType<typeof inquiry>>();
     const sent = message('m2', '더');
@@ -390,6 +504,25 @@ describe('a sending that failed in an inquiry left open', () => {
     expect(screen.getByText('추가 문의를 보내지 못했어요')).toBeVisible();
     expect(box()).toHaveValue('더');
   });
+
+  it('tells of the answer that closed the inquiry before it was sent, once', async () => {
+    const calls = stubBff({
+      [DETAIL]: [inquiry('OPEN'), inquiry('CLOSED', answer)],
+      [REPLY]: [refused(409, 'SUPPORT_TICKET_CLOSED')],
+    });
+    const feed = await open();
+    write('더');
+    send();
+    const item = await itemOf('운영팀 답변');
+    expect(heard()).toContain('새 답변이 왔어요. 문의가 닫혔어요.');
+    place(item, below);
+    expect(way()).toBeVisible();
+    const line = screen.getByText('새 답변이 왔어요. 문의가 닫혔어요.');
+    await arrive(feed);
+    expect(reads(calls)).toBe(3);
+    expect(screen.getByText('새 답변이 왔어요. 문의가 닫혔어요.')).toBe(line);
+    expect(box()).toHaveValue('더');
+  });
 });
 
 describe('without the notifications', () => {
@@ -412,6 +545,20 @@ describe('without the notifications', () => {
     await show('visible');
     expect(await screen.findByText('운영팀 답변')).toBeVisible();
     expect(reads(calls)).toBe(2);
+  });
+
+  it('shows a suspended member the answer their own follow-up came after', async () => {
+    sessionIs({ status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' });
+    const sent = message('m2', '더');
+    stubBff({
+      [DETAIL]: [inquiry('OPEN'), inquiry('WAITING_OPERATOR', answer, sent)],
+      [REPLY]: [ok({ ticket: ticket('WAITING_OPERATOR'), message: sent })],
+    });
+    render(<InquiryDetailPageClient id="t1" justSent={false} />);
+    await screen.findByText('처음 글');
+    write('더');
+    send();
+    expect(await screen.findByText('운영팀 답변')).toBeVisible();
   });
 });
 

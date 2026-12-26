@@ -142,11 +142,11 @@ function OpenInquiryFlow(args: Parameters<typeof InquiryDetailScreen>[0]) {
           { id: answerId, sender: 'OPERATOR', at: '방금', body: arrivedAnswer },
         ],
       });
-      setAnnouncement({
+      setAnnouncement((last) => ({
         id: inquiry.messages.length,
         text: inquiryDetailCopy.answered,
-        answerId,
-      });
+        answerIds: [...(last?.answerIds ?? []), answerId],
+      }));
     });
   // The buttons stand for the operators, so a press leaves the focus where the member has it.
   return (

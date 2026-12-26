@@ -5,37 +5,58 @@ import { useEffect, useState, type RefObject } from 'react';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
 import { inquiryDetailCopy } from '../model/supportCopy';
 
-// The way to an answer that came while its place was off the screen, at the edge it lies beyond. It goes away for good
-// once the answer has been on the screen.
-export function NewAnswerButton({ answerRef }: { answerRef: RefObject<HTMLLIElement | null> }) {
-  const [place, setPlace] = useState<'above' | 'below' | null>(null);
+type Place = 'above' | 'below' | 'seen';
+
+// The way to the first answer that came while its place was off the screen, at the edge it lies beyond. An answer that has
+// been on the screen once needs none again.
+export function NewAnswerButton({
+  answerIds,
+  items,
+}: {
+  /** The answers that came while the page is open, in their order. */
+  answerIds: readonly string[];
+  /** The messages on the page by their id. */
+  items: RefObject<ReadonlyMap<string, HTMLLIElement>>;
+}) {
+  const [places, setPlaces] = useState<ReadonlyMap<string, Place>>(new Map());
   useEffect(() => {
-    const answer = answerRef.current;
-    if (!answer) return;
+    const ids = new Map<Element, string>();
     // A sliver at the edge is not yet an answer on the screen.
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-        if (entry.isIntersecting) observer.disconnect();
-        setPlace(
-          entry.isIntersecting ? null : entry.boundingClientRect.top < 0 ? 'above' : 'below',
-        );
-      },
+      (entries) =>
+        setPlaces((last) => {
+          const next = new Map(last);
+          for (const { target, isIntersecting, boundingClientRect } of entries) {
+            const id = ids.get(target);
+            if (id === undefined || next.get(id) === 'seen') continue;
+            next.set(id, isIntersecting ? 'seen' : boundingClientRect.top < 0 ? 'above' : 'below');
+          }
+          return next;
+        }),
       { rootMargin: '-48px 0px' },
     );
-    observer.observe(answer);
+    for (const id of answerIds) {
+      const item = items.current.get(id);
+      if (!item) continue;
+      ids.set(item, id);
+      observer.observe(item);
+    }
     return () => observer.disconnect();
-  }, [answerRef]);
-  if (!place) return null;
-  const Arrow = place === 'above' ? ArrowUp : ArrowDown;
+  }, [answerIds, items]);
+
+  const answerId = answerIds.find((id) => (places.get(id) ?? 'seen') !== 'seen');
+  if (answerId === undefined) return null;
+  const above = places.get(answerId) === 'above';
+  const Arrow = above ? ArrowUp : ArrowDown;
   return (
     <button
       type="button"
       onClick={() => {
-        answerRef.current?.scrollIntoView({ block: 'start' });
-        answerRef.current?.focus({ preventScroll: true });
+        const answer = items.current.get(answerId);
+        answer?.scrollIntoView({ block: 'start' });
+        answer?.focus({ preventScroll: true });
       }}
-      className={`${secondaryButton} fixed left-1/2 z-40 -translate-x-1/2 rounded-full ${place === 'above' ? 'top-4' : 'bottom-4'}`}
+      className={`${secondaryButton} fixed left-1/2 z-40 -translate-x-1/2 rounded-full ${above ? 'top-4' : 'bottom-4'}`}
     >
       <Arrow aria-hidden="true" className="size-4 shrink-0" />
       {inquiryDetailCopy.showAnswer}
