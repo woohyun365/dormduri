@@ -173,7 +173,6 @@ describe('roommateActions.client', () => {
       targetId: 'target-1',
       reason: 'FALSE_PROFILE',
       detail: null,
-      evidenceAttachmentIds: [],
       optionalAction: 'BLOCK_TARGET',
       falseReportDisclaimerAccepted: true,
     });

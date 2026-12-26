@@ -57,6 +57,15 @@ describe('report shared contract', () => {
         falseReportDisclaimerAccepted: true,
       }),
     ).toMatchObject({ reason: 'SEXUAL_HARASSMENT', optionalAction: 'BLOCK_TARGET' });
+    expect(
+      createReportRequestSchema.safeParse({
+        targetType: 'PROFILE',
+        targetId: 'target-user-1',
+        reason: 'OTHER',
+        evidenceAttachmentIds: [],
+        falseReportDisclaimerAccepted: true,
+      }).success,
+    ).toBe(false);
 
     expect(
       createReportResponseSchema.parse({

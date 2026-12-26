@@ -583,7 +583,7 @@ describe('DB role grant table', () => {
         .map(describeRow),
     ).toEqual([
       'Season,backoffice_runtime,SELECT,id academicYear name seasonEndDate',
-      'ReportCase,backoffice_runtime,SELECT,id reporterUserId targetType targetId targetUserId targetParticipantId targetThreadId targetMessageId targetMatchRequestId seasonId reason riskTier status detail evidenceAttachmentIds targetSnapshot receivedAt reviewStartedAt closedAt resolution',
+      'ReportCase,backoffice_runtime,SELECT,id reporterUserId targetType targetId targetUserId targetParticipantId targetThreadId targetMessageId targetMatchRequestId seasonId reason riskTier status detail targetSnapshot receivedAt reviewStartedAt closedAt resolution',
       'ReportCase,backoffice_runtime,UPDATE,status reviewStartedAt closedAt resolution updatedAt',
       'ReportCaseEvent,backoffice_runtime,INSERT,',
       'Sanction,backoffice_runtime,SELECT INSERT,',

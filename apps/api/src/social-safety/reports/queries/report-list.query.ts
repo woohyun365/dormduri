@@ -4,11 +4,13 @@ import type { AuthenticatedUserContext } from '#platform/security/access/auth-ac
 import { ReportPresenter } from '../presenters/report.presenter.js';
 import { ReportRepository } from '../repositories/report.repository.js';
 import { decodeReportListCursor } from './report-list.cursor.js';
+import { ReportTargetNameQuery } from './report-target-name.query.js';
 
 @Injectable()
 export class ReportListQuery {
   constructor(
     private readonly repository: ReportRepository,
+    private readonly targetNameQuery: ReportTargetNameQuery,
     private readonly presenter: ReportPresenter,
   ) {}
 
@@ -24,6 +26,7 @@ export class ReportListQuery {
       seasonId: query.seasonId,
       seasonScope: query.seasonScope,
     });
-    return this.presenter.toListResponse({ records, limit: query.limit });
+    const targetNames = await this.targetNameQuery.findByReport(records);
+    return this.presenter.toListResponse({ records, targetNames, limit: query.limit });
   }
 }

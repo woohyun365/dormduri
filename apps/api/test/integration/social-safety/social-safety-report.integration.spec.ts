@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { notificationPayloadSchemaByKind } from '@repo/notifications-contract';
-import { createReportResponseSchema, reportRateLimitErrorSchema } from '@repo/safety-contract';
+import {
+  createReportResponseSchema,
+  reportDetailResponseSchema,
+  reportListResponseSchema,
+  reportRateLimitErrorSchema,
+} from '@repo/safety-contract';
 import request from 'supertest';
 import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
@@ -650,20 +655,62 @@ describe('Social-safety report intake integration', () => {
     ).resolves.toBe(0);
   });
 
-  it('chat message report는 raw body 없이 message pointer와 unverified attachment pointer event만 남긴다', async () => {
-    await seedDirectThreadWithMessage();
+  it.each([
+    ['PROFILE', 'target-user'],
+    ['MATCH_REQUEST', 'report-match-request'],
+    ['CHAT_THREAD', 'report-thread'],
+    ['CHAT_MESSAGE', 'report-message'],
+  ] as const)(
+    '%s 신고는 신고 당시 닉네임을 본인 목록과 상세에만 보이고 알림에는 싣지 않는다',
+    async (targetType, targetId) => {
+      await seedPendingMatchRequest();
+      await seedDirectThreadWithMessage();
+      const submitted = await submitProfileReport({ targetType, targetId });
+      expect(submitted.status).toBe(201);
+      const { id } = createReportResponseSchema.parse(submitted.body).report;
+      const shownNames = async () => {
+        const authorization = await authHeader();
+        const read = (path: string) =>
+          request(httpServer).get(path).set('Authorization', authorization).expect(200);
+        const list = reportListResponseSchema.parse((await read('/api/reports')).body);
+        const detail = reportDetailResponseSchema.parse((await read(`/api/reports/${id}`)).body);
+        return [...list.items.map(({ targetLabel }) => targetLabel), detail.report.targetLabel];
+      };
 
-    const response = await request(httpServer)
-      .post('/api/reports')
-      .set('Authorization', await authHeader())
-      .send({
-        targetType: 'CHAT_MESSAGE',
-        targetId: 'report-message',
-        reason: 'SPAM_OR_AD',
-        evidenceAttachmentIds: ['attachment-pointer-1'],
-        falseReportDisclaimerAccepted: true,
-      })
-      .expect(201);
+      expect(await shownNames()).toEqual(['타겟님', '타겟님']);
+
+      // An operator who replaces the nickname rewrites the season's copy too.
+      await prisma.seasonParticipantProfile.update({
+        where: { participantId: 'target-participant' },
+        data: { nicknameSnapshot: '임시이름', nicknameNormalizedSnapshot: '임시이름' },
+      });
+      expect(await shownNames()).toEqual(['타겟님', '타겟님']);
+
+      await prisma.userAccount.update({
+        where: { id: 'target-user' },
+        data: { deletedAt: await prisma.getDatabaseNow() },
+      });
+      expect(await shownNames()).toEqual(['탈퇴한 사용자', '탈퇴한 사용자']);
+
+      const sent = [
+        ...(await prisma.userNotification.findMany()),
+        ...(await prisma.notificationOutboxEvent.findMany()),
+      ];
+      expect(sent).not.toEqual([]);
+      expect(JSON.stringify(sent)).not.toMatch(/타겟|임시이름/u);
+    },
+  );
+
+  it('chat message report는 raw body 없이 message pointer만 남기고, 첨부 칸이 든 요청은 접수하지 않는다', async () => {
+    await seedDirectThreadWithMessage();
+    const target = { targetType: 'CHAT_MESSAGE', targetId: 'report-message', reason: 'SPAM_OR_AD' };
+
+    const refused = await submitProfileReport({ ...target, evidenceAttachmentIds: ['pointer-1'] });
+    expect(refused.status).toBe(400);
+    await expectNoReportSideEffects();
+
+    const response = await submitProfileReport(target);
+    expect(response.status).toBe(201);
     const body = createReportResponseSchema.parse(response.body);
 
     const reportCase = await prisma.reportCase.findUniqueOrThrow({ where: { id: body.report.id } });
@@ -671,10 +718,6 @@ describe('Social-safety report intake integration', () => {
     expect(JSON.stringify(reportCase.targetSnapshot)).not.toContain(
       'notification이나 report event',
     );
-    await expect(
-      prisma.reportCaseEvent.count({
-        where: { eventType: 'UNVERIFIED_ATTACHMENT_POINTERS_RECORDED' },
-      }),
-    ).resolves.toBe(1);
+    await expect(reportEventTypes(body.report.id)).resolves.toEqual(INTAKE_EVENT_TYPES);
   });
 });

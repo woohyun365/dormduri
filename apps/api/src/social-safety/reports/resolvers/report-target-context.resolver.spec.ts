@@ -25,6 +25,9 @@ const prisma = {
   seasonParticipant: {
     findFirst: vi.fn(),
   },
+  seasonParticipantProfile: {
+    findUnique: vi.fn(),
+  },
   matchRequest: {
     findFirst: vi.fn(),
   },
@@ -47,6 +50,7 @@ describe('ReportTargetContextResolver', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.seasonParticipant.findFirst.mockResolvedValue(actorParticipant);
+    prisma.seasonParticipantProfile.findUnique.mockResolvedValue({ nicknameSnapshot: '타겟' });
     prisma.matchRequest.findFirst.mockResolvedValue(null);
     resolveThreadTarget.mockResolvedValue({
       threadId: 'thread-1',
@@ -104,6 +108,7 @@ describe('ReportTargetContextResolver', () => {
         closedReason: null,
         participantAId: 'participant-actor',
         participantBId: 'participant-target',
+        targetDisplayName: '타겟',
       },
     });
 

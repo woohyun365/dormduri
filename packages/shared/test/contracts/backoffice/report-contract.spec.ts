@@ -35,7 +35,6 @@ const detail = {
     ...row,
     reporterUserId: 'reporter',
     detail: '프로필이 사실과 달라요.',
-    attachmentCount: 0,
     targetDisplayName: '지우',
     season: { id: 'season-1', name: '2026년 2학기' },
   },
@@ -115,9 +114,10 @@ describe('backoffice report detail contract', () => {
     ).toBe(expected);
   });
 
-  it('refuses the name and the address of a member', () => {
+  it('refuses the name and the address of a member and an attachment count', () => {
     for (const changed of [
       { ...detail, report: { ...detail.report, reporterEmail: 'member@example.test' } },
+      { ...detail, report: { ...detail.report, attachmentCount: 0 } },
       { ...detail, reportedMember: { ...detail.reportedMember, nickname: '지우' } },
       { ...detail, reportedTexts: [{ ...reportedText, senderParticipantId: 'participant-1' }] },
     ]) {

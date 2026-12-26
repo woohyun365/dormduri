@@ -316,7 +316,6 @@ enum ReportCaseEventType {
   REPORT_RECEIPT_NOTIFICATION_QUEUED
   OPTIONAL_BLOCK_RESULT_RECORDED
   RETENTION_REFERENCE_RECORDED
-  UNVERIFIED_ATTACHMENT_POINTERS_RECORDED
   REVIEW_STARTED
   RESOLVED
 }
@@ -1373,8 +1372,6 @@ model ReportCase {
   riskTier                        ReportRiskTier
   status                          ReportStatus      @default(SUBMITTED)
   detail                          String?
-  evidenceAttachmentIds           Json?
-  evidenceAttachmentPolicy        String?
   optionalBlockRequested          Boolean           @default(false)
   optionalBlockResult             Json?
   falseReportDisclaimerAcceptedAt DateTime          @db.Timestamptz(3)
