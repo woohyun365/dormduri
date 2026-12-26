@@ -6,6 +6,9 @@
 //   비밀번호를 바꾼 뒤 실패하면 그 자리에서 원래 비밀번호로 되돌리기를 한 번 시도하고, 되돌리지 못하면 '저장된 비밀번호와 다를 수
 //   있음'을 남겨 VP-28 회전 복구로 넘긴다.
 // - login mode(cron): 로그인 → session 읽기 → 로그아웃. 켜진 점검에서 Auth 닫힘은 건너뜀이 아니라 실패다.
+// - 두 mode 모두 마지막 로그아웃 바로 앞에서 운영 기초 화면과 실시간 연결을 본다(ops-smoke.mjs). deploy mode에서는 비밀번호를
+//   되돌린 뒤라 그 실패가 저장된 비밀번호를 어긋나게 하지 않는다. 실패해도 로그아웃까지 한 뒤 exit 1이다. 표는 열렸는데 닫힌
+//   화면을 건너뛸지는 OPS_CLOSED_SURFACE(fail·skip, 없으면 fail)로 받는다.
 // 메일 주소·비밀번호는 환경 변수(GitHub environment secret)로만 받고, 바꿀 비밀번호는 run 안에서 무작위로 만들어 GitHub mask에
 // 건다. 출력은 단계 이름과 결과 분류(인증 실패·서버 오류·시간 초과·cookie 속성·Auth 닫힘)뿐이고 메일·비밀번호·cookie·응답
 // 본문을 쓰지 않는다.
@@ -15,6 +18,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { CANONICAL_HOST } from './ingress-smoke.mjs';
+import { opsOutputLines, opsSummaryLine, runOpsSmoke } from './ops-smoke.mjs';
 
 export const AUTH_SMOKE_MODES = Object.freeze(['deploy', 'login']);
 // 운영 BFF가 쓰는 cookie 이름(apps/web/src/config/auth-cookie.config.ts의 운영 이름).
@@ -26,6 +30,9 @@ export const FAILURE_KINDS = Object.freeze({
   cookie: 'cookie 속성',
   closed: 'Auth 닫힘',
   config: '계정 secret 없음',
+  'surface-closed': '화면 닫힘',
+  'surface-read': '화면 읽기 실패',
+  realtime: '실시간 연결 실패',
 });
 // Auth 닫힘: ingress가 BFF 경로(`/api` 아래)에 내는 '준비 중' JSON 503. 원본 표 ingress-responses.json의 api-coming-soon 행을
 // 읽는다(그 표와 nginx 설정·ingress image smoke의 대조는 ingress-responses.test.mjs가 한다).
@@ -97,22 +104,20 @@ export function cookieAttributeProblems(cookies) {
 
 const isTimeout = (error) => error?.name === 'TimeoutError' || error?.name === 'AbortError';
 
-async function post(context, path, body = {}) {
-  const headers = {
-    accept: 'application/json',
-    'content-type': 'application/json',
-    origin: context.origin,
-    'sec-fetch-site': 'same-origin',
-  };
+const post = (context, path, body = {}) => send(context, 'POST', path, body);
+
+async function send(context, method, path, body) {
+  const headers = { accept: 'application/json', 'sec-fetch-site': 'same-origin' };
+  if (body) Object.assign(headers, { 'content-type': 'application/json', origin: context.origin });
   if (context.jar.size)
     headers.cookie = [...context.jar].map(([name, value]) => `${name}=${value}`).join('; ');
   let response;
   let json = null;
   try {
     response = await context.fetch(new URL(path, context.origin).href, {
-      method: 'POST',
+      method,
       headers,
-      body: JSON.stringify(body),
+      ...(body ? { body: JSON.stringify(body) } : {}),
       redirect: 'manual',
       signal: AbortSignal.timeout(context.timeoutMs),
     });
@@ -135,13 +140,12 @@ async function post(context, path, body = {}) {
 const failureOf = ({ status, json }) =>
   status >= 400 && status < 500 && json?.success === false ? 'auth' : 'server';
 
+const isClosed = ({ status, json }) =>
+  status === AUTH_CLOSED_RESPONSE.status && json?.status === AUTH_CLOSED_RESPONSE.bodyStatus;
+
 async function probe(context, path) {
   const response = await post(context, path);
-  if (
-    response.status === AUTH_CLOSED_RESPONSE.status &&
-    response.json?.status === AUTH_CLOSED_RESPONSE.bodyStatus
-  )
-    return 'closed';
+  if (isClosed(response)) return 'closed';
   if (response.status === 200 && response.json?.status === 'unauthenticated') return 'open';
   throw new StepFailure('server');
 }
@@ -203,6 +207,20 @@ async function restorePassword(context, original, changed) {
   }
 }
 
+// 운영 화면 단계가 쓰는 요청. 로그인 없는 읽기는 빈 cookie jar로 보내 로그인 상태가 섞이지 않게 한다.
+const surfaceRequest =
+  (context) =>
+  async ({ method, path, signedIn, timeoutMs }) => {
+    const jar = signedIn ? context.jar : new Map();
+    const response = await send(
+      { ...context, jar, timeoutMs },
+      method,
+      path,
+      method === 'POST' ? {} : undefined,
+    );
+    return { status: response.status, json: response.json, closed: isClosed(response) };
+  };
+
 export async function runAuthSmoke({
   mode,
   origin = `https://${CANONICAL_HOST}`,
@@ -212,12 +230,14 @@ export async function runAuthSmoke({
   timeoutMs = DEFAULT_TIMEOUT_MS,
   newPassword = randomPassword,
   forceFailure = false,
+  checkSurfaces = null,
 }) {
   if (!AUTH_SMOKE_MODES.includes(mode)) throw new Error(`unknown auth smoke mode: ${mode}`);
   const context = { origin, email, fetch, timeoutMs, jar: new Map() };
   const steps = [];
   let current = 'session-probe';
   let changedPassword = null;
+  let surfaces = null;
   const step = async (name, action) => {
     current = name;
     await action();
@@ -231,7 +251,7 @@ export async function runAuthSmoke({
     if (state === 'closed') {
       if (mode === 'login') throw new StepFailure('closed');
       steps.push({ name: current, result: 'skipped' });
-      return { mode, outcome: 'skipped', steps, failure: null, passwordMayDiffer: false };
+      return { mode, outcome: 'skipped', steps, failure: null, passwordMayDiffer: false, surfaces };
     }
     steps.push({ name: current, result: 'ok' });
     // Auth가 열렸으면 계정 secret이 있어야 한다(Owner가 열기 전에 넣는다). 닫혀 있으면 secret 없이도 건너뛴다.
@@ -249,8 +269,9 @@ export async function runAuthSmoke({
       await step('change-password-back', () => changePassword(context, next, password));
       changedPassword = null;
     }
+    if (checkSurfaces) surfaces = await checkSurfaces({ origin, request: surfaceRequest(context) });
     await step(mode === 'deploy' ? 'logout-after-restore' : 'logout', () => logout(context));
-    return { mode, outcome: 'passed', steps, failure: null, passwordMayDiffer: false };
+    return { mode, outcome: 'passed', steps, failure: null, passwordMayDiffer: false, surfaces };
   } catch (error) {
     if (!(error instanceof StepFailure)) throw error;
     steps.push({ name: current, result: `failed:${error.kind}` });
@@ -262,9 +283,13 @@ export async function runAuthSmoke({
       steps,
       failure: { step: current, kind: error.kind },
       passwordMayDiffer,
+      surfaces,
     };
   }
 }
+
+// run의 실패 분류: Auth 흐름이 먼저고, Auth가 통과했으면 운영 화면이다.
+export const runFailure = ({ failure, surfaces }) => failure ?? surfaces?.failure ?? null;
 
 // 표준 출력 줄: 단계와 분류만.
 export function outputLines(result) {
@@ -299,6 +324,7 @@ if (isDirectExecution()) {
   // 비어 있으면 Auth가 닫혔을 때만 통과(건너뜀)하고 열렸으면 config 실패다.
   const email = process.env.AUTH_SMOKE_EMAIL ?? '';
   const password = process.env.AUTH_SMOKE_PASSWORD ?? '';
+  const closedSurface = process.env.OPS_CLOSED_SURFACE || 'fail';
   const masked = () => {
     const value = randomPassword();
     if (process.env.GITHUB_ACTIONS === 'true') console.log(`::add-mask::${value}`);
@@ -311,14 +337,20 @@ if (isDirectExecution()) {
     password,
     newPassword: masked,
     forceFailure: process.argv.includes('--force-failure'),
+    checkSurfaces: (options) => runOpsSmoke({ ...options, closedSurface }),
   });
-  for (const line of outputLines(result)) console.log(line);
+  const { surfaces } = result;
+  for (const line of [...outputLines(result), ...opsOutputLines(surfaces)]) console.log(line);
   if (process.env.GITHUB_STEP_SUMMARY)
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summaryLine(result, label)}\n`);
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      `${summaryLine(result, label)}\n${opsSummaryLine(surfaces, label, FAILURE_KINDS)}\n`,
+    );
+  const failed = runFailure(result);
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `outcome=${result.outcome}\nkind=${result.failure?.kind ?? ''}\n`,
+      `outcome=${result.outcome}\nkind=${failed?.kind ?? ''}\n`,
     );
-  process.exitCode = result.outcome === 'failed' ? 1 : 0;
+  process.exitCode = failed ? 1 : 0;
 }
