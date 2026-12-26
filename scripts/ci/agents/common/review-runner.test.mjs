@@ -790,13 +790,29 @@ const until = async (condition) => {
     await new Promise((done) => setTimeout(done, 5));
   }
 };
+// A process that ended keeps its number until its parent takes its exit (state `Z`), and a signal still reaches it.
 const running = (pid) => {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
-  }
+  const { error, stdout } = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], {
+    encoding: 'utf8',
+  });
+  assert.ifError(error);
+  const state = stdout.trim();
+  return state !== '' && !state.startsWith('Z');
 };
+// OSS-RL P13 R13-6: under load a process can end and wait a while for its parent to take its exit; it runs no more.
+test('a process that ended and was not taken by its parent does not count as running (OSS-RL P13 R13-6)', async (t) => {
+  // The shell starts a child and turns into a program that never takes its exit.
+  const parent = spawn('sh', ['-c', 'sleep 0 & echo $!; exec sleep 60'], {
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  t.after(() => parent.kill('SIGKILL'));
+  const pid = Number(String((await once(parent.stdout, 'data'))[0]));
+  const state = () =>
+    spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim();
+  await until(() => state().startsWith('Z'));
+  assert.equal(running(pid), false, 'R13-6: ended, not taken');
+  assert.equal(running(parent.pid), true, 'R13-6: a process that runs');
+});
 const stopped = (result) => {
   assert.equal(result.code, 130, `${result.stdout}${result.stderr}`);
   assert.deepEqual(result.problems, []);
