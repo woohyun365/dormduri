@@ -57,14 +57,14 @@ export type WithdrawalWay = { readonly kind: 'request' | 'delete'; readonly path
 export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
 // One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its subject, state, kind and time on
-// top, its text in a box of its own, the operators' answers and the member's follow-ups in the order they were written in
-// a second box, and the way to write more while it is open (Owner 2026-12-26). An appeal
-// names what it is about with the way to that record, and the sent line says when its result comes. An inquiry the
-// operators asked about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
+// top, its text in a box of its own, the operators' answers and the member's follow-ups in the order they were written
+// in a second box, and the way to write more while it is open (Owner 2026-12-26). An appeal names what it is about
+// with the way to that record, and the sent line says when its result comes. An inquiry the operators asked about says
+// so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
 // answer an inquiry refused because it had just been closed stays in its box, and the button carries it into a new
-// inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and off. An inquiry
-// the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries stand beside it
-// with this inquiry's row marked (Owner OUX-Q16).
+// inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and off. An
+// inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries stand
+// beside it with this inquiry's row marked (Owner OUX-Q16).
 export function InquiryDetailScreen({
   inquiry,
   appealed = null,
