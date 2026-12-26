@@ -17,10 +17,14 @@ vi.mock('@/auth/hooks', async (importOriginal) => ({
 }));
 
 type Session = ReturnType<typeof useAuthSession>;
-const sessionIs = (status: Session['status'], restriction?: AccountRestriction) =>
+const sessionIs = (
+  status: Session['status'],
+  restriction?: AccountRestriction,
+  reconsentRequired = false,
+) =>
   vi.mocked(useAuthSession).mockReturnValue({
     status,
-    reconsentRequired: false,
+    reconsentRequired,
     ...(restriction ? { restriction } : {}),
     retry: vi.fn(),
     cancel: vi.fn(),
@@ -67,6 +71,36 @@ describe('the restriction drawn at the address of the inbox', () => {
     await waitFor(() => expect(leaveFor).toHaveBeenCalledExactlyOnceWith('/notifications'));
     expect(mockReplace).not.toHaveBeenCalled();
     expect(calls).toEqual([]);
+  });
+
+  it('comes back to the inbox after the login when the check says the login ended', async () => {
+    sessionIs('unauthenticated');
+    const calls = stubBff({});
+    render(<RestrictedPageClient />);
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/login?next=%2Fnotifications'),
+    );
+    expect(leaveFor).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+  });
+
+  it('comes back to the inbox after the login when the check is asked again and says so', async () => {
+    sessionIs('unavailable');
+    const { rerender } = render(<RestrictedPageClient />);
+    sessionIs('loading');
+    rerender(<RestrictedPageClient />);
+    sessionIs('unauthenticated');
+    rerender(<RestrictedPageClient />);
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledExactlyOnceWith('/login?next=%2Fnotifications'),
+    );
+  });
+
+  it('names the inbox to the reconsent, never its own address', async () => {
+    sessionIs('authenticated', undefined, true);
+    render(<RestrictedPageClient />);
+    await waitFor(() => expect(leaveFor).toHaveBeenCalledExactlyOnceWith('/notifications'));
+    expect(mockReplace.mock.calls).toEqual([['/reconsent?next=%2Fnotifications']]);
   });
 
   it('offers the check again when it could not answer', () => {

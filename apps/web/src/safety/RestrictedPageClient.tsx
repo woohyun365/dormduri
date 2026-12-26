@@ -6,13 +6,16 @@ import { readAs, usePageRead } from '@/hooks/usePageRead';
 import { RestrictedScreen, toRestriction, toRestrictionSummary } from '@/screens/safety';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
 import { safetyApi } from './api/safetyApi';
-import { useRestrictedOnly } from './hooks/useRestrictedOnly';
+import { restrictedComeBackTo, useRestrictedOnly } from './hooks/useRestrictedOnly';
 
 // The restriction's controller (/restricted): the page every other page sends a suspended or banned member to
 // (AU-R164). The session says that the account is restricted; the measure behind it is read once that is known.
 export default function RestrictedPageClient() {
   const session = useAuthSession();
-  const page = useSignedInPage(session, { path: servicePaths.restricted });
+  const page = useSignedInPage(session, {
+    path: servicePaths.restricted,
+    comeBackTo: restrictedComeBackTo,
+  });
   const { bar, restriction, leaving, refused } = useRestrictedOnly(
     session,
     servicePaths.restricted,
