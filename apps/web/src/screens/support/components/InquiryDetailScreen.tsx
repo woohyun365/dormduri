@@ -56,8 +56,9 @@ export type WithdrawalWay = { readonly kind: 'request' | 'delete'; readonly path
 /** Where the focus goes after an action whose control went away or failed. */
 export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
-// One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its kind, state and day on top,
-// the messages in order (the member's on the brand's weak color), and the way to answer while it is open. An appeal
+// One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its subject, state, kind and time on
+// top, its text in a box of its own, the operators' answers and the member's follow-ups in the order they were written in
+// a second box, and the way to write more while it is open (Owner 2026-12-26). An appeal
 // names what it is about with the way to that record, and the sent line says when its result comes. An inquiry the
 // operators asked about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
 // answer an inquiry refused because it had just been closed stays in its box, and the button carries it into a new
@@ -141,6 +142,7 @@ export function InquiryDetailScreen({
         ) : undefined
       }
       title={title}
+      titleSize="record"
       reading={first}
       description={
         detail ? (
@@ -151,7 +153,7 @@ export function InquiryDetailScreen({
             <span>
               {supportCategoryLabels[detail.category]}
               {detail.appealCategory ? ` · ${appealCategoryLabels[detail.appealCategory]}` : ''}
-              {` · ${copy.created(detail.createdAt)}`}
+              {` · ${detail.createdAt}`}
             </span>
           </span>
         ) : undefined
@@ -163,7 +165,7 @@ export function InquiryDetailScreen({
         missing={copy.missing.title}
         onRetry={onRetry}
       >
-        <ThreadSkeleton />
+        <TextSkeleton />
       </LoadStatus>
       {inquiry.status === 'missing' ? (
         <EmptyState
@@ -195,17 +197,7 @@ export function InquiryDetailScreen({
             <AppealDecisionNotice outcome={inquiry.value.decision} inThread />
           ) : null}
           <AppealOfPart inquiry={inquiry.value} record={appealed} />
-          <PageSection title={copy.thread}>
-            <ol className="flex flex-col gap-3">
-              {inquiry.value.messages.map((message, index, all) => (
-                <Message
-                  key={message.id}
-                  message={message}
-                  itemRef={index === all.length - 1 ? lastMessage : undefined}
-                />
-              ))}
-            </ol>
-          </PageSection>
+          <Messages messages={inquiry.value.messages} lastRef={lastMessage} />
           {inquiry.value.status !== 'CLOSED' ? (
             <>
               <Reply
@@ -274,27 +266,55 @@ function AppealOfPart({
   );
 }
 
-// The thread's name over the boxes of the inquiry and one answer, while they are read.
-function ThreadSkeleton() {
+const box = 'rounded-panel border border-stroke-subtle bg-layer-default';
+
+// The name of the inquiry's text over its box while it is read. Whether anything came after it is not known yet.
+function TextSkeleton() {
   return (
-    <PageSection title={inquiryDetailCopy.thread}>
-      <Skeleton className="flex flex-col gap-3">
-        {['sm:ml-10', 'sm:mr-10'].map((side) => (
-          <div
-            key={side}
-            className={`flex flex-col gap-1.5 rounded-panel border border-stroke-subtle bg-layer-default p-4 ${side}`}
-          >
-            <span className="text-label">
-              <Bar className="w-20" />
-            </span>
-            <span className="text-body-sm">
-              <Bar className="w-full" />
-              <Bar className="w-48" />
-            </span>
-          </div>
-        ))}
+    <PageSection title={inquiryDetailCopy.text}>
+      <Skeleton className={`${box} p-4 text-body`}>
+        <Bar className="w-full" />
+        <Bar className="w-48" />
       </Skeleton>
     </PageSection>
+  );
+}
+
+// The inquiry's text and, once there are any, the answers and follow-ups after it. The number counts the operators'
+// answers only (support-communication.md SC-R8).
+function Messages({
+  messages: [text, ...later],
+  lastRef,
+}: {
+  messages: readonly InquiryMessage[];
+  /** The last of them takes the focus after the member's follow-up joined it. */
+  lastRef: RefObject<HTMLLIElement | null>;
+}) {
+  const copy = inquiryDetailCopy;
+  return (
+    <>
+      {text ? (
+        <PageSection title={copy.text}>
+          <p className={`${box} p-4 text-body break-words whitespace-pre-line`}>{text.body}</p>
+        </PageSection>
+      ) : null}
+      {later.length > 0 ? (
+        <PageSection
+          title={copy.answers}
+          count={later.filter(({ sender }) => sender === 'OPERATOR').length}
+        >
+          <ol className={`${box} flex flex-col divide-y divide-stroke-subtle`}>
+            {later.map((message, index) => (
+              <Message
+                key={message.id}
+                message={message}
+                itemRef={index === later.length - 1 ? lastRef : undefined}
+              />
+            ))}
+          </ol>
+        </PageSection>
+      ) : null}
+    </>
   );
 }
 
@@ -303,22 +323,18 @@ function Message({
   itemRef,
 }: {
   message: InquiryMessage;
-  /** The last message takes the focus after the member's answer joined the thread. */
   itemRef?: RefObject<HTMLLIElement | null>;
 }) {
-  const mine = message.sender === 'USER';
   return (
     <li
       ref={itemRef}
       tabIndex={itemRef ? -1 : undefined}
-      className={`flex flex-col gap-1.5 rounded-panel border p-4 focus:outline-none ${
-        mine
-          ? 'border-brand-stroke bg-brand-weak sm:ml-10'
-          : 'border-stroke-subtle bg-layer-default sm:mr-10'
-      }`}
+      className="flex flex-col gap-1 p-4 focus:outline-none"
     >
       <p className="flex items-center justify-between gap-3 text-label text-fg-muted">
-        <span className="font-medium text-fg-neutral">
+        <span
+          className={`font-medium ${message.sender === 'OPERATOR' ? 'text-fg-brand' : 'text-fg-neutral'}`}
+        >
           {inquiryDetailCopy.sender[message.sender]}
         </span>
         <span>{message.at}</span>
@@ -328,7 +344,7 @@ function Message({
   );
 }
 
-// The answer box under the thread. A missing answer says so under the box and keeps the focus there.
+// The box for a follow-up, under the answers. A missing one says so under the box and keeps the focus there.
 function Reply({
   waiting,
   reply,

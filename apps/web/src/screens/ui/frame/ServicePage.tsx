@@ -44,6 +44,7 @@ export function ServicePage({
   topNotice,
   back = false,
   title,
+  titleSize = 'page',
   reading = false,
   description,
   headerAction,
@@ -70,6 +71,8 @@ export function ServicePage({
   topNotice?: (width: string) => ReactNode;
   back?: PageBack;
   title: string;
+  /** `record` is one step smaller, for a title someone wrote (an inquiry's subject) and not the page's own name. */
+  titleSize?: 'page' | 'record';
   /**
    * The title is still being read: a screen reader hears `title`, the name of the page's kind, and a bar stands for
    * the title and for the line under it.
@@ -112,7 +115,9 @@ export function ServicePage({
                       <h1
                         ref={titleRef}
                         tabIndex={-1}
-                        className="min-w-0 text-title-1 font-bold text-balance focus:outline-none"
+                        className={`min-w-0 font-bold text-balance break-words focus:outline-none ${
+                          titleSize === 'record' ? 'text-title-2' : 'text-title-1'
+                        }`}
                       >
                         {reading ? (
                           <>
@@ -148,17 +153,28 @@ export function ServicePage({
 /** A titled part of a page (a list with its heading and an optional link to all of it). */
 export function PageSection({
   title,
+  count,
   action,
   children,
 }: {
   title: string;
+  /** How many the part holds, beside its title. */
+  count?: number;
   action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-title-3 font-bold">{title}</h2>
+        <h2 className="text-title-3 font-bold">
+          {title}
+          {count === undefined ? null : (
+            <>
+              {' '}
+              <span className="text-fg-brand">{count}</span>
+            </>
+          )}
+        </h2>
         {action}
       </div>
       {children}

@@ -84,7 +84,7 @@ export const waitingInquiry: InquiryDetail = {
   appealCategory: null,
   subject: '시즌 신청서를 다시 고칠 수 있나요?',
   status: 'WAITING_USER',
-  createdAt: '12월 12일',
+  createdAt: '12월 12일 오후 3:10',
   emailReplyConsent: false,
   messages: [
     {
@@ -108,7 +108,36 @@ export const openInquiry: InquiryDetail = {
   status: 'OPEN',
   messages: waitingInquiry.messages.slice(0, 1),
 };
-export const resolvedInquiry: InquiryDetail = { ...waitingInquiry, status: 'RESOLVED' };
+export const resolvedInquiry: InquiryDetail = {
+  ...waitingInquiry,
+  status: 'RESOLVED',
+  messages: [
+    ...waitingInquiry.messages,
+    { id: 'm3', sender: 'USER', at: '12월 13일 오후 1:05', body: '취침 시각이에요.' },
+    {
+      id: 'm4',
+      sender: 'OPERATOR',
+      at: '12월 13일 오후 4:20',
+      body: '시즌 화면의 신청서 고치기에서 취침 시각을 바꿀 수 있어요.',
+    },
+  ],
+};
+/** Written before the limit became 50: a subject of 120 letters, and a follow-up no one has answered yet. */
+export const olderInquiry: InquiryDetail = {
+  ...waitingInquiry,
+  status: 'WAITING_OPERATOR',
+  subject:
+    '같은 기숙사 후보에게 보낸 매칭 신청이 보낸 신청 목록에서 갑자기 사라졌어요 확인을 부탁드려요 어제 저녁부터 계속 그래요 화면을 껐다 켜도 같고 다른 기기에서도 같아요 무엇을 더 해 보면 되는지 알려 주시면 하겠어요',
+  messages: [
+    waitingInquiry.messages[0]!,
+    {
+      id: 'm2',
+      sender: 'USER',
+      at: '12월 12일 오후 5:40',
+      body: '생활 습관 가운데 취침 시각이에요.',
+    },
+  ],
+};
 export const closedInquiry: InquiryDetail = { ...waitingInquiry, status: 'CLOSED' };
 
 export const measureAppealInquiry: InquiryDetail = {
@@ -117,7 +146,7 @@ export const measureAppealInquiry: InquiryDetail = {
   appealCategory: 'SANCTION',
   subject: '매칭 제한을 다시 봐 주세요',
   status: 'WAITING_USER',
-  createdAt: '12월 11일',
+  createdAt: '12월 11일 오전 10:20',
   emailReplyConsent: true,
   messages: [
     {
@@ -142,7 +171,7 @@ export const reportAppealInquiry: InquiryDetail = {
   appealCategory: 'REPORT_RESULT',
   subject: '신고 처리 결과를 다시 봐 주세요',
   status: 'OPEN',
-  createdAt: '12월 3일',
+  createdAt: '12월 3일 오후 2:05',
   emailReplyConsent: false,
   messages: [
     {
