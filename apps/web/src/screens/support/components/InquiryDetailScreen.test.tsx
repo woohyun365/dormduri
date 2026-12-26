@@ -43,7 +43,7 @@ describe('InquiryDetailScreen', () => {
     expect(screen.queryByText(copy.sent)).toBeNull();
   });
 
-  it('names the record an appeal is about with the way to it, and only its kind while it is not read', () => {
+  it('names the record an appeal is about with the way to it, and only its kind when it cannot be read', () => {
     const appealed = { title: '프로필 · 룸메 후보 신고', path: '/account/records/reports/r3' };
     const { unmount } = show(appeal, { appealed });
     const link = within(screen.getByRole('list', { name: copy.appealOf.report })).getByRole('link');
@@ -61,6 +61,13 @@ describe('InquiryDetailScreen', () => {
     expect(screen.getByRole('list', { name: copy.appealOf.measure })).toHaveTextContent(
       '이용 제한 조치',
     );
+  });
+
+  it('shows neither the kind nor the record of an appeal while the record is read', () => {
+    show(appeal, { appealed: 'reading' });
+    expect(screen.getByRole('heading', { name: copy.appealOf.report })).toBeVisible();
+    expect(screen.queryByRole('list', { name: copy.appealOf.report })).toBeNull();
+    expect(screen.getByRole('button', { name: copy.replySend })).toBeVisible();
   });
 
   it('takes an answer, and says a missing one under the box', () => {

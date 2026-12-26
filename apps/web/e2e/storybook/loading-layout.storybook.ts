@@ -25,6 +25,10 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     ],
   },
   {
+    loading: 'support-page-inquirydetail--appealed-record-reading',
+    ready: ['support-page-inquirydetail--measure-appeal'],
+  },
+  {
     loading: 'settings-page-me--loading',
     ready: ['settings-page-me--hub', 'settings-page-me--no-unread'],
   },

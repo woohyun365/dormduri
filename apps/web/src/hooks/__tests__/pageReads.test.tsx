@@ -37,6 +37,7 @@ import {
   InquiriesScreen,
   InquiryDetailScreen,
   SupportHomeScreen,
+  type AppealedRead,
 } from '@/screens/support';
 import {
   faqs,
@@ -58,8 +59,12 @@ type Read<T> =
 const noticePage = (notice: Read<typeof infoDetail>) => (
   <NoticeDetailScreen viewer={visitor} notice={notice} />
 );
-const inquiryPage = (inquiry: Read<typeof openInquiry>) => (
-  <InquiryDetailScreen inquiry={inquiry} unreadCount={0} />
+const inquiryPage = (inquiry: Read<typeof openInquiry>, appealed?: AppealedRead) => (
+  <InquiryDetailScreen
+    inquiry={inquiry}
+    unreadCount={0}
+    {...(appealed === undefined ? {} : { appealed })}
+  />
 );
 const reportPage = (report: Read<typeof reportReceived>) => (
   <ReportDetailScreen report={report} unreadCount={0} />
@@ -329,6 +334,16 @@ const pages: Record<string, Phases> = {
     loading: inquiryPage(loading),
     failed: inquiryPage(failed),
     ready: [inquiryPage(ready(openInquiry)), inquiryPage(ready(reportAppealInquiry))],
+  },
+  'the record of an appeal': {
+    loading: inquiryPage(ready(reportAppealInquiry), 'reading'),
+    ready: [
+      inquiryPage(ready(reportAppealInquiry), {
+        title: '프로필 · 룸메 후보 신고',
+        path: '/account/records/reports/r3',
+      }),
+      inquiryPage(ready(reportAppealInquiry), null),
+    ],
   },
   notices: {
     loading: noticesPage(loading),

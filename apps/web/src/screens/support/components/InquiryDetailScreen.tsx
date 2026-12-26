@@ -13,11 +13,12 @@ import {
   Skeleton,
   StatusBadge,
   useFirstReading,
+  WordsBar,
 } from '@/screens/ui/feedback';
 import { Callout, FormMessage, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow, ListPane } from '@/screens/ui/list';
+import { BlankRow, ItemList, ItemRow, ListPane } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { isReading, type LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
@@ -32,7 +33,7 @@ import {
 } from '../model/supportCopy';
 import {
   inquiryTone,
-  type AppealedRecord,
+  type AppealedRead,
   type InquiryDetail,
   type InquiryMessage,
   type InquiryPage,
@@ -83,8 +84,8 @@ export function InquiryDetailScreen({
   palette = 'auto',
 }: {
   inquiry: InquiryRead;
-  /** The record an appeal is about, once it was read; without it the appeal says only its kind. */
-  appealed?: AppealedRecord | null;
+  /** The record an appeal is about; without it the appeal says only its kind. */
+  appealed?: AppealedRead;
   /** The member's inquiries' first page, for the list beside the inquiry from 2xl. */
   list?: LoadState<InquiryPage>;
   unreadCount: number;
@@ -233,18 +234,28 @@ export function InquiryDetailScreen({
   );
 }
 
-// What an appeal is about: the record with the way to its page, or only the appeal's kind while the record is not read
-// (and when it cannot be).
+// What an appeal is about: the record with the way to its page, or only the appeal's kind when the record cannot be read.
+// The box is blank as a whole while the record is read, the kind it already knows included (fe.ds.loading-skeleton).
 function AppealOfPart({
   inquiry: { appealOf, appealCategory },
   record,
 }: {
   inquiry: InquiryDetail;
-  record: AppealedRecord | null;
+  record: AppealedRead;
 }) {
   if (!appealOf || !appealCategory) return null;
   const label = inquiryDetailCopy.appealOf[appealOf];
   const kind = appealCategoryLabels[appealCategory];
+  if (record === 'reading')
+    return (
+      <PageSection title={label}>
+        <Skeleton>
+          <ItemList>
+            <BlankRow icon title={<Bar className="w-40" />} description={<WordsBar of={kind} />} />
+          </ItemList>
+        </Skeleton>
+      </PageSection>
+    );
   return (
     <PageSection title={label}>
       <ItemList label={label}>
