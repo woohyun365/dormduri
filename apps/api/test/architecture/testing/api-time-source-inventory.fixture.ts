@@ -49,15 +49,15 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'auth instrumentation measures elapsed duration; it is not a persisted business time.',
   }),
   entry({
-    path: 'src/legal/queries/legal-published-version.reader.ts',
-    owner: 'legal',
+    path: 'src/compliance/legal/queries/legal-published-version.reader.ts',
+    owner: 'compliance/legal',
     category: 'date-arithmetic',
     rationale:
       'when the database read fails, the memory answer adds monotonic elapsed time to the last database-now; it never reads the server wall clock.',
   }),
   entry({
-    path: 'src/legal/queries/legal-revision-notice.query.ts',
-    owner: 'legal',
+    path: 'src/compliance/legal/queries/legal-revision-notice.query.ts',
+    owner: 'compliance/legal',
     category: 'parser',
     rationale:
       'revision notice query parses the KST calendar date of the database-now it receives into the @db.Date comparison value; it never reads the server wall clock.',
@@ -456,40 +456,40 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'KST helper converts explicit dates and local date strings without owning product time policy.',
   }),
   entry({
-    path: 'src/retention/archive-jobs/archive-job-transition.policy.ts',
-    owner: 'retention/archive-jobs',
+    path: 'src/compliance/retention/archive-jobs/archive-job-transition.policy.ts',
+    owner: 'compliance/retention/archive-jobs',
     category: 'date-arithmetic',
     rationale: 'archive retry scheduling is derived from explicit worker now input.',
   }),
   entry({
-    path: 'src/retention/archive-jobs/archive-job.payload.ts',
-    owner: 'retention/archive-jobs',
+    path: 'src/compliance/retention/archive-jobs/archive-job.payload.ts',
+    owner: 'compliance/retention/archive-jobs',
     category: 'parser',
     rationale: 'archive payload parsing reads the deletion time from the explicit payload date.',
   }),
   entry({
-    path: 'src/retention/archive-jobs/archive-job.repository.ts',
-    owner: 'retention/archive-jobs',
+    path: 'src/compliance/retention/archive-jobs/archive-job.repository.ts',
+    owner: 'compliance/retention/archive-jobs',
     category: 'date-arithmetic',
     rationale: 'archive job claim lease is derived from explicit worker now input.',
   }),
   entry({
-    path: 'src/retention/application/retention-core-disposal.tasks.ts',
-    owner: 'retention/application',
+    path: 'src/compliance/retention/application/retention-core-disposal.tasks.ts',
+    owner: 'compliance/retention/application',
     category: 'date-arithmetic',
     rationale:
       'disposal record cutoff and deadline are derived from the explicit sweep now and the stored KST disposal date.',
   }),
   entry({
-    path: 'src/retention/application/retention-sweep.service.ts',
-    owner: 'retention/application',
+    path: 'src/compliance/retention/application/retention-sweep.service.ts',
+    owner: 'compliance/retention/application',
     category: 'parser',
     rationale:
       'retention sweep service parses the ISO deadline a disposal run returns to compute how overdue it is against the given now.',
   }),
   entry({
-    path: 'src/retention/retained-identities/retained-identity-decision.policy.ts',
-    owner: 'retention/retained-identities',
+    path: 'src/compliance/retention/retained-identities/retained-identity-decision.policy.ts',
+    owner: 'compliance/retention/retained-identities',
     category: 'date-arithmetic',
     rationale: 'retained identity hold dates are derived from explicit deletion date input.',
   }),

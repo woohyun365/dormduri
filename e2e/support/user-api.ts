@@ -30,7 +30,7 @@ export async function startUserApi(
       DIRECT_URL: databaseUrl,
       PORT: String(port),
       // A public page right after a backoffice approval shows the new version: no reuse window of the published
-      // version read (LEGAL_PUBLIC_READ_REUSE_WINDOW_MS, apps/api/src/legal/config/legal.config.ts).
+      // version read (LEGAL_PUBLIC_READ_REUSE_WINDOW_MS, apps/api/src/compliance/legal/config/legal.config.ts).
       LEGAL_PUBLIC_READ_REUSE_WINDOW_MS: '0',
       // The Auth journeys of one run sign in from one address more often than the default login burst allows
       // (AUTH_LOGIN_BURST_LIMIT, apps/api/src/auth/config/auth.env.ts).

@@ -201,28 +201,28 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     path: 'src/chat/retention/thread-retention-archive.handler.ts',
     owner: 'chat/retention',
     coverageClass: 'retention-archive',
-    coverageRefs: ['test/integration/retention/retention-lifecycle.integration.spec.ts'],
+    coverageRefs: ['test/integration/compliance/retention/retention-lifecycle.integration.spec.ts'],
     rationale:
       'thread retention archive는 retained vault write와 source redaction을 같은 archive transaction에 묶는다.',
   }),
   entry({
-    path: 'src/legal/commands/legal-reconsent.command.ts',
-    owner: 'legal',
+    path: 'src/compliance/legal/commands/legal-reconsent.command.ts',
+    owner: 'compliance/legal',
     coverageClass: 'concurrency-race',
     coverageRefs: [
       'src/app/legal-public-reading.spec.ts',
-      'test/integration/legal/legal-reconsent.integration.spec.ts',
+      'test/integration/compliance/legal/legal-reconsent.integration.spec.ts',
     ],
     rationale:
       '재동의는 대기 판 확인과 AGREE 기록이 함께 완료되어야 하고, 같은 회원의 동시 제출은 하나만 기록된다.',
   }),
   entry({
-    path: 'src/legal/commands/legal-revision-notice.command.ts',
-    owner: 'legal',
+    path: 'src/compliance/legal/commands/legal-revision-notice.command.ts',
+    owner: 'compliance/legal',
     coverageClass: 'concurrency-race',
     coverageRefs: [
       'src/app/lifecycle/adapters/lifecycle-sweep-tasks.adapter.spec.ts',
-      'test/integration/legal/legal-revision-notice.integration.spec.ts',
+      'test/integration/compliance/legal/legal-revision-notice.integration.spec.ts',
     ],
     rationale:
       '개정 안내는 판마다 회원 메일 outbox 행과 안내 기록 한 행이 함께 완료되어야 하고, 동시 sweep도 한 판에 한 번만 대기열에 넣는다.',
@@ -276,7 +276,7 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageClass: 'retention-archive',
     coverageRefs: [
       'src/matches/history/application/match-history-materialization.service.spec.ts',
-      'test/integration/retention/retention-lifecycle.integration.spec.ts',
+      'test/integration/compliance/retention/retention-lifecycle.integration.spec.ts',
     ],
     rationale:
       'match history retention archive는 retained vault write와 redaction을 atomic하게 보존한다.',
@@ -336,19 +336,21 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'PrismaService가 Serializable isolation과 충돌 재시도·재시도 소진 contract의 source of truth다.',
   }),
   entry({
-    path: 'src/retention/application/retention-disposal-runner.ts',
-    owner: 'retention/application',
+    path: 'src/compliance/retention/application/retention-disposal-runner.ts',
+    owner: 'compliance/retention/application',
     coverageClass: 'concurrency-race',
-    coverageRefs: ['test/integration/retention/safety-retention-request.integration.spec.ts'],
+    coverageRefs: [
+      'test/integration/compliance/retention/safety-retention-request.integration.spec.ts',
+    ],
     rationale:
       '보존 요청 처리와 archive job이 같은 anchor에서 겹쳐도 새 보관 객체가 요청한 hold 없이 남지 않아야 한다.',
   }),
   entry({
-    path: 'src/retention/retained-identities/retained-identity.service.ts',
-    owner: 'retention/retained-identities',
+    path: 'src/compliance/retention/retained-identities/retained-identity.service.ts',
+    owner: 'compliance/retention/retained-identities',
     coverageClass: 'wrapper-contract',
     coverageRefs: [
-      'test/integration/retention/retention.integration-cases.ts',
+      'test/integration/compliance/retention/retention.integration-cases.ts',
       'test/integration/account-lifecycle/account-deletion.integration.spec.ts',
     ],
     rationale:
@@ -413,7 +415,7 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     path: 'src/season-participants/retention/season-profile-history-archive.handler.ts',
     owner: 'season-participants/retention',
     coverageClass: 'retention-archive',
-    coverageRefs: ['test/integration/retention/retention-lifecycle.integration.spec.ts'],
+    coverageRefs: ['test/integration/compliance/retention/retention-lifecycle.integration.spec.ts'],
     rationale:
       'season profile history archive는 source history redaction과 retained vault payload를 atomic하게 묶는다.',
   }),
@@ -530,7 +532,9 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     path: 'src/account-lifecycle/retention/auth-security-record-archive.handler.ts',
     owner: 'account-lifecycle/retention',
     coverageClass: 'retention-archive',
-    coverageRefs: ['test/integration/retention/withdrawn-member-auth-records.integration.spec.ts'],
+    coverageRefs: [
+      'test/integration/compliance/retention/withdrawn-member-auth-records.integration.spec.ts',
+    ],
     rationale:
       '탈퇴 회원의 보안 사건 묶음·session 이동은 vault 보관과 원천 행 삭제, job의 이메일 HMAC 제거를 묶음마다 atomic하게 한다.',
   }),
@@ -540,7 +544,7 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageClass: 'retention-archive',
     coverageRefs: [
       'src/profiles/identity/retention/identity-retention-targets.spec.ts',
-      'test/integration/retention/retention-lifecycle.integration.spec.ts',
+      'test/integration/compliance/retention/retention-lifecycle.integration.spec.ts',
     ],
     rationale:
       'academic identity audit archive는 audit rows redaction과 retained vault write를 atomic하게 묶는다.',
@@ -549,7 +553,7 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     path: 'src/profiles/identity/retention/nickname-audit-archive.handler.ts',
     owner: 'profiles/identity-retention',
     coverageClass: 'retention-archive',
-    coverageRefs: ['test/integration/retention/retention-lifecycle.integration.spec.ts'],
+    coverageRefs: ['test/integration/compliance/retention/retention-lifecycle.integration.spec.ts'],
     rationale:
       'nickname audit archive는 audit rows redaction과 retained vault write를 atomic하게 묶는다.',
   }),

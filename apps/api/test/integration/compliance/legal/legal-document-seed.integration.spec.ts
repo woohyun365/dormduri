@@ -12,7 +12,7 @@ const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 // Development and test seed only: production legal versions come from the backoffice approval path.
 const SEED_MODULE = path.resolve(
   CURRENT_DIR,
-  '../../../prisma/seed-data/reference/seed-legal-documents.js',
+  '../../../../prisma/seed-data/reference/seed-legal-documents.js',
 );
 
 type SeedLegalDocuments = (client: Client) => Promise<void>;

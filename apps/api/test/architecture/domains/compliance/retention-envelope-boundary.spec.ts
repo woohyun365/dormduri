@@ -2,10 +2,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { ALL_ENV_KEYS } from '../../../src/app/config/environment/env-key.registry.js';
+import { ALL_ENV_KEYS } from '../../../../src/app/config/environment/env-key.registry.js';
 import { RETENTION_VAULT_KEY_PURPOSES } from '#compliance/retention/config/retention-keys.js';
 
-import { readManifest, specifierPath } from '../contexts/context-graph.support.js';
+import { readManifest, specifierPath } from '../../contexts/context-graph.support.js';
 
 const apiRoot = process.cwd();
 const contextManifest = readManifest(apiRoot);
@@ -217,18 +217,19 @@ describe('retention envelope boundary of the user API', () => {
     const sources: Record<string, string> = {
       'src/config/a.ts': "import './b.js';\nimport type { C } from '#compliance/retention/c.js';",
       'src/config/b.ts': "export { d } from '#compliance/retention/d.js';",
-      'src/retention/d.ts': "import { sealRetentionEnvelope } from '@repo/retention-data-access';",
+      'src/compliance/retention/d.ts':
+        "import { sealRetentionEnvelope } from '@repo/retention-data-access';",
     };
 
     expect(runtimeLibraryImporters('src/config/a.ts', (path) => sources[path] ?? '')).toEqual({
       files: 3,
-      importers: ['src/retention/d.ts'],
+      importers: ['src/compliance/retention/d.ts'],
     });
   });
 
   it('keeps the env manifest CLI, which the infrastructure env check loads, off the retention library', () => {
-    const keys = runtimeLibraryImporters('src/retention/config/retention-keys.ts');
-    expect(keys.importers).toEqual(['src/retention/config/retention-keys.ts']);
+    const keys = runtimeLibraryImporters('src/compliance/retention/config/retention-keys.ts');
+    expect(keys.importers).toEqual(['src/compliance/retention/config/retention-keys.ts']);
     const manifest = runtimeLibraryImporters(
       'src/app/config/manifest/deployment-env-manifest.cli.ts',
     );

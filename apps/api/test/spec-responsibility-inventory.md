@@ -10,7 +10,7 @@ API spec 책임 분리 전 기준선은 총 439개였다. 파일 수 자체보�
 | broad domain Prisma baseline      | `test/operations/database`                                                                                                                                                                   | domain별 critical index, partial unique, enum/table contract |
 | observability 단일 infra spec     | platform + release operations                                                                                                                                                                | stack, alert/query, release evidence를 독립 진단             |
 | account deletion 대형 integration | user/participant/race/retention journey                                                                                                                                                      | 삭제, 철회, 경합, 보존·폐기 transaction behavior             |
-| 보존 목록과 정책·schema 대조      | `test/architecture/domains/retention-catalogue.spec.ts`                                                                                                                                      | model 전수·cascade·grant·기준 열 index·정책·처리방침 행      |
+| 보존 목록과 정책·schema 대조      | `test/architecture/domains/compliance/retention-catalogue.spec.ts`                                                                                                                           | model 전수·cascade·grant·기준 열 index·정책·처리방침 행      |
 
 ## 금지 경계
 

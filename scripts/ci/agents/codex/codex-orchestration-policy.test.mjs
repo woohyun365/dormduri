@@ -1592,7 +1592,7 @@ function legalDelegation({ oneLane = false, delivery, predicateId } = {}) {
     repositoryEvidence: [
       { path: 'docs/policies/legal-basis.md' },
       { path: 'apps/web/src/legal/README.md' },
-      { path: 'apps/api/src/legal/legal.controller.ts' },
+      { path: 'apps/api/src/compliance/legal/legal.controller.ts' },
     ],
   });
   return recommendDelegation({
@@ -1615,7 +1615,7 @@ function repositoryLane(contextPack, predicateId = 'SEC-05-disclosure') {
     question: 'Which policy, FE, BFF, BE, contract, and test owners exist?',
     allowedEvidence: ['repo', 'test'],
     allowedTools: ['repository-read'],
-    readScope: ['docs/policies', 'apps/web/src/legal', 'apps/api/src/legal'],
+    readScope: ['docs/policies', 'apps/web/src/legal', 'apps/api/src/compliance/legal'],
     writeOwnership: [],
     dependencies: [],
     expectedOutputFields: ['owners'],

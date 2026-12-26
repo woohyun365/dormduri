@@ -203,7 +203,7 @@ pnpm backoffice-api:test:integration:prepared
 ## 8. 공개 법적 문서
 
 공개 법적 문서의 규칙 원본은 [legal basis](../../docs/policies/legal-basis.md)(`LB-R6`·`LB-R10`·`LB-R11`)이고, 사용자 API의 공개
-열람은 [legal README](../api/src/legal/README.md)가 소유한다. 이 API는 백오피스 쪽의 초안·요청·결정을 맡는다(`src/legal`).
+열람은 [legal README](../api/src/compliance/legal/README.md)가 소유한다. 이 API는 백오피스 쪽의 초안·요청·결정을 맡는다(`src/legal`).
 
 - 권한: 초안 편집·가져오기·게시와 철회 요청은 `admin:legal:edit`(`LEGAL_EDITOR`), 승인·거절은 `admin:legal:approve`
   (`LEGAL_APPROVER`)다. `OWNER` 역할도 둘을 갖는다. 결정 때 세는 승인 권한 계정은 `LEGAL_APPROVER`나 `OWNER`를 가진 활성
@@ -473,7 +473,7 @@ FAQ 규칙의 원본은 [지원 정책](../../docs/policies/support-communicatio
 - 회원 알림: 신고인은 결과를 큰 범위로만, 피신고인은 조치와 사유 분류만 받는다. 어느 알림도 신고나 신고인을 가리키지 않는다(`NI-R14`). 탈퇴한 회원에게는 보내지
   않는다. 이용 정지·영구정지 고지는 메일로도 간다(`NI-R17`).
 - 탈퇴한 피신고인: 보존과 재가입 제한은 이 API가 바꾸지 않고 `SafetyRetentionRequest` 행 둘만 남긴다. 사용자 API의 정리 작업이 남은 근거를 다시 보고
-  정한다([retention README](../api/src/retention/README.md)).
+  정한다([retention README](../api/src/compliance/retention/README.md)).
 - 주기 작업: 켠 지 30초 뒤 처음 돌고 test 환경에서는 돌지 않는다. 한 건이 transaction 하나라 실패한 건이 다른 건을 막지 않는다. 회원에게 알리지 않는다.
   - `ended-suspensions`(5분마다): 기한이 지난 정지의 참여 숨김을 풀고 계정 상태를 다시 맞춘다. 요청을 받는 사용자 API는 정지 기한을 스스로 보므로 이 작업이 늦어도
     로그인은 기한에 열린다. 두 대상 조회는 계정과 참여 숨김 table을 훑는다. table마다 10만 행을 넣고 재도 10ms 안쪽이라 색인을 두지 않는다.

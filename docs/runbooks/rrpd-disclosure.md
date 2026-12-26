@@ -4,7 +4,7 @@
 절차다. 규칙은 [운영자 접근 정책](../policies/operator-access.md)(`OA-R4`·`OA-R7`·`OA-R8`·`OA-R11`·`OA-R12`)과
 [보존 정책](../policies/data-retention.md)(`DR-R5`·`DR-R7`·`DR-R23`·`DR-R24`)이 소유하고, 판정과 기록은
 [백오피스 API](../../apps/backoffice-api/README.md#12-보존-정보), 화면은 [백오피스 Web](../../apps/backoffice-web/README.md#11-보존-정보),
-봉인과 정리 작업은 [사용자 API retention README](../../apps/api/src/retention/README.md)가 소유한다. 이 문서는 그 규칙을 운영자가 적용하는
+봉인과 정리 작업은 [사용자 API retention README](../../apps/api/src/compliance/retention/README.md)가 소유한다. 이 문서는 그 규칙을 운영자가 적용하는
 순서만 적는다.
 
 연 값, 찾기에 넣은 email, 대상 id, 근거 문서의 내용은 이슈·PR·Slack·이 저장소에 쓰지 않는다.
@@ -152,7 +152,7 @@ series가 없어야 한다. API를 다시 시작한 뒤 정리 작업이 아직 
 | `RetentionDisclosureRecordsStalled`                             | 기록을 확인하는 작업이 멈췄다. 백오피스 API가 떠 있는지와 log의 오류 종류를 보고, 멈춘 채면 다시 배포한다                                                                                                     |
 | `RetentionKeyUnavailable`                                       | runtime 묶음의 그 용도 공개키와 key version을 확인하고 [실패한 보관 확인](#6-실패한-보관-확인manual-review)을 따른다                                                                                          |
 | `RetentionArchiveManualReviewPending`·`RetentionRetryExhausted` | [실패한 보관 확인](#6-실패한-보관-확인manual-review)을 따른다                                                                                                                                                 |
-| `RetentionTaskOverdue`·`RetentionWithdrawalAnchorOverdue`       | 지워야 할 정보가 남아 있다. [retention README](../../apps/api/src/retention/README.md#alert-triage)의 순서로 본다                                                                                             |
+| `RetentionTaskOverdue`·`RetentionWithdrawalAnchorOverdue`       | 지워야 할 정보가 남아 있다. [retention README](../../apps/api/src/compliance/retention/README.md#alert-triage)의 순서로 본다                                                                                  |
 | `BackofficeSelfApproval`·`BackofficeBulkTargetView`             | 감사에서 그 시각의 요청과 근거 문서 번호를 대조한다                                                                                                                                                           |
 
 ## 월 점검

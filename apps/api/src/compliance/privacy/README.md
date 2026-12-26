@@ -1,6 +1,6 @@
 # Privacy API helper architecture
 
-이 문서는 `apps/api/src/privacy`의 privacy/deidentification helper 책임 경계와 수정 위치를 빠르게 찾기 위한 server-side boundary map이다. Privacy는 사용자-facing read model에서 삭제, 비식별, 보존 상태를 안전하게 표현하는 pure policy/helper owner다.
+이 문서는 `apps/api/src/compliance/privacy`의 privacy/deidentification helper 책임 경계와 수정 위치를 빠르게 찾기 위한 server-side boundary map이다. Privacy는 사용자-facing read model에서 삭제, 비식별, 보존 상태를 안전하게 표현하는 pure policy/helper owner다.
 
 ## Public boundary
 
@@ -43,7 +43,7 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   src/profiles \
   src/social-safety \
   src/account-lifecycle/account-deletion
-pnpm exec prettier --check apps/api/src/privacy/README.md apps/api/src/privacy/deidentification/README.md
+pnpm exec prettier --check apps/api/src/compliance/privacy/README.md apps/api/src/compliance/privacy/deidentification/README.md
 pnpm api:typecheck
 git diff --check
 ```

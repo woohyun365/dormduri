@@ -2,7 +2,7 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-25",
+    "date": "2026-12-26",
     "basis": "#1375"
   },
   "productRoots": [
@@ -109,11 +109,15 @@
       "domains": ["notification-inbox"]
     },
     {
-      "globs": ["apps/api/src/retention/**", "apps/api/src/privacy/**", "packages/retention/**"],
+      "globs": [
+        "apps/api/src/compliance/retention/**",
+        "apps/api/src/compliance/privacy/**",
+        "packages/retention/**"
+      ],
       "domains": ["data-retention", "legal-basis"]
     },
     {
-      "globs": ["apps/api/src/legal/**"],
+      "globs": ["apps/api/src/compliance/legal/**"],
       "domains": ["legal-basis", "service-boundary"]
     },
     {

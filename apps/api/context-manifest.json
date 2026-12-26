@@ -14,9 +14,9 @@
     {
       "name": "compliance",
       "modules": {
-        "legal": "legal",
-        "retention": "retention",
-        "privacy": "privacy"
+        "legal": "compliance/legal",
+        "retention": "compliance/retention",
+        "privacy": "compliance/privacy"
       },
       "public": [
         "legal/ports/**",

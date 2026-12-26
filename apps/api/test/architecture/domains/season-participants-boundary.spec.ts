@@ -285,10 +285,10 @@ describe('season-participants product architecture boundary', () => {
   });
 
   it('keeps the archive handler with its owner, which registers it with retention', () => {
-    const source = `import { archiveSeasonProfileHistoryJob } from '../../../season-participants/retention/season-profile-history-archive.handler.js';`;
+    const source = `import { archiveSeasonProfileHistoryJob } from '../../../../season-participants/retention/season-profile-history-archive.handler.js';`;
     expect(
       participantImportViolations(
-        'retention/archive-jobs/targets/archive-target-handlers.ts',
+        'compliance/retention/archive-jobs/targets/archive-target-handlers.ts',
         source,
       ),
     ).toHaveLength(1);

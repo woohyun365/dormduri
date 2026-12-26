@@ -1,6 +1,6 @@
 # Legal API module architecture
 
-Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/legal`의 공개 법적 문서 판 열람, 가입 동의 저장, 재동의 대기·기록, 중대 판 개정 안내 대상 찾기 책임을 빠르게 파악하기 위한 orientation note다.
+Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/compliance/legal`의 공개 법적 문서 판 열람, 가입 동의 저장, 재동의 대기·기록, 중대 판 개정 안내 대상 찾기 책임을 빠르게 파악하기 위한 orientation note다.
 
 ## Public boundary
 
@@ -13,7 +13,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
   - `GET /api/legal/documents/:kind/page?version=YYYY-MM-DD`: 보고 있는 판(`version`이 없으면 시행 중 판), 판 목록(최신이 앞, 시행 예정 포함), 시행 예정 판 요약. 없는 판이나 형식이 틀린 값은 404 `LEGAL_DOCUMENT_VERSION_NOT_FOUND`다.
   - `GET /api/legal/documents/:kind/versions/:versionKey/comparison`: 그 판과 바로 앞 판의 조항 대조표. 조항은 level 2 heading이고 "제N조" 접두(없으면 heading 전체)로 짝짓는다. 첫 판은 `previousVersionKey: null`과 빈 `articles`다.
   - `GET /api/legal/revision-notices`: kind별 시행 예정 판 요약(초기화면 개정 예고).
-  - 요청 한도: Web SSR이 부르는 문서 화면·판 대조표·개정 예고 handler 셋(`getDocumentPage`·`getVersionComparison`·`getRevisionNotices`)은 `@SkipThrottle()`로 IP 기본 한도(분당 60)에서 빠진다. Web SSR은 방문자 주소(`X-Forwarded-For`)를 싣지 않고 모든 방문자의 화면을 Web 주소 하나로 부르므로(forwarding trust는 BFF가 실은 값만 믿음), 한도 안이면 bot 하나가 모든 방문자를 마지막 성공본으로 떨어뜨린다. 방문자별 한도는 ingress 렌더 경로가 맡는다([user-host README](../../../../infra/user-host/README.md#렌더-경로-요청-한도)). 가입 화면이 BFF로 부르는 `active-bundle`, 옛 `active`, 재동의 API는 한도 그대로다.
+  - 요청 한도: Web SSR이 부르는 문서 화면·판 대조표·개정 예고 handler 셋(`getDocumentPage`·`getVersionComparison`·`getRevisionNotices`)은 `@SkipThrottle()`로 IP 기본 한도(분당 60)에서 빠진다. Web SSR은 방문자 주소(`X-Forwarded-For`)를 싣지 않고 모든 방문자의 화면을 Web 주소 하나로 부르므로(forwarding trust는 BFF가 실은 값만 믿음), 한도 안이면 bot 하나가 모든 방문자를 마지막 성공본으로 떨어뜨린다. 방문자별 한도는 ingress 렌더 경로가 맡는다([user-host README](../../../../../infra/user-host/README.md#렌더-경로-요청-한도)). 가입 화면이 BFF로 부르는 `active-bundle`, 옛 `active`, 재동의 API는 한도 그대로다.
 - 재동의(`LegalConsentController`, class 단위 `@RequireCapability()`·`@AllowPendingReconsent()`, 로그인 필요, 재동의를 빚진 회원도 들어옴):
   - `GET /api/legal/consents/pending`: 다시 동의해야 하는 kind와 그 시행 중 판.
   - `POST /api/legal/consents`: 판 id 목록에 `AGREE` 기록(`source` `RECONSENT`)을 쓴다. 각 id가 그 회원이 빚진 kind의 시행 중 판이 아니면 아무것도 쓰지 않고 409 `LEGAL_CONSENT_STALE`이다. 남은 대기가 없으면 같은 transaction에서 그 회원의 모든 session 재동의 표시를 지운다(`ports/reconsent-completion.port.ts`를 auth가 구현해 등록한다. 등록이 없으면 API가 시작하지 않는다).
@@ -23,11 +23,11 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 
 ## 판과 시각
 
-- 판 하나가 `LegalDocumentVersion` 행 하나이고, 게시한 판의 내용은 바뀌지 않는다(어느 runtime role도 내용 열 UPDATE·DELETE 권한이 없음). 규칙은 [legal-basis.md](../../../../docs/policies/legal-basis.md) `LB-R6`, 결정은 [DB 결정 기록](../../../../docs/architecture/decisions/db.md) `db.schema.history-model/legal`이다.
+- 판 하나가 `LegalDocumentVersion` 행 하나이고, 게시한 판의 내용은 바뀌지 않는다(어느 runtime role도 내용 열 UPDATE·DELETE 권한이 없음). 규칙은 [legal-basis.md](../../../../../docs/policies/legal-basis.md) `LB-R6`, 결정은 [DB 결정 기록](../../../../../docs/architecture/decisions/db.md) `db.schema.history-model/legal`이다.
 - 판의 공개 key는 시행일(`effectiveDate`, 한국 시간 날짜)이다. 시행 시각은 시행일 00:00 한국 시간이고, 상태(시행 예정·시행 중·이전)와 적용기간은 상태 열 없이 DB 시각으로 계산한다(`@repo/legal-util`의 `buildLegalVersionTimeline`). 이전 판 기록(`HISTORICAL`)은 늘 이전 판이고 자기 적용 끝 날짜를 갖는다.
 - 공지가 시작되지 않은 판(`publishedAt`이 DB 시각보다 뒤)과 철회한 판은 읽지 않는다. 철회 시각은 공지 기간이 있는 판에만, 시행 시각 전 값으로만 쓸 수 있다(DB CHECK).
 - 판의 본문(`summaryItems`·`sections`)은 형식 version(`contentSchemaVersion`)을 갖고, `domain/legal-version.ts`의 version별 reader가 지금 모양으로 읽는다. 읽는 법이 없는 version은 읽기 실패로 다룬다. 게시 판의 승인 사실(게시 요청자·승인자·자기 승인)은 승인 요청에서 복사한 값이다.
-- 옛 두 endpoint의 `effectiveAt`·`lastModifiedAt`은 그 한국 시간 날짜의 `T00:00:00.000Z`이고(Web이 앞 10자를 날짜로 읽음), 새 endpoint의 날짜는 `YYYY-MM-DD`다. `lastModifiedAt`은 이전 판 기록과 kind의 첫 게시는 시행일, 그 뒤 판은 승인일(한국 시간)이다. 호환 결정은 [BE 결정 기록](../../../../docs/architecture/decisions/be.md) `be.api.compatibility/legal`이다.
+- 옛 두 endpoint의 `effectiveAt`·`lastModifiedAt`은 그 한국 시간 날짜의 `T00:00:00.000Z`이고(Web이 앞 10자를 날짜로 읽음), 새 endpoint의 날짜는 `YYYY-MM-DD`다. `lastModifiedAt`은 이전 판 기록과 kind의 첫 게시는 시행일, 그 뒤 판은 승인일(한국 시간)이다. 호환 결정은 [BE 결정 기록](../../../../../docs/architecture/decisions/be.md) `be.api.compatibility/legal`이다.
 - 재동의 대기: kind마다 시행이 시작된 재동의 필요 판 가운데 가장 늦은 판 R에 대해, 그 회원의 `AGREE` 기록이 R이나 R 뒤 판에 없으면 대기다(`LB-R11`). 재동의 필요는 이용약관·개인정보 수집·이용 동의·만 14세 확인에만 켤 수 있다(DB CHECK).
 
 ## 개정 안내
@@ -42,7 +42,7 @@ Legal 도메인의 server-side boundary map이다. 이 문서는 `apps/api/src/l
 - 읽기 창: DB 읽기 뒤 창(`LEGAL_PUBLIC_READ_REUSE_WINDOW_MS`, 기본 5초, 0이면 창 없음, 최대 60초, `config/legal.config.ts`) 동안 같은 kind를 읽는 요청은 DB를 다시 읽지 않고 그 묶음과 현재 시각(그 DB 시각 + monotonic 경과)으로 답한다. 창은 그 DB 시각 다음의 KST 00:00을 넘지 않아 시행일 경계는 제때 바뀐다. 새로 승인하거나 철회한 판은 화면에 최대 창만큼 늦게 보인다(시행 시각·공지 시작·공지 기간 계산은 그대로). 창이 있으면 같은 kind 묶음을 읽는 동시 요청은 진행 중 DB 읽기 하나를 같이 기다린다. 1.5초 상한은 그 읽기 시작부터 재어 같이 기다린 요청이 모두 같은 때 포기하고, 상한이 지난 읽기에는 합류하지 않고 새로 읽는다(끝나지 않는 읽기 하나가 뒤 요청을 잡지 않음). Bot이 공개 화면을 연달아 불러도 DB 읽기가 요청 수만큼 늘지 않게 하는 장치다.
 - DB 읽기(시각·게시 판 조회·행 변환)는 1.5초(`LEGAL_DATABASE_READ_TIMEOUT_MS`) 안에 끝나지 않으면 실패로 보고 memory 묶음으로 답한다(늦게 온 결과는 쓰지 않음). 이 상한은 Web 문서 요청 timeout(3초, `apps/web/src/legal/api/legal-document.server.ts`)보다 짧아, DB가 멈춰도 Web이 API를 포기하기 전에 memory 응답을 받는다.
 - 읽기가 실패하면 실패한 단계(DB 시각·게시 판 조회·행 변환), kind, 오류 종류와 code(Prisma code나 SQLSTATE), 대체 결과(memory·unavailable)를 warn log 한 줄로 남긴다. driver 메시지는 query 값을 담을 수 있어 남기지 않는다.
-- 단일 instance process 상태다. 한계는 [Runtime composition and process state](../../../../docs/architecture/backend/runtime-composition-and-process-state.md)의 process-local state 표가 소유한다.
+- 단일 instance process 상태다. 한계는 [Runtime composition and process state](../../../../../docs/architecture/backend/runtime-composition-and-process-state.md)의 process-local state 표가 소유한다.
 - 요청마다 `api_legal_document_reads_total{endpoint,source,outcome}`을 하나 올린다(`source`는 `database`·`reused`·`memory`, `outcome`은 `ok`·`not_found`·`unavailable`). `reused`는 읽기 창 안 응답이다. `source=memory`나 `outcome=unavailable` 읽기가 10분 창에 하나라도 있으면 경보 `ApiLegalReadDegraded`(warning, `infra/observability/prometheus/rules/api-alerts.yml`)가 울리고, `reused`는 깨우지 않는다.
 
 ## Directory responsibilities
@@ -111,12 +111,12 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   test/operations/reference-data/legal-document-reference-data.spec.ts \
   test/operations/database/migration-legal-version-model.spec.ts \
   test/operations/database/role-grant-matrix.spec.ts \
-  src/legal \
+  src/compliance/legal \
   src/account-lifecycle/registration/signup.command.spec.ts \
   test/architecture/security/auth-access-route-matrix.spec.ts \
   test/operations/database/migration-baseline.spec.ts
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts \
-  test/integration/legal test/integration/platform/database-role-grants.integration.spec.ts
+  test/integration/compliance/legal test/integration/platform/database-role-grants.integration.spec.ts
 pnpm --filter "@repo/legal-*" test
 pnpm api:typecheck
 pnpm --dir apps/api exec eslint <changed legal files without apps/api prefix>

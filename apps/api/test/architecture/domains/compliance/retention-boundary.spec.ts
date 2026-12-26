@@ -5,7 +5,7 @@ import { join, relative, sep } from 'node:path';
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
 const sqlRoot = join(apiRoot, '../../packages/database/prisma/sql');
-const retentionRoot = join(apiSourceRoot, 'retention');
+const retentionRoot = join(apiSourceRoot, 'compliance/retention');
 const lifecycleRoot = join(apiSourceRoot, 'app/lifecycle');
 
 function readSource(path: string) {
@@ -47,9 +47,9 @@ describe('retention product architecture boundary', () => {
     expect(holders).toEqual([
       'account-lifecycle/account-deletion/account-deletion.service.ts',
       'account-lifecycle/account-deletion/request-account-deletion.command.ts',
+      'compliance/retention/application/retention-sweep.service.ts',
       'platform/database/prisma.module.ts',
       'platform/database/prisma.service.ts',
-      'retention/application/retention-sweep.service.ts',
     ]);
   });
 

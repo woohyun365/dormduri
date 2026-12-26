@@ -21,7 +21,7 @@ import {
   type RoleGrantMatrixRow,
 } from '#api-test/support/database/role-grant-inputs.js';
 
-// The retention catalogue (src/retention/catalogue) is the machine-readable retention rule. These checks keep it equal
+// The retention catalogue (src/compliance/retention/catalogue) is the machine-readable retention rule. These checks keep it equal
 // to the schema, the role grant matrix, the policy table and the privacy policy draft, and each check has a positive
 // control that breaks one input and expects the check to name it.
 
@@ -29,8 +29,8 @@ const apiRoot = process.cwd();
 const workspaceRoot = join(apiRoot, '../..');
 const officialPolicyRoot = join(workspaceRoot, 'docs/policies');
 const legalSeedDirectory = join(apiRoot, 'prisma/seed-data/reference/legal');
-const catalogueRoot = join(apiRoot, 'src/retention/catalogue');
-const disposalRoot = join(apiRoot, 'src/retention/disposal');
+const catalogueRoot = join(apiRoot, 'src/compliance/retention/catalogue');
+const disposalRoot = join(apiRoot, 'src/compliance/retention/disposal');
 
 const PRIVACY_RETENTION_TABLE_CAPTION = '주요 보유기간과 파기 기준';
 // Task names do not depend on the periods; any settings build the same task list.

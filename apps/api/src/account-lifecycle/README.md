@@ -79,7 +79,7 @@
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/account-lifecycle
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
   test/integration/account-lifecycle/account-deletion.integration.spec.ts \
-  test/integration/retention/withdrawn-member-auth-records.integration.spec.ts \
+  test/integration/compliance/retention/withdrawn-member-auth-records.integration.spec.ts \
   test/integration/auth/auth-lifecycle.integration.spec.ts
 pnpm --dir apps/api exec eslint src/account-lifecycle
 pnpm api:typecheck

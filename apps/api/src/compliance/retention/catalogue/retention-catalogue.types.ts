@@ -1,6 +1,6 @@
 // Types of the retention catalogue: for every Prisma model and every place outside the database, what is kept, for how
 // long, why, who removes it and with which database role. Pure types; the architecture test
-// (test/architecture/domains/retention-catalogue.spec.ts) checks the rows against the schema, the role grant matrix,
+// (test/architecture/domains/compliance/retention-catalogue.spec.ts) checks the rows against the schema, the role grant matrix,
 // the policy table (docs/policies/data-retention.md) and the privacy policy draft.
 import type { Prisma } from '@repo/database/client';
 import type { ArchiveJobTarget } from '@repo/database/enums';

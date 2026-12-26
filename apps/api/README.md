@@ -314,7 +314,7 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
   auth 접근 port, 보존 참여 port와 탈퇴 port를 쓰는 module 목록, 보존 payload disclosure, 비밀번호 hash, 설정 집계.
   항목마다 이유가 `message`에 있다. 항목이 가리키는 파일이나 이름, context가 사라지면 test가 실패한다. 돌아오면 안 되는 대상만 `absent`로 적는다.
 - 보존 contract `retention/catalogue/**`(보존 목록과 기간 상수)와 `retention/disposal/**`(파기 작업의 type)는 `src/`의 다른 파일을 import하지 않는
-  순수 data·type이라 platform 위 모든 module이 쓴다. 순수성은 `test/architecture/domains/retention-catalogue.spec.ts`가 본다.
+  순수 data·type이라 platform 위 모든 module이 쓴다. 순수성은 `test/architecture/domains/compliance/retention-catalogue.spec.ts`가 본다.
 - 지금 남은 위반은 [`context-graph.baseline.json`](./context-graph.baseline.json)에 `<source> -> <target>` 줄로 적혀 있다. `upward`는 위 층 import,
   `nonPublic`은 공개 entry 밖 import다. 기준선은 줄이기만 한다. test는 지금 위반과 기준선이 같은지만 보므로 줄을 손으로 더하면 통과한다. 늘어난
   기준선은 리뷰에서 막는다.

@@ -813,7 +813,7 @@ const HELD_OUT_COPY_PATHS = {
     'files/apps/api/context-manifest.json',
     'files/apps/api/src/accounts/README.md',
     'files/apps/api/src/auth/README.md',
-    'files/apps/api/src/retention/README.md',
+    'files/apps/api/src/compliance/retention/README.md',
     'files/apps/api/test/architecture/contexts/context-graph.spec.ts',
     'change.diff',
     'fix.diff',

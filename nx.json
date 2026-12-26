@@ -107,7 +107,7 @@
       "{workspaceRoot}/apps/api/src/platform/background-jobs/README.md",
       "{workspaceRoot}/apps/api/src/chat/README.md",
       "{workspaceRoot}/apps/api/src/platform/database/README.md",
-      "{workspaceRoot}/apps/api/src/retention/README.md",
+      "{workspaceRoot}/apps/api/src/compliance/retention/README.md",
       "{workspaceRoot}/docs/README.md",
       "{workspaceRoot}/docs/architecture/decisions/infra.md",
       "{workspaceRoot}/docs/architecture/decisions/security-privacy.md",

@@ -7,17 +7,9 @@
       "dormduri-source": "./src/platform/*.ts",
       "default": "./dist/platform/*.js"
     },
-    "#compliance/legal/*.js": {
-      "dormduri-source": "./src/legal/*.ts",
-      "default": "./dist/legal/*.js"
-    },
-    "#compliance/retention/*.js": {
-      "dormduri-source": "./src/retention/*.ts",
-      "default": "./dist/retention/*.js"
-    },
-    "#compliance/privacy/*.js": {
-      "dormduri-source": "./src/privacy/*.ts",
-      "default": "./dist/privacy/*.js"
+    "#compliance/*.js": {
+      "dormduri-source": "./src/compliance/*.ts",
+      "default": "./dist/compliance/*.js"
     },
     "#moderation/*.js": {
       "dormduri-source": "./src/moderation/*.ts",

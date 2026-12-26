@@ -226,12 +226,12 @@ const configFactoryBaseline = {
     ],
   },
   'legal.config': {
-    owner: 'legal',
-    path: 'src/legal/config/legal.config.ts',
+    owner: 'compliance/legal',
+    path: 'src/compliance/legal/config/legal.config.ts',
     consumers: [
       'src/app/config/composition/api-config.registry.ts',
-      'src/legal/config/legal.env.ts',
-      'src/legal/queries/legal-published-version.reader.ts',
+      'src/compliance/legal/config/legal.env.ts',
+      'src/compliance/legal/queries/legal-published-version.reader.ts',
     ],
   },
   'lifecycle.config': {

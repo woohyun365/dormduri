@@ -108,7 +108,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/claimRetentionArchiveJobs.sql',
-    owner: 'retention/archive-jobs',
+    owner: 'compliance/retention/archive-jobs',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"ArchiveJob"/i,
@@ -167,7 +167,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeDueRetainedIdentities.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"RetainedIdentity"/i,
@@ -186,7 +186,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeDetachedRetainedIdentityArchiveJobs.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"ArchiveJob"/i,
@@ -204,7 +204,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeDueRetainedVaultObjects.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"RetainedVaultObject"/i,
@@ -221,7 +221,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeDueRetentionAccessLogs.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"RetentionAccessLog"/i,
@@ -237,7 +237,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeEndedRegistrationBlocks.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"RegistrationBlock"/i,
@@ -351,7 +351,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOldDataDisposalRecords.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"DataDisposalRecord"/i,
@@ -368,7 +368,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/disposeOrphanRetentionCases.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'cleanup-delete',
     requiredPatterns: [
       /FROM\s+"RetentionCase"\s+retention_case/i,
@@ -422,7 +422,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findOldestOrphanRetentionCase.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"RetentionCase"\s+retention_case/i,
@@ -692,7 +692,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockRetainedIdentityRow.sql',
-    owner: 'retention/data-access',
+    owner: 'compliance/retention/data-access',
     category: 'row-lock',
     requiredPatterns: [
       /FROM\s+"RetainedIdentity"/i,
@@ -704,7 +704,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockRetainedVaultObjectRow.sql',
-    owner: 'retention/data-access',
+    owner: 'compliance/retention/data-access',
     category: 'row-lock',
     requiredPatterns: [
       /FROM\s+"RetainedVaultObject"/i,
@@ -716,7 +716,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockOrphanRetentionCases.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"RetentionCase"\s+retention_case/i,
@@ -732,7 +732,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockRetentionCaseRow.sql',
-    owner: 'retention/vault',
+    owner: 'compliance/retention/vault',
     category: 'row-lock',
     requiredPatterns: [
       /FROM\s+"RetentionCase"/i,
@@ -1005,7 +1005,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/setTransactionStatementTimeout.sql',
-    owner: 'retention/application',
+    owner: 'compliance/retention/application',
     category: 'typedsql-query',
     requiredPatterns: [/SELECT\s+set_config\('statement_timeout',\s*\$1,\s*true\)/i],
     rationale:
