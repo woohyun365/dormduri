@@ -10,15 +10,15 @@ export const quietButton =
 // The one action a form exists for (log in, continue, save). A button that holds only while its own request runs
 // uses aria-disabled instead of disabled (this look and the next), so it keeps the keyboard focus.
 export const primaryButton =
-  'inline-flex min-h-target-primary w-full items-center justify-center gap-2 rounded-control bg-brand-solid px-4 text-body font-medium text-fg-on-brand focus-visible:focus-ring disabled:cursor-not-allowed disabled:bg-stroke-subtle disabled:text-fg-muted aria-disabled:cursor-not-allowed aria-disabled:bg-stroke-subtle aria-disabled:text-fg-muted';
+  'inline-flex min-h-target-primary w-full items-center justify-center gap-2 rounded-control bg-brand-solid px-4 text-body font-medium text-fg-on-brand focus-visible:focus-ring disabled:bg-stroke-subtle disabled:text-fg-muted aria-disabled:bg-stroke-subtle aria-disabled:text-fg-muted';
 
 // Another way on beside the primary action (sign up from login, log out).
 export const secondaryButton =
-  'inline-flex min-h-target-primary shrink-0 items-center justify-center gap-2 rounded-control border border-stroke-neutral bg-layer-default px-4 text-body-sm font-medium text-fg-neutral focus-visible:focus-ring disabled:cursor-not-allowed disabled:text-fg-muted aria-disabled:cursor-not-allowed aria-disabled:text-fg-muted';
+  'inline-flex min-h-target-primary shrink-0 items-center justify-center gap-2 rounded-control border border-stroke-neutral bg-layer-default px-4 text-body-sm font-medium text-fg-neutral focus-visible:focus-ring disabled:text-fg-muted aria-disabled:text-fg-muted';
 
 // An action that cannot be undone (leaving the service, ending another device's login).
 export const dangerButton =
-  'inline-flex min-h-target-primary w-full items-center justify-center gap-2 rounded-control bg-danger-solid px-4 text-body font-medium text-fg-on-danger focus-visible:focus-ring disabled:cursor-not-allowed disabled:bg-stroke-subtle disabled:text-fg-muted aria-disabled:cursor-not-allowed aria-disabled:bg-stroke-subtle aria-disabled:text-fg-muted';
+  'inline-flex min-h-target-primary w-full items-center justify-center gap-2 rounded-control bg-danger-solid px-4 text-body font-medium text-fg-on-danger focus-visible:focus-ring disabled:bg-stroke-subtle disabled:text-fg-muted aria-disabled:bg-stroke-subtle aria-disabled:text-fg-muted';
 
 // A link inside a sentence: underlined so it is told from the words around it without color.
 export const inlineLink =

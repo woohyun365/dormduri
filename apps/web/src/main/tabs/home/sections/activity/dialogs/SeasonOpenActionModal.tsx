@@ -82,7 +82,7 @@ export function SeasonOpenActionModal({
               type="button"
               onClick={handleDestructiveAction}
               disabled={!canRunDestructiveAction || isSubmitting}
-              className="min-h-11 flex-1 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-11 flex-1 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-60"
             >
               {isSubmitting ? '처리 중...' : content.destructiveActionLabel}
             </button>

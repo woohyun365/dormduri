@@ -60,7 +60,7 @@ export function RoommateSearchResultsSection({
           type="button"
           onClick={onLoadMore}
           disabled={isLoadingMore}
-          className="w-full rounded-2xl border-2 border-(--knu-border) bg-white py-3 text-sm font-semibold text-(--knu-primary) transition-all hover:border-(--knu-primary) disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full rounded-2xl border-2 border-(--knu-border) bg-white py-3 text-sm font-semibold text-(--knu-primary) transition-all hover:border-(--knu-primary) disabled:opacity-50"
         >
           {isLoadingMore ? '불러오는 중' : '더 보기'}
         </button>
