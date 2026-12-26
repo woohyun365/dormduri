@@ -150,13 +150,13 @@ provider 실패 log에는 SES 오류 이름(영숫자 code 모양만, 아니면 
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts \
-  src/auth/mail/auth-mail-render.spec.ts \
-  src/auth/mail/auth-mail-legal-notice.spec.ts \
-  test/architecture/domains/auth-mail-theme-tokens.spec.ts \
-  src/auth/adapters/email/ses-email-sender.service.spec.ts \
+  src/user/auth/mail/auth-mail-render.spec.ts \
+  src/user/auth/mail/auth-mail-legal-notice.spec.ts \
+  test/architecture/domains/user/auth-mail-theme-tokens.spec.ts \
+  src/user/auth/adapters/email/ses-email-sender.service.spec.ts \
   src/platform/mail/ses-email-error.spec.ts \
-  src/auth/adapters/email/email-sender.provider.spec.ts \
-  src/auth/adapters/email/monitored-email-sender.service.spec.ts \
+  src/user/auth/adapters/email/email-sender.provider.spec.ts \
+  src/user/auth/adapters/email/monitored-email-sender.service.spec.ts \
   --maxWorkers=50%
 ```
 

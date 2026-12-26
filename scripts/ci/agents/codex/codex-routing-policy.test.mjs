@@ -574,7 +574,7 @@ function routeInput({
   statement = 'Current repository evidence supports the bounded semantic predicate.',
 } = {}) {
   const source = {
-    path: 'apps/api/src/auth/auth.service.ts',
+    path: 'apps/api/src/user/auth/auth.service.ts',
     kind: 'changed-file',
     freshness: 'current-working-tree',
     verifiedAt: null,

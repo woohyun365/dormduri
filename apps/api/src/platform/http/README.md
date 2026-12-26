@@ -158,7 +158,7 @@ consumer contract. Cookie vocabulary in log redaction and forbidden metric label
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   src/platform/http \
-  src/identity \
+  src/user/identity \
   src/season-participants/registration
 pnpm --dir apps/api exec eslint src/platform/http
 pnpm exec prettier --check apps/api/src/platform/http/README.md

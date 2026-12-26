@@ -1,8 +1,8 @@
 # Account lifecycle API module architecture
 
-이 문서는 `apps/api/src/account-lifecycle`의 server-side boundary map이다. `account-lifecycle`은 계정 module 순서의 맨 위로, 여러 owner를
+이 문서는 `apps/api/src/user/account-lifecycle`의 server-side boundary map이다. `account-lifecycle`은 계정 module 순서의 맨 위로, 여러 owner를
 걸치는 계정 생애 쓰기(가입·탈퇴·합성 계정)를 owner command로 묶는다. 계정 module 순서와 공개 port는
-[API README 모듈 경계](../../README.md#9-모듈-경계)가 소유한다.
+[API README 모듈 경계](../../../README.md#9-모듈-경계)가 소유한다.
 
 ## Public boundary
 
@@ -65,22 +65,22 @@
 - 재가입이 제한된 이메일(`docs/policies/incident-enforcement.md` IE-R5)의 가입 제출은 이미 가입된 이메일과 같은 응답으로 끝난다. 제한 행은
   탈퇴 transaction이 만들고, 가입 transaction이 계정을 만들기 직전에 대조한다.
 - Final signup은 grant 기준 5회/10분 admission을 비밀번호 hash 전에 적용한다.
-- 비밀번호 hash는 auth hash port로만 계산한다. raw hash(`auth/credentials/password-hashing/`)와 auth 정책 export를 import하지 않는다(raw hash는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 `restrictions`, auth 정책 export는 ESLint).
+- 비밀번호 hash는 auth hash port로만 계산한다. raw hash(`auth/credentials/password-hashing/`)와 auth 정책 export를 import하지 않는다(raw hash는 [API README 모듈 경계](../../../README.md#9-모듈-경계)의 `restrictions`, auth 정책 export는 ESLint).
 - 탈퇴는 현재 등록한 참여자면 fail closed한다. 받아들인 탈퇴는 active account identity를 즉시 비식별화하고 user-facing product path로
   retained payload를 복원하지 않는다.
 - hold 원천을 더할 때는 `ACCOUNT_DELETION_HOLD_SOURCES`에 registry를 더하고 그 기록의 owner가 구현을 등록한다. 탈퇴 조회는 그 목록만 읽는다. 원천이
   빠진 채 돌면 탈퇴는 남겨야 할 기록을 지우고, 보존 풀기는 이미 건 보존을 푼다.
 - `account-lifecycle`은 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일,
-  retention의 `disclose*` 함수)를 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 `restrictions`).
+  retention의 `disclose*` 함수)를 import하지 않는다([API README 모듈 경계](../../../README.md#9-모듈-경계)의 `restrictions`).
 
 ## Useful verification
 
 ```bash
-pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/account-lifecycle
+pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/user/account-lifecycle
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
-  test/integration/account-lifecycle/account-deletion.integration.spec.ts \
+  test/integration/user/account-lifecycle/account-deletion.integration.spec.ts \
   test/integration/compliance/retention/withdrawn-member-auth-records.integration.spec.ts \
-  test/integration/auth/auth-lifecycle.integration.spec.ts
-pnpm --dir apps/api exec eslint src/account-lifecycle
+  test/integration/user/auth/auth-lifecycle.integration.spec.ts
+pnpm --dir apps/api exec eslint src/user/account-lifecycle
 pnpm api:typecheck
 ```

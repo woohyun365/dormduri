@@ -30,7 +30,7 @@ Product read models may import this helper when they need a safe display label f
 ## Useful verification
 
 ```bash
-pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/profiles src/social-safety src/account-lifecycle/account-deletion
+pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/user/profiles src/social-safety src/user/account-lifecycle/account-deletion
 pnpm exec prettier --check apps/api/src/compliance/privacy/deidentification/README.md
 pnpm api:typecheck
 git diff --check

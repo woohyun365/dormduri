@@ -1,10 +1,10 @@
 # Auth API module architecture
 
-이 문서는 `apps/api/src/auth` 내부 책임 경계, public surface, directory ownership, 수정 위치를 빠르게 찾기 위한 server-side boundary map이다.
+이 문서는 `apps/api/src/user/auth` 내부 책임 경계, public surface, directory ownership, 수정 위치를 빠르게 찾기 위한 server-side boundary map이다.
 
 ## Public boundary
 
-auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test가 막는다. user 위 context의
+auth로 들어오는 import는 [API README 모듈 경계](../../../README.md#9-모듈-경계)의 context graph test가 막는다. user 위 context의
 module과 user 안 `accounts`·`profiles`·`identity`는 접근 port(`auth.module`·`access/authenticated-user.guard`·`application/auth-actor-context.resolver`)만 import한다. user 아래
 context(platform·compliance·moderation)는 auth를 import하지 않는다. 아래 context의 test가 guard와 resolver를 조립해야 하면 그 test를
 조립하는 위 context나 `src/app/`에 둔다. `members`·`account-lifecycle`은 auth 위 module이라 auth를 import할 수 있고, graph test는 비밀번호 hash 말고는 이 둘의 auth
@@ -14,7 +14,7 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 가입 test도 함께 돌린다.
 
 - `AuthModule`: auth guard/session/access provider wiring을 제공한다.
-- 접근 선언(`@Public()`, `@OptionalAuth()`, `@RequireCapability()`, `@CurrentUser()` 등)과 actor type은 [`platform/security/access`](../platform/security/README.md)가 갖는다. auth는 그 선언을 읽는 guard를 갖는다.
+- 접근 선언(`@Public()`, `@OptionalAuth()`, `@RequireCapability()`, `@CurrentUser()` 등)과 actor type은 [`platform/security/access`](../../platform/security/README.md)가 갖는다. auth는 그 선언을 읽는 guard를 갖는다.
 - actor context public type/resolver surface: 외부 domain은 `platform/security/access`의 `AuthenticatedUserContext`와 auth의 `AuthActorContextResolver`만 사용한다. `AuthSessionService`는 auth의 session facade이고 auth
   밖에서는 가입 export로 `account-lifecycle`만 쓴다.
 - `AuthPasswordVerifier`: 계정 탈퇴(`account-lifecycle`)가 credential/hash 구현을 알지 않고 account password 확인 capability만 사용하는 public application boundary다.
@@ -93,12 +93,12 @@ mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `A
 - Change Password는 actor/session 기준 10회/10분 admission을 expensive password hash/verify 전에 적용한다(이메일 확인 변경 route와 같은 key, 가입 admission은 `account-lifecycle` README). 전역 요청 제한(계정과 route 기준, AU-R165)은 보조 경계이며 login account lock과 상태를 공유하지 않는다.
 - Auth mail `ACCEPTED`는 provider 접수 상태다. 최종 delivery/bounce/complaint는 SES Configuration Set event publishing owner가 담당한다.
 - 새 `forwardRef()`로 boundary 문제를 봉합하지 않는다.
-- user 위 context의 production·spec code는 auth 접근 port만 import한다. raw password hash(`credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth 정책 export는 auth 밖에서 쓰지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test, auth 정책 export는 ESLint).
+- user 위 context의 production·spec code는 auth 접근 port만 import한다. raw password hash(`credentials/password-hashing/`, `hashPassword`·`verifyPasswordHash`)와 `@repo/account-contract`의 auth 정책 export는 auth 밖에서 쓰지 않는다([API README 모듈 경계](../../../README.md#9-모듈-경계)의 context graph test, auth 정책 export는 ESLint).
 - auth API module은 Web rendering/hook/page/component를 소유하지 않는다.
 
 ## Architecture guard
 
-Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-named surface가 소유한다. `apps/api/src/auth` root spec은 controller behavior spec만 남기고, cross-cutting architecture fitness는 architecture surface에서 고정한다.
+Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-named surface가 소유한다. `apps/api/src/user/auth` root spec은 controller behavior spec만 남기고, cross-cutting architecture fitness는 architecture surface에서 고정한다.
 
 - Root production TypeScript file은 `auth.module.ts`, `auth.controller.ts`만 허용한다.
 - Root spec file은 `auth.controller.spec.ts`만 허용한다.
@@ -128,13 +128,13 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 - Verification grant parse/resolve/consume helper: `verification/grant/`.
 - Login, reset password, change password, and password hashing: `credentials/`.
 - Recovery email register/change/delete and public find-email (AU-R159~AU-R162): `recovery-email/`.
-- Signup nickname validation query, finalization admission, and signup orchestration: `apps/api/src/account-lifecycle/registration/`.
+- Signup nickname validation query, finalization admission, and signup orchestration: `apps/api/src/user/account-lifecycle/registration/`.
 - Login failure lockout and PostgreSQL failure counter state: `login-attempts/account-lock/`.
 - Login trusted-IP burst/sustained admission: `login-attempts/network-throttle/`.
 - 회원의 요청 제한(AU-R165): 확인 전의 주소 기준은 `login-attempts/network-throttle/`, 계정 기준은 `access/account-request-throttler.guard.ts`. Route의 기본값은 `AUTH_THROTTLE_LIMIT`이고, 이 값을 바꾸면 session을 실은 요청의 주소 상한도 같은 비율로 바뀐다. 거절은 `api_auth_member_throttle_total`에 범위로만 센다. 한도는 instance마다 memory에 둔다.
 - Audit/security event sanitize and persistence: `security-events/`.
 - Encrypted auth mail envelope, transactional outbox append, bounded dispatcher, and delivery lifecycle: `mail/`.
-- Auth mail body render (the confirmed code card design as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`, drawn by the shared card in `../platform/mail/mail-*.ts`.
+- Auth mail body render (the confirmed code card design as HTML and the same words as text, no link in the auth mails, light token copy checked against the Web token CSS by `test/architecture/domains/user/auth-mail-theme-tokens.spec.ts`): `mail/auth-mail-*.ts`, drawn by the shared card in `../platform/mail/mail-*.ts`.
 - Rendered auth mails kept as data for the Web mail preview, so the Web needs no renderer of its own (one JSON per mail with the subject, HTML and text; `nest build` does not compile them), kept equal to the renderer's output by `test/operations/auth-mail/auth-mail-render-fixtures.spec.ts`: `mail/__fixtures__/`.
 - Legal revision notice mail (`LEGAL_REVISION_NOTICE`): the outbox writer queues one row per member that has not withdrawn for a version the legal module hands over through the lifecycle sweep, at five mails a second counted over every notice mail not yet due (`availableAt`; a version's mails start the second after the last queued one), expiring at the effective instant. The dispatcher does not send a notice of a withdrawn version or to a member who withdrew before their mail's turn (account deletion ends the member's queued notices in its transaction; the dispatcher checks a mail it already claimed), and the outbox lag counts from `availableAt`. Document names, the public version address and the no-link body for the two documents without a public page: `mail/auth-mail-legal-notice.ts`.
 - Provider selection, auth mail tags and the monitoring wrapper: `adapters/email/`. SES payload/receipt mapping and the bounded provider error category: `../platform/mail/`.
@@ -151,33 +151,33 @@ Auth architecture/inventory guard는 `apps/api/test/architecture/`의 product-na
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   test/architecture/domains/auth- \
-  test/architecture/domains/auth-password-policy-boundary.spec.ts \
+  test/architecture/domains/user/auth-password-policy-boundary.spec.ts \
   test/architecture/security/auth-access-route-matrix.spec.ts \
   test/architecture/domain-context/domain-context-route-matrix.spec.ts \
-  src/auth/application/auth.service.spec.ts \
-  src/auth/verification/auth-verification-use-cases.service.spec.ts \
-  src/account-lifecycle/registration/auth-registration-use-cases.service.spec.ts \
-  src/auth/credentials/auth-credential-use-cases.service.spec.ts \
-  src/auth/sessions/auth-session-use-cases.service.spec.ts \
-  src/auth/sessions/auth-session.service.spec.ts \
-  src/auth/credentials/login.command.spec.ts \
-  src/auth/credentials/reset-password.command.spec.ts \
-  src/auth/credentials/change-password.command.spec.ts \
-  src/account-lifecycle/registration/signup.command.spec.ts \
-  src/auth/application/auth-password-hasher.service.spec.ts \
-  src/auth/sessions/opaque-token.spec.ts \
-  src/auth/sessions/session-device.policy.spec.ts \
-  src/auth/verification/auth-verification.service.spec.ts \
-  src/auth/verification/request/auth-verification-request.repository.spec.ts \
-  src/auth/verification/challenge/auth-verification-challenge.repository.spec.ts \
-  src/auth/verification/grant/auth-verification-grant.repository.spec.ts \
-  src/account-lifecycle/registration/signup-nickname-validation.query.spec.ts \
-  src/account-lifecycle/registration/signup-submission-admission.service.spec.ts \
-  src/auth/login-attempts/account-lock/auth-login-attempt.service.spec.ts \
-  src/auth/login-attempts/network-throttle/auth-login-throttler.guard.spec.ts \
-  src/auth/login-attempts/network-throttle/auth-throttle.options.spec.ts \
-  src/auth/access/account-request-throttler.guard.spec.ts \
-  src/auth/access/authenticated-user.guard.spec.ts
+  src/user/auth/application/auth.service.spec.ts \
+  src/user/auth/verification/auth-verification-use-cases.service.spec.ts \
+  src/user/account-lifecycle/registration/auth-registration-use-cases.service.spec.ts \
+  src/user/auth/credentials/auth-credential-use-cases.service.spec.ts \
+  src/user/auth/sessions/auth-session-use-cases.service.spec.ts \
+  src/user/auth/sessions/auth-session.service.spec.ts \
+  src/user/auth/credentials/login.command.spec.ts \
+  src/user/auth/credentials/reset-password.command.spec.ts \
+  src/user/auth/credentials/change-password.command.spec.ts \
+  src/user/account-lifecycle/registration/signup.command.spec.ts \
+  src/user/auth/application/auth-password-hasher.service.spec.ts \
+  src/user/auth/sessions/opaque-token.spec.ts \
+  src/user/auth/sessions/session-device.policy.spec.ts \
+  src/user/auth/verification/auth-verification.service.spec.ts \
+  src/user/auth/verification/request/auth-verification-request.repository.spec.ts \
+  src/user/auth/verification/challenge/auth-verification-challenge.repository.spec.ts \
+  src/user/auth/verification/grant/auth-verification-grant.repository.spec.ts \
+  src/user/account-lifecycle/registration/signup-nickname-validation.query.spec.ts \
+  src/user/account-lifecycle/registration/signup-submission-admission.service.spec.ts \
+  src/user/auth/login-attempts/account-lock/auth-login-attempt.service.spec.ts \
+  src/user/auth/login-attempts/network-throttle/auth-login-throttler.guard.spec.ts \
+  src/user/auth/login-attempts/network-throttle/auth-throttle.options.spec.ts \
+  src/user/auth/access/account-request-throttler.guard.spec.ts \
+  src/user/auth/access/authenticated-user.guard.spec.ts
 pnpm api:typecheck
 pnpm --dir apps/api exec eslint <changed files without apps/api prefix>
 git diff --check

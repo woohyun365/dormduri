@@ -45,11 +45,11 @@ describe('retention product architecture boundary', () => {
       .sort();
 
     expect(holders).toEqual([
-      'account-lifecycle/account-deletion/account-deletion.service.ts',
-      'account-lifecycle/account-deletion/request-account-deletion.command.ts',
       'compliance/retention/application/retention-sweep.service.ts',
       'platform/database/prisma.module.ts',
       'platform/database/prisma.service.ts',
+      'user/account-lifecycle/account-deletion/account-deletion.service.ts',
+      'user/account-lifecycle/account-deletion/request-account-deletion.command.ts',
     ]);
   });
 
@@ -136,9 +136,12 @@ describe('retention product architecture boundary', () => {
       join(retentionRoot, 'archive-jobs/targets/archive-target-handlers.ts'),
     );
     const expectedOwnerHandlerFiles = [
-      join(apiSourceRoot, 'profiles/identity/retention/nickname-audit-archive.handler.ts'),
-      join(apiSourceRoot, 'profiles/identity/retention/academic-identity-audit-archive.handler.ts'),
-      join(apiSourceRoot, 'profiles/identity/retention/identity-retention-targets.ts'),
+      join(apiSourceRoot, 'user/profiles/identity/retention/nickname-audit-archive.handler.ts'),
+      join(
+        apiSourceRoot,
+        'user/profiles/identity/retention/academic-identity-audit-archive.handler.ts',
+      ),
+      join(apiSourceRoot, 'user/profiles/identity/retention/identity-retention-targets.ts'),
       join(
         apiSourceRoot,
         'season-participants/retention/season-profile-history-archive.handler.ts',
@@ -149,8 +152,14 @@ describe('retention product architecture boundary', () => {
       join(apiSourceRoot, 'chat/retention/thread-retention-archive.handler.ts'),
       join(apiSourceRoot, 'chat/retention/conversation-retained-body.service.ts'),
       join(apiSourceRoot, 'chat/retention/chat-retention-targets.ts'),
-      join(apiSourceRoot, 'account-lifecycle/retention/auth-security-record-archive.handler.ts'),
-      join(apiSourceRoot, 'account-lifecycle/retention/account-lifecycle-retention-targets.ts'),
+      join(
+        apiSourceRoot,
+        'user/account-lifecycle/retention/auth-security-record-archive.handler.ts',
+      ),
+      join(
+        apiSourceRoot,
+        'user/account-lifecycle/retention/account-lifecycle-retention-targets.ts',
+      ),
     ];
 
     expect(

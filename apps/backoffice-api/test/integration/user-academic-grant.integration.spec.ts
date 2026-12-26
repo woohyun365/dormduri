@@ -34,7 +34,7 @@ interface Allowance {
 /**
  * An operator opens one academic change of a member against real PostgreSQL as `dormduri_backoffice` with the grant table
  * applied (README §11): one transaction holds the audit row, the chance and the member's account change. What the member
- * does with it is in apps/api/test/integration/profiles/academic-change-grant.integration.spec.ts.
+ * does with it is in apps/api/test/integration/user/profiles/academic-change-grant.integration.spec.ts.
  */
 describe('backoffice academic change grant of a member', () => {
   let sandbox: IntegrationSandbox;

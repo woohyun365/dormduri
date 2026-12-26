@@ -235,7 +235,7 @@ pnpm api:check
 ```bash
 pnpm --dir apps/api exec eslint \
   src/platform/runtime/app.config.ts \
-  src/auth/config/auth.config.ts \
+  src/user/auth/config/auth.config.ts \
   src/platform/database/database.config.ts \
   src/platform/database/prisma.service.ts \
   --no-warn-ignored

@@ -32,8 +32,8 @@ describe('Auth composition boundary', () => {
       .sort();
 
     expect(modules).toEqual([
-      'src/auth/auth.module.ts',
-      'src/auth/operations/auth-operations.module.ts',
+      'src/user/auth/auth.module.ts',
+      'src/user/auth/operations/auth-operations.module.ts',
     ]);
   });
 

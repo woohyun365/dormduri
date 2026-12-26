@@ -77,11 +77,11 @@ Architecture specs own cross-cutting fitness rules:
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   test/architecture/contexts/context-graph.spec.ts \
-  test/architecture/domains/profiles-boundary.spec.ts \
+  test/architecture/domains/user/profiles-boundary.spec.ts \
   test/architecture/platform/module-boundary.spec.ts \
   src/roommate-search \
   test/integration/roommate-search/roommate-search-lifecycle.integration.spec.ts \
-  test/integration/profiles/profile-match-score.integration.spec.ts
+  test/integration/user/profiles/profile-match-score.integration.spec.ts
 pnpm api:typecheck
 pnpm --dir apps/api exec eslint src/roommate-search
 git diff --check

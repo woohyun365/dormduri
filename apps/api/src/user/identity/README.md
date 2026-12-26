@@ -1,6 +1,6 @@
 # Identity shared-kernel architecture
 
-이 문서는 `apps/api/src/identity`의 shared-kernel 책임 경계와 수정 위치를 빠르게 찾기 위한 server-side boundary map이다. 이 디렉토리는 account/display/academic identity에 대한 공통 vocabulary, pure invariant helper와 그 실패를 HTTP 오류로 바꾸는 함수만 소유한다.
+이 문서는 `apps/api/src/user/identity`의 shared-kernel 책임 경계와 수정 위치를 빠르게 찾기 위한 server-side boundary map이다. 이 디렉토리는 account/display/academic identity에 대한 공통 vocabulary, pure invariant helper와 그 실패를 HTTP 오류로 바꾸는 함수만 소유한다.
 
 ## Public boundary
 
@@ -29,7 +29,7 @@
 
 ## Architecture guard
 
-- 기능 module은 profiles(현재 사용자 route error 포함)를 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test).
+- 기능 module은 profiles(현재 사용자 route error 포함)를 import하지 않는다([API README 모듈 경계](../../../README.md#9-모듈-경계)의 context graph test).
 - Identity shared-kernel이 platform에서 import하는 것은 `platform/http/api-error.ts`뿐이고, database·auth·profiles 구현은 import하지 않는다. platform은 identity를 import하지 않는다.
 
 ## Where to change identity behavior
@@ -45,10 +45,10 @@
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/identity \
+  src/user/identity \
   src/season-participants/registration
-pnpm --dir apps/api exec eslint src/identity
-pnpm exec prettier --check apps/api/src/identity/README.md
+pnpm --dir apps/api exec eslint src/user/identity
+pnpm exec prettier --check apps/api/src/user/identity/README.md
 pnpm api:typecheck
 git diff --check
 ```

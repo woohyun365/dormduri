@@ -115,7 +115,10 @@ test('repository policy paths select the agent workflow target, and a tree-wide 
 });
 
 test('product files the agent workflow tests do not read select no agent workflow target', () => {
-  const tasks = selected(['apps/web/src/app/page.tsx', 'apps/api/src/auth/auth.controller.ts']);
+  const tasks = selected([
+    'apps/web/src/app/page.tsx',
+    'apps/api/src/user/auth/auth.controller.ts',
+  ]);
   for (const [path, found] of tasks) assert.equal(found.has(AGENT_TASK), false, path);
 });
 
@@ -361,7 +364,7 @@ test('every image surface shape selects the infra tasks that check the image inv
 
 const WEB_STORYBOOK_TASKS = ['web:ci:storybook:build', 'web:ci:storybook:visual'];
 // The API auth mail keeps a copy of the light token values and its unit test compares the copy with this file
-// (apps/api/test/architecture/domains/auth-mail-theme-tokens.spec.ts), so of the Storybook paths only this one
+// (apps/api/test/architecture/domains/user/auth-mail-theme-tokens.spec.ts), so of the Storybook paths only this one
 // selects the API tests.
 const API_MAIL_TOKEN_SOURCE = 'apps/web/src/styles/tokens/tokens.generated.css';
 
@@ -489,7 +492,7 @@ const WEB_MAIL_FIXTURE_TASKS = [
 
 test('the rendered auth mail fixtures the Web test-only reader imports select the Web targets with the API targets', () => {
   const readerPath = 'apps/web/src/auth/test-support/auth-mail-fixtures.ts';
-  const fixtureDirectory = 'apps/api/src/auth/mail/__fixtures__/';
+  const fixtureDirectory = 'apps/api/src/user/auth/mail/__fixtures__/';
   const imported = [
     ...readFileSync(resolve(repoRoot, readerPath), 'utf8').matchAll(/from '([^']+)'/gu),
   ]
@@ -507,7 +510,7 @@ test('the rendered auth mail fixtures the Web test-only reader imports select th
     for (const task of ['api:ci:test:unit', ...WEB_MAIL_FIXTURE_TASKS])
       assert.ok(tasksOf(path).has(task), `${path}: ${task}`);
   }
-  const renderer = 'apps/api/src/auth/mail/auth-mail-render.ts';
+  const renderer = 'apps/api/src/user/auth/mail/auth-mail-render.ts';
   assert.ok(tracked.has(renderer), `${renderer} is not tracked`);
   for (const task of WEB_MAIL_FIXTURE_TASKS)
     assert.equal(tasksOf(renderer).has(task), false, `${renderer}: ${task}`);

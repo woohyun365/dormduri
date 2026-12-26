@@ -4,11 +4,11 @@ import request from 'supertest';
 import type { AuthMailKind, AuthMailOutboxStatus } from '@repo/database/enums';
 import { AccountDeletionService } from '#user/account-lifecycle/account-deletion/account-deletion.service.js';
 import { AccountSessionEndSignal } from '#user/auth/sessions/account-session-end-signal.js';
-import { createRestoreReplayDeps } from '../../../src/app/restore-replay/restore-replay.composition.js';
+import { createRestoreReplayDeps } from '../../../../src/app/restore-replay/restore-replay.composition.js';
 import {
   runRestoreReplay,
   type RestoreReplayDeps,
-} from '../../../src/app/restore-replay/restore-replay.js';
+} from '../../../../src/app/restore-replay/restore-replay.js';
 import { useAccountLifecycleIntegrationFixture } from '#api-test/integration/_support/account-lifecycle.fixture.js';
 
 const DAY_MS = 24 * 60 * 60 * 1_000;

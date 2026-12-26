@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
-const API_ROOT = path.resolve(CURRENT_DIR, '../../..');
+const API_ROOT = path.resolve(CURRENT_DIR, '../../../..');
 const SCHEMA_PATH = path.join(API_ROOT, '../../packages/database/prisma/schema.prisma');
 const BASELINE_PATH = path.join(
   API_ROOT,
@@ -110,10 +110,11 @@ describe('auth verification persistence boundary', () => {
 
   it('auth mail claim은 bounded SKIP LOCKED lease를 사용하고 decrypt owner는 dispatcher로 제한한다', () => {
     const claim = readApiFile('../../packages/database/prisma/sql/claimAuthMailOutboxEvents.sql');
-    const readerImportOwners = productionTypescriptFiles(path.join(API_ROOT, 'src/auth'))
+    const readerImportOwners = productionTypescriptFiles(path.join(API_ROOT, 'src/user/auth'))
       .filter(
         (filePath) =>
-          filePath !== path.join(API_ROOT, 'src/auth/mail/auth-mail-envelope-reader.service.ts'),
+          filePath !==
+          path.join(API_ROOT, 'src/user/auth/mail/auth-mail-envelope-reader.service.ts'),
       )
       .filter((filePath) => readFileSync(filePath, 'utf8').includes('auth-mail-envelope-reader'))
       .map((filePath) => path.relative(API_ROOT, filePath))
@@ -124,8 +125,8 @@ describe('auth verification persistence boundary', () => {
     expect(claim).toContain('LIMIT $4');
     expect(claim).toContain('"status" = \'PROCESSING\'');
     expect(readerImportOwners).toEqual([
-      'src/auth/composition/auth.providers.ts',
-      'src/auth/mail/auth-mail-dispatcher.service.ts',
+      'src/user/auth/composition/auth.providers.ts',
+      'src/user/auth/mail/auth-mail-dispatcher.service.ts',
     ]);
   });
 });

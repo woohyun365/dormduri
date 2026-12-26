@@ -27,16 +27,16 @@
   "entries": [
     {
       "globs": [
-        "apps/api/src/auth/**",
+        "apps/api/src/user/auth/**",
         "apps/api/src/platform/security/access/**",
         "apps/api/src/ses-preflight-cli.ts",
-        "apps/api/src/identity/**",
-        "apps/api/src/accounts/**",
-        "apps/api/src/members/**",
-        "apps/api/src/account-lifecycle/**",
+        "apps/api/src/user/identity/**",
+        "apps/api/src/user/accounts/**",
+        "apps/api/src/user/members/**",
+        "apps/api/src/user/account-lifecycle/**",
         "apps/api/src/app/restore-replay/**",
-        "apps/api/src/profiles/identity/**",
-        "apps/api/src/profiles/current-user/**"
+        "apps/api/src/user/profiles/identity/**",
+        "apps/api/src/user/profiles/current-user/**"
       ],
       "domains": ["account", "authentication", "profile-model", "access-eligibility"]
     },
@@ -53,7 +53,7 @@
       "domains": ["season-participation", "profile-model"]
     },
     {
-      "globs": ["apps/api/src/profiles/**", "apps/api/src/public-profiles/**"],
+      "globs": ["apps/api/src/user/profiles/**", "apps/api/src/public-profiles/**"],
       "domains": ["profile-model"]
     },
     {

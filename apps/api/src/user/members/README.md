@@ -1,8 +1,8 @@
 # Members API module architecture
 
-이 문서는 `apps/api/src/members`의 server-side boundary map이다. `members`는 기능 domain이 회원 문맥을 읽는 창구다. 쓰지 않고, 계정
+이 문서는 `apps/api/src/user/members`의 server-side boundary map이다. `members`는 기능 domain이 회원 문맥을 읽는 창구다. 쓰지 않고, 계정
 module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸다. 계정 module 순서와 공개 port는
-[API README 모듈 경계](../../README.md#9-모듈-경계)가 소유한다.
+[API README 모듈 경계](../../../README.md#9-모듈-경계)가 소유한다.
 
 ## Public boundary
 
@@ -17,7 +17,7 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
   읽기는 성별·캠퍼스를 시즌 참여 snapshot(`campusCodeSnapshot`·`genderSnapshot`)으로 맞추고, `toMemberBasics`는 탈퇴 판정 뒤에 부른다.
 - `current-user/current-user-view.ts`(service)·`current-user/current-user-view.module.ts`(Nest module): 현재 사용자 read model(profiles)
   재수출. service만 쓰는 파일이 module graph를 불러오지 않도록 둘로 나눈다.
-- 다른 회원의 공개 프로필은 여기 없다. matching의 [public-profiles](../public-profiles/README.md)가 소유한다.
+- 다른 회원의 공개 프로필은 여기 없다. matching의 [public-profiles](../../public-profiles/README.md)가 소유한다.
 
 ## Hard rules
 
@@ -27,8 +27,8 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
   않고 `relations/` 조각을 넘기며 결과는 변환 함수로 읽는다. 탈퇴·합성 계정 제외처럼 여러 기능이 함께 쓰는 회원 조건은 where 조각 하나에
   둔다(`docs/policies/account.md` AC-R18).
 - `members`는 쓰기를 두지 않는다.
-- `members`는 `account-lifecycle`과 기능 module을 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)). 시즌 참여 노출 같은 기능 규칙을 두지 않는다(조건은 caller가 넘김).
-- `members`는 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일, retention의 `disclose*` 함수)를 import하지 않는다([API README 모듈 경계](../../README.md#9-모듈-경계)의 `restrictions`).
+- `members`는 `account-lifecycle`과 기능 module을 import하지 않는다([API README 모듈 경계](../../../README.md#9-모듈-경계)). 시즌 참여 노출 같은 기능 규칙을 두지 않는다(조건은 caller가 넘김).
+- `members`는 보존 payload disclosure(이름에 `disclosure`가 든 retention 파일, retention의 `disclose*` 함수)를 import하지 않는다([API README 모듈 경계](../../../README.md#9-모듈-경계)의 `restrictions`).
 
 ## Where to change members behavior
 
@@ -40,7 +40,7 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
 ## Useful verification
 
 ```bash
-pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/members src/chat src/matches src/season-participants src/social-safety
-pnpm --dir apps/api exec eslint src/members
+pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/user/members src/chat src/matches src/season-participants src/social-safety
+pnpm --dir apps/api exec eslint src/user/members
 pnpm api:typecheck
 ```

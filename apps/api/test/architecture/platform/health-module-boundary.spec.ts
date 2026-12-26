@@ -38,8 +38,8 @@ describe('API runtime health boundary', () => {
 
   it.each([
     "import { AuthModule } from '#user/auth/auth.module.js';",
-    "import { AuthModule } from '../../auth/auth.module.js';",
+    "import { AuthModule } from '../../user/auth/auth.module.js';",
   ])('sees an import of a product domain in either form: %s', (source) => {
-    expect(crossSliceImports(source)).toEqual(['../../auth/auth.module.js']);
+    expect(crossSliceImports(source)).toEqual(['../../user/auth/auth.module.js']);
   });
 });

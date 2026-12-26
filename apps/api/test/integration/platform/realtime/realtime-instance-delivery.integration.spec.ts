@@ -29,7 +29,7 @@ import { RealtimeAdapterMessageSeal } from '#platform/realtime/transport/realtim
 import { RealtimeIoAdapter } from '#platform/realtime/transport/realtime-io.adapter.js';
 import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
-import { createSessionHttp } from '../../auth/session-http.fixture.js';
+import { createSessionHttp } from '../../user/auth/session-http.fixture.js';
 
 const ORIGIN = 'https://realtime.example';
 const EVENT = 'realtime.test';

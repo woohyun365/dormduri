@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 
 export const apiRoot = process.cwd();
 export const apiSourceRoot = join(apiRoot, 'src');
-export const authRoot = join(apiSourceRoot, 'auth');
+export const authRoot = join(apiSourceRoot, 'user/auth');
 
 export function walkTypeScriptFiles(root: string): string[] {
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {

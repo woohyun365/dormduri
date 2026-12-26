@@ -1,10 +1,10 @@
 # Profiles API module architecture
 
-This document is the server-side boundary map for `apps/api/src/profiles`. It explains the product responsibility, public surface, and canonical change locations for account display/academic identity and the current-user screen. Public profile reads belong to [public-profiles](../public-profiles/README.md) in matching.
+This document is the server-side boundary map for `apps/api/src/user/profiles`. It explains the product responsibility, public surface, and canonical change locations for account display/academic identity and the current-user screen. Public profile reads belong to [public-profiles](../../public-profiles/README.md) in matching.
 
 ## Public boundary
 
-Imports into profiles follow the [API module boundary](../../README.md#9-모듈-경계) checked by the context graph test. Contexts above user import
+Imports into profiles follow the [API module boundary](../../../README.md#9-모듈-경계) checked by the context graph test. Contexts above user import
 only `ports/` from profiles, to implement the season ports, and read the current-user view through `members`. Contexts below user (platform, compliance, moderation) import neither
 profiles nor `members`. In user, `accounts`, `auth` and `identity` import nothing from profiles. The stable surface is:
 
@@ -20,7 +20,7 @@ profiles nor `members`. In user, `accounts`, `auth` and `identity` import nothin
 - `ProfileSeasonPortsModule` (`ports/`): the two season answers profiles needs from matching. `IdentityEditLockRegistry` says whether a season
   registration locks the nickname and academic identity, with the caller's transaction client; `season-participants` implements it.
   `CurrentUserSeasonStatusRegistry` gives the season and matching part of the current-user screen; `matches` implements it. Both are
-  [required ports](../platform/README.md): the app does not start without an implementation.
+  [required ports](../../platform/README.md): the app does not start without an implementation.
 - `ProfileSafetyPortsModule` (`ports/`): `NicknameMeasureRegistry` says whether a measure that replaced a nickname still stands;
   `social-safety` implements it, and it is a required port as well. `ReplacedNicknamePolicy` (`identity/display/`) finds the measures in the
   nickname history and refuses the nickname to that member as a blocked word (`docs/policies/community-safety.md` CS-R9), in the check and in
@@ -65,7 +65,7 @@ Architecture specs own cross-cutting fitness rules:
 
 - the only root production file is `profiles.module.ts`;
 - root legacy responsibility-suffix production files are not part of the final product layout;
-- who may import profiles is judged by `test/architecture/contexts/context-graph.spec.ts` from `context-manifest.json`, and `test/architecture/domains/profiles-boundary.spec.ts`
+- who may import profiles is judged by `test/architecture/contexts/context-graph.spec.ts` from `context-manifest.json`, and `test/architecture/domains/user/profiles-boundary.spec.ts`
   keeps signup and nickname mutations on the one display identity policy owner;
 - the profile contract and score rule libraries (`packages/profile/contract`, `packages/profile/util`) keep one `.` entry each, guarded by their package manifests, renderer-neutral boundary specs and the project graph boundary check; the shared roommate-search contract stays under the shared package's renderer-neutral boundary spec.
 
@@ -83,7 +83,7 @@ Architecture specs own cross-cutting fitness rules:
 - Season lock on nickname and academic identity: `apps/api/src/season-participants/identity-lock`; season and matching part of the current-user
   screen: `apps/api/src/matches/application/current-user-season-status.query.ts`.
 - Identity audit and its retained payload archive handlers: `identity/audit/`, `identity/retention/`.
-- Onboarding notice dismissal: `apps/api/src/accounts/onboarding`; account deletion: `apps/api/src/account-lifecycle/account-deletion`.
+- Onboarding notice dismissal: `apps/api/src/user/accounts/onboarding`; account deletion: `apps/api/src/user/account-lifecycle/account-deletion`.
 - Policy source of truth: `docs/policies/profile-model.md` and `docs/policies/season-participation.md`; current-user route access `docs/policies/authentication.md`.
 - Shared API contract source of truth: `packages/profile/contract` (`@repo/profile-contract`) for profile contracts.
 
@@ -92,7 +92,7 @@ Architecture specs own cross-cutting fitness rules:
 For README/policy-only changes:
 
 ```bash
-pnpm exec prettier --check apps/api/src/profiles/README.md
+pnpm exec prettier --check apps/api/src/user/profiles/README.md
 git diff --check
 ```
 
@@ -100,9 +100,9 @@ For identity or current-user changes, add the targeted checks:
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  test/architecture/domains/profiles-boundary.spec.ts \
-  src/profiles
-pnpm --dir apps/api exec eslint src/profiles
+  test/architecture/domains/user/profiles-boundary.spec.ts \
+  src/user/profiles
+pnpm --dir apps/api exec eslint src/user/profiles
 pnpm api:typecheck
 git diff --check
 ```

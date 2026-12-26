@@ -42,8 +42,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'the last-success gauge records wall-clock seconds for staleness alerts; it is not a persisted business time.',
   }),
   entry({
-    path: 'src/auth/verification/request/auth-verification-timing.policy.ts',
-    owner: 'auth/verification',
+    path: 'src/user/auth/verification/request/auth-verification-timing.policy.ts',
+    owner: 'user/auth/verification',
     category: 'duration-metric',
     rationale:
       'auth instrumentation measures elapsed duration; it is not a persisted business time.',
@@ -63,8 +63,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'revision notice query parses the KST calendar date of the database-now it receives into the @db.Date comparison value; it never reads the server wall clock.',
   }),
   entry({
-    path: 'src/account-lifecycle/retention/user-account-disposal.task.ts',
-    owner: 'account-lifecycle/retention',
+    path: 'src/user/account-lifecycle/retention/user-account-disposal.task.ts',
+    owner: 'user/account-lifecycle/retention',
     category: 'date-arithmetic',
     rationale:
       'the disposal cutoff and deadline are derived from the database-now the retention sweep passes in.',
@@ -84,63 +84,63 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'the SES credential file carries its Expiration as an ISO string; the reader parses it into a Date and only compares it to an injectable now whose default is the wall clock.',
   }),
   entry({
-    path: 'src/auth/operations/cleanup/auth-retention-disposal.tasks.ts',
-    owner: 'auth/operations',
+    path: 'src/user/auth/operations/cleanup/auth-retention-disposal.tasks.ts',
+    owner: 'user/auth/operations',
     category: 'date-arithmetic',
     rationale:
       'disposal cutoffs and deadlines are derived from the database-now the retention sweep passes in.',
   }),
   entry({
-    path: 'src/auth/mail/auth-mail-outbox-writer.service.ts',
-    owner: 'auth/mail',
+    path: 'src/user/auth/mail/auth-mail-outbox-writer.service.ts',
+    owner: 'user/auth/mail',
     category: 'date-arithmetic',
     rationale:
       'password-change mail expiry is derived from the explicit transaction-scoped now supplied by the owning credential command.',
   }),
   entry({
-    path: 'src/auth/mail/auth-mail-outbox.repository.ts',
-    owner: 'auth/mail',
+    path: 'src/user/auth/mail/auth-mail-outbox.repository.ts',
+    owner: 'user/auth/mail',
     category: 'date-arithmetic',
     rationale:
       'outbox stale-claim cutoff is derived from the explicit dispatcher-owned now supplied to the repository.',
   }),
   entry({
-    path: 'src/auth/sessions/issue-session.command.ts',
-    owner: 'auth/sessions',
+    path: 'src/user/auth/sessions/issue-session.command.ts',
+    owner: 'user/auth/sessions',
     category: 'date-arithmetic',
     rationale:
       'session TTL values are calculated from PrismaService.getDatabaseNow() issued/database time.',
   }),
   entry({
-    path: 'src/auth/sessions/renew-session.command.ts',
-    owner: 'auth/sessions',
+    path: 'src/user/auth/sessions/renew-session.command.ts',
+    owner: 'user/auth/sessions',
     category: 'date-arithmetic',
     rationale: 'renewal rotation TTL values are calculated from transaction-scoped databaseNow.',
   }),
   entry({
-    path: 'src/auth/sessions/session-lifecycle.policy.ts',
-    owner: 'auth/sessions',
+    path: 'src/user/auth/sessions/session-lifecycle.policy.ts',
+    owner: 'user/auth/sessions',
     category: 'date-arithmetic',
     rationale:
       'session lifecycle policy accepts an injectable now and compares persisted session timestamps.',
   }),
   entry({
-    path: 'src/auth/verification/auth-verification.service.ts',
-    owner: 'auth/verification',
+    path: 'src/user/auth/verification/auth-verification.service.ts',
+    owner: 'user/auth/verification',
     category: 'duration-metric',
     rationale:
       'verification instrumentation measures elapsed duration; it is not persisted business time.',
   }),
   entry({
-    path: 'src/auth/verification/request/auth-verification-request.repository.ts',
-    owner: 'auth/verification',
+    path: 'src/user/auth/verification/request/auth-verification-request.repository.ts',
+    owner: 'user/auth/verification',
     category: 'date-arithmetic',
     rationale:
       'verification code expiry is derived from the database-issued timestamp supplied to the transaction.',
   }),
   entry({
-    path: 'src/auth/verification/challenge/auth-verification-challenge.repository.ts',
-    owner: 'auth/verification/challenge',
+    path: 'src/user/auth/verification/challenge/auth-verification-challenge.repository.ts',
+    owner: 'user/auth/verification/challenge',
     category: 'date-arithmetic',
     rationale:
       'verification grant expiry is derived from the database verification timestamp inside the challenge transaction.',
@@ -244,8 +244,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
     rationale: 'in-memory realtime connection limiter uses process time for local throttling only.',
   }),
   entry({
-    path: 'src/auth/realtime-tickets/auth-realtime-ticket.repository.ts',
-    owner: 'auth/realtime-tickets',
+    path: 'src/user/auth/realtime-tickets/auth-realtime-ticket.repository.ts',
+    owner: 'user/auth/realtime-tickets',
     category: 'date-arithmetic',
     rationale:
       'realtime ticket expiry adds the TTL to the database clock read once, so every API instance judges it alike.',
@@ -605,8 +605,8 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
       'support ticket cursor decodes an ISO timestamp string; it does not create source-of-truth time.',
   }),
   entry({
-    path: 'src/profiles/identity/academic/academic-college-change-allowance.repository.ts',
-    owner: 'profiles/identity/academic',
+    path: 'src/user/profiles/identity/academic/academic-college-change-allowance.repository.ts',
+    owner: 'user/profiles/identity/academic',
     category: 'date-arithmetic',
     rationale: 'college-change allowance derives a date-only cutoff from explicit now input.',
   }),
@@ -615,18 +615,18 @@ export const productionDateUsageInventory: readonly TimeSourceInventoryEntry[] =
 export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
   sqlEntry({
     path: 'prisma/sql/consumeAuthRealtimeTicket.sql',
-    owner: 'auth/realtime-tickets',
+    owner: 'user/auth/realtime-tickets',
     rationale:
       'realtime ticket consumption deletes the row only before its expiry by DB CURRENT_TIMESTAMP.',
   }),
   sqlEntry({
     path: 'prisma/sql/getActiveLoginLock.sql',
-    owner: 'auth/login-attempts',
+    owner: 'user/auth/login-attempts',
     rationale: 'login lock remaining time and active lock predicate are DB-time based.',
   }),
   sqlEntry({
     path: 'prisma/sql/getActiveVerificationRecord.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     rationale: 'active verification lookup uses DB CURRENT_TIMESTAMP for expiry.',
   }),
   sqlEntry({
@@ -641,12 +641,12 @@ export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/getVerificationBackstopRetryAfterSeconds.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     rationale: 'verification backstop cooldown window is filtered with DB CURRENT_TIMESTAMP.',
   }),
   sqlEntry({
     path: 'prisma/sql/getVerificationRetryAfterSeconds.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     rationale: 'verification cooldown retry-after is calculated against DB CURRENT_TIMESTAMP.',
   }),
   sqlEntry({
@@ -657,12 +657,12 @@ export const sqlTimeUsageInventory: readonly SqlTimeInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/recordLoginFailure.sql',
-    owner: 'auth/login-attempts',
+    owner: 'user/auth/login-attempts',
     rationale: 'login failure attempts and lockout timestamps are stamped with DB NOW().',
   }),
   sqlEntry({
     path: 'prisma/sql/recordVerificationCodeFailure.sql',
-    owner: 'auth/verification',
+    owner: 'user/auth/verification',
     rationale: 'verification failure consume/expiry logic is evaluated with DB CURRENT_TIMESTAMP.',
   }),
 ];

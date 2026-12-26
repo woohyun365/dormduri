@@ -1,17 +1,17 @@
 {
   "upward": [],
   "nonPublic": [
-    "account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> compliance/retention/retained-identities/retained-identity-decision.policy.ts",
-    "account-lifecycle/account-deletion/request-account-deletion.command.spec.ts -> compliance/retention/retained-identities/retained-identity-decision.policy.ts",
-    "account-lifecycle/account-deletion/request-account-deletion.command.ts -> compliance/retention/archive-jobs/create-deletion-archive-jobs.command.ts",
-    "account-lifecycle/account-deletion/request-account-deletion.command.ts -> compliance/retention/retained-identities/create-retained-identity-snapshot.command.ts",
-    "account-lifecycle/registration/auth-registration-use-cases.service.spec.ts -> compliance/legal/test-support/published-legal-version-rows.ts",
-    "account-lifecycle/registration/signup.command.spec.ts -> compliance/legal/test-support/published-legal-version-rows.ts",
-    "account-lifecycle/registration/signup.command.ts -> compliance/legal/commands/record-legal-acceptance.command.ts",
-    "account-lifecycle/retention/auth-security-record-archive.handler.ts -> compliance/retention/archive-jobs/archive-job.repository.ts",
     "social-safety/blocks/policies/block-target-policy.evaluator.ts -> season-participants/application/season-participants.service.ts",
     "social-safety/blocks/policies/block-target-policy.evaluator.ts -> season-participants/participants/season-participant-records.ts",
     "social-safety/blocks/policies/block-target-policy.evaluator.ts -> seasons/runtime/campus-service-state.query.ts",
-    "social-safety/blocks/queries/block-list.query.ts -> season-participants/participants/season-participant-records.ts"
+    "social-safety/blocks/queries/block-list.query.ts -> season-participants/participants/season-participant-records.ts",
+    "user/account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts -> compliance/retention/retained-identities/retained-identity-decision.policy.ts",
+    "user/account-lifecycle/account-deletion/request-account-deletion.command.spec.ts -> compliance/retention/retained-identities/retained-identity-decision.policy.ts",
+    "user/account-lifecycle/account-deletion/request-account-deletion.command.ts -> compliance/retention/archive-jobs/create-deletion-archive-jobs.command.ts",
+    "user/account-lifecycle/account-deletion/request-account-deletion.command.ts -> compliance/retention/retained-identities/create-retained-identity-snapshot.command.ts",
+    "user/account-lifecycle/registration/auth-registration-use-cases.service.spec.ts -> compliance/legal/test-support/published-legal-version-rows.ts",
+    "user/account-lifecycle/registration/signup.command.spec.ts -> compliance/legal/test-support/published-legal-version-rows.ts",
+    "user/account-lifecycle/registration/signup.command.ts -> compliance/legal/commands/record-legal-acceptance.command.ts",
+    "user/account-lifecycle/retention/auth-security-record-archive.handler.ts -> compliance/retention/archive-jobs/archive-job.repository.ts"
   ]
 }

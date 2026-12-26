@@ -15,8 +15,8 @@ pnpm --dir apps/api exec vitest run \
 pnpm --dir apps/api exec vitest run \
   --config ./vitest.config.integration.ts \
   --maxWorkers=1 \
-  test/integration/auth/verification/verification-lifecycle.integration.spec.ts \
-  test/integration/auth/auth-lifecycle.integration.spec.ts
+  test/integration/user/auth/verification/verification-lifecycle.integration.spec.ts \
+  test/integration/user/auth/auth-lifecycle.integration.spec.ts
 ```
 
 첫 E2E는 disposable PostgreSQL schema에 baseline migration을 적용한 뒤 다음 HTTP 흐름을 검증한다.

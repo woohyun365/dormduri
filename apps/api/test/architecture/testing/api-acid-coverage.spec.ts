@@ -27,110 +27,110 @@ interface AcidCoverageEntry {
 
 const acidCoverageInventory: readonly AcidCoverageEntry[] = [
   entry({
-    path: 'src/auth/credentials/change-password.command.ts',
-    owner: 'auth/credentials',
+    path: 'src/user/auth/credentials/change-password.command.ts',
+    owner: 'user/auth/credentials',
     coverageClass: 'stale-state-recheck',
     coverageRefs: [
-      'src/auth/credentials/change-password.command.spec.ts',
-      'test/integration/auth/auth-lifecycle.integration.spec.ts',
+      'src/user/auth/credentials/change-password.command.spec.ts',
+      'test/integration/user/auth/auth-lifecycle.integration.spec.ts',
     ],
     rationale: '비밀번호 변경은 현재 credential 상태를 transaction 내부에서 재확인해야 한다.',
   }),
   entry({
-    path: 'src/auth/recovery-email/recovery-email.use-cases.ts',
-    owner: 'auth/recovery-email',
+    path: 'src/user/auth/recovery-email/recovery-email.use-cases.ts',
+    owner: 'user/auth/recovery-email',
     coverageClass: 'stale-state-recheck',
     coverageRefs: [
-      'src/auth/recovery-email/recovery-email.use-cases.spec.ts',
-      'test/integration/auth/recovery-email.integration.spec.ts',
+      'src/user/auth/recovery-email/recovery-email.use-cases.spec.ts',
+      'test/integration/user/auth/recovery-email.integration.spec.ts',
     ],
     rationale:
       '복구 이메일 저장과 이메일 찾기는 grant 소비와 주소 주인·계정 상태를 transaction 안에서 다시 확인해야 한다.',
   }),
   entry({
-    path: 'src/auth/credentials/reset-password.command.ts',
-    owner: 'auth/credentials',
+    path: 'src/user/auth/credentials/reset-password.command.ts',
+    owner: 'user/auth/credentials',
     coverageClass: 'transaction-atomicity',
     coverageRefs: [
-      'src/auth/credentials/reset-password.command.spec.ts',
-      'test/integration/auth/auth-lifecycle.integration.spec.ts',
+      'src/user/auth/credentials/reset-password.command.spec.ts',
+      'test/integration/user/auth/auth-lifecycle.integration.spec.ts',
     ],
     rationale: 'reset token consume과 credential update가 부분 적용 없이 함께 완료되어야 한다.',
   }),
   entry({
-    path: 'src/account-lifecycle/registration/signup.command.ts',
-    owner: 'account-lifecycle/registration',
+    path: 'src/user/account-lifecycle/registration/signup.command.ts',
+    owner: 'user/account-lifecycle/registration',
     coverageClass: 'transaction-atomicity',
     coverageRefs: [
-      'src/account-lifecycle/registration/signup.command.spec.ts',
-      'test/integration/auth/auth-lifecycle.integration.spec.ts',
+      'src/user/account-lifecycle/registration/signup.command.spec.ts',
+      'test/integration/user/auth/auth-lifecycle.integration.spec.ts',
     ],
     rationale: 'signup user/profile 초기 row는 동일 transaction에서 생성되어야 한다.',
   }),
   entry({
-    path: 'src/auth/sessions/auth-session.repository.ts',
-    owner: 'auth/sessions',
+    path: 'src/user/auth/sessions/auth-session.repository.ts',
+    owner: 'user/auth/sessions',
     coverageClass: 'wrapper-contract',
     coverageRefs: [
-      'src/auth/sessions/auth-session.service.spec.ts',
-      'test/integration/auth/auth-lifecycle.integration.spec.ts',
-      'test/integration/auth/reconsent-gate-concurrency.integration.spec.ts',
+      'src/user/auth/sessions/auth-session.service.spec.ts',
+      'test/integration/user/auth/auth-lifecycle.integration.spec.ts',
+      'test/integration/user/auth/reconsent-gate-concurrency.integration.spec.ts',
     ],
     rationale:
       'session repository는 Prisma transaction wrapper를 session command에 전달하고, 확인 시각이 지난 재동의 표시 재판정을 한 transaction에서 판정·쓴다.',
   }),
   entry({
-    path: 'src/auth/sessions/issue-session.command.ts',
-    owner: 'auth/sessions',
+    path: 'src/user/auth/sessions/issue-session.command.ts',
+    owner: 'user/auth/sessions',
     coverageClass: 'concurrency-race',
     coverageRefs: [
-      'src/auth/sessions/auth-session.service.spec.ts',
-      'test/integration/auth/reconsent-gate-concurrency.integration.spec.ts',
+      'src/user/auth/sessions/auth-session.service.spec.ts',
+      'test/integration/user/auth/reconsent-gate-concurrency.integration.spec.ts',
     ],
     rationale:
       '로그인 session 발급은 재동의 판정과 session insert를 한 transaction에 둬, 사이에 commit한 동의가 지운 표시를 다시 쓰지 않는다.',
   }),
   entry({
-    path: 'src/auth/sessions/renew-session.command.ts',
-    owner: 'auth/sessions',
+    path: 'src/user/auth/sessions/renew-session.command.ts',
+    owner: 'user/auth/sessions',
     coverageClass: 'concurrency-race',
     coverageRefs: [
-      'src/auth/sessions/auth-session.service.spec.ts',
-      'test/integration/auth/auth-lifecycle.integration.spec.ts',
+      'src/user/auth/sessions/auth-session.service.spec.ts',
+      'test/integration/user/auth/auth-lifecycle.integration.spec.ts',
     ],
     rationale:
       'session renewal rotation/reuse detection은 동시 renewal이 deterministic하게 닫혀야 한다.',
   }),
   entry({
-    path: 'src/auth/verification/challenge/auth-verification-challenge.repository.ts',
-    owner: 'auth/verification/challenge',
+    path: 'src/user/auth/verification/challenge/auth-verification-challenge.repository.ts',
+    owner: 'user/auth/verification/challenge',
     coverageClass: 'concurrency-race',
     coverageRefs: [
-      'src/auth/verification/challenge/auth-verification-challenge.repository.spec.ts',
-      'test/integration/auth/verification/verification-concurrency.integration.spec.ts',
-      'test/integration/auth/verification/verification-lifecycle.integration.spec.ts',
+      'src/user/auth/verification/challenge/auth-verification-challenge.repository.spec.ts',
+      'test/integration/user/auth/verification/verification-concurrency.integration.spec.ts',
+      'test/integration/user/auth/verification/verification-lifecycle.integration.spec.ts',
     ],
     rationale:
       'verification challenge의 verified+grant issue와 attempt consume은 purpose별 advisory lock 안의 Read Committed 조건부 갱신으로 동시 race를 닫고, 다른 사람의 확인과 충돌하지 않는다.',
   }),
   entry({
-    path: 'src/auth/verification/request/auth-verification-request.repository.ts',
-    owner: 'auth/verification/request',
+    path: 'src/user/auth/verification/request/auth-verification-request.repository.ts',
+    owner: 'user/auth/verification/request',
     coverageClass: 'concurrency-race',
     coverageRefs: [
-      'test/integration/auth/verification/verification-concurrency.integration.spec.ts',
-      'test/integration/auth/verification/verification-lifecycle.integration.spec.ts',
+      'test/integration/user/auth/verification/verification-concurrency.integration.spec.ts',
+      'test/integration/user/auth/verification/verification-lifecycle.integration.spec.ts',
     ],
     rationale:
       'verification request는 purpose별 advisory lock 안의 Read Committed transaction에서 rate limit 확인, request log, security event, code와 mail outbox append를 원자적으로 완료하고, 다른 사람의 요청과 충돌하지 않는다.',
   }),
   entry({
-    path: 'src/auth/mail/auth-mail-outbox.repository.ts',
-    owner: 'auth/mail',
+    path: 'src/user/auth/mail/auth-mail-outbox.repository.ts',
+    owner: 'user/auth/mail',
     coverageClass: 'concurrency-race',
     coverageRefs: [
-      'src/auth/mail/auth-mail-outbox.repository.spec.ts',
-      'test/integration/auth/verification/verification-lifecycle.integration.spec.ts',
+      'src/user/auth/mail/auth-mail-outbox.repository.spec.ts',
+      'test/integration/user/auth/verification/verification-lifecycle.integration.spec.ts',
     ],
     rationale:
       'mail outbox claim과 delivery terminal transition은 worker race에서도 outbox와 verification code 상태를 함께 일관되게 닫아야 한다.',
@@ -351,7 +351,7 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
     coverageClass: 'wrapper-contract',
     coverageRefs: [
       'test/integration/compliance/retention/retention.integration-cases.ts',
-      'test/integration/account-lifecycle/account-deletion.integration.spec.ts',
+      'test/integration/user/account-lifecycle/account-deletion.integration.spec.ts',
     ],
     rationale:
       'retained identity owner는 snapshot creation transaction을 account deletion flow에 제공한다.',
@@ -496,41 +496,41 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       'support ticket creation은 ticket/message/notification 초기 row를 partial write 없이 생성한다.',
   }),
   entry({
-    path: 'src/account-lifecycle/account-deletion/request-account-deletion.command.ts',
-    owner: 'account-lifecycle/account-deletion',
+    path: 'src/user/account-lifecycle/account-deletion/request-account-deletion.command.ts',
+    owner: 'user/account-lifecycle/account-deletion',
     coverageClass: 'side-effect-rollback',
     coverageRefs: [
-      'src/account-lifecycle/account-deletion/request-account-deletion.command.spec.ts',
-      'test/integration/account-lifecycle/account-deletion.integration.spec.ts',
+      'src/user/account-lifecycle/account-deletion/request-account-deletion.command.spec.ts',
+      'test/integration/user/account-lifecycle/account-deletion.integration.spec.ts',
     ],
     rationale:
       'account deletion은 retained identity snapshot과 user state transition을 ghost 없이 처리한다.',
   }),
   entry({
-    path: 'src/account-lifecycle/synthetic-accounts/synthetic-account.commands.ts',
-    owner: 'account-lifecycle/synthetic-accounts',
+    path: 'src/user/account-lifecycle/synthetic-accounts/synthetic-account.commands.ts',
+    owner: 'user/account-lifecycle/synthetic-accounts',
     coverageClass: 'transaction-atomicity',
     coverageRefs: [
-      'src/account-lifecycle/synthetic-accounts/synthetic-account.commands.spec.ts',
-      'test/integration/account-lifecycle/synthetic-account.integration.spec.ts',
+      'src/user/account-lifecycle/synthetic-accounts/synthetic-account.commands.spec.ts',
+      'test/integration/user/account-lifecycle/synthetic-account.integration.spec.ts',
     ],
     rationale:
       '합성 계정 생성은 계정·credential·기본 정보·identity·변경 기록을, 비밀번호 재설정은 credential·session 폐기·변경 기록을 한 transaction에서 함께 남긴다.',
   }),
   entry({
-    path: 'src/profiles/current-user/user-update-owner.ts',
-    owner: 'profiles/current-user',
+    path: 'src/user/profiles/current-user/user-update-owner.ts',
+    owner: 'user/profiles/current-user',
     coverageClass: 'wrapper-contract',
     coverageRefs: [
-      'src/profiles/current-user/user-update-owner.spec.ts',
-      'test/integration/profiles/current-user.integration.spec.ts',
+      'src/user/profiles/current-user/user-update-owner.spec.ts',
+      'test/integration/user/profiles/current-user.integration.spec.ts',
     ],
     rationale:
       'user update owner는 display/academic identity command에 transaction owner contract를 제공한다.',
   }),
   entry({
-    path: 'src/account-lifecycle/retention/auth-security-record-archive.handler.ts',
-    owner: 'account-lifecycle/retention',
+    path: 'src/user/account-lifecycle/retention/auth-security-record-archive.handler.ts',
+    owner: 'user/account-lifecycle/retention',
     coverageClass: 'retention-archive',
     coverageRefs: [
       'test/integration/compliance/retention/withdrawn-member-auth-records.integration.spec.ts',
@@ -539,19 +539,19 @@ const acidCoverageInventory: readonly AcidCoverageEntry[] = [
       '탈퇴 회원의 보안 사건 묶음·session 이동은 vault 보관과 원천 행 삭제, job의 이메일 HMAC 제거를 묶음마다 atomic하게 한다.',
   }),
   entry({
-    path: 'src/profiles/identity/retention/academic-identity-audit-archive.handler.ts',
-    owner: 'profiles/identity-retention',
+    path: 'src/user/profiles/identity/retention/academic-identity-audit-archive.handler.ts',
+    owner: 'user/profiles/identity-retention',
     coverageClass: 'retention-archive',
     coverageRefs: [
-      'src/profiles/identity/retention/identity-retention-targets.spec.ts',
+      'src/user/profiles/identity/retention/identity-retention-targets.spec.ts',
       'test/integration/compliance/retention/retention-lifecycle.integration.spec.ts',
     ],
     rationale:
       'academic identity audit archive는 audit rows redaction과 retained vault write를 atomic하게 묶는다.',
   }),
   entry({
-    path: 'src/profiles/identity/retention/nickname-audit-archive.handler.ts',
-    owner: 'profiles/identity-retention',
+    path: 'src/user/profiles/identity/retention/nickname-audit-archive.handler.ts',
+    owner: 'user/profiles/identity-retention',
     coverageClass: 'retention-archive',
     coverageRefs: ['test/integration/compliance/retention/retention-lifecycle.integration.spec.ts'],
     rationale:

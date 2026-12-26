@@ -71,7 +71,7 @@ Mutation test는 visible preflight 후 authoritative state를 바꾸고, transac
 ## Targeted commands
 
 ```bash
-pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/auth/auth-lifecycle.integration.spec.ts
+pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/user/auth/auth-lifecycle.integration.spec.ts
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/chat/chat-lifecycle.integration.spec.ts
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/roommate-search/roommate-search-lifecycle.integration.spec.ts
 ```

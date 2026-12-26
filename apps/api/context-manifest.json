@@ -50,12 +50,12 @@
     {
       "name": "user",
       "modules": {
-        "accounts": "accounts",
-        "auth": "auth",
-        "profiles": "profiles",
-        "account-lifecycle": "account-lifecycle",
-        "members": "members",
-        "identity": "identity"
+        "accounts": "user/accounts",
+        "auth": "user/auth",
+        "profiles": "user/profiles",
+        "account-lifecycle": "user/account-lifecycle",
+        "members": "user/members",
+        "identity": "user/identity"
       },
       "public": [
         "members/**",

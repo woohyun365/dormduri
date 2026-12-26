@@ -16,7 +16,7 @@ import realtimePlatformConfig from '#platform/realtime/realtime-platform.config.
 import { RealtimeClusterAdapterService } from '#platform/realtime/transport/realtime-cluster-adapter.service.js';
 import { RealtimeIoAdapter } from '#platform/realtime/transport/realtime-io.adapter.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
-import { createSessionHttp } from '../../auth/session-http.fixture.js';
+import { createSessionHttp } from '../../user/auth/session-http.fixture.js';
 
 /** The Web origin of the cross-app harness (e2e/support/ports.ts): its API admits this origin and no other. */
 const WEB_ORIGIN = 'http://127.0.0.1:3000';

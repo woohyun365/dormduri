@@ -10,7 +10,7 @@ import { PrometheusRegistryService } from '#platform/observability/metrics/prome
 import {
   expectedRoutes,
   restrictedAccountAllowedRoutes,
-} from '../../architecture/security/auth-access-route-matrix.fixture.js';
+} from '../../../architecture/security/auth-access-route-matrix.fixture.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
 import { createAuthHttpBoundary } from './auth-http-boundary.fixture.js';
 import { createSessionHttp, SESSION_PASSWORD, type SignedIn } from './session-http.fixture.js';

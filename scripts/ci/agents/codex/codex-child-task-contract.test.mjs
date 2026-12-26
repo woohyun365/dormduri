@@ -161,7 +161,7 @@ test('context inputs cannot inject history/tools, widen evidence scope or silent
       v.failures = ['x'.repeat(301)];
     },
     (v) => {
-      v.evidencePointers = ['apps/api/src/auth'];
+      v.evidencePointers = ['apps/api/src/user/auth'];
     },
     (v) => {
       v.runtime = { freshness: 'current-turn', scopedFork: true };

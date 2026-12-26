@@ -4,8 +4,8 @@ import { join, relative, sep } from 'node:path';
 
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
-const profilesRoot = join(apiSourceRoot, 'profiles');
-const accountLifecycleRoot = join(apiSourceRoot, 'account-lifecycle');
+const profilesRoot = join(apiSourceRoot, 'user/profiles');
+const accountLifecycleRoot = join(apiSourceRoot, 'user/account-lifecycle');
 
 function walkTypeScriptFiles(root: string): string[] {
   if (!existsSync(root)) {

@@ -99,7 +99,7 @@ describe('HTTP transport boundary', () => {
       violations('platform/http/new-owner.ts', `import type { Request } from 'express';`),
     ).toHaveLength(1);
     expect(
-      violations('auth/auth.controller.ts', `import parser from 'cookie-parser';`),
+      violations('user/auth/auth.controller.ts', `import parser from 'cookie-parser';`),
     ).toHaveLength(1);
     expect(
       violations(

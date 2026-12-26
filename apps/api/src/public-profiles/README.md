@@ -1,6 +1,6 @@
 # Public profiles API module architecture
 
-This document is the server-side boundary map for `apps/api/src/public-profiles`, the matching module that reads another member's public profile. Account identity and the current-user screen belong to [profiles](../profiles/README.md) in user.
+This document is the server-side boundary map for `apps/api/src/public-profiles`, the matching module that reads another member's public profile. Account identity and the current-user screen belong to [profiles](../user/profiles/README.md) in user.
 
 ## Public boundary
 

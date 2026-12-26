@@ -32,20 +32,20 @@ const SQL_WRITE =
 
 const EXEMPT: ReadonlyArray<{ readonly at: string; readonly reason: string }> = [
   {
-    at: 'src/auth/sessions/auth-session.repository.ts#createSessionWithClient',
+    at: 'src/user/auth/sessions/auth-session.repository.ts#createSessionWithClient',
     reason: 'a new session has no open connection yet',
   },
   {
-    at: 'src/auth/sessions/session-reconsent.ts#clearSessionReconsentMarks',
+    at: 'src/user/auth/sessions/session-reconsent.ts#clearSessionReconsentMarks',
     reason: 'the member consented, so no session ends',
   },
   {
-    at: 'src/account-lifecycle/account-deletion/account-deletion.repository.ts#markAccountDeletedTx',
+    at: 'src/user/account-lifecycle/account-deletion/account-deletion.repository.ts#markAccountDeletedTx',
     reason:
       'the same transaction ends every session through revokeActiveAuthSessionsForDeletedUserTx, which sends the signal',
   },
   {
-    at: 'src/account-lifecycle/retention/auth-security-record-archive.handler.ts#moveSessionsTx',
+    at: 'src/user/account-lifecycle/retention/auth-security-record-archive.handler.ts#moveSessionsTx',
     reason: 'it deletes sessions of an account whose deletion already ended them',
   },
   {

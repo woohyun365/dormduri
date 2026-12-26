@@ -15,29 +15,9 @@
       "dormduri-source": "./src/moderation/*.ts",
       "default": "./dist/moderation/*.js"
     },
-    "#user/accounts/*.js": {
-      "dormduri-source": "./src/accounts/*.ts",
-      "default": "./dist/accounts/*.js"
-    },
-    "#user/auth/*.js": {
-      "dormduri-source": "./src/auth/*.ts",
-      "default": "./dist/auth/*.js"
-    },
-    "#user/profiles/*.js": {
-      "dormduri-source": "./src/profiles/*.ts",
-      "default": "./dist/profiles/*.js"
-    },
-    "#user/account-lifecycle/*.js": {
-      "dormduri-source": "./src/account-lifecycle/*.ts",
-      "default": "./dist/account-lifecycle/*.js"
-    },
-    "#user/members/*.js": {
-      "dormduri-source": "./src/members/*.ts",
-      "default": "./dist/members/*.js"
-    },
-    "#user/identity/*.js": {
-      "dormduri-source": "./src/identity/*.ts",
-      "default": "./dist/identity/*.js"
+    "#user/*.js": {
+      "dormduri-source": "./src/user/*.ts",
+      "default": "./dist/user/*.js"
     },
     "#engagement/notifications/*.js": {
       "dormduri-source": "./src/notifications/*.ts",

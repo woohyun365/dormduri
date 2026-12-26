@@ -40,9 +40,9 @@
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  src/profiles \
+  src/user/profiles \
   src/social-safety \
-  src/account-lifecycle/account-deletion
+  src/user/account-lifecycle/account-deletion
 pnpm exec prettier --check apps/api/src/compliance/privacy/README.md apps/api/src/compliance/privacy/deidentification/README.md
 pnpm api:typecheck
 git diff --check

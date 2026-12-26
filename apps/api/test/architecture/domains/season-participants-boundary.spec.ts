@@ -251,7 +251,7 @@ describe('season-participants product architecture boundary', () => {
     ).toEqual([]);
     expect(
       participantImportViolations(
-        'account-lifecycle/account-deletion/consumer.ts',
+        'user/account-lifecycle/account-deletion/consumer.ts',
         `import { publicSurface } from '#matching/season-participants/${target}.js';`,
       ),
     ).toEqual([]);
@@ -301,20 +301,21 @@ describe('season-participants product architecture boundary', () => {
   });
 
   it('keeps the deletion hold source with its owner, which registers it with the account deletion', () => {
-    const source = `import { hasParticipantEnforcementRecordSinceTx } from '../../season-participants/retention/participant-enforcement-record.query.js';`;
+    const source = `import { hasParticipantEnforcementRecordSinceTx } from '../../../season-participants/retention/participant-enforcement-record.query.js';`;
+    const nearSource = `import { hasParticipantEnforcementRecordSinceTx } from '../../season-participants/retention/participant-enforcement-record.query.js';`;
     expect(
       participantImportViolations(
-        'account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts',
+        'user/account-lifecycle/account-deletion/account-deletion-hold-sources.query.ts',
         source,
       ),
     ).toHaveLength(1);
     expect(
       participantImportViolations(
-        'account-lifecycle/account-deletion/request-account-deletion.command.ts',
+        'user/account-lifecycle/account-deletion/request-account-deletion.command.ts',
         source,
       ),
     ).toHaveLength(1);
-    expect(participantImportViolations('matches/requests/consumer.ts', source)).toHaveLength(1);
+    expect(participantImportViolations('matches/requests/consumer.ts', nearSource)).toHaveLength(1);
   });
 
   it('preserves owner-internal imports and ignores comments or ordinary strings', () => {

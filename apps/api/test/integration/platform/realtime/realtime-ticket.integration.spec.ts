@@ -16,9 +16,9 @@ import {
 } from '#api-test/integration/_support/integration-app.js';
 import { createIntegrationAdminPrisma } from '#api-test/integration/_support/integration-db.js';
 import { useIntegrationTestSuite } from '#api-test/integration/_support/integration-suite.js';
-import { createAuthHttpBoundary } from '../../auth/auth-http-boundary.fixture.js';
-import { endMemberSessionsForOperator } from '../../auth/end-member-sessions.fixture.js';
-import { createSessionHttp } from '../../auth/session-http.fixture.js';
+import { createAuthHttpBoundary } from '../../user/auth/auth-http-boundary.fixture.js';
+import { endMemberSessionsForOperator } from '../../user/auth/end-member-sessions.fixture.js';
+import { createSessionHttp } from '../../user/auth/session-http.fixture.js';
 
 /**
  * The auth realtime ticket (realtime platform plan D-RT3) on two API instances over one database: the instance that

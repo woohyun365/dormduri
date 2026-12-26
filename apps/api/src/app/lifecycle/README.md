@@ -116,7 +116,7 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   test/architecture/platform/runtime-process-state-boundary.spec.ts \
   test/architecture/cross-domain/chat-boundary.spec.ts
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
-  test/integration/account-lifecycle/account-deletion.integration.spec.ts \
+  test/integration/user/account-lifecycle/account-deletion.integration.spec.ts \
   test/integration/matches/match-history.integration.spec.ts \
   test/integration/seasons/season-transition.integration.spec.ts \
   test/integration/matches/unmatch.integration.spec.ts

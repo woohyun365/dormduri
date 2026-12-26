@@ -22,7 +22,7 @@ function readSupportSource(relativePath: string) {
 const manifest = readManifest(process.cwd());
 // Folders of support itself and modules of the app.
 const privatePersistence =
-  /^src\/(?:support\/(?:tickets|notifications|reports|blocks|bookmarks|retention|users|auth|social-safety|operations)|notifications|compliance\/retention|bookmarks|auth|social-safety)\//;
+  /^src\/(?:support\/(?:tickets|notifications|reports|blocks|bookmarks|retention|users|auth|social-safety|operations)|notifications|compliance\/retention|bookmarks|user\/auth|social-safety)\//;
 
 function importsPrivatePersistence(relativePath: string, source: string) {
   return importedPaths(manifest, `src/support/${relativePath}`, source).some((target) =>
@@ -43,7 +43,7 @@ describe('support public FAQ architecture boundary', () => {
 
   it.each([
     ["import { AuthModule } from '#user/auth/auth.module.js';", true],
-    ["import { AuthModule } from '../../auth/auth.module.js';", true],
+    ["import { AuthModule } from '../../user/auth/auth.module.js';", true],
     ["import { TicketRepository } from '../tickets/ticket.repository.js';", true],
     ["import { PrismaService } from '#platform/database/prisma.service.js';", false],
   ])('reads a # import like a relative one: %s', (source, forbidden) => {

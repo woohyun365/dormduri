@@ -6,9 +6,9 @@ import {
   validateAuthPasswordBlocklistReference,
 } from '#user/auth/credentials/password-policy/password-blocklist.reference.js';
 import { authPasswordBlocklistSize } from '#user/auth/credentials/password-policy/password-blocklist.lookup.js';
-import { importedPaths, readManifest } from '../contexts/context-graph.support.js';
+import { importedPaths, readManifest } from '../../contexts/context-graph.support.js';
 
-const passwordPolicyPath = 'src/auth/credentials/password-policy';
+const passwordPolicyPath = 'src/user/auth/credentials/password-policy';
 const passwordPolicyRoot = join(process.cwd(), passwordPolicyPath);
 const manifest = readManifest(process.cwd());
 
@@ -43,7 +43,7 @@ describe('auth password policy boundary', () => {
 
   it.each([
     "import { ModerationModule } from '#moderation/moderation.module.js';",
-    "import { ModerationModule } from '../../../moderation/moderation.module.js';",
+    "import { ModerationModule } from '../../../../moderation/moderation.module.js';",
   ])('금칙어 code import를 적는 방법과 상관없이 찾는다: %s', (source) => {
     expect(moderationImports('auth-password-policy.service.ts', source)).toEqual([
       'src/moderation/moderation.module.js',
