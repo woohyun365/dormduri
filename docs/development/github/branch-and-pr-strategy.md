@@ -288,7 +288,9 @@ NODE
    결과(통과)를 merge 전에 PR Review evidence 칸에 적습니다. Run plan으로 리뷰한 PR에서 run plan이 고르지 않은 대상 test가 그 sha의
    CI에서 실패하면 놓친 회귀로 PR Review evidence와 작업 노트에 한 줄로 적습니다. 새 강제 수단은 두지 않고 이 확인으로 대신합니다.
    Merge 확인을 사람에게 물을 때는 "dev를 다시 받아도 PR 자신의 diff가 리뷰 판과 같고 CI가 통과하면 다시 묻지 않고 merge"를
-   선택지로 둡니다. 자동 merge되는 Renovate PR이 먼저 들어오면 확인받은 head가 dev보다 뒤처지기 때문입니다.
+   선택지로 둡니다. 자동 merge되는 Renovate PR이 먼저 들어오면 확인받은 head가 dev보다 뒤처지기 때문입니다. PR 자신의 diff는 전체
+   diff의 sha 하나가 아니라 파일마다 견줍니다. 리뷰한 diff에 있던 파일이 빠졌으면 `dev`의 그 파일이 리뷰한 판과 바이트까지 같을
+   때만(같은 고침이 먼저 들어온 경우) 같은 것으로 봅니다.
 8. merge 후 local `dev`를 fast-forward하고 [local branch disposition](#local-branch-cleanup)을 기록합니다. 리뷰 증거 공백에서 받는 곳
    `post-merge` 행의 확인은 merge한 writer가 합니다([QA Verification strategy](../agent-workflows/qa.md#verification-strategy)).
    다음 dependent work는 그 상태에서 새 branch를 만듭니다.

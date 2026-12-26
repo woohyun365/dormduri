@@ -100,8 +100,8 @@ builder transcript를 다시 붙이지 않습니다. **Codex native 예시로만
 
 위 [Independent review disposition](#independent-review-disposition)의 trigger를 충족한 변경은 **재현된 blocking finding 0과
 acceptance coverage gap 0**이 merge 조건입니다. 보고된 blocking finding은 고쳐서 다음 회차에서 해소를 확인하거나, Parent가 재현되지
-않는 근거를 기록하고 기각합니다. Host adapter는 이보다 엄격한 규칙을 둘 수 있습니다. Trigger가 없는 변경은 기존
-`not-needed: 이유` 규칙을 따릅니다.
+않음을 확인한 `path:line`이나 재현 출력을 근거로 기록하고 기각합니다. Host adapter는 이보다 엄격한 규칙을 둘 수 있습니다. Trigger가
+없는 변경은 기존 `not-needed: 이유` 규칙을 따릅니다.
 
 ### 리뷰 회차
 
@@ -128,8 +128,8 @@ acceptance coverage gap 0**이 merge 조건입니다. 보고된 blocking finding
   대조합니다(Claude `review-run`만, [`/knu-review`](../../../.claude/skills/knu-review/SKILL.md)). 문서 검사·같은 유형 검색·evidence
   재현은 매 회차 다시 돕니다. 직전 회차 결과는 리뷰 입력으로 함께 줍니다.
 - 모든 회차에서 finding 0건은 정상 결과입니다. 채우려고 finding을 만들지 않습니다.
-- 여러 reviewer 중 한 명만 낸 blocking finding은 다수결로 버리지 않습니다. Parent가 재현해 반영하거나, 재현 근거를 기록하고
-  기각합니다. 한 명만 낸 비차단 finding은 처분 기록에 남깁니다.
+- 여러 reviewer 중 한 명만 낸 blocking finding은 다수결로 버리지 않습니다. Parent가 재현해 반영하거나, 위 [Gate](#gate)대로
+  근거를 기록하고 기각합니다. 한 명만 낸 비차단 finding은 처분 기록에 남깁니다.
 - Parent는 회차마다 reviewer result와 finding별 재현·처분(adjudication)을 계획 증거 위치에 남기고, PR에는 회차 수·최종 verdict·
   처분 요약을 기록합니다.
 - **같은 subject의 연속 non-PASS 회차가 3회에 이르면 quality stop**입니다. PASS가 나오면 다시 셉니다. 무인 계속을 멈추고
@@ -162,12 +162,12 @@ PASS를 나중에 확정으로 되돌리지 않습니다. 1회차 그룹에서 �
 
 기본은 PASS한 snapshot을 그대로 merge하는 것입니다. 남은 `low`는 다음 처분 값 중 하나로 기록합니다.
 
-| 처분               | 뜻                                                 |
-| ------------------ | -------------------------------------------------- |
-| `fixed-mechanical` | 같은 PR에서 아래 기계적 수정으로 고침              |
-| `deferred`         | 후속 작업으로 넘김(위치를 적음)                    |
-| `rejected`         | 재현되지 않거나 기준과 맞지 않아 기각(근거를 적음) |
-| `pre-existing`     | 변경 전부터 있던 결함(필요하면 후속 작업)          |
+| 처분               | 뜻                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| `fixed-mechanical` | 같은 PR에서 아래 기계적 수정으로 고침                                                 |
+| `deferred`         | 후속 작업으로 넘김(위치를 적음)                                                       |
+| `rejected`         | 재현되지 않거나 기준과 맞지 않아 기각(확인한 `path:line`이나 재현 출력을 근거로 적음) |
+| `pre-existing`     | 변경 전부터 있던 결함(필요하면 후속 작업)                                             |
 
 **기계적 수정**은 실행 의미가 바뀌지 않는 수정입니다. 예: 오탈자, link·anchor, 표 정렬, 인용 줄 번호, 포맷. 그 변경을
 판정하는 결정적 검사(문서 graph, format, test 등)가 통과하고 Parent가 diff와 검사 출력을 기록하면 재리뷰 없이 닫습니다. 판정할
