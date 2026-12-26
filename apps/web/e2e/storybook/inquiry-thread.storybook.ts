@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  arrivedAnswer,
   inquiries,
   longInquiry,
   olderInquiry,
@@ -173,4 +174,72 @@ test('the follow-up box stays large on a laptop, and turning a phone keeps the w
   expect(area.height).toBeGreaterThanOrEqual(144);
   expect(send.y).toBeGreaterThanOrEqual(area.y + area.height);
   expect(Math.round(send.x + send.width)).toBe(Math.round(area.x + area.width));
+});
+
+// An answer to an inquiry left open (#1557, Owner 2026-12-26 ILM-Q1): it joins the thread above the box. No browser keeps a
+// box being written in where it is when something comes above it, and on a phone it would go under the keyboard, so the
+// page does. An answer beyond the screen has a button that leads to it and goes away once the answer is on the screen.
+const LIVE = 'support-page-inquirydetail--answered-while-open';
+const wayToAnswer = (page: Page) =>
+  page.getByRole('button', { name: inquiryDetailCopy.showAnswer, exact: true });
+const top = (locator: Locator) =>
+  locator.evaluate((element) => element.getBoundingClientRect().top);
+
+for (const { width, height } of [
+  { width: 390, height: 450 },
+  { width: 1280, height: 800 },
+]) {
+  for (const [answered, press] of [
+    ['answered', '답변이 옴'],
+    ['answered and closed', '답변하고 닫음'],
+  ] as const) {
+    test(`the box being written in stays in its place when the inquiry is ${answered} at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openStory(page, LIVE);
+      const box = page.getByRole('textbox', { name: inquiryDetailCopy.reply });
+      await box.click();
+      await box.pressSequentially('쓰던 글');
+      await box.press('ArrowLeft');
+      const before = await top(box);
+      await page.getByRole('button', { name: press, exact: true }).click();
+      await expect(bubble(page, arrivedAnswer)).toBeAttached();
+      // A closed inquiry's page is shorter: its end may hold the box a little lower, still on the screen.
+      const atEnd = await page.evaluate(
+        () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1,
+      );
+      if (!atEnd) expect(Math.abs((await top(box)) - before)).toBeLessThanOrEqual(1);
+      await expect(box).toBeInViewport({ ratio: 1 });
+      await expect(box).toBeFocused();
+      await page.keyboard.type('X');
+      await expect(box).toHaveValue('쓰던 X글');
+    });
+  }
+}
+
+test('an answer below the screen has a button that leads to it and then goes away', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openStory(page, LIVE);
+  await page.getByRole('button', { name: '답변이 옴', exact: true }).click();
+  await expect(bubble(page, arrivedAnswer)).not.toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await wayToAnswer(page).click();
+  await expect(bubble(page, arrivedAnswer)).toBeInViewport();
+  await expect(page.getByRole('listitem').filter({ hasText: '방금' })).toBeFocused();
+  await expect(wayToAnswer(page)).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(bubble(page, arrivedAnswer)).not.toBeInViewport();
+  await expect(wayToAnswer(page)).toHaveCount(0);
+});
+
+test('an answer that is on the screen has no button', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openStory(page, LIVE);
+  await page.evaluate(() => window.scrollTo({ top: 100_000, behavior: 'instant' }));
+  await page.getByRole('button', { name: '답변이 옴', exact: true }).click();
+  await expect(bubble(page, arrivedAnswer)).toBeInViewport();
+  await expect(wayToAnswer(page)).toHaveCount(0);
 });

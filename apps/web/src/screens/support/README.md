@@ -26,12 +26,15 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 - 상세는 처음 글을 '문의 내용' 상자에, 그 뒤의 글을 '답변' 아래에 쓴 차례로 둡니다. 운영팀의 답변은 왼쪽, 회원의 추가 문의는 오른쪽 말풍선입니다
   ([SC-R8](../../../../../docs/policies/support-communication.md)). 답변 수는 운영팀의 답변만 세고, 뒤에 온 글이 없으면 '답변'을 그리지
   않습니다.
+- 상세를 열어 둔 사이 운영팀이 답변하거나 해결하거나 닫으면 그 내용과 상태가 새로고침 없이 그 자리에 나타나고, 화면 읽기 프로그램이
+  알립니다. 다시 읽지 못하면 보던 화면이 그대로입니다. 스크롤은 저절로 움직이지 않습니다. 새 답변이 화면 밖에 붙으면 그 답변으로 가는
+  단추가 화면 가장자리에 뜨고, 답변이 화면에 보이면 사라집니다(`components/NewAnswerButton.tsx`).
 - 새 제목은 50자까지입니다. 전에 쓴 더 긴 제목은 상세에서 모두, 목록에서 두 줄까지 보입니다. 새 문의로 이어 쓸 때는 긴 제목을
   자르지 않고 칸에 옮기고, 줄여야 보낼 수 있다고 처음부터 알립니다.
 - 추가 문의 칸은 휴대폰(640px 아래)에서 한 줄로 시작해 일곱 줄쯤까지 늘고 화살표 단추가 옆에 있습니다. 그보다 넓으면 큰 칸 아래에 '보내기'
   단추가 있습니다. 칸과 단추는 한 벌이라 폭이 바뀌어도 쓰던 글과 초점이 남습니다. Enter는 줄바꿈입니다.
-- 추가 문의는 닫히지 않은 문의에만 씁니다. 닫힌 문의는 추가 문의 칸 자리를 잠근 모양으로 두고 그 아래에서 새 문의로 안내합니다. 쓰는 사이 닫혀 거절된 글은 칸에 그대로 남고, 단추가 그
-  글을 새 문의로 옮깁니다(분류·제목도 함께. 글은 주소에 싣지 않습니다). 조치에 대한 이의는 한 번뿐이라 새 문의로 옮기지 않습니다.
+- 추가 문의는 닫히지 않은 문의에만 씁니다. 닫힌 문의는 추가 문의 칸 자리를 잠근 모양으로 두고 그 아래에서 새 문의로 안내합니다. 쓰는 사이 닫히면 보냈든 아니든 쓰던 글과 초점이 같은
+  칸에 그대로 남고, 단추가 그 글을 새 문의로 옮깁니다(분류·제목도 함께. 글은 주소에 싣지 않습니다). 조치에 대한 이의는 한 번뿐이라 새 문의로 옮기지 않습니다.
 - 답변을 메일로도 받을지는 작성할 때 고르고, 닫히지 않은 문의의 상세에서 언제든 켜고 끕니다. 닫힌 문의에는 스위치가 없습니다.
 - 남의 문의와 지운 문의는 같은 '찾을 수 없음' 화면입니다.
 - 신고 내역과 이용 제한 내역은 이 화면에 없습니다([Safety](../safety/README.md)). 이의 문의의 상세는 그 신고나 조치의 제목과 그 화면으로
@@ -75,6 +78,13 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 
 - 회원 화면 셋은 설정 화면과 같은 gate(`@/components/GatedPage`)로 로그인과 재동의를 확인하고, 읽거나 보내다 401을 받으면 지금 주소로
   돌아오는 로그인 화면으로 보냅니다. 그때 쓰던 글은 남지 않습니다.
+- 열어 둔 상세와 그 옆 목록은 `hooks/useOpenInquiry.ts`가 서비스와 맞춥니다. 이 문의를 가리키는 알림이 오거나 알림 feed가 놓친 것이 있을 수
+  있다고 알리면(`onStale`) 문의를 다시 읽습니다. 다른 문의의 알림에는 목록만 다시 읽습니다. 알림을 받지 않는 정지된 회원은 탭이나 네트워크가
+  돌아올 때 다시 읽습니다. 주기적으로 묻지는 않습니다.
+- 다시 읽기(`hooks/useOpenRead.ts`)는 한 번에 하나이고, 그 사이의 신호는 모아서 끝난 뒤 한 번만 더 읽습니다. 보내는 일과 겹친 읽기의 답은
+  버리고 다시 읽어, 방금 보낸 글이 사라지지 않습니다. 쓰던 칸은 위에 글이 붙어도 화면의 같은 자리에 둡니다
+  ([`drawAroundBox`](../ui/form/drawAroundBox.ts)).
+- 열어 둔 상세에 온 알림도 알림함에서는 안 읽음으로 남습니다. 읽음은 알림함에서 누를 때 바뀝니다.
 - 홈과 FAQ는 누구도 다른 화면으로 보내지 않습니다. session 확인이 끝날 때까지는 server가 본 로그인 cookie가 어느 모양을 그릴지
   정하고(`server/mayBeSignedIn.ts`), 회원의 문의는 확인이 끝난 뒤에만 읽습니다([`useOpenPageVisitor`](../../hooks/useOpenPageVisitor.ts)).
 - BFF 호출은 [Web auth](../../auth/README.md)의 `signedInRequest`입니다. BFF가 `Retry-After` header를 넘기지 않아 한도 거절의 시각은
@@ -86,6 +96,8 @@ controller([`src/support`](../../support))는 공개 entry `index.ts`만 import�
 - model unit: `model/supportModel.test.ts`(주소 읽기와 되만들기, 빈 칸 순서, 요청 모양, 거절, 시각, 이의 대상).
 - 화면: `components/*.test.tsx`(질문 주소, 이의 form, 칸 이유와 초점, 상세의 상태별 자리).
 - controller: `src/support/supportPages.test.tsx`(로그인 상태마다 홈, 더 보기, 작성 결과, 추가 문의·닫힘·메일 켜고 끄기, 느린 연결, 401).
+- 열어 둔 상세: `src/support/openInquiry.test.tsx`(알림과 놓친 신호, 겹친 읽기, 쓰던 글·초점, 닫힘, 정지된 회원, 옆 목록), 실제 browser의 칸 자리와
+  단추는 `apps/web/e2e/storybook/inquiry-thread.storybook.ts`, 운영자의 답변까지는 `e2e/ops/inquiry.spec.ts`.
 - route: [`src/app/support-routes.test.ts`](../../app/support-routes.test.ts)(공개 entry만 import, 회원 화면만 gate,
   [fe.comp.route-entry-import-guard](../../../../../docs/architecture/decisions/fe.md#fecomproute-entry-import-guard)).
 - 보호 주소와 로그인 복귀: `src/proxy.test.ts`, `src/app/protected-paths.test.ts`, `../auth/model/loginRedirectAllowList.test.ts`.

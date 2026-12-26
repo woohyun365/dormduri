@@ -3,8 +3,9 @@ import type {
   SupportTicketListResponse,
   SupportTicketResponse,
 } from '@repo/shared/support';
-import type { InquiryDetail, InquiryMessage, InquiryRow } from './supportRows';
+import type { InquiryAnnouncement, InquiryDetail, InquiryMessage, InquiryRow } from './supportRows';
 import { formatDayAndTime, formatSince } from '../../ui/model/seoulTime';
+import { inquiryDetailCopy } from './supportCopy';
 
 /** GET /api/support/tickets as the list's rows. */
 export function toInquiryRows(
@@ -54,4 +55,23 @@ export function toInquiryDetail(
     appealOf: appealOf(ticket),
     ...(ticket.appealDecision ? { decision: ticket.appealDecision.outcome } : {}),
   };
+}
+
+/**
+ * What the operators did between two reads of one inquiry: in words, and their first new answer. Null when nothing the
+ * member has to hear of.
+ */
+export function inquiryNews(
+  before: SupportTicketDetailResponse,
+  now: SupportTicketDetailResponse,
+): Omit<InquiryAnnouncement, 'id'> | null {
+  const known = new Set(before.messages.map(({ id }) => id));
+  const answer = now.messages.find(({ id, senderType }) => senderType !== 'USER' && !known.has(id));
+  const { status } = now.ticket;
+  const ended =
+    status !== before.ticket.status && (status === 'RESOLVED' || status === 'CLOSED')
+      ? inquiryDetailCopy.ended[status]
+      : null;
+  const text = [answer && inquiryDetailCopy.answered, ended].filter(Boolean).join(' ');
+  return text ? { text, answerId: answer?.id } : null;
 }
