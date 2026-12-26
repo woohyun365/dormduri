@@ -55,6 +55,10 @@ export default function AccountDeletePageClient() {
     }
   };
 
+  // The question stays until the page the member is sent to takes over: closing it goes back one history entry
+  // (useBackDismiss), and Next.js drops a navigation still on its way when a return comes.
+  const leaving = page.view === 'none';
+
   function handleSubmit() {
     if (submitting || blocked) return;
     if (!password) {
@@ -68,19 +72,19 @@ export default function AccountDeletePageClient() {
 
   // The focus goes to the button even when Enter in the field opened the question.
   function handleCancel() {
+    if (leaving) return;
     setConfirming(false);
     askFocus('submit');
   }
 
   async function handleConfirm() {
-    if (submitting) return;
+    if (submitting || leaving) return;
     setFailure(null);
     setSynthetic(false);
     setSubmitting(true);
     session.cancel();
     const failed = await send();
-    // The question stays until these pages take over: closing it goes back one history entry (useBackDismiss), and
-    // Next.js drops a navigation still on its way when a return comes.
+    // Sent away with the question open, as above.
     if (failed?.kind === 'signed-out') {
       router.replace(loginPathFor(PATH) as Route);
       return;
@@ -110,7 +114,7 @@ export default function AccountDeletePageClient() {
   }
 
   if (done) return <DeleteAccountDoneScreen onHome={leaveForLanding} />;
-  if (page.view === 'none') return null;
+  if (leaving && !confirming) return null;
   if (page.view === 'recovery') {
     return <SessionRecoveryScreen check={page.recovery} onRetry={page.retry} />;
   }

@@ -10,6 +10,9 @@ import { makeCurrentUser } from '@/test/current-user';
 const question = (page: Page) => page.getByRole('alertdialog', { name: deleteCopy.confirm.title });
 const passwordField = (page: Page) => page.getByLabel(deleteCopy.passwordLabel, { exact: true });
 
+const holdsQuestionEntry = (page: Page) =>
+  page.evaluate(() => 'dormduriWindow' in (history.state ?? {}));
+
 async function askToLeave(page: Page) {
   await passwordField(page).fill('sample-password');
   await page.getByRole('button', { name: deleteCopy.submit }).click();
@@ -83,15 +86,14 @@ test.describe('탈퇴 확인 창', () => {
       }),
     );
     await askToLeave(page);
+    await expect.poll(() => holdsQuestionEntry(page)).toBe(true);
     await question(page).getByRole('button', { name: deleteCopy.confirm.submit }).click();
 
     await expect(
       page.getByRole('heading', { level: 1, name: deleteCopy.done.title }),
     ).toBeFocused();
     // The question's history entry is given back meanwhile; the screen is still there after it.
-    await expect
-      .poll(() => page.evaluate(() => 'dormduriWindow' in (history.state ?? {})))
-      .toBe(false);
+    await expect.poll(() => holdsQuestionEntry(page)).toBe(false);
     await expect(
       page.getByRole('heading', { level: 1, name: deleteCopy.done.title }),
     ).toBeVisible();
@@ -111,5 +113,26 @@ test.describe('탈퇴 확인 창', () => {
     await expect(page).toHaveURL(/\/login\?next=/u);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(question(page)).toBeHidden();
+  });
+
+  test('창이 떠 있는 동안 로그인이 끝난 것을 알아도 로그인 화면으로 간다', async ({
+    page,
+    context,
+  }) => {
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/api/auth/session/resolve', async (route) => {
+      await asked;
+      await context.clearCookies();
+      await route.fulfill({ json: { status: 'unauthenticated' } });
+    });
+    await page.goto(accountPaths.delete);
+    await askToLeave(page);
+    answer();
+
+    await expect(page).toHaveURL(/\/login\?next=/u);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(question(page)).toBeHidden();
+    expect(requests).toBe(0);
   });
 });

@@ -276,6 +276,28 @@ describe('AccountDeletePageClient', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps the question until the login page takes over when a late check says signed out', async () => {
+    const { rerender } = render(<AccountDeletePageClient />);
+    await askToLeave('sample-password');
+
+    mockSession.mockReturnValue({
+      user: null,
+      status: 'unauthenticated',
+      isLoading: false,
+      code: undefined,
+      reconsentRequired: false,
+      retry: vi.fn(),
+      cancel,
+    });
+    rerender(<AccountDeletePageClient />);
+
+    expect(mockReplace).toHaveBeenCalledWith(loginPathFor(accountPaths.delete));
+    await press(deleteCopy.confirm.cancel);
+    await press(deleteCopy.confirm.submit);
+    expect(question()).toBeInTheDocument();
+    expect(mockDelete).not.toHaveBeenCalled();
+  });
+
   it('stays open to a member who owes reconsent (AU-R156)', () => {
     sessionIs({ reconsentRequired: true });
     render(<AccountDeletePageClient />);
