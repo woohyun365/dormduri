@@ -121,7 +121,9 @@ describe('auth verification persistence boundary', () => {
       .sort();
 
     expect(claim).toContain('FOR UPDATE SKIP LOCKED');
-    expect(claim).toContain('ORDER BY "availableAt" ASC, "createdAt" ASC, "id" ASC');
+    expect(claim).toContain(
+      `ORDER BY ("mailKind" = 'LEGAL_REVISION_NOTICE') ASC, "availableAt" ASC, "createdAt" ASC, "id" ASC`,
+    );
     expect(claim).toContain('LIMIT $4');
     expect(claim).toContain('"status" = \'PROCESSING\'');
     expect(readerImportOwners).toEqual([
