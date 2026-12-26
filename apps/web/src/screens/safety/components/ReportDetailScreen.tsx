@@ -31,10 +31,10 @@ import { stageTones } from './RecordsScreen';
 const stageOrder: readonly ReportRow['stage'][] = ['RECEIVED', 'IN_REVIEW', 'RESOLVED'];
 
 // One report the member made (/account/records/reports/[id], Owner OUX-Q25), where its row and its notifications
-// open. Its stages stand on top with the day each began; a resolved report tells the coarse result only, never who
-// was limited, how or for how long (docs/policies/incident-enforcement.md 신고자 결과 알림), and leads to an appeal
-// against it (APPEAL with REPORT_RESULT) or to the appeal already written. What the member sent closes the page. A
-// report the member cannot see reads as not found.
+// open. It names whom the member reported. Its stages stand on top with the day each began; a resolved report tells the
+// coarse result only, never which measure the reported member got or for how long
+// (docs/policies/incident-enforcement.md 신고인 고지), and leads to an appeal against it (APPEAL with REPORT_RESULT) or to
+// the appeal already written. What the member sent closes the page. A report the member cannot see reads as not found.
 export function ReportDetailScreen({
   report,
   unreadCount,
