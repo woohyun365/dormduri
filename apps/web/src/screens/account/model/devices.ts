@@ -12,7 +12,7 @@ import {
 
 /** The device list, as the controller read it. */
 export type DeviceList =
-  | { readonly status: 'loading' }
+  | { readonly status: 'loading' | 'slow' }
   | { readonly status: 'unavailable' }
   | { readonly status: 'ready'; readonly devices: readonly AuthSessionDevice[] };
 

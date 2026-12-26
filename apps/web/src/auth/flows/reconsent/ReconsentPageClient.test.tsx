@@ -94,6 +94,17 @@ describe('ReconsentPageClient', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('says that the connection is slow once the documents are read for five seconds', () => {
+    vi.useFakeTimers();
+    mockPending.mockReturnValue(new Promise(() => undefined));
+    render(<ReconsentPageClient />);
+    act(() => vi.advanceTimersByTime(4_999));
+    expect(screen.queryByText(/시간이 걸리고 있어요/u)).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText('동의할 문서를 불러오는 데 시간이 걸리고 있어요.')).toBeVisible();
   });
 
   it('records every version shown once all are checked, then goes on to the address it came from', async () => {

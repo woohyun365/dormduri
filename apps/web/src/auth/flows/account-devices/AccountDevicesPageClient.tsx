@@ -18,6 +18,7 @@ import { loginPathFor, reconsentPathFor, RESTRICTED_PATH } from '@/screens/auth'
 import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { afterSkeleton } from '@/hooks/skeletonRest';
+import { SLOW_READ_MS } from '@/hooks/usePageRead';
 
 const PATH = accountPaths.devices;
 const AWAY = {
@@ -54,24 +55,34 @@ export default function AccountDevicesPageClient() {
   useEffect(() => {
     if (!signedIn) return;
     const controller = new AbortController();
-    accountApi.listSessions(controller.signal).then(
-      (answer) =>
-        afterSkeleton(() => {
-          if (controller.signal.aborted) return;
-          if (answer.ok) {
-            setNow(new Date());
-            setList({ status: 'ready', devices: answer.data });
-          } else if (isSignedOutRefusal(answer)) leave('login');
-          else if (isRestrictedRefusal(answer)) leave('restricted');
-          else if (isReconsentRefusal(answer)) leave('reconsent');
-          else if (!read.quiet) setList({ status: 'unavailable' });
-        }),
-      () =>
-        afterSkeleton(() => {
-          if (!controller.signal.aborted && !read.quiet) setList({ status: 'unavailable' });
-        }),
+    const slow = setTimeout(
+      () => setList((current) => (current.status === 'loading' ? { status: 'slow' } : current)),
+      SLOW_READ_MS,
     );
-    return () => controller.abort();
+    accountApi
+      .listSessions(controller.signal)
+      .then(
+        (answer) =>
+          afterSkeleton(() => {
+            if (controller.signal.aborted) return;
+            if (answer.ok) {
+              setNow(new Date());
+              setList({ status: 'ready', devices: answer.data });
+            } else if (isSignedOutRefusal(answer)) leave('login');
+            else if (isRestrictedRefusal(answer)) leave('restricted');
+            else if (isReconsentRefusal(answer)) leave('reconsent');
+            else if (!read.quiet) setList({ status: 'unavailable' });
+          }),
+        () =>
+          afterSkeleton(() => {
+            if (!controller.signal.aborted && !read.quiet) setList({ status: 'unavailable' });
+          }),
+      )
+      .finally(() => clearTimeout(slow));
+    return () => {
+      controller.abort();
+      clearTimeout(slow);
+    };
   }, [read, leave, signedIn]);
 
   const remove = (id: string) =>

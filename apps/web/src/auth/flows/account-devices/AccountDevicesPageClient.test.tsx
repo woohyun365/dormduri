@@ -94,6 +94,17 @@ describe('AccountDevicesPageClient', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('says that the connection is slow once the list is read for five seconds', () => {
+    vi.useFakeTimers();
+    mockList.mockReturnValue(new Promise(() => undefined));
+    render(<AccountDevicesPageClient />);
+    act(() => vi.advanceTimersByTime(4_999));
+    expect(screen.queryByText(/시간이 걸리고 있어요/u)).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText('로그인한 기기를 불러오는 데 시간이 걸리고 있어요.')).toBeVisible();
   });
 
   it('lists the devices and ends another device after the question, taking it off the list', async () => {

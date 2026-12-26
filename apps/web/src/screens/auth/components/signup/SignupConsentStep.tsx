@@ -7,10 +7,18 @@ import type {
 import { ChevronDown, ChevronRight, FileText } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { primaryButton } from '@/screens/ui/controls';
-import { ButtonBar, LoadAnnouncement, Skeleton, Spot, WordsBar } from '@/screens/ui/feedback';
+import {
+  ButtonBar,
+  LoadAnnouncement,
+  ReadPlaces,
+  Skeleton,
+  Spot,
+  WordsBar,
+} from '@/screens/ui/feedback';
 import { Callout, FormMessage } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import { legalDocumentPaths } from '@/screens/ui/model/legalAddress';
+import { isReading } from '@/screens/ui/model/loadState';
 import { legalLinkCopy } from '../../model/frameCopy';
 import {
   ALL_CONSENT_CHECKS,
@@ -28,7 +36,7 @@ import { CollectionFacts } from './CollectionFacts';
 import { PreviousStep, SignupStepBar } from './SignupFrame';
 
 export type SignupLegalDocuments =
-  | { readonly status: 'loading' }
+  | { readonly status: 'loading' | 'slow' }
   | { readonly status: 'unavailable' }
   | { readonly status: 'ready'; readonly bundle: ActiveLegalDocumentsBundleResponse };
 
@@ -127,8 +135,10 @@ export function SignupConsentStep({
         </form>
       ) : (
         <div className={formStack}>
-          {documents.status === 'loading' ? (
-            <ItemsSkeleton />
+          {isReading(documents.status) ? (
+            <ReadPlaces status={documents.status} slow={copy.slow}>
+              <ItemsSkeleton />
+            </ReadPlaces>
           ) : (
             <>
               <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
@@ -147,7 +157,7 @@ export function SignupConsentStep({
           )}
           {/* It waits for no read. */}
           <PrivacyPolicyRow />
-          {documents.status === 'loading' ? (
+          {isReading(documents.status) ? (
             <Skeleton>
               <ButtonBar of={signupFlowCopy.next} />
             </Skeleton>

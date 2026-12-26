@@ -174,6 +174,18 @@ describe('SignupPageClient', () => {
     vi.useRealTimers();
   });
 
+  it('says that the connection is slow once the documents are read for five seconds', async () => {
+    vi.useFakeTimers();
+    mockBundle.mockReturnValue(new Promise(() => undefined));
+    render(<SignupPageClient />);
+    await askForCode();
+    await enterCode();
+    act(() => vi.advanceTimersByTime(4_999));
+    expect(screen.queryByText(/시간이 걸리고 있어요/u)).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText('필수 내용을 불러오는 데 시간이 걸리고 있어요.')).toBeVisible();
+  });
+
   it('signs up through the four steps and sends what each one took', async () => {
     render(<SignupPageClient />);
     expect(title()).toHaveTextContent(signupEmailCopy.title);

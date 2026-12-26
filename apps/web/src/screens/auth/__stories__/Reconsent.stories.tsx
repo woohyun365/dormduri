@@ -107,6 +107,7 @@ export const Throttled: Story = {
   args: { checks: allChecked, result: { kind: 'throttled', waitSeconds: 42 } },
 };
 export const Loading: Story = { name: '불러오는 중', args: { documents: { status: 'loading' } } };
+export const Slow: Story = { name: '느린 연결', args: { documents: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '불러오지 못함',
   args: { documents: { status: 'unavailable' } },

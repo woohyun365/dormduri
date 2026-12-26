@@ -162,7 +162,8 @@ describe('the end of a read that took a while', () => {
 });
 
 // Every page that reads, in the phases of its read, and every read beside a page's own. A page whose failure shows none
-// of its parts, or offers no way to read again, has nothing to keep; `slow: null` is a read whose page has no words for a slow connection.
+// of its parts, or offers no way to read again, has nothing to keep; `slow: null` is no read but the
+// session check, which gives up after three seconds.
 type Phases = {
   loading: ReactElement;
   slow: ReactElement | null;
@@ -316,19 +317,19 @@ const pages: Record<string, Phases> = {
   },
   'the devices': {
     loading: devicesPage(loading),
-    slow: null,
+    slow: devicesPage(slow),
     failed: devicesPage(failed),
     ready: [devicesPage({ status: 'ready', devices: [] })],
   },
   'the consent of signup': {
     loading: consentPage(loading),
-    slow: null,
+    slow: consentPage(slow),
     failed: consentPage(failed),
     ready: [consentPage({ status: 'ready', bundle })],
   },
   reconsent: {
     loading: reconsentPage(loading),
-    slow: null,
+    slow: reconsentPage(slow),
     failed: reconsentPage(failed),
     ready: [reconsentPage({ status: 'ready', pending: [owed] })],
   },

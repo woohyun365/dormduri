@@ -4,11 +4,12 @@ import type { AuthSessionDevice } from '@repo/account-contract';
 import { Monitor, Smartphone } from 'lucide-react';
 import { useEffect, useRef, type Ref } from 'react';
 import { dangerButton, primaryButton, secondaryButton } from '@/screens/ui/controls';
-import { Bar, LoadAnnouncement, Skeleton, Spot } from '@/screens/ui/feedback';
+import { Bar, LoadAnnouncement, ReadPlaces, Skeleton, Spot } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
+import { isReading } from '@/screens/ui/model/loadState';
 import { countOtherDevices, formatLastUsed, orderDevices, type DeviceList } from '../model/devices';
 import { devicesCopy } from '../model/devicesCopy';
 import { AccountFrame } from './AccountFrame';
@@ -113,8 +114,10 @@ export function DevicesScreen({
               />
             ) : null}
           </div>
-        ) : list.status === 'loading' ? (
-          <RowsSkeleton />
+        ) : isReading(list.status) ? (
+          <ReadPlaces status={list.status} slow={copy.slow}>
+            <RowsSkeleton />
+          </ReadPlaces>
         ) : (
           <div className={formStack}>
             <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>

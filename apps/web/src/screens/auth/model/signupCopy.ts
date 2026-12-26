@@ -3,6 +3,7 @@ import {
   DISPLAY_IDENTITY_NICKNAME_MIN_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from '@repo/account-contract';
+import { loadCopy } from '../../ui/model/loadCopy';
 import { requestCopy } from '../../ui/model/requestCopy';
 import { MAX_SIGNUP_AGE_YEARS, MIN_SIGNUP_AGE_YEARS } from './signupAccount';
 
@@ -64,6 +65,7 @@ export const signupConsentCopy = {
   incomplete: '필수 확인·동의 항목을 모두 선택해 주세요.',
   loading: { title: '필수 내용을 불러오고 있어요.' },
   loaded: '필수 내용을 불러왔어요.',
+  slow: loadCopy('필수 내용을').slow,
   loadFailed: {
     title: '필수 문서를 불러오지 못해 지금은 가입할 수 없어요',
     detail: '잠시 후 다시 불러와 주세요.',

@@ -55,6 +55,7 @@ export const ListLoading: Story = {
   name: '옆 목록 불러오는 중',
   args: { list: { status: 'loading' } },
 };
+export const ListSlow: Story = { name: '옆 목록 느린 연결', args: { list: { status: 'slow' } } };
 export const ListUnavailable: Story = {
   name: '옆 목록 못 불러옴',
   args: { list: { status: 'unavailable' } },

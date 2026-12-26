@@ -62,9 +62,31 @@ export function LoadAnnouncement({
   );
 }
 
+// The places of what is read (its skeleton) while it runs. One that runs long says so in a box over them that takes no
+// room, so nothing moves. A page with its own words for a failure draws this itself; the others have LoadStatus.
+export function ReadPlaces({
+  status,
+  slow,
+  children,
+}: {
+  status: 'loading' | 'slow';
+  slow: { readonly title: string; readonly detail?: string };
+  children: ReactNode;
+}) {
+  return (
+    <div className="relative">
+      {children}
+      {status === 'slow' ? (
+        <div className="absolute inset-x-0 top-0 z-10">
+          <Callout tone="info" role="status" {...slow} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 // A read of the page, before what it reads. While it runs its skeleton (`children`) keeps the place; a page that only
-// lacks values has none and leaves bars where they go. One that runs long says so in a box over it that takes no
-// room, so nothing moves. A failure says so with the way to read again: the retry button goes away while the read
+// lacks values has none and leaves bars where they go. One that runs long says so over it. A failure says so with the way to read again: the retry button goes away while the read
 // runs, so the keyboard goes to the page's title. Keep it in its place when the read is done, with what was read after
 // it: the screen reader's line that says so is spoken only from an element that was there while the read ran.
 //
@@ -93,14 +115,6 @@ export function LoadStatus({
   children?: ReactNode;
 }) {
   const focusTitle = useFocusPageTitle();
-  const slow = (
-    <Callout
-      tone="info"
-      role="status"
-      title={copy.slow.title}
-      detail={side ? undefined : copy.slow.detail}
-    />
-  );
   return (
     <>
       {silent ? null : (
@@ -132,12 +146,13 @@ export function LoadStatus({
           </div>
         </div>
       ) : isReading(status) && children ? (
-        <div className="relative">
+        <ReadPlaces status={status} slow={side ? { title: copy.slow.title } : copy.slow}>
           {children}
-          {status === 'slow' ? <div className="absolute inset-x-0 top-0 z-10">{slow}</div> : null}
-        </div>
+        </ReadPlaces>
       ) : status === 'slow' || changing === 'slow' ? (
-        <div className="fixed inset-x-gutter bottom-gutter z-10 mx-auto max-w-110">{slow}</div>
+        <div className="fixed inset-x-gutter bottom-gutter z-10 mx-auto max-w-110">
+          <Callout tone="info" role="status" {...copy.slow} />
+        </div>
       ) : null}
     </>
   );

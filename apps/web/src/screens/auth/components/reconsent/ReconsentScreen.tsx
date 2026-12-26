@@ -3,12 +3,13 @@
 import { type LegalDocumentResponse, type LegalPendingConsent } from '@repo/legal-contract';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls';
-import { Bar, LoadAnnouncement, Skeleton } from '@/screens/ui/feedback';
+import { Bar, LoadAnnouncement, ReadPlaces, Skeleton } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
 import { formatLegalDate } from '@/screens/ui/model/legalDates';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
+import { isReading } from '@/screens/ui/model/loadState';
 import {
   firstUncheckedConsent,
   type ReconsentChecks,
@@ -173,10 +174,12 @@ export function ReconsentScreen({
                       : ''}
                 </p>
               </form>
-            ) : documents.status === 'loading' ? (
-              <Skeleton>
-                <OwedPlaces line={(width) => <Bar className={width} />} />
-              </Skeleton>
+            ) : isReading(documents.status) ? (
+              <ReadPlaces status={documents.status} slow={copy.slow}>
+                <Skeleton>
+                  <OwedPlaces line={(width) => <Bar className={width} />} />
+                </Skeleton>
+              </ReadPlaces>
             ) : (
               <div className={formStack}>
                 <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
