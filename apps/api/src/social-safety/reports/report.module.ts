@@ -11,6 +11,7 @@ import { ReportNotificationService } from './notifications/report-notification.s
 import { ReportPresenter } from './presenters/report.presenter.js';
 import { ReportDetailQuery } from './queries/report-detail.query.js';
 import { ReportListQuery } from './queries/report-list.query.js';
+import { ReportTargetNameQuery } from './queries/report-target-name.query.js';
 import { ReportRepository } from './repositories/report.repository.js';
 import { ReportTargetContextResolver } from './resolvers/report-target-context.resolver.js';
 import { ReportRetentionReferenceService } from './retention/report-retention-reference.service.js';
@@ -24,6 +25,7 @@ import { ReportController } from './report.controller.js';
     CreateReportCommand,
     ReportListQuery,
     ReportDetailQuery,
+    ReportTargetNameQuery,
     RecordSeasonQuery,
     ReportTargetContextResolver,
     ReportRepository,

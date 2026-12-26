@@ -37,7 +37,7 @@ describe('social-safety persistence baseline', () => {
 
     expect(schema).toContain('model ReportCase');
     expect(schema).toContain('model ReportCaseEvent');
-    expect(schema).toContain('UNVERIFIED_ATTACHMENT_POINTERS_RECORDED');
+    expect(schema).not.toMatch(/evidenceAttachment|ATTACHMENT_POINTERS/u);
     expect(migration).toContain('ReportCase_reporter_target_reason_open_key');
     expect(migration).toContain('ReportCase_targetType_targetId_status_receivedAt_id_idx');
   });

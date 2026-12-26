@@ -19,7 +19,7 @@ export const openReports: ReportRow[] = [
   {
     id: 'r5',
     targetType: 'CHAT_MESSAGE',
-    targetLabel: '12월 13일 대화',
+    targetLabel: '푸른고래님',
     reason: 'SPAM_OR_AD',
     receivedAt: '12월 13일',
     stage: 'RECEIVED',
@@ -27,7 +27,7 @@ export const openReports: ReportRow[] = [
   {
     id: 'r4',
     targetType: 'PROFILE',
-    targetLabel: '룸메 후보 프로필',
+    targetLabel: '새벽버스님',
     reason: 'FALSE_PROFILE',
     receivedAt: '12월 9일',
     stage: 'IN_REVIEW',
@@ -50,7 +50,7 @@ export const activeMeasures: MeasureRow[] = [
 const resolvedReport: ReportRow = {
   id: 'r3',
   targetType: 'MATCH_REQUEST',
-  targetLabel: '11월 27일에 받은 요청',
+  targetLabel: '조용한창가님',
   reason: 'HATE_OR_DISCRIMINATION',
   receivedAt: '11월 28일',
   stage: 'RESOLVED',
@@ -78,7 +78,7 @@ export const pastEnded: EndedRecord[] = [
     row: {
       id: 'r2',
       targetType: 'PROFILE',
-      targetLabel: '7월 1일에 본 프로필',
+      targetLabel: '탈퇴한 사용자',
       reason: 'PERSONAL_INFO_EXPOSURE',
       receivedAt: '7월 2일',
       stage: 'RESOLVED',
@@ -105,7 +105,7 @@ export const noSeasonEnded: EndedRecord[] = [
     row: {
       id: 'r1',
       targetType: 'SUPPORT_TICKET',
-      targetLabel: '문의 답변',
+      targetLabel: '문의 대상',
       reason: 'OTHER',
       receivedAt: '2025년 3월 4일',
       stage: 'RESOLVED',
@@ -155,7 +155,7 @@ const manyReports = (from: number, count: number): EndedRecord[] =>
       row: {
         id: `rm${from + index}`,
         targetType: 'MATCH_REQUEST',
-        targetLabel: `11월 ${day}일에 받은 요청`,
+        targetLabel: `회원${day}님`,
         reason: index % 3 === 0 ? 'SPAM_OR_AD' : 'OTHER',
         receivedAt: `11월 ${day}일`,
         stage: 'RESOLVED',
@@ -171,7 +171,6 @@ export const reportReceived: ReportDetail = {
   seasonLabel: '2027학년도 1학기 시즌',
   detail:
     '대화 첫 메시지부터 다른 앱 홍보 link를 보냈어요. 답하지 않았는데 같은 내용을 세 번 더 보냈어요.',
-  attachmentCount: 2,
   block: 'done',
   stages: { RECEIVED: '12월 13일', IN_REVIEW: null, RESOLVED: null },
   result: null,
@@ -182,7 +181,6 @@ export const reportReviewing: ReportDetail = {
   ...openReports[1]!,
   seasonLabel: '2027학년도 1학기 시즌',
   detail: '프로필의 학과와 학번이 같은 이름의 다른 학생 것이에요.',
-  attachmentCount: 1,
   block: 'none',
   stages: { RECEIVED: '12월 9일', IN_REVIEW: '12월 10일', RESOLVED: null },
   result: null,
@@ -193,11 +191,16 @@ export const reportActionTaken: ReportDetail = {
   ...resolvedReport,
   seasonLabel: '2027학년도 1학기 시즌',
   detail: '요청 메시지에 특정 지역 출신을 비하하는 말이 있었어요.',
-  attachmentCount: 1,
   block: 'done',
   stages: { RECEIVED: '11월 28일', IN_REVIEW: '11월 29일', RESOLVED: '12월 2일' },
   result: 'ACTION_TAKEN',
   appeal: null,
+};
+
+/** The reported member withdrew after the report. */
+export const reportWithdrawn: ReportDetail = {
+  ...reportActionTaken,
+  targetLabel: '탈퇴한 사용자',
 };
 
 export const reportNoAction: ReportDetail = { ...reportActionTaken, result: 'NO_ACTION' };
@@ -215,7 +218,6 @@ export const reportAppealed: ReportDetail = {
 export const reportBare: ReportDetail = {
   ...reportReviewing,
   detail: null,
-  attachmentCount: 0,
   block: 'failed',
 };
 

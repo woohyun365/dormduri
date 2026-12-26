@@ -9,10 +9,6 @@ import { Prisma } from '@repo/database/client';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { BlockService } from '../../blocks/application/block.service.js';
 import {
-  REPORT_ATTACHMENT_POLICY_UNVERIFIED_POINTERS,
-  resolveReportAttachmentPolicy,
-} from '../policies/report-attachment.policy.js';
-import {
   REPORT_RATE_LIMIT,
   REPORT_RATE_WINDOW_MS,
   resolveReportRetryAt,
@@ -142,8 +138,6 @@ export class CreateReportCommand {
       }
       await this.assertWithinRateLimit({ client: tx, reporterUserId: authUser.id, now });
 
-      const evidenceAttachmentIds = request.evidenceAttachmentIds ?? [];
-      const evidenceAttachmentPolicy = resolveReportAttachmentPolicy(evidenceAttachmentIds);
       const report = await this.repository.create({
         client: tx,
         reporterUserId: authUser.id,
@@ -159,8 +153,6 @@ export class CreateReportCommand {
         riskTier: resolveReportRiskTier(request.reason),
         status: target.status,
         detail: request.detail ?? null,
-        evidenceAttachmentIds,
-        evidenceAttachmentPolicy,
         optionalBlockRequested: request.optionalAction === 'BLOCK_TARGET',
         falseReportDisclaimerAcceptedAt: now,
         targetSnapshot: target.snapshot,
@@ -180,17 +172,6 @@ export class CreateReportCommand {
         },
         now,
       });
-
-      if (evidenceAttachmentPolicy === REPORT_ATTACHMENT_POLICY_UNVERIFIED_POINTERS) {
-        await this.repository.appendEvent({
-          client: tx,
-          reportCaseId: report.id,
-          actorUserId: authUser.id,
-          eventType: 'UNVERIFIED_ATTACHMENT_POINTERS_RECORDED',
-          metadata: { evidenceAttachmentIds },
-          now,
-        });
-      }
 
       const retention = await this.retentionReferenceService.appendReportReference(tx, {
         reportCaseId: report.id,

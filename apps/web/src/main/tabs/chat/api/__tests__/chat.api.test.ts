@@ -84,7 +84,6 @@ describe('chatApi', () => {
         targetId: 'thread-1',
         reason: 'THREAT',
         detail: null,
-        evidenceAttachmentIds: [],
         optionalAction: null,
         falseReportDisclaimerAccepted: true,
       }),

@@ -125,7 +125,6 @@ export type ReportDetail = ReportRow & {
   readonly seasonLabel: string | null;
   /** What the member wrote with it; none when they wrote nothing. */
   readonly detail: string | null;
-  readonly attachmentCount: number;
   /** The block asked with the report: not asked, done, or not done. */
   readonly block: 'none' | 'done' | 'failed';
   /** The day each stage began; none for a stage not reached, or passed over by a report resolved without a review. */

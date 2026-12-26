@@ -42,7 +42,6 @@ export const createReportRequestSchema = z.strictObject({
   targetId: z.string().trim().min(1).max(128),
   reason: reportReasonSchema,
   detail: z.string().trim().max(REPORT_DETAIL_MAX_LENGTH).optional().nullable(),
-  evidenceAttachmentIds: z.array(z.string().trim().min(1).max(128)).max(10).optional().default([]),
   optionalAction: reportOptionalActionSchema.optional().nullable(),
   falseReportDisclaimerAccepted: z.literal(true),
 });
@@ -110,7 +109,6 @@ export const reportListResponseSchema = z.strictObject({
 // What the member sent with the report. The detail and the block result are the member's own submission.
 export const reportSubmissionSchema = z.strictObject({
   detail: z.string().trim().max(REPORT_DETAIL_MAX_LENGTH).nullable(),
-  evidenceAttachmentCount: z.number().int().min(0).max(10),
   optionalActionResult: reportOptionalActionResultSchema.nullable(),
   seasonId: seasonIdSchema.nullable(),
   seasonLabel: z.string().trim().min(1).max(80).nullable(),
