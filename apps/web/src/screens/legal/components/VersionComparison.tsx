@@ -7,7 +7,7 @@ import {
 import { legalScreenCopy } from '../model/legalScreenCopy';
 import { DocumentBody, headingJumpClass } from './DocumentBody';
 
-// '이전 판과 달라진 조항': after the body and before the version list, on a version that has one
+// '이전 판과 달라진 조항': after the body and before the way to all versions, on a version that has one
 // before it (D-LU18). Only the changed, added and removed articles, in their order; for each, the
 // article and its change, then the version before and this version side by side from lg, one above the
 // other below it. The columns draw the sections as written with the body renderer (G-LU1); their

@@ -72,6 +72,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Dark: Story = { name: 'dark' };
 export const Light: Story = { name: 'light', args: { palette: 'light' } };
+export const OneOwed: Story = {
+  name: '문서 하나',
+  args: { documents: { status: 'ready', pending: pending.slice(0, 1) } },
+};
 export const OneChecked: Story = {
   name: '하나만 동의',
   args: { checks: { [pending[0]!.document.id]: true } },

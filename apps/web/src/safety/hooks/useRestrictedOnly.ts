@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
 import type { AccountRefusal } from '@/auth/api';
 import { shownRestriction, useLogoutBar, type useAuthSession } from '@/auth/hooks';
+import { useAfterSkeleton } from '@/hooks/useAfterSkeleton';
 import { isReconsentRefusal, isSignedOutRefusal } from '@/screens/account';
 import { AUTH_ARRIVAL_PATH, loginPathFor } from '@/screens/auth';
 
@@ -16,6 +17,7 @@ import { AUTH_ARRIVAL_PATH, loginPathFor } from '@/screens/auth';
 export function useRestrictedOnly(session: ReturnType<typeof useAuthSession>, path: string) {
   const { replace } = useRouter();
   const bar = useLogoutBar(session);
+  const restriction = useAfterSkeleton(shownRestriction(session));
   const leaving = session.status === 'authenticated' && !session.restriction;
 
   useEffect(() => {
@@ -32,5 +34,5 @@ export function useRestrictedOnly(session: ReturnType<typeof useAuthSession>, pa
     [replace, path],
   );
 
-  return { bar, restriction: shownRestriction(session), leaving, refused };
+  return { bar, restriction, leaving, refused };
 }

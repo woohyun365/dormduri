@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { usePageRead } from '@/hooks/usePageRead';
+import { secondaryButton } from '@/screens/ui/controls/buttons';
 import '@/styles/authFont';
 import { NoticesScreen, type MoreRead } from '../components/NoticesScreen';
 import type { NoticePage } from '../model/noticeRows';
@@ -54,7 +56,10 @@ export const Empty: Story = {
   args: { notices: { status: 'ready', value: { rows: [], hasMore: false } } },
 };
 export const Loading: Story = { name: '불러오는 중', args: { notices: { status: 'loading' } } };
-export const Slow: Story = { name: '느린 연결', args: { notices: { status: 'slow' } } };
+export const Changing: Story = {
+  name: '종류를 바꾸는 중(앞 목록을 둠)',
+  args: { severity: 'CRITICAL', listed: null, changing: true },
+};
 export const Unavailable: Story = {
   name: '못 불러옴',
   args: { notices: { status: 'unavailable' } },
@@ -92,6 +97,71 @@ export const MoreFailed: Story = {
 export const HasMore: Story = {
   name: '더 보기 있음',
   args: { notices: { status: 'ready', value: { rows: noticeRows, hasMore: true } } },
+};
+
+const speeds = [
+  { name: '빠름 0.1초', ms: 100, kind: null },
+  { name: '보통 1.5초', ms: 1_500, kind: 'WARNING' },
+  { name: '느림 7초', ms: 7_000, kind: 'CRITICAL' },
+] as const;
+type Speed = (typeof speeds)[number];
+
+function SpeedRead({ speed, ...args }: Parameters<typeof NoticesScreen>[0] & { speed: Speed }) {
+  const read = useCallback(
+    async () =>
+      new Promise<{ ok: true; data: NoticePage }>((resolve) => {
+        setTimeout(
+          () => resolve({ ok: true, data: { rows: noticeRows, hasMore: false } }),
+          speed.ms,
+        );
+      }),
+    [speed],
+  );
+  const { state, stale, retry } = usePageRead(read);
+  return (
+    <NoticesScreen
+      {...args}
+      severity={speed.kind}
+      notices={state}
+      changing={stale}
+      onRetry={retry}
+    />
+  );
+}
+
+// The page's own read hook at three speeds, opened anew or with the list before kept.
+function SpeedDemo(args: Parameters<typeof NoticesScreen>[0]) {
+  const [speed, setSpeed] = useState<Speed>(speeds[1]);
+  const [opened, setOpened] = useState(0);
+  return (
+    <>
+      <div className="flex flex-wrap gap-2 bg-layer-basement p-3 text-fg-neutral">
+        {speeds.map((item) => (
+          <span key={item.name} className="flex gap-1">
+            <button
+              type="button"
+              className={secondaryButton}
+              onClick={() => {
+                setSpeed(item);
+                setOpened((count) => count + 1);
+              }}
+            >
+              {item.name} · 새로 열기
+            </button>
+            <button type="button" className={secondaryButton} onClick={() => setSpeed(item)}>
+              {item.name} · 종류만 바꾸기
+            </button>
+          </span>
+        ))}
+      </div>
+      <SpeedRead key={opened} {...args} speed={speed} />
+    </>
+  );
+}
+
+export const Speeds: Story = {
+  name: '흐름 · 빠름·보통·느림',
+  render: (args) => <SpeedDemo {...args} />,
 };
 
 function MoreFlowDemo(args: Parameters<typeof NoticesScreen>[0]) {

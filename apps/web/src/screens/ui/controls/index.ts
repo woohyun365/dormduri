@@ -10,3 +10,4 @@ export {
   secondaryButton,
 } from './buttons';
 export { Tabs, type TabItem } from './Tabs';
+export { UpLink } from './UpLink';

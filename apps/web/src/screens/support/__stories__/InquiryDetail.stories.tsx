@@ -114,7 +114,6 @@ export const MailFailed: Story = {
 };
 export const Missing: Story = { name: '찾을 수 없음', args: { inquiry: { status: 'missing' } } };
 export const Loading: Story = { name: '불러오는 중', args: { inquiry: { status: 'loading' } } };
-export const Slow: Story = { name: '느린 연결', args: { inquiry: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '못 불러옴',
   args: { inquiry: { status: 'unavailable' }, list: { status: 'unavailable' } },
@@ -124,6 +123,14 @@ export const MeasureAppeal: Story = {
   args: {
     inquiry: { status: 'ready', value: measureAppealInquiry },
     appealed: { title: '룸메 찾기·매칭 제한', path: '/account/records/measures/e3' },
+  },
+};
+export const AppealedRecordReading: Story = {
+  name: '이의 신청 · 대상을 읽는 중',
+  args: {
+    inquiry: { status: 'ready', value: measureAppealInquiry },
+    appealed: 'loading',
+    palette: 'light',
   },
 };
 export const AppealedRecordUnread: Story = {

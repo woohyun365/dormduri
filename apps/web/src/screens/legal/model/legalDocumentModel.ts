@@ -93,14 +93,12 @@ export type LegalVersionPeriod = { from: string; until: string | null };
 export const legalComparisonHeadingId = 'legal-comparison';
 
 // One line of the version list, newest first: a version announced and not yet in force, the one in
-// force, and earlier ones. `viewing` marks the version on screen; the others link to their address.
-// `changesHref` opens what that version changed; null for the first version.
+// force, and earlier ones. `changesHref` opens what that version changed; null for the first version.
 export type LegalVersionRow = {
   versionKey: string;
   status: LegalVersionStatus;
   period: LegalVersionPeriod;
   href: string;
-  viewing: boolean;
   changesHref: string | null;
 };
 
@@ -113,11 +111,21 @@ export function toLegalVersionRows(
     status: version.status,
     period: { from: version.appliesFrom, until: version.appliesUntil },
     href: legalVersionHref(kind, version),
-    viewing: version.versionKey === page.viewing.versionKey,
     changesHref: hasEarlierVersion(page, version)
       ? `${legalDocumentPaths[kind]}?version=${version.versionKey}#${legalComparisonHeadingId}`
       : null,
   }));
+}
+
+// What the document's end says of the versions: the number of the one in force, counted from the earliest, which is 1,
+// and how many came before it. An announced one is not counted; the document tells of it on top. Null while none is in
+// force.
+export function toLegalVersionCounts(
+  versions: LegalDocumentPageResponse['versions'],
+): { current: number; previous: number } | null {
+  if (!versions.some(({ status }) => status === 'current')) return null;
+  const previous = versions.filter(({ status }) => status === 'previous').length;
+  return { current: previous + 1, previous };
 }
 
 function hasEarlierVersion(
@@ -125,11 +133,6 @@ function hasEarlierVersion(
   version: { appliesFrom: string },
 ): boolean {
   return page.versions.some((row) => row.appliesFrom < version.appliesFrom);
-}
-
-export function formatVersionPeriod(period: LegalVersionPeriod): string {
-  const from = formatLegalDate(period.from);
-  return period.until ? `${from} ~ ${formatLegalDate(period.until)}` : `${from}부터`;
 }
 
 // The notices above the document: on a version other than the one in force, which version it is and

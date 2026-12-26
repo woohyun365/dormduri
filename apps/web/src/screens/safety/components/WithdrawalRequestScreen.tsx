@@ -4,7 +4,13 @@ import type { AccountRestriction } from '@repo/account-contract';
 import { useId, useRef, useState } from 'react';
 import { dangerButton } from '@/screens/ui/controls/buttons';
 import { LoadStatus } from '@/screens/ui/feedback';
-import { Callout, Checkbox, FormMessage, type AuthPalette } from '@/screens/ui/form';
+import {
+  Callout,
+  CalloutSkeleton,
+  Checkbox,
+  FormMessage,
+  type AuthPalette,
+} from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import { RestrictedPage, type RestrictedBar } from '@/screens/ui/nav';
@@ -18,11 +24,22 @@ export type WithdrawalSubmit =
   | { readonly status: 'failed' }
   | { readonly status: 'network' };
 
+const facts = (
+  <ul className="flex list-disc flex-col gap-2 rounded-panel border border-stroke-subtle bg-layer-default py-4 pr-4 pl-8 text-body-sm">
+    {Object.values(copy.facts).map((fact) => (
+      <li key={fact} className="break-keep">
+        {fact}
+      </li>
+    ))}
+  </ul>
+);
+
 // Asking the operators to delete a suspended or banned account (/restricted/withdrawal): what happens, what the
 // restriction keeps doing afterwards, and one box before the button. It is sent as an inquiry of the personal data
 // kind, which the operators act on (docs/policies/incident-enforcement.md IE-R8). Sending is never held: without the box
-// the reason stands under it and the box takes the focus. What the restriction keeps doing differs for a banned member, so until it is known the page only
-// says that it is reading, and a box ticked under one restriction's words does not count for the other's.
+// the reason stands under it and the box takes the focus. What the restriction keeps doing differs for a banned member,
+// so until it is known that line and the box are not there, and a box ticked under one restriction's words does not count
+// for the other's.
 export function WithdrawalRequestScreen({
   restriction,
   bar,
@@ -50,12 +67,6 @@ export function WithdrawalRequestScreen({
   useFocusRequest(focus, { result: resultRef });
   const pending = submit.status === 'pending';
 
-  if (restriction === null)
-    return (
-      <RestrictedPage bar={bar} palette={palette} title={copy.title}>
-        <LoadStatus phase="loading" copy={restrictedCopy.load} />
-      </RestrictedPage>
-    );
   const checked = agreedTo === restriction;
 
   function send() {
@@ -70,57 +81,58 @@ export function WithdrawalRequestScreen({
 
   return (
     <RestrictedPage bar={bar} palette={palette} title={copy.title}>
-      <form
-        noValidate
-        aria-busy={pending ? 'true' : undefined}
-        className="flex flex-col gap-6"
-        onSubmit={(event) => {
-          event.preventDefault();
-          send();
-        }}
-      >
-        {submit.status === 'limited' ? (
-          <Callout
-            tone="caution"
-            role="alert"
-            focusRef={resultRef}
-            title={copy.limited.title}
-            detail={copy.limited.detail(submit.until)}
-          />
-        ) : submit.status === 'failed' || submit.status === 'network' ? (
-          <FormMessage focusRef={resultRef} detail={copy[submit.status].detail}>
-            {copy[submit.status].title}
-          </FormMessage>
-        ) : null}
-        <Callout tone="caution" title={restriction === 'BANNED' ? copy.banned : copy.suspended} />
-        <ul className="flex list-disc flex-col gap-2 rounded-panel border border-stroke-subtle bg-layer-default py-4 pr-4 pl-8 text-body-sm">
-          {Object.values(copy.facts).map((fact) => (
-            <li key={fact} className="break-keep">
-              {fact}
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-col gap-2">
-          <Checkbox
-            label={copy.agree}
-            checked={checked}
-            onChange={(on) => {
-              setAgreedTo(on ? restriction : null);
-              setMissing(false);
-            }}
-            describedBy={missing ? missingId : undefined}
-            inputRef={boxRef}
-          />
-          {missing ? <FormMessage id={missingId}>{copy.agreeMissing}</FormMessage> : null}
-        </div>
-        <button
-          type="submit"
-          aria-disabled={pending || !checked ? 'true' : undefined}
-          className={dangerButton}
+      <LoadStatus status={restriction === null ? 'loading' : 'ready'} copy={restrictedCopy.load}>
+        <CalloutSkeleton tone="caution" title={copy.suspended} />
+      </LoadStatus>
+      {restriction === null ? (
+        facts
+      ) : (
+        <form
+          noValidate
+          aria-busy={pending ? 'true' : undefined}
+          className="flex flex-col gap-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            send();
+          }}
         >
-          {pending ? copy.submitting : copy.submit}
-        </button>
-      </form>
+          {submit.status === 'limited' ? (
+            <Callout
+              tone="caution"
+              role="alert"
+              focusRef={resultRef}
+              title={copy.limited.title}
+              detail={copy.limited.detail(submit.until)}
+            />
+          ) : submit.status === 'failed' || submit.status === 'network' ? (
+            <FormMessage focusRef={resultRef} detail={copy[submit.status].detail}>
+              {copy[submit.status].title}
+            </FormMessage>
+          ) : null}
+          <Callout tone="caution" title={restriction === 'BANNED' ? copy.banned : copy.suspended} />
+          {facts}
+          <div className="flex flex-col gap-2">
+            <Checkbox
+              label={copy.agree}
+              checked={checked}
+              onChange={(on) => {
+                setAgreedTo(on ? restriction : null);
+                setMissing(false);
+              }}
+              describedBy={missing ? missingId : undefined}
+              inputRef={boxRef}
+            />
+            {missing ? <FormMessage id={missingId}>{copy.agreeMissing}</FormMessage> : null}
+          </div>
+          <button
+            type="submit"
+            aria-disabled={pending || !checked ? 'true' : undefined}
+            className={dangerButton}
+          >
+            {pending ? copy.submitting : copy.submit}
+          </button>
+        </form>
+      )}
     </RestrictedPage>
   );
 }

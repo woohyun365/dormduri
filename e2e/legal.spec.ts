@@ -5,9 +5,9 @@ import { legalDocumentNames, legalScreenCopy } from '@web/screens/legal/model/le
 import { E2E_LEGAL_LAST_SUCCESS_DIR } from './support/legal-last-success';
 
 // Public legal reading against the seeded development API: a published answer is
-// shown with the published source mark and kept as this Web's last success, with its periods of
-// application and the articles changed from the version before; a version address opens that version, and
-// a version the API does not have is "not found" (404). The seed has no scheduled version, so the new
+// shown with the published source mark and kept as this Web's last success; the page of all versions has their
+// periods of application and opens the articles changed from the version before; a version address opens that
+// version, and a version the API does not have is "not found" (404). The seed has no scheduled version, so the new
 // version notice is the screen tests' and Storybook's to check.
 const labels = legalScreenCopy.versionStatusLabel;
 
@@ -32,25 +32,34 @@ test.describe('Public legal documents from the API', () => {
     expect(file.response.viewing.kind).toBe('PRIVACY_POLICY');
   });
 
-  test('/privacy는 적용 기간과 이전 판 기록을 보이고, 판 목록에서 이전 판과 달라진 조항을 연다', async ({
+  test('/privacy는 판 목록을 열고, 판 목록은 적용 기간을 보이며 이전 판과 달라진 조항을 연다', async ({
     page,
   }) => {
     await page.goto('/privacy');
 
-    const versions = page.getByRole('region', { name: legalScreenCopy.versionsTitle });
-    await expect(versions.getByRole('listitem')).toHaveCount(2);
-    await expect(
-      versions.getByRole('listitem').filter({ hasText: legalScreenCopy.viewingVersionLabel }),
-    ).toContainText(labels.current);
-    await expect(
-      versions.getByRole('link', {
-        name: `${labels.previous} 2026년 6월 22일 ~ 2026년 11월 19일 ${legalScreenCopy.viewVersionLabel}`,
-      }),
-    ).toHaveAttribute('href', '/privacy?version=2026-06-22');
-
+    // The document's own address shows nothing of what the version in force changed (LB-R10).
     const comparison = page.getByRole('region', { name: legalScreenCopy.comparisonTitle });
     await expect(comparison).toHaveCount(0);
-    await versions
+    await expect(page.getByRole('link', { name: legalScreenCopy.comparisonLinkLabel })).toHaveCount(
+      0,
+    );
+    await page
+      .getByRole('link', {
+        name: `${legalScreenCopy.versionListTitle} ${legalScreenCopy.versionCounts(2, 1)}`,
+      })
+      .click();
+    await expect(page).toHaveURL(/\/privacy\/versions$/u);
+
+    const rows = page.getByRole('rowgroup').last().getByRole('row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText(labels.current);
+    await expect(rows.last()).toContainText('2026년 6월 22일 ~ 2026년 11월 19일');
+    await expect(
+      rows.last().getByRole('link', { name: legalScreenCopy.versionNumber(1), exact: true }),
+    ).toHaveAttribute('href', '/privacy?version=2026-06-22');
+
+    await rows
+      .first()
       .getByRole('link', { name: new RegExp(`${legalScreenCopy.comparisonLinkLabel}$`, 'u') })
       .click();
     await expect(page).toHaveURL(/\/privacy\?version=2026-11-20#/u);

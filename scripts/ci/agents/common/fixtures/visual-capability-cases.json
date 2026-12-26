@@ -104,7 +104,7 @@
         "apps/web/src/screens/legal/model/legalScreenCopy.ts",
         "apps/web/src/screens/legal/model/legalDocumentModel.ts",
         "apps/web/src/screens/legal/LegalDocumentScreen.tsx",
-        "apps/web/src/screens/legal/components/DocumentActions.tsx",
+        "apps/web/src/screens/legal/components/DocumentInfoBand.tsx",
         "apps/web/src/screens/ui/controls/BackButton.tsx"
       ],
       "permittedArtifacts": ["local-prototype"]
@@ -140,7 +140,7 @@
         "apps/web/src/screens/legal/model/legalScreenCopy.ts",
         "apps/web/src/screens/legal/model/legalDocumentModel.ts",
         "apps/web/src/screens/legal/LegalDocumentScreen.tsx",
-        "apps/web/src/screens/legal/components/DocumentActions.tsx",
+        "apps/web/src/screens/legal/components/DocumentInfoBand.tsx",
         "apps/web/src/screens/ui/controls/BackButton.tsx"
       ],
       "permittedArtifacts": []
@@ -310,7 +310,7 @@
         "apps/web/src/screens/legal/model/legalScreenCopy.ts",
         "apps/web/src/screens/legal/model/legalDocumentModel.ts",
         "apps/web/src/screens/legal/LegalDocumentScreen.tsx",
-        "apps/web/src/screens/legal/components/DocumentActions.tsx",
+        "apps/web/src/screens/legal/components/DocumentInfoBand.tsx",
         "apps/web/src/screens/ui/controls/BackButton.tsx"
       ],
       "permittedArtifacts": []
@@ -342,7 +342,7 @@
         "apps/web/src/screens/legal/model/legalScreenCopy.ts",
         "apps/web/src/screens/legal/model/legalDocumentModel.ts",
         "apps/web/src/screens/legal/LegalDocumentScreen.tsx",
-        "apps/web/src/screens/legal/components/DocumentActions.tsx",
+        "apps/web/src/screens/legal/components/DocumentInfoBand.tsx",
         "apps/web/src/screens/ui/controls/BackButton.tsx"
       ],
       "permittedArtifacts": ["local-prototype"]
@@ -391,7 +391,7 @@
         "apps/web/src/screens/legal/model/legalScreenCopy.ts",
         "apps/web/src/screens/legal/model/legalDocumentModel.ts",
         "apps/web/src/screens/legal/LegalDocumentScreen.tsx",
-        "apps/web/src/screens/legal/components/DocumentActions.tsx",
+        "apps/web/src/screens/legal/components/DocumentInfoBand.tsx",
         "apps/web/src/screens/ui/controls/BackButton.tsx"
       ],
       "permittedArtifacts": ["local-prototype"]
@@ -421,7 +421,7 @@
         "apps/web/src/screens/legal/model/legalScreenCopy.ts",
         "apps/web/src/screens/legal/model/legalDocumentModel.ts",
         "apps/web/src/screens/legal/LegalDocumentScreen.tsx",
-        "apps/web/src/screens/legal/components/DocumentActions.tsx",
+        "apps/web/src/screens/legal/components/DocumentInfoBand.tsx",
         "apps/web/src/screens/ui/controls/BackButton.tsx"
       ],
       "permittedArtifacts": []
@@ -451,7 +451,7 @@
         "apps/web/src/screens/legal/model/legalScreenCopy.ts",
         "apps/web/src/screens/legal/model/legalDocumentModel.ts",
         "apps/web/src/screens/legal/LegalDocumentScreen.tsx",
-        "apps/web/src/screens/legal/components/DocumentActions.tsx",
+        "apps/web/src/screens/legal/components/DocumentInfoBand.tsx",
         "apps/web/src/screens/ui/controls/BackButton.tsx"
       ],
       "permittedArtifacts": ["local-prototype"]
@@ -489,7 +489,7 @@
         "apps/web/src/screens/legal/model/legalScreenCopy.ts",
         "apps/web/src/screens/legal/model/legalDocumentModel.ts",
         "apps/web/src/screens/legal/LegalDocumentScreen.tsx",
-        "apps/web/src/screens/legal/components/DocumentActions.tsx",
+        "apps/web/src/screens/legal/components/DocumentInfoBand.tsx",
         "apps/web/src/screens/ui/controls/BackButton.tsx"
       ],
       "permittedArtifacts": ["plan-document"]

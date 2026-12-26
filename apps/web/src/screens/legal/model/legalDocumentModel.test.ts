@@ -23,12 +23,12 @@ import {
 } from '../__stories__/storyDocuments';
 import {
   formatLegalCheckedAt,
-  formatVersionPeriod,
   MAJOR_CHANGE_LABEL,
   toLegalChangeSummaryView,
   toLegalComparisonView,
   toLegalDocumentView,
   toLegalPageNotices,
+  toLegalVersionCounts,
   toLegalVersionRows,
 } from './legalDocumentModel';
 import {
@@ -81,14 +81,9 @@ describe('toLegalDocumentView', () => {
   it('shows user dates, not raw ids (G-LU5, G-LU10)', () => {
     const { viewing } = privacyPage;
     const view = toLegalDocumentView(viewing);
-    const rows = toLegalVersionRows(PRIVACY, privacyPage);
     expect(view.effectiveDate).toBe(formatLegalDate(viewing.effectiveAt));
     expect(view.lastModifiedDate).toBe('2026년 11월 20일');
-    const shown = JSON.stringify([
-      view.effectiveDate,
-      view.lastModifiedDate,
-      rows.map((row) => formatVersionPeriod(row.period)),
-    ]);
+    const shown = JSON.stringify([view.effectiveDate, view.lastModifiedDate]);
     for (const raw of [viewing.id, viewing.version, viewing.versionKey]) {
       expect(shown).not.toContain(raw);
     }
@@ -172,7 +167,6 @@ describe('versions', () => {
         status: 'scheduled',
         period: { from: scheduledKey, until: null },
         href: `/privacy?version=${scheduledKey}`,
-        viewing: false,
         changesHref: `/privacy?version=${scheduledKey}#legal-comparison`,
       },
       {
@@ -180,7 +174,6 @@ describe('versions', () => {
         status: 'current',
         period: { from: '2026-11-20', until: privacyWithScheduledPage.viewing.appliesUntil },
         href: '/privacy',
-        viewing: true,
         changesHref: '/privacy?version=2026-11-20#legal-comparison',
       },
       {
@@ -188,26 +181,23 @@ describe('versions', () => {
         status: 'previous',
         period: { from: '2026-06-22', until: '2026-11-19' },
         href: '/privacy?version=2026-06-22',
-        viewing: false,
         changesHref: null,
       },
     ]);
     expect(
-      toLegalVersionRows(PRIVACY, privacyPreviousPage).map(({ versionKey, viewing }) => [
-        versionKey,
-        viewing,
-      ]),
-    ).toEqual([
-      ['2026-11-20', false],
-      ['2026-06-22', true],
-    ]);
+      toLegalVersionRows(PRIVACY, privacyPreviousPage).map(({ versionKey }) => versionKey),
+    ).toEqual(['2026-11-20', '2026-06-22']);
   });
 
-  it('gives a closed period both ends and the version in force its start', () => {
-    expect(formatVersionPeriod({ from: '2026-06-22', until: '2026-11-19' })).toBe(
-      '2026년 6월 22일 ~ 2026년 11월 19일',
-    );
-    expect(formatVersionPeriod({ from: '2026-11-20', until: null })).toBe('2026년 11월 20일부터');
+  it('counts the version in force from the earliest, without an announced one', () => {
+    expect(toLegalVersionCounts(termsPage.versions)).toEqual({ current: 1, previous: 0 });
+    expect(toLegalVersionCounts(privacyWithScheduledPage.versions)).toEqual({
+      current: 2,
+      previous: 1,
+    });
+    expect(
+      toLegalVersionCounts(privacyPage.versions.filter(({ status }) => status !== 'current')),
+    ).toBeNull();
   });
 
   it('announces a scheduled version only on the version in force (G-LU5)', () => {

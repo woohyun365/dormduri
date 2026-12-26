@@ -10,6 +10,7 @@ export { moveInPicture } from './moveInPicture';
 export { PictureCard, pictureCardPage } from './PictureCard';
 export { RevisionNoticeBand } from './RevisionNoticeBand';
 export { ServiceBar } from './ServiceBar';
+export { PageTrail, type Crumb } from './PageTrail';
 export { PageTitleFocus, useFocusPageTitle } from './pageTitle';
 export { PageSection, ServicePage, type PageBack, type ServicePageLayout } from './ServicePage';
 export { StandingNotice } from './standingNotice';

@@ -359,10 +359,17 @@ describe('RecoveryEmailPageClient', () => {
   });
 
   it('shows no form until the read answers, and reads again after a failure', async () => {
-    stubBff({ [READ]: [offline, none] });
+    let fail = () => {};
+    const pending = new Promise<typeof none>((_, reject) => {
+      fail = () => reject(new TypeError(offline));
+    });
+    stubBff({ [READ]: [pending, none] });
     render(<RecoveryEmailPageClient />);
-    expect(screen.getByRole('status')).toHaveTextContent(copy.load.loading.title);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(screen.queryByRole('textbox')).toBeNull();
+    expect(await screen.findByText(copy.load.loading.title)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fail();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(copy.load.failed.title);
     press(copy.load.failed.retry);

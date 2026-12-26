@@ -102,7 +102,7 @@
         "{workspaceRoot}/apps/web/src/screens/README.md",
         "{workspaceRoot}/apps/web/src/screens/legal/LegalDocumentScreen.test.tsx",
         "{workspaceRoot}/apps/web/src/screens/legal/LegalDocumentScreen.tsx",
-        "{workspaceRoot}/apps/web/src/screens/legal/components/DocumentActions.tsx",
+        "{workspaceRoot}/apps/web/src/screens/legal/components/DocumentInfoBand.tsx",
         "{workspaceRoot}/apps/web/src/screens/legal/model/legalDocumentModel.ts",
         "{workspaceRoot}/apps/web/src/screens/legal/model/legalScreenCopy.ts",
         "{workspaceRoot}/apps/web/src/screens/ui/controls/BackButton.tsx",

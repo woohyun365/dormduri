@@ -18,7 +18,7 @@ export default function RestrictedPageClient() {
     servicePaths.restricted,
   );
   const { state, retry } = usePageRead(safetyApi.restriction, {
-    when: page.signedIn && restriction !== undefined,
+    when: page.signedIn && !leaving,
     onRefused: refused,
   });
 

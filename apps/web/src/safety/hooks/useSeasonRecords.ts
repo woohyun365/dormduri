@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { AccountRefusal, AccountResult } from '@/auth/api';
-import { SLOW_READ_MS } from '@/hooks/usePageRead';
+import { afterSkeleton } from '@/hooks/skeletonRest';
 import { nextToRead, SEASON_PAGE, type MoreRead, type SeasonPages } from '@/screens/safety';
 import { safetyApi } from '../api/safetyApi';
 
 /** One season's list: its read, or what was read with how many of its records are shown. */
 export type SeasonRead =
-  | { readonly status: 'loading' | 'slow' | 'unavailable' }
+  | { readonly status: 'loading' | 'unavailable' }
   | {
       readonly status: 'ready';
       readonly pages: SeasonPages;
@@ -70,16 +70,14 @@ export function useSeasonRecords(onRefused: (refusal: AccountRefusal) => boolean
     const current = seasons.get(season);
     if (!signal || (current && current.status !== 'unavailable')) return;
     put(season, () => ({ status: 'loading' }));
-    const slow = setTimeout(() => {
-      if (!signal.aborted) put(season, () => ({ status: 'slow' }));
-    }, SLOW_READ_MS);
     const answer = await readUntil(season, null, SEASON_PAGE, signal).catch(() => null);
-    clearTimeout(slow);
-    if (signal.aborted) return;
-    if (answer?.ok) {
-      const pages = answer.data;
-      put(season, () => ({ status: 'ready', pages, shown: SEASON_PAGE, more: 'idle' }));
-    } else if (!answer || !onRefused(answer)) put(season, () => ({ status: 'unavailable' }));
+    afterSkeleton(() => {
+      if (signal.aborted) return;
+      if (answer?.ok) {
+        const pages = answer.data;
+        put(season, () => ({ status: 'ready', pages, shown: SEASON_PAGE, more: 'idle' }));
+      } else if (!answer || !onRefused(answer)) put(season, () => ({ status: 'unavailable' }));
+    });
   }
 
   /** Shows the next records of a season, reading on when what was read is not enough. */

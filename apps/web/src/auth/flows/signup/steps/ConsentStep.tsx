@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { afterSkeleton } from '@/hooks/skeletonRest';
 import { getSignupLegalDocumentsBundle } from '@/legal/api/legal-documents-bundle.api';
 import { SignupConsentStep, type SignupLegalDocuments } from '@/screens/auth/signup';
 import type { SignupFlow } from '../hooks/useSignupFlow';
@@ -13,17 +14,19 @@ export function ConsentStep({ flow }: { flow: SignupFlow }) {
 
   useEffect(() => {
     let closed = false;
-    void getSignupLegalDocumentsBundle().then((result) => {
-      if (closed) return;
-      if (result.status === 'unavailable') {
-        // The checks were given for versions that cannot be told any more, so none of them is kept.
-        dropConsent();
-        setDocuments({ status: 'unavailable' });
-        return;
-      }
-      readDocuments(result.bundle);
-      setDocuments({ status: 'ready', bundle: result.bundle });
-    });
+    void getSignupLegalDocumentsBundle().then((result) =>
+      afterSkeleton(() => {
+        if (closed) return;
+        if (result.status === 'unavailable') {
+          // The checks were given for versions that cannot be told any more, so none of them is kept.
+          dropConsent();
+          setDocuments({ status: 'unavailable' });
+          return;
+        }
+        readDocuments(result.bundle);
+        setDocuments({ status: 'ready', bundle: result.bundle });
+      }),
+    );
     return () => {
       closed = true;
     };

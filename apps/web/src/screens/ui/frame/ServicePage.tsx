@@ -1,21 +1,20 @@
 'use client';
 
 import type { Route } from 'next';
-import { ChevronLeft } from 'lucide-react';
-import Link from 'next/link';
 import { useCallback, useRef, type ReactNode } from 'react';
 import { BackButton } from '../controls';
-import { quietButton } from '../controls/buttons';
+import { Bar } from '../feedback/Skeleton';
 import { authRootProps, type AuthPalette } from '../form';
 import { activityCopy } from '../model/activityCopy';
 import { DocumentBackground } from './DocumentBackground';
 import { PageTitleFocus } from './pageTitle';
+import { PageTrail, type Crumb } from './PageTrail';
 import { ServiceBar } from './ServiceBar';
 import { useStandingNotice } from './standingNotice';
 
 // The service pages' frames (Owner OUX-Q10: frame A).
 // - menu (frame A, frame K grown for lists): from lg the activity menu stands left of the page column, the two as one
-//   centered group; below lg the menu is not drawn and the way back shows instead.
+//   centered group; below lg the menu is not drawn.
 // - single: the bar and one column as narrow as the account card, no menu, for a page someone not logged in opens
 //   (the help center home, the notices).
 // A detail page can give the list it belongs to (Owner OUX-Q16): from 2xl that list stands between the menu and the
@@ -33,8 +32,8 @@ const withListWidths: Record<ServicePageLayout, string> = {
   single: '2xl:max-w-216',
 };
 
-/** Back in history (below lg when there is a menu), or a link up to the list a detail page belongs to (always). */
-export type PageBack = boolean | { readonly href: Route; readonly label: string };
+/** The pages above this one, over the title, or for a page with none an arrow before it, back in history. */
+export type PageBack = boolean | readonly Crumb[];
 
 export function ServicePage({
   layout,
@@ -45,6 +44,7 @@ export function ServicePage({
   topNotice,
   back = false,
   title,
+  reading = false,
   description,
   headerAction,
   listPane,
@@ -70,6 +70,11 @@ export function ServicePage({
   topNotice?: (width: string) => ReactNode;
   back?: PageBack;
   title: string;
+  /**
+   * The title is still being read: a screen reader hears `title`, the name of the page's kind, and a bar stands for
+   * the title and for the line under it.
+   */
+  reading?: boolean;
   description?: ReactNode;
   /** One action beside the title (mark all read, write an inquiry). */
   headerAction?: ReactNode;
@@ -95,34 +100,37 @@ export function ServicePage({
           {withMenu ? <div className="hidden w-56 shrink-0 lg:block">{menu}</div> : null}
           {listPane ? <div className="hidden w-96 shrink-0 2xl:block">{listPane}</div> : null}
           <div className="flex min-w-0 flex-1 flex-col gap-4">
-            {typeof back === 'object' ? (
-              <div>
-                <Link href={back.href} className={`${quietButton} -ml-3 gap-1`}>
-                  <ChevronLeft aria-hidden="true" className="size-4" />
-                  {back.label}
-                </Link>
-              </div>
-            ) : back ? (
-              <div className={withMenu ? 'lg:hidden' : undefined}>
-                <BackButton
-                  label={activityCopy.back}
-                  className="-ml-3 gap-1"
-                  leading={<ChevronLeft aria-hidden="true" className="size-4" />}
-                />
-              </div>
-            ) : null}
+            {typeof back === 'object' ? <PageTrail trail={back} /> : null}
             <PageTitleFocus value={focusTitle}>
               <main className="flex flex-col gap-6">
                 <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
                   <div className="flex min-w-0 flex-col gap-1">
-                    <h1
-                      ref={titleRef}
-                      tabIndex={-1}
-                      className="text-title-1 font-bold text-balance focus:outline-none"
-                    >
-                      {title}
-                    </h1>
-                    {description ? <p className="text-body text-fg-muted">{description}</p> : null}
+                    <div className="relative flex items-start">
+                      {back === true ? (
+                        <BackButton label={activityCopy.back} className="-mt-1 xl:-mt-0.5" />
+                      ) : null}
+                      <h1
+                        ref={titleRef}
+                        tabIndex={-1}
+                        className="min-w-0 text-title-1 font-bold text-balance focus:outline-none"
+                      >
+                        {reading ? (
+                          <>
+                            <span className="sr-only">{title}</span>
+                            <Bar className="w-56" />
+                          </>
+                        ) : (
+                          title
+                        )}
+                      </h1>
+                    </div>
+                    {reading ? (
+                      <div className="text-body">
+                        <Bar className="w-40" />
+                      </div>
+                    ) : description ? (
+                      <p className="text-body text-fg-muted">{description}</p>
+                    ) : null}
                   </div>
                   {headerAction}
                 </div>

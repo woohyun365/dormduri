@@ -1,9 +1,16 @@
 'use client';
 
 import { SearchX } from 'lucide-react';
-import Link from 'next/link';
 import { secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadStatus, StatusBadge } from '@/screens/ui/feedback';
+import { UpLink } from '@/screens/ui/controls/UpLink';
+import {
+  Bar,
+  EmptyState,
+  LoadStatus,
+  Skeleton,
+  StatusBadge,
+  useFirstReading,
+} from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { ListPane } from '@/screens/ui/list';
 import type { LoadState } from '@/screens/ui/model/loadState';
@@ -20,6 +27,9 @@ import { NoticeRows } from './NoticeRows';
 
 /** Reading one notice: its read's state, or none to show (ended, taken down or never there). */
 export type NoticeRead = LoadState<NoticeDetail> | { readonly status: 'missing' };
+
+const paper =
+  'flex flex-col gap-4 rounded-panel border border-stroke-subtle bg-layer-default p-5 text-body break-keep';
 
 // One notice (/notices/[id]), public: its kind, the day it was published and until when it shows, then the body as the
 // operator wrote it (paragraphs split at blank lines). The way up to the notices is always shown. A notice that cannot
@@ -41,12 +51,13 @@ export function NoticeDetailScreen({
 }) {
   const copy = noticeDetailCopy;
   const detail = notice.status === 'ready' ? notice.value : null;
+  const first = useFirstReading(notice.status === 'loading');
   return (
     <ActivityPage
       current="notices"
       viewer={viewer}
       homeHref="/"
-      back={{ href: serviceRoute(servicePaths.notices), label: copy.back }}
+      back={[{ href: serviceRoute(servicePaths.notices), label: copy.back }]}
       palette={palette}
       listPane={
         list ? (
@@ -56,6 +67,7 @@ export function NoticeDetailScreen({
         ) : undefined
       }
       title={detail?.title ?? (notice.status === 'missing' ? copy.missing.title : copy.title)}
+      reading={first}
       description={
         detail ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -70,21 +82,37 @@ export function NoticeDetailScreen({
         ) : undefined
       }
     >
+      <LoadStatus
+        status={notice.status}
+        copy={copy.load}
+        missing={copy.missing.title}
+        onRetry={onRetry}
+      >
+        <Skeleton className={paper}>
+          <div>
+            <Bar className="w-full" />
+            <Bar className="w-full" />
+            <Bar className="w-3/5" />
+          </div>
+          <div>
+            <Bar className="w-full" />
+            <Bar className="w-2/5" />
+          </div>
+        </Skeleton>
+      </LoadStatus>
       {notice.status === 'missing' ? (
         <EmptyState
           icon={SearchX}
           title={copy.missing.title}
           description={copy.missing.detail}
           action={
-            <Link href={serviceRoute(servicePaths.notices)} className={secondaryButton}>
+            <UpLink href={serviceRoute(servicePaths.notices)} className={secondaryButton}>
               {copy.missing.action}
-            </Link>
+            </UpLink>
           }
         />
-      ) : notice.status !== 'ready' ? (
-        <LoadStatus phase={notice.status} copy={copy.load} onRetry={onRetry} />
-      ) : (
-        <article className="flex flex-col gap-4 rounded-panel border border-stroke-subtle bg-layer-default p-5 text-body break-keep">
+      ) : notice.status === 'ready' ? (
+        <article className={paper}>
           {notice.value.maintenance ? (
             <p className="font-medium">{maintenanceTime(notice.value.maintenance)}</p>
           ) : null}
@@ -98,7 +126,7 @@ export function NoticeDetailScreen({
             <p className="text-label text-fg-muted">{copy.updated(notice.value.updatedAt)}</p>
           ) : null}
         </article>
-      )}
+      ) : null}
     </ActivityPage>
   );
 }

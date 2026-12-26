@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { activityCopy } from '../model/activityCopy';
 import { frameCopy } from '../model/frameCopy';
@@ -56,6 +56,50 @@ describe('ServicePage', () => {
     );
     expect(screen.queryByText('모든 화면의 공지')).toBeNull();
     expect(screen.getByText('점검 예고')).toBeInTheDocument();
+  });
+
+  it('names the pages above over the title, the nearest last, and draws no arrow with them', () => {
+    render(
+      <ServicePage
+        layout="single"
+        title="오픈소스"
+        homeHref="/"
+        back={[
+          { href: '/settings', label: '설정' },
+          { href: '/settings/about', label: '서비스 정보' },
+        ]}
+      >
+        본문
+      </ServicePage>,
+    );
+    const trail = screen.getByRole('navigation', { name: activityCopy.trail });
+    expect(within(trail).getAllByRole('link')).toEqual([
+      screen.getByRole('link', { name: '설정' }),
+      screen.getByRole('link', { name: '서비스 정보' }),
+    ]);
+    expect(before(trail, screen.getByRole('heading', { level: 1 }))).toBe(true);
+    expect(screen.queryByRole('button', { name: activityCopy.back })).toBeNull();
+  });
+
+  it('puts an arrow right before the title of a page with no page above it', () => {
+    render(
+      <ServicePage layout="single" title="공지" homeHref="/" back>
+        본문
+      </ServicePage>,
+    );
+    const back = screen.getByRole('button', { name: activityCopy.back });
+    expect(back.nextElementSibling).toBe(screen.getByRole('heading', { level: 1 }));
+    expect(screen.queryByRole('navigation', { name: activityCopy.trail })).toBeNull();
+  });
+
+  it('keeps the name of a title that is still being read', () => {
+    render(
+      <ServicePage layout="single" title="문의" homeHref="/" reading description="설명">
+        본문
+      </ServicePage>,
+    );
+    expect(screen.getByRole('heading', { level: 1, name: '문의' })).toBeInTheDocument();
+    expect(screen.queryByText('설명')).toBeNull();
   });
 
   it('links the logo to the home the frame names', () => {
