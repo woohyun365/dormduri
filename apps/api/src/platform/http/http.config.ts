@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
 import { isIP } from 'node:net';
-import { readNumberEnv } from '../../config/environment/env.helpers.js';
+import { readNumberEnv } from '../config/environment/env.helpers.js';
 
 export const HTTP_TRUST_PROXY_HOPS_ENV = 'HTTP_TRUST_PROXY_HOPS';
 export const HTTP_TRUST_PROXY_CIDRS_ENV = 'HTTP_TRUST_PROXY_CIDRS';

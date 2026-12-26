@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { ALL_ENV_KEYS } from '../../../src/config/environment/env-key.registry.js';
+import { ALL_ENV_KEYS } from '../../../src/app/config/environment/env-key.registry.js';
 import { RETENTION_VAULT_KEY_PURPOSES } from '#compliance/retention/config/retention-keys.js';
 
 import { readManifest, specifierPath } from '../contexts/context-graph.support.js';
@@ -229,7 +229,9 @@ describe('retention envelope boundary of the user API', () => {
   it('keeps the env manifest CLI, which the infrastructure env check loads, off the retention library', () => {
     const keys = runtimeLibraryImporters('src/retention/config/retention-keys.ts');
     expect(keys.importers).toEqual(['src/retention/config/retention-keys.ts']);
-    const manifest = runtimeLibraryImporters('src/config/manifest/deployment-env-manifest.cli.ts');
+    const manifest = runtimeLibraryImporters(
+      'src/app/config/manifest/deployment-env-manifest.cli.ts',
+    );
     expect(manifest.files).toBeGreaterThan(10);
     expect(manifest.importers).toEqual([]);
   });

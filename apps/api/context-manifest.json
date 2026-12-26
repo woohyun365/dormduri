@@ -4,10 +4,10 @@
       "name": "platform",
       "modules": {
         "platform": "platform",
-        "config": "config",
-        "health": "health",
-        "background-jobs": "background-jobs",
-        "realtime": "realtime"
+        "config": "platform/config",
+        "health": "platform/health",
+        "background-jobs": "platform/background-jobs",
+        "realtime": "platform/realtime"
       },
       "public": ["platform/**", "config/**", "background-jobs/**", "realtime/**"]
     },
@@ -115,22 +115,7 @@
     }
   ],
   "entryFiles": ["main.ts", "instrument.ts", "synthetic-account-cli.ts", "ses-preflight-cli.ts"],
-  "compositionRoots": [
-    "app.module.ts",
-    "synthetic-account-cli.module.ts",
-    "*.spec.ts",
-    "lifecycle/**",
-    "account-lifecycle/restore-replay/**",
-    "config/composition/**",
-    "config/environment/env-key.registry*.ts",
-    "config/environment/env.validation*.ts",
-    "config/manifest/**",
-    "config/secrets/index.ts",
-    "config/secrets/secret-inventory*.ts",
-    "config/secrets/secret-materializer*.ts",
-    "config/secrets/secret-name-registry*.ts",
-    "platform/runtime/bootstrap/prepare-runtime-environment*.ts"
-  ],
+  "compositionRoots": ["app/**"],
   "restrictions": [
     {
       "id": "accounts-order",
@@ -217,8 +202,11 @@
         "chat/**",
         "matches/**",
         "season-participants/**",
-        "lifecycle/**",
-        "config/composition/**",
+        "app/lifecycle/**",
+        "app/restore-replay/**",
+        "app/config/composition/**",
+        "app/config/retention-keys.spec.ts",
+        "app/*.ts",
         "*.ts"
       ],
       "to": ["retention/**"],
@@ -239,17 +227,19 @@
         "season-participants/**",
         "safety/**",
         "support/**",
-        "lifecycle/**",
-        "config/composition/**",
+        "app/lifecycle/**",
+        "app/restore-replay/**",
+        "app/config/composition/**",
+        "app/*.ts",
         "*.ts"
       ],
-      "to": ["account-lifecycle/**"],
+      "to": ["account-lifecycle/**", "app/restore-replay/**"],
       "message": "탈퇴 port를 구현하는 기능(chat·season-participants·social-safety·support)만 account-lifecycle의 port를 import합니다."
     },
     {
       "id": "config-assembly-through-registry",
-      "from": ["config/**", "platform/**"],
-      "except": ["config/composition/**"],
+      "from": ["config/**", "platform/**", "app/config/**", "app/bootstrap/**"],
+      "except": ["app/config/composition/**"],
       "to": ["accounts/**", "profiles/**", "auth/**"],
       "allow": [
         "auth/auth.module.ts",
@@ -260,14 +250,14 @@
     },
     {
       "id": "retention-disclosure-path",
-      "from": ["members/**", "account-lifecycle/**"],
+      "from": ["members/**", "account-lifecycle/**", "app/restore-replay/**"],
       "to": ["retention/**/*disclosure*", "retention/**/*disclosure*/**"],
       "absent": true,
       "message": "보존 payload disclosure는 retention과 원천 owner만 import합니다."
     },
     {
       "id": "retention-disclosure-name",
-      "from": ["members/**", "account-lifecycle/**"],
+      "from": ["members/**", "account-lifecycle/**", "app/restore-replay/**"],
       "to": ["retention/**"],
       "names": ["disclose*"],
       "absent": true,

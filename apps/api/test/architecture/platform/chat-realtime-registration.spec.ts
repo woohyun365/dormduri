@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import type { DynamicModule, Provider, Type } from '@nestjs/common';
 import { MODULE_METADATA } from '@nestjs/common/constants.js';
 import { describe, expect, it } from 'vitest';
-import { AppModule } from '../../../src/app.module.js';
+import { AppModule } from '../../../src/app/app.module.js';
 import { CHAT_REALTIME_PROVIDERS } from '#matching/chat/composition/chat.providers.js';
 import { ChatRealtimeDispatcherService } from '#matching/chat/realtime/chat-realtime-dispatcher.service.js';
 import { ChatRealtimeRateLimiterService } from '#matching/chat/realtime/chat-realtime-rate-limiter.service.js';

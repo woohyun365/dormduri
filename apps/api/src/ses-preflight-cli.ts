@@ -1,4 +1,4 @@
-import { prepareRuntimeEnvironment } from './platform/runtime/bootstrap/prepare-runtime-environment.js';
+import { prepareRuntimeEnvironment } from './app/bootstrap/prepare-runtime-environment.js';
 
 /**
  * SES mail config check entry (rules: platform/mail/ses-preflight.ts).

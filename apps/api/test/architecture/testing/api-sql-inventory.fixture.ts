@@ -586,7 +586,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/getDatabaseReadiness.sql',
-    owner: 'health/checks',
+    owner: 'platform/health/checks',
     category: 'db-time',
     requiredPatterns: [
       /EXTRACT\s*\(\s*EPOCH\s+FROM\s+CURRENT_TIMESTAMP\s*\)/i,

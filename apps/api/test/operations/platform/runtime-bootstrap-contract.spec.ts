@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyMaterializedSecretsToEnv,
   materializeRequiredSecrets,
-} from '../../../src/config/secrets/secret-materializer.js';
+} from '../../../src/app/config/secrets/secret-materializer.js';
 
 const apiRoot = process.cwd();
 const mainPath = join(apiRoot, 'src/main.ts');
@@ -29,9 +29,9 @@ describe('API runtime bootstrap contract', () => {
   it('loads AppModule only after runtime preparation is declared', () => {
     const source = readFileSync(mainPath, 'utf8');
     const materializationIndex = source.indexOf('await prepareRuntimeEnvironment');
-    const appModuleImportIndex = source.indexOf("import('./app.module.js')");
+    const appModuleImportIndex = source.indexOf("import('./app/app.module.js')");
 
-    expect(source).not.toMatch(/from ['"]\.\/app\.module\.js['"]/u);
+    expect(source).not.toMatch(/from ['"]\.\/app\/app\.module\.js['"]/u);
     expect(appModuleImportIndex).toBeGreaterThan(materializationIndex);
   });
 

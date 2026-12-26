@@ -73,7 +73,7 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   test/architecture/security/auth-access-route-matrix.spec.ts
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 \
   test/integration/notices/notices.integration.spec.ts
-pnpm --dir apps/api exec eslint src/notices src/app.module.ts test/architecture/security/auth-access-route-matrix.spec.ts
+pnpm --dir apps/api exec eslint src/notices src/app/app.module.ts test/architecture/security/auth-access-route-matrix.spec.ts
 pnpm api:typecheck
 git diff --check
 ```

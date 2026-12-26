@@ -36,7 +36,7 @@ export async function startUserApi(
       // (AUTH_LOGIN_BURST_LIMIT, apps/api/src/auth/config/auth.env.ts).
       AUTH_LOGIN_BURST_LIMIT: '300',
       // The realtime socket takes the harness Web origin alone, through the same Origin check production runs
-      // (apps/api/src/realtime/realtime-platform.config.ts).
+      // (apps/api/src/platform/realtime/realtime-platform.config.ts).
       REALTIME_ALLOWED_ORIGINS: USER_WEB_URL,
       // The backoffice API of the run has the same key, so an operator finds a member's code requests by address.
       AUTH_PERSISTENCE_HMAC_SECRET: addressHmacKey.secret,

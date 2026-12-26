@@ -6,8 +6,8 @@
 
 auth로 들어오는 import는 [API README 모듈 경계](../../README.md#9-모듈-경계)의 context graph test가 막는다. user 위 context의
 module과 user 안 `accounts`·`profiles`·`identity`는 접근 port(`auth.module`·`access/authenticated-user.guard`·`application/auth-actor-context.resolver`)만 import한다. user 아래
-context(platform·compliance·moderation)는 auth를 import하지 않는다. 기준선에 남은 위반은 `platform`과 `realtime`의 spec이 guard와 resolver를 조립하는
-import뿐이고 새로 더하지 않는다. `members`·`account-lifecycle`은 auth 위 module이라 auth를 import할 수 있고, graph test는 비밀번호 hash 말고는 이 둘의 auth
+context(platform·compliance·moderation)는 auth를 import하지 않는다. 아래 context의 test가 guard와 resolver를 조립해야 하면 그 test를
+조립하는 위 context나 `src/app/`에 둔다. `members`·`account-lifecycle`은 auth 위 module이라 auth를 import할 수 있고, graph test는 비밀번호 hash 말고는 이 둘의 auth
 import를 막지 않는다. `account-lifecycle` 가입은 auth에서 옮긴 code라 아래 가입 export와 함께 auth의 email identity 정책·응답
 mapper·실패 오류·인증 grant 소비 함수를 직접 쓰고, 탈퇴는 `AuthPasswordVerifier`와
 `AuthAddressRecordEraser`를 쓴다. 그래서 이 함수들을 바꾸면 `account-lifecycle`

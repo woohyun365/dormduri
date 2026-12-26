@@ -1,7 +1,7 @@
 import Joi, { type CustomHelpers } from 'joi';
-import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
+import { defineEnvKeys } from '../config/environment/env-key.definition.js';
 import { DEFAULT_HTTP_TRUST_PROXY_HOPS, parseHttpTrustProxyCidrs } from './http.config.js';
-import { type EnvSchemaDefinition } from '../../config/environment/joi-helpers.js';
+import { type EnvSchemaDefinition } from '../config/environment/joi-helpers.js';
 
 export const httpEnvSchema = {
   HTTP_TRUST_PROXY_HOPS: Joi.number().integer().min(0).default(DEFAULT_HTTP_TRUST_PROXY_HOPS),

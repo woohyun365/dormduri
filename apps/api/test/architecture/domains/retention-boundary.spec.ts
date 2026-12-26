@@ -6,7 +6,7 @@ const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
 const sqlRoot = join(apiRoot, '../../packages/database/prisma/sql');
 const retentionRoot = join(apiSourceRoot, 'retention');
-const lifecycleRoot = join(apiSourceRoot, 'lifecycle');
+const lifecycleRoot = join(apiSourceRoot, 'app/lifecycle');
 
 function readSource(path: string) {
   return readFileSync(path, 'utf8');

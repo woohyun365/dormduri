@@ -1,10 +1,10 @@
 import Joi, { type CustomHelpers } from 'joi';
 import { isAbsolute } from 'node:path';
-import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
+import { defineEnvKeys } from '../config/environment/env-key.definition.js';
 import { DEFAULT_SECRET_SOURCE, SECRET_MOUNT_DIRECTORY_ENV } from './secret-source.config.js';
-import { SECRET_NAME_PREFIX_ENV } from '../../config/secrets/secret-name-prefix.constants.js';
-import type { EnvSchemaDefinition } from '../../config/environment/joi-helpers.js';
-import { isForbiddenProductionValue } from '../../config/environment/joi-helpers.js';
+import { SECRET_NAME_PREFIX_ENV } from '../config/secrets/secret-name-prefix.constants.js';
+import type { EnvSchemaDefinition } from '../config/environment/joi-helpers.js';
+import { isForbiddenProductionValue } from '../config/environment/joi-helpers.js';
 
 export const secretSourceEnvSchema = {
   SECRET_SOURCE: Joi.string()

@@ -2,7 +2,7 @@ import type { ConfigType } from '@nestjs/config';
 import {
   describeRuntimeEnvironmentPreparationFailure,
   prepareRuntimeEnvironment,
-} from './platform/runtime/bootstrap/prepare-runtime-environment.js';
+} from './app/bootstrap/prepare-runtime-environment.js';
 
 async function bootstrap() {
   await prepareRuntimeEnvironment(process.env);
@@ -22,7 +22,7 @@ async function bootstrap() {
     { listenToProcessSignals },
   ] = await Promise.all([
     import('@nestjs/core'),
-    import('./app.module.js'),
+    import('./app/app.module.js'),
     import('#platform/runtime/app.config.js'),
     import('#platform/http/http.config.js'),
     import('#platform/http/http-adapter.js'),

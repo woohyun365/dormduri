@@ -286,14 +286,15 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
   수 있다(아래 `restrictions`가 막는 것은 제외).
 - 다른 context의 파일은 `#<context>/<module>/….js`로 적고(예: `#matching/chat/chat.module.js`), 같은 context 안은 상대 경로로 적는다. module 이름이
   context 이름과 같으면 한 번만 적는다(`#platform/…`, `#moderation/…`). module 이름과 폴더 이름은 다를 수 있다(`#matching/home/…`은 `src/home-dashboard`).
-  이름과 폴더의 짝은 manifest의 `modules`가 정한다. app 층 파일은 `src/`의 모든 context를, test 파일은 `src/`의 context와
+  이름과 폴더의 짝은 manifest의 `modules`가 정한다. `src/platform/`처럼 한 폴더로 모은 context는 module을 그 안에 둔다(`platform/health`,
+  `platform/realtime`). 이때 파일은 가장 깊은 폴더의 module에 속하므로 manifest의 glob `platform/**`는 `platform/health/` 파일을 포함하지 않는다. app 층 파일은 `src/`의 모든 context를, test 파일은 `src/`의 context와
   `test/`의 공용 파일(`#api-test/….js`)을 이렇게 적는다.
 - `#…`를 파일로 푸는 표는 `package.json`의 `imports`다. 손으로 고치지 않고 `pnpm --dir apps/api context:specifiers`가 manifest에서 만든다. build한
   image는 `dist`를 읽고, typecheck·ESLint·Vitest·`ts-esm-loader.mjs`는 조건 `dormduri-source`로 `src`를 읽는다.
 - 거꾸로 필요한 호출은 아래 context가 port(interface)와 registry를 공개 entry에 두고, 위 context module이 구현을 등록한다. 보존 archive
   처리기가 이 모양이다: 각 owner module이 `retention/composition/retention-target-handler.registry.ts`에 등록하고 retention은 그 module을
   import하지 않는다.
-- 구현이 하나 꼭 있어야 하는 port의 registry는 `platform/composition/required-port.ts`의 `RequiredPort`를 상속한다. `app.module.ts`가 import하는
+- 구현이 하나 꼭 있어야 하는 port의 registry는 `platform/composition/required-port.ts`의 `RequiredPort`를 상속한다. `app/app.module.ts`가 import하는
   `RequiredPortsCheckModule`이 시작할 때 구현이 없는 port를 찾아 이름을 적고 시작을 멈춘다. port를 더해도 이 검사는 고치지 않는다. 예는
   `legal/ports/`(`auth`가 구현), `profiles/ports/`(`season-participants`·`matches`·`social-safety`가 구현), `public-profiles/ports/`(`social-safety/blocks`가 구현)다.
   구현 여럿을 모두 읽어야 하면 구현마다 registry를 하나씩 둔다. 그래야 빠진 하나의 이름이 시작 실패에 남는다. 예는 탈퇴 hold 원천 목록
@@ -301,8 +302,8 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
 - route의 인증 접근 선언(`@Public()`·`@RequireCapability()`·`@CurrentUser()` 등)과 actor type은 `platform/security/access/**`에 있어 모든 context가 쓴다.
   선언을 읽어 요청을 막는 guard와 session 판정은 auth에 있다.
 - module README의 import 설명이 이 절보다 넓게 읽히면 이 절과 manifest를 따른다.
-- app 층은 조립 root(manifest `compositionRoots`: `app.module.ts`, `lifecycle`, 설정 집계, runtime 준비, 복원 재적용 CLI, `src/*.spec.ts`)이고 그 위에
-  진입 파일(`entryFiles`)이 있다. 둘은 모든 context를 조립하지만 `restrictions`는 지킨다.
+- app 층은 조립 root(manifest `compositionRoots`: `src/app/`의 `app.module.ts`, `lifecycle/`, 설정 집계 `config/`, runtime 준비 `bootstrap/`, 복원 재적용
+  CLI `restore-replay/`와 여러 context를 함께 조립하는 spec)이고 그 위에 `src/` 바로 아래 진입 파일(`entryFiles`)이 있다. 둘은 모든 context를 조립하지만 `restrictions`는 지킨다.
 - 여러 context가 쓰는 공개 port는 넷이다. 회원 문맥 읽기 `members/**`, auth 접근 port(`auth/auth.module.ts`·
   `auth/access/authenticated-user.guard.ts`·`auth/application/auth-actor-context.resolver.ts`), 보존 참여 port(manifest compliance `public`의 `retention/` 줄 가운데 `catalogue`·`disposal` 밖),
   탈퇴 port `account-lifecycle/ports/**`다. 탈퇴 port에서 hold 원천 다섯과 재가입 제한 판정은 `chat`·`season-participants`·`social-safety`·`support`가

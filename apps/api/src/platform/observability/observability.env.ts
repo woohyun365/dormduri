@@ -1,5 +1,5 @@
 import Joi from 'joi';
-import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
+import { defineEnvKeys } from '../config/environment/env-key.definition.js';
 import {
   DEFAULT_LOG_HASH_SECRET,
   DEFAULT_LOG_LEVEL,
@@ -12,7 +12,7 @@ import {
   isForbiddenProductionValue,
   productionRequiredString,
   type EnvSchemaDefinition,
-} from '../../config/environment/joi-helpers.js';
+} from '../config/environment/joi-helpers.js';
 
 const requiredProductionMetricsBearerToken = Joi.string()
   .trim()

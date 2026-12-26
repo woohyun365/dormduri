@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { AppModule } from '../../../src/app.module.js';
+import { AppModule } from '../../../src/app/app.module.js';
 
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
@@ -37,7 +37,7 @@ function filesContaining(root: string, pattern: RegExp) {
 
 describe('API module product boundary', () => {
   it('keeps app root imports explicit without a common fallback module', () => {
-    const appSource = readSource(join(apiSourceRoot, 'app.module.ts'));
+    const appSource = readSource(join(apiSourceRoot, 'app/app.module.ts'));
 
     expect(AppModule).toBeDefined();
     expect(appSource).toContain(

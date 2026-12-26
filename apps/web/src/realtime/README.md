@@ -2,7 +2,7 @@
 
 `apps/web/src/realtime`은 브라우저가 사용자 API의 실시간 연결을 열고 지키는 방법을 소유합니다. 무엇을 받아 무엇을 할지는 부르는
 기능([notifications](../notifications/README.md))이 정합니다. 계약은 `@repo/shared/realtime`, server 쪽 규칙은
-[API realtime](../../../api/src/realtime/README.md), 경로 결정은 [BFF 결정 기록](../../../../docs/architecture/decisions/bff.md)입니다.
+[API realtime](../../../api/src/platform/realtime/README.md), 경로 결정은 [BFF 결정 기록](../../../../docs/architecture/decisions/bff.md)입니다.
 
 - `realtimeConnection.ts`: namespace 하나의 websocket 연결. `realtimeApi.ts`: ticket 받기와 연결 실패 신호.
 - 연결마다 새 ticket을 씁니다. ticket은 한 번만 쓰이므로 Socket.IO의 자동 재연결은 끕니다.

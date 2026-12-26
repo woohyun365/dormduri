@@ -249,9 +249,11 @@ describe('API test runner boundary', () => {
     expect(e2eConfig).toContain("include: ['test/e2e/**/*.e2e-spec.ts']");
     expect(e2eConfig).not.toContain('passWithNoTests');
     expect(stressConfig).toContain("include: ['test/stress/**/*.spec.ts']");
-    expect(runtimeBoundaryConfig).toContain("'src/config/**/*.spec.ts'");
+    expect(runtimeBoundaryConfig).toContain("'src/app/bootstrap/**/*.spec.ts'");
+    expect(runtimeBoundaryConfig).toContain("'src/app/config/**/*.spec.ts'");
+    expect(runtimeBoundaryConfig).toContain("'src/platform/config/**/*.spec.ts'");
     expect(runtimeBoundaryConfig).toContain("'src/platform/runtime/**/*.spec.ts'");
-    expect(runtimeBoundaryConfig).toContain("'src/health/**/*.spec.ts'");
+    expect(runtimeBoundaryConfig).toContain("'src/platform/health/**/*.spec.ts'");
     expect(runtimeBoundaryConfig).toContain(
       "'test/operations/platform/deployment-env-contract.spec.ts'",
     );

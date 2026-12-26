@@ -5,8 +5,8 @@ import { Client } from 'pg';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BackgroundJobLockService } from '#platform/background-jobs/background-job-lock.service.js';
-import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
-import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
+import { LifecycleSweepService } from '../../../src/app/lifecycle/lifecycle-sweep.service.js';
+import { RetentionSweepScheduler } from '../../../src/app/lifecycle/retention-sweep.scheduler.js';
 import { PrometheusRegistryService } from '#platform/observability/metrics/prometheus-registry.service.js';
 import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {

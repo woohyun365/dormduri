@@ -174,7 +174,7 @@ describe('backup and restore drill readiness boundary', () => {
       "INTERVAL '10 minutes'",
       'shell history에 남지 않는다',
       '--no-accounts',
-      'node dist/account-lifecycle/restore-replay/restore-replay.cli.js',
+      'node dist/app/restore-replay/restore-replay.cli.js',
       '--accounts /run/restore-replay/accounts.csv',
       '원래 탈퇴 시각',
       'seasonBlocked',
@@ -189,9 +189,7 @@ describe('backup and restore drill readiness boundary', () => {
       expect(section).toContain(expected);
     }
     expect(
-      existsSync(
-        join(repoRoot, 'apps/api/src/account-lifecycle/restore-replay/restore-replay.cli.ts'),
-      ),
+      existsSync(join(repoRoot, 'apps/api/src/app/restore-replay/restore-replay.cli.ts')),
     ).toBe(true);
 
     // The quarterly drill practises the one-off on the temporary restored DB.
