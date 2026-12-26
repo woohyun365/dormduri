@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
+import { Skeleton, Spot, WordsBar } from '../feedback/Skeleton';
 
 // A notice box in the shadcn Alert shape: an icon, a title line, an optional second line.
 // What to press stands outside the box, never in it (Owner 2026-12-22). The tone is in the icon and, for danger, the title's color, never in color alone: each tone has its
@@ -28,6 +29,20 @@ const look: Record<CalloutTone, { box: string; icon: LucideIcon; iconTone: strin
   },
 };
 
+const frame = 'flex items-start gap-3 rounded-control px-4 py-3 text-left text-body-sm';
+
+/** The box while what it says is read, as large as with these words. */
+export function CalloutSkeleton({ tone, title }: { tone: CalloutTone; title: string }) {
+  return (
+    <Skeleton className={`${frame} ${look[tone].box}`}>
+      <Spot className="mt-0.5 size-4" />
+      <p className="min-w-0 font-medium">
+        <WordsBar of={title} />
+      </p>
+    </Skeleton>
+  );
+}
+
 export function Callout({
   tone,
   title,
@@ -53,7 +68,7 @@ export function Callout({
       ref={focusRef}
       role={role}
       tabIndex={focusRef ? -1 : undefined}
-      className={`flex items-start gap-3 rounded-control px-4 py-3 text-left text-body-sm focus:outline-none ${box}`}
+      className={`${frame} focus:outline-none ${box}`}
     >
       <Icon aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${iconTone}`} />
       <div className="flex min-w-0 flex-col gap-1">

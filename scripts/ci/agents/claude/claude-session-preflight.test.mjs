@@ -104,6 +104,40 @@ test('raw porcelain preserves spaces, newlines and quotes and reads the worktree
     untracked.baseline.untrackedInputDigests,
   );
 });
+// A slot checkout stands on a detached HEAD (OSS-RL 3.11 goal 3): the baseline is its commit, and the branch is null.
+test('a detached HEAD is a baseline without a branch, and a plan resume still needs one (R10-3)', (t) => {
+  const { root, git } = fixture(t);
+  mkdirSync(join(root, '.plans'));
+  writeFileSync(
+    join(root, '.plans/selected.md'),
+    '# Selected\n\n- Plan ID: selected\n- Status: active\n\n## 1. Body\n\ntext\n',
+  );
+  const attached = runClaudePreflight({ root });
+  git('checkout', '-q', '--detach');
+  const output = runClaudePreflight({ root });
+  assert.deepEqual(output.diagnostics, []);
+  assert.equal(output.baseline.branch, null);
+  assert.equal(output.baseline.head, attached.baseline.head);
+  assert.equal(output.baseline.clean, true);
+  assert.deepEqual(output.snapshot, { ...attached.snapshot, branch: null });
+  for (const checkpointSnapshot of [attached.snapshot, output.snapshot]) {
+    const { continuation } = runClaudePreflight({
+      root,
+      mode: 'resume',
+      planPath: '.plans/selected.md',
+      continuation: { expectedPlanId: 'selected', checkpointSnapshot },
+    });
+    assert.equal(continuation.decision, 'needs-review');
+    assert.ok(continuation.reasons.includes('snapshot-unknown'), continuation.reasons.join());
+  }
+});
+test('a HEAD without a commit stays an invalid baseline (R10-3 control)', (t) => {
+  const { root, git } = fixture(t);
+  git('symbolic-ref', 'HEAD', 'refs/heads/unborn');
+  const output = runClaudePreflight({ root });
+  assert.ok(output.diagnostics.includes('git-baseline-invalid'), output.diagnostics.join());
+  assert.equal(output.snapshot, null);
+});
 test('fresh never scans plans; resume consumes explicit common plan reader and actual snapshot', (t) => {
   const { root } = fixture(t);
   mkdirSync(join(root, '.plans'));

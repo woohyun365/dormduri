@@ -82,7 +82,7 @@ export function NewRequestDrawer({
           id="request-reason"
           name="reason"
           label="사유(선택)"
-          hint="업무 사유만 적고 사용자 개인정보는 쓰지 마세요. 요청 전에 passkey로 다시 확인합니다."
+          hint="업무 사유만 적고 사용자 개인정보는 쓰지 마세요."
           maxLength={500}
         />
       </form>

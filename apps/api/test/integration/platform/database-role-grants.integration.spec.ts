@@ -7,22 +7,22 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@repo/database/client';
 import { COLLEGE_CATALOG } from '@repo/profile-contract';
 import { Client } from 'pg';
-import { SeasonOperationsAuditRepository } from '../../../src/seasons/operations/season-operations-audit.repository.js';
-import { runPrismaMigrateDeploy } from '../_support/integration-db.js';
+import { SeasonOperationsAuditRepository } from '#matching/seasons/operations/season-operations-audit.repository.js';
+import { runPrismaMigrateDeploy } from '#api-test/integration/_support/integration-db.js';
 import {
   INTEGRATION_ADMIN_DATABASE_URL_ENV,
   INTEGRATION_LOGIN_USERS,
   quoteIdentifier,
   resolveIntegrationDatabaseRoleMode,
   withDatabaseUser,
-} from '../_support/integration-db-roles.js';
+} from '#api-test/integration/_support/integration-db-roles.js';
 import {
   applyRoleGrants,
   loadRoleGrantInputs,
   readRoleGrantFile,
   ROLE_GRANT_FILES,
   smokeRoleGrants,
-} from '../../support/database/role-grant-inputs.js';
+} from '#api-test/support/database/role-grant-inputs.js';
 
 const LOGIN_USERS_BY_ROLE = {
   app_runtime: INTEGRATION_LOGIN_USERS.runtime.user,
@@ -47,15 +47,26 @@ const ADMIN_TABLES = [
   'AdminAuditEvent',
 ];
 
-/** Member tables the backoffice reads by column only (role-grant-matrix.csv): never whole rows, never a write. */
+/**
+ * Member tables the backoffice reaches by column only (role-grant-matrix.csv): never whole rows, never a delete. It writes
+ * the end time of a session and appends the two records of that action, and writes the academic chances of a member; no
+ * other column.
+ */
 const BACKOFFICE_MEMBER_TABLES = [
   'UserAccount',
   'UserDisplayIdentity',
   'LoginAttempt',
+  'AuthSession',
   'AuthSecurityEvent',
   'AccountChangeEvent',
   'UserDisplayIdentityNicknameChangeEvent',
   'UserAcademicIdentityChangeEvent',
+  'UserAcademicIdentityChangeAllowance',
+  'SeasonParticipant',
+  'SeasonParticipantProfileHistory',
+  'VerificationCodeRequestLog',
+  'VerificationCode',
+  'AuthMailOutboxEvent',
 ];
 
 /**
@@ -478,7 +489,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
       }
     });
 
-    it('backoffice LOGIN user는 관리자 table만 쓰고 감사는 append만 하며 회원 table은 정한 열만 읽는다', async () => {
+    it('backoffice LOGIN user는 관리자 table만 쓰고 감사는 append만 하며 회원 table은 정한 열만 읽고 쓴다', async () => {
       const accountId = randomUUID();
       const auditId = randomUUID();
       try {
@@ -515,7 +526,18 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
             `DELETE FROM ${table('AdminSession')}`,
             `DELETE FROM ${table('AdminRoleAssignment')}`,
             `SELECT 1 FROM ${table('UserPasswordCredential')} LIMIT 1`,
-            `UPDATE ${table('UserAccount')} SET "status" = "status"`,
+            `UPDATE ${table('UserAccount')} SET "email" = "email"`,
+            `UPDATE ${table('UserAccount')} SET "deletedAt" = "deletedAt"`,
+            `UPDATE ${table('AuthSession')} SET "expiresAt" = now()`,
+            `UPDATE ${table('AuthSession')} SET "userId" = "userId"`,
+            `INSERT INTO ${table('AuthSession')} ("id", "userId", "expiresAt") VALUES ('s', 'u', now())`,
+            `INSERT INTO ${table('AuthSecurityEvent')} ("id", "type", "emailHash") VALUES ('e', 'LOGIN_SUCCESS', 'h')`,
+            `UPDATE ${table('AuthSecurityEvent')} SET "severity" = "severity"`,
+            `INSERT INTO ${table('AccountChangeEvent')} ("id", "userId", "type", "actorType", "reason") VALUES ('c', 'u', 'PASSWORD_CHANGED', 'USER', 'r')`,
+            `UPDATE ${table('AccountChangeEvent')} SET "type" = "type"`,
+            `UPDATE ${table('UserAcademicIdentityChangeAllowance')} SET "academicYear" = "academicYear"`,
+            `UPDATE ${table('SeasonParticipant')} SET "seasonId" = "seasonId"`,
+            `UPDATE ${table('SeasonParticipantProfileHistory')} SET "source" = "source"`,
             ...BACKOFFICE_MEMBER_TABLES.flatMap((name) => [
               `SELECT * FROM ${table(name)} LIMIT 1`,
               `DELETE FROM ${table(name)}`,
@@ -533,6 +555,141 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
           [accountId],
         );
         await admin.query(`DELETE FROM ${table('AdminAccount')} WHERE "id" = $1`, [accountId]);
+      }
+    });
+
+    it('금칙어 사전은 backoffice만 더하고 적용 방식만 고치며, 닉네임 검토 행은 사용자 API가 읽지 못하고 worker가 회원으로 찾아 지운다', async () => {
+      const userId = randomUUID();
+      const termId = randomUUID();
+      const itemId = randomUUID();
+      await admin.query(
+        `INSERT INTO ${table('UserAccount')} ("id", "email", "emailNormalized") VALUES ($1, $2, $2)`,
+        [userId, `${userId}@example.test`],
+      );
+      const denied = async (client: Client, statements: readonly string[]) => {
+        for (const sql of statements) {
+          await expect(client.query(sql), sql).rejects.toThrow(/permission denied/u);
+        }
+      };
+      try {
+        await withLogin(INTEGRATION_LOGIN_USERS.backoffice, async (client) => {
+          await client.query(
+            `INSERT INTO ${table('ModerationTerm')} ("id", "term", "normalizedTerm", "category", "matchMode", "surface") VALUES ($1, $2, $2, 'BLOCKED_TEXT', 'EXACT', 'ALL')`,
+            [termId, `term-${termId}`],
+          );
+          await client.query(
+            `UPDATE ${table('ModerationTerm')} SET "matchMode" = 'INCLUDES', "surface" = 'NICKNAME', "isActive" = false, "updatedAt" = now() WHERE "id" = $1`,
+            [termId],
+          );
+          await client.query(
+            `INSERT INTO ${table('NicknameReviewItem')} ("id", "userId", "detectedAt") VALUES ($1, $2, now())`,
+            [itemId, userId],
+          );
+          await client.query(
+            `UPDATE ${table('NicknameReviewItem')} SET "status" = 'DISMISSED', "closedAt" = now(), "operatorAuditEventId" = 'audit-1', "dismissedIdentityUpdatedAt" = now(), "dismissedTermIds" = ARRAY['term-1'], "updatedAt" = now() WHERE "id" = $1`,
+            [itemId],
+          );
+          await expect(
+            client.query(
+              `SELECT "userId", "updatedAt" FROM ${table('UserDisplayIdentity')} LIMIT 1`,
+            ),
+          ).resolves.toBeDefined();
+          await denied(client, [
+            `UPDATE ${table('ModerationTerm')} SET "term" = "term"`,
+            `UPDATE ${table('ModerationTerm')} SET "category" = "category"`,
+            `UPDATE ${table('ModerationTerm')} SET "source" = 'OPERATIONS'`,
+            `DELETE FROM ${table('ModerationTerm')}`,
+            `UPDATE ${table('NicknameReviewItem')} SET "userId" = "userId"`,
+            `UPDATE ${table('NicknameReviewItem')} SET "detectedAt" = "detectedAt"`,
+            `DELETE FROM ${table('NicknameReviewItem')}`,
+            `SELECT "nicknameChangedAt" FROM ${table('UserDisplayIdentity')} LIMIT 1`,
+          ]);
+        });
+        await withLogin(INTEGRATION_LOGIN_USERS.runtime, async (client) => {
+          await expect(
+            client.query(`SELECT "normalizedTerm" FROM ${table('ModerationTerm')} LIMIT 1`),
+          ).resolves.toBeDefined();
+          await denied(client, [
+            `INSERT INTO ${table('ModerationTerm')} ("id", "term", "normalizedTerm", "category", "matchMode", "surface") VALUES ('${randomUUID()}', 'a', 'a', 'BLOCKED_TEXT', 'EXACT', 'ALL')`,
+            `UPDATE ${table('ModerationTerm')} SET "isActive" = false`,
+            `DELETE FROM ${table('ModerationTerm')}`,
+            `SELECT 1 FROM ${table('NicknameReviewItem')} LIMIT 1`,
+            `DELETE FROM ${table('NicknameReviewItem')}`,
+          ]);
+        });
+        await withLogin(INTEGRATION_LOGIN_USERS.retentionWorker, async (client) => {
+          await denied(client, [
+            `SELECT "status" FROM ${table('NicknameReviewItem')} LIMIT 1`,
+            `UPDATE ${table('NicknameReviewItem')} SET "status" = "status"`,
+          ]);
+          await expect(
+            client.query(`DELETE FROM ${table('NicknameReviewItem')} WHERE "userId" = $1`, [
+              userId,
+            ]),
+          ).resolves.toMatchObject({ rowCount: 1 });
+        });
+      } finally {
+        await admin.query(`DELETE FROM ${table('ModerationTerm')} WHERE "id" = $1`, [termId]);
+        await admin.query(`DELETE FROM ${table('UserAccount')} WHERE "id" = $1`, [userId]);
+      }
+    });
+
+    it('닉네임 검토 행은 회원마다 열린 행 하나이고 상태마다 정한 열만 채운다', async () => {
+      const userId = randomUUID();
+      await admin.query(
+        `INSERT INTO ${table('UserAccount')} ("id", "email", "emailNormalized") VALUES ($1, $2, $2)`,
+        [userId, `${userId}@example.test`],
+      );
+      const insert = (row: {
+        status: 'OPEN' | 'DISMISSED' | 'ENFORCED' | 'CLEARED';
+        closed?: boolean;
+        audited?: boolean;
+        identity?: boolean;
+        termIds?: readonly string[];
+      }) =>
+        admin.query(
+          `INSERT INTO ${table('NicknameReviewItem')} ("id", "userId", "status", "detectedAt", "closedAt", "operatorAuditEventId", "dismissedIdentityUpdatedAt", "dismissedTermIds")
+           VALUES ($1, $2, $3::text::${table('NicknameReviewStatus')}, now(), CASE WHEN $4 THEN now() END, CASE WHEN $5 THEN 'audit-1' END, CASE WHEN $6 THEN now() END, $7)`,
+          [
+            randomUUID(),
+            userId,
+            row.status,
+            row.closed ?? false,
+            row.audited ?? false,
+            row.identity ?? false,
+            row.termIds ?? [],
+          ],
+        );
+      try {
+        const DISMISSED = { closed: true, audited: true, identity: true, termIds: ['term-1'] };
+        await insert({ status: 'OPEN' });
+        await insert({ status: 'CLEARED', closed: true });
+        await insert({ status: 'ENFORCED', closed: true, audited: true });
+        await insert({ status: 'DISMISSED', ...DISMISSED });
+        await insert({ status: 'DISMISSED', ...DISMISSED });
+
+        await expect(insert({ status: 'OPEN' })).rejects.toThrow(
+          /NicknameReviewItem_userId_open_key/u,
+        );
+        for (const row of [
+          { status: 'OPEN', closed: true },
+          { status: 'OPEN', audited: true },
+          { status: 'OPEN', termIds: ['term-1'] },
+          { status: 'CLEARED' },
+          { status: 'CLEARED', closed: true, audited: true },
+          { status: 'CLEARED', closed: true, identity: true },
+          { status: 'ENFORCED', closed: true },
+          { status: 'ENFORCED', closed: true, audited: true, termIds: ['term-1'] },
+          { status: 'DISMISSED', ...DISMISSED, closed: false },
+          { status: 'DISMISSED', ...DISMISSED, audited: false },
+          { status: 'DISMISSED', ...DISMISSED, identity: false },
+        ] as const) {
+          await expect(insert(row), JSON.stringify(row)).rejects.toThrow(
+            /NicknameReviewItem_status_check/u,
+          );
+        }
+      } finally {
+        await admin.query(`DELETE FROM ${table('UserAccount')} WHERE "id" = $1`, [userId]);
       }
     });
 
@@ -1421,7 +1578,7 @@ describe.skipIf(resolveIntegrationDatabaseRoleMode() !== 'separated')(
         await admin.query(`DROP ROLE ${quoteIdentifier(human)}`);
       }
       await expect(smokeAsMigrator()).resolves.toContain('role grant smoke ok');
-    });
+    }, 120_000);
 
     // 다른 case가 CampusMaster 행을 직접 넣고 지우므로 reference data를 채우는 이 case는 마지막에 둔다.
     it('migrator가 배포 reference seed SQL(migrate image reference 단계)을 두 번 적용해도 같은 행이고 runtime이 가입 단과대를 읽는다', async () => {

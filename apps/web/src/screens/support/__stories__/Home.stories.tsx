@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import '@/styles/authFont';
 import { SupportHomeScreen } from '../components/SupportHomeScreen';
-import { faqs, inquiries } from './fixtures';
+import { faqs, inquiries, usualFaqs } from './fixtures';
 
 // The help center home, open without a login and changing with it (Owner OUX-Q13), with its read states.
 const meta = {
@@ -13,7 +13,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '고객센터 홈(`/support`). 로그인 없이 열리고 로그인에 맞게 바뀜. 자주 묻는 질문(분류와 펼침)이 먼저, 회원은 문의하기와 최근 문의 상태, 로그인하지 않은 사람은 FAQ 뒤 찾는 답이 없나요? 목록에서 로그인하고 문의하기와 메일로 문의하기(로그인할 수 없거나 정지된 계정). 재동의를 마치지 않은 회원은 최근 문의 대신 메일로 문의하기만 봄.',
+          '고객센터 홈(`/support`). 로그인 없이 열리고 로그인에 맞게 바뀜. 자주 묻는 질문(분류와 펼침)이 먼저, 회원은 문의하기와 최근 문의 상태, 로그인하지 않은 사람은 FAQ 뒤 찾는 답이 없나요? 목록에서 로그인하고 문의하기와 메일로 문의하기(로그인할 수 없는 사람). 재동의를 마치지 않은 회원은 최근 문의 대신 메일로 문의하기만 봄.',
       },
     },
   },
@@ -60,13 +60,18 @@ export const NoFaq: Story = {
     },
   },
 };
+export const UsualFaqs: Story = {
+  name: '질문이 지금만큼',
+  args: {
+    reads: {
+      faqs: { status: 'ready', value: usualFaqs },
+      inquiries: { status: 'ready', value: inquiries },
+    },
+  },
+};
 export const Loading: Story = {
   name: '불러오는 중',
   args: { reads: { faqs: { status: 'loading' }, inquiries: { status: 'loading' } } },
-};
-export const Slow: Story = {
-  name: '느린 연결',
-  args: { reads: { faqs: { status: 'slow' }, inquiries: { status: 'slow' } } },
 };
 export const Unavailable: Story = {
   name: '못 불러옴',

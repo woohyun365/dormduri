@@ -3,6 +3,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 
+import { importedPaths, readManifest } from '../contexts/context-graph.support.js';
+
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
 const workspaceRoot = join(apiRoot, '../..');
@@ -24,6 +26,14 @@ function productionTypeScriptFiles(root: string): string[] {
 
 function readSource(path: string) {
   return readFileSync(path, 'utf8');
+}
+
+const contextManifest = readManifest(apiRoot);
+
+function importsSafetyOrSupport(path: string, source: string) {
+  return importedPaths(contextManifest, path, source).some((target) =>
+    /^src\/(?:safety|engagement\/support)\//.test(target),
+  );
 }
 
 function relativeSourcePath(path: string) {
@@ -150,7 +160,7 @@ describe('cross-domain chat architecture boundary', () => {
   it('keeps matches production code on chat lifecycle ports instead of concrete ChatService', () => {
     expect(
       offendingFiles(
-        join(apiSourceRoot, 'matches'),
+        join(apiSourceRoot, 'matching/matches'),
         /from\s+['"].*chat\/application\/chat\.service(?:\.js)?['"]|\bChatService\b/,
       ),
     ).toEqual([]);
@@ -159,7 +169,7 @@ describe('cross-domain chat architecture boundary', () => {
   it('keeps lifecycle sweep on the chat lifecycle sweep port', () => {
     expect(
       offendingFiles(
-        join(apiSourceRoot, 'lifecycle'),
+        join(apiSourceRoot, 'app/lifecycle'),
         /from\s+['"].*chat\/application\/chat\.service(?:\.js)?['"]|\bChatService\b/,
       ),
     ).toEqual([]);
@@ -167,7 +177,7 @@ describe('cross-domain chat architecture boundary', () => {
 
   it('keeps match history materialization independent from chat persistence', () => {
     const source = readSource(
-      join(apiSourceRoot, 'matches/history/materialization/match-history-row.builder.ts'),
+      join(apiSourceRoot, 'matching/matches/history/materialization/match-history-row.builder.ts'),
     );
 
     expect(source).not.toMatch(
@@ -187,7 +197,7 @@ describe('cross-domain chat architecture boundary', () => {
 
   it('keeps season-participants off direct thread mutations and all message persistence access', () => {
     expect(
-      productionTypeScriptFiles(join(apiSourceRoot, 'season-participants'))
+      productionTypeScriptFiles(join(apiSourceRoot, 'matching/season-participants'))
         .filter((path) => chatPersistenceViolations(readSource(path)).length > 0)
         .map(relativeSourcePath)
         .sort(),
@@ -258,7 +268,7 @@ describe('cross-domain chat architecture boundary', () => {
   it('keeps notifications production code on generic realtime ports instead of chat realtime concrete classes', () => {
     expect(
       offendingFiles(
-        join(apiSourceRoot, 'notifications'),
+        join(apiSourceRoot, 'engagement/notifications'),
         /from\s+['"].*(?:chat\/realtime|config\/chat-realtime\.config)|\bChatRealtimeMetricsService\b/,
       ),
     ).toEqual([]);
@@ -268,14 +278,14 @@ describe('cross-domain chat architecture boundary', () => {
     // Static, side effect and dynamic imports.
     const chatImport = /(?:from|import)\s*\(?\s*['"](?:[^'"]*\/)?chat\/|@repo\/shared\/chat/;
 
-    expect(offendingFiles(join(apiSourceRoot, 'notifications'), chatImport)).toEqual([]);
+    expect(offendingFiles(join(apiSourceRoot, 'engagement/notifications'), chatImport)).toEqual([]);
     expect(
       offendingFiles(join(workspaceRoot, 'packages/notifications/contract/src'), chatImport),
     ).toEqual([]);
     // Chat writes a notification through the writer port and hosts none of its delivery.
     expect(
       offendingFiles(
-        join(apiSourceRoot, 'chat'),
+        join(apiSourceRoot, 'matching/chat'),
         /(?:from|import)\s*\(?\s*['"].*notifications\/(?:composition|outbox|realtime|config)\/|notification-realtime-publisher|NOTIFICATION_REALTIME_PUBLISHER/,
       ),
     ).toEqual([]);
@@ -285,7 +295,7 @@ describe('cross-domain chat architecture boundary', () => {
   });
 
   it('keeps ChatModule public exports on narrow ports instead of concrete facade/metrics classes', () => {
-    const source = readSource(join(apiSourceRoot, 'chat/composition/chat.exports.ts'));
+    const source = readSource(join(apiSourceRoot, 'matching/chat/composition/chat.exports.ts'));
 
     expect(source).toContain('CHAT_MATCH_THREAD_LIFECYCLE_PORT');
     expect(source).toContain('CHAT_LIFECYCLE_SWEEP_PORT');
@@ -294,8 +304,10 @@ describe('cross-domain chat architecture boundary', () => {
   });
 
   it('exports the realtime dispatch metrics port from the platform module, not ChatModule', () => {
-    const chatExports = readSource(join(apiSourceRoot, 'chat/composition/chat.exports.ts'));
-    const realtimeModule = readSource(join(apiSourceRoot, 'realtime/realtime.module.ts'));
+    const chatExports = readSource(
+      join(apiSourceRoot, 'matching/chat/composition/chat.exports.ts'),
+    );
+    const realtimeModule = readSource(join(apiSourceRoot, 'platform/realtime/realtime.module.ts'));
 
     expect(chatExports).not.toContain('REALTIME_DISPATCH_METRICS_PORT');
     expect(realtimeModule).toMatch(/exports:\s*\[[^\]]*\bREALTIME_DISPATCH_METRICS_PORT\b/);
@@ -303,25 +315,36 @@ describe('cross-domain chat architecture boundary', () => {
 
   it('keeps future social-safety integration on chat ports instead of chat persistence or concrete services', () => {
     expect(
-      existsSync(join(apiSourceRoot, 'chat/application/ports/chat-block-side-effect.port.ts')),
+      existsSync(
+        join(apiSourceRoot, 'matching/chat/application/ports/chat-block-side-effect.port.ts'),
+      ),
     ).toBe(true);
     expect(
-      offendingFiles(
-        join(apiSourceRoot, 'social-safety'),
-        /from\s+['"].*chat\/application\/chat\.service(?:\.js)?['"]|\bChatService\b|conversationThread\.(?:create|update|updateMany|delete|deleteMany|upsert)|conversationMessage\./,
+      ['safety', 'matching/bookmarks'].flatMap((module) =>
+        offendingFiles(
+          join(apiSourceRoot, module),
+          /from\s+['"].*chat\/application\/chat\.service(?:\.js)?['"]|\bChatService\b|conversationThread\.(?:create|update|updateMany|delete|deleteMany|upsert)|conversationMessage\./,
+        ),
       ),
     ).toEqual([]);
     expect(
-      // A path segment named social-safety or support (not a `test-support/` folder of another module).
-      offendingFiles(
-        join(apiSourceRoot, 'chat'),
-        /from\s+['"](?:[^'"]*\/)?(?:social-safety|support)\//,
-      ),
+      productionTypeScriptFiles(join(apiSourceRoot, 'matching/chat'))
+        .map(relativeSourcePath)
+        .filter((path) => importsSafetyOrSupport(path, readSource(join(apiRoot, path)))),
     ).toEqual([]);
   });
 
+  it.each([
+    ["import { SocialSafetyModule } from '#safety/social-safety.module.js';", true],
+    ["import { SocialSafetyModule } from '../../safety/social-safety.module.js';", true],
+    ["import { SupportModule } from '#engagement/support/support.module.js';", true],
+    ["import { PrismaModule } from '#platform/database/prisma.module.js';", false],
+  ])('sees a chat import of social-safety or support in either form: %s', (source, found) => {
+    expect(importsSafetyOrSupport('src/matching/chat/chat.module.ts', source)).toBe(found);
+  });
+
   it('keeps ChatService as a facade instead of direct chat table mutation/outbox owner', () => {
-    const source = readSource(join(apiSourceRoot, 'chat/application/chat.service.ts'));
+    const source = readSource(join(apiSourceRoot, 'matching/chat/application/chat.service.ts'));
 
     expect(source).not.toMatch(
       /conversation(?:Thread|Message)\.(?:create|update|updateMany|delete|deleteMany|upsert)|ChatRealtimeOutboxService|append(?:Message|Thread)[A-Z]/,
@@ -332,7 +355,7 @@ describe('cross-domain chat architecture boundary', () => {
 
   it('keeps the extracted send permission helper pure', () => {
     const source = readSource(
-      join(apiSourceRoot, 'chat/policies/chat-thread-permission.policy.ts'),
+      join(apiSourceRoot, 'matching/chat/policies/chat-thread-permission.policy.ts'),
     );
 
     expect(source).not.toMatch(

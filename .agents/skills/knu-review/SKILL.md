@@ -26,8 +26,8 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
    `--criteria documents,agent-workflow-tooling`처럼 id를 더해 override하고, PR `## Lifecycle` 초안 파일이 있으면
    `--lifecycle-draft <경로>`를 더합니다. Runner를 돌린 회차는 `--runner-evidence <runner 기록 JSON>`을 더해 그 기록의 증거 요약을
    `<출력 디렉터리>/evidence-summary.json`에 씁니다(Claude 증거 요약과 같은 형식. 읽을 수 없거나 record가 없거나 `gaps[]` 행의 이유가
-   비면 `runner-evidence-invalid`로 등록하지 않음). Stdout은 `review-run ok …` 또는 `review-run failed …` 한 줄이고 결과는
-   `<출력 디렉터리>/review-run.json`(`sessionId`·`taskName`·`reviewId`·등록 `digest`·`spawnArguments`·`criteria`·`contextInputs`, 증거
+   비거나 `targets` 모양이 틀리면 `runner-evidence-invalid`로 등록하지 않음). Stdout은 `review-run ok …` 또는
+   `review-run failed …` 한 줄이고 결과는 `<출력 디렉터리>/review-run.json`(`sessionId`·`taskName`·`reviewId`·등록 `digest`·`spawnArguments`·`criteria`·`contextInputs`, 증거
    요약을 쓴 회차는 `evidenceSummary`의 `path`·`digest`)과 `<출력 디렉터리>/spawn-arguments.json`(spawn 도구 입력 다섯 key)입니다. 기준
    선택, 입력 추출, 등록 가운데 하나라도 거부되면 exit 1이고 등록하지 않으며
    `review-run.json`의 `error`에 사유가 남습니다. 출력 디렉터리가 저장소 안이면 Git이 ignore하는 경로여야 하고, 아니면
@@ -70,7 +70,8 @@ Reviewer에게 기대 결론을 주지 않습니다. QA packet의 요청·accept
    그대로). 이 검사는 막지 않고 경고마다 발동 기록 한 줄을 남깁니다
    ([사전 판단 문구 경고](../../../docs/development/agent-workflows/review-criteria/README.md#사전-판단-문구-경고)).
 4. Reviewer 완료 뒤 `$knu-settle`로 reviewer를 수락합니다. 리뷰 대상 lane은 결과를 반영한 뒤 수락합니다. 결과의 `dispatchId`는 그 회차의 `reviewId`입니다. Parent가 finding을
-   재현하거나 기각 근거를 남기며, 구현자 자신의 PASS는 독립 리뷰가 아닙니다.
+   재현하거나 [QA Gate](../../../docs/development/agent-workflows/qa.md#gate)대로 근거를 남기고 기각하며, 구현자 자신의 PASS는
+   독립 리뷰가 아닙니다.
 
 ## Dispatch 전 단계
 
@@ -80,8 +81,16 @@ outputPaths}]}`와 선택 `gaps[]`, 출력 디렉터리)에 남깁니다. 도구
 Claude knu-review의 같은 절과 같습니다.
 
 - Subject 경로: `--paths`에 바뀐 파일과 함께 그 소비자·실행 경로(호출부, 그 동작을 실행하는 test·CLI 진입)를 넣습니다.
-  Acceptance가 근거로 가리키는 절(PR 본문의 절 등)은 `--paths`나 `--lifecycle-draft`로 읽기 범위에 둡니다.
-- Runner 환경: runner·재현 로그 script는 `bash`로 실행합니다(명령 shell이 zsh면 파이프 앞 명령의 exit `${PIPESTATUS[0]}`가
+  Acceptance가 근거로 가리키는 절(PR 본문의 절 등)은 `--paths`나 `--lifecycle-draft`로 읽기 범위에 둡니다. Run plan이 local과 CI로
+  나누는 suite는 acceptance에 `pnpm test:repo-policy` 같은 전체 명령 이름 대신 "run plan의 local 목록 통과와 공백 행 기록"으로
+  적습니다(전체 명령 이름으로 적으면 나눠 돌린 회차가 `notRun`으로 FAIL이 됨).
+- Runner 환경: 회차 runner는
+  `node scripts/htyc.mjs common:review-runner --spec <JSON> --header "<logHeader>" --out <회차 새 디렉터리>`로 돌립니다. Spec의 step마다 새
+  log(header, node version, 출력, 명령 자신의 `exit=`)와 runner evidence JSON(record와 `gaps[]`)을 쓰고 끝에 `runner-log-check`까지
+  돌립니다. 결과 조각을 뽑지 못한 step이 있으면 evidence를 쓰지 않고 exit 1입니다. Step 종류(RED, 시간 상한, coverage, 읽기 trace,
+  잠금, run plan, base 이동 기록)와 spec 형식은 [`review-runner`](../../../scripts/agents/common/review-runner.mjs) 상단 주석이
+  소유합니다(앞 회차 record 이어 쓰기 step은 Codex에서 쓰지 않음). Step이 부르는 재현 로그 script는
+  `bash`로 실행합니다(명령 shell이 zsh면 파이프 앞 명령의 exit `${PIPESTATUS[0]}`가
   비어 있습니다). Codex는 helper가 logHeader를 주지 않으므로 runner가 로그 첫 줄 header(`<문구> sha256:<64 hex>`)를 정합니다.
   Digest는 그 회차 HEAD와 변경 파일(새 파일 포함) 내용으로 계산하고, 모든 log·`--header`·QA packet snapshot에 같은 값을 씁니다.
   Header 다음 줄에 `node --version` 출력을 남깁니다. 오래 도는 단계에는 시간 상한을 두고, 회차 log는 회차마다 새 경로에 써서
@@ -90,10 +99,13 @@ Claude knu-review의 같은 절과 같습니다.
   `perl -e 'alarm shift; exec @ARGV or die "exec: $!\n"' N <명령>`으로 둡니다. `exec`는 shell 함수를 실행하지 못하고, `or die`가 없으면
   명령이 돌지 않은 채 exit 0이 됩니다. 함수로 만든 단계는 script 파일로 옮겨 `bash <파일>`로 넘깁니다. 독립 clone에 원본 `node_modules`를 symlink하지 않습니다. 그 clone에서 pnpm
   script를 돌리면 pnpm의 실행 전 의존성 확인이 install을 돌려 원본 `node_modules/.pnpm-workspace-state-v1.json`을 clone 경로로
-  덮어쓰고 `npm_config_verify_deps_before_run=false`로도 막히지 않습니다. 덮였으면 원본에서
-  `pnpm install --frozen-lockfile --offline`으로 되돌립니다. 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에
-  build하지 않습니다(그 server가 읽는 산출물이 덮임). 같은 checkout에서 server와 build를 함께 돌리면 build 산출물을 scratch
-  경로로 복사해 그 사본으로 server를 띄웁니다.
+  덮어씁니다. `npm_config_verify_deps_before_run=false`로는 막히지 않고 `pnpm_config_verify_deps_before_run=false`여야 막힙니다
+  (`mutation-harness`와 `prototype-probe`는 `--link-node-modules`일 때 이 값을 줌). 덮였으면 원본에서
+  `pnpm install --frozen-lockfile --offline`으로 되돌립니다(받아 둔 적 없는 새 package가 lockfile에 있으면 실패하니 `--offline`을
+  뺌). 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에 build하지 않습니다(그 server가 읽는 산출물이 덮임).
+  Runner가 도는 동안 같은 checkout에서 library `dist`를 다시 만드는 명령(안에서 `pnpm shared:build`를 부르는 `pnpm typecheck`,
+  `pnpm infra:check:static` 등)을 따로 돌리지 않습니다(그 `dist`를 읽는 test가 import 오류로 실패함). 같은 checkout에서 server와
+  build를 함께 돌리면 build 산출물을 scratch 경로로 복사해 그 사본으로 server를 띄웁니다.
   `sort`·`uniq -c` 집계는 `LC_ALL=C`로 돌리고, `rg`에는 늘 검색 경로를 주며(경로가 없으면 stdin을 기다림) `--glob` 같은 option은
   `--` 앞에 둡니다.
   Runner의 선택기 대상 suite 몫(이 저장소는
@@ -105,21 +117,31 @@ Claude knu-review의 같은 절과 같습니다.
   저장소의 test를 모두 찾음), plan의 `gaps`를 runner evidence
   최상위 `gaps[]`에 그대로 옮깁니다(그 runner 기록 JSON을 `review-run --runner-evidence`로 줌. `runner-log-check`는 run plan
   파일을 `outputPaths`에 둔 record를 보고 `check`·`reason`·`receiver`가 같은 evidence 행이 없는 plan 행을 `run-plan-gap-missing`으로
-  거부합니다). 받는 곳이 `post-run`인 행의 test는
-  리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지
+  거부합니다). Runner가 뺀 검사는 같은 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`post-merge`·`none`.
+  `post-merge`는 merge 뒤에만 관측되는 확인이고 merge한 writer가 함)로 적습니다. 직접 적는 `ci` 행에는 그 검사를 돌리는 CI target
+  이름을 `"targets": ["<project>:<target>"]`로 더합니다. `review-runner`가 spec의 `base` step ref로 이 변경의 CI 목록을 만들어
+  대조하고, CI 계획에 없는 검사는 `post-merge`나 `none`으로 적습니다([Runner 기록](../../../docs/development/agent-workflows/review-criteria/README.md#runner-기록)).
+  받는 곳이 `post-run`인 행의 test는 리뷰 중 background로 돌려 merge 전에 결과를 확인합니다. 두 lane이 모두 꺼진 PR은 대상 suite를 돌지 않고 run plan도 쓰지
   않습니다. 그 밖의 runner 몫(preflight 표의 다른 lane 명령, 대상 밖 targeted test, RED·회귀 전후·mutation·같은 유형 검색·문서
   결정적 검사)은 매 회차 돌고 local 상한에 들지 않습니다. Run plan은 `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교
   base와 같음. run plan `base`·`requestedBase`·`changedPaths`) 그 commit의 index
   (`.artifacts/tools/evidence-selector/index/<sha>.json`)로 고르고, index가 없거나 base와 다르면 `mode: full`(대상 전체, 상한·공백
   행 없음)입니다. 그 index는 1회차 runner 전에 `node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`로 그 commit의
-  `dev` push CI run artifact를 받고, 받지 못하면 그 회차는 `mode: full`입니다(`index` 하위 명령은 남지만 plan은 CI가 만든 index만
-  읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로 받습니다.
-  `plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일
-  (`<out-dir>/run-plan.closed.txt`)을 둡니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
+  `dev` push CI run artifact를 받고(`run-in-progress`면 그 run이 끝난 뒤 다시), 받지 못하면 그 회차는 `mode: full`입니다
+  (`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로 받습니다.
+  `plan` 실행은 runner record로 남기고(`review-runner` step의 `runPlan`이 `gaps`도 옮김) 그 `outputPaths`에는 plan이 쓴
+  파일 가운데 run plan 파일만 둡니다(목록 파일은 첫 줄이 header가 아니어서 `header-mismatch`). 닫힌 미영향 목록은 run plan의
+  `closedUnaffected`를 근거로 삼습니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
   test, run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다. 상위 집합 suite와 그
   부분 집합을 함께 돌지 않고(인자 없는 `pnpm test:repo-policy`는 `--suite repo-policy`·`--suite agent-workflow`를 모두 포함),
   포맷·lint는 CI와 같은 바뀐 경로 범위로 돌리며(basis 대비 바뀐 경로만. 저장소 전체 `prettier . -c`는 쓰지 않음), 무거운 suite끼리
-  병렬로 돌리지 않습니다.
+  병렬로 돌리지 않습니다. Checkout을 여러 세션이 함께 쓰는 운영이면 runner 뒤 등록 앞에
+  `node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`로 같은 checkout의
+  `writer-active` 줄이 없고 HEAD·branch·status가 90초 동안 그대로인지 봅니다. Exit 1이면 등록하지 않고 출력의 이유부터 풉니다.
+  `checkout-name-unread` 줄은 마지막 칸을 checkout으로 읽지 못해 `main`으로 셌다는 알림이니(이유가 함께 나옴) 그 줄이 같은 checkout을
+  뜻하는지 봅니다.
+  Reviewer를 부를 때 `node scripts/htyc.mjs common:review-watch --out <새 파일> --seconds <상한> <읽기 범위 파일...>`을 background로
+  함께 시작하면 리뷰 중 바뀐 파일을 바로 알립니다(`--until <파일>`이 생기면 끝나고, 바뀐 것이 있으면 exit 1).
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지
   않습니다.
 
@@ -147,14 +169,21 @@ Claude knu-review의 같은 절과 같습니다.
    대조합니다. 입력은 `node --test` spec reporter, Vitest 기본 reporter(TTY·pipe로 받은 non-TTY tree, `Unhandled Errors` 절
    포함)나 Playwright list reporter의 자르지 않은 출력입니다. `no-failure-blocks`이거나
    block이 `'test failed'`뿐이면 module 수준 오류가 block 밖에 찍힌 것이므로 `--test-isolation=none`으로 다시 실행합니다.
+   대조는 첫 RED를 본 그때 하고 실패한 줄이 의도한 단언인지 봅니다(준비 단계의 다른 실패는 RED가 아님). 구현 전 code로 되돌려
+   RED를 볼 때는 저장소 root에서 code만 되돌리고 새 test와 test가 읽는 기록 파일은 그대로 둡니다. 끝나면 `git status`로 옛 판이
+   남지 않았는지 확인합니다(구현을 commit하기 전이면 옛 판이 남아도 `git status`에 나오지 않을 수 있으니 되돌리기 전에 둔 사본과
+   견줌).
 4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `node scripts/htyc.mjs common:citation-check <md file...>`을
    실행합니다.
 5. 계획 리뷰 등급: 계획 리뷰면 등급을 선언하고
    `node scripts/htyc.mjs common:plan-shape-check --revision <before.md> <after.md> --declared <P0|P1|P2|P3>`을 실행합니다(P0는
    리뷰 없음, P1은 reviewer 없음.
-   [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)). P2·P3면
+   [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)). 파일마다 등급이 다르면
+   등급마다 나눠 실행합니다. P2·P3면
    `node scripts/htyc.mjs common:plan-reference-check <plan md...>`도 그 절 3번의 기준 대비 판정(기준과 promote view에 함께
-   돌려 기준에 없던 위반이 0)으로 실행합니다.
+   돌려 기준에 없던 위반이 0)으로 실행합니다. 이 두 검사와 4단계 인용 검사의 출력은 파일로 남겨 `--paths`와 QA packet의 읽기
+   범위에 넣습니다(무엇을 검사했는지 reviewer가 보게 함). 파일·디렉터리를 지우거나 옮기는 계획은
+   [원형 실행](../../../docs/development/agent-workflows/plan-authoring/core.md#structural-change-impact-inventory) 결과를 근거로 함께 둡니다.
 6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `node scripts/htyc.mjs common:mutation-harness --spec <JSON>`을
    실행합니다(spec은 계획 증거 위치의 리뷰 디렉터리). 판정 분기의 test 보호를 주장하는 변경은 저장소 밖 독립 clone에서 바뀐 판정
    module의 연산자 mutation sweep(비교·논리 연산자, 경계값, 조건 반전)을 돌려 survivor 목록을 runner 기록에 두고, survivor를 동등으로
@@ -162,7 +191,9 @@ Claude knu-review의 같은 절과 같습니다.
 7. Runner 기록 검사: 1단계 등록 전에 `node scripts/htyc.mjs common:runner-log-check --evidence <JSON> --header "<logHeader>"`를
    runner 기록 JSON과 위 header로 실행하고 exit 0이 아니면 등록하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다.
    이 실행은 같은 기록의 record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다.
-   경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`)는 exit를 바꾸지 않으니 양성 대조를 더하거나
-   검색을 고쳐 다시 돌리고, 그럴 수 없으면 그 이유를 그 record의 log에 적습니다.
+   최상위 `gaps[]` 행의 받는 곳이 목록 밖이면 `gap-receiver-unknown`입니다. `ci` 행에 `targets`가 없으면 `ci-targets-missing`, 기록에 CI
+   목록이 없으면 `ci-list-missing`, 목록에 없는 이름이면 `ci-target-unknown`입니다.
+   경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`·exit 0인 record의 log에 도구 실패 줄이 있는
+   `failure-line-with-exit-0`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색·실패한 명령을 고쳐 다시 돌리고, 그럴 수 없으면 그 이유를 그 record의 log에 적습니다.
    Codex는 이어 쓰지 않습니다. 이 실행에는 carry basis가 없으므로 앞 회차 log를 이어 쓴 record(Claude `review-run` 필드
    `carriedFrom`)는 `carry-basis-missing`으로 실패합니다.

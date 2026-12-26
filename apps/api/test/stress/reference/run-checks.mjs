@@ -1,8 +1,10 @@
 // 단계를 시작하기 전의 확인과 k6에 줄 값. 모두 값만 받아 답하고, 읽고 부르는 일은 run-stage.mjs가 한다.
 import { evaluateStressTarget } from '../safety/stress-target.guard.ts';
-import { burstNeeded, usesAccounts } from './stages.js';
+import { ACCOUNT_POOL_SIZE, burstNeeded, memberAccount, paceOf, usesAccounts } from './stages.js';
 
+/** 전체를 켠 때와 참조 host를 만든 때부터 이 시간 안에 끝나지 않을 단계는 시작하지 않는다. */
 export const MAX_STACK_HOURS = 11;
+const MAX_HOST_HOURS = 31;
 /** 단계 앞뒤로 표본을 켜고 메일이 다 나가기를 기다리는 몫(분). */
 const AROUND_MINUTES = 2;
 const MINUTE_MS = 60_000;
@@ -78,13 +80,17 @@ export function alignedStart(now, { warmupMinutes, alignMinutes }) {
   return Math.ceil((now + warmup) / step) * step - warmup;
 }
 
-export function startProblems({ stage, now, createdAt, burstPercent }) {
+export function startProblems({ stage, now, createdAt, hostCreatedAt = createdAt, burstPercent }) {
   const end = alignedStart(now, stage) + (stage.minutes + AROUND_MINUTES) * MINUTE_MS;
   const needed = burstNeeded(stage);
   return [
     [
       createdAt <= now && end <= createdAt + MAX_STACK_HOURS * 60 * MINUTE_MS,
-      `the stage would not end within ${MAX_STACK_HOURS} hours of the stack`,
+      `the stage would not end within ${MAX_STACK_HOURS} hours of turning on the whole stack`,
+    ],
+    [
+      end <= hostCreatedAt + MAX_HOST_HOURS * 60 * MINUTE_MS,
+      `the stage would not end within ${MAX_HOST_HOURS} hours of making the reference host`,
     ],
     [
       burstPercent > needed,
@@ -101,6 +107,35 @@ export function accountProblems({ stage, accountSerial, attempt }) {
   if (attempt > (stage.runsPerAccounts ?? Infinity))
     return [`these accounts allow ${stage.runsPerAccounts} runs, run the accounts stage again`];
   return [];
+}
+
+/** 운영의 무중단 배포가 API를 하나 더 띄우는 하한(infra/user-host/api/ssm/rollout.sh). */
+const TWO_API_MEMORY_KIB = 786_432;
+export const memoryProblems = (availableKiB) =>
+  availableKiB >= TWO_API_MEMORY_KIB
+    ? []
+    : [
+        `memory left ${Number.isFinite(availableKiB) ? `${availableKiB} KiB` : 'not read'}, two APIs need ${TWO_API_MEMORY_KIB} KiB`,
+      ];
+
+/** 단계보다 먼저 시작해 뒤에 멈추는 몫(초). 멈추지 못해도 이만큼 지나면 스스로 끝난다. */
+const NOTIFICATION_MARGIN_SECONDS = 120;
+/** start-notifications에 줄 인자: 계정을 만든 번호, 회원마다의 간격(초), 길이(초), 회원의 계정 번호. */
+export function notificationArguments({ stage, accountSerial }) {
+  const accounts = Array.from(
+    { length: stage.members },
+    (_, index) => memberAccount(index) % (stage.accounts || ACCOUNT_POOL_SIZE),
+  );
+  const seconds = (stage.minutes + (stage.alignMinutes ?? 0)) * 60 + NOTIFICATION_MARGIN_SECONDS;
+  return [accountSerial, paceOf(stage).notificationSeconds, seconds, accounts.join(',')];
+}
+
+/** 참조 host의 시계가 부하 host보다 앞선 시간(ms). 도착 지연은 이만큼 짧게 보인다. */
+export function clockOffset(answers) {
+  const [best] = answers.toSorted(
+    (left, right) => left.answeredAt - left.sentAt - (right.answeredAt - right.sentAt),
+  );
+  return best ? Math.round(best.remote - (best.sentAt + best.answeredAt) / 2) : null;
 }
 
 /** 가짜 메일 서버가 받은 수와 API가 보냈다고 센 수의 차이가 다르면 메일이 다른 곳으로 갔을 수 있다. */
@@ -124,6 +159,10 @@ export function redact(text, secrets = []) {
   const known = secrets.reduce((shown, secret) => shown.replaceAll(secret, '<secret>'), text);
   return HIDDEN.reduce((shown, [pattern, label]) => shown.replace(pattern, label), known);
 }
+
+/** 실패를 기록과 결과 줄 하나에 적을 글. 명령의 오류에는 그 명령의 출력이 여러 줄로 붙는다. */
+export const problemText = (error, secrets = []) =>
+  redact(String(error.message), secrets).replace(/\s+/gu, ' ').trim();
 
 /**
  * 앞 실행의 결과 디렉터리(이름은 '<번호>-<단계>')에서 이번 번호, 계정을 만든 번호, 그 계정으로 같은 단계를 몇 번째 돌리는지를 정한다.
@@ -195,6 +234,7 @@ export function k6Command({
       LOAD_TEST_ATTEMPT: String(attempt),
       LOAD_TEST_PROFILE: stage.profile ?? '',
       LOAD_TEST_USERS: String(stage.users),
+      LOAD_TEST_MEMBERS: String(stage.members ?? 0),
       LOAD_TEST_SECONDS: String(stage.minutes * 60),
       LOAD_TEST_JOURNEY_USERS: String(stage.journeyUsers ?? 0),
       LOAD_TEST_ADDRESS_INDEX: String(stage.addressIndex ?? ''),

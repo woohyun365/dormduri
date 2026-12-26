@@ -44,12 +44,14 @@ describe('member pages', () => {
     const card = await screen.findByRole('link', { name: /곰두리/ });
     expect(card).toHaveAttribute('href', '/me/profile');
     expect(card).toHaveTextContent('춘천 · IT대');
-    const rows = within(screen.getByRole('region')).getAllByRole('link');
-    expect(rows.map((row) => row.getAttribute('href'))).toEqual([
-      '/notifications',
-      '/notices',
-      '/support',
-      '/support/inquiries/new?category=PRIVACY_REQUEST',
+    const sections = screen.getAllByRole('region').map((section) =>
+      within(section)
+        .getAllByRole('link')
+        .map((row) => row.getAttribute('href')),
+    );
+    expect(sections).toEqual([
+      ['/notifications', '/notices', '/support', '/support/inquiries/new?category=PRIVACY_REQUEST'],
+      ['/account/records', '/account/blocks'],
     ]);
   });
 

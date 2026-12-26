@@ -1,12 +1,12 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ALL_ENV_KEYS } from '../../../src/config/environment/env-key.registry.js';
-import { envValidationSchema } from '../../../src/config/environment/env.validation.js';
+import { ALL_ENV_KEYS } from '../../../src/app/config/environment/env-key.registry.js';
+import { envValidationSchema } from '../../../src/app/config/environment/env.validation.js';
 
 const apiRoot = process.cwd();
 const sourceRoot = join(apiRoot, 'src');
-const configRoot = join(sourceRoot, 'config');
+const configRoots = [join(sourceRoot, 'app/config'), join(sourceRoot, 'platform/config')];
 
 const envKeyInventory = [
   'NODE_ENV',
@@ -142,118 +142,124 @@ const configFactoryBaseline = {
     owner: 'platform/runtime',
     path: 'src/platform/runtime/app.config.ts',
     consumers: [
-      'src/config/composition/api-config.registry.ts',
+      'src/app/config/composition/api-config.registry.ts',
       'src/platform/observability/observability.config.ts',
       'src/platform/runtime/app.env.ts',
-      'src/platform/runtime/bootstrap/prepare-runtime-environment.ts',
+      'src/app/bootstrap/prepare-runtime-environment.ts',
     ],
   },
   'auth-operations.config': {
-    owner: 'auth/operations',
-    path: 'src/auth/operations/config/auth-operations.config.ts',
+    owner: 'user/auth/operations',
+    path: 'src/user/auth/operations/config/auth-operations.config.ts',
     consumers: [
-      'src/auth/operations/cleanup/auth-retention-disposal.tasks.ts',
-      'src/auth/operations/config/auth-operations.env.ts',
-      'src/config/composition/api-config.registry.ts',
+      'src/user/auth/operations/cleanup/auth-retention-disposal.tasks.ts',
+      'src/user/auth/operations/config/auth-operations.env.ts',
+      'src/app/config/composition/api-config.registry.ts',
     ],
   },
   'auth.config': {
-    owner: 'auth',
-    path: 'src/auth/config/auth.config.ts',
+    owner: 'user/auth',
+    path: 'src/user/auth/config/auth.config.ts',
     consumers: [
-      'src/auth/application/auth-address-record-eraser.service.ts',
-      'src/auth/auth.module.ts',
-      'src/auth/config/auth.env.ts',
-      'src/auth/credentials/change-password-admission.service.ts',
-      'src/auth/credentials/password-hashing/password-hash-admission.service.ts',
-      'src/auth/login-attempts/network-throttle/auth-throttle.options.ts',
-      'src/auth/mail/auth-mail-dispatcher.service.ts',
-      'src/auth/mail/auth-mail-envelope-reader.service.ts',
-      'src/auth/mail/auth-mail-envelope-writer.service.ts',
-      'src/auth/security-events/auth-security-event.service.ts',
-      'src/auth/sessions/renew-session.command.ts',
-      'src/auth/verification/auth-verification.service.ts',
-      'src/config/composition/api-config.registry.ts',
+      'src/user/auth/application/auth-address-record-eraser.service.ts',
+      'src/user/auth/auth.module.ts',
+      'src/user/auth/config/auth.env.ts',
+      'src/user/auth/credentials/change-password-admission.service.ts',
+      'src/user/auth/credentials/password-hashing/password-hash-admission.service.ts',
+      'src/user/auth/login-attempts/network-throttle/auth-throttle.options.ts',
+      'src/user/auth/mail/auth-mail-dispatcher.service.ts',
+      'src/user/auth/mail/auth-mail-envelope-reader.service.ts',
+      'src/user/auth/mail/auth-mail-envelope-writer.service.ts',
+      'src/user/auth/security-events/auth-security-event.service.ts',
+      'src/user/auth/sessions/renew-session.command.ts',
+      'src/user/auth/verification/auth-verification.service.ts',
+      'src/app/config/composition/api-config.registry.ts',
     ],
   },
   'chat-realtime.config': {
-    owner: 'chat/realtime',
-    path: 'src/chat/realtime/chat-realtime.config.ts',
+    owner: 'matching/chat/realtime',
+    path: 'src/matching/chat/realtime/chat-realtime.config.ts',
     consumers: [
-      'src/chat/composition/chat.providers.ts',
-      'src/chat/realtime/chat-realtime-rate-limiter.service.ts',
-      'src/chat/realtime/chat-realtime.env.ts',
-      'src/config/composition/api-config.registry.ts',
+      'src/matching/chat/composition/chat.providers.ts',
+      'src/matching/chat/realtime/chat-realtime-rate-limiter.service.ts',
+      'src/matching/chat/realtime/chat-realtime.env.ts',
+      'src/app/config/composition/api-config.registry.ts',
     ],
   },
   'database.config': {
     owner: 'platform/database',
     path: 'src/platform/database/database.config.ts',
     consumers: [
-      'src/config/composition/api-config.registry.ts',
+      'src/platform/background-jobs/background-job-lock.service.ts',
+      'src/app/config/composition/api-config.registry.ts',
       'src/platform/database/database.env.ts',
       'src/platform/database/prisma.service.ts',
-      'src/realtime/listen/realtime-listen-channel-names.ts',
-      'src/realtime/listen/realtime-listen-connection.service.ts',
+      'src/platform/realtime/listen/realtime-listen-channel-names.ts',
+      'src/platform/realtime/listen/realtime-listen-connection.service.ts',
     ],
   },
   'email.config': {
-    owner: 'auth/adapters/email',
-    path: 'src/auth/adapters/email/email.config.ts',
+    owner: 'platform/mail',
+    path: 'src/platform/mail/email.config.ts',
     consumers: [
-      'src/auth/adapters/email/email-sender.provider.ts',
-      'src/auth/adapters/email/email.env.ts',
-      'src/auth/adapters/email/ses-email-sender.service.ts',
-      'src/auth/adapters/email/ses-preflight.ts',
-      'src/auth/composition/auth.providers.ts',
-      'src/config/composition/api-config.registry.ts',
+      'src/user/auth/adapters/email/email-sender.provider.ts',
+      'src/user/auth/adapters/email/ses-email-sender.service.ts',
+      'src/user/auth/composition/auth.providers.ts',
+      'src/app/config/composition/api-config.registry.ts',
+      'src/engagement/notifications/composition/notifications.providers.ts',
+      'src/engagement/notifications/mail/notification-mail-sender.ts',
+      'src/platform/mail/email.env.ts',
+      'src/platform/mail/mail-provider.ts',
+      'src/platform/mail/ses-mail-transport.ts',
+      'src/platform/mail/ses-preflight.ts',
     ],
   },
   'http.config': {
     owner: 'platform/http',
     path: 'src/platform/http/http.config.ts',
     consumers: [
-      'src/config/composition/api-config.registry.ts',
+      'src/app/config/composition/api-config.registry.ts',
       'src/platform/http/http-adapter.ts',
       'src/platform/http/http-runtime.ts',
       'src/platform/http/http.env.ts',
-      'src/realtime/realtime-platform.config.ts',
+      'src/platform/realtime/realtime-platform.config.ts',
     ],
   },
   'legal.config': {
-    owner: 'legal',
-    path: 'src/legal/config/legal.config.ts',
+    owner: 'compliance/legal',
+    path: 'src/compliance/legal/config/legal.config.ts',
     consumers: [
-      'src/config/composition/api-config.registry.ts',
-      'src/legal/config/legal.env.ts',
-      'src/legal/queries/legal-published-version.reader.ts',
+      'src/app/config/composition/api-config.registry.ts',
+      'src/compliance/legal/config/legal.env.ts',
+      'src/compliance/legal/queries/legal-published-version.reader.ts',
     ],
   },
   'lifecycle.config': {
-    owner: 'lifecycle',
-    path: 'src/lifecycle/config/lifecycle.config.ts',
+    owner: 'app/lifecycle',
+    path: 'src/app/lifecycle/config/lifecycle.config.ts',
     consumers: [
-      'src/config/composition/api-config.registry.ts',
-      'src/lifecycle/config/lifecycle.env.ts',
-      'src/lifecycle/disabled-sweep-tasks.reporter.ts',
-      'src/lifecycle/lifecycle-sweep.service.ts',
-      'src/lifecycle/retention-sweep.scheduler.ts',
+      'src/app/config/composition/api-config.registry.ts',
+      'src/app/lifecycle/config/lifecycle.env.ts',
+      'src/app/lifecycle/disabled-sweep-tasks.reporter.ts',
+      'src/app/lifecycle/lifecycle-sweep.service.ts',
+      'src/app/lifecycle/retention-sweep.scheduler.ts',
     ],
   },
   'notification-dispatcher.config': {
-    owner: 'notifications',
-    path: 'src/notifications/config/notification-dispatcher.config.ts',
+    owner: 'engagement/notifications',
+    path: 'src/engagement/notifications/config/notification-dispatcher.config.ts',
     consumers: [
-      'src/config/composition/api-config.registry.ts',
-      'src/notifications/config/notification-dispatcher.env.ts',
-      'src/notifications/outbox/notification-dispatcher.service.ts',
+      'src/app/config/composition/api-config.registry.ts',
+      'src/engagement/notifications/config/notification-dispatcher.env.ts',
+      'src/engagement/notifications/mail/notification-mail-dispatcher.service.ts',
+      'src/engagement/notifications/outbox/notification-dispatcher.service.ts',
     ],
   },
   'observability.config': {
     owner: 'platform/observability',
     path: 'src/platform/observability/observability.config.ts',
     consumers: [
-      'src/config/composition/api-config.registry.ts',
+      'src/app/config/composition/api-config.registry.ts',
       'src/platform/database/database-table-stats.service.ts',
       'src/platform/observability/logging/app-logger.service.ts',
       'src/platform/observability/logging/request-context.service.ts',
@@ -267,28 +273,28 @@ const configFactoryBaseline = {
     ],
   },
   'realtime-platform.config': {
-    owner: 'realtime',
-    path: 'src/realtime/realtime-platform.config.ts',
+    owner: 'platform/realtime',
+    path: 'src/platform/realtime/realtime-platform.config.ts',
     consumers: [
-      'src/config/composition/api-config.registry.ts',
-      'src/realtime/connection/realtime-connection-limiter.service.ts',
-      'src/realtime/realtime-platform.env.ts',
-      'src/realtime/transport/realtime-allow-request-limiter.ts',
-      'src/realtime/transport/realtime-cluster-adapter.service.ts',
-      'src/realtime/transport/realtime-io.adapter.ts',
-      'src/realtime/transport/realtime-origin-policy.ts',
-      'src/realtime/transport/realtime-request-ip.ts',
+      'src/app/config/composition/api-config.registry.ts',
+      'src/platform/realtime/connection/realtime-connection-limiter.service.ts',
+      'src/platform/realtime/realtime-platform.env.ts',
+      'src/platform/realtime/transport/realtime-allow-request-limiter.ts',
+      'src/platform/realtime/transport/realtime-cluster-adapter.service.ts',
+      'src/platform/realtime/transport/realtime-io.adapter.ts',
+      'src/platform/realtime/transport/realtime-origin-policy.ts',
+      'src/platform/realtime/transport/realtime-request-ip.ts',
     ],
   },
   'secret-source.config': {
     owner: 'platform/runtime',
     path: 'src/platform/runtime/secret-source.config.ts',
     consumers: [
-      'src/config/composition/api-config.registry.ts',
-      'src/config/secrets/secret-inventory.ts',
-      'src/config/secrets/secret-materializer.ts',
-      'src/platform/runtime/bootstrap/prepare-runtime-environment.ts',
-      'src/health/checks/runtime-bootstrap-health.check.ts',
+      'src/app/config/composition/api-config.registry.ts',
+      'src/app/config/secrets/secret-inventory.ts',
+      'src/app/config/secrets/secret-materializer.ts',
+      'src/app/bootstrap/prepare-runtime-environment.ts',
+      'src/platform/health/checks/runtime-bootstrap-health.check.ts',
       'src/platform/runtime/bootstrap/runtime-bootstrap-receipt.ts',
       'src/platform/runtime/secret-source.env.ts',
     ],
@@ -316,17 +322,21 @@ describe('API configuration ownership boundary', () => {
   });
 
   it('keeps the config root free from product-domain config definitions', () => {
-    const rootConfigFiles = readdirSync(configRoot)
-      .filter((name) => name.endsWith('.config.ts') || name.endsWith('.env.ts'))
-      .sort();
+    for (const configRoot of configRoots) {
+      const rootConfigFiles = readdirSync(configRoot)
+        .filter((name) => name.endsWith('.config.ts') || name.endsWith('.env.ts'))
+        .sort();
 
-    expect(rootConfigFiles).toEqual([]);
-    expect(existsSync(join(configRoot, 'schema'))).toBe(false);
-    expect(existsSync(join(configRoot, 'env-keys'))).toBe(false);
+      expect(rootConfigFiles).toEqual([]);
+      expect(existsSync(join(configRoot, 'schema'))).toBe(false);
+      expect(existsSync(join(configRoot, 'env-keys'))).toBe(false);
+    }
   });
 
   it('composes config factories, validation, and env metadata through one registry', () => {
-    expect(existsSync(join(configRoot, 'composition/api-config.registry.ts'))).toBe(true);
+    expect(existsSync(join(sourceRoot, 'app/config/composition/api-config.registry.ts'))).toBe(
+      true,
+    );
   });
 });
 

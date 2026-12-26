@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { isIP, SocketAddress } from 'node:net';
+import {
+  AUTH_RESTRICTED_SESSION_ACCEPTED,
+  AUTH_RESTRICTED_SESSION_HEADER,
+} from '@repo/account-contract';
 
 const SENSITIVE_BODY_KEY_PARTS = [
   'accesstoken',
@@ -43,6 +47,8 @@ export function normalizeForwardedClientIp(value: unknown): string | undefined {
 
 // The only place a BFF upstream request gets a client IP: the one address the public edge wrote on the incoming
 // request. A caller's own header record never carries it, because filterForwardHeaderRecord drops forwarding names.
+// Every request also says that this Web takes a suspended or banned member's restricted session (authentication
+// AU-R164); without the header the API refuses that member as it did before the restricted session.
 export function buildUpstreamForwardHeaders(
   headers: Record<string, string | undefined>,
   options: { requestHeaders?: Pick<Headers, 'get'>; allowAuthorization?: boolean } = {},
@@ -52,6 +58,7 @@ export function buildUpstreamForwardHeaders(
   });
   const forwardedFor = normalizeForwardedClientIp(options.requestHeaders?.get('x-forwarded-for'));
   if (forwardedFor) filtered['x-forwarded-for'] = forwardedFor;
+  filtered[AUTH_RESTRICTED_SESSION_HEADER] = AUTH_RESTRICTED_SESSION_ACCEPTED;
   return filtered;
 }
 

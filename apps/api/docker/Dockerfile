@@ -36,10 +36,13 @@ COPY packages/tsconfig/package.json packages/tsconfig/package.json
 COPY packages/database/package.json packages/database/package.json
 COPY packages/legal/contract/package.json packages/legal/contract/package.json
 COPY packages/legal/util/package.json packages/legal/util/package.json
+COPY packages/moderation/util/package.json packages/moderation/util/package.json
+COPY packages/moderation/data-access/package.json packages/moderation/data-access/package.json
 COPY packages/notifications/contract/package.json packages/notifications/contract/package.json
 COPY packages/notifications/data-access/package.json packages/notifications/data-access/package.json
 COPY packages/profile/contract/package.json packages/profile/contract/package.json
 COPY packages/account/contract/package.json packages/account/contract/package.json
+COPY packages/account/data-access/package.json packages/account/data-access/package.json
 COPY packages/profile/util/package.json packages/profile/util/package.json
 COPY packages/retention/data-access/package.json packages/retention/data-access/package.json
 COPY packages/safety/contract/package.json packages/safety/contract/package.json
@@ -56,10 +59,13 @@ COPY packages/tsconfig packages/tsconfig
 COPY packages/database packages/database
 COPY packages/legal/contract packages/legal/contract
 COPY packages/legal/util packages/legal/util
+COPY packages/moderation/util packages/moderation/util
+COPY packages/moderation/data-access packages/moderation/data-access
 COPY packages/notifications/contract packages/notifications/contract
 COPY packages/notifications/data-access packages/notifications/data-access
 COPY packages/profile/contract packages/profile/contract
 COPY packages/account/contract packages/account/contract
+COPY packages/account/data-access packages/account/data-access
 COPY packages/profile/util packages/profile/util
 COPY packages/retention/data-access packages/retention/data-access
 COPY packages/safety/contract packages/safety/contract
@@ -72,10 +78,13 @@ RUN test -f packages/database/src/generated/prisma/client.ts && test -f packages
 RUN pnpm --dir apps/api exec tsc -p ../../packages/database/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/legal/contract/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/legal/util/tsconfig.json
+RUN pnpm --dir apps/api exec tsc -p ../../packages/moderation/util/tsconfig.json
+RUN pnpm --dir apps/api exec tsc -p ../../packages/moderation/data-access/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/notifications/contract/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/notifications/data-access/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/profile/contract/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/account/contract/tsconfig.json
+RUN pnpm --dir apps/api exec tsc -p ../../packages/account/data-access/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/profile/util/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/retention/data-access/tsconfig.json
 RUN pnpm --dir apps/api exec tsc -p ../../packages/safety/contract/tsconfig.json
@@ -145,6 +154,9 @@ FROM scratch AS source-maps
 COPY --from=build /workspace/source-maps /
 
 FROM ${NODE_IMAGE} AS runtime
+# 이 image의 API는 작업 잠금을 쥔 때만 정리 sweep과 dispatcher를 돌리고 SIGUSR2를 받으면 꺼지지 않고 작업만 넘긴다(apps/api/src/platform/background-jobs).
+# API 배포 document가 이 표지로 무중단 전환을 고른다. 둘 가운데 하나라도 없어지면 표지도 지운다.
+LABEL dormduri.api.background-job-lock=1
 ENV NODE_ENV=production
 ENV PORT=4000
 ENV TZ=Asia/Seoul

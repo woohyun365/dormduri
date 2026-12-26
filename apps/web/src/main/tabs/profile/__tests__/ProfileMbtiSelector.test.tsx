@@ -20,7 +20,7 @@ describe('ProfileMbtiSelector', () => {
     fireEvent.click(screen.getByRole('button', { name: 'E' }));
 
     expect(onChange).toHaveBeenCalledWith(null);
-    expect(screen.getByText(/3개 더 선택해주세요/)).toBeInTheDocument();
+    expect(screen.getByText(/3개 더 선택해 주세요/)).toBeInTheDocument();
   });
 
   it('4개 차원을 모두 선택하면 onChange에 정렬된 MBTI가 전달된다', () => {

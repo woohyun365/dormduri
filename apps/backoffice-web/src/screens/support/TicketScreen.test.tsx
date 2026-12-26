@@ -1,10 +1,12 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Suspense, use, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   backofficeSupportTicketReplyRequestSchema,
   backofficeSupportTicketResolveRequestSchema,
 } from '@repo/shared/backoffice';
+import { measureAppealTicket } from '../../ui/__stories__/appeal-fixtures';
 import {
   ticketAppeal,
   ticketClosed,
@@ -48,27 +50,48 @@ const sent = (index: number) => {
   return { url, body: JSON.parse(String(init?.body)) as unknown };
 };
 
-const view = (detail: TicketDetail, canReply = true) => (
-  <TicketScreen detail={detail} canReply={canReply} operatorName="문의 담당" />
+const view = (detail: TicketDetail, canReply = true, canDecideAppeal = true) => (
+  <TicketScreen
+    detail={detail}
+    canReply={canReply}
+    canDecideAppeal={canDecideAppeal}
+    operatorName="문의 담당"
+  />
 );
 const show = (detail: TicketDetail = ticketOpen, canReply = true) => render(view(detail, canReply));
 
 const button = (name: string) => screen.queryByRole('button', { name });
 const answer = () => screen.getByRole('textbox', { name: '회원에게 보낼 답변' });
-const thread = () =>
-  within(screen.getByRole('region', { name: '주고받은 글' }))
-    .getAllByRole('listitem')
-    .map((item) => item.textContent);
+/** The first message, on its own in the inquiry's card. */
+const inquiryText = () => screen.getByRole('group', { name: '문의 본문' });
+/** What came after it. Without any, its card is not there. */
+const thread = () => {
+  const later = screen.queryByRole('region', { name: '답변과 추가 문의' });
+  return later
+    ? within(later)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent)
+    : [];
+};
 
 describe('what the inquiry shows', () => {
   it('names the operator of a message, and only the word once the name is erased', () => {
     show(ticketResolved);
-    expect(thread()).toHaveLength(4);
-    expect(thread()[0]).toMatch(/^회원2026-11-27/u);
-    expect(thread()[1]).toMatch(/^운영자 시험 운영자2026-11-28/u);
-    expect(thread()[3]).toMatch(/^운영자2026-11-30/u);
+    expect(inquiryText()).toHaveTextContent(ticketResolved.messages[0]!.body);
+    expect(thread()).toHaveLength(3);
+    expect(thread()[0]).toMatch(/^운영자 시험 운영자2026-11-28/u);
+    expect(thread()[1]).toMatch(/^회원 추가 문의2026-11-30/u);
+    expect(thread()[2]).toMatch(/^운영자2026-11-30/u);
     expect(screen.getByRole('heading', { name: ticketResolved.ticket.subject })).toBeVisible();
     expect(screen.getByText(ticketResolved.ticket.relatedEntityId!)).toBeVisible();
+  });
+
+  it('keeps the inquiry apart from what came after it, and shows no empty card for that', () => {
+    show();
+    expect(inquiryText()).toHaveTextContent('결과 화면이 비어 있습니다.');
+    expect(screen.queryByRole('region', { name: '답변과 추가 문의' })).toBeNull();
+    expect(screen.getByText('받은 때')).toBeVisible();
+    expect(screen.queryByText('마지막 글')).toBeNull();
   });
 
   it('only reads without the permission to answer', () => {
@@ -76,7 +99,8 @@ describe('what the inquiry shows', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryAllByRole('button')).toEqual([]);
     expect(screen.queryByRole('region', { name: '답변' })).toBeNull();
-    expect(thread()).toHaveLength(1);
+    expect(inquiryText()).toBeVisible();
+    expect(thread()).toHaveLength(0);
   });
 
   it('offers nothing to send on a closed inquiry, and no second resolve on a resolved one', () => {
@@ -88,6 +112,39 @@ describe('what the inquiry shows', () => {
     expect(button('답변 없이 해결')).toBeNull();
     expect(button('답변 없이 닫기')).toBeEnabled();
     expect(answer()).toBeEnabled();
+  });
+});
+
+describe('an appeal against a measure', () => {
+  const waits = '회원이 이어서 쓸 수 있습니다.';
+
+  it('only takes a question to the member here, and leads to where it is decided', async () => {
+    fetchMock.mockResolvedValueOnce(answered('WAITING_USER', '2026-12-23T04:00:00.000Z'));
+    show(measureAppealTicket);
+    expect(screen.queryByLabelText('보낸 뒤 상태')).toBeNull();
+    expect(button('답변 없이 해결')).toBeNull();
+    expect(button('답변 없이 닫기')).toBeNull();
+    expect(screen.getByRole('link', { name: '이의 화면 열기' })).toHaveAttribute(
+      'href',
+      `/appeals/${measureAppealTicket.ticket.id}`,
+    );
+    await userEvent.type(answer(), '대화한 날짜를 알려 주세요.');
+    await userEvent.click(button('답변 보내기')!);
+    await screen.findByText(/답변을 보냈습니다/u);
+    expect(sent(0).body).toMatchObject({ status: 'WAITING_USER' });
+  });
+
+  it('names the other screen without a link to an operator who cannot decide', () => {
+    render(view(measureAppealTicket, true, false));
+    expect(screen.getByText(/결정은 이의 화면에서 합니다/u)).toBeVisible();
+    expect(screen.queryByRole('link', { name: '이의 화면 열기' })).toBeNull();
+  });
+
+  it('is not one against a report result, which is still answered and ended here', () => {
+    show(ticketAppeal);
+    expect(screen.getByLabelText('보낸 뒤 상태')).toBeEnabled();
+    expect(screen.getByText(waits)).toBeVisible();
+    expect(button('답변 없이 닫기')).toBeEnabled();
   });
 });
 
@@ -111,8 +168,8 @@ describe('an answer', () => {
     expect(
       backofficeSupportTicketReplyRequestSchema.safeParse(sent(0).body).error?.issues,
     ).toBeUndefined();
-    expect(thread()).toHaveLength(2);
-    expect(thread()[1]).toBe('운영자 문의 담당2026-12-01 10:00:10 KST확인하고 있습니다.');
+    expect(thread()).toHaveLength(1);
+    expect(thread()[0]).toBe('운영자 문의 담당2026-12-01 10:00:10 KST확인하고 있습니다.');
     expect(screen.getByText('회원 답 기다림', { selector: 'span' })).toBeVisible();
     expect(answer()).toHaveValue('');
 
@@ -122,7 +179,7 @@ describe('an answer', () => {
     await userEvent.click(button('답변 보내기')!);
     expect(await screen.findByText(/해결로 바꿨습니다/u)).toBeVisible();
     expect(sent(1).body).toMatchObject({ status: 'RESOLVED', expectedStatusChangedAt: FIRST });
-    expect(thread()).toHaveLength(3);
+    expect(thread()).toHaveLength(2);
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
@@ -135,7 +192,7 @@ describe('an answer', () => {
       '문의에 새 내용이 있어 보내지 않았습니다',
     );
     expect(router.refresh).toHaveBeenCalledTimes(1);
-    expect(thread()).toHaveLength(1);
+    expect(thread()).toHaveLength(0);
 
     const newer: TicketDetail = {
       ticket: { ...ticketOpen.ticket, status: 'WAITING_OPERATOR', statusChangedAt: FIRST },
@@ -145,14 +202,64 @@ describe('an answer', () => {
       ],
     };
     rerender(view(newer));
-    expect(thread()[1]).toContain('지금은 보입니다.');
+    expect(thread()[0]).toContain('지금은 보입니다.');
     expect(answer()).toHaveValue('확인하고 있습니다.');
 
     fetchMock.mockResolvedValueOnce(answered('WAITING_USER', SECOND));
     await userEvent.click(button('답변 보내기')!);
     expect(await screen.findByText(/답변을 보냈습니다/u)).toBeVisible();
     expect(sent(1).body).toMatchObject({ expectedStatusChangedAt: FIRST });
-    expect(thread()).toHaveLength(3);
+    expect(thread()).toHaveLength(2);
+  });
+
+  it('sends nothing over the old inquiry while it is read again', async () => {
+    let answerRead = () => {};
+    const read = new Promise<void>((resolve) => (answerRead = resolve));
+    function Page() {
+      const [reading, setReading] = useState<Promise<void> | null>(null);
+      router.refresh.mockImplementation(() => setReading(read));
+      return (
+        <Suspense>
+          {view(ticketOpen)}
+          <Read reading={reading} />
+        </Suspense>
+      );
+    }
+    function Read({ reading }: { readonly reading: Promise<void> | null }) {
+      if (reading) use(reading);
+      return null;
+    }
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
+    render(<Page />);
+    await userEvent.type(answer(), '확인하고 있습니다.');
+    await userEvent.click(button('답변 보내기')!);
+    await screen.findByRole('alert');
+    expect(button('답변 보내기')).toBeDisabled();
+    await act(async () => answerRead());
+    await waitFor(() => expect(button('답변 보내기')).toBeEnabled());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('brings the unsent answer back, once, after the read failed', async () => {
+    // The error screen takes the inquiry's place in the same update, and its retry draws the inquiry anew.
+    function Page() {
+      const [broken, setBroken] = useState(false);
+      router.refresh.mockImplementation(() => setBroken(true));
+      return broken ? (
+        <button onClick={() => setBroken(false)}>다시 시도</button>
+      ) : (
+        view(ticketOpen)
+      );
+    }
+    fetchMock.mockResolvedValueOnce(failed(409, 'conflict'));
+    const { unmount } = render(<Page />);
+    await userEvent.type(answer(), '확인하고 있습니다.');
+    await userEvent.click(button('답변 보내기')!);
+    await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+    await waitFor(() => expect(answer()).toHaveValue('확인하고 있습니다.'));
+    unmount();
+    show();
+    expect(answer()).toHaveValue('');
   });
 
   it('keeps an unsent answer readable when another operator closed the inquiry', async () => {
@@ -194,7 +301,7 @@ describe('an answer', () => {
         ],
       }),
     );
-    expect(thread()).toHaveLength(2);
+    expect(thread()).toHaveLength(1);
   });
 
   it('asks before leaving with an unsent answer', async () => {
@@ -223,7 +330,7 @@ describe('closing', () => {
     expect(sent(0).body).toMatchObject({ status: 'CLOSED', body: '안내해 드렸습니다.' });
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryAllByRole('button')).toEqual([]);
-    expect(thread()).toHaveLength(2);
+    expect(thread()).toHaveLength(1);
   });
 
   it('closes without an answer only while none is written', async () => {
@@ -244,7 +351,7 @@ describe('closing', () => {
     expect(
       backofficeSupportTicketResolveRequestSchema.safeParse(sent(0).body).error?.issues,
     ).toBeUndefined();
-    expect(thread()).toHaveLength(1);
+    expect(thread()).toHaveLength(0);
     expect(router.refresh).not.toHaveBeenCalled();
   });
 

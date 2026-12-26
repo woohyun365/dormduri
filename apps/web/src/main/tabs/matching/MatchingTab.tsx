@@ -480,14 +480,11 @@ export function MatchingTabView({
     );
   } else if (consistency?.kind === 'transitioning') {
     currentContent = (
-      <MatchingUnavailableState message="시즌 전환을 확인하고 있어요. 잠시만 기다려주세요." />
+      <MatchingUnavailableState message="시즌 전환을 확인하고 있어요. 잠시만 기다려 주세요." />
     );
   } else if (consistency?.kind === 'mismatch') {
     currentContent = (
-      <MatchingTabError
-        message="홈과 매칭의 시즌 정보가 달라 최신 상태를 다시 확인해야 해요."
-        onRetry={onRetry}
-      />
+      <MatchingTabError message="최신 정보로 다시 불러와 주세요." onRetry={onRetry} />
     );
   } else {
     const commands: MatchingRequestCommands =

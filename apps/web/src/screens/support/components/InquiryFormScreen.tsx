@@ -1,7 +1,5 @@
 'use client';
 
-import { supportTicketCategorySchema } from '@repo/shared/support';
-import { ShieldAlert } from 'lucide-react';
 import { useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton } from '@/screens/ui/controls/buttons';
@@ -16,12 +14,14 @@ import {
 } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
-import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage } from '@/screens/ui/nav';
+import { ActivityPage, crumbs, type RestrictedBar } from '@/screens/ui/nav';
 import { appealAbout, type InquiryAddress } from '../model/inquiryAddress';
 import {
   appealChoices,
+  asRestricted,
+  inquiryKinds,
   inquiryLimits,
+  isSubjectTooLong,
   missingInquiryFields,
   startInquiry,
   type InquiryFailure,
@@ -43,14 +43,16 @@ export type FilledInquiry = InquiryValues & {
 };
 
 // Writing an inquiry (/support/inquiries/new), for a member only. The kind first (the FAQ's kinds),
-// then the subject and the body with their limits, and whether an answer is also mailed. An appeal about a record is
-// the same form opened with that record in the address (OUX-Q3, OUX-Q24): what it is about stands on top, the kind is
-// fixed and the appeal's own kind is asked (a report's result starts picked). Both kinds are picked from a list that
-// opens from the field (OUX-Q18). Sending is never held: a missing field says why under itself and takes the focus. A
+// an appeal not among them, then the subject and the body with their limits, and whether an answer is also mailed. An appeal about a record is
+// the same form opened with that record in the address (OUX-Q3, OUX-Q24): the description says what it is about, the kind is
+// fixed and the appeal's own kind is the one the address names, or is asked when it names none. Both kinds are picked from a list that
+// opens from the field (OUX-Q18). A subject carried over from an older inquiry may be longer than the limit: it stays
+// whole and says why it must be shorter. Sending is never held: a missing field says why under itself and takes the focus. A
 // failed send keeps what was written and its reason takes the focus.
 export function InquiryFormScreen({
   address,
   unreadCount,
+  restricted,
   submit = { status: 'idle' },
   focus = null,
   onSubmit,
@@ -60,6 +62,8 @@ export function InquiryFormScreen({
   /** What the page's address says: the kind, the appeal's record and the question opened last. */
   address: InquiryAddress;
   unreadCount: number;
+  /** The bar of a suspended or banned member, who writes an appeal or a privacy request only (SC-R7). */
+  restricted?: RestrictedBar;
   submit?: InquirySubmit;
   focus?: FocusRequest<'result'> | null;
   onSubmit?: (values: FilledInquiry) => void;
@@ -67,7 +71,9 @@ export function InquiryFormScreen({
   initial?: Partial<InquiryValues>;
   palette?: AuthPalette;
 }) {
-  const [values, setValues] = useState<InquiryValues>({ ...startInquiry(address), ...initial });
+  const [written, setWritten] = useState<InquiryValues>({ ...startInquiry(address), ...initial });
+  // The session check may say that the member is restricted while they write, so only their kind follows it.
+  const values = restricted ? asRestricted(written, address) : written;
   const [errors, setErrors] = useState<ReadonlySet<InquiryField>>(new Set());
   const categoryRef = useRef<HTMLButtonElement>(null);
   const appealRef = useRef<HTMLButtonElement>(null);
@@ -80,7 +86,7 @@ export function InquiryFormScreen({
   const copy = inquiryFormCopy;
 
   function change(patch: Partial<InquiryValues>) {
-    setValues((current) => ({ ...current, ...patch }));
+    setWritten((current) => ({ ...current, ...patch }));
     setErrors((current) => {
       const next = new Set(current);
       for (const key of Object.keys(patch)) next.delete(key as InquiryField);
@@ -103,12 +109,18 @@ export function InquiryFormScreen({
   return (
     <ActivityPage
       current="support"
-      viewer={{ signedIn: true, unreadCount }}
+      viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={{ href: servicePaths.support, label: copy.back }}
+      back={[crumbs.support]}
       palette={palette}
       title={about ? copy.appealTitle : copy.title}
-      description={about ? copy.appealDescription[about] : copy.description}
+      description={
+        about === 'measure'
+          ? `${copy.appealDescription.measure} ${copy.appealOnce}`
+          : about
+            ? copy.appealDescription[about]
+            : undefined
+      }
     >
       <form
         noValidate
@@ -120,27 +132,21 @@ export function InquiryFormScreen({
         className="flex flex-col gap-6"
       >
         <SubmitMessage submit={submit} resultRef={resultRef} />
-        {about ? (
-          <section aria-label={copy.related[about].label} className="flex flex-col gap-2">
-            <p className="text-body-sm font-medium">{copy.related[about].label}</p>
-            <div className="flex items-start gap-3 rounded-panel border border-stroke-subtle bg-layer-default p-4">
-              <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-fg-muted" />
-              <p className="text-body-sm">{copy.related[about].detail}</p>
-            </div>
-          </section>
-        ) : (
+        {about ? null : (
           <Select
             label={copy.category}
             placeholder={copy.categoryPlaceholder}
             sheetTitle={copy.pickerTitle(copy.category)}
             closeLabel={copy.pickerClose}
-            options={supportTicketCategorySchema.options.map((value) => ({
+            options={inquiryKinds(restricted !== undefined).map((value) => ({
               value,
               label: supportCategoryLabels[value],
             }))}
             value={values.category}
             onChange={(value) => change({ category: value })}
-            error={errors.has('category') ? copy.categoryMissing : undefined}
+            error={
+              errors.has('category') && values.category === null ? copy.categoryMissing : undefined
+            }
             fieldRef={categoryRef}
           />
         )}
@@ -150,7 +156,7 @@ export function InquiryFormScreen({
             placeholder={copy.appealCategoryPlaceholder}
             sheetTitle={copy.pickerTitle(copy.appealCategory)}
             closeLabel={copy.pickerClose}
-            options={appealChoices(about).map((value) => ({
+            options={appealChoices(address).map((value) => ({
               value,
               label: appealCategoryLabels[value],
             }))}
@@ -165,8 +171,18 @@ export function InquiryFormScreen({
           value={values.subject}
           onChange={(value) => change({ subject: value })}
           maxLength={inquiryLimits.subject}
-          hint={copy.subjectHint}
-          error={errors.has('subject') ? copy.subjectMissing : undefined}
+          hint={
+            <span className="block text-right text-label tabular-nums">
+              {copy.subjectHint(values.subject.length)}
+            </span>
+          }
+          error={
+            isSubjectTooLong(values.subject)
+              ? copy.subjectTooLong
+              : errors.has('subject')
+                ? copy.subjectMissing
+                : undefined
+          }
           inputRef={subjectRef}
         />
         <TextAreaField
@@ -181,7 +197,6 @@ export function InquiryFormScreen({
         />
         <Checkbox
           label={copy.emailConsent}
-          hint={copy.emailConsentHint}
           checked={values.emailReplyConsent}
           onChange={(checked) => change({ emailReplyConsent: checked })}
         />

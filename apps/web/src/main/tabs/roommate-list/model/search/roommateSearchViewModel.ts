@@ -70,7 +70,7 @@ export interface RoommateCardBookmarkStateOptions {
 }
 
 const EMPTY_INTRO_COPY = '-';
-const HIDDEN_BOOKMARK_INTRO_COPY = '저장한 항목이 현재 정책상 보이지 않아요.';
+const HIDDEN_BOOKMARK_INTRO_COPY = '볼 수 없는 프로필이에요';
 const VIEWER_ALREADY_MATCHED_SUMMARY_LABEL = '매칭 상대 외에는 프로필 요약만 확인 가능해요';
 
 export function mapRoommateSearchItemsToCardViewModels(
@@ -160,10 +160,8 @@ export function mapBookmarkListItemToCardViewModel(
     detailViewable: false,
     pendingMatchRequest: null,
     profileVisibilityBadge: { label: '프로필 열람 불가', tone: 'amber' },
-    actionStateLabel: profileSummary ? '관심 목록에서 관리 중' : '현재 정책상 요약을 볼 수 없어요',
-    actionStateBadges: profileSummary
-      ? [{ label: '관심 목록에서 관리 중', tone: 'slate' }]
-      : [{ label: '현재 정책상 요약을 볼 수 없어요', tone: 'slate' }],
+    actionStateLabel: profileSummary ? '관심 목록에서 관리 중' : HIDDEN_BOOKMARK_INTRO_COPY,
+    actionStateBadges: profileSummary ? [{ label: '관심 목록에서 관리 중', tone: 'slate' }] : [],
     bookmarked,
     bookmarkAction: buildBookmarkAction({
       targetUserId: item.targetUserId,
@@ -251,14 +249,14 @@ function buildPendingMatchRequestViewModel(
     return {
       id: pendingMatchRequest.id,
       direction: pendingMatchRequest.direction,
-      label: '이미 요청을 보낸 사용자',
+      label: '이미 요청을 보낸 회원',
     };
   }
 
   return {
     id: pendingMatchRequest.id,
     direction: pendingMatchRequest.direction,
-    label: '매칭 요청을 받은 사용자',
+    label: '매칭 요청을 받은 회원',
   };
 }
 
@@ -357,7 +355,7 @@ function actionUnavailableReasonLabel(reason: PublicTargetActionUnavailableReaso
     VIEWER_PROFILE_INCOMPLETE: '프로필 완성 후 요청할 수 있어요',
     VIEWER_NOT_ASSIGNED: '건물 배정 후 요청할 수 있어요',
     TARGET_NOT_PUBLIC: '상대가 공개 대상이 아니에요',
-    DIFFERENT_DORMITORY: '다른 건물 유저는 프로필 요약만 확인 가능해요',
+    DIFFERENT_DORMITORY: '다른 건물 회원은 프로필 요약만 확인 가능해요',
     VIEWER_ALREADY_MATCHED: '이미 매칭되어 새 요청이 닫혔어요',
     TARGET_ALREADY_MATCHED: '상대가 이미 매칭되어 새 요청이 닫혔어요',
     SEASON_NOT_ACTIONABLE: '매칭 기간에만 매칭이 가능해요',

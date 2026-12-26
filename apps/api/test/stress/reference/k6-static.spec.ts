@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { STAGES } from './stages.js';
+import { MEMBER_PACES, STAGES } from './stages.js';
 
 const root = join(process.cwd(), 'test/stress/reference');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
@@ -48,6 +48,60 @@ describe('부하 script의 계약', () => {
     );
     expect(new Set(urls)).toEqual(
       new Set(['https://${SITE}', 'http://${run.referenceAddress}:8026']),
+    );
+  });
+
+  it('알림 연결은 참조 환경의 이름으로만 열고 브라우저와 같은 Origin을 붙인다', () => {
+    const sockets = k6Files.flatMap((path) =>
+      [...read(path).matchAll(/wss?:\/\/[^`'"\s]+/gu)].map(([url]) => url),
+    );
+    expect(sockets).toEqual(['wss://${SITE}/socket.io/?EIO=4&transport=websocket']);
+    expect(read('k6/members.js')).toMatch(
+      /new WebSocket\(SOCKET_URL, null, \{\s*headers: \{ Origin: ORIGIN \}/u,
+    );
+  });
+
+  it('연결을 쥔 회원은 sleep과 기다리는 요청을 부르지 않는다', () => {
+    const code = read('k6/members.js').replace(/^\s*\/\/.*$/gmu, '');
+    expect(code).not.toMatch(/\b(?:sleep|get|post|call|logIn|requestCode)\(/u);
+    expect(importsOf(code)).not.toContain('k6');
+  });
+
+  it('회원의 요청 이름은 가입하는 사람의 것과 섞이지 않고, 경로는 적힌 고정 값이다', () => {
+    const requests = [...read('k6/members.js').matchAll(/\bask\(([^)]*)/gu)].map(([, args]) =>
+      (args ?? '').split(',').map((part) => part.trim()),
+    );
+    expect(requests).toHaveLength(9);
+    for (const [method, path, operation] of requests) {
+      expect(method).toMatch(/^'(GET|POST)'$/u);
+      expect(path).toMatch(/^'\/api\/[a-z0-9/-]*(\?[a-z]+=[A-Za-z0-9]+)?'$/u);
+      expect(operation).toMatch(/^'(member-[a-z-]+|prepare-login)'$/u);
+    }
+  });
+
+  it('섞음의 회원은 1분마다 정한 화면을 하나씩 모두 읽고, 다시 붙는 회원은 알림 목록만 읽는다', () => {
+    const screens = /const SCREENS = \[\n([\s\S]*?)\n\];/u.exec(read('k6/members.js'))?.[1] ?? '';
+    const lines = screens.split('\n').map((line) => line.trim());
+    expect(lines[0]).toBe('readList,');
+    expect(lines.slice(1).map((line) => /ask\('GET', '([^']+)'/u.exec(line)?.[1])).toEqual([
+      '/api/notices?limit=20',
+      '/api/notices/banner',
+      '/api/users/me',
+      '/api/support/tickets',
+    ]);
+    expect(MEMBER_PACES.mixed).toMatchObject({ screens: lines.length, roundSeconds: 60 });
+    expect(MEMBER_PACES.reconnect.screens).toBe(1);
+  });
+
+  it('연결과 도착의 tag는 번호와 정한 이름뿐이라 회원·알림의 값이 들지 않는다', () => {
+    const code = read('k6/members.js');
+    expect(code.match(/arrivals\.add\(/gu)).toHaveLength(1);
+    expect(code).toMatch(
+      /arrivals\.add\(delay, \{ member: String\(index\), connection: String\(connection\) \}\)/u,
+    );
+    expect(code.match(/connections\.add\(/gu)).toHaveLength(1);
+    expect(code).toMatch(
+      /connections\.add\(1, \{\s*event,\s*reason,\s*member: String\(index\),\s*connection: String\(connection\),\s*\}\)/u,
     );
   });
 

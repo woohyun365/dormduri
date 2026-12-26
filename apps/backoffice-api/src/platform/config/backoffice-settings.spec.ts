@@ -1,5 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import {
+  LOCAL_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
+  LOCAL_AUTH_PERSISTENCE_HMAC_SECRET,
+} from '@repo/account-data-access';
+import {
   generateRetentionKeyPair,
   LOCAL_RETENTION_IDENTITY_HMAC_KEY_BASE64,
   LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION,
@@ -13,6 +17,8 @@ const base = {
   BACKOFFICE_RETENTION_DATABASE_URL:
     'postgresql://dormduri_backoffice_retention:pw@db:5432/dormduri',
   BACKOFFICE_TOTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  AUTH_PERSISTENCE_HMAC_SECRET: randomBytes(32).toString('base64'),
+  AUTH_PERSISTENCE_HMAC_KEY_VERSION: 'V2',
 };
 
 const openKeys = (keyVersion = 'x25519-test') =>
@@ -149,6 +155,56 @@ describe('backoffice settings', () => {
       loadBackofficeSettings({ ...base, ...disclosure, ...local, NODE_ENV: 'test' }).disclosure
         ?.identityHmacKey.keyVersion,
     ).toBe(LOCAL_RETENTION_IDENTITY_HMAC_KEY_VERSION);
+  });
+
+  it('needs the address HMAC key of the user API in production and refuses its local secret', () => {
+    const production = {
+      ...base,
+      ...disclosure,
+      NODE_ENV: 'production',
+      BACKOFFICE_METRICS_BEARER_TOKEN: 'm'.repeat(32),
+    };
+    expect(loadBackofficeSettings(production).codeMail).toEqual({
+      lookupKey: { secret: base.AUTH_PERSISTENCE_HMAC_SECRET, keyVersion: 'v2' },
+      requestLimit: { windowSeconds: 600, limit: 5 },
+    });
+    for (const field of ['AUTH_PERSISTENCE_HMAC_SECRET', 'AUTH_PERSISTENCE_HMAC_KEY_VERSION']) {
+      const without = Object.fromEntries(
+        Object.entries(production).filter(([name]) => name !== field),
+      );
+      expect(rejected(without), field).toBe(
+        `backoffice settings rejected: ${field} is required in production`,
+      );
+    }
+    expect(
+      rejected({
+        ...production,
+        AUTH_PERSISTENCE_HMAC_SECRET: LOCAL_AUTH_PERSISTENCE_HMAC_SECRET,
+      }),
+    ).toBe(
+      'backoffice settings rejected: AUTH_PERSISTENCE_HMAC_SECRET must not be the local default in production',
+    );
+  });
+
+  it('uses the local address HMAC key and limits of the user API outside production, with overrides', () => {
+    const local = Object.fromEntries(
+      Object.entries(base).filter(([name]) => !name.startsWith('AUTH_PERSISTENCE_')),
+    );
+    expect(loadBackofficeSettings({ ...local, NODE_ENV: 'test' }).codeMail).toEqual({
+      lookupKey: {
+        secret: LOCAL_AUTH_PERSISTENCE_HMAC_SECRET,
+        keyVersion: LOCAL_AUTH_PERSISTENCE_HMAC_KEY_VERSION,
+      },
+      requestLimit: { windowSeconds: 600, limit: 20 },
+    });
+    expect(
+      loadBackofficeSettings({
+        ...local,
+        NODE_ENV: 'test',
+        CODE_REQUEST_BACKSTOP_WINDOW_SECONDS: '60',
+        CODE_REQUEST_BACKSTOP_LIMIT: '3',
+      }).codeMail.requestLimit,
+    ).toEqual({ windowSeconds: 60, limit: 3 });
   });
 
   it('has no disclosure settings outside production unless all four are set', () => {

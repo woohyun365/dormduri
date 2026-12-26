@@ -7,6 +7,7 @@ import { ROLE_LABELS } from '@/ui/labels';
 import { StatusBadge } from '@/ui/status';
 import { TextLink } from '@/ui/TextLink';
 import { type OperationsOverview, OperationsSummary } from './OperationsSummary';
+import { SignupFunnel, type SignupFunnels } from './SignupFunnel';
 
 /**
  * The first page of pending requests the home page read: null without the permission to decide them
@@ -15,9 +16,6 @@ import { type OperationsOverview, OperationsSummary } from './OperationsSummary'
  */
 export type PendingRequests =
   { readonly count: number; readonly overflow: boolean } | 'unavailable' | null;
-
-const SESSION_RULE =
-  '15분 동안 활동이 없거나 로그인한 지 8시간이 지나면 접속이 끝납니다. 승인·권한 요청·계정 비활성화 같은 작업은 5분 안에 passkey로 다시 확인합니다.';
 
 function CardLink({
   href,
@@ -74,7 +72,7 @@ function RecoveryList({ session }: { readonly session: SessionInfoResponse }) {
         )}
       </li>
       <li className="flex items-center justify-between gap-3">
-        <span className="text-body text-fg-label">남은 복구 code</span>
+        <span className="text-body text-fg-label">남은 복구 코드</span>
         {session.recoveryCodesRemaining > 0 ? (
           <StatusBadge meaning="success">{session.recoveryCodesRemaining}개</StatusBadge>
         ) : (
@@ -142,21 +140,27 @@ function PendingRows({ line }: { readonly line: PendingLine }) {
 
 /**
  * The home dashboard (design guide ④): what waits for the operator — the session, its recovery means, the first page of
- * pending access and legal requests and, for a session with `admin:operations:read`, the operations summary (waiting
+ * pending access, legal and retained data requests and, for a session with `admin:operations:read`, the operations summary (waiting
  * counts, oldest waits and what is past its threshold; no KPI tiles). A line waits only when there is something to do;
  * otherwise the card says so in one sentence. Without the operations summary (`operations` left out or null) there is
- * no operations card.
+ * no operations card, and without the sign-up steps (`signupFunnels`) no card for them.
  */
 export function HomeDashboard({
   session,
   pending,
   legalPending,
+  retentionPending = null,
+  holdPending = null,
   operations = null,
+  signupFunnels = null,
 }: {
   readonly session: SessionInfoResponse;
   readonly pending: PendingRequests;
   readonly legalPending: PendingRequests;
+  readonly retentionPending?: PendingRequests;
+  readonly holdPending?: PendingRequests;
   readonly operations?: OperationsOverview;
+  readonly signupFunnels?: SignupFunnels;
 }) {
   const recoveryMissing = !session.totpConfirmed || session.recoveryCodesRemaining === 0;
   const lines: readonly PendingLine[] = [
@@ -175,6 +179,22 @@ export function HomeDashboard({
       unreadText: '대기 법적 문서 요청을 지금 읽지 못했습니다.',
       linkText: '게시 요청 보기',
       href: { pathname: '/legal/requests', query: { status: 'PENDING' } },
+    },
+    {
+      key: 'retention',
+      pending: retentionPending,
+      waitingText: '결정을 기다리는 보존 정보 열람 요청',
+      unreadText: '대기 보존 정보 열람 요청을 지금 읽지 못했습니다.',
+      linkText: '열람 요청 보기',
+      href: { pathname: '/retention/requests', query: { status: 'PENDING' } },
+    },
+    {
+      key: 'hold',
+      pending: holdPending,
+      waitingText: '결정을 기다리는 보존 요청',
+      unreadText: '대기 보존 요청을 지금 읽지 못했습니다.',
+      linkText: '보존 요청 보기',
+      href: { pathname: '/retention/holds', query: { view: 'pending' } },
     },
   ];
   const shown = lines.filter((line) => line.pending === 'unavailable' || isWaiting(line.pending));
@@ -203,7 +223,7 @@ export function HomeDashboard({
                     </span>
                     <span role="status" className="min-w-0 flex-1 text-body text-fg-label">
                       passkey를 잃었을 때 쓸 복구 수단이 준비되지 않았습니다. TOTP를 확인하고 복구
-                      code를 발급하세요.
+                      코드를 발급하세요.
                     </span>
                     <CardLink href="/security">내 보안 설정</CardLink>
                   </li>
@@ -214,11 +234,11 @@ export function HomeDashboard({
             )}
           </Card>
           {operations === null ? null : <OperationsSummary overview={operations} />}
+          {signupFunnels === null ? null : <SignupFunnel funnels={signupFunnels} />}
         </div>
         <div className="flex flex-col gap-stack">
           <Card id="home-session" title="내 접속">
             <SessionList session={session} />
-            <p className="text-caption text-fg-muted">{SESSION_RULE}</p>
           </Card>
           <Card id="home-recovery" title="복구 수단">
             <RecoveryList session={session} />

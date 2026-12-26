@@ -3,7 +3,7 @@ import {
   INTEGRATION_ADMIN_DATABASE_URL_ENV,
   INTEGRATION_DATABASE_ROLE_MODE_ENV,
   parseIntegrationDatabaseRoleMode,
-} from '../integration/_support/integration-db-roles.js';
+} from '#api-test/integration/_support/integration-db-roles.js';
 
 const DEFAULT_DATABASE_URL =
   'postgresql://dormduri_dev:dormduri_dev_password@localhost:5432/dormduri?schema=public';

@@ -11,7 +11,7 @@ const CLOSED_SEARCH_MESSAGE = '지난 시즌 룸메이트 찾기 탐색이 종�
 const ENTRY_CLOSED_MESSAGE =
   '현재 상태에서는 룸메이트 찾기 탐색을 열 수 없어요. 시즌 참여 상태를 확인해 주세요.';
 const CAMPUS_MERGED_EMPTY_TITLE = '시즌에 참여한 룸메이트가 아직 없어요.';
-const CAMPUS_MERGED_EMPTY_MESSAGE = '시즌 등록을 마친 사용자가 생기면 이곳에 표시돼요.';
+const CAMPUS_MERGED_EMPTY_MESSAGE = '시즌 등록을 마친 회원이 생기면 이곳에 표시돼요.';
 const SAME_BUILDING_EMPTY_TITLE = '조건에 맞는 룸메이트가 아직 없어요.';
 const SAME_BUILDING_EMPTY_MESSAGE = '필터를 조금 넓히거나 새로고침 후 다시 확인해 보세요.';
 const BOOKMARK_ONLY_EMPTY_TITLE = '아직 저장한 후보가 없어요.';

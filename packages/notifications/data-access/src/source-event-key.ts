@@ -41,9 +41,33 @@ export const notificationSourceEventKeys = {
       input.changedAt.toISOString().replaceAll(':', ''),
     );
   },
+  /** An operator decided the appeal, which happens once. */
+  supportAppealDecided(ticketId: string) {
+    return sourceEventKey('support-ticket', ticketId, 'appeal-decided');
+  },
   /** The member's report was received. */
   reportReceived(reportId: string) {
     return sourceEventKey('report', reportId, 'received');
+  },
+  /** The review of the member's report ended. */
+  reportResolved(reportId: string) {
+    return sourceEventKey('report', reportId, 'resolved');
+  },
+  /** A measure on the member: each has the notice id of its own record. */
+  enforcementApplied(enforcementNoticeId: string) {
+    return sourceEventKey('enforcement', enforcementNoticeId, 'applied');
+  },
+  /** An operator took the measure back, which happens once: a replaced one never comes back either. */
+  enforcementLifted(enforcementNoticeId: string) {
+    return sourceEventKey('enforcement', enforcementNoticeId, 'lifted');
+  },
+  /** An operator replaced the nickname. */
+  nicknameEnforced(enforcementNoticeId: string) {
+    return sourceEventKey('enforcement', enforcementNoticeId, 'nickname-enforced');
+  },
+  /** An operator took that back, which happens once. */
+  nicknameRestored(enforcementNoticeId: string) {
+    return sourceEventKey('enforcement', enforcementNoticeId, 'nickname-restored');
   },
   /** A conversation thread started. */
   chatThreadCreated(threadId: string) {

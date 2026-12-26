@@ -123,7 +123,7 @@ API 서버, DB, 실사용 auth fixture가 필요한 end-to-end journey는 최상
 
 - Env parsing은 `apps/web/src/config/env.schema.ts`의 pure helper가 담당하고, runtime singleton은 `apps/web/src/config/env.ts`에서만 노출한다.
 - Generic BFF helper는 `/api/*`, auth BFF helper는 `/auth/*` upstream path만 조합한다. Prefix 밖 path나 absolute/open-proxy 형태 path는 upstream fetch 없이 safe error response로 닫는다.
-- Generic BFF helper(`forwardBffRequest`)는 `GET`이 아닌 요청의 출처를 확인하고 다른 출처면 upstream fetch 없이 403으로 거부한다. auth route는 출처를 기록만 한다([인증 정책](../../policies/authentication.md) `AU-R23`).
+- Generic BFF helper(`forwardBffRequest`)는 `GET`이 아닌 요청의 출처를 확인하고 다른 출처면 upstream fetch 없이 403으로 거부한다. auth route는 출처를 기록만 하고, 복구 이메일과 이메일 찾기 route의 쓰기만 같은 검사(`refuseForeignOrigin`)로 403을 낸다([인증 정책](../../policies/authentication.md) `AU-R23`).
 - Forwarded request headers는 allowlist 기반이다. Caller-supplied `cookie`, `authorization`, `x-api-key`, `host`, `content-length` 계열 header는 upstream을 덮어쓰지 못한다.
 - Upstream JSON parse 실패 또는 non-JSON body는 token/secret 값을 노출하지 않는 safe BFF error shape로 변환한다.
 - Auth success token rotation은 response body가 아니라 httpOnly cookie transport로 유지한다.

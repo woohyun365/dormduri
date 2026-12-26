@@ -491,3 +491,70 @@ test('the PASS line CLI needs every packet of the review closed and not raised (
   write('member.open.json', '{');
   refused('the open record of the other member cannot be read', /그룹/u);
 });
+
+// OSS-RL P10 goal 8: the closing record beside a Claude result names the models the reviewer used. A mark on them adds
+// one line for the PR reader; the PASS line stays as it is, and the gate reads only that.
+test('the PASS line CLI adds the reviewer models the closing record marks (R10-8)', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'knu-review-models-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const OWN = 'c542b64e-32855c6a';
+  const write = (name, value) =>
+    writeFileSync(join(root, name), typeof value === 'string' ? value : JSON.stringify(value));
+  const lines = (name = `${OWN}.result.json`) => {
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      [checkScript, '--result', join(root, name)],
+      { encoding: 'utf8' },
+    );
+    assert.equal(status, 0, stderr);
+    const [pass, ...rest] = stdout.trimEnd().split('\n');
+    assert.match(pass, /^- 리뷰 PASS: /u);
+    return rest;
+  };
+  const result = readFileSync(resultFixture('claude-pass.json'), 'utf8');
+  write(`${OWN}.result.json`, result);
+  assert.deepEqual(lines(), [], 'no closing record');
+  const [opus, sonnet] = ['claude-opus-5-6', 'claude-sonnet-5-6'];
+  const effortDiffers = [{ model: 'claude-opus-9', efforts: ['high', 'medium'] }];
+  const all = {
+    modelsUsed: ['claude-nova-1', 'claude-opus-9'],
+    requestedModel: opus,
+    notUpgraded: true,
+    differsFromRequested: true,
+    unknownModel: ['claude-nova-1', 'claude-opus-9'],
+    effortDiffers,
+  };
+  for (const [modelUse, expected] of [
+    [undefined, []],
+    [{ modelsUsed: [opus] }, []],
+    [{ modelsUsed: [opus], requestedModel: opus }, []],
+    [
+      { modelsUsed: [opus, sonnet], notUpgraded: true },
+      [`- 리뷰 모델: ${opus}, ${sonnet} (상향 리뷰가 아님)`],
+    ],
+    [
+      { modelsUsed: ['claude-opus-5-5'], requestedModel: opus, differsFromRequested: true },
+      [`- 리뷰 모델: claude-opus-5-5 (적은 판(${opus})과 다름)`],
+    ],
+    [
+      { modelsUsed: ['claude-opus-9'], unknownModel: ['claude-opus-9'] },
+      ['- 리뷰 모델: claude-opus-9 (처음 보는 판 claude-opus-9)'],
+    ],
+    [
+      { modelsUsed: ['claude-opus-9'], effortDiffers },
+      ['- 리뷰 모델: claude-opus-9 (작업 강도가 다름 claude-opus-9 high·medium)'],
+    ],
+    [
+      all,
+      [
+        `- 리뷰 모델: claude-nova-1, claude-opus-9 (상향 리뷰가 아님; 적은 판(${opus})과 다름; 처음 보는 판 claude-nova-1, claude-opus-9; 작업 강도가 다름 claude-opus-9 high·medium)`,
+      ],
+    ],
+  ]) {
+    write(`${OWN}.settled.json`, { valid: true, modelUse });
+    assert.deepEqual(lines(), expected, `R10-8: ${JSON.stringify(modelUse)}`);
+  }
+  // Only the closing record of the same packet is read.
+  write('copy.json', result);
+  assert.deepEqual(lines('copy.json'), [], 'a result outside a packet has no closing record');
+});

@@ -235,7 +235,7 @@ pnpm api:check
 ```bash
 pnpm --dir apps/api exec eslint \
   src/platform/runtime/app.config.ts \
-  src/auth/config/auth.config.ts \
+  src/user/auth/config/auth.config.ts \
   src/platform/database/database.config.ts \
   src/platform/database/prisma.service.ts \
   --no-warn-ignored
@@ -284,39 +284,59 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
 
 - 위 context는 아래 context의 공개 entry만 import하고, 아래 context는 위 context를 import하지 않는다. 같은 context 안 module은 서로 import할
   수 있다(아래 `restrictions`가 막는 것은 제외).
+- 다른 context의 파일은 `#<context>/<module>/….js`로 적고(예: `#matching/chat/chat.module.js`), 같은 context 안은 상대 경로로 적는다. module 이름이
+  context 이름과 같으면 한 번만 적는다(`#platform/…`, `#moderation/…`). 파일은 `src/<context>/<module>/`에 있다(`#matching/home/…`은 `src/matching/home/`).
+  이름과 폴더의 짝은 manifest의 `modules`가 정한다. 파일은 가장 깊은 폴더의 module에 속하므로 manifest의 glob `platform/**`는 `platform/health/` 파일을 포함하지 않는다. app 층 파일은 `src/`의 모든 context를, test 파일은 `src/`의 context와
+  `test/`의 공용 파일(`#api-test/….js`)을 이렇게 적는다.
+- `#…`를 파일로 푸는 표는 `package.json`의 `imports`다. 손으로 고치지 않고 `pnpm --dir apps/api context:specifiers`가 manifest에서 만든다. build한
+  image는 `dist`를 읽고, typecheck·ESLint·Vitest·`ts-esm-loader.mjs`는 조건 `dormduri-source`로 `src`를 읽는다.
 - 거꾸로 필요한 호출은 아래 context가 port(interface)와 registry를 공개 entry에 두고, 위 context module이 구현을 등록한다. 보존 archive
-  처리기가 이 모양이다: 각 owner module이 `retention/composition/retention-target-handler.registry.ts`에 등록하고 retention은 그 module을
+  처리기가 이 모양이다: 각 owner module이 `compliance/retention/composition/retention-target-handler.registry.ts`에 등록하고 retention은 그 module을
   import하지 않는다.
+- 구현이 하나 꼭 있어야 하는 port의 registry는 `platform/composition/required-port.ts`의 `RequiredPort`를 상속한다. `app/app.module.ts`가 import하는
+  `RequiredPortsCheckModule`이 시작할 때 구현이 없는 port를 찾아 이름을 적고 시작을 멈춘다. port를 더해도 이 검사는 고치지 않는다. 예는
+  `compliance/legal/ports/`(`auth`가 구현), `user/profiles/ports/`(`season-participants`·`matches`·`safety`가 구현), `matching/public-profiles/ports/`(`safety/blocks`가 구현)다.
+  구현 여럿을 모두 읽어야 하면 구현마다 registry를 하나씩 둔다. 그래야 빠진 하나의 이름이 시작 실패에 남는다. 예는 탈퇴 hold 원천 목록
+  `ACCOUNT_DELETION_HOLD_SOURCES`(`user/account-lifecycle/ports/account-deletion-hold-source.port.ts`)다.
+- route의 인증 접근 선언(`@Public()`·`@RequireCapability()`·`@CurrentUser()` 등)과 actor type은 `platform/security/access/**`에 있어 모든 context가 쓴다.
+  선언을 읽어 요청을 막는 guard와 session 판정은 auth에 있다.
 - module README의 import 설명이 이 절보다 넓게 읽히면 이 절과 manifest를 따른다.
-- app 층은 조립 root(manifest `compositionRoots`: `app.module.ts`, `lifecycle`, 설정 집계, runtime 준비, 복원 재적용 CLI, `src/*.spec.ts`)이고 그 위에
-  진입 파일(`entryFiles`)이 있다. 둘은 모든 context를 조립하지만 `restrictions`는 지킨다.
-- 여러 context가 쓰는 공개 port는 넷이다. 회원 문맥 읽기 `members/**`, auth 접근 port(`auth/auth.module.ts`·`auth/access/**`·
-  `auth/application/auth-actor-context*`), 보존 참여 port(manifest compliance `public`의 `retention/` 줄 가운데 `catalogue`·`disposal` 밖),
-  탈퇴 hold 원천 port(`account-lifecycle/ports/account-deletion-hold-source.port.ts`)다. 비밀번호 hash는 auth 안에서만 계산하고 가입은 hash port
+- app 층은 조립 root(manifest `compositionRoots`: `src/app/`의 `app.module.ts`, `lifecycle/`, 설정 집계 `config/`, runtime 준비 `bootstrap/`, 복원 재적용
+  CLI `restore-replay/`와 여러 context를 함께 조립하는 spec)이고 그 위에 `src/` 바로 아래 진입 파일(`entryFiles`)이 있다. 둘은 모든 context를 조립하지만 `restrictions`는 지킨다.
+- 여러 context가 쓰는 공개 port는 넷이다. 회원 문맥 읽기 `user/members/**`, auth 접근 port(`user/auth/auth.module.ts`·
+  `user/auth/access/authenticated-user.guard.ts`·`user/auth/application/auth-actor-context.resolver.ts`), 보존 참여 port(manifest compliance `public`의 `retention/` 줄 가운데 `catalogue`·`disposal` 밖),
+  탈퇴 port `user/account-lifecycle/ports/**`다. 탈퇴 port에서 hold 원천 다섯과 재가입 제한 판정은 `chat`·`season-participants`·`safety`·`support`가
+  등록하고, 지금 시즌과 참여를 답하는 port와 이용이 제한된 회원의 시즌 참여를 끝내는 port는
+  `season-participants`만 구현한다. 비밀번호 hash는 auth 안에서만 계산하고 가입은 hash port
   `AuthPasswordHasher`를 쓴다.
 - `restrictions`는 층과 공개 entry보다 좁은 금지다: user 안 module 순서(`accounts` ← `auth`·`profiles` ← `members`, `account-lifecycle`이 맨 위),
-  auth 접근 port, 보존 참여 port와 탈퇴 hold 원천 port를 쓰는 module 목록, profiles 내부, 보존 payload disclosure, 비밀번호 hash, 설정 집계.
-  항목마다 이유가 `message`에 있다. 항목이 가리키는 파일이나 이름이 사라지면 test가 실패한다. 돌아오면 안 되는 대상만 `absent`로 적는다.
-- 보존 contract `retention/catalogue/**`(보존 목록과 기간 상수)와 `retention/disposal/**`(파기 작업의 type)는 `src/`의 다른 파일을 import하지 않는
-  순수 data·type이라 platform 위 모든 module이 쓴다. 순수성은 `test/architecture/domains/retention-catalogue.spec.ts`가 본다.
+  auth 접근 port, 보존 참여 port와 탈퇴 port를 쓰는 module 목록, 보존 payload disclosure, 비밀번호 hash, 설정 집계.
+  항목마다 이유가 `message`에 있다. 항목이 가리키는 파일이나 이름, context가 사라지면 test가 실패한다. 돌아오면 안 되는 대상만 `absent`로 적는다.
+- 보존 contract `compliance/retention/catalogue/**`(보존 목록과 기간 상수)와 `compliance/retention/disposal/**`(파기 작업의 type)는 `src/`의 다른 파일을 import하지 않는
+  순수 data·type이라 platform 위 모든 module이 쓴다. 순수성은 `test/architecture/domains/compliance/retention-catalogue.spec.ts`가 본다.
 - 지금 남은 위반은 [`context-graph.baseline.json`](./context-graph.baseline.json)에 `<source> -> <target>` 줄로 적혀 있다. `upward`는 위 층 import,
   `nonPublic`은 공개 entry 밖 import다. 기준선은 줄이기만 한다. test는 지금 위반과 기준선이 같은지만 보므로 줄을 손으로 더하면 통과한다. 늘어난
   기준선은 리뷰에서 막는다.
-- 판정은 `src` 파일의 import·re-export·literal dynamic import·`import()` type을 본다. `test/` 파일은 import가 파일로 풀리는지만 본다. `@repo/*`
+- 층·공개 entry·`restrictions` 판정은 `src` 파일의 import·re-export·literal dynamic import·`import()` type을 본다. `test/` 파일은 import와 `vi.mock` 같은
+  mock의 module 인자가 파일로 풀리는지와 적는 방법만 본다. 변수에 담아 `import()`에 넘기는 경로처럼 `./….js`나 `#….js` 모양인 문자열도 app 파일을 가리키면
+  적는 방법을 본다. `@repo/*`
   library 사이 방향은 project graph 검사가 지킨다([infra 결정 `infra.arch.code-unit`](../../docs/architecture/decisions/infra.md#infraarchcode-unit)). 어느 context가 어느 domain library를
   import하는지는 아무 검사도 보지 않는다.
-- ESLint에는 import graph가 필요 없는 금지만 있다: 모든 `src/` 파일의 `forwardRef`, auth 밖의 `@repo/account-contract` auth 정책 export, spec 파일의
-  `node:fs`·`node:fs/promises`.
+- ESLint 규칙 `api/context-imports`는 같은 판정 code로 고치는 파일의 위반을 import 줄에 보인다. 기준선에 남은 줄과 manifest가 맞는지는 graph test만 본다.
+  그 밖에 ESLint가 직접 막는 것은 모든 `src/` 파일의 `forwardRef`, auth 밖의 `@repo/account-contract` auth 정책 export, spec 파일의
+  `node:fs`·`node:fs/promises`다.
 - 백오피스 API와 함께 쓰는 server code는 domain data-access library(`@repo/<domain>-data-access`)에 둔다. module은 그 함수에
   transaction client를 넘겨 부르고, library는 이 API code와 framework를 import하지 않는다([BE 결정 `be.domain.owner-unit/backoffice`](../../docs/architecture/decisions/be.md#bedomainowner-unitbackoffice)).
 
 ### 파일이나 import를 더할 때
 
-| 하는 일                                       | 할 것                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 있던 module 폴더 안에 새 파일                 | 할 것이 없다. 다른 context가 import해야 하는 파일이면 manifest의 그 context `public`에 적는다                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| 새 최상위 module                              | manifest의 그 context `modules`에 한 줄을 더하고 밖에서 쓰는 파일만 `public`에 적는다. `src/` 바로 아래에 새 파일을 두지 않는다. 새 module의 기본 자리는 그 context의 있던 module보다 위다: user의 새 module은 accounts·profiles·account-lifecycle과 auth 내부를 import하지 못하고, accounts·auth·profiles·members는 그 새 module을 import하지 못한다. compliance의 새 module은 retention이 import하지 못한다. 이 기본을 바꿔야 하면 앞의 것은 그 restriction의 `except`에, 뒤의 둘은 `allow`에 module을 더하고 PR 본문에 이유를 적는다 |
-| 위 층이나 공개 entry 밖 import가 필요함       | 기준선에 더하지 않는다. 아래 context가 정한 port를 위 context가 구현하게 하거나 공개 entry를 거친다. 공개 entry를 넓히면 PR 본문에 이유를 적는다                                                                                                                                                                                                                                                                                                                                                                                        |
-| `restrictions` 위반                           | 기준선에 적을 자리가 없다. 실패 줄 끝의 문장이 가리키는 port나 owner로 바꾼다. module이 그 port의 새 사용자이면(보존 archive에 넘기는 새 module, 탈퇴 hold 원천을 가진 새 기능 등) 그 restriction의 `except`에 더하고 PR 본문에 이유를 적는다. 금지를 지우거나 `to`를 좁히려면 결정 기록을 함께 고친다                                                                                                                                                                                                                                  |
-| 위반을 고침, 또는 dev를 받은 뒤 test가 실패함 | `pnpm --dir apps/api context:baseline`을 실행하고 줄어든 기준선을 commit한다. 이 명령은 고친 줄을 지우기만 하고, 새 위반이 있으면 파일을 그대로 두고 실패한다. 기준선을 다시 만드는 명령은 이것 하나다                                                                                                                                                                                                                                                                                                                                  |
-| 기준선에 있는 파일을 옮기거나 이름을 바꿈     | 그 줄의 경로만 새 경로로 직접 고친다. 줄 수는 늘리지 않는다                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 하는 일                                       | 할 것                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 있던 module 폴더 안에 새 파일                 | 할 것이 없다. 다른 context가 import해야 하는 파일이면 manifest의 그 context `public`에 적는다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 새 최상위 module                              | manifest의 그 context `modules`에 한 줄을 더하고 밖에서 쓰는 파일만 `public`에 적는다. 그다음 `pnpm --dir apps/api context:specifiers`로 `package.json`의 `imports`를 맞춘다. `src/` 바로 아래에 새 파일을 두지 않는다. 새 module의 기본 자리는 그 context의 있던 module보다 위다: user의 새 module은 accounts·profiles·account-lifecycle과 auth 내부를 import하지 못하고, accounts·auth·profiles·members는 그 새 module을 import하지 못한다. compliance의 새 module은 retention이 import하지 못한다. 이 기본을 바꿔야 하면 앞의 것은 그 restriction의 `except`에, 뒤의 둘은 `allow`에 module을 더하고 PR 본문에 이유를 적는다 |
+| import 적는 방법이 틀렸다는 실패              | `pnpm --dir apps/api context:specifiers`를 실행한다. 맞는 줄은 그대로 두므로 여러 번 돌려도 같다. `--check`를 붙이면 고칠 파일만 알리고 쓰지 않는다                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| dev를 받다 import 줄이 충돌함                 | 어느 쪽이든 파일로 풀리는 줄을 고른 뒤 `pnpm --dir apps/api context:specifiers`를 실행한다. 남은 줄은 이 명령이 규칙대로 고친다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 위 층이나 공개 entry 밖 import가 필요함       | 기준선에 더하지 않는다. 아래 context가 정한 port를 위 context가 구현하게 하거나 공개 entry를 거친다. 공개 entry를 넓히면 PR 본문에 이유를 적는다                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `restrictions` 위반                           | 기준선에 적을 자리가 없다. 실패 줄 끝의 문장이 가리키는 port나 owner로 바꾼다. module이 그 port의 새 사용자이면(보존 archive에 넘기는 새 module, 탈퇴 hold 원천을 가진 새 기능 등) 그 restriction의 `except`에 더하고 PR 본문에 이유를 적는다. 금지를 지우거나 `to`를 좁히려면 결정 기록을 함께 고친다                                                                                                                                                                                                                                                                                                                         |
+| 위반을 고침, 또는 dev를 받은 뒤 test가 실패함 | `pnpm --dir apps/api context:baseline`을 실행하고 줄어든 기준선을 commit한다. 이 명령은 고친 줄을 지우기만 하고, 새 위반이 있으면 파일을 그대로 두고 실패한다. 기준선을 다시 만드는 명령은 이것 하나다                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 기준선에 있는 파일을 옮기거나 이름을 바꿈     | 그 줄의 경로만 새 경로로 직접 고친다. 줄 수는 늘리지 않는다                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |

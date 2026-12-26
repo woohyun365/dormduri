@@ -2,7 +2,7 @@ import { chmod, mkdtemp, mkdir, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MountedFileSecretReader } from '../../../src/config/secrets/readers/mounted-file-secret-reader.js';
+import { MountedFileSecretReader } from '#platform/config/secrets/readers/mounted-file-secret-reader.js';
 
 describe('MountedFileSecretReader', () => {
   it('reads a regular secret file from the configured root', async () => {

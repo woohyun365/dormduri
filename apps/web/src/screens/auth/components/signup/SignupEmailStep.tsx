@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, type Ref } from 'react';
+import { useEffect, useId, useRef, type Ref } from 'react';
 import { inlineLink, primaryButton } from '@/screens/ui/controls';
 import { Callout } from '@/screens/ui/form';
 import { FormColumn, formStack } from '@/screens/ui/frame';
@@ -56,6 +56,7 @@ export function SignupEmailStep({
   onReenterEmail,
 }: SignupEmailStepProps) {
   const titleRef = useArrivalTitle(arrived);
+  const schoolId = useId();
   const returnedRef = useRef<HTMLDivElement>(null);
   // Why the member is back takes the focus after the title would, as the title alone would not say it.
   useEffect(() => {
@@ -66,7 +67,6 @@ export function SignupEmailStep({
     <FormColumn
       titleRef={titleRef}
       title={copy.title}
-      description={copy.description}
       step={<SignupStepBar step="EMAIL_VERIFICATION" />}
       secondary={
         verified ? (
@@ -113,15 +113,25 @@ export function SignupEmailStep({
           onCodeChange={onCodeChange}
         />
       ) : (
-        <EmailRequestForm
-          code={code}
-          email={email}
-          onEmailChange={onEmailChange}
-          onRequestCode={onRequestCode}
-          preparing={preparing}
-          locked={redirecting}
-          notice={returned ? <ReturnedNotice reason={returned} focusRef={returnedRef} /> : null}
-        />
+        <>
+          <p id={schoolId} className="sr-only">
+            {copy.description}
+          </p>
+          <EmailRequestForm
+            field={{
+              label: emailCodeCopy.emailLabel,
+              placeholder: emailCodeCopy.emailPlaceholder,
+              describedBy: schoolId,
+            }}
+            code={code}
+            email={email}
+            onEmailChange={onEmailChange}
+            onRequestCode={onRequestCode}
+            preparing={preparing}
+            locked={redirecting}
+            notice={returned ? <ReturnedNotice reason={returned} focusRef={returnedRef} /> : null}
+          />
+        </>
       )}
     </FormColumn>
   );

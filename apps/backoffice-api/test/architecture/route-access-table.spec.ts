@@ -69,8 +69,29 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'GET /support/tickets/:ticketId': 'admin:support:read',
   'POST /support/tickets/:ticketId/replies': 'admin:support:reply',
   'POST /support/tickets/:ticketId/resolve': 'admin:support:reply',
+  'GET /appeals': 'admin:appeal:decide',
+  'POST /appeals': 'admin:appeal:decide',
+  'GET /appeals/:ticketId': 'admin:appeal:decide',
+  'POST /appeals/:ticketId/decision': 'admin:appeal:decide',
+  'GET /reports': 'admin:report:read',
+  'GET /reports/:reportId': 'admin:report:read',
+  'POST /reports/:reportId/review-start': 'admin:report:decide',
+  'POST /reports/:reportId/decision': 'admin:report:decide',
+  'GET /users/:userId/sanctions': 'admin:user:read',
+  'POST /users/:userId/nickname/enforce': 'admin:user:nickname-enforce+reauth',
+  'POST /users/:userId/restricted-withdrawal': 'admin:sanction:decide+reauth',
+  'POST /sanctions': 'admin:sanction:decide',
+  'POST /sanctions/:sanctionId/revoke': 'admin:sanction:decide+reauth',
+  'POST /sanctions/:sanctionId/replace': 'admin:sanction:decide+reauth',
+  'POST /content-measures/:measureId/restore': 'admin:sanction:decide',
   'POST /users/lookup': 'admin:user:read',
+  'POST /users/code-mail-lookup': 'admin:user:read',
+  'GET /users/auth-events/daily': 'admin:user:read',
+  'GET /users/auth-events': 'admin:user:read',
+  'GET /users/signup-funnel': 'admin:user:read',
   'GET /users/:userId': 'admin:user:read',
+  'POST /users/:userId/sessions/end': 'admin:user:session-end',
+  'POST /users/:userId/academic-grants': 'admin:user:academic-grant+reauth',
   'GET /notices': 'admin:notice:edit|admin:notice:publish',
   'POST /notices': 'admin:notice:edit',
   'GET /notices/:noticeId': 'admin:notice:edit|admin:notice:publish',
@@ -80,8 +101,48 @@ const EXPECTED_ROUTE_ACCESS: Record<string, string> = {
   'POST /notices/:noticeId/cancel-schedule': 'admin:notice:publish+reauth',
   'PUT /notices/:noticeId/published': 'admin:notice:publish+reauth',
   'POST /notices/:noticeId/withdraw': 'admin:notice:publish+reauth',
+  'GET /faq/articles': 'admin:faq:edit|admin:faq:publish',
+  'POST /faq/articles': 'admin:faq:edit',
+  'GET /faq/articles/:articleId': 'admin:faq:edit|admin:faq:publish',
+  'PUT /faq/articles/:articleId': 'admin:faq:edit',
+  'PUT /faq/articles/:articleId/published': 'admin:faq:publish+reauth',
+  'POST /faq/articles/:articleId/publication': 'admin:faq:publish+reauth',
+  'GET /faq/inquiry-stats': 'admin:faq:edit',
+  'GET /moderation/terms': 'admin:moderation:term-write',
+  'POST /moderation/terms': 'admin:moderation:term-write+reauth',
+  'PUT /moderation/terms/:termId': 'admin:moderation:term-write+reauth',
+  'GET /moderation/nickname-reviews': 'admin:moderation:nickname-review',
+  'POST /moderation/nickname-reviews/recheck': 'admin:moderation:nickname-review',
+  'POST /moderation/nickname-reviews/:itemId/dismiss': 'admin:moderation:nickname-review',
   'GET /operations/overview': 'admin:operations:read',
+  'POST /retention/lookups/identities': 'admin:restricted:retained-vault-read+reauth',
+  'POST /retention/lookups/vault-objects': 'admin:restricted:retained-vault-read+reauth',
+  'GET /retention/requests':
+    'admin:restricted:retained-vault-read|admin:restricted:retention-hold|admin:retention:approve',
+  'POST /retention/requests': 'admin:restricted:retained-vault-read+reauth',
+  'GET /retention/requests/:requestId':
+    'admin:restricted:retained-vault-read|admin:restricted:retention-hold|admin:retention:approve',
+  'POST /retention/requests/:requestId/approve': 'admin:retention:approve+reauth',
+  'POST /retention/requests/:requestId/reject': 'admin:retention:approve+reauth',
+  'POST /retention/requests/:requestId/cancel': 'admin:restricted:retained-vault-read+reauth',
+  'POST /retention/requests/:requestId/open': 'admin:restricted:retained-vault-read+reauth',
+  'GET /retention/holds': 'admin:restricted:retention-hold|admin:retention:approve',
+  'GET /retention/holds/:retentionCaseId':
+    'admin:restricted:retention-hold|admin:retention:approve',
 };
+
+/** The routes a restricted permission opens: retained personal data only (OA-R11). */
+const RESTRICTED_ROUTES = [
+  'GET /retention/holds',
+  'GET /retention/holds/:retentionCaseId',
+  'GET /retention/requests',
+  'GET /retention/requests/:requestId',
+  'POST /retention/lookups/identities',
+  'POST /retention/lookups/vault-objects',
+  'POST /retention/requests',
+  'POST /retention/requests/:requestId/cancel',
+  'POST /retention/requests/:requestId/open',
+];
 
 interface RouteEntry {
   readonly key: string;
@@ -173,14 +234,33 @@ describe('backoffice route access table', () => {
     expect(routes).toHaveLength(Object.keys(EXPECTED_ROUTE_ACCESS).length);
   });
 
-  it('accepts only contract permissions, never a restricted one', () => {
+  it('accepts only contract permissions', () => {
     const permissions = routes.flatMap((route) =>
       route.access?.kind === 'permission' ? route.access.anyOf : [],
     );
     for (const permission of permissions) {
       expect(BACKOFFICE_PERMISSIONS).toContain(permission);
-      expect(permission.startsWith('admin:restricted:')).toBe(false);
     }
+  });
+
+  it('opens a restricted permission on the retained data routes alone, each with a re-authentication but the four reads', () => {
+    const restricted = routes.filter(
+      ({ access }) =>
+        access?.kind === 'permission' &&
+        access.anyOf.some((permission) => permission.startsWith('admin:restricted:')),
+    );
+    expect(restricted.map((route) => route.key).sort()).toEqual(RESTRICTED_ROUTES);
+    expect(
+      restricted
+        .filter((route) => !describeRouteAccess(route.access).endsWith('+reauth'))
+        .map((route) => route.key)
+        .sort(),
+    ).toEqual([
+      'GET /retention/holds',
+      'GET /retention/holds/:retentionCaseId',
+      'GET /retention/requests',
+      'GET /retention/requests/:requestId',
+    ]);
   });
 
   it('asks for a passkey re-authentication on a password change and a reset code (OA-R4, OA-R13)', () => {

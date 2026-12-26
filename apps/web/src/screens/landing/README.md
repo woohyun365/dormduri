@@ -90,7 +90,7 @@ import, lint, token)은 [새 화면 계층 README](../README.md)를 따릅니다
   이름입니다(가입: "학교 이메일로 시작하기"). 헤더만 320·360px 폭 때문에 "시작하기"를 씁니다(Owner 예외).
 - 예시 화면과 예시 답(`model/demoData.ts`, 게시판 글 `examplePost`)은 예시라고 표시하고 실제 사용자 정보·점수·결과를 쓰지
   않습니다.
-- FAQ의 질문과 답은 고객센터 FAQ의 게시본이 원본입니다(`apps/api/src/support`, 노출 자리 `LANDING`). 이 화면은 절 제목과 고객센터
+- FAQ의 질문과 답은 고객센터 FAQ의 게시본이 원본입니다(`apps/api/src/engagement/support`, 노출 자리 `LANDING`). 이 화면은 절 제목과 고객센터
   link 이름만 소유합니다.
 - 서비스 외부 문의 주소는 링크가 아닌 글로 둡니다. 문의 이름·주소의 글자는 법적 문서 화면과 함께 쓰는 원본
   `src/screens/ui/model/serviceNotices.ts`에 있고 `landingCopy.ts`가 import합니다.

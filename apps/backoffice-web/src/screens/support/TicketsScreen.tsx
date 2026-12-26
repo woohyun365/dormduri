@@ -96,9 +96,7 @@ export function TicketsScreen({
       </div>
       {tickets.length === 0 ? (
         status === undefined && category === undefined ? (
-          <EmptyState icon="inquiry" title="답할 문의가 없습니다.">
-            회원이 새 문의를 남기거나 다시 글을 쓰면 여기에 보입니다.
-          </EmptyState>
+          <EmptyState icon="inquiry" title="답할 문의가 없습니다." />
         ) : (
           <EmptyState
             icon="inquiry"

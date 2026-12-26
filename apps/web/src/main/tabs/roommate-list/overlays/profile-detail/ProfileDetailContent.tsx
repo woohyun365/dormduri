@@ -52,9 +52,7 @@ export function FullDetailContent({
       ) : (
         <section className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
           <p className="text-sm font-bold text-slate-700">세부 적합도 기록은 제공되지 않아요.</p>
-          <p className="mt-1 text-xs leading-5 text-slate-600">
-            당시 저장된 결과만 표시하며 현재 프로필로 다시 계산하지 않아요.
-          </p>
+          <p className="mt-1 text-xs leading-5 text-slate-600">그때의 결과예요.</p>
         </section>
       )}
       {showActionSummary ? (

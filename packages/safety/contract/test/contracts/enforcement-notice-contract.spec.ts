@@ -14,12 +14,12 @@ describe('enforcement notice shared contract', () => {
       enforcementNoticeListResponseSchema.parse({
         items: [
           {
-            id: 'season-participant:participant-1',
-            actionType: 'MATCHING_RESTRICTION',
+            id: 'sanction.sanction-1',
+            actionType: 'CONTENT_RESTRICTION',
             reasonCategory: 'HATE_OR_DISCRIMINATION',
             status: 'ACTIVE',
             seasonLabel: '2026년 2학기',
-            scopeLabel: '2026년 2학기 · 다산관 룸메 탐색/매칭',
+            scopeLabel: '2026년 2학기 · 다산관 룸메 찾기·매칭',
             policyBasisSummary: '서비스 이용 기준에 따라 필요한 범위에서 적용된 제한이에요.',
             effectiveFrom: serverTime,
             effectiveUntil: '2026-08-31T00:00:00.000Z',
@@ -28,18 +28,18 @@ describe('enforcement notice shared contract', () => {
         ],
         pageInfo: { hasNextPage: false, nextCursor: null },
       }),
-    ).toMatchObject({ items: [{ actionType: 'MATCHING_RESTRICTION' }] });
+    ).toMatchObject({ items: [{ actionType: 'CONTENT_RESTRICTION' }] });
 
     expect(() =>
       enforcementNoticeListResponseSchema.parse({
         items: [
           {
-            id: 'season-participant:participant-1',
-            actionType: 'MATCHING_RESTRICTION',
+            id: 'sanction.sanction-1',
+            actionType: 'CONTENT_RESTRICTION',
             reasonCategory: 'POLICY_VIOLATION',
             status: 'ACTIVE',
             seasonLabel: '2026년 2학기',
-            scopeLabel: '2026년 2학기 룸메 탐색/매칭',
+            scopeLabel: '2026년 2학기 룸메 찾기·매칭',
             policyBasisSummary: '서비스 이용 기준에 따라 필요한 범위에서 적용된 제한이에요.',
             effectiveFrom: serverTime,
             effectiveUntil: '2026-08-31T00:00:00.000Z',

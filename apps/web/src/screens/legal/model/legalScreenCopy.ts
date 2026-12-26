@@ -33,9 +33,10 @@ export const legalScreenCopy = {
   changeSummaryLabel: '변경 요약',
   tocLabel: '목차',
   actionsLabel: '문서 도구',
-  printLabel: '인쇄하기',
+  printLabel: '인쇄',
   copyLinkLabel: '링크 복사',
   copyLinkDone: '현재 문서 링크를 복사했습니다.',
+  copyLinkDoneShort: '복사했습니다',
   copyLinkUnavailable:
     '이 브라우저에서는 링크 복사를 쓸 수 없습니다. 주소창의 주소를 복사해 주세요.',
   noticeLabel: { INFO: '안내', WARNING: '주의' },
@@ -43,14 +44,16 @@ export const legalScreenCopy = {
   // was checked under its own label (two short lines, Owner 2026-11-26).
   lastSuccessNotice: '최신 판을 확인할 수 없어 마지막으로 확인한 판을 보여 드립니다.',
   checkedAtLabel: '확인 시각',
-  versionsTitle: '적용 기간과 이전 판',
   versionStatusLabel: {
     scheduled: '시행 예정 판',
     current: '지금 적용하는 판',
     previous: '이전 판',
   },
-  viewingVersionLabel: '지금 보는 판',
-  viewVersionLabel: '보기',
+  versionListTitle: '판 목록',
+  versionCounts: (current: number, previous: number) =>
+    previous > 0 ? `지금 ${current}판 · 이전 판 ${previous}개` : `지금 ${current}판`,
+  versionListColumns: { version: '판', period: '시행 기간', changes: '변경 내용' },
+  versionNumber: (number: number) => `${number}판`,
   scheduledLabel: '새 판 공지',
   scheduledNotice: (date: string, name: string) =>
     `${date}부터 적용하는 새 ${name}이 공지되어 있습니다.`,
@@ -66,7 +69,7 @@ export const legalScreenCopy = {
   ],
   viewCurrentVersionLabel: '지금 판 보기',
   comparisonTitle: '이전 판과 달라진 조항',
-  comparisonLinkLabel: '달라진 조항 보기',
+  comparisonLinkLabel: '변경 내용 보기',
   articleChangeLabel: { added: '더함', removed: '뺌', changed: '바뀜' },
   comparisonBeforeLabel: '이전 판',
   comparisonAfterLabel: '이 판',

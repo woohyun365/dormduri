@@ -132,6 +132,38 @@ export const FIXTURES = Object.freeze([
       '192.0.2.0/24 - [11/Nov/2026:10:00:14 +0900] "GET /terms HTTP/1.1" 200 2048 "fixture-agent-17" "fixture-request-0017"',
     renderLimit: 'ignored',
   },
+  // 조치 고지 번호는 장부 종류와 번호를 점으로 잇는다(`sanction.<id>`·`content-measure.<id>`). 종류까지 한 조각을 가린다.
+  {
+    service: 'ingress',
+    input: `192.0.2.0/24 - [11/Nov/2026:10:00:15 +0900] "GET /account/records/measures/sanction.${CUID} HTTP/1.1" 200 2048 "fixture-agent-18" "fixture-request-0018"`,
+    expected:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:15 +0900] "GET /account/records/measures/:id HTTP/1.1" 200 2048 "fixture-agent-18" "fixture-request-0018"',
+  },
+  {
+    service: 'ingress',
+    input: `192.0.2.0/24 - [11/Nov/2026:10:00:16 +0900] "GET /api/enforcements/content-measure.${CUID} HTTP/1.1" 200 512 "fixture-agent-19" "fixture-request-0019"`,
+    expected:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:16 +0900] "GET /api/enforcements/:id HTTP/1.1" 200 512 "fixture-agent-19" "fixture-request-0019"',
+  },
+  // 고객센터의 문의 번호와 이의 대상(query).
+  {
+    service: 'ingress',
+    input: `192.0.2.0/24 - [11/Nov/2026:10:00:17 +0900] "GET /support/inquiries/${UUID} HTTP/2.0" 200 2048 "fixture-agent-20" "fixture-request-0020"`,
+    expected:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:17 +0900] "GET /support/inquiries/:id HTTP/2.0" 200 2048 "fixture-agent-20" "fixture-request-0020"',
+  },
+  {
+    service: 'ingress',
+    input: `192.0.2.0/24 - [11/Nov/2026:10:00:18 +0900] "POST /api/support/tickets/${UUID}/messages HTTP/2.0" 201 512 "fixture-agent-21" "fixture-request-0021"`,
+    expected:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:18 +0900] "POST /api/support/tickets/:id/messages HTTP/2.0" 201 512 "fixture-agent-21" "fixture-request-0021"',
+  },
+  {
+    service: 'ingress',
+    input: `192.0.2.0/24 - [11/Nov/2026:10:00:19 +0900] "GET /support/inquiries/new?category=APPEAL&appeal=SANCTION&related=sanction.${CUID} HTTP/2.0" 307 0 "fixture-agent-22" "fixture-request-0022"`,
+    expected:
+      '192.0.2.0/24 - [11/Nov/2026:10:00:19 +0900] "GET /support/inquiries/new HTTP/2.0" 307 0 "fixture-agent-22" "fixture-request-0022"',
+  },
 ]);
 
 // 입력에는 있고 Loki에는 없어야 하는 값(양성 대조: 입력에 실제로 있는지 judge가 먼저 본다).

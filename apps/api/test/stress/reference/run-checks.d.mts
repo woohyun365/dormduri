@@ -13,6 +13,8 @@ export function startProblems(input: {
   readonly stage: Stage;
   readonly now: number;
   readonly createdAt: number;
+  /** 참조 host를 먼저 만들었으면 그때. */
+  readonly hostCreatedAt?: number;
   readonly burstPercent: number | null;
 }): string[];
 export function accountProblems(input: {
@@ -25,6 +27,19 @@ export function mailProblem(input: {
   readonly sink: { readonly before: number; readonly after: number };
   readonly api: { readonly before: number; readonly after: number };
 }): string | null;
+export function memoryProblems(availableKiB: number): string[];
+export function notificationArguments(input: {
+  readonly stage: Stage;
+  readonly accountSerial: number | null;
+}): (number | string | null)[];
+export function clockOffset(
+  answers: readonly {
+    readonly sentAt: number;
+    readonly answeredAt: number;
+    readonly remote: number;
+  }[],
+): number | null;
+export function problemText(error: Error, secrets?: readonly string[]): string;
 export function redact(text: string, secrets?: readonly string[]): string;
 export function nextSerial(
   earlier: readonly {

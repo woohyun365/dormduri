@@ -77,7 +77,7 @@ export function HomeActivityPanel({
     <StaticActivityCard
       eyebrow="비시즌"
       title="이전 기록 중심으로 확인해요"
-      body="비시즌에는 타인 탐색과 새 매칭 요청이 닫혀요. 지금은 과거 매칭 기록과 내 정보 확인만 이용할 수 있어요."
+      body="지금은 시즌이 아니에요. 지난 매칭 기록을 볼 수 있어요."
       icon={History}
       action={{
         label: viewModel.capabilities.canViewMatchHistory ? '이전 기록 보기' : '내 정보 확인',

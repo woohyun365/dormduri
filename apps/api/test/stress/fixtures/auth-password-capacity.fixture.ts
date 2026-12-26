@@ -6,17 +6,17 @@ import { fileURLToPath } from 'node:url';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
-import { hashAuthPersistenceDimension } from '../../../src/auth/persistence/auth-persistence-dimension.js';
-import { DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION } from '../../../src/auth/config/auth.config.js';
-import { hashOpaqueToken } from '../../../src/auth/sessions/opaque-token.js';
-import { hashVerificationGrant } from '../../../src/auth/verification/grant/auth-verification-grant.js';
-import { DEFAULT_DATABASE_URL } from '../../../src/platform/database/database.config.js';
+import { hashAuthPersistenceDimension } from '@repo/account-data-access';
+import { DEFAULT_AUTH_PERSISTENCE_HMAC_KEY_VERSION } from '#user/auth/config/auth.config.js';
+import { hashOpaqueToken } from '#user/auth/sessions/opaque-token.js';
+import { hashVerificationGrant } from '#user/auth/verification/grant/auth-verification-grant.js';
+import { DEFAULT_DATABASE_URL } from '#platform/database/database.config.js';
 import { PrismaClient } from '@repo/database/client';
 import { toLegalKstDate } from '@repo/legal-util';
 import {
   buildPrismaSessionOptions,
   stripPrismaConnectionOptions,
-} from '../../../src/platform/database/prisma.service.js';
+} from '#platform/database/prisma.service.js';
 import { redactStressFixtureSecrets } from '../safety/stress-secret-redaction.js';
 import { assertStressFixtureApplyAllowed } from './stress-fixture.apply-guard.js';
 import { createStressFixtureConfigFromEnv } from './stress-fixture.config.js';

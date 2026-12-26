@@ -1,9 +1,12 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { AccessControlModule } from './access-control/access-control.module.js';
 import { AdminIdentityModule } from './admin-identity/admin-identity.module.js';
+import { AppealsModule } from './appeals/appeals.module.js';
 import { AuditModule } from './audit/audit.module.js';
+import { FaqModule } from './faq/faq.module.js';
 import { HealthController } from './health/health.controller.js';
 import { LegalModule } from './legal/legal.module.js';
+import { ModerationModule } from './moderation/moderation.module.js';
 import { NoticesModule } from './notices/notices.module.js';
 import { OperationsModule } from './operations/operations.module.js';
 import {
@@ -11,6 +14,9 @@ import {
   MetricsTokenGuard,
 } from './platform/observability/metrics.controller.js';
 import { PlatformModule, type PlatformOptions } from './platform/platform.module.js';
+import { ReportsModule } from './reports/reports.module.js';
+import { RetentionModule } from './retention/retention.module.js';
+import { SanctionsModule } from './sanctions/sanctions.module.js';
 import { SupportModule } from './support/support.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -24,9 +30,15 @@ export class BackofficeAppModule {
         AuditModule,
         AdminIdentityModule,
         AccessControlModule,
+        AppealsModule,
+        FaqModule,
         LegalModule,
+        ModerationModule,
         NoticesModule,
         OperationsModule,
+        ReportsModule,
+        RetentionModule,
+        SanctionsModule,
         SupportModule,
         UsersModule,
       ],

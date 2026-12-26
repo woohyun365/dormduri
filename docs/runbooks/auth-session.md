@@ -37,7 +37,7 @@ api_auth_mail_outbox_lag_seconds
 
 1. Grafana에서 real/dummy p95와 in-flight를 함께 확인한다.
 2. API HTTP p95·5xx, container CPU/memory, Prisma waiting connection을 같은 시간 범위로 확인한다.
-3. `api_auth_login_throttle_total` 증가 여부로 network abuse와 정상 피크를 구분한다.
+3. `api_auth_login_throttle_total` 증가 여부로 network abuse와 정상 피크를 구분한다. 로그인한 회원의 429는 `api_auth_member_throttle_total`에서 계정 기준(`account`)과 session 확인 전의 주소 기준(`address_session`)을 나눠 본다.
 4. 단일 actor/email/IP을 metric label이나 공유 문서에서 찾지 않는다. 필요한 원인 조사는 접근 통제된 structured security event에서 수행한다.
 5. 서비스가 회복되지 않으면 login burst/sustained guard를 보수적으로 조정하거나 API replica/capacity를 확장한다.
 6. Argon2id memory profile 변경은 현재 19MiB local constrained baseline과 운영 지표를 비교하는 별도 capacity/credential migration decision 없이 진행하지 않는다.
@@ -66,6 +66,8 @@ Reset abuse는 `api_auth_verification_operations_total`의 reset request `accept
 `AuthMailFailureSpike`는 owner-local dispatch counter에서 10분 동안 `failed`/`unknown` outcome이 3회 이상, `AuthMailOutboxLagHigh`는 dispatcher가 관측한 가장 오래된 처리 가능 outbox가 60초를 넘긴 상태다. `AuthMailFailureObserved`는 1시간 안에 `failed`/`unknown`이 한 건이라도 있으면 울린다. 발송량이 적어(배포마다 smoke의 변경 알림 한두 통) 10분 3회 기준이 SES 발송 정지를 놓칠 수 있어 둔 경보이고, 배포로 container가 바뀐 뒤 처음 생긴 실패 series도 센다. 배포 직후 울리면 그 배포의 smoke 변경 알림(합성 계정 주소, SES mailbox simulator)이 실패한 것이므로 아래 3의 SES 계정 상태(발송 정지·sandbox)와 발신 주소 설정부터 본다.
 
 중대 판의 개정 안내 메일(메일 종류 `LEGAL_REVISION_NOTICE`)도 같은 dispatcher·지표·경보로 나간다. 처리 가능 시각을 줄 선 안내 메일 전체로 초당 5통씩 늦춰 넣으므로 지연은 그 시각부터 잰다. 안내 메일의 대상과 확인 절차는 [개정 안내 메일](legal-publication.md#개정-안내-메일)이 소유한다.
+
+문의 답변·해결 메일과 이용 정지·영구정지 고지 메일은 알림 module의 다른 dispatcher(`notification_mail_dispatcher`)가 같은 SES 설정으로 보낸다. `NotificationMailDeliveryFailing`은 1시간 안에 `api_notification_mail_dispatch_total`의 `failed`·`abandoned`가 세 번 이상 늘면 울린다. `[NotificationMailDispatcher] send failed` log 줄의 항목은 아래 4와 같으므로 SES 계정·credential·발신 주소를 같은 순서로 본다. 실패한 메일은 처음 발송을 합쳐 약 두 시간 동안 8번까지 스스로 시도하고, 그 뒤에는 대기열 행을 지운다(`abandoned`). 회원의 알림함에는 이미 알림이 있어 손으로 다시 보내지 않는다. `skipped`는 회원이 메일을 껐거나 탈퇴한 정상 결과다.
 
 1. `api_auth_mail_dispatch_total`의 `failed`, `unknown`, `superseded`, `accepted`를 비교한다.
 2. `api_auth_mail_outbox_lag_seconds`, dispatcher container health, DB connection waiting을 같은 시간 범위로 확인한다.
@@ -98,7 +100,7 @@ DB 행을 고치지 않고(잠금을 풀거나 코드를 다시 보내지 않음
 
 1. `api_auth_signup_nickname_validation_total`, `api_auth_signup_final_admission_total`, `api_auth_sensitive_mutations_total`의 bounded outcome만 확인한다.
 2. final admission `throttled`가 증가할 때 password hash `started`가 같은 비율로 증가하지 않는지 확인한다. 제한은 hash보다 먼저 실행되어야 한다.
-3. change-password throttle이 증가하면 로그인 lock row를 조정하지 말고 session 단위 제한과 전역 IP 제한을 구분한다.
+3. change-password throttle이 증가하면 로그인 lock row를 조정하지 말고 session 단위 제한과 전역 요청 제한(계정 기준)을 구분한다.
 4. shared NAT 의심 시 raw IP를 dashboard label에 추가하지 않는다. 접근 통제된 HMAC security dimension과 aggregate HTTP 지표를 함께 조사한다.
 5. multi-instance limiter 우회가 의심되면 request log와 throttle metric, production-like 부하 evidence를 함께 분석한다. 특정 인프라 도입 여부를 runtime auth state로 계산하지 않는다.
 

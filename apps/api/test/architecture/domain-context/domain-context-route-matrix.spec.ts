@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   CurrentSeasonParticipationController,
   CurrentSeasonProfileController,
-} from '../../../src/season-participants/current-season-participation.controller.js';
-import { DOMAIN_CONTEXT_REQUIREMENTS_METADATA_KEY } from '../../../src/platform/domain-context/domain-context.decorator.js';
-import type { ChatThreadMemberContextRequirement } from '../../../src/chat/context/chat-thread-context-requirement.js';
-import type { ActiveMatchParticipantContextRequirement } from '../../../src/matches/context/active-match-context-requirement.js';
-import type { CurrentSeasonParticipantContextRequirement } from '../../../src/season-participants/context/current-season-participant-context-requirement.js';
-import { CurrentSeasonParticipantContextGuard } from '../../../src/season-participants/context/current-season-participant-context.guard.js';
-import { AuthRealtimeTicketController } from '../../../src/auth/realtime-tickets/auth-realtime-ticket.controller.js';
-import { ChatController } from '../../../src/chat/chat.controller.js';
-import { ChatThreadContextGuard } from '../../../src/chat/context/chat-thread-context.guard.js';
-import { MatchesController } from '../../../src/matches/matches.controller.js';
-import { ActiveMatchContextGuard } from '../../../src/matches/active/context/active-match-context.guard.js';
-import { RoommateSearchController } from '../../../src/roommate-search/roommate-search.controller.js';
-import { ProfilesController } from '../../../src/profiles/profiles.controller.js';
+} from '#matching/season-participants/current-season-participation.controller.js';
+import { DOMAIN_CONTEXT_REQUIREMENTS_METADATA_KEY } from '#platform/domain-context/domain-context.decorator.js';
+import type { ChatThreadMemberContextRequirement } from '#matching/chat/context/chat-thread-context-requirement.js';
+import type { ActiveMatchParticipantContextRequirement } from '#matching/matches/context/active-match-context-requirement.js';
+import type { CurrentSeasonParticipantContextRequirement } from '#matching/season-participants/context/current-season-participant-context-requirement.js';
+import { CurrentSeasonParticipantContextGuard } from '#matching/season-participants/context/current-season-participant-context.guard.js';
+import { AuthRealtimeTicketController } from '#user/auth/realtime-tickets/auth-realtime-ticket.controller.js';
+import { ChatController } from '#matching/chat/chat.controller.js';
+import { ChatThreadContextGuard } from '#matching/chat/context/chat-thread-context.guard.js';
+import { MatchesController } from '#matching/matches/matches.controller.js';
+import { ActiveMatchContextGuard } from '#matching/matches/active/context/active-match-context.guard.js';
+import { RoommateSearchController } from '#matching/roommate-search/roommate-search.controller.js';
+import { ProfilesController } from '#matching/public-profiles/profiles.controller.js';
 
 const NEST_GUARDS_METADATA = '__guards__';
 

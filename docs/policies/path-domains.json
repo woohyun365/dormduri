@@ -2,14 +2,16 @@
   "schema": "lifecycle-path-domains/v1",
   "confirmedBy": {
     "status": "owner-confirmed",
-    "date": "2026-12-22",
-    "basis": "#1414"
+    "date": "2026-12-26",
+    "basis": "#1375"
   },
   "productRoots": [
     "apps/**",
     "packages/database/**",
     "packages/account/**",
     "packages/legal/**",
+    "packages/matching/**",
+    "packages/moderation/**",
     "packages/notifications/**",
     "packages/profile/**",
     "packages/retention/**",
@@ -25,52 +27,58 @@
   "entries": [
     {
       "globs": [
-        "apps/api/src/auth/**",
+        "apps/api/src/user/auth/**",
+        "apps/api/src/platform/security/access/**",
         "apps/api/src/ses-preflight-cli.ts",
-        "apps/api/src/identity/**",
-        "apps/api/src/accounts/**",
-        "apps/api/src/members/**",
-        "apps/api/src/account-lifecycle/**",
-        "apps/api/src/profiles/identity/**",
-        "apps/api/src/profiles/current-user/**"
+        "apps/api/src/user/identity/**",
+        "apps/api/src/user/accounts/**",
+        "apps/api/src/user/members/**",
+        "apps/api/src/user/account-lifecycle/**",
+        "apps/api/src/app/restore-replay/**",
+        "apps/api/src/user/profiles/identity/**",
+        "apps/api/src/user/profiles/current-user/**"
       ],
       "domains": ["account", "authentication", "profile-model", "access-eligibility"]
     },
     {
       "globs": [
-        "apps/api/src/seasons/**",
-        "apps/api/src/dormitories/**",
-        "apps/api/src/lifecycle/**"
+        "apps/api/src/matching/seasons/**",
+        "apps/api/src/matching/dormitories/**",
+        "apps/api/src/app/lifecycle/**"
       ],
       "domains": ["season-lifecycle"]
     },
     {
-      "globs": ["apps/api/src/season-participants/**"],
+      "globs": ["apps/api/src/matching/season-participants/**"],
       "domains": ["season-participation", "profile-model"]
     },
     {
-      "globs": ["apps/api/src/profiles/**"],
+      "globs": ["apps/api/src/user/profiles/**", "apps/api/src/matching/public-profiles/**"],
       "domains": ["profile-model"]
     },
     {
-      "globs": ["apps/api/src/matches/**"],
+      "globs": ["apps/api/src/matching/matches/**"],
       "domains": ["matching-lifecycle", "matching-algorithm"]
     },
     {
-      "globs": ["apps/api/src/roommate-search/**"],
+      "globs": ["apps/api/src/matching/bookmarks/**"],
+      "domains": ["matching-lifecycle"]
+    },
+    {
+      "globs": ["apps/api/src/matching/roommate-search/**"],
       "domains": ["roommate-searching"]
     },
     {
-      "globs": ["apps/api/src/chat/**", "apps/api/src/realtime/**"],
+      "globs": ["apps/api/src/matching/chat/**", "apps/api/src/platform/realtime/**"],
       "domains": ["chat-lifecycle"]
     },
     {
-      "globs": ["apps/api/src/moderation/**", "apps/api/src/social-safety/**"],
+      "globs": ["apps/api/src/moderation/**", "apps/api/src/safety/**", "packages/moderation/**"],
       "domains": ["community-safety", "incident-enforcement"]
     },
     {
       "globs": [
-        "apps/api/src/support/**",
+        "apps/api/src/engagement/support/**",
         "apps/backoffice-api/src/support/**",
         "packages/support/**",
         "packages/database/prisma/sql/closeIdleSupportTickets.sql"
@@ -82,45 +90,65 @@
       "domains": ["support-communication", "data-retention"]
     },
     {
-      "globs": ["apps/api/src/notifications/**", "apps/api/src/notices/**"],
+      "globs": ["packages/database/prisma/sql/disposeEndedUserBlocks.sql"],
+      "domains": ["community-safety", "data-retention"]
+    },
+    {
+      "globs": [
+        "packages/database/prisma/sql/lockEndedUserAccounts.sql",
+        "packages/database/prisma/sql/disposeEndedUserAccounts.sql"
+      ],
+      "domains": ["account", "data-retention"]
+    },
+    {
+      "globs": ["apps/api/src/engagement/notifications/**", "apps/api/src/engagement/notices/**"],
       "domains": ["notification-inbox"]
     },
     {
-      "globs": ["apps/api/src/retention/**", "apps/api/src/privacy/**", "packages/retention/**"],
+      "globs": [
+        "apps/api/src/compliance/retention/**",
+        "apps/api/src/compliance/privacy/**",
+        "packages/retention/**"
+      ],
       "domains": ["data-retention", "legal-basis"]
     },
     {
-      "globs": ["apps/api/src/legal/**"],
+      "globs": ["apps/api/src/compliance/legal/**"],
       "domains": ["legal-basis", "service-boundary"]
     },
     {
-      "globs": ["apps/api/src/home-dashboard/**"],
+      "globs": ["apps/api/src/matching/home/**"],
       "domains": ["season-participation", "matching-lifecycle"]
     },
     {
       "globs": [
         "apps/api/src/instrument.ts",
         "apps/api/src/platform/observability/**",
-        "apps/api/src/background-jobs/**"
+        "apps/api/src/platform/background-jobs/**"
       ],
       "domains": ["operational-observability"]
     },
     {
       "globs": [
         "apps/api/src/platform/**",
-        "apps/api/src/config/**",
-        "apps/api/src/health/**",
+        "apps/api/src/app/bootstrap/**",
+        "apps/api/src/app/config/**",
         "packages/database/prisma/migrations/**"
       ],
-      "except": ["apps/api/src/platform/observability/**"],
+      "except": [
+        "apps/api/src/platform/background-jobs/**",
+        "apps/api/src/platform/observability/**",
+        "apps/api/src/platform/realtime/**",
+        "apps/api/src/platform/security/access/**"
+      ],
       "domains": ["production-runtime-safety"]
     },
     {
       "globs": [
-        "apps/api/src/app.module.ts",
+        "apps/api/src/app/app.module.ts",
         "apps/api/src/main.ts",
-        "apps/api/src/*.spec.ts",
-        "apps/api/src/__snapshots__/**",
+        "apps/api/src/app/*.spec.ts",
+        "apps/api/src/app/__snapshots__/**",
         "packages/database/prisma/schema.prisma",
         "packages/database/prisma/role-grants/**",
         "packages/database/prisma.config.ts",
@@ -201,7 +229,10 @@
       "domains": ["season-lifecycle", "access-eligibility"]
     },
     {
-      "globs": ["apps/api/prisma/seeds/reference/moderation/**"],
+      "globs": [
+        "apps/api/prisma/seeds/reference/moderation/**",
+        "packages/database/prisma/sql/openNicknameReviewItems.sql"
+      ],
       "domains": ["community-safety"]
     },
     {
@@ -226,9 +257,11 @@
         "apps/web/src/auth/**",
         "apps/web/src/screens/auth/**",
         "apps/web/src/app/login/**",
+        "apps/web/src/app/find-email/**",
         "apps/web/src/app/signup/**",
         "apps/web/src/app/password-reset/**",
         "apps/web/src/app/reconsent/**",
+        "apps/web/src/app/restricted/**",
         "apps/web/src/proxy.ts",
         "apps/web/src/config/auth-cookie.config.ts"
       ],
@@ -312,7 +345,14 @@
       "domains": ["notification-inbox"]
     },
     {
-      "globs": ["apps/web/src/social-safety/**"],
+      "globs": [
+        "apps/web/src/social-safety/**",
+        "apps/web/src/safety/**",
+        "apps/web/src/screens/safety/**",
+        "apps/web/src/app/account/records/**",
+        "apps/web/src/app/account/blocks/**",
+        "apps/web/src/app/restricted/**"
+      ],
       "domains": ["community-safety", "incident-enforcement"]
     },
     {
@@ -373,7 +413,8 @@
       "globs": [
         "apps/web/src/app/api/blocks/**",
         "apps/web/src/app/api/reports/**",
-        "apps/web/src/app/api/enforcements/**"
+        "apps/web/src/app/api/enforcements/**",
+        "apps/web/src/app/api/records/**"
       ],
       "domains": ["community-safety", "incident-enforcement"]
     },
@@ -464,6 +505,10 @@
     {
       "globs": ["packages/shared/src/match/**"],
       "domains": ["matching-lifecycle"]
+    },
+    {
+      "globs": ["packages/matching/**"],
+      "domains": ["community-safety", "matching-lifecycle", "profile-model"]
     },
     {
       "globs": ["packages/shared/src/notices/**", "packages/notifications/**"],

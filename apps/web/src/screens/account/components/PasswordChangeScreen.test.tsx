@@ -156,7 +156,6 @@ describe('PasswordChangeScreen by email code', () => {
   it('shows the account address partly hidden as a value and asks for the code, with no current password', () => {
     const { onRequestCode, onUseCurrent } = renderScreen({ mode: 'email' });
 
-    expect(screen.getByText(passwordChangeCopy.email.description)).toBeInTheDocument();
     expect(screen.getByText(MASKED)).toBeInTheDocument();
     expect(screen.queryByText('student@kangwon.ac.kr')).toBeNull();
     expect(screen.queryByLabelText(passwordChangeCopy.currentLabel)).toBeNull();

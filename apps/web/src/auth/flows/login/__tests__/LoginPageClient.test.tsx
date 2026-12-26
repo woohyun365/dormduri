@@ -163,7 +163,7 @@ describe('LoginPageClient', () => {
     });
 
     expect(emailField()).toHaveAttribute('aria-invalid', 'true');
-    expect(passwordField()).toHaveAccessibleDescription('비밀번호를 입력해주세요.');
+    expect(passwordField()).toHaveAccessibleDescription('비밀번호를 입력해 주세요.');
     expect(emailField()).toHaveFocus();
     expect(mockLogin).not.toHaveBeenCalled();
   });

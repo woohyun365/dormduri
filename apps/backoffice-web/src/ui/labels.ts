@@ -9,10 +9,19 @@ import {
   type LegalVersionState,
   type LegalWithdrawalRefusal,
   type OperationsReportRiskTier,
+  type RetainedIdentityItem,
+  type RetainedVaultObjectTarget,
+  type RetentionAccessReason,
+  type RetentionCaseReason,
+  type RetentionHoldReason,
+  type RetentionHoldReleaseReason,
+  type RetentionLegalHoldReason,
+  type RetentionRequestRejectReason,
 } from '@repo/shared/backoffice';
 import type { LegalDocumentKind, LegalNoticeClass } from '@repo/legal-contract';
 import type {
   SupportAppealCategory,
+  SupportFaqSurface,
   SupportMessageSenderType,
   SupportTicketCategory,
   SupportTicketStatus,
@@ -53,12 +62,12 @@ export const REQUEST_STATUS_LABELS: Record<AccessRequest['status'], string> = {
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   LOGIN: '로그인',
   LOGOUT: '로그아웃',
-  SESSION_EXPIRED: 'session 만료',
+  SESSION_EXPIRED: '접속 만료',
   ACCOUNT_LOCKED: '계정 잠금',
   REAUTHENTICATE: '재인증',
   PASSKEY_REGISTER: 'passkey 등록',
   TOTP_ENROLL: 'TOTP 등록',
-  RECOVERY_CODES_ISSUE: '복구 code 발급',
+  RECOVERY_CODES_ISSUE: '복구 코드 발급',
   INVITATION_CREATE: '초대 생성',
   INVITATION_REVOKE: '초대 취소',
   INVITATION_ACCEPT: '초대 등록',
@@ -70,7 +79,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   ROLE_REVOKE: '역할 회수',
   ACCOUNT_DEACTIVATE: '계정 비활성화',
   PASSWORD_CHANGE: '비밀번호 변경',
-  PASSWORD_RESET_ISSUE: '비밀번호 재설정 code 발급',
+  PASSWORD_RESET_ISSUE: '비밀번호 재설정 코드 발급',
   PASSWORD_RESET_COMPLETE: '비밀번호 재설정',
   OWNER_REVOKE: '앱 밖 owner 회수',
   AUDIT_REVIEW: '월 점검 기록',
@@ -106,12 +115,33 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   SUPPORT_TICKET_REPLY: '문의 답변',
   SUPPORT_TICKET_RESOLVE: '문의 해결',
   SUPPORT_TICKET_CLOSE: '문의 닫기',
+  APPEAL_DECIDE: '이의 결정',
+  APPEAL_RECORD: '메일 이의 적기',
+  REPORT_REVIEW_START: '신고 검토 시작',
+  REPORT_DECIDE: '신고 결정',
+  FAQ_DRAFT_CREATE: 'FAQ 초안 만들기',
+  FAQ_DRAFT_UPDATE: 'FAQ 초안 저장',
+  FAQ_PUBLISH: 'FAQ 게시',
+  FAQ_PUBLISHED_UPDATE: '게시한 FAQ 수정',
+  FAQ_WITHDRAW: 'FAQ 내림',
+  USER_SESSIONS_END: '회원 접속 모두 끝내기',
+  MODERATION_TERM_CREATE: '금칙어 추가',
+  MODERATION_TERM_UPDATE: '금칙어 수정',
+  NICKNAME_RECHECK: '닉네임 다시 검사',
+  NICKNAME_REVIEW_DISMISS: '닉네임 검토 문제 없음',
+  USER_ACADEMIC_GRANT: '회원 학업 변경 기회 열기',
+  SANCTION_IMPOSE: '신고 없이 조치',
+  SANCTION_REVOKE: '조치 취소',
+  SANCTION_REPLACE: '조치 바꾸기',
+  CONTENT_MEASURE_RESTORE: '가린 글·닉네임 되돌리기',
+  USER_NICKNAME_ENFORCE: '회원 닉네임 바꾸기',
+  USER_WITHDRAWAL_REQUEST: '회원 탈퇴 실행',
 };
 
 /** A LOGIN row whose session is a recovery session, by its second factor (audit-display.ts). */
 export const RECOVERY_LOGIN_LABELS: Record<'totp' | 'recovery_code', string> = {
   totp: '복구 로그인(TOTP)',
-  recovery_code: '복구 로그인(복구 code)',
+  recovery_code: '복구 로그인(복구 코드)',
 };
 
 const AUDIT_RESULT_LABELS: Record<string, string> = {
@@ -150,8 +180,12 @@ const AUDIT_TARGET_LABELS: Record<string, string> = {
   GLOBAL_NOTICE: '공지',
   LEGAL_DOCUMENT_DRAFT: '법적 문서 초안',
   LEGAL_DOCUMENT_VERSION: '법적 문서 판',
+  MODERATION_TERM: '금칙어',
   SUPPORT_TICKET: '문의',
+  SUPPORT_FAQ_ARTICLE: 'FAQ',
   REPORT_CASE: '신고',
+  SANCTION: '조치',
+  CONTENT_MEASURE: '가린 글',
   RETAINED_IDENTITY: '보존 식별 정보',
   RETAINED_VAULT_OBJECT: '보관 객체',
   RETENTION_CASE: '보존 case',
@@ -207,10 +241,100 @@ export const SUPPORT_STATUS_LABELS: Record<SupportTicketStatus, string> = {
   CLOSED: '닫힘',
 };
 
+/** An FAQ article is read by members or not; one taken down is a draft again. */
+export type FaqState = 'draft' | 'published';
+
+export function faqState({ published }: { readonly published: boolean }): FaqState {
+  return published ? 'published' : 'draft';
+}
+
+export const FAQ_STATE_LABELS: Record<FaqState, string> = { draft: '초안', published: '게시 중' };
+
+/** Where members meet an FAQ article (support-communication.md FAQ policy). */
+export const FAQ_SURFACE_LABELS: Record<SupportFaqSurface, string> = {
+  SUPPORT_CENTER: '고객센터',
+  LANDING: '랜딩',
+};
+
 export const SUPPORT_SENDER_LABELS: Record<SupportMessageSenderType, string> = {
   USER: '회원',
   OPERATOR: '운영자',
   SYSTEM: 'system',
+};
+
+// Retained personal data (operator-access OA-R11, backoffice-api README §12).
+export const RETENTION_REASON_LABELS: Record<RetentionAccessReason, string> = {
+  LAW_ENFORCEMENT_REQUEST: '수사기관 요청',
+  REPORT_REVIEW: '신고 검토',
+  DISPUTE_RESPONSE: '분쟁 대응',
+  ENFORCEMENT_REVIEW: '제재 검토',
+  SECURITY_AUDIT: '보안 점검',
+  RETENTION_EXPIRY_REVIEW: '보존 기한 검토',
+};
+
+/** Which document the number of a request names, by its reason. */
+export const RETENTION_EVIDENCE_HINTS: Record<RetentionAccessReason, string> = {
+  LAW_ENFORCEMENT_REQUEST: '영장이나 협조 공문의 문서 번호',
+  REPORT_REVIEW: '검토하는 신고의 번호',
+  DISPUTE_RESPONSE: '분쟁 조정이나 소송의 사건 번호',
+  ENFORCEMENT_REVIEW: '검토하는 제재의 번호',
+  SECURITY_AUDIT: '보안 점검 문서 번호',
+  RETENTION_EXPIRY_REVIEW: '보존 기한 검토 문서 번호',
+};
+
+export const RETAINED_VAULT_TARGET_LABELS: Record<RetainedVaultObjectTarget, string> = {
+  CHAT_MESSAGE_BODY: '채팅 메시지',
+  CHAT_MESSAGE_SEGMENT: '채팅 대화 묶음',
+  SEASON_PROFILE_HISTORY: '시즌 프로필 기록',
+  MATCH_HISTORY_ENTRY: '매칭 기록',
+  NICKNAME_AUDIT_EVENT: '닉네임 변경 기록',
+  ACADEMIC_IDENTITY_AUDIT_EVENT: '단과대·출생 연도 변경 기록',
+  AUTH_SECURITY_RECORD: '로그인·보안 기록',
+};
+
+export const RETAINED_IDENTITY_ITEM_LABELS: Record<RetainedIdentityItem, string> = {
+  EMAIL: '이메일',
+  ORIGINAL_USER_ID: '회원 id',
+};
+
+/** Why data is kept (the unreleased holds of a target). */
+export const RETENTION_CASE_REASON_LABELS: Record<RetentionCaseReason, string> = {
+  ACCOUNT_DELETION: '탈퇴',
+  REPORT_REVIEW: '신고 검토',
+  ENFORCEMENT_RECORD: '제재 기록',
+  DISPUTE_RESPONSE: '분쟁 대응',
+  LEGAL_HOLD: '법적 보존',
+  ADMIN_MANUAL: '운영자 지정',
+  CHAT_THREAD_ARCHIVE: '채팅 보관',
+};
+
+export const RETENTION_HOLD_REASON_LABELS: Record<RetentionHoldReason, string> = {
+  LEGAL_HOLD: '법적 보존',
+  DISPUTE_RESPONSE: '분쟁 대응',
+  REPORT_REVIEW: '신고 검토',
+  ENFORCEMENT_RECORD: '제재 기록',
+};
+
+export const RETENTION_LEGAL_HOLD_LABELS: Record<RetentionLegalHoldReason, string> = {
+  LAW_ENFORCEMENT_REQUEST: '수사기관 요청',
+  INTERNAL_DISPUTE_REVIEW: '내부 분쟁 검토',
+  SAFETY_INCIDENT: '안전 사고',
+  ADMIN_LEGAL_REVIEW: '법무 검토',
+};
+
+export const RETENTION_RELEASE_REASON_LABELS: Record<RetentionHoldReleaseReason, string> = {
+  LEGAL_HOLD_LIFTED: '법적 보존이 끝남',
+  DISPUTE_RESOLVED: '분쟁이 끝남',
+  REPORT_CLOSED: '신고 처리가 끝남',
+  REVIEW_ENDED: '검토 결과 더 보존하지 않음',
+};
+
+export const RETENTION_REJECT_REASON_LABELS: Record<RetentionRequestRejectReason, string> = {
+  EVIDENCE_NOT_CONFIRMED: '근거 문서를 확인하지 못함',
+  REASON_TARGET_MISMATCH: '사유와 대상이 맞지 않음',
+  TARGET_TOO_BROAD: '대상이 너무 넓음',
+  WRONG_TARGET: '대상이 잘못됨',
+  DUPLICATE_REQUEST: '같은 요청이 있음',
 };
 
 // Public legal documents (backoffice-api README §8). The words follow the public screens and legal-basis LB-R6·LB-R10.

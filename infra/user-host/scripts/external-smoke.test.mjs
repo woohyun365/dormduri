@@ -93,7 +93,7 @@ test('the external smoke uses the local ingress smoke table for the public host 
     'GET /signup',
     'GET /main',
     'GET /abc',
-    'POST /api/reports',
+    'POST /api/matches/requests',
   ]) {
     assert.ok(serving.includes(expected), expected);
   }
@@ -228,10 +228,10 @@ test('the external smoke takes the previous coming-soon answer on a path this in
   const opened = externalSmokeCases('serving').filter(
     (testCase) => testCase.previousExpect && testCase.expect.web,
   );
-  // The notices open without a login; the member's screens redirect (next test).
+  // The notices and the help center's home and FAQ open without a login; the member's screens redirect (next test).
   assert.deepEqual(
     opened.map(({ path }) => path),
-    ['/notices'],
+    ['/notices', '/support', '/support/faq'],
   );
   const response = (status, title, retryAfter) => ({
     closed: false,
@@ -285,6 +285,9 @@ test('the external smoke takes the login redirect or the previous coming-soon an
     '/settings',
     '/settings/about',
     '/settings/about/licenses',
+    '/support/inquiries',
+    '/support/inquiries/new',
+    '/support/inquiries/ticket-1',
   ]);
   const response = (status, title, extra = {}) => ({
     closed: false,
@@ -344,6 +347,7 @@ test('the external smoke takes the previous coming-soon answer below an opened s
     '/me/x',
     '/notifications/x',
     '/settings/x',
+    '/support/x',
   ]);
   const external = { previousTitleForm: true };
   for (const testCase of closedBelow) {
@@ -374,8 +378,9 @@ test('the external smoke takes the previous coming-soon answer below an opened s
   }
 });
 
-// The previous pair's ingress (the eleventh promotion's, before #1424 opened these screens) closed every path in
-// PREVIOUS_COMING_SOON_SEGMENTS as coming-soon and answered the rest of this table as this ingress does.
+// A previous pair's ingress (the eleventh promotion's before #1424 opened the member screens and notices, the twelfth's
+// before #1437 opened the help center) closed paths in PREVIOUS_COMING_SOON_SEGMENTS as coming-soon and answered the
+// rest of this table as this ingress does. The test takes the older one, which closed all of them.
 // The API CD meets it when it deploys before the Web CD, and the Web CD meets it again after a rollback; the external
 // smoke has to pass on it and on this ingress.
 test('the external smoke passes on the previous pair ingress and on this one', async () => {

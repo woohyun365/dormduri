@@ -1,4 +1,13 @@
 export {
+  cameFromAppealDecision,
+  isMeasureAppeal,
+  MEASURE_APPEAL_CATEGORIES,
+  readMeasureAppeals,
+  recordMailedMeasureAppeal,
+} from './appeal.js';
+export { isOpenSupportTicket, type OpenSupportTicketQuery } from './open-ticket.js';
+export {
+  decideSupportAppeal,
   resolveSupportTicket,
   replyToSupportTicket,
   type OperatorTicketActor,

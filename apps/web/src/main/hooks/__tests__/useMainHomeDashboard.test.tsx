@@ -50,7 +50,7 @@ describe('useMainHomeDashboard server resource', () => {
     rerender({ value: input({ initialDashboard: null, dashboardUnavailable: true }) });
     expect(result.current.dashboard).toEqual(dashboard);
     expect(result.current.error).toBe(
-      '홈 정보를 불러오지 못했어요. 새로고침하거나 잠시 후 다시 시도해주세요.',
+      '홈 정보를 불러오지 못했어요. 새로고침하거나 잠시 후 다시 시도해 주세요.',
     );
   });
 

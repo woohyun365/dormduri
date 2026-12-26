@@ -1,8 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { AppModule } from '../../../src/app.module.js';
-import { PrismaService } from '../../../src/platform/database/prisma.service.js';
-import { createHttpAdapter } from '../../../src/platform/http/http-adapter.js';
+import { AppModule } from '../../../src/app/app.module.js';
+import { PrismaService } from '#platform/database/prisma.service.js';
+import { createHttpAdapter } from '#platform/http/http-adapter.js';
 
 export interface IntegrationAppContext {
   app: INestApplication;

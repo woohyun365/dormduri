@@ -3,7 +3,7 @@
 모든 회원에게 공개하는 공지를 백오피스에서 쓰고, 게시하고, 고치고, 내리는 절차다. 규칙은
 [알림함 정책](../policies/notification-inbox.md)(표시 자리 `NI-R7`, 닫기 기억 `NI-R8`, 반영 지연 `NI-R9`, 작성·게시 `NI-R10`)이
 소유하고, 단계와 검사는 [백오피스 API](../../apps/backoffice-api/README.md) §9, 화면은
-[백오피스 Web](../../apps/backoffice-web/README.md) §9, 회원이 읽는 길은 [사용자 API notices README](../../apps/api/src/notices/README.md)가
+[백오피스 Web](../../apps/backoffice-web/README.md) §9, 회원이 읽는 길은 [사용자 API notices README](../../apps/api/src/engagement/notices/README.md)가
 소유한다. 이 문서는 그 규칙을 운영자가 적용하는 순서만 적는다.
 
 ## 역할

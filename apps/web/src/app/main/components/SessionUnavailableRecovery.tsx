@@ -33,9 +33,6 @@ export function SessionUnavailableRecovery({ onRetryAction }: SessionUnavailable
         >
           로그인 상태를 확인하지 못했어요
         </h1>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          연결이 안정되면 다시 확인해 주세요. 로그인 정보는 그대로 유지돼요.
-        </p>
         <Button
           variant="outline"
           fullWidth

@@ -1,3 +1,4 @@
+import type { RecoveryEmailStatusResponse } from '@repo/account-contract';
 import { getCollegeCatalog, type Campus, type CollegeCode } from '@repo/profile-contract';
 import type { CurrentUserResponse } from '@repo/shared/current-user';
 import { CAMPUS_NAMES, GENDER_OPTIONS } from '../../ui/model/academicOptions';
@@ -55,8 +56,20 @@ export function collegeName(campus: Campus, code: CollegeCode): string {
   return getCollegeCatalog(campus).find((college) => college.code === code)?.nameKo ?? code;
 }
 
-export function toSettingsAccount({ user }: CurrentUserResponse): SettingsAccount {
-  return { email: user.email };
+/** The hub's values; the recovery address comes from its own read, and is left out when that failed. */
+export function toSettingsAccount(
+  { user }: CurrentUserResponse,
+  recovery?: RecoveryEmailStatusResponse | 'loading',
+): SettingsAccount {
+  if (!recovery) return { email: user.email };
+  if (typeof recovery === 'string') return { email: user.email, recoveryEmail: recovery };
+  return {
+    email: user.email,
+    recoveryEmail:
+      recovery.status === 'REGISTERED'
+        ? { kind: 'registered', address: recovery.email }
+        : { kind: 'none' },
+  };
 }
 
 export function toMeSummary({ user, displayIdentity, academicIdentity }: CurrentUserResponse) {

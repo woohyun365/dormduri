@@ -75,7 +75,7 @@ const FIELD_COPY = {
   ageBand: {
     title: '원하는 상대의 나이대',
     chipLabel: '나이대',
-    helperText: '한국식 나이 기준으로 보여주며, 필터는 함께 표시된 출생연도 범위로 적용돼요.',
+    helperText: '한국식 나이 기준으로 보여 주며, 필터는 함께 표시된 출생연도 범위로 적용돼요.',
   },
   minScore: {
     title: '원하는 매칭점수 기준',

@@ -161,7 +161,7 @@ describe('RoommateTab runtime boundary', () => {
 
     expect(source).toContain('counterpartNickname');
     expect(source).toContain('noticeSections');
-    expect(source).not.toContain('이미 요청을 보낸 사용자');
+    expect(source).not.toContain('이미 요청을 보낸 회원');
     expect(feedbackSource).toContain("receipt?.actionKind === 'block'");
   });
 });

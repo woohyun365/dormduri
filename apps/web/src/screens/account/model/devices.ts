@@ -3,7 +3,12 @@ import {
   AUTH_SESSION_NOT_FOUND_CODE,
   type AuthSessionDevice,
 } from '@repo/account-contract';
-import { isReconsentRefusal, isSignedOutRefusal, type AccountRefusal } from './accountRefusal';
+import {
+  isReconsentRefusal,
+  isRestrictedRefusal,
+  isSignedOutRefusal,
+  type AccountRefusal,
+} from './accountRefusal';
 
 /** The device list, as the controller read it. */
 export type DeviceList =
@@ -46,17 +51,19 @@ export function formatLastUsed(iso: string, now: Date): string {
 
 /**
  * Where ending another device's login leaves the member: the device gone from the list, because it was ended already
- * or never was another device's login (`gone`), at the login screen or the reconsent screen, or on the list for another
- * try.
+ * or never was another device's login (`gone`), at the login screen, the reconsent screen or the restriction's page, or
+ * on the list for another try.
  */
 export type DeviceLogoutFailure =
   | { readonly kind: 'gone' }
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'reconsent' }
+  | { readonly kind: 'restricted' }
   | { readonly kind: 'server' }
   | { readonly kind: 'network' };
 
 export function mapDeviceLogoutRefusal(refusal: AccountRefusal): DeviceLogoutFailure {
+  if (isRestrictedRefusal(refusal)) return { kind: 'restricted' };
   if (isReconsentRefusal(refusal)) return { kind: 'reconsent' };
   if (isSignedOutRefusal(refusal)) return { kind: 'signed-out' };
   if (
@@ -74,12 +81,13 @@ export function countOtherDevices(devices: readonly AuthSessionDevice[]): number
 }
 
 /**
- * Where ending every other device leaves the member when it was refused: at the login screen or the reconsent screen,
- * or on the list for another try. No device of the list can be gone for it, as it names none.
+ * Where ending every other device leaves the member when it was refused: at the login screen, the reconsent screen or the
+ * restriction's page, or on the list for another try. No device of the list can be gone for it, as it names none.
  */
 export type OthersLogoutFailure = Exclude<DeviceLogoutFailure, { readonly kind: 'gone' }>;
 
 export function mapOthersLogoutRefusal(refusal: AccountRefusal): OthersLogoutFailure {
+  if (isRestrictedRefusal(refusal)) return { kind: 'restricted' };
   if (isReconsentRefusal(refusal)) return { kind: 'reconsent' };
   if (isSignedOutRefusal(refusal)) return { kind: 'signed-out' };
   return { kind: 'server' };

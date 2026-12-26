@@ -236,9 +236,12 @@ incident record·이슈에 남기지 않고, one-off는 건수만 낸다. incide
      --memory 1408m --pids-limit 512 --env-file '<임시 env 파일>' \
      -v '<임시 API secret 디렉터리>:/run/secrets/dormduri-api:ro' \
      -v '<임시 replay 디렉터리>/replay-accounts.csv:/run/restore-replay/accounts.csv:ro' \
-     '<API image digest>' node dist/account-lifecycle/restore-replay/restore-replay.cli.js \
+     '<API image digest>' node dist/app/restore-replay/restore-replay.cli.js \
      --accounts /run/restore-replay/accounts.csv
    ```
+
+   CLI 경로는 쓰는 image를 만든 commit의 이 runbook을 따른다. 배포 전이거나 옛 image로 되돌린 동안에는 이 판의 경로와
+   다를 수 있다.
 
 4. 같은 one-off가 이어서 모든 session을 끝내고(모든 회원이 다시 로그인한다), 나가지 않은 인증 code 메일(가입·비밀번호
    재설정, 대기·처리 중)을 암호화 사본과 함께 버린다. 약관 개정 안내와 비밀번호 변경 알림은 두고, 복원 시점 뒤 이미 나간

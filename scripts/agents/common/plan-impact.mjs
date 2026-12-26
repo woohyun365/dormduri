@@ -1,15 +1,27 @@
-// Plan impact inventory: scans tracked files, classifies every scanned line, maps the result onto review blocks
-// and checks that nothing is left unclassified or outside the blocks a plan revision reviews.
+// Plan impact inventory: scans the tracked files, and the files git does not track under the roots the spec names,
+// classifies every scanned line, maps the result onto review blocks and checks that nothing is left unclassified or
+// outside the blocks a plan revision reviews.
 // Procedure: docs/development/troubleshooting/tooling/agent-plan-impact-inventory-misses.md
 //
-// Usage: node scripts/htyc.mjs plan:impact -- --spec <dir> [--root <repo>] [--out <dir>]
+// Usage: node scripts/htyc.mjs plan:impact -- --spec <dir> [--root <repo>] [--out <dir>] [--compare <judgments.tsv>]
 // The spec directory holds the inputs described in readSpec(). Output goes to `--out` or
-// `.artifacts/tools/plan-impact/<spec directory name>/`. Exit 1 when any check fails; exit 2 without output for
-// usage errors and specs that cannot be read (invalid JSON or config, malformed line ranges).
+// `.artifacts/tools/plan-impact/<spec directory name>/`. `--compare` names the judgment table an earlier run recorded:
+// a run that judges other lines, or the same lines otherwise, fails. Exit 1 when any check fails; exit 2 without output
+// for usage errors and inputs that cannot be read (invalid JSON or config, malformed line ranges, an untracked file or a
+// recorded table that cannot be read) and for a selection value of impact.json or a subject of consumers.tsv that takes no
+// file (selectionNotices).
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, posix, resolve } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { resolveArtifactPath } from '../../artifacts/paths.mjs';
@@ -94,6 +106,34 @@ function validateConfig(config) {
     const active = config.classes.filter((c) => !config.passiveClasses.includes(c));
     subset('blockClasses', config.blockClasses, active, 'non-passive classes');
   }
+  // The block pattern puts the dot before the extension itself, so `.ts` would match no file and give no block.
+  const extensions = config.blockFiles?.extensions ?? [];
+  if (
+    !Array.isArray(extensions) ||
+    !extensions.every((e) => typeof e === 'string' && /^[^.]/u.test(e))
+  )
+    throw new Error(
+      `impact.json: blockFiles.extensions is a list of extensions without the leading dot (got ${JSON.stringify(extensions)})`,
+    );
+  if (config.ignored !== undefined) validateIgnored(config.ignored);
+}
+
+function validateIgnored(ignored) {
+  if (ignored === null || typeof ignored !== 'object' || Array.isArray(ignored))
+    throw new Error('impact.json: ignored must be an object { roots, include?, exclude? }');
+  for (const key of Object.keys(ignored))
+    if (!['roots', 'include', 'exclude'].includes(key))
+      throw new Error(`impact.json: ignored has no field ${key} (roots, include, exclude)`);
+  for (const [key, required] of [
+    ['roots', true],
+    ['include', false],
+    ['exclude', false],
+  ]) {
+    const value = ignored[key];
+    if (value === undefined && !required) continue;
+    if (!Array.isArray(value) || !value.length || !value.every((v) => v && typeof v === 'string'))
+      throw new Error(`impact.json: ignored.${key} must be a list of paths`);
+  }
 }
 
 function isFile(path) {
@@ -116,7 +156,12 @@ export function lineCount(root, path) {
 // Spec directory:
 //   impact.json         { classes: [ordered], passiveClasses, otherOwnerClasses, blockClasses?, universe: [globs],
 //                         blockFiles: { extensions, names }, importTargets: [paths],
-//                         importSourcesExclude: [globs], linkTargets: [file names] }
+//                         importSourcesExclude: [globs], linkTargets: [file names],
+//                         ignored?: { roots: [directories], include?: [globs], exclude?: [globs] } }
+//                       ignored: the files git does not track under these roots are scanned too; every root and every
+//                       include glob has to select one
+//                       Every value of universe, importTargets, linkTargets and blockFiles has to take a file the scan
+//                       reads. One that takes only files the history of HEAD had is noted (a deleted file)
 //   patterns.tsv        name<TAB>regex                     identifier patterns (Unicode \b)
 //   file-rules.tsv      glob<TAB>class<TAB>reason          file-level classification, first match wins
 //   rows/*.tsv          path:line<TAB>class<TAB>reason     classification of scanned lines
@@ -125,8 +170,13 @@ export function lineCount(root, path) {
 //   contract-targets.tsv selector<TAB>class<TAB>blocks|file<TAB>reason   blocks: path | path:N | path:N-M |
 //                       path#Heading; file: path only
 //   consumers.tsv       regex<TAB>class<TAB>subjects<TAB>reason   `@exports:<class>[:<path prefix>]` = exports of
-//                       the file targets in that class
+//                       the file targets in that class, whose files are its subjects (the third column is not read).
+//                       subjects: the files the row leaves out, comma-separated paths, a directory with its last `/`.
+//                       Each has to take a file like the values above; a pattern that flags no block is noted
 //   regression.tsv      path<TAB>lines<TAB>class<TAB>reason   review-cited lines that must stay covered
+//   controls.tsv        pattern name<TAB>revision or -<TAB>path   a file the pattern must hit: the version before the
+//                       change or, with `-`, a scanned file of the tree. Once the file is there every pattern needs a
+//                       row, and a pattern without a line in the tree is no failure
 // Classes may be joined with `+`.
 export function readSpec(specDirectory) {
   const config = JSON.parse(readFileSync(resolve(specDirectory, 'impact.json'), 'utf8'));
@@ -152,6 +202,18 @@ export function readSpec(specDirectory) {
     importTargets: (config.importTargets ?? []).map(toPosix),
     importSourcesExclude: (config.importSourcesExclude ?? []).map(toPosix),
     linkTargets: config.linkTargets ?? [],
+    ignored: config.ignored
+      ? {
+          roots: config.ignored.roots.map((path) =>
+            posix.normalize(toPosix(path)).replace(/\/$/u, ''),
+          ),
+          include: config.ignored.include?.map(toPosix) ?? null,
+          exclude: (config.ignored.exclude ?? []).map(toPosix),
+        }
+      : null,
+    controls: existsSync(resolve(specDirectory, 'controls.tsv'))
+      ? rowsOf([resolve(specDirectory, 'controls.tsv')])
+      : null,
     patterns: readTable(resolve(specDirectory, 'patterns.tsv')).map(({ line }) => {
       const [name, source] = line.split('\t');
       return { name, source, regex: unicodeRegExp(source) };
@@ -201,6 +263,106 @@ export function trackedFiles(root) {
     .map(toPosix);
 }
 
+// The files writeOutputs leaves. A directory with all of them but the judgment table, which an older version did not
+// write, holds a run of this tool.
+const JUDGMENTS = 'judgments.tsv';
+const OUTPUTS = [
+  'scan.tsv',
+  'unclassified.tsv',
+  'inventory.tsv',
+  JUDGMENTS,
+  'blocks.tsv',
+  'blocks-inventory.tsv',
+  'files-inventory.tsv',
+  'summary.json',
+];
+
+// The files git does not track under the spec's roots. Links are not followed and binary files hold no line; both are
+// counted. `skip` holds the absolute paths the tool itself reads: they carry the patterns and would hit. So do the
+// outputs of a run, this one's or an earlier one's: they are counted and left out, any other file beside them is not.
+function ignoredFiles(root, { roots, include, exclude }, tracked, skip) {
+  const known = new Set(tracked);
+  const files = new Set();
+  const links = new Set();
+  const outputs = new Set();
+  const unreadable = (path, error) => {
+    throw new Error(`cannot read ${path}: ${error.code ?? error.message}`);
+  };
+  const walk = (directory) => {
+    let entries;
+    try {
+      entries = readdirSync(resolve(root, directory), { withFileTypes: true });
+    } catch (error) {
+      unreadable(directory, error);
+    }
+    const names = new Set(entries.map(({ name }) => name));
+    const run = OUTPUTS.every((name) => name === JUDGMENTS || names.has(name));
+    for (const entry of entries) {
+      const path = `${directory}/${entry.name}`;
+      if (skip.has(resolve(root, path))) continue;
+      if (entry.isDirectory()) {
+        if (!exclude.some((glob) => glob.endsWith('/**') && globMatch(`${path}/`, glob)))
+          walk(path);
+        continue;
+      }
+      if (known.has(path) || exclude.some((glob) => globMatch(path, glob))) continue;
+      if (include && !include.some((glob) => globMatch(path, glob))) continue;
+      if (run && OUTPUTS.includes(entry.name)) outputs.add(path);
+      else if (entry.isSymbolicLink()) links.add(path);
+      else if (entry.isFile()) files.add(path);
+    }
+  };
+  for (const directory of roots) {
+    // The paths of the rows start with the root, so it has to be written as they are: from the repository root. A link
+    // on the way would lead the scan to files outside the repository.
+    const at = resolve(root, directory);
+    const written = toPosix(relative(root, at)) === directory;
+    let inside = false;
+    try {
+      inside =
+        written &&
+        !directory.startsWith('..') &&
+        statSync(at).isDirectory() &&
+        realpathSync(at) === resolve(realpathSync(root), directory);
+    } catch {}
+    if (!inside)
+      throw new Error(
+        `impact.json: ignored root ${directory} is not a directory of the repository, written from its root and without a link`,
+      );
+    walk(directory);
+  }
+  const binary = [];
+  for (const path of files) {
+    let bytes;
+    try {
+      bytes = readFileSync(resolve(root, path));
+    } catch (error) {
+      unreadable(path, error);
+    }
+    if (bytes.includes(0)) binary.push(path);
+  }
+  binary.forEach((path) => files.delete(path));
+  // A root or a glob that selects nothing would look like one without a hit. An `exclude` that selects nothing only leaves
+  // more to classify.
+  const chosen = (select) => [...files].some(select);
+  for (const glob of include ?? [])
+    if (!chosen((path) => globMatch(path, glob)))
+      throw new Error(
+        `impact.json: ignored include ${glob} matches no file to scan; a glob is read against the path from the repository root, and one that ends with /** takes no other wildcard`,
+      );
+  for (const directory of roots)
+    if (!chosen((path) => path.startsWith(`${directory}/`)))
+      throw new Error(
+        `impact.json: ignored root ${directory} has no file to scan: each one is tracked, left out by include or exclude, a link, binary, or read or written by this tool`,
+      );
+  return {
+    files: [...files].sort(),
+    outputs: outputs.size,
+    binary: binary.length,
+    links: links.size,
+  };
+}
+
 function readText(root, path) {
   try {
     const text = readFileSync(resolve(root, path), 'utf8');
@@ -210,16 +372,117 @@ function readText(root, path) {
   }
 }
 
+// The files an import target can mean. The scan compares a target with the path an import writes, which for a TypeScript
+// source is not the path of the file: `./a.js` or `./a` for a.ts, `./a` for a/index.ts.
+const WRITTEN_FOR = { js: ['ts', 'tsx'], jsx: ['tsx'], mjs: ['mts'], cjs: ['cts'] };
+const MODULE_EXTENSIONS = ['ts', 'tsx', 'mts', 'cts', 'js', 'mjs', 'cjs', 'jsx', 'json'];
+function moduleFiles(target) {
+  const written = /^(.*)\.([cm]?js|jsx)$/u.exec(target);
+  return new Set([
+    target,
+    ...(written
+      ? WRITTEN_FOR[written[2]].map((extension) => `${written[1]}.${extension}`)
+      : MODULE_EXTENSIONS.flatMap((extension) => [
+          `${target}.${extension}`,
+          `${target}/index.${extension}`,
+        ])),
+  ]);
+}
+
+// Every path a commit of the history of HEAD added. A repository without a commit has none.
+function historyPaths(root) {
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], {
+      cwd: root,
+      stdio: 'ignore',
+    });
+  } catch {
+    return [];
+  }
+  const args = ['log', '--no-renames', '--diff-filter=A', '--name-only', '--relative'];
+  const names = execFileSync(
+    'git',
+    ['-c', 'log.showRoot=true', ...args, '--format=', '-z', 'HEAD'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 },
+  );
+  return [...new Set(names.split('\0').map((name) => toPosix(name.replace(/^\n+/u, ''))))].filter(
+    Boolean,
+  );
+}
+
+// A consumer row that starts with this looks for the exports of the file targets, and those modules are its subjects.
+const EXPORTS = '@exports:';
+const consumerSubjects = (cell = '') => cell.split(',').filter(Boolean).map(toPosix);
+// Whether a consumer row leaves a path out: a subject is the path itself or a directory with its last `/`.
+const takesSubject = (subject) => (path) =>
+  path === subject || (subject.endsWith('/') && path.startsWith(subject));
+
+// A selection value that takes no file looks like one without a hit: the scan finds nothing and nothing fails, or a
+// consumer row leaves out nothing. Each value has to take one of the files the scan reads, by the rule the scan or the
+// block layer uses. A value that takes only files of the history looks for what still names a deleted file, so it is noted
+// and stays valid.
+function selectionNotices(root, spec, files) {
+  const values = [
+    ['universe', spec.universe, (glob) => (path) => globMatch(path, glob)],
+    [
+      'importTargets',
+      spec.importTargets,
+      (target) => {
+        const candidates = moduleFiles(target);
+        return (path) => candidates.has(path);
+      },
+    ],
+    [
+      'linkTargets',
+      spec.linkTargets,
+      (name) => (path) => path === name || path.endsWith(`/${name}`),
+    ],
+    ['blockFiles.extensions', spec.blockExtensions, (extension) => blockExtension([extension])],
+    ['blockFiles.names', spec.blockNames, (name) => (path) => path === name],
+    [
+      'subject',
+      spec.consumers
+        .filter(([pattern]) => !pattern.startsWith(EXPORTS))
+        .flatMap(([, , subjects]) => consumerSubjects(subjects)),
+      takesSubject,
+      'consumers.tsv',
+    ],
+  ];
+  const empty = values.flatMap(([field, list, takes, table]) =>
+    list
+      .map((value) => ({ name: `${field} ${value}`, table, takes: takes(value) }))
+      .filter((value) => !files.some(value.takes)),
+  );
+  if (!empty.length) return [];
+  const history = historyPaths(root);
+  const wrong = empty.filter((value) => !history.some(value.takes));
+  if (wrong.length)
+    throw new Error(
+      wrong
+        .map(
+          ({ name, table }) =>
+            `${table ?? 'impact.json'}: ${name} takes no file the scan reads and none the history of HEAD had; a path is written from the repository root${table ? ', a directory with its last /' : ''}`,
+        )
+        .join('\n'),
+    );
+  return empty.map(
+    ({ name, table }) =>
+      `${table ? `${table}: ` : ''}${name} takes no file now, only one the history of HEAD had`,
+  );
+}
+
 // Line layer, step 1: pattern hits, import lines into the target modules and anchor links into the target
-// documents. A key is `path:line`; when several sources hit one line the first source is kept.
+// documents. A key is `path:line`; when several sources hit one line the first source is kept, and `names` holds every
+// pattern name, `@import` and `@link` that hit it.
 export function scan(root, spec, tracked = trackedFiles(root)) {
   const keys = new Map();
   const counts = { patterns: 0, imports: 0, links: 0 };
   const perPattern = Object.fromEntries(spec.patterns.map((p) => [p.name, 0]));
-  const add = (source, path, number, text) => {
+  const add = (source, path, number, text, names) => {
     counts[source] += 1;
     const key = `${path}:${number}`;
-    if (!keys.has(key)) keys.set(key, { source, text });
+    if (!keys.has(key)) keys.set(key, { source, text, names: new Set() });
+    names.forEach((name) => keys.get(key).names.add(name));
   };
   const targets = new Set(spec.importTargets);
   const linkPattern = spec.linkTargets.length
@@ -236,14 +499,9 @@ export function scan(root, spec, tracked = trackedFiles(root)) {
   }
   for (const [path, text] of texts) {
     splitLines(text).forEach((line, index) => {
-      let hit = false;
-      for (const pattern of spec.patterns) {
-        if (pattern.regex.test(line)) {
-          perPattern[pattern.name] += 1;
-          hit = true;
-        }
-      }
-      if (hit) add('patterns', path, index + 1, line);
+      const names = spec.patterns.filter((pattern) => pattern.regex.test(line)).map((p) => p.name);
+      for (const name of names) perPattern[name] += 1;
+      if (names.length) add('patterns', path, index + 1, line, names);
     });
   }
   if (targets.size) {
@@ -256,7 +514,7 @@ export function scan(root, spec, tracked = trackedFiles(root)) {
         )) {
           const target = posix.normalize(posix.join(posix.dirname(path), match[1]));
           if (targets.has(target)) {
-            add('imports', path, index + 1, line);
+            add('imports', path, index + 1, line, ['@import']);
             break;
           }
         }
@@ -267,11 +525,64 @@ export function scan(root, spec, tracked = trackedFiles(root)) {
     for (const [path, text] of texts) {
       if (!path.endsWith('.md')) continue;
       splitLines(text).forEach((line, index) => {
-        for (const match of line.matchAll(linkPattern)) add('links', path, index + 1, match[0]);
+        for (const match of line.matchAll(linkPattern))
+          add('links', path, index + 1, match[0], ['@link']);
       });
     }
   }
   return { keys, counts, perPattern, texts };
+}
+
+// Every pattern has to hit its control: a search that finds nothing says something only when the same pattern finds
+// what is known to be there. A control in the tree also has to be one of the scanned files, or the hit is there and the
+// scan never comes to it. Null when the spec has no controls.
+function controlHits(root, spec, scanned) {
+  if (!spec.controls) return null;
+  const errors = [];
+  const hits = [];
+  for (const { file, number, cells } of spec.controls) {
+    const [name, rawRevision, rawPath] = cells;
+    if (cells.length !== 3 || !cells.every((cell) => cell.trim())) {
+      errors.push(`ERROR ${file}:${number} malformed`);
+      continue;
+    }
+    const pattern = spec.patterns.find((candidate) => candidate.name === name);
+    if (!pattern) {
+      errors.push(`ERROR ${file}:${number} names no pattern: ${name}`);
+      continue;
+    }
+    const revision = rawRevision === '-' ? null : rawRevision;
+    const path = posix.normalize(toPosix(rawPath));
+    const target = revision ? `${revision}:${path}` : path;
+    const row = { pattern: name, revision, path, hits: 0 };
+    hits.push(row);
+    let text;
+    try {
+      text = revision
+        ? execFileSync('git', ['cat-file', 'blob', target], {
+            cwd: root,
+            encoding: 'utf8',
+            maxBuffer: 1 << 28,
+            stdio: ['ignore', 'pipe', 'ignore'],
+          })
+        : readFileSync(resolve(root, path), 'utf8');
+    } catch {
+      errors.push(`ERROR control ${name} cannot be read: ${target}`);
+      continue;
+    }
+    row.hits = splitLines(text).filter((line) => pattern.regex.test(line)).length;
+    if (!row.hits) errors.push(`CONTROL WITHOUT HITS ${name}: ${target}`);
+    else if (!revision && !scanned.has(path)) errors.push(`CONTROL NOT SCANNED ${name}: ${path}`);
+  }
+  for (const { name } of spec.patterns)
+    if (!hits.some((row) => row.pattern === name)) errors.push(`CONTROL MISSING ${name}`);
+  return { hits, errors };
+}
+
+// Whether a path has one of the block file extensions.
+function blockExtension(extensions) {
+  const pattern = new RegExp(`\\.(?:${extensions.join('|')})$`, 'u');
+  return (path) => pattern.test(path);
 }
 
 function classSet(cls) {
@@ -292,6 +603,7 @@ function ruleFor(path, rules) {
   return rules.find((rule) => globMatch(path, rule.glob)) ?? null;
 }
 
+const OVERRIDES = 'overrides.tsv';
 // Line layer, step 2: every scanned line needs a row, a file rule or an override. Rows for lines the scan no
 // longer finds are stale; additional rows that disagree with a scanned line's class need an override.
 export function lineInventory(root, spec, scanned) {
@@ -325,8 +637,9 @@ export function lineInventory(root, spec, scanned) {
       }
       for (const line of expandLines(match[2])) {
         const lineKey = `${match[1]}:${line}`;
-        const entry = result.get(lineKey) ?? { classes: new Set(), reasons: [] };
+        const entry = result.get(lineKey) ?? { classes: new Set(), reasons: [], files: new Set() };
         cls.split('+').forEach((c) => entry.classes.add(c));
+        entry.files.add(file);
         entry.reasons.push(`${file.replace(/\.tsv$/u, '')}: ${rawReason}`);
         result.set(lineKey, entry);
       }
@@ -340,11 +653,12 @@ export function lineInventory(root, spec, scanned) {
   }
   const rows = parseRows(spec.rows, false);
   const additional = new Map(
-    [...parseRows(spec.additional, true)].map(([key, { classes, reasons }]) => [
+    [...parseRows(spec.additional, true)].map(([key, { classes, reasons, files }]) => [
       key,
       {
         cls: orderClasses(classes, spec.classes),
         reason: [...new Set(reasons)].join(' | ').trim(),
+        via: `additional/${[...files].sort().join(',')}`,
       },
     ]),
   );
@@ -354,7 +668,7 @@ export function lineInventory(root, spec, scanned) {
   for (const key of scanned.keys.keys()) {
     const path = key.slice(0, key.lastIndexOf(':'));
     if (overrides.has(key)) {
-      out.push({ key, ...pick(overrides.get(key)), source: 'parent' });
+      out.push({ key, ...pick(overrides.get(key)), source: 'parent', via: OVERRIDES });
       continue;
     }
     const row = rows.get(key);
@@ -365,8 +679,14 @@ export function lineInventory(root, spec, scanned) {
     }
     out.push(
       row
-        ? { key, ...pick(row), source: 'scan' }
-        : { key, cls: rule.cls, reason: `rule ${rule.glob}: ${rule.reason}`, source: 'scan' },
+        ? { key, ...pick(row), source: 'scan', via: `rows/${row.file}` }
+        : {
+            key,
+            cls: rule.cls,
+            reason: `rule ${rule.glob}: ${rule.reason}`,
+            source: 'scan',
+            via: `rule ${rule.glob}`,
+          },
     );
   }
   const stale = [...rows.keys()].filter((key) => !scanned.keys.has(key));
@@ -377,7 +697,7 @@ export function lineInventory(root, spec, scanned) {
   };
   for (const [key, value] of overrides) {
     if (!scanned.keys.has(key) && !additional.has(key))
-      out.push({ key, ...pick(value), source: 'parent' });
+      out.push({ key, ...pick(value), source: 'parent', via: OVERRIDES });
     if (!lineExists(key)) errors.push(`override points to no line: ${key}`);
   }
   const final = new Map(out.map((row) => [row.key, row.cls]));
@@ -386,7 +706,7 @@ export function lineInventory(root, spec, scanned) {
       if (!lineExists(key)) errors.push(`additional row points to no line: ${key}`);
       out.push(
         overrides.has(key)
-          ? { key, ...pick(overrides.get(key)), source: 'parent' }
+          ? { key, ...pick(overrides.get(key)), source: 'parent', via: OVERRIDES }
           : { key, ...value, source: 'semantic' },
       );
     } else if (final.has(key) && !overrides.has(key) && !sameClasses(value.cls, final.get(key))) {
@@ -438,6 +758,7 @@ function headingRange(lines, heading) {
 // contains.
 export function blockInventory(root, spec, lines, tracked = trackedFiles(root)) {
   const errors = [];
+  const notices = [];
   const passive = spec.passive;
   const ownedOnlyRules = spec.otherOwners;
   const ruleClass = (path) => ruleFor(path, spec.rules)?.cls ?? null;
@@ -447,7 +768,7 @@ export function blockInventory(root, spec, lines, tracked = trackedFiles(root)) 
       .filter((row) => ![...classSet(row.cls)].every((c) => ownedOnlyRules.has(c)))
       .map((row) => row.key.slice(0, row.key.lastIndexOf(':'))),
   );
-  const extension = new RegExp(`\\.(?:${spec.blockExtensions.join('|')})$`, 'u');
+  const hasExtension = blockExtension(spec.blockExtensions);
   const files = tracked
     .filter((path) => {
       const cls = ruleClass(path);
@@ -456,7 +777,7 @@ export function blockInventory(root, spec, lines, tracked = trackedFiles(root)) 
         targetFiles.has(path) ||
         spec.universe.some((glob) => globMatch(path, glob)) ||
         (rowFiles.has(path) && !passive.has(cls));
-      return inScope && (extension.test(path) || spec.blockNames.includes(path));
+      return inScope && (hasExtension(path) || spec.blockNames.includes(path));
     })
     .sort();
   const blocks = new Map();
@@ -547,16 +868,16 @@ export function blockInventory(root, spec, lines, tracked = trackedFiles(root)) 
     if (!hit.length) errors.push(`selector matches no block: ${selector}`);
     for (const block of hit) flag(path, block, classSet(cls), 'contract');
   }
-  for (const [rawPattern, cls, rawSubjects = '', reason] of spec.consumers) {
+  for (const [rawPattern, cls, rawSubjects, reason] of spec.consumers) {
     if (!knownClasses(cls) || !reason?.trim()) {
       errors.push(`consumer ${rawPattern}: bad class or empty reason`);
       continue;
     }
     let pattern = rawPattern;
-    let subjects = rawSubjects.split(',').filter(Boolean).map(toPosix);
-    if (pattern.startsWith('@exports:')) {
+    let subjects = consumerSubjects(rawSubjects);
+    if (pattern.startsWith(EXPORTS)) {
       // `@exports:<class>[:<path prefix>]`: export names of the file targets in that class (under the prefix).
-      const [target, prefix = ''] = pattern.slice('@exports:'.length).split(':');
+      const [target, prefix = ''] = pattern.slice(EXPORTS.length).split(':');
       const modules = fileTargets
         .filter((t) => classSet(t.cls).has(target) && t.path.startsWith(toPosix(prefix)))
         .map((t) => t.path);
@@ -577,20 +898,27 @@ export function blockInventory(root, spec, lines, tracked = trackedFiles(root)) 
       subjects = modules;
     }
     const regex = unicodeRegExp(pattern);
+    let hit = false;
     for (const path of files) {
-      if (subjects.some((s) => path === s || (s.endsWith('/') && path.startsWith(s)))) continue;
+      if (subjects.some((subject) => takesSubject(subject)(path))) continue;
       const fileLines = splitLines(texts.get(path));
       for (const block of blocks.get(path) ?? []) {
         if (fileLines.slice(block[0] - 1, block[1]).some((line) => regex.test(line))) {
           flag(path, block, classSet(cls), 'consumer');
+          hit = true;
         }
       }
     }
+    // A pattern nobody uses and a wrong one look the same, so this fails nothing.
+    if (!hit)
+      notices.push(
+        `consumers.tsv: ${rawPattern} matches no line of a block outside its subjects; check the pattern, or nothing uses it`,
+      );
   }
   const flagged = [...flags.values()].sort((a, b) =>
     a.path !== b.path ? (a.path < b.path ? -1 : 1) : a.start - b.start || a.end - b.end,
   );
-  return { files, blocks, flagged, fileTargets, errors };
+  return { files, blocks, flagged, fileTargets, errors, notices };
 }
 
 // Regression list: every review-cited line must sit in a block flagged with at least one expected class.
@@ -654,15 +982,88 @@ export function regressionCheck(root, spec, blockResult, lines) {
   return { covered, misses, errors, sections };
 }
 
-export function runImpact({ root, specDirectory }) {
+// One row per judged line: path, line, the patterns that hit it, where its class comes from and the class. The order is
+// the path in code points and then the line number, so two runs of one state give the same bytes.
+const JUDGMENT_HEADER = 'path\tline\tpattern\tvia\tclass';
+function judgmentRows(scanned, lines) {
+  const row = (key, via, cls) => {
+    const at = key.lastIndexOf(':');
+    const names = [...(scanned.keys.get(key)?.names ?? [])].join(',');
+    return {
+      path: key.slice(0, at),
+      line: Number(key.slice(at + 1)),
+      names: names || '-',
+      via,
+      cls,
+    };
+  };
+  return [
+    ...lines.rows.map(({ key, via, cls }) => row(key, via, cls)),
+    ...lines.unclassified.map((key) => row(key, '-', 'UNCLASSIFIED')),
+  ]
+    .sort((a, b) => (a.path === b.path ? a.line - b.line : a.path < b.path ? -1 : 1))
+    .map(({ path, line, names, via, cls }) => [path, line, names, via, cls].join('\t'));
+}
+
+// The rows of the table an earlier run recorded.
+function recordedRows(path) {
+  let text;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (error) {
+    throw new Error(`cannot read ${path}: ${error.code ?? error.message}`);
+  }
+  const [header, ...rows] = splitLines(text);
+  if (header !== JUDGMENT_HEADER) throw new Error(`${path} is not a judgment table`);
+  return rows.filter(Boolean);
+}
+
+function compareRecord(rows, recorded) {
+  const now = new Set(rows);
+  const before = new Set(recorded);
+  const name = (row) => {
+    const [path, line, ...rest] = row.split('\t');
+    return `${path}:${line} ${rest.join(' ')}`;
+  };
+  const added = rows.filter((row) => !before.has(row));
+  const removed = recorded.filter((row) => !now.has(row));
+  const same = rows.length === recorded.length && rows.every((row, i) => row === recorded[i]);
+  return {
+    summary: { rows: rows.length, added: added.length, removed: removed.length },
+    problems: [
+      ...added.map((row) => `RECORD LACKS ${name(row)}`),
+      ...removed.map((row) => `RECORD HOLDS ${name(row)}`),
+      ...(!same && !added.length && !removed.length ? ['RECORD ORDER DIFFERS'] : []),
+    ],
+  };
+}
+
+// `recorded`: the judgment table of an earlier run to compare with.
+export function runImpact({ root, specDirectory, recorded = null }) {
   const spec = readSpec(specDirectory);
+  const before = recorded === null ? null : recordedRows(recorded);
   const tracked = trackedFiles(root);
-  const scanned = scan(root, spec, tracked);
+  const ignored = spec.ignored
+    ? ignoredFiles(
+        root,
+        spec.ignored,
+        tracked,
+        new Set([specDirectory, ...(recorded === null ? [] : [recorded])]),
+      )
+    : null;
+  const files = [...tracked, ...(ignored?.files ?? [])];
+  const selection = selectionNotices(root, spec, files);
+  const scanned = scan(root, spec, files);
+  const controls = controlHits(root, spec, scanned.texts);
   const lines = lineInventory(root, spec, scanned);
-  const blocks = blockInventory(root, spec, lines, tracked);
+  const blocks = blockInventory(root, spec, lines, files);
+  const notices = [...selection, ...blocks.notices];
+  const judgments = judgmentRows(scanned, lines);
+  const compared = before && compareRecord(judgments, before);
   const regression = regressionCheck(root, spec, blocks, lines);
+  // With controls the control shows that a pattern works, so no line in the tree is a result and not a dead pattern.
   const deadPatterns = Object.entries(scanned.perPattern)
-    .filter(([, n]) => n === 0)
+    .filter(([, n]) => n === 0 && !controls)
     .map(([name]) => name);
   const sources = { scan: 0, semantic: 0, parent: 0 };
   for (const row of lines.rows) sources[row.source] += 1;
@@ -679,6 +1080,18 @@ export function runImpact({ root, specDirectory }) {
       ...scanned.counts,
       perPattern: scanned.perPattern,
       deadPatterns,
+      ...(ignored
+        ? {
+            ignored: {
+              roots: spec.ignored.roots,
+              files: ignored.files.length,
+              outputs: ignored.outputs,
+              binary: ignored.binary,
+              links: ignored.links,
+            },
+          }
+        : {}),
+      ...(controls ? { controls: controls.hits } : {}),
     },
     lines: {
       rows: lines.rows.length,
@@ -703,17 +1116,21 @@ export function runImpact({ root, specDirectory }) {
       errors: regression.errors.length,
       sections: regression.sections,
     },
+    ...(compared ? { compare: compared.summary } : {}),
+    ...(notices.length ? { notices } : {}),
   };
   const problems = [
     ...lines.unclassified.map((k) => `UNCLASSIFIED ${k}`),
     ...lines.stale.map((k) => `STALE ${k}`),
     ...lines.errors.map((e) => `ERROR ${e}`),
     ...deadPatterns.map((p) => `DEAD PATTERN ${p}`),
+    ...(controls?.errors ?? []),
     ...blocks.errors.map((e) => `ERROR ${e}`),
     ...regression.errors.map((e) => `ERROR ${e}`),
     ...regression.misses.map((m) => `NOT COVERED ${m}`),
+    ...(compared?.problems ?? []),
   ];
-  return { spec, scanned, lines, blocks, regression, summary, problems };
+  return { spec, scanned, lines, blocks, regression, judgments, summary, problems };
 }
 
 export function writeOutputs(result, outDirectory) {
@@ -737,6 +1154,7 @@ export function writeOutputs(result, outDirectory) {
     'key\tclass\treason\tsource\n' +
       result.lines.rows.map((r) => `${r.key}\t${r.cls}\t${r.reason}\t${r.source}\n`).join(''),
   );
+  write(JUDGMENTS, [JUDGMENT_HEADER, ...result.judgments, ''].join('\n'));
   // Every universe block, so the semantic review can walk the blocks the tool did not flag.
   const flagged = new Set(result.blocks.flagged.map((b) => `${b.path}\t${b.start}\t${b.end}`));
   write(
@@ -768,21 +1186,19 @@ export function writeOutputs(result, outDirectory) {
   );
 }
 
+const USAGE =
+  'usage: plan-impact --spec <dir> [--root <repo>] [--out <dir>] [--compare <judgments.tsv>]';
 function parseArgs(argv) {
   const options = {};
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     if (flag === '--') continue;
-    if (!['--spec', '--root', '--out'].includes(flag) || argv[i + 1] === undefined) {
-      throw new Error(
-        `usage: plan-impact --spec <dir> [--root <repo>] [--out <dir>] (got ${flag})`,
-      );
-    }
+    if (!['--spec', '--root', '--out', '--compare'].includes(flag) || argv[i + 1] === undefined)
+      throw new Error(`${USAGE} (got ${flag})`);
     options[flag.slice(2)] = argv[i + 1];
     i += 1;
   }
-  if (!options.spec)
-    throw new Error('usage: plan-impact --spec <dir> [--root <repo>] [--out <dir>]');
+  if (!options.spec) throw new Error(USAGE);
   return options;
 }
 
@@ -790,12 +1206,16 @@ export function main(argv, { cwd = process.cwd(), log = console.log } = {}) {
   const options = parseArgs(argv);
   const root = resolve(cwd, options.root ?? '.');
   const specDirectory = resolve(cwd, options.spec);
-  const result = runImpact({ root, specDirectory });
   const outDirectory = options.out
     ? resolve(cwd, options.out)
     : resolveArtifactPath(cwd, ['plan-impact', basename(specDirectory)]);
+  const recorded = options.compare === undefined ? null : resolve(cwd, options.compare);
+  if (recorded !== null && dirname(recorded) === outDirectory)
+    throw new Error(`--out would overwrite the recorded table ${recorded}; give another --out`);
+  const result = runImpact({ root, specDirectory, recorded });
   writeOutputs(result, outDirectory);
   log(JSON.stringify(result.summary));
+  for (const notice of result.summary.notices ?? []) log(`notice ${notice}`);
   for (const problem of result.problems.slice(0, 50)) log(problem);
   log(`output: ${outDirectory}`);
   return result.problems.length ? 1 : 0;

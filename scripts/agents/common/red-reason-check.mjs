@@ -245,13 +245,17 @@ const FORMATS = {
   },
 };
 
+// Said where a pattern did not do what its writer meant.
+const EXPECT_GUIDE =
+  '--expect is a regular expression: write a parenthesis or bracket of the text as `\\(` or `\\[`';
+
 function detectFormat(lines) {
   if (lines.some((line) => FAIL_SUMMARY.test(line.trim()) || line.trim().startsWith('✖ ')))
     return 'node-test';
   if (lines.some((line) => VITEST_MARKER.test(line.trim()))) return 'vitest';
   if (lines.some((line) => PLAYWRIGHT_MARKER.test(line.trim()))) return 'playwright';
   throw new InputError(
-    'unsupported log: none of the node --test spec reporter markers (`✖`, `ℹ fail`), the Vitest default reporter markers (`FAIL `, `Tests `, `Test Files `) or the Playwright list reporter marker (`Running <n> tests using <m> workers`)',
+    'unsupported log: none of the node --test spec reporter markers (`✖`, `ℹ fail`), the Vitest default reporter markers (`FAIL `, `Tests `, `Test Files `) or the Playwright list reporter marker (`Running <n> tests using <m> workers`); run a tool with a format of its own, such as promtool, from a test under `node --test` and give that log',
   );
 }
 
@@ -282,7 +286,7 @@ export function checkRedReason({ text, expect }) {
         line: block.line,
         kind: 'unexpected-reason',
         test: block.title,
-        detail: `no line of the error block matches --expect${placeholder ? `; the block only says 'test failed': ${ISOLATION_HINT}` : ''}`,
+        detail: `no line of the error block matches --expect (${EXPECT_GUIDE})${placeholder ? `; the block only says 'test failed': ${ISOLATION_HINT}` : ''}`,
       });
     }
 
@@ -357,11 +361,13 @@ export function main(argv, { cwd = process.cwd(), log = console.log, error = con
       try {
         pattern = new RegExp(source, 'u');
       } catch (caught) {
-        throw new InputError(`--expect ${source}: ${caught.message}`);
+        throw new InputError(`--expect ${source}: ${caught.message}; ${EXPECT_GUIDE}`);
       }
       // A pattern matching the empty string matches every line and would expect any failure.
       if (pattern.test(''))
-        throw new InputError(`--expect ${JSON.stringify(source)} matches the empty string`);
+        throw new InputError(
+          `--expect ${JSON.stringify(source)} matches the empty string; ${EXPECT_GUIDE}`,
+        );
       return pattern;
     });
     const result = checkRedReason({ text: readLog(resolve(cwd, values.log)), expect });

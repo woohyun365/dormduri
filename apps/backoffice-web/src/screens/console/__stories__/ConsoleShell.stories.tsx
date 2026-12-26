@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { backofficePermissionSchema } from '@repo/shared/backoffice';
 import { expect, waitFor } from 'storybook/test';
 import { SESSION_CLOSED_EVENT } from '../../../client/bff-client';
 import { activeAuditor, activeOwner } from '../../../ui/__stories__/fixtures';
@@ -30,6 +31,48 @@ export const Auditor: Story = {
 
 /** The sidebar collapsed to its icon rail (1024px and wider), kept across pages without browser storage. */
 export const Collapsed: Story = { args: { defaultCollapsed: true } };
+
+/** Below 1024px the menu opens under the top bar and the page scrolls, so only the wide form is checked. */
+const menuScrollsAlone: NonNullable<Story['play']> = async ({ canvas }) => {
+  const collapse = canvas.queryByRole('button', { name: /^메뉴 (접기|펼치기)$/u });
+  if (!collapse) return;
+  const menu = canvas.getByRole('navigation', { name: '백오피스 메뉴' });
+  // The logo row above the menu lines up with the top bar of the page.
+  await expect(menu.getBoundingClientRect().top).toBe(
+    canvas.getByRole('banner').getBoundingClientRect().bottom,
+  );
+  await expect(collapse.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  await expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
+  const last = canvas.getByRole('link', { name: '내 보안 설정' });
+  last.focus();
+  await waitFor(() =>
+    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      collapse.getBoundingClientRect().top,
+    ),
+  );
+  last.blur();
+  menu.scrollTop = 0;
+};
+
+/**
+ * Every menu item in a window lower than the menu (the story check opens 1280x720): the logo row keeps its height, the
+ * collapse button stays in the window and only the menu scrolls, down to its last item.
+ */
+export const EveryMenuItem: Story = {
+  args: {
+    active: {
+      ...activeOwner,
+      session: { ...activeOwner.session, permissions: [...backofficePermissionSchema.options] },
+    },
+  },
+  play: menuScrollsAlone,
+};
+
+/** The same in the icon rail, whose group names are for screen readers only. */
+export const EveryMenuItemCollapsed: Story = {
+  args: { ...EveryMenuItem.args, defaultCollapsed: true },
+  play: menuScrollsAlone,
+};
 
 /** Below 1024px: the top bar with the menu button, the menu opened. */
 export const NarrowMenu: Story = {

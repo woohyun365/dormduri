@@ -36,12 +36,18 @@ COPY packages/tsconfig/package.json packages/tsconfig/package.json
 COPY packages/database/package.json packages/database/package.json
 COPY packages/legal/contract/package.json packages/legal/contract/package.json
 COPY packages/legal/util/package.json packages/legal/util/package.json
+COPY packages/matching/data-access/package.json packages/matching/data-access/package.json
+COPY packages/moderation/util/package.json packages/moderation/util/package.json
+COPY packages/moderation/data-access/package.json packages/moderation/data-access/package.json
 COPY packages/notifications/contract/package.json packages/notifications/contract/package.json
 COPY packages/notifications/data-access/package.json packages/notifications/data-access/package.json
 COPY packages/profile/contract/package.json packages/profile/contract/package.json
 COPY packages/account/contract/package.json packages/account/contract/package.json
 COPY packages/account/data-access/package.json packages/account/data-access/package.json
 COPY packages/retention/data-access/package.json packages/retention/data-access/package.json
+COPY packages/safety/contract/package.json packages/safety/contract/package.json
+COPY packages/safety/util/package.json packages/safety/util/package.json
+COPY packages/safety/data-access/package.json packages/safety/data-access/package.json
 COPY packages/shared/package.json packages/shared/package.json
 COPY packages/support/data-access/package.json packages/support/data-access/package.json
 # END workspace manifests (backoffice-api)
@@ -54,12 +60,18 @@ COPY packages/tsconfig packages/tsconfig
 COPY packages/database packages/database
 COPY packages/legal/contract packages/legal/contract
 COPY packages/legal/util packages/legal/util
+COPY packages/matching/data-access packages/matching/data-access
+COPY packages/moderation/util packages/moderation/util
+COPY packages/moderation/data-access packages/moderation/data-access
 COPY packages/notifications/contract packages/notifications/contract
 COPY packages/notifications/data-access packages/notifications/data-access
 COPY packages/profile/contract packages/profile/contract
 COPY packages/account/contract packages/account/contract
 COPY packages/account/data-access packages/account/data-access
 COPY packages/retention/data-access packages/retention/data-access
+COPY packages/safety/contract packages/safety/contract
+COPY packages/safety/util packages/safety/util
+COPY packages/safety/data-access packages/safety/data-access
 COPY packages/shared packages/shared
 COPY packages/support/data-access packages/support/data-access
 # END workspace sources (backoffice-api)
@@ -69,18 +81,25 @@ RUN test -f packages/database/src/generated/prisma/client.ts && test -f packages
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/database/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/legal/contract/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/legal/util/tsconfig.json
+RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/matching/data-access/tsconfig.json
+RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/moderation/util/tsconfig.json
+RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/moderation/data-access/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/notifications/contract/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/notifications/data-access/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/profile/contract/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/account/contract/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/account/data-access/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/retention/data-access/tsconfig.json
+RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/safety/contract/tsconfig.json
+RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/safety/util/tsconfig.json
+RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/safety/data-access/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/shared/tsconfig.json
 RUN pnpm --dir apps/backoffice-api exec tsc -p ../../packages/support/data-access/tsconfig.json
 # END workspace compile (backoffice-api)
 RUN pnpm --dir apps/backoffice-api exec nest build
-# 배포 document의 DB 접속 smoke는 이 명령이 없는 image에서 건너뛴다. 이 image에서 빠지면 조용히 건너뛰지 않게 build를 멈춘다.
+# 배포 document의 DB 접속 smoke와 조회 비밀 확인은 그 명령이 없는 image에서 건너뛴다. 이 image에서 빠지면 조용히 건너뛰지 않게 build를 멈춘다.
 RUN test -f apps/backoffice-api/dist/cli/database-login-smoke.js
+RUN test -f apps/backoffice-api/dist/cli/lookup-key-check.js
 RUN pnpm deploy --legacy --filter backoffice-api --prod /workspace/runtime
 
 FROM ${NODE_IMAGE} AS runtime

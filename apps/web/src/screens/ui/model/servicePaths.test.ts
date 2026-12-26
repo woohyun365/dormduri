@@ -26,8 +26,16 @@ describe('servicePaths', () => {
     });
   });
 
-  it('starts an appeal against a measure about that measure', () => {
-    const url = new URL(appealPath('e3'), 'https://example.test');
-    expect(Object.fromEntries(url.searchParams)).toEqual({ category: 'APPEAL', related: 'e3' });
-  });
+  it.each(['SANCTION', 'TEMPORARY_RESTRICTION'] as const)(
+    'starts an appeal of the kind %s against a measure about that measure',
+    (kind) => {
+      const url = new URL(appealPath('e3', kind), 'https://example.test');
+      expect(url.pathname).toBe('/support/inquiries/new');
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        category: 'APPEAL',
+        appeal: kind,
+        related: 'e3',
+      });
+    },
+  );
 });

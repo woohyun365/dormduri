@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // The auth routes on the new screen layer (fe.comp.route-entry-import-guard): `/login`, `/signup`, `/password-reset`,
-// `/reconsent`, `/account` and `/account/{password,devices,delete}` hand the page to a controller in src/auth (the auth
+// `/find-email`, `/reconsent`, `/account` and `/account/{password,devices,delete}` hand the page to a controller in src/auth (the auth
 // boundary test keeps that pair), and the route files and the auth controller reach the screens only through a
 // feature's public entry (@/screens/auth and its flows', @/screens/account and its pages') or @/screens/ui. The screens
 // lint blocks deep imports only inside src/screens, so this test reads the files outside it.
@@ -32,6 +32,7 @@ const authFlowEntries = [
   'login',
   'signup',
   'password-reset',
+  'find-email',
   'reconsent',
   'session-recovery',
 ] as const;
@@ -61,6 +62,9 @@ describe('auth routes on the new screen layer', () => {
     expect(route('password-reset/page.tsx')).toContain(
       "from '@/auth/flows/password-reset/PasswordResetPageClient'",
     );
+    expect(route('find-email/page.tsx')).toContain(
+      "from '@/auth/flows/find-email/FindEmailPageClient'",
+    );
     expect(route('reconsent/page.tsx')).toContain(
       "from '@/auth/flows/reconsent/ReconsentPageClient'",
     );
@@ -80,6 +84,7 @@ describe('auth routes on the new screen layer', () => {
       'login/layout.tsx',
       'signup/layout.tsx',
       'password-reset/layout.tsx',
+      'find-email/layout.tsx',
       'reconsent/layout.tsx',
       'account/layout.tsx',
     ]) {
@@ -95,6 +100,7 @@ describe('auth routes on the new screen layer', () => {
       ...productFiles('app/login'),
       ...productFiles('app/signup'),
       ...productFiles('app/password-reset'),
+      ...productFiles('app/find-email'),
       ...productFiles('app/reconsent'),
       ...productFiles('app/account'),
       ...productFiles('auth'),
@@ -105,6 +111,7 @@ describe('auth routes on the new screen layer', () => {
         'auth/flows/login/LoginPageClient.tsx',
         'auth/flows/signup/SignupPageClient.tsx',
         'auth/flows/password-reset/PasswordResetPageClient.tsx',
+        'auth/flows/find-email/FindEmailPageClient.tsx',
         'auth/flows/account-arrival/AccountArrivalPageClient.tsx',
         'auth/flows/reconsent/ReconsentPageClient.tsx',
         'auth/flows/account-password/AccountPasswordPageClient.tsx',
@@ -139,6 +146,7 @@ describe('auth routes on the new screen layer', () => {
       'auth/flows/login': ['login'],
       'auth/flows/signup': ['signup'],
       'auth/flows/password-reset': ['password-reset'],
+      'auth/flows/find-email': ['find-email'],
       'auth/flows/account-arrival': ['session-recovery'],
       'auth/flows/reconsent': ['reconsent', 'session-recovery'],
       'auth/flows/account-password': ['session-recovery'],

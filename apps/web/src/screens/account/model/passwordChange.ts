@@ -3,7 +3,12 @@ import {
   AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE_CODE,
 } from '@repo/account-contract';
 import { waitFailure, type SubmitFailure } from '../../ui/model/submitResult';
-import { isReconsentRefusal, isSignedOutRefusal, type AccountRefusal } from './accountRefusal';
+import {
+  isReconsentRefusal,
+  isRestrictedRefusal,
+  isSignedOutRefusal,
+  type AccountRefusal,
+} from './accountRefusal';
 
 export type PasswordChangeField = 'currentPassword' | 'password' | 'passwordConfirm';
 
@@ -17,7 +22,7 @@ export type PasswordChangeMode = 'current' | 'email';
  * Where a refused password change leaves the member: at the current password (`current-invalid`, no lock and no
  * logout), at the new password with the service's reason (`refused`: the policy or the same password), before the
  * login again because the session behind the change no longer counts (`reauthenticate`), at the reconsent screen
- * (`reconsent`, AU-R156), back at a new code because the email-code change's proof is gone (`restart`: expired, used
+ * (`reconsent`, AU-R156), at the restriction's page (`restricted`, AU-R164), back at a new code because the email-code change's proof is gone (`restart`: expired, used
  * or of an earlier code), or on the screen for another try.
  */
 export type PasswordChangeFailure =
@@ -26,6 +31,7 @@ export type PasswordChangeFailure =
   | { readonly kind: 'refused'; readonly newPassword: string }
   | { readonly kind: 'reauthenticate' }
   | { readonly kind: 'reconsent' }
+  | { readonly kind: 'restricted' }
   | { readonly kind: 'restart' };
 
 const REAUTHENTICATION_REQUIRED_CODE = 'AUTH_REAUTHENTICATION_REQUIRED';
@@ -33,6 +39,7 @@ const CURRENT_PASSWORD_INVALID_CODE = 'AUTH_CURRENT_PASSWORD_INVALID';
 const CHANGE_PASSWORD_THROTTLED_CODE = 'AUTH_CHANGE_PASSWORD_THROTTLED';
 
 export function mapPasswordChangeRefusal(refusal: AccountRefusal): PasswordChangeFailure {
+  if (isRestrictedRefusal(refusal)) return { kind: 'restricted' };
   if (isReconsentRefusal(refusal)) return { kind: 'reconsent' };
   if (isSignedOutRefusal(refusal) || refusal.code === REAUTHENTICATION_REQUIRED_CODE) {
     return { kind: 'reauthenticate' };

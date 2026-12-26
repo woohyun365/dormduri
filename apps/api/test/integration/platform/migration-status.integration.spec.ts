@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createIntegrationDatabaseSandbox,
   runPrismaMigrateStatus,
-} from '../_support/integration-db.js';
+} from '#api-test/integration/_support/integration-db.js';
 
 describe('Prisma migration status integration', () => {
   it('fresh schema에 baseline migration을 적용한 뒤 migrate status가 up to date를 보고한다', async () => {

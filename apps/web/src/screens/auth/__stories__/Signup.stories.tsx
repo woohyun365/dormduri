@@ -299,6 +299,10 @@ export const ConsentStale: Story = {
   name: '2 필수 동의 · 문서가 바뀜',
   args: { children: consentStep({ stale: true }) },
 };
+export const ConsentLoading: Story = {
+  name: '2 필수 동의 · 불러오는 중',
+  args: { children: consentStep({ documents: { status: 'loading' } }) },
+};
 export const ConsentUnavailable: Story = {
   name: '2 필수 동의 · 문서 불러오기 실패',
   args: { children: consentStep({ documents: { status: 'unavailable' } }) },

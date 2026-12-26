@@ -85,12 +85,87 @@ describe('a notification as a row', () => {
     expect(notificationKindLines.SUPPORT_TICKET_RESOLVED).toBe('문의 처리가 끝났어요');
   });
 
-  it('opens nothing for a report or a chat, whose pages do not exist yet', () => {
+  it('opens the report of a report notification, and nothing for a chat, whose page does not exist yet', () => {
     const [, , report, chat] = received.map((item) => toNotificationRow(item, now));
-    expect(report?.path).toBeUndefined();
+    expect(report?.path).toBe('/account/records/reports/r1');
     expect(chat).toMatchObject({ sender: '민지' });
     expect(chat?.path).toBeUndefined();
   });
+
+  it('opens the report whose review ended and the record of a measure or a profile guide', () => {
+    const opened: ReceivedNotification[] = [
+      {
+        ...base,
+        kind: 'REPORT_RESOLVED',
+        target: { type: 'REPORT', id: 'r1' },
+        payload: { status: 'RESOLVED', outcome: 'NO_ACTION', occurredAt },
+        sender: operators,
+        subject: null,
+      },
+      {
+        ...base,
+        kind: 'ENFORCEMENT_APPLIED',
+        target: { type: 'ENFORCEMENT', id: 'content-measure.m1' },
+        payload: { enforcement: 'CONTENT_HIDDEN', reason: 'FALSE_PROFILE', occurredAt },
+        sender: operators,
+        subject: null,
+      },
+      {
+        ...base,
+        kind: 'PROFILE_FEEDBACK',
+        target: { type: 'ENFORCEMENT', id: 'sanction.s1' },
+        payload: { reason: 'FALSE_PROFILE', occurredAt },
+        sender: operators,
+        subject: null,
+      },
+    ];
+    expect(opened.map((item) => toNotificationRow(item, now).path)).toEqual([
+      '/account/records/reports/r1',
+      '/account/records/measures/content-measure.m1',
+      '/account/records/measures/sanction.s1',
+    ]);
+  });
+
+  it('opens the record of a measure an operator took back', () => {
+    const lifted: ReceivedNotification = {
+      ...base,
+      kind: 'ENFORCEMENT_LIFTED',
+      target: { type: 'ENFORCEMENT', id: 'sanction.s1' },
+      payload: { enforcement: 'SUSPENSION', accountReopened: true, occurredAt },
+      sender: operators,
+      subject: null,
+    };
+    expect(toNotificationRow(lifted, now)).toMatchObject({
+      kind: 'ENFORCEMENT_LIFTED',
+      path: '/account/records/measures/sanction.s1',
+    });
+  });
+
+  it.each([
+    ['RESTORED', '원래 닉네임으로 되돌렸어요'],
+    ['KEPT_MEMBER_CHOICE', '그사이 닉네임이 바뀌어 지금 닉네임을 그대로 두었어요'],
+    ['KEPT_ORIGINAL_TAKEN', '원래 닉네임을 다른 회원이 쓰고 있어 지금 닉네임을 그대로 두었어요'],
+  ] as const)(
+    'opens the record of a replaced nickname and says which one a restore left (%s)',
+    (nickname, line) => {
+      const target = { type: 'ENFORCEMENT', id: 'content-measure.m1' } as const;
+      const about = { ...base, target, sender: operators, subject: null };
+      const enforced: ReceivedNotification = {
+        ...about,
+        kind: 'NICKNAME_ENFORCED',
+        payload: { reason: 'HATE_OR_DISCRIMINATION', occurredAt },
+      };
+      const restored: ReceivedNotification = {
+        ...about,
+        kind: 'NICKNAME_RESTORED',
+        payload: { nickname, occurredAt },
+      };
+      const path = '/account/records/measures/content-measure.m1';
+      expect(toNotificationRow(enforced, now)).toMatchObject({ path });
+      expect(toNotificationRow(enforced, now).subject).toBeUndefined();
+      expect(toNotificationRow(restored, now)).toMatchObject({ path, subject: line });
+    },
+  );
 
   it('draws a kind this build does not know as one general line', () => {
     const row = toNotificationRow({ ...base, kind: 'UNKNOWN', readAt: occurredAt }, now);
@@ -108,7 +183,7 @@ describe('a notification as a row', () => {
   it('says every kind in words for members', () => {
     const words = JSON.stringify([notificationCopy, Object.values(notificationKindLines)]);
     expect(words).not.toMatch(INTERNAL_COPY_PATTERN);
-    expect(new Set(Object.values(notificationKindLines)).size).toBe(6);
+    expect(new Set(Object.values(notificationKindLines)).size).toBe(13);
   });
 });
 

@@ -44,9 +44,11 @@ install -d -m 0755 "$stage/bundle" "$stage/mail-sink"
 install -m 0644 "$production/infra/user-host/compose.yml" "$stage/bundle/user-host.compose.yml"
 install -m 0644 "$production/infra/user-host/api/compose.yml" "$stage/bundle/api.compose.yml"
 install -m 0644 "$production/infra/user-host/api/ssm/secret_bundle.py" "$stage/bundle/secret_bundle.py"
+install -m 0644 "$production/infra/user-host/api/ssm/rollout.sh" "$stage/bundle/rollout.sh"
 install -m 0644 "$production/apps/api/docker/secret-mount.contract.json" "$stage/bundle/secret-mount.contract.json"
 install -m 0644 -t "$stage" "$here/compose.load-test.yml" "$here/alertmanager.load-test.yml" "$here/reference-egress.nft" \
-  "$here/scripts/reference-host.sh" "$here/scripts/reference-sample.sh" "$here/scripts/seed-legal.mjs"
+  "$here/scripts/reference-host.sh" "$here/scripts/reference-sample.sh" "$here/scripts/seed-legal.mjs" \
+  "$here/scripts/seed-notifications.mjs"
 install -m 0644 "$here/mail-sink/server.mjs" "$stage/mail-sink/server.mjs"
 cp -R "$root/inputs/reference" "$stage/inputs"
 web_digest=$(value LOAD_TEST_WEB_DIGEST)

@@ -20,3 +20,12 @@ export function copyStrings(value: unknown, sampleArgs: readonly string[]): stri
   }
   return [];
 }
+
+// The sentences of a notice that are not in the formal ending. A notice of what a member may do or keeps (a restriction,
+// a report's result, leaving, a consent) is formal, and the words beside it are not (fe.ds.copy-style), so each screen's
+// test names its notices.
+export function informalSentences(notices: unknown): string[] {
+  return copyStrings(notices, ['3월 4일'])
+    .flatMap((notice) => notice.split(/\.\s*/))
+    .filter((sentence) => sentence !== '' && !/(니다|주세요)$/.test(sentence));
+}

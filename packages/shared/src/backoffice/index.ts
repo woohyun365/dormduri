@@ -4,5 +4,8 @@ export * from './users.js';
 export * from './user-insights.js';
 export * from './moderation.js';
 export * from './notices.js';
+export * from './reports.js';
+export * from './sanctions.js';
+export * from './appeals.js';
 export * from './legal/index.js';
 export * from './retention/index.js';

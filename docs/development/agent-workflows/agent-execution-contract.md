@@ -110,18 +110,19 @@ UI의 시각적 방향·reference·화면 비평을 다루면 Plan 여부와 무
   `activation code`·`activation id`(activation code·ID)가 있는 key와 그 값(낱말의 대소문자·표기·앞뒤 낱말은 상관없음, 예:
   `PROD_AWS_ACCOUNT_ID`·`CDK_DEFAULT_ACCOUNT`·`aws.account.id`; JSON·YAML·env·CLI flag·AWS CLI 표 칸과 따옴표를 escape한 JSON
   문자열 안, `account ids` key는 한 줄 목록의 값 모두, ECR `registry with id` 문장 포함), ECR registry·console sign-in host,
-  AWS log 전달 경로(`AWSLogs/<계정>/`)와 log 파일·stream 이름(`<계정>_<서비스>_<region>`), ACME account URI, ARN, IAM ID
-  접두. 모양이 고유한 형태(email, instance ID, 유효한 주소와 그 주소를 dash로 적은 EC2·SSM host 이름)는 모양으로 찾습니다.
-  찾은 값은 `[masked:<종류>]`로 바꾸고 줄과 나머지 글자는 그대로 둡니다. 도구를 쓸 수 없는 환경에서는 platform 차이가 없는
-  도구(Python 등)로 같은 형태를 가립니다. 식별자는 변수로만 다루며 출력하지 않습니다. 위 문맥 밖의 값은 도구도 가리지 않으니
+  AWS log 전달 경로(`AWSLogs/<계정>/`)와 log 파일·stream 이름(`<계정>_<서비스>_<region>`), ACME account URI, Route 53
+  경로(`/hostedzone/`·`/change/` 뒤의 ID)와 `hosted zone id` key의 값, ARN, IAM ID 접두. 모양이 고유한 형태(email,
+  instance ID, 유효한 주소와 그 주소를 dash로 적은 EC2·SSM host 이름)는 모양으로 찾습니다. 찾은 값은 `[masked:<종류>]`로
+  바꾸고 줄과 나머지 글자는 그대로 둡니다. 도구를 쓸 수 없는 환경에서는 platform 차이가 없는 도구(Python 등)로 같은 형태를
+  가립니다. 식별자는 변수로만 다루며 출력하지 않습니다. 위 문맥 밖의 값은 도구도 가리지 않으니
   출력 선택으로 화면 밖에 둡니다. 문맥이 다른 줄에 있거나 없는 값(`--output text`로 뽑은 계정 ID, 표 header 행 아래 값 행,
   기본 JSON·YAML 출력이 줄을 바꿔 적는 `AccountIds` 같은 목록 항목)과 다른 문맥의 값(Organizations 계정 `"Id"`, key 낱말이
-  없는 key 이름, S3 bucket 이름·SQS queue URL 경로 안 계정 ID, 두 번 encode한 문자열)이 그렇습니다. 가릴
+  없는 key 이름, `hosted zone ids` 목록, S3 bucket 이름·SQS queue URL 경로 안 계정 ID, 두 번 encode한 문자열)이 그렇습니다. 가릴
   형태는 계정 ID(AWS는 ARN 안·`Account` 필드 같은 계정 문맥의 12자리 숫자와 ECR registry host·console sign-in URL 안의
   값), SSO 역할·사용자 이름(`AWSReservedSSO_<set>_<suffix>/<user>`), IAM unique ID(`AROA`·`AIDA`·`AKIA`·`ASIA` 등 접두와
-  assumed role의 `<ID>:<session>`), IPv4·IPv6 주소, resource 식별자(`arn:aws:` 등과 instance·managed node ID), activation
-  code·ID, email 주소, access portal URL, ACME account URI입니다. 공개 값(GitHub run·job ID, 공개 보안 권고 ID `GHSA-…`)과 문맥 없는
-  시각·git sha·UUID는 가리지 않습니다. 사람이 직접 실행한 명령의 출력은 이 항목 밖입니다.
+  assumed role의 `<ID>:<session>`), IPv4·IPv6 주소, resource 식별자(`arn:aws:` 등과 instance·managed node ID,
+  Route 53 hosted zone·change ID), activation code·ID, email 주소, access portal URL, ACME account URI입니다. 공개
+  값(GitHub run·job ID, 공개 보안 권고 ID `GHSA-…`)과 문맥 없는 시각·git sha·UUID는 가리지 않습니다. 사람이 직접 실행한 명령의 출력은 이 항목 밖입니다.
 - 삭제·이동은 정확한 대상·소유권·보호 경계를 확인합니다. 오래됐거나 현재 세션이 아니라는 이유만으로 삭제하지 않습니다.
   다른 활성 session/Team, 사용자 보호 파일·공통 설정을 보존하고 runtime 상태는 지원되는 exact-scope lifecycle로 다룹니다.
   증거가 없으면 보존하며 전체 state 삭제나 수동 JSON 재작성으로 복구를 가장하지 않습니다.
@@ -145,6 +146,9 @@ UI의 시각적 방향·reference·화면 비평을 다루면 Plan 여부와 무
 최적화(`advisory-policy`)이고, 결과를 받기 전 확인(재실행·전체 대조, 수락 전 확인)이 정확성을 지킵니다. "X가 없으면 안전" 같은
 부정형 허용 조건의 열거는 그 조건이 덮는 집합의 원소를 모두 적고 각각의 관측 수단을 보일 때만 닫힌 관측입니다. 계획
 contract의 그런 규칙은 둘 가운데 어느 쪽인지 적습니다(`plan-shape-check` 경고 `skip-rule-check-missing`).
+
+저절로 도는 경로(hook, 등록·정산, 리뷰 확인, commit 검사)를 만들거나 고칠 때는 그 비용이 지금 열린 일의 수에만 비례하게 하고, 과거 기록
+전부를 읽는 것은 사람이 통계를 요청했을 때만 합니다.
 
 #### Codex permission mechanism
 

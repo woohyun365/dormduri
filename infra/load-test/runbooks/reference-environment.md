@@ -5,7 +5,9 @@
 
 - 만들기와 지우기는 Owner가 console에서 합니다. Agent가 하려면 행동마다 Owner 승인을 받습니다.
 - 요금은 묶음을 만든 때부터 지울 때까지 나옵니다. 부하를 보내지 않아도 나옵니다.
-- 한 회차는 12시간 안에 끝내고, 못 끝내면 지운 뒤 새 회차로 다시 합니다.
+- 전체를 켠 때부터 12시간 안에 끝내고, 못 끝내면 지운 뒤 새 회차로 다시 합니다.
+- 참조 host를 먼저 만들었으면 그때부터 32시간 안에 지웁니다. **자동으로 지워지지 않습니다.** 부하를 하지 않기로 해도 요금이 나오므로
+  사람이 [6. 지우기](#6-지우기owner)를 해야 끝납니다.
 
 ## 용어
 
@@ -20,8 +22,9 @@
 ## 기록 규칙
 
 화면에 나온 account ID, IP 주소, endpoint, instance ID, ARN, secret은 기록·PR·이슈에 적지 않습니다. 이 문서의 script는 이 값을 화면에
-내지 않지만 console과 묶음의 출력(Outputs)에는 보입니다. 기록에는 회차 id, 만든·지운 시각, 단계별 `ok`·`FAILED` 줄, 판정 줄만 남깁니다.
-표본 파일을 저장소에 옮기기 전에 IPv4, 숫자 12자리, `arn:aws:`가 없는지 찾습니다.
+내지 않지만 console과 묶음의 출력(Outputs)에는 보입니다. 기록에는 회차 id, 만든·지운 시각, 잰 판의 commit과
+image digest, 단계별 `ok`·`FAILED` 줄, 판정 줄만 남깁니다. 표본 파일을 저장소에 옮기기 전에 IPv4, 숫자 12자리,
+`arn:aws:`가 없는지 찾습니다.
 
 ## 1. 만들기 전 확인(Owner)
 
@@ -56,6 +59,7 @@ Region은 모두 **아시아 태평양(서울) ap-northeast-2**입니다.
    | 파라미터              | 값                                                                          |
    | --------------------- | --------------------------------------------------------------------------- |
    | RunId                 | 회차 id                                                                     |
+   | Scope                 | 참조 host를 먼저 채우려면 `host`(기본값), 한 번에 모두 만들려면 `all`       |
    | VpcId                 | 기본 VPC                                                                    |
    | LoadSubnetId          | 기본 VPC의 `ap-northeast-2a` 서브넷                                         |
    | DatabaseSubnetIds     | 기본 VPC의 서브넷 둘 이상. 가용 영역이 서로 다르고 하나는 `ap-northeast-2a` |
@@ -64,17 +68,53 @@ Region은 모두 **아시아 태평양(서울) ap-northeast-2**입니다.
 
 5. 옵션 화면의 **스택 실패 옵션(Stack failure options)**은 **모든 스택 리소스 롤백(Roll back all stack resources)**으로 둡니다. 태그에
    키 `dormduri-load-test`, 값에 회차 id를 하나 더합니다.
-6. 마지막 화면에서 "사용자 지정 이름을 가진 IAM 리소스를 생성할 수 있음"에 표시하고 **전송(Submit)**을 누릅니다. 이름이 정해진 role
-   하나를 만들기 때문입니다.
-7. 만든 시각을 UTC로 장부에 적습니다. 요금은 이때부터 셉니다.
+6. `Scope`가 `all`이면 [운영 배포를 막는 구간](#운영-배포를-막는-구간)의 1번을 먼저 합니다. 마지막 화면에서 "사용자 지정 이름을 가진
+   IAM 리소스를 생성할 수 있음"에 표시하고 **전송(Submit)**을 누릅니다. 이름이 정해진 role 하나를 만들기 때문입니다.
+7. 만든 시각을 UTC로 장부에 적습니다. 요금은 이때부터 셉니다. `Scope`가 `host`면 `hostCreatedAt`에 적고 `createdAt`은 `null`로 두며,
+   그때부터 32시간 뒤를 지우기 알림으로 달력에 넣습니다. `all`이면 `createdAt`에 적습니다.
 
-확인: 스택 상태가 `CREATE_COMPLETE`입니다. DB 때문에 10~20분 걸릴 수 있습니다.
+확인: 스택 상태가 `CREATE_COMPLETE`입니다. DB 때문에 10~20분 걸릴 수 있고, `Scope`가 `host`면 DB가 없어 더 빨리 끝납니다.
+
+### 참조 host만 먼저 만들었을 때
+
+새 참조 host에는 CPU burst가 거의 없습니다. 아무것도 띄우지 않고 약 20시간 두어 채운 뒤 나머지를 더합니다.
+
+1. 운영자 자리에서 남은 burst를 읽습니다.
+
+   ```sh
+   AWS_PROFILE=<관리 profile> node infra/load-test/scripts/account-checks.mjs host-burst --run <회차 id>
+   ```
+
+   `HOST_BURST enough …`일 때만 이어 갑니다. `short`나 `unknown`이면 바꾸지 않습니다. `the metric could not be read`면 login과 회차 id를
+   보고 다시 읽습니다. 참조 host는 만든 지 31시간에 멈추므로, 20시간이 지나 바꾸면 전체를 쓸 시간이 11시간보다 짧아집니다. 남은
+   시간에 시험을 끝낼 수 없으면 바꾸지 않고 지웁니다.
+
+2. [운영 배포를 막는 구간](#운영-배포를-막는-구간)의 1번을 합니다. 이어 **CloudFormation > 스택**에서 이 회차의 스택을 고르고
+   **업데이트(Update)**를 누릅니다. **기존 템플릿 사용(Use existing template)**을 고릅니다.
+3. `Scope`만 `all`로 바꾸고 나머지 파라미터는 그대로 둡니다. IAM 표시는 만들 때와 같습니다.
+4. 마지막 화면의 변경 사항에 `ReferenceHost`가 없는지 봅니다. 있으면 채운 burst를 잃을 수 있으므로 전송하지 않습니다.
+5. 전송한 시각을 UTC로 장부의 `createdAt`에 적습니다. 12시간과 부하 실행기의 `--created-at`은 이 시각부터 셉니다.
+
+확인: 스택 상태가 `UPDATE_COMPLETE`입니다. 실패해 `UPDATE_ROLLBACK_COMPLETE`가 되면 더하던 것만 지워지고 참조 host는 남아 요금이
+이어집니다. 원인을 고칠 수 없으면 지웁니다.
 
 ### 만들기가 실패했을 때
 
 1. **이벤트(Events)**에서 처음 실패한 resource의 종류와 이유를 적습니다(식별자는 뺍니다).
 2. 상태가 `ROLLBACK_COMPLETE`가 될 때까지 기다렸다가 [6. 지우기](#6-지우기owner)를 그대로 합니다. 실패한 묶음도 지워야 끝납니다.
 3. 주소 묶음 때문이면 같은 가용 영역에 이어진 자리가 있는지 확인하기 전에 다시 만들지 않습니다.
+
+## 운영 배포를 막는 구간
+
+부하는 지금 운영에서 도는 판을 재야 합니다. 전체를 켜기 직전에 재는 판을 정하고, 그때부터 첫 단계를 시작할 때까지(약 1시간 30분)
+운영에 배포하지 않습니다.
+
+1. 전체를 켜기(`Scope`가 `all`인 만들기나 업데이트) 직전에 도는 배포가 없는지 보고, 배포를 맡은 사람에게 막는 구간의 시작을 알립니다.
+   가장 최근 배포 기록의 commit과 digest가 재는 판입니다. `run.env`에 이 판을 적습니다.
+2. 첫 단계를 시작하기 직전에 가장 최근 배포 기록이 `run.env`와 같은지 다시 봅니다. 다르면 시작하지 않고 Owner에게 묻습니다. 준비가
+   끝난 참조 host는 다른 판으로 바꿀 수 없으므로, 새 판을 재려면 묶음을 지우고 새 회차로 합니다.
+3. 첫 단계가 시작되면 막는 구간이 끝났다고 알립니다. 그 뒤의 배포는 막지 않고, 재는 판도 바뀌지 않습니다.
+4. 결과에는 `run.env`의 `LOAD_TEST_PRODUCTION_COMMIT`과 digest 다섯을 잰 판으로 적습니다. 도중에 배포가 있었으면 그 시각도 적습니다.
 
 ## 3. 부하 host 준비
 
@@ -164,8 +204,11 @@ Docker 판입니다. Owner가 확인한 운영 host의 판과 함께 결과에 �
 
 ## 부하
 
-단계는 부하 host의 root shell에서 `apps/api/test/stress/reference/run-stage.mjs`로 하나씩 돌립니다. 순서, exit의 뜻, 표를 만드는 법은
-[부하 섞음 README](../../../apps/api/test/stress/reference/README.md#돌리기)에 있습니다. 이 실행기가 표본을 켜고 끄고 메일 수를 대조하므로
+첫 단계 전에 [운영 배포를 막는 구간](#운영-배포를-막는-구간)의 2번을 합니다.
+
+단계는 부하 host의 root shell에서 `apps/api/test/stress/reference/series.mjs`로 차례로 이어 돌립니다. 하나만 돌릴 때는 같은 디렉터리의
+`run-stage.mjs`를 씁니다. 시작 명령, 순서, exit의 뜻, 표를 만드는 법은
+[부하 섞음 README](../../../apps/api/test/stress/reference/README.md#돌리기)에 있습니다. 단계 실행기가 표본을 켜고 끄고 메일 수를 대조하므로
 단계를 돌릴 때 아래 표본 명령을 따로 부르지 않습니다. 끝나면 `/opt/dormduri-load-test/results/`를 옮깁니다.
 
 ## 표본
@@ -186,13 +229,35 @@ node samples.mjs aws --from <시작> --to <끝> --out <지표 파일>        # �
 
 - 점검이나 표본 확인이 실패했습니다.
 - 가짜 메일 서버가 받은 수와 API가 보냈다고 센 수가 다릅니다.
-- 운영 경보가 울리거나 운영 host·DB의 지표가 움직였습니다. 부하를 먼저 멈춘 뒤 원인을 봅니다.
-- 묶음을 만든 지 11시간이 지났거나 장부 판정이 `stop`입니다. 바로 지웁니다.
+- 운영 경보가 울리거나 운영 host·DB의 지표가 움직였습니다. 부하를 먼저 멈춘 뒤 원인을 봅니다. 단, 그 시각에 운영 배포가 돌고 있었으면
+  배포 때문일 수 있으므로 멈추지 않고 봅니다. 배포가 끝나고 30분 뒤에도 이어지면 멈춥니다.
+- 묶음을 전체로 켠 지 11시간, 또는 먼저 만든 참조 host가 31시간이 지났거나 장부 판정이 `stop`입니다. 바로 지웁니다.
 - 장부 판정이 `ask`입니다. 이번 회차는 끝내되 새 회차는 Owner에게 묻고 시작합니다.
 
-부하는 단계 실행기나 `bash run-k6.sh run …`으로만 켭니다. k6 process를 멈추면 끝납니다: 부하 host에서 `pkill -u dormduri-k6`
+부하는 단계 실행기나 `bash run-k6.sh run …`으로만 켭니다. 이어 돌리는 script를 먼저 끝내야 다음 단계가 시작되지 않습니다. k6만 멈추면
+다음 단계로 넘어갑니다. 부하 host에서 다음을 칩니다.
+
+```sh
+systemctl stop --no-block dormduri-load-series; pkill -u dormduri-k6
+sleep 5; systemctl is-active dormduri-load-series; pgrep -c -u dormduri-k6    # inactive와 0
+```
+
+이렇게 멈추면 그 단계의 되돌리기와 메일 대조가 돌지 않으므로 그 단계는 무효입니다. 이어 가려면 참조 host를 처음 모양으로 되돌리고
+[5. 시작 전 점검](#5-시작-전-점검)을 다시 통과합니다. 되돌리는 명령은 부하 host의 `infra/load-test/scripts/`에서 칩니다.
+
+```sh
+on_reference() { node --input-type=module -e "import { readRunEnvironment, referenceCommand } from './run-context.mjs';
+  process.stdout.write(await referenceCommand(readRunEnvironment(), process.argv[1]));" "$1"; }
+on_reference stop-notifications    # 알림을 만드는 명령이 없으면 실패하며, 그대로 이어 갑니다
+on_reference api-single            # API 하나, 기본 보낼 곳. 끝 줄이 ok api-single이어야 합니다
+```
+
+메일 지연을 바꾸는 단계(`mail-delay-*`)나 API 설정을 바꾸는 단계(`threadpool-8`)를 멈췄으면 단계 실행기로 바로 이어 가지 않습니다. 이어 돌리는
+script를 같은 계획으로 다시 켜면 멈춘 단계가 바꾼 메일 지연과 API 설정을 먼저 되돌립니다.
 
 ## 6. 지우기(Owner)
+
+참조 host만 있는 묶음도 순서와 명령이 같습니다. 이때는 옮길 표본이 없으므로 2번부터 합니다.
 
 1. 표본·지표 파일을 옮겼는지 봅니다. 지우면 다시 받을 수 없습니다.
 2. **CloudFormation > 스택**에서 이 회차의 스택을 고르고 **삭제(Delete)**를 누릅니다. RDS snapshot은 남기지 않게 되어 있습니다.

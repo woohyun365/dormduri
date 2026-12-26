@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HomeDashboardResponse } from '@repo/shared/home';
 
 const HOME_DASHBOARD_ERROR_MESSAGE =
-  '홈 정보를 불러오지 못했어요. 새로고침하거나 잠시 후 다시 시도해주세요.';
+  '홈 정보를 불러오지 못했어요. 새로고침하거나 잠시 후 다시 시도해 주세요.';
 type DashboardStatus = 'loading' | 'success' | 'error' | 'refreshing';
 
 export class MainHomeRefreshCancelledError extends Error {

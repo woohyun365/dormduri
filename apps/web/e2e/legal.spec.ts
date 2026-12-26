@@ -307,6 +307,35 @@ test.describe('Public legal documents without the API', () => {
     await expect(page.locator('body')).not.toContainText(/privacy-\d{4}-\d{2}-\d{2}/);
   });
 
+  test('판 목록은 모든 판을 표로 보이고 경로로 그 문서에 돌아간다', async ({ page }) => {
+    await page.goto('/privacy');
+    await page.goto('/privacy/versions');
+    await expect(
+      page.getByRole('heading', { level: 1, name: legalScreenCopy.versionListTitle }),
+    ).toBeVisible();
+    await expect(lastSuccessStatus(page)).toBeVisible();
+    await expect(page.getByRole('rowheader')).toHaveText(['2판', '1판']);
+    await expect(page.getByRole('link', { name: '1판', exact: true })).toHaveAttribute(
+      'href',
+      '/privacy?version=2026-06-22',
+    );
+    // Asks the page to scroll sideways, as landing.spec.ts does: with a classic scrollbar the root's
+    // scrollbar-gutter makes scrollWidth and clientWidth differ even without overflow.
+    const scrolledX = await page.evaluate(() => {
+      window.scrollTo({ left: 10_000, top: 0, behavior: 'instant' });
+      return window.scrollX;
+    });
+    expect(scrolledX).toBe(0);
+
+    const length = await historyLength(page);
+    await page
+      .getByRole('navigation', { name: '현재 위치' })
+      .getByRole('link', { name: legalDocumentNames.PRIVACY_POLICY })
+      .click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    expect(await historyLength(page)).toBe(length);
+  });
+
   test('보관한 판이 없는 판 주소는 문서를 지금 표시할 수 없다고 알린다', async ({ page }) => {
     await page.goto('/privacy?version=2026-06-22');
 

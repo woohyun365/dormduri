@@ -35,7 +35,7 @@ function HomeContent({
       await resource.refetch();
     } catch (error) {
       if (isMainHomeRefreshCancelled(error)) throw error;
-      toast('시즌 참여 철회를 완료하지 못했어요. 잠시 후 다시 시도해주세요.');
+      toast('시즌 참여 철회를 완료하지 못했어요. 잠시 후 다시 시도해 주세요.');
       throw error;
     } finally {
       deregistering.current = false;

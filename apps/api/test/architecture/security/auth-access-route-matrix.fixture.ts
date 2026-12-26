@@ -1,45 +1,46 @@
 import { RequestMethod } from '@nestjs/common';
-import { AuthController } from '../../../src/auth/auth.controller.js';
-import { AuthJourneyController } from '../../../src/auth/journey/auth-journey.controller.js';
-import { AuthRealtimeTicketController } from '../../../src/auth/realtime-tickets/auth-realtime-ticket.controller.js';
-import { RealtimeConnectionFailureController } from '../../../src/auth/realtime-tickets/realtime-connection-failure.controller.js';
-import { AuthRecoveryEmailController } from '../../../src/auth/recovery-email/recovery-email.controller.js';
-import { AUTH_CAPABILITIES } from '../../../src/auth/access/auth-capability.js';
+import { AuthController } from '#user/auth/auth.controller.js';
+import { AuthJourneyController } from '#user/auth/journey/auth-journey.controller.js';
+import { AuthRealtimeTicketController } from '#user/auth/realtime-tickets/auth-realtime-ticket.controller.js';
+import { RealtimeConnectionFailureController } from '#user/auth/realtime-tickets/realtime-connection-failure.controller.js';
+import { AuthRecoveryEmailController } from '#user/auth/recovery-email/recovery-email.controller.js';
+import { AUTH_CAPABILITIES } from '#platform/security/access/auth-capability.js';
 import {
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_ACCESS_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
-} from '../../../src/auth/access/auth-access.decorator.js';
-import { ChatController } from '../../../src/chat/chat.controller.js';
-import { BlockController } from '../../../src/social-safety/blocks/block.controller.js';
-import { SafetyRecordController } from '../../../src/social-safety/records/safety-record.controller.js';
-import { ReportController } from '../../../src/social-safety/reports/report.controller.js';
-import { BookmarkController } from '../../../src/social-safety/bookmarks/bookmark.controller.js';
-import { EnforcementNoticeController } from '../../../src/social-safety/enforcements/enforcement-notice.controller.js';
-import { DormitoriesController } from '../../../src/dormitories/dormitories.controller.js';
-import { HealthController } from '../../../src/health/health.controller.js';
-import { MetricsController } from '../../../src/platform/observability/metrics/metrics.controller.js';
-import { HomeDashboardController } from '../../../src/home-dashboard/home-dashboard.controller.js';
-import { LegalConsentController } from '../../../src/legal/legal-consent.controller.js';
-import { LegalController } from '../../../src/legal/legal.controller.js';
-import { MatchesController } from '../../../src/matches/matches.controller.js';
-import { NotificationsController } from '../../../src/notifications/notifications.controller.js';
-import { NoticesController } from '../../../src/notices/notices.controller.js';
-import { SupportController } from '../../../src/support/support.controller.js';
-import { ProfilesController } from '../../../src/profiles/profiles.controller.js';
-import { RoommateSearchController } from '../../../src/roommate-search/roommate-search.controller.js';
-import { SeasonsController } from '../../../src/seasons/seasons.controller.js';
+} from '#platform/security/access/auth-access.decorator.js';
+import { ChatController } from '#matching/chat/chat.controller.js';
+import { BlockController } from '#safety/blocks/block.controller.js';
+import { SafetyRecordController } from '#safety/records/safety-record.controller.js';
+import { ReportController } from '#safety/reports/report.controller.js';
+import { BookmarkController } from '#matching/bookmarks/bookmark.controller.js';
+import { EnforcementNoticeController } from '#safety/enforcements/enforcement-notice.controller.js';
+import { DormitoriesController } from '#matching/dormitories/dormitories.controller.js';
+import { HealthController } from '#platform/health/health.controller.js';
+import { MetricsController } from '#platform/observability/metrics/metrics.controller.js';
+import { HomeDashboardController } from '#matching/home/home-dashboard.controller.js';
+import { LegalConsentController } from '#compliance/legal/legal-consent.controller.js';
+import { LegalController } from '#compliance/legal/legal.controller.js';
+import { MatchesController } from '#matching/matches/matches.controller.js';
+import { NotificationsController } from '#engagement/notifications/notifications.controller.js';
+import { NoticesController } from '#engagement/notices/notices.controller.js';
+import { SupportController } from '#engagement/support/support.controller.js';
+import { ProfilesController } from '#matching/public-profiles/profiles.controller.js';
+import { RoommateSearchController } from '#matching/roommate-search/roommate-search.controller.js';
+import { SeasonsController } from '#matching/seasons/seasons.controller.js';
 import {
   CurrentSeasonParticipationController,
   CurrentSeasonProfileController,
   PreviousSeasonProfileController,
   SeasonProfileHistoryController,
-} from '../../../src/season-participants/current-season-participation.controller.js';
-import { AccountDeletionController } from '../../../src/account-lifecycle/account-deletion/account-deletion.controller.js';
-import { RegistrationController } from '../../../src/account-lifecycle/registration/registration.controller.js';
-import { CurrentUserController } from '../../../src/profiles/current-user/current-user.controller.js';
-import { CurrentUserNicknameCheckController } from '../../../src/profiles/current-user/current-user-nickname-check.controller.js';
+} from '#matching/season-participants/current-season-participation.controller.js';
+import { AccountDeletionController } from '#user/account-lifecycle/account-deletion/account-deletion.controller.js';
+import { RegistrationController } from '#user/account-lifecycle/registration/registration.controller.js';
+import { CurrentUserController } from '#user/profiles/current-user/current-user.controller.js';
+import { CurrentUserNicknameCheckController } from '#user/profiles/current-user/current-user-nickname-check.controller.js';
 
 export type AccessMode = 'public' | 'optional' | 'protected';
 
@@ -568,6 +569,13 @@ export const expectedRoutes: ExpectedRoute[] = [
     path: 'api/enforcements',
     access: 'protected',
   },
+  {
+    controller: EnforcementNoticeController,
+    handler: 'getOwn',
+    method: RequestMethod.GET,
+    path: 'api/enforcements/:enforcementNoticeId',
+    access: 'protected',
+  },
 
   {
     controller: LegalController,
@@ -827,9 +835,10 @@ export const reconsentAllowedRoutes: readonly string[] = [
 /**
  * The routes a synthetic account (CD smoke, cron, Owner check; D-ADB10) reaches with a session: reading the session,
  * signing out, changing its password, its own devices, the current user and dismissing its notice, reconsent, the
- * home dashboard, a realtime ticket (D-RT15; the namespace decides whether it connects) and the list of its own support
- * tickets (not their content, and no write). Every other session route refuses it, optional routes included. Public
- * routes (season and notice guides among them) resolve no session.
+ * home dashboard, a realtime ticket (D-RT15; the namespace decides whether it connects), the list of its own support
+ * tickets (not their content, and no write) and the list of its own enforcement notices (not one notice). Every other
+ * session route refuses it, optional routes included. Public routes (season and notice guides among them) resolve no
+ * session.
  */
 export const syntheticAccountAllowedRoutes: readonly string[] = [
   'GET auth/session',
@@ -847,6 +856,24 @@ export const syntheticAccountAllowedRoutes: readonly string[] = [
   'GET api/support/tickets',
   'GET api/notifications',
   'GET api/notifications/unread-count',
+  'GET api/enforcements',
+];
+
+/**
+ * The routes a suspended or banned member reaches with a session (authentication AU-R164): reading the session, signing
+ * out, their own enforcement notices and their own support tickets. Every other session route refuses that member,
+ * so a new route stays closed until it is marked and listed here.
+ */
+export const restrictedAccountAllowedRoutes: readonly string[] = [
+  'GET auth/session',
+  'POST auth/logout',
+  'GET api/enforcements',
+  'GET api/enforcements/:enforcementNoticeId',
+  'POST api/support/tickets',
+  'GET api/support/tickets',
+  'GET api/support/tickets/:ticketId',
+  'POST api/support/tickets/:ticketId/messages',
+  'PATCH api/support/tickets/:ticketId/email-reply-consent',
 ];
 
 export {
@@ -854,5 +881,6 @@ export {
   AUTH_ACCESS_METADATA_KEY,
   AUTH_RECONSENT_ALLOWED_METADATA_KEY,
   AUTH_REQUIRED_CAPABILITIES_METADATA_KEY,
+  AUTH_RESTRICTED_ACCOUNT_ALLOWED_METADATA_KEY,
   AUTH_SYNTHETIC_ACCOUNT_ALLOWED_METADATA_KEY,
 };

@@ -12,6 +12,6 @@ describe('serviceRoute', () => {
       .filter(([, path]) => !existsSync(join(app, path, 'page.tsx')))
       .map(([page]) => page);
 
-    expect(missing).toEqual(['records', 'blocks']);
+    expect(missing).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import type { LifestyleData } from '@repo/profile-contract';
 import type { SeasonProfileDraftRequest } from '@repo/shared/season/participation';
-import { toCompleteLifestyleColumnData as mapCompleteLifestyleColumnData } from '../../../../src/season-participants/lifestyle/lifestyle-persistence.mapper.js';
+import { toCompleteLifestyleColumnData as mapCompleteLifestyleColumnData } from '#matching/season-participants/lifestyle/lifestyle-persistence.mapper.js';
 
 export const DEFAULT_LIFESTYLE = {
   bedtime: '22_24',

@@ -3,13 +3,13 @@ import { fileURLToPath } from 'node:url';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
-import { hashPassword as defaultHashPassword } from '../../../src/auth/credentials/password-hashing/password-hash.js';
-import { DEFAULT_DATABASE_URL } from '../../../src/platform/database/database.config.js';
+import { hashPassword as defaultHashPassword } from '#user/auth/credentials/password-hashing/password-hash.js';
+import { DEFAULT_DATABASE_URL } from '#platform/database/database.config.js';
 import { PrismaClient } from '@repo/database/client';
 import {
   buildPrismaSessionOptions,
   stripPrismaConnectionOptions,
-} from '../../../src/platform/database/prisma.service.js';
+} from '#platform/database/prisma.service.js';
 import type { StressFixturePlan } from './stress-fixture.plan.js';
 import {
   buildBookmarkRows,

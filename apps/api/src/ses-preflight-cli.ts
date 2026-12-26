@@ -1,7 +1,7 @@
-import { prepareRuntimeEnvironment } from './platform/runtime/bootstrap/prepare-runtime-environment.js';
+import { prepareRuntimeEnvironment } from './app/bootstrap/prepare-runtime-environment.js';
 
 /**
- * SES mail config check entry (rules: auth/adapters/email/ses-preflight.ts).
+ * SES mail config check entry (rules: platform/mail/ses-preflight.ts).
  *   user host one-off:  node dist/ses-preflight-cli.js (a one-off run of the api compose service, started by the
  *                       API deploy document before rollout with the new API image, the API environment, the secret
  *                       release and the SES credential file)
@@ -24,9 +24,9 @@ async function main(): Promise<number> {
     { createSesEmailClient, resolveSesEmailConfig },
     { runSesPreflight },
   ] = await Promise.all([
-    import('./auth/adapters/email/email.config.js'),
-    import('./auth/adapters/email/ses-email-sender.service.js'),
-    import('./auth/adapters/email/ses-preflight.js'),
+    import('#platform/mail/email.config.js'),
+    import('#platform/mail/ses-mail-transport.js'),
+    import('#platform/mail/ses-preflight.js'),
   ]);
   const settings = emailConfig();
   const client = createSesEmailClient(resolveSesEmailConfig(settings));

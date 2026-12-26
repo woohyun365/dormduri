@@ -6,6 +6,8 @@ import { currentItem, locate, NAVIGATION, visibleNavigation } from './navigation
 // shows with either legal permission (the owner role holds both, backoffice-api README §8).
 
 const EVERY: readonly BackofficePermission[] = [
+  'admin:faq:edit',
+  'admin:faq:publish',
   'admin:account:invite',
   'admin:account:deactivate',
   'admin:access:request',
@@ -45,12 +47,48 @@ describe('console navigation (design guide ③)', () => {
           ['게시 요청', '/legal/requests'],
         ],
       },
-      { label: '콘텐츠', items: [['공지', '/notices']] },
+      {
+        label: '콘텐츠',
+        items: [
+          ['공지', '/notices'],
+          ['FAQ', '/faq'],
+        ],
+      },
       { label: '사건 처리', items: [['문의', '/support']] },
       { label: '감사', items: [['감사 기록', '/audit']] },
       { label: '내 설정', items: [['내 보안 설정', '/security']] },
     ]);
-    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(10);
+    expect(NAVIGATION.flatMap((group) => group.items)).toHaveLength(20);
+  });
+
+  it('shows the retained data group by its own permissions, the lookup to the officer alone', () => {
+    expect(shape(visibleNavigation(['admin:restricted:retained-vault-read']))).toContainEqual({
+      label: '보존 정보',
+      items: [
+        ['대상 찾기', '/retention'],
+        ['열람 요청', '/retention/requests'],
+      ],
+    });
+    expect(shape(visibleNavigation(['admin:retention:approve']))).toContainEqual({
+      label: '보존 정보',
+      items: [
+        ['열람 요청', '/retention/requests'],
+        ['보존 목록', '/retention/holds'],
+      ],
+    });
+    expect(shape(visibleNavigation(['admin:restricted:retention-hold']))).toContainEqual({
+      label: '보존 정보',
+      items: [['보존 목록', '/retention/holds']],
+    });
+    expect(visibleNavigation(EVERY).map((group) => group.label)).not.toContain('보존 정보');
+    const officer = visibleNavigation(['admin:restricted:retained-vault-read']);
+    expect(currentItem(officer, '/retention')?.label).toBe('대상 찾기');
+    expect(currentItem(officer, '/retention/requests?request=x')?.label).toBe('열람 요청');
+    expect(locate('/retention/requests')).toEqual({ group: '보존 정보', page: '열람 요청' });
+    expect(locate('/retention/holds?view=review')).toEqual({
+      group: '보존 정보',
+      page: '보존 목록',
+    });
   });
 
   it('shows the content group with either notice permission and hides it without both', () => {
@@ -70,6 +108,14 @@ describe('console navigation (design guide ③)', () => {
     });
   });
 
+  it('shows the FAQ with either FAQ permission, beside the notices only with theirs', () => {
+    const faq = { label: '콘텐츠', items: [['FAQ', '/faq']] };
+    expect(shape(visibleNavigation(['admin:faq:edit']))).toContainEqual(faq);
+    expect(shape(visibleNavigation(['admin:faq:publish']))).toContainEqual(faq);
+    // An article keeps the item current, also with the word id of a first article.
+    expect(locate('/faq/support-signup-eligibility')).toEqual({ group: '콘텐츠', page: 'FAQ' });
+  });
+
   it('shows the inquiries with the permission to read them, not with the one to answer alone', () => {
     const cases = { label: '사건 처리', items: [['문의', '/support']] };
     expect(shape(visibleNavigation(['admin:support:read']))).toContainEqual(cases);
@@ -81,6 +127,52 @@ describe('console navigation (design guide ③)', () => {
       group: '사건 처리',
       page: '문의',
     });
+  });
+
+  it('shows the reports with the permission to read them, not with the one to decide alone', () => {
+    const cases = { label: '사건 처리', items: [['신고', '/reports']] };
+    expect(shape(visibleNavigation(['admin:report:read']))).toContainEqual(cases);
+    expect(
+      visibleNavigation(['admin:report:decide', 'admin:notice:edit']).map((group) => group.label),
+    ).not.toContain('사건 처리');
+    // One report keeps the item current.
+    expect(locate('/reports/0f8fad5b-d9cb-469f-a165-70867728950e')).toEqual({
+      group: '사건 처리',
+      page: '신고',
+    });
+  });
+
+  it('shows the appeals with the permission to decide them', () => {
+    expect(shape(visibleNavigation(['admin:appeal:decide']))).toContainEqual({
+      label: '사건 처리',
+      items: [['이의', '/appeals']],
+    });
+    // One appeal keeps the item current.
+    expect(locate('/appeals/0f8fad5b-d9cb-469f-a165-70867728950e')).toEqual({
+      group: '사건 처리',
+      page: '이의',
+    });
+  });
+
+  it('shows the member pages and the word list pages each by its own permission', () => {
+    const cases = (permissions: readonly BackofficePermission[]) =>
+      shape(visibleNavigation(permissions)).find((group) => group.label === '사건 처리')?.items;
+    expect(cases(['admin:user:read'])).toEqual([
+      ['회원 찾기', '/users'],
+      ['인증 사건', '/users/auth-events'],
+    ]);
+    expect(cases(['admin:moderation:term-write'])).toEqual([['금칙어 사전', '/moderation/terms']]);
+    expect(cases(['admin:moderation:nickname-review'])).toEqual([
+      ['닉네임 검토', '/moderation/nickname-reviews'],
+    ]);
+    // Ending a member's sessions is a button on the member, not a page.
+    expect(cases(['admin:user:session-end'])).toBeUndefined();
+    // One member keeps the lookup current, and the events are a page of their own.
+    const reader = visibleNavigation(['admin:user:read']);
+    expect(currentItem(reader, '/users/0f8fad5b-d9cb-469f-a165-70867728950e')?.label).toBe(
+      '회원 찾기',
+    );
+    expect(currentItem(reader, '/users/auth-events?days=90')?.label).toBe('인증 사건');
   });
 
   it('shows the legal documents group with either legal permission and hides it without both', () => {

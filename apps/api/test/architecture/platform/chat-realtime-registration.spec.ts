@@ -2,13 +2,13 @@ import 'reflect-metadata';
 import type { DynamicModule, Provider, Type } from '@nestjs/common';
 import { MODULE_METADATA } from '@nestjs/common/constants.js';
 import { describe, expect, it } from 'vitest';
-import { AppModule } from '../../../src/app.module.js';
-import { CHAT_REALTIME_PROVIDERS } from '../../../src/chat/composition/chat.providers.js';
-import { ChatRealtimeDispatcherService } from '../../../src/chat/realtime/chat-realtime-dispatcher.service.js';
-import { ChatRealtimeRateLimiterService } from '../../../src/chat/realtime/chat-realtime-rate-limiter.service.js';
-import { ChatRealtimeGateway } from '../../../src/chat/realtime/chat-realtime.gateway.js';
-import { NotificationOutboxDispatcherService } from '../../../src/notifications/outbox/notification-dispatcher.service.js';
-import { NotificationRealtimeGateway } from '../../../src/notifications/realtime/notification-realtime.gateway.js';
+import { AppModule } from '../../../src/app/app.module.js';
+import { CHAT_REALTIME_PROVIDERS } from '#matching/chat/composition/chat.providers.js';
+import { ChatRealtimeDispatcherService } from '#matching/chat/realtime/chat-realtime-dispatcher.service.js';
+import { ChatRealtimeRateLimiterService } from '#matching/chat/realtime/chat-realtime-rate-limiter.service.js';
+import { ChatRealtimeGateway } from '#matching/chat/realtime/chat-realtime.gateway.js';
+import { NotificationOutboxDispatcherService } from '#engagement/notifications/outbox/notification-dispatcher.service.js';
+import { NotificationRealtimeGateway } from '#engagement/notifications/realtime/notification-realtime.gateway.js';
 
 type ModuleEntry = Type | DynamicModule | Promise<DynamicModule>;
 

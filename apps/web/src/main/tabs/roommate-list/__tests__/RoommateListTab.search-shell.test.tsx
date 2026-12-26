@@ -340,7 +340,7 @@ describe('RoommateListTab search shell', () => {
     expect(screen.getByText('테스트-participant-2')).toBeInTheDocument();
     expect(screen.getByText('조용한 생활을 선호해요.')).toBeInTheDocument();
     expect(screen.getByText('매칭점수 88점')).toBeInTheDocument();
-    expect(screen.queryByText('요청 가능한 후보만 보여줘요')).not.toBeInTheDocument();
+    expect(screen.queryByText('요청 가능한 후보만 보여 줘요')).not.toBeInTheDocument();
     expect(
       screen.queryByText('지금 상세 확인과 요청이 가능한 후보 중심으로 결과를 조정했어요.'),
     ).not.toBeInTheDocument();
@@ -416,7 +416,7 @@ describe('RoommateListTab search shell', () => {
     expect(within(card).queryByText('대화 불가')).not.toBeInTheDocument();
     expect(within(card).queryByText('매칭 신청 불가')).not.toBeInTheDocument();
     expect(
-      within(card).getByText('다른 건물 유저는 프로필 요약만 확인 가능해요'),
+      within(card).getByText('다른 건물 회원은 프로필 요약만 확인 가능해요'),
     ).toBeInTheDocument();
     expect(within(card).queryByRole('button')).not.toBeInTheDocument();
     expect(within(card).queryByText('미리보기')).not.toBeInTheDocument();
@@ -727,9 +727,7 @@ describe('RoommateListTab search shell', () => {
     renderRoommateListTab(openSeason, { user: { ...viewer, dormitoryId: null } });
 
     expect(screen.getByText('시즌에 참여한 룸메이트가 아직 없어요.')).toBeInTheDocument();
-    expect(
-      screen.getByText('시즌 등록을 마친 사용자가 생기면 이곳에 표시돼요.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('시즌 등록을 마친 회원이 생기면 이곳에 표시돼요.')).toBeInTheDocument();
   });
 
   it('same dormitory 빈 목록은 필터 확장/새로고침 empty copy를 표시한다', () => {

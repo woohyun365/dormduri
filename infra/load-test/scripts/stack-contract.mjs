@@ -45,6 +45,12 @@ const RESOURCE_TYPES = {
   LoadHost: 'AWS::EC2::Instance',
 };
 
+// 참조 host만 먼저 만들어 CPU burst를 채우고, 같은 묶음을 전체로 바꾼다. 고르지 않으면 요금이 적은 참조 host만 만든다. 바꿀 때 참조
+// host가 다시 만들어지지 않도록 이 host는 회차 동안 바뀌지 않는 parameter만 읽는다.
+const SCOPE = { Type: 'String', Default: 'host', AllowedValues: ['host', 'all'] };
+const CONDITIONS = { Full: { 'Fn::Equals': [{ Ref: 'Scope' }, 'all'] } };
+const HOST_PARAMETERS = new Set(['RunId', 'ReferenceSshPublicKey']);
+
 // CloudFormation이 tag를 받지 않는 종류. 다른 resource와 함께만 있고 따로 요금이 붙지 않는다.
 const WITHOUT_TAGS = new Set([
   'AWS::EC2::SecurityGroupIngress',
@@ -252,7 +258,8 @@ function roleStatements() {
       Sid: 'ReferenceHostMetrics',
       Effect: 'Allow',
       Action: 'lightsail:GetInstanceMetricData',
-      Resource: attribute('ReferenceHost', 'InstanceArn'),
+      // Lightsail은 이 동작을 instance로 좁히지 못한다. instance ARN만 허용하면 늘 거절된다.
+      Resource: '*',
     },
   ];
 }
@@ -266,6 +273,31 @@ function stable(value) {
       .map((key) => `${JSON.stringify(key)}:${stable(value[key])}`)
       .join(',')}}`;
   return JSON.stringify(value) ?? 'undefined';
+}
+
+const namesIn = (value) =>
+  [...JSON.stringify(value).matchAll(/"Ref":"(\w+)"|"Fn::GetAtt":\["(\w+)"|\$\{(\w+)/gu)].map(
+    (match) => match[1] ?? match[2] ?? match[3],
+  );
+
+/** 참조 host만 만드는 범위와 전체를 만드는 범위가 정한 대로 갈리는지. */
+function scopeProblems({ Parameters = {}, Conditions, Resources = {}, Outputs = {} }) {
+  const problems = [];
+  const { Description, ...scope } = Parameters.Scope ?? {};
+  if (!Description || !same(scope, SCOPE)) problems.push('Parameters.Scope: not the agreed choice');
+  if (!same(Conditions, CONDITIONS)) problems.push('Conditions: not the agreed condition');
+  for (const [name, { Condition }] of Object.entries(Resources)) {
+    if (name === 'ReferenceHost') {
+      if (Condition !== undefined) problems.push(`${name}.Condition: must be made in every scope`);
+    } else if (Condition !== 'Full')
+      problems.push(`${name}.Condition: must be made only in the full scope`);
+  }
+  if (namesIn(Resources.ReferenceHost ?? {}).some((name) => !HOST_PARAMETERS.has(name)))
+    problems.push('ReferenceHost: reads a parameter that may change with the scope');
+  for (const [name, { Condition, Value }] of Object.entries(Outputs))
+    if (Condition !== 'Full' && namesIn(Value).some((used) => used !== 'ReferenceHost'))
+      problems.push(`Outputs.${name}: reads a resource the host scope does not have`);
+  return problems;
 }
 
 /** template이 계약과 다른 곳을 모두 문장으로 낸다. 빈 배열이면 계약대로다. */
@@ -308,6 +340,8 @@ export function stackProblems(template) {
   for (const [name, { DeletionPolicy = 'Delete' }] of Object.entries(resources))
     if (DeletionPolicy !== 'Delete')
       problems.push(`${name}.DeletionPolicy: must not keep the resource`);
+
+  problems.push(...scopeProblems(template));
 
   if (resources.LoadRole?.Properties?.ManagedPolicyArns)
     problems.push('LoadRole: managed policies are not allowed');

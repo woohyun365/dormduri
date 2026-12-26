@@ -63,7 +63,7 @@ export const ErrorRecovery: HomeTabStory = {
   args: { scenario: homeStoryScenarios.offSeasonNextSeason },
   render: () => (
     <HomeDashboardErrorState
-      message="일시적으로 홈 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요."
+      message="일시적으로 홈 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
       refreshing={false}
       onRetry={async () => undefined}
     />

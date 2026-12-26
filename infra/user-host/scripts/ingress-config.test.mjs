@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { test } from 'vitest';
 
 import { WEB_TRANSIT } from './compose-contract.mjs';
+import { API_ROUTE_INCLUDE } from './ingress-responses.mjs';
 import {
   checkBurst,
   checkErrorLog,
@@ -215,7 +216,15 @@ test('the opened pages and BFF paths are Web routes, and every page under an ope
 test('every opened BFF prefix ends in a slash after a dynamic segment and its path without the slash is opened exactly', () => {
   const routes = readWebRoutes(repoRoot);
   const bff = openedBffRoutes(routes);
-  assert.deepEqual(bff.prefix, ['/api/auth/sessions/', '/api/notices/', '/api/notifications/']);
+  assert.deepEqual(bff.prefix, [
+    '/api/auth/sessions/',
+    '/api/blocks/',
+    '/api/enforcements/',
+    '/api/notices/',
+    '/api/notifications/',
+    '/api/reports/',
+    '/api/support/tickets/',
+  ]);
   for (const prefix of bff.prefix) {
     assert.ok(prefix.endsWith('/'), prefix);
     assert.ok(bff.exact.includes(prefix.slice(0, -1)), `${prefix.slice(0, -1)} is opened exactly`);
@@ -326,30 +335,47 @@ test('the BFF prefix answers a JSON coming-soon 503 before reading a body and ne
   assert.doesNotMatch(body, /proxy|snippets\/proxy-/u);
 });
 
-// The realtime socket path is one exact path, closed with the same JSON answer as the BFF prefix: a query is not part of
-// the match, and `/socket.io` or a path under it is no route.
-test('the realtime socket path is closed exactly and reaches neither Web nor API', () => {
-  const closed = apexLocations.filter((location) => location.path.includes('socket.io'));
+// The realtime socket is the one public path that reaches the API, and it is one exact path: a query is not part of the
+// match, and `/socket.io` or a path under it is no route.
+test('the realtime socket path is one exact path and the only public one that reaches the API', () => {
+  const socket = apexLocations.filter((location) => location.path.includes('socket.io'));
   assert.deepEqual(
-    closed.map(({ modifier, path }) => ({ modifier, path })),
-    [{ modifier: '=', path: '/socket.io/' }],
+    socket.map(({ modifier, path }) => ({ modifier, path })),
+    [
+      { modifier: '=', path: '/socket.io/' },
+      { modifier: '=', path: '/socket.io' },
+    ],
   );
   const lines = (body) =>
     body
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean);
-  assert.deepEqual(lines(closed[0].body), lines(jsonComingSoon[0].body));
-  // Opening the path is its own change: until then no ingress file uses the realtime proxy snippet.
+  assert.deepEqual(lines(socket[0].body), ['include /etc/nginx/snippets/proxy-realtime.conf;']);
+  // Without its own answer nginx redirects the slashless path to the proxied one.
+  assert.deepEqual(lines(socket[1].body), ['return 404;']);
+  // Only this location uses the realtime proxy snippet, and no other public location names the API.
   const users = ['conf.d', 'snippets'].flatMap((directory) =>
-    readdirSync(resolve(ingressRoot, directory))
-      .map((name) => `${directory}/${name}`)
-      .filter((path) => /^[^#\n]*proxy-realtime\.conf/mu.test(read(path))),
+    readdirSync(resolve(ingressRoot, directory)).flatMap((name) =>
+      [...read(`${directory}/${name}`).matchAll(/^[^#\n]*proxy-realtime\.conf/gmu)].map(
+        () => `${directory}/${name}`,
+      ),
+    ),
   );
-  assert.deepEqual(users, []);
+  assert.deepEqual(users, ['conf.d/dormduri.conf']);
+  assert.doesNotMatch(apex, /api_upstream|proxy-api/u);
+  // The API being away is a JSON answer of this ingress, not nginx's own error page.
+  const down = apexLocations.filter(({ path }) => path === '@realtime_unavailable');
+  assert.equal(down.length, 1);
+  assert.deepEqual(lines(down[0].body), [
+    'include /etc/nginx/snippets/headers.conf;',
+    'add_header Cache-Control "no-store" always;',
+    'default_type application/json;',
+    `return 503 '{"status":"unavailable"}';`,
+  ]);
 });
 
-// What the socket proxy sends once the path opens. The API reads the client address from the one address this listener
+// What the socket proxy sends. The API reads the client address from the one address this listener
 // saw, so a value the caller wrote never reaches it; the login cookie stays out because the ticket is the credential; the
 // browser's Origin goes on as it came, because the API checks it (D-RT14).
 test('the realtime proxy snippet passes one fixed path, the caller address it saw and the Origin untouched', () => {
@@ -358,7 +384,8 @@ test('the realtime proxy snippet passes one fixed path, the caller address it sa
     .map((line) => line.trim())
     .filter((line) => line && !line.startsWith('#'));
   assert.deepEqual(directives, [
-    'set $api_upstream http://api:4000;',
+    'include /etc/nginx/snippets/api-upstream.conf;',
+    'set $api_upstream http://$api_name:4000;',
     'proxy_pass $api_upstream/socket.io/$is_args$args;',
     'proxy_http_version 1.1;',
     'proxy_set_header Upgrade $http_upgrade;',
@@ -718,7 +745,10 @@ test('the private listener accepts only the Web container and loopback and sends
   );
   assert.equal(internal.modifier, '~*');
   assert.match(internal.body, /return 404 '\{"status":"not-found"\}';/u);
-  assert.match(proxyApi, /^set \$api_upstream http:\/\/api:4000;$/mu);
+  assert.match(
+    proxyApi,
+    /^include \/etc\/nginx\/snippets\/api-upstream\.conf;\nset \$api_upstream http:\/\/\$api_name:4000;$/mu,
+  );
   assert.match(proxyApi, /^proxy_pass \$api_upstream;$/mu);
   assert.equal([...proxyApi.matchAll(/^proxy_pass /gmu)].length, 1);
   // Forwarding trust (#1137): only the Web peer reaches this listener, and the Web BFF sends the single client IP the
@@ -851,4 +881,66 @@ test('the smoke error log check rejects request context and lines below alert', 
     checkErrorLog('2026/11/10 [warn] 7#7: an upstream response is buffered\n').problems[0],
     /below alert/u,
   );
+});
+
+// The API name both proxy snippets use: the service name `api`, or the one name the API deploy document writes while two
+// API containers run. Nothing else sets it, and the confirm listener answers from the same snippet without the API.
+test('the API name is the service name or the one the deploy wrote, and only the container itself can ask for it', () => {
+  const directives = (path) =>
+    read(path)
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
+  assert.deepEqual(directives('snippets/api-upstream.conf'), [
+    'set $api_name api;',
+    `include ${API_ROUTE_INCLUDE};`,
+  ]);
+  const files = [
+    'conf.d/dormduri.conf',
+    ...readdirSync(resolve(ingressRoot, 'snippets')).map((name) => `snippets/${name}`),
+  ];
+  assert.deepEqual(
+    files.filter((path) =>
+      directives(path).some((line) => /\bset \$api_name\b|\/run\/dormduri-mode\/api/u.test(line)),
+    ),
+    ['snippets/api-upstream.conf'],
+  );
+  // The host file is one line of the same form, written next to the maintenance flag the ingress already mounts.
+  const rollout = readFileSync(resolve(repoRoot, 'infra/user-host/api/ssm/rollout.sh'), 'utf8');
+  assert.match(rollout, /^upstream_file=\$\{base\}\/mode\/api-upstream\.conf$/mu);
+  assert.match(rollout, /printf 'set \$api_name %s;\\n' "\$1"/u);
+  const compose = readFileSync(resolve(repoRoot, 'infra/user-host/compose.yml'), 'utf8');
+  assert.match(compose, /^\s*- \/opt\/dormduri\/mode:\/run\/dormduri-mode:ro$/mu);
+
+  const confirm = serverBlocks(conf).find((block) => /listen 127\.0\.0\.1:8082;/u.test(block));
+  assert.deepEqual(
+    [...confirm.matchAll(/^\s*listen ([^;]+);/gmu)].map((match) => match[1]),
+    ['127.0.0.1:8082'],
+  );
+  assert.deepEqual(
+    locations(confirm).map((location) => location.path),
+    ['/__ingress/api-upstream', '/'],
+  );
+  assert.match(
+    locations(confirm)[0].body,
+    /^\s*include \/etc\/nginx\/snippets\/api-upstream\.conf;\s*default_type text\/plain;\s*return 200 "api-upstream=\$api_name";\s*$/u,
+  );
+  assert.doesNotMatch(confirm, /proxy_pass|proxy-/u);
+});
+
+// Node.js fetch (undici) uses an idle connection again for up to 4 seconds. A reload must keep it open longer than that,
+// and a last request on it still has the 30 seconds the private listener allows before the old API stops.
+test('a reload keeps the idle connections of the Web long enough, and the old API outlives a request on them', () => {
+  const kept = Number(/^\s*keepalive_min_timeout (\d+)s;$/mu.exec(read('nginx.conf'))?.[1]);
+  const wait = Number(
+    /^ {2}sleep (\d+)$/mu.exec(
+      readFileSync(resolve(repoRoot, 'infra/user-host/api/ssm/rollout.sh'), 'utf8').split(
+        'retire_old_api() {',
+      )[1],
+    )?.[1],
+  );
+  const limit = Number(/^proxy_read_timeout (\d+)s;$/mu.exec(read('snippets/proxy-api.conf'))?.[1]);
+  assert.equal(limit, 30);
+  assert.ok(kept > 4, `${kept}`);
+  assert.ok(kept + limit <= wait, `${kept} + ${limit} > ${wait}`);
 });

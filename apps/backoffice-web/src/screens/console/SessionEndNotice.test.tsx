@@ -1,6 +1,8 @@
 import { act, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SESSION_ACTIVITY_EVENT } from '@/client/bff-client';
+import { SESSION_ACTIVITY_EVENT, SESSION_CLOSED_EVENT } from '@/client/bff-client';
+import { useRemovedBySessionEnd } from '@/client/session-end';
 import { IDLE_TIMEOUT_MS, SessionEndNotice } from './SessionEndNotice';
 
 const navigation = vi.hoisted(() => ({ pathname: '/', search: '' }));
@@ -72,6 +74,17 @@ describe('IdleNotice (OA-R3, README §4)', () => {
     );
   });
 
+  it('leaves the 8 hour notice up when an answer comes after it', () => {
+    render(<SessionEndNotice idleRemainingMs={IDLE_TIMEOUT_MS} absoluteRemainingMs={60_000} />);
+    act(() => vi.advanceTimersByTime(60_000));
+    act(() => {
+      window.dispatchEvent(new Event(SESSION_ACTIVITY_EVENT));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '로그인한 지 8시간이 지나 접속이 끝났습니다.',
+    );
+  });
+
   it('clears a notice shown too early once activity proves the session is alive', () => {
     render(<SessionEndNotice idleRemainingMs={1_000} absoluteRemainingMs={8 * 3_600_000} />);
     act(() => vi.advanceTimersByTime(1_000));
@@ -80,6 +93,52 @@ describe('IdleNotice (OA-R3, README §4)', () => {
       window.dispatchEvent(new Event(SESSION_ACTIVITY_EVENT));
     });
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('clears the 8 hour notice when the page is read again with a new login', () => {
+    const view = render(
+      <SessionEndNotice idleRemainingMs={IDLE_TIMEOUT_MS} absoluteRemainingMs={60_000} />,
+    );
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    view.rerender(
+      <SessionEndNotice idleRemainingMs={IDLE_TIMEOUT_MS} absoluteRemainingMs={8 * 3_600_000} />,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('starts without the end of the shell before it', () => {
+    const shell = <SessionEndNotice idleRemainingMs={60_000} absoluteRemainingMs={8 * 3_600_000} />;
+    const first = render(shell);
+    act(() => {
+      window.dispatchEvent(new Event(SESSION_CLOSED_EVENT));
+    });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    first.unmount();
+    render(shell);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('takes what it showed along when it goes away, not when only the page changes', () => {
+    const Read = ({ id }: { readonly id: string }) => (
+      <p>{useRemovedBySessionEnd(id) ? 'gone' : 'here'}</p>
+    );
+    const shell = (id: string | null) => (
+      <StrictMode>
+        <SessionEndNotice idleRemainingMs={60_000} absoluteRemainingMs={8 * 3_600_000} />
+        {id ? <Read key={id} id={id} /> : null}
+      </StrictMode>
+    );
+    const first = render(shell('one'));
+    first.rerender(shell(null));
+    first.rerender(shell('one'));
+    expect(screen.getByText('here')).toBeInTheDocument();
+    // The login page: no notice was shown, and the browser's back mounts a new shell with the old page.
+    first.unmount();
+    const second = render(shell('one'));
+    expect(screen.getByText('gone')).toBeInTheDocument();
+    second.rerender(shell('two'));
+    expect(screen.getByText('here')).toBeInTheDocument();
   });
 
   it('counts a navigation as activity (the next page reads the session on the server)', () => {

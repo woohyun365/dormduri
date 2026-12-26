@@ -32,8 +32,6 @@ export interface LoginUiErrorState {
   lockedEmail?: string;
   remainingSeconds?: number;
   retryAfterSeconds?: number;
-  /** A restricted account: until when, that its end is not set, or that it does not end. */
-  period?: string;
 }
 
 export const INITIAL_LOGIN_FORM_VALUES: LoginFormValues = {
@@ -46,13 +44,13 @@ export const INITIAL_LOGIN_FORM_VALUES: LoginFormValues = {
 // and the code requests, and an account that is not a school address (the operations check account, account.md AC-R20)
 // signs in on this screen too. The service answers an unknown address like a wrong password (AU-R28).
 function validateLoginEmail(email: string): string {
-  if (!email.trim()) return '이메일을 입력해주세요.';
+  if (!email.trim()) return '이메일을 입력해 주세요.';
   return emailSchema.safeParse(email).success ? '' : loginCopy.emailFormat;
 }
 
 export function validateLoginForm(values: LoginFormValues): LoginFieldErrors {
   const email = validateLoginEmail(values.email);
-  const password = values.password ? '' : '비밀번호를 입력해주세요.';
+  const password = values.password ? '' : '비밀번호를 입력해 주세요.';
 
   return {
     ...(email ? { email } : {}),

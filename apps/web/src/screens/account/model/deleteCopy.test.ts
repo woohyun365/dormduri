@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { informalSentences } from '@/screens/ui/test-support/userCopyChecks';
 import { deleteCopy } from './deleteCopy';
 
 // A member in the current season cannot leave (409). Withdrawing from the season is the way out only while the season
@@ -11,5 +12,22 @@ describe('the season box of leaving the service', () => {
 
     expect(detail).toMatch(/철회할 수 없/);
     expect(detail).toMatch(/시즌이 끝난 뒤/);
+  });
+});
+
+describe('the notices of leaving the service', () => {
+  it('are formal', () => {
+    const { factsTitle, facts, seasonBlocked, done } = deleteCopy;
+
+    expect(
+      informalSentences([
+        factsTitle,
+        facts,
+        seasonBlocked,
+        done.title,
+        done.description,
+        done.facts,
+      ]),
+    ).toEqual([]);
   });
 });

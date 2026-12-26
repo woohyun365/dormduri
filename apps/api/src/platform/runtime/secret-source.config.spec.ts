@@ -4,7 +4,7 @@ import secretSourceConfig, {
   readSecretMountDirectory,
   readSecretSource,
 } from './secret-source.config.js';
-import { SECRET_NAME_PREFIX_ENV } from '../../config/secrets/secret-name-prefix.constants.js';
+import { SECRET_NAME_PREFIX_ENV } from '../config/secrets/secret-name-prefix.constants.js';
 
 const previousEnvSnapshot = { ...process.env };
 

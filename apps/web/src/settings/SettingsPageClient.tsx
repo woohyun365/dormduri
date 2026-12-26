@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { authApi } from '@/auth/api';
+import { flushSync } from 'react-dom';
+import { accountApi, authApi } from '@/auth/api';
 import { leaveForLanding } from '@/auth/hooks';
 import { useNoticeRecord } from '@/hooks/useNoticeRecord';
 import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
@@ -11,21 +12,26 @@ import {
   toSettingsAccount,
   type LogoutState,
 } from '@/screens/settings';
-import { readAs } from '@/hooks/usePageRead';
+import { readAs, usePageRead } from '@/hooks/usePageRead';
 import { useMember } from './hooks/useMember';
 import { GatedPage } from '@/components/GatedPage';
 
 // The settings hub's controller (/settings). Logging out is the arrival screen's: it cuts a session check still
-// running and the notices' calls that can run one, whose late answer could set the cookies again, and leaves for the
-// landing page with a full load; a failure stays here and says so.
+// running and the reads that can run one (the notices', the recovery address's), whose late answer could set the cookies
+// again, and leaves for the landing page with a full load; a failure stays here and says so. The recovery address has its
+// own read: its row opens its page while that runs and after it failed.
 export default function SettingsPageClient() {
   const { session, page, member, retry } = useMember(settingsPaths.hub);
   const { stopRecord, allowRecord } = useNoticeRecord();
   const unreadCount = useUnreadNotifications(page.signedIn);
   const [logout, setLogout] = useState<LogoutState>('idle');
+  const { state: recovery } = usePageRead(accountApi.readRecoveryEmail, {
+    when: page.signedIn && logout !== 'pending',
+  });
 
   async function handleLogout() {
-    setLogout('pending');
+    // Now, not after this handler: the recovery address's read is cut before the logout goes out.
+    flushSync(() => setLogout('pending'));
     session.cancel();
     stopRecord();
     const loggedOut = await authApi.logout().then(
@@ -42,7 +48,16 @@ export default function SettingsPageClient() {
   return (
     <GatedPage page={page}>
       <SettingsScreen
-        account={readAs(member, toSettingsAccount)}
+        account={readAs(member, (values) =>
+          toSettingsAccount(
+            values,
+            recovery.status === 'ready'
+              ? recovery.value
+              : recovery.status === 'loading'
+                ? recovery.status
+                : undefined,
+          ),
+        )}
         unreadCount={unreadCount}
         logout={logout}
         onLogout={() => void handleLogout()}

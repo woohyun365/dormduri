@@ -149,7 +149,7 @@ describe('MatchHistorySection', () => {
     await user.click(screen.getByRole('button', { name: /매칭 상대.*감자친구.*상대 시즌 프로필/ }));
 
     expect(await screen.findByRole('dialog', { name: '상대 시즌 프로필' })).toBeInTheDocument();
-    expect(screen.getByText('프로필 기본 정보')).toBeInTheDocument();
+    expect(await screen.findByText('프로필 기본 정보')).toBeInTheDocument();
     expect(await screen.findByText('매칭도 92점')).toBeInTheDocument();
     expect(screen.getByText('저장된 매칭 결과')).toBeInTheDocument();
     expect(screen.getByText('2026년 1학기 프로필 기준이에요.')).toBeInTheDocument();
@@ -205,8 +205,8 @@ describe('MatchHistorySection', () => {
     await user.click(screen.getByRole('button', { name: /매칭 상대.*감자친구.*상대 시즌 프로필/ }));
 
     const dialog = await screen.findByRole('dialog', { name: '상대 시즌 프로필' });
-    expect(dialog).toHaveTextContent('과거 상대 프로필을 확인할 수 없어요.');
-    expect(dialog).toHaveTextContent('정책상 더 이상 상세 정보를 제공하지 않아요.');
+    await waitFor(() => expect(dialog).toHaveTextContent('과거 상대 프로필을 확인할 수 없어요.'));
+    expect(dialog).toHaveTextContent('이 기록은 더 볼 수 없어요.');
     expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '목록 새로고침' })).not.toBeInTheDocument();
   });

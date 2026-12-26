@@ -74,10 +74,9 @@ export async function POST(request: NextRequest) {
     ...(json.success === true && json.reconsentRequired === true
       ? { reconsentRequired: true }
       : {}),
-    // The restriction of a suspended or banned account goes with its own code only; the screen says how long and how to
-    // appeal (AU-R40).
-    ...(json.success === false &&
-    json.code === AUTH_ACCOUNT_RESTRICTED_CODE &&
+    // The restriction of a suspended or banned account goes with a login that made a restricted session (AU-R164), or
+    // with its own code when the API made none.
+    ...((json.success === true || json.code === AUTH_ACCOUNT_RESTRICTED_CODE) &&
     json.restriction !== undefined
       ? { restriction: json.restriction }
       : {}),
@@ -93,6 +92,7 @@ export async function POST(request: NextRequest) {
       accessToken: json.accessToken,
       rememberMe: json.rememberMe,
       renewalToken: json.renewalToken,
+      login: { request, restricted: json.restriction !== undefined },
     });
   }
 

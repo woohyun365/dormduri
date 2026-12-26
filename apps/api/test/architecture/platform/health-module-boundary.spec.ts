@@ -1,11 +1,19 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { HealthController } from '../../../src/health/health.controller.js';
+import { HealthController } from '#platform/health/health.controller.js';
+import { importedPaths, readManifest } from '../contexts/context-graph.support.js';
 import { expectedRoutes } from '../security/auth-access-route-matrix.fixture.js';
 
 const apiRoot = process.cwd();
-const healthModulePath = join(apiRoot, 'src/health/health.module.ts');
+const healthModulePath = join(apiRoot, 'src/platform/health/health.module.ts');
+
+function crossSliceImports(source: string) {
+  return importedPaths(readManifest(apiRoot), 'src/platform/health/health.module.ts', source)
+    .map((path) => posix.relative('src/platform/health', path))
+    .filter((path) => path.startsWith('../'))
+    .sort();
+}
 
 describe('API runtime health boundary', () => {
   it('limits health routes to public liveness and readiness', () => {
@@ -21,15 +29,17 @@ describe('API runtime health boundary', () => {
   });
 
   it('keeps the runtime probe module independent from product domains', () => {
-    const source = readFileSync(healthModulePath, 'utf8');
-    const crossSliceImports = [...source.matchAll(/from ['"](\.\.\/[^'"]+)['"]/gu)]
-      .map((match) => match[1])
-      .sort();
-
-    expect(crossSliceImports).toEqual([
-      '../platform/database/prisma.module.js',
-      '../platform/observability/logging/app-logger.module.js',
-      '../platform/observability/metrics/domain-metric-definitions.module.js',
+    expect(crossSliceImports(readFileSync(healthModulePath, 'utf8'))).toEqual([
+      '../database/prisma.module.js',
+      '../observability/logging/app-logger.module.js',
+      '../observability/metrics/domain-metric-definitions.module.js',
     ]);
+  });
+
+  it.each([
+    "import { AuthModule } from '#user/auth/auth.module.js';",
+    "import { AuthModule } from '../../user/auth/auth.module.js';",
+  ])('sees an import of a product domain in either form: %s', (source) => {
+    expect(crossSliceImports(source)).toEqual(['../../user/auth/auth.module.js']);
   });
 });

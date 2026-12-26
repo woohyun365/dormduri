@@ -1,4 +1,8 @@
 import 'server-only';
+import { z } from 'zod';
+import type { PageCursor } from '@repo/shared/backoffice';
+
+export { isUuid, isWordId } from '@/bff/path-ids';
 
 /** Reads Next.js search params as flat strings for a shared query schema. */
 export function flatSearchParams(
@@ -11,6 +15,17 @@ export function flatSearchParams(
   );
 }
 
+const cursorSchema = z.object({
+  beforeTime: z.iso.datetime({ offset: true }),
+  beforeId: z.uuid(),
+});
+
+/** Where the asked page of a list starts. A cursor the screens did not write, or half of one, opens the first page. */
+export function pageCursorOf(params: Record<string, string>): PageCursor | Record<string, never> {
+  const cursor = cursorSchema.safeParse(params);
+  return cursor.success ? cursor.data : {};
+}
+
 export function toSearchParams(
   values: Record<string, string | number | boolean | undefined>,
 ): URLSearchParams {
@@ -19,17 +34,4 @@ export function toSearchParams(
     if (value !== undefined) params.set(key, String(value));
   }
   return params;
-}
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-// Legal version ids: UUIDs for approved versions and kind-date slugs for the development seed (backoffice-api).
-const LEGAL_VERSION_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,127}$/u;
-
-/** A path id a page puts in an API path; anything else is a page that does not exist. */
-export function isUuid(value: string): boolean {
-  return UUID_PATTERN.test(value);
-}
-
-export function isLegalVersionId(value: string): boolean {
-  return LEGAL_VERSION_ID_PATTERN.test(value);
 }

@@ -70,6 +70,7 @@ test('the CI targets of the libraries the shared build builds run after that bui
     '@repo/account-contract',
     '@repo/legal-contract',
     '@repo/legal-util',
+    '@repo/moderation-util',
     '@repo/notifications-contract',
     '@repo/profile-contract',
     '@repo/profile-util',
@@ -172,7 +173,7 @@ test('every tracked test file runs in exactly one CI target', () => {
   // The infra component tests (the script tests and the TypeScript contract specs) run once, each in the test target of
   // the component that holds it.
   const infra = [...owners].filter(([file]) => /^infra\/[^/]+\/(?:scripts|test)\//u.test(file));
-  assert.equal(infra.length, 59);
+  assert.equal(infra.length, 62);
   for (const [file, ids] of infra)
     assert.deepEqual(ids, [`infra-${file.split('/')[1]}:ci:test`], file);
 });
@@ -181,7 +182,7 @@ test('test commands resolve through pnpm scripts, sh -c, timed commands and the 
   const context = { repoRoot };
   // The local static check runs every infra component test (infra/vitest.config.ts).
   const infraStatic = commandTestFiles(context, '.', 'pnpm infra:check:static');
-  assert.equal(infraStatic.length, 59);
+  assert.equal(infraStatic.length, 62);
   assert.deepEqual(
     commandTestFiles(context, '.', 'node infra/tooling/scripts/check/run.mjs --static-checks'),
     [],

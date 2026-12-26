@@ -7,8 +7,8 @@ describe('validateLoginForm', () => {
     const errors = validateLoginForm({ email: '', password: '', rememberMe: false });
 
     expect(errors).toEqual({
-      email: '이메일을 입력해주세요.',
-      password: '비밀번호를 입력해주세요.',
+      email: '이메일을 입력해 주세요.',
+      password: '비밀번호를 입력해 주세요.',
     });
     expect(hasLoginFieldErrors(errors)).toBe(true);
   });

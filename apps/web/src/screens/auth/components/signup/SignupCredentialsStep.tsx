@@ -60,7 +60,6 @@ export function SignupCredentialsStep({
     <FormColumn
       titleRef={titleRef}
       title={copy.title}
-      description={copy.description}
       step={<SignupStepBar step="ACCOUNT_CREDENTIALS" />}
       secondary={<PreviousStep onClick={onBack} />}
     >

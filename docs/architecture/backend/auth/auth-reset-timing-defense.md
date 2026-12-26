@@ -17,10 +17,10 @@
 
 현재 owner는 다음과 같습니다.
 
-| 책임                                             | owner                                                                       |
-| ------------------------------------------------ | --------------------------------------------------------------------------- |
-| 최소 응답 시간과 대기 정책                       | `apps/api/src/auth/verification/request/auth-verification-timing.policy.ts` |
-| 계정 존재 여부에 따른 code 후보 생성과 공통 응답 | `apps/api/src/auth/verification/auth-verification.service.ts`               |
+| 책임                                             | owner                                                                            |
+| ------------------------------------------------ | -------------------------------------------------------------------------------- |
+| 최소 응답 시간과 대기 정책                       | `apps/api/src/user/auth/verification/request/auth-verification-timing.policy.ts` |
+| 계정 존재 여부에 따른 code 후보 생성과 공통 응답 | `apps/api/src/user/auth/verification/auth-verification.service.ts`               |
 
 ## 이유
 

@@ -18,7 +18,7 @@ Renovate 같은 bot이나 도구가 갱신하는 값(dependency version, lockfil
 
 ## Scripts test 정리 기준
 
-`scripts/**` test를 더하거나 고치거나 지울 때 아래 셋을 따릅니다. Test 설계 원칙은
+`scripts/**` test를 더하거나 고치거나 지울 때 아래 넷을 따릅니다. Test 설계 원칙은
 [swe.md S6](../agent-workflows/review-criteria/swe.md#s6-보호-test)·[S12](../agent-workflows/review-criteria/swe.md#s12-동작계약을-고정하는-test)와
 [review criteria](../agent-workflows/review-criteria/README.md)의 layer 기준 문서가 소유하고, 이 절은 scripts test에 적용하는
 기준만 둡니다.
@@ -29,6 +29,8 @@ Test 층 배치의 원칙은 pack 결정 [`infra.arch.test-placement`](../agent-
 2. 사건 순서·옛 이름은 단언하지 않습니다. 과거 run·PR의 순서와 닫힌 측정 구간을 test가 고정하지 않습니다. 지운 이름·설계가
    돌아오지 않는다는 test는 S12 조건(보안·신뢰 경계나 되돌리기 어려운 결정, 근거 결정 기록 링크)일 때만 둡니다.
 3. Negative test는 보안·신뢰 경계와 fail-closed 동작에 씁니다(예: 형식이 틀리거나 빠진 입력 거부, 다른 출처에서 읽은 값 거부).
+4. CI가 주는 환경 변수(`GITHUB_REPOSITORY` 등)를 읽는 code의 test는 그 변수를 스스로 정하고, 값이 있을 때와 없을 때를 모두 둡니다.
+   실행한 곳의 값을 물려받으면 그 변수가 없는 로컬에서는 통과하고 첫 CI에서야 실패합니다.
 
 적용 예:
 

@@ -141,6 +141,17 @@ groups:
           summary: 인증 메일 outbox 처리 지연이 60초를 초과했습니다.
           runbook: docs/runbooks/auth-session.md#auth-mail-delivery
 
+      # 알림 메일(문의 답변·해결, 이용 정지·영구정지 고지)은 실패하면 1분부터 두 배씩 늘려(최대 1시간) 처음 발송을 합쳐 8번까지 시도한다. 메일 한 통이 계속 실패해도 1시간 안에 세 번을 넘는다.
+      - alert: NotificationMailDeliveryFailing
+        expr: sum(increase(api_notification_mail_dispatch_total{outcome=~"failed|abandoned"}[1h])) >= 3
+        for: 0m
+        labels:
+          severity: warning
+          service: api
+        annotations:
+          summary: 알림 메일 발송이 1시간 안에 세 번 이상 실패했습니다.
+          runbook: docs/runbooks/auth-session.md#auth-mail-delivery
+
       - alert: AuthPasswordVerifyInFlightHigh
         expr: sum(api_auth_login_password_verify_in_flight) >= 8
         for: 5m

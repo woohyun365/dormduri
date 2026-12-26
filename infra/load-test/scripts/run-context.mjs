@@ -60,16 +60,24 @@ export const sshArguments = (run) => [
   `ubuntu@${run.LOAD_TEST_REFERENCE_ADDRESS}`,
 ];
 
+/** 명령마다의 시간 상한(초). 두 API를 띄우고 작업을 넘기고 하나로 되돌리는 명령은 안에서 150~180초까지 기다린다. */
+const COMMAND_SECONDS = { 'api-beside': 240, 'api-hand-over': 240, 'api-single': 240 };
+export const commandSeconds = (command) => COMMAND_SECONDS[command] ?? 180;
+
+/** reference-host.sh 명령 하나를 부르는 process의 이름과 인자. 명령의 인자는 숫자와 쉼표뿐이다. */
+export const referenceShell = (run, command, args = []) => [
+  'ssh',
+  ...sshArguments(run),
+  ...['sudo', 'bash', REFERENCE_SCRIPT, command, ...args.map(String)],
+];
+
 /** 참조 host의 reference-host.sh 명령 하나를 부르고 표준 출력을 준다. */
-export async function referenceCommand(run, command) {
-  const { stdout } = await promisify(execFile)(
-    'ssh',
-    [...sshArguments(run), 'sudo', 'bash', REFERENCE_SCRIPT, command],
-    {
-      maxBuffer: 64 * 1024 * 1024,
-      timeout: 180_000,
-    },
-  );
+export async function referenceCommand(run, command, args = []) {
+  const [shell, ...shellArguments] = referenceShell(run, command, args);
+  const { stdout } = await promisify(execFile)(shell, shellArguments, {
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: commandSeconds(command) * 1_000,
+  });
   return stdout;
 }
 

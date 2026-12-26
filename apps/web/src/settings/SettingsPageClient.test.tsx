@@ -30,6 +30,8 @@ function sessionIs(status: ReturnType<typeof useAuthSession>['status']) {
 
 const ME = 'GET /api/users/me';
 const LOGOUT = 'POST /api/auth/logout';
+const RECOVERY = 'GET /api/auth/recovery-email';
+const noRecovery = () => ok({ status: 'NONE' });
 const logoutButton = () => screen.getByRole('button', { name: '로그아웃' });
 
 // The settings hub (/settings): the signed-in gate, the one read and logging out.
@@ -41,11 +43,28 @@ describe('SettingsPageClient', () => {
   });
 
   it('shows the login address once it is read', async () => {
-    stubBff({ [ME]: [ok(makeCurrentUser())] });
+    let answer = (_reply: ReturnType<typeof ok>) => {};
+    const pending = new Promise<ReturnType<typeof ok>>((resolve) => {
+      answer = resolve;
+    });
+    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [pending] });
     render(<SettingsPageClient />);
 
-    expect(screen.getByText('계정 정보를 불러오고 있어요.')).toBeInTheDocument();
+    // A quick read is not told about; one that takes a while is, and its end too.
+    const loading = '계정 정보를 불러오고 있어요.';
+    expect(screen.queryByText(loading)).toBeNull();
+    expect(await screen.findByText(loading)).toBeInTheDocument();
+    answer(ok(makeCurrentUser()));
     expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+    expect(screen.queryByText(loading)).toBeNull();
+    expect(screen.getByText('계정 정보를 불러왔어요.')).toBeInTheDocument();
+  });
+
+  it('says nothing of a read that ends at once', async () => {
+    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [ok(makeCurrentUser())] });
+    render(<SettingsPageClient />);
+    expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+    expect(screen.queryByText(/불러(오고 있어요|왔어요)/)).toBeNull();
   });
 
   it('sends a visitor who is not signed in to the login that comes back here and reads nothing', () => {
@@ -59,7 +78,7 @@ describe('SettingsPageClient', () => {
   });
 
   it('keeps every row when the read failed and reads again on 다시 불러오기', async () => {
-    stubBff({ [ME]: [offline, ok(makeCurrentUser())] });
+    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [offline, ok(makeCurrentUser())] });
     render(<SettingsPageClient />);
 
     const alert = await screen.findByRole('alert');
@@ -75,7 +94,7 @@ describe('SettingsPageClient', () => {
   it('says a read that runs long is slow and still takes its answer', async () => {
     vi.useFakeTimers();
     let answer = (_reply: ReturnType<typeof ok>) => {};
-    stubBff({ [ME]: [new Promise((resolve) => (answer = resolve))] });
+    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [new Promise((resolve) => (answer = resolve))] });
     render(<SettingsPageClient />);
 
     await act(() => vi.advanceTimersByTimeAsync(4_999));
@@ -94,6 +113,7 @@ describe('SettingsPageClient', () => {
     ['AUTH_REQUIRED', 401, '/login?next=%2Fsettings'],
   ])('sends a read refused as %s to %s', async (code, status, path) => {
     stubBff({
+      [RECOVERY]: [noRecovery()],
       [ME]: [refused(status, code)],
       'POST /api/auth/session/resolve': [ok({ status: 'unauthenticated' })],
     });
@@ -103,8 +123,71 @@ describe('SettingsPageClient', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it.each([
+    [
+      'the address kept',
+      ok({ status: 'REGISTERED', email: 'roommate@example.com' }),
+      'roommate@example.com',
+    ],
+    ['that none is kept', noRecovery(), '등록하지 않음'],
+  ])('shows %s in the recovery address row, which opens its page', async (_what, reply, value) => {
+    stubBff({ [ME]: [ok(makeCurrentUser())], [RECOVERY]: [reply] });
+    render(<SettingsPageClient />);
+
+    expect(await screen.findByText(value)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /복구 이메일/ })).toHaveAttribute(
+      'href',
+      '/settings/recovery-email',
+    );
+  });
+
+  it('keeps the account box blank while the recovery address is read, and leaves only its value out after that read failed', async () => {
+    let answer = (_reply: ReturnType<typeof ok>) => {};
+    stubBff({
+      [ME]: [ok(makeCurrentUser())],
+      [RECOVERY]: [new Promise((resolve) => (answer = resolve))],
+    });
+    render(<SettingsPageClient />);
+    await act(async () => {});
+    expect(screen.queryByText('member@example.com')).toBeNull();
+    expect(screen.queryByRole('link', { name: /복구 이메일/ })).toBeNull();
+
+    await act(async () => answer(refused(500, 'INTERNAL')));
+    expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+    const row = screen.getByRole('link', { name: /복구 이메일/ });
+    expect(row).toHaveAttribute('href', '/settings/recovery-email');
+    expect(row).not.toHaveTextContent('등록하지 않음');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // A late answer of the read can run a session check that sets the login cookie the logout just cleared.
+  it('cuts the recovery address read before the logout goes out', async () => {
+    const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>(
+      async (path) => {
+        if (path === '/api/users/me') return Response.json(makeCurrentUser());
+        if (path === '/api/auth/logout') {
+          expect(readSignal()?.aborted).toBe(true);
+          return Response.json({ success: true });
+        }
+        return new Promise<Response>(() => {});
+      },
+    );
+    const readSignal = () =>
+      fetchMock.mock.calls.find(([path]) => path === '/api/auth/recovery-email')?.[1]?.signal;
+    vi.stubGlobal('fetch', fetchMock);
+    render(<SettingsPageClient />);
+    await vi.waitFor(() => expect(readSignal()?.aborted).toBe(false));
+
+    fireEvent.click(logoutButton());
+    await vi.waitFor(() => expect(leaveForLanding).toHaveBeenCalled());
+  });
+
   it('cuts the running session check, logs out once and leaves for the landing page', async () => {
-    const calls = stubBff({ [ME]: [ok(makeCurrentUser())], [LOGOUT]: [ok({ success: true })] });
+    const calls = stubBff({
+      [RECOVERY]: [noRecovery()],
+      [ME]: [ok(makeCurrentUser())],
+      [LOGOUT]: [ok({ success: true })],
+    });
     render(<SettingsPageClient />);
     await screen.findByText('member@example.com');
 
@@ -118,7 +201,11 @@ describe('SettingsPageClient', () => {
 
   it("cuts the notices' record read before the logout and lets it go on when the logout failed", async () => {
     const record = { stopRecord: vi.fn(), allowRecord: vi.fn() };
-    const calls = stubBff({ [ME]: [ok(makeCurrentUser())], [LOGOUT]: [offline] });
+    const calls = stubBff({
+      [RECOVERY]: [noRecovery()],
+      [ME]: [ok(makeCurrentUser())],
+      [LOGOUT]: [offline],
+    });
     render(
       <NoticeRecord value={record}>
         <SettingsPageClient />
@@ -137,7 +224,11 @@ describe('SettingsPageClient', () => {
   });
 
   it('says so when logging out failed and takes another try', async () => {
-    stubBff({ [ME]: [ok(makeCurrentUser())], [LOGOUT]: [offline, ok({ success: true })] });
+    stubBff({
+      [RECOVERY]: [noRecovery()],
+      [ME]: [ok(makeCurrentUser())],
+      [LOGOUT]: [offline, ok({ success: true })],
+    });
     render(<SettingsPageClient />);
     await screen.findByText('member@example.com');
 

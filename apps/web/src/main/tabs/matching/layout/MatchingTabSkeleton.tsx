@@ -8,14 +8,17 @@ import type { MatchingViewerHeader } from '../model/matching-viewer-header';
 
 export function MatchingTabSkeleton({
   presentation,
+  headingId,
   viewer,
 }: {
   readonly presentation?: MatchingShellPresentation;
+  /** For a skeleton that can stand in the document together with the tab, whose heading keeps the default id. */
+  readonly headingId?: string;
   readonly viewer?: MatchingViewerHeader;
 }) {
   return (
     <div className="min-h-full bg-(--knu-background-alt)">
-      <MatchingTabHeader hero={presentation?.hero} viewer={viewer} />
+      <MatchingTabHeader hero={presentation?.hero} headingId={headingId} viewer={viewer} />
       <div className="border-b border-slate-200/80 bg-(--knu-background-alt) py-3 shadow-sm">
         <div className="mx-auto w-full max-w-md px-4 min-[361px]:px-5 md:max-w-5xl">
           <div
@@ -31,7 +34,7 @@ export function MatchingTabSkeleton({
           </div>
         </div>
       </div>
-      <MatchingTabLayout busy width="archive">
+      <MatchingTabLayout busy headingId={headingId} width="archive">
         <div
           role="status"
           aria-live="polite"

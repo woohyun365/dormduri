@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cleanupIntegrationTestResources } from '../../integration/_support/integration-suite.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 
 describe('integration suite cleanup', () => {
   it('app close가 실패해도 disposable database cleanup을 실행한다', async () => {

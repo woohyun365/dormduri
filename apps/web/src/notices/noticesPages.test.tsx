@@ -5,7 +5,7 @@ import { useAuthSession } from '@/auth/hooks';
 import { offline, ok, refused, stubBff } from '@/settings/test-support/memberPage';
 import NoticeDetailPageClient from './NoticeDetailPageClient';
 import NoticesPageClient from './NoticesPageClient';
-import { notice } from './test-support/noticeBff';
+import { later, notice } from './test-support/noticeBff';
 
 vi.mock('@/auth/hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/auth/hooks')>()),
@@ -57,6 +57,31 @@ describe('the notice list (/notices)', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('keeps the list before while another kind is read, and then shows the new one', async () => {
+    const other = later<ReturnType<typeof page>>();
+    const calls = stubBff({
+      [LIST]: [page([notice('a')], 'c1')],
+      [`${LIST}&severity=CRITICAL`]: [other.promise],
+    });
+    const { rerender } = render(<NoticesPageClient severity={null} mayBeSignedIn={false} />);
+    await link(/공지 a/);
+
+    rerender(<NoticesPageClient severity="CRITICAL" mayBeSignedIn={false} />);
+    const kept = screen.getByRole('link', { name: /공지 a/ });
+    expect(kept.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true');
+    // The next page of the list before is not asked for under the new kind.
+    fireEvent.click(button('더 보기'));
+    expect(calls).toHaveLength(2);
+
+    other.answer(page([notice('b')]));
+    expect(await link(/공지 b/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: /공지 a/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /공지 b/ }).closest('[aria-busy]')).toHaveAttribute(
+      'aria-busy',
+      'false',
+    );
+  });
+
   it('puts the next twenty under the list, with the kind kept, and the keyboard on the first of them', async () => {
     const more = `GET /api/notices?limit=20&cursor=c1&severity=WARNING`;
     stubBff({
@@ -69,7 +94,8 @@ describe('the notice list (/notices)', () => {
     fireEvent.click(button('더 보기'));
     expect(await screen.findByRole('alert')).toBeVisible();
     fireEvent.click(button('더 보기'));
-    expect(await link(/공지 b/)).toHaveFocus();
+    const added = await link(/공지 b/);
+    await waitFor(() => expect(added).toHaveFocus());
     expect(screen.getAllByRole('link', { name: /공지 a/ })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
   });
@@ -82,7 +108,8 @@ describe('the notice list (/notices)', () => {
     button('더 보기').focus();
     fireEvent.click(button('더 보기'));
     await waitFor(() => expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull());
-    expect(await link(/공지 b/)).toHaveFocus();
+    const added = await link(/공지 b/);
+    await waitFor(() => expect(added).toHaveFocus());
   });
 
   it('says a list that cannot be read and reads it again', async () => {

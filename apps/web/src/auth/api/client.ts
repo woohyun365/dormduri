@@ -14,6 +14,7 @@ import type {
 } from '@repo/account-contract';
 import {
   AUTH_SIGNUP_NOT_INVITED_CODE,
+  findEmailVerifyResponseSchema,
   validateKnuEmailFormat,
   validatePasswordStructure,
   browserSessionResolutionSchema,
@@ -24,7 +25,11 @@ import {
   AUTH_SESSION_STALE_RETRY_MAX_MILLISECONDS,
 } from '@/auth/model/session-resolution.constants';
 
-import type { AuthCodeRequestResult, AuthClientErrorBody } from './auth-api.types';
+import type {
+  AuthCodeRequestResult,
+  AuthClientErrorBody,
+  EmailCodeCheckResult,
+} from './auth-api.types';
 import {
   isSafeAuthInfrastructureError,
   mapAuthRequestError,
@@ -33,6 +38,7 @@ import {
   SERVER_ERROR_MESSAGE,
 } from './error-mapper';
 import { requestJson } from './request-json';
+import { duringLoginChange } from './restricted-refusal';
 
 export const authApi = {
   login: async (
@@ -201,11 +207,13 @@ export const authApi = {
   // False for an HTTP failure or a body that is not the BFF's success: the session may still be open, so the
   // caller must not tell the member they are logged out.
   logout: async (): Promise<{ success: boolean }> => {
-    const { status, data } = await requestJson<{ success?: boolean }>('/api/auth/logout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
+    const { status, data } = await duringLoginChange(() =>
+      requestJson<{ success?: boolean }>('/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      }),
+    );
     return { success: status < 400 && data.success === true };
   },
 
@@ -225,6 +233,24 @@ export const authApi = {
     }
 
     return sendCode('/api/auth/send-reset-code', email);
+  },
+
+  // The email finding's two calls (AU-R160). The service answers a code request the same whether or not the address is a
+  // member's recovery address, and a wrong code the same as an address that is none; only a right code answers the login
+  // address.
+  sendFindEmailCode: (email: EmailRequest['email']): Promise<AuthCodeRequestResult> =>
+    sendCode('/api/auth/find-email/code', email),
+
+  verifyFindEmailCode: async (
+    email: VerificationCodeRequest['email'],
+    code: VerificationCodeRequest['code'],
+  ): Promise<EmailCodeCheckResult<string>> => {
+    const checked = await verifyCode('/api/auth/find-email/verify', email, code);
+    if (!checked.success) return checked;
+    const parsed = findEmailVerifyResponseSchema.safeParse(checked);
+    return parsed.success && parsed.data.success
+      ? { success: true, answer: parsed.data.loginEmail }
+      : { success: false, code: 'BFF_RESPONSE_INVALID' };
   },
 };
 
@@ -275,7 +301,7 @@ function waitForSessionRetry(milliseconds: number, signal?: AbortSignal): Promis
 }
 
 async function sendCode(
-  path: '/api/auth/send-signup-code' | '/api/auth/send-reset-code',
+  path: '/api/auth/send-signup-code' | '/api/auth/send-reset-code' | '/api/auth/find-email/code',
   email: EmailRequest['email'],
 ): Promise<AuthCodeRequestResult> {
   const { status, data, retryAfterSeconds } = await requestJson<AuthClientErrorBody>(path, {
@@ -300,7 +326,8 @@ async function sendCode(
 }
 
 async function verifyCode(
-  path: '/api/auth/verify-email-code' | '/api/auth/verify-reset-code',
+  path:
+    '/api/auth/verify-email-code' | '/api/auth/verify-reset-code' | '/api/auth/find-email/verify',
   email: VerificationCodeRequest['email'],
   code: VerificationCodeRequest['code'],
 ): Promise<VerifyCodeResponse> {

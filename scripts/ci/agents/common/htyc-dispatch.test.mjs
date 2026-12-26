@@ -43,18 +43,22 @@ const MODULES = [
   'codex:session-preflight',
   'common:citation-check',
   'common:discovery-questions',
+  'common:dispatch-stability',
   'common:edit-sensors',
   'common:evidence-selector',
   'common:identifier-mask',
   'common:mutation-harness',
   'common:plan-reference-check',
   'common:plan-shape-check',
+  'common:prototype-probe',
   'common:quote-check',
   'common:red-reason-check',
   'common:review-adjudication',
   'common:review-context-inputs',
   'common:review-prejudgment-phrases',
+  'common:review-runner',
   'common:review-stop-analysis',
+  'common:review-watch',
   'common:runner-log-check',
   'common:runner-read-trace',
   'common:workflow-entry',
@@ -69,22 +73,32 @@ const TABLE = {
   ),
 };
 
-function run(args, { cwd = root, input = '', env = process.env } = {}) {
-  const result = spawnSync(args[0], args.slice(1), {
-    cwd,
-    input,
-    env,
-    encoding: 'utf8',
-    timeout: 60_000,
-  });
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
-}
-const node = (args, options) => run([process.execPath, ...args], options);
+const spawnOptions = ({ cwd = root, input = '', env = process.env } = {}) => ({
+  cwd,
+  input,
+  env,
+  encoding: 'utf8',
+  timeout: 60_000,
+});
+const outcome = ({ status, stdout, stderr }) => ({ status, stdout, stderr });
+// Each helper runs one fixed executable. A shell command holds no path of this machine: it reads them from the
+// environment, as the hooks and the skills do (CodeQL #21).
+const node = (args, options) => outcome(spawnSync(process.execPath, args, spawnOptions(options)));
+const shell = (command, options) =>
+  outcome(spawnSync('/bin/sh', ['-c', command], spawnOptions(options)));
 function temporary(t, prefix) {
   const path = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
   t.after(() => rmSync(path, { recursive: true, force: true }));
   return path;
 }
+
+test('every spawn here names a fixed executable (R8b-5, CodeQL #21)', () => {
+  const source = readFileSync(import.meta.filename, 'utf8');
+  const executables = [...source.matchAll(/\bspawnSync\(([^,\s]+),/gu)].map(([, name]) => name);
+  assert.ok(executables.length >= 4, 'R8b-5: the spawn calls are read');
+  for (const name of executables)
+    assert.match(name, /^(?:process\.execPath|'[a-z/]+')$/u, `R8b-5: spawn of ${name}`);
+});
 
 test('the subcommand table holds the aliases and the directly called modules (13 R1)', async () => {
   const { SUBCOMMANDS } = await import(pathToFileURL(DISPATCHER).href);
@@ -187,11 +201,11 @@ const HOOK_EVENTS = {
     tool_input: { pattern: 'x' },
   }),
 };
-function hookRun(t, args, flags) {
+function hookRun(t, start, flags) {
   const project = temporary(t, 'htyc-hook-');
   spawnSync('git', ['init', '-q'], { cwd: project });
   writeFileSync(join(project, 'a.txt'), 'x\n');
-  const result = run(args, {
+  const result = start({
     cwd: project,
     env: { ...process.env, CLAUDE_PROJECT_DIR: project },
     input: JSON.stringify(HOOK_EVENTS[flags](project)),
@@ -221,16 +235,21 @@ test('the hook commands reach the hook module through the dispatcher with the sa
     const flags = HOOK_COMMAND.exec(command)[1];
     const viaCommand = hookRun(
       t,
-      ['/bin/sh', '-c', command.replaceAll('$CLAUDE_PROJECT_DIR/scripts/', `${root}/scripts/`)],
+      // The project is a fixture without the scripts, so the dispatcher comes from this repository.
+      (options) =>
+        shell(command.replaceAll('$CLAUDE_PROJECT_DIR/scripts/', '$HTYC_ROOT/scripts/'), {
+          ...options,
+          env: { ...options.env, HTYC_ROOT: root },
+        }),
       flags,
     );
     const direct = hookRun(
       t,
-      [
-        process.execPath,
-        join(root, 'scripts/agents/claude/native-session.mjs'),
-        ...flags.split(' '),
-      ],
+      (options) =>
+        node(
+          [join(root, 'scripts/agents/claude/native-session.mjs'), ...flags.split(' ')],
+          options,
+        ),
       flags,
     );
     assert.deepEqual(viaCommand, direct, `R4 ${command}`);
@@ -359,11 +378,12 @@ test('the skills run the helpers with the cwd at the repository root, as the pnp
   const docs = join(repo, 'docs');
   const env = {
     ...process.env,
+    CLAUDE_PROJECT_DIR: repo,
     PATH: `${dirname(process.execPath)}${delimiter}${process.env.PATH}`,
   };
   const prefix = (name) =>
     name.startsWith('claude:')
-      ? `(cd "${repo}" && node scripts/htyc.mjs `
+      ? '(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs '
       : '(cd "$(git rev-parse --show-toplevel)" && node scripts/htyc.mjs ';
   const cases = [
     ...Object.entries(R8).map(([call, args]) => [call, args, true]),
@@ -375,7 +395,7 @@ test('the skills run the helpers with the cwd at the repository root, as the pnp
     // Before: pnpm ran the alias's module with the cwd at the root.
     const before = node([join(repo, module), ...fixed, ...args], { cwd: repo, env });
     const skill = `${prefix(name)}${name} ${args.map(quote).join(' ')})`;
-    const after = run(['/bin/sh', '-c', skill], { cwd: docs, env });
+    const after = shell(skill, { cwd: docs, env });
     assert.deepEqual(after, before, `R8 ${call}`);
     // Positive control: the dispatcher run from the session cwd resolves against docs/.
     const fromDocs = node([join(repo, 'scripts/htyc.mjs'), name, ...args], { cwd: docs, env });

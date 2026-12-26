@@ -36,6 +36,8 @@ export function databaseWaitShare(input: {
   readonly otherHashQueued: number | null;
   readonly dispatcherSeconds: number | null;
   readonly crowdedRequestSeconds: number | null;
+  /** 실시간 일이 DB 연결을 쥔 시간. 회원이 없는 단계는 주지 않는다. */
+  readonly realtimeSeconds?: number | null;
 }): { readonly low: number; readonly high: number; readonly share: DatabaseShare };
 export function judgeWriteLatency(input: {
   readonly operations: readonly {

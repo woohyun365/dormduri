@@ -23,11 +23,11 @@ type AuthBusinessFailure = {
 
 ## 책임 경계
 
-| 책임                                                  | owner                                                                    |
-| ----------------------------------------------------- | ------------------------------------------------------------------------ |
-| business failure code·userActionable·fieldErrors 구성 | `apps/api/src/auth/errors/auth-failures.ts`                              |
-| HTTP exception과 transport mapping                    | `apps/api/src/auth/errors/auth.errors.ts`, `apps/api/src/platform/http/` |
-| credential·verification 결과 선택                     | `apps/api/src/auth/credentials/`, `apps/api/src/auth/verification/`      |
+| 책임                                                  | owner                                                                         |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------- |
+| business failure code·userActionable·fieldErrors 구성 | `apps/api/src/user/auth/errors/auth-failures.ts`                              |
+| HTTP exception과 transport mapping                    | `apps/api/src/user/auth/errors/auth.errors.ts`, `apps/api/src/platform/http/` |
+| credential·verification 결과 선택                     | `apps/api/src/user/auth/credentials/`, `apps/api/src/user/auth/verification/` |
 
 ## 관측 원칙
 

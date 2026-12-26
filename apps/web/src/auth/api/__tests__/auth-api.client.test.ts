@@ -29,7 +29,7 @@ describe('authApi', () => {
     await expect(authApi.verifyEmailCode('test@kangwon.ac.kr', '000000')).resolves.toMatchObject({
       success: false,
       code: 'TOO_MANY_REQUESTS',
-      error: '너무 잦은 요청이에요. 42초 후 다시 시도해주세요.',
+      error: '너무 잦은 요청이에요. 42초 후 다시 시도해 주세요.',
       retryAfterSeconds: 42,
     });
   });
@@ -58,7 +58,7 @@ describe('authApi', () => {
     await expect(authApi.verifyEmailCode('test@kangwon.ac.kr', '000000')).resolves.toMatchObject({
       success: false,
       code: 'TOO_MANY_REQUESTS',
-      error: '너무 잦은 요청이에요. 37초 후 다시 시도해주세요.',
+      error: '너무 잦은 요청이에요. 37초 후 다시 시도해 주세요.',
       retryAfterSeconds: 37,
     });
   });
@@ -86,7 +86,7 @@ describe('authApi', () => {
 
     await expect(authApi.sendSignupCode('test@kangwon.ac.kr')).resolves.toEqual({
       success: false,
-      error: '너무 잦은 요청이에요. 9초 후 다시 시도해주세요.',
+      error: '너무 잦은 요청이에요. 9초 후 다시 시도해 주세요.',
       retryAfterSeconds: 9,
     });
   });
@@ -156,7 +156,7 @@ describe('authApi', () => {
     await expect(authApi.login('test@kangwon.ac.kr', 'password123', true)).resolves.toMatchObject({
       success: false,
       code: 'TOO_MANY_REQUESTS',
-      error: '너무 잦은 요청이에요. 42초 후 다시 시도해주세요.',
+      error: '너무 잦은 요청이에요. 42초 후 다시 시도해 주세요.',
       retryAfterSeconds: 42,
     });
   });
@@ -185,7 +185,7 @@ describe('authApi', () => {
     await expect(authApi.login('test@kangwon.ac.kr', 'password123')).resolves.toMatchObject({
       success: false,
       code: 'TOO_MANY_REQUESTS',
-      error: '너무 잦은 요청이에요. 37초 후 다시 시도해주세요.',
+      error: '너무 잦은 요청이에요. 37초 후 다시 시도해 주세요.',
       retryAfterSeconds: 37,
     });
   });
@@ -211,7 +211,7 @@ describe('authApi', () => {
     await expect(authApi.login('test@kangwon.ac.kr', 'password123')).resolves.toMatchObject({
       success: false,
       code: 'BFF_UPSTREAM_NON_JSON_RESPONSE',
-      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
+      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
     });
   });
 
@@ -240,7 +240,7 @@ describe('authApi', () => {
     await expect(authApi.login('test@kangwon.ac.kr', 'password123')).resolves.toMatchObject({
       success: false,
       code: 'AUTH_PASSWORD_HASH_CAPACITY_UNAVAILABLE',
-      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
+      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
       retryAfterSeconds: 2,
     });
   });
@@ -269,7 +269,7 @@ describe('authApi', () => {
 
     expect(result).toMatchObject({
       success: false,
-      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
+      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
     });
     expect(result).not.toHaveProperty('retryAfterSeconds');
   });
@@ -288,7 +288,7 @@ describe('authApi', () => {
     await expect(authApi.login('test@kangwon.ac.kr', 'password123')).resolves.toEqual({
       success: false,
       code: 'BFF_RESPONSE_INVALID',
-      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
+      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
       userActionable: true,
     });
   });
@@ -432,7 +432,7 @@ describe('authApi', () => {
 
     await expect(authApi.sendResetCode('test@kangwon.ac.kr')).resolves.toEqual({
       success: false,
-      error: '너무 잦은 요청이에요. 42초 후 다시 시도해주세요.',
+      error: '너무 잦은 요청이에요. 42초 후 다시 시도해 주세요.',
       retryAfterSeconds: 42,
     });
   });
@@ -461,7 +461,7 @@ describe('authApi', () => {
     await expect(authApi.verifyResetCode('test@kangwon.ac.kr', '000000')).resolves.toMatchObject({
       success: false,
       code: 'AUTH_CODE_REQUEST_THROTTLED',
-      error: '너무 잦은 요청이에요. 27초 후 다시 시도해주세요.',
+      error: '너무 잦은 요청이에요. 27초 후 다시 시도해 주세요.',
       retryAfterSeconds: 27,
     });
   });
@@ -555,7 +555,7 @@ describe('authApi', () => {
     await expect(authApi.resetPassword('test@kangwon.ac.kr', 'NewPass1234')).resolves.toEqual({
       success: false,
       code: 'AUTH_PASSWORD_POLICY_VIOLATION',
-      error: '너무 잦은 요청이에요. 19초 후 다시 시도해주세요.',
+      error: '너무 잦은 요청이에요. 19초 후 다시 시도해 주세요.',
       fieldErrors: {
         newPassword: '이전에 사용한 비밀번호는 사용할 수 없어요.',
       },
@@ -584,7 +584,7 @@ describe('authApi', () => {
     await expect(authApi.resetPassword('test@kangwon.ac.kr', 'NewPass1234')).resolves.toEqual({
       success: false,
       code: 'BFF_UPSTREAM_NON_JSON_RESPONSE',
-      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
+      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
     });
   });
 
@@ -602,7 +602,7 @@ describe('authApi', () => {
     await expect(authApi.resetPassword('test@kangwon.ac.kr', 'NewPass1234')).resolves.toEqual({
       success: false,
       code: 'BFF_RESPONSE_INVALID',
-      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.',
+      error: '일시적 서버 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
       userActionable: true,
     });
   });

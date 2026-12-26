@@ -144,7 +144,7 @@ export function AccountsScreen({
       />
       {issued ? (
         <OneTimeCode
-          title="초대 code를 만들었습니다."
+          title="초대 코드를 만들었습니다."
           code={issued.code}
           expiresAt={issued.expiresAt}
           note="역할은 등록 뒤 권한 요청으로 줍니다."
@@ -153,10 +153,10 @@ export function AccountsScreen({
       ) : null}
       {reset ? (
         <OneTimeCode
-          title={`${reset.displayName} 계정의 비밀번호 재설정 code를 만들었습니다.`}
+          title={`${reset.displayName} 계정의 비밀번호 재설정 코드를 만들었습니다.`}
           code={reset.issued.code}
           expiresAt={reset.issued.expiresAt}
-          note="그 운영자가 로그인 화면의 '재설정 code로 비밀번호 바꾸기'에서 씁니다. 앞에 낸 code는 더 쓸 수 없습니다."
+          note="그 운영자가 로그인 화면의 '재설정 코드로 비밀번호 바꾸기'에서 씁니다. 앞에 낸 코드는 더 쓸 수 없습니다."
           testId="password-reset-code"
         />
       ) : null}

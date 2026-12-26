@@ -100,8 +100,8 @@ builder transcript를 다시 붙이지 않습니다. **Codex native 예시로만
 
 위 [Independent review disposition](#independent-review-disposition)의 trigger를 충족한 변경은 **재현된 blocking finding 0과
 acceptance coverage gap 0**이 merge 조건입니다. 보고된 blocking finding은 고쳐서 다음 회차에서 해소를 확인하거나, Parent가 재현되지
-않는 근거를 기록하고 기각합니다. Host adapter는 이보다 엄격한 규칙을 둘 수 있습니다. Trigger가 없는 변경은 기존
-`not-needed: 이유` 규칙을 따릅니다.
+않음을 확인한 `path:line`이나 재현 출력을 근거로 기록하고 기각합니다. Host adapter는 이보다 엄격한 규칙을 둘 수 있습니다. Trigger가
+없는 변경은 기존 `not-needed: 이유` 규칙을 따릅니다.
 
 ### 리뷰 회차
 
@@ -121,15 +121,15 @@ acceptance coverage gap 0**이 merge 조건입니다. 보고된 blocking finding
   무거운 결정적 검사(전체 suite 등)는 한 번에 한 판 돌립니다. 우선순위를 낮춘 실행(macOS `taskpolicy -b`)은 세션 Owner가 고를
   때만 쓰고, 그때 시간 상한은 2400초입니다. Pre-PR CI lane preflight 표가 `repoPolicy`·`agentWorkflow` 행을 고른 PR에서
   선택기 대상 suite는 매 회차 run plan의 local 목록만 돌리고, 나머지 대상 test는 증거 공백 행(runner evidence `gaps[]`, 받는 곳
-  `ci`·`post-run`·`none`)으로 남깁니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는 test, run
+  `ci`·`post-run`·`post-merge`·`none`)으로 남깁니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는 test, run
   plan `closedUnaffected`)는 공백 행이 아닙니다. 두 행이 모두 꺼진 PR은 대상 suite도 run plan도 돌지 않습니다(대상 suite와 run plan은 host
   knu-review skill "Dispatch 전 단계" Runner 환경, KNU는 policy test 두 suite). 회차 diff가
   문서(`.md`)뿐이면(새·지운 `.md` 없음, 그 문서를 글자로 가진 `scripts/` 파일 없음) 앞 회차에 오래 걸린 code 검사 record는 앞 결과로 리뷰를 먼저 보내고, 리뷰 중 다시 돌려 정산 전에 결과 단위로
   대조합니다(Claude `review-run`만, [`/knu-review`](../../../.claude/skills/knu-review/SKILL.md)). 문서 검사·같은 유형 검색·evidence
   재현은 매 회차 다시 돕니다. 직전 회차 결과는 리뷰 입력으로 함께 줍니다.
 - 모든 회차에서 finding 0건은 정상 결과입니다. 채우려고 finding을 만들지 않습니다.
-- 여러 reviewer 중 한 명만 낸 blocking finding은 다수결로 버리지 않습니다. Parent가 재현해 반영하거나, 재현 근거를 기록하고
-  기각합니다. 한 명만 낸 비차단 finding은 처분 기록에 남깁니다.
+- 여러 reviewer 중 한 명만 낸 blocking finding은 다수결로 버리지 않습니다. Parent가 재현해 반영하거나, 위 [Gate](#gate)대로
+  근거를 기록하고 기각합니다. 한 명만 낸 비차단 finding은 처분 기록에 남깁니다.
 - Parent는 회차마다 reviewer result와 finding별 재현·처분(adjudication)을 계획 증거 위치에 남기고, PR에는 회차 수·최종 verdict·
   처분 요약을 기록합니다.
 - **같은 subject의 연속 non-PASS 회차가 3회에 이르면 quality stop**입니다. PASS가 나오면 다시 셉니다. 무인 계속을 멈추고
@@ -162,12 +162,12 @@ PASS를 나중에 확정으로 되돌리지 않습니다. 1회차 그룹에서 �
 
 기본은 PASS한 snapshot을 그대로 merge하는 것입니다. 남은 `low`는 다음 처분 값 중 하나로 기록합니다.
 
-| 처분               | 뜻                                                 |
-| ------------------ | -------------------------------------------------- |
-| `fixed-mechanical` | 같은 PR에서 아래 기계적 수정으로 고침              |
-| `deferred`         | 후속 작업으로 넘김(위치를 적음)                    |
-| `rejected`         | 재현되지 않거나 기준과 맞지 않아 기각(근거를 적음) |
-| `pre-existing`     | 변경 전부터 있던 결함(필요하면 후속 작업)          |
+| 처분               | 뜻                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| `fixed-mechanical` | 같은 PR에서 아래 기계적 수정으로 고침                                                 |
+| `deferred`         | 후속 작업으로 넘김(위치를 적음)                                                       |
+| `rejected`         | 재현되지 않거나 기준과 맞지 않아 기각(확인한 `path:line`이나 재현 출력을 근거로 적음) |
+| `pre-existing`     | 변경 전부터 있던 결함(필요하면 후속 작업)                                             |
 
 **기계적 수정**은 실행 의미가 바뀌지 않는 수정입니다. 예: 오탈자, link·anchor, 표 정렬, 인용 줄 번호, 포맷. 그 변경을
 판정하는 결정적 검사(문서 graph, format, test 등)가 통과하고 Parent가 diff와 검사 출력을 기록하면 재리뷰 없이 닫습니다. 판정할
@@ -297,13 +297,19 @@ PR/test/CI와 기존 Issue/owner docs로 연결합니다. 제품 디자인의 �
 따라 후속 handoff로 남깁니다. 모든 타입의 evidence gap이 현재 완료를 막는 것은 아닙니다.
 
 Runner가 고른 검사만 local로 돌리고 나머지를 증거 공백 행(runner evidence `gaps[]`)으로 남긴 회차는, local 범위 증거가 충분하고
-남은 공백 행이 모두 받는 곳 `ci`·`post-run`이면 판정이 `범위 PASS + CI 대기`이고, 받는 곳 `none` 행이 있으면 `범위 PASS + 공백`입니다.
+남은 공백 행이 모두 받는 곳 `ci`·`post-run`이면 판정이 `범위 PASS + CI 대기`이고, `post-merge` 행이 있고 `none` 행이 없으면
+`범위 PASS + merge 뒤 확인`, `none` 행이 있으면 `범위 PASS + 공백`입니다.
 수락 전 확인은 `ci` 행이면 같은 commit sha의 CI green, `post-run` 행이면 그 test의 background local 결과(merge 전 통과)입니다.
 닫힌 미영향 test는 공백 행이 아니어서 이 판정에 들지 않고 수락 전 확인도 없습니다. 그 제외는 base index의 닫힌 읽기 trace에 근거한
 관측 닫힘(`deterministic-static`)이고, 안전망은 `dev` push 전체 실행의 놓침 보고입니다
 ([Monorepo CI](../../architecture/platform/monorepo-ci.md#job-graph)).
 merge는 그 확인 뒤이고([branch 전략 PR과 merge](../github/branch-and-pr-strategy.md#pr과-merge) 7), 확인이 실패하면 다음 회차
 입력입니다. 선택은 관측 공간이 열린 최적화라 검사를 뺀 사실 자체로 정확성을 주장하지 않고, 이 수락 전 확인이 정확성을 지킵니다.
+
+받는 곳 `post-merge`는 merge한 뒤에만 관측할 수 있는 확인입니다(예: 새 세션이 읽는 설정, `dev` push에서만 도는 job). 수락과 merge는
+이 확인을 기다리지 않고, 함께 있는 `ci`·`post-run` 행은 merge 전에 닫습니다. 확인은 그 PR을 merge한 writer가 하고, 새 세션이 필요하면
+그 checkout의 merge 뒤 첫 세션이 합니다. 결과는 그 PR 계획 증거의 `post-merge/` log와 merge 뒤 상태 정정 줄에 남기고, 실패하면 그
+사실을 같은 자리에 적고 후속 수정으로 넘깁니다. 정해진 주체가 merge 뒤 실행해 관측할 수 없는 확인은 `none`입니다.
 
 ## Output
 

@@ -55,8 +55,8 @@ export type LoginScreenProps = {
 // ('4분 32초'), and the counting does not repeat the message aloud. Too many requests from one network (429) hold
 // the button the same way with their exact time left (Owner 2026-12-12). The password-hash capacity (503) asks to
 // try again a little later and rests the button for the service's short wait without a count (Owner
-// 2026-12-12). A suspended or banned account (told only after the right password) says how long and where to
-// appeal, in the same box as a failed login. A server or network failure keeps what was typed and the button stays
+// 2026-12-12). A suspended or banned account (told only after the right password, by an API that makes no restricted
+// session) says so with the inquiry address, in the same box as a failed login. A server or network failure keeps what was typed and the button stays
 // on for another try. The login state that could not be confirmed is one caution line with no retry (Owner
 // 2026-12-09) in the caution box, at the place the changed-password notice shows in the success box (Owner
 // 2026-12-12). Under the button only links follow, find password and the help center first and signup last, so that a
@@ -88,6 +88,7 @@ export function LoginScreen({
   const submitRef = useRef<HTMLButtonElement>(null);
   const resultShown = useRef(false);
   const messageId = useId();
+  const schoolEmailId = useId();
 
   useEffect(() => {
     if (invalidSubmitCount <= 0 || !lastInvalidField) return;
@@ -119,10 +120,13 @@ export function LoginScreen({
     <AuthSplitFrame notice palette={palette}>
       <FormColumn
         title={loginCopy.title}
-        description={loginCopy.description}
         secondary={
           <div className="flex flex-col items-center gap-3 text-body-sm">
             <div className="flex items-center gap-3">
+              <Link href="/find-email" className={quietTextLink}>
+                {loginCopy.findEmail}
+              </Link>
+              <span aria-hidden="true" className="h-3 w-px bg-stroke-subtle" />
               <Link href="/password-reset" className={quietTextLink}>
                 {loginCopy.findPassword}
               </Link>
@@ -160,6 +164,9 @@ export function LoginScreen({
               detail={routeStatus.message}
             />
           ) : null}
+          <p id={schoolEmailId} className="sr-only">
+            {loginCopy.description}
+          </p>
           <FormField
             label={loginCopy.emailLabel}
             type="email"
@@ -172,6 +179,7 @@ export function LoginScreen({
             error={fieldErrors.email}
             disabled={pending}
             inputRef={emailRef}
+            describedBy={schoolEmailId}
           />
           <FormField
             label={loginCopy.passwordLabel}
@@ -268,12 +276,7 @@ function LoginResult({
       <FormMessage
         id={id}
         focusRef={focusRef}
-        detail={
-          <div className="flex flex-col gap-1">
-            <p>{error.period}</p>
-            <p className="break-words">{loginCopy.restrictedAppeal}</p>
-          </div>
-        }
+        detail={<span className="break-words">{loginCopy.restrictedInquiry}</span>}
       >
         {error.message}
       </FormMessage>

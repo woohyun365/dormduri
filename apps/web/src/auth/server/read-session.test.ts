@@ -78,6 +78,19 @@ describe('read-only server session facade', () => {
       }),
     ).resolves.toEqual({ status: 'authenticated', user, reconsentRequired: true });
 
+    // AU-R164: and the restriction of a suspended or banned member.
+    const restriction = { status: 'SUSPENDED', suspendedUntil: null };
+    readUpstream.mockResolvedValueOnce({
+      ok: true,
+      data: { authenticated: true, user, restriction },
+    });
+    await expect(
+      readServerSessionFromRequest({
+        cookieStore: cookies({ 'auth-token': 'raw-token' }),
+        requestHeaders,
+      }),
+    ).resolves.toEqual({ status: 'authenticated', user, restriction });
+
     readUpstream.mockResolvedValue({ ok: false, kind: 'invalid-response' });
     await expect(
       readServerSessionFromRequest({

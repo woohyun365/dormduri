@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { runAuthE2eSql } from './auth-accounts';
 
 /**
- * Reads the mails the user API's stub sender writes to its output (apps/api/src/auth/adapters/email/
+ * Reads the mails the user API's stub sender writes to its output (apps/api/src/user/auth/adapters/email/
  * stub-email-sender.service.ts), which the global setup copies to a run file. The log redaction hides the address, so a
  * journey marks the file before the request that sends a mail and reads the first line of that kind after the mark
  * (workers 1: no other journey writes between).
@@ -57,7 +57,7 @@ function newestCodeMailStatus(): string {
  *
  * The stub writes its line while the mail dispatcher sends the mail, and the dispatcher makes the code the one that
  * passes (and ends the code asked for before it) only afterwards, in the transaction that records the mail as accepted
- * (apps/api/src/auth/mail/auth-mail-dispatcher.service.ts). A code typed as soon as the line came could reach the API
+ * (apps/api/src/user/auth/mail/auth-mail-dispatcher.service.ts). A code typed as soon as the line came could reach the API
  * before that commit, when the earlier code still passed and this one did not, so the code is handed over once its mail
  * is recorded as accepted: the moment a member could read it.
  */
@@ -89,7 +89,7 @@ export async function expectStubMail(kind: StubMailKind, mark: number) {
 }
 
 // The code checks one address may make in a minute: `@Throttle` on the three code check handlers of
-// apps/api/src/auth/auth.controller.ts.
+// apps/api/src/user/auth/auth.controller.ts.
 const CODE_CHECK_LIMIT = 5;
 const CODE_CHECK_WINDOW_MS = 60_000;
 // A log line is written when the answer goes out, after the API counted the request, so its time is no earlier.

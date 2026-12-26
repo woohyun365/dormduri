@@ -82,7 +82,7 @@ function toRequestCardView(request: MatchRequestWithActions): MatchingRequestCar
     counterpartUserId: request.counterpartUserId,
     direction: request.direction,
     presentation: pending ? 'pending' : 'terminal',
-    nickname: request.counterpartSummary.profileSummary.nickname.trim() || '사용자',
+    nickname: request.counterpartSummary.profileSummary.nickname.trim() || '회원',
     facts: buildProfileSummaryFacts(request.counterpartSummary.profileSummary),
     intro: request.counterpartSummary.profileSummary.intro.trim(),
     note: request.note?.trim() || null,
@@ -92,7 +92,7 @@ function toRequestCardView(request: MatchRequestWithActions): MatchingRequestCar
         ? null
         : scoreVisible
           ? '매칭 점수를 확인할 수 없어요.'
-          : '현재 정책에서는 매칭 점수가 공개되지 않아요.',
+          : '매칭 점수를 볼 수 없어요.',
     detailEntryToken: detailVisible
       ? request.counterpartSummary.detailEntryToken?.trim() || null
       : null,

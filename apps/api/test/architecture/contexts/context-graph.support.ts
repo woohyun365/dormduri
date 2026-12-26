@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, matchesGlob, relative, resolve, sep } from 'node:path';
+import { join, matchesGlob, posix, sep } from 'node:path';
 
 import ts from 'typescript';
 
@@ -89,24 +89,64 @@ function importedNames(node: ts.ImportDeclaration | ts.ExportDeclaration): strin
   ];
 }
 
-/**
- * Imports, re-exports, literal dynamic imports and import types of one file. The last two list no names, so a name
- * restriction does not see them; layer, public entry and path rules do.
- */
-export function readImports(path: string, text: string) {
+/** The vi functions whose first argument is a module specifier. */
+const MODULE_MOCKS = new Set([
+  'mock',
+  'doMock',
+  'unmock',
+  'doUnmock',
+  'importActual',
+  'importMock',
+]);
+
+const isModuleMock = (expression: ts.Expression) =>
+  ts.isPropertyAccessExpression(expression) &&
+  ts.isIdentifier(expression.expression) &&
+  expression.expression.text === 'vi' &&
+  MODULE_MOCKS.has(expression.name.text);
+
+export interface SpecifierUse {
+  specifier: string;
+  names: string[];
+  /**
+   * An import, the argument of vi.mock and its siblings, or a text that looks like a specifier (a path handed to
+   * import() through a variable). Only the first is an import; the way it is written holds for all three.
+   */
+  kind: 'import' | 'mock' | 'text';
+  /** Offsets of the string literal, quotes included. */
+  start: number;
+  end: number;
+}
+
+/** A relative or # path of a module. A text of this form that names no app file is something else and stays as it is. */
+const SPECIFIER_TEXT = /^(?:\.{1,2}\/|#[a-z]).*\.js$/;
+
+/** Every literal module specifier of one file with its place in the text, in text order. */
+export function readSpecifiers(path: string, text: string) {
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
-  const imports: Array<{ specifier: string; names: string[] }> = [];
+  const uses = new Map<number, SpecifierUse>();
+  const add = (
+    literal: ts.StringLiteralLike,
+    names: string[],
+    kind: SpecifierUse['kind'] = 'import',
+  ) => {
+    const start = literal.getStart(file);
+    // The call around a literal is read first, so the text of an import or mock is not taken twice.
+    if (uses.has(start)) return;
+    uses.set(start, { specifier: literal.text, names, kind, start, end: literal.end });
+  };
   const visit = (node: ts.Node) => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       if (node.moduleSpecifier !== undefined && ts.isStringLiteral(node.moduleSpecifier)) {
-        imports.push({ specifier: node.moduleSpecifier.text, names: importedNames(node) });
+        add(node.moduleSpecifier, importedNames(node));
       }
       return;
     }
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    if (ts.isCallExpression(node)) {
       const [argument] = node.arguments;
       if (argument !== undefined && ts.isStringLiteralLike(argument)) {
-        imports.push({ specifier: argument.text, names: [] });
+        if (node.expression.kind === ts.SyntaxKind.ImportKeyword) add(argument, []);
+        else if (isModuleMock(node.expression)) add(argument, [], 'mock');
       }
     }
     if (
@@ -114,12 +154,23 @@ export function readImports(path: string, text: string) {
       ts.isLiteralTypeNode(node.argument) &&
       ts.isStringLiteral(node.argument.literal)
     ) {
-      imports.push({ specifier: node.argument.literal.text, names: [] });
+      add(node.argument.literal, []);
     }
+    if (ts.isStringLiteralLike(node) && SPECIFIER_TEXT.test(node.text)) add(node, [], 'text');
     ts.forEachChild(node, visit);
   };
   visit(file);
-  return imports;
+  return [...uses.values()].sort((a, b) => a.start - b.start);
+}
+
+/**
+ * Imports, re-exports, literal dynamic imports and import types of one file. The last two list no names, so a name
+ * restriction does not see them; layer, public entry and path rules do.
+ */
+export function readImports(path: string, text: string) {
+  return readSpecifiers(path, text).flatMap(({ specifier, names, kind }) =>
+    kind === 'import' ? [{ specifier, names }] : [],
+  );
 }
 
 export function readManifest(apiRoot: string) {
@@ -128,46 +179,163 @@ export function readManifest(apiRoot: string) {
   ) as ContextManifest;
 }
 
-/** The package.json imports the manifest stands for: one key per module, the source for tools and dist for a run. */
-export function packageImports(manifest: ContextManifest) {
+/** The context has its own directory under src/ and holds every module there under the module name. */
+const isGathered = ({ name, modules }: ContextDefinition) =>
+  Object.entries(modules).every(
+    ([module, directory]) => directory === (module === name ? name : `${name}/${module}`),
+  );
+
+/**
+ * The package.json imports the manifest stands for: one key per context that has its own directory, one per module of the
+ * others, the source for tools and dist for a run.
+ */
+export function packageImports(
+  manifest: ContextManifest,
+): Record<string, Record<string, string>> | undefined {
   if (!manifest.specifierRule) return undefined;
-  return Object.fromEntries(
-    manifest.contexts.flatMap((context) =>
-      Object.entries(context.modules).map(([name, directory]) => [
-        `#${context.name}/${name}/*.js`,
-        {
-          'dormduri-source': `./src/${directory}/*.ts`,
-          default: `./dist/${directory}/*.js`,
-        },
-      ]),
-    ),
+  const imports: Record<string, Record<string, string>> = {};
+  for (const context of manifest.contexts) {
+    const directories = isGathered(context)
+      ? [[context.name, context.name] as const]
+      : Object.entries(context.modules);
+    for (const [name, directory] of directories) {
+      imports[`${specifierPrefix(context.name, name)}*.js`] = {
+        'dormduri-source': `./src/${directory}/*.ts`,
+        default: `./dist/${directory}/*.js`,
+      };
+    }
+  }
+  // Test support has no built file, so this key resolves for the tools only.
+  imports[`${TEST_SUPPORT_KEY}*.js`] = { 'dormduri-source': './test/*.ts' };
+  return imports;
+}
+
+/**
+ * The key names the module, not its directory, so a move of the directory leaves the imports as they are. A module named
+ * after its context holds the files directly under the context directory and adds no segment.
+ */
+const specifierPrefix = (context: string, module: string) =>
+  context === module ? `#${context}/` : `#${context}/${module}/`;
+
+const TEST_SUPPORT_KEY = '#api-test/';
+/** Code every test folder shares. Its files import each other with relative paths. */
+const TEST_SUPPORT_ROOTS = ['test/integration/_support/', 'test/support/'];
+
+const isTestSupport = (file: string) => TEST_SUPPORT_ROOTS.some((root) => file.startsWith(root));
+
+/**
+ * The specifier an import of the target takes in the source file, both as paths from the app root: # between contexts,
+ * from the app layer and test files into a context, and from test files to test support; undefined where it stays
+ * relative. The app layer has no key, so an import of an app file stays relative.
+ */
+export function contextSpecifier(manifest: ContextManifest, source: string, target: string) {
+  const js = (path: string) => path.replace(/\.ts$/, '.js');
+  if (isTestSupport(target)) {
+    return isTestSupport(source) ? undefined : `${TEST_SUPPORT_KEY}${js(target.slice(5))}`;
+  }
+  const owner = ownerOf(manifest, target);
+  if (owner === undefined || owner.context === ownerOf(manifest, source)?.context) return undefined;
+  const path = js(target.slice(`src/${owner.directory}/`.length));
+  return `${specifierPrefix(owner.context, owner.module)}${path}`;
+}
+
+/** The context module a file belongs to; undefined for the app layer, entry files and test files. */
+function ownerOf(manifest: ContextManifest, file: string) {
+  if (!file.startsWith('src/')) return undefined;
+  const path = file.slice(4);
+  const isAppLayer = [...manifest.entryFiles, ...manifest.compositionRoots].some((glob) =>
+    createMatcher(manifest)(path, [glob]),
+  );
+  return isAppLayer ? undefined : moduleOf(manifest, path);
+}
+
+/**
+ * The module whose directory holds a path under src/. The deepest directory wins: platform/health/ is the module health,
+ * not a part of the module platform around it, wherever the manifest lists the two.
+ */
+function moduleOf(manifest: ContextManifest, path: string) {
+  let found: { context: string; module: string; directory: string } | undefined;
+  for (const context of manifest.contexts) {
+    for (const [module, directory] of Object.entries(context.modules)) {
+      if (!path.startsWith(`${directory}/`)) continue;
+      if (found !== undefined && found.directory.length > directory.length) continue;
+      found = { context: context.name, module, directory };
+    }
+  }
+  return found;
+}
+
+/** Specifiers of one file that are not written the way contextSpecifier says, with the text they should have. */
+export function misplacedSpecifiers(
+  apiRoot: string,
+  manifest: ContextManifest,
+  source: string,
+  text: string,
+) {
+  return readSpecifiers(source, text).flatMap((use) => {
+    if (!use.specifier.startsWith('.') && !use.specifier.startsWith('#')) return [];
+    const target = resolveSpecifier(apiRoot, manifest, source, use.specifier);
+    if (target === undefined) return [];
+    const path = posix.relative(posix.dirname(source), target).replace(/\.ts$/, '.js');
+    const expected =
+      contextSpecifier(manifest, source, target) ??
+      (use.specifier.startsWith('.') ? use.specifier : path.startsWith('.') ? path : `./${path}`);
+    return expected === use.specifier ? [] : [{ ...use, expected }];
+  });
+}
+
+/** The path from the app root a relative or `#` specifier names, as written; undefined for a package import. */
+export function specifierPath(manifest: ContextManifest, source: string, specifier: string) {
+  if (specifier.startsWith('.')) return posix.join(posix.dirname(source), specifier);
+  if (!specifier.startsWith('#')) return undefined;
+  if (specifier.startsWith(TEST_SUPPORT_KEY)) {
+    return posix.join('test', specifier.slice(TEST_SUPPORT_KEY.length));
+  }
+  const [contextName = '', ...rest] = specifier.slice(1).split('/');
+  const modules = manifest.contexts.find((context) => context.name === contextName)?.modules;
+  const named = modules?.[rest[0] ?? ''];
+  const directory = named ?? modules?.[contextName];
+  if (directory === undefined) return undefined;
+  return posix.join('src', directory, ...(named === undefined ? rest : rest.slice(1)));
+}
+
+/**
+ * Files no # specifier can name: under the folder of a module named after its context, a directory named like another
+ * module of that context that is kept elsewhere takes the specifier of that module.
+ */
+export function unnameableFiles(manifest: ContextManifest, files: readonly string[]) {
+  return files.filter((file) => {
+    const specifier = contextSpecifier(manifest, 'test/any.ts', file);
+    if (specifier === undefined) return false;
+    return specifierPath(manifest, 'test/any.ts', specifier) !== file.replace(/\.ts$/, '.js');
+  });
+}
+
+/** The app files the imports of one text name, `vi.mock` left out. A boundary test judges these instead of the spelling. */
+export function importedPaths(manifest: ContextManifest, source: string, text: string) {
+  return readImports(source, text).flatMap(
+    ({ specifier }) => specifierPath(manifest, source, specifier) ?? [],
   );
 }
 
-function resolveSpecifier(
+export function resolveSpecifier(
   apiRoot: string,
   manifest: ContextManifest,
   source: string,
   specifier: string,
 ) {
-  let path: string;
-  if (specifier.startsWith('#')) {
-    const [contextName, moduleName, ...rest] = specifier.slice(1).split('/');
-    const directory = manifest.contexts.find((context) => context.name === contextName)?.modules[
-      moduleName ?? ''
-    ];
-    if (directory === undefined) return undefined;
-    path = join(apiRoot, 'src', directory, ...rest);
-  } else {
-    path = resolve(apiRoot, dirname(source), specifier);
-  }
-  const candidate = [path.replace(/\.js$/, '.ts'), path].find((file) => existsSync(file));
-  return candidate === undefined ? undefined : toPosix(relative(apiRoot, candidate));
+  const path = specifierPath(manifest, source, specifier);
+  if (path === undefined) return undefined;
+  return [path.replace(/\.js$/, '.ts'), path].find((file) => existsSync(join(apiRoot, file)));
 }
 
 const toPosix = (path: string) => path.split(sep).join('/');
 
-/** Every .ts file under src/ and test/ with the imports that stay inside the app, as paths from the app root. */
+/**
+ * Every .ts file under src/ and test/ with the imports that stay inside the app, as paths from the app root. A `vi.mock`
+ * is no edge, but one that names no file is unresolved like an import: it would leave the real module in place. A text that
+ * looks like a specifier is neither.
+ */
 export function readContextGraph(apiRoot: string, manifest: ContextManifest) {
   const files = ['src', 'test'].flatMap((root) =>
     readdirSync(join(apiRoot, root), { recursive: true, encoding: 'utf8' })
@@ -177,28 +345,36 @@ export function readContextGraph(apiRoot: string, manifest: ContextManifest) {
   const edges: ImportEdge[] = [];
   const unresolved: string[] = [];
   for (const source of files) {
-    for (const { specifier, names } of readImports(
+    for (const { specifier, names, kind } of readSpecifiers(
       source,
       readFileSync(join(apiRoot, source), 'utf8'),
     )) {
+      if (kind === 'text') continue;
       if (!specifier.startsWith('.') && !specifier.startsWith('#')) continue;
       const target = resolveSpecifier(apiRoot, manifest, source, specifier);
       if (target === undefined) unresolved.push(`${source} -> ${specifier}`);
-      else edges.push({ source, target, names });
+      else if (kind === 'import') edges.push({ source, target, names });
     }
   }
   return { files, edges, unresolved };
 }
 
-/** Reads the manifest globs, which start with a module name, against real paths under src/. */
+/**
+ * Reads the manifest globs, which start with a module name, against real paths under src/. Such a glob covers the files of
+ * that module only, so platform/** leaves out the modules that have their directory under platform/.
+ */
 function createMatcher(manifest: ContextManifest) {
   const directories = Object.assign(
     {},
     ...manifest.contexts.map((context) => context.modules),
   ) as Record<string, string>;
-  const toPathGlob = (glob: string) => {
+  const matchesModuleGlob = (path: string, glob: string) => {
     const [head = '', ...rest] = glob.split('/');
-    return [directories[head] ?? head, ...rest].join('/');
+    const directory = directories[head];
+    if (directory === undefined) return matchesGlob(path, glob);
+    return (
+      matchesGlob(path, [directory, ...rest].join('/')) && moduleOf(manifest, path)?.module === head
+    );
   };
   const cache = new Map<string, boolean>();
   return (path: string, globs: readonly string[]) =>
@@ -206,7 +382,7 @@ function createMatcher(manifest: ContextManifest) {
       const key = `${glob}\n${path}`;
       const known = cache.get(key);
       if (known !== undefined) return known;
-      const matched = matchesGlob(path, toPathGlob(glob));
+      const matched = matchesModuleGlob(path, glob);
       cache.set(key, matched);
       return matched;
     });
@@ -297,7 +473,8 @@ export function misplacedPublicEntries(manifest: ContextManifest) {
 
 /**
  * Manifest entries that name nothing: a path or glob without a file, a restricted name nobody imports from the target.
- * Such an entry would keep passing while it guards nothing. A restriction marked absent is the other way round.
+ * Such an entry would keep passing while it guards nothing. A restriction marked absent is the other way round. A
+ * restriction on a context the manifest does not have guards nothing either.
  */
 export function staleManifestEntries(
   manifest: ContextManifest,
@@ -336,7 +513,43 @@ export function staleManifestEntries(
     }
     return absent ? to.filter(namesFile).map((glob) => `${id}: ${glob} (absent)`) : [];
   });
-  return [...new Set(globs.filter((glob) => !namesFile(glob))), ...targets];
+  const contextNames = new Set(manifest.contexts.map((context) => context.name));
+  const unknownContexts = manifest.restrictions.flatMap(({ id, fromContext, toContext }) =>
+    [fromContext, toContext].flatMap((name) =>
+      name === undefined || contextNames.has(name) ? [] : [`${id}: context ${name}`],
+    ),
+  );
+  return [...new Set(globs.filter((glob) => !namesFile(glob))), ...unknownContexts, ...targets];
+}
+
+/** Judges the imports of one file the way the graph test does, with the place of each finding in the text. */
+export function judgeFileImports(
+  apiRoot: string,
+  manifest: ContextManifest,
+  baseline: ContextBaseline,
+  source: string,
+  text: string,
+) {
+  const misplaced = new Map(
+    misplacedSpecifiers(apiRoot, manifest, source, text).map((use) => [use.start, use.expected]),
+  );
+  return readSpecifiers(source, text).flatMap(({ specifier, names, kind, start, end }) => {
+    if (!specifier.startsWith('.') && !specifier.startsWith('#')) return [];
+    const target = resolveSpecifier(apiRoot, manifest, source, specifier);
+    if (target === undefined) {
+      if (kind === 'text') return [];
+      return [{ start, end, message: `파일로 풀리지 않습니다: ${specifier}` }];
+    }
+    const messages: string[] = [];
+    const expected = misplaced.get(start);
+    if (expected !== undefined) messages.push(`'${expected}'로 적습니다.`);
+    if (kind === 'import') {
+      const found = judgeContextGraph(manifest, { files: [], edges: [{ source, target, names }] });
+      const added = compareWithBaseline(found, baseline).added;
+      messages.push(...added, ...found.restricted);
+    }
+    return messages.map((message) => ({ start, end, message }));
+  });
 }
 
 export const BASELINE_FILE = 'context-graph.baseline.json';

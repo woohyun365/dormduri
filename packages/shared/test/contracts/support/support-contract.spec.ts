@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
   appendSupportTicketMessageRequestSchema,
   createSupportTicketRequestSchema,
   listSupportFaqQuerySchema,
@@ -57,6 +58,52 @@ describe('support shared/API contract', () => {
         body: '확인해주세요.',
       }),
     ).toMatchObject({ category: 'ACCOUNT', emailReplyConsent: false });
+  });
+
+  it('새 문의의 제목은 앞뒤 공백을 뺀 50자까지다', () => {
+    const accepts = (subject: string) =>
+      createSupportTicketRequestSchema.safeParse({ category: 'ACCOUNT', subject, body: '본문' })
+        .success;
+
+    expect(accepts('가'.repeat(50))).toBe(true);
+    expect(accepts(` ${'가'.repeat(50)} `)).toBe(true);
+    expect(accepts('가'.repeat(51))).toBe(false);
+  });
+
+  it.each(['SANCTION', 'TEMPORARY_RESTRICTION'])(
+    '%s 이의는 조치 고지를 relatedEntityId로 가리켜야 한다',
+    (appealCategory) => {
+      const appeal = { category: 'APPEAL', appealCategory, subject: '이의', body: '소명합니다.' };
+
+      const missing = createSupportTicketRequestSchema.safeParse(appeal);
+      expect(missing.error?.issues.map(({ path }) => path)).toEqual([['relatedEntityId']]);
+      expect(
+        createSupportTicketRequestSchema.safeParse({ ...appeal, relatedEntityId: 'sanction.1' })
+          .success,
+      ).toBe(true);
+    },
+  );
+
+  it('탈퇴 요청 표시는 개인정보 요청에만 붙는다', () => {
+    const request = {
+      subject: '탈퇴 요청',
+      body: '탈퇴를 요청합니다.',
+      relatedEntityId: SUPPORT_ACCOUNT_WITHDRAWAL_REQUEST_ID,
+    };
+
+    expect(
+      createSupportTicketRequestSchema.safeParse({ ...request, category: 'PRIVACY_REQUEST' })
+        .success,
+    ).toBe(true);
+    for (const other of [
+      { category: 'ACCOUNT' },
+      { category: 'APPEAL', appealCategory: 'SANCTION' },
+    ]) {
+      expect(
+        createSupportTicketRequestSchema.safeParse({ ...request, ...other }).success,
+        other.category,
+      ).toBe(false);
+    }
   });
 
   it('ticket message/reply/resolve/list/FAQ request schema를 고정한다', () => {
@@ -175,6 +222,11 @@ describe('support shared/API contract', () => {
     expect(updateSupportTicketEmailReplyConsentResponseSchema.parse({ ticket })).toEqual({
       ticket,
     });
+    // A subject written before the limit became 50 is still read whole.
+    const longSubject = { ...ticket, subject: '가'.repeat(120) };
+    expect(
+      supportTicketDetailResponseSchema.parse({ ticket: longSubject, messages: [message] }).ticket,
+    ).toEqual(longSubject);
     const privacyTicket = { ...ticket, category: 'PRIVACY_REQUEST' };
     expect(
       supportTicketDetailResponseSchema.parse({ ticket: privacyTicket, messages: [message] })
@@ -215,6 +267,42 @@ describe('support shared/API contract', () => {
     expect(
       supportTicketListResponseSchema.safeParse({
         items: [ticket],
+        pageInfo: { hasNextPage: false, nextCursor: null },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('문의 상세는 결정된 이의에만 최종 결정을 싣고 목록에는 싣지 않는다', () => {
+    const appeal = {
+      id: 'ticket-1',
+      category: 'APPEAL',
+      subject: '정지에 이의가 있어요',
+      status: 'CLOSED',
+      relatedEntityId: 'sanction.sanction-1',
+      appealCategory: 'SANCTION',
+      emailReplyConsent: false,
+      lastMessageAt: '2026-12-25T00:00:00.000Z',
+      closedAt: '2026-12-25T00:00:00.000Z',
+      createdAt: '2026-12-24T00:00:00.000Z',
+      updatedAt: '2026-12-25T00:00:00.000Z',
+    };
+    const appealDecision = { outcome: 'REVOKED', decidedAt: '2026-12-25T00:00:00.000Z' };
+
+    expect(supportTicketDetailResponseSchema.parse({ ticket: appeal, messages: [] })).toEqual({
+      ticket: appeal,
+      messages: [],
+    });
+    const decided = { ticket: { ...appeal, appealDecision }, messages: [] };
+    expect(supportTicketDetailResponseSchema.parse(decided)).toEqual(decided);
+    expect(
+      supportTicketDetailResponseSchema.safeParse({
+        ticket: { ...appeal, appealDecision: { ...appealDecision, reason: '운영 메모' } },
+        messages: [],
+      }).success,
+    ).toBe(false);
+    expect(
+      supportTicketListResponseSchema.safeParse({
+        items: [{ ...appeal, appealDecision }],
         pageInfo: { hasNextPage: false, nextCursor: null },
       }).success,
     ).toBe(false);

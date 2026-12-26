@@ -1,19 +1,28 @@
 'use client';
 
-import { Lock, SearchX, ShieldAlert } from 'lucide-react';
+import { ArrowUp, Lock, SearchX, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { primaryButton, secondaryButton } from '@/screens/ui/controls/buttons';
-import { EmptyState, LoadStatus, StatusBadge } from '@/screens/ui/feedback';
+import { UpLink } from '@/screens/ui/controls/UpLink';
+import {
+  Bar,
+  EmptyState,
+  LoadStatus,
+  Skeleton,
+  StatusBadge,
+  useFirstReading,
+  WordsBar,
+} from '@/screens/ui/feedback';
 import { Callout, FormMessage, Switch, TextAreaField, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow, ListPane } from '@/screens/ui/list';
+import { BlankRow, ItemList, ItemRow, ListPane } from '@/screens/ui/list';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { servicePaths } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
+import { ActivityPage, crumbs, serviceRoute, type RestrictedBar } from '@/screens/ui/nav';
 import { inquiryLimits } from '../model/inquiryForm';
 import {
   appealCategoryLabels,
@@ -24,10 +33,12 @@ import {
 } from '../model/supportCopy';
 import {
   inquiryTone,
+  type AppealedRead,
   type InquiryDetail,
   type InquiryMessage,
   type InquiryPage,
 } from '../model/supportRows';
+import { AppealDecisionNotice } from './AppealDecisionNotice';
 import { InquiryRows } from './InquiryRows';
 
 /** Sending an answer: not sent, running, or failed (what was written stays). */
@@ -39,26 +50,34 @@ export type MailChange = 'idle' | 'pending' | 'failed';
 /** The inquiry's read, or none to show: deleted or not the member's own (the same answer for both). */
 export type InquiryRead = LoadState<InquiryDetail> | { readonly status: 'missing' };
 
+/** Where a member goes on from a closed withdrawal request: a restricted one asks again, any other withdraws alone. */
+export type WithdrawalWay = { readonly kind: 'request' | 'delete'; readonly path: string };
+
 /** Where the focus goes after an action whose control went away or failed. */
 export type InquiryFocusTarget = 'replyResult' | 'lastMessage' | 'closed';
 
-// One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its kind, state and day on top,
-// the messages in order (the member's on the brand's weak color), and the way to answer while it is open. An appeal
-// names what it is about, and the sent line says when its result comes. An inquiry the operators asked about says so
-// above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner 2026-12-22). An
-// answer an inquiry refused because it had just been closed stays in its box, and the button carries it into a new
-// inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and off. An inquiry
-// the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries stand beside it
-// with this inquiry's row marked (Owner OUX-Q16).
+// One inquiry (/support/inquiries/[id]), where a notification of an answer opens: its subject, state, kind and time on
+// top, its text in a box of its own, the operators' answers and the member's follow-ups under it like a chat in the
+// order they were written, and the way to write more while it is open (Owner 2026-12-26). An appeal names what it is
+// about with the way to that record, and the sent line says when its result comes. An inquiry the operators asked
+// about says so above the answer box; a closed one keeps the box's place locked and leads to a new inquiry (Owner
+// 2026-12-22). An answer an inquiry refused because it had just been closed stays in its box, and the button carries
+// it into a new inquiry (Owner 2026-12-21). Until it is closed the member turns the mailed copy of the answers on and
+// off. An inquiry the member cannot see reads as not found, never as someone else's. From 2xl the member's inquiries
+// stand beside it with this inquiry's row marked (Owner OUX-Q16).
 export function InquiryDetailScreen({
   inquiry,
+  appealed = null,
   list,
   unreadCount,
+  restricted,
   justSent = false,
   reply = 'idle',
+  replyLimitedUntil = null,
   unsentReply = null,
   mail = 'idle',
   focus = null,
+  withdrawal,
   onReply,
   onCarryOn,
   onMailChange,
@@ -66,18 +85,29 @@ export function InquiryDetailScreen({
   palette = 'auto',
 }: {
   inquiry: InquiryRead;
+  /** The record an appeal is about; without it the appeal says only its kind. */
+  appealed?: AppealedRead;
   /** The member's inquiries' first page, for the list beside the inquiry from 2xl. */
   list?: LoadState<InquiryPage>;
   unreadCount: number;
+  /** The bar of a suspended or banned member, whose page keeps to the restriction's frame. */
+  restricted?: RestrictedBar;
   /** Opened right after writing it: the sent line stands on top. */
   justSent?: boolean;
   reply?: ReplySubmit;
+  /** When the member may answer again, after a failed answer that was one too many. */
+  replyLimitedUntil?: string | null;
   /** An answer the inquiry refused because it had just been closed: it stays in the box, to go on in a new inquiry. */
   unsentReply?: string | null;
   mail?: MailChange;
   focus?: FocusRequest<InquiryFocusTarget> | null;
+  /** Set for a withdrawal request, whose refused answer goes on there and not in a new inquiry. */
+  withdrawal?: WithdrawalWay;
   onReply?: (body: string) => void;
-  /** Goes on with the refused answer in a new inquiry. */
+  /**
+   * Goes on with the refused answer in a new inquiry; none where no new one can take it (a measure takes one appeal, and
+   * a suspended or banned member writes only some kinds).
+   */
   onCarryOn?: (body: string) => void;
   onMailChange?: (on: boolean) => void;
   onRetry?: () => void;
@@ -89,13 +119,14 @@ export function InquiryDetailScreen({
   const closed = useRef<HTMLTextAreaElement>(null);
   useFocusRequest(focus, { replyResult, lastMessage, closed });
   const detail = inquiry.status === 'ready' ? inquiry.value : null;
+  const first = useFirstReading(inquiry.status === 'loading');
   const title = inquiry.status === 'missing' ? copy.missing.title : (detail?.subject ?? copy.title);
   return (
     <ActivityPage
       current="support"
-      viewer={{ signedIn: true, unreadCount }}
+      viewer={{ signedIn: true, unreadCount, restricted }}
       homeHref={AUTH_ARRIVAL_PATH}
-      back={{ href: serviceRoute(servicePaths.inquiries), label: copy.back }}
+      back={[crumbs.support, { href: serviceRoute(servicePaths.inquiries), label: copy.back }]}
       palette={palette}
       listPane={
         list ? (
@@ -111,6 +142,8 @@ export function InquiryDetailScreen({
         ) : undefined
       }
       title={title}
+      titleSize="record"
+      reading={first}
       description={
         detail ? (
           <span className="flex flex-wrap items-center gap-2">
@@ -120,120 +153,226 @@ export function InquiryDetailScreen({
             <span>
               {supportCategoryLabels[detail.category]}
               {detail.appealCategory ? ` · ${appealCategoryLabels[detail.appealCategory]}` : ''}
-              {` · ${copy.created(detail.createdAt)}`}
+              {` · ${detail.createdAt}`}
             </span>
           </span>
         ) : undefined
       }
     >
+      <LoadStatus
+        status={inquiry.status}
+        copy={copy.load}
+        missing={copy.missing.title}
+        onRetry={onRetry}
+      >
+        <TextSkeleton />
+      </LoadStatus>
       {inquiry.status === 'missing' ? (
         <EmptyState
           icon={SearchX}
           title={copy.missing.title}
           description={copy.missing.detail}
           action={
-            <Link href={serviceRoute(servicePaths.inquiries)} className={secondaryButton}>
+            <UpLink href={serviceRoute(servicePaths.inquiries)} className={secondaryButton}>
               {copy.missing.action}
-            </Link>
+            </UpLink>
           }
         />
-      ) : inquiry.status !== 'ready' ? (
-        <LoadStatus phase={inquiry.status} copy={copy.load} onRetry={onRetry} />
-      ) : (
+      ) : inquiry.status === 'ready' ? (
         <>
           {justSent && inquiry.value.status === 'OPEN' ? (
             <Callout
               tone="positive"
               role="status"
-              title={inquiry.value.category === 'APPEAL' ? copy.appealSent : copy.sent}
+              title={
+                restricted
+                  ? copy.restrictedSent[inquiry.value.category === 'APPEAL' ? 'appeal' : 'inquiry']
+                  : inquiry.value.category === 'APPEAL'
+                    ? copy.appealSent
+                    : copy.sent
+              }
             />
           ) : null}
-          <AppealOfPart inquiry={inquiry.value} />
-          <PageSection title={copy.thread}>
-            <ol className="flex flex-col gap-3">
-              {inquiry.value.messages.map((message, index, all) => (
-                <Message
-                  key={message.id}
-                  message={message}
-                  itemRef={index === all.length - 1 ? lastMessage : undefined}
-                />
-              ))}
-            </ol>
-          </PageSection>
+          {inquiry.value.decision ? (
+            <AppealDecisionNotice outcome={inquiry.value.decision} inThread />
+          ) : null}
+          <AppealOfPart inquiry={inquiry.value} record={appealed} />
+          <Messages messages={inquiry.value.messages} lastRef={lastMessage} />
           {inquiry.value.status !== 'CLOSED' ? (
             <>
               <Reply
                 key={inquiry.value.messages.length}
                 waiting={inquiry.value.status === 'WAITING_USER'}
                 reply={reply}
+                limitedUntil={replyLimitedUntil}
                 resultRef={replyResult}
                 onReply={onReply}
               />
               <MailPart on={inquiry.value.emailReplyConsent} mail={mail} onChange={onMailChange} />
             </>
           ) : unsentReply !== null ? (
-            <UnsentReply unsent={unsentReply} areaRef={closed} onCarryOn={onCarryOn} />
+            <UnsentReply
+              unsent={unsentReply}
+              areaRef={closed}
+              withdrawal={withdrawal}
+              onCarryOn={onCarryOn}
+            />
           ) : (
-            <LockedReply />
+            <LockedReply canWriteNew={!restricted} />
           )}
         </>
-      )}
+      ) : null}
     </ActivityPage>
   );
 }
 
-// What an appeal is about, by its kind. The record itself and the way to it come with the member's safety records.
-function AppealOfPart({ inquiry: { appealOf, appealCategory } }: { inquiry: InquiryDetail }) {
+// What an appeal is about: the record with the way to its page, or only the appeal's kind when the record cannot be read.
+// The box is blank as a whole while the record is read, the kind it already knows included (fe.ds.loading-skeleton).
+function AppealOfPart({
+  inquiry: { appealOf, appealCategory },
+  record,
+}: {
+  inquiry: InquiryDetail;
+  record: AppealedRead;
+}) {
   if (!appealOf || !appealCategory) return null;
   const label = inquiryDetailCopy.appealOf[appealOf];
+  const kind = appealCategoryLabels[appealCategory];
+  const reading = typeof record === 'string';
   return (
     <PageSection title={label}>
-      <ItemList label={label}>
-        <ItemRow icon={ShieldAlert} title={appealCategoryLabels[appealCategory]} />
-      </ItemList>
+      <LoadStatus
+        side
+        status={reading ? record : record ? 'ready' : 'unavailable'}
+        copy={inquiryDetailCopy.appealLoad[appealOf]}
+      >
+        <Skeleton>
+          <ItemList>
+            <BlankRow icon title={<Bar className="w-40" />} description={<WordsBar of={kind} />} />
+          </ItemList>
+        </Skeleton>
+      </LoadStatus>
+      {reading ? null : (
+        <ItemList label={label}>
+          {record ? (
+            <ItemRow
+              href={serviceRoute(record.path)}
+              icon={ShieldAlert}
+              title={record.title}
+              description={kind}
+            />
+          ) : (
+            <ItemRow icon={ShieldAlert} title={kind} />
+          )}
+        </ItemList>
+      )}
     </PageSection>
   );
 }
 
+const box = 'rounded-panel border border-stroke-subtle bg-layer-default';
+
+// The name of the inquiry's text over its box while it is read. Whether anything came after it is not known yet.
+function TextSkeleton() {
+  return (
+    <PageSection title={inquiryDetailCopy.text}>
+      <Skeleton className={`${box} p-4 text-body`}>
+        <Bar className="w-full" />
+        <Bar className="w-48" />
+      </Skeleton>
+    </PageSection>
+  );
+}
+
+// The inquiry's text and, once there are any, the answers and follow-ups after it. The number counts the operators'
+// answers only (support-communication.md SC-R8).
+function Messages({
+  messages: [text, ...later],
+  lastRef,
+}: {
+  messages: readonly InquiryMessage[];
+  /** The last of them takes the focus after the member's follow-up joined it. */
+  lastRef: RefObject<HTMLLIElement | null>;
+}) {
+  const copy = inquiryDetailCopy;
+  return (
+    <>
+      {text ? (
+        <PageSection title={copy.text}>
+          <p className={`${box} p-4 text-body break-words whitespace-pre-line`}>{text.body}</p>
+        </PageSection>
+      ) : null}
+      {later.length > 0 ? (
+        <PageSection
+          title={copy.answers}
+          count={later.filter(({ sender }) => sender === 'OPERATOR').length}
+        >
+          <ol className="flex flex-col gap-4">
+            {later.map((message, index) => (
+              <Message
+                key={message.id}
+                message={message}
+                itemRef={index === later.length - 1 ? lastRef : undefined}
+              />
+            ))}
+          </ol>
+        </PageSection>
+      ) : null}
+    </>
+  );
+}
+
+// One of them, as in a chat: the operators' on the left on the page's own box, the member's on the right on gray, at most
+// as wide as leaves the side clear (Owner 2026-12-26 PC9-Q49). The gray has a border no one sees until forced colors take
+// the fill away.
 function Message({
   message,
   itemRef,
 }: {
   message: InquiryMessage;
-  /** The last message takes the focus after the member's answer joined the thread. */
   itemRef?: RefObject<HTMLLIElement | null>;
 }) {
-  const mine = message.sender === 'USER';
+  const own = message.sender === 'USER';
   return (
     <li
       ref={itemRef}
       tabIndex={itemRef ? -1 : undefined}
-      className={`flex flex-col gap-1.5 rounded-panel border p-4 focus:outline-none ${
-        mine
-          ? 'border-brand-stroke bg-brand-weak sm:ml-10'
-          : 'border-stroke-subtle bg-layer-default sm:mr-10'
-      }`}
+      className={`flex flex-col gap-1.5 focus:outline-none ${own ? 'items-end' : 'items-start'}`}
     >
-      <p className="flex items-center justify-between gap-3 text-label text-fg-muted">
-        <span className="font-medium text-fg-neutral">
+      <p className="flex flex-wrap gap-x-2 px-1 text-label text-fg-muted">
+        <span
+          className={`font-medium ${message.sender === 'OPERATOR' ? 'text-fg-brand' : 'text-fg-neutral'}`}
+        >
           {inquiryDetailCopy.sender[message.sender]}
         </span>
         <span>{message.at}</span>
       </p>
-      <p className="text-body-sm break-words whitespace-pre-line">{message.body}</p>
+      <p
+        className={`max-w-17/20 rounded-sheet border px-4 py-3 text-body-sm break-words whitespace-pre-line lg:max-w-18/25 ${
+          own
+            ? 'rounded-tr-input border-transparent bg-stroke-subtle'
+            : 'rounded-tl-input border-stroke-subtle bg-layer-default'
+        }`}
+      >
+        {message.body}
+      </p>
     </li>
   );
 }
 
-// The answer box under the thread. A missing answer says so under the box and keeps the focus there.
+// The box for a follow-up, under the answers: on a phone one line at first with an arrow beside it to send it, on a wider
+// screen a large box with the button under it (Owner 2026-12-26 PC9-Q50, PC9-Q51). Enter is a new line everywhere. A
+// missing one says so under the box and keeps the focus there.
 function Reply({
   waiting,
   reply,
+  limitedUntil,
   resultRef,
   onReply,
 }: {
   waiting: boolean;
   reply: ReplySubmit;
+  limitedUntil: string | null;
   resultRef: RefObject<HTMLDivElement | null>;
   onReply?: (body: string) => void;
 }) {
@@ -251,8 +390,11 @@ function Reply({
         <Callout tone="caution" title={copy.waitingUser.title} detail={copy.waitingUser.detail} />
       ) : null}
       {reply === 'failed' ? (
-        <FormMessage focusRef={resultRef} detail={copy.replyFailed.detail}>
-          {copy.replyFailed.title}
+        <FormMessage
+          focusRef={resultRef}
+          detail={limitedUntil ? copy.replyLimited.detail(limitedUntil) : copy.replyFailed.detail}
+        >
+          {limitedUntil ? copy.replyLimited.title : copy.replyFailed.title}
         </FormMessage>
       ) : null}
       <form
@@ -268,7 +410,6 @@ function Reply({
           }
           onReply?.(body.trim());
         }}
-        className="flex flex-col gap-3"
       >
         <TextAreaField
           label={copy.reply}
@@ -283,54 +424,62 @@ function Reply({
           placeholder={copy.replyPlaceholder}
           error={missing ? copy.replyMissing : undefined}
           areaRef={areaRef}
+          action={
+            <button
+              type="submit"
+              aria-disabled={pending ? 'true' : undefined}
+              className={`${primaryButton} max-sm:w-target-primary max-sm:rounded-panel max-sm:px-0 sm:px-6`}
+            >
+              <ArrowUp aria-hidden="true" className="size-5 shrink-0 sm:hidden" />
+              <span className="max-sm:sr-only">{pending ? copy.replySending : copy.replySend}</span>
+            </button>
+          }
         />
-        <div className="w-full sm:w-auto sm:self-end">
-          <button
-            type="submit"
-            aria-disabled={pending ? 'true' : undefined}
-            className={`${primaryButton} px-6`}
-          >
-            {pending ? copy.replySending : copy.replySend}
-          </button>
-        </div>
       </form>
     </PageSection>
   );
 }
 
-// The answer box's place in a closed inquiry: a lower gray box with a lock that says why nothing can be written, and the
-// way to a new inquiry under it.
-function LockedReply() {
+// The answer box's place in a closed inquiry: a gray box, on a phone as low as the box it stands for, with a lock that says why nothing can be written, and the
+// way to a new inquiry under it, which a suspended or banned member takes from the restriction's page instead.
+function LockedReply({ canWriteNew }: { canWriteNew: boolean }) {
   const copy = inquiryDetailCopy;
   return (
     <PageSection title={copy.reply}>
-      <p className="flex min-h-22 items-center justify-center gap-2 rounded-control bg-stroke-subtle px-3 text-body text-fg-muted">
+      <p className="flex min-h-22 items-center justify-center gap-2 rounded-control bg-stroke-subtle px-3 text-body text-fg-muted max-sm:min-h-target-primary max-sm:rounded-panel">
         <Lock aria-hidden="true" className="size-4 shrink-0" />
         {copy.closed.reason}
       </p>
-      <Link
-        href={serviceRoute(servicePaths.newInquiry)}
-        className={`${secondaryButton} sm:self-end`}
-      >
-        {copy.closed.action}
-      </Link>
+      {canWriteNew ? (
+        <Link
+          href={serviceRoute(servicePaths.newInquiry)}
+          className={`${secondaryButton} sm:self-end`}
+        >
+          {copy.closed.action}
+        </Link>
+      ) : null}
     </PageSection>
   );
 }
 
 // The answer box of an inquiry closed while the member was writing: what they wrote stays and can still be changed, the
-// reason stands under it, and the button goes on with it in a new inquiry.
+// reason stands under it, and the button goes on with it in a new inquiry where one can take it. From a withdrawal
+// request the way leads to the withdrawal instead: an inquiry written by hand does not ask for one, and the request takes
+// no words of the member's, so the reason says that they stay behind.
 function UnsentReply({
   unsent,
   areaRef,
+  withdrawal,
   onCarryOn,
 }: {
   unsent: string;
   /** The box takes the focus, so its reason is read with it. */
   areaRef: RefObject<HTMLTextAreaElement | null>;
+  withdrawal?: WithdrawalWay;
   onCarryOn?: (body: string) => void;
 }) {
   const copy = inquiryDetailCopy;
+  const again = withdrawal && copy.unsentWithdrawal[withdrawal.kind];
   const [body, setBody] = useState(unsent);
   return (
     <PageSection title={copy.reply}>
@@ -349,14 +498,23 @@ function UnsentReply({
           onChange={setBody}
           rows={4}
           maxLength={inquiryLimits.body}
-          error={copy.unsent.reason}
+          error={(again ?? copy.unsent).reason}
           areaRef={areaRef}
         />
-        <div className="w-full sm:w-auto sm:self-end">
-          <button type="submit" className={`${primaryButton} px-6`}>
-            {copy.unsent.action}
-          </button>
-        </div>
+        {withdrawal && again ? (
+          <Link
+            href={serviceRoute(withdrawal.path)}
+            className={`${primaryButton} w-full px-6 sm:w-auto sm:self-end`}
+          >
+            {again.action}
+          </Link>
+        ) : onCarryOn ? (
+          <div className="w-full sm:w-auto sm:self-end">
+            <button type="submit" className={`${primaryButton} px-6`}>
+              {copy.unsent.action}
+            </button>
+          </div>
+        ) : null}
       </form>
     </PageSection>
   );

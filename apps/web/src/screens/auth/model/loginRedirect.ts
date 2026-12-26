@@ -11,6 +11,7 @@ export const LOGIN_RETURN_PATH_ROOTS = [
   '/notices',
   '/notifications',
   '/reconsent',
+  '/restricted',
   '/settings',
   '/support',
 ] as const;

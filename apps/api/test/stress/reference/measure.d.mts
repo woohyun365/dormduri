@@ -1,3 +1,5 @@
+import type { MeasuredRealtime, Notifications } from './realtime.mjs';
+
 export interface MeasuredRequest {
   readonly at: number;
   readonly ms: number;
@@ -30,8 +32,35 @@ export interface OperationSummary {
   readonly p99Ms: number;
   readonly outcomes: Readonly<Record<string, number>>;
 }
+/** 회원이 낸 줄. member와 connection은 회원의 번호와 그 회원의 몇 번째 연결인지다. */
+export interface MemberOutput {
+  readonly arrivals: readonly {
+    readonly at: number;
+    readonly ms: number;
+    readonly member: string;
+    readonly connection: string;
+  }[];
+  readonly connections: readonly {
+    readonly at: number;
+    readonly event: string;
+    readonly reason: string;
+    readonly member: string;
+    readonly connection: string;
+  }[];
+}
+export interface Statements {
+  readonly before: readonly unknown[];
+  readonly after: readonly unknown[];
+}
+export interface StatementCost {
+  readonly calls: number;
+  readonly totalMs: number;
+  readonly heldSeconds: number;
+}
 export type Operations = Readonly<Record<string, OperationSummary | undefined>>;
 export interface MeasuredStage {
+  /** 회원이 있는 단계의 값. */
+  readonly realtime?: MeasuredRealtime | null;
   readonly seconds: number;
   readonly operations: Operations;
   readonly events: Readonly<Record<string, Readonly<Record<string, number>> | undefined>>;
@@ -55,7 +84,16 @@ export interface MeasuredStage {
   readonly host: Readonly<Record<string, number | null>>;
 }
 
-export function parseK6Lines(lines: AsyncIterable<string> | Iterable<string>): Promise<K6Output>;
+export function parseK6Lines(
+  lines: AsyncIterable<string> | Iterable<string>,
+): Promise<K6Output & MemberOutput>;
+export function labelsOf(text: string): Readonly<Record<string, string>>;
+export function seriesNames(api: Readonly<Record<string, number | null>>, name: string): string[];
+export function statementCost(
+  before: readonly unknown[],
+  after: readonly unknown[],
+  keep: (entry: { readonly query: string; readonly role?: string }) => boolean,
+): StatementCost;
 export function percentile(values: readonly number[], ratio: number): number | null;
 export function seriesSum(
   api: Readonly<Record<string, number | null>>,
@@ -80,14 +118,18 @@ export function measureStage(input: {
   readonly window: Window;
   readonly k6: K6Output;
   readonly samples: readonly unknown[];
-  readonly statements: { readonly before: readonly unknown[]; readonly after: readonly unknown[] };
+  readonly statements: Statements;
   readonly idleBusyAverage: number | null;
   readonly steps?: number;
+  readonly realtimeSeconds?: number | null;
+  readonly memberLimitsExpected?: boolean;
+  readonly members?: number;
 }): MeasuredStage;
 export function idleBusyAverage(samples: readonly unknown[], window: Window): number | null;
 export function readStage(directory: string): Promise<{
   readonly record: Readonly<Record<string, unknown>>;
-  readonly k6: K6Output;
+  readonly k6: K6Output & MemberOutput;
   readonly samples: readonly unknown[];
-  readonly statements: { readonly before: readonly unknown[]; readonly after: readonly unknown[] };
+  readonly statements: Statements;
+  readonly notifications: Notifications | null;
 }>;

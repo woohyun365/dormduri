@@ -58,7 +58,7 @@ describe('HomeDashboard', () => {
       />,
     );
     expect(screen.getByRole('status')).toHaveTextContent(
-      'passkey를 잃었을 때 쓸 복구 수단이 준비되지 않았습니다. TOTP를 확인하고 복구 code를 발급하세요.',
+      'passkey를 잃었을 때 쓸 복구 수단이 준비되지 않았습니다. TOTP를 확인하고 복구 코드를 발급하세요.',
     );
     expect(screen.getByRole('link', { name: '내 보안 설정' })).toHaveAttribute('href', '/security');
   });
@@ -119,6 +119,61 @@ describe('HomeDashboard', () => {
     expect(screen.getByRole('link', { name: '게시 요청 보기' })).toHaveAttribute(
       'href',
       '/legal/requests?status=PENDING',
+    );
+  });
+
+  it('shows the pending requests to open retained data to their approver, and says when they could not be read', () => {
+    const view = render(
+      <HomeDashboard
+        session={ready}
+        pending={null}
+        legalPending={null}
+        retentionPending={{ count: 1, overflow: false }}
+      />,
+    );
+    expect(todo()).toHaveTextContent('결정을 기다리는 보존 정보 열람 요청 1건');
+    expect(screen.getByRole('link', { name: '열람 요청 보기' })).toHaveAttribute(
+      'href',
+      '/retention/requests?status=PENDING',
+    );
+    view.rerender(
+      <HomeDashboard
+        session={ready}
+        pending={null}
+        legalPending={null}
+        retentionPending="unavailable"
+      />,
+    );
+    expect(within(todo()).getByRole('status')).toHaveTextContent(
+      '대기 보존 정보 열람 요청을 지금 읽지 못했습니다.',
+    );
+  });
+
+  it('keeps the requests about holds apart from the ones to open data', () => {
+    const view = render(
+      <HomeDashboard
+        session={ready}
+        pending={null}
+        legalPending={null}
+        holdPending={{ count: 2, overflow: false }}
+      />,
+    );
+    expect(todo()).toHaveTextContent('결정을 기다리는 보존 요청 2건');
+    expect(todo()).not.toHaveTextContent('보존 정보 열람 요청');
+    expect(screen.getByRole('link', { name: '보존 요청 보기' })).toHaveAttribute(
+      'href',
+      '/retention/holds?view=pending',
+    );
+    view.rerender(
+      <HomeDashboard
+        session={ready}
+        pending={null}
+        legalPending={null}
+        holdPending="unavailable"
+      />,
+    );
+    expect(within(todo()).getByRole('status')).toHaveTextContent(
+      '대기 보존 요청을 지금 읽지 못했습니다.',
     );
   });
 

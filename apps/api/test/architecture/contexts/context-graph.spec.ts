@@ -8,15 +8,20 @@ import {
   type ContextManifest,
   type ImportEdge,
   compareWithBaseline,
+  contextSpecifier,
   judgeContextGraph,
+  judgeFileImports,
   misplacedPublicEntries,
+  misplacedSpecifiers,
   packageImports,
   readBaseline,
   readContextGraph,
   readImports,
   readManifest,
+  readSpecifiers,
   shrinkBaseline,
   staleManifestEntries,
+  unnameableFiles,
 } from './context-graph.support.js';
 
 const apiRoot = process.cwd();
@@ -85,12 +90,71 @@ describe('context graph of apps/api', { timeout: GRAPH_TIMEOUT_MS }, () => {
     ).toEqual([]);
   });
 
+  it('writes imports between contexts as # specifiers and imports inside one context as relative paths', () => {
+    const misplaced = graph.files.flatMap((file) =>
+      misplacedSpecifiers(apiRoot, manifest, file, readFileSync(join(apiRoot, file), 'utf8')).map(
+        ({ specifier, expected }) => `${file}: ${specifier} -> ${expected}`,
+      ),
+    );
+
+    expect(
+      misplaced,
+      report(
+        '적는 방법이 다른 import입니다.',
+        'pnpm --dir apps/api context:specifiers가 고쳐 씁니다.',
+        misplaced,
+      ),
+    ).toEqual([]);
+  });
+
+  it('shows a finding on the import itself, for the lint rule', () => {
+    const text = [
+      "import type { PrismaService } from '../../../platform/database/prisma.service.js';",
+      "import type { ChatModule } from '#matching/chat/chat.module.js';",
+      "import type { Missing } from '#platform/database/no-such-file.js';",
+      "import type { AuthModule } from '../auth.module.js';",
+    ].join('\n');
+    const found = judgeFileImports(
+      apiRoot,
+      manifest,
+      { upward: [], nonPublic: [] },
+      'src/user/auth/sessions/example.ts',
+      text,
+    ).map(({ start, message }) => [text.slice(0, start).split('\n').length, message]);
+
+    expect(found).toEqual([
+      [1, "'#platform/database/prisma.service.js'로 적습니다."],
+      [2, 'upward: user/auth/sessions/example.ts -> matching/chat/chat.module.ts'],
+      [3, '파일로 풀리지 않습니다: #platform/database/no-such-file.js'],
+    ]);
+  });
+
   it('declares the package imports the manifest stands for', () => {
     const packageJson = JSON.parse(readFileSync(join(apiRoot, 'package.json'), 'utf8')) as {
       imports?: Record<string, unknown>;
     };
 
-    expect(packageJson.imports).toEqual(packageImports(manifest));
+    expect(
+      packageJson.imports,
+      report(
+        'package.json의 imports가 manifest와 다릅니다.',
+        'pnpm --dir apps/api context:specifiers가 고쳐 씁니다.',
+        [],
+      ),
+    ).toEqual(packageImports(manifest));
+  });
+
+  it('gives every file a # specifier of its own', () => {
+    const unnameable = unnameableFiles(manifest, graph.files);
+
+    expect(
+      unnameable,
+      report(
+        '다른 module의 # 이름과 겹쳐 import로 가리킬 수 없는 파일입니다.',
+        'context와 이름이 같은 module 아래 폴더에는 그 context의 다른 module 이름을 쓰지 않습니다.',
+        unnameable,
+      ),
+    ).toEqual([]);
   });
 
   it('names only paths that exist in the manifest', () => {
@@ -334,6 +398,92 @@ describe('context graph judgement', () => {
     ]);
   });
 
+  it('reads the module argument of a mock as a specifier but not as an import', () => {
+    const text =
+      "vi.mock('./mocked.js', () => ({}));\nawait vi.importActual<object>('./actual.js');";
+
+    expect(readImports('sample.spec.ts', text)).toEqual([]);
+    expect(
+      readSpecifiers('sample.spec.ts', text).map(({ start, end }) => text.slice(start, end)),
+    ).toEqual(["'./mocked.js'", "'./actual.js'"]);
+  });
+
+  it('reads a path kept in a variable as a specifier text, once and in text order', () => {
+    const text = [
+      "const path = '../src/owner/b.js';",
+      'const lazy = import(path);',
+      "await vi.importActual<typeof import('./type.js')>('./actual.js');",
+      "const other = ['../data.json', '#fff', './folder/', '@scope/package/file.js'];",
+    ].join('\n');
+
+    expect(readImports('sample.ts', text)).toEqual([{ specifier: './type.js', names: [] }]);
+    expect(
+      readSpecifiers('sample.ts', text).map(({ specifier, kind }) => [specifier, kind]),
+    ).toEqual([
+      ['../src/owner/b.js', 'text'],
+      ['./type.js', 'import'],
+      ['./actual.js', 'mock'],
+    ]);
+  });
+
+  it('writes a path kept in a variable like an import, and leaves one that names no file', () => {
+    const text = [
+      "const path = '../../../../src/matching/chat/chat.module.js';",
+      "const sample = './no-such-file.js';",
+    ].join('\n');
+
+    expect(
+      misplacedSpecifiers(
+        apiRoot,
+        readManifest(apiRoot),
+        'test/integration/matching/chat/a.ts',
+        text,
+      ).map(({ expected }) => expected),
+    ).toEqual(['#matching/chat/chat.module.js']);
+  });
+
+  it('reports a file whose specifier names another module', () => {
+    const shell = { name: 'shell', modules: { shell: 'shell', config: 'config' }, public: [] };
+    const files = ['src/shell/config/a.ts', 'src/shell/http/a.ts', 'src/config/a.ts'];
+
+    expect(unnameableFiles({ ...manifest, contexts: [shell] }, files)).toEqual([
+      'src/shell/config/a.ts',
+    ]);
+  });
+
+  it.each([
+    ['another context', 'src/feature/a.ts', 'src/owner/b.ts', '#middle/owner/b.js'],
+    [
+      'a module kept in another directory',
+      'src/feature/a.ts',
+      'src/middle/reader/deep/b.ts',
+      '#middle/reader/deep/b.js',
+    ],
+    ['a module named after its context', 'src/feature/a.ts', 'src/old-shell/b.ts', '#shell/b.js'],
+    ['a context from the app layer', 'src/app.module.ts', 'src/feature/b.ts', '#top/feature/b.js'],
+    [
+      'a context from a test',
+      'test/integration/a.spec.ts',
+      'src/feature/b.ts',
+      '#top/feature/b.js',
+    ],
+    [
+      'test support from a test',
+      'test/integration/a.spec.ts',
+      'test/support/b.ts',
+      '#api-test/support/b.js',
+    ],
+    ['the same context', 'src/owner/a.ts', 'src/middle/reader/b.ts', undefined],
+    ['the app layer', 'src/feature/a.ts', 'src/app.module.ts', undefined],
+    ['test support from test support', 'test/support/a.ts', 'test/support/b.ts', undefined],
+  ])('writes an import of %s', (_, source, target, expected) => {
+    const shell = { name: 'shell', modules: { shell: 'old-shell' }, public: [] };
+
+    expect(
+      contextSpecifier({ ...manifest, contexts: [...manifest.contexts, shell] }, source, target),
+    ).toBe(expected);
+  });
+
   it('reports manifest entries that name no file, and restricted names nobody imports', () => {
     const files = [
       'src/main.ts',
@@ -357,6 +507,31 @@ describe('context graph judgement', () => {
       staleManifestEntries(manifest, { files: without('src/owner/internal/store.ts'), edges }),
     ).toEqual(['owner/internal/**']);
     expect(staleManifestEntries(manifest, { files, edges: [] })).toEqual(['name: secret*']);
+  });
+
+  it('reports a restriction that names a context the manifest does not have', () => {
+    const renamed: ContextManifest = {
+      ...manifest,
+      restrictions: [
+        { id: 'from', fromContext: 'centre', to: ['owner/**'], message: 'gone' },
+        { id: 'to', from: ['owner/**'], toContext: 'summit', message: 'gone' },
+        { id: 'kept', fromContext: 'middle', toContext: 'top', message: 'kept' },
+      ],
+    };
+    const files = [
+      'src/main.ts',
+      'src/app.module.ts',
+      'src/kernel/composition/registry.ts',
+      'src/kernel/open/clock.ts',
+      'src/owner/owner.ts',
+      'src/middle/reader/index.ts',
+      'src/feature/feature.ts',
+    ];
+
+    expect(staleManifestEntries(renamed, { files, edges: [] })).toEqual([
+      'from: context centre',
+      'to: context summit',
+    ]);
   });
 
   it('reports a restriction marked absent once its target is there', () => {
@@ -389,6 +564,47 @@ describe('context graph judgement', () => {
     ).toEqual(['name: secret* (absent)', 'closed: owner/gone/** (absent)']);
   });
 
+  describe.each([
+    ['listed after it', { shell: 'shell', probe: 'shell/probe' }],
+    ['listed before it', { probe: 'shell/probe', shell: 'shell' }],
+  ])('with a module inside the directory of another one, %s', (_, modules) => {
+    const nested: ContextManifest = {
+      ...manifest,
+      contexts: [
+        { name: 'shell', modules, public: ['shell/**', 'probe/index.ts'] },
+        manifest.contexts[2]!,
+      ],
+      restrictions: [
+        { id: 'order', from: ['shell/**'], to: ['probe/**'], message: 'shell stays below probe.' },
+      ],
+    };
+
+    it('gives a file to the deepest module, and a glob only the files of its own module', () => {
+      const { nonPublic, restricted } = judgeContextGraph(nested, {
+        files: [],
+        edges: [
+          edge('feature/feature.ts', 'shell/http/a.ts'),
+          edge('feature/feature.ts', 'shell/probe/index.ts'),
+          edge('feature/feature.ts', 'shell/probe/store.ts'),
+          edge('shell/http/a.ts', 'shell/probe/store.ts'),
+          edge('shell/probe/index.ts', 'shell/probe/store.ts'),
+          edge('shell/probe/index.ts', 'shell/http/a.ts'),
+        ],
+      });
+
+      expect(nonPublic).toEqual(['feature/feature.ts -> shell/probe/store.ts']);
+      expect(restricted).toEqual([
+        'shell/http/a.ts -> shell/probe/store.ts (order: shell stays below probe.)',
+      ]);
+    });
+
+    it('needs one package import for the whole context', () => {
+      const keys = Object.keys(packageImports({ ...nested, specifierRule: true })!);
+
+      expect(keys).toEqual(['#shell/*.js', '#top/feature/*.js', '#api-test/*.js']);
+    });
+  });
+
   it('builds one package import per module once the specifier rule is on', () => {
     expect(packageImports(manifest)).toBeUndefined();
     expect(packageImports({ ...manifest, specifierRule: true })).toMatchObject({
@@ -396,6 +612,7 @@ describe('context graph judgement', () => {
         'dormduri-source': './src/middle/reader/*.ts',
         default: './dist/middle/reader/*.js',
       },
+      '#api-test/*.js': { 'dormduri-source': './test/*.ts' },
     });
   });
 

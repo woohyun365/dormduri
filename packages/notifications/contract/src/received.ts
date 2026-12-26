@@ -48,9 +48,44 @@ const knownNotificationSchema = z.discriminatedUnion('kind', [
     notificationPayloadSchemaByKind.SUPPORT_TICKET_RESOLVED,
   ),
   receivedKnownNotificationSchema(
+    'SUPPORT_APPEAL_RESOLVED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.SUPPORT_APPEAL_RESOLVED,
+    notificationPayloadSchemaByKind.SUPPORT_APPEAL_RESOLVED,
+  ),
+  receivedKnownNotificationSchema(
     'REPORT_RECEIVED',
     NOTIFICATION_TARGET_TYPE_BY_KIND.REPORT_RECEIVED,
     notificationPayloadSchemaByKind.REPORT_RECEIVED,
+  ),
+  receivedKnownNotificationSchema(
+    'REPORT_RESOLVED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.REPORT_RESOLVED,
+    notificationPayloadSchemaByKind.REPORT_RESOLVED,
+  ),
+  receivedKnownNotificationSchema(
+    'ENFORCEMENT_APPLIED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.ENFORCEMENT_APPLIED,
+    notificationPayloadSchemaByKind.ENFORCEMENT_APPLIED,
+  ),
+  receivedKnownNotificationSchema(
+    'ENFORCEMENT_LIFTED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.ENFORCEMENT_LIFTED,
+    notificationPayloadSchemaByKind.ENFORCEMENT_LIFTED,
+  ),
+  receivedKnownNotificationSchema(
+    'NICKNAME_ENFORCED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.NICKNAME_ENFORCED,
+    notificationPayloadSchemaByKind.NICKNAME_ENFORCED,
+  ),
+  receivedKnownNotificationSchema(
+    'NICKNAME_RESTORED',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.NICKNAME_RESTORED,
+    notificationPayloadSchemaByKind.NICKNAME_RESTORED,
+  ),
+  receivedKnownNotificationSchema(
+    'PROFILE_FEEDBACK',
+    NOTIFICATION_TARGET_TYPE_BY_KIND.PROFILE_FEEDBACK,
+    notificationPayloadSchemaByKind.PROFILE_FEEDBACK,
   ),
   receivedKnownNotificationSchema(
     'CHAT_THREAD_CREATED',

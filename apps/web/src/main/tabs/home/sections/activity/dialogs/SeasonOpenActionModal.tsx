@@ -138,7 +138,7 @@ function getSeasonOpenModalContent(
 ): {
   eyebrow: string;
   title: string;
-  description: string;
+  description?: string;
   summary: string;
   icon: React.ElementType;
   rows: Array<{ label: string; value: string }>;
@@ -155,8 +155,7 @@ function getSeasonOpenModalContent(
         title: '시즌 프로필 구성을 확인해요',
         description:
           '시즌 참여 전에 필요한 생활패턴, 룸메 조건, 기숙사 설정 상태를 한 번에 확인해요.',
-        summary:
-          '기숙사 설정은 프로필 탭에서 관리해요.\n홈에서는 현재 구성 상태를 확인하는 역할만 해요.',
+        summary: '기숙사는 프로필에서 설정할 수 있어요.',
         icon: ListChecks,
         rows,
         notes: [
@@ -182,8 +181,6 @@ function getSeasonOpenModalContent(
       return {
         eyebrow: '철회 안내',
         title: '시즌 참여 철회 정책',
-        description:
-          '철회는 현재 시즌 참여 상태와 대화/요청 흐름에 영향을 주므로 정책을 먼저 확인해주세요.',
         summary: '철회하면 이번 시즌 참여자 풀에서 빠지고 같은 시즌 재참여가 제한돼요.',
         icon: XCircle,
         rows: [
@@ -191,10 +188,7 @@ function getSeasonOpenModalContent(
           { label: '철회 가능 시점', value: '시즌 오픈·매칭 기간' },
           { label: '재참여', value: '같은 시즌 재참여 불가' },
         ],
-        notes: [
-          '철회 시 진행 중인 요청과 비매칭 대화는 철회 상태로 정리돼요.',
-          '이미 확정된 매칭이 있으면 사용자가 직접 철회할 수 없고 별도 안내가 필요해요.',
-        ],
+        notes: ['진행 중인 요청과 대화가 끝나요.', '매칭이 확정됐으면 철회할 수 없어요.'],
         showProfileAction: false,
         destructiveActionLabel: '시즌 참여 철회하기',
       };
@@ -211,7 +205,7 @@ function getSeasonOpenModalContent(
           { label: '캠퍼스', value: viewModel.viewerIdentity.campusName },
           { label: '기숙사', value: resolveDormitoryLabel(viewModel) },
         ],
-        notes: ['등록 완료 후에는 시즌 프로필과 기숙사 설정을 홈에서 직접 수정하지 않아요.'],
+        notes: ['등록한 뒤에는 바꿀 수 없어요.'],
         showProfileAction: false,
       };
   }

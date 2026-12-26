@@ -16,6 +16,7 @@ import { resolveArtifactPath } from '../../../../scripts/artifacts/paths.mjs';
 import { loadImageInventory, resolveImageReference } from '../artifacts/image-inventory.mjs';
 import { runBackofficeIngressSmoke } from '../../../backoffice-host/scripts/ingress-smoke.mjs';
 import { runAllBackofficeDocumentChecks } from '../../../backoffice-host/scripts/ssm-document-runtime.mjs';
+import { runApiRolloutSmoke } from '../../../user-host/scripts/api-rollout-smoke.mjs';
 import { runGatewaySmoke } from '../../../user-host/scripts/gateway-smoke.mjs';
 import { renderMarkdownTable, runIngressSmoke } from '../../../user-host/scripts/ingress-smoke.mjs';
 import { runAllDocumentChecks } from '../../../user-host/scripts/ssm-document-runtime.mjs';
@@ -40,6 +41,7 @@ try {
   validateNginx();
   await validateUserHostIngress();
   validateUserHostDocument();
+  await validateUserHostApiRollout();
   validateUserHostGateway();
   validateBackofficeHost();
   validatePrometheus();
@@ -137,6 +139,20 @@ function validateUserHostDocument() {
     fail('user-host-document runtime validation failed');
   }
   for (const { name } of results) checks.push({ name, image });
+}
+
+// User host API 무중단 전환: 실제 compose·ingress image로 배포 두 번과 전환 실패 한 번 동안 실패한 요청이 없는지 본다.
+async function validateUserHostApiRollout() {
+  const { switches, failure, problems } = await runApiRolloutSmoke({ repoRoot });
+  if (problems.length) {
+    console.error(problems.join('\n'));
+    fail('user-host api rollout runtime validation failed');
+  }
+  checks.push({
+    name: 'user-host-api-rollout',
+    image: requiredImage('web-build-node'),
+    requests: switches.traffic.sent + failure.traffic.sent,
+  });
 }
 
 // User host 관측 수신 gateway(backoffice-foundation D-BF15): 백오피스 host 주소·token 경계, 관측 network 전용 API scrape 대행.

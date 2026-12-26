@@ -13,7 +13,9 @@ import {
   clearAuthCookie,
   getAuthRenewalTokenCookie,
   getAuthTokenCookie,
+  hasRestrictedMark,
   setAuthTransportCookies,
+  setRestrictedMark,
 } from './auth-cookies';
 import { forwardAuthRequest, getForwardHeaders, type AuthForwardResult } from './auth-forward';
 import { buildJsonResponse } from './auth-response';
@@ -38,7 +40,8 @@ function buildSessionResolutionResponse(
   );
 }
 
-// The browser result carries the session response's reconsent mark only while the member owes reconsent.
+// The browser result carries the session response's reconsent mark only while the member owes reconsent, and its
+// restriction only while the account is suspended or banned.
 function toAuthenticatedResolution(
   session: Extract<ApiSessionResponse, { authenticated: true }>,
 ): BrowserSessionResolution {
@@ -46,7 +49,25 @@ function toAuthenticatedResolution(
     status: 'authenticated',
     user: session.user,
     ...(session.reconsentRequired === true ? { reconsentRequired: true as const } : {}),
+    ...(session.restriction ? { restriction: session.restriction } : {}),
   };
+}
+
+// `renewed` is the login a renewal answered about. Without one nothing here says how long the login lasts: a mark already
+// there keeps its end, and a new one ends with the browser.
+function buildAuthenticatedResponse(
+  request: NextRequest,
+  session: Extract<ApiSessionResponse, { authenticated: true }>,
+  renewed?: { rememberMe: boolean },
+): NextResponse {
+  const response = buildSessionResolutionResponse(toAuthenticatedResolution(session));
+  const marked = hasRestrictedMark(request);
+  if (!session.restriction) {
+    if (marked) setRestrictedMark(response, null);
+  } else if (renewed || !marked) {
+    setRestrictedMark(response, renewed ?? { rememberMe: false });
+  }
+  return response;
 }
 
 function buildUnavailableResponse(result?: AuthForwardResult): NextResponse {
@@ -138,8 +159,12 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
   const accessToken = getAuthTokenCookie(request);
   const renewalToken = getAuthRenewalTokenCookie(request);
 
+  // There is no login cookie to clear, so the answer clears none and undoes no login made elsewhere. A mark left by a
+  // login that ran out goes.
   if (!accessToken && !renewalToken) {
-    return buildUnauthenticatedResponse();
+    const response = buildUnauthenticatedResponse(false);
+    if (hasRestrictedMark(request)) setRestrictedMark(response, null);
+    return response;
   }
 
   if (accessToken) {
@@ -148,7 +173,7 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
       return buildUnavailableResponse(accessResolution.result);
     }
     if (accessResolution.session.authenticated) {
-      return buildSessionResolutionResponse(toAuthenticatedResolution(accessResolution.session));
+      return buildAuthenticatedResponse(request, accessResolution.session);
     }
     if (AUTHORITATIVE_SESSION_REASONS.has(accessResolution.session.reason)) {
       return buildUnauthenticatedResponse();
@@ -193,9 +218,9 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
     return buildUnauthenticatedResponse();
   }
 
-  const response = buildSessionResolutionResponse(
-    toAuthenticatedResolution(renewedAccessResolution.session),
-  );
+  const response = buildAuthenticatedResponse(request, renewedAccessResolution.session, {
+    rememberMe: renewal.rememberMe,
+  });
   setRenewedCookies(response, {
     accessToken: renewal.accessToken,
     renewalToken: renewal.renewalToken,

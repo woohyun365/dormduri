@@ -10,24 +10,36 @@ import { activityCopy } from '../model/activityCopy';
 import { loginThenPath } from '../model/servicePaths';
 import { ActivityBarLinks } from './ActivityBarLinks';
 import { ActivityMenu, type MenuPage } from './ActivityMenu';
+import { LogoutProgress, restrictedFrame, type RestrictedBar } from './RestrictedPage';
 import { serviceRoute } from './serviceRoute';
 
-/** Who opens the page: a member with their unread count, or someone not logged in coming back here after a login. */
+/**
+ * Who opens the page: a member with their unread count (and the restricted bar while the account is suspended or banned),
+ * or someone not logged in coming back here after a login.
+ */
 export type ActivityViewer =
-  | { readonly signedIn: true; readonly unreadCount: number }
+  | {
+      readonly signedIn: true;
+      readonly unreadCount: number;
+      readonly restricted?: RestrictedBar;
+    }
   | { readonly signedIn: false; readonly returnTo: string };
 
 // A page of the activity area. A member gets frame A (Owner OUX-Q10): the bar's notification and help center icons,
-// the activity menu from lg and the way back below it. Someone not logged in (the notices, the help center home,
+// the activity menu from lg and the way back. Someone not logged in (the notices, the help center home,
 // Owner OUX-Q13) gets one column and a login link in the bar that asks to come back to this page. The login follows
 // that only for a page whose root is in LOGIN_RETURN_PATH_ROOTS (screens/auth) and goes to the arrival screen
-// otherwise, so the PR that opens such a page without a login adds its root there. The bands are functions, so the
+// otherwise, so the PR that opens such a page without a login adds its root there. A suspended or banned member gets
+// the restricted page's frame, whose way back is the restriction (AU-R164): no menu, no list beside it and no action
+// over it. The bands are functions, so the
 // screen that gives one is a client component as well.
 export function ActivityPage({
   current,
   viewer,
   back = true,
   title,
+  titleSize,
+  reading,
   description,
   headerAction,
   homeHref,
@@ -41,6 +53,10 @@ export function ActivityPage({
   viewer: ActivityViewer;
   back?: PageBack;
   title: string;
+  /** `record` for a title someone wrote (ServicePage). */
+  titleSize?: 'page' | 'record';
+  /** The title is still being read (ServicePage). */
+  reading?: boolean;
   description?: ReactNode;
   headerAction?: ReactNode;
   homeHref: Route;
@@ -51,49 +67,45 @@ export function ActivityPage({
   palette?: AuthPalette;
   children: ReactNode;
 }) {
-  if (!viewer.signedIn) {
-    return (
-      <ServicePage
-        layout="single"
-        palette={palette}
-        back={typeof back === 'object' ? back : false}
-        barActions={
+  const restricted = viewer.signedIn ? viewer.restricted : undefined;
+  const everyones = { homeHref, aboveBar, headerAction, listPane };
+  // One element for every viewer, so what is written on the page stays when the session check changes who opened it.
+  const frame = !viewer.signedIn
+    ? ({
+        ...everyones,
+        layout: 'single',
+        back: typeof back === 'object' ? back : false,
+        barActions: (
           <Link href={serviceRoute(loginThenPath(viewer.returnTo))} className={quietButton}>
             {activityCopy.login}
           </Link>
-        }
-        homeHref={homeHref}
-        aboveBar={aboveBar}
-        topNotice={topNotice}
-        title={title}
-        description={description}
-        headerAction={headerAction}
-        listPane={listPane}
-      >
-        {children}
-      </ServicePage>
-    );
-  }
+        ),
+      } as const)
+    : restricted
+      ? restrictedFrame(restricted)
+      : ({
+          ...everyones,
+          layout: 'menu',
+          back,
+          menu: <ActivityMenu current={current} unreadCount={viewer.unreadCount} />,
+          barActions: (
+            <ActivityBarLinks
+              unreadCount={viewer.unreadCount}
+              current={current === 'notifications' || current === 'support' ? current : undefined}
+            />
+          ),
+        } as const);
   return (
     <ServicePage
-      layout="menu"
+      {...frame}
       palette={palette}
-      back={back}
-      menu={<ActivityMenu current={current} unreadCount={viewer.unreadCount} />}
-      barActions={
-        <ActivityBarLinks
-          unreadCount={viewer.unreadCount}
-          current={current === 'notifications' || current === 'support' ? current : undefined}
-        />
-      }
-      homeHref={homeHref}
-      aboveBar={aboveBar}
       topNotice={topNotice}
       title={title}
+      titleSize={titleSize}
+      reading={reading}
       description={description}
-      headerAction={headerAction}
-      listPane={listPane}
     >
+      {restricted ? <LogoutProgress logout={restricted.logout} /> : null}
       {children}
     </ServicePage>
   );

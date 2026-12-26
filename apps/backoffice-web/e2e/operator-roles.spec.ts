@@ -22,6 +22,7 @@ const SUPPORT = [
   'admin:report:read',
   'admin:report:decide',
   'admin:appeal:decide',
+  'admin:sanction:decide',
   'admin:user:read',
   'admin:user:session-end',
   'admin:user:nickname-enforce',
@@ -35,6 +36,8 @@ let api: BackofficeApi | undefined;
 let operators: Record<string, SeededOperator>;
 
 test.beforeAll(async () => {
+  // Three steps in one hook: the database, the API (up to 30 seconds by itself) and the operators.
+  test.setTimeout(120_000);
   database = await createE2eDatabase();
   api = await startBackofficeApi(database, {
     port: PORT,
@@ -67,4 +70,19 @@ test('the seed helper makes the four operators, each holding only its role bundl
   expect(support).toMatchObject({ roles: ['SUPPORT_OPERATOR'], permissions: [...SUPPORT].sort() });
   const none = await sessionOf(operators['operator-no-permission']!);
   expect(none).toMatchObject({ roles: ['AUDITOR'], permissions: ['admin:audit:read'] });
+});
+
+test('the seed retention officer looks up and exports retained data and decides nothing', async () => {
+  const response = await fetch(`http://127.0.0.1:${PORT}/auth/session`, {
+    headers: { Authorization: `Bearer ${operators['operator-retention']!.token}` },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    roles: ['RETENTION_OFFICER'],
+    permissions: [
+      'admin:restricted:retained-vault-export',
+      'admin:restricted:retained-vault-read',
+      'admin:restricted:retention-hold',
+    ],
+  });
 });

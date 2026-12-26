@@ -4,7 +4,8 @@
 # 이 host에는 AWS 권한이 없다. 값은 출력하지 않는다.
 set -euo pipefail
 
-base=/opt/dormduri
+# test만 다른 자리를 준다. sudo는 이 변수를 넘기지 않는다.
+base=${LOAD_TEST_REFERENCE_BASE:-/opt/dormduri}
 root=$base/load-test
 bundle=$root/bundle
 inputs=$root/inputs
@@ -147,7 +148,7 @@ up() {
   say 'ok up'
 }
 
-api_container() { compose ps -q api; }
+api_container() { compose ps -q api | head -n 1; }
 
 # API를 다시 만들고 응답할 때까지 기다린다. 첫 인자는 libuv thread 수이고, 없으면 운영과 같은 원래 설정이다. API의 counter와
 # 로그인 한도 저장소는 process memory라 0에서 다시 시작한다.
@@ -163,6 +164,91 @@ recreate_api() {
 restart_api() {
   quiet api-restart compose restart api
   quiet api-restart compose up -d --no-deps --no-recreate --wait --wait-timeout 150 api
+}
+
+# API를 하나 더 띄워 바꾸는 명령(api-*). 보낼 곳 바꾸기·확인·작업 넘기기·지우기는 운영 배포의 함수(prepare-reference.sh가 놓은
+# rollout.sh)를 그대로 부른다. 명령마다 따로 불리므로 어느 API가 옛것인지는 그때마다 만든 때로 다시 가른다.
+load_rollout() {
+  # shellcheck disable=SC2034
+  project=dormduri-web
+  # shellcheck disable=SC1091
+  . "$bundle/rollout.sh"
+  ingress=$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=ingress)
+  [ -n "$ingress" ] || fail ingress
+}
+route_to() {
+  route_api "$1" || fail api-route
+  # 보낼 곳을 읽지 않는 ingress면 위 함수가 아무것도 바꾸지 않고 끝난다.
+  [ "$(docker exec "$ingress" curl -s -m 1 http://127.0.0.1:8082/__ingress/api-upstream 2>>"$log")" = "api-upstream=$1" ] ||
+    fail api-route
+}
+# 떠 있는 API를 만든 차례로 낸다(id 이름). Docker는 만든 때의 끝자리 0을 빼므로 나노초 아홉 자리로 채워 견준다.
+running_apis() {
+  read_api_containers || return 1
+  printf '%s\n' "$api_list" | awk '$3 == "running" { print $1, $2 }' | while read -r id name; do
+    printf '%s %s %s\n' "$(docker inspect -f '{{.Created}}' "$id")" "$id" "$name"
+  done | awk '{ split($1, made, /[.Z]/); print made[1] "." substr(made[2] "000000000", 1, 9), $2, $3 }' | sort | cut -d ' ' -f 2-
+}
+# 먼저 만든 쪽이 옛 API다. 둘이 아니면 멈춘다.
+read_pair() {
+  local found
+  found=$(running_apis) || fail api-containers
+  [ "$(printf '%s\n' "$found" | grep -c .)" = 2 ] || fail api-pair
+  read -r old_id old_name <<<"$(printf '%s\n' "$found" | head -n 1)"
+  read -r new_id new_name <<<"$(printf '%s\n' "$found" | tail -n 1)"
+}
+api_beside() {
+  load_rollout
+  local found
+  found=$(running_apis) || fail api-containers
+  [ "$(printf '%s\n' "$found" | grep -c .)" = 1 ] || fail api-alone
+  route_to "${found#* }"
+  quiet api-beside compose up -d --no-deps --no-recreate --scale api=2 --wait --wait-timeout 180 api
+  read_pair
+}
+# 어디서 멈췄든 처음의 모양(API 하나, 기본 보낼 곳)으로 되돌린다. 둘이면 나중에 만든 쪽을 지우고, 남은 것은 다시 만든다.
+api_single() {
+  load_rollout
+  local found
+  route_to api
+  found=$(running_apis) || fail api-containers
+  if [ "$(printf '%s\n' "$found" | grep -c .)" -gt 1 ]; then
+    read_pair
+    remove_api "$new_id" || fail api-remove
+  fi
+  quiet api-single compose up -d --no-deps --force-recreate --scale api=1 --wait --wait-timeout 180 api
+}
+with_pair() {
+  load_rollout
+  read_pair
+  "$@" || fail "$1"
+}
+
+notifications=dormduri-load-notifications
+# 인자: 계정을 만든 번호, 회원마다의 간격(초), 길이(초), 계정 번호(쉼표). 받는 회원을 찾아 하나를 써 본 뒤에 끝난다.
+# migration URL 파일의 소유자는 API image의 사용자(secret_bundle.py의 runtimeUid)라 image의 사용자 그대로 돈다.
+start_notifications() {
+  local run_id
+  run_id=$(sed -n 's/^LOAD_TEST_RUN_ID=//p' "$root/compose.env")
+  docker rm -f "$notifications" >>"$log" 2>&1 || true
+  docker run -d --name "$notifications" --network dormduri-api-transit --memory 256m --entrypoint node -w /app \
+    -v "$base/secrets/migrate/MIGRATION_DATABASE_URL:/run/database-url:ro" \
+    -v "$root/seed-notifications.mjs:/app/seed-notifications.mjs:ro" \
+    dormduri-load-test/api:run /app/seed-notifications.mjs "$run_id" "$@" >>"$log" 2>&1 || fail notifications-start
+  for _ in $(seq 60); do
+    case "$(docker logs "$notifications" 2>&1)" in READY*) return 0 ;; esac
+    [ "$(docker inspect -f '{{.State.Running}}' "$notifications")" = true ] || break
+    sleep 1
+  done
+  docker logs "$notifications" >>"$log" 2>&1
+  docker rm -f "$notifications" >>"$log" 2>&1
+  fail notifications-ready
+}
+# 초마다 쓴 수를 JSON 한 줄로 낸다.
+stop_notifications() {
+  docker stop -t 20 "$notifications" >>"$log" 2>&1 || fail notifications-stop
+  docker logs "$notifications" 2>>"$log" | tail -n 1
+  docker rm "$notifications" >>"$log" 2>&1
 }
 
 case "${1:-}" in
@@ -191,6 +277,25 @@ case "${1:-}" in
   recreate-api) recreate_api ;;
   recreate-api-threadpool-8) recreate_api 8 ;;
   restart-api) restart_api ;;
+  api-beside) api_beside ;;
+  api-check) with_pair direct_smoke ;;
+  api-hand-over) with_pair hand_over_jobs ;;
+  api-switch)
+    load_rollout
+    read_pair
+    route_to "$new_name"
+    ;;
+  api-stop-old)
+    load_rollout
+    read_pair
+    remove_api "$old_id" || fail api-remove
+    ;;
+  api-single) api_single ;;
+  start-notifications) start_notifications "${@:2}" ;;
+  stop-notifications) stop_notifications ;;
+  available-memory) awk '/^MemAvailable:/ { print $2 }' /proc/meminfo ;;
+  # 한 줄을 읽을 때마다 이 host의 시각(초)을 낸다. 부하 host와의 시계 차이를 잰다.
+  clock) while read -r _; do date +%s.%3N; done ;;
   # API와 같은 container에서 같은 설정으로 뜬 Node의 heap 한도(byte)
   heap-limit) docker exec "$(api_container)" node -p 'v8.getHeapStatistics().heap_size_limit' ;;
   # 5초마다 host·container·API 값을 한 묶음씩 낸다. 읽는 쪽(samples.mjs)이 끊으면 끝난다.
@@ -198,7 +303,7 @@ case "${1:-}" in
     exec bash "$root/reference-sample.sh" "$base/secrets/api/releases/load-test/METRICS_BEARER_TOKEN"
     ;;
   *)
-    echo 'usage: reference-host.sh setup|up|production-config|containers|images|counter|authorized-keys|mail-config|real-ses|recreate-api|recreate-api-threadpool-8|restart-api|heap-limit|sample' >&2
+    echo 'usage: reference-host.sh setup|up|production-config|containers|images|counter|authorized-keys|mail-config|real-ses|recreate-api|recreate-api-threadpool-8|restart-api|api-beside|api-check|api-hand-over|api-switch|api-stop-old|api-single|start-notifications|stop-notifications|available-memory|clock|heap-limit|sample' >&2
     exit 64
     ;;
 esac

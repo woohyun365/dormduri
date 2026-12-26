@@ -30,6 +30,7 @@ export default async function SupportTicketPage({
       key={detail.data.ticket.id}
       detail={detail.data}
       canReply={hasPermission(session, 'admin:support:reply')}
+      canDecideAppeal={hasPermission(session, 'admin:appeal:decide')}
       operatorName={session.account.displayName}
     />
   );

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { activeAppealOperator, measureAppealTicket } from '../../../ui/__stories__/appeal-fixtures';
 import { answerBff, bffFailure } from '../../../ui/__stories__/bff-stub';
 import { consoleFrame } from '../../../ui/__stories__/frames';
 import {
@@ -28,7 +29,7 @@ const meta = {
   title: 'Support/Ticket',
   component: TicketScreen,
   decorators: [consoleFrame],
-  args: { detail: ticketOpen, canReply: true, operatorName: '문의 담당' },
+  args: { detail: ticketOpen, canReply: true, canDecideAppeal: true, operatorName: '문의 담당' },
   parameters: {
     nextjs: { navigation: { pathname: `/support/${ticketOpen.ticket.id}` } },
     consoleSession: activeSupportOperator,
@@ -55,6 +56,12 @@ export const Open: Story = {};
 /** An appeal with its kind and target, in its second round. */
 export const Appeal: Story = { args: { detail: ticketAppeal } };
 
+/** An appeal against a measure: a question to the member goes out here, the decision on its own screen. */
+export const MeasureAppeal: Story = {
+  args: { detail: measureAppealTicket },
+  parameters: { consoleSession: activeAppealOperator },
+};
+
 /** A privacy request with its deadline. */
 export const PrivacyRequest: Story = { args: { detail: ticketPrivacy } };
 
@@ -65,7 +72,7 @@ export const Closed: Story = { args: { detail: ticketClosed } };
 /** Without the permission to answer, the inquiry is only read. */
 export const ReadOnly: Story = { args: { canReply: false } };
 
-/** The longest subject, text and operator name, without a space to break at. */
+/** A subject from before the limit became 50, a long text and operator name, without a space to break at. */
 export const LongContent: Story = { args: { detail: ticketLong } };
 
 /** The answer is drawn from the API's response; the inquiry is not read again. */
@@ -90,7 +97,7 @@ export const SendFailed: Story = {
   beforeEach: () => answerBff({ [repliesPath]: bffFailure(503, 'upstream_unavailable') }),
   play: async (context) => {
     await send(context);
-    await context.canvas.findByText(/백오피스 API에 닿지 못했습니다/u);
+    await context.canvas.findByText(/서버에 연결하지 못했습니다/u);
   },
 };
 

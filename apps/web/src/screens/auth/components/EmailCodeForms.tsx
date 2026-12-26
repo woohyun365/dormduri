@@ -21,9 +21,10 @@ export type EmailCodeHandlers = EmailCodeFormHandlers & {
   onReenterEmail: () => void;
 };
 
-// The school-email forms signup and password reset share. First the address; once a code was asked for, the address is
-// a value and the code is the field (Owner 2026-12-09), with the time the code has left under it and the resend
-// button beside it. Only `이메일 다시 입력` in the mail help changes the address then.
+// The address form and the mail help that signup, password reset (a school address) and the email finding (a recovery
+// address) share. First the address; once a code was asked for, the address is a value and the code is the field (Owner
+// 2026-12-09), with the time the code has left under it and the resend button beside it. Only `이메일 다시 입력` in the
+// mail help changes the address then.
 export function EmailRequestForm({
   code,
   email,
@@ -32,6 +33,7 @@ export function EmailRequestForm({
   preparing = false,
   locked = false,
   notice,
+  field = { label: emailCodeCopy.emailLabel, placeholder: emailCodeCopy.emailPlaceholder },
 }: {
   code: EmailCodeState;
   email: string;
@@ -43,6 +45,8 @@ export function EmailRequestForm({
   locked?: boolean;
   /** A notice above the field that the step brings (the proof expired, the address has an account). */
   notice?: ReactNode;
+  /** The field's words when the address is not the school one (the email finding's recovery address). */
+  field?: { label: string; placeholder: string; describedBy?: string };
 }) {
   const emailRef = useRef<HTMLInputElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -62,12 +66,13 @@ export function EmailRequestForm({
     >
       {notice}
       <FormField
-        label={emailCodeCopy.emailLabel}
+        label={field.label}
+        describedBy={field.describedBy}
         type="email"
         name="email"
         inputMode="email"
         autoComplete="email"
-        placeholder={emailCodeCopy.emailPlaceholder}
+        placeholder={field.placeholder}
         value={email}
         onChange={onEmailChange}
         error={code.emailError || undefined}
@@ -86,7 +91,8 @@ export function EmailRequestForm({
 }
 
 // What to do when the mail does not come: the spam folder and the address, another code after the wait, and
-// why an address may get none. It says the last one of any address, as the screen does not know (AU-R39, AU-R64).
+// why an address may get none. It says the last one of any address, as the screen does not know (AU-R39, AU-R64,
+// AU-R160).
 export function DeliveryHelp({
   accountLine,
   onReenterEmail,

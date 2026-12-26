@@ -15,8 +15,10 @@ import {
 import type { MatchingNavOptions } from '@/main/model/navigation';
 
 export default function MatchingRoute() {
+  // The server can stream the tab into the document before React takes the fallback out, so for a moment both stand in
+  // it (#785). The fallback names its heading apart: the tab's id stays the only one that focus and labels look up.
   return (
-    <Suspense fallback={<MatchingTabSkeleton />}>
+    <Suspense fallback={<MatchingTabSkeleton headingId="matching-tab-fallback-heading" />}>
       <MatchingDestination />
     </Suspense>
   );

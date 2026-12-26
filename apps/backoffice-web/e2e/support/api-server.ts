@@ -2,6 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import type { E2eDatabase } from './database';
+import { assertPortFree } from './port';
 
 /**
  * Starts the real backoffice API (its production build) on a disposable database and issues the first
@@ -10,8 +11,7 @@ import type { E2eDatabase } from './database';
  */
 const API_DIR = path.resolve(__dirname, '../../../backoffice-api');
 
-// The purposes `RETENTION_OPEN_KEYS_JSON` must name (packages/retention/data-access `RETENTION_KEY_PURPOSES`). The e2e opens
-// no retained data; production settings need the keys to start.
+// The purposes `RETENTION_OPEN_KEYS_JSON` must name (packages/retention/data-access `RETENTION_KEY_PURPOSES`).
 const OPEN_KEY_PURPOSES = [
   'IDENTITY',
   'CHAT_BODY',
@@ -22,21 +22,64 @@ const OPEN_KEY_PURPOSES = [
   'AUTH_SECURITY_RECORD',
 ];
 
-function throwawayOpenKeys(): string {
-  return JSON.stringify(
-    Object.fromEntries(
-      OPEN_KEY_PURPOSES.map((purpose) => {
-        const { d } = generateKeyPairSync('x25519').privateKey.export({ format: 'jwk' });
-        const privateKeyBase64 = Buffer.from(d!, 'base64url').toString('base64');
-        return [purpose, [{ type: 'x25519', keyVersion: 'e2e', privateKeyBase64 }]];
-      }),
-    ),
-  );
+/** The halves of the API's retention keys that write retained rows for it (support/retained-data.ts). */
+export interface RetentionSealKeys {
+  readonly keyVersion: string;
+  /** Raw X25519 public keys by purpose. */
+  readonly publicKeysBase64: Readonly<Record<string, string>>;
+  readonly identityHmacKeyBase64: string;
+}
+
+/**
+ * The key the user API stores addresses with (`AUTH_PERSISTENCE_HMAC_*`). The backoffice finds the code requests of an
+ * address only when both APIs hold the same secret and version, as in production.
+ */
+export interface AddressHmacKey {
+  readonly secret: string;
+  readonly keyVersion: string;
+}
+
+export function createAddressHmacKey(): AddressHmacKey {
+  return { secret: randomBytes(32).toString('base64'), keyVersion: 'e2e' };
+}
+
+const base64 = (urlSafe: string) => Buffer.from(urlSafe, 'base64url').toString('base64');
+
+/** Throwaway retention keys: the API's private half in its env and the public half for the test rows. */
+function createRetentionKeys(): { env: Record<string, string>; seal: RetentionSealKeys } {
+  const keyVersion = 'e2e';
+  const pairs = OPEN_KEY_PURPOSES.map((purpose) => {
+    const { d, x } = generateKeyPairSync('x25519').privateKey.export({ format: 'jwk' });
+    return { purpose, privateKeyBase64: base64(d!), publicKeyBase64: base64(x!) };
+  });
+  const identityHmacKeyBase64 = randomBytes(32).toString('base64');
+  return {
+    env: {
+      RETENTION_OPEN_KEYS_JSON: JSON.stringify(
+        Object.fromEntries(
+          pairs.map(({ purpose, privateKeyBase64 }) => [
+            purpose,
+            [{ type: 'x25519', keyVersion, privateKeyBase64 }],
+          ]),
+        ),
+      ),
+      RETENTION_IDENTITY_HMAC_KEY_BASE64: identityHmacKeyBase64,
+      RETENTION_IDENTITY_HMAC_KEY_VERSION: keyVersion,
+    },
+    seal: {
+      keyVersion,
+      publicKeysBase64: Object.fromEntries(
+        pairs.map(({ purpose, publicKeyBase64 }) => [purpose, publicKeyBase64]),
+      ),
+      identityHmacKeyBase64,
+    },
+  };
 }
 
 export interface BackofficeApi {
   /** Works once within 15 minutes. */
   readonly bootstrapCode: string;
+  readonly retentionKeys: RetentionSealKeys;
   /** Stops the API by its PID. */
   stop(): Promise<void>;
 }
@@ -59,10 +102,38 @@ async function waitForReady(
   throw new Error('backoffice API did not become ready');
 }
 
+/** The first owner's code from the operations command (OA-R10). It refuses while an active operator account exists. */
+export function issueBootstrapCode(
+  runtimeUrl: string,
+  owner: { email: string; displayName: string },
+): string {
+  const issued = execFileSync(
+    process.execPath,
+    ['dist/cli/bootstrap-owner.js', '--email', owner.email, '--display-name', owner.displayName],
+    {
+      cwd: API_DIR,
+      env: { ...process.env, BACKOFFICE_DATABASE_URL: runtimeUrl },
+      encoding: 'utf8',
+    },
+  );
+  return (JSON.parse(issued.trim().split('\n').at(-1)!) as { code: string }).code;
+}
+
 export async function startBackofficeApi(
   database: E2eDatabase,
-  { port, owner }: { port: number; owner: { email: string; displayName: string } },
+  {
+    port,
+    owner,
+    addressHmacKey = createAddressHmacKey(),
+  }: {
+    port: number;
+    owner: { email: string; displayName: string };
+    /** Given when a user API runs on the same database. */
+    addressHmacKey?: AddressHmacKey;
+  },
 ): Promise<BackofficeApi> {
+  await assertPortFree(port);
+  const retentionKeys = createRetentionKeys();
   const api = spawn(process.execPath, ['dist/main.js'], {
     cwd: API_DIR,
     env: {
@@ -72,9 +143,9 @@ export async function startBackofficeApi(
       BACKOFFICE_DATABASE_URL: database.runtimeUrl,
       BACKOFFICE_RETENTION_DATABASE_URL: database.retentionUrl,
       BACKOFFICE_DISCLOSURE_DATABASE_URL: database.disclosureUrl,
-      RETENTION_OPEN_KEYS_JSON: throwawayOpenKeys(),
-      RETENTION_IDENTITY_HMAC_KEY_BASE64: randomBytes(32).toString('base64'),
-      RETENTION_IDENTITY_HMAC_KEY_VERSION: 'e2e',
+      ...retentionKeys.env,
+      AUTH_PERSISTENCE_HMAC_SECRET: addressHmacKey.secret,
+      AUTH_PERSISTENCE_HMAC_KEY_VERSION: addressHmacKey.keyVersion,
       BACKOFFICE_TOTP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
       BACKOFFICE_METRICS_BEARER_TOKEN: randomBytes(24).toString('base64url'),
       BACKOFFICE_RETENTION_JOB_ENABLED: 'false',
@@ -82,6 +153,10 @@ export async function startBackofficeApi(
     },
     stdio: ['ignore', 'inherit', 'inherit'],
   });
+  // A hook that runs out of time leaves this call unfinished, so no caller holds `stop`: the API ends with this process.
+  const killWithProcess = () => api.kill('SIGTERM');
+  process.once('exit', killWithProcess);
+  api.once('exit', () => process.off('exit', killWithProcess));
   const stop = async () => {
     if (api.exitCode === null) {
       api.kill('SIGTERM');
@@ -90,17 +165,8 @@ export async function startBackofficeApi(
   };
   try {
     await waitForReady(api, port);
-    const issued = execFileSync(
-      process.execPath,
-      ['dist/cli/bootstrap-owner.js', '--email', owner.email, '--display-name', owner.displayName],
-      {
-        cwd: API_DIR,
-        env: { ...process.env, BACKOFFICE_DATABASE_URL: database.runtimeUrl },
-        encoding: 'utf8',
-      },
-    );
-    const { code } = JSON.parse(issued.trim().split('\n').at(-1)!) as { code: string };
-    return { bootstrapCode: code, stop };
+    const bootstrapCode = issueBootstrapCode(database.runtimeUrl, owner);
+    return { bootstrapCode, retentionKeys: retentionKeys.seal, stop };
   } catch (error) {
     await stop();
     throw error;

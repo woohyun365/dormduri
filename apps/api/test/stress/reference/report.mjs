@@ -17,8 +17,11 @@ import {
   judgeInstance,
   judgeWriteLatency,
 } from './judge.mjs';
+import { countsText, ms, orUnknown, percent, table } from './markdown.mjs';
 import { idleBusyAverage, measureStage, readStage } from './measure.mjs';
-import { PUBLIC_READ_STEPS, STAGES } from './stages.js';
+import { realtimeSections } from './realtime-report.mjs';
+import { lightMixReasons, measureRealtime } from './realtime.mjs';
+import { PUBLIC_READ_STEPS, STAGES, paceOf } from './stages.js';
 
 const CRITERIA = {
   cpu: '1a CPU',
@@ -84,14 +87,20 @@ function missingPeriods(aws, { from, to }) {
 
 function judgeStage({ record, measured }, aws, compared) {
   const burst = burstPoints(aws, record);
-  const invalid = invalidReasons({
-    ...measured.validity,
-    completed: record.completed,
-    imagesMatch: record.imagesMatch,
-    rehearsal: record.rehearsal,
-    missingAwsPeriods: missingPeriods(aws, record),
-    burstEmptied: burst.length ? burst.some((value) => value <= 0) : null,
-  });
+  const invalid = [
+    ...invalidReasons({
+      ...measured.validity,
+      completed: record.completed,
+      imagesMatch: record.imagesMatch,
+      rehearsal: record.rehearsal,
+      missingAwsPeriods: missingPeriods(aws, record),
+      burstEmptied: burst.length ? burst.some((value) => value <= 0) : null,
+    }),
+    // API를 바꾸는 단계는 연결이 끊기는 것을 재므로 회원의 연결 수로 가르지 않는다.
+    ...(measured.realtime && !STAGES[record.stage].rollout
+      ? lightMixReasons(measured.realtime)
+      : []),
+  ];
   const { share, ...shareRange } = databaseWaitShare(measured.share);
   const window = { from: record.from, to: record.to };
   const cloud = (metric) => ({ points: pointsOf(aws, 'database', metric) ?? [], ...window });
@@ -130,13 +139,7 @@ const overThreshold = (summary) =>
   refusedRatio(summary) >= 0.01 || summary.p95Ms > 1_500 || summary.p99Ms > 3_000;
 const shown = (summary) =>
   `p95 ${Math.round(summary.p95Ms)} ms, p99 ${Math.round(summary.p99Ms)} ms, 거절 ${(refusedRatio(summary) * 100).toFixed(2)}%`;
-const ms = (value) => `${Math.round(value)} ms`;
 const mib = (value) => `${(value / MIB).toFixed(1)} MiB`;
-
-const outcomesText = (outcomes) =>
-  Object.entries(outcomes)
-    .map(([outcome, count]) => `${outcome} ${count}`)
-    .join(', ');
 
 /** 유효한 단계마다 값을 하나씩 본다. 필요한 값이 하나도 없으면 ask가 null('못 잼')이다. */
 function findings(stages) {
@@ -271,7 +274,7 @@ function addressLimits({ record, measured: { seconds, operations, events, host }
   const only = (name, outcomes, wanted) =>
     outcomes && {
       ask: Object.keys(outcomes).some((outcome) => outcome !== wanted),
-      value: `${name} ${outcomesText(outcomes)}`,
+      value: `${name} ${countsText(outcomes)}`,
     };
   const { loginsLimited: answered, loginsThrottled: counted } = host;
   // 섞음 한 반복은 1분보다 짧지 않고 메일을 기다리면 길어진다. 절반도 돌지 않았으면 정상 부하 위에서 잰 것이 아니다.
@@ -327,10 +330,6 @@ export function buildReport(input, aws) {
   return { stages, criteria, findings: findings(stages) };
 }
 
-const table = (heads, rows) =>
-  [heads, heads.map(() => '---'), ...rows].map((cells) => `| ${cells.join(' | ')} |`).join('\n');
-const percent = (value) => (value === null ? '모름' : `${(value * 100).toFixed(1)}%`);
-const orUnknown = (value, show) => (value === null ? '모름' : show(value));
 const point = (value) => orUnknown(value, (known) => `${known.toFixed(1)}%`);
 
 /** 기준마다 판정에 쓴 값. */
@@ -386,6 +385,7 @@ export function renderReport({ stages, criteria, findings: found }) {
         needsComparison ? '예' : '아니요',
       ]),
     ),
+    ...realtimeSections(stages),
     '## 자원',
     table(
       [
@@ -420,7 +420,7 @@ export function renderReport({ stages, criteria, findings: found }) {
           ms(summary.averageMs),
           ms(summary.p95Ms),
           ms(summary.p99Ms),
-          outcomesText(summary.outcomes),
+          countsText(summary.outcomes),
         ]),
       ),
     ),
@@ -428,15 +428,37 @@ export function renderReport({ stages, criteria, findings: found }) {
     table(
       ['단계', '사건', '결과'],
       stages.flatMap(({ id, measured }) =>
-        Object.entries(measured.events).map(([name, outcomes]) => [
-          id,
-          name,
-          outcomesText(outcomes),
-        ]),
+        Object.entries(measured.events).map(([name, outcomes]) => [id, name, countsText(outcomes)]),
       ),
     ),
     '',
   ].join('\n\n');
+}
+
+/** 단계 하나의 원출력을 판정에 쓰는 값으로. 회원이 있으면 실시간 값도 낸다. */
+export function measureRun({ record, k6, samples, statements, notifications }, idle) {
+  const window = { from: Date.parse(record.from), to: Date.parse(record.to) };
+  const stage = STAGES[record.stage];
+  const realtime = record.members
+    ? measureRealtime({
+        ...{ window, k6, samples, statements, notifications },
+        members: record.members,
+        pace: record.pace ?? paceOf(stage),
+        startedAt: Date.parse(record.startedAt),
+        rollout: record.rollout,
+      })
+    : null;
+  return {
+    ...measureStage({
+      ...{ window, k6, samples, statements },
+      idleBusyAverage: idle,
+      steps: record.stage === 'public-read' ? PUBLIC_READ_STEPS.length : 0,
+      realtimeSeconds: realtime ? realtime.heldSeconds : 0,
+      memberLimitsExpected: stage.profile === 'reconnect',
+      members: record.members ?? 0,
+    }),
+    realtime,
+  };
 }
 
 async function readResults(directory) {
@@ -445,17 +467,14 @@ async function readResults(directory) {
   for (const name of readdirSync(directory).sort()) {
     // 시작하지 않은 단계에는 원출력이 없다.
     if (!existsSync(join(directory, name, 'k6.csv.gz'))) continue;
-    const { record, k6, samples, statements } = await readStage(join(directory, name));
-    const window = { from: Date.parse(record.from), to: Date.parse(record.to) };
-    if (record.stage === 'idle') idle = idleBusyAverage(samples, window);
-    stages.push({
-      record,
-      measured: measureStage({
-        ...{ window, k6, samples, statements },
-        idleBusyAverage: idle,
-        steps: record.stage === 'public-read' ? PUBLIC_READ_STEPS.length : 0,
-      }),
-    });
+    const run = await readStage(join(directory, name));
+    const { record, samples } = run;
+    if (record.stage === 'idle')
+      idle = idleBusyAverage(samples, {
+        from: Date.parse(record.from),
+        to: Date.parse(record.to),
+      });
+    stages.push({ record, measured: measureRun(run, idle) });
   }
   return stages;
 }

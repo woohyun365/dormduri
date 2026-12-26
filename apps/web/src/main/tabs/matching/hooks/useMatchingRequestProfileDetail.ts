@@ -24,8 +24,7 @@ export function useMatchingRequestProfileDetail() {
       pendingMatchRequest: {
         id: request.id,
         direction: request.direction,
-        label:
-          request.direction === 'RECEIVED' ? '매칭 요청을 받은 사용자' : '이미 요청을 보낸 사용자',
+        label: request.direction === 'RECEIVED' ? '매칭 요청을 받은 회원' : '이미 요청을 보낸 회원',
       },
     } satisfies RoommateProfileDetailTarget);
   };

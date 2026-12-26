@@ -1,12 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { API_ENV_VALIDATION_SCHEMA } from '../../../src/config/composition/api-config.registry.js';
-import { retentionEnvKeys } from '../../../src/retention/config/retention.env.js';
+import { API_ENV_VALIDATION_SCHEMA } from '../../../src/app/config/composition/api-config.registry.js';
+import { retentionEnvKeys } from '#compliance/retention/config/retention.env.js';
 import {
   parseRetentionVaultKeyPurpose,
   RETENTION_VAULT_KEY_PURPOSES,
-} from '../../../src/retention/config/retention-keys.js';
+} from '#compliance/retention/config/retention-keys.js';
 
 // Every vault key purpose the keyring serves must have a public key and a key version in the env schema and in every
 // deployment contract, and the identity HMAC key and its version name go with them (data-retention.md DR-R24). The env keyring has

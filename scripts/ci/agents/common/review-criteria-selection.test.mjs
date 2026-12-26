@@ -34,7 +34,7 @@ const FIXTURE_BINDING = [
     '`apps/web/src/auth/server/`(session facade), `apps/web/src/example.ts`',
   ],
   ['repo-structure.be-src', '`apps/api/src/**`'],
-  ['repo-structure.be-auth', '`apps/api/src/auth/**`'],
+  ['repo-structure.be-auth', '`apps/api/src/user/auth/**`'],
   ['repo-structure.review-swe', '`apps/**`, `packages/**`. 제외: `!**/*.md`'],
   ['repo-structure.review-documents', '`**/*.md`, `docs/**`'],
   ['tool.lint', 'ESLint `@repo/eslint-config/next`'],
@@ -161,7 +161,7 @@ test('between layers only the more specific path key selects; a layer keeps all,
   });
   assert.deepEqual(areaIds(helper), ['web-bff-gateway-forwarding', 'web-fe-state-data-cache']);
   // A cross-cutting document neither suppresses nor is suppressed.
-  const auth = selectReviewCriteria({ paths: ['apps/api/src/auth/login.ts'], catalog });
+  const auth = selectReviewCriteria({ paths: ['apps/api/src/user/auth/login.ts'], catalog });
   assert.deepEqual(areaIds(auth), ['web-be-authn-authz', 'web-security-privacy-trust-authz-model']);
   assert.deepEqual(auth.suppressed, []);
   // The registry gives a server session path no bff signal: it is still chosen and the miss recorded.
@@ -187,7 +187,7 @@ test('the area judgment of one path is exported for the area-criteria check', (t
   assert.deepEqual(matchReviewCriteriaPath('apps/web/src/app/api/chat/route.ts', catalog).areas, [
     'bff',
   ]);
-  assert.deepEqual(matchReviewCriteriaPath('apps/api/src/auth/login.ts', catalog).areas, [
+  assert.deepEqual(matchReviewCriteriaPath('apps/api/src/user/auth/login.ts', catalog).areas, [
     'be',
     'security-privacy',
   ]);

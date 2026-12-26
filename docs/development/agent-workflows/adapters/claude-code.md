@@ -53,7 +53,7 @@ spec의 `sessionId`와 `review --session`에 현재 session ID(`${CLAUDE_SESSION
 1. `node scripts/htyc.mjs claude:preflight -- --mode fresh`로 branch·HEAD·working tree와 계획 상태를 확인합니다.
 2. `node scripts/htyc.mjs claude:workflow -- --mode fresh --request '<요청>'`으로 공통 intake 분류와 읽을 문서를 확인합니다.
 3. 위임할 때만 Lead가 역할·profile·선택 근거·범위·acceptance를 정해 `node scripts/htyc.mjs claude:native prepare --spec <JSON file>`로 등록합니다.
-4. 반환된 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`) 그대로 Agent를 호출하는 것이 기본 경로입니다. 짧은 `agentInput`도 출력에 남지만 기본 경로가 아닙니다([registry 4단계](./claude-native-registry.md#일반-interactive-auto-세션)). 정산 전에는 [Parent도 tracked·비ignored 파일을 수정하지 않습니다](./claude-native-registry.md#일반-interactive-auto-세션). Reviewer는 `review` 생성부터 연결 builder 완료까지 리뷰 입력인 ignored 경로도 수정하지 않습니다.
+4. 반환된 전체 `invocation`(`subagent_type`·`description`·`prompt`, 있으면 `model`) 그대로 Agent를 호출하는 것이 기본 경로입니다. 짧은 `agentInput`도 출력에 남지만 기본 경로가 아닙니다([registry 4단계](./claude-native-registry.md#일반-interactive-auto-세션)). 정산 전에는 [Parent도 tracked·비ignored 파일을 수정하지 않습니다](./claude-native-registry.md#일반-interactive-auto-세션). Reviewer는 `review` 생성부터 연결 builder 완료까지 리뷰 입력인 ignored 경로도 수정하지 않습니다.
 5. Background child는 완료 알림(`task-notification completed`)을 받은 **다음** `settle --task <taskId>`로 관측을 정산합니다.
    Foreground 호출은 PostToolUse가 완료를 기록하므로 알림을 기다리지 않습니다. 알림 전 정산은
    거부되므로 알림을 받기 전에는 같은 turn에서 정산을 반복 시도하지 않습니다. 이어서 `settle --judgment`로 판정합니다.
@@ -69,9 +69,8 @@ Auto mode 판정이 누락되면 [classifier no verdict 대응](../../troublesho
 
 채택·철회 원칙은 [Routine adoption](../orchestration.md#routine-adoption)을 따릅니다. 역할 파일이나 `.claude/settings.json`을 바꾸면
 [Configuration changes](../agent-execution-contract.md#configuration-changes)에 따라 새 세션에서 바뀐 항목을 관측한 뒤 위임합니다.
-역할·도구는 새 세션이 보고하는 agent 목록, hook은 새 세션의 hook 기록으로 위임 전에 확인합니다. 모델은 첫 위임에서
-`expectedResolvedModel`과 native 기록의 `resolvedModel`을 대조해 확인하며, 다르면 그 결과를 쓰지 않습니다. 권한 규칙처럼 이
-기록에 나타나지 않는 변경은 실제 허용·거절을 관측하기 전까지 적용됐다고 보지 않습니다.
+역할·도구는 새 세션이 보고하는 agent 목록, hook은 새 세션의 hook 기록으로 위임 전에 확인합니다. 모델은 첫 위임의 정산 출력
+`modelUse`로 확인합니다. 권한 규칙처럼 이 기록에 나타나지 않는 변경은 실제 허용·거절을 관측하기 전까지 적용됐다고 보지 않습니다.
 
 Routine 위임 대상은 live 관측(CLI 판은 아래 표, owner Home·third-party plugin 로드)이 있는 역할×profile 조합뿐입니다. 관측은 해당 조합이
 동작했다는 증거이지 가용성·품질 보장이 아닙니다. Q 행은 live 증거가 생길 때까지 routine으로 쓰지 않습니다.
@@ -80,8 +79,9 @@ Live 증거는 필요조건일 뿐이며, Q 행을 routine으로 바꾸는 것�
 
 Alias는 Agent 호출의 요청값이고 실제 모델은 Claude Code가 호출 시점에 정합니다. 같은 family의 Parent면 Parent의 exact 모델로
 해석되므로 Parent 모델과 CLI 버전에 따라 달라질 수 있습니다([Model 설정](https://code.claude.com/docs/en/model-config)).
-안전 분류기에 걸린 child 요청은 다른 모델로 다시 돌 수 있습니다(같은 문서, 저장소 관측 없음).
-`prepare`의 `expectedResolvedModel`에 exact ID를 두고 관측값이 다르면 정산이 거부합니다. 아래 관측 ID 밖의 exact 모델로 해석되는
+`knu_reviewer`만 역할 정의의 전체 모델 ID로 돕니다. 모델이 달라도 막지 않고
+[쓴 모델을 기록](./claude-model-profiles.md#결과와-observation-경계)하며, 아래 표([원본](../../../../scripts/agents/claude/model-policy.mjs))와 다르면
+정산이 경고합니다. 아래 관측 ID 밖의 exact 모델로 해석되는
 조합은 관측 전까지 routine이 아닙니다.
 
 | 역할                 | Profile              | Alias    | Effort    | 관측된 모델 ID               | 작업                                        | 상태              |
@@ -126,7 +126,7 @@ reviewer를 짝지은 researcher(`required:true`)는 reviewer 연결 정산을 �
 - `context-missing`은 같은 profile·역할로 다시 등록합니다. Prompt에만 context를 보탭니다.
 - Acceptance나 scope를 바꿔야 하면 재시도가 아닙니다. Owner와 정합니다.
 - 올린 역할×profile이 [Routine operation](#routine-operation) 표에 없거나 live 관측이 없는 Q 행이면 그 재시도가 해당 조합의
-  첫 live 관측입니다. `expectedResolvedModel`에는 같은 alias가 현재 CLI 버전에서 관측된 ID를 두고,
+  첫 live 관측입니다. `expectedResolvedModel`을 적으면 같은 alias가 현재 CLI 버전에서 관측된 ID를 두고,
   결과는 그 조합의 증거로 기록할 뿐 routine 채택으로 보지 않습니다.
 - 실패한 Agent 호출(PostToolUseFailure)은 해석된 모델이 없어 결속할 수 없습니다(`effective-model-mismatch`). Lead와 Owner가
   원인을 보고 다음 행동을 정합니다.
@@ -182,6 +182,7 @@ Parent 모델·effort는 Owner가 session control에서 바꾸며, 이 문서나
 [decision packet](../owner-lead-collaboration.md#짧은-협의-decision-packet)이 정하고, 이 절은 Claude의 수단만 정합니다.
 
 - 질문 도구 `AskUserQuestion`으로 묻고 권장안을 첫 선택지로 둡니다.
+- 질문 창은 답 없이 2시간이 지나면 닫히고 오류를 냅니다(관측). 승인이 아니므로 상태를 다시 잰 뒤 다시 묻습니다.
 - `AskUserQuestion`의 선택지와 미리보기(`preview`)는 글만 보이고 이미지를 그리지 않습니다(관측: 제품 Legal 탐색 1회차).
   [시각 탐색 회차](../visual-design/design-task-orchestration.md#탐색-회차-루프)의 비교 이미지는 묻기 전에 Owner 화면에
   열고(macOS `open <경로>`) 선택지에 같은 이름표와 그 경로를 적습니다.
@@ -190,8 +191,9 @@ Parent 모델·effort는 Owner가 session control에서 바꾸며, 이 문서나
 
 공통 [session continuity](../session-continuity.md#active-plan-lifecycle)가 lifecycle을 소유합니다.
 
-- 새 계획은 `.plans/<plan-id>-plan.md`에 하나의 canonical Plan ID로 생성합니다. Native Plan Mode 파일은 초안이며
-  현재 요청·source와 비교해 명시적으로 채택합니다. runtime draft를 자동 이동·덮어쓰거나 이중 계획으로 동기화하지 않습니다.
+- 새 계획은 계획 단위의 `plan.md`에 만들고 끝나도 옮기지 않습니다. 옛 `.plans/finished/`·`.plans/cancelled/`에는 새로 쓰지 않습니다.
+  Native Plan Mode 파일은 초안이며 현재 요청·source와 비교해 명시적으로 채택합니다. runtime draft를 자동 이동·덮어쓰거나
+  이중 계획으로 동기화하지 않습니다.
 - Resume는 위 명령의 명시 plan 경로와 현재 branch/HEAD/변경 상태를 확인합니다. 진단용 경로만 전달해서 실행 권한이나
   checkpoint 일치를 얻지는 않습니다. `--continuation`에 `expectedPlanId`와 `checkpointSnapshot`(branch/head/diffHash)의
   JSON을 명시하면 현재 Git 진단과 대조합니다. 입력은 4096자로 제한하며 미제공 snapshot을 발명하지 않습니다.
@@ -199,8 +201,6 @@ Parent 모델·effort는 Owner가 session control에서 바꾸며, 이 문서나
   따릅니다. Full corpus 경고와 identity completeness도 구별합니다.
 - Codex에 인계할 때 같은 `.plans` path/ID와 snapshot, changed files, verification, blocker, 다음 행동 및 기존 writer
   해제를 전달합니다. Codex runtime state를 Claude에 복사하거나 Codex 명령을 Claude preflight로 사용하지 않습니다.
-- 완료 AC와 통합 근거가 충족되면 `.plans/finished/YYYY/MM/<domain>/`, 취소/대체는 `.plans/cancelled/YYYY/MM/<domain>/`에
-  이동하고 링크를 갱신합니다. 독립 미완료 supporting plan을 함께 완료하지 않습니다.
 
 ### 저장소 root와 runtime state 위치
 

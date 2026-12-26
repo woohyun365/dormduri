@@ -4,7 +4,8 @@ import {
   type ReceivedNotification,
 } from '@repo/notifications-contract';
 import { formatSince } from '../../ui/model/seoulTime';
-import { inquiryPath } from '../../ui/model/servicePaths';
+import { inquiryPath, measurePath, reportPath } from '../../ui/model/servicePaths';
+import { restoredNicknameLines } from './notificationCopy';
 
 /** The inbox's day groups, newest first (Owner OUX-Q21): today, yesterday, earlier this week, and before. */
 export const notificationDays = ['today', 'yesterday', 'week', 'earlier'] as const;
@@ -17,7 +18,7 @@ export type NotificationRowKind = NotificationKind | typeof UNKNOWN_NOTIFICATION
 export type NotificationRow = {
   readonly id: string;
   readonly kind: NotificationRowKind;
-  /** The inquiry's subject; none for the other kinds. */
+  /** The inquiry's subject, or which nickname the member has after a change was taken back; none for the other kinds. */
   readonly subject?: string;
   /** Who it is from, as the member sees it (the service, its operators, the other member). */
   readonly sender?: string;
@@ -76,9 +77,18 @@ function pathOf(notification: ReceivedNotification): string | undefined {
     case 'SUPPORT_TICKET_CREATED':
     case 'SUPPORT_TICKET_REPLIED':
     case 'SUPPORT_TICKET_RESOLVED':
+    case 'SUPPORT_APPEAL_RESOLVED':
       return inquiryPath(notification.target.id);
-    // The report's page and the chat are not open yet; the change that opens one adds its path here.
     case 'REPORT_RECEIVED':
+    case 'REPORT_RESOLVED':
+      return reportPath(notification.target.id);
+    case 'ENFORCEMENT_APPLIED':
+    case 'ENFORCEMENT_LIFTED':
+    case 'NICKNAME_ENFORCED':
+    case 'NICKNAME_RESTORED':
+    case 'PROFILE_FEEDBACK':
+      return measurePath(notification.target.id);
+    // The chat is not open yet; the change that opens it adds its path here.
     case 'CHAT_THREAD_CREATED':
     case UNKNOWN_NOTIFICATION_KIND:
       return undefined;
@@ -98,7 +108,10 @@ export function toNotificationRow(notification: ReceivedNotification, now: Date)
   return {
     ...row,
     sender: notification.sender.displayName,
-    subject: notification.subject ?? undefined,
+    subject:
+      notification.kind === 'NICKNAME_RESTORED'
+        ? restoredNicknameLines[notification.payload.nickname]
+        : (notification.subject ?? undefined),
     path: pathOf(notification),
   };
 }

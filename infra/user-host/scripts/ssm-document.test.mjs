@@ -421,6 +421,137 @@ test('the API document guards the web record, fetches secrets only through a pip
   assert.doesNotMatch(api.body, /docker run\b/u);
 });
 
+// 무중단 전환의 순서와, 요청이 갈 곳을 바꾸는 자리가 하나라는 것. 실제 실행은 document-harness/api-rollout.sh가 본다.
+test('the API rolling switch keeps the old API until the new one answers, runs the jobs and is recorded', () => {
+  const roll = functionBody(api.body, 'roll_api');
+  const steps = [
+    'pin-current route_api "${old_name}"',
+    'start start_beside',
+    'direct-smoke direct_smoke',
+    'hand-over hand_over_jobs',
+    'switch route_api "${new_name}"',
+    'host-smoke host_smoke',
+    'switch-back route_api "${old_name}"',
+    'remove-new remove_api_except "${old_id}"',
+  ].map((step) => roll.indexOf(`rollout_step ${step}`));
+  assert.ok(steps[0] >= 0, 'the switch starts by pinning the running API');
+  assert.deepEqual(
+    steps,
+    [...steps].sort((a, b) => a - b),
+  );
+  // An unconfirmed way back leaves both containers.
+  assert.match(roll, /rollout_step switch-back route_api "\$\{old_name\}" \|\| return 3$/mu);
+  assert.match(
+    functionBody(api.body, 'start_beside'),
+    /run_compose up -d --no-deps --no-recreate --scale api=2 --wait --wait-timeout 180 api \|\| return 1/u,
+  );
+  // The stop-first order leaves the running API alone until the default route is confirmed.
+  const replace = functionBody(api.body, 'replace_api');
+  assert.ok(
+    replace.indexOf('rollout_step default-route route_api api || return 2') <
+      replace.indexOf('rollout_record "$1"'),
+  );
+
+  const deploy = caseBody(api.body, 'deploy');
+  const rollback = caseBody(api.body, 'rollback');
+  for (const body of [deploy, rollback]) {
+    const order = [
+      'settle_api',
+      'install_runtime_secret',
+      'replace_api',
+      'record_put "${api_state}/current"',
+      'activate_secret',
+      'retire_old_api',
+      'observability_up',
+    ].map((call) => body.indexOf(call));
+    assert.ok(order[0] >= 0, 'a cut deploy is settled first');
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => a - b),
+    );
+  }
+  assert.ok(deploy.indexOf('settle_api') < deploy.indexOf('run_migrate'));
+
+  // The old API stops only after the longest request of the private listener has ended.
+  const retire = functionBody(api.body, 'retire_old_api');
+  const wait = Number(/^\s*sleep (\d+)$/mu.exec(retire)?.[1]);
+  const proxyApi = readFileSync(
+    resolve(repoRoot, 'infra/user-host/ingress/snippets/proxy-api.conf'),
+    'utf8',
+  );
+  const longest = Number(/^proxy_read_timeout (\d+)s;$/mu.exec(proxyApi)?.[1]);
+  assert.ok(wait >= longest + 5, `${wait}s covers ${longest}s`);
+  assert.ok(retire.indexOf('sleep') < retire.indexOf('remove_api'));
+});
+
+test('one function changes where the ingress sends API requests, and a signal never comes from docker kill', () => {
+  const occurrences = (pattern) => [...api.body.matchAll(pattern)].length;
+  // Every reload sits in route_api, after a config test and before the answer of the confirm listener.
+  assert.equal(occurrences(/nginx -s reload/gu), 1);
+  const route = functionBody(api.body, 'route_api');
+  const order = ['nginx -t', 'nginx -s reload', '/__ingress/api-upstream'].map((part) =>
+    route.indexOf(part),
+  );
+  assert.ok(order[0] >= 0 && order[0] < order[1] && order[1] < order[2]);
+  // The file is written in write_route only; besides route_api, only the clean-up at the end of a run calls it.
+  assert.deepEqual(
+    api.lines
+      .filter((line) => /(?:>|mv |rm ).*upstream_file/u.test(line))
+      .map((line) => line.trim()),
+    ['rm -f "${upstream_file}"', '&& mv -f "${base}/mode/.api-upstream.tmp" "${upstream_file}"'],
+  );
+  const calls = (name) => functionBody(api.body, name).match(/\bwrite_route\b/gu)?.length ?? 0;
+  assert.equal(occurrences(/\bwrite_route\b/gu), 1 + calls('route_api') + calls('finish_route'));
+  assert.doesNotMatch(functionBody(api.body, 'finish_route'), /reload/u);
+  // docker kill marks the container as stopped by hand, so its restart policy no longer brings it back.
+  assert.doesNotMatch(api.body, /docker (?:container )?kill|run_compose kill/u);
+  assert.match(
+    functionBody(api.body, 'hand_over_jobs'),
+    /docker exec "\$\{old_id\}" node -e 'process\.kill\(1, "SIGUSR2"\)'/u,
+  );
+});
+
+// 작업 잠금 표지는 image에 있다. compose에 두면 옛 image를 새 조각으로 띄울 때 잠금을 모르는 API가 표지를 갖는다.
+test('the background job lock label belongs to the runtime image, and the document reads the same label and mount', () => {
+  const label = 'dormduri.api.background-job-lock';
+  const dockerfile = readFileSync(resolve(repoRoot, 'apps/api/docker/Dockerfile'), 'utf8');
+  const stages = dockerfile
+    .split(/^(?=FROM )/mu)
+    .filter((stage) => stage.includes(`LABEL ${label}`));
+  assert.equal(stages.length, 1);
+  assert.match(stages[0], /^FROM \S+ AS runtime$/mu);
+  assert.match(stages[0], new RegExp(`^LABEL ${label.replaceAll('.', '\\.')}=1$`, 'mu'));
+  const { compose } = readApiSources(repoRoot);
+  assert.doesNotMatch(compose, /background-job-lock/u);
+  assert.ok(functionBody(api.body, 'choose_order').includes(`"${label}": "1"`));
+  assert.ok(functionBody(api.body, 'read_api_containers').includes(`"${label}"`));
+  // The document tells the containers apart by the secret release each one mounts.
+  assert.match(compose, /^\s*target: \/run\/secrets\/dormduri-api$/mu);
+  assert.ok(
+    functionBody(api.body, 'read_api_containers').includes(
+      '"Destination"] == "/run/secrets/dormduri-api"',
+    ),
+  );
+  // The signal the document sends is the one the API listens to, and the metric it waits for exists.
+  assert.match(
+    readFileSync(
+      resolve(repoRoot, 'apps/api/src/platform/background-jobs/hand-over-signal.ts'),
+      'utf8',
+    ),
+    /'SIGUSR2'/u,
+  );
+  assert.match(
+    readFileSync(
+      resolve(
+        repoRoot,
+        'apps/api/src/platform/background-jobs/background-job-metric.definitions.ts',
+      ),
+      'utf8',
+    ),
+    /'api_background_job_lock_held'/u,
+  );
+});
+
 // 관측 단계는 current 갱신 뒤 같은 SSM step 안에서 돈다. network를 쓰는 호출(설정 image·upstream image 받기, 관측 secret, up)은
 // step 상한보다 60초 이른 obs_deadline 안의 timeout으로만 실행해 RESULT 줄과 기록 정리가 step 안에 끝난다.
 test('the API observability step bounds its network calls inside the document step timeout', () => {
@@ -470,6 +601,7 @@ test('stripping comment lines removes only comments from the embedded sources', 
   for (const [name, text] of [
     ['web script', webSources.script],
     ['API script', apiSources.script],
+    ['API rollout', apiSources.rollout],
     ['shared library', webSources.lib],
   ]) {
     let terminator = null;

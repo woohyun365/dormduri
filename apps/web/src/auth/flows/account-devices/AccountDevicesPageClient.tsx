@@ -13,18 +13,25 @@ import {
   type DevicesNotice,
   type OthersQuestion,
 } from '@/screens/account/devices';
-import { isReconsentRefusal, isSignedOutRefusal } from '@/screens/account';
-import { loginPathFor, reconsentPathFor } from '@/screens/auth';
+import { isReconsentRefusal, isRestrictedRefusal, isSignedOutRefusal } from '@/screens/account';
+import { loginPathFor, reconsentPathFor, RESTRICTED_PATH } from '@/screens/auth';
 import { SessionRecoveryScreen } from '@/screens/auth/session-recovery';
 import { accountPaths } from '@/screens/ui/model/accountPaths';
+import { afterSkeleton } from '@/hooks/skeletonRest';
 
 const PATH = accountPaths.devices;
+const AWAY = {
+  login: loginPathFor(PATH),
+  reconsent: reconsentPathFor(PATH),
+  restricted: RESTRICTED_PATH,
+} as const;
 
 // The device list's controller (/account/devices). The signed-in page gate decides the screen; the list is read once
 // the gate's session check said signed in (that check renews the login cookie) and again on '다시 불러오기'. Ending
 // another device asks in its row first; the device leaves the list when its login ended, and also when the service
 // says it was not another device's login any more (ended elsewhere meanwhile), with a line that says which. A session
-// that ended goes to the login and the reconsent gate to the reconsent screen, both coming back here. Ending every other
+// that ended goes to the login and the reconsent gate to the reconsent screen, both coming back here; an account that was
+// suspended or banned meanwhile goes to the restriction's page. Ending every other
 // device asks under the list first; once it ended, the other devices leave the list, the count is said, and the list
 // is read again without the loading line (a read that fails then keeps the list shown). A failed answer is read again
 // the same way, since the service may have ended them before the answer was lost. One question is open at a time.
@@ -41,29 +48,28 @@ export default function AccountDevicesPageClient() {
   const [now, setNow] = useState(() => new Date());
   const { focus, askFocus } = useFocusRequests<'notice'>();
 
-  const leave = useCallback(
-    (to: 'login' | 'reconsent') =>
-      replace((to === 'login' ? loginPathFor(PATH) : reconsentPathFor(PATH)) as Route),
-    [replace],
-  );
+  const leave = useCallback((to: keyof typeof AWAY) => replace(AWAY[to] as Route), [replace]);
 
   const { signedIn } = page;
   useEffect(() => {
     if (!signedIn) return;
     const controller = new AbortController();
     accountApi.listSessions(controller.signal).then(
-      (answer) => {
-        if (controller.signal.aborted) return;
-        if (answer.ok) {
-          setNow(new Date());
-          setList({ status: 'ready', devices: answer.data });
-        } else if (isSignedOutRefusal(answer)) leave('login');
-        else if (isReconsentRefusal(answer)) leave('reconsent');
-        else if (!read.quiet) setList({ status: 'unavailable' });
-      },
-      () => {
-        if (!controller.signal.aborted && !read.quiet) setList({ status: 'unavailable' });
-      },
+      (answer) =>
+        afterSkeleton(() => {
+          if (controller.signal.aborted) return;
+          if (answer.ok) {
+            setNow(new Date());
+            setList({ status: 'ready', devices: answer.data });
+          } else if (isSignedOutRefusal(answer)) leave('login');
+          else if (isRestrictedRefusal(answer)) leave('restricted');
+          else if (isReconsentRefusal(answer)) leave('reconsent');
+          else if (!read.quiet) setList({ status: 'unavailable' });
+        }),
+      () =>
+        afterSkeleton(() => {
+          if (!controller.signal.aborted && !read.quiet) setList({ status: 'unavailable' });
+        }),
     );
     return () => controller.abort();
   }, [read, leave, signedIn]);
@@ -92,8 +98,8 @@ export default function AccountDevicesPageClient() {
     } else if (failed.kind === 'signed-out') {
       leave('login');
       return;
-    } else if (failed.kind === 'reconsent') {
-      leave('reconsent');
+    } else if (failed.kind === 'reconsent' || failed.kind === 'restricted') {
+      leave(failed.kind);
       return;
     } else if (failed.kind === 'gone') {
       remove(id);
@@ -123,8 +129,8 @@ export default function AccountDevicesPageClient() {
     } else if (answer.kind === 'signed-out') {
       leave('login');
       return;
-    } else if (answer.kind === 'reconsent') {
-      leave('reconsent');
+    } else if (answer.kind === 'reconsent' || answer.kind === 'restricted') {
+      leave(answer.kind);
       return;
     } else {
       // The service may have ended them before the answer was lost, so the list is read again behind the notice.

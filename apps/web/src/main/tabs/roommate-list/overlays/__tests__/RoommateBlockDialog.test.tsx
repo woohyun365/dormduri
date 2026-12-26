@@ -34,7 +34,7 @@ describe('RoommateBlockDialog', () => {
     expect(dialog).toHaveTextContent('감자친구님을 차단할까요?');
     expect(dialog).toHaveTextContent('차단 전 알아야 할 사항');
     expect(dialog).toHaveTextContent('차단하면 서로의 룸메 목록에서 보이지 않아요.');
-    expect(dialog).toHaveTextContent('기존 비매칭 대화는 읽기 전용으로 바뀔 수 있어요.');
+    expect(dialog).toHaveTextContent('나누던 대화에 더 쓸 수 없어요.');
     expect(dialog).toHaveTextContent(
       '차단은 차단 목록에서 해제할 수 있고, 상대에게 알리지 않아요.',
     );

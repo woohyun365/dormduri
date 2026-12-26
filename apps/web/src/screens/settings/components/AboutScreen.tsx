@@ -2,7 +2,7 @@ import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import type { AuthPalette } from '@/screens/ui/form';
 import { ServicePage } from '@/screens/ui/frame';
 import { ItemList } from '@/screens/ui/list';
-import { ActivityBarLinks } from '@/screens/ui/nav';
+import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 import { aboutCopy, licensesCopy } from '../model/settingsCopy';
 import { settingsPaths } from '../model/settingsPaths';
 import { SettingsItem } from './SettingsItem';
@@ -29,7 +29,7 @@ export function AboutScreen({
       layout="single"
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
-      back={{ href: settingsPaths.hub, label: aboutCopy.back }}
+      back={[crumbs.settings]}
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="settings" />}
       title={aboutCopy.title}
     >
@@ -40,7 +40,6 @@ export function AboutScreen({
             key: 'licenses',
             label: aboutCopy.licenses,
             href: settingsPaths.licenses,
-            note: aboutCopy.licensesNote,
           }}
         />
       </ItemList>
@@ -63,10 +62,9 @@ export function LicensesScreen({
       layout="single"
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
-      back={{ href: settingsPaths.about, label: licensesCopy.back }}
+      back={[crumbs.settings, { href: settingsPaths.about, label: licensesCopy.back }]}
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="settings" />}
       title={licensesCopy.title}
-      description={licensesCopy.intro}
     >
       <ItemList>
         {entries.map((entry) => (

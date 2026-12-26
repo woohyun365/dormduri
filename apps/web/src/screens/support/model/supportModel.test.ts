@@ -4,18 +4,22 @@ import { appealPath, reportAppealPath } from '@/screens/ui/model/servicePaths';
 import {
   appealAbout,
   inquiryFormPath,
+  isAppealWithoutRecord,
   readCategory,
   readInquiryAddress,
   type AddressQuery,
 } from './inquiryAddress';
 import {
   appealChoices,
+  asRestricted,
+  inquiryKinds,
   mapInquiryRefusal,
   missingInquiryFields,
   startInquiry,
   toCreateRequest,
 } from './inquiryForm';
 import { toInquiryDetail, toInquiryRows } from './supportAnswers';
+import { appealDecisionCopy, inquiryFormCopy } from './supportCopy';
 import { formatDay, formatDayAndTime, formatSince, formatWaitEnd } from './supportTime';
 
 const queryOf = (path: string): AddressQuery =>
@@ -25,7 +29,7 @@ const none = { category: null, appeal: null, related: null, faq: null };
 describe('the writing page address', () => {
   it('reads the links the service makes and writes the same address back', () => {
     for (const [path, about] of [
-      [appealPath('e3'), 'measure'],
+      [appealPath('e3', 'SANCTION'), 'measure'],
       [reportAppealPath('r3'), 'report'],
       [inquiryFormPath({ category: 'SEASON', faq: 'f1' }), null],
       [inquiryFormPath(), null],
@@ -63,15 +67,50 @@ describe('the writing page address', () => {
 });
 
 describe('the inquiry form', () => {
-  it("starts a report's appeal picked and offers a report's result nowhere else", () => {
-    const report = readInquiryAddress(queryOf(reportAppealPath('r3')));
-    expect(startInquiry(report)).toMatchObject({
+  it.each([
+    [reportAppealPath('r3'), 'REPORT_RESULT'],
+    [appealPath('e3', 'SANCTION'), 'SANCTION'],
+    [appealPath('e3', 'TEMPORARY_RESTRICTION'), 'TEMPORARY_RESTRICTION'],
+  ])('fixes the kind of an appeal its record names (%s)', (path, kind) => {
+    const address = readInquiryAddress(queryOf(path));
+    expect(startInquiry(address)).toMatchObject({ category: 'APPEAL', appealCategory: kind });
+    expect(appealChoices(address)).toEqual([kind]);
+  });
+
+  // An appeal starts from the record it is about (IE-R9), so one without a record has no form: the page sends it on.
+  it('takes an appeal without a record to be one the form does not write', () => {
+    expect(isAppealWithoutRecord({ ...none, category: 'APPEAL' })).toBe(true);
+    expect(isAppealWithoutRecord({ ...none, category: 'APPEAL', appeal: 'SANCTION' })).toBe(true);
+    expect(isAppealWithoutRecord(readInquiryAddress(queryOf(appealPath('e3', 'SANCTION'))))).toBe(
+      false,
+    );
+    expect(isAppealWithoutRecord({ ...none, category: 'BUG' })).toBe(false);
+  });
+
+  it('offers every kind but an appeal, and a restricted member the privacy request alone', () => {
+    expect(inquiryKinds(false)).toContain('SEASON');
+    expect(inquiryKinds(false)).not.toContain('APPEAL');
+    expect(inquiryKinds(true)).toEqual(['PRIVACY_REQUEST']);
+    const about = readInquiryAddress(queryOf(appealPath('e3', 'SANCTION')));
+    const opened = startInquiry({ ...none, category: 'BUG' });
+    expect(asRestricted(opened, none).category).toBe('PRIVACY_REQUEST');
+    expect(asRestricted(startInquiry(about), about)).toMatchObject({
       category: 'APPEAL',
-      appealCategory: 'REPORT_RESULT',
+      appealCategory: 'SANCTION',
     });
-    expect(appealChoices('report')).toEqual(['REPORT_RESULT']);
-    for (const about of ['measure', null] as const) {
-      expect(appealChoices(about)).toEqual(['SANCTION', 'TEMPORARY_RESTRICTION', 'CONTENT_ACTION']);
+  });
+
+  it("asks the kind of an appeal its address leaves out, without a report's result", () => {
+    for (const address of [
+      { appeal: null, related: 'e3' },
+      { appeal: 'SANCTION', related: null },
+      { appeal: null, related: null },
+    ] as const) {
+      expect(appealChoices(address)).toEqual([
+        'SANCTION',
+        'TEMPORARY_RESTRICTION',
+        'CONTENT_ACTION',
+      ]);
     }
     // An address that names a report's result without the report starts without a kind.
     expect(startInquiry({ ...none, category: 'APPEAL', appeal: 'REPORT_RESULT' })).toMatchObject({
@@ -128,6 +167,22 @@ describe('the inquiry form', () => {
       expect(mapInquiryRefusal({ code })).toEqual({ kind: 'relatedMissing' });
     }
     expect(mapInquiryRefusal({ code: 'INTERNAL' })).toEqual({ kind: 'failed' });
+  });
+});
+
+// The decision bears on the member's rights, so what tells it speaks formally (fe.ds.copy-style). A request to the
+// member ('…해 주세요') is the same in both.
+describe('what tells the decision on an appeal', () => {
+  const sentences = [appealDecisionCopy, inquiryFormCopy.appealFinal]
+    .flatMap((copy) => Object.values(copy))
+    .flatMap((value) =>
+      typeof value === 'object' && value !== null ? Object.values(value) : value,
+    )
+    .filter((value): value is string => typeof value === 'string')
+    .flatMap((value) => value.split('. '));
+
+  it.each(sentences)('speaks formally: %s', (sentence) => {
+    expect(sentence).not.toMatch(/(?<!주세)요\.?$/);
   });
 });
 

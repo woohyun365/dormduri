@@ -7,7 +7,11 @@ import {
   type InboxList,
   type MarkAllState,
 } from '../components/NotificationsScreen';
-import { notificationCopy, notificationKindLines } from '../model/notificationCopy';
+import {
+  notificationCopy,
+  notificationKindLines,
+  restoredNicknameLines,
+} from '../model/notificationCopy';
 import type { NotificationRow } from '../model/notificationRows';
 
 const inquiry = '/support/inquiries/t-104';
@@ -92,6 +96,67 @@ const resolvedRow: NotificationRow = {
   path: '/support/inquiries/t-88',
 };
 
+const safetyRows: NotificationRow[] = [
+  {
+    id: 'n13',
+    kind: 'ENFORCEMENT_LIFTED',
+    sender: '돔두리 운영팀',
+    at: '방금',
+    day: 'today',
+    unread: true,
+    path: '/account/records/measures/sanction.s-1',
+  },
+  {
+    id: 'n10',
+    kind: 'ENFORCEMENT_APPLIED',
+    sender: '돔두리 운영팀',
+    at: '방금',
+    day: 'today',
+    unread: true,
+    path: '/account/records/measures/sanction.s-1',
+  },
+  {
+    id: 'n11',
+    kind: 'PROFILE_FEEDBACK',
+    sender: '돔두리 운영팀',
+    at: '1시간 전',
+    day: 'today',
+    unread: true,
+    path: '/account/records/measures/sanction.s-2',
+  },
+  {
+    id: 'n12',
+    kind: 'REPORT_RESOLVED',
+    sender: '돔두리 운영팀',
+    at: '12월 23일',
+    day: 'yesterday',
+    unread: false,
+    path: '/account/records/reports/r-1',
+  },
+];
+
+const nicknameRow: NotificationRow = {
+  id: 'n14',
+  kind: 'NICKNAME_ENFORCED',
+  sender: '돔두리 운영팀',
+  at: '12월 20일',
+  day: 'earlier',
+  unread: false,
+  path: '/account/records/measures/content-measure.m-1',
+};
+const restoredNicknameRows = Object.values(restoredNicknameLines).map(
+  (subject, index): NotificationRow => ({
+    ...nicknameRow,
+    id: `n${15 + index}`,
+    kind: 'NICKNAME_RESTORED',
+    subject,
+    at: '방금',
+    day: 'today',
+    unread: true,
+  }),
+);
+const nicknameRows = [...restoredNicknameRows, nicknameRow];
+
 const list = (value: readonly NotificationRow[], changes: Partial<InboxList> = {}): InboxList => ({
   read: { status: 'ready', value: { rows: value, hasMore: false } },
   more: 'idle',
@@ -99,7 +164,7 @@ const list = (value: readonly NotificationRow[], changes: Partial<InboxList> = {
 });
 const paged = (value: readonly NotificationRow[], more: InboxList['more'] = 'idle') =>
   list(value, { read: { status: 'ready', value: { rows: value, hasMore: true } }, more });
-const waiting = (status: 'loading' | 'slow' | 'unavailable') => list([], { read: { status } });
+const waiting = (status: 'loading' | 'unavailable') => list([], { read: { status } });
 const unreadOf = (value: readonly NotificationRow[]) => value.filter((row) => row.unread);
 const readAll = (value: readonly NotificationRow[]) =>
   value.map((row) => ({ ...row, unread: false }));
@@ -113,7 +178,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '알림함(`/notifications`). 날짜 묶음(오늘·어제·이번 주·이전) 아래 최신순, 전체·안 읽음 tab(안 읽음 수는 종의 수와 같은 서비스 값), 모두 읽음, 20개씩 더 보기. 문의 알림은 그 문의를 열고, 여는 화면이 아직 없는 신고·대화 알림은 누르면 읽음 표시만 함. 보는 동안 온 알림은 맨 위에 더해지고 초점은 옮기지 않음.',
+          '알림함(`/notifications`). 날짜 묶음(오늘·어제·이번 주·이전) 아래 최신순, 전체·안 읽음 tab(안 읽음 수는 종의 수와 같은 서비스 값), 모두 읽음, 20개씩 더 보기. 문의 알림은 그 문의를, 신고 알림은 그 신고를, 조치·프로필 안내 알림은 그 조치 기록을 열고, 여는 화면이 아직 없는 대화 알림은 누르면 읽음 표시만 함. 보는 동안 온 알림은 맨 위에 더해지고 초점은 옮기지 않음.',
       },
     },
   },
@@ -133,6 +198,14 @@ export const InquiryEnded: Story = {
     unreadCount: 1,
   },
 };
+export const Safety: Story = {
+  name: '신고 결과·조치·프로필 안내',
+  args: { all: list(safetyRows), unread: list(unreadOf(safetyRows)), unreadCount: 3 },
+};
+export const Nickname: Story = {
+  name: '닉네임 변경과 취소',
+  args: { all: list(nicknameRows), unread: list(unreadOf(nicknameRows)), unreadCount: 3 },
+};
 export const AllRead: Story = {
   name: '모두 읽음',
   args: { all: list(readAll(rows)), unread: list([]), unreadCount: 0 },
@@ -142,7 +215,6 @@ export const Empty: Story = {
   args: { all: list([]), unread: list([]), unreadCount: 0 },
 };
 export const Loading: Story = { name: '불러오는 중', args: { all: waiting('loading') } };
-export const Slow: Story = { name: '느린 연결', args: { all: waiting('slow') } };
 export const Unavailable: Story = { name: '못 불러옴', args: { all: waiting('unavailable') } };
 export const Marking: Story = { name: '모두 읽음 표시하는 중', args: { markAll: 'pending' } };
 export const ReadFailed: Story = { name: '읽음 표시 실패', args: { readFailed: 'n3' } };

@@ -1,16 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
+import { fn } from 'storybook/test';
 import '@/styles/authFont';
 import {
   InquiryDetailScreen,
   type MailChange,
   type ReplySubmit,
 } from '../components/InquiryDetailScreen';
+import { accountPaths } from '@/screens/ui/model/accountPaths';
+import { servicePaths } from '@/screens/ui/model/servicePaths';
 import type { InquiryDetail } from '../model/supportRows';
 import {
   closedInquiry,
   inquiries,
   measureAppealInquiry,
+  longInquiry,
+  olderInquiry,
   openInquiry,
   reportAppealInquiry,
   resolvedInquiry,
@@ -28,7 +33,7 @@ const meta = {
     docs: {
       description: {
         component:
-          '문의 상세(`/support/inquiries/[id]`). 위에 상태·분류·접수일, 주고받은 내용(내 글은 브랜드 옅은 색), 열린 문의는 답글 칸, 확인 필요는 답글 칸 위에 안내, 닫힌 문의는 답글 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 주고받은 내용 위에 무엇에 대한 이의인지 서고, 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 닫히지 않은 문의는 맨 아래 스위치로 답변을 메일로도 받을지 켜고 끔. 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 2xl(1536px)부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 보임.',
+          '문의 상세(`/support/inquiries/[id]`). 위에 제목과 상태·분류·쓴 시각, 문의 내용 상자, 답변(운영팀 답변의 수, 쓴 차례로 운영팀은 왼쪽·내 추가 문의는 오른쪽 말풍선. 하나도 없으면 없음), 열린 문의는 추가 문의 칸, 확인 필요는 그 칸 위에 안내, 닫힌 문의는 칸 자리를 잠그고 그 아래 새 문의로. 이의 신청은 문의 내용 위에 무엇에 대한 이의인지 서고(그 신고나 조치의 제목과 link, 읽지 못하면 이의 종류만), 방금 보낸 이의 신청은 7일 안에 결과를 알린다는 안내. 닫히지 않은 문의는 맨 아래 스위치로 답변을 메일로도 받을지 켜고 끔. 볼 수 없는 문의는 남의 것인지 말하지 않고 찾을 수 없음. 2xl(1536px)부터 왼쪽에 내 문의 목록(지금 보는 문의 표시)이 함께 보임.',
       },
     },
   },
@@ -57,19 +62,54 @@ export const Resolved: Story = {
   name: '답변 완료',
   args: { inquiry: { status: 'ready', value: resolvedInquiry } },
 };
+export const OlderSubject: Story = {
+  name: '옛 긴 제목 · 답변 없이 추가 문의만',
+  args: { inquiry: { status: 'ready', value: olderInquiry } },
+};
 export const Closed: Story = {
   name: '닫힘',
   args: { inquiry: { status: 'ready', value: closedInquiry } },
 };
+export const LongMessages: Story = {
+  name: '닫힘 · 긴 답변과 띄어쓰기 없는 글',
+  args: { inquiry: { status: 'ready', value: longInquiry } },
+};
 export const ClosedUnderReply: Story = {
-  name: '닫혀서 보내지 못한 답글',
+  name: '닫혀서 보내지 못한 추가 문의',
   args: {
     inquiry: { status: 'ready', value: closedInquiry },
     unsentReply: '알려 주신 대로 다시 해 봤는데 같은 화면이 나와요.\n어제 저녁부터 그랬어요.',
   },
 };
-export const Replying: Story = { name: '답글 보내는 중', args: { reply: 'pending' } };
-export const ReplyFailed: Story = { name: '답글 못 보냄', args: { reply: 'failed' } };
+const closedWithdrawal: InquiryDetail = {
+  ...closedInquiry,
+  category: 'PRIVACY_REQUEST',
+  subject: '탈퇴 요청',
+};
+const unsentWithdrawal = {
+  inquiry: { status: 'ready', value: closedWithdrawal },
+  unsentReply: '학교 메일을 곧 못 쓰게 돼요.\n이번 주 안에 처리해 주실 수 있나요?',
+} as const;
+export const WithdrawalClosedUnderReply: Story = {
+  name: '정지된 회원 · 닫힌 탈퇴 요청에 보내지 못한 추가 문의',
+  args: {
+    ...unsentWithdrawal,
+    withdrawal: { kind: 'request', path: servicePaths.withdrawalRequest },
+    list: undefined,
+    restricted: { logout: 'idle', onLogout: fn() },
+    palette: 'light',
+  },
+};
+export const WithdrawalClosedAfterRestriction: Story = {
+  name: '정지가 끝난 회원 · 닫힌 탈퇴 요청에 보내지 못한 추가 문의',
+  args: { ...unsentWithdrawal, withdrawal: { kind: 'delete', path: accountPaths.delete } },
+};
+export const Replying: Story = { name: '추가 문의 보내는 중', args: { reply: 'pending' } };
+export const ReplyFailed: Story = { name: '추가 문의 못 보냄', args: { reply: 'failed' } };
+export const ReplyLimited: Story = {
+  name: '추가 문의 한도',
+  args: { reply: 'failed', replyLimitedUntil: '12월 13일 오후 3:20' },
+};
 export const Mailed: Story = {
   name: '답변을 메일로도 받기 · 켜짐',
   args: { inquiry: { status: 'ready', value: mailed } },
@@ -84,18 +124,88 @@ export const MailFailed: Story = {
 };
 export const Missing: Story = { name: '찾을 수 없음', args: { inquiry: { status: 'missing' } } };
 export const Loading: Story = { name: '불러오는 중', args: { inquiry: { status: 'loading' } } };
-export const Slow: Story = { name: '느린 연결', args: { inquiry: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '못 불러옴',
   args: { inquiry: { status: 'unavailable' }, list: { status: 'unavailable' } },
 };
 export const MeasureAppeal: Story = {
   name: '이의 신청 · 조치',
+  args: {
+    inquiry: { status: 'ready', value: measureAppealInquiry },
+    appealed: { title: '룸메 찾기·매칭 제한', path: '/account/records/measures/e3' },
+  },
+};
+export const AppealedRecordReading: Story = {
+  name: '이의 신청 · 대상을 읽는 중',
+  args: {
+    inquiry: { status: 'ready', value: measureAppealInquiry },
+    appealed: 'loading',
+    palette: 'light',
+  },
+};
+export const AppealedRecordUnread: Story = {
+  name: '이의 신청 · 대상을 읽지 못함',
   args: { inquiry: { status: 'ready', value: measureAppealInquiry } },
+};
+const decided = (outcome: NonNullable<InquiryDetail['decision']>, body: string): InquiryDetail => ({
+  ...measureAppealInquiry,
+  status: 'CLOSED',
+  decision: outcome,
+  messages: [
+    measureAppealInquiry.messages[0]!,
+    { id: 'm9', sender: 'OPERATOR', at: '12월 13일 오후 2:10', body },
+  ],
+});
+export const AppealUpheld: Story = {
+  name: '이의 결과 · 유지',
+  args: {
+    inquiry: {
+      status: 'ready',
+      value: decided(
+        'UPHELD',
+        '보낸 기록을 다시 확인했어요. 같은 광고 문장을 여러 회원에게 보낸 기록이 있어서 조치를 유지해요.',
+      ),
+    },
+    appealed: { title: '이용 정지', path: '/account/records/measures/e7' },
+    list: undefined,
+    restricted: { logout: 'idle', onLogout: fn() },
+    palette: 'light',
+  },
+};
+export const AppealRevoked: Story = {
+  name: '이의 결과 · 취소',
+  args: {
+    inquiry: {
+      status: 'ready',
+      value: decided(
+        'REVOKED',
+        '연결이 끊긴 기록을 확인했어요. 광고로 볼 내용이 아니어서 조치를 취소했어요.',
+      ),
+    },
+    appealed: { title: '룸메 찾기·매칭 제한', path: '/account/records/measures/e3' },
+    palette: 'light',
+  },
 };
 export const ReportAppealSent: Story = {
   name: '이의 신청 · 신고 처리 결과 · 방금 보냄',
-  args: { inquiry: { status: 'ready', value: reportAppealInquiry }, justSent: true },
+  args: {
+    inquiry: { status: 'ready', value: reportAppealInquiry },
+    appealed: { title: '프로필 · 룸메 후보 프로필 신고', path: '/account/records/reports/r3' },
+    justSent: true,
+  },
+};
+
+// A suspended or banned member's appeal, in the restricted page's frame without the list beside it.
+export const RestrictedAppealSent: Story = {
+  name: '정지된 회원 · 이의 신청 방금 보냄',
+  args: {
+    inquiry: { status: 'ready', value: { ...measureAppealInquiry, status: 'OPEN' } },
+    appealed: { title: '이용 정지', path: '/account/records/measures/e7' },
+    list: undefined,
+    justSent: true,
+    restricted: { logout: 'idle', onLogout: fn() },
+    palette: 'light',
+  },
 };
 
 function AnswerFlowDemo(args: Parameters<typeof InquiryDetailScreen>[0]) {
@@ -131,6 +241,6 @@ function AnswerFlowDemo(args: Parameters<typeof InquiryDetailScreen>[0]) {
 }
 
 export const AnswerFlow: Story = {
-  name: '흐름 · 답글 보내기와 메일 켜고 끄기',
+  name: '흐름 · 추가 문의 보내기와 메일 켜고 끄기',
   render: (args) => <AnswerFlowDemo {...args} />,
 };

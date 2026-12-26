@@ -460,6 +460,35 @@ describe('backoffice support tickets', () => {
       expect(JSON.stringify(written)).not.toContain(support.accountId);
     });
 
+    // The backoffice cannot read the member's mail choice (database-boundary.integration.spec.ts), so every answer and
+    // resolution queues a mail and the user API decides when it sends (support-communication.md SC-R5).
+    it('queues the mail copy of an answer and of a resolution with the notification id only', async () => {
+      const ticketId = await ticket();
+      await reply(ticketId).expect(200);
+      await resolve(ticketId).expect(200);
+
+      const { rows } = await sandbox.admin.query<Record<string, unknown>>(
+        `SELECT m.*, n."kind" FROM ${sandbox.table('NotificationMailOutboxEvent')} m
+         JOIN ${sandbox.table('UserNotification')} n ON n."id" = m."notificationId"
+         WHERE n."targetId" = $1 ORDER BY n."createdAt", n."id"`,
+        [ticketId],
+      );
+      expect(rows.map(({ kind }) => kind)).toEqual([
+        'SUPPORT_TICKET_REPLIED',
+        'SUPPORT_TICKET_RESOLVED',
+      ]);
+      expect(Object.keys(rows[0]!).sort()).toEqual([
+        'availableAt',
+        'createdAt',
+        'id',
+        'kind',
+        'lockedAt',
+        'lockedBy',
+        'notificationId',
+        'sendAttempts',
+      ]);
+    });
+
     it('tells the member once for each answer and each resolution, and again after a reopened ticket is resolved', async () => {
       const ticketId = await ticket();
       await reply(ticketId).expect(200);
@@ -548,6 +577,24 @@ describe('backoffice support tickets', () => {
       await post(`/support/tickets/${other}/replies`, { body: 'the operator answer' }).expect(400);
       await post(`/support/tickets/${other}/resolve`, { status: 'CLOSED' }).expect(400);
       expect(await audits(other)).toEqual([]);
+    });
+
+    it('asks the member for more on an appeal against a measure, and ends it in no other way than a decision', async () => {
+      const ticketId = await ticket({ category: 'APPEAL', appealCategory: 'SANCTION' });
+      for (const refused of [
+        await reply(ticketId, 'RESOLVED'),
+        await reply(ticketId, 'CLOSED'),
+        await resolve(ticketId, 'RESOLVED'),
+        await resolve(ticketId, 'CLOSED'),
+      ]) {
+        expect(refused.status).toBe(409);
+      }
+      expect(await audits(ticketId)).toEqual([]);
+      await reply(ticketId, 'WAITING_USER').expect(200);
+      expect((await row(ticketId)).status).toBe('WAITING_USER');
+
+      const reportResult = await ticket({ category: 'APPEAL', appealCategory: 'REPORT_RESULT' });
+      await reply(reportResult, 'RESOLVED').expect(200);
     });
 
     it('closes a resolved ticket, and a closed one takes no answer', async () => {

@@ -67,9 +67,6 @@ export function RoommateSearchStateSection({ state }: RoommateSearchStateSection
           <p className="text-sm font-semibold text-(--knu-text-primary)">
             {LOADING_SEARCH_MESSAGE}
           </p>
-          <p className="mt-2 text-xs leading-5 text-(--knu-text-secondary)">
-            공개 가능한 요약 정보와 현재 시즌 상태를 확인하고 있어요.
-          </p>
         </div>
         <div
           className="mt-5 grid gap-3"

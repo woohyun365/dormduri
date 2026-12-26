@@ -25,7 +25,7 @@ Builder 판정에 reviewer를 연결하는 규칙은 [`/knu-settle`](../knu-sett
    `label`(두 실행의 차이)을 더합니다. `label` 없이 `command`가 같은 기록은 거부됩니다. 선택 필드
    `carriedFrom`(그 log를 만든 회차 reviewId)은 Parent subject `review-run` 2회차부터 앞 회차 record를 이어 쓸 때만 둡니다(아래
    Runner 환경). 그 밖의 경로는 `carry-path-unsupported`로 거부합니다.
-3. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review-run --subject <taskId> --runner-evidence <absolute-evidence-path> --basis <ref> --reviewer-model <model-id> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID})`
+3. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review-run --subject <taskId> --runner-evidence <absolute-evidence-path> --basis <ref> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID})`
    이 명령이 결정적 검사, `review`, `prepare`를 이어 실행합니다. 출력과 실패 처리는 아래 [review-run 결과](#review-run-결과)를
    따릅니다. 사용자 요구 원본 파일(세션 요청을 옮긴 파일 등)이 있으면 `--requirement-source <저장소 안 경로>`(반복)로 packet 요구
    원천과 read path에 넣습니다(subject read path와 겹치면 `requirement-source-in-paths`).
@@ -63,14 +63,16 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
      ([사전 판단 문구 경고](../../../docs/development/agent-workflows/review-criteria/README.md#사전-판단-문구-경고)).
    - 출력 `warnings`의 입력 완전성 경고는 리뷰를 막지 않습니다. `acceptance-not-in-requirement-sections`(acceptance 문장이
      `requirementSections` 절에도 `requirementSources` 파일에도 글자 그대로 없음)는 plan·요구 원본 문장을 그대로 옮기고,
-     `lifecycle-draft-verification-missing`(초안에 `Not tested` 줄이 있는 `## Verification` 절이 없음)은 초안에 검증 절을 채웁니다. `layout-owner-not-in-read-paths`·
+     `lifecycle-draft-verification-missing`(초안에 `Not tested` 줄이 있는 `## Verification` 절이 없음)은 초안에 검증 절을 채웁니다.
+     `lifecycle-draft-verification-placeholder`(그 절에 HTML 주석이나 `… 뒤 채움` 같은 자리표시가 남음. 리뷰가 채우는 `Review evidence`·
+     `Finding disposition` 줄은 보지 않음)는 등록 전에 실행한 결과로 바꿉니다. `layout-owner-not-in-read-paths`·
      `policy-history-rule-not-in-read-paths`는 경고가 가리키는 규칙 owner 문서를 `paths`에 더할지 판단합니다.
      `evidence-claim-source-missing`(`--basis` commit 대비 바뀐 `docs/evidence/**` 문서의 추가 줄 수치가 runner 출력과
      `docs/evidence/**` 밖 subject `paths` 파일 어디에도 없음)은 그 원천 출력 파일을 `paths`에 더하고,
      `evidence-source-outside-read-paths`(그 수치를 출력에 가진 record의 읽기 trace가 read path 밖 ignored 파일을 읽었거나, trace가
      없거나, node가 아닌 process·worker 읽기를 보지 못함)는 그 원천을 `paths`에 더하거나 record를 읽기 trace로 감쌉니다.
 2. 그 digest로 runner evidence를 만듭니다(기록 형식은 native subject 경로 2단계와 같습니다).
-3. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review-run --parent-subject <absolute-subject-path> --runner-evidence <absolute-evidence-path> --basis <ref> --reviewer-model <model-id> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID})`
+3. `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native review-run --parent-subject <absolute-subject-path> --runner-evidence <absolute-evidence-path> --basis <ref> --round <N> --out <out-dir> --session ${CLAUDE_SESSION_ID})`
    이 명령이 결정적 검사, `review`, `prepare`를 이어 실행합니다. 출력과 실패 처리는 아래 [review-run 결과](#review-run-결과)를
    따릅니다. 2회차부터는 이 명령만 Parent subject를 받습니다(공통 절의 회차 입력).
 4. `review-run.json`의 `reviewers[]`마다 `invocationFile`의 내용 그대로 Agent를 호출합니다. Packet은 prompt에 싣지 않고
@@ -85,31 +87,37 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   안내 등)이 stdout에 섞여도 그 파일로 결과를 읽습니다. `--out`은 저장소 안 ignored 디렉터리이고 리뷰 read path 밖(예: 계획 증거
   위치의 `review/r<N>-run/`)에 둡니다. Packet 디렉터리(`.artifacts/state/claude-review-packets/`), native task 기록, subject
   `paths` 안이면 `out-directory-required`로 거부됩니다. lockfile이 바뀐 직후에는 helper 전에 저장소의 frozen install 명령(이 저장소: `pnpm install --frozen-lockfile`)을 먼저 실행합니다.
-- 검사(`checks[]`의 이름·exit·`outputPath`)가 하나라도 실패하면 exit 1이고 등록하지 않습니다. `review`나 `prepare`가 요청을
-  거부해도 exit 1이고 `error`에 사유가 남습니다. 예상하지 못한 오류(Git·파일 쓰기 실패)도 같은 기록에 `unexpected: true`로
+- 검사(`checks[]`의 이름·exit·`outputPath`)가 하나라도 실패하면 exit 1이고 등록하지 않습니다. 검사가 실행되지 못했으면(exit 2 이상)
+  그 오류 첫 줄이 `checks[]`의 `reason`과 stdout `reason=`에 남습니다(예: 계획 view나 기준 사본에 든 `work/`의 빈 `.md`는
+  `<경로>: empty file`). `review`나 `prepare`가 요청을 거부해도 exit 1이고 `error`에 사유가 남습니다. 예상하지 못한 오류(Git·파일 쓰기 실패)도 같은 기록에 `unexpected: true`로
   남고 stdout은 `error=`입니다. 구성원 일부만 등록된 뒤 실패했으면 `registered`의 task를
   `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --not-dispatched)`로 닫습니다.
 - 통과하면 `reviewers[]`에 구성원마다 `taskId`, 등록한 호출 전체인 `invocationFile`, `specFile`, `packetFile`·`promptFile`·
-  `runnerFile`·`evidenceSummaryFile`·`inputsFile`이 있습니다. Agent는 `invocationFile`의 JSON(`subagent_type`·`model`·`description`·`prompt`)을 그대로
+  `runnerFile`·`evidenceSummaryFile`·`inputsFile`이 있습니다. Agent는 `invocationFile`의 JSON(`subagent_type`·`description`·`prompt`와, 들어 있으면 `model`)을 그대로
   입력으로 호출합니다. 짧은 `agentInput`(marker 한 줄, hook이 prompt를 주입)도 결과에 남지만 기본 경로가 아닙니다. Hook 뒤에
-  auto classifier가 거부한 호출(판정 없는 거부 포함)은 `PermissionDenied` hook이 그 attempt에 거부 기록을 남기므로 같은 task를
-  같은 `invocationFile` 입력으로 한 번 더 보냅니다. 그 재호출이 `task already attempted`인 task(거부 기록이 없는 hook 뒤 거부)는
+  auto classifier(판정 없는 거부 포함)·다른 hook·permission rule이 거부해 child 없이 오류만 돌아온 호출은 같은 task를
+  같은 `invocationFile` 입력으로 한 번 더 보냅니다. 그 재호출도 `task already attempted`면(child가 없다고 확인되지 않음)
   같은 호출을 다시 보내지 않고 [registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)대로
   그 `specFile`을 새로 `prepare`해 전체 `invocation`으로 한 번 보냅니다(native subject 경로는 새 review).
 - 등록한 reviewer를 부르기 전에 결속이 만료되면(PreToolUse `expired binding`) 그 task를
   `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --not-dispatched)`로 닫고, 같은
-  snapshot·runner evidence로 새 `--out`의 `review-run`을 합니다. Agent 호출이 API 연결 오류로 결과 없이 끝나면 그 task를
-  release한 뒤(`attempt.json`이 없으면 `--not-dispatched`, 있으면 child 종료를 확인한 뒤 `--ended`,
-  [registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)) 같은 방법으로 다시 등록합니다. 같은
-  packet을 다시 보내는 기능은 없습니다.
+  snapshot·runner evidence로 새 `--out`의 `review-run`을 합니다.
+- Reviewer가 사용량 제한(429)으로 결과 없이 끝나면 스스로 재시도하거나 다른 모델로 바꾸지 않고 사용자에게 알립니다. 한도가 풀리면
+  child 종료를 확인하고 그 task를
+  `(cd "${CLAUDE_PROJECT_DIR}" && node scripts/htyc.mjs claude:native release --task <taskId> --ended)`로 닫은 뒤, 같은 `specFile`을 다시
+  `prepare`해 나온 `invocation`으로 부릅니다. API 연결 오류로 결과 없이 끝난 호출도 같은 순서로 다시 부릅니다(`attempt.json`이
+  없으면 `--not-dispatched`). 결과가 없으므로 리뷰 회차로 세지 않습니다. 그사이 입력이 바뀌었으면 `prepare`가 거부하니 새 `review-run`을
+  합니다. Native subject 경로는 새 review입니다.
 - `evidenceSummaryFile`(`.artifacts/state/claude-review-packets/<reviewId>.evidence.json`)은 reviewer가 record 원출력보다 먼저
   읽는 증거 요약입니다. Record마다 이름·`command`·exit·log 결과 조각(test·통과·실패 수, 실패 test 이름과 첫 실패 줄, 형식 모름),
   runner evidence `gaps[]`의 증거 공백표, `--basis` 대비 바뀐 code 줄 coverage가 듭니다. 결과의 `shadowRecord`는 선택기 그림자
   기록(`.artifacts/tools/evidence-selector/shadow/<reviewId>.json`)이고 reviewer 입력이 아닙니다. 쓰지 못하면 `shadowError`만
   남고 등록은 그대로입니다.
 - `reviewerRole`(역할과 선택 이유), `warnings`, `criteriaSelection`, 2회차부터 `deltaScope`가 함께 남습니다. Checkout을 여러
-  세션이 함께 쓰는 운영이면 Agent 호출 전에 `boardLine`을 그 조율 기록에 적습니다(`--board-session <세션 이름>`,
-  `--board-checkout main|product-clone`으로 채움).
+  세션이 함께 쓰는 운영이면 Agent 호출 전에 `boardLine`을 그 조율 기록에 적습니다(`--board-session <세션 이름>`과
+  `--board-checkout <checkout 이름>`으로 채움. 이름은 소문자·숫자·붙임표 64자 이하이고, 안 적으면 `main`).
+- 모델 판은 적지 않습니다. Reviewer는 역할 정의에 적힌 ID로 돕니다. 특정 판을 요청할 때만 `--reviewer-model <ID>`를, 재채점처럼 그
+  판의 결과만 쓸 때는 `--exact-model`까지 더합니다.
 - `review`와 `prepare`를 따로 실행하는 경로도 그대로 동작합니다(1회차와 native subject). 그때는 dispatch 전 7단계 검사를 직접
   실행합니다.
 
@@ -120,10 +128,17 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
 순서는 Codex knu-review의 같은 절과 같습니다.
 
 - Subject 경로: subject `paths`에 바뀐 파일과 함께 그 소비자·실행 경로(호출부, 그 동작을 실행하는 test·CLI 진입)를 넣습니다.
-  Acceptance가 근거로 가리키는 절(PR 본문의 절 등)은 `requirementSections`·`lifecycleDraft`로 reviewer 입력에 둡니다. Parent 작성
-  diff는 runner가 `--basis` 대비 diff(`git diff <basis>`)를 회차 출력 파일로 남기고 그 경로를 runner 기록 `outputPaths`에 둬 reviewer가
-  읽게 합니다.
-- Runner 환경: runner·재현 로그 script는 `bash`로 실행합니다(Bash tool shell이 zsh면 파이프 앞 명령의 exit
+  Acceptance가 근거로 가리키는 절(PR 본문의 절 등)은 `requirementSections`·`lifecycleDraft`로 reviewer 입력에 둡니다. Run plan이
+  local과 CI로 나누는 suite는 acceptance에 `pnpm test:repo-policy` 같은 전체 명령 이름 대신 "run plan의 local 목록 통과와 공백 행
+  기록"으로 적습니다(전체 명령 이름으로 적으면 나눠 돌린 회차가 `notRun`으로 FAIL이 됨). Parent 작성 diff는 runner가 `--basis` 대비
+  diff(`git diff <basis>`)를 회차 출력 파일로 남기고 그 경로를 runner 기록 `outputPaths`에 둬 reviewer가 읽게 합니다.
+- Runner 환경: 회차 runner는
+  `node scripts/htyc.mjs common:review-runner --spec <JSON> --header "<logHeader>" --out <회차 새 디렉터리>`로 돌립니다. Spec의 step마다 새
+  log(header, node version, 출력, 명령 자신의 `exit=`)와 runner evidence JSON(record와 `gaps[]`)을 쓰고 끝에 `runner-log-check`까지
+  돌립니다. 결과 조각을 뽑지 못한 step이 있으면 evidence를 쓰지 않고 exit 1입니다. Step 종류(RED, 시간 상한, coverage, 읽기 trace,
+  잠금, run plan, base 이동 기록, 앞 회차 record 이어 쓰기)와 spec 형식은
+  [`review-runner`](../../../scripts/agents/common/review-runner.mjs) 상단 주석이 소유합니다. Step이 부르는 재현 로그 script는
+  `bash`로 실행합니다(Bash tool shell이 zsh면 파이프 앞 명령의 exit
   `${PIPESTATUS[0]}`가 비어 있습니다). 로그 첫 줄 `logHeader` 다음 줄에 `node --version` 출력을 남깁니다. 오래 도는 단계에는
   시간 상한을 두고, 회차 log는 회차마다 새 경로에 써서 이미 있는 log를 덮지 않으며, script 안에서 앞 출력을 지우는 대신 새
   디렉터리를 씁니다.
@@ -131,10 +146,13 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   `perl -e 'alarm shift; exec @ARGV or die "exec: $!\n"' N <명령>`으로 둡니다. `exec`는 shell 함수를 실행하지 못하고, `or die`가 없으면
   명령이 돌지 않은 채 exit 0이 됩니다. 함수로 만든 단계는 script 파일로 옮겨 `bash <파일>`로 넘깁니다. 독립 clone에 원본 `node_modules`를 symlink하지 않습니다. 그 clone에서 pnpm
   script를 돌리면 pnpm의 실행 전 의존성 확인이 install을 돌려 원본 `node_modules/.pnpm-workspace-state-v1.json`을 clone 경로로
-  덮어쓰고 `npm_config_verify_deps_before_run=false`로도 막히지 않습니다. 덮였으면 원본에서
-  `pnpm install --frozen-lockfile --offline`으로 되돌립니다. 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에
-  build하지 않습니다(그 server가 읽는 산출물이 덮임). 같은 checkout에서 server와 build를 함께 돌리면 build 산출물을 scratch
-  경로로 복사해 그 사본으로 server를 띄웁니다.
+  덮어씁니다. `npm_config_verify_deps_before_run=false`로는 막히지 않고 `pnpm_config_verify_deps_before_run=false`여야 막힙니다
+  (`mutation-harness`와 `prototype-probe`는 `--link-node-modules`일 때 이 값을 줌). 덮였으면 원본에서
+  `pnpm install --frozen-lockfile --offline`으로 되돌립니다(받아 둔 적 없는 새 package가 lockfile에 있으면 실패하니 `--offline`을
+  뺌). 실행 중인 standalone server의 산출물 경로(예: `.next/standalone`)에 build하지 않습니다(그 server가 읽는 산출물이 덮임).
+  Runner가 도는 동안 같은 checkout에서 library `dist`를 다시 만드는 명령(안에서 `pnpm shared:build`를 부르는 `pnpm typecheck`,
+  `pnpm infra:check:static` 등)을 따로 돌리지 않습니다(그 `dist`를 읽는 test가 import 오류로 실패함). 같은 checkout에서 server와
+  build를 함께 돌리면 build 산출물을 scratch 경로로 복사해 그 사본으로 server를 띄웁니다.
   `sort`·`uniq -c` 집계는 `LC_ALL=C`로 돌리고, `rg`에는 늘 검색 경로를 주며(경로가 없으면 stdin을 기다림) `--glob` 같은 option은
   `--` 앞에 둡니다. Agent를 부르기 전에 cwd를 저장소 root로 돌립니다(하위 디렉터리면 hook이 `foreign session/root`로 거부).
   Runner 식별자(`runner`)는 ASCII 이름(글자·숫자로 시작, `_`·`-`)이라 한글 세션 이름은 ASCII 별칭(예:
@@ -144,15 +162,23 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   runner evidence 모양으로 다른 이름(예: `<out-dir>/confirm/evidence.json.part`)에 쓰고, `review-run`이 그 `--out`으로 등록을 마친 뒤(exit 0)에
   `<out-dir>/confirm/evidence.json`으로 옮깁니다. 등록보다 먼저 끝나도 그 전에는 옮기지 않습니다. 확인 실행은 새 출력
   경로에만 쓰고 tracked 파일과 리뷰 read path를 바꾸지 않습니다. 문서 검사·같은 유형 검색·evidence 재현·diff record는 매 회차 다시
-  돌립니다. Evidence 재현 record는 `runner-read-trace.mjs`로 감쌉니다. 감싼 실행
+  돌립니다. Evidence 재현 record는 `runner-read-trace.mjs`로 감쌉니다(`review-runner` step은 `"trace": true`). 감싼 실행
   `node scripts/htyc.mjs common:runner-read-trace --header "<logHeader>" --out <trace.json> --log <log> -- <명령>`이 log를 쓰고,
   record `command`는 감싼 명령(argv를 공백으로 이은 문자열), `outputPaths`는 그 log와 trace입니다. Runner를 돌리기 전에 같은
   `review-run` 인자에 `--budget-check`를 더해 한 번 실행합니다(`--out`은 등록 `--out`과 같은 경로 key root 아래 다른 디렉터리,
   예: 등록이 `<증거>/review/r1-run`이면 `<증거>/review/r1-budget`. `--runner-evidence`는 이어 쓸 record가 있는 회차에만 그 record를
-  담은 evidence로 줌). 결정적 검사·packet·등록 없이 prompt 부분별 글자 수와 남은 글자 수를
-  stdout 한 줄과 `<out-dir>/budget-check.json`에 내고, 12,000자를 넘으면 exit 1이니 큰 부분을 줄인 뒤 runner를 돌립니다. Runner가
-  뺀 검사는 runner evidence 최상위 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`none`)로 적고, 이유가
-  빈 행은 `runner-gap-reason-missing`으로 등록되지 않습니다. Node test record를 `NODE_V8_COVERAGE=<출력 경로 아래 새 디렉터리>`로
+  담은 evidence로 줌. `review-runner` spec의 첫 step에 `"stopOnFailure": true`로 두면 넘었을 때 나머지 step을 돌지 않음). 결정적 검사·packet·등록 없이 prompt 부분별 글자 수와 남은 글자 수를
+  stdout 한 줄과 `<out-dir>/budget-check.json`에 내고, 12,000자를 넘으면 exit 1이니 큰 부분을 줄인 뒤 runner를 돌립니다. 요청의 입력
+  경고는 여기서도 `warnings`에 나옵니다(runner evidence를 보는 `evidence-*` 경고는 뺌). 이
+  글자 수는 native task 표지가 없는 prompt 기준입니다. 등록이 prompt 끝에 빈 줄과 `KNU_NATIVE_TASK:<id>:<digest>` 줄을 붙이므로
+  `invocationFile`의 `prompt`는 126자까지 더 깁니다(사전 검사가 기록 수를 가장 긴 폭으로 세어 보통 몇 글자 덜 길고, RED 안내 줄을
+  늘 세므로 RED 기록이 없는 회차는 사전 검사 값과 거의 같음). Runner가
+  뺀 검사는 runner evidence 최상위 `gaps[]`에 `{ "check", "reason", "receiver" }`(받는 곳 `ci`·`post-run`·`post-merge`·`none`.
+  `post-merge`는 merge 뒤에만 관측되는 확인이고 merge한 writer가 함)로 적고, 이유가
+  빈 행은 `runner-gap-reason-missing`으로 등록되지 않습니다. 직접 적는 `ci` 행에는 그 검사를 돌리는 CI target 이름을
+  `"targets": ["<project>:<target>"]`로 더합니다. `review-runner`가 spec의 `base` step ref로 이 변경의 CI 목록을 만들어 대조하고,
+  CI 계획에 없는 검사는 `post-merge`나 `none`으로 적습니다([Runner 기록](../../../docs/development/agent-workflows/review-criteria/README.md#runner-기록)).
+  Node test record를 `NODE_V8_COVERAGE=<출력 경로 아래 새 디렉터리>`로
   돌려 그 디렉터리를 record `coverageDir`로 적으면 증거 요약이 바뀐 code 줄 coverage를 셉니다. Runner의 선택기 대상 suite 몫(이
   저장소는 `pnpm test:repo-policy`의 두 suite)은
   [Pre-PR CI lane preflight](../../../docs/development/github/branch-and-pr-strategy.md#pre-pr-ci-lane-preflight) 표가
@@ -167,15 +193,24 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   `--base`를 HEAD와의 merge-base로 풀어(CI plan의 비교 base와 같음. run plan `base`·`requestedBase`·`changedPaths`) 그 commit의
   index(`.artifacts/tools/evidence-selector/index/<sha>.json`)로 고르고, index가 없거나 base와 다르면 `mode: full`(대상 전체,
   상한·공백 행 없음)입니다. 그 index는 1회차 runner 전에 `node scripts/htyc.mjs common:evidence-selector fetch --base <base sha>`로
-  그 commit의 `dev` push CI run artifact를 받고, 받지 못하면 그 회차는 `mode: full`입니다(`index` 하위 명령은 남지만 plan은 CI가
-  만든 index만 읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로
-  받습니다. `plan` 실행은 runner record로 남기고 그 `outputPaths`에 run plan 파일과, 있으면 닫힌 미영향 목록 파일
-  (`<out-dir>/run-plan.closed.txt`)을 둡니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
+  그 commit의 `dev` push CI run artifact를 받고(`run-in-progress`면 그 run이 끝난 뒤 다시), 받지 못하면 그 회차는 `mode: full`입니다
+  (`index` 하위 명령은 남지만 plan은 CI가 만든 index만 읽습니다. 그 밖의 index는 없는 것으로 봅니다). 리뷰 중 base가 바뀌면 다음 회차 runner 전에 같은 명령으로
+  받습니다. `plan` 실행은 runner record로 남기고(`review-runner` step의 `runPlan`이 `gaps`도 옮김) 그 `outputPaths`에는 plan이 쓴
+  파일 가운데 run plan 파일만 둡니다(목록 파일은 첫 줄이 header가 아니어서 `header-mismatch`). 닫힌 미영향 목록은 run plan의
+  `closedUnaffected`를 근거로 삼습니다. 닫힌 미영향 test(agent workflow suite의 PR CI가 base index의 닫힌 trace로 빼는
   test, run plan `closedUnaffected`)는 공백 행이 아니고 수락 전 확인이 없습니다. `review-run`은
   `--basis`가 가리키는 commit의 index로 그림자 기록을 씁니다. 상위 집합 suite와 그 부분 집합을 함께 돌지 않고(인자 없는
   `pnpm test:repo-policy`는 `--suite repo-policy`·`--suite agent-workflow`를 모두 포함), 포맷·lint는 CI와 같은 바뀐 경로 범위로
   돌리며(`FORMATTING_SCOPE=changed FORMATTING_PATHS=<basis 대비 바뀐 경로의 JSON 배열> node scripts/ci/lanes/check-formatting.mjs`.
-  저장소 전체 `prettier . -c`는 쓰지 않음), 무거운 suite끼리 병렬로 돌리지 않습니다.
+  저장소 전체 `prettier . -c`는 쓰지 않음), 무거운 suite끼리 병렬로 돌리지 않습니다. Checkout을 여러 세션이 함께 쓰는 운영이면
+  runner 뒤 등록(`review-run`) 앞에
+  `node scripts/htyc.mjs common:dispatch-stability --board <조율 기록> --checkout <checkout 이름> --out <새 파일>`로 같은 checkout의
+  `writer-active` 줄이 없고 HEAD·branch·status가 90초 동안 그대로인지 봅니다. Exit 1이면 등록하지 않고 출력의 이유부터 풉니다.
+  `checkout-name-unread` 줄은 마지막 칸을 checkout으로 읽지 못해 `main`으로 셌다는 알림이니(이유가 함께 나옴) 그 줄이 같은 checkout을
+  뜻하는지 봅니다. Agent를 부를 때
+  `node scripts/htyc.mjs common:review-watch --inputs <inputsFile> --out <새 파일> --seconds <상한> <tracked 리뷰 대상 파일...>`을
+  background로 함께 시작하면 리뷰 중 바뀐 packet 입력과 대상 파일을 바로 알립니다(`--until <파일>`이 생기면 끝나고, 바뀐 것이 있으면
+  exit 1. 유효 여부는 정산이 판정). `inputsFile`은 ignored 입력이 있는 회차에만 있으니 없으면 `--inputs`를 뺍니다.
 - Runner 기록 내용: record에는 명령·exit·출력 경로와 log의 결과 조각만 두고, Parent가 의심한 finding 위치나 결론 문장을 넣지
   않습니다.
 
@@ -202,30 +237,40 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
 3. RED 사유: RED 기록이 있으면 `red-reason-check.mjs`로 실패 사유를 대조합니다. 입력은 `node --test` spec reporter, Vitest
    기본 reporter(TTY·pipe로 받은 non-TTY tree, `Unhandled Errors` 절 포함)나 Playwright list reporter의 자르지 않은 출력입니다.
    `no-failure-blocks`이거나 block이 `'test failed'`뿐이면 module 수준 오류가 block 밖에 찍힌 것이므로
-   `--test-isolation=none`으로 다시 실행합니다.
+   `--test-isolation=none`으로 다시 실행합니다. 대조는 첫 RED를 본 그때 하고 실패한 줄이 의도한 단언인지 봅니다(준비 단계의
+   다른 실패는 RED가 아님). 구현 전 code로 되돌려 RED를 볼 때는 저장소 root에서 code만 되돌리고 새 test와 test가 읽는 기록 파일은
+   그대로 둡니다. 끝나면 `git status`로 옛 판이 남지 않았는지 확인합니다(구현을 commit하기 전이면 옛 판이 남아도 `git status`에
+   나오지 않을 수 있으니 되돌리기 전에 둔 사본과 견줌).
 4. 인용: 리뷰 입력에 계획·증거·readiness Markdown이 있으면 `citation-check.mjs`를 실행합니다(staged 계획 파일은 5단계의
    `review-run`이 실행합니다).
 5. 계획 리뷰 등급: 계획 리뷰면 등급을 선언하고 `plan-shape-check.mjs --revision`을 실행합니다(P0는 리뷰 없음, P1은 reviewer 없음.
    [계획 리뷰 등급](../../../docs/development/agent-workflows/session-continuity.md#계획-초안-staging과-promote)). P2·P3면
    `plan-reference-check.mjs`도 그 절 3번의 기준 대비 판정으로 실행합니다. `review-run`에
    `--plan-grade <P2|P3> --plan-drafts <staging 디렉터리> --plan-view <promote view> --plan-baseline <view를 만든 .plans 사본>`을
-   함께 주면 이 검사들을 실행합니다. SOURCE-MANIFEST의 원본 sha256을 대조하고, view와 기준의 결속을 대조하고
+   함께 주면 이 검사들을 실행합니다. 등급이 파일마다 다르면 `--plan-grade`에 staged 파일을 빠짐없이
+   `<승격 경로>=P2,<승격 경로>=P3`로 적습니다. SOURCE-MANIFEST의 원본 sha256을 대조하고, view와 기준의 결속을 대조하고
    (`plan-view-binding`: view는 staged 파일을 그대로 담고 나머지 계획은 기준과 같으며 기준의 manifest 원본은 그 sha256), 등급 검사를 선언 등급으로 돌리고, 참조 검사는
    기준과 view에 함께 돌려 기준에 없던 위반이 0이고 새 unavailable 대상이 checkout에 있으면 통과로 판정하며(둘 다 exit 1인
    기존 위반은 실패가 아님. 새 unavailable 목록은 `checks/plan-reference-check.json`에 남으니 항목마다 확인), staged 계획에
    인용 검사를 돌립니다. 등급·참조·인용 검사 출력은 reviewer read path와 prompt `Plan checks` 한 줄로 reviewer에게 갑니다.
-   P2의 바뀐 절 입력 `<plan>.scope.diff`(바뀐 절의 앞뒤)도 이 명령이 SOURCE-MANIFEST 원본과 staged
-   파일로 만들어 `paths`에 더하고(`planScopeDiffs`), 인용한 결정 행은 Parent가 `paths`로 줍니다.
+   P2 파일의 바뀐 절 입력 `<plan>.scope.diff`(바뀐 절의 앞뒤)도 이 명령이 SOURCE-MANIFEST 원본과 staged
+   파일로 만들어 `paths`에 더하고(`planScopeDiffs`), 원본이 없는 새 계획은 staged 파일 전체를 더합니다(`planNewFiles`). 원본이 있는
+   P3 파일은 더하지 않으므로 Parent가 `paths`에 넣고, 빠진 파일은 경고 `plan-revised-not-read`가 알립니다. 인용한 결정
+   행도 Parent가 `paths`로 줍니다. 파일·디렉터리를 지우거나 옮기는 계획은
+   [원형 실행](../../../docs/development/agent-workflows/plan-authoring/core.md#structural-change-impact-inventory) 결과를 근거로 함께 둡니다.
 6. Mutation: 검사·harness 변경의 test 보호를 주장하면 `mutation-harness.mjs`를 실행합니다(spec은 계획 증거 위치의 리뷰
    디렉터리). 판정 분기의 test 보호를 주장하는 변경은 저장소 밖 독립 clone에서 바뀐 판정 module의 연산자 mutation sweep(비교·논리
    연산자, 경계값, 조건 반전)을 돌려 survivor 목록을 runner 기록에 두고, survivor를 동등으로 처분할 때마다 동등을 보이는 재현 입력과
    출력(결과가 달라질 수 있는 입력을 찾아본 범위 포함)을 붙입니다.
 7. Runner 기록 검사: runner evidence의 `runner-log-check.mjs --evidence <JSON> --header "<logHeader>"`는 `review-run`이 실행하고
    exit 0이 아니면 등록하지 않습니다. 출력은 `<out-dir>/checks/`에 남습니다. 경고는 `<out-dir>/checks/runner-log-check.json`의
-   `warnings`에만 남고 등록은 이어지므로, 경고에 대응하려면 `review-run` 전에 같은 option으로 직접 실행해 `warning` 줄을 봅니다. `review`를 따로 실행할 때는 그 직전에 같은 option으로
+   `warnings`에만 남고 등록은 이어지므로, 경고에 대응하려면 `review-run` 전에 `review-runner` 출력이나 같은 option으로 직접 실행한 출력의 `warning` 줄을 봅니다. `review`를 따로 실행할 때는 그 직전에 같은 option으로
    직접 실행하고 exit 0이 아니면 dispatch하지 않습니다. 위치 인자는 받지 않고 usage와 함께 exit 2입니다. 이 실행은 같은 evidence의
-   record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다. 경고(`absence-without-control`·
-   `pipe-exit-without-results`·`ignored-root-search`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색을 고쳐 다시 돌리고, 그럴 수
+   record가 될 수 없습니다. 조각 위반의 `suggestion`은 그 log 결과 줄에서 맞는 조각 모양입니다. 최상위 `gaps[]` 행의 받는 곳이
+   목록 밖이면 `gap-receiver-unknown`입니다. `ci` 행에 `targets`가 없으면 `ci-targets-missing`, evidence에 CI 목록이 없으면
+   `ci-list-missing`, 목록에 없는 이름이면 `ci-target-unknown`입니다.
+   경고(`absence-without-control`·`pipe-exit-without-results`·`ignored-root-search`·exit 0인
+   record의 log에 도구 실패 줄이 있는 `failure-line-with-exit-0`)는 exit를 바꾸지 않으니 양성 대조를 더하거나 검색·실패한 명령을 고쳐 다시 돌리고, 그럴 수
    없으면 그 이유를 그 record의 log에 적습니다. 이어 쓴 record(`carriedFrom`)가
    있으면 `review-run`이 그 회차의 packet·runner 파일·입력 manifest·범위 기록으로 `<out-dir>/checks/carry-basis.json`을 써서
    `--carry-basis`로 넘깁니다. Basis에 그 회차가 없으면 `carry-basis-missing`, 그 회차 runner 파일 record와 다르거나 출력이 바뀌었으면
@@ -241,12 +286,13 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   trigger를 충족한 구현 변경의 1회차에만 `--composition e2|e3 --reviewers 2|3`을 더합니다. 계획 리뷰(P2·P3)는 단일입니다. `e3`는
   기준 문서(자동 선택이나 `--criteria`)가 필요하고 기준 항목을 구성원에게 연속 구간으로 나눕니다. 2회차부터는 단일 reviewer입니다.
 - `review-run`이 구성원을 모두 등록하고 `review-run.json`의 `reviewers[]`(구성원마다 `taskId`·`invocationFile`·`specFile`)와
-  `group`을 냅니다. Agent 호출 N개를 한 메시지에서 background로 보냅니다. 같은 구성원 spec을 다시 `prepare`해 보내지 않습니다.
-  Auto classifier가 hook 뒤에 거부한 구성원은 같은 task를 같은 `invocationFile` 입력으로 한 번 더 보냅니다(`PermissionDenied` 거부
-  기록). 예외는 Parent 작성 diff 경로에서 hook 뒤 거부로 결과 없이 실행되지 못하고 같은 task 재호출도 `task already attempted`가 된
-  구성원입니다. 그 `specFile`을 새로 `prepare`해 전체 `invocation`으로 한 번 보내고
+  `group`을 냅니다. Agent 호출 N개를 한 메시지에서 background로 보냅니다. 사용량 제한(429)이나 API 연결 오류로 결과 없이 끝난 구성원은
+  위 `review-run` 결과의 429 순서대로 그 구성원만 task를 닫고 같은 `specFile`로 다시 등록해 부릅니다. Hook 뒤에 거부되어 child 없이
+  오류만 돌아온 구성원은 같은 task를 같은 `invocationFile` 입력으로 한 번 더 보냅니다. Parent 작성 diff 경로에서 그 재호출도
+  `task already attempted`면 그 `specFile`을 새로 `prepare`해 전체 `invocation`으로 한 번 보내고
   ([registry 4단계](../../../docs/development/agent-workflows/adapters/claude-native-registry.md)), 다시 실행되지 못하면 더 보내지 않고
-  Owner와 다음 행동을 정합니다. Native subject 경로는 재등록하지 않고 새 review를 만듭니다. 거부된 호출은 completion이 없어 builder
+  Owner와 다음 행동을 정합니다. 그 밖에는 같은 구성원 spec을 다시 `prepare`해 보내지 않습니다. Native subject 경로는 재등록하지 않고 새
+  review를 만듭니다. 거부된 호출은 completion이 없어 builder
   완료의 구성원 번호 검사에서 빠지지 않습니다(`review-group-duplicate-member`).
 - 집계·처분은 `/knu-settle`의 그룹 처분 기록을 따릅니다.
 
@@ -309,7 +355,7 @@ Native subject가 없는 Parent 변경의 검토입니다. Builder의 `reviewerT
   `KNU_REVIEW_INPUTS_FILE:` manifest가 사본마다 원본 경로와 digest를 결속합니다. `review` 생성부터 그 reviewer 정산과 연결
   builder 완료까지 사본이 바뀌면 `review-input-stale`·`review-input-changed`로 거부됩니다. 원본을 고친 것은 거부하지 않고 정산
   출력 `reviewInputOriginalsChanged`에 기록만 남습니다. 다만 reviewer의 Read·Grep·Glob이 바뀐 원본이나 그 상위 디렉터리를
-  path로 지목한 것이 관측되거나 reviewer의 읽기를 가릴 수 없으면(transcript를 읽을 수 없음, 그 밖 도구)
+  path로 지목한 것이 관측되거나 reviewer의 읽기를 가릴 수 없으면(transcript를 읽을 수 없음, 그 밖 도구, `REPL` 안 읽기의 행이 없거나 묶이지 않음)
   `review-input-changed:<원본 경로>`로 거부됩니다. Path 없는 검색과 저장소 root 검색은 원본을 지목한 것이 아닙니다. Ignored가 아닌 read path 아래 `.plans/`·`.artifacts/`·`.local-docs/`의 ignored
   파일은 사본 없이 지금처럼 원본이 결속되므로 리뷰 중 바꾸지 않습니다. Tracked·비ignored 리뷰 대상은 snapshot이 결속하므로
   reviewer가 실행 중일 때 수정하지 않습니다.

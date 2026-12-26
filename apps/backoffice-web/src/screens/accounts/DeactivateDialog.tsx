@@ -42,7 +42,7 @@ export function DeactivateDialog({
           id="deactivate-reason"
           name="reason"
           label="비활성화 사유"
-          hint="업무 변경·퇴직 같은 사유만 적고 사용자 개인정보는 쓰지 마세요. passkey로 다시 확인합니다."
+          hint="업무 변경·퇴직 같은 사유만 적고 사용자 개인정보는 쓰지 마세요."
           required
           maxLength={500}
         />

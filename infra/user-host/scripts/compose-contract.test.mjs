@@ -8,6 +8,7 @@ import {
   API_TRANSIT,
   apiEnvironmentFromExamples,
   apiForwardingTrustProblems,
+  apiRealtimeProblems,
   checkUserHostBundleCompose,
   checkUserHostCompose,
   fragmentTextProblems,
@@ -18,6 +19,7 @@ import {
   OBSERVABILITY_SECRET_TARGET,
   OBSERVABILITY_SERVICES,
   API_SES_CREDENTIALS,
+  REALTIME_SITE_ORIGIN,
   rehearsalDifferenceProblems,
   SYNTHETIC_ACCOUNT_ENTRYPOINT,
   transitSubnetProblems,
@@ -831,6 +833,38 @@ test('API forwarding trust is only the ingress range of the API transit', () => 
       HTTP_TRUST_PROXY_CIDRS: API_TRANSIT.ipRange,
     }),
     [],
+  );
+});
+
+// The realtime socket is opened with the API's two values: the one public site as the Origin the API accepts, and the caller
+// address the ingress saw. The site is the one the Web bundle serves.
+test('the API accepts realtime sockets only from the public site and reads the address the ingress saw', () => {
+  const environment = apiEnvironmentFromExamples(repoRoot);
+  const webCompose = readFileSync(resolve(repoRoot, 'infra/user-host/compose.yml'), 'utf8');
+  assert.equal(/^\s*WEB_APP_URL: (\S+)$/mu.exec(webCompose)?.[1], REALTIME_SITE_ORIGIN);
+  assert.equal(environment.REALTIME_ALLOWED_ORIGINS, REALTIME_SITE_ORIGIN);
+  assert.equal(environment.REALTIME_TRUST_PROXY, 'true');
+  assert.deepEqual(apiRealtimeProblems(environment), []);
+  for (const change of [
+    { REALTIME_ALLOWED_ORIGINS: '' },
+    { REALTIME_ALLOWED_ORIGINS: '*' },
+    { REALTIME_ALLOWED_ORIGINS: 'https://app.example.com' },
+    { REALTIME_ALLOWED_ORIGINS: `${REALTIME_SITE_ORIGIN},https://www.dormduri.com` },
+    { REALTIME_TRUST_PROXY: 'false' },
+    { HTTP_TRUST_PROXY_CIDRS: '' },
+  ])
+    assert.notDeepEqual(
+      apiRealtimeProblems({ ...environment, ...change }),
+      [],
+      JSON.stringify(change),
+    );
+  // The bundle check reports a closed or wider value even when the examples carry the same one.
+  const closed = { ...API_ENVIRONMENT, REALTIME_TRUST_PROXY: 'false' };
+  const bundle = validBundle();
+  bundle.services.api.environment = { ...closed };
+  assert.match(
+    checkUserHostBundleCompose(bundle, closed).join('\n'),
+    /REALTIME_TRUST_PROXY is false/u,
   );
 });
 

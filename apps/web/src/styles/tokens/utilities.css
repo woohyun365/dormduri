@@ -342,3 +342,156 @@
     max-height: min(100%, 85dvh);
   }
 }
+
+/* A box to write in with the one button of its form (screens/ui/form/TextAreaField.tsx). On a phone the row gives the
+   button its own width and the box the rest, and the box starts at one line, grows to about seven and scrolls then.
+   From sm, and in a browser that cannot size a box by its words, it is the large box. */
+@utility composer-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@utility composer-box {
+  min-height: --spacing(36);
+  max-height: --spacing(96);
+  padding-block: --spacing(2.5);
+
+  @variant max-sm {
+    @supports (field-sizing: content) {
+      min-height: var(--spacing-target-primary);
+      max-height: --spacing(50);
+      padding-block: --spacing(2);
+      resize: none;
+    }
+  }
+}
+
+/* What a page still reads from the service (screens/ui/feedback/Skeleton.tsx, fe.ds.loading-skeleton): a bar for one line
+   of the text around it, a spot for a round mark. Both turn visible 0.3 seconds after they are put on the page, so a
+   quick read shows neither; the wait is not a motion, so reduced motion keeps it. From then on they all glow together,
+   as strong again and back every two seconds (Owner 2026-12-26): it tells that the read still runs, so it goes on until
+   the read ends, and reduced motion leaves it out. Their colour is mixed for the top of the glow and they rest at half
+   of it. hooks/skeletonRest.ts reads the first animation, so `skeleton-in` stays first. */
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes skeleton-glow {
+  50% {
+    opacity: 1;
+  }
+}
+
+[data-skeleton] {
+  opacity: 0.5;
+  animation: skeleton-in var(--duration-fade) var(--ease-standard) 300ms both;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation:
+      skeleton-in var(--duration-fade) var(--ease-standard) 300ms both,
+      skeleton-glow 2s ease-in-out calc(300ms + var(--duration-fade)) infinite;
+  }
+}
+
+@utility skeleton-spot {
+  display: block;
+  background-color: color-mix(in oklab, var(--color-fg-neutral) 22%, transparent);
+}
+
+@utility skeleton-bar {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  height: 1lh;
+
+  /* Not a margin around the bar: two bars under each other would share it and stand lower than the lines they keep. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0.17lh 0;
+    border-radius: var(--radius-control);
+    background-color: color-mix(in oklab, var(--color-fg-neutral) 22%, transparent);
+  }
+}
+
+/* The same bar as wide as the words that come, on every line they take. The words are only measured, never on the page. */
+@utility skeleton-words {
+  &::before {
+    content: attr(data-words);
+    color: transparent;
+    background-image: linear-gradient(
+      color-mix(in oklab, var(--color-fg-neutral) 22%, transparent),
+      color-mix(in oklab, var(--color-fg-neutral) 22%, transparent)
+    );
+    background-position: 0 50%;
+    background-repeat: no-repeat;
+    background-size: 100% 0.66lh;
+    border-radius: var(--radius-control);
+    box-decoration-break: clone;
+  }
+}
+
+/* What a read answered takes the place of its bars, or of the blank box, with one picture of the page's main part fading
+   into the other (hooks/skeletonRest.ts). The rest of the page is no picture, so the header can be pressed meanwhile. */
+:root:active-view-transition {
+  view-transition-name: none;
+}
+
+:root:active-view-transition main {
+  view-transition-name: main;
+}
+
+/* A part beside the main one that is read too (screens/ui/list/ListPane.tsx). One of a page. */
+@utility fades-beside {
+  :root:active-view-transition & {
+    view-transition-name: beside;
+  }
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--duration-fade);
+  animation-timing-function: var(--ease-standard);
+}
+
+/* A list that is still shown while another takes its place: it fades after the same wait, no further than its text
+   stays readable (WCAG 1.4.3). */
+@utility dim-late {
+  opacity: 0.8;
+  transition: opacity var(--duration-fade) var(--ease-standard) 300ms;
+}
+
+/* A details element that opens and closes over a moment, with the mark of its summary turning along (the FAQs). A
+   browser that cannot size to the content opens it at once, as details do. */
+@utility fold {
+  @supports (interpolate-size: allow-keywords) {
+    interpolate-size: allow-keywords;
+
+    &::details-content {
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition:
+        block-size var(--duration-fold) var(--ease-standard),
+        opacity var(--duration-fold) var(--ease-standard),
+        content-visibility var(--duration-fold) allow-discrete;
+    }
+
+    &[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+}
+
+@utility fold-mark {
+  @supports (interpolate-size: allow-keywords) {
+    transition: rotate var(--duration-fold) var(--ease-standard);
+  }
+}

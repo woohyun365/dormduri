@@ -1,7 +1,7 @@
 import Joi from 'joi';
-import { defineEnvKeys } from '../../config/environment/env-key.definition.js';
+import { defineEnvKeys } from '../config/environment/env-key.definition.js';
 import { DEFAULT_NODE_ENV, DEFAULT_PORT } from './app.config.js';
-import { numberEnv, type EnvSchemaDefinition } from '../../config/environment/joi-helpers.js';
+import { numberEnv, type EnvSchemaDefinition } from '../config/environment/joi-helpers.js';
 
 export const appEnvSchema = {
   NODE_ENV: Joi.string().valid('development', 'test', 'production').default(DEFAULT_NODE_ENV),

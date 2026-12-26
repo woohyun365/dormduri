@@ -1,16 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AuthMailDispatcherService } from '../../../src/auth/mail/auth-mail-dispatcher.service.js';
-import { LifecycleSweepService } from '../../../src/lifecycle/lifecycle-sweep.service.js';
-import { RetentionSweepScheduler } from '../../../src/lifecycle/retention-sweep.scheduler.js';
-import { NotificationOutboxDispatcherService } from '../../../src/notifications/outbox/notification-dispatcher.service.js';
-import { DatabaseTableStatsService } from '../../../src/platform/database/database-table-stats.service.js';
-import { ManagedPrismaClient } from '../../../src/platform/database/prisma.service.js';
-import { RealtimeConnectionLifetimeService } from '../../../src/realtime/lifetime/realtime-connection-lifetime.service.js';
-import { RealtimeListenConnectionService } from '../../../src/realtime/listen/realtime-listen-connection.service.js';
-import { RealtimeClusterAdapterService } from '../../../src/realtime/transport/realtime-cluster-adapter.service.js';
-import { createIntegrationApp } from '../_support/integration-app.js';
-import { createIntegrationDatabaseSandbox } from '../_support/integration-db.js';
-import { cleanupIntegrationTestResources } from '../_support/integration-suite.js';
+import { AuthMailDispatcherService } from '#user/auth/mail/auth-mail-dispatcher.service.js';
+import { LifecycleSweepService } from '../../../src/app/lifecycle/lifecycle-sweep.service.js';
+import { RetentionSweepScheduler } from '../../../src/app/lifecycle/retention-sweep.scheduler.js';
+import { NotificationMailDispatcherService } from '#engagement/notifications/mail/notification-mail-dispatcher.service.js';
+import { NotificationOutboxDispatcherService } from '#engagement/notifications/outbox/notification-dispatcher.service.js';
+import { DatabaseTableStatsService } from '#platform/database/database-table-stats.service.js';
+import { ManagedPrismaClient } from '#platform/database/prisma.service.js';
+import { RealtimeConnectionLifetimeService } from '#platform/realtime/lifetime/realtime-connection-lifetime.service.js';
+import { RealtimeListenConnectionService } from '#platform/realtime/listen/realtime-listen-connection.service.js';
+import { RealtimeClusterAdapterService } from '#platform/realtime/transport/realtime-cluster-adapter.service.js';
+import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
+import { createIntegrationDatabaseSandbox } from '#api-test/integration/_support/integration-db.js';
+import { cleanupIntegrationTestResources } from '#api-test/integration/_support/integration-suite.js';
 
 // Background workers poll the database through the Prisma clients. They must start after every client has
 // connected and stop before any client disconnects. NestJS orders lifecycle hooks by module and component
@@ -18,6 +19,7 @@ import { cleanupIntegrationTestResources } from '../_support/integration-suite.j
 const WORKERS = [
   AuthMailDispatcherService,
   NotificationOutboxDispatcherService,
+  NotificationMailDispatcherService,
   LifecycleSweepService,
   RetentionSweepScheduler,
   DatabaseTableStatsService,
@@ -49,6 +51,7 @@ function indices(events: string[], suffix: string, names: readonly string[]) {
 describe('API lifecycle hook order', () => {
   afterEach(() => {
     while (restores.length > 0) restores.pop()?.();
+    vi.unstubAllEnvs();
   });
 
   it('starts workers after the Prisma clients connect and stops them before the clients disconnect', async () => {
@@ -122,6 +125,8 @@ describe('API lifecycle hook order', () => {
   it('waits for an in-progress scheduled sweep before any Prisma client disconnects', async () => {
     const events: string[] = [];
     recordHook(ManagedPrismaClient.prototype, 'onModuleDestroy', 'prisma', events);
+    // Only an API whose jobs are on takes the background job lock, and a scheduled sweep runs only with it.
+    vi.stubEnv('LIFECYCLE_SWEEP_ENABLED', 'true');
 
     const sandbox = await createIntegrationDatabaseSandbox('lifecycle_shutdown_drain');
     const { app } = await createIntegrationApp().catch(async (error: unknown) => {
@@ -134,14 +139,20 @@ describe('API lifecycle hook order', () => {
       finishSweep = resolve;
     });
     vi.spyOn(sweepService, 'refreshBoundarySchedules').mockResolvedValue(undefined);
-    vi.spyOn(sweepService, 'runPeriodicSweep').mockImplementation(async () => {
+    const run = vi.spyOn(sweepService, 'runPeriodicSweep').mockImplementation(async () => {
       await pendingSweep;
       events.push('sweep:end');
       return {} as Awaited<ReturnType<LifecycleSweepService['runPeriodicSweep']>>;
     });
-    void (
-      sweepService as unknown as { runScheduledSweep(mode: 'periodic'): Promise<void> }
-    ).runScheduledSweep('periodic');
+    await vi.waitFor(
+      () => {
+        void (
+          sweepService as unknown as { runScheduledSweep(mode: 'periodic'): Promise<void> }
+        ).runScheduledSweep('periodic');
+        expect(run).toHaveBeenCalledOnce();
+      },
+      { timeout: 5_000 },
+    );
 
     const closed = cleanupIntegrationTestResources({
       closeApp: () => app.close(),

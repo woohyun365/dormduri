@@ -39,6 +39,7 @@ const SUPPORT_PERMISSIONS: readonly BackofficePermission[] = [
   'admin:support:reply',
   'admin:report:read',
   'admin:report:decide',
+  'admin:sanction:decide',
   'admin:appeal:decide',
   'admin:user:read',
   'admin:user:session-end',
@@ -94,3 +95,7 @@ export const ROLE_CHANGE_APPROVER_ROLES: readonly AdminRole[] =
 
 /** Roles whose holders may decide a legal publish or withdraw request. */
 export const LEGAL_APPROVER_ROLES: readonly AdminRole[] = rolesHolding('admin:legal:approve');
+
+/** Roles whose holders may decide a retained data request (OA-R11). */
+export const RETENTION_APPROVER_ROLES: readonly AdminRole[] =
+  rolesHolding('admin:retention:approve');

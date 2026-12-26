@@ -5,6 +5,7 @@ import {
   loginPasskeyRequestSchema,
   accessRequestApproveRequestSchema,
   accessRequestSchema,
+  backofficeUserDetailQuerySchema,
   legalDraftDiscardRequestSchema,
 } from '@repo/shared/backoffice';
 import { bffMutation, type BffRouteContext } from './mutation-route';
@@ -110,6 +111,15 @@ const saveDraft = bffMutation({
   response: null,
 });
 
+const readMeasures = bffMutation({
+  upstream: ({ userId }) => `/users/${userId}/sanctions`,
+  upstreamMethod: 'GET',
+  params: ['userId'],
+  access: 'session',
+  body: backofficeUserDetailQuerySchema,
+  response: accessRequestSchema,
+});
+
 const logout = bffMutation({
   upstream: '/auth/logout',
   access: 'session',
@@ -171,6 +181,22 @@ describe('bffMutation', () => {
     expect(String(url)).toBe(`${API}/legal/drafts/${ID}`);
     expect(init?.method).toBe('PUT');
     expect(JSON.parse(String(init?.body))).toEqual({ revision: 3 });
+  });
+
+  it('sends the body of a GET upstream as its query, only as the schema reads it', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, ACCESS_REQUEST));
+    const read = (body: unknown) =>
+      readMeasures(post(`/api/users/${ID}/sanctions`, { cookie: 'session-token', body }), {
+        params: Promise.resolve({ userId: ID }),
+      });
+    expect((await read({ purpose: 'REPORT_REVIEW' })).status).toBe(200);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe(`${API}/users/${ID}/sanctions?purpose=REPORT_REVIEW`);
+    expect(init?.method).toBe('GET');
+    expect(init?.body).toBeUndefined();
+    expect((await read({ purpose: 'CURIOSITY' })).status).toBe(400);
+    expect((await read({ purpose: 'REPORT_REVIEW', userId: 'x' })).status).toBe(400);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('passes an upstream refusal through and clears the cookie when the session ended', async () => {
@@ -267,6 +293,30 @@ describe('bffMutation', () => {
     expect(response.status).toBe(400);
     expect(pulled).toBeLessThan(128 * 1024);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('takes a word id only where the route says so, and never another path', async () => {
+    const context = (draftId: string) => ({ params: Promise.resolve({ draftId }) });
+    const save = () =>
+      post('/api/faq/articles/x', { cookie: 'session-token', body: { revision: 1 } });
+    const saveWord = bffMutation({
+      upstream: ({ draftId }) => `/faq/articles/${draftId}`,
+      params: ['draftId'],
+      idShape: 'word',
+      access: 'session',
+      body: legalDraftDiscardRequestSchema,
+      response: null,
+    });
+    expect((await saveDraft(save(), context('support-signup-eligibility'))).status).toBe(404);
+    for (const id of ['..', '../accounts', 'a/b', 'A', 'a%2Fb', '-a', '', 'a'.repeat(129)]) {
+      expect((await saveWord(save(), context(id))).status).toBe(404);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect((await saveWord(save(), context('support-signup-eligibility'))).status).toBe(204);
+    expect(String(fetchMock.mock.calls[0]![0])).toBe(
+      `${API}/faq/articles/support-signup-eligibility`,
+    );
   });
 
   it('refuses a path id that is not a UUID before calling the API', async () => {

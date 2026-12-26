@@ -1,6 +1,6 @@
 // 한 단계의 원출력(k6 CSV, 5초 표본, query 통계)을 판정기(judge.mjs)가 받는 값으로 바꾼다. 읽지 못한 값은 0이 아니라 null로 낸다.
 // 부하 host에서도 도는 파일이라 Node 기본 module만 쓴다.
-import { createReadStream, readFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createGunzip } from 'node:zlib';
@@ -15,12 +15,17 @@ const SOURCES = ['database', 'reference', 'load'];
 const EXPECTED_LIMITS = /^(limit-|guess$|abuse-|shared-|restart-)/u;
 /** 비밀번호 hash를 부르지 않는 인증 요청(기준 5). */
 const WITHOUT_HASH = new Set(['send-code', 'check-code', 'renew', 'sessions']);
-/** 한 주소의 로그인 한도를 쓰는 요청. */
+/** 한 주소의 로그인 한도를 쓰는 요청. 한 주소 시나리오의 로그인 화면(shared-page)은 화면이라 뺀다. */
 const LOGIN_ATTEMPTS =
-  /^(login|login-wrong|login-lock|prepare-login|guess|(limit|abuse|shared|restart)-.*)$/u;
-/** API가 요청 하나를 세는 한도 key의 수. 로그인은 공통·60초·600초 셋이다. 그 밖의 경로는 화면이거나 한도가 없다(법적 문서). */
+  /^(login|login-wrong|login-lock|prepare-login|guess|(limit|abuse|shared|restart)-(?!page$).*)$/u;
+/** 회원의 요청. 한 주소가 한꺼번에 다시 붙는 단계에서는 이 요청이 한도에 걸리는 것을 잰다. */
+const MEMBER_REQUESTS = /^member-/u;
+/** session을 실어야 답하는 API 경로. 전역 한도가 주소가 아니라 계정으로 센다. ticket 발급은 자기 주소 한도를 따로 더 둔다. */
+const WITH_SESSION =
+  /^\/api\/(auth\/(sessions|change-password)|notifications|users|support|realtime\/tickets)(\/|$)/u;
+/** API가 session 없는 요청 하나를 세는 한도 key의 수. 로그인은 공통·60초·600초 셋이다. 화면과 법적 문서에는 한도가 없다. */
 const throttlersOf = (path = '') =>
-  path === '/api/auth/login' ? 3 : Number(path.startsWith('/api/auth/'));
+  path === '/api/auth/login' ? 3 : Number(/^\/api\/(?!legal\/)/u.test(path));
 /** 기준 3의 쓰기 작업과 그 API route, 같은 route로 가는 k6 작업. */
 const LOGIN = {
   route: '/auth/login',
@@ -35,7 +40,7 @@ const WRITES = [
   { operation: 'login', ...LOGIN },
   { operation: 'login-wrong', ...LOGIN },
   { operation: 'login-lock', ...LOGIN },
-  { operation: 'renew', route: '/auth/renew-session', operations: /^renew$/u },
+  { operation: 'renew', route: '/auth/renew-session', operations: /^(member-)?renew$/u },
 ];
 
 const sum = (values) => values.reduce((total, value) => total + value, 0);
@@ -49,9 +54,20 @@ export function percentile(values, ratio) {
   return sorted[Math.ceil(sorted.length * ratio) - 1] ?? null;
 }
 
+/** 줄마다 tag를 읽는 metric. timed는 값이 시간(ms)인 것이다. */
+const TAGGED = {
+  operation_ms: { list: 'requests', timed: true },
+  outcome: { list: 'events' },
+  arrival_ms: { list: 'arrivals', timed: true },
+  connection: { list: 'connections' },
+};
+
 /** k6 CSV에서 이 시험이 낸 줄만 읽는다. 값에 쉼표가 없는 metric만 고르므로 쉼표로 나눈다. */
 export async function parseK6Lines(lines) {
-  const output = { requests: [], events: [], codeWaits: [], loginWaits: [], dropped: 0 };
+  const output = {
+    ...{ requests: [], events: [], codeWaits: [], loginWaits: [], dropped: 0 },
+    ...{ arrivals: [], connections: [] },
+  };
   let columns = null;
   for await (const line of lines) {
     const cells = line.split(',');
@@ -65,39 +81,38 @@ export async function parseK6Lines(lines) {
     if (cells[0] === 'dropped_iterations') output.dropped += value;
     else if (cells[0] === 'code_wait_ms') output.codeWaits.push(value);
     else if (cells[0] === 'login_wait_ms') output.loginWaits.push(value);
-    else if (cells[0] === 'operation_ms' || cells[0] === 'outcome') {
+    else if (Object.hasOwn(TAGGED, cells[0])) {
       const tags = Object.fromEntries(
         cells[columns.extra_tags].split('&').map((tag) => tag.split('=')),
       );
       const at = Number(cells[columns.timestamp]);
-      if (cells[0] === 'operation_ms') output.requests.push({ at, ms: value, ...tags });
-      else output.events.push({ at, ...tags });
+      const { list, timed } = TAGGED[cells[0]];
+      output[list].push(timed ? { at, ms: value, ...tags } : { at, ...tags });
     }
   }
   return output;
 }
 
-const labelsOf = (text) =>
+export const labelsOf = (text) =>
   Object.fromEntries(
     [...text.matchAll(/(\w+)="([^"]*)"/gu)].map(([, name, value]) => [name, value]),
   );
 
+/** 표본 하나에 있는 그 이름의 series. */
+export const seriesNames = (api, name) =>
+  Object.keys(api).filter((key) => key === name || key.startsWith(`${name}{`));
+
 /** 표본 하나에서 이름과 label로 고른 series 값의 합. */
 export const seriesSum = (api, name, keep = () => true) =>
   sum(
-    Object.entries(api)
-      .filter(
-        ([key]) =>
-          (key === name || key.startsWith(`${name}{`)) && keep(labelsOf(key.slice(name.length))),
-      )
-      .map(([, value]) => value),
+    seriesNames(api, name)
+      .filter((key) => keep(labelsOf(key.slice(name.length))))
+      .map((key) => api[key]),
   );
 
 /** 표본에 그 이름이 있을 때의 값. 없으면 0이 아니라 null이다. */
 export const seriesValue = (api, name) =>
-  Object.keys(api).some((key) => key === name || key.startsWith(`${name}{`))
-    ? seriesSum(api, name)
-    : null;
+  seriesNames(api, name).length ? seriesSum(api, name) : null;
 
 const withApi = (samples) =>
   samples.filter((sample) => sample.source === 'reference' && Object.keys(sample.api ?? {}).length);
@@ -129,20 +144,28 @@ export function cpuPercentPeak(samples) {
   return peak(values);
 }
 
+/** 앞뒤 query 통계의 차이. 같은 query라도 role마다 따로 센다. heldSeconds는 호출마다 왕복을 더해 연결을 쥔 시간으로 본 값이다. */
+export function statementCost(before, after, keep) {
+  const key = ({ role, queryid }) => `${role}/${queryid}`;
+  const earlier = new Map(before.map((entry) => [key(entry), entry]));
+  const added = after.filter(keep).map((entry) => {
+    const { calls = 0, totalMs = 0 } = earlier.get(key(entry)) ?? {};
+    return { calls: entry.calls - calls, totalMs: entry.totalMs - totalMs };
+  });
+  const calls = sum(added.map((entry) => entry.calls));
+  const totalMs = sum(added.map((entry) => entry.totalMs));
+  return { calls, totalMs, heldSeconds: totalMs / 1_000 + calls * DISPATCH_ROUND_TRIP_SECONDS };
+}
+
 /** 메일 발송기가 DB 연결을 쥔 시간. 대기열에 넣는 INSERT는 요청이 한 것이라 뺀다. */
 export function dispatcherSeconds(before, after) {
   const isDispatcher = ({ query }) =>
     query.includes('"AuthMailOutboxEvent"') && !/^\s*INSERT/iu.test(query);
-  const found = after.filter(isDispatcher);
-  if (!found.length) return null;
-  const earlier = new Map(before.map((entry) => [entry.queryid, entry]));
-  return sum(
-    found.map(({ queryid, calls, totalMs }) => {
-      const { calls: callsBefore = 0, totalMs: before_ = 0 } = earlier.get(queryid) ?? {};
-      return (totalMs - before_) / 1_000 + (calls - callsBefore) * DISPATCH_ROUND_TRIP_SECONDS;
-    }),
-  );
+  return after.some(isDispatcher) ? statementCost(before, after, isDispatcher).heldSeconds : null;
 }
+
+/** 운영에 없는 연결: 표본을 읽는 role과 알림을 만드는 명령(migration role). 그 명령은 백오피스 몫 7에 이미 든 일을 대신한다. */
+const NOT_IN_PRODUCTION = /^dormduri_(load_sampler|migrator)\//u;
 
 function connectionsOf(samples) {
   return samples
@@ -156,11 +179,7 @@ function connectionsOf(samples) {
             .filter(([key]) => /^dormduri_api\/(active|idle in transaction)/u.test(key))
             .map(([, count]) => count),
         ),
-        total: sum(
-          roles
-            .filter(([key]) => !key.startsWith('dormduri_load_sampler/'))
-            .map(([, count]) => count),
-        ),
+        total: sum(roles.filter(([key]) => !NOT_IN_PRODUCTION.test(key)).map(([, count]) => count)),
       };
     });
 }
@@ -213,7 +232,7 @@ function minuteValues(requests, { from, to }) {
   }));
 }
 
-function databaseShare({ window, requests, samples, connections, statements, idle }) {
+function databaseShare({ window, requests, samples, connections, statements, idle, realtime }) {
   const crowded = connections.filter(({ busy }) => busy >= POOL_BUSY).map(({ at }) => at);
   let index = 0;
   const crowdedMs = [...requests]
@@ -259,6 +278,7 @@ function databaseShare({ window, requests, samples, connections, statements, idl
       ({ operation, outcome }) => outcome === 'queued' && !operation.startsWith('login_'),
     ),
     dispatcherSeconds: dispatcherSeconds(statements.before, statements.after),
+    realtimeSeconds: realtime,
     crowdedRequestSeconds: connections.length ? sum(crowdedMs) / 1_000 : null,
   };
 }
@@ -269,9 +289,7 @@ const ratioMs = (seconds, count) => (seconds === null || !count ? null : (second
 function bucketP95(samples, route) {
   const name = 'api_http_request_duration_seconds_bucket';
   const bounds = new Set(
-    Object.keys(withApi(samples).at(-1)?.api ?? {})
-      .filter((key) => key.startsWith(`${name}{`))
-      .map((key) => labelsOf(key).le),
+    seriesNames(withApi(samples).at(-1)?.api ?? {}, name).map((key) => labelsOf(key).le),
   );
   const at = (le) =>
     increase(samples, name, (labels) => labels.route === route && labels.le === le) ?? 0;
@@ -379,11 +397,27 @@ function loginsPeak(requests, windowMs) {
   return most;
 }
 
-/** 부하가 만든 한도 key의 수. 주소와 경로의 짝마다 생기고, 비밀번호 변경은 계정 몫이 요청마다 하나 더 생긴다. */
-function throttleKeys(requests) {
-  const pairs = new Map(requests.map(({ slot, path }) => [`${slot} ${path}`, throttlersOf(path)]));
-  const changes = requests.filter(({ path }) => path === '/api/auth/change-password');
-  return sum([...pairs.values()]) + changes.length;
+/**
+ * 부하가 만든 한도 key의 수. session 없는 요청은 주소와 경로의 짝마다, session을 실은 요청은 계정과 경로의 짝마다 생긴다. 기록에는
+ * 계정이 없어, 회원은 저마다 같은 경로를 모두 읽는다고 보고 나머지는 요청마다 다른 계정으로 센다. session을 실은 주소마다 상한 key가,
+ * 비밀번호 변경마다 시도 제한 key가 하나 더 생긴다.
+ */
+function throttleKeys(requests, members) {
+  const signedIn = requests.filter(({ path = '' }) => WITH_SESSION.test(path));
+  const pairs = new Map(
+    requests
+      .filter(({ path = '' }) => !WITH_SESSION.test(path))
+      .map(({ slot, path }) => [`${slot} ${path}`, throttlersOf(path)]),
+  );
+  const ofMembers = signedIn.filter(({ operation }) => MEMBER_REQUESTS.test(operation));
+  const changes = signedIn.filter(({ path }) => path === '/api/auth/change-password');
+  return (
+    sum([...pairs.values()]) +
+    new Set(ofMembers.map(({ path }) => path)).size * members +
+    (signedIn.length - ofMembers.length) +
+    new Set(signedIn.map(({ slot }) => slot)).size +
+    changes.length
+  );
 }
 
 function countEvents(events) {
@@ -397,6 +431,10 @@ function countEvents(events) {
 
 const least = (values) => (values.length ? -peak(values.map((value) => -value)) : null);
 
+/**
+ * realtimeSeconds는 회원이 있는 단계에서 요청 말고 실시간 일이 DB 연결을 쥔 시간(realtime.mjs)이고, 회원이 없으면 0이다.
+ * memberLimitsExpected는 회원의 요청이 한도에 걸리는 것을 재는 단계인지이고, members는 회원 수다.
+ */
 export function measureStage({
   window,
   k6,
@@ -404,6 +442,9 @@ export function measureStage({
   statements,
   idleBusyAverage: idle,
   steps = 0,
+  realtimeSeconds = 0,
+  memberLimitsExpected = false,
+  members = 0,
 }) {
   const samples = all.filter(inside(window));
   const requests = k6.requests.filter(({ at }) => at >= window.from && at <= window.to);
@@ -434,7 +475,10 @@ export function measureStage({
       window,
     ),
     connections,
-    share: databaseShare({ window, requests, samples, connections, statements, idle }),
+    share: databaseShare({
+      ...{ window, requests, samples, connections, statements, idle },
+      realtime: realtimeSeconds,
+    }),
     writes: writeOperations(requests, operations, samples),
     conflicts: conflicts(samples),
     validity: {
@@ -445,7 +489,10 @@ export function measureStage({
       // 503 뒤의 429는 앞 요청이 저장됐다는 답이라 준비가 이어진다(k6/client.js).
       limitedJourneyRequests:
         k6.requests.filter(
-          (request) => limited(request) && !EXPECTED_LIMITS.test(request.operation),
+          (request) =>
+            limited(request) &&
+            !EXPECTED_LIMITS.test(request.operation) &&
+            !(memberLimitsExpected && MEMBER_REQUESTS.test(request.operation)),
         ).length - (events['stored-before-limit']?.ok ?? 0),
       sampleGaps: gaps(samples, window),
       unpreparedRatio: ready.length
@@ -466,7 +513,7 @@ export function measureStage({
       codeWaitP95Ms: percentile(k6.codeWaits, 0.95),
       loginWaitP95Ms: percentile(k6.loginWaits, 0.95),
       loginWaitMaxMs: peak(k6.loginWaits),
-      throttleKeys: throttleKeys(requests),
+      throttleKeys: throttleKeys(requests, members),
       loginsLimited: requests.filter(
         (request) => limited(request) && LOGIN_ATTEMPTS.test(request.operation),
       ).length,
@@ -486,8 +533,12 @@ const jsonLines = (path) =>
 /** run-stage.mjs가 단계 하나의 디렉터리에 남긴 원출력. */
 export async function readStage(directory) {
   const text = createReadStream(join(directory, 'k6.csv.gz')).pipe(createGunzip());
+  const notifications = join(directory, 'notifications.json');
   return {
     record: JSON.parse(readFileSync(join(directory, 'stage.json'), 'utf8')),
+    notifications: existsSync(notifications)
+      ? JSON.parse(readFileSync(notifications, 'utf8'))
+      : null,
     k6: await parseK6Lines(createInterface({ input: text, crlfDelay: Infinity })),
     samples: jsonLines(join(directory, 'samples.jsonl')),
     statements: {

@@ -5,7 +5,7 @@ import {
   type AuthMailFixtureName,
 } from '@/auth/test-support/auth-mail-fixtures';
 
-// The confirmed auth mails as the API renders them (apps/api/src/auth/mail/__fixtures__, kept equal to the renderer
+// The confirmed auth mails as the API renders them (apps/api/src/user/auth/mail/__fixtures__, kept equal to the renderer
 // by the API spec), each drawn as it is in frames as wide as the mail body gets on a phone (320, 375), a tablet (768)
 // and a PC (1280). The stories render no mail of their own: a render change reaches them through the fixtures.
 

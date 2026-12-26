@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 
 import { main } from '../../../agents/common/runner-log-check.mjs';
@@ -1205,4 +1205,430 @@ test('evidence without a record pointing at a run plan keeps its judgment (KNU-C
     assert.deepEqual(json(out).violations, [], label);
     assert.equal(code, 0, label);
   }
+});
+
+// OSS-RL P8 8b R8b-4 (Q-POSTMERGE): the receiver of an evidence gaps row is one of the known values before the review is
+// registered. The other rules of a row stay with the registration.
+const GAP = { check: 'pnpm check', reason: 'the CI runs it', receiver: 'ci' };
+const gapCheck = (gaps, argv = ['--json']) =>
+  run(
+    [...argv, '--evidence', 'evidence.json', '--header', HEADER],
+    fixture({ runner: 'parent', records: [record()], gaps }),
+  );
+test('a gaps row of a receiver other than ci passes as it is (R8b-4, OSS-RL P12 R12-2)', () => {
+  const known = gapCheck(
+    ['post-run', 'post-merge', 'none'].map((receiver) => ({ ...GAP, receiver })),
+  );
+  assert.deepEqual(json(known.out).violations, [], 'R8b-4: these receivers pass');
+  assert.equal(known.code, 0);
+});
+
+test('a gaps row whose receiver is no known value is gap-receiver-unknown (R8b-4)', () => {
+  const rows = [
+    { ...GAP, receiver: 'post-run' },
+    { ...GAP, receiver: 'later' },
+    { ...GAP, receiver: undefined },
+  ];
+  const unknown = gapCheck(rows);
+  assert.equal(unknown.code, 1, 'R8b-4: an unknown receiver is refused before the registration');
+  assert.deepEqual(
+    json(unknown.out).violations.map(({ gap: index, kind, check: name }) => [index, kind, name]),
+    [
+      [1, 'gap-receiver-unknown', 'pnpm check'],
+      [2, 'gap-receiver-unknown', 'pnpm check'],
+    ],
+  );
+  assert.match(json(unknown.out).violations[0].detail, /"later".*ci, post-run, post-merge, none/u);
+  assert.equal(json(unknown.out).summary.violations, 2);
+  assert.match(gapCheck(rows, []).out, /^gaps\[1\]\tgap-receiver-unknown\t\t/mu);
+});
+
+// OSS-RL P12 R12-2: a ci row passes only when the CI plan of this change runs its check: every name in its `targets` is
+// in the CI target list (evidence-selector ci-targets) a record of this round points at.
+const CI_SCHEMA = 'evidence-selector-ci-targets/v1';
+const CI_LIST = ['api:ci:check', 'web:ci:check', 'web:ci:test'];
+const CI_GAP = { check: 'web unit', reason: 'the CI runs it', receiver: 'ci' };
+const ciRecord = (path, fields = {}) =>
+  record({
+    command: `node scripts/htyc.mjs common:evidence-selector ci-targets --base dev --out ${path}`,
+    outputPaths: [path],
+    observedResult: undefined,
+    ...fields,
+  });
+function ciCheck({ gaps, lists = [CI_LIST], schema = CI_SCHEMA, records = [], plan, argv }) {
+  const root = fixture({
+    runner: 'parent',
+    gaps,
+    records: [
+      record(),
+      ...lists.map((_, index) => ciRecord(`ci/${index}.json`)),
+      ...(plan === undefined ? [] : [planRecord()]),
+      ...records,
+    ],
+  });
+  for (const directory of ['ci', 'plan']) mkdirSync(resolve(root, directory));
+  lists.forEach((targets, index) =>
+    writeFileSync(resolve(root, `ci/${index}.json`), JSON.stringify({ schema, targets })),
+  );
+  writeFileSync(
+    resolve(root, 'plan/run-plan.json'),
+    JSON.stringify({ schema: 'evidence-selector-run-plan/v1', gaps: plan ?? [] }),
+  );
+  return run([...(argv ?? ['--json']), '--evidence', 'evidence.json', '--header', HEADER], root);
+}
+const ciKinds = (options, name) => {
+  const { code, out } = ciCheck(options);
+  const found = json(out).violations.map(({ gap, kind, check: of }) => [gap, kind, of]);
+  assert.equal(code, found.length ? 1 : 0, name);
+  return found;
+};
+
+test('a ci gaps row passes only when every target it names is in the CI target list (OSS-RL P12 R12-2)', () => {
+  const row = (targets) => ({ ...CI_GAP, ...(targets === undefined ? {} : { targets }) });
+  for (const [name, targets, kind] of [
+    ['a listed name', ['web:ci:test'], null],
+    ['two listed names', ['web:ci:test', 'api:ci:check'], null],
+    ['a name that is not listed', ['web:ci:e2e'], 'ci-target-unknown'],
+    ['one of two names not listed', ['web:ci:test', 'web:ci:e2e'], 'ci-target-unknown'],
+    ['no targets', undefined, 'ci-targets-missing'],
+    ['an empty list', [], 'ci-targets-missing'],
+    ['a text', 'web:ci:test', 'ci-targets-missing'],
+  ])
+    assert.deepEqual(
+      ciKinds({ gaps: [row(targets)] }, name),
+      kind ? [[0, kind, 'web unit']] : [],
+      `R12-2: ${name}`,
+    );
+});
+
+test('the violation of a ci gaps row shows the names to choose from (OSS-RL P12 R12-2)', () => {
+  const detail = (options) => json(ciCheck(options).out).violations[0]?.detail ?? '';
+  const unknown = detail({ gaps: [{ ...CI_GAP, targets: ['web:ci:test', 'web:ci:e2e'] }] });
+  assert.match(unknown, /web unit: .*web:ci:e2e/u, 'R12-2: the name that is not listed');
+  // The names of the same project come first.
+  assert.match(unknown, /web:ci:check, web:ci:test, api:ci:check/u, 'R12-2: the listed names');
+  assert.match(detail({ gaps: [CI_GAP] }), /api:ci:check, web:ci:check, web:ci:test/u);
+  const many = Array.from({ length: 60 }, (_, index) => `p${String(index).padStart(2, '0')}:t`);
+  const cut = detail({ gaps: [{ ...CI_GAP, targets: ['p59:none'] }], lists: [many] });
+  assert.match(cut, /p59:t, p00:t/u, 'R12-2: the project of the wrong name is not cut');
+  assert.match(cut, /20 more in ci\/0\.json/u, 'R12-2: a long list is cut and names its file');
+  const listed = (count) => detail({ gaps: [CI_GAP], lists: [many.slice(0, count)] });
+  assert.match(listed(40), /p39:t; a check/u, 'R12-2: a list of the limit is whole');
+  assert.match(listed(41), /p39:t and 1 more in ci\/0\.json; /u, 'R12-2: one name over the limit');
+  assert.match(
+    ciCheck({ gaps: [CI_GAP], argv: [] }).out,
+    /^gaps\[0\]\tci-targets-missing\t\tweb unit: /mu,
+    'R12-2: the text output',
+  );
+});
+
+test('a ci gaps row needs a CI target list of this round (OSS-RL P12 R12-2)', () => {
+  const gaps = [{ ...CI_GAP, targets: ['web:ci:test'] }];
+  const missing = [[0, 'ci-list-missing', 'web unit']];
+  assert.deepEqual(ciKinds({ gaps, lists: [] }), missing, 'R12-2: no list');
+  assert.deepEqual(ciKinds({ gaps, schema: 'other/v1' }), missing, 'R12-2: another schema');
+  assert.deepEqual(ciKinds({ gaps, lists: ['web:ci:test'] }), missing, 'R12-2: no names in it');
+  // The list of a carried record is the one of an earlier commit.
+  const root = fixture({
+    runner: 'parent',
+    gaps,
+    records: [record(), ciRecord('ci/0.json', { carriedFrom: '48312215-a69789d4' })],
+  });
+  mkdirSync(resolve(root, 'ci'));
+  writeFileSync(
+    resolve(root, 'ci/0.json'),
+    JSON.stringify({ schema: CI_SCHEMA, targets: CI_LIST }),
+  );
+  const carried = run(['--json', '--evidence', 'evidence.json', '--header', HEADER], root);
+  assert.ok(
+    json(carried.out).violations.some(({ kind }) => kind === 'ci-list-missing'),
+    'R12-2: a carried list',
+  );
+  // With two lists a name has to be in both.
+  assert.deepEqual(
+    ciKinds({ gaps, lists: [CI_LIST, ['api:ci:check']] }),
+    [[0, 'ci-target-unknown', 'web unit']],
+    'R12-2: two lists',
+  );
+  assert.deepEqual(ciKinds({ gaps, lists: [CI_LIST, ['web:ci:test']] }), []);
+  // The CI of a change can run no target: the list is there and has no name to choose.
+  assert.deepEqual(
+    ciKinds({ gaps, lists: [[]] }),
+    [[0, 'ci-target-unknown', 'web unit']],
+    'R12-2: a list without a name',
+  );
+  assert.match(
+    json(ciCheck({ gaps, lists: [[]] }).out).violations[0].detail,
+    /it runs no target; /u,
+    'R12-2: what a list without a name says',
+  );
+  assert.deepEqual(ciKinds({ gaps: [CI_GAP], lists: [[]] }), [
+    [0, 'ci-targets-missing', 'web unit'],
+  ]);
+});
+
+test('a ci gaps row of the run plan needs no targets, any other ci row does (OSS-RL P12 R12-2)', () => {
+  assert.deepEqual(ciKinds({ gaps: PLAN_GAPS, plan: PLAN_GAPS, lists: [] }), []);
+  // A reworded copy is the run plan comparison's: one violation, for the row that is missing.
+  assert.deepEqual(
+    ciKinds({ gaps: [{ ...PLAN_GAPS[0], reason: 'late' }, PLAN_GAPS[1]], plan: PLAN_GAPS }),
+    [[undefined, 'run-plan-gap-missing', PLAN_GAPS[0].check]],
+  );
+  assert.deepEqual(
+    ciKinds({ gaps: [...PLAN_GAPS, CI_GAP], plan: PLAN_GAPS }),
+    [[2, 'ci-targets-missing', 'web unit']],
+    'R12-2: a row the plan does not have',
+  );
+  // The plan hands this check to a run after the review: a second row cannot say that the CI runs it.
+  assert.deepEqual(
+    ciKinds({ gaps: [...PLAN_GAPS, { ...PLAN_GAPS[1], receiver: 'ci' }], plan: PLAN_GAPS }),
+    [[2, 'ci-targets-missing', PLAN_GAPS[1].check]],
+    'R12-2: a post-run check of the plan',
+  );
+  // Rows that are no objects are left to the registration, and those of a run plan are no rows.
+  assert.deepEqual(ciKinds({ gaps: [null, 'ci'] }), []);
+  assert.deepEqual(
+    ciKinds({ gaps: [CI_GAP], plan: [null, 'web unit'] }),
+    [[0, 'ci-targets-missing', 'web unit']],
+    'R12-2: run plan rows that are no objects',
+  );
+});
+
+// The registration checks the whole evidence, with the records of an earlier round in it: the run plan of such a record
+// still speaks for the rows the evidence copies from it.
+test('a ci gaps row of a carried run plan passes in the evidence of the registration (OSS-RL P12 R12-2)', () => {
+  const outputPaths = ['logs/carried.log', 'plan/run-plan.json'];
+  const [produced] = producedRound().commandsActuallyRun;
+  const digests = { produced: OUTPUT_DIGEST, current: OUTPUT_DIGEST };
+  const round = producedRound({
+    commandsActuallyRun: [{ ...produced, outputPaths }],
+    outputDigests: Object.fromEntries(outputPaths.map((path) => [path, digests])),
+  });
+  const kindsOf = (gaps) => {
+    const records = [carried({ outputPaths }), record()];
+    const root = carryRoot(records, { basis: { [PRODUCED]: round } });
+    mkdirSync(resolve(root, 'plan'));
+    writeFileSync(
+      resolve(root, 'plan/run-plan.json'),
+      JSON.stringify({ schema: 'evidence-selector-run-plan/v1', gaps: PLAN_GAPS }),
+    );
+    writeFileSync(
+      resolve(root, 'evidence.json'),
+      JSON.stringify({ runner: 'parent', records, gaps }),
+    );
+    return json(carryCheck(root).out).violations.map(({ kind, check: of }) => [kind, of]);
+  };
+  assert.deepEqual(kindsOf(PLAN_GAPS), [], 'R12-2: the rows of the carried run plan');
+  assert.deepEqual(
+    kindsOf([...PLAN_GAPS, CI_GAP]),
+    [['ci-targets-missing', 'web unit']],
+    'R12-2: a row the carried run plan does not have',
+  );
+});
+
+test('the confirm comparison names a gaps row with an unknown receiver (R8b-4)', () => {
+  const root = confirmRoot();
+  const path = resolve(root, 'confirm/evidence.json');
+  const evidence = JSON.parse(readFileSync(path, 'utf8'));
+  evidence.gaps = [{ check: 'pnpm check', reason: 'the CI runs it', receiver: 'later' }];
+  writeFileSync(path, JSON.stringify(evidence));
+  const { code, out } = confirmCheck(root);
+  assert.equal(code, 1, 'R8b-4: the confirm evidence is checked too');
+  assert.deepEqual(json(out).reasons, ['carry-confirm-mismatch: gaps[0]']);
+});
+
+// OSS-RL P13 R13-1: a run plan and a CI target list are made for one commit (`head`). Those of another commit passed as
+// long as their rows and names matched.
+const OTHER_COMMIT = 'd'.repeat(40);
+const RUN_PLAN = { schema: 'evidence-selector-run-plan/v1', gaps: [] };
+const CI_TARGETS = { schema: CI_SCHEMA, targets: CI_LIST };
+function commitAll(root) {
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.invalid', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim();
+  git('add', '-A');
+  git('commit', '-qm', 'base');
+  return git('rev-parse', 'HEAD');
+}
+const writeJson = (root, path, value) => {
+  mkdirSync(resolve(root, dirname(path)), { recursive: true });
+  writeFileSync(resolve(root, path), JSON.stringify(value));
+};
+// Record 1 points at the run plan and record 2 at the CI target list, each made at `head` unless `heads` says otherwise.
+function headCheck(heads, { committed = true, argv = ['--json'] } = {}) {
+  const root = fixture({
+    runner: 'parent',
+    records: [record(), planRecord(), ciRecord('ci/0.json')],
+  });
+  const head = committed ? commitAll(root) : OTHER_COMMIT;
+  writeJson(root, 'plan/run-plan.json', { ...RUN_PLAN, head, ...heads.plan });
+  writeJson(root, 'ci/0.json', { ...CI_TARGETS, head, ...heads.list });
+  const result = run([...argv, '--evidence', 'evidence.json', '--header', HEADER], root);
+  return { ...result, head };
+}
+const placesOf = (found) => found.map(({ record: index, kind, path }) => [index, kind, path]);
+const HEAD_FILES = [
+  ['plan', 1, 'plan/run-plan.json'],
+  ['list', 2, 'ci/0.json'],
+];
+
+test('a run plan or a CI target list of another commit is a violation (OSS-RL P13 R13-1)', () => {
+  for (const [name, index, path] of HEAD_FILES) {
+    const { code, out, head } = headCheck({ [name]: { head: OTHER_COMMIT } });
+    const { violations, warnings } = json(out);
+    assert.deepEqual(
+      placesOf(violations),
+      [[index, 'evidence-of-another-commit', path]],
+      `R13-1: ${name} of another commit`,
+    );
+    assert.ok(
+      [OTHER_COMMIT, head].every((commit) => violations[0].detail.includes(commit)),
+      violations[0].detail,
+    );
+    assert.deepEqual(warnings, []);
+    assert.equal(code, 1);
+  }
+  const both = headCheck({ plan: { head: OTHER_COMMIT }, list: { head: OTHER_COMMIT } });
+  assert.deepEqual(
+    json(both.out).violations.map(({ record: index }) => index),
+    [1, 2],
+  );
+});
+
+test('a run plan or a CI target list whose commit cannot be compared is a warning that keeps the exit (OSS-RL P13 R13-1)', () => {
+  for (const [name, index, path] of HEAD_FILES)
+    for (const head of [undefined, null, '', 7]) {
+      const { code, out } = headCheck({ [name]: { head } });
+      assert.deepEqual(
+        placesOf(json(out).warnings),
+        [[index, 'evidence-commit-unknown', path]],
+        `R13-1: ${name} with head ${JSON.stringify(head)}`,
+      );
+      assert.match(json(out).warnings[0].detail, /does not name the commit/u);
+      assert.deepEqual(json(out).violations, []);
+      assert.equal(code, 0);
+    }
+  const none = headCheck({}, { committed: false });
+  const { warnings } = json(none.out);
+  assert.deepEqual(
+    placesOf(warnings),
+    HEAD_FILES.map(([, index, path]) => [index, 'evidence-commit-unknown', path]),
+    'R13-1: a repository without a commit',
+  );
+  for (const { detail } of warnings) assert.match(detail, /^the HEAD of .+ cannot be read/u);
+  assert.equal(none.code, 0);
+  // The text output names the file: such a warning has no line.
+  assert.match(
+    headCheck({ plan: { head: undefined } }, { argv: [] }).out,
+    /^record 1\twarning evidence-commit-unknown\tplan\/run-plan\.json\t\S/mu,
+    'R13-1: the text output',
+  );
+});
+
+test('a run plan and a CI target list of the HEAD commit pass (OSS-RL P13 R13-1 regression)', () => {
+  const { code, out } = headCheck({});
+  assert.deepEqual([json(out).violations, json(out).warnings], [[], []]);
+  assert.equal(code, 0);
+});
+
+test('the commit of a carried run plan or CI target list is not compared (OSS-RL P13 R13-1)', () => {
+  const outputPaths = ['logs/carried.log', 'plan/run-plan.json', 'ci/0.json'];
+  const [produced] = producedRound().commandsActuallyRun;
+  const digests = { produced: OUTPUT_DIGEST, current: OUTPUT_DIGEST };
+  const round = producedRound({
+    commandsActuallyRun: [{ ...produced, outputPaths }],
+    outputDigests: Object.fromEntries(outputPaths.map((path) => [path, digests])),
+  });
+  const checked = (own) => {
+    const root = carryRoot([carried({ outputPaths }), record(), ...own], {
+      basis: { [PRODUCED]: round },
+    });
+    commitAll(root);
+    writeJson(root, 'plan/run-plan.json', { ...RUN_PLAN, head: OTHER_COMMIT });
+    writeJson(root, 'ci/0.json', CI_TARGETS);
+    writeJson(root, 'ci/1.json', { ...CI_TARGETS, head: OTHER_COMMIT });
+    return carryCheck(root);
+  };
+  const alone = checked([]);
+  assert.deepEqual([json(alone.out).violations, json(alone.out).warnings], [[], []]);
+  assert.equal(alone.code, 0);
+  // A record of this round beside it is compared, under its own place in the evidence.
+  assert.deepEqual(
+    placesOf(json(checked([ciRecord('ci/1.json')]).out).violations),
+    [[2, 'evidence-of-another-commit', 'ci/1.json']],
+    'R13-1: a record of this round after a carried one',
+  );
+});
+
+// S230: a runner that read `$?` too late wrote exit 0 for a step whose tool said it failed: `shasum` could not read a
+// file, or a search ended with exit 2 (an error, not a zero hit).
+const FAILURE_LINES = [
+  '$ shasum -a 256 -c list.sha256',
+  'a.json: OK',
+  'shasum: WARNING: 1 listed file could not be read',
+  '$ rg -n --glob x docs',
+  'rg exit=2',
+  'control git grep exit=128 label=base',
+  'exit=0',
+];
+test('a tool failure line in the log of an exit 0 record is a warning that keeps the exit (S230)', () => {
+  const checked = logCheck(FAILURE_LINES);
+  assert.equal(checked.code, 0, checked.out);
+  const result = json(checked.out);
+  assert.deepEqual(result.violations, []);
+  assert.deepEqual(
+    result.warnings.map(({ record: index, kind, path, line }) => [index, kind, path, line]),
+    [
+      [0, 'failure-line-with-exit-0', 'logs/steps.log', 4],
+      [0, 'failure-line-with-exit-0', 'logs/steps.log', 6],
+      [0, 'failure-line-with-exit-0', 'logs/steps.log', 7],
+    ],
+    'S230: each failure line is named',
+  );
+  assert.match(result.warnings[0].detail, /shasum: WARNING: 1 listed file could not be read/u);
+  assert.match(result.warnings[0].detail, /say in the log why the failure is expected$/u);
+  const text = run(['--evidence', 'evidence.json', '--header', HEADER], checked.root);
+  assert.match(
+    text.out,
+    /^record 0\twarning failure-line-with-exit-0\tlogs\/steps\.log:4\t/mu,
+    'S230: the text output lists it',
+  );
+  for (const tool of ['sha256sum', 'sha1sum', 'md5sum'])
+    assert.equal(
+      json(logCheck([`${tool}: WARNING: 2 computed checksums did NOT match`, 'exit=0']).out)
+        .warnings.length,
+      1,
+      `S230: ${tool}`,
+    );
+});
+
+test('a failed record, a zero hit, another command and quoted text give no failure-line warning (S230)', () => {
+  const failed = logCheck([...FAILURE_LINES.slice(0, -1), 'exit=1'], { exit: 1 });
+  assert.deepEqual(json(failed.out).warnings, []);
+  for (const line of [
+    'control rg exit=0',
+    'python exit=2',
+    'the runner wrote rg exit=2 here',
+    'a note: shasum: WARNING: 1 listed file could not be read',
+    'shasum: WARNING: no list',
+    'fatal: not a git repository',
+  ])
+    assert.deepEqual(json(logCheck([line, 'exit=0']).out).warnings, [], line);
+});
+
+test('a refused header and a refused first line say what is needed (S230)', () => {
+  const { code, err } = run(
+    ['--evidence', 'evidence.json', '--header', 'KNU review snapshot'],
+    fixture({ runner: 'parent', records: [record()] }),
+  );
+  assert.equal(code, 2);
+  assert.match(err, /\blogHeader\b/u, 'S230: the message names where the header comes from');
+  const root = fixture({ runner: 'parent', records: [record({ outputPaths: ['logs/list.txt'] })] });
+  writeFileSync(resolve(root, 'logs/list.txt'), 'scripts/a.test.mjs\n');
+  const [violation] = json(checkJson(root).out).violations;
+  assert.equal(violation.kind, 'header-mismatch');
+  assert.match(violation.detail, /^first line is "scripts\/a\.test\.mjs"/u);
+  assert.match(violation.detail, /\.txt/u, 'S230: a .txt output needs the header line too');
 });

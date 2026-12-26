@@ -11,7 +11,7 @@ import {
   BackgroundJobMetricsService,
   drainBackgroundJob,
   runBackgroundJobTick,
-} from '../../background-jobs/background-job-metrics.service.js';
+} from '../background-jobs/background-job-metrics.service.js';
 import {
   DOMAIN_METRICS_PORT,
   recordDomainMetricSafely,
@@ -33,6 +33,7 @@ export const DATABASE_MAINTENANCE_TABLES = [
   'AuthMailOutboxEvent',
   'ChatRealtimeOutboxEvent',
   'NotificationOutboxEvent',
+  'NotificationMailOutboxEvent',
   'AuthSecurityEvent',
   'AuthSession',
   'LoginAttempt',
@@ -120,6 +121,8 @@ export class DatabaseTableStatsService implements OnApplicationBootstrap, OnModu
 
     this.activeRead = runBackgroundJobTick(
       this.backgroundJobMetrics,
+      // Its gauges describe the database to whichever API answers the scrape.
+      'every-instance',
       'database_table_stats',
       async () => {
         await this.collectOnce();

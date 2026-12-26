@@ -62,9 +62,9 @@ describe('roommateSearchViewModel', () => {
     expect(vm.summaryOnly).toBe(true);
     expect(vm.detailViewable).toBe(false);
     expect(vm.profileVisibilityBadge).toBeNull();
-    expect(vm.actionStateLabel).toBe('다른 건물 유저는 프로필 요약만 확인 가능해요');
+    expect(vm.actionStateLabel).toBe('다른 건물 회원은 프로필 요약만 확인 가능해요');
     expect(vm.actionStateBadges).toEqual([
-      { label: '다른 건물 유저는 프로필 요약만 확인 가능해요', tone: 'slate' },
+      { label: '다른 건물 회원은 프로필 요약만 확인 가능해요', tone: 'slate' },
     ]);
   });
 
@@ -159,12 +159,12 @@ describe('roommateSearchViewModel', () => {
     expect(vm.pendingMatchRequest).toEqual({
       id: 'request-1',
       direction: 'SENT',
-      label: '이미 요청을 보낸 사용자',
+      label: '이미 요청을 보낸 회원',
     });
-    expect(vm.actionStateLabel).toBe('이미 요청을 보낸 사용자');
+    expect(vm.actionStateLabel).toBe('이미 요청을 보낸 회원');
     expect(vm.actionStateBadges).toEqual([
       { label: '대화 불가', tone: 'amber' },
-      { label: '이미 요청을 보낸 사용자', tone: 'amber' },
+      { label: '이미 요청을 보낸 회원', tone: 'amber' },
     ]);
   });
 
@@ -180,10 +180,10 @@ describe('roommateSearchViewModel', () => {
       },
     });
 
-    expect(vm.pendingMatchRequest?.label).toBe('매칭 요청을 받은 사용자');
+    expect(vm.pendingMatchRequest?.label).toBe('매칭 요청을 받은 회원');
     expect(vm.actionStateBadges).toEqual([
       { label: '대화 불가', tone: 'amber' },
-      { label: '매칭 요청을 받은 사용자', tone: 'purple' },
+      { label: '매칭 요청을 받은 회원', tone: 'purple' },
     ]);
   });
 
@@ -323,7 +323,7 @@ describe('roommateSearchViewModel', () => {
 
     expect(vm.targetUserId).toBe('target-user-1');
     expect(vm.nickname).toBe('저장한 룸메이트');
-    expect(vm.intro).toBe('저장한 항목이 현재 정책상 보이지 않아요.');
+    expect(vm.intro).toBe('볼 수 없는 프로필이에요');
     expect(vm.detailEntryToken).toBeNull();
     expect(vm.bookmarkAction?.accessibilityLabel).toBe('저장한 룸메이트 관심 목록 해제');
   });

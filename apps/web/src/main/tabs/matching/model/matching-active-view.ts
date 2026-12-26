@@ -53,8 +53,7 @@ export function toMatchingActiveView(activeMatch: CurrentActiveMatchSummary): Ma
   return {
     id: activeMatch.id,
     counterpartUserId: activeMatch.counterpartUserId,
-    nickname:
-      activeMatch.counterpartNickname ?? summary?.profileSummary.nickname ?? '매칭된 사용자',
+    nickname: activeMatch.counterpartNickname ?? summary?.profileSummary.nickname ?? '매칭된 상대',
     intro: summary?.profileSummary.intro || null,
     startedAt: activeMatch.startedAt,
     score: scoreVisible ? activeMatch.matchScore! : null,

@@ -18,7 +18,7 @@ function ChoiceStates() {
       <Checkbox strong label={signupConsentCopy.all} checked={agreed} onChange={setAgreed} />
       <Checkbox
         label={signupConsentCopy.terms}
-        hint={signupConsentCopy.termsSummary}
+        hint={'항목 아래에 붙는 설명이에요.'}
         checked
         onChange={ignore}
       />

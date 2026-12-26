@@ -603,7 +603,7 @@ describe('MatchingTab canonical runtime', () => {
 
     await user.click(await screen.findByRole('button', { name: '도윤 프로필 상세 보기' }));
     const dialog = await screen.findByRole('dialog', { name: '요청 상대 프로필' });
-    expect(within(dialog).getByText('상대가 시즌 참여를 철회했어요.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('상대가 시즌 참여를 철회했어요.')).toBeInTheDocument();
     expect(
       within(dialog).getByText('상대가 시즌 참여를 철회해 프로필을 볼 수 없어요.'),
     ).toBeInTheDocument();
@@ -688,7 +688,7 @@ describe('MatchingTab canonical runtime', () => {
     );
 
     expect(
-      screen.getByText('매칭 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.'),
+      screen.getByText('매칭 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/raw upstream/i)).not.toBeInTheDocument();
     expect(screen.getByTestId('matching-tab-layout')).toHaveClass('max-w-md', 'md:max-w-5xl');
@@ -700,11 +700,11 @@ describe('MatchingTab canonical runtime', () => {
   it.each([
     {
       consistency: { kind: 'transitioning', nextMismatchCount: 1 } as const,
-      message: '시즌 전환을 확인하고 있어요. 잠시만 기다려주세요.',
+      message: '시즌 전환을 확인하고 있어요. 잠시만 기다려 주세요.',
     },
     {
       consistency: { kind: 'mismatch', nextMismatchCount: 2 } as const,
-      message: '홈과 매칭의 시즌 정보가 달라 최신 상태를 다시 확인해야 해요.',
+      message: '최신 정보로 다시 불러와 주세요.',
     },
   ])(
     'season $consistency.kind 상태는 action을 합성하지 않고 공통 shell에서 닫는다',
@@ -771,7 +771,7 @@ describe('MatchingTab canonical runtime', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: '매칭된 사용자' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '매칭된 상대' })).toBeInTheDocument();
     expect(screen.getByTestId('matching-tab-layout')).toHaveClass('md:max-w-5xl');
   });
 
@@ -897,7 +897,7 @@ describe('MatchingTab canonical runtime', () => {
     await user.click(screen.getByRole('button', { name: '수락하기' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '매칭 상태가 변경되었어요. 최신 상태를 다시 확인해주세요.',
+      '매칭 상태가 변경되었어요. 최신 상태를 다시 확인해 주세요.',
     );
     expect(screen.getByText('요청 1건 자동 종료')).toBeInTheDocument();
     expect(screen.queryByText(/raw upstream target hidden/)).not.toBeInTheDocument();
@@ -926,7 +926,7 @@ describe('MatchingTab canonical runtime', () => {
     const dialog = await screen.findByRole('dialog', { name: '확정된 룸메이트 프로필' });
     expect(dialog).toBeInTheDocument();
     expect(
-      within(dialog).getByRole('heading', { name: '생활패턴 적합도 분석 결과' }),
+      await within(dialog).findByRole('heading', { name: '생활패턴 적합도 분석 결과' }),
     ).toBeInTheDocument();
     const detailUrl = new URL(String(fetchMock.mock.calls[1]?.[0]), 'http://localhost');
     expect(detailUrl.pathname).toBe('/api/profiles/user-2');
@@ -964,7 +964,7 @@ describe('MatchingTab canonical runtime', () => {
 
     await user.click(await screen.findByRole('button', { name: '도윤 프로필 상세 보기' }));
     const dialog = await screen.findByRole('dialog', { name: '확정된 룸메이트 프로필' });
-    expect(within(dialog).getByText('상대가 시즌 참여를 철회했어요.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('상대가 시즌 참여를 철회했어요.')).toBeInTheDocument();
     expect(within(dialog).queryByText('현재 매칭도 92점')).not.toBeInTheDocument();
   });
 
@@ -990,7 +990,9 @@ describe('MatchingTab canonical runtime', () => {
 
     await user.click(await screen.findByRole('button', { name: '도윤 프로필 상세 보기' }));
     const dialog = await screen.findByRole('dialog', { name: '확정된 룸메이트 프로필' });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('프로필을 확인하지 못했어요');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '프로필을 확인하지 못했어요',
+    );
     expect(within(dialog).queryByText(/raw upstream profile error/)).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: '다시 시도' }));
@@ -1044,8 +1046,10 @@ describe('MatchingTab canonical runtime', () => {
     await user.click(await screen.findByRole('button', { name: '매칭 해제에 동의' }));
     await user.click(screen.getByRole('button', { name: '해제 동의하기' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      '두 사람 모두 동의해 매칭이 해제되었어요.',
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '두 사람 모두 동의해 매칭이 해제되었어요.',
+      ),
     );
     expect(screen.queryByRole('heading', { name: '확정된 룸메이트' })).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(

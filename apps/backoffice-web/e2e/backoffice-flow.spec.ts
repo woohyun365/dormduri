@@ -1,6 +1,23 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page, type Response } from '@playwright/test';
 import { createMemberInquiry, recordedViews, writeAsMember } from './support/member-inquiries';
+import {
+  collegeChangesLeft,
+  createMember,
+  openSessions,
+  recordedMemberViews,
+  useUpCollegeChange,
+} from './support/members';
+import {
+  accountStatus,
+  createProfileReport,
+  introHidden,
+  notificationKinds,
+  recordedReportViews,
+  waitingWithdrawals,
+  type ProfileReport,
+} from './support/reports';
+import { WITHDRAWN_MEMBER } from './support/retained-data';
 import { totpCode } from './support/totp';
 import {
   addVirtualAuthenticator,
@@ -12,7 +29,9 @@ import {
  * Registration → login → access request → approval → audit against the real backoffice API, with
  * the owner on a platform passkey and the second operator on a security key, then the legal
  * documents (JSON import → edit → publish request → single-approver approval → comparison →
- * withdrawal), member inquiries answered and closed, and every other BFF route once (rejection,
+ * withdrawal), notices, FAQ articles, member inquiries answered and closed, the retained data of a withdrawn member
+ * (lookup → request → approval → one opening → a refused second one), a member the case handling operator looks up and a
+ * word that brings the nickname into review, a nickname replaced with a temporary one and put back, a report decided and the measures it took changed and taken back, and every other BFF route once (rejection,
  * cancellation, invitation revoke, deactivation, monthly review, credential reissue, recovery logins and a
  * recovery passkey, a password change and a password reset code), so each route meets the real API's status
  * and body. Every page is checked for CSP violations; the session cookie and the response headers are checked
@@ -36,6 +55,24 @@ const LEAVER = {
   name: '퇴직 운영자',
 };
 
+const OFFICER = {
+  email: 'retention@backoffice.test',
+  password: 'retention e2e password 2026',
+  name: '보존 담당 운영자',
+};
+
+const CASE_OPERATOR = {
+  email: 'cases@backoffice.test',
+  password: 'cases e2e password 2026',
+  name: '사건 처리 운영자',
+};
+
+const CONTENT_OPERATOR = {
+  email: 'content@backoffice.test',
+  password: 'content e2e password 2026',
+  name: '콘텐츠 운영자',
+};
+
 /** Ended access notices (README §4): the login page's, and the console shell's without the last sentence. */
 const CLOSED_SHELL_NOTICE =
   '이 접속은 끝났습니다. 다른 창에서 로그아웃했거나 역할·계정 상태가 바뀌었을 수 있습니다.';
@@ -45,11 +82,21 @@ const CLOSED_LOGIN_NOTICE = `${CLOSED_SHELL_NOTICE} 다시 로그인하세요.`;
 const reachedRoutes = new Set<string>();
 // A path id is a segment of its own, inside the path or at its end (a legal draft save posts to the draft's path).
 const UUID_SEGMENT = /\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/gu;
+/** Next takes the title away for a moment on every move between pages; an accessibility check waits for it. */
+const PAGE_TITLE = '돔두리 백오피스';
+/** One of the first FAQ articles: its migration gave it a word id. */
+const FIRST_FAQ = { id: 'support-signup-eligibility', question: '누가 가입할 수 있나요?' };
+
+/** No accessibility violation on the page as it is now. */
+async function accessible(page: Page) {
+  await expect(page).toHaveTitle(PAGE_TITLE);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+}
 
 function recordReachedRoute(response: Response) {
   const url = new URL(response.url());
   if (url.pathname.startsWith('/api/') && response.status() < 300) {
-    reachedRoutes.add(url.pathname.replace(UUID_SEGMENT, '/:id'));
+    reachedRoutes.add(url.pathname.replace(FIRST_FAQ.id, ':id').replace(UUID_SEGMENT, '/:id'));
   }
 }
 
@@ -65,6 +112,10 @@ test.describe.configure({ mode: 'serial' });
 let owner: Operator;
 let operator: Operator;
 let leaver: Operator | undefined;
+let officer: Operator | undefined;
+let caseOperator: Operator | undefined;
+let contentOperator: Operator | undefined;
+let report: ProfileReport | undefined;
 let operatorCode: string;
 let ownerTotpSecret: string;
 let ownerRecoveryCode: string;
@@ -104,16 +155,16 @@ async function register(
   { confirmTotp }: { readonly confirmTotp: boolean },
 ) {
   await page.goto('/register');
-  await page.getByLabel('등록 code', { exact: true }).fill(code);
+  await page.getByLabel('등록 코드', { exact: true }).fill(code);
   await page.getByRole('button', { name: '다음' }).click();
   await page.getByLabel('비밀번호', { exact: true }).fill(password);
   await page.getByLabel('비밀번호 확인', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'passkey 만들고 등록' }).click();
-  await expect(page.getByRole('list', { name: '복구 code' }).getByRole('listitem')).toHaveCount(10);
+  await expect(page.getByRole('list', { name: '복구 코드' }).getByRole('listitem')).toHaveCount(10);
   if (confirmTotp) {
     const secret = (await page.getByTestId('totp-secret').textContent())!.trim();
     ownerTotpSecret = secret;
-    await page.getByLabel('인증 앱의 6자리 code', { exact: true }).fill(totpCode(secret));
+    await page.getByLabel('인증 앱의 6자리 코드', { exact: true }).fill(totpCode(secret));
     await page.getByRole('button', { name: 'TOTP 확인' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'TOTP를 확인했습니다.' }),
@@ -133,12 +184,18 @@ test.afterEach(() => {
   expect(owner.cspViolations).toEqual([]);
   expect(operator.cspViolations).toEqual([]);
   expect(leaver?.cspViolations ?? []).toEqual([]);
+  expect(officer?.cspViolations ?? []).toEqual([]);
+  expect(caseOperator?.cspViolations ?? []).toEqual([]);
+  expect(contentOperator?.cspViolations ?? []).toEqual([]);
 });
 
 test.afterAll(async () => {
   await owner?.context.close();
   await operator?.context.close();
   await leaver?.context.close();
+  await officer?.context.close();
+  await caseOperator?.context.close();
+  await contentOperator?.context.close();
 });
 
 /**
@@ -172,14 +229,21 @@ async function openNewRequest(page: Page) {
 async function requestRole(
   { page }: Operator,
   kind: 'ROLE_GRANT' | 'ROLE_REVOKE',
-  role: 'OWNER' | 'AUDITOR' | 'LEGAL_EDITOR',
+  role:
+    | 'OWNER'
+    | 'AUDITOR'
+    | 'LEGAL_EDITOR'
+    | 'RETENTION_OFFICER'
+    | 'SUPPORT_OPERATOR'
+    | 'CONTENT_EDITOR',
+  target: { readonly name: string; readonly email: string } = OPERATOR,
 ) {
   await page.goto('/access');
   const { drawer, form } = await openNewRequest(page);
   await form.getByLabel('종류', { exact: true }).selectOption(kind);
   await form
     .getByLabel('대상 운영자', { exact: true })
-    .selectOption({ label: `${OPERATOR.name} (${OPERATOR.email})` });
+    .selectOption({ label: `${target.name} (${target.email})` });
   await form.getByLabel('역할', { exact: true }).selectOption(role);
   await drawer.getByRole('button', { name: '요청 만들기' }).click();
   await expect(
@@ -284,7 +348,7 @@ test('the owner invites an operator who registers with a security key', async ()
     .getByRole('form', { name: '운영자 초대' })
     .getByLabel('이름', { exact: true })
     .fill(OPERATOR.name);
-  await drawer.getByRole('button', { name: '초대 code 만들기' }).click();
+  await drawer.getByRole('button', { name: '초대 코드 만들기' }).click();
   await expect(drawer).toHaveCount(0);
   operatorCode = (await page.getByTestId('invitation-code').textContent())!.trim();
   expect(operatorCode.length).toBeGreaterThanOrEqual(16);
@@ -421,8 +485,7 @@ test('the operator, now an auditor, finds the approval in the audit list', async
   // The auditor reads actors by id; names come with the account list, which needs the owner role.
   await expect(table).not.toContainText(OWNER.name);
 
-  const accessibility = await new AxeBuilder({ page }).analyze();
-  expect(accessibility.violations).toEqual([]);
+  await accessible(page);
 });
 
 test('the owner imports, edits and publishes a legal document as the only approver, then withdraws a revision', async () => {
@@ -491,8 +554,7 @@ test('the owner imports, edits and publishes a legal document as the only approv
   const cancelled = await newestLegalRequest(page, '게시 요청');
   await cancelled.getByRole('button', { name: '요청 취소' }).click();
   await expect(page.getByRole('status').filter({ hasText: '요청을 취소했습니다.' })).toBeVisible();
-  const accessibility = await new AxeBuilder({ page }).analyze();
-  expect(accessibility.violations).toEqual([]);
+  await accessible(page);
   await page.goto(draftUrl);
   await page.getByRole('button', { name: '초안 버리기' }).click();
   await page
@@ -545,8 +607,7 @@ test('the owner writes, publishes, changes and withdraws a notice, then schedule
   await title.fill('알림 지연을 고쳤습니다');
   await page.getByRole('button', { name: '게시한 공지 고치기' }).click();
   await expect(result('공지를 고쳤습니다.')).toBeVisible();
-  const accessibility = await new AxeBuilder({ page }).analyze();
-  expect(accessibility.violations).toEqual([]);
+  await accessible(page);
   await expect(await noticeRow(page, '알림 지연을 고쳤습니다')).toContainText('게시 중');
   await page.getByRole('link', { name: '알림 지연을 고쳤습니다' }).click();
   await page.getByRole('button', { name: '공지 내리기' }).click();
@@ -576,6 +637,72 @@ test('the owner writes, publishes, changes and withdraws a notice, then schedule
   );
 });
 
+test('the owner changes a first FAQ article, and writes, publishes and takes down a new one', async () => {
+  const { page } = owner;
+  const menu = page.getByRole('navigation', { name: '백오피스 메뉴' });
+  const list = page.getByRole('heading', { level: 1, name: 'FAQ', exact: true });
+  const articles = page.getByRole('region', { name: 'FAQ 목록' });
+  const result = (text: string) => page.getByRole('status').filter({ hasText: text });
+  const question = page.getByRole('textbox', { name: '질문', exact: true });
+  const confirmIn = (dialog: string, name: string) =>
+    page.getByRole('alertdialog', { name: dialog }).getByRole('button', { name }).click();
+
+  // A first article is published already: members read its change.
+  await menu.getByRole('link', { name: 'FAQ', exact: true }).click();
+  await expect(articles.getByRole('row')).toHaveCount(12);
+  await accessible(page);
+  await articles.getByRole('link', { name: FIRST_FAQ.question }).click();
+  await expect(question).toHaveValue(FIRST_FAQ.question);
+  await question.fill('재학생이면 누구나 가입할 수 있나요?');
+
+  // The browser's back asks before it drops the change. `page.goBack()` waits for a move the page stopped.
+  const back = () => page.evaluate(() => window.history.back());
+  await question.click();
+  await back();
+  const leaving = page.getByRole('alertdialog', { name: '저장하지 않은 변경' });
+  await leaving.getByRole('button', { name: '닫기' }).click();
+  // The closed dialog leaves the page a moment later; a back within it would find the old one.
+  await expect(page.locator('#unsaved-leave')).toHaveCount(0);
+  await expect(question).toHaveValue('재학생이면 누구나 가입할 수 있나요?');
+  await back();
+  await leaving.getByRole('button', { name: '저장하지 않고 떠나기' }).click();
+  await expect(articles).toBeVisible();
+  await articles.getByRole('link', { name: FIRST_FAQ.question }).click();
+  await question.fill('재학생이면 누구나 가입할 수 있나요?');
+  await page.getByRole('button', { name: '게시한 FAQ 고치기' }).click();
+  await expect(result('FAQ를 고쳤습니다.')).toBeVisible();
+  await accessible(page);
+
+  // A new article: a draft without a place, placed, published and taken down.
+  await menu.getByRole('link', { name: 'FAQ', exact: true }).click();
+  await expect(articles).toContainText('재학생이면 누구나 가입할 수 있나요?');
+  await page.getByRole('button', { name: '새 FAQ 쓰기' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '새 FAQ' })).toBeVisible();
+  await question.fill('매칭을 취소할 수 있나요?');
+  await page.getByLabel('답', { exact: true }).fill('수락하기 전에는 거둘 수 있어요.');
+  await page.getByLabel('분류', { exact: true }).selectOption({ label: '매칭' });
+  await page.getByRole('button', { name: '초안 저장' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'FAQ 초안' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '게시', exact: true })).toBeDisabled();
+  await page.getByLabel('고객센터 순서', { exact: true }).fill('45');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(result('초안을 저장했습니다.')).toBeVisible();
+  await page.getByRole('button', { name: '게시', exact: true }).click();
+  await confirmIn('FAQ 게시', '게시하기');
+  await expect(result('FAQ를 게시했습니다.')).toBeFocused();
+  await expect(list).toBeVisible();
+  await page.getByRole('button', { name: 'FAQ 내리기' }).click();
+  await confirmIn('FAQ 내리기', '내리기');
+  await expect(result('FAQ를 내렸습니다.')).toBeFocused();
+  await menu.getByRole('link', { name: 'FAQ', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'FAQ 상태' })
+    .getByRole('link', { name: '초안', exact: true })
+    .click();
+  await expect(articles.getByRole('row')).toHaveCount(2);
+  await expect(articles).toContainText('매칭을 취소할 수 있나요?');
+});
+
 test('the owner answers and closes member inquiries, and reads one again only when it moved', async () => {
   const { page } = owner;
   const inquiry = await createMemberInquiry('결과 화면이 비어 있어요', '매칭 결과가 안 보입니다.');
@@ -584,7 +711,7 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   const row = (id: string) => page.getByRole('row').filter({ hasText: id.slice(0, 8) });
   const list = page.getByRole('heading', { level: 1, name: '문의', exact: true });
   const result = (text: string) => page.getByRole('status').filter({ hasText: text });
-  const thread = page.getByRole('region', { name: '주고받은 글' }).getByRole('listitem');
+  const thread = page.getByRole('region', { name: '답변과 추가 문의' }).getByRole('listitem');
   const answer = page.getByRole('textbox', { name: '회원에게 보낼 답변' });
 
   // The list names no title; opening the inquiry is the one recorded view.
@@ -594,11 +721,15 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   expect(await recordedViews(inquiry)).toBe(0);
   await row(inquiry.id).getByRole('link').click();
   await expect(page.getByRole('heading', { name: '결과 화면이 비어 있어요' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '문의 본문' })).toHaveText(
+    '매칭 결과가 안 보입니다.',
+  );
+  await expect(thread).toHaveCount(0);
   await answer.fill('고쳤습니다. 다시 열어 주세요.');
   await page.getByRole('button', { name: '답변 보내기' }).click();
   await expect(result('답변을 보냈습니다.')).toBeFocused();
-  await expect(thread).toHaveCount(2);
-  await expect(thread.nth(1)).toContainText(`운영자 ${OWNER.name}`);
+  await expect(thread).toHaveCount(1);
+  await expect(thread.nth(0)).toContainText(`운영자 ${OWNER.name}`);
   expect(await recordedViews(inquiry)).toBe(1);
 
   // The browser's back and forward show what the answer left, not the pages kept from before it.
@@ -607,8 +738,8 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   await expect(row(other.id)).toBeVisible();
   await expect(row(inquiry.id)).toHaveCount(0);
   await page.goForward();
-  await expect(thread).toHaveCount(2);
-  await expect(thread.nth(1)).toContainText('고쳤습니다. 다시 열어 주세요.');
+  await expect(thread).toHaveCount(1);
+  await expect(thread.nth(0)).toContainText('고쳤습니다. 다시 열어 주세요.');
   await expect.poll(() => recordedViews(inquiry)).toBe(2);
 
   // The member writes while the operator does: nothing is sent, the new text shows and the answer stays.
@@ -618,11 +749,10 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   await expect(page.getByRole('main').getByRole('alert')).toContainText(
     '문의에 새 내용이 있어 보내지 않았습니다.',
   );
-  await expect(thread).toHaveCount(3);
-  await expect(thread.nth(2)).toContainText('이제 보여요. 고맙습니다.');
+  await expect(thread).toHaveCount(2);
+  await expect(thread.nth(1)).toContainText('이제 보여요. 고맙습니다.');
   await expect(answer).toHaveValue('더 필요한 것이 있으면 알려 주세요.');
-  const accessibility = await new AxeBuilder({ page }).analyze();
-  expect(accessibility.violations).toEqual([]);
+  await accessible(page);
   await page.getByLabel('보낸 뒤 상태', { exact: true }).selectOption({ label: '닫힘' });
   await page.getByRole('button', { name: '답변 보내기' }).click();
   await page
@@ -630,7 +760,7 @@ test('the owner answers and closes member inquiries, and reads one again only wh
     .getByRole('button', { name: '보내고 닫기' })
     .click();
   await expect(result('답변을 보내고 문의를 닫았습니다.')).toBeFocused();
-  await expect(thread).toHaveCount(4);
+  await expect(thread).toHaveCount(3);
   await expect(answer).toHaveCount(0);
 
   // The other one is closed without an answer.
@@ -644,8 +774,806 @@ test('the owner answers and closes member inquiries, and reads one again only wh
   await expect(result('문의를 닫았습니다.')).toBeFocused();
   await menu.getByRole('link', { name: '문의', exact: true }).click();
   await expect(page.getByText('답할 문의가 없습니다.')).toBeVisible();
-  const emptyAccessibility = await new AxeBuilder({ page }).analyze();
-  expect(emptyAccessibility.violations).toEqual([]);
+  await accessible(page);
+});
+
+/** 대상 찾기 by the member's email, up to the table of what it found. */
+async function findWithdrawnMember(page: Page) {
+  await page.goto('/retention');
+  const lookup = page.getByRole('form', { name: '대상 찾기' });
+  await lookup.getByRole('textbox', { name: '탈퇴 회원 이메일' }).fill(WITHDRAWN_MEMBER.email);
+  await lookup.getByRole('button', { name: '찾기' }).click();
+  const identities = page.getByRole('region', { name: '식별 정보 표' });
+  await expect(identities.getByRole('row')).toHaveCount(2);
+  return identities;
+}
+
+/** The identifier of the member, asked for with its email field. */
+async function requestIdentity(page: Page) {
+  const identities = await findWithdrawnMember(page);
+  await identities.getByRole('checkbox').check();
+  const form = page.getByRole('form', { name: '열람 요청' });
+  await form.getByLabel('사유', { exact: true }).selectOption('REPORT_REVIEW');
+  await form.getByLabel('근거 문서 번호', { exact: true }).fill('REPORT-20261120-12');
+  await form.getByRole('checkbox', { name: '이메일' }).check();
+  await form.getByRole('button', { name: '열람 요청 보내기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '요청을 보냈습니다.' })).toBeVisible();
+}
+
+test('the retention officer requests retained messages, the owner approves, and they open once', async ({
+  browser,
+}) => {
+  const { page: ownerPage } = owner;
+  await ownerPage.goto('/accounts');
+  const drawer = await openInvite(ownerPage);
+  const invite = drawer.getByRole('form', { name: '운영자 초대' });
+  await invite.getByLabel('이메일', { exact: true }).fill(OFFICER.email);
+  await invite.getByLabel('이름', { exact: true }).fill(OFFICER.name);
+  await drawer.getByRole('button', { name: '초대 코드 만들기' }).click();
+  const code = (await ownerPage.getByTestId('invitation-code').textContent())!.trim();
+  officer = await openOperator(browser, 'usb');
+  const { page } = officer;
+  await register(officer, code, OFFICER.password, { confirmTotp: false });
+  await expect(page.getByRole('heading', { name: `${OFFICER.name}님, 안녕하세요` })).toBeVisible();
+
+  await requestRole(owner, 'ROLE_GRANT', 'RETENTION_OFFICER', OFFICER);
+  const grant = (
+    await choosePendingRequest(ownerPage, '역할 부여', '보존 정보 담당(retention-officer)')
+  ).getByRole('form', { name: /결정$/u });
+  await grant.getByLabel('자기 승인 사유(필수)', { exact: true }).fill('보존 담당을 둠');
+  await grant.getByRole('button', { name: '승인' }).click();
+  await expect(
+    ownerPage.getByRole('status').filter({ hasText: '요청을 승인했습니다.' }),
+  ).toBeVisible();
+
+  const identities = await findWithdrawnMember(page);
+  expect(page.url()).not.toContain('withdrawn');
+  await identities.getByRole('button', { name: /의 보관 기록 보기$/u }).click();
+  await page.getByRole('button', { name: '보관 기록 찾기' }).click();
+  const objects = page.getByRole('region', { name: '보관 기록 표' });
+  await expect(objects.getByRole('checkbox')).toHaveCount(WITHDRAWN_MEMBER.messages.length);
+  for (const checkbox of await objects.getByRole('checkbox').all()) await checkbox.check();
+  await accessible(page);
+  const form = page.getByRole('form', { name: '열람 요청' });
+  await form.getByLabel('사유', { exact: true }).selectOption('LAW_ENFORCEMENT_REQUEST');
+  await form.getByLabel('근거 문서 번호', { exact: true }).fill('2026-수사협조-0147');
+  await form.getByRole('checkbox', { name: '파일로 내려받기 포함' }).check();
+  await form.getByRole('button', { name: '열람 요청 보내기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '요청을 보냈습니다.' })).toBeVisible();
+
+  // The approver finds it on the home, and judges it by the kinds and counts: they cannot look the targets up.
+  await ownerPage.goto('/');
+  await ownerPage.getByRole('link', { name: '열람 요청 보기' }).click();
+  await expect(ownerPage.getByRole('link', { name: '대상 찾기' })).toHaveCount(0);
+  const request = ownerPage.getByRole('region', { name: /^보존 정보 열람/u });
+  await expect(request).toContainText(`채팅 메시지 ${WITHDRAWN_MEMBER.messages.length}건`);
+  await expect(request).toContainText('2026-수사협조-0147');
+  await request.getByRole('button', { name: '승인', exact: true }).click();
+  await expect(
+    ownerPage.getByRole('status').filter({ hasText: '요청을 승인했습니다.' }),
+  ).toBeVisible();
+
+  // The same request in a second tab, drawn before the opening. The menu link leaves a page of the app to go back to.
+  await page.goto('/retention');
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '열람 요청', exact: true })
+    .click();
+  const second = await officer.context.newPage();
+  const secondCspViolations = watchCspViolations(second);
+  await second.goto('/retention/requests');
+  await expect(second.getByRole('button', { name: '보존 정보 열기' })).toBeEnabled();
+
+  const open = async (target: Page) => {
+    await target.getByRole('button', { name: '보존 정보 열기' }).click();
+    const confirm = target.getByRole('alertdialog', { name: '보존 정보 열기' });
+    await confirm.getByRole('button', { name: '열기', exact: true }).click();
+  };
+  const opened = page.waitForResponse((response) => /\/open$/u.test(response.url()));
+  await open(page);
+  expect((await opened).headers()['cache-control']).toBe('no-store');
+  const result = page.getByRole('region', { name: /^열람 결과/u });
+  for (const message of WITHDRAWN_MEMBER.messages) await expect(result).toContainText(message);
+  await expect(result).toContainText(`열람 ${OFFICER.name} · `);
+  // The request is spent.
+  const detail = page.getByRole('region', { name: /^보존 정보 열람/u });
+  await expect(detail.getByText('열람함', { exact: true })).toBeVisible();
+  await accessible(page);
+  const downloading = page.waitForEvent('download');
+  await result.getByRole('button', { name: '파일로 내려받기' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^retention-[0-9a-f]{8}-\d{8}-\d{6}\.json$/u);
+  await expect(result).toBeVisible();
+
+  // The other tab still offers the opening; the API refuses the second one and the screen says why.
+  await open(second);
+  await expect(
+    second
+      .getByRole('alert')
+      .filter({ hasText: '이미 연 요청입니다. 다시 보려면 새로 요청하세요.' }),
+  ).toBeVisible();
+  await expect(second.getByRole('region', { name: /^열람 결과/u })).toHaveCount(0);
+  expect(secondCspViolations).toEqual([]);
+  await second.close();
+
+  // The browser's reload and back ask before they take the result away.
+  const question = page.waitForEvent('dialog');
+  const reload = page.evaluate(() => window.location.reload());
+  await (await question).dismiss();
+  await reload;
+  await expect(result).toBeVisible();
+  const leaving = page.getByRole('alertdialog', { name: '열람 결과를 닫습니다' });
+  await page.evaluate(() => window.history.back());
+  await leaving.getByRole('button', { name: '닫기' }).click();
+  // Closed first, and gone once its close event ran.
+  await expect(page.locator('#unsaved-leave')).toHaveCount(0);
+  await expect(result).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/retention/requests');
+
+  // Leaving takes it away for good: the page the browser kept from before the opening reads the request again.
+  await page.evaluate(() => window.history.back());
+  await leaving.getByRole('button', { name: '결과를 버리고 떠나기' }).click();
+  await expect(page.getByRole('heading', { name: '대상 찾기', level: 1 })).toBeVisible();
+  await page.goForward();
+  await expect(detail.getByText('열람함', { exact: true })).toBeVisible();
+  await expect(result).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '보존 정보 열기' })).toHaveCount(0);
+});
+
+test('the owner rejects a request for retained data with a code and the officer cancels the next', async () => {
+  const { page: ownerPage } = owner;
+  const { page } = officer!;
+  await requestIdentity(page);
+  await ownerPage.goto('/retention/requests?status=PENDING');
+  const detail = ownerPage.getByRole('region', { name: /^보존 정보 열람/u });
+  await detail
+    .getByLabel('거절 사유(거절할 때 필수)', { exact: true })
+    .selectOption('EVIDENCE_NOT_CONFIRMED');
+  await detail.getByRole('button', { name: '거절', exact: true }).click();
+  await expect(
+    ownerPage.getByRole('status').filter({ hasText: '요청을 거절했습니다.' }),
+  ).toBeVisible();
+  await expect(detail).toContainText('근거 문서를 확인하지 못함');
+
+  await requestIdentity(page);
+  await page.goto('/retention/requests?status=PENDING');
+  await page.getByRole('button', { name: '요청 취소' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '요청을 취소했습니다.' })).toBeVisible();
+});
+
+test('the retention officer keeps a member under a legal hold and releases it, each after an approval', async () => {
+  const { page: ownerPage } = owner;
+  const { page } = officer!;
+  const identities = await findWithdrawnMember(page);
+  await identities.getByRole('checkbox').check();
+  await page.getByRole('radio', { name: '보존 걸기' }).check();
+  const place = page.getByRole('form', { name: '보존 걸기 요청' });
+  await place.getByLabel('보존 사유', { exact: true }).selectOption('LEGAL_HOLD');
+  await place.getByLabel('법적 보존 종류', { exact: true }).selectOption('LAW_ENFORCEMENT_REQUEST');
+  await place.getByLabel('근거 문서 번호', { exact: true }).fill('2026-수사협조-0201');
+  await place.getByRole('button', { name: '보존 요청 보내기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '요청을 보냈습니다.' })).toBeVisible();
+
+  const approve = async (name: string) => {
+    await ownerPage.goto('/');
+    await ownerPage.getByRole('link', { name: '보존 요청 보기' }).click();
+    const request = ownerPage.getByRole('region', { name });
+    await request.getByRole('button', { name: '승인', exact: true }).click();
+    await expect(
+      ownerPage.getByRole('status').filter({ hasText: '요청을 승인했습니다.' }),
+    ).toBeVisible();
+  };
+  await approve('보존 걸기 요청');
+
+  // The hold is in force with the approval, over everything retained for the member.
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '보존 목록', exact: true })
+    .click();
+  const held = `식별 정보 1건, 보관 기록 ${WITHDRAWN_MEMBER.messages.length}건`;
+  const hold = page.getByRole('region', { name: held });
+  await expect(hold).toContainText('법적 보존(수사기관 요청)');
+  await expect(hold).toContainText('기한 없음');
+  await accessible(page);
+
+  await hold.getByRole('button', { name: '보존 풀기 요청' }).click();
+  const release = hold.getByRole('form', { name: '보존 풀기 요청' });
+  await release.getByLabel('푸는 사유', { exact: true }).selectOption('LEGAL_HOLD_LIFTED');
+  await release.getByLabel('근거 문서 번호', { exact: true }).fill('2026-수사종결-0012');
+  await release.getByRole('button', { name: '요청 보내기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '요청을 보냈습니다.' })).toBeVisible();
+  // One request at a time: the hold points at the open one instead of offering another.
+  await expect(hold.getByText('이 보존에는 승인을 기다리는 풀기 요청이 있습니다.')).toBeVisible();
+  await expect(hold.getByRole('button', { name: '계속 보존 요청' })).toHaveCount(0);
+
+  await approve('보존 풀기 요청');
+  await page.goto('/retention/holds');
+  await expect(page.getByText('걸려 있는 보존이 없습니다.')).toBeVisible();
+  await page.goto('/retention/holds?view=requests');
+  await expect(page.getByRole('list', { name: '전체 요청' }).getByText('반영됨')).toHaveCount(2);
+});
+
+/** The owner invites `who`, who registers with a security key, and gives the role as the only approver. */
+async function addOperator(
+  browser: import('@playwright/test').Browser,
+  who: { readonly email: string; readonly password: string; readonly name: string },
+  role: 'SUPPORT_OPERATOR' | 'CONTENT_EDITOR',
+  roleLabel: string,
+): Promise<Operator> {
+  const { page } = owner;
+  await page.goto('/accounts');
+  const drawer = await openInvite(page);
+  const invite = drawer.getByRole('form', { name: '운영자 초대' });
+  await invite.getByLabel('이메일', { exact: true }).fill(who.email);
+  await invite.getByLabel('이름', { exact: true }).fill(who.name);
+  await drawer.getByRole('button', { name: '초대 코드 만들기' }).click();
+  const code = (await page.getByTestId('invitation-code').textContent())!.trim();
+  const added = await openOperator(browser, 'usb');
+  await register(added, code, who.password, { confirmTotp: false });
+  await expect(
+    added.page.getByRole('heading', { name: `${who.name}님, 안녕하세요` }),
+  ).toBeVisible();
+  await requestRole(owner, 'ROLE_GRANT', role, who);
+  const grant = (await choosePendingRequest(page, '역할 부여', roleLabel)).getByRole('form', {
+    name: /결정$/u,
+  });
+  await grant.getByLabel('자기 승인 사유(필수)', { exact: true }).fill('담당을 둠');
+  await grant.getByRole('button', { name: '승인' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '요청을 승인했습니다.' })).toBeVisible();
+  return added;
+}
+
+test('the case handling operator finds a member, sees the code mails and ends every session', async ({
+  browser,
+}) => {
+  caseOperator = await addOperator(
+    browser,
+    CASE_OPERATOR,
+    'SUPPORT_OPERATOR',
+    '사건 처리(support-operator)',
+  );
+  const { page } = caseOperator;
+  const member = await createMember('푸른고래');
+  await page.goto('/');
+  // The home of the role that reads members has the sign-up steps.
+  await expect(page.getByRole('region', { name: '가입 흐름' })).toBeVisible();
+  await accessible(page);
+
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '회원 찾기', exact: true })
+    .click();
+  const lookup = page.getByRole('form', { name: '회원 찾기' });
+  await lookup.getByLabel('찾을 값', { exact: true }).selectOption({ label: '닉네임' });
+  await lookup.getByRole('textbox').fill(member.nickname);
+  await lookup.getByLabel('열람 목적', { exact: true }).selectOption({ label: '문의 처리' });
+  await lookup.getByRole('button', { name: '찾기' }).click();
+  await expect(page.getByRole('region', { name: member.nickname })).toContainText(member.email);
+  // An address longer than a phone's line stays inside the page.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.setViewportSize(size);
+  // The found member shows on the same page and in no address, so the lookup is the one view.
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe('/users');
+  await page.getByRole('tab', { name: '코드 메일' }).click();
+  await page.getByRole('tab', { name: '변경 이력' }).click();
+  await accessible(page);
+  expect(await recordedMemberViews(member)).toBe(1);
+
+  expect(await openSessions(member)).toBe(1);
+  await page.getByRole('button', { name: '모든 접속 끝내기' }).click();
+  const confirm = page.getByRole('alertdialog', { name: '모든 접속 끝내기' });
+  await confirm.getByLabel('사유', { exact: true }).selectOption({ label: '회원 요청' });
+  await confirm.getByRole('button', { name: '모든 접속 끝내기' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: '접속 1개를 끝냈습니다.' }),
+  ).toBeFocused();
+  expect(await openSessions(member)).toBe(0);
+  expect(await recordedMemberViews(member)).toBe(1);
+
+  await lookup
+    .getByLabel('찾을 값', { exact: true })
+    .selectOption({ label: '코드 메일 받은 주소' });
+  await lookup.getByRole('textbox').fill(member.email);
+  await lookup.getByRole('button', { name: '찾기' }).click();
+  await expect(page.getByText('코드 메일 기록을 찾았습니다.')).toBeAttached();
+  await accessible(page);
+
+  // The counts and the list of the events, with the longest period.
+  await page.goto('/users/auth-events?days=90');
+  await expect(page.getByRole('heading', { name: '로그인 실패' })).toBeVisible();
+  await expect(page.locator('.recharts-surface').first()).toBeVisible();
+  await accessible(page);
+  // Another kind changes the list and leaves the charts on the page.
+  await page.getByLabel('종류(목록만)', { exact: true }).selectOption({ label: '가입' });
+  await expect(page).toHaveURL(/days=90&type=ACCOUNT_SIGNUP_SUCCEEDED$/u);
+  await expect(page.getByText('이 조건의 사건이 없습니다.')).toBeVisible();
+  await expect(page.locator('.recharts-surface').first()).toBeVisible();
+});
+
+test('a word the case handling operator adds brings a nickname into review, which closes from the member', async () => {
+  const { page } = caseOperator!;
+  const member = await createMember('노란예시말고래');
+  await page.goto('/moderation/terms');
+  await page.getByRole('button', { name: '금칙어 추가' }).click();
+  const add = page.getByRole('dialog', { name: '금칙어 추가' });
+  await add.getByLabel('말', { exact: true }).fill('예시말');
+  await add.getByLabel('사유', { exact: true }).selectOption({ label: '신고·검토에서 찾음' });
+  // The first write of the session asks for the passkey again before the word is saved.
+  const reauthenticated = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/auth/reauthentication',
+  );
+  await add.getByRole('button', { name: '추가', exact: true }).click();
+  expect((await reauthenticated).status()).toBe(200);
+  await expect(page.getByRole('status').filter({ hasText: '새로 걸린 닉네임 1개' })).toBeFocused();
+  await accessible(page);
+
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '닉네임 검토', exact: true })
+    .click();
+  const reviews = page.getByRole('region', { name: '닉네임 검토 목록' });
+  await expect(reviews.getByRole('row')).toHaveCount(2);
+  await expect(page.getByRole('main')).not.toContainText(member.nickname);
+  await accessible(page);
+  await reviews.getByRole('link', { name: /열기$/u }).click();
+  const review = page.getByRole('region', { name: '닉네임 검토' });
+  await expect(review).toContainText(member.nickname);
+  await review.getByRole('button', { name: '문제 없음으로 닫기' }).click();
+  await expect(review.getByText('문제 없음으로 닫았습니다.')).toBeVisible();
+  expect(await recordedMemberViews(member)).toBe(1);
+
+  // The browser's back brings the list from before the close; it reads itself again.
+  await page.goBack();
+  await expect(page.getByText('검토할 닉네임이 없습니다.')).toBeVisible();
+  await page.getByRole('button', { name: '다시 검사' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '다시 검사했습니다.' })).toBeVisible();
+  await expect(page.getByText('검토할 닉네임이 없습니다.')).toBeVisible();
+
+  await page.goto('/moderation/terms?source=OPERATIONS');
+  await page.getByRole('button', { name: '예시말 고치기' }).click();
+  const change = page.getByRole('dialog', { name: '금칙어 고치기' });
+  await change.getByLabel('사용', { exact: true }).selectOption({ label: '사용 안 함' });
+  await change.getByLabel('사유', { exact: true }).selectOption({ label: '잘못 막음' });
+  await change.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '저장했습니다.' })).toBeFocused();
+  await expect(
+    page.getByRole('row').filter({ hasText: '예시말' }).getByText('사용 안 함', { exact: true }),
+  ).toBeVisible();
+});
+
+test('the case handling operator opens one college change of a member, once', async () => {
+  const { page } = caseOperator!;
+  const member = await createMember('초록고래');
+  await useUpCollegeChange(member);
+  await page.goto('/users');
+  const lookup = page.getByRole('form', { name: '회원 찾기' });
+  const find = async () => {
+    await lookup.getByLabel('찾을 값', { exact: true }).selectOption({ label: '닉네임' });
+    await lookup.getByRole('textbox').fill(member.nickname);
+    await lookup.getByLabel('열람 목적', { exact: true }).selectOption({ label: '문의 처리' });
+    await lookup.getByRole('button', { name: '찾기' }).click();
+    await expect(page.getByRole('region', { name: member.nickname })).toBeVisible();
+  };
+  await find();
+  await page.getByRole('button', { name: '학업 변경 기회 열기' }).click();
+  const grant = page.getByRole('alertdialog', { name: '학업 변경 기회 열기' });
+  await grant.getByLabel('무엇을 고치게 할지', { exact: true }).selectOption({ label: '단과대' });
+  await grant.getByLabel('사유', { exact: true }).selectOption({ label: '회원 요청' });
+  await accessible(page);
+  await grant.getByRole('button', { name: '기회 열기' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: '단과대를 한 번 고칠 기회를 열었습니다.' }),
+  ).toBeFocused();
+  expect(await collegeChangesLeft(member)).toBe(1);
+
+  // The chance is still there, so another one is refused.
+  await page.getByRole('button', { name: '학업 변경 기회 열기' }).click();
+  await grant.getByLabel('무엇을 고치게 할지', { exact: true }).selectOption({ label: '단과대' });
+  await grant.getByLabel('사유', { exact: true }).selectOption({ label: '회원 요청' });
+  await grant.getByRole('button', { name: '기회 열기' }).click();
+  await expect(grant.getByRole('alert')).toContainText('이미 연 기회가 있거나');
+  expect(await collegeChangesLeft(member)).toBe(1);
+  await grant.getByRole('button', { name: '닫기' }).click();
+  expect(await recordedMemberViews(member)).toBe(1);
+
+  await find();
+  await page.getByRole('tab', { name: '변경 이력' }).click();
+  await expect(page.getByRole('region', { name: '계정 변경 이력' })).toContainText(
+    '운영자가 학업 변경 기회를 엶',
+  );
+});
+
+test('the case handling operator gives a member a temporary nickname and puts the old one back', async () => {
+  const { page } = caseOperator!;
+  const member = await createMember('주황고래');
+  await page.goto('/users');
+  const lookup = page.getByRole('form', { name: '회원 찾기' });
+  await lookup.getByLabel('찾을 값', { exact: true }).selectOption({ label: '닉네임' });
+  await lookup.getByRole('textbox').fill(member.nickname);
+  await lookup.getByLabel('열람 목적', { exact: true }).selectOption({ label: '문의 처리' });
+  await lookup.getByRole('button', { name: '찾기' }).click();
+  await expect(page.getByRole('region', { name: member.nickname })).toBeVisible();
+
+  await page.getByRole('button', { name: '임시 닉네임으로 바꾸기' }).click();
+  const enforce = page.getByRole('alertdialog', { name: '임시 닉네임으로 바꾸기' });
+  await enforce.getByLabel('사유 분류', { exact: true }).selectOption({ label: '혐오·차별 표현' });
+  await enforce.getByLabel('바꾸는 이유', { exact: true }).selectOption({ label: '신고 검토' });
+  await accessible(page);
+  await enforce.getByRole('button', { name: '닉네임 바꾸기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '닉네임을 바꿨습니다.' })).toBeFocused();
+  await expect(page.getByRole('region', { name: /^회원\d{6}$/u })).toBeVisible();
+  // A temporary nickname is not replaced again.
+  await expect(page.getByRole('button', { name: '임시 닉네임으로 바꾸기' })).toHaveCount(0);
+
+  await page.getByRole('tab', { name: '제재 이력' }).click();
+  const measures = page.getByRole('region', { name: '조치 목록' });
+  await measures.getByRole('button', { name: /되돌리기/u }).click();
+  const restore = page.getByRole('alertdialog', { name: '닉네임 되돌리기' });
+  await restore.getByLabel('이유(필수)').fill('e2e 확인');
+  await restore.getByRole('button', { name: '닉네임 되돌리기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '되돌렸습니다.' })).toBeFocused();
+  await accessible(page);
+  // The member and the measures were read once each.
+  expect(await recordedMemberViews(member)).toBe(2);
+
+  await page.reload();
+  await lookup.getByLabel('찾을 값', { exact: true }).selectOption({ label: '닉네임' });
+  await lookup.getByRole('textbox').fill(member.nickname);
+  await lookup.getByLabel('열람 목적', { exact: true }).selectOption({ label: '문의 처리' });
+  await lookup.getByRole('button', { name: '찾기' }).click();
+  await expect(page.getByRole('region', { name: member.nickname })).toBeVisible();
+});
+
+test('the case handling operator reviews a report and decides it once, with one recorded view', async () => {
+  const { page } = caseOperator!;
+  report = await createProfileReport(
+    { reporter: '분홍고래', reported: '회색고래' },
+    { detail: 'e2e 신고 설명', intro: 'e2e로 지어낸 소개' },
+  );
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '신고', exact: true })
+    .click();
+  const reports = page.getByRole('region', { name: '신고 목록' });
+  await expect(reports.getByRole('row')).toHaveCount(2);
+  // The list tells neither what was written nor about whom, so it is no view.
+  for (const hidden of [report.detail, report.intro, report.reported.nickname]) {
+    await expect(page.getByRole('main')).not.toContainText(hidden);
+  }
+  await accessible(page);
+  expect(await recordedReportViews(report)).toBe(0);
+
+  await reports.getByRole('link').click();
+  await expect(page.getByRole('region', { name: '프로필 신고' })).toContainText(report.detail);
+  await expect(page.getByRole('region', { name: '신고된 글' })).toContainText(report.intro);
+  await accessible(page);
+  await page.getByRole('button', { name: '검토 시작' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '검토를 시작했습니다.' })).toBeFocused();
+
+  const decision = page.getByRole('form', { name: '신고 결정' });
+  await decision.getByLabel('결과').selectOption({ label: '위반을 확인하고 조치' });
+  await decision.getByLabel('위반 정도').selectOption({ label: '중대' });
+  await decision.getByLabel('조치', { exact: true }).selectOption({ label: '이용 정지' });
+  const decide = decision.getByRole('button', { name: '결정하기' });
+  await expect(decide).toBeDisabled();
+  await decision.getByLabel('제안과 다르게 정한 이유(필수)').fill('e2e 확인');
+  await decision.getByRole('checkbox', { name: /^신고된 글도 가리기/u }).check();
+  await accessible(page);
+  await decide.click();
+  const confirm = page.getByRole('alertdialog', { name: '이용 정지 확인' });
+  await accessible(page);
+  await confirm.getByRole('button', { name: '이용 정지하기' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: '결정했습니다. 조치하고 두 회원에게 알렸습니다.' }),
+  ).toBeFocused();
+  await expect(decision).toHaveCount(0);
+  expect(await accountStatus(report.reported)).toBe('SUSPENDED');
+  expect(await introHidden(report)).toBe(true);
+  expect(await notificationKinds(report.reporter)).toEqual(['REPORT_RESOLVED']);
+  expect(await notificationKinds(report.reported)).toEqual([
+    'ENFORCEMENT_APPLIED',
+    'ENFORCEMENT_APPLIED',
+  ]);
+  expect(await recordedReportViews(report)).toBe(1);
+
+  await page.goto('/reports');
+  await expect(page.getByText('열린 신고가 없습니다.')).toBeVisible();
+});
+
+test('the case handling operator changes the measures of the member, asks for a withdrawal and takes them back', async () => {
+  const { page } = caseOperator!;
+  const { reported } = report!;
+  await page.goto(`/reports/${report!.id}`);
+  await page.getByRole('link', { name: '회원 열기' }).click();
+  await expect(page.getByRole('region', { name: reported.nickname })).toBeVisible();
+  expect(await recordedMemberViews(reported)).toBe(1);
+  await page.getByRole('tab', { name: '제재 이력' }).click();
+  const measures = page.getByRole('region', { name: '조치 목록' });
+  await expect(measures.getByRole('row')).toHaveCount(3);
+  expect(await recordedMemberViews(reported)).toBe(2);
+  await accessible(page);
+  const done = (text: string) => page.getByRole('status').filter({ hasText: text });
+
+  await measures.getByRole('button', { name: /^이용 정지 바꾸기/u }).click();
+  const change = page.getByRole('dialog', { name: '이용 정지 바꾸기' });
+  await change.getByLabel('위반 정도').selectOption({ label: '심각' });
+  await change.getByLabel('바꾸는 이유(필수)').fill('e2e 확인');
+  await accessible(page);
+  await change.getByRole('button', { name: '조치 바꾸기' }).click();
+  await expect(done('조치를 바꿨습니다.')).toBeFocused();
+  await expect(measures.getByRole('row')).toHaveCount(4);
+  await expect(page.getByRole('main')).toContainText('끝을 정하지 않음, 운영자가 풀 때까지');
+
+  // Only the school email of the account asks for its withdrawal, and one request waits at a time.
+  await page.getByRole('button', { name: '탈퇴 실행하기' }).click();
+  const withdrawal = page.getByRole('alertdialog', { name: '회원 탈퇴 실행' });
+  await withdrawal.getByLabel('요청을 받은 곳').selectOption({ label: '학교 이메일' });
+  await withdrawal.getByLabel('요청 메일을 보낸 주소').fill('someone-else@example.test');
+  await withdrawal.getByLabel('이유(필수)').fill('e2e 확인');
+  await withdrawal.getByRole('button', { name: '탈퇴 실행' }).click();
+  await expect(withdrawal.getByRole('alert')).toContainText('실행하지 않았습니다.');
+  await accessible(page);
+  expect(await waitingWithdrawals(reported)).toBe(0);
+  await withdrawal.getByLabel('요청 메일을 보낸 주소').fill(reported.email);
+  await withdrawal.getByRole('button', { name: '탈퇴 실행' }).click();
+  await expect(done('탈퇴를 요청했습니다.')).toBeFocused();
+  await expect(page.getByRole('button', { name: /실행하기$/u })).toHaveCount(0);
+  expect(await waitingWithdrawals(reported)).toBe(1);
+
+  await measures.getByRole('button', { name: /^시즌 소개 가림 글 되돌리기/u }).click();
+  const restore = page.getByRole('alertdialog', { name: '시즌 소개 되돌리기' });
+  await restore.getByLabel('이유(필수)').fill('e2e 확인');
+  await restore.getByRole('button', { name: '글 되돌리기' }).click();
+  await expect(done('글을 되돌렸습니다.')).toBeFocused();
+  expect(await introHidden(report!)).toBe(false);
+  expect(await accountStatus(reported)).toBe('SUSPENDED');
+
+  await measures.getByRole('button', { name: /^이용 정지 취소/u }).click();
+  const revoke = page.getByRole('alertdialog', { name: '이용 정지 취소' });
+  await revoke.getByLabel('이유(필수)').fill('e2e 확인');
+  await accessible(page);
+  await revoke.getByRole('button', { name: '조치 취소하기' }).click();
+  await expect(done('회원이 다시 이용할 수 있습니다.')).toBeFocused();
+  expect(await accountStatus(reported)).toBe('ACTIVE');
+
+  await page.getByRole('button', { name: '신고 없이 조치하기' }).click();
+  const direct = page.getByRole('dialog', { name: '신고 없이 조치하기' });
+  await direct.getByLabel('사유 분류').selectOption({ label: '스팸·광고' });
+  await direct.getByLabel('위반 정도').selectOption({ label: '경미' });
+  await direct.getByLabel('근거(필수)').fill('e2e 확인');
+  await direct.getByRole('button', { name: '조치하기' }).click();
+  await expect(done('조치했습니다.')).toBeFocused();
+  await expect(measures.getByRole('row')).toHaveCount(5);
+  await accessible(page);
+  expect(await notificationKinds(reported)).toEqual([
+    'ENFORCEMENT_APPLIED',
+    'ENFORCEMENT_APPLIED',
+    'ENFORCEMENT_APPLIED',
+    'ENFORCEMENT_LIFTED',
+    'ENFORCEMENT_LIFTED',
+    'ENFORCEMENT_APPLIED',
+  ]);
+  // Every action drew the API's answer: the member and the measures were read once each.
+  expect(await recordedMemberViews(reported)).toBe(2);
+});
+
+test('the case handling operator writes down an appeal sent by mail and takes the measure back on it', async () => {
+  const { page } = caseOperator!;
+  const { reported } = report!;
+  const before = await notificationKinds(reported);
+  await page.goto(`/users/${reported.id}?purpose=SUPPORT_HANDLING`);
+  await page.getByRole('tab', { name: '제재 이력' }).click();
+  await page
+    .getByRole('button', { name: /^메일 이의 적기: 경고/u })
+    .first()
+    .click();
+  const mailed = page.getByRole('dialog', { name: '메일 이의 적기' });
+  await mailed.getByLabel('메일을 보낸 주소').fill('someone-else@example.test');
+  await mailed.getByLabel('제목').fill('e2e 이의 제목');
+  await mailed.getByLabel('내용').fill('e2e 이의 내용');
+  await mailed.getByRole('button', { name: '이의 접수하기' }).click();
+  await expect(mailed.getByRole('alert')).toContainText('접수하지 못했습니다.');
+  await accessible(page);
+  await mailed.getByLabel('메일을 보낸 주소').fill(reported.email);
+  await mailed.getByRole('button', { name: '이의 접수하기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '이의를 접수했습니다.' })).toBeFocused();
+  const link = page.getByRole('link', { name: /^이의 보기 경고/u });
+  const appeal = {
+    id: (await link.getAttribute('href'))!.split('/').at(-1)!,
+    memberId: reported.id,
+  };
+  await accessible(page);
+
+  await page.goto('/');
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '이의', exact: true })
+    .click();
+  const appeals = page.getByRole('region', { name: '이의 목록' });
+  await expect(appeals.getByRole('row')).toHaveCount(2);
+  await expect(page.getByRole('main')).not.toContainText('e2e 이의 제목');
+  await accessible(page);
+  expect(await recordedViews(appeal)).toBe(0);
+
+  await appeals.getByRole('link').click();
+  await expect(page.getByRole('heading', { name: 'e2e 이의 제목' })).toBeVisible();
+  const measure = page.getByRole('region', { name: '조치 목록' });
+  await expect(measure.getByRole('row')).toHaveCount(2);
+  await expect(measure).toContainText('스팸·광고');
+  await accessible(page);
+  const decision = page.getByRole('form', { name: '이의 결정' });
+  await decision.getByLabel('결과').selectOption({ label: '철회(조치 취소)' });
+  await decision.getByLabel('철회하는 이유(필수)').fill('e2e 확인');
+  await decision.getByLabel('회원에게 보낼 답변(필수)').fill('다시 확인하고 조치를 취소했습니다.');
+  await decision.getByRole('button', { name: '결정하기' }).click();
+  const confirm = page.getByRole('alertdialog', { name: '철회로 결정하기' });
+  await accessible(page);
+  await confirm.getByRole('button', { name: '철회로 결정' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: '철회로 결정하고 이의를 끝냈습니다.' }),
+  ).toBeFocused();
+  await expect(decision).toHaveCount(0);
+  await expect(measure).toContainText('취소됨');
+  await expect(page.getByRole('region', { name: '주고받은 글' }).getByRole('listitem')).toHaveCount(
+    2,
+  );
+  await accessible(page);
+  // The result is the one notification: a lifted measure is not told on its own.
+  expect(await notificationKinds(reported)).toEqual([
+    ...before,
+    'SUPPORT_TICKET_CREATED',
+    'SUPPORT_APPEAL_RESOLVED',
+  ]);
+  expect(await recordedViews(appeal)).toBe(1);
+
+  await page.getByRole('link', { name: '열린 이의 보기' }).click();
+  await expect(page.getByText('열린 이의가 없습니다.')).toBeVisible();
+});
+
+test("a member taken away by an ended session does not come back with the browser's back", async () => {
+  const member = await createMember('보라고래');
+  // The clock of this page passes the 15 minutes while the session itself lives on, as with another window in use.
+  const page = await caseOperator!.context.newPage();
+  await page.clock.install();
+  await page.goto(`/users/${member.id}?purpose=SUPPORT_HANDLING`);
+  const main = page.getByRole('main');
+  await expect(main).toContainText(member.email);
+  await page.clock.runFor(16 * 60 * 1000);
+  const removed = main.getByText('접속이 끝나 회원 정보를 지웠습니다.');
+  await expect(removed).toBeVisible();
+  await expect(main).not.toContainText(member.email);
+
+  await main.getByRole('link', { name: '회원 찾기' }).click();
+  await expect(page.getByRole('form', { name: '회원 찾기' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: '회원', exact: true })).toBeVisible();
+  await expect(removed).toBeVisible();
+  await expect(main).not.toContainText(member.email);
+  expect(await recordedMemberViews(member)).toBe(1);
+  await page.close();
+});
+
+test("a member read before the login page does not come back with the browser's back", async () => {
+  const member = await createMember('하늘고래');
+  const { context } = caseOperator!;
+  const cookies = await context.cookies();
+  const page = await context.newPage();
+  await page.goto(`/users/${member.id}?purpose=SUPPORT_HANDLING`);
+  const main = page.getByRole('main');
+  await expect(main).toContainText(member.email);
+  // A logout in another window: this one learns it from the next page, which is the login.
+  await context.clearCookies();
+  await page
+    .getByRole('navigation', { name: '백오피스 메뉴' })
+    .getByRole('link', { name: '인증 사건', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/login$/u);
+  await expect(page.getByRole('heading', { name: '백오피스 로그인' })).toBeVisible();
+  await page.goBack();
+  await expect(main.getByText('접속이 끝나 회원 정보를 지웠습니다.')).toBeVisible();
+  await expect(main).not.toContainText(member.email);
+  expect(await recordedMemberViews(member)).toBe(1);
+  await page.close();
+  await context.addCookies(cookies);
+});
+
+test('the content operator has neither the member pages nor their calls', async ({ browser }) => {
+  contentOperator = await addOperator(
+    browser,
+    CONTENT_OPERATOR,
+    'CONTENT_EDITOR',
+    '콘텐츠 운영(content-editor)',
+  );
+  const { page } = contentOperator;
+  const member = await createMember('하얀고래');
+  await page.goto('/');
+  const menu = page.getByRole('navigation', { name: '백오피스 메뉴' });
+  await expect(menu.getByRole('link', { name: '공지', exact: true })).toBeVisible();
+  await expect(menu.getByText('사건 처리')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '가입 흐름' })).toHaveCount(0);
+  for (const path of [
+    '/users',
+    '/users/auth-events',
+    `/users/${member.id}?purpose=SUPPORT_HANDLING`,
+    '/moderation/terms',
+    '/moderation/nickname-reviews',
+    '/reports',
+    `/reports/${report!.id}`,
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      '이 화면을 볼 권한이 없습니다.',
+    );
+    await expect(page.getByRole('main')).not.toContainText(member.nickname);
+  }
+  const status = (path: string, body?: unknown) =>
+    page.evaluate(
+      async ([url, sent]) =>
+        (
+          await fetch(url!, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            ...(sent ? { body: sent } : {}),
+          })
+        ).status,
+      [path, body === undefined ? undefined : JSON.stringify(body)] as const,
+    );
+  const id = member.id;
+  const term = { category: 'BLOCKED_TEXT', matchMode: 'INCLUDES', surface: 'ALL' };
+  const measure = {
+    kind: 'WARNING',
+    severity: 'MINOR',
+    reason: 'SPAM_OR_AD',
+    stepOverrideReason: null,
+  };
+  for (const [path, body] of [
+    ['/api/users/lookup', { nickname: member.nickname, purpose: 'SUPPORT_HANDLING' }],
+    ['/api/users/code-mail-lookup', { email: member.email, purpose: 'SUPPORT_HANDLING' }],
+    [`/api/users/${id}/sessions/end`, { reason: 'MEMBER_REQUEST' }],
+    [`/api/users/${id}/academic-grants`, { kind: 'COLLEGE', reason: 'MEMBER_REQUEST' }],
+    [
+      `/api/users/${id}/nickname/enforce`,
+      { expectedNickname: member.nickname, reason: 'REPORT_REVIEW', category: 'OTHER' },
+    ],
+    ['/api/moderation/terms', { ...term, term: '다른예시', reason: 'POLICY_UPDATE' }],
+    [
+      `/api/moderation/terms/${id}`,
+      {
+        ...term,
+        isActive: false,
+        expectedUpdatedAt: '2026-12-01T00:00:00.000Z',
+        reason: 'POLICY_UPDATE',
+      },
+    ],
+    ['/api/moderation/nickname-reviews/recheck', undefined],
+    [`/api/moderation/nickname-reviews/${id}/dismiss`, { expectedNickname: member.nickname }],
+    [`/api/reports/${report!.id}/review-start`, undefined],
+    [`/api/reports/${report!.id}/decision`, { resolution: 'DISMISSED' }],
+    [`/api/users/${id}/sanctions`, { purpose: 'REPORT_REVIEW' }],
+    ['/api/sanctions', { userId: id, basis: 'e2e', lastMeasureId: null, measure }],
+    [`/api/sanctions/${id}/revoke`, { reason: 'e2e' }],
+    [`/api/sanctions/${id}/replace`, { reason: 'e2e', measure }],
+    [`/api/content-measures/${id}/restore`, { reason: 'e2e' }],
+    [`/api/users/${id}/restricted-withdrawal`, { email: member.email, reason: 'e2e' }],
+    [
+      '/api/appeals',
+      {
+        userId: id,
+        measure: { record: 'SANCTION', id },
+        email: member.email,
+        subject: 'e2e',
+        body: 'e2e',
+      },
+    ],
+  ] as const) {
+    expect(await status(path, body), path).toBe(403);
+  }
+  expect(await openSessions(member)).toBe(1);
+  expect(await recordedMemberViews(member)).toBe(0);
+  expect(await recordedReportViews(report!)).toBe(2);
 });
 
 test('a second owner rejects a request and the owner cancels one', async () => {
@@ -712,7 +1640,7 @@ test('the owner revokes an invitation, deactivates an account and records the mo
   let invite = drawer.getByRole('form', { name: '운영자 초대' });
   await invite.getByLabel('이메일', { exact: true }).fill(LEAVER.email);
   await invite.getByLabel('이름', { exact: true }).fill(LEAVER.name);
-  await drawer.getByRole('button', { name: '초대 code 만들기' }).click();
+  await drawer.getByRole('button', { name: '초대 코드 만들기' }).click();
   const leaverCode = (await page.getByTestId('invitation-code').textContent())!.trim();
   leaver = await openOperator(browser, 'usb');
   await register(leaver, leaverCode, LEAVER.password, { confirmTotp: false });
@@ -725,7 +1653,7 @@ test('the owner revokes an invitation, deactivates an account and records the mo
   invite = drawer.getByRole('form', { name: '운영자 초대' });
   await invite.getByLabel('이메일', { exact: true }).fill('unused@backoffice.test');
   await invite.getByLabel('이름', { exact: true }).fill('쓰지 않을 초대');
-  await drawer.getByRole('button', { name: '초대 code 만들기' }).click();
+  await drawer.getByRole('button', { name: '초대 코드 만들기' }).click();
   await expect(page.getByTestId('invitation-code')).toBeVisible();
   await page.goto('/accounts');
   await page
@@ -808,17 +1736,17 @@ test('the owner reissues TOTP and recovery codes and adds a passkey on another d
   await page.getByRole('button', { name: 'TOTP 새로 발급' }).click();
   ownerTotpSecret = (await page.getByTestId('totp-secret').textContent())!.trim();
   await expect(page.getByText('확인한 TOTP가 없습니다.')).toBeVisible();
-  await page.getByLabel('인증 앱의 6자리 code', { exact: true }).fill(totpCode(ownerTotpSecret));
+  await page.getByLabel('인증 앱의 6자리 코드', { exact: true }).fill(totpCode(ownerTotpSecret));
   await page.getByRole('button', { name: 'TOTP 확인' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'TOTP를 확인했습니다.' })).toBeVisible();
 
-  await page.getByRole('button', { name: /^복구 code 새로 발급/u }).click();
-  const codes = page.getByRole('list', { name: '복구 code' }).getByRole('listitem');
+  await page.getByRole('button', { name: /^복구 코드 새로 발급/u }).click();
+  const codes = page.getByRole('list', { name: '복구 코드' }).getByRole('listitem');
   await expect(codes).toHaveCount(10);
   ownerRecoveryCode = (await codes.first().textContent())!.trim();
 
-  // Adding a passkey also needs a re-authentication in the last five minutes. The reissues above
-  // already did one, so the new, empty device answers only the registration.
+  // Adding a passkey also needs a re-authentication in the last five minutes. This session's last one, from the steps
+  // before this, still counts, so the new, empty device answers only the registration.
   owner.authenticator = await replaceVirtualAuthenticator(owner.authenticator, 'usb');
   await page
     .getByRole('form', { name: 'passkey 추가' })
@@ -835,8 +1763,8 @@ test('the owner logs in with TOTP and with a recovery code; a recovery session a
   await expect(page.getByRole('heading', { name: '백오피스 로그인' })).toBeVisible();
 
   await loginWithPassword(owner, OWNER.email, OWNER.password);
-  await page.getByRole('button', { name: 'TOTP code로 복구 로그인' }).click();
-  await page.getByLabel('TOTP code(6자리)', { exact: true }).fill(nextTotpCode(ownerTotpSecret));
+  await page.getByRole('button', { name: 'TOTP 코드로 복구 로그인' }).click();
+  await page.getByLabel('TOTP 코드(6자리)', { exact: true }).fill(nextTotpCode(ownerTotpSecret));
   await page.getByRole('button', { name: '복구 로그인' }).click();
   await expect(page.getByRole('heading', { name: '복구 로그인' })).toBeVisible();
   owner.authenticator = await replaceVirtualAuthenticator(owner.authenticator, 'internal');
@@ -846,8 +1774,8 @@ test('the owner logs in with TOTP and with a recovery code; a recovery session a
   await expect(page.getByRole('heading', { name: '백오피스 로그인' })).toBeVisible();
 
   await loginWithPassword(owner, OWNER.email, OWNER.password);
-  await page.getByRole('button', { name: '복구 code로 복구 로그인' }).click();
-  await page.getByLabel('복구 code', { exact: true }).fill(ownerRecoveryCode);
+  await page.getByRole('button', { name: '복구 코드로 복구 로그인' }).click();
+  await page.getByLabel('복구 코드', { exact: true }).fill(ownerRecoveryCode);
   await page.getByRole('button', { name: '복구 로그인' }).click();
   await expect(page.getByRole('heading', { name: '복구 로그인' })).toBeVisible();
   await page.getByRole('button', { name: '로그아웃' }).click();
@@ -864,7 +1792,7 @@ test('the owner logs in with TOTP and with a recovery code; a recovery session a
     events.getByRole('row').filter({ hasText: '복구 로그인(TOTP)' }).first(),
   ).toBeVisible();
   await expect(
-    events.getByRole('row').filter({ hasText: '복구 로그인(복구 code)' }).first(),
+    events.getByRole('row').filter({ hasText: '복구 로그인(복구 코드)' }).first(),
   ).toBeVisible();
 });
 
@@ -885,7 +1813,7 @@ test('the owner changes the password and issues a reset code an operator uses to
   await page
     .getByRole('row')
     .filter({ hasText: OPERATOR.name })
-    .getByRole('button', { name: /비밀번호 재설정 code 발급/u })
+    .getByRole('button', { name: /비밀번호 재설정 코드 발급/u })
     .click();
   const code = (await page.getByTestId('password-reset-code').textContent())!.trim();
 
@@ -895,7 +1823,7 @@ test('the owner changes the password and issues a reset code an operator uses to
   const resetCspViolations = watchCspViolations(resetPage);
   resetPage.on('response', recordReachedRoute);
   await resetPage.goto('/password-reset');
-  await resetPage.getByLabel('재설정 code', { exact: true }).fill(code);
+  await resetPage.getByLabel('재설정 코드', { exact: true }).fill(code);
   await resetPage.getByLabel('새 비밀번호', { exact: true }).fill(operatorPassword);
   await resetPage.getByLabel('새 비밀번호 확인', { exact: true }).fill(operatorPassword);
   await resetPage.getByRole('button', { name: '비밀번호 바꾸기' }).click();
@@ -931,6 +1859,8 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/accounts/:id/password-reset',
       '/api/accounts/invitations',
       '/api/accounts/invitations/:id/revoke',
+      '/api/appeals',
+      '/api/appeals/:id/decision',
       '/api/audit/reviews',
       '/api/auth/login/passkey',
       '/api/auth/login/password',
@@ -948,6 +1878,11 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/auth/registration/options',
       '/api/auth/totp',
       '/api/auth/totp/confirm',
+      '/api/content-measures/:id/restore',
+      '/api/faq/articles',
+      '/api/faq/articles/:id',
+      '/api/faq/articles/:id/publication',
+      '/api/faq/articles/:id/published',
       '/api/legal/drafts',
       '/api/legal/drafts/:id',
       '/api/legal/drafts/:id/discard',
@@ -956,6 +1891,10 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/legal/requests/:id/cancel',
       '/api/legal/requests/:id/reject',
       '/api/legal/versions/:id/withdraw-requests',
+      '/api/moderation/nickname-reviews/:id/dismiss',
+      '/api/moderation/nickname-reviews/recheck',
+      '/api/moderation/terms',
+      '/api/moderation/terms/:id',
       '/api/notices',
       '/api/notices/:id',
       '/api/notices/:id/cancel-schedule',
@@ -963,8 +1902,27 @@ test('the flow reached every BFF route through the real backoffice API', () => {
       '/api/notices/:id/publish',
       '/api/notices/:id/published',
       '/api/notices/:id/withdraw',
+      '/api/reports/:id/decision',
+      '/api/reports/:id/review-start',
+      '/api/sanctions',
+      '/api/sanctions/:id/replace',
+      '/api/sanctions/:id/revoke',
       '/api/support/tickets/:id/replies',
       '/api/support/tickets/:id/resolve',
+      '/api/retention/lookups/identities',
+      '/api/retention/lookups/vault-objects',
+      '/api/retention/requests',
+      '/api/retention/requests/:id/approve',
+      '/api/retention/requests/:id/cancel',
+      '/api/retention/requests/:id/open',
+      '/api/retention/requests/:id/reject',
+      '/api/users/:id/academic-grants',
+      '/api/users/:id/nickname/enforce',
+      '/api/users/:id/restricted-withdrawal',
+      '/api/users/:id/sanctions',
+      '/api/users/:id/sessions/end',
+      '/api/users/code-mail-lookup',
+      '/api/users/lookup',
     ].sort(),
   );
 });

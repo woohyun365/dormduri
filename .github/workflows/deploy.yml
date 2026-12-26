@@ -22,6 +22,7 @@ on:
       - packages/profile/contract/**
       - packages/profile/util/**
       - packages/account/contract/**
+      - packages/account/data-access/**
       - packages/notifications/contract/**
       - packages/notifications/data-access/**
       - packages/retention/data-access/**
@@ -29,6 +30,8 @@ on:
       - packages/safety/util/**
       - packages/shared/**
       - packages/support/data-access/**
+      - packages/moderation/data-access/**
+      - packages/moderation/util/**
       - packages/tsconfig/**
       - packages/eslint-config/package.json
       - package.json
@@ -70,7 +73,8 @@ on:
       - .github/actions/cd-verify-provenance/**
       - apps/backoffice-api/**
       - apps/backoffice-web/**
-      - packages/account/data-access/**
+      - packages/safety/data-access/**
+      - packages/matching/data-access/**
       - packages/eslint-config/**
       - apps/api/docker/rds-ca-bundle.sha256
       - infra/backoffice-host/compose.yml

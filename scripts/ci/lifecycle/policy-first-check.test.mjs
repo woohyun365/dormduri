@@ -15,7 +15,7 @@ import {
 import { createPathTable, POLICY_FIRST_CHECK_IDS } from './policy-first-check.mjs';
 import { buildLifecycleContext, evaluateLifecycle, LIFECYCLE_CHECKS } from './run.mjs';
 
-const MATCHES = 'apps/api/src/matches/matches.service.ts';
+const MATCHES = 'apps/api/src/matching/matches/matches.service.ts';
 const MIGRATION = 'apps/api/prisma/migrations/20261017000000_fix/migration.sql';
 const PATH_TABLE = 'docs/policies/path-domains.json';
 const ARTIFACT_MAP = 'docs/product/artifact-map.json';

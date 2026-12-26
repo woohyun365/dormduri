@@ -19,7 +19,7 @@ describe('API TypeScript ESM loader', () => {
     // The registry imports @nestjs/config, whose dist imports `@nestjs/common/utils/*.js` through a `"./*.js"` export.
     const result = runWithLoader(
       [
-        "const registry = await import('./src/config/composition/api-config.registry.js');",
+        "const registry = await import('./src/app/config/composition/api-config.registry.js');",
         'console.log(registry.API_CONFIG_FACTORIES.length);',
       ].join('\n'),
     );
@@ -29,11 +29,25 @@ describe('API TypeScript ESM loader', () => {
     expect(result.stdout.trim()).toBe('13');
   });
 
+  it('resolves # specifiers to src, not to a built dist', () => {
+    const result = runWithLoader(
+      [
+        "const { PrismaService } = await import('#platform/database/prisma.service.js');",
+        "const source = await import('./src/platform/database/prisma.service.js');",
+        'console.log(PrismaService === source.PrismaService);',
+      ].join('\n'),
+    );
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).toBe('true');
+  });
+
   it('emits the constructor metadata Nest dependency injection reads', () => {
     const result = runWithLoader(
       [
         "await import('reflect-metadata');",
-        "const { DatabaseHealthCheck } = await import('./src/health/checks/database-health.check.js');",
+        "const { DatabaseHealthCheck } = await import('./src/platform/health/checks/database-health.check.js');",
         "const { PrismaService } = await import('./src/platform/database/prisma.service.js');",
         "const types = Reflect.getMetadata('design:paramtypes', DatabaseHealthCheck);",
         'console.log(types?.[0] === PrismaService);',

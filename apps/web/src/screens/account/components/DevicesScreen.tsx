@@ -4,6 +4,7 @@ import type { AuthSessionDevice } from '@repo/account-contract';
 import { Monitor, Smartphone } from 'lucide-react';
 import { useEffect, useRef, type Ref } from 'react';
 import { dangerButton, primaryButton, secondaryButton } from '@/screens/ui/controls';
+import { Bar, LoadAnnouncement, Skeleton, Spot } from '@/screens/ui/feedback';
 import { Callout, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { useFocusRequest } from '@/screens/ui/form/focus';
 import { FormColumn, formStack } from '@/screens/ui/frame';
@@ -12,6 +13,11 @@ import { countOtherDevices, formatLastUsed, orderDevices, type DeviceList } from
 import { devicesCopy } from '../model/devicesCopy';
 import { AccountFrame } from './AccountFrame';
 import { AccountMenu } from './AccountMenu';
+
+const card = 'rounded-control border border-stroke-subtle bg-layer-default p-4';
+const cardTop = 'flex items-center gap-3';
+const cardIcon =
+  'flex size-10 shrink-0 items-center justify-center rounded-control bg-layer-floating text-fg-muted';
 
 /** What the last logout from another device, or from every other device, left to say, over the list. */
 export type DevicesNotice =
@@ -74,6 +80,10 @@ export function DevicesScreen({
   return (
     <AccountFrame palette={palette} back menu={<AccountMenu current="devices" />}>
       <FormColumn titleRef={titleRef} title={copy.title} description={copy.description}>
+        <LoadAnnouncement
+          status={list.status}
+          words={{ loading: copy.loading.title, slow: copy.slow, done: copy.loaded }}
+        />
         {list.status === 'ready' ? (
           <div className={formStack}>
             {notice ? <Notice notice={notice} focusRef={noticeRef} /> : null}
@@ -104,12 +114,7 @@ export function DevicesScreen({
             ) : null}
           </div>
         ) : list.status === 'loading' ? (
-          <Callout
-            tone="info"
-            role="status"
-            title={copy.loading.title}
-            detail={copy.loading.detail}
-          />
+          <RowsSkeleton />
         ) : (
           <div className={formStack}>
             <FormMessage detail={copy.loadFailed.detail}>{copy.loadFailed.title}</FormMessage>
@@ -166,6 +171,27 @@ function Notice({ notice, focusRef }: { notice: DevicesNotice; focusRef: Ref<HTM
   );
 }
 
+/** Two devices' places while the list is read. */
+function RowsSkeleton() {
+  return (
+    <Skeleton className="flex flex-col gap-3">
+      {['w-36', 'w-28'].map((name) => (
+        <div key={name} className={`${card} ${cardTop}`}>
+          <Spot className="size-10" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p className="text-body">
+              <Bar className={name} />
+            </p>
+            <p className="text-body-sm">
+              <Bar className="w-44" />
+            </p>
+          </div>
+        </div>
+      ))}
+    </Skeleton>
+  );
+}
+
 // One device. The question opens in the row with the focus on 취소, and closing it brings the focus back to the row's
 // button; while the logout runs its button takes no second press but keeps the focus. While every other device logs
 // out, the row's button takes no press.
@@ -193,12 +219,9 @@ function DeviceRow({
   const Icon = device.clientKind === 'WEB' ? Monitor : Smartphone;
 
   return (
-    <li className="flex flex-col gap-3 rounded-control border border-stroke-subtle bg-layer-default p-4">
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="flex size-10 shrink-0 items-center justify-center rounded-control bg-layer-floating text-fg-muted"
-        >
+    <li className={`${card} flex flex-col gap-3`}>
+      <div className={cardTop}>
+        <span aria-hidden="true" className={cardIcon}>
           <Icon className="size-5" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">

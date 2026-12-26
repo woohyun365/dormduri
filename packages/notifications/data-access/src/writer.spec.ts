@@ -21,6 +21,10 @@ function fakeClient(options: { duplicateOf?: string } = {}) {
     calls.push('outbox');
     return Promise.resolve({ id: 'outbox-1' });
   });
+  const createMail = vi.fn(() => {
+    calls.push('mail');
+    return Promise.resolve({ id: 'mail-1' });
+  });
   const queryRawTyped = vi.fn(() => {
     calls.push('signal');
     return Promise.resolve([]);
@@ -28,9 +32,10 @@ function fakeClient(options: { duplicateOf?: string } = {}) {
   const client = {
     userNotification: { createManyAndReturn, findUnique },
     notificationOutboxEvent: { create },
+    notificationMailOutboxEvent: { create: createMail },
     $queryRawTyped: queryRawTyped,
   } as unknown as NotificationWriterClient;
-  return { client, calls, createManyAndReturn, findUnique, create, queryRawTyped };
+  return { client, calls, createManyAndReturn, findUnique, create, createMail, queryRawTyped };
 }
 
 const replied: NotificationWriteInput = {
@@ -44,7 +49,7 @@ const replied: NotificationWriteInput = {
 };
 
 describe('writeNotification', () => {
-  it('같은 transaction에 알림 행, 내용 없는 대기열 행, 깨우기 신호를 차례로 쓴다', async () => {
+  it('같은 transaction에 알림 행, 내용 없는 대기열 행과 메일 대기 행, 깨우기 신호를 차례로 쓴다', async () => {
     const fake = fakeClient();
 
     await expect(
@@ -54,7 +59,7 @@ describe('writeNotification', () => {
       created: true,
     });
 
-    expect(fake.calls).toEqual(['notification', 'outbox', 'signal']);
+    expect(fake.calls).toEqual(['notification', 'outbox', 'mail', 'signal']);
     expect(fake.createManyAndReturn).toHaveBeenCalledWith({
       data: [
         {
@@ -76,7 +81,55 @@ describe('writeNotification', () => {
       data: { notificationId: 'notification-1', availableAt: occurredAt, createdAt: occurredAt },
       select: { id: true },
     });
+    expect(fake.createMail).toHaveBeenCalledWith({
+      data: { notificationId: 'notification-1', availableAt: occurredAt, createdAt: occurredAt },
+      select: { id: true },
+    });
     expect(fake.queryRawTyped).toHaveBeenCalledTimes(1);
+  });
+
+  it('메일로 보내지 않는 종류는 메일 대기 행을 쓰지 않는다', async () => {
+    const fake = fakeClient();
+
+    await writeNotification(
+      fake.client,
+      {
+        kind: 'SUPPORT_TICKET_CREATED',
+        recipientUserId: 'member-1',
+        sender: { type: 'SYSTEM' },
+        sourceEventKey: notificationSourceEventKeys.supportTicketCreated('ticket-1'),
+        targetId: 'ticket-1',
+        payload: { status: 'OPEN', category: 'ACCOUNT', occurredAt: occurredAt.toISOString() },
+        occurredAt,
+      },
+      { outboxChannel: 'channel-1' },
+    );
+
+    expect(fake.calls).toEqual(['notification', 'outbox', 'signal']);
+    expect(fake.createMail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['SUSPENSION', ['notification', 'outbox', 'mail', 'signal']],
+    ['WARNING', ['notification', 'outbox', 'signal']],
+  ] as const)('조치 고지는 조치 종류로 메일 대기 행을 가른다: %s', async (enforcement, calls) => {
+    const fake = fakeClient();
+
+    await writeNotification(
+      fake.client,
+      {
+        kind: 'ENFORCEMENT_APPLIED',
+        recipientUserId: 'member-1',
+        sender: { type: 'OPERATOR' },
+        sourceEventKey: notificationSourceEventKeys.enforcementApplied('sanction.sanction-1'),
+        targetId: 'sanction.sanction-1',
+        payload: { enforcement, reason: 'THREAT', occurredAt: occurredAt.toISOString() },
+        occurredAt,
+      },
+      { outboxChannel: 'channel-1' },
+    );
+
+    expect(fake.calls).toEqual(calls);
   });
 
   it('회원이 보낸 알림만 보낸 회원 id를 적는다', async () => {
@@ -129,6 +182,7 @@ describe('writeNotification', () => {
       select: { id: true },
     });
     expect(fake.create).not.toHaveBeenCalled();
+    expect(fake.createMail).not.toHaveBeenCalled();
     expect(fake.queryRawTyped).not.toHaveBeenCalled();
   });
 

@@ -63,7 +63,7 @@ export function AuditScreen({
     <>
       <PageHeader
         title="감사 기록"
-        meta={`최신순 · 이 page ${events.length}건`}
+        meta={`최신순 · 이 화면 ${events.length}건`}
         actions={
           canReview ? (
             <Button

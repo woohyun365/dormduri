@@ -1,43 +1,136 @@
 'use client';
 
+import { useEffect, useState, type ReactNode } from 'react';
 import { primaryButton } from '../controls/buttons';
-import { Callout, FormMessage } from '../form';
+import { FormMessage } from '../form';
 import { useFocusPageTitle } from '../frame/pageTitle';
 import type { LoadCopy } from '../model/loadCopy';
-import type { LoadPhase } from '../model/loadState';
+import type { LoadState } from '../model/loadState';
 
-// A read that has not given its list (the devices screen's states, shared): a status box while it runs and when it
-// runs long, a failure with the way to read again. The retry button goes away while the read runs, so the keyboard
-// goes to the page's title.
-export function LoadStatus({
-  phase,
-  copy,
-  onRetry,
+/** The wait before a read is told about: the delay of a skeleton (styles/tokens/utilities.css). */
+const QUIET_MS = 300;
+
+/** How long a read runs before a screen reader hears that it takes long. */
+const SLOW_MS = 5_000;
+
+/** A read's phase, or `missing`: it ended and there is nothing to show (a record that is gone). */
+type Phase = LoadState<unknown>['status'] | 'missing';
+
+type Words = {
+  readonly loading: string;
+  readonly slow: string;
+  readonly done: string;
+  /** Said at the end of a read that found nothing, unless what the page shows then says so itself. */
+  readonly missing?: string;
+  /** Said at the end of a read that failed, for a read beside the page's own: the page says its own failure itself. */
+  readonly failed?: string;
+};
+
+// What a screen reader hears of a read that takes a while: that it runs, that it runs long, and then that it is done. A
+// quick one is not told about, as nothing shows of it either. The line is on the page before its words come, which is what
+// makes a live region speak. Nothing on the page says that a read runs long: its bars glow all the while (Owner 2026-12-26).
+export function LoadAnnouncement({
+  status,
+  changing = false,
+  words,
 }: {
-  phase: LoadPhase;
+  status: Phase;
+  changing?: boolean;
+  words: Words;
+}) {
+  const waiting = changing || status === 'loading';
+  const [told, setTold] = useState<keyof Words | null>(null);
+  useEffect(() => {
+    if (!waiting) return;
+    const quiet = setTimeout(() => setTold('loading'), QUIET_MS);
+    const slow = setTimeout(() => setTold('slow'), SLOW_MS);
+    return () => {
+      clearTimeout(quiet);
+      clearTimeout(slow);
+    };
+  }, [waiting]);
+  if (!waiting && (told === 'loading' || told === 'slow'))
+    setTold(
+      status === 'ready'
+        ? 'done'
+        : status === 'missing'
+          ? 'missing'
+          : words.failed === undefined
+            ? null
+            : 'failed',
+    );
+  if (!waiting && told === null) return null;
+  return (
+    <p role="status" className="sr-only">
+      {told ? words[told] : ''}
+    </p>
+  );
+}
+
+// A read of the page, before what it reads. While it runs its skeleton (`children`) keeps the place; a page that only
+// lacks values has none and leaves bars where they go. A failure says so with the way to read again: the retry button goes
+// away while the read runs, so the keyboard goes to the page's title. Keep it in its place when the read is done, with
+// what was read after it: the screen reader's line that says so is spoken only from an element that was there while the
+// read ran.
+//
+// A read beside the page's own (`side`: the list next to it, the record an appeal is about) is told about the same way,
+// but the page goes on without it: its failure is the place's to show, without a way to read again.
+export function LoadStatus({
+  status,
+  changing = false,
+  copy,
+  missing,
+  silent = false,
+  side = false,
+  onRetry,
+  children,
+}: {
+  status: Phase;
+  changing?: boolean;
   copy: LoadCopy;
+  /** What a screen reader hears when the read found nothing. */
+  missing?: string;
+  /** The page tells of this read itself, from a place that outlives this one. */
+  silent?: boolean;
+  side?: boolean;
   onRetry?: () => void;
+  children?: ReactNode;
 }) {
   const focusTitle = useFocusPageTitle();
-  if (phase === 'unavailable') {
-    return (
-      <div className="flex flex-col gap-4">
-        <FormMessage detail={copy.failed.detail}>{copy.failed.title}</FormMessage>
-        <div className="w-full sm:w-auto sm:self-start">
-          <button
-            type="button"
-            onClick={() => {
-              focusTitle();
-              onRetry?.();
-            }}
-            className={`${primaryButton} px-6`}
-          >
-            {copy.failed.retry}
-          </button>
+  return (
+    <>
+      {silent ? null : (
+        <LoadAnnouncement
+          status={status}
+          changing={changing}
+          words={{
+            loading: copy.loading.title,
+            slow: copy.slow,
+            done: copy.done,
+            missing,
+            failed: side ? copy.failed.title : undefined,
+          }}
+        />
+      )}
+      {status === 'unavailable' && !side ? (
+        <div className="flex flex-col gap-4">
+          <FormMessage detail={copy.failed.detail}>{copy.failed.title}</FormMessage>
+          <div className="w-full sm:w-auto sm:self-start">
+            <button
+              type="button"
+              onClick={() => {
+                focusTitle();
+                onRetry?.();
+              }}
+              className={`${primaryButton} px-6`}
+            >
+              {copy.failed.retry}
+            </button>
+          </div>
         </div>
-      </div>
-    );
-  }
-  const words = phase === 'slow' ? copy.slow : copy.loading;
-  return <Callout tone="info" role="status" title={words.title} detail={words.detail} />;
+      ) : status === 'loading' ? (
+        children
+      ) : null}
+    </>
+  );
 }

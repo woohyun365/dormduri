@@ -55,7 +55,7 @@ describe('AuditTable (OA-R7)', () => {
     );
     expect(actionCells()).toEqual([
       '복구 로그인(TOTP)',
-      '복구 로그인(복구 code)',
+      '복구 로그인(복구 코드)',
       '로그인',
       '로그인',
     ]);

@@ -12,12 +12,25 @@
 // an `rg` exit 1 whose paths name a directory under `.artifacts`, `.plans` or `.local-docs` without `--no-ignore`,
 // `--no-ignore-vcs` or `-u` is `ignored-root-search` (rg keeps the ignore rules under a directory it is given; it
 // searches a file it is given). A log without command lines, or a command line with a quote left open, gets neither.
+// A line that says a tool failed (a checksum tool's `WARNING: <n> …`, a search exit above 1 such as `rg exit=2`) in a
+// log of a record with exit 0 is the warning `failure-line-with-exit-0`: a runner that read `$?` too late writes 0.
 // Warnings never change the exit.
+// A row of the runner evidence top-level `gaps[]` whose `receiver` is none of the known values (evidence-summary
+// `GAP_RECEIVERS`) is `gap-receiver-unknown`; the registration checks the other rules of a row.
 // A record output that is an evidence-selector run plan (a JSON file whose top-level `schema` is
 // `evidence-selector-run-plan/v1`) has each of its `gaps` rows compared with the runner evidence top-level `gaps[]`: a
 // row without an evidence row of the same `check`, `reason` and `receiver` is `run-plan-gap-missing`. A row only the
 // evidence has is a check the runner left out on its own, and evidence without a record pointing at a run plan is
 // checked as before.
+// A `ci` row of the evidence passes when the CI of this change runs its check. The rows of a run plan were compared with
+// the CI's selection when the plan was made. Every other one names the CI plan targets that run its check (`targets`:
+// `ci-targets-missing`), and each has to be in the CI target list that a record of this round points at (a JSON file whose
+// `schema` is `evidence-selector-ci-targets/v1`: `ci-list-missing`, `ci-target-unknown`). The names alone are compared,
+// not whether the target does what the `check` text says. A check with no row in the CI plan is not a `ci` row.
+// A run plan and a CI target list are made for one commit (`head`). One a record of this round points at that was made at
+// another commit than the HEAD of the repository is `evidence-of-another-commit`. Without a `head` in it, or without a HEAD
+// to read, it is the warning `evidence-commit-unknown`. The commit alone is compared: a change that is not committed is
+// not seen. Those of a carried record are of the commit of its round and are left to the carry rules below.
 // A carried record (`carriedFrom`, the review id of the round that made its log) is taken only with a carry basis
 // (`--carry-basis`, written by Claude review-run) that names that round (C1 `carry-basis-missing`), when that round's
 // runner file holds the same record and its outputs are unchanged since (C2 `carried-record-mismatch`), its log starts
@@ -45,17 +58,16 @@ import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 
 import { loadWorkspaceLayout } from '../../artifacts/workspace-layout.mjs';
-import { RUN_PLAN_SCHEMA } from './evidence-selector.mjs';
+import { CI_TARGETS_SCHEMA, RUN_PLAN_SCHEMA } from './evidence-selector.mjs';
+import { GAP_FIELDS, GAP_RECEIVERS, isCiTargets } from './evidence-summary.mjs';
 import { splitLines } from './plan-impact-blocks.mjs';
 
 class InputError extends Error {}
 
-const HEADER = /^\S.* (?<digest>sha256:[0-9a-f]{64})$/u;
+export const HEADER = /^\S.* (?<digest>sha256:[0-9a-f]{64})$/u;
 const EXIT_LINE = /^exit=(?<exit>-?\d+)$/u;
 const TEXT_OUTPUT = /\.(?:log|txt)$/iu;
 const JSON_OUTPUT = /\.json$/iu;
-// The fields a run plan gaps row and its runner evidence row share.
-const GAP_FIELDS = ['check', 'reason', 'receiver'];
 // `shasum -a 256` output lines and any line carrying a `sha256:` digest are not result lines.
 const DIGEST_LINE = [/^[0-9a-f]{64} {2}\S/u, /sha256:[0-9a-f]{64}/u];
 // Fragments must carry a label: digits, hex letters, punctuation and symbols alone (`41`, `208`, `57e3babd`) match
@@ -67,7 +79,9 @@ const USAGE =
 const CARRY_BASIS_SCHEMA = 'claude-review-carry-basis/v1';
 const CARRY_SCHEMA = 'claude-review-carry/v1';
 const REVIEW_ID = /^[a-z0-9]{8}-[a-f0-9]{8}$/u;
-const recordName = (record) =>
+// A violation of a `ci` row shows this many CI target names at most.
+const LISTED_TARGETS = 40;
+export const recordName = (record) =>
   record.label === undefined ? record.command : `${record.command} (${record.label})`;
 // The runner file fields (commandsActuallyRun) a carried record keeps from the round that made it.
 const CARRIED_FIELDS = [
@@ -95,6 +109,8 @@ const SEARCH_EXIT_LINE =
 // The search's own exit through a pipe: bash `${PIPESTATUS[0]}`, zsh `$pipestatus[1]` or `set -o pipefail`.
 const OWN_PIPE_EXIT = /PIPESTATUS|pipestatus|pipefail/u;
 const QUIET = new Set(['-q', '--quiet', '--silent']);
+// The summary line of a checksum tool that could not read or did not match a file of its list.
+const CHECKSUM_WARNING = /^(?:shasum|sha\d+sum|md5sum): WARNING: \d+ /u;
 // The ignored workspace roots whose local records a runner searches: the layout manifest's review input roots (rg keeps
 // the ignore rules under a directory it is given).
 const IGNORED_ROOTS = new Set(
@@ -355,7 +371,11 @@ function checkRecord(root, header, digest, record, index, basis) {
         continue;
       }
       if (expectedHeader !== null && lines[0] !== expectedHeader)
-        add(headerKind, `first line is ${JSON.stringify(lines[0])}`, { path });
+        add(
+          headerKind,
+          `first line is ${JSON.stringify(lines[0])}: the first line of every .log and .txt output is the ${round ? 'header of the round that made it' : '--header line'}; leave a list file without one out of outputPaths`,
+          { path },
+        );
       const exits = lines.flatMap((line, at) => {
         const exit = EXIT_LINE.exec(line.trim())?.groups.exit;
         return exit === undefined ? [] : [{ line: at + 1, exit: Number(exit) }];
@@ -376,7 +396,10 @@ function checkRecord(root, header, digest, record, index, basis) {
         if (at > 0 && !DIGEST_LINE.some((pattern) => pattern.test(line))) resultLines.push(line);
         else otherLines.push(line);
       }
-      for (const found of searchExitWarnings(lines))
+      for (const found of [
+        ...searchExitWarnings(lines),
+        ...(record.exit === 0 ? failureLineWarnings(lines) : []),
+      ])
         warnings.push({ record: index, path, ...found });
     }
 
@@ -594,44 +617,195 @@ export function searchExitWarnings(lines) {
   return warnings;
 }
 
-// The run plan gaps rows the runner evidence top-level `gaps[]` lacks, once per run plan file.
-function runPlanGapChecks(root, evidence) {
+// The lines of a log that say a tool failed. A search exit of 0 or 1 is a result; above 1 the search itself failed.
+export function failureLineWarnings(lines) {
+  return lines.flatMap((line, at) => {
+    const exit = SEARCH_EXIT_LINE.exec(line)?.groups.exit;
+    if (!CHECKSUM_WARNING.test(line) && !(Number(exit) > 1)) return [];
+    return [
+      {
+        kind: 'failure-line-with-exit-0',
+        line: at + 1,
+        detail: `line ${at + 1} \`${line}\` says a tool failed but the record has exit 0: write the exit of the command itself (read \`$?\` right after it), or say in the log why the failure is expected`,
+      },
+    ];
+  });
+}
+
+// The rows of the evidence gaps with their place. A row that is no object is left to the registration.
+const gapRows = (evidence) =>
+  (Array.isArray(evidence.gaps) ? evidence.gaps : []).flatMap((row, gap) =>
+    row === null || typeof row !== 'object' ? [] : [{ row, gap }],
+  );
+
+// The gaps rows whose receiver is no known value.
+function gapReceiverChecks(evidence) {
+  return gapRows(evidence).flatMap(({ row, gap }) =>
+    GAP_RECEIVERS.includes(row.receiver)
+      ? []
+      : [
+          {
+            gap,
+            kind: 'gap-receiver-unknown',
+            check: row.check,
+            detail: `${row.check}: receiver ${JSON.stringify(row.receiver)} is not one of ${GAP_RECEIVERS.join(', ')}`,
+          },
+        ],
+  );
+}
+
+// The JSON outputs of the records that have a schema, each file once.
+function jsonOutputs(root, records, schema) {
   const found = [];
   const read = new Set();
-  const rows = Array.isArray(evidence.gaps) ? evidence.gaps : [];
-  const copied = (gap) =>
-    rows.some(
-      (row) =>
-        row !== null &&
-        typeof row === 'object' &&
-        GAP_FIELDS.every((field) => row[field] === gap[field]),
-    );
-  evidence.records.forEach((record, index) => {
+  records.forEach((record, index) => {
     for (const path of Array.isArray(record?.outputPaths) ? record.outputPaths : []) {
       if (typeof path !== 'string' || !JSON_OUTPUT.test(path)) continue;
       const file = resolve(root, path);
       if (read.has(file)) continue;
-      let plan;
+      let value;
       try {
-        plan = JSON.parse(readFileSync(file, 'utf8'));
+        value = JSON.parse(readFileSync(file, 'utf8'));
       } catch {
         continue;
       }
-      if (plan?.schema !== RUN_PLAN_SCHEMA) continue;
+      if (value?.schema !== schema) continue;
       read.add(file);
-      for (const gap of Array.isArray(plan.gaps) ? plan.gaps : []) {
-        if (gap === null || typeof gap !== 'object' || copied(gap)) continue;
-        found.push({
-          record: index,
-          kind: 'run-plan-gap-missing',
-          path,
-          check: gap.check,
-          detail: `${gap.check} (receiver ${gap.receiver}) is a gaps row of the run plan but not of the runner evidence top-level gaps[]: copy the run plan gaps rows as they are`,
-        });
-      }
+      found.push({ record: index, path, value });
     }
   });
   return found;
+}
+
+// The records of this round: a carried one leaves its place, so the others keep the number they have in the evidence.
+const ownRecords = (evidence) =>
+  evidence.records.map((record) => (record?.carriedFrom === undefined ? record : null));
+
+// The commit the repository is at, or null when there is none to read.
+function headCommit(root) {
+  const run = spawnSync('git', ['-C', root, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], {
+    encoding: 'utf8',
+  });
+  return run.status === 0 ? run.stdout.trim() : null;
+}
+
+// The files the evidence selector makes for one commit, with what a violation calls them.
+const COMMIT_FILES = [
+  [RUN_PLAN_SCHEMA, 'run plan'],
+  [CI_TARGETS_SCHEMA, 'CI target list'],
+];
+
+// The run plans and CI target lists of this round that were made at another commit, or at one that cannot be told.
+function commitChecks(root, evidence) {
+  const violations = [];
+  const warnings = [];
+  const files = COMMIT_FILES.flatMap(([schema, name]) =>
+    jsonOutputs(root, ownRecords(evidence), schema).map((file) => ({ ...file, name })),
+  );
+  if (!files.length) return { violations, warnings };
+  const head = headCommit(root);
+  for (const { record, path, value, name } of files) {
+    const made = typeof value.head === 'string' && value.head ? value.head : null;
+    if (made === null || head === null)
+      warnings.push({
+        record,
+        kind: 'evidence-commit-unknown',
+        path,
+        detail: `${made === null ? `the ${name} does not name the commit it was made at (head)` : `the HEAD of ${root} cannot be read`}: whether it is the ${name} of this commit is not known`,
+      });
+    else if (made !== head)
+      violations.push({
+        record,
+        kind: 'evidence-of-another-commit',
+        path,
+        detail: `the ${name} was made at ${made} and HEAD is ${head}: what it chose is for that commit, so make it again at this one`,
+      });
+  }
+  return { violations, warnings };
+}
+
+// The gaps rows of the run plans the records point at.
+export const runPlanGaps = (root, records) =>
+  jsonOutputs(root, records, RUN_PLAN_SCHEMA).flatMap(({ record, path, value }) =>
+    (Array.isArray(value.gaps) ? value.gaps : [])
+      .filter((gap) => gap !== null && typeof gap === 'object')
+      .map((gap) => ({ record, path, gap })),
+  );
+
+// Whether the evidence has a copy of a run plan gaps row.
+const copiedIn = (rows) => (gap) =>
+  rows.some(({ row }) => GAP_FIELDS.every((field) => row[field] === gap[field]));
+
+// The run plan gaps rows the runner evidence top-level `gaps[]` lacks.
+function runPlanGapChecks(root, evidence) {
+  const copied = copiedIn(gapRows(evidence));
+  return runPlanGaps(root, evidence.records)
+    .filter(({ gap }) => !copied(gap))
+    .map(({ record, path, gap }) => ({
+      record,
+      kind: 'run-plan-gap-missing',
+      path,
+      check: gap.check,
+      detail: `${gap.check} (receiver ${gap.receiver}) is a gaps row of the run plan but not of the runner evidence top-level gaps[]: copy the run plan gaps rows as they are`,
+    }));
+}
+
+// The names a `ci` row can choose from, those of the projects it named first.
+function namesToChoose({ names, path }, wrong) {
+  if (!names.length) return 'no target';
+  const projects = new Set(wrong.map((name) => name.split(':')[0]));
+  const near = (name) => projects.has(name.split(':')[0]);
+  const ordered = [...names.filter(near), ...names.filter((name) => !near(name))];
+  const rest = ordered.length - LISTED_TARGETS;
+  return `${ordered.slice(0, LISTED_TARGETS).join(', ')}${rest > 0 ? ` and ${rest} more in ${path}` : ''}`;
+}
+
+// The `ci` gaps rows whose check the CI of this change is not known to run. A row about a check of a run plan is the
+// comparison above's: the plan hands the check to the CI, or its row is missing and reported there.
+function ciGapChecks(root, evidence) {
+  const rows = gapRows(evidence);
+  const copied = copiedIn(rows);
+  const planned = runPlanGaps(root, evidence.records);
+  const inPlan = ({ check }) =>
+    planned.some(({ gap }) => gap.check === check && (gap.receiver === 'ci' || !copied(gap)));
+  // The run plans above are those of the carried records too: a round that carries one copies its rows. A CI target list
+  // is the one of its commit, so a carried record's is left out. With more than one list a name has to be in each. A
+  // change whose CI runs no target has a list without a name.
+  const lists = jsonOutputs(root, ownRecords(evidence), CI_TARGETS_SCHEMA).filter(
+    ({ value: { targets } }) => isCiTargets(targets) || isDeepStrictEqual(targets, []),
+  );
+  const list = lists.length
+    ? {
+        path: lists[0].path,
+        names: lists[0].value.targets.filter((name) =>
+          lists.every(({ value }) => value.targets.includes(name)),
+        ),
+      }
+    : null;
+  return rows.flatMap(({ row, gap }) => {
+    if (row.receiver !== 'ci' || inPlan(row)) return [];
+    const found = (kind, detail) => [
+      { gap, kind, check: row.check, detail: `${row.check}: ${detail}` },
+    ];
+    const elsewhere = 'a check no CI plan row runs is post-merge or none, not ci';
+    if (!isCiTargets(row.targets))
+      return found(
+        'ci-targets-missing',
+        `a ci row names the CI plan targets that run its check (targets: ["<project>:<target>"])${list?.names.length ? `, from ${namesToChoose(list, [])}` : ''}; ${elsewhere}`,
+      );
+    if (!list)
+      return found(
+        'ci-list-missing',
+        'no record of this round points at a CI target list to compare targets with: run evidence-selector ci-targets --base <commit> --out <file>.json and name the file in the outputPaths of its record',
+      );
+    const wrong = row.targets.filter((name) => !list.names.includes(name));
+    return wrong.length
+      ? found(
+          'ci-target-unknown',
+          `the CI plan of this change does not run ${wrong.join(', ')}; it runs ${namesToChoose(list, wrong)}; ${elsewhere}`,
+        )
+      : [];
+  });
 }
 
 export function checkRunnerLog({ root, header, evidence, basis }) {
@@ -658,7 +832,14 @@ export function checkRunnerLog({ root, header, evidence, basis }) {
         violations.push({ record: index, ...found });
     }
   });
-  violations.push(...runPlanGapChecks(root, evidence));
+  const commits = commitChecks(root, evidence);
+  warnings.push(...commits.warnings);
+  violations.push(
+    ...commits.violations,
+    ...runPlanGapChecks(root, evidence),
+    ...gapReceiverChecks(evidence),
+    ...ciGapChecks(root, evidence),
+  );
   summary.violations = violations.length;
   return { summary, violations, warnings };
 }
@@ -688,6 +869,9 @@ function resultUnit(root, outputPaths) {
   };
 }
 
+// What a violation is about: a record, or a row of the evidence gaps.
+const place = ({ record, gap }) => (gap === undefined ? `record ${record}` : `gaps[${gap}]`);
+
 // The confirm runs (this round's records) against the carried records of the carry record, at the result unit.
 export function confirmCarry({ root, header, evidence, carry }) {
   const result = checkRunnerLog({ root, header, evidence });
@@ -695,8 +879,8 @@ export function confirmCarry({ root, header, evidence, carry }) {
   const names = evidence.records.map((record) =>
     record && typeof record.command === 'string' ? recordName(record) : undefined,
   );
-  for (const { record } of result.violations)
-    reasons.add(`carry-confirm-mismatch: ${names[record] ?? `record ${record}`}`);
+  for (const violation of result.violations)
+    reasons.add(`carry-confirm-mismatch: ${names[violation.record] ?? place(violation)}`);
   for (const carried of carry.records) {
     const at = names.indexOf(carried.recordName);
     if (at < 0) {
@@ -804,13 +988,15 @@ function readCarry(path) {
 
 function format(result) {
   const lines = result.violations.map(
-    ({ record, kind, path, fragment, detail, suggestion }) =>
-      `record ${record}\t${kind}\t${path ?? (fragment === undefined ? '' : `\`${fragment}\``)}\t${detail}${suggestion === undefined ? '' : `; use \`${suggestion}\``}`,
+    ({ record, gap, kind, path, fragment, detail, suggestion }) =>
+      `${place({ record, gap })}\t${kind}\t${path ?? (fragment === undefined ? '' : `\`${fragment}\``)}\t${detail}${suggestion === undefined ? '' : `; use \`${suggestion}\``}`,
   );
-  for (const { record, kind, path, line, fragment, detail } of result.warnings)
+  for (const { record, kind, path, line, fragment, detail } of result.warnings) {
+    const at = line === undefined ? path : `${path}:${line}`;
     lines.push(
-      `record ${record}\twarning ${kind}\t${path === undefined ? `\`${fragment}\`` : `${path}:${line}`}\t${detail}`,
+      `record ${record}\twarning ${kind}\t${path === undefined ? `\`${fragment}\`` : at}\t${detail}`,
     );
+  }
   for (const reason of result.reasons ?? []) lines.push(`reason\t${reason}`);
   lines.push(
     Object.entries(result.summary)
@@ -826,7 +1012,7 @@ export function main(argv, { cwd = process.cwd(), log = console.log, error = con
     if (!values.evidence || !values.header) throw new InputError(USAGE);
     if (!HEADER.test(values.header))
       throw new InputError(
-        '--header must be `<text> sha256:<64 lowercase hex>` (the digest is the last token)',
+        '--header must be `<text> sha256:<64 lowercase hex>` (the digest is the last token): give the logHeader value as it is, the line every log of the round starts with',
       );
     let root;
     try {

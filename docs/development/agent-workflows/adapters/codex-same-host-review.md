@@ -21,7 +21,8 @@ Codex Parent가 위임한 lane이나 Parent 자신이 쓴 변경은 같은 host�
   기록을 읽어 Claude와 같은 공용 증거 요약(`review-evidence-summary/v1`, `scripts/agents/common/evidence-summary.mjs`)을 만들고 등록 뒤
   `--out` 아래 `evidence-summary.json`에 씁니다. 그 경로·sha256과 record 수·exit 0 아닌 수·공백 행 수는 `review-run.json`의
   `evidenceSummary`와 stdout 줄(`evidence=<path> sha256:<hex>`)에 남습니다. 읽을 수 없거나 record가 없거나 경로가 저장소 상대
-  경로가 아니거나 공백 행의 이유가 비면 `runner-evidence-invalid`로 등록하지 않습니다. `spawn-arguments.json`은 spawn 도구 입력 다섯 key
+  경로가 아니거나 공백 행의 이유가 비거나 `targets`가 빈 목록이거나 `ci`가 아닌 행에 있으면 `runner-evidence-invalid`로 등록하지
+  않습니다. `targets`의 이름이 CI 목록에 있는지는 등록이 아니라 `$knu-review`의 `runner-log-check` 단계가 봅니다. `spawn-arguments.json`은 spawn 도구 입력 다섯 key
   그대로입니다. Codex는 `--basis`를 받지 않아 요약의 바뀐 줄 coverage는 "none" 행입니다.
 - Packet: Parent가 `spawn-arguments.json` 내용을 그대로 spawn 도구에 넘기고, 메시지에 QA packet(frozen source 기준, acceptance,
   기준 문서, 읽기 범위, 2회차부터 delta)을 싣습니다. 증거 요약을 쓴 회차는 `commands` 첫 줄에

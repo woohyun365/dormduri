@@ -10,26 +10,23 @@ Product domains may import HTTP platform helpers for normalized error bodies, ex
 - `api-exception.filter.ts`: Nest exception filter for API responses.
 - `zod-request*.ts`: Zod request parsing and error extras helpers.
 - `zod-request.pipe.ts`: synchronous Nest parameter binding for existing request parsers.
-- `account-identity-invariant.error.ts`: maps pure account identity invariant vocabulary to an HTTP/Nest exception body.
 
 ## Directory responsibilities
 
 - `api-error.ts`: common response envelope for error bodies and shared helper factories.
 - `api-exception.filter.ts`: exception normalization at HTTP boundary.
 - `zod-request.ts` and adjacent files: request validation issue formatting.
-- `account-identity-invariant.error.ts`: HTTP adapter for `identity/account-identity-invariant.ts`; it does not own identity policy.
 
 ## Hard rules
 
 - Do not place business policy in platform/http.
 - Domain-specific error code ownership remains with the owning domain or pure shared vocabulary.
-- HTTP adapters may map pure domain/shared-kernel vocabulary to Nest exceptions, but must not query DB or call domain services.
+- HTTP helpers must not import product domain code, query DB or call domain services. A domain maps its own vocabulary to an exception with `api-error.ts`.
 - Sensitive values such as raw token, password, verification code, email payload, IP, or UA must not be added to error extras.
 
 ## Architecture guard
 
-- `identity/` remains pure shared-kernel; HTTP exception mapping for account identity invariant stays here.
-- Platform HTTP helpers do not import product domain services.
+- Platform HTTP helpers do not import product domain code. The context graph test judges it.
 - Controller request validation uses common Zod helper behavior consistently.
 
 ## Where to change HTTP behavior
@@ -37,7 +34,6 @@ Product domains may import HTTP platform helpers for normalized error bodies, ex
 - Common API error body shape: `api-error.ts`.
 - Exception filter mapping: `api-exception.filter.ts`.
 - Zod request issue/extras/type behavior: `zod-request*.ts`.
-- Account identity invariant HTTP mapping: `account-identity-invariant.error.ts`.
 - Product-specific route error code or policy: owning product domain.
 
 ## Request binding convention
@@ -62,9 +58,9 @@ route-local, side-effect-free parameter decorators to collect their coupled path
 independently pipe coupled parameters or grow a generic request facade. Guard rejection precedes binding; relative actor/token
 decorator failures and other parameter validation must be checked through actual Nest requests, not inferred from argument order.
 
-`zod-request-binding.spec.ts` runs the real pilot controllers, guard and exception filter with fake services on a loopback Nest
+[`zod-request-binding.spec.ts`](../../app/zod-request-binding.spec.ts) runs the real pilot controllers, guard and exception filter with fake services on a loopback Nest
 application. It locks status/envelope/details and parsed input, observes bound `transform` calls, and removes a binding as a negative
-control. [`zod-request-rollout.spec.ts`](../../zod-request-rollout.spec.ts) (an assembly-root test beside `app.module.ts`, because it composes the
+control. [`zod-request-rollout.spec.ts`](../../app/zod-request-rollout.spec.ts) (an assembly-root test beside `app.module.ts`, because it composes the
 controllers of every module) covers the remaining controllers through actual binding, preserves pre-migration error snapshots,
 checks ordered path/body combinations and verifies validation before command/throttle side effects. Direct handler tests only prove
 delegation after parsing. New request shapes need their own multiple-invalid matrix. Local semantic parsers remain domain-owned;
@@ -78,10 +74,10 @@ from a redacted issue. Other issue codes keep their existing localization; `deta
 contains the resolved localized message. Actual shared-schema and HTTP privacy tests protect this contract; golden changes must
 be reviewed field-by-field rather than regenerated to hide differences.
 
-Auth metadata extraction belongs to `auth/access/auth-request-context.decorator.ts`; the realtime ticket route
-(`auth/realtime-tickets/`) reads its rate-limit IP through the same extraction, so it is the HTTP trust address. Controllers receive context values/IP strings rather than native requests. Actor and
+Auth metadata extraction belongs to `platform/security/access/auth-request-context.decorator.ts`; the realtime ticket route
+(`user/auth/realtime-tickets/`) reads its rate-limit IP through the same extraction, so it is the HTTP trust address. Controllers receive context values/IP strings rather than native requests. Actor and
 domain-context carriers are structural; only guards that read path values require a `params` field.
-[`request-context-binding.spec.ts`](../../request-context-binding.spec.ts) (assembly-root test beside `app.module.ts`) locks the
+[`request-context-binding.spec.ts`](../../app/request-context-binding.spec.ts) (assembly-root test beside `app.module.ts`) locks the
 independent HTTP/realtime proxy settings, metadata and token forwarding, actor identity and ticket rate-limit behavior.
 
 ## Response and native lifecycle ownership
@@ -162,8 +158,8 @@ consumer contract. Cookie vocabulary in log redaction and forbidden metric label
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   src/platform/http \
-  src/identity/account-identity-invariant.spec.ts \
-  src/season-participants/registration
+  src/user/identity \
+  src/matching/season-participants/registration
 pnpm --dir apps/api exec eslint src/platform/http
 pnpm exec prettier --check apps/api/src/platform/http/README.md
 pnpm api:typecheck

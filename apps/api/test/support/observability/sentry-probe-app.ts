@@ -5,11 +5,11 @@ import { APP_FILTER, APP_GUARD, NestFactory } from '@nestjs/core';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@repo/database/client';
 import type { AddressInfo } from 'node:net';
-import { ApiExceptionFilter } from '../../../src/platform/http/api-exception.filter.js';
-import { createHttpAdapter } from '../../../src/platform/http/http-adapter.js';
-import { AppLoggerService } from '../../../src/platform/observability/logging/app-logger.service.js';
-import { RequestRouteTemplateGuard } from '../../../src/platform/observability/logging/request-route-template.guard.js';
-import { HttpMetricsService } from '../../../src/platform/observability/metrics/http-metrics.service.js';
+import { ApiExceptionFilter } from '#platform/http/api-exception.filter.js';
+import { createHttpAdapter } from '#platform/http/http-adapter.js';
+import { AppLoggerService } from '#platform/observability/logging/app-logger.service.js';
+import { RequestRouteTemplateGuard } from '#platform/observability/logging/request-route-template.guard.js';
+import { HttpMetricsService } from '#platform/observability/metrics/http-metrics.service.js';
 
 // `sentry-cli sourcemap inject` puts a line like this at the top of every built file.
 (globalThis as { _sentryDebugIds?: Record<string, string> })._sentryDebugIds = {

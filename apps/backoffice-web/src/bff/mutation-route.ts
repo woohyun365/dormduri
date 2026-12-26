@@ -8,6 +8,7 @@ import { checkMutationRequest } from './request-guard';
 import { clearSessionCookie, SESSION_COOKIE_NAME, setSessionCookie } from './session-cookie';
 import { SESSION_ACTIVITY_HEADER } from './session-activity';
 import { MAX_BFF_BODY_BYTES } from './body-limit';
+import { isUuid, isWordId } from './path-ids';
 
 /**
  * Every BFF route (`src/app/api/**`) is a POST built here (README §3). In order: the same-origin
@@ -16,7 +17,6 @@ import { MAX_BFF_BODY_BYTES } from './body-limit';
  * and the cookie. A refusal before the upstream call never reaches the backoffice API.
  */
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const ENDED_SESSION_CODES: ReadonlySet<BackofficeErrorCode> = new Set([
   'session_required',
   'session_expired',
@@ -37,11 +37,16 @@ export interface BffSuccess {
 }
 
 export interface BffMutationSpec<TBody, TUpstream> {
-  /** Upstream path, built from the route's UUID params when it has any. */
+  /** Upstream path, built from the route's path ids when it has any. */
   readonly upstream: string | ((params: Readonly<Record<string, string>>) => string);
-  /** The upstream method; the browser always posts to the BFF (a legal draft save is a PUT upstream). */
-  readonly upstreamMethod?: 'POST' | 'PUT';
+  /**
+   * The upstream method; the browser always posts to the BFF (a legal draft save is a PUT upstream). `GET` is a read a
+   * screen asks for later; its flat body goes as the query.
+   */
+  readonly upstreamMethod?: 'POST' | 'PUT' | 'GET';
   readonly params?: readonly string[];
+  /** `word` also takes ids that are not UUIDs (the first FAQ articles); the default is `uuid`. */
+  readonly idShape?: 'uuid' | 'word';
   /** `public` routes send no token (login, registration); `session` routes need the cookie. */
   readonly access: 'public' | 'session';
   readonly body: z.ZodType<TBody> | null;
@@ -128,6 +133,7 @@ async function readJsonBody<TBody>(
 async function resolveIds(
   context: BffRouteContext,
   names: readonly string[],
+  isId: (value: string) => boolean,
 ): Promise<Record<string, string> | null> {
   if (names.length === 0) {
     return {};
@@ -136,7 +142,7 @@ async function resolveIds(
   const ids: Record<string, string> = {};
   for (const name of names) {
     const value = params[name];
-    if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
+    if (typeof value !== 'string' || !isId(value)) {
       return null;
     }
     ids[name] = value;
@@ -153,7 +159,11 @@ export function bffMutation<TBody, TUpstream>(spec: BffMutationSpec<TBody, TUpst
       return bffError('forbidden_origin');
     }
 
-    const ids = await resolveIds(context, spec.params ?? []);
+    const ids = await resolveIds(
+      context,
+      spec.params ?? [],
+      spec.idShape === 'word' ? isWordId : isUuid,
+    );
     if (ids === null) {
       return bffError('not_found', 404);
     }
@@ -172,11 +182,14 @@ export function bffMutation<TBody, TUpstream>(spec: BffMutationSpec<TBody, TUpst
       body = read.value;
     }
 
+    const method = spec.upstreamMethod ?? 'POST';
     const result = await callBackofficeApi({
-      method: spec.upstreamMethod ?? 'POST',
+      method,
       path: typeof spec.upstream === 'function' ? spec.upstream(ids) : spec.upstream,
       token: spec.access === 'session' ? token : undefined,
-      body,
+      ...(method === 'GET'
+        ? { query: new URLSearchParams(body as Record<string, string> | undefined) }
+        : { body }),
       responseSchema: spec.response,
     });
 

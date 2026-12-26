@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Archive, ChevronDown, ChevronUp, MessageCircle } from 'lucide-react';
+import { ChevronDown, ChevronUp, MessageCircle } from 'lucide-react';
 import type { ConversationThreadSummary } from '@repo/shared/chat';
 import type { MatchingNavOptions, TabId } from '@/main/model/navigation';
 import ChatRoomView from './ChatRoomView';
@@ -128,7 +128,6 @@ export default function ChatTab({
           <MessageCircle className="size-6" />
           <div>
             <h1 className="text-2xl font-bold">채팅</h1>
-            <p className="text-sm text-white/85">대화 권한과 상태는 채팅 서비스에서 관리해요.</p>
           </div>
         </div>
       </header>
@@ -219,15 +218,11 @@ export default function ChatTab({
             </button>
             {threads.loadMoreError ? (
               <p role="alert" className="mt-2 text-xs text-rose-700">
-                대화를 더 불러오지 못했어요. 다시 시도해주세요.
+                대화를 더 불러오지 못했어요. 다시 시도해 주세요.
               </p>
             ) : null}
           </div>
         ) : null}
-        <p className="flex items-center gap-2 px-1 text-xs text-(--knu-text-tertiary)">
-          <Archive className="size-3.5" /> 매칭 확정·해제 같은 lifecycle 작업은 매칭 현황에서만
-          처리할 수 있어요.
-        </p>
       </main>
     </div>
   );

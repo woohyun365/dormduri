@@ -21,9 +21,7 @@ describe('InquiryFormScreen', () => {
     render(<InquiryFormScreen unreadCount={0} address={reportAppeal} />);
 
     expect(screen.getByRole('heading', { level: 1, name: copy.appealTitle })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: copy.related.report.label })).toHaveTextContent(
-      copy.related.report.detail,
-    );
+    expect(screen.getByText(copy.appealDescription.report)).toBeVisible();
     expect(screen.getByRole('combobox', { name: copy.appealCategory })).toHaveTextContent(
       '신고 처리 결과',
     );
@@ -33,10 +31,24 @@ describe('InquiryFormScreen', () => {
   it('leaves the kind of an appeal against a measure to the member', () => {
     render(<InquiryFormScreen unreadCount={0} address={{ ...reportAppeal, appeal: null }} />);
 
-    expect(screen.getByRole('region', { name: copy.related.measure.label })).toBeInTheDocument();
+    expect(screen.getByText(copy.appealDescription.measure, { exact: false })).toBeVisible();
     expect(screen.getByRole('combobox', { name: copy.appealCategory })).toHaveTextContent(
       copy.appealCategoryPlaceholder,
     );
+  });
+
+  it('tells a restricted member neither when the answer comes nor of the notices, which do not open for them', () => {
+    const restricted = { logout: 'idle', onLogout: vi.fn() } as const;
+    render(
+      <InquiryFormScreen
+        unreadCount={0}
+        address={{ ...plain, category: 'PRIVACY_REQUEST' }}
+        restricted={restricted}
+      />,
+    );
+
+    expect(screen.queryByText(/하루 안에/)).toBeNull();
+    expect(screen.queryByText(/알림/)).toBeNull();
   });
 
   it('says each missing field under itself, takes the focus to the first and sends nothing', () => {
@@ -101,5 +113,43 @@ describe('InquiryFormScreen', () => {
     expect(reason).toHaveTextContent('12월 21일 오후 9:10부터 다시 보낼 수 있어요');
     expect(reason).toHaveFocus();
     expect(screen.getByRole('textbox', { name: copy.body })).toHaveValue('본문');
+  });
+
+  it('counts the subject and takes no more than 50 letters of it', () => {
+    render(<InquiryFormScreen unreadCount={0} address={plain} />);
+    const subject = screen.getByRole('textbox', { name: copy.subject });
+    expect(subject).toHaveAttribute('maxlength', '50');
+    fireEvent.change(subject, { target: { value: '가'.repeat(22) } });
+    expect(subject).toHaveAccessibleDescription('22 / 50자');
+  });
+
+  it('keeps an older, longer subject whole, says from the start that it is too long, and sends it once it is shorter', () => {
+    const onSubmit = vi.fn();
+    const older = '가'.repeat(51);
+    render(
+      <InquiryFormScreen
+        unreadCount={0}
+        address={{ ...plain, category: 'BUG' }}
+        initial={{ subject: older, body: '아직도 안 보여요.' }}
+        onSubmit={onSubmit}
+      />,
+    );
+    const subject = screen.getByRole('textbox', { name: copy.subject });
+    expect(subject).toHaveValue(older);
+    expect(subject).toHaveAccessibleDescription(
+      '제목이 50자를 넘어요. 50자까지 줄이면 보낼 수 있어요. 51 / 50자',
+    );
+    send(copy.submit);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(subject).toHaveFocus();
+    expect(subject).toHaveValue(older);
+
+    fireEvent.change(subject, { target: { value: '가'.repeat(50) } });
+    expect(subject).toHaveAccessibleDescription('50 / 50자');
+    expect(subject).not.toBeInvalid();
+    send(copy.submit);
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ subject: '가'.repeat(50) }),
+    );
   });
 });

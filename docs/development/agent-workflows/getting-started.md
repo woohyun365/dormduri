@@ -43,8 +43,8 @@ node scripts/htyc.mjs claude:native register --input <JSON-file>
 ```
 
 입력 파일의 manifest는 역할·범위·profile과 정확한 Agent 입력을 연결하는 coordination record입니다. 인증이나 업무 승인 수단이
-아닙니다. 정상 hook은 manifest와 다른 model 또는 model 누락을 거부하지만 hook 부재·crash까지 fail-closed라고
-보장하지 않습니다. 완료 판정에는 같은 session과 tool 호출의 receipt, 현재 source, 의미 검증과 공통 QA가 모두
+아닙니다. 정상 hook은 등록한 호출과 `model`이 다른 입력을 거부합니다. 등록한 호출에 `model`이 없으면(reviewer) `model` 없는 입력이
+맞습니다. 하위 agent 모델을 강제한 환경에서는 `model`만 빠진 입력도 받습니다. Hook 부재·crash까지 fail-closed라고 보장하지는 않습니다. 완료 판정에는 같은 session과 tool 호출의 receipt, 현재 source, 의미 검증과 공통 QA가 모두
 필요합니다. 일반 작업은 먼저 공통 문서를 따르고, 역할별 tool 제한·single writer·필요한 독립 QA를 유지합니다.
 
 세부 hook과 증거 경계는 [Claude Code adapter](./adapters/claude-code.md)를 따릅니다. Cross-CLI bridge는 계속 미지원입니다.

@@ -38,22 +38,74 @@ describe('InquiryDetailScreen', () => {
     expect(screen.getByText(copy.sent)).toBeVisible();
   });
 
+  // support-communication.md SC-R8: the first message is the inquiry, and what came after it has a box of its own.
+  it('shows the inquiry apart from the answers, whose number counts the operators only', () => {
+    show({
+      ...inquiry,
+      status: 'RESOLVED',
+      messages: [
+        ...inquiry.messages,
+        { id: 'm2', sender: 'OPERATOR', at: '12월 22일 오전 9:42', body: '네, 고칠 수 있어요.' },
+        { id: 'm3', sender: 'USER', at: '12월 22일 오후 1:05', body: '어디서요?' },
+        { id: 'm4', sender: 'OPERATOR', at: '12월 22일 오후 4:20', body: '시즌 화면이에요.' },
+      ],
+    });
+    const part = (name: string) =>
+      screen.getByRole('heading', { level: 2, name }).closest('section')!;
+    const text = within(part('문의 내용'));
+    expect(text.getByText('고칠 수 있나요?')).toBeVisible();
+    expect(text.queryByRole('listitem')).toBeNull();
+    const later = within(part('답변 2')).getAllByRole('listitem');
+    expect(later.map((item) => item.textContent)).toEqual([
+      '운영팀12월 22일 오전 9:42네, 고칠 수 있어요.',
+      '추가 문의12월 22일 오후 1:05어디서요?',
+      '운영팀12월 22일 오후 4:20시즌 화면이에요.',
+    ]);
+  });
+
+  it('has no box of answers before anything came after the inquiry', () => {
+    show(inquiry);
+    expect(screen.getByRole('heading', { level: 2, name: '문의 내용' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: /^답변/u })).toBeNull();
+    expect(screen.queryByRole('listitem')).toBeNull();
+  });
+
+  it('shows an older, longer subject whole', () => {
+    const subject = '가'.repeat(120);
+    show({ ...inquiry, subject });
+    expect(screen.getByRole('heading', { level: 1, name: subject })).toBeVisible();
+  });
+
   it('drops the sent line once the inquiry moved on', () => {
     show({ ...inquiry, status: 'WAITING_USER' }, { justSent: true });
     expect(screen.queryByText(copy.sent)).toBeNull();
   });
 
-  it('names what an appeal is about, without a link to a page that is not there', () => {
-    const { unmount } = show(appeal);
+  it('names the record an appeal is about with the way to it, and only its kind when it cannot be read', () => {
+    const appealed = { title: '프로필 · 룸메 후보 신고', path: '/account/records/reports/r3' };
+    const { unmount } = show(appeal, { appealed });
+    const link = within(screen.getByRole('list', { name: copy.appealOf.report })).getByRole('link');
+    expect(link).toHaveAttribute('href', appealed.path);
+    expect(link).toHaveTextContent(/프로필 · 룸메 후보 신고.*신고 처리 결과/);
+    unmount();
+
+    const { unmount: unmountUnread } = show(appeal);
     const report = screen.getByRole('list', { name: copy.appealOf.report });
     expect(report).toHaveTextContent('신고 처리 결과');
     expect(within(report).queryByRole('link')).toBeNull();
-    unmount();
+    unmountUnread();
 
     show({ ...appeal, appealCategory: 'SANCTION', appealOf: 'measure' });
     expect(screen.getByRole('list', { name: copy.appealOf.measure })).toHaveTextContent(
       '이용 제한 조치',
     );
+  });
+
+  it('shows neither the kind nor the record of an appeal while the record is read', () => {
+    show(appeal, { appealed: 'loading' });
+    expect(screen.getByRole('heading', { name: copy.appealOf.report })).toBeVisible();
+    expect(screen.queryByRole('list', { name: copy.appealOf.report })).toBeNull();
+    expect(screen.getByRole('button', { name: copy.replySend })).toBeVisible();
   });
 
   it('takes an answer, and says a missing one under the box', () => {

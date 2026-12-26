@@ -2,13 +2,13 @@
 
 캠퍼스 시즌 schedule과 예외 override를 안전하게 변경하기 위한 운영 절차다. 정책 의미는
 [`season-lifecycle.md`](../policies/season-lifecycle.md), API 내부 책임은
-`apps/api/src/seasons/README.md`를 따른다.
+`apps/api/src/matching/seasons/README.md`를 따른다.
 
 ## 실행 경로
 
 지금은 이 절차를 실행할 운영 경로가 없다. 사용자 API의 시즌 운영 route는 사용자 session이 운영 권한을 주지 않아 도달할 수
 없어 지웠고, 운영 경로는 백오피스가 운영자 신원·권한·감사와 함께 새로 둔다. 아래 절차와 확인 항목은 그 경로가 지킬 운영
-기준이고, schedule·override 변경 command와 audit 기록은 `apps/api/src/seasons/operations/`에 남아 있다.
+기준이고, schedule·override 변경 command와 audit 기록은 `apps/api/src/matching/seasons/operations/`에 남아 있다.
 
 ## 운영 대상
 

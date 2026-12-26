@@ -1,15 +1,20 @@
 import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
 
 /**
- * The four seed operators of the operations scenarios (ops e2e verification OQ-OEV2, backoffice operations
- * foundation D-BOF2). `createOperators` makes them on a fresh backoffice API through its real routes: the
- * bootstrap owner registers, invites the other three and grants each role through an access request it approves as
+ * The seed operators of the operations scenarios (ops e2e verification OQ-OEV2, backoffice operations
+ * foundation D-BOF2) and the retention officer. `createOperators` makes them on a fresh backoffice API through its real
+ * routes: the bootstrap owner registers, invites the others and grants each role through an access request it approves as
  * the only approver (OA-R9). Cross-app e2e can take the helper over or write its own on the same routes.
  */
 export const OPERATOR_FIXTURES = [
   { key: 'operator-owner', role: 'OWNER', email: 'operator-owner@backoffice.test' },
   { key: 'operator-content', role: 'CONTENT_EDITOR', email: 'operator-content@backoffice.test' },
   { key: 'operator-support', role: 'SUPPORT_OPERATOR', email: 'operator-support@backoffice.test' },
+  {
+    key: 'operator-retention',
+    role: 'RETENTION_OFFICER',
+    email: 'operator-retention@backoffice.test',
+  },
   // An auditor holds no operation permission.
   {
     key: 'operator-no-permission',
@@ -30,6 +35,14 @@ export interface SeededOperator {
   readonly accountId: string;
   /** A FULL session token of the operator, for API calls. */
   readonly token: string;
+  /** What a browser's virtual authenticator needs to log the operator in. */
+  readonly passkey: SeededPasskey;
+}
+
+/** The passkey's id as WebAuthn writes it (base64url) and its private key (PKCS#8, base64). */
+export interface SeededPasskey {
+  readonly credentialId: string;
+  readonly privateKey: string;
 }
 
 const b64url = (bytes: Buffer) => bytes.toString('base64url');
@@ -76,6 +89,13 @@ class SoftwarePasskey {
         [-3, Buffer.from(jwk.y!, 'base64url')],
       ]),
     );
+  }
+
+  exportKey(): SeededPasskey {
+    return {
+      credentialId: b64url(this.credentialId),
+      privateKey: this.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+    };
   }
 
   private clientData(type: 'webauthn.create' | 'webauthn.get', challenge: string): Buffer {
@@ -158,7 +178,7 @@ function client(apiUrl: string) {
 }
 
 /**
- * Makes the four seed operators on a backoffice API with no account yet. `bootstrapCode` is the first owner code
+ * Makes the seed operators on a backoffice API with no account yet. `bootstrapCode` is the first owner code
  * `startBackofficeApi` issued for `operator-owner@backoffice.test`.
  */
 export async function createOperators(
@@ -204,6 +224,7 @@ export async function createOperators(
       email: ownerFixture.email,
       accountId: owner.accountId,
       token: owner.token,
+      passkey: owner.passkey.exportKey(),
     },
   } as Record<OperatorKey, SeededOperator>;
   for (const fixture of others) {
@@ -230,6 +251,7 @@ export async function createOperators(
       email: fixture.email,
       accountId: operator.accountId,
       token: operator.token,
+      passkey: operator.passkey.exportKey(),
     };
   }
   return seeded;

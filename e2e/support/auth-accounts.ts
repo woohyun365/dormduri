@@ -9,7 +9,7 @@ import { loginCopy } from '@web/screens/auth/model/loginCopy';
  * members (apps/api/prisma/seed.js): account, password, profile basics, display name and academic identity. The e2e
  * workspace has no Argon2, so the password is the seed fixture's and the hash is copied from the seed viewer. Only the
  * journeys that are about the screen code (signup, password reset) ask for a code; the code checks allow five a minute
- * from one address (apps/api/src/auth/auth.controller.ts).
+ * from one address (apps/api/src/user/auth/auth.controller.ts).
  */
 export const AUTH_E2E_PASSWORD = '1q2w3e4r';
 const HASH_SOURCE_EMAIL = 'home-e2e-viewer@kangwon.ac.kr';

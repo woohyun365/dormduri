@@ -82,16 +82,16 @@ describe('RoommateSummaryCard', () => {
       <RoommateSummaryCard
         item={{
           ...baseCard,
-          actionStateBadges: [{ label: '매칭 요청을 받은 사용자', tone: 'purple' }],
+          actionStateBadges: [{ label: '매칭 요청을 받은 회원', tone: 'purple' }],
         }}
       />,
     );
 
-    expect(screen.getByText('매칭 요청을 받은 사용자')).toHaveClass(
+    expect(screen.getByText('매칭 요청을 받은 회원')).toHaveClass(
       'bg-purple-50',
       'text-purple-700',
     );
-    expect(screen.getByText('매칭 요청을 받은 사용자')).not.toHaveClass('border-purple-200');
+    expect(screen.getByText('매칭 요청을 받은 회원')).not.toHaveClass('border-purple-200');
   });
 
   it('대화 중 pill은 HomeTab 대화 metric과 맞춘 teal tone으로 렌더링한다', () => {
@@ -131,9 +131,9 @@ describe('RoommateSummaryCard', () => {
           bookmarked: false,
           bookmarkAction: null,
           chatAction: null,
-          actionStateLabel: '다른 건물 유저는 프로필 요약만 확인 가능해요',
+          actionStateLabel: '다른 건물 회원은 프로필 요약만 확인 가능해요',
           actionStateBadges: [
-            { label: '다른 건물 유저는 프로필 요약만 확인 가능해요', tone: 'slate' },
+            { label: '다른 건물 회원은 프로필 요약만 확인 가능해요', tone: 'slate' },
           ],
         }}
       />,
@@ -143,7 +143,7 @@ describe('RoommateSummaryCard', () => {
     expect(screen.queryByText('프로필 열람 불가')).not.toBeInTheDocument();
     expect(screen.queryByText('대화 불가')).not.toBeInTheDocument();
     expect(screen.queryByText('매칭 신청 불가')).not.toBeInTheDocument();
-    expect(screen.getByText('다른 건물 유저는 프로필 요약만 확인 가능해요')).toHaveClass(
+    expect(screen.getByText('다른 건물 회원은 프로필 요약만 확인 가능해요')).toHaveClass(
       'text-slate-600',
     );
     expect(screen.queryByText('미리보기')).not.toBeInTheDocument();

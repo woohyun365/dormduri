@@ -46,7 +46,7 @@ export const Success: Story = {
   beforeEach: () => answerBff({ '/api/auth/totp': issuedTotp, '/api/auth/totp/confirm': {} }),
   play: async (context) => {
     await reissueTotp(context);
-    await context.userEvent.type(context.canvas.getByLabelText('인증 앱의 6자리 code'), '123456');
+    await context.userEvent.type(context.canvas.getByLabelText('인증 앱의 6자리 코드'), '123456');
     await context.userEvent.click(context.canvas.getByRole('button', { name: 'TOTP 확인' }));
     await context.canvas.findByText('TOTP를 확인했습니다.');
   },
@@ -81,7 +81,7 @@ export const PasswordMismatch: Story = {
 export const Error: Story = {
   beforeEach: () => answerBff({ '/api/auth/recovery-codes': bffFailure(429, 'rate_limited') }),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /^복구 code 새로 발급/u }));
+    await userEvent.click(canvas.getByRole('button', { name: /^복구 코드 새로 발급/u }));
     await canvas.findByText('시도가 너무 많습니다. 잠시 뒤 다시 시도하세요.');
   },
 };
@@ -90,7 +90,7 @@ export const Error: Story = {
 export const RecoveryCodesIssued: Story = {
   beforeEach: () => answerBff({ '/api/auth/recovery-codes': { recoveryCodes } }),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /^복구 code 새로 발급/u }));
-    await canvas.findByRole('list', { name: '복구 code' });
+    await userEvent.click(canvas.getByRole('button', { name: /^복구 코드 새로 발급/u }));
+    await canvas.findByRole('list', { name: '복구 코드' });
   },
 };

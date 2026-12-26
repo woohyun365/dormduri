@@ -21,7 +21,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 | `motion-reduced.tokens.json`             | `motion: reduced` 문맥 값(duration 0ms)                                                              |
 | `build-tokens.mjs`, `build-tokens.d.mts` | 생성기(Node ESM, `node:` 모듈만 사용)와 test용 타입 선언                                             |
 | `tokens.generated.css`                   | 생성 결과. 직접 고치지 않습니다                                                                      |
-| `utilities.css`                          | token을 묶는 `@utility`(focus ring, 깊이, 등장 효과, safe area 여백)                                 |
+| `utilities.css`                          | token을 묶는 `@utility`(focus ring, 깊이, 등장 효과, safe area 여백, 단추가 붙은 입력 칸)            |
 | `__stories__/`                           | Storybook `Foundations` 문서(MDX)와 계산값 견본(`Samples/Tokens`·`Samples/Palettes`)                 |
 
 - JSON을 고친 뒤 `apps/web`에서 `node src/styles/tokens/build-tokens.mjs`로 CSS를 다시 만들고 함께 commit합니다. 원본과 생성
@@ -174,7 +174,7 @@ token은 지금 새 화면 계층에 있는 화면(공개 랜딩)이 쓰는 것�
 
 ### motion
 
-- duration은 `slow`(320ms)·`reveal`(560ms)·`band`(720ms)·`stagger`(80ms)·`settle`(1800ms), easing은 `ease-standard`·
+- duration은 `fade`(200ms)·`fold`(260ms)·`slow`(320ms)·`reveal`(560ms)·`band`(720ms)·`stagger`(80ms)·`settle`(1800ms), easing은 `ease-standard`·
   `ease-emphasized`입니다. duration은 utility가 없는 `:root` 변수라 style·`@utility`에서 `var(--duration-…)`로 읽습니다.
 - 사용자가 motion 줄이기를 켜면 모든 duration이 0ms가 되어 움직임이 바로 끝납니다. section 글자는 스크롤로 들어올 때 흐림에서
   또렷해지고(`reveal-soft`), 처음 그린 화면과 대비 검사는 최종 상태를 봅니다. token 밖 시간의 예외와 이유는 Foundations/Motion이

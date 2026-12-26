@@ -1,10 +1,11 @@
 import { CODE_RESEND_WAIT_SECONDS, EMAIL_CODE_LENGTH, type EmailCodeNotice } from './emailCode';
 import { requestCopy } from './requestCopy';
 
-// The words of the email code step signup, password reset and the account's password change share. Asking for a code answers the same for an
-// address that gets no mail (an address already registered at signup, an unknown one at password reset; AU-R39,
-// AU-R64), so no sentence here says that a mail was sent: the screen says a code was asked for, and the help names
-// the reason a mail may not come without saying anything about the typed address.
+// The words of the email code step signup, password reset, the email finding, the recovery address and the account's
+// password change share. Asking for a code answers the same for an address that gets no mail (an address already
+// registered at signup, an unknown one at password reset or the email finding; AU-R39, AU-R64, AU-R160), so no sentence
+// here says that a mail was sent: the screen says a code was asked for, and the help names the reason a mail may not
+// come without saying anything about the typed address.
 export const emailCodeCopy = {
   emailLabel: '학교 이메일',
   emailPlaceholder: 'example@kangwon.ac.kr',
@@ -20,8 +21,8 @@ export const emailCodeCopy = {
   codeLeft: `${requestCopy.remaining}:`,
   codeRequired: '인증 코드를 입력해 주세요.',
   codeTooShort: `${EMAIL_CODE_LENGTH}자리 인증 코드를 모두 입력해 주세요.`,
-  codeInvalid: '인증 코드가 올바르지 않습니다.',
-  codeExpired: '인증 시간이 만료됐어요. 새 인증 코드를 받아주세요.',
+  codeInvalid: '인증 코드가 맞지 않아요.',
+  codeExpired: '인증 시간이 만료됐어요. 새 인증 코드를 받아 주세요.',
   help: {
     title: '인증 메일이 보이지 않나요?',
     spam: '스팸함에도 없다면 이메일 주소를 확인해 주세요.',
@@ -46,7 +47,7 @@ export const emailCodeCopy = {
     },
     'requested-again': {
       title: '새 인증 코드를 요청했어요',
-      detail: '메일에서 새 코드를 확인해 주세요.',
+      detail: null,
     },
   } satisfies Record<EmailCodeNotice, { title: string; detail: string | null }>,
 } as const;

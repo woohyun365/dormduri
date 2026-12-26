@@ -22,7 +22,7 @@ function College(
       placeholder={signupAcademicCopy.collegePlaceholder}
       sheetTitle={pickerCopy.title(signupAcademicCopy.collegeLabel)}
       closeLabel={pickerCopy.close}
-      hint={signupAcademicCopy.collegeHint}
+      hint={'항목 아래에 붙는 설명이에요.'}
       options={options}
       value={value}
       onChange={setValue}

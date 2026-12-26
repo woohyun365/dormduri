@@ -8,10 +8,9 @@ import {
   Shield,
   HelpCircle,
   Mail,
-  AlertCircle,
   LogOut,
   Ban,
-  Trash2,
+  UserX,
 } from 'lucide-react';
 import Link from 'next/link';
 import { SectionHeading } from '@/main/tabs/profile/components/SectionHeading';
@@ -60,7 +59,6 @@ export default function ProfileTab({
   const [showDetailSheet, setShowDetailSheet] = useState(false);
   const [showLifestyleEdit, setShowLifestyleEdit] = useState(false);
   const [logoutDialog, setLogoutDialog] = useState(false);
-  const [deleteDialog, setDeleteDialog] = useState(false);
   const [showBlockManage, setShowBlockManage] = useState(false);
 
   const dormitory = user.dormitory ?? null;
@@ -240,6 +238,16 @@ export default function ProfileTab({
               </div>
               <ChevronRight className="w-5 h-5 text-(--knu-text-tertiary)" />
             </button>
+            <Link
+              href="/account/delete"
+              className="w-full p-4 flex items-center justify-between hover:bg-gray-50 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <UserX className="w-5 h-5 text-(--knu-text-tertiary)" />
+                <span className="text-sm font-semibold text-(--knu-text-primary)">탈퇴하기</span>
+              </div>
+              <ChevronRight className="w-5 h-5 text-(--knu-text-tertiary)" />
+            </Link>
           </div>
         </section>
 
@@ -304,30 +312,6 @@ export default function ProfileTab({
           </div>
         </section>
 
-        {/* 위험 영역 */}
-        <section>
-          <SectionHeading
-            icon={<AlertCircle className="w-5 h-5" />}
-            title="위험 영역"
-            variant="danger"
-          />
-          <div className="bg-white rounded-2xl border-2 border-red-200 p-5">
-            <div className="mb-4">
-              <h3 className="font-bold text-(--knu-text-primary) mb-2">계정 삭제</h3>
-              <p className="text-sm text-(--knu-text-secondary) mb-4">
-                계정을 삭제하면 모든 데이터가 영구적으로 삭제되며 복구할 수 없습니다.
-              </p>
-            </div>
-            <button
-              onClick={() => setDeleteDialog(true)}
-              className="w-full flex items-center justify-center gap-2 py-3 bg-red-50 border-2 border-red-200 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-100 transition-colors"
-            >
-              <Trash2 className="w-5 h-5" />
-              계정 삭제하기
-            </button>
-          </div>
-        </section>
-
         <div className="h-8" />
       </div>
 
@@ -361,19 +345,6 @@ export default function ProfileTab({
         title="로그아웃"
         message="로그아웃 하시겠습니까?"
         confirmLabel="로그아웃"
-      />
-
-      {/* Delete Account Confirm Dialog */}
-      <ConfirmDialog
-        isOpen={deleteDialog}
-        onClose={() => setDeleteDialog(false)}
-        onConfirm={() => {
-          window.location.replace('/');
-        }}
-        title="계정 삭제"
-        message="정말로 계정을 삭제하시겠습니까?\n\n모든 데이터가 영구적으로 삭제되며 복구할 수 없습니다."
-        confirmLabel="삭제하기"
-        variant="danger"
       />
 
       {/* Block Manage Sheet */}

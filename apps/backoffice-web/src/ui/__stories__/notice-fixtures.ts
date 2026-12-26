@@ -13,7 +13,7 @@ type NoticeDetail = BackofficeNoticeDetailResponse['notice'];
 
 export const NOTICES_DRAWN_AT = '2026-12-01T01:00:00.000Z';
 
-/** A content editor: the notice permissions and no other. */
+/** A content editor: the FAQ and notice permissions and no other. */
 export const activeContentEditor: ActiveSession = {
   ...activeOwner,
   session: {
@@ -24,7 +24,12 @@ export const activeContentEditor: ActiveSession = {
       displayName: '콘텐츠 운영자',
     },
     roles: ['CONTENT_EDITOR'],
-    permissions: ['admin:notice:edit', 'admin:notice:publish'],
+    permissions: [
+      'admin:faq:edit',
+      'admin:faq:publish',
+      'admin:notice:edit',
+      'admin:notice:publish',
+    ],
   } satisfies SessionInfoResponse,
 };
 

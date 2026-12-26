@@ -27,6 +27,7 @@ import { parseArgs } from 'node:util';
 import { resolveArtifactPath } from '../../artifacts/paths.mjs';
 import { readAdjudicationRecords, resultFindingIds } from '../common/review-adjudication.mjs';
 import { buildLedger } from '../common/review-ledger.mjs';
+import { REVIEW_INDEX } from './review-packet-open.mjs';
 
 class InputError extends Error {}
 
@@ -183,7 +184,7 @@ export function readClaudeReviewRows({
   const adjudications = readAdjudicationRecords(root, adjudicationDirectories);
   const packets = resolve(registry, '..', 'claude-review-packets');
   const all = readdirSync(registry, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && entry.name !== REVIEW_INDEX)
     .map((entry) =>
       reviewerRow(resolve(registry, entry.name), entry.name, adjudications.byTask, packets),
     )

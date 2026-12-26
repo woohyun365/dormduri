@@ -26,7 +26,7 @@ Profile domain의 순수 규칙 library(`type:util`, `scope:profile`)입니다. 
 - build: `pnpm --dir packages/profile/util build`. `@repo/profile-contract` 다음, app보다 먼저 build합니다. root `pnpm shared:build`와
   app의 `ci:prepare`가 이 순서로 build합니다.
 - test: `pnpm --dir packages/profile/util test`. 이 package의 spec은 경계 spec(`test/architecture/`)이고, 점수 규칙의 동작 test는
-  사용자 API(`apps/api/src/matches/scoring/match-score.shared-algorithm.spec.ts`)와 사용자 Web
+  사용자 API(`apps/api/src/matching/matches/scoring/match-score.shared-algorithm.spec.ts`)와 사용자 Web
   (`apps/web/src/screens/landing/model/comparePairs.test.ts`)에 있습니다.
 - lint·typecheck: `pnpm --dir packages/profile/util lint`, `pnpm --dir packages/profile/util typecheck:test`. root `pnpm shared:lint`·
   `pnpm shared:typecheck`·`pnpm shared:typecheck:test`가 공유 package와 함께 돌립니다.

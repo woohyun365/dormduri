@@ -13,6 +13,13 @@ export interface BackofficeDatabaseConnection {
 
 export type BackofficeTransaction = Prisma.TransactionClient;
 
+export interface TransactionLimits {
+  /** Milliseconds to wait for a free connection. */
+  readonly maxWait?: number;
+  /** Milliseconds one transaction may take. */
+  readonly timeout?: number;
+}
+
 /**
  * Reads the optional `schema` query parameter (integration suites run in their own schema) and
  * returns the pg connection string without the Prisma-only parameters.
@@ -44,10 +51,23 @@ function isRetryableConflict(error: unknown): boolean {
       return true;
     }
   }
+  if (!(error instanceof Error)) return false;
+  // A conflict PostgreSQL finds at COMMIT comes from the adapter, with what it is only in the cause.
+  const cause = error.cause as { kind?: unknown } | undefined;
+  if (cause?.kind === 'TransactionWriteConflict') return true;
   // A raw query reports a deadlock as P2010 with the SQLSTATE only in the message; a model query as P2034.
-  return (
-    error instanceof Error && /40001|could not serialize access|Code: `40P01`/u.test(error.message)
-  );
+  return /40001|could not serialize access|Code: `40P01`/u.test(error.message);
+}
+
+// PostgreSQL cancels the losing transaction while the winner is still writing its commit, so a retry that starts right
+// away can meet the same winner again and spend every attempt inside that one commit. The wait gives that commit time to
+// finish, and its random half separates losers that failed at the same moment (the user API waits the same way, #703).
+const RETRY_BACKOFF_BASE_MS = 50;
+
+/** Wait after the `failedAttempts`-th conflict: 25-50 ms, then 50-100 ms. */
+function retryDelayMs(failedAttempts: number): number {
+  const upperBound = RETRY_BACKOFF_BASE_MS * 2 ** (failedAttempts - 1);
+  return (upperBound * (1 + Math.random())) / 2;
 }
 
 /**
@@ -101,20 +121,30 @@ export class BackofficePrismaClient extends PrismaClient {
 
   /**
    * Serializable transaction with retries on serialization conflicts and deadlocks. Decisions that count
-   * approvers or change roles use it so two concurrent decisions cannot both see a stale count.
+   * approvers or change roles use it so two concurrent decisions cannot both see a stale count. Between two attempts it
+   * waits for a short random time without holding a connection. `limits` replaces the wait for a connection and the time
+   * of each attempt.
    */
-  async serializable<T>(work: (tx: BackofficeTransaction) => Promise<T>, attempts = 3): Promise<T> {
+  async serializable<T>(
+    work: (tx: BackofficeTransaction) => Promise<T>,
+    attempts = 3,
+    limits: TransactionLimits = {},
+  ): Promise<T> {
     let lastError: unknown;
-    for (let attempt = 0; attempt < attempts; attempt += 1) {
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
         return await this.$transaction(work, {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          ...limits,
         });
       } catch (error) {
         if (!isRetryableConflict(error)) {
           throw error;
         }
         lastError = error;
+      }
+      if (attempt < attempts) {
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs(attempt)));
       }
     }
     throw lastError instanceof Error ? lastError : new Error('serializable transaction failed');

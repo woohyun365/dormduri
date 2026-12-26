@@ -1,6 +1,7 @@
 # RRPD 보존 처리 경보(#240, production-api-baseline D-AB16). archive job·key 상태 gauge(api_retention_backlog_total)와 파기
 # 작업별 기한 지남 gauge(api_retention_task_overdue_seconds)가 원본이다. sweep 실패·멈춤은 background-job-alerts.yml이 작업
-# 단위로 본다. summary·runbook은 고정 문구다(Slack template이 이 둘만 annotation에서 출력한다).
+# 단위로 본다. 운영자 보존의 실행과 거부 기록은 백오피스 API의 지표(job backoffice-api)로 본다. summary·runbook은 고정 문구다
+# (Slack template이 이 둘만 annotation에서 출력한다). 어느 지표도 대상·case·요청 id를 label로 갖지 않는다.
 groups:
   - name: dormduri-retention
     rules:
@@ -36,7 +37,7 @@ groups:
 
       # 만든 지 1년이 지나도록 닫히지 않은 문의는 종결 시각이 없어 파기 기한이 오지 않는다. 기한 지남 경보는 이런 행을 보지 못한다.
       - alert: RetentionClockNotStarted
-        expr: max by (target) (api_retention_backlog_total{state="clock_not_started"}) > 0
+        expr: max by (target) (api_retention_backlog_total{target=~"support-.*",state="clock_not_started"}) > 0
         for: 30m
         labels:
           severity: warning
@@ -45,8 +46,19 @@ groups:
           summary: 만든 지 1년이 넘도록 닫히지 않은 문의가 있습니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응
 
-      # 나이는 파기 조회와 같은 제외 조건으로 잰다: 끝나지 않은 신고·법적 보존으로 남긴 행은 세지 않는다. 꺼진 작업도
-      # retention_sweep이 나이를 계속 낸다.
+      # 신고는 만든 뒤 3년이 기한이지만 끝내지 않은 신고는 파기에서 빠져 기한 지남 경보가 보지 못한다.
+      - alert: RetentionReportNeverClosed
+        expr: max(api_retention_backlog_total{target="report-case",state="clock_not_started"}) > 0
+        for: 30m
+        labels:
+          severity: warning
+          service: api
+        annotations:
+          summary: 만든 지 3년이 넘도록 끝나지 않은 신고가 있습니다.
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
+
+      # 나이는 파기 조회와 같은 제외 조건으로 잰다: 끝나지 않은 신고·법적 보존으로 남긴 행은 세지 않는다. 처리하지 못한 보류
+      # 요청 때문에 파기를 건너뛴 anchor·보관 객체는 센다(요청이 밀린 것을 알린다). 꺼진 작업도 retention_sweep이 나이를 계속 낸다.
       - alert: RetentionTaskOverdue
         expr: max by (task) (api_retention_task_overdue_seconds) > 86400
         for: 0m
@@ -66,4 +78,55 @@ groups:
           service: api
         annotations:
           summary: 정상 탈퇴 anchor가 탈퇴 5일이 지나도 남아 있습니다.
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
+
+      # 1년이 넘는 보존은 해마다 계속할지 풀지 정한다(docs/policies/data-retention.md, 운영자가 거는 보존). 정리 작업이 기한이 지난 보존을 센다.
+      - alert: RetentionHoldReviewOverdue
+        expr: max(api_retention_backlog_total{target="hold_review",state="overdue"}) > 0
+        for: 0m
+        labels:
+          severity: warning
+          service: api
+        annotations:
+          summary: 1년 검토 기한이 지난 보존이 있습니다.
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
+
+      # 승인은 됐지만 보존이 걸리거나 풀리지 않은 요청이 30분을 넘긴 때다. 10분마다 도는 실행 작업이 멈추면 이 수도 멈추므로 마지막
+      # 실행이 1시간을 넘긴 것도 같이 본다. 그 시각은 process 시작 시각에서 출발한다.
+      - alert: RetentionHoldExecutionPending
+        expr: |
+          max(backoffice_retention_hold_executions_overdue{job="backoffice-api"}) > 0
+          or
+          time() - max(backoffice_retention_hold_last_run_timestamp_seconds{job="backoffice-api"}) > 3600
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+        annotations:
+          summary: 승인된 보존 요청이 30분 넘게 실행되지 않았거나 실행 확인이 멈췄습니다.
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
+
+      # 거부되거나 실패한 열람마다 접근 기록 행이 있어야 한다(OA-R11). 10분마다 빠진 행을 채우므로 30분이면 세 번 채우지 못한 것이다.
+      - alert: RetentionDisclosureRecordsMissing
+        expr: max(backoffice_disclosure_missing_records{job="backoffice-api"}) > 0
+        for: 30m
+        labels:
+          severity: warning
+          service: backoffice
+        annotations:
+          summary: 보존 정보 열람의 거부 기록이 30분 넘게 빠져 있습니다.
+          runbook: infra/observability/runbooks/production-stack.md#경보-대응
+
+      # 빠진 행이 있으면 위 경보가 알리므로 확인 자체가 멈춘 때만 울린다.
+      - alert: RetentionDisclosureRecordsStalled
+        expr: |
+          (time() - max(backoffice_disclosure_records_last_success_timestamp_seconds{job="backoffice-api"}) > 3600)
+          unless
+          (max(backoffice_disclosure_missing_records{job="backoffice-api"}) > 0)
+        for: 0m
+        labels:
+          severity: warning
+          service: backoffice
+        annotations:
+          summary: 보존 정보 열람의 거부 기록 확인이 1시간 넘게 성공하지 않았습니다.
           runbook: infra/observability/runbooks/production-stack.md#경보-대응

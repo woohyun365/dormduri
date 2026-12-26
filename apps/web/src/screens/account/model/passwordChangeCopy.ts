@@ -9,18 +9,17 @@ import { requestCopy } from '../../ui/model/requestCopy';
 // time, the limit's time is on the button.
 export const passwordChangeCopy = {
   title: '비밀번호 변경',
-  description: '현재 비밀번호를 확인한 뒤 새 비밀번호로 바꿔요.',
   currentLabel: '현재 비밀번호',
-  currentEmpty: '현재 비밀번호를 입력해주세요.',
-  currentInvalid: '현재 비밀번호가 올바르지 않습니다.',
+  currentEmpty: '현재 비밀번호를 입력해 주세요.',
+  currentInvalid: '현재 비밀번호가 맞지 않아요.',
   label: '새 비밀번호',
   placeholder: `${PASSWORD_MIN_LENGTH}~${PASSWORD_MAX_LENGTH}자 입력`,
   confirmLabel: '새 비밀번호 확인',
-  confirmPlaceholder: '비밀번호를 다시 입력해주세요',
+  confirmPlaceholder: '비밀번호를 다시 입력해 주세요',
   submit: '비밀번호 변경',
   submitting: '비밀번호를 바꾸고 있어요.',
   throttledSubmit: '비밀번호 변경 제한 중',
-  reauthenticate: '다시 로그인한 뒤 시도해주세요.',
+  reauthenticate: '다시 로그인한 뒤 시도해 주세요.',
   login: '다시 로그인',
   changed: {
     title: '비밀번호를 바꿨어요',
@@ -31,7 +30,6 @@ export const passwordChangeCopy = {
     action: '이메일 인증으로 변경',
   },
   email: {
-    description: '가입한 이메일로 받은 인증 코드를 확인한 뒤 새 비밀번호로 바꿔요.',
     addressLabel: '가입 이메일',
     verifiedBadge: '인증 완료',
     back: {

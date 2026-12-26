@@ -2,7 +2,7 @@ import type { Route } from 'next';
 import type { BackofficePermission } from '@repo/shared/backoffice';
 import type { IconName } from '@/ui/icons';
 
-// The console menu (design guide ③): work groups 홈 / 운영자 관리 / 법적 문서 / 콘텐츠 / 사건 처리 / 감사 /
+// The console menu (design guide ③): work groups 홈 / 운영자 관리 / 법적 문서 / 콘텐츠 / 사건 처리 / 보존 정보 / 감사 /
 // 내 설정. The server decides every action;
 // the menu only hides what the session's roles do not grant (README §1).
 
@@ -51,7 +51,7 @@ export const NAVIGATION: readonly NavigationGroup[] = [
     ],
   },
   {
-    // What the content role writes for members; either notice permission reads the notices (backoffice-api README §9).
+    // What the content role writes for members; either permission of an item reads it (backoffice-api README §9, §13).
     label: '콘텐츠',
     items: [
       {
@@ -60,12 +60,60 @@ export const NAVIGATION: readonly NavigationGroup[] = [
         icon: 'notice',
         anyOf: ['admin:notice:edit', 'admin:notice:publish'],
       },
+      { href: '/faq', label: 'FAQ', icon: 'faq', anyOf: ['admin:faq:edit', 'admin:faq:publish'] },
     ],
   },
   {
     // What the support operator role handles for members (operator-access.md OA-R9).
     label: '사건 처리',
-    items: [{ href: '/support', label: '문의', icon: 'inquiry', anyOf: ['admin:support:read'] }],
+    items: [
+      { href: '/support', label: '문의', icon: 'inquiry', anyOf: ['admin:support:read'] },
+      { href: '/reports', label: '신고', icon: 'flag', anyOf: ['admin:report:read'] },
+      { href: '/appeals', label: '이의', icon: 'appeal', anyOf: ['admin:appeal:decide'] },
+      { href: '/users', label: '회원 찾기', icon: 'member', anyOf: ['admin:user:read'] },
+      {
+        href: '/users/auth-events',
+        label: '인증 사건',
+        icon: 'chart',
+        anyOf: ['admin:user:read'],
+      },
+      {
+        href: '/moderation/terms',
+        label: '금칙어 사전',
+        icon: 'words',
+        anyOf: ['admin:moderation:term-write'],
+      },
+      {
+        href: '/moderation/nickname-reviews',
+        label: '닉네임 검토',
+        icon: 'nickname',
+        anyOf: ['admin:moderation:nickname-review'],
+      },
+    ],
+  },
+  {
+    // Retained personal data (backoffice-api README §12): the officer looks targets up, and the approver reads requests.
+    label: '보존 정보',
+    items: [
+      {
+        href: '/retention',
+        label: '대상 찾기',
+        icon: 'search',
+        anyOf: ['admin:restricted:retained-vault-read'],
+      },
+      {
+        href: '/retention/requests',
+        label: '열람 요청',
+        icon: 'vault',
+        anyOf: ['admin:restricted:retained-vault-read', 'admin:retention:approve'],
+      },
+      {
+        href: '/retention/holds',
+        label: '보존 목록',
+        icon: 'hold',
+        anyOf: ['admin:restricted:retention-hold', 'admin:retention:approve'],
+      },
+    ],
   },
   {
     label: '감사',

@@ -15,22 +15,24 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
 1. SessionStart의 `session_id`를 사용합니다. cwd·최근 artifact에서 세션을 추측하지 않습니다.
 2. Lead가 현재 요청·source·역할·acceptance·read/write 범위·QA 필요 여부와 [task profile](./claude-model-profiles.md#finite-native-subagent-model-candidates)을 명시합니다.
 3. `node scripts/htyc.mjs claude:native register --input <JSON file>`로 task를 등록합니다. 입력은 `workflowInput`, `sessionId`,
-   `prompt`, `expectedResolvedModel`입니다. `workflowInput`은 `prepareClaudeWorkflow`의 입력이며
+   `prompt`이고, 모델 판을 적을 때만 `expectedResolvedModel`과 `exactModel`을 더합니다. `workflowInput`은 `prepareClaudeWorkflow`의 입력이며
    `nativeRequest`에 profile·선택 근거·task facts·issuedAt/expiresAt, `directAssignment`에 owner/dispatchId/
    acceptance/writeOwnership, `reviewDisposition`에 required/reason을 둡니다. currentSnapshot 생략 시 현재 Git을
    읽고, 제공하면 현재 source와 대조합니다. 임의 모델·역할 pin 대신 기존 model-policy를 재사용합니다. 독립 reviewer는
    [`independentReview`](./claude-same-host-review.md#same-host-independent-review)를 추가하며 일반 task의 QA disposition을 임의로 끄지 않습니다. 등록이 거부되면
    [등록·리뷰 거부](../../troubleshooting/tooling/claude-native-registration-and-review-rejections.md)를 확인합니다.
    일상 경로는 `node scripts/htyc.mjs claude:native prepare --spec <JSON file>`입니다. Spec에는 `sessionId`·`request`와 Lead가 고른 `role`·
-   `profileId`·`selectionBasisRef`(필수)·`expectedResolvedModel`·task 분류(`kind`·`impactRisk`·`complexity`·`uncertainty`·
+   `profileId`·`selectionBasisRef`(필수)·task 분류(`kind`·`impactRisk`·`complexity`·`uncertainty`·
    `childValue`, 허용 값·뜻·profile 조건은 [분류 field 값 표](./claude-model-profiles.md#분류-field-값과-profile-입장-조건))·`owner`·
    read/write 범위·`acceptance`·`reviewDisposition`·`facts`(각 `confidence` 포함)·`prompt`만 둡니다.
-   선택 필드는 `lifetimeMinutes`·`independentReview`·`recovery`뿐이며 다른 필드는 `unknown-field`로 거부합니다.
+   선택 필드는 `expectedResolvedModel`·`exactModel`·`lifetimeMinutes`·`independentReview`·`recovery`뿐이며 다른 필드는 `unknown-field`로 거부합니다.
+   `expectedResolvedModel`은 요청하는 모델 판, `exactModel: true`는 그 판의 결과만 받는다는 뜻입니다([결과와 observation 경계](./claude-model-profiles.md#결과와-observation-경계)).
    `recovery`는 [Recovery 결속](#recovery-결속)을 따릅니다. Helper는 수명(기본 15분, 최대 30분)·role 파일의 도구 목록·ID를 채워 같은 register를
    호출하고 거부 사유를 policy 사유와 입력 필드까지 그대로 보여 줍니다. Profile을 추론하거나 dispatch를 승인하지 않으며
    출력은 `dispatchAuthorized:false`입니다. 출력과 task 기록(`task.json`의 `record`)의 `requestRisk`(`intake`·`declared`·`belowIntake`)는
    요청 문장의 intake 위험과 선언 위험을 함께 남깁니다([DA-025](../agentic-architecture-decisions.md#read-delegation-risk-record)).
-4. 반환한 전체 `invocation`(`subagent_type`·`model`·`description`·`prompt`) 그대로 **현재 세션의 Agent 도구**를 호출하는 것이 기본 경로입니다.
+4. 반환한 전체 `invocation`(`subagent_type`·`description`·`prompt`와, 들어 있으면 `model`) 그대로 **현재 세션의 Agent 도구**를 호출하는 것이 기본 경로입니다.
+   하위 agent 모델을 강제한 환경의 Agent 도구에는 `model` 인자가 없으므로, 그 환경에서만 `model`이 빠진 입력도 같은 호출로 받습니다. 그 밖의
    model 누락·임의 변경·미지원 인자·prompt 변경·다른 session·만료·재사용·source drift는 아래 짧은 입력과 같은 사유로 거부됩니다.
    이 등록은 업무/host 승인이나 악성 로컬 프로세스에 대한 인증 수단이 아닙니다. task artifact는 `.artifacts/state/claude-native/`가 소유합니다.
    Hook이 실행되지 않아 PostToolUse 관측이 없으면 `complete`가
@@ -39,9 +41,11 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    Hook이 attempt를 먼저 기록합니다. Hook 뒤에 auto classifier가 호출을 거부하면(판정 없는 거부 포함) `PermissionDenied`
    hook(matcher `Agent`)이 그 `tool_use_id`가 가장 최근 attempt인 task에 거부 기록(`attempt-denials.jsonl`)을 남기고, 같은
    session에서 그 attempt와 같은 입력(전체 `invocation`이나 짧은 입력 가운데 보낸 쪽)으로 다시 부르면 PreToolUse가 받아 새
-   `tool_use_id`로 attempt를 다시 씁니다. Hook 출력에 `retry`는 없습니다. 거부 기록이 없는 재호출(다른 hook·permission rule의 거부,
-   거부 기록을 남기지 못한 hook)과 다른 입력은 `task already attempted`이고, 그때는 child 종료를 확인한 뒤 새로 `prepare`한 task를
-   전체 `invocation`으로 호출합니다.
+   `tool_use_id`로 attempt를 다시 씁니다. Hook 출력에 `retry`는 없습니다. 거부 기록이 없거나(다른 hook·permission rule의 거부,
+   거부 기록을 남기지 못한 hook) 보낸 입력의 모양이 다르면 부모 transcript를 봅니다. 그 `tool_use_id`의 결과가 오류이고 그 호출로 시작한
+   child가 없다고 확인되면 전체 `invocation`과 짧은 입력 어느 쪽으로든 다시 부를 수 있습니다. 결과가 아직 없거나, 부모 transcript에 읽지
+   못하는 줄이 있거나, child 기록(`subagents/agent-*.meta.json`)이 빠졌거나 깨져 확인할 수 없으면 `task already attempted`입니다. 겹친
+   재호출은 하나만 통과합니다. 거부가 이어지면 child 종료를 확인한 뒤 새로 `prepare`한 task를 전체 `invocation`으로 호출합니다.
    짧은 `agentInput`도 출력에 남지만 기본 경로가 아닙니다. 짧은 입력은 hook이 `updatedInput`으로 입력을 바꾸므로 auto mode가 그 호출을 거부할 수 있습니다([공식 hooks 문서](https://code.claude.com/docs/en/hooks#pretooluse-updatedinput-in-auto-mode)).
    짧은 입력을 쓰면 다음이 더해집니다. `agentInput`은 등록 invocation과 같은 역할·model·description에
    prompt로 task marker 한 줄(`KNU_NATIVE_TASK:<taskId>:<digest>`)만 가집니다. 정상 PreToolUse는 전체 invocation과 같은 검사를 거친 뒤
@@ -57,12 +61,12 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    KNU role 또는 KNU marker를 가진 호출만 적용하고, 다른 역할의 모델 통제를 대신하지 않습니다.
    필수 KNU 작업을 다른 역할로 바꿔 이 계약을 피하지 않습니다([Workflow 단계와 native owner](./claude-code.md#workflow-단계와-native-owner)).
 6. Auto의 Agent는 background로 시작될 수 있고 현재 schema에는 `run_in_background` 입력이 없습니다. PostToolUse의
-   `async_launched`는 같은 session/tool/input의 child ID·요청 모델 관측만 저장하며 완료가 아닙니다. SubagentStop도
+   `async_launched`는 같은 session/tool/input의 child ID와 시작 때 해석된 모델의 관측만 저장하며 완료가 아닙니다. SubagentStop도
    다시 실행될 수 있으므로 종료 보장으로 취급하지 않습니다. 같은 child/tool의 부모 `task-notification completed`와
    Stop, 한정된 child transcript의 최초 prompt·실제 assistant 모델·handback/마지막 응답을 함께 대조합니다.
    transcript는 CLI 2.1.283 실측 schema이며 지연 flush는 complete에서 같은 Stop에 한해서 재검사합니다.
-   Parent transcript는 해당 child ID·task marker가 있는 행만 파싱합니다. Child transcript 32 MiB/parent 128MiB 한도를 넘으면 gap이지 PASS가 아닙니다. Child 한도는 메모리 보호이며 그 아래에서는 모든 행을 검사합니다. 누락·다른 모델·재개에 따른 transcript
-   변경을 거부하고 output은 semantic PASS로 자동 승격하지 않습니다. Bound child에 대한 SendMessage 재개는 새 등록
+   Parent transcript는 줄 단위로 읽어 크기 상한이 없고, 해당 child ID·task marker가 있는 행만 파싱합니다. Child transcript가 64 MiB 한도를 넘으면 gap이지 PASS가 아닙니다. Child 한도는 메모리 보호이며 그 아래에서는 모든 행을 검사합니다. 누락과 재개에 따른 transcript
+   변경을 거부하고, 다른 모델은 [기록에 남기며](./claude-model-profiles.md#결과와-observation-경계) 정확한 판으로 등록한 task만 거부합니다. Output은 semantic PASS로 자동 승격하지 않습니다. Bound child에 대한 SendMessage 재개는 새 등록
    없이 허용하지 않습니다. 이 registry가 결속하지 않은 child의 messaging은 이 registry가 소유하지 않습니다.
 7. `node scripts/htyc.mjs claude:native complete --task <taskId> --input <JSON file>`로 결과를 판정합니다. 입력은 공통 `results`,
    관측한 `responseDigest`, `acceptance` 배열의 criterion/passed/evidenceRef, 그리고 독립 QA가 필요한 builder의
@@ -97,7 +101,9 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    `unattributable-change:<path>`로 거부합니다. Write 범위가 빈 task는 정산 때 의존 집합(등록 read 범위, native packet read path,
    결속한 ignored 입력, child transcript가 보인 Read·Grep·Glob 대상) 안의 변경만 거부하고, 집합 밖 변경과 HEAD 변경은 결과
    `dependencyJudgment`와 `accepted.json`에 기록만 남깁니다. Hand-back(`SubagentHandback`)과 `WebSearch`·`WebFetch`는 저장소를
-   읽지 않으므로 건너뜁니다. Transcript를 읽지 못하거나 경로 없는 검색, 저장소 root나 그 위 디렉터리 검색, 저장 이름과 대소문자가
+   읽지 않으므로 건너뜁니다. `REPL`·`Poll` 호출도 그 자체로는 읽기가 아니고, REPL 안 읽기는 host가 그 호출에 묶어 남긴 행
+   (`isVirtual`, `ranByToolUseId`)으로 직접 호출과 같은 규칙으로 판정합니다. 묶이지 않은 읽기 행이 있거나, code에 보이는 읽기의 행이
+   없거나, host가 숨겼다고 적은 행이 없으면 저장소 전체로 판정합니다. Transcript를 읽지 못하거나 경로 없는 검색, 저장소 root나 그 위 디렉터리 검색, 저장 이름과 대소문자가
    다른 대상, 그 밖 도구가 보이면 저장소 전체로 판정합니다(`dependencyJudgment.reason`). 읽기 역할 넷(`knu_reviewer`·
    `knu_researcher`·`knu_explorer`·`knu_explorer_xhigh`)은 역할 frontmatter PreToolUse hook(`--hook --review-read`)이 path 없는·빈
    path·저장소 root와 그 상위·read 범위(reviewer는 `readScope`와 packet `allowedReadPaths`, 나머지는 `readScope`) 밖 Grep·Glob을
@@ -117,7 +123,11 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
    File guard(PreToolUse `Edit|Write|NotebookEdit`)는 Parent 쓰기를 막지 않고, 대상이 이 checkout의 열린 review packet이 결속한
    경로이거나 launch 뒤 완료·release 전 native task가 정산에서 `unattributable-change`로 대조하는 경로일 때만 `ask`(사유에 review·task
    id, 결속 종류, 다음 행동)로 묻습니다. [확정 대기](./claude-same-host-review.md#정산-결과-파일과-packet-닫힘)(`confirmPending`) 중인
-   packet은 열려 있어도 이 판정에서 뺍니다. Bash 쓰기는 이 hook에 오지 않으므로 Parent 쓰기는 이 운영 규칙과 정산의
+   packet은 열려 있어도 이 판정에서 뺍니다. 이 판정은 열린 packet과 실행 중인 task의 기록만 읽으므로 끝난 기록이 쌓여도 읽는 양이
+   늘지 않습니다. 실행 중인 task는 task 디렉터리의 표시 파일로, 열린 packet은 registry 안 리뷰 색인
+   (`review-tasks/<checkout 경로 digest>/`의 빈 파일 이름)으로 찾습니다. 등록은 task 기록을 쓴 뒤, 정산은 닫힘 기록을 쓴 뒤 이름을
+   남기고, 이름이 없는 기록과 이름을 남긴 뒤 다시 쓰인 닫힘 기록은 직접 읽습니다. 색인이 없거나 그 자리에 폴더가 아닌 것이 있으면 다음 등록이 다시
+   만들어 채웁니다(이름 모양은 `review-packet-open.mjs` 머리 주석). Bash 쓰기는 이 hook에 오지 않으므로 Parent 쓰기는 이 운영 규칙과 정산의
    `unattributable-change` 거부로 다룹니다([Parent 동시 쓰기](../../troubleshooting/tooling/claude-native-parent-concurrent-write.md)).
    같은 guard는 subagent가 native evidence(`.artifacts/state/claude-native/**`)를 쓰는 것을 deny합니다. 완료 알림이 오면 편집 전에 먼저
    정산합니다. `--resume`한 세션의 완료 알림은 행 `sessionId`가 등록 세션이면 새 process `session_id`와 관계없이 대조합니다.
@@ -136,14 +146,14 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
   강제 모드가 아닙니다. 구현은 Parent가 하며 child에 위임하지 않습니다.
 - 정적 entry의 `interactive-auto` eligibility와 실제 현재 session의 모델/권한 입증은 별개입니다. 전역
   `runtimeQualified:true`를 저장하거나 다른 session에 과거 PASS를 재사용하지 않습니다.
-- Hook이 정상 실행될 때 요청 모델을 검사합니다. 실행 파일 부재·crash·malformed·timeout 또는 경쟁 설정으로
+- Hook이 정상 실행될 때 호출의 모델이 등록과 같은지 검사합니다. 실행 파일 부재·crash·malformed·timeout 또는 경쟁 설정으로
   hook이 작동하지 않으면 **실행 자체의 fail-closed를 보장하지 않습니다**. 누락된 pre/post 증거는 작업 완료를 막는
   기준이지 이미 일어난 실행을 취소하는 장치가 아닙니다. 이를 해결하려고 auto를 몰래 manual/bypass로 바꾸지 않습니다.
   진단과 복구는 [hook 장애와 완료 거부](../../troubleshooting/tooling/claude-native-hook-failure-and-completion-refusal.md)를 따릅니다.
 - KNU hook이 실행된 뒤 오류로 끝나면 결과는 이벤트마다 다릅니다. PreToolUse는 exit 2로 그 호출을 막고, PostToolUse 계열은
   exit 2로 stderr를 Claude에게 보여 주되 막지 않습니다. SubagentStop·SessionStart는 exit 1(transcript의 non-blocking hook 오류)로
-  끝나 child 정지를 막지 않습니다. PermissionDenied는 host가 exit와 stderr를 무시하므로 오류로 끝나면 거부 기록이 남지 않고 그 task는
-  `task already attempted`로 남습니다(4단계). 이 hook들은 다른 checkout에서 복사됐거나 손상된 task 기록을 건너뛰고, 그런 task는 완료
+  끝나 child 정지를 막지 않습니다. PermissionDenied는 host가 exit와 stderr를 무시하므로 오류로 끝나면 거부 기록이 남지 않고, 그 task를
+  다시 부를 수 있는지는 부모 transcript로 판정합니다(4단계). 이 hook들은 다른 checkout에서 복사됐거나 손상된 task 기록을 건너뛰고, 그런 task는 완료
   판정에서 거부됩니다. 남는 한계: payload를 해석할 수 없거나(1 MB 초과·JSON 오류) 관리 대상 확인 전에 오류가 나면 exit 2가
   남아 비KNU 호출이나 정지를 막을 수 있습니다. 보장은 여전히 완료 판정 거부뿐입니다. File guard(`--hook --file-guard`)는
   별도 hook 항목이라 payload 오류를 포함한 모든 오류가 exit 1로 끝나며 편집을 막지 않습니다. 편집 시점 센서
@@ -153,8 +163,16 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
   `prepare`·`review`·`settle`을 함께 멈춥니다. SessionStart 분기는 판정·출력을 낸 뒤에 센서 기준선을 남기며, 기준선 오류와
   5초 상한 초과는 SessionStart 결과를 바꾸지 않습니다
   ([센서 동작](../review-criteria/README.md#센서-동작)).
-- FORCE 환경변수의 명시적 충돌은 hook에서 거부하지만 Home/managed/provider의 모든 모델 대체를 사전에 인증하는
-  것은 아닙니다. 정상 환경을 scrub하지 않고 실행 후 모델을 확인합니다. 정상 설정 출처/role precedence와 충돌을
+- Hook이 제한 시간을 넘긴 결과는 hook code가 아니라 host가 정하며 부르는 방법마다 다릅니다. 보통 도구 호출은 결정 없이 permission
+  판정으로 진행합니다. Code Mode에서 script가 부른 호출은 PreToolUse hook이 끝나지 않으면 `the hook did not finish`로 거부됩니다
+  ([공식 문서](https://code.claude.com/docs/en/code-mode#tool-call-refused-by-a-hook)). File guard 항목에만
+  `onFailure: "continue"`(CLI 2.1.295 이상)를 두어 Code Mode에서도 저장이 permission 판정으로 진행합니다. 묻지 못한 저장은 정산의 대조가 거부하거나
+  정산 출력에 남기지만(위 8단계), Agent·SendMessage hook이 빠진 호출은 호출 기록 없이 시작하거나 끝난 child를 다시 부르므로 두 hook에는 두지 않습니다.
+  File guard가 시간을 넘기면 결속된 경로를 묻는 확인과 subagent의 native evidence 쓰기 거부가 함께 빠집니다. 뒤의 거부는 기록을
+  읽지 않고 판정하므로 기록이 쌓여서 빠지는 일은 없습니다.
+- 하위 agent 모델을 강제하는 환경 변수가 등록과 다른 모델을 가리키면 정확한 판으로 등록한 호출만 hook이 거부합니다. 다른 등록은 그
+  모델로 돌고 실제 모델과 표시가 남습니다([결과와 observation 경계](./claude-model-profiles.md#결과와-observation-경계)).
+  Home/managed/provider의 모든 모델 대체를 사전에 인증하는 것은 아닙니다. 정상 환경을 scrub하지 않고 실행 후 모델을 확인합니다. 정상 설정 출처/role precedence와 충돌을
   관측하고 owner와 수정하며 Home/managed 설정을 자동으로 삭제·덮어쓰지 않습니다.
 - Project hook/role/settings와 task source의 변경은 재등록이 필요합니다. 등록·정산 code의 변경(`adapter/role/settings drift`)은
   `native-session.mjs`·`native-task-helper.mjs`·hook 진입 dispatcher `scripts/htyc.mjs`에서 시작하는 정적 import 닫힘의 파일, 역할
@@ -177,7 +195,7 @@ SessionStart → task 등록 → native Agent PreToolUse → PostToolUse/Failure
 | `knu_researcher`     | Read, Grep, Glob, WebSearch, WebFetch | `high`  | 이미 선택한 기술의 공식 근거 조사                    |
 | `knu_reviewer`       | Read, Grep, Glob                      | `xhigh` | builder reasoning을 받지 않는 독립 source 검토       |
 
-네 `.claude/agents/knu_*.md`는 effort를 고정하지만 영구 model pin은 없습니다([Model profiles](./claude-model-profiles.md)). 그렇다고 parent 자동 상속을 task별 승인된 모델 선택으로
+네 `.claude/agents/knu_*.md`는 모두 effort를 고정합니다. 모델은 `knu_reviewer`만 `model`에 전체 ID를 적고, 나머지 셋은 적지 않습니다([Model profiles](./claude-model-profiles.md)). 그렇다고 parent 자동 상속을 task별 승인된 모델 선택으로
 간주하지 않습니다. Lead가 bounded responsibility·source·acceptance·read scope를 정합니다.
 Child는 다른 child/외부 CLI로 재위임하지 않고 blocker를 Lead에 반환합니다. Reviewer의 테스트 제안은 실행 승인이 아니며
 write-producing 테스트는 별도 runner가 소유합니다.
@@ -244,7 +262,6 @@ Registry는 workflow를 준비하기 전에 아래 순서로 판정합니다. �
   Lead 운영 규칙입니다.
 - 등록한 재시도가 실행되지 못해도 재시도 기회는 쓴 것입니다. 결속 만료(`expired binding`), 입력 파일 drift(`input file drift`),
   오래된 workflow(`stale workflow`), 주입 실패 뒤 `task already attempted`가 여기에 속합니다. 1차 task는 이미 superseded입니다.
-  다른 재시도를 등록하지 않고 Owner에게 넘깁니다. Auto classifier가 거부한 재시도 호출을 같은 task로 다시 부르는 것(4단계 거부
-  기록)은 새 등록이 아니라 그 재시도의 같은 호출입니다.
+  다른 재시도를 등록하지 않고 Owner에게 넘깁니다. 거부된 재시도 호출을 같은 task로 다시 부르는 것(4단계)은 새 등록이 아니라 그 재시도의 같은 호출입니다.
 - 실패한 Agent 호출(PostToolUseFailure)은 해석된 모델이 없어 결속할 수 없습니다(`effective-model-mismatch`). Lead와 Owner가
   원인을 보고 다음 행동을 정합니다.

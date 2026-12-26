@@ -50,7 +50,7 @@ export const InviteSubmitting: Story = {
     await openInvite(context);
     await userEvent.type(canvas.getByLabelText('이메일'), 'new-operator@example.test');
     await userEvent.type(canvas.getByLabelText('이름'), '새 운영자');
-    await userEvent.click(canvas.getByRole('button', { name: '초대 code 만들기' }));
+    await userEvent.click(canvas.getByRole('button', { name: '초대 코드 만들기' }));
     const drawer = canvas.getByRole('dialog', { name: '운영자 초대' });
     await waitFor(() => expect(canvas.getByRole('button', { name: '닫기' })).toBeDisabled());
     await userEvent.keyboard('{Escape}');
@@ -67,7 +67,7 @@ export const InvitationIssued: Story = {
     await openInvite(context);
     await userEvent.type(canvas.getByLabelText('이메일'), 'new-operator@example.test');
     await userEvent.type(canvas.getByLabelText('이름'), '새 운영자');
-    await userEvent.click(canvas.getByRole('button', { name: '초대 code 만들기' }));
+    await userEvent.click(canvas.getByRole('button', { name: '초대 코드 만들기' }));
     await canvas.findByTestId('invitation-code');
   },
 };
@@ -104,7 +104,7 @@ export const PasswordResetIssued: Story = {
     }),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(
-      canvas.getAllByRole('button', { name: /^비밀번호 재설정 code 발급/u })[0]!,
+      canvas.getAllByRole('button', { name: /^비밀번호 재설정 코드 발급/u })[0]!,
     );
     await canvas.findByTestId('password-reset-code');
   },

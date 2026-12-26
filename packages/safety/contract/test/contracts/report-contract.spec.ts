@@ -57,6 +57,15 @@ describe('report shared contract', () => {
         falseReportDisclaimerAccepted: true,
       }),
     ).toMatchObject({ reason: 'SEXUAL_HARASSMENT', optionalAction: 'BLOCK_TARGET' });
+    expect(
+      createReportRequestSchema.safeParse({
+        targetType: 'PROFILE',
+        targetId: 'target-user-1',
+        reason: 'OTHER',
+        evidenceAttachmentIds: [],
+        falseReportDisclaimerAccepted: true,
+      }).success,
+    ).toBe(false);
 
     expect(
       createReportResponseSchema.parse({
@@ -109,6 +118,9 @@ describe('report shared contract', () => {
             reason: 'FALSE_PROFILE',
             receivedAt: serverTime,
             status: 'RECEIVED',
+            reviewStartedAt: null,
+            closedAt: null,
+            outcome: null,
           },
         ],
         pageInfo: { hasNextPage: false, nextCursor: null },
@@ -125,6 +137,9 @@ describe('report shared contract', () => {
             reason: 'FALSE_PROFILE',
             receivedAt: serverTime,
             status: 'RECEIVED',
+            reviewStartedAt: null,
+            closedAt: null,
+            outcome: null,
             riskTier: 'HIGH',
           },
         ],

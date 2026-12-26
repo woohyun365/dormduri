@@ -410,7 +410,7 @@ export function LegalDraftEditor({
             <TextAreaField
               id="legal-draft-change-summary"
               label="변경 요약"
-              hint="공개 문서 화면의 그 판 머리에 그대로 보입니다. 무엇이 왜 바뀌는지 적고, 주요 변경은 '주요 변경:' 뒤에 짧은 문장으로 하나씩 적습니다."
+              hint="공개 화면에서는 그 판 주소(판 목록의 '변경 내용 보기'와 새 판 공지가 여는 화면)의 머리에 그대로 보입니다. 무엇이 왜 바뀌는지 적고, 주요 변경은 '주요 변경:' 뒤에 짧은 문장으로 하나씩 적습니다."
               value={content.changeSummary}
               rows={3}
               maxLength={8000}
@@ -432,9 +432,7 @@ export function LegalDraftEditor({
         </fieldset>
       </form>
       <Card id="legal-draft-preview" title="미리보기">
-        <p className="text-caption text-fg-muted">
-          제목·요약 항목·본문을 저장될 순서와 글자 그대로 그립니다. 저장하지 않은 변경도 보입니다.
-        </p>
+        <p className="text-caption text-fg-muted">저장하지 않은 변경도 보입니다.</p>
         <LegalDocumentView
           label="미리보기"
           title={content.title}
@@ -462,7 +460,7 @@ export function LegalDraftEditor({
           <TextAreaField
             id="legal-draft-request-reason"
             label="요청 사유(선택)"
-            hint="사용자 개인정보는 쓰지 마세요. 요청 전에 passkey로 다시 확인합니다."
+            hint="사용자 개인정보는 쓰지 마세요."
             value={requestReason}
             maxLength={500}
             onChange={(event) => setRequestReason(event.target.value)}

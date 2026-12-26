@@ -73,11 +73,11 @@ describe('LoginScreen', () => {
     render(<LoginScreen ended={null} />);
     const user = await passwordStep();
     expect(
-      await screen.findByRole('button', { name: 'TOTP code로 복구 로그인' }),
+      await screen.findByRole('button', { name: 'TOTP 코드로 복구 로그인' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '복구 code로 복구 로그인' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'TOTP code로 복구 로그인' }));
-    await user.type(screen.getByRole('textbox', { name: 'TOTP code(6자리)' }), '123456');
+    expect(screen.queryByRole('button', { name: '복구 코드로 복구 로그인' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'TOTP 코드로 복구 로그인' }));
+    await user.type(screen.getByRole('textbox', { name: 'TOTP 코드(6자리)' }), '123456');
     await user.click(screen.getByRole('button', { name: '복구 로그인' }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/recovery'));
   });
@@ -99,7 +99,7 @@ describe('LoginScreen', () => {
   it('says when the API could not confirm a logout', () => {
     render(<LoginScreen ended="unconfirmed" />);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      '백오피스 API가 로그아웃을 확인하지 못했습니다.',
+      '로그아웃을 확인하지 못했습니다. 15분 안에 접속이 끝납니다.',
     );
   });
 

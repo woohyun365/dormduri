@@ -38,10 +38,22 @@ export interface EmptyMemberLookup {
   readonly purpose: BackofficeViewPurpose;
 }
 
+/**
+ * A search for the code requests of one address, which may belong to no member. The row names no target even when there
+ * are requests, only how many were shown.
+ */
+export interface CodeMailLookupView {
+  readonly actor: AuditActor;
+  readonly purpose: BackofficeViewPurpose;
+  readonly matches: number;
+}
+
 /** Records one view in the transaction of the read. */
 export type RecordTargetView = (view: TargetView) => Promise<void>;
 /** Records one search without a match in the transaction of the read. */
 export type RecordEmptyLookup = (lookup: EmptyMemberLookup) => Promise<void>;
+/** Records one code mail search in the transaction of the read. */
+export type RecordCodeMailLookup = (lookup: CodeMailLookupView) => Promise<void>;
 
 /**
  * Target-view audit for routes whose response holds member personal data (OA-R12). The route reads the target inside
@@ -55,13 +67,14 @@ export class TargetViewAudit {
     private readonly metrics: BackofficeMetrics,
   ) {}
 
-  /** Runs one read in its own transaction. `read` gets the functions that record each target it opens or its empty search. */
+  /** Runs one read in its own transaction. `read` gets the functions that record each target it opens or its search. */
   async open<T>(
     prisma: Pick<BackofficeRuntimePrisma, '$transaction'>,
     read: (
       tx: BackofficeTransaction,
       recordView: RecordTargetView,
       recordEmptyLookup: RecordEmptyLookup,
+      recordCodeMailLookup: RecordCodeMailLookup,
     ) => Promise<T>,
   ): Promise<T> {
     let pastLimit = 0;
@@ -72,7 +85,12 @@ export class TargetViewAudit {
           if (await this.record(tx, view)) pastLimit += 1;
         },
         async (lookup) => {
-          if (await this.recordEmptyLookup(tx, lookup)) pastLimit += 1;
+          if (await this.recordLookup(tx, { ...lookup, lookup: 'MEMBER', matches: 0 })) {
+            pastLimit += 1;
+          }
+        },
+        async (lookup) => {
+          if (await this.recordLookup(tx, { ...lookup, lookup: 'CODE_MAIL' })) pastLimit += 1;
         },
       ),
     );
@@ -91,15 +109,15 @@ export class TargetViewAudit {
     });
   }
 
-  /** A search without a match counts as a view, so trying addresses one after another raises the alert too. */
-  private recordEmptyLookup(
+  /** A search counts as a view, so trying addresses one after another raises the alert too. */
+  private recordLookup(
     tx: BackofficeTransaction,
-    lookup: EmptyMemberLookup,
+    { actor, purpose, lookup, matches }: CodeMailLookupView & { lookup: 'MEMBER' | 'CODE_MAIL' },
   ): Promise<boolean> {
-    return this.write(tx, lookup.actor, {
+    return this.write(tx, actor, {
       targetType: 'USER_ACCOUNT',
       targetId: null,
-      metadata: { purpose: lookup.purpose, lookup: 'MEMBER', matches: 0 },
+      metadata: { purpose, lookup, matches },
     });
   }
 

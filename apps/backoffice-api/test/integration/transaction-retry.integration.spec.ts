@@ -42,13 +42,37 @@ describe('backoffice transactions', () => {
     expect(attempts).toBe(3);
   });
 
+  it('COMMIT 때 드러난 직렬화 충돌도 다시 시도해 둘 다 끝난다', async () => {
+    const written = [signal(), signal()] as const;
+    const before = await prisma.supportFaqArticle.count();
+    let attempts = 0;
+    // Each counts what the other adds, and both have written before either commits, so PostgreSQL refuses one COMMIT.
+    const addCounted = (own: 0 | 1, other: 0 | 1) =>
+      prisma.serializable(async (tx) => {
+        attempts += 1;
+        const seen = await tx.supportFaqArticle.count();
+        await tx.supportFaqArticle.create({
+          data: { category: 'OTHER', question: `question ${own}`, answer: 'answer' },
+        });
+        written[own].resolve();
+        await written[other].promise;
+        return seen;
+      });
+
+    const seen = await Promise.all([addCounted(0, 1), addCounted(1, 0)]);
+
+    expect(Math.min(...seen)).toBe(before);
+    expect(Math.max(...seen)).toBe(before + 1);
+    expect(attempts).toBe(3);
+  });
+
   it('권한이 없어 난 DB 오류는 다시 시도하지 않는다', async () => {
     let attempts = 0;
 
     await expect(
       prisma.serializable(async (tx) => {
         attempts += 1;
-        return tx.reportCase.findFirst({ select: { detail: true } });
+        return tx.userPasswordCredential.findFirst({ select: { userId: true } });
       }),
     ).rejects.toThrow(/permission denied|denied access/u);
     expect(attempts).toBe(1);

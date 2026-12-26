@@ -3,6 +3,15 @@ import path from 'node:path';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BffRouteContext } from '@/bff/mutation-route';
+import { appealUpheld } from '@/ui/__stories__/appeal-fixtures';
+import {
+  nicknameEnforced,
+  recheckAnswer,
+  reviewDismissed,
+  termSaved,
+} from '@/ui/__stories__/moderation-fixtures';
+import { memberMeasures, warned } from '@/ui/__stories__/report-fixtures';
+import { codeMail, member } from '@/ui/__stories__/user-fixtures';
 
 /**
  * Every BFF route, the upstream call it makes and what the page gets back (README §3). A new route
@@ -127,14 +136,62 @@ const NOTICE = {
   createdAt: NOW,
   updatedAt: NOW,
 };
+const FAQ_CONTENT = {
+  category: 'ACCOUNT',
+  question: '누가 가입할 수 있나요?',
+  answer: '학교 이메일로 인증한 재학생이면 가입할 수 있어요.',
+  placements: [{ surface: 'SUPPORT_CENTER', sortOrder: 10 }],
+};
+const FAQ_ARTICLE = { ...FAQ_CONTENT, id: ID, published: false, createdAt: NOW, updatedAt: NOW };
+
+const RETENTION_DISCLOSURE = {
+  kind: 'RETENTION_DISCLOSURE',
+  reason: 'REPORT_REVIEW',
+  evidenceDocumentNumber: 'REPORT-12',
+  target: { type: 'RETAINED_IDENTITY', ids: [ID] },
+  identityItems: ['EMAIL'],
+  includeExport: false,
+};
+const RETENTION_REQUEST = {
+  id: ID,
+  kind: 'RETENTION_DISCLOSURE',
+  status: 'PENDING',
+  contentDigest: 'c'.repeat(64),
+  content: RETENTION_DISCLOSURE,
+  vaultObjectCounts: [],
+  requestedByAccountId: ID,
+  expiresAt: NOW,
+  decidedByAccountId: null,
+  closedAt: null,
+  decisionReason: null,
+  selfApproved: false,
+  consumedAt: null,
+  createdAt: NOW,
+};
+
+const REPORT_RESOLVED = {
+  reportId: ID,
+  status: 'RESOLVED',
+  reviewStartedAt: NOW,
+  closedAt: NOW,
+  resolution: 'NO_ACTION',
+};
+const WARNING_STEP = {
+  kind: 'WARNING',
+  severity: 'MINOR',
+  reason: 'SPAM_OR_AD',
+  stepOverrideReason: null,
+};
 
 interface RouteSpec {
   readonly access: 'public' | 'session';
   /** Upstream path with every path id set to ID. */
   readonly upstream: string;
   /** The upstream method when it is not POST (a draft save is a PUT); the browser always posts. */
-  readonly upstreamMethod?: 'PUT';
+  readonly upstreamMethod?: 'PUT' | 'GET';
   readonly body?: unknown;
+  /** What the page posts for a GET upstream: it goes on as the query, without a body. */
+  readonly query?: Readonly<Record<string, string>>;
   /** The upstream's success answer: a JSON body (200) or none (204). */
   readonly upstreamBody?: unknown;
   /** What the page gets: the upstream body unless the route projects it; none means 204. */
@@ -395,6 +452,32 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
       notice: { ...NOTICE, status: 'WITHDRAWN', revision: 5, publishedAt: NOW, withdrawnAt: NOW },
     },
   },
+  'faq/articles': {
+    access: 'session',
+    upstream: '/faq/articles',
+    body: FAQ_CONTENT,
+    upstreamBody: { article: FAQ_ARTICLE },
+  },
+  'faq/articles/[articleId]': {
+    access: 'session',
+    upstream: `/faq/articles/${ID}`,
+    upstreamMethod: 'PUT',
+    body: { ...FAQ_CONTENT, expectedUpdatedAt: NOW },
+    upstreamBody: { article: FAQ_ARTICLE },
+  },
+  'faq/articles/[articleId]/published': {
+    access: 'session',
+    upstream: `/faq/articles/${ID}/published`,
+    upstreamMethod: 'PUT',
+    body: { ...FAQ_CONTENT, expectedUpdatedAt: NOW },
+    upstreamBody: { article: { ...FAQ_ARTICLE, published: true } },
+  },
+  'faq/articles/[articleId]/publication': {
+    access: 'session',
+    upstream: `/faq/articles/${ID}/publication`,
+    body: { published: true, expectedUpdatedAt: NOW },
+    upstreamBody: { article: { ...FAQ_ARTICLE, published: true } },
+  },
   'support/tickets/[ticketId]/replies': {
     access: 'session',
     upstream: `/support/tickets/${ID}/replies`,
@@ -406,6 +489,231 @@ const EXPECTED_ROUTES: Record<string, RouteSpec> = {
     upstream: `/support/tickets/${ID}/resolve`,
     body: { status: 'CLOSED', expectedStatusChangedAt: NOW },
     upstreamBody: { ticketId: ID, status: 'CLOSED', closedAt: NOW, statusChangedAt: NOW },
+  },
+  'retention/lookups/identities': {
+    access: 'session',
+    upstream: '/retention/lookups/identities',
+    body: { email: 'withdrawn@example.test' },
+    upstreamBody: {
+      identities: [
+        {
+          retainedIdentityId: ID,
+          deletedAt: NOW,
+          disposeAfter: null,
+          activeHoldReasons: ['LEGAL_HOLD'],
+        },
+      ],
+    },
+  },
+  'retention/lookups/vault-objects': {
+    access: 'session',
+    upstream: '/retention/lookups/vault-objects',
+    body: { retainedIdentityId: ID, target: 'CHAT_MESSAGE_BODY', limit: 50 },
+    upstreamBody: {
+      objects: [
+        {
+          retainedVaultObjectId: ID,
+          target: 'CHAT_MESSAGE_BODY',
+          retainedAt: NOW,
+          disposeAfter: NOW,
+          activeHoldReasons: ['CHAT_THREAD_ARCHIVE'],
+        },
+      ],
+      nextPage: null,
+    },
+  },
+  'retention/requests': {
+    access: 'session',
+    upstream: '/retention/requests',
+    body: RETENTION_DISCLOSURE,
+    upstreamBody: { request: RETENTION_REQUEST },
+  },
+  'retention/requests/[requestId]/approve': {
+    access: 'session',
+    upstream: `/retention/requests/${ID}/approve`,
+    body: { contentDigest: 'c'.repeat(64) },
+    upstreamBody: {
+      request: { ...RETENTION_REQUEST, status: 'APPROVED', decidedByAccountId: ID, closedAt: NOW },
+    },
+  },
+  'retention/requests/[requestId]/reject': {
+    access: 'session',
+    upstream: `/retention/requests/${ID}/reject`,
+    body: { contentDigest: 'c'.repeat(64), reason: 'WRONG_TARGET' },
+    upstreamBody: {
+      request: {
+        ...RETENTION_REQUEST,
+        status: 'REJECTED',
+        decidedByAccountId: ID,
+        closedAt: NOW,
+        decisionReason: 'WRONG_TARGET',
+      },
+    },
+  },
+  'retention/requests/[requestId]/cancel': {
+    access: 'session',
+    upstream: `/retention/requests/${ID}/cancel`,
+    upstreamBody: { request: { ...RETENTION_REQUEST, status: 'CANCELLED', closedAt: NOW } },
+  },
+  'retention/requests/[requestId]/open': {
+    access: 'session',
+    upstream: `/retention/requests/${ID}/open`,
+    upstreamBody: {
+      requestId: ID,
+      openedAt: NOW,
+      openedByAccountId: ID,
+      includeExport: false,
+      identities: [{ retainedIdentityId: ID, email: 'withdrawn@example.test' }],
+      vaultObjects: [],
+      unavailable: [],
+    },
+  },
+  'users/lookup': {
+    access: 'session',
+    upstream: '/users/lookup',
+    body: { email: 'member-one@example.test', purpose: 'SUPPORT_HANDLING' },
+    upstreamBody: member,
+  },
+  'users/code-mail-lookup': {
+    access: 'session',
+    upstream: '/users/code-mail-lookup',
+    body: { email: 'member-one@example.test', purpose: 'SUPPORT_HANDLING' },
+    upstreamBody: codeMail,
+  },
+  'users/[userId]/sessions/end': {
+    access: 'session',
+    upstream: `/users/${ID}/sessions/end`,
+    body: { reason: 'MEMBER_REQUEST' },
+    upstreamBody: { endedSessionCount: 2 },
+  },
+  'users/[userId]/academic-grants': {
+    access: 'session',
+    upstream: `/users/${ID}/academic-grants`,
+    body: { kind: 'COLLEGE', reason: 'MEMBER_REQUEST' },
+    upstreamBody: { kind: 'COLLEGE' },
+  },
+  'users/[userId]/nickname/enforce': {
+    access: 'session',
+    upstream: `/users/${ID}/nickname/enforce`,
+    body: {
+      expectedNickname: '푸른고래',
+      reason: 'REPORT_REVIEW',
+      category: 'HATE_OR_DISCRIMINATION',
+    },
+    upstreamBody: nicknameEnforced,
+  },
+  'users/[userId]/sanctions': {
+    access: 'session',
+    upstream: `/users/${ID}/sanctions?purpose=REPORT_REVIEW`,
+    upstreamMethod: 'GET',
+    query: { purpose: 'REPORT_REVIEW' },
+    upstreamBody: memberMeasures,
+  },
+  'users/[userId]/restricted-withdrawal': {
+    access: 'session',
+    upstream: `/users/${ID}/restricted-withdrawal`,
+    body: { email: 'member-one@example.test', reason: '메일로 받은 탈퇴 요청' },
+    upstreamBody: { requestedAt: NOW, skipped: null },
+  },
+  'reports/[reportId]/review-start': {
+    access: 'session',
+    upstream: `/reports/${ID}/review-start`,
+    upstreamBody: {
+      ...REPORT_RESOLVED,
+      status: 'IN_REVIEW',
+      closedAt: null,
+      resolution: null,
+    },
+  },
+  'reports/[reportId]/decision': {
+    access: 'session',
+    upstream: `/reports/${ID}/decision`,
+    body: { resolution: 'NO_ACTION' },
+    upstreamBody: REPORT_RESOLVED,
+  },
+  appeals: {
+    access: 'session',
+    upstream: '/appeals',
+    body: {
+      userId: ID,
+      measure: { record: 'SANCTION', id: ID },
+      email: 'member-one@example.test',
+      subject: '정지에 이의가 있습니다',
+      body: '메일에 적은 내용',
+    },
+    upstreamBody: { ticketId: ID },
+  },
+  'appeals/[ticketId]/decision': {
+    access: 'session',
+    upstream: `/appeals/${ID}/decision`,
+    body: { decision: 'UPHELD', message: '다시 확인했습니다.', expectedStatusChangedAt: NOW },
+    upstreamBody: appealUpheld,
+  },
+  sanctions: {
+    access: 'session',
+    upstream: '/sanctions',
+    body: {
+      userId: ID,
+      basis: '운영자가 확인한 광고 글',
+      lastMeasureId: null,
+      measure: WARNING_STEP,
+    },
+    upstreamBody: warned,
+  },
+  'sanctions/[sanctionId]/revoke': {
+    access: 'session',
+    upstream: `/sanctions/${ID}/revoke`,
+    body: { reason: '잘못 본 글' },
+    upstreamBody: warned,
+  },
+  'sanctions/[sanctionId]/replace': {
+    access: 'session',
+    upstream: `/sanctions/${ID}/replace`,
+    body: { reason: '정도를 낮춤', measure: WARNING_STEP },
+    upstreamBody: warned,
+  },
+  'content-measures/[measureId]/restore': {
+    access: 'session',
+    upstream: `/content-measures/${ID}/restore`,
+    body: { reason: '문제없는 글' },
+    upstreamBody: warned,
+  },
+  'moderation/terms': {
+    access: 'session',
+    upstream: '/moderation/terms',
+    body: {
+      term: '예시금칙어',
+      category: 'BLOCKED_TEXT',
+      matchMode: 'INCLUDES',
+      surface: 'ALL',
+      reason: 'REVIEW_FINDING',
+    },
+    upstreamBody: termSaved,
+  },
+  'moderation/terms/[termId]': {
+    access: 'session',
+    upstream: `/moderation/terms/${ID}`,
+    upstreamMethod: 'PUT',
+    body: {
+      category: 'BLOCKED_TEXT',
+      matchMode: 'INCLUDES',
+      surface: 'ALL',
+      isActive: false,
+      expectedUpdatedAt: NOW,
+      reason: 'FALSE_POSITIVE',
+    },
+    upstreamBody: termSaved,
+  },
+  'moderation/nickname-reviews/recheck': {
+    access: 'session',
+    upstream: '/moderation/nickname-reviews/recheck',
+    upstreamBody: recheckAnswer,
+  },
+  'moderation/nickname-reviews/[itemId]/dismiss': {
+    access: 'session',
+    upstream: `/moderation/nickname-reviews/${ID}/dismiss`,
+    body: { expectedNickname: '예시닉네임' },
+    upstreamBody: reviewDismissed,
   },
 };
 
@@ -520,7 +828,11 @@ describe('BFF route table', () => {
       fetchMock.mockResolvedValueOnce(upstreamAnswer(spec.upstreamBody));
       const { POST } = await load(route);
       const response = await POST(
-        request(route, { ...SAME_ORIGIN, cookie: `dormduri_bo_session=session-token` }, spec.body),
+        request(
+          route,
+          { ...SAME_ORIGIN, cookie: `dormduri_bo_session=session-token` },
+          spec.query ?? spec.body,
+        ),
         contextFor(route),
       );
 
@@ -560,7 +872,11 @@ describe('BFF route table', () => {
       );
       const { POST } = await load(route);
       const response = await POST(
-        request(route, { ...SAME_ORIGIN, cookie: `dormduri_bo_session=session-token` }, spec.body),
+        request(
+          route,
+          { ...SAME_ORIGIN, cookie: `dormduri_bo_session=session-token` },
+          spec.query ?? spec.body,
+        ),
         contextFor(route),
       );
       expect(response.status).toBe(502);

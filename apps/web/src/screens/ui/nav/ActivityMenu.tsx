@@ -10,7 +10,7 @@ export type MenuPage = Extract<
 
 // The pages the menu opens today. A page joins in the change that adds it, as the member's hub does with its rows
 // (openMeRows), so no entry opens a page that is not there; a group without a page is not drawn.
-const openPages: readonly MenuPage[] = ['notifications', 'notices', 'support'];
+const openPages: readonly MenuPage[] = ['notifications', 'notices', 'support', 'records', 'blocks'];
 
 const groups = [
   { heading: activityCopy.heading, pages: ['notifications', 'notices', 'support'] },

@@ -5,7 +5,7 @@ import {
   DEFAULT_DATABASE_POOL_MAX,
   DEFAULT_RETENTION_WORKER_DATABASE_POOL_MAX,
   RUNTIME_LISTEN_CONNECTIONS,
-} from '../../../src/platform/database/database.config.js';
+} from '#platform/database/database.config.js';
 import {
   COLUMN_CLASSES,
   DATABASE_VIEWS,
@@ -18,7 +18,7 @@ import {
   readRoleGrantMatrix,
   ROLE_GRANT_FILES,
   type RoleGrantMatrixRow,
-} from '../../support/database/role-grant-inputs.js';
+} from '#api-test/support/database/role-grant-inputs.js';
 
 // Prisma migrate가 만드는 기록 table의 열(schema.prisma model이 아니다).
 const PRISMA_MIGRATIONS_COLUMNS = [
@@ -86,12 +86,12 @@ const ADMIN_RETENTION_DELETE_TABLES = [
   'AdminPasswordReset',
 ];
 const USER_API_ROLES = ['app_runtime', 'retention_worker', 'retention_disclosure'] as const;
-// Backoffice-owned content tables (notices, FAQs) where backoffice_runtime may delete rows. The notice and FAQ
-// features add theirs; every other table outside the admin tables is deleted by retention_worker only.
-const BACKOFFICE_CONTENT_TABLES: readonly string[] = ['GlobalNotice'];
+// Backoffice-owned content tables where backoffice_runtime may delete rows: notices, and where an FAQ article is shown.
+// The article itself stays; every other table outside the admin tables is deleted by retention_worker only.
+const BACKOFFICE_CONTENT_TABLES: readonly string[] = ['GlobalNotice', 'SupportFaqPlacement'];
 // Hashes of a member's request IP and browser; an operator sees neither (operator-access.md OA-R12).
-// "LegalAcceptanceRecord" names the IP hash `ipHash`.
-const REQUEST_HASH_COLUMNS = ['requestIpHash', 'ipHash', 'userAgentHash'];
+// "LegalAcceptanceRecord" names the IP hash `ipHash`, and the code request tables `requestIpKey`.
+const REQUEST_HASH_COLUMNS = ['requestIpHash', 'ipHash', 'requestIpKey', 'userAgentHash'];
 
 /**
  * Grants the backoffice roles must never get outside the admin tables (decision D-BOF4, operator-access.md
@@ -461,6 +461,24 @@ describe('DB role grant table', () => {
     ]);
   });
 
+  it('사용자 API는 보존 요청을 더하기만 하고, 재가입 제한은 대조에 필요한 열만 읽는다', () => {
+    // The sweep handles the requests, and the withdrawal writes a block with the worker credential. Why an email is
+    // blocked and whose it was stay closed to the role that answers public requests.
+    expect(rowsFor('SafetyRetentionRequest', 'app_runtime').map(describeRow)).toEqual([
+      'SafetyRetentionRequest,app_runtime,INSERT,',
+    ]);
+    expect(rowsFor('RegistrationBlock', 'app_runtime').map(describeRow)).toEqual([
+      'RegistrationBlock,app_runtime,SELECT,id emailHash blockedUntil',
+    ]);
+  });
+
+  it('사용자 API는 금칙어 사전을 읽기만 하고 닉네임 검토 목록에는 닿지 않는다', () => {
+    expect(rowsFor('ModerationTerm', 'app_runtime').map(describeRow)).toEqual([
+      'ModerationTerm,app_runtime,SELECT,',
+    ]);
+    expect(rowsFor('NicknameReviewItem', 'app_runtime')).toEqual([]);
+  });
+
   it('worker·disclosure·backoffice는 정한 범위 밖 권한을 받지 않는다', () => {
     // The worker credential reaches AuthMailOutboxEvent to end a deleted member's queued legal revision notice
     // mails in the deletion transaction and to delete verification mail rows after 90 days (data-retention.md,
@@ -492,6 +510,14 @@ describe('DB role grant table', () => {
       'UserBlock,retention_worker,DELETE,',
       'ReportCase,retention_worker,SELECT,id reporterUserId targetUserId targetThreadId targetMessageId targetMatchRequestId status closedAt createdAt',
       'ReportCase,retention_worker,DELETE,',
+      'Sanction,retention_worker,SELECT,id targetUserId kind endsAt revokedAt createdAt',
+      'Sanction,retention_worker,DELETE,',
+      'SafetyRetentionRequest,retention_worker,SELECT DELETE,',
+      'SafetyRetentionRequest,retention_worker,UPDATE,skippedAt skipReason seasonEndDate',
+      'RegistrationBlock,retention_worker,SELECT INSERT DELETE,',
+      'RegistrationBlock,retention_worker,UPDATE,reason sanctionId blockedUntil',
+      'ContentMeasure,retention_worker,SELECT,id targetUserId status createdAt',
+      'ContentMeasure,retention_worker,DELETE,',
       'SupportTicket,retention_worker,SELECT,id requesterUserId category status closedAt createdAt',
       'SupportTicket,retention_worker,DELETE,',
       'MatchRequest,retention_worker,SELECT,id requesterParticipantId receiverParticipantId createdAt',
@@ -500,6 +526,8 @@ describe('DB role grant table', () => {
       'ActiveMatch,retention_worker,DELETE,',
       'UserNotification,retention_worker,SELECT,id readAt createdAt',
       'UserNotification,retention_worker,DELETE,',
+      'NicknameReviewItem,retention_worker,SELECT,userId',
+      'NicknameReviewItem,retention_worker,DELETE,',
       'ChatRealtimeOutboxEvent,retention_worker,INSERT DELETE,',
       'ChatRealtimeOutboxEvent,retention_worker,SELECT,id eventType aggregateType aggregateId',
       'AuthMailOutboxEvent,retention_worker,SELECT,id targetUserId mailKind status completedAt expiresAt',
@@ -534,36 +562,89 @@ describe('DB role grant table', () => {
     // Backoffice roles reach the admin tables; other tables arrive per feature, each adding only the tables, columns and
     // actions its production call sites use (infra/database/README.md, new role step; decision D-BOF4). The next case
     // bounds what any feature may add. The legal feature adds the legal drafts and versions and reads no member; the
-    // operations overview and queue collector read the queue state and time columns of reports only; the notice feature
+    // operations overview and queue collector read the queue state and time columns of reports; the notice feature
     // writes notices and deletes drafts, and never reads who closed one ("NoticeDismissal"); the support feature reads
     // tickets and their messages, moves the state and time columns, and adds messages and member notifications. It reads
-    // no notification payload or read time and no mail consent, and deletes none of them. The member lookup reads only the
-    // columns its answer or its conditions name, and the row id Prisma always reads: no request IP or browser hash, no academic value and no write.
+    // no notification payload or read time and no mail consent, and deletes none of them; the FAQ feature writes articles
+    // and where they are shown, deletes no article, and counts tickets by the article they came from. The member lookup reads only the
+    // columns its answer or its conditions name, and the row id Prisma always reads: no request IP or browser hash and no academic value.
+    // The code mail lookup reads the same way: no code hash, no mail body and no request IP key. The session end of a member
+    // sets the end time of a session and appends the member's two records; it reads no token hash and no device. The
+    // academic grant writes the member's chances, and reads which seasons the member registered in and their academic year:
+    // no profile, college or birth year of a season.
+    // The report feature reads a report with the texts it names, moves its state, appends sanctions, content measures and
+    // participation holds, sets the columns they project to (member state, hidden times, a text whose appeal time ran out)
+    // and asks the user API for the retained rows. It takes a sanction or a content measure back by its closing columns
+    // only and reads what became of a withdrawal it asked for; it never deletes a record or changes what a sanction was.
     expect(
       matrix
         .filter((row) => row.role === 'backoffice_runtime' || row.role === 'backoffice_retention')
         .filter((row) => !ADMIN_TABLES.includes(row.table))
         .map(describeRow),
     ).toEqual([
-      'ReportCase,backoffice_runtime,SELECT,status riskTier receivedAt',
-      'SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt closedAt createdAt',
-      'SupportTicket,backoffice_runtime,UPDATE,status statusChangedAt closedAt lastMessageAt updatedAt',
+      'Season,backoffice_runtime,SELECT,id academicYear name seasonEndDate',
+      'ReportCase,backoffice_runtime,SELECT,id reporterUserId targetType targetId targetUserId targetParticipantId targetThreadId targetMessageId targetMatchRequestId seasonId reason riskTier status detail targetSnapshot receivedAt reviewStartedAt closedAt resolution',
+      'ReportCase,backoffice_runtime,UPDATE,status reviewStartedAt closedAt resolution updatedAt',
+      'ReportCaseEvent,backoffice_runtime,INSERT,',
+      'Sanction,backoffice_runtime,SELECT INSERT,',
+      'Sanction,backoffice_runtime,UPDATE,revokedAt revokeReason revokeAuditEventId replacedBySanctionId',
+      'SafetyRetentionRequest,backoffice_runtime,SELECT,id kind targetUserId requestedAt skippedAt skipReason seasonEndDate',
+      'SafetyRetentionRequest,backoffice_runtime,INSERT,',
+      'ParticipantVisibilityHold,backoffice_runtime,SELECT INSERT,',
+      'ParticipantVisibilityHold,backoffice_runtime,UPDATE,releasedAt',
+      'ContentMeasure,backoffice_runtime,SELECT INSERT,',
+      'ContentMeasure,backoffice_runtime,UPDATE,status closedAt restoreReason restoreAuditEventId',
+      'SupportTicket,backoffice_runtime,SELECT,id requesterUserId category subject status relatedEntityId appealCategory lastMessageAt statusChangedAt sourceFaqArticleId appealOutcome appealDecidedAt appealAuditEventId closedAt createdAt',
+      'SupportTicket,backoffice_runtime,INSERT,id requesterUserId category subject status relatedEntityId appealCategory emailReplyConsent lastMessageAt statusChangedAt createdAt updatedAt',
+      'SupportTicket,backoffice_runtime,UPDATE,status statusChangedAt appealOutcome appealDecidedAt appealAuditEventId closedAt lastMessageAt updatedAt',
       'SupportTicketMessage,backoffice_runtime,SELECT INSERT,',
+      'SupportFaqArticle,backoffice_runtime,SELECT INSERT UPDATE,',
+      'SupportFaqPlacement,backoffice_runtime,SELECT INSERT UPDATE DELETE,',
       'LegalDocumentVersion,backoffice_runtime,SELECT INSERT,',
       'LegalDocumentVersion,backoffice_runtime,UPDATE,withdrawnAt updatedAt',
       'LegalDocumentDraft,backoffice_runtime,SELECT INSERT UPDATE,',
+      'MatchRequest,backoffice_runtime,SELECT,id seasonId requesterParticipantId note noteHiddenAt',
+      'MatchRequest,backoffice_runtime,UPDATE,note noteHiddenAt',
       'GlobalNotice,backoffice_runtime,SELECT INSERT UPDATE DELETE,',
       'UserNotification,backoffice_runtime,SELECT,id recipientUserId sourceEventKey',
       'UserNotification,backoffice_runtime,INSERT,',
+      'ModerationTerm,backoffice_runtime,SELECT INSERT,',
+      'ModerationTerm,backoffice_runtime,UPDATE,matchMode surface isActive updatedAt',
+      'NicknameReviewItem,backoffice_runtime,SELECT INSERT,',
+      'NicknameReviewItem,backoffice_runtime,UPDATE,status closedAt operatorAuditEventId dismissedIdentityUpdatedAt dismissedTermIds updatedAt',
       'NotificationOutboxEvent,backoffice_runtime,SELECT,id',
       'NotificationOutboxEvent,backoffice_runtime,INSERT,',
+      'NotificationMailOutboxEvent,backoffice_runtime,SELECT,id',
+      'NotificationMailOutboxEvent,backoffice_runtime,INSERT,',
+      'AuthMailOutboxEvent,backoffice_runtime,SELECT,id verificationCodeId status attemptCount providerErrorCategory createdAt completedAt',
       'UserAccount,backoffice_runtime,SELECT,id email emailNormalized emailVerifiedAt status suspendedUntil kind deletedAt createdAt',
-      'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType createdAt',
-      'UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized',
-      'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType previousNickname nextNickname changedAt',
+      'UserAccount,backoffice_runtime,UPDATE,status suspendedUntil updatedAt',
+      'AccountChangeEvent,backoffice_runtime,SELECT,id userId type actorType operatorAuditEventId createdAt',
+      'AccountChangeEvent,backoffice_runtime,INSERT,id userId type actorType operatorAuditEventId createdAt',
+      'UserDisplayIdentity,backoffice_runtime,SELECT,userId nickname nicknameNormalized updatedAt',
+      'UserDisplayIdentity,backoffice_runtime,UPDATE,nickname nicknameNormalized nicknameChangedAt updatedAt',
+      'UserAcademicIdentityChangeAllowance,backoffice_runtime,SELECT,userId collegeChangeRemaining birthYearCorrectionRemaining',
+      'UserAcademicIdentityChangeAllowance,backoffice_runtime,INSERT,userId academicYear collegeChangeRemaining birthYearCorrectionRemaining resetReason createdAt updatedAt',
+      'UserAcademicIdentityChangeAllowance,backoffice_runtime,UPDATE,collegeChangeRemaining birthYearCorrectionRemaining resetReason updatedAt',
+      'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,SELECT,id userId source reason actorType operatorAuditEventId previousNickname previousNicknameNormalized nextNickname nextNicknameNormalized changedAt',
+      'UserDisplayIdentityNicknameChangeEvent,backoffice_runtime,INSERT,id userId source reason actorType operatorAuditEventId contentMeasureId previousNickname previousNicknameNormalized nextNickname nextNicknameNormalized seasonProfileSnapshotUpdated changedAt createdAt',
       'UserAcademicIdentityChangeEvent,backoffice_runtime,SELECT,id userId source actorType changedAt',
+      'SeasonParticipant,backoffice_runtime,SELECT,id userId seasonId hiddenByAdminAt deactivatedAt',
+      'SeasonParticipant,backoffice_runtime,UPDATE,hiddenByAdminAt hiddenReasonCode deactivatedAt updatedAt',
+      'SeasonParticipantProfile,backoffice_runtime,SELECT,participantId nicknameNormalizedSnapshot intro introHiddenAt',
+      'SeasonParticipantProfile,backoffice_runtime,UPDATE,nicknameSnapshot nicknameNormalizedSnapshot intro introHiddenAt updatedAt',
+      'SeasonParticipantProfileHistory,backoffice_runtime,SELECT,id participantId seasonId nicknameNormalizedSnapshot intro introHiddenAt retainedVaultObjectId redactedAt source',
+      'SeasonParticipantProfileHistory,backoffice_runtime,UPDATE,nicknameSnapshot nicknameNormalizedSnapshot intro introHiddenAt',
+      'SeasonMatchHistoryEntry,backoffice_runtime,SELECT,id counterpartParticipantId counterpartNicknameSnapshot',
+      'SeasonMatchHistoryEntry,backoffice_runtime,UPDATE,counterpartNicknameSnapshot updatedAt',
+      'ConversationMessage,backoffice_runtime,SELECT,id threadId senderParticipantId body bodyState bodyRetainedAt bodyDisposedAt sentAt deletedAt',
       'LoginAttempt,backoffice_runtime,SELECT,id emailNormalized failureCount lockedUntil lastFailedAt',
+      'VerificationCode,backoffice_runtime,SELECT,id subjectKey purpose issuedAt',
+      'VerificationCodeRequestLog,backoffice_runtime,SELECT,id subjectKey purpose createdAt',
+      'AuthSession,backoffice_runtime,SELECT,id userId revokedAt expiresAt',
+      'AuthSession,backoffice_runtime,UPDATE,revokedAt updatedAt',
       'AuthSecurityEvent,backoffice_runtime,SELECT,id type severity targetUserId emailHash createdAt',
+      'AuthSecurityEvent,backoffice_runtime,INSERT,id type severity targetUserId metadata createdAt',
     ]);
     expect(
       matrix
@@ -628,6 +709,15 @@ describe('DB role grant table', () => {
       ],
       [
         forbidden('AuthSecurityEvent', 'backoffice_runtime', ['SELECT'], '-secret -content'),
+        'request hash column',
+      ],
+      [
+        forbidden(
+          'VerificationCodeRequestLog',
+          'backoffice_runtime',
+          ['SELECT'],
+          'id requestIpKey',
+        ),
         'request hash column',
       ],
       [

@@ -4,21 +4,22 @@
       "name": "platform",
       "modules": {
         "platform": "platform",
-        "config": "config",
-        "health": "health",
-        "background-jobs": "background-jobs",
-        "realtime": "realtime"
+        "config": "platform/config",
+        "health": "platform/health",
+        "background-jobs": "platform/background-jobs",
+        "realtime": "platform/realtime"
       },
       "public": ["platform/**", "config/**", "background-jobs/**", "realtime/**"]
     },
     {
       "name": "compliance",
       "modules": {
-        "legal": "legal",
-        "retention": "retention",
-        "privacy": "privacy"
+        "legal": "compliance/legal",
+        "retention": "compliance/retention",
+        "privacy": "compliance/privacy"
       },
       "public": [
+        "legal/ports/**",
         "legal/queries/legal-current-version.query.ts",
         "legal/queries/legal-reconsent-pending.query.ts",
         "legal/queries/legal-revision-notice.query.ts",
@@ -26,11 +27,14 @@
         "retention/retention.module.ts",
         "retention/catalogue/**",
         "retention/disposal/**",
+        "retention/requests/**",
+        "retention/registration-blocks/**",
         "retention/archive-jobs/archive-job.types.ts",
         "retention/archive-jobs/archive-job.payload.ts",
         "retention/archive-jobs/archive-job-transition.policy.ts",
         "retention/composition/retention-target-handler.registry.ts",
         "retention/config/retention-keys.ts",
+        "retention/retained-identities/account-identifier-source.port.ts",
         "retention/retained-identities/retained-identity-hold.query.ts",
         "retention/vault/retained-vault.service.ts",
         "retention/vault/retention-case.repository.ts"
@@ -46,41 +50,44 @@
     {
       "name": "user",
       "modules": {
-        "accounts": "accounts",
-        "auth": "auth",
-        "profiles": "profiles",
-        "account-lifecycle": "account-lifecycle",
-        "members": "members",
-        "identity": "identity"
+        "accounts": "user/accounts",
+        "auth": "user/auth",
+        "profiles": "user/profiles",
+        "account-lifecycle": "user/account-lifecycle",
+        "members": "user/members",
+        "identity": "user/identity"
       },
       "public": [
         "members/**",
         "identity/**",
         "auth/auth.module.ts",
-        "auth/access/**",
-        "auth/application/auth-actor-context*",
-        "account-lifecycle/ports/account-deletion-hold-source.port.ts"
+        "auth/access/authenticated-user.guard.ts",
+        "auth/application/auth-actor-context.resolver.ts",
+        "profiles/ports/**",
+        "account-lifecycle/ports/**"
       ]
     },
     {
       "name": "engagement",
       "modules": {
-        "notifications": "notifications",
-        "notices": "notices",
-        "support": "support"
+        "notifications": "engagement/notifications",
+        "notices": "engagement/notices",
+        "support": "engagement/support"
       },
       "public": ["notifications/notifications.module.ts", "notifications/application/ports/**"]
     },
     {
       "name": "matching",
       "modules": {
-        "seasons": "seasons",
-        "season-participants": "season-participants",
-        "roommate-search": "roommate-search",
-        "matches": "matches",
-        "chat": "chat",
-        "dormitories": "dormitories",
-        "home-dashboard": "home-dashboard"
+        "seasons": "matching/seasons",
+        "season-participants": "matching/season-participants",
+        "roommate-search": "matching/roommate-search",
+        "matches": "matching/matches",
+        "chat": "matching/chat",
+        "dormitories": "matching/dormitories",
+        "home": "matching/home",
+        "public-profiles": "matching/public-profiles",
+        "bookmarks": "matching/bookmarks"
       },
       "public": [
         "chat/chat.module.ts",
@@ -91,34 +98,24 @@
         "season-participants/policies/index.ts",
         "season-participants/public-target-policy/index.ts",
         "seasons/seasons.module.ts",
-        "seasons/ports/**"
+        "seasons/ports/**",
+        "public-profiles/public-profiles.module.ts",
+        "public-profiles/ports/**",
+        "public-profiles/contracts/**",
+        "bookmarks/bookmark.module.ts",
+        "bookmarks/application/ports/**"
       ]
     },
     {
       "name": "safety",
       "modules": {
-        "social-safety": "social-safety"
+        "safety": "safety"
       },
       "public": []
     }
   ],
   "entryFiles": ["main.ts", "instrument.ts", "synthetic-account-cli.ts", "ses-preflight-cli.ts"],
-  "compositionRoots": [
-    "app.module.ts",
-    "synthetic-account-cli.module.ts",
-    "*.spec.ts",
-    "lifecycle/**",
-    "account-lifecycle/restore-replay/**",
-    "config/composition/**",
-    "config/environment/env-key.registry*.ts",
-    "config/environment/env.validation*.ts",
-    "config/manifest/**",
-    "config/secrets/index.ts",
-    "config/secrets/secret-inventory*.ts",
-    "config/secrets/secret-materializer*.ts",
-    "config/secrets/secret-name-registry*.ts",
-    "platform/runtime/bootstrap/prepare-runtime-environment*.ts"
-  ],
+  "compositionRoots": ["app/**"],
   "restrictions": [
     {
       "id": "accounts-order",
@@ -177,14 +174,12 @@
       "fromContext": "user",
       "except": ["auth/**", "members/**", "account-lifecycle/**"],
       "to": ["auth/**"],
-      "allow": ["auth/auth.module.ts", "auth/access/**", "auth/application/auth-actor-context*"],
-      "message": "auth 접근 port(auth.module·access·auth-actor-context)만 import합니다."
-    },
-    {
-      "id": "profile-internals",
-      "from": ["members/**", "account-lifecycle/**"],
-      "to": ["profiles/details/**", "profiles/targets/**", "profiles/mappers/**"],
-      "message": "profiles 밖에서는 profiles 공개 contract만 읽습니다."
+      "allow": [
+        "auth/auth.module.ts",
+        "auth/access/authenticated-user.guard.ts",
+        "auth/application/auth-actor-context.resolver.ts"
+      ],
+      "message": "auth 접근 port(auth.module·guard·actor context resolver)만 import합니다. 접근 선언은 platform/security/access에 있습니다."
     },
     {
       "id": "nickname-moderation-owner",
@@ -207,13 +202,21 @@
         "chat/**",
         "matches/**",
         "season-participants/**",
-        "lifecycle/**",
-        "config/composition/**",
+        "app/lifecycle/**",
+        "app/restore-replay/**",
+        "app/config/composition/**",
+        "app/config/retention-keys.spec.ts",
+        "app/*.ts",
         "*.ts"
       ],
       "to": ["retention/**"],
-      "allow": ["retention/catalogue/**", "retention/disposal/**"],
-      "message": "보존 archive에 넘기는 module만 보존 참여 port를 import합니다. 다른 module은 보존 contract(catalogue·disposal)만 import합니다."
+      "allow": [
+        "retention/catalogue/**",
+        "retention/disposal/**",
+        "retention/requests/**",
+        "retention/registration-blocks/**"
+      ],
+      "message": "보존 archive에 넘기는 module만 보존 참여 port를 import합니다. 다른 module은 보존 contract(catalogue·disposal·requests·registration-blocks)만 import합니다."
     },
     {
       "id": "account-deletion-hold-source-port",
@@ -222,33 +225,39 @@
         "account-lifecycle/**",
         "chat/**",
         "season-participants/**",
-        "social-safety/**",
+        "safety/**",
         "support/**",
-        "lifecycle/**",
-        "config/composition/**",
+        "app/lifecycle/**",
+        "app/restore-replay/**",
+        "app/config/composition/**",
+        "app/*.ts",
         "*.ts"
       ],
-      "to": ["account-lifecycle/**"],
-      "message": "탈퇴 hold 원천을 가진 기능(chat·season-participants·social-safety·support)만 hold 원천 port를 import합니다."
+      "to": ["account-lifecycle/**", "app/restore-replay/**"],
+      "message": "탈퇴 port를 구현하는 기능(chat·season-participants·safety·support)만 account-lifecycle의 port를 import합니다."
     },
     {
       "id": "config-assembly-through-registry",
-      "from": ["config/**", "platform/**"],
-      "except": ["config/composition/**"],
+      "from": ["config/**", "platform/**", "app/config/**", "app/bootstrap/**"],
+      "except": ["app/config/composition/**"],
       "to": ["accounts/**", "profiles/**", "auth/**"],
-      "allow": ["auth/auth.module.ts", "auth/access/**", "auth/application/auth-actor-context*"],
+      "allow": [
+        "auth/auth.module.ts",
+        "auth/access/authenticated-user.guard.ts",
+        "auth/application/auth-actor-context.resolver.ts"
+      ],
       "message": "설정 집계와 runtime 준비는 owner의 설정을 config/composition registry로만 모읍니다."
     },
     {
       "id": "retention-disclosure-path",
-      "from": ["members/**", "account-lifecycle/**"],
+      "from": ["members/**", "account-lifecycle/**", "app/restore-replay/**"],
       "to": ["retention/**/*disclosure*", "retention/**/*disclosure*/**"],
       "absent": true,
       "message": "보존 payload disclosure는 retention과 원천 owner만 import합니다."
     },
     {
       "id": "retention-disclosure-name",
-      "from": ["members/**", "account-lifecycle/**"],
+      "from": ["members/**", "account-lifecycle/**", "app/restore-replay/**"],
       "to": ["retention/**"],
       "names": ["disclose*"],
       "absent": true,
@@ -270,5 +279,5 @@
       "message": "비밀번호 hash 함수는 auth 밖으로 다시 내보내지 않습니다."
     }
   ],
-  "specifierRule": false
+  "specifierRule": true
 }

@@ -1,5 +1,5 @@
 import { registerAs } from '@nestjs/config';
-import { readBooleanEnv, readStringEnv } from '../../config/environment/env.helpers.js';
+import { readBooleanEnv, readStringEnv } from '../config/environment/env.helpers.js';
 import { DEFAULT_NODE_ENV } from '../runtime/app.config.js';
 
 export const DEFAULT_LOG_LEVEL = 'info';

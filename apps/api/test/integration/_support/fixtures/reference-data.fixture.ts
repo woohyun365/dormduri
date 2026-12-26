@@ -1,5 +1,5 @@
-import type { PrismaService } from '../../../../src/platform/database/prisma.service.js';
-import { formatKstDate, subtractDays } from '../../../../src/platform/time/kst-date.js';
+import type { PrismaService } from '#platform/database/prisma.service.js';
+import { formatKstDate, subtractDays } from '#platform/time/kst-date.js';
 
 export async function seedBaseSeasonFixtures(prisma: PrismaService) {
   const databaseNow = await prisma.getDatabaseNow();

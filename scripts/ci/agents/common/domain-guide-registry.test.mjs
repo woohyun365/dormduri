@@ -22,7 +22,7 @@ const legalEvidence = [
   { path: 'docs/policies/legal-basis.md' },
   { path: 'apps/web/src/screens/legal/LegalDocumentScreen.tsx' },
   { path: 'apps/web/src/app/api/legal/documents/active-bundle/route.ts' },
-  { path: 'apps/api/src/legal/legal.controller.ts' },
+  { path: 'apps/api/src/compliance/legal/legal.controller.ts' },
   { path: 'packages/shared/src/backoffice/legal/contract.ts' },
   { path: 'apps/web/src/screens/legal/LegalDocumentScreen.test.tsx' },
 ];
@@ -80,7 +80,7 @@ test('fails closed on equal primary-owner evidence instead of selecting arbitrar
     envelope,
     repositoryEvidence: [
       { path: 'apps/web/src/auth/index.ts', kind: 'changed-file' },
-      { path: 'apps/api/src/auth/auth.module.ts', kind: 'changed-file' },
+      { path: 'apps/api/src/user/auth/auth.module.ts', kind: 'changed-file' },
     ],
   });
 
@@ -104,7 +104,7 @@ test('bounds cross-cutting selection and retains freshness and conflict metadata
     request: 'Auth provider 배포 계획을 작성해줘.',
     requiredEvidence: ['external-owner'],
     domainCandidates: [
-      { domain: 'backend', confidence: 'high', evidence: ['apps/api/src/auth'] },
+      { domain: 'backend', confidence: 'high', evidence: ['apps/api/src/user/auth'] },
       { domain: 'auth', confidence: 'high', evidence: ['request term: Auth'] },
       { domain: 'provider', confidence: 'medium', evidence: ['request term: provider'] },
     ],

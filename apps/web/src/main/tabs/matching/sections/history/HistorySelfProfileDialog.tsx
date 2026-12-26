@@ -35,7 +35,7 @@ export function HistorySelfProfileDialog({
           <DialogNotice
             icon={<UserRound className="h-6 w-6" aria-hidden />}
             title="해당 시즌 프로필을 불러오지 못했어요"
-            description="잠시 후 다시 시도해주세요."
+            description="잠시 후 다시 시도해 주세요."
             action={<RetryButton onRetry={onRetry} />}
           />
         ) : null}

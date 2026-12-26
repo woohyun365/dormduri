@@ -57,16 +57,16 @@ test.describe.serial('Legal publication from the backoffice to the user Web', ()
     const code = process.env.BACKOFFICE_E2E_BOOTSTRAP_CODE;
     expect(code, 'the global setup issues the bootstrap code').toBeTruthy();
     await page.goto('/register');
-    await page.getByLabel('등록 code', { exact: true }).fill(code!);
+    await page.getByLabel('등록 코드', { exact: true }).fill(code!);
     await page.getByRole('button', { name: '다음' }).click();
     await page.getByLabel('비밀번호', { exact: true }).fill(OWNER_PASSWORD);
     await page.getByLabel('비밀번호 확인', { exact: true }).fill(OWNER_PASSWORD);
     await page.getByRole('button', { name: 'passkey 만들고 등록' }).click();
-    await expect(page.getByRole('list', { name: '복구 code' }).getByRole('listitem')).toHaveCount(
+    await expect(page.getByRole('list', { name: '복구 코드' }).getByRole('listitem')).toHaveCount(
       10,
     );
     const secret = (await page.getByTestId('totp-secret').textContent())!.trim();
-    await page.getByLabel('인증 앱의 6자리 code', { exact: true }).fill(totpCode(secret));
+    await page.getByLabel('인증 앱의 6자리 코드', { exact: true }).fill(totpCode(secret));
     await page.getByRole('button', { name: 'TOTP 확인' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'TOTP를 확인했습니다.' }),
@@ -129,10 +129,7 @@ test.describe.serial('Legal publication from the backoffice to the user Web', ()
     const user = await browser.newContext({ baseURL: USER_WEB_URL });
     const reader = await user.newPage();
     await reader.goto('/privacy');
-    const versions = reader.getByRole('region', { name: legalScreenCopy.versionsTitle });
-    const scheduled = versions.getByRole('link', {
-      name: new RegExp(`^${labels.scheduled} .+부터 ${legalScreenCopy.viewVersionLabel}$`, 'u'),
-    });
+    const scheduled = reader.getByRole('link', { name: legalScreenCopy.scheduledLinkLabel });
     await expect(scheduled).toHaveAttribute('href', /^\/privacy\?version=\d{4}-\d{2}-\d{2}$/u);
     await reader.goto((await scheduled.getAttribute('href'))!);
     await expect(

@@ -1,7 +1,7 @@
 import type { FocusRequest } from './focusRequest';
 
-// The email code step signup, password reset and the account's password change share: ask for a code, wait out the
-// resend limit, enter it.
+// The email code step signup, password reset, the email finding, the recovery address and the account's password change
+// share: ask for a code, wait out the resend limit, enter it.
 
 /**
  * The seconds before another code can be asked for, the production cooldown of the API (apps/api auth.config). When

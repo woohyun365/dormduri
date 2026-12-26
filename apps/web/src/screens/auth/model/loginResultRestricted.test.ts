@@ -15,31 +15,21 @@ const restricted = (restriction: unknown) =>
     email,
   );
 
-// A suspended or banned account answers the right password with its restriction (AU-R40); the screen says how
-// long it lasts. A wrong password never gets here: the service answers it like any account.
+// A suspended or banned account answers the right password with its restriction (AU-R40) when the API makes no restricted
+// session. The screen says that it is restricted; until when is the restriction's page (screens/safety
+// model/restriction.ts). A wrong password never gets here: the service answers it like any account.
 describe('restricted login result', () => {
   it.each([
     [
-      'a suspension until a time, in Korean time with its year',
+      'a suspension until a time',
       { status: 'SUSPENDED', suspendedUntil: '2027-01-15T06:00:00.000Z' },
-      loginCopy.restrictedUntil('2027년 1월 15일 오후 3:00'),
     ],
-    [
-      'a suspension that ends after midnight in Korea on the next Korean day',
-      { status: 'SUSPENDED', suspendedUntil: '2027-01-14T15:30:00Z' },
-      loginCopy.restrictedUntil('2027년 1월 15일 오전 12:30'),
-    ],
-    [
-      'a suspension without an end',
-      { status: 'SUSPENDED', suspendedUntil: null },
-      loginCopy.restrictedOpenEnded,
-    ],
-    ['a ban', { status: 'BANNED' }, loginCopy.restrictedBanned],
-  ])('tells %s', (_name, restriction, period) => {
+    ['a suspension without an end', { status: 'SUSPENDED', suspendedUntil: null }],
+    ['a ban', { status: 'BANNED' }],
+  ])('tells %s as a restricted account', (_name, restriction) => {
     expect(restricted(restriction)).toEqual({
       status: 'restricted',
       message: loginCopy.restricted,
-      period,
     });
   });
 

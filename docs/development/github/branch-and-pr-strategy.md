@@ -140,7 +140,15 @@ branch에서 bounded branch를 생성합니다.
 
 - dependent unit은 선행 PR이 `dev`에 병합된 뒤 fresh `dev`에서 시작하는 것이 기본입니다.
 - stacked PR은 독립 review가 가능하고 base 관계가 명확할 때만 예외적으로 사용합니다.
-- stacked PR을 `dev`로 전환하기 전에는 선행 merge 결과에 rebase하고 fresh CI를 다시 요구합니다.
+- stacked PR을 `dev`로 전환하기 전에는 선행 merge 결과에 맞추고 fresh CI를 다시 요구합니다. 선행 PR은 squash로 들어가 그 commit이
+  `dev` ancestry에 없으므로, 보통의 merge·rebase는 이미 들어간 변경에서 충돌할 수 있습니다. 그때는
+  `git merge-tree --write-tree --merge-base=<리뷰 base> <dev> <head>`로 tree를 만들고(리뷰 base는 이 branch가 갈라진 선행 PR의
+  commit) `git commit-tree <tree> -p <head> -p <dev> -m <제목>`으로 만든 merge commit으로 branch를 fast-forward합니다. PR
+  자신의 diff가 리뷰한 diff와 같은지 파일마다 대조합니다. `merge-tree`가 exit 1이면 자기 변경이 `dev`와 겹친 것이므로 충돌 표시가 든
+  그 tree를 쓰지 않고, 겹친 곳을 푼 판을 다시 리뷰받습니다.
+- 새 importer를 더한 branch가 `dev`의 의존성 갱신을 받으면 `pnpm-lock.yaml`이 충돌 없이 합쳐지고도 frozen install이
+  `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`로 실패할 수 있습니다. `git checkout origin/dev -- pnpm-lock.yaml`로 `dev`의 lockfile을
+  두고 `pnpm install --lockfile-only`로 자기 importer만 더합니다. `--fix-lockfile`은 관계없는 줄까지 바꾸므로 쓰지 않습니다.
 - 같은 lockfile, migration, workflow, generated file을 여러 sibling branch가 동시에 소유하지 않습니다.
 
 따라서 stacked PR은 기본 전략이 아니며, 긴 plan을 하나의 long-lived branch에서 수행하는 것도 기본 전략이 아닙니다.
@@ -279,7 +287,12 @@ NODE
    ([QA PASS 뒤 처분](../agent-workflows/qa.md#pass-뒤-처분)). 리뷰 증거 공백에 받는 곳 `post-run` 행이 있으면 그 background
    결과(통과)를 merge 전에 PR Review evidence 칸에 적습니다. Run plan으로 리뷰한 PR에서 run plan이 고르지 않은 대상 test가 그 sha의
    CI에서 실패하면 놓친 회귀로 PR Review evidence와 작업 노트에 한 줄로 적습니다. 새 강제 수단은 두지 않고 이 확인으로 대신합니다.
-8. merge 후 local `dev`를 fast-forward하고 [local branch disposition](#local-branch-cleanup)을 기록합니다.
+   Merge 확인을 사람에게 물을 때는 "dev를 다시 받아도 PR 자신의 diff가 리뷰 판과 같고 CI가 통과하면 다시 묻지 않고 merge"를
+   선택지로 둡니다. 자동 merge되는 Renovate PR이 먼저 들어오면 확인받은 head가 dev보다 뒤처지기 때문입니다. PR 자신의 diff는 전체
+   diff의 sha 하나가 아니라 파일마다 견줍니다. 리뷰한 diff에 있던 파일이 빠졌으면 `dev`의 그 파일이 리뷰한 판과 바이트까지 같을
+   때만(같은 고침이 먼저 들어온 경우) 같은 것으로 봅니다.
+8. merge 후 local `dev`를 fast-forward하고 [local branch disposition](#local-branch-cleanup)을 기록합니다. 리뷰 증거 공백에서 받는 곳
+   `post-merge` 행의 확인은 merge한 writer가 합니다([QA Verification strategy](../agent-workflows/qa.md#verification-strategy)).
    다음 dependent work는 그 상태에서 새 branch를 만듭니다.
 
 `dev -> main` 승격은 feature PR과 별도의 integration 경계입니다. External provider 설정은 default branch 반영이 필요할 수
@@ -369,7 +382,7 @@ host 권한을 강제하지 않으며, 새 CLI·hook·상태 파일 설치를 �
 정리는 다음 순서입니다.
 
 1. 지울 ref 이름과 OID를 구현 PR tip·확정 기록으로 고정하고, 삭제 직전 `git rev-parse --verify refs/heads/explore/<surface>`와
-   `git rev-parse --verify refs/tags/<tag>`가 그 OID인지 확인합니다. 다르면 지우지 않고 `retained-with-reason`으로 남깁니다.
+   `git rev-parse --verify 'refs/tags/<tag>^{commit}'`가 그 OID인지 확인합니다. 다르면 지우지 않고 `retained-with-reason`으로 남깁니다.
 2. 그 branch를 쓰는 worktree는 정리 요청이 worktree 제거를 포함할 때만 `git worktree remove <경로>`로 제거합니다(강제 option
    없음). 포함하지 않거나 제거가 실패하면 그 branch를 지우지 않고(Git도 worktree가 쓰는 branch의 삭제를 거부)
    `retained-with-reason`으로 남깁니다.

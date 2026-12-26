@@ -1,5 +1,6 @@
 import type {
   SupportAppealCategory,
+  SupportAppealOutcome,
   SupportMessageSenderType,
   SupportTicketCategory,
   SupportTicketStatus,
@@ -39,18 +40,31 @@ export type InquiryMessage = {
 /** What an appeal is about: a measure on the member, or the result of a report they made (REPORT_RESULT). */
 export type AppealAbout = 'measure' | 'report';
 
+/** The report or the measure an appeal is about, as a link to its page. */
+export type AppealedRecord = {
+  readonly title: string;
+  readonly path: string;
+};
+
+/** That record, or how long it is read beside the inquiry; null when it cannot be read, and for any other inquiry. */
+export type AppealedRead = AppealedRecord | 'loading' | null;
+
 export type InquiryDetail = {
   readonly id: string;
   readonly category: SupportTicketCategory;
   readonly appealCategory: SupportAppealCategory | null;
   readonly subject: string;
   readonly status: SupportTicketStatus;
+  /** The day and time it was written. */
   readonly createdAt: string;
   /** Whether an answer is also mailed to the member; they can turn it off and not on again. */
   readonly emailReplyConsent: boolean;
+  /** The oldest first; the first one is the inquiry itself (support-communication.md SC-R8). */
   readonly messages: readonly InquiryMessage[];
   /** The kind of record an appeal names; null when it names none. */
   readonly appealOf: AppealAbout | null;
+  /** What the operators decided on the appeal; only a decided one has it. */
+  readonly decision?: SupportAppealOutcome;
 };
 
 export type StatusTone = 'neutral' | 'caution' | 'positive';

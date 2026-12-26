@@ -22,7 +22,15 @@ describe('notificationSourceEventKeys', () => {
         status: 'RESOLVED',
         changedAt: new Date('2026-12-23T01:00:00.000Z'),
       }),
+      notificationSourceEventKeys.supportAppealDecided('ticket-1'),
       notificationSourceEventKeys.reportReceived('ticket-1'),
+      notificationSourceEventKeys.reportResolved('ticket-1'),
+      notificationSourceEventKeys.enforcementApplied('sanction.ticket-1'),
+      notificationSourceEventKeys.enforcementApplied('content-measure.ticket-1'),
+      notificationSourceEventKeys.enforcementApplied('content-measure.measure-1'),
+      notificationSourceEventKeys.enforcementLifted('content-measure.measure-1'),
+      notificationSourceEventKeys.nicknameEnforced('content-measure.measure-1'),
+      notificationSourceEventKeys.nicknameRestored('content-measure.measure-1'),
       notificationSourceEventKeys.chatThreadCreated('ticket-1'),
     ];
 

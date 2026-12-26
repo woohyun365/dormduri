@@ -2,6 +2,39 @@
   "name": "api",
   "version": "0.0.1",
   "type": "module",
+  "imports": {
+    "#platform/*.js": {
+      "dormduri-source": "./src/platform/*.ts",
+      "default": "./dist/platform/*.js"
+    },
+    "#compliance/*.js": {
+      "dormduri-source": "./src/compliance/*.ts",
+      "default": "./dist/compliance/*.js"
+    },
+    "#moderation/*.js": {
+      "dormduri-source": "./src/moderation/*.ts",
+      "default": "./dist/moderation/*.js"
+    },
+    "#user/*.js": {
+      "dormduri-source": "./src/user/*.ts",
+      "default": "./dist/user/*.js"
+    },
+    "#engagement/*.js": {
+      "dormduri-source": "./src/engagement/*.ts",
+      "default": "./dist/engagement/*.js"
+    },
+    "#matching/*.js": {
+      "dormduri-source": "./src/matching/*.ts",
+      "default": "./dist/matching/*.js"
+    },
+    "#safety/*.js": {
+      "dormduri-source": "./src/safety/*.ts",
+      "default": "./dist/safety/*.js"
+    },
+    "#api-test/*.js": {
+      "dormduri-source": "./test/*.ts"
+    }
+  },
   "description": "",
   "author": "",
   "private": true,
@@ -11,12 +44,12 @@
   },
   "scripts": {
     "build": "pnpm run ci:prepare && pnpm run ci:build",
-    "dev": "export NODE_ENV=development && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access --filter @repo/notifications-data-access --filter @repo/support-data-access build && nest start --watch",
+    "dev": "export NODE_ENV=development && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access --filter @repo/notifications-data-access --filter @repo/support-data-access --filter @repo/moderation-data-access --filter @repo/account-data-access build && nest start --watch",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "prisma:generate": "rm -rf src/generated/prisma && pnpm --filter @repo/database prisma:generate && pnpm --filter @repo/database build",
-    "start": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter @repo/notifications-contract --filter @repo/account-contract --filter @repo/shared build && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access --filter @repo/notifications-data-access --filter @repo/support-data-access build && nest start",
-    "start:dev": "export NODE_ENV=development && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access --filter @repo/notifications-data-access --filter @repo/support-data-access build && nest start --watch",
-    "start:debug": "export NODE_ENV=development && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access --filter @repo/notifications-data-access --filter @repo/support-data-access build && nest start --debug --watch",
+    "start": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter @repo/safety-contract --filter @repo/safety-util --filter @repo/moderation-util --filter @repo/notifications-contract --filter @repo/account-contract --filter @repo/shared build && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access --filter @repo/notifications-data-access --filter @repo/support-data-access --filter @repo/moderation-data-access --filter @repo/account-data-access build && nest start",
+    "start:dev": "export NODE_ENV=development && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access --filter @repo/notifications-data-access --filter @repo/support-data-access --filter @repo/moderation-data-access --filter @repo/account-data-access build && nest start --watch",
+    "start:debug": "export NODE_ENV=development && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access --filter @repo/notifications-data-access --filter @repo/support-data-access --filter @repo/moderation-data-access --filter @repo/account-data-access build && nest start --debug --watch",
     "start:prod": "node --import ./dist/instrument.js dist/main.js",
     "synthetic-account": "node dist/synthetic-account-cli.js",
     "ses:preflight": "node dist/ses-preflight-cli.js",
@@ -28,14 +61,15 @@
     "test:integration": "pnpm run ci:prepare && pnpm run ci:test:integration",
     "test:integration:durations": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/setup/integration-shard-durations.cli.ts",
     "context:baseline": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/architecture/contexts/context-graph-baseline.cli.ts",
+    "context:specifiers": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/architecture/contexts/context-specifiers.cli.ts",
     "test:watch": "pnpm run ci:prepare && pnpm run ci:test:watch",
     "test:cov": "pnpm run ci:prepare && pnpm run ci:test:coverage",
     "test:debug": "pnpm run ci:prepare && pnpm run ci:test:debug",
     "test:e2e": "pnpm run ci:prepare && pnpm run ci:test:e2e",
-    "prisma:seed:run": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter @repo/account-contract --filter @repo/shared build && node prisma/seed.js",
-    "prisma:seed:reference": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter @repo/account-contract --filter @repo/shared build && node prisma/seeds/reference/run.js",
+    "prisma:seed:run": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter @repo/safety-contract --filter @repo/safety-util --filter @repo/account-contract --filter @repo/shared build && node prisma/seed.js",
+    "prisma:seed:reference": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter @repo/safety-contract --filter @repo/safety-util --filter @repo/account-contract --filter @repo/shared build && node prisma/seeds/reference/run.js",
     "prisma:seed:reference:dormitories": "node prisma/seeds/reference/dormitories/run.js",
-    "prisma:seed:reference:colleges": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter @repo/account-contract --filter @repo/shared build && node prisma/seeds/reference/colleges/run.js",
+    "prisma:seed:reference:colleges": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter @repo/safety-contract --filter @repo/safety-util --filter @repo/account-contract --filter @repo/shared build && node prisma/seeds/reference/colleges/run.js",
     "prisma:seed:reference:moderation": "node prisma/seeds/reference/moderation/run.js",
     "stress:fixture:plan": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/stress/fixtures/stress-fixture.plan.ts",
     "stress:fixture:seed": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/stress/fixtures/seed-stress-fixture.ts",
@@ -66,7 +100,7 @@
     "stress:docker:auth-password-capacity": "node test/stress/docker/run-auth-password-capacity.mjs",
     "stress:local:preflight": "node test/stress/docker/local-rehearsal-capacity.mjs",
     "stress:local:auth-password": "node test/stress/docker/run-local-auth-password-rehearsal.mjs",
-    "secrets:inventory": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/secrets/secret-inventory.cli.ts",
+    "secrets:inventory": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/app/config/secrets/secret-inventory.cli.ts",
     "auth:ses:smoke": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs test/operations/release/auth/auth-ses-sandbox-smoke.ts",
     "db:bootstrap-roles": "../../infra/database/bootstrap-roles.sh",
     "db:deploy:migrate": "../../infra/database/migrate-deploy.sh",
@@ -74,7 +108,7 @@
     "db:deploy:smoke": "../../infra/database/smoke-role-grants.sh",
     "db:restore-drill:smoke": "../../infra/database/restore-drill-smoke.sh",
     "test:ci": "pnpm run ci:prepare && pnpm run ci:test",
-    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter \"@repo/safety-*\" --filter @repo/notifications-contract --filter @repo/account-contract --filter @repo/shared build && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access --filter @repo/notifications-data-access --filter @repo/support-data-access build",
+    "ci:prepare": "pnpm --filter \"@repo/legal-*\" --filter \"@repo/profile-*\" --filter @repo/safety-contract --filter @repo/safety-util --filter @repo/moderation-util --filter @repo/notifications-contract --filter @repo/account-contract --filter @repo/shared build && pnpm run prisma:generate && pnpm --filter @repo/retention-data-access --filter @repo/notifications-data-access --filter @repo/support-data-access --filter @repo/moderation-data-access --filter @repo/account-data-access build",
     "ci:build": "nest build",
     "ci:lint": "eslint",
     "ci:typecheck": "pnpm run ci:typecheck:product && pnpm run ci:typecheck:test",
@@ -90,8 +124,8 @@
     "ci:test:watch": "vitest --config ./vitest.config.unit.ts --maxWorkers=50%",
     "ci:test:coverage": "vitest run --config ./vitest.config.unit.ts --coverage --maxWorkers=50%",
     "ci:test:debug": "vitest run --inspectBrk --config ./vitest.config.unit.ts --maxWorkers=1",
-    "env:manifest:generate": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/manifest/deployment-env-manifest.cli.ts",
-    "env:manifest:check": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/config/manifest/deployment-env-manifest.cli.ts --check",
+    "env:manifest:generate": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/app/config/manifest/deployment-env-manifest.cli.ts",
+    "env:manifest:check": "node --no-deprecation --import ./test/support/ts-esm-loader.mjs src/app/config/manifest/deployment-env-manifest.cli.ts --check",
     "ci:schema-diff": "pnpm --dir ../../packages/database exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "ci:compose": "API_IMAGE_TAG=\"${API_IMAGE_TAG:-ci}\" API_RUNTIME_ENV_FILE=\"${API_RUNTIME_ENV_FILE:-../rehearsal/fixtures/empty.runtime-env}\" pnpm --dir ../.. infra:compose -- api-base config >\"${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dormduri-api-compose.yml\""
   },
@@ -110,11 +144,14 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prometheus-io/client": "^0.16.1",
     "@repo/account-contract": "workspace:*",
+    "@repo/account-data-access": "workspace:*",
     "@repo/database": "workspace:*",
     "@repo/legal-contract": "workspace:*",
     "@repo/legal-util": "workspace:*",
     "@repo/profile-contract": "workspace:*",
     "@repo/profile-util": "workspace:*",
+    "@repo/moderation-data-access": "workspace:*",
+    "@repo/moderation-util": "workspace:*",
     "@repo/notifications-contract": "workspace:*",
     "@repo/notifications-data-access": "workspace:*",
     "@repo/retention-data-access": "workspace:*",

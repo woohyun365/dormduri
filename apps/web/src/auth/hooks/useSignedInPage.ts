@@ -3,7 +3,12 @@
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { loginPathFor, reconsentPathFor } from '@/screens/auth';
+import {
+  isOpenWhileRestricted,
+  loginPathFor,
+  reconsentPathFor,
+  RESTRICTED_PATH,
+} from '@/screens/auth';
 import type { useAuthSession } from './useAuthSession';
 
 type AuthSession = ReturnType<typeof useAuthSession>;
@@ -14,16 +19,27 @@ export type SignedInPageView = 'screen' | 'recovery' | 'none';
 export type SignedInRecoveryCheck = 'idle' | 'running' | 'failed-again';
 
 // The gate of a signed-in page (the arrival screen, the account pages), on the session the page checks. Not signed in:
-// the login screen that comes back to `path` afterwards. Signed in while the session waits for reconsent: the reconsent
+// the login screen that comes back to `path` afterwards. A suspended or banned member: the restriction's page, unless
+// this page is one of the few open to them (AU-R164); they are not asked for a reconsent meanwhile. Signed in while the
+// session waits for reconsent: the reconsent
 // screen, which comes back here afterwards (AU-R156); only leaving the service stays open then
 // (`allowPendingReconsent`). A check that failed: the recovery screen, whose '다시 확인' checks again and never logs
 // out. While a check runs again the last screen stays, so the recovery screen does not flash the page; the first check
 // shows the page, as Proxy lets only a request with the login cookie reach it. `signedIn` turns true once a check said
 // signed in while the page shows: that check renews the 15-minute access cookie (AU-R76), so a page's own reads wait for
-// it instead of racing it, and stop when the gate sends the member away.
+// it instead of racing it, and stop when the gate sends the member away. A page drawn at another page's address names the
+// address to come back to with `comeBackTo`, asked when the member leaves; it does not change which page this is.
 export function useSignedInPage(
   session: AuthSession,
-  { path, allowPendingReconsent = false }: { path: string; allowPendingReconsent?: boolean },
+  {
+    path,
+    allowPendingReconsent = false,
+    comeBackTo,
+  }: {
+    path: string;
+    allowPendingReconsent?: boolean;
+    comeBackTo?: (path: string) => string;
+  },
 ) {
   const router = useRouter();
   const [settled, setSettled] = useState<'authenticated' | 'unavailable' | null>(null);
@@ -36,17 +52,25 @@ export function useSignedInPage(
     setSettled(session.status);
   }
 
+  const restricted = session.restriction !== undefined;
+  const toRestricted = restricted && !isOpenWhileRestricted(path);
   const toReconsent =
-    session.status === 'authenticated' && session.reconsentRequired && !allowPendingReconsent;
+    session.status === 'authenticated' &&
+    session.reconsentRequired &&
+    !allowPendingReconsent &&
+    !restricted;
+  const sentAway = toRestricted || toReconsent;
 
   useEffect(() => {
-    if (session.status === 'unauthenticated') router.replace(loginPathFor(path) as Route);
-    else if (toReconsent) router.replace(reconsentPathFor(path) as Route);
-  }, [router, session.status, toReconsent, path]);
+    const back = comeBackTo?.(path) ?? path;
+    if (session.status === 'unauthenticated') router.replace(loginPathFor(back) as Route);
+    else if (toRestricted) router.replace(RESTRICTED_PATH as Route);
+    else if (toReconsent) router.replace(reconsentPathFor(back) as Route);
+  }, [router, session.status, toRestricted, toReconsent, path, comeBackTo]);
 
   const shown = session.status === 'loading' ? settled : session.status;
   const view: SignedInPageView =
-    shown === 'unauthenticated' || toReconsent
+    shown === 'unauthenticated' || sentAway
       ? 'none'
       : shown === 'unavailable'
         ? 'recovery'

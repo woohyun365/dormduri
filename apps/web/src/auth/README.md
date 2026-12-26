@@ -1,7 +1,7 @@
 # Web Auth Boundary
 
-`apps/web/src/auth`는 사용자 Web의 인증·계정 controller 경계다. 로그인·회원가입·비밀번호 찾기·약관 재동의·로그인 뒤 도착
-화면·계정 화면(비밀번호 변경·로그인한 기기·탈퇴)의 page client와 hook, browser auth API client, server render의 session 읽기를
+`apps/web/src/auth`는 사용자 Web의 인증·계정 controller 경계다. 로그인·이메일 찾기·회원가입·비밀번호 찾기·약관 재동의·로그인 뒤
+도착 화면·계정 화면(비밀번호 변경·로그인한 기기·탈퇴)의 page client와 hook, browser auth API client, server render의 session 읽기를
 소유한다. 화면(view)과 문구, 단계와 전환·칸 검사·결과 변환·이동 대상 같은 순수 규칙은
 [`@/screens/auth`](../screens/auth/README.md)·[`@/screens/account`](../screens/account/README.md)가 소유하고, controller는 그 공개
 entry만 import해 상태를 정한 뒤 화면에 props로 넘긴다. auth BFF helper는 BFF 공용 helper와 같은 층인 `apps/web/src/app/api/_bff/auth/`에
@@ -19,8 +19,10 @@ apps/web/src/auth/
   hooks/               # 여러 흐름이 함께 쓰는 session·page gate·redirect·대기 시간·이메일 코드·초점 hook과 page 이동
   model/               # session 확인 상수 (칸 검사는 화면 model: 비밀번호 확인 칸은 @/screens/ui/model/passwordConfirm)
   test-support/        # test·story 전용 인증 메일 렌더 결과 (제품 code는 import하지 않음)
+  RestrictedMark.tsx   # 정지 표시 cookie를 읽어 layout의 page에 넘기는 server component
   flows/
     login/             # /login controller
+    find-email/        # /find-email controller
     signup/            # /signup controller
     password-reset/    # /password-reset controller
     reconsent/         # /reconsent controller
@@ -32,7 +34,7 @@ apps/web/src/auth/
 
 - 흐름 디렉터리에는 page client(`<이름>PageClient.tsx`)와 그 흐름만 쓰는 hook(`hooks/`)·단계 controller(`steps/`)를 둔다. 단계
   controller는 단계 하나의 상태와 동작을 화면 하나에 잇고, 그리는 일은 화면 계층의 view가 한다.
-- 화면 부품·story·화면 전용 hook은 이 경계에 두지 않는다. 로그인·가입·비밀번호 찾기·약관 재동의·로그인 상태 확인 실패 화면은
+- 화면 부품·story·화면 전용 hook은 이 경계에 두지 않는다. 로그인·이메일 찾기·가입·비밀번호 찾기·약관 재동의·로그인 상태 확인 실패 화면은
   `@/screens/auth`, 도착 화면과 계정 화면은 `@/screens/account`가 그리고 [새 화면 계층](../screens/README.md)의 규칙을 따른다. story는
   controller를 복제하지 않고 production 화면에 상태를 주입해 router·session 확인·API 호출 없이 그린다.
 - 흐름의 단계와 전환도 화면 model에 있다(가입 `signupFlowReducer`, 비밀번호 찾기 `passwordResetFlowReducer`). controller hook은 그
@@ -46,14 +48,28 @@ apps/web/src/auth/
 - 재동의를 기다리는 session(AU-R156)은 로그인 응답·browser session 확인·API 403 `AUTH_RECONSENT_REQUIRED`·server render session
   read·Main bootstrap 어디서 알아도 `/reconsent?next=<돌아올 경로>`로 보낸다. 로그인한 page의 gate(`useSignedInPage`)가 이를 맡고, 그
   session에 열린 길인 탈퇴(`/account/delete`)만 gate를 지난다. 재동의 화면은 남은 동의 목록을 진실로 삼아 목록이 비면 `next`로 돌아간다.
+- 이용이 정지된 회원의 session(AU-R164)은 같은 자리들이 `/restricted`로 보낸다. 정지가 재동의보다 먼저다. 그 session으로 여는 page는
+  `@/screens/auth` `isOpenWhileRestricted` 한 곳이 정한다(정지 안내, 고객센터와 내 문의, 공지, 조치 하나의 상세). 받을 수 있다는 요청
+  header는 BFF의 공통 header(`app/api/_bff/security.ts`)와 server read가 싣는다. header를 받지 않는 이전 API의 답은 지금처럼 로그인 화면의
+  제한 상자가 받는다. 화면을 열어 둔 사이 정지되면 로그인한 호출이 403 `AUTH_ACCOUNT_RESTRICTED`를 받을 때 `api/session-renewal.ts`가 알리고
+  `useAuthSession`이 확인을 한 번 더 해 같은 gate를 지난다. 다른 403은 알리지 않는다. 그래서 화면은 이 거부를 따로 처리하지 않아도 된다.
+  스스로 `/restricted`로 보내는 화면(비밀번호 변경, 탈퇴, 로그인한 기기, 재동의)은 그대로 둔다. 정지 중에도 열리는 새 문의 화면은 gate가
+  옮기지 않으므로 스스로 보내야 한다.
+- 정지 표시 cookie(AU-R164, `auth-restricted`)는 첫 화면의 틀만 고르고, 로그인 cookie가 함께 있을 때만 쓴다. 정지라고 답한 로그인과 session 확인의 BFF가 값 없는
+  표시로 남기고, 정지가 아니라는 답과 로그인을 끝내는 답이 지운다. 표시의 수명은 로그인과 갱신이 정하고 그때의 갱신 cookie와 같다. 갱신 없이 정지를 처음 안 확인이
+  남긴 표시는 다음 갱신까지 브라우저와 함께 끝난다. 정지 중에 열리는 `/support`는 layout이 `RestrictedMark`로 읽어 넘기고 `useAuthSession`의 `expectsRestriction`이
+  이 탭의 첫 확인이 답하기 전에만 써서 처음부터 정지 틀로 그린다. 정지 중에 닫힌 알림함(`/notifications`)은 Proxy(`src/proxy.ts`)가 같은 주소에서 `/restricted`
+  화면을 그리고, 그 화면의 확인이 정지라고 답하면 `/restricted`로 옮기고 아니라고 답하면 알림함을 다시 연다(`useRestrictedOnly`). 로그인이 끝났으면 표시가 없을
+  때처럼 로그인 뒤 알림함으로 돌아온다. 그래서 알림함 자체는 요청을 읽지 않고 build 때 한 번 그린다. 표시만 보고 회원을 다른 page로 보내거나 자료를 읽지 않는다.
 - session 확인이 지연되거나 실패하면 bounded timeout 후 `unavailable`로 수렴한다. 이 상태는 logout으로 해석하거나 auth cookie를 삭제하지 않는다.
+- session 확인과 갱신의 BFF는 로그인 cookie가 든 요청에만 로그인 cookie를 지우는 답을 보낸다. 로그아웃과 비밀번호 재설정은 끝나면 늘 지운다.
 - 15분 access cookie는 session 확인만 갱신한다(AU-R16·AU-R76). 그래서 로그인한 page의 자기 읽기(기기 목록, 재동의 문서)는 session
   확인이 로그인을 말한 뒤에 시작하고(`useSignedInPage`의 `signedIn`), 계정·재동의 호출(`accountApi`·`reconsentApi`)과 다른 기능의 로그인한 호출(`signedInRequest`)이
   401을 받으면 session 확인을 한 번 거쳐 다시 부른다(`api/session-renewal.ts`). 401은 확인이 로그아웃을 말할 때만 남고, 확인이 답하지 못하면 로그인이
   아니라 요청 실패다(AU-R54).
-- Main과 계정 화면은 unavailable recovery를 표시하고, Login/Signup/Password Reset은 nonblocking notice와 기존 flow를 함께 제공한다.
-- 이용 정지·영구 정지 계정의 로그인은 로그인 BFF가 넘긴 `restriction`으로 기간과 이의 신청 주소를 보이고, 내용을 읽지 못하면 서버
-  실패 문장으로 둔다(`flows/login`, `@/screens/auth` `mapLoginResponseToErrorState`).
+- Main과 계정 화면은 unavailable recovery를 표시하고, Login/Signup/Password Reset/이메일 찾기는 nonblocking notice와 기존 flow를 함께 제공한다.
+- 이용 정지·영구 정지 계정의 로그인은 session을 받아 정지 안내로 간다. 이전 API가 제한 code로 거부하면 문의 주소를 보이고, 내용을 읽지
+  못하면 서버 실패 문장으로 둔다(`flows/login`, `@/screens/auth` `mapLoginResponseToErrorState`).
 - `auth`는 Display Identity와 Academic Identity를 signup/account setup 입력 및 account/session response 표시 범위로만 다룬다. 생성·검증의 source-of-truth는 API auth/user identity owner다.
 - `UserProfile`, 생활패턴, 자기소개, 기숙사 선택, 시즌 참여 상태는 Main/profile/season read path가 소유한다.
 - `/main`은 auth session gate 이후 Home dashboard/current-user read path를 Main owner가 별도로 수행한다. profile/season 데이터를 auth 성공 조건으로 합성하지 않고, 각 Main/profile/season owner가 자신의 fallback/error state를 표시한다.
@@ -63,8 +79,8 @@ apps/web/src/auth/
 
 External Web features should consume auth through a small public facade:
 
-- `@/auth/api` for browser-side auth client calls such as login, logout, session, signup, and reset, and
-  `signedInRequest` for a signed-in BFF call of another feature: the same session renewal and refusal shape as the account
+- `@/auth/api` for browser-side auth client calls such as login, logout, session, signup, the email finding,
+  and reset, and `signedInRequest` for a signed-in BFF call of another feature: the same session renewal and refusal shape as the account
   calls, with the caller's own path and response schema.
 - `@/auth/server` for server-only, read-only session resolution. It never renews or mutates cookies.
 - `@/auth/hooks`, `@/auth/model` only for explicitly exported auth-wide hook/model helpers.
@@ -97,6 +113,7 @@ Do not move these files into `auth/`:
 
 - `app/api/auth/<route>/route.ts`
 - `app/login/page.tsx`
+- `app/find-email/page.tsx`
 - `app/signup/page.tsx`
 - `app/password-reset/page.tsx`
 - `app/reconsent/page.tsx`
@@ -107,6 +124,7 @@ Instead, keep route/page files thin: each auth page hands the request to its con
 
 ```text
 app/login/page.tsx -> auth/flows/login/LoginPageClient
+app/find-email/page.tsx -> auth/flows/find-email/FindEmailPageClient
 app/signup/page.tsx -> auth/flows/signup/SignupPageClient
 app/password-reset/page.tsx -> auth/flows/password-reset/PasswordResetPageClient
 app/reconsent/page.tsx -> auth/flows/reconsent/ReconsentPageClient
@@ -132,7 +150,7 @@ the sole renewal/cleanup owner. Requests with no auth material redirect before p
 
 ## Test support
 
-`test-support/auth-mail-fixtures.ts`는 API가 렌더한 인증 메일의 결과 fixture(`apps/api/src/auth/mail/__fixtures__/*.json`)를 이름으로
+`test-support/auth-mail-fixtures.ts`는 API가 렌더한 인증 메일의 결과 fixture(`apps/api/src/user/auth/mail/__fixtures__/*.json`)를 이름으로
 묶어 메일 미리보기 story(`@/screens/auth`의 `Auth/Mail`)와 test에 준다. 메일은 API가 렌더해 보내므로 제품 code는 이 디렉터리를 읽지
 않는다(`apps/web/eslint.config.mjs` 제한 zone, `test/architecture/auth-mail-fixtures-import-lint.spec.ts`).
 
@@ -150,7 +168,7 @@ the sole renewal/cleanup owner. Requests with no auth material redirect before p
 - BFF responses must redact token-like fields from JSON bodies and use httpOnly cookie transport for session materialization.
 - Access cookie는 로그인 유지 선택과 무관하게 session cookie다. Renewal cookie만 미체크 시 session cookie, 체크 시 7일 persistent cookie로 설정한다.
 - 동시 tab renewal의 stale 응답은 auth cookie를 변경하지 않는다. Browser client는 bounded delay 뒤 최신 cookie로 session resolve를 한 번만 재시도하고, 계속 stale이면 unavailable recovery로 수렴한다.
-- Password reset code request and verification copy must avoid account enumeration.
+- Password reset and email finding copy for the code request and verification must avoid account enumeration.
 - Signup payloads must not include lifestyle/profile fields owned by season profile flows.
 - Redirect helpers must allow internal safe targets only.
 - Auth forms and status messages should be tested through accessible role/name/text queries.
@@ -161,6 +179,8 @@ the sole renewal/cleanup owner. Requests with no auth material redirect before p
   caution line over the form) must not steal focus.
 - A request that sets or clears the auth cookies (login, signup, password reset, password change, account
   deletion, logout) first cancels a running session check (`useAuthSession` `cancel`): that check's late answer can renew or clear the cookies.
+  While a logout, a password change or a withdrawal is on its way, a call refused for a restriction starts no check
+  either (`api/restricted-refusal.ts` `duringLoginChange`); once it is answered the next refusal does.
 
 ## Verification map
 

@@ -8,9 +8,10 @@ const tseslint = require('typescript-eslint');
 const prettier = require('eslint-config-prettier/flat');
 
 // Domain data-access library (infra.md infra.arch.code-unit, project-graph-boundary.mjs rule 4): server code without a
-// framework. src imports relative paths, the account contract and the database package only. Specs sit next to the source
-// and type-check with test/tsconfig.json.
-const allowlist = 'package 안 상대 경로와 @repo/account-contract·@repo/database/*만 import합니다';
+// framework. src imports relative paths, node:crypto, the account contract and the database package only. Specs sit next to
+// the source and type-check with test/tsconfig.json.
+const allowlist =
+  'package 안 상대 경로, node:crypto, @repo/account-contract·@repo/database/*만 import합니다';
 
 export default defineConfig([
   {
@@ -37,7 +38,7 @@ export default defineConfig([
         {
           patterns: [
             {
-              regex: String.raw`^(?!\.{1,2}/|@repo/account-contract$|@repo/database/(?:client|enums|sql)$)`,
+              regex: String.raw`^(?!\.{1,2}/|node:crypto$|@repo/account-contract$|@repo/database/(?:client|enums|sql)$)`,
               message: `packages/account/data-access/src는 framework·app·그 밖 package를 import하지 않고 ${allowlist}`,
             },
           ],

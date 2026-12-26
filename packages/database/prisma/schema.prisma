@@ -38,11 +38,19 @@ enum AccountChangeEventType {
   DELETION_REQUESTED
   SYNTHETIC_ACCOUNT_CREATED
   SYNTHETIC_PASSWORD_RESET
+  SESSIONS_ENDED_BY_OPERATOR
+  ACADEMIC_CHANGE_GRANTED
+  ACCOUNT_SUSPENDED
+  ACCOUNT_BANNED
+  SUSPENSION_ENDED
+  NICKNAME_ENFORCED
+  NICKNAME_RESTORED
 }
 
 enum AccountChangeActorType {
   USER
   SYSTEM
+  ADMIN
 }
 
 enum VerificationCodePurpose {
@@ -130,6 +138,13 @@ enum ModerationSurface {
   ALL
   NICKNAME
   INTRO
+}
+
+enum NicknameReviewStatus {
+  OPEN
+  DISMISSED
+  ENFORCED
+  CLEARED
 }
 
 enum DormitorySelectionState {
@@ -235,6 +250,62 @@ enum ReportResolution {
   ACTION_TAKEN
 }
 
+/// What an operator did to a member. FEEDBACK and WARNING are records and restrict nothing.
+enum SanctionKind {
+  FEEDBACK
+  WARNING
+  CONTENT_RESTRICTION
+  SUSPENSION
+  PERMANENT_BAN
+}
+
+enum SanctionSeverity {
+  MINOR
+  MAJOR
+  CRITICAL
+}
+
+enum ParticipantVisibilityHoldKind {
+  HIDE
+  DEACTIVATE
+}
+
+enum ContentMeasureTargetType {
+  SEASON_PROFILE_INTRO
+  MATCH_REQUEST_NOTE
+  NICKNAME
+}
+
+/// A hidden text ends DELETED or RESTORED and is never hidden again by the same row.
+enum ContentMeasureStatus {
+  HIDDEN
+  DELETED
+  RESTORED
+}
+
+/// What a safety record asks the retention_worker role to do. The user API and the backoffice write no retained data.
+enum SafetyRetentionRequestKind {
+  HOLD_PLACE
+  HOLD_RELEASE
+  BLOCK_SETTLE
+  ACCOUNT_DELETION
+}
+
+/// Why a withdrawal an operator asked for did not happen: the member is in an active match, the season is past the stage
+/// where a participation can be left, or the restriction ended once the participation had been left.
+enum AccountDeletionSkipReason {
+  ACTIVE_MATCH
+  SEASON_STAGE
+  RESTRICTION_ENDED
+}
+
+/// Why the email of a withdrawn account cannot open a new account yet.
+enum RegistrationBlockReason {
+  PENDING_DECISION
+  SUSPENSION
+  PERMANENT_BAN
+}
+
 enum ReportOptionalAction {
   BLOCK_TARGET
 }
@@ -245,7 +316,6 @@ enum ReportCaseEventType {
   REPORT_RECEIPT_NOTIFICATION_QUEUED
   OPTIONAL_BLOCK_RESULT_RECORDED
   RETENTION_REFERENCE_RECORDED
-  UNVERIFIED_ATTACHMENT_POINTERS_RECORDED
   REVIEW_STARTED
   RESOLVED
 }
@@ -286,6 +356,13 @@ enum SupportAppealCategory {
   TEMPORARY_RESTRICTION
   REPORT_RESULT
   CONTENT_ACTION
+}
+
+// What an operator decided on an appeal against a measure: it stands, was taken back, or another took its place.
+enum SupportAppealOutcome {
+  UPHELD
+  REVOKED
+  CHANGED
 }
 
 enum SupportFaqSurface {
@@ -491,6 +568,13 @@ enum NotificationKind {
   SUPPORT_TICKET_RESOLVED
   REPORT_RECEIVED
   CHAT_THREAD_CREATED
+  REPORT_RESOLVED
+  ENFORCEMENT_APPLIED
+  PROFILE_FEEDBACK
+  ENFORCEMENT_LIFTED
+  NICKNAME_ENFORCED
+  NICKNAME_RESTORED
+  SUPPORT_APPEAL_RESOLVED
 }
 
 // Who a notification is from: a member (actorUserId while that account exists), the operators or the service itself.
@@ -505,6 +589,7 @@ enum NotificationTargetType {
   SUPPORT_TICKET
   REPORT
   CHAT_THREAD
+  ENFORCEMENT
 }
 
 enum NotificationOutboxStatus {
@@ -752,31 +837,27 @@ enum DisplayIdentityNicknameChangeReason {
   RESERVED_OR_BLOCKED_TERM
   ADMIN_MANUAL
   ACCOUNT_DELETION
+  ENFORCEMENT_LIFTED
 }
 
 enum AcademicIdentityChangeSource {
   USER_SELF
-  SUPPORT_OVERRIDE
-  POLICY_ENFORCEMENT
 }
 
 enum AcademicIdentityChangeActorType {
   USER
-  ADMIN
   SYSTEM
 }
 
 enum AcademicIdentityChangeReason {
   USER_CORRECTION
   ACADEMIC_CYCLE_ALLOWANCE
-  SUPPORT_OVERRIDE
-  POLICY_ENFORCEMENT
 }
 
 enum AcademicIdentityAllowanceResetReason {
   INITIAL_CYCLE_ALLOWANCE
   ACADEMIC_CYCLE_ROLLOVER
-  SUPPORT_OVERRIDE
+  OPERATOR_GRANT
 }
 
 model CampusMaster {
@@ -918,6 +999,7 @@ model UserAccount {
   dismissedNotices        UserDismissedNotice[]
   noticeDismissals        NoticeDismissal[]
   nicknameChangeEvents    UserDisplayIdentityNicknameChangeEvent[]
+  nicknameReviewItems     NicknameReviewItem[]
   seasonParticipants      SeasonParticipant[]
   receivedNotifications   UserNotification[]                       @relation("UserNotificationRecipient")
   actedNotifications      UserNotification[]                       @relation("UserNotificationActor")
@@ -972,15 +1054,18 @@ model UserProfileBasics {
 }
 
 model AccountChangeEvent {
-  id          String                 @id @default(uuid())
-  userId      String
-  type        AccountChangeEventType
-  actorType   AccountChangeActorType
-  actorUserId String?
-  reason      String?
-  metadata    Json?
-  createdAt   DateTime               @default(now()) @db.Timestamptz(3)
-  user        UserAccount            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                   String                 @id @default(uuid())
+  userId               String
+  type                 AccountChangeEventType
+  actorType            AccountChangeActorType
+  actorUserId          String?
+  reason               String?
+  metadata             Json?
+  // The admin audit event of the operator action that wrote this event, set exactly when the actor is `ADMIN` (a CHECK
+  // in the migration). No foreign key: the audit row goes first.
+  operatorAuditEventId String?
+  createdAt            DateTime               @default(now()) @db.Timestamptz(3)
+  user                 UserAccount            @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([type, createdAt])
@@ -1012,13 +1097,15 @@ model UserAcademicIdentity {
 }
 
 model UserAcademicIdentityChangeAllowance {
-  userId                 String                               @id
-  academicYear           Int
-  collegeChangeRemaining Int                                  @default(1)
-  resetReason            AcademicIdentityAllowanceResetReason
-  createdAt              DateTime                             @default(now()) @db.Timestamptz(3)
-  updatedAt              DateTime                             @default(now()) @updatedAt @db.Timestamptz(3)
-  user                   UserAccount                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                       String                               @id
+  academicYear                 Int
+  collegeChangeRemaining       Int                                  @default(1)
+  /// One correction of the birth year after the first season registration. An operator opens it, the member uses it.
+  birthYearCorrectionRemaining Int                                  @default(0)
+  resetReason                  AcademicIdentityAllowanceResetReason
+  createdAt                    DateTime                             @default(now()) @db.Timestamptz(3)
+  updatedAt                    DateTime                             @default(now()) @updatedAt @db.Timestamptz(3)
+  user                         UserAccount                          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([academicYear])
 }
@@ -1083,11 +1170,9 @@ model UserDisplayIdentityNicknameChangeEvent {
   seasonId                     String?
   participantId                String?
   seasonProfileSnapshotUpdated Boolean                                @default(false)
-  reportId                     String?
-  moderationCaseId             String?
-  sanctionId                   String?
-  approvalReference            String?
-  metadata                     Json?
+  /// The admin audit event and the content measure of a change an operator made (actor ADMIN); null for every other one.
+  operatorAuditEventId         String?
+  contentMeasureId             String?
   changedAt                    DateTime                               @db.Timestamptz(3)
   createdAt                    DateTime                               @default(now()) @db.Timestamptz(3)
   retainedIdentity             RetainedIdentity?                      @relation(fields: [retainedIdentityId], references: [id], onDelete: SetNull)
@@ -1100,9 +1185,6 @@ model UserDisplayIdentityNicknameChangeEvent {
   @@index([retainedIdentityId, changedAt])
   @@index([retainedVaultObjectId])
   @@index([redactedAt])
-  @@index([reportId])
-  @@index([moderationCaseId])
-  @@index([sanctionId])
 }
 
 model UserAcademicIdentityChangeEvent {
@@ -1122,11 +1204,6 @@ model UserAcademicIdentityChangeEvent {
   nextBirthYear         Int
   seasonId              String?
   participantId         String?
-  reportId              String?
-  moderationCaseId      String?
-  sanctionId            String?
-  approvalReference     String?
-  metadata              Json?
   changedAt             DateTime                        @db.Timestamptz(3)
   createdAt             DateTime                        @default(now()) @db.Timestamptz(3)
   retainedIdentity      RetainedIdentity?               @relation(fields: [retainedIdentityId], references: [id], onDelete: SetNull)
@@ -1139,9 +1216,6 @@ model UserAcademicIdentityChangeEvent {
   @@index([retainedIdentityId, changedAt])
   @@index([retainedVaultObjectId])
   @@index([redactedAt])
-  @@index([reportId])
-  @@index([moderationCaseId])
-  @@index([sanctionId])
 }
 
 model ArchiveJob {
@@ -1214,6 +1288,7 @@ model SeasonParticipant {
   sentMessages                   ConversationMessage[]             @relation("ConversationMessageSender")
   lifecycleEvents                SeasonParticipantLifecycleEvent[]
   receivedBookmarks              UserBookmark[]                    @relation("UserBookmarkTargetParticipant")
+  visibilityHolds                ParticipantVisibilityHold[]
 
   @@unique([seasonId, userId])
   @@index([userId, seasonId])
@@ -1297,8 +1372,6 @@ model ReportCase {
   riskTier                        ReportRiskTier
   status                          ReportStatus      @default(SUBMITTED)
   detail                          String?
-  evidenceAttachmentIds           Json?
-  evidenceAttachmentPolicy        String?
   optionalBlockRequested          Boolean           @default(false)
   optionalBlockResult             Json?
   falseReportDisclaimerAcceptedAt DateTime          @db.Timestamptz(3)
@@ -1344,6 +1417,127 @@ model ReportCaseEvent {
   @@index([eventType, occurredAt, id])
 }
 
+/// One operator sanction of a member and the source of its notice. The member, report, season and participation ids have
+/// no foreign key: the record outlives those rows (ReportCase keeps its ids the same way).
+model Sanction {
+  id                   String                      @id @default(uuid())
+  targetUserId         String
+  kind                 SanctionKind
+  severity             SanctionSeverity
+  reason               ReportReason
+  /// The report the operator decided; null for a sanction without a report.
+  reportCaseId         String?
+  /// What the operator found, for a sanction without a report. The member does not see it.
+  basis                String?
+  seasonId             String?
+  participantId        String?
+  startsAt             DateTime                    @db.Timestamptz(3)
+  /// Which kinds have an end is fixed by Sanction_period_check.
+  endsAt               DateTime?                   @db.Timestamptz(3)
+  revokedAt            DateTime?                   @db.Timestamptz(3)
+  revokeReason         String?
+  revokeAuditEventId   String?
+  /// The sanction the operator put in place of this one. No foreign key: each row goes three years after it was made.
+  replacedBySanctionId String?
+  /// Why the operator chose another step than the suggested one.
+  stepOverrideReason   String?
+  operatorAuditEventId String
+  createdAt            DateTime                    @default(now()) @db.Timestamptz(3)
+  visibilityHolds      ParticipantVisibilityHold[]
+
+  @@index([targetUserId, createdAt, id])
+  @@index([targetUserId, seasonId, createdAt, id])
+  @@index([endsAt, id])
+  @@index([createdAt, id])
+}
+
+/// Work a safety record leaves for the retention sweep, written in the transaction that made the record. The sweep does
+/// the work and deletes the row in one transaction, so a row here is work not done yet: the disposal of a withdrawn
+/// member's retained rows leaves them while a HOLD_PLACE row names that member, and the disposal of the retained identity
+/// also while a BLOCK_SETTLE row does. An ACCOUNT_DELETION row that was skipped is the exception: it stays to tell the
+/// operator why, and is never tried again (docs/policies/incident-enforcement.md IE-R8).
+model SafetyRetentionRequest {
+  id                   String                     @id @default(uuid())
+  kind                 SafetyRetentionRequestKind
+  targetUserId         String
+  /// Null when no report led to the request. A HOLD_PLACE always has one.
+  reportCaseId         String?
+  requestedAt          DateTime                   @db.Timestamptz(3)
+  /// The admin audit event of the operator who asked for the withdrawal; ACCOUNT_DELETION only, as the three below.
+  operatorAuditEventId String?
+  skippedAt            DateTime?                  @db.Timestamptz(3)
+  skipReason           AccountDeletionSkipReason?
+  /// The last day of the season the member's participation is in.
+  seasonEndDate        DateTime?                  @db.Date
+
+  @@unique([kind, reportCaseId])
+  @@index([targetUserId, kind])
+  @@index([requestedAt, id])
+}
+
+/// The email of a withdrawn account that cannot open a new account until blockedUntil
+/// (docs/policies/incident-enforcement.md). It keeps the keyed hash of the email only, and the row goes when the block
+/// ends. A withdrawn account has at most one row.
+model RegistrationBlock {
+  id              String                  @id @default(uuid())
+  emailHash       String
+  hmacKeyVersion  String
+  withdrawnUserId String                  @unique
+  reason          RegistrationBlockReason
+  /// The sanction in force at the withdrawal or, once a report on the withdrawn member is closed, the one in force then;
+  /// null while only an open report blocks.
+  sanctionId      String?
+  blockedUntil    DateTime                @db.Timestamptz(3)
+  createdAt       DateTime                @default(now()) @db.Timestamptz(3)
+
+  // Not unique: a person may withdraw, sign up again after a block ended and withdraw again.
+  @@index([emailHash, blockedUntil])
+  @@index([blockedUntil, id])
+}
+
+/// Why a season participation is hidden or deactivated. SeasonParticipant.hiddenByAdminAt and deactivatedAt are the
+/// earliest unreleased hold of each kind, so lifting one sanction does not undo another.
+model ParticipantVisibilityHold {
+  id            String                        @id @default(uuid())
+  participantId String
+  kind          ParticipantVisibilityHoldKind
+  sanctionId    String
+  placedAt      DateTime                      @db.Timestamptz(3)
+  releasedAt    DateTime?                     @db.Timestamptz(3)
+  participant   SeasonParticipant             @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  sanction      Sanction                      @relation(fields: [sanctionId], references: [id], onDelete: Cascade)
+
+  @@unique([sanctionId, participantId, kind])
+  @@index([participantId, releasedAt, placedAt])
+}
+
+/// A text of a member that other members no longer read (docs/policies/incident-enforcement.md content status model).
+/// The target row carries the time it was hidden; this row is the source of the notice and of what happens next.
+model ContentMeasure {
+  id                   String                   @id @default(uuid())
+  targetUserId         String
+  targetType           ContentMeasureTargetType
+  /// The participant id of the intro, the match request id of the note, or the id of the change that replaced the nickname.
+  targetId             String
+  seasonId             String?
+  status               ContentMeasureStatus     @default(HIDDEN)
+  reason               ReportReason
+  reportCaseId         String?
+  hiddenAt             DateTime                 @db.Timestamptz(3)
+  deletionDueAt        DateTime                 @db.Timestamptz(3)
+  /// When the text was deleted or restored.
+  closedAt             DateTime?                @db.Timestamptz(3)
+  restoreReason        String?
+  restoreAuditEventId  String?
+  operatorAuditEventId String
+  createdAt            DateTime                 @default(now()) @db.Timestamptz(3)
+
+  @@index([targetUserId, createdAt, id])
+  @@index([targetUserId, seasonId, createdAt, id])
+  @@index([status, deletionDueAt, id])
+  @@index([createdAt, id])
+}
+
 model SupportTicket {
   id                 String                 @id @default(uuid())
   requesterUserId    String
@@ -1358,6 +1552,11 @@ model SupportTicket {
   statusChangedAt    DateTime               @default(now()) @db.Timestamptz(3)
   // The FAQ article the member opened last before writing.
   sourceFaqArticleId String?
+  // The final decision on an appeal against a measure; the three are set together, and only on a closed appeal.
+  appealOutcome      SupportAppealOutcome?
+  appealDecidedAt    DateTime?              @db.Timestamptz(3)
+  // The admin audit event of the decision. No foreign key. A measure with the same event came from this decision.
+  appealAuditEventId String?
   closedAt           DateTime?              @db.Timestamptz(3)
   createdAt          DateTime               @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime               @default(now()) @updatedAt @db.Timestamptz(3)
@@ -1566,6 +1765,8 @@ model SeasonParticipantProfile {
   cleanExpectation           RoommateCleanExpectation?
   drinkingTolerance          RoommateDrinkingTolerance?
   intro                      String                           @default("")
+  /// Set while a content measure hides the intro from other members.
+  introHiddenAt              DateTime?                        @db.Timestamptz(3)
   collegeCode                String?
   grade                      String?
   mbti                       String?
@@ -1612,6 +1813,8 @@ model SeasonParticipantProfileHistory {
   cleanExpectation           RoommateCleanExpectation?
   drinkingTolerance          RoommateDrinkingTolerance?
   intro                      String
+  /// Set with SeasonParticipantProfile.introHiddenAt on the copies that hold the hidden text.
+  introHiddenAt              DateTime?                        @db.Timestamptz(3)
   collegeCode                String?
   grade                      String?
   mbti                       String?
@@ -1637,6 +1840,8 @@ model MatchRequest {
   requesterParticipantId          String
   receiverParticipantId           String
   note                            String?
+  /// Set while a content measure hides the note from the receiver.
+  noteHiddenAt                    DateTime?                   @db.Timestamptz(3)
   status                          MatchRequestStatus          @default(PENDING)
   terminalReason                  MatchRequestTerminalReason?
   systemCancellationActiveMatchId String?
@@ -2019,7 +2224,7 @@ enum NoticeSeverity {
 // that actorUserId is null unless actorType is USER, and the partial index of unread notifications
 // [recipientUserId, createdAt, id] WHERE readAt IS NULL: Prisma does not model either.
 model UserNotification {
-  id              String                   @id @default(cuid())
+  id              String                       @id @default(cuid())
   recipientUserId String
   kind            NotificationKind
   actorType       NotificationActorType
@@ -2031,11 +2236,12 @@ model UserNotification {
   targetId        String
   // State, category and time only, checked against the payload schema of the kind.
   payload         Json
-  readAt          DateTime?                @db.Timestamptz(3)
-  createdAt       DateTime                 @default(now()) @db.Timestamptz(3)
-  recipient       UserAccount              @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
-  actor           UserAccount?             @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  readAt          DateTime?                    @db.Timestamptz(3)
+  createdAt       DateTime                     @default(now()) @db.Timestamptz(3)
+  recipient       UserAccount                  @relation("UserNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  actor           UserAccount?                 @relation("UserNotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
   outboxEvent     NotificationOutboxEvent?
+  mailOutboxEvent NotificationMailOutboxEvent?
 
   @@unique([recipientUserId, sourceEventKey])
   @@index([recipientUserId, createdAt, id])
@@ -2058,6 +2264,22 @@ model NotificationOutboxEvent {
   notification    UserNotification         @relation(fields: [notificationId], references: [id], onDelete: Cascade)
 
   @@index([status, availableAt, createdAt, id])
+}
+
+// A notification whose mail copy waits to be sent (NI-R17, docs/policies/support-communication.md SC-R5). It holds no
+// address and no text: the mail dispatcher reads the member's choice and address when it sends, then deletes this row,
+// also when it sends nothing or gives up.
+model NotificationMailOutboxEvent {
+  id             String           @id @default(cuid())
+  notificationId String           @unique
+  availableAt    DateTime         @default(now()) @db.Timestamptz(3)
+  sendAttempts   Int              @default(0)
+  lockedAt       DateTime?        @db.Timestamptz(3)
+  lockedBy       String?
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  notification   UserNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([availableAt, createdAt, id])
 }
 
 model SeasonMatchHistoryEntryRetentionLink {
@@ -2402,6 +2624,26 @@ model ModerationTerm {
   @@index([surface, category, isActive])
 }
 
+// Members whose nickname the word list finds, for an operator to judge (docs/policies/community-safety.md). A row never
+// holds the nickname. `dismissedIdentityUpdatedAt` and `dismissedTermIds` keep what the operator judged: the version of
+// the member's display identity row and the terms that found it. The migration adds what this DSL cannot state: one OPEN
+// row per member, and which columns each status fills.
+model NicknameReviewItem {
+  id                         String               @id @default(uuid())
+  userId                     String
+  status                     NicknameReviewStatus @default(OPEN)
+  detectedAt                 DateTime             @db.Timestamptz(3)
+  closedAt                   DateTime?            @db.Timestamptz(3)
+  operatorAuditEventId       String?
+  dismissedIdentityUpdatedAt DateTime?            @db.Timestamptz(3)
+  dismissedTermIds           String[]             @default([])
+  updatedAt                  DateTime             @default(now()) @updatedAt @db.Timestamptz(3)
+  user                       UserAccount          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, closedAt])
+  @@index([status, detectedAt, id])
+}
+
 // Backoffice admin identity, access control and audit (docs/policies/operator-access.md,
 // decision record db.integrity.audit-tables). apps/backoffice-api owns these tables. The user
 // API credentials have no grant on them (role-grant-matrix.csv); retention cleanup runs as
@@ -2537,6 +2779,27 @@ enum AdminAuditAction {
   SUPPORT_TICKET_REPLY
   SUPPORT_TICKET_RESOLVE
   SUPPORT_TICKET_CLOSE
+  FAQ_DRAFT_CREATE
+  FAQ_DRAFT_UPDATE
+  FAQ_PUBLISH
+  FAQ_PUBLISHED_UPDATE
+  FAQ_WITHDRAW
+  USER_SESSIONS_END
+  MODERATION_TERM_CREATE
+  MODERATION_TERM_UPDATE
+  NICKNAME_RECHECK
+  NICKNAME_REVIEW_DISMISS
+  USER_ACADEMIC_GRANT
+  REPORT_REVIEW_START
+  REPORT_DECIDE
+  SANCTION_IMPOSE
+  SANCTION_REVOKE
+  SANCTION_REPLACE
+  CONTENT_MEASURE_RESTORE
+  USER_WITHDRAWAL_REQUEST
+  USER_NICKNAME_ENFORCE
+  APPEAL_DECIDE
+  APPEAL_RECORD
 }
 
 enum AdminAuditTargetType {
@@ -2555,6 +2818,10 @@ enum AdminAuditTargetType {
   RETENTION_CASE
   GLOBAL_NOTICE
   USER_ACCOUNT
+  SUPPORT_FAQ_ARTICLE
+  MODERATION_TERM
+  SANCTION
+  CONTENT_MEASURE
 }
 
 enum AdminAuditResult {
@@ -2824,5 +3091,6 @@ model AdminAuditEvent {
   @@index([occurredAt])
   @@index([actorAccountId, occurredAt])
   @@index([targetType, targetId, occurredAt])
+  @@index([action, occurredAt])
   @@index([approvalRequestId])
 }

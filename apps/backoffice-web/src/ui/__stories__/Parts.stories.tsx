@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { expect, waitFor } from 'storybook/test';
 import { Button } from '../Button';
 import { Card } from '../Card';
@@ -54,7 +54,7 @@ export const Buttons: Story = {
       <div className="max-w-60">
         <Button tone="secondary" wrap>
           <Icon name="refresh" className="size-4 shrink-0" />
-          복구 code 새로 발급(이전 code는 쓸 수 없게 됨)
+          복구 코드 새로 발급(이전 코드는 쓸 수 없게 됨)
         </Button>
       </div>
     </div>
@@ -84,7 +84,7 @@ export const Messages: Story = {
   render: () => (
     <>
       <Notice tone="success" role="status">
-        초대 code를 만들었습니다.
+        초대 코드를 만들었습니다.
       </Notice>
       <Notice tone="danger" role="alert">
         요청을 처리하지 못했습니다. 잠시 뒤 다시 시도하세요.
@@ -166,6 +166,76 @@ export const Table: Story = {
   ),
 };
 
+function BusyExample() {
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const result = useRef<HTMLParagraphElement>(null);
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 200));
+  const send = async (answer: 'refused' | 'saved' | 'saved-then-read') => {
+    setSaved(false);
+    setBusy(true);
+    await wait();
+    if (answer === 'saved-then-read') {
+      setSaved(true);
+      await wait();
+    }
+    setBusy(false);
+    setSaved(answer !== 'refused');
+  };
+  useEffect(() => {
+    if (saved) result.current?.focus();
+  }, [saved]);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button disabled={busy} onClick={() => void send('refused')}>
+        거절되는 저장
+      </Button>
+      <Button tone="secondary" disabled={busy} onClick={() => void send('saved')}>
+        끝나는 저장
+      </Button>
+      <Button tone="secondary" disabled={busy} onClick={() => void send('saved-then-read')}>
+        끝난 뒤 다시 읽는 저장
+      </Button>
+      {saved ? (
+        <p ref={result} role="status" tabIndex={-1} className="focus-ring">
+          저장했습니다.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** A button that waits for its answer takes focus back after a refusal, and leaves it to a result that takes it. */
+export const BusyButton: Story = {
+  render: () => <BusyExample />,
+  play: async ({ canvas, userEvent }) => {
+    const refused = canvas.getByRole('button', { name: '거절되는 저장' });
+    refused.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(document.body).toHaveFocus());
+    await waitFor(() => expect(refused).toBeEnabled());
+    await waitFor(() => expect(refused).toHaveFocus());
+
+    canvas.getByRole('button', { name: '끝나는 저장' }).focus();
+    await userEvent.keyboard('{Enter}');
+    const result = await canvas.findByRole('status');
+    await waitFor(() => expect(result).toHaveFocus());
+
+    // The result takes focus first and the button turns on later.
+    const reads = canvas.getByRole('button', { name: '끝난 뒤 다시 읽는 저장' });
+    await waitFor(() => expect(reads).toBeEnabled());
+    reads.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvas.queryByRole('status')).toBeNull());
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveFocus());
+    await expect(reads).toBeDisabled();
+    await waitFor(() => expect(reads).toBeEnabled());
+    // Past the effects of that render, where the button would take focus.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect(canvas.getByRole('status')).toHaveFocus();
+  },
+};
+
 function DrawerExample() {
   const [open, setOpen] = useState(false);
   return (
@@ -180,7 +250,7 @@ function DrawerExample() {
           onClose={() => setOpen(false)}
           footer={
             <Button type="submit" form="story-drawer-form">
-              초대 code 만들기
+              초대 코드 만들기
             </Button>
           }
         >

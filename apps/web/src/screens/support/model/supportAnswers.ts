@@ -4,7 +4,7 @@ import type {
   SupportTicketResponse,
 } from '@repo/shared/support';
 import type { InquiryDetail, InquiryMessage, InquiryRow } from './supportRows';
-import { formatDay, formatDayAndTime, formatSince } from '../../ui/model/seoulTime';
+import { formatDayAndTime, formatSince } from '../../ui/model/seoulTime';
 
 /** GET /api/support/tickets as the list's rows. */
 export function toInquiryRows(
@@ -48,9 +48,10 @@ export function toInquiryDetail(
     appealCategory: ticket.appealCategory,
     subject: ticket.subject,
     status: ticket.status,
-    createdAt: formatDay(ticket.createdAt, now),
+    createdAt: formatDayAndTime(ticket.createdAt, now),
     emailReplyConsent: ticket.emailReplyConsent,
     messages: messages.map((message) => toMessage(message, now)),
     appealOf: appealOf(ticket),
+    ...(ticket.appealDecision ? { decision: ticket.appealDecision.outcome } : {}),
   };
 }

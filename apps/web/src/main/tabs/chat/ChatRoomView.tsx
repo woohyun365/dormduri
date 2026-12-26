@@ -75,7 +75,7 @@ export default function ChatRoomView({
       setBody('');
       await onRefresh();
     } catch {
-      setActionError('메시지를 보내지 못했어요. 잠시 후 다시 시도해주세요.');
+      setActionError('메시지를 보내지 못했어요. 잠시 후 다시 시도해 주세요.');
     }
     // After the try/catch instead of `finally`, which React Compiler does not support; the catch handles every error,
     // so this always runs.
@@ -91,7 +91,7 @@ export default function ChatRoomView({
       await onRefresh();
       onBack();
     } catch {
-      setActionError('대화방을 나가지 못했어요. 잠시 후 다시 시도해주세요.');
+      setActionError('대화방을 나가지 못했어요. 잠시 후 다시 시도해 주세요.');
     }
     setLeaving(false);
   };
@@ -104,13 +104,12 @@ export default function ChatRoomView({
         targetId: thread.id,
         reason: input.reason,
         detail: input.detail,
-        evidenceAttachmentIds: [],
         optionalAction: null,
         falseReportDisclaimerAccepted: true,
       });
       setReportOpen(false);
     } catch {
-      setActionError('신고를 접수하지 못했어요. 잠시 후 다시 시도해주세요.');
+      setActionError('신고를 접수하지 못했어요. 잠시 후 다시 시도해 주세요.');
     }
   };
 
