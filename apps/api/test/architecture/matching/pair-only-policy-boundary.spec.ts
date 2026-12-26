@@ -42,7 +42,7 @@ describe('pair-only matching policy boundary', () => {
   });
 
   it('matches API exposes only the pair request, active relation, overview, and history routes', () => {
-    const controllerSource = read(join(apiRoot, 'src/matches/matches.controller.ts'));
+    const controllerSource = read(join(apiRoot, 'src/matching/matches/matches.controller.ts'));
     const routeDeclarations = [...controllerSource.matchAll(/@(Get|Post)\('([^']+)'\)/g)].map(
       ([, method, path]) => `${method} ${path}`,
     );
@@ -62,9 +62,11 @@ describe('pair-only matching policy boundary', () => {
       'Post active/:id/unmatch-request/cancel',
     ]);
 
-    const moduleSource = read(join(apiRoot, 'src/matches/matches.module.ts'));
-    const providerSource = read(join(apiRoot, 'src/matches/composition/matches.providers.ts'));
-    const exportSource = read(join(apiRoot, 'src/matches/composition/matches.exports.ts'));
+    const moduleSource = read(join(apiRoot, 'src/matching/matches/matches.module.ts'));
+    const providerSource = read(
+      join(apiRoot, 'src/matching/matches/composition/matches.providers.ts'),
+    );
+    const exportSource = read(join(apiRoot, 'src/matching/matches/composition/matches.exports.ts'));
 
     expect(`${moduleSource}\n${providerSource}\n${exportSource}`).not.toMatch(
       /\b(?:GroupMatch|GroupMatching|MatchGroup)\b/,
@@ -72,7 +74,7 @@ describe('pair-only matching policy boundary', () => {
   });
 
   it('matches README describes group matching as unsupported rather than a deferred projection', () => {
-    const matchesReadme = read(join(apiRoot, 'src/matches/README.md'));
+    const matchesReadme = read(join(apiRoot, 'src/matching/matches/README.md'));
 
     expect(matchesReadme).toMatch(/2-person match semantics/u);
     expect(matchesReadme).toMatch(/지원하지 않는\s+group matching projection/u);

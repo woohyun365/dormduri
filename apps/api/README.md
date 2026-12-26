@@ -285,7 +285,7 @@ platform ← compliance ← moderation ← user ← engagement ← matching ← 
 - 위 context는 아래 context의 공개 entry만 import하고, 아래 context는 위 context를 import하지 않는다. 같은 context 안 module은 서로 import할
   수 있다(아래 `restrictions`가 막는 것은 제외).
 - 다른 context의 파일은 `#<context>/<module>/….js`로 적고(예: `#matching/chat/chat.module.js`), 같은 context 안은 상대 경로로 적는다. module 이름이
-  context 이름과 같으면 한 번만 적는다(`#platform/…`, `#moderation/…`). module 이름과 폴더 이름은 다를 수 있다(`#matching/home/…`은 `src/home-dashboard`).
+  context 이름과 같으면 한 번만 적는다(`#platform/…`, `#moderation/…`). module 이름과 폴더 이름은 다를 수 있다(`#matching/home/…`은 `src/matching/home`).
   이름과 폴더의 짝은 manifest의 `modules`가 정한다. `src/platform/`처럼 한 폴더로 모은 context는 module을 그 안에 둔다(`platform/health`,
   `platform/realtime`). 이때 파일은 가장 깊은 폴더의 module에 속하므로 manifest의 glob `platform/**`는 `platform/health/` 파일을 포함하지 않는다. app 층 파일은 `src/`의 모든 context를, test 파일은 `src/`의 context와
   `test/`의 공용 파일(`#api-test/….js`)을 이렇게 적는다.

@@ -72,8 +72,8 @@ Mutation test는 visible preflight 후 authoritative state를 바꾸고, transac
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/user/auth/auth-lifecycle.integration.spec.ts
-pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/chat/chat-lifecycle.integration.spec.ts
-pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/roommate-search/roommate-search-lifecycle.integration.spec.ts
+pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/matching/chat/chat-lifecycle.integration.spec.ts
+pnpm --dir apps/api exec vitest run --config ./vitest.config.integration.ts --maxWorkers=1 test/integration/matching/roommate-search/roommate-search-lifecycle.integration.spec.ts
 ```
 
 경로 이동 시 `test/architecture/testing/api-acid-coverage.spec.ts`의 concrete coverage reference와 관련 runbook, shard 실행 시간 표 `test/setup/integration-shard-durations.json`의 key(옮긴 spec은 새 경로로, 지운 spec은 key를 지움)를 함께 갱신한다. 표에 남은 지운 경로는 `test/architecture/testing/integration-shard-sequencer.spec.ts`가 거부하지만, 표에 없는 새 spec은 기본 배정이라 막지 않는다. exact file inventory guard는 만들지 않는다.

@@ -1,6 +1,6 @@
 # Dormitories API module architecture
 
-이 문서는 `apps/api/src/dormitories`의 제품 책임 경계와 수정 위치를 빠르게 찾기 위한 server-side boundary map이다.
+이 문서는 `apps/api/src/matching/dormitories`의 제품 책임 경계와 수정 위치를 빠르게 찾기 위한 server-side boundary map이다.
 
 ## Public boundary
 
@@ -33,7 +33,7 @@
 - `DormitoriesModule` provider/export list는 `composition/dormitories.providers.ts`, `composition/dormitories.exports.ts`가 소유한다.
 - Error contract는 `errors/dormitories.errors.ts`가 소유한다.
 - Shared contract behavior spec은 `packages/shared/test/contracts/dormitory/dormitory-contract.spec.ts`가 소유한다.
-- Architecture fitness는 `test/architecture/domains/dormitories-boundary.spec.ts`가 소유한다.
+- Architecture fitness는 `test/architecture/domains/matching/dormitories-boundary.spec.ts`가 소유한다.
 
 ## Where to change
 
@@ -47,9 +47,9 @@
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  test/architecture/domains/dormitories-boundary.spec.ts \
-  src/dormitories \
-  src/season-participants/dormitory-selection
+  test/architecture/domains/matching/dormitories-boundary.spec.ts \
+  src/matching/dormitories \
+  src/matching/season-participants/dormitory-selection
 pnpm api:typecheck
 git diff --check
 ```

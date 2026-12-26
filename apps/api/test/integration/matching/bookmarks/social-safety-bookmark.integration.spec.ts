@@ -8,7 +8,7 @@ import { roommateSearchResponseSchema } from '@repo/shared/roommate-search/contr
 import request from 'supertest';
 import type { Prisma } from '@repo/database/client';
 import { AuthSessionService } from '#user/auth/sessions/auth-session.service.js';
-import { LifecycleSweepService } from '../../../src/app/lifecycle/lifecycle-sweep.service.js';
+import { LifecycleSweepService } from '../../../../src/app/lifecycle/lifecycle-sweep.service.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {

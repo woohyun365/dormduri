@@ -1,6 +1,6 @@
 # Bookmark slice
 
-`bookmarks/`는 viewer-private saved candidate relation을 소유하는 matching의 module이다. Import 경계는 [API README 모듈 경계](../../README.md#9-모듈-경계)를 따른다. root production TS에는 `bookmark.module.ts`, `bookmark.controller.ts`만 두고, facade/write/read/policy/persistence/presentation 책임을 하위 디렉토리로 분리한다. `README.md`는 docs 예외다.
+`bookmarks/`는 viewer-private saved candidate relation을 소유하는 matching의 module이다. Import 경계는 [API README 모듈 경계](../../../README.md#9-모듈-경계)를 따른다. root production TS에는 `bookmark.module.ts`, `bookmark.controller.ts`만 두고, facade/write/read/policy/persistence/presentation 책임을 하위 디렉토리로 분리한다. `README.md`는 docs 예외다.
 
 ## Public surface
 
@@ -35,7 +35,7 @@
 
 ```bash
 pnpm --dir packages/shared exec vitest run test/contracts/social-safety/bookmark-contract.spec.ts
-pnpm --dir apps/api test -- src/bookmarks/commands/create-bookmark.command.spec.ts src/bookmarks/commands/delete-bookmark.command.spec.ts src/bookmarks/queries/bookmark-list.query.spec.ts src/bookmarks/queries/bookmark-list.cursor.spec.ts src/bookmarks/policies/bookmark-target-policy.evaluator.spec.ts src/bookmarks/repositories/bookmark.repository.spec.ts src/bookmarks/application/bookmark-lifecycle.service.spec.ts src/bookmarks/presenters/bookmark.presenter.spec.ts
+pnpm --dir apps/api test -- src/matching/bookmarks/commands/create-bookmark.command.spec.ts src/matching/bookmarks/commands/delete-bookmark.command.spec.ts src/matching/bookmarks/queries/bookmark-list.query.spec.ts src/matching/bookmarks/queries/bookmark-list.cursor.spec.ts src/matching/bookmarks/policies/bookmark-target-policy.evaluator.spec.ts src/matching/bookmarks/repositories/bookmark.repository.spec.ts src/matching/bookmarks/application/bookmark-lifecycle.service.spec.ts src/matching/bookmarks/presenters/bookmark.presenter.spec.ts
 pnpm api:typecheck
 git diff --check
 ```

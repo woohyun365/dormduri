@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
-const seasonsRoot = join(apiSourceRoot, 'seasons');
+const seasonsRoot = join(apiSourceRoot, 'matching/seasons');
 
 function walkTypeScriptFiles(root: string): string[] {
   return readdirSync(root, { withFileTypes: true }).flatMap((entry) => {

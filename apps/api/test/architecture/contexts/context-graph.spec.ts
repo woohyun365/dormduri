@@ -124,7 +124,7 @@ describe('context graph of apps/api', { timeout: GRAPH_TIMEOUT_MS }, () => {
 
     expect(found).toEqual([
       [1, "'#platform/database/prisma.service.js'로 적습니다."],
-      [2, 'upward: user/auth/sessions/example.ts -> chat/chat.module.ts'],
+      [2, 'upward: user/auth/sessions/example.ts -> matching/chat/chat.module.ts'],
       [3, '파일로 풀리지 않습니다: #platform/database/no-such-file.js'],
     ]);
   });
@@ -428,14 +428,17 @@ describe('context graph judgement', () => {
 
   it('writes a path kept in a variable like an import, and leaves one that names no file', () => {
     const text = [
-      "const path = '../../../src/chat/chat.module.js';",
+      "const path = '../../../../src/matching/chat/chat.module.js';",
       "const sample = './no-such-file.js';",
     ].join('\n');
 
     expect(
-      misplacedSpecifiers(apiRoot, readManifest(apiRoot), 'test/integration/chat/a.ts', text).map(
-        ({ expected }) => expected,
-      ),
+      misplacedSpecifiers(
+        apiRoot,
+        readManifest(apiRoot),
+        'test/integration/matching/chat/a.ts',
+        text,
+      ).map(({ expected }) => expected),
     ).toEqual(['#matching/chat/chat.module.js']);
   });
 

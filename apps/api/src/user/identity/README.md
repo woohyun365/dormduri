@@ -46,7 +46,7 @@
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   src/user/identity \
-  src/season-participants/registration
+  src/matching/season-participants/registration
 pnpm --dir apps/api exec eslint src/user/identity
 pnpm exec prettier --check apps/api/src/user/identity/README.md
 pnpm api:typecheck

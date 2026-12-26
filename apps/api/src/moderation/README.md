@@ -62,7 +62,7 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   src/user/profiles/identity/display/display-identity-nickname-policy.service.spec.ts \
   src/user/profiles/current-user/current-user.service.spec.ts \
   src/user/account-lifecycle/account-deletion/request-account-deletion.command.spec.ts \
-  src/matches/application/matches.service.spec.ts \
+  src/matching/matches/application/matches.service.spec.ts \
   test/architecture/platform/module-boundary.spec.ts
 pnpm api:typecheck
 pnpm --dir apps/api exec eslint <changed files without apps/api prefix>

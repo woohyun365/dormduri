@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
-const chatRoot = join(apiSourceRoot, 'chat');
+const chatRoot = join(apiSourceRoot, 'matching/chat');
 const chatEventsRoot = join(chatRoot, 'events');
 const chatLifecycleEventsRoot = join(chatRoot, 'lifecycle-events');
 const notificationsRoot = join(apiSourceRoot, 'engagement/notifications');

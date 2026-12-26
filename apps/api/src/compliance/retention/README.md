@@ -137,7 +137,7 @@ Retention observability는 파기 작업의 실행 결과와 archive job backlog
 - 봉투 형식(schema version 2, 옛 대칭 version 1은 열기만)과 대상별 payload parser: `packages/retention/data-access`.
 - Retained vault retain behavior: `vault/retained-vault.service.ts`.
 - 보존 core 파기 작업과 문장: `application/retention-core-disposal.tasks.ts`, `packages/database/prisma/sql/`의 `disposeDueRetainedVaultObjects.sql`·`disposeDueRetainedIdentities.sql`·`disposeDetachedRetainedIdentityArchiveJobs.sql`·`lockOrphanRetentionCases.sql`·`disposeOrphanRetentionCases.sql`·`findOldestOrphanRetentionCase.sql`·`disposeDueRetentionAccessLogs.sql`·`disposeOldDataDisposalRecords.sql`.
-- Chat retained body tombstone·봉인: `apps/api/src/chat/retention/conversation-retained-body.service.ts`.
+- Chat retained body tombstone·봉인: `apps/api/src/matching/chat/retention/conversation-retained-body.service.ts`.
 - Archive target source row transformations: profiles identity, season-participants, matches, chat, account-lifecycle `retention/` handlers listed above.
 - Retention sweep facade used by lifecycle: `application/`.
 - Backlog snapshot, metric, alert candidate signal: `observability/`.

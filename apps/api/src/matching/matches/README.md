@@ -1,6 +1,6 @@
 # Matches API module architecture
 
-이 문서는 `apps/api/src/matches` 내부 책임 경계, public surface, transaction invariant, 수정 위치를 빠르게 찾기 위한 server-side boundary map이다.
+이 문서는 `apps/api/src/matching/matches` 내부 책임 경계, public surface, transaction invariant, 수정 위치를 빠르게 찾기 위한 server-side boundary map이다.
 
 Matches는 2인실 roommate match request, active match, unmatch, match history, score projection 노출 판단을 소유한다. Chat thread, roommate search read model, social-safety ledger, retention vault 자체는 각 owner의 source-of-truth를 유지하고 matches는 좁은 port나 read projection만 사용한다.
 
@@ -168,21 +168,21 @@ Architecture guards should enforce the final product shape as refactor phases la
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   test/architecture/platform/module-boundary.spec.ts \
   test/architecture/cross-domain/chat-boundary.spec.ts \
-  src/matches/application/matches.service.spec.ts \
-  src/matches/matches.controller.spec.ts \
-  src/matches/history/materialization/match-history-row.builder.spec.ts \
-  src/matches/history/materialization/match-history-score-snapshot.builder.spec.ts \
-  src/matches/history/application/match-history-materialization.service.spec.ts \
-  src/matches/history/application/match-history-query.service.spec.ts \
-  src/matches/history/presenters/match-history.presenter.spec.ts \
-  src/matches/active/presenters/active-match.presenter.spec.ts \
-  src/matches/requests/commands/match-request-command-flow.spec.ts \
-  src/matches/active/commands/unmatch-command-flow.spec.ts \
-  src/matches/requests/policies/match-request-expiration.policy.spec.ts \
-  src/matches/persistence/match-pair-identity.spec.ts \
-  src/matches/scoring/match-score-projection.spec.ts \
-  src/matches/scoring/match-score.shared-algorithm.spec.ts \
-  src/matches/active/context/active-match-context.guard.spec.ts
+  src/matching/matches/application/matches.service.spec.ts \
+  src/matching/matches/matches.controller.spec.ts \
+  src/matching/matches/history/materialization/match-history-row.builder.spec.ts \
+  src/matching/matches/history/materialization/match-history-score-snapshot.builder.spec.ts \
+  src/matching/matches/history/application/match-history-materialization.service.spec.ts \
+  src/matching/matches/history/application/match-history-query.service.spec.ts \
+  src/matching/matches/history/presenters/match-history.presenter.spec.ts \
+  src/matching/matches/active/presenters/active-match.presenter.spec.ts \
+  src/matching/matches/requests/commands/match-request-command-flow.spec.ts \
+  src/matching/matches/active/commands/unmatch-command-flow.spec.ts \
+  src/matching/matches/requests/policies/match-request-expiration.policy.spec.ts \
+  src/matching/matches/persistence/match-pair-identity.spec.ts \
+  src/matching/matches/scoring/match-score-projection.spec.ts \
+  src/matching/matches/scoring/match-score.shared-algorithm.spec.ts \
+  src/matching/matches/active/context/active-match-context.guard.spec.ts
 pnpm api:typecheck
 pnpm --dir apps/api exec eslint <changed files without apps/api prefix>
 git diff --check

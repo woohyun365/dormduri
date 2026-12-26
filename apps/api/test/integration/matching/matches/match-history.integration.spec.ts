@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MatchesService } from '#matching/matches/application/matches.service.js';
-import { LifecycleSweepService } from '../../../src/app/lifecycle/lifecycle-sweep.service.js';
+import { LifecycleSweepService } from '../../../../src/app/lifecycle/lifecycle-sweep.service.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { createIntegrationApp } from '#api-test/integration/_support/integration-app.js';
 import {

@@ -1,6 +1,6 @@
 # Chat API module architecture
 
-채팅 도메인의 server-side boundary map이다. 이 문서는 구현 세부가 아니라 다음 세션이 `apps/api/src/chat` 책임, public surface, 수정 위치를 빠르게 파악하기 위한 orientation note다.
+채팅 도메인의 server-side boundary map이다. 이 문서는 구현 세부가 아니라 다음 세션이 `apps/api/src/matching/chat` 책임, public surface, 수정 위치를 빠르게 파악하기 위한 orientation note다.
 
 ## Public boundary
 
@@ -58,7 +58,7 @@
 
 - Root production TypeScript file은 `chat.module.ts`, `chat.controller.ts`만 허용한다.
 - Root spec file은 `chat.controller.spec.ts`만 허용한다.
-- Cross-domain chat boundary는 `apps/api/test/architecture/cross-domain/chat-boundary.spec.ts`와 `apps/api/test/architecture/domains/chat-boundary.spec.ts`가 고정한다.
+- Cross-domain chat boundary는 `apps/api/test/architecture/cross-domain/chat-boundary.spec.ts`와 `apps/api/test/architecture/domains/matching/chat-boundary.spec.ts`가 고정한다.
 - Chat context guard/resolver boundary는 `context/chat-thread-context.guard.spec.ts`, `context/chat-thread-context.resolver.spec.ts`가 고정한다.
 - Shared chat/realtime behavior contract는 `packages/shared/test/contracts/chat/chat-realtime-contract.spec.ts`가 소유한다.
 - ChatModule provider/export wiring은 `composition/chat.providers.ts`와 `composition/chat.exports.ts`가 소유한다. `chat.module.ts`는 imports/controllers/provider-export summary만 유지한다.
@@ -85,7 +85,7 @@
 - Realtime thread 구독 판정/gateway/dispatcher/message·subscribe rate-limit behavior와 chat metric recorder: `realtime/`. 연결 인증 순서·연결 한도·Origin·transport는 `src/platform/realtime`(realtime platform), 연결 ticket 발급·소비는 auth(`auth/realtime-tickets/`)가 소유한다. chat namespace는 합성 계정 허용 없이 등록해 합성 계정 연결을 거부한다.
 - Chat/realtime Prometheus definition catalog: `realtime/chat-realtime-metric.definitions.ts`.
 - Transactional outbox and replay behavior: `outbox/`.
-- 실시간 다시 등록: 채팅을 여는 변경이 `composition/chat.providers.ts`의 `CHAT_REALTIME_PROVIDERS`를 `CHAT_PROVIDERS`에 넣고 `chat.module.ts`에 `RealtimeModule`·`BackgroundJobsModule` import를 되살린다. 작업 멈춤·반복 실패 경보(`infra/observability/prometheus/rules/background-job-alerts.yml`)의 `chat_realtime_dispatcher`도 함께 되살린다. 매칭을 먼저 열면 매칭 시작·종료가 채팅 전달 기록을 다시 쓰므로, 그 기록을 7일 뒤 지울 작업도 함께 등록한다([data-retention.md DR-R22](../../../../docs/policies/data-retention.md)).
+- 실시간 다시 등록: 채팅을 여는 변경이 `composition/chat.providers.ts`의 `CHAT_REALTIME_PROVIDERS`를 `CHAT_PROVIDERS`에 넣고 `chat.module.ts`에 `RealtimeModule`·`BackgroundJobsModule` import를 되살린다. 작업 멈춤·반복 실패 경보(`infra/observability/prometheus/rules/background-job-alerts.yml`)의 `chat_realtime_dispatcher`도 함께 되살린다. 매칭을 먼저 열면 매칭 시작·종료가 채팅 전달 기록을 다시 쓰므로, 그 기록을 7일 뒤 지울 작업도 함께 등록한다([data-retention.md DR-R22](../../../../../docs/policies/data-retention.md)).
 - Realtime payload mapping: `events/`.
 - Shared chat/realtime response/event contracts: `packages/shared/src/chat/**` and `packages/shared/test/contracts/chat/**` specs.
 
@@ -94,10 +94,10 @@
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
   test/architecture/cross-domain/chat-boundary.spec.ts \
-  test/architecture/domains/chat-boundary.spec.ts \
-  src/chat/context/chat-thread-context.guard.spec.ts \
-  src/chat/context/chat-thread-context.resolver.spec.ts \
-  src/chat
+  test/architecture/domains/matching/chat-boundary.spec.ts \
+  src/matching/chat/context/chat-thread-context.guard.spec.ts \
+  src/matching/chat/context/chat-thread-context.resolver.spec.ts \
+  src/matching/chat
 pnpm --dir packages/shared exec vitest run test/contracts/chat/chat-realtime-contract.spec.ts
 pnpm api:typecheck
 git diff --check

@@ -1,6 +1,6 @@
 # Season Participants API module architecture
 
-이 문서는 `apps/api/src/season-participants`의 제품 책임 경계, public surface, final directory ownership을 빠르게 찾기 위한 server-side boundary map이다.
+이 문서는 `apps/api/src/matching/season-participants`의 제품 책임 경계, public surface, final directory ownership을 빠르게 찾기 위한 server-side boundary map이다.
 
 ## Public boundary
 
@@ -55,7 +55,7 @@
 
 ## Architecture guard
 
-- Final structure boundary: `apps/api/test/architecture/domains/season-participants-boundary.spec.ts`.
+- Final structure boundary: `apps/api/test/architecture/domains/matching/season-participants-boundary.spec.ts`.
 - Route/domain context inventory: `apps/api/test/architecture/domain-context/domain-context-route-matrix.spec.ts`.
 - Shared contract behavior: `packages/shared/test/contracts/season/season-participation-contract.spec.ts`.
 - Root spec surface는 controller spec만 허용한다. Module/provider/export fitness는 architecture guard와 `composition/` source-of-truth가 소유한다. Slice behavior spec은 owner-adjacent directory에 둔다.
@@ -82,9 +82,9 @@
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  test/architecture/domains/season-participants-boundary.spec.ts \
-  test/architecture/domains/dormitories-boundary.spec.ts \
-  src/season-participants
+  test/architecture/domains/matching/season-participants-boundary.spec.ts \
+  test/architecture/domains/matching/dormitories-boundary.spec.ts \
+  src/matching/season-participants
 pnpm api:typecheck
 git diff --check
 ```

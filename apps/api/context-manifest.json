@@ -79,15 +79,15 @@
     {
       "name": "matching",
       "modules": {
-        "seasons": "seasons",
-        "season-participants": "season-participants",
-        "roommate-search": "roommate-search",
-        "matches": "matches",
-        "chat": "chat",
-        "dormitories": "dormitories",
-        "home": "home-dashboard",
-        "public-profiles": "public-profiles",
-        "bookmarks": "bookmarks"
+        "seasons": "matching/seasons",
+        "season-participants": "matching/season-participants",
+        "roommate-search": "matching/roommate-search",
+        "matches": "matching/matches",
+        "chat": "matching/chat",
+        "dormitories": "matching/dormitories",
+        "home": "matching/home",
+        "public-profiles": "matching/public-profiles",
+        "bookmarks": "matching/bookmarks"
       },
       "public": [
         "chat/chat.module.ts",

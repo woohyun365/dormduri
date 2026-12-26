@@ -44,7 +44,7 @@ const FE_DECISIONS = 'docs/architecture/decisions/fe.md';
 const BE_DECISIONS = 'docs/architecture/decisions/be.md';
 const PATH_DOMAINS = 'docs/policies/path-domains.json';
 const SCREEN_MODEL = 'apps/web/src/screens/landing/model/view.ts';
-const API_SEASON = 'apps/api/src/seasons/season.service.ts';
+const API_SEASON = 'apps/api/src/matching/seasons/season.service.ts';
 const DRAFT = '.artifacts/review/lifecycle.md';
 const DRAFT_OUT = '.artifacts/review/out/lifecycle-section.md';
 const BINDING_OUT = '.artifacts/review/out/binding.md';
@@ -224,8 +224,12 @@ const PATH_TABLE = {
   confirmedBy: { status: 'draft', date: null, basis: null },
   productRoots: ['apps/**'],
   entries: [
-    { globs: ['apps/api/src/seasons/**'], domains: ['season-lifecycle'] },
-    { globs: ['apps/api/src/**'], except: ['apps/api/src/seasons/**'], domains: ['runtime'] },
+    { globs: ['apps/api/src/matching/seasons/**'], domains: ['season-lifecycle'] },
+    {
+      globs: ['apps/api/src/**'],
+      except: ['apps/api/src/matching/seasons/**'],
+      domains: ['runtime'],
+    },
   ],
   noDomain: [],
   irreversiblePaths: [],

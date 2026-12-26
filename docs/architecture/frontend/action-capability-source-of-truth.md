@@ -140,19 +140,19 @@ FE는 다음 원칙을 따른다.
 
 ## 주요 구현 위치
 
-| 책임                                  | 구현 위치                                                                                           |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| canonical registration row policy     | `apps/api/src/season-participants/policies/registration-complete-participant.prisma-policy.ts`      |
-| current participation aggregate       | `apps/api/src/season-participants/application/current-season-participation-view.query.ts`           |
-| Match overview                        | `apps/api/src/matches/overview/match-overview.query.ts`                                             |
-| request action projector              | `apps/api/src/matches/requests/presenters/match-request-actions.presenter.ts`                       |
-| request list delegation               | `apps/api/src/matches/requests/queries/list-current-season-requests.query.ts`                       |
-| Home aggregate/overview reuse         | `apps/api/src/home-dashboard/application/home-dashboard-counts.query.ts`, `home-dashboard.query.ts` |
-| Roommate request preflight projection | `apps/api/src/roommate-search/integration/roommate-search.reader.ts`                                |
-| request metadata reader               | `apps/api/src/matches/requests/queries/match-request-search-metadata.query.ts`                      |
-| shared contracts                      | `packages/shared/src/match/contract/summary.ts`, `packages/profile/contract/src/public.ts`          |
-| Matching FE decision mapping          | `apps/web/src/main/tabs/matching/model/matching-request-view.ts`                                    |
-| Roommate FE reason mapping            | `apps/web/src/main/tabs/roommate-list/model/actions/roommateActionReasonCopy.ts`                    |
+| 책임                                  | 구현 위치                                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| canonical registration row policy     | `apps/api/src/matching/season-participants/policies/registration-complete-participant.prisma-policy.ts` |
+| current participation aggregate       | `apps/api/src/matching/season-participants/application/current-season-participation-view.query.ts`      |
+| Match overview                        | `apps/api/src/matching/matches/overview/match-overview.query.ts`                                        |
+| request action projector              | `apps/api/src/matching/matches/requests/presenters/match-request-actions.presenter.ts`                  |
+| request list delegation               | `apps/api/src/matching/matches/requests/queries/list-current-season-requests.query.ts`                  |
+| Home aggregate/overview reuse         | `apps/api/src/matching/home/application/home-dashboard-counts.query.ts`, `home-dashboard.query.ts`      |
+| Roommate request preflight projection | `apps/api/src/matching/roommate-search/integration/roommate-search.reader.ts`                           |
+| request metadata reader               | `apps/api/src/matching/matches/requests/queries/match-request-search-metadata.query.ts`                 |
+| shared contracts                      | `packages/shared/src/match/contract/summary.ts`, `packages/profile/contract/src/public.ts`              |
+| Matching FE decision mapping          | `apps/web/src/main/tabs/matching/model/matching-request-view.ts`                                        |
+| Roommate FE reason mapping            | `apps/web/src/main/tabs/roommate-list/model/actions/roommateActionReasonCopy.ts`                        |
 
 ## 검증 기준
 

@@ -177,12 +177,12 @@ const configFactoryBaseline = {
     ],
   },
   'chat-realtime.config': {
-    owner: 'chat/realtime',
-    path: 'src/chat/realtime/chat-realtime.config.ts',
+    owner: 'matching/chat/realtime',
+    path: 'src/matching/chat/realtime/chat-realtime.config.ts',
     consumers: [
-      'src/chat/composition/chat.providers.ts',
-      'src/chat/realtime/chat-realtime-rate-limiter.service.ts',
-      'src/chat/realtime/chat-realtime.env.ts',
+      'src/matching/chat/composition/chat.providers.ts',
+      'src/matching/chat/realtime/chat-realtime-rate-limiter.service.ts',
+      'src/matching/chat/realtime/chat-realtime.env.ts',
       'src/app/config/composition/api-config.registry.ts',
     ],
   },

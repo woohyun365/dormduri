@@ -7,8 +7,8 @@ import { DORMITORY_SELECTION_CATALOG_PORT } from '#matching/dormitories/selectio
 
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
-const dormitoriesRoot = join(apiSourceRoot, 'dormitories');
-const seasonParticipantsRoot = join(apiSourceRoot, 'season-participants');
+const dormitoriesRoot = join(apiSourceRoot, 'matching/dormitories');
+const seasonParticipantsRoot = join(apiSourceRoot, 'matching/season-participants');
 
 function moduleMetadata<T>(target: object, key: 'imports' | 'providers' | 'exports'): T[] {
   return (Reflect.getMetadata(key, target) ?? []) as T[];

@@ -7,7 +7,12 @@ import { importedPaths, readManifest } from '../contexts/context-graph.support.j
 const apiRoot = process.cwd();
 const srcRoot = join(apiRoot, 'src');
 const realtimeRoot = join(srcRoot, 'platform/realtime');
-const productDomainRoots = ['chat', 'matches', 'engagement/notifications', 'user/auth'];
+const productDomainRoots = [
+  'matching/chat',
+  'matching/matches',
+  'engagement/notifications',
+  'user/auth',
+];
 const allowedOutsideRoots = ['platform', 'platform/config'];
 
 function listProductionSources(directory: string): string[] {
@@ -47,10 +52,10 @@ describe('realtime platform boundary', () => {
 
   it.each([
     "import { ChatModule } from '#matching/chat/chat.module.js';",
-    "import { ChatModule } from '../../chat/chat.module.js';",
+    "import { ChatModule } from '../../matching/chat/chat.module.js';",
   ])('sees an import of a product domain in either form: %s', (source) => {
     expect(readAppImports(join(realtimeRoot, 'realtime.module.ts'), source)).toEqual([
-      'chat/chat.module.js',
+      'matching/chat/chat.module.js',
     ]);
   });
 

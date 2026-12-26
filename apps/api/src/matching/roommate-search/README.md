@@ -1,6 +1,6 @@
 # Roommate-search API module architecture
 
-This document is the server-side boundary map for `apps/api/src/roommate-search`. It explains the product responsibility, public surface, and canonical change locations for roommate discovery/search work.
+This document is the server-side boundary map for `apps/api/src/matching/roommate-search`. It explains the product responsibility, public surface, and canonical change locations for roommate discovery/search work.
 
 ## Public boundary
 
@@ -68,9 +68,9 @@ Architecture specs own cross-cutting fitness rules:
 - Read-side composition across profile/social-safety metadata: `integration/`.
 - Search metric definition catalog: `observability/roommate-search-metric.definitions.ts`.
 - Search request/candidate metric recording: `integration/roommate-search.reader.ts`.
-- Profile target materialization: `apps/api/src/public-profiles/contracts` public reader surface.
-- Bookmark relation authority: `apps/api/src/bookmarks`; block relation authority: `apps/api/src/social-safety/blocks`.
-- Match score authority: `apps/api/src/matches/scoring` and match score ports.
+- Profile target materialization: `apps/api/src/matching/public-profiles/contracts` public reader surface.
+- Bookmark relation authority: `apps/api/src/matching/bookmarks`; block relation authority: `apps/api/src/social-safety/blocks`.
+- Match score authority: `apps/api/src/matching/matches/scoring` and match score ports.
 
 ## Useful verification
 
@@ -79,10 +79,10 @@ pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorker
   test/architecture/contexts/context-graph.spec.ts \
   test/architecture/domains/user/profiles-boundary.spec.ts \
   test/architecture/platform/module-boundary.spec.ts \
-  src/roommate-search \
-  test/integration/roommate-search/roommate-search-lifecycle.integration.spec.ts \
+  src/matching/roommate-search \
+  test/integration/matching/roommate-search/roommate-search-lifecycle.integration.spec.ts \
   test/integration/user/profiles/profile-match-score.integration.spec.ts
 pnpm api:typecheck
-pnpm --dir apps/api exec eslint src/roommate-search
+pnpm --dir apps/api exec eslint src/matching/roommate-search
 git diff --check
 ```

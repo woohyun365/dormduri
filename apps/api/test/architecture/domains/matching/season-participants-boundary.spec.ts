@@ -14,11 +14,11 @@ import { CurrentSeasonParticipationViewQuery } from '#matching/season-participan
 import { SeasonParticipantsModule } from '#matching/season-participants/season-participants.module.js';
 import { SeasonParticipantsService } from '#matching/season-participants/application/season-participants.service.js';
 
-import { readManifest, specifierPath } from '../contexts/context-graph.support.js';
+import { readManifest, specifierPath } from '../../contexts/context-graph.support.js';
 
 const apiRoot = process.cwd();
 const apiSourceRoot = join(apiRoot, 'src');
-const seasonParticipantsRoot = join(apiSourceRoot, 'season-participants');
+const seasonParticipantsRoot = join(apiSourceRoot, 'matching/season-participants');
 const platformDomainContextRoot = join(apiSourceRoot, 'platform/domain-context');
 
 function moduleMetadata<T>(
@@ -81,7 +81,7 @@ const participantPublicSurfaces = {
 const manifest = readManifest(apiRoot);
 
 function participantImportViolations(caller: string, source: string): string[] {
-  if (caller.startsWith('season-participants/')) return [];
+  if (caller.startsWith('matching/season-participants/')) return [];
   const file = ts.createSourceFile(caller, source, ts.ScriptTarget.Latest, true);
   const violations = new Set<string>();
   // Literal module references only; runtime-computed imports require semantic review.
@@ -90,8 +90,8 @@ function participantImportViolations(caller: string, source: string): string[] {
     const path = specifierPath(manifest, `src/${caller}`, node.text)
       ?.replace(/^src\//, '')
       .replace(/\.(?:js|ts)$/, '');
-    if (!path?.startsWith('season-participants/')) return;
-    const target = path.slice('season-participants/'.length);
+    if (!path?.startsWith('matching/season-participants/')) return;
+    const target = path.slice('matching/season-participants/'.length);
     if (Object.hasOwn(participantPublicSurfaces, target)) return;
     violations.add(path);
   }
@@ -213,7 +213,7 @@ describe('season-participants product architecture boundary', () => {
   ])('rejects external implementation imports at %s', (target) => {
     expect(
       participantImportViolations(
-        'matches/requests/consumer.ts',
+        'matching/matches/requests/consumer.ts',
         `import { implementation } from '../../season-participants/${target}.js';`,
       ),
     ).toHaveLength(1);
@@ -229,7 +229,9 @@ describe('season-participants product architecture boundary', () => {
     `import { implementation } from '#matching/season-participants/registration/finalize-season-registration.command.js';`,
     `type Implementation = import('#matching/season-participants/deregistration/deregister-season-participant.command.js').DeregisterSeasonParticipantCommand;`,
   ])('rejects alternate literal internal import forms: %s', (source) => {
-    expect(participantImportViolations('matches/requests/consumer.ts', source)).toHaveLength(1);
+    expect(
+      participantImportViolations('matching/matches/requests/consumer.ts', source),
+    ).toHaveLength(1);
   });
 
   it.each([
@@ -245,7 +247,7 @@ describe('season-participants product architecture boundary', () => {
   ])('preserves public surfaces and existing pure projections: %s', (target) => {
     expect(
       participantImportViolations(
-        'matches/requests/consumer.ts',
+        'matching/matches/requests/consumer.ts',
         `import { publicSurface } from '../../season-participants/${target}.js';`,
       ),
     ).toEqual([]);
@@ -271,21 +273,21 @@ describe('season-participants product architecture boundary', () => {
     for (const extension of ['.ts', '']) {
       expect(
         participantImportViolations(
-          'matches/consumer.ts',
+          'matching/matches/consumer.ts',
           `import { command } from '../season-participants/registration/finalize-season-registration.command${extension}';`,
         ),
       ).toHaveLength(1);
     }
     expect(
       participantImportViolations(
-        'matches/consumer.ts',
+        'matching/matches/consumer.ts',
         `import { value } from '../season-participants-extra/registration/example.js';`,
       ),
     ).toEqual([]);
   });
 
   it('keeps the archive handler with its owner, which registers it with retention', () => {
-    const source = `import { archiveSeasonProfileHistoryJob } from '../../../../season-participants/retention/season-profile-history-archive.handler.js';`;
+    const source = `import { archiveSeasonProfileHistoryJob } from '../../../../matching/season-participants/retention/season-profile-history-archive.handler.js';`;
     expect(
       participantImportViolations(
         'compliance/retention/archive-jobs/targets/archive-target-handlers.ts',
@@ -294,14 +296,14 @@ describe('season-participants product architecture boundary', () => {
     ).toHaveLength(1);
     expect(
       participantImportViolations(
-        'season-participants/retention/season-participant-retention-targets.ts',
+        'matching/season-participants/retention/season-participant-retention-targets.ts',
         `import { archiveSeasonProfileHistoryJob } from './season-profile-history-archive.handler.js';`,
       ),
     ).toEqual([]);
   });
 
   it('keeps the deletion hold source with its owner, which registers it with the account deletion', () => {
-    const source = `import { hasParticipantEnforcementRecordSinceTx } from '../../../season-participants/retention/participant-enforcement-record.query.js';`;
+    const source = `import { hasParticipantEnforcementRecordSinceTx } from '../../../matching/season-participants/retention/participant-enforcement-record.query.js';`;
     const nearSource = `import { hasParticipantEnforcementRecordSinceTx } from '../../season-participants/retention/participant-enforcement-record.query.js';`;
     expect(
       participantImportViolations(
@@ -315,19 +317,21 @@ describe('season-participants product architecture boundary', () => {
         source,
       ),
     ).toHaveLength(1);
-    expect(participantImportViolations('matches/requests/consumer.ts', nearSource)).toHaveLength(1);
+    expect(
+      participantImportViolations('matching/matches/requests/consumer.ts', nearSource),
+    ).toHaveLength(1);
   });
 
   it('preserves owner-internal imports and ignores comments or ordinary strings', () => {
     expect(
       participantImportViolations(
-        'season-participants/application/owner.ts',
+        'matching/season-participants/application/owner.ts',
         `import { command } from '../deregistration/deregister-season-participant.command.js';`,
       ),
     ).toEqual([]);
     expect(
       participantImportViolations(
-        'matches/consumer.ts',
+        'matching/matches/consumer.ts',
         `// import { command } from '../season-participants/commands/example.js';\nconst note = "from '../season-participants/commands/example.js'";`,
       ),
     ).toEqual([]);

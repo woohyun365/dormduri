@@ -105,7 +105,7 @@
       "{workspaceRoot}/apps/api/tsconfig.build.json",
       "{workspaceRoot}/apps/api/src/app/restore-replay/restore-replay.cli.ts",
       "{workspaceRoot}/apps/api/src/platform/background-jobs/README.md",
-      "{workspaceRoot}/apps/api/src/chat/README.md",
+      "{workspaceRoot}/apps/api/src/matching/chat/README.md",
       "{workspaceRoot}/apps/api/src/platform/database/README.md",
       "{workspaceRoot}/apps/api/src/compliance/retention/README.md",
       "{workspaceRoot}/docs/README.md",

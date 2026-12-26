@@ -65,7 +65,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/claimChatRealtimeOutboxEvents.sql',
-    owner: 'chat/outbox',
+    owner: 'matching/chat/outbox',
     category: 'worker-claim',
     requiredPatterns: [
       /FROM\s+"ChatRealtimeOutboxEvent"/i,
@@ -385,7 +385,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findChatRealtimeOutboxRecipients.sql',
-    owner: 'chat/outbox',
+    owner: 'matching/chat/outbox',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"ChatRealtimeEventRecipient"/i,
@@ -437,7 +437,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findChatRealtimeReplayCursor.sql',
-    owner: 'chat/outbox',
+    owner: 'matching/chat/outbox',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"ChatRealtimeEventRecipient"/i,
@@ -448,7 +448,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findChatRealtimeReplayEvents.sql',
-    owner: 'chat/outbox',
+    owner: 'matching/chat/outbox',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"ChatRealtimeEventRecipient"\s+AS\s+recipient/i,
@@ -498,7 +498,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findActiveChatThreadSearchMetadata.sql',
-    owner: 'chat/queries',
+    owner: 'matching/chat/queries',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"ConversationThread"\s+AS\s+conversation/i,
@@ -513,7 +513,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findDirectionLimitReachedMatchRequestSearchMetadata.sql',
-    owner: 'matches/requests',
+    owner: 'matching/matches/requests',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"MatchRequest"/i,
@@ -527,7 +527,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/findPendingMatchRequestSearchMetadata.sql',
-    owner: 'matches/requests',
+    owner: 'matching/matches/requests',
     category: 'typedsql-query',
     requiredPatterns: [
       /FROM\s+"MatchRequest"/i,
@@ -634,7 +634,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockActiveMatchRow.sql',
-    owner: 'matches/active',
+    owner: 'matching/matches/active',
     category: 'db-time',
     requiredPatterns: [
       /EXTRACT\s*\(\s*EPOCH\s+FROM\s+clock_timestamp\s*\(\s*\)\s*\)/i,
@@ -685,7 +685,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/lockMatchRequestRow.sql',
-    owner: 'matches/requests',
+    owner: 'matching/matches/requests',
     category: 'row-lock',
     requiredPatterns: [/FROM\s+"MatchRequest"/i, /WHERE\s+id\s+=\s+\$1/i, /FOR\s+UPDATE/i],
     rationale: 'match request mutation paths explicitly lock the aggregate row.',
@@ -850,7 +850,7 @@ export const sqlAssetInventory: readonly SqlAssetInventoryEntry[] = [
   }),
   sqlEntry({
     path: 'prisma/sql/pruneExpiredChatRealtimeOutboxEvents.sql',
-    owner: 'chat/outbox',
+    owner: 'matching/chat/outbox',
     category: 'cleanup-delete',
     requiredPatterns: [
       /DELETE\s+FROM\s+"ChatRealtimeOutboxEvent"/i,

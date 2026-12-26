@@ -23,41 +23,9 @@
       "dormduri-source": "./src/engagement/*.ts",
       "default": "./dist/engagement/*.js"
     },
-    "#matching/seasons/*.js": {
-      "dormduri-source": "./src/seasons/*.ts",
-      "default": "./dist/seasons/*.js"
-    },
-    "#matching/season-participants/*.js": {
-      "dormduri-source": "./src/season-participants/*.ts",
-      "default": "./dist/season-participants/*.js"
-    },
-    "#matching/roommate-search/*.js": {
-      "dormduri-source": "./src/roommate-search/*.ts",
-      "default": "./dist/roommate-search/*.js"
-    },
-    "#matching/matches/*.js": {
-      "dormduri-source": "./src/matches/*.ts",
-      "default": "./dist/matches/*.js"
-    },
-    "#matching/chat/*.js": {
-      "dormduri-source": "./src/chat/*.ts",
-      "default": "./dist/chat/*.js"
-    },
-    "#matching/dormitories/*.js": {
-      "dormduri-source": "./src/dormitories/*.ts",
-      "default": "./dist/dormitories/*.js"
-    },
-    "#matching/home/*.js": {
-      "dormduri-source": "./src/home-dashboard/*.ts",
-      "default": "./dist/home-dashboard/*.js"
-    },
-    "#matching/public-profiles/*.js": {
-      "dormduri-source": "./src/public-profiles/*.ts",
-      "default": "./dist/public-profiles/*.js"
-    },
-    "#matching/bookmarks/*.js": {
-      "dormduri-source": "./src/bookmarks/*.ts",
-      "default": "./dist/bookmarks/*.js"
+    "#matching/*.js": {
+      "dormduri-source": "./src/matching/*.ts",
+      "default": "./dist/matching/*.js"
     },
     "#safety/*.js": {
       "dormduri-source": "./src/social-safety/*.ts",

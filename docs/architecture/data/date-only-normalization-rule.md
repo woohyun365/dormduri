@@ -72,6 +72,6 @@ Legal contract(`@repo/legal-contract`)는 같은 ISO datetime 규칙(`z.iso.date
 ## 현재 적용 상태
 
 현재 백엔드 `@db.Date` 필드는 시즌 도메인에 집중되어 있고,
-`apps/api/src/seasons/*`에 위 규칙이 반영되어 있다.
+`apps/api/src/matching/seasons/*`에 위 규칙이 반영되어 있다.
 
 즉 새 date-only 필드가 생기기 전까지는 시즌 도메인이 기준 구현이다.

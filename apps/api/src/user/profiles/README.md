@@ -1,6 +1,6 @@
 # Profiles API module architecture
 
-This document is the server-side boundary map for `apps/api/src/user/profiles`. It explains the product responsibility, public surface, and canonical change locations for account display/academic identity and the current-user screen. Public profile reads belong to [public-profiles](../../public-profiles/README.md) in matching.
+This document is the server-side boundary map for `apps/api/src/user/profiles`. It explains the product responsibility, public surface, and canonical change locations for account display/academic identity and the current-user screen. Public profile reads belong to [public-profiles](../../matching/public-profiles/README.md) in matching.
 
 ## Public boundary
 
@@ -71,7 +71,7 @@ Architecture specs own cross-cutting fitness rules:
 
 ## Where to change profile behavior
 
-- Season profile draft/write/registration completeness: `apps/api/src/season-participants`.
+- Season profile draft/write/registration completeness: `apps/api/src/matching/season-participants`.
 - Current-user routes and facade: `current-user/current-user.controller.ts`, `current-user/current-user.service.ts`; nickname
   check: `current-user/current-user-nickname-check.controller.ts`, `current-user/current-user-nickname-check.query.ts`,
   `current-user/current-user-nickname-check-admission.service.ts`; read model:
@@ -80,8 +80,8 @@ Architecture specs own cross-cutting fitness rules:
   `identity/display/display-identity-edit.policy.ts`, `identity/display/nickname-cooldown.policy.ts`; shared nickname invariant
   provider: `identity/display/display-identity-nickname-policy.service.ts`, `identity/display/display-identity.module.ts`.
 - Academic identity correction: `identity/academic/`.
-- Season lock on nickname and academic identity: `apps/api/src/season-participants/identity-lock`; season and matching part of the current-user
-  screen: `apps/api/src/matches/application/current-user-season-status.query.ts`.
+- Season lock on nickname and academic identity: `apps/api/src/matching/season-participants/identity-lock`; season and matching part of the current-user
+  screen: `apps/api/src/matching/matches/application/current-user-season-status.query.ts`.
 - Identity audit and its retained payload archive handlers: `identity/audit/`, `identity/retention/`.
 - Onboarding notice dismissal: `apps/api/src/user/accounts/onboarding`; account deletion: `apps/api/src/user/account-lifecycle/account-deletion`.
 - Policy source of truth: `docs/policies/profile-model.md` and `docs/policies/season-participation.md`; current-user route access `docs/policies/authentication.md`.

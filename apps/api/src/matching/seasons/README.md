@@ -1,10 +1,10 @@
 # Seasons API module architecture
 
-이 문서는 `apps/api/src/seasons` 내부 책임 경계, public surface, directory ownership, 수정 위치를 빠르게 찾기 위한 server-side boundary map이다.
+이 문서는 `apps/api/src/matching/seasons` 내부 책임 경계, public surface, directory ownership, 수정 위치를 빠르게 찾기 위한 server-side boundary map이다.
 
 ## Public boundary
 
-외부 domain production code는 seasons 내부 runtime/operations 구현을 직접 import하지 않는다. 현재 시즌 문맥이 필요한 도메인은 기본적으로 `SEASON_CONTEXT_PORT` / `SeasonContextPort`를 사용한다. 단, campus 운영 여부와 current season context를 함께 projection해야 하는 read-model/policy path는 stable helper `runtime/campus-service-state.query.ts`만 직접 사용할 수 있다. 이 helper를 새로 쓸 수 있는 곳은 matching 안 module이다. matching 위 context는 port만 쓰고, 아래 context(user 등)는 port도 새로 import하지 않는다. `account-lifecycle`은 자기 port로 시즌 문맥을 받고 `season-participants`가 이 port를 써서 답한다. `social-safety`의 차단 판정이 이 helper를 직접 import하는 한 줄은 context graph 기준선에 남은 위반이다([API README 모듈 경계](../../README.md#9-모듈-경계)).
+외부 domain production code는 seasons 내부 runtime/operations 구현을 직접 import하지 않는다. 현재 시즌 문맥이 필요한 도메인은 기본적으로 `SEASON_CONTEXT_PORT` / `SeasonContextPort`를 사용한다. 단, campus 운영 여부와 current season context를 함께 projection해야 하는 read-model/policy path는 stable helper `runtime/campus-service-state.query.ts`만 직접 사용할 수 있다. 이 helper를 새로 쓸 수 있는 곳은 matching 안 module이다. matching 위 context는 port만 쓰고, 아래 context(user 등)는 port도 새로 import하지 않는다. `account-lifecycle`은 자기 port로 시즌 문맥을 받고 `season-participants`가 이 port를 써서 답한다. `social-safety`의 차단 판정이 이 helper를 직접 import하는 한 줄은 context graph 기준선에 남은 위반이다([API README 모듈 경계](../../../README.md#9-모듈-경계)).
 
 - `SeasonsModule`: public current season route와 runtime/cache/operations provider wiring을 제공한다. 사용자 API에는 시즌 운영 route가 없다.
 - `GET /api/seasons/current?campus=...`: 운영 캠퍼스의 사용자용 current season snapshot을 반환한다.
@@ -50,7 +50,7 @@
 ## Architecture guard
 
 Import 방향과 다른 context에 여는 공개 entry는 `apps/api/test/architecture/contexts/context-graph.spec.ts`가, `operations/`가 `cache/`를 import하지 않는 것은
-`apps/api/test/architecture/domains/seasons-boundary.spec.ts`가 고정한다. Shared season contract는 `packages/shared/test/contracts/season/`이 고정한다.
+`apps/api/test/architecture/domains/matching/seasons-boundary.spec.ts`가 고정한다. Shared season contract는 `packages/shared/test/contracts/season/`이 고정한다.
 
 - Root production TypeScript file은 `seasons.controller.ts`, `seasons.module.ts`만 허용한다.
 - `SeasonsService`와 `seasonsErrors`는 root forwarding export 없이 각각 `application/`, `errors/`가 소유한다.
@@ -82,14 +82,14 @@ Import 방향과 다른 context에 여는 공개 entry는 `apps/api/test/archite
 
 ```bash
 pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% \
-  test/architecture/domains/seasons-boundary.spec.ts \
-  src/seasons/seasons.controller.spec.ts \
-  src/seasons/application/seasons.service.spec.ts
+  test/architecture/domains/matching/seasons-boundary.spec.ts \
+  src/matching/seasons/seasons.controller.spec.ts \
+  src/matching/seasons/application/seasons.service.spec.ts
 pnpm shared:build && pnpm shared:typecheck
 pnpm --dir packages/shared exec vitest run test/contracts/season
 pnpm api:typecheck
-pnpm --dir apps/api exec eslint test/architecture/domains/seasons-boundary.spec.ts src/seasons
-pnpm exec prettier --check apps/api/src/seasons/README.md
+pnpm --dir apps/api exec eslint test/architecture/domains/matching/seasons-boundary.spec.ts src/matching/seasons
+pnpm exec prettier --check apps/api/src/matching/seasons/README.md
 
 git diff --check
 ```

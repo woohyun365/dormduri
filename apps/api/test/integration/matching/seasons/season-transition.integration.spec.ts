@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { ChatService } from '#matching/chat/application/chat.service.js';
-import { LifecycleSweepService } from '../../../src/app/lifecycle/lifecycle-sweep.service.js';
+import { LifecycleSweepService } from '../../../../src/app/lifecycle/lifecycle-sweep.service.js';
 import { PrismaService } from '#platform/database/prisma.service.js';
 import { MatchesService } from '#matching/matches/application/matches.service.js';
 import { SeasonsService } from '#matching/seasons/application/seasons.service.js';

@@ -42,34 +42,34 @@
     },
     {
       "globs": [
-        "apps/api/src/seasons/**",
-        "apps/api/src/dormitories/**",
+        "apps/api/src/matching/seasons/**",
+        "apps/api/src/matching/dormitories/**",
         "apps/api/src/app/lifecycle/**"
       ],
       "domains": ["season-lifecycle"]
     },
     {
-      "globs": ["apps/api/src/season-participants/**"],
+      "globs": ["apps/api/src/matching/season-participants/**"],
       "domains": ["season-participation", "profile-model"]
     },
     {
-      "globs": ["apps/api/src/user/profiles/**", "apps/api/src/public-profiles/**"],
+      "globs": ["apps/api/src/user/profiles/**", "apps/api/src/matching/public-profiles/**"],
       "domains": ["profile-model"]
     },
     {
-      "globs": ["apps/api/src/matches/**"],
+      "globs": ["apps/api/src/matching/matches/**"],
       "domains": ["matching-lifecycle", "matching-algorithm"]
     },
     {
-      "globs": ["apps/api/src/bookmarks/**"],
+      "globs": ["apps/api/src/matching/bookmarks/**"],
       "domains": ["matching-lifecycle"]
     },
     {
-      "globs": ["apps/api/src/roommate-search/**"],
+      "globs": ["apps/api/src/matching/roommate-search/**"],
       "domains": ["roommate-searching"]
     },
     {
-      "globs": ["apps/api/src/chat/**", "apps/api/src/platform/realtime/**"],
+      "globs": ["apps/api/src/matching/chat/**", "apps/api/src/platform/realtime/**"],
       "domains": ["chat-lifecycle"]
     },
     {
@@ -121,7 +121,7 @@
       "domains": ["legal-basis", "service-boundary"]
     },
     {
-      "globs": ["apps/api/src/home-dashboard/**"],
+      "globs": ["apps/api/src/matching/home/**"],
       "domains": ["season-participation", "matching-lifecycle"]
     },
     {

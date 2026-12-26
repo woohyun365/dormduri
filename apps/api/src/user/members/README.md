@@ -17,7 +17,7 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
   읽기는 성별·캠퍼스를 시즌 참여 snapshot(`campusCodeSnapshot`·`genderSnapshot`)으로 맞추고, `toMemberBasics`는 탈퇴 판정 뒤에 부른다.
 - `current-user/current-user-view.ts`(service)·`current-user/current-user-view.module.ts`(Nest module): 현재 사용자 read model(profiles)
   재수출. service만 쓰는 파일이 module graph를 불러오지 않도록 둘로 나눈다.
-- 다른 회원의 공개 프로필은 여기 없다. matching의 [public-profiles](../../public-profiles/README.md)가 소유한다.
+- 다른 회원의 공개 프로필은 여기 없다. matching의 [public-profiles](../../matching/public-profiles/README.md)가 소유한다.
 
 ## Hard rules
 
@@ -40,7 +40,7 @@ module(accounts·profiles)의 공개 읽기를 기능 domain에 다시 내보낸
 ## Useful verification
 
 ```bash
-pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/user/members src/chat src/matches src/season-participants src/social-safety
+pnpm --dir apps/api exec vitest run --config ./vitest.config.unit.ts --maxWorkers=50% src/user/members src/matching/chat src/matching/matches src/matching/season-participants src/social-safety
 pnpm --dir apps/api exec eslint src/user/members
 pnpm api:typecheck
 ```
