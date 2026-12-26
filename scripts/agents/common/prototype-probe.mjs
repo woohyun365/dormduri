@@ -9,10 +9,12 @@
 // Usage: node scripts/htyc.mjs common:prototype-probe --spec <JSON> --out <new or empty directory>
 //        [--link-node-modules] [--root <repo>]   (-h, --help: the usage and where the spec is described, exit 0)
 // Spec: { changes: [{ delete: path, words?: [text] } | { move: path, to: path, words?: [text] }],
-//         suites: [{ id, command: [argv] }], timeoutSeconds?: 300 }
+//         suites: [{ id, command: [argv], tests?: false }], timeoutSeconds?: 300 }
 // A path is a file or a directory of the copy. `words` are the names to look for; without it a deleted or renamed file
 // is looked for by its name without the extension, a directory or a file that keeps its name by its old path. A word that
 // neither a line nor a path had before the changes is `unseen`: finding none of it says nothing, so it is no clean result.
+// `tests: false` says that the command runs no test, such as a guard script or a type check: when neither run has a test
+// count, their exits alone are compared.
 // With --link-node-modules what a suite itself writes into the packages, such as a cache, reaches the original.
 //
 // A link is one of a Markdown document (`.md`) as markdown-links.mjs reads it, inline or by reference, an image, or the
@@ -26,7 +28,9 @@
 // Status per suite: same (no new failure and no test less), broken (a test fails that did not fail before, or the
 // command fails and did not before), fewer (no new failure, but fewer tests ran or passed: the test went with its file, or
 // the command no longer finds a file that moved), unclear (a run passed the time limit, both runs failed and one names no
-// failing test, only the first run has a test count, or no test passed in the first run, so that a break would not show). A
+// failing test, a run has no test count that is read, or no test passed in the first run, so that a break would not show).
+// The counts that are read are those of the spec reporter of node and of the default reporter of Vitest. Without one a test
+// that went would not show, so only a suite with `tests: false` can do without, and only when neither run has a count. A
 // failing test is known by its file and title, a moved file by its new path. The node test runner counts a file in which a
 // name pattern selects no test, or that has none, as one test that passed, under the name of the file. When only such files
 // passed in the first run the suite is unclear too; when some of those that passed are, `notice` says how many and the
@@ -74,7 +78,7 @@ export const PROBE_SCHEMA = 'prototype-probe/v1';
 const RESULT = 'probe.json';
 const SPEC_KEYS = ['changes', 'suites', 'timeoutSeconds'];
 const CHANGE_KEYS = { delete: ['delete', 'words'], move: ['move', 'to', 'words'] };
-const SUITE_KEYS = ['id', 'command'];
+const SUITE_KEYS = ['id', 'command', 'tests'];
 // The suite name is the name of its logs.
 const SUITE_ID = /^[A-Za-z0-9][\w.-]*$/u;
 const LISTED = 50;
@@ -137,7 +141,9 @@ export function validateProbe(spec, { linkNodeModules: link = false } = {}) {
     ids.add(id.toLowerCase());
     if (!Array.isArray(command) || !command.length || !command.every(isText))
       fail(`suite ${index}: command must be a non-empty array of strings`);
-    return { id, command };
+    if (!('tests' in suite)) return { id, command };
+    if (suite.tests !== false) fail(`suite ${index}: tests must be false or left out`);
+    return { id, command, tests: false };
   });
   return { changes, suites, timeoutMs: timeoutSeconds * 1000 };
 }
@@ -415,7 +421,19 @@ const filesNotice = ({ counts, files }) =>
       }
     : {};
 
-function judge(before, after, places, timeoutMs) {
+// Why a run without a test count that is read decides nothing, or null when both have one or the suite runs no test.
+function uncounted(before, after, tests) {
+  const runs = Object.entries({ before, after }).filter(
+    ([, run]) => typeof run.counts.tests !== 'number',
+  );
+  if (!runs.length || (runs.length === 2 && tests === false)) return null;
+  const moments = runs.map(([moment]) => moment).join(' and ');
+  // A count in the other run shows that the command runs tests.
+  const field = runs.length === 2 ? ', or give the suite "tests": false when it runs no test' : '';
+  return `${moments}: the output has no test count that is read, so a test that went would not show; use the spec reporter of node or the default reporter of Vitest${field}`;
+}
+
+function judge(before, after, places, { timeoutMs, tests }) {
   const late = Object.entries({ before, after }).filter(([, run]) => run.timedOut);
   if (late.length)
     return {
@@ -428,9 +446,8 @@ function judge(before, after, places, timeoutMs) {
   if (after.exit !== 0 && before.exit === 0)
     return { status: 'broken', detail: tail(after.output), newFailures };
   if (after.exit === 0 || (before.failed.length && after.failed.length)) {
-    const counted = (run) => typeof run.counts.tests === 'number';
-    if (counted(before) && !counted(after))
-      return { status: 'unclear', detail: 'after: the output has no test count', newFailures };
+    const unread = uncounted(before, after, tests);
+    if (unread) return { status: 'unclear', detail: unread, newFailures };
     if (before.counts.pass === 0)
       return {
         status: 'unclear',
@@ -509,7 +526,10 @@ export async function runProbe({ root, plan, out, linkNodeModules: link = false 
       });
       suites.push({
         ...suite,
-        ...judge(runs.before, runs.after, places, plan.timeoutMs),
+        ...judge(runs.before, runs.after, places, {
+          timeoutMs: plan.timeoutMs,
+          tests: suite.tests,
+        }),
         ...filesNotice(runs.before),
         before: row(runs.before),
         after: row(runs.after),
