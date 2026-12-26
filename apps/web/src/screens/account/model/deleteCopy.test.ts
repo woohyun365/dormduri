@@ -17,17 +17,20 @@ describe('the season box of leaving the service', () => {
 
 describe('the notices of leaving the service', () => {
   it('are formal', () => {
-    const { factsTitle, facts, seasonBlocked, done } = deleteCopy;
+    const { factsTitle, facts, seasonBlocked, confirm, done } = deleteCopy;
 
     expect(
       informalSentences([
         factsTitle,
         facts,
         seasonBlocked,
+        confirm.detail,
         done.title,
         done.description,
         done.facts,
       ]),
     ).toEqual([]);
+    // The question before leaving asks in the same ending.
+    expect(confirm.title).toMatch(/니까\?$/);
   });
 });

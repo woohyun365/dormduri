@@ -27,6 +27,13 @@ export const deleteCopy = {
   passwordEmpty: '비밀번호를 입력해 주세요.',
   wrongPassword: '비밀번호가 일치하지 않아요.',
   submit: '탈퇴하기',
+  // The question before leaving (Owner 2026-12-26), short: the facts are on the page under it.
+  confirm: {
+    title: '탈퇴하시겠습니까?',
+    detail: '탈퇴하면 되돌릴 수 없습니다.',
+    cancel: '취소',
+    submit: '탈퇴하기',
+  },
   submitting: '탈퇴를 처리하고 있어요.',
   // After leaving, what the service did (every device's login ended) and what stays open (the same school email
   // signs up again), under the thanks, one line each.
