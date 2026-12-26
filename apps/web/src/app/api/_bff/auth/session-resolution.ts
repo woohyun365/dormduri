@@ -13,7 +13,9 @@ import {
   clearAuthCookie,
   getAuthRenewalTokenCookie,
   getAuthTokenCookie,
+  hasRestrictedMark,
   setAuthTransportCookies,
+  setRestrictedMark,
 } from './auth-cookies';
 import { forwardAuthRequest, getForwardHeaders, type AuthForwardResult } from './auth-forward';
 import { buildJsonResponse } from './auth-response';
@@ -49,6 +51,16 @@ function toAuthenticatedResolution(
     ...(session.reconsentRequired === true ? { reconsentRequired: true as const } : {}),
     ...(session.restriction ? { restriction: session.restriction } : {}),
   };
+}
+
+function buildAuthenticatedResponse(
+  request: NextRequest,
+  session: Extract<ApiSessionResponse, { authenticated: true }>,
+): NextResponse {
+  const response = buildSessionResolutionResponse(toAuthenticatedResolution(session));
+  if (session.restriction) setRestrictedMark(response, true);
+  else if (hasRestrictedMark(request)) setRestrictedMark(response, false);
+  return response;
 }
 
 function buildUnavailableResponse(result?: AuthForwardResult): NextResponse {
@@ -140,9 +152,12 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
   const accessToken = getAuthTokenCookie(request);
   const renewalToken = getAuthRenewalTokenCookie(request);
 
-  // There is no login cookie to clear, so the answer clears none and undoes no login made elsewhere.
+  // There is no login cookie to clear, so the answer clears none and undoes no login made elsewhere. A mark left by a
+  // login that ran out goes.
   if (!accessToken && !renewalToken) {
-    return buildUnauthenticatedResponse(false);
+    const response = buildUnauthenticatedResponse(false);
+    if (hasRestrictedMark(request)) setRestrictedMark(response, false);
+    return response;
   }
 
   if (accessToken) {
@@ -151,7 +166,7 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
       return buildUnavailableResponse(accessResolution.result);
     }
     if (accessResolution.session.authenticated) {
-      return buildSessionResolutionResponse(toAuthenticatedResolution(accessResolution.session));
+      return buildAuthenticatedResponse(request, accessResolution.session);
     }
     if (AUTHORITATIVE_SESSION_REASONS.has(accessResolution.session.reason)) {
       return buildUnauthenticatedResponse();
@@ -196,9 +211,7 @@ export async function resolveBrowserSession(request: NextRequest): Promise<NextR
     return buildUnauthenticatedResponse();
   }
 
-  const response = buildSessionResolutionResponse(
-    toAuthenticatedResolution(renewedAccessResolution.session),
-  );
+  const response = buildAuthenticatedResponse(request, renewedAccessResolution.session);
   setRenewedCookies(response, {
     accessToken: renewal.accessToken,
     renewalToken: renewal.renewalToken,

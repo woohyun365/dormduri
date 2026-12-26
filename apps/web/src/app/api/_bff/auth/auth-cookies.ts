@@ -5,6 +5,7 @@ import {
   PRODUCTION_AUTH_COOKIE_NAME,
   PRODUCTION_AUTH_RENEWAL_COOKIE_NAME,
   resolveAuthCookieNames,
+  resolveRestrictedMarkCookieName,
 } from '@/config/auth-cookie.config';
 import { normalizeWebRuntimeMode, type WebRuntimeMode } from '@/config/env';
 import { withBffSpan } from '@/observability/sentry/bff-span';
@@ -74,18 +75,45 @@ export function setAuthRenewalCookie(
   response.cookies.set(cookieOptions);
 }
 
+/**
+ * Leaves the mark of a suspended or banned member's login, or takes it away (AU-R164). It says only that the last answer
+ * was a restriction, never which one, and lives no longer than the longest login.
+ */
+export function setRestrictedMark(
+  response: NextResponse,
+  restricted: boolean,
+  runtimeMode: WebRuntimeMode = normalizeWebRuntimeMode(process.env.NODE_ENV),
+) {
+  response.cookies.set({
+    name: resolveRestrictedMarkCookieName(runtimeMode),
+    value: restricted ? '1' : '',
+    httpOnly: true,
+    secure: runtimeMode === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: restricted ? REMEMBER_ME_RENEWAL_TTL_SECONDS : 0,
+  });
+}
+
+export function hasRestrictedMark(request: NextRequest): boolean {
+  return request.cookies.has(resolveRestrictedMarkCookieName());
+}
+
 export function setAuthTransportCookies(
   response: NextResponse,
   input: {
     accessToken: string;
     rememberMe: boolean;
     renewalToken?: string;
+    /** Whether the answer said the account is suspended or banned; left out when it said neither. */
+    restricted?: boolean;
   },
   runtimeMode: WebRuntimeMode = normalizeWebRuntimeMode(process.env.NODE_ENV),
 ) {
   withBffSpan({ name: 'bff.session_cookie', operation: 'auth.cookie.set' }, () => {
     const cookieNames = getAuthCookieNames(runtimeMode);
     setAuthCookie(response, input.accessToken, runtimeMode);
+    if (input.restricted !== undefined) setRestrictedMark(response, input.restricted, runtimeMode);
 
     if (input.renewalToken) {
       setAuthRenewalCookie(response, input.renewalToken, input.rememberMe, runtimeMode);
@@ -128,5 +156,6 @@ export function clearAuthCookie(
       path: '/',
       maxAge: 0,
     });
+    setRestrictedMark(response, false, runtimeMode);
   });
 }

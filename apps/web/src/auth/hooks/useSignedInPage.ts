@@ -25,7 +25,9 @@ export type SignedInRecoveryCheck = 'idle' | 'running' | 'failed-again';
 // screen, which comes back here afterwards (AU-R156); only leaving the service stays open then
 // (`allowPendingReconsent`). A check that failed: the recovery screen, whose '다시 확인' checks again and never logs
 // out. While a check runs again the last screen stays, so the recovery screen does not flash the page; the first check
-// shows the page, as Proxy lets only a request with the login cookie reach it. `signedIn` turns true once a check said
+// shows the page, as Proxy lets only a request with the login cookie reach it. A page closed to a suspended or banned
+// member stays empty during that first check when they are expected (`expectsRestriction`), as only the check may send
+// them away. `signedIn` turns true once a check said
 // signed in while the page shows: that check renews the 15-minute access cookie (AU-R76), so a page's own reads wait for
 // it instead of racing it, and stop when the gate sends the member away.
 export function useSignedInPage(
@@ -59,8 +61,9 @@ export function useSignedInPage(
   }, [router, session.status, toRestricted, toReconsent, path]);
 
   const shown = session.status === 'loading' ? settled : session.status;
+  const held = shown === null && session.expectsRestriction && !isOpenWhileRestricted(path);
   const view: SignedInPageView =
-    shown === 'unauthenticated' || sentAway
+    shown === 'unauthenticated' || sentAway || held
       ? 'none'
       : shown === 'unavailable'
         ? 'recovery'
