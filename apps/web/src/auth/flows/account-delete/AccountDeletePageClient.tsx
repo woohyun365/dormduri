@@ -11,6 +11,7 @@ import {
   useSignedInPage,
   useSubmitWait,
 } from '@/auth/hooks';
+import { useUnreadNotifications } from '@/hooks/useUnreadNotifications';
 import {
   DeleteAccountDoneScreen,
   DeleteAccountScreen,
@@ -40,6 +41,8 @@ export default function AccountDeletePageClient() {
   const [blocked, setBlocked] = useState(false);
   const [synthetic, setSynthetic] = useState(false);
   const [done, setDone] = useState(false);
+  // Nothing to count for a member who owes reconsent, whom the service refuses, or once the account is gone.
+  const unreadCount = useUnreadNotifications(page.signedIn && !session.reconsentRequired && !done);
   const [failure, setFailure] = useState<SubmitFailure | null>(null);
   const wait = useSubmitWait();
   const { focus, askFocus } = useFocusRequests<DeleteAccountFocusTarget>();
@@ -110,6 +113,7 @@ export default function AccountDeletePageClient() {
         setSynthetic(false);
       }}
       onSubmit={() => void handleSubmit()}
+      unreadCount={unreadCount}
     />
   );
 }

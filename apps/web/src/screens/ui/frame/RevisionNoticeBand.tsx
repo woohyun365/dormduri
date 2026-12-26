@@ -4,7 +4,7 @@ import { revisionNoticeCopy, type RevisionLine } from '@/screens/ui/model/revisi
 
 // The revision line on top of a page: one full-width band, a line per public document with a
 // version announced and not yet in force; without one there is no band. The landing puts it above its sticky
-// header and the arrival screen above the account bar; `inner` lines the words up with the page's own column.
+// header and the arrival screen above the account bar; `inner` lines the words up with the header under it.
 // It scrolls away. The links are plain anchors: the legal page is a new document, as from the footer. Below md
 // the link takes its own line; from md it follows the sentence with a gap. It never breaks inside (Owner
 // 2026-11-26). The privacy line names the policy by law and its link is bold, as in the footer
@@ -14,7 +14,7 @@ export function RevisionNoticeBand({
   inner,
 }: {
   lines: readonly RevisionLine[];
-  /** The width and side spacing of the lines, the page column's. */
+  /** The width and side spacing of the lines, those of the header under the band. */
   inner: string;
 }) {
   if (lines.length === 0) return null;

@@ -14,11 +14,12 @@ import {
   moveInPicture,
   PictureCard,
   pictureCardPage,
+  ServiceBar,
 } from '@/screens/ui/frame';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { SubmitResult } from '@/screens/ui/model/submitResult';
 import { deleteCopy, deleteResultCopy } from '../model/deleteCopy';
-import { AccountBar, AccountFrame } from './AccountFrame';
+import { AccountFrame } from './AccountFrame';
 import { AccountMenu } from './AccountMenu';
 
 export type DeleteAccountFocusTarget = 'password' | 'result' | 'blocked';
@@ -36,6 +37,8 @@ export type DeleteAccountScreenProps = {
   focus: FocusRequest<DeleteAccountFocusTarget> | null;
   onChange: (value: string) => void;
   onSubmit: () => void;
+  /** The unread notifications the bar's bell shows. */
+  unreadCount?: number;
   palette?: AuthPalette;
 };
 
@@ -61,6 +64,7 @@ export function DeleteAccountScreen({
   focus,
   onChange,
   onSubmit,
+  unreadCount,
   palette = 'auto',
 }: DeleteAccountScreenProps) {
   const copy = deleteCopy;
@@ -74,7 +78,12 @@ export function DeleteAccountScreen({
   const holding = submitting || (result !== null && result.waitSeconds > 0);
 
   return (
-    <AccountFrame palette={palette} back menu={<AccountMenu current="delete" />}>
+    <AccountFrame
+      palette={palette}
+      back
+      menu={<AccountMenu current="delete" />}
+      unreadCount={unreadCount}
+    >
       <FormColumn title={copy.title}>
         <form
           method="post"
@@ -184,7 +193,7 @@ export function DeleteAccountDoneScreen({
   const { className, ...root } = authRootProps(palette);
   return (
     <div {...root} className={`${className} flex min-h-svh flex-col`}>
-      <AccountBar
+      <ServiceBar
         homeHref="/"
         onHomeClick={(event) => {
           event.preventDefault();

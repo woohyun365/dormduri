@@ -27,6 +27,7 @@ const meta = {
     focus: null,
     onChange: fn(),
     onSubmit: fn(),
+    unreadCount: 3,
     palette: 'dark',
   },
   argTypes: { palette: { control: 'radio', options: ['auto', 'dark', 'light'] } },
