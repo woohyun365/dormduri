@@ -47,7 +47,7 @@ export function UnmatchActionDialog({
             type="button"
             onClick={onConfirm}
             disabled={isSubmitting}
-            className="w-full rounded-2xl bg-rose-600 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-rose-700 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500"
+            className="w-full rounded-2xl bg-rose-600 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500"
           >
             {isSubmitting ? '처리 중...' : isCancel ? '요청 철회하기' : '해제 요청하기'}
           </button>

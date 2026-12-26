@@ -179,6 +179,8 @@ page 전체를 그리는 frame은 다음을 갖춥니다. 랜딩, 인증 화면(
 - 센서(test 포함 `src/screens/**` 전체): 위 import 규칙(기존 기능 디렉터리 import 금지는 test·story·`ui/test-support/` 제외),
   `eslint-plugin-jsx-a11y` recommended 규칙과 그 option error(`alt-text`는 기본 element에 `next/image`의 `Image`를 더함), 빈
   block(`no-empty`, 빈 catch 포함) error.
+- 막혔거나 처리 중인 단추와 입력은 누름만 막고 커서 모양을 바꾸지 않습니다(Owner 2026-12-26). `cursor-not-allowed`·`cursor-wait`
+  등은 회원 Web과 백오피스의 `src` 전체에서 error입니다([`packages/eslint-config/next.mjs`](../../../../packages/eslint-config/next.mjs)).
 - `src/screens` 아래에는 `.css` 파일을 두지 않습니다. 값이 lint 밖 CSS로 숨지 않게 하려는 것이고, lint test가 파일 목록으로 확인합니다.
 - 한계: 문자열을 조합해 만든 class(`` `text-${size}` ``), `style` 속성의 숫자 값, 임의 at-rule variant(`[@media(…)]:`)는 lint가
   보지 못합니다. at-rule variant는 breakpoint token으로 나타낼 수 없는 조건에만 씁니다(예: Landing 첫 화면의 세로 그림 비율

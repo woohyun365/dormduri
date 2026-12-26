@@ -107,7 +107,7 @@ function RoommateBlockForm({
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-2xl bg-red-600 px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-2xl bg-red-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
         >
           {submitting ? '차단 처리 중' : '차단하기'}
         </button>
@@ -115,7 +115,7 @@ function RoommateBlockForm({
           type="button"
           disabled={submitting}
           onClick={onClose}
-          className="rounded-2xl border border-(--knu-border) bg-white px-4 py-3 text-sm font-semibold text-(--knu-text-secondary) disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-2xl border border-(--knu-border) bg-white px-4 py-3 text-sm font-semibold text-(--knu-text-secondary) disabled:opacity-60"
         >
           취소
         </button>

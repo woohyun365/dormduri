@@ -136,9 +136,7 @@ describe('InquiryFormScreen', () => {
     );
     const subject = screen.getByRole('textbox', { name: copy.subject });
     expect(subject).toHaveValue(older);
-    expect(subject).toHaveAccessibleDescription(
-      '제목이 50자를 넘어요. 50자까지 줄이면 보낼 수 있어요. 51 / 50자',
-    );
+    expect(subject).toHaveAccessibleDescription('제목은 50자까지 쓸 수 있어요. 51 / 50자');
     send(copy.submit);
     expect(onSubmit).not.toHaveBeenCalled();
     expect(subject).toHaveFocus();
