@@ -89,7 +89,7 @@ const config: StorybookConfig = {
         'Exception',
         ['Page', ['Not Found', 'Route Error', 'Service Error']],
         'Legal',
-        ['Page'],
+        ['Page', 'Versions'],
         'Auth',
         [
           'Page',

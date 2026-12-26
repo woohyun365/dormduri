@@ -140,7 +140,15 @@ const targetSamples: Sample[] = [
 ];
 
 // Durations and easings are :root custom properties without utilities; each sample reads its own.
-const durationSamples: Sample[] = ['slow', 'reveal', 'stagger', 'settle', 'band'].map((name) => ({
+const durationSamples: Sample[] = [
+  'fade',
+  'fold',
+  'slow',
+  'reveal',
+  'stagger',
+  'settle',
+  'band',
+].map((name) => ({
   token: `duration-${name}`,
   className: 'h-2 w-full rounded-full bg-brand-weak',
   properties: [`--duration-${name}`],

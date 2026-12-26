@@ -43,11 +43,28 @@ describe('SettingsPageClient', () => {
   });
 
   it('shows the login address once it is read', async () => {
-    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [ok(makeCurrentUser())] });
+    let answer = (_reply: ReturnType<typeof ok>) => {};
+    const pending = new Promise<ReturnType<typeof ok>>((resolve) => {
+      answer = resolve;
+    });
+    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [pending] });
     render(<SettingsPageClient />);
 
-    expect(screen.getByText('계정 정보를 불러오고 있어요.')).toBeInTheDocument();
+    // A quick read is not told about; one that takes a while is, and its end too.
+    const loading = '계정 정보를 불러오고 있어요.';
+    expect(screen.queryByText(loading)).toBeNull();
+    expect(await screen.findByText(loading)).toBeInTheDocument();
+    answer(ok(makeCurrentUser()));
     expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+    expect(screen.queryByText(loading)).toBeNull();
+    expect(screen.getByText('계정 정보를 불러왔어요.')).toBeInTheDocument();
+  });
+
+  it('says nothing of a read that ends at once', async () => {
+    stubBff({ [RECOVERY]: [noRecovery()], [ME]: [ok(makeCurrentUser())] });
+    render(<SettingsPageClient />);
+    expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+    expect(screen.queryByText(/불러(오고 있어요|왔어요)/)).toBeNull();
   });
 
   it('sends a visitor who is not signed in to the login that comes back here and reads nothing', () => {
@@ -124,19 +141,22 @@ describe('SettingsPageClient', () => {
     );
   });
 
-  it('leaves only the value out while the recovery address is read and after that read failed', async () => {
+  it('keeps the account box blank while the recovery address is read, and leaves only its value out after that read failed', async () => {
     let answer = (_reply: ReturnType<typeof ok>) => {};
     stubBff({
       [ME]: [ok(makeCurrentUser())],
       [RECOVERY]: [new Promise((resolve) => (answer = resolve))],
     });
     render(<SettingsPageClient />);
-    await screen.findByText('member@example.com');
-    const row = () => screen.getByRole('link', { name: /복구 이메일/ });
-    expect(row()).not.toHaveTextContent('등록하지 않음');
+    await act(async () => {});
+    expect(screen.queryByText('member@example.com')).toBeNull();
+    expect(screen.queryByRole('link', { name: /복구 이메일/ })).toBeNull();
 
     await act(async () => answer(refused(500, 'INTERNAL')));
-    expect(row()).not.toHaveTextContent('등록하지 않음');
+    expect(await screen.findByText('member@example.com')).toBeInTheDocument();
+    const row = screen.getByRole('link', { name: /복구 이메일/ });
+    expect(row).toHaveAttribute('href', '/settings/recovery-email');
+    expect(row).not.toHaveTextContent('등록하지 않음');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -156,8 +176,7 @@ describe('SettingsPageClient', () => {
       fetchMock.mock.calls.find(([path]) => path === '/api/auth/recovery-email')?.[1]?.signal;
     vi.stubGlobal('fetch', fetchMock);
     render(<SettingsPageClient />);
-    await screen.findByText('member@example.com');
-    expect(readSignal()?.aborted).toBe(false);
+    await vi.waitFor(() => expect(readSignal()?.aborted).toBe(false));
 
     fireEvent.click(logoutButton());
     await vi.waitFor(() => expect(leaveForLanding).toHaveBeenCalled());

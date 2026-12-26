@@ -98,7 +98,6 @@ export const Loading: Story = {
   name: '불러오는 중',
   args: { view: { step: 'load', phase: 'loading' } },
 };
-export const Slow: Story = { name: '오래 걸림', args: { view: { step: 'load', phase: 'slow' } } };
 export const Unavailable: Story = {
   name: '불러오지 못함',
   args: { view: { step: 'load', phase: 'unavailable' } },

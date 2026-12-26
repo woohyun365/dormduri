@@ -3,7 +3,7 @@
 import { useId, useRef, type FormEvent } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { dangerButton, primaryButton, quietButton, secondaryButton } from '@/screens/ui/controls';
-import { LoadStatus } from '@/screens/ui/feedback';
+import { ButtonBar, LoadStatus, Skeleton } from '@/screens/ui/feedback';
 import { Checkbox, FormField, FormMessage, type AuthPalette } from '@/screens/ui/form';
 import { AuthValue } from '@/screens/ui/form/AuthValue';
 import {
@@ -19,10 +19,10 @@ import type { EmailCodeState } from '@/screens/ui/model/emailCode';
 import { emailCodeCopy } from '@/screens/ui/model/emailCodeCopy';
 import type { FocusRequest } from '@/screens/ui/model/focusRequest';
 import type { LoadPhase } from '@/screens/ui/model/loadState';
-import { ActivityBarLinks } from '@/screens/ui/nav';
+import { ActivityBarLinks, crumbs } from '@/screens/ui/nav';
 import { QuestionDialog } from '@/screens/ui/overlay';
 import { recoveryEmailCopy } from '../model/settingsCopy';
-import { settingsPaths } from '../model/settingsPaths';
+import { ValueSkeleton } from './FormSkeleton';
 import { OutcomeCallout } from './OutcomeCallout';
 
 /** What the page shows: the read that has no answer yet, the address and the consent, the code sent to it, or the address kept. */
@@ -106,13 +106,20 @@ export function RecoveryEmailScreen({
       layout="single"
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
-      back={{ href: settingsPaths.hub, label: copy.back }}
+      back={[crumbs.settings]}
       barActions={<ActivityBarLinks unreadCount={unreadCount} current="settings" />}
       title={copy.title}
     >
-      {view.step === 'load' ? (
-        <LoadStatus phase={view.phase} copy={copy.load} onRetry={onRetry} />
-      ) : null}
+      <LoadStatus
+        status={view.step === 'load' ? view.phase : 'ready'}
+        copy={copy.load}
+        onRetry={onRetry}
+      >
+        <Skeleton className={formStack}>
+          <ValueSkeleton label={copy.label} />
+          <ButtonBar of={copy.registered.change} />
+        </Skeleton>
+      </LoadStatus>
       {view.step === 'request' ? (
         <RequestStep
           view={view}

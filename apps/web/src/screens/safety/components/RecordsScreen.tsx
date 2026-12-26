@@ -6,10 +6,10 @@ import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { EmptyState, LoadStatus, StatusBadge, type BadgeTone } from '@/screens/ui/feedback';
 import type { AuthPalette } from '@/screens/ui/form';
 import { PageSection } from '@/screens/ui/frame';
-import { ItemList, ItemRow } from '@/screens/ui/list';
+import { ItemList, ItemRow, ListSkeleton } from '@/screens/ui/list';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { measurePath, reportPath } from '@/screens/ui/model/servicePaths';
-import { ActivityPage, serviceRoute } from '@/screens/ui/nav';
+import { ActivityPage, crumbs, serviceRoute } from '@/screens/ui/nav';
 import {
   measureLabels,
   measureReasonLabels,
@@ -61,14 +61,16 @@ export function RecordsScreen({
       viewer={{ signedIn: true, unreadCount }}
       homeHref={AUTH_ARRIVAL_PATH}
       palette={palette}
+      back={[crumbs.me]}
       title={recordsCopy.title}
       description={recordsCopy.description}
     >
-      {records.status !== 'ready' ? (
-        <LoadStatus phase={records.status} copy={recordsCopy.load} onRetry={onRetry} />
-      ) : (
+      <LoadStatus status={records.status} copy={recordsCopy.load} onRetry={onRetry}>
+        <ListSkeleton heading rows={3} icon description meta trailing />
+      </LoadStatus>
+      {records.status === 'ready' ? (
         <Parts records={records.value} onOpenSeason={onOpenSeason} onMoreSeason={onMoreSeason} />
-      )}
+      ) : null}
     </ActivityPage>
   );
 }
@@ -131,6 +133,9 @@ function Parts({
   );
 }
 
+/** The most rows a season's line gives at first, so its places are as many as what comes. */
+const SEASON_ROWS = 20;
+
 // One season's line: its name and counts, open or folded (a disclosure button over its region). Opening a line whose
 // list was not read asks for it and shows the read in the line; a failed read is tried again from there.
 function Season({
@@ -170,13 +175,22 @@ function Season({
         />
       </button>
       <div id={region} hidden={!open} className="border-t border-stroke-subtle p-3">
-        {records === null || records.status !== 'ready' ? (
+        {records === null && !open ? null : (
           <LoadStatus
-            phase={records?.status ?? 'loading'}
+            status={records?.status ?? 'loading'}
             copy={recordsCopy.seasonLoad}
             onRetry={() => onOpen?.(season.key)}
-          />
-        ) : (
+          >
+            <ListSkeleton
+              rows={Math.min(season.reportCount + season.measureCount, SEASON_ROWS)}
+              icon
+              description
+              meta
+              trailing
+            />
+          </LoadStatus>
+        )}
+        {records?.status !== 'ready' ? null : (
           <MoreRows
             hasMore={records.value.hasMore}
             more={records.value.more}

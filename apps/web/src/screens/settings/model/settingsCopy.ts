@@ -32,7 +32,6 @@ export const settingsCopy = {
 // The member's own profile page: the account-level values (PM-R1~R5) and where the season profile lives.
 export const profileCopy = {
   title: '내 프로필',
-  back: '내 정보',
   load: loadCopy('프로필을'),
   sections: { display: '표시 이름', academic: '학교·기본 정보' },
   rows: {
@@ -192,7 +191,6 @@ export const correctionCopy = {
 // Its own consent is asked here, separate from the signup's required ones, with what is kept, why and how long.
 export const recoveryEmailCopy = {
   title: '복구 이메일',
-  back: '설정',
   load: loadCopy('복구 이메일을'),
   label: '복구 이메일',
   placeholder: 'name@example.com',
@@ -242,7 +240,6 @@ export const recoveryEmailCopy = {
 // The service's own information: the version and the open source licenses the built service carries.
 export const aboutCopy = {
   title: '서비스 정보',
-  back: '설정',
   version: '버전',
   developmentVersion: '개발 판',
   licenses: '오픈소스 라이선스',

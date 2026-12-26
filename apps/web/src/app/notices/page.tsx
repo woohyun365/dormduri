@@ -15,7 +15,7 @@ const REVISION_NOTICES_TIMEOUT_MS = 500;
 
 // The list's revision line reads the public reading API's announced versions per request, as the arrival screen's does
 // (app/account/page.tsx): only an API answer draws the line and the read keeps no copy, since a kept copy can name a
-// version already in force. Another kind in the address is another list, so the controller starts anew.
+// version already in force.
 export default async function NoticesPage({
   searchParams,
 }: {
@@ -30,7 +30,6 @@ export default async function NoticesPage({
   const severity = readSeverity(query.severity);
   return (
     <NoticesPageClient
-      key={severity}
       severity={severity}
       mayBeSignedIn={maybeMember}
       revisionNotices={notices.status === 'published' ? notices.data.notices : []}

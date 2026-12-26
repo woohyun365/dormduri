@@ -3,7 +3,7 @@
 import type { CurrentUserResponse } from '@repo/shared/current-user';
 import { useEffect, useState } from 'react';
 import { useAuthSession, useSignedInPage } from '@/auth/hooks';
-import { SLOW_READ_MS } from '@/hooks/usePageRead';
+import { afterSkeleton } from '@/hooks/skeletonRest';
 import { useSendAway } from '@/hooks/useSendAway';
 import type { LoadState } from '@/screens/ui/model/loadState';
 import { currentUserApi } from '../api/currentUserApi';
@@ -23,27 +23,19 @@ export function useMember(path: string) {
   useEffect(() => {
     if (!signedIn) return;
     const controller = new AbortController();
-    const slow = setTimeout(
-      () => setMember((current) => (current.status === 'loading' ? { status: 'slow' } : current)),
-      SLOW_READ_MS,
-    );
-    currentUserApi
-      .read(controller.signal)
-      .then(
-        (answer) => {
+    currentUserApi.read(controller.signal).then(
+      (answer) =>
+        afterSkeleton(() => {
           if (controller.signal.aborted) return;
           if (answer.ok) setMember({ status: 'ready', value: answer.data });
           else if (!sendAway(answer)) setMember({ status: 'unavailable' });
-        },
-        () => {
+        }),
+      () =>
+        afterSkeleton(() => {
           if (!controller.signal.aborted) setMember({ status: 'unavailable' });
-        },
-      )
-      .finally(() => clearTimeout(slow));
-    return () => {
-      controller.abort();
-      clearTimeout(slow);
-    };
+        }),
+    );
+    return () => controller.abort();
   }, [attempt, sendAway, signedIn]);
 
   const retry = () => {

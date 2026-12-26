@@ -46,6 +46,9 @@ export type AppealedRecord = {
   readonly path: string;
 };
 
+/** That record, or how long it is read beside the inquiry; null when it cannot be read, and for any other inquiry. */
+export type AppealedRead = AppealedRecord | 'loading' | null;
+
 export type InquiryDetail = {
   readonly id: string;
   readonly category: SupportTicketCategory;

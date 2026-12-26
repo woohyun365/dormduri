@@ -151,12 +151,18 @@ describe('NotificationsScreen', () => {
     expect(first).toHaveTextContent('질문 new');
   });
 
-  it.each(['loading', 'slow', 'unavailable'] as const)('shows the %s read alone', (status) => {
+  it('keeps the tabs over the loading read', async () => {
+    render(inbox({ all: list([], { read: { status: 'loading' } }) }));
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: /질문/ })).toBeNull();
+    expect((await screen.findAllByText(/알림을 불러오/))[0]).toBeInTheDocument();
+  });
+
+  it('shows the unavailable read alone', () => {
     const onRetry = vi.fn();
-    render(inbox({ all: list([], { read: { status }, onRetry }) }));
+    render(inbox({ all: list([], { read: { status: 'unavailable' }, onRetry }) }));
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.getByText(/알림을 불러오/)).toBeVisible();
-    if (status !== 'unavailable') return;
     fireEvent.click(button('다시 불러오기'));
     expect(onRetry).toHaveBeenCalledOnce();
   });

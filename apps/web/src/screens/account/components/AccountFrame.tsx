@@ -2,15 +2,15 @@ import type { Route } from 'next';
 import type { MouseEventHandler, ReactNode } from 'react';
 import { AUTH_ARRIVAL_PATH } from '@/screens/auth';
 import { authRootProps, type AuthPalette } from '@/screens/ui/form';
-import { cardShapeFromMd, DocumentBackground, HomeLink } from '@/screens/ui/frame';
-import { FrameBack } from './FrameBack';
+import { cardShapeFromMd, DocumentBackground, HomeLink, PageTrail } from '@/screens/ui/frame';
+import { crumbs } from '@/screens/ui/nav';
 
 // K. The account screens as pages of the signed-in service (Owner 2026-12-09 "K 설정
 // 두 열로 하되, Main 겉틀이 정해질 때 달라져야 할 듯해"): a bar on top with the logo, standing
 // in for the signed-in header whose design belongs to the Main screens (the work that opens Main looks at the bar
 // and the menu's place again). Under it the screen's card, frame A's (frameLayout). With an account menu, from lg the menu
-// sits left of the card, the two as one centered 704px group, and below lg the menu is the page before, so the
-// back control shows there instead.
+// sits left of the card, the two as one centered 704px group, and below lg it is not drawn. The settings hub leads to
+// every account page, so the way up over the card names it at every width.
 export function AccountFrame({
   children,
   menu,
@@ -21,7 +21,7 @@ export function AccountFrame({
   children: ReactNode;
   /** The account menu beside the card from lg. */
   menu?: ReactNode;
-  /** The back control above the card (below lg when there is a menu). */
+  /** The way up to the settings hub over the card. */
   back?: boolean;
   palette?: AuthPalette;
 }) {
@@ -34,11 +34,7 @@ export function AccountFrame({
         <div className={`mx-auto flex w-full max-w-110 gap-10 ${groupWidth}`}>
           {menu ? <div className="hidden w-56 shrink-0 lg:block">{menu}</div> : null}
           <div className="flex w-full max-w-110 flex-col gap-4">
-            {back ? (
-              <div className={menu ? 'lg:hidden' : undefined}>
-                <FrameBack />
-              </div>
-            ) : null}
+            {back ? <PageTrail trail={[crumbs.settings]} /> : null}
             <main className={`flex flex-col gap-6 ${accountCard}`}>{children}</main>
           </div>
         </div>

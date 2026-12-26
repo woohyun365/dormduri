@@ -31,6 +31,18 @@
         "value": 0,
         "unit": "ms"
       }
+    },
+    "fade": {
+      "$value": {
+        "value": 0,
+        "unit": "ms"
+      }
+    },
+    "fold": {
+      "$value": {
+        "value": 0,
+        "unit": "ms"
+      }
     }
   }
 }

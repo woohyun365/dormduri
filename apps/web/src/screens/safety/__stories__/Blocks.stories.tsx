@@ -69,7 +69,6 @@ export const UnblockFailed: Story = {
 };
 export const Empty: Story = { name: '빈 상태', args: { blocks: ready([]) } };
 export const Loading: Story = { name: '불러오는 중', args: { blocks: { status: 'loading' } } };
-export const Slow: Story = { name: '느린 연결', args: { blocks: { status: 'slow' } } };
 export const Unavailable: Story = {
   name: '못 불러옴',
   args: { blocks: { status: 'unavailable' } },
