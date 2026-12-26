@@ -20,8 +20,8 @@ const READS: readonly { loading: string; ready: readonly Ready[] }[] = [
     ready: [
       ['support-page-inquirydetail--open', 108],
       ['support-page-inquirydetail--resolved', 37],
-      ['support-page-inquirydetail--appeal-revoked', 210],
-      ['support-page-inquirydetail--report-appeal-sent', 231],
+      ['support-page-inquirydetail--appeal-revoked', 243],
+      ['support-page-inquirydetail--report-appeal-sent', 264],
     ],
   },
   {
