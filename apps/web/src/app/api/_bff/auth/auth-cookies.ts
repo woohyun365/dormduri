@@ -105,15 +105,17 @@ export function setAuthTransportCookies(
     accessToken: string;
     rememberMe: boolean;
     renewalToken?: string;
-    /** Whether the answer said the account is suspended or banned; left out when it said neither. */
-    restricted?: boolean;
+    /** Whether the answer of a login said the account is restricted; without it, the mark the request has goes. */
+    login?: { request: NextRequest; restricted: boolean };
   },
   runtimeMode: WebRuntimeMode = normalizeWebRuntimeMode(process.env.NODE_ENV),
 ) {
   withBffSpan({ name: 'bff.session_cookie', operation: 'auth.cookie.set' }, () => {
     const cookieNames = getAuthCookieNames(runtimeMode);
     setAuthCookie(response, input.accessToken, runtimeMode);
-    if (input.restricted !== undefined) setRestrictedMark(response, input.restricted, runtimeMode);
+    if (input.login && (input.login.restricted || hasRestrictedMark(input.login.request))) {
+      setRestrictedMark(response, input.login.restricted, runtimeMode);
+    }
 
     if (input.renewalToken) {
       setAuthRenewalCookie(response, input.renewalToken, input.rememberMe, runtimeMode);

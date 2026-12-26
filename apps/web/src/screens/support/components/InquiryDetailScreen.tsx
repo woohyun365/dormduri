@@ -348,7 +348,7 @@ function Message({
         <span>{message.at}</span>
       </p>
       <p
-        className={`max-w-[85%] rounded-sheet border px-4 py-3 text-body-sm break-words whitespace-pre-line lg:max-w-[72%] ${
+        className={`max-w-17/20 rounded-sheet border px-4 py-3 text-body-sm break-words whitespace-pre-line lg:max-w-18/25 ${
           own
             ? 'rounded-tr-input border-transparent bg-stroke-subtle'
             : 'rounded-tl-input border-stroke-subtle bg-layer-default'

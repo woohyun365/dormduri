@@ -11,8 +11,7 @@ import { fieldControl, fieldEdge } from './FormField';
 // size a box by its words (no field-sizing) keeps the large box at every width.
 const areaSize = {
   usual: 'max-h-96 min-h-36 py-2.5',
-  withAction:
-    'max-h-96 min-h-36 py-2.5 supports-[field-sizing:content]:max-sm:max-h-50 supports-[field-sizing:content]:max-sm:min-h-target-primary supports-[field-sizing:content]:max-sm:resize-none supports-[field-sizing:content]:max-sm:py-2 max-sm:rounded-panel',
+  withAction: 'composer-box max-sm:rounded-panel',
 };
 
 export function TextAreaField({
@@ -79,7 +78,7 @@ export function TextAreaField({
         {label}
       </label>
       {action ? (
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-1">
+        <div className="grid composer-row sm:grid-cols-1">
           {area}
           {error || hint ? (
             <div className="col-span-full row-start-2 flex flex-col gap-2 pt-2">{said}</div>

@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
       accessToken: json.accessToken,
       rememberMe: json.rememberMe,
       renewalToken: json.renewalToken,
-      restricted: json.restriction !== undefined,
+      login: { request, restricted: json.restriction !== undefined },
     });
   }
 
